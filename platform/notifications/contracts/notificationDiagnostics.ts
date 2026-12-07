@@ -111,11 +111,13 @@ export type NotificationDiagnosticsEntry = {
   pickedLanguage?: 'zh-CN' | 'en-US'
   /** `push-payload` 用：成品被哪条规矩判成不可发（`undefined`＝没被拦）。 */
   /**
-   * 成品被哪条规矩判成不可发。**只剩三类机器残留**（2026-12-07 收窄）：
-   * `empty`（整段空）、`placeholder`（`{xxx}` 没填）、`key-only`（整串就是一个 i18n 键）。
-   * 更宽的判据（URL/品牌名/动作词）已删——它们会把有内容的正文判死。
+   * 这条推送体的**可疑点**（`empty` / `placeholder` / `key-only` / `action-directive`）。
+   *
+   * **只作诊断，不改变发送**（Chief 2026-12-07「投递层零审查」）：命中也照样原文发出，
+   * 检查与 fail-fast 在组装端（构建器产出后立即校验），投递层只负责把这份字交到读者手里。
+   * 有它，上游才知道自己的文案病在哪；没有它，就只能看到「读者收到一句话」。
    */
-  blockedBy?: 'empty' | 'placeholder' | 'key-only'
+  blockedBy?: 'empty' | 'placeholder' | 'key-only' | 'action-directive'
   /** `push-payload` 用：标题前 40 字（对账用，不是读者文案）。 */
   titlePreview?: string
   /** `push-payload` 用：正文前 40 字（同上）。 */

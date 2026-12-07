@@ -160,33 +160,39 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
         .map((candidate) => ({ candidate, entry: record.rendered?.[candidate] }))
         .find((candidate) => candidate.entry !== undefined)
       const picked = pickedEntry?.entry
-      // 被哪一格、哪条规矩拦下：诊断要能直接说出「因为哪句才没发」，否则只知被扣、不知扣了什么。
-      const pickBlockedByOf = (entry: { title: string; body: string; reason: string }): UnsendableReason | null => {
-        // 「整段是空的」才算空：单个字段空不拦——正文承载内容，标题可以在别处补齐。
+      /**
+       * **投递层零审查**（Chief 2026-12-07，用户把口径推到底）。这里只**记**，不**拦**：
+       * 未填占位符、整串像键、指向本条的动作句——三者都在组装端 fail-fast 挡住，
+       * 到了这里说明它已经是「内容源决定要发的东西」，投递层替它删内容等于让读者收到一句假话
+       * （「有一条新通知」）。诊断行仍然带上 `blockedBy`，让上游知道自己的文案病在哪。
+       */
+      const suspicionOf = (entry: { title: string; body: string; reason: string }): UnsendableReason | null => {
         if ([entry.title, entry.body, entry.reason].every((text) => text.trim().length === 0)) return 'empty'
-        return [entry.title, entry.body, entry.reason]
-          .map((text) => unsendableReason(text))
-          .find((reason) => reason !== null && reason !== 'empty') ?? null
+        for (const text of [entry.title, entry.body, entry.reason]) {
+          const reason = unsendableReason(text)
+          if (reason !== null) return reason
+          if (findActionDirective(text) !== null) return 'action-directive'
+        }
+        return null
       }
-      const blockedBy = picked === undefined ? null : pickBlockedByOf(picked)
-      const blocked = blockedBy !== null
-      // 走手机的那一条：把「发给读者的是哪一份」钉在一行里（含挑中哪一版、被谁拦）。
+      const blockedBy = picked === undefined ? null : suspicionOf(picked)
+      // 走手机的那一条：把「发给读者的是哪一份」钉在一行里（含挑中哪一版、可疑在哪）。
       if (record.appliedLevels?.includes('channel') === true) {
-        const decided = picked === undefined || blocked
         input.diagnostics?.({
           code: 'push-payload',
           at: input.now(),
           recordId: record.id,
           eventTypeId: record.eventTypeId,
           language,
-          source: decided ? 'fallback' : 'rendered',
+          source: picked === undefined ? 'fallback' : 'rendered',
           ...(pickedEntry === undefined ? {} : { pickedLanguage: pickedEntry.candidate }),
           ...(blockedBy === null ? {} : { blockedBy }),
-          titlePreview: (decided ? fallbackTitle : picked.title).slice(0, 40),
-          bodyPreview: (decided ? '' : picked.body).slice(0, 40)
+          titlePreview: (picked === undefined ? fallbackTitle : picked.title).slice(0, 40),
+          bodyPreview: (picked === undefined ? '' : picked.body).slice(0, 40)
         })
       }
-      if (picked === undefined || blocked) {
+      // **只有「一份文案都拿不到」才降级**；有成品就照发，哪怕它可疑（诊断行已记）。
+      if (picked === undefined) {
         if (!reportedUnresolved.has(record.id)) {
           reportedUnresolved.add(record.id)
           input.diagnostics?.({
@@ -402,7 +408,7 @@ export type NotificationDeliverySurface = ReturnType<typeof createNotificationDe
  * 这里不判断「该说哪句话」——那是源头的事；只判断这句话里有没有暴露我们的内部形状，
  * 或承诺一个当前表面做不到的动作。命中就整条按不可发处理（兜底句），**绝不替它改词**。
  */
-type UnsendableReason = 'empty' | 'placeholder' | 'key-only'
+type UnsendableReason = 'empty' | 'placeholder' | 'key-only' | 'action-directive'
 
 /**
  * **投递层是管道，不是内容审查**（Chief 2026-12-07 拍定，用户认可）。

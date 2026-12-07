@@ -131,32 +131,51 @@ describe('新形状：成品句子只挑不拼', () => {
   })
 })
 
-describe('平台只拦三类机器残留，其余原样发出', () => {
-  // 2026-12-07 用户/Chief 定：**投递层是管道，不是内容审查**。
-  const blockedCases: [string, NotificationContentByLanguage, string][] = [
+describe('投递层零审查：有成品就照发，只有一份都拿不到才兜底', () => {
+  // 2026-12-07 用户把口径推到底：**组装端 fail-fast，投递端零审查**。
+  // 这三条以前会被拦；现在它们必须原样发出去，问题由 `blockedBy` 诊断和构建器用例负责。
+  const suspiciousCases: [string, NotificationContentByLanguage, string][] = [
     ['未填占位符', {
-      'zh-CN': { title: '任务失败：{taskName}', body: 'x', reason: 'y' },
-      'en-US': { title: 'Task failed: {taskName}', body: 'x', reason: 'y' }
+      'zh-CN': { title: '任务失败：{taskName}', body: 'x', reason: 'y' }
     }, 'placeholder'],
     ['整串就是一个 i18n 键', {
-      'zh-CN': { title: 'notification.event.platform.x.title', body: 'x', reason: 'y' },
-      'en-US': { title: 'notification.event.platform.x.title', body: 'x', reason: 'y' }
+      'zh-CN': { title: 'notification.event.platform.x.title', body: 'x', reason: 'y' }
     }, 'key-only'],
-    ['整段一个字都没有', {
-      'zh-CN': { title: '', body: '  ', reason: '' },
-      'en-US': { title: '', body: '  ', reason: '' }
-    }, 'empty']
+    ['指向本条通知的动作承诺', {
+      'zh-CN': { title: '日报已完成', body: '11/06 这一期已经生成，点开可以看全文。', reason: 'y' }
+    }, 'action-directive']
   ]
 
-  it.each(blockedCases)('%s：走兜底句', async (_label, rendered) => {
+  it.each(suspiciousCases)('%s：**照样发出**，只在诊断行里记 blockedBy', async (_label, rendered, code) => {
     const { delivery, diagnostics } = harness('zh-CN')
-    const content = await delivery.resolveContent(record({ rendered }))
-    expect(content.title).toBe('有一条新通知')
-    expect(content.body).toBe('')
-    expect(diagnostics.map((entry) => entry.code)).toEqual(['copy-unresolved'])
+    const content = await delivery.resolveContent(record({
+      rendered,
+      appliedLevels: ['channel']
+    }))
+
+    // 原文照发：一个字都不许替内容源改。
+    expect(content.title).toBe(rendered['zh-CN']!.title)
+    expect(content.body).toBe(rendered['zh-CN']!.body)
+    expect(content.title).not.toBe('有一条新通知')
+    // 「改写成兜底」这条老行为必须彻底消失。
+    expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(false)
+    expect(diagnostics.find((entry) => entry.code === 'push-payload')).toMatchObject({
+      source: 'rendered',
+      blockedBy: code
+    })
   })
 
-  // 这四条是**反向**：它们以前会被拦，现在必须原样发出。任何一条被拦即红。
+  it('三段全空的成品也不再被替换：投递层不替内容源判断', async () => {
+    const { delivery, diagnostics } = harness('zh-CN')
+    const content = await delivery.resolveContent(record({
+      rendered: { 'zh-CN': { title: '', body: ' ', reason: '' } },
+      appliedLevels: ['channel']
+    }))
+    expect(content.body).toBe(' ')
+    expect(diagnostics.find((entry) => entry.code === 'push-payload')).toMatchObject({ blockedBy: 'empty' })
+  })
+
+  // 这四条是**反向**：以前它们被拦，现在必须原样发出。
   const sentCases: [string, NotificationContentByLanguage][] = [
     ['正文带官网页址（12-04 那条真实现场）', {
       'zh-CN': {
@@ -170,19 +189,14 @@ describe('平台只拦三类机器残留，其余原样发出', () => {
     }],
     ['句子里提到内部键（但不是整串）', {
       'zh-CN': { title: '日报已完成', body: '这条通知来自 notification.event.x 这个事件。', reason: 'y' }
-    }],
-    ['正文里写着「点开看全文」', {
-      'zh-CN': { title: '日报已完成', body: '11/06 这一期已经生成，点开可以看全文。', reason: 'y' }
     }]
   ]
 
   it.each(sentCases)('%s：原样发出，不降级', async (_label, rendered) => {
     const { delivery, diagnostics } = harness('zh-CN')
     const content = await delivery.resolveContent(record({ rendered }))
-
     expect(content.title).toBe(rendered['zh-CN']!.title)
     expect(content.body).toBe(rendered['zh-CN']!.body)
-    // 有内容却被替换成兜底句，是这次明确禁止的行为：这条断言就是它的红线。
     expect(content.title).not.toBe('有一条新通知')
     expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(false)
   })
@@ -520,7 +534,7 @@ describe('推送体对账（push-payload）：发给读者的是哪一份', () =
     expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(false)
   })
 
-  it('真被拦下时说明是哪条规矩（整串是键），且 source=fallback', async () => {
+  it('整串是键时不再降级：原文照发、诊断里说明是哪条规矩', async () => {
     const { delivery, diagnostics } = harness('zh-CN')
     const content = await delivery.resolveContent(record({
       rendered: { 'zh-CN': { title: '标题', body: 'notification.event.calendar.upcoming', reason: '原因' } },
@@ -528,11 +542,10 @@ describe('推送体对账（push-payload）：发给读者的是哪一份', () =
       eventTypeId: 'market-intelligence.calendar.event-upcoming'
     }))
 
-    expect(content.body).toBe('')
+    expect(content.body).toBe('notification.event.calendar.upcoming')
     const line = diagnostics.find((entry) => entry.code === 'push-payload')
-    expect(line).toMatchObject({ source: 'fallback', blockedBy: 'key-only' })
-    expect(line?.titlePreview).toBe('有一条新通知')
-    expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(true)
+    expect(line).toMatchObject({ source: 'rendered', blockedBy: 'key-only' })
+    expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(false)
   })
 
   it('不走手机的记录不记这一行（否则真故障被淹）', async () => {
