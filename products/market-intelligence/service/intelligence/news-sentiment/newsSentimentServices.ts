@@ -24,6 +24,13 @@ export type NewsSentimentServiceDeps = Readonly<{
   pipeline: IntelligencePipeline
   settingsStore: ReturnType<typeof createNewsSentimentSettingsStore>
   invoke: ReturnType<typeof createStructuredModelInvocationService>['invoke']
+  /**
+   * 纯文本调用口：给了就走四问字段流（一次一条、逐问短答），不给就留在旧的整块 JSON 分支。
+   * 两个口都透传下去，**评分服务自己决定**用哪一支，装配处不替它判断。
+   */
+  invokeText?: ReturnType<typeof createStructuredModelInvocationService>['invokeText']
+  /** 语言唯一来源：通用设置的界面语言（`getAppLanguage()`）。 */
+  getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** `resolveProfile` 也放进来：广场热门话题的调度要按「币安广场源开着没有」决定注册与否。 */
   profileStore: Pick<ReturnType<typeof createSourceProfileStore>, 'listProfiles' | 'resolveProfile'>
   hooks?: IntelligenceModulePlatformHooks
@@ -121,6 +128,8 @@ export function createNewsSentimentServices(
     ...(hooks?.getProviderState ? { getProviderState: hooks.getProviderState } : {}),
     ...(hooks?.getModelDefaults ? { getModelDefaults: hooks.getModelDefaults } : {}),
     invoke: structuredModelInvocation.invoke,
+    ...(deps.invokeText === undefined ? {} : { invokeText: deps.invokeText }),
+    ...(deps.getAppLanguage === undefined ? {} : { getAppLanguage: deps.getAppLanguage }),
     ...(hooks?.submitNotification
       ? {
           notificationDelivery: {

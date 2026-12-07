@@ -170,7 +170,8 @@ export function createStructuredModelInvocationService(deps: {
               resolved.model.modelId,
               {
                 ...(completion.status === undefined ? {} : { httpStatus: completion.status }),
-                ...(completion.transportErrorKind === undefined ? {} : { transportErrorKind: completion.transportErrorKind })
+                ...(completion.transportErrorKind === undefined ? {} : { transportErrorKind: completion.transportErrorKind }),
+                ...(completion.bodyPreview === undefined ? {} : { responseBodyPreview: completion.bodyPreview })
               }
             )
           }
@@ -298,7 +299,8 @@ export function createStructuredModelInvocationService(deps: {
               resolved.model.modelId,
               {
                 ...(completion.status === undefined ? {} : { httpStatus: completion.status }),
-                ...(completion.transportErrorKind === undefined ? {} : { transportErrorKind: completion.transportErrorKind })
+                ...(completion.transportErrorKind === undefined ? {} : { transportErrorKind: completion.transportErrorKind }),
+                ...(completion.bodyPreview === undefined ? {} : { responseBodyPreview: completion.bodyPreview })
               }
             )
           }
@@ -346,13 +348,14 @@ function failure(
   startedAt: number,
   providerId?: string,
   modelId?: string,
-  evidence?: Readonly<{ httpStatus?: number; transportErrorKind?: TransportErrorKind }>
+  evidence?: Readonly<{ httpStatus?: number; transportErrorKind?: TransportErrorKind; responseBodyPreview?: string }>
 ): StructuredModelTaskResult<never> {
   return {
     ok: false,
     errorCode,
     ...(evidence?.httpStatus === undefined ? {} : { httpStatus: evidence.httpStatus }),
     ...(evidence?.transportErrorKind === undefined ? {} : { transportErrorKind: evidence.transportErrorKind }),
+    ...(evidence?.responseBodyPreview === undefined ? {} : { responseBodyPreview: evidence.responseBodyPreview }),
     trace: createTrace(taskId, startedAt, providerId, modelId, errorCode)
   }
 }

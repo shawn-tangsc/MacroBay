@@ -1,4 +1,3 @@
-import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 
@@ -6,13 +5,18 @@ import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import {
   NEWS_SENTIMENT_CAVEATS,
-  NEWS_SENTIMENT_PROMPT_VERSION,
   NEWS_SENTIMENT_SOURCE_IDS,
   OKX_SENTIMENT_ANN_TYPES,
   type NewsSentimentJudgment,
   type NewsSentimentRecord
 } from '../schema/newsSentiment'
-import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
+import {
+  NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
+  createNewsSentimentItemJudge,
+  type NewsSentimentInvoke,
+  type NewsSentimentInvokeText
+} from './newsSentimentItemJudge'
+import { logNewsSentimentScoring, logNewsSentimentScoringRound } from './newsSentimentScoringLog'
 import { isUsableChineseTitle } from './newsTitleLanguage'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import { storyKeyOf } from './newsSentimentStoryKey'
@@ -36,7 +40,8 @@ import type { NewsSentimentTierThreshold } from '../../../contracts/newsSentimen
 import type { NewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import type { NewsSentimentStore } from './newsSentimentStore'
 
-export type NewsSentimentInvoke = StructuredModelInvocationService['invoke']
+export { NEWS_SENTIMENT_FIELD_PROMPT_VERSION } from './newsSentimentItemJudge'
+export type { NewsSentimentInvoke, NewsSentimentInvokeText } from './newsSentimentItemJudge'
 
 export type NewsSentimentScoringResult = Readonly<{
   processed: number
@@ -62,8 +67,6 @@ export type NewsSentimentScoringResult = Readonly<{
    */
 }>
 
-/** 154 §7.1：单条失败重试 1 次（一次调用 + 一次重试）。 */
-const MAX_ATTEMPTS_PER_ITEM = 2
 /** 154 §7.1：连续 3 条没拿到模型判断，本轮余下条目不再调用模型。 */
 const CONSECUTIVE_FAILURES_BEFORE_FALLBACK = 3
 
@@ -78,6 +81,10 @@ export function createNewsSentimentScoringService(deps: {
   getProviderState?: () => Promise<ProviderState>
   getModelDefaults?: () => Promise<ModelDefaultsSettings>
   invoke: NewsSentimentInvoke
+  /** 纯文本调用口：**有它就换四问字段流**，没有就留在旧 JSON 分支（切换当天要能回退）。 */
+  invokeText?: NewsSentimentInvokeText
+  /** 语言唯一来源：通用设置的界面语言（`getAppLanguage()`）。缺省按中文界面。 */
+  getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   now: () => string
   maxPerRun?: number
   /**
@@ -220,40 +227,6 @@ export function createNewsSentimentScoringService(deps: {
       let consecutiveModelFailures = 0
 
       /**
-       * One model attempt. `'invalid'` means the model answered but broke the contract; `'failed'`
-       * is the transient kind the caller is allowed to retry once.
-       */
-      const invokeOnce = async (
-        target: { itemId: string; sourceId: string; publishedAt: string; title: string },
-        body: string,
-        providerId: string,
-        modelId: string
-      ): Promise<NewsSentimentJudgment | 'invalid' | 'failed'> => {
-        try {
-          const result = await deps.invoke<NewsSentimentJudgment | null>({
-            taskId: `market-intelligence.news-sentiment:${target.itemId}`,
-            providerId,
-            modelId,
-            messages: buildNewsSentimentMessages({
-              sourceName: target.sourceId,
-              publishedAt: target.publishedAt,
-              title: target.title,
-              body
-            }),
-            parse: (raw) => {
-              const parsed = parseNewsPolarityModelOutput(raw, body)
-              return parsed.ok ? parsed.value : null
-            },
-            timeoutMs: 30_000
-          })
-          if (!result.ok) return 'failed'
-          return result.output ?? 'invalid'
-        } catch {
-          return 'failed'
-        }
-      }
-
-      /**
        * 同一个 UTC 日里已经有判断的条目：归并键的「同一天同一簇」要靠它们才成立。
        * 按日缓存，一轮 pass 里同一天的 20 条只读一次库；本轮新落库的条目也追加进来，
        * 否则同一批里两条讲同一件事的新闻会各拿自己的键（漏并）。
@@ -270,6 +243,29 @@ export function createNewsSentimentScoringService(deps: {
        * C 源级首次——`suppressArrivalNotices` 由采集侧按「这个源之前库内 0 条」给出，整轮不发。
        * 另加一条：这条**以前没有任何判定**（后补的判定不补发）。
        */
+      // 语言只在评分这一刻读一次（通用设置），写进记录；显示按记录判。
+      const language: 'zh-CN' | 'en-US' = await (deps.getAppLanguage?.() ?? Promise.resolve('zh-CN' as const))
+      const providerHost = (() => {
+        const state = providerState
+        const provider = state?.providers?.find((entry) => entry.id === model.providerId)
+        if (!provider?.baseUrl) return undefined
+        try { return new URL(provider.baseUrl).host } catch { return undefined }
+      })()
+      const host = providerHost
+
+      const itemJudge = createNewsSentimentItemJudge({
+        invoke: deps.invoke,
+        ...(deps.invokeText === undefined ? {} : { invokeText: deps.invokeText }),
+        language,
+        ...(host === undefined ? {} : { host }),
+        takeCall: () => {
+          if (modelCalls >= runBudget) return false
+          modelCalls += 1
+          return true
+        },
+        log: logNewsSentimentScoring
+      })
+
       const arrivalIds = input.itemIds?.length ? new Set(input.itemIds) : undefined
       const arrivalNoticesAllowed = arrivalIds !== undefined && input.rebuild !== true && input.suppressArrivalNotices !== true
 
@@ -301,6 +297,7 @@ export function createNewsSentimentScoringService(deps: {
         const providerId = model.providerId
         const modelId = model.modelId
         let modelJudgment: NewsSentimentJudgment | null = null
+        let scoredLanguageUsed: 'zh-CN' | 'en-US' | undefined, promptUsed: string | undefined
         let modelError: 'invalid' | 'failed' | 'budget' | 'degraded' = 'failed'
 
         if (modelCalls >= runBudget) {
@@ -308,28 +305,19 @@ export function createNewsSentimentScoringService(deps: {
         } else if (consecutiveModelFailures >= CONSECUTIVE_FAILURES_BEFORE_FALLBACK) {
           modelError = 'degraded'
         } else {
-          for (
-            let attempt = 0;
-            attempt < MAX_ATTEMPTS_PER_ITEM && modelCalls < runBudget;
-            attempt += 1
-          ) {
-            modelCalls += 1
-            const outcome = await invokeOnce(
-              { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt, title: item.title },
-              body,
-              providerId,
-              modelId
-            )
-            if (typeof outcome === 'object') {
-              modelJudgment = outcome
-              break
-            }
-            modelError = outcome
-            // 154 §7.1 retries a failed call once. An invalid output is an answer, not a transient
-            // fault — it keeps its own caveat instead of buying a second identical prompt.
-            if (outcome === 'invalid') break
+          const outcome = await itemJudge.judge(
+            { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt, title: item.title },
+            body,
+            providerId,
+            modelId
+          )
+          if (outcome.kind === 'ok') {
+            modelJudgment = outcome.judgment
+            scoredLanguageUsed = outcome.scoredLanguage
+            promptUsed = outcome.promptVersion
+          } else {
+            modelError = outcome.error
           }
-          if (!modelJudgment && modelCalls >= runBudget) modelError = 'budget'
         }
 
         if (modelJudgment === null) {
@@ -350,7 +338,7 @@ export function createNewsSentimentScoringService(deps: {
         consecutiveModelFailures = 0
         judgment = modelJudgment
         modelRefUsed = modelRef
-        promptVersion = NEWS_SENTIMENT_PROMPT_VERSION
+        promptVersion = promptUsed
         // 判出来了：从「卡住的」集合里移除，下一次不用再让位。
         attemptedUnjudged.delete(item.itemId)
 
@@ -367,6 +355,16 @@ export function createNewsSentimentScoringService(deps: {
           eventKind,
           peers
         })
+        if (storyKey === undefined) {
+          // 拼不出归并键是**事实**，不是静默：写明原因（没有实体 / 时间是坏的），这一条不进事件组、不触发。
+          logNewsSentimentScoring({
+            marker: 'mi.news-sentiment.story-key-missing',
+            itemId: item.itemId,
+            reason: entities.length === 0 ? 'no-entities' : 'invalid-published-at',
+            sourceId: item.sourceId,
+            publishedAt: item.publishedAt
+          })
+        }
         // 本轮后面的条目要能看见这一条（阻断 3）：先记进内存，写库之后它才在 peers 的库那半。
         storyPeers.recordScored({
           itemId: item.itemId,
@@ -388,7 +386,9 @@ export function createNewsSentimentScoringService(deps: {
           ...(item.sourceTrust ? { sourceTrust: item.sourceTrust } : {}),
           polarity: judgment.polarity,
           strength: judgment.strength,
-          confidence: judgment.confidence,
+          // 置信可缺席：四问链路不问它，落库时由存储记成「不可得」，不填 50/0。
+          ...(judgment.confidence === undefined ? {} : { confidence: judgment.confidence }),
+          ...(scoredLanguageUsed === undefined ? {} : { scoredLanguage: scoredLanguageUsed }),
           symbols: judgment.symbols,
           reasonCode: judgment.reasonCode,
           ...(judgment.evidenceQuote ? { evidenceQuote: judgment.evidenceQuote } : {}),
@@ -398,6 +398,9 @@ export function createNewsSentimentScoringService(deps: {
           ...(judgment.why ? { why: judgment.why } : {}),
           // 同一次评分调用顺带产出的中文标题：只入库供显示，不参与触发/推送。
           // 数据侧兜底（2026-12-07 界面设计签字）：超原题 2 倍或 >90 字视为没有译文，回落原文。
+          ...(judgment.reasonText === undefined ? {} : { reasonText: judgment.reasonText }),
+          ...(judgment.reasonState === undefined ? {} : { reasonState: judgment.reasonState }),
+          ...(judgment.titleTranslationState === undefined ? {} : { titleTranslationState: judgment.titleTranslationState }),
           ...(judgment.titleZh && isUsableChineseTitle(item.title, judgment.titleZh) ? { titleZh: judgment.titleZh } : {}),
           engine: 'model',
           ...(modelRefUsed ? { modelRef: modelRefUsed } : {}),
@@ -453,6 +456,19 @@ export function createNewsSentimentScoringService(deps: {
       // R39：新闻解读只有读者手动触发。评分这一步不再产出分析触发的候选；
       // R40 的到达通知与它的判据（`arrivalIds` / `earlier === undefined`）不受影响。
       // `rules` 只为旧调用方保留，恒 0（规则引擎已退役）；未评分原因在 `unscored` 里。
+      logNewsSentimentScoringRound({
+        channel: deps.invokeText === undefined ? 'json' : 'field',
+        language,
+        providerId: model.providerId,
+        modelId: model.modelId,
+        host,
+        candidates: candidates.length,
+        scored: modelCount,
+        unjudged,
+        failed,
+        modelCalls,
+        unscored
+      })
       return { processed, model: modelCount, rules: 0, skipped, failed, unjudged, modelCalls, unscored }
     }
   }

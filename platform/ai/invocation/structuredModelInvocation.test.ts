@@ -398,3 +398,47 @@ describe('createStructuredModelInvocationService', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+describe('invokeText 的失败证据：状态码 + 响应体前 200 字', () => {
+  it('非 2xx 时带 httpStatus 与截断后的响应体（排查要看服务端原话）', async () => {
+    const longBody = `{"error":"model 'default_model' not found"} ${'x'.repeat(300)}`
+    const service = createStructuredModelInvocationService({
+      getProviderState: async () => createReadyProviderState(),
+      fetch: vi.fn(async () => new Response(longBody, { status: 400 }))
+    })
+
+    const result = await service.invokeText({
+      taskId: 'field-1',
+      messages: [{ role: 'user', content: 'score this' }]
+    })
+
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.httpStatus).toBe(400)
+    expect(result.responseBodyPreview).toBe(longBody.slice(0, 200))
+    expect(result.responseBodyPreview!.length).toBe(200)
+    // 提示词不许跟着进日志证据。
+    expect(result.responseBodyPreview).not.toContain('score this')
+  })
+
+  it('2xx 成功时没有响应体预览：它不是成功路径的字段', async () => {
+    const service = createStructuredModelInvocationService({
+      getProviderState: async () => createReadyProviderState(),
+      fetch: vi.fn(async () =>
+        new Response(JSON.stringify({ choices: [{ message: { content: '  4  ' } }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        }))
+    })
+
+    const result = await service.invokeText({
+      taskId: 'field-2',
+      messages: [{ role: 'user', content: 'score this' }]
+    })
+
+    expect(result.ok).toBe(true)
+    if (!result.ok || !('text' in result)) return
+    expect(result.text).toBe('4')
+    expect('responseBodyPreview' in result).toBe(false)
+  })
+})

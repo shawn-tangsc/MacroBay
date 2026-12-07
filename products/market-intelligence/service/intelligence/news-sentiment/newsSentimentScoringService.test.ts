@@ -17,7 +17,7 @@ import { NEWS_SENTIMENT_PROMPT_VERSION } from '../schema/newsSentiment'
 import { NEWS_SENTIMENT_NOTIFICATION_AGENT_ID } from '../../../contracts/newsSentimentNotificationRole'
 import { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import { createInMemoryNewsSentimentSettingsStorage, createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
-import { createNewsSentimentScoringService, type NewsSentimentInvoke } from './newsSentimentScoringService'
+import { createNewsSentimentScoringService, NEWS_SENTIMENT_FIELD_PROMPT_VERSION, type NewsSentimentInvoke } from './newsSentimentScoringService'
 import { createNewsPushLedgerStore } from './newsPushLedgerStore'
 
 const BODY =
@@ -946,6 +946,193 @@ describe('未挂上的晚绑定不许静默', () => {
       expect(logged).toContain('MI_ANALYSIS_NEWS_EVENT_NOT_WIRED')
     } finally {
       warn.mockRestore()
+    }
+  })
+})
+
+describe('newsSentimentScoringService 四问链路（invokeText）', () => {
+  type Answers = { direction?: string[]; strength?: string[]; reason?: string[]; title?: string[] }
+
+  async function fieldHarness(options: {
+    language: 'zh-CN' | 'en-US'
+    answers?: Answers
+    items?: unknown[]
+    failCalls?: boolean
+  }) {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertDocument({
+      itemId: 'item-a',
+      sourceId: 'coindesk-rss',
+      url: 'https://www.coindesk.com/x',
+      fetchedAt: '2026-10-24T12:05:00.000Z',
+      bodyText: BODY,
+      bodyChars: BODY.length,
+      state: 'available'
+    })
+    const { state, providerId, modelId } = readyProviders()
+    const answers = options.answers ?? {}
+    const asked: string[] = []
+    const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
+      const text = request.messages.map((message) => message.content).join('\n')
+      const field = text.includes('eventKind')
+        ? 'direction'
+        : text.includes('integer from 1 to 5')
+          ? 'strength'
+          : text.includes('strength:')
+            ? 'reason'
+            : 'title'
+      asked.push(field)
+      if (options.failCalls === true) {
+        return { ok: false as const, errorCode: 'provider-error', httpStatus: 502, responseBodyPreview: 'bad gateway from model host', trace: { taskId: 't', durationMs: 1 } }
+      }
+      const replies = {
+        direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
+        strength: answers.strength ?? ['4'],
+        reason: answers.reason ?? ['交易所被盗，主流资产承压'],
+        title: answers.title ?? ['交易所被盗']
+      } as const
+      const answer = replies[field as keyof typeof replies]
+      const index = asked.filter((entry) => entry === field).length - 1
+      return {
+        ok: true as const,
+        text: answer[Math.min(index, answer.length - 1)] ?? '',
+        providerId,
+        modelId,
+        trace: { taskId: 't', durationMs: 1 }
+      }
+    })
+    const getAppLanguage = vi.fn(async () => options.language)
+    const service = createNewsSentimentScoringService({
+      pipeline: { listItems: () => (options.items ?? [item()]) as never[] },
+      store,
+      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+      getProviderState: async () => state,
+      getModelDefaults: async () => ({
+        assistantModelId: '',
+        agentModelId: '',
+        fastModelId: `${providerId}:${modelId}`,
+        translationModelId: '',
+        imageModelId: ''
+      }),
+      invoke: vi.fn() as unknown as NewsSentimentInvoke,
+      invokeText: invokeText as never,
+      getAppLanguage,
+      now: () => '2026-10-24T13:00:00.000Z'
+    })
+    return { store, service, invokeText, asked, getAppLanguage, modelRef: `${providerId}:${modelId}` }
+  }
+
+  it('中文界面：四问四次调用，判定照写、理由是中文、语言快照落库、置信缺席', async () => {
+    const { store, service, invokeText, asked, getAppLanguage } = await fieldHarness({ language: 'zh-CN' })
+    const result = await service.scoreItems({})
+
+    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 4 })
+    expect(asked).toEqual(['direction', 'strength', 'reason', 'title'])
+    expect(invokeText).toHaveBeenCalledTimes(4)
+    // 语言只读一次（评分那一刻），不在每问里各读一遍。
+    expect(getAppLanguage).toHaveBeenCalledTimes(1)
+
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record).toMatchObject({
+      polarity: 'bearish',
+      strength: 4,
+      eventKind: 'exploit',
+      reasonText: '交易所被盗，主流资产承压',
+      reasonState: 'done',
+      titleZh: '交易所被盗',
+      titleTranslationState: 'done',
+      scoredLanguage: 'zh-CN',
+      promptVersion: NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
+      engine: 'model'
+    })
+    // 用户 2026-12-08：问不到置信就是 NULL，绝不填 50/0——落库读回是缺席。
+    expect(record?.confidence).toBeUndefined()
+    expect(record?.entities?.map((entity) => entity.name)).toEqual(['BTC', 'ETH'])
+    expect(record?.symbols).toEqual(['BTC', 'ETH'])
+    // 有实体才有归并键（跨媒体归并靠它）。
+    expect(record?.storyKey).toMatch(/^story:\d{4}-\d{2}-\d{2}:/)
+  })
+
+  it('英文界面：三次调用，整问跳过 Q4，标题标 not-needed、理由用英文', async () => {
+    const { store, service, invokeText, asked } = await fieldHarness({
+      language: 'en-US',
+      answers: {
+        reason: ['An exchange was drained and majors are selling off.'],
+        title: ['这一问不该被问到']
+      }
+    })
+    const result = await service.scoreItems({})
+
+    expect(result).toMatchObject({ processed: 1, modelCalls: 3 })
+    expect(asked).toEqual(['direction', 'strength', 'reason'])
+    expect(invokeText).toHaveBeenCalledTimes(3)
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record?.titleZh).toBeUndefined()
+    expect(record?.titleTranslationState).toBe('not-needed')
+    expect(record?.reasonText).toBe('An exchange was drained and majors are selling off.')
+    expect(record?.scoredLanguage).toBe('en-US')
+  })
+
+  it('方向两次无效 → 整条未评分、不写半份记录、原因写 model-invalid-output', async () => {
+    const { store, service } = await fieldHarness({
+      language: 'zh-CN',
+      answers: { direction: ['sideways | BTC | other', 'sideways | BTC | other'] }
+    })
+    const result = await service.scoreItems({})
+
+    expect(result).toMatchObject({ processed: 0, unjudged: 1, rules: 0 })
+    expect(result.unscored['model-invalid-output']).toBe(1)
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
+  })
+
+  it('理由问不到 → 极性与强度照写、记具名失败码；判定不受拖累', async () => {
+    const { store, service } = await fieldHarness({
+      language: 'zh-CN',
+      answers: { reason: ['', ''] }
+    })
+    const result = await service.scoreItems({})
+
+    expect(result).toMatchObject({ processed: 1 })
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record).toMatchObject({ polarity: 'bearish', strength: 4, reasonState: 'failed:model-invalid-output' })
+    expect(record?.reasonText).toBeUndefined()
+  })
+
+  it('调用失败：整条未评分，日志带 HTTP 状态码与响应体前 200 字', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const { service } = await fieldHarness({ language: 'zh-CN', failCalls: true })
+      const result = await service.scoreItems({})
+      expect(result).toMatchObject({ processed: 0, unjudged: 1 })
+      const lines = warn.mock.calls.map((entry) => String(entry[0]))
+      const failure = lines.find((line) => line.includes('mi.news-sentiment.scoring.failed'))
+      expect(failure).toBeDefined()
+      expect(failure).toContain('"httpStatus":502')
+      expect(failure).toContain('bad gateway from model host')
+      expect(failure).toContain('"host":"example.com"')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('每轮结局有结构化日志；拼不出归并键写 story-key-missing:<原因>', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    try {
+      const { service } = await fieldHarness({
+        language: 'zh-CN',
+        answers: { direction: ['neutral | | other'] }
+      })
+      await service.scoreItems({})
+      const lines = info.mock.calls.map((entry) => String(entry[0]))
+      const round = lines.find((line) => line.includes('"marker":"mi.news-sentiment.scoring"'))
+      expect(round).toBeDefined()
+      expect(round).toContain('"channel":"field"')
+      expect(round).toContain('"scored":1')
+      const missing = lines.find((line) => line.includes('mi.news-sentiment.story-key-missing'))
+      expect(missing).toContain('story-key-missing')
+      expect(missing).toContain('no-entities')
+    } finally {
+      info.mockRestore()
     }
   })
 })

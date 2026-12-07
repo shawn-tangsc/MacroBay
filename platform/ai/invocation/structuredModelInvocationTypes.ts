@@ -64,5 +64,7 @@ export type StructuredModelTaskResult<TOutput> =
       httpStatus?: number
       /** 没收到响应时底层错误的归类；收到响应时不会出现。 */
       transportErrorKind?: TransportErrorKind
+      /** 非 2xx 的响应体前 200 字：排查要看到服务端原话，不只有状态码（2026-12-08）。 */
+      responseBodyPreview?: string
       trace: SafeModelInvocationTrace
     }

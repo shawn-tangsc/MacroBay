@@ -53,7 +53,10 @@ export function reportNewsSentimentStorageFailure(error: unknown): NewsSentiment
 export function createIntelligenceNewsSentiment(input: {
   dataDir: string
   pipeline: Parameters<typeof createNewsSentimentServices>[1]['pipeline']
-  structuredModelInvocation: { invoke: Parameters<typeof createNewsSentimentServices>[1]['invoke'] }
+  structuredModelInvocation: {
+    invoke: Parameters<typeof createNewsSentimentServices>[1]['invoke']
+    invokeText: Parameters<typeof createNewsSentimentServices>[1]['invokeText']
+  }
   profileStore: Parameters<typeof createNewsSentimentServices>[1]['profileStore']
   hooks: IntelligenceModulePlatformHooks
   /** 见 `NewsSentimentAutoAnalysisRead`：卡片上「未触发：原因」的读口，缺省则那一行不出现。 */
@@ -86,6 +89,8 @@ export function createIntelligenceNewsSentiment(input: {
       pipeline,
       settingsStore: newsSentimentSettingsStore,
       invoke: structuredModelInvocation.invoke,
+      ...(structuredModelInvocation.invokeText === undefined ? {} : { invokeText: structuredModelInvocation.invokeText }),
+      ...(hooks.getAppLanguage === undefined ? {} : { getAppLanguage: hooks.getAppLanguage }),
       profileStore,
       hooks,
       /**

@@ -23,6 +23,11 @@ export type ChatCompletionResult =
       status?: number
       /** 没收到响应时底层错误的归类（DNS / 拒绝 / 重置 / TLS / 超时 / 中止 / 未知）。 */
       transportErrorKind?: TransportErrorKind
+      /**
+       * 响应体前 200 字（2026-12-08）：非 2xx 时服务端说的话是排查的唯一线索，
+       * 「HTTP 500」本身说明不了是哪一步坏了。截断在这里做，调用方拿到的是已经收窄的文本。
+       */
+      bodyPreview?: string
     }
 
 export async function requestOpenAiCompatibleChatCompletion(
@@ -45,10 +50,11 @@ export async function requestOpenAiCompatibleChatCompletion(
     })
 
     if (!response.ok) {
+      const bodyPreview = await readBodyPreview(response)
       if (response.status === 429) {
-        return { ok: false, errorCode: 'rate-limited', status: response.status }
+        return { ok: false, errorCode: 'rate-limited', status: response.status, ...(bodyPreview === undefined ? {} : { bodyPreview }) }
       }
-      return { ok: false, errorCode: 'provider-error', status: response.status }
+      return { ok: false, errorCode: 'provider-error', status: response.status, ...(bodyPreview === undefined ? {} : { bodyPreview }) }
     }
 
     const payload = (await response.json()) as {
@@ -66,6 +72,18 @@ export async function requestOpenAiCompatibleChatCompletion(
     }
     // 没收到任何响应：把底层错误归进闭集，交给上层按事实判 `connect-failed` / `gateway-timeout`。
     return { ok: false, errorCode: 'provider-error', transportErrorKind: classifyTransportError(error) }
+  }
+}
+
+/**
+ * 非 2xx 的响应体前 200 字。读不出来就是「读不到」——不编空串，也不让读取失败盖住状态码。
+ */
+async function readBodyPreview(response: Response): Promise<string | undefined> {
+  try {
+    const text = (await response.text()).trim()
+    return text.length === 0 ? undefined : text.slice(0, 200)
+  } catch {
+    return undefined
   }
 }
 

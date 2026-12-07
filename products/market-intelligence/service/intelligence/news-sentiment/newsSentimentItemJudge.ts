@@ -1,0 +1,241 @@
+import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
+
+import { NEWS_SENTIMENT_PROMPT_VERSION, isNewsSymbol, type NewsSentimentJudgment } from '../schema/newsSentiment'
+import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
+import { scoreWithFieldQuestions, type FieldCallResult, type FieldQuestionMessage } from './newsSentimentFieldScoring'
+
+/**
+ * 一条新闻 → 一次判定：两条通道共用一个出口。
+ *
+ * - **四问字段流**（默认，走 `invokeText`）：逐问短答，答案由代码拼成记录；
+ * - **整块 JSON**（回退，走 `invoke`）：切换当天必须能退回旧链路，不是要长期维护两套。
+ *
+ * 抽取理由：`newsSentimentScoringService.ts` 贴着 500 行门禁，而「怎么问模型」与
+ * 「什么时候问、写哪个库、推不推」本来就是两件事。
+ */
+
+export type NewsSentimentInvoke = StructuredModelInvocationService['invoke']
+export type NewsSentimentInvokeText = StructuredModelInvocationService['invokeText']
+
+/** 四问链路的提示词版本（`isCurrent` 只比引擎与模型，升版本不触发重评）。 */
+export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v1'
+
+/** 整块 JSON 那一支的尝试次数（154 §7.1：一次调用 + 一次重试）。 */
+const MAX_ATTEMPTS_PER_ITEM = 2
+
+export type NewsSentimentItemJudgeOutcome =
+  | Readonly<{
+    kind: 'ok'
+    judgment: NewsSentimentJudgment
+    promptVersion: string
+    /** 走了哪条通道；四问链路才带语言快照。 */
+    channel: 'field' | 'json'
+    scoredLanguage?: 'zh-CN' | 'en-US'
+  }>
+  | Readonly<{ kind: 'fail'; error: 'invalid' | 'failed' | 'budget' }>
+
+export function createNewsSentimentItemJudge(deps: {
+  invoke: NewsSentimentInvoke
+  invokeText?: NewsSentimentInvokeText
+  /** 评分那一刻的界面语言（通用设置唯一读口）。 */
+  language: 'zh-CN' | 'en-US'
+  /** 日志里的主机名（失败归因要能看出是哪台模型服务）。 */
+  host?: string
+  /** 从整轮预算里取一次调用；取不到就是这一轮预算用完。 */
+  takeCall: () => boolean
+  log: (fields: Readonly<Record<string, unknown>>) => void
+}) {
+  /**
+   * 整块 JSON 的一支（回退）。`'invalid'` 是模型答了但破了契约；`'failed'` 是可以重试一次的
+   * 传输类失败。
+   */
+  const invokeOnce = async (
+    target: { itemId: string; sourceId: string; publishedAt: string; title: string },
+    body: string,
+    providerId: string,
+    modelId: string
+  ): Promise<NewsSentimentJudgment | 'invalid' | 'failed'> => {
+    try {
+      const result = await deps.invoke<NewsSentimentJudgment | null>({
+        taskId: `market-intelligence.news-sentiment:${target.itemId}`,
+        providerId,
+        modelId,
+        messages: buildNewsSentimentMessages({
+          sourceName: target.sourceId,
+          publishedAt: target.publishedAt,
+          title: target.title,
+          body
+        }),
+        parse: (raw) => {
+          const parsed = parseNewsPolarityModelOutput(raw, body)
+          return parsed.ok ? parsed.value : null
+        },
+        timeoutMs: 30_000
+      })
+      if (!result.ok) return 'failed'
+      return result.output ?? 'invalid'
+    } catch {
+      return 'failed'
+    }
+  }
+
+  /**
+   * 四问链路：一次一条，逐问调 `invokeText`，每次调用都从同一份预算里扣。
+   * 方向/强度问不完整条未评分——不写半份记录。
+   */
+  const judgeWithFieldQuestions = async (
+    target: { itemId: string; sourceId: string; publishedAt: string; title: string },
+    body: string,
+    providerId: string,
+    modelId: string
+  ): Promise<
+    Readonly<{ kind: 'ok'; judgment: NewsSentimentJudgment }> | Readonly<{ kind: 'fail'; error: 'invalid' | 'failed' | 'budget' }>
+  > => {
+    let budgetHit = false
+    let lastFailure: Readonly<{ errorCode: string; httpStatus?: number; bodyPreview?: string }> | undefined
+    let lastText: string | undefined
+    const call = async (
+      field: string,
+      messages: readonly FieldQuestionMessage[],
+      _attempt: number,
+      _maxTokens: number
+    ): Promise<FieldCallResult> => {
+      if (!deps.takeCall()) {
+        budgetHit = true
+        return { ok: false, errorCode: 'model-budget-exhausted', durationMs: 0 }
+      }
+      const startedAt = Date.now()
+      const result = await deps.invokeText!({
+        taskId: `market-intelligence.news-sentiment:${target.itemId}:${field}`,
+        providerId,
+        modelId,
+        messages: [...messages],
+        timeoutMs: 30_000
+      })
+      const durationMs = Date.now() - startedAt
+      if (!result.ok) {
+        lastFailure = {
+          errorCode: result.errorCode,
+          ...(result.httpStatus === undefined ? {} : { httpStatus: result.httpStatus }),
+          ...(result.responseBodyPreview === undefined ? {} : { bodyPreview: result.responseBodyPreview })
+        }
+        return { ok: false, errorCode: result.errorCode, durationMs }
+      }
+      if (!('text' in result)) {
+        lastFailure = { errorCode: 'invalid-json' }
+        return { ok: false, errorCode: 'invalid-json', durationMs }
+      }
+      lastText = result.text
+      return { ok: true, text: result.text, durationMs }
+    }
+
+    const scored = await scoreWithFieldQuestions({
+      title: target.title,
+      body,
+      sourceName: target.sourceId,
+      language: deps.language,
+      call
+    })
+
+    if (scored.ok) {
+      // 分问的 token 估算与耗时进结构化日志（用户 2026-12-08 的预算口径）。
+      deps.log({
+        marker: 'mi.news-sentiment.scoring.item',
+        itemId: target.itemId,
+        channel: 'field',
+        language: deps.language,
+        providerId,
+        modelId,
+        host: deps.host,
+        calls: scored.calls,
+        durations: scored.durations,
+        estimatedInputTokens: scored.estimatedInputTokens,
+        reasonState: scored.reasonState,
+        titleTranslationState: scored.titleTranslationState
+      })
+      const symbols = scored.entities
+        .filter((entity) => entity.kind === 'asset')
+        .map((entity) => entity.name.toUpperCase())
+        .filter((name) => isNewsSymbol(name))
+      return {
+        kind: 'ok',
+        judgment: {
+          polarity: scored.polarity,
+          strength: scored.strength,
+          // 置信不问：缺席，不填 50/0。
+          symbols: [...new Set(symbols)] as NewsSentimentJudgment['symbols'],
+          // 闭集的事件类就是这次判定「因为什么」，不再另造一个自由文本理由码。
+          reasonCode: scored.eventKind,
+          ...(scored.titleZh === undefined ? {} : { titleZh: scored.titleZh }),
+          ...(scored.reason === undefined ? {} : { reasonText: scored.reason }),
+          reasonState: scored.reasonState,
+          titleTranslationState: scored.titleTranslationState,
+          entities: [...scored.entities],
+          eventKind: scored.eventKind,
+          caveats: []
+        }
+      }
+    }
+
+    // 失败必须留痕：状态码 + 响应体前 200 字 + provider/host，再加模型原话前 500 字。
+    deps.log({
+      marker: 'mi.news-sentiment.scoring.failed',
+      itemId: target.itemId,
+      channel: 'field',
+      code: scored.code,
+      errorCode: lastFailure?.errorCode,
+      httpStatus: lastFailure?.httpStatus,
+      bodyPreview: lastFailure?.bodyPreview,
+      providerId,
+      modelId,
+      host: deps.host,
+      language: deps.language,
+      rawPreview: lastText === undefined ? undefined : lastText.slice(0, 500)
+    })
+    if (budgetHit) return { kind: 'fail', error: 'budget' }
+    return { kind: 'fail', error: lastFailure === undefined ? 'invalid' : 'failed' }
+  }
+
+  return {
+    /** 问一次模型，拿回一条判定（或一个具名失败类别）。 */
+    async judge(
+      target: { itemId: string; sourceId: string; publishedAt: string; title: string },
+      body: string,
+      providerId: string,
+      modelId: string
+    ): Promise<NewsSentimentItemJudgeOutcome> {
+      if (deps.invokeText !== undefined) {
+        const outcome = await judgeWithFieldQuestions(target, body, providerId, modelId)
+        return outcome.kind === 'ok'
+          ? {
+              kind: 'ok',
+              judgment: outcome.judgment,
+              promptVersion: NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
+              channel: 'field',
+              scoredLanguage: deps.language
+            }
+          : outcome
+      }
+
+      let modelJudgment: NewsSentimentJudgment | null = null
+      let modelError: 'invalid' | 'failed' | 'budget' = 'failed'
+      for (let attempt = 0; attempt < MAX_ATTEMPTS_PER_ITEM; attempt += 1) {
+        if (!deps.takeCall()) {
+          modelError = 'budget'
+          break
+        }
+        const outcome = await invokeOnce(target, body, providerId, modelId)
+        if (typeof outcome === 'object') {
+          modelJudgment = outcome
+          break
+        }
+        modelError = outcome
+        // 154 §7.1 retries a failed call once. An invalid output is an answer, not a transient
+        // fault — it keeps its own caveat instead of buying a second identical prompt.
+        if (outcome === 'invalid') break
+      }
+      if (modelJudgment === null) return { kind: 'fail', error: modelError }
+      return { kind: 'ok', judgment: modelJudgment, promptVersion: NEWS_SENTIMENT_PROMPT_VERSION, channel: 'json' }
+    }
+  }
+}
