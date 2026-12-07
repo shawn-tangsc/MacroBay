@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { capitalProfile } from './analysisSessionProfiles'
+import { capitalProfile, sessionProfileOf } from './analysisSessionProfiles'
 import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
 import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
@@ -85,7 +85,13 @@ describe('资金面平静日短版', () => {
     for (const id of ['flow', 'persistence', 'divergence', 'plan']) expect(calls).not.toContain(id)
 
     if (result.kind !== 'ok') return
-    const record = dialogueRecordOf({ dialogue: result, profile: capitalQuietProfile })
+    /**
+     * 记录必须按**实际用了哪一档**建（2026-12-07 真机那次：执行层换了短版，记录却拿完整版找答案，
+     * `conclusion` 不存在 → 整条结论落成「这次没拿到」，只有两边都有的 `watch` 活下来）。
+     * 这里故意跟编排器同一行写法：用执行层回报的 `profileId`，不是入参。
+     */
+    expect(result.profileId).toBe('capital-quiet')
+    const record = dialogueRecordOf({ dialogue: result, profile: sessionProfileOf(result.profileId) })
     expect(record.value.sessionNarrative.quiet).toBe(true)
     expect(record.value.conclusion.summary).toBe(ANSWERS.conclusion)
     // 两段故意留空：不是缺口句（缺口句会说「这次没拿到」，那是骗读者）。
@@ -96,6 +102,8 @@ describe('资金面平静日短版', () => {
     const body = sessionNarrativeBodyOf(record.value as unknown as Parameters<typeof sessionNarrativeBodyOf>[0]) ?? ''
     expect(body.startsWith('结论\n')).toBe(true)
     expect(body).toContain('接下来盯什么')
+    // `dataGaps` 为空时，任何一段都不许出现「这次没拿到」——那是「读不到」，不是「故意没写」。
+    for (const section of [body]) expect(section).not.toContain('这次没拿到')
     // 短版不印原因、不印动作、不印盘口标题。
     expect(body).not.toContain('怎么做')
     expect(body).not.toContain('建议：')
@@ -110,7 +118,9 @@ describe('资金面平静日短版', () => {
     expect(result.kind).toBe('ok')
     expect(calls).toEqual(['flow', 'persistence', 'divergence', 'watch', 'plan', 'chip'])
     if (result.kind !== 'ok') return
-    const record = dialogueRecordOf({ dialogue: result, profile: capitalProfile })
+    // 非平静日走完整版：执行层回报的就是入参那一档。
+    expect(result.profileId).toBe('capital')
+    const record = dialogueRecordOf({ dialogue: result, profile: sessionProfileOf(result.profileId) })
     expect(record.value.sessionNarrative.quiet).toBeUndefined()
     expect(sessionNarrativeBodyOf(record.value as unknown as Parameters<typeof sessionNarrativeBodyOf>[0])).toContain('建议：')
   })

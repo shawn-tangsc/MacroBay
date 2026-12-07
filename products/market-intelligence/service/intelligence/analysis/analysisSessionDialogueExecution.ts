@@ -3,7 +3,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
-import { sessionProfileOf, type SessionProfile } from './analysisSessionProfiles'
+import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisSessionProfiles'
 import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
 import { decideCapitalQuietDay } from './analysisCapitalQuietDay'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
@@ -49,6 +49,13 @@ export type SessionDialogueOutcome =
      * 提示词里早就写了「判不出写暂不判断」，模型照样写偏多，所以这条必须由代码兜底。
      */
     directionJudgeable: boolean
+    /**
+     * 这一跑**实际用了哪一档**（2026-12-07 真机：记录按完整版建，答案 id 对不上，只有 watch 活下来）。
+     *
+     * 执行层内部会按平静判据换档（`capital` → `capital-quiet`），调用方拿到的必须是换过之后的
+     * 那一档；按入参的档位建记录，`conclusion` 在完整版里不存在，整条结论就落成缺口句。
+     */
+    profileId: SessionProfileId
   }>
   | Readonly<{ kind: 'failed'; questionId: string; reason: string }>
 
@@ -100,7 +107,10 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     : triggerBriefLines({ entries: triggerEntries, language: input.language })
   // 要不要注入账本触发读数由**配置**说（子鼠、戌狗的「性质」一问只许读账本）。
   // 触发证据只在**运行要求它**时注入（ust-rates 那两条规则）；其余档不塞，免得模型把触发值说成最新价。
-  const wantsTriggerBrief = calendarEvent && (input.triggerBriefRequired === true || triggerBrief !== undefined)
+  // 触发证据给两档：辰龙（按发布读阈值）与子鼠（`signal.market-state.*` 的急动/突破读数）。
+  // 2026-12-07 用户要求「触发也要说明刚刚发生了什么」——没有这一份，第一段只能写缺口。
+  const marketState = profile.id === 'market-state'
+  const wantsTriggerBrief = (calendarEvent || marketState) && (input.triggerBriefRequired === true || triggerBrief !== undefined)
   const triggerBriefGap = !wantsTriggerBrief || triggerEntries !== undefined
     ? undefined
     : input.language === 'zh-CN'
@@ -192,6 +202,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   return {
     kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps,
     directionJudgeable,
+    profileId: profile.id,
     ...(authorBotId === undefined ? {} : { authorBotId })
   }
 }

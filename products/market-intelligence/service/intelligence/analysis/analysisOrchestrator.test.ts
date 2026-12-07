@@ -1317,7 +1317,7 @@ describe('analysisOrchestrator', () => {
   })
 })
 describe('news line through the orchestrator (R39 C)', () => {
-  it('validates its own contract, stores three paragraphs and writes no market side effects', async () => {
+  it('validates its own contract, stores three paragraphs, writes the timeline and pushes, and no market side effects', async () => {
     const newsFact = fixtureFact('triggered-news:item-1', 'news:item-1', 'news-sentiment', 'sentiment', 'BTC')
     // 正文里的两个百分数必须能在快照里找到出处：值直接用正文要引的数。
     const macroFact = { ...fixtureFact('fact-1', 'evidence-1', 'actual', 'macro', 'CPI'), value: 3.2 }
@@ -1382,11 +1382,12 @@ describe('news line through the orchestrator (R39 C)', () => {
     expect(conclusion.causalChain).toContain('短期偏空')
     // 结构化记录整块存着，供校验/审计。
     expect(summary.newsInterpretation).toMatchObject({ analysisKind: 'news', schemaVersion: 1, itemId: 'item-1' })
-    // 新闻线不该回潮的副作用：预测、时间轴、组指针、会话摘要、推送。
+    // 市场面那三件仍不写（预测、组指针、会话摘要）。时间轴与推送**要写**：用户 2026-12-07
+    // 「都统一」——读者点出来的那条也要出现在十二生肖殿、也要推手机，触发入口不许造成行为差异。
     expect(committed).toMatchObject({ predictions: [], recordGroupPointer: false })
-    expect(committed.timeline).toBeUndefined()
+    expect(committed.timeline).toBeDefined()
     expect(appendRunSummary).not.toHaveBeenCalled()
-    expect(notifyAnalysisConclusion).not.toHaveBeenCalled()
+    expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
   })
 
   it('shows the reader what is missing and refuses to give a direction when the model reports gaps', async () => {
