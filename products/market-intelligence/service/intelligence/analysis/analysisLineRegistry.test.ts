@@ -399,10 +399,11 @@ it('推送正文就是五段模板：补跑不写「刚刚」，无链接时整�
     const push = notice.bodyByLanguage?.['zh-CN'] ?? ''
     const lines = push.split('\n')
     expect(lines[0]).toBe('刚刚收到消息')
-    // 第二行是真实时刻（带日期与分钟），不是「刚刚」。
-    expect(lines[1]).toContain('09-25')
-    expect(lines[1]).toContain('06:00')
+    // 第二行是**事件发生时间**；这份正文没写事件时间，就印固定句——
+    // 不拿发布时间顶（用户 2026-12-07：发布时间在原文链接里，写了等于废话）。
+    expect(lines[1]).toContain('新闻未写明事件发生时间')
     expect(lines[1]).not.toContain('刚刚')
+    expect(push).not.toContain('09-25')
     // 五段标题按口径顺序出现。
     const order = ['发生了什么', '影响哪个市场', '我的判断'].map(title => push.indexOf(title))
     expect(order.every(index => index >= 0)).toBe(true)
