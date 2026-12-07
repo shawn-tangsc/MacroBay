@@ -1128,13 +1128,14 @@ describe('analysisOrchestrator', () => {
       await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
       expect(invokeText).toHaveBeenCalledTimes(6)
       const stored = commit.mock.calls[0]![0].summary
+      // 第一段仍是「谁在动」；第二段是**结构与来路**两问合一段（89a6f60f6 的共振版配置）。
       expect(stored.sessionNarrative).toMatchObject({
         previous: '这一拍是 BTC 在动，15 分钟涨 0.4%。',
-        judgement: '急动性质：2 小时与前值同向，属突破区间。'
+        judgement: '急动性质：2 小时与前值同向，属突破区间。\n\n跨资产同步：美元 15 分钟跌 0.05%，纳指同向走强。'
       })
-      // 跨资产与「接下来盯什么」合成第三段（配置里两问拼一段）。
-      expect(stored.sessionNarrative.expectation).toContain('美元 15 分钟跌')
-      expect(stored.sessionNarrative.expectation).toContain('接下来盯 24 小时相对强弱')
+      // 第三段只剩「接下来盯什么」：跨资产那一答已经并进第二段，不许在这里再出现一次。
+      expect(stored.sessionNarrative.expectation).toBe('接下来盯 24 小时相对强弱与美元 1 小时变化。')
+      expect(stored.sessionNarrative.expectation).not.toContain('美元 15 分钟跌')
       expect(stored.conclusion.direction).toBe('bullish')
       expect(stored.sessionPlan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
     })
