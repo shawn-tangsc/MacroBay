@@ -14,14 +14,31 @@ import { describe, expect, it } from 'vitest'
  */
 const css = readFileSync(join(__dirname, 'marketAnalysisWorkspace.css'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '')
+/** 基础那条住在 `intelligence.css`：同一个组件的两份样式，判据要两边都能查。 */
+const baseCss = readFileSync(join(__dirname, 'intelligence.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** 取一条选择器对应的声明块（同名选择器只应有一处；多于一处在下面顺手断死）。 */
-function blockOf(selector: string): string {
+function blockOf(selector: string, source: string = css): string {
   const pattern = new RegExp(`(?:^|\\n)\\s*${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'gu')
-  const matches = [...css.matchAll(pattern)].map(match => match[1] ?? '')
+  const matches = [...source.matchAll(pattern)].map(match => match[1] ?? '')
   expect(matches.length, `${selector} 应该恰好一条规则`).toBe(1)
   return matches[0]!
 }
+
+describe('时间轴的基础高度表达', () => {
+  /**
+   * 用户 2026-12-07 16:4x 指着 `intelligence.css` 那条说「里面这层，你不要加 min-height」：
+   * `min-height: 100%` 让内层强行撑满，和外层滚动容器打架。撑满改由 flex 表达。
+   */
+  it('no longer forces the inner layer to full height with a percentage', () => {
+    // 基础外观与布局分两条规则写在同一个文件里，两条都要查：任何一条带百分比高度都算没改干净。
+    const blocks = [...baseCss.matchAll(/(?:^|\n)\s*\.mi-analysis-timeline\s*\{([^}]*)\}/gu)].map(match => match[1] ?? '')
+    expect(blocks.length).toBeGreaterThan(0)
+    for (const block of blocks) expect(block).not.toMatch(/min-height:\s*100%/u)
+    expect(blocks.join('\n')).toContain('flex: 1 1 auto')
+  })
+})
 
 describe('时间轴的滚动容器', () => {
   it('does not let the agent-workspace section scroll with its content', () => {
