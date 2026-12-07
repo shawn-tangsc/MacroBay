@@ -303,6 +303,9 @@ export const marketCalendarTierByMetricKey: Readonly<Record<string, 1 | 2 | 3>> 
   // 与 `.SA.MOM` / `.NSA.YOY` 四个码在标准表里一行都没有，登记它们等于登记一个永远判不中的判据。
   // 真实存在的是 `.NONE.MOM` / `.NONE.AMOUNT` / `_CONTROL_GROUP.SA.MOM`；前两个的组与名字
   // 还没补上（见本轮报告），所以这里暂时只留对照组。
+  // 回填后（2026-12-07）真实出现的两个标准码：零售销售月率、新屋销售月率。
+  'US.RETAIL_SALES.SA.MOM': 2,
+  'US.NEW_HOME_SALES.SA.MOM': 2,
   'US.RETAIL_SALES_CONTROL_GROUP.SA.MOM': 2,
   // 这一轮批准升二级的码（只登记三张表里都已存在的那几个；零售销售与新屋销售的 `.NONE`
   // 变体还缺组/名字，单独跟进）。

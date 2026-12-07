@@ -150,7 +150,7 @@
       "why": "期次推算白名单（只有 3 个初请码允许按发布结构推周次）：写的是码本身，必须在这里；新增要改这份数据并发版过评审。"
     },
     "service/intelligence/macro-calendar/marketCalendarReleaseGroups.ts": {
-      "count": 274,
+      "count": 276,
       "why": "指标→组/分级/主测度的数据表本身：它就是那张事实表，不是抄件"
     },
     "service/intelligence/macro-calendar/marketCalendarZeroXRouterSourceMappings.ts": {

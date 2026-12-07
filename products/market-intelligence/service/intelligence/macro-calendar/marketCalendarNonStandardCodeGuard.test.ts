@@ -1,0 +1,50 @@
+import { existsSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * **标准表里不许出现「源身份」那一支的码**（用户 2026-12-07）。
+ *
+ * 零售销售、新屋销售这类指标，源给的是未季调写法（`.NONE.MOM`），而码表、分级表、月格名字位
+ * 认的是标准码（`.SA.MOM`）。两支并存 = 同一场发布两个身份：其中一支既没分级也没名字，
+ * 页面漏出来的就是一串裸码（用户截图里 `CA.UNEMPLOYMENT.NONE.RATE` 是同一类）。
+ *
+ * 判据只对**已经登记了标准码的那几个 US 指标**生效——`.NONE` 本身是合法测度（澳、加等国的
+ * 标准码就是 `.NONE.*`），不能一刀切禁掉，否则会误伤整片国际市场。
+ *
+ * 本机没有真库时跳过；有库时必须为空，红了就说明写入路径又把源身份直接落进标准表。
+ */
+const PAIRS = [
+  ['US.RETAIL_SALES.SA.MOM', 'US.RETAIL_SALES.NONE.MOM'],
+  ['US.NEW_HOME_SALES.SA.MOM', 'US.NEW_HOME_SALES.NONE.MOM']
+] as const
+
+const databasePath = process.env.MACRO_CALENDAR_DB
+  ?? `${process.env.HOME ?? ''}/Library/Application Support/MacroBay/products/market-intelligence/macro-calendar.sqlite`
+
+describe.skipIf(!existsSync(databasePath))('标准表里不许有源身份那一支的码', () => {
+  it('已经登记标准码的 US 指标，库里只剩标准码那一支', () => {
+    const database = new DatabaseSync(databasePath, { readOnly: true })
+    try {
+      const violations = PAIRS.filter(([, nonStandard]) => (database.prepare(
+        'select count(*) c from mi_calendar_events where metric_key = ?').get(nonStandard) as { c: number }).c > 0)
+        .map(([standard, nonStandard]) => `${nonStandard}（应并到 ${standard}）`)
+      expect(violations, `这些行还在用源身份当码：\n${violations.join('\n')}`).toEqual([])
+    } finally {
+      database.close()
+    }
+  })
+
+  it('标准码那一支确实有行：回填不是把行删掉换绿', () => {
+    const database = new DatabaseSync(databasePath, { readOnly: true })
+    try {
+      for (const [standard] of PAIRS) {
+        const count = (database.prepare(
+          'select count(*) c from mi_calendar_events where metric_key = ?').get(standard) as { c: number }).c
+        expect(count, `${standard} 一行都没有：回填只该换码，不该删行`).toBeGreaterThan(0)
+      }
+    } finally {
+      database.close()
+    }
+  })
+})
