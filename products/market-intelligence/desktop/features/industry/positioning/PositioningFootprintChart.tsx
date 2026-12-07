@@ -43,9 +43,16 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
     : undefined
   const price = (value: number): string => Math.round(value).toLocaleString('en-US')
   const volume = (value: number): string => value >= 1_000 ? `${(value / 1_000).toFixed(1)}K` : value.toFixed(0)
-  /** 右侧只放标注（最粗 / 清算 · 估算）；价格刻度贴左，与上方持仓图同一侧。 */
-  const labelX = box.width - box.padding.right + 4
-  const priceTickX = box.padding.left - 6
+  /**
+   * 右侧只放标注（最粗 / 清算 · 估算）；价格刻度贴左，与上方持仓图同一侧。
+   * 斜率不够时**先缩标注**：区间串要 94px，只剩 40px 就只写价位数字，连 40px 都没有就收起图上长标注
+   * ——注释让位给数据，不许反过来把绘图区挤成一条线（用户 2026-12-07 截图）。
+   */
+  const labelMode = plot === undefined
+    ? 'hidden'
+    : plot.rightLabelRoom >= 94 ? 'full' : plot.rightLabelRoom >= 40 ? 'compact' : 'hidden'
+  const labelX = (plot?.plotRight ?? box.width - box.padding.right) + 4
+  const priceTickX = plot === undefined ? box.padding.left - 6 : plot.plotLeft - 6
   const volumeTickY = box.height - box.padding.bottom + 14
   const unit = text.assets[asset]
 
@@ -59,9 +66,13 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
               y={band.y} width={Math.max(0, box.width - box.padding.right - box.padding.left)} height={band.height}>
               <title>{`${price(band.lowPrice)}–${price(band.highPrice)} · ${text.liquidationEstimated}`}</title>
             </rect>
-            <text className="mi-positioning-footprint__liquidation-label" x={labelX} y={band.y + band.height / 2 + 3}>
-              {`${price(band.lowPrice)}–${price(band.highPrice)} · ${text.liquidationEstimated}`}
-            </text>
+            {labelMode === 'hidden' ? null : (
+              <text className="mi-positioning-footprint__liquidation-label" x={labelX} y={band.y + band.height / 2 + 3}>
+                {labelMode === 'full'
+                  ? `${price(band.lowPrice)}–${price(band.highPrice)} · ${text.liquidationEstimated}`
+                  : `${price(band.highPrice)} · ${text.liquidationEstimated}`}
+              </text>
+            )}
           </g>
         ))}
         <line className="mi-positioning-footprint__axis" x1={plot.axisX} x2={plot.axisX}
@@ -77,9 +88,13 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
         ))}
         <line className="mi-positioning-footprint__widest" x1={box.padding.left} x2={box.width - box.padding.right}
           y1={plot.widest.y} y2={plot.widest.y} />
-        <text className="mi-positioning-footprint__widest-label" x={labelX} y={plot.widest.y + 3}>
-          {`${text.footprintWidest} ${price(plot.widest.lowPrice)}–${price(plot.widest.highPrice)}`}
-        </text>
+        {labelMode === 'hidden' ? null : (
+          <text className="mi-positioning-footprint__widest-label" x={labelX} y={plot.widest.y + 3}>
+            {labelMode === 'full'
+              ? `${text.footprintWidest} ${price(plot.widest.lowPrice)}–${price(plot.widest.highPrice)}`
+              : `${text.footprintWidest} ${price(plot.widest.highPrice)}`}
+          </text>
+        )}
         {plot.priceTicks.map((tick) => (
           <text key={tick.price} className="mi-positioning-footprint__tick" x={priceTickX} y={tick.y}
             textAnchor="end">
@@ -90,13 +105,13 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
             没有它，横向量纲全靠悬停猜（用户 2026-12-07 当场问「x 轴为什么放在右边」）。 */}
         <g className="mi-positioning-footprint__volume-axis">
           <text className="mi-positioning-footprint__volume-tick" data-volume-tick="sell"
-            x={box.padding.left} y={volumeTickY} textAnchor="start">
+            x={plot.plotLeft} y={volumeTickY} textAnchor="start">
             {`${volume(plot.volumeMax)} ${unit}`}
           </text>
           <text className="mi-positioning-footprint__volume-tick" data-volume-tick="zero"
             x={plot.axisX} y={volumeTickY} textAnchor="middle">{`0 ${unit}`}</text>
           <text className="mi-positioning-footprint__volume-tick" data-volume-tick="buy"
-            x={box.width - box.padding.right} y={volumeTickY} textAnchor="end">
+            x={plot.plotRight} y={volumeTickY} textAnchor="end">
             {`${volume(plot.volumeMax)} ${unit}`}
           </text>
         </g>

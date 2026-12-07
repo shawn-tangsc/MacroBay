@@ -67,8 +67,19 @@ export function liquidationOverlayBands(
   return Object.freeze([...bands].sort((a, b) => a.lowPrice - b.lowPrice).map((band) => Object.freeze(band)))
 }
 
+/**
+ * 绘图区保底宽度：再窄柱子就细到看不出形状（用户 2026-12-07 截图里「x 轴不见了」就是这条）。
+ * 宽度不够时**先缩右标签区**，其次才动绘图区——标签是注释，柱子才是数据。
+ */
+export const FOOTPRINT_MINIMUM_PLOT_WIDTH = 160
+
 export type FootprintPlot = Readonly<{
   bars: readonly FootprintBar[]
+  /** 绘图区左右边界（价格刻度与量轴都按它排，不另外算一套）。 */
+  plotLeft: number
+  plotRight: number
+  /** 右侧留给「最粗 / 清算 · 估算」标签的宽度：< 94 只能写短形式，< 40 就该收起。 */
+  rightLabelRoom: number
   /** 叠在足迹图上的清算参考带（价格已换算成 y）；空数组表示这一层没开或没有档位。 */
   liquidationBands: readonly Readonly<{ lowPrice: number; highPrice: number; notionalUsd: number; y: number; height: number }>[]
   /** 中轴（零量）的 x。 */
@@ -99,8 +110,11 @@ export function footprintPlot(
   const bands = result.bands[asset]
   if (bands.length === 0) return undefined
   const { width, height, padding } = box
-  const left = padding.left
-  const right = Math.max(left + 1, width - padding.right)
+  // 左边距要放得下五位数价位；窄画布时按比例收，但不低于 24。
+  const left = Math.min(padding.left, Math.max(24, Math.floor(width * 0.22)))
+  const available = Math.max(1, width - left)
+  const labelRoom = Math.max(0, Math.min(padding.right, available - FOOTPRINT_MINIMUM_PLOT_WIDTH))
+  const right = left + Math.max(1, available - labelRoom)
   const top = padding.top
   const bottom = Math.max(top + 1, height - padding.bottom)
   const axisX = left + (right - left) / 2
@@ -148,6 +162,9 @@ export function footprintPlot(
 
   return Object.freeze({
     bars: Object.freeze(bars),
+    plotLeft: left,
+    plotRight: right,
+    rightLabelRoom: Math.max(0, width - right),
     liquidationBands: Object.freeze(liquidationBands),
     volumeMax: maximum,
     axisX,
