@@ -118,13 +118,9 @@ mi: miText['zh-CN'],
             roles: { user: '你', assistant: '市场解读员', system: '系统' }, messageStates: { pending: '处理中', error: '运行失败', paused: '已暂停' },
             closeDetail: '关闭详情', detailUnavailable: '该节点的分析详情暂不可用。', readTrace: '最近一次读取', conclusionBlocks: { change: '本次变化', 'causal-chain': '因果链', condition: '判断前提', macro: '宏观侧', evidence: '证据强弱', 'data-gap': '数据缺口' },
             /** 盘口详情四段（用户 2026-12-06 21:3x）：标题与顺序写在一处，别处不另拼。 */
-            sessionNarrative: { past: '过去 8 小时', cause: '原因', expectation: '后面 8 小时预期', plan: '操作建议', suggested: '建议：', avoid: '避免：', missing: '这次没拿到（这一问没有完成）。' },
-            /** 辰龙那档（日历发布解读，2026-12-06 22:2x）：同样四段，标题换成发布解读的四块。 */
-            calendarEventNarrative: { event: '这场发布', variables: '关键变量', transmission: '传导与定价', scenarios: '情景与动作' },
-            /** 子鼠（市场状态，2026-12-06 规格）：四段标题按它自己的职责写。 */
-            marketStateNarrative: { move: '谁在一起动', nature: '共振的结构与来路', sync: '后面盯什么', plan: '怎么做' },
-            fearGreedNarrative: { fear: '怕到什么程度', why: '为什么值得说', divergence: '背离与接下来', plan: '操作建议' },
-            positioningNarrative: { position: '持仓与价格', nature: '费率与拥挤', watch: '环境与接下来盯什么', plan: '操作建议' }, capitalNarrative: { flow: '钱在往哪走', persistence: '是持续还是一次性', divergence: '背离与接下来', plan: '怎么做' }, capitalQuietNarrative: { conclusion: '结论', reasoning: '依据', expectation: '判断', plan: '操作建议' }, evidenceAndReasoning: '证据与推导', scenariosAndWatch: '情景与后续关注', scenarios: '情景', scenarioHorizons: { '0-15m': '15 分钟内', '15m-2h': '15 分钟–2 小时', '2h-24h': '2–24 小时', '1d-3d': '1–3 天' }, unknownScenarioHorizon: '其他周期', sectionCount: '{count} 条', dataCutoffLabel: '数据截止', notInvestmentAdvice: '不构成操作建议', triggerOrigin: {
+            /** 四段**没有标题**（用户 2026-12-07 定稿）：只剩动作两行的前缀与缺口语。 */
+            sessionNarrative: { suggested: '建议：', avoid: '避免：', missing: '这次没拿到（这一问没有完成）。' },
+            evidenceAndReasoning: '证据与推导', scenariosAndWatch: '情景与后续关注', scenarios: '情景', scenarioHorizons: { '0-15m': '15 分钟内', '15m-2h': '15 分钟–2 小时', '2h-24h': '2–24 小时', '1d-3d': '1–3 天' }, unknownScenarioHorizon: '其他周期', sectionCount: '{count} 条', dataCutoffLabel: '数据截止', notInvestmentAdvice: '不构成操作建议', triggerOrigin: {
               label: '触发来源：', separator: ' · ', unknown: '来源未知',
               category: { marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪', marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', calendarBroadcast: '日历播报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', macroReading: '宏观解读', scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知' },
               /**
@@ -2269,11 +2265,8 @@ mi: miText['en-US'],
             send: 'Send', sending: 'Analyzing', resize: 'Resize calendar and sentiment', failed: 'Send did not complete. Check the conversation and model configuration before retrying.', modelRequired: 'Select an available model for the crypto analyst in the shared Agent settings.',
             roles: { user: 'You', assistant: 'Market analyst', system: 'System' }, messageStates: { pending: 'Processing', error: 'Run failed', paused: 'Paused' },
             closeDetail: 'Close details', detailUnavailable: 'Details for this entry are unavailable.', readTrace: 'Last read', conclusionBlocks: { change: 'What changed', 'causal-chain': 'Causal chain', condition: 'Premises', macro: 'Macro', evidence: 'Evidence strength', 'data-gap': 'Data gaps' },
-            sessionNarrative: { past: 'Last 8 hours', cause: 'Why', expectation: 'Next 8 hours', plan: 'What to do', suggested: 'Do: ', avoid: 'Avoid: ', missing: 'Not available this time.' },
-            calendarEventNarrative: { event: 'This release', variables: 'Key variables', transmission: 'Transmission and pricing', scenarios: 'Scenarios and what to do' },
-            marketStateNarrative: { move: 'Who is moving together', nature: 'The shape and the source', sync: 'What to watch next', plan: 'What to do' },
-            fearGreedNarrative: { fear: 'How fearful', why: 'Why it matters', divergence: 'Divergence and next', plan: 'What to do' },
-            positioningNarrative: { position: 'Open interest and price', nature: 'Funding and crowding', watch: 'Backdrop and what to watch', plan: 'What to do' }, capitalNarrative: { flow: 'Where the money is going', persistence: 'Persistent or one-off', divergence: 'Divergence and what to watch', plan: 'What to do' }, capitalQuietNarrative: { conclusion: 'The call', reasoning: 'Why', expectation: 'What is likely', plan: 'What to do' }, evidenceAndReasoning: 'Evidence and reasoning', scenariosAndWatch: 'Scenarios and watch', scenarios: 'Scenarios', scenarioHorizons: { '0-15m': 'Within 15 minutes', '15m-2h': '15 minutes to 2 hours', '2h-24h': '2 to 24 hours', '1d-3d': '1 to 3 days' }, unknownScenarioHorizon: 'Other horizon', sectionCount: '{count} items', dataCutoffLabel: 'Data cutoff', notInvestmentAdvice: 'Not trading advice', triggerOrigin: {
+            sessionNarrative: { suggested: 'Do: ', avoid: 'Avoid: ', missing: 'Not available this time.' },
+            evidenceAndReasoning: 'Evidence and reasoning', scenariosAndWatch: 'Scenarios and watch', scenarios: 'Scenarios', scenarioHorizons: { '0-15m': 'Within 15 minutes', '15m-2h': '15 minutes to 2 hours', '2h-24h': '2 to 24 hours', '1d-3d': '1 to 3 days' }, unknownScenarioHorizon: 'Other horizon', sectionCount: '{count} items', dataCutoffLabel: 'Data cutoff', notInvestmentAdvice: 'Not trading advice', triggerOrigin: {
               label: 'Triggered by: ', separator: ' · ', unknown: 'Unknown source',
               category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', calendarBroadcast: 'Calendar broadcast', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', macroReading: 'Macro reading', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
               // The 干支 name: English gets the animal only (no transliterated earthly branch).

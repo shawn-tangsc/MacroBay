@@ -450,19 +450,19 @@ describe('结论正文：四段成段', () => {
   })
   const paragraph = () => host.querySelector<HTMLElement>('[data-session-narrative]')?.textContent ?? ''
 
-  it('renders one continuous paragraph — no blank lines, no per-part blocks, order kept', () => {
-    // 用户 2026-12-07：「我要的分析是一段人话，不是还要我点开详情看的东西。」
+  it('renders four paragraphs separated by exactly one blank line, in the fixed order', () => {
+    // 用户 2026-12-07：「就不能换行吗？」——四段各自成段、段间空一行；不是一坨，也不是分块加标题。
     render(sessionDetail())
-    const text = paragraph()
-    expect(text).not.toContain('\n\n')
-    expect(text).not.toContain('\n')
-    // 顺序：现状 → 论据 → 判断 → 建议。
-    const order = ['情绪仍在极端恐惧', '六条线索', '仍按出清看', '这份情绪对持仓的含义'].map(piece => text.indexOf(piece))
-    expect(order.every(index => index >= 0)).toBe(true)
-    expect([...order].sort((left, right) => left - right)).toEqual(order)
-    // 动作两行并在同一段里，仍带「建议：/避免：」前缀。
-    expect(text).toContain('建议：等确认再进')
-    expect(text).toContain('避免：追第一根')
+    const parts = paragraph().split('\n\n')
+    expect(parts).toHaveLength(4)
+    expect(parts[0]).toContain('情绪仍在极端恐惧')
+    expect(parts[1]).toContain('六条线索')
+    expect(parts[2]).toContain('仍按出清看')
+    expect(parts[3]).toContain('这份情绪对持仓的含义')
+    // 动作两行在第四段里，各占一行（不是标题、也不在第一段里）。
+    expect(parts[3]).toContain('建议：等确认再进')
+    expect(parts[3]).toContain('避免：追第一根')
+    expect(parts[0]).not.toContain('建议：')
   })
 
   it('writes no heading and no section label', () => {
@@ -476,9 +476,23 @@ describe('结论正文：四段成段', () => {
 
   it('keeps the paragraph and writes the gap sentence when one part came back empty', () => {
     render(sessionDetail({ sessionNarrative: { ...narrative, expectation: '   ' } }))
-    // 缺件不许整段消失：原位写缺口句，仍是一段。
-    expect(paragraph()).toContain(text.sessionNarrative.missing)
-    expect(paragraph()).not.toContain('\n\n')
+    const parts = paragraph().split('\n\n')
+    // 缺段不许整段消失：那一段写缺口句，四段仍在。
+    expect(parts).toHaveLength(4)
+    expect(parts[2]).toContain(text.sessionNarrative.missing)
+  })
+
+  it('puts the trigger sentence on its own line above the four paragraphs', () => {
+    // 读数触发：最前面单独一句「刚刚发生了什么」；它不属于四段中的任何一段。
+    const base = sessionDetail({
+      sessionNarrative: {
+        ...narrative,
+        trigger: { ruleId: 'fear-greed-index-move', dataDay: '2026-12-06', readings: [{ key: 'observedMove', value: -2 }] }
+      }
+    })
+    render(base)
+    expect(paragraph().split('\n\n')).toHaveLength(4)
+    expect(host.querySelector('.mi-analysis-timeline__trigger-note')?.textContent ?? '').not.toBe('')
   })
 
   it('still renders the six blocks for a record without the four sections (history is not rewritten)', () => {

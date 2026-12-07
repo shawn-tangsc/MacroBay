@@ -18,7 +18,6 @@ import { analysisPosterBadgeForRun, type AnalysisPosterBadgeKey } from './analys
 import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from '../../../contracts/analysisTriggerOrigin'
 import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
-import { sessionNarrativeTitlesOf, withoutRepeatedLeadingTitle } from './analysisConclusionNarrativeTitles'
 import { AnalysisConclusionSessionNarrative, composeTriggerNote } from './AnalysisConclusionSessionNarrative'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
 import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
@@ -50,20 +49,11 @@ export type AnalysisDetailText = Readonly<{
   noChange: string
   /** Section titles for the labelled parts of the conclusion body. */
   conclusionBlocks: Readonly<Record<string, string>>
-  /** 盘口四段（用户 2026-12-06 21:3x）：标题、两段动作前缀与缺口语都在这一处。 */
-  sessionNarrative: Readonly<{ past: string; cause: string; expectation: string; plan: string; suggested: string; avoid: string; missing: string }>
-  /** 辰龙那档（发布解读）四段的标题。 */
-  calendarEventNarrative: Readonly<{ event: string; variables: string; transmission: string; scenarios: string }>
-  /** 子鼠那档（市场状态）四段的标题。 */
-  marketStateNarrative: Readonly<{ move: string; nature: string; sync: string; plan: string }>
-  /** 寅虎那档（恐惧贪婪）四段的标题。 */
-  fearGreedNarrative: Readonly<{ fear: string; why: string; divergence: string; plan: string }>
-  /** 戌狗那档（永续持仓与费率）四段的标题。 */
-  positioningNarrative: Readonly<{ position: string; nature: string; watch: string; plan: string }>
-  /** 未羊那档（资金面）四段的标题：钱在往哪走 / 是持续还是一次性 / 背离与接下来 / 怎么做。 */
-  capitalNarrative: Readonly<{ flow: string; persistence: string; divergence: string; plan: string }>
-  /** 资金面平静日短版：结论 / 论证 / 预期判断 三个标题。 */
-  capitalQuietNarrative: Readonly<{ conclusion: string; reasoning: string; expectation: string; plan: string }>
+  /**
+   * 结论正文的文案：四段**没有标题**（用户 2026-12-07 定稿），只剩动作两行的前缀与缺口语。
+   * 六套「xxNarrative」标题已整套退场（`analysisConclusionNarrativeTitles` 同笔删除）。
+   */
+  sessionNarrative: Readonly<{ suggested: string; avoid: string; missing: string }>
   /** 合并六类主张的那一块：证据与推导。 */
   evidenceAndReasoning: string
   /** 情景与后续关注：情景、预测与催化剂合在一块。 */
@@ -191,20 +181,11 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
    * 没有的旧记录**照旧显示六块**——历史不回改、不报错。
    */
   const sessionNarrative = detail.summary.sessionNarrative
-  /** 正文为空就写缺口句：**留标题、正文不空**（缺段不许出现空标题）。 */
-  const bodyOf = (value: string | undefined): string =>
-    value === undefined || value.trim() === '' ? text.sessionNarrative.missing : value.trim()
   /**
-   * 发布解读那档的四个标题；盘口那档用 sessionNarrative 那套。
-   * 平静日短版（用户 2026-12-08）只印两段，且用短版自己的标题。
+   * 四段**没有小标题**（用户 2026-12-07 定稿）：分段只为让眼睛有落点，不为分模块。
+   * 段间空一行、每段直接以完整句子开头；标题整套退场，`analysisConclusionNarrativeTitles` 已删。
    */
   const sessionQuiet = sessionNarrative?.quiet === true
-  const sessionTitles = sessionNarrativeTitlesOf(sessionNarrative?.kind, text, sessionQuiet)
-  const sessionSection = (id: string, title: string, value: string | undefined): React.ReactElement =>
-    <DetailGroup id={id} title={title} text={text} resolveText={resolveProductText}>
-      {/* 小标题已经说过的话，正文不许再说一遍（2026-12-07 真机：「谁在一起动 谁在一起动…」）。 */}
-      <p className="mi-analysis-timeline__caveat">{bodyOf(value === undefined ? undefined : withoutRepeatedLeadingTitle(value, title))}</p>
-    </DetailGroup>
   /**
    * 那一行小字：复盘写「本次为复盘 · 首份 …」，首份写触发来源。
    *
@@ -366,16 +347,11 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
     </> : <>
       <AnalysisConclusionSessionNarrative
         narrative={sessionNarrative}
-        titles={sessionTitles}
+        plan={detail.summary.sessionPlan}
         quiet={sessionQuiet}
         triggerNote={triggerNote}
-        renderSection={sessionSection}
-        renderPlan={() => (
-          <DetailGroup id="session-plan" title={sessionTitles.plan} text={text} resolveText={resolveProductText}>
-            <p className="mi-analysis-timeline__caveat" data-session-line="suggested">{text.sessionNarrative.suggested}{bodyOf(detail.summary.sessionPlan?.suggested)}</p>
-            <p className="mi-analysis-timeline__caveat" data-session-line="avoid">{text.sessionNarrative.avoid}{bodyOf(detail.summary.sessionPlan?.avoid)}</p>
-          </DetailGroup>
-        )}
+        missingText={text.sessionNarrative.missing}
+        labels={{ suggested: text.sessionNarrative.suggested, avoid: text.sessionNarrative.avoid }}
       />
     </>}
     <footer className="mi-analysis-timeline__data-cutoff">

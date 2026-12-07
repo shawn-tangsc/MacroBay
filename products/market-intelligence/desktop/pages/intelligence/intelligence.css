@@ -141,6 +141,9 @@
 .mi-analysis-timeline__prediction { display: grid; gap: 5px; padding: 10px 12px; border-left: 2px solid var(--accent); background: color-mix(in srgb, var(--surface) 90%, var(--accent)); }
 .mi-analysis-timeline__prediction > div { justify-content: space-between; gap: 12px; }
 .mi-analysis-timeline__prediction strong { color: var(--text-strong); font-size: 12px; }
+/* 结论正文：四段各自成段、段间空一行（用户 2026-12-07 定稿）。换行靠 `\n\n` + pre-wrap，
+   不靠空 <p>、不靠分隔线、不靠小标题。 */
+.mi-analysis-timeline__session-narrative { margin: 0 0 var(--space-4); white-space: pre-wrap; line-height: var(--line-body); }
 .mi-analysis-timeline__caveat, .mi-analysis-timeline__agent-note { padding: 8px 10px; border-left: 2px solid var(--border); background: var(--surface-soft); }
 .mi-analysis-timeline__audit { border-top: 1px solid var(--border); padding-top: 10px; }
 .mi-analysis-timeline__audit summary { color: var(--muted); cursor: pointer; font-size: 11px; }

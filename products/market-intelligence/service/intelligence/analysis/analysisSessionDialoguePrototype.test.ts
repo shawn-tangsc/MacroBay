@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { productText } from '../../../desktop/shared/i18n/productText'
 import {
   buildSessionOpenQuestionMessage,
-  calendarEventNarrativeSectionLabels,
-  marketStateNarrativeSectionLabels,
   sessionNarrativeBodyOf,
   composeSessionNarrative,
   failurePolicyOf,
@@ -172,17 +169,4 @@ describe('日历发布的四段：标题与顺序都按档取', () => {
     expect(legacy).toContain('过去 8 小时')
   })
 
-  it('keeps the market-state titles word for word with the panel copy', () => {
-    const zh = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.marketStateNarrative
-    const en = productText['en-US'].pages.intelligence.portal.analysisWorkspace.marketStateNarrative
-    expect(marketStateNarrativeSectionLabels['zh-CN']).toEqual({ previous: zh.move, judgement: zh.nature, expectation: zh.sync, plan: zh.plan })
-    expect(marketStateNarrativeSectionLabels['en-US']).toEqual({ previous: en.move, judgement: en.nature, expectation: en.sync, plan: en.plan })
-  })
-
-  it('matches the panel copy word for word (either side changes → this reds)', () => {
-    const zh = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.calendarEventNarrative
-    const en = productText['en-US'].pages.intelligence.portal.analysisWorkspace.calendarEventNarrative
-    expect(calendarEventNarrativeSectionLabels['zh-CN']).toEqual({ previous: zh.event, judgement: zh.variables, expectation: zh.transmission, plan: zh.scenarios })
-    expect(calendarEventNarrativeSectionLabels['en-US']).toEqual({ previous: en.event, judgement: en.variables, expectation: en.transmission, plan: en.scenarios })
-  })
 })
