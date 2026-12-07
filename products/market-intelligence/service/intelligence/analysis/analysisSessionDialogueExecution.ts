@@ -41,6 +41,14 @@ export type SessionDialogueOutcome =
      * 时间轴上那一行就成了「这次没记录是谁写的」（2026-12-07 真机）。
      */
     authorBotId?: string
+    /**
+     * 这次的数据够不够判方向（**数据判据，不靠模型自觉**）。
+     *
+     * 门槛：2 小时或 8 小时收益至少一档，**并且**有相对强弱 2h。达不到时芯片必须是「暂不判断」——
+     * 2026-12-07 真机：快照只剩 24 小时一档，正文写「看不清」，芯片却给「偏多」，读者一眼就抓到自相矛盾。
+     * 提示词里早就写了「判不出写暂不判断」，模型照样写偏多，所以这条必须由代码兜底。
+     */
+    directionJudgeable: boolean
   }>
   | Readonly<{ kind: 'failed'; questionId: string; reason: string }>
 
@@ -176,8 +184,14 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     }))
   })
   if (dialogue.kind !== 'ok') return { kind: 'failed', questionId: dialogue.questionId, reason: dialogue.reason }
+  // 数据门槛只属于**子鼠**（共振方向）：2h/8h 收益至少一档 + 相对强弱 2h，缺则作废模型写的方向。
+  // 别的档位用各自的判据（辰龙按发布的实际/预期，盘口按它那几路），不套这一条。
+  const metricsSeen = new Set(facts.map(fact => (fact as { metric?: string }).metric))
+  const directionJudgeable = profile.id !== 'market-state' ||
+    ((metricsSeen.has('price-return-2h') || metricsSeen.has('price-return-8h')) && metricsSeen.has('relative-return-2h'))
   return {
     kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps,
+    directionJudgeable,
     ...(authorBotId === undefined ? {} : { authorBotId })
   }
 }

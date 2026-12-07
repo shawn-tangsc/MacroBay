@@ -148,6 +148,26 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     expect(record.value.conclusion.dataGaps.join(' ')).not.toContain('slice-empty')
   })
 
+  it('refuses a direction when the data cannot support one, even if the model wrote one', async () => {
+    // 2026-12-07 真机：快照只剩 24 小时一档，正文写「看不清」，芯片却给「偏多」。
+    // 门槛是数据判据（2h/8h 收益至少一档 + 相对强弱 2h），不是「模型自不自觉」。
+    const only24h = [priceFact('price-return-24h', 2.1, 'percent')]
+    const result = await runSessionOpenDialogueForRun({
+      runId: 'mi-ar-market-state', asOf: '2026-12-06T23:00:00.000Z', facts: only24h, evidenceRefs: [],
+      language: 'zh-CN', profile: marketStateProfile, signal: undefined, now: () => '2026-12-06T23:00:00.000Z',
+      invokeText: vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+        const id = cueOf(messages.map(message => message.content).join('\n'))
+        // 模型硬写「偏多」——代码必须把它压成「暂不判断」。
+        return { ok: true as const, text: id === 'chip' ? '方向：偏多｜置信度：高' : (answersById[id] ?? '') }
+      })
+    })
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.directionJudgeable).toBe(false)
+    const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
+    expect(record.direction).toBe('undecided')
+  })
+
   it('treats “read but matches no combination” as an answer, not a gap', async () => {
     // Chief 2026-12-06 的裁定：那是有效结论。它必须是 judgement 那一段的**正文**，不是缺口句。
     const { result } = await runMarketState({ answer: (id) => id === 'nature' ? '读到了，但不像任何已知剧本。' : (answersById[id] ?? '') })

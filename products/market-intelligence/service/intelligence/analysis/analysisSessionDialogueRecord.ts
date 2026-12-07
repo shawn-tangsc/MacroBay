@@ -93,7 +93,8 @@ export function dialogueRecordOf(input: Readonly<{
   profile: SessionProfile
 }>): DialogueRecord {
   const { dialogue, profile } = input
-  const direction = directionOf(dialogue.narrative)
+  // 数据不够判方向时，芯片一律「暂不判断」——不让模型用一句话把不确定性说成方向。
+  const direction = dialogue.directionJudgeable === false ? 'undecided' : directionOf(dialogue.narrative)
   /**
    * 四段由**配置**合成（2026-12-06 23:0x 参数化）：一段可以由一问或多问组成
    * （发布解读的「传导与定价」就是两问拼的），拼法是配置里的 `sections.from`。
