@@ -81,3 +81,29 @@ describe('crossAssetCaveatsOf', () => {
     expect([...caveatsOf([], 'not-wired').caveats]).toEqual([])
   })
 })
+
+describe('读失败必须留下原因，而且要落进产品日志', () => {
+  it('carries the per-range failure reason into the diagnostic line', async () => {
+    const { writeCrossAssetDiagnostic, crossAssetFailureReason } = await import('./crossAssetDiagnostics')
+    const { setAnalysisDiagnosticLog, resetAnalysisDiagnosticLog } = await import('../analysis/analysisDiagnosticLog')
+    const calls: unknown[][] = []
+    setAnalysisDiagnosticLog((level, event, fields) => { calls.push([level, event, fields]) })
+    try {
+      writeCrossAssetDiagnostic(JSON.stringify({ marker: 'MI_ANALYSIS_CROSS_ASSET_LEGS_MISSING', asOf: AS_OF, legs: ['美元'], reason: '1h:timeout,7d:invalid-response' }))
+    } finally {
+      resetAnalysisDiagnosticLog()
+    }
+    expect(calls).toHaveLength(1)
+    const [level, event, fields] = calls[0]!
+    expect(level).toBe('warn')
+    expect(event).toBe('MI_ANALYSIS_CROSS_ASSET_LEGS_MISSING')
+    // 这两样是「下次还出这个故障时能查」的全部依据：哪几条腿缺 + 哪几档为什么失败。
+    expect(fields).toMatchObject({ legs: ['美元'], reason: '1h:timeout,7d:invalid-response' })
+    // 原因分类：timeout / 解析 / 上游码分开，不写成一句「unavailable」。
+    expect(crossAssetFailureReason(Object.assign(new Error('request timed out'), { name: 'TimeoutError' }))).toBe('timeout')
+    expect(crossAssetFailureReason(new Error('invalid json payload'))).toBe('invalid-response')
+    expect(crossAssetFailureReason(new Error('429 too many requests'))).toBe('rate-limited')
+    expect(crossAssetFailureReason(new Error('403 forbidden'))).toBe('credential-or-plan')
+    expect(crossAssetFailureReason(new Error('socket hang up'))).toBe('transport-unavailable')
+  })
+})

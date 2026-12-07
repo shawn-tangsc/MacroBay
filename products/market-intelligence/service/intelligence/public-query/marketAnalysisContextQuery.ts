@@ -16,6 +16,7 @@ import {
 import type { CrossAssetRange, CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import { crossAssetAnalysisRanges } from '../cross-asset/crossAssetAnalysisWindows'
 import { crossAssetCaveatsOf } from './crossAssetDomainCaveats'
+import { readCrossAssetSnapshots, writeCrossAssetDiagnostic } from './crossAssetDiagnostics'
 import { safeProject } from './domainObservationMerge'
 import type { AgentSafeEvidenceRef } from './queryContracts'
 import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
@@ -181,14 +182,15 @@ export async function buildMarketAnalysisContext(
     // One snapshot per range: a single range cannot carry 15m/2h/24h/3d (the 24h close is published
     // as a metric and the 7d curve is hourly). `projectCrossAsset` turns an empty map into
     // `not-comparable`, and `safeProject` keeps a throwing read from failing the whole analysis.
-    const snapshots = new Map<CrossAssetRange, CrossAssetSnapshot>()
-    for (const range of crossAssetAnalysisRanges) {
-      const snapshot = await safeQuery(() => publicQueryService.queryCrossAssetSnapshot({ range, asOf: input.asOf, knowledgeAt: input.asOf }))
-      if (snapshot) snapshots.set(range, snapshot)
-    }
+    // 每一档读一次；失败档位与原因由 `readCrossAssetSnapshots` 收成一行（1h:timeout,…），随腿名进日志。
+    const read = await readCrossAssetSnapshots({
+      ranges: crossAssetAnalysisRanges, asOf: input.asOf,
+      query: range => publicQueryService.queryCrossAssetSnapshot({ range, asOf: input.asOf, knowledgeAt: input.asOf })
+    })
+    const snapshots = read.snapshots
     safeProject(() => projectCrossAsset(snapshots, input.asOf, facts, caveats, observations), observations, 'cross-asset', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
     crossAssetCaveatsOf({ caveats, snapshots: [...snapshots.values()], asOf: input.asOf,
-      failure: publicQueryService.getCrossAssetQueryFailure?.() ?? null, log: (line) => console.warn(line) })
+      failure: publicQueryService.getCrossAssetQueryFailure?.() ?? read.failure, log: writeCrossAssetDiagnostic })
   } else observations['cross-asset'] = observation('not-comparable', 'missing', 0, 0, ['domain-not-requested'])
 
   attachQueryEvidence(facts, evidenceRefs, input.asOf)
