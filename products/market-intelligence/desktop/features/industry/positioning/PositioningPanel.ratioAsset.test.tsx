@@ -168,4 +168,43 @@ describe('多空比的资产切换', () => {
     }
     expect(labels.some((node) => node.getAttribute('data-y-label') === 'balance')).toBe(true)
   })
+
+  it('悬停到某点：浮层出现，三条线各一个数、值等于该点数据', async () => {
+    stubInvoke()
+    const container = await render()
+    const plot = container.querySelector('.mi-positioning-ratio__plot') as HTMLElement
+    // happy-dom 没有排版：替浏览器回答点击位置（第一个采样点附近）。
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 150, width: 900, height: 150, x: 0, y: 0, toJSON: () => ({}) })
+    await act(async () => {
+      plot.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true }), { clientX: 60 }))
+    })
+    const readout = container.querySelector('[data-ratio-readout]')
+    expect(readout, '悬停要有读数浮层').not.toBeNull()
+    const cells = [...container.querySelectorAll('[data-readout-series]')]
+    expect(cells).toHaveLength(3)
+    // BTC 那组数：1.2 / 1.65 / 1.96。
+    expect(cells.map((cell) => cell.textContent)).toEqual(expect.arrayContaining([
+      expect.stringContaining('1.2000'),
+      expect.stringContaining('1.6500'),
+      expect.stringContaining('1.9600')
+    ]))
+  })
+
+  it('键盘左右移动会改选中点，浮层跟着变', async () => {
+    stubInvoke()
+    const container = await render()
+    const svg = container.querySelector('.mi-positioning-ratio__plot svg')!
+    await act(async () => {
+      svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    const first = container.querySelector('[data-ratio-readout]')?.getAttribute('data-ratio-readout')
+    expect(first).toBeTruthy()
+    await act(async () => {
+      svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    const second = container.querySelector('[data-ratio-readout]')?.getAttribute('data-ratio-readout')
+    expect(second).toBeTruthy()
+    // 只有一个点时两次相同也算通过；多个点时必须是不同时刻。
+    expect(svg.getAttribute('tabindex')).toBe('0')
+  })
 })

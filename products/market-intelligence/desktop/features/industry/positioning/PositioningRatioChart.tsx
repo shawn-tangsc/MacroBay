@@ -17,6 +17,13 @@ import type { PositioningPanelText } from './positioningText'
  * 三条线共用**一个** y 轴（都是比值），`1.0` 是平衡线；线型与线宽按 v3（主判据实线 2px，
  * 另两条 1.35px 虚线/点线），颜色只引用已进色板的 `--ratio-1|2|3`。
  */
+/**
+ * 多空比图（2026-12-07）：三条线 + 1.0 基准 + **悬停/键盘读数**。
+ *
+ * 悬停与键盘是同一份状态（选中第几个点）：`pointermove` 与左右方向键都只改这个下标，
+ * 十字线与浮层都从它渲染——两套交互各写一份，迟早会各说各话。
+ * 浮层贴在选中点的另一侧（点靠右就贴左），不遮住正在读的那一点。
+ */
 export function PositioningRatioChart({ result, text, asset, onAssetChange }: Readonly<{
   result: Extract<LongShortRatioResult, { state: 'available' }>
   text: PositioningPanelText
@@ -28,6 +35,7 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
   const [box, setBox] = useState<RatioBox>({ width: 0, height: 0, padding: RATIO_BOX_PADDING })
   const ref = useRef<HTMLDivElement>(null)
   const timeZone = useShellTimeZone()
+  const [activeIndex, setActiveIndex] = useState<number | undefined>(undefined)
 
   // 按容器的真实像素排：不拿固定 viewBox 缩放（那会把字缩小）。
   useEffect(() => {
@@ -45,6 +53,20 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
   const plot = box.width > 0 && box.height > 0 ? ratioPlot(result, box) : undefined
   const clock = (instant: string): string => formatShellClock(instant, { timeZone }) ?? instant
   const zoneLabel = formatShellTimeZoneLabel(timeZone)
+  const samples = plot?.samples ?? []
+  const active = activeIndex === undefined ? undefined : samples[activeIndex]
+  /** 指针位置 → 最近的那个时间点（按 x 找，不按 index 猜）。 */
+  const pickNearest = (clientX: number): void => {
+    const node = ref.current
+    if (node === null || plot === undefined || samples.length === 0) return
+    const rect = node.getBoundingClientRect()
+    const x = clientX - rect.left
+    let best = 0
+    for (let index = 1; index < samples.length; index += 1) {
+      if (Math.abs(samples[index]!.x - x) < Math.abs(samples[best]!.x - x)) best = index
+    }
+    setActiveIndex(best)
+  }
 
   return <div className="mi-positioning-ratio" data-ratio-asset={result.asset}>
     <div className="mi-positioning-ratio__head">
@@ -70,8 +92,21 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
         ))}
       </ul>
     </div>
-    <div className="mi-positioning-ratio__plot" ref={ref}>
-      {plot === undefined ? null : <svg width={box.width} height={box.height} role="img" aria-label={text.ratioChartAria}>
+    <div className="mi-positioning-ratio__plot" ref={ref}
+      onPointerMove={(event) => pickNearest(event.clientX)}
+      onPointerLeave={() => setActiveIndex(undefined)}>
+      {plot === undefined ? null : <svg width={box.width} height={box.height} role="img" aria-label={text.ratioChartAria}
+        tabIndex={0} data-ratio-plot=""
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault()
+            if (samples.length === 0) return
+            const step = event.key === 'ArrowRight' ? 1 : -1
+            const next = activeIndex === undefined ? (step > 0 ? 0 : samples.length - 1) : activeIndex + step
+            setActiveIndex(Math.min(samples.length - 1, Math.max(0, next)))
+          }
+          if (event.key === 'Escape') setActiveIndex(undefined)
+        }}>
         <line className="mi-positioning-ratio__balance" x1={box.padding.left} x2={box.width - box.padding.right}
           y1={plot.balanceY} y2={plot.balanceY} />
         {/* y 标签一起排（模型已按 14px 最小间距筛过）：1.0 是基准、永远在；数值档挤了就让位。 */}
@@ -95,6 +130,22 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
         ))}
       </svg>}
     </div>
+    {/* 浮层：三条线各一个数 + 时刻（跟设置时区）。不盖住正在读的那一点。 */}
+    {active === undefined ? null : (
+      <div className="mi-positioning-ratio__readout" data-ratio-readout={active.at}
+        style={{ left: `${active.x > box.width / 2 ? Math.max(0, active.x - 172) : active.x + 12}px` }}>
+        <span className="mi-positioning-ratio__readout-at">{clock(active.at)}</span>
+        <ul>
+          {RATIO_SERIES_STYLE.map((style) => (
+            <li key={style.id} data-readout-series={style.id}>
+              <i data-dash={style.dashStyle} style={{ background: style.colorVar }} aria-hidden="true" />
+              {text.ratioSeries[style.id]}
+              <b>{active.values[style.id] === undefined ? text.missingValue : active.values[style.id]!.toFixed(4)}</b>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
     <p className="mi-positioning-ratio__zone">{zoneLabel}</p>
   </div>
 }

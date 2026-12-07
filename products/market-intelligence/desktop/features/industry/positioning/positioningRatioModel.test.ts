@@ -117,4 +117,48 @@ describe('多空比三条线的几何', () => {
       expect(ordered[index]!.y - ordered[index - 1]!.y).toBeGreaterThanOrEqual(RATIO_Y_LABEL_MIN_GAP)
     }
   })
+
+  it('注入 6.69 尖点后轴不被撑开，三条线的像素跨度 >= 图高 40%', () => {
+    // 真机：ETH 三条线正常在 1.6–2.4，大户账户比冲到一个 6.69，纵轴被撑到 6.69、三条线压平。
+    const spiked = {
+      ...result(),
+      points: {
+        // 照真数据形状：大户账户比这一条本身就在 2.2–5.0 之间晃，最后再冲一个 6.69 的尖点。
+        topPositions: Array.from({ length: 40 }, (_, index) => ({ observedAt: at(index), ratio: 1.7 + index / 500 })),
+        topAccounts: [
+          ...Array.from({ length: 39 }, (_, index) => ({ observedAt: at(index), ratio: 2.2 + (index / 39) * 2.8 })),
+          { observedAt: at(39), ratio: 6.69 }
+        ],
+        allAccounts: Array.from({ length: 40 }, (_, index) => ({ observedAt: at(index), ratio: 1.6 + index / 600 }))
+      }
+    }
+    const plot = ratioPlot(spiked, box)
+    const sorted = [...spiked.points.topPositions, ...spiked.points.topAccounts, ...spiked.points.allAccounts]
+      .map((point) => point.ratio).sort((left, right) => left - right)
+    const p98 = sorted[Math.round(0.98 * (sorted.length - 1))]!
+    expect(plot.domain.max).toBeLessThanOrEqual(Math.max(p98 * 1.1, 1.1))
+    // 1.0 基准始终在 domain 内。
+    expect(plot.domain.min).toBeLessThanOrEqual(1)
+    expect(plot.domain.max).toBeGreaterThanOrEqual(1)
+    // 三条线在垂直方向的像素跨度 >= 图高 40%（改前被压在最下面 20%）。
+    // 三条线的典型读数（真数据：1.6 / 2.3 / 4.9）。
+    const ys = [1.6, 2.3, 4.9].map((ratio) => {
+      const span = plot.domain.max - plot.domain.min
+      const top = box.padding.top
+      const bottom = box.height - box.padding.bottom
+      return bottom - ((ratio - plot.domain.min) / span) * (bottom - top)
+    })
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(box.height * 0.4)
+    // 尖点不撑轴，但被标出来（贴边）。
+    expect(plot.outliers.some((outlier) => outlier.ratio === 6.69)).toBe(true)
+  })
+
+  it('每个时间点都能被悬停读到：samples 带三条线的值与 y', () => {
+    const plot = ratioPlot(result(), box)
+    expect(plot.samples.length).toBeGreaterThan(0)
+    const sample = plot.samples[0]!
+    expect(sample.values.topPositions).toBeCloseTo(1.6, 5)
+    // 比值越小、y 越大（SVG 上小下大）。
+    expect(sample.y.topPositions!).toBeGreaterThan(sample.y.allAccounts!)
+  })
 })

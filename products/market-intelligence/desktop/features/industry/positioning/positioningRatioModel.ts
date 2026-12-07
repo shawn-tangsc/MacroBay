@@ -20,6 +20,11 @@ export type RatioBox = Readonly<{ width: number; height: number; padding: Readon
 export const RATIO_BOX_PADDING = Object.freeze({ top: 14, right: 12, bottom: 18, left: 40 })
 /** 相邻两点超过这个间隔就断开：两个桶，与 `coversRatioWindow` 同一个容忍度。 */
 export const RATIO_GAP_BREAK_MS = 2 * longShortRatioPolicy.barMs
+/**
+ * 抗异常点的分位：取 2%–98%。一个尖点（真机那次大户账户比冲到 6.69）不该把整张图压平，
+ * 它自己贴边标出来、读数进浮层。
+ */
+export const RATIO_DOMAIN_QUANTILE = 0.02
 
 export type RatioSeriesStyle = Readonly<{
   id: LongShortRatioSeriesId
@@ -48,8 +53,23 @@ export type RatioPlot = Readonly<{
   segments: Readonly<Record<LongShortRatioSeriesId, readonly string[]>>
   /** 1.0 平衡线的 y。 */
   balanceY: number
-  /** y 轴上下界（含 1.0，保证平衡线一定在画布内）。 */
+  /** y 轴上下界：**按分位定**且含 1.0（2026-12-07 真机：一个 6.69 的尖点把三条线压平）。 */
   domain: Readonly<{ min: number; max: number }>
+  /** 落在 domain 之外的点：不撑轴，在图上贴边标出来，读数进浮层。 */
+  outliers: readonly Readonly<{
+    series: LongShortRatioSeriesId
+    observedAt: string
+    ratio: number
+    x: number
+    y: number
+  }>[]
+  /** 每个时间点的横坐标与三条线的值（含 y）：悬停/键盘读数用它，别在渲染层再算一套。 */
+  samples: readonly Readonly<{
+    at: string
+    x: number
+    values: Readonly<Record<LongShortRatioSeriesId, number | undefined>>
+    y: Readonly<Record<LongShortRatioSeriesId, number | undefined>>
+  }>[]
   /** x 轴五等分刻度（首末 + 中间三格），给轴标签用。 */
   ticks: readonly Readonly<{ x: number; at: string }>[]
   /**
@@ -81,12 +101,16 @@ export function ratioPlot(result: Extract<LongShortRatioResult, { state: 'availa
   const span = Math.max(1, last - first)
   const xOf = (ms: number) => left + ((ms - first) / span) * (right - left)
 
-  const values = longShortRatioPolicy.series.flatMap((id) => result.points[id].map((point) => point.ratio))
-  // 三条共用刻度：把 1.0 一起算进去，平衡线才永远在画布内。
-  const min = Math.min(...values, 1)
-  const max = Math.max(...values, 1)
+  const values = longShortRatioPolicy.series.flatMap((id) => result.points[id].map((point) => point.ratio)).sort((a, b) => a - b)
+  // 抗异常点：按分位定上下界，再把 1.0 一起算进去（平衡线必须永远在画布内）。
+  const quantile = (fraction: number): number =>
+    values[Math.min(values.length - 1, Math.max(0, Math.round(fraction * (values.length - 1))))]!
+  const qLow = Math.max(0, quantile(RATIO_DOMAIN_QUANTILE))
+  const qHigh = quantile(1 - RATIO_DOMAIN_QUANTILE)
+  const min = Math.min(qLow, 1)
+  const max = Math.max(qHigh, 1)
   const padded = Math.max((max - min) * 0.08, 0.02)
-  const domainMin = min - padded
+  const domainMin = Math.max(0, min - padded)
   const domainMax = max + padded
   const yOf = (ratio: number) => bottom - ((ratio - domainMin) / (domainMax - domainMin)) * (bottom - top)
 
@@ -114,7 +138,44 @@ export function ratioPlot(result: Extract<LongShortRatioResult, { state: 'availa
   }
   yLabels.sort((left, right) => left.y - right.y)
 
-  return { segments, balanceY, domain: { min: domainMin, max: domainMax }, ticks, valueTicks, yLabels }
+  // domain 之外的点：贴边标出来，读数进浮层——它们的值不参与撑轴。
+  const outliers: { series: LongShortRatioSeriesId; observedAt: string; ratio: number; x: number; y: number }[] = []
+  const samples: {
+    at: string; x: number
+    values: Record<LongShortRatioSeriesId, number | undefined>
+    y: Record<LongShortRatioSeriesId, number | undefined>
+  }[] = []
+  const byTime = new Map<string, {
+    values: Record<LongShortRatioSeriesId, number | undefined>
+    y: Record<LongShortRatioSeriesId, number | undefined>
+  }>()
+  for (const id of longShortRatioPolicy.series) {
+    for (const point of result.points[id]) {
+      const ratio = point.ratio
+      if (ratio < domainMin || ratio > domainMax) {
+        outliers.push({
+          series: id, observedAt: point.observedAt, ratio, x: xOf(Date.parse(point.observedAt)),
+          y: ratio > domainMax ? top : bottom
+        })
+      }
+      const entry = byTime.get(point.observedAt) ?? {
+        values: { topPositions: undefined, topAccounts: undefined, allAccounts: undefined },
+        y: { topPositions: undefined, topAccounts: undefined, allAccounts: undefined }
+      }
+      entry.values[id] = ratio
+      // 越界的点在视觉上贴边（不撑轴），所以它的 y 也贴边。
+      entry.y[id] = Math.min(bottom, Math.max(top, yOf(ratio)))
+      byTime.set(point.observedAt, entry)
+    }
+  }
+  for (const [at, series] of [...byTime.entries()].sort((left, right) => left[0].localeCompare(right[0]))) {
+    samples.push({ at, x: xOf(Date.parse(at)), values: series.values, y: series.y })
+  }
+
+  return {
+    segments, balanceY, domain: { min: domainMin, max: domainMax }, ticks, valueTicks, yLabels,
+    outliers: Object.freeze(outliers), samples: Object.freeze(samples)
+  }
 }
 
 /** 一段连续点的 `d`；间隔超过 `RATIO_GAP_BREAK_MS` 就另起一段（缺口处不连线）。 */
