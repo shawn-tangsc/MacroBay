@@ -236,6 +236,8 @@ export const intelligenceSourcesText = {
     'treasury-fiscal-data': '财政部财政数据', 'sec-rss': 'SEC 监管公告', 'cftc-rss': 'CFTC 监管公告',
     'binance-announcements': '币安公告', 'binance-api-updates': '币安 API 更新',
     'binance-spot-market': '币安现货行情', 'binance-futures-positioning': '币安合约持仓',
+    '0xrouter-futures-long-short-ratio': '合约多空比（0xRouter）',
+    '0xrouter-futures-liquidation-map': '合约清算地图（0xRouter，估算）',
     'okx-latest-announcements': 'OKX 最新公告',
     'okx-api-announcements': 'OKX API 公告', 'coingecko-market': 'CoinGecko 行情',
     'defillama-stablecoins': 'DeFiLlama 稳定币', 'defillama-tvl': 'DeFiLlama TVL', 'deribit-options': 'Deribit 期权',
@@ -443,6 +445,9 @@ export const intelligenceSourcesText = {
     /* 那颗 ⓘ 的读屏名：取不到与尚未接入共用同一颗（句子不同）。 */
     notConfigurableAria: '这一行不能修改的说明',
     productOwnedNote: '该来源由产品自己的采集作业负责，启用状态由该来源那一行末尾的开关控制；采集预设不适用于它。',
+    /* 按需读的源（`collection: 'none'`，例如 0xRouter 的多空比与清算地图）：画像时才去拉，
+       所以第二行只写这一句，不出现「频率/采集」这类字眼（用户 2026-12-07）。 */
+    onDemandNote: '画图时才读取，不需要设置采集节奏。',
     productOwnedNoteAria: '采集策略说明',
     /* 收起态头行那枚短标：只说这组现在不能改，不搬展开区那句原因。 */
     stoppedBadge: '暂不可改',
@@ -1147,6 +1152,7 @@ export const intelligenceSourcesText = {
     plannedNotConfigurable: 'This source is not implemented yet and cannot be enabled or configured.',
     notConfigurableAria: 'About why this row cannot be changed',
     productOwnedNote: 'A product-owned job collects this source; the switch at the end of its row controls it, while the collection preset does not apply.',
+    onDemandNote: 'Read only when the chart draws; there is no collection cadence to set.',
     productOwnedNoteAria: 'About this source’s collection policy',
     stoppedBadge: 'Read-only for now',
     presets: {

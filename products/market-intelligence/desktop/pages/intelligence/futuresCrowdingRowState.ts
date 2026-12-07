@@ -26,10 +26,16 @@ export function futuresCrowdingRowState(input: Readonly<{
   readiness: 'live' | 'fixture-ready' | 'planned' | 'disabled'
   /** 0xRouter 的凭据是否存在——由装配层查，界面不猜。 */
   credentialConfigured: boolean
+  /**
+   * 设置页这一格的开关（`cellId = positioning:<cellKey>`）。`false` = 读者关掉了它：
+   * 与 `hidden` 同一语义——整行不渲染、零请求，不许留「开着但没数据」的空壳。
+   */
+  cellEnabled?: boolean
   /** 已经发出的那次读取；没发就是 `loading`（但前置不满足时永远不会发）。 */
   read?: FuturesCrowdingReadState
 }>): FuturesCrowdingRowState {
   if (!input.credentialConfigured) return 'hidden'
+  if (input.cellEnabled === false) return 'hidden'
   if (input.readiness === 'planned' || input.readiness === 'disabled') return 'hidden'
   const read = input.read ?? { state: 'loading' as const }
   if (read.state === 'loading') return 'loading'
@@ -47,6 +53,9 @@ export function rendersFuturesCrowdingRow(state: FuturesCrowdingRowState): boole
 export function mayQueryFuturesCrowding(input: Readonly<{
   readiness: 'live' | 'fixture-ready' | 'planned' | 'disabled'
   credentialConfigured: boolean
+  /** 设置页这一格的开关：关掉就一次请求都不发。 */
+  cellEnabled?: boolean
 }>): boolean {
+  if (input.cellEnabled === false) return false
   return input.credentialConfigured && (input.readiness === 'live' || input.readiness === 'fixture-ready')
 }

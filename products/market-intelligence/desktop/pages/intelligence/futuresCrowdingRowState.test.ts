@@ -41,6 +41,17 @@ describe('足迹图与多空比这两行显不显示', () => {
     expect(mayQueryFuturesCrowding(live)).toBe(true)
   })
 
+  it('设置页关掉这一格：整行不渲染，且零请求', () => {
+    // 用户 2026-12-07：开关关掉 = 与 hidden 同一语义，不许留「开着但没数据」的空壳。
+    const state = futuresCrowdingRowState({ ...live, cellEnabled: false, read: { state: 'available' } })
+    expect(state).toBe('hidden')
+    expect(rendersFuturesCrowdingRow(state)).toBe(false)
+    expect(mayQueryFuturesCrowding({ ...live, cellEnabled: false })).toBe(false)
+    // 开着才是原来的判定。
+    expect(mayQueryFuturesCrowding({ ...live, cellEnabled: true })).toBe(true)
+    expect(futuresCrowdingRowState({ ...live, cellEnabled: true, read: { state: 'available' } })).toBe('ready')
+  })
+
   it('「确实没有」与「读不到」不许合并成同一种状态', () => {
     const empty = futuresCrowdingRowState({ ...live, read: { state: 'empty' } })
     const unreadable = futuresCrowdingRowState({ ...live, read: { state: 'unavailable', failureCode: 'x' } })

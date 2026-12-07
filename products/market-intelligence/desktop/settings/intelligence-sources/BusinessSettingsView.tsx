@@ -290,6 +290,8 @@ export function BusinessSettingsContent(props: {
           onPresetChange: (next: string) => props.onPresetChange!(cell.sourceId, next)
         }),
       ...(props.builtinCadence?.has(cell.sourceId) === true ? { builtinCadence: true } : {}),
+      /* 按需读的格：第二行不画频率控件，只写一句「画图时才读取」（数据在模块表里声明）。 */
+      ...(cell.onDemand === true ? { onDemand: true } : {}),
       ...(props.cadence?.[cell.sourceId] === undefined ? {} : { cadence: props.cadence[cell.sourceId] }),
       ...(props.cadenceAvailable === false ? { cadenceUnavailable: true } : {}),
       timeZone,
