@@ -184,6 +184,45 @@ describe('createStructuredModelInvocationService', () => {
     expect(result).toMatchObject({ ok: false, errorCode: 'invalid-json' })
   })
 
+  it('invokeText returns the provider content without parsing JSON', async () => {
+    const service = createStructuredModelInvocationService({
+      getProviderState: async () => createReadyProviderState(),
+      fetch: vi.fn(async () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: 'bearish' } }] }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      )
+    })
+
+    const result = await service.invokeText({
+      taskId: 'task-text',
+      messages: [{ role: 'user', content: 'polarity?' }]
+    })
+
+    expect(result).toMatchObject({ ok: true, text: 'bearish' })
+  })
+
+  it('parses a JSON answer wrapped in a fence with surrounding explanation', async () => {
+    const service = createStructuredModelInvocationService({
+      getProviderState: async () => createReadyProviderState(),
+      fetch: vi.fn(async () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: 'Here you go:\n```json\n{"polarity":"bearish"}\n```\nDone.' } }] }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      )
+    })
+
+    const result = await service.invoke({
+      taskId: 'task-fenced',
+      messages: [{ role: 'user', content: 'score' }],
+      parse: (value) => value
+    })
+
+    expect(result).toMatchObject({ ok: true, output: { polarity: 'bearish' } })
+  })
+
   it('returns schema-validation-failed when parser rejects output', async () => {
     const service = createStructuredModelInvocationService({
       getProviderState: async () => createReadyProviderState(),

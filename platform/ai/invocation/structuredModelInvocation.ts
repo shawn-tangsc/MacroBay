@@ -4,11 +4,64 @@ import { resolveChatModelForRuntime, resolveSafeModelLabelsFromState } from './r
 import type {
   SafeModelInvocationTrace,
   StructuredModelInvocationErrorCode,
+  StructuredModelMessage,
   StructuredModelTaskRequest,
   StructuredModelTaskResult,
   TransportErrorKind
 } from './structuredModelInvocationTypes'
 import { classifyTransportError } from './transportErrorKind'
+
+
+/**
+ * 结构化输出的 JSON 提取（2026-12-08）：本地小模型经常把 JSON 包在 ```json 围栏里、
+ * 或前后带一句解释。**只放宽包装形式**——字段判据仍由调用方的 `parse` 负责，不在这里放宽。
+ *
+ * 顺序：纯 JSON 优先；否则剥 ```json / ``` 围栏；否则从第一个 `{` 起取第一个括号配平的对象。
+ * 都提不出来才算 `invalid-json`。
+ */
+export function parseStructuredJsonContent(content: string): { ok: true; value: unknown } | { ok: false } {
+  const direct = tryParseJson(content)
+  if (direct.ok) return direct
+
+  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(content)
+  if (fence?.[1]) {
+    const fenced = tryParseJson(fence[1].trim())
+    if (fenced.ok) return fenced
+  }
+
+  const start = content.indexOf('{')
+  if (start < 0) return { ok: false }
+  let depth = 0
+  let inString = false
+  let escaped = false
+  for (let index = start; index < content.length; index += 1) {
+    const char = content[index]!
+    if (inString) {
+      if (escaped) escaped = false
+      else if (char === '\\') escaped = true
+      else if (char === '"') inString = false
+      continue
+    }
+    if (char === '"') inString = true
+    else if (char === '{') depth += 1
+    else if (char === '}') {
+      depth -= 1
+      if (depth === 0) {
+        const object = tryParseJson(content.slice(start, index + 1))
+        return object.ok ? object : { ok: false }
+      }
+    }
+  }
+  return { ok: false }
+}
+
+function tryParseJson(text: string): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(text) }
+  } catch {
+    return { ok: false }
+  }
+}
 
 const DEFAULT_TIMEOUT_MS = 45_000
 const DEFAULT_MAX_CONCURRENT = 4
@@ -122,10 +175,8 @@ export function createStructuredModelInvocationService(deps: {
             )
           }
 
-          let parsedJson: unknown
-          try {
-            parsedJson = JSON.parse(completion.content)
-          } catch {
+          const extracted = parseStructuredJsonContent(completion.content)
+          if (!extracted.ok) {
             return failure(
               request.taskId,
               'invalid-json',
@@ -134,6 +185,7 @@ export function createStructuredModelInvocationService(deps: {
               resolved.model.modelId
             )
           }
+          const parsedJson = extracted.value
 
           let output: TOutput
           try {
@@ -173,6 +225,97 @@ export function createStructuredModelInvocationService(deps: {
             resolved.model.modelId,
             { transportErrorKind: classifyTransportError(error) }
           )
+        } finally {
+          clearTimeout(timeoutId)
+          externalAbort?.removeEventListener('abort', onExternalAbort)
+        }
+      } finally {
+        releaseSlot()
+      }
+    },
+
+    /**
+     * 纯文本调用（2026-12-08）：本地小模型的三问只回 `bearish` / `4` / 译文，不是 JSON。
+     * 与 `invoke` 共用模型解析、并发、超时与取消；只是不解析、不跑 `parse`，把原文交回。
+     */
+    async invokeText(request: Readonly<{
+      taskId: string
+      providerId?: string
+      modelId?: string
+      messages: StructuredModelMessage[]
+      timeoutMs?: number
+      abortSignal?: AbortSignal
+    }>): Promise<
+      | Readonly<{ ok: true; text: string; providerId: string; modelId: string; trace: SafeModelInvocationTrace }>
+      | StructuredModelTaskResult<never>
+    > {
+      const startedAt = Date.now()
+      await acquireSlot()
+      try {
+        const resolved = await resolveChatModelForRuntime(deps.getProviderState, request.providerId, request.modelId)
+        if (!resolved.ok) return failure(request.taskId, resolved.errorCode, startedAt)
+
+        const externalAbort = request.abortSignal
+        if (externalAbort?.aborted) {
+          return failure(request.taskId, 'cancelled', startedAt, resolved.model.providerId, resolved.model.modelId)
+        }
+
+        const abortController = new AbortController()
+        const timeoutMs = request.timeoutMs ?? defaultTimeoutMs
+        let timedOut = false
+        let expire = (): void => undefined
+        const deadline = new Promise<'deadline'>(resolve => { expire = () => resolve('deadline') })
+        const timeoutId = setTimeout(() => {
+          timedOut = true
+          abortController.abort()
+          expire()
+        }, timeoutMs)
+        const onExternalAbort = () => abortController.abort()
+        externalAbort?.addEventListener('abort', onExternalAbort, { once: true })
+
+        try {
+          const call = requestOpenAiCompatibleChatCompletion({
+            baseUrl: resolved.model.baseUrl,
+            apiKey: resolved.model.apiKey,
+            modelId: resolved.model.modelId,
+            messages: request.messages,
+            jsonMode: false,
+            fetch: deps.fetch,
+            abortSignal: abortController.signal
+          })
+          call.catch(() => undefined)
+          const completion = await Promise.race([call, deadline])
+
+          if (completion === 'deadline') {
+            return failure(request.taskId, 'timeout', startedAt, resolved.model.providerId, resolved.model.modelId)
+          }
+          if (!completion.ok) {
+            return failure(
+              request.taskId,
+              completion.errorCode,
+              startedAt,
+              resolved.model.providerId,
+              resolved.model.modelId,
+              {
+                ...(completion.status === undefined ? {} : { httpStatus: completion.status }),
+                ...(completion.transportErrorKind === undefined ? {} : { transportErrorKind: completion.transportErrorKind })
+              }
+            )
+          }
+          return {
+            ok: true,
+            text: completion.content,
+            providerId: resolved.model.providerId,
+            modelId: resolved.model.modelId,
+            trace: createTrace(request.taskId, startedAt, resolved.model.providerId, resolved.model.modelId)
+          }
+        } catch (error) {
+          if (error instanceof Error && error.name === 'AbortError') {
+            return failure(request.taskId, timedOut ? 'timeout' : 'cancelled', startedAt, resolved.model.providerId, resolved.model.modelId)
+          }
+          return failure(request.taskId, 'provider-error', startedAt, resolved.model.providerId, resolved.model.modelId, {
+            transportErrorKind: classifyTransportError(error)
+          })
         } finally {
           clearTimeout(timeoutId)
           externalAbort?.removeEventListener('abort', onExternalAbort)
