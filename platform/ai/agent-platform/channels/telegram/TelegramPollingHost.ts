@@ -195,6 +195,10 @@ export class TelegramPollingHost {
         conversationKind: fact.conversationKind,
         mentionedBot: fact.mentionedBot,
         ...(fact.text === undefined ? {} : { text: fact.text }),
+        // 「他在回哪一条」必须从归一化一路带到入站事实：少这一行，适配器就把回复关系丢在半路
+        // （2026-12-07 真机：Telegram 给了 reply_to_message，前端日志却是 hasReplyTo:false）。
+        ...(fact.replyToProviderMessageId === undefined ? {} : { replyToProviderMessageId: fact.replyToProviderMessageId }),
+        ...(fact.replyToProviderText === undefined ? {} : { replyToProviderText: fact.replyToProviderText }),
         ...(attachments ? { attachments } : {}),
         acknowledge: async () => {
           if (this.deps.signal.aborted || !this.deps.offsets.commitIfCurrent(this.deps.channelId, this.deps.generation, update.update_id + 1)) {
