@@ -27,6 +27,9 @@ export const agentRegistry: readonly AgentDefinition[] = [
       { groupId: 'options-skew', agentId: 'crypto', tier: 'optional', sourceIds: ['deribit-options'] },
       { groupId: 'spot-momentum', agentId: 'crypto', tier: 'required', sourceIds: ['binance-spot-market', 'coingecko-market', cryptoEtfSourcePolicy.sourceId, '0xrouter-aggregate-provider', 'realmarketapi-market', 'twelve-data-market'] },
       { groupId: 'funding-rate', agentId: 'crypto', tier: 'required', sourceIds: ['binance-futures-positioning'] },
+      /* 合约拥挤度（2026-12-07）：只进图、不进六问快照，所以挂最弱一档 `optional`——
+         「面板源必须在 agent 里」这条判据要满足，但它不是分析快照的输入。 */
+      { groupId: 'futures-crowding', agentId: 'crypto', tier: 'optional', sourceIds: ['0xrouter-futures-long-short-ratio', '0xrouter-futures-liquidation-map'] },
       {
         groupId: 'macro-calendar',
         agentId: 'crypto',

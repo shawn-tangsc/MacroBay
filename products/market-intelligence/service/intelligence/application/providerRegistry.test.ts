@@ -139,8 +139,9 @@ describe('provider registry contract', () => {
   })
 
   it('derives the crypto card group count instead of hardcoding it', () => {
-    // 8 = 原来 7 组 + 2026-11-22 给合并卡右半开的 `options-skew`（最弱一档 `optional`）。
-    expect(countAgentGroups('crypto')).toBe(8)
+    // 9 = 原来 7 组 + 2026-11-22 给合并卡右半开的 `options-skew` + 2026-12-07 给合约拥挤度开的
+    // `futures-crowding`（同样最弱一档 `optional`：只进图、不进六问快照）。
+    expect(countAgentGroups('crypto')).toBe(9)
     expect(countAgentGroups('stocks')).toBe(0)
     expect(countAgentGroups('futures')).toBe(0)
   })
@@ -204,7 +205,10 @@ describe('source projections', () => {
       'macro-calendar-0xrouter-economic-data',
       'macro-calendar-0xrouter-financial-events',
       'macro-calendar-0xrouter-central-bank-activities',
-      '0xrouter-aggregate-provider'
+      '0xrouter-aggregate-provider',
+      // 2026-12-07：合约拥挤度两条，只进图、不进六问快照；按需读，没有采集作业。
+      '0xrouter-futures-long-short-ratio',
+      '0xrouter-futures-liquidation-map'
     ])
     for (const source of router?.sources.slice(0, 3) ?? []) {
       expect(source.purposes).toEqual(['calendar'])

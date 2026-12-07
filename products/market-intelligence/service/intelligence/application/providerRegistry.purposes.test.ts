@@ -61,6 +61,9 @@ describe('the derived panels match what the registry declared before purposes ex
     ['macro-calendar-0xrouter-financial-events', ['economic-calendar']],
     ['macro-calendar-0xrouter-central-bank-activities', ['economic-calendar']],
     ['0xrouter-aggregate-provider', ['dashboard']],
+    /* 2026-12-07：合约拥挤度两条，只进看板（只进图、不进六问快照），按需读、没有采集作业。 */
+    ['0xrouter-futures-long-short-ratio', ['dashboard']],
+    ['0xrouter-futures-liquidation-map', ['dashboard']],
     /* Narwhal 三条日历源已进注册表（另一条线），快照按它在 provider 顺序里的位置登记。 */
     ['macro-calendar-narwhal-economic-data', ['dashboard', 'economic-calendar']],
     ['macro-calendar-narwhal-financial-events', ['dashboard', 'economic-calendar']],
