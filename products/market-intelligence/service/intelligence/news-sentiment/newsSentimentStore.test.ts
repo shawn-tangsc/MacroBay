@@ -367,6 +367,20 @@ describe('newsSentimentStore across storage versions', () => {
     expect(store.getLatestSentimentByStoryKey('story:2026-10-24:item-a', '2026-10-24T13:00:00.000Z')).toMatchObject({ engine: 'model', polarity: 'neutral' })
   })
 
+  it('does not treat a rules-only historical row as a current judgment', () => {
+    // 2026-12-07：规则引擎退役，历史 280 条 rules 行保留在库里但不展示；
+    // 只有规则、没有模型判定的一条，读取侧就是「没有判定」，不是「规则判的」。
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment({
+      itemId: 'item-rules-only', sourceId: 'coindesk-rss', publishedAt: '2026-10-24T12:00:00.000Z',
+      scoredAt: '2026-10-24T12:05:00.000Z', polarity: 'bearish', strength: 4, confidence: 80,
+      symbols: [], reasonCode: 'news.exploit.v1', engine: 'rules', ruleId: 'news.exploit.v1', caveats: []
+    })
+    expect(store.getLatestSentiment('item-rules-only', '2026-10-24T13:00:00.000Z')).toBeUndefined()
+    expect(store.listLatestSentiment({ from: '2026-10-24T00:00:00.000Z', to: '2026-10-24T23:59:59.000Z' })).toEqual([])
+    expect(store.getLatestSentimentByStoryKey('story:2026-10-24:item-rules-only', '2026-10-24T13:00:00.000Z')).toBeUndefined()
+  })
+
   it('reads a row written by v4 with the two new columns as "not recorded"', () => {
     // 基础规范第 1 条：每次 bump 都要有一条「读上一版写的行」的回归。
     const file = fileInTempDir()
