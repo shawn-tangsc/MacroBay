@@ -32,7 +32,7 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
      * 排一次分析。`options.moduleId` 是读者从「立即分析」下拉里选的链路（Chief 2026-12-07）；
      * 不带就是盘口（酉鸡），与加下拉之前逐字一致。
      */
-    requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource, options?: Readonly<{ slot?: AnalysisSessionSlot; moduleId?: AnalysisManualModuleId }>) => Promise<{ itemId: string; queued: true }>
+    requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource, options?: Readonly<{ slot?: AnalysisSessionSlot; moduleId?: AnalysisManualModuleId }>) => Promise<{ itemId: string; queued: true } | { eventGroupId: string; queued: true }>
     /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）时走这一条。 */
     requestGroupCorrection?: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
     /** 只读：这条新闻有没有已有解读、是哪份证据的（R37）。 */

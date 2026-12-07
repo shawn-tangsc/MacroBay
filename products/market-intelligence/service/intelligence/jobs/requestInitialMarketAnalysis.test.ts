@@ -133,13 +133,16 @@ describe('createInitialMarketAnalysisRequest', () => {
     fixture.freeze.mockRejectedValueOnce(new Error('analysis-invalid-output-schema'))
     await expect(request(undefined, undefined, 'refresh', 'manual', { moduleId: 'market-state' }))
       .rejects.toThrow('analysis-run-rejected')
+    // 选了链路之后走的是**这一族自己的组**（manual|<模块>|<UTC 日>），不再是最近那个组的 id。
+    const written = log.mock.calls.find(call => call[1] === 'MI_ANALYSIS_REQUEST_REFUSED')?.[2] as { eventGroupId: string }
     expect(log).toHaveBeenCalledWith('warn', 'MI_ANALYSIS_REQUEST_REFUSED', expect.objectContaining({
       reason: 'run-rejected',
       errorCode: 'analysis-invalid-output-schema',
       moduleId: 'market-state',
-      triggerKey: 'manual.refresh',
-      eventGroupId: fixture.group.id
+      triggerKey: 'manual.refresh'
     }))
+    const group = fixture.repository.getEventGroup(written.eventGroupId)
+    expect(group?.mergeKey).toBe(`manual|market-state|${asOf.slice(0, 10)}`)
   })
 
   it('falls back to stdout only when no product logger is wired', async () => {
@@ -150,6 +153,21 @@ describe('createInitialMarketAnalysisRequest', () => {
     const written = stdout.mock.calls.map(call => String(call[0])).join('\n')
     expect(written).toContain('MI_ANALYSIS_REQUEST_REFUSED')
     expect(written).toContain('analysis-invalid-output-schema')
+  })
+
+  /**
+   * 反向（Chief 2026-12-07）：把族键改回「最近那个 open 组」→ 这条红。
+   * 造一个「当天只有新闻组」的场景：盘口运行必须**自己新建** `schedule|<slot>|<UTC 日>`，
+   * 不许挂到那条新闻组上（挂上去时间轴就会给盘口行挂「背景新闻」）。
+   */
+  it('never reuses the newest sentiment group for a session-slot run', async () => {
+    const fixture = setup()
+    fixture.repository.appendEventGroup({ ...fixture.group, id: 'mi-eg-news', groupType: 'sentiment', mergeKey: 'sentiment|official|qantas', eventRefs: ['item-original'] })
+    await expect(fixture.request(undefined, undefined, 'refresh', 'session-slot', { slot: 'europe' })).resolves.toMatchObject({ queued: true })
+    const family = fixture.repository.listEventGroups().find(group => group.mergeKey === `schedule|europe|${asOf.slice(0, 10)}`)
+    expect(family, '盘口运行没有自己的组（说明它借用了别的组）').toBeDefined()
+    expect(family!.id).not.toBe('mi-eg-news')
+    expect(family!.groupType).not.toBe('sentiment')
   })
 
   it('refuses a request before creating a freeze when no model is selected', async () => {
@@ -264,12 +282,18 @@ describe('createInitialMarketAnalysisRequest', () => {
     expect(fixture.repository.getRun(queuedRunId)?.status).toBe('queued')
   })
 
-  it('keeps the refusal for a data-driven refresh while work is in flight', async () => {
+  /**
+   * 定时盘口现在有自己的组（`schedule|<slot>|<UTC 日>`，用户 2026-12-07）：别的组在跑不再挡住它，
+   * 但同一场开场在飞时仍然拒绝——拒绝的判据是**这一族自己的组**在不在飞。
+   */
+  it('scopes the in-flight refusal to the trigger family, not to whatever group is newest', async () => {
     const fixture = setup()
     fixture.queuedRun()
-    // A session-slot refresh is not a click; a skip there is the trigger budget talking.
-    await expect(fixture.request(undefined, undefined, 'refresh', 'session-slot', { slot: 'asia' })).rejects.toThrow('analysis-already-available')
-    expect(fixture.jobRuntime.listRuns()).toHaveLength(0)
+    await expect(fixture.request(undefined, undefined, 'refresh', 'session-slot', { slot: 'asia' })).resolves.toMatchObject({ queued: true })
+    const familyGroup = fixture.repository.listEventGroups().find(group => group.mergeKey === `schedule|asia|${asOf.slice(0, 10)}`)
+    expect(familyGroup).toBeDefined()
+    // 别的组里有在飞运行不影响它：拒绝的判据是**这一族自己的组**（同组在飞的拒绝另有既有用例）。
+    expect(fixture.repository.listRuns().some(run => run.eventGroupId === familyGroup!.id)).toBe(false)
   })
 
   it('keeps a manual refresh on a sentiment group on the market line', async () => {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { JobRuntime } from '@platform/jobs'
 import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '../../../contracts/marketAnalysisContracts'
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
@@ -54,6 +55,39 @@ function logRefusal(marker: string, level: 'warn' | 'error', fields: Readonly<Re
   log(level, marker, payload)
 }
 
+/** 组键按**触发族**走（用户 2026-12-07）：盘口、信号、手动选档各一套，谁也不许借「最近那个组」。 */
+function familyGroupKeyOf(
+  input: Readonly<{ source: AnalysisTriggerSource; moduleId?: string; slot?: AnalysisSessionSlot }>,
+  at: string
+): string | undefined {
+  const day = at.slice(0, 10)
+  if (input.source === 'session-slot' && input.slot !== undefined) return `schedule|${input.slot}|${day}`
+  if (input.source === 'manual' && input.moduleId !== undefined) return `manual|${input.moduleId}|${day}`
+  return undefined
+}
+
+/**
+ * 按族键找组，找不到就**新建**（用户 2026-12-07：不许复用「最近一个 open 组」）。
+ *
+ * 组类型记 `macro`：它不是新闻组，界面因此不会在这类行下面挂「背景新闻」；也不带 subject。
+ */
+function familyGroupOf(
+  deps: Readonly<{ repository: MarketAnalysisRepository; now: () => string }>,
+  mergeKey: string
+): EventGroup {
+  const existing = deps.repository.listEventGroups().find(group => group.mergeKey === mergeKey)
+  if (existing !== undefined) return existing
+  const at = deps.now()
+  const group: EventGroup = {
+    id: `mi-eg-${randomUUID()}`, schemaVersion: 1, status: 'open', groupType: 'macro', mergeKey,
+    firstObservedAt: at, lastObservedAt: at, reviewDeadlineAt: at, eventRefs: [],
+    triggerCount: 0, reviewCount: 0, currentSummaryId: null, supersededByGroupId: null,
+    revision: 1, createdAt: at, updatedAt: at
+  }
+  deps.repository.appendEventGroup(group)
+  return group
+}
+
 // Product-owned manual retry policy: an observation timeout never ends the background job.
 export const initialMarketAnalysisRequestPolicy = Object.freeze({
   freezeObservationTimeoutMs: 45_000,
@@ -102,7 +136,7 @@ export function createInitialMarketAnalysisRequest(deps: {
      * `slot` 是定时盘口那一场；`moduleId` 是读者从「立即分析」下拉里选的链路（Chief 2026-12-07）。
      */
     options?: Readonly<{ slot?: AnalysisSessionSlot; moduleId?: AnalysisManualModuleId }>
-  ): Promise<{ itemId: string; queued: true; preparing?: true }> => {
+  ): Promise<{ itemId: string; queued: true; preparing?: true } | { eventGroupId: string; queued: true; preparing?: true }> => {
     if (mode !== 'initial' && mode !== 'refresh') throw new Error('analysis-invalid-request')
     // Asked before anything is written: a disabled capability must not create a group, a freeze job
     // or a run, so there is nothing left behind for a later run to trip over.
@@ -117,12 +151,19 @@ export function createInitialMarketAnalysisRequest(deps: {
     if (retryRunId && (!previousRun || !initialMarketAnalysisRequestPolicy.retryableStatuses.includes(previousRun.status))) throw new Error('analysis-invalid-request')
     const retryGroup = previousRun ? deps.repository.getEventGroup(previousRun.eventGroupId) : undefined
     if (retryRunId && !retryGroup) throw new Error('analysis-invalid-request')
+    // 族键只在**不重跑某次运行**时才用：reader 点「重新分析」时目标是那一次运行的组。
+    const familyKey = retryRunId === undefined
+      ? familyGroupKeyOf({ source, ...(options?.moduleId === undefined ? {} : { moduleId: options.moduleId }), ...(options?.slot === undefined ? {} : { slot: options.slot }) }, deps.now())
+      : undefined
     const items = deps.listItems().filter(eligible)
-    const item = retryGroup ? items.find(candidate => retryGroup.eventRefs.includes(candidate.itemId))
-      : itemId ? items.find(candidate => candidate.itemId === itemId)
-        : items.sort((left, right) => left.detectedAt.localeCompare(right.detectedAt)).at(-1)
-    if (!item) throw new Error('analysis-not-eligible')
-    const group = retryGroup ?? deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(item.itemId)) ?? await deps.createGroup(item.itemId)
+    const item = familyKey !== undefined ? undefined
+      : retryGroup ? items.find(candidate => retryGroup.eventRefs.includes(candidate.itemId))
+        : itemId ? items.find(candidate => candidate.itemId === itemId)
+          : items.sort((left, right) => left.detectedAt.localeCompare(right.detectedAt)).at(-1)
+    if (familyKey === undefined && !item) throw new Error('analysis-not-eligible')
+    // 族键那条**不依赖条目**：盘口/手动选档本来就没有「合格情报」这回事（用户 2026-11-29 定）。
+    const group = familyKey !== undefined ? familyGroupOf(deps, familyKey)
+      : retryGroup ?? deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(item!.itemId)) ?? await deps.createGroup(item!.itemId)
     const activeFreeze = deps.jobRuntime.listRuns({ handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB,
       statuses: ['queued', 'running'], payload: { eventGroupId: group.id }, limit: 1 })
     const manual = source === 'manual'
@@ -133,7 +174,7 @@ export function createInitialMarketAnalysisRequest(deps: {
     const inFlight = activeFreeze.length > 0 ||
       deps.repository.listRuns().some(run => run.eventGroupId === group.id && initialMarketAnalysisRequestPolicy.inFlightStatuses.includes(run.status))
     if (inFlight) {
-      if (manual) return { itemId: item.itemId, queued: true }
+      if (manual) return familyKey === undefined ? { itemId: item!.itemId, queued: true } : { eventGroupId: group.id, queued: true }
       throw new Error('analysis-already-available')
     }
     // 重新分析 exists to replace the published conclusion, so for a manual correction the
@@ -157,9 +198,9 @@ export function createInitialMarketAnalysisRequest(deps: {
       // 选了哪一档就落哪一档：署名、来源分类、徽记、走哪套问题都按这一列取。
       ...(options?.moduleId === undefined ? {} : { moduleId: options.moduleId })
     })
-    if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { itemId: item.itemId, queued: true }
+    if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return familyKey === undefined ? { itemId: item!.itemId, queued: true } : { eventGroupId: group.id, queued: true }
     // 冻结还在跑：这次点击**已经生效**，只是没等到终态。带 `preparing` 回去，界面据此说「正在准备」。
-    if (outcome.state === 'preparing') return { itemId: item.itemId, queued: true, preparing: true }
+    if (outcome.state === 'preparing') return familyKey === undefined ? { itemId: item!.itemId, queued: true, preparing: true } : { eventGroupId: group.id, queued: true, preparing: true }
     throw new Error(enqueueFailureCode(outcome.errorCode, refusalContextOf(deps.log, group.id, triggerKey, options?.moduleId)))
   }
 }
