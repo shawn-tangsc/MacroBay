@@ -27,7 +27,7 @@ export type SessionOpenQuestion = Readonly<{ id: SessionOpenQuestionId; zh: stri
  * 预期排在原因之后问，是因为模型要先有原因才写得动预期；上屏时再按用户要的顺序重排。
  */
 export const sessionOpenQuestions: readonly SessionOpenQuestion[] = Object.freeze([
-  { id: 'previous', zh: '过去 8 小时这一盘是怎么走的？先说涨还是跌、幅度多少（只用这一问给到的 8 小时读数），再说和另一个主流币比谁强谁弱。给具体数值，不许给时段起名字（不要写「亚洲盘」「欧洲盘」这类名字）。', en: 'How did the last 8 hours go? Give the move and the size, using only the 8-hour readings attached here, and say which of the two majors was stronger. Name the window, never the session.' },
+  { id: 'previous', zh: '过去 8 小时这一盘是怎么走的？先说涨还是跌、幅度多少（只用这次给到的 8 小时读数），再说和另一个主流币比谁强谁弱。给具体数值，不许给时段起名字（不要写「亚洲盘」「欧洲盘」这类名字）。', en: 'How did the last 8 hours go? Give the move and the size, using only the 8-hour readings provided in this run, and say which of the two majors was stronger. Name the window, never the session.' },
   { id: 'judgement', zh: '是什么在主导？一两句说清原因：哪几股力量在推，依据的是哪几条读数。', en: 'What is driving it? One or two sentences: which forces, and on which readings.' },
   { id: 'expectation', zh: '后面 8 小时可能会怎样？只给方向与大致节奏，不写点位，**不要复述原因**（原因单独一段讲）。', en: 'What is likely over the next 8 hours? Direction and rough pace only, no price targets, and do not restate the reasons.' },
   { id: 'plan', zh: '该怎么做？先用一句话把这盘的局面讲清（过去 8 小时怎样、后面 8 小时看什么），然后另起两行，固定写「建议：…」与「避免：…」各一句。**这两行只写动作**（等回踩确认、分批、减半、不追第一根放量、等确认再进），**不要写任何数字、百分比或价位**（例如不要写「跌 2% 再进」）。', en: 'What should the reader do? One sentence on the setup, then two fixed lines: 建议 and 避免. Those two lines name actions only (wait for the retest, scale in, halve, do not chase the first spike) — never a number, percentage or price level.' },
@@ -66,8 +66,8 @@ export const sessionOpenQuestionSet: SessionOpenQuestionSet = Object.freeze({ id
 export const capitalQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'flow',
-    zh: '钱在进还是在出？稳定币与 ETF **两条腿分开说**：稳定币总供给多少美元、最近一个完整 UTC 日变了多少美元；BTC 与 ETH 现货 ETF 最近一个交易日各自净流入还是净流出、多少美元。某条腿这次没读到就写「这条腿这次没拿到」，**不许用另一条腿的数替代**。ETF 是 T+1，写明是哪个交易日；两条腿不是同一天时，各自写「截至哪天」。这一问只给美元金额、没有百分比读数，**不许自己换算成百分比**。',
-    en: 'Is money coming in or going out? Answer for the two legs separately: the stablecoin total supply in USD and how much it moved over the last complete UTC day; and whether BTC and ETH spot ETFs took in or paid out on their latest trading day, in USD. If one leg was not read this time, say so for that leg and never stand in with the other leg. ETFs are T+1: name the trading day, and when the two legs are not the same date, give each its own as-of date. This question carries USD amounts only, no percentages: never convert one yourself.'
+    zh: '钱在进还是在出？稳定币与 ETF **两条腿分开说**：稳定币总供给多少美元、最近一个完整 UTC 日变了多少美元；BTC 与 ETH 现货 ETF 最近一个交易日各自净流入还是净流出、多少美元。某条腿这次没读到就写「这条腿这次没拿到」，**不许用另一条腿的数替代**。ETF 是 T+1，写明是哪个交易日；两条腿不是同一天时，各自写「截至哪天」。这次只给美元金额、没有百分比读数，**不许自己换算成百分比**。',
+    en: 'Is money coming in or going out? Answer for the two legs separately: the stablecoin total supply in USD and how much it moved over the last complete UTC day; and whether BTC and ETH spot ETFs took in or paid out on their latest trading day, in USD. If one leg was not read this time, say so for that leg and never stand in with the other leg. ETFs are T+1: name the trading day, and when the two legs are not the same date, give each its own as-of date. This run carries USD amounts only, no percentages: never convert one yourself.'
   },
   {
     id: 'persistence',
@@ -76,13 +76,13 @@ export const capitalQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'divergence',
-    zh: '资金流和价格是否背离？用这一问给的价格读数（24 小时、3 天、BTC 相对 ETH 的 2 小时）说它们同向还是背离；如果给到的漂移规则已经判出背离（例如「现货流出而价格未跌」），直接引用那句判断，**不要自己再算一遍**。只说这一次读数呈现的事实，不预测价格往哪走；没有价格读数或没有背离判定就写「这次没有背离判定」，**不许拿别的数自己推**。',
+    zh: '资金流和价格是否背离？用这次给到的价格读数（24 小时、3 天、BTC 相对 ETH 的 2 小时）说它们同向还是背离；如果给到的漂移规则已经判出背离（例如「现货流出而价格未跌」），直接引用那句判断，**不要自己再算一遍**。只说这一次读数呈现的事实，不预测价格往哪走；没有价格读数或没有背离判定就写「这次没有背离判定」，**不许拿别的数自己推**。',
     en: 'Do flows diverge from price? Use the price readings attached here (24 hours, 3 days, BTC versus ETH over 2 hours) to say whether they agree or diverge; if the divergence rule already fired (for example "spot flowing out while price has not fallen"), quote that verdict instead of recomputing it. Describe only what these readings show, never where price is going; with no price reading or no divergence verdict, say it is missing and do not infer one from other numbers.'
   },
   {
     id: 'watch',
-    zh: '接下来盯什么？只写下一轮要看的**哪几条读数的方向**（稳定币总供给、ETF 净流、5 日累计），以及看到什么变化就该改判断。这一问没有新读数，**不要写任何数字、阈值或日期**——阈值不在这次快照里。',
-    en: 'What should be watched next? Name only which readings to follow next (stablecoin total supply, ETF net flow, the 5-day cumulative) and what change would force a different call. This question carries no new readings: write no numbers, thresholds or dates, because thresholds are not part of this snapshot.'
+    zh: '接下来盯什么？只写下一轮要看的**哪几条读数的方向**（稳定币总供给、ETF 净流、5 日累计），以及看到什么变化就该改判断。这次没有新读数，**不要写任何数字、阈值或日期**——阈值不在这次快照里。',
+    en: 'What should be watched next? Name only which readings to follow next (stablecoin total supply, ETF net flow, the 5-day cumulative) and what change would force a different call. This run carries no new readings: write no numbers, thresholds or dates, because thresholds are not part of this snapshot.'
   },
   {
     id: 'plan',
@@ -223,7 +223,7 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
       : '**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（8 小时 / 24 小时），不要给时段安名字。'
   const lines = [
     ...(prior === '' ? [] : ['## 前面几问的答案（沿用，不要重复写）', prior, '']),
-    `## 这一问：${ask}`,
+    `## 这次：${ask}`,
     '',
     contract
   ]
@@ -295,5 +295,5 @@ export function sessionGapReasonText(reason: string): string {
     'model-not-ready': '模型还没就绪',
     threw: '调用中断了'
   }
-  return copy[reason] ?? '这一问没有完成'
+  return copy[reason] ?? '这次没有完成'
 }

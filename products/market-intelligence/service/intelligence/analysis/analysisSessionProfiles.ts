@@ -129,12 +129,12 @@ const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Obje
 const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'move',
-    zh: '这一拍谁在动、动了多少？用 15 分钟与 2 小时的收益说清是哪条腿（纳指 / BTC / ETH / 美元 / 黄金）。黄金只有价格、没有收益读数时，说明这一问只能给水平。',
-    en: 'What is moving this tick, and by how much? Use the 15-minute and 2-hour returns to say which leg it is (index / BTC / ETH / dollar / gold). If gold has only a price and no return, say this question can only give a level.'
+    zh: '这一拍谁在动、动了多少？用 15 分钟与 2 小时的收益说清是哪条腿（纳指 / BTC / ETH / 美元 / 黄金）。黄金只有价格、没有收益读数时，说明这次只能给水平。',
+    en: 'What is moving this tick, and by how much? Use the 15-minute and 2-hour returns to say which leg it is (index / BTC / ETH / dollar / gold). If gold has only a price and no return, say this run can only give a level.'
   },
   {
     id: 'nature',
-    zh: '这是什么样的动——急动、区间突破，还是读数翻面？用这一问给到的读数之间的关系说性质，并点名依据的那条。三种都要能说：读到了但不像任何剧本也是一句有效结论，按正常回答写，不按缺口。哪条规则被触发、阈值多少不在你这里，写缺口，不许从读数倒推。',
+    zh: '这是什么样的动——急动、区间突破，还是读数翻面？用这次给到的读数之间的关系说性质，并点名依据的那条。三种都要能说：读到了但不像任何剧本也是一句有效结论，按正常回答写，不按缺口。哪条规则被触发、阈值多少不在你这里，写缺口，不许从读数倒推。',
     en: 'What kind of move is this — a spike, a range break, or a reading flip? Judge it from the relations among the readings attached here and name the one you relied on. All three must be sayable; a reading that matches no known combination is a valid conclusion, not a gap. Which rule fired and at what threshold is not available here: write it as a gap, never infer it from the readings.'
   },
   {
