@@ -269,6 +269,11 @@ export type MarketAnalysisTimelineDetail = Readonly<{
       kind?: 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'
       /** 平静日短版（用户 2026-12-08）：只印「结论 + 观察点」两段，后两段为空。 */
       quiet?: boolean
+      /**
+       * 读数触发的依据（规则 id + 数据日 + 关键读数）：正文最开头那句「刚刚发生了什么」。
+       * 手动触发没有它——手动也不许写「这次是你手动发起的」占正文。
+       */
+      trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[] }>
     }>
     /** 盘口的两段动作；与四段并存，操作建议下各占一行。 */
     sessionPlan?: Readonly<{ suggested: string; avoid: string }>

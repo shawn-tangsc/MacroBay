@@ -203,9 +203,12 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
      *
      * 判据只看**建议/避免那两行**：前一句局面里说「过去 8 小时」是允许的，那是窗口不是点位。
      */
-    if (question.id === 'plan') {
+    // 动作那一段：完整版是 `plan`（建议/避免两行），短版是 `action`（一句话）。同一条规矩：
+    // 只写动作，不写数字/百分比/点位。短版整句就是动作，所以整句都查。
+    if (question.id === 'plan' || question.id === 'action') {
       const lines = parsePlanLines(text)
-      const hasDigit = [lines.suggested, lines.avoid].some(line => line !== undefined && /[0-9０-９]/u.test(line))
+      const candidates = question.id === 'action' ? [text] : [lines.suggested, lines.avoid]
+      const hasDigit = candidates.some(line => line !== undefined && /[0-9０-９]/u.test(line))
       if (hasDigit) {
         gapOf('plan-contains-number', [lines.suggested, lines.avoid].filter(Boolean).join(' / '))
         continue

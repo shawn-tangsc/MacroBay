@@ -18,8 +18,9 @@ export type SessionOpenQuestionId =
   | 'move' | 'nature' | 'sync' | 'watch'
   // 未羊（资金面，2026-12-06 规格）：钱在进还是出（两条腿）/ 是持续还是一次性 / 与价格是否背离。
   | 'flow' | 'persistence' | 'divergence'
-  // 未羊的平静日短版（用户 2026-12-07 真机后重做）：结论 / 论证 / 预期判断 / 观察点 / 芯片。
-  | 'conclusion' | 'reasoning'
+  // 未羊的平静日短版（用户 2026-12-07 真机后重做）：结论 / 论证 / 预期判断 / 观察点 /
+  // 操作建议 / 芯片（用户当天再补：四段齐全，动作那一段不能少）。
+  | 'conclusion' | 'reasoning' | 'action'
 
 export type SessionOpenQuestion = Readonly<{ id: SessionOpenQuestionId; zh: string; en: string }>
 
@@ -140,6 +141,11 @@ export const capitalQuietQuestions: readonly SessionOpenQuestion[] = Object.free
     en: 'One thing to watch next, starting with "Next, watch:" and naming only which reading to follow. No numbers, thresholds or dates.'
   },
   {
+    id: 'action',
+    zh: '给**一条操作建议**：只写动作（等下一轮读数确认、分批、先不动、把仓位保持不变），**不要写任何数字、百分比或点位**。',
+    en: 'One line of advice: the action only (wait for the next reading to confirm, scale in, stand pat, keep the position as is). No numbers, percentages or price levels.'
+  },
+  {
     id: 'chip',
     zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。平静日方向只许给「震荡」，置信度只许给「中」或「低」。不要写别的。',
     en: 'One line only: 方向：偏多/偏空/震荡｜置信度：高/中/低. On a quiet day the direction is 震荡 and the confidence is 中 or 低. Nothing else.'
@@ -195,9 +201,9 @@ export const capitalNarrativeSectionLabels = Object.freeze({
  * 这种标题会留一个空段，读者会以为那段丢了。
  */
 export const capitalQuietNarrativeSectionLabels = Object.freeze({
-  // 三段：结论 / 论证 / 预期判断（观察点并入第三段，以「下一轮看：」起头）；没有动作段。
-  'zh-CN': Object.freeze({ previous: '结论', judgement: '论证', expectation: '预期判断', plan: '' }),
-  'en-US': Object.freeze({ previous: 'The call', judgement: 'Why', expectation: 'What is likely', plan: '' })
+  // 四段（用户 2026-12-07 定，手动/自动一样）：结论 / 依据 / 判断 / 操作建议。
+  'zh-CN': Object.freeze({ previous: '结论', judgement: '依据', expectation: '判断', plan: '操作建议' }),
+  'en-US': Object.freeze({ previous: 'The call', judgement: 'Why', expectation: 'What is likely', plan: 'What to do' })
 })
 
 /**
@@ -243,8 +249,10 @@ export type SessionNarrativeParts = Readonly<{
   language?: 'zh-CN' | 'en-US'
   /** 有自己一套标题的档（今天只有资金面）；不给就沿用盘口那套。 */
   kind?: NamedNarrativeKind
-  /** 平静日短版：只有「结论 + 观察点」两段，动作与原因两段不出现。 */
+  /** 平静日短版：按四段写，动作段是一句话（不套「建议：/避免：」两行）。 */
   quiet?: boolean
+  /** 短版动作段的正文（一句话）；缺省时退回 `suggested`/`avoid` 那两行。 */
+  planText?: string
 }>
 
 /**
@@ -271,15 +279,18 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
    * 一段讲发布、下一段突然讲预期。
    */
   const order: readonly ('previous' | 'judgement' | 'expectation' | 'plan')[] = input.quiet === true
-    // 短版三段：结论 → 论证 → 预期判断。动作段没有，印出来只会是「这次没拿到」。
-    ? ['previous', 'judgement', 'expectation']
+    // 短版四段：结论 → 依据 → 判断 → 操作建议（用户 2026-12-07：四段齐全，手动/自动一样）。
+    ? ['previous', 'judgement', 'expectation', 'plan']
     : input.kind === 'calendar-event' || input.kind === 'market-state'
       ? ['previous', 'judgement', 'expectation', 'plan']
       : ['previous', 'expectation', 'judgement', 'plan']
   const planCopy = language === 'zh-CN' ? { suggested: '建议：', avoid: '避免：' } : { suggested: 'Do: ', avoid: 'Avoid: ' }
   const body = (text: string) => text.trim() === '' ? (language === 'zh-CN' ? '这次没拿到。' : 'Not available this time.') : text.trim()
   const sectionOf = (key: 'previous' | 'judgement' | 'expectation' | 'plan'): string => key === 'plan'
-    ? `${labels.plan}\n${planCopy.suggested}${body(input.suggested)}\n${planCopy.avoid}${body(input.avoid)}`
+    // 短版的动作是一句话（`planText`）：再套「建议：/避免：」就成了空壳两行。
+    ? (input.quiet === true
+      ? `${labels.plan}\n${body(input.planText ?? '')}`
+      : `${labels.plan}\n${planCopy.suggested}${body(input.suggested)}\n${planCopy.avoid}${body(input.avoid)}`)
     : `${labels[key]}\n${body(input[key])}`
   return order.map(sectionOf).join('\n\n')
 }
@@ -304,6 +315,7 @@ export function sessionNarrativeBodyOf(summary: Readonly<{
     expectation: narrative.expectation,
     suggested: summary?.sessionPlan?.suggested ?? narrative.plan,
     avoid: summary?.sessionPlan?.avoid ?? '',
+    ...(narrative.quiet === true ? { planText: narrative.plan } : {}),
     ...(summary?.proseLanguage === undefined ? {} : { language: summary.proseLanguage }),
     // 具名档全转发（含子鼠）：漏一档，那条时间轴行就会回落成盘口标题（读者会读到「过去 8 小时」）。
     ...(narrative.kind === 'capital' || narrative.kind === 'calendar-event' || narrative.kind === 'market-state' || narrative.kind === 'positioning'

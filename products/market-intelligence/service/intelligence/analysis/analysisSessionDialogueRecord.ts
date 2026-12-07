@@ -1,5 +1,8 @@
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
+import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
+import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
+import { signalBasisOfKey } from './triggerStatusProjection'
 
 /**
  * 多轮问答的答案 → 这次运行要落库的记录片段（用户 2026-12-06 18:4x / 22:2x）。
@@ -76,6 +79,20 @@ function gapReasonText(reason: string): string {
   }
 }
 
+/**
+ * 四段的键与读者能读的名字：**一处**。
+ *
+ * 记录层用它给缺段写具名缺口；各档配置的 `narrative.sections` 覆盖同一组键——
+ * 少一段就少一条缺口，也就等于悄悄发布了一份三段的分析。
+ */
+export const PROFILE_SECTION_KEYS = Object.freeze(['previous', 'judgement', 'expectation', 'plan'] as const)
+export const PROFILE_SECTION_LABELS: Readonly<Record<(typeof PROFILE_SECTION_KEYS)[number], string>> = Object.freeze({
+  previous: '结论',
+  judgement: '依据',
+  expectation: '判断',
+  plan: '操作建议'
+})
+
 export function gapOr(value: string | undefined): string {
   const text = (value ?? '').trim()
   return text === '' ? '这次没拿到（这一问没有完成）。' : text
@@ -88,10 +105,37 @@ function directionOf(narrative: Readonly<{ direction?: '偏多' | '偏空' | '�
       : narrative.direction === '震荡' ? 'range' : 'undecided'
 }
 
+/**
+ * 读数触发才有的一句「刚刚发生了什么」的依据：规则 id + 数据日 + 关键读数。
+ *
+ * 手动/盘口没有触发事件 → `undefined`（正文里也不许写「手动发起」）。证据读不出来时只带规则 id，
+ * 由渲染层只写规则名 + 数据日，**不补数**。
+ */
+function narrativeTriggerBasisOf(
+  repository: AnalysisOrchestratorRepository | undefined,
+  run: Readonly<{ id: string; eventGroupId: string; triggerKey?: string | null }> | undefined
+): Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[] }> | undefined {
+  if (repository === undefined || run === undefined) return undefined
+  const triggerKey = run.triggerKey ?? ''
+  if (!triggerKey.startsWith('signal.')) return undefined
+  return signalBasisOfKey(triggerKey, readRunTriggerEvidence(repository, run))
+}
+
 export function dialogueRecordOf(input: Readonly<{
   dialogue: Extract<SessionDialogueOutcome, { kind: 'ok' }>
   profile: SessionProfile
+  /**
+   * 读数触发时的依据（规则 id + 数据日 + 关键读数）：正文最开头要写一句「刚刚发生了什么」
+   * （用户 2026-12-07）。手动触发没有它——也不许写「手动发起」占正文。
+   *
+   * 传 `repository` + `run` 时由本层自己读账本：编排器只多传两个已有变量，
+   * 不再为此长三行（那份文件贴着 500 行门禁）。
+   */
+  triggerBasis?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[] }>
+  repository?: AnalysisOrchestratorRepository
+  run?: Readonly<{ id: string; eventGroupId: string; triggerKey?: string | null }>
 }>): DialogueRecord {
+  const triggerBasis = input.triggerBasis ?? narrativeTriggerBasisOf(input.repository, input.run)
   const { dialogue, profile } = input
   // 数据不够判方向时，芯片一律「暂不判断」——不让模型用一句话把不确定性说成方向。
   const direction = dialogue.directionJudgeable === false ? 'undecided' : directionOf(dialogue.narrative)
@@ -126,7 +170,7 @@ export function dialogueRecordOf(input: Readonly<{
    * 于是短版正文里会冒出「这次没拿到」——那是「读不到」，不是「故意没写」。
    */
   const eventNarrative = quiet
-    ? { previous: composed.previous ?? '', judgement: composed.judgement ?? '', expectation: composed.expectation ?? '', plan: '', kind: narratedKind, quiet: true as const }
+    ? { previous: composed.previous ?? '', judgement: composed.judgement ?? '', expectation: composed.expectation ?? '', plan: composed.plan ?? '', kind: narratedKind, quiet: true as const }
     : { ...composed, kind: narratedKind }
   /**
    * 时间轴那一行（也是推送正文第一行）：配置说取哪一问的首句，配置没说就沿用旧口径——
@@ -148,15 +192,24 @@ export function dialogueRecordOf(input: Readonly<{
         conditions: [], macro: null, evidenceStrength: null,
         // 正文写缺口时，这一栏必须有对应条目：空数组会让界面上「缺口」那栏显示「没有缺口」，
         // 而正文正在讲三条腿没读数（2026-12-07 真机）。缺口一条对应「哪一问、为什么没答」。
-        dataGaps: dialogue.gaps.map(gapTextOf)
+        // 四段齐全的硬约束也在这里：某段拼出来是空的，就补一条**点名那一段**的缺口。
+        dataGaps: [
+          ...dialogue.gaps.map(gapTextOf),
+          ...PROFILE_SECTION_KEYS
+            // 判据是「这一段没有任何一问给出回答」——缺口分支也会往 answers 里写缺口句，
+            // 所以「拼出来是空串」永远不成立，不能拿它当判据。
+            .filter(key => (profile.narrative.sections.find(section => section.key === key)?.from ?? []).every(questionId => dialogue.answers[questionId] === undefined))
+            .map(key => `「${PROFILE_SECTION_LABELS[key]}」这一段这次没有内容`)
+        ]
       },
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
       scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
       // 短版不给动作两行：空串让渲染层的 `readSessionPlan` 判成「没有这一段」，而不是印出兜底句。
       sessionPlan: quiet ? { suggested: '', avoid: '' } : dialogue.sessionPlan,
+      // 触发句是**结构化**的：正文那一句由渲染层按语言拼，服务端不写死中文；手动触发没有它。
       sessionNarrative: eventNarrative === undefined
-        ? { ...dialogue.narrative, ...composed }
-        : { ...dialogue.narrative, ...eventNarrative }
+        ? { ...dialogue.narrative, ...composed, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) }
+        : { ...dialogue.narrative, ...eventNarrative, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) }
     }
   }
 }

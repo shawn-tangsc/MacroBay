@@ -22,9 +22,10 @@ const CAPITAL_QUIET_METRICS: Readonly<Record<string, readonly string[]>> = Objec
   conclusion: ['current-usd', 'change-1d-usd'],
   // 论证要回答「凭什么」：更长的窗口、ETF 那条腿、以及价格（有才给，读不到就是缺口）。
   reasoning: ['change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'price-return-24h'],
-  // 判断与观察点都基于前文，不新取数。
+  // 判断、观察点与操作建议都基于前文，不新取数。
   judgement: [],
   watch: [],
+  action: [],
   chip: []
 })
 
@@ -39,10 +40,12 @@ export const capitalQuietProfile: SessionProfile = Object.freeze({
       { key: 'previous' as const, from: ['conclusion'] as const },
       { key: 'judgement' as const, from: ['reasoning'] as const },
       // 预期判断与观察点合成一段：读者读的是「接下来会怎样、看什么」，不是两个标题。
-      { key: 'expectation' as const, from: ['judgement', 'watch'] as const }
+      { key: 'expectation' as const, from: ['judgement', 'watch'] as const },
+      // 四段齐全（用户 2026-12-07）：短版也要有操作建议那一段，只写动作。
+      { key: 'plan' as const, from: ['action'] as const }
     ] as const
   },
-  planQuestionId: 'conclusion',
+  planQuestionId: 'action',
   chipQuestionId: 'chip',
   summaryFrom: 'conclusion',
   quiet: true

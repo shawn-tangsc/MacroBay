@@ -19,6 +19,7 @@ import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail }
 import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
 import { sessionNarrativeTitlesOf, withoutRepeatedLeadingTitle } from './analysisConclusionNarrativeTitles'
+import { AnalysisConclusionSessionNarrative, composeTriggerNote } from './AnalysisConclusionSessionNarrative'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
 import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
 import type { AnalysisFailurePanelText } from './AnalysisFailurePanel'
@@ -62,7 +63,7 @@ export type AnalysisDetailText = Readonly<{
   /** 未羊那档（资金面）四段的标题：钱在往哪走 / 是持续还是一次性 / 背离与接下来 / 怎么做。 */
   capitalNarrative: Readonly<{ flow: string; persistence: string; divergence: string; plan: string }>
   /** 资金面平静日短版：结论 / 论证 / 预期判断 三个标题。 */
-  capitalQuietNarrative: Readonly<{ conclusion: string; reasoning: string; expectation: string }>
+  capitalQuietNarrative: Readonly<{ conclusion: string; reasoning: string; expectation: string; plan: string }>
   /** 合并六类主张的那一块：证据与推导。 */
   evidenceAndReasoning: string
   /** 情景与后续关注：情景、预测与催化剂合在一块。 */
@@ -96,6 +97,9 @@ export type AnalysisDetailText = Readonly<{
     unregisteredSource: string
     basisMissing: string
     thresholdOver: string
+    /** 正文开头那句「刚刚发生了什么」：读数触发才有。 */
+    triggerSentence: string
+    triggerSentenceNoReadings: string
     rule: Readonly<Record<string, string>>
     value: Readonly<Record<string, string>>
     /** 「数据来源：」——与触发来源分两行：一个答「为什么跑」，一个答「用什么算的」。 */
@@ -223,6 +227,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
     valueName: (key) => text.triggerOrigin.value[key],
     ruleUnnamed: text.triggerOrigin.ruleUnnamed
   })
+  // 正文开头那句「刚刚发生了什么」：读数触发才有（拼装在 `AnalysisConclusionSessionNarrative`）。
+  const triggerNote = composeTriggerNote(sessionNarrative?.trigger, text.triggerOrigin, locale)
   const basisText = basis === undefined
     ? text.triggerOrigin.basisMissing
     : [
@@ -358,31 +364,19 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       <ClaimSection title={text.catalysts} claims={detail.summary.nextCatalysts} locale={locale} />
     </DetailGroup>
     </> : <>
-      {/* 顺序：盘口那档是 过去 → 预期 → 原因（读者读的顺序）；发布解读那档是
-          这场发布 → 关键变量 → 传导与定价（理解一场发布的顺序）。 */}
-      {sessionSection('session-past', sessionTitles.previous, sessionNarrative.previous)}
-      {sessionQuiet
-        // 短版三段：结论 → 论证 → 预期判断（观察点并入第三段）；不印动作两行。
-        ? <>
-          {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
-          {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
-        </>
-        : sessionNarrative.kind === 'calendar-event' || sessionNarrative.kind === 'market-state'
-          || sessionNarrative.kind === 'fear-greed' || sessionNarrative.kind === 'positioning'
-          ? <>
-            {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
-            {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
-          </>
-          : <>
-            {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
-            {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
-          </>}
-      {sessionQuiet ? null : (
-        <DetailGroup id="session-plan" title={sessionTitles.plan} text={text} resolveText={resolveProductText}>
-          <p className="mi-analysis-timeline__caveat" data-session-line="suggested">{text.sessionNarrative.suggested}{bodyOf(detail.summary.sessionPlan?.suggested)}</p>
-          <p className="mi-analysis-timeline__caveat" data-session-line="avoid">{text.sessionNarrative.avoid}{bodyOf(detail.summary.sessionPlan?.avoid)}</p>
-        </DetailGroup>
-      )}
+      <AnalysisConclusionSessionNarrative
+        narrative={sessionNarrative}
+        titles={sessionTitles}
+        quiet={sessionQuiet}
+        triggerNote={triggerNote}
+        renderSection={sessionSection}
+        renderPlan={() => (
+          <DetailGroup id="session-plan" title={sessionTitles.plan} text={text} resolveText={resolveProductText}>
+            <p className="mi-analysis-timeline__caveat" data-session-line="suggested">{text.sessionNarrative.suggested}{bodyOf(detail.summary.sessionPlan?.suggested)}</p>
+            <p className="mi-analysis-timeline__caveat" data-session-line="avoid">{text.sessionNarrative.avoid}{bodyOf(detail.summary.sessionPlan?.avoid)}</p>
+          </DetailGroup>
+        )}
+      />
     </>}
     <footer className="mi-analysis-timeline__data-cutoff">
       <div>{text.dataCutoffLabel}：<time>{formatTime(detail.run.dataCutoff, 'second')}</time></div>

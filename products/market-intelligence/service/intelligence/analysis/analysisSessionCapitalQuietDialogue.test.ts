@@ -48,6 +48,7 @@ const ANSWERS: Readonly<Record<string, string>> = {
   conclusion: '稳定币总量今天几乎没动，最近一个完整 UTC 日净减 8.4 亿美元，但已连续四天净流出。',
   reasoning: '1 日净减 8.4 亿美元（数据日 12-06），7 日累计净流出 26 亿美元，30 日累计净流出 129 亿美元；连续四个交易日同向。ETF 那条腿这次没读到。',
   judgement: '只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废。',
+  action: '先不动，等下一轮读数确认。',
   watch: '下一轮先看 ETF 净流的方向。',
   flow: '稳定币与 ETF 两条腿都在流出。',
   persistence: '是持续的。',
@@ -56,20 +57,21 @@ const ANSWERS: Readonly<Record<string, string>> = {
   chip: '方向：震荡｜置信度：中'
 }
 
-function asker(calls: string[]) {
+function asker(calls: string[], overrides: Readonly<Record<string, string>> = {}) {
   return vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
     const asked = messages.map(message => message.content).join('\n').split('## 这一问：').pop() ?? ''
     const id = asked.includes('用一句话说清今天') ? 'conclusion'
       : asked.includes('凭什么这么说') ? 'reasoning'
         : asked.includes('给一句**预期判断**') ? 'judgement'
           : asked.includes('再给一个下一轮观察点') ? 'watch'
+            : asked.includes('给**一条操作建议**') ? 'action'
         : asked.includes('两条腿分开说') ? 'flow'
           : asked.includes('这是持续还是一次性的') ? 'persistence'
             : asked.includes('资金流和价格是否背离') ? 'divergence'
               : asked.includes('接下来盯什么') ? 'watch'
                 : asked.includes('该怎么做') ? 'plan' : 'chip'
     calls.push(id)
-    return { ok: true as const, text: ANSWERS[id] ?? '' }
+    return { ok: true as const, text: overrides[id] ?? ANSWERS[id] ?? '' }
   })
 }
 
@@ -91,11 +93,11 @@ describe('资金面平静日短版', () => {
     expect(text).not.toMatch(/[0-9]+(\.[0-9]+)?%/u)
   })
 
-  it('平静日只问五问（结论/论证/判断/观察点/芯片），记录里能看出是短版，正文三段', async () => {
+  it('平静日问六问（结论/依据/判断/观察点/操作建议/芯片），记录里能看出是短版，正文四段', async () => {
     const calls: string[] = []
     const result = await run(QUIET_FACTS, asker(calls))
     expect(result.kind).toBe('ok')
-    expect(calls).toEqual(['conclusion', 'reasoning', 'judgement', 'watch', 'chip'])
+    expect(calls).toEqual(['conclusion', 'reasoning', 'judgement', 'watch', 'action', 'chip'])
     // 后四问一次都没调：这是「短版」唯一不可假的判据。
     for (const id of ['flow', 'persistence', 'divergence', 'plan']) expect(calls).not.toContain(id)
 
@@ -110,14 +112,16 @@ describe('资金面平静日短版', () => {
     expect(record.value.sessionNarrative.quiet).toBe(true)
     expect(record.value.conclusion.summary).toBe(ANSWERS.conclusion)
     // 两段故意留空：不是缺口句（缺口句会说「这次没拿到」，那是骗读者）。
-    // 动作段没有：空串（不是缺口句）。
-    expect(record.value.sessionNarrative.plan).toBe('')
+    // 操作建议那一段：短版也要有（用户 2026-12-07 点名「缺了动作」）。
+    expect(record.value.sessionNarrative.plan).toBe(ANSWERS.action)
+    expect(record.value.conclusion.dataGaps).toEqual([])
     expect(record.value.sessionPlan).toEqual({ suggested: '', avoid: '' })
 
     const body = sessionNarrativeBodyOf(record.value as unknown as Parameters<typeof sessionNarrativeBodyOf>[0]) ?? ''
     expect(body.startsWith('结论\n')).toBe(true)
-    expect(body).toContain('论证')
-    expect(body).toContain('预期判断')
+    expect(body).toContain('依据')
+    expect(body).toContain('判断')
+    expect(body).toContain('操作建议')
     // 四段结构：结论 → 论证 → 预期判断（观察点并入第三段）。
     expect(record.value.sessionNarrative.judgement).toBe(ANSWERS.reasoning)
     expect(record.value.sessionNarrative.expectation).toContain(ANSWERS.judgement)
@@ -130,6 +134,19 @@ describe('资金面平静日短版', () => {
     expect(body).not.toContain('过去 8 小时')
     // 正文里没有自算百分比：百分比在快照里没有出处，出现就会被 `untracedProseNumber` 拒收。
     expect(body).not.toMatch(/[0-9]+(\.[0-9]+)?%/u)
+  })
+
+  it('操作建议里出现数字：那一段按缺口处理，不留数字', async () => {
+    const calls: string[] = []
+    // 动作句里写「跌 2% 再进」——动作段不许带数字/点位（与完整版同一条规矩）。
+    const withNumber = asker(calls, { action: '跌 2% 再进，先减半。' })
+    const result = await run(QUIET_FACTS, withNumber)
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    const record = dialogueRecordOf({ dialogue: result, profile: sessionProfileOf(result.profileId) })
+    // 这一段写成缺口句（读者看得到「为什么没有动作」），而不是把数字端上去。
+    expect(record.value.sessionNarrative.plan).not.toContain('2%')
+    expect(record.value.conclusion.dataGaps.join('')).toContain('动作那一段出现了数字')
   })
 
   it('非平静日走完整五问（把噪音带改小这条必须红）', async () => {

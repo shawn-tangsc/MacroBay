@@ -1,4 +1,4 @@
-import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { parseSignalEvidence, type SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { analysisTriggerSourcePolicy, isSignalTriggerKey } from './analysisTriggerSourcePolicy'
 import { analysisSchedulePolicy, slotForTriggerKey } from './analysisSchedulePolicy'
 import { slotInstantAtOrBefore } from './analysisSlotCoverage'
@@ -206,12 +206,25 @@ const COVERAGE_KEYS: ReadonlySet<string> = new Set(['coveredDays', 'requiredDays
  * 不是这一轮扫描的时刻）、最多两条读数。证据读不出来时**只给规则 id**——不补一个看起来合理的数。
  */
 function signalBasisOf(row: TriggerStatusRow): TriggerStatus['signalBasis'] {
-  if (!isSignalTriggerKey(row.triggerKey)) return undefined
-  const ruleId = row.triggerKey.split('.')[2]
+  const evidence = row.evidenceJson === null || row.evidenceJson === undefined
+    ? null
+    : parseSignalEvidence(row.decision, row.evidenceJson)
+  return signalBasisOfKey(row.triggerKey, evidence)
+}
+
+/**
+ * 同一条依据的另一种入参：**触发键 + 已解析的证据**。
+ *
+ * 时间轴那一行（上面）与正文开头那句「刚刚发生了什么」读的是同一份账本证据，
+ * 两处各拼一次就会出现「行里写 12-04、正文写 12-05」这种没人解释得了的差。
+ */
+export function signalBasisOfKey(
+  triggerKey: string,
+  evidence: SignalEvidence | null
+): NonNullable<TriggerStatus['signalBasis']> | undefined {
+  if (!isSignalTriggerKey(triggerKey)) return undefined
+  const ruleId = triggerKey.split('.')[2]
   if (ruleId === undefined) return undefined
-  const raw = row.evidenceJson
-  if (raw === null || raw === undefined) return { ruleId, readings: [] }
-  const evidence = parseSignalEvidence(row.decision, raw)
   if (evidence === null) return { ruleId, readings: [] }
   // 两种形状：`skipped` 是一行读数，`queued` 是一批信号；取第一条，与「这次为什么跑」同一件事。
   const reading = 'signals' in evidence ? evidence.signals[0] : evidence

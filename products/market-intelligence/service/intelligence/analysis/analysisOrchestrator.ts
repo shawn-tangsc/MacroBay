@@ -307,7 +307,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       }
       // 映射成记录（结论三段 + 四段人话）在 `analysisSessionDialogueRecord`：两档形状不同，
       // 编排器只取结果，不在这里判断「哪一段该并进哪一段」。
-      const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId) }) // 按实际用了哪一档建（14:12 真机：按入参建，结论落成缺口句）
+      const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId), repository: deps.repository, run: runRecord }) // 按实际用了哪一档建（14:12 真机：按入参建，结论落成缺口句）
       // 对话路径也要署名：产品侧作者不带 `authorBotId`，那一列留空（=「这次没记录是谁写的」，与 bot 署名是两回事）。
       if (dialogue.authorBotId !== undefined) deps.recordRunAuthor?.(runRecord.id, dialogue.authorBotId)
       validated = { ok: true, value, redactions: [], notApplicable: [] }

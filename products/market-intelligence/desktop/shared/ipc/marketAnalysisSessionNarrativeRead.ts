@@ -38,10 +38,32 @@ export function readSessionNarrative(value: unknown): SessionNarrativeRead | und
     expectation: record.expectation,
     plan: quiet ? '' : record.plan as string,
     ...(quiet ? { quiet: true as const } : {}),
+    ...(readTrigger(value as Record<string, unknown>) === undefined ? {} : { trigger: readTrigger(value as Record<string, unknown>) }),
     ...(kind === undefined ? {} : { kind }),
     ...(direction === undefined ? {} : { direction }),
     ...(confidence === undefined ? {} : { confidence })
   }
+}
+
+/**
+ * 读数触发的依据：形状坏就整块不出现（正文回到四段），**不因此把整行判成读不到**。
+ * 数据日只认 `YYYY-MM-DD`，读数只认有限数——脏值当没有，宁可不写数。
+ */
+function readTrigger(value: Record<string, unknown>): NonNullable<SessionNarrativeRead>['trigger'] | undefined {
+  const raw = value.trigger
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const record = raw as Record<string, unknown>
+  if (!isText(record.ruleId)) return undefined
+  const dataDay = typeof record.dataDay === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(record.dataDay) ? record.dataDay : undefined
+  const readings = Array.isArray(record.readings)
+    ? record.readings.flatMap((entry) => {
+      if (typeof entry !== 'object' || entry === null) return []
+      const reading = entry as Record<string, unknown>
+      if (!isText(reading.key) || typeof reading.value !== 'number' || !Number.isFinite(reading.value)) return []
+      return [{ key: reading.key, value: reading.value }]
+    }).slice(0, 2)
+    : []
+  return { ruleId: record.ruleId, ...(dataDay === undefined ? {} : { dataDay }), readings }
 }
 
 /** 两段动作：两句都必须是非空字符串；缺一句就整块不出现（操作建议那段写缺口句）。 */
