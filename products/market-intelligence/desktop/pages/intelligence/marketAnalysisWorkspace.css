@@ -232,14 +232,16 @@
  * 并各自 `overflow-y: auto`——**不共享滚动条**，窗口变矮时两边都还能滚，谁也不把谁挤没。
  * 不加拖动分隔条（用户没要；加了就是一个可拖但没有别的用的控件）。
  */
+/* 外层不滚（用户 2026-12-07 16:3x DevTools：两层 section，外层在滚 → 表头跟着内容走）。
+   滚动交给内层列表，标题行与那三颗按钮固定。 */
 .mi-analysis-drawer__timeline {
   display: flex; flex-direction: column; min-height: 0; flex: 1 1 0;
-  overflow-y: auto; padding: 0 12px 4px;
+  overflow: hidden; padding: 0 12px 4px;
 }
 /* 内嵌变体：外层 pane 才是滚动容器，时间轴自己不再滚（否则一次滚轮跳两格）。 */
 .mi-analysis-drawer__timeline .mi-analysis-timeline { overflow: visible; padding: 0; }
 .mi-analysis-drawer__timeline .mi-analysis-timeline__workspace { display: block; min-height: 0; }
-.mi-analysis-drawer__timeline .mi-analysis-timeline__list { border-right: 0; padding: 6px 0 0; }
+.mi-analysis-drawer__timeline .mi-analysis-timeline__list { border-right: 0; padding: 6px 0 0; overflow-y: auto; min-height: 0; }
 /* 重点舆情：自己滚，标题与结论卡不动。 */
 /* 舆情吃满剩下的高度并自己滚：卡若没有确定高度，它内部的 `__drivers`（flex-basis 0）会被压成 0，
    看起来就是「只有筛选按钮、下面一片空白」。 */

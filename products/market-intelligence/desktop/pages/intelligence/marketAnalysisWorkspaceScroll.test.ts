@@ -36,6 +36,22 @@ describe('时间轴的滚动容器', () => {
     expect(workspace).toContain('min-height: 0')
   })
 
+  /**
+   * 抽屉那屏是**两层** section（用户 2026-12-07 16:3x DevTools）：外层滚动同样会让表头跟着走。
+   * 现在外两层都不滚，只有列表滚。
+   */
+  it('does not let the drawer pane scroll either: only its list scrolls', () => {
+    const pane = blockOf('.mi-analysis-drawer__timeline')
+    expect(pane).toContain('overflow: hidden')
+    expect(pane).not.toMatch(/overflow(-y)?:\s*auto/u)
+    expect(blockOf('.mi-analysis-drawer__timeline .mi-analysis-timeline__list')).toMatch(/overflow-y:\s*auto/u)
+  })
+
+  /** 重点舆情那块仍自己滚，不和时间轴共用一个滚动条（用户 2026-12-01 定）。 */
+  it('keeps the sentiment block on its own scroll container', () => {
+    expect(blockOf('.mi-agent-drawer__news')).toMatch(/overflow-y:\s*auto/u)
+  })
+
   it('leaves the drawer screen alone: its outer pane still scrolls', () => {
     const drawer = blockOf('.mi-analysis-drawer__timeline .mi-analysis-timeline')
     expect(drawer).toContain('overflow: visible')
