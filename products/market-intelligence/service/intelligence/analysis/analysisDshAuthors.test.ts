@@ -38,6 +38,9 @@ describe('按角色登记作者', () => {
         return {
           botId: role.agentId,
           port: {
+            // 随带平台的端口改动：`b5bb5d137` 把 `startFreshPart` 变成必填，这里的 mock 原来没有它。
+            // 按旧能力给 `not-started`，调用方据此退回前台 part。
+            startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
             invoke: vi.fn(async () => ({
               outcome: { state: 'completed' as const, runId: 'run-1', text: '这一问的答案' },
               runId: 'run-1', mode: 'terminal' as const, fieldNames: [], replayed: false
@@ -111,6 +114,9 @@ describe('已切的生肖档位', () => {
         resolveRuntime: async (role) => ({
           botId: role.agentId,
           port: {
+            // 随带平台的端口改动：`b5bb5d137` 把 `startFreshPart` 变成必填，这里的 mock 原来没有它。
+            // 按旧能力给 `not-started`，调用方据此退回前台 part。
+            startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
             invoke: vi.fn(async () => ({
               outcome: { state: 'completed' as const, runId: `run-${role.agentId}`, text: '这一问的答案' },
               runId: `run-${role.agentId}`, mode: 'terminal' as const, fieldNames: [], replayed: false

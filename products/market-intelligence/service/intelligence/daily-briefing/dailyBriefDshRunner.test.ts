@@ -13,7 +13,14 @@ const invokeWith = (outcome: DshInvocationOutcome, toolCalls: readonly Readonly<
 describe('DSH 日报 runner', () => {
   it('sends the fact packet as the first message under a fixed idempotency key', async () => {
     const invoke = invokeWith({ state: 'completed', runId: 'session-1046036e', text: '六块正文' })
-    const runner = createDshBriefRunner({ port: { invoke }, botId: 'session-1046036e', timeoutMs: 300_000 })
+    const runner = createDshBriefRunner({
+      port: {
+        invoke,
+        // 随带平台的端口改动（`b5bb5d137` 把 `startFreshPart` 变必填）：日报不复用会话，按旧能力给 not-started。
+        startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })
+      },
+      botId: 'session-1046036e', timeoutMs: 300_000
+    })
     const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: '事实包22.7k' })
     expect(result).toMatchObject({ sessionId: 'session-1046036e', created: false, assistantText: '六块正文' })
     expect(invoke).toHaveBeenCalledWith(expect.objectContaining({
@@ -26,7 +33,7 @@ describe('DSH 日报 runner', () => {
 
   it('carries the tool steps back as runtime invocations', async () => {
     const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'x' }, [{ name: 'get_daily_pulse', callId: 'call-1' }])
-    const runner = createDshBriefRunner({ port: { invoke }, botId: 'session-1', timeoutMs: 1_000 })
+    const runner = createDshBriefRunner({ port: { invoke, startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
     const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
     expect(result.toolInvocations).toEqual([{ toolCallId: 'call-1', toolName: 'get_daily_pulse' }])
   })
@@ -38,7 +45,7 @@ describe('DSH 日报 runner', () => {
       [{ state: 'unavailable', code: 'dsh-unavailable' }, 'dsh-unavailable']
     ] as const
     for (const [outcome, code] of cases) {
-      const runner = createDshBriefRunner({ port: { invoke: invokeWith(outcome as DshInvocationOutcome) }, botId: 'session-1', timeoutMs: 1_000 })
+      const runner = createDshBriefRunner({ port: { invoke: invokeWith(outcome as DshInvocationOutcome), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
       const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
       expect(result, code).toMatchObject({ stopped: true, stoppedReason: 'failed', failureCode: code, assistantText: '' })
     }
@@ -54,7 +61,7 @@ describe('DSH 日报 runner', () => {
   it('hands back the trace identity for the attempts row', async () => {
     const onTrace = vi.fn()
     const runner = createDshBriefRunner({
-      port: { invoke: invokeWith({ state: 'completed', runId: 'session-1046036e', text: 'x' }) },
+      port: { invoke: invokeWith({ state: 'completed', runId: 'session-1046036e', text: 'x' }), startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) },
       botId: 'session-1046036e', timeoutMs: 1_000, onTrace
     })
     await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
@@ -66,7 +73,7 @@ describe('DSH 日报 runner', () => {
 
   it('keeps the edition identity on the correction turn instead of borrowing the session id', async () => {
     const invoke = invokeWith({ state: 'completed', runId: 'r', text: 'x' })
-    const runner = createDshBriefRunner({ port: { invoke }, botId: 'session-1', timeoutMs: 1_000 })
+    const runner = createDshBriefRunner({ port: { invoke, startFreshPart: async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const }) }, botId: 'session-1', timeoutMs: 1_000 })
     await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'en-US', prompt: 'p' })
     await runner.continue('session-1', '纠正轮')
     expect(invoke).toHaveBeenLastCalledWith(expect.objectContaining({
