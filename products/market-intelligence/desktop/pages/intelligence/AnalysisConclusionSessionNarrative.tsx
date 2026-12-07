@@ -75,11 +75,20 @@ export function AnalysisConclusionSessionNarrative(input: Readonly<{
     const text = (value ?? '').trim()
     return text === '' ? undefined : text
   }
-  /** 动作段：一句含义 + 段内两行（建议／避免）；整段都没有才算缺。 */
+  /**
+   * 动作段：一句含义 + 段内两行（建议／避免）；整段都没有才算缺。
+   *
+   * 模型的 `plan` 正文里**已经写着**那两行（`sessionPlan` 就是从它解析出来的），所以先按前缀
+   * 把这两行从正文里剔掉，再接回来——否则同一句话会印两遍（2026-12-07 真机样例里出现）。
+   */
   const planParagraph = (): string | undefined => {
-    const meaning = (narrative.plan ?? '').trim()
     const suggested = (plan?.suggested ?? '').trim()
     const avoid = (plan?.avoid ?? '').trim()
+    const meaning = (narrative.plan ?? '')
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line !== '' && !line.startsWith(labels.suggested) && !line.startsWith(labels.avoid))
+      .join('\n')
     const lines = [
       ...(meaning === '' ? [] : [meaning]),
       ...(suggested === '' ? [] : [`${labels.suggested}${suggested}`]),

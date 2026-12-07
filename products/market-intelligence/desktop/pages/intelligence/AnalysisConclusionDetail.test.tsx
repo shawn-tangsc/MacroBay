@@ -465,6 +465,16 @@ describe('结论正文：四段成段', () => {
     expect(parts[0]).not.toContain('建议：')
   })
 
+  it('does not print the action lines twice when the plan body already carries them', () => {
+    // 2026-12-07 真机 15:22：`plan` 正文里就写着「建议：…避免：…」，`sessionPlan` 是从它解析出来的。
+    render(sessionDetail({
+      sessionNarrative: { ...narrative, plan: `${narrative.plan}\n\n建议：等确认再进。\n避免：追第一根。` }
+    }))
+    const text = paragraph()
+    expect(text.split('建议：')).toHaveLength(2)
+    expect(text.split('避免：')).toHaveLength(2)
+  })
+
   it('writes no heading and no section label', () => {
     render(sessionDetail())
     // 四段这一块里没有 <h3>（六块那套标题仍在，但四段不许有）。
