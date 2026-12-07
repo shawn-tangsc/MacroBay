@@ -2,7 +2,7 @@ import { ChevronRight, CircleSlash, Info } from 'lucide-react'
 import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
 import { useState } from 'react'
 
-import { Button } from 'antd'
+import { Button, Switch } from 'antd'
 import { Segmented } from '@platform/ui/components/segmented'
 
 import { LoadingState } from '@platform/ui/components/loading'
@@ -32,6 +32,9 @@ import { PositioningChartBody, PositioningChartSkeleton } from './PositioningCha
 import { PositioningRatioChart } from './PositioningRatioChart'
 import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
+import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import { footprintDensityPolicy, type FootprintAsset } from '../../../../contracts/footprintDensity'
+import { liquidationOverlayBands } from './positioningFootprintModel'
 import { PositioningFootprintChart } from './PositioningFootprintChart'
 import { Asset } from './positioningAsset'
 import type { PositioningPanelText } from './positioningText'
@@ -87,7 +90,15 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
 
 export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled }: PositioningPanelProps): React.ReactElement {
   const ratio = useDashboardRatio({ enabled: ratioEnabled === true, asset: 'btc' })
-  const footprint = useDashboardFootprint({ enabled: footprintEnabled === true, asset: 'btc' })
+  /**
+   * 足迹图看哪一个资产、要不要叠清算层，是读者当场点的两件事，所以状态住在这里：
+   * 读失败时这两颗也得点得动（图那一块只在 `available` 时才画得出来）。
+   * 清算层**默认关**：它是模型估算的参考层，不开就一次请求都不发。
+   */
+  const [footprintAsset, setFootprintAsset] = useState<FootprintAsset>('btc')
+  const [liquidationOn, setLiquidationOn] = useState(false)
+  const footprint = useDashboardFootprint({ enabled: footprintEnabled === true, asset: footprintAsset })
+  const liquidation = useDashboardLiquidationOverlay({ enabled: footprintEnabled === true && liquidationOn, asset: footprintAsset })
   const formatTime = useShellTimeFormat()
   const resolveProductKey = useProductTextKey()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
@@ -375,11 +386,41 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
               </p>}
         </div>
         : null}
-      {/* 足迹图那一行：与多空比同一套四态；未配置/关掉整行不渲染，且零请求。 */}
+      {/* 足迹图那一行：与多空比同一套四态；未配置/关掉整行不渲染，且零请求。
+          行头住在这一行而不是图里：资产切换与「清算层」开关在读取失败时也要点得动。 */}
       {footprintEnabled === true
         ? <div className="mi-positioning-panel__footprint-row" data-footprint-state={footprint.state.state}>
+          <div className="mi-positioning-footprint__head">
+            <span className="mi-positioning-footprint__title">{text.footprintTitle}</span>
+            <Segmented
+              items={[
+                { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.btc' },
+                { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.eth' }
+              ]}
+              value={footprintAsset}
+              onChange={(value) => setFootprintAsset(value === 'eth' ? 'eth' : 'btc')}
+              ariaLabelKey="pages.intelligence.portal.dashboard.positioning.footprintAssetGroup"
+              resolveText={resolveProductKey} />
+            <span className="mi-positioning-footprint__window">{text.footprintWindow}</span>
+            <span className="mi-positioning-footprint__howto">{text.footprintHowTo}</span>
+            <span className="mi-positioning-footprint__toggle">
+              <Switch size="small" checked={liquidationOn} aria-label={text.liquidationToggle}
+                onChange={setLiquidationOn} />
+              <span>{text.liquidationToggle}</span>
+              <Popover lines={[{ labelKey: 'pages.intelligence.portal.dashboard.positioning.liquidationNote' }]}
+                resolveText={resolveProductKey}
+                trigger={triggerProps => (
+                  <IconButton {...triggerProps}
+                    ariaLabelKey="pages.intelligence.portal.dashboard.positioning.liquidationNoteLabel"
+                    icon={Info} resolveText={resolveProductKey} size="sm" variant="plain" />
+                )} />
+            </span>
+          </div>
           {footprint.state.state === 'available'
-            ? <PositioningFootprintChart result={footprint.state.result} asset="btc" text={text} />
+            ? <PositioningFootprintChart result={footprint.state.result} asset={footprintAsset} text={text}
+              liquidationBands={liquidation.state.state === 'available'
+                ? liquidationOverlayBands(liquidation.state.result.levels, footprintDensityPolicy.bandWidth[footprintAsset])
+                : []} />
             : footprint.state.state === 'loading' || footprint.state.state === 'idle'
               ? <LoadingState label={text.footprintLoading} minHeight={220} />
               : <p className="mi-positioning-panel__ratio-note">
@@ -390,6 +431,12 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
                   </button>
                   : null}
               </p>}
+          {/* 清算层自己读不到时给具名的一句：不许画一层空的带，也不许消失得不留话。 */}
+          {liquidationOn && liquidation.state.state === 'unavailable'
+            ? <p className="mi-positioning-panel__ratio-note" data-liquidation-gap="unavailable">{text.liquidationUnavailable}</p>
+            : liquidationOn && liquidation.state.state === 'empty'
+              ? <p className="mi-positioning-panel__ratio-note" data-liquidation-gap="empty">{text.liquidationEmpty}</p>
+              : null}
         </div>
         : null}
       {liquidationNoteText ? (

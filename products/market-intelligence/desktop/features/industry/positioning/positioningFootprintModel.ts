@@ -32,8 +32,43 @@ export type FootprintBar = Readonly<{
   sellX: number
 }>
 
+/**
+ * 清算参考层的一条价格带（2026-12-07）：只取估算层里最密集的几个价位，各按该资产的采集档宽
+ * 张开一条带——带宽用**同一把尺**，读者才能把它和足迹图的行对上。
+ *
+ * 这一层是**模型估算**，不是交易所强平数据：界面上必须带「估算」两字，且它永不进分析快照。
+ */
+export type FootprintLiquidationBand = Readonly<{ lowPrice: number; highPrice: number; notionalUsd: number }>
+
+/** 估算层里最密集的 `count` 个价位 → 价格带；同一带宽内会重叠的档位合并成一条（金额相加）。 */
+export function liquidationOverlayBands(
+  levels: readonly Readonly<{ price: number; notionalUsd: number }>[],
+  bandWidth: number,
+  count = 2
+): readonly FootprintLiquidationBand[] {
+  const ranked = [...levels].sort((a, b) => b.notionalUsd - a.notionalUsd || a.price - b.price)
+  const bands: { lowPrice: number; highPrice: number; notionalUsd: number }[] = []
+  for (const level of ranked) {
+    const lowPrice = level.price - bandWidth / 2
+    const highPrice = level.price + bandWidth / 2
+    // 与已取的带重叠就并进去（金额相加）：画成两条只会让读者以为那里有两堆清算。
+    const overlapping = bands.find((band) => lowPrice <= band.highPrice && highPrice >= band.lowPrice)
+    if (overlapping !== undefined) {
+      overlapping.lowPrice = Math.min(overlapping.lowPrice, lowPrice)
+      overlapping.highPrice = Math.max(overlapping.highPrice, highPrice)
+      overlapping.notionalUsd += level.notionalUsd
+      continue
+    }
+    if (bands.length >= count) continue
+    bands.push({ lowPrice, highPrice, notionalUsd: level.notionalUsd })
+  }
+  return Object.freeze([...bands].sort((a, b) => a.lowPrice - b.lowPrice).map((band) => Object.freeze(band)))
+}
+
 export type FootprintPlot = Readonly<{
   bars: readonly FootprintBar[]
+  /** 叠在足迹图上的清算参考带（价格已换算成 y）；空数组表示这一层没开或没有档位。 */
+  liquidationBands: readonly Readonly<{ lowPrice: number; highPrice: number; notionalUsd: number; y: number; height: number }>[]
   /** 中轴（零量）的 x。 */
   axisX: number
   /** 最粗带（买卖合计最大）那一档与它的横线 y 和标签文本。 */
@@ -50,7 +85,13 @@ function totalOf(band: FootprintPriceBand): number {
   return band.buyVolume + band.sellVolume
 }
 
-export function footprintPlot(result: Extract<FootprintDensityResult, { state: 'available' }>, asset: FootprintAsset, box: FootprintBox): FootprintPlot | undefined {
+export function footprintPlot(
+  result: Extract<FootprintDensityResult, { state: 'available' }>,
+  asset: FootprintAsset,
+  box: FootprintBox,
+  /** 清算参考层（可选）：给了就把价格轴撑到能容下这些带，这是打开清算层的代价。 */
+  liquidation: readonly FootprintLiquidationBand[] = []
+): FootprintPlot | undefined {
   const bands = result.bands[asset]
   if (bands.length === 0) return undefined
   const { width, height, padding } = box
@@ -62,33 +103,48 @@ export function footprintPlot(result: Extract<FootprintDensityResult, { state: '
 
   // 价格高的在上：按 highPrice 降序。
   const ordered = [...bands].sort((a, b) => b.highPrice - a.highPrice)
-  const rowHeight = (bottom - top) / ordered.length
   const maximum = Math.max(...ordered.map(totalOf))
   const scale = maximum === 0 ? 0 : (right - left) / 2 / maximum
 
-  const bars: FootprintBar[] = ordered.map((band, index) => {
-    const y = top + index * rowHeight + rowHeight / 2
-    return Object.freeze({
-      lowPrice: band.lowPrice,
-      highPrice: band.highPrice,
-      buyVolume: band.buyVolume,
-      sellVolume: band.sellVolume,
-      y,
-      // 行与行之间留一点缝，柱才数得清。
-      rowHeight: Math.max(1, rowHeight - 1),
-      buyX: axisX + band.buyVolume * scale,
-      sellX: axisX - band.sellVolume * scale
-    })
-  })
+  /**
+   * y 由**价格**算，不是「第几行 × 行高」：打开清算层后价格轴要撑到带的位置，
+   * 用行号排的话，带一落到足迹范围之外就没有位置可放。档宽固定，所以两者等距时结果一致。
+   */
+  const domainLow = Math.min(ordered.at(-1)!.lowPrice, ...liquidation.map((band) => band.lowPrice))
+  const domainHigh = Math.max(ordered[0]!.highPrice, ...liquidation.map((band) => band.highPrice))
+  const span = Math.max(1, domainHigh - domainLow)
+  const yOf = (price: number) => bottom - ((price - domainLow) / span) * (bottom - top)
+  const priceHeight = (lowPrice: number, highPrice: number) => Math.max(1, yOf(lowPrice) - yOf(highPrice) - 1)
+
+  const bars: FootprintBar[] = ordered.map((band) => Object.freeze({
+    lowPrice: band.lowPrice,
+    highPrice: band.highPrice,
+    buyVolume: band.buyVolume,
+    sellVolume: band.sellVolume,
+    y: (yOf(band.lowPrice) + yOf(band.highPrice)) / 2,
+    // 行与行之间留一点缝，柱才数得清。
+    rowHeight: priceHeight(band.lowPrice, band.highPrice),
+    buyX: axisX + band.buyVolume * scale,
+    sellX: axisX - band.sellVolume * scale
+  }))
 
   const widestBand = ordered.reduce((best, band) => (totalOf(band) > totalOf(best) ? band : best), ordered[0]!)
-  const widestY = top + ordered.indexOf(widestBand) * rowHeight + rowHeight / 2
+  const widestY = (yOf(widestBand.lowPrice) + yOf(widestBand.highPrice)) / 2
+
+  const liquidationBands = liquidation.map((band) => Object.freeze({
+    lowPrice: band.lowPrice,
+    highPrice: band.highPrice,
+    notionalUsd: band.notionalUsd,
+    y: yOf(band.highPrice),
+    height: Math.max(1, yOf(band.lowPrice) - yOf(band.highPrice))
+  }))
 
   const priceTicks = [ordered[0]!.highPrice, ordered[Math.floor(ordered.length / 2)]!.highPrice, ordered[ordered.length - 1]!.lowPrice]
-    .map((price, index) => ({ price, y: top + (index / 2) * (bottom - top) }))
+    .map((price) => ({ price, y: yOf(price) }))
 
   return Object.freeze({
     bars: Object.freeze(bars),
+    liquidationBands: Object.freeze(liquidationBands),
     axisX,
     widest: Object.freeze({ lowPrice: widestBand.lowPrice, highPrice: widestBand.highPrice, y: widestY, volume: totalOf(widestBand) }),
     priceTicks: Object.freeze(priceTicks)

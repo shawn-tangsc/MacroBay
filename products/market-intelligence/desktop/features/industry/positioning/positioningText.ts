@@ -29,6 +29,8 @@ export type PositioningPanelText = Readonly<{
   rateLabel: string
   /* 多空比一行（2026-12-07）：标题 / 窗口 / 1.0 平衡线 / 三条图例 / 图的可访问名 / 两句话。 */
   ratioTitle: string
+  /** 行头那句「怎么看」：与足迹图同一套规格，两行不许一半有一半没有。 */
+  ratioHowTo: string
   ratioWindow: string
   ratioBalance: string
   ratioChartAria: string
@@ -37,8 +39,10 @@ export type PositioningPanelText = Readonly<{
   ratioUnavailable: string
   ratioRetry: string
   ratioLoading: string
-  /* 足迹图一行（2026-12-07）：标题 / 窗口 / 「怎么看」 / 买·卖 / 最粗带 / 两句话。 */
+  /* 足迹图一行（2026-12-07）：标题 / 资产切换 / 窗口 / 「怎么看」 / 买·卖 / 最粗带 / 两句话。 */
   footprintTitle: string
+  /** 资产切换那一组的读屏名（图只画一个资产，BTC/ETH 是读者当场切的）。 */
+  footprintAssetGroup: string
   footprintWindow: string
   footprintHowTo: string
   footprintBuy: string
@@ -49,6 +53,14 @@ export type PositioningPanelText = Readonly<{
   footprintUnavailable: string
   footprintRetry: string
   footprintLoading: string
+  /* 清算参考层（2026-12-07）：估算层，默认关；标签必须带「估算」。 */
+  liquidationToggle: string
+  liquidationEstimated: string
+  /** 打开后的口径说明（模型估算、非交易所强平数据），收进 ⓘ 不铺在行头。 */
+  liquidationNote: string
+  liquidationNoteLabel: string
+  liquidationUnavailable: string
+  liquidationEmpty: string
   oiShort: string
   rateShort: string
   settledAt: string

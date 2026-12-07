@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { FOOTPRINT_BOX_PADDING, footprintPlot } from './positioningFootprintModel'
+import { FOOTPRINT_BOX_PADDING, footprintPlot, liquidationOverlayBands } from './positioningFootprintModel'
 
 const box = { width: 900, height: 240, padding: FOOTPRINT_BOX_PADDING }
 
@@ -60,6 +60,36 @@ describe('足迹图的几何', () => {
     for (const bar of plot.bars) {
       expect(Math.max(bar.buyX, plot.axisX)).toBeLessThanOrEqual(box.width - box.padding.right)
     }
+  })
+
+  it('清算参考层：取最密两条价位带，重叠的并成一条', () => {
+    const levels = [
+      { price: 41_300, notionalUsd: 5.0e8 },
+      { price: 43_000, notionalUsd: 1.0e8 },
+      { price: 48_500, notionalUsd: 4.0e8 }
+    ]
+    // 档宽 300：41,300 与 41,450 相距不到一个档宽 → 并成一条，金额相加。
+    const bands = liquidationOverlayBands([...levels, { price: 41_450, notionalUsd: 2.0e8 }], 300)
+    expect(bands.map((band) => [band.lowPrice, band.highPrice])).toEqual([[41_150, 41_600], [48_350, 48_650]])
+    expect(bands[0]!.notionalUsd).toBe(7.0e8)
+    // 升序：价格低的在上面的比较里也在前面，画的时候一条一条对得上。
+    expect(bands[0]!.lowPrice).toBeLessThan(bands[1]!.lowPrice)
+  })
+
+  it('打开清算层价格轴撑到能容下带，关掉恢复原样', () => {
+    const plain = footprintPlot(btc, 'btc', box)!
+    expect(plain.liquidationBands).toEqual([])
+    const bands = liquidationOverlayBands([{ price: 41_300, notionalUsd: 5.0e8 }, { price: 48_500, notionalUsd: 4.0e8 }], 300)
+    const overlaid = footprintPlot(btc, 'btc', box, bands)!
+    expect(overlaid.liquidationBands).toHaveLength(2)
+    // 带落在画布内，且足迹柱被压扁——这就是打开这一层的代价。
+    for (const band of overlaid.liquidationBands) {
+      expect(band.y).toBeGreaterThanOrEqual(box.padding.top - 1)
+      expect(band.y + band.height).toBeLessThanOrEqual(box.height - box.padding.bottom + 1)
+    }
+    expect(overlaid.bars[0]!.rowHeight).toBeLessThan(plain.bars[0]!.rowHeight)
+    // 关掉带就回到原几何：图不因为开过一次就变形。
+    expect(footprintPlot(btc, 'btc', box)!.bars[0]!.rowHeight).toBe(plain.bars[0]!.rowHeight)
   })
 
   it('没有档位就没有图（返回 undefined，不画空框）', () => {

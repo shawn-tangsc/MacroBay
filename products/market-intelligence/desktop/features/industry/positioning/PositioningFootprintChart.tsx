@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { FootprintAsset, FootprintDensityResult } from '../../../../contracts/footprintDensity'
-import { FOOTPRINT_BOX_PADDING, footprintPlot, type FootprintBox } from './positioningFootprintModel'
+import {
+  FOOTPRINT_BOX_PADDING, footprintPlot, type FootprintBox, type FootprintLiquidationBand
+} from './positioningFootprintModel'
 import type { PositioningPanelText } from './positioningText'
 
 /**
@@ -10,11 +12,16 @@ import type { PositioningPanelText } from './positioningText'
  * 绿色给主动买、红色给主动卖——用卡内既有涨跌 token，不新造色值；
  * 位置同时表达方向，色弱读者靠左右也能读。
  * 「最粗带」按买卖合计定，横线加价位标签；每根柱的 `<title>` 给出该价位的买卖量（悬停即读数）。
+ *
+ * **行头不在这里**：资产切换与「清算层」开关要在读取失败时也点得动，所以它们住在卡片那一行，
+ * 这里只画图。叠加的清算带也是**估算**（`--mi-dashboard-caution`），标签必须带「估算」两字。
  */
-export function PositioningFootprintChart({ result, asset, text }: Readonly<{
+export function PositioningFootprintChart({ result, asset, text, liquidationBands }: Readonly<{
   result: Extract<FootprintDensityResult, { state: 'available' }>
   asset: FootprintAsset
   text: PositioningPanelText
+  /** 清算参考层：空数组 = 这一层没开或没有档位，图按原价轴画。 */
+  liquidationBands?: readonly FootprintLiquidationBand[]
 }>): React.ReactElement {
   const [box, setBox] = useState<FootprintBox>({ width: 0, height: 0, padding: FOOTPRINT_BOX_PADDING })
   const ref = useRef<HTMLDivElement>(null)
@@ -31,20 +38,28 @@ export function PositioningFootprintChart({ result, asset, text }: Readonly<{
     return () => observer.disconnect()
   }, [])
 
-  const plot = box.width > 0 && box.height > 0 ? footprintPlot(result, asset, box) : undefined
+  const plot = box.width > 0 && box.height > 0
+    ? footprintPlot(result, asset, box, liquidationBands ?? [])
+    : undefined
   const price = (value: number): string => Math.round(value).toLocaleString('en-US')
   const volume = (value: number): string => value >= 1_000 ? `${(value / 1_000).toFixed(1)}K` : value.toFixed(0)
+  const labelX = box.width - box.padding.right + 4
 
   return <div className="mi-positioning-footprint" data-footprint-asset={asset}>
-    <div className="mi-positioning-footprint__head">
-      <span className="mi-positioning-footprint__title">{text.footprintTitle}</span>
-      {/* 这图只画一个资产，行头必须写是哪一个——ETH 的档也取回来了，不写就分不清。 */}
-      <span className="mi-positioning-footprint__asset">{text.assets[asset]}</span>
-      <span className="mi-positioning-footprint__window">{text.footprintWindow}</span>
-      <span className="mi-positioning-footprint__howto">{text.footprintHowTo}</span>
-    </div>
     <div className="mi-positioning-footprint__plot" ref={ref}>
       {plot === undefined ? null : <svg width={box.width} height={box.height} role="img" aria-label={text.footprintChartAria}>
+        {/* 清算参考带画在柱下面：它是背景层，读者先看成交，再看它盖在哪一带。 */}
+        {plot.liquidationBands.map((band) => (
+          <g key={`liq-${band.lowPrice}-${band.highPrice}`} data-liquidation-band={`${band.lowPrice}-${band.highPrice}`}>
+            <rect className="mi-positioning-footprint__liquidation" x={box.padding.left}
+              y={band.y} width={Math.max(0, box.width - box.padding.right - box.padding.left)} height={band.height}>
+              <title>{`${price(band.lowPrice)}–${price(band.highPrice)} · ${text.liquidationEstimated}`}</title>
+            </rect>
+            <text className="mi-positioning-footprint__liquidation-label" x={labelX} y={band.y + band.height / 2 + 3}>
+              {`${price(band.lowPrice)}–${price(band.highPrice)} · ${text.liquidationEstimated}`}
+            </text>
+          </g>
+        ))}
         <line className="mi-positioning-footprint__axis" x1={plot.axisX} x2={plot.axisX}
           y1={box.padding.top} y2={box.height - box.padding.bottom} />
         {plot.bars.map((bar) => (
@@ -58,11 +73,11 @@ export function PositioningFootprintChart({ result, asset, text }: Readonly<{
         ))}
         <line className="mi-positioning-footprint__widest" x1={box.padding.left} x2={box.width - box.padding.right}
           y1={plot.widest.y} y2={plot.widest.y} />
-        <text className="mi-positioning-footprint__widest-label" x={box.width - box.padding.right + 4} y={plot.widest.y + 3}>
+        <text className="mi-positioning-footprint__widest-label" x={labelX} y={plot.widest.y + 3}>
           {`${text.footprintWidest} ${price(plot.widest.lowPrice)}–${price(plot.widest.highPrice)}`}
         </text>
         {plot.priceTicks.map((tick) => (
-          <text key={tick.price} className="mi-positioning-footprint__tick" x={box.width - box.padding.right + 4} y={tick.y}>
+          <text key={tick.price} className="mi-positioning-footprint__tick" x={labelX} y={tick.y}>
             {price(tick.price)}
           </text>
         ))}

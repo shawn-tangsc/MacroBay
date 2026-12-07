@@ -287,10 +287,22 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
 }
 .mi-positioning-footprint__title { color: var(--mi-dashboard-text); font-weight: 600; }
 .mi-positioning-footprint__howto { color: var(--mi-dashboard-muted); }
+/* 清算层那颗开关与它的口径说明：一行内联，不占版面。 */
+.mi-positioning-footprint__toggle {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+}
+.mi-positioning-footprint__toggle > span { color: var(--mi-dashboard-text); }
 .mi-positioning-footprint__plot { position: relative; height: 220px; min-width: 0; }
 .mi-positioning-footprint__axis { stroke: var(--mi-dashboard-line); stroke-width: 1; }
 .mi-positioning-footprint__buy { fill: var(--mi-dashboard-positive); }
 .mi-positioning-footprint__sell { fill: var(--mi-dashboard-negative); }
 .mi-positioning-footprint__widest { stroke: var(--mi-dashboard-text); stroke-width: 1; stroke-dasharray: 4 3; opacity: .7; }
+/* 清算参考层：半透明填充 + 虚线边，颜色用卡内既有的「提醒/估算」琥珀色，不新造色值。
+   它画在柱下面——先读成交，再看这层盖在哪一带；标签必须带「估算」。 */
+.mi-positioning-footprint__liquidation {
+  fill: color-mix(in srgb, var(--mi-dashboard-caution) 16%, transparent);
+  stroke: var(--mi-dashboard-caution); stroke-width: 1; stroke-dasharray: 5 4;
+}
+.mi-positioning-footprint__liquidation-label { fill: var(--mi-dashboard-caution); font-size: var(--mi-chart-label-size); }
 .mi-positioning-footprint__widest-label,
 .mi-positioning-footprint__tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }
