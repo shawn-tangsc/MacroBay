@@ -31,6 +31,8 @@ export type PositioningPanelText = Readonly<{
   ratioTitle: string
   /** 行头那句「怎么看」：与足迹图同一套规格，两行不许一半有一半没有。 */
   ratioHowTo: string
+  /** 资产切换那一组的读屏名（与足迹图同一形态）。 */
+  ratioAssetGroup: string
   ratioWindow: string
   ratioBalance: string
   ratioChartAria: string

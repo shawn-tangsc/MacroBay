@@ -89,7 +89,8 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
 }
 
 export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled }: PositioningPanelProps): React.ReactElement {
-  const ratio = useDashboardRatio({ enabled: ratioEnabled === true, asset: 'btc' })
+  const [ratioAsset, setRatioAsset] = useState<FootprintAsset>('btc')
+  const ratio = useDashboardRatio({ enabled: ratioEnabled === true, asset: ratioAsset })
   /**
    * 足迹图看哪一个资产、要不要叠清算层，是读者当场点的两件事，所以状态住在这里：
    * 读失败时这两颗也得点得动（图那一块只在 `available` 时才画得出来）。
@@ -372,7 +373,8 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
       {ratioEnabled === true
         ? <div className="mi-positioning-panel__ratio-row" data-ratio-state={ratio.state.state}>
           {ratio.state.state === 'available'
-            ? <PositioningRatioChart result={ratio.state.result} text={text} />
+            ? <PositioningRatioChart result={ratio.state.result} text={text}
+              asset={ratioAsset} onAssetChange={setRatioAsset} />
             : ratio.state.state === 'loading' || ratio.state.state === 'idle'
               ? /* 与图同高：加载完高度不变，卡片不会跳（界面设计 2026-12-07）。 */
                 <LoadingState label={text.ratioLoading} minHeight={150} />

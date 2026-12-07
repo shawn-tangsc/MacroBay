@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 
 import { formatShellClock, formatShellTimeZoneLabel } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { Segmented } from '@platform/ui/components/segmented'
+
+import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
 import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
 import { RATIO_BOX_PADDING, RATIO_SERIES_STYLE, ratioPlot, type RatioBox } from './positioningRatioModel'
@@ -14,10 +17,14 @@ import type { PositioningPanelText } from './positioningText'
  * 三条线共用**一个** y 轴（都是比值），`1.0` 是平衡线；线型与线宽按 v3（主判据实线 2px，
  * 另两条 1.35px 虚线/点线），颜色只引用已进色板的 `--ratio-1|2|3`。
  */
-export function PositioningRatioChart({ result, text }: Readonly<{
+export function PositioningRatioChart({ result, text, asset, onAssetChange }: Readonly<{
   result: Extract<LongShortRatioResult, { state: 'available' }>
   text: PositioningPanelText
+  /** 看哪个资产：切换状态住面板内（不是 dashboard 传下来的），图只负责显示与回调。 */
+  asset: 'btc' | 'eth'
+  onAssetChange: (asset: 'btc' | 'eth') => void
 }>): React.ReactElement {
+  const resolveText = useProductTextKey()
   const [box, setBox] = useState<RatioBox>({ width: 0, height: 0, padding: RATIO_BOX_PADDING })
   const ref = useRef<HTMLDivElement>(null)
   const timeZone = useShellTimeZone()
@@ -42,8 +49,17 @@ export function PositioningRatioChart({ result, text }: Readonly<{
   return <div className="mi-positioning-ratio" data-ratio-asset={result.asset}>
     <div className="mi-positioning-ratio__head">
       <span className="mi-positioning-ratio__title">{text.ratioTitle}</span>
-      {/* 行头写清这三条线是谁的：同卡上还有另一张图，不写资产读者只能猜（界面设计 2026-12-07）。 */}
-      <span className="mi-positioning-ratio__asset">{text.assets[result.asset]}</span>
+      {/* 行头写清这三条线是谁的，并给切换：足迹图那一行有 BTC/ETH，这一行也该有
+          （用户 2026-12-07：「这里没有 ETH 吗？」）。 */}
+      <Segmented
+        items={[
+          { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.btc' },
+          { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.eth' }
+        ]}
+        value={asset}
+        onChange={(value) => onAssetChange(value === 'eth' ? 'eth' : 'btc')}
+        ariaLabelKey="pages.intelligence.portal.dashboard.positioning.ratioAssetGroup"
+        resolveText={resolveText} />
       <span className="mi-positioning-ratio__window">{text.ratioWindow}</span>
       <ul className="mi-positioning-ratio__legend">
         {RATIO_SERIES_STYLE.map((style) => (
@@ -58,12 +74,14 @@ export function PositioningRatioChart({ result, text }: Readonly<{
       {plot === undefined ? null : <svg width={box.width} height={box.height} role="img" aria-label={text.ratioChartAria}>
         <line className="mi-positioning-ratio__balance" x1={box.padding.left} x2={box.width - box.padding.right}
           y1={plot.balanceY} y2={plot.balanceY} />
-        <text className="mi-positioning-ratio__balance-label" x={box.padding.left - 6} y={plot.balanceY + 3}
-          textAnchor="end">{text.ratioBalance}</text>
-        {/* y 轴三档读数：只标 1.0 读者看不出某条线现在到 1.65 还是 2.13，而那正是这三条线要回答的。 */}
-        {plot.valueTicks.map((tick) => (
-          <text key={tick.label} className="mi-positioning-ratio__tick" x={box.padding.left - 6} y={tick.y + 3}
-            textAnchor="end">{tick.label}</text>
+        {/* y 标签一起排（模型已按 14px 最小间距筛过）：1.0 是基准、永远在；数值档挤了就让位。 */}
+        {plot.yLabels.map((label) => (
+          <text key={`${label.kind}-${label.y}`}
+            className={label.kind === 'balance' ? 'mi-positioning-ratio__balance-label' : 'mi-positioning-ratio__tick'}
+            x={box.padding.left - 6} y={label.y + 3} textAnchor="end"
+            data-y-label={label.kind}>
+            {label.kind === 'balance' ? text.ratioBalance : label.label}
+          </text>
         ))}
         {RATIO_SERIES_STYLE.map((style) => plot.segments[style.id].map((d, index) => (
           <path key={`${style.id}-${index}`} d={d} fill="none" stroke={style.colorVar}

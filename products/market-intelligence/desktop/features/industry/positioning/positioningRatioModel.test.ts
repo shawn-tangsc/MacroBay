@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { RATIO_BOX_PADDING, RATIO_GAP_BREAK_MS, RATIO_SERIES_STYLE, ratioPlot } from './positioningRatioModel'
+import {
+  RATIO_BOX_PADDING, RATIO_GAP_BREAK_MS, RATIO_SERIES_STYLE, RATIO_Y_LABEL_MIN_GAP, ratioPlot
+} from './positioningRatioModel'
 
 const box = { width: 900, height: 160, padding: RATIO_BOX_PADDING }
 const hour = 3_600_000
@@ -86,5 +88,33 @@ describe('多空比三条线的几何', () => {
     expect(Number(top!.label)).toBeCloseTo(plot.domain.max, 2)
     expect(Number(bottom!.label)).toBeCloseTo(plot.domain.min, 2)
     expect(Number(middle!.label)).toBeCloseTo((plot.domain.max + plot.domain.min) / 2, 2)
+  })
+
+  it('y 标签互不重叠（>= 14px），且 1.0 那条基准永远在', () => {
+    // 用户真机：`1.0` 与 `0.66` 叠在一起，两个都读不出。
+    const plot = ratioPlot(result(), box)
+    const balance = plot.yLabels.filter((label) => label.kind === 'balance')
+    expect(balance).toHaveLength(1)
+    const ordered = [...plot.yLabels].sort((left, right) => left.y - right.y)
+    for (let index = 1; index < ordered.length; index += 1) {
+      expect(ordered[index]!.y - ordered[index - 1]!.y).toBeGreaterThanOrEqual(RATIO_Y_LABEL_MIN_GAP)
+    }
+  })
+
+  it('数据贴着 1.0 时也先保 1.0：数值档让位，基准不被遮', () => {
+    const flat = ratioPlot({
+      ...result(),
+      points: {
+        topPositions: [{ observedAt: at(0), ratio: 1.001 }],
+        topAccounts: [{ observedAt: at(0), ratio: 1.002 }],
+        allAccounts: [{ observedAt: at(0), ratio: 1.003 }]
+      }
+    }, box)
+    expect(flat.yLabels.some((label) => label.kind === 'balance')).toBe(true)
+    // 贴着 1.0 时照样不许有两团墨：任意两条的 y 差仍 >= 14。
+    const ordered = [...flat.yLabels].sort((left, right) => left.y - right.y)
+    for (let index = 1; index < ordered.length; index += 1) {
+      expect(ordered[index]!.y - ordered[index - 1]!.y).toBeGreaterThanOrEqual(RATIO_Y_LABEL_MIN_GAP)
+    }
   })
 })

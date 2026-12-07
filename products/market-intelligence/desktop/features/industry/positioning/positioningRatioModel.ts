@@ -9,6 +9,12 @@ import { longShortRatioPolicy, type LongShortRatioPoint, type LongShortRatioResu
  * 缺口不连线：相邻两点间隔超过两个桶（与契约的覆盖判据同一个数）就在这里断开，
  * 否则「7 天三条线」可以靠首末两点连成一条假直线。
  */
+/** y 标签的一行：数值档由 `valueTicks` 来，`balance` 是 1.0 那条基准线（文案由调用点给）。 */
+export type RatioYLabel = Readonly<{ y: number; label: string; kind: 'value' | 'balance' }>
+
+/** 两个 y 标签至少隔这么远，否则下一个人只能看到两团墨。 */
+export const RATIO_Y_LABEL_MIN_GAP = 14
+
 export type RatioBox = Readonly<{ width: number; height: number; padding: Readonly<{ top: number; right: number; bottom: number; left: number }> }>
 
 export const RATIO_BOX_PADDING = Object.freeze({ top: 14, right: 12, bottom: 18, left: 40 })
@@ -51,6 +57,12 @@ export type RatioPlot = Readonly<{
    * ——那正是这三条线要回答的事。刻度取 `domain` 的边与中点，两位小数够读（比值无量纲）。
    */
   valueTicks: readonly Readonly<{ y: number; label: string }>[]
+  /**
+   * 真正画出来的 y 标签：把 `valueTicks` 与 `1.0` 平衡线一起排，间距 >= 14px（一行字的行高），
+   * 挤了就丢掉挡路的数值档，**`1.0` 永远保留**——它是这张图的判读基准（用户 2026-12-07 真机：
+   * 截图里 `1.0` 与 `0.66` 叠在一起，两个都读不出）。
+   */
+  yLabels: readonly RatioYLabel[]
 }>
 
 /**
@@ -93,7 +105,16 @@ export function ratioPlot(result: Extract<LongShortRatioResult, { state: 'availa
     label: value.toFixed(2)
   }))
 
-  return { segments, balanceY: yOf(1), domain: { min: domainMin, max: domainMax }, ticks, valueTicks }
+  const balanceY = yOf(1)
+  // 基准线**先占位**：它无条件保留，数值档再来让路。反过来排会让后到的基准压在数值档上。
+  const yLabels: RatioYLabel[] = [{ y: balanceY, label: '', kind: 'balance' }]
+  for (const tick of valueTicks) {
+    const candidate: RatioYLabel = { y: tick.y, label: tick.label, kind: 'value' }
+    if (yLabels.every((placed) => Math.abs(placed.y - candidate.y) >= RATIO_Y_LABEL_MIN_GAP)) yLabels.push(candidate)
+  }
+  yLabels.sort((left, right) => left.y - right.y)
+
+  return { segments, balanceY, domain: { min: domainMin, max: domainMax }, ticks, valueTicks, yLabels }
 }
 
 /** 一段连续点的 `d`；间隔超过 `RATIO_GAP_BREAK_MS` 就另起一段（缺口处不连线）。 */

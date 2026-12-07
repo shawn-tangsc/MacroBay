@@ -1,0 +1,171 @@
+// @vitest-environment happy-dom
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+
+import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../../contracts/intelligencePublicQueryMethods'
+import { productText } from '../../../shared/i18n/productText'
+import { clearFuturesCrowdingReadGate } from '../../../pages/intelligence/futuresCrowdingReadGate'
+import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { PositioningPanel } from './PositioningPanel'
+
+/**
+ * 多空比的资产切换（用户 2026-12-07：「这里没有 ETH 吗？」）。
+ *
+ * 这一行原来把 asset 写死 `'btc'`，ETH 那条序列根本没入口。现在切换状态**住面板内**，
+ * 不靠 dashboard 传 prop；切回来靠请求合并器，60 秒内不重复发请求。
+ */
+const hour = 3_600_000
+const anchor = Date.parse('2026-12-07T10:00:00.000Z')
+const at = (hoursAgo: number): string => new Date(anchor - hoursAgo * hour).toISOString()
+
+const funding: DashboardFundingRateHistoryState = {
+  state: 'available',
+  btc: [{ observedAt: at(8), ratePercent: 0.0062, paymentDirection: 'long-pays-short' as const }],
+  eth: [{ observedAt: at(8), ratePercent: -0.0031, paymentDirection: 'short-pays-long' as const }]
+}
+
+const positioning: DashboardPositioningViewState = {
+  state: 'available',
+  window: '24h',
+  btc: [{ observedAt: at(2), notionalUsd: 8.9e9 }],
+  eth: [{ observedAt: at(2), notionalUsd: 2.4e9 }],
+  hints: [],
+  hiddenHits: 0,
+  signal: { state: 'hidden' },
+  onReload: () => undefined
+}
+
+const text = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+
+/** 真数据形状：BTC 1.2 一带、ETH 1.63–1.73 一带；切换后 y 刻度必须跟着换。 */
+const ratioFor = (asset: string) => {
+  const base = asset === 'btc' ? 1.2 : 1.63
+  return {
+    state: 'available', asOf: '', asset, barMs: hour, windowMs: 7 * 24 * hour,
+    points: {
+      topPositions: [{ observedAt: at(1), ratio: base }],
+      topAccounts: [{ observedAt: at(1), ratio: asset === 'btc' ? 1.65 : 1.73 }],
+      allAccounts: [{ observedAt: at(1), ratio: asset === 'btc' ? 1.96 : 1.62 }]
+    }
+  }
+}
+
+const calls: { method: string; asset: string }[] = []
+
+function stubInvoke(): void {
+  const invoke = async (_product: string, method: string, payload: unknown): Promise<unknown> => {
+    const asOf = (payload as { asOf: string }).asOf
+    const asset = (payload as { asset: string }).asset
+    calls.push({ method, asset })
+    if (method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio) {
+      return { ...ratioFor(asset), asOf }
+    }
+    return { state: 'unavailable', failureCode: 'unexpected' }
+  }
+  ;(globalThis as unknown as { window: { platform: unknown } }).window.platform = { products: { invoke } }
+}
+
+function measured(width: number, height: number): void {
+  const isPlot = (node: Element): boolean => node.classList.contains('mi-positioning-ratio__plot')
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+    configurable: true, get(this: HTMLElement) { return isPlot(this) ? width : 0 }
+  })
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+    configurable: true, get(this: HTMLElement) { return isPlot(this) ? height : 0 }
+  })
+}
+
+const roots: ReturnType<typeof createRoot>[] = []
+
+afterEach(async () => {
+  for (const root of roots.splice(0)) await act(async () => { root.unmount() })
+  document.body.innerHTML = ''
+  clearFuturesCrowdingReadGate()
+  calls.length = 0
+  Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth')
+  Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight')
+})
+
+async function settle(): Promise<void> {
+  for (let index = 0; index < 4; index += 1) {
+    await act(async () => { await new Promise<void>((resolve) => { setTimeout(resolve, 0) }) })
+  }
+}
+
+async function render(): Promise<HTMLElement> {
+  measured(900, 150)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  roots.push(root)
+  await act(async () => {
+    root.render(createElement(ShellTimeZoneProvider, {
+      timeZone: 'UTC',
+      children: createElement(PositioningPanel, {
+        funding, positioning, window: '24h', onWindowChange: () => undefined, text, ratioEnabled: true
+      })
+    }))
+  })
+  await settle()
+  return container
+}
+
+const ratioCalls = (): { method: string; asset: string }[] =>
+  calls.filter((call) => call.method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio)
+
+describe('多空比的资产切换', () => {
+  it('默认画 BTC：只读一次 btc 序列', async () => {
+    stubInvoke()
+    const container = await render()
+    expect(ratioCalls()).toEqual([{ method: INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio, asset: 'btc' }])
+    expect(container.querySelector('.mi-positioning-ratio')?.getAttribute('data-ratio-asset')).toBe('btc')
+  })
+
+  it('切到 ETH：用 eth 那条序列重画，y 刻度跟到 1.63/1.73 这一带', async () => {
+    stubInvoke()
+    const container = await render()
+    const eth = [...container.querySelectorAll('.mi-positioning-ratio__head button')]
+      .find((button) => button.textContent === text.assets.eth) as HTMLElement | undefined
+    expect(eth, '行头要有 BTC/ETH 切换').toBeDefined()
+    await act(async () => { eth!.click() })
+    await settle()
+
+    expect(ratioCalls().at(-1)).toEqual({ method: INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio, asset: 'eth' })
+    expect(container.querySelector('.mi-positioning-ratio')?.getAttribute('data-ratio-asset')).toBe('eth')
+    // y 刻度来自 ETH 那组数（1.62–1.73 一带，domain 上边两位小数约 1.74）。
+    const ticks = [...container.querySelectorAll('.mi-positioning-ratio__tick')].map((node) => node.textContent)
+    expect(ticks.some((label) => label !== null && Number(label) > 1.5 && Number(label) < 1.8)).toBe(true)
+  })
+
+  it('切回 BTC 不再发请求（60 秒内合并）', async () => {
+    stubInvoke()
+    const container = await render()
+    const find = (label: string): HTMLElement | undefined =>
+      [...container.querySelectorAll('.mi-positioning-ratio__head button')]
+        .find((button) => button.textContent === label) as HTMLElement | undefined
+    await act(async () => { find(text.assets.eth)!.click() })
+    await settle()
+    const before = ratioCalls().length
+    // 切完会重渲染，元素是新的：重新查，别拿旧引用点空。
+    await act(async () => { find(text.assets.btc)!.click() })
+    await settle()
+    expect(ratioCalls().length).toBe(before)
+    expect(container.querySelector('.mi-positioning-ratio')?.getAttribute('data-ratio-asset')).toBe('btc')
+  })
+
+  it('y 标签互不重叠：任意两条 >= 14px，且 1.0 那条在', async () => {
+    stubInvoke()
+    const container = await render()
+    const labels = [...container.querySelectorAll('[data-y-label]')]
+    const ys = labels.map((node) => Number(node.getAttribute('y'))).sort((left, right) => left - right)
+    for (let index = 1; index < ys.length; index += 1) {
+      expect(ys[index]! - ys[index - 1]!).toBeGreaterThanOrEqual(14)
+    }
+    expect(labels.some((node) => node.getAttribute('data-y-label') === 'balance')).toBe(true)
+  })
+})
