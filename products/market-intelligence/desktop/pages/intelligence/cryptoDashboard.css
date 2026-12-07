@@ -153,11 +153,29 @@
 .mi-crypto-dashboard__capital-positioning-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); }
+  min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line);
+  /* 屏外的分块不参与布局与绘制（用户 2026-12-07「滚动都卡」）：滚到附近才算，占位高度按 1280 窗口量，
+     宁可估大不漏白。只跳过绘制，不裁剪内容。 */
+  content-visibility: auto; contain-intrinsic-size: auto 320px; }
 
 /* 恐惧与防跌溢价：整行一条带。宽度跟着看板容器走（1080 视口下是 1040），两半各自 minmax(0,1fr)，
    所以窄到哪里都不会把曲线挤成负宽。 */
-.mi-crypto-dashboard__defensive-premium-row { min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); }
+.mi-crypto-dashboard__defensive-premium-row { min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
+
+/*
+ * 屏外的分块不参与布局与绘制（用户 2026-12-07：「这个看板现在滚动都卡」）。
+ *
+ * 这一屏是 7 个分块 + 6 张图**全部首屏挂载、全部常驻绘制**：滚一下，合成器就要把整页重画一遍；
+ * 同一时刻 WindowServer 已经跑到 76%（GPU 已满），每多一层都在帮倒忙。
+ *
+ * `content-visibility: auto` 让浏览器**跳过屏外分块的布局与绘制**，滚到附近才算。
+ * 配 `contain-intrinsic-size` 给一个接近真实的占位高度：不给的话滚动条会随着「算过的块」越来越多
+ * 而变长变短（读者看到的是滚动条在跳）。
+ *
+ * 高度是**占位估计**，不是写死的高度——块真的出现时以内容为准，内容也不会被裁掉
+ * （`content-visibility` 只跳过绘制，不裁剪、不设 overflow）。
+ */
+
 /* 三列并排（用户 2026-11-22）：恐惧贪婪走势 | 仪表 | 偏斜走势——仪表居中、两侧均分。
    三列共用同一套行（图 168 / 名字行 22），所以三张图底边与三个名字各自对齐。
    尺寸收在两个变量里：`--mi-defensive-premium-gauge-width`（中间那列）与 `--mi-defensive-premium-chart-height`，
@@ -295,7 +313,7 @@
 }
 .mi-defensive-premium__state-box[data-state='unreadable'] .lucide-triangle-alert { color: var(--mi-dashboard-negative); }
 .mi-defensive-premium__state-box[data-state='disabled'] .lucide-circle-slash { color: var(--mi-dashboard-muted); }
-.mi-crypto-dashboard__positioning-row { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0 8px; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); }
+.mi-crypto-dashboard__positioning-row { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0 8px; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
 .mi-capital-conditions h2 { margin: 0; color: var(--mi-dashboard-text); font-size: 14px; font-weight: 650; }
 .mi-capital-conditions { display: grid; align-content: start; row-gap: var(--mi-dashboard-capital-content-row-gap); min-width: 0; }
 .mi-crypto-dashboard__sentiment { display: grid; align-content: center; row-gap: 2px; container-name: mi-sentiment-positioning; container-type: inline-size; /* 卡宽跟卡片内容区：不由内容宽决定（空态不许缩水）。 */ width: 100%; min-width: 0; padding-left: var(--mi-dashboard-band-zone-inline); padding-right: var(--mi-dashboard-band-zone-inline); }

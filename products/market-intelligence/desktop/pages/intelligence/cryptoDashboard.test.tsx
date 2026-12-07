@@ -19,6 +19,7 @@ import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/ec
 import { AgentPortal } from './AgentPortal'
 import { CryptoIntelligenceDashboard as RawCryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
 import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
+import { resetDashboardCellEnabledCacheForTests } from './dashboardCellEnabled'
 import type { FearGreedSnapshotResult, SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
 
 /** 测试里默认「所有源都已启用」：源状态是新的读取前提，不传就等于「读不到」，会把整套断言打乱。 */
@@ -50,6 +51,9 @@ afterEach(async () => {
   await act(async () => root?.unmount())
   root = undefined
   if (typeof document !== 'undefined') document.body.replaceChildren()
+  // 格级启用的会话缓存是模块级的（它要在页面卸载后还活着）：本文件每个用例都喂不同的
+  // cellEnabledIo，不清掉就会读到上一个用例那份，把「格已关」读成「都开着」。
+  resetDashboardCellEnabledCacheForTests()
 })
 
 function classCount(markup: string, className: string): number {

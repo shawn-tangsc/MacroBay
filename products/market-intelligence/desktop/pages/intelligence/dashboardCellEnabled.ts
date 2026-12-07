@@ -199,7 +199,12 @@ export type DashboardCellEnabledState = Readonly<{
  * 为什么放模块级而不是 React 状态：它要在**页面卸载之后**还活着，重挂载时才用得上。也正因为如此，
  * 它随渲染进程销毁——应用重启后第一次进入仍会真读一次，这是应该的（那次读到的是磁盘上的真相）。
  */
-let sessionCache: Readonly<{ cells: Readonly<Record<string, boolean>>; selections: Readonly<Record<string, string>> }> | undefined
+let sessionCache: Readonly<{
+  /** 缓存属于哪个读口：换了读口（另一个客户端、另一个用例）就必须重读，不是同一份真相。 */
+  io: unknown
+  cells: Readonly<Record<string, boolean>>
+  selections: Readonly<Record<string, string>>
+}> | undefined
 
 /** 只给用例：清空会话缓存，避免一个文件的读数漏到下一个文件（与平台的 `…ForTests` 同一套做法）。 */
 export function resetDashboardCellEnabledCacheForTests(): void { sessionCache = undefined }
@@ -225,7 +230,7 @@ export function useDashboardCellEnabled(input: { io?: CellEnabledIo }): Dashboar
      */
     const readState = (force = false): void => {
       // 会话期内已读过：直接用，不发 IPC。设置变了会先把缓存清掉（下面的订阅）。
-      if (!force && sessionCache !== undefined) {
+      if (!force && sessionCache !== undefined && sessionCache.io === io) {
         lastKnown.current = sessionCache.cells
         lastSelection.current = sessionCache.selections
         setState({ ready: true, cells: sessionCache.cells, selections: sessionCache.selections })
@@ -241,7 +246,7 @@ export function useDashboardCellEnabled(input: { io?: CellEnabledIo }): Dashboar
         if (active) {
           lastKnown.current = saved
           lastSelection.current = selections
-          sessionCache = { cells: saved, selections }
+          sessionCache = { io, cells: saved, selections }
           setState({ ready: true, cells: saved, selections })
         }
       }).catch(() => {
