@@ -187,6 +187,13 @@ export const providerDefinitions: readonly ProviderDefinition[] = [
     sources: [src({ sourceId: 'coindesk-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.coindesk-rss', displayName: 'CoinDesk RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing', 'sentiment'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'coindesk-rss' })]
   }),
   provider({
+    providerId: 'cointelegraph',
+    displayName: 'Cointelegraph',
+    category: 'crypto',
+    credential: 'none',
+    sources: [src({ sourceId: 'cointelegraph-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.cointelegraph-rss', displayName: 'Cointelegraph RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'cointelegraph-rss' })]
+  }),
+  provider({
     providerId: 'ethereum-foundation',
     displayName: 'Ethereum Foundation',
     category: 'crypto',

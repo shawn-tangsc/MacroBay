@@ -51,6 +51,8 @@ describe('the derived panels match what the registry declared before purposes ex
     // （此前待接入期是 `[]`）。这一条是有意的可见变化，不是派生漂移。
     ['deribit-options', ['dashboard']],
     ['coindesk-rss', ['dashboard']],
+    // 2026-12-08：Cointelegraph 免费 RSS 接进新闻（#111）；purposes 与 CoinDesk 同档。
+    ['cointelegraph-rss', ['dashboard']],
     ['ethereum-foundation-blog', []],
     ['cryptopanic', []],
     ['coinmarketcal', []],

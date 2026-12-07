@@ -129,6 +129,17 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     adapterConfig: { feedUrl: 'https://www.coindesk.com/arc/outboundfeeds/rss/' }
   }),
   source({
+    sourceId: 'cointelegraph-rss',
+    displayName: 'Cointelegraph RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    // 2026-12-08 复测：HTTP 200 / 52.8 KB，标准 RSS 2.0（item 带 pubDate 与链接）。
+    adapterConfig: { feedUrl: 'https://cointelegraph.com/rss' }
+  }),
+  source({
     sourceId: 'ethereum-foundation-blog',
     displayName: 'Ethereum Foundation Blog',
     sourceGroup: 'official-source',

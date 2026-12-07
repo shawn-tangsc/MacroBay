@@ -68,7 +68,7 @@ export const agentRegistry: readonly AgentDefinition[] = [
           'solana-status'
         ]
       },
-      { groupId: 'industry-news', agentId: 'crypto', tier: 'optional', sourceIds: ['coindesk-rss', 'ethereum-foundation-blog', 'cryptopanic', 'github-releases'] }
+      { groupId: 'industry-news', agentId: 'crypto', tier: 'optional', sourceIds: ['coindesk-rss', 'cointelegraph-rss', 'ethereum-foundation-blog', 'cryptopanic', 'github-releases'] }
     ]
   },
   { agentId: 'stocks', displayName: 'Equities Market Analyst', activation: 'coming-soon', groups: [] },
