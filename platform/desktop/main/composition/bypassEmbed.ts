@@ -30,6 +30,7 @@ import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { setDshProcessAccess } from '../dsh/dshProcessAccess'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
+import { runDailySelfCheck } from '../dsh/dshSelfCheckBot'
 import { createDshEnsureRunning } from '../dsh/dshEnsureRunning'
 import type { DshInvocationPort } from '../dsh/dshInvocationPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
@@ -261,15 +262,15 @@ export function createBypassEmbedComposition(input: {
   const triggerSelfCheck = (): void => {
     if (selfCheckTriggered) return
     selfCheckTriggered = true
-    void createDshPortSelfCheck({
-      port: dshPort(),
-      botId: 'zodiac-rabbit',
-      // 角色键不是 bot id（ds-bot 里 bot id 就是会话 id）：没有解析器就**不发请求**，
-      // 免得把「我们没传对身份」的 404 伪装成「服务端找不到」。
-      botLookup: (roleKey) => resolveDshBotId({ root: config.root, dshHome, roleKey }),
-      timeoutMs: 90_000
-    })().then(({ log, escalateSystemNotice }) => {
-      getPlatformLog().log(log.level, log.marker, { ...log, ...(escalateSystemNotice ? { escalateSystemNotice: true } : {}) })
+    // 发进专用 bot「自检·系统」、每天最多一次（细节见 dshSelfCheckBot）；
+    // 组合根这一行只负责点火，接线不长在这里。
+    void runDailySelfCheck({
+      root: config.root,
+      dshHome,
+      startProcess: () => process.start(),
+      fetchImpl: getPlatformFetch(),
+      createPort: () => dshPort(),
+      log: (level, event, fields) => getPlatformLog().log(level, event, fields ?? {})
     }).catch(() => undefined)
   }
 
@@ -307,7 +308,9 @@ export function createBypassEmbedComposition(input: {
     host = createBypassEmbedHost({
       window,
       process,
-      log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, { ...(fields ?? {}) })
+      log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, { ...(fields ?? {}) }),
+      // 白屏取证：视图自捕获写 <userData>/bypass-embed/last-view.png（覆盖写，不需要时间戳）
+      captureDir: config.root
     })
     return host
   }
