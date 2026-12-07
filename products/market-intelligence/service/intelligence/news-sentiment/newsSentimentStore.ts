@@ -217,7 +217,7 @@ export function createNewsSentimentSqliteStore(filePath: string) {
       const row = db
         .prepare(`
           select * from news_sentiment
-          where item_id = ? and scored_at <= ?
+          where item_id = ? and scored_at <= ? and engine = 'model'
           order by scored_at desc limit 1
         `)
         .get(itemId, asOf) as Record<string, unknown> | undefined
@@ -248,8 +248,14 @@ export function createNewsSentimentSqliteStore(filePath: string) {
       if (key.length === 0) return undefined
       const row = db
         .prepare(`
-          select * from news_sentiment
-          where story_key = ? and published_at <= ?
+          select * from (
+            select s.*, row_number() over (
+              partition by item_id order by scored_at desc
+            ) as rn
+            from news_sentiment s
+            where story_key = ? and published_at <= ? and s.engine = 'model'
+          )
+          where rn = 1
           order by published_at desc, scored_at desc limit 1
         `)
         .get(key, asOf) as Record<string, unknown> | undefined
@@ -258,17 +264,19 @@ export function createNewsSentimentSqliteStore(filePath: string) {
 
     listLatestSentiment(input: { from: string; to: string; limit?: number }): NewsSentimentRecord[] {
       const limit = Math.max(1, Math.min(input.limit ?? 500, 500))
+      // 同一条历史脏数据可能同时有 model 与 rules 两行：**按优先级取 model**，
+      // 不是「谁后写谁赢」（2026-12-07 规则覆盖模型判定的事故）。
       const rows = db
         .prepare(`
-          select s.* from news_sentiment s
-          join (
-            select item_id, max(scored_at) as scored_at
-            from news_sentiment
-            where scored_at <= ?
-            group by item_id
-          ) latest on latest.item_id = s.item_id and latest.scored_at = s.scored_at
-          where s.published_at >= ? and s.published_at <= ?
-          order by s.published_at desc
+          select * from (
+            select s.*, row_number() over (
+              partition by item_id order by scored_at desc
+            ) as rn
+            from news_sentiment s
+            where s.scored_at <= ? and s.engine = 'model'
+          )
+          where rn = 1 and published_at >= ? and published_at <= ?
+          order by published_at desc
           limit ?
         `)
         .all(input.to, input.from, input.to, limit) as Array<Record<string, unknown>>

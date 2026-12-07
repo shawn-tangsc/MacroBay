@@ -33,7 +33,8 @@ function sentiment(overrides: Partial<NewsSentimentRecord>): NewsSentimentRecord
     reasonCode: 'news.listing.v1',
     evidenceQuote: 'quote',
     caveats: [],
-    engine: 'rules',
+    engine: 'model',
+    modelRef: 'p:m',
     ruleId: 'news.listing.v1',
     ...overrides
   }
@@ -339,6 +340,31 @@ describe('newsSentimentStore across storage versions', () => {
     } finally {
       check.close()
     }
+  })
+
+  it('prefers a model judgment over a later rules row for the same item (历史双行)', () => {
+    // 2026-12-07 事故：规则跑在模型之后并写第二行，界面按 scored_at 取到了规则那条。
+    // 读取侧按「有 model 用 model，没有才 rules」取，不靠谁后写。
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const base = {
+      itemId: 'item-a', sourceId: 'coindesk-rss', publishedAt: '2026-10-24T12:00:00.000Z',
+      symbols: [], caveats: []
+    }
+    store.upsertSentiment({
+      ...base, scoredAt: '2026-10-24T12:05:00.000Z', polarity: 'neutral', strength: 1, confidence: 95,
+      reasonCode: 'non-crypto-corporate-legal', engine: 'model', modelRef: 'p:m', promptVersion: 'news-polarity-v5',
+      storyKey: 'story:2026-10-24:item-a'
+    })
+    store.upsertSentiment({
+      ...base, scoredAt: '2026-10-24T12:15:00.000Z', polarity: 'bearish', strength: 4, confidence: 80,
+      reasonCode: 'news.exploit.v1', engine: 'rules', ruleId: 'news.exploit.v1', storyKey: 'story:2026-10-24:item-a'
+    })
+
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toMatchObject({ engine: 'model', polarity: 'neutral', strength: 1 })
+    const listed = store.listLatestSentiment({ from: '2026-10-24T00:00:00.000Z', to: '2026-10-24T23:59:59.000Z' })
+    expect(listed).toHaveLength(1)
+    expect(listed[0]).toMatchObject({ engine: 'model', polarity: 'neutral' })
+    expect(store.getLatestSentimentByStoryKey('story:2026-10-24:item-a', '2026-10-24T13:00:00.000Z')).toMatchObject({ engine: 'model', polarity: 'neutral' })
   })
 
   it('reads a row written by v4 with the two new columns as "not recorded"', () => {

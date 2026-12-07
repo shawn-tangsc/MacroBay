@@ -129,8 +129,8 @@ async function harness(options: {
 }
 
 describe('newsSentimentScoringService', () => {
-  it('judges what the rules can and leaves the rest unjudged, with no analysis-trigger candidates', async () => {
-    // 事故样本那一类：规则命中就判；没命中就保持「未判定」，**不写一条假的 neutral/1**。
+  it('model unavailable: no judgment, no rules row, every item unscored', async () => {
+    // 2026-12-07 口径：评分只认模型。模型不可用不写规则行——没判就是没判，不造假判定。
     const { service, store } = await harness({
       withModel: false,
       items: [
@@ -145,11 +145,10 @@ describe('newsSentimentScoringService', () => {
     })
     const result = await service.scoreItems({})
 
-    // item-a 命中 ETF 批准规则 → 判定；item-b 没有任何规则命中 → 未判定，不写行。
-    expect(result).toMatchObject({ processed: 1, rules: 1, unjudged: 1 })
-    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.engine).toBe('rules')
+    expect(result).toMatchObject({ processed: 0, rules: 0, unjudged: 2 })
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
     expect(store.getLatestSentiment('item-b', '2026-10-24T13:00:00.000Z')).toBeUndefined()
-    // R39：新闻解读只由读者手动发起。评分结果不再携带触发候选——放回去就是自动分析的入口。
+    expect(Object.values(result.unscored).reduce((sum, count) => sum + count, 0)).toBe(2)
     expect(result).not.toHaveProperty('triggerCandidates')
   })
 
@@ -333,15 +332,30 @@ describe('newsSentimentScoringService', () => {
     expect(alertCalls[0]![0].sourceAgentId).toBe(NEWS_SENTIMENT_NOTIFICATION_AGENT_ID)
   })
 
-  it('leaves a rules-scored item without a story key, so it can never be pushed', async () => {
+  it('an unscored item has no record at all, so it can never be pushed', async () => {
     const { store, service } = await harness({ withModel: false })
-    await service.scoreItems({ itemIds: ['item-a'] })
-    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
-    expect(record?.engine).toBe('rules')
-    expect(record?.storyKey).toBeUndefined()
+    const result = await service.scoreItems({ itemIds: ['item-a'] })
+    expect(result).toMatchObject({ processed: 0, rules: 0, unjudged: 1 })
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
   })
 
-  it('falls back to rules when the model output fails validation', async () => {
+  it('never lets rules overwrite an existing model judgment', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment({
+      itemId: 'item-a', sourceId: 'coindesk-rss', publishedAt: '2026-10-24T12:00:00.000Z',
+      scoredAt: '2026-10-24T12:05:00.000Z', polarity: 'neutral', strength: 1, confidence: 95,
+      symbols: [], reasonCode: 'non-crypto-corporate-legal', engine: 'model', modelRef: 'p:m',
+      promptVersion: NEWS_SENTIMENT_PROMPT_VERSION, caveats: []
+    })
+    const { service } = await harness({ withModel: false, store })
+    const result = await service.scoreItems({})
+
+    // 模型判定已存在：这一轮规则不可用也不许写第二行，item 直接算当前、被跳过。
+    expect(result).toMatchObject({ processed: 0, rules: 0, skipped: 1 })
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toMatchObject({ engine: 'model', polarity: 'neutral' })
+  })
+
+  it('does not fall back to rules when the model output fails validation', async () => {
     const { store, service, invoke } = await harness({ withModel: true })
     ;(invoke as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(async (request: { parse: (value: unknown) => unknown }) => ({
       ok: true,
@@ -352,21 +366,18 @@ describe('newsSentimentScoringService', () => {
     }))
 
     const result = await service.scoreItems({ itemIds: ['item-a'] })
-    expect(result).toMatchObject({ rules: 1, model: 0 })
-    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
-    expect(record?.engine).toBe('rules')
-    expect(record?.ruleId).toBe('news.etf-approval.v1')
-    expect(record?.caveats).toContain('news-model-invalid-output')
+    expect(result).toMatchObject({ rules: 0, model: 0, unjudged: 1, modelCalls: 1 })
+    expect(result.unscored).toMatchObject({ 'model-invalid-output': 1 })
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
   })
 
-  it('uses rules without calling a model when no model resolves', async () => {
+  it('no model resolves: no call, no judgment, no rules row', async () => {
     const { store, service, invoke } = await harness({ withModel: false })
     const result = await service.scoreItems({ itemIds: ['item-a'] })
 
-    expect(result.rules).toBe(1)
+    expect(result).toMatchObject({ processed: 0, rules: 0, unjudged: 1 })
     expect(invoke).not.toHaveBeenCalled()
-    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
-    expect(record?.caveats).toContain('news-model-unavailable')
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
   })
 
   it('skips OKX campaign announcements outside the three admitted types', async () => {
@@ -451,9 +462,10 @@ describe('newsSentimentScoringService budget, retry and fallback', () => {
     const { service, store } = makeService(invoke, 1)
 
     const result = await service.scoreItems({ itemIds: ['item-a'] })
-    expect(result).toMatchObject({ model: 0, rules: 1, modelCalls: 1 })
+    expect(result).toMatchObject({ model: 0, rules: 0, unjudged: 1, modelCalls: 1 })
+    expect(result.unscored).toMatchObject({ 'model-invalid-output': 1 })
     expect(invoke).toHaveBeenCalledTimes(1)
-    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.caveats).toContain('news-model-invalid-output')
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
   })
 
   it('stops calling the model after three consecutive failures', async () => {
@@ -461,13 +473,12 @@ describe('newsSentimentScoringService budget, retry and fallback', () => {
     const { service, store } = makeService(invoke, 6)
 
     const result = await service.scoreItems({ limit: 10 })
-    // Three items x (call + retry), then the rest go straight to rules.
+    // Three items x (call + retry), then the rest go straight to degraded (no rules fallback).
     expect(invoke).toHaveBeenCalledTimes(6)
-    expect(result).toMatchObject({ model: 0, rules: 6, modelCalls: 6 })
-    // The pass is ordered newest-first, so the last three items are the degraded ones, whichever
-    // ids they happen to be.
-    const degraded = ids.filter((id) => store.getLatestSentiment(`item-${id}`, '2026-10-24T13:00:00.000Z')?.caveats.includes('news-model-degraded'))
-    expect(degraded).toHaveLength(3)
+    expect(result).toMatchObject({ model: 0, rules: 0, modelCalls: 6, unjudged: 6 })
+    expect(result.unscored).toMatchObject({ 'model-unavailable': 3, 'model-degraded': 3 })
+    // No judgment rows: these items stay unscored and are retried next round.
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
   })
 
   it('spends retries from the same pass allowance instead of a second counter', async () => {
@@ -475,11 +486,10 @@ describe('newsSentimentScoringService budget, retry and fallback', () => {
     const { service, store } = makeService(invoke, 3)
 
     const result = await service.scoreItems({ limit: 3 })
-    expect(result).toMatchObject({ model: 0, rules: 3, modelCalls: 3 })
+    expect(result).toMatchObject({ model: 0, rules: 0, modelCalls: 3, unjudged: 3 })
     expect(invoke).toHaveBeenCalledTimes(3)
-    // The pass ran out mid-item; the remaining judgments say why they have no model answer.
-    const exhausted = ids.filter((id) => store.getLatestSentiment(`item-${id}`, '2026-10-24T13:00:00.000Z')?.caveats.includes('news-model-budget-exhausted'))
-    expect(exhausted.length).toBeGreaterThan(0)
+    // The pass ran out mid-item; the unscored reasons say why the rest have no model answer.
+    expect(result.unscored['model-budget-exhausted']).toBeGreaterThan(0)
   })
 })
 
@@ -779,17 +789,17 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
     expect(submitNotice).toHaveBeenCalledTimes(1)
   })
 
-  it('does not ring a second time when the same item is judged again', async () => {
+  it('a later rules pass neither re-judges nor rings again when a model judgment exists', async () => {
     const submitNotice = vi.fn(accepted)
     const { service, store } = await harness({ withModel: true, submitNotice })
     await service.scoreItems({ itemIds: ['item-a'] })
     expect(submitNotice).toHaveBeenCalledTimes(1)
 
-    // 第二次判定真的会发生（引擎从模型换成规则 ⇒ 旧判定「不是当前的」，同一条会被重新写一次）。
-    // 这条新闻已经有判定，就不是「刚到的新新闻」——不许再响第二声。
+    // 模型判定优先：第二次规则 pass 直接跳过（不写第二行、不改展示），更不会响第二声。
     const rulesPass = await harness({ withModel: false, submitNotice, store, now: '2026-10-24T13:05:00.000Z' })
-    await rulesPass.service.scoreItems({ itemIds: ['item-a'] })
-    expect(store.getLatestSentiment('item-a', '2026-10-24T13:05:00.000Z')?.engine).toBe('rules')
+    const result = await rulesPass.service.scoreItems({ itemIds: ['item-a'] })
+    expect(result).toMatchObject({ processed: 0, rules: 0, skipped: 1 })
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:05:00.000Z')?.engine).toBe('model')
 
     expect(submitNotice).toHaveBeenCalledTimes(1)
   })
@@ -880,7 +890,7 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
   it('fires once, at the moment the first judgment is stored — no scan involved', async () => {
     // 用户原话：「不该 15 分钟一次扫描啊，应该有一条高重要性的就分析一次」。
     // 这条用例只调 scoreItems：扫描一次都没跑，触发照样发生。
-    const { service } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    const { service } = await harness({ withModel: true, items: [item({ itemId: 'item-a' })] })
     // 模块级队列在用例之间是共享的：先清干净，否则上一条用例攒下的待冲条目会在挂上时一起冲出来。
     resetNewsSentimentAnalysisTrigger()
     const trigger = vi.fn(async () => {})
@@ -896,7 +906,7 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
 
   it('does not fire again when the same story is re-judged', async () => {
     // 重新打分不是新事件：同一条新闻不该被再排一次（去重之外的第二道）。
-    const { service } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    const { service } = await harness({ withModel: true, items: [item({ itemId: 'item-a' })] })
     resetNewsSentimentAnalysisTrigger()
     const trigger = vi.fn(async () => {})
     await setNewsSentimentAnalysisTrigger(trigger)
@@ -911,7 +921,7 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
 
   it('never lets a failed enqueue turn a good judgment into a failed scoring run', async () => {
     // 排不上要留诊断（MI_ANALYSIS_NEWS_EVENT_ENQUEUE_FAILED），但不许把这一轮评分算失败。
-    const { service, store } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    const { service, store } = await harness({ withModel: true, items: [item({ itemId: 'item-a' })] })
     resetNewsSentimentAnalysisTrigger()
     await setNewsSentimentAnalysisTrigger(async () => { throw new Error('enqueue-boom') })
     try {
@@ -927,7 +937,7 @@ describe('未挂上的晚绑定不许静默', () => {
   it('logs MI_ANALYSIS_NEWS_EVENT_NOT_WIRED when nothing is wired', async () => {
     // 2026-12-02 事故：事件驱动没触发，日志里却一点痕迹都没有（连失败标记都命中 0），
     // 只能靠猜。空窗口现在必须留一条具名 warn，下一次重启就能直接读到它。
-    const { service } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    const { service } = await harness({ withModel: true, items: [item({ itemId: 'item-a' })] })
     resetNewsSentimentAnalysisTrigger()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {

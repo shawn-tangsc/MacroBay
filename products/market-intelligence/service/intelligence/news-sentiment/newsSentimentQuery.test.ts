@@ -55,7 +55,8 @@ function seed() {
     symbols: [],
     reasonCode: 'news.delisting.v1',
     evidenceQuote: 'Binance Will Delist XYZ Perpetual',
-    engine: 'rules',
+    engine: 'model',
+    modelRef: 'p:m',
     ruleId: 'news.delisting.v1',
     caveats: []
   })
@@ -74,7 +75,7 @@ describe('newsSentimentQuery', () => {
   it('aggregates the window and maps engine versions', async () => {
     const view = await query(seed()).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
     expect(view.state).toBe('available')
-    expect(view.summary).toMatchObject({ itemCount: 2, engineMix: { model: 1, rules: 1 } })
+    expect(view.summary).toMatchObject({ itemCount: 2, engineMix: { model: 2, rules: 0 } })
     // The age badge on a populated card reads the same field the stale empty state does.
     expect(view.latestKnownItemAt).toBe('2026-10-24T12:00:00.000Z')
     expect(view.items.map((item) => item.sourceName)).toEqual(['CoinDesk RSS', 'Binance Announcements'])
@@ -141,7 +142,7 @@ describe('the widest window is capped at 100 rows', () => {
       store.upsertSentiment({
         itemId: `item-${index}`, sourceId: 'coindesk-rss', publishedAt: at, scoredAt: at,
         polarity: 'neutral', strength: 1, confidence: 50, symbols: [], reasonCode: 'news.no-rule.v1',
-        engine: 'rules', ruleId: 'news.no-rule.v1', caveats: []
+        engine: 'model', modelRef: 'p:m', ruleId: 'news.no-rule.v1', caveats: []
       })
     }
     const view = await createNewsSentimentQuery({
@@ -328,7 +329,7 @@ describe('all-time window', () => {
     const store = seed()
     store.upsertSentiment({
       itemId: 'item-old', sourceId: 'sec-rss', publishedAt: '2026-01-01T00:00:00.000Z', scoredAt: '2026-01-01T00:05:00.000Z',
-      polarity: 'neutral', strength: 1, confidence: 50, symbols: [], reasonCode: 'news.no-rule.v1', engine: 'rules', caveats: []
+      polarity: 'neutral', strength: 1, confidence: 50, symbols: [], reasonCode: 'news.no-rule.v1', engine: 'model', modelRef: 'p:m', caveats: []
     })
     const view = await createNewsSentimentQuery({
       store,

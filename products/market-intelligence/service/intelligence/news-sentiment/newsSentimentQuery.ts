@@ -232,7 +232,8 @@ export function createNewsSentimentQuery(deps: {
             ...(visible[0]?.publishedAt ? { latestItemAt: visible[0].publishedAt } : {}),
             engineMix: {
               model: visible.filter((row) => row.engine === 'model').length,
-              rules: visible.filter((row) => row.engine === 'rules').length
+              // 规则引擎 2026-12-07 退役：读取侧只给模型判定，这个计数恒 0（字段保留给旧视图）。
+              rules: 0
             },
             lastScoredAt: visible.map((row) => row.scoredAt).sort().at(-1)
           } } : {}),

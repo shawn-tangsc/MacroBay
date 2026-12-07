@@ -14,7 +14,6 @@ import {
 } from '../schema/newsSentiment'
 import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
 import { isUsableChineseTitle } from './newsTitleLanguage'
-import { scoreNewsWithRules } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import { storyKeyOf } from './newsSentimentStoryKey'
 import { createNewsStoryPeerReader } from './newsStoryPeerReader'
@@ -42,14 +41,17 @@ export type NewsSentimentInvoke = StructuredModelInvocationService['invoke']
 export type NewsSentimentScoringResult = Readonly<{
   processed: number
   model: number
+  /** 保留给旧调用方，**恒 0**（规则引擎 2026-12-07 退役，评分只认模型）。 */
   rules: number
   skipped: number
   failed: number
   /**
-   * 这一轮**没有判出来**的条数：模型没给出答案、规则也没命中。它们**不写判定行**（2026-11-18 修：
-   * 没命中不等于判成中性/低），下一轮会被重新捡起。写进运行日志，读者与排查都看得到「有几条没判」。
+   * 这一轮**没有判出来**的条数：模型没给出答案（没有规则兜底）。它们**不写判定行**，
+   * 下一轮会被重新捡起。写进运行日志，读者与排查都看得到「有几条没判」。
    */
   unjudged: number
+  /** 未评分原因计数（`model-unavailable` / `model-invalid-output` / `model-budget-exhausted` / `model-degraded` / `model-off`）。 */
+  unscored: Readonly<Record<string, number>>
   /** Model calls spent by this run, retries included — the same allowance the pass is capped by. */
   modelCalls: number
   /**
@@ -207,11 +209,13 @@ export function createNewsSentimentScoringService(deps: {
 
       let processed = 0
       let modelCount = 0
-      let rulesCount = 0
       let skipped = 0
       let failed = 0
       let unjudged = 0
       let modelCalls = 0
+      /** 未评分原因计数：`unscored:<原因>` 是这一轮的事实，不是静默跳过。 */
+      const unscored: Record<string, number> = {}
+      const countUnscored = (reason: string): void => { unscored[reason] = (unscored[reason] ?? 0) + 1 }
       // 154 §7.1: three judgments in a row without a model answer means this run stops paying for one.
       let consecutiveModelFailures = 0
 
@@ -280,84 +284,73 @@ export function createNewsSentimentScoringService(deps: {
         const bodyCaveats = hasBody ? [] : [NEWS_SENTIMENT_CAVEATS.bodyLimited]
 
         let judgment: NewsSentimentJudgment | undefined
-        let engine: NewsSentimentRecord['engine']
         let modelRefUsed: string | undefined
         let promptVersion: string | undefined
-        let ruleId: string | undefined
         const caveats: string[] = []
 
-        if (useModel && model.providerId && model.modelId) {
-          const providerId = model.providerId
-          const modelId = model.modelId
-          let modelJudgment: NewsSentimentJudgment | null = null
-          let modelError: 'invalid' | 'failed' | 'budget' | 'degraded' = 'failed'
-
-          if (modelCalls >= runBudget) {
-            modelError = 'budget'
-          } else if (consecutiveModelFailures >= CONSECUTIVE_FAILURES_BEFORE_FALLBACK) {
-            modelError = 'degraded'
-          } else {
-            for (
-              let attempt = 0;
-              attempt < MAX_ATTEMPTS_PER_ITEM && modelCalls < runBudget;
-              attempt += 1
-            ) {
-              modelCalls += 1
-              const outcome = await invokeOnce(
-                { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt, title: item.title },
-                body,
-                providerId,
-                modelId
-              )
-              if (typeof outcome === 'object') {
-                modelJudgment = outcome
-                break
-              }
-              modelError = outcome
-              // 154 §7.1 retries a failed call once. An invalid output is an answer, not a transient
-              // fault — it keeps its own caveat instead of buying a second identical prompt.
-              if (outcome === 'invalid') break
-            }
-            // Running out of the pass's allowance is the reason this item got no model answer, even
-            // though the last attempt that fit also failed.
-            if (!modelJudgment && modelCalls >= runBudget) modelError = 'budget'
-          }
-
-          if (modelJudgment) {
-            consecutiveModelFailures = 0
-            judgment = modelJudgment
-            engine = 'model'
-            modelRefUsed = modelRef
-            promptVersion = NEWS_SENTIMENT_PROMPT_VERSION
-          } else {
-            consecutiveModelFailures += 1
-            judgment = scoreNewsWithRules({ title: item.title, summary: item.summary })
-            engine = 'rules'
-            ruleId = judgment?.reasonCode
-            caveats.push(
-              modelError === 'invalid'
-                ? NEWS_SENTIMENT_CAVEATS.modelInvalidOutput
-                : modelError === 'budget'
-                  ? NEWS_SENTIMENT_CAVEATS.modelBudgetExhausted
-                  : modelError === 'degraded'
-                    ? NEWS_SENTIMENT_CAVEATS.modelDegraded
-                    : NEWS_SENTIMENT_CAVEATS.modelUnavailable
-            )
-          }
-        } else {
-          judgment = scoreNewsWithRules({ title: item.title, summary: item.summary })
-          engine = 'rules'
-          ruleId = judgment?.reasonCode
-          if (settings.modelScoringEnabled) caveats.push(NEWS_SENTIMENT_CAVEATS.modelUnavailable)
-        }
-
-        // **规则没命中 = 没有判定**：不写库、不推通知、不产出触发，也不造归并键。这条保持「未判定」，
-        // 下一轮评分会重新捡起它（候选判据是「不是当前判定」，没有行就算不是当前）。
-        if (judgment === undefined) {
+        // 评分**只认模型**（用户 2026-12-07：已经有模型打分了，不需要再加入规则）。
+        // 模型不可用 / 调用失败 / 判不出来 → 这条没有评分：不写任何判定行（不写 rules 行），
+        // 留下具名未评分状态，下一轮再试。界面按「未评分」显示，不推送手机。
+        if (!(useModel && model.providerId && model.modelId)) {
+          countUnscored(settings.modelScoringEnabled ? 'model-off' : 'model-unavailable')
           unjudged += 1
           attemptedUnjudged.add(item.itemId)
           continue
         }
+
+        const providerId = model.providerId
+        const modelId = model.modelId
+        let modelJudgment: NewsSentimentJudgment | null = null
+        let modelError: 'invalid' | 'failed' | 'budget' | 'degraded' = 'failed'
+
+        if (modelCalls >= runBudget) {
+          modelError = 'budget'
+        } else if (consecutiveModelFailures >= CONSECUTIVE_FAILURES_BEFORE_FALLBACK) {
+          modelError = 'degraded'
+        } else {
+          for (
+            let attempt = 0;
+            attempt < MAX_ATTEMPTS_PER_ITEM && modelCalls < runBudget;
+            attempt += 1
+          ) {
+            modelCalls += 1
+            const outcome = await invokeOnce(
+              { itemId: item.itemId, sourceId: item.sourceId, publishedAt: item.publishedAt, title: item.title },
+              body,
+              providerId,
+              modelId
+            )
+            if (typeof outcome === 'object') {
+              modelJudgment = outcome
+              break
+            }
+            modelError = outcome
+            // 154 §7.1 retries a failed call once. An invalid output is an answer, not a transient
+            // fault — it keeps its own caveat instead of buying a second identical prompt.
+            if (outcome === 'invalid') break
+          }
+          if (!modelJudgment && modelCalls >= runBudget) modelError = 'budget'
+        }
+
+        if (modelJudgment === null) {
+          consecutiveModelFailures += 1
+          countUnscored(
+            modelError === 'invalid'
+              ? 'model-invalid-output'
+              : modelError === 'budget'
+                ? 'model-budget-exhausted'
+                : modelError === 'degraded'
+                  ? 'model-degraded'
+                  : 'model-unavailable'
+          )
+          unjudged += 1
+          attemptedUnjudged.add(item.itemId)
+          continue
+        }
+        consecutiveModelFailures = 0
+        judgment = modelJudgment
+        modelRefUsed = modelRef
+        promptVersion = NEWS_SENTIMENT_PROMPT_VERSION
         // 判出来了：从「卡住的」集合里移除，下一次不用再让位。
         attemptedUnjudged.delete(item.itemId)
 
@@ -406,10 +399,9 @@ export function createNewsSentimentScoringService(deps: {
           // 同一次评分调用顺带产出的中文标题：只入库供显示，不参与触发/推送。
           // 数据侧兜底（2026-12-07 界面设计签字）：超原题 2 倍或 >90 字视为没有译文，回落原文。
           ...(judgment.titleZh && isUsableChineseTitle(item.title, judgment.titleZh) ? { titleZh: judgment.titleZh } : {}),
-          engine,
+          engine: 'model',
           ...(modelRefUsed ? { modelRef: modelRefUsed } : {}),
           ...(promptVersion ? { promptVersion } : {}),
-          ...(ruleId ? { ruleId } : {}),
           caveats: [...new Set([...judgment.caveats, ...bodyCaveats, ...caveats])]
         }
         deps.store.upsertSentiment(record)
@@ -453,15 +445,15 @@ export function createNewsSentimentScoringService(deps: {
           })
         ).catch(() => undefined)
         processed += 1
-        if (engine === 'model') modelCount += 1
-        else rulesCount += 1
+        modelCount += 1
       }
 
       const requestedCount = requestedIds ? requestedIds.size : admitted.length
       skipped = Math.max(0, requestedCount - candidates.length)
       // R39：新闻解读只有读者手动触发。评分这一步不再产出分析触发的候选；
       // R40 的到达通知与它的判据（`arrivalIds` / `earlier === undefined`）不受影响。
-      return { processed, model: modelCount, rules: rulesCount, skipped, failed, unjudged, modelCalls }
+      // `rules` 只为旧调用方保留，恒 0（规则引擎已退役）；未评分原因在 `unscored` 里。
+      return { processed, model: modelCount, rules: 0, skipped, failed, unjudged, modelCalls, unscored }
     }
   }
 }
@@ -482,6 +474,11 @@ function isCurrent(
   modelRef: string | undefined
 ): boolean {
   if (!latest) return false
-  if (!useModel) return latest.engine === 'rules'
-  return latest.engine === 'model' && latest.modelRef === modelRef
+  // 模型判定是主引擎：模型已经判过时，规则**绝不**再写一行、也不覆盖展示。
+  // 模型这一轮不可用（useModel=false）时，已有模型判定直接算「当前」；只有没有模型判定才轮到规则。
+  if (latest.engine === 'model') {
+    return !useModel ? true : latest.modelRef === modelRef
+  }
+  // 已有的是规则判定：模型这一轮不可用就算当前；模型可用就让它重判一次（规则不参与覆盖）。
+  return !useModel
 }
