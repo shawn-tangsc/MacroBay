@@ -15,6 +15,12 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/daily-brief-editor'
   },
   {
+    id: 'calendar-release-value-lookup-skill-v1',
+    title: '网上回补某一期读数',
+    description: '日历该有值却没有时，去网上找回那一期那一个测度；四条核对（同期次、同测度、给网址、片段含该数）不过即不可得。',
+    module: './agents/skills/calendar-release-value-lookup'
+  },
+  {
     id: 'macro-event-analysis-skill-v1',
     title: '宏观事件分析',
     description: '按一场发布的实际值、预期与前值做条件式判断，写法与五段话术（用户 2026-11-27）。',
