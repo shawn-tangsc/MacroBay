@@ -42,6 +42,11 @@ export type CrossAssetIndexRuntime = Readonly<{
  * request or a page with no usable bar makes it `unavailable`, which is what lets the proxy answer.
  */
 export function createCrossAssetIndexRuntime(deps: Readonly<{
+  /**
+   * 采集是否排期：默认读策略（今天套餐不含 USTEC → `unsupported-by-plan`，不注册作业）。
+   * 用例显式传 `'scheduled'` 时钉住「恢复排期那天」的行为。
+   */
+  collection?: 'scheduled' | 'unsupported-by-plan'
   jobRuntime: JobRuntime
   store: Readonly<{ append: (input: { bars: readonly ClosedBar[]; observedAtMs: number; origin: 'rest' | 'ws' }) => { state: string; added: number } }>
   resolveProfile: (sourceId: string) => Promise<Profile>
@@ -101,7 +106,7 @@ export function createCrossAssetIndexRuntime(deps: Readonly<{
     } finally { running = false }
   }
 
-  registerCrossAssetIndexJob(deps.jobRuntime, () => run())
+  registerCrossAssetIndexJob(deps.jobRuntime, () => run(), deps.collection ?? crossAssetPolicy.index.collection)
   return Object.freeze({
     run,
     state: () => Object.freeze(failureCode === undefined ? { state } : { state, failureCode }),

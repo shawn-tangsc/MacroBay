@@ -7,6 +7,9 @@ import { realMarketApiDxyJobDefinitions } from '../macro-market/realMarketApiDxy
 /**
  * 产品自有作业（不是通用适配器采集）按源归属的排期定义。
  *
+ * 一条作业可以被**停掉**（例如纳指真实指数 `USTEC` 不在套餐里，采集已停）：停掉时这里返回空数组，
+ * 排期表里也就没有那一项——不是「排了但空跑」。
+ *
  * 用户 2026-11-11：**没启用的源不允许被注册到 job 里**——不排期、不发请求；启停一变，job 注册
  * 跟着变。所以这些定义不再由各自的 runtime 在装配时无条件 `setSchedule`：装配只注册 handler，
  * 排期由 `applyRuntimeEligibility` 这一个闸按源的启用状态来开或关。
@@ -28,12 +31,22 @@ function intervalDefinition(
   return schedule as SourceOwnedJobDefinition
 }
 
+/** 可选作业：停采时定义表为空，排期里就不该有它。 */
+function optionalIntervalDefinitions(
+  definitions: readonly Readonly<Record<string, unknown>>[]
+): readonly SourceOwnedJobDefinition[] {
+  return definitions.some(definition => (definition.trigger as { kind?: unknown } | undefined)?.kind === 'interval')
+    ? [intervalDefinition(definitions)]
+    : []
+}
+
 export const sourceOwnedJobDefinitions: Readonly<Record<string, readonly SourceOwnedJobDefinition[]>> =
   Object.freeze({
     'twelve-data-market': Object.freeze([intervalDefinition(macroMarketJobDefinitions())]),
     'realmarketapi-market': Object.freeze([
       intervalDefinition(realMarketApiDxyJobDefinitions()),
-      intervalDefinition(crossAssetIndexJobDefinitions())
+      // 纳指真实指数已停采（套餐不含 USTEC）：这里为空，排期表里也就没有它。
+      ...optionalIntervalDefinitions(crossAssetIndexJobDefinitions())
     ])
   })
 

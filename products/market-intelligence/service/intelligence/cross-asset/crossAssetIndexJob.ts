@@ -11,7 +11,18 @@ const PRODUCT_ID = 'market-intelligence'
  * month, and the provider's budget stays with the real dollar index. The tick spends nothing at all
  * when the reader has switched the source off.
  */
-export function crossAssetIndexJobDefinitions(): readonly Readonly<Record<string, unknown>>[] {
+export function crossAssetIndexJobDefinitions(
+  /** 采集是否排期：默认读策略。用例用它把「恢复排期那天的形状」也钉住。 */
+  collection: 'scheduled' | 'unsupported-by-plan' = crossAssetPolicy.index.collection
+): readonly Readonly<Record<string, unknown>>[] {
+  /**
+   * **当前套餐不覆盖 USTEC**（实测 HTTP 400 `ERR_0008_SYMBOL_NOT_SUPPORTED`），所以这里不再登记
+   * 任何作业：每 15 分钟一次永久拒绝没有意义，日志里也只会多一堆同样的错。
+   *
+   * 历史 115 条不删——那是那段时间真实的读数，只是不再增长。纳指这一行由 `QQQUSDT` 代理回答，
+   * 界面上它的名字就是「QQQ」。换到覆盖 USTEC 的套餐/源后，把这里恢复成原来那两个定义即可。
+   */
+  if (collection !== 'scheduled') return []
   const definition = {
     id: CROSS_ASSET_INDEX_COLLECT_JOB_ID, owner: 'product' as const, productId: PRODUCT_ID,
     handlerId: CROSS_ASSET_INDEX_COLLECT_JOB_ID, title: 'Collect the real Nasdaq 100 index',
@@ -33,9 +44,13 @@ export function crossAssetIndexJobDefinitions(): readonly Readonly<Record<string
  */
 export function registerCrossAssetIndexJob(
   jobRuntime: JobRuntime,
-  run: () => Promise<unknown>
+  run: () => Promise<unknown>,
+  collection: 'scheduled' | 'unsupported-by-plan' = crossAssetPolicy.index.collection
 ): void {
+  const definitions = crossAssetIndexJobDefinitions(collection)
+  // 停采期间（`collection !== 'scheduled'`）不注册 handler、也不排队：没有任何作业该跑。
+  if (definitions.length === 0) return
   jobRuntime.registerHandler(CROSS_ASSET_INDEX_COLLECT_JOB_ID, async () => { await run() })
-  const [, startup] = crossAssetIndexJobDefinitions()
-  void jobRuntime.enqueueDefinition(startup as never).catch(() => undefined)
+  const startup = definitions[1]
+  if (startup !== undefined) void jobRuntime.enqueueDefinition(startup as never).catch(() => undefined)
 }

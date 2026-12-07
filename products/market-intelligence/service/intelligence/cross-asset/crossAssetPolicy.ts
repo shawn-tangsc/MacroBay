@@ -49,6 +49,15 @@ export const crossAssetPolicy = Object.freeze({
    * still the five-minute series, so the curve keeps the panel's granularity.
    */
   index: Object.freeze({
+    /**
+     * **这个品种不在当前套餐里**（2026-12-07 实测：HTTP 400 `ERR_0008_SYMBOL_NOT_SUPPORTED`，
+     * 同一个 key 的 XAUUSD 正常）。所以纳指这一行一直由代币化代理 `QQQUSDT` 回答，界面上它的名字就是
+     * 「QQQ」——代理不会冒充真实指数。
+     *
+     * 采集已停（见 `crossAssetIndexJob`）：每 15 分钟一次永久拒绝没有意义，历史 115 条不删。
+     * 换到覆盖 USTEC 的套餐/源之后，把 `collection` 改回 `'scheduled'` 并恢复作业定义即可。
+     */
+    collection: 'unsupported-by-plan' as const,
     sourceId: 'realmarketapi-market', symbol: 'USTEC', timeFrame: 'M5' as const,
     /** Twenty-four hours of five-minute bars: one request covers a whole session plus its gap. */
     candleLimit: 288,
