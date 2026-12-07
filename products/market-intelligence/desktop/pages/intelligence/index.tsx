@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ErrorBoundary } from '@platform/ui/components/error-boundary'
 
@@ -70,6 +70,17 @@ export default function IntelligencePage(): React.ReactElement {
 }
 
 function IntelligencePageBody(): React.ReactElement {
+  /**
+   * 格级启停的读口**必须是一个稳定引用**：`useDashboardCellEnabled` 的 effect 依赖它，而这里原先写的是
+   * 内联对象字面量——每次渲染都是新对象 ⇒ 每次渲染都重跑 effect ⇒ 重读两次 IPC ⇒ 回写 state ⇒ 再渲染。
+   * 一次进入因此要走十几轮，2.8 秒里绝大部分是这个循环（2026-12-07 实测 2840.6ms / 3051ms）。
+   *
+   * 客户端本身就是单例，包一层不改变语义，只是让引用不再随渲染变化。
+   */
+  const cellEnabledIo = useMemo(
+    () => ({ read: () => cellEnabledClient.read(), readSelection: () => cellEnabledClient.readSelection() }),
+    []
+  )
   const language = useShellLanguage()
   const text = productText[language].pages.intelligence.portal
   const sample = useSampleMode()
@@ -257,7 +268,7 @@ function IntelligencePageBody(): React.ReactElement {
         >
         <CryptoIntelligenceDashboard
           /* 格级启停：与抽屉、设置页**同一个单例**（一份存储），页面构造一次往下传。 */
-          cellEnabledIo={{ read: () => cellEnabledClient.read(), readSelection: () => cellEnabledClient.readSelection() }}
+          cellEnabledIo={cellEnabledIo}
           key={sample.sessionKey}
           locale={language}
           briefingEnabled={!sample.state.active}

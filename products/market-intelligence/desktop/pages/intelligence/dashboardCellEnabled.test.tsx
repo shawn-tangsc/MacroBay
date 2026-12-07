@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
-import { dashboardCellId, QUOTES_STATUS_ROW_CELLS, useDashboardCellEnabled, type CellEnabledIo } from './dashboardCellEnabled'
+import { dashboardCellId, QUOTES_STATUS_ROW_CELLS, resetDashboardCellEnabledCacheForTests, useDashboardCellEnabled, type CellEnabledIo } from './dashboardCellEnabled'
 import { notifySettingsRevision } from '../../shared/events/settingsRevision'
 import { dashboardFeedStatusPublicPolicy } from '../../../contracts/macro/dashboardFeedStatusContracts'
 
@@ -17,6 +17,8 @@ let root: Root | undefined
 afterEach(() => {
   act(() => root?.unmount())
   root = undefined
+  // 会话缓存是模块级的（它要在页面卸载后还活着），用例之间必须清掉。
+  resetDashboardCellEnabledCacheForTests()
   vi.useRealTimers()
   document.body.replaceChildren()
 })
@@ -267,6 +269,67 @@ describe('格级启用表跟随同窗口的设置变更', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(seen.at(-1)!.cells[dashboardCellId('policy-path', 'probability')]).toBeUndefined()
     expect(reads.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('serves the second entry from the same session cache instead of re-reading over IPC', async () => {
+    // 2026-12-07 实测：每次进入看板要 3051ms，其中 2840.6ms（93%）waited on this read. 页面切走再切回
+    // 会整页重挂载，于是那份配置每次都重读一遍。缓存之后第二次进入应当 0 次 IPC。
+    let reads = 0
+    const io: CellEnabledIo = {
+      read: async () => { reads += 1; return { [dashboardCellId('quotes', 'ust10y')]: false } },
+      readSelection: async () => ({})
+    }
+    const first = renderHook(io)
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(first.at(-1)!.cells[dashboardCellId('quotes', 'ust10y')]).toBe(false)
+    const afterFirst = reads
+    expect(afterFirst).toBe(1)
+
+    // 切走：整棵子树卸载。再切回：新的一次挂载，读口还开着。
+    await act(async () => root?.unmount())
+    root = createRoot(document.body.appendChild(document.createElement('div')))
+    const second: Array<ReturnType<typeof useDashboardCellEnabled>> = []
+    function Second(): null {
+      second.push(useDashboardCellEnabled({ io }))
+      return null
+    }
+    act(() => { root!.render(<Second />) })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    // 第二次进入立刻就有值（不用等 IPC），而且**没有再发一次读**。
+    expect(second.at(-1)!.ready).toBe(true)
+    expect(second.at(-1)!.cells[dashboardCellId('quotes', 'ust10y')]).toBe(false)
+    expect(reads).toBe(afterFirst)
+  })
+
+  it('drops the cache the moment a sources revision says the settings changed', async () => {
+    // 缓存不许「读到过期」：设置侧写完发 sources 信号，下一次进入必须看到新的值。
+    let cells: Record<string, boolean> = { [dashboardCellId('quotes', 'ust10y')]: false }
+    let reads = 0
+    const io: CellEnabledIo = {
+      read: async () => { reads += 1; return cells },
+      readSelection: async () => ({})
+    }
+    renderHook(io)
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(reads).toBe(1)
+
+    // 读者在抽屉里把这一格打开 → 写侧发信号 → 缓存作废。
+    cells = { [dashboardCellId('quotes', 'ust10y')]: true }
+    act(() => notifySettingsRevision('sources', 'config-drawer'))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(reads).toBe(2)
+
+    // 之后再进一次拿到的是**新值**（缓存的已经不是旧那份）。
+    await act(async () => root?.unmount())
+    root = createRoot(document.body.appendChild(document.createElement('div')))
+    const seen: Array<ReturnType<typeof useDashboardCellEnabled>> = []
+    function Again(): null {
+      seen.push(useDashboardCellEnabled({ io }))
+      return null
+    }
+    act(() => { root!.render(<Again />) })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(seen.at(-1)!.cells[dashboardCellId('quotes', 'ust10y')]).toBe(true)
   })
 
   it('never runs two reads at once (one round in flight, the rest coalesce into one more)', async () => {
