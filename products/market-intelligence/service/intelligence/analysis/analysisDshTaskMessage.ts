@@ -4,6 +4,7 @@ import { analysisPromptSchemaExample } from './analysisOutputLanguage'
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
 import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
+import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsQualityCriteria } from './newsQualityCriteria'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 import { newsPromptSchemaExample } from './newsAnalysisPrompt'
@@ -120,7 +121,9 @@ function newsTaskMessages(input: Readonly<{
     asOf: task.asOf,
     ...(triggerFact === undefined
       ? {}
-      : { trigger: { factId: triggerFact.factId, ...(triggerFact.evidenceRefId === undefined ? {} : { evidenceRefId: triggerFact.evidenceRefId }) } })
+      : { trigger: { factId: triggerFact.factId, ...(triggerFact.evidenceRefId === undefined ? {} : { evidenceRefId: triggerFact.evidenceRefId }) } }),
+    citableEvidenceRefIds: (input.evidenceRefs as readonly Readonly<{ evidenceRefId?: unknown }>[])
+      .flatMap(ref => typeof ref.evidenceRefId === 'string' ? [ref.evidenceRefId] : [])
   })
   // 校验要求 `statement` 里逐字包含该事实的观测时刻；模型只能照抄我们给的串。
   // 这里补上格式化后的 `observedAtText`——与 `newsValidation` 读同一个函数（`newsTimeText`），
@@ -133,6 +136,31 @@ function newsTaskMessages(input: Readonly<{
   const keptEvidence = new Set(slice.facts.flatMap(fact => fact.evidenceRefId === undefined ? [] : [fact.evidenceRefId]))
   const evidenceRefs = (input.evidenceRefs as readonly Readonly<{ evidenceRefId?: unknown }>[])
     .filter(ref => keptEvidence.has(String(ref.evidenceRefId)))
+  // **证据一律用短句柄给模型**（2026-12-07 定位）：这条消息原来把 `factId` / `evidenceRefId` 原样发出去，
+  // 模型就照着抄长 id（`query:policy-path-market:…:96`）；而校验按句柄还原（`f##` / `e##`），
+  // 长 id 在 `factsById` / `evidenceIds` 里查不到 → `news-invalidation-unresolvable`、
+  // `news-watch-unresolvable`，以及 `analysis-missing-evidence` 后面跟着一串 query id。
+  // 产品侧提示词早就用句柄；这里补齐，两边同一个映射（`buildAnalysisReferenceMap`）。
+  const references = buildAnalysisReferenceMap({
+    facts: slice.facts,
+    evidenceRefs: evidenceRefs.flatMap(ref => typeof ref.evidenceRefId === 'string' ? [{ evidenceRefId: ref.evidenceRefId }] : [])
+  })
+  const handleOfFact = (factId: string): string => references.factHandleById.get(factId) ?? factId
+  const handleOfEvidence = (evidenceRefId: string | null | undefined): string | undefined =>
+    evidenceRefId === null || evidenceRefId === undefined ? undefined : references.evidenceHandleById.get(evidenceRefId) ?? evidenceRefId
+  const factLines = slicedFacts.map(fact => ({
+    factRef: handleOfFact(fact.factId),
+    ...(fact.evidenceRefId === null || fact.evidenceRefId === undefined ? {} : { evidenceRef: handleOfEvidence(fact.evidenceRefId) }),
+    metric: fact.metric,
+    ...(fact.subject === undefined ? {} : { subject: fact.subject }),
+    ...(fact.subjectLabel === undefined ? {} : { subjectLabel: fact.subjectLabel }),
+    value: fact.value,
+    unit: fact.unit,
+    ...(fact.observedAt === undefined ? {} : { observedAtText: newsObservedAtText(fact, { timeZone, language: task.language }) })
+  }))
+  const newsEvidenceRef = handleOfEvidence(triggerFact?.evidenceRefId)
+  const marketFactRefs = slice.marketFacts.map(fact => handleOfFact(fact.factId))
+  const calendarFactRefs = slice.calendarFacts.map(fact => handleOfFact(fact.factId))
   const lines = [
     '## 这次的任务',
     `- 角色：${task.role}`,
@@ -155,7 +183,7 @@ function newsTaskMessages(input: Readonly<{
     '4. **会有什么影响**：`outlook.direction` + `outlook.mechanism` 写方向、传到哪个变量、多快。',
     '5. **什么情况下作废**：`outlook.invalidation` 与 `outlook.watchFor` 必须指得到本次证据里的事实；指不到就写进 `gaps`，不许编。',
     '',
-    '**引用方式**：`what.evidenceRef` 填任务规则里给的新闻证据句柄（它证明你读的是这条新闻）；`checks[].evidenceRef` 与 `outlook.watchFor[].ref` 只填本次证据里的句柄原文（例如 e1、f1），不写长 id、不编编号。',
+    '**引用方式**：`what.evidenceRef` 填 `news.evidenceRef` 那个句柄；`checks[].evidenceRef` 填事实的 `evidenceRef` 句柄；`outlook.watchFor[].ref` 与 `outlook.invalidation.factRef` 填事实的 `factRef` 句柄（例如 f1、e1）。**只填句柄，不写长 id**——长 id 服务端还原不了，整份会被判「引用对不上」。',
     '**不许写的东西**：不写「没有读数」「信息增量来自…」这类过程话；不写时段名（亚洲盘 / 欧洲盘）；数字只能引用证据里已有的，不许自己算。',
     '',
     // 合格判据与产品侧提示词**同一份文本**（热点线之后也读它）：各写一份必然漂。
@@ -163,7 +191,13 @@ function newsTaskMessages(input: Readonly<{
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
     '',
     '## 本次运行的冻结证据',
-    JSON.stringify({ asOf: task.asOf, facts: slicedFacts, evidenceRefs }, null, 0)
+    JSON.stringify({
+      asOf: task.asOf,
+      news: { evidenceRef: newsEvidenceRef ?? null },
+      facts: factLines,
+      marketFactRefs,
+      calendarFactRefs
+    }, null, 0)
   ]
   // 没有系统消息：人设归 bot 自己的 SKILL.md。
   const content = lines.join('\n')

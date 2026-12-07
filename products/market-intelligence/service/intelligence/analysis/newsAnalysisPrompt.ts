@@ -43,7 +43,8 @@ export function buildNewsAnalysisMessages(
   const slice = selectNewsPromptFacts({
     facts: snapshot.facts ?? [],
     asOf: snapshot.asOf,
-    ...(snapshot.trigger === undefined ? {} : { trigger: snapshot.trigger })
+    ...(snapshot.trigger === undefined ? {} : { trigger: snapshot.trigger }),
+    citableEvidenceRefIds: (snapshot.evidenceRefs ?? []).map(ref => ref.evidenceRefId)
   })
   const facts = slice.facts
   const references = buildAnalysisReferenceMap({ facts, evidenceRefs: snapshot.evidenceRefs ?? [] })

@@ -59,19 +59,32 @@ export type NewsPromptSliceInput = Readonly<{
   asOf: string
   /** 只要能定位触发事实的两项：产品侧给完整指针，DSH 任务消息从 facts 反推。 */
   trigger?: Readonly<{ factId?: string; evidenceRefId?: string | null }>
+  /**
+   * 快照里**可引用**的证据 id（`snapshot.evidenceRefs`）。
+   *
+   * 校验第 5 条要求「读数引用的证据必须在快照证据清单里」；切片只挑事实、不看引用资格的话，
+   * 会把一条引用不上的事实发给模型——模型照抄就是一个 `analysis-missing-evidence`。
+   * 给了就只发可引用的（触发条目那条除外：它证明「读的是这条内容」，由 `what.evidenceRef` 承担）。
+   */
+  citableEvidenceRefIds?: readonly string[]
 }>
 
 export function selectNewsPromptFacts(snapshot: NewsPromptSliceInput): NewsPromptSlice {
   // 不在这里按 evidenceRefId 过滤：没有证据引用的事实仍可作上下文，且过滤掉会让
   // 「整包都是同一份证据」的极端输入变成空消息。市场/日历读数各自有谓词把关。
-  const facts = [...(snapshot.facts ?? [])]
+  const citable = snapshot.citableEvidenceRefIds === undefined ? undefined : new Set(snapshot.citableEvidenceRefIds)
+  const citableFact = (fact: AgentFact): boolean =>
+    citable === undefined || (fact.evidenceRefId !== undefined && fact.evidenceRefId !== null && citable.has(fact.evidenceRefId))
+  const facts = [...(snapshot.facts ?? [])].filter(citableFact)
   const trigger = snapshot.trigger
+  // 触发条目那条即使不在引用清单里也要发（它的身份承担「读的是这条内容」），所以从**原始**事实里找。
+  const rawFacts = [...(snapshot.facts ?? [])]
   const triggerFact = trigger === undefined
     ? undefined
-    : facts.find(fact => fact.factId === trigger.factId)
+    : rawFacts.find(fact => fact.factId === trigger.factId)
       ?? (trigger.evidenceRefId === undefined || trigger.evidenceRefId === null
         ? undefined
-        : facts.find(fact => fact.evidenceRefId === trigger.evidenceRefId))
+        : rawFacts.find(fact => fact.evidenceRefId === trigger.evidenceRefId))
 
   // 这条新闻自己的证据：校验要求 `what.evidenceRef` 指到触发证据，模型至少要读得到它。
   const newsFacts = trigger?.evidenceRefId === undefined || trigger?.evidenceRefId === null

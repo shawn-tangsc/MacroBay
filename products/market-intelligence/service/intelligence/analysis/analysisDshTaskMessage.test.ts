@@ -121,6 +121,64 @@ function fixtureSnapshotForSlice() {
   }
 }
 
+describe('申猴任务消息给的是短句柄，不是长 id（2026-12-07 三类失败的同根因）', () => {
+  it('hands the model handles, and those handles pass validation; raw ids do not', () => {
+    const asOf = '2026-12-07T04:40:39.480Z'
+    const queryRef = `query:policy-path-market:macro:fomc:policy-next-meeting-date:${asOf}:96`
+    const itemId = 'item-binance-square-news:396159281387645'
+    const trigger = {
+      factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}`, metric: 'news-sentiment', domain: 'sentiment',
+      subject: 'BTC', subjectLabel: 'Copper Falls', sourceId: 'binance-square-news', value: 'excerpt', observedAt: asOf
+    }
+    const policy = {
+      factId: 'mi-fact-fomc-date', evidenceRefId: queryRef, metric: 'policy-next-meeting-date', domain: 'macro',
+      subject: 'fomc', value: '2026-12-09', unit: null, observedAt: asOf
+    }
+    const market2 = { ...policy, factId: 'mi-fact-etf', evidenceRefId: 'mi-ev-etf', metric: 'etf-net-flow-usd', value: -2.92, unit: 'percent' }
+    const [message] = buildDshAnalysisTaskMessages({
+      task: { role: 'news-sentiment', asOf, language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story', timeZone: 'UTC' },
+      facts: [trigger, policy, market2],
+      evidenceRefs: [{ evidenceRefId: `news:${itemId}` }, { evidenceRefId: queryRef }, { evidenceRefId: 'mi-ev-etf' }]
+    })
+    const content = String(message!.content)
+    // 长 id 不进消息：模型看得见什么就会抄什么。
+    expect(content).not.toContain(queryRef)
+    expect(content).toContain('"factRef":"f')
+    expect(content).toContain('"evidenceRef":"e')
+    const factsJson = JSON.parse(content.slice(content.indexOf('{"asOf"')) as string) as {
+      facts: readonly { factRef: string; evidenceRef?: string }[]
+      marketFactRefs: readonly string[]
+    }
+    const policyLine = factsJson.facts.find(line => line.factRef.startsWith('f'))!
+    const snapshot = {
+      facts: [trigger, policy, market2].map(fact => ({ factId: fact.factId, evidenceRefId: fact.evidenceRefId, metric: fact.metric, domain: fact.domain, observedAt: fact.observedAt, value: fact.value })),
+      evidenceRefs: [{ evidenceRefId: `news:${itemId}` }, { evidenceRefId: queryRef }, { evidenceRefId: 'mi-ev-etf' }],
+      trigger: { source: 'intelligence-item', itemId, factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}` }
+    }
+    const clock = (iso: string): string => formatShellInstant(iso, { timeZone: 'UTC', locale: 'zh-CN', precision: 'minute' })
+    const output = (watchRef: string, invalidationRef: string) => ({
+      what: { evidenceRef: `news:${itemId}`, actor: '据报道，', action: '铜价下跌。', whyRelated: '风险偏好走弱，对 BTC 偏空。', stance: 'bearish' },
+      reading: {
+        checks: [
+          { evidenceRef: 'mi-ev-etf', effect: 'supports', statement: `净流出 -2.92%，截至 ${clock(asOf)}。` },
+          { evidenceRef: queryRef, effect: 'contradicts', statement: `政策日程 12-09，截至 ${clock(asOf)}。` }
+        ],
+        contradiction: true, verdict: 'supports'
+      },
+      outlook: { direction: 'bearish', mechanism: '短期偏空。', watchFor: [{ refKind: 'fact', ref: watchRef }], invalidation: { refKind: 'fact', factRef: invalidationRef } },
+      gaps: []
+    })
+    const context = { timeZone: 'UTC', proseLanguage: 'zh-CN' as const, identityLine: `${clock(asOf)} 收到 Binance Square news：Copper Falls` }
+    // 句柄能还原：校验认。
+    const okResult = validateNewsInterpretation(JSON.stringify(output(policyLine.factRef, policyLine.factRef)), snapshot as never, context)
+    expect(okResult.ok).toBe(true)
+    // 长 id 还原不了：正是线上那条 detail（`query:…:96`）。
+    const badResult = validateNewsInterpretation(JSON.stringify(output(queryRef, queryRef)), snapshot as never, context)
+    expect(badResult.ok).toBe(false)
+    expect(badResult.ok === false ? badResult.detail : undefined).toBe(queryRef)
+  })
+})
+
 describe('合格判据：两条提示词共用同一份文本（2026-12-07）', () => {
   it('writes the same five questions into both the product prompt and the monkey task message', () => {
     const asOf = '2026-12-07T02:38:00.000Z'
@@ -218,9 +276,10 @@ describe('新闻线任务消息切片（申猴这条路，2026-12-07）', () => 
     const bytes = Buffer.byteLength(content, 'utf8')
     // 真机整包是 148–166KB；切片后必须落到 10KB 量级。
     expect(bytes).toBeLessThanOrEqual(12 * 1024)
-    // 触发条目和它自己的证据必须在里面，否则模型无法引用这条新闻。
-    expect(content).toContain(`triggered-news:${itemId}`)
-    expect(content).toContain(`news:${itemId}`)
+    // 触发条目和它自己的证据必须在里面（以句柄形式，长 id 不进消息），否则模型无法引用这条新闻。
+    expect(content).toContain('"news":{"evidenceRef":"e')
+    expect(content).not.toContain(`triggered-news:${itemId}`)
+    expect(content).not.toContain(`news:${itemId}`)
     // 整包 151 条，实际发出去的远小于它。
     expect(content).not.toContain('mi-fact-149')
   })

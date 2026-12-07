@@ -102,6 +102,21 @@ describe('新闻线切片', () => {
     expect(handles.evidenceHandleById.get(`news:${itemId}`)).toBeDefined()
   })
 
+  it('only sends facts whose evidence the validator will accept (citable evidence)', () => {
+    // 校验第 5 条：读数引用的证据必须在快照证据清单里。切片如果挑了一条引用不上的事实，
+    // 模型照抄就是一个 `analysis-missing-evidence`——2026-12-07 那三条 query 引用失败里有一半是这条。
+    const snapshot = bigSnapshot()
+    const citable = snapshot.evidenceRefs.map(ref => ref.evidenceRefId).filter(id => !id.startsWith('mi-ev-market-0'))
+    const slice = selectNewsPromptFacts({
+      facts: snapshot.facts, asOf, trigger: snapshot.trigger, citableEvidenceRefIds: citable
+    })
+    for (const fact of [...slice.marketFacts, ...slice.calendarFacts]) {
+      expect(citable).toContain(fact.evidenceRefId)
+    }
+    // 触发条目那条不受影响：它的身份承担「读的是这条内容」，不靠 check 引用。
+    expect(slice.triggerFact?.factId).toBe(`triggered-news:${itemId}`)
+  })
+
   it('keeps validation passing on the sliced message: two real readings still satisfy the contract', () => {
     // 切片后模型手上只有十几条读数，校验仍按整份快照判——只要它引的是真读数就通过。
     const snapshot = bigSnapshot()
