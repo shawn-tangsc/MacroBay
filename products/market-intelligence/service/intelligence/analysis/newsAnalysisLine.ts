@@ -27,7 +27,9 @@ import { withNewsIdentityLine } from './analysisNewsIdentityRule'
 export const newsAnalysisLine: AnalysisLine = Object.freeze({
   analysisKind: 'news',
   // C 的提示词与输出契约都换了，版本跟着走；新闻契约的 schemaVersion 从 1 起，与市场的 3 不是一个序列。
-  promptVersion: 'news-analysis-v2',
+  // v3（2026-12-07）：加「合格判据」（五个问题 + 三条一票否决 + 长度 + 说不出来也要说），
+  // 新闻线与热点线共用一份文本；只改提示词，不改校验判据。
+  promptVersion: 'news-analysis-v3',
   skillVersion: 'news-analysis-v1',
   outputSchemaVersion: 1,
 

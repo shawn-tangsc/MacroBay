@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { validateNewsInterpretation } from './newsValidation'
+import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 
 /**
@@ -108,6 +109,43 @@ describe('DSH 任务消息：舆情档用新闻契约', () => {
     // 盘口那两段 sessionPlan 规则也不属于新闻档。
     expect(text).not.toContain('sessionPlan')
     expect(text).not.toContain('定时盘口这一档')
+  })
+})
+
+function fixtureSnapshotForSlice() {
+  return {
+    id: 'mi-es-q', schemaVersion: 1, eventGroupId: 'mi-eg-q', asOf: '2026-12-07T02:38:00.000Z',
+    dataCutoff: '2026-12-07T02:38:00.000Z', snapshotHash: 'h', profileId: 'crypto-market-analysis-v1',
+    facts: [], missingDomains: [], caveats: [], evidenceRefs: [], sourceHealth: [], createdAt: '2026-12-07T02:38:00.000Z',
+    policyVersion: 'p'
+  }
+}
+
+describe('合格判据：两条提示词共用同一份文本（2026-12-07）', () => {
+  it('writes the same five questions into both the product prompt and the monkey task message', () => {
+    const asOf = '2026-12-07T02:38:00.000Z'
+    const itemId = 'item-binance-square-news:396159281387645'
+    const trigger = {
+      factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}`, metric: 'news-sentiment', domain: 'sentiment',
+      subject: 'BTC', subjectLabel: 'Copper Falls', sourceId: 'binance-square-news', value: 'excerpt', observedAt: asOf
+    }
+    const [dshMessage] = buildDshAnalysisTaskMessages({
+      task: { role: 'news-sentiment', asOf, language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story', timeZone: 'Asia/Shanghai' },
+      facts: [trigger],
+      evidenceRefs: [{ evidenceRefId: `news:${itemId}` }]
+    })
+    const dshText = String(dshMessage!.content)
+    const productText = buildNewsAnalysisMessages({ ...fixtureSnapshotForSlice(), facts: [trigger] } as never)
+      .map(message => String(message.content)).join('\n')
+    for (const text of [dshText, productText]) {
+      // 五个问题的骨架、三条一票否决、长度、以及「说不出来也要说」——两处必须都有。
+      expect(text).toContain('30 秒读完')
+      expect(text).toContain('一票否决')
+      expect(text).toContain('150–250 字')
+      expect(text).toContain('说不出来也要说')
+      // 措辞不绑定「新闻」这个词，热点线才能直接复用。
+      expect(text).toContain('这条内容')
+    }
   })
 })
 

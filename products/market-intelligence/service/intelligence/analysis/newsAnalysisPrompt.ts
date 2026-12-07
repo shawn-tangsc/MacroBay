@@ -9,6 +9,7 @@ import { analysisProseDirective } from './analysisOutputLanguage'
 import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
+import { newsQualityCriteria } from './newsQualityCriteria'
 
 /**
  * 新闻线提示词（R39 C）。
@@ -78,7 +79,9 @@ export function buildNewsAnalysisMessages(
     '引用规则：`what.evidenceRef` 必须填用户消息 `news.evidenceRef` 那个句柄（它证明你读的是这条新闻，不是市场综述）；`checks[].evidenceRef` 与 `outlook` 里的 `factRef` 只能填用户消息里的句柄原文（例如 e2、f3），不得改写、拼接或编造。服务端会把句柄还原成内部标识；填其它字符串会被整份拒绝。',
     '数字规则：正文里的每个百分数都必须能在用户消息的事实里找到出处；不要自己算、不要换档、不要四舍五入成快照没有的数；新闻里的金额不许直接当成市场影响，必须先经过一个市场变量（资金流、成交、持仓、费率）并写出那条变量。',
     '越线禁止：不许出现买卖动作、价位、仓位或收益承诺；方向只能取上面五个 key，不写目标价。',
-    '正文不许交代「输入长什么样」：「字段」「段落」「没有读数」「信息增量来自…」这类过程话一律不写；某一块确实没有内容时，写它对读者意味着什么。'
+    '正文不许交代「输入长什么样」：「字段」「段落」「没有读数」「信息增量来自…」这类过程话一律不写；某一块确实没有内容时，写它对读者意味着什么。',
+    '',
+    ...newsQualityCriteria(language)
   ].join('\n')
   const userContent = JSON.stringify({
     news: trigger && triggerFact ? {

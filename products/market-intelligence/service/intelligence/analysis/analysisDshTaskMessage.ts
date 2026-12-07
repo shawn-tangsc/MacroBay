@@ -4,6 +4,7 @@ import { analysisPromptSchemaExample } from './analysisOutputLanguage'
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
 import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
+import { newsQualityCriteria } from './newsQualityCriteria'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 import { newsPromptSchemaExample } from './newsAnalysisPrompt'
 
@@ -156,6 +157,9 @@ function newsTaskMessages(input: Readonly<{
     '',
     '**引用方式**：`what.evidenceRef` 填任务规则里给的新闻证据句柄（它证明你读的是这条新闻）；`checks[].evidenceRef` 与 `outlook.watchFor[].ref` 只填本次证据里的句柄原文（例如 e1、f1），不写长 id、不编编号。',
     '**不许写的东西**：不写「没有读数」「信息增量来自…」这类过程话；不写时段名（亚洲盘 / 欧洲盘）；数字只能引用证据里已有的，不许自己算。',
+    '',
+    // 合格判据与产品侧提示词**同一份文本**（热点线之后也读它）：各写一份必然漂。
+    ...newsQualityCriteria(task.language),
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
     '',
     '## 本次运行的冻结证据',
