@@ -1,6 +1,5 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
-import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 
 import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { readableAnalysisFactValue, readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
@@ -9,6 +8,7 @@ import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective } from './analysisOutputLanguage'
 import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
+import { newsObservedAtText } from './newsTimeText'
 
 /**
  * 新闻线提示词（R39 C）。
@@ -49,9 +49,7 @@ export function buildNewsAnalysisMessages(
   const trigger = snapshot.trigger
   const triggerFact = slice.triggerFact
   const observedAtText = (fact: Pick<AgentFact, 'observedAt'>): string =>
-    fact.observedAt
-      ? formatShellInstant(fact.observedAt, { timeZone: context.timeZone, locale: language, precision: 'minute' })
-      : ''
+    newsObservedAtText(fact, { timeZone: context.timeZone, language })
   const factPayload = (fact: AgentFact) => ({
     factRef: references.factHandleById.get(fact.factId) ?? fact.factId,
     evidenceRef: fact.evidenceRefId ? references.evidenceHandleById.get(fact.evidenceRefId) ?? fact.evidenceRefId : null,

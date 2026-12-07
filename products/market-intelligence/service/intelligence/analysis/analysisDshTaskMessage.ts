@@ -3,6 +3,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 import { analysisPromptSchemaExample } from './analysisOutputLanguage'
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
 import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
+import { newsObservedAtText } from './newsTimeText'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 import { newsPromptSchemaExample } from './newsAnalysisPrompt'
 
@@ -26,6 +27,11 @@ export type DshAnalysisTask = Readonly<{
   asOf: string
   dataCutoff?: string
   language: 'zh-CN' | 'en-US'
+  /**
+   * 读者设置时区：**观测时刻的展示串**按它格式化（与校验同一个函数 `newsObservedAtText`）。
+   * 不给就按 UTC——宁可统一到一个明确的值，也不按运行机器的时区猜。
+   */
+  timeZone?: string
   /** 读者能看到这次为什么跑（定时到点 / 读者点了「立即分析」）。 */
   trigger: string
 }>
@@ -115,6 +121,14 @@ function newsTaskMessages(input: Readonly<{
       ? {}
       : { trigger: { factId: triggerFact.factId, ...(triggerFact.evidenceRefId === undefined ? {} : { evidenceRefId: triggerFact.evidenceRefId }) } })
   })
+  // 校验要求 `statement` 里逐字包含该事实的观测时刻；模型只能照抄我们给的串。
+  // 这里补上格式化后的 `observedAtText`——与 `newsValidation` 读同一个函数（`newsTimeText`），
+  // 不另写一套格式。少了它，模型拿到的是机器时刻，写出来的句子永远对不上校验。
+  const timeZone = task.timeZone ?? 'UTC'
+  const slicedFacts = slice.facts.map(fact => {
+    const text = newsObservedAtText(fact, { timeZone, language: task.language })
+    return text.length === 0 ? fact : { ...fact, observedAtText: text }
+  })
   const keptEvidence = new Set(slice.facts.flatMap(fact => fact.evidenceRefId === undefined ? [] : [fact.evidenceRefId]))
   const evidenceRefs = (input.evidenceRefs as readonly Readonly<{ evidenceRefId?: unknown }>[])
     .filter(ref => keptEvidence.has(String(ref.evidenceRefId)))
@@ -145,7 +159,7 @@ function newsTaskMessages(input: Readonly<{
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
     '',
     '## 本次运行的冻结证据',
-    JSON.stringify({ asOf: task.asOf, facts: slice.facts, evidenceRefs }, null, 0)
+    JSON.stringify({ asOf: task.asOf, facts: slicedFacts, evidenceRefs }, null, 0)
   ]
   // 没有系统消息：人设归 bot 自己的 SKILL.md。
   const content = lines.join('\n')

@@ -256,6 +256,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
           asOf: withChange.asOf,
           ...(withChange.dataCutoff === undefined ? {} : { dataCutoff: withChange.dataCutoff }),
           language: proseLanguage ?? 'zh-CN',
+          // 观测时刻的展示串按读者时区（与校验同一个格式化函数）。
+          timeZone: deps.timeZone(),
           trigger: runRecord.triggerKey
         },
         facts: withChange.facts ?? [],

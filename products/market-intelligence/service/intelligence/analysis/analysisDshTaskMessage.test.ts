@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
+import { validateNewsInterpretation } from './newsValidation'
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 
 /**
@@ -106,6 +108,50 @@ describe('DSH 任务消息：舆情档用新闻契约', () => {
     // 盘口那两段 sessionPlan 规则也不属于新闻档。
     expect(text).not.toContain('sessionPlan')
     expect(text).not.toContain('定时盘口这一档')
+  })
+})
+
+describe('申猴任务消息里的观测时刻：与校验同源（2026-12-07）', () => {
+  it('把格式化后的时刻串交给模型，模型照抄就能过校验', () => {
+    const asOf = '2026-12-07T02:38:00.000Z'
+    const observedAt = '2026-12-07T02:32:00.000Z'
+    const itemId = 'item-binance-square-news:396159281387645'
+    const market = {
+      factId: 'mi-fact-1', evidenceRefId: 'mi-ev-1', metric: 'etf-net-flow-usd', domain: 'capital',
+      subject: 'BTC', value: -2.92, unit: 'percent', observedAt
+    }
+    const market2 = { ...market, factId: 'mi-fact-2', evidenceRefId: 'mi-ev-2', metric: 'funding-rate-percent', observedAt: '2026-12-07T02:30:00.000Z' }
+    const trigger = {
+      factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}`, metric: 'news-sentiment', domain: 'sentiment',
+      subject: 'BTC', subjectLabel: 'Copper Falls', sourceId: 'binance-square-news', value: 'excerpt', observedAt
+    }
+    const [message] = buildDshAnalysisTaskMessages({
+      task: { role: 'news-sentiment', asOf, language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story', timeZone: 'Asia/Shanghai' },
+      facts: [trigger, market, market2],
+      evidenceRefs: [{ evidenceRefId: `news:${itemId}` }, { evidenceRefId: 'mi-ev-1' }, { evidenceRefId: 'mi-ev-2' }]
+    })
+    const content = String(message!.content)
+    // 与界面同一个格式化函数、分钟精度、读者时区。
+    const expected = formatShellInstant(observedAt, { timeZone: 'Asia/Shanghai', locale: 'zh-CN', precision: 'minute' })
+    expect(content).toContain(expected)
+    // 模型照抄这句，校验就必须过得去（证明两侧读的是同一份串）。
+    const result = validateNewsInterpretation(JSON.stringify({
+      what: { evidenceRef: `news:${itemId}`, actor: '据报道，', action: '铜价下跌。', whyRelated: '风险偏好走弱，对 BTC 偏空。', stance: 'bearish' },
+      reading: {
+        checks: [
+          { evidenceRef: 'mi-ev-1', effect: 'supports', statement: `读数 ${expected}。` },
+          { evidenceRef: 'mi-ev-2', effect: 'supports', statement: `费率 ${formatShellInstant(market2.observedAt, { timeZone: 'Asia/Shanghai', locale: 'zh-CN', precision: 'minute' })}。` }
+        ],
+        contradiction: false, verdict: 'supports'
+      },
+      outlook: { direction: 'bearish', mechanism: '短期偏空。', watchFor: [{ refKind: 'fact', ref: 'mi-fact-1' }], invalidation: { refKind: 'fact', factRef: 'mi-fact-1' } },
+      gaps: []
+    }), {
+      facts: [trigger, market, market2].map(fact => ({ ...fact })),
+      evidenceRefs: [{ evidenceRefId: `news:${itemId}` }, { evidenceRefId: 'mi-ev-1' }, { evidenceRefId: 'mi-ev-2' }],
+      trigger: { source: 'intelligence-item', itemId, factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}` }
+    } as never, { timeZone: 'Asia/Shanghai', proseLanguage: 'zh-CN', identityLine: `${expected} 收到 Binance Square news：Copper Falls` })
+    expect(result.ok).toBe(true)
   })
 })
 

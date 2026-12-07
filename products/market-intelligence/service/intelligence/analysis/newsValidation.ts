@@ -1,4 +1,4 @@
-import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
+import { newsObservedAtText } from './newsTimeText'
 
 import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import {
@@ -239,14 +239,9 @@ function validateBody(
   return { ok: true, value: body, paragraphs, redactions: [] }
 }
 
-/** 读者格式的观测时刻：与界面 `useShellTimeFormat` 同一个 `formatShellInstant`（分钟精度）。 */
+/** 读者格式的观测时刻：与提示词/任务消息读同一个函数（`newsTimeText`），不在这里另写一份。 */
 function observedAtText(fact: Pick<AgentFact, 'observedAt'>, context: NewsValidationContext): string {
-  if (!fact.observedAt) return ''
-  return formatShellInstant(fact.observedAt, {
-    timeZone: context.timeZone,
-    locale: context.proseLanguage ?? 'zh-CN',
-    precision: 'minute'
-  })
+  return newsObservedAtText(fact, { timeZone: context.timeZone, language: context.proseLanguage ?? 'zh-CN' })
 }
 
 
