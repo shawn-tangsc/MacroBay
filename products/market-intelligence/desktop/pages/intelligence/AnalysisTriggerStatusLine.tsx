@@ -30,6 +30,9 @@ export type TriggerOriginNames = Readonly<{
   rule: Record<string, string>
   value: Record<string, string>
   ruleUnnamed: string
+  /** 正文开头那句「刚刚触发：…」的两条模板（有读数 / 没读数）。 */
+  triggerSentence?: string
+  triggerSentenceNoReadings?: string
 }>
 
 /**

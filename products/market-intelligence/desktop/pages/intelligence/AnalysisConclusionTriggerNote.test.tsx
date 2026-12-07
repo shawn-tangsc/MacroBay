@@ -78,9 +78,16 @@ describe('读数触发的正文首句', () => {
     expect(body).not.toContain('手动发起')
   })
 
-  it('四段都印出来（结论 / 依据 / 判断 / 操作建议）', () => {
+  it('四段都印出来，且不带标签词（像正常人说话，靠顺序与空行分结构）', () => {
     const body = render(detail({ sessionNarrative: quietNarrative() }, 'manual.refresh'))
-    for (const label of ['结论', '依据', '判断', '操作建议']) expect(body).toContain(label)
+    // 四段各自的文字都在。
+    expect(body).toContain('稳定币总量今天几乎没动，但已连续四天净流出。')
+    expect(body).toContain('1 日净减 8.4 亿美元；连续四个交易日同向。')
+    expect(body).toContain('只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废。')
     expect(body).toContain('先不动，等下一轮读数确认。')
+    // 不许出现「结论：」「论据：」「判断：」「操作建议：」这种标签前缀。
+    for (const label of ['结论', '论据', '判断', '操作建议']) expect(body).not.toContain(`${label}：`)
+    // 段与段之间有空行（不是连排一坨）。
+    expect(body).toContain('\n\n')
   })
 })

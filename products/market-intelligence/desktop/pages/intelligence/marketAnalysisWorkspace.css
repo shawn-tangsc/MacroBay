@@ -345,6 +345,12 @@
    long, and a caption taller than the conclusion would become the thing the reader reads. */
 .mi-analysis-timeline__group { display: block; max-width: 100%; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-analysis-timeline__conclusion-line { width: 100%; min-width: 0; overflow-wrap: anywhere; color: var(--text, #edf3ef); font-size: 13px; line-height: 1.45; }
+/* 正文四段（用户 2026-12-07：像正常人说话）：每段独立成块、段间空一行，**不带标签**。
+   间距走 10px 主档；芯片单独一行、字号降到 meta 档，靠颜色区分而不是靠标签词。 */
+.mi-analysis-timeline__narrative { display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }
+.mi-analysis-timeline__narrative-paragraph { margin: 0; overflow-wrap: anywhere; color: var(--text, #edf3ef); font-size: 13px; line-height: 1.45; }
+.mi-analysis-timeline__narrative-trigger { margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.mi-analysis-timeline__narrative-chip { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
 /* The analysis action is disabled for the whole request/run, so its own glyph carries the
    in-flight state: the reader sees work happening instead of a frozen icon. */
 

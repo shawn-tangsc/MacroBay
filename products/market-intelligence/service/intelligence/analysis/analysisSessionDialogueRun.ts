@@ -258,21 +258,3 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     gaps: [...gaps.entries()].map(([questionId, reason]) => ({ questionId, reason }))
   }
 }
-
-/**
- * 时间窗口的写法：`7 日` / `3 个交易日` / `24 小时` / `4 天` / `15 分钟` / `2 周` / `1 个月`。
- *
- * 这些是**窗口**，不是点位。动作段里出现「等 7 日累计方向」是合法的，出现「跌 2% 再进」不是
- * （用户 2026-12-07 真机：一句话把「7 日」当数字，整段动作被按缺口扔了）。
- */
-const TIME_WINDOW_PATTERN = /[0-9０-９]+(?:\.[0-9]+)?\s*个?\s*(?:交易日|日|天|小时|分钟|周|月|年|h|d)/giu
-
-/** 去掉时间窗口写法后的正文：剩下的数字才是真读数（数值、百分比、点位）。 */
-export function stripTimeWindows(text: string): string {
-  return text.replace(TIME_WINDOW_PATTERN, ' ')
-}
-
-/** 是否含有真正的数值（阿拉伯或全角数字）。 */
-function hasNumericReading(text: string): boolean {
-  return /[0-9０-９]/u.test(text)
-}

@@ -88,7 +88,7 @@ function gapReasonText(reason: string): string {
 export const PROFILE_SECTION_KEYS = Object.freeze(['previous', 'judgement', 'expectation', 'plan'] as const)
 export const PROFILE_SECTION_LABELS: Readonly<Record<(typeof PROFILE_SECTION_KEYS)[number], string>> = Object.freeze({
   previous: '结论',
-  judgement: '依据',
+  judgement: '论据',
   expectation: '判断',
   plan: '操作建议'
 })

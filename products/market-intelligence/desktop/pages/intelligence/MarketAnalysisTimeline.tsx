@@ -31,6 +31,7 @@ import { AnalysisRequestStatusNote } from './AnalysisRequestStatusNote'
 import { AnalysisEntryBadge } from './AnalysisEntryBadge'
 import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import { AnalysisTriggerStatusLine, type MarketAnalysisTriggerStatusText, type TriggerOriginNames } from './AnalysisTriggerStatusLine'
+import { TimelineRowBody } from './TimelineNarrativeBlocks'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 
 export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
@@ -47,6 +48,9 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
    * 可选——部分文案对象没有这一组，缺省时只念原因句。
    */
   triggerOrigin?: TriggerOriginNames
+  /** 芯片那一行：「方向｜置信度：中」（方向与置信度分开给，模板只有一份）。 */
+  narrativeChip: string
+  narrativeChipDirectionOnly: string
   /** 列表区不再有可见标题（用户 2026-11-18）；这个键只留作可访问名以外的历史字段。 */
   timeline: string
   /** 两个页签：成功（有正文的行）与失败（没有正文的行）。 */
@@ -257,13 +261,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const sentimentGroup = spansGroups && entry.groupType === 'sentiment'
   const backgroundNews = sentimentGroup && entry.groupSubject ? entry.groupSubject : null
   const groupCaption = spansGroups && !sentimentGroup ? groupCaptionFor(entry, groupTypes) : null
-  // 一次运行一行：`runKey` 在「正在解析 → 已发布 / 失败」之间不变，所以 React 复用的是同一行，
-  // 不是删一行加一行。老主进程没有 `runKey` 时按 `analysisRunId ?? id` 退（依赖一次运行产一行）。
+  // 一次运行一行：`runKey` 在「解析中 → 已发布 / 失败」之间不变，React 复用同一行；老的没有就退。
   const rowKey = entry.runKey ?? entry.analysisRunId ?? entry.id
-  // `running` / `failed` 没有摘要、没有 `summaryRef`，点开只会是空白：渲染成**不可点**的行，
-  // 不出 chevron、不触发选中。宁可它只是「能看见」，也不要「点得进去却是空」。
-  // 失败行也点得开（用户 2026-11-30）：失败详情有了具名原因、会话与原始输出，
-  // 点进去才算「能问为什么」。`running` 仍然不可点——它还没有任何记录可看。
+  // `running` 没有摘要、点开只会空白，渲染成不可点；`failed` 有了具名原因与原始输出，点得开。
   const selectable = entry.status !== 'running'
   const onActivate = activateOf(entry, { onOpenDailyBriefing, onOpenCalendar, timeZone, onSelect, select: () => void timeline.select(entry) })
   // `failed` 行给一句人话原因；未知码不印码，药丸本身已经说了「解析失败」。
@@ -291,16 +291,16 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
       {backgroundNews ? <small className="mi-analysis-timeline__group-background" data-group-background={backgroundNews}>{text.groupBackground.replace('{title}', backgroundNews)}</small> : null}
       {groupCaption ? <small className="mi-analysis-timeline__group">{groupCaption}</small> : null}
       {failureDetail ? <small className="mi-analysis-timeline__failure">{failureDetail}</small> : null}
-      {/* The tag and the conclusion share one line, so they live in one flex item: a row is a
-          column flex container, and siblings there would stack whatever their display is. */}
-      {/* 方向词与结论同一行（用户 2026-11-30）：牌子 inline 在句首，正文围着它排，
-          省掉方向牌独占的一行。 */}
-      {direction || entry.safeExcerpt ? <span className="mi-analysis-timeline__headline">
-        {direction ? <span className="mi-analysis-timeline__direction" data-direction={direction}>
-          {localizedDirectionTerm(direction, language)}
-        </span> : null}
-        {entry.safeExcerpt ? <span className="mi-analysis-timeline__conclusion-line">{rowExcerpt ?? toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}</span> : null}
-      </span> : null}
+      {/* 四段各自成块（旧记录一行）；判据见 TimelineRowBody。 */}
+      <TimelineRowBody
+        entry={entry}
+        directionText={direction === undefined ? undefined : localizedDirectionTerm(direction, language)}
+        rowExcerpt={rowExcerpt}
+        excerptFallback={entry.safeExcerpt === null ? undefined : toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}
+        triggerOrigin={text.triggerOrigin}
+        language={language}
+        chipTemplates={{ withConfidence: text.narrativeChip, directionOnly: text.narrativeChipDirectionOnly }}
+      />
       {entry.triggerStatus ? <AnalysisTriggerStatusLine
         status={entry.triggerStatus}
         text={text.triggerStatus}

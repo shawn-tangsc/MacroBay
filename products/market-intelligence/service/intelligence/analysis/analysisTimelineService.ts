@@ -63,6 +63,15 @@ export type RendererTimelineStatus = TimelineEntry['status'] | 'running' | 'fail
 export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'eventGroupId' | 'analysisRunId' | 'kind' | 'status' | 'occurredAt' | 'summaryRef' | 'safeTitle' | 'safeExcerpt' | 'direction' | 'version'>, 'status'> & {
   status: RendererTimelineStatus
   /**
+   * 正文四段（结论 / 论据 / 判断 / 操作建议），**每段一段自然话、不带标签**（用户 2026-12-07：
+   * 「就像正常人在给我说话」）。空段不进来；行里按段渲染成独立块、段间空行。
+   *
+   * 只有一句 `safeExcerpt` 的时候读者只看到结论首句——四段都在库里，界面却没印出来。
+   */
+  narrativeSections?: readonly string[]
+  /** 芯片的置信度（方向在 `direction` 上）：短版四段之外单独一行，不与正文同段。 */
+  narrativeConfidence?: '高' | '中' | '低'
+  /**
    * 同一次运行稳定不变的键：`running` → `published` / `failed` 之间不变，界面靠它就地把那
    * 一行换状态、行数不变（`id` 会从 `run:<runId>` 变成真实时间轴行 id）。没有运行的旧行用
    * `entry:<id>`。
@@ -90,6 +99,7 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
   groupSubject: string | null
 }>
 import type { RendererBriefingEntry } from './analysisTimelineBriefing'
+import { narrativeSectionsOf } from './analysisTimelineNarrativeSections'
 export type { RendererBriefingEntry }
 
 /** 时间轴一页：分析行照旧在 `items`，日报行单独一栏（两栏由界面按时间合并，渲染侧不必反向窄化）。 */
@@ -337,6 +347,8 @@ function readSummary(deps: { repository: Repository }, entry: TimelineEntry): An
 }
 
 /**
+
+/**
  * The decision that explains this entry's own run; a missing ledger or an unreadable run reads as
  * "nothing to say". Attributing the group's newest decision to every row is what made a reader's
  * 重新分析 row carry the staleness floor's wording.
@@ -402,6 +414,8 @@ function toTimelineEntry(entry: TimelineEntry, summary?: AnalysisSummary, trigge
     // 拼进行里会读成「过去 8 小时 这一拍动的是…」——小标题被当成了正文开头。
     // 四段本身仍按原样存在 `sessionNarrative` 里，详情读它。
     safeExcerpt: summary?.conclusion?.summary ?? summary?.eventAssessment ?? safe.safeExcerpt,
+    // 四段自然话：与详情同一份 `sessionNarrative`，这里只挑非空段，顺序就是读者读的顺序。
+    ...narrativeSectionsOf(summary),
     direction: (summary?.conclusion?.direction as TimelineEntry['direction']) ?? safe.direction ?? null,
     triggerStatus,
     // 徽记来源：有记录值一律以记录为准；只有**列落地之前**写下的行（null/缺席）才从

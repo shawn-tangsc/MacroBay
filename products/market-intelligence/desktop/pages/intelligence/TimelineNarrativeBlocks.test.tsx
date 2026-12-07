@@ -1,0 +1,94 @@
+// @vitest-environment happy-dom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
+import { TimelineRowBody } from './TimelineNarrativeBlocks'
+
+/**
+ * 时间轴那一条的正文（用户 2026-12-07 发火两次之后定的）：
+ *
+ * 1. **四段各自成块**（结论 / 论据 / 判断 / 操作建议），段间空行——不是一句话、也不是连排一坨；
+ * 2. **正文不带标签词**（不写「结论：」「论据：」），结构靠顺序与空行；
+ * 3. 读数触发时最前面一句「刚刚触发」（手动没有）；芯片**单独一行**。
+ *
+ * 判据按段落开头断，不对全文禁词：正文里正常提到「判断」不算违规。
+ */
+const entry = (overrides: Partial<MarketAnalysisTimelineEntry> = {}): MarketAnalysisTimelineEntry => ({
+  id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published',
+  occurredAt: '2026-12-07T07:34:00.000Z', summaryRef: 'mi-as-1', safeTitle: '', safeExcerpt: '稳定币总量在动。',
+  version: 1, runKey: 'run:mi-ar-1', failureCode: null, triggerStatus: null, direction: 'range',
+  ...overrides
+} as unknown as MarketAnalysisTimelineEntry)
+
+const sections = [
+  '稳定币总量在动：总供给 2781.38 亿美元，最近一个完整日净减 7.75 亿美元。',
+  '三个窗口都净减：1 日 −7.75 亿、7 日 −26.12 亿、30 日 −129.41 亿。ETF 双币也在流出。',
+  '这是存量在撑上涨，不是新资金推动；7 日累计转正则此判断作废。',
+  '先不动，等下一轮 7 日累计方向出来再决定。'
+]
+
+const chipTemplates = { withConfidence: '{direction}｜置信度：{confidence}', directionOnly: '{direction}' }
+
+let host: HTMLDivElement
+let root: Root
+beforeEach(() => {
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+afterEach(() => {
+  act(() => root.unmount())
+  host.remove()
+})
+
+const render = (value: MarketAnalysisTimelineEntry, triggerOrigin?: Parameters<typeof TimelineRowBody>[0]['triggerOrigin']): HTMLElement => {
+  act(() => root.render(<TimelineRowBody
+    entry={value}
+    directionText="震荡"
+    rowExcerpt={value.safeExcerpt ?? undefined}
+    excerptFallback={value.safeExcerpt ?? undefined}
+    triggerOrigin={triggerOrigin}
+    language="zh-CN"
+    chipTemplates={chipTemplates}
+  />))
+  return host
+}
+
+describe('时间轴正文：四段', () => {
+  it('每段各占一个块，段间可分辨；正文不带标签词', () => {
+    const blocks = render(entry({ narrativeSections: sections, narrativeConfidence: '中' })).querySelectorAll('[data-narrative-paragraph]')
+    // 四段 + 芯片那一行。
+    expect(blocks).toHaveLength(5)
+    sections.forEach((section, index) => expect(blocks[index]?.textContent).toBe(section))
+    expect(blocks[4]?.textContent).toBe('震荡｜置信度：中')
+    // 标签词一个都不许出现在段首。
+    for (const block of Array.from(blocks)) {
+      for (const label of ['结论：', '论据：', '判断：', '操作建议：']) expect(block.textContent ?? '').not.toContain(label)
+    }
+  })
+
+  it('读数触发：最前面多一句「刚刚触发」，含规则名与数据日', () => {
+    const host1 = render(
+      entry({
+        narrativeSections: sections,
+        triggerStatus: {
+          triggerKey: 'signal.etf-flows.etf-flow-anomaly', reasonCode: 'signal-medium-triggered',
+          decidedAt: '2026-12-07T07:34:00.000Z',
+          signalBasis: { ruleId: 'etf-flow-anomaly', dataDay: '2026-12-04', readings: [{ key: 'netFlowUsd', value: -480_000_000 }] }
+        }
+      }),
+      { rule: { 'etf-flow-anomaly': 'ETF 净流异常' }, value: { netFlowUsd: '净流出' }, ruleUnnamed: '规则未记录', triggerSentence: '刚刚触发：{rule}在 {day} 那天命中{readings}。', triggerSentenceNoReadings: '刚刚触发：{rule}在 {day} 那天命中。' }
+    )
+    const trigger = host1.querySelector('[data-narrative-paragraph="trigger"]')
+    expect(trigger?.textContent).toContain('ETF 净流异常')
+    expect(trigger?.textContent).toContain('2026-12-04')
+  })
+
+  it('手动触发：没有触发句，第一段就是结论', () => {
+    const host1 = render(entry({ narrativeSections: sections }))
+    expect(host1.querySelector('[data-narrative-paragraph="trigger"]')).toBeNull()
+    expect(host1.querySelector('[data-narrative-paragraph="0"]')?.textContent).toBe(sections[0])
+  })
+})

@@ -63,6 +63,13 @@ export type MarketAnalysisTimelineEntry = Readonly<{
   summaryRef: string | null
   safeTitle: string
   safeExcerpt: string | null
+  /**
+   * 正文四段（结论 / 论据 / 判断 / 操作建议），**每段一段自然话、不带标签**。
+   * 缺省＝旧记录只有一句摘要，行里照旧印那一句。
+   */
+  narrativeSections?: readonly string[]
+  /** 芯片的置信度（方向在 `direction` 上）。 */
+  narrativeConfidence?: '高' | '中' | '低'
   /** Language-neutral direction key published with the entry, when the summary has one. */
   direction?: AnalysisConclusionDirection | null
   version: number

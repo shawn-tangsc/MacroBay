@@ -119,7 +119,7 @@ describe('资金面平静日短版', () => {
 
     const body = sessionNarrativeBodyOf(record.value as unknown as Parameters<typeof sessionNarrativeBodyOf>[0]) ?? ''
     expect(body.startsWith('结论\n')).toBe(true)
-    expect(body).toContain('依据')
+    expect(body).toContain('论据')
     expect(body).toContain('判断')
     expect(body).toContain('操作建议')
     // 四段结构：结论 → 论证 → 预期判断（观察点并入第三段）。
@@ -136,16 +136,24 @@ describe('资金面平静日短版', () => {
     expect(body).not.toMatch(/[0-9]+(\.[0-9]+)?%/u)
   })
 
-  it('操作建议里出现数字：那一段按缺口处理，不留数字', async () => {
-    const calls: string[] = []
-    // 动作句里写「跌 2% 再进」——动作段不许带数字/点位（与完整版同一条规矩）。
-    const withNumber = asker(calls, { action: '跌 2% 再进，先减半。' })
-    const result = await run(QUIET_FACTS, withNumber)
+  it('时间窗口词不算数字：动作段写「7 日累计」照发', async () => {
+    // 用户 2026-12-07 真机：模型写「等下一轮稳定币 7 日累计的方向」，被当成数字整段扔了。
+    // 窗口词（7 日 / 24 小时）不是点位，这一段必须留下。
+    const result = await run(QUIET_FACTS, asker([], { action: '先不动，等下一轮稳定币 7 日累计的方向、以及 24 小时读数确认。' }))
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    const record = dialogueRecordOf({ dialogue: result, profile: sessionProfileOf(result.profileId) })
+    expect(record.value.sessionNarrative.plan).toContain('7 日累计')
+    expect(record.value.conclusion.dataGaps.join('')).not.toContain('动作那一段出现了数字')
+  })
+
+  it('真正的数值仍然拦：动作段写「−0.5%」按缺口处理', async () => {
+    const result = await run(QUIET_FACTS, asker([], { action: '跌 −0.5% 再进，先减半。' }))
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: sessionProfileOf(result.profileId) })
     // 这一段写成缺口句（读者看得到「为什么没有动作」），而不是把数字端上去。
-    expect(record.value.sessionNarrative.plan).not.toContain('2%')
+    expect(record.value.sessionNarrative.plan).not.toContain('0.5')
     expect(record.value.conclusion.dataGaps.join('')).toContain('动作那一段出现了数字')
   })
 

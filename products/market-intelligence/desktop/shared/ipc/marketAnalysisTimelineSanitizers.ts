@@ -13,6 +13,7 @@ import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import { readSessionExtras } from './marketAnalysisSessionNarrativeRead'
 import { sanitizeSignalBasis } from './marketAnalysisSignalBasisSanitizer'
+import { sanitizeConfidence, sanitizeNarrativeSections } from './marketAnalysisNarrativeSanitizers'
 import { marketAnalysisConclusionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
 import {
@@ -105,9 +106,7 @@ function sanitizeTriggerStatus(value: unknown): MarketAnalysisTriggerStatus | nu
 }
 
 function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined {
-  // 行的键表只有一份（`marketAnalysisTimelineEntryFields`），与服务侧的行投影配对；谁也不再抄第二份。
-  // `triggerStatus` / `direction` / `runKey` / `failureCode` / `moduleId` / `triggerKey` 都是可选的：
-  // 旧主进程不带它们时只影响那一行，不许把整页判成不可读。
+  // 行的键表只有一份（与服务侧行投影配对）；`triggerStatus` 等都是可选的：旧主进程不带只影响那一行。
   if (!isExactRecordWithOptionals(value, marketAnalysisTimelineEntryFields.required, marketAnalysisTimelineEntryFields.optional) ||
     !isText(value.id) || !isText(value.eventGroupId) || (value.analysisRunId !== null && !isText(value.analysisRunId)) ||
     !['event', 'analysis', 'review', 'prediction-update', 'system'].includes(value.kind as string) ||
@@ -115,12 +114,13 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     (value.summaryRef !== null && !isText(value.summaryRef)) || !titleIsReadable(value.status as string, value.safeTitle) ||
     (value.safeExcerpt !== null && !isText(value.safeExcerpt)) || typeof value.version !== 'number' || !Number.isSafeInteger(value.version) || value.version < 1) return undefined
   const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown; authorRoleKey?: unknown }
-  // 三态键单独拆出来：脏值当「没带」（不连累整页），`null` 必须原样留住——它不是缺席。
-  const { moduleId: rawModuleId, triggerKey: rawTriggerKey, ...base } = value as Record<string, unknown>
+  const { moduleId: rawModuleId, triggerKey: rawTriggerKey, ...base } = value as Record<string, unknown> // 三态键单独拆：`null` 要原样留住
   const moduleId = rawModuleId === null ? null : isText(rawModuleId) ? rawModuleId as MarketAnalysisTimelineEntry['moduleId'] : undefined
   const triggerKey = isText(rawTriggerKey) ? rawTriggerKey : undefined
   return {
     ...(base as MarketAnalysisTimelineEntry),
+    ...(sanitizeNarrativeSections((value as { narrativeSections?: unknown }).narrativeSections)),
+    ...(sanitizeConfidence((value as { narrativeConfidence?: unknown }).narrativeConfidence)), // 空/脏值当没带
     direction: sanitizeDirectionKey((value as { direction?: unknown }).direction) ?? null,
     triggerStatus: sanitizeTriggerStatus((value as { triggerStatus?: unknown }).triggerStatus),
     // Both are optional against an older main process, and a non-text value is dropped rather than
