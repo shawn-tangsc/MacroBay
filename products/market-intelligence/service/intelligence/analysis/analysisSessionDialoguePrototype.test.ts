@@ -37,12 +37,16 @@ describe('四问一答的原型件', () => {
   it('asks one thing per turn, carries the earlier answers, and never JSON', () => {
     const [previous] = buildSessionOpenQuestionMessage({ question: sessionOpenQuestions[0]!, language: 'zh-CN' })
     expect(previous!.content).toContain('过去 8 小时')
-    expect(previous!.content).toContain('不要 JSON')
+    // 题面里不再出现工程指令（「不要 JSON」「沿用，不要重复写」这些读者会读到）：
+    // 现在只写「用连贯的 2–4 句话说清」。
+    expect(previous!.content).toContain('用连贯的 2–4 句话说清')
+    expect(previous!.content).not.toContain('不要 JSON')
     const [third] = buildSessionOpenQuestionMessage({
       question: sessionOpenQuestions[2]!, language: 'zh-CN',
       previousAnswers: [{ id: 'previous', text: '15 分钟从 -0.16% 转到 +0.31%。' }]
     })
     expect(third!.content).toContain('前面几问的答案')
+    expect(third!.content).not.toContain('沿用，不要重复写')
     expect(third!.content).toContain('-0.16%')
     expect(third!.content).not.toContain('15 分钟从 -0.16% 转到 +0.31% 的 JSON 结构')
   })

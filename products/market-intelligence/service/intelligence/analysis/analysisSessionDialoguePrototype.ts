@@ -360,21 +360,21 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
     ? input.priorFacts.map(fact => `- ${fact}`).join('\n')
     : (input.previousAnswers ?? []).map(answer => `- ${answer.id}: ${answer.text}`).join('\n')
   const priorHeading = input.priorFacts !== undefined && input.priorFacts.length > 0
-    ? '## 前面几问已经确认的读数（沿用，不要重复写）'
-    : '## 前面几问的答案（沿用，不要重复写）'
+    ? '## 前面几问已经确认的读数'
+    : '## 前面几问的答案'
   const shape = answerShapeOf(input.question.id)
   const contract = shape === 'chip-line'
     ? '**只回一行**：`方向：偏多/偏空/震荡`，不要别的字。'
     : shape === 'prose-plus-two-lines'
       ? '**先用一句话说怎么打**，然后另起两行固定写「建议：…」与「避免：…」各一句；这两行只写动作，不许出现数字、百分比或价位；不要 JSON。'
-      : `**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（${(input.windowWords ?? ['8 小时', '24 小时']).join(' / ')}），不要给时段安名字。` +
+      : `**用连贯的 2–4 句话说清**；数字给具体值；引用只用时间窗口（${(input.windowWords ?? ['8 小时', '24 小时']).join(' / ')}），不要给时段安名字。` +
         // 用户 2026-12-07：段里不许出现「依据：」「结论：」这类标签——那是分模块，不是人说话。
         // 只写规则，不做句式正则（AGENTS：验证事实与结构，不验证措辞）。
         `\n\n**每一段都直接以完整句子开头**：第一个词不许是「依据」「结论」「判断」「论据」这类名词标签，` +
         `要写成自然接续（「仍按出清判断——指数 6 分…」「因为 ETF 五日流出…」），不要写成「依据是：…」「结论：…」。`
   const lines = [
     ...(prior === '' ? [] : [priorHeading, prior, '']),
-    `## 这次：${ask}`,
+    `## ${ask}`,
     '',
     contract
   ]
