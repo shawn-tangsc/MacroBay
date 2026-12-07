@@ -33,6 +33,7 @@ import {
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { Drawer } from '@platform/ui/components/drawer'
+import { MacroDrawerActions } from './MacroDrawerActions'
 import { createPortal } from 'react-dom'
 import { holidayMarkersCopy, macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { holidayDayStatusCopy } from './holidayDayStatusCopy'
@@ -325,7 +326,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
     /* 内层（事件详情）打开时会通过 antd 的 context 推开外层抽屉 180px；这一格是**外层自己的**
        推开距离，设成 0 它才不会往左挪——加在详情上是没用的（那只控制详情的子抽屉）。 */
     push={false}
-    titleKey="mk.title"
+    titleKey="mk.title" actions={<MacroDrawerActions locale={locale} />}
     resolveText={(key: string) => drawerKeys[key] ?? ''}
     footer={<><span>{text.dataBy}</span> <a className="mk-foot-a" href="https://narwhalapi.com" target="_blank" rel="noreferrer">Narwhal API</a></>}
     onClose={closeDrawer}

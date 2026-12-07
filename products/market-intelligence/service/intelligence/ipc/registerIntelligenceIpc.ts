@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { JobRuntime } from '@platform/jobs'
 
 import type { IntelligenceModule } from '../intelligenceModule'
+import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 import { app } from 'electron'
 
@@ -203,6 +204,14 @@ export function registerIntelligenceIpc(
     }
     return intelligenceModule.marketAnalysisRuntime.sendConclusion({ analysisRunId })
   })
+
+  // 宏观抽屉右上角两个动作（Chief 2026-12-07）：解读不要求组 id，推送按 runId 走上面那条发送路。
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.startManualMacroRead, async () =>
+    intelligenceModule.manualMacroReads.start())
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getManualMacroState, async () =>
+    intelligenceModule.manualMacroReads.state())
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.pushManualMacroConclusion, async () =>
+    intelligenceModule.manualMacroReads.push())
 
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getMonitoringScope, async () =>
     getIntelligenceService(intelligenceModule).getMonitoringScope()

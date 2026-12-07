@@ -43,6 +43,8 @@ import type { BriefingPeriodsEditor } from './daily-briefing/dailyBriefingPeriod
 import { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSessionLinks'
 import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRunnerWiring'
 import { DSH_AUTHOR_ZODIAC_KEYS, registerDshAnalysisAuthorForRole } from './analysis/analysisDshAuthors'
+import { createManualMacroReadsFor, type ManualMacroReads } from './jobs/manualMacroRead'
+import { randomUUID } from 'node:crypto'
 import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
 import { createDailyBriefBackfillExecutor } from './public-query/dailyBriefBackfill'
@@ -164,6 +166,8 @@ export type IntelligenceModule = {
     requestJsonBody: typeof requestZeroXRouterCalendarJsonBody
   }
   marketAnalysisRuntime: MarketAnalysisRuntime
+  /** 宏观抽屉两个动作的服务层（常驻组、输入前置、按 runId 推送）。 */
+  manualMacroReads: ManualMacroReads
   /** The credentialed macro-market series (synthetic dollar, gold, offshore yuan, stablecoin peg). */
   /**
    * 带凭据的取文通道（key 由模块内部的 profile/credential 存储解析，**永远不出模块**）。
@@ -303,6 +307,9 @@ export function getIntelligenceModule(
     })
     /* 名字在这里解构出来：表面与启动链引用一个字没改。 */
     const { archiveService, replayService, publicQueryService, marketAnalysisRuntime, sourcesService, modelNetworkReadiness } = runtimes
+    const manualMacroReads = createManualMacroReadsFor({ runtime: marketAnalysisRuntime, now: () => new Date().toISOString(), idFactory: () => randomUUID(),
+      queryMacroRatesSnapshot: () => publicQueryService.queryMacroRatesSnapshot(),
+      queryPolicyPath: (asOf: string) => publicQueryService.queryPolicyPath({ asOf }) })
     const startup = createIntelligenceStartup({
       jobRuntime,
       dataDir,
@@ -581,6 +588,7 @@ export function getIntelligenceModule(
         requestJsonBody: requestZeroXRouterCalendarJsonBody
       },
       marketAnalysisRuntime,
+      manualMacroReads,
       fetchText,
     macroMarket,
       // One reader for the source's own switch and credential, built from the same profile and

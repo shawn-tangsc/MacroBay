@@ -613,3 +613,23 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
 }
 /* 图例样块：14×14 的左边竖边（与格子里画的是同一条线）。 */
 .mk-mcell__structure { width: 2px; height: 14px; border-radius: 1px; background: var(--text-secondary); flex: none; }
+
+/* 抽屉右上角两个动作（用户 2026-12-07；落点按 Chief 2026-12-07 更正放 Drawer 的 actions）。
+   形态照界面设计签字：图标 + 文字，高 34、圆角 8、内距 0 12、字号走 --font-body（12）/600、
+   图标 14、图标与字间距 6；推送用强调色描边，解读中性描边，两颗都不做填充主按钮。 */
+.mk-act { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.mk-act__row { display: flex; align-items: center; gap: 10px; }
+.mk-act__btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px;
+  font-size: var(--font-body); line-height: var(--line-body); font-weight: 600; background: transparent; cursor: pointer; }
+.mk-act__btn--ask { border: 1px solid var(--mi-dashboard-line); color: var(--ink-2); }
+.mk-act__btn--push { border: 1px solid color-mix(in srgb, var(--mi-dashboard-lime) 42%, transparent); color: var(--mi-dashboard-lime); }
+.mk-act__btn:disabled { cursor: default; opacity: 0.55; }
+.mk-act__note { margin: 0; font-size: var(--font-meta); line-height: var(--line-meta); color: var(--muted); text-align: right; }
+.mk-act__note--error { color: var(--mi-dashboard-negative); display: inline-flex; align-items: baseline; gap: 8px; }
+.mk-act__retry { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+/* 窄档不换形态：620 以下文字按钮换行左对齐，仍显示文字——不收成图标、不进溢出菜单。 */
+@container mk-drawer (max-width: 620px) {
+  .mk-act, .mk-act__row { align-items: flex-start; justify-content: flex-start; }
+  .mk-act__row { flex-wrap: wrap; }
+  .mk-act__note { text-align: left; }
+}

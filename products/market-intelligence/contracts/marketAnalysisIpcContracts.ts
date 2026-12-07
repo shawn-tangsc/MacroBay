@@ -22,7 +22,13 @@ export const MARKET_ANALYSIS_IPC_METHODS = Object.freeze({
   calendarEventContext: 'marketAnalysis.calendarEventContext',
   /** Whether the capability is on, and which model it may call. */
   getSettings: 'marketAnalysis.getSettings',
-  saveSettings: 'marketAnalysis.saveSettings'
+  saveSettings: 'marketAnalysis.saveSettings',
+  /** 宏观抽屉右上角「叫辰龙解读」（Chief 2026-12-07）：不要求 eventGroupId，模块固定在服务侧。 */
+  startManualMacroRead: 'marketAnalysis.startManualMacroRead',
+  /** 这个抽屉的两个动作现在能做什么：忙碌与否、有没有可推送的那一条。只读。 */
+  getManualMacroState: 'marketAnalysis.getManualMacroState',
+  /** 把最近一条宏观手动结论推到已启用通道；没有就用具名原因拒。 */
+  pushManualMacroConclusion: 'marketAnalysis.pushManualMacroConclusion'
 } as const)
 
 export type MarketAnalysisIpcMethod = (typeof MARKET_ANALYSIS_IPC_METHODS)[keyof typeof MARKET_ANALYSIS_IPC_METHODS]
