@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { createStructuredModelInvocationService, stripChatTemplateTokens } from '@platform/ai/invocation/structuredModelInvocation'
+import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
+
 import {
   FIELD_TOKEN_BUDGET,
   estimatedTokens,
@@ -22,6 +25,18 @@ function mockCall(answers: Record<string, string[]>) {
     return { ok: true as const, text, durationMs: 10 + attempt }
   }) as unknown as FieldCall
   return { call, messages }
+}
+
+
+function readyProviderState() {
+  const state = createDefaultProviderState()
+  const provider = state.providers[0]
+  if (!provider) throw new Error('Missing default provider')
+  provider.enabled = true
+  provider.apiKey = 'test-key'
+  provider.baseUrl = 'https://example.com/v1'
+  provider.defaultChatModelId = provider.models.find((model) => model.capabilities.chat)?.id
+  return state
 }
 
 const base = { title: TITLE, body: BODY, sourceName: 'binance-square-news' }
@@ -147,5 +162,50 @@ describe('三问字段流', () => {
     expect(parseDirectionAnswer('neutral | BTC | other')?.polarity).toBe('neutral')
     expect(parseTitleAnswer('“译文”')).toBe('译文')
     expect(parseTitleAnswer('   ')).toBeUndefined()
+  })
+
+  it('模板结束符剥掉之后：事件类不再被降级成 other，译文也不带脏尾巴', async () => {
+    // 本机千问每条回复都带 `<|im_end|>`（2026-12-08 实测，stop 参数去不掉），剥除在平台纯文本通道。
+    // 这里**走真实的 invokeText**，而不是自己先剥一遍：把平台那处剥除删掉，这条就红。
+    const replies: Record<string, string> = {
+      direction: 'bearish | BTC | delisting<|im_end|>',
+      strength: '4<|im_end|>',
+      title: '币安将下架某永续合约<|im_end|>'
+    }
+    const service = createStructuredModelInvocationService({
+      getProviderState: async () => readyProviderState(),
+      fetch: (async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body)) as { messages: { content: string }[] }
+        const asked = body.messages.map((message) => message.content).join('\n')
+        const key = asked.includes('eventKind') ? 'direction' : asked.includes('integer from 1 to 5') ? 'strength' : 'title'
+        return new Response(JSON.stringify({ choices: [{ message: { content: replies[key] } }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        })
+      }) as unknown as typeof fetch
+    })
+
+    const call = (async (field: string, messages: readonly FieldQuestionMessage[]) => {
+      const result = await service.invokeText({ taskId: `p-${field}`, messages: [...messages] })
+      // 成功族是两个分支的联合（纯文本与结构化共用返回类型），取文本要按属性判。
+      if (!result.ok) return { ok: false as const, errorCode: result.errorCode, durationMs: 1 }
+      if (!('text' in result)) return { ok: false as const, errorCode: 'invalid-json', durationMs: 1 }
+      return { ok: true as const, text: result.text, durationMs: 1 }
+    }) as unknown as FieldCall
+
+    const result = await scoreWithFieldQuestions({ ...base, call })
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    // 剥除前 `"delisting<|im_end|>"` 比不中闭集，会被静默降级成 other。
+    expect(result.eventKind).toBe('delisting')
+    expect(result.polarity).toBe('bearish')
+    expect(result.strength).toBe(4)
+    expect(result.titleZh).toBe('币安将下架某永续合约')
+  })
+
+  it('不剥除时事件类会退化成 other —— 这条钉住上面那条用例真的在测剥除', () => {
+    expect(parseDirectionAnswer('bearish | BTC | delisting<|im_end|>')?.eventKind).toBe('other')
+    expect(parseDirectionAnswer(stripChatTemplateTokens('bearish | BTC | delisting<|im_end|>'))?.eventKind).toBe('delisting')
   })
 })

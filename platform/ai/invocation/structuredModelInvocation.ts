@@ -304,7 +304,7 @@ export function createStructuredModelInvocationService(deps: {
           }
           return {
             ok: true,
-            text: completion.content,
+            text: stripChatTemplateTokens(completion.content),
             providerId: resolved.model.providerId,
             modelId: resolved.model.modelId,
             trace: createTrace(request.taskId, startedAt, resolved.model.providerId, resolved.model.modelId)
@@ -325,6 +325,19 @@ export function createStructuredModelInvocationService(deps: {
       }
     }
   }
+}
+
+/**
+ * 剥掉 ChatML 家族的模板 token（`<|im_end|>`、`<|eot_id|>`、`<|endoftext|>`…），再 `trim()`。
+ *
+ * 2026-12-08 本机千问实测：每条回复末尾都带 `<|im_end|>`，`finish_reason` 是 `stop`，加 `stop`
+ * 参数也去不掉——只能调用侧剥。留在文本里会静默改坏下游判据：闭集字段（事件类）比不中就被降级成
+ * `other`，译文则把 token 一起存进库。
+ *
+ * 只认 `<|…|>` 这一种形状。**不许**把普通文本里的 `|` 当分隔符剥掉——`a | b` 是下游自己的语法。
+ */
+export function stripChatTemplateTokens(text: string): string {
+  return text.replace(/<\|[^<>|]*\|>/g, '').trim()
 }
 
 function failure(

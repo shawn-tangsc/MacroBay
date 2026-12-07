@@ -4,7 +4,7 @@ import type { ProviderState } from '../providers/modelProviderTypes'
 import { createDefaultProviderState } from '../providers/providerStore'
 
 import { resolveChatModel, resolveSafeModelLabelsFromState } from './resolveChatModel'
-import { createStructuredModelInvocationService } from './structuredModelInvocation'
+import { createStructuredModelInvocationService, stripChatTemplateTokens } from './structuredModelInvocation'
 
 function createReadyProviderState(): ProviderState {
   const state = createDefaultProviderState()
@@ -201,6 +201,37 @@ describe('createStructuredModelInvocationService', () => {
     })
 
     expect(result).toMatchObject({ ok: true, text: 'bearish' })
+  })
+
+  it('strips a trailing chat-template token from the plain-text channel', async () => {
+    // 2026-12-08 本机千问每条回复都带 `<|im_end|>`，stop 参数去不掉（实测）。留在文本里，
+    // 下游闭集字段就比不中、被降级成 other。
+    const service = createStructuredModelInvocationService({
+      getProviderState: async () => createReadyProviderState(),
+      fetch: vi.fn(async () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: 'delisting<|im_end|>' } }] }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      )
+    })
+
+    const result = await service.invokeText({
+      taskId: 'task-text-token',
+      messages: [{ role: 'user', content: 'event kind?' }]
+    })
+
+    expect(result).toMatchObject({ ok: true, text: 'delisting' })
+  })
+
+  it('strips any ChatML-family token, not only im_end, and keeps a plain pipe intact', () => {
+    expect(stripChatTemplateTokens('delisting<|im_end|>')).toBe('delisting')
+    expect(stripChatTemplateTokens('中性<|eot_id|>')).toBe('中性')
+    expect(stripChatTemplateTokens('<|endoftext|>bullish')).toBe('bullish')
+    expect(stripChatTemplateTokens('  <|im_end|>  ')).toBe('')
+    // `a | b` 是下游自己的语法，不是模板 token，一个字符都不许动。
+    expect(stripChatTemplateTokens('bearish | BTC,ETF | delisting')).toBe('bearish | BTC,ETF | delisting')
+    expect(stripChatTemplateTokens('a | b')).toBe('a | b')
   })
 
   it('parses a JSON answer wrapped in a fence with surrounding explanation', async () => {
