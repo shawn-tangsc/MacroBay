@@ -516,10 +516,11 @@ describe('market analysis data-access matrix', () => {
       }))
     expect(partial.state).toBe('available')
     if (partial.state === 'available') {
-      const legs = partial.caveats.find(caveat => caveat.startsWith('cross-asset-legs-missing:'))
-      // 码后面跟读者可读名（不印 metric id）。
-      expect(legs).toBeDefined()
-      expect(legs).toMatch(/纳指|BTC|ETH|美元|黄金/u)
+      // 码是**裸码**：`caveats` 没有参数位，带后缀会原样上屏。哪几条腿由正文按结构化 missing 点名。
+      expect(partial.caveats).toContain('cross-asset-legs-missing')
+      expect(partial.caveats.some(caveat => caveat.startsWith('cross-asset-legs-missing:'))).toBe(false)
+      // 部分缺时域仍算「读到了」。
+      expect(partial.missingDomains).not.toContain('cross-asset')
     }
 
     // 未接线：即使读不到，也不许写任何跨资产 caveat。
@@ -531,6 +532,9 @@ describe('market analysis data-access matrix', () => {
     expect(notWired.state).toBe('available')
     if (notWired.state === 'available') {
       expect(notWired.caveats.filter(caveat => caveat.startsWith('cross-asset-'))).toEqual([])
+      // 只断「没 caveat」会漏掉「也没进 missingDomains」——未接线必须让域进 missingDomains，
+      // 否则「不写 caveat」就变成了「画成健康」（架构师 2026-12-07 要求的两条用例之一）。
+      expect(notWired.missingDomains).toContain('cross-asset')
     }
   })
 

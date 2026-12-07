@@ -6,7 +6,8 @@ import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalys
  *
  * 四态分开，两种码，未接线**不写 caveat**：
  * - 读到 → 不写；
- * - 部分腿缺 → `cross-asset-legs-missing:纳指、美元`（读者可读名，不印 metric id）；
+ * - 部分腿缺 → `cross-asset-legs-missing`（**裸码**：`caveats` 是裸字符串数组、没有参数位，
+ *   腿名会原样上屏；哪几条腿由正文按结构化 `missing` 点名）；
  * - 整段失败 → `cross-asset-read-failed`；
  * - **未接线**（headless / 测试装配）→ 一条都不写。否则每跑一条假故障，读者收到的是假警报。
  *
@@ -33,7 +34,8 @@ export function crossAssetCaveatsOf(input: Readonly<{
   }
   const missing = missingLegs(snapshots)
   if (missing.length === 0) return
-  caveats.add(`${MARKET_ANALYSIS_CONTEXT_CAVEATS.crossAssetLegsMissing}:${missing.join('、')}`)
+  // 码不带后缀（架构师裁定）：`caveats` 没有参数位，带腿名会原样上屏。腿名只进日志。
+  caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.crossAssetLegsMissing)
   input.log(JSON.stringify({ marker: 'MI_ANALYSIS_CROSS_ASSET_LEGS_MISSING', asOf, legs: missing }))
 }
 

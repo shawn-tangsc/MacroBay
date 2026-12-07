@@ -181,6 +181,11 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewCoverageShort]: '期权偏斜历史不足 30 天',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedSeriesUnavailable]: '恐惧贪婪日序列读不到，档位与变化无从判断',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedBandStreakWindowCapped]: '档内天数已到窗口边界，只能确定至少这么多天',
+    // 三条「确实没有 / 没读到」的缺口：名字必须与读者文案**逐字相等**（架构师 2026-12-07）。
+    // 缺名字时 `readableAnalysisName` 会回落到裸码，机器码会直接进模型、再进正文。
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.newsSentimentNoneInWindow]: '这段时间没有新的强舆情（库读得到）',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.crossAssetReadFailed]: '跨资产这几条腿这次没读到',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.crossAssetLegsMissing]: '这几条腿这次没读到',
     'odds-are-market-pricing': '预测市场盘口，不是官方预期',
     'projections-from-latest-sep-meeting': 'SEP 属最近一次发布会议'
   }),

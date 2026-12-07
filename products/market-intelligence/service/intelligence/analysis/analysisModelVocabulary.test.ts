@@ -45,3 +45,22 @@ describe('analysis model vocabulary', () => {
     expect(en.metric['change-7d-usd']).toBe('7 day change')
   })
 })
+
+describe('三条「确实没有 / 没读到」的缺口名', () => {
+  // 架构师 2026-12-07：三个码三处名字必须齐全——中文模型名 ＝ 中文读者名**逐字相等**，英文非空。
+  // 缺一个，`readableAnalysisName` 就回落到裸码，机器码会直接进模型、再进正文。
+  const codes = ['news-sentiment-none-in-window', 'cross-asset-read-failed', 'cross-asset-legs-missing'] as const
+
+  it('names them in the model vocabulary and the reader copy, word for word', () => {
+    for (const code of codes) {
+      const modelName = (analysisModelVocabulary.caveat as Readonly<Record<string, string>>)[code]
+      expect(modelName, `model name missing for ${code}`).toBeTruthy()
+      expect(modelName, `model name is the raw code for ${code}`).not.toBe(code)
+      // 模型名与读者名同一句：两处各写一份，改一处忘另一处就会「模型说的和屏幕上的不一样」。
+      const zh = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.readableNames.caveat as Record<string, string>
+      const en = productText['en-US'].pages.intelligence.portal.analysisWorkspace.readableNames.caveat as Record<string, string>
+      expect(zh[code], `zh reader name for ${code}`).toBe(modelName)
+      expect(en[code], `en reader name for ${code}`).toBeTruthy()
+    }
+  })
+})
