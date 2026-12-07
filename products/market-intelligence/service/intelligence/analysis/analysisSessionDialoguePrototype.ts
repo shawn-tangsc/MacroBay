@@ -339,6 +339,8 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
   language: 'zh-CN' | 'en-US'
   /** 这一轮之前已经问到的答案（保持上下文，节省重发快照）。 */
   previousAnswers?: readonly Readonly<{ id: SessionOpenQuestionId; text: string }>[]
+  /** 前面几问已确认的读数行（读者可读）：有它就只灌事实、不回灌原句。 */
+  priorFacts?: readonly string[]
   /**
    * 这一档允许引用的窗口词（读者说法）。缺省是盘口那套「8 小时 / 24 小时」。
    *
@@ -348,7 +350,18 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
   windowWords?: readonly string[]
 }>): readonly Readonly<{ role: 'user'; content: string }>[] {
   const ask = input.language === 'zh-CN' ? input.question.zh : input.question.en
-  const prior = (input.previousAnswers ?? []).map(answer => `- ${answer.id}: ${answer.text}`).join('\n')
+  /**
+   * 前面几问回灌什么：**只灌事实，不灌原句**（Chief 2026-12-08）。
+   *
+   * 原句回灌会让模型照着学措辞——第一问写了「这一拍」，后面每一问都跟着写。所以这里优先用
+   * `priorFacts`（前面几问已经确认的读数行），没有它才退回原句（老调用方）。
+   */
+  const prior = input.priorFacts !== undefined && input.priorFacts.length > 0
+    ? input.priorFacts.map(fact => `- ${fact}`).join('\n')
+    : (input.previousAnswers ?? []).map(answer => `- ${answer.id}: ${answer.text}`).join('\n')
+  const priorHeading = input.priorFacts !== undefined && input.priorFacts.length > 0
+    ? '## 前面几问已经确认的读数（沿用，不要重复写）'
+    : '## 前面几问的答案（沿用，不要重复写）'
   const shape = answerShapeOf(input.question.id)
   const contract = shape === 'chip-line'
     ? '**只回一行**：`方向：偏多/偏空/震荡`，不要别的字。'
@@ -360,7 +373,7 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
         `\n\n**每一段都直接以完整句子开头**：第一个词不许是「依据」「结论」「判断」「论据」这类名词标签，` +
         `要写成自然接续（「仍按出清判断——指数 6 分…」「因为 ETF 五日流出…」），不要写成「依据是：…」「结论：…」。`
   const lines = [
-    ...(prior === '' ? [] : ['## 前面几问的答案（沿用，不要重复写）', prior, '']),
+    ...(prior === '' ? [] : [priorHeading, prior, '']),
     `## 这次：${ask}`,
     '',
     contract

@@ -49,7 +49,8 @@ const answersById: Readonly<Record<string, string>> = {
 
 /** 只取「这一问可用的读数」那一段：问句、人设与后面追加的别段里也会有窗口词，整段匹配会误判。 */
 function readingsBlockOf(prompt: string): string {
-  const marker = '这一问可用的读数'
+  // 标题改过说法（「这一问可用的读数」→「这次可用的读数」）：两种都认，别让一次改名把守卫变假绿。
+  const marker = prompt.includes('这次可用的读数') ? '这次可用的读数' : '这一问可用的读数'
   const at = prompt.indexOf(marker)
   if (at === -1) return ''
   const rest = prompt.slice(at)

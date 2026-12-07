@@ -100,6 +100,16 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
   let callIndex = 0
   const questionSet = deps.questions ?? sessionOpenQuestionSet
   for (const question of questionSet.questions) {
+    /**
+     * 前面几问已经确认的读数行（去重、保序）：**只喂事实，不喂原句**。
+     *
+     * 原句回灌会让模型照着学措辞——第一问写了「这一拍」，后面每一问都跟着写（2026-12-08 真机）。
+     */
+    const answeredIds = new Set(answers.map(answer => answer.id))
+    const priorFacts = (deps.slices ?? [])
+      .filter(slice => answeredIds.has(slice.id) && slice.lines !== undefined && slice.lines.length > 0)
+      .flatMap(slice => slice.lines as readonly string[])
+      .filter((line, index, all) => all.indexOf(line) === index)
     const startedAt = deps.now()
     const slice = deps.slices.find(candidate => candidate.id === question.id)
     /**
@@ -153,7 +163,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     const messages = buildSessionOpenQuestionMessage({
       question: { ...question, zh: withBrief(withReadings(question.zh)), en: withBrief(withReadings(question.en)) },
       language: deps.language,
-      previousAnswers: answers,
+      // 只灌事实：前面几问的读数行。回灌原句会让模型照着学前几句的措辞（2026-12-08）。
+      priorFacts,
       ...(deps.windowWords === undefined ? {} : { windowWords: deps.windowWords })
     })
     const promptBytes = messages.reduce((sum, message) => sum + [...message.content].length, 0)

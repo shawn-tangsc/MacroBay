@@ -15,6 +15,24 @@ import {
  * 「一问一答、说人话」原型（用户 2026-12-06）：四问、每问只带该轮要的东西、末尾一行芯片、
  * 数字必须能在快照里找到出处。这里只证明能判，不接生产链路。
  */
+
+describe('前面几问回灌什么', () => {
+  it('feeds confirmed readings instead of the previous answers verbatim', () => {
+    // 2026-12-08 真机：第一问写了「这一拍」，后面每一问都跟着学——因为原句被一字不差地回灌。
+    // 只灌事实之后，模型没有可照抄的措辞。
+    const [message] = buildSessionOpenQuestionMessage({
+      question: { id: 'nature', zh: '这一问的题面。', en: 'This question.' },
+      language: 'zh-CN',
+      previousAnswers: [{ id: 'move', text: '加密两条腿在岔开，美元基本没动。' }],
+      priorFacts: ['BTC 15 分钟 −0.21%，ETH −0.02%（截至 22:20）']
+    })
+    expect(message!.content).toContain('BTC 15 分钟 −0.21%')
+    // 原句不许再出现——那是措辞的来源。
+    expect(message!.content).not.toContain('加密两条腿在岔开')
+    expect(message!.content).not.toContain('- move:')
+  })
+})
+
 describe('四问一答的原型件', () => {
   it('asks one thing per turn, carries the earlier answers, and never JSON', () => {
     const [previous] = buildSessionOpenQuestionMessage({ question: sessionOpenQuestions[0]!, language: 'zh-CN' })
