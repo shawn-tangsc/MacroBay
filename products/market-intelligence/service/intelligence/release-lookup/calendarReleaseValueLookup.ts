@@ -30,6 +30,15 @@ export type ReleaseValueSearchPort = (
   request: Readonly<{ keywords: readonly string[] }>
 ) => Promise<Readonly<{ results: readonly Readonly<{ title?: string; url: string; content: string }>[] }>>
 
+/** 把平台检索的口子收成这一支要的形状：平台入参是 `string[]`，这里不另造一套契约。 */
+export function searchPortFromPlatform(
+  searchWeb: (request: Readonly<{ keywords: string[] }>) => Promise<Readonly<{
+    results: readonly Readonly<{ title: string; url: string; content: string }>[]
+  }>>
+): ReleaseValueSearchPort {
+  return async (request) => searchWeb({ keywords: [...request.keywords] })
+}
+
 export type CalendarReleaseValueLookupDeps = Readonly<{
   /** 没接搜索（或没开）时一次都不发。 */
   searchWeb?: ReleaseValueSearchPort

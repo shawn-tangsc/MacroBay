@@ -1,0 +1,64 @@
+/**
+ * 把「网上找某一期读数」接到宿主的口子上——**日历侧唯一该调的那个函数**（2026-12-07）。
+ *
+ * 三件事在这里合起来，缺一样就一次都不发（fail-closed，与日报那条联网回补同一套口径）：
+ * 读者开着联网检索、授权过、供应商就绪；再加上平台给的那支只读搜索。任何一样不给，
+ * 返回 `undefined`，调用方据此把待补行当成「这一轮没有可用手段」，而不是「网上没有」。
+ *
+ * 为什么不在这里自己发请求：网络规矩要求出站走平台适配器（`platformFetch` / 平台检索），
+ * 产品代码不自己握 transport。宿主把 `searchWeb` 注进来，这里只负责判断与转发。
+ */
+import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platform/ai/web-search'
+
+import {
+  createCalendarReleaseValueLookup,
+  searchPortFromPlatform,
+  type CalendarReleaseValueLookup
+} from './calendarReleaseValueLookup'
+
+/** 宿主能给的联网口子（与日报那条 `WebSearchProductHooks` 同形，不另立一套）。 */
+export type ReleaseValueLookupHooks = Readonly<{
+  isWebSearchProviderReady?: () => Promise<boolean>
+  searchWeb?: (request: WebSearchSearchKeywordsRequest) => Promise<Pick<WebSearchResponse, 'results'>>
+}>
+
+export type ReleaseValueLookupSettingsView = Readonly<{
+  settings: Readonly<{ webSearchEnabled: boolean; webSearchAuthorizedAt?: string | null }>
+}>
+
+/**
+ * 组装这支取数。返回 `undefined` 表示「此刻没有可用手段」——**不是「网上没有」**，
+ * 两者在审计里必须分开（一个该等开关打开，一个该等下一小时重试）。
+ */
+export function createReleaseValueLookupFromHooks(input: Readonly<{
+  hooks: ReleaseValueLookupHooks | undefined
+  getSettingsView: () => Promise<ReleaseValueLookupSettingsView>
+  now?: () => string
+}>): CalendarReleaseValueLookup | undefined {
+  const searchWeb = input.hooks?.searchWeb
+  if (searchWeb === undefined) return undefined
+  return createCalendarReleaseValueLookup({
+    searchWeb: searchPortFromPlatform(searchWeb),
+    enabled: async () => {
+      const view = await input.getSettingsView()
+      if (!view.settings.webSearchEnabled) return false
+      // 授权是「读者点过那一次同意」；没有授权记录就是没有，不许默认放行。
+      if (Boolean(view.settings.webSearchAuthorizedAt) === false) return false
+      const ready = input.hooks?.isWebSearchProviderReady
+      return ready === undefined ? true : ready()
+    },
+    ...(input.now === undefined ? {} : { now: input.now })
+  })
+}
+
+/**
+ * 这个能力的工具身份（给 agent 会话用）。名字与 handlerId 都定在这里一处：
+ * 注册那一步只允许引用它，不许各处再拼一遍字符串。
+ */
+export const releaseValueLookupTool = Object.freeze({
+  /** agent 看到的名字。 */
+  id: 'search_release_value',
+  handlerId: 'market-intelligence.search-release-value',
+  /** 一次检索最多花多久：检索是外部网络，超过就当这一轮没找到，交给下一小时。 */
+  timeoutMs: 20_000
+} as const)
