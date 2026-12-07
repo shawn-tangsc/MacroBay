@@ -142,11 +142,13 @@
 /* An empty conversation keeps the product's own prompt instead of the agent page's hero. */
 .mi-analysis-agent-workspace__divider { background: var(--border); cursor: row-resize; touch-action: none; }
 .mi-analysis-agent-workspace__divider:hover, .mi-analysis-agent-workspace__divider:focus-visible { background: var(--accent); outline: none; }
-.mi-analysis-agent-workspace .mi-analysis-timeline { padding: var(--mi-agent-gap); min-height: 0; overflow: auto; }
+/* section 自己不滚（用户 2026-12-07 16:5x：整块 section 连着表头与背景一起滚）。
+   滚动下移到内容区：外框固定、表头不动、只有列表滚。 */
+.mi-analysis-agent-workspace .mi-analysis-timeline { padding: var(--mi-agent-gap); min-height: 0; overflow: hidden; }
 .mi-analysis-agent-workspace .mi-analysis-timeline__header { padding-bottom: 8px; gap: 4px; }
 .mi-analysis-agent-workspace .mi-analysis-timeline__header p { display: none; }
 .mi-analysis-agent-workspace .mi-analysis-timeline__header h1 { font-size: 13px; }
-.mi-analysis-agent-workspace .mi-analysis-timeline__workspace { display: block; min-height: 0; }
+.mi-analysis-agent-workspace .mi-analysis-timeline__workspace { display: block; min-height: 0; overflow-y: auto; }
 .mi-analysis-agent-workspace .mi-analysis-timeline__list { border-right: 0; padding: 8px 0; }
 .mi-analysis-agent-workspace .mi-analysis-timeline__list > h2 { display: none; }
 .mi-analysis-agent-workspace .mi-analysis-timeline__detail { padding: 8px 0; }
