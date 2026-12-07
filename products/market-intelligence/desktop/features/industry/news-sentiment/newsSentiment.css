@@ -157,7 +157,7 @@
 .mi-news-drawer__detail > .mi-ai-interpretation { margin-top: 8px; }
 .mi-news-drawer__detail { border-left: 1px solid var(--border, #2a352b); padding-left: 12px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .mi-news-drawer__detail h3 { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text, #e7efe5); }
-.mi-news-drawer__original { margin: 0; font-size: 10px; color: var(--muted, #93a196); }
+.mi-news-drawer__original { margin: 0; font-size: var(--font-meta); color: var(--text-secondary); }
 .mi-news-drawer__meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 9.5px; color: var(--muted, #93a196); }
 .mi-news-drawer__badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 9.5px; color: var(--muted, #93a196); }
 /* 详情：强度旁的判据来源。规则判定同一行接一句「不会推送手机」，不另起一行、也不与元信息行重复。 */
