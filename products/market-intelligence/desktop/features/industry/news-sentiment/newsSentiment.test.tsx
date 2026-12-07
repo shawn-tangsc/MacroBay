@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import type { NewsSentimentSettingsView } from '../../../../service/intelligence/schema/newsSentiment'
 import { productText } from '../../../shared/i18n/productText'
+import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 import { NewsSentimentDrawer } from './NewsSentimentDrawer'
 import { NewsSentimentFeature } from './NewsSentimentFeature'
@@ -377,6 +378,28 @@ describe('the drawer does not answer before its reads do', () => {
     expect(document.body.querySelector('.mi-news-drawer__detail h3')?.textContent).toContain('SEC 批准现货以太坊 ETF 期权')
     const original = document.body.querySelector('.mi-news-drawer__original')
     expect(original?.textContent).toContain(VIEW.items[0]!.title)
+  })
+
+  it('英文界面回落原文：不显示中文译文，也不出原文小字', async () => {
+    const view: NewsSentimentView = {
+      ...VIEW,
+      items: [{ ...VIEW.items[0]!, displayTitle: '中文标题', titleLocale: 'zh-CN' }]
+    }
+    const container = await mount(
+      <ShellLanguageProvider language="en-US">
+        <NewsSentimentCard
+          failed={false}
+          loading={false}
+          onIncludeNeutralChange={() => undefined}
+          onRefresh={() => undefined}
+          onSelectItem={() => undefined}
+          onWidenWindow={() => undefined}
+          text={text}
+          view={view} />
+      </ShellLanguageProvider>
+    )
+    expect(container.textContent).toContain(VIEW.items[0]!.title)
+    expect(container.textContent).not.toContain('中文标题')
   })
 
   it('does not call the body missing while the detail read is still in flight', async () => {

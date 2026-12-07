@@ -179,6 +179,17 @@ describe('newsSentimentScoringService', () => {
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.titleZh).toBe('美联储推进《清晰法案》')
   })
 
+  it('drops an over-long Chinese title instead of showing a broken headline', async () => {
+    const { store, service, invoke } = await harness({ withModel: true, output: () => ({ ...modelOutput(), titleZh: '中'.repeat(91) }) })
+    await service.scoreItems({ itemIds: ['item-a'] })
+
+    // 数据侧兜底：>90 字视为没有译文，回落原文；情绪判定本身不受影响。
+    expect(invoke).toHaveBeenCalledTimes(1)
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record?.titleZh).toBeUndefined()
+    expect(record).toMatchObject({ engine: 'model', polarity: 'bullish' })
+  })
+
   it('quietly omits a missing Chinese title and still judges the item', async () => {
     const { store, service, invoke } = await harness({ withModel: true })
     await service.scoreItems({ itemIds: ['item-a'] })

@@ -6,11 +6,13 @@ import { Segmented } from '@platform/ui/components/segmented'
 import { StateView, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
 import { useStateViewText } from '@platform/ui/components/state/stateViewText'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { productText } from '../../../shared/i18n/productText'
 import type { NewsSentimentItemView, NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import { NEWS_SENTIMENT_WINDOW_MS } from '../../../../service/intelligence/schema/newsSentiment'
+import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { labelText } from './newsSentimentPresentation'
 import { passesNeutralFilter } from './newsSentimentFilters'
 import { resolveNewsSentimentEmptyState } from './newsSentimentEmptyState'
@@ -81,6 +83,7 @@ export function NewsSentimentCard(props: {
 }): React.ReactElement {
   const { text, view, loading, failed } = props
   const formatTime = useShellTimeFormat()
+  const locale = useShellLanguage()
   const available = view?.state === 'available'
   /**
    * 列表默认露出多少条、每次「滚到底」再放多少条（用户 2026-11-24：默认 30）。
@@ -250,7 +253,8 @@ export function NewsSentimentCard(props: {
               const autoSentence = newsSentimentAutoAnalysisSentence(text.autoAnalysis, item.autoAnalysis)
               // 可访问名要把这句带上：整行是一个 button，`aria-label` 会覆盖行内文字，
               // 不带就等于对读屏读者隐藏了这条新闻「为什么没分析」的唯一出口。
-              const rowTitle = item.displayTitle ?? item.title
+              const translatedTitle = usableTranslatedTitle(item, locale)
+              const rowTitle = translatedTitle ?? item.title
               // 规则判定（`engine === 'rules'`）先说「不会推送手机」：角标放不下这半句，读屏只能靠这里。
               // 规则判定的行没有归并键、因此拿不到自动分析句子，两个分支不会同时成立。
               const openLabel = item.engine === 'rules'
@@ -282,7 +286,7 @@ export function NewsSentimentCard(props: {
                         </span>
                         )
                       : null}
-                    <span className="mi-news-sentiment__title">{item.displayTitle ?? item.title}</span>
+                    <span className="mi-news-sentiment__title">{translatedTitle ?? item.title}</span>
                   </span>
                   <small className="mi-news-sentiment__driver-meta">
                     {/* 窄档隐藏只吃这一层（界面设计 2026-11-27）：≤360 时来源/时间/强度让位，

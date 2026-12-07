@@ -12,6 +12,7 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import { NEWS_SENTIMENT_WINDOWS, type NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
+import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../../shared/i18n/productText'
@@ -53,6 +54,7 @@ export function NewsSentimentDrawer(props: {
 }): React.ReactElement {
   const { text, view } = props
   const formatTime = useShellTimeFormat()
+  const locale = useShellLanguage()
   const [selectedId, setSelectedId] = useState<string>()
   const [contextMenu, setContextMenu] = useState<{ itemId: string; x: number; y: number }>()
   // IconButton takes keys, not sentences; the resolver never falls back to the key itself.
@@ -89,6 +91,8 @@ export function NewsSentimentDrawer(props: {
   const rows = useMemo(() => filterNewsSentimentRows(view, props.filters), [view, props.filters])
   const activeId = selectedId && rows.some((row) => row.itemId === selectedId) ? selectedId : rows[0]?.itemId
   const active = (view?.items ?? []).find((row) => row.itemId === activeId)
+  // 译文只在语言与本期一致时用；否则回落原文（与日报同一份判据）。
+  const activeTitle = active ? usableTranslatedTitle(active, locale) : undefined
 
   const { detail, detailFailed, detailLoading } = useNewsSentimentItemDetail({
     open: props.open,
@@ -283,9 +287,9 @@ export function NewsSentimentDrawer(props: {
           <aside className="mi-news-drawer__detail" aria-label={text.drawer.title}>
             {active ? (
               <>
-                <h3>{active.displayTitle ?? active.title}</h3>
+                <h3>{activeTitle ?? active.title}</h3>
                 {/* 有中文译文时原文仍要能看到（一行小字，不占正文）：读者要核对原话与引用。 */}
-                {active.displayTitle ? <p className="mi-news-drawer__original">{active.title}</p> : null}
+                {activeTitle ? <p className="mi-news-drawer__original">{active.title}</p> : null}
                 <div className="mi-news-drawer__meta">
                   <span>{active.sourceName}</span>
                   <time>{formatTime(active.publishedAt, 'minute')}</time>

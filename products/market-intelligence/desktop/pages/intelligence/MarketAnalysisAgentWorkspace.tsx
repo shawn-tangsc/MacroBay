@@ -13,6 +13,7 @@ import type { AnalysisSelectionState, UseMarketAnalysisTimelineResult } from './
 import { openBypassAgentDrawer } from '../../shared/navigation/productShellNavigation'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { NewsSentimentFeature } from '../../features/industry/news-sentiment'
+import { usableTranslatedTitle } from '../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { newsSentimentClient } from '../../shared/ipc/newsSentimentClient'
 import type { MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import { MarketAnalysisSessionMenu } from './MarketAnalysisSessionMenu'
@@ -164,7 +165,7 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
   const newsNode = <NewsSentimentFeature
     {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
     text={text.newsSentiment}
-    onSelectContext={(item) => { onClearSelectedContext?.(); setSelectedNews({ itemId: item.itemId, title: item.displayTitle ?? item.title }) }}
+    onSelectContext={(item) => { onClearSelectedContext?.(); setSelectedNews({ itemId: item.itemId, title: usableTranslatedTitle(item, language) ?? item.title }) }}
   />
   return <aside ref={container} className="mi-analysis-agent-workspace" aria-label={t.title}>
     {/* The policy card keeps its own row; the calendar and the news share what is left in half. */}

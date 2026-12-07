@@ -1,5 +1,6 @@
 import type { BriefingNewsItem } from '../../../contracts/dailyBriefing'
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
+import { usableTranslatedTitle } from '../news-sentiment/newsTitleLanguage'
 
 /**
  * One scored news item as the briefing stores it.
@@ -9,9 +10,8 @@ import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery
  * language fallback is exactly how a Chinese headline ended up in an English edition.
  */
 export function toBriefingNewsItem(item: NewsSentimentItemView, locale: 'zh-CN' | 'en-US'): BriefingNewsItem {
-  const translated = item.displayTitle && item.titleLocale === locale && item.displayTitle !== item.title
-    ? item.displayTitle
-    : undefined
+  // 共用判据（2026-12-07 抽出来）：日报与舆情三面不许各写一份。
+  const translated = usableTranslatedTitle(item, locale)
   return Object.freeze({
     itemId: item.itemId,
     title: item.title,

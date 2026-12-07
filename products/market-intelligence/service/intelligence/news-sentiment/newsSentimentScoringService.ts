@@ -13,6 +13,7 @@ import {
   type NewsSentimentRecord
 } from '../schema/newsSentiment'
 import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
+import { isUsableChineseTitle } from './newsTitleLanguage'
 import { scoreNewsWithRules } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import { storyKeyOf } from './newsSentimentStoryKey'
@@ -403,7 +404,8 @@ export function createNewsSentimentScoringService(deps: {
           ...(storyKey ? { storyKey } : {}),
           ...(judgment.why ? { why: judgment.why } : {}),
           // 同一次评分调用顺带产出的中文标题：只入库供显示，不参与触发/推送。
-          ...(judgment.titleZh ? { titleZh: judgment.titleZh } : {}),
+          // 数据侧兜底（2026-12-07 界面设计签字）：超原题 2 倍或 >90 字视为没有译文，回落原文。
+          ...(judgment.titleZh && isUsableChineseTitle(item.title, judgment.titleZh) ? { titleZh: judgment.titleZh } : {}),
           engine,
           ...(modelRefUsed ? { modelRef: modelRefUsed } : {}),
           ...(promptVersion ? { promptVersion } : {}),

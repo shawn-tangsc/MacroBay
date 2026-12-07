@@ -4,9 +4,11 @@ import { MoreVertical } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { StateView } from '@platform/ui/components/state'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import type { NewsSentimentFilters } from './useNewsSentiment'
 import type { NewsSentimentItemView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
+import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import { labelText, sentimentIcon } from './newsSentimentPresentation'
 import type { NewsSentimentText } from './NewsSentimentCard'
@@ -33,6 +35,7 @@ export function NewsSentimentDrawerList(props: Readonly<{
   onClearFilters: () => void
 }>): React.ReactElement {
   const formatTime = useShellTimeFormat()
+  const locale = useShellLanguage()
   const { text } = props
   const resolveIconText = createIconTextResolver(text)
   return (
@@ -73,6 +76,7 @@ export function NewsSentimentDrawerList(props: Readonly<{
                 : <StateView reasonCode="not-yet" resolveText={props.resolveStateText} size="md" state="empty" />
             ) : null}
             {props.rows.map((row) => {
+              const title = usableTranslatedTitle(row, locale) ?? row.title
               return (
               <div
                 className={`mi-news-drawer__row${row.itemId === props.activeId ? ' is-selected' : ''}`}
@@ -85,7 +89,7 @@ export function NewsSentimentDrawerList(props: Readonly<{
                 // 多行富内容；可访问名说明点开哪一条，键盘与焦点环由原生 button + 全仓 `:focus-visible` 提供。
                 aria-label={(row.engine === 'rules'
                   ? text.openItemWithRules
-                  : text.openItem).replace('{title}', row.displayTitle ?? row.title)}
+                  : text.openItem).replace('{title}', title)}
                 className="mi-news-drawer__row-open"
                 onClick={() => { props.onOpenRow(row) }}
                 // 行菜单常开：菜单里只有 AI 解读一项，右键随时可开。
@@ -118,7 +122,7 @@ export function NewsSentimentDrawerList(props: Readonly<{
                     {row.symbols.map((symbol: string) => <i key={symbol}>{symbol}</i>)}
                   </span>
                 </span>
-                <span className="mi-news-drawer__title">{row.displayTitle ?? row.title}</span>
+                <span className="mi-news-drawer__title">{title}</span>
               </button>
               {hasIconText(text, 'news.sentiment.more') ? (
                 <IconButton

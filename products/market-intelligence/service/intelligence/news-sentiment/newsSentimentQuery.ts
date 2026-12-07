@@ -30,6 +30,9 @@ export type NewsSentimentItemView = {
    * `titleLocale` 固定 `'zh-CN'`（产出的是中文）；`dailyBriefingNewsItem.ts` 用它判
    * 「译文是不是本期语言」——英文版会因语言不符回落原文，不会把中文标题混进英文版。
    * 正文翻译仍不做（2026-12-06）。
+   *
+   * **调用方取标题必须走 `newsTitleLanguage.usableTranslatedTitle`**（语言一致才用译文），
+   * 不许直接 `displayTitle ?? title`——英文界面会因此显示中文（2026-12-07 界面设计不签那一案）。
    */
   displayTitle?: string
   /** `displayTitle` 的语言；缺席＝未知，绝不写成「本期语言」。 */
