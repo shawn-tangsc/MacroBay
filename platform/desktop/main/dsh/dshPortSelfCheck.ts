@@ -54,7 +54,7 @@ export type DshPortSelfCheckResult = Readonly<{
 }>
 
 export function createDshPortSelfCheck(deps: Readonly<{
-  port: DshInvocationPort
+  port: Pick<DshInvocationPort, 'invoke'>
   /**
    * **角色键**（如 `zodiac-rabbit`）或真实 bot id。默认卯兔。
    *

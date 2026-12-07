@@ -19,15 +19,25 @@
  */
 import { dshOutcomeOf, dshWatchdogPolicy, type DshInvocationOutcome, type DshRunSnapshot } from './dshInvocationOutcome'
 
-/** 传输层只做三件事；HTTP/SSE 的细节在 `dshHttpTransport.ts`，这里不认 URL。 */
+/** `new-part` 的桥侧结果：`ok` 带新 sessionId；失败把 envelope 的码与短说明交回。 */
+export type DshFreshPartTransportOutcome =
+  | Readonly<{ ok: true; sessionId: string }>
+  | Readonly<{ ok: false; code: string; message?: string }>
+
+/** 传输层只做四件事；HTTP/SSE 的细节在 `dshHttpTransport.ts`，这里不认 URL。 */
 export type DshInvocationTransport = Readonly<{
   /** `POST /api/bot/{botId}/messages`：200 已终态、202 在队列。 */
-  postMessage: (input: Readonly<{ botId: string; text: string; idempotencyKey: string; waitSeconds?: number; signal?: AbortSignal }>) =>
+  postMessage: (input: Readonly<{ botId: string; sessionId?: string; text: string; idempotencyKey: string; waitSeconds?: number; signal?: AbortSignal }>) =>
     Promise<Readonly<{ status: number; runId: string; replayed: boolean; snapshot: DshRunSnapshot }>>
   /** run 视图：终态、output、error、pendingAction、usage 都在这里。 */
   readRun: (runId: string) => Promise<DshRunSnapshot | undefined>
   /** 本次 run 的事件（用于 watchdog 的「有没有进展」与 usage 增长）。拿不到就返回 undefined。 */
   readProgress?: (runId: string) => Promise<Readonly<{ events: number; usage: number | null }> | undefined>
+  /**
+   * 开一段干净会话（`new-part { manual: true, clean: true }`）：新 sessionId、旧 part 留档，
+   * **不删任何东西**。缺这个方法＝这条构建没有该能力（端口回 `dsh-new-part-unsupported`）。
+   */
+  startFreshPart?: (input: Readonly<{ botId: string; signal?: AbortSignal }>) => Promise<DshFreshPartTransportOutcome>
 }>
 
 export type DshInvocationResult = Readonly<{
@@ -43,9 +53,41 @@ export type DshInvocationResult = Readonly<{
   replayed: boolean
 }>
 
+/**
+ * 开干净 part 的失败闭集。**不删会话、不并发**：忙就回 `dsh-part-busy`，调用方按旧 part 继续。
+ */
+export type DshFreshPartCode =
+  | 'dsh-part-busy'
+  | 'dsh-unavailable'
+  | 'dsh-unauthorized'
+  | 'dsh-route-not-found'
+  | 'dsh-new-part-unsupported'
+  | 'dsh-new-part-invalid'
+  | 'dsh-new-part-aborted'
+  | 'dsh-new-part-timeout'
+  | 'dsh-new-part-failed'
+
+export type DshFreshPartOutcome =
+  | Readonly<{ state: 'started'; sessionId: string }>
+  | Readonly<{ state: 'not-started'; code: DshFreshPartCode; detail?: string }>
+
+/** 给组合根落日志用：成功、忙、失败都至少一行，不许静默。 */
+export type DshFreshPartEvent = Readonly<{
+  botId: string
+  state: 'started' | 'not-started'
+  sessionId?: string
+  code?: DshFreshPartCode
+  detail?: string
+}>
+
 export type DshInvocationPort = Readonly<{
   invoke: (input: Readonly<{
     botId: string
+    /**
+     * 这次发到哪条会话；缺省 = 该 bot 的当前前台 part。
+     * `startFreshPart` 成功后把它传进来，下一次发送才明确落在新 part 上（而不是靠服务端解析）。
+     */
+    sessionId?: string
     /** 业务身份（日报是 `briefing:<date>:<period>:<locale>`）：同一次业务动作重试不会新建会话。 */
     idempotencyKey: string
     text: string
@@ -64,9 +106,41 @@ export type DshInvocationPort = Readonly<{
     allowedTools?: readonly string[]
     signal?: AbortSignal
   }>) => Promise<DshInvocationResult>
+
+  /**
+   * 开一段干净会话：`new-part { botId, manual: true, clean: true }`。
+   *
+   * 语义与边界（用户 2026-12-07 定、Chief 2026-12-07 派）：
+   * - 成功 → `{ state: 'started', sessionId }`；旧 part 进 `bot.segments` 留档，**不删任何东西**；
+   * - 同一 bot 已有调用在跑 → 立刻 `dsh-part-busy`，**不排队等**；调用方在旧 part 上继续；
+   * - 开不出来（服务端拒绝/网络/超时/取消）→ `not-started` + 具名码，**永不抛**，分析照旧。
+   */
+  startFreshPart: (input: Readonly<{ botId: string; signal?: AbortSignal }>) => Promise<DshFreshPartOutcome>
 }>
 
 const TERMINAL = new Set(['completed', 'stopped', 'failed'])
+
+/**
+ * 桥只给 `bot/refused` + 一句人话，没有结构化「忙」码；这三句是 ds-bot 0.4.7 的忙/不可切换
+ * 原话（`parts.js` 的 `recoverNewPart`）。措辞变了也只是降级成 `dsh-new-part-failed`——
+ * 仍然是具名失败、仍然不阻塞、仍然走旧 part，不会变成静默或抢跑。
+ */
+const FRESH_PART_BUSY_MESSAGES: ReadonlySet<string> = new Set([
+  'Wait for the current turn to finish before starting a new part',
+  'This conversation is already moving to a new part',
+  'Could not start a new part right now'
+])
+
+function classifyFreshPartFailure(code: string, message?: string): DshFreshPartCode {
+  if (code === 'dsh-unavailable' || code === 'http-405') return 'dsh-unavailable'
+  if (code === 'dsh-unauthorized') return 'dsh-unauthorized'
+  if (code === 'dsh-route-not-found') return 'dsh-route-not-found'
+  if (code === 'dsh-new-part-invalid') return 'dsh-new-part-invalid'
+  if (code === 'dsh-new-part-timeout') return 'dsh-new-part-timeout'
+  if (code === 'dsh-new-part-aborted') return 'dsh-new-part-aborted'
+  if (message !== undefined && FRESH_PART_BUSY_MESSAGES.has(message.trim())) return 'dsh-part-busy'
+  return 'dsh-new-part-failed'
+}
 
 export function createDshInvocationPort(deps: Readonly<{
   transport: DshInvocationTransport
@@ -74,6 +148,8 @@ export function createDshInvocationPort(deps: Readonly<{
   sleep?: (ms: number) => Promise<void>
   /** 卡死判据：这么久没有任何事件/usage 增长 → 先查 run 视图。契约注释里写死 120s。 */
   idleProbeMs?: number
+  /** 开 part 的结果出口（成功/忙/失败都发一次）：组合根据此落一行结构化日志。 */
+  onFreshPart?: (event: DshFreshPartEvent) => void
 }>): DshInvocationPort {
   const now = deps.now ?? (() => Date.now())
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
@@ -92,10 +168,61 @@ export function createDshInvocationPort(deps: Readonly<{
     }
   }
 
+  const finishFreshPart = (botId: string, outcome: DshFreshPartOutcome): DshFreshPartOutcome => {
+    deps.onFreshPart?.({
+      botId,
+      state: outcome.state,
+      ...(outcome.state === 'started'
+        ? { sessionId: outcome.sessionId }
+        : { code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
+    })
+    return outcome
+  }
+
   return Object.freeze({
+    startFreshPart: (input) => {
+      // 同一 bot 已有调用在跑：**不排队**。排队等它跑完再换 part，等于把「这次分析」拖到它之后，
+      // 和分析本身要的「立刻开一段干净的」相反；调用方拿 busy 继续用旧 part。
+      if (queues.has(input.botId)) {
+        return Promise.resolve(finishFreshPart(input.botId, {
+          state: 'not-started', code: 'dsh-part-busy', detail: 'another run is active for this bot'
+        }))
+      }
+      return runExclusive(input.botId, async () => {
+        const start = deps.transport.startFreshPart
+        if (start === undefined) {
+          return finishFreshPart(input.botId, { state: 'not-started', code: 'dsh-new-part-unsupported' })
+        }
+        let raw
+        try {
+          raw = await start({
+            botId: input.botId,
+            ...(input.signal === undefined ? {} : { signal: input.signal })
+          })
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error)
+          const aborted = error instanceof Error && error.name === 'AbortError'
+          const code: DshFreshPartCode = aborted
+            ? (input.signal?.aborted === true ? 'dsh-new-part-aborted' : 'dsh-new-part-timeout')
+            : 'dsh-new-part-failed'
+          return finishFreshPart(input.botId, { state: 'not-started', code, detail })
+        }
+        if (!raw.ok) {
+          return finishFreshPart(input.botId, {
+            state: 'not-started',
+            code: classifyFreshPartFailure(raw.code, raw.message),
+            ...(raw.message === undefined ? {} : { detail: raw.message })
+          })
+        }
+        return finishFreshPart(input.botId, { state: 'started', sessionId: raw.sessionId })
+      })
+    },
+
     invoke: (input) => runExclusive(input.botId, async () => {
       const posted = await deps.transport.postMessage({
-        botId: input.botId, text: input.text, idempotencyKey: input.idempotencyKey,
+        botId: input.botId,
+        ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
+        text: input.text, idempotencyKey: input.idempotencyKey,
         ...(input.waitSeconds === undefined ? {} : { waitSeconds: input.waitSeconds }),
         ...(input.signal === undefined ? {} : { signal: input.signal })
       })

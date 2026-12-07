@@ -109,25 +109,36 @@ export function createDshHttpTransport(input: Readonly<{
     }
   }
 
-  const post = async (endpoint: string, payload: Record<string, unknown>): Promise<Readonly<{ ok: boolean; value: unknown; code?: string }>> => {
+  const post = async (
+    endpoint: string,
+    payload: Record<string, unknown>,
+    options: Readonly<{ signal?: AbortSignal; timeoutMs?: number }> = {}
+  ): Promise<Readonly<{ ok: boolean; value: unknown; code?: string; message?: string }>> => {
     const url = await endpointOf()
     if (url === undefined) return { ok: false, value: undefined, code: 'dsh-unavailable' }
     await ensureCookie(url)
     const origin = new URL(url).origin
+    const timeout = options.timeoutMs === undefined ? undefined : AbortSignal.timeout(options.timeoutMs)
+    const signal = options.signal === undefined
+      ? timeout
+      : timeout === undefined ? options.signal : AbortSignal.any([options.signal, timeout])
     const response = await input.fetchImpl(`${origin}/api/bot`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         ...(cookie === undefined ? {} : { cookie })
       },
-      body: JSON.stringify({ endpoint, payload })
+      body: JSON.stringify({ endpoint, payload }),
+      ...(signal === undefined ? {} : { signal })
     })
     if (response.status === 405) return { ok: false, value: undefined, code: 'http-405' }
     if (response.status === 401 || response.status === 403) return { ok: false, value: undefined, code: 'dsh-unauthorized' }
     if (response.status === 404) return { ok: false, value: undefined, code: 'dsh-route-not-found' }
     const body = await response.json().catch(() => undefined)
     const envelope = envelopeOf(body)
-    return envelope.ok ? { ok: true, value: envelope.value } : { ok: false, value: undefined, code: envelope.code }
+    return envelope.ok
+      ? { ok: true, value: envelope.value }
+      : { ok: false, value: undefined, code: envelope.code, ...(envelope.message === undefined ? {} : { message: envelope.message }) }
   }
 
   const readChat = async (botId: string): Promise<unknown> => {
@@ -136,7 +147,7 @@ export function createDshHttpTransport(input: Readonly<{
   }
 
   return Object.freeze({
-    async postMessage({ botId, text, idempotencyKey }) {
+    async postMessage({ botId, sessionId, text, idempotencyKey }) {
       // 发送前先确认 DSH 在跑：拿不到地址就具名失败（不落到后续 chat/send 去撞空）。
       if (await endpointOf() === undefined) return unavailable(botId)
       // 发送前先记基线：这一轮新出现的 bot 文本才属于这次调用。
@@ -144,7 +155,8 @@ export function createDshHttpTransport(input: Readonly<{
       const baselineCount = botTextsOf(page).length
       const baselineSeq = maxSeqOf(botTextsOf(page))
       chats.set(botId, { baselineCount, baselineSeq, stablePolls: 0, lastMaxSeq: baselineSeq })
-      const sent = await post('send', { sessionId: botId, text, requestId: idempotencyKey })
+      // `sessionId` 是 startFreshPart 之后的那条新 part；缺省仍发到 bot 的当前前台 part。
+      const sent = await post('send', { sessionId: sessionId ?? botId, text, requestId: idempotencyKey })
       if (!sent.ok) {
         return {
           status: 0, runId: botId, replayed: false,
@@ -152,6 +164,31 @@ export function createDshHttpTransport(input: Readonly<{
         }
       }
       return { status: 202, runId: botId, replayed: false, snapshot: { runId: botId, status: 'running' } }
+    },
+
+    async startFreshPart({ botId, signal }) {
+      if (await endpointOf() === undefined) return { ok: false, code: 'dsh-unavailable' }
+      let sent
+      try {
+        // 只换 part：manual + clean 是 ds-bot 的「新会话不带上一条」入口，不删任何东西。
+        sent = await post('new-part', { botId, manual: true, clean: true }, { signal, timeoutMs: 10_000 })
+      } catch (error) {
+        const aborted = error instanceof Error && error.name === 'AbortError'
+        const code = aborted
+          ? (signal?.aborted === true ? 'dsh-new-part-aborted' : 'dsh-new-part-timeout')
+          : 'dsh-new-part-failed'
+        return { ok: false, code, message: error instanceof Error ? error.message : String(error) }
+      }
+      if (!sent.ok) {
+        return {
+          ok: false,
+          code: sent.code ?? 'dsh-new-part-failed',
+          ...(sent.message === undefined ? {} : { message: sent.message })
+        }
+      }
+      const sessionId = (sent.value as { sessionId?: unknown } | undefined)?.sessionId
+      if (typeof sessionId !== 'string' || sessionId === '') return { ok: false, code: 'dsh-new-part-invalid' }
+      return { ok: true, sessionId }
     },
 
     async readRun(runId) {

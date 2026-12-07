@@ -12,7 +12,10 @@ const result = (overrides: Partial<DshInvocationResult> = {}): DshInvocationResu
   runId: 'run-1', replayed: false, mode: 'queued', fieldNames: ['output', 'runId', 'status'], ...overrides
 })
 
-const port = (impl: () => Promise<DshInvocationResult>): DshInvocationPort => ({ invoke: vi.fn(impl) })
+const port = (impl: () => Promise<DshInvocationResult>): DshInvocationPort => ({
+  invoke: vi.fn(impl),
+  startFreshPart: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-1' }))
+})
 /** 用例默认都带解析器：角色键要翻成真实 bot id（bot id 就是会话 id）。 */
 const resolveToSession = (roleKey: string): string => `session-${roleKey}`
 

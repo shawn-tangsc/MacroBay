@@ -150,4 +150,57 @@ describe('DSH host 桥传输层', () => {
     expect(botTextsOf({ items: [{ kind: 'bot', text: '答案', seq: 3 }, { kind: 'tool', text: 'x', seq: 4 }, { kind: 'bot', text: '   ', seq: 5 }] }))
       .toEqual([{ seq: 3, text: '答案' }])
   })
+
+  it('opens a clean part with new-part { manual: true, clean: true } and returns its session id', async () => {
+    const calls: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      calls.push({ endpoint: body.endpoint, payload: body.payload })
+      return envelope({ sessionId: 'session-new' })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+
+    await expect(transport.startFreshPart!({ botId: 'session-monkey' }))
+      .resolves.toEqual({ ok: true, sessionId: 'session-new' })
+
+    const call = calls.find((entry) => entry.endpoint === 'new-part')
+    // 只换 part：manual + clean 是「新会话不带上一条」，payload 写错即红。
+    expect(call?.payload).toEqual({ botId: 'session-monkey', manual: true, clean: true })
+  })
+
+  it('keeps the bridge refusal message for new-part, and rejects a response without a session id', async () => {
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303 })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      if (body.endpoint === 'new-part') {
+        return new Response(JSON.stringify({
+          ok: false,
+          error: { code: 'bot/refused', message: 'Wait for the current turn to finish before starting a new part' }
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return envelope({})
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+
+    await expect(transport.startFreshPart!({ botId: 'session-monkey' })).resolves.toEqual({
+      ok: false, code: 'bot/refused', message: 'Wait for the current turn to finish before starting a new part'
+    })
+  })
+
+  it('sends to the explicit fresh-part session instead of the bot id', async () => {
+    const sent: Array<Record<string, unknown>> = []
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      if (body.endpoint === 'chat') return envelope(botPage([]))
+      sent.push(body.payload)
+      return envelope(true)
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+
+    await transport.postMessage({ botId: 'session-monkey', sessionId: 'session-new', text: '任务', idempotencyKey: 'k' })
+
+    expect(sent.at(-1)).toMatchObject({ sessionId: 'session-new', text: '任务', requestId: 'k' })
+  })
 })

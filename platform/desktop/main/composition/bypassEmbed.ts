@@ -247,7 +247,11 @@ export function createBypassEmbedComposition(input: {
   })
 
   const dshPort = (): DshInvocationPort =>
-    createDshInvocationPort({ transport: createDshHttpTransport({ resolveUrl: ensureDshRunning, fetchImpl: getPlatformFetch() }) })
+    createDshInvocationPort({
+      transport: createDshHttpTransport({ resolveUrl: ensureDshRunning, fetchImpl: getPlatformFetch() }),
+      // 开新 part 的结果都落一行：成功 / 忙 / 失败都不静默（用户 2026-12-07 定）。
+      onFreshPart: (event) => getPlatformLog().log('info', 'bypass-embed.dsh-fresh-part', event)
+    })
 
   /**
    * DSH 启动自检：**首次真正用到 DSH 时触发**（不是只等 `onReady`——用户不开 AI 直连页就永远不来）。
