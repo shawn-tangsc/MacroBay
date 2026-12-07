@@ -126,12 +126,12 @@ const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Obje
 const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'move',
-    zh: '现在哪些资产在一起动？BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离，各自朝哪个方向、动了多少。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它。',
+    zh: '现在哪些资产在一起动？BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离，各自朝哪个方向、动了多少。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这一问没给到我」说成「市场上没有读数」。',
     en: 'Which assets are moving together right now? For BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging, and how far each moved. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
   },
   {
     id: 'nature',
-    zh: '这种一起动有多强、是什么结构？是全线同向（强共振）、还是只有 BTC 与 ETH 两条腿同向（币内共振）、还是各走各的（分化）。依据是这几条读数的对比：哪几条同号、哪几条反号、幅度差多少。',
+    zh: '这种一起动有多强、是什么结构？是全线同向（强共振）、还是只有 BTC 与 ETH 两条腿同向（币内共振）、还是各走各的（分化）。依据是这几条读数的对比：哪几条同号、哪几条反号、幅度差多少。**至少三条腿有读数才可以用「共振」这个词**；不足三条就明说「现在只有加密在交易，另外几条腿未开市或还没更新」，并且不许据此给方向——那是时段造成的，不是市场信号。',
     en: 'How strong is this co-movement, and what shape does it have — all legs the same way, only BTC and ETH together, or each on its own? Base it on which readings share a sign, which do not, and how far apart the sizes are.'
   },
   {
@@ -145,15 +145,17 @@ const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
     en: 'What would tell you this co-movement continues or breaks down? Give two or three checkable points, each saying what would count as a change; use only the readings already cited, no price targets or invented percentages.'
   },
   {
-    id: 'plan',
-    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
-    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes.'
-  },
-  {
+    // chip 排在 plan **之前**：动作那一问要按置信度约束自己（低置信度只许观望/先不动），
+    // 排在后面就看不到那一行了（真机 mi-ar-ff3c9043：置信度低却点名「主攻只看 ETH」）。
     id: 'chip',
     zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。判不出方向写「暂不判断」，不要写成「震荡」。置信度拿不准就写「低」，并用一句话说明为什么低。',
     en: 'One line only: direction and confidence. If the direction cannot be judged, write 暂不判断, not 震荡; if the confidence is unsure, write low and say why in one sentence.'
-  }
+  },
+  {
+    id: 'plan',
+    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。**上一问的置信度是「低」时，只许写观望、先不动、等确认这一类，不许点名主攻品种、也不许说分批跟进**。',
+    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes.'
+  },
 ])
 
 /**

@@ -88,7 +88,7 @@ async function runMarketState(options: Readonly<{ fail?: string; answer?: (id: s
 describe('市场状态六问：按配置问，前两问骨架', () => {
   it('asks the six questions in order, and the record composes the four sections from them', async () => {
     const { result, asked } = await runMarketState()
-    expect(asked).toEqual(['move', 'nature', 'sync', 'watch', 'plan', 'chip'])
+    expect(asked).toEqual(['move', 'nature', 'sync', 'watch', 'chip', 'plan'])
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })

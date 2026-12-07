@@ -24,7 +24,7 @@ describe('档位配置', () => {
 
   /** 子鼠：按市场状态线 2026-12-06 的规格——六问、前两问骨架、性质只读账本触发读数。 */
   it('市场状态：共振六问、骨架是「谁在一起动」与「结构」、白名单逐条都能译成人话', () => {
-    expect(marketStateProfile.questions.map(q => q.id)).toEqual(['move', 'nature', 'sync', 'watch', 'plan', 'chip'])
+    expect(marketStateProfile.questions.map(q => q.id)).toEqual(['move', 'nature', 'sync', 'watch', 'chip', 'plan'])
     expect(marketStateProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['move', 'nature'])
     expect(marketStateProfile.narrative.sections).toEqual([
       { key: 'previous', from: ['move'] },
@@ -53,6 +53,13 @@ describe('档位配置', () => {
     for (const outOfScope of ['funding-rate-percent', 'open-interest-change-24h-pct', 'scheduled-at', 'event-name', 'importance']) {
       expect(allMetrics).not.toContain(outOfScope)
     }
+    // 三腿规则与低置信度约束必须出现在题面里（这是口径，不是句式校验）。
+    const moveText = marketStateProfile.questions.find(q => q.id === 'move')!.zh
+    const natureText = marketStateProfile.questions.find(q => q.id === 'nature')!.zh
+    const planText = marketStateProfile.questions.find(q => q.id === 'plan')!.zh
+    expect(moveText).toContain('不许把「这一问没给到我」说成「市场上没有读数」')
+    expect(natureText).toContain('至少三条腿有读数')
+    expect(planText).toContain('置信度是「低」时')
     // 题面与正文只用读者说法（用户 2026-12-07）：内部词一个都不许出现在问句里。
     for (const question of marketStateProfile.questions) {
       for (const internal of ['这一拍', '本拍', '切片', '快照', '触发']) {
