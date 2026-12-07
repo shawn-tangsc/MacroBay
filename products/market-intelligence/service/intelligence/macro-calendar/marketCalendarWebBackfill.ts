@@ -1,5 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { macroCalendarValueOverridePolicy } from './macroCalendarValueKey'
+import { isCalendarValueKey } from './macroCalendarValueKey'
+import {
+  parseWebBackfillJson, type CalendarWebBackfillByMeasure, type CalendarWebBackfillMeasure
+} from './macroCalendarWebBackfillValues'
+import { calendarStandardTablePolicy, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+
 /**
  * **网上回补待跑表**（用户 2026-12-07）。
  *
@@ -145,11 +152,196 @@ export function dueWebBackfill(database: DatabaseSync, nowMs: number): readonly 
 /** 一次尝试的审计：**只记一行**，不刷日志（与 `onMissingSourceFeedId` 同一条教训）。 */
 export function recordWebBackfillAttempt(database: DatabaseSync, input: Readonly<{
   valueKey: string; measure: WebBackfillRow['measure']; attemptedAt: string
-  result: 'found' | 'not-found' | 'source-error' | 'no-page'; domain?: string; elapsedMs: number
+  result: WebBackfillAttemptResult; domain?: string; elapsedMs: number
 }>): void {
   ensureWebBackfillTables(database)
   database.prepare(`insert or ignore into ${ATTEMPTS}
     (value_key, measure, attempted_at, result, domain, elapsed_ms) values (?,?,?,?,?,?)`)
     .run(input.valueKey, input.measure, input.attemptedAt, input.result,
       input.domain ?? null, input.elapsedMs)
+}
+/** 一次尝试的结果闭集：四种「尝试结论」+ 写回被拒的每一种原因（拒写也要留一行审计）。 */
+export const webBackfillWriteRejections = [
+  'invalid-value-key', 'source-type-not-agent-web', 'missing-source-url', 'invalid-source-url',
+  'missing-fetched-at', 'invalid-fetched-at', 'missing-snippet', 'snippet-too-long',
+  'invalid-value', 'row-absent', 'row-ambiguous', 'value-present'
+] as const
+export type WebBackfillWriteRejection = typeof webBackfillWriteRejections[number]
+export type WebBackfillAttemptResult =
+  'found' | 'not-found' | 'source-error' | 'no-page' | WebBackfillWriteRejection
+
+/** 原文片段上限（用户口径 280 字）：不是给人读长文，是让人能一眼复核那个数。 */
+export const webBackfillSnippetMaximum = 280
+/** 网址上限：防止把整段搜索结果当 URL 塞进来。 */
+const sourceUrlMaximum = 2_000
+
+export type WebBackfillWriteResult =
+  | Readonly<{ ok: true }>
+  | Readonly<{ ok: false; reason: WebBackfillWriteRejection }>
+
+export type WebBackfillWriteInput = Readonly<{
+  /** 值身份 `国家|指标码|期次`（与 `calendarValueKey` 同一拼法）。 */
+  valueKey: string
+  measure: CalendarWebBackfillMeasure
+  /** 发布时刻（UTC，canonical ISO）：用来在标准表里定位那一次发布。 */
+  releaseAt: string
+  value: string
+  /** 来源类型：闭集只有 `agent-web`（分析师上网取证）。 */
+  sourceType: string
+  sourceUrl: string
+  fetchedAt: string
+  snippet: string
+}>
+
+/** 域名由 URL 派生（同一条事实不写两遍）；host 取不到就没有域名。 */
+export function domainOfSourceUrl(sourceUrl: string): string | undefined {
+  try {
+    const parsed = new URL(sourceUrl)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined
+    return parsed.hostname === '' ? undefined : parsed.hostname
+  } catch { return undefined }
+}
+
+/**
+ * **写回一个网上找来的值**（Chief 2026-12-07：写回只走 `upsertCalendarStandardRow`，分析师不拼 SQL）。
+ *
+ * 五条纪律：
+ * 1. 四项来源信息（类型 / URL / 抓取时刻 / 片段）缺一项就**拒写**，并记一行审计说明原因；
+ * 2. 只补**没有源值**的那个测度：已有源值就拒写（`value-present`），不覆盖；
+ * 3. 官方值到达后让位是**读侧**的事：这一列不删、官方值写进 `values_json` 后回补值自然不再被采用；
+ * 4. 回补值**不触发偏离通知**（只认官方/源值），但参与显示与预期差；
+ * 5. 每次尝试只记一行审计，找不到目标行也记（`row-absent` / `row-ambiguous`），不猜。
+ */
+export function writeWebBackfillValue(database: DatabaseSync, input: WebBackfillWriteInput): WebBackfillWriteResult {
+  ensureWebBackfillTables(database)
+  const attemptedAt = new Date().toISOString()
+  const reject = (reason: WebBackfillWriteRejection, domain?: string): WebBackfillWriteResult => {
+    // 拒写也留一行审计：不记的话「为什么这个值没写进去」只剩调用方的日志，库里查不到。
+    recordWebBackfillAttempt(database, {
+      valueKey: input.valueKey, measure: input.measure, attemptedAt, result: reason,
+      ...(domain === undefined ? {} : { domain }), elapsedMs: 0
+    })
+    markWebBackfillAttempt(database, {
+      valueKey: input.valueKey, measure: input.measure, attemptedAt, result: reason,
+      ...(domain === undefined ? {} : { domain })
+    })
+    return Object.freeze({ ok: false, reason })
+  }
+
+  if (!isCalendarValueKey(input.valueKey)) return reject('invalid-value-key')
+  if (input.sourceType !== 'agent-web') return reject('source-type-not-agent-web')
+  const sourceUrl = input.sourceUrl.trim()
+  if (sourceUrl === '') return reject('missing-source-url')
+  const domain = sourceUrl.length > sourceUrlMaximum ? undefined : domainOfSourceUrl(sourceUrl)
+  if (sourceUrl.length > sourceUrlMaximum || domain === undefined) return reject('invalid-source-url', domain)
+  if (input.fetchedAt.trim() === '') return reject('missing-fetched-at', domain)
+  if (!macroCalendarValueOverridePolicy.canonicalUtcPattern.test(input.fetchedAt)) {
+    return reject('invalid-fetched-at', domain)
+  }
+  const snippet = input.snippet.trim()
+  if (snippet === '') return reject('missing-snippet', domain)
+  if (snippet.length > webBackfillSnippetMaximum) return reject('snippet-too-long', domain)
+  const value = input.value.trim()
+  if (value === '' || value.length > macroCalendarValueOverridePolicy.displayValueMaxLength
+    || !macroCalendarValueOverridePolicy.allowedDisplayValue.test(value)) {
+    return reject('invalid-value', domain)
+  }
+
+  const [countryCode, metricKey, periodKey] = input.valueKey.split('|') as [string, string, string]
+  // 目标行由「身份三段 + 这次发布」定位：同期的修订会有多行，按发布时刻挑那一次；挑了多条就停下，不猜。
+  const candidates = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date,
+      scheduled_date, scheduled_at, time_precision, row_kind, status, identity_kind, source_label,
+      source_label_en, series_id, importance, values_json, numeric_json, source_provider_id,
+      source_event_id, parser_version, observed_at, first_seen_at, data_observed_at, event_type,
+      web_backfill_json
+    from ${calendarStandardTablePolicy.eventsTable}
+    where country_code = ? and metric_key = ? and period_key = ?`).all(countryCode, metricKey, periodKey) as
+    Record<string, unknown>[]
+  const releaseDay = input.releaseAt.slice(0, 10)
+  const matched = candidates.filter((row) => row.scheduled_at === input.releaseAt || row.scheduled_date === releaseDay)
+  if (matched.length === 0) return reject('row-absent', domain)
+  if (matched.length > 1) return reject('row-ambiguous', domain)
+  const row = matched[0]!
+  const current = readValuesOf(row.values_json)[input.measure]
+  if (current !== undefined && current.trim() !== '') return reject('value-present', domain)
+
+  const backfill: CalendarWebBackfillByMeasure = Object.freeze({
+    ...parseWebBackfillJson(row.web_backfill_json),
+    [input.measure]: Object.freeze({
+      value, provider: 'agent-web' as const, sourceUrl, fetchedAt: input.fetchedAt, snippet, domain
+    })
+  })
+  upsertCalendarStandardRow(database, {
+    countryCode: String(row.country_code), metricKey: String(row.metric_key),
+    periodKey: String(row.period_key), scheduledDate: String(row.scheduled_date),
+    firstScheduledDate: String(row.first_scheduled_date),
+    ...(row.scheduled_at === null || row.scheduled_at === undefined ? {} : { scheduledAt: String(row.scheduled_at) }),
+    timePrecision: String(row.time_precision) === 'minute' ? 'minute' : 'date',
+    rowKind: String(row.row_kind) === 'estimate' ? 'estimate' : 'release',
+    status: String(row.status) as never,
+    identityKind: String(row.identity_kind) === 'source' ? 'source' : 'code',
+    ...(row.source_label === null ? {} : { sourceLabel: String(row.source_label) }),
+    ...(row.source_label_en === null || row.source_label_en === undefined
+      ? {} : { sourceLabelEn: String(row.source_label_en) }),
+    ...(row.series_id === null || row.series_id === undefined ? {} : { seriesId: String(row.series_id) }),
+    ...(row.importance === null ? {} : { importance: String(row.importance) as never }),
+    // **值一个字不动**：`values_json` 传空对象 = 这一列保持原样（upsert 的 `excluded.values_json = '{}'` 分支）。
+    valuesJson: '{}',
+    ...(row.numeric_json === null || row.numeric_json === undefined ? {} : { numericJson: String(row.numeric_json) }),
+    webBackfillJson: JSON.stringify(backfill),
+    // 来源两列**不改**：这一行的值是谁给的仍然按 values_json 那部分回答（回补值有自己的列）。
+    preserveProvenance: true,
+    ...(row.event_type === null ? {} : { eventType: String(row.event_type) as never }),
+    sourceProviderId: String(row.source_provider_id),
+    sourceEventId: String(row.source_event_id),
+    parserVersion: String(row.parser_version),
+    // 观测时刻沿用源那一份：回补不改变「这一行是什么时候被看到的」，只多了一列回补值。
+    observedAt: String(row.observed_at),
+    firstSeenAt: String(row.first_seen_at),
+    ...(row.data_observed_at === null || row.data_observed_at === undefined
+      ? {} : { dataObservedAt: String(row.data_observed_at) })
+  })
+
+  database.prepare(`update ${EVENTS} set status = 'found', attempts = attempts + 1,
+      last_attempt_at = ?, last_result = 'found', last_domain = ?, source_url = ?, fetched_at = ?, snippet = ?
+    where value_key = ? and measure = ?`)
+    .run(attemptedAt, domain, sourceUrl, input.fetchedAt, snippet, input.valueKey, input.measure)
+  recordWebBackfillAttempt(database, {
+    valueKey: input.valueKey, measure: input.measure, attemptedAt, result: 'found', domain, elapsedMs: 0
+  })
+  return Object.freeze({ ok: true })
+}
+
+function readValuesOf(raw: unknown): Readonly<Record<string, string>> {
+  if (typeof raw !== 'string') return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return Object.freeze(Object.fromEntries(Object.entries(parsed as Record<string, unknown>)
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string')))
+  } catch { return {} }
+}
+
+/** 一次失败的尝试落到队列行上（时间 + 结果 + 域名）；行不在也不报错——审计已单独记了一行。 */
+function markWebBackfillAttempt(database: DatabaseSync, input: Readonly<{
+  valueKey: string; measure: WebBackfillRow['measure']; attemptedAt: string
+  result: WebBackfillAttemptResult; domain?: string
+}>): void {
+  database.prepare(`update ${EVENTS} set attempts = attempts + 1, last_attempt_at = ?, last_result = ?,
+      last_domain = ?, next_attempt_at = ?
+    where value_key = ? and measure = ?`)
+    .run(input.attemptedAt, input.result, input.domain ?? null, nextWebBackfillAttemptAt(input.attemptedAt),
+      input.valueKey, input.measure)
+}
+
+/**
+ * **通知侧的唯一判据**：网上回补的值不产生偏离通知（Chief 2026-12-07：通知只认官方/源值）。
+ *
+ * 放在这里而不是通知模块里，是因为它读的是**同一份来源标记**（`valueSources.actual`）：
+ * 判据一分为二地方写，迟早出现「界面上标着网上回补、通知却按官方口径发了」。
+ */
+export function withoutWebBackfillActuals<Event extends Readonly<{ valueSources?: Readonly<{ actual?: string }> }>>(
+  events: readonly Event[]
+): readonly Event[] {
+  return events.filter((event) => event.valueSources?.actual !== 'web-backfill')
 }

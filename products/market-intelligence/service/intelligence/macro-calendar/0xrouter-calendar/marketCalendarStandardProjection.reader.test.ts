@@ -26,12 +26,12 @@ function database(options: Readonly<{ providers?: readonly string[]; badProvider
   }
   db.exec(`create table mi_calendar_events (country_code text not null, metric_key text not null, period_key text not null,
     scheduled_date text not null, values_json text not null, observed_at text not null,
-    source_provider_id text not null, value_source_providers text not null)`)
+    source_provider_id text not null, value_source_providers text not null, web_backfill_json text)`)
   const providers = options.providers ?? []
-  db.prepare('insert into mi_calendar_events values (?,?,?,?,?,?,?,?)')
+  db.prepare('insert into mi_calendar_events values (?,?,?,?,?,?,?,?,?)')
     .run('FR', identity.metricKey, identity.periodKey, '2026-11-27',
       JSON.stringify({ consensus: '-0.4%', previous: '0.4%', actual: '0.1%' }), '2026-11-27T08:10:00.000Z',
-      providers[0] ?? 'unknown', options.badProviders ?? JSON.stringify(providers))
+      providers[0] ?? 'unknown', options.badProviders ?? JSON.stringify(providers), null)
   return db
 }
 

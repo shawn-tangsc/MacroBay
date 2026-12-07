@@ -164,6 +164,20 @@ it('offers a clear only on a row that already holds the reader\'s value, and clo
   expect(changed).toHaveBeenCalledOnce()
 })
 
+it('marks a web-backfilled value with its source domain, and does not offer a clear for it', async () => {
+  const writer = client()
+  const { row } = await render(event({
+    providerActual: { displayValue: '3.1%' },
+    valueSources: { actual: 'web-backfill' },
+    webBackfill: { actual: { domain: 'www.bls.gov', sourceUrl: 'https://www.bls.gov/cpi', fetchedAt: '2026-10-15T12:41:00.000Z' } }
+  }), writer)
+
+  // 标记说清「不是官方口径、从哪找来的」；它不是读者填的，所以没有「清除」这条路。
+  expect(row('providerActual').textContent).toContain(text.details.valueEdit.webBackfill.replace('{domain}', 'www.bls.gov'))
+  expect(row('providerActual').getAttribute('data-manual')).toBeNull()
+  expect(row('providerActual').querySelector('[data-web-backfill="www.bls.gov"]')).not.toBeNull()
+})
+
 it('submits the other manual side too, so editing one row cannot erase the other', async () => {
   const writer = client()
   const { row } = await render(event({

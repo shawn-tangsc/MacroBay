@@ -10,6 +10,7 @@ import { hierarchyForMetricKey } from './marketCalendarZeroXRouterSourceMappings
 import { metricDeclaredWithoutOfficialLeg } from './coreIndicatorValueSources'
 import { normalizeDisplayValueForMetricKey } from './marketCalendarNumericUnits'
 import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
+import { mergeWebBackfillValues } from './macroCalendarWebBackfillValues'
 
 /**
  * 标准行 → 日历事件（`MarketCalendarEvent`）。**`queryMonth` 的对外形状因此不变**——
@@ -113,9 +114,19 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
    * `61.9%` 时，「预期差不可比」的真因就在这里；归一后两格写法一致，比较判据本身一个字不动。
    * 读不到登记就原样返回——宁可显示「不可比」，也不按值猜着补一个 `%`。
    */
-  const value = (key: string) => (row.values[key] === undefined
-    ? null
-    : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values[key]!) })
+  /**
+   * **原来给的值 + 网上回补值**：官方有就用官方的，官方没有才用回补（优先级只由
+   * `mergeWebBackfillValues` 判）。回补值显示在**同一个字段**里，标记走 `valueSources` / `webBackfill`。
+   */
+  const merged = mergeWebBackfillValues({
+    official: {
+      actual: row.values.actual === undefined ? null : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values.actual) },
+      previous: row.values.previous === undefined ? null : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values.previous) },
+      consensus: row.values.consensus === undefined ? null : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values.consensus) }
+    },
+    backfill: row.webBackfill ?? {}
+  })
+  const value = (key: 'actual' | 'previous' | 'consensus') => merged.values[key] ?? null
   /**
    * 读者的数**覆盖源值，但标记留在 `valueSources`**：行尾那颗「· 人工」靠它，读者才知道这个数
    * 是自己填的、不是来源公布的。与市场观测投影走同一个覆盖层（`resolveCalendarManualValues` 的
@@ -128,11 +139,22 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     const own = manual?.[key]
     return own === undefined ? fallback : { displayValue: own.displayValue }
   }
-  const manualSources = manual === undefined ? undefined : Object.freeze({
+  /**
+   * 三档来源合并（手填 > 源/回补）：被读者手填盖住的那一侧标 `manual`，其余仍按源那半的标记
+   * （回补值标 `web-backfill`）。**回补的来源只留在真正显示回补值的那一侧**——手填盖掉之后
+   * 那个数已经由读者给了，再挂「网上回补」就是说了假话。
+   */
+  const overrideSides = manual === undefined ? {} : {
     ...(manual.consensus === undefined ? {} : { consensus: 'manual' as const }),
-    ...(manual.actual === undefined ? {} : { actual: 'manual' as const }),
-    ...(manual.updatedAt === undefined ? {} : { updatedAt: manual.updatedAt })
+    ...(manual.actual === undefined ? {} : { actual: 'manual' as const })
+  }
+  const valueSources = Object.freeze({
+    ...merged.sources, ...overrideSides,
+    ...(manual?.updatedAt === undefined ? {} : { updatedAt: manual.updatedAt })
   })
+  const webBackfill = Object.freeze(Object.fromEntries(
+    Object.entries(merged.provenance).filter(([measure]) => !(measure in overrideSides))
+  )) as NonNullable<MarketCalendarEvent['webBackfill']>
   return {
     // `eventKey` 由稳定身份派生（UUID 形状、跨查询不变）；`observationKey` 是同一身份的明文串，
     // 下游要「同一次发布」时用它，要「稳定的键」时用 eventKey。
@@ -161,8 +183,8 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     consensus: withManual('consensus', value('consensus')),
     providerPrevious: value('previous'),
     providerActual: withManual('actual', value('actual')),
-    ...(manualSources === undefined || Object.getOwnPropertyNames(manualSources).length === 0
-      ? {} : { valueSources: manualSources }),
+    ...(Object.getOwnPropertyNames(valueSources).length === 0 ? {} : { valueSources }),
+    ...(Object.getOwnPropertyNames(webBackfill).length === 0 ? {} : { webBackfill }),
     // **feed id 优先**：它来自写入时定下的真值；认不出时才回退到装配处给的两档旧值。
     // **feed id 优先**；认不出就用 `unspecified`（不退回删掉的旧源，也不藏这条发布）。
     source: sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) })

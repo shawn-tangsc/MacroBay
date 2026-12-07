@@ -106,6 +106,11 @@ export type CalendarStandardRow = Readonly<{
    * 不解析展示串**；不传就按「有没有展示串」落 `unparsed`/`missing`（不在这里算数值）。
    */
   numericJson?: string
+  /**
+   * **网上回补值**（用户 2026-12-07）：`{ actual|previous|consensus: { value, provider:'agent-web', sourceUrl, fetchedAt, snippet, domain } }`。
+   * 形状与优先级判据在 `macroCalendarWebBackfillValues`；写入口只校验、不解析。
+   */
+  webBackfillJson?: string
   sourceProviderId: string
   sourceEventId: string
   parserVersion: string
@@ -285,8 +290,8 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
     (country_code, metric_key, period_key, scheduled_date, first_scheduled_date, scheduled_at, time_precision, row_kind,
      status, identity_kind, source_label, source_label_en, series_id, importance, value_state, values_json, source_provider_id, source_event_id, parser_version, observed_at, first_seen_at,
      first_published_actual, first_published_previous, data_observed_at, event_type, source_release_id, numeric_json,
-     importance_grade, family_key, phase, day_timing, date_basis, value_source_providers)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, json_array(?))
+     importance_grade, family_key, phase, day_timing, date_basis, web_backfill_json, value_source_providers)
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, json_array(?))
     on conflict(country_code, metric_key, period_key, first_scheduled_date) do update set
       scheduled_date = excluded.scheduled_date,
       -- 时刻取精度是 minute 的那一方：官方只有日期（scheduled_at 为空），若它后写就把市场那条
@@ -330,6 +335,11 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
       phase = coalesce(excluded.phase, phase),
       day_timing = coalesce(excluded.day_timing, day_timing),
       date_basis = coalesce(excluded.date_basis, date_basis),
+      -- 网上回补值：最后一次写入为准，但绝不清空（用户 2026-12-07）。官方值到达后靠**读侧**让位
+      -- （优先级判据在 macroCalendarWebBackfillValues），这一列不删——删了就没法回答「这个数当时
+      -- 是从哪找来的」，也没法复核。不带这一项的写入（所有既有调用方）保留原值。
+      web_backfill_json = case when excluded.web_backfill_json is null then web_backfill_json
+        else excluded.web_backfill_json end,
       -- 数值列**逐字段合并**（与 values_json 同一语义：后到的只带 previous 时不许把 actual 抹掉）；
       -- 有值的写进来就把状态拉回 available，没值的那次不清掉已有数值。
       numeric_json = case
@@ -391,6 +401,7 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
       row.phase ?? null,
       row.dayTiming ?? null,
       row.dateBasis ?? null,
+      row.webBackfillJson ?? null,
       // VALUES 里的 `json_array(?)` 在文本顺序上**先于** ON CONFLICT 里那两个开关，所以来源先给。
       row.sourceProviderId,
       row.preserveProvenance === true ? 1 : 0,

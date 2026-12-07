@@ -158,7 +158,13 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
     ['family_key', 'text'],
     ['phase', "text check(phase in ('announcement', 'execution', 'effective', 'single'))"],
     ['day_timing', "text check(day_timing in ('after-close', 'close', 'open', 'all-day'))"],
-    ['date_basis', "text check(date_basis in ('official', 'rule-derived'))"]
+    ['date_basis', "text check(date_basis in ('official', 'rule-derived'))"],
+    /**
+     * **网上回补值**（用户 2026-12-07）：按测度存分析师上网核到的值 + 来源（URL / 抓取时刻 / 片段）。
+     * 单独一列、不进 values_json——那一列是来源给的值，混进去之后没人分得清哪个数是官方口径。
+     * 只加列、不回填：旧行 NULL＝没有回补值。
+     */
+    ['web_backfill_json', 'text']
   ]
   const existingColumns = new Set((database.prepare(`pragma table_info(${eventsTable})`)
     .all() as { name: string }[]).map((column) => column.name))

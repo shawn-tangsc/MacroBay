@@ -319,11 +319,32 @@ export function isMarketCalendarEventSource(value: unknown): value is MarketCale
 export function isMarketCalendarValueSources(value: unknown): value is NonNullable<MarketCalendarEvent['valueSources']> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  const sides = ['source', 'manual']
-  return Object.getOwnPropertyNames(record).every((field) => field === 'actual' || field === 'consensus' || field === 'updatedAt') &&
+  // 三档来源：源、读者手填、**网上回补**（用户 2026-12-07）。闭集只此一处，渲染层不另写一份。
+  const sides = ['source', 'manual', 'web-backfill']
+  const fields = ['actual', 'consensus', 'previous', 'updatedAt']
+  return Object.getOwnPropertyNames(record).every((field) => fields.includes(field)) &&
     (record.actual === undefined || sides.includes(String(record.actual))) &&
     (record.consensus === undefined || sides.includes(String(record.consensus))) &&
+    (record.previous === undefined || sides.includes(String(record.previous))) &&
     (record.updatedAt === undefined || marketInstant(record.updatedAt))
+}
+
+/**
+ * **网上回补来源的形状**（用户 2026-12-07）：按测度存域名 / 网址 / 抓取时刻，三个都必须是可用文本。
+ *
+ * 单独一个导出与 `isMarketCalendarValueSources` 同一个理由：渲染层重拼事件时要**原样透传**这块，
+ * 不能在那里再写一份闭集。
+ */
+export function isMarketCalendarWebBackfill(value: unknown): value is NonNullable<MarketCalendarEvent['webBackfill']> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return Object.getOwnPropertyNames(record).every((field) => field === 'actual' || field === 'previous' || field === 'consensus') &&
+    Object.values(record).every((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false
+      const provenance = entry as Record<string, unknown>
+      return Object.getOwnPropertyNames(provenance).every((field) => field === 'domain' || field === 'sourceUrl' || field === 'fetchedAt') &&
+        text(provenance.domain) && text(provenance.sourceUrl) && marketInstant(provenance.fetchedAt)
+    })
 }
 
 export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEvent {
@@ -343,8 +364,9 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     // 详情那一行就靠它。白名单漏了它，页面出口 `marketExact` 直接判非法——真实 11 月整月有 4 条
     // 带这个字段，于是整页「读不到」，而行级断言全绿（2026-11-30 的回归就是这么来的）。
     // 读者自己填的数只带来一个来源字段；不带它的时候页面形状与今天逐字一致。
-    'valueSources']) &&
+    'valueSources', 'webBackfill']) &&
     (!Object.hasOwn(value, 'valueSources') || isMarketCalendarValueSources((value as { valueSources?: unknown }).valueSources)) &&
+    (!Object.hasOwn(value, 'webBackfill') || isMarketCalendarWebBackfill((value as { webBackfill?: unknown }).webBackfill)) &&
     (!Object.hasOwn(value, 'timePrecision') || value.timePrecision === 'minute' || value.timePrecision === 'date') &&
     (!Object.hasOwn(value, 'releaseStatus') || (marketCalendarPublicPolicy.releaseStatuses as readonly string[]).includes(String(value.releaseStatus))) &&
     (!Object.hasOwn(value, 'rowKind') || value.rowKind === 'release' || value.rowKind === 'estimate') &&

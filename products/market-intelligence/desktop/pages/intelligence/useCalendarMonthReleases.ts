@@ -2,7 +2,7 @@ import type { MarketCalendarDayNotesState, MarketCalendarMonthRead } from './rea
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { isMarketCalendarEventSource, isMarketCalendarValueSources, marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { isMarketCalendarEventSource, isMarketCalendarValueSources, isMarketCalendarWebBackfill, marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
  * 抽屉里那一个月的事件：**走宿主已有的那一次日历读**（`readCalendarMonth`，按月 + `asOf`）。
@@ -220,6 +220,9 @@ export function marketEventOf(entry: unknown): readonly MarketCalendarEvent[] {
        不画；少了后者行尾的「· 人工」永远不出现——读者存完值回来一看还是源里的数（2026-11-28）。
        形状只由契约那一处判（`isMarketCalendarValueSources`），这里不写第二份闭集。 */
     ...(typeof record.periodKey === 'string' ? { periodKey: record.periodKey } : {}),
-    ...(isMarketCalendarValueSources(record.valueSources) ? { valueSources: record.valueSources } : {})
+    ...(isMarketCalendarValueSources(record.valueSources) ? { valueSources: record.valueSources } : {}),
+    /* **网上回补的来源也要跟着走**（用户 2026-12-07）：少了这一段，读者在行上看到的是网上找来的数，
+       却没有任何标记说它不是官方口径——那正是这条功能要避免的。形状只由契约那一处判。 */
+    ...(isMarketCalendarWebBackfill(record.webBackfill) ? { webBackfill: record.webBackfill } : {})
   }]
 }

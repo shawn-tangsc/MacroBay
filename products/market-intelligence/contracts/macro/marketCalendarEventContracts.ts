@@ -126,10 +126,23 @@ export type MarketCalendarEvent = Readonly<{
    * （页面的 `eventKey` 是每批轮换的 HMAC，不能拿它存覆盖）。
    */
   valueSources?: Readonly<{
-    actual?: 'source' | 'manual'
-    consensus?: 'source' | 'manual'
+    actual?: 'source' | 'manual' | 'web-backfill'
+    consensus?: 'source' | 'manual' | 'web-backfill'
+    /**
+     * 前值也可以被网上回补（判据按测度分开）：`previous` 只在这一档出现，
+     * 读完就是「这个前值是网上找的」——值仍在 `providerPrevious` 里，不另存一份。
+     */
+    previous?: 'source' | 'manual' | 'web-backfill'
     updatedAt?: string
   }>
+  /**
+   * **网上回补值的来源**（用户 2026-12-07）：分析师上网核到值之后，读者要能看出这个数不是官方口径。
+   *
+   * 只带能核对的三个字段（域名 / 实际网址 / 抓取时刻），不带原文片段——片段是审计材料，
+   * 不进渲染层。值本身就在 `providerActual` / `consensus` / `providerPrevious` 里，**不另存一份**。
+   */
+  webBackfill?: Readonly<Partial<Record<'actual' | 'previous' | 'consensus',
+    Readonly<{ domain: string; sourceUrl: string; fetchedAt: string }>>>>
 }>
 /**
  * The most recent refresh attempt for one source, whichever path ran it.

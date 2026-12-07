@@ -5,6 +5,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 import { calendarStandardTablePolicy, type CalendarIdentityKind, type CalendarReleaseStatus }
   from './marketCalendarStandardTable'
 import { readValueSourceProviders } from './0xrouter-calendar/marketCalendarStandardProjection'
+import { parseWebBackfillJson, type CalendarWebBackfillByMeasure } from './macroCalendarWebBackfillValues'
 
 /**
  * **读取侧的唯一入口**：一个月的日历行，从标准表读。
@@ -64,6 +65,11 @@ export type StandardMonthRow = Readonly<{
   /** 值：键是 `actual` / `previous` / `consensus`；空对象＝没有值。 */
   values: Readonly<Record<string, string>>
   /**
+   * **网上回补值**（用户 2026-12-07）：按测度存，读侧只在官方没有那个测度时才用（优先级在
+   * `macroCalendarWebBackfillValues` 一处判）。没有回补值就不带这个键。
+   */
+  webBackfill?: CalendarWebBackfillByMeasure
+  /**
    * **我们判的档**（`importance_grade`）；没有就是没有（字段不出现＝未分级）。
    *
    * 不读标准表旧列 `importance`——那是**源给的**档，只作源侧证据留在库里（R44 技术方案 §2.2）。
@@ -102,7 +108,7 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     : calendarStandardTablePolicy.releasesView
   const rows = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date,
     scheduled_date, scheduled_at, time_precision, row_kind, status, identity_kind, source_label, source_label_en, series_id, importance_grade, event_type, release_count, release_dates_json,
-    source_provider_id, source_event_id, observed_at, values_json, value_source_providers
+    source_provider_id, source_event_id, observed_at, values_json, value_source_providers, web_backfill_json
     from ${source}
     where scheduled_date >= ? and scheduled_date < ?${input.asOf === undefined ? '' : ' and observed_at <= ?'}
     order by scheduled_date, scheduled_at, metric_key
@@ -137,6 +143,9 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     valueSourceProviders: readValueSourceProviders(row.value_source_providers),
     observedAt: String(row.observed_at),
     values: JSON.parse(String(row.values_json)) as Record<string, string>,
+    // 坏 JSON 与 `values_json` 同档：上抛，不静默降级成「没有回补值」。
+    ...(row.web_backfill_json === null || row.web_backfill_json === undefined
+      ? {} : { webBackfill: parseWebBackfillJson(String(row.web_backfill_json)) }),
     // 我们判的档；**没有就不出这个字段**（未分级 ≠ 低，也不拿源给的档顶）。
     ...(row.importance_grade === null || row.importance_grade === undefined ? {}
       : { importance: String(row.importance_grade) as 'high' | 'medium' | 'low' })

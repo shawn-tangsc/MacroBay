@@ -18,6 +18,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { narwhalCanonicalIdentityKey, toAlpha2Country } from '../marketCalendarMetricIdentity'
 import { calendarValueKey, resolveCalendarManualValues } from '../macroCalendarManualValues'
+import { mergeWebBackfillValues, parseWebBackfillJson, type CalendarWebBackfillByMeasure }
+  from '../macroCalendarWebBackfillValues'
 import { officialFeedIdOf } from '../marketCalendarSourceFeedIds'
 import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 
@@ -83,6 +85,8 @@ export type StandardProjection = Readonly<{
    * 前面市场写的值并没有消失，但单值只剩下官方。标记按集合判，所以这里保留整个集合。
    */
   valueSourceProviders: readonly string[]
+  /** 这一行的**网上回补值**（按测度）；缺省＝没有回补值（旧投影/夹具不必补这个键）。 */
+  webBackfill?: CalendarWebBackfillByMeasure
 }>
 
 /** 按「国家（两位）+ 码 + 期次」查标准行；查不到返回 `undefined`（不是抛错：没有是常态）。 */
@@ -162,15 +166,35 @@ function withStandardValues(
    * 读者填的数在这里生效：**值与来源同一条事实**（`valueSources` 说的是这两个数是谁给的），
    * 优先级与预期差只由 `resolveCalendarManualValues` 判——渲染层与别处都不再判一次。
    */
+  /**
+   * **官方值 > 网上回补**：官方那个测度有值就用官方的，没有才用回补（优先级只在
+   * `mergeWebBackfillValues` 一处判）。读者手填再盖在上面（既有口径：手填 > 源值）。
+   */
+  const merged = mergeWebBackfillValues({
+    official: { actual: standard.providerActual, previous: standard.providerPrevious, consensus: standard.consensus },
+    backfill: standard.webBackfill ?? {}
+  })
   const resolved = resolveCalendarManualValues({
-    actual: standard.providerActual, consensus: standard.consensus, asOf: asOf ?? '',
+    actual: merged.values.actual ?? null, consensus: merged.values.consensus ?? null, asOf: asOf ?? '',
     ...(readerValues === undefined ? {} : { override: readerValues })
   })
+  // 三档来源：手填盖住的一侧标 manual，否则回补那一侧标 web-backfill；回补来源只挂在真正显示它的那一侧。
+  const sides: Partial<Record<'actual' | 'previous' | 'consensus', 'manual' | 'web-backfill'>> = {}
+  for (const measure of ['actual', 'consensus'] as const) {
+    if (resolved.valueSources?.[measure] === 'manual') sides[measure] = 'manual'
+    else if (merged.sources[measure] === 'web-backfill') sides[measure] = 'web-backfill'
+  }
+  if (merged.sources.previous === 'web-backfill') sides.previous = 'web-backfill'
+  const webBackfill = Object.freeze(Object.fromEntries(
+    (['actual', 'previous', 'consensus'] as const)
+      .filter((measure) => sides[measure] === 'web-backfill' && merged.provenance[measure] !== undefined)
+      .map((measure) => [measure, merged.provenance[measure]!])
+  )) as NonNullable<MarketCalendarEvent['webBackfill']>
   return {
     ...event,
     consensus: resolved.consensus,
-    providerPrevious: standard.providerPrevious,
-    providerActual: resolved.actual ?? standard.providerActual,
+    providerPrevious: merged.values.previous ?? standard.providerPrevious,
+    providerActual: resolved.actual ?? merged.values.actual ?? standard.providerActual,
     sourceObservedAt: standard.sourceObservedAt,
     /**
      * **标记按「写过值的来源集合」判，而且粘性**：集合里出现任一非官方源 → 未验证；
@@ -180,7 +204,10 @@ function withStandardValues(
      * 盖成官方，可之前市场写的那几个数还在这一行里——标记于是随采集顺序翻转。
      */
     coverage: coverageForValueSources(standard.valueSourceProviders, event.coverage),
-    ...(resolved.valueSources === undefined ? {} : { valueSources: resolved.valueSources })
+    ...(Object.getOwnPropertyNames(sides).length === 0
+      ? {} : { valueSources: Object.freeze({ ...sides, ...(resolved.valueSources?.updatedAt === undefined
+        ? {} : { updatedAt: resolved.valueSources.updatedAt }) }) }),
+    ...(Object.getOwnPropertyNames(webBackfill).length === 0 ? {} : { webBackfill })
   }
 }
 
@@ -193,12 +220,14 @@ export function readStandardProjectionFrom(
   input: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>
 ): StandardProjection | undefined {
   const identity: StandardProjectionIdentity = { countryCode: input.countryCode, metricKey: input.metricKey, periodKey: input.periodKey }
-  let row: { values_json?: unknown; observed_at?: unknown; value_source_providers?: unknown } | undefined
+  let row: { values_json?: unknown; observed_at?: unknown; value_source_providers?: unknown
+    web_backfill_json?: unknown } | undefined
   try {
-    row = database.prepare(`select values_json, observed_at, value_source_providers from mi_calendar_events
+    row = database.prepare(`select values_json, observed_at, value_source_providers, web_backfill_json from mi_calendar_events
       where country_code = ? and metric_key = ? and period_key = ?
       order by scheduled_date desc limit 1`).get(input.countryCode, input.metricKey, input.periodKey) as
-      { values_json?: unknown; observed_at?: unknown; value_source_providers?: unknown } | undefined
+      { values_json?: unknown; observed_at?: unknown; value_source_providers?: unknown
+        web_backfill_json?: unknown } | undefined
   } catch (error) {
     // 只有「表还没建」是合法的「没有标准行」（旧库还没迁移）。其余一切——缺列、其它 prepare 抛错——
     // 都是**读不了**，必须上抛：吞掉它就是拿观测值冒充标准值。
@@ -222,6 +251,7 @@ export function readStandardProjectionFrom(
     consensus: shown('consensus'),
     sourceObservedAt: row.observed_at,
     // 空字符串／缺列都当「认不出是谁写的」：不冒充官方。
-    valueSourceProviders: readValueSourceProviders(row.value_source_providers)
+    valueSourceProviders: readValueSourceProviders(row.value_source_providers),
+    webBackfill: parseWebBackfillJson(row.web_backfill_json)
   }
 }
