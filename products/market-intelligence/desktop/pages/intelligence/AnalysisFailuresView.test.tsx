@@ -30,14 +30,17 @@ const refusal = (overrides: Partial<MarketAnalysisRequestRefusalView> = {}): Mar
   sentenceKey: 'request-refusal:analysis-event-group-not-found', ...overrides
 })
 
-async function render(refusals: readonly MarketAnalysisRequestRefusalView[] | undefined): Promise<HTMLElement> {
+async function render(
+  refusals: readonly MarketAnalysisRequestRefusalView[] | undefined,
+  overrides: Partial<{ failed: boolean; loading: boolean }> = {}
+): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   await act(async () => root?.render(createElement(AnalysisFailuresView, {
     emptyKind: 'sentence' as const,
     entries: [], shown: [],
-    failed: false, loading: false,
+    failed: overrides.failed ?? false, loading: overrides.loading ?? false,
     formatTime: (iso: string) => iso.slice(11, 16),
     renderDays: () => [createElement('div', { 'data-run-days': 'true', key: 'run-days' })],
     moduleNameOf: (moduleId: string | null) => moduleId === 'market-state' ? '🐭 子鼠 · 市场状态' : '未知来源',
@@ -88,6 +91,16 @@ describe('失败页合并「请求被拒」', () => {
    * 反向（用户 2026-12-08 05:4x：失败明细静默变成空）：`refusals` 缺席＝这一读还没回来，
    * 不许画成「没有失败」。三态：缺席＝没读到 / []＝确实没有 / 有内容。
    */
+  /**
+   * 读**失败**必须出错误态 + 重试，不许用空态兜（12-04 就定过、2026-12-08 又从另一个入口复发）。
+   */
+  it('shows the error state with retry when the read failed, never the empty sentence', async () => {
+    const host = await render([], { failed: true })
+    expect(host.textContent).not.toContain(text.noFailedRuns)
+    expect(host.textContent).toContain('重试')
+    expect(host.textContent).toContain(productText['zh-CN'].pages.intelligence.portal.data.drawerUnavailable)
+  })
+
   it('shows the loading state, never the empty sentence, while the read has not come back', async () => {
     const host = await render(undefined as never)
     expect(host.textContent).not.toContain(text.noFailedRuns)
