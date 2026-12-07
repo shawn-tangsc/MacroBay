@@ -60,7 +60,7 @@ describe('档位配置', () => {
     expect(moveText).toContain('第一句不许出现任何数字')
     const natureText = marketStateProfile.questions.find(q => q.id === 'nature')!.zh
     const planText = marketStateProfile.questions.find(q => q.id === 'plan')!.zh
-    expect(moveText).toContain('不许把「这一问没给到我」说成「市场上没有读数」')
+    expect(moveText).toContain('不许把「这次没给到我」说成「市场上没有读数」')
     expect(natureText).toContain('至少三条腿有读数')
     // 「依据是这几条读数」这种引导词作废（用户 2026-12-07）：直接讲下去，段首不做名词标签。
     expect(natureText).toContain('看的是这几条读数')
@@ -68,10 +68,12 @@ describe('档位配置', () => {
     // 置信度已从读者可见处去掉（用户 2026-12-07）：「低置信度只许观望」那条约束没有输入了，
     // 题面里一个字都不许再提，否则模型要为一个读者不看、也没有的字段写东西。
     expect(planText).not.toContain('置信度')
-    // 题面与正文只用读者说法（用户 2026-12-07）：内部词一个都不许出现在问句里。
+    // 题面与正文只用读者说法（用户 2026-12-07/08）：内部词一个都不许出现在问句里。
+    // **连禁令都不写**——禁令本身就是在把词塞给模型（用户：「你不告诉他，他能这么写吗？」）。
     for (const question of marketStateProfile.questions) {
-      for (const internal of ['这一拍', '本拍', '切片', '快照', '触发']) {
-        expect(question.zh, `${question.id} 含内部词 ${internal}`).not.toContain(internal)
+      for (const internal of ['这一拍', '上一拍', '本拍', '切片', '快照', '触发']) {
+        // 报错只说问的 id 与第几个词，**不把问句贴出来**，免得错误信息本身又在示范。
+        expect(question.zh, `${question.id} 含禁用词 #${['这一拍', '上一拍', '本拍', '切片', '快照', '触发'].indexOf(internal)}`).not.toContain(internal)
       }
     }
   })
