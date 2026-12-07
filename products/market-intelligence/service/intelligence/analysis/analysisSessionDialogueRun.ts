@@ -16,6 +16,13 @@ import { buildSessionOpenQuestionMessage, failurePolicyOf, normalizeProseAnswer,
  */
 
 export type SessionDialogueSlice = Readonly<{ id: SessionOpenQuestionId; facts: readonly unknown[]
+  /**
+   * 这一问**要、但这次没给到**的读数（读者可读名）。
+   *
+   * 缺档必须点名到窗口：只写「这一组读数没有」，读者看到的是「没数据」；写「3 天收益这次没读到」
+   * 才知道缺的是哪一档（2026-12-07 真机）。
+   */
+  missing?: readonly string[]
   /** 已经渲染好的人话读数行（一条一行）；给了就不再塞原始 JSON。 */
   lines?: readonly string[]
   /** 这一问要的是哪一族读数：切出 0 条时写成具名缺口（Chief 2026-12-06），不画空段落、也不空手问模型。 */
@@ -96,9 +103,14 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
      */
     if (slice !== undefined && slice.family !== undefined && slice.facts.length === 0) {
       const family = deps.language === 'zh-CN' ? slice.family.zh : slice.family.en
+      // 能点名就点名到窗口（「3 天收益」而不是「这一组读数」）。
+      const missingNames = (slice.missing ?? []).filter(name => name.trim() !== '')
+      const detail = missingNames.length > 0
+        ? (deps.language === 'zh-CN' ? missingNames.join('、') : missingNames.join(', '))
+        : family
       const text = deps.language === 'zh-CN'
-        ? `这次没拿到（这一问没有完成）：${family}一条都没读到，先按缺口看。`
-        : `Not available this time: no ${family} were read for this question.`
+        ? `这次没拿到（这一问没有完成）：${detail}这次没读到，先按缺口看。`
+        : `Not available this time: ${detail} could not be read for this question.`
       answers.push({ id: question.id, text })
       deps.onAnswered?.({ questionId: question.id, text, ms: 0, promptBytes: 0, attempts: 0, gapReason: 'slice-empty' })
       deps.onGap?.({ questionId: question.id, reason: 'slice-empty', detail: family })
@@ -123,9 +135,14 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
           : ''
       return section === '' ? text : `${text}\n\n${section}`
     }
-    const withReadings = (text: string): string => slice?.lines === undefined || slice.lines.length === 0
-      ? text
-      : `${text}\n\n## 这一问可用的读数（只用这些）\n${slice.lines.join('\n')}`
+    const withReadings = (text: string): string => {
+      if (slice?.lines === undefined || slice.lines.length === 0) return text
+      const missingNames = (slice.missing ?? []).filter(name => name.trim() !== '')
+      const gapLine = missingNames.length === 0
+        ? ''
+        : `\n\n## 这一问**没给到**的读数（它们没读到，不是「市场没有」；正文要点名写出是哪几档）\n${missingNames.join('、')}`
+      return `${text}\n\n## 这一问可用的读数（只用这些）\n${slice.lines.join('\n')}${gapLine}`
+    }
     const messages = buildSessionOpenQuestionMessage({
       question: { ...question, zh: withBrief(withReadings(question.zh)), en: withBrief(withReadings(question.en)) },
       language: deps.language,

@@ -250,7 +250,7 @@ describe('空切片写成具名缺口', () => {
       questions: calendarEventQuestionSet,
       language: 'zh-CN',
       slices: [
-        { id: 'event', facts: [], family: { zh: '这场发布的读数', en: 'the release readings' } },
+        { id: 'event', facts: [], family: { zh: '这场发布的读数', en: 'the release readings' }, missing: ['实际值', '预期值'] },
         { id: 'variables', facts: [{ metric: 'us-10y-yield' }], lines: ['[e1] 美债 10 年期收益率 4.12%'] },
         { id: 'transmission', facts: [], family: { zh: '跨资产价格收益', en: 'cross-asset returns' } },
         { id: 'pricing', facts: [], family: { zh: '政策路径读数', en: 'policy path readings' } },
@@ -265,7 +265,9 @@ describe('空切片写成具名缺口', () => {
     })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(result.answers.event).toContain('这场发布的读数')
+    // 缺档点名到窗口：写「实际值、预期值这次没读到」，而不是笼统的「这一组读数没有」。
+    expect(result.answers.event).toContain('实际值')
+    expect(result.answers.event).toContain('预期值')
     const asked = invoke.mock.calls.map(call => (call[0] as { questionId: string }).questionId)
     expect(asked).not.toContain('event')
     expect(asked).not.toContain('transmission')

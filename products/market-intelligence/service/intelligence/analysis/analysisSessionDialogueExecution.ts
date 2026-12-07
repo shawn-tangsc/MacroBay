@@ -102,8 +102,17 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   // 抬头写明「未越线、不是触发证据」。读数只认快照里真有的那几条，缺的不补。
   const manualLines = input.manualRatesBrief === true ? manualRatesBriefLines({ facts, language: input.language }) : undefined
   const manualBrief = manualLines === undefined ? undefined : [manualRatesBriefHeader(input.language), ...manualLines]
-  const slices = profileSlicesOf({ profile, facts, asOf: input.asOf }).map(slice => ({
+  const slices = profileSlicesOf({ profile, facts, asOf: input.asOf }).map(slice => {
+    // 这一问**要、但这次没给到**的读数，换成读者可读名（「3 天收益」而不是 `price-return-3d`）。
+    // 缺档必须点名到窗口：只写「这一组读数没有」，读者会当成「市场没有数据」。
+    const present = new Set(slice.facts.map(fact => (fact as { metric?: string }).metric))
+    const question = profile.questions.find(candidate => candidate.id === slice.id)
+    const missing = (question?.metrics ?? []).filter(metric => !present.has(metric))
+      .map(metric => readableAnalysisName(analysisModelVocabulary, 'metric', metric))
+      .filter((name): name is string => typeof name === 'string' && name.trim() !== '' && name !== undefined)
+    return {
     ...slice,
+    ...(missing.length === 0 ? {} : { missing }),
     lines: renderSessionSliceLines({
       facts: slice.facts as readonly never[],
       factHandleById: buildAnalysisReferenceMap({ facts: facts as never, evidenceRefs: input.evidenceRefs as never }).factHandleById,
@@ -111,7 +120,8 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       metricName: (metric) => readableAnalysisName(analysisModelVocabulary, 'metric', metric),
       clock: (iso) => iso.slice(11, 16)
     })
-  }))
+    }
+  })
   let authorBotId: string | undefined
   const dialogue = await runSessionOpenDialogue({
     // 问题与骨架都从配置来：新增一档只加配置。
