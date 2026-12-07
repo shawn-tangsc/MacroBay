@@ -56,7 +56,11 @@ export const releaseValueUnavailableReasons = [
   'url-invalid',
   'fetched-at-invalid',
   'snippet-too-long',
-  'conflicting-sources'
+  'conflicting-sources',
+  /** 联网检索没开 / 没授权 / 供应商没就绪：这不是「网上没有」，是这个能力此刻不能用。 */
+  'not-enabled',
+  /** 检索这条路自己出错了（网络、供应商）。与「没找到」分开：一个该重试，一个该等有新内容。 */
+  'search-error'
 ] as const
 export type ReleaseValueUnavailableReason = typeof releaseValueUnavailableReasons[number]
 

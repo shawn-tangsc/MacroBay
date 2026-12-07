@@ -1,0 +1,165 @@
+/**
+ * 「去网上找某一期读数」的**检索这一侧**（用户 2026-12-07；Chief 2026-12-07 派给 AI 分析）。
+ *
+ * 它是一支只读的取数：给定国家、指标、期次、发布日、要补哪个测度，走平台的联网检索，把命中的
+ * 原文读成一条可写回的证据；读不出、对不上、两个源打架，一律回答「不可得」并带理由。
+ *
+ * 五条边界，都是为了让「找回来的数」经得起人复核：
+ * 1. **检索词由代码拼**（指标名 + 期次 + 发布日 + 测度词），不是模型自由发挥——同一期同一测度，
+ *    今天搜与明天搜必须走同一句话，否则「怎么搜都搜不到」这种结论没法复现。
+ * 2. **只认原文明确写了「实际值/公布值 = 一个数」**：转述、推断、图表读数一律不算。
+ * 3. **期次必须由原文自己说出来**（`2026-10` / `10 月` / `October 2026`），并且等于这次要查的期次；
+ *    原文没说期次就不收——那个数可能是任何一期。
+ * 4. **两个来源两个数不替读者选**：报 `conflicting-sources`，让上游下一小时再试。
+ * 5. **不调模型**：这条路要的是「网页上印着的那个数」；让模型转述一遍就多一层可能编的地方。
+ *
+ * 产出形状与写回列逐项对应（见 `releaseValueEvidence`），校验也只有那一处。
+ */
+import {
+  releaseValueSnippetLimit,
+  validateReleaseValueEvidence,
+  type ReleaseValueEvidence,
+  type ReleaseValueExpectation,
+  type ReleaseValueLookupResult,
+  type ReleaseValueMeasure,
+  type ReleaseValueUnavailableReason
+} from './releaseValueEvidence'
+
+/** 平台检索的注入点：只收关键词、只回结果，产品侧不自己发请求（网络规矩：走 platformFetch）。 */
+export type ReleaseValueSearchPort = (
+  request: Readonly<{ keywords: readonly string[] }>
+) => Promise<Readonly<{ results: readonly Readonly<{ title?: string; url: string; content: string }>[] }>>
+
+export type CalendarReleaseValueLookupDeps = Readonly<{
+  /** 没接搜索（或没开）时一次都不发。 */
+  searchWeb?: ReleaseValueSearchPort
+  /** 开关 + 授权 + 供应商就绪，由调用方合成一个判断；每个期望都重判（长跑里可能被关掉）。 */
+  enabled?: () => Promise<boolean>
+  now?: () => string
+}>
+
+export type CalendarReleaseValueLookup = (
+  expectation: ReleaseValueExpectation
+) => Promise<ReleaseValueLookupResult>
+
+/** 测度词：检索词与原文读法共用一份，改一处两处都变。 */
+const measureWords: Readonly<Record<ReleaseValueMeasure, readonly string[]>> = Object.freeze({
+  actual: ['actual', '实际值', '实际', '公布值', '公布'],
+  previous: ['previous', '前值', '上月', '上期'],
+  consensus: ['consensus', 'forecast', '预期', '市场预期']
+})
+
+const measureWordOf = (measure: ReleaseValueMeasure): string => measureWords[measure][0]!
+
+/**
+ * 检索词只有这一处实现。带上发布日与期次，是因为「核心 PCE 年率 3.3%」这类短句会命中一堆别的月份。
+ */
+export function releaseValueSearchKeyword(expectation: ReleaseValueExpectation): string {
+  const name = expectation.metricName?.trim() || expectation.metricKey
+  return `${expectation.country} ${name} ${expectation.period} ${expectation.releaseDate} ${measureWordOf(expectation.measure)}`
+}
+
+const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'] as const
+
+/**
+ * 原文自己说的期次，归一成 `YYYY-MM`；说不出来就是 `undefined`（不说就等于没确认）。
+ *
+ * 认四种写法：`2026-10` / `2026年10月` / `10 月`（同年，取发布日本身的年份）/ `October 2026`。
+ * 「10 月」这种没说年份的，用发布日的年份补——发布日是我们给的，它就在这一期上；补完**仍然要
+ * 等于要查的期次**，所以这样补不会把上一期当成这一期。
+ */
+export function periodStatedIn(content: string, releaseDate: string): string | undefined {
+  const text = content.replace(/\s+/gu, ' ')
+  const releaseYear = releaseDate.slice(0, 4)
+
+  const iso = /(\d{4})-(\d{2})(?!\d)/u.exec(text)
+  if (iso) return `${iso[1]}-${iso[2]}`
+
+  const cn = /(\d{4})\s*年\s*(\d{1,2})\s*月/u.exec(text)
+  if (cn) return `${cn[1]}-${cn[2]!.padStart(2, '0')}`
+
+  const en = new RegExp(`(${monthNames.join('|')})\\s+(\\d{4})`, 'iu').exec(text)
+  if (en) {
+    const month = monthNames.indexOf(en[1]!.toLowerCase() as typeof monthNames[number]) + 1
+    if (month > 0) return `${en[2]}-${String(month).padStart(2, '0')}`
+  }
+
+  const monthOnly = /(\d{1,2})\s*月/u.exec(text)
+  if (monthOnly) {
+    const month = Number(monthOnly[1])
+    if (month >= 1 && month <= 12) return `${releaseYear}-${String(month).padStart(2, '0')}`
+  }
+  return undefined
+}
+
+/** 原文里「这个测度 = 一个数」的那一行；读不到返回 `undefined`。 */
+export function statedMeasureValue(content: string, measure: ReleaseValueMeasure): string | undefined {
+  const words = measureWords[measure].map((word) => word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('|')
+  const match = new RegExp(`(?:${words})\\s*[:：=]?\\s*([-+]?\\d+(?:[.,]\\d+)?\\s*(?:%|K|M|B|千|万|亿|pp)?)`, 'iu')
+  const found = match.exec(content.replace(/\s+/gu, ' '))
+  return found?.[1]?.trim()
+}
+
+function excerptAround(content: string, value: string): string {
+  const normalized = content.replace(/\s+/gu, ' ').trim()
+  const at = normalized.indexOf(value)
+  if (at < 0) return normalized.slice(0, releaseValueSnippetLimit)
+  const start = Math.max(0, at - Math.floor(releaseValueSnippetLimit / 3))
+  return normalized.slice(start, start + releaseValueSnippetLimit).trim()
+}
+
+function isOfficialHost(domain: string): boolean {
+  return /(?:^|\.)(?:gov|gov\.[a-z]{2}|europa\.eu|imf\.org|oecd\.org|bls\.gov)$/u.test(domain)
+}
+
+export function createCalendarReleaseValueLookup(
+  deps: CalendarReleaseValueLookupDeps
+): CalendarReleaseValueLookup {
+  const now = deps.now ?? (() => new Date().toISOString())
+
+  return async (expectation) => {
+    if (deps.searchWeb === undefined) return unavailable('not-enabled')
+    if (deps.enabled !== undefined && !(await deps.enabled())) return unavailable('not-enabled')
+
+    const keyword = releaseValueSearchKeyword(expectation)
+    let results: Readonly<{ title?: string; url: string; content: string }>[]
+    try {
+      const response = await deps.searchWeb({ keywords: [keyword] })
+      results = [...(response.results ?? [])]
+    } catch {
+      // 检索自己出错与「网上没有」分开：一个该重试，一个该等有新内容。
+      return unavailable('search-error')
+    }
+
+    const fetchedAt = now()
+    const evidence: ReleaseValueEvidence[] = []
+    for (const result of results) {
+      const content = typeof result.content === 'string' ? result.content : ''
+      const value = statedMeasureValue(content, expectation.measure)
+      if (value === undefined) continue
+      const validation = validateReleaseValueEvidence({
+        value,
+        url: result.url,
+        fetchedAt,
+        snippet: excerptAround(content, value),
+        // 期次与指标由**原文**给：原文没说期次就是没确认，交给校验判 period-mismatch。
+        period: periodStatedIn(content, expectation.releaseDate) ?? '',
+        metricKey: expectation.metricKey
+      }, expectation)
+      if (validation.ok) evidence.push(validation.evidence)
+    }
+
+    if (evidence.length === 0) return unavailable('not-found')
+    // 两个来源两个数：不替读者选，报冲突。
+    const distinct = [...new Set(evidence.map((entry) => entry.value))]
+    if (distinct.length > 1) return unavailable('conflicting-sources')
+    // 同值多条时官方站优先：读者点开要看到最权威的那一页。
+    const best = [...evidence].sort((left, right) =>
+      (isOfficialHost(left.domain) === isOfficialHost(right.domain) ? 0 : isOfficialHost(left.domain) ? -1 : 1))[0]!
+    return Object.freeze({ state: 'found', evidence: best })
+  }
+}
+
+function unavailable(reason: ReleaseValueUnavailableReason): ReleaseValueLookupResult {
+  return Object.freeze({ state: 'unavailable', reason })
+}
