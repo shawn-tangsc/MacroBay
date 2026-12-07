@@ -1127,8 +1127,8 @@ describe('analysisOrchestrator', () => {
      * 六问、作者是生肖 bot、四段由配置合成。
      */
     it('runs the market-state profile for a market-state signal, six questions, own slices', async () => {
+      // 第一问（刚刚发生了什么）这次写具名缺口、不调模型，所以模型回答从第二问（nature）开始。
       const answers = [
-        '这一拍是 BTC 在动，15 分钟涨 0.4%。',
         '急动性质：2 小时与前值同向，属突破区间。',
         '跨资产同步：美元 15 分钟跌 0.05%，纳指同向走强。',
         '接下来盯 24 小时相对强弱与美元 1 小时变化。',
@@ -1161,11 +1161,13 @@ describe('analysisOrchestrator', () => {
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
       })
       await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
-      expect(invokeText).toHaveBeenCalledTimes(6)
+      // 信号运行但**账本里没有这次运行的行**：第一问（刚刚发生了什么）写具名缺口，不问模型。
+      expect(invokeText).toHaveBeenCalledTimes(5)
       const stored = commit.mock.calls[0]![0].summary
-      // 第一段仍是「谁在动」；第二段是**结构与来路**两问合一段（89a6f60f6 的共振版配置）。
+      // 第一段是**刚刚发生了什么**（这次账本没有该运行的行 → 具名缺口，不编触发理由）；
+      // 第二段是「谁在动」+「结构与来路」（共振版配置，`96…` 之后第一问多了触发句）。
       expect(stored.sessionNarrative).toMatchObject({
-        previous: '这一拍是 BTC 在动，15 分钟涨 0.4%。',
+        previous: '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。',
         judgement: '急动性质：2 小时与前值同向，属突破区间。\n\n跨资产同步：美元 15 分钟跌 0.05%，纳指同向走强。'
       })
       // 第三段只剩「接下来盯什么」：跨资产那一答已经并进第二段，不许在这里再出现一次。
@@ -1188,6 +1190,9 @@ describe('analysisOrchestrator', () => {
         '1 日净减 8.4 亿美元，7 日累计净流出 26 亿美元；连续四个交易日同向。',
         '只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废。',
         '下一轮看：稳定币总供给的 7 日方向。',
+        // 第四段「动作」：短版的动作段是**两行固定形状**（建议/避免），只写动作、不写数字——
+        // 没有这两行会被判成 `plan-contains-number` 的缺口（夹具必须按真实形状写）。
+        '建议：等方向转向再说\n避免：先不加仓。',
         '方向：震荡｜置信度：中'
       ]
       let asked = 0
@@ -1218,8 +1223,8 @@ describe('analysisOrchestrator', () => {
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
       })
       await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
-      // 短版五问：结论、论证、预期判断、观察点、芯片。
-      expect(invokeText).toHaveBeenCalledTimes(5)
+      // 短版六问：结论、论证、预期判断、观察点、动作、芯片。
+      expect(invokeText).toHaveBeenCalledTimes(6)
       const stored = commit.mock.calls[0]![0].summary
       // 结论段就是模型写的那句：id 对得上，才不是兜底缺口句。
       expect(stored.sessionNarrative.previous).toBe(answers[0])
@@ -1228,8 +1233,8 @@ describe('analysisOrchestrator', () => {
       expect(stored.sessionNarrative.judgement).toBe(answers[1])
       expect(stored.sessionNarrative.expectation).toContain(answers[2])
       expect(stored.sessionNarrative.expectation).toContain(answers[3])
-      // 动作段没有：空串，不是缺口句。
-      expect(stored.sessionNarrative.plan).toBe('')
+      // 动作段就是动作那一问的答案（六问的真实形状），不是缺口句。
+      expect(stored.sessionNarrative.plan).toContain(answers[4])
       // `dataGaps` 为空时，任何一段都不许出现「这次没拿到」。
       expect(stored.conclusion.dataGaps).toEqual([])
       for (const section of [stored.sessionNarrative.previous, stored.sessionNarrative.judgement, stored.sessionNarrative.expectation, stored.sessionNarrative.plan]) {
