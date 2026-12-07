@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { createStructuredModelInvocationService, stripChatTemplateTokens } from '@platform/ai/invocation/structuredModelInvocation'
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 
+import { NEWS_SENTIMENT_EVENT_KINDS } from '../schema/newsSentiment'
 import {
   FIELD_TOKEN_BUDGET,
+  NEWS_SENTIMENT_EVENT_KIND_CRITERIA,
   estimatedTokens,
   parseDirectionAnswer,
   parseStrengthAnswer,
@@ -207,5 +209,25 @@ describe('三问字段流', () => {
   it('不剥除时事件类会退化成 other —— 这条钉住上面那条用例真的在测剥除', () => {
     expect(parseDirectionAnswer('bearish | BTC | delisting<|im_end|>')?.eventKind).toBe('other')
     expect(parseDirectionAnswer(stripChatTemplateTokens('bearish | BTC | delisting<|im_end|>'))?.eventKind).toBe('delisting')
+  })
+
+  it('事件类的判据逐类写在提示词里（只给名字时小模型全落 other）', async () => {
+    // 2026-12-08 实测：只列 11 个名字，国债拍卖那类全被判成 other；补了半句判据后
+    // 三条真实新闻分别落 macro-release / delisting / macro-release。
+    for (const kind of NEWS_SENTIMENT_EVENT_KINDS) {
+      expect(NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind], kind).toBeTruthy()
+      expect(NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind].length, kind).toBeGreaterThan(10)
+    }
+    const { call, messages } = mockCall({
+      direction: ['neutral | U.S. Treasuries,Federal Reserve | macro-release'],
+      strength: ['2'],
+      title: ['美国国债小幅收平']
+    })
+    await scoreWithFieldQuestions({ ...base, call })
+    const system = messages.direction![0]!.find((message) => message.role === 'system')!.content
+    // 每一类的判据都必须真的进到提示词里，而不是只存在常量表里。
+    for (const kind of NEWS_SENTIMENT_EVENT_KINDS) {
+      expect(system).toContain(`${kind} = ${NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind]}`)
+    }
   })
 })

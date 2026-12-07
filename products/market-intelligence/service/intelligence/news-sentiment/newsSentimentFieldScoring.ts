@@ -77,12 +77,32 @@ export function estimatedTokens(text: string): number {
   return Math.ceil(text.length / 2)
 }
 
+/**
+ * 事件类的判据（2026-12-08 实测校准）：只给 11 个名字，小模型只认得出最典型的词，
+ * 宏观类一律落 `other`——国债拍卖那条剥完模板符之后仍然是 `other`。每类补半句「什么时候算它」，
+ * 判据仍写在这一个提示词里（不拆问：拆了调用次数与耗时都翻倍）。
+ */
+export const NEWS_SENTIMENT_EVENT_KIND_CRITERIA: Readonly<Record<NewsSentimentEventKind, string>> = Object.freeze({
+  exploit: 'a hack, breach or stolen funds',
+  halt: 'trading or withdrawals suspended or resumed',
+  listing: 'an exchange adds a coin or pair',
+  delisting: 'an exchange removes a coin or pair',
+  'etf-approval': 'a fund or ETF approved, rejected or launched',
+  enforcement: 'a regulator fines, charges or bans someone',
+  'macro-release': 'a central bank, treasury or statistics office RELEASES a number or decision — rate decisions, treasury auctions, CPI, GDP, payrolls; if the item reports such a release, choose this even when policy is also mentioned',
+  policy: 'a law, rule or government policy is decided or proposed; never a data release',
+  'market-move': 'a price or flow move is the news itself',
+  corporate: 'a company acts: earnings, funding, layoffs, treasury purchase',
+  other: 'nothing above fits'
+})
+
 const DIRECTION_SYSTEM = [
   'You score one crypto-market article. Answer with exactly ONE line:',
   'direction | entities | eventKind',
   'direction is one of: bullish, bearish, neutral, mixed.',
   'entities are 0-3 coin or institution names that appear in the article, comma separated; leave empty when none.',
-  'eventKind is ONE of: ' + NEWS_SENTIMENT_EVENT_KINDS.join(', ') + '; use "other" when none fits.',
+  'eventKind is ONE of the following; pick the first whose description fits, and use "other" only when none does:',
+  ...NEWS_SENTIMENT_EVENT_KINDS.map((kind) => `${kind} = ${NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind]}`),
   'Example: bearish | BTC,ETF | exploit',
   'No explanation, no markdown.'
 ].join(' ')
@@ -166,7 +186,12 @@ export function parseDirectionAnswer(text: string): Readonly<{
     .map((name) => name.trim())
     .filter((name) => name.length > 0)
     .slice(0, 3)
-  const rawKind = (segments[2] ?? '').trim().toLowerCase()
+  // 第三段**整段缺失**（模型只回了两段）= 这一次没答完，按无效处理、交给那一次重试；
+  // 而「答了但不在闭集里」（例如模板符没被剥掉的 `delisting<|im_end|>`）沿用既有口径降级成 other，
+  // 不在这里判整条无效——那是平台剥除那一层的事，用例已经钉住它。
+  const third = segments[2]
+  if (third === undefined || third.trim().length === 0) return undefined
+  const rawKind = third.trim().toLowerCase()
   const eventKind = (NEWS_SENTIMENT_EVENT_KINDS as readonly string[]).includes(rawKind)
     ? rawKind as NewsSentimentEventKind
     : 'other'
