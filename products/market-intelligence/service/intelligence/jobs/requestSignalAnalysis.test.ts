@@ -29,6 +29,9 @@ function fakeRepository() {
       findEventGroupByMergeKey: (mergeKey: string) => [...groups.values()].find(group => group.mergeKey === mergeKey),
       listEventGroups: () => [...groups.values()],
       listRuns: () => [] as readonly unknown[],
+      // 线的判据（`interpretationKindForGroup`）要读快照：空数组＝这个组还没有带触发指针的快照，
+      // 于是只看组类型。真仓库同签名，这里不另造一套语义。
+      listSnapshots: () => [] as readonly unknown[],
       appendTriggerLedger: (row: LedgerRow) => {
         const existing = ledger.find(entry => entry.eventGroupId === row.eventGroupId && entry.triggerKey === row.triggerKey && entry.changeHash === row.changeHash)
         if (existing) { Object.assign(existing, { decision: row.decision, reasonCode: row.reasonCode, evidence: row.evidence }); return existing.id }
@@ -121,6 +124,23 @@ it('names every module signal as the event line, never the calendar line', () =>
   // refuses it outright anyway: an unregistered key must never spend the event allowance.
   expect(analysisRunLineOf('signal.debug')).toBe('calendar')
   expect(analysisRunLineOf('signal.a.b.c')).toBe('calendar')
+})
+
+it('舆情信号走新闻线，其余模块仍走市场线（用户 2026-12-07：自动也按新闻解读）', async () => {
+  // 之前这里写死 `analysisKind: 'market'`，于是舆情强档的自动分析走市场线的提示词与校验：
+  // 读者看到的是一篇市场综述（方向/传导/情景），而不是「这条新闻讲了什么」。
+  // 判据只复用 `interpretationKindForGroup`（组类型 → 线），不在这里另写一份。
+  const news = entry()
+  await expect(news.service({
+    signals: [{ signal: signal({ moduleId: 'news-sentiment', ruleId: 'strong-story', severity: 'high', dedupeKey: 'story:2026-12-07:item-9' }), window }],
+    groupType: 'sentiment'
+  })).resolves.toMatchObject({ state: 'queued' })
+  expect((news.enqueued[0] as { payload: Record<string, unknown> }).payload).toMatchObject({ analysisKind: 'news' })
+
+  // 其余模块一个字不变：不是新闻线，不许被这条判据顺手带过去。
+  const other = entry()
+  await expect(other.service(request())).resolves.toMatchObject({ state: 'queued' })
+  expect((other.enqueued[0] as { payload: Record<string, unknown> }).payload).toMatchObject({ analysisKind: 'market' })
 })
 
 it('hands the freeze job a payload its entry boundary accepts, module and all', async () => {

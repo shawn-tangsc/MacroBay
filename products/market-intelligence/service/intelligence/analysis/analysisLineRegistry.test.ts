@@ -10,6 +10,7 @@ import type { NewsInterpretationBody } from '../../../contracts/newsInterpretati
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { createAnalysisRunService } from './analysisRunService'
 import { lineFor } from './analysisLineRegistry'
+import { toSummaryParagraphs } from './newsValidation'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { marketAnalysisLine } from './marketAnalysisLine'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
@@ -267,17 +268,26 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
       analysisRunId: run.id, createdAt: asOf
     })
     const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    // 身份行由校验算出、随结果流下来；这里显式给一句，用来区分「推的是新闻线自己那句」还是
+    // 「另一条线的 summary」。
+    const identityLine = '【中】Jensen Huang to Face Another Classified Congressional Questioning｜Binance Square · 12-07 10:16'
     await lineFor('news').persist(run, newsBody, {
       repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-news',
-      notifyAnalysisConclusion
+      identityLine, notifyAnalysisConclusion
     })
     expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
-    expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({
+    const notice = notifyAnalysisConclusion.mock.calls[0]![0] as Record<string, unknown>
+    expect(notice).toMatchObject({
       runId: run.id,
       triggerKey: run.triggerKey,
       bucket: `signal-high-triggered:${group.id}`,
       conclusionDirection: 'bearish'
     })
+    // 推送正文取的是**新闻线自己的**第一段（身份行 + what 三句），不是市场线的 `conclusion.summary`：
+    // 用户 2026-12-07 要「自动也按新闻解读」，读者在手机上看到的形状必须跟着换。
+    const paragraphs = toSummaryParagraphs(newsBody, 'zh-CN')
+    expect(notice.summary).toBe(`${identityLine}${paragraphs.summary}`)
+    expect(notice.summary).not.toContain('结论一句。')
   } finally {
     repository.close()
   }

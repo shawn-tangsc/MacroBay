@@ -633,9 +633,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     const run = analysisRunId ? repository.getRun(analysisRunId) : undefined
     if (!run) return
     // 这里原来还有一道 R39 闸：快照带触发指针且 `analysisKind !== 'news'` 就在调模型前退休这条运行。
-    // 与恢复路径那条同因同因被删（2026-12-02 用户恢复自动舆情分析后，信号触发的舆情运行本身就是
-    // `analysisKind: 'market'`，这道闸把它自己该跑的运行拦掉了）。快照里现在确有那条新闻，
-    // 「不许读不到新闻还去写综述」这条要求仍由校验器守着（缺证据就拒收，不是靠这里提前退休）。
+    // 它在 2026-12-02 被删：当时信号触发的舆情运行写的是 `'market'`，这道闸拦掉了自己该跑的运行。
+    // 2026-12-07 起那条运行本来就写 `'news'`（用户：自动也按新闻解读），闸的前提不再成立，
+    // **不要加回来**——「不许读不到新闻还去写综述」由校验器守着（缺证据就拒收）。
     // The switch may have been turned off while this run sat in the queue. Ending it as cancelled
     // says what happened; calling the model anyway would spend the request the switch was there to
     // prevent.

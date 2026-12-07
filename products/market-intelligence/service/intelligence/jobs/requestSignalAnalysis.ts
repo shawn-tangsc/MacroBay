@@ -4,6 +4,7 @@ import { queuedSignalEvidence, type SignalWithWindow } from '../../../contracts/
 import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'
 import { eventGroupPolicy } from '../analysis/eventGroupService'
 import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
+import { interpretationKindForGroup } from '../analysis/analysisInterpretationKind'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
 import { signalTriggerRetryPolicy, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
@@ -209,7 +210,11 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         // `review`，其余信号仍是对已有判断的修正。写死 `correction` 会让时间轴的 review 分支
         // 永远不命中（2026-12-02 库里 15 条日历 run 全是 correction）。
         payload: {
-          analysisKind: 'market',
+          // **哪条线由组类型决定，不在这里写死**（用户 2026-12-07：自动触发也按新闻解读）。
+          // 舆情强档的组是 sentiment 组，于是自动那份与读者右键那份是同一套提示词、同一套校验、
+          // 同一份证据——两条链只在「准入」与「去向」上不同，不再各写一篇。
+          // 判据复用 `interpretationKindForGroup`（与手动入口同一个函数），不在这里另写一份。
+          analysisKind: interpretationKindForGroup(group, deps.repository),
           // 徽记来源：这一批信号属于哪个模块。冻结作业把它原样带到运行行上，不在这里另算一次。
           moduleId: primary.signal.moduleId,
           // 舆情这条腿必须把「哪条新闻」带进去（用户 2026-12-02：解读要围绕那条新闻）。
