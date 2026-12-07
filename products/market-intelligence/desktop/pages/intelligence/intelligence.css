@@ -60,7 +60,7 @@
 .mi-analysis-timeline-entry small { color: var(--mi-terminal-muted); font-size: 10px; }
 
 .mi-analysis-timeline {
-  min-height: 100%;
+  /* min-height: 100% 已删（用户 2026-12-07 16:5x 在 DevTools 里逐条取消验证：只去掉这一条就正常）。 */
   padding: 26px 32px;
   background: var(--bg);
   color: var(--text);
