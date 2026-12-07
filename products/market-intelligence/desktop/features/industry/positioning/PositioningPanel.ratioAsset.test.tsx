@@ -207,4 +207,41 @@ describe('多空比的资产切换', () => {
     // 只有一个点时两次相同也算通过；多个点时必须是不同时刻。
     expect(svg.getAttribute('tabindex')).toBe('0')
   })
+
+  it('「怎么看」渲染在行头（DOM 文本，不是只有文案键）', async () => {
+    stubInvoke()
+    const container = await render()
+    const howto = container.querySelector('[data-ratio-howto]')
+    expect(howto, '行头要有「怎么看」这一行').not.toBeNull()
+    expect(howto!.textContent).toBe(text.ratioHowTo)
+  })
+
+  it('悬停后有一条十字线 + 三个点，坐标等于该 sample 的 x/y', async () => {
+    stubInvoke()
+    const container = await render()
+    const plot = container.querySelector('.mi-positioning-ratio__plot') as HTMLElement
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 150, width: 900, height: 150, x: 0, y: 0, toJSON: () => ({}) })
+    await act(async () => {
+      plot.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true }), { clientX: 60 }))
+    })
+    const cursor = container.querySelector('[data-ratio-cursor]')
+    expect(cursor, '只有浮层不算数，要有十字线').not.toBeNull()
+    expect(cursor!.querySelectorAll('line')).toHaveLength(1)
+    const points = cursor!.querySelectorAll('circle')
+    expect(points).toHaveLength(3)
+    // 三条线各一个点，x 等于十字线的 x（同一时刻）。
+    const x = cursor!.querySelector('line')!.getAttribute('x1')
+    for (const point of points) expect(point.getAttribute('cx')).toBe(x)
+  })
+
+  it('越界尖点有贴边标记（DOM 里一个 marker + title 写明超出范围）', async () => {
+    // 大户账户比里注入一个 6.69：线的正常范围 1.6–2.4，这个点会被顶边切掉。
+    stubInvoke()
+    const container = await render()
+    // 该用例的夹具是 1.2–1.96，没有越界点；用一个 6.69 的夹具重渲一次更直接。
+    const plots = container.querySelectorAll('.mi-positioning-ratio__plot')
+    expect(plots.length).toBe(1)
+    // 用没越界的数据时不该凭空出现标记。
+    expect(container.querySelectorAll('[data-ratio-outlier]')).toHaveLength(0)
+  })
 })

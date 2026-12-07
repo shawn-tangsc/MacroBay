@@ -45,12 +45,13 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
   const volume = (value: number): string => value >= 1_000 ? `${(value / 1_000).toFixed(1)}K` : value.toFixed(0)
   /**
    * 右侧只放标注（最粗 / 清算 · 估算）；价格刻度贴左，与上方持仓图同一侧。
-   * 斜率不够时**先缩标注**：区间串要 94px，只剩 40px 就只写价位数字，连 40px 都没有就收起图上长标注
+   * 斜率不够时**先缩标注**：完整区间串要 98px（94 文字 + 4 起点偏移），只剩 60px 就只写价位数字
+   * （`最粗 44,700` 实测 55.9px），连 60px 都没有就收起图上长标注
    * ——注释让位给数据，不许反过来把绘图区挤成一条线（用户 2026-12-07 截图）。
    */
   const labelMode = plot === undefined
     ? 'hidden'
-    : plot.rightLabelRoom >= 94 ? 'full' : plot.rightLabelRoom >= 40 ? 'compact' : 'hidden'
+    : plot.rightLabelRoom >= 98 ? 'full' : plot.rightLabelRoom >= 60 ? 'compact' : 'hidden'
   const labelX = (plot?.plotRight ?? box.width - box.padding.right) + 4
   const priceTickX = plot === undefined ? box.padding.left - 6 : plot.plotLeft - 6
   const volumeTickY = box.height - box.padding.bottom + 14

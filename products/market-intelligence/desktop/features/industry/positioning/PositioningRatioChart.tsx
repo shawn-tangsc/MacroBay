@@ -83,6 +83,9 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
         ariaLabelKey="pages.intelligence.portal.dashboard.positioning.ratioAssetGroup"
         resolveText={resolveText} />
       <span className="mi-positioning-ratio__window">{text.ratioWindow}</span>
+      {/* 「怎么看」与足迹图同一套规格：文案与样式早就有，缺的是这一行渲染
+          （界面设计 2026-12-07：死键 + 死 CSS）。 */}
+      <span className="mi-positioning-ratio__howto" data-ratio-howto="">{text.ratioHowTo}</span>
       <ul className="mi-positioning-ratio__legend">
         {RATIO_SERIES_STYLE.map((style) => (
           <li key={style.id} data-series={style.id}>
@@ -109,6 +112,26 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
         }}>
         <line className="mi-positioning-ratio__balance" x1={box.padding.left} x2={box.width - box.padding.right}
           y1={plot.balanceY} y2={plot.balanceY} />
+        {/* 十字线与三个点：只有浮层不算数——读者要知道读的是哪一个 x，键盘移动时更得看得见。 */}
+        {active === undefined ? null : (
+          <g className="mi-positioning-ratio__cursor" data-ratio-cursor={active.at}>
+            <line x1={active.x} x2={active.x} y1={box.padding.top} y2={box.height - box.padding.bottom} />
+            {RATIO_SERIES_STYLE.map((style) => {
+              const y = active.y[style.id]
+              return y === undefined ? null : (
+                <circle key={style.id} cx={active.x} cy={y} r={2.5} fill={style.colorVar}
+                  data-cursor-series={style.id} />
+              )
+            })}
+          </g>
+        )}
+        {/* 越界尖点：不撑轴，但必须在图上看得见（ETH 大户账户比 6.69 被顶边切掉像渲染坏了）。 */}
+        {plot.outliers.map((outlier) => (
+          <g key={`outlier-${outlier.series}-${outlier.observedAt}`} data-ratio-outlier={outlier.series}>
+            <circle cx={outlier.x} cy={outlier.y} r={2} className="mi-positioning-ratio__outlier" />
+            <title>{`${text.ratioSeries[outlier.series]} ${outlier.ratio.toFixed(2)} 超出显示范围`}</title>
+          </g>
+        ))}
         {/* y 标签一起排（模型已按 14px 最小间距筛过）：1.0 是基准、永远在；数值档挤了就让位。 */}
         {plot.yLabels.map((label) => (
           <text key={`${label.kind}-${label.y}`}
