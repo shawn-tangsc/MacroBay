@@ -380,6 +380,9 @@ describe('market analysis data-access matrix', () => {
     expect(marketIntelligenceProductManifest.skills.map(skill => skill.id)).toEqual([
       'market-analysis-skill-v1',
       'daily-brief-editor-skill-v1',
+      // 2026-12-08 补：日历播报那条线加了取数规矩这份 skill（`contracts/agentSkills.ts:18`），
+      // 这份期望没跟。补的是期望，不是行为——manifest 本身没动。
+      'calendar-release-value-lookup-skill-v1',
       'macro-event-analysis-skill-v1',
       'news-sentiment-analysis-skill-v1',
       'market-state-skill-v1',
@@ -406,8 +409,8 @@ describe('market analysis data-access matrix', () => {
       workflowIds: ['market-analysis-auto-run-v1']
     })
     expect(agents.get('macro-event-analyst')).toMatchObject({
-      toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
-      skillIds: ['macro-event-analysis-skill-v1'], workflowIds: []
+      toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure', 'search_release_value'],
+      skillIds: ['macro-event-analysis-skill-v1', 'calendar-release-value-lookup-skill-v1'], workflowIds: []
     })
     expect(agents.get('news-sentiment-analyst')).toMatchObject({
       toolIds: ['get_market_analysis_context', 'explain_figure'],
