@@ -12,6 +12,7 @@ import { createAnalysisRunService } from './analysisRunService'
 import { lineFor } from './analysisLineRegistry'
 import { toSummaryParagraphs } from './newsValidation'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { marketAnalysisLine } from './marketAnalysisLine'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
@@ -158,13 +159,13 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     const summary = repository.getSummaryForRun(run.id)
     expect(summary).toMatchObject({ analysisKind: 'news', eventGroupId: group.id, version: 1 })
     expect(repository.getRun(run.id)?.status).toBe('succeeded')
-    // 不写预测、不写时间轴、不挂组当前结论、不写会话摘要。
+    // 不写预测、不挂组当前结论、不写会话摘要——这三件是「市场面」的东西，新闻线仍不碰。
     expect(repository.listPredictions(summary!.id)).toEqual([])
-    expect(repository.listTimeline({ eventGroupId: group.id }).items).toEqual([])
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBeNull()
     expect(appendRunSummary).not.toHaveBeenCalled()
-    // 读者手动那条（`news.manual`）不推：它既没有达门槛的原因码，也不是信号键。
-    expect(notifyAnalysisConclusion).not.toHaveBeenCalled()
+    // 但时间轴要写（用户 2026-12-07：读者得在十二生肖殿看到申猴干了活），推送也要发。
+    expect(repository.listTimeline({ eventGroupId: group.id }).items).toHaveLength(1)
+    expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
 
     // 同一条新闻的第二次解读：版本按行递增，不撞 (event_group_id, version) 唯一键。
     const second = claimedRun(repository, 'news', 'mi-ar-news-2', 'correction')
@@ -280,7 +281,7 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
     expect(notice).toMatchObject({
       runId: run.id,
       triggerKey: run.triggerKey,
-      bucket: `signal-high-triggered:${group.id}`,
+      bucket: group.id,
       conclusionDirection: 'bearish'
     })
     // 推送正文取的是**新闻线自己的**第一段（身份行 + what 三句），不是市场线的 `conclusion.summary`：
@@ -293,6 +294,53 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
   } finally {
     repository.close()
   }
+})
+
+it('两个入口同形同去向：自动与读者点各跑一次，线/提示词/校验/去向逐项相同', async () => {
+  // 用户 2026-12-07 原话「都统一，怎么还有新闻线和按条的区别」。触发入口只决定**谁发起**，
+  // 不许决定产出与去向——这条把两个入口的产物逐项摆在一起比，任一项分叉就红。
+  const outcomes: Record<string, unknown>[] = []
+  for (const [index, triggerKey] of ['signal.news-sentiment.strong-story', 'news.manual'].entries()) {
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      const service = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => `mi-ar-entry-${index}` })
+      const run = service.enqueue({
+        analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+        snapshotId: snapshot().id, snapshotHash: snapshot().snapshotHash, analysisPhase: 'initial', triggerKey
+      }).run
+      expect(repository.claimRun(run.id, later)).toBe(true)
+      const notifyAnalysisConclusion = vi.fn(async () => undefined)
+      await lineFor('news').persist(run, newsBody, {
+        repository, snapshot: snapshot(true), now: later, idFactory: () => `mi-as-entry-${index}`,
+        identityLine: '【中】某条新闻｜Binance Square · 12-07 11:38', notifyAnalysisConclusion
+      })
+      const summary = repository.getSummaryForRun(run.id)!
+      const entries = repository.listTimeline({ eventGroupId: group.id }).items
+      const persisted = repository.getRun(run.id)!
+      outcomes.push({
+        summaryKind: summary.analysisKind,
+        summaryText: summary.conclusion?.summary,
+        changeText: summary.conclusion?.change,
+        causalChain: summary.conclusion?.causalChain,
+        promptVersion: persisted.promptVersion,
+        skillVersion: persisted.skillVersion,
+        outputSchemaVersion: persisted.outputSchemaVersion,
+        timelineKind: entries[0]?.kind,
+        timelineStatus: entries[0]?.status,
+        timelineCount: entries.length,
+        // 作者也读同一处：两个入口的推送署名必须一样（用户：同一个作者）。
+        author: sourceAgentIdOfRun(persisted) ?? null,
+        pushes: notifyAnalysisConclusion.mock.calls.length
+      })
+    } finally {
+      repository.close()
+    }
+  }
+  expect(outcomes[0]).toEqual(outcomes[1])
+  // 顺带把「去向」写成明文：两条都写时间轴、都推一次。这一行是这次口径的唯一判据。
+  expect(outcomes[0]).toMatchObject({ timelineCount: 1, pushes: 1, summaryKind: 'news' })
 })
 
 /**

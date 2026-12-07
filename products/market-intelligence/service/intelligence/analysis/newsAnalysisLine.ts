@@ -5,8 +5,7 @@ import type {
 import type { AnalysisLine } from './analysisLineRegistry'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { repairableRejection } from './analysisModelRepair'
-import { analysisConclusionPushEligible } from './analysisConclusionPush'
-import { makeAnalysisRecordId } from './analysisRecordBuilders'
+import { buildPublishedTimeline, makeAnalysisRecordId } from './analysisRecordBuilders'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
 import { withNewsIdentityLine } from './analysisNewsIdentityRule'
@@ -89,19 +88,22 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
       evidenceRefs: [...new Set([body.what.evidenceRefId, ...body.reading.checks.map(check => check.evidenceRefId)])],
       newsInterpretation: record
     }
-    deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions: [], recordGroupPointer: false })
-    // N12：新闻线落库之后与市场线**同一套**推送（同一个构造器、同一个 notifier、同一处原因码判据）。
-    // 不新造判定路径：这里只把 notice 需要的原料凑齐——结论句、方向、引用的事实、运行自带的 moduleId。
-    const triggerReasonCode = deps.repository.triggerReasonOf?.(run.id)
-    if (deps.notifyAnalysisConclusion === undefined || !analysisConclusionPushEligible({
-      triggerKey: run.triggerKey,
-      ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })
-    })) return
+    // 时间轴要写（用户 2026-12-07）：十二生肖殿读的就是时间轴，不写就等于把申猴干的活藏起来。
+    // 市场面那三件仍不碰——预测、组当前结论指针、会话摘要（`recordGroupPointer: false`）。
+    const timeline = buildPublishedTimeline(run, summary, deps.idFactory)
+    deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions: [], timeline, recordGroupPointer: false })
+    // N12：新闻线落库之后与市场线**同一套**推送（同一个构造器、同一个 notifier）。
+    // **去向不看触发入口**（用户 2026-12-07「都统一」）：系统自动跑的和读者点的一样，都推。
+    // 保护另有一套，就在 notifier 里（同一故事每天一条、模块每天 30 条、去重、免打扰），
+    // 那是闸，不是「手动不推」这种按来源开的豁免——把豁免写在入口上，两条入口就会慢慢长出两套。
+    if (deps.notifyAnalysisConclusion === undefined) return
     try {
       await deps.notifyAnalysisConclusion({
         runId: run.id,
         triggerKey: run.triggerKey,
-        bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
+        // 去重桶只按**故事**（事件组）：同一条新闻今天被自动跑一次、读者又点一次，是同一件事，
+        // 只该响一次手机。写成「原因码 + 组」会让两个入口各占一个桶、同一条新闻推两遍。
+        bucket: run.eventGroupId,
         moduleId: run.moduleId ?? null,
         // 谁发的这次运行：手机回复这条推送要落到那个角色（取不到就不传）。
         ...(sourceAgentIdOfRun(run) === undefined ? {} : { sourceAgentId: sourceAgentIdOfRun(run) }),
