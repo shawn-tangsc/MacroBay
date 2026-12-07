@@ -1,5 +1,6 @@
 import { createFuturesCrowdingRead } from './futures-crowding/futuresCrowdingRead'
 import { createFuturesCrowdingCollector } from './futures-crowding/futuresCrowdingCollector'
+import { createFuturesCrowdingReader } from './futures-crowding/futuresCrowdingReader'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from './store/futuresCrowdingStore'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
@@ -219,15 +220,24 @@ export function createIntelligenceRuntimes(input: {
     },
     ...(hooks?.log === undefined ? {} : { log: hooks.log })
   })
+  /**
+   * 库优先读路径（2026-12-07）：库新鲜（<= 2 小时）直接答、零请求；过期或空才现取并回写。
+   * 没建出库时退回现取——一个可选能力打不开，不该让整行消失。
+   */
+  const futuresCrowdingReader = futuresCrowdingStore === undefined ? undefined : createFuturesCrowdingReader({
+    read: futuresCrowdingRead,
+    store: futuresCrowdingStore
+  })
   // 启动时对一次表：读者关掉的项不该还挂着作业。
   void futuresCrowdingCollector?.sync()
 
   const publicQueryService = createMarketIntelligencePublicQueryService({
     pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore,
     futuresCrowding: {
-      ratios: (queryInput) => futuresCrowdingRead.ratios(queryInput),
-      liquidationMap: (queryInput) => futuresCrowdingRead.liquidationMap(queryInput),
-      footprint: (queryInput) => futuresCrowdingRead.footprint(queryInput)
+      // 库命中零请求；过期或空才落到 0xRouter。
+      ratios: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).ratios(queryInput),
+      liquidationMap: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).liquidationMap(queryInput),
+      footprint: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).footprint(queryInput)
     }
   })
   // The divergence card asks whether the day's news was priced; that needs the same scored
