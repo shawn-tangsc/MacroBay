@@ -202,8 +202,8 @@ export const capitalNarrativeSectionLabels = Object.freeze({
  */
 export const capitalQuietNarrativeSectionLabels = Object.freeze({
   // 四段（用户 2026-12-07 定，手动/自动一样）：结论 / 依据 / 判断 / 操作建议。
-  'zh-CN': Object.freeze({ previous: '结论', judgement: '依据', expectation: '判断', plan: '操作建议' }),
-  'en-US': Object.freeze({ previous: 'The call', judgement: 'Why', expectation: 'What is likely', plan: 'What to do' })
+  'zh-CN': Object.freeze({ previous: '结论', judgement: '论据', expectation: '判断', plan: '操作建议' }),
+  'en-US': Object.freeze({ previous: 'The call', judgement: 'Evidence', expectation: 'What is likely', plan: 'What to do' })
 })
 
 /**
@@ -354,7 +354,11 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
     ? '**只回一行**：`方向：偏多/偏空/震荡｜置信度：高/中/低`，不要别的字。'
     : shape === 'prose-plus-two-lines'
       ? '**先用一句话说怎么打**，然后另起两行固定写「建议：…」与「避免：…」各一句；这两行只写动作，不许出现数字、百分比或价位；不要 JSON。'
-      : `**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（${(input.windowWords ?? ['8 小时', '24 小时']).join(' / ')}），不要给时段安名字。`
+      : `**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（${(input.windowWords ?? ['8 小时', '24 小时']).join(' / ')}），不要给时段安名字。` +
+        // 用户 2026-12-07：段里不许出现「依据：」「结论：」这类标签——那是分模块，不是人说话。
+        // 只写规则，不做句式正则（AGENTS：验证事实与结构，不验证措辞）。
+        `\n\n**每一段都直接以完整句子开头**：第一个词不许是「依据」「结论」「判断」「论据」这类名词标签，` +
+        `要写成自然接续（「仍按出清判断——指数 6 分…」「因为 ETF 五日流出…」），不要写成「依据是：…」「结论：…」。`
   const lines = [
     ...(prior === '' ? [] : ['## 前面几问的答案（沿用，不要重复写）', prior, '']),
     `## 这次：${ask}`,

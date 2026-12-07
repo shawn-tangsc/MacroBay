@@ -156,7 +156,7 @@ const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'nature',
-    zh: '这种一起动有多强、是什么结构？是全线同向（强共振）、还是只有 BTC 与 ETH 两条腿同向（币内共振）、还是各走各的（分化）。依据是这几条读数的对比：哪几条同号、哪几条反号、幅度差多少。**至少三条腿有读数才可以用「共振」这个词**；不足三条就明说「现在只有加密在交易，另外几条腿未开市或还没更新」，并且不许据此给方向——那是时段造成的，不是市场信号。',
+    zh: '这种一起动有多强、是什么结构？是全线同向（强共振）、还是只有 BTC 与 ETH 两条腿同向（币内共振）、还是各走各的（分化）。看的是这几条读数的对比：哪几条同号、哪几条反号、幅度差多少。**至少三条腿有读数才可以用「共振」这个词**；不足三条就明说「现在只有加密在交易，另外几条腿未开市或还没更新」，并且不许据此给方向——那是时段造成的，不是市场信号。',
     en: 'How strong is this co-movement, and what shape does it have — all legs the same way, only BTC and ETH together, or each on its own? Base it on which readings share a sign, which do not, and how far apart the sizes are.'
   },
   {
@@ -386,8 +386,8 @@ const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'expectation',
-    zh: '现在处在什么阶段？第一句必须直接给判断本身——出清、中继、拥挤、钝化，四选一，再用一句说清凭上面哪几路判的；**不许只列条件不给判断**，列了一串「看到什么才算转折」却说不出现在是什么阶段，就是不合格。第二句起再说转折条件：看到哪条读数怎么变才算转折，条件要指向具体读数（哪一条、往哪个方向、越过什么算变），不预测点位、不写「历史上通常」。',
-    en: 'Which stage is this? The first sentence must give the call itself — capitulation, continuation, crowding, or blunting, pick one — with one clause on which legs decided it; **never list conditions without the call**; a run of “what would count as a turn” with no stage named does not pass. From the second sentence on, give the turn conditions: name the reading, its direction and the boundary, with no price targets and no “historically it usually”.'
+    zh: '现在处在什么阶段？第一句必须直接给判断本身——出清、中继、拥挤、钝化，四选一，然后**直接讲下去**：为什么这么判、看的是哪几路读数，写成自然接续（「仍按出清判断——指数 6 分、连续 25 天…」）。**不许出现「依据：」「结论：」「判断：」「论据：」这类名词标签**，也不许只列条件不给判断（列了一串「看到什么才算转折」却说不出现在是什么阶段就是不合格）。第二句起再说转折条件：看到哪条读数怎么变才算转折，条件要指向具体读数（哪一条、往哪个方向、越过什么算变），不预测点位、不写「历史上通常」。',
+    en: 'Which stage is this? The first sentence must give the call itself — capitulation, continuation, crowding, or blunting, pick one — and then **carry straight on**: why the call, on which legs, as ordinary prose (“still capitulation — the index sits at 6, 25 days running…”). **No noun labels such as “Basis:”, “Conclusion:”, “Judgement:” or “Argument:”**, and never list conditions without the call. From the second sentence on, give the turn conditions: name the reading, its direction and the boundary, with no price targets and no “historically it usually”.'
   },
   {
     id: 'chip',

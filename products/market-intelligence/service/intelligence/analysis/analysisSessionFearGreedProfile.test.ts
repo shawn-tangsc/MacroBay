@@ -104,6 +104,8 @@ describe('寅虎六问：每问只带自己那一层读数', () => {
     expect(readingsOf(asked.previous!)).toContain('恐惧与贪婪指数')
     expect(readingsOf(asked.previous!)).not.toContain('当前值')
     expect(readingsOf(asked.previous!)).not.toContain('期权偏斜')
+    // 段里不许出现名词标签：这条规则写进每一段的散文契约（不是句式正则）。
+    expect(asked.judgement).toContain('第一个词不许是「依据」「结论」「判断」「论据」')
     // 第二问：六路证据里此前没读的那几路都进得来。
     // 稳定币那一路的行是「stablecoins 当前值 …」：词表只译指标名，主语与取值照原样（已知粗糙点）。
     expect(readingsOf(asked.judgement!)).toContain('当前值')

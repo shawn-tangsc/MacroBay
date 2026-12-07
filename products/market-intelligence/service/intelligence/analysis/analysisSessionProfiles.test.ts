@@ -62,6 +62,9 @@ describe('档位配置', () => {
     const planText = marketStateProfile.questions.find(q => q.id === 'plan')!.zh
     expect(moveText).toContain('不许把「这一问没给到我」说成「市场上没有读数」')
     expect(natureText).toContain('至少三条腿有读数')
+    // 「依据是这几条读数」这种引导词作废（用户 2026-12-07）：直接讲下去，段首不做名词标签。
+    expect(natureText).toContain('看的是这几条读数')
+    expect(natureText).not.toContain('依据是')
     expect(planText).toContain('置信度是「低」时')
     // 题面与正文只用读者说法（用户 2026-12-07）：内部词一个都不许出现在问句里。
     for (const question of marketStateProfile.questions) {
@@ -137,6 +140,11 @@ describe('虎 / 狗两档', () => {
     expect(plan.zh).toContain('全文最后一段')
     expect(plan.zh).toContain('只许写观望／先不动／等确认')
     expect(plan.zh).toContain('不许点名主攻品种')
+    // 判断段：自然接续 + 名词标签禁令（用户 2026-12-07 真机「依据是：指数 6 分…」）。
+    const expectation = fearGreedProfile.questions.find(question => question.id === 'expectation')!
+    expect(expectation.zh).toContain('自然接续')
+    expect(expectation.zh).toContain('不许出现「依据：」')
+    expect(expectation.zh).toContain('只列条件不给判断')
     expect(fearGreedProfile.narrative.labels).toBe('fear-greed')
   })
 
