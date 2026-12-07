@@ -65,7 +65,9 @@ describe('档位配置', () => {
     // 「依据是这几条读数」这种引导词作废（用户 2026-12-07）：直接讲下去，段首不做名词标签。
     expect(natureText).toContain('看的是这几条读数')
     expect(natureText).not.toContain('依据是')
-    expect(planText).toContain('置信度是「低」时')
+    // 置信度已从读者可见处去掉（用户 2026-12-07）：「低置信度只许观望」那条约束没有输入了，
+    // 题面里一个字都不许再提，否则模型要为一个读者不看、也没有的字段写东西。
+    expect(planText).not.toContain('置信度')
     // 题面与正文只用读者说法（用户 2026-12-07）：内部词一个都不许出现在问句里。
     for (const question of marketStateProfile.questions) {
       for (const internal of ['这一拍', '本拍', '切片', '快照', '触发']) {
@@ -138,8 +140,9 @@ describe('虎 / 狗两档', () => {
     expect(fearGreedProfile.narrative.sections.map(section => section.key)).toEqual(['previous', 'judgement', 'expectation', 'plan'])
     const plan = fearGreedProfile.questions.find(question => question.id === 'plan')!
     expect(plan.zh).toContain('全文最后一段')
-    expect(plan.zh).toContain('只许写观望／先不动／等确认')
-    expect(plan.zh).toContain('不许点名主攻品种')
+    // 同上：置信度去掉后，这两条约束没有输入，题面里不再出现。
+    expect(plan.zh).not.toContain('置信度')
+    expect(plan.zh).toContain('只写动作')
     // 判断段：自然接续 + 名词标签禁令（用户 2026-12-07 真机「依据是：指数 6 分…」）。
     const expectation = fearGreedProfile.questions.find(question => question.id === 'expectation')!
     expect(expectation.zh).toContain('自然接续')

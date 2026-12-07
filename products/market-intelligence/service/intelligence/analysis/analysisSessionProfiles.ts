@@ -170,15 +170,14 @@ const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
     en: 'What would tell you this co-movement continues or breaks down? Give two or three checkable points, each saying what would count as a change; use only the readings already cited, no price targets or invented percentages.'
   },
   {
-    // chip 排在 plan **之前**：动作那一问要按置信度约束自己（低置信度只许观望/先不动），
-    // 排在后面就看不到那一行了（真机 mi-ar-ff3c9043：置信度低却点名「主攻只看 ETH」）。
+    // chip 仍排在 plan 之前：动作那一段写完要能读到这一行的**方向**（置信度已从读者可见处去掉）。
     id: 'chip',
-    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。判不出方向写「暂不判断」，不要写成「震荡」。置信度拿不准就写「低」，并用一句话说明为什么低。',
+    zh: '只回答一行：方向：偏多/偏空/震荡。判不出方向写「暂不判断」，不要写成「震荡」。',
     en: 'One line only: direction and confidence. If the direction cannot be judged, write 暂不判断, not 震荡; if the confidence is unsure, write low and say why in one sentence.'
   },
   {
     id: 'plan',
-    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。**上一问的置信度是「低」时，只许写观望、先不动、等确认这一类，不许点名主攻品种、也不许说分批跟进**。',
+    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
     en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes.'
   },
 ])
@@ -339,7 +338,7 @@ export const capitalProfile: SessionProfile = Object.freeze({
  *    出现，引号里的句子会被照抄（真机 `mi-ar-48f9eb6d` 就是这么来的），判定行已经写了。
  *    三要素恒定：当前情绪（第 1 问）→ 原因与结论（第 2 问六路 + 第 3 问价格）→ 未来预期（第 4 问）。
  * 5. **动作固定收尾**：第 5 问是全文最后一段的操作建议（建议／避免各一行，不写数字与价位）；
- *    芯片在它之前问，所以「置信度低只许观望／先不动／等确认、不许点名主攻」这一条执行得了。
+ *    芯片只给方向（置信度已从读者可见处去掉）。
  */
 const FEAR_GREED_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   // ①水平与变化 + ②时间结构：档位、上一档、变化点数、档内连续天数、一年分位与基数。
@@ -391,12 +390,12 @@ const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'chip',
-    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。方向指这份情绪对风险偏好的含义，不是指数本身的涨跌。指数在极度恐惧或极度贪婪档时不许给「震荡」；给不出方向就写「暂不判断」并说缺哪一路；证据打架写「信号冲突」并说哪两路。偏斜缺、或多路证据缺两路以上，置信度不许给「高」。不要写别的。',
+    zh: '只回答一行：方向：偏多/偏空/震荡。方向指这份情绪对风险偏好的含义，不是指数本身的涨跌。指数在极度恐惧或极度贪婪档时不许给「震荡」；给不出方向就写「暂不判断」并说缺哪一路；证据打架写「信号冲突」并说哪两路。偏斜缺、或多路证据缺两路以上时，方向给「暂不判断」并说缺哪一路。不要写别的。',
     en: 'One line only: direction (偏多 / 偏空 / 震荡) and confidence (高 / 中 / 低). The direction is what this sentiment means for risk appetite, not where the index is going. In the extreme-fear or extreme-greed band, do not answer 震荡; if no direction can be judged, write 暂不判断 and name the missing leg; if the evidence conflicts, write 信号冲突 and name the two legs. With the skew missing, or two or more legs missing, the confidence may not be 高. Nothing else.'
   },
   {
     id: 'plan',
-    zh: '该怎么做？这一段是全文最后一段的**操作建议**：先用一句话说这份情绪对持仓的含义（不是指数会怎么走），然后另起两行固定写「建议：…」「避免：…」；这两行只写动作（不追、减半、分批、等确认再进、先不动），不写数字、百分比、价位或仓位。**芯片置信度是「低」时，这里只许写观望／先不动／等确认，不许点名主攻品种，也不许说分批跟进**——置信度低还给主攻，是把不确定当确定卖。依据不足就两侧都写「依据不足，先不动」。',
+    zh: '该怎么做？这一段是全文最后一段的**操作建议**：先用一句话说这份情绪对持仓的含义（不是指数会怎么走），然后另起两行固定写「建议：…」「避免：…」；这两行只写动作（不追、减半、分批、等确认再进、先不动），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
     en: 'What should the reader do? This is the **last section of the body — the action call**: one sentence on what this sentiment means for a position (not where the index is going), then two fixed lines: 建议 and 避免 — actions only (do not chase, halve, scale in, wait for confirmation, stand aside), no numbers, percentages, price levels or position sizes. **When the chip\'s confidence is 低, this section may only say stand aside / do not act yet / wait for confirmation; it must not name a primary instrument and must not suggest scaling in** — a low-confidence call that names a primary target sells uncertainty as certainty. With too little to go on, write “too little to act on” on both lines.'
   }
 ])
@@ -449,7 +448,7 @@ const POSITIONING_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   { id: 'transmission', zh: '这一拍的环境是配合还是不配合？三句各说一件事，只用这一问给到的读数：①资金面——稳定币最近一个完整 UTC 日的净流方向，以及 BTC、ETH 现货 ETF 最近一个交易日的净流方向；②宏观——这一问给到的日历读数里，时刻最近的一场发布是什么、几点（只点名，不判断好坏）；③情绪——恐惧贪婪是不是处在极值档，不是就直说不是。只说方向，不报金额。哪一块这次没读到就写「资金面这次没拿到」这样的具名缺口，不许拿别块顶；配合度由这一档自己判，但不替资金面、宏观、情绪各自下判断。', en: 'Does the backdrop help or not? Three sentences, one each, using only the readings attached here: (1) capital — the direction of the stablecoin net flow over the last complete UTC day and of the BTC and ETH spot ETF net flow on their latest trading day; (2) macro — the nearest scheduled release among the calendar readings here, naming it and its time (what and when only, no judgement); (3) sentiment — whether the fear-and-greed band is at an extreme, and say plainly when it is not. Directions only, no amounts. Name the block that was not read instead of standing in with another; the overall fit is your call, but do not rule separately on capital, macro or sentiment.' },
   { id: 'expectation', zh: '接下来盯什么？只写下一拍与下一次结算要看的二三条读数与条件（持仓是否继续缩、费率是否回正或继续走负），以及什么情况说明这次判断失效；不预测点位、不写具体时刻。', en: 'What to watch next? Two or three readings and conditions for the next tick and the next settlement, plus what would invalidate the call; no price targets and no timestamps.' },
   { id: 'plan', zh: '该怎么做？先用一句话说局面，然后另起两行「建议：…」「避免：…」；只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers or price levels.' },
-  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
+  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
 ])
 export const positioningProfile: SessionProfile = Object.freeze({
   id: 'positioning',

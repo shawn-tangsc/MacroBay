@@ -3,7 +3,7 @@
  *
  * **不接生产链路**：这里只有三件可判定的东西，用来证明这条路能落：
  * 1. 四问的任务消息（每轮只问一件事，只带该轮需要的东西，不塞大 JSON）；
- * 2. 回答末尾那一行极短芯片（`方向：偏空｜置信度：中`）的解析；
+ * 2. 回答末尾那一行极短芯片（`方向：偏空`；旧记录带 `｜置信度：中` 也能解析，值丢弃）的解析；
  * 3. 散文里的数字核出处：每个百分比必须能在本次快照里找到，找不到就点名是哪句哪个数。
  *
  * 之所以先做成原型：现在发布体是结构化 JSON，改成散文要动契约（`AnalysisSummary` 加
@@ -35,7 +35,7 @@ export const sessionOpenQuestions: readonly SessionOpenQuestion[] = Object.freez
   { id: 'expectation', zh: '后面 8 小时可能会怎样？只给方向与大致节奏，不写点位，**不要复述原因**（原因单独一段讲）。', en: 'What is likely over the next 8 hours? Direction and rough pace only, no price targets, and do not restate the reasons.' },
   { id: 'plan', zh: '该怎么做？先用一句话把这盘的局面讲清（过去 8 小时怎样、后面 8 小时看什么），然后另起两行，固定写「建议：…」与「避免：…」各一句。**这两行只写动作**（等回踩确认、分批、减半、不追第一根放量、等确认再进），**不要写任何数字、百分比或价位**（例如不要写「跌 2% 再进」）。', en: 'What should the reader do? One sentence on the setup, then two fixed lines: 建议 and 避免. Those two lines name actions only (wait for the retest, scale in, halve, do not chase the first spike) — never a number, percentage or price level.' },
   // 用户 17:2x：**只有这一问是结构化的**，不混进别的回答。
-  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
+  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
 ])
 
 /** 一套问题：哪一档用哪一套（盘口＝五问，发布解读＝七问）。 */
@@ -52,7 +52,7 @@ export const calendarEventQuestions: readonly SessionOpenQuestion[] = Object.fre
   { id: 'pricing', zh: '定价：政策区间与市场定价差多少、实际利率读数与方向、发布后 15 分钟跨资产反应（必须写「反应未走完」）。', en: 'Pricing: the gap between the policy range and market pricing, the real-rate level and direction, and the 15-minute cross-asset reaction (say the reaction is not finished).' },
   { id: 'scenarios', zh: '情景：乐观 / 中性 / 悲观三档，各写触发条件与概率粗档（低 / 中 / 高，不写百分数）。', en: 'Scenarios: bull, base and bear, each with its trigger and a coarse probability tier — never a percentage.' },
   { id: 'plan', zh: '该怎么做？先用一句话说这场的含义，然后另起两行「建议：…」「避免：…」；这两行只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence on what this release means, then two lines: 建议 and 避免 — actions only, no numbers or price levels.' },
-  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
+  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
 ])
 
 export const calendarEventQuestionSet: SessionOpenQuestionSet = Object.freeze({ id: 'calendar-event', questions: calendarEventQuestions })
@@ -94,8 +94,8 @@ export const capitalQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'chip',
-    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。这里的方向指**资金面对风险资产的支撑**（两条腿同向净流入＝偏多，同向净流出＝偏空，一正一负或读数不够＝震荡），不是价格预测。不要写别的。',
-    en: 'One line only: 方向：偏多/偏空/震荡｜置信度：高/中/低 — the direction means how the funding picture supports risk assets (both legs netting in means 偏多, both out means 偏空, mixed or unreadable means 震荡), never a price forecast. Nothing else.'
+    zh: '只回答一行：方向：偏多/偏空/震荡。这里的方向指**资金面对风险资产的支撑**（两条腿同向净流入＝偏多，同向净流出＝偏空，一正一负或读数不够＝震荡），不是价格预测。不要写别的。',
+    en: 'One line only: 方向：偏多/偏空/震荡 — the direction means how the funding picture supports risk assets (both legs netting in means 偏多, both out means 偏空, mixed or unreadable means 震荡), never a price forecast. Nothing else.'
   }
 ])
 
@@ -114,7 +114,7 @@ export const capitalQuestionSet: SessionOpenQuestionSet = Object.freeze({ id: 'c
  *    ETF 那条腿跟没跟（读不到写缺口）、资金面与价格同向还是背离（有价格读数才能说）。
  * 3. **预期判断**：一句判断 + 一句失效条件；**不许拿观察点冒充判断**。
  * 4. **观察点**：下一轮看哪条读数的方向（以「下一轮看：」开头）。
- * 5. **芯片**：方向 + 置信度。
+ * 5. **芯片**：只回方向（用户 2026-12-07：「｜置信度：中 我不关注」）。
  *
  * 问题文本里**不许出现百分比写法**：两个比例由路由代码判定（`decideCapitalQuietDay`），
  * 正文只许引用快照里真有的数；模型自己算出的百分比没有出处，会被现有校验拒收。
@@ -147,8 +147,8 @@ export const capitalQuietQuestions: readonly SessionOpenQuestion[] = Object.free
   },
   {
     id: 'chip',
-    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。平静日方向只许给「震荡」，置信度只许给「中」或「低」。不要写别的。',
-    en: 'One line only: 方向：偏多/偏空/震荡｜置信度：高/中/低. On a quiet day the direction is 震荡 and the confidence is 中 or 低. Nothing else.'
+    zh: '只回答一行：方向：偏多/偏空/震荡。平静日方向只许给「震荡」。不要写别的。',
+    en: 'One line only: 方向：偏多/偏空/震荡. On a quiet day the direction is 震荡. Nothing else.'
   }
 ])
 
@@ -351,7 +351,7 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
   const prior = (input.previousAnswers ?? []).map(answer => `- ${answer.id}: ${answer.text}`).join('\n')
   const shape = answerShapeOf(input.question.id)
   const contract = shape === 'chip-line'
-    ? '**只回一行**：`方向：偏多/偏空/震荡｜置信度：高/中/低`，不要别的字。'
+    ? '**只回一行**：`方向：偏多/偏空/震荡`，不要别的字。'
     : shape === 'prose-plus-two-lines'
       ? '**先用一句话说怎么打**，然后另起两行固定写「建议：…」与「避免：…」各一句；这两行只写动作，不许出现数字、百分比或价位；不要 JSON。'
       : `**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（${(input.windowWords ?? ['8 小时', '24 小时']).join(' / ')}），不要给时段安名字。` +
