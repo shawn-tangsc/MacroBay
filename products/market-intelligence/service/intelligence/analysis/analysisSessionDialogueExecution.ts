@@ -12,6 +12,7 @@ import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 import { renderSessionSliceLines, profileSlicesOf } from './analysisSessionDialogueSlices'
 import { manualRatesBriefHeader, manualRatesBriefLines } from './analysisManualRatesBrief'
 import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
+import { marketStateRuleNames } from '../signals/marketStateRuleNames'
 import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
 
 /**
@@ -82,6 +83,8 @@ export type SessionDialogueExecutionInput = Readonly<{
   triggerKind?: 'signal' | 'manual' | 'schedule'
   /** 盘口那一场（`asia`/`europe`/`us`）：第一段要说是哪一档开盘。 */
   triggerSlotName?: string
+  /** 读者时区（IANA）：触发段的观测时刻按它写；不传按 UTC。 */
+  timeZone?: () => string
   /** 纯文本调用面：`invoke` 会按 JSON 解析，而 Q1–Q3 是散文（2026-12-06 真机那一档）。 */
   invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<
     | Readonly<{ ok: true; text: string; /** 写这一段的是哪只 bot（DSH 的 `session-…`）：运行行据此署名。 */ modelId?: string }>
@@ -113,7 +116,24 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   const triggerEntries = triggerBriefOf({ evidence: input.triggerEvidence ?? null, language: input.language })
   const triggerBrief = triggerEntries === undefined
     ? undefined
-    : triggerBriefLines({ entries: triggerEntries, language: input.language })
+    : triggerBriefLines({
+      entries: triggerEntries,
+      language: input.language,
+      // 名字表由产出这些 id 的线提供（`signals/marketStateRuleNames`），这里只查表、不命名。
+      // 查不到就不给名字，`triggerBriefLines` 回落成「规则命中」——绝不拿 kebab id 顶上屏。
+      ruleName: (ruleId) => {
+        const name = marketStateRuleNames[ruleId]
+        return name === undefined ? undefined : (input.language === 'zh-CN' ? name.zh : name.en)
+      },
+      // 观测时刻按读者时区写到分钟：题面里不出现裸 ISO。
+      clock: (iso) => {
+        const parsed = new Date(iso)
+        if (Number.isNaN(parsed.getTime())) return iso.slice(11, 16)
+        return new Intl.DateTimeFormat(input.language === 'zh-CN' ? 'zh-CN' : 'en-US', {
+          hour: '2-digit', minute: '2-digit', hour12: false, timeZone: input.timeZone?.() ?? 'UTC'
+        }).format(parsed)
+      }
+    })
   // 要不要注入账本触发读数由**配置**说（子鼠、戌狗的「性质」一问只许读账本）。
   // 触发证据只在**运行要求它**时注入（ust-rates 那两条规则）；其余档不塞，免得模型把触发值说成最新价。
   // 触发证据给两档：辰龙（按发布读阈值）与子鼠（`signal.market-state.*` 的急动/突破读数）。

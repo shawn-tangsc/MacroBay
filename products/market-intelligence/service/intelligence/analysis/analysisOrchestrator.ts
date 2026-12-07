@@ -293,7 +293,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         facts: (withChange.facts ?? []) as never,
         evidenceRefs: withChange.evidenceRefs ?? [],
         language: proseLanguage ?? 'zh-CN',
-        profile,
+        profile, timeZone: deps.timeZone,
         ...triggerInputs,
         ...(textInvoker === undefined ? {} : { invokeText: textInvoker }),
         ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }),
