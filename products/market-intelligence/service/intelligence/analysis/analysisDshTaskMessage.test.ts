@@ -108,3 +108,36 @@ describe('DSH 任务消息：舆情档用新闻契约', () => {
     expect(text).not.toContain('定时盘口这一档')
   })
 })
+
+describe('新闻线任务消息切片（申猴这条路，2026-12-07）', () => {
+  it('sends a small slice instead of the whole 163-fact pack', () => {
+    const asOf = '2026-12-07T02:38:00.000Z'
+    const itemId = 'item-binance-square-news:396159281387645'
+    const fact = (index: number) => ({
+      factId: `mi-fact-${index}`, evidenceRefId: `mi-ev-${index}`,
+      metric: `metric-${index % 5}`, domain: ['macro', 'capital', 'funding', 'cross-asset'][index % 4]!,
+      subject: `subject-${index % 4}`, value: index, unit: 'percent',
+      observedAt: new Date(Date.parse(asOf) - index * 60_000).toISOString()
+    })
+    const trigger = {
+      factId: `triggered-news:${itemId}`, evidenceRefId: `news:${itemId}`, metric: 'news-sentiment', domain: 'sentiment',
+      subject: 'BTC', subjectLabel: 'Copper Falls', sourceId: 'binance-square-news',
+      value: 'excerpt body', observedAt: '2026-12-07T02:32:00.000Z'
+    }
+    const facts = [trigger, ...Array.from({ length: 150 }, (_, index) => fact(index))]
+    const [message] = buildDshAnalysisTaskMessages({
+      task: { role: 'news-sentiment', asOf, language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story' },
+      facts,
+      evidenceRefs: facts.map(entry => ({ evidenceRefId: entry.evidenceRefId }))
+    })
+    const content = String(message!.content)
+    const bytes = Buffer.byteLength(content, 'utf8')
+    // 真机整包是 148–166KB；切片后必须落到 10KB 量级。
+    expect(bytes).toBeLessThanOrEqual(12 * 1024)
+    // 触发条目和它自己的证据必须在里面，否则模型无法引用这条新闻。
+    expect(content).toContain(`triggered-news:${itemId}`)
+    expect(content).toContain(`news:${itemId}`)
+    // 整包 151 条，实际发出去的远小于它。
+    expect(content).not.toContain('mi-fact-149')
+  })
+})

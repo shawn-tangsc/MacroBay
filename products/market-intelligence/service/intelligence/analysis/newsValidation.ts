@@ -1,7 +1,6 @@
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 
 import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
-import { MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS } from '../../../contracts/marketAnalysisContracts'
 import {
   NEWS_INTERPRETATION_EFFECTS, NEWS_INTERPRETATION_GAP_ITEMS, NEWS_INTERPRETATION_GAP_STATES,
   NEWS_INTERPRETATION_STANCES,
@@ -11,6 +10,7 @@ import {
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsIdentityRuleOf, withNewsIdentityLine } from './analysisNewsIdentityRule'
+import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 import { untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 
 /**
@@ -249,15 +249,6 @@ function observedAtText(fact: Pick<AgentFact, 'observedAt'>, context: NewsValida
   })
 }
 
-/** 市场读数：市场域、且不是新闻舆情或事件摘录。 */
-function isMarketReading(fact: Pick<AgentFact, 'domain' | 'metric'>): boolean {
-  const domains = new Set(['capital', 'funding', 'cross-asset', 'macro'])
-  return domains.has(fact.domain) && fact.metric !== 'news-sentiment' && fact.metric !== 'event-excerpt'
-}
-
-function isCalendarFact(fact: Pick<AgentFact, 'metric'>): boolean {
-  return Object.values(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS).includes(fact.metric as never)
-}
 
 function verdictMatches(verdict: string, effects: ReadonlySet<string>): boolean {
   if (!NEWS_INTERPRETATION_EFFECTS.includes(verdict as never)) return false

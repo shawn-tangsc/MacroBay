@@ -1,6 +1,8 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { analysisPromptSchemaExample } from './analysisOutputLanguage'
+import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 import { newsPromptSchemaExample } from './newsAnalysisPrompt'
 
@@ -99,6 +101,23 @@ function newsTaskMessages(input: Readonly<{
   previousSession?: unknown
 }>): readonly StructuredModelMessage[] {
   const { task } = input
+  // **新闻线切片**（用户 2026-12-07 / Chief 派工）：真机实测这条消息 148–166KB，其中 158–163KB
+  // 是「本次冻结证据」——163 条事实 + 118 条证据引用全塞进一条。会话又是 append-only、0 次压缩，
+  // 于是每跑一条，下一次请求把上一条的 148KB 一起带上（92k → 152k → 209k token）。
+  // 只发这条新闻用得上的：触发条目、它自己的证据、有限的盘面读数与日历事实。
+  const allFacts = input.facts as readonly AgentFact[]
+  const triggerFact = allFacts.find(fact =>
+    typeof (fact as { factId?: unknown }).factId === 'string' && (fact.factId as string).startsWith('triggered-news:'))
+  const slice = selectNewsPromptFacts({
+    facts: allFacts,
+    asOf: task.asOf,
+    ...(triggerFact === undefined
+      ? {}
+      : { trigger: { factId: triggerFact.factId, ...(triggerFact.evidenceRefId === undefined ? {} : { evidenceRefId: triggerFact.evidenceRefId }) } })
+  })
+  const keptEvidence = new Set(slice.facts.flatMap(fact => fact.evidenceRefId === undefined ? [] : [fact.evidenceRefId]))
+  const evidenceRefs = (input.evidenceRefs as readonly Readonly<{ evidenceRefId?: unknown }>[])
+    .filter(ref => keptEvidence.has(String(ref.evidenceRefId)))
   const lines = [
     '## 这次的任务',
     `- 角色：${task.role}`,
@@ -126,8 +145,16 @@ function newsTaskMessages(input: Readonly<{
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
     '',
     '## 本次运行的冻结证据',
-    JSON.stringify({ asOf: task.asOf, facts: input.facts, evidenceRefs: input.evidenceRefs }, null, 0)
+    JSON.stringify({ asOf: task.asOf, facts: slice.facts, evidenceRefs }, null, 0)
   ]
   // 没有系统消息：人设归 bot 自己的 SKILL.md。
-  return [{ role: 'user', content: lines.join('\n') }]
+  const content = lines.join('\n')
+  // 两个数（整包多少条、发了多少条、多少字节）落日志：下次不用再靠人抓包判断有没有回流。
+  const size = newsPromptMessageSize(content)
+  console.log(JSON.stringify({
+    marker: 'MI_NEWS_PROMPT_SLICE', channel: 'dsh', asOf: task.asOf,
+    factsTotal: slice.totalFacts, factsSent: slice.facts.length, evidenceRefsSent: evidenceRefs.length,
+    bytes: size.bytes, estimatedTokens: size.estimatedTokens
+  }))
+  return [{ role: 'user', content }]
 }
