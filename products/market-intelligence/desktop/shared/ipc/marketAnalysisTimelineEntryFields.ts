@@ -27,6 +27,11 @@ export const marketAnalysisTimelineEntryFields = Object.freeze({
     'runKey',
     /** 失败行的运行失败码；未知码由界面兜一句「解析失败」。 */
     'failureCode',
+    /**
+     * 失败明细码（`dialogue-<哪一问>:<什么原因>[:<命中的值>]`）：行上的那句话靠它说清
+     * 「哪一问、哪个数」，不再只印一句「和证据对不上」（用户 2026-12-08 07:3x）。
+     */
+    'failureDetailCode',
     /** 徽记来源三态：缺席／null／有值。 */
     'moduleId',
     /** 这次运行自己的触发键（仅在没有模块归属时用来判盘口/重跑）。 */

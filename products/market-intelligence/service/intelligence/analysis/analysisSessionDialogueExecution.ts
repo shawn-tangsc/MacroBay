@@ -58,7 +58,15 @@ export type SessionDialogueOutcome =
      */
     profileId: SessionProfileId
   }>
-  | Readonly<{ kind: 'failed'; questionId: string; reason: string }>
+  | Readonly<{
+    kind: 'failed'
+    questionId: string
+    reason: string
+    /** 命中的那个值（没核到出处的数字等）：失败码要说清是哪一个。 */
+    detailValue?: string
+    /** 失败也是这只 bot 写的：失败行必须能署名。 */
+    authorBotId?: string
+  }>
 
 export type SessionDialogueExecutionInput = Readonly<{
   runId: string
@@ -243,7 +251,18 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       marker: 'MI_ANALYSIS_DIALOGUE_RETRY', analysisRunId: input.runId, questionId, attempt, errorCode
     }))
   })
-  if (dialogue.kind !== 'ok') return { kind: 'failed', questionId: dialogue.questionId, reason: dialogue.reason }
+  if (dialogue.kind !== 'ok') {
+    /**
+     * **失败也要署名**（用户 2026-12-08 07:3x：失败行看不出是谁写的）。
+     * 作者是在这一问里拿到的（`answer.modelId`），失败发生在校验之后，所以它一定有值；
+     * 之前只在成功分支带出去，于是 `author_bot_id` 永远空着。
+     */
+    return {
+      kind: 'failed', questionId: dialogue.questionId, reason: dialogue.reason,
+      ...(dialogue.detailValue === undefined ? {} : { detailValue: dialogue.detailValue }),
+      ...(authorBotId === undefined ? {} : { authorBotId })
+    }
+  }
   // 数据门槛只属于**子鼠**（共振方向）：2h/8h 收益至少一档 + 相对强弱 2h，缺则作废模型写的方向。
   // 别的档位用各自的判据（辰龙按发布的实际/预期，盘口按它那几路），不套这一条。
   const metricsSeen = new Set(facts.map(fact => (fact as { metric?: string }).metric))
@@ -273,6 +292,19 @@ function numbersIn(value: unknown): number[] {
  * 2026-12-06 19:2x 真机：第一问超时，界面却显示「模型输出格式不符合要求」——原因是这里一律写了
  * `invalidOutputSchema`。超时/空回答/传输错误各有各的码，读者看到的句子才对得上事实。
  */
+/**
+ * 失败留痕那一栏的码：`dialogue-<哪一问>:<什么原因>[:<命中的值>]`。
+ *
+ * 值一定要带（用户 2026-12-08 07:3x）：只写 `number-not-traced` 的话，读者和我们都不知道
+ * 是哪个数编的。值统一去掉空白、截 40 字符，避免把那一段正文整段抄进码里。
+ */
+export function dialogueFailureDetailCodeOf(
+  failure: Readonly<{ questionId: string; reason: string; detailValue?: string }>
+): string {
+  const value = (failure.detailValue ?? '').replace(/\s+/gu, ' ').trim().slice(0, 40)
+  return `dialogue-${failure.questionId}:${failure.reason}${value === '' ? '' : `:${value}`}`
+}
+
 export function dialogueFailureCodeOf(reason: string): string {
   if (reason === 'timeout') return MARKET_ANALYSIS_ERROR_CODES.timeout
   if (reason === 'empty-answer') return MARKET_ANALYSIS_ERROR_CODES.emptyAnswer

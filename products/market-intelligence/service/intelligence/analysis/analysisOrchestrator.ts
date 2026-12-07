@@ -35,7 +35,7 @@ import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
 import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
-import { dialogueFailureCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { dialogueTriggerInputsOf } from './analysisDialogueTriggerInputs'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
@@ -301,15 +301,15 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         signal,
         now: deps.now
       })
+      // 对话路径要先署名再分支：失败也照样是这只 bot 写的，否则失败行永远「没记录是谁写的」。
+      if (dialogue.authorBotId !== undefined) deps.recordRunAuthor?.(runRecord.id, dialogue.authorBotId)
       if (dialogue.kind !== 'ok') {
-        // 原因码按事实给（超时就是超时），不一律算成「格式不对」；detail 仍记哪一问、什么原因。
-        return fail(runRecord.id, 'failed', dialogueFailureCodeOf(dialogue.reason), `dialogue-${dialogue.questionId}:${dialogue.reason}`)
+        // 原因码按事实给（超时就是超时），不一律算成「格式不对」；detail 记哪一问、什么原因、哪个数。
+        return fail(runRecord.id, 'failed', dialogueFailureCodeOf(dialogue.reason), dialogueFailureDetailCodeOf(dialogue))
       }
       // 映射成记录（结论三段 + 四段人话）在 `analysisSessionDialogueRecord`：两档形状不同，
       // 编排器只取结果，不在这里判断「哪一段该并进哪一段」。
       const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId), repository: deps.repository, run: runRecord }) // 按实际用了哪一档建（14:12 真机：按入参建，结论落成缺口句）
-      // 对话路径也要署名：产品侧作者不带 `authorBotId`，那一列留空（=「这次没记录是谁写的」，与 bot 署名是两回事）。
-      if (dialogue.authorBotId !== undefined) deps.recordRunAuthor?.(runRecord.id, dialogue.authorBotId)
       validated = { ok: true, value, redactions: [], notApplicable: [] }
       invocation = { ok: true, output: value, providerId: 'dsh', modelId: 'dialogue', trace: { taskId: runRecord.id, durationMs: 0 } }
       dialogueUsed = true

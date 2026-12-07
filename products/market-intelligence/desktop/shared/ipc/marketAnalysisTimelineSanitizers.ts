@@ -14,6 +14,7 @@ import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSe
 import { readSessionExtras } from './marketAnalysisSessionNarrativeRead'
 import { sanitizeSignalBasis } from './marketAnalysisSignalBasisSanitizer'
 import { sanitizeConfidence, sanitizeNarrativeSections } from './marketAnalysisNarrativeSanitizers'
+import { sanitizeDataSources, sanitizeTriggerEvidence } from './marketAnalysisRunDetailSanitizers'
 import { marketAnalysisConclusionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
 import {
@@ -133,7 +134,7 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     !['published', 'stale', 'superseded', 'running', 'failed'].includes(value.status as string) || !isCanonicalTime(value.occurredAt) ||
     (value.summaryRef !== null && !isText(value.summaryRef)) || !titleIsReadable(value.status as string, value.safeTitle) ||
     (value.safeExcerpt !== null && !isText(value.safeExcerpt)) || typeof value.version !== 'number' || !Number.isSafeInteger(value.version) || value.version < 1) return undefined
-  const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown; authorRoleKey?: unknown }
+  const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown; failureDetailCode?: unknown; authorRoleKey?: unknown }
   const { moduleId: rawModuleId, triggerKey: rawTriggerKey, ...base } = value as Record<string, unknown> // 三态键单独拆：`null` 要原样留住
   const moduleId = rawModuleId === null ? null : isText(rawModuleId) ? rawModuleId as MarketAnalysisTimelineEntry['moduleId'] : undefined
   const triggerKey = isText(rawTriggerKey) ? rawTriggerKey : undefined
@@ -153,6 +154,8 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     // 也不把一个来路不明的串印到读者面前；老载荷的形状也因此逐字节不变。
     ...(isText(optional.runKey) ? { runKey: optional.runKey } : {}),
     ...(optional.failureCode === undefined ? {} : { failureCode: isText(optional.failureCode) ? optional.failureCode : null }),
+    // 明细码同理：没带就整字段不出现，带了但不是文本当没带（界面退回按粗码取句）。
+    ...(isText(optional.failureDetailCode) ? { failureDetailCode: optional.failureDetailCode } : {}),
     // 谁写的：三态与失败码同一套——没带就整字段不出现；null 原样留住；脏值当没带。
     ...(optional.authorRoleKey === undefined ? {} : { authorRoleKey: isText(optional.authorRoleKey) ? optional.authorRoleKey : null }),
     ...(moduleId === undefined ? {} : { moduleId }),
@@ -337,37 +340,6 @@ function sanitizeDirectionKey(value: unknown): AnalysisConclusionDirection | und
  * 半份依据比没有依据更坏：读者会以为看见的就是当时判定用的全部数字。
  */
 /** 数据来源行：只留「非空 id + 非空名字」的项；一项都不剩就整段丢掉（界面即整行不渲染）。 */
-function sanitizeDataSources(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['dataSources']> | undefined {
-  if (!Array.isArray(value)) return undefined
-  const seen = new Map<string, { label: string; registered: boolean }>()
-  for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null) continue
-    const record = entry as { sourceId?: unknown; label?: unknown; registered?: unknown }
-    const sourceId = typeof record.sourceId === 'string' ? record.sourceId.trim() : ''
-    const label = typeof record.label === 'string' ? record.label.trim() : ''
-    if (sourceId.length === 0 || label.length === 0 || seen.has(sourceId)) continue
-    // `registered` 缺省按「没登记」处理：老记录没有这个键，界面就标出来，而不是默认它登记过。
-    seen.set(sourceId, { label, registered: record.registered === true })
-  }
-  return seen.size === 0
-    ? undefined
-    : [...seen].map(([sourceId, value]) => ({ sourceId, ...value }))
-}
-
-function sanitizeTriggerEvidence(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['triggerEvidence']> | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const record = value as { ruleId?: unknown; values?: unknown }
-  const values: Record<string, number> = {}
-  if (typeof record.values === 'object' && record.values !== null) {
-    for (const [key, entry] of Object.entries(record.values as Record<string, unknown>)) {
-      if (typeof entry === 'number' && Number.isFinite(entry)) values[key] = entry
-    }
-  }
-  const ruleId = typeof record.ruleId === 'string' && record.ruleId.length > 0 ? record.ruleId : undefined
-  if (ruleId === undefined && Object.keys(values).length === 0) return undefined
-  return { ...(ruleId === undefined ? {} : { ruleId }), values }
-}
-
 function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineDetail['summary']['directions']> | undefined | false {
   if (value === undefined || value === null) return undefined
   if (!Array.isArray(value)) return false

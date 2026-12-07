@@ -78,3 +78,21 @@ describe('dialogue-<question>:<reason>', () => {
     expect(analysisFailureReasonOf('http-429')).toEqual({ kind: 'code', code: 'http-429' })
   })
 })
+
+describe('盘口某一问失败：要能说出「哪个数」', () => {
+  /**
+   * 用户 2026-12-08 07:3x：失败行只写「输出和证据对不上」，看不出是哪一问、哪个数。
+   * 写入侧改成 `dialogue-<哪一问>:<什么原因>:<命中的值>`，读侧必须把它解出来。
+   */
+  it('reads the value out of dialogue-<question>:<reason>:<value>', () => {
+    expect(analysisFailureReasonOf('dialogue-judgement:number-not-traced:3.7%')).toEqual({
+      kind: 'dialogue', question: 'judgement', reason: 'number-not-traced', value: '3.7%'
+    })
+    // 没有值的老行照旧解，不许多一个键。
+    expect(analysisFailureReasonOf('dialogue-previous:timeout')).toEqual({ kind: 'dialogue', question: 'previous', reason: 'timeout' })
+    // 值里带冒号也不许把原因切坏（只按第一个冒号分）。
+    expect(analysisFailureReasonOf('dialogue-plan:plan-contains-number:建议：分批')).toMatchObject({
+      question: 'plan', reason: 'plan-contains-number', value: '建议：分批'
+    })
+  })
+})

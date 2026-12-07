@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 
 /**
  * 2026-12-06 20:02 真机：第四问模型写了完整两行动作，成品却是「依据不足，先不动」。
@@ -104,5 +104,49 @@ describe('每一问的 io 行：失败必须带真实码，不许停在 inflight
 
     expect(rows.length).toBeGreaterThan(0)
     expect(rows[0]?.completed).toMatchObject({ outputStatus: 'transport-error', failureDetailCode: 'dialogue:dsh-send-timeout' })
+  })
+})
+
+describe('失败也要署名，并说清哪个数没核到', () => {
+  /**
+   * 用户 2026-12-08 07:3x：失败行看不出是谁写的。运行 `mi-ar-6fff…` 的 `author_bot_id` 是空的，
+   * 因为作者只在**成功**分支带出去。失败发生在校验之后，作者其实已经拿到了。
+   * 同一个地方还要交出「命中的那个数」，否则失败码只能说「数字没出处」，说不出是哪个。
+   */
+  it('carries the author bot and the untraced number on the failed outcome', async () => {
+    const result = await runSessionOpenDialogueForRun({
+      runId: 'mi-ar-author',
+      asOf: '2026-12-08T07:02:57.000Z',
+      // 快照里只有 +1.20%，模型却写 3.7%：必然判 number-not-traced。
+      facts: [fact('price-return-24h', 1.2)],
+      evidenceRefs: [],
+      language: 'zh-CN',
+      signal: undefined,
+      now: () => '2026-12-08T07:02:57.000Z',
+      // 作者信息由调用方带进来（DSH 那条路是 bot 的 session id）。
+      model: { providerId: 'dsh', modelId: 'session-dog-1' },
+      invokeText: vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+        const asked = messages.map((message) => message.content).join('\n')
+        // 只有「过去 8 小时这一盘」那一问写了一个快照里没有的数。
+        return { ok: true as const, text: asked.includes('过去 8 小时这一盘') ? '过去 8 小时涨了 3.7%。' : '延续前面。', modelId: 'session-dog-1' }
+      })
+    } as never)
+
+    expect(result).toMatchObject({ kind: 'failed', reason: 'number-not-traced' })
+    expect(result).toMatchObject({ authorBotId: 'session-dog-1' })
+    expect(result).toMatchObject({ detailValue: '3.7%' })
+  })
+})
+
+describe('失败明细码的写法', () => {
+  it('writes dialogue-<question>:<reason>[:<hit value>] and keeps the value short', () => {
+    expect(dialogueFailureDetailCodeOf({ questionId: 'judgement', reason: 'number-not-traced', detailValue: '3.7%' }))
+      .toBe('dialogue-judgement:number-not-traced:3.7%')
+    // 值里不带空白、最多 40 字符：不把整段正文抄进码里。
+    const long = dialogueFailureDetailCodeOf({ questionId: 'plan', reason: 'plan-contains-number', detailValue: ` 建议  分批 ${'x'.repeat(80)} ` })
+    expect(long.startsWith('dialogue-plan:plan-contains-number:建议 分批 x')).toBe(true)
+    expect(long.length).toBe('dialogue-plan:plan-contains-number:'.length + 40)
+    // 没有值就不许多一个冒号。
+    expect(dialogueFailureDetailCodeOf({ questionId: 'previous', reason: 'timeout' })).toBe('dialogue-previous:timeout')
   })
 })

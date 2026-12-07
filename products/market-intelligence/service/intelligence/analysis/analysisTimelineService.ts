@@ -11,11 +11,12 @@ import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'
 import { predictionView, type PredictionView } from './analysisPredictionView'
+import { triggerSubjectLabel } from './analysisTimelineSubject'
 import { getSource } from '../application/providerRegistry'
 
 type ComparableSnapshot = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs' | 'change'>
 
-type Repository = Readonly<{
+export type Repository = Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => { items: readonly TimelineEntry[]; nextCursor: string | null }
   getTimelineEntry?: (id: string) => TimelineEntry | undefined
   /**
@@ -80,6 +81,8 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
   runKey: string
   /** `failed` 行上运行自己的失败码；界面遇到未知码兜一句「解析失败」，不把码印给读者。 */
   failureCode: string | null
+  /** 失败明细码（哪一问、某个数）：行上的那句话靠它说清原因，不是只有一句「对不上」。 */
+  failureDetailCode?: string
   /** Why the newest automatic decision for this group happened, or why it did not. */
   triggerStatus: TriggerStatus | null
   /**
@@ -302,6 +305,7 @@ function unpublishedRunEntries(
         status: pendingRunStatuses.has(run.status) ? 'running' : 'failed',
         runKey: run.id,
         failureCode: failedRunStatuses.has(run.status) ? run.failureCode ?? null : null,
+        ...(failedRunStatuses.has(run.status) && run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}),
         // 谁写的：作者列有值就按 roster 反查角色键；产品侧作者是 null；旧行没有这一列就不出现。
         ...(run.authorBotId === undefined
           ? {}
@@ -322,14 +326,6 @@ function unpublishedRunEntries(
         groupSubject: group.groupSubject ?? triggerSubjectLabel(deps, run)
       } satisfies RendererTimelineEntry
     })
-}
-
-function triggerSubjectLabel(deps: { repository: Repository }, run: AnalysisRun): string | null {
-  const snapshot = deps.repository.getSnapshot?.(run.snapshotId) as
-    Readonly<{ trigger?: { factId: string }; facts?: readonly Readonly<{ factId: string; subjectLabel?: string }>[] }> | undefined
-  if (!snapshot?.trigger) return null
-  const fact = snapshot.facts?.find(candidate => candidate.factId === snapshot.trigger!.factId)
-  return fact?.subjectLabel?.trim() || null
 }
 
 // The published conclusion lives in the immutable summary. Timeline nodes keep a

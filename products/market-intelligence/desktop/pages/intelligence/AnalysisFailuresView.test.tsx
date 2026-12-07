@@ -102,8 +102,19 @@ describe('失败页合并「请求被拒」', () => {
   })
 
   it('shows the loading state, never the empty sentence, while the read has not come back', async () => {
-    const host = await render(undefined as never)
+    // 「还没回来」由调用方的 `loading` 说，不靠 `refusals` 缺不缺席：老载荷本来就不含这一栏。
+    const host = await render(undefined as never, { loading: true })
     expect(host.textContent).not.toContain(text.noFailedRuns)
     expect(host.textContent).toContain(text.loading)
+  })
+})
+
+describe('这一读不含「请求被拒」那一栏', () => {
+  it('still says "no failed runs" instead of loading forever', async () => {
+    // 抽屉那条路给的是 `{ loading: false, entries: [] }`（没有 refusals 这一栏）：读已经回来，
+    // 只是这份载荷不含它——不许把这当成「还没读完」（2026-11-30 的空列表口径）。
+    const host = await render(undefined as never, { loading: false })
+    expect(host.textContent).toContain(text.noFailedRuns)
+    expect(host.textContent).not.toContain(text.loading)
   })
 })

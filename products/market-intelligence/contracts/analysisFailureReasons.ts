@@ -42,7 +42,7 @@ export type AnalysisFailureReason =
    * 「模型输出格式不符合要求」。两个问题一起改：这里解析成「哪一问 + 什么原因」，
    * 界面按这两段取人话拼一句。
    */
-  | Readonly<{ kind: 'dialogue'; question: string; reason: string }>
+  | Readonly<{ kind: 'dialogue'; question: string; reason: string; /** 命中的那个值（如没核到出处的数字）。 */ value?: string }>
 
 function isShapeSection(value: string): value is AnalysisOutputShapeSection {
   return Object.prototype.hasOwnProperty.call(analysisOutputShapeSections, value)
@@ -57,8 +57,15 @@ function isShapeSection(value: string): value is AnalysisOutputShapeSection {
 export function analysisFailureReasonOf(detail: string | null | undefined): AnalysisFailureReason {
   if (typeof detail !== 'string' || detail.trim().length === 0) return { kind: 'not-recorded' }
   const value = detail.trim()
-  const dialogue = /^dialogue-([a-z][a-z-]*):(.+)$/u.exec(value)
-  if (dialogue !== null) return { kind: 'dialogue', question: dialogue[1]!, reason: dialogue[2]! }
+  // `dialogue-<哪一问>:<什么原因>[:<命中的值>]`：值里可以再有冒号（正文片段），只按前两个切。
+  const dialogue = /^dialogue-([a-z][a-z-]*):([^:]+)(?::(.*))?$/u.exec(value)
+  if (dialogue !== null) {
+    const hit = dialogue[3]
+    return {
+      kind: 'dialogue', question: dialogue[1]!, reason: dialogue[2]!,
+      ...(hit === undefined || hit.trim() === '' ? {} : { value: hit.trim() })
+    }
+  }
   if (value.startsWith('shape:top-level:')) {
     const details = value.slice('shape:top-level:'.length).split(',').filter(part => part.length > 0)
     const missing = details.filter(part => part.startsWith('missing-')).map(part => part.slice('missing-'.length))

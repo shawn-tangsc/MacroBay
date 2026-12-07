@@ -43,7 +43,14 @@ export type SessionDialogueResult =
      */
     gaps: readonly Readonly<{ questionId: SessionOpenQuestionId; reason: string }>[]
   }>
-  | Readonly<{ kind: 'failed'; questionId: SessionOpenQuestionId; reason: string; detail?: string }>
+  | Readonly<{
+    kind: 'failed'
+    questionId: SessionOpenQuestionId
+    reason: string
+    detail?: string
+    /** 命中的那个值（如没核到出处的数字）：失败码与读者句子都要靠它说清是哪一个。 */
+    detailValue?: string
+  }>
 
 export type SessionDialogueDeps = Readonly<{
   /** 一次调用：返回**纯文本**（Q1–Q3 是人话，不能按 JSON 解析）。 */
@@ -232,7 +239,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     const untraced = untracedProseNumber({ text, snapshotNumbers: deps.sectionNumbers?.[question.id] ?? deps.snapshotNumbers })
     if (untraced !== undefined) {
       const detail = `${untraced.number} @ ${untraced.sentence}`
-      if (fatal) return { kind: 'failed', questionId: question.id, reason: 'number-not-traced', detail }
+      // 命中的那个数单独交出去：失败码要靠它说清「哪个数编的」，不是只报一个原因。
+      if (fatal) return { kind: 'failed', questionId: question.id, reason: 'number-not-traced', detail, detailValue: untraced.number }
       gapOf('number-not-traced', detail)
       continue
     }

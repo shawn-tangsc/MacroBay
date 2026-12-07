@@ -202,3 +202,36 @@ describe('殿里的新闻线那一行', () => {
     expect(typeof open).toBe('function')
   })
 })
+
+describe('失败行要说清「哪一问、哪个数」', () => {
+  /**
+   * 用户 2026-12-08 07:3x：失败行只印「这一版的输出和本次冻结的证据对不上」，看不出谁失败、
+   * 也看不出是哪个数编的。明细码里带着「哪一问 + 原因 + 命中的值」时，句子必须用它。
+   */
+  const resolve = (key: string): string => {
+    if (key.endsWith('failureAuthor')) return '{who} 这一版：'
+    if (key.endsWith('failureAuthorUnknown')) return '这次没记录是谁写的：'
+    return resolveText(`pages.${key.startsWith('pages.') ? key.slice('pages.'.length) : key}`)
+  }
+  const entry = (failureDetailCode?: string) => ({
+    id: 'run:y', eventGroupId: 'g', analysisRunId: 'r', kind: 'analysis' as const, status: 'failed' as const,
+    occurredAt: '2026-12-08T07:02:57.000Z', summaryRef: null, safeTitle: '', safeExcerpt: null, direction: null, version: 1,
+    failureCode: 'analysis-missing-evidence', authorRoleKey: 'zodiac-dog',
+    ...(failureDetailCode === undefined ? {} : { failureDetailCode })
+  }) as never
+  const text = { failureReasons: { 'analysis-missing-evidence': '对不上' } }
+
+  it('names the question and the number that could not be traced', () => {
+    const sentence = failureSentenceOf(entry('dialogue-judgement:number-not-traced:3.7%'), text, resolve) ?? ''
+    // 谁写的 + 哪一问 + 哪个数：三样都在，读者才知道要不要重跑。
+    expect(sentence).toContain('戌狗')
+    expect(sentence).toContain('第二问')
+    expect(sentence).toContain('3.7%')
+    // 不再退成那句通用话。
+    expect(sentence).not.toContain('对不上')
+  })
+
+  it('falls back to the coarse sentence when the detail is not a dialogue one', () => {
+    expect(failureSentenceOf(entry('shape:conclusion'), text, resolve)).toContain('对不上')
+  })
+})

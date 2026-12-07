@@ -320,6 +320,8 @@ mi: miText['zh-CN'],
               notRecorded: '这次没有记录失败原因（旧版本运行）',
               dialogue: {
                 template: '{question}：{reason}。',
+                /** 有具体值时用这一句：读者要知道是「哪个数」编的，不是只有一句「对不上」。 */
+                numberNotTraced: '{question}：写到的数字 {value}，在本次运行记下的读数里找不到出处。',
                 unknownQuestion: '这次盘口分析的某一问',
                 unknownReason: '没有拿到可用的回答',
                 questions: {
@@ -2510,6 +2512,7 @@ mi: miText['en-US'],
               notRecorded: 'This run did not record a failure reason (older version).',
               dialogue: {
                 template: '{question}: {reason}.',
+                numberNotTraced: '{question}: the number {value} does not appear in the readings this run recorded.',
                 unknownQuestion: 'one of the session questions',
                 unknownReason: 'no usable answer came back',
                 questions: {

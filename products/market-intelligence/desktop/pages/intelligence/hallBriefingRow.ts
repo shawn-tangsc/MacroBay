@@ -1,6 +1,7 @@
 import { formatShellYearMonth } from '@platform/ui/time/shellTimeFormat'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { agentRoles } from '../../../contracts/agentRoles'
+import { analysisFailureReasonOf } from '../../../contracts/analysisFailureReasons'
 import { MODULE_ZODIAC, dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { analysisPosterBadgeForRun, type AnalysisPosterBadgeForRun } from './analysisPosterBadges'
 
@@ -150,8 +151,38 @@ export function failureSentenceOf(
       || resolve('pages.intelligence.portal.analysisTimeline.briefingFailedUnknownReason')
     return resolve('pages.intelligence.portal.analysisTimeline.briefingFailed').replace('{reason}', reason)
   }
-  const reason = entry.failureCode === null || entry.failureCode === undefined ? undefined : text.failureReasons[entry.failureCode]
+  /**
+   * 明细码优先（用户 2026-12-08 07:3x）：`dialogue-judgement:number-not-traced:3.7%` 能说清
+   * 「第二问里那个 3.7% 找不到出处」，而粗码 `analysis-missing-evidence` 只会给一句
+   * 「这一版的输出和本次冻结的证据对不上」——两句话的区别就是读者能不能判断要不要重跑。
+   */
+  const detailed = dialogueSentenceOf(entry.failureDetailCode, resolve)
+  const reason = detailed ?? (entry.failureCode === null || entry.failureCode === undefined ? undefined : text.failureReasons[entry.failureCode])
   return reason === undefined ? undefined : `${authorSentencePrefixOf(entry, resolve)}${reason}`
+}
+
+/**
+ * 盘口某一问失败 → 读者句子；不是这一形状就返回 undefined（调用方退回按粗码取句）。
+ *
+ * 文案与详情面板同一张表（`analysisTimeline.failure.dialogue.*`），两处一字不差；
+ * 有具体值时用带值那一句，读者才知道是「哪个数」。
+ */
+function dialogueSentenceOf(
+  failureDetailCode: string | undefined,
+  resolve: (key: string) => string
+): string | undefined {
+  const parsed = analysisFailureReasonOf(failureDetailCode)
+  if (parsed.kind !== 'dialogue') return undefined
+  const base = 'pages.intelligence.portal.analysisTimeline.failure.dialogue'
+  const question = resolve(`${base}.questions.${parsed.question}`) || resolve(`${base}.unknownQuestion`)
+  const withValue = parsed.reason === 'number-not-traced' && parsed.value !== undefined
+    ? resolve(`${base}.numberNotTraced`)
+    : ''
+  if (withValue !== '') return withValue.replace('{question}', question).replace('{value}', parsed.value ?? '')
+  const template = resolve(`${base}.template`)
+  if (template === '') return undefined
+  const reason = resolve(`${base}.reasons.${parsed.reason}`) || resolve(`${base}.unknownReason`)
+  return template.replace('{question}', question).replace('{reason}', reason)
 }
 
 /**
