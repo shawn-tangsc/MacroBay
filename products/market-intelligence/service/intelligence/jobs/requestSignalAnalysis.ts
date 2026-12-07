@@ -1,5 +1,6 @@
 import type { JobRuntime } from '@platform/jobs'
 import type { AnalysisRun, EventGroup, EventGroupType } from '../../../contracts/marketAnalysisContracts'
+import { REPEATED_FAILURE_BACKOFF_REASON, repeatedFailureBackoffOf } from '../analysis/analysisRepeatedFailureBackoff'
 import { queuedSignalEvidence, type SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'
 import { eventGroupPolicy } from '../analysis/eventGroupService'
@@ -147,6 +148,17 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     const triggeredItemId = primary.signal.moduleId === 'news-sentiment'
       ? itemIdOfStoryKey(primary.signal.dedupeKey)
       : undefined
+    // 同一条规则连续失败就先停下（用户 2026-12-08：不许每 15 分钟刷一条「超时」）：
+    // 不入队，账本记一行具名 skip；读者手动点不走这条路，不受限。
+    if (repeatedFailureBackoffOf(deps.repository.listRuns(), triggerKey)) {
+      const backoffId = `mi-ledger-${deps.idFactory()}`
+      deps.repository.appendTriggerLedger({
+        id: backoffId, eventGroupId: group.id, triggerKey,
+        changeHash: `${primary.signal.dedupeKey}#backoff`, decision: 'skipped',
+        reasonCode: REPEATED_FAILURE_BACKOFF_REASON, snapshotHash: null, analysisRunId: null, createdAt: deps.now()
+      })
+      return { state: 'duplicate', groupId: group.id, attemptLedgerId: backoffId }
+    }
     const evidence = queuedSignalEvidence(request.signals)
     const reasonCode = queuedReasonCodeOf(primary.signal)
     let claimed: ReturnType<typeof deps.repository.appendSignalTrigger>

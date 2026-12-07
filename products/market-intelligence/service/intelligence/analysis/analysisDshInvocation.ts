@@ -55,24 +55,6 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   const now = deps.now ?? (() => Date.now())
   // 同一次运行会有首轮、修复轮：幂等键带上轮次，重试同一轮才命中同一个 key。
   const turns = new Map<string, number>()
-  /**
-   * 这次运行落在哪条会话上（`startFreshPart` 的结果，按 taskId 记住）。
-   *
-   * 为什么必须新开：子鼠那个 bot 的会话里留着**旧问法**跑出来的正文，模型会照着旧口气写
-   * （2026-12-07 真机：配置里已禁「这一拍」，正文仍然写「这一拍只有加密这两条线有读数」）；
-   * 同一份会话被不同模块共用还会互相串口气（寅虎的话跑到子鼠里）。
-   *
-   * `undefined` 有两种意思，靠 `freshPartSeen` 分开：**还没开过** vs **开不了、退回前台 part**。
-   * 开不了不判死这一跑（旧平台没有这个口），但只有「开过且成功」才把 sessionId 传下去。
-   */
-  const freshParts = new Map<string, string | undefined>()
-  async function freshPartOf(runtime: DshAnalysisRuntime, taskId: string): Promise<string | undefined> {
-    if (freshParts.has(taskId)) return freshParts.get(taskId)
-    const started = await runtime.port.startFreshPart?.({ botId: runtime.botId }).catch(() => undefined)
-    const sessionId = started?.state === 'started' ? started.sessionId : undefined
-    freshParts.set(taskId, sessionId)
-    return sessionId
-  }
   // `modelId` 就是这次写它的那只 bot 的 session id：运行行据此记下「谁写的」。
   const traceOf = (taskId: string, startedAt: number, botId: string | undefined, errorCode?: SafeModelInvocationTrace['errorCode']): SafeModelInvocationTrace => ({
     taskId, providerId: PROVIDER_ID, ...(botId === undefined ? {} : { modelId: botId }), durationMs: now() - startedAt,
@@ -92,12 +74,14 @@ export function createDshAnalysisInvocation(deps: Readonly<{
     const startedAt = now()
     const runtime = await deps.resolveRuntime().catch(() => undefined)
     if (runtime === undefined) return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
-    const sessionId = await freshPartOf(runtime, request.taskId)
     let result
     try {
       result = await runtime.port.invoke({
         botId: runtime.botId,
-        ...(sessionId === undefined ? {} : { sessionId }),
+        // **不主动开新 part**（用户 2026-12-05 的结论，2026-12-08 复查）：`new-part` 只是溢出恢复，
+        // 由 DSH 自己在上下文满时切段；主动调它会在没溢出时直接失败（`dsh-new-part-failed`），
+        // 然后第一问白等到超时——2026-12-07 21:5x 起每 15 分钟一条「模型调用超时」就是这么来的。
+        // 落到 bot 当前那段会话上，口气隔离交给提示词与配置，不拿开新段当开关。
         idempotencyKey: `text:${request.taskId}:${request.messages.length}:${startedAt}`,
         text: dshPromptOf(request.messages as StructuredModelMessage[]),
         timeoutMs: request.timeoutMs ?? deps.timeoutMs,
@@ -125,12 +109,11 @@ export function createDshAnalysisInvocation(deps: Readonly<{
       if (runtime === undefined) return failure<TOutput>(request.taskId, startedAt, 'model-not-ready')
       const turn = (turns.get(request.taskId) ?? 0) + 1
       turns.set(request.taskId, turn)
-      const sessionId = await freshPartOf(runtime, request.taskId)
       let result
       try {
         result = await runtime.port.invoke({
           botId: runtime.botId,
-          ...(sessionId === undefined ? {} : { sessionId }),
+          // 不主动开新 part（同 `sendText`：`new-part` 只是溢出恢复，主动调会在没溢出时失败）。
           idempotencyKey: `analysis:${request.taskId}:${turn}`,
           text: dshPromptOf(request.messages),
           timeoutMs: deps.timeoutMs,
