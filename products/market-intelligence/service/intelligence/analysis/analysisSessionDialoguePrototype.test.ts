@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import { productText } from '../../../desktop/shared/i18n/productText'
 import {
   buildSessionOpenQuestionMessage,
+  calendarEventNarrativeSectionLabels,
+  sessionNarrativeBodyOf,
   composeSessionNarrative,
   failurePolicyOf,
   parsePlanLines,
@@ -93,5 +96,64 @@ describe('四问一答的原型件', () => {
     // 快照里有的数照过，整百分点写法也照过。
     expect(untracedProseNumber({ text: '24 小时 -2.24%。', snapshotNumbers: [-2.24] })).toBeUndefined()
     expect(untracedProseNumber({ text: '约 3%。', snapshotNumbers: [3.1] })).toBeUndefined()
+  })
+})
+
+/**
+ * 日历发布那档（用户 2026-12-07）：辰龙没有「过去 8 小时」——那是盘口的框架。
+ * 四段标题换成 这场发布 / 关键变量 / 传导与定价 / 情景与动作，**顺序**也跟着换。
+ */
+describe('日历发布的四段：标题与顺序都按档取', () => {
+  const parts = {
+    previous: '美国 12 月 ISM 制造业 55.4，高于预期 55.0。',
+    judgement: '10 年期 4.31%，单日 +1bp。',
+    expectation: '贴现率不动，成长股先受益；时滞 1–3 天。',
+    suggested: '等确认再分批',
+    avoid: '追第一根',
+    language: 'zh-CN' as const,
+    kind: 'calendar-event' as const
+  }
+
+  it('uses the release headings in the release order', () => {
+    const body = composeSessionNarrative(parts)
+    const lines = body.split('\n')
+    expect(lines[0]).toBe('这场发布')
+    expect(body).toContain('关键变量')
+    expect(body).toContain('传导与定价')
+    expect(body).toContain('情景与动作')
+    // 盘口那套一个字都不许漏进来。
+    expect(body).not.toContain('过去 8 小时')
+    expect(body).not.toContain('后面 8 小时预期')
+    // 顺序：发布 → 关键变量 → 传导与定价 → 情景与动作。
+    expect(body.indexOf('这场发布')).toBeLessThan(body.indexOf('关键变量'))
+    expect(body.indexOf('关键变量')).toBeLessThan(body.indexOf('传导与定价'))
+    expect(body.indexOf('传导与定价')).toBeLessThan(body.indexOf('情景与动作'))
+  })
+
+  it('keeps the session-open and capital headings as they were', () => {
+    const open = composeSessionNarrative({ ...parts, kind: undefined })
+    expect(open).toContain('过去 8 小时')
+    expect(open).toContain('后面 8 小时预期')
+    const capital = composeSessionNarrative({ ...parts, kind: 'capital' })
+    expect(capital).toContain('钱在往哪走')
+    expect(capital).not.toContain('这场发布')
+  })
+
+  it('the stored-summary body follows its own kind as well', () => {
+    const summary = {
+      proseLanguage: 'zh-CN' as const,
+      sessionNarrative: { previous: 'p', judgement: 'j', expectation: 'e', plan: 'pl', kind: 'calendar-event' },
+      sessionPlan: { suggested: 's', avoid: 'a' }
+    }
+    const body = sessionNarrativeBodyOf(summary)!
+    expect(body).toContain('这场发布')
+    expect(body).not.toContain('过去 8 小时')
+  })
+
+  it('matches the panel copy word for word (either side changes → this reds)', () => {
+    const zh = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.calendarEventNarrative
+    const en = productText['en-US'].pages.intelligence.portal.analysisWorkspace.calendarEventNarrative
+    expect(calendarEventNarrativeSectionLabels['zh-CN']).toEqual({ previous: zh.event, judgement: zh.variables, expectation: zh.transmission, plan: zh.scenarios })
+    expect(calendarEventNarrativeSectionLabels['en-US']).toEqual({ previous: en.event, judgement: en.variables, expectation: en.transmission, plan: en.scenarios })
   })
 })

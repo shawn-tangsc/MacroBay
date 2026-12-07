@@ -140,8 +140,17 @@ export const capitalNarrativeSectionLabels = Object.freeze({
   'en-US': Object.freeze({ previous: 'Where the money is going', judgement: 'Persistent or one-off', expectation: 'Divergence and what to watch', plan: 'What to do' })
 })
 
+/**
+ * 日历发布那档的四个标题（用户 2026-12-07）：**不沿用盘口那套**——辰龙没有「过去 8 小时」。
+ * 四个标题与界面 `calendarEventNarrative` 同字，顺序是发布 → 关键变量 → 传导与定价 → 情景与动作。
+ */
+export const calendarEventNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '这场发布', judgement: '关键变量', expectation: '传导与定价', plan: '情景与动作' }),
+  'en-US': Object.freeze({ previous: 'This release', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do' })
+})
+
 /** 哪几档有自己的四段标题：其余沿用盘口那套（历史记录也照旧）。 */
-export type NamedNarrativeKind = 'capital'
+export type NamedNarrativeKind = 'capital' | 'calendar-event'
 
 export type SessionNarrativeParts = Readonly<{
   previous: string
@@ -163,15 +172,23 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
   const language = input.language ?? 'zh-CN'
   const labels = input.kind === 'capital'
     ? capitalNarrativeSectionLabels[language]
-    : sessionNarrativeSectionLabels[language]
+    : input.kind === 'calendar-event'
+      ? calendarEventNarrativeSectionLabels[language]
+      : sessionNarrativeSectionLabels[language]
+  /**
+   * 顺序也按档取，不只换标题：日历发布是「发布 → 关键变量 → 传导与定价 → 情景与动作」，
+   * 盘口与资金面是「先看当下、再看预期、再说为什么」。只换标题不换顺序，读者会读到
+   * 一段讲发布、下一段突然讲预期。
+   */
+  const order: readonly ('previous' | 'judgement' | 'expectation' | 'plan')[] = input.kind === 'calendar-event'
+    ? ['previous', 'judgement', 'expectation', 'plan']
+    : ['previous', 'expectation', 'judgement', 'plan']
   const planCopy = language === 'zh-CN' ? { suggested: '建议：', avoid: '避免：' } : { suggested: 'Do: ', avoid: 'Avoid: ' }
   const body = (text: string) => text.trim() === '' ? (language === 'zh-CN' ? '这次没拿到。' : 'Not available this time.') : text.trim()
-  return [
-    `${labels.previous}\n${body(input.previous)}`,
-    `${labels.expectation}\n${body(input.expectation)}`,
-    `${labels.judgement}\n${body(input.judgement)}`,
-    `${labels.plan}\n${planCopy.suggested}${body(input.suggested)}\n${planCopy.avoid}${body(input.avoid)}`
-  ].join('\n\n')
+  const sectionOf = (key: 'previous' | 'judgement' | 'expectation' | 'plan'): string => key === 'plan'
+    ? `${labels.plan}\n${planCopy.suggested}${body(input.suggested)}\n${planCopy.avoid}${body(input.avoid)}`
+    : `${labels[key]}\n${body(input[key])}`
+  return order.map(sectionOf).join('\n\n')
 }
 
 /**
@@ -195,7 +212,7 @@ export function sessionNarrativeBodyOf(summary: Readonly<{
     suggested: summary?.sessionPlan?.suggested ?? narrative.plan,
     avoid: summary?.sessionPlan?.avoid ?? '',
     ...(summary?.proseLanguage === undefined ? {} : { language: summary.proseLanguage }),
-    ...(narrative.kind === 'capital' ? { kind: 'capital' as const } : {})
+    ...(narrative.kind === 'capital' || narrative.kind === 'calendar-event' ? { kind: narrative.kind } : {})
   })
 }
 
