@@ -8,7 +8,15 @@ import { createDshAnalysisInvocation, dshPromptOf } from './analysisDshInvocatio
  * 今天只认定时盘口（酉鸡），其余模块还走产品侧；这一层不管路由，只管一次调用的形状。
  */
 const runtimeOf = (outcome: DshInvocationOutcome) => ({
-  port: { invoke: vi.fn(async (_input: Readonly<{ idempotencyKey: string }>) => ({ outcome, runId: 'run-1', replayed: false, mode: 'queued' as const, fieldNames: [] })) },
+  port: {
+    /**
+     * 这一段只管「一次调用的形状」（提示词、JSON、失败码），不测分片：分片那三条在
+     * `analysisDshInvocationFreshPart.test.ts`。所以这里给「开不了新分片」，把这一跑的调用
+     * 维持成前台会话——这个用例组的断言因此一条都不用改。
+     */
+    startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
+    invoke: vi.fn(async (_input: Readonly<{ idempotencyKey: string }>) => ({ outcome, runId: 'run-1', replayed: false, mode: 'queued' as const, fieldNames: [] }))
+  },
   botId: 'session-rooster'
 })
 const request = (overrides: Record<string, unknown> = {}) => ({
