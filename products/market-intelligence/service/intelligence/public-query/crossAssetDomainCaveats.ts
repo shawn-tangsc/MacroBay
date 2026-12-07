@@ -18,6 +18,9 @@ const LEG_NAMES: Readonly<Record<string, string>> = Object.freeze({
   index: '纳指', btc: 'BTC', eth: 'ETH', dxy: '美元', gold: '黄金'
 })
 
+/** 两条宏观腿：它们的读数在 `macroCurves` 里，不在 `closedReturns` 里。 */
+const MACRO_LEGS = Object.freeze(['dxy', 'gold'] as const)
+
 export function crossAssetCaveatsOf(input: Readonly<{
   caveats: Set<string>
   snapshots: readonly CrossAssetSnapshot[]
@@ -44,12 +47,34 @@ export function crossAssetCaveatsOf(input: Readonly<{
   }))
 }
 
-/** 哪几条腿在**所有**读到的那几份窗口里都没有收益读数（取并集：15 分钟缺、24 小时有也算读到）。 */
+/**
+ * 哪几条腿在**所有**读到的那几份窗口里都没有收益读数（取并集：15 分钟缺、24 小时有也算读到）。
+ *
+ * **每条腿按它自己的读数口径判**——这是 2026-12-07 修的那处常亮假警报：原先只查 `closedReturns`，
+ * 而那里只有 `index` / `btc` / `eth`（`CrossAssetId` 闭集），美元与黄金在 `macroCurves` 里，
+ * 于是它们**永远**算缺，从这段代码上线起每份快照都带这条 caveat，读者一周就脱敏。
+ */
 function missingLegs(snapshots: readonly CrossAssetSnapshot[]): readonly string[] {
   const seen = new Set<string>()
   for (const snapshot of snapshots) {
-    const returns = (snapshot as unknown as { closedReturns?: Record<string, { state?: string } | undefined> }).closedReturns
-    for (const [leg, value] of Object.entries(returns ?? {})) if (value?.state === 'available') seen.add(leg)
+    /**
+     * `closedReturns` 是**两层**：`closedReturns[腿][窗口] = { state, value }`。
+     * 原先这里查的是 `closedReturns[腿].state`（第一层上根本没有 `state`），于是**五条腿永远全缺**——
+     * 这条 caveat 从上线起每份快照都带，正是读者脱敏的原因。判据是「这条腿有没有任何一个窗口读到」。
+     */
+    const returns = (snapshot as unknown as {
+      closedReturns?: Record<string, Record<string, { state?: string } | undefined> | undefined>
+    }).closedReturns
+    for (const [leg, windows] of Object.entries(returns ?? {})) {
+      if (Object.values(windows ?? {}).some(window => window?.state === 'available')) seen.add(leg)
+    }
+    // 美元与黄金：`macroCurves` 里只要有一个非空收益点，这条腿就算读到了（缺的是那一点的窗口另算）。
+    const macro = (snapshot as unknown as {
+      macroCurves?: Record<string, readonly { returnPercent: number | null }[] | undefined>
+    }).macroCurves
+    for (const leg of MACRO_LEGS) {
+      if ((macro?.[leg] ?? []).some(point => point.returnPercent !== null)) seen.add(leg)
+    }
   }
   return Object.entries(LEG_NAMES).filter(([leg]) => !seen.has(leg)).map(([, name]) => name)
 }

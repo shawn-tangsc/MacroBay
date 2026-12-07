@@ -65,6 +65,7 @@ export function projectMacroMarket(
   const projection: Projection = { asOf, facts, caveats, observations }
   const view = readableView(snapshot, asOf)
   if (!view) {
+    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
     observations.macro = mergeDomainObservation(observations.macro,
       observation('unavailable', 'unavailable', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable]))
     return
@@ -172,10 +173,25 @@ function readableView(
 ): Readonly<{ readings: readonly MacroMarketSnapshotReading[] }> | undefined {
   if (!snapshot || snapshot.state === 'unavailable') return undefined
   if (!Array.isArray(snapshot.readings)) return undefined
-  // A snapshot collected after the analysis boundary describes a market state the analysis cannot
-  // have acted on: it is refused as a whole rather than trimmed into a half-true picture.
-  if (snapshot.asOf > asOf) return undefined
-  return { readings: snapshot.readings }
+  /**
+   * **分析边界（`asOf`）比的是每条读数自己的 `observedAt`，不是快照的读取时刻。**
+   *
+   * 2026-12-07 现场：这里原先写的是 `if (snapshot.asOf > asOf) return undefined`。`snapshot.asOf` 是
+   * **读取那一刻**（`createMacroMarketSnapshotQuery` 用 `new Date(nowMs)`），而 `asOf` 是本次分析的
+   * 边界——读取永远晚于边界，于是这条腿每份快照都被整份拒绝：全库 349 份冻结快照里
+   * `dollar-index-*` 与 `gold-price-usd-oz` 一行都没有，读者看到的就是「共振判不了」。
+   *
+   * 正确语义是「asOf 之前**已经知道**的读数」：保留 `observedAt <= asOf` 的那一条，丢掉比边界新的
+   * （不许拿未来的数），一条都不剩才写缺口。口径没有放宽：未来的读数仍然一律不用。
+   */
+  const asOfMs = Date.parse(asOf)
+  if (!Number.isFinite(asOfMs)) return undefined
+  // 快照本身读到了、只是没有读数：这是「读到了但空」（`empty`），与「读不到」是两件事，不在这里合并。
+  if (snapshot.readings.length === 0) return { readings: [] }
+  // 有读数，但全都比分析边界新：那一刻确实还没有，交给「读不到」那条路写缺口，不许拿未来的数。
+  const readings = snapshot.readings.filter(reading => Number.isFinite(reading.atMs) && reading.atMs <= asOfMs)
+  if (readings.length === 0) return undefined
+  return { readings }
 }
 
 function instant(atMs: number): string | null {
