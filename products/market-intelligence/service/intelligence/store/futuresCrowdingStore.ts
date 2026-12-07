@@ -296,11 +296,13 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
         ...bucket,
         barMs: Number(rows[0]!.bar_ms),
         bars: Number(rows[0]!.bars),
+        // **升序**返回：契约的 `isFootprintBands` 要求「下一档 lowPrice 不早于上一档 highPrice」，
+        // 降序会被 IPC 判成形状不符（2026-12-07 真机：库里 190 行，界面却说「没读到」）。
         // 先排再冻结：对冻结数组排序会抛（TypeError），而这会把整次读变成 unavailable。
         bands: Object.freeze(rows.map((row) => Object.freeze({
           lowPrice: Number(row.low_price), highPrice: Number(row.high_price),
           buyBase: Number(row.buy_base), sellBase: Number(row.sell_base)
-        })).sort((left, right) => right.highPrice - left.highPrice))
+        })).sort((left, right) => left.lowPrice - right.lowPrice))
       }))
     },
 
