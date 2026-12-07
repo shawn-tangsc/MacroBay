@@ -46,6 +46,15 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'marketAnalysis.calendarEventContext': excluded('internal-view'),
   'marketAnalysis.getSettings': excluded('user-private-data'),
   'marketAnalysis.saveSettings': excluded('destructive'),
+  /**
+   * 手动宏观读数那三条（`d0fb7b0ac` 加进 `MARKET_ANALYSIS_IPC_METHODS`，没补分类表）：**路由存在，
+   * 但不对 agent 暴露**。只读那条给自己面板拼状态；另两条各有副作用，与同表的同类同判：
+   * `startManualMacroRead` 触发一次模型运行（同 `requestNewsInterpretation` 的『花一次模型调用』），
+   * `pushManualMacroConclusion` 往已启用通道推东西（同 `pushUpcomingToPhone`），都按 `destructive`。
+   */
+  'marketAnalysis.getManualMacroState': excluded('internal-view'),
+  'marketAnalysis.startManualMacroRead': excluded('destructive'),
+  'marketAnalysis.pushManualMacroConclusion': excluded('destructive'),
 
   // Cross-asset lease control is the write surface; the configuration view stays internal.
   'intelligence.crossAsset.acquire': exposed('configure_cross_asset_interface'),
