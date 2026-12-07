@@ -140,3 +140,31 @@ describe('日报行', () => {
     expect(mergeHallEntries([entry], undefined)).toHaveLength(1)
   })
 })
+
+
+/**
+ * 殿里能不能看见「新闻线」那一行（用户 2026-12-07 真机：手机上收到了，殿里没有）。
+ *
+ * 这一条钉的是**行到渲染层之后的事**：徽记要认出 `news-sentiment` → 申猴，整行要可点（点开进解读详情）。
+ * 数据面（时间轴行有没有写、`listTimeline` 有没有过滤）在服务侧用例里，两边不许互相顶替。
+ */
+describe('殿里的新闻线那一行', () => {
+  const newsRow = {
+    id: 'mi-tl-news', eventGroupId: 'mi-eg-news', analysisRunId: 'mi-ar-d56bfe39-3c51-4956-b4af-06c24489722f',
+    kind: 'analysis' as const, status: 'published' as const, occurredAt: '2026-12-07T15:24:00.988Z',
+    summaryRef: 'mi-as-news', safeTitle: 'Qantas Wins Court Approval', safeExcerpt: '偏空。', version: 1,
+    triggerStatus: null, moduleId: 'news-sentiment' as const, triggerKey: 'news.manual',
+    groupType: 'sentiment', groupSubject: 'Qantas Wins Court Approval'
+  }
+
+  it('读到模块就贴申猴：`news-sentiment` 在模块→生肖那张表里，缺了它这一行就没徽记', () => {
+    const badge = runBadgeOf(newsRow)
+    expect(badge).toMatchObject({ key: 'news-sentiment' })
+    expect(badge?.badge.emoji).toBe('🐵')
+  })
+
+  it('整行可点：点开进这条解读的详情，不是一个点不动的行', () => {
+    const open = activateOf(newsRow, { select: () => undefined })
+    expect(typeof open).toBe('function')
+  })
+})

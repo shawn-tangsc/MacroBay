@@ -51,12 +51,21 @@ export function buildPredictionRecords(
 }
 
 /** 发布时间轴行只属于市场线：新闻解读进抽屉，不进市场时间轴。 */
-export function buildPublishedTimeline(run: AnalysisRun, summary: AnalysisSummary, idFactory: () => string): TimelineEntry {
+export function buildPublishedTimeline(
+  run: AnalysisRun,
+  summary: AnalysisSummary,
+  idFactory: () => string,
+  /**
+   * 行标题。市场线用它那句「市场分析已生成」；新闻线必须一眼看出**是哪一条新闻**
+   * （用户 2026-12-07：殿里那条被写成市场线模板，等于没名字）。
+   */
+  safeTitle = '市场分析已生成'
+): TimelineEntry {
   return {
     id: makeAnalysisRecordId('mi-tl-', idFactory()), schemaVersion: 1, eventGroupId: run.eventGroupId, analysisRunId: run.id,
     kind: run.analysisPhase === 'review' ? 'review' : 'analysis', status: 'published', occurredAt: summary.createdAt,
     summaryRef: summary.id,
-    safeTitle: '市场分析已生成',
+    safeTitle,
     safeExcerpt: summary.conclusion?.summary ?? summary.eventAssessment ?? null,
     direction: summary.conclusion?.direction ?? null,
     version: summary.version

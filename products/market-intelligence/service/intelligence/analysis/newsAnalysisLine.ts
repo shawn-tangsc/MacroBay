@@ -88,9 +88,20 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
       evidenceRefs: [...new Set([body.what.evidenceRefId, ...body.reading.checks.map(check => check.evidenceRefId)])],
       newsInterpretation: record
     }
+    // 触发这一条新闻在快照里的两件东西：**标题**（行标题要用它，否则殿里只有一句市场线模板）
+    // 与**原文链接**（推送要附，读者能点开核对原话）。快照缺它就不编——标题回落线名，链接不印。
+    // 事实 id 以快照里的指针为准（`trigger.factId` 是写入时记下的那一处）；老快照没带它时才拼。
+    const trigger = deps.snapshot.trigger
+    const triggeredFact = trigger === undefined
+      ? undefined
+      : deps.snapshot.facts.find(fact => fact.factId === (trigger.factId ?? `triggered-news:${trigger.itemId}`))
+    const newsTitle = triggeredFact?.subjectLabel?.trim()
+    const newsUrl = triggeredFact?.sourceUrl
+      ?? deps.snapshot.evidenceRefs.find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)?.sourceUrl
     // 时间轴要写（用户 2026-12-07）：十二生肖殿读的就是时间轴，不写就等于把申猴干的活藏起来。
     // 市场面那三件仍不碰——预测、组当前结论指针、会话摘要（`recordGroupPointer: false`）。
-    const timeline = buildPublishedTimeline(run, summary, deps.idFactory)
+    const timeline = buildPublishedTimeline(run, summary, deps.idFactory,
+      newsTitle === undefined || newsTitle.length === 0 ? '舆情解读' : newsTitle)
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions: [], timeline, recordGroupPointer: false })
     // N12：新闻线落库之后与市场线**同一套**推送（同一个构造器、同一个 notifier）。
     // **去向不看触发入口**（用户 2026-12-07「都统一」）：系统自动跑的和读者点的一样，都推。
@@ -109,6 +120,8 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         ...(sourceAgentIdOfRun(run) === undefined ? {} : { sourceAgentId: sourceAgentIdOfRun(run) }),
         cutoff: deps.snapshot.asOf,
         summary: summaryText,
+        // 原文链接随推送走：读者能点开核对原话。取不到就不传（推送里不印空括号）。
+        ...(newsUrl === undefined || newsUrl.trim().length === 0 ? {} : { sourceUrl: newsUrl.trim() }),
         conclusionDirection: body.outlook.direction,
         occurredAt: deps.now
       })

@@ -296,6 +296,66 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
   }
 })
 
+it('时间轴标题写那条新闻，推送带上原文链接（2026-12-07 真机两处都错）', async () => {
+  // 真机：殿里那条的标题是市场线模板「市场分析已生成」，推送正文里没有原文链接——
+  // 读者既看不出这是哪条新闻，也没法点开核对原话。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    const newsTitle = 'Qantas Wins Court Approval for A$105 Million COVID-Era Flight Refund Settlement'
+    const newsUrl = 'https://www.binance.com/en/square/post/396159281387645'
+    const triggered = snapshot(true)
+    const facts = [{ ...triggered.facts[0]!, subjectLabel: newsTitle, sourceUrl: newsUrl }]
+    // 快照哈希是对着事实算的：换了事实必须一起重算，否则仓库当场判 `analysis-snapshot-invalid`。
+    const withNews = {
+      ...triggered, facts,
+      snapshotHash: buildAnalysisSnapshotHash({
+        profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts,
+        missingDomains: [], caveats: [], evidenceRefs
+      })
+    } as typeof triggered
+    repository.appendSnapshot(withNews)
+    // 运行要指着我刚写进去的那份快照（哈希变了，`claimedRun` 默认那份会对不上）。
+    const run = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => 'mi-ar-news-title' }).enqueue({
+      analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+      snapshotId: withNews.id, snapshotHash: withNews.snapshotHash, analysisPhase: 'initial', triggerKey: 'news.manual'
+    }).run
+    expect(repository.claimRun(run.id, later)).toBe(true)
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: withNews, now: later, idFactory: () => 'mi-as-news-title', notifyAnalysisConclusion
+    })
+    const entry = repository.listTimeline({ eventGroupId: group.id }).items[0]!
+    // 行标题＝那条新闻的标题，不再是市场线模板。
+    expect(entry.safeTitle).toBe(newsTitle)
+    expect(entry.safeTitle).not.toBe('市场分析已生成')
+    // 推送把原文链接交出去（印不印在正文里由构造器一处决定）。
+    expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ sourceUrl: newsUrl })
+  } finally {
+    repository.close()
+  }
+})
+
+it('快照里没有原文链接时不编一个：标题回落线名，推送不带链接', async () => {
+  // 「取不到」不许画成「有」：没有链接就不传，构造器那边也就不会印空括号。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news', 'mi-ar-news-nolink')
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-news-nolink', notifyAnalysisConclusion
+    })
+    const entry = repository.listTimeline({ eventGroupId: group.id }).items[0]!
+    // 触发事实没有 subjectLabel 时不给假标题，但也不能留空——空标题会让整行被判不可读。
+    expect(entry.safeTitle).toBe('舆情解读')
+    expect(notifyAnalysisConclusion.mock.calls[0]![0]).not.toHaveProperty('sourceUrl')
+  } finally {
+    repository.close()
+  }
+})
+
 it('两个入口同形同去向：自动与读者点各跑一次，线/提示词/校验/去向逐项相同', async () => {
   // 用户 2026-12-07 原话「都统一，怎么还有新闻线和按条的区别」。触发入口只决定**谁发起**，
   // 不许决定产出与去向——这条把两个入口的产物逐项摆在一起比，任一项分叉就红。

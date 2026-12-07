@@ -43,6 +43,12 @@ export type AnalysisConclusionNotice = Readonly<{
    */
   sourceAgentId?: string
   occurredAt: string
+  /**
+   * 这条结论背后那篇原文的公开链接（舆情解读用）。
+   *
+   * 有就附在正文末尾，没有就不传——**不印空括号、不印「链接：」后面空着**。读者要能点开核对原话。
+   */
+  sourceUrl?: string
 }>
 
 export type AnalysisConclusionNotifierDeps = Readonly<{
@@ -118,6 +124,7 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         ...(notice.sourceAgentId === undefined ? {} : { sourceAgentId: notice.sourceAgentId }),
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
+          ...(notice.sourceUrl === undefined ? {} : { sourceUrl: notice.sourceUrl }),
           ...(notice.sessionPlan === undefined ? {} : { sessionPlan: notice.sessionPlan }),
           direction: notice.conclusionDirection,
           // 标题按这次运行的来源取（一处判据在 `triggerOriginOf`）；认不出写「来源未知」。

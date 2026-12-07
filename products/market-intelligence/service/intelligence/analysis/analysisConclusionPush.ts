@@ -3,6 +3,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
+import { appendSourceUrl, firstClause, firstSentenceEnd } from './analysisConclusionText'
 
 /**
  * AI 分析结论推送（N12）的**判定层**：只回答"这一条要不要推、推给谁、句子写成什么"。
@@ -409,23 +410,6 @@ function renderedCopyFor(
   return { title, reason: copy.reason, body }
 }
 
-/** 第一个句末标点之后的位置（与 `splitConclusionLines` 的句末定义同一套字符）；没有句末返回 undefined。 */
-function firstSentenceEnd(text: string): number | undefined {
-  const ENDS = /[。！？!?]|\.(?=\s|$)/g
-  const match = ENDS.exec(text)
-  return match === null ? undefined : (match.index ?? 0) + match[0].length
-}
-
-function containsCjk(text: string): boolean {
-  return /[\u3400-\u9fff]/.test(text)
-}
-
-/** 理由只留前半句：第一个逗号/分号/句号之前的那一截；没有标点就整句（会被上面的长度再截）。 */
-function firstClause(text: string): string {
-  const match = /^[^，,；;。.!?！？]*/.exec(text)
-  const clause = (match?.[0] ?? '').trim()
-  return clause.length > 0 ? clause : text
-}
 
 /**
  * 这一条要不要推手机。**达门槛就推**（用户 2026-12-01：每一次发布都要自动推手机）。
@@ -478,11 +462,14 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
   cutoff: string
   occurredAt: string
   centerOnly: boolean
+  /** 原文链接（舆情解读那条）：贴法见 `appendSourceUrl`（独立一行裸 URL，不是 http(s) 的不附）。 */
+  sourceUrl?: string
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
   const body = buildAnalysisConclusionBody({
     summary: input.summary, direction: input.direction,
     ...(input.sessionPlan === undefined ? {} : { sessionPlan: input.sessionPlan })
   })
+  const bodyText = appendSourceUrl(body.text, input.sourceUrl)
   const badgeKey = analysisConclusionPushBadgeKeyOf({
     moduleId: input.originModuleId ?? undefined,
     category: input.originCategory ?? 'unknown'
@@ -491,8 +478,8 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
     dedupeVars: { builder: 'template', vars: { triggerKey: input.triggerKey, cutoff: input.cutoff } },
     ...(input.centerOnly ? { narrowedDisruptionLevels: ['center'] as const } : {}),
     rendered: {
-      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, body.text),
-      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, body.text)
+      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, bodyText),
+      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, bodyText)
     },
     actions: [],
     occurredAt: input.occurredAt
