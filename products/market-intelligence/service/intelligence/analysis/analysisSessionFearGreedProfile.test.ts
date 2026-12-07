@@ -1,0 +1,143 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { fearGreedProfile } from './analysisSessionProfiles'
+
+/**
+ * 寅虎六问的**编排层**判据（用户 2026-12-07 定：四层看情绪、没读的都要读）。
+ *
+ * 这份用例钉三件在配置里看不出来的行为：
+ * 1. **只带该问切片**：多路证据那一问带得到稳定币 / ETF 当日净流 / 舆情，价格印证那一问拿不到它们，
+ *    指数与偏斜也不再挤在第一问；
+ * 2. **非骨架问失败只缺自己那一段**：多路证据那一问失败，整条照发，缺口写在该段，价格印证仍在；
+ * 3. **骨架问失败整条失败**：第 1 问拿不到就不发布半截。
+ */
+type FactIn = SessionDialogueExecutionInput['facts'][number]
+
+const fact = (metric: string, value: string | number, unit: string | null = null, subject = 'market'): FactIn => ({
+  metric,
+  value,
+  unit,
+  observedAt: '2026-12-07T00:00:00.000Z',
+  asOf: '2026-12-07T00:00:00.000Z',
+  subject,
+  sourceLabel: '快照',
+  factId: `f-${metric}`,
+  evidenceRefId: `e-${metric}`
+})
+
+/** 一次运行能切到的读数：四层里用得到的那几条。 */
+const FACTS: readonly FactIn[] = [
+  fact('fear-greed-index', 6, 'score'),
+  fact('fear-greed-band', 'extreme-fear'),
+  fact('fear-greed-previous-band', 'fear'),
+  fact('fear-greed-change-points', -15, 'points'),
+  fact('fear-greed-band-streak-days', 3, 'days'),
+  fact('option-skew-risk-reversal-points', 17.9, 'points', 'BTC'),
+  fact('funding-rate-percent', 0.01, 'percent', 'BTC'),
+  fact('etf-net-flow-usd', -12000000, 'USD', 'BTC'),
+  fact('current-usd', 160000000000, 'USD', 'stablecoins'),
+  fact('news-sentiment', 'negative'),
+  fact('price-return-24h', -3.2, 'percent', 'BTC'),
+  fact('price-return-3d', -5.1, 'percent', 'BTC')
+]
+
+const ANSWERS: Readonly<Record<string, string>> = {
+  previous: '指数 6，落在极度恐惧档；比上一份降了 15 点，是换了档，这档里连续待了 3 天。',
+  judgement: '六路：指数在极度恐惧、保费走高、费率 0.01% 偏紧、ETF 当日净流出、稳定币水平下降、舆情偏空；其中费率与舆情分歧。',
+  divergence: '价格 24 小时跌 3.2%、3 天跌 5.1%：跌了才怕。',
+  expectation: '阶段：出清。看到指数回到中性档、保费收窄才算转折。',
+  plan: '这份情绪对持仓意味着先别加。\n建议：先不动，等确认。\n避免：不追第一根放量。',
+  chip: '方向：偏空｜置信度：中'
+}
+
+/** 只取「这一问可用的读数」那一段：前面几问的答案会带着别的读数，不能拿来判切片。 */
+function readingsOf(content: string): string {
+  const marker = '## 这一问可用的读数（只用这些）'
+  const at = content.indexOf(marker)
+  return at === -1 ? '' : content.slice(at)
+}
+
+/** 每轮消息按题面认问：题面改了这里跟着改（认不出就落空，用例会红）。 */
+function questionIdOf(message: string): string | undefined {
+  if (message.includes('现在情绪在哪一档')) return 'previous'
+  if (message.includes('六路证据一致吗')) return 'judgement'
+  if (message.includes('价格有没有印证')) return 'divergence'
+  if (message.includes('现在处在什么阶段')) return 'expectation'
+  if (message.includes('该怎么做')) return 'plan'
+  if (message.includes('只回答一行')) return 'chip'
+  return undefined
+}
+
+function harness(invokeText: SessionDialogueExecutionInput['invokeText']) {
+  return runSessionOpenDialogueForRun({
+    runId: 'mi-ar-fear-greed',
+    asOf: '2026-12-07T00:00:00.000Z',
+    facts: [...FACTS] as never,
+    evidenceRefs: [],
+    language: 'zh-CN',
+    profile: fearGreedProfile,
+    signal: undefined,
+    now: () => '2026-12-07T00:00:00.000Z',
+    log: () => undefined,
+    invokeText
+  })
+}
+
+describe('寅虎六问：每问只带自己那一层读数', () => {
+  it('多路证据问拿得到稳定币、ETF 当日与舆情，价格问拿不到它们，指数与偏斜不再挤在第一问', async () => {
+    const asked: Record<string, string> = {}
+    const result = await harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+      const content = messages.map((message) => message.content).join('\n')
+      const id = questionIdOf(content) ?? 'unknown'
+      asked[id] = content
+      return { ok: true as const, text: ANSWERS[id] ?? '' }
+    }))
+    expect(result.kind).toBe('ok')
+
+    // 第一问：水平与时间结构；偏斜与价格都不在这里。
+    expect(readingsOf(asked.previous!)).toContain('恐惧与贪婪指数')
+    expect(readingsOf(asked.previous!)).not.toContain('当前值')
+    expect(readingsOf(asked.previous!)).not.toContain('期权偏斜')
+    // 第二问：六路证据里此前没读的那几路都进得来。
+    // 稳定币那一路的行是「stablecoins 当前值 …」：词表只译指标名，主语与取值照原样（已知粗糙点）。
+    expect(readingsOf(asked.judgement!)).toContain('当前值')
+    expect(readingsOf(asked.judgement!)).toContain('ETF 净流入')
+    expect(readingsOf(asked.judgement!)).toContain('新闻舆情')
+    expect(readingsOf(asked.judgement!)).not.toContain('24 小时价格收益')
+    // 第三问：只有两条价格窗口。
+    expect(readingsOf(asked.divergence!)).toContain('24 小时价格收益')
+    expect(readingsOf(asked.divergence!)).toContain('3 天价格收益')
+    expect(readingsOf(asked.divergence!)).not.toContain('当前值')
+    // 四段：多路证据与价格印证合成同一段（合成在记录层，不在编排层）。
+    if (result.kind !== 'ok') return
+    const record = dialogueRecordOf({ dialogue: result, profile: fearGreedProfile })
+    expect(record.value.sessionNarrative.judgement).toContain('六路：')
+    expect(record.value.sessionNarrative.judgement).toContain('跌了才怕')
+    expect(result.sessionPlan.suggested).toBe('先不动，等确认。')
+  })
+
+  it('多路证据那一问失败只缺那一段，整条照发，价格印证仍在', async () => {
+    const result = await harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+      const id = questionIdOf(messages.map((message) => message.content).join('\n')) ?? 'unknown'
+      if (id === 'judgement') return { ok: false as const, errorCode: 'provider-error' }
+      return { ok: true as const, text: ANSWERS[id] ?? '' }
+    }))
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.answers.judgement).toContain('这次没拿到')
+    const record = dialogueRecordOf({ dialogue: result, profile: fearGreedProfile })
+    expect(record.value.sessionNarrative.judgement).toContain('这次没拿到')
+    expect(record.value.sessionNarrative.judgement).toContain('跌了才怕')
+  })
+
+  it('第一问是唯一骨架：它失败整条失败，不发布半截', async () => {
+    const result = await harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+      const id = questionIdOf(messages.map((message) => message.content).join('\n')) ?? 'unknown'
+      if (id === 'previous') return { ok: false as const, errorCode: 'provider-error' }
+      return { ok: true as const, text: ANSWERS[id] ?? '' }
+    }))
+    expect(result).toEqual({ kind: 'failed', questionId: 'previous', reason: 'provider-error' })
+  })
+})
