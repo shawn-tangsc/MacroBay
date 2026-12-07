@@ -364,6 +364,8 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     dataDomain: 'asset-market',
     reliabilityTier: 'aggregator',
     readiness: 'live',
+    /* 默认关（用户 2026-12-07）：这是**估算参考层**，不是事实层；读者要看得自己去开。 */
+    defaultEnabled: false,
     readinessNote: '按需读 7 天清算地图里 Binance 那一项；这是模型估算，不是交易所强平数据，图上标「估算」。',
     collectionOwner: 'product',
     supportsRunNow: false,
