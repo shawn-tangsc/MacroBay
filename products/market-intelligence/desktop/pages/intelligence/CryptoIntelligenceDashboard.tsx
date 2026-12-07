@@ -12,6 +12,7 @@ import { Info } from 'lucide-react'
 import type { MacroEconomicCalendarClient } from '../../features/macro/economic-calendar'
 import { DivergencePanel } from '../../features/industry/divergence/DivergencePanel'
 import { PositioningPanel } from '../../features/industry/positioning/PositioningPanel'
+import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '../../features/industry/positioning/positioningWindow'
 import { useDashboardDivergence } from './useDashboardDivergence'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
@@ -442,12 +443,13 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         <PositioningPanel funding={fundingRateState} positioning={positioningState} window={positioningWindow}
           onWindowChange={setPositioningWindow} text={text.positioning}
           {...(positioningCells ? { cells: positioningCells } : {})}
-          /* 两张新图各按自己那一格的判定决定画不画：格开着、源也开着才画；
-             关掉或未配置时整行不渲染，也不发请求（用户 2026-12-07）。
+          /* 两张新图各按自己那一格的判定决定挂不挂：**格关掉、源停用才隐藏**（`positioningFigureRowVisible`）；
+             源启用状态还没读到不算隐藏——那会把一行正常的数据判成不存在（2026-12-07 真机）：
+             重启两次都看不到，就是因为挂载当时只认 `read`。读不到由行内自己说，图不许消失。
              足迹图还没有自己的设置格（源项未登记），暂时跟多空比用同一格——
              两者同属 0xRouter 同一份凭据，凭据缺失时同样整行不渲染。 */
-          ratioEnabled={readable('positioning', '多空比')}
-          footprintEnabled={readable('positioning', '多空比')}
+          ratioEnabled={positioningFigureRowVisible(decide('positioning', '多空比'))}
+          footprintEnabled={positioningFigureRowVisible(decide('positioning', '多空比'))}
           onOpenSources={() => onManageSource({ business: 'dashboard', moduleKey: 'positioning', cellId: 'positioning:oi' })}
           onReloadFunding={() => setFundingReloadKey(key => key + 1)} />
         {/* A conclusion about the card above it, not another section: the reader asks "so what do

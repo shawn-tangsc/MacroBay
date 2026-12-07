@@ -15,6 +15,23 @@
  */
 export type FuturesCrowdingRowState = 'hidden' | 'loading' | 'ready' | 'empty' | 'unreadable'
 
+/**
+ * 看板上这两行**挂不挂**的唯一判据（2026-12-07 真机修正）。
+ *
+ * 与上面四态不是一回事：四态说的是「这一行画成什么」，这一句说的是「这一行在不在」。
+ *
+ * 只有读者自己的两个动作算隐藏：
+ * - 把这一格关掉（`not-enabled`）；
+ * - 把这个源停用（`source-disabled`）——与「未配置 0xRouter」同一语义。
+ *
+ * **源启用表还没读到（`source-unknown`）不是隐藏的理由。** 当天用户重启两次都看不到这两行：
+ * 这一格挂的是新源，判定落在 `source-unknown`，而挂载当时只认 `read`，于是整行永远不渲染、
+ * 也不发请求——一行正常的数据被一句「状态未知」判成了不存在。读不到由行内自己说，图不许消失。
+ */
+export function positioningFigureRowVisible(decision: import('./dashboardCellEnabled').CellReadDecision): boolean {
+  return decision.kind === 'read' || decision.kind === 'source-unknown'
+}
+
 export type FuturesCrowdingReadState =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'available' }>

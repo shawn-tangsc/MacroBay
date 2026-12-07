@@ -98,7 +98,8 @@ describe('dashboard feed status boundary', () => {
       'alternative-fear-greed', 'policy-path-market',
       'macro-calendar-fed', 'macro-calendar-bea', 'macro-calendar-bls',
       'macro-calendar-narwhal-economic-data', 'macro-calendar-narwhal-financial-events',
-      'macro-calendar-narwhal-central-bank-activities'
+      'macro-calendar-narwhal-central-bank-activities',
+      '0xrouter-futures-long-short-ratio', '0xrouter-futures-liquidation-map'
     ])
     expect(dashboardFeedStatusPublicPolicy.maximumSources).toBe(dashboardFeedStatusPublicPolicy.sourceIds.length)
   })

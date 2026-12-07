@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import type { CellReadDecision } from './dashboardCellEnabled'
 import {
   futuresCrowdingRowState,
   mayQueryFuturesCrowding,
+  positioningFigureRowVisible,
   rendersFuturesCrowdingRow
 } from './futuresCrowdingRowState'
 
@@ -59,5 +61,29 @@ describe('足迹图与多空比这两行显不显示', () => {
     // 两种都要渲染，但一个给空态、一个给重试。
     expect(rendersFuturesCrowdingRow(empty)).toBe(true)
     expect(rendersFuturesCrowdingRow(unreadable)).toBe(true)
+  })
+})
+
+/**
+ * 看板挂载判据（2026-12-07 真机）：源启用表**还没读到**不是隐藏的理由。
+ *
+ * 当天用户重启两次都看不到那两行：这一格挂的是新源，`decideCellRead` 落在 `source-unknown`，
+ * 而挂载当时只认 `read`，于是整行永远不渲染、也不发请求——一行正常的数据被判成不存在。
+ * 判据分开：**只有读者自己的两个动作（关格、停源）才算隐藏**。
+ */
+describe('positioningFigureRowVisible', () => {
+  it('格关掉、源停用才隐藏；其余一律出现在渲染树里', () => {
+    const decide = (kind: CellReadDecision['kind']): CellReadDecision =>
+      kind === 'read' ? { kind, sourceId: 'sid', explicit: false }
+        : kind === 'source-disabled' || kind === 'source-unknown' ? { kind, sourceId: 'sid' }
+          : { kind }
+    expect(positioningFigureRowVisible(decide('not-enabled'))).toBe(false)
+    expect(positioningFigureRowVisible(decide('source-disabled'))).toBe(false)
+    expect(positioningFigureRowVisible(decide('read'))).toBe(true)
+  })
+
+  it('源启用状态未知时这一行仍在树里（重启两次看不到图的真因）', () => {
+    const unknown: CellReadDecision = { kind: 'source-unknown', sourceId: '0xrouter-futures-long-short-ratio' }
+    expect(positioningFigureRowVisible(unknown)).toBe(true)
   })
 })
