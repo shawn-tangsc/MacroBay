@@ -134,6 +134,15 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'intelligence.macro.policyPath.read': exposed('get_policy_path'),
   // Declared by 2d16872 without its coverage row; the panel reads it, no agent tool exists yet.
   'intelligence.queryOpenInterestHistory': exposed('get_open_interest_history'),
+  /**
+   * 合约拥挤度三档（多空比 / 清算地图 / 足迹图，`6b2a84425` 加的 IPC）：**只给看板那三个 hook 拼面板**，
+   * agent 与 AI 分析都不读这三条路由——分析侧读的是 `publicQueryService.queryFuturesCrowdingSnapshot`
+   * （进程内、只读库，避免与界面抢 10 次/60 秒的额度），走 `marketAnalysisContextQuery` 那段投影，
+   * 不进能力表。所以三条按设计 152 §2.2 的 `internal-view` 归类，而不是 `exposed`。
+   */
+  'intelligence.queryLongShortRatio': excluded('internal-view'),
+  'intelligence.queryLiquidationMapReference': excluded('internal-view'),
+  'intelligence.queryFootprintDensity': excluded('internal-view'),
   // The divergence card's own read: the reader sees it on the dashboard; the Agent gets the same
   // judgement as an analysis fact instead of calling the view.
   'intelligence.queryMarketDivergence': exposed('get_market_divergence'),
