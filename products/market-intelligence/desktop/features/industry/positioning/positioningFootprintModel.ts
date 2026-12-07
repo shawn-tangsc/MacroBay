@@ -11,7 +11,12 @@ import type { FootprintAsset, FootprintDensityResult, FootprintPriceBand } from 
  */
 export type FootprintBox = Readonly<{ width: number; height: number; padding: Readonly<{ top: number; right: number; bottom: number; left: number }> }>
 
-export const FOOTPRINT_BOX_PADDING = Object.freeze({ top: 10, right: 56, bottom: 16, left: 8 })
+/**
+ * 右边距放「最粗 …」那条标签：`最粗 44,400–44,700` 在 9px 等宽字体下约 94px，
+ * 56 只够报价位数字，标签会被 SVG 视口裁掉（界面设计 2026-12-07 实测 41.9px 落在视口外）。
+ * 112 = 94 文字 + 4 起点偏移 + 余量，标签留在 start 锚点，才不会压在买柱上。
+ */
+export const FOOTPRINT_BOX_PADDING = Object.freeze({ top: 10, right: 112, bottom: 16, left: 8 })
 
 export type FootprintBar = Readonly<{
   lowPrice: number

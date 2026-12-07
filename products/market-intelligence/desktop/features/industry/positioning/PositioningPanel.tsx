@@ -363,7 +363,8 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
           {ratio.state.state === 'available'
             ? <PositioningRatioChart result={ratio.state.result} text={text} />
             : ratio.state.state === 'loading' || ratio.state.state === 'idle'
-              ? <LoadingState label={text.ratioLoading} minHeight={120} />
+              ? /* 与图同高：加载完高度不变，卡片不会跳（界面设计 2026-12-07）。 */
+                <LoadingState label={text.ratioLoading} minHeight={150} />
               : <p className="mi-positioning-panel__ratio-note">
                 {ratio.state.state === 'empty' ? text.ratioEmpty : text.ratioUnavailable}
                 {ratio.state.state === 'unavailable'
@@ -380,7 +381,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
           {footprint.state.state === 'available'
             ? <PositioningFootprintChart result={footprint.state.result} asset="btc" text={text} />
             : footprint.state.state === 'loading' || footprint.state.state === 'idle'
-              ? <LoadingState label={text.footprintLoading} minHeight={120} />
+              ? <LoadingState label={text.footprintLoading} minHeight={220} />
               : <p className="mi-positioning-panel__ratio-note">
                 {footprint.state.state === 'empty' ? text.footprintEmpty : text.footprintUnavailable}
                 {footprint.state.state === 'unavailable'

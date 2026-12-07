@@ -23,13 +23,18 @@ export type RatioSeriesStyle = Readonly<{
   dash?: string
   /** 色板 token（已进 `sampleMode.css`）：不新造色值。 */
   colorVar: string
+  /**
+   * 图例样张的线型档：实线 / 点线 / 虚线各一种。
+   * 色弱读者正是靠它分辨三条线，所以样张必须真的画出三种——用同一个条纹画两条等于没画。
+   */
+  dashStyle: 'solid' | 'dot' | 'dash'
 }>
 
 /** 图例顺序 = 主次顺序（大户持仓 → 大户账户 → 全市场账户）。 */
 export const RATIO_SERIES_STYLE: readonly RatioSeriesStyle[] = Object.freeze([
-  { id: 'topPositions', strokeWidth: 2, colorVar: 'var(--ratio-1)' },
-  { id: 'topAccounts', strokeWidth: 1.35, dash: '2 3', colorVar: 'var(--ratio-2)' },
-  { id: 'allAccounts', strokeWidth: 1.35, dash: '7 3', colorVar: 'var(--ratio-3)' }
+  { id: 'topPositions', strokeWidth: 2, colorVar: 'var(--ratio-1)', dashStyle: 'solid' },
+  { id: 'topAccounts', strokeWidth: 1.35, dash: '2 3', colorVar: 'var(--ratio-2)', dashStyle: 'dot' },
+  { id: 'allAccounts', strokeWidth: 1.35, dash: '7 3', colorVar: 'var(--ratio-3)', dashStyle: 'dash' }
 ])
 
 export type RatioPlot = Readonly<{
@@ -41,6 +46,11 @@ export type RatioPlot = Readonly<{
   domain: Readonly<{ min: number; max: number }>
   /** x 轴五等分刻度（首末 + 中间三格），给轴标签用。 */
   ticks: readonly Readonly<{ x: number; at: string }>[]
+  /**
+   * y 轴三档读数（上/中/下）：三条线只有 `1.0` 一个标注时，读者看不出某条线现在是 1.65 还是 2.13
+   * ——那正是这三条线要回答的事。刻度取 `domain` 的边与中点，两位小数够读（比值无量纲）。
+   */
+  valueTicks: readonly Readonly<{ y: number; label: string }>[]
 }>
 
 /**
@@ -78,7 +88,12 @@ export function ratioPlot(result: Extract<LongShortRatioResult, { state: 'availa
     return { x: xOf(at), at: new Date(at).toISOString() }
   })
 
-  return { segments, balanceY: yOf(1), domain: { min: domainMin, max: domainMax }, ticks }
+  const valueTicks = [domainMax, (domainMax + domainMin) / 2, domainMin].map((value) => ({
+    y: yOf(value),
+    label: value.toFixed(2)
+  }))
+
+  return { segments, balanceY: yOf(1), domain: { min: domainMin, max: domainMax }, ticks, valueTicks }
 }
 
 /** 一段连续点的 `d`；间隔超过 `RATIO_GAP_BREAK_MS` 就另起一段（缺口处不连线）。 */

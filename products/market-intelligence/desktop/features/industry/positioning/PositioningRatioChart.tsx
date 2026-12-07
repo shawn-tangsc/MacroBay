@@ -42,11 +42,13 @@ export function PositioningRatioChart({ result, text }: Readonly<{
   return <div className="mi-positioning-ratio" data-ratio-asset={result.asset}>
     <div className="mi-positioning-ratio__head">
       <span className="mi-positioning-ratio__title">{text.ratioTitle}</span>
+      {/* 行头写清这三条线是谁的：同卡上还有另一张图，不写资产读者只能猜（界面设计 2026-12-07）。 */}
+      <span className="mi-positioning-ratio__asset">{text.assets[result.asset]}</span>
       <span className="mi-positioning-ratio__window">{text.ratioWindow}</span>
       <ul className="mi-positioning-ratio__legend">
         {RATIO_SERIES_STYLE.map((style) => (
           <li key={style.id} data-series={style.id}>
-            <i data-dash={style.dash === undefined ? 'solid' : 'dashed'} style={{ background: style.colorVar }} aria-hidden="true" />
+            <i data-dash={style.dashStyle} style={{ background: style.colorVar }} aria-hidden="true" />
             {text.ratioSeries[style.id]}
           </li>
         ))}
@@ -58,6 +60,11 @@ export function PositioningRatioChart({ result, text }: Readonly<{
           y1={plot.balanceY} y2={plot.balanceY} />
         <text className="mi-positioning-ratio__balance-label" x={box.padding.left - 6} y={plot.balanceY + 3}
           textAnchor="end">{text.ratioBalance}</text>
+        {/* y 轴三档读数：只标 1.0 读者看不出某条线现在到 1.65 还是 2.13，而那正是这三条线要回答的。 */}
+        {plot.valueTicks.map((tick) => (
+          <text key={tick.label} className="mi-positioning-ratio__tick" x={box.padding.left - 6} y={tick.y + 3}
+            textAnchor="end">{tick.label}</text>
+        ))}
         {RATIO_SERIES_STYLE.map((style) => plot.segments[style.id].map((d, index) => (
           <path key={`${style.id}-${index}`} d={d} fill="none" stroke={style.colorVar}
             strokeWidth={style.strokeWidth} strokeDasharray={style.dash} strokeLinecap="round" data-series={style.id} />

@@ -68,4 +68,23 @@ describe('多空比三条线的几何', () => {
       expect(style.colorVar).toMatch(/^var\(--ratio-[123]\)$/)
     }
   })
+
+  it('图例样张的线型档三种各不相同（点线≠虚线，色弱读者靠它分辨）', () => {
+    expect(RATIO_SERIES_STYLE.map((style) => style.dashStyle)).toEqual(['solid', 'dot', 'dash'])
+    // 样张档与线上真实的 dasharray 同源：点线是 2 3、虚线是 7 3。
+    expect(RATIO_SERIES_STYLE[1]!.dash).toBe('2 3')
+    expect(RATIO_SERIES_STYLE[2]!.dash).toBe('7 3')
+  })
+
+  it('给三档 y 读数：只标 1.0 读者读不出某条线现在是 1.65 还是 2.13', () => {
+    const plot = ratioPlot(result(), box)
+    expect(plot.valueTicks).toHaveLength(3)
+    const [top, middle, bottom] = plot.valueTicks
+    // 上中下：y 递增（SVG 上小下大），标签是 domain 的边与中点。
+    expect(top!.y).toBeLessThan(middle!.y)
+    expect(middle!.y).toBeLessThan(bottom!.y)
+    expect(Number(top!.label)).toBeCloseTo(plot.domain.max, 2)
+    expect(Number(bottom!.label)).toBeCloseTo(plot.domain.min, 2)
+    expect(Number(middle!.label)).toBeCloseTo((plot.domain.max + plot.domain.min) / 2, 2)
+  })
 })

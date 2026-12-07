@@ -244,13 +244,25 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
 .mi-positioning-ratio__legend { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .mi-positioning-ratio__legend li { display: inline-flex; align-items: center; gap: 5px; }
 .mi-positioning-ratio__legend i { display: inline-block; width: 18px; height: 2px; }
-.mi-positioning-ratio__legend i[data-dash='dashed'] {
-  /* 线型样张：虚线与点线靠背景条纹画，颜色仍来自同一个 token。 */
-  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 7px);
-  mask-image: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 7px);
+.mi-positioning-ratio__asset,
+.mi-positioning-footprint__asset { color: var(--mi-dashboard-text); }
+.mi-positioning-ratio__howto { color: var(--mi-dashboard-muted); }
+/* 线型样张：点线与虚线**各用一条条纹**，与线上 `stroke-dasharray` 的节距一致。
+   两条共用一个条纹等于没画——色弱读者正是靠线型分辨这三条线（界面设计 2026-12-07）。 */
+.mi-positioning-ratio__legend i[data-dash='dot'] {
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 2px, transparent 2px 5px);
+  mask-image: repeating-linear-gradient(to right, #000 0 2px, transparent 2px 5px);
+}
+.mi-positioning-ratio__legend i[data-dash='dash'] {
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 7px, transparent 7px 10px);
+  mask-image: repeating-linear-gradient(to right, #000 0 7px, transparent 7px 10px);
 }
 .mi-positioning-ratio__plot { position: relative; height: 150px; min-width: 0; }
-.mi-positioning-ratio__balance { stroke: var(--mi-dashboard-line); stroke-width: 1; stroke-dasharray: 3 3; }
+/* 1.0 是这张图的判读基准，不是分隔线：用分隔线色只有 2.03:1（浅色约 1.2:1），看不见。
+   与卡上其它零线同一写法——文字色压 .5 透明，深浅两主题都在 8:1 上下。 */
+.mi-positioning-ratio__balance {
+  stroke: var(--mi-dashboard-text); stroke-opacity: .5; stroke-width: 1; stroke-dasharray: 3 3;
+}
 .mi-positioning-ratio__balance-label,
 .mi-positioning-ratio__tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }
 .mi-positioning-ratio__zone { margin: 0; font-size: var(--mi-chart-label-size); color: var(--mi-dashboard-muted); }

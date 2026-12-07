@@ -52,6 +52,16 @@ describe('足迹图的几何', () => {
     expect(widest.buyX - plot.axisX).toBeGreaterThan(widest.sellX === plot.axisX ? 0 : plot.axisX - widest.sellX)
   })
 
+  it('右边距够放「最粗 …」整条标签：56 会把 41.9px 挤出视口（界面设计实测 93.86px）', () => {
+    // 9px 等宽字体下 `最粗 44,400–44,700` 约 94px；标签从 plot 右缘 +4 起排，start 锚点。
+    const labelWidth = 94
+    expect(FOOTPRINT_BOX_PADDING.right).toBeGreaterThanOrEqual(labelWidth + 4)
+    const plot = footprintPlot(btc, 'btc', box)!
+    for (const bar of plot.bars) {
+      expect(Math.max(bar.buyX, plot.axisX)).toBeLessThanOrEqual(box.width - box.padding.right)
+    }
+  })
+
   it('没有档位就没有图（返回 undefined，不画空框）', () => {
     expect(footprintPlot({ ...btc, bands: { btc: [], eth: [] } }, 'btc', box)).toBeUndefined()
   })

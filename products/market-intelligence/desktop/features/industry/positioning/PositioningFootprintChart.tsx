@@ -38,6 +38,8 @@ export function PositioningFootprintChart({ result, asset, text }: Readonly<{
   return <div className="mi-positioning-footprint" data-footprint-asset={asset}>
     <div className="mi-positioning-footprint__head">
       <span className="mi-positioning-footprint__title">{text.footprintTitle}</span>
+      {/* 这图只画一个资产，行头必须写是哪一个——ETH 的档也取回来了，不写就分不清。 */}
+      <span className="mi-positioning-footprint__asset">{text.assets[asset]}</span>
       <span className="mi-positioning-footprint__window">{text.footprintWindow}</span>
       <span className="mi-positioning-footprint__howto">{text.footprintHowTo}</span>
     </div>
