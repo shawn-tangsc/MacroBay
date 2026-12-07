@@ -56,6 +56,8 @@ describe('档位配置', () => {
     }
     // 三腿规则与低置信度约束必须出现在题面里（这是口径，不是句式校验）。
     const moveText = marketStateProfile.questions.find(q => q.id === 'move')!.zh
+    // 用户 2026-12-07：结论第一句不带数字，数字全放依据段。
+    expect(moveText).toContain('第一句不许出现任何数字')
     const natureText = marketStateProfile.questions.find(q => q.id === 'nature')!.zh
     const planText = marketStateProfile.questions.find(q => q.id === 'plan')!.zh
     expect(moveText).toContain('不许把「这一问没给到我」说成「市场上没有读数」')

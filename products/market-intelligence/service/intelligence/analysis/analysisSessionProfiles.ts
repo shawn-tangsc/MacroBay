@@ -151,8 +151,8 @@ const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Obje
 const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'move',
-    zh: '第一句先说现在是什么状态：哪条腿在动、哪个窗口、涨跌多少、在什么时刻，以及这个位置意味着什么。第二句起再说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离，各自朝哪个方向、动了多少。**不足三条腿有读数时，不许用「共振」这个词**，要明说「现在只有加密在交易，其余腿未开市或未更新」，且不许据此给方向——那是时段造成的，不是行情。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这一问没给到我」说成「市场上没有读数」。',
-    en: 'Open with the state: which leg is moving, over which window, how far, at what time, and what that position means. From the second sentence on, say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging, and how far each moved. **Use the word resonance only when at least three legs have readings**; otherwise say plainly that only crypto is trading and the other legs are closed or not updated, and do not draw a direction from it. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
+    zh: '第一句只说**谁在动、朝哪个方向**，以及这意味什么——**第一句不许出现任何数字、百分比或窗口词**（数字全部留到下一问的依据段）。第二句起再说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离。**不足三条腿有读数时，不许用「共振」这个词**，要明说「现在只有加密在交易，其余腿未开市或未更新」，且不许据此给方向——那是时段造成的，不是行情。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这一问没给到我」说成「市场上没有读数」。',
+    en: 'The first sentence names **who is moving and which way**, and what that means — **no numbers, percentages or window words in the first sentence** (all figures belong to the evidence question). From the second sentence on, say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. **Use the word resonance only when at least three legs have readings**; otherwise say plainly that only crypto is trading and the other legs are closed or not updated, and do not draw a direction from it. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
   },
   {
     id: 'nature',
