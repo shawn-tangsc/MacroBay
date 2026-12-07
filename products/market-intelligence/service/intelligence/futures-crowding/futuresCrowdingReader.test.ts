@@ -14,11 +14,12 @@ const asOf = '2026-12-07T10:30:00.000Z'
 const asOfMs = Date.parse(asOf)
 const windowMs = 7 * 24 * hour
 
-const ratioRows = Array.from({ length: 3 }, (_, index) => ({
-  bucketMs: asOfMs - (2 - index) * hour,
-  topPositions: 1.6 + index / 100,
-  topAccounts: 2.1 + index / 100,
-  allAccounts: 1.9 + index / 100
+/** 一条盖满 7 天窗口的序列（167 点，与真机库里的行数一致）。 */
+const ratioRows = Array.from({ length: 167 }, (_, index) => ({
+  bucketMs: asOfMs - (166 - index) * hour,
+  topPositions: 1.6 + index / 10_000,
+  topAccounts: 2.1 + index / 10_000,
+  allAccounts: 1.9 + index / 10_000
 }))
 
 function harness(input: Readonly<{
@@ -103,5 +104,52 @@ describe('库优先读路径', () => {
 
   it('新鲜度用同一个常量：2 小时', () => {
     expect(FUTURES_CROWDING_FRESHNESS_MS).toBe(2 * hour)
+  })
+
+  it('真机形状：167 点、末点 1h44m 前、跨度盖满 7 天 -> 命中且零请求', async () => {
+    // 真机库里的形状（2026-12-07 实测）：BTC 167 行，2026-11-30T12:00Z → 2026-12-07T10:00Z，
+    // 那次读取却仍然发了请求并撞上 429。命中判据必须与「末点最多落后两个桶」一致。
+    const newestMs = Date.parse('2026-12-07T10:00:00.000Z')
+    const rows = Array.from({ length: 167 }, (_, index) => ({
+      bucketMs: newestMs - (166 - index) * hour,
+      topPositions: 1.6, topAccounts: 2.1, allAccounts: 1.9
+    }))
+    const read = { ratios: vi.fn(), footprint: vi.fn(), liquidationMap: vi.fn() }
+    const store = {
+      readRatioSeries: vi.fn(async () => ({ state: 'available' as const, value: rows })),
+      readFootprint: vi.fn(async () => ({ state: 'empty' as const })),
+      readLiquidation: vi.fn(async () => ({ state: 'empty' as const })),
+      upsertRatio: vi.fn(async () => true),
+      upsertLiquidation: vi.fn(async () => true)
+    }
+    const reader = createFuturesCrowdingReader({
+      read: read as never, store: store as never,
+      // 重启时 UTC 11:44，最新桶 10:00Z（1h44m 前）。
+      now: () => '2026-12-07T11:44:00.000Z'
+    })
+    const result = await reader.ratios({ asOf: '2026-12-07T11:44:00.000Z', asset: 'btc' })
+    expect(result.state).toBe('available')
+    expect(read.ratios).toHaveBeenCalledTimes(0)
+    const points = (result as Extract<typeof result, { state: 'available' }>).points
+    expect(points.topPositions).toHaveLength(167)
+    expect(points.topPositions.at(-1)!.observedAt).toBe('2026-12-07T10:00:00.000Z')
+  })
+
+  it('半条曲线不算命中：跨度不足 7 天要现取（否则图上会少一段）', async () => {
+    const newestMs = Date.parse('2026-12-07T10:00:00.000Z')
+    const shortRows = Array.from({ length: 20 }, (_, index) => ({
+      bucketMs: newestMs - (19 - index) * hour, topPositions: 1.6, topAccounts: 2.1, allAccounts: 1.9
+    }))
+    const read = { ratios: vi.fn(async () => ({ state: 'unavailable' as const, failureCode: 'x' })), footprint: vi.fn(), liquidationMap: vi.fn() }
+    const store = {
+      readRatioSeries: vi.fn(async () => ({ state: 'available' as const, value: shortRows })),
+      readFootprint: vi.fn(async () => ({ state: 'empty' as const })),
+      readLiquidation: vi.fn(async () => ({ state: 'empty' as const })),
+      upsertRatio: vi.fn(async () => true),
+      upsertLiquidation: vi.fn(async () => true)
+    }
+    const reader = createFuturesCrowdingReader({ read: read as never, store: store as never, now: () => '2026-12-07T11:44:00.000Z' })
+    await reader.ratios({ asOf: '2026-12-07T11:44:00.000Z', asset: 'btc' })
+    expect(read.ratios).toHaveBeenCalledTimes(1)
   })
 })

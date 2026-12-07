@@ -200,7 +200,11 @@ export function createIntelligenceRuntimes(input: {
     if (pruned.ratioRows > 0 || pruned.snapshotBuckets > 0) {
       hooks?.log?.('info', 'MI_FUTURES_CROWDING_PRUNED', pruned)
     }
-  } catch { futuresCrowdingStore = undefined }
+  } catch (error) {
+    // 打不开库不能安静：这一条会让「库命中零请求」直接失效，退回每次都现取（然后撞 429）。
+    hooks?.log?.('warn', 'MI_FUTURES_CROWDING_STORE_UNAVAILABLE', { reason: String(error).slice(0, 200) })
+    futuresCrowdingStore = undefined
+  }
 
   /**
    * 三项共用一个 0xRouter 凭据，所以开关按源项读：
