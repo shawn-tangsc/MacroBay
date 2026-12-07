@@ -26,6 +26,11 @@ export const longShortRatioPolicy = Object.freeze({
   maximumDtoBytes: 48 * 1024,
   /** 三条序列的身份，顺序即图例顺序（主 → 背景）。 */
   series: Object.freeze(['topPositions', 'topAccounts', 'allAccounts'] as const),
+  /**
+   * 被限流（http-429）。与 `unavailableFailureCode` 分开：一个是「现在别试，等一下」，
+   * 一个是「这次读失败」。合成一个，界面就只能说干巴巴的「没读到」（2026-12-07 真机）。
+   */
+  rateLimitedFailureCode: 'futures-crowding-rate-limited' as const,
   unavailableFailureCode: 'long-short-ratio-query-unavailable' as const,
   canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 })
@@ -51,7 +56,7 @@ export type LongShortRatioResult =
       points: Readonly<Record<LongShortRatioSeriesId, readonly LongShortRatioPoint[]>>
     }>
   | Readonly<{ state: 'empty'; asOf: string }>
-  | Readonly<{ state: 'unavailable'; failureCode: 'long-short-ratio-query-unavailable' }>
+  | Readonly<{ state: 'unavailable'; failureCode: 'long-short-ratio-query-unavailable' | 'futures-crowding-rate-limited' }>
 
 /**
  * 首末是否盖满窗口。

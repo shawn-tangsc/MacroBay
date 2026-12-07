@@ -109,6 +109,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   const [footprintRetryAt, setFootprintRetryAt] = useState<number | undefined>(undefined)
   const [nowMs, setNowMs] = useState(() => Date.now())
   const cooling = (at: number | undefined): boolean => at !== undefined && nowMs - at < RETRY_COOLDOWN_MS
+  /** 被限流：文案换一句，并自动进冷却（把额度让给每小时采集），不许读者一直点。 */
   useEffect(() => {
     if (ratioRetryAt === undefined && footprintRetryAt === undefined) return
     // 冷却结束自动恢复：一秒一跳，到点那一下就不再禁用。
@@ -117,6 +118,16 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   }, [ratioRetryAt, footprintRetryAt])
   const footprint = useDashboardFootprint({ enabled: footprintEnabled === true, asset: footprintAsset })
   const liquidation = useDashboardLiquidationOverlay({ enabled: footprintEnabled === true && liquidationOn, asset: footprintAsset })
+  /** 被限流：文案换一句，并自动进冷却（把额度让给每小时采集），不许读者一直点。 */
+  const RATE_LIMITED = 'futures-crowding-rate-limited'
+  const ratioLimited = ratio.state.state === 'unavailable' && ratio.state.failureCode === RATE_LIMITED
+  const footprintLimited = footprint.state.state === 'unavailable' && footprint.state.failureCode === RATE_LIMITED
+  useEffect(() => {
+    if (ratioLimited) setRatioRetryAt(Date.now())
+  }, [ratioLimited])
+  useEffect(() => {
+    if (footprintLimited) setFootprintRetryAt(Date.now())
+  }, [footprintLimited])
   const formatTime = useShellTimeFormat()
   const resolveProductKey = useProductTextKey()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
@@ -396,7 +407,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
               ? /* 与图同高：加载完高度不变，卡片不会跳（界面设计 2026-12-07）。 */
                 <LoadingState label={text.ratioLoading} minHeight={150} />
               : <p className="mi-positioning-panel__ratio-note">
-                {ratio.state.state === 'empty' ? text.ratioEmpty : text.ratioUnavailable}
+                {ratio.state.state === 'empty' ? text.ratioEmpty : ratioLimited ? text.rateLimited : text.ratioUnavailable}
                 {ratio.state.state === 'unavailable'
                   ? <button type="button" className="mi-positioning-panel__ratio-retry"
                     disabled={cooling(ratioRetryAt)}
@@ -454,7 +465,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
             : footprint.state.state === 'loading' || footprint.state.state === 'idle'
               ? <LoadingState label={text.footprintLoading} minHeight={220} />
               : <p className="mi-positioning-panel__ratio-note">
-                {footprint.state.state === 'empty' ? text.footprintEmpty : text.footprintUnavailable}
+                {footprint.state.state === 'empty' ? text.footprintEmpty : footprintLimited ? text.rateLimited : text.footprintUnavailable}
                 {footprint.state.state === 'unavailable'
                   ? <button type="button" className="mi-positioning-panel__ratio-retry"
                     disabled={cooling(footprintRetryAt)}

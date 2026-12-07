@@ -23,10 +23,17 @@ describe('合约拥挤度的请求合并', () => {
     expect(load).toHaveBeenCalledTimes(3)
   })
 
-  it('失败不留在缓存里：重试真的会重发', async () => {
-    const cache = createFuturesCrowdingRequestCache({ now: () => 0 })
+  it('失败也退避 60 秒：429 之后不停再试只会把额度越撞越坏（2026-12-07 真机）', async () => {
+    let now = 0
+    const cache = createFuturesCrowdingRequestCache({ now: () => now })
     const failing = vi.fn(async () => { throw new Error('429') })
     await expect(cache.read('k', failing)).rejects.toThrow('429')
+    // 窗口内再挂载：一次请求都不发（把额度让给每小时采集）。
+    await cache.read('k', failing).catch(() => undefined)
+    await cache.read('k', failing).catch(() => undefined)
+    expect(failing).toHaveBeenCalledTimes(1)
+    // 过了窗口才真的重发。
+    now = 60_001
     await cache.read('k', failing).catch(() => undefined)
     expect(failing).toHaveBeenCalledTimes(2)
   })

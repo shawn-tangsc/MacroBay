@@ -57,6 +57,8 @@ export type PositioningPanelText = Readonly<{
   footprintLoading: string
   /** 重试按钮在冷却期里的那句话（额度三条端点共用，连点会把 10 次/60 秒打光）。 */
   retryCooling: string
+  /** 被限流（http-429）的那句：与「没读到」分开，它说的是「等一下再来」，不是数据坏了。 */
+  rateLimited: string
   /* 清算参考层（2026-12-07）：估算层，默认关；标签必须带「估算」。 */
   liquidationToggle: string
   liquidationEstimated: string

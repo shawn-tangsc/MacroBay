@@ -76,6 +76,11 @@ export const intelligenceFuturesCrowdingClient = {
         return { state: 'empty', asOf: input.asOf }
       }
       if (isExact(value, ['state', 'failureCode']) && value.state === 'unavailable'
+        && value.failureCode === longShortRatioPolicy.rateLimitedFailureCode) {
+        // 被限流：原样把码交给渲染层，界面据此说「被限流，稍后自动重试」而不是「没读到」。
+        return { state: 'unavailable' as const, failureCode: longShortRatioPolicy.rateLimitedFailureCode }
+      }
+      if (isExact(value, ['state', 'failureCode']) && value.state === 'unavailable'
         && value.failureCode === longShortRatioPolicy.unavailableFailureCode) return ratioUnavailable
       if (!isExact(value, ['state', 'asOf', 'asset', 'barMs', 'windowMs', 'points'])) return ratioUnavailable
       if (value.state !== 'available' || value.asOf !== input.asOf || value.asset !== input.asset) return ratioUnavailable
@@ -111,6 +116,11 @@ export const intelligenceFuturesCrowdingClient = {
         return { state: 'empty', asOf: input.asOf }
       }
       if (isExact(value, ['state', 'failureCode']) && value.state === 'unavailable'
+        && value.failureCode === liquidationMapReferencePolicy.rateLimitedFailureCode) {
+        // 被限流：原样把码交给渲染层，界面据此说「被限流，稍后自动重试」而不是「没读到」。
+        return { state: 'unavailable' as const, failureCode: liquidationMapReferencePolicy.rateLimitedFailureCode }
+      }
+      if (isExact(value, ['state', 'failureCode']) && value.state === 'unavailable'
         && value.failureCode === liquidationMapReferencePolicy.unavailableFailureCode) return mapUnavailable
       if (!isExact(value, ['state', 'asOf', 'asset', 'lastPrice', 'rangeLow', 'rangeHigh', 'notionalUnit', 'estimated', 'levels'])) {
         return mapUnavailable
@@ -144,6 +154,11 @@ export const intelligenceFuturesCrowdingClient = {
       const value: Wire = raw
       if (isExact(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) {
         return { state: 'empty', asOf: input.asOf }
+      }
+      if (isExact(value, ['state', 'failureCode']) && value.state === 'unavailable'
+        && value.failureCode === footprintDensityPolicy.rateLimitedFailureCode) {
+        // 被限流：原样把码交给渲染层，界面据此说「被限流，稍后自动重试」而不是「没读到」。
+        return { state: 'unavailable' as const, failureCode: footprintDensityPolicy.rateLimitedFailureCode }
       }
       if (isExact(value, ['state', 'failureCode']) && value.state === 'unavailable'
         && value.failureCode === footprintDensityPolicy.unavailableFailureCode) return footprintUnavailable

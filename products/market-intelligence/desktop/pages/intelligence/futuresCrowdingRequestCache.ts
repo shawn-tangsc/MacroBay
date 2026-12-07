@@ -30,8 +30,9 @@ export function createFuturesCrowdingRequestCache(input: Readonly<{
       if (existing !== undefined && at - existing.at < ttlMs) return existing.value as Promise<T>
       const value = load()
       entries.set(key, { at, value })
-      // 失败不留在缓存里：下一次真的要重读时不该拿到上一次的拒绝。
-      value.catch(() => { if (entries.get(key)?.value === value) entries.delete(key) })
+      // 失败也留 60 秒：这就是**退避**（2026-12-07 真机：429 之后每次挂载再请求一次，
+       // 越撞越坏，额度全被界面吃掉，采集反而跑不成）。窗口外才真的重发。
+      value.catch(() => undefined)
       return value
     },
     /** 测试与「重试」用：清掉某个 key（不传就全清）。 */

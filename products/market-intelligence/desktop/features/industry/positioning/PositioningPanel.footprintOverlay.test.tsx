@@ -256,4 +256,57 @@ describe('足迹图上的清算参考层', () => {
       vi.useRealTimers()
     }
   })
+
+  it('429：文案是限流句而不是「没读到」，且冷却期内再挂载零请求', async () => {
+    // 真机形状：HTTP 429 经 client 回成 futures-crowding-rate-limited。
+    stubInvoke('ok')
+    ;(globalThis as unknown as { window: { platform: unknown } }).window.platform = {
+      products: {
+        invoke: async (_product: string, method: string, payload: unknown) => {
+          calls.push(method)
+          void payload
+          if (method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity) {
+            return { state: 'unavailable', failureCode: 'futures-crowding-rate-limited' }
+          }
+          return { state: 'unavailable', failureCode: 'x' }
+        }
+      }
+    }
+    measured(800, 220)
+    const first = document.createElement('div')
+    document.body.append(first)
+    const root = createRoot(first)
+    roots.push(root)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, {
+        timeZone: 'UTC',
+        children: createElement(PositioningPanel, {
+          funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
+        })
+      }))
+    })
+    await settle()
+    const note = first.querySelector('.mi-positioning-panel__footprint-row .mi-positioning-panel__ratio-note')
+    // 限流句子在前，后面跟着那枚已进冷却的重试按钮（按钮文案被换成冷却句）。
+    expect(note?.textContent ?? '', '限流要有自己的句子').toContain(text.rateLimited)
+    const requestsAfterFirstMount = calls.filter((method) => method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity).length
+    expect(requestsAfterFirstMount).toBe(1)
+
+    // 冷却期内再挂一次：零请求（退避，把额度让给采集）。
+    const second = document.createElement('div')
+    document.body.append(second)
+    const secondRoot = createRoot(second)
+    roots.push(secondRoot)
+    await act(async () => {
+      secondRoot.render(createElement(ShellTimeZoneProvider, {
+        timeZone: 'UTC',
+        children: createElement(PositioningPanel, {
+          funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
+        })
+      }))
+    })
+    await settle()
+    const requestsAfterSecondMount = calls.filter((method) => method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity).length
+    expect(requestsAfterSecondMount).toBe(requestsAfterFirstMount)
+  })
 })

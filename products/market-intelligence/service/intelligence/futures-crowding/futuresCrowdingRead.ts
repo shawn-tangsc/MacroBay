@@ -108,6 +108,8 @@ export function createFuturesCrowdingRead(deps: Readonly<{
   log?: (entry: Readonly<{ marker: string; endpoint: FuturesCrowdingEndpoint; reasonCode: FuturesCrowdingFailureReasonCode; detail?: string }>) => void
 }>) {
   const log = deps.log ?? ((entry: { marker: string }): void => console.log(JSON.stringify(entry)))
+  /** 最近一次读失败的原因码：429 要单独报给界面（被限流 vs 真读不到）。 */
+  let lastFailure: FuturesCrowdingFailureReasonCode | undefined
   /** 失败只在**一处**记：端点 + 原因码，不含 URL、不含凭据。 */
   function logFailure(endpoint: FuturesCrowdingEndpoint, reasonCode: FuturesCrowdingFailureReasonCode, detail?: string): void {
     log({
@@ -116,12 +118,17 @@ export function createFuturesCrowdingRead(deps: Readonly<{
   }
 
   /** 读一条端点：网络失败与信封坏掉都归到调用方那一侧的「读不到」，但**原因留在日志里**。 */
+  /**
+   * 这一轮是否被限流。读失败分两种：普通失败与 http-429——后者要让界面说「被限流，稍后自动重试」，
+   * 不能与「没数据」混成一句（2026-12-07 真机）。
+   */
   async function readJson(endpoint: FuturesCrowdingEndpoint, url: string): Promise<unknown | undefined> {
     let apiKey: string
     try {
       apiKey = await deps.getApiKey()
     } catch {
       logFailure(endpoint, 'missing-key')
+      lastFailure = 'missing-key'
       return undefined
     }
     let body: string
@@ -130,12 +137,14 @@ export function createFuturesCrowdingRead(deps: Readonly<{
       if (!result.ok) {
         const classified = classifyFuturesCrowdingFailure(result.reason)
         logFailure(endpoint, classified.reasonCode, classified.detail)
+        lastFailure = classified.reasonCode
         return undefined
       }
       body = result.body
     } catch {
       // 传输层抛出来也算读不到：这一层不把异常放进采集路径，调用方只看三态。
       logFailure(endpoint, 'network')
+      lastFailure = 'network'
       return undefined
     }
     try {
@@ -143,9 +152,14 @@ export function createFuturesCrowdingRead(deps: Readonly<{
     } catch {
       // 信封坏掉与网络失败要分开记：一个该等，一个该改解析。
       logFailure(endpoint, 'parse')
+      lastFailure = 'parse'
       return undefined
     }
   }
+
+  /** 429 单独成码：界面据此说「被限流，稍后自动重试」并直接进冷却。 */
+  const ratioFailureCode = (): typeof longShortRatioPolicy.unavailableFailureCode | typeof longShortRatioPolicy.rateLimitedFailureCode =>
+    lastFailure === 'http-429' ? longShortRatioPolicy.rateLimitedFailureCode : longShortRatioPolicy.unavailableFailureCode
 
   return {
     /** 三条多空比：一条读不到就整份读不到，不拿另两条顶。 */
@@ -155,7 +169,7 @@ export function createFuturesCrowdingRead(deps: Readonly<{
       const payloads: Record<string, unknown> = {}
       for (const [series, path] of Object.entries(RATIO_PATHS)) {
         const payload = await readJson('ratio', ratioUrl(path, input.asset, window))
-        if (payload === undefined) return { state: 'unavailable', failureCode: longShortRatioPolicy.unavailableFailureCode }
+        if (payload === undefined) return { state: 'unavailable', failureCode: ratioFailureCode() }
         payloads[series] = payload
       }
       return parseLongShortRatio({
@@ -175,13 +189,21 @@ export function createFuturesCrowdingRead(deps: Readonly<{
       }
       const btc = parseFootprintAsset(await readJson('footprint', footprintUrl('btc', window)), 'btc')
       const eth = parseFootprintAsset(await readJson('footprint', footprintUrl('eth', window)), 'eth')
-      return composeFootprintDensity({ asOf: input.asOf, btc, eth })
+      const composed = composeFootprintDensity({ asOf: input.asOf, btc, eth })
+      return composed.state === 'unavailable' && lastFailure === 'http-429'
+        ? { state: 'unavailable', failureCode: footprintDensityPolicy.rateLimitedFailureCode }
+        : composed
     },
     /** 清算地图参考层：固定 7 天、只取 Binance 那一项。 */
     async liquidationMap(input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>): Promise<LiquidationMapReferenceResult> {
       const payload = await readJson('liquidation-map', mapUrl(input.asset))
       if (payload === undefined) {
-        return { state: 'unavailable', failureCode: liquidationMapReferencePolicy.unavailableFailureCode }
+        return {
+          state: 'unavailable',
+          failureCode: lastFailure === 'http-429'
+            ? liquidationMapReferencePolicy.rateLimitedFailureCode
+            : liquidationMapReferencePolicy.unavailableFailureCode
+        }
       }
       return parseLiquidationMapReference({ payload, asset: input.asset, asOf: input.asOf })
     }

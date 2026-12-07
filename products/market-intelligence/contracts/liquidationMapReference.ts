@@ -21,6 +21,11 @@ export const liquidationMapReferencePolicy = Object.freeze({
   notionalUnit: 'usd' as const,
   /** 这一层是估算，界面必须标出来。 */
   estimated: true as const,
+  /**
+   * 被限流（http-429）。与 `unavailableFailureCode` 分开：一个是「现在别试，等一下」，
+   * 一个是「这次读失败」。合成一个，界面就只能说干巴巴的「没读到」（2026-12-07 真机）。
+   */
+  rateLimitedFailureCode: 'futures-crowding-rate-limited' as const,
   unavailableFailureCode: 'liquidation-map-reference-query-unavailable' as const,
   canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 })
@@ -43,7 +48,7 @@ export type LiquidationMapReferenceResult =
       levels: readonly LiquidationMapLevel[]
     }>
   | Readonly<{ state: 'empty'; asOf: string }>
-  | Readonly<{ state: 'unavailable'; failureCode: 'liquidation-map-reference-query-unavailable' }>
+  | Readonly<{ state: 'unavailable'; failureCode: 'liquidation-map-reference-query-unavailable' | 'futures-crowding-rate-limited' }>
 
 export function isLiquidationMapLevel(value: unknown): value is LiquidationMapLevel {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false

@@ -16,7 +16,7 @@ export type DashboardRatioState =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'available'; result: Extract<LongShortRatioResult, { state: 'available' }> }>
   | Readonly<{ state: 'empty' }>
-  | Readonly<{ state: 'unavailable' }>
+  | Readonly<{ state: 'unavailable'; failureCode?: string }>
 
 export function useDashboardRatio(input: Readonly<{ enabled: boolean; asset: 'btc' | 'eth' }>): Readonly<{
   state: DashboardRatioState
@@ -42,7 +42,7 @@ export function useDashboardRatio(input: Readonly<{ enabled: boolean; asset: 'bt
         if (cancelled) return
         if (result.state === 'available') setState({ state: 'available', result })
         else if (result.state === 'empty') setState({ state: 'empty' })
-        else setState({ state: 'unavailable' })
+        else setState({ state: 'unavailable', ...(result.state === 'unavailable' ? { failureCode: result.failureCode } : {}) })
       })
       .catch(() => {
         if (!cancelled) setState({ state: 'unavailable' })

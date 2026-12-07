@@ -33,6 +33,11 @@ export const footprintDensityPolicy = Object.freeze({
   maximumDtoBytes: 64 * 1024,
   /** 量的单位：base 币。价格是报价币（USDT）。 */
   quantityUnit: 'base' as const,
+  /**
+   * 被限流（http-429）。与 `unavailableFailureCode` 分开：一个是「现在别试，等一下」，
+   * 一个是「这次读失败」。合成一个，界面就只能说干巴巴的「没读到」（2026-12-07 真机）。
+   */
+  rateLimitedFailureCode: 'futures-crowding-rate-limited' as const,
   unavailableFailureCode: 'footprint-density-query-unavailable' as const,
   canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 })
@@ -61,7 +66,7 @@ export type FootprintDensityResult =
       bands: Readonly<Record<FootprintAsset, readonly FootprintPriceBand[]>>
     }>
   | Readonly<{ state: 'empty'; asOf: string }>
-  | Readonly<{ state: 'unavailable'; failureCode: 'footprint-density-query-unavailable' }>
+  | Readonly<{ state: 'unavailable'; failureCode: 'footprint-density-query-unavailable' | 'futures-crowding-rate-limited' }>
 
 /**
  * 覆盖是否满——**只对「被求和成形状的」数据成立**（足迹图：每根的量折进价格档）。

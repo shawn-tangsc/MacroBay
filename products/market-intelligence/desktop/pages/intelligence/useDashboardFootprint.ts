@@ -15,7 +15,7 @@ export type DashboardFootprintState =
   | Readonly<{ state: 'loading' }>
   | Readonly<{ state: 'available'; result: Extract<FootprintDensityResult, { state: 'available' }> }>
   | Readonly<{ state: 'empty' }>
-  | Readonly<{ state: 'unavailable' }>
+  | Readonly<{ state: 'unavailable'; failureCode?: string }>
 
 export function useDashboardFootprint(input: Readonly<{ enabled: boolean; asset: 'btc' | 'eth' }>): Readonly<{
   state: DashboardFootprintState
@@ -41,7 +41,7 @@ export function useDashboardFootprint(input: Readonly<{ enabled: boolean; asset:
         if (cancelled) return
         if (result.state === 'available') setState({ state: 'available', result })
         else if (result.state === 'empty') setState({ state: 'empty' })
-        else setState({ state: 'unavailable' })
+        else setState({ state: 'unavailable', ...(result.state === 'unavailable' ? { failureCode: result.failureCode } : {}) })
       })
       .catch(() => {
         if (!cancelled) setState({ state: 'unavailable' })
