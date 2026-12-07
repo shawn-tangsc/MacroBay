@@ -95,9 +95,9 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 市场状态两条（产品经理 2026-11-30 签）。腿状态三条正文：`gap` 一刻没交易、`failed` 这次没读上来、
     // `recovered` 读数回来了——原因不同，读者要做的事不同，所以写成分开的变体，不靠参数拼半句。
     [TITLE(IDS.marketStateLegStatus)]: '市场状态 · 一条线的状态变了',
-    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg}这一拍没有交易，先不判；其余线照判。',
+    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg}这次没有交易，先不判；其余线照判。',
     [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg}这次没读上来，先不判；其余线照判。',
-    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg}的读数回来了，这一拍起重新判。',
+    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg}的读数回来了，从现在起重新判。',
     [REASON(IDS.marketStateLegStatus)]: '缺读数的那条腿不判，状态变化照实报给你。',
     [TITLE(IDS.marketStateRelativeStrength)]: '市场状态 · 相对强弱换人',
     [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current}超过{previous}，24 小时涨幅第一名换人（{current} {currentReturn}%，{previous} {previousReturn}%）。',
@@ -239,9 +239,9 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.signalTriggered)]: en.signal.reason,
     // Market state, two events (signed 2026-11-30).
     [TITLE(IDS.marketStateLegStatus)]: "Market state · A line's status changed",
-    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg} had no trade in this tick, so that line is not judged; the others still are.',
+    [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg} had no trade this time, so that line is not judged; the others still are.',
     [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg} could not be read this time, so that line is not judged; the others still are.',
-    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg} is readable again and is judged from this tick on.',
+    [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg} is readable again and is judged from now on.',
     [REASON(IDS.marketStateLegStatus)]: 'A line with no reading is not judged; the change itself is reported.',
     [TITLE(IDS.marketStateRelativeStrength)]: 'Market state · Relative strength flipped',
     [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current} overtook {previous} and now leads on the 24-hour return ({current} {currentReturn}%, {previous} {previousReturn}%).',

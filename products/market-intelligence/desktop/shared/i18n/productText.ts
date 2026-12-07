@@ -495,7 +495,7 @@ mi: miText['zh-CN'],
               /** 牌子常量（不写账本的那些）自己的表：它们不在时间轴闭集里，账本原因表里也没有它们。 */
               boardReasons: {
                 'signal-low-marker-only': '这类情况只在看板标注，不单独分析', 'signal-window-not-consecutive': '最近三个交易日不连续，这条没分析', 'signal-baseline-insufficient': '常态基线不足 20 个交易日，这条没分析', 'signal-below-baseline': '已判，三日累计未达常态的 2.5 倍',
-                'signal-readiness-unavailable': '这一拍没读到数据，所以还判不了'
+                'signal-readiness-unavailable': '这次没读到数据，还判不了'
               },
               reasonUnknown: '原因没记录',
               separator: '：'
@@ -2664,7 +2664,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               /** Board constants live here, not in the ledger reason table: no row ever carries them. */
               boardReasons: {
                 'signal-low-marker-only': 'Marked on the panel only; no separate analysis', 'signal-window-not-consecutive': 'The last three trading days are not consecutive, so this was not analysed.', 'signal-baseline-insufficient': 'Fewer than 20 trading days of baseline, so this was not analysed.', 'signal-below-baseline': 'Judged: the three-day total is under 2.5× normal.',
-                'signal-readiness-unavailable': 'Data could not be read for this tick, so nothing could be judged'
+                'signal-readiness-unavailable': 'Data could not be read this time, so nothing could be judged'
               },
               reasonUnknown: 'Reason not recorded',
               separator: ': '
