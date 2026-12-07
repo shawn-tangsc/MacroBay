@@ -82,7 +82,10 @@ export const mapping_US: Readonly<Record<string, Readonly<{ metricKey: string; p
   '4018': { metricKey: 'US.NEW_HOME_SALES_ANNUALIZED.NONE.COUNT', periodRule: 'month' },  // 2 行 · 9月新屋销售总数年化(千户) | 10月新屋销售总数年化(千户)
   '4037': { metricKey: 'US.CONFERENCE_BOARD_LEADING_ECONOMIC.NONE.LEVEL', periodRule: 'month' },  // 3 行 · 8月谘商会领先指标 | 9月谘商会领先指标
   '4240': { metricKey: 'US.FEDERAL_FUNDS_BENCHMARK.NONE.RATE', periodRule: 'month' },  // 2 行 · 联邦基金基准利率 | Federal Funds Benchmark Rate
-  '8657': { metricKey: 'US.RETAIL_SALES.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月零售销售(月率) | 10月零售销售(月率)
+  // 零售销售月率：**映射到标准码**（用户 2026-12-07 拍板）。源给的写法是 `.NONE.MOM`（未季调），
+  // 而日历标准表与分级表用的是 `.SA.MOM`（季调）——两支并存会让同一场发布在页面上出现两个名字，
+  // 其中一支永远没有分级、也没有名字，读者看到的就是一串裸码。
+  '8657': { metricKey: 'US.RETAIL_SALES.SA.MOM', periodRule: 'month' },  // 2 行 · 9月零售销售(月率) | 10月零售销售(月率)
   '8658': { metricKey: 'US.CORE_RETAIL_SALES.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月核心零售销售(月率) | 10月核心零售销售(月率)
   '9277': { metricKey: 'US.NET_LONG_TERM_CAPITAL_INFLOWS.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 8月长期资本净流入(十亿美元) | 9月长期资本净流入(十亿美元)
   '9279': { metricKey: 'US.NET_FOREIGN_PURCHASES_GOVERNMENT_BONDS.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 8月外资净买入公债(亿美元) | 9月外资净买入公债(亿美元)
