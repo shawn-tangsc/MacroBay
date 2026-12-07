@@ -78,10 +78,15 @@ describe('每天最多一次', () => {
 })
 
 describe('装配守卫：探针不许再发进卯兔', () => {
-  it('composition 用专用 bot + 日闸，源码里不再出现 botId: \'zodiac-rabbit\'', () => {
-    const source = readFileSync(join(__dirname, '..', 'composition', 'bypassEmbed.ts'), 'utf8')
-    expect(source).toContain('shouldRunSelfCheckToday')
-    expect(source).toContain('ensureSelfCheckBot')
-    expect(source).not.toContain("botId: 'zodiac-rabbit'")
+  it('composition 只点火，探针目标在模块里：用专用 bot + 日闸，源码里不再出现 botId: \'zodiac-rabbit\'', () => {
+    const composition = readFileSync(join(__dirname, '..', 'composition', 'bypassEmbed.ts'), 'utf8')
+    const module = readFileSync(join(__dirname, 'dshSelfCheckBot.ts'), 'utf8')
+    // 组合根只负责点火（接线不长在受保护接缝里）
+    expect(composition).toContain('runDailySelfCheck')
+    expect(composition).not.toContain("botId: 'zodiac-rabbit'")
+    // 日闸与专用 bot 在模块里
+    expect(module).toContain('shouldRunSelfCheckToday')
+    expect(module).toContain('ensureSelfCheckBot')
+    expect(module).toContain("SELF_CHECK_BOT_NAME = '自检·系统'")
   })
 })
