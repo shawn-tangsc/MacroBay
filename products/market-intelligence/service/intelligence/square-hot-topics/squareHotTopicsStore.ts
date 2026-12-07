@@ -5,18 +5,29 @@ import type { DatabaseSync } from 'node:sqlite'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { squareHotTopicsPolicy, type SquareHotTopicsCapture, type SquareHotTopicRow } from '../../../contracts/squareHotTopics'
+import {
+  isSquareHotTopicClassifyState,
+  isSquareHotTopicInterpretedState,
+  planSquareHotTopicsLifecycle,
+  squareHotTopicSlug,
+  type SquareHotTopicClassifyState,
+  type SquareHotTopicInterpretedState
+} from './squareHotTopicsLifecycle'
 
 /**
- * 热门话题的落库（用户 2026-12-06 定，30 分钟一次）。
+ * 热门话题的落库（用户 2026-12-06 定，30 分钟一次；2026-12-07 加热点线状态机）。
  *
  * **单独一个文件**：舆情库按版本原地迁移，为一张只在看、只保留最近一次抓取的表去 bump 它，
  * 等于让读者历史的迁移风险换一张榜单。与推送账本、自动分析基线同一个理由、同一种做法。
  *
- * 两条口径写在这里，不留给调用方记：
+ * 三条口径写在这里，不留给调用方记：
  * 1. **失败不写库**：抓不到就不调 `replaceCapture`，上一版原样留着——`readLatest` 会带
  *    `capturedAt` 与 `stale`，界面必须说「上一次成功 · 几点」，不许把旧表当新表用；
+ *    失败轮也不更新 `last_seen_at`、不制造「掉榜」；
  * 2. **沿用有上限**：超过 `staleAfterMs`（三个抓取周期）就是过期，调用方据此报「这一次抓不到」，
- *    而不是继续展示两小时前的榜单。
+ *    而不是继续展示两小时前的榜单；
+ * 3. **状态机在替换时算**：整表仍只留最近一份榜单，但每一行带着 `first_seen_at` / `seen_count`
+ *    等状态；下一次替换时用**上一版的状态 + 本轮抓取**算新/旧/重判，旧行没有这些列时按 NULL 归一。
  */
 export const squareHotTopicsStoragePolicy = Object.freeze({
   fileName: 'intelligence-square-hot-topics.sqlite'
@@ -28,38 +39,134 @@ export type SquareHotTopicsLatest = Readonly<{
   stale: boolean
 }>
 
+/** 当前一份榜单里每个话题的状态（`listTopicStates` 的返回；下一段批量分类也读它）。 */
+export type SquareHotTopicTopicState = Readonly<{
+  slug: string
+  topicTag: string
+  topicUrl: string
+  rank: number
+  discussingCount?: number
+  firstSeenAt: string
+  lastSeenAt: string
+  seenCount: number
+  discussingFirst?: number
+  rankPrev?: number
+  discussingPrev?: number
+  classifyState: SquareHotTopicClassifyState
+  importance?: number
+  eventKind?: string
+  interpretedState: SquareHotTopicInterpretedState
+  reasonCode?: string
+}>
+
+/** 生命周期列（幂等迁移：旧库逐列 `add column`，已有列在 SQLite 里报 duplicate、忽略）。 */
+const LIFECYCLE_COLUMNS = [
+  ['first_seen_at', 'text'],
+  ['last_seen_at', 'text'],
+  ['seen_count', 'integer'],
+  ['discussing_first', 'integer'],
+  ['rank_prev', 'integer'],
+  ['discussing_prev', 'integer'],
+  ['classify_state', 'text'],
+  ['importance', 'integer'],
+  ['event_kind', 'text'],
+  ['interpreted_state', 'text'],
+  ['reason_code', 'text']
+] as const
+
+const CREATE_TABLE_SQL = `
+  create table if not exists square_hot_topic (
+    captured_at text not null,
+    rank integer not null,
+    topic_tag text not null,
+    topic_url text not null,
+    coin_symbol text,
+    coin_change text,
+    discussing_count integer,
+    source_page text not null,
+    first_seen_at text,
+    last_seen_at text,
+    seen_count integer,
+    discussing_first integer,
+    rank_prev integer,
+    discussing_prev integer,
+    classify_state text,
+    importance integer,
+    event_kind text,
+    interpreted_state text,
+    reason_code text,
+    primary key (captured_at, rank)
+  );
+`
+
+const INSERT_SQL = `
+  insert into square_hot_topic (
+    captured_at, rank, topic_tag, topic_url, coin_symbol, coin_change, discussing_count, source_page,
+    first_seen_at, last_seen_at, seen_count, discussing_first, rank_prev, discussing_prev,
+    classify_state, importance, event_kind, interpreted_state, reason_code
+  ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
 export function createSquareHotTopicsStore(filePath: string) {
   if (filePath !== ':memory:') mkdirSync(dirname(filePath), { recursive: true })
   const db: DatabaseSync = openSqliteDatabase(filePath)
-  db.exec(`
-    create table if not exists square_hot_topic (
-      captured_at text not null,
-      rank integer not null,
-      topic_tag text not null,
-      topic_url text not null,
-      coin_symbol text,
-      coin_change text,
-      discussing_count integer,
-      source_page text not null,
-      primary key (captured_at, rank)
-    );
-  `)
+  db.exec(CREATE_TABLE_SQL)
+  ensureLifecycleColumns(db)
+
+  /** 当前这份榜单的逐话题状态；旧行（新列为 NULL）按「见过的第一版」归一。 */
+  const listTopicStates = (): SquareHotTopicTopicState[] => {
+    const rows = db.prepare(`
+      select rank, topic_tag, topic_url, discussing_count, captured_at,
+             first_seen_at, last_seen_at, seen_count, discussing_first, rank_prev, discussing_prev,
+             classify_state, importance, event_kind, interpreted_state, reason_code
+      from square_hot_topic order by rank asc
+    `).all() as Array<Record<string, unknown>>
+    return rows.flatMap((row) => {
+      const topicUrl = String(row.topic_url)
+      const slug = squareHotTopicSlug(topicUrl)
+      if (slug === undefined) return []
+      const capturedAt = String(row.captured_at)
+      const discussingCount = row.discussing_count == null ? undefined : Number(row.discussing_count)
+      const discussingFirst = row.discussing_first == null
+        ? discussingCount
+        : Number(row.discussing_first)
+      return [{
+        slug,
+        topicTag: String(row.topic_tag),
+        topicUrl,
+        rank: Number(row.rank),
+        ...(discussingCount === undefined ? {} : { discussingCount }),
+        firstSeenAt: typeof row.first_seen_at === 'string' ? row.first_seen_at : capturedAt,
+        lastSeenAt: typeof row.last_seen_at === 'string' ? row.last_seen_at : capturedAt,
+        seenCount: row.seen_count == null ? 1 : Number(row.seen_count),
+        ...(discussingFirst === undefined ? {} : { discussingFirst }),
+        ...(row.rank_prev == null ? {} : { rankPrev: Number(row.rank_prev) }),
+        ...(row.discussing_prev == null ? {} : { discussingPrev: Number(row.discussing_prev) }),
+        classifyState: isSquareHotTopicClassifyState(row.classify_state) ? row.classify_state : 'pending',
+        ...(row.importance == null ? {} : { importance: Number(row.importance) }),
+        ...(row.event_kind == null ? {} : { eventKind: String(row.event_kind) }),
+        interpretedState: isSquareHotTopicInterpretedState(row.interpreted_state) ? row.interpreted_state : 'none',
+        ...(row.reason_code == null ? {} : { reasonCode: String(row.reason_code) })
+      }]
+    })
+  }
 
   return {
     /**
      * 用新的一次抓取替换旧的那一次。整表只留最近一份：榜单是「现在怎么样」，不是历史序列。
-     * 在一个事务里删旧插新——中途失败不会留下「一半旧一半新」的榜单。
+     * 状态机在删除之前用**上一版的状态 + 本轮抓取**算好；在一个事务里删旧插新——
+     * 中途失败不会留下「一半旧一半新」的榜单。
+     *
+     * **失败轮不要调它**：抓取失败时上一版原样留着，`last_seen_at` 不动，也不制造「掉榜」。
      */
     replaceCapture(capture: SquareHotTopicsCapture): void {
-      const insert = db.prepare(`
-        insert into square_hot_topic (
-          captured_at, rank, topic_tag, topic_url, coin_symbol, coin_change, discussing_count, source_page
-        ) values (?, ?, ?, ?, ?, ?, ?, ?)
-      `)
+      const plan = planSquareHotTopicsLifecycle({ previous: listTopicStates(), current: capture })
+      const insert = db.prepare(INSERT_SQL)
       db.exec('begin immediate')
       try {
         db.exec('delete from square_hot_topic;')
-        for (const row of capture.items) {
+        for (const state of [...plan.newTopics, ...plan.updatedTopics]) {
+          const row = state.row
           insert.run(
             capture.capturedAt,
             row.rank,
@@ -68,7 +175,18 @@ export function createSquareHotTopicsStore(filePath: string) {
             row.coinSymbol ?? null,
             row.coinChange ?? null,
             row.discussingCount ?? null,
-            capture.sourcePage
+            capture.sourcePage,
+            state.firstSeenAt,
+            state.lastSeenAt,
+            state.seenCount,
+            state.discussingFirst ?? null,
+            state.rankPrev ?? null,
+            state.discussingPrev ?? null,
+            state.classifyState,
+            state.importance ?? null,
+            state.eventKind ?? null,
+            state.interpretedState,
+            state.reasonCode ?? null
           )
         }
         db.exec('commit')
@@ -77,6 +195,9 @@ export function createSquareHotTopicsStore(filePath: string) {
         throw error
       }
     },
+
+    /** 当前榜单的逐话题状态：新/旧/重判的判据与下一段批量分类都读它。 */
+    listTopicStates,
 
     /**
      * 最近一次**成功**抓取。从没抓到过是 `undefined`（不是空列表：那是「没有这个话题」）。
@@ -104,6 +225,21 @@ export function createSquareHotTopicsStore(filePath: string) {
         capture: { items, capturedAt, sourcePage: String(rows[0]?.source_page ?? '') },
         stale: isStale(capturedAt, now)
       }
+    }
+  }
+}
+
+/**
+ * 幂等迁移：旧库只有基础列（没有 `first_seen_at` 等）时逐列补；旧行的新列保持 NULL。
+ * 只捕获「列已存在」这一种错，别的（磁盘/权限/表不存在）照旧炸出来。
+ */
+function ensureLifecycleColumns(db: DatabaseSync): void {
+  for (const [name, type] of LIFECYCLE_COLUMNS) {
+    try {
+      db.exec(`alter table square_hot_topic add column ${name} ${type}`)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      if (!/duplicate column name/i.test(message)) throw error
     }
   }
 }
