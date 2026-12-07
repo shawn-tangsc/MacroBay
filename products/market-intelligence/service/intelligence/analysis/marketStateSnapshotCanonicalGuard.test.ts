@@ -79,26 +79,31 @@ describe('市场状态的事实集合必须先能过 hash', () => {
     expect(() => canonicalOf(withHole)).not.toThrow()
   })
 
-  it('reds when a projection writes undefined instead of leaving the key out', () => {
-    // 红证：这条守卫抓的就是 `undefined`。把一条事实的可选字段写成 `undefined`，
-    // 与「写不存在」是同一种病——2026-12-07 那次读者每点一次都失败，就是它。
-    const facts: Record<string, unknown>[] = []
-    const guarantees = (value: Record<string, unknown>): void => {
-      facts.push({
-        factId: 'fact-guard', domain: 'cross-asset', metric: 'price-return-24h',
-        value: 1.23, unit: 'percent', sourceId: 's', sourceLabel: 's', observedAt: value.observedAt,
-        asOf: AS_OF, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: null
-      })
-    }
-    guarantees({ observedAt: undefined })
-    expect(() => canonicalizeMarketAnalysisJson({ facts })).toThrow()
-    // 同一个字段「缺席」就合法：写不存在的键，不写 undefined。
-    facts.length = 0
-    facts.push({
+  it('keeps a value that JSON cannot express as a rejection, and names where it is', () => {
+    // 红证：`NaN` / `Infinity` / 类实例仍然是「生产者真出了错」，必须拒、而且**带路径**——
+    // 只说一个码，事后要翻多少次日志才找得到是哪条读数（2026-12-07 那次就是这样）。
+    const facts = [{
       factId: 'fact-guard', domain: 'cross-asset', metric: 'price-return-24h',
-      value: 1.23, unit: 'percent', sourceId: 's', sourceLabel: 's',
+      value: Number.NaN, unit: 'percent', sourceId: 's', sourceLabel: 's', observedAt: AS_OF,
       asOf: AS_OF, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: null
-    })
+    }]
+    expect(() => canonicalizeMarketAnalysisJson({ facts })).toThrow(/invalid-output-schema:facts\[0\]\.value=NaN/u)
+    facts[0]!.value = 1.23
     expect(() => canonicalizeMarketAnalysisJson({ facts })).not.toThrow()
+  })
+
+  it('treats an explicit undefined as absent, because that is what the stored row will say', () => {
+    // 2026-12-07 的反面：`undefined` 写成键与「没有这个键」在 JSON 里是同一件事（会被丢弃），
+    // 所以哈希必须按落库后能读到的形状算，否则同一个快照两次哈希不一样。
+    // 但**别因此就写 undefined**：读者看到的是落库后的形状，写成 undefined 只是让本地与库里两样。
+    const withKey = [{ factId: 'f', value: 1, observedAt: undefined }]
+    const withoutKey = [{ factId: 'f', value: 1 }]
+    expect(canonicalizeMarketAnalysisJson({ facts: withKey })).toBe(canonicalizeMarketAnalysisJson({ facts: withoutKey }))
+  })
+
+  it('normalises negative zero, the boundary value that killed every dropdown run on 2026-12-07', () => {
+    // `-0` 与 `0` 在 `Object.is` 下不同、在 JSON 里相同：读数经取负/四舍五入很容易得到 -0，
+    // 把它当成「输出结构不合规」会让整条分析在冻结这一步死掉（快照一个字节没写、库里无运行行）。
+    expect(canonicalizeMarketAnalysisJson({ value: -0 })).toBe(canonicalizeMarketAnalysisJson({ value: 0 }))
   })
 })
