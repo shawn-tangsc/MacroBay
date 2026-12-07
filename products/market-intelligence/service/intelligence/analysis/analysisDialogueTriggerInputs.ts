@@ -17,6 +17,8 @@ import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepos
 export type DialogueTriggerInputs = Readonly<{
   triggerEvidence?: SignalEvidence
   triggerBriefRequired?: true
+  /** 读者手动发起（没有账本行）：题面写「这次是你手动发起的」，不许安一个触发理由。 */
+  triggerBriefManual?: true
   manualRatesBrief?: true
 }>
 
@@ -31,15 +33,28 @@ export function isManualMacroRun(run: Readonly<{ triggerKey?: string; moduleId?:
 export function dialogueTriggerInputsOf(
   repository: AnalysisOrchestratorRepository,
   run: Readonly<{ id: string; eventGroupId: string; triggerKey?: string; moduleId?: string | null }>,
-  calendarEvent: boolean
+  calendarEvent: boolean,
+  /**
+   * 这一档要不要账本触发读数（`SessionProfile.triggerBrief`）。
+   *
+   * 辰龙（发布解读）从它自己的分支走；寅虎要它进第一问（「刚刚发生了什么」）。读者手动发起时
+   * 账本里没有行，这时给的是 `triggerBriefManual`——那句话是事实，不是缺口。
+   */
+  wantsTriggerBrief = false
 ): DialogueTriggerInputs {
-  if (!calendarEvent) return {}
-  if (isManualMacroRun(run)) return { manualRatesBrief: true }
-  if ((run.triggerKey ?? '').startsWith('signal.ust-rates.')) {
-    const evidence = readRunTriggerEvidence(repository, run)
-    return evidence === null ? { triggerBriefRequired: true } : { triggerEvidence: evidence }
+  if (calendarEvent) {
+    if (isManualMacroRun(run)) return { manualRatesBrief: true }
+    if ((run.triggerKey ?? '').startsWith('signal.ust-rates.')) {
+      const evidence = readRunTriggerEvidence(repository, run)
+      return evidence === null ? { triggerBriefRequired: true } : { triggerEvidence: evidence }
+    }
+    return {}
   }
-  return {}
+  if (!wantsTriggerBrief) return {}
+  // 手动发起（含读者重跑这一档）：没有账本行，写「这次是你手动发起的」，不判缺口。
+  if ((run.triggerKey ?? '').startsWith('manual.')) return { triggerBriefManual: true }
+  const evidence = readRunTriggerEvidence(repository, run)
+  return evidence === null ? { triggerBriefRequired: true } : { triggerEvidence: evidence }
 }
 
 /**

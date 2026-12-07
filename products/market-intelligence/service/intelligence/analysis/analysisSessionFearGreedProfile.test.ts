@@ -70,7 +70,10 @@ function questionIdOf(message: string): string | undefined {
   return undefined
 }
 
-function harness(invokeText: SessionDialogueExecutionInput['invokeText']) {
+function harness(
+  invokeText: SessionDialogueExecutionInput['invokeText'],
+  extras: Partial<Pick<SessionDialogueExecutionInput, 'triggerEvidence' | 'triggerBriefRequired' | 'triggerBriefManual'>> = {}
+) {
   return runSessionOpenDialogueForRun({
     runId: 'mi-ar-fear-greed',
     asOf: '2026-12-07T00:00:00.000Z',
@@ -81,7 +84,8 @@ function harness(invokeText: SessionDialogueExecutionInput['invokeText']) {
     signal: undefined,
     now: () => '2026-12-07T00:00:00.000Z',
     log: () => undefined,
-    invokeText
+    invokeText,
+    ...extras
   })
 }
 
@@ -139,5 +143,52 @@ describe('寅虎六问：每问只带自己那一层读数', () => {
       return { ok: true as const, text: ANSWERS[id] ?? '' }
     }))
     expect(result).toEqual({ kind: 'failed', questionId: 'previous', reason: 'provider-error' })
+  })
+})
+
+describe('寅虎第一问要交代「刚刚发生了什么」', () => {
+  const evidence = {
+    signalCount: 1,
+    signals: [{
+      severity: 'high' as const,
+      observedAt: '2026-12-07T00:00:00.000Z',
+      window: { unit: 'calendar-days' as const, amount: 1, upperBoundMs: 1_800_000 },
+      values: { observedMove: -49, crossedBucket: 1, thresholdPoints: 5, absoluteFloorPoints: 15 },
+      moduleId: 'fear-greed' as const,
+      ruleId: 'fear-greed-index-move',
+      asset: null
+    }]
+  }
+
+  it('puts the ledger reading into the first question only', async () => {
+    const asked: Record<string, string> = {}
+    await harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+      const content = messages.map((message) => message.content).join('\n')
+      const id = questionIdOf(content) ?? 'unknown'
+      asked[id] = content
+      return { ok: true as const, text: ANSWERS[id] ?? '' }
+    }), { triggerEvidence: evidence as never })
+
+    // 第一问：跳幅与「跨了一档」都在，阈值一个数都不印（阈值是规则参数，不进正文）。
+    expect(asked.previous).toContain('## 触发证据')
+    expect(asked.previous).toContain('恐惧贪婪指数跳幅 -49点')
+    expect(asked.previous).toContain('情绪跨了一档')
+    expect(asked.previous).not.toContain('触发阈值')
+    // 别的问不塞这一段：塞了模型会把触发值说成自己读到的最新价。
+    expect(asked.judgement).not.toContain('## 触发证据')
+  })
+
+  it('degrades to “you started this by hand” instead of inventing a reason', async () => {
+    const asked: Record<string, string> = {}
+    await harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+      const content = messages.map((message) => message.content).join('\n')
+      const id = questionIdOf(content) ?? 'unknown'
+      asked[id] = content
+      return { ok: true as const, text: ANSWERS[id] ?? '' }
+    }), { triggerBriefManual: true })
+
+    expect(asked.previous).toContain('这次是你手动发起的')
+    // 手动不是缺口：不许写成「没拿到触发证据」。
+    expect(asked.previous).not.toContain('没拿到触发证据')
   })
 })

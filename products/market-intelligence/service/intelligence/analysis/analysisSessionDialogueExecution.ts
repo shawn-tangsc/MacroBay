@@ -73,6 +73,8 @@ export type SessionDialogueExecutionInput = Readonly<{
   triggerBriefRequired?: boolean
   /** 手动宏观解读：把当前读数与门槛摆给模型看，并标明「未越线、不是触发证据」。 */
   manualRatesBrief?: boolean
+  /** 读者手动发起（这一档没有账本行）：题面写「这次是你手动发起的」，不判缺口、不编理由。 */
+  triggerBriefManual?: boolean
   /** 纯文本调用面：`invoke` 会按 JSON 解析，而 Q1–Q3 是散文（2026-12-06 真机那一档）。 */
   invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<
     | Readonly<{ ok: true; text: string; /** 写这一段的是哪只 bot（DSH 的 `session-…`）：运行行据此署名。 */ modelId?: string }>
@@ -110,12 +112,20 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   // 触发证据给两档：辰龙（按发布读阈值）与子鼠（`signal.market-state.*` 的急动/突破读数）。
   // 2026-12-07 用户要求「触发也要说明刚刚发生了什么」——没有这一份，第一段只能写缺口。
   const marketState = profile.id === 'market-state'
-  const wantsTriggerBrief = (calendarEvent || marketState) && (input.triggerBriefRequired === true || triggerBrief !== undefined)
+  const wantsTriggerBrief = (calendarEvent || marketState || profile.triggerBrief === true) && (input.triggerBriefRequired === true || triggerBrief !== undefined)
+  /**
+   * 两种「没有账本读数」：**手动发起**（事实，写「这次是你手动发起的」）与**该有却没读到**
+   * （缺口，写具名缺口）。合成一句话就等于把读者主动点的这一次说成数据故障。
+   */
   const triggerBriefGap = !wantsTriggerBrief || triggerEntries !== undefined
     ? undefined
-    : input.language === 'zh-CN'
-      ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
-      : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.'
+    : input.triggerBriefManual === true
+      ? input.language === 'zh-CN'
+        ? '这次是读者手动发起的，账本里没有触发读数：第一句写「这次是你手动发起的」，不要安一个阈值理由，也不要把它说成缺口。'
+        : 'The reader started this run by hand and the ledger holds no trigger reading: open with “you started this one by hand”; do not invent a threshold reason, and do not report it as a gap.'
+      : input.language === 'zh-CN'
+        ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
+        : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.'
   // 手动宏观解读（Chief 2026-12-07）：没有账本行、没有越线事件；把当前读数与 policy 里的门槛摆出来，
   // 抬头写明「未越线、不是触发证据」。读数只认快照里真有的那几条，缺的不补。
   const manualLines = input.manualRatesBrief === true ? manualRatesBriefLines({ facts, language: input.language }) : undefined
@@ -150,6 +160,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     // 账本里没有就写具名缺口——阈值不许由模型猜，也不许从读数里反推。
     ...(wantsTriggerBrief && triggerBrief !== undefined ? { triggerBrief } : {}),
     ...(wantsTriggerBrief && triggerBriefGap !== undefined ? { triggerBriefGap } : {}),
+    ...(profile.triggerBriefQuestionIds === undefined ? {} : { triggerBriefQuestionIds: profile.triggerBriefQuestionIds }),
     ...(manualBrief === undefined ? {} : { manualBrief }),
     invoke: async ({ messages: asked, callIndex }) => {
       // 「有一个录一个」：每一问（含失败）先落一行 io，再返回文本。

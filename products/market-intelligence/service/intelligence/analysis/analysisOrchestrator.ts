@@ -286,7 +286,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       // 五问自己的细节（切片渲染、每问落 io、日志）在 `analysisSessionDialogueExecution`；
       // 这里只决定「这一档走哪条路」和拿回来的四段怎么落到记录里。
       // 触发输入（账本证据 / 手动读数对照 / 无）的判据只在 `analysisDialogueTriggerInputs` 一处。
-      const triggerInputs = dialogueTriggerInputsOf(deps.repository, runRecord, isCalendarEventRun)
+      const triggerInputs = dialogueTriggerInputsOf(deps.repository, runRecord, isCalendarEventRun, profile.triggerBrief === true)
       const dialogue = await runSessionOpenDialogueForRun({
         runId: runRecord.id,
         asOf: withChange.asOf,

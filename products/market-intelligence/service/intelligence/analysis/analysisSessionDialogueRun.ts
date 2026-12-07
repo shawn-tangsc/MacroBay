@@ -80,6 +80,11 @@ export type SessionDialogueDeps = Readonly<{
   triggerBrief?: readonly string[]
   /** 该有触发证据却没有：这两问写成具名缺口，不调模型、不猜。 */
   triggerBriefGap?: string
+  /**
+   * 触发读数注入**哪几问**。缺省＝辰龙那两问（关键变量、定价）；寅虎给第一问
+   * （那一问的第一句就是「刚刚发生了什么」）。
+   */
+  triggerBriefQuestionIds?: readonly SessionOpenQuestionId[]
   /** 手动运行的「当前读数与门槛」对照（未越线、不是触发证据）：只进问阈值的两问。 */
   manualBrief?: readonly string[]
 }>
@@ -118,7 +123,9 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     }
     /** 读数行两语种都要带上：只挂中文时英文那一档会空手作答（同一条读数，不该按语言两副样子）。 */
     /** 触发证据只进问阈值的那两问：别的问带了它，模型会把触发值说成自己读到的最新价。 */
-    const asksThreshold = question.id === 'variables' || question.id === 'pricing'
+    const asksThreshold = deps.triggerBriefQuestionIds === undefined
+      ? question.id === 'variables' || question.id === 'pricing'
+      : deps.triggerBriefQuestionIds.includes(question.id)
     if (asksThreshold && deps.triggerBriefGap !== undefined) {
       const text = deps.triggerBriefGap
       answers.push({ id: question.id, text })

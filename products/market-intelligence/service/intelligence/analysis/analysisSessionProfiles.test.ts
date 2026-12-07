@@ -124,6 +124,9 @@ describe('虎 / 狗两档', () => {
     }
     // 时间轴与推送首行取第 1 问（水平与变化），不是动作句。
     expect(fearGreedProfile.summaryFrom).toBe('previous')
+    // 触发读数进第一问（「刚刚发生了什么」）；阈值本身不进正文（`analysisTriggerBrief` 不配阈值）。
+    expect(fearGreedProfile.triggerBrief).toBe(true)
+    expect(fearGreedProfile.triggerBriefQuestionIds).toEqual(['previous'])
     expect(fearGreedProfile.narrative.labels).toBe('fear-greed')
   })
 

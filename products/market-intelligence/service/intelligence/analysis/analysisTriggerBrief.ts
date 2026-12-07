@@ -12,7 +12,9 @@ import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
  * 2. 一条读数都认不出就返回 `undefined`，调用方据此写具名缺口，不让模型猜；
  * 3. 阈值不在这里另存一份：`READINGS` 只登记「谁配谁」，数字仍来自账本。
  */
-const READINGS = Object.freeze([
+type ReadingSpec = Readonly<{ value: string; threshold?: string; zh: string; en: string; unit: string }>
+
+const READINGS: readonly ReadingSpec[] = Object.freeze([
   { value: 'change2yBp', threshold: 'threshold2yBp', zh: '2 年期单日变动', en: '2-year daily change', unit: 'bp' },
   { value: 'change10yBp', threshold: 'threshold10yBp', zh: '10 年期单日变动', en: '10-year daily change', unit: 'bp' },
   { value: 'changeSpreadBp', threshold: 'thresholdSpreadBp', zh: '10Y−2Y 利差单日变动', en: '10Y-2Y spread daily change', unit: 'bp' },
@@ -34,13 +36,20 @@ const READINGS = Object.freeze([
    * 由第一段自己写（编一个数字比不写更坏）。
    */
   { value: 'returnPercent', threshold: 'thresholdPercent', zh: '15 分钟收益', en: '15-minute return', unit: '%' },
-  { value: 'observedPercent', threshold: 'thresholdPercent', zh: '越界幅度', en: 'distance beyond the range', unit: '%' }
-] as const)
+  { value: 'observedPercent', threshold: 'thresholdPercent', zh: '越界幅度', en: 'distance beyond the range', unit: '%' },
+  /**
+   * 情绪（寅虎）：**跳幅本身**是事实，阈值是规则参数，**不进正文**（Chief 2026-12-07）。
+   * 所以这条不配阈值——`threshold` 缺席时那一行只写读数，渲染器不会补「触发阈值」。
+   */
+  { value: 'observedMove', zh: '恐惧贪婪指数跳幅', en: 'fear-and-greed move', unit: '点' }
+])
 
 /** 不配阈值的标志位：只在真的发生时才写一句，没发生就什么都不说（0 与「没写」不是一件事）。 */
 const FLAGS = Object.freeze([
   { key: 'crossedZero', zh: '利差跨过 0', en: 'the spread crossed zero' },
-  { key: 'leadingFlipped', zh: '领先桶翻转', en: 'the leading bucket flipped' }
+  { key: 'leadingFlipped', zh: '领先桶翻转', en: 'the leading bucket flipped' },
+  // 情绪跨档：账本记 1/0，0 与「没写」不是一件事，只在真跨了才印。
+  { key: 'crossedBucket', zh: '情绪跨了一档', en: 'the sentiment band changed' }
 ] as const)
 
 export type TriggerBriefEntry = Readonly<{
@@ -69,7 +78,7 @@ export function triggerBriefOf(input: Readonly<{
     for (const spec of READINGS) {
       const value = signal.values[spec.value]
       if (value === undefined) continue
-      const threshold = signal.values[spec.threshold]
+      const threshold = spec.threshold === undefined ? undefined : signal.values[spec.threshold]
       readings.push({
         label: input.language === 'zh-CN' ? spec.zh : spec.en,
         value: String(value),

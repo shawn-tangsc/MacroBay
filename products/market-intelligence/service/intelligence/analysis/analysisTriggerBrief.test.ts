@@ -46,6 +46,35 @@ describe('市场状态信号的触发读数', () => {
   })
 })
 
+describe('情绪跳变的触发读数（寅虎）', () => {
+  /** 账本形状：跳幅 + 是否跨档 + 阈值（阈值只记不念）。 */
+  const fearGreed = (values: Record<string, number>) => ({
+    signalCount: 1,
+    signals: [{
+      severity: 'high' as const, observedAt: '2026-12-07T04:30:00.000Z',
+      window: { unit: 'calendar-days' as const, amount: 1, upperBoundMs: 1_800_000 },
+      values, moduleId: 'fear-greed' as const, ruleId: 'fear-greed-index-move', asset: null
+    }]
+  })
+
+  it('carries the move and the band change, and never prints the threshold', () => {
+    // 用户 2026-12-07：「触发也要说明刚刚发生了什么」——写「从 55 掉到 6、跨了一档」，不写我们的线画在哪。
+    const lines = triggerBriefLines({
+      entries: triggerBriefOf({ language: 'zh-CN', evidence: fearGreed({ observedMove: -49, crossedBucket: 1, thresholdPoints: 5, absoluteFloorPoints: 15 }) })!,
+      language: 'zh-CN'
+    })
+    expect(lines).toContain('  恐惧贪婪指数跳幅 -49点（这次没有阈值读数）')
+    expect(lines).toContain('  情绪跨了一档')
+    expect(lines.join('\n')).not.toContain('触发阈值')
+    // 没跨档时这一句不印（0 与「没写」不是一件事）。
+    const quiet = triggerBriefLines({
+      entries: triggerBriefOf({ language: 'zh-CN', evidence: fearGreed({ observedMove: -2, crossedBucket: 0 }) })!,
+      language: 'zh-CN'
+    })
+    expect(quiet.join('\n')).not.toContain('情绪跨了一档')
+  })
+})
+
 describe('触发证据 → 问题里的那一段', () => {
   it('carries the trigger value, its threshold and the observation day as the ledger wrote them', () => {
     const entries = triggerBriefOf({
