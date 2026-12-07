@@ -421,7 +421,15 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
           {footprint.state.state === 'available'
             ? <PositioningFootprintChart result={footprint.state.result} asset={footprintAsset} text={text}
               liquidationBands={liquidation.state.state === 'available'
-                ? liquidationOverlayBands(liquidation.state.result.levels, footprintDensityPolicy.bandWidth[footprintAsset])
+                ? liquidationOverlayBands(liquidation.state.result.levels, footprintDensityPolicy.bandWidth[footprintAsset], {
+                  // 单条带不得超过价格区间的 3%，但**不低于该资产自身的档宽**——20 美元的 ETH 档
+                  // 在 500 宽的区间里本来就占 4%，那是正常的一条，不是聚簇失效。
+                  // 真机那次是 203 宽（占 40%）：沿价格链一路合并的结果。
+                  maximumBandWidth: Math.max(
+                    footprintDensityPolicy.bandWidth[footprintAsset],
+                    (liquidation.state.result.rangeHigh - liquidation.state.result.rangeLow) * 0.03
+                  )
+                })
                 : []} />
             : footprint.state.state === 'loading' || footprint.state.state === 'idle'
               ? <LoadingState label={text.footprintLoading} minHeight={220} />

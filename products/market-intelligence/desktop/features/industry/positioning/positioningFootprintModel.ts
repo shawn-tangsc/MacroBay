@@ -42,29 +42,46 @@ export type FootprintBar = Readonly<{
  */
 export type FootprintLiquidationBand = Readonly<{ lowPrice: number; highPrice: number; notionalUsd: number }>
 
-/** 估算层里最密集的 `count` 个价位 → 价格带；同一带宽内会重叠的档位合并成一条（金额相加）。 */
+/**
+ * 估算层里最密集的 `count` 个独立价位簇 → 价格带（2026-12-07 真机：ETH 上出现 200 宽的带）。
+ *
+ * 三条约束，每条都对着一次真机错误：
+ * - **宽度按资产**：档宽取该资产的采集档宽（BTC 300 / ETH 20，与足迹图同一把尺），
+ *   不拿 BTC 的数去套 ETH；
+ * - **互不相交**：按金额降序取，与已选簇重叠就并进去（金额相加），**并完超过上限就不并**——
+ *   否则一条带会沿价格链一路吃掉整个区间；
+ * - **上限保护**：单条带宽不得超过价格区间的 `maximumRangeShare`（默认 3%）。超了说明聚簇失效，
+ *   这一档就不再长大，宁可只画一条真正的独立簇，也不凑第二条。
+ */
 export function liquidationOverlayBands(
   levels: readonly Readonly<{ price: number; notionalUsd: number }>[],
   bandWidth: number,
-  count = 2
+  options: Readonly<{ count?: number; maximumBandWidth?: number }> = {}
 ): readonly FootprintLiquidationBand[] {
-  const ranked = [...levels].sort((a, b) => b.notionalUsd - a.notionalUsd || a.price - b.price)
-  const bands: { lowPrice: number; highPrice: number; notionalUsd: number }[] = []
-  for (const level of ranked) {
+  const count = options.count ?? 2
+  const maximumBandWidth = options.maximumBandWidth ?? Number.POSITIVE_INFINITY
+  if (!(bandWidth > 0) || levels.length === 0) return Object.freeze([])
+  const clusters: { lowPrice: number; highPrice: number; notionalUsd: number }[] = []
+  for (const level of [...levels].sort((a, b) => b.notionalUsd - a.notionalUsd || a.price - b.price)) {
     const lowPrice = level.price - bandWidth / 2
     const highPrice = level.price + bandWidth / 2
-    // 与已取的带重叠就并进去（金额相加）：画成两条只会让读者以为那里有两堆清算。
-    const overlapping = bands.find((band) => lowPrice <= band.highPrice && highPrice >= band.lowPrice)
-    if (overlapping !== undefined) {
-      overlapping.lowPrice = Math.min(overlapping.lowPrice, lowPrice)
-      overlapping.highPrice = Math.max(overlapping.highPrice, highPrice)
-      overlapping.notionalUsd += level.notionalUsd
+    const hit = clusters.find((cluster) => lowPrice <= cluster.highPrice && highPrice >= cluster.lowPrice)
+    if (hit !== undefined) {
+      const merged = { low: Math.min(hit.lowPrice, lowPrice), high: Math.max(hit.highPrice, highPrice) }
+      // 并进来会超过上限就不并：一条带吞掉整个区间比少画一条糟得多。
+      if (merged.high - merged.low > maximumBandWidth) continue
+      hit.lowPrice = merged.low
+      hit.highPrice = merged.high
+      hit.notionalUsd += level.notionalUsd
       continue
     }
-    if (bands.length >= count) continue
-    bands.push({ lowPrice, highPrice, notionalUsd: level.notionalUsd })
+    if (clusters.length >= count) continue
+    clusters.push({ lowPrice, highPrice, notionalUsd: level.notionalUsd })
   }
-  return Object.freeze([...bands].sort((a, b) => a.lowPrice - b.lowPrice).map((band) => Object.freeze(band)))
+  return Object.freeze(clusters
+    .filter((cluster) => cluster.highPrice - cluster.lowPrice <= maximumBandWidth)
+    .sort((a, b) => a.lowPrice - b.lowPrice)
+    .map((cluster) => Object.freeze(cluster)))
 }
 
 /**

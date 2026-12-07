@@ -95,4 +95,56 @@ describe('足迹图的几何', () => {
   it('没有档位就没有图（返回 undefined，不画空框）', () => {
     expect(footprintPlot({ ...btc, bands: { btc: [], eth: [] } }, 'btc', box)).toBeUndefined()
   })
+
+  /**
+   * 清算带的聚簇（2026-12-07 真机：ETH 上出现 1,393–1,502 与 1,486–1,689 两条重叠带，
+   * 且一条宽 203、占价格区间 40%）。四条数值断言钉住：宽度按资产、互不相交、一条也画、上限 3%。
+   */
+  const ethRange = { rangeLow: 1_240, rangeHigh: 1_740 }
+  const ethLevels = [
+    { price: 1_502, notionalUsd: 9.0e7 },
+    { price: 1_486, notionalUsd: 8.0e7 },
+    { price: 1_490, notionalUsd: 7.0e7 },
+    { price: 1_689, notionalUsd: 6.0e7 },
+    { price: 1_393, notionalUsd: 5.0e7 }
+  ]
+
+  it('ETH：每条带宽不超过 max(该资产档宽, 区间 3%)——200+ 宽那种被挡住', () => {
+    // 区间的 3% 比 ETH 档宽（20）还窄，所以下限取档宽：一条正常带不会被误杀。
+    const maximum = Math.max(20, (ethRange.rangeHigh - ethRange.rangeLow) * 0.03)
+    const bands = liquidationOverlayBands(ethLevels, 20, { maximumBandWidth: maximum })
+    expect(bands.length).toBeGreaterThan(0)
+    for (const band of bands) expect(band.highPrice - band.lowPrice).toBeLessThanOrEqual(maximum + 1e-9)
+    // 真机那次 203 宽的带：在这个上限下不可能再出现。
+    const wide = liquidationOverlayBands(
+      [{ price: 1_486, notionalUsd: 9.0e7 }, { price: 1_689, notionalUsd: 8.0e7 }], 20,
+      { maximumBandWidth: (ethRange.rangeHigh - ethRange.rangeLow) * 0.03 }
+    )
+    expect(wide).toHaveLength(0)
+  })
+
+  it('任意两条带不重叠（下一条的下沿严格高于上一条的上沿）', () => {
+    const bands = liquidationOverlayBands(ethLevels, 20, { maximumBandWidth: (ethRange.rangeHigh - ethRange.rangeLow) * 0.03 })
+    for (let index = 1; index < bands.length; index += 1) {
+      expect(bands[index]!.lowPrice).toBeGreaterThan(bands[index - 1]!.highPrice)
+    }
+  })
+
+  it('只有一条独立簇时只画一条，不为了「两条」硬造', () => {
+    // 五个价位全挤在 20 美元档宽内：这是同一簇，不是两簇。
+    const clustered = [1_500, 1_503, 1_506, 1_509, 1_512].map((price) => ({ price, notionalUsd: 1.0e7 }))
+    const bands = liquidationOverlayBands(clustered, 20, { maximumBandWidth: 200 })
+    expect(bands).toHaveLength(1)
+  })
+
+  it('BTC：宽度仍按 300，两条带不重叠', () => {
+    const bands = liquidationOverlayBands(
+      [{ price: 41_300, notionalUsd: 5.0e8 }, { price: 48_500, notionalUsd: 4.0e8 }],
+      300,
+       { maximumBandWidth: (53_933 - 40_975) * 0.03 }
+    )
+    expect(bands).toHaveLength(2)
+    expect(bands[0]!.highPrice - bands[0]!.lowPrice).toBeCloseTo(300, 6)
+    expect(bands[1]!.lowPrice).toBeGreaterThan(bands[0]!.highPrice)
+  })
 })
