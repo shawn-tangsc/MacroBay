@@ -146,3 +146,21 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     expect(String(record.value.sessionNarrative.judgement)).not.toContain('这次没拿到')
   })
 })
+
+describe('共振这档的「读者说法」与窗口词', () => {
+  it('asks the reader\'s words: no internal vocabulary in the question text', async () => {
+    const { prompts } = await runMarketState()
+    const asked = Object.values(prompts).join('\n')
+    // 内部词一个都不许进题面（用户 2026-12-07：正文写「这一拍」就是内部话）。
+    for (const internal of ['这一拍', '本拍', '切片', '快照', '触发']) {
+      expect(asked, `题面含内部词 ${internal}`).not.toContain(internal)
+    }
+  })
+
+  it('hints the resonance windows instead of the session-open ones', async () => {
+    const { prompts } = await runMarketState()
+    // 形状提示里的窗口词按档给：共枕这档是 15 分钟 / 2 小时 / 24 小时，不许再写死「8 小时」。
+    expect(prompts.move).toContain('15 分钟 / 2 小时 / 24 小时')
+    expect(prompts.move).not.toContain('8 小时 / 24 小时')
+  })
+})

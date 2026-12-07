@@ -149,8 +149,19 @@ export const calendarEventNarrativeSectionLabels = Object.freeze({
   'en-US': Object.freeze({ previous: 'This release', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do' })
 })
 
+/**
+ * 子鼠那档的四个标题（用户 2026-12-07 11:5x，共振视角）：**不沿用盘口那套**——
+ * 子鼠讲的是「谁跟谁一起动」，写「过去 8 小时」既不是它的视野、也不是它的时间尺度。
+ *
+ * 与 `productText.marketStateNarrative` 同字（详情卡与时间轴行必须是同一套标题）。
+ */
+export const marketStateNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '谁在一起动', judgement: '共振的结构与来路', expectation: '后面盯什么', plan: '怎么做' }),
+  'en-US': Object.freeze({ previous: 'Who is moving together', judgement: 'The shape and the source', expectation: 'What to watch next', plan: 'What to do' })
+})
+
 /** 哪几档有自己的四段标题：其余沿用盘口那套（历史记录也照旧）。 */
-export type NamedNarrativeKind = 'capital' | 'calendar-event'
+export type NamedNarrativeKind = 'capital' | 'calendar-event' | 'market-state'
 
 export type SessionNarrativeParts = Readonly<{
   previous: string
@@ -174,13 +185,15 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
     ? capitalNarrativeSectionLabels[language]
     : input.kind === 'calendar-event'
       ? calendarEventNarrativeSectionLabels[language]
-      : sessionNarrativeSectionLabels[language]
+      : input.kind === 'market-state'
+        ? marketStateNarrativeSectionLabels[language]
+        : sessionNarrativeSectionLabels[language]
   /**
    * 顺序也按档取，不只换标题：日历发布是「发布 → 关键变量 → 传导与定价 → 情景与动作」，
    * 盘口与资金面是「先看当下、再看预期、再说为什么」。只换标题不换顺序，读者会读到
    * 一段讲发布、下一段突然讲预期。
    */
-  const order: readonly ('previous' | 'judgement' | 'expectation' | 'plan')[] = input.kind === 'calendar-event'
+  const order: readonly ('previous' | 'judgement' | 'expectation' | 'plan')[] = input.kind === 'calendar-event' || input.kind === 'market-state'
     ? ['previous', 'judgement', 'expectation', 'plan']
     : ['previous', 'expectation', 'judgement', 'plan']
   const planCopy = language === 'zh-CN' ? { suggested: '建议：', avoid: '避免：' } : { suggested: 'Do: ', avoid: 'Avoid: ' }
@@ -212,7 +225,10 @@ export function sessionNarrativeBodyOf(summary: Readonly<{
     suggested: summary?.sessionPlan?.suggested ?? narrative.plan,
     avoid: summary?.sessionPlan?.avoid ?? '',
     ...(summary?.proseLanguage === undefined ? {} : { language: summary.proseLanguage }),
-    ...(narrative.kind === 'capital' || narrative.kind === 'calendar-event' ? { kind: narrative.kind } : {})
+    // 具名档全转发（含子鼠）：漏一档，那条时间轴行就会回落成盘口标题（读者会读到「过去 8 小时」）。
+    ...(narrative.kind === 'capital' || narrative.kind === 'calendar-event' || narrative.kind === 'market-state'
+      ? { kind: narrative.kind }
+      : {})
   })
 }
 
@@ -229,6 +245,13 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
   language: 'zh-CN' | 'en-US'
   /** 这一轮之前已经问到的答案（保持上下文，节省重发快照）。 */
   previousAnswers?: readonly Readonly<{ id: SessionOpenQuestionId; text: string }>[]
+  /**
+   * 这一档允许引用的窗口词（读者说法）。缺省是盘口那套「8 小时 / 24 小时」。
+   *
+   * 为什么必须按档给：写死以后，共振这档（15 分钟 / 2 小时 / 24 小时）会被提示去引「8 小时」，
+   * 而它没有那个窗口——模型只能在缺口与编数之间二选一（2026-12-07 子鼠那次就写成「这一拍」加盘口口径）。
+   */
+  windowWords?: readonly string[]
 }>): readonly Readonly<{ role: 'user'; content: string }>[] {
   const ask = input.language === 'zh-CN' ? input.question.zh : input.question.en
   const prior = (input.previousAnswers ?? []).map(answer => `- ${answer.id}: ${answer.text}`).join('\n')
@@ -237,7 +260,7 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
     ? '**只回一行**：`方向：偏多/偏空/震荡｜置信度：高/中/低`，不要别的字。'
     : shape === 'prose-plus-two-lines'
       ? '**先用一句话说怎么打**，然后另起两行固定写「建议：…」与「避免：…」各一句；这两行只写动作，不许出现数字、百分比或价位；不要 JSON。'
-      : '**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（8 小时 / 24 小时），不要给时段安名字。'
+      : `**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（${(input.windowWords ?? ['8 小时', '24 小时']).join(' / ')}），不要给时段安名字。`
   const lines = [
     ...(prior === '' ? [] : ['## 前面几问的答案（沿用，不要重复写）', prior, '']),
     `## 这次：${ask}`,

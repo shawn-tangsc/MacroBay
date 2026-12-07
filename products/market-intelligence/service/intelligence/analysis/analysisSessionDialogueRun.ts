@@ -40,6 +40,8 @@ export type SessionDialogueDeps = Readonly<{
   fatalIds?: readonly SessionOpenQuestionId[]
   slices: readonly SessionDialogueSlice[]
   language: 'zh-CN' | 'en-US'
+  /** 这一档允许引用的窗口词；缺省是盘口那套（见 `buildSessionOpenQuestionMessage`）。 */
+  windowWords?: readonly string[]
   /** 本次快照里所有数值：数字核出处用。 */
   snapshotNumbers: readonly number[]
   /**
@@ -120,7 +122,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     const messages = buildSessionOpenQuestionMessage({
       question: { ...question, zh: withBrief(withReadings(question.zh)), en: withBrief(withReadings(question.en)) },
       language: deps.language,
-      previousAnswers: answers
+      previousAnswers: answers,
+      ...(deps.windowWords === undefined ? {} : { windowWords: deps.windowWords })
     })
     const promptBytes = messages.reduce((sum, message) => sum + [...message.content].length, 0)
     /**

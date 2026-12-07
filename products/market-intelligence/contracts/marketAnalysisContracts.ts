@@ -67,6 +67,13 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
   optionSkewUnavailable: 'option-skew-unavailable',
   /** 偏斜历史还没攒满分析窗口（r48 AC-15）：结论不得据此声称历史水位 / 长期均值。 */
   optionSkewCoverageShort: 'option-skew-coverage-short',
+  /**
+   * 指数那一半的日序列这一跑没读到（或读到的分数与快照对不上）。
+   *
+   * 分数还在，情绪那一半照写；但这意味着档位、上一档、变化点数、档内天数、一年分位都**没有出处**。
+   * 必须点名，否则模型会拿分数自己按边界划档——同一天两个档位就是这么来的。
+   */
+  fearGreedSeriesUnavailable: 'fear-greed-series-unavailable',
   macroCalendarUnavailable: 'macro-calendar-unavailable',
   macroCalendarEmpty: 'macro-calendar-empty',
   macroCalendarConsensusUnavailable: 'macro-calendar-consensus-unavailable',
@@ -647,15 +654,9 @@ export function isMarketAnalysisCanonicalUtc(value: unknown): value is string {
 }
 
 /**
- * 是不是一个**合法有限数**。
- *
- * `-0` 算：它在 JSON 里就是 `0`（`JSON.stringify(-0) === '0'`），是一个合法的有限读数，
- * 取负或四舍五入很容易得到它（`Number((-0.004).toFixed(2))`）。把「规范化」塞进「合法性」判断，
- * 会让一次格式化的边界值把整条分析打死——2026-12-07 02:06Z 起 5 个模块 7 次冻结全挂在
- * `analysis-invalid-output-schema` 上，根因就是这里把 `-0` 判成非法。
- *
- * 规范化归下游那一层：`analysisHash` 的 `canonicalize` 与脱敏的 walker 把 `-0` 归一成 `0`。
- * `NaN` / `±Infinity` 仍然不是有限数，照旧拒绝。
+ * 合法有限数。**`-0` 算**：它在 JSON 里就是 `0`，`Number((-0.004).toFixed(2))` 这类四舍五入很容易
+ * 得到它；把「规范化」塞进「合法性」，一次格式边界就会打死整条分析（2026-12-07 5 模块 7 次冻结
+ * 全挂在 `analysis-invalid-output-schema`）。规范化归 `canonicalize` 与脱敏 walker；`NaN`/`±Infinity` 仍拒。
  */
 export function isMarketAnalysisFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)

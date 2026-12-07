@@ -125,6 +125,8 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       slices.filter(slice => slice.facts.length > 0).map(slice => [slice.id, slice.facts.flatMap(fact => numbersIn(fact.value))])
     ),
     language: input.language,
+    // 窗口词按档给：共振这档是 15 分钟 / 2 小时 / 24 小时；盘口仍是 8 小时 / 24 小时。
+    ...(profile.id === 'market-state' ? { windowWords: ['15 分钟', '2 小时', '24 小时'] as const } : {}),
     snapshotNumbers: facts.flatMap(fact => numbersIn(fact.value)),
     now: () => Date.parse(input.now()),
     onAnswered: ({ questionId, ms, promptBytes, attempts, gapReason }) => (input.log ?? console.log)(JSON.stringify({
