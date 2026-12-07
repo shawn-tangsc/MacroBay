@@ -156,11 +156,33 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
         if (present.length === 1) order.push(present[0]!)
       }
       if (!order.includes(language)) order.push(language)
-      const picked = order.map((candidate) => record.rendered?.[candidate]).find((entry) => entry !== undefined)
-
-      const blocked = picked !== undefined && [
-        picked.title, picked.body, picked.reason
-      ].some((text) => looksUnsendable(text))
+      const pickedEntry = order
+        .map((candidate) => ({ candidate, entry: record.rendered?.[candidate] }))
+        .find((candidate) => candidate.entry !== undefined)
+      const picked = pickedEntry?.entry
+      // 被哪一格、哪条规矩拦下：诊断要能直接说出「因为哪句才没发」，否则只知被扣、不知扣了什么。
+      const blockedBy = picked === undefined
+        ? null
+        : ([picked.title, picked.body, picked.reason]
+            .map((text) => unsendableReason(text))
+            .find((reason) => reason !== null) ?? null)
+      const blocked = blockedBy !== null
+      // 走手机的那一条：把「发给读者的是哪一份」钉在一行里（含挑中哪一版、被谁拦）。
+      if (record.appliedLevels?.includes('channel') === true) {
+        const decided = picked === undefined || blocked
+        input.diagnostics?.({
+          code: 'push-payload',
+          at: input.now(),
+          recordId: record.id,
+          eventTypeId: record.eventTypeId,
+          language,
+          source: decided ? 'fallback' : 'rendered',
+          ...(pickedEntry === undefined ? {} : { pickedLanguage: pickedEntry.candidate }),
+          ...(blockedBy === null ? {} : { blockedBy }),
+          titlePreview: (decided ? fallbackTitle : picked.title).slice(0, 40),
+          bodyPreview: (decided ? '' : picked.body).slice(0, 40)
+        })
+      }
       if (picked === undefined || blocked) {
         if (!reportedUnresolved.has(record.id)) {
           reportedUnresolved.add(record.id)
@@ -377,14 +399,25 @@ export type NotificationDeliverySurface = ReturnType<typeof createNotificationDe
  * 这里不判断「该说哪句话」——那是源头的事；只判断这句话里有没有暴露我们的内部形状，
  * 或承诺一个当前表面做不到的动作。命中就整条按不可发处理（兜底句），**绝不替它改词**。
  */
-function looksUnsendable(text: string): boolean {
-  if (text.trim().length === 0) return true
+type UnsendableReason = 'empty' | 'placeholder' | 'bare-key' | 'action-directive'
+
+/**
+ * 命中的是**哪一条**规矩。判据与 `looksUnsendable` 是同一份实现——那个布尔版只是它的包装，
+ * 两处各写一遍话，第一次不一致就没人知道该信哪条（这正是 `copy-unresolved` 反复发生的原因之一：
+ * 日志只说「降级了」，说不清被哪条拦的）。
+ */
+function unsendableReason(text: string): UnsendableReason | null {
+  if (text.trim().length === 0) return 'empty'
   // 花括号占位符：`{taskName}` 这种没填完的骨架。
-  if (/\{\s*\w+\s*\}/u.test(text)) return true
+  if (/\{\s*\w+\s*\}/u.test(text)) return 'placeholder'
   // 裸键：`notification.event.…` / `ui.state.…` 这类 `a.b.c` 形态（点号分段、全小写）。
-  if (/\b[a-z][a-z0-9]*(?:[.-][a-z0-9]+){2,}\b/u.test(text) && !/\b[A-Z]/.test(text)) return true
+  if (/\b[a-z][a-z0-9]*(?:[.-][a-z0-9]+){2,}\b/u.test(text) && !/\b[A-Z]/.test(text)) return 'bare-key'
   // 指向本条通知的动作指令：判定只有一处（`findActionDirective`），这里不另立词表。
-  return findActionDirective(text) !== null
+  return findActionDirective(text) === null ? null : 'action-directive'
+}
+
+function looksUnsendable(text: string): boolean {
+  return unsendableReason(text) !== null
 }
 
 /**

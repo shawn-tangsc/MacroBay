@@ -19,6 +19,7 @@ import {
 import { createNotificationEventCatalog } from '../contracts/notificationEventCatalog'
 import { notificationCopy } from '../../i18n/notificationCopy'
 import { createNotificationCopyPort } from '../contracts/notificationCopyPort'
+import type { NotificationDiagnosticsEntry } from '../contracts/notificationDiagnostics'
 import { createDefaultNotificationStoreState } from '../store/notificationStore'
 import { createNotificationDelivery } from './notificationRuntimeDelivery'
 import { createNotificationRuntime } from './notificationRuntime'
@@ -50,7 +51,7 @@ const RENDERED: NotificationContentByLanguage = {
 }
 
 function harness(language: 'zh-CN' | 'en-US') {
-  const diagnostics: { code: string }[] = []
+  const diagnostics: NotificationDiagnosticsEntry[] = []
   const port = createNotificationCopyPort({ platform: notificationCopy })
   const resolveDetailed = vi.spyOn(port, 'resolveDetailed')
   const delivery = createNotificationDelivery({
@@ -440,4 +441,73 @@ describe('源头没拼完：拒收，不落库', () => {
     expect(JSON.stringify(outcome)).toContain('edition.locale')
     expect(records()).toHaveLength(0)
   })
+
+describe('推送体对账（push-payload）：发给读者的是哪一份', () => {
+  // 2026-12-07 现场：日历播报在手机上显示成「有一条新通知」，而库里 rendered 完整、用户第三次报。
+  // 这一行把「挑中哪一版、被哪条规矩拦下、最终发的是哪一份」钉在同一行里。
+  const CALENDAR = {
+    'zh-CN': {
+      title: '🐂 丑牛 · 日历播报',
+      body: '12/07 13:00 发布 · 还有 56 分钟\n零售销售(年率) · 新加坡 · 经济指标 · 官网 SingStat · https://www.singstat.gov.sg/',
+      reason: '你打开了日历事件的发布前播报。'
+    }
+  }
+
+  it('成品可用时记 rendered，且带上挑中的那一版', async () => {
+    const { delivery, diagnostics } = harness('zh-CN')
+    const content = await delivery.resolveContent(record({
+      rendered: RENDERED,
+      appliedLevels: ['center', 'desktop', 'channel'],
+      eventTypeId: 'market-intelligence.calendar.event-upcoming'
+    }))
+
+    expect(content.title).toBe('11/06 07:00 中文这一期已经生成。')
+    const line = diagnostics.find((entry) => entry.code === 'push-payload')
+    expect(line).toMatchObject({
+      source: 'rendered',
+      pickedLanguage: 'zh-CN',
+      titlePreview: '11/06 07:00 中文这一期已经生成。'
+    })
+    expect(line?.blockedBy).toBeUndefined()
+    // 降级那一行不该出现：这一条是好的。
+    expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(false)
+  })
+
+  it('含官网 URL 的日历正文（现场那条）不能被判成不可发', async () => {
+    // 这一条是 2026-12-07 的真实现场：正文带 https://www.singstat.gov.sg/。
+    const { delivery, diagnostics } = harness('zh-CN')
+    const content = await delivery.resolveContent(record({
+      rendered: CALENDAR as NotificationContentByLanguage,
+      appliedLevels: ['channel'],
+      eventTypeId: 'market-intelligence.calendar.event-upcoming'
+    }))
+
+    expect(content.title).toBe('🐂 丑牛 · 日历播报')
+    expect(content.body).toContain('singstat')
+    const line = diagnostics.find((entry) => entry.code === 'push-payload')
+    expect(line).toMatchObject({ source: 'rendered', pickedLanguage: 'zh-CN' })
+    expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(false)
+  })
+
+  it('真被拦下时说明是哪条规矩（裸键），且 source=fallback', async () => {
+    const { delivery, diagnostics } = harness('zh-CN')
+    const content = await delivery.resolveContent(record({
+      rendered: { 'zh-CN': { title: '标题', body: 'notification.event.calendar.upcoming', reason: '原因' } },
+      appliedLevels: ['channel'],
+      eventTypeId: 'market-intelligence.calendar.event-upcoming'
+    }))
+
+    expect(content.body).toBe('')
+    const line = diagnostics.find((entry) => entry.code === 'push-payload')
+    expect(line).toMatchObject({ source: 'fallback', blockedBy: 'bare-key' })
+    expect(line?.titlePreview).toBe('有一条新通知')
+    expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(true)
+  })
+
+  it('不走手机的记录不记这一行（否则真故障被淹）', async () => {
+    const { delivery, diagnostics } = harness('zh-CN')
+    await delivery.resolveContent(record({ rendered: RENDERED, appliedLevels: ['center'] }))
+    expect(diagnostics.some((entry) => entry.code === 'push-payload')).toBe(false)
+  })
+})
 })

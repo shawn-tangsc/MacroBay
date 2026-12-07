@@ -21,6 +21,16 @@ export type NotificationDiagnosticsEntry = {
      */
     | 'copy-unresolved'
     /**
+     * **推送体到底拿了哪一份文案**（2026-12-07）：自动推送在手机上显示成「有一条新通知」，
+     * 而库里 `rendered` 是完整的（用户第三次报同一症状）。`copy-unresolved` 只说「降级了」，
+     * 说不了「降级前挑到了哪一版、被哪条规矩拦下」——这行把两者补齐。
+     *
+     * 只在**这一条会走手机**（`appliedLevels` 含 `channel`）时记：中心/桌面读到同一份内容，
+     * 每条记录都记会把真故障淹掉。`titlePreview` / `bodyPreview` 各截 40 字，只为对账，
+     * 不是读者文案，也不含凭据与路径。
+     */
+    | 'push-payload'
+    /**
      * 动作标签解析不到，这条动作因此**不渲染**（v2.58）。带记录 id、动作 id 与键名，**不带句子**。
      *
      * 为什么必须记：标签是按钮的**名字**，名字没了按钮就凭空消失——读者只会以为「本来就没有」
@@ -95,6 +105,16 @@ export type NotificationDiagnosticsEntry = {
   waitedMs?: number
   /** `push-target-not-ready` 用：**按状态**的通道条数（`{ 'runtime-ready': 0, 'credential-missing': 1 }`）。 */
   states?: Readonly<Record<string, number>>
+  /** `push-payload` 用：这份推送体取自记录自己的成品（`rendered`）还是兜底句。 */
+  source?: 'rendered' | 'fallback'
+  /** `push-payload` 用：实际挑中的是哪一版；没挑中任何一版时不写。 */
+  pickedLanguage?: 'zh-CN' | 'en-US'
+  /** `push-payload` 用：成品被哪条规矩判成不可发（`undefined`＝没被拦）。 */
+  blockedBy?: 'empty' | 'placeholder' | 'bare-key' | 'action-directive'
+  /** `push-payload` 用：标题前 40 字（对账用，不是读者文案）。 */
+  titlePreview?: string
+  /** `push-payload` 用：正文前 40 字（同上）。 */
+  bodyPreview?: string
   /** 只有「提交被拒」这一支自带档位（同一出口要记 `error` 与 `info`，规则见 `rejectionTraceLevel`）；其它码由装配层定。 */
   level?: 'info' | 'warn' | 'error'
   at: string
