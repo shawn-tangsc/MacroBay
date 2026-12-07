@@ -371,8 +371,8 @@ const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'expectation',
-    zh: '现在处在什么阶段——出清、中继、拥挤、钝化，四选一，并说明凭上面哪几路判的；再说「看到哪条读数怎么变才算转折」，条件要指向具体读数（哪一条、往哪个方向、越过什么算变），不预测点位、不写「历史上通常」。',
-    en: 'Which stage is this — capitulation, continuation, crowding, or blunting? Pick one and say which legs decided it, then say what would count as a turn: name the reading, its direction and the boundary. No price targets and no “historically it usually”.'
+    zh: '现在处在什么阶段？第一句必须直接给判断本身——出清、中继、拥挤、钝化，四选一，再用一句说清凭上面哪几路判的；**不许只列条件不给判断**，列了一串「看到什么才算转折」却说不出现在是什么阶段，就是不合格。第二句起再说转折条件：看到哪条读数怎么变才算转折，条件要指向具体读数（哪一条、往哪个方向、越过什么算变），不预测点位、不写「历史上通常」。',
+    en: 'Which stage is this? The first sentence must give the call itself — capitulation, continuation, crowding, or blunting, pick one — with one clause on which legs decided it; **never list conditions without the call**; a run of “what would count as a turn” with no stage named does not pass. From the second sentence on, give the turn conditions: name the reading, its direction and the boundary, with no price targets and no “historically it usually”.'
   },
   {
     id: 'plan',
