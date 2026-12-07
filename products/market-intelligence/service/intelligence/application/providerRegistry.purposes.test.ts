@@ -52,6 +52,9 @@ describe('the derived panels match what the registry declared before purposes ex
     ['deribit-options', ['dashboard']],
     ['coindesk-rss', ['dashboard']],
     // 2026-12-08：Cointelegraph 免费 RSS 接进新闻（#111）；purposes 与 CoinDesk 同档。
+    // 2026-12-08：The Block、Decrypt、Cointelegraph 三个免费 RSS（#111），顺序与 provider 表一致。
+    ['theblock-rss', ['dashboard']],
+    ['decrypt-rss', ['dashboard']],
     ['cointelegraph-rss', ['dashboard']],
     ['ethereum-foundation-blog', []],
     ['cryptopanic', []],

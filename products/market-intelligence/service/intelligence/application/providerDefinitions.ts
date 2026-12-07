@@ -187,6 +187,20 @@ export const providerDefinitions: readonly ProviderDefinition[] = [
     sources: [src({ sourceId: 'coindesk-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.coindesk-rss', displayName: 'CoinDesk RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing', 'sentiment'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'coindesk-rss' })]
   }),
   provider({
+    providerId: 'theblock',
+    displayName: 'The Block',
+    category: 'crypto',
+    credential: 'none',
+    sources: [src({ sourceId: 'theblock-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.theblock-rss', displayName: 'The Block RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'theblock-rss' })]
+  }),
+  provider({
+    providerId: 'decrypt',
+    displayName: 'Decrypt',
+    category: 'crypto',
+    credential: 'none',
+    sources: [src({ sourceId: 'decrypt-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.decrypt-rss', displayName: 'Decrypt RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'decrypt-rss' })]
+  }),
+  provider({
     providerId: 'cointelegraph',
     displayName: 'Cointelegraph',
     category: 'crypto',

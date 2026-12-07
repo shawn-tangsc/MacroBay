@@ -129,6 +129,28 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     adapterConfig: { feedUrl: 'https://www.coindesk.com/arc/outboundfeeds/rss/' }
   }),
   source({
+    sourceId: 'theblock-rss',
+    displayName: 'The Block RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    // 2026-12-08 复测：HTTP 200 / 33.1 KB，RSS 2.0，19 条，pubDate + link 齐。
+    adapterConfig: { feedUrl: 'https://www.theblock.co/rss.xml' }
+  }),
+  source({
+    sourceId: 'decrypt-rss',
+    displayName: 'Decrypt RSS',
+    sourceGroup: 'mainstream-news',
+    adapterType: 'rss-poller',
+    category: 'mainstream-news',
+    defaultScopePolicy: 'watchlist-priority',
+    parserStrategy: 'rss-v1',
+    // 2026-12-08 复测：HTTP 200 / 41.3 KB，36 条，pubDate + link 齐。
+    adapterConfig: { feedUrl: 'https://decrypt.co/feed' }
+  }),
+  source({
     sourceId: 'cointelegraph-rss',
     displayName: 'Cointelegraph RSS',
     sourceGroup: 'mainstream-news',
