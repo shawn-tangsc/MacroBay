@@ -1,3 +1,4 @@
+import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { appendSourceUrl } from './analysisConclusionText'
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 
@@ -69,6 +70,28 @@ export type NewsInterpretationTextInput = Readonly<{
   /** 段 5：新闻原始链接；不是 http(s) 就不出这一段。 */
   sourceUrl?: string
 }>
+
+/**
+ * 结构化记录里的事件发生时间 → 段 1 第二行的那一句。
+ *
+ * - 有可换算的 `instant`：印格式化后的时刻，并把**原文表述**括在后面（读者能核对我们没编）；
+ * - 只有原文表述：照原文印；
+ * - 都没有：返回 `undefined`，由模板印固定句「新闻未写明事件发生时间」。
+ *
+ * **发布时间永远不进这里**——口径是「新闻里那件事什么时候发生」。
+ */
+export function newsEventTimeText(
+  eventTime: Readonly<{ text?: string; instant?: string }> | undefined,
+  context: Readonly<{ timeZone: string; language: 'zh-CN' | 'en-US' }>
+): string | undefined {
+  const text = eventTime?.text?.trim() ?? ''
+  const instant = eventTime?.instant?.trim() ?? ''
+  if (instant.length > 0 && Number.isFinite(Date.parse(instant))) {
+    const formatted = formatShellInstant(instant, { timeZone: context.timeZone, precision: 'minute' })
+    return text.length === 0 ? formatted : `${formatted}（${text}）`
+  }
+  return text.length === 0 ? undefined : text
+}
 
 /**
  * 按固定五段渲染成纯文本（卡片与推送共用）。

@@ -84,6 +84,7 @@ export function buildNewsAnalysisMessages(
     '引用规则：`what.evidenceRef` 必须填用户消息 `news.evidenceRef` 那个句柄（它证明你读的是这条新闻，不是市场综述）；`checks[].evidenceRef` 与 `outlook` 里的 `factRef` 只能填用户消息里的句柄原文（例如 e2、f3），不得改写、拼接或编造。服务端会把句柄还原成内部标识；填其它字符串会被整份拒绝。',
     '数字规则：正文里的每个百分数都必须能在用户消息的事实里找到出处；不要自己算、不要换档、不要四舍五入成快照没有的数；新闻里的金额不许直接当成市场影响，必须先经过一个市场变量（资金流、成交、持仓、费率）并写出那条变量。',
     '越线禁止：不许出现买卖动作、价位、仓位或收益承诺；方向只能取上面五个 key，不写目标价。',
+    '**事件发生时间**：第一段第二行说的是**新闻里那件事什么时候发生**，不是新闻发布时间（发布时间在原文链接里就有，写它等于废话）。正文写明了时点 → 给 `what.eventTime.text`（照原文写，如「据称在本周四」）；能按发布时间换算成确定时刻 → 再给 `what.eventTime.instant`（规范 UTC）。正文没写时间 → **不要给 `eventTime` 这个键**，不要用发布时间顶替——那是编事实。',
     '正文不许交代「输入长什么样」：「字段」「段落」「没有读数」「信息增量来自…」这类过程话一律不写；某一块确实没有内容时，写它对读者意味着什么。',
     '',
     ...newsQualityCriteria(language),
@@ -128,7 +129,9 @@ export function newsPromptSchemaExample(): Record<string, unknown> {
       actor: '<谁>',
       action: '<做了什么>',
       whyRelated: '<为什么与加密市场有关、偏向哪一边>',
-      stance: 'bullish 或 bearish 或 neutral'
+      stance: 'bullish 或 bearish 或 neutral',
+      // 事件发生时间（不是新闻发布时间）。正文没写就不要这个键。
+      eventTime: { text: '<正文里那句时间表述原文，例如「据称在本周四」>', instant: '<能确定时换算出的 UTC 时刻；不确定就删掉这个键>' }
     },
     reading: {
       checks: [

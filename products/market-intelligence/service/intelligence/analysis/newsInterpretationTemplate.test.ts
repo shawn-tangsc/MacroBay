@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import {
-  newsInterpretationReceivedLine, newsInterpretationSectionOrder, newsInterpretationSectionTitles,
-  newsInterpretationShapeRule, renderNewsInterpretationText
+  newsEventTimeText, newsInterpretationReceivedLine, newsInterpretationSectionOrder,
+  newsInterpretationSectionTitles, newsInterpretationShapeRule, renderNewsInterpretationText
 } from './newsInterpretationTemplate'
 
 /**
@@ -68,6 +68,18 @@ describe('五段标准文案', () => {
       expect(text).not.toContain('()')
       expect(text).not.toContain('https://')
     }
+  })
+
+  it('renders a converted instant with the original wording kept for checking', () => {
+    // 正文说「本周四」，按发布时间能换算 → 印时刻，并把原文括在后面；换算不了就只留原文。
+    const withInstant = newsEventTimeText(
+      { text: '本周四', instant: '2026-12-10T13:30:00.000Z' },
+      { timeZone: 'Asia/Shanghai', language: 'zh-CN' }
+    )!
+    expect(withInstant).toContain('12-10 21:30')
+    expect(withInstant).toContain('本周四')
+    expect(newsEventTimeText({ text: '据称在本周四' }, { timeZone: 'Asia/Shanghai', language: 'zh-CN' })).toBe('据称在本周四')
+    expect(newsEventTimeText(undefined, { timeZone: 'Asia/Shanghai', language: 'zh-CN' })).toBeUndefined()
   })
 
   it('states the five sections in the prompt rule from the same constant', () => {

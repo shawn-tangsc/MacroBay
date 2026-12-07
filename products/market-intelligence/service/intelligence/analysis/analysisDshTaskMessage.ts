@@ -194,6 +194,8 @@ function newsTaskMessages(input: Readonly<{
     '',
     '**引用方式**：`what.evidenceRef` 填 `news.evidenceRef` 那个句柄；`checks[].evidenceRef` 填事实的 `evidenceRef` 句柄；`outlook.watchFor[].ref` 与 `outlook.invalidation.factRef` 填事实的 `factRef` 句柄（例如 f1、e1）。**只填句柄，不写长 id**——长 id 服务端还原不了，整份会被判「引用对不上」。',
     '**不许写的东西**：不写「没有读数」「信息增量来自…」这类过程话；不写时段名（亚洲盘 / 欧洲盘）；数字只能引用证据里已有的，不许自己算。',
+    // 事件发生时间 ≠ 新闻发布时间（用户 2026-12-07）：正文没写就别给这个键，绝不用发布时间顶替。
+    '**事件发生时间**：段 1 第二行说的是**新闻里那件事什么时候发生**，不是新闻发布时间（发布时间在原文链接里就有）。正文写明时点就照原文给 `what.eventTime.text`，能确定换算再给 `eventTime.instant`；正文没写就**不给这个键**，不许拿发布时间顶替。',
     '',
     // 合格判据与产品侧提示词**同一份文本**（热点线之后也读它）：各写一份必然漂。
     ...newsQualityCriteria(task.language),

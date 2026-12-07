@@ -11,6 +11,18 @@ import type { AnalysisConclusionDirection } from './marketAnalysisContracts'
  * 但不进渲染层。落库映射由 `toSummaryParagraphs(record)` 一个函数完成。
  */
 export type NewsInterpretationStance = 'bullish' | 'bearish' | 'neutral'
+
+/**
+ * 事件发生时间（用户 2026-12-07）：段 1 第二行说的是「新闻里那件事什么时候发生」，
+ * **不是新闻发布时间**——发布时间在原文链接里就有。
+ *
+ * `text` 是从正文里读到的**原文表述**（如「据称在本周四」），必填；`instant` 是能确定换算时
+ * 才给的规范 UTC 时刻（可选）。换算不确定时只留原文——代码不猜。
+ */
+export type NewsInterpretationEventTime = Readonly<{
+  text: string
+  instant?: string
+}>
 export type NewsInterpretationCheckEffect = 'supports' | 'contradicts' | 'unrelated'
 export type NewsInterpretationVerdict = NewsInterpretationCheckEffect
 export type NewsInterpretationGapItem = 'amount' | 'symbol' | 'time' | 'market-data'
@@ -56,6 +68,8 @@ export type NewsInterpretationRecord = Readonly<{
     action: string
     whyRelated: string
     stance: NewsInterpretationStance
+    /** 正文里事件什么时候发生；正文没写就不给（界面印「新闻未写明事件发生时间」）。 */
+    eventTime?: NewsInterpretationEventTime
   }>
   reading: Readonly<{
     checks: readonly NewsInterpretationCheck[]

@@ -69,6 +69,20 @@ function baseOutput(): Record<string, unknown> {
   }
 }
 
+it('按事件发生时间的原文表述放行，空表述按形状拒收（2026-12-07）', () => {
+  // 正文写明时点：给原文表述（可选换算时刻）就通过——代码只校验「有表述」，不去替模型换算。
+  const withTime = validate(output => {
+    ;(output.what as Record<string, unknown>).eventTime = { text: '据称在本周四', instant: '2026-11-20T13:30:00.000Z' }
+  })
+  expect(withTime.ok).toBe(true)
+  // 给了键但表述为空：形状错，不许当成「没写」。
+  const emptyText = validate(output => {
+    ;(output.what as Record<string, unknown>).eventTime = { text: '   ' }
+  })
+  expect(emptyText.ok).toBe(false)
+  expect(emptyText.ok === false ? emptyText.rule : undefined).toBe('news-shape:what')
+})
+
 function validate(mutate: (output: Record<string, unknown>) => void = () => undefined) {
   const output = baseOutput()
   mutate(output)

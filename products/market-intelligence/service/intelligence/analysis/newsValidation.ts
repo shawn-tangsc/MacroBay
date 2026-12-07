@@ -76,7 +76,11 @@ export type NewsValidationResult =
 
 /** 模型面向的载荷：引用写短句柄（f## / e##），与市场提示词同一套。 */
 type NewsModelOutput = Readonly<{
-  what: Readonly<{ evidenceRef: string; actor: string; action: string; whyRelated: string; stance: string }>
+  what: Readonly<{
+    evidenceRef: string; actor: string; action: string; whyRelated: string; stance: string
+    /** 事件发生时间的原文表述（必填）+ 可选换算时刻；正文没写就不给这个键。 */
+    eventTime?: Readonly<{ text: string; instant?: string }>
+  }>
   reading: Readonly<{
     checks: readonly Readonly<{ evidenceRef: string; effect: string; statement: string }>[]
     contradiction: boolean
@@ -277,9 +281,18 @@ function failMissing(rule: NewsInterpretationRule, detail?: string): NewsValidat
 function readModelOutput(value: unknown): NewsModelOutput | string {
   if (!isRecord(value) || !hasExactKeys(value, ['what', 'reading', 'outlook', 'gaps'])) return 'top-level'
   const { what, reading, outlook, gaps } = value
-  if (!isRecord(what) || !hasExactKeys(what, ['evidenceRef', 'actor', 'action', 'whyRelated', 'stance']) ||
+  if (!isRecord(what) || !hasExactKeys(what, ['evidenceRef', 'actor', 'action', 'whyRelated', 'stance'], ['eventTime']) ||
     typeof what.evidenceRef !== 'string' || typeof what.actor !== 'string' || typeof what.action !== 'string' ||
     typeof what.whyRelated !== 'string' || typeof what.stance !== 'string') return 'what'
+  // 事件发生时间：有就给**原文表述**（必填、非空）；能确定才给 instant，且必须是规范 UTC。
+  // 代码只校验「有表述」，不替模型换算、也不拿发布时间顶上。
+  if (what.eventTime !== undefined) {
+    const eventTime = what.eventTime
+    if (!isRecord(eventTime) || !hasExactKeys(eventTime, ['text'], ['instant']) ||
+      typeof eventTime.text !== 'string' || eventTime.text.trim().length === 0) return 'what'
+    if (eventTime.instant !== undefined &&
+      (typeof eventTime.instant !== 'string' || !Number.isFinite(Date.parse(eventTime.instant)))) return 'what'
+  }
   if (!isRecord(reading) || !hasExactKeys(reading, ['checks', 'contradiction', 'verdict']) ||
     !Array.isArray(reading.checks) || typeof reading.contradiction !== 'boolean' || typeof reading.verdict !== 'string') return 'reading'
   for (const check of reading.checks) {
@@ -361,7 +374,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
   const present = Object.keys(value)
-  return present.length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value, key))
+  // 必填一个不少、可选可以缺席；多出来的键一律算形状错（模型自造字段）。
+  if (!keys.every(key => Object.prototype.hasOwnProperty.call(value, key))) return false
+  return present.every(key => keys.includes(key) || optional.includes(key))
 }
