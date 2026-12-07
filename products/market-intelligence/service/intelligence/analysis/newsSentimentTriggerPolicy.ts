@@ -7,20 +7,19 @@ import type { NewsSentimentRecord } from '../schema/newsSentiment'
  * 这条线在「自动触发收缩」时被整段删掉过，所以现在是**重新接上**，不是修一个坏掉的判断：
  * 没有开关可以打开，判据必须从零写清楚。四个条件全过才跑：
  *
- * 1. **模型判的**——规则兜底（`engine === 'rules'`）不算：兜底只负责「模型不可用时别空着」，
- *    它判出的强度没有可比性，用它触发等于让关键词决定要不要花一次模型调用。
- * 2. **只认高强度**——1–5 档里的第 4 档起（用户 2026-12-02 定：「AI 分析只分析高的」）。
+ * 1. **只认高强度**——1–5 档里的第 4 档起（用户 2026-12-02 定：「AI 分析只分析高的」）。
  *    5 档是可能改变趋势的冲击，4 档直接影响资金流或供需；3 档只影响整体风险偏好或一类资产，
  *    不再自动分析（卡片照显、读者可手动按条解读），1–2 档是噪声。
- * 3. **有归并键**——没有 `storyKey` 说明这条新闻挑不出实体，它既不能与别的条目归并，
+ * 2. **有归并键**——没有 `storyKey` 说明这条新闻挑不出实体，它既不能与别的条目归并，
  *    也就无法回答「同一件事只判一次」，跑出来的结论没人能对着第二条新闻复核。
- * 4. **时新**——发布 3 小时内（补跑窗口，用户 2026-12-02）。主路是判定落库即排，
+ * 3. **时新**——发布 3 小时内（补跑窗口，用户 2026-12-02）。主路是判定落库即排，
  *    这个窗口只管扫描捞漏与补跑；旧闻被重新评估后不该再触发一次分析。
  *
  * 另加一道**冷启动闸**：不早于自动分析启用的时刻。否则打开那一刻，窗口内积压的旧闻会被
  * 整批跑一遍——那是几十次模型调用，而且每一条在当时都已经过期了。
  *
- * 四道闸都是**数据判据**，不是句式：输入是记录里的字段，输出是一个原因码。
+ * 三道闸都是**数据判据**，不是句式：输入是记录里的字段，输出是一个原因码。规则引擎已退役
+ * （2026-12-07），读取侧只给模型判定，所以这里不再有「谁判的」这道闸。
  */
 
 export const newsSentimentTriggerPolicy = Object.freeze({
@@ -48,8 +47,6 @@ export const newsSentimentTriggerKey = `signal.${newsSentimentTriggerPolicy.modu
 
 /** 不过闸的原因。每一个都对应一条具体能改的事，不用一个泛码代替。 */
 export type NewsSentimentSkipReason =
-  /** 规则兜底判的：模型没跑成，强度不可比。 */
-  | 'sentiment-rules-engine'
   /** 强度不够：1–2 档是噪声。 */
   | 'sentiment-below-strength'
   /** 挑不出实体：没有归并键，同一件事无法只判一次。 */
@@ -85,7 +82,6 @@ export function decideNewsSentimentTrigger(input: Readonly<{
   enabledAt: string | undefined
 }>): NewsSentimentTriggerDecision {
   const { record, asOf, enabledAt } = input
-  if (record.engine !== 'model') return { decision: 'skipped', reasonCode: 'sentiment-rules-engine' }
   // 档位比较只走契约：`tierOf` 对非有限值给 low，所以这里不需要（也不许）另加 `strength == null`
   // 之类的分支——那正是「第二份边界」长出来的地方。
   if (!meetsTierThreshold(tierOf(record.strength), newsSentimentTriggerPolicy.minimumTier)) {

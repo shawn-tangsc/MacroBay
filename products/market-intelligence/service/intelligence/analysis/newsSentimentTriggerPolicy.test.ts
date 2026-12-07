@@ -42,10 +42,6 @@ describe('decideNewsSentimentTrigger', () => {
     expect(isSignalTriggerKey(newsSentimentTriggerKey)).toBe(true)
   })
 
-  it('does not run on the rules fallback: a keyword hit is not a judgement', () => {
-    expect(decide({ engine: 'rules' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-rules-engine' })
-  })
-
   it('treats 3 as the floor and 2 as noise', () => {
     expect(decide({ strength: 2 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
     expect(decide({ strength: 5, storyKey: 'story:2026-11-27:item-rss:guid:aa11' }).decision).toBe('queued')
@@ -82,10 +78,6 @@ describe('decideNewsSentimentTrigger', () => {
     expect(decide({ publishedAt: '2026-11-27 07:30' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-invalid-time' })
   })
 
-  it('checks the caller before the story: a rules-engine row is reported as such even when stale', () => {
-    // 顺序是口径的一部分：原因要说「模型没判」，而不是「旧了」——后者会让人去查采集。
-    expect(decide({ engine: 'rules', publishedAt: '2026-11-20T00:00:00.000Z' }).reasonCode).toBe('sentiment-rules-engine')
-  })
 })
 
 describe('newsSentimentEligible', () => {

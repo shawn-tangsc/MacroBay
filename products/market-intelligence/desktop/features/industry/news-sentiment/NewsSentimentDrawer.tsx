@@ -305,17 +305,10 @@ export function NewsSentimentDrawer(props: {
                 <div className="mi-news-drawer__badges">
                   <span className={`mi-news-sentiment__pill is-${active.polarity}`}>{labelText(text, active.polarity)}</span>
                   <NewsSentimentStrength strength={active.strength} text={text} />
-                  {/* 判据来源：模型判定写「模型」，规则判定写「规则判断」并在同一行接一句「不会推送手机」。
-                      只写「不推送」不准确——桌面提醒那条路不认 engine，规则判定仍可能弹桌面。 */}
-                  {/* 说明句进 title（正文说明句门禁只放行 ⓘ / aria / title）：屏幕上留「规则判断」这个状态词，
-                      「不会推送手机」那句是解释，悬停才出。用户 2026-11-10 定：正文只留字段名/当前值/控件/动作。 */}
-                  <span
-                    className="mi-news-engine"
-                    title={active.engine === 'rules' ? text.engine.rulesFallbackNote : undefined}>
+                  {/* 判据来源：评分只认模型（规则引擎 2026-12-07 退役），这里恒写「模型」。 */}
+                  <span className="mi-news-engine">
                     <span className="mi-news-engine__label">{text.engine.basis}</span>
-                    <span className="mi-news-engine__value">
-                      {active.engine === 'model' ? text.engine.model : text.engine.rulesBadge}
-                    </span>
+                    <span className="mi-news-engine__value">{text.engine.model}</span>
                   </span>
                   <span>{text.drawer.detail.confidence} {active.confidence}%</span>
                   {active.symbols.map((symbol) => <i key={symbol}>{symbol}</i>)}

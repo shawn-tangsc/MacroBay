@@ -40,7 +40,7 @@ const VIEW: NewsSentimentView = {
       itemId: 'item-b', title: 'Binance Will Delist XYZ Perpetual', sourceId: 'binance-announcements',
       sourceName: 'Binance Announcements', publishedAt: '2026-10-24T11:00:00.000Z',
       scoredAt: '2026-10-24T11:05:00.000Z', polarity: 'bearish', strength: 4, confidence: 75,
-      symbols: [], reasonCode: 'news.delisting.v1', evidenceQuote: 'Delist XYZ', engine: 'rules',
+      symbols: [], reasonCode: 'news.delisting.v1', evidenceQuote: 'Delist XYZ', engine: 'model',
       caveats: []
     }
   ],
@@ -549,13 +549,28 @@ describe('NewsSentimentFeature', () => {
       text.openItem.replace('{title}', 'SEC Approves Spot Ethereum ETF Options')
     )
     expect(drivers[1]?.getAttribute('aria-label')).toBe(
-      // 这条是规则判定的（`engine: 'rules'`）：可访问名要说全「规则判断，不会推送手机」，
-      // 因为角标放不下这半句，而整行 `aria-label` 覆盖行内文字。
-      text.openItemWithRules.replace('{title}', 'Binance Will Delist XYZ Perpetual')
+      text.openItem.replace('{title}', 'Binance Will Delist XYZ Perpetual')
     )
     for (const driver of drivers) {
       expect(driver.type).toBe('button')
     }
+  })
+
+  it('renders no rules chip even for a historical rules record', async () => {
+    // 规则引擎退役（2026-12-07）：就算喂一条 engine='rules' 的历史视图，界面也不再有「判据 规则」角标。
+    const view: NewsSentimentView = { ...VIEW, items: [{ ...VIEW.items[0]!, engine: 'rules' }] }
+    const container = await mount(
+      <NewsSentimentCard
+        failed={false}
+        loading={false}
+        onIncludeNeutralChange={() => undefined}
+        onRefresh={() => undefined}
+        onSelectItem={() => undefined}
+        onWidenWindow={() => undefined}
+        text={text}
+        view={view} />
+    )
+    expect(container.querySelector('.mi-news-sentiment__rules-chip')).toBeNull()
   })
 
   it('opens the drawer and lists every item', async () => {

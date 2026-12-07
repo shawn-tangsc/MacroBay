@@ -87,9 +87,7 @@ export function NewsSentimentDrawerList(props: Readonly<{
                 aria-current={row.itemId === props.activeId}
                 // 整行即动作（ui-spec「可点击行」）：原生 button 保留，antd `Button` 表达不了这种
                 // 多行富内容；可访问名说明点开哪一条，键盘与焦点环由原生 button + 全仓 `:focus-visible` 提供。
-                aria-label={(row.engine === 'rules'
-                  ? text.openItemWithRules
-                  : text.openItem).replace('{title}', title)}
+                aria-label={text.openItem.replace('{title}', title)}
                 className="mi-news-drawer__row-open"
                 onClick={() => { props.onOpenRow(row) }}
                 // 行菜单常开：菜单里只有 AI 解读一项，右键随时可开。
@@ -108,15 +106,6 @@ export function NewsSentimentDrawerList(props: Readonly<{
                   <span className={`mi-news-sentiment__pill is-${row.polarity}`}>
                     {sentimentIcon(row.polarity)}{labelText(text, row.polarity)}
                   </span>
-                  {/* 抽屉列表把角标放在行首元信息行、紧跟方向药丸（界面设计 2026-12-01 原型）：
-                      这一行的标题另起一行，角标跟着药丸读才连成一句。 */}
-                  {row.engine === 'rules'
-                    ? (
-                      <span aria-label={text.engine.rulesBadgeAria} className="mi-news-sentiment__rules-chip">
-                        {text.engine.rulesBadge}
-                      </span>
-                      )
-                    : null}
                   <small className="mi-news-drawer__source">{row.sourceName}</small>
                   <span className="mi-news-drawer__symbols">
                     {row.symbols.map((symbol: string) => <i key={symbol}>{symbol}</i>)}
