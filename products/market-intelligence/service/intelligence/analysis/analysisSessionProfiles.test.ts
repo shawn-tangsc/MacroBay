@@ -23,14 +23,14 @@ describe('档位配置', () => {
   })
 
   /** 子鼠：按市场状态线 2026-12-06 的规格——六问、前两问骨架、性质只读账本触发读数。 */
-  it('市场状态：六问、骨架是「这一拍」与「性质」、白名单逐条都能译成人话', () => {
+  it('市场状态：共振六问、骨架是「谁在一起动」与「结构」、白名单逐条都能译成人话', () => {
     expect(marketStateProfile.questions.map(q => q.id)).toEqual(['move', 'nature', 'sync', 'watch', 'plan', 'chip'])
     expect(marketStateProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['move', 'nature'])
     expect(marketStateProfile.narrative.sections).toEqual([
       { key: 'previous', from: ['move'] },
-      { key: 'judgement', from: ['nature'] },
-      // 六问各自独立（`watch` 不并成 `sync` 的一部分）；四段只有四个段位，详情里这两问同段。
-      { key: 'expectation', from: ['sync', 'watch'] },
+      // 共振版：结构与来路合成一段；六问本身仍各自独立。
+      { key: 'judgement', from: ['nature', 'sync'] },
+      { key: 'expectation', from: ['watch'] },
       { key: 'plan', from: ['plan'] }
     ])
     expect(marketStateProfile.planQuestionId).toBe('plan')
@@ -44,10 +44,21 @@ describe('档位配置', () => {
     expect(marketStateProfile.questions.find(q => q.id === 'move')?.metrics).toEqual([
       'price-return-15m', 'price-return-2h', 'dollar-index-return-15m', 'dollar-index-return-1h', 'gold-price-usd-oz'
     ])
+    // 共振版：结构看 2 小时 / 8 小时（15 分钟容易只是噪声），不再带利率（那归辰龙）。
     expect(marketStateProfile.questions.find(q => q.id === 'nature')?.metrics).toEqual([
-      'price-return-15m', 'price-return-2h', 'price-return-8h', 'relative-return-2h',
-      'dollar-index-return-1h', 'dollar-index-return-4h', 'us-10y-yield-change-1d'
+      'price-return-2h', 'price-return-8h', 'dollar-index-return-1h', 'dollar-index-return-4h', 'relative-return-2h'
     ])
+    // 越界的读数不许进来：持仓线与日历线的指标一个都不在这档。
+    const allMetrics = marketStateProfile.questions.flatMap(question => question.metrics)
+    for (const outOfScope of ['funding-rate-percent', 'open-interest-change-24h-pct', 'scheduled-at', 'event-name', 'importance']) {
+      expect(allMetrics).not.toContain(outOfScope)
+    }
+    // 题面与正文只用读者说法（用户 2026-12-07）：内部词一个都不许出现在问句里。
+    for (const question of marketStateProfile.questions) {
+      for (const internal of ['这一拍', '本拍', '切片', '快照', '触发']) {
+        expect(question.zh, `${question.id} 含内部词 ${internal}`).not.toContain(internal)
+      }
+    }
   })
 
   /**

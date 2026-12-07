@@ -32,10 +32,10 @@ const marketFacts: readonly SessionDialogueExecutionInput['facts'][number][] = [
 
 /** 问题文本的稳定片段 → 问题 id（不问模型要 id，按读者看到的那句认）。 */
 const cueOf = (asked: string): string =>
-  asked.includes('这一拍谁在动') ? 'move'
-    : asked.includes('这是什么样的动') ? 'nature'
-      : asked.includes('跨资产是否同步') ? 'sync'
-        : asked.includes('接下来这一拍盯什么') ? 'watch'
+  asked.includes('哪些资产在一起动') ? 'move'
+    : asked.includes('这种一起动有多强') ? 'nature'
+      : asked.includes('这种同向是怎么来的') ? 'sync'
+        : asked.includes('这种共振接下来靠什么判断') ? 'watch'
           : asked.includes('该怎么做') ? 'plan' : 'chip'
 
 const answersById: Readonly<Record<string, string>> = {
@@ -92,10 +92,10 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
-    // 四段由配置合成：move → previous、nature → judgement、sync+watch → expectation、plan → plan。
+    // 共振版的四段：move → previous、nature+sync → judgement、watch → expectation、plan → plan。
     expect(String(record.value.sessionNarrative.previous)).toContain('BTC 与 ETH 在动')
     expect(String(record.value.sessionNarrative.judgement)).toContain('读到了但不像任何剧本')
-    expect(String(record.value.sessionNarrative.expectation)).toContain('美元与风险资产背离')
+    expect(String(record.value.sessionNarrative.judgement)).toContain('美元与风险资产背离')
     expect(String(record.value.sessionNarrative.expectation)).toContain('下一拍看 24 小时窗口')
     expect(record.direction).toBe('bullish')
     expect(result.sessionPlan.suggested).toContain('分批轻仓')
@@ -126,7 +126,9 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
-    // 缺段照发：同步那一问写成缺口句，观察点那一段仍在。
+    // 缺段照发：同步那一问写成缺口句（它并进「结构与来路」那段），观察点那一段仍在。
+    expect(String(record.value.sessionNarrative.judgement)).toContain('读到了但不像任何剧本')
+    expect(String(record.value.sessionNarrative.judgement)).toContain('这次没拿到')
     expect(String(record.value.sessionNarrative.expectation)).toContain('下一拍看 24 小时窗口')
     expect(String(record.value.sessionNarrative.previous)).toContain('BTC 与 ETH 在动')
     expect(record.direction).toBe('bullish')
@@ -139,7 +141,8 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
-    expect(String(record.value.sessionNarrative.judgement)).toBe('读到了，但不像任何已知剧本。')
+    // 「结构与来路」这一段由 nature+sync 合成：结论要在这段里出现，且不是缺口句。
+    expect(String(record.value.sessionNarrative.judgement)).toContain('读到了，但不像任何已知剧本。')
     expect(String(record.value.sessionNarrative.judgement)).not.toContain('这次没拿到')
   })
 })

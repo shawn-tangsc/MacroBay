@@ -113,75 +113,75 @@ const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Obje
 })
 
 /**
- * 子鼠那套（**市场状态线 2026-12-06 的规格**，六问）：这一拍谁在动、动的性质、跨资产是否同步、
- * 接下来盯什么、怎么做、方向与置信度。
+ * 子鼠那套（**共振版**，市场状态线 2026-12-07 的规格）：主视角是「谁跟谁一起动」，
+ * 不是「某条腿在动」——用户原话「子鼠应该站在市场共振的角度来分析问题，观察背离，给当前交易建议」。
  *
- * 三条口径来自规格与 Chief 的裁定，写在这里免得下一个人改回去：
- * 1. **「读到了但不像任何剧本」是有效结论**，按正常回答写，不按缺口——它回答的是「这一拍不像任何
- *    已知组合」，那是判断，不是没拿到。
- * 2. **六问各自独立**：`watch`（观察点）不与 `sync`（跨资产同步）合成一问，观察点要可判定，合并
- *    会被稀释。详情四段里这两问占同一段（段位只有四个），标签就是「跨资产与观察点」；问题本身
- *    仍各问各的、各切各的读数、各自判失败。
- * 3. **「哪条规则命中、阈值多少」不在这一档**：账本触发读数今天没覆盖市场状态
- *   （`triggerBriefRequired` 只认日历那条线），所以 Q2 里这一项一律写缺口，**不许从读数倒推**。
- *   覆盖到 market-state 之后再开，届时把键名登记进 `analysisTriggerBrief`。
+ * 三条口径写在这里，免得下一个人改回「某条腿」：
+ * 1. **六问各自独立，只有叙述段合并**：`nature` + `sync` 合成「共振的结构与来路」一段（结构与
+ *    来路要连着读才成立）；问本身仍各问各的、各切各的读数、各自判失败。
+ * 2. **骨架是 `move` / `nature`**：拿不到就整条不发布；其余四问只缺自己那一段。
+ * 3. **题面与正文只用读者说法**：不出现「这一拍 / 本拍 / 切片 / 快照 / 触发」，
+ *    说「现在」「这一段」「这几条读数」。
  */
 const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'move',
-    zh: '这一拍谁在动、动了多少？用 15 分钟与 2 小时的收益说清是哪条腿（纳指 / BTC / ETH / 美元 / 黄金）。黄金只有价格、没有收益读数时，说明这次只能给水平。',
-    en: 'What is moving this tick, and by how much? Use the 15-minute and 2-hour returns to say which leg it is (index / BTC / ETH / dollar / gold). If gold has only a price and no return, say this run can only give a level.'
+    zh: '现在哪些资产在一起动？BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离，各自朝哪个方向、动了多少。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它。',
+    en: 'Which assets are moving together right now? For BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging, and how far each moved. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
   },
   {
     id: 'nature',
-    zh: '这是什么样的动——急动、区间突破，还是读数翻面？用这次给到的读数之间的关系说性质，并点名依据的那条。三种都要能说：读到了但不像任何剧本也是一句有效结论，按正常回答写，不按缺口。哪条规则被触发、阈值多少不在你这里，写缺口，不许从读数倒推。',
-    en: 'What kind of move is this — a spike, a range break, or a reading flip? Judge it from the relations among the readings attached here and name the one you relied on. All three must be sayable; a reading that matches no known combination is a valid conclusion, not a gap. Which rule fired and at what threshold is not available here: write it as a gap, never infer it from the readings.'
+    zh: '这种一起动有多强、是什么结构？是全线同向（强共振）、还是只有 BTC 与 ETH 两条腿同向（币内共振）、还是各走各的（分化）。依据是这几条读数的对比：哪几条同号、哪几条反号、幅度差多少。',
+    en: 'How strong is this co-movement, and what shape does it have — all legs the same way, only BTC and ETH together, or each on its own? Base it on which readings share a sign, which do not, and how far apart the sizes are.'
   },
   {
     id: 'sync',
-    zh: '跨资产是否同步？美元、纳指、BTC、黄金是同向还是背离——先给一句结论，再逐腿给窗口读数。',
-    en: 'Is the move cross-asset? Do the dollar, the index, BTC and gold agree or diverge? Give one sentence first, then the window readings leg by leg.'
+    zh: '这种同向是怎么来的？走避险那条（美元走强、黄金也走强、风险资产走弱），还是走折现率那条（美元走强、黄金走弱），还是普涨（美元走弱）。有事件在推就点名是哪一场；没有就写缺口，不要猜。',
+    en: 'Where does this co-movement come from: the safe-haven route (dollar and gold both up, risk assets down), the discount-rate route (dollar up, gold down), or a broad rally (dollar down)? Name the event if one is driving it; if none is known, say it is missing.'
   },
   {
     id: 'watch',
-    zh: '接下来这一拍盯什么？只写下一拍要看的读数，以及「看到什么就改判断」的分界；不预测点位，不编百分比。',
-    en: 'What should be watched next tick? Only the readings to watch and the boundary at which the judgement changes; no price targets, no invented percentages.'
+    zh: '这种共振接下来靠什么判断是延续还是瓦解？给两三条可判定的观察点，每条写清「看到什么算它变了」（例如美元 1 小时收益由正转负、BTC 对 ETH 的相对收益回到零附近）。只用上面引用过的读数；不预测价位、不编百分比。',
+    en: 'What would tell you this co-movement continues or breaks down? Give two or three checkable points, each saying what would count as a change; use only the readings already cited, no price targets or invented percentages.'
   },
   {
     id: 'plan',
-    zh: '该怎么做？先一句话说清这一拍的局面，然后另起两行固定写「建议：…」「避免：…」；这两行只写动作，不写数字、百分比或价位。',
-    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers, percentages or price levels.'
+    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
+    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes.'
   },
   {
     id: 'chip',
-    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。',
-    en: 'One line only: direction and confidence. Nothing else.'
+    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。判不出方向写「暂不判断」，不要写成「震荡」。置信度拿不准就写「低」，并用一句话说明为什么低。',
+    en: 'One line only: direction and confidence. If the direction cannot be judged, write 暂不判断, not 震荡; if the confidence is unsure, write low and say why in one sentence.'
   }
 ])
 
 /**
- * 每问的 metric 白名单（市场状态线规格 §一）。逐条核过：这些名字在 `analysisModelVocabulary` 里
- * 都有可读名，写错一个就会切出 0 条、变成一句缺口——所以白名单不是随手写的。
+ * 每问的 metric 白名单（共振版）。逐条核过：这些名字在 `analysisModelVocabulary` 里都有可读名，
+ * 写错一个就会切出 0 条、变成一句缺口——所以白名单不是随手写的。
+ *
+ * 越界的读数一律不进来：持仓（`funding-rate-percent`、`open-interest-change-24h-pct`）属永续持仓线，
+ * 日历（`scheduled-at` 等）属日历线；带了它们，模型就会拿别人的数写自己的观察点。
  */
 const MARKET_STATE_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  // Q1 谁在动：两条窗口（15 分钟 / 2 小时）+ 黄金水平（黄金没有收益事实时只能给水平）。
+  // 谁在一起动：15 分钟与 2 小时两条窗口（共振看的是同一段时间），加美元两条与黄金水平。
   move: ['price-return-15m', 'price-return-2h', 'dollar-index-return-15m', 'dollar-index-return-1h', 'gold-price-usd-oz'],
-  // Q2 性质：靠读数之间的关系判（收益、相对强弱、利率变化），不靠账本。
-  nature: ['price-return-15m', 'price-return-2h', 'price-return-8h', 'relative-return-2h', 'dollar-index-return-1h', 'dollar-index-return-4h', 'us-10y-yield-change-1d'],
-  // Q3 同步：四条腿两个窗口，才写得出「同向还是背离」。
-  sync: ['price-return-15m', 'price-return-2h', 'price-return-24h', 'dollar-index-return-15m', 'dollar-index-return-1h', 'dollar-index-return-24h', 'gold-price-usd-oz', 'relative-return-2h'],
-  // Q4 观察点：只带下一拍要看的窗口，不带「性质」那几条（免得写成第二次判性质）。
-  watch: ['price-return-24h', 'dollar-index-return-24h', 'relative-return-2h', 'gold-price-usd-oz'],
+  // 结构：2 小时与 8 小时更稳（15 分钟容易只是噪声），加相对强弱与美元两条。
+  nature: ['price-return-2h', 'price-return-8h', 'dollar-index-return-1h', 'dollar-index-return-4h', 'relative-return-2h'],
+  // 来路：24 小时 + 美元水平与 24 小时 + 黄金价格 + 相对强弱（避险与折现率靠黄金那条腿分）。
+  sync: ['price-return-24h', 'dollar-index-level', 'dollar-index-return-24h', 'gold-price-usd-oz', 'relative-return-2h'],
+  // 观察点：只带「延续 / 瓦解」要看的窗口。
+  watch: ['price-return-24h', 'price-return-3d', 'dollar-index-return-24h', 'relative-return-2h', 'gold-price-usd-oz'],
   plan: [],
   chip: []
 })
 
 /** 子鼠每问要的是哪一族读数：切出 0 条时写成具名缺口，不画空段落。 */
 const MARKET_STATE_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
-  move: { zh: '这一拍的收益读数（15 分钟 / 2 小时）', en: 'the tick return readings (15m / 2h)' },
-  nature: { zh: '判断动性质要的读数（收益、相对强弱、利率变化）', en: 'the readings that decide the kind of move (returns, relative strength, rate change)' },
-  sync: { zh: '跨资产的窗口读数（美元、纳指、BTC、黄金）', en: 'the cross-asset window readings (dollar, index, BTC, gold)' },
-  watch: { zh: '下一拍要看的窗口读数', en: 'the window readings to watch next tick' }
+  move: { zh: '各条腿这一段的方向与幅度读数（15 分钟 / 2 小时）', en: 'the direction and size readings for every leg (15m / 2h)' },
+  nature: { zh: '判断共振结构要的读数（2 小时 / 8 小时收益、相对强弱、美元）', en: 'the readings that decide the shape (2h / 8h returns, relative strength, dollar)' },
+  sync: { zh: '判断来路要的读数（24 小时收益、美元水平、黄金价格）', en: 'the readings that decide the source (24h returns, dollar level, gold price)' },
+  watch: { zh: '判断延续或瓦解要看的窗口读数', en: 'the window readings that decide continuation' }
 })
 
 function specsOf(
@@ -248,16 +248,17 @@ export const marketStateProfile: SessionProfile = Object.freeze({
     labels: 'market-state' as const,
     sections: [
       { key: 'previous' as const, from: ['move'] as const },
-      { key: 'judgement' as const, from: ['nature'] as const },
-      { key: 'expectation' as const, from: ['sync', 'watch'] as const },
+      // 结构与来路合成一段：六问本身不合并，只有叙述段合并（结构与来路连起来读才成立）。
+      { key: 'judgement' as const, from: ['nature', 'sync'] as const },
+      { key: 'expectation' as const, from: ['watch'] as const },
       { key: 'plan' as const, from: ['plan'] as const }
     ] as const
   },
   planQuestionId: 'plan',
   chipQuestionId: 'chip'
   // 账本触发读数今天不覆盖市场状态（`triggerBriefRequired` 只认日历那条线），所以 `triggerBrief`
-  // 保持不开：Q2 里「哪条规则命中、阈值多少」写缺口，不许从读数倒推。覆盖到 market-state
-  // 之后再开，届时把键名登记进 `analysisTriggerBrief`。
+  // 保持不开：判据类的那一问里「哪条规则命中、阈值多少」写缺口，不许从读数倒推。
+  // 覆盖到 market-state 之后再开，届时把键名登记进 `analysisTriggerBrief`。
 })
 
 /**
