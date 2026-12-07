@@ -72,7 +72,7 @@ function questionIdOf(message: string): string | undefined {
 
 function harness(
   invokeText: SessionDialogueExecutionInput['invokeText'],
-  extras: Partial<Pick<SessionDialogueExecutionInput, 'triggerEvidence' | 'triggerBriefRequired'>> = {}
+  extras: Partial<Pick<SessionDialogueExecutionInput, 'triggerEvidence' | 'triggerBriefRequired' | 'facts'>> = {}
 ) {
   return runSessionOpenDialogueForRun({
     runId: 'mi-ar-fear-greed',
@@ -176,6 +176,25 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
     expect(asked.previous).not.toContain('触发阈值')
     // 别的问不塞这一段：塞了模型会把触发值说成自己读到的最新价。
     expect(asked.judgement).not.toContain('## 触发证据')
+  })
+
+  it('names the missing window in the question that asked for it (no silent 24-hour-only answer)', async () => {
+    // 2026-12-07 真机：快照里 price-return-3d 一条都没有，价格那问只剩 24 小时，正文只能写「接不上」。
+    // 判据：缺哪一档就在那一问的提示里点名（读者可读名），不是静默。
+    const asked: Record<string, string> = {}
+    // 真机形状：24 小时有、3 天这一条快照里没有。
+    const without3d = FACTS.filter(fact => fact.metric !== 'price-return-3d')
+    await harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+      const content = messages.map((message) => message.content).join('\n')
+      const id = questionIdOf(content) ?? 'unknown'
+      asked[id] = content
+      return { ok: true as const, text: ANSWERS[id] ?? '' }
+    }), { facts: without3d as never })
+
+    expect(asked.divergence).toContain('## 这一问**没给到**的读数')
+    expect(asked.divergence).toContain('3 天价格收益')
+    // 没问这一档的问不许挂这条（挂了模型会去解释一个它没被要求的缺口）。
+    expect(asked.judgement).not.toContain('3 天价格收益')
   })
 
   it('injects nothing at all when a manual run has no trigger reading', async () => {
