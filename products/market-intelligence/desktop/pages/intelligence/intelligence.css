@@ -59,15 +59,8 @@
 .mi-analysis-timeline-entry strong { font-size: 12px; font-weight: 650; }
 .mi-analysis-timeline-entry small { color: var(--mi-terminal-muted); font-size: 10px; }
 
-/*
- * 基础外观：全页那一屏的底色与内边距（抽屉/agent 工作区各有自己的 padding 覆盖）。
- *
- * 原来这里是 `min-height: 100%`——内层强行撑满，和外层滚动容器打架，是「两层都在滚、背景
- * 跟着内容走」的另一半原因（用户 2026-12-07 16:4x 在 DevTools 里指着这条说「不要加 min-height」）。
- * 撑满改由 flex 表达：父级是 flex 列，`flex: 1 1 auto` 就能填满，哨兵不再用百分比高度。
- */
 .mi-analysis-timeline {
-  flex: 1 1 auto;
+  min-height: 100%;
   padding: 26px 32px;
   background: var(--bg);
   color: var(--text);
