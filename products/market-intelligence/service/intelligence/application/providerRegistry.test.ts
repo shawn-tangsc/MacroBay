@@ -232,6 +232,9 @@ describe('source projections', () => {
       'okx-api-announcements',
       'coingecko-market',
       'coindesk-rss',
+      'thedefiant-rss',
+      'cryptobriefing-rss',
+      'panews-rss',
       'theblock-rss',
       'decrypt-rss',
       'cointelegraph-rss',
@@ -269,7 +272,7 @@ describe('source projections', () => {
       expect(allSources().find((source) => source.sourceId === sourceId)?.requiresProxy, sourceId).toBeUndefined()
     }
     expect(providerRegistry.filter((provider) => provider.sources.some((source) => source.requiresProxy)).map((provider) => provider.providerId))
-      .toEqual(['policy-path', 'binance', 'okx', 'coingecko', 'deribit', 'coindesk', 'theblock', 'decrypt', 'cointelegraph', 'ethereum-foundation', '0xrouter', 'coinbase', 'kraken', 'solana'])
+      .toEqual(['policy-path', 'binance', 'okx', 'coingecko', 'deribit', 'coindesk', 'thedefiant', 'cryptobriefing', 'panews', 'theblock', 'decrypt', 'cointelegraph', 'ethereum-foundation', '0xrouter', 'coinbase', 'kraken', 'solana'])
   })
 
   it('names the provider credential source even in a panel that does not list it', () => {
