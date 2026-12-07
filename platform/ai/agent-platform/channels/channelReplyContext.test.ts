@@ -35,9 +35,23 @@ describe('channel reply context', () => {
   })
 
   it('says “cannot find the source” when unresolved, and still answers normally', () => {
-    const zh = buildUnresolvedReplyContext('zh-CN')
+    const zh = buildUnresolvedReplyContext({ language: 'zh-CN', channelId: 'channel-a' })
     expect(zh).toContain('查不到')
     expect(zh).toContain('仍按正常提问回答')
-    expect(buildUnresolvedReplyContext('en-US')).toContain('Answer the question normally')
+    expect(buildUnresolvedReplyContext({ language: 'en-US', channelId: 'channel-a' })).toContain('Answer the question normally')
+  })
+
+  it('hands over the quoted original even when the source role is unknown', () => {
+    // 用户 2026-12-07 真机：回复「丑牛 · 日历播报」问「告诉我 url」，模型手里一个 url 都没有。
+    // 不知道是谁发的 ≠ 不知道他在回什么。
+    const block = buildUnresolvedReplyContext({
+      language: 'zh-CN', channelId: 'channel-a',
+      quotedText: '12/07 17:30 发布 · Sentix投资者信心指数 · Eurostat · https://ec.europa.eu/eurostat/web/main/data/database'
+    })
+    expect(block).toContain('查不到')
+    expect(block).toContain('https://ec.europa.eu/eurostat/web/main/data/database')
+    // 原文仍在外部内容边界里，不裸塞。
+    expect(block).toContain('EXTERNAL_UNTRUSTED_CONTENT')
+    expect(block.indexOf('SECURITY NOTICE')).toBeLessThan(block.indexOf('Sentix'))
   })
 })

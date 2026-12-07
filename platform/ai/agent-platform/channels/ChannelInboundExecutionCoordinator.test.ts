@@ -426,7 +426,8 @@ describe('ChannelInboundExecutionCoordinator · 回复某条推送', () => {
     const { coordinator, runtime, onReplyTarget } = setup('{"text":"普通一句","providerUserKey":"u","providerMessageKey":null,"attachments":[]}')
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     expect((runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text).toBe('普通一句')
-    expect(onReplyTarget).not.toHaveBeenCalled()
+    // 每次入站都记一条诊断：不是回复也要说一声，否则「为什么没解析」查不出。
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'no-reply-to' })
   })
 })
 

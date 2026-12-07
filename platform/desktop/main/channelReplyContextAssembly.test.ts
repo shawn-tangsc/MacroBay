@@ -57,6 +57,24 @@ describe('channel reply context assembly', () => {
     expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'resolved', replyToProviderMessageId: '450' })
   })
 
+  it('hands the quoted text to the model even when the role cannot be found', async () => {
+    const replyContext = createChannelReplyContext({
+      findSource: async () => null,
+      agentNameOf: async () => undefined,
+      getLanguage: async () => 'zh-CN'
+    })
+    const { coordinator, runtime } = coordinatorWith(replyContext, payloadWithReply)
+    // 入站带来的被引用原文（Telegram 随 reply_to_message 给）。
+    const inboundPayload = '{"text":"告诉我 url","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"450","replyToProviderText":"Eurostat · https://ec.europa.eu/eurostat"}'
+    const withQuote = coordinatorWith(replyContext, inboundPayload)
+    await expect(withQuote.coordinator.execute(claim)).resolves.toBe('completed')
+    const text = (withQuote.runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text
+    expect(text).toContain('查不到')
+    expect(text).toContain('https://ec.europa.eu/eurostat')
+    expect(text).toContain('EXTERNAL_UNTRUSTED_CONTENT')
+    void runtime
+  })
+
   it('says “cannot find the source” but still answers', async () => {
     const replyContext = createChannelReplyContext({
       findSource: async () => null,

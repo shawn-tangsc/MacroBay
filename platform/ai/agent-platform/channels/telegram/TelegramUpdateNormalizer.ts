@@ -22,6 +22,8 @@ export function normalizeTelegramUpdate(update: TelegramUpdate, botUsername?: st
   const replyToProviderMessageId = typeof replyTo === 'number' && Number.isSafeInteger(replyTo) && replyTo > 0
     ? String(replyTo)
     : undefined
+  // 被引用那条的原文：**不知道来源角色也该知道他在回什么**（用户 2026-12-07 真机）。
+  const replyToText = (message.reply_to_message?.text ?? message.reply_to_message?.caption)?.slice(0, 64 * 1024)
   const userLabel = (message.from?.first_name ?? message.from?.username ?? '').trim().slice(0, 128)
   return {
     eventKey: `telegram:update:${update.update_id}`,
@@ -33,6 +35,7 @@ export function normalizeTelegramUpdate(update: TelegramUpdate, botUsername?: st
     mentionedBot,
     ...(text ? { text } : {}),
     ...(replyToProviderMessageId === undefined ? {} : { replyToProviderMessageId }),
+    ...(replyToText === undefined || replyToText.trim().length === 0 ? {} : { replyToProviderText: replyToText }),
     ...(attachments.length ? { attachments } : {})
   }
 }

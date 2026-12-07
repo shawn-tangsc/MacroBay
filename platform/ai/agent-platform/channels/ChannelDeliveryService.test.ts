@@ -29,6 +29,16 @@ describe('ChannelDeliveryService', () => {
     expect(database.connection.prepare('select count(*) as count from channel_delivery_attempts').get()).toEqual({ count: 1 })
   })
 
+  it('returns the upstream message id, not just our attempt id', async () => {
+    // 推送行要靠它把「我们发出去的那条」与来源角色对上；只记尝试 id 的话永远查不准。
+    const { service, transport } = harness()
+    transport.send.mockResolvedValueOnce({ kind: 'delivered', providerMessageId: '450' } as never)
+    const [result] = await service.deliverToEnabledTargets({
+      channelId: 'channel-a', agentId: 'agent-a', source: 'task-result', sourceId: 'run-provider-id', text: 'hi'
+    })
+    expect(result).toMatchObject({ status: 'delivered', providerMessageId: '450' })
+  })
+
   it('rejects discovery and legacy data by requiring an enabled target', async () => {
     const { service, database, transport } = harness(false)
     const result = await service.deliverToEnabledTargets({

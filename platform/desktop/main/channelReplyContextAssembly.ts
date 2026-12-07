@@ -15,6 +15,8 @@ import {
 export type ChannelReplyContextBuilder = (input: {
   channelId: string
   replyToProviderMessageId: string
+  /** 被引用那条的原文（入站带过来）；来源查不到时用它。 */
+  replyToProviderText?: string
 }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string }>
 
 export function createChannelReplyContext(input: {
@@ -26,12 +28,15 @@ export function createChannelReplyContext(input: {
   agentNameOf: (agentId: string) => Promise<string | undefined>
   getLanguage: () => Promise<ReplyContextLanguage>
 }): ChannelReplyContextBuilder {
-  return async ({ channelId, replyToProviderMessageId }) => {
+  return async ({ channelId, replyToProviderMessageId, replyToProviderText }) => {
     const language = await input.getLanguage()
     const hit = await input.findSource({ channelId, providerMessageId: replyToProviderMessageId, language })
     if (hit === null) {
-      // 查不到也要给一句：读者仍会得到回答，只是上下文里说明「来源查不到」。
-      return { kind: 'unresolved', text: buildUnresolvedReplyContext(language) }
+      // 查不到来源不等于不知道他在回什么：Telegram 给的引用原文照样交给模型。
+      return {
+        kind: 'unresolved',
+        text: buildUnresolvedReplyContext({ language, channelId, ...(replyToProviderText === undefined ? {} : { quotedText: replyToProviderText }) })
+      }
     }
     const name = await input.agentNameOf(hit.agentId)
     return {

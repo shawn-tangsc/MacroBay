@@ -123,11 +123,14 @@ export class ChannelInboundExecutionCoordinator {
     replyContext?: (input: {
       channelId: string
       replyToProviderMessageId: string
+      replyToProviderText?: string
     }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string }> | { kind: 'resolved' | 'unresolved'; text: string }
     /** 回复关联的审计：解析到 / 解析不到各一条，不许静默。 */
     onReplyTarget?: (event:
       | { kind: 'resolved'; replyToProviderMessageId: string }
-      | { kind: 'unresolved'; replyToProviderMessageId: string }) => void
+      | { kind: 'unresolved'; replyToProviderMessageId: string }
+      /** 每次入站都会回调一条：没有 replyTo 也要说一声，否则「为什么没解析」永远查不出。 */
+      | { kind: 'no-reply-to' }) => void
     runs?: ChannelDispatchRunRepository
     /** 失败原因码闭集之一；界面据此说人话。`dispatch-failed-unknown` 是**兜底**，不是解释。 */
     failureText?: (kind: 'run-failed' | 'run-interrupted', reason?: DispatchFailureReason) => string | Promise<string>
@@ -221,8 +224,15 @@ export class ChannelInboundExecutionCoordinator {
       // 「他在回哪条推送」只作为事实进模型输入，不决定谁答、也不决定答不答。
       const replyTo = payload.replyToProviderMessageId
       let replyBlock: string | undefined
-      if (replyTo !== undefined && this.deps.replyContext !== undefined) {
-        const context = await this.deps.replyContext({ channelId: owner.channelId, replyToProviderMessageId: replyTo })
+      if (replyTo === undefined) {
+        // 入站诊断：这一条**不是**回复，或 Telegram 没给 reply_to——两种都记一条，便于下次对账。
+        this.deps.onReplyTarget?.({ kind: 'no-reply-to' })
+      } else if (this.deps.replyContext !== undefined) {
+        const context = await this.deps.replyContext({
+          channelId: owner.channelId,
+          replyToProviderMessageId: replyTo,
+          ...(payload.replyToProviderText === undefined ? {} : { replyToProviderText: payload.replyToProviderText })
+        })
         replyBlock = context.text
         this.deps.onReplyTarget?.({ kind: context.kind, replyToProviderMessageId: replyTo })
       }

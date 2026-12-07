@@ -90,8 +90,11 @@ export class ChannelDeliveryService {
       const committed = this.deps.repository.finish({
         owner, status, errorCode, detail, retryable: isRetryableDeliveryError(errorCode), executionClaim: request.executionClaim, now: this.now()
       })
+      // 上游那条消息的 id 必须跟着回执走：手机「回复某条推送」靠它找回来源角色；
+      // 只写进审计 detail 是不够的——推送行里拿不到，查找就永远落空。
+      const providerMessageId = 'providerMessageId' in result ? result.providerMessageId : undefined
       return committed
-        ? { status, attemptId: attempt.id, errorCode }
+        ? { status, attemptId: attempt.id, errorCode, ...(providerMessageId === undefined ? {} : { providerMessageId }) }
         : { status: 'unknown-after-send', attemptId: attempt.id, errorCode: 'delivery-lifecycle-fenced' }
     } catch {
       if (owner) {
@@ -186,8 +189,15 @@ export class ChannelDeliveryService {
       })
       // 上游说的「等多久再试」原样交出去（只有限流会带）：调用点据此内联重发一次，不自己编退避。
       const retryAfterMs = result.kind === 'failed' ? result.retryAfterMs : undefined
+      const providerMessageId = 'providerMessageId' in result ? result.providerMessageId : undefined
       return committed
-        ? { status: result.kind, attemptId: attempt.id, errorCode, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) }
+        ? {
+          status: result.kind,
+          attemptId: attempt.id,
+          errorCode,
+          ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
+          ...(providerMessageId === undefined ? {} : { providerMessageId })
+        }
         : { status: 'unknown-after-send', attemptId: attempt.id, errorCode: 'delivery-lifecycle-fenced' }
     } catch {
       if (owner) {

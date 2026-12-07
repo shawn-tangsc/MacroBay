@@ -225,8 +225,12 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
       agentNameOf: async (agentId) => (await agentStore.getState()).agents.find((agent) => agent.id === agentId)?.name,
       getLanguage: async () => (await settingsStore.get()).language
     }),
-    onReplyTarget: (event) => log('info', event.kind === 'resolved' ? 'channel.reply-target-resolved' : 'channel.reply-target-unresolved', {
-      replyToProviderMessageId: event.replyToProviderMessageId
+    // 每次入站一行：是回复吗、解不解析得到来源。没有这一行时，「为什么没解析」只能靠猜。
+    onReplyTarget: (event) => log('info', 'channel.inbound-reply-link', {
+      hasReplyTo: event.kind !== 'no-reply-to',
+      resolved: event.kind === 'resolved',
+      ...(event.kind === 'no-reply-to' ? {} : { replyToProviderMessageId: event.replyToProviderMessageId }),
+      ...(event.kind === 'unresolved' ? { reason: 'source-not-found' } : {})
     }),
     failureText: async (kind, reason) => channelFailureText({ kind, reason, language: (await settingsStore.get()).language })
   })
