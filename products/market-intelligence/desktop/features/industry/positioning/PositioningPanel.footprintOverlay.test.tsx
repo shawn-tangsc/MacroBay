@@ -2,7 +2,7 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
@@ -202,5 +202,58 @@ describe('足迹图上的清算参考层', () => {
     const footprintCalls = calls.filter((method) => method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity)
     expect(footprintCalls).toHaveLength(2)
     expect(container.querySelector('.mi-positioning-footprint')?.getAttribute('data-footprint-asset')).toBe('eth')
+  })
+
+  it('重试冷却：点一次重试后按钮禁用，冷却结束自动恢复（同一行各自计时）', async () => {
+    vi.useFakeTimers()
+    try {
+      stubInvoke('liquidation-unavailable')
+      measured(800, 220)
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+      roots.push(root)
+      // 足迹图读不到：给重试按钮。
+      ;(globalThis as unknown as { window: { platform: unknown } }).window.platform = {
+        products: {
+          invoke: async (_product: string, method: string, payload: unknown) => {
+            calls.push(method)
+            void payload
+            return method === INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity
+              ? { state: 'unavailable', failureCode: 'footprint-density-query-unavailable' }
+              : { state: 'unavailable', failureCode: 'x' }
+          }
+        }
+      }
+      await act(async () => {
+        root.render(createElement(ShellTimeZoneProvider, {
+          timeZone: 'UTC',
+          children: createElement(PositioningPanel, {
+            funding, positioning, window: '24h', onWindowChange: () => undefined, text, footprintEnabled: true
+          })
+        }))
+      })
+      const settleTimers = async (): Promise<void> => {
+        for (let index = 0; index < 6; index += 1) await act(async () => { vi.advanceTimersByTime(0); await Promise.resolve() })
+      }
+      await settleTimers()
+
+      const retry = container.querySelector('.mi-positioning-panel__footprint-row .mi-positioning-panel__ratio-retry') as HTMLButtonElement | null
+      expect(retry, '读不到时要有重试').not.toBeNull()
+      expect(retry!.disabled).toBe(false)
+      await act(async () => { retry!.click() })
+      // 点过之后立刻进入冷却：按钮禁用、文案换成冷却句。
+      const after = container.querySelector('.mi-positioning-panel__footprint-row .mi-positioning-panel__ratio-retry') as HTMLButtonElement
+      expect(after.disabled).toBe(true)
+      expect(after.getAttribute('data-retry-cooling')).toBe('true')
+      expect(after.textContent).toBe(text.retryCooling)
+
+      // 冷却 60 秒后自动恢复。
+      await act(async () => { vi.advanceTimersByTime(61_000); await Promise.resolve() })
+      const later = container.querySelector('.mi-positioning-panel__footprint-row .mi-positioning-panel__ratio-retry') as HTMLButtonElement
+      expect(later.disabled).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

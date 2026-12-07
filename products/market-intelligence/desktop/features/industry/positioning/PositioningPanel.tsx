@@ -1,6 +1,6 @@
 import { ChevronRight, CircleSlash, Info } from 'lucide-react'
 import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Button, Switch } from 'antd'
 import { Segmented } from '@platform/ui/components/segmented'
@@ -88,6 +88,9 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
+/** 重试冷却：同一行、同一次失败之后 60 秒内不许再点——额度是三条端点共用的 10 次/60 秒。 */
+export const RETRY_COOLDOWN_MS = 60_000
+
 export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled }: PositioningPanelProps): React.ReactElement {
   const [ratioAsset, setRatioAsset] = useState<FootprintAsset>('btc')
   const ratio = useDashboardRatio({ enabled: ratioEnabled === true, asset: ratioAsset })
@@ -98,6 +101,20 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
    */
   const [footprintAsset, setFootprintAsset] = useState<FootprintAsset>('btc')
   const [liquidationOn, setLiquidationOn] = useState(false)
+  /**
+   * 重试冷却的状态：每一行各自一份（ratio / footprint），用「上一次点重试的时刻」判断。
+   * 冷却按「同一次失败」计：重试之后是新的 attempt，重新从头计时。
+   */
+  const [ratioRetryAt, setRatioRetryAt] = useState<number | undefined>(undefined)
+  const [footprintRetryAt, setFootprintRetryAt] = useState<number | undefined>(undefined)
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  const cooling = (at: number | undefined): boolean => at !== undefined && nowMs - at < RETRY_COOLDOWN_MS
+  useEffect(() => {
+    if (ratioRetryAt === undefined && footprintRetryAt === undefined) return
+    // 冷却结束自动恢复：一秒一跳，到点那一下就不再禁用。
+    const timer = setInterval(() => { setNowMs(Date.now()) }, 1_000)
+    return () => { clearInterval(timer) }
+  }, [ratioRetryAt, footprintRetryAt])
   const footprint = useDashboardFootprint({ enabled: footprintEnabled === true, asset: footprintAsset })
   const liquidation = useDashboardLiquidationOverlay({ enabled: footprintEnabled === true && liquidationOn, asset: footprintAsset })
   const formatTime = useShellTimeFormat()
@@ -381,8 +398,11 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
               : <p className="mi-positioning-panel__ratio-note">
                 {ratio.state.state === 'empty' ? text.ratioEmpty : text.ratioUnavailable}
                 {ratio.state.state === 'unavailable'
-                  ? <button type="button" className="mi-positioning-panel__ratio-retry" onClick={ratio.reload}>
-                    {text.ratioRetry}
+                  ? <button type="button" className="mi-positioning-panel__ratio-retry"
+                    disabled={cooling(ratioRetryAt)}
+                    data-retry-cooling={cooling(ratioRetryAt) ? 'true' : 'false'}
+                    onClick={() => { setRatioRetryAt(Date.now()); ratio.reload() }}>
+                    {cooling(ratioRetryAt) ? text.retryCooling : text.ratioRetry}
                   </button>
                   : null}
               </p>}
@@ -436,8 +456,11 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
               : <p className="mi-positioning-panel__ratio-note">
                 {footprint.state.state === 'empty' ? text.footprintEmpty : text.footprintUnavailable}
                 {footprint.state.state === 'unavailable'
-                  ? <button type="button" className="mi-positioning-panel__ratio-retry" onClick={footprint.reload}>
-                    {text.footprintRetry}
+                  ? <button type="button" className="mi-positioning-panel__ratio-retry"
+                    disabled={cooling(footprintRetryAt)}
+                    data-retry-cooling={cooling(footprintRetryAt) ? 'true' : 'false'}
+                    onClick={() => { setFootprintRetryAt(Date.now()); footprint.reload() }}>
+                    {cooling(footprintRetryAt) ? text.retryCooling : text.footprintRetry}
                   </button>
                   : null}
               </p>}
