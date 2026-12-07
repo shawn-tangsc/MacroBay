@@ -215,7 +215,10 @@ export function createBypassEmbedHost(input: {
   }
 
   const loadWhenReady = async (): Promise<BypassEmbedStatus> => {
-    const state = await input.process.start()
+    // **'starting' 不是失败**：子进程正在起时 start() 单飞会让这次调用等同一个 promise；
+    // 但万一某条路径拿到了 starting（历史实现里出现过），这里再等一次，绝不把「还没好」当「不来」。
+    let state = await input.process.start()
+    if (state.status === 'starting') state = await input.process.start()
     if (state.status !== 'ready') {
       return toBypassEmbedStatus(state)
     }
@@ -237,7 +240,9 @@ export function createBypassEmbedHost(input: {
   return {
     async attach(rect) {
       lastRect = rect
-      const state = await input.process.start()
+      input.log?.('attach', { x: rect.x, y: rect.y, width: rect.width, height: rect.height })
+      let state = await input.process.start()
+      if (state.status === 'starting') state = await input.process.start()
       if (state.status !== 'ready') return toBypassEmbedStatus(state)
       await ensureView()
       if (lastRect !== null) applyBounds(lastRect)

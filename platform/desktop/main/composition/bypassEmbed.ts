@@ -302,7 +302,13 @@ export function createBypassEmbedComposition(input: {
     if (host !== null) return host
     const window = input.getMainWindow()
     if (window === null) return null
-    host = createBypassEmbedHost({ window, process })
+    // 宿主必须带 log：2026-12-07 白屏排障时 `bypass-embed.load` 一行都没有，
+    // 不是「没加载」，是**这里根本没把 log 接给宿主**——白屏又变成没证据。
+    host = createBypassEmbedHost({
+      window,
+      process,
+      log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, { ...(fields ?? {}) })
+    })
     return host
   }
 

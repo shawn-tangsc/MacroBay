@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
@@ -236,5 +239,36 @@ describe('白屏可观测性与加载判据（2026-12-07）', () => {
     expect(failed[0]?.fields).toMatchObject({ event: 'did-fail-load', errorCode: -3 })
     expect(JSON.stringify(failed[0]?.fields)).not.toContain('token=abc')
     expect(failed[1]?.fields).toMatchObject({ event: 'render-process-gone', reason: 'crashed' })
+  })
+})
+
+describe('白屏真根因：宿主没有 log + starting 被当失败（2026-12-07）', () => {
+  it('start() 先返回 starting、再返回 ready → 仍然会建视图并 loadURL（不被当失败）', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const starting: BypassEmbedState = { status: 'starting' }
+    const ready: BypassEmbedState = { status: 'ready', url: 'http://127.0.0.1:5000/?token=t', port: 5000 }
+    let calls = 0
+    const process: BypassEmbedProcess = {
+      state: () => ready,
+      start: async () => {
+        calls += 1
+        return calls === 1 ? starting : ready
+      },
+      restart: async () => ready,
+      stop: async () => undefined,
+      dispose: () => undefined
+    }
+    const host = createBypassEmbedHost({ window: window as never, process, createView: () => view as never })
+    const status = await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    expect(status).toEqual({ status: 'ready' })
+    expect(view.webContents.loadURL).toHaveBeenCalledOnce()
+    expect(calls).toBeGreaterThanOrEqual(2)
+  })
+
+  it('装配层必须把 log 传给宿主（否则 load / load-failed 一行都打不出来）', () => {
+    const source = readFileSync(join(__dirname, '..', 'composition', 'bypassEmbed.ts'), 'utf8')
+    expect(source).toContain('createBypassEmbedHost({')
+    expect(source).toMatch(/createBypassEmbedHost\(\{[\s\S]{0,400}?log:/)
   })
 })
