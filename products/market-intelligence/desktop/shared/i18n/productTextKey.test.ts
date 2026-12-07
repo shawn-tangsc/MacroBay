@@ -42,6 +42,12 @@ const DELIBERATELY_EMPTY = [
     // 消费者是 `CardZodiacMark`：干支名为空时整枚徽记不渲染（用户 2026-12-03 定的「来源未知
     // 不配生肖」）。给它写一句真话，卡标题前就会多出一个没有生肖的空框。
     reason: '来源未知不配生肖：名称为空时整枚徽记不出现，写任何一句都会变成空框里的字'
+  },
+  {
+    key: 'pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.readerRerun',
+    // 用户 2026-12-07 纠正徽记分工：**读者重跑不占生肖**（它不是一个分析来源，是读者的动作）。
+    // 两张 zodiac 表都留空，徽记按空值不渲染；给它配一个干支，卡上就会多出一枚没有来源的记号。
+    reason: '读者重跑不是来源、不占生肖：名称为空时徽记不出现，配一个干支会多出无来源的记号'
   }
 ] as const
 
