@@ -31,9 +31,7 @@ export const untieredByDesign: readonly UntieredRule[] = Object.freeze([
   // 这三个 `.NONE` 变体：**同一概念的季调那条已在分级表**，而它们的组与名字还没补（码形对齐
   // 要同时动组表、名表、19 号表与 0xRouter/Narwhal 两处映射，见 2026-12-07 的报告），
   // 补上之前先在这里写明「为什么暂时不露名字」，别让守卫红着过夜。
-  { prefix: 'US.DURABLE_GOODS_ORDERS.NONE.', reason: '未季调变体，季调那条已在分级表（码形待合并）' },
   { prefix: 'US.NEW_HOME_SALES.NONE.', reason: '未季调变体，季调那条已在分级表（码形待合并）' },
-  { prefix: 'US.PERSONAL_INCOME.NONE.', reason: '未季调变体，季调那条已在分级表（码形待合并）' },
   // 非农分项：母项 `US.NONFARM.*` 已是一级，分项不进名字位（否则一格被就业拆成五行）。
   { prefix: 'US.AVERAGE_WEEKLY_HOURS.', reason: '非农分项，母项已是一级' },
   { prefix: 'US.GOVERNMENT_PAYROLLS.', reason: '非农分项，母项已是一级' },
@@ -49,11 +47,13 @@ export const untieredByDesign: readonly UntieredRule[] = Object.freeze([
   { prefix: 'US.BAKER_HUGHES_', reason: '钻井数，行业活动度，非利率定价输入' },
   { prefix: 'US.FEDERAL_FUNDS_BENCHMARK.', reason: '利率本身不是发布，利率路径卡已承担' },
   { prefix: 'US.GSCPI.', reason: '全球供应链压力指数，月度且滞后，作参考不进名字位' },
+  // 谘商会消费者信心：源 id 已指到标准码（2026-12-07），码本身还没定级；定级要连名字与组一起审，
+  // 先写明「为什么暂时不露名字」，别让守卫红着过夜。
+  { prefix: 'US.CONFERENCE_BOARD_CONFIDENCE.', reason: '谘商会信心：标准码已就位，分级待定' },
   { prefix: 'US.NAHB_HOUSE_PRICE.', reason: '房价指数，频率与发布日不稳定' },
   { prefix: 'US.NAR_EXISTING_HOME_CONTRACTED_SALES.', reason: '成屋签约销售，前瞻性弱于母项' },
   // ↓ 这一轮盘点建议升二级（待 Chief 拍板后从这里删掉、写进分级表）
   { prefix: 'US.NEW_HOUSING_STARTS.', reason: '→ 建议二级：房屋开工' },
-  { prefix: 'US.CONFERENCE_BOARD_CONSUMER_CONFIDENCE.', reason: '→ 建议二级：会议板消费者信心' },
   // 零售销售的老问题：分级表登记的是 `.SA.MOM`，而库里来的是 `.NONE.MOM`——同一概念两个写法，
   // 登记在一支上、来的是另一支，于是这条最常被引用的消费数据从来没有名字。
   // 只认库里真正来的那一支：`.SA.MOM` 等变体在分级表里已登记，不能同时落进「不纳入」。
