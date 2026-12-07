@@ -20,7 +20,7 @@ import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
 import { AnalysisConclusionSessionNarrative, composeTriggerNote } from './AnalysisConclusionSessionNarrative'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
-import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
+import { analysisConclusionDirectionPolicy, localizedDirectionTerm, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
 import type { AnalysisFailurePanelText } from './AnalysisFailurePanel'
 
 export type AnalysisDetailText = Readonly<{
@@ -181,6 +181,9 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
    * 没有的旧记录**照旧显示六块**——历史不回改、不报错。
    */
   const sessionNarrative = detail.summary.sessionNarrative
+  /** 方向牌（用户 2026-12-07）：结构化方向 → 读者词；没有方向就整颗不出现。 */
+  const conclusionDirection = detail.summary.conclusion?.direction ?? undefined
+  const directionText = conclusionDirection === undefined ? undefined : localizedDirectionTerm(conclusionDirection, uiLanguage)
   /**
    * 四段**没有小标题**（用户 2026-12-07 定稿）：分段只为让眼睛有落点，不为分模块。
    * 段间空一行、每段直接以完整句子开头；标题整套退场，`analysisConclusionNarrativeTitles` 已删。
@@ -352,6 +355,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
         triggerNote={triggerNote}
         missingText={text.sessionNarrative.missing}
         labels={{ suggested: text.sessionNarrative.suggested, avoid: text.sessionNarrative.avoid }}
+        direction={conclusionDirection}
+        {...(directionText === undefined ? {} : { directionText })}
       />
     </>}
     <footer className="mi-analysis-timeline__data-cutoff">
