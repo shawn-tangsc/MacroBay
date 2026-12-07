@@ -5,8 +5,54 @@ import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
 import { isNewsSeveritySource } from '../analysis/analysisItemSeverity'
 import type { AnalysisSessionSlot } from '../analysis/analysisSchedulePolicy'
+import type { AnalysisManualModuleId } from '../../../contracts/analysisRunTargets'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
+import { analysisDiagnosticLog, type AnalysisDiagnosticLog } from '../analysis/analysisDiagnosticLog'
+
+/**
+ * 产品结构化日志的写入面（`app.log`）。与其它 structured event 同一条路：`console.log`
+ * 只落在跑 dev 的终端里，读者点了失败之后我们事后查不到。
+ *
+ * 两个来源：**装配时装进来的登记点**（`analysisDiagnosticLog`，生产走这条），或调用方显式传
+ * `deps.log`（用例走这条）。都没有才退回 stdout。
+ */
+export type { AnalysisDiagnosticLog }
+
+/** 一条拒绝事实自带的上下文：拒绝属于哪一次请求（哪个组、哪个触发键）。 */
+function refusalContextOf(
+  log: AnalysisDiagnosticLog | undefined,
+  eventGroupId: string,
+  triggerKey: string,
+  moduleId?: string
+): RefusalContext {
+  return { ...(log === undefined ? {} : { log }), eventGroupId, triggerKey, ...(moduleId === undefined ? {} : { moduleId }) }
+}
+/** 一条拒绝事实自带的上下文：拒绝属于哪一次请求（哪个组、哪个触发键）。 */
+type RefusalContext = Readonly<{
+  triggerKey: string
+  eventGroupId: string
+  /** 读者在下拉里选的那一档（子鼠/戌狗…）：没有它，日志只说「某次拒绝」，说不到是哪一档。 */
+  moduleId?: string
+  log?: AnalysisDiagnosticLog
+}>
+
+/**
+ * 写一条拒绝事实：有产品日志就进 `app.log`，没有（headless / 窄测试）才退回流。
+ *
+ * `fields` 里带 `marker`，所以两种通道落到盘上/终端里是**同一条**形状——查日志的人不用记两套。
+ */
+function logRefusal(marker: string, level: 'warn' | 'error', fields: Readonly<Record<string, unknown>>, context: RefusalContext): void {
+  const payload = {
+    ...fields,
+    triggerKey: context.triggerKey,
+    eventGroupId: context.eventGroupId,
+    ...(context.moduleId === undefined ? {} : { moduleId: context.moduleId })
+  }
+  const log = context.log ?? analysisDiagnosticLog()
+  if (log === undefined) { console.log(JSON.stringify(payload)); return }
+  log(level, marker, payload)
+}
 
 // Product-owned manual retry policy: an observation timeout never ends the background job.
 export const initialMarketAnalysisRequestPolicy = Object.freeze({
@@ -24,6 +70,12 @@ export function createInitialMarketAnalysisRequest(deps: {
   repository: MarketAnalysisRepository
   jobRuntime: JobRuntime
   listItems: () => IntelligenceItem[]
+  /**
+   * 平台的落盘日志（`app.log`）。拒绝事实必须写进这里：`console.log` 只落在跑 dev 的那个终端里，
+   * 事后 grep 不到（2026-12-07：读者点「立即分析」失败，界面写着「原因已记进诊断日志」，
+   * 而 `app.log` 里这个 marker 一条都没有）。缺席（headless / 窄测试）才退回 stdout。
+   */
+  log?: AnalysisDiagnosticLog
   /** 建组读当刻的情绪判定，所以允许异步；同步实现（测试与无判定装配）照样能用。 */
   createGroup: (itemId: string) => EventGroup | Promise<EventGroup>
   now: () => string
@@ -40,7 +92,17 @@ export function createInitialMarketAnalysisRequest(deps: {
   hasModel: () => Promise<boolean>
 }) {
   const enqueue = createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now })
-  return async (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource, slot?: AnalysisSessionSlot): Promise<{ itemId: string; queued: true; preparing?: true }> => {
+  return async (
+    itemId: string | undefined,
+    retryRunId: string | undefined,
+    mode: 'initial' | 'refresh',
+    source: AnalysisTriggerSource,
+    /**
+     * 这一次的额外形状（两样都是可选的，但都从这**一个**口子进，不再加第六个位置参数）：
+     * `slot` 是定时盘口那一场；`moduleId` 是读者从「立即分析」下拉里选的链路（Chief 2026-12-07）。
+     */
+    options?: Readonly<{ slot?: AnalysisSessionSlot; moduleId?: AnalysisManualModuleId }>
+  ): Promise<{ itemId: string; queued: true; preparing?: true }> => {
     if (mode !== 'initial' && mode !== 'refresh') throw new Error('analysis-invalid-request')
     // Asked before anything is written: a disabled capability must not create a group, a freeze job
     // or a run, so there is nothing left behind for a later run to trip over.
@@ -50,7 +112,7 @@ export function createInitialMarketAnalysisRequest(deps: {
     if (!await deps.hasModel()) throw new Error(MARKET_ANALYSIS_ERROR_CODES.providerNotReady)
     // `source` is required and has no default: a caller that forgets it must not silently
     // inherit the manual exemption from the gate.
-    const triggerKey = resolveTriggerKey(source, mode, slot)
+    const triggerKey = resolveTriggerKey(source, mode, options?.slot)
     const previousRun = retryRunId ? deps.repository.getRun(retryRunId) : undefined
     if (retryRunId && (!previousRun || !initialMarketAnalysisRequestPolicy.retryableStatuses.includes(previousRun.status))) throw new Error('analysis-invalid-request')
     const retryGroup = previousRun ? deps.repository.getEventGroup(previousRun.eventGroupId) : undefined
@@ -91,12 +153,14 @@ export function createInitialMarketAnalysisRequest(deps: {
     // 保留期，冻结第一步就失败；界面把它说成「重新分析未成功」，读者只能反复点。
     // 入队与冻结观察是两条手动入口共用的那一段（§9.1）；旧命令对「在飞」返回 queued，语义不变。
     const outcome = await enqueue({
-      analysisKind: 'market', eventGroupId: group.id, triggerKey, analysisPhase: mode === 'refresh' ? 'correction' : 'initial', asOf: deps.now()
+      analysisKind: 'market', eventGroupId: group.id, triggerKey, analysisPhase: mode === 'refresh' ? 'correction' : 'initial', asOf: deps.now(),
+      // 选了哪一档就落哪一档：署名、来源分类、徽记、走哪套问题都按这一列取。
+      ...(options?.moduleId === undefined ? {} : { moduleId: options.moduleId })
     })
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { itemId: item.itemId, queued: true }
     // 冻结还在跑：这次点击**已经生效**，只是没等到终态。带 `preparing` 回去，界面据此说「正在准备」。
     if (outcome.state === 'preparing') return { itemId: item.itemId, queued: true, preparing: true }
-    throw new Error(enqueueFailureCode(outcome.errorCode))
+    throw new Error(enqueueFailureCode(outcome.errorCode, refusalContextOf(deps.log, group.id, triggerKey, options?.moduleId)))
   }
 }
 
@@ -143,6 +207,8 @@ export function createGroupCorrectionRequest(deps: Readonly<{
   repository: MarketAnalysisRepository
   jobRuntime: JobRuntime
   now: () => string
+  /** 平台的落盘日志；与条目入口同一个理由（见 `createInitialMarketAnalysisRequest`）。 */
+  log?: AnalysisDiagnosticLog
   /** 能力开关。缺席（headless / 测试装配）表示不设这道门。 */
   isEnabled?: () => Promise<boolean>
   /** 与条目入口同一条：没有可用模型就不要排冻结，否则读者看到的是排上去之后才出现的失败。 */
@@ -166,11 +232,11 @@ export function createGroupCorrectionRequest(deps: Readonly<{
     })
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { eventGroupId, queued: true }
     if (outcome.state === 'preparing') return { eventGroupId, queued: true, preparing: true }
-    throw new Error(enqueueFailureCode(outcome.errorCode))
+    throw new Error(enqueueFailureCode(outcome.errorCode, refusalContextOf(deps.log, eventGroupId, triggerKey, moduleId)))
   }
 }
 
-function enqueueFailureCode(errorCode: string): string {
+function enqueueFailureCode(errorCode: string, context: RefusalContext): string {
   const known = ENQUEUE_FAILURE_CODES.find(code => errorCode.includes(code))
   if (known) return known
   /**
@@ -179,13 +245,13 @@ function enqueueFailureCode(errorCode: string): string {
    * 读者只看到「请求未成功」。这里统一折成**请求级**的 `analysis-run-rejected`，原码进日志。
    */
   if (RUN_LEVEL_FAILURE_CODES.some(code => errorCode.includes(code))) {
-    console.log(JSON.stringify({ marker: 'MI_ANALYSIS_REQUEST_REFUSED', reason: 'run-rejected', errorCode }))
+    logRefusal('MI_ANALYSIS_REQUEST_REFUSED', 'warn', { marker: 'MI_ANALYSIS_REQUEST_REFUSED', reason: 'run-rejected', errorCode }, context)
     return 'analysis-run-rejected'
   }
   // 表外的码**原样**带出去（截断，防把任意内部文本整段抛给渲染层），同时留一条结构化日志。
   // 旧写法折成 `analysis-initial-request-failed`，界面只剩「请稍后重试」，把「哪一步没过」
   // 丢在了这一层；渲染层现在按「内部校验没过」说，并把原始码写进 app.log。
-  console.log(JSON.stringify({ marker: 'MI_ANALYSIS_ENQUEUE_UNMAPPED', errorCode }))
+  logRefusal('MI_ANALYSIS_ENQUEUE_UNMAPPED', 'warn', { marker: 'MI_ANALYSIS_ENQUEUE_UNMAPPED', reason: 'enqueue-unmapped', errorCode }, context)
   return errorCode.length > 0 ? errorCode.slice(0, 120) : 'analysis-initial-request-failed'
 }
 

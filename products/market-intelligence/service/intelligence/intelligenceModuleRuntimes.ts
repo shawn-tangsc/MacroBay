@@ -6,6 +6,7 @@ import { createIntelligenceArchiveService } from './application/intelligenceArch
 import { createIntelligenceReplayService } from './application/intelligenceReplayService'
 import { createIntelligenceSourcesService } from './application/intelligenceSourcesService'
 import { createMarketIntelligencePublicQueryService } from './public-query/publicQueryService'
+import { setAnalysisDiagnosticLog } from './analysis/analysisDiagnosticLog'
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from './application/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from './application/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from './analysis/analysisWebEvidenceLookup'
@@ -201,6 +202,8 @@ export function createIntelligenceRuntimes(input: {
     // 打不开就是没有基线：新闻闸把每条判成「还没启用」并各记一行，可见可查，不花额度。
     newsAnalysisBaseline = undefined
   }
+  // 拒绝事实要落进 app.log：在装配处登记一次，拒绝路径现读（见 analysisDiagnosticLog 的理由）。
+  setAnalysisDiagnosticLog(hooks?.log)
   const marketAnalysisRuntime = registerMarketAnalysisRuntime({
     jobRuntime,
     // 开盘时刻按设置的读者时区换算（唯一提供者）。

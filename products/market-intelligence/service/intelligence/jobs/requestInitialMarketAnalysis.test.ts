@@ -117,6 +117,41 @@ describe('createInitialMarketAnalysisRequest', () => {
     expect(fixture.jobRuntime.listRuns().map(run => run.status).sort()).toEqual(['completed', 'failed'])
   })
 
+  /**
+   * 2026-12-07 10:0x 真机：下拉选档全部失败，界面一句「原因已记进诊断日志」，而 `app.log` 里
+   * `MI_ANALYSIS_REQUEST_REFUSED` 一条都没有——`console.log` 只落在跑 dev 的终端里，事后查不到。
+   *
+   * 判据：拒绝事实走**注入的产品日志**，而且带原码与读者选的那一档（少一样都定位不到）。
+   */
+  it('writes the run-level code through the product logger, with the chain the reader picked', async () => {
+    const fixture = setup()
+    const log = vi.fn()
+    const request = createInitialMarketAnalysisRequest({
+      repository: fixture.repository, jobRuntime: fixture.jobRuntime, listItems: fixture.listItems,
+      now: fixture.now, hasModel: fixture.hasModel, createGroup: fixture.createGroup, log
+    })
+    fixture.freeze.mockRejectedValueOnce(new Error('analysis-invalid-output-schema'))
+    await expect(request(undefined, undefined, 'refresh', 'manual', { moduleId: 'market-state' }))
+      .rejects.toThrow('analysis-run-rejected')
+    expect(log).toHaveBeenCalledWith('warn', 'MI_ANALYSIS_REQUEST_REFUSED', expect.objectContaining({
+      reason: 'run-rejected',
+      errorCode: 'analysis-invalid-output-schema',
+      moduleId: 'market-state',
+      triggerKey: 'manual.refresh',
+      eventGroupId: fixture.group.id
+    }))
+  })
+
+  it('falls back to stdout only when no product logger is wired', async () => {
+    const fixture = setup()
+    const stdout = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    fixture.freeze.mockRejectedValueOnce(new Error('analysis-invalid-output-schema'))
+    await expect(fixture.request(undefined, undefined, 'refresh', 'manual')).rejects.toThrow('analysis-run-rejected')
+    const written = stdout.mock.calls.map(call => String(call[0])).join('\n')
+    expect(written).toContain('MI_ANALYSIS_REQUEST_REFUSED')
+    expect(written).toContain('analysis-invalid-output-schema')
+  })
+
   it('refuses a request before creating a freeze when no model is selected', async () => {
     // 用户 2026-11-20 点「重新生成分析」：入队那一步被拒，界面只说「这次没能排上分析」。
     // 没有可用模型时必须在排冻结之前就回答，而且原因要说得出来。
@@ -233,7 +268,7 @@ describe('createInitialMarketAnalysisRequest', () => {
     const fixture = setup()
     fixture.queuedRun()
     // A session-slot refresh is not a click; a skip there is the trigger budget talking.
-    await expect(fixture.request(undefined, undefined, 'refresh', 'session-slot', 'asia')).rejects.toThrow('analysis-already-available')
+    await expect(fixture.request(undefined, undefined, 'refresh', 'session-slot', { slot: 'asia' })).rejects.toThrow('analysis-already-available')
     expect(fixture.jobRuntime.listRuns()).toHaveLength(0)
   })
 

@@ -80,7 +80,7 @@ export type MarketAnalysisRuntime = Readonly<{
   startRecovery: () => Promise<void>
   getSettings: () => Promise<MarketAnalysisSettings>
   updateSettings: (patch: MarketAnalysisSettingsPatch) => Promise<MarketAnalysisSettings>
-  requestInitialAnalysis: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
+  requestInitialAnalysis: ReturnType<typeof createInitialMarketAnalysisRequest>
   /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）也能重跑一次。 */
   requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
   /** 最后一跳：规则线把一条模块信号交给它（见 `requestSignalAnalysis`）。 */
@@ -279,7 +279,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // 盘口到点就跑，**不以「先挑到一条合格情报」为前提**（用户 2026-11-29 定）。
     // 挑不到情报时退回「最近一次已发布结论那一组」按当前数据重出一份，触发键仍是这一场的
     // `schedule.<slot>.open`——触发来源、导读、账本都照它认。
-    requestSlotAnalysis: instant => requestInitialAnalysis(undefined, undefined, 'refresh', 'session-slot', instant.slot)
+    requestSlotAnalysis: instant => requestInitialAnalysis(undefined, undefined, 'refresh', 'session-slot', { slot: instant.slot })
       .then(() => undefined)
       .catch(async (error: unknown) => {
         if (!String((error as Error)?.message ?? error).includes('analysis-not-eligible')) throw error
