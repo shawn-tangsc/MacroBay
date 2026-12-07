@@ -260,7 +260,11 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
 .mi-positioning-ratio__plot { position: relative; height: 150px; min-width: 0; }
 /* 十字线与读数浮层（2026-12-07：读者把鼠标移上去没有任何反馈）。 */
 .mi-positioning-ratio__plot svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mi-positioning-ratio__cursor line { stroke: var(--mi-dashboard-text); stroke-opacity: .35; stroke-width: 1; }
+.mi-positioning-ratio__cursor line {
+  /* .38：深色约 3.3:1（.35 实测 2.89:1，卡在 3:1 门口）。它只是定位辅助，
+     读数靠那三个点（深 5.59 / 浅 3.5），不必更亮。 */
+  stroke: var(--mi-dashboard-text); stroke-opacity: .38; stroke-width: 1;
+}
 .mi-positioning-ratio__readout {
   position: absolute; top: 6px; z-index: 2; min-width: 160px;
   padding: 6px 8px; border-radius: 6px; pointer-events: none;
@@ -282,8 +286,8 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
 }
 .mi-positioning-ratio__readout b { margin-left: auto; font-weight: 600; }
 /* 1.0 是这张图的判读基准，不是分隔线：用分隔线色只有 2.03:1（浅色约 1.2:1），看不见。
-   与卡上其它零线同一写法——文字色压 .62 透明：实测深色 4.76:1、浅色约 4.1:1。
-   （界面设计 2026-12-07 实测：原来是 .5，浅色 3.04:1，只剩 0.04 余量。） */
+   与卡上其它零线同一写法——文字色压 .62 透明：实测深色 6.85:1、浅色 4.31:1。
+   （界面设计 2026-12-07 实测：原来是 .5，浅色 3.07:1，只剩 0.07 余量。） */
 .mi-positioning-ratio__balance {
   stroke: var(--mi-dashboard-text); stroke-opacity: .62; stroke-width: 1; stroke-dasharray: 3 3;
 }

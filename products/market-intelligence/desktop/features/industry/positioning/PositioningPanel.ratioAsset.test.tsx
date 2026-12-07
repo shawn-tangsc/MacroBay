@@ -227,11 +227,23 @@ describe('多空比的资产切换', () => {
     const cursor = container.querySelector('[data-ratio-cursor]')
     expect(cursor, '只有浮层不算数，要有十字线').not.toBeNull()
     expect(cursor!.querySelectorAll('line')).toHaveLength(1)
-    const points = cursor!.querySelectorAll('circle')
+    const points = [...cursor!.querySelectorAll('circle')]
     expect(points).toHaveLength(3)
     // 三条线各一个点，x 等于十字线的 x（同一时刻）。
     const x = cursor!.querySelector('line')!.getAttribute('x1')
-    for (const point of points) expect(point.getAttribute('cx')).toBe(x)
+    for (const point of points) {
+      expect(point.getAttribute('cx')).toBe(x)
+      // 纵坐标也要钉：y 画错时只查 cx 会照过。
+      const series = point.getAttribute('data-cursor-series')!
+      // cy 必须等于该系列那一刻算出来的 y（组件把它同时写成 data-cursor-y）：
+      // 只钉 cx 时，y 画错（例如整条线偏移）会照过。
+      expect(point.getAttribute('cy'), `${series} 的 cy 必须等于该系列的 y`).toBe(point.getAttribute('data-cursor-y'))
+      expect(Number(point.getAttribute('cy'))).toBeGreaterThanOrEqual(0)
+      expect(Number(point.getAttribute('cy'))).toBeLessThanOrEqual(150)
+    }
+    // 三个点必须落在不同高度上（三条线数值不同，画成同一高度就是错的）。
+    const ys = new Set(points.map((point) => point.getAttribute('cy')))
+    expect(ys.size).toBe(3)
   })
 
   it('越界尖点有贴边标记（DOM 里一个 marker + title 写明超出范围）', async () => {

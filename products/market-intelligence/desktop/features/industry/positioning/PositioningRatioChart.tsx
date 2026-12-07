@@ -120,7 +120,7 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
               const y = active.y[style.id]
               return y === undefined ? null : (
                 <circle key={style.id} cx={active.x} cy={y} r={2.5} fill={style.colorVar}
-                  data-cursor-series={style.id} />
+                  data-cursor-series={style.id} data-cursor-y={y} />
               )
             })}
           </g>
@@ -129,7 +129,9 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
         {plot.outliers.map((outlier) => (
           <g key={`outlier-${outlier.series}-${outlier.observedAt}`} data-ratio-outlier={outlier.series}>
             <circle cx={outlier.x} cy={outlier.y} r={2} className="mi-positioning-ratio__outlier" />
-            <title>{`${text.ratioSeries[outlier.series]} ${outlier.ratio.toFixed(2)} 超出显示范围`}</title>
+            <title>{text.ratioOutlierRange
+              .replace('{series}', text.ratioSeries[outlier.series])
+              .replace('{ratio}', outlier.ratio.toFixed(2))}</title>
           </g>
         ))}
         {/* y 标签一起排（模型已按 14px 最小间距筛过）：1.0 是基准、永远在；数值档挤了就让位。 */}
