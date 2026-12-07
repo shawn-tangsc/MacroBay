@@ -1227,6 +1227,33 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
     expect(pending?.textContent).toContain('正文一句话。')
   })
 
+  it('logs the reason and the upstream detail when evidence cannot be built', async () => {
+    // 2026-12-07：渲染层只打 `detail`，而上游的具名原因被吞在服务端，日志里只剩 `detail: null`。
+    // 两个 insufficient 原因必须分得开，上游的 item-missing / verdict-missing / excerpt-* 也要落下来。
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    stub({ read: readNone, request: { state: 'insufficient-facts', itemId: 'item-a', details: { reason: 'trigger-evidence-missing', detail: 'verdict-missing' } } })
+    await mountDrawer()
+    await openMenu()
+    await clickMenuItem('AI 解读')
+    await act(async () => {})
+    const logged = warn.mock.calls.map(call => call.map(String).join(' ')).filter(line => line.includes('MI_NEWS_INTERPRETATION_INSUFFICIENT'))
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toContain('"reason":"trigger-evidence-missing"')
+    expect(logged[0]).toContain('"detail":"verdict-missing"')
+
+    // 上游没给 detail 时也必须有 reason：`detail: null` 可以出现，`reason` 空着不行。
+    warn.mockClear()
+    stub({ read: readNone, request: { state: 'insufficient-facts', itemId: 'item-a', details: { reason: 'market-facts-below-minimum' } } })
+    await mountDrawer()
+    await openMenu()
+    await clickMenuItem('AI 解读')
+    await act(async () => {})
+    const second = warn.mock.calls.map(call => call.map(String).join(' ')).filter(line => line.includes('MI_NEWS_INTERPRETATION_INSUFFICIENT'))
+    expect(second[0]).toContain('"reason":"market-facts-below-minimum"')
+    expect(second[0]).toContain('"detail":null')
+    warn.mockRestore()
+  })
+
   it('gives up at the wait budget when the run stays in flight, instead of spinning forever', async () => {
     // 现场（2026-11-17）：运行挂死，只读接口一直回 in-flight。界面不许无限等——到上限必须落到失败态。
     vi.useFakeTimers()

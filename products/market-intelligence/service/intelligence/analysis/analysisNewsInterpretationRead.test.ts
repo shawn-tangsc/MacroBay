@@ -137,8 +137,44 @@ describe('只读判读：哪条解读、能不能读', () => {
     expect(result.state).toBe('none')
   })
 
-  it('reports none for an item that was never read', async () => {
+  it('reports none for an item that was never read, and names why it cannot be fingerprinted', async () => {
+    // 「读不到指纹」是五种情况：条目不在、组不在、准入不过、上游建不出证据、超时/抛错。
+    // 每一种都必须带具名原因——否则上层只能翻成一句「引用建不出来」，`detail` 永远为 null。
     const result = await reader()('item-unknown')
-    expect(result).toEqual({ itemId: 'item-unknown', state: 'none', currentEvidenceFingerprint: null })
+    expect(result).toMatchObject({ itemId: 'item-unknown', state: 'none', currentEvidenceFingerprint: null })
+    expect(result.currentEvidenceFingerprintReason).toBe('admission:item-not-found')
+  })
+
+  it('gives every null fingerprint a non-empty reason (no silent exit)', async () => {
+    // 逐条枚举出口：随便删掉哪一条的 reason 赋值，这一组就红。
+    const noVerdict = createNewsInterpretationReader({
+      publicQueryService: {} as never,
+      pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
+      repository: { listEventGroups: () => [group], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary } as never,
+      timeZone: () => 'UTC',
+      now: () => asOf,
+      // 准入不过：这条没有判定。
+      latestNewsSentiment: () => undefined
+    })
+    const none = await noVerdict('item-1')
+    expect(none.currentEvidenceFingerprint).toBeNull()
+    expect(none.currentEvidenceFingerprintReason).toBe('admission:no-judgment')
+
+    const notFound = await reader()('item-unknown')
+    expect(notFound.currentEvidenceFingerprintReason?.length).toBeGreaterThan(0)
+
+    const missingGroup = createNewsInterpretationReader({
+      publicQueryService: {} as never,
+      pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
+      repository: { listEventGroups: () => [], listRuns: () => [], getSnapshot: () => snapshot as never, getSummaryForRun: () => summary } as never,
+      timeZone: () => 'UTC',
+      now: () => asOf,
+      latestNewsSentiment: () => ({
+        itemId: 'item-1', sourceId: 'coindesk-rss', publishedAt: item.publishedAt, scoredAt: asOf,
+        polarity: 'bearish', strength: 3, confidence: 80, symbols: ['BTC'], reasonCode: 'c', engine: 'model', caveats: []
+      }) as never
+    })
+    const noGroup = await missingGroup('item-1')
+    expect(noGroup.currentEvidenceFingerprintReason).toBe('no-group')
   })
 })

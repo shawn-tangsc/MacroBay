@@ -127,7 +127,10 @@ export function useNewsInterpretationView(input: Readonly<{
           ? (() => {
               // 渲染层日志会进 app.log：把「建证据卡在哪一步」留成可查的一行，别再只剩界面一句话。
               console.warn('[mi-news-interpretation]', JSON.stringify({
-                marker: 'MI_NEWS_INTERPRETATION_INSUFFICIENT', itemId, detail: result.details.detail ?? null
+                // 两个 insufficient 原因必须能分开；上游的具名原因（item-missing / verdict-missing /
+                // excerpt-missing / excerpt-unsafe）也要一起落下来，否则下次还是 `detail: null`。
+                marker: 'MI_NEWS_INTERPRETATION_INSUFFICIENT', itemId,
+                reason: result.details.reason, detail: result.details.detail ?? null
               }))
               return newsInterpretationResultCopy({ insufficientReason: result.details.reason })
             })()

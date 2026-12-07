@@ -129,10 +129,25 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
   return { readNewsInterpretation, requestNewsInterpretation }
 }
 
-/** 冻结失败的上游码 → 读者能行动的那几档；表外一律默认码（§9.4）。 */
+/**
+ * 冻结失败的上游码 → 读者能行动的那几档；表外一律默认码（§9.4）。
+ *
+ * **上游的具名原因必须跟出来**：冻结抛的是
+ * `analysis-missing-evidence:news-trigger-evidence-missing:<item-missing|verdict-missing|excerpt-missing|excerpt-unsafe>`，
+ * 只按前缀映射会让四件事共用一句「引用建不出来」，读者与日志都查不出是哪一步
+ * （2026-12-07：`verdict-missing` 被吞成 `detail: null`）。这里只取**上游自己写的那个段**，
+ * 不自造：不认识的后缀原样带出去，界面按事实码显示。
+ */
 function failureFor(itemId: string, errorCode: string): NewsInterpretationRequestResult {
   if (errorCode.includes('news-trigger-evidence-missing') || errorCode.includes('analysis-missing-evidence')) {
-    return { state: 'insufficient-facts', itemId, details: { reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.triggerEvidenceMissing } }
+    const detail = errorCode.split(':').at(-1)
+    return {
+      state: 'insufficient-facts', itemId,
+      details: {
+        reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.triggerEvidenceMissing,
+        ...(detail === undefined || detail.length === 0 || detail === errorCode ? {} : { detail })
+      }
+    }
   }
   if (errorCode.includes('analysis-insufficient-data')) {
     return { state: 'insufficient-facts', itemId, details: { reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.marketFactsBelowMinimum } }

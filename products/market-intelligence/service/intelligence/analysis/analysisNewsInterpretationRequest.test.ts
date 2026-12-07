@@ -206,6 +206,24 @@ describe('按条解读：再判要不要跑', () => {
     expect(enqueue).not.toHaveBeenCalled()
   })
 
+  it('carries the freeze reason out instead of swallowing it (2026-12-07)', async () => {
+    // 线上那次：冻结回的是 `analysis-missing-evidence:news-trigger-evidence-missing:verdict-missing`，
+    // 但 `failureFor` 只按前缀映射成一档，`detail` 被丢掉——读者与日志都只剩「引用建不出来」，
+    // 查不出是缺条目、缺判定还是摘录不合格。这一条钉住：上游的具名原因必须跟到读者层。
+    preparedFingerprint.value = 'ev'
+    const missingVerdict = harness({
+      enqueue: async () => ({ state: 'failed' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing:verdict-missing' })
+    })
+    await expect(missingVerdict.request('item-1')).resolves.toEqual({
+      state: 'insufficient-facts', itemId: 'item-1',
+      details: { reason: 'trigger-evidence-missing', detail: 'verdict-missing' }
+    })
+    const unsafe = harness({
+      enqueue: async () => ({ state: 'failed' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing:excerpt-unsafe' })
+    })
+    await expect(unsafe.request('item-1')).resolves.toMatchObject({ details: { detail: 'excerpt-unsafe' } })
+  })
+
   it('maps freeze failures into the closed set: group missing vs default', async () => {
     preparedFingerprint.value = 'ev'
     const noGroup = harness()

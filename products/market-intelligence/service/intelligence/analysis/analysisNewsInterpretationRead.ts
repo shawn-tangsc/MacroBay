@@ -98,8 +98,11 @@ export function createNewsInterpretationReader(
       ...(deps.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: deps.latestNewsSentiment }),
       now: deps.now
     })
+    // 准入不过也是「指纹算不出来」的一种，必须留具名原因：否则 `null` 被上层翻成
+    // 「引用建不出来」时一个 `detail` 都没有（2026-12-07 那次 `detail: null` 的形状）。
+    if (!admission.ok) fingerprintReasons.set(itemId, `admission:${admission.reason}`)
     const currentEvidenceFingerprint = admission.ok ? await currentFingerprint(itemId) : null
-    const fingerprintReason = admission.ok ? fingerprintReasons.get(itemId) : undefined
+    const fingerprintReason = fingerprintReasons.get(itemId)
     const reasonFields = fingerprintReason === undefined ? {} : { currentEvidenceFingerprintReason: fingerprintReason }
     if (!admission.ok || !item) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields }
     const group = deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))

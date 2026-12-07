@@ -24,9 +24,14 @@ export function latestNewsSentimentForFreeze(deps: Readonly<{
   if (deps.byStoryKey === undefined) return deps.fallback === undefined ? {} : { latestNewsSentiment: deps.fallback }
   const byStoryKey = deps.byStoryKey
   return {
-    latestNewsSentiment: () => {
-      if (deps.attemptLedgerId === undefined) return undefined
+    latestNewsSentiment: (itemId: string, asOf: string) => {
+      // 手动按条解读**没有账本行**：读者的点击不走信号闸，也就不写 trigger ledger。
+      // 没有账本行不是「没有判定」——按 storyKey 取不到时回落到条目级读取器，否则冻结拿到
+      // `verdict-missing`，读者看到的是「这条新闻的引用建不出来」（2026-12-07 定位）。
+      if (deps.attemptLedgerId === undefined) return deps.fallback?.(itemId, asOf)
       const row = deps.getRow(deps.attemptLedgerId)
+      // 账本行在但查不到：自动那条路的装配错，保持 undefined（闸门会炸，那是对的）；
+      // 只有「本来就没有账本行」的手动路径回落到条目级读取器。
       if (row === undefined) return undefined
       return byStoryKey(row.changeHash, deps.now())
     }
