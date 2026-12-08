@@ -4,6 +4,8 @@ import { createStructuredModelInvocationService, stripChatTemplateTokens } from 
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 
 import { NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_MODEL_FAILURE_CODES } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_STRENGTH_SCALE } from './newsSentimentModel'
+import { buildNewsSentimentMessages } from './newsSentimentModel'
 import {
   FIELD_REASON_INSTRUCTION,
   FIELD_REASON_MAX_CHARS,
@@ -17,7 +19,9 @@ import {
   parseTitleAnswer,
   scoreWithFieldQuestions,
   type FieldCall,
-  type FieldQuestionMessage
+  type FieldQuestionMessage,
+  NEWS_SENTIMENT_STRENGTH_RULES,
+  STRENGTH_SYSTEM
 } from './newsSentimentFieldScoring'
 
 const BODY = 'A'.repeat(1500) + 'ZZZ-MARKER' + 'A'.repeat(4489) + 'B'.repeat(6000)
@@ -419,5 +423,49 @@ describe('解析边界与模板尾符', () => {
     for (const kind of NEWS_SENTIMENT_EVENT_KINDS) {
       expect(system).toContain(`${kind} = ${NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind]}`)
     }
+  })
+})
+
+describe('强度标尺：两处必须同一份（2026-12-09 事故的守卫）', () => {
+  /**
+   * 事故：31f52a881 写「field 的 STRENGTH_SYSTEM 与旧链标尺同步」，实际只改了 parse、
+   * 提示词仍是旧的按范围版本（`4 = BTC/ETH flows or a major venue risk`），于是条条落 4。
+   * 这里断的是**提示词文本本身**：把标尺改回旧说法、或只改一处，下面的用例就会红。
+   */
+  it('field 的提示词逐条带上是动作锚定的那五档（与旧链同一份数组）', () => {
+    for (const entry of NEWS_SENTIMENT_STRENGTH_SCALE) {
+      expect(STRENGTH_SYSTEM).toContain(`${entry.level} = ${entry.definition}`)
+    }
+    // 五档齐全、不是只抄了几档。
+    expect(NEWS_SENTIMENT_STRENGTH_SCALE.map((entry) => entry.level)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('三条判档规则写进提示词：介于两档取低、写 4/5 必须点出主流资产、每档一个真实例子', () => {
+    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.between)
+    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
+    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.examples)
+    expect(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset).toContain('drop to 3')
+  })
+
+  it('旧的按范围标尺不许再出现在提示词里（这次就是它把币圈新闻全判成 4）', () => {
+    expect(STRENGTH_SYSTEM).not.toContain('BTC/ETH flows or a major venue risk')
+    expect(STRENGTH_SYSTEM).not.toContain('could change the trend')
+  })
+
+  it('旧链的提示词与 field 的提示词带上同一份标尺文本（改一处另一处没改就红）', () => {
+    const oldSystem = buildNewsSentimentMessages({
+      sourceName: 'binance-square-news',
+      publishedAt: '2026-12-08T00:00:00.000Z',
+      title: 'test',
+      body: 'body'
+    }).find((message) => message.role === 'system')?.content ?? ''
+    for (const entry of NEWS_SENTIMENT_STRENGTH_SCALE) {
+      const line = `${entry.level} = ${entry.definition}`
+      expect(oldSystem, `旧链缺 ${line}`).toContain(line)
+      expect(STRENGTH_SYSTEM, `field 缺 ${line}`).toContain(line)
+    }
+    // 两条判档规则两边也都在：只给数字阈值、不给判档规则，模型仍会按范围就近取高档。
+    expect(oldSystem).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
+    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
   })
 })

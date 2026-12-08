@@ -10,6 +10,7 @@ import {
   type NewsSentimentTitleTranslationState
 } from '../schema/newsSentiment'
 import { isUsableChineseTitle } from './newsTitleLanguage'
+import { NEWS_SENTIMENT_STRENGTH_SCALE } from './newsSentimentModel'
 
 /**
  * 本地小模型的**逐字段短问**（用户 2026-12-08：不让模型拼 JSON，代码自己拼）。
@@ -150,9 +151,30 @@ const DIRECTION_SYSTEM = [
   'No explanation, no markdown.'
 ].join(' ')
 
-const STRENGTH_SYSTEM = [
+/**
+ * 强度标尺的判档规则（与旧链同一套说法，写一次、两处引用）。
+ *
+ * 2026-12-09 事故：`31f52a881` 的提交说明写「field 的 STRENGTH_SYSTEM 与旧链标尺同步」，
+ * 实际只改了 `parseStrengthAnswer`，提示词仍是旧的按范围写的版本（`4 = BTC/ETH flows or a major venue risk`）。
+ * 币圈新闻条条沾 BTC/ETH → 全落 4，高强度占比从 8%／14% 跳到 28%（1806 条里 507 条）。
+ */
+export const NEWS_SENTIMENT_STRENGTH_RULES = Object.freeze({
+  between: 'When a case sits between two levels, take the LOWER one.',
+  highNeedsAsset: 'Writing 4 or 5 requires naming the affected mainstream asset (BTC/ETH or a major exchange); if you cannot name one, drop to 3.',
+  examples: 'Real examples from our feed (anchors only): 1 = "OKX to Perform Scheduled Maintenance on the RFQ System"; 2 = "A small DeFi token announces a rebrand"; 3 = "A bank completes a tokenised deposit pilot"; 4 = "A spot ETH ETF sees record outflows"; 5 = "A major jurisdiction bans crypto trading".'
+})
+
+/**
+ * 强度问的提示词：标尺**逐条抄 `NEWS_SENTIMENT_STRENGTH_SCALE`**（旧链同一份数组），
+ * 三条判档规则也来自上面那个常量。这里不许再写第二份标尺文本——上一笔就是写了两份、只改一份。
+ */
+export const STRENGTH_SYSTEM = [
   'You score one crypto-market article. Answer with ONLY one integer from 1 to 5.',
-  '1 = unrelated to crypto, 2 = single coin/small project, 3 = one sector/asset class, 4 = BTC/ETH flows or a major venue risk, 5 = could change the trend.',
+  'The scale is anchored on what the reader would have to do; copy these definitions verbatim:',
+  ...NEWS_SENTIMENT_STRENGTH_SCALE.map((entry) => `${entry.level} = ${entry.definition}`),
+  NEWS_SENTIMENT_STRENGTH_RULES.between,
+  NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset,
+  NEWS_SENTIMENT_STRENGTH_RULES.examples,
   'No words, no explanation.'
 ].join(' ')
 
