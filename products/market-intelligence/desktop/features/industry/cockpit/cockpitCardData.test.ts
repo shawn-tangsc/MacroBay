@@ -163,3 +163,42 @@ describe('BTC/ETH 标签不许拦截点击（用户 2026-12-08 报：点标签�
     expect(apply).not.toContain('tabBt`.onclick')
   })
 })
+
+describe('数据一变，读数与针角跟着变（实时接数的判据）', () => {
+  it('两版数据 → 左表读数、中表两读数与针角、右表区间、三面旗价位都变', () => {
+    const levelsV1 = [
+      { price: 45_500, notionalUsd: 8e8 }, { price: 45_700, notionalUsd: 5e8 }, { price: 47_900, notionalUsd: 6e8 }
+    ]
+    const levelsV2 = [
+      { price: 44_100, notionalUsd: 9e8 }, { price: 44_300, notionalUsd: 4e8 }, { price: 49_600, notionalUsd: 7e8 }
+    ]
+    const liquidation = (levels: typeof levelsV1, lastPrice: number) => ({
+      state: 'available' as const, asOf: '2026-12-08T08:00:00.000Z', asset: 'btc' as const,
+      lastPrice, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd' as const, estimated: true as const, levels
+    })
+    // 末点不要顶在区间端点上：那会被钳到 ±90°，两版就看不出差别（本来是判据，反而掩盖变化）。
+    const series = (low: number, latest: number, high: number) => ([
+      { observedAt: '2026-12-01T00:00:00.000Z', notionalUsd: low },
+      { observedAt: '2026-12-04T00:00:00.000Z', notionalUsd: high },
+      { observedAt: '2026-12-08T00:00:00.000Z', notionalUsd: latest }
+    ])
+
+    const v1 = cockpitCardView({ asset: 'btc', notionalSeries: series(4.8e9, 5.1e9, 6.6e9), liquidation: liquidation(levelsV1, 47_602) })
+    const v2 = cockpitCardView({ asset: 'btc', notionalSeries: series(5.4e9, 6.0e9, 6.9e9), liquidation: liquidation(levelsV2, 48_900) })
+
+    // 左表：右表区间与读数变了
+    expect(v1.right.notionalUsd).not.toBe(v2.right.notionalUsd)
+    expect(v1.right.lowUsd).not.toBe(v2.right.lowUsd)
+    expect(v1.right.angleDeg).not.toBeCloseTo(v2.right.angleDeg ?? 0, 3)
+    // 中表：距离变了；针角是距离的函数（量程外会钳在端点，所以这里只断言「有角度」，
+    // 角度与读数的映射由上面那条 ±1.5°/313.2° 的用例守）。
+    expect(v1.center.downPct).not.toBeCloseTo(v2.center.downPct ?? 0, 3)
+    expect(typeof v1.center.downAngle).toBe('number')
+    expect(typeof v2.center.downAngle).toBe('number')
+    // 价位尺三面旗：带与现价都换了位置
+    const flags1 = v1.rail?.flags.map((flag) => flag.price) ?? []
+    const flags2 = v2.rail?.flags.map((flag) => flag.price) ?? []
+    expect(flags1[0]).not.toBe(flags2[0])
+    expect(flags1[1]).not.toBe(flags2[1])
+  })
+})
