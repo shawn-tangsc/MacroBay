@@ -14,6 +14,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { findCallers, programFiles } from './pre-commit-callers.mts'
+import { fileSizeCheckVerdict, mergeSizePaths } from './pre-commit-file-size.mts'
 import { filesWithUnstagedChanges } from './pre-commit-unstaged.mts'
 import { materializeCommitTree, readDeletedPaths } from './pre-commit-tree.mts'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -233,7 +234,12 @@ const timedOut = (result: ReturnType<typeof spawnSync>): boolean =>
 //  - **规则不在这里**：跑的是门禁脚本本身（`FILE_SIZE_PATHS` 模式），同一份阈值、同一份基线，
 //    不复制数字——两处各写一份，早晚一边红一边绿；
 //  - **基线读提交树里那份**：同一提交里更新基线是文档允许的做法（让评审看见），钩子不该判成违规。
-const SIZE_BUDGET_MS = 2_000
+//
+// 2026-12-08 修订：**没有结论不放行**。上一版对「超预算」与「跑不起来」各打一行就放行，结果
+// `platform/product-registry/validate.ts`（496 → 536）照样落库——而规则本身是对的（同一份脚本
+// 单跑它当场红）。这条检查实测 400 个文件 76ms，超时只说明机器或脚本出了问题，不该被读成「没问题」。
+// 预算给到 10s 只是兜底（远低于钩子总预算），绕过必须显式：`SKIP_PRE_COMMIT=1`。
+const SIZE_BUDGET_MS = 10_000
 const sizeStart = performance.now()
 const sizeCheck = spawnSync(process.execPath, [join(HOOK_SCRIPTS, 'check-file-size.mjs')], {
   cwd: treeRoot,
@@ -242,25 +248,27 @@ const sizeCheck = spawnSync(process.execPath, [join(HOOK_SCRIPTS, 'check-file-si
   // 显式指到树里那份：从环境继承会把开发者 shell 里的 `FILE_SIZE_BASELINE` 带进来。
   env: {
     ...process.env,
-    FILE_SIZE_PATHS: staged.join('\n'),
+    // 只验**本笔**路径：树里别人的超基线文件看不见（替全仓背锅会让整条检查被绕过）。
+    FILE_SIZE_PATHS: mergeSizePaths(staged).join('\n'),
     FILE_SIZE_BASELINE: join(treeRoot, 'scripts', 'file-size-baseline.json')
   }
 })
 const sizeMs = Math.round(performance.now() - sizeStart)
-if (timedOut(sizeCheck)) {
-  say(`体积检查超过 ${SIZE_BUDGET_MS / 1000}s，本次跳过（未拦截）。`)
-} else if (sizeCheck.status === 1) {
-  console.error('[pre-commit] ✗ 文件体积门禁未通过（只验本笔涉及的文件）：')
-  console.error(`${sizeCheck.stderr ?? ''}`.trimEnd())
-  console.error('[pre-commit] 做法：先抽离再补功能；确实必须增长，就在同一提交里更新 scripts/file-size-baseline.json。')
-  console.error('[pre-commit] 紧急回滚可跳过：SKIP_PRE_COMMIT=1 git commit …')
+const sizeVerdict = fileSizeCheckVerdict({
+  status: sizeCheck.status,
+  timedOut: timedOut(sizeCheck),
+  stdout: sizeCheck.stdout,
+  stderr: sizeCheck.stderr,
+  ...(sizeCheck.error === undefined || sizeCheck.error === null ? {} : { spawnError: sizeCheck.error.message })
+})
+if (sizeVerdict.decision === 'block') {
+  for (const line of sizeVerdict.lines) console.error(`[pre-commit] ${line}`)
   dropTree()
   process.exit(1)
-} else if (sizeCheck.status !== 0) {
-  // 跑不起来 ≠ 违规：与生成器、tsc 超时同一姿态——明说「这次没检查」，不静默通过。
-  say(`体积检查没能跑起来（${String(sizeCheck.status ?? sizeCheck.error?.message ?? 'spawn')}），本次没有检查；请自己跑 pnpm check:file-size。`)
-} else {
-  say(`${(sizeCheck.stdout ?? '').trim()}（${sizeMs}ms）`)
+}
+{
+  const summary = sizeVerdict.lines.join(' ')
+  if (summary !== '') say(`${summary}（${sizeMs}ms）`)
 }
 
 /**
