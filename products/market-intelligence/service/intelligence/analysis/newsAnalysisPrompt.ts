@@ -7,7 +7,7 @@ import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective } from './analysisOutputLanguage'
 import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
-import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
+import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
 import { newsQualityCriteria } from './newsQualityCriteria'
 import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
@@ -107,6 +107,7 @@ export function buildNewsAnalysisMessages(
     asOf: snapshot.asOf,
     dataCutoff: snapshot.dataCutoff
   })
+  logThinNewsPromptSlice({ channel: 'product', asOf: snapshot.asOf, marketFacts: slice.marketFacts.length, totalFacts: slice.totalFacts })
   const size = newsPromptMessageSize(userContent)
   console.log(JSON.stringify({
     marker: 'MI_NEWS_PROMPT_SLICE', channel: 'product', itemId: snapshot.trigger?.itemId ?? null,

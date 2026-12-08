@@ -104,16 +104,14 @@ type NewsModelOutput = Readonly<{
  */
 const GAP_COPY = Object.freeze({
   'zh-CN': {
-    item: { amount: '金额', symbol: '标的', time: '时间', 'market-data': '市场读数' },
-    state: { 'not-yet': '尚未公布', 'source-empty': '来源里没有', unreadable: '读不出来' },
-    pair: (item: string, state: string) => `${item}${state}`,
-    join: '；', end: '。', fallbackWhen: '等这些信息可读之后再判断。', cannotJudge: '无法判断；'
+    summary: '这次能核对的数据不全，先不给方向，判断的可信度偏低。',
+    cannotJudge: '先不下判断；',
+    fallbackWhen: '等数据齐了再看。'
   },
   'en-US': {
-    item: { amount: 'The amount', symbol: 'The symbol', time: 'The time', 'market-data': 'The market figures' },
-    state: { 'not-yet': 'is not available yet', 'source-empty': 'is missing at the source', unreadable: 'cannot be read' },
-    pair: (item: string, state: string) => `${item} ${state}`,
-    join: '; ', end: '.', fallbackWhen: 'once this information can be read.', cannotJudge: 'Cannot tell yet; '
+    summary: 'Not enough data to check this one, so there is no call yet.',
+    cannotJudge: 'No call yet; ',
+    fallbackWhen: 'revisit once the data is there.'
   }
 } as const)
 
@@ -132,9 +130,8 @@ export function toSummaryParagraphs(
   const summary = join([record.what.actor, record.what.action, record.what.whyRelated])
   if (record.gaps.length > 0) {
     const copy = GAP_COPY[language]
-    const missing = record.gaps.map(gap => copy.pair(copy.item[gap.item], copy.state[gap.state])).join(copy.join)
-    const when = join(record.gaps.map(gap => gap.note)) || copy.fallbackWhen
-    return { summary, change: `${missing}${copy.end}`, causalChain: `${copy.cannotJudge}${when}` }
+    // 一句总括，不逐项铺；`gaps` 的逐项细节留在结构化记录里供排查，不上屏。
+    return { summary, change: copy.summary, causalChain: `${copy.cannotJudge}${copy.fallbackWhen}` }
   }
   return {
     summary,

@@ -1570,10 +1570,11 @@ describe('news line through the orchestrator (R39 C)', () => {
     await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
     const summary = (commitSuccessfulAnalysis.mock.calls[0]![0] as Record<string, unknown>).summary as Record<string, unknown>
     const conclusion = summary.conclusion as Record<string, unknown>
-    // 第二段说缺哪一项，第三段说无法判断 + 何时能判断。
-    expect(conclusion.change).toBe('金额尚未公布。')
-    expect(conclusion.causalChain).toContain('无法判断')
-    expect(conclusion.causalChain).toContain('等后续披露才能判断')
+    // 2026-12-08：第二段只给一句人话总括（不逐项铺内部话），第三段说先不下判断。
+    expect(conclusion.change).toBe('这次能核对的数据不全，先不给方向，判断的可信度偏低。')
+    expect(conclusion.causalChain).toContain('先不下判断')
+    // 模型的 `gaps.note` 不再上屏（那是细节，留给结构化记录）。
+    expect(conclusion.causalChain).not.toContain('等后续披露才能判断')
     // 判不了却给方向是需求稿禁止的：机制里那句「短期偏空」不许漏到读者正文。
     expect(conclusion.causalChain).not.toContain('偏空')
     expect(conclusion.causalChain).not.toContain('短期')

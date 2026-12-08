@@ -69,6 +69,27 @@ function baseOutput(): Record<string, unknown> {
   }
 }
 
+it('判不了时正文只说一句人话，不出现内部词（2026-12-08）', () => {
+  // 线上那六条：`市场读数读不出来；时间来源里没有。`——「读数/来源/快照/证据」都是我们内部的话。
+  const paragraphs = toSummaryParagraphs({
+    what: { evidenceRefId: 'news:item-1', actor: '据报道，', action: '某公司宣布裁员。', whyRelated: '风险偏好走弱，对 BTC 偏空。', stance: 'bearish' },
+    reading: { checks: [], contradiction: false, verdict: 'unrelated' },
+    outlook: { direction: 'range', mechanism: '内部机制描述', watchFor: [], invalidation: { refKind: 'fact', factId: 'fact-A' } },
+    gaps: [
+      { item: 'market-data', state: 'unreadable' },
+      { item: 'time', state: 'source-empty' }
+    ]
+  }, 'zh-CN')
+  for (const forbidden of ['读数', '来源', '快照', '证据', '字段', '读不出来', '未提供']) {
+    expect(paragraphs.change, forbidden).not.toContain(forbidden)
+    expect(paragraphs.causalChain, forbidden).not.toContain(forbidden)
+  }
+  // 一句总括，不逐项铺：第二段只有一个句号。
+  expect(paragraphs.change.match(/。/g) ?? []).toHaveLength(1)
+  // 判不了就不给方向，也不把模型写好的机制段搬上来。
+  expect(paragraphs.causalChain).not.toContain('内部机制描述')
+})
+
 it('按事件发生时间的原文表述放行，空表述按形状拒收（2026-12-07）', () => {
   // 正文写明时点：给原文表述（可选换算时刻）就通过——代码只校验「有表述」，不去替模型换算。
   const withTime = validate(output => {
@@ -173,14 +194,15 @@ it('rejects a percentage that has no snapshot source', () => {
   })).toBe(newsInterpretationRules.numberNotInSnapshot)
 })
 
-it('turns gaps into “what is missing” + “cannot judge yet”, and writes no direction', () => {
+it('turns gaps into one reader sentence plus “no call yet”, and writes no direction', () => {
   const result = validate(output => {
     (output.gaps as unknown[]) = [{ item: 'amount', state: 'not-yet', note: '原文没给金额，等后续披露才能判断。' }]
   })
   if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
-  // 产品口径：判不了时第二段说缺哪一项，第三段说无法判断 + 何时能判断，不写方向。
-  expect(result.paragraphs.change).toBe('金额尚未公布。')
-  expect(result.paragraphs.causalChain).toBe('无法判断；原文没给金额，等后续披露才能判断。')
+  // 产品口径（2026-12-08 改）：判不了时第二段只给**一句人话总括**，细节留给结构化记录；
+  // 第三段说「先不下判断 + 等什么」，不写方向。逐项铺「金额尚未公布」那种内部话已废弃。
+  expect(result.paragraphs.change).toBe('这次能核对的数据不全，先不给方向，判断的可信度偏低。')
+  expect(result.paragraphs.causalChain).toBe('先不下判断；等数据齐了再看。')
   expect(result.paragraphs.causalChain).not.toContain('偏空')
   expect(result.paragraphs.causalChain).not.toContain('短期偏空')
   // 缺口句里没有读数时刻：时刻那条在有 gaps 时不适用（第二段不是读数段）。

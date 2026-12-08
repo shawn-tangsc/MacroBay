@@ -22,6 +22,11 @@ export const newsPromptSlicePolicy = Object.freeze({
   maximumMarketFacts: 12,
   /** 日历事实上限：`watchFor` 只可能指到少数几场。 */
   maximumCalendarFacts: 6,
+  /**
+   * 盘面读数下限（2026-12-08 实测定的）：低于它说明这次切片大概率选歪了（比如只剩价格收益、
+   * 没有 ETF/费率），模型会写「拿不到数据」而快照里其实有——落告警，别静默。
+   */
+  minimumMarketFacts: 4,
   /** 切片后一条用户消息的字节上限：超了要能在日志里看出来，不静默。 */
   expectedMaximumBytes: 12 * 1024
 })
@@ -91,18 +96,22 @@ export function selectNewsPromptFacts(snapshot: NewsPromptSliceInput): NewsPromp
     ? []
     : facts.filter(fact => fact.evidenceRefId === trigger.evidenceRefId)
 
-  // 盘面读数：同 (域, 主语, 指标) 只留最新一条，再按时间取前 N。重复的同名读数只会让模型二选一。
-  const seen = new Set<string>()
-  const marketFacts = facts
-    .filter(isMarketReading)
-    .sort(byNewestFirst)
-    .filter(fact => {
-      const key = `${fact.domain}|${fact.subject ?? ''}|${fact.metric}`
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-    .slice(0, newsPromptSlicePolicy.maximumMarketFacts)
+  // 盘面读数怎么挑（2026-12-08 实测修正）：
+  // 原来按 (域, 主语, 指标) 去重再砍最新 N 条，结果**逐小时的价格收益**把队列占满，
+  // 日频的 ETF 净流与资金费率全被挤出——模型于是说「拿不到盘面数据」，而快照里其实有。
+  // 现在：先按**指标**去重（同一指标只留最新一条），再保证**每个域至少一条**（capital /
+  // funding / cross-asset / macro，快照里有才算），剩下的按时间补齐。
+  const allMarket = facts.filter(isMarketReading).sort(byNewestFirst)
+  const byMetric = new Map<string, AgentFact>()
+  for (const fact of allMarket) if (!byMetric.has(fact.metric)) byMetric.set(fact.metric, fact)
+  const marketFacts: AgentFact[] = [...byMetric.values()].slice(0, newsPromptSlicePolicy.maximumMarketFacts)
+  for (const domain of ['capital', 'funding', 'cross-asset', 'macro'] as const) {
+    if (marketFacts.some(fact => fact.domain === domain)) continue
+    const candidate = allMarket.find(fact => fact.domain === domain)
+    if (candidate === undefined) continue
+    if (marketFacts.length < newsPromptSlicePolicy.maximumMarketFacts) marketFacts.push(candidate)
+    else marketFacts[marketFacts.length - 1] = candidate
+  }
 
   const calendarFacts = facts
     .filter(isCalendarFact)
@@ -129,4 +138,22 @@ export function selectNewsPromptFacts(snapshot: NewsPromptSliceInput): NewsPromp
 export function newsPromptMessageSize(content: string): Readonly<{ bytes: number; estimatedTokens: number }> {
   const bytes = Buffer.byteLength(content, 'utf8')
   return { bytes, estimatedTokens: Math.ceil(bytes / 4) }
+}
+
+/** 盘面读数太少时的告警：**日志可见**，不改变输出（切片本身没有判据上的错，只是选了太少）。 */
+export function logThinNewsPromptSlice(input: Readonly<{
+  channel: 'product' | 'dsh'
+  asOf: string
+  marketFacts: number
+  totalFacts: number
+}>): void {
+  if (input.marketFacts >= newsPromptSlicePolicy.minimumMarketFacts) return
+  console.warn(JSON.stringify({
+    marker: 'MI_NEWS_PROMPT_SLICE_THIN',
+    channel: input.channel,
+    asOf: input.asOf,
+    marketFacts: input.marketFacts,
+    minimum: newsPromptSlicePolicy.minimumMarketFacts,
+    factsTotal: input.totalFacts
+  }))
 }

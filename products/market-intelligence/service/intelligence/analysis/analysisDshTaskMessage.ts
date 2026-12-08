@@ -2,7 +2,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 
 import { analysisPromptSchemaExample } from './analysisOutputLanguage'
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
-import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
+import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsQualityCriteria } from './newsQualityCriteria'
@@ -215,6 +215,7 @@ function newsTaskMessages(input: Readonly<{
   // 没有系统消息：人设归 bot 自己的 SKILL.md。
   const content = lines.join('\n')
   // 两个数（整包多少条、发了多少条、多少字节）落日志：下次不用再靠人抓包判断有没有回流。
+  logThinNewsPromptSlice({ channel: 'dsh', asOf: task.asOf, marketFacts: slice.marketFacts.length, totalFacts: slice.totalFacts })
   const size = newsPromptMessageSize(content)
   console.log(JSON.stringify({
     marker: 'MI_NEWS_PROMPT_SLICE', channel: 'dsh', asOf: task.asOf,

@@ -117,6 +117,23 @@ describe('新闻线切片', () => {
     expect(slice.triggerFact?.factId).toBe(`triggered-news:${itemId}`)
   })
 
+  it('keeps daily fundamentals in the slice instead of filling it with hourly price returns', () => {
+    // 2026-12-08 实测：切片只挑了 12 条 cross-asset 小时收益，ETF 净流/费率被挤掉，
+    // 模型于是说「市场读数读不出来」，而快照里明明有。这里钉住「每个域至少一条」。
+    const hourly = Array.from({ length: 30 }, (_, index) => ({
+      factId: `mi-fact-hourly-${index}`, evidenceRefId: `mi-ev-hourly-${index}`,
+      metric: 'price-return-24h', domain: 'cross-asset', subject: 'BTC',
+      value: 1, unit: 'percent', observedAt: new Date(Date.parse(asOf) - index * 60_000).toISOString()
+    })) as unknown as AgentFact[]
+    const etf = { ...hourly[0]!, factId: 'mi-fact-etf', evidenceRefId: 'mi-ev-etf', metric: 'etf-net-flow-usd', domain: 'capital', observedAt: '2026-12-05T00:00:00.000Z' }
+    const funding = { ...hourly[1]!, factId: 'mi-fact-funding', evidenceRefId: 'mi-ev-funding', metric: 'funding-rate-percent', domain: 'funding', observedAt: '2026-12-05T00:00:00.000Z' }
+    const slice = selectNewsPromptFacts({ facts: [...hourly, etf, funding] as never, asOf })
+    const metrics = slice.marketFacts.map(fact => fact.metric)
+    expect(metrics).toContain('etf-net-flow-usd')
+    expect(metrics).toContain('funding-rate-percent')
+    expect(new Set(slice.marketFacts.map(fact => fact.domain))).toEqual(new Set(['capital', 'funding', 'cross-asset']))
+  })
+
   it('keeps validation passing on the sliced message: two real readings still satisfy the contract', () => {
     // 切片后模型手上只有十几条读数，校验仍按整份快照判——只要它引的是真读数就通过。
     const snapshot = bigSnapshot()
