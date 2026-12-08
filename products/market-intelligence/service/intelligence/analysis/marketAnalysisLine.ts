@@ -100,6 +100,8 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
             cutoff: deps.snapshot.asOf,
             summary: validated.conclusion.summary,
             ...(validated.sessionPlan === undefined ? {} : { sessionPlan: validated.sessionPlan }),
+            // 正文四段与时间轴同一份（用户 2026-12-08）：推送不再另拼「结论 + 建议/避免」。
+            ...narrativeForPush(validated as unknown as { sessionNarrative?: unknown }),
             conclusionDirection: validated.conclusion.direction,
             occurredAt: deps.now
           }))
@@ -114,6 +116,36 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     }
   }
 })
+
+/**
+ * 推送正文要用的两样（与时间轴同源）：四段本体 + 读数触发那句的依据。
+ *
+ * 都从这次运行的摘要里取（`sessionNarrative`）；旧记录没有就整块不传——推送退回老模板，
+ * 不回改历史、也不编一段四段出来。字段按 unknown 读：摘要在契约上是宽形状。
+ */
+function narrativeForPush(summary: Readonly<{ sessionNarrative?: unknown }>): Readonly<{
+  narrativeSections?: readonly string[]
+  trigger?: Readonly<{
+    ruleId: string
+    dataDay?: string
+    readings: readonly Readonly<{ key: string; value: number }>[]
+    revision?: Readonly<{ key: string; previous: number; current: number }>
+    retry?: boolean
+  }>
+}> {
+  const narrative = summary.sessionNarrative
+  if (typeof narrative !== 'object' || narrative === null) return {}
+  const record = narrative as Record<string, unknown>
+  const textOf = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
+  const sections = [textOf(record.previous), textOf(record.judgement), textOf(record.expectation), textOf(record.plan)]
+    .filter(section => section !== '')
+  const trigger = record.trigger
+  const hasTrigger = typeof trigger === 'object' && trigger !== null && typeof (trigger as { ruleId?: unknown }).ruleId === 'string'
+  return {
+    ...(sections.length === 0 ? {} : { narrativeSections: sections }),
+    ...(hasTrigger ? { trigger: trigger as NonNullable<ReturnType<typeof narrativeForPush>['trigger']> } : {})
+  }
+}
 
 /** 诊断出口：不传就不记（headless 装配），传了就不许它自己抛。 */
 function reportPushDiagnostic(

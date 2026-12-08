@@ -37,6 +37,16 @@ export type AnalysisConclusionNotice = Readonly<{
   conclusionDirection: 'bullish' | 'bearish' | 'range' | 'undecided' | 'mixed'
   /** 盘口的两段动作（避免／建议）：手机推送要给读者「该干什么」，读数留在详情。 */
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
+  /** 正文四段（结论/论据/判断/操作建议）：与时间轴同一份，推送不再另拼一套。 */
+  narrativeSections?: readonly string[]
+  /** 读数触发时那句「刚刚触发」的依据（规则、数据日、读数、修订/补跑）。 */
+  trigger?: Readonly<{
+    ruleId: string
+    dataDay?: string
+    readings: readonly Readonly<{ key: string; value: number }>[]
+    revision?: Readonly<{ key: string; previous: number; current: number }>
+    retry?: boolean
+  }>
   /**
    * 这条推送是哪个角色发的（手机「回复这条」要靠它落到那个角色）。
    * 取不到就不传——平台契约里它可选，缺了照常发；`analysisSourceAgent.ts` 是唯一判据。
@@ -127,6 +137,8 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
           summary: notice.summary,
           ...(notice.bodyByLanguage === undefined ? {} : { bodyByLanguage: notice.bodyByLanguage }),
           ...(notice.sessionPlan === undefined ? {} : { sessionPlan: notice.sessionPlan }),
+          ...(notice.narrativeSections === undefined ? {} : { narrativeSections: notice.narrativeSections }),
+          ...(notice.trigger === undefined ? {} : { trigger: notice.trigger }),
           direction: notice.conclusionDirection,
           // 标题按这次运行的来源取（一处判据在 `triggerOriginOf`）；认不出写「来源未知」。
           originCategory: triggerOriginOf({

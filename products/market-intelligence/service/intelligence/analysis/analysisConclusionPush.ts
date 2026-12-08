@@ -3,6 +3,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
+import { composeNarrativePushBody, composePlanLines, type NarrativePushInput } from './analysisConclusionPushNarrativeBody'
 import { firstClause, firstSentenceEnd } from './analysisConclusionText'
 
 /**
@@ -245,7 +246,7 @@ export function bodyLanguageOf(text: string): AnalysisPushLanguage {
 }
 
 /**
- * 正文：一句结论 + 半句理由 + 末尾的方向词。
+ * 正文：一句结论 + 半句理由 + 末尾的方向词（四段记录则交给 `composeNarrativePushBody`）。
  *
  * 理由只取结论之后的半句——不另写句子，也不把三段正文塞进来。证据条数**不进正文**
  * （2026-12-01 用户的取舍：手机上只有来源、结论与方向有用），方向词由调用方传进来，
@@ -255,9 +256,9 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   summary: string
   reason?: string
   direction: AnalysisConclusionDirection
-  /** 盘口的两段动作：推送里必须各有一次，读者要的是「我该干什么」。 */
+  /** 盘口的两段动作（为空的那一行连标签一起省略）。 */
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
-}>): Readonly<{ text: string; language: AnalysisPushLanguage }> {
+}> & NarrativePushInput): Readonly<{ text: string; language: AnalysisPushLanguage }> {
   const summary = input.summary.trim()
   const reason = (input.reason ?? '').trim()
   const half = reason.length === 0 ? '' : `，${firstClause(reason)}`
@@ -273,15 +274,12 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   // 一句一行对**中英都成立**（产品经理 2026-12-02 A5：排版与语言无关）；
   // 只有方括号按语言分支——中文 `【偏空】`，英文不加括号但**仍独立成行**。
   // 盘口：两段动作跟着结论走，各占一行（读数留在详情，推送只给「做什么/别做什么」）。
-  const planLines = input.sessionPlan === undefined
-    ? []
-    : [
-      `${sessionPlanCopy(language, 'suggested')}${input.sessionPlan.suggested.trim()}`,
-      `${sessionPlanCopy(language, 'avoid')}${input.sessionPlan.avoid.trim()}`
-    ]
+  // 两段动作：空的不印标签（用户 2026-12-08 真机：短版 `sessionPlan` 为空，推送印出两行空壳）。
+  const planLines = composePlanLines(input.sessionPlan, language)
+  const narrativeBody = composeNarrativePushBody({ language, term, narrativeSections: input.narrativeSections, trigger: input.trigger }) // 四段与时间轴同源
+  if (narrativeBody !== undefined) return Object.freeze({ text: narrativeBody, language })
   const text = [...lines, ...planLines, language === 'zh-CN' ? `【${term}】` : term].join('\n')
-  // 盘口档：正文预算 300 字、读数不许堆成清单。**不截断**（仓规：超长改提示词），
-  // 只落诊断，供事后核「模型有没有守写法约束」。
+  // 盘口档预算诊断：不截断（超长改提示词），只落一条留痕供事后核。
   if (input.sessionPlan !== undefined) {
     const length = [...text].length
     const percents = percentCountOf(text)
@@ -337,7 +335,6 @@ export function directionTerm(direction: AnalysisConclusionDirection, language: 
   const terms = analysisConclusionPushPolicy.conclusionDirectionTerms[language]
   return terms[direction] ?? terms.undecided
 }
-
 
 /**
  * 推送标题开头的「徽记＋干支名」：**服务侧一份同字副本**（A7 附录 A 1019–1041）。
@@ -452,8 +449,18 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
    * ——「来源未知」是一个诚实的答案，「猜一个」不是。
    */
   originCategory?: TriggerOriginCategory
-  /** 盘口的两段动作：推送正文里各占一行。 */
+  /** 盘口的两段动作：推送正文里各占一行（空的不印标签）。 */
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
+  /** 正文四段（与时间轴同源）；给了就用它，不再拼「结论 + 建议/避免」。 */
+  narrativeSections?: readonly string[]
+  /** 读数触发时最前面那句「刚刚触发」的依据。 */
+  trigger?: Readonly<{
+    ruleId: string
+    dataDay?: string
+    readings: readonly Readonly<{ key: string; value: number }>[]
+    revision?: Readonly<{ key: string; previous: number; current: number }>
+    retry?: boolean
+  }>
   /** 这次运行的模块 id（`AnalysisRun.moduleId`）：标题的徽记与干支名按它取。 */
   originModuleId?: string | null
   /** 去重键的第一分量：这一跑的触发键（手动发送是 `manual:<事件组>`）。 */
@@ -471,7 +478,9 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
   const body = buildAnalysisConclusionBody({
     summary: input.summary, direction: input.direction,
-    ...(input.sessionPlan === undefined ? {} : { sessionPlan: input.sessionPlan })
+    ...(input.sessionPlan === undefined ? {} : { sessionPlan: input.sessionPlan }),
+    ...(input.narrativeSections === undefined ? {} : { narrativeSections: input.narrativeSections }),
+    ...(input.trigger === undefined ? {} : { trigger: input.trigger })
   })
   const bodyIn = (language: 'zh-CN' | 'en-US'): string => input.bodyByLanguage?.[language] ?? body.text
   const badgeKey = analysisConclusionPushBadgeKeyOf({
