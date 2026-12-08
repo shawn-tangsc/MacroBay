@@ -1,3 +1,4 @@
+import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {
   NEWS_SENTIMENT_BODY_SOURCE_IDS,
@@ -42,7 +43,7 @@ export function createNewsSentimentEnrichmentService(deps: {
   return {
     async enrichItems(input: { itemIds?: string[]; limit?: number }): Promise<NewsSentimentEnrichmentResult> {
       const items = deps.pipeline.listItems()
-      const limit = input.limit ?? deps.maxPerRun ?? 20
+      const limit = input.limit ?? deps.maxPerRun ?? newsBudgetLimits().enrichPerRun
       const requested = input.itemIds?.length
         ? input.itemIds
         : items

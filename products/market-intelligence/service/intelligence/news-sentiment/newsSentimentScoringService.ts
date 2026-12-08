@@ -21,6 +21,7 @@ import { isUsableChineseTitle } from './newsTitleLanguage'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import { storyKeyOf } from './newsSentimentStoryKey'
 import { createNewsStoryPeerReader } from './newsStoryPeerReader'
+import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import { createNewsSentimentAlertOutlet } from './newsSentimentAlertOutlet'
 import type { NewsSentimentAlertDeliverResult } from './newsSentimentAlertOutlet'
 import { buildSentimentAlertRequest } from './newsSentimentAlertRequest'
@@ -193,10 +194,9 @@ export function createNewsSentimentScoringService(deps: {
 
       const admitted = deps.pipeline.listItems().filter(isAdmittedNewsItem)
       const requestedIds = input.itemIds?.length ? new Set(input.itemIds) : undefined
-      // One number for the whole pass: how many items it may judge is also how many model calls it
-      // may spend, and a retry is spent from the same allowance. A second counter would drift from
-      // this one the day either changes (the lesson of the analysis budget).
-      const runBudget = Math.max(1, input.limit ?? deps.maxPerRun ?? 20)
+      // 一轮评分的上限只有一处（`newsBudgetLimits`，稳态 20）：判多少条就等于最多花多少次模型调用，
+      // 重试也从同一份额度里扣——另立一个计数器，改动哪天两边就会漂。
+      const runBudget = Math.max(1, input.limit ?? deps.maxPerRun ?? newsBudgetLimits().scorePerRun)
       const candidates = admitted
         .filter((item) => !requestedIds || requestedIds.has(item.itemId))
         // 有没有旧判定在写之前就要知道：**第一次判定**才算「来了条新闻」，后补/重跑都不补发。

@@ -5,7 +5,9 @@ import {
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
-import { classifyFreezeFailure, signalFreezeFailureCodes } from '../store/marketAnalysisRepository'
+import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
+import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
+import { budgetObservationNotice } from '../analysis/analysisBudgetObservationNotice'
 import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
 import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
@@ -70,7 +72,11 @@ type Dependencies = Readonly<{
 
 const canonicalUtc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 
-export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Dependencies, options: Readonly<{ startRecovery?: boolean; now?: () => string }> = {}): Readonly<{ applySchedules: (enabled: boolean) => void }> {
+export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Dependencies, options: Readonly<{
+ startRecovery?: boolean; now?: () => string }> = {}): Readonly<{ applySchedules: (enabled: boolean) => void }> {
+  // 测量期明证（用户 2026-12-09）：额度被解除时必须能在日志里看到，否则下一个人会以为这是默认行为。
+  // 句子只有一处实现（`analysisBudgetObservationNotice`），不在这里另拼一段。
+  console.log(budgetObservationNotice())
   jobRuntime.registerHandler(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, async (payload, context) => {
     // `moduleId` 必须在这张白名单里：信号那一批的模块随载荷进来，冻结阶段原样写进运行行
     // （`freezeSnapshot` → `runs.enqueue`），徽记与 `validateRun` 的防分叉断言都读它。
@@ -130,9 +136,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
         deps.abandonSignalAttempt?.({
           attemptLedgerId: payload.attemptLedgerId,
           // 临时 vs 确定分两类写（收口 A）：只有临时那类进可重试集合。
-          reasonCode: classifyFreezeFailure(error instanceof Error ? error.message : 'analysis-freeze-job-failed') === 'transient'
-            ? signalFreezeFailureCodes.transient
-            : signalFreezeFailureCodes.permanent,
+          reasonCode: freezeFailureReasonCodeOf(error),
           detail: error instanceof Error ? error.message : 'analysis-freeze-job-failed'
         })
       }
@@ -385,3 +389,4 @@ function isCanonicalUtc(value: string): boolean {
   if (!canonicalUtc.test(value)) return false
   try { return new Date(value).toISOString() === value } catch { return false }
 }
+

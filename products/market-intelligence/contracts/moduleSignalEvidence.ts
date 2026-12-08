@@ -1,3 +1,4 @@
+import { newsBudgetLimits } from './newsBudgetLimits'
 import { isCanonicalSignalTime, moduleSignalPolicy, signalCalendarDayMs, type ModuleSignal, type SignalSeverity, type SignalWindow } from './moduleSignal'
 import { SignalLedgerError, signalLedgerErrorCodes } from './signalLedgerErrors'
 
@@ -43,7 +44,12 @@ export const moduleSignalEvidencePolicy = Object.freeze({
   optionalEntryKey: 'dedupeKey' as const,
   optionalSkippedKey: 'dedupeKeys' as const,
   /** 一批最多记这么多成员键：与读数的条数上限同一个量级，防的是一行被写成一本账。 */
-  maximumMemberKeys: 24,
+  /**
+   * 一批最多记几个成员键。2026-12-09 起跟随测量开关：`measure` 时无上限
+   * （用户要求放开单批上限），`enforce` 时回到 24。**形状校验与切批读同一份**，
+   * 两处各写一个数会让「校验通过但切批仍按 24 切」这种半放开状态出现。
+   */
+  get maximumMemberKeys(): number { return newsBudgetLimits().memberKeys },
   decisions: Object.freeze({ skipped: 'skipped', queued: 'queued', recorded: 'recorded' } as const),
   /**
    * Batch order, most severe first. The same order the prompt truncates in, so the entry the panel
