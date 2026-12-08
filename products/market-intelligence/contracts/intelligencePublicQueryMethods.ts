@@ -16,6 +16,8 @@ export const INTELLIGENCE_PUBLIC_QUERY_METHODS = {
   queryLongShortRatio: 'intelligence.queryLongShortRatio',
   queryLiquidationMapReference: 'intelligence.queryLiquidationMapReference',
   queryFootprintDensity: 'intelligence.queryFootprintDensity',
+  /** 驾驶舱读数（2026-12-08）：一个页面一次读，9 段各带 state/asOf/stale。 */
+  queryCockpitReadings: 'intelligence.queryCockpitReadings',
   queryMarketDivergence: 'intelligence.queryMarketDivergence',
   queryModuleSignalRead: 'intelligence.queryModuleSignalRead',
   queryCapitalConditionsSnapshot: 'intelligence.queryCapitalConditionsSnapshot',
