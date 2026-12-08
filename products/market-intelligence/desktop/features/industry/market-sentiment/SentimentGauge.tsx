@@ -3,10 +3,11 @@ import { LoadingSpinner } from '@platform/ui/components/loading'
 import type { FearGreedSnapshotBucket } from '../../../../contracts/intelligenceQueryContracts'
 import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
 import type { SourceCellOff } from '../shared/sourceCellOff'
-import { GaugeChart } from './DefensivePremiumCharts'
+import { FearGreedDial } from './FearGreedDial'
 
 /**
- * 仪表那一列（定稿 §4.4）：**ECharts 仪表**（`b56f86a8c` 那套）——五段弧、指针、圆盘里的分数。
+ * 仪表那一列（定稿 §4.4）。**2026-12-08 换成金属拟物仪表**（`FearGreedDial`：切图弧 + 位图针 +
+ * 旋钮），不再是 ECharts 的五段弧——用户要的是实体表盘的质感。
  *
  * 用户 2026-11-24：两侧的格名落到**图下面那一行**（行高 22、与图间距 6）；这一列的档位词反过来
  * 抬到**弧的上方**、仍在 168 图位之内（绝对定位，不新增行），所以中列图下没有行。
@@ -38,7 +39,7 @@ export function SentimentGauge({ state, cellOff, titleId, bucketLabels }: Readon
 
   return <div className="mi-defensive-premium__col mi-defensive-premium__col--gauge" role="group" aria-labelledby={titleId} data-sentiment-gauge>
     <div className="mi-defensive-premium__chart-slot">
-      <GaugeChart score={reading?.score} />
+      <FearGreedDial score={reading?.score} />
       {/* 档位词在**弧上方**、图位之内（用户 2026-11-24）：绝对定位，不新增行——中列到 168 就结束，
           两侧到 196（168 + 6 + 22），所以「三列底边同线」不再成立，但三张图的图位仍同线。
           词盒 6…22.5（top 6、行高 16.5），弧顶 31，词底到弧顶 8.5。

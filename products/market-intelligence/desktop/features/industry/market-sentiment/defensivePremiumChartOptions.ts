@@ -1,5 +1,5 @@
 import type { ComposeOption } from 'echarts/core'
-import type { GaugeSeriesOption, LineSeriesOption } from 'echarts/charts'
+import type { LineSeriesOption } from 'echarts/charts'
 import type { GridComponentOption, TooltipComponentOption } from 'echarts/components'
 
 import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../../../contracts/intelligenceQueryContracts'
@@ -23,7 +23,7 @@ export type { ChartFonts, ChartPalette, ChartTheme } from './defensivePremiumCha
 
 /** 只组合这三张图用到的系列与组件：按需注册，不整包引 ECharts。 */
 export type ChartOption = ComposeOption<
-  LineSeriesOption | GaugeSeriesOption | GridComponentOption | TooltipComponentOption
+  LineSeriesOption | GridComponentOption | TooltipComponentOption
 >
 
 /**
@@ -322,92 +322,5 @@ function lineChartOption(input: {
         }
       })
     }]
-  }
-}
-
-/** 仪表：五段弧 + 指针 + 圆盘里的分数；**图里没有任何字**（档位词在头栏中轨，用户 2026-11-24）。
- *  画布与两侧走势图同为 168、在 240 列里居中；半径 min(w/2 − 10, h − 22)——240 列下是 110。
- *
- *  圆心按**整块垂直居中**定（界面 2026-11-24）：弧顶到盘底这一块在 168 里上下各留 26，
- *  所以圆心 = 盘心 = 67.3%（y = 113）：弧顶 31、弦 113、盘底 142。
- *  此前那版「可见弧底与轴底差 ≤4」（85.1%、y = 143）与本条互斥，作废——只留一条护栏：
- *  盘底 142 不许低于两侧轴底 168 − 24 = 144。 */
-export function gaugeChartOption(input: {
-  score: number | undefined
-  width: number
-  height: number
-  palette: ChartPalette
-  fonts: ChartFonts
-}): ChartOption {
-  const { palette, fonts } = input
-  const pointer = input.score !== undefined
-  const radius = Math.max(24, Math.min(input.width / 2 - 10, input.height - 22))
-  // 盘心那个圆盘（用户 2026-11-24：中间是个空盘，只有一个 11 和一根半路的指针，像没画完）。
-  // 盘半径取弧半径的 35%（240 列下 110 × 0.35 ≈ 38），底色是卡片面、一条细边让它从背景里立起来；
-  // 分数落在盘心。指针长度做到接近弧内缘（半径减 10，那 10 就是弧的描边宽）。
-  // 界面 2026-11-24 定稿：整块（弧顶→盘底）在 168 里上下各留 26，圆心 = 盘心 = 168 的 67.3%（y = 113）。
-  // 盘是**整圆**、半径 = 弧半径 × 0.35（184 列下 82 → 29），盘心与弧心同点，「11」就落在盘心；
-  // 护栏只有一条：盘底 113 + 29 = 142 不许低于两侧轴底 144。
-  const diskRadius = Math.round(radius * 0.35)
-  const pointerLength = Math.max(24, radius - 10)
-  const centerX = input.width / 2
-  const centerY = 0.673 * input.height
-  return {
-    animation: false,
-    aria: { enabled: false },
-    series: [{
-      type: 'gauge',
-      startAngle: 180,
-      endAngle: 0,
-      min: 0,
-      max: 100,
-      center: ['50%', '67.3%'],
-      radius,
-      axisLine: {
-        lineStyle: {
-          width: 10,
-          color: [
-            [0.2, palette.bands[0]], [0.4, palette.bands[1]], [0.6, palette.bands[2]],
-            [0.8, palette.bands[3]], [1, palette.bands[4]]
-          ]
-        }
-      },
-      pointer: { show: pointer, length: pointerLength, width: 3, itemStyle: { color: palette.text } },
-      // 盘不用 `anchor`：anchor 是整圆、画在指针之上但压在 detail 之下——上一版就是这样把「11」盖没了，
-      // 而且整圆底边出画布 4px 被切。改成下面 `graphic` 里的上半圆 + 数字：两者都画在系列之上，
-      // 圆盘先、数字后，于是指针从盘缘露出来、分数在盘里看得见。
-      anchor: { show: false },
-      axisTick: { show: false },
-      splitLine: { show: false },
-      axisLabel: { show: false },
-      // 分数不再由 `detail` 画（它会被盘盖住），改到 `graphic` 的最上层。
-      detail: { show: false },
-      data: [{ value: input.score ?? 0 }]
-    }],
-    // 盘 + 分数：整圆，圆心与弧心同一点；分数在盘心。两者都画在系列之上（先盘后字），
-    // 所以指针从盘缘露出来、数字不会被盘盖住（`anchor` 那次就是被盖没了）。
-    graphic: pointer ? [
-      {
-        type: 'circle',
-        z: 10,
-        shape: { cx: centerX, cy: centerY, r: diskRadius },
-        style: { fill: palette.surface, stroke: palette.grid, lineWidth: 1 }
-      },
-      {
-        type: 'text',
-        z: 11,
-        x: centerX,
-        y: centerY,
-        style: {
-          text: String(input.score ?? ''),
-          fill: palette.text,
-          fontSize: fonts.metricSm,
-          fontWeight: 650,
-          fontFamily: FONT,
-          align: 'center',
-          verticalAlign: 'middle'
-        }
-      }
-    ] : []
   }
 }

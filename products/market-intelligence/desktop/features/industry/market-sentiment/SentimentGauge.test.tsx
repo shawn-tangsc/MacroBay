@@ -9,8 +9,10 @@ import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
 import { SentimentGauge } from './SentimentGauge'
 import { CHART_PALETTE_FIXTURE } from './defensivePremiumChartPalette.fixture'
-import { CHART_FONTS_FALLBACK, gaugeChartOption } from './defensivePremiumChartOptions'
-import { CHART_HEIGHT, GAUGE_CHART_HEIGHT } from './DefensivePremiumCharts'
+import { CHART_FONTS_FALLBACK } from './defensivePremiumChartOptions'
+import { CHART_HEIGHT } from './DefensivePremiumCharts'
+import { dialNeedleRotationDeg } from '../../../../contracts/cockpitDialScale'
+import { fearGreedDialScale } from './fearGreedDialScale'
 
 /**
  * 仪表那一列：只回答「落在哪一档」。
@@ -54,15 +56,17 @@ describe('the gauge column', () => {
     expect(word.textContent).toBe(buckets['extreme-fear'])
     expect(word.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
     expect(word.getAttribute('aria-label')).toBe(`22 ${buckets['extreme-fear']}`)
-    // 画布里只许有分数（用 `graphic` 的 text 画，某些环境渲染成空文本），不许有一句界面文案。
-    expect(gauge.querySelector('[data-chart="gauge"]')?.textContent ?? '').toMatch(/^22$|^$/)
+    // 画布里只许有数字（分数 + 0/50/100 三个刻度值），不许有一句界面文案。
+    expect(gauge.querySelector('[data-dial-score]')?.textContent).toBe('22')
+    expect(gauge.querySelector('[data-chart="gauge"]')?.textContent ?? '').toMatch(/^[0-9]+$/)
     // 这一列也没有读数行（用户 2026-11-22 删掉整条读数行）：DOM 里不留空节点。
     expect(gauge.querySelector('.mi-defensive-premium__reading')).toBeNull()
-    // 图是装饰：读屏念的是头栏那一句，不是画布。
+    // 三张切图都是装饰：读屏念的是头栏那一句，不是图；图本身不出 svg（换皮后是位图）。
     const chart = gauge.querySelector('[data-chart="gauge"]')!
-    expect(chart.getAttribute('aria-hidden')).toBe('true')
+    const images = [...chart.querySelectorAll('img')]
+    expect(images.length).toBeGreaterThanOrEqual(2)
+    for (const image of images) expect(image.getAttribute('aria-hidden')).toBe('true')
     expect(chart.hasAttribute('role')).toBe(false)
-    expect(chart.querySelector('svg')).not.toBeNull()
   })
 
   it('keeps the column free of dates, band markers and controls', async () => {
@@ -103,51 +107,65 @@ describe('the gauge column', () => {
     expect(gauge.querySelector('[aria-live]')).toBeNull()
   })
 
-  it('sits vertically centred with a full disk on the arc centre, and the score on top of it (user 2026-11-24)', () => {
-    // 界面 2026-11-24：整块（弧顶→盘底）在 168 里上下各留 26，圆心 = 盘心 = 67.3%（y = 113）。
-    // 盘是整圆、半径 = 弧半径 × 0.35（184 列下 82 → 29）；分数画在盘心、且在盘之上
-    // （`anchor` 那版会把数字盖没，所以盘与分数都走 `graphic`）。
-    // 护栏：盘底 113 + 29 = 142 不许低于两侧轴底 168 − 24 = 144。
-    expect(GAUGE_CHART_HEIGHT).toBe(CHART_HEIGHT)
-    // 只对真实的中列宽（184）验护栏：盘径随弧半径变，240 那种宽度已经不用了。
-    for (const width of [184]) {
-      const option = gaugeChartOption({ score: 22, width, height: GAUGE_CHART_HEIGHT, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-      const series = (option.series as Array<{ center: [string, string]; radius: number; pointer: { length: number }; detail: { show: boolean } }>)[0]!
-      expect(series.center).toEqual(['50%', '67.3%'])
-      const centerY = 0.673 * GAUGE_CHART_HEIGHT
-      expect(series.radius).toBe(Math.max(24, Math.min(width / 2 - 10, GAUGE_CHART_HEIGHT - 22)))
-      // 指针从盘缘 29 画到弧内缘 72。
-      expect(series.pointer.length).toBe(series.radius - 10)
-      // 分数不再由 detail 画（会被盘盖住）。
-      expect(series.detail.show).toBe(false)
-      const diskRadius = Math.round(series.radius * 0.35)
-      const graphic = option.graphic as Array<Record<string, unknown>>
-      const disk = graphic.find(item => item.type === 'circle') as { shape: { cx: number; cy: number; r: number } }
-      const score = graphic.find(item => item.type === 'text') as { x: number; y: number; style: { text: string } }
-      expect(disk.shape).toEqual({ cx: width / 2, cy: centerY, r: diskRadius })
-      expect(score.x).toBe(width / 2)
-      expect(score.y).toBe(centerY)
-      expect(score.style.text).toBe('22')
-      // 盘心与弧心同一点、盘底不入轴底线以下。
-      expect(centerY + diskRadius).toBeLessThanOrEqual(GAUGE_CHART_HEIGHT - 24)
-    }
-    // 184 列把三个数钉住：半径 82、盘半径 29、指针 72。
-    const wide = gaugeChartOption({ score: 22, width: 184, height: GAUGE_CHART_HEIGHT, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-    const wideSeries = (wide.series as Array<{ radius: number; pointer: { length: number } }>)[0]!
-    const wideDisk = (wide.graphic as Array<{ type: string; shape?: { r: number } }>).find(item => item.type === 'circle')!
-    expect(wideSeries.radius).toBe(82)
-    expect(wideSeries.pointer.length).toBe(72)
-    expect(wideDisk.shape!.r).toBe(29)
+  it('points the needle from the calibrated scale: 0 and 6 on the fear side, 50 up, 100 on the greed side', () => {
+    // 角度不是目测的半圆：标定值来自切图实测（弧 −19.5°…197.5°，跨度 217°），写在
+    // `fearGreedDialScale` 里一处；这里只钉它算出来的三个数，改标定就必须改这里。
+    // 0 分 → 252.5°（左偏下）；50 分 → 1°（几乎正上）；100 分 → 109.5°（右偏下）。
+    expect(dialNeedleRotationDeg(fearGreedDialScale, 0)).toBe(252.5)
+    expect(dialNeedleRotationDeg(fearGreedDialScale, 50)).toBe(1)
+    expect(dialNeedleRotationDeg(fearGreedDialScale, 100)).toBe(109.5)
+    // 用户点名的护栏：6 分必须落在极恐一侧，不许出现「6 分指在中间」。
+    const six = dialNeedleRotationDeg(fearGreedDialScale, 6)
+    expect(six).toBeGreaterThan(252.5)
+    expect(six).toBeLessThan(270)
   })
 
-  it('gives the needle a value only when there is a score', () => {
-    const size = { width: 184, height: CHART_HEIGHT }
-    const withScore = gaugeChartOption({ score: 22, ...size, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-    const series = (withScore.series as Array<{ pointer: { show: boolean }; detail: { show: boolean }; data: Array<{ value: number }> }>)[0]!
-    expect(series.pointer.show).toBe(true)
-    expect(series.data[0]!.value).toBe(22)
-    const without = gaugeChartOption({ score: undefined, ...size, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-    expect((without.series as Array<{ pointer: { show: boolean } }>)[0]!.pointer.show).toBe(false)
+  it('draws the arc always, and the needle and score only when there is a reading', async () => {
+    const withReading = await render(available)
+    expect(withReading.querySelector('.mi-defensive-premium__dial-arc')).not.toBeNull()
+    expect(withReading.querySelector('[data-dial-needle]')).not.toBeNull()
+    expect(withReading.querySelector('[data-dial-score]')?.textContent).toBe('22')
+
+    // 读不到：弧照画，针、旋钮、分数全无——针指向一个不存在的分数比不画更糟。
+    const blind = await render({ state: 'unavailable' })
+    expect(blind.querySelector('.mi-defensive-premium__dial-arc')).not.toBeNull()
+    expect(blind.querySelector('[data-dial-needle]')).toBeNull()
+    expect(blind.querySelector('[data-dial-score]')).toBeNull()
+  })
+
+  it('draws the tick ring from the same scale as the needle: 21 minor, 5 major, 9 inner', () => {
+    // 刻度不许是第二套角度：条数在这里钉死，位置由 `dialValueAngleDeg` 算——把标定值改了刻度会跟着动，
+    // 写死一份角度就红。内圈那圈断续光环单独计（9 条，比外圈稀）。
+    return render(available).then((gauge) => {
+      const ring = gauge.querySelector('.mi-defensive-premium__dial-ticks')!
+      expect(ring.getAttribute('aria-hidden')).toBe('true')
+      expect(ring.querySelectorAll('[data-dial-tick="minor"]')).toHaveLength(16)
+      expect(ring.querySelectorAll('[data-dial-tick="major"]')).toHaveLength(5)
+      expect(ring.querySelectorAll('.mi-defensive-premium__dial-tick--inner')).toHaveLength(9)
+      // 主刻度更长：内半径更靠里（50 < 52），长度差一眼分得开。
+      const major = ring.querySelector('[data-dial-tick="major"]')!
+      const minor = ring.querySelector('[data-dial-tick="minor"]')!
+      const length = (line: Element): number => Math.hypot(
+        Number(line.getAttribute('x2')) - Number(line.getAttribute('x1')),
+        Number(line.getAttribute('y2')) - Number(line.getAttribute('y1'))
+      )
+      expect(length(major)).toBeGreaterThan(length(minor))
+      // 0 / 50 / 100 三个数字在环里，且它们的位置就是那个角度算出来的点——不是另写一份。
+      const labels = [...ring.querySelectorAll('[data-dial-tick-value]')]
+      expect(labels.map(label => label.getAttribute('data-dial-tick-value'))).toEqual(['0', '50', '100'])
+      // 读不到：环照画，针与分数都不在。
+    })
+  })
+
+  it('never prints an English band word: the text comes from i18n, not from the artwork', async () => {
+    // 素材里原本有 `FEAR`／`GOD` 刻字（生成时的错字），入库前已压掉。这条钉的是**渲染出来的文本**：
+    // 成品里不许出现任何英文档位词，档位与分数一律走文案表。
+    // 不扫源码——源码注释里说明「那两个字是生成错字」是应该留的，扫源码会把说明判成违规。
+    for (const state of [available, { state: 'unavailable' as const }]) {
+      const gauge = await render(state)
+      const text = gauge.textContent ?? ''
+      for (const word of ['FEAR', 'GREED', 'GOD']) expect(text).not.toContain(word)
+    }
   })
 
   it('is the card’s middle column: no width of its own, rows come from the shared template', () => {

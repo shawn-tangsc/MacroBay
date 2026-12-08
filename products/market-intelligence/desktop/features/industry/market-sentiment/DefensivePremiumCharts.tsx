@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as echarts from 'echarts/core'
-import { GaugeChart as GaugeSeries, LineChart } from 'echarts/charts'
+import { LineChart } from 'echarts/charts'
 import { GraphicComponent, GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 
@@ -8,15 +8,15 @@ import { LoadingState } from '@platform/ui/components/loading'
 
 import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../../../contracts/intelligenceQueryContracts'
 import type { ChartFonts, ChartOption, ChartPalette } from './defensivePremiumChartOptions'
-import { fearGreedChartOption, gaugeChartOption, readChartFonts, readChartPalette, skewChartOption } from './defensivePremiumChartOptions'
+import { fearGreedChartOption, readChartFonts, readChartPalette, skewChartOption } from './defensivePremiumChartOptions'
 
 /**
  * 注册集合**钉死在这里**：三张图只用到两个系列、四个组件与 SVG 渲染器，不整包引 ECharts。
  * 用例按这个数组逐个比对（多注册一个、少注册一个、换成 `import *` 都会红）。
- * `GraphicComponent` 是仪表盘心那块盘与分数的唯一画法：gauge 的 `anchor` 会盖住 `detail`
- * （数字看不见），`graphic` 在系列之上、能先画盘再画字（用户 2026-11-24）。
+ * 仪表已换成切图（`FearGreedDial`），不再走 ECharts：`GaugeSeries` 与 `gaugeChartOption`
+ * 随之退场，注册表里也不再登记——留一个没人用的系列只是给包体加重量。
  */
-export const CHART_MODULES = [LineChart, GaugeSeries, GridComponent, TooltipComponent, MarkLineComponent, GraphicComponent, SVGRenderer] as const
+export const CHART_MODULES = [LineChart, GridComponent, TooltipComponent, MarkLineComponent, GraphicComponent, SVGRenderer] as const
 
 echarts.use([...CHART_MODULES])
 
@@ -35,24 +35,10 @@ echarts.use([...CHART_MODULES])
 export const CHART_HEIGHT = 168
 
 /**
- * 仪表**画布**的高度：与两侧走势图同为 168（用户 2026-11-24：仪表要占满整格、与两侧等高，
- * 不许为给下面一句话让位而缩一圈）。档位词已经搬到头栏中轨，图里不再有任何字，
- * 所以画布不需要留出 41 那一截。
- */
-export const GAUGE_CHART_HEIGHT = CHART_HEIGHT
-
-/**
  * 走势格的兜底宽：1040 内容宽下两格各 388。
  * **416 不是任何一列的真实宽度**——它就是那次「仪表按 416 画、弧压到中列」的来源（用户 2026-11-22）。
  */
 const CHART_FALLBACK_WIDTH = 420
-
-/**
- * 仪表的兜底宽：它是**中间一列 240 的格子**（940–995 那档退回 184），绝不能借曲线那 388/416。
- * 借了的下场是真实布局还没量到时按别人的宽画一张弧，弧横着压到中列图上
- * （用户 2026-11-22 的截图：`11-14`、`11-22` 和右轴标题都被盖住）。
- */
-const GAUGE_FALLBACK_WIDTH = 184
 
 /** 图的主题：颜色与字号都从宿主的 CSS 变量读，读不到才用兜底值。 */
 function readChartTheme(element: Element): { palette: ChartPalette; fonts: ChartFonts } {
@@ -60,7 +46,7 @@ function readChartTheme(element: Element): { palette: ChartPalette; fonts: Chart
 }
 
 type ChartFrameProps = Readonly<{
-  chart: 'fear-greed' | 'skew' | 'gauge'
+  chart: 'fear-greed' | 'skew'
   height: number
   /** 图的读屏名：一次说完「画的是什么、窗口多大、首末值」。 */
   label: string
@@ -157,7 +143,3 @@ export function ChartPlaceholder({ axisLabel, waitingLabel }: Readonly<{ axisLab
  * 仪表那一列：五段弧 + 指针 + 圆盘里的分数；没有读数时只剩弧。
  * 装饰性：分数与档位词以文字出现在它上面的读数行里，读屏不需要再念一遍这块画布。
  */
-export function GaugeChart({ score }: Readonly<{ score: number | undefined }>): React.ReactElement {
-  return <ChartFrame chart="gauge" height={GAUGE_CHART_HEIGHT} label="" decorative fallbackWidth={GAUGE_FALLBACK_WIDTH}
-    build={(theme, size) => gaugeChartOption({ score, width: size.width, height: size.height, ...theme })} />
-}

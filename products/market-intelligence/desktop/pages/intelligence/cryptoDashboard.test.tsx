@@ -10,9 +10,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { productText } from '../../shared/i18n/productText'
 import { CHART_HEIGHT } from '../../features/industry/market-sentiment/DefensivePremiumCharts'
+import { dialNeedleRotationDeg } from '../../../contracts/cockpitDialScale'
+import { fearGreedDialScale } from '../../features/industry/market-sentiment/fearGreedDialScale'
 import { CHART_PALETTE_FIXTURE } from '../../features/industry/market-sentiment/defensivePremiumChartPalette.fixture'
 import {
-  CHART_FONTS_FALLBACK, fearGreedChartOption, gaugeChartOption, skewChartOption
+  CHART_FONTS_FALLBACK, fearGreedChartOption, skewChartOption
 } from '../../features/industry/market-sentiment/defensivePremiumChartOptions'
 import type { MacroMarketSnapshotView } from '../../../contracts/macro/macroMarketSnapshotContracts'
 import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
@@ -301,7 +303,10 @@ describe('crypto intelligence dashboard', () => {
     expect(bucketWord.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
     // 中列图下没有那一行了（用户 2026-11-24）：档位词在 168 图位里、弧上方，卡高由两侧的图下行决定。
     expect(gauge.querySelector('.mi-defensive-premium__col-foot')).toBeNull()
-    expect(gauge.querySelector('[data-chart="gauge"]')?.getAttribute('aria-hidden')).toBe('true')
+    // 换皮后 `[data-chart="gauge"]` 是叠层容器，装饰标在每一张切图上（容器本身不设 aria-hidden）。
+    for (const image of gauge.querySelectorAll('[data-chart="gauge"] img')) {
+      expect(image.getAttribute('aria-hidden')).toBe('true')
+    }
     // 仪表只回答「落在哪一档」：日期在恐惧贪婪格的读数行上。
     expect(gauge.textContent).not.toContain('2026')
     // 「截至 X」不再写（用户 2026-11-22）：横轴末日期就是它，这一格连读数行都不渲染。
@@ -317,25 +322,17 @@ describe('crypto intelligence dashboard', () => {
     expect(band.textContent).not.toMatch(/58|conclusion|classification|https?:|sourceUrl|evidence|profile|health|credential|error/i)
   })
 
-  it('gives the gauge a needle only when there is a reading, and always the same five bands', () => {
-    const size = { width: 184, height: CHART_HEIGHT }
-    // 有读数：指针、盘、盘里的分数都在，分数就是那个值（指针方向由 ECharts 按 0–100 算）。
-    // 分数走 `graphic` 的 text（用户 2026-11-24：`detail` 会被盘盖住），所以这里断 graphic 里的那句字。
-    for (const score of [0, 50, 100]) {
-      const option = gaugeChartOption({ score, ...size, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-      const series = (option.series as Array<{ pointer: { show: boolean }; data: Array<{ value: number }> }>)[0]!
-      expect(series.pointer.show).toBe(true)
-      expect(series.data[0]!.value).toBe(score)
-      const graphic = option.graphic as Array<{ type: string; style?: { text?: string } }>
-      expect(graphic.map(item => item.type)).toEqual(['circle', 'text'])
-      expect(graphic[1]!.style!.text).toBe(String(score))
-    }
-    // 没有读数：指针、盘、分数都收起来，五段弧照旧。
-    const blind = gaugeChartOption({ score: undefined, ...size, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-    const series = (blind.series as Array<{ pointer: { show: boolean }; axisLine: { lineStyle: { color: unknown[] } } }>)[0]!
-    expect(series.pointer.show).toBe(false)
-    expect(blind.graphic).toEqual([])
-    expect(series.axisLine.lineStyle.color).toHaveLength(5)
+  it('takes the dial angle from one calibrated scale, so the needle and the number share a source', () => {
+    // 2026-12-08 换金属拟物仪表：不再有 ECharts 的 option 可断言，改钉「角度只从标定值来」这条。
+    // 标定值来自切图实测（弧 −19.5°…197.5°，跨度 217°），写在 `fearGreedDialScale` 一处。
+    expect(fearGreedDialScale.minimum).toBe(0)
+    expect(fearGreedDialScale.maximum).toBe(100)
+    expect(fearGreedDialScale.startDeg).toBe(162.5)
+    expect(fearGreedDialScale.sweepDeg).toBe(217)
+    // 6 分落在左侧（用户点名的护栏：不许「6 分指在中间」）。
+    const six = dialNeedleRotationDeg(fearGreedDialScale, 6)
+    expect(six).toBeGreaterThan(252.5)
+    expect(six).toBeLessThan(270)
   })
 
   it('keeps the bucket word on the matching tone in all five bands', async () => {
@@ -796,12 +793,9 @@ describe('crypto intelligence dashboard', () => {
     expect(headerBandRule).toContain('min-width: 0')
   })
 
-  it('draws the gauge as five fear-to-greed bands, and colours the bucket word by band', () => {
-    const option = gaugeChartOption({ score: 22, width: 184, height: CHART_HEIGHT, palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
-    const series = (option.series as Array<{ axisLine: { lineStyle: { color: Array<[number, string]> } } }>)[0]!
-    // 五段等宽：0–20 / 20–40 / 40–60 / 60–80 / 80–100，颜色依次从恐到贪。
-    expect(series.axisLine.lineStyle.color.map(([stop]) => stop)).toEqual([0.2, 0.4, 0.6, 0.8, 1])
-    expect(series.axisLine.lineStyle.color.map(([, color]) => color)).toEqual([...CHART_PALETTE_FIXTURE.bands])
+  it('takes the gauge bands from the artwork, and colours the bucket word by band', () => {
+    // 2026-12-08 换金属拟物仪表：红/灰/青三段在切图里，不再由 ECharts 画五段色带。
+    // 所以色带不再有 JS 侧的常量可对账——档位词仍按五档 token 着色，这一半照旧。
     // 色带与档位词都取门户色板上的五个 token：module 里的兜底值必须与样式表一致（改一处就红）。
     const bands = ['extreme-fear', 'fear', 'neutral', 'greed', 'extreme-greed'] as const
     bands.forEach((band, index) => {
@@ -1517,7 +1511,10 @@ describe('the defensive premium band', () => {
     expect(band.querySelectorAll('.mi-defensive-premium__col[data-half]')).toHaveLength(2)
     // 页面上只此一副恐惧贪婪仪表：旧的并排格已经摘掉，不是两处各画一个。
     expect(container.querySelectorAll('[data-sentiment-gauge]')).toHaveLength(1)
-    expect(band.querySelector('.mi-defensive-premium__topbar h2')?.textContent).toBe(dashboardText.defensivePremium.title)
+    // 卡名在 h2 里的那个 span：2026-12-08 起 h2 前面还有一枚生肖徽记（`CardZodiacMark`），
+    // 断言整个 h2 的文本会把「寅虎 · 」也算进去——卡名只认那一截。
+    expect(band.querySelector('.mi-defensive-premium__topbar h2 .mi-card-zodiac__card-name')?.textContent)
+      .toBe(dashboardText.defensivePremium.title)
 
     // 偏斜未接入：右半说「未接入」并给查看来源，不写成读不到。
     const skew = band.querySelector('.mi-defensive-premium__col[data-half="skew"]')!
@@ -1601,7 +1598,9 @@ describe('the defensive premium band', () => {
     // 仪表 184（中列）、两侧走势各 420（1040 下： (1040 − 184 − 16) / 2）；416 不是任何一列的真实宽度。
     const container = await renderBand(skewClient({ kind: 'steeper' }))
     const width = (selector: string) => container.querySelector(selector)?.getAttribute('width')
-    expect(width('[data-sentiment-gauge] svg')).toBe('184')
+    // 仪表换皮后不再有 ECharts 画布：它的宽由切图自己的 `width: 184px` 承担（样式里写死一列宽），
+    // 不再有「按别人的 416 画」那种可能——这里断的是那张弧的显示宽。
+    expect(container.querySelector('.mi-defensive-premium__dial-arc')?.getAttribute('style')).toContain('width: 184px')
     expect(width('[data-half="fear-greed"] [data-chart="fear-greed"] svg')).toBe('420')
     expect(width('[data-half="skew"] [data-chart="skew"] svg')).toBe('420')
     expect(container.querySelectorAll('svg[width="416"]')).toHaveLength(0)
@@ -1638,7 +1637,7 @@ describe('the defensive premium band', () => {
     expect(skewTitleLink.getAttribute('aria-label')).toContain(dashboardText.defensivePremium.skew.name)
     // 头栏只剩四样（用户 2026-11-24）：卡名 + ⓘ + 窗口 + 一颗动作；两个格名不在头栏上。
     const topbar = card.querySelector('.mi-defensive-premium__topbar')!
-    expect(topbar.querySelector('h2')?.textContent).toBe(dashboardText.defensivePremium.title)
+    expect(topbar.querySelector('h2 .mi-card-zodiac__card-name')?.textContent).toBe(dashboardText.defensivePremium.title)
     expect(topbar.querySelectorAll('h3')).toHaveLength(0)
     expect(topbar.textContent).toContain(dashboardText.defensivePremium.window)
     // 头栏三轨与三列同宽（1fr / 仪表 / 1fr），行高 24 由动作兜住——它不再单独占一行。

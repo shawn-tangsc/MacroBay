@@ -288,7 +288,10 @@
 .mi-defensive-premium__source-action { justify-self: start; }
 .mi-defensive-premium__direction { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 图：ECharts 画在 canvas 容器里，外层 figure 定高定宽；读数行与图之间的 10 是列的第三行上距。 */
-.mi-defensive-premium__chart { position: relative; display: block; align-self: end; min-width: 0; margin: 0; height: var(--mi-defensive-premium-chart-height); }
+/* 图容器自带确定尺寸（height 走变量、画布铺满），所以可以用 `contain: layout paint`：
+   重绘与布局被限制在这一块里，滚动时别让整页跟着重排。
+   **不用 `strict`**：它是 `size` + layout + paint，尺寸靠内容算的容器会被算成 0（实测过一次就白屏）。 */
+.mi-defensive-premium__chart { position: relative; display: block; align-self: end; min-width: 0; margin: 0; height: var(--mi-defensive-premium-chart-height); contain: layout paint; }
 .mi-defensive-premium__chart-canvas { width: 100%; height: 100%; }
 /* 仪表那一列的图必须在中列里**显式**居中（Chief 2026-11-24：真机上弧中心比卡片中心偏右 22px，
    探针里 offsetLeft 却是 0）。所以不靠隐式居中：宽取中列 100%，左右外距 auto；
@@ -304,6 +307,53 @@
 .mi-defensive-premium__chart-slot { position: relative; align-self: end; margin: 0; height: var(--mi-defensive-premium-chart-height); }
 .mi-defensive-premium__chart-slot > .mi-defensive-premium__chart { margin-top: 0; }
 .mi-defensive-premium__col-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+/* 恐惧贪婪仪表（用户 2026-12-08 换金属拟物）：弧、针、旋钮三张切图叠在同一图位里，
+   针绕自己的根部转（`transform-origin` 取切图实测的轴心 49.8%/88.96%）。
+   分数印在旋钮下方、盘外居中——对照图里数字不在盘里。
+   **这块不跟随主题**：它是一只实体仪表，浅底会显脏（用户 2026-12-08 认可），所以底色写死。 */
+.mi-defensive-premium__dial {
+  position: relative;
+  width: 184px;
+  height: var(--mi-defensive-premium-chart-height);
+  margin-inline: auto;
+  /* 不铺底色：三张切图自身是透明的，硬写一块深底会在浅色主题下露出一块方块
+     （用户 2026-12-08 真机指出「怎么还有个底色」）。深色主题下卡片本身就是深底，
+     金属弧直接落在上面；浅色主题若显脏，另按主题调弧的亮度，不许再加方块。 */
+  background: transparent;
+}
+.mi-defensive-premium__dial-arc,
+.mi-defensive-premium__dial-needle,
+.mi-defensive-premium__dial-knob { position: absolute; display: block; pointer-events: none; user-select: none; }
+.mi-defensive-premium__dial-arc { left: 0; }
+.mi-defensive-premium__dial-needle { transform-origin: 49.8% 88.96%; }
+/* 刻度环与指针辉光的青：取自切图上那支青（亮部中位 #306f71），提亮到能发光的一档。
+   只在这里定义一次——刻度、外圈、辉光都读它，换色只改这一行。 */
+.mi-defensive-premium {
+  --mi-defensive-premium-dial-teal: #3fbfb3;
+}
+.mi-defensive-premium__dial-ticks { position: absolute; left: 0; top: 0; width: 184px; height: var(--mi-defensive-premium-chart-height); pointer-events: none; }
+.mi-defensive-premium__dial-tick { stroke: var(--mi-defensive-premium-dial-teal); stroke-width: 1; }
+/* 次刻度压淡一档，主刻度更长更亮：两级一眼分得开，是这一环的全部意义。 */
+.mi-defensive-premium__dial-tick--minor { opacity: 0.5; }
+.mi-defensive-premium__dial-tick--major {
+  stroke-width: 2.2; opacity: 0.95;
+  filter: drop-shadow(0 0 6px var(--mi-defensive-premium-dial-teal));
+}
+.mi-defensive-premium__dial-tick--inner { opacity: 0.75; stroke-width: 1.2; filter: drop-shadow(0 0 4px var(--mi-defensive-premium-dial-teal)); }
+.mi-defensive-premium__dial-tick-value {
+  fill: var(--mi-dashboard-muted); font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+/* 指针的青色辉光：只让边缘发光，本体仍是切图的银白（染色会把整根褪成青的）。 */
+.mi-defensive-premium__dial-needle {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mi-defensive-premium-dial-teal) 60%, transparent));
+}
+.mi-defensive-premium__dial-score {
+  position: absolute; left: 0; right: 0; text-align: center;
+  font-size: var(--font-metric-sm); line-height: var(--line-body);
+  font-weight: 650; font-variant-numeric: tabular-nums;
+  color: #e8eaee;
+}
 /* 这一格没有数要画时：句子落在图位上，占住与曲线同高的一行，那一列才不会塌成一行字。 */
 .mi-defensive-premium__state-box {
   display: flex; align-items: center; gap: 6px; align-self: end; height: var(--mi-defensive-premium-chart-height);
@@ -830,3 +880,12 @@
 
 /* 右栏顶部现在装 AI 结论（原来钟表卡在这）：占满整栏、不留居中内距。 */
 [data-dashboard-policy-slot] { display: block; padding-inline: 0; }
+
+/* 浅色主题下这一环会糊成一片：只降亮度与不透明度，**不许加底块**（用户 2026-12-08：
+   他先看到的就是一块方块）。指针辉光同时收一档，别在浅底上发光过曝。 */
+:root[data-theme='light'] .mi-defensive-premium {
+  --mi-defensive-premium-dial-teal: #2c8f86;
+}
+:root[data-theme='light'] .mi-defensive-premium__dial-tick--major,
+:root[data-theme='light'] .mi-defensive-premium__dial-tick--inner { filter: none; opacity: 0.7; }
+:root[data-theme='light'] .mi-defensive-premium__dial-needle { filter: none; }
