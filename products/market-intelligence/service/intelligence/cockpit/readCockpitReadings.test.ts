@@ -46,6 +46,13 @@ function remoteSpy(overrides: Partial<CockpitReadDeps['remote']> = {}) {
       return Array.from({ length: 97 }, () => { price *= 1.001; return price })
     }),
     sentiment: vi.fn(async () => ({ score: 55, asOf: new Date(bucketMs).toISOString() })),
+    // 清算地图档位：现价 47,455 下方一条带、上方一条带。
+    liquidationLevels: vi.fn(async () => [
+      { price: 45_000, notionalUsd: 8.0e8 },
+      { price: 49_500, notionalUsd: 4.0e8 }
+    ]),
+    // 持仓名义额：24 小时前 3.00B → 现在 3.09B（+3%）。
+    openInterest: vi.fn(async () => ({ notionalUsd: 3.09e9, ago24hUsd: 3.0e9 })),
     ...overrides
   }
 }

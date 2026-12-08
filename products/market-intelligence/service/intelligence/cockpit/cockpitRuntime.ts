@@ -27,7 +27,7 @@ export type CockpitRuntimeInput = Readonly<{
   apiKey: () => Promise<string>
   request: CockpitRemoteRequest
   positioning?: Pick<PerpetualPositioningStore, 'read'>
-  ratioStore?: Pick<FuturesCrowdingStore, 'readRatioSeries'>
+  ratioStore?: Pick<FuturesCrowdingStore, 'readRatioSeries' | 'readLiquidation'>
   fundingStore?: Pick<FundingRateHistoryStore, 'read'>
   sentiment?: (input: Readonly<{ asOf: string }>) => Promise<Readonly<{ score: number; asOf: string }> | undefined>
   now?: () => number

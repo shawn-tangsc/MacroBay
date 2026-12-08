@@ -23,16 +23,21 @@ export const cockpitSourcesPolicy = Object.freeze({
   /** 现价只用最新一根（采集时刻价）。 */
   markPriceBars: 1,
   /** 多空比读 24 小时窗口：驾驶舱只要末桶那三个数。 */
-  ratioWindowMs: 24 * 60 * 60 * 1_000
+  ratioWindowMs: 24 * 60 * 60 * 1_000,
+  /** 持仓名义额：末根 + 96 根之前（24 小时）= 97 根。 */
+  oiBars: volatilityPolicy.expectedBars + 1
 })
+
+/** 清算地图允许的旧度：采集 4 小时一轮，给到 8 小时；再旧就整段读不到（旧数标不出真假不如不给）。 */
+export const cockpitLiquidationMaxAgeMs = 8 * 60 * 60 * 1_000
 
 export type CockpitSourceDeps = Readonly<{
   store: CockpitStore
   remote: CockpitRemote
   /** 币安采集写下的 15 分钟桶（现价与收盘价）。 */
   positioning?: Pick<PerpetualPositioningStore, 'read'>
-  /** 合约拥挤度那张表（多空比三条）。 */
-  ratioStore?: Pick<FuturesCrowdingStore, 'readRatioSeries'>
+  /** 合约拥挤度那张表（多空比三条 + 清算地图档位）。 */
+  ratioStore?: Pick<FuturesCrowdingStore, 'readRatioSeries' | 'readLiquidation'>
   /** 恐惧贪婪：日频、36 小时新鲜度，走既有库。 */
   sentiment?: (input: Readonly<{ asOf: string }>) => Promise<Readonly<{ score: number; asOf: string }> | undefined>
   /** 0xRouter 的费率历史：币安当期费率的备源（现价费率那条直连失败时用）。 */
@@ -97,6 +102,33 @@ export function createCockpitReadDeps(deps: CockpitSourceDeps): CockpitReadDeps 
 
       /** 24 小时 15 分钟收盘价：同一张表，97 根。 */
       closes15m: ({ asset, asOf }) => closesWithin(deps.positioning, asset, asOf),
+
+      /** 清算地图档位：既有 4 小时快照，过期也给（读数自带 stale，界面自己标）。 */
+      liquidationLevels: async ({ asset, asOf }) => {
+        if (deps.ratioStore === undefined) return undefined
+        try {
+          const read = await deps.ratioStore.readLiquidation({
+            asset, asOf, maxAgeMs: cockpitLiquidationMaxAgeMs
+          })
+          if (read.state !== 'available') return undefined
+          return read.value.levels
+        } catch { return undefined }
+      },
+
+      /** 持仓名义额：同一张 15 分钟表的末根与 24 小时前那根。 */
+      openInterest: async ({ asset, asOf }) => {
+        if (deps.positioning === undefined) return undefined
+        try {
+          const read = await deps.positioning.read({ asOf, bars: cockpitSourcesPolicy.oiBars })
+          if (read.state !== 'available') return undefined
+          const bars = read[asset].filter((bar) => bar.notionalUsd > 0)
+          const latest = bars.at(-1)
+          // 24 小时前那一根：96 根 15 分钟之前；不够 97 根就不出变化率（不拿半天冒充一天）。
+          const ago = bars.at(-cockpitSourcesPolicy.oiBars)
+          if (latest === undefined || ago === undefined) return undefined
+          return { notionalUsd: latest.notionalUsd, ago24hUsd: ago.notionalUsd }
+        } catch { return undefined }
+      },
 
       sentiment: async ({ asOf }) => {
         if (deps.sentiment === undefined) return undefined

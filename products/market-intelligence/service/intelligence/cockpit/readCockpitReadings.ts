@@ -1,6 +1,7 @@
 import { FUTURES_CROWDING_FRESHNESS_MS } from '../../../contracts/futuresCrowdingReadPath'
 import { cockpitFailureCodes, cockpitFreshnessMs, completeHourlyBuckets, isSegmentStale, medianPrice, sameBucketRatios, whalePriceMismatch, type SegmentState } from './cockpitReadPort'
 import { sentimentBucket, sentimentFreshnessMs, volatility24hPct, type SentimentReading, type VolatilityReading } from './cockpitDials'
+import { cockpitRiskReading, type CockpitRiskReading } from '../../../contracts/cockpitRisk'
 import type { CockpitStore } from '../store/cockpitStore'
 
 /**
@@ -37,6 +38,13 @@ export type CockpitReadings = Readonly<{
   volatility: CockpitSegment<Readonly<{ vol24hPct: number; bars: number; expectedBars: number }>>
   /** 情绪（日频）：score + 五档档位；新鲜度 36 小时，不是 4 小时。 */
   sentiment: CockpitSegment<SentimentReading>
+  /**
+   * 现价与「离清算带多远」：**中央表指针、结论句、底尺旗子三处只读这一段**。
+   * 它是 `cockpitRiskReading` 一次算出来的，界面不许再拿现价与带去减一遍。
+   */
+  risk: CockpitSegment<CockpitRiskReading>
+  /** 持仓名义额与 24 小时变化（结论句第一分句用）。 */
+  openInterest: CockpitSegment<Readonly<{ notionalUsd: number; change24hPct: number }>>
 }>
 
 export type CockpitReadDeps = Readonly<{
@@ -62,6 +70,10 @@ export type CockpitReadDeps = Readonly<{
     closes15m: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<readonly number[] | undefined>
     /** 恐惧贪婪指数既有库：分数 + 那一刻的时刻。 */
     sentiment: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<Readonly<{ score: number; asOf: string }> | undefined>
+    /** 清算地图档位（模型估算）：中央表要「离得最近的那条带」，不落库、读既有快照。 */
+    liquidationLevels: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<readonly Readonly<{ price: number; notionalUsd: number }>[] | undefined>
+    /** 持仓名义额：现价那一根与 24 小时前那一根（同一张 15 分钟表，零请求）。 */
+    openInterest: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<Readonly<{ notionalUsd: number; ago24hUsd: number }> | undefined>
     binanceFundingPercent8h: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<number | undefined>
   }>
   /** 每段各自的失败码来源：429 时由页面退避，读口只把码传出去。 */
@@ -203,6 +215,37 @@ export async function readCockpitReadings(
     }
   })()
 
+  /**
+   * 现价与风险距离：现价取采集时刻价（零请求），带取清算地图快照。
+   * 没有带就是「读不到」而不是 0%——0% 会被读成「贴着清算带」，那是另一件事。
+   */
+  const liquidationLevels = await deps.remote.liquidationLevels({ asset: request.asset, asOf: request.asOf })
+  const painPrices = maxPain.state === 'ready' ? maxPain.value : undefined
+  const risk = segmentFromRemote({
+    asOf: request.asOf, failureCode,
+    value: cockpitRiskReading({
+      asset: request.asset,
+      markPrice,
+      ...(liquidationLevels === undefined ? {} : { levels: liquidationLevels }),
+      ...(painPrices === undefined ? {} : { maxShortPrice: painPrices.maxShortPrice })
+    })
+  })
+
+  /** 持仓名义额：同一张 15 分钟表的现价那根与 24 小时前那根。 */
+  const openInterestRaw = await deps.remote.openInterest({ asset: request.asset, asOf: request.asOf })
+  const openInterest: CockpitSegment<Readonly<{ notionalUsd: number; change24hPct: number }>> =
+    openInterestRaw === undefined || !(openInterestRaw.ago24hUsd > 0)
+      ? { state: 'unavailable', asOf: request.asOf, stale: false, failureCode }
+      : {
+          state: 'ready',
+          value: {
+            notionalUsd: openInterestRaw.notionalUsd,
+            change24hPct: ((openInterestRaw.notionalUsd - openInterestRaw.ago24hUsd) / openInterestRaw.ago24hUsd) * 100
+          },
+          asOf: request.asOf,
+          stale: isSegmentStale(request.asOf, request.asOf, cockpitFreshnessMs.hourly)
+        }
+
   // 没库的两段：打开时现取一次，不落库。
   const [basisRaw, arbitrageRaw, fundingRaw] = await Promise.all([
     deps.remote.basis({ asset: request.asset, asOf: request.asOf }),
@@ -259,7 +302,8 @@ export async function readCockpitReadings(
 
   return Object.freeze({
     asset: request.asset, asOf: request.asOf,
-    ratios, netPosition, liquidation, maxPain, whale, basis, fundingArbitrage, volatility, sentiment
+    ratios, netPosition, liquidation, maxPain, whale, basis, fundingArbitrage, volatility, sentiment,
+    risk, openInterest
   })
 }
 
