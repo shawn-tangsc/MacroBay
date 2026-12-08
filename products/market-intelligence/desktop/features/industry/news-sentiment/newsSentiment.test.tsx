@@ -1522,6 +1522,27 @@ describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图�
     expect(document.body.querySelector('.mi-news-drawer__bodytext')?.textContent).toBe(text.drawer.detail.noBody)
   })
 
+  it('展开状态不持久化：换一条新闻回到折叠', async () => {
+    const getItem = vi.fn(async (input: { itemId: string; asOf: string }) => {
+      const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
+      return { ...item, asOf: input.asOf, bodyExcerpt: LONG_BODY }
+    })
+    const twoRows: NewsSentimentView = {
+      ...VIEW,
+      items: VIEW.items.map((item) => ({ ...item, reasonText: REASON }))
+    }
+    await mountDrawer({ view: twoRows, client: client({ getItem }) })
+    await act(async () => {})
+    const expand = document.body.querySelector('[data-news-sentiment-body] button.text-action') as HTMLButtonElement
+    await act(async () => { expand.click() })
+    expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
+    const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
+    expect(rows.length).toBeGreaterThan(1)
+    await act(async () => { rows[1]?.click() })
+    await act(async () => {})
+    expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('true')
+  })
+
   it('短正文不出现「展开全文」：不做点了没变化的按钮', async () => {
     await mountDrawer({ view: withReason(), client: bodyClient('The SEC approved options.') })
     await act(async () => {})
