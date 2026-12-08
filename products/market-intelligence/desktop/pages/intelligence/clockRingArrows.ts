@@ -19,25 +19,25 @@ export const clockArrowGeometry = Object.freeze({
    * 最内点 64、离中央椭圆最紧的 80° 那支还有 2.5px；长 8、底宽 9、方向朝外不变。
    * 判据是**箭头上没有任何一点落在 r ≥ 74 的彩色流光带里**——探进环里那次真机一眼就看出来了。
    */
-  tipRadius: 83.5,
+  tipRadius: 80.5,
   /** 箭身内端半径（箭尖 − 8）。 */
-  baseRadius: 75.5,
+  baseRadius: 72.5,
   /**
    * 底边半宽：**4（底宽 8）**。原型那支 9×10 的尖角是 48.5°，9×8 会变成 58.7°（像楔子），
    * 8×8 是 53.4°（面积 32px²），仍在「同一支箭头」的观感里（界面设计 2026-11 实测）。
    */
-  halfWidth: 3,
+  halfWidth: 4,
   /** 名字卡高（11px 一行 + 上下内距与描边）。 */
-  nameHeight: 15,
+  nameHeight: 16,
   /** 名字卡左右内距合计（两侧 2px 内距）：宽度估算要加进去。 */
   namePaddingX: 4,
   /** 名字卡的径向中心：放在流光外面、发丝线里面那条带上（用户 2026-11 定的 r92）。 */
-  nameRadius: 110.5,
+  nameRadius: 108,
   /**
    * 四类名字卡挤在一起时的**第二档半径**（Chief 2026-12-05 定的错开规则：两档交替）。
    * 在 r92 外面 14px，仍在卡内（卡半高 124，r106 + 半个卡高不越界）。
    */
-  categoryAltNameRadius: 104,
+  categoryAltNameRadius: 100,
   /** 两档还撞时再沿角度微调，一次 6°，正负各试一次——方位上仍是那一天。 */
   categoryAngleStepDeg: 6,
   /**
@@ -164,19 +164,6 @@ export type ClockRingStructureMark = Readonly<{
 export type ClockRingStructure = Readonly<{
   marks: readonly ClockRingStructureMark[]
   notes: readonly Readonly<{ day: string; name: string; daysUntil: number }>[]
-}>
-
-/**
- * 弧内缘那条 2px 类别细线的一段（用户 2026-12-08）：图的弧不动，类别色只走这条线。
- *
- * 语义：相邻两场发布之间的区间——从某场发布的角起、到下一场止，颜色取起点那一类；
- * 段长由数据决定，不等长、也不一定四段。
- */
-export type ClockRingBand = Readonly<{
-  from: number
-  to: number
-  category: ClockRingCategory
-  path: string
 }>
 
 export type ClockRingArrowModel = Readonly<{

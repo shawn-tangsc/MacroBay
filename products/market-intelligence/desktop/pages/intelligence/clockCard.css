@@ -12,6 +12,10 @@
      即距卡外缘 9px（含 1px 边框）→ 内缩 8px。 */
   --mi-clock-action-inset: 8px;
   --mi-clock-overlay-z: 100;
+  /* 流光那条高光的颜色（原型 #d8ff62），只给它用。 */
+  --mi-clock-flow: #d8ff62;
+  /* 光字牌的文字色（原型 glass_pill_base 的冷白）：只给名字用，不散在规则里。 */
+  --mi-clock-name-ink: #f4f9ff;
   /* 四个大类的固定色（用户 2026-11）：**只给箭头**，名字与浮层文字一律 --text。 */
   --mi-clock-cat-rate: #b994ff;
   --mi-clock-cat-cpi: #63d8d2;
@@ -34,12 +38,12 @@
    悬停展开的那一层由 `Popover` 自己承载，不参与卡内这套层级。
    `isolation: isolate` 只建上下文、不改任何尺寸与颜色，符合「卡内部不动」。 */
 .mi-clock { isolation: isolate; position: relative; width: 252px; height: 248px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
-.mi-clock__svg { position: absolute; left: 9px; top: 9px; width: 234px; height: 230px; pointer-events: none; color: var(--muted); }
+.mi-clock__svg { position: absolute; inset: 0; width: 252px; height: 248px; pointer-events: none; color: var(--muted-strong); }
 /* 底图：用户的原图，**一个像素都不改**（只等比缩放到 267px）。
    它自带内孔（≤82.2）、渐变弧（84.3–99.8）、密集刻度（100–114）与金属外圈（114–122.6），
    所以自绘的刻度、色带、区域底色、r101 发丝线全部删掉——再画就是两层颜色。 */
-.mi-clock__rim { position: absolute; left: 50%; top: 50%; width: 267px; height: 267px;
-  transform: translate(-50%, -50%); pointer-events: none; z-index: 0; }
+.mi-clock__rim { position: absolute; left: -8.7px; top: -10.7px; width: 267.4px; height: 267.4px;
+  pointer-events: none; user-select: none; z-index: 0; }
 /* 浅色主题：这张图是深色金属高光，白底上会变脏灰——整图反相去色压一档亮度。 */
 :root[data-theme='light'] .mi-clock__rim { filter: invert(1) grayscale(1) brightness(1.12) contrast(.92); }
 .mi-clock__svg circle[stroke='currentColor'], .mi-clock__svg line { fill: none; stroke: currentColor; }
@@ -67,19 +71,17 @@
 
 
 
-.mi-clock__core { position: absolute; left: 126px; top: 124px; transform: translate(-50%, -50%); width: 110px; padding: 2px 4px; background: var(--surface); border-radius: 50%; text-align: center; display: grid; gap: 1px; justify-items: center; z-index: 2; }
-.mi-clock__row1 { display: flex; align-items: baseline; gap: 5px; justify-content: center; max-width: 100%; min-width: 0; }
+.mi-clock__core { position: absolute; left: 126px; top: 124px; transform: translate(-50%, -50%); width: 106px; height: 80px; display: grid; align-content: center; gap: 1px; justify-items: center; text-align: center; z-index: 2; }
+.mi-clock__row1 { display: flex; align-items: baseline; gap: 5px; justify-content: center; max-width: 100%; min-width: 0; line-height: 1.4; }
 /* 名字至少留出 4 个字（4×12=48px）：药丸再长也不许把它挤成「新…」（用户 2026-12-04 真机）。 */
 .mi-clock__name { min-width: 48px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--font-body); font-weight: 600; color: var(--muted-strong); }
+  font-size: var(--font-body); font-weight: 600; line-height: 1.4; color: var(--muted-strong); }
 .mi-clock__badge { flex: none; white-space: nowrap; font-size: var(--font-meta); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); border-radius: 999px; padding: 0 5px; }
 .mi-clock__value { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: var(--font-metric-md); line-height: 1.05; font-weight: 650; font-variant-numeric: tabular-nums; }
-/* 大数字过长时的降档（界面设计：超 6 字符降一档，不许自造中间字号）。 */
-.mi-clock__value--long { font-size: var(--font-metric-sm); }
 /* 中心第四行：共识与前值合并成一行；标签弱色、值正文色，放不下省略（`title` 里是全量）。 */
 .mi-clock__facts { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--font-meta); line-height: var(--line-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+  font-size: var(--font-meta); line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mi-clock__unit { margin: 0; font-size: var(--font-meta); color: var(--muted); }
 /* 中心三行小字（预期来源/共识/前值）：**同一档字号与行距**，标签弱色、值正文色；
    一行放不下就省略号——折行会把中心撑出椭圆（2026-12-04 真机）。 */
@@ -90,11 +92,11 @@
 /* 中央两张面（用户 2026-11-21 拍板，42 号文件）：只加行，不动卡与环的任何尺寸。
    数值态走取值档（上面的 `__value`），句子态走正文档（`__sentence`）——同一槽位不许两种字号混用。 */
 .mi-clock__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--font-meta); line-height: var(--line-meta); color: var(--muted); }
+  font-size: var(--font-meta); line-height: 1.2; color: var(--muted); }
 .mi-clock__sentence { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: var(--font-body); line-height: var(--line-body); color: var(--text); }
 .mi-clock__sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--font-meta); line-height: var(--line-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+  font-size: var(--font-meta); line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mi-clock__delta { font-size: var(--font-meta); line-height: 1.3; color: var(--accent); font-variant-numeric: tabular-nums; }
 .mi-clock__face-action { border: 0; background: none; padding: 0; font: inherit; font-size: var(--font-meta); color: var(--accent); text-decoration: underline; cursor: pointer; }
 
@@ -116,13 +118,22 @@
 /* 名字是一张**圆角小卡**（用户 2026-11）：底用 `--surface-raised`（两套主题都有语义），
    描边用类别色 45% 混 border——沿用本卡 `.mi-clock__badge` 已有的写法，不新增色值，
    也不把类别色拿去染 11px 文字（浅色主题下青色做文字不过线）。 */
-.mi-clock__category-name { margin: 0; font: inherit; border-radius: 6px; padding: 1px 2px;
-  background: var(--surface-raised); border: 1px solid var(--border);
-  font-size: var(--font-meta); font-weight: 600; line-height: 1.35; color: var(--text); white-space: nowrap; cursor: pointer; }
-.mi-clock__category[data-category='rate'] .mi-clock__category-name { border-color: color-mix(in srgb, var(--mi-clock-cat-rate) 45%, var(--border)); }
-.mi-clock__category[data-category='cpi'] .mi-clock__category-name { border-color: color-mix(in srgb, var(--mi-clock-cat-cpi) 45%, var(--border)); }
-.mi-clock__category[data-category='payrolls'] .mi-clock__category-name { border-color: color-mix(in srgb, var(--mi-clock-cat-payrolls) 45%, var(--border)); }
-.mi-clock__category[data-category='pce'] .mi-clock__category-name { border-color: color-mix(in srgb, var(--mi-clock-cat-pce) 45%, var(--border)); }
+/* 光字牌（用户 2026-12 指定以 glass_pill_base 为底版、按 16px 高 / 11px 字缩一档）：
+   1px 类别色描边 + 半透深底 + 顶部高光 + 文字光晕；不加外发光（六张牌同时出现会抢注意力）。 */
+.mi-clock__category-name { margin: 0; font: inherit; border-radius: 7px; padding: 0 5px; height: 16px;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(180deg, rgba(200,240,255,.20) 0%, rgba(200,240,255,0) 38%),
+    linear-gradient(180deg, rgba(18,48,78,.74) 0%, rgba(8,22,42,.85) 52%, rgba(4,12,28,.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(210,242,255,.38), inset 0 -1px 2px rgba(0,14,30,.55);
+  font-size: var(--font-meta); font-weight: 600; line-height: 1; letter-spacing: .02em;
+  color: var(--mi-clock-name-ink); text-shadow: 0 0 4px rgba(160,220,255,.28), 0 1px 1px rgba(0,0,0,.5);
+  white-space: nowrap; cursor: pointer; }
+.mi-clock__category[data-category='rate'] .mi-clock__category-name { border-color: var(--mi-clock-cat-rate); }
+.mi-clock__category[data-category='cpi'] .mi-clock__category-name { border-color: var(--mi-clock-cat-cpi); }
+.mi-clock__category[data-category='payrolls'] .mi-clock__category-name { border-color: var(--mi-clock-cat-payrolls); }
+.mi-clock__category[data-category='pce'] .mi-clock__category-name { border-color: var(--mi-clock-cat-pce); }
 .mi-clock__category-name:hover, .mi-clock__category-name:focus-visible, .mi-clock__category-name[aria-expanded='true'] {
   color: var(--accent); }
 /* 浮层里的一行行读数：与卡上其余文字同字号档，不新造尺寸。 */
@@ -174,9 +185,17 @@
 
 /* 弧内缘那条 2px 类别细线（用户 2026-12-08：图不动，类别色只走这条线）。
    颜色沿用四类既有 token（与箭头同一套），结构日取次级色；不叠加任何混合模式。 */
-.mi-clock__band { fill: none; stroke-width: 15.5; stroke-linecap: butt; mix-blend-mode: color; }
-.mi-clock__band.is-rate { stroke: var(--mi-clock-cat-rate); }
-.mi-clock__band.is-cpi { stroke: var(--mi-clock-cat-cpi); }
-.mi-clock__band.is-payrolls { stroke: var(--mi-clock-cat-payrolls); }
-.mi-clock__band.is-pce { stroke: var(--mi-clock-cat-pce); }
-.mi-clock__band.is-structure { stroke: var(--text-secondary); }
+/* 自绘层只有两样（用户 2026-12）：内圈细刻度、流光带。 */
+.mi-clock__tick { stroke: var(--muted-strong); stroke-width: 2; opacity: .75; }
+/* 流光 = 渐变扇形（下面这些楔片）+ 环带 mask；颜色只走 `--mi-clock-flow` 这一个 token。 */
+.mi-clock__flow-wedge { fill: var(--mi-clock-flow); stroke: none; }
+/* 头部那团柔光：仍在环带内（mask 会裁），只让头看起来更实。 */
+.mi-clock__flow-head { fill: var(--mi-clock-flow); opacity: .3; filter: blur(1.5px); }
+/* 柔光层：整体 35% 不透明；blur 走 SVG filter（`stdDeviation=2.5`），这里只给透明度。 */
+.mi-clock__flow-glow { opacity: .35; }
+/* 头端亮芯：在流光色里混白，只占头端 10°——它是「更亮」，不是新颜色。 */
+.mi-clock__flow-head-core { fill: color-mix(in srgb, var(--mi-clock-flow) 78%, #fff); }
+/* 流光绕圆心 (126,124) 8 秒一圈；减弱动效时停转，但仍可见。 */
+.mi-clock__flow-spin { transform-origin: 126px 124px; animation: mi-clock-flow-spin 8s linear infinite; }
+@keyframes mi-clock-flow-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mi-clock__flow-spin { animation: none; } }

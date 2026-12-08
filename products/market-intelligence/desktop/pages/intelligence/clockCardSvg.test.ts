@@ -1,68 +1,98 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  clockCategoryArcPath, clockSvgGeometry, scaleClockPath, scaleClockPoint, scaleClockRadius
+  clockFlowGradientStops, clockFlowPath, clockFlowRingMaskPath, clockFlowWedges, clockTickLines,
+  isAngleInFlowBreak, clockArcPath
 } from './clockCardSvg'
-import { clockCardCenter, clockCardGeometry, clockCardSvgScale, prototypeOrbitRadius } from './clockPlaqueLayout'
+import { clockCardCenter, clockCardGeometry } from './clockPlaqueLayout'
 
 /**
- * A 方案（用户 2026-11：整体小四分之一）是**等比缩**，不是重画：
- * 原型那几条弧、指针、刻度都照同一个系数搬。判据是「圆心不动、半径按系数」，
- * 逐字比对字符串没有意义（字符串本来就是算出来的）。
+ * 自绘层的形状：内圈细刻度、流光弧。数字全来自 `clockCardGeometry`，
+ * 这里断的是「几何常量真的被用上了」——改常量该红，在组件里写死数字也该红。
  */
-describe('prototype svg is scaled onto the smaller card', () => {
-  it('keeps the centre and the radius ratio', () => {
-    // 原型圆心 (156,153) 就是这张卡的 SVG 圆心 (117,115)。
-    expect(scaleClockPoint(156, 153)).toEqual({ x: clockCardCenter.svgX, y: clockCardCenter.svgY })
-    // 自绘轨道删掉后系数改用画布比（原型 312 宽 → 卡 234 宽 = 0.75）。
-    expect(clockCardSvgScale).toBeCloseTo(clockCardGeometry.svgWidth / (prototypeOrbitRadius * 2 + 42), 12)
-    // 环最上一点：原型 (156,153−135) → 这张卡 (117, 115−101)。
-    const top = scaleClockPoint(156, 153 - prototypeOrbitRadius)
-    expect(top.x).toBe(clockCardCenter.svgX)
-    // 原型 r135 × 0.75 = 101.25：图上刻度带外圈就落在这附近。
-    expect(top.y).toBeCloseTo(clockCardCenter.svgY - prototypeOrbitRadius * clockCardSvgScale, 6)
+describe('the shapes we draw', () => {
+  it('spreads the inner ticks every 15° and skips the 8 o’clock gap', () => {
+    const lines = clockTickLines()
+    const step = clockCardGeometry.innerTicks.stepDegrees
+    expect(step).toBe(15)
+    expect(lines.map((line) => line.angle)).toEqual(
+      Array.from({ length: 24 }, (_, index) => index * step).filter((angle) => angle !== 240))
+    for (const line of lines) {
+      const radians = line.angle * Math.PI / 180
+      expect(line.x1).toBeCloseTo(clockCardCenter.svgX + clockCardGeometry.innerTicks.inner * Math.sin(radians), 2)
+      expect(line.y1).toBeCloseTo(clockCardCenter.svgY - clockCardGeometry.innerTicks.inner * Math.cos(radians), 2)
+    }
   })
 
-  it('scales arc radii by the same factor and keeps the arc flags', () => {
-    const path = scaleClockPath('M156.00 49.00 A104 104 0 1 1 69.28 210.40')
-    const radius = Number(scaleClockRadius(104).toFixed(2))
-    expect(path).toContain(`A ${radius} ${radius} 0 1 1`)
-    // 起点跟着搬，不留在原型坐标上。
-    expect(path.startsWith(`M ${clockCardCenter.svgX} ${Number(scaleClockPoint(156, 49).y.toFixed(2))}`)).toBe(true)
-  })
-
-  it('moves relative pieces (the 12 o’clock pointer) by the factor only', () => {
-    // 相对段只乘系数、不平移：三角形仍然贴在指针起点上。
-    const path = scaleClockPath('M156.0 37.0 l-4.5 -10 h9 z')
-    const start = scaleClockPoint(156, 37)
+  it('draws the flow as one short arc on the ring it declares', () => {
+    const path = clockFlowPath()
+    const radius = clockCardGeometry.flow.radius
+    const half = clockCardGeometry.flow.spanDegrees / 2
+    const start = {
+      x: clockCardCenter.svgX + radius * Math.sin(-half * Math.PI / 180),
+      y: clockCardCenter.svgY - radius * Math.cos(-half * Math.PI / 180)
+    }
     expect(path.startsWith(`M ${Number(start.x.toFixed(2))} ${Number(start.y.toFixed(2))}`)).toBe(true)
-    expect(path).toContain(`-${Number((4.5 * clockCardSvgScale).toFixed(2))}`)
-  })
-
-  it('keeps every scaled shape inside the new canvas', () => {
-    for (const [key, path] of Object.entries(clockSvgGeometry)) {
-      for (const match of path.matchAll(/([ML])\s*(-?[\d.]+)\s+(-?[\d.]+)/gu)) {
-        const x = Number(match[2])
-        const y = Number(match[3])
-        expect(x, `${key} 的 x 在画布内`).toBeGreaterThanOrEqual(0)
-        expect(x, `${key} 的 x 在画布内`).toBeLessThanOrEqual(clockCardGeometry.svgWidth)
-        expect(y, `${key} 的 y 在画布内`).toBeGreaterThanOrEqual(0)
-        expect(y, `${key} 的 y 在画布内`).toBeLessThanOrEqual(clockCardGeometry.svgHeight)
-      }
-    }
-  })
-
-  /** 类别细线：一段圆弧，半径取 `categoryLine.radius`（弧内缘内侧 0.5）。 */
-  it('draws one category arc per segment on the inner edge of the rim arc', () => {
-    const path = clockCategoryArcPath(20, 80)
-    const radius = clockCardGeometry.categoryBands.radius
-    expect(path.startsWith('M ')).toBe(true)
     expect(path).toContain(`A ${radius} ${radius} 0 0 1`)
-    for (const [, x, y] of path.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/gu)) {
-      const radiusAt = Math.hypot(Number(x) - clockCardCenter.svgX, Number(y) - clockCardCenter.svgY)
-      expect(radiusAt).toBeCloseTo(radius, 1)
-    }
-    expect(clockCategoryArcPath(0, 240)).toContain('A 92.05 92.05 0 1 1')
+    // 用户 2026-12：流光加长到 100°（尾巴更长，头在前进方向）。
+    expect(clockCardGeometry.flow.spanDegrees).toBe(100)
   })
 
+  it('flags a large arc only when the sweep passes half a circle', () => {
+    expect(clockArcPath(0, 90, 82.3)).toContain('A 82.3 82.3 0 0 1')
+    expect(clockArcPath(0, 200, 82.3)).toContain('A 82.3 82.3 0 1 1')
+  })
+})
+
+/**
+ * 流光 = 渐变扇形 + 环带 mask（用户 2026-12 说明的老做法）：头亮尾淡，7–8 点断开。
+ */
+describe('the flow is a wedge seen through a ring mask', () => {
+  it('fades monotonically from tail to head and ends at full opacity', () => {
+    const stops = clockFlowGradientStops
+    expect(stops[0]!.opacity).toBe(0)
+    expect(stops.at(-1)!.opacity).toBe(1)
+    for (let index = 1; index < stops.length; index += 1) {
+      expect(stops[index]!.opacity, `第 ${index} 个 stop 比前一个暗了`).toBeGreaterThan(stops[index - 1]!.opacity)
+    }
+    // 楔片按同一张表取透明度：单调不减，最后一片最亮。
+    const wedges = clockFlowWedges()
+    expect(wedges.length).toBeGreaterThan(8)
+    for (let index = 1; index < wedges.length; index += 1) {
+      expect(wedges[index]!.opacity).toBeGreaterThanOrEqual(wedges[index - 1]!.opacity)
+    }
+    expect(wedges.at(-1)!.opacity).toBe(1)
+    // 尾片取的是它自己前缘的插值，接近 0（视觉上就是透明）。
+    expect(wedges[0]!.opacity).toBeLessThanOrEqual(0.02)
+  })
+
+  it('reaches the arc inner edge so the mask does the cropping', () => {
+    // 扇形画到 84.3（掩住弧内缘），可见的那一圈靠 mask 裁到 81.3–83.3。
+    for (const wedge of clockFlowWedges()) {
+      const radii = [...wedge.d.matchAll(/-?[\d.]+ -?[\d.]+/gu)].map(([pair]) => {
+        const [x, y] = pair.split(' ').map(Number)
+        return Math.hypot((x ?? 0) - 126, (y ?? 0) - 124)
+      })
+      expect(Math.max(...radii)).toBeGreaterThan(83.3)
+    }
+    expect(clockFlowRingMaskPath()).toContain('A 83.3 83.3')
+    expect(clockFlowRingMaskPath()).toContain('A 81.3 81.3')
+  })
+
+  it('is cut open between 7 and 8 o’clock', () => {
+    expect(clockCardGeometry.flowBreakDegrees).toEqual([210, 240])
+    for (const angle of [210, 225, 240]) expect(isAngleInFlowBreak(angle), `${angle}° 该是断的`).toBe(true)
+    for (const angle of [209, 241, 300]) expect(isAngleInFlowBreak(angle), `${angle}° 不该断`).toBe(false)
+  })
+})
+
+/** 每一根刻度都必须严格径向：两端点相对圆心的方位角差 ≤0.2°。 */
+describe('every tick is radial', () => {
+  it('keeps both endpoints on the same radius line', () => {
+    for (const line of clockTickLines()) {
+      const angleOf = (x: number, y: number): number => Math.atan2(x - 126, 124 - y) * 180 / Math.PI
+      const delta = Math.abs(angleOf(line.x1, line.y1) - angleOf(line.x2, line.y2))
+      expect(delta, `${line.angle}° 那根刻度歪了（差 ${delta.toFixed(2)}°）`).toBeLessThanOrEqual(0.2)
+    }
+  })
 })

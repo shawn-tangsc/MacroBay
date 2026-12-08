@@ -8,7 +8,9 @@ import { Popover } from '@platform/ui/components/popover'
 import type { ClockCardModel, ClockCenterFace, ClockRingArrow, ClockRingArrowEntry, ClockRingStructureMark } from './clockCardModel'
 import { clockCardCenter, clockCardGeometry, clockRingPointSvg } from './clockCardModel'
 import { clockArrowGeometry } from './clockCardModel'
-import { clockCategoryArcPath } from './clockCardSvg'
+import {
+  clockFlowHeadCorePath, clockFlowHeadPoint, clockFlowRingMaskPath, clockFlowWedges, clockTickLines
+} from './clockCardSvg'
 import rimUrl from './assets/clock-rim.webp'
 import { ClockCategoryDetail } from './ClockCategoryDetail'
 import { ClockStructureDetail } from './ClockStructureDetail'
@@ -200,22 +202,52 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
           所以自绘的刻度、色带、区域底色、r101 发丝线全部删掉。 */}
       <img className="mi-clock__rim" src={rimUrl} alt="" aria-hidden="true" />
 
-      <svg className="mi-clock__svg" viewBox={`0 0 ${clockCardGeometry.svgWidth} ${clockCardGeometry.svgHeight}`} aria-hidden="true">
-        {/* 类别色**只画一条 2px 细线**，压在弧内缘内侧（82.3–84.3），不覆盖、不混合用户的弧。
-            段长由数据给：相邻两场发布之间一段，颜色取起点那一类，结构日取灰；不足两场就不画。 */}
-        {(model.bands ?? []).map((band) => <path key={`band-${band.from}-${band.category}`}
-          className={`mi-clock__band is-${band.category}`} d={band.path} aria-hidden="true" />)}
+      {/* 自绘层覆盖**整卡**：viewBox 就是 0 0 252 248、圆心 (126,124)，与底图同一个心。
+          这一层只有两样东西（用户 2026-12：原来那两样自绘元素必须保留）——
+          内圈细刻度 76→80.5、流光带 81.3–83.3；其余（渐变弧、密集刻度、金属圈）都在底图里。 */}
+      <svg className="mi-clock__svg" viewBox={`0 0 ${clockCardGeometry.cardWidth} ${clockCardGeometry.cardHeight}`} aria-hidden="true">
+        <defs>
+          {/* 硬边那层的遮罩：环带 81.3–83.3，210°–240° 挖空（evenodd）。 */}
+          <mask id="miClockFlowMask" maskUnits="userSpaceOnUse" x="0" y="0" width="252" height="248">
+            <path d={clockFlowRingMaskPath()} fill="#fff" fillRule="evenodd" />
+          </mask>
+          {/* 柔光层的遮罩：80.5–85.0（允许外溢），同样在 7–8 点挖空。 */}
+          <mask id="miClockFlowGlowMask" maskUnits="userSpaceOnUse" x="0" y="0" width="252" height="248">
+            <path d={clockFlowRingMaskPath(clockCardGeometry.flowGlow)} fill="#fff" fillRule="evenodd" />
+          </mask>
+          <filter id="miClockFlowGlowBlur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation={clockCardGeometry.flowGlow.blur} />
+          </filter>
+        </defs>
 
-        {/* 近 15 天到后 3 天的仓位变化期：与一级指标同款（箭头 + 名字卡）。 */}
+        {/* 内圈细刻度：每 15° 一根、240°（8 点断口）那根不画。 */}
+        {clockTickLines().map((line) => <line key={`tick-${line.angle}`} className="mi-clock__tick"
+          x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />)}
+
+        {/* 尚未到发布的四类 + 结构日：箭头（小三角，72.5→80.5，弧内侧指向刻度）。 */}
         {(model.structure?.marks ?? []).map((mark) => <path key={`structure-${mark.key}`}
           className={`mi-clock__arrow is-structure zone-${mark.zone}`} d={mark.path} aria-hidden="true" />)}
-
-        {/* 我们自己**不画任何圆点**（用户 2026-12-08：底部那个圆点按钮不需要）。
-            图里的光球与两个金属旋钮属于原图，不遮不删；过去/未来靠箭头在哪一侧读。 */}
-
-        {/* 四支大类箭头：75.5→83.5（弧内侧指向刻度），纯装饰、不可点。 */}
         {arrows.map((arrow: ClockRingArrow) => <path key={arrow.category} className={`mi-clock__arrow is-${arrow.category}`}
           d={arrow.path} aria-hidden="true" />)}
+
+        {/* 流光 = **渐变扇形 + 环带 mask**（用户 2026-12 说明的老做法）：
+            底下一个 72° 的扇形、沿角度从头 1.0 衰减到尾 0；上面用 mask 裁成 81.3–83.3 那一圈，
+            并在 210°–240°（7–8 点，对着两个金属旋钮）**挖空**——那一段是断的，不是变暗。
+            扇形与 mask 一起绕圆心转，8 秒一圈，头在前；减弱动效时停转但仍是一头亮一头淡。 */}
+        <g className="mi-clock__flow-spin">
+          {/* 柔光层：允许外溢到 80.5–85.0（只有它压到图上，硬边仍被夹在 81.3–83.3）。 */}
+          <g className="mi-clock__flow-glow" mask="url(#miClockFlowGlowMask)" filter="url(#miClockFlowGlowBlur)">
+            {clockFlowWedges().map((wedge, index) => <path key={`glow-${index}`} className="mi-clock__flow-wedge"
+              d={wedge.d} style={{ opacity: wedge.opacity }} />)}
+          </g>
+          {/* 硬边层：2px 的芯线，被裁成 81.3–83.3；头端那 10° 再加一块白芯。 */}
+          <g mask="url(#miClockFlowMask)">
+            {clockFlowWedges().map((wedge, index) => <path key={`core-${index}`} className="mi-clock__flow-wedge"
+              d={wedge.d} style={{ opacity: wedge.opacity }} />)}
+            <path className="mi-clock__flow-head-core" d={clockFlowHeadCorePath()} />
+          </g>
+          <circle className="mi-clock__flow-head" cx={clockFlowHeadPoint().x} cy={clockFlowHeadPoint().y} r="3" />
+        </g>
       </svg>
 
       {/* 中央两张面（用户 2026-11-21 拍板，42 号文件）：平时利率路径，±24 小时内切成指标。

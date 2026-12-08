@@ -1,119 +1,164 @@
+import { clockCardGeometry, clockRingPointSvg } from './clockPlaqueLayout'
+
 /**
- * 时钟卡的 SVG 形状：**照着原型搬，只按 A 方案（卡 336×330 → 252×248）等比重算**。
+ * 时钟卡自绘层的**形状**：内圈细刻度、流光弧。几何数字全部来自 `clockCardGeometry`，
+ * 这里只把它们变成 SVG 的坐标/路径——组件里不写任何一个半径。
  *
- * 原型的弧、指针、8 点断口那三颗点、刻度短线的坐标都是按 312×306 画布、圆心 (156,153)、
- * 轨道 r135 手写的。用户 2026-11 拍板「整体小四分之一」（A 方案）后，这些数字不能手改一遍
- * ——手改最容易抄错一位，而且下次再调尺寸还得重来。所以这里只存**原型那一份字符串**，
- * 按同一个系数（`clockCardSvgScale`）与圆心平移一次算出来。
- *
- * 判据：等比缩放下圆心不动（靠近环形变），所以「一个点在新坐标里到新圆心的距离」
- * 必须等于「原型里到旧圆心的距离 × 系数」。用例按这条断，不逐字比对字符串。
+ * 自绘层覆盖整卡：SVG 的 viewBox 就是 `0 0 252 248`，圆心 (126,124)，与卡片坐标同一套。
  */
-import { clockCardCenter, clockCardGeometry, clockCardSvgScale, clockRingPointSvg } from './clockPlaqueLayout'
 
-/** 原型画布：336×330 卡、内距 12 → SVG 312×306，圆心 (156,153)。 */
-const PROTOTYPE_CENTER = Object.freeze({ x: 156, y: 153 })
+/** 一根内圈细刻度：`clockCardGeometry.innerTicks` 给内外半径，角度给方位。 */
+export type ClockTickLine = Readonly<{ angle: number; x1: number; y1: number; x2: number; y2: number }>
 
-/** 原型里那几条弧（逐字搬自 `FINAL-时钟卡-实现依据.html`，一个数都没改）。 */
-const PROTOTYPE_GEOMETRY = Object.freeze({
-  zoneFuture: 'M156.00 46.00 A107 107 0 1 1 66.77 212.06 L60.94 215.92 A114 114 0 1 0 156.00 39.00 Z',
-  zonePast: 'M60.24 200.74 A107 107 0 0 1 156.00 46.00 L156.00 39.00 A114 114 0 0 0 53.98 203.87 Z',
-  scaleArcA: 'M156.00 49.00 A104 104 0 1 1 69.28 210.40',
-  scaleArcB: 'M62.93 199.40 A104 104 0 0 1 156.00 49.00',
-  glowClipA: 'M156.00 53.50 A99.5 99.5 0 1 1 73.03 207.92 L65.52 212.89 A108.5 108.5 0 1 0 156.00 44.50 Z',
-  glowClipB: 'M66.95 197.40 A99.5 99.5 0 0 1 156.00 53.50 L156.00 44.50 A108.5 108.5 0 0 0 58.90 201.41 Z',
-  flowClipA: 'M156.00 50.50 A102.5 102.5 0 1 1 70.53 209.57 L68.03 211.23 A105.5 105.5 0 1 0 156.00 47.50 Z',
-  flowClipB: 'M64.27 198.74 A102.5 102.5 0 0 1 156.00 50.50 L156.00 47.50 A105.5 105.5 0 0 0 61.58 200.07 Z',
-  flowFan: 'M156.0 153.0 L17.44 73.00 A160.0 160.0 0 0 1 294.56 73.00 Z',
-  /** 12 点的指针：起点 (156,37)、两边各 4.5 宽、高 10，底边闭合。 */
-  pointer: 'M156.0 37.0 l-4.5 -10 h9 z'
-} as const)
-
-export type ClockSvgGeometry = Readonly<Record<keyof typeof PROTOTYPE_GEOMETRY, string>>
-
-/** 一个原型坐标 → 这张卡的坐标（同心等比）。 */
-export function scaleClockPoint(x: number, y: number): Readonly<{ x: number; y: number }> {
-  return {
-    x: clockCardCenter.svgX + (x - PROTOTYPE_CENTER.x) * clockCardSvgScale,
-    y: clockCardCenter.svgY + (y - PROTOTYPE_CENTER.y) * clockCardSvgScale
+/**
+ * 内圈细刻度（用户 2026-12：原来那几样自绘元素要保留）。
+ *
+ * 每 15° 一根、从 0° 起；**240° 那根不画**（8 点断口，那里是过去与未来的分界）。
+ */
+export function clockTickLines(): readonly ClockTickLine[] {
+  const { inner, outer, stepDegrees, skipDegrees } = clockCardGeometry.innerTicks
+  const lines: ClockTickLine[] = []
+  for (let angle = 0; angle < 360; angle += stepDegrees) {
+    if (angle === skipDegrees) continue
+    const from = clockRingPointSvg(angle, inner)
+    const to = clockRingPointSvg(angle, outer)
+    lines.push(Object.freeze({ angle, x1: from.x, y1: from.y, x2: to.x, y2: to.y }))
   }
+  return Object.freeze(lines)
 }
 
-/** 原型里的半径 → 这张卡上的半径。 */
-export function scaleClockRadius(radius: number): number {
-  return radius * clockCardSvgScale
-}
-
-/**
- * 把一条原型路径搬到这张卡上：坐标按 `scaleClockPoint` 平移缩放，弧的半径乘系数，
- * 弧的标志位（large-arc / sweep）与旋转角原样保留——形状不变，只是变小。
- *
- * 只认原型里出现过的命令（M / L / A，以及指针那条的相对 l / h / z）：别的命令出现就抛错，
- * 免得将来有人塞一条曲线进来、被悄悄搬歪。
- */
-export function scaleClockPath(path: string): string {
-  const tokens = path.match(/[MLAZlhz]|-?\d+(?:\.\d+)?/g) ?? []
-  const out: string[] = []
-  let command: string | undefined
-  let index = 0
-  while (index < tokens.length) {
-    const token = tokens[index]!
-    if (/^[MLAZlhz]$/u.test(token)) {
-      command = token
-      out.push(token)
-      index += 1
-      continue
-    }
-    if (command === 'A') {
-      const numbers = tokens.slice(index, index + 7).map(Number)
-      const [rx, ry, rotation, largeArc, sweep, x, y] = numbers
-      const point = scaleClockPoint(x!, y!)
-      out.push(format(scaleClockRadius(rx!)), format(scaleClockRadius(ry!)),
-        String(rotation), String(largeArc), String(sweep), format(point.x), format(point.y))
-      index += 7
-      continue
-    }
-    if (command === 'l' || command === 'h') {
-      // 相对坐标只乘系数，不平移（指针那两个偏移）。
-      const numbers = command === 'h' ? tokens.slice(index, index + 1).map(Number) : tokens.slice(index, index + 2).map(Number)
-      out.push(...numbers.map((value) => format(value * clockCardSvgScale)))
-      index += numbers.length
-      continue
-    }
-    if (command === 'M' || command === 'L') {
-      const point = scaleClockPoint(Number(tokens[index]), Number(tokens[index + 1]))
-      out.push(format(point.x), format(point.y))
-      index += 2
-      continue
-    }
-    throw new Error(`unexpected path command in clock svg: ${String(command)}`)
-  }
-  return out.join(' ')
-}
-
-function format(value: number): string {
-  return Number(value.toFixed(2)).toString()
-}
-
-/** 这张卡要画的几何：原型路径按系数搬过来。 */
-export const clockSvgGeometry: ClockSvgGeometry = Object.freeze(
-  Object.fromEntries(Object.entries(PROTOTYPE_GEOMETRY).map(([key, path]) => [key, scaleClockPath(path)]))
-) as ClockSvgGeometry
-
-/* 我们自己**不画任何圆点、不画刻度**（用户 2026-12-08：底部那个圆点不需要；刻度与光球都在图里）。
-   过去/未来靠箭头在哪一侧读，`clockSvgMarks` / `clockTickRadius` 两个导出因此删掉。 */
-
-/**
- * 一段类别细线：**弧内缘内侧那条 2px 线**（用户 2026-12-08：不许动他的图，也不叠加混合模式）。
- *
- * 起止角由数据给（相邻两场发布之间一段），所以只画一段圆弧；半径取 `categoryLine.radius`
- * （83.3，覆盖 82.3–84.3），碰不到 84.3 以外的图。
- */
-export function clockCategoryArcPath(fromDegrees: number, toDegrees: number): string {
-  const radius = clockCardGeometry.categoryBands.radius
+/** 一段圆弧路径（流光用）：半径与起止角由调用方按几何常量给。 */
+export function clockArcPath(fromDegrees: number, toDegrees: number, radius: number): string {
   const start = clockRingPointSvg(fromDegrees, radius)
   const end = clockRingPointSvg(toDegrees, radius)
-  // 超过半圈要置 large-arc，否则 SVG 只画短的那一段。
   const largeArc = Math.abs(toDegrees - fromDegrees) > 180 ? 1 : 0
-  return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`
+  return `M ${round(start.x)} ${round(start.y)} A ${radius} ${radius} 0 ${largeArc} 1 ${round(end.x)} ${round(end.y)}`
+}
+
+/**
+ * 流光的渐变 stop（尾 → 头）：**指数衰减的彗星形**（用户 2026-12 否掉对称渐变）。
+ *
+ * 对称渐变（0/.5/.9/.5/0）看起来是一条均匀光条；彗星是「头最亮、尾巴几乎看不见」：
+ * 尾部透明度 0，前段缓慢抬起，最后 12% 冲到 1.0。转动方向是顺时针，头在 **+36° 那一端**。
+ */
+export const clockFlowGradientStops: readonly Readonly<{ offset: number; opacity: number }>[] = Object.freeze([
+  { offset: 0, opacity: 0 },
+  { offset: 0.4, opacity: 0.06 },
+  { offset: 0.7, opacity: 0.18 },
+  { offset: 0.88, opacity: 0.45 },
+  { offset: 0.96, opacity: 0.8 },
+  { offset: 1, opacity: 1 }
+])
+
+/** 流光那一小段（±spanDegrees/2）：它是一段局部高光，不是整圈霓虹。 */
+export function clockFlowPath(): string {
+  const half = clockCardGeometry.flow.spanDegrees / 2
+  return clockArcPath(-half, half, clockCardGeometry.flow.radius)
+}
+
+/**
+ * 流光的**扇形切片**（用户 2026-12 说明的老做法：mask 下面是一个渐变的扇形）。
+ *
+ * 头在前进方向（+36°）、尾在后方（−36°）。沿角度按 `clockFlowGradientStops` 衰减：
+ * 每片一个扇形、透明度取该片中点的插值——这就是「角向渐变」的近似，避免 SVG 里没有 conic。
+ * 扇形半径画到弧内缘 84.3；上层 mask 再把它裁成 81.3–83.3 那一圈。
+ */
+export function clockFlowWedges(slices = 18): readonly Readonly<{ d: string; opacity: number }>[] {
+  // 楔片画到**柔光外缘** 85.0：硬边与柔光各自的 mask 会在自己那一圈裁开。
+  const radius = clockCardGeometry.flowGlow.outer
+  const half = clockCardGeometry.flow.spanDegrees / 2
+  const out: Array<Readonly<{ d: string; opacity: number }>> = []
+  for (let index = 0; index < slices; index += 1) {
+    const from = -half + (index / slices) * half * 2
+    const to = -half + ((index + 1) / slices) * half * 2
+    // 用**该片的前缘**取样：最后一片正好落在头上（1.0），尾片几乎为 0。
+    const position = (to + half) / (half * 2)
+    const start = clockRingPointSvg(from, radius)
+    const end = clockRingPointSvg(to, radius)
+    out.push(Object.freeze({
+      d: `M ${round(clockCardGeometry.center.x)} ${round(clockCardGeometry.center.y)} `
+        + `L ${round(start.x)} ${round(start.y)} A ${radius} ${radius} 0 0 1 ${round(end.x)} ${round(end.y)} Z`,
+      opacity: flowOpacityAt(position)
+    }))
+  }
+  return Object.freeze(out)
+}
+
+/**
+ * 环带遮罩：把扇形裁成 81.3–83.3 那一圈，**并在 210°–240° 挖空**（用户 2026-12）。
+ *
+ * 7–8 点那 30° 要**断**（不是变暗）：正好是图上两个金属旋钮与 8 点断口的位置，
+ * 光带在那里完全不透，边缘是硬边。
+ */
+export function clockFlowRingMaskPath(band: Readonly<{ inner: number; outer: number }> = clockCardGeometry.flowLine): string {
+  const { inner, outer } = band
+  const { x, y } = clockCardGeometry.center
+  const circle = (radius: number): string =>
+    `M ${round(x - radius)} ${round(y)} A ${radius} ${radius} 0 1 0 ${round(x + radius)} ${round(y)} `
+    + `A ${radius} ${radius} 0 1 0 ${round(x - radius)} ${round(y)} Z`
+  const hole = clockFlowBreakSegmentPath(band)
+  return `${circle(outer)} ${circle(inner)} ${hole}`
+}
+
+/** 遮罩上那段**镂空**：环带内 210°–240° 的一小段（evenodd 下就是挖掉）。 */
+export function clockFlowBreakSegmentPath(band: Readonly<{ inner: number; outer: number }> = clockCardGeometry.flowLine): string {
+  const { inner, outer } = band
+  const [from, to] = clockCardGeometry.flowBreakDegrees
+  const outerFrom = clockRingPointSvg(from, outer)
+  const outerTo = clockRingPointSvg(to, outer)
+  const innerTo = clockRingPointSvg(to, inner)
+  const innerFrom = clockRingPointSvg(from, inner)
+  return `M ${round(outerFrom.x)} ${round(outerFrom.y)} `
+    + `A ${outer} ${outer} 0 0 1 ${round(outerTo.x)} ${round(outerTo.y)} `
+    + `L ${round(innerTo.x)} ${round(innerTo.y)} `
+    + `A ${inner} ${inner} 0 0 0 ${round(innerFrom.x)} ${round(innerFrom.y)} Z`
+}
+
+/** 某个角度是否落在流光断口里（210°–240°）：读侧/用例共用这一条判据。 */
+export function isAngleInFlowBreak(angle: number): boolean {
+  const [from, to] = clockCardGeometry.flowBreakDegrees
+  return angle >= from && angle <= to
+}
+
+/** 角度位置（0=尾、1=头）处的透明度：按 stop 表线性插值。 */
+function flowOpacityAt(position: number): number {
+  const stops = clockFlowGradientStops
+  if (position <= stops[0]!.offset) return stops[0]!.opacity
+  for (let index = 1; index < stops.length; index += 1) {
+    const previous = stops[index - 1]!
+    const current = stops[index]!
+    if (position <= current.offset) {
+      const span = current.offset - previous.offset
+      const ratio = span === 0 ? 1 : (position - previous.offset) / span
+      return Number((previous.opacity + (current.opacity - previous.opacity) * ratio).toFixed(3))
+    }
+  }
+  return stops[stops.length - 1]!.opacity
+}
+
+/**
+ * 头部**亮芯**：头端 `headCoreDegrees` 那一小段，填白混色（不改图、只在该段加亮）。
+ * 它也在硬边环带内，所以同样被 mask 裁到 81.3–83.3、同样避开 7–8 点的断口。
+ */
+export function clockFlowHeadCorePath(): string {
+  const { spanDegrees, headCoreDegrees } = clockCardGeometry.flow
+  const half = spanDegrees / 2
+  const { inner, outer } = clockCardGeometry.flowLine
+  const from = half - headCoreDegrees
+  const start = clockRingPointSvg(from, outer)
+  const end = clockRingPointSvg(half, outer)
+  const backTo = clockRingPointSvg(half, inner)
+  const backFrom = clockRingPointSvg(from, inner)
+  return `M ${round(start.x)} ${round(start.y)} A ${outer} ${outer} 0 0 1 ${round(end.x)} ${round(end.y)} `
+    + `L ${round(backTo.x)} ${round(backTo.y)} A ${inner} ${inner} 0 0 0 ${round(backFrom.x)} ${round(backFrom.y)} Z`
+}
+
+/** 头部光斑的位置（+span/2 那一端，也就是转动方向的前方）。 */
+export function clockFlowHeadPoint(): Readonly<{ x: number; y: number }> {
+  return clockRingPointSvg(clockCardGeometry.flow.spanDegrees / 2, clockCardGeometry.flow.radius)
+}
+
+/** 坐标保留两位：路径字符串不该带一长串浮点尾巴。 */
+function round(value: number): number {
+  return Number(value.toFixed(2))
 }

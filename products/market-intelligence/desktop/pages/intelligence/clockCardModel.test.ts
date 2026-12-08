@@ -23,10 +23,11 @@ describe('clock card geometry has one source', () => {
   it('derives both centres from CARD 252×248 and PAD 9', () => {
     expect(clockCardCenter.cardX).toBe(126)
     expect(clockCardCenter.cardY).toBe(124)
-    expect(clockCardCenter.svgX).toBe(117)
-    expect(clockCardCenter.svgY).toBe(115)
-    expect(clockCardGeometry.svgWidth).toBe(234)
-    expect(clockCardGeometry.svgHeight).toBe(230)
+    // 自绘层覆盖整卡：SVG 坐标与卡片坐标是同一个圆心（用户 2026-12：不许两个圆心）。
+    expect(clockCardCenter.svgX).toBe(126)
+    expect(clockCardCenter.svgY).toBe(124)
+    expect(clockCardGeometry.cardWidth).toBe(252)
+    expect(clockCardGeometry.cardHeight).toBe(248)
     // 自绘轨道与刻度环已删（图自带）：几何里只剩底图那四圈与中心块。
     expect((clockCardGeometry as unknown as Record<string, unknown>).orbitRadius).toBeUndefined()
     expect((clockCardGeometry as unknown as Record<string, unknown>).scaleRadius).toBeUndefined()
@@ -166,8 +167,8 @@ describe('the ring carries four category arrows', () => {
   /** ① 尖端 r101、底边 r91：把底边改回 111（原型那支的箭底）就要红。 */
   it('puts the tip on the orbit and the base inside it', () => {
     // 用户 2026-12-08：弧内侧指向刻度，75.5 → 83.5（尖离弧内缘 84.3 留 0.8）。
-    expect(clockArrowGeometry.tipRadius).toBe(83.5)
-    expect(clockArrowGeometry.baseRadius).toBe(75.5)
+    expect(clockArrowGeometry.tipRadius).toBe(80.5)
+    expect(clockArrowGeometry.baseRadius).toBe(72.5)
     expect(clockArrowGeometry.tipRadius - clockArrowGeometry.baseRadius).toBe(8)
     // 箭头任何一点都不许进图上的弧带（内缘 84.3）。
     expect(clockArrowGeometry.tipRadius).toBeLessThan(clockCardGeometry.rim.arc.inner)
@@ -188,7 +189,7 @@ describe('the ring carries four category arrows', () => {
     const names = model.arrows.flatMap((arrow) => arrow.name === undefined ? [] : [{ category: arrow.category, ...arrow.name }])
     expect(names.length).toBeGreaterThanOrEqual(3)
     // 径向中心：链到常量上（环 ++ 间距 + 半个卡高），改 105 就红。
-    expect(clockArrowNameRadius).toBe(110.5)
+    expect(clockArrowNameRadius).toBe(108)
     for (const name of names) {
       const radius = Math.hypot(name.x - clockCardCenter.cardX, name.y - clockCardCenter.cardY)
       // 贴到卡缘的那几张会被夹一小段；没被夹的中心就在 r92。
@@ -196,7 +197,7 @@ describe('the ring carries four category arrows', () => {
         name.x + name.width / 2 >= clockCardGeometry.cardWidth - 2.5 ||
         name.y - clockArrowGeometry.nameHeight / 2 <= 2.5 ||
         name.y + clockArrowGeometry.nameHeight / 2 >= clockCardGeometry.cardHeight - 2.5
-      if (!clampedToEdge) expect(radius, `${name.category} 的卡中心在 r110.5`).toBeCloseTo(110.5, 0)
+      if (!clampedToEdge) expect(radius, `${name.category} 的卡中心在 r108`).toBeCloseTo(108, 0)
     }
     for (let index = 0; index < names.length; index += 1) {
       for (let other = index + 1; other < names.length; other += 1) {
@@ -244,7 +245,7 @@ describe('the ring carries four category arrows', () => {
     }
     for (const arrow of model.arrows) {
       const points = [...arrow.path.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/gu)]
-        .map(([, x, y]) => ({ x: Number(x) + clockCardGeometry.pad, y: Number(y) + clockCardGeometry.pad }))
+        .map(([, x, y]) => ({ x: Number(x), y: Number(y) }))
       expect(points.length).toBe(3)
       for (const point of points) {
         expect(inside(point.x, point.y), `${arrow.category} 的箭头顶点不许压中央面板`).toBe(false)

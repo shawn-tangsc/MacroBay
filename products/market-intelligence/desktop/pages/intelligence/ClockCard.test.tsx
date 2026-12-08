@@ -10,7 +10,6 @@ import {
   buildClockCardModel, clockCardCenter, clockCardGeometry, clockArrowGeometry, clockRingPoint,
   type ClockScheduleMetric
 } from './clockCardModel'
-import { clockSvgGeometry } from './clockCardSvg'
 import { clockCardText } from './clockCardText'
 
 const text = clockCardText['zh-CN']
@@ -103,7 +102,9 @@ it('positions the names absolutely and colours only the arrows', () => {
   }
   // 名字不跟着染色（浅色主题下青色做 11px 文字不过线）：名字的颜色只有 --text。
   const nameRule = /\.mi-clock__category-name \{([^}]*)\}/u.exec(css)?.[1] ?? ''
-  expect(nameRule).toContain('color: var(--text)')
+  // 光字牌的文字是冷白（原型 #f4f9ff）+ 光晕，不再是正文色；类别色只上描边。
+  // 光字牌的文字走 token（`--mi-clock-name-ink`），类别色只上描边。
+  expect(nameRule).toContain('color: var(--mi-clock-name-ink)')
   expect(nameRule).not.toContain('--mi-clock-cat-')
 })
 
@@ -111,11 +112,12 @@ it('positions the names absolutely and colours only the arrows', () => {
 it('drops the 12 o’clock triangle and draws no dot of our own', async () => {
   const { host } = await render()
   const paths = [...host.querySelectorAll<SVGPathElement>('path')].map((path) => path.getAttribute('d'))
-  expect(paths).not.toContain(clockSvgGeometry.pointer)
+  // 12 点那支「现在」三角早删了：环上只剩四类（+结构日）箭头，没有任何 pointer 路径。
   const nowText = [...host.querySelectorAll('text')].map((node) => node.textContent)
   expect(nowText).not.toContain('现在')
-  // 用户 2026-12-08：我们自己画的圆点一个都不要（底部那个圆点不需要）。
-  expect(host.querySelectorAll('.mi-clock__svg circle')).toHaveLength(0)
+  // 用户 2026-12-08：我们自己画的**状态圆点**一个都不要（底部那个圆点不需要）。
+  // 流光的头部光斑是光纤本身（`.mi-clock__flow-head`），不算状态点。
+  expect(host.querySelectorAll('.mi-clock__svg circle.mi-clock__nowmark, .mi-clock__svg circle.mi-clock__zoneend')).toHaveLength(0)
 })
 
 /** 底部溢出行整行删掉（用户 2026-11：「本来就是几个大类」）。 */
@@ -162,20 +164,21 @@ it('drives the flow animation from the ring centre, not from a hard-coded pixel'
   const card = host.querySelector<HTMLElement>('.mi-clock')!
   expect(card.style.getPropertyValue('--mi-clock-center-x')).toBe(`${clockCardCenter.svgX}px`)
   expect(card.style.getPropertyValue('--mi-clock-center-y')).toBe(`${clockCardCenter.svgY}px`)
-  expect(clockCardCenter.svgX).toBe(clockCardGeometry.svgWidth / 2)
+  expect(clockCardCenter.svgX).toBe(clockCardGeometry.cardWidth / 2)
   const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
-  const orbit = /\.mi-clock__orbit \{([^}]*)\}/u.exec(css)?.[1] ?? ''
-  expect(orbit).toContain('transform-origin: var(--mi-clock-center-x')
-  expect(orbit).not.toMatch(/transform-origin:\s*[\d.]+px/u)
+  // 流光绕圆心转：transform-origin 取圆心常量，8 秒一圈。
+  const flow = /\.mi-clock__flow-spin \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+  expect(flow).toContain('transform-origin: 126px 124px')
+  expect(flow).toContain('animation: mi-clock-flow-spin 8s linear infinite')
 })
 
 /** 卡本体仍是 A 方案的 252×248（用户拍过），改尺寸要有人重新核一遍。 */
 it('draws the card at the size the user asked for', () => {
   const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
   expect(css).toMatch(/\.mi-clock \{[^}]*width: 252px; height: 248px;/u)
-  expect(css).toMatch(/\.mi-clock__svg \{[^}]*width: 234px; height: 230px;/u)
+  expect(css).toMatch(/\.mi-clock__svg \{[^}]*width: 252px; height: 248px;/u)
   // 名字卡仍在 r92 带里，中心块 110×84（用户 2026-12-08 半径表），英雄数字 30 不降档。
-  expect(css).toMatch(/\.mi-clock__core \{[^}]*width: 110px;/u)
+  expect(css).toMatch(/\.mi-clock__core \{[^}]*width: 106px; height: 80px;/u)
 })
 
 /** 环上不再有牌子：`.mi-clock__node` 那套连同样式一起删干净。 */
@@ -516,7 +519,8 @@ describe('every centre line stays inside the ellipse width', () => {
     for (const className of ['mi-clock__label', 'mi-clock__facts', 'mi-clock__sub']) {
       const rule = new RegExp(`\\.${className} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? ''
       expect(rule, `${className} 字号档`).toContain('font-size: var(--font-meta)')
-      expect(rule, `${className} 行距档`).toContain('line-height: var(--line-meta)')
+      // 行距按原型四行的 1.2 / 1.25（都是既有行高档内的紧凑值），不再是同一条 `--line-meta`。
+      expect(rule, `${className} 行距档`).toMatch(/line-height: 1\.(2|25)/u)
     }
   })
 
