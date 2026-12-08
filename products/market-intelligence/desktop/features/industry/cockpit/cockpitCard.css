@@ -58,16 +58,16 @@
 .mi-cockpit-card .ck-tab-text-on { fill: #d8f6f9; }
 .mi-cockpit-card .ck-tab-text-off { fill: #6d8d96; }
 
+
 /*
- * 指针微摆（2026-12-08 恢复）。
+ * 指针微摆（2026-12-08）。频率经用户两轮「再动快点」定在下面四组，幅值始终 ±1.5°。
  *
- * 历史：先是每帧 `setAttribute('transform')`，真机整卡闪；改 CSS 合成层后仍闪，于是整段撤回、针静止。
- * 后来定位到**真因是整卡重建**（`dangerouslySetInnerHTML` 的对象每轮新建 + 写值 effect 每轮重跑），
- * 与指针动画无关；重建修掉后用户要求把微摆加回来验证。所以：
- * - 角度分两层：外层属性写读数角（数据变了才写一次），内层 `.ck-wobble` 只叠 ±1.5°；
- * - **禁止** rAF、**禁止**逐帧写 SVG 属性——微摆只能走这里的 CSS 关键帧；
- * - 频率 1.7/3.0、1.4/2.5、1.1/2.2、1.5/3.1 rad/s（约 3.70/4.49/5.71/4.19 秒一圈），幅值 ±1.5°；
- * - `prefers-reduced-motion: reduce` 下整段关掉，针停在读数角。
+ * 三条硬约束，都是踩过坑换来的：
+ * - **只走 CSS 关键帧**：不许 rAF、不许逐帧 `setAttribute('transform')`——那样会反复重新栅格化；
+ * - 角度分两层：外层属性写读数角（数据变了才写一次），内层 `.ck-wobble` 只叠微摆；
+ * - **整卡不许重建**：`dangerouslySetInnerHTML` 的对象是模块级常量，写值走 useLayoutEffect 且按签名去重。
+ *
+ * 若哪天又出现整卡闪，先按「旧产物 / 整卡重建」排查（见 2026-12-08 事故），不要先怀疑这里。
  */
 .mi-cockpit-card .ck-wobble {
   transform-box: view-box;
@@ -77,10 +77,10 @@
   animation-timing-function: linear;
 }
 
-.mi-cockpit-card .ck-wobble--f { animation-name: ck-wobble-f; animation-duration: 3.70s; }
-.mi-cockpit-card .ck-wobble--o { animation-name: ck-wobble-o; animation-duration: 4.49s; }
-.mi-cockpit-card .ck-wobble--c1 { animation-name: ck-wobble-c1; animation-duration: 5.71s; }
-.mi-cockpit-card .ck-wobble--c2 { animation-name: ck-wobble-c2; animation-duration: 4.19s; }
+.mi-cockpit-card .ck-wobble--f { animation-name: ck-wobble-f; animation-duration: 1.208s; }
+.mi-cockpit-card .ck-wobble--o { animation-name: ck-wobble-o; animation-duration: 1.428s; }
+.mi-cockpit-card .ck-wobble--c1 { animation-name: ck-wobble-c1; animation-duration: 1.745s; }
+.mi-cockpit-card .ck-wobble--c2 { animation-name: ck-wobble-c2; animation-duration: 1.366s; }
 
 @media (prefers-reduced-motion: reduce) {
   .mi-cockpit-card .ck-wobble { animation: none; }
@@ -88,61 +88,61 @@
 
 @keyframes ck-wobble-f {
   0.0% { transform: rotate(1.218deg); }
-  8.3% { transform: rotate(1.105deg); }
-  16.7% { transform: rotate(0.661deg); }
-  25.0% { transform: rotate(0.206deg); }
-  33.3% { transform: rotate(-0.068deg); }
-  41.7% { transform: rotate(-0.208deg); }
-  50.0% { transform: rotate(-0.385deg); }
-  58.3% { transform: rotate(-0.690deg); }
-  66.7% { transform: rotate(-0.993deg); }
-  75.0% { transform: rotate(-1.022deg); }
-  83.3% { transform: rotate(-0.582deg); }
-  91.7% { transform: rotate(0.239deg); }
-  100.0% { transform: rotate(1.073deg); }
+  8.3% { transform: rotate(1.104deg); }
+  16.7% { transform: rotate(0.660deg); }
+  25.0% { transform: rotate(0.207deg); }
+  33.3% { transform: rotate(-0.065deg); }
+  41.7% { transform: rotate(-0.203deg); }
+  50.0% { transform: rotate(-0.384deg); }
+  58.3% { transform: rotate(-0.695deg); }
+  66.7% { transform: rotate(-1.002deg); }
+  75.0% { transform: rotate(-1.027deg); }
+  83.3% { transform: rotate(-0.579deg); }
+  91.7% { transform: rotate(0.250deg); }
+  100.0% { transform: rotate(1.084deg); }
 }
 @keyframes ck-wobble-o {
   0.0% { transform: rotate(0.999deg); }
-  8.3% { transform: rotate(0.603deg); }
-  16.7% { transform: rotate(0.254deg); }
-  25.0% { transform: rotate(0.064deg); }
-  33.3% { transform: rotate(-0.081deg); }
+  8.3% { transform: rotate(0.605deg); }
+  16.7% { transform: rotate(0.251deg); }
+  25.0% { transform: rotate(0.055deg); }
+  33.3% { transform: rotate(-0.091deg); }
   41.7% { transform: rotate(-0.357deg); }
-  50.0% { transform: rotate(-0.783deg); }
-  58.3% { transform: rotate(-1.135deg); }
-  66.7% { transform: rotate(-1.102deg); }
-  75.0% { transform: rotate(-0.540deg); }
-  83.3% { transform: rotate(0.364deg); }
-  91.7% { transform: rotate(1.170deg); }
-  100.0% { transform: rotate(1.464deg); }
+  50.0% { transform: rotate(-0.768deg); }
+  58.3% { transform: rotate(-1.115deg); }
+  66.7% { transform: rotate(-1.095deg); }
+  75.0% { transform: rotate(-0.555deg); }
+  83.3% { transform: rotate(0.334deg); }
+  91.7% { transform: rotate(1.149deg); }
+  100.0% { transform: rotate(1.474deg); }
 }
 @keyframes ck-wobble-c1 {
   0.0% { transform: rotate(0.426deg); }
-  8.3% { transform: rotate(0.347deg); }
-  16.7% { transform: rotate(0.234deg); }
-  25.0% { transform: rotate(-0.195deg); }
-  33.3% { transform: rotate(-0.881deg); }
-  41.7% { transform: rotate(-1.388deg); }
-  50.0% { transform: rotate(-1.272deg); }
-  58.3% { transform: rotate(-0.505deg); }
-  66.7% { transform: rotate(0.455deg); }
-  75.0% { transform: rotate(1.041deg); }
-  83.3% { transform: rotate(1.038deg); }
-  91.7% { transform: rotate(0.700deg); }
+  8.3% { transform: rotate(0.322deg); }
+  16.7% { transform: rotate(0.198deg); }
+  25.0% { transform: rotate(-0.175deg); }
+  33.3% { transform: rotate(-0.781deg); }
+  41.7% { transform: rotate(-1.291deg); }
+  50.0% { transform: rotate(-1.299deg); }
+  58.3% { transform: rotate(-0.674deg); }
+  66.7% { transform: rotate(0.288deg); }
+  75.0% { transform: rotate(1.061deg); }
+  83.3% { transform: rotate(1.269deg); }
+  91.7% { transform: rotate(0.941deg); }
   100.0% { transform: rotate(0.426deg); }
 }
 @keyframes ck-wobble-c2 {
   0.0% { transform: rotate(0.381deg); }
-  8.3% { transform: rotate(-0.065deg); }
-  16.7% { transform: rotate(-0.828deg); }
-  25.0% { transform: rotate(-1.416deg); }
-  33.3% { transform: rotate(-1.333deg); }
-  41.7% { transform: rotate(-0.574deg); }
-  50.0% { transform: rotate(0.348deg); }
-  58.3% { transform: rotate(0.866deg); }
-  66.7% { transform: rotate(0.851deg); }
-  75.0% { transform: rotate(0.636deg); }
-  83.3% { transform: rotate(0.578deg); }
-  91.7% { transform: rotate(0.645deg); }
-  100.0% { transform: rotate(0.473deg); }
+  8.3% { transform: rotate(-0.054deg); }
+  16.7% { transform: rotate(-0.757deg); }
+  25.0% { transform: rotate(-1.342deg); }
+  33.3% { transform: rotate(-1.376deg); }
+  41.7% { transform: rotate(-0.749deg); }
+  50.0% { transform: rotate(0.201deg); }
+  58.3% { transform: rotate(0.937deg); }
+  66.7% { transform: rotate(1.128deg); }
+  75.0% { transform: rotate(0.859deg); }
+  83.3% { transform: rotate(0.484deg); }
+  91.7% { transform: rotate(0.272deg); }
+  100.0% { transform: rotate(0.177deg); }
 }
