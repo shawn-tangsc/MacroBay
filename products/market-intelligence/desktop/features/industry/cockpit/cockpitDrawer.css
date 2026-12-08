@@ -11,3 +11,105 @@
   padding: 16px;
   min-height: 0;
 }
+
+/*
+ * 骨架（第 3 阶段）：锚点导航 + 五段 + 底部口径。
+ *
+ * 区块标题吸顶：抽屉正文自己是滚动容器（壳给了 `min-height: 0`），所以 `position: sticky`
+ * 以正文为参照；锚点用真实 `<a href="#…">`，键盘与读屏都能用。
+ * 这一阶段图体是空槽（第 4 阶段填），槽位有最小高度，避免「点开一片空白」看不出结构。
+ */
+.mi-cockpit-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.mi-cockpit-drawer__nav a {
+  color: var(--text);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.mi-cockpit-drawer__nav a:focus-visible {
+  outline: 2px solid var(--mi-dashboard-caution);
+  outline-offset: 2px;
+}
+
+.mi-cockpit-drawer__assets {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mi-cockpit-drawer__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__section-head {
+  position: sticky;
+  top: 44px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+  background: var(--surface);
+}
+
+.mi-cockpit-drawer__section-head h3,
+.mi-cockpit-drawer__source h3 {
+  margin: 0;
+  font-size: var(--font-section);
+  line-height: var(--line-section);
+  font-weight: 600;
+  color: var(--text-strong);
+}
+
+.mi-cockpit-drawer__section-head p {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  color: var(--muted);
+}
+
+/* 图体槽：这一阶段空着，但要有高度，否则看不出「这里会有一张图」。 */
+.mi-cockpit-drawer__slot {
+  min-height: 120px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.mi-cockpit-drawer__source {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.mi-cockpit-drawer__source p {
+  margin: 0;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  color: var(--muted);
+}

@@ -472,7 +472,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>
       {cockpitDrawerOpen ? (
-        <CockpitDrawer text={text.cockpitDrawer} asset={cockpitAsset}
+        <CockpitDrawer text={text.cockpitDrawer} asset={cockpitAsset} onAssetChange={setCockpitAsset}
           onClose={() => setCockpitDrawerOpen(false)} returnFocusTo={cockpitEntry.current} />
       ) : null}
     </main>

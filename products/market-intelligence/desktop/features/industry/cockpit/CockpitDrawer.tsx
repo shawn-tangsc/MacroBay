@@ -1,5 +1,8 @@
+import { Segmented } from '@platform/ui/components/segmented'
+import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
-import { CockpitDrawerText } from './cockpitText'
+import { CockpitDrawerSections } from './CockpitDrawerSections'
+import type { CockpitDrawerText } from './cockpitText'
 
 import './cockpitDrawer.css'
 
@@ -17,6 +20,8 @@ import './cockpitDrawer.css'
 export type CockpitDrawerProps = Readonly<{
   text: CockpitDrawerText
   asset: 'btc' | 'eth'
+  /** 资产切换与卡面共用同一份状态：抽屉里切，卡面跟着换。 */
+  onAssetChange: (asset: 'btc' | 'eth') => void
   /** 读数时刻（与卡面同一份）；没有就整段不写。 */
   asOf?: string
   /** 关闭后焦点回到哪里（卡片那一行的入口按钮）。 */
@@ -27,19 +32,36 @@ export type CockpitDrawerProps = Readonly<{
 export const cockpitDrawerWidthPx = 800
 
 export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
-  const assetKey = props.asset === 'eth' ? props.text.assetEth : props.text.assetBtc
+  const { text } = props
+  const assetKey = props.asset === 'eth' ? text.assetEth : text.assetBtc
+  const resolveText = useProductTextKey()
   return (
     <MiSideDrawer
-      title={props.text.title}
+      title={text.title}
       widthPx={cockpitDrawerWidthPx}
       meta={<>
-        <span>{props.text.assetLabel.replace('{asset}', assetKey)}</span>
-        {props.asOf === undefined ? null : <span>{props.text.asOfLabel.replace('{time}', props.asOf)}</span>}
+        <span>{text.assetLabel.replace('{asset}', assetKey)}</span>
+        {props.asOf === undefined ? null : <span>{text.asOfLabel.replace('{time}', props.asOf)}</span>}
       </>}
+      actions={
+        /* 资产切换在页头：与卡面共用同一份状态，关掉再开还是原来那个。 */
+        <Segmented
+          items={[
+            { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.cockpitDrawer.assetBtc' },
+            { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.cockpitDrawer.assetEth' }
+          ]}
+          value={props.asset}
+          onChange={(next) => { props.onAssetChange(next === 'eth' ? 'eth' : 'btc') }}
+          ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.assetGroup"
+          resolveText={resolveText}
+        />
+      }
       onClose={props.onClose}
       {...(props.returnFocusTo === undefined ? {} : { returnFocusTo: props.returnFocusTo })}
     >
-      <div className="mi-cockpit-drawer__body" data-cockpit-drawer-body="1" />
+      <div className="mi-cockpit-drawer__body" data-cockpit-drawer-body="1">
+        <CockpitDrawerSections text={text} />
+      </div>
     </MiSideDrawer>
   )
 }

@@ -33,4 +33,21 @@ export type CockpitDrawerText = Readonly<{
   assetLabel: string
   asOfLabel: string
   entry: string
+  /** 锚点导航的可访问名 + 五个锚点文字（顺序＝用户点名的顺序）。 */
+  navLabel: string
+  anchorDials: string
+  anchorSeries: string
+  anchorRatios: string
+  anchorFootprint: string
+  anchorLiquidation: string
+  /** 五块的小标题与「怎么看」（措辞沿用页面上那几句，不新写）。 */
+  sectionDials: string
+  sectionSeries: string
+  sectionSeriesHow: string
+  sectionRatiosHow: string
+  sectionFootprintHow: string
+  sectionLiquidationHow: string
+  sourceTitle: string
+  sourceBands: string
+  sourceFrozen: string
 }>

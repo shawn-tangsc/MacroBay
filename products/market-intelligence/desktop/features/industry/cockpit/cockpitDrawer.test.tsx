@@ -30,7 +30,8 @@ function Harness(): React.JSX.Element {
     }),
     open
       ? createElement(CockpitDrawer, {
-          text: DRAWER, asset, onClose: () => { setOpen(false) }, returnFocusTo: entry.current
+          text: DRAWER, asset, onAssetChange: setAsset,
+          onClose: () => { setOpen(false) }, returnFocusTo: entry.current
         })
       : null
   )
@@ -60,8 +61,9 @@ describe('驾驶舱抽屉：壳与开合', () => {
     expect((drawer as HTMLElement).style.getPropertyValue('--mi-drawer-width')).toBe(`${cockpitDrawerWidthPx}px`)
     expect(drawer?.textContent).toContain(DRAWER.assetLabel.replace('{asset}', 'BTC'))
 
-    // 点关闭键 → 抽屉消失，焦点回到入口。
-    const close = drawer?.querySelector<HTMLButtonElement>('button')
+    // 点关闭键 → 抽屉消失，焦点回到入口。关闭键是页头控件区里的最后一颗（前面有资产切换）。
+    const controls = drawer?.querySelectorAll<HTMLButtonElement>('.mi-analysis-drawer__controls button') ?? []
+    const close = controls[controls.length - 1]
     await act(async () => { close?.click() })
     expect(host.querySelector('.mi-analysis-drawer'), '点了关闭抽屉还在').toBeNull()
     expect(document.activeElement, '焦点没回到卡头入口').toBe(entry)
