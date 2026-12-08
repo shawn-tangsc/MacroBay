@@ -92,7 +92,21 @@ const DEFAULT_FIRST_RESPONSE_MS = 60_000
 const DEFAULT_TOTAL_MS = 300_000
 const DEFAULT_POLL_MS = 2_000
 
-type BotMessage = { id?: string; role?: string; kind?: string; text?: string }
+type BotMessage = { id?: string; role?: string; kind?: string; text?: string; seq?: number }
+
+/** 页内最大的条目 seq（没有 seq 的老形态返回 0）。 */
+function maxSeqOf(messages: readonly BotMessage[]): number {
+  return messages.reduce((max, item) => (typeof item.seq === 'number' && Number.isInteger(item.seq) && item.seq > max ? item.seq : max), 0)
+}
+
+/** 最后一层的身份：优先 seq，其次 id；都没有返回 ''（老形态只能退回按条数判）。 */
+function lastIdentityOf(messages: readonly BotMessage[]): string {
+  const last = messages[messages.length - 1]
+  if (last === undefined) return ''
+  if (typeof last.seq === 'number' && Number.isInteger(last.seq)) return `seq:${last.seq}`
+  if (typeof last.id === 'string' && last.id !== '') return `id:${last.id}`
+  return ''
+}
 
 /**
  * ds-bot 宿主桥的响应外层永远是 `{ ok, value }`（channel.js:135 `const ok = value => ({ ok: true, value })`）。
@@ -239,13 +253,22 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       }
 
       // 3) 记下发送前的消息条数作为基线，然后发
-      let baseline = 0
+      // **基线按身份，不按条数**：ds-bot 的 chat 是分页的（一页条数有上限），
+      // 会话变长后新回复进来会把最老的挤出，页内条数不变 ⇒ 按条数判会永远等不到（真机 300s 超时）。
+      let baselineCount = 0
+      let baselineSeq = 0
+      let baselineLast = ''
       try {
         const before = await send('chat', { botId: bot.id })
         if (before.status === 401 || before.status === 403) return { ok: false, kind: 'auth-rejected', detail: `chat ${before.status}` }
-        if (before.status === 200) baseline = extractMessages(unwrapEnvelope(await before.json().catch(() => ({})))).length
+        if (before.status === 200) {
+          const baseMessages = extractMessages(unwrapEnvelope(await before.json().catch(() => ({}))))
+          baselineCount = baseMessages.length
+          baselineSeq = maxSeqOf(baseMessages)
+          baselineLast = lastIdentityOf(baseMessages)
+        }
       } catch {
-        // 基线读不到就当 0：后面按"出现助手消息"判断，仍能工作
+        // 基线读不到就当空：后面按「出现试图侧消息」判断，仍能工作
       }
 
       const requestId = givenRequestId ?? newRequestId()
@@ -271,6 +294,9 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       // 4) 轮询直到出现新的助手消息，或超时
       // 两段：先等首个响应（firstResponse），出现了就按「仍在跑」延长到总时长上限。
       let sawAny = false
+      let polls = 0
+      let lastCount = baselineCount
+      let lastSeq = baselineSeq
       const startAt = now()
       let firstDeadline = startAt + (givenTimeoutMs ?? firstResponseMs)
       const hardDeadline = startAt + (givenTimeoutMs === undefined ? totalMs : effectiveTimeout)
@@ -282,9 +308,26 @@ export function createDsBotChat(deps: DsBotChatDeps): {
           }
           if (response.status === 200) {
             const messages = extractMessages(unwrapEnvelope(await response.json().catch(() => ({}))))
-            if (messages.length > baseline) {
+            polls += 1
+            lastCount = messages.length
+            lastSeq = maxSeqOf(messages)
+            // ① 有 seq：只认「seq 比基线更大」的条目（条数不变也能识别）。
+            const freshBySeq = baselineSeq > 0
+              ? messages.filter((item) => typeof item.seq === 'number' && Number.isInteger(item.seq) && item.seq > baselineSeq)
+              : []
+            // ② 没有 seq 的老形态：条数变多或最后一条身份变化都算有新内容（退路，注释里写明）。
+            const identityChanged = baselineLast !== '' && lastIdentityOf(messages) !== baselineLast
+            // 没有 seq 的老形态：条数变多 → 取基线之后的全部（与旧行为一致）；
+            // 条数不变但末条身份变了（满页挤出）→ 只取最后一条。
+            const freshByShape = baselineSeq !== 0
+              ? []
+              : messages.length > baselineCount
+                ? messages.slice(baselineCount)
+                : identityChanged ? messages.slice(-1) : []
+            const fresh = freshBySeq.length > 0 ? freshBySeq : freshByShape
+            if (fresh.length > 0) {
               sawAny = true
-              const reply = extractNewReply(messages.slice(baseline))
+              const reply = extractNewReply(fresh)
               if (reply !== null) return { ok: true, text: reply }
             }
           }
@@ -296,6 +339,10 @@ export function createDsBotChat(deps: DsBotChatDeps): {
           firstDeadline = Math.min(hardDeadline, now() + firstResponseMs)
         }
         if (now() >= hardDeadline || (now() >= firstDeadline && !sawAny && firstDeadline === hardDeadline)) {
+          // 失败也要留下「这段时间里页面变了没」：条数、末条 seq、轮询次数。
+          deps.log?.('bypass.channel-bridge.chat-timeout', {
+            polls, baselineCount, baselineSeq, lastCount, lastSeq, ms: now() - startAt
+          })
           return { ok: false, kind: 'timeout', detail: `${now() - startAt}ms` }
         }
         await sleep(pollMs)

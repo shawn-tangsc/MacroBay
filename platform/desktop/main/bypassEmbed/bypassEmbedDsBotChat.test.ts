@@ -318,3 +318,40 @@ describe('真信封与真条目（2026-12-06 真机：答了却读不出，等�
     })
   })
 })
+
+describe('长对话：条数不变也要认出新回复（2026-12-08 真机 300s 超时）', () => {
+  // 真机形态：一页条数有上限，满页后新回复把最老的挤出去，页内条数不变。
+  const PAGE = 3
+  const page = (seqs: number[]) => seqs.slice(-PAGE).map((seq) => ({ kind: 'bot', text: `答${seq}`, seq }))
+
+  const chatWith = (afterSend: number[]) => {
+    let sent = false
+    // 时钟必须推进：超时那条要靠轮询收敛，冻结时钟 + 空 sleep 会空转（2026-12-06 已踩过）。
+    let clock = 0
+    return make({
+      readBots: async () => [{ id: 'session-x', name: '祖师爷' }],
+      now: () => clock,
+      sleep: async (ms: number) => { clock += ms },
+      pollMs: 10,
+      firstResponseMs: 100,
+      totalMs: 200,
+      fetchImpl: (async (_url: string | URL, init?: RequestInit) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        if (body.endpoint === 'send') { sent = true; return json({ ok: true, value: {} }) }
+        return json({ ok: true, value: { items: sent ? page(afterSend) : page([1, 2, 3]) } })
+      }) as unknown as typeof fetch
+    })
+  }
+
+  it('a 页内条数不变、但出现了更大的 seq → 必须识别为回复', async () => {
+    // 基线 [1,2,3]；发送后 [2,3,4]：条数都是 3，只有 seq 变了。
+    await expect(chatWith([2, 3, 4]).sendToDsBot({ conversationKey: 'tg:1', text: 'hi' }))
+      .resolves.toEqual({ ok: true, text: '答4' })
+  })
+
+  it('b 真的没有新条目 → 仍然超时（不许任何变化都算回复）', async () => {
+    await expect(chatWith([1, 2, 3]).sendToDsBot({ conversationKey: 'tg:1', text: 'hi' }))
+      .resolves.toMatchObject({ ok: false, kind: 'timeout' })
+  })
+})
