@@ -341,29 +341,28 @@
 .mi-defensive-premium {
   --mi-defensive-premium-dial-teal: #3fbfb3;
 }
-/* 雷达扫描（用户 2026-12-08「像一圈圈扫过，慢一点」）：
-   一圈锥形光绕弧心转，18 秒一圈；用 `mask` 只保留刻度那一条环带，光不许溢到弧外；
-   `plus-lighter` 让它**提亮**经过的刻度，而不是给表盘蒙一层灰。纯 CSS，无 JS 定时器。
-   位置与旋转都以弧心为准（`conic-gradient` 的中心与 `transform-origin` 都写死为圆心），
-   否则光会绕元素中心转，扫过的不是刻度那一圈。 */
-.mi-defensive-premium__dial-sweep {
+/* 扫描背光（用户 2026-12-08 否掉「上面罩一层转盘」那版）：
+   光在刻度**下面**，靠 SVG `<mask>` 开一个 70° 的扇形窗口透出来——未扫到的刻度保持暗，
+   扫到时像从背面打亮。窗口绕弧心（92.2, 114.2）转，18s 一圈，方向与指针顺时针一致；
+   软边由 `filter: blur` 做，不做硬切口。颜色读青 token（`color` 给 `currentColor`）。
+   **不再靠 `mix-blend-mode` 提亮**：这次是遮罩决定哪里亮。 */
+.mi-defensive-premium__dial-glow {
   position: absolute; left: 0; top: 0;
   width: 184px; height: var(--mi-defensive-premium-chart-height);
   pointer-events: none;
-  background: conic-gradient(from 0deg at 92.2px 114.2px,
-    transparent 0deg, color-mix(in srgb, var(--mi-defensive-premium-dial-teal) 30%, transparent) 16deg,
-    transparent 36deg);
-  mask: radial-gradient(circle 66px at 92.2px 114.2px, transparent 46px, #000 52px, #000 58px, transparent 66px);
-  /* `plus-lighter` 依赖同层叠上下文：真机若看到的不是「扫过时亮一下」而是「蒙了一层灰」，
-     就换成 `screen`——**不许加底色**（用户已经否过一次方块）。 */
-  mix-blend-mode: plus-lighter;
+  color: var(--mi-defensive-premium-dial-teal);
+}
+.mi-defensive-premium__dial-sweep-window {
+  transform-box: view-box;
   transform-origin: 92.2px 114.2px;
   animation: mi-defensive-premium-dial-sweep 18s linear infinite;
+  /* 软边：硬切口的扇形在实体表盘上像贴纸。 */
+  filter: blur(6px);
 }
 @keyframes mi-defensive-premium-dial-sweep { to { transform: rotate(360deg); } }
-/* 系统开了「减弱动效」就停住：静态停在一个位置，不留一圈在转。 */
+/* 系统开了「减弱动效」就停住：窗口停在初始位置，不留一圈在转。 */
 @media (prefers-reduced-motion: reduce) {
-  .mi-defensive-premium__dial-sweep { animation: none; }
+  .mi-defensive-premium__dial-sweep-window { animation: none; }
 }
 .mi-defensive-premium__dial-ticks { position: absolute; left: 0; top: 0; width: 184px; height: var(--mi-defensive-premium-chart-height); pointer-events: none; }
 .mi-defensive-premium__dial-tick { stroke: var(--mi-defensive-premium-dial-teal); stroke-width: 1; }

@@ -194,9 +194,39 @@ describe('the gauge column', () => {
       // 周期与减动效只能从样式表读（happy-dom 不跑动画）：改成 12s、或删掉减动效那条，这里就红。
       const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
       expect(css).toContain('animation: mi-defensive-premium-dial-sweep 18s linear infinite')
-      expect(css).toContain('mix-blend-mode: plus-lighter')
-      expect(css).toContain('mask: radial-gradient(circle 66px at 92.2px 114.2px')
-      expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mi-defensive-premium__dial-sweep \{ animation: none; \}/)
+      // 背光 + SVG 遮罩（用户 2026-12-08 否掉「上面罩一层转盘」）：窗口绕弧心转，
+      // 软边靠 blur，不再靠 mix-blend-mode 提亮。
+      expect(css).toContain('transform-box: view-box')
+      expect(css).toContain('transform-origin: 92.2px 114.2px')
+      expect(css).toContain('filter: blur(6px)')
+      // 只断这一层没有靠混合模式提亮（文件里别处还有 mix-blend-mode，不能全文断言）。
+      const sweepRule = css.slice(css.indexOf('.mi-defensive-premium__dial-sweep-window {')).split('}')[0]!
+      expect(sweepRule).not.toContain('mix-blend-mode')
+      expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mi-defensive-premium__dial-sweep-window \{ animation: none; \}/)
+    })
+  })
+
+  it('lights the ring from underneath through an SVG mask window, not by covering it', () => {
+    // 用户 2026-12-08：「应该是用 svg 的 mask 从底部透出来的」。判据四条：
+    // ① 背光圆引用一个真实存在的 `<mask>`；② 遮罩里是那个扇形窗口；③ 背光在刻度环之前；
+    // ④ 这一层没有新增底色块（用户已经否过一次方块）。
+    return render(available).then((gauge) => {
+      const glow = gauge.querySelector('.mi-defensive-premium__dial-glow')!
+      expect(glow).not.toBeNull()
+      expect(glow.getAttribute('aria-hidden')).toBe('true')
+      const circle = glow.querySelector('[data-dial-glow]')!
+      expect(circle.getAttribute('mask')).toBe('url(#mi-fg-dial-sweep)')
+      // 遮罩里的扇形窗口存在，且它的 path 真有面积（不是空串）。
+      const window = glow.querySelector('#mi-fg-dial-sweep path')!
+      expect(window).not.toBeNull()
+      expect((window.getAttribute('d') ?? '').length).toBeGreaterThan(20)
+      // ③ 背光在刻度环之前（DOM 顺序 = 视觉在下面）。
+      const ring = gauge.querySelector('.mi-defensive-premium__dial-ticks')!
+      expect(glow.compareDocumentPosition(ring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // ④ 没有底块：这一层只有 svg，没有 background 色块的那层 div。
+      const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+      const glowRule = css.slice(css.indexOf('.mi-defensive-premium__dial-glow {')).split('}')[0]!
+      expect(glowRule).not.toContain('background:')
     })
   })
 

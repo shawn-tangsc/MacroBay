@@ -37,9 +37,10 @@ export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
   return <div className="mi-defensive-premium__dial" data-chart="gauge" data-dial-art>
     <img className="mi-defensive-premium__dial-arc" src={arcUrl} alt="" aria-hidden="true"
       style={{ width: `${g.arcWidth}px`, height: `${g.arcHeight}px`, top: `${g.arcTop}px` }} />
-    {/* 扫描层在刻度**下面**（用户 2026-12-08「底下有扫描的感觉」）：一圈锥形光慢转，
-        靠 plus-lighter 提亮经过的刻度，而不是蒙一层灰。纯 CSS，无 JS 定时器。 */}
-    <span className="mi-defensive-premium__dial-sweep" data-dial-sweep aria-hidden="true" />
+    {/* 背光 + SVG 遮罩（用户 2026-12-08 否掉了「上面罩一层转盘」那版）：
+        光在刻度**下面**，靠 `<mask>` 开一个带软边的扇形窗口透出来——是「从底下漏上来照亮刻度」，
+        不是「在上面蒙一层」。纯 SVG + CSS 动画，无 JS 定时器。 */}
+    <SweepGlow />
     <TickRing />
     {rotation === undefined ? null : <>
       <img className="mi-defensive-premium__dial-needle" src={needleUrl} alt="" aria-hidden="true"
@@ -69,6 +70,57 @@ export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
       </span>
     </>}
   </div>
+}
+
+/**
+ * 扫描背光（用户 2026-12-08：「应该是用 svg 的 mask 从底部透出来的」）。
+ *
+ * 与上一版的区别是**光的方向**：上一版在刻度上面叠一层旋转的 `conic-gradient`，
+ * 看着像一块半透明转盘罩在上面（所以「像蒙」）。这一版把光放在刻度**下面**，
+ * 用 `<mask>` 开一个带软边的扇形窗口，只有窗口里的光透得出来——
+ * 未扫到的刻度保持暗，扫到时像从背面打亮。
+ *
+ * - 扇形 **70°** 宽（太窄像指针、太宽没扫描感），两侧各 ~15° 由 `filter: blur` 羽化，
+ *   不做硬切口——硬边在实体表盘上看着像贴纸；
+ * - 窗口绕**弧心**转（`transform-box: view-box` + `transform-origin` 用同一个圆心常量），
+ *   18s 一圈，方向与指针顺时针一致；
+ * - 颜色读那一条青 token（`currentColor` 由 CSS 给），不硬编码 hex；
+ * - 整层 `aria-hidden`，装饰。
+ */
+function SweepGlow(): React.ReactElement {
+  const g = fearGreedDialGeometry
+  const radius = g.minorTickOuter
+  const half = g.sweepWindowDeg / 2
+  const edge = (degrees: number): readonly [number, number] => {
+    const radians = (degrees * Math.PI) / 180
+    return [g.centerX + radius * Math.cos(radians), g.centerY + radius * Math.sin(radians)]
+  }
+  // 窗口从弧的起点开始：0 分那一侧，顺时针扫过来。
+  const from = dialValueAngleDeg(fearGreedDialScale, fearGreedDialScale.minimum)
+  const [x1, y1] = edge(from - half)
+  const [x2, y2] = edge(from + half)
+  const fan = `M ${g.centerX} ${g.centerY} L ${x1} ${y1} A ${radius} ${radius} 0 0 1 ${x2} ${y2} Z`
+  return <svg className="mi-defensive-premium__dial-glow" viewBox={`0 0 ${g.arcWidth} ${g.chartHeight}`}
+    data-dial-sweep aria-hidden="true" focusable="false">
+    <defs>
+      {/* 内亮外暗：靠近刻度那一圈最亮，往圆心与往弧外都收掉，光才不像一块贴片。 */}
+      <radialGradient id="mi-fg-dial-glow" gradientUnits="userSpaceOnUse"
+        cx={g.centerX} cy={g.centerY} r={radius}>
+        <stop offset="0.72" stopColor="currentColor" stopOpacity="0" />
+        <stop offset="0.92" stopColor="currentColor" stopOpacity="0.42" />
+        <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+      </radialGradient>
+      {/* 扇形窗口：白色 = 透光。软边靠 blur，宽 70°。 */}
+      <mask id="mi-fg-dial-sweep" maskUnits="userSpaceOnUse"
+        x="0" y="0" width={g.arcWidth} height={g.chartHeight}>
+        <g className="mi-defensive-premium__dial-sweep-window">
+          <path d={fan} fill="#fff" />
+        </g>
+      </mask>
+    </defs>
+    <circle data-dial-glow cx={g.centerX} cy={g.centerY} r={radius}
+      fill="url(#mi-fg-dial-glow)" mask="url(#mi-fg-dial-sweep)" />
+  </svg>
 }
 
 /**

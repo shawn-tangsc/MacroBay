@@ -79,6 +79,11 @@ export const fearGreedDialGeometry = Object.freeze({
   innerTickInner: 40,
   innerTickOuter: 42,
   /**
+   * 扫描窗口的扇形宽度（度）。70° 是按「太窄像指针、太宽没扫描感」定的；
+   * 两侧再各留 ~15° 由 `filter: blur` 羽化，所以实心部分约 40°。
+   */
+  sweepWindowDeg: 70,
+  /**
    * 0 / 50 / 100 三个数字的半径：45（更靠外沿）。
    *
    * **「不进指针扫过的扇形」物理上做不到**——指针从圆心扫到 68，会经过全部半径。
