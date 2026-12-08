@@ -1,4 +1,10 @@
 import { useMemo } from 'react'
+import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
+import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { cockpitCardView, cockpitRenderFromView } from './cockpitCardData'
 
 import { CockpitCard } from './CockpitCard'
 import { staticCockpitRender } from './cockpitStaticRender'
@@ -23,14 +29,40 @@ export type CockpitCardSlotProps = Readonly<{
   /** 打开抽屉；入口按钮的 ref 由宿主拿着，用于关闭后回焦。 */
   onOpen?: () => void
   entryRef?: React.RefObject<HTMLButtonElement | null>
-  /** 第二阶段用（「采集写了库」的计数）：静态阶段不读数据。 */
+  /** 宿主已读好的四份结果：卡面只显示，不再自己发请求（2026-12-08 第二笔）。 */
+  positioning?: DashboardPositioningViewState
+  funding?: DashboardFundingRateHistoryState
+  ratio?: ReturnType<typeof useDashboardRatio>
+  liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
   revision?: number
   now?: () => Date
 }>
 
 export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element {
-  // 引用要稳：父级每轮重渲染都新建一个 render 对象，会让卡里的写 DOM 逻辑反复触发。
-  const render = useMemo(() => staticCockpitRender(props.asset, props.text), [props.asset, props.text])
+  const formatTime = useShellTimeFormat()
+  // 有宿主数据就走实时；一段都没有才退回定稿冻结值（不带数据时的兜底，不再写死为常态）。
+  const live = props.positioning !== undefined || props.funding !== undefined
+    || props.ratio !== undefined || props.liquidation !== undefined
+  const render = useMemo(() => {
+    if (!live) return staticCockpitRender(props.asset, props.text)
+    const view = cockpitCardView({
+      asset: props.asset,
+      ...(props.positioning?.state === 'available' ? { notionalSeries: props.asset === 'eth' ? props.positioning.eth : props.positioning.btc } : {}),
+      ...(props.funding?.state === 'available' || props.funding?.state === 'partial'
+        ? (() => {
+            const series = props.asset === 'eth' ? props.funding?.eth : props.funding?.btc
+            return series === undefined ? {} : { fundingSeries: series }
+          })()
+        : {}),
+      ...(props.ratio?.state.state === 'available' ? { ratio: props.ratio.state.result } : {}),
+      ...(props.liquidation?.state.state === 'available' ? { liquidation: props.liquidation.state.result } : {})
+    })
+    return cockpitRenderFromView(view, {
+      notConnected: props.text.notConnected,
+      range7d: props.text.range7d ?? '近 7 日 {range}',
+      flowSubNotConnected: props.text.flowSubNotConnected
+    }, formatTime)
+  }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, formatTime])
   return (
     <div className="mi-cockpit-card-slot">
       <CockpitCard

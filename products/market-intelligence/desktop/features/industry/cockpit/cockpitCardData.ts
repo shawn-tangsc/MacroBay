@@ -173,3 +173,64 @@ function ratioSeriesOf(ratio: CockpitCardInputs['ratio']): CockpitCardView['rati
     minimum: Math.min(...all), maximum: Math.max(...all)
   })
 }
+
+/**
+ * view → 渲染描述（2026-12-08 第二笔）：卡面从「定稿冻结值」换成**实时值**。
+ *
+ * 只做映射，不做判定：哪一段能读、哪一段读不到，由 `cockpitCardView` 决定；
+ * 读不到的段这里一律映射成 `text.notConnected` 与 `angle: null`（指针隐藏），**不沿用旧数、不写 0**。
+ */
+export function cockpitRenderFromView(
+  view: CockpitCardView,
+  text: Readonly<{ notConnected: string; range7d: string; flowSubNotConnected: string }>,
+  formatTime?: (instant: string, precision?: 'minute' | 'second') => string
+): import('./cockpitCardApply').CockpitCardRender {
+  const obsParts: string[] = []
+  if (view.obs.asOf !== undefined && formatTime !== undefined) obsParts.push(`OBS ${formatTime(view.obs.asOf, 'minute')}`)
+  if (view.obs.price !== undefined) obsParts.push(Math.round(view.obs.price).toLocaleString('en-US'))
+  if (view.obs.change24hPct !== undefined) {
+    obsParts.push(`24h ${view.obs.change24hPct < 0 ? '−' : '+'}${Math.abs(view.obs.change24hPct).toFixed(1)}%`)
+  }
+  const funding = view.funding.ratePercent8h
+  const notConnected = text.notConnected
+  return {
+    labels: {
+      title: '', flow: '', risk: '', remaining: '', funding: '', ratios: '',
+      legendTopAccounts: '', legendAllAccounts: '', legendTopPositions: ''
+    },
+    obs: obsParts.length === 0 ? notConnected : obsParts.join(' · '),
+    fund: funding === null ? notConnected : `${funding < 0 ? '−' : '+'}${Math.abs(funding).toFixed(4)}%`,
+    fundNegative: funding !== null && funding < 0,
+    lv1: view.left.change24hPct === undefined ? notConnected : `${view.left.change24hPct < 0 ? '−' : '+'}${Math.abs(view.left.change24hPct).toFixed(2)}%`,
+    lv2: view.left.change24hPct === undefined ? notConnected : text.flowSubNotConnected,
+    rv1: view.right.notionalUsd === undefined ? notConnected
+      : view.right.notionalUsd >= 1e9 ? `$${(view.right.notionalUsd / 1e9).toFixed(2)}B` : `$${Math.round(view.right.notionalUsd).toLocaleString('en-US')}`,
+    rv2: view.right.lowUsd === undefined || view.right.highUsd === undefined
+      ? notConnected
+      : text.range7d.replace('{range}', `${(view.right.lowUsd / 1e9).toFixed(2)}–${(view.right.highUsd / 1e9).toFixed(2)}`),
+    mv1: view.center.downPct === undefined ? notConnected : `−${Math.abs(view.center.downPct).toFixed(2)}%`,
+    mv2: view.center.upPct === undefined ? notConnected : `+${Math.abs(view.center.upPct).toFixed(2)}%`,
+    hasLiquidation: view.center.hasLiquidation,
+    leftAngle: view.left.angleDeg,
+    rightAngle: view.right.angleDeg,
+    downAngle: view.center.downAngle,
+    upAngle: view.center.upAngle,
+    ratios: {
+      topAccounts: view.ratios.topAccounts === null ? notConnected : view.ratios.topAccounts.toFixed(2),
+      allAccounts: view.ratios.allAccounts === null ? notConnected : view.ratios.allAccounts.toFixed(2),
+      topPositions: view.ratios.topPositions === null ? notConnected : view.ratios.topPositions.toFixed(2)
+    },
+    // 图的坐标口径沿用定稿（固定 v0/v1 与网格），只换三条线的数据点。
+    series: view.ratios.series === null ? null : {
+      topPositions: view.ratios.series.topPositions,
+      topAccounts: view.ratios.series.topAccounts,
+      allAccounts: view.ratios.series.allAccounts,
+      v0: 1, v1: 5.6, grid: [2, 3, 4, 5]
+    },
+    rail: view.rail === null ? null : {
+      minimum: view.rail.minimum, maximum: view.rail.maximum,
+      tickFrom: Math.ceil(view.rail.minimum / view.rail.step) * view.rail.step, tickTo: view.rail.maximum,
+      step: view.rail.step, flags: view.rail.flags
+    }
+  }
+}

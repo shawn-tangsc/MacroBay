@@ -1,0 +1,29 @@
+import { useState } from 'react'
+
+import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
+import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
+
+/**
+ * 多空比 / 成交密集带 / 清算层的**宿主读取**（2026-12-08）。
+ *
+ * 卡面、抽屉、页面那三行共用这一份结果：读在这里一次，三处只显示。
+ * 单独成文件是因为看板页面已经顶到体积上限——加三行 hook 就会把基线顶爆；
+ * 这一层也不含任何 UI，只是「读一次、分给三处」。
+ *
+ * 开关口径沿用页面原来那句：`positioningFigureRowVisible(decide('positioning','多空比'))`；
+ * 清算层默认关（`enabled: false`），读者点开才读。
+ */
+export function useCockpitCardSources(enabled: boolean): Readonly<{
+  asset: 'btc' | 'eth'
+  setAsset: (asset: 'btc' | 'eth') => void
+  ratio: ReturnType<typeof useDashboardRatio>
+  footprint: ReturnType<typeof useDashboardFootprint>
+  liquidation: ReturnType<typeof useDashboardLiquidationOverlay>
+}> {
+  const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
+  const ratio = useDashboardRatio({ enabled, asset })
+  const footprint = useDashboardFootprint({ enabled, asset })
+  const liquidation = useDashboardLiquidationOverlay({ enabled: false, asset })
+  return { asset, setAsset, ratio, footprint, liquidation }
+}

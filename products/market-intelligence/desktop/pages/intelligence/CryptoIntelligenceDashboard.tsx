@@ -17,6 +17,7 @@ import { CockpitDrawer } from '../../features/industry/cockpit/CockpitDrawer'
 import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '../../features/industry/positioning/positioningWindow'
 import { useDashboardDivergence } from './useDashboardDivergence'
+import { useCockpitCardSources } from '../../features/industry/cockpit/cockpitCardSources'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
@@ -229,6 +230,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         funding: fundingRateState
       })
     : undefined
+  /* 多空比 / 足迹 / 清算层：宿主读一次，面板与（下一步的）卡面、抽屉共用同一份结果。 */
+  const cockpitSources = useCockpitCardSources(readsReady && positioningFigureRowVisible(decide('positioning', '多空比')))
   const divergence = useDashboardDivergence({ client: divergenceClient, now, revision: dataRevision })
   // 刷新 re-collects the sources before re-reading: re-reading the stored snapshot only ever
   // shows the reader the state they are already looking at.
@@ -448,6 +451,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
           数据全部复用既有通道，卡面自己不新开读取契约。 */}
       <CockpitCardSlot text={text.cockpit} asset={cockpitAsset} onAssetChange={setCockpitAsset}
+        positioning={positioningState} funding={fundingRateState}
+        ratio={cockpitSources.ratio} liquidation={cockpitSources.liquidation}
         now={now} revision={dataRevision} onOpen={() => setCockpitDrawerOpen(true)} entryRef={cockpitEntry} />
       <div className="mi-crypto-dashboard__positioning-row">
         <PositioningPanel funding={fundingRateState} positioning={positioningState} window={positioningWindow}
@@ -461,7 +466,10 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
           ratioEnabled={positioningFigureRowVisible(decide('positioning', '多空比'))}
           footprintEnabled={positioningFigureRowVisible(decide('positioning', '多空比'))}
           onOpenSources={() => onManageSource({ business: 'dashboard', moduleKey: 'positioning', cellId: 'positioning:oi' })}
-          onReloadFunding={() => setFundingReloadKey(key => key + 1)} />
+          onReloadFunding={() => setFundingReloadKey(key => key + 1)}
+          ratioState={cockpitSources.ratio} footprintState={cockpitSources.footprint}
+          liquidationState={cockpitSources.liquidation}
+          ratioAsset={cockpitSources.asset} onRatioAssetChange={cockpitSources.setAsset} />
         {/* A conclusion about the card above it, not another section: the reader asks "so what do
             these two legs mean together" while looking at the chart, and a band of its own read
             as an unrelated module. */}
