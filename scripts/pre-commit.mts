@@ -54,7 +54,18 @@ const GUARDS = [
   'platform/ui/components/choice/choiceCallSiteGuard.test.ts',
   'platform/ui/theme/buttonRadiusGuard.test.ts',
   'products/market-intelligence/service/bootstrap.test.ts',
-  'products/market-intelligence/service/bootstrap.jobHandlers.test.ts'
+  'products/market-intelligence/service/bootstrap.jobHandlers.test.ts',
+  /**
+   * 平台边界：`platform/**` 与 `apps/desktop-shell/src/**` 不许出现产品 id、不许 import 产品代码
+   * （2026-12-09 加进钩子）。
+   *
+   * 它**扫全仓**（整个 platform 与壳层），不是只看本笔路径——这跟本文件其它九条同一个性质。
+   * 慢一点（实测单条 412ms、连 node 启动约 0.8s），换来的是「别的笔带进来、本笔没碰」也能挡住：
+   * 这条守卫红了四天没人看见，正是因为只在全量跑（一次七分钟）。
+   *
+   * 归属仍走下面同一套判据（失败行里有没有本次提交的文件）：HEAD 上已有的违规不会替别人背锅。
+   */
+  'platform/product-registry/productBoundary.test.ts'
 ]
 
 const started = performance.now()
@@ -171,7 +182,17 @@ if (guard.status !== 0) {
   const blamesStaged = codeStaged.some((path) => failureText.includes(path))
   if (blamesStaged) {
     console.error('[pre-commit] ✗ 守卫有红，且命中了本次提交的文件：')
-    console.error(guardOutput.split('\n').filter((line) => line.includes('FAIL') || line.includes('×')).slice(0, 20).join('\n'))
+    /**
+     * 摘录里**必须带上「命中本笔的那几行」**。
+     *
+     * 原来只筛 `FAIL` / `×`，于是提交者看到的是「有红，且命中了你的文件」，却看不到是哪一行——
+     * 2026-12-09 加平台边界守卫时实测：探针文件明明被指名拦下，打出来的摘录里一个文件名都没有。
+     * 被拦下却看不到理由，下一步一定是有人去用 `SKIP_PRE_COMMIT=1`，那比这条红更难收拾。
+     */
+    const blameLines = guardOutput
+      .split('\n')
+      .filter((line) => line.includes('FAIL') || line.includes('×') || codeStaged.some((path) => line.includes(path)))
+    console.error(blameLines.slice(0, 20).join('\n'))
     console.error('[pre-commit] 紧急回滚可跳过：SKIP_PRE_COMMIT=1 git commit …')
     process.exit(1)
   }
