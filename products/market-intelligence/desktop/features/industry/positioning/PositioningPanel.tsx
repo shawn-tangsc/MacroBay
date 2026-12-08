@@ -34,6 +34,7 @@ import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio
 import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { usePositioningReadings } from './usePositioningReadings'
+import { positioningLiquidationNote, positioningLiquidationNoteText } from './positioningLiquidationNote'
 import type { FootprintAsset } from '../../../../contracts/footprintDensity'
 import { footprintLiquidationBands } from './positioningFootprintModel'
 import { PositioningFootprintChart } from './PositioningFootprintChart'
@@ -143,36 +144,12 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   const signal = positioning.state === 'available' ? positioning.signal : undefined
   const chip = signal && signal.state !== 'hidden' ? signal : undefined
   const alertChip = chip?.state === 'alert' ? chip : undefined
-  /**
-   * 强平判定的三种说法，卡面脚注区一行、互斥（产品 2026-11-08）。
-   *
-   * 判据全部来自同一份投影，不另算：牌子 `hidden` = 读到了、判完了、零命中；`unreadable` =
-   * 规则那次没读到；`insufficient` = 读到了但成交量腿不齐。第三种以前只给一枚「数据不齐」的
-   * 状态牌、第二种只给一个 16px 感叹号——两者都说不清「是没命中，还是没读到」。
-   *
-   * 整卡本身不可用时（空 / 读失败 / 加载中）这行不出现：骨架与状态行已经在说同一件事。
-   */
-  // 判据直接读投影里的牌子状态（不从上面那个只为「显示哪些牌子」过滤过的 `chip` 取：
-  // `hidden` 恰恰是被过滤掉的那一种，而「没命中」正是它）。
-  const liquidationNote: 'noHit' | 'unreadable' | 'insufficient' | undefined =
-    positioning.state !== 'available'
-      ? undefined
-      : positioning.signal.state === 'alert'
-        ? undefined
-        : positioning.signal.state === 'unreadable'
-          ? 'unreadable'
-          : positioning.signal.state === 'insufficient'
-            ? 'insufficient'
-            : 'noHit'
+  // 强平判定的三种说法在独立模块里（`positioningLiquidationNote`）：卡面与抽屉读同一份投影，
+  // 两处各算一套就会对同一天给出两个结论。
+  const liquidationNote = positioningLiquidationNote(positioning)
+  const liquidationNoteText = positioningLiquidationNoteText(liquidationNote, text)
   // 这行只在整卡可用时存在，但 JSX 里读不到那个收窄：把重读入口先取出来。
   const reloadPositioning = positioning.state === 'available' ? positioning.onReload : undefined
-  const liquidationNoteText = liquidationNote === 'noHit'
-    ? text.liquidationNoteNoHit
-    : liquidationNote === 'unreadable'
-      ? text.liquidationNoteUnreadable
-      : liquidationNote === 'insufficient'
-        ? text.liquidationNoteInsufficient
-        : undefined
   const header = (extra?: React.ReactNode, showTabs = true) => (
     <header className="mi-positioning-panel__head">
       <h2 data-card-title-with-zodiac><CardZodiacMark moduleId="open-interest" /><span className="mi-card-zodiac__card-name">{text.pairTitle}</span></h2>

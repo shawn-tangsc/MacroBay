@@ -8,6 +8,7 @@ import { CockpitDualAxisChart } from './CockpitDualAxisChart'
 import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
 import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'
 import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
+import { positioningLiquidationNote, positioningLiquidationNoteText } from '../positioning/positioningLiquidationNote'
 import type { CockpitLiquidationSource } from './cockpitCardSources'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
@@ -57,6 +58,10 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   const bands = liquidationOn && props.liquidation?.state.state === 'available'
     ? footprintLiquidationBands(props.liquidation.state.result, props.asset)
     : []
+  const liquidationNote = props.positioning === undefined ? undefined : positioningLiquidationNote(props.positioning)
+  const liquidationNoteText = props.positioningText === undefined
+    ? undefined
+    : positioningLiquidationNoteText(liquidationNote, props.positioningText)
   return (
     <div className="mi-cockpit-drawer">
       {/* 锚点导航：跳转用真实链接，键盘与读屏都能用；滚动高亮在第 4 阶段接上。 */}
@@ -103,7 +108,15 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation">{text.notConnected}</p>
           : null}
       </Section>
-      <Section id="liquidation" title={text.anchorLiquidation} how={text.sectionLiquidationHow} />
+      <Section id="liquidation" title={text.anchorLiquidation} how={text.sectionLiquidationHow}>
+        {/* 判定结论与卡面同一份投影、同一套互斥判据（`positioningLiquidationNote`）：
+            两个地方各算一套，就会对同一天给出两个结论。这里只说结论，数字在图与卡面。 */}
+        {liquidationNoteText === undefined
+          ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-verdict">{text.notConnected}</p>
+          : <p className="mi-cockpit-drawer__verdict" data-liquidation-note={liquidationNote} role="status">
+              {liquidationNoteText}
+            </p>}
+      </Section>
 
       <section className="mi-cockpit-drawer__source" aria-label={text.sourceTitle}>
         <h3>{text.sourceTitle}</h3>
