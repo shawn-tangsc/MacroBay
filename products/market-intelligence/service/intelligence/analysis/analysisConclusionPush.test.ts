@@ -108,15 +108,18 @@ describe('who gets woken up', () => {
   })
 
   it('keeps the day and module caps: over the cap is centre only, never silence', () => {
+    // 额度放开是**按观察窗**判的（用户 2026-12-09）：这条用例钉的是窗口之外的老规矩，
+    // 所以显式给一个窗外时刻，免得「今天正好在观察期」把这条判据测没。
+    const enforcedAt = '2026-11-01T00:00:00.000Z'
     // 同一个桶（原因码 + 事件组）每天 30 条（A6）：第 31 条起只进中心（不是不发）。
-    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 30, module: 1 } }))
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 30, module: 1 }, now: enforcedAt }))
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
-    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 29, module: 1 } }))
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 29, module: 1 }, now: enforcedAt }))
       .toMatchObject({ phone: true })
     // 模块每天 30 条：第 31 条起只进中心。
-    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 30 } }))
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 30 }, now: enforcedAt }))
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-module' })
-    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 29 } }))
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 29 }, now: enforcedAt }))
       .toMatchObject({ phone: true })
   })
 })
@@ -424,5 +427,18 @@ describe('两个生肖不许同名（2026-12-03 用户报「两个都是资金�
       const names = Object.values(analysisConclusionPushPolicy.renderedCopy[language].titleByCategory)
       expect(new Set(names).size, language).toBe(names.length)
     }
+  })
+})
+
+describe('额度观察期：不按推送额度收窄，但去重键照旧', () => {
+  /**
+   * 用户 2026-12-09：「所有 AI 分析的额度暂时都给我打开，观察几天」。
+   * 推送的「同桶 30 / 模块 30」也是额度——观察期不能因为它把手机静音，
+   * 否则观察到的量会比真实可用量少一截。**同一触发键 + 同一截止时刻**的去重不在放开之列。
+   */
+  it('still wakes the phone past both caps while the quota window is open', () => {
+    const duringObservation = '2026-12-09T00:30:00.000Z'
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 300, module: 300 }, now: duringObservation }))
+      .toMatchObject({ phone: true, centerOnly: false })
   })
 })

@@ -2,7 +2,10 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 
 import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
+import { isBudgetObservationActive } from './analysisBudgetPolicy'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
+// 额度判据（含观察期旁路）在 `analysisConclusionPushQuota`：那份文件只做这一件事。
+export { analysisConclusionPushesPhone } from './analysisConclusionPushQuota'
 import { composeNarrativePushBody, composePlanLines, type NarrativePushInput } from './analysisConclusionPushNarrativeBody'
 import { firstClause, firstSentenceEnd } from './analysisConclusionText'
 
@@ -406,28 +409,6 @@ function renderedCopyFor(
   return { title, reason: copy.reason, body }
 }
 
-
-/**
- * 这一条要不要推手机。**达门槛就推**（用户 2026-12-01：每一次发布都要自动推手机）。
- *
- * 2026-12-01 之前这里有第二档「同向只进中心」：信号方向与结论方向相同、且结论没引用信号没带的
- * 事实时，把这次提交收窄到 `center`。后果是市场状态与舆情这两条信号线在方向一致时手机永远不响
- * ——和「每次都推」直接冲突，产品经理 2026-12-01 签字去掉。
- *
- * **配额收窄保留**：同一个桶每天 1 条、模块每天 30 条，用尽时仍然只进中心。那条不是偏好，
- * 是防跑飞的闸：撞到上限说明某个模块的闸在跑飞，修闸、不许抬限。
- */
-export function analysisConclusionPushesPhone(input: Readonly<{
-  sentToday: Readonly<{ byBucket: number; module: number }>
-}>): Readonly<{ phone: boolean; centerOnly: boolean; reason?: 'quota-trigger-key' | 'quota-module' }> {
-  if (input.sentToday.byBucket >= analysisConclusionPushPolicy.perBucketDailyLimit) {
-    return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
-  }
-  if (input.sentToday.module >= analysisConclusionPushPolicy.moduleDailyLimit) {
-    return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-module' })
-  }
-  return Object.freeze({ phone: true, centerOnly: false })
-}
 
 /**
  * 一条结论 → 一次提交通知。**自动推送与手动发送共用这一个构造器**。
