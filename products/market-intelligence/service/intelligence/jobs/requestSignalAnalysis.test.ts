@@ -22,7 +22,7 @@ function fakeRepository() {
   const groups = new Map<string, EventGroup>()
   const ledger: LedgerRow[] = []
   /** 运行行：补跑判据读它的 `status`（`failed` 才补，`running` 不许补）。 */
-  const runs = new Map<string, Readonly<{ id: string; status: string }>>()
+  const runs = new Map<string, Readonly<{ id: string; status: string; triggerKey?: string; eventGroupId?: string; queuedAt?: string }>>()
   return {
     groups,
     ledger,
@@ -31,7 +31,7 @@ function fakeRepository() {
       appendEventGroup: (group: EventGroup) => { groups.set(group.id, group) },
       findEventGroupByMergeKey: (mergeKey: string) => [...groups.values()].find(group => group.mergeKey === mergeKey),
       listEventGroups: () => [...groups.values()],
-      listRuns: () => [] as readonly unknown[],
+      listRuns: () => [...runs.values()],
       // 补跑判据读的是**库里的运行状态**：假仓库给一个可塞的 map，测试按需放一行。
       getRun: (id: string) => runs.get(id),
       // 线的判据（`interpretationKindForGroup`）要读快照：空数组＝这个组还没有带触发指针的快照，
@@ -170,6 +170,45 @@ it('舆情信号走新闻线，其余模块仍走市场线（用户 2026-12-07�
   const other = entry()
   await expect(other.service(request())).resolves.toMatchObject({ state: 'queued' })
   expect((other.enqueued[0] as { payload: Record<string, unknown> }).payload).toMatchObject({ analysisKind: 'market' })
+})
+
+it('一条故事连续失败只停它自己：同组退避，别的故事照常入队（用户 2026-12-08 的死结）', async () => {
+  // 旧判据按 triggerKey 停：一条坏故事把整条舆情自动分析永久关掉，而解除只有「一次成功」，
+  // 自动被停、没人手点 → 永远解不开。现在按故事判，且到点允许试探。
+  const fixture = entry()
+  const newsRequest = {
+    signals: [{ signal: signal({ moduleId: 'news-sentiment', ruleId: 'strong-story', severity: 'high', dedupeKey: 'story:2026-12-08:item-1' }), window }],
+    groupType: 'sentiment' as const
+  }
+  await expect(fixture.service(newsRequest)).resolves.toMatchObject({ state: 'queued' })
+  const groupId = [...fixture.groups.keys()][0]!
+  // 这个组连失败三次（把第一次那行账本清掉，免得撞上重复判据）。
+  fixture.ledger.splice(0)
+  for (const index of [0, 1, 2]) {
+    fixture.runs.set(`run-${index}`, {
+      id: `run-${index}`,
+      triggerKey: 'signal.news-sentiment.strong-story', eventGroupId: groupId, status: 'failed',
+      queuedAt: new Date(Date.parse(asOf) + index * 60_000).toISOString()
+    })
+  }
+  const logged: string[] = []
+  const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })
+  try {
+    await expect(fixture.service(newsRequest)).resolves.toMatchObject({ state: 'duplicate' })
+  } finally { spy.mockRestore() }
+  expect(fixture.ledger.at(-1)).toMatchObject({ reasonCode: 'signal-repeated-failure-backoff', decision: 'skipped' })
+  // 账本明细要能回答「哪条故事退避、什么时候允许再试探」。
+  const backoffLog = logged.find(line => line.includes('MI_ANALYSIS_SIGNAL_BACKOFF')) ?? ''
+  expect(backoffLog).toContain('story:2026-12-08:item-1')
+  expect(backoffLog).toContain('cooldownUntil')
+
+  // 另一条故事（另一个组）不受牵连。
+  const other = entry()
+  const otherRequest = {
+    signals: [{ signal: signal({ moduleId: 'news-sentiment', ruleId: 'strong-story', severity: 'high', dedupeKey: 'story:2026-12-08:item-2' }), window }],
+    groupType: 'sentiment' as const
+  }
+  await expect(other.service(otherRequest)).resolves.toMatchObject({ state: 'queued' })
 })
 
 it('hands the freeze job a payload its entry boundary accepts, module and all', async () => {

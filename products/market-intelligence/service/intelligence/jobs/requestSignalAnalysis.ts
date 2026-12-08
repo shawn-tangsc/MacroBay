@@ -150,10 +150,21 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     const triggeredItemId = primary.signal.moduleId === 'news-sentiment'
       ? itemIdOfStoryKey(primary.signal.dedupeKey)
       : undefined
-    // 同一条规则连续失败就先停下（用户 2026-12-08：不许每 15 分钟刷一条「超时」）：
-    // 不入队，账本记一行具名 skip；读者手动点不走这条路，不受限。
-    if (repeatedFailureBackoffOf(deps.repository.listRuns(), triggerKey)) {
+    // 同一条**故事**连续失败就先停下（用户 2026-12-08）：判据是 `(triggerKey, 组)` 而不是
+    // 光看 triggerKey——新闻一个故事一个组，一条坏故事不许把别的故事一起关掉。
+    // 冷却有上限：到点允许一次试探，成功清零、再失败翻倍（判据全在 `repeatedFailureBackoffOf` 一处）。
+    const backoff = repeatedFailureBackoffOf(deps.repository.listRuns(), {
+      triggerKey, eventGroupId: group.id, now: deps.now(), storyKey: primary.signal.dedupeKey
+    })
+    if (backoff.state === 'backoff') {
       const backoffId = `mi-ledger-${deps.idFactory()}`
+      // 账本的 changeHash 已经带着故事键（`<story>#backoff`）；**下次允许试探的时刻**在行上没地方放，
+      // 所以落一条结构化日志，读者问「为什么这条不跑」时能指到一个时间。
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_SIGNAL_BACKOFF', triggerKey, eventGroupId: group.id,
+        storyKey: primary.signal.dedupeKey, consecutiveFailures: backoff.consecutiveFailures,
+        cooldownUntil: backoff.cooldownUntil
+      }))
       deps.repository.appendTriggerLedger({
         id: backoffId, eventGroupId: group.id, triggerKey,
         changeHash: `${primary.signal.dedupeKey}#backoff`, decision: 'skipped',
