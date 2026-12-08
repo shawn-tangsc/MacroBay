@@ -37,7 +37,7 @@
    去和「分析详情」那种 `z-index:3` 的就地抽屉比大小——名字就压到抽屉上面去了（用户 2026-11-15 的截图）。
    悬停展开的那一层由 `Popover` 自己承载，不参与卡内这套层级。
    `isolation: isolate` 只建上下文、不改任何尺寸与颜色，符合「卡内部不动」。 */
-.mi-clock { isolation: isolate; position: relative; width: 252px; height: 248px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.mi-clock { isolation: isolate; position: relative; width: 252px; height: 248px; border: 1px solid var(--border); border-radius: 10px; background: transparent; overflow: hidden; }
 .mi-clock__svg { position: absolute; inset: 0; width: 252px; height: 248px; pointer-events: none; color: var(--muted-strong); }
 /* 底图：用户的原图，**一个像素都不改**（只等比缩放到 267px）。
    它自带内孔（≤82.2）、渐变弧（84.3–99.8）、密集刻度（100–114）与金属外圈（114–122.6），
