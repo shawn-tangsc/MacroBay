@@ -386,6 +386,7 @@ export function NewsSentimentDrawer(props: {
                   <p className="mi-news-drawer__backoff" data-news-sentiment-backoff>
                     <span>{text.drawer.detail.backoffNotice}</span>
                     <Button
+                      className="text-action"
                       disabled={interpretation.submittingItemId === active.itemId}
                       onClick={() => requestInterpretation(active.itemId)}
                       size="small"
@@ -415,6 +416,7 @@ export function NewsSentimentDrawer(props: {
                     </div>
                     {bodyOverflows || bodyExpanded ? (
                       <Button
+                        className="text-action"
                         onClick={() => setBodyExpanded((value) => !value)}
                         size="small"
                         type="text"
