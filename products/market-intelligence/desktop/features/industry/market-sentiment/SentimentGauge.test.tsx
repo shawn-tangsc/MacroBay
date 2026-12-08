@@ -47,6 +47,23 @@ async function render(state: DashboardFearGreedState, cellOff?: typeof openSourc
 }
 
 describe('the gauge column', () => {
+  it('anchors the reading block at the geometric readingTop, not by a bare style attribute', () => {
+    // 2026-12-08 真机事故：这个块从 bottom 锚改成「按弧底锚」之后，组件漏传了 `top`，
+    // absolute 落到静态位置，整个「7 极度恐惧」跳到表盘上方。
+    // 所以判据必须是**值**：`top` 等于几何常量算出来的那个数（写成「有 style 属性」这次就会绿）。
+    return render(available).then((gauge) => {
+      const reading = gauge.querySelector('[data-dial-reading]') as HTMLElement
+      expect(reading).not.toBeNull()
+      const expected = fearGreedDialGeometry.readingTop
+      expect(reading.style.top).toBe(`${expected}px`)
+      // 而且它必须落在弧底之下：否则「与弧之间有间距」这件事根本没做到。
+      const arcBottom = fearGreedDialGeometry.arcTop + fearGreedDialGeometry.arcHeight
+      expect(expected).toBeGreaterThan(arcBottom)
+      // 整组（数字 + 间距 + 词）要装得进图位，别把词顶出去。
+      expect(expected + 24 + 4 + 13.2).toBeLessThanOrEqual(fearGreedDialGeometry.chartHeight)
+    })
+  })
+
   it('puts the bucket word right under the score, as one group inside the figure box (user 2026-12-08)', async () => {
     const gauge = await render(available)
     // 分数与档位词是一组：数字在上、词紧贴其下一行（用户 2026-12-08 把词从弧上方挪到这里），

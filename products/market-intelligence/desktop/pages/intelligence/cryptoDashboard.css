@@ -188,6 +188,10 @@
      所以头栏的轨间距跟着变——左轨的数值都是按「读得顺」定的，8 仍然够。 */
   --mi-defensive-premium-column-gap: 8px;
   --mi-defensive-premium-chart-height: 168px;
+  /* 仪表那一列比两侧走势图高：用户 2026-12-08「数字对上面的图表也要有间距」，
+     弧底 145.75 之下还要放「分数 + 档位词」41.2 高的一组，168 放不下。
+     只给中列用；两侧曲线仍是 168——共用会连带把三列一起拔高。 */
+  --mi-defensive-premium-gauge-height: 194px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--mi-defensive-premium-gauge-width) minmax(0, 1fr);
   column-gap: var(--mi-defensive-premium-column-gap);
@@ -298,8 +302,10 @@
 /* 分数与档位词是一组（用户 2026-12-08）：数字在上、词紧贴其下一行、整体居中，
    位置用 `bottom` 顶住图位底边——换图位高度时这组跟着走，不写死一个 top。 */
 .mi-defensive-premium__dial-reading {
-  position: absolute; inset-inline: 0; bottom: 2px;
-  display: flex; flex-direction: column; align-items: center; gap: 0;
+  position: absolute; inset-inline: 0;
+  /* 数字与档位词之间留 4（间距主档最小一档）：原来 gap 0，用户 2026-12-08 真机
+     指出「7 和下面的极度恐惧一点间距都没有」，两行贴在一起像一个字。 */
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
   white-space: nowrap;
 }
 /* 数字行高压到 1：24 的档位字配上默认行高会把下面的词顶出图位。 */
@@ -333,6 +339,9 @@
 .mi-defensive-premium__chart-axis { color: var(--mi-dashboard-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 仪表那一列的图框：转圈叠在图上，不占行。 */
 .mi-defensive-premium__chart-slot { position: relative; align-self: end; margin: 0; height: var(--mi-defensive-premium-chart-height); }
+/* 中列的图位自己更高一档：这一行由内容决定高度，两侧仍按 168 对齐自己的图。 */
+.mi-defensive-premium__col--gauge { grid-template-rows: auto auto minmax(0, 1fr); }
+.mi-defensive-premium__col--gauge > .mi-defensive-premium__chart-slot { height: var(--mi-defensive-premium-gauge-height); }
 .mi-defensive-premium__chart-slot > .mi-defensive-premium__chart { margin-top: 0; }
 .mi-defensive-premium__col-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 /* 恐惧贪婪仪表（用户 2026-12-08 换金属拟物）：弧、针、旋钮三张切图叠在同一图位里，
@@ -343,7 +352,7 @@
 .mi-defensive-premium__dial {
   position: relative;
   width: 184px;
-  height: var(--mi-defensive-premium-chart-height);
+  height: var(--mi-defensive-premium-gauge-height);
   margin-inline: auto;
   /* 不铺底色：三张切图自身是透明的，硬写一块深底会在浅色主题下露出一块方块
      （用户 2026-12-08 真机指出「怎么还有个底色」）。深色主题下卡片本身就是深底，
@@ -367,7 +376,7 @@
    **不再靠 `mix-blend-mode` 提亮**：这次是遮罩决定哪里亮。 */
 .mi-defensive-premium__dial-glow {
   position: absolute; left: 0; top: 0;
-  width: 184px; height: var(--mi-defensive-premium-chart-height);
+  width: 184px; height: var(--mi-defensive-premium-gauge-height);
   pointer-events: none;
   color: var(--mi-defensive-premium-dial-teal);
 }
@@ -383,7 +392,7 @@
 @media (prefers-reduced-motion: reduce) {
   .mi-defensive-premium__dial-sweep-window { animation: none; }
 }
-.mi-defensive-premium__dial-ticks { position: absolute; left: 0; top: 0; width: 184px; height: var(--mi-defensive-premium-chart-height); pointer-events: none; }
+.mi-defensive-premium__dial-ticks { position: absolute; left: 0; top: 0; width: 184px; height: var(--mi-defensive-premium-gauge-height); pointer-events: none; }
 .mi-defensive-premium__dial-tick { stroke: var(--mi-defensive-premium-dial-teal); stroke-width: 1; }
 /* 次刻度压淡一档，主刻度更长更亮：两级一眼分得开，是这一环的全部意义。 */
 .mi-defensive-premium__dial-tick--minor { opacity: 0.5; }

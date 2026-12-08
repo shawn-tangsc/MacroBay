@@ -384,12 +384,14 @@ describe('crypto intelligence dashboard', () => {
     expect(cssBlock(styles, '.mi-defensive-premium__col-foot .mi-defensive-premium__headline-tail {'))
       .toContain('margin-left: 0')
     expect(styles).not.toContain('.mi-defensive-premium__notes {')
-    // 分数与档位词是**一组**（用户 2026-12-08：档位词挪到数字正下方）：
-    // 组用 `bottom` 顶住图位底边（随高度自适应，不写死 top），数字在上、词紧贴其下。
+    // 分数与档位词是**一组**（用户 2026-12-08：档位词挪到数字正下方）。
+    // 位置从「bottom 顶住图位底边」改成「按弧底锚定」：`top` 由几何常量 `readingTop` 给，
+    // CSS 里不再有 top/bottom——所以这里既断定位方式，也断 CSS 不许再写死一个 top。
     const readingRule = cssBlock(styles, '.mi-defensive-premium__dial-reading {')
     expect(readingRule).toContain('position: absolute')
     expect(readingRule).toContain('inset-inline: 0')
-    expect(readingRule).toContain('bottom: 2px')
+    expect(readingRule).not.toContain('bottom:')
+    expect(readingRule).not.toMatch(/\btop:\s*\d/) 
     expect(readingRule).toContain('flex-direction: column')
     expect(readingRule).toContain('align-items: center')
     // 弧上方那一处已撤：旧类名留在样式里，下一个人就会把它挂回去。

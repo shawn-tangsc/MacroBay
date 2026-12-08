@@ -62,8 +62,11 @@ export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
           top: `${g.centerY - g.knobSize / 2}px`
         }} />
       {/* 分数与档位词是一组：数字在上、词紧贴其下一行、整体居中（用户 2026-12-08）。
-          位置用 `bottom` 顶住图位底边，随图位高度自适应，不写死一个 top。 */}
-      <span className="mi-defensive-premium__dial-reading" data-dial-reading>
+          位置**按弧底锚定**（`readingTop = 弧底 + 6`），不再用 bottom 顶图位底边——
+          用 bottom 时这组会往上钻进弧口，用户真机报「数字和上面的图表没有间距」。
+          2026-12-08 曾经漏传这个 style，于是 absolute 没有 top/bottom，落到静态位置（图位顶部）。 */}
+      <span className="mi-defensive-premium__dial-reading" data-dial-reading
+        style={{ top: `${g.readingTop}px` }}>
         <span className="mi-defensive-premium__dial-score" data-dial-score>{score}</span>
         {bucketLabel === undefined ? null
           : <span className="mi-defensive-premium__dial-bucket" data-gauge-reading
