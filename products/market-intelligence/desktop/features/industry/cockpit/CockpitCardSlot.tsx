@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 
 import { CockpitCard } from './CockpitCard'
 import { staticCockpitRender } from './cockpitStaticRender'
@@ -17,22 +17,29 @@ import './cockpitCard.css'
  */
 export type CockpitCardSlotProps = Readonly<{
   text: CockpitCardText
+  /** 资产由宿主持有：卡面与抽屉必须是同一份状态（技术文档 §4.2）。 */
+  asset: 'btc' | 'eth'
+  onAssetChange: (asset: 'btc' | 'eth') => void
+  /** 打开抽屉；入口按钮的 ref 由宿主拿着，用于关闭后回焦。 */
+  onOpen?: () => void
+  entryRef?: React.RefObject<HTMLButtonElement | null>
   /** 第二阶段用（「采集写了库」的计数）：静态阶段不读数据。 */
   revision?: number
   now?: () => Date
 }>
 
 export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element {
-  const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
   // 引用要稳：父级每轮重渲染都新建一个 render 对象，会让卡里的写 DOM 逻辑反复触发。
-  const render = useMemo(() => staticCockpitRender(asset, props.text), [asset, props.text])
+  const render = useMemo(() => staticCockpitRender(props.asset, props.text), [props.asset, props.text])
   return (
     <div className="mi-cockpit-card-slot">
       <CockpitCard
         render={render}
         text={props.text}
-        asset={asset}
-        onAssetChange={setAsset}
+        asset={props.asset}
+        onAssetChange={props.onAssetChange}
+        {...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })}
+        {...(props.entryRef === undefined ? {} : { entryRef: props.entryRef })}
       />
     </div>
   )

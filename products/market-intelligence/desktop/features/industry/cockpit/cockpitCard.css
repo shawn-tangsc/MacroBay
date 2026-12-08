@@ -146,3 +146,29 @@
   91.7% { transform: rotate(0.272deg); }
   100.0% { transform: rotate(0.177deg); }
 }
+
+/*
+ * 卡头入口（唯一）：压在整个标题区上的一颗按钮——不新增一行、不动几何。
+ * 右上留出 BTC/ETH 的位置（tab 在图里有自己的落点），所以入口的右边界收在 128px。
+ */
+.mi-cockpit-card__entry {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 128px;
+  height: 52px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 10px 0 0 0;
+}
+
+.mi-cockpit-card__entry:focus-visible {
+  outline: 2px solid var(--mi-dashboard-caution);
+  outline-offset: -2px;
+}
+
+.mi-cockpit-card__artwork {
+  line-height: 0;
+}

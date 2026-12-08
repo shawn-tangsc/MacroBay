@@ -13,6 +13,7 @@ import type { MacroEconomicCalendarClient } from '../../features/macro/economic-
 import { DivergencePanel } from '../../features/industry/divergence/DivergencePanel'
 import { PositioningPanel } from '../../features/industry/positioning/PositioningPanel'
 import { CockpitCardSlot } from '../../features/industry/cockpit/CockpitCardSlot'
+import { CockpitDrawer } from '../../features/industry/cockpit/CockpitDrawer'
 import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '../../features/industry/positioning/positioningWindow'
 import { useDashboardDivergence } from './useDashboardDivergence'
@@ -190,6 +191,10 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
   })
   // 默认窗口见 `positioningDefaultWindow`：查询按窗口读，换窗口就是再读一次。
   const [positioningWindow, setPositioningWindow] = useState<OpenInterestWindow>(positioningDefaultWindow)
+  /* 驾驶舱：资产状态在宿主，卡面与抽屉共用同一份；抽屉挂在布局根（挂卡片里会把自己 inert 掉）。 */
+  const [cockpitAsset, setCockpitAsset] = useState<'btc' | 'eth'>('btc')
+  const [cockpitDrawerOpen, setCockpitDrawerOpen] = useState(false)
+  const cockpitEntry = useRef<HTMLButtonElement | null>(null)
   // TODO(0.4.3-settings-drawer): 数据接入后删除——静态版配置抽屉的临时开关。
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false)
   // 页面层的入口（日报页 / 日历 / 门户）通过计数请求打开某��屏：计数一变就打开一次。
@@ -442,7 +447,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       </div>
       {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
           数据全部复用既有通道，卡面自己不新开读取契约。 */}
-      <CockpitCardSlot text={text.cockpit} now={now} revision={dataRevision} />
+      <CockpitCardSlot text={text.cockpit} asset={cockpitAsset} onAssetChange={setCockpitAsset}
+        now={now} revision={dataRevision} onOpen={() => setCockpitDrawerOpen(true)} entryRef={cockpitEntry} />
       <div className="mi-crypto-dashboard__positioning-row">
         <PositioningPanel funding={fundingRateState} positioning={positioningState} window={positioningWindow}
           onWindowChange={setPositioningWindow} text={text.positioning}
@@ -465,6 +471,10 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       {/* 持仓那一格**转述卡片算出来的判定**（`positioningState`），不自己判新鲜度：
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>
+      {cockpitDrawerOpen ? (
+        <CockpitDrawer text={text.cockpitDrawer} asset={cockpitAsset}
+          onClose={() => setCockpitDrawerOpen(false)} returnFocusTo={cockpitEntry.current} />
+      ) : null}
     </main>
   )
 }

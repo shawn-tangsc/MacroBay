@@ -23,6 +23,12 @@ describe('驾驶舱卡面不被父级重渲染拆掉', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const root = createRoot(host)
+    function Host(): React.JSX.Element {
+      const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
+      return createElement(CockpitCardSlot, {
+        text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
+      })
+    }
     let bump: (() => void) | null = null
     function Parent(): React.JSX.Element {
       const [tick, setTick] = useState(0)
@@ -30,7 +36,7 @@ describe('驾驶舱卡面不被父级重渲染拆掉', () => {
       return createElement(
         'div',
         { 'data-tick': tick },
-        createElement(CockpitCardSlot, { text: TEXT, now: () => new Date('2026-12-08T08:00:00.000Z') })
+        createElement(Host)
       )
     }
 

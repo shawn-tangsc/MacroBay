@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react'
+import { act, createElement, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 
@@ -29,8 +29,14 @@ describe('卡面文字槽位不许为空', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const root = createRoot(host)
+    function Host(): React.JSX.Element {
+      const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
+      return createElement(CockpitCardSlot, {
+        text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
+      })
+    }
     await act(async () => {
-      root.render(createElement(CockpitCardSlot, { text: TEXT, now: () => new Date('2026-12-08T08:00:00.000Z') }))
+      root.render(createElement(Host))
     })
 
     const card = host.querySelector('.mi-cockpit-card')
@@ -61,8 +67,14 @@ describe('卡面文字槽位不许为空', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const root = createRoot(host)
+    function Host(): React.JSX.Element {
+      const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
+      return createElement(CockpitCardSlot, {
+        text: TEXT, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z')
+      })
+    }
     await act(async () => {
-      root.render(createElement(CockpitCardSlot, { text: TEXT, now: () => new Date('2026-12-08T08:00:00.000Z') }))
+      root.render(createElement(Host))
     })
     const ethTab = host.querySelector<SVGGElement>('#tabE')
     await act(async () => { ethTab?.dispatchEvent(new Event('click')) })

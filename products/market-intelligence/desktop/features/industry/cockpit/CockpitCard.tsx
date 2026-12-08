@@ -32,6 +32,10 @@ export type CockpitCardProps = Readonly<{
   text: CockpitCardText
   asset: 'btc' | 'eth'
   onAssetChange: (asset: 'btc' | 'eth') => void
+  /** 打开抽屉（卡头那一行是唯一入口）。 */
+  onOpen?: () => void
+  /** 入口按钮的 ref：抽屉关闭后把焦点还给它。 */
+  entryRef?: React.RefObject<HTMLButtonElement | null>
 }>
 
 /** 美术层里的外链切图换成模块 URL：一处替换，避免再拷一份 svg 进仓库。 */
@@ -82,6 +86,7 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
     bindTabs(element, props.text, props.asset, props.onAssetChange)
     // 写值跑完的标记：真机上「只剩表、没有字」时，先看这个属性在不在。
     element.setAttribute('data-cockpit-applied', '1')
+    element.closest('.mi-cockpit-card')?.setAttribute('data-cockpit-applied', '1')
   }, [signature, render, props.text, props.asset, props.onAssetChange])
 
   // 指针**不动**：只在数据变化时写一次读数角。
@@ -91,13 +96,20 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   // 直接停掉。**要恢复必须先证明不闪**（同一台机器上连续采集无闪帧），否则不要再加回来。
 
   return (
-    <div
-      ref={host}
-      className="mi-cockpit-card"
-      role="group"
-      aria-label={props.text.title}
-      dangerouslySetInnerHTML={ARTWORK_HTML}
-    />
+    <div className="mi-cockpit-card" role="group" aria-label={props.text.title}>
+      {/* 美术层：`__html` 是模块级常量对象，React 只在首次挂载时写一次（重渲染不会重设）。 */}
+      <div className="mi-cockpit-card__artwork" ref={host} dangerouslySetInnerHTML={ARTWORK_HTML} />
+      {props.onOpen === undefined ? null : (
+        /* 卡头那一行是唯一入口：整个标题区可点、可聚焦、有可访问名；tab 在右上，不压它。 */
+        <button
+          type="button"
+          className="mi-cockpit-card__entry"
+          aria-label={props.text.openAria}
+          ref={props.entryRef}
+          onClick={props.onOpen}
+        />
+      )}
+    </div>
   )
 }
 

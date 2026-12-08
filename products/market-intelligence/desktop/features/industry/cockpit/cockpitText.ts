@@ -21,4 +21,16 @@ export type CockpitCardText = Readonly<{
   ratioAllAccounts: string
   ratioTopPositions: string
   railNotConnected: string
+  /** 卡头入口的可访问名（整行可点，读屏要念清它打开的是什么）。 */
+  openAria: string
+}>
+
+/** 抽屉自己的文案（第 1 阶段只要标题、入口名与页头两段）。 */
+export type CockpitDrawerText = Readonly<{
+  title: string
+  assetBtc: string
+  assetEth: string
+  assetLabel: string
+  asOfLabel: string
+  entry: string
 }>

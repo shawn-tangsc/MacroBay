@@ -497,7 +497,16 @@ mi: miText['zh-CN'],
               ratioTopAccounts: '大户账户',
               ratioAllAccounts: '全账户',
               ratioTopPositions: '大户持仓',
-              railNotConnected: '清算价位 未接'
+              railNotConnected: '清算价位 未接',
+              openAria: '打开合约驾驶舱详情'
+            },
+            cockpitDrawer: {
+              title: '合约驾驶舱',
+              assetBtc: 'BTC',
+              assetEth: 'ETH',
+              assetLabel: '标的 {asset}',
+              asOfLabel: '读数 {time}',
+              entry: '打开合约驾驶舱详情'
             },
             signalAnalysis: {
               label: '分析到哪一步',
@@ -2688,7 +2697,16 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               ratioTopAccounts: 'top accounts',
               ratioAllAccounts: 'all accounts',
               ratioTopPositions: 'top positions',
-              railNotConnected: 'liquidation levels not connected'
+              railNotConnected: 'liquidation levels not connected',
+              openAria: 'Open the perpetual cockpit details'
+            },
+            cockpitDrawer: {
+              title: 'Perpetual cockpit',
+              assetBtc: 'BTC',
+              assetEth: 'ETH',
+              assetLabel: 'Asset {asset}',
+              asOfLabel: 'Read at {time}',
+              entry: 'Open the perpetual cockpit details'
             },
                         signalAnalysis: {
               label: 'Analysis progress',

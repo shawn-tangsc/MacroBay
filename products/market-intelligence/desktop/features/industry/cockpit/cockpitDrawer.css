@@ -1,0 +1,13 @@
+/*
+ * 合约驾驶舱抽屉（2026-12-08 阶段 1：壳）。
+ *
+ * 宽度由实例给（`widthPx=800` → `--mi-drawer-width`），壳的默认 520 不动。
+ * 正文在第 3 阶段填：关键数字条 + 三张放大图 + 口径与来源。
+ */
+.mi-cockpit-drawer__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  min-height: 0;
+}
