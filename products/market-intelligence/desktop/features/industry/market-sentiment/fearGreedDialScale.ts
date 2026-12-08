@@ -64,8 +64,6 @@ export const fearGreedDialGeometry = Object.freeze({
   needleRootY: 911,
   /** 中央旋钮直径（显示 px）。 */
   knobSize: 34,
-  /** 分数那一行的上边：旋钮下缘再让 4（用户对照图里数字在盘下方居中，不在盘里）。 */
-  scoreTop: 114.2 + 17 + 4,
   /** 图位高度（与 `--mi-defensive-premium-chart-height` 同值；刻度环的 viewBox 用它）。 */
   chartHeight: 168,
   /*
