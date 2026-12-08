@@ -203,7 +203,7 @@ it('keeps the 7–8 o’clock cut on the layer that does not spin', async () => 
   expect(card.style.getPropertyValue('--mi-clock-flow-break-to')).toBe('240deg')
   expect(card.style.getPropertyValue('--mi-clock-flow-in')).toBe('81.3px')
   expect(card.style.getPropertyValue('--mi-clock-flow-out')).toBe('83.3px')
-  expect(card.style.getPropertyValue('--mi-clock-flow-gradient')).toContain('conic-gradient(from -45deg')
+  expect(card.style.getPropertyValue('--mi-clock-flow-gradient')).toContain('linear-gradient(180deg')
 })
 
 /** 卡本体仍是 A 方案的 252×248（用户拍过），改尺寸要有人重新核一遍。 */

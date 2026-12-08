@@ -43,34 +43,28 @@ export const clockFlowGradientStops: readonly Readonly<{ offset: number; opacity
 ])
 
 /**
- * 流光的 **conic 渐变**（用户 2026-12 定的最简做法：画一整个圆，从 0° 渐变到 90°，
- * 90° 之后完全透明，整圈转）。
+ * 流光的**减半渐变**（用户 2026-12：整个圆做一次渐变就行——一半亮、一半透明，整圈转）。
  *
- * 角度从 `startDegrees` 起算、顺时针：**0° 是尾巴（全透明）→ `rampDegrees` 是头（最亮）**，
- * 头之后到整圈结束全透明。这样整圈顺时针转起来时，头在前进方向那一端、尾巴拖在后面；
- * 反着放就成了「尾巴在前、头在后」，看着像被拖着走。
- *
- * 衰减曲线只有 `clockFlowGradientStops` 一处定义，这里只把「尾→头」的 offset 翻成角度。
+ * 全圆只铺一条线性渐变：尾巴一端全透明，沿直径渐亮，头那一端最亮并混一点白。
+ * 它是连续的，不按角度采样，所以放到 3 倍看也不会出现「一段一段」的边。
+ * 形状由外层环带遮罩裁成那一圈 2px；7–8 点那刀挂在**不转**的层上，位置钉死。
  */
-export function clockFlowConicGradient(): string {
-  const { startDegrees, rampDegrees, headCoreDegrees } = clockCardGeometry.flow
+export function clockFlowRampGradient(): string {
   const color = (opacity: number): string =>
     `color-mix(in srgb, var(--mi-clock-flow) ${Math.round(opacity * 100)}%, transparent)`
-  const coreStart = rampDegrees - headCoreDegrees
-  const stops: string[] = ['transparent 0deg']
+  const stops: string[] = []
   for (const stop of clockFlowGradientStops) {
-    // 尾巴那条就是上面的 `transparent 0deg`；头那一条由下面的白芯接管。
-    if (stop.offset === 0 || stop.offset === 1) continue
-    const angle = round(stop.offset * rampDegrees)
-    if (angle >= coreStart) continue
-    stops.push(`${color(stop.opacity)} ${angle}deg`)
+    if (stop.offset === 0) {
+      stops.push('transparent 0%')
+      continue
+    }
+    if (stop.offset === 1) {
+      stops.push('color-mix(in srgb, var(--mi-clock-flow) 78%, white) 100%')
+      continue
+    }
+    stops.push(`${color(stop.opacity)} ${Math.round(stop.offset * 100)}%`)
   }
-  // 头端亮芯：最后 headCoreDegrees 度混白（它是「更亮」，不是新颜色）。
-  stops.push(`color-mix(in srgb, var(--mi-clock-flow) 78%, white) ${round(coreStart)}deg`)
-  stops.push(`color-mix(in srgb, var(--mi-clock-flow) 78%, white) ${rampDegrees}deg`)
-  // 头之后：到整圈结束全程透明（这就是「90 度后面完全透明」）。
-  stops.push(`transparent ${rampDegrees}deg`, 'transparent 360deg')
-  return `conic-gradient(from ${startDegrees}deg, ${stops.join(', ')})`
+  return `linear-gradient(180deg, ${stops.join(', ')})`
 }
 
 /** 某个角度是否落在流光断口里（210°–240°）：读侧/用例共用这一条判据。 */
@@ -88,7 +82,7 @@ export function isAngleInFlowBreak(angle: number): boolean {
 export function clockFlowStyleVars(): Readonly<Record<string, string>> {
   const { flowLine, flowGlow, flowBreakDegrees } = clockCardGeometry
   return Object.freeze({
-    '--mi-clock-flow-gradient': clockFlowConicGradient(),
+    '--mi-clock-flow-gradient': clockFlowRampGradient(),
     '--mi-clock-flow-in': `${flowLine.inner}px`,
     '--mi-clock-flow-out': `${flowLine.outer}px`,
     '--mi-clock-flow-break-from': `${flowBreakDegrees[0]}deg`,
