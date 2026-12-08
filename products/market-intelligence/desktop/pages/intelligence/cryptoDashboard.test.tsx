@@ -300,7 +300,8 @@ describe('crypto intelligence dashboard', () => {
     expect(bucketWord.closest('.mi-defensive-premium__chart-slot')).not.toBeNull()
     expect(bucketWord.textContent).toBe(text.dashboard.fearGreed.buckets['extreme-fear'])
     expect(bucketWord.getAttribute('aria-label')).toBe(`22 ${text.dashboard.fearGreed.buckets['extreme-fear']}`)
-    expect(bucketWord.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
+    // 档位驱动在仪表根上（2026-12-08：一个属性同时给文字色与指针辉光，不许两个属性各说一件事）。
+    expect(bucketWord.closest('[data-dial-art]')?.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
     // 中列图下没有那一行了（用户 2026-11-24）：档位词在 168 图位里、弧上方，卡高由两侧的图下行决定。
     expect(gauge.querySelector('.mi-defensive-premium__col-foot')).toBeNull()
     // 换皮后 `[data-chart="gauge"]` 是叠层容器，装饰标在每一张切图上（容器本身不设 aria-hidden）。
@@ -341,7 +342,7 @@ describe('crypto intelligence dashboard', () => {
     ] as const) {
       const { band, dispose } = await renderSentimentGauge(score, bucket)
       const reading = band.querySelector('.mi-defensive-premium__chart-slot [data-gauge-reading]')!
-      expect(reading.getAttribute('data-gauge-bucket-text')).toBe(bucket)
+      expect(reading.closest('[data-dial-art]')?.getAttribute('data-gauge-bucket-text')).toBe(bucket)
       expect(reading.textContent).toBe(text.dashboard.fearGreed.buckets[bucket])
       expect(reading.getAttribute('aria-label')).toBe(`${score} ${text.dashboard.fearGreed.buckets[bucket]}`)
       await dispose()

@@ -63,7 +63,7 @@ describe('the gauge column', () => {
     expect(word.closest('.mi-defensive-premium__chart-slot')).not.toBeNull()
     expect(gauge.querySelector('.mi-defensive-premium__col-foot')).toBeNull()
     expect(word.textContent).toBe(buckets['extreme-fear'])
-    expect(word.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
+    expect(word.closest('[data-dial-art]')?.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
     expect(word.getAttribute('aria-label')).toBe(`22 ${buckets['extreme-fear']}`)
     // 画布里的文本只有三样：0/50/100 三个刻度值、分数、档位词——没有一句说明文案。
     expect(gauge.querySelector('[data-dial-score]')?.textContent).toBe('22')
@@ -228,6 +228,38 @@ describe('the gauge column', () => {
       const glowRule = css.slice(css.indexOf('.mi-defensive-premium__dial-glow {')).split('}')[0]!
       expect(glowRule).not.toContain('background:')
     })
+  })
+
+  it('gives the needle a glow per band, and every band reads the five portal tokens', async () => {
+    // 用户 2026-12-08：指针辉光跟着档位走（现在极恐，就该是红的）。
+    // 判据全部落在样式与驱动源上：五档各有一条规则、都读门户 token、辉光强度不是五份一样的值；
+    // 把 token 换成写死 hex，或者只留一档，这里就红。
+    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+    const bands = ['extreme-fear', 'fear', 'neutral', 'greed', 'extreme-greed'] as const
+    const glows: string[] = []
+    for (const band of bands) {
+      const marker = `[data-gauge-bucket-text='${band}'] {`
+      const start = css.indexOf(marker)
+      expect(start, `${band}: 没有档位规则`).toBeGreaterThan(-1)
+      const block = css.slice(start, css.indexOf('}', start))
+      const glow = block.match(/--mi-defensive-premium-dial-needle-glow: ([^;]+);/)?.[1]
+      expect(glow, `${band}: 没有辉光变量`).toBeTruthy()
+      // 颜色只许读门户 token，不许出现写死的 hex。
+      expect(glow, `${band}: 辉光必须读 token`).toContain(`var(--mi-dashboard-sentiment-${band})`)
+      expect(glow, `${band}: 不许写死 hex`).not.toMatch(/#[0-9a-f]{3,8}/i)
+      glows.push(glow!)
+    }
+    // 五档不是同一份值（否则「跟档位走」就是空话）；极恐与极贪最亮，中性最小。
+    expect(new Set(glows).size).toBeGreaterThan(1)
+    expect(glows[0]).toContain('8px')
+    expect(glows[2]).toContain('2px')
+    expect(glows[4]).toContain('8px')
+
+    // 驱动源只有一处：`data-gauge-bucket-text` 在仪表根上，切档后属性跟着变。
+    const fear = await render(available)
+    expect(fear.querySelector('[data-dial-art]')?.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
+    const greed = await render({ state: 'available', score: 88, bucket: 'extreme-greed', observedAt: '2026-08-04T00:00:00.000Z' })
+    expect(greed.querySelector('[data-dial-art]')?.getAttribute('data-gauge-bucket-text')).toBe('extreme-greed')
   })
 
   it('never prints an English band word: the text comes from i18n, not from the artwork', async () => {

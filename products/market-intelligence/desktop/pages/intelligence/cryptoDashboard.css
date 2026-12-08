@@ -267,12 +267,31 @@
    名称与值都不折行、不截断；方向词与窗口挤的时候折到名称下面一行（`flex-wrap` 只让尾巴折）。 */
 .mi-defensive-premium__headline-tail { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px; margin-left: auto; min-width: 0; color: var(--mi-dashboard-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 .mi-defensive-premium__headline-value { flex: none; color: var(--mi-dashboard-text); font-size: var(--font-body); font-variant-numeric: tabular-nums; font-weight: 650; line-height: var(--line-body); white-space: nowrap; }
-/* 档位词取五档语义色：图上指针的颜色由 ECharts 的色带表达，文字这一处仍按档位着色。 */
-.mi-defensive-premium [data-gauge-bucket-text='extreme-fear'] { color: var(--mi-dashboard-sentiment-extreme-fear); }
-.mi-defensive-premium [data-gauge-bucket-text='fear'] { color: var(--mi-dashboard-sentiment-fear); }
-.mi-defensive-premium [data-gauge-bucket-text='neutral'] { color: var(--mi-dashboard-sentiment-neutral); }
-.mi-defensive-premium [data-gauge-bucket-text='greed'] { color: var(--mi-dashboard-sentiment-greed); }
-.mi-defensive-premium [data-gauge-bucket-text='extreme-greed'] { color: var(--mi-dashboard-sentiment-extreme-greed); }
+/* 五档驱动**一处**：`data-gauge-bucket-text` 挂在仪表根上（2026-12-08 从档位词挪到根），
+   同时给出「文字色」与「指针辉光」两个变量——两个属性各说一件事就会打架，所以只有一个源。
+   颜色一律读门户的五档 token（`--mi-dashboard-sentiment-*`），**不许新造 hex**。
+   辉光强度按档位分：极恐／极贪最亮，中性几乎不发（模糊收到 2px、透明度压到两成）。 */
+.mi-defensive-premium [data-gauge-bucket-text='extreme-fear'] {
+  color: var(--mi-dashboard-sentiment-extreme-fear);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 8px color-mix(in srgb, var(--mi-dashboard-sentiment-extreme-fear) 75%, transparent));
+}
+.mi-defensive-premium [data-gauge-bucket-text='fear'] {
+  color: var(--mi-dashboard-sentiment-fear);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 6px color-mix(in srgb, var(--mi-dashboard-sentiment-fear) 65%, transparent));
+}
+/* 中性：几乎不发辉光——灰雾在深底上只会让指针发脏。 */
+.mi-defensive-premium [data-gauge-bucket-text='neutral'] {
+  color: var(--mi-dashboard-sentiment-neutral);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 2px color-mix(in srgb, var(--mi-dashboard-sentiment-neutral) 20%, transparent));
+}
+.mi-defensive-premium [data-gauge-bucket-text='greed'] {
+  color: var(--mi-dashboard-sentiment-greed);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 6px color-mix(in srgb, var(--mi-dashboard-sentiment-greed) 65%, transparent));
+}
+.mi-defensive-premium [data-gauge-bucket-text='extreme-greed'] {
+  color: var(--mi-dashboard-sentiment-extreme-greed);
+  --mi-defensive-premium-dial-needle-glow: drop-shadow(0 0 8px color-mix(in srgb, var(--mi-dashboard-sentiment-extreme-greed) 75%, transparent));
+}
 /* 档位词（用户 2026-11-24：从图下那一行抬到**弧的上方**）：11/650、五档语义色。
    绝对定位在仪表图位之内，top 6、左右铺满后居中——不新增行，中列到 168 就结束。
    词盒占 6…22.5（行高 16.5），弧顶 31，词底到弧顶 8.5。 */
@@ -378,8 +397,11 @@
   font-variant-numeric: tabular-nums;
 }
 /* 指针的青色辉光：只让边缘发光，本体仍是切图的银白（染色会把整根褪成青的）。 */
+/* 指针辉光跟档位走（用户 2026-12-08「现在继续恐慌，就应该是红的」）：
+   值由根上的 `data-gauge-bucket-text` 给，指针**本体仍是切图的银白**，只让边缘发光。
+   读不到档位时没有指针，也就没有这里的事。 */
 .mi-defensive-premium__dial-needle {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mi-defensive-premium-dial-teal) 60%, transparent));
+  filter: var(--mi-defensive-premium-dial-needle-glow, none);
 }
 .mi-defensive-premium__dial-score {
   font-variant-numeric: tabular-nums;

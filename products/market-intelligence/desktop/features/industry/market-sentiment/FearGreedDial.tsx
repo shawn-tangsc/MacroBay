@@ -34,7 +34,9 @@ export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
   const g = fearGreedDialGeometry
   const needleBox = g.needleCanvas * (g.needleLength / g.needleOpaqueHeight)
   const rotation = score === undefined ? undefined : dialNeedleRotationDeg(fearGreedDialScale, score)
-  return <div className="mi-defensive-premium__dial" data-chart="gauge" data-dial-art>
+  // 档位驱动**只在这里**：根上一个属性，同时给文字色与指针辉光两个变量。
+  return <div className="mi-defensive-premium__dial" data-chart="gauge" data-dial-art
+    {...(bucket === undefined ? {} : { 'data-gauge-bucket-text': bucket })}>
     <img className="mi-defensive-premium__dial-arc" src={arcUrl} alt="" aria-hidden="true"
       style={{ width: `${g.arcWidth}px`, height: `${g.arcHeight}px`, top: `${g.arcTop}px` }} />
     {/* 背光 + SVG 遮罩（用户 2026-12-08 否掉了「上面罩一层转盘」那版）：
@@ -65,7 +67,6 @@ export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
         <span className="mi-defensive-premium__dial-score" data-dial-score>{score}</span>
         {bucketLabel === undefined ? null
           : <span className="mi-defensive-premium__dial-bucket" data-gauge-reading
-            data-gauge-bucket-text={bucket}
             aria-label={`${score} ${bucketLabel}`}>{bucketLabel}</span>}
       </span>
     </>}
