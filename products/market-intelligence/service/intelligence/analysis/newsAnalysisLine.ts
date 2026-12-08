@@ -8,6 +8,7 @@ import { repairableRejection } from './analysisModelRepair'
 import { buildPublishedTimeline, makeAnalysisRecordId } from './analysisRecordBuilders'
 import { newsEventTimeText, renderNewsInterpretationText } from './newsInterpretationTemplate'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
+import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
 import { withNewsIdentityLine } from './analysisNewsIdentityRule'
@@ -120,7 +121,10 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         const text = newsEventTimeText(body.what.eventTime, { timeZone: deps.timeZone ?? 'UTC', language })
         return text === undefined ? {} : { eventTimeText: text }
       })(),
-      ...(triggeredFact?.sourceLabel === undefined ? {} : { sourceLabel: triggeredFact.sourceLabel }),
+      // 来源名必须是**人话**：`binance-square-news` 这种内部 id 不上屏（用户 2026-12-08 截图）。
+      // 取注册表里的展示名（与新闻列表同一个出处 `getIntelligenceSourceDefinition().displayName`）；
+      // 查不到就**不传**，由模板按它自己的兜底处理——绝不回落成 id。
+      ...(sourceNameOf(triggeredFact?.sourceId) === undefined ? {} : { sourceLabel: sourceNameOf(triggeredFact?.sourceId)! }),
       what: `${body.what.actor}${body.what.action}`.trim(),
       market: body.what.whyRelated.trim(),
       judgement: `${analysisConclusionPushPolicy.conclusionDirectionTerms[language][body.outlook.direction]}。${body.outlook.mechanism.trim()}`,
@@ -149,3 +153,16 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     }
   }
 })
+
+/**
+ * 来源 id → 读者能读的名字。查不到返回 `undefined`（**不回落成 id**：内部 slug 不上屏）。
+ *
+ * 出处与新闻列表一致（`getIntelligenceSourceDefinition().displayName`），不另建一张名字表。
+ * 注意：注册表里的名字是英文（`Binance Square news`）；中文短名目前只在桌面文案表里，
+ * 服务侧读不到——要中文名得往注册表加一个中文短名字段，那是注册表的事，不在本处硬编码。
+ */
+function sourceNameOf(sourceId: string | undefined): string | undefined {
+  if (sourceId === undefined) return undefined
+  const name = getIntelligenceSourceDefinition(sourceId)?.displayName?.trim() ?? ''
+  return name.length === 0 ? undefined : name
+}
