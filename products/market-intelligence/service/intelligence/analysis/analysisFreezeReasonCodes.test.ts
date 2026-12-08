@@ -1,35 +1,67 @@
 import { describe, expect, it } from 'vitest'
 
-import { classifyFreezeFailure, signalTriggerRetryPolicy } from './analysisFreezeReasonCodes'
+import {
+  classifyFreezeFailure,
+  classifyFreezeFailureDetailed,
+  freezeFailureReasonCodeOf,
+  signalTriggerRetryPolicy
+} from './analysisFreezeReasonCodes'
 
-describe('冻结失败分临时与永久（收口 A）', () => {
-  it('读确定性失败为永久：这类再排一万次还是同样的失败', () => {
+/**
+ * 冻结失败分临时与永久（收口 A；2026-12-09 纠偏）。
+ *
+ * 纠偏的起因：真库 16:02:21 那条 `signal-freeze-job-failed-permanent` 挂着一条强度 4 的新闻，
+ * 理由是 `analysis-missing-evidence:…:verdict-missing`——那是**判定还没落地**，下一拍就可能好，
+ * 却被说成「永远不分析」。旧实现的毛病有两个：一张永久正则把这类原因一起吞了；认不出的原因
+ * **默认判永久**。
+ *
+ * 现在的判据：
+ * - 永久只留**结构性**的三条：条目不在、摘录被判不可用、输入本身非法；
+ * - 其余（含认不出的）一律**临时**——一次失败不等于这条故事的证据结构性缺失。
+ */
+describe('冻结失败分类', () => {
+  it('临时：判定还没落地、摘录这一刻还看不见、超时、被杀、运行时不可用', () => {
     for (const message of [
+      // 线上那条：强度 4 的新闻被这条原因判成 permanent。
       'analysis-missing-evidence:news-trigger-evidence-missing:verdict-missing',
-      'analysis-missing-evidence:news-trigger-evidence-missing:item-missing',
-      'analysis-missing-evidence:news-trigger-evidence-missing:excerpt-unsafe'
+      'analysis-missing-evidence:news-trigger-evidence-missing:excerpt-missing',
+      'analysis-missing-evidence:news-trigger-evidence-missing:triggered-item-not-yet-visible',
+      'job-killed',
+      'timeout',
+      'runtime unavailable',
+      'upstream aborted'
     ]) {
-      expect(classifyFreezeFailure(message), message).toBe('permanent')
-    }
-  })
-
-  it('「这条在 asOf 时还不可见」读成临时：那是时刻问题，换一次更晚的运行就能读到', () => {
-    // 2026-12-07 那两条 `permanent` 的成因：冻结用了一个早于新闻出现的时刻。这类失败属于**时刻**，
-    // 不是数据坏掉——它被写成永久，就等于把「下次用对时刻就能成」判成了「永远别试」。
-    // 与外层的 `analysis-missing-evidence` 共存时必须以这条为准，所以判据要排在它前面。
-    expect(classifyFreezeFailure(
-      'analysis-missing-evidence:news-trigger-evidence-missing:triggered-item-not-yet-visible'
-    )).toBe('transient')
-  })
-
-  it('读作业层的中断为临时：下一拍再排有机会成', () => {
-    for (const message of ['job-killed', 'timeout', 'runtime unavailable', 'upstream aborted']) {
       expect(classifyFreezeFailure(message), message).toBe('transient')
     }
   })
 
-  it('读不出的原因按永久：宁可不再试，也不制造无限循环', () => {
-    expect(classifyFreezeFailure('something odd happened')).toBe('permanent')
+  it('临时：认不出的原因也判临时（旧实现默认永久，正是这次的病根）', () => {
+    expect(classifyFreezeFailure('something odd happened')).toBe('transient')
+    expect(classifyFreezeFailureDetailed('something odd happened')).toMatchObject({ kind: 'transient', condition: 'unclassified-transient' })
+  })
+
+  it('永久只留结构性三条，并说得出是哪一条（反向用例：别一刀切全临时）', () => {
+    expect(classifyFreezeFailureDetailed('analysis-missing-evidence:…:item-missing'))
+      .toEqual({ kind: 'permanent', condition: 'evidence-item-missing' })
+    expect(classifyFreezeFailureDetailed('analysis-missing-evidence:…:excerpt-unsafe'))
+      .toEqual({ kind: 'permanent', condition: 'evidence-excerpt-unsafe' })
+    expect(classifyFreezeFailureDetailed('analysis-invalid-job-payload'))
+      .toEqual({ kind: 'permanent', condition: 'invalid-input' })
+  })
+
+  it('判永久时落一条带条件的日志，判临时时不落（永久是重话，说它必须能复核）', () => {
+    const logged: string[] = []
+    const original = console.log
+    console.log = (line: unknown) => { logged.push(String(line)) }
+    try {
+      expect(freezeFailureReasonCodeOf(new Error('analysis-missing-evidence:…:item-missing')))
+        .toBe('signal-freeze-job-failed-permanent')
+      expect(freezeFailureReasonCodeOf(new Error('timeout'))).toBe('signal-freeze-job-failed-transient')
+    } finally { console.log = original }
+    const permanentLines = logged.filter(line => line.includes('MI_ANALYSIS_FREEZE_FAILURE_PERMANENT'))
+    expect(permanentLines).toHaveLength(1)
+    // 日志里必须写清是哪一条把它判成永久。
+    expect(permanentLines[0]).toContain('evidence-item-missing')
   })
 
   it('可重试集合只收临时那几种，永久码与历史混因码都不进', () => {

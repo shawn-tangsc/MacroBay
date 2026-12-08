@@ -47,29 +47,83 @@ export const signalFreezeJobFailedReasonCode = 'signal-freeze-job-failed' as con
  * 冻结作业失败要分**两类**写进账本（架构师 2026-12-02 收口 A）。
  *
  * 一个 `signal-freeze-job-failed` 盖住两种完全不同的失败：
- * - 临时：作业被杀、超时、运行时不可用——下一拍再排有机会成，**可重试**；
- * - 确定：`verdict-missing` / `item-missing` / `excerpt-unsafe` / 证据缺失——同样的输入再跑一万次
- *   还是同样的失败，**不许重试**，否则每拍 queued→失败→再 queued，把事件线额度烧光。
+ * - 临时：作业被杀、超时、运行时不可用、证据这一刻还看不到——下一拍再排有机会成，**可重试**；
+ * - 确定：证据**结构上**就建不出来（条目已经不在了、摘录被判不可用）或输入本身非法——
+ *   同样的输入再跑一万次还是同样的失败，**不许重试**，否则每拍 queued→失败→再 queued，
+ *   把事件线额度烧光。
  */
 export const signalFreezeFailureCodes = Object.freeze({
   transient: 'signal-freeze-job-failed-transient' as const,
   permanent: 'signal-freeze-job-failed-permanent' as const
 })
 
+export type FreezeFailureKind = 'transient' | 'permanent'
+
+export type FreezeFailureClassification = Readonly<{
+  kind: FreezeFailureKind
+  /**
+   * 凭什么这么判。**判永久时必须能说出是哪一条**（2026-12-09 用户「又没触发，到底为啥」）：
+   * 只写一个 `permanent` 等于告诉读者「这条永远不会分析」，事后却没人能复核。
+   */
+  condition: string
+}>
+
 /**
- * 失败信息 → 临时 / 永久。**默认永久**：读不出原因时宁可不再试，也不制造无限循环。
+ * 判永久的那几条——**结构性**的，换个时刻、多试一次都不会变：
  *
- * 判据只看失败串里我们自己的码与作业层事实（超时、被杀、运行时不可用），不看句子措辞。
+ * - `item-missing`：这条新闻已经不在条目库里，证据永远建不出来；
+ * - `excerpt-unsafe`：摘录被判不可用（脱敏占位、空标题、含禁词），不是这次没取到；
+ * - `invalid-job-payload` / `invalid-request`：输入本身不合法，是我们拼错了，重试只会重放同一个错。
+ *
+ * 其余一律**临时**：超时、被杀、运行时不可用、判定还没落地、摘录这一刻还不可见、以及认不出的原因。
+ * 认不出就判临时是有意的——把「不认识」判成永久，正是 2026-12-09 那条
+ * `analysis-missing-evidence:…:verdict-missing` 被说成「永远不分析」的原因。
  */
-export function classifyFreezeFailure(message: string): 'transient' | 'permanent' {
+const PERMANENT_CONDITIONS: readonly Readonly<{ pattern: RegExp; condition: string }>[] = Object.freeze([
+  { pattern: /item-missing/u, condition: 'evidence-item-missing' },
+  { pattern: /excerpt-unsafe/u, condition: 'evidence-excerpt-unsafe' },
+  { pattern: /invalid-job-payload|invalid-request|analysis-invalid/u, condition: 'invalid-input' }
+])
+
+const TRANSIENT_CONDITIONS: readonly Readonly<{ pattern: RegExp; condition: string }>[] = Object.freeze([
+  { pattern: /triggered-item-not-yet-visible/u, condition: 'evidence-not-yet-visible' },
+  { pattern: /verdict-missing/u, condition: 'verdict-not-ready' },
+  { pattern: /excerpt-missing/u, condition: 'excerpt-not-readable-yet' },
+  { pattern: /job-killed|aborted|stalled|cancelled/u, condition: 'job-interrupted' },
+  { pattern: /timeout|timed-out|timed out|etimedout/u, condition: 'timeout' },
+  { pattern: /unavailable|not-ready|econnreset|econnrefused|network/u, condition: 'runtime-unavailable' }
+])
+
+export function classifyFreezeFailureDetailed(message: string): FreezeFailureClassification {
   const text = message.toLowerCase()
-  // 「这条在 asOf 时还不可见」要排在前面：它和外层的 `analysis-missing-evidence` 一起出现，
-  // 而那条是永久的。这类失败是**时刻**问题（换一次更晚的运行就能读到），判成永久就等于
-  // 把「下次用对时刻就能成」说成「永远别试」——2026-12-07 那两条 permanent 正是这样。
-  if (text.includes('triggered-item-not-yet-visible')) return 'transient'
-  if (/news-trigger-evidence-missing|item-missing|excerpt-unsafe|analysis-missing-evidence|verdict-missing/.test(text)) {
-    return 'permanent'
+  const permanent = PERMANENT_CONDITIONS.find(entry => entry.pattern.test(text))
+  if (permanent !== undefined) return { kind: 'permanent', condition: permanent.condition }
+  const transient = TRANSIENT_CONDITIONS.find(entry => entry.pattern.test(text))
+  if (transient !== undefined) return { kind: 'transient', condition: transient.condition }
+  // 认不出的原因：**判临时**。一次失败不等于这个故事的证据结构性缺失；把它判成永久，
+  // 就是让一条我们还没看懂的错误永久静音（2026-12-09 那条 permanent 就是这么来的）。
+  return { kind: 'transient', condition: 'unclassified-transient' }
+}
+
+/** 失败信息 → 临时 / 永久。要「凭什么」时用上面那个带条件的版本。 */
+export function classifyFreezeFailure(message: string): FreezeFailureKind {
+  return classifyFreezeFailureDetailed(message).kind
+}
+
+/**
+ * 冻结失败 → 账本原因码，并**在被判永久时留一条带条件的日志**。
+ *
+ * 两个入口共用这一处：冻结作业自己的 catch（`registerMarketAnalysisJobs`）与周期 sweep
+ * （`marketAnalysisRunHousekeeping`）。两处各写一遍分支，就会有一处忘了写日志——
+ * 2026-12-09 用户「又没触发，到底为啥」时，账本上只有一个 `permanent`，没有任何解释。
+ */
+export function freezeFailureReasonCodeOf(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? 'analysis-freeze-job-failed')
+  const classification = classifyFreezeFailureDetailed(message)
+  if (classification.kind === 'permanent') {
+    console.log(JSON.stringify({
+      marker: 'MI_ANALYSIS_FREEZE_FAILURE_PERMANENT', condition: classification.condition, message
+    }))
   }
-  if (/job-killed|timeout|timed-out|timed out|unavailable|aborted|stalled|econnreset|etimedout/.test(text)) return 'transient'
-  return 'permanent'
+  return classification.kind === 'transient' ? signalFreezeFailureCodes.transient : signalFreezeFailureCodes.permanent
 }
