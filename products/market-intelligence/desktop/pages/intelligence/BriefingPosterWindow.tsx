@@ -51,6 +51,24 @@ export function briefingPosterTarget(params: URLSearchParams): Readonly<{
   return { date, periodId, locale }
 }
 
+/**
+ * 这一版读不到时，海报行该记哪个细节。
+ *
+ * 三件事必须分得开，否则出图失败只能靠反推（2026-12-08 真机就是）：
+ * - `missing` → `edition-missing`：这一版**确实没有**；
+ * - `unavailable` → **客户端自己的码**（`daily-briefing-document-invalid` 文档校验不过 /
+ *   `daily-briefing-request-failed` 请求没回来或桥没装配）：**读到了但不可用**。
+ *   以前一律写成 `edition-unavailable`，把「文档非法」「请求失败」「真没有」压成一个词。
+ *
+ * 只认调用方给的码：没给才退回 `edition-unavailable`，不在这里编一个更具体的。
+ */
+export function posterUnavailableDetail(
+  edition: Readonly<{ state: 'missing' | 'unavailable'; failureCode?: string }>
+): string {
+  if (edition.state === 'missing') return 'edition-missing'
+  return edition.failureCode ?? 'edition-unavailable'
+}
+
 /** 主进程读这两个标记；写在一个地方，别处不要各写一份属性名。 */
 export function markBriefingPosterState(state: 'ready' | 'failed', detail?: string): void {
   const root = document.documentElement
@@ -82,8 +100,7 @@ export default function BriefingPosterWindow({ params, client = dailyBriefingCli
       ])
       if (!alive) return
       if (edition.state !== 'available') {
-        const reason = edition.state === 'missing' ? 'edition-missing' : 'edition-unavailable'
-        markBriefingPosterState('failed', reason)
+        markBriefingPosterState('failed', posterUnavailableDetail(edition))
         return
       }
       setBriefing(edition.document)
