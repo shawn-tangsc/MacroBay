@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy } from './cockpitCardData'
@@ -123,5 +126,22 @@ describe('美术层是原型那一张', () => {
     expect(artworkRaw.split('ck-wobble').length - 1).toBe(8)
     expect(artworkRaw.split('{{ASSET:perp-hub-cut.png}}').length - 1).toBe(3)
     expect(artworkRaw).toContain('{{ASSET:perp-ring-v3.png}}')
+  })
+})
+
+describe('指针不许闪（用户 2026-12-08：不闪优先于动效）', () => {
+  it('卡面 CSS 里没有任何旋转关键帧、也没有 will-change', () => {
+    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
+    expect(css).not.toContain('@keyframes')
+    expect(css).not.toContain('will-change')
+    expect(css).not.toContain('animation')
+  })
+
+  it('渲染层里没有 rAF：角度只在数据变化时写一次', () => {
+    // 判据不是「有没有动画元素」，而是「有没有逐帧驱动」：rAF 一回来，针就会重新开始闪。
+    const dir = resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit')
+    for (const name of ['CockpitCard.tsx', 'cockpitCardApply.ts', 'cockpitStaticRender.ts']) {
+      expect(readFileSync(resolve(dir, name), 'utf8'), `${name} 不许逐帧驱动`).not.toContain('requestAnimationFrame')
+    }
   })
 })

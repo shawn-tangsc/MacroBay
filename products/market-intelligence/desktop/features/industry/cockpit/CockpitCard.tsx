@@ -59,9 +59,11 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
     bindTabs(element, props.text, props.asset, props.onAssetChange)
   }, [render, props.text, props.asset, props.onAssetChange])
 
-  // 微摆改由 CSS 关键帧完成（`.ck-wobble`，合成层、带 will-change）：
-  // 每帧写 SVG 属性会让带位图的针反复重新栅格化，这就是「一直在闪」的根因。
-  // 这里只在数据变化时写一次读数角，动画本身不经过 JS。
+  // 指针**不动**：只在数据变化时写一次读数角。
+  //
+  // 微摆因真实机上持续闪烁被撤回（2026-12-08，用户两次报「还在闪」）：先改成 CSS 合成层、
+  // 又去掉针上的染色滤镜（改预染色切图），真机上仍闪；按用户「不管你用什么方法，反正不能闪」，
+  // 直接停掉。**要恢复必须先证明不闪**（同一台机器上连续采集无闪帧），否则不要再加回来。
 
   return (
     <div
