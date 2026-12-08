@@ -1,4 +1,5 @@
-import type { FootprintAsset, FootprintDensityResult, FootprintPriceBand } from '../../../../contracts/footprintDensity'
+import { footprintDensityPolicy, type FootprintAsset, type FootprintDensityResult, type FootprintPriceBand } from '../../../../contracts/footprintDensity'
+import type { LiquidationMapReferenceResult } from '../../../../contracts/liquidationMapReference'
 
 /**
  * 足迹图（成交密集带）的几何（纯函数，无 React）。
@@ -53,6 +54,22 @@ export type FootprintLiquidationBand = Readonly<{ lowPrice: number; highPrice: n
  * - **上限保护**：单条带宽不得超过价格区间的 `maximumRangeShare`（默认 3%）。超了说明聚簇失效，
  *   这一档就不再长大，宁可只画一条真正的独立簇，也不凑第二条。
  */
+/**
+ * 清算层要叠哪几条带：**一处实现**，卡面与抽屉都读它。
+ *
+ * 单条带不得超过价格区间的 3%，但**不低于该资产自身的档宽**——20 美元的 ETH 档在 500 宽的区间里
+ * 本来就占 4%，那是正常的一条，不是聚簇失效（真机那次是 203 宽、占 40%：沿价格链一路合并的结果）。
+ */
+export function footprintLiquidationBands(
+  result: Extract<LiquidationMapReferenceResult, { state: 'available' }>,
+  asset: FootprintAsset
+): readonly FootprintLiquidationBand[] {
+  const bandWidth = footprintDensityPolicy.bandWidth[asset]
+  return liquidationOverlayBands(result.levels, bandWidth, {
+    maximumBandWidth: Math.max(bandWidth, (result.rangeHigh - result.rangeLow) * 0.03)
+  })
+}
+
 export function liquidationOverlayBands(
   levels: readonly Readonly<{ price: number; notionalUsd: number }>[],
   bandWidth: number,

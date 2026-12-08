@@ -33,10 +33,13 @@ import { PositioningRatioChart } from './PositioningRatioChart'
 import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
-import { footprintDensityPolicy, type FootprintAsset } from '../../../../contracts/footprintDensity'
-import { liquidationOverlayBands } from './positioningFootprintModel'
+import { usePositioningReadings } from './usePositioningReadings'
+import type { FootprintAsset } from '../../../../contracts/footprintDensity'
+import { footprintLiquidationBands } from './positioningFootprintModel'
 import { PositioningFootprintChart } from './PositioningFootprintChart'
 import { Asset } from './positioningAsset'
+// 窗口切换是独立一块：它只读一个值、调一个回调，和卡面排布无关。
+import { WindowTabs } from './positioningWindowTabs'
 import type { PositioningPanelText } from './positioningText'
 import {
   projectPositioningCardState,
@@ -81,7 +84,14 @@ export type PositioningPanelProps = Readonly<{
   ratioAsset?: FootprintAsset
   onRatioAssetChange?: (asset: FootprintAsset) => void
   footprintState?: ReturnType<typeof useDashboardFootprint>
-  liquidationState?: ReturnType<typeof useDashboardLiquidationOverlay>
+  /**
+   * 宿主那份清算层读取**连同开关**：开关也是同一个（卡面与抽屉共用一个开合），
+   * 不许两处各存一份状态。`enabled` / `setEnabled` 不传时开关住在卡里。
+   */
+  liquidationState?: ReturnType<typeof useDashboardLiquidationOverlay> & Readonly<{
+    enabled?: boolean
+    setEnabled?: (on: boolean) => void
+  }>
 }>
 
 // A strip above the plot belongs to the liquidation marks: a label drawn over the curves hid the
@@ -98,51 +108,23 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-/** 重试冷却：同一行、同一次失败之后 60 秒内不许再点——额度是三条端点共用的 10 次/60 秒。 */
-export const RETRY_COOLDOWN_MS = 60_000
-
-export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset: hostRatioAsset, onRatioAssetChange }: PositioningPanelProps): React.ReactElement {
-  const [ownRatioAsset, setOwnRatioAsset] = useState<FootprintAsset>('btc')
-  const ratioAsset = hostRatioAsset ?? ownRatioAsset
-  const setRatioAsset = onRatioAssetChange ?? setOwnRatioAsset
-  const ownRatio = useDashboardRatio({ enabled: ratioEnabled === true, asset: ratioAsset })
-  const ratio = ratioState ?? ownRatio
-  /**
-   * 足迹图看哪一个资产、要不要叠清算层，是读者当场点的两件事，所以状态住在这里：
-   * 读失败时这两颗也得点得动（图那一块只在 `available` 时才画得出来）。
-   * 清算层**默认关**：它是模型估算的参考层，不开就一次请求都不发。
-   */
-  const [footprintAsset, setFootprintAsset] = useState<FootprintAsset>('btc')
-  const [liquidationOn, setLiquidationOn] = useState(false)
-  /**
-   * 重试冷却的状态：每一行各自一份（ratio / footprint），用「上一次点重试的时刻」判断。
-   * 冷却按「同一次失败」计：重试之后是新的 attempt，重新从头计时。
-   */
-  const [ratioRetryAt, setRatioRetryAt] = useState<number | undefined>(undefined)
-  const [footprintRetryAt, setFootprintRetryAt] = useState<number | undefined>(undefined)
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  const cooling = (at: number | undefined): boolean => at !== undefined && nowMs - at < RETRY_COOLDOWN_MS
-  /** 被限流：文案换一句，并自动进冷却（把额度让给每小时采集），不许读者一直点。 */
-  useEffect(() => {
-    if (ratioRetryAt === undefined && footprintRetryAt === undefined) return
-    // 冷却结束自动恢复：一秒一跳，到点那一下就不再禁用。
-    const timer = setInterval(() => { setNowMs(Date.now()) }, 1_000)
-    return () => { clearInterval(timer) }
-  }, [ratioRetryAt, footprintRetryAt])
-  const ownFootprint = useDashboardFootprint({ enabled: footprintEnabled === true, asset: footprintAsset })
-  const ownLiquidation = useDashboardLiquidationOverlay({ enabled: footprintEnabled === true && liquidationOn, asset: footprintAsset })
-  const footprint = footprintState ?? ownFootprint
-  const liquidation = liquidationState ?? ownLiquidation
-  /** 被限流：文案换一句，并自动进冷却（把额度让给每小时采集），不许读者一直点。 */
-  const RATE_LIMITED = 'futures-crowding-rate-limited'
-  const ratioLimited = ratio.state.state === 'unavailable' && ratio.state.failureCode === RATE_LIMITED
-  const footprintLimited = footprint.state.state === 'unavailable' && footprint.state.failureCode === RATE_LIMITED
-  useEffect(() => {
-    if (ratioLimited) setRatioRetryAt(Date.now())
-  }, [ratioLimited])
-  useEffect(() => {
-    if (footprintLimited) setFootprintRetryAt(Date.now())
-  }, [footprintLimited])
+export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange }: PositioningPanelProps): React.ReactElement {
+  // 三份读数与各自的重试冷却在独立 hook 里（`usePositioningReadings`）：谁读、开关归谁、冷却怎么算。
+  const {
+    ratioAsset: readingAsset, setRatioAsset, ratio,
+    footprint, footprintAsset, setFootprintAsset,
+    liquidation, liquidationOn, setLiquidationOn,
+    ratioLimited, footprintLimited,
+    cooling, ratioRetryAt, footprintRetryAt, retryRatio, retryFootprint
+  } = usePositioningReadings({
+    ...(ratioEnabled === undefined ? {} : { ratioEnabled }),
+    ...(footprintEnabled === undefined ? {} : { footprintEnabled }),
+    ...(ratioState === undefined ? {} : { ratioState }),
+    ...(footprintState === undefined ? {} : { footprintState }),
+    ...(liquidationState === undefined ? {} : { liquidationState }),
+    ...(ratioAsset === undefined ? {} : { ratioAsset }),
+    ...(onRatioAssetChange === undefined ? {} : { onRatioAssetChange })
+  })
   const formatTime = useShellTimeFormat()
   const resolveProductKey = useProductTextKey()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
@@ -417,7 +399,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         ? <div className="mi-positioning-panel__ratio-row" data-ratio-state={ratio.state.state}>
           {ratio.state.state === 'available'
             ? <PositioningRatioChart result={ratio.state.result} text={text}
-              asset={ratioAsset} onAssetChange={setRatioAsset} />
+              asset={readingAsset} onAssetChange={setRatioAsset} />
             : ratio.state.state === 'loading' || ratio.state.state === 'idle'
               ? /* 与图同高：加载完高度不变，卡片不会跳（界面设计 2026-12-07）。 */
                 <LoadingState label={text.ratioLoading} minHeight={150} />
@@ -427,7 +409,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
                   ? <button type="button" className="mi-positioning-panel__ratio-retry"
                     disabled={cooling(ratioRetryAt)}
                     data-retry-cooling={cooling(ratioRetryAt) ? 'true' : 'false'}
-                    onClick={() => { setRatioRetryAt(Date.now()); ratio.reload() }}>
+                    onClick={retryRatio}>
                     {cooling(ratioRetryAt) ? text.retryCooling : text.ratioRetry}
                   </button>
                   : null}
@@ -467,15 +449,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
           {footprint.state.state === 'available'
             ? <PositioningFootprintChart result={footprint.state.result} asset={footprintAsset} text={text}
               liquidationBands={liquidation.state.state === 'available'
-                ? liquidationOverlayBands(liquidation.state.result.levels, footprintDensityPolicy.bandWidth[footprintAsset], {
-                  // 单条带不得超过价格区间的 3%，但**不低于该资产自身的档宽**——20 美元的 ETH 档
-                  // 在 500 宽的区间里本来就占 4%，那是正常的一条，不是聚簇失效。
-                  // 真机那次是 203 宽（占 40%）：沿价格链一路合并的结果。
-                  maximumBandWidth: Math.max(
-                    footprintDensityPolicy.bandWidth[footprintAsset],
-                    (liquidation.state.result.rangeHigh - liquidation.state.result.rangeLow) * 0.03
-                  )
-                })
+                ? footprintLiquidationBands(liquidation.state.result, footprintAsset)
                 : []} />
             : footprint.state.state === 'loading' || footprint.state.state === 'idle'
               ? <LoadingState label={text.footprintLoading} minHeight={220} />
@@ -485,7 +459,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
                   ? <button type="button" className="mi-positioning-panel__ratio-retry"
                     disabled={cooling(footprintRetryAt)}
                     data-retry-cooling={cooling(footprintRetryAt) ? 'true' : 'false'}
-                    onClick={() => { setFootprintRetryAt(Date.now()); footprint.reload() }}>
+                    onClick={retryFootprint}>
                     {cooling(footprintRetryAt) ? text.retryCooling : text.footprintRetry}
                   </button>
                   : null}
@@ -513,21 +487,3 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   )
 }
 
-function WindowTabs({ window, onWindowChange, text }: Readonly<{ window: OpenInterestWindow; onWindowChange: (window: OpenInterestWindow) => void; text: PositioningPanelText }>): React.ReactElement {
-  // One Tab reaches the group; the arrow keys move focus and Enter/Space picks. Both options and
-  // the group's own name are keys, so the sentences never live in this file.
-  const resolveText = useProductTextKey()
-  return (
-    <div className="mi-positioning-panel__tabs">
-      <Segmented
-        value={window}
-        items={[
-          { value: '7d', labelKey: 'pages.intelligence.portal.dashboard.positioning.window7d' },
-          { value: '24h', labelKey: 'pages.intelligence.portal.dashboard.positioning.window24h' }
-        ]}
-        ariaLabelKey="pages.intelligence.portal.dashboard.positioning.windowGroup"
-        resolveText={resolveText}
-        onChange={value => onWindowChange(value as OpenInterestWindow)} />
-    </div>
-  )
-}
