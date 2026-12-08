@@ -1,5 +1,8 @@
 import type { CockpitCardView } from './cockpitCardData'
 import type { CockpitDrawerText } from './cockpitText'
+import {
+  cockpitDialGeometry, DIAL_HALF_SPAN_DEG, DIAL_HUB_PX, DIAL_NEEDLE_PX
+} from './cockpitDialGeometry'
 
 /**
  * 抽屉第 ① 段：三只表放大（2026-12-09）。
@@ -10,8 +13,9 @@ import type { CockpitDrawerText } from './cockpitText'
  * 形状沿用原型那三只表，只是放大到抽屉宽度：中间 Ø150 的弧、两侧各一条横向刻度条。
  * 颜色全部走卡内既有 token，不新造色值；缺数据的一只写「未接」，不画空弧、不补 0。
  */
-const CENTER_RADIUS = 75
-const ARC_SPAN_DEG = 270
+// 形状从 `cockpitDialGeometry` 取（那三个数是从卡面美术层量出来的）；这里只剩抽屉自己的尺寸。
+const CENTER_RADIUS = cockpitDialGeometry.radiusPx
+const ARC_SPAN_DEG = cockpitDialGeometry.arcSpanDeg
 const STRIP_WIDTH = 260
 const STRIP_HEIGHT = 10
 
@@ -78,9 +82,9 @@ function Dial({ label, caption, angleDeg }: Readonly<{
         {missing ? null : (
           <>
             <path className="mi-cockpit-drawer__dial-arc" d={arcPath(CENTER_RADIUS)} />
-            <g transform={`rotate(${Math.max(-ARC_SPAN_DEG / 2, Math.min(ARC_SPAN_DEG / 2, angleDeg))} ${cx} ${cy})`}>
-              <line className="mi-cockpit-drawer__dial-needle" x1={cx} y1={cy} x2={cx} y2={cy - CENTER_RADIUS + 8} />
-              <circle className="mi-cockpit-drawer__dial-hub" cx={cx} cy={cy} r={7} />
+            <g transform={`rotate(${Math.max(-DIAL_HALF_SPAN_DEG, Math.min(DIAL_HALF_SPAN_DEG, angleDeg))} ${cx} ${cy})`}>
+              <line className="mi-cockpit-drawer__dial-needle" x1={cx} y1={cy} x2={cx} y2={cy - DIAL_NEEDLE_PX} />
+              <circle className="mi-cockpit-drawer__dial-hub" cx={cx} cy={cy} r={DIAL_HUB_PX} />
             </g>
           </>
         )}

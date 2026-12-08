@@ -1,0 +1,134 @@
+// @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+
+import { productText } from '../../../shared/i18n/productText'
+import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { CockpitDrawerSections } from './CockpitDrawerSections'
+import {
+  cockpitDialGeometry, DIAL_HALF_SPAN_DEG, DIAL_HUB_PX, DIAL_HUB_RATIO, DIAL_NEEDLE_PX, DIAL_NEEDLE_RATIO
+} from './cockpitDialGeometry'
+import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
+
+/**
+ * 抽屉 SVG 与卡面美术层同一个形状（界面设计拒签第 6 条）。
+ *
+ * 卡面是冻结的美术层，一行不动；所以这条用例**反过来量美术层**：从 `perp-cockpit-v13-artwork.svg`
+ * 里把缺口角、弧半径、针长重新算一遍，与 `cockpitDialGeometry` 的常量对账，再看抽屉画出来的
+ * 针长与轴盖是不是那三个数的函数。谁改了常量、谁把抽屉的手写数改回去，这条都红。
+ */
+const ARTWORK = artworkRaw
+const MID_CENTRE = { x: 481, y: 327 }
+
+/** 中表 `#c_ticks` 那一段（刻度 + 红区弧都在里面）。 */
+function midTicksSegment(): string {
+  const start = ARTWORK.indexOf('id="c_ticks"')
+  expect(start, '美术层里找不到中表刻度组').toBeGreaterThan(-1)
+  return ARTWORK.slice(start, ARTWORK.indexOf('</g>', start))
+}
+
+/** 刻度按角度排序，最大空隙就是缺口。 */
+function measuredNotch(): Readonly<{ gapDeg: number; spanDeg: number }> {
+  const angles: number[] = []
+  for (const match of midTicksSegment().matchAll(/<line\b[^>]*>/g)) {
+    const attrs = Object.fromEntries([...match[0].matchAll(/\b(x1|x2|y1|y2)="([-\d.]+)"/g)].map((m) => [m[1], Number(m[2])]))
+    if (attrs.x1 === undefined || attrs.x2 === undefined || attrs.y1 === undefined || attrs.y2 === undefined) continue
+    const a1 = Math.atan2(attrs.y1 - MID_CENTRE.y, attrs.x1 - MID_CENTRE.x) * 180 / Math.PI
+    const a2 = Math.atan2(attrs.y2 - MID_CENTRE.y, attrs.x2 - MID_CENTRE.x) * 180 / Math.PI
+    const r1 = Math.hypot(attrs.x1 - MID_CENTRE.x, attrs.y1 - MID_CENTRE.y)
+    const r2 = Math.hypot(attrs.x2 - MID_CENTRE.x, attrs.y2 - MID_CENTRE.y)
+    // 只取径向刻度：两端落在同一半径带里、角度几乎相同。
+    if (r1 > 190 && r1 < 240 && r2 > 190 && r2 < 240 && Math.abs(a1 - a2) < 3) angles.push((a1 + a2) / 2)
+  }
+  expect(angles.length, '一条径向刻度都没量到').toBeGreaterThan(10)
+  const sorted = [...new Set(angles.map((value) => Math.round(value * 100) / 100))].sort((left, right) => left - right)
+  let gapDeg = 0
+  for (let index = 0; index < sorted.length; index += 1) {
+    const next = sorted[(index + 1) % sorted.length]!
+    const gap = (next - sorted[index]! + 360) % 360
+    if (gap > gapDeg) gapDeg = gap
+  }
+  return { gapDeg, spanDeg: 360 - gapDeg }
+}
+
+/** 针图从中心往上的顶端就是针长；刻度外缘就是弧半径。 */
+function measuredNeedleAndRadius(): Readonly<{ needleLength: number; radius: number }> {
+  const needle = /<image[^>]*perp-needle-cut\.png\}\}"[^>]*y="(-?[\d.]+)"/.exec(ARTWORK)
+  expect(needle, '美术层里找不到指针图').not.toBeNull()
+  const ticks = midTicksSegment()
+  // 弧半径取**众数**：73 条径向刻度的外端全部落在同一个半径上，个把装饰线会落得更远，
+  // 取最大值会把它们算进来（界面设计 2026-12-09 的实测口径就是这个众数）。
+  const outer = new Map<number, number>()
+  for (const match of ticks.matchAll(/<line\b[^>]*>/g)) {
+    const attrs = Object.fromEntries([...match[0].matchAll(/\b(x1|x2|y1|y2)="([-\d.]+)"/g)].map((m) => [m[1], Number(m[2])]))
+    if (attrs.x1 === undefined || attrs.y1 === undefined) continue
+    for (const [x, y] of [[attrs.x1, attrs.y1], [attrs.x2 ?? attrs.x1, attrs.y2 ?? attrs.y1]] as const) {
+      const distance = Math.round(Math.hypot(x - MID_CENTRE.x, y - MID_CENTRE.y) * 10) / 10
+      outer.set(distance, (outer.get(distance) ?? 0) + 1)
+    }
+  }
+  const radius = [...outer.entries()].sort((left, right) => right[1] - left[1])[0]![0]
+  return { needleLength: Math.abs(Number(needle![1])), radius }
+}
+
+const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
+const POSITIONING_TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const at = (minutesAgo: number) => new Date(Date.UTC(2026, 11, 9, 2, 0) - minutesAgo * 60_000).toISOString()
+
+const series = Array.from({ length: 97 }, (_, index) => ({ observedAt: at((96 - index) * 15), notionalUsd: index === 0 ? 3e9 : 3.09e9 }))
+const positioning: DashboardPositioningViewState = {
+  state: 'available', window: '24h', btc: series, eth: series, hints: [], hiddenHits: 0,
+  signal: { state: 'hidden' }, onReload: () => undefined
+}
+
+const roots: ReturnType<typeof createRoot>[] = []
+afterEach(async () => {
+  for (const root of roots.splice(0)) await act(async () => { root.unmount() })
+  document.body.innerHTML = ''
+})
+
+describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () => {
+  it('缺口角与弧跨度：美术层量出 90 / 270，与常量一致', () => {
+    const { gapDeg, spanDeg } = measuredNotch()
+    // 刻度按 3.75° 一分档，缺口两端那两条刻度的角度各带不到一档的取整误差，所以放到 ±2°。
+    expect(Math.abs(gapDeg - cockpitDialGeometry.notchAngleDeg)).toBeLessThanOrEqual(2)
+    expect(Math.abs(spanDeg - cockpitDialGeometry.arcSpanDeg)).toBeLessThanOrEqual(2)
+    expect(DIAL_HALF_SPAN_DEG).toBe(cockpitDialGeometry.arcSpanDeg / 2)
+  })
+
+  it('弧半径与针长：美术层量出的数就是常量里那两个，比例也一致', () => {
+    const { needleLength, radius } = measuredNeedleAndRadius()
+    expect(radius).toBeCloseTo(cockpitDialGeometry.artworkRadius, 0)
+    expect(needleLength).toBeCloseTo(cockpitDialGeometry.artworkNeedleLength, 1)
+    expect(DIAL_NEEDLE_RATIO).toBeCloseTo(needleLength / radius, 4)
+    expect(DIAL_HUB_RATIO).toBeCloseTo(cockpitDialGeometry.artworkHubRadius / radius, 4)
+  })
+
+  it('抽屉画的针长与轴盖，是半径乘上那两个比例（不是手写数）', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    roots.push(root)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
+        positioningText: POSITIONING_TEXT, positioning
+      }) }))
+    })
+    const needle = host.querySelector<SVGLineElement>('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-needle')!
+    const hub = host.querySelector<SVGCircleElement>('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-hub')!
+    expect(needle).not.toBeNull()
+    expect(hub).not.toBeNull()
+
+    const drawnLength = Number(needle.getAttribute('y1')) - Number(needle.getAttribute('y2'))
+    expect(drawnLength).toBeCloseTo(DIAL_NEEDLE_PX, 1)
+    expect(DIAL_NEEDLE_PX).toBeCloseTo(cockpitDialGeometry.radiusPx * DIAL_NEEDLE_RATIO, 1)
+    expect(Number(hub.getAttribute('r'))).toBeCloseTo(DIAL_HUB_PX, 1)
+  })
+})
