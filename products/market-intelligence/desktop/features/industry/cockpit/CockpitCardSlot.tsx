@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { CockpitCard } from './CockpitCard'
 import { staticCockpitRender } from './cockpitStaticRender'
@@ -24,10 +24,12 @@ export type CockpitCardSlotProps = Readonly<{
 
 export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
+  // 引用要稳：父级每轮重渲染都新建一个 render 对象，会让卡里的写 DOM 逻辑反复触发。
+  const render = useMemo(() => staticCockpitRender(asset, props.text), [asset, props.text])
   return (
     <div className="mi-cockpit-card-slot">
       <CockpitCard
-        render={staticCockpitRender(asset, props.text)}
+        render={render}
         text={props.text}
         asset={asset}
         onAssetChange={setAsset}

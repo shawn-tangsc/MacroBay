@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import type { CockpitCardText } from './cockpitText'
 import { renderCockpitCard, type CockpitCardRender } from './cockpitCardApply'
@@ -46,18 +46,43 @@ const ARTWORK: string = artworkRaw
   .replaceAll('{{ASSET:perp-ring-v3.png}}', ringUrl)
   .replaceAll('{{ASSET:perp-base-cut.png}}', baseUrl)
 
+/**
+ * `{ __html }` **对象本身**必须是模块级常量。
+ *
+ * 每帧/每次渲染新建一个 `{ __html: ARTWORK }` 时，React 会把「危险 HTML 变了」当成真事、
+ * 重新设置整段 innerHTML——整卡闪一下就是这么来的（2026-12-08 真机：关掉指针动效后仍整卡闪）。
+ * 字符串相同不够，对象引用也要相同，React 才会认为这块内容没变。
+ */
+const ARTWORK_HTML = Object.freeze({ __html: ARTWORK })
+
+/** 内容签名：只有读数真的变了才写 DOM；父级每轮重渲染不再重写美术层的图与尺。 */
+function renderSignature(render: CockpitCardRender): string {
+  return JSON.stringify(render)
+}
+
 export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   const host = useRef<HTMLDivElement | null>(null)
 
   const render = useMemo(() => props.render, [props.render])
 
   // 写数据：每次读数变了就重写一次（美术层是 innerHTML，React 不接管它的子节点）。
-  useEffect(() => {
+  const signature = useMemo(() => renderSignature(render), [render])
+  const applied = useRef<string>('')
+
+  // 用 layout effect：写值发生在**绘制之前**。放在 useEffect 里，空槽位会先被画出来一帧；
+  // 一旦写值那一步因为任何原因没跑到，屏幕上就是没有字的一张卡（2026-12-08 真机）。
+  useLayoutEffect(() => {
     const element = host.current
     if (element === null) return
-    renderCockpitCard(element, render)
+    // 内容没变就一个字都不写：父级每轮重渲染不该让图与尺重画（这是「整卡闪」的第二条来源）。
+    if (applied.current !== signature) {
+      renderCockpitCard(element, render)
+      applied.current = signature
+    }
     bindTabs(element, props.text, props.asset, props.onAssetChange)
-  }, [render, props.text, props.asset, props.onAssetChange])
+    // 写值跑完的标记：真机上「只剩表、没有字」时，先看这个属性在不在。
+    element.setAttribute('data-cockpit-applied', '1')
+  }, [signature, render, props.text, props.asset, props.onAssetChange])
 
   // 指针**不动**：只在数据变化时写一次读数角。
   //
@@ -71,7 +96,7 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
       className="mi-cockpit-card"
       role="group"
       aria-label={props.text.title}
-      dangerouslySetInnerHTML={{ __html: ARTWORK }}
+      dangerouslySetInnerHTML={ARTWORK_HTML}
     />
   )
 }
