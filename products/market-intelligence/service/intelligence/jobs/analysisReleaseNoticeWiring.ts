@@ -1,6 +1,7 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { createAnalysisConclusionNotifier } from '../analysis/analysisConclusionNotifier'
+import { pushDiagnosticToAnalysisLog } from '../analysis/analysisPushDiagnostics'
 import { createManualFailureNotice } from '../analysis/analysisManualFailureNotifier'
 
 import type { AnalysisFailureNoticeDecision } from '../analysis/analysisFailureNotices'
@@ -70,6 +71,8 @@ export function createAnalysisNoticeDeps(input: Readonly<{
   timeZone?: () => string
 }>) {
   return {
+    // 推送留痕落 app.log（2026-12-08）：没登记产品日志时这一条自己退回 stdout，事实不丢。
+    logPushDiagnostic: pushDiagnosticToAnalysisLog,
     notifyManualFailure: createManualFailureNotice({ submitNotification: input.submitNotification }),
     notifyAnalysisNotice: async ({ decision, occurredAt }: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) =>
       deliverAnalysisFailureNotice({ decision, occurredAt, ...(input.submitNotification ? { submit: input.submitNotification } : {}) }),

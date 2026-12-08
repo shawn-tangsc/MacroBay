@@ -67,7 +67,15 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     // 出口都留具名痕迹**：不入表 → SKIPPED（带是哪种「没进表」）、抛错 → FAILED、等不到回执 → FAILED(timeout)。
     // 有上限是因为那次故障的形状：平台提交队列卡在一条没返回的提交上，生产者一直 await，什么也看不出。
     const triggerReasonCode = deps.repository.triggerReasonOf?.(run.id)
-    if (deps.notifyAnalysisConclusion !== undefined) {
+    /**
+     * 没装通知口 ≠ 没发生：2026-12-08 之前这一段整块跳过，什么都不留，于是「这次为什么没推」
+     * 在库里、日志里都查不到。现在留一条具名跳过（`stage: wiring`），与「判据不过」分开。
+     */
+    if (deps.notifyAnalysisConclusion === undefined) {
+      reportPushDiagnostic(deps.logPushDiagnostic, {
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'wiring', reason: 'notifier-not-wired'
+      })
+    } else {
       const eligible = analysisConclusionPushEligible({
         triggerKey: run.triggerKey,
         ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })

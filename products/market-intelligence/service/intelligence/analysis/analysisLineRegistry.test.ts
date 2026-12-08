@@ -490,6 +490,25 @@ describe('the market line never drops a conclusion push silently', () => {
     }
   })
 
+  it('records a named skip when the notification port was never wired', async () => {
+    // 2026-12-08：这一段原来整块跳过、什么都不留，「这次为什么没推」查不到。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      const run = claimedRun(repository, 'market')
+      const logPushDiagnostic = vi.fn()
+      await marketAnalysisLine.persist(run, output, {
+        repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic
+      })
+      expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'wiring', reason: 'notifier-not-wired'
+      }))
+    } finally {
+      repository.close()
+    }
+  })
+
   it('records the error when the notifier throws, and still publishes', async () => {
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
     try {
