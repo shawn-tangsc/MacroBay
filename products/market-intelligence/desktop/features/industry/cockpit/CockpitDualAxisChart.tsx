@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
 
 /**
@@ -21,15 +23,35 @@ export type CockpitDualAxisChartProps = Readonly<{
 
 const PADDING = Object.freeze({ left: 8, right: 56, top: 10, bottom: 18 })
 
+/**
+ * 量不到容器时的兜底宽度：静态渲染与首帧用。
+ *
+ * 原来这里写死 768——抽屉 800 宽时对得上，窄一档就整幅越出（界面设计 2026-12-09 拒签第 4 条）。
+ * 现在按容器实测宽度算，与持仓图同一套做法：量到的框就是坐标系，看不到就不缩。
+ */
+export const DUAL_AXIS_FALLBACK_WIDTH = 768
+
 export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JSX.Element {
   const height = props.height ?? 160
+  const host = useRef<HTMLDivElement | null>(null)
+  const [measured, setMeasured] = useState(0)
+  useEffect(() => {
+    const node = host.current
+    if (node === null) return
+    const measure = (): void => { setMeasured(Math.round(node.clientWidth)) }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => { observer.disconnect() }
+  }, [])
   const oi = props.oi.filter((point) => Number.isFinite(point.notionalUsd) && point.notionalUsd > 0)
   const funding = props.funding.filter((point) => Number.isFinite(point.ratePercent))
   if (oi.length < 2 || funding.length < 2) {
     return <p className="mi-cockpit-drawer__gap">{props.text.notConnected}</p>
   }
 
-  const width = 768
+  const width = measured > 0 ? measured : DUAL_AXIS_FALLBACK_WIDTH
   const innerWidth = width - PADDING.left - PADDING.right
   const innerHeight = height - PADDING.top - PADDING.bottom
   const times = [...oi.map((p) => Date.parse(p.observedAt)), ...funding.map((p) => Date.parse(p.observedAt))]
@@ -62,6 +84,7 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
   const lastFunding = funding[funding.length - 1]!
 
   return (
+    <div className="mi-cockpit-drawer__chart-box" ref={host} data-cockpit-dual-axis-box="1">
     <svg
       className="mi-cockpit-drawer__chart" role="img" width="100%" height={height}
       viewBox={`0 0 ${width} ${height}`} aria-label={`${props.text.oiLabel} / ${props.text.fundingLabel}`}
@@ -82,6 +105,7 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
         {`${lastFunding.ratePercent < 0 ? '−' : '+'}${Math.abs(lastFunding.ratePercent).toFixed(4)}%`}
       </text>
     </svg>
+    </div>
   )
 }
 

@@ -182,14 +182,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 横向刻度条：与 `cockpitDrawerDialMetrics` 对账（260 × 10），三段刻度只交代量程。 */
+/* 横向刻度条：`cockpitDrawerDialMetrics` 的 260 只作**上限**——固定 260 在 800 宽抽屉里
+   每边越出 7.33px、相邻只剩 1.33px（界面设计 2026-12-09 实测）。高度照旧与常量对账。 */
 .mi-cockpit-drawer__dial-strip {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   align-items: end;
-  width: 260px;
+  width: 100%;
+  max-width: 260px;
   height: 10px;
   border-bottom: 1px solid var(--mi-dashboard-line);
+}
+
+/* 双轴图自己的量宽容器：图按它的实测宽度画（窄档不越出）。 */
+.mi-cockpit-drawer__chart-box {
+  min-width: 0;
+  width: 100%;
 }
 
 .mi-cockpit-drawer__dial-strip i {

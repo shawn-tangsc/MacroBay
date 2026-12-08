@@ -38,6 +38,11 @@ describe('抽屉里「未接」那一行的样式', () => {
     expect(block('.mi-cockpit-drawer')).toContain('gap: 16px;')
     expect(block('.mi-cockpit-drawer__nav a')).toContain('padding: 4px 10px;')
     expect(block('.mi-cockpit-drawer__dial-caption')).toContain('gap: 4px;')
+    // 刻度条：260 只作上限（固定 260 在 800 宽抽屉里每边越出 7.33px）。
+    const strip = block('.mi-cockpit-drawer__dial-strip')
+    expect(strip).toContain('width: 100%;')
+    expect(strip).toContain('max-width: 260px;')
+
     // 焦点环只许强调色：警示色不许当焦点环。
     const focus = block('.mi-cockpit-drawer__nav a:focus-visible')
     expect(focus).toContain('outline: 2px solid var(--accent);')
