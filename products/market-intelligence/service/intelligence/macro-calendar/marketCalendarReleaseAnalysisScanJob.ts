@@ -2,7 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from '../jobs/intelligenceJobIds'
 import {
-  decideDueAction, decideReviewAction, marketCalendarAnalysisDuePolicy,
+  decideDueAction, decideReviewAction, isMarketCalendarAnalysisBudgetSkipReason, marketCalendarAnalysisDuePolicy,
   type MarketCalendarAnalysisDueTable, type MarketCalendarAnalysisPhase, type MarketCalendarAnalysisTriggerBasis
 } from './marketCalendarAnalysisDueTable'
 import {
@@ -51,7 +51,17 @@ export type CalendarReleaseAnalysisScanSummary = Readonly<{
  * 三态而不是两态：`pending` 与「查不到」同义（还在排队、或账本已经按保留期清掉），
  * 都不许当成 done——**没跑成**与**还没有答案**在这里不能合并。
  */
-export type CalendarReleaseAnalysisRunOutcome = 'succeeded' | 'failed' | 'pending'
+export type CalendarReleaseAnalysisRunOutcome =
+  | 'succeeded'
+  | 'failed'
+  | 'pending'
+  /**
+   * **被额度拒绝**：账本里那一行是 `skipped` + 额度码，`analysis_run_id` 是空的。
+   *
+   * 这是终态，不是「还在排队」。从前这里只回 `pending`，于是待跑行一直 `queued`，一直等到两小时
+   * 窗口过期才被记成 `window-expired`——页面那两小时显示的是「排队中」，原因也写错了。
+   */
+  | Readonly<{ state: 'refused'; reasonCode: string }>
 
 export async function scanMarketCalendarReleaseAnalysis(deps: Readonly<{
   table: Pick<MarketCalendarAnalysisDueTable, 'listOpen' | 'read' | 'markQueued' | 'markDone' | 'markSkipped'>
@@ -95,7 +105,23 @@ export async function scanMarketCalendarReleaseAnalysis(deps: Readonly<{
        * 跑成功的首份永远停在 queued，两小时后被记成 window-expired，复盘也永远等不到 done。
        * 判据是账本里同一去重键那次运行的终态；失败/作废一律不算 done，继续等窗口过期。
        */
-      if (outcomeOf(row) === 'succeeded') {
+      const outcome = outcomeOf(row)
+      if (typeof outcome === 'object' && outcome.state === 'refused') {
+        /**
+         * 额度拒绝是**终态**：把这一行当场记成 `skipped` + 那个额度码，别让它悬在 `queued`。
+         * 只认闭集里的额度码；别的原因（比如合并窗）说明「现在太近」，等下一拍重试才是对的。
+         */
+        if (isMarketCalendarAnalysisBudgetSkipReason(outcome.reasonCode)) {
+          deps.table.markSkipped(row.releaseKey, row.phase, outcome.reasonCode)
+          skipped += 1
+          await deps.log?.({ level: 'warn',
+            message: `calendar release analysis refused by budget: ${row.releaseKey}/${row.phase} (${outcome.reasonCode})` })
+          continue
+        }
+        waiting += 1
+        continue
+      }
+      if (outcome === 'succeeded') {
         deps.table.markDone(row.releaseKey, row.phase)
         await deps.log?.({ level: 'info',
           message: `calendar release analysis finished: ${row.releaseKey}/${row.phase}` })

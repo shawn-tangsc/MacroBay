@@ -32,6 +32,7 @@ import { createMarketCalendarAnalysisDueTable } from '../macro-calendar/marketCa
 import { listLatestSignalLedgerStates } from '../store/marketAnalysisSignalLedger'
 import { registerCalendarReleaseAnalysisScanHandler } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
+import { calendarReleaseRunOutcome } from '../macro-calendar/calendarReleaseRunOutcome'
 import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
 import { createRunSessionBinding, type RunSessionPort } from './analysisRunSessionPort'
 import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '../analysis/analysisAttemptVerdict'
@@ -445,14 +446,12 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
      * 没有这一支，`queued` 就是「永远等」：跑成功的首份两小时后被记成 window-expired，复盘永远不入队。
      * 查不到（还在排队、或账本已按保留期清掉）一律 `pending`——不许把「没有答案」当成成功。
      */
-    readRunOutcome: ({ dedupeKey }) => {
-      const [state] = listLatestSignalLedgerStates(analysisSqlite, [dedupeKey])
-      if (state === undefined || state.analysisRunId === null) return 'pending' as const
-      const run = repository.getRun(state.analysisRunId)
-      if (run === undefined) return 'pending' as const
-      if (run.status === 'succeeded') return 'succeeded' as const
-      return run.status === 'queued' || run.status === 'running' ? 'pending' as const : 'failed' as const
-    }
+    // 判据抽在 `macro-calendar/calendarReleaseRunOutcome`：额度拒绝是终态，别把「没答案」当排队。
+    readRunOutcome: ({ dedupeKey }) => calendarReleaseRunOutcome({
+      dedupeKey,
+      listLatest: (keys) => listLatestSignalLedgerStates(analysisSqlite, keys),
+      getRun: (id) => repository.getRun(id)
+    })
   })
   // The tick is the only entry that asks for a signal analysis; the push paths were removed with it.
   /**

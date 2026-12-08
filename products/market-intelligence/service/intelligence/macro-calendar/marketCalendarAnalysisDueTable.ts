@@ -21,8 +21,33 @@ export const marketCalendarAnalysisDueStatuses = ['pending', 'queued', 'done', '
 export type MarketCalendarAnalysisDueStatus = typeof marketCalendarAnalysisDueStatuses[number]
 
 /** 跳过理由闭集：只有「窗口过了」与「源关了」两种，其余一律不许写进来。 */
-export const marketCalendarAnalysisSkipReasons = ['window-expired', 'source-disabled'] as const
+/**
+ * 额度类拒绝码（2026-12-08 真库：那一场美国贸易账的账本是 `skipped / day-budget-exhausted`，
+ * 待跑行却停在 `queued`，页面永远显示「排队中」）。
+ *
+ * 这一组**镜像** `analysisBudgetPolicy.reasonCodes` 里的额度码——不 import 那个模块，是为了不让
+ * 日历表反过来依赖分析层（那样一个常量改动会牵出循环）；两份清单对不对得上由用例守。
+ *
+ * 不含 `interval-active`（合并窗）：那一条是「现在太近」，下一拍再来是对的，不该记成终态。
+ */
+export const marketCalendarAnalysisBudgetSkipReasons = [
+  'day-budget-exhausted',
+  'hour-budget-exhausted',
+  'global-day-budget-exhausted',
+  'module-day-budget-exhausted',
+  'budget-observation-breaker'
+] as const
+export type MarketCalendarAnalysisBudgetSkipReason = typeof marketCalendarAnalysisBudgetSkipReasons[number]
+
+export const marketCalendarAnalysisSkipReasons = [
+  'window-expired', 'source-disabled', ...marketCalendarAnalysisBudgetSkipReasons
+] as const
 export type MarketCalendarAnalysisSkipReason = typeof marketCalendarAnalysisSkipReasons[number]
+
+/** 这个理由码是不是「额度类拒绝」：只有这一组记终态，别的跳过理由照旧走原来的判定。 */
+export function isMarketCalendarAnalysisBudgetSkipReason(reason: string): reason is MarketCalendarAnalysisBudgetSkipReason {
+  return (marketCalendarAnalysisBudgetSkipReasons as readonly string[]).includes(reason)
+}
 
 export const marketCalendarAnalysisDuePolicy = Object.freeze({
   /** 首份：发布后多久开跑（+15 分钟）。 */

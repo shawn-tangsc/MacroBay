@@ -1,8 +1,11 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
+import { analysisBudgetPolicy, budgetObservation } from '../analysis/analysisBudgetPolicy'
+
 import {
   createMarketCalendarAnalysisDueTable,
+  marketCalendarAnalysisBudgetSkipReasons,
   decideDueAction,
   eventKeyOfReleaseKey,
   decideReviewAction,
@@ -143,5 +146,24 @@ describe('eventKeyOfReleaseKey', () => {
     expect(eventKeyOfReleaseKey('')).toBeUndefined()
     expect(eventKeyOfReleaseKey('|2026-M10|2026-10-01')).toBeUndefined()
     expect(eventKeyOfReleaseKey('no-separators')).toBeUndefined()
+  })
+})
+
+/**
+ * 待跑表里的额度码是**镜像**，不是第二份定义（不 import 分析层是为了不造循环依赖）。
+ * 镜像会漂：分析侧改一个码，这里没人改，页面上就永远落一个谁也认不出的理由。
+ */
+describe('额度拒绝码与预算策略一致', () => {
+  it('镜像清单与分析侧的额度码逐个对得上', () => {
+    const fromPolicy = [
+      analysisBudgetPolicy.reasonCodes.daily,
+      analysisBudgetPolicy.reasonCodes.hourly,
+      analysisBudgetPolicy.reasonCodes.dailyGlobal,
+      analysisBudgetPolicy.reasonCodes.moduleDaily,
+      budgetObservation.reasonCode
+    ].sort()
+    expect([...marketCalendarAnalysisBudgetSkipReasons].sort()).toEqual(fromPolicy)
+    // 合并窗不是额度：它在两边都不许被当成终态理由。
+    expect([...marketCalendarAnalysisBudgetSkipReasons] as string[]).not.toContain(analysisBudgetPolicy.reasonCodes.interval)
   })
 })
