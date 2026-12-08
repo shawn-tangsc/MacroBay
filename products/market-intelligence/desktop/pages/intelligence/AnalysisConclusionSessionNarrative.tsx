@@ -23,6 +23,8 @@ export type TriggerNoteNames = Readonly<{
   ruleUnnamed: string
   triggerSentence: string
   triggerSentenceNoReadings: string
+  /** 「数据修订」那一档的句子（前后两个值都要念出来）；缺省就不写修订句。 */
+  triggerRevision?: string
   rule: Readonly<Record<string, string>>
   value: Readonly<Record<string, string>>
 }>
@@ -45,6 +47,19 @@ export function composeTriggerNote(
     const percent = /pct|percent/iu.test(reading.key)
     return `${label} ${reading.value.toLocaleString(locale)}${percent ? '%' : ''}`
   })
+  // 数据修订档（用户 2026-12-08 拍板 A）：写明「数被改了」与前后两个值，读者才知道为什么又跑一次。
+  const revision = trigger.revision
+  if (revision !== undefined && names.triggerRevision !== undefined) {
+    const label = names.value[revision.key] ?? revision.key
+    const percent = /pct|percent/iu.test(revision.key)
+    const format = (value: number): string => `${value.toLocaleString(locale, { maximumFractionDigits: 4 })}${percent ? '%' : ''}`
+    return names.triggerRevision
+      .replace('{rule}', rule)
+      .replace('{day}', trigger.dataDay)
+      .replace('{label}', label)
+      .replace('{from}', format(revision.previous))
+      .replace('{to}', format(revision.current))
+  }
   const template = readings.length === 0 ? names.triggerSentenceNoReadings : names.triggerSentence
   return template
     .replace('{rule}', rule)

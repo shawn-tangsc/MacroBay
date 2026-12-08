@@ -200,7 +200,11 @@ it('records a signal attempt once, and a duplicate leaves every column untouched
     id: 'mi-tl-s-2', createdAt: '2026-10-09T12:10:00.000Z',
     evidence: queuedSignalEvidence([withWindow(signal({ severity: 'low', ruleId: 'oi-quiet' }))])
   }))
-  expect(again).toEqual({ id: 'mi-tl-s-1', created: false, previous: { decision: 'queued', reasonCode: 'signal-high-triggered' } })
+  // 上一行的读数一起带回来（数据修订判据要它）：这里的 previous 是那一刻写下的读数。
+  expect(again).toEqual({
+    id: 'mi-tl-s-1', created: false,
+    previous: { decision: 'queued', reasonCode: 'signal-high-triggered', values: { dropPct: -1.9, volumeMultiple: 3.4 } }
+  })
   expect(repo.listTriggerLedger(eventGroupId)).toHaveLength(1)
   // Every column, evidence included: nothing about the second call may leak into the stored row.
   expect(repo.listTriggerLedger(eventGroupId)[0]).toEqual(before)

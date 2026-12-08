@@ -33,6 +33,8 @@ export type TriggerOriginNames = Readonly<{
   /** 正文开头那句「刚刚触发：…」的两条模板（有读数 / 没读数）。 */
   triggerSentence?: string
   triggerSentenceNoReadings?: string
+  /** 「数据修订」那一档的句子（前后两个值都要念出来）。 */
+  triggerRevision?: string
 }>
 
 /**

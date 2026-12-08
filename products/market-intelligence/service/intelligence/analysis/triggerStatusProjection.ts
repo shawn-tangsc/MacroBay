@@ -31,6 +31,8 @@ export type TriggerStatusRow = Readonly<{
   analysisRunId?: string | null
   /** 判定那一刻写下的读数（`moduleSignalEvidence` 的形状）；读者要知道「刚刚发生了什么」就靠它。 */
   evidenceJson?: string | null
+  /** 去重键：修订档带 `:rev1` 后缀，正文那句「数被改了」靠它认出。 */
+  changeHash?: string | null
 }>
 
 export type TriggerStatus = Readonly<{
@@ -58,6 +60,8 @@ export type TriggerStatus = Readonly<{
     dataDay?: string
     /** 关键读数，最多两条；没有读数就是空数组（句子只写规则名 + 数据日）。 */
     readings: readonly Readonly<{ key: string; value: number }>[]
+    /** 这一跑是「数据修订」那一档：被改的那一键与前后两个值（正文写「从 X 修到 Y」）。 */
+    revision?: Readonly<{ key: string; previous: number; current: number }>
   }>
 }>
 

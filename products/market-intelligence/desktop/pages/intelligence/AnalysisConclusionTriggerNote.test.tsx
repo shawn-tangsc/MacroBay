@@ -50,7 +50,7 @@ const render = (value: MarketAnalysisTimelineDetail): string => {
   return host.textContent ?? ''
 }
 
-const quietNarrative = (trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[] }>) => ({
+const quietNarrative = (trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }> }>) => ({
   previous: '稳定币总量今天几乎没动，但已连续四天净流出。',
   judgement: '1 日净减 8.4 亿美元；连续四个交易日同向。',
   expectation: '只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废。',
@@ -69,6 +69,18 @@ describe('读数触发的正文首句', () => {
     expect(body).toContain('净流出 -480,000,000')
     // 触发句在四段之前：结论段仍完整。
     expect(body.indexOf('刚刚触发')).toBeLessThan(body.indexOf('稳定币总量今天几乎没动'))
+  })
+
+  it('数据修订：那句写明「数据修订」与前后两个值', () => {
+    const body = render(detail({
+      sessionNarrative: quietNarrative({
+        ruleId: 'etf-flow-anomaly', dataDay: '2026-12-04',
+        readings: [{ key: 'netFlowUsd', value: -1_060_000_000 }],
+        revision: { key: 'netFlowUsd', previous: -480_000_000, current: -1_060_000_000 }
+      })
+    }, 'signal.etf-flows.etf-flow-anomaly'))
+    expect(body).toContain('数据修订')
+    expect(body).toContain('净流出从 -480,000,000 修到 -1,060,000,000')
   })
 
   it('手动触发：正文第一段是结论，不出现「刚刚触发」也不出现「手动发起」', () => {

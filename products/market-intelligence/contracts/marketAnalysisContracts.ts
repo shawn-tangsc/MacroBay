@@ -442,7 +442,7 @@ export type AnalysisSummary = Readonly<{
      * 发布解读（辰龙）＝这场发布 / 关键变量 / 传导与定价 / 情景与动作。旧记录没有它＝盘口那套。
      * `quiet`＝平静日短版（2026-12-08）：只有「结论 + 观察点」两段，`judgement`/`plan` 是空串（不是缺口）。
      */
-    kind?: 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'; quiet?: boolean; trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[] }>
+    kind?: 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'; quiet?: boolean; trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }> }>
   }>
   createdAt: string
 }>

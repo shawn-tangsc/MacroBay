@@ -5,6 +5,7 @@ import { queuedSignalEvidence, type SignalWithWindow } from '../../../contracts/
 import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'
 import { eventGroupPolicy } from '../analysis/eventGroupService'
 import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
+import { decideSignalRevision, signalRevisionPolicy } from '../analysis/analysisSignalRevisionPolicy'
 import { interpretationKindForGroup } from '../analysis/analysisInterpretationKind'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
@@ -198,8 +199,33 @@ export function createSignalAnalysisRequest(deps: Readonly<{
       // `previous === null` 是「行在写与读之间被删了」的竞态，按未抢到处理，fail closed。
       const retryable = claimed.previous?.decision === signalTriggerRetryPolicy.decision &&
         (signalTriggerRetryPolicy.reasonCodes as readonly string[]).includes(String(claimed.previous?.reasonCode))
-      if (!retryable) return { state: 'duplicate', groupId: group.id, attemptLedgerId: claimed.id }
-      try {
+      if (!retryable) {
+        /**
+         * **数据修订**（用户 2026-12-08 拍板 A 方案）：同一数据日、同一规则，数被改了且改得够大，
+         * 允许再跑一次。案例：ETF 12-04 那天先跑过一次（4.8 亿），T+1 补报把它改成 10.6 亿，
+         * 通知照发、分析却被去重吞掉，读者只看到「有新数据」没有任何解读。
+         *
+         * 判据只在 `decideSignalRevision` 一处；这里只负责用 `:rev1` 键再抢一行——抢不到
+         * （当天已经修订过）就照旧算重复，一天最多一次修订。
+         */
+        const revision = decideSignalRevision({
+          previousValues: claimed.previous?.values,
+          currentValues: primary.signal.values
+        })
+        if (!revision.revision) return { state: 'duplicate', groupId: group.id, attemptLedgerId: claimed.id }
+        const revised = deps.repository.appendSignalTrigger({
+          id: `mi-ledger-${deps.idFactory()}`,
+          eventGroupId: group.id,
+          triggerKey,
+          changeHash: `${primary.signal.dedupeKey}:rev${signalRevisionPolicy.maximumRevisionsPerDay}`,
+          reasonCode,
+          evidence,
+          createdAt: deps.now()
+        })
+        // 当天已经修订过（rev1 行在）：这一次仍算重复——「又改了」不值得第二条解读。
+        if (!revised.created) return { state: 'duplicate', groupId: group.id, attemptLedgerId: revised.id }
+        claimed = revised
+      } else try {
         deps.repository.rewriteSignalTrigger(claimed.id, { decision: 'queued', reasonCode, evidence, deliveredAt: deps.now() })
       } catch (error) {
         // 只吞「守卫拒绝」这一种：另一个调用方已经抢到这次重试（CAS），按重复处理。

@@ -50,7 +50,14 @@ function fakeRepository() {
         // 假仓库不校验的话，「超上限」这条用例会永远绿——假绿比没有用例更糟。
         signalEvidenceJson('queued', value.evidence as never)
         const existing = ledger.find(row => row.eventGroupId === value.eventGroupId && row.triggerKey === value.triggerKey && row.changeHash === value.changeHash)
-        if (existing) return { id: existing.id, created: false, previous: { decision: existing.decision, reasonCode: existing.reasonCode } }
+        if (existing) {
+          // 与真仓库一致：上一版读数一起带回去（修订判据要它）；读不出来就不带。
+          return {
+            id: existing.id,
+            created: false,
+            previous: { decision: existing.decision, reasonCode: existing.reasonCode, ...previousValuesInLedger(existing) }
+          }
+        }
         ledger.push({ ...value, decision: 'queued', snapshotHash: null, analysisRunId: null })
         return { id: value.id, created: true, previous: null }
       },
@@ -63,6 +70,18 @@ function fakeRepository() {
       }
     }
   }
+}
+
+/** 账本行里的读数（够假仓库用）：解析不出来就不带——「没读到」不等于「值是 0」。 */
+function previousValuesInLedger(row: LedgerRow): Readonly<{ values?: Record<string, number> }> {
+  if (row.evidence === undefined || row.evidence === null) return {}
+  const parsed = signalEvidenceJson('queued', row.evidence as never)
+  if (parsed === null) return {}
+  try {
+    const shape = JSON.parse(parsed) as { signals?: readonly { values?: Record<string, number> }[] }
+    const values = shape.signals?.[0]?.values
+    return values === undefined ? {} : { values }
+  } catch { return {} }
 }
 
 function fakeJobs(options: Readonly<{ inFlightFreeze?: boolean; fail?: boolean }> = {}) {
@@ -289,6 +308,47 @@ it('queues one run per bucket, so the same signal does not call the model twice'
   expect((await service(request())).state).toBe('queued')
   expect((await service(request())).state).toBe('duplicate')
 
+  expect(ledger).toHaveLength(1)
+  expect(enqueued).toHaveLength(1)
+})
+
+it('同一数据日的数被改大 30%（T+1 补报）：判修订，用 :rev1 键再跑一次', async () => {
+  // 2026-12-07 早真实案例：ETF 12-04 那天先跑过一次（4.8 亿），补报改成 10.6 亿——
+  // 通知照发、分析却被去重吞掉，读者只看到「有新数据」没有任何解读（用户拍板 A 方案）。
+  const { service, ledger, enqueued } = entry()
+  expect((await service(request({ values: { netFlowUsd: -480_000_000 } }))).state).toBe('queued')
+  const revised = await service(request({ values: { netFlowUsd: -624_000_000 } }))
+  expect(revised.state).toBe('queued')
+  // 基底那一行还在，新增的是 rev1 那行——同一天两行，各有自己的运行。
+  expect(ledger.map(row => row.changeHash)).toEqual([
+    'oi|oi-liquidation-proxy|BTC|2026-11-03T06:30',
+    'oi|oi-liquidation-proxy|BTC|2026-11-03T06:30:rev1'
+  ])
+  expect(enqueued).toHaveLength(2)
+})
+
+it('变化只有 10%：仍判重复，不跑', async () => {
+  const { service, ledger, enqueued } = entry()
+  expect((await service(request({ values: { netFlowUsd: -480_000_000 } }))).state).toBe('queued')
+  expect((await service(request({ values: { netFlowUsd: -528_000_000 } }))).state).toBe('duplicate')
+  expect(ledger).toHaveLength(1)
+  expect(enqueued).toHaveLength(1)
+})
+
+it('同一天第三次到达（rev1 已用过）：不再跑', async () => {
+  const { service, ledger, enqueued } = entry()
+  await service(request({ values: { netFlowUsd: -480_000_000 } }))
+  await service(request({ values: { netFlowUsd: -624_000_000 } }))
+  // 又翻了一次（-1.2e9），仍然不跑：一天最多一次修订。
+  expect((await service(request({ values: { netFlowUsd: -1_200_000_000 } }))).state).toBe('duplicate')
+  expect(ledger).toHaveLength(2)
+  expect(enqueued).toHaveLength(2)
+})
+
+it('只有覆盖率数字变了：不算修订，仍判重复', async () => {
+  const { service, ledger, enqueued } = entry()
+  await service(request({ values: { netFlowUsd: -480_000_000, coveredDays: 2, requiredDays: 3 } }))
+  expect((await service(request({ values: { netFlowUsd: -480_000_000, coveredDays: 3, requiredDays: 3 } }))).state).toBe('duplicate')
   expect(ledger).toHaveLength(1)
   expect(enqueued).toHaveLength(1)
 })

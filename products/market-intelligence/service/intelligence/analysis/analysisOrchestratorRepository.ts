@@ -40,6 +40,8 @@ export type AnalysisOrchestratorRepository = Readonly<{
     analysisRunId?: string | null
     decision: string
     evidenceJson?: string | null
+    /** 去重键：修订档带 `:rev1` 后缀，正文那句「数被改了」靠它认出（读不到就不写修订）。 */
+    changeHash?: string | null
   }>[]
   /**
    * 这个故事的**最新判定**：身份锚点用它的 itemId（与闸门同一读法）。

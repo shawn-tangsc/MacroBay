@@ -63,7 +63,18 @@ function readTrigger(value: Record<string, unknown>): NonNullable<SessionNarrati
       return [{ key: reading.key, value: reading.value }]
     }).slice(0, 2)
     : []
-  return { ruleId: record.ruleId, ...(dataDay === undefined ? {} : { dataDay }), readings }
+  const revision = readRevision(record.revision)
+  return { ruleId: record.ruleId, ...(dataDay === undefined ? {} : { dataDay }), readings, ...(revision === undefined ? {} : { revision }) }
+}
+
+/** 修订前后的两个值：都必须是有限数，缺一个就整块不出现（正文退回不带前后值那句）。 */
+function readRevision(value: unknown): NonNullable<NonNullable<SessionNarrativeRead>['trigger']>['revision'] | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const record = value as Record<string, unknown>
+  if (!isText(record.key)) return undefined
+  if (typeof record.previous !== 'number' || !Number.isFinite(record.previous)) return undefined
+  if (typeof record.current !== 'number' || !Number.isFinite(record.current)) return undefined
+  return { key: record.key, previous: record.previous, current: record.current }
 }
 
 /** 两段动作：两句都必须是非空字符串；缺一句就整块不出现（操作建议那段写缺口句）。 */

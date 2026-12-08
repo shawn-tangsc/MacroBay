@@ -1,6 +1,8 @@
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
 import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
+import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
+import { decideSignalRevision } from './analysisSignalRevisionPolicy'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 import { signalBasisOfKey } from './triggerStatusProjection'
 
@@ -114,11 +116,43 @@ function directionOf(narrative: Readonly<{ direction?: '偏多' | '偏空' | '�
 function narrativeTriggerBasisOf(
   repository: AnalysisOrchestratorRepository | undefined,
   run: Readonly<{ id: string; eventGroupId: string; triggerKey?: string | null }> | undefined
-): Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[] }> | undefined {
+): Readonly<{
+  ruleId: string
+  dataDay?: string
+  readings: readonly Readonly<{ key: string; value: number }>[]
+  /** 这一跑是「数据修订」那一档：带上被改的那一键与前后两个值。 */
+  revision?: Readonly<{ key: string; previous: number; current: number }>
+}> | undefined {
   if (repository === undefined || run === undefined) return undefined
   const triggerKey = run.triggerKey ?? ''
   if (!triggerKey.startsWith('signal.')) return undefined
-  return signalBasisOfKey(triggerKey, readRunTriggerEvidence(repository, run))
+  const evidence = readRunTriggerEvidence(repository, run)
+  const basis = signalBasisOfKey(triggerKey, evidence)
+  if (basis === undefined) return undefined
+  return { ...basis, ...revisionOf(repository, run, evidence) }
+}
+
+/**
+ * 「这次是因为数被改了才重跑」——只看账本：这一跑那一行的 `change_hash` 带 `:rev1` 后缀，
+ * 说明它是修订档；再把上一版（同一 `change_hash` 去掉后缀的那行）的读数拿来比一次，
+ * 就得到正文那句「从 X 修到 Y」。查不到就整块不出现，不编前后值。
+ */
+function revisionOf(
+  repository: AnalysisOrchestratorRepository,
+  run: Readonly<{ id: string; eventGroupId: string }>,
+  evidence: ReturnType<typeof readRunTriggerEvidence>
+): Readonly<{ revision?: Readonly<{ key: string; previous: number; current: number }> }> {
+  if (evidence === null || !('signals' in evidence)) return {}
+  const rows = repository.listTriggerLedger?.(run.eventGroupId) ?? []
+  const own = rows.find(row => row.analysisRunId === run.id)
+  const changeHash = own?.changeHash
+  if (typeof changeHash !== 'string' || !changeHash.endsWith(':rev1')) return {}
+  const base = rows.find(row => row.changeHash === changeHash.slice(0, -':rev1'.length))
+  if (base?.evidenceJson === null || base?.evidenceJson === undefined) return {}
+  const previous = parseSignalEvidence('queued', base.evidenceJson)
+  if (previous === null || !('signals' in previous)) return {}
+  const decision = decideSignalRevision({ previousValues: previous.signals[0]?.values, currentValues: evidence.signals[0]?.values ?? {} })
+  return decision.revision ? { revision: { key: decision.change.key, previous: decision.change.previous, current: decision.change.current } } : {}
 }
 
 export function dialogueRecordOf(input: Readonly<{
