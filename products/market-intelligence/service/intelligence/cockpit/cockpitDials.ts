@@ -1,4 +1,5 @@
 import { fearGreedSnapshotPolicy } from '../../../contracts/intelligenceQueryContracts'
+import { cockpitDialScales } from '../../../contracts/cockpitDialScale'
 
 /**
  * 驾驶舱两只表的读数口径（2026-12-08 架构师定，复用既有数据、零新增请求）。
@@ -17,10 +18,12 @@ export const volatilityPolicy = Object.freeze({
   expectedBars: 96,
   /** 低于这个根数不出数（覆盖不满就是不满，不拿半条曲线冒充 24 小时）。 */
   minimumBars: 90,
-  /** 表量程 0–8%：只作显示，超出时指针钳在末端、数字印真值。 */
-  displayMaxPct: 8,
-  /** 分区 2% / 4%（低 / 中 / 高），只作显示、不构成任何判定。 */
-  zoneEdgesPct: Object.freeze([2, 4] as const),
+  /**
+   * 表量程 0–8%、分区 2% / 4%（低 / 中 / 高）：只作显示，超出时指针钳在末端、数字印真值。
+   * 数字取自 `cockpitDialScales`——渲染那只表读同一份，两处各写一遍就会「针在 8、数字说 12」。
+   */
+  displayMaxPct: cockpitDialScales.volatilityEdges.maximum,
+  zoneEdgesPct: cockpitDialScales.volatilityEdges.zoneEdges,
   /** 把 15 分钟尺度折算到 24 小时：√(96)。不年化。 */
   barsPerWindow: 96
 })
