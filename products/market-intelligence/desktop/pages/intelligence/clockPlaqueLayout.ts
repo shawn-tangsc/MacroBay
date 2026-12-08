@@ -43,7 +43,7 @@ export const clockCardGeometry = Object.freeze({
    * 流光：贴弧内缘、留 1px 暗缝的一段高光（用户 2026-12：加长到 100°），绕圆心 8 秒一圈。
    * 头在前（+span/2 那一端），头端 10° 是亮芯。
    */
-  flow: Object.freeze({ radius: 82.3, width: 2, spanDegrees: 100, glowWidth: 6, periodSeconds: 8, headCoreDegrees: 10 }),
+  flow: Object.freeze({ radius: 82.3, width: 2, spanDegrees: 140, glowWidth: 6, periodSeconds: 8, headCoreDegrees: 10 }),
   /**
    * 柔光层：**允许外溢**（只此一层）——80.5–85.0，blur 2.5、opacity .35；
    * 硬边（2px 芯线）仍严格限定在 81.3–83.3，压到图上的只有这层柔光。

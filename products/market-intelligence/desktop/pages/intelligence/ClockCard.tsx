@@ -234,19 +234,26 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
             底下一个 72° 的扇形、沿角度从头 1.0 衰减到尾 0；上面用 mask 裁成 81.3–83.3 那一圈，
             并在 210°–240°（7–8 点，对着两个金属旋钮）**挖空**——那一段是断的，不是变暗。
             扇形与 mask 一起绕圆心转，8 秒一圈，头在前；减弱动效时停转但仍是一头亮一头淡。 */}
-        <g className="mi-clock__flow-spin">
-          {/* 柔光层：允许外溢到 80.5–85.0（只有它压到图上，硬边仍被夹在 81.3–83.3）。 */}
-          <g className="mi-clock__flow-glow" mask="url(#miClockFlowGlowMask)" filter="url(#miClockFlowGlowBlur)">
-            {clockFlowWedges().map((wedge, index) => <path key={`glow-${index}`} className="mi-clock__flow-wedge"
-              d={wedge.d} style={{ opacity: wedge.opacity }} />)}
+        {/* mask 必须挂在**不旋转**的外层：mask 内容按被遮罩元素所在的 user space 解析，
+            挂进旋转组里断口就会跟着光一起转（用户 2026-12 报「流光又断」的真因）。
+            所以这里一层静态遮罩、里面一层旋转的扇形。 */}
+        <g mask="url(#miClockFlowGlowMask)">
+          <g className="mi-clock__flow-spin">
+            {/* 柔光层：允许外溢到 80.5–85.0（只有它压到图上，硬边仍被夹在 81.3–83.3）。 */}
+            <g className="mi-clock__flow-glow" filter="url(#miClockFlowGlowBlur)">
+              {clockFlowWedges().map((wedge, index) => <path key={`glow-${index}`} className="mi-clock__flow-wedge"
+                d={wedge.d} style={{ opacity: wedge.opacity }} />)}
+            </g>
           </g>
-          {/* 硬边层：2px 的芯线，被裁成 81.3–83.3；头端那 10° 再加一块白芯。 */}
-          <g mask="url(#miClockFlowMask)">
+        </g>
+        <g mask="url(#miClockFlowMask)">
+          <g className="mi-clock__flow-spin">
+            {/* 硬边层：2px 的芯线，被裁成 81.3–83.3；头端那 10° 再加一块白芯。 */}
             {clockFlowWedges().map((wedge, index) => <path key={`core-${index}`} className="mi-clock__flow-wedge"
               d={wedge.d} style={{ opacity: wedge.opacity }} />)}
             <path className="mi-clock__flow-head-core" d={clockFlowHeadCorePath()} />
+            <circle className="mi-clock__flow-head" cx={clockFlowHeadPoint().x} cy={clockFlowHeadPoint().y} r="3" />
           </g>
-          <circle className="mi-clock__flow-head" cx={clockFlowHeadPoint().x} cy={clockFlowHeadPoint().y} r="3" />
         </g>
       </svg>
 

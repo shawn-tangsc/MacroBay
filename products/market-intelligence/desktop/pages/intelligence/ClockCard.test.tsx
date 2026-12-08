@@ -172,6 +172,27 @@ it('drives the flow animation from the ring centre, not from a hard-coded pixel'
   expect(flow).toContain('animation: mi-clock-flow-spin 8s linear infinite')
 })
 
+/**
+ * 遮罩不许挂在旋转组里（用户 2026-12「流光又断」的真因）。
+ *
+ * SVG 的 mask 内容按被遮罩元素所在的 user space 解析：把遮罩写进 `.mi-clock__flow-spin`
+ * 会让 210°–240° 那个断口跟着光一起转，光走到哪儿就在哪儿开一个洞。
+ * 判据：旋转组自身与它内部都不许带 mask；遮罩只能由**外层静态组**引用。
+ */
+it('keeps the flow mask outside the rotating group so the break cannot spin', async () => {
+  const { host } = await render()
+  const spins = [...host.querySelectorAll('.mi-clock__flow-spin')]
+  expect(spins.length).toBeGreaterThan(0)
+  for (const spin of spins) {
+    expect(spin.getAttribute('mask')).toBeNull()
+    expect([...spin.querySelectorAll('[mask]')]).toHaveLength(0)
+  }
+  // 外层静态组各引用一个遮罩（硬边 81.3–83.3、柔光 80.5–85.0），里面装着旋转的扇形。
+  const masked = [...host.querySelectorAll('[mask]')]
+  expect(masked.length).toBeGreaterThanOrEqual(2)
+  for (const element of masked) expect(element.querySelector('.mi-clock__flow-spin')).not.toBeNull()
+})
+
 /** 卡本体仍是 A 方案的 252×248（用户拍过），改尺寸要有人重新核一遍。 */
 it('draws the card at the size the user asked for', () => {
   const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')

@@ -34,8 +34,8 @@ describe('the shapes we draw', () => {
     }
     expect(path.startsWith(`M ${Number(start.x.toFixed(2))} ${Number(start.y.toFixed(2))}`)).toBe(true)
     expect(path).toContain(`A ${radius} ${radius} 0 0 1`)
-    // 用户 2026-12：流光加长到 100°（尾巴更长，头在前进方向）。
-    expect(clockCardGeometry.flow.spanDegrees).toBe(100)
+    // 用户 2026-12：流光加长（100° → 140°，用户「扇形大一点」），头在前进方向。
+    expect(clockCardGeometry.flow.spanDegrees).toBe(140)
   })
 
   it('flags a large arc only when the sweep passes half a circle', () => {
