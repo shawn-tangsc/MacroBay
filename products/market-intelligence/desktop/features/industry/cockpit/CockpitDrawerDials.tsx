@@ -62,7 +62,9 @@ export function CockpitDrawerDials({ view, text }: Readonly<{
 
 /**
  * 一只表：中央 Ø150 弧 + 指针；下面一条横向刻度条，把量程两端写出来。
- * 没有读数（`angleDeg` 为 null 或 caption 是「未接」）时**不画指针**——一根指到 0 的针等于给了一个数。
+ *
+ * 没有读数（`angleDeg` 为 null）时**连弧带针一起不画**——空弧会被读成「这一只表的量程是 0 到 0」，
+ * 一根指到 0 的针等于给了一个数；这一只只留表名与「未接」。
  */
 function Dial({ label, caption, angleDeg }: Readonly<{
   label: string
@@ -73,12 +75,14 @@ function Dial({ label, caption, angleDeg }: Readonly<{
   return (
     <figure className="mi-cockpit-drawer__dial">
       <svg width={180} height={180} role="img" aria-label={`${label} ${caption}`} viewBox="0 0 180 180">
-        <path className="mi-cockpit-drawer__dial-arc" d={arcPath(CENTER_RADIUS)} />
         {missing ? null : (
-          <g transform={`rotate(${Math.max(-ARC_SPAN_DEG / 2, Math.min(ARC_SPAN_DEG / 2, angleDeg))} ${cx} ${cy})`}>
-            <line className="mi-cockpit-drawer__dial-needle" x1={cx} y1={cy} x2={cx} y2={cy - CENTER_RADIUS + 8} />
-            <circle className="mi-cockpit-drawer__dial-hub" cx={cx} cy={cy} r={7} />
-          </g>
+          <>
+            <path className="mi-cockpit-drawer__dial-arc" d={arcPath(CENTER_RADIUS)} />
+            <g transform={`rotate(${Math.max(-ARC_SPAN_DEG / 2, Math.min(ARC_SPAN_DEG / 2, angleDeg))} ${cx} ${cy})`}>
+              <line className="mi-cockpit-drawer__dial-needle" x1={cx} y1={cy} x2={cx} y2={cy - CENTER_RADIUS + 8} />
+              <circle className="mi-cockpit-drawer__dial-hub" cx={cx} cy={cy} r={7} />
+            </g>
+          </>
         )}
       </svg>
       <figcaption className="mi-cockpit-drawer__dial-caption">

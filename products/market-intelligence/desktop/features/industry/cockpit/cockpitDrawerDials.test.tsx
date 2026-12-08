@@ -116,8 +116,10 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     expect(shown[DRAWER.dialRisk]).toBe(DRAWER.notConnected)
     const dials = host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
     expect(dials).toHaveLength(3)
-    // 没有读数就没有针：一根指到 0 的针等于给了一个数。
+    // 没有读数就**连弧带针一起不画**：空弧会被读成「量程 0 到 0」，指针等于给了一个数。
     expect(dials[1]!.querySelectorAll('.mi-cockpit-drawer__dial-needle')).toHaveLength(0)
+    expect(dials[1]!.querySelectorAll('.mi-cockpit-drawer__dial-arc')).toHaveLength(0)
+    expect(host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-arc')).toHaveLength(2)
     // 另外两只表照常指。
     expect(dials[0]!.querySelectorAll('.mi-cockpit-drawer__dial-needle')).toHaveLength(1)
   })
@@ -127,5 +129,6 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     const shown = dialValues(host)
     expect(Object.values(shown).every(value => value === DRAWER.notConnected)).toBe(true)
     expect(host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-needle')).toHaveLength(0)
+    expect(host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-arc')).toHaveLength(0)
   })
 })
