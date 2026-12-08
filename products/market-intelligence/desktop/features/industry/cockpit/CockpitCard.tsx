@@ -80,8 +80,14 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
     if (element === null) return
     // 内容没变就一个字都不写：父级每轮重渲染不该让图与尺重画（这是「整卡闪」的第二条来源）。
     if (applied.current !== signature) {
-      renderCockpitCard(element, render)
-      applied.current = signature
+      // 失败留痕：真机上「只有表、没有字」时，先看这个属性，再看 data-cockpit-applied。
+      try {
+        renderCockpitCard(element, render)
+        applied.current = signature
+        element.removeAttribute('data-cockpit-apply-failed')
+      } catch (error) {
+        element.setAttribute('data-cockpit-apply-failed', String(error).slice(0, 200))
+      }
     }
     bindTabs(element, props.text, props.asset, props.onAssetChange)
     // 写值跑完的标记：真机上「只剩表、没有字」时，先看这个属性在不在。

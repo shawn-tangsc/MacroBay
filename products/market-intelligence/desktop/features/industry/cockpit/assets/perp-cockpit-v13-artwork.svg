@@ -15,11 +15,11 @@
 <image href="{{ASSET:perp-zodiac-dog.jpg}}" x="21" y="19" width="18" height="18" clip-path="url(#avClip)" opacity=".95"/>
 <circle cx="30" cy="28" r="9" fill="none" stroke="#3d5a63" stroke-width="1"/>
 <circle cx="52" cy="24" r="2.8" fill="#35e0a1"/>
-<text x="62" y="29" font-family="system-ui,-apple-system,'PingFang SC'" font-size="11.5" fill="#e2eef2" letter-spacing="3" id="lblTitle"></text>
-<text id="obsLine" x="21" y="45" font-family="ui-monospace,Menlo,monospace" font-size="7" fill="#54747e" letter-spacing="1"></text>
+<text x="62" y="29" font-family="system-ui,-apple-system,'PingFang SC'" font-size="11.5" fill="#e2eef2" letter-spacing="3" id="lblTitle">戌狗 · 合约驾驶舱</text>
+<text id="obsLine" x="21" y="45" font-family="ui-monospace,Menlo,monospace" font-size="7" fill="#54747e" letter-spacing="1">OBS 2026-12-08 08:00 UTC · BTCUSDT 47,602 · 24h −2.2%</text>
 
 <!-- 左：钱在怎么动 -->
-<text x="53" y="57" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblFlow"></text>
+<text x="53" y="57" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblFlow">钱在怎么动</text>
 <g transform="translate(-4.9,77.4) scale(0.32)">
   <defs>
     <radialGradient id="f_bg" cx="50%" cy="44%" r="66%">
@@ -49,11 +49,11 @@
 
   <!-- 读数 -->
 </g>
-<text id="lv1" x="152" y="220" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="15" fill="#eef6f9"></text>
-<text id="lv2" x="152" y="232" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC'" font-size="7.5" fill="#7b9099"></text>
+<text id="lv1" x="152" y="220" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="15" fill="#eef6f9">+0.45%</text>
+<text id="lv2" x="152" y="232" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC'" font-size="7.5" fill="#7b9099">流入 · 爆仓 ×0.13</text>
 
 <!-- 中：哪里会炸 -->
-<text x="272" y="57" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblRisk"></text>
+<text x="272" y="57" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblRisk">哪里会炸</text>
 <g id="midDial" transform="translate(199.6,27.2) scale(0.40)">
   <defs>
     <radialGradient id="c_bg" cx="50%" cy="46%" r="62%">
@@ -139,15 +139,15 @@
 
 
 <rect x="348" y="234" width="88" height="32" rx="4" fill="#060c10" opacity=".95" stroke="#3a5560"/>
-<text id="mv1" x="392" y="248" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#35e0a1"></text>
-<text id="mv2" x="392" y="261" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#ff5a66"></text>
+<text id="mv1" x="392" y="248" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#35e0a1">−0.30%</text>
+<text id="mv2" x="392" y="261" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#ff5a66">+0.69%</text>
 
 
 
 <!-- 右：钱还剩多少 -->
-<text x="539" y="57" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblRemain"></text>
-<text id="rv1" x="635" y="220" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="15" fill="#eef6f9"></text>
-<text id="rv2" x="635" y="232" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC'" font-size="7.5" fill="#7b9099"></text>
+<text x="539" y="57" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblRemain">钱还剩多少</text>
+<text id="rv1" x="635" y="220" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="15" fill="#eef6f9">$5.28B</text>
+<text id="rv2" x="635" y="232" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC'" font-size="7.5" fill="#7b9099">近 7 日 4.80–6.61B</text>
 
 <g transform="translate(481.1,77.4) scale(0.32)">
   <defs>
@@ -184,15 +184,15 @@
 
 
 <!-- 右上：资金费率 -->
-<text x="762" y="57" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblFunding"></text>
+<text x="762" y="57" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblFunding">资金费率</text>
 <text id="fundVal" x="762" y="79" font-family="ui-monospace,Menlo,monospace" font-size="20" fill="#eef6f9">+0.0082%</text>
 
 
 
 
 <!-- 右下：多空比 -->
-<text x="762" y="112" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblRatio"></text>
-<text id="rleg" x="764" y="299" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8"></text>
+<text x="762" y="112" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblRatio">多空比</text>
+<text id="rleg" x="764" y="299" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8">2.41 大户账户 2.13 全账户 1.60 大户持仓</text>
 <g id="lsChart"></g>
 
 <!-- 底：价位轨 -->

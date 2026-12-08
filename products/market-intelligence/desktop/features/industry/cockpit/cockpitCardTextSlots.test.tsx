@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
+import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 import { CockpitCardSlot } from './CockpitCardSlot'
 
 /**
@@ -23,6 +24,17 @@ const TEXT_SLOTS = [
 
 /** 由代码生成、不在美术层里的两处：三条线（多空比轨迹）与价位尺（轨道 + 刻度 + 三面旗）。 */
 const DRAWN_SLOTS = ['lsChart', 'bandB'] as const
+
+describe('美术层自带文字（写值没跑也不许空白）', () => {
+  it('美术层的 15 个槽位都写着定稿值：写值那一步死掉，卡面仍是完整的一张', () => {
+    const svg = artworkRaw
+    for (const id of TEXT_SLOTS) {
+      const match = new RegExp(`<text[^>]*id="${id}"[^>]*>([\\s\\S]*?)</text>`).exec(svg)
+      expect(match, `${id} 不在美术层里`).not.toBeNull()
+      expect((match?.[1] ?? '').trim(), `${id} 在美术层里是空的`).not.toBe('')
+    }
+  })
+})
 
 describe('卡面文字槽位不许为空', () => {
   it('BTC：十五个文字槽位全部有值，曲线与价位尺都画出来了', async () => {

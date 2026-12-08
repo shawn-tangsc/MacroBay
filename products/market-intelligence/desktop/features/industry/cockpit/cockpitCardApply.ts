@@ -80,12 +80,15 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
     if (className !== undefined) element.setAttribute('class', className)
   }
 
-  text('lblTitle', render.labels.title)
-  text('lblFlow', render.labels.flow)
-  text('lblRisk', render.labels.risk)
-  text('lblRemain', render.labels.remaining)
-  text('lblFunding', render.labels.funding)
-  text('lblRatio', render.labels.ratios)
+  // 文案缺了就不写（美术层自带定稿文字）：一次 `undefined.title` 会把整张卡写成空白，
+  // 2026-12-08 真机就是这样连文字一起消失的——缺键只许少写一句，不许中断整段。
+  const labels = render.labels ?? {}
+  if (labels.title !== undefined) text('lblTitle', labels.title)
+  if (labels.flow !== undefined) text('lblFlow', labels.flow)
+  if (labels.risk !== undefined) text('lblRisk', labels.risk)
+  if (labels.remaining !== undefined) text('lblRemain', labels.remaining)
+  if (labels.funding !== undefined) text('lblFunding', labels.funding)
+  if (labels.ratios !== undefined) text('lblRatio', labels.ratios)
   text('obsLine', render.obs)
   text('fundVal', render.fund, `ck-mono ${render.fundNegative ? 'ck-fill-red' : 'ck-fill-green'}`)
   text('lv1', render.lv1, 'ck-mono ck-strong')
@@ -113,11 +116,11 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
   if (legend !== null) {
     legend.innerHTML = [
       `<tspan class="ck-fill-cyan">${render.ratios.topAccounts}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(render.labels.legendTopAccounts)} </tspan>`,
+      `<tspan class="ck-muted"> ${escapeText(labels.legendTopAccounts ?? '')} </tspan>`,
       `<tspan class="ck-strong">${render.ratios.allAccounts}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(render.labels.legendAllAccounts)} </tspan>`,
+      `<tspan class="ck-muted"> ${escapeText(labels.legendAllAccounts ?? '')} </tspan>`,
       `<tspan class="ck-strong">${render.ratios.topPositions}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(render.labels.legendTopPositions)}</tspan>`
+      `<tspan class="ck-muted"> ${escapeText(labels.legendTopPositions ?? '')}</tspan>`
     ].join('')
   }
 
