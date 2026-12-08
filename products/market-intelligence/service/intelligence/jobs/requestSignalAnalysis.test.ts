@@ -7,7 +7,7 @@ import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '../analysis/triggerStatusProjection'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
-import { signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
+import { moduleSignalEvidencePolicy, signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
 import { signalTriggerRetryPolicy } from '../store/marketAnalysisRepository'
 import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
@@ -133,14 +133,14 @@ function request(overrides: Partial<ModuleSignal> = {}, groupType: SignalAnalysi
   return { signals: [{ signal: signal(overrides), window }], groupType }
 }
 
-function entry(overrides: Readonly<{ inFlightFreeze?: boolean; fail?: boolean; enabled?: boolean }> = {}) {
+function entry(overrides: Readonly<{ inFlightFreeze?: boolean; fail?: boolean; enabled?: boolean; now?: string }> = {}) {
   const { groups, ledger, repository, runs } = fakeRepository()
   const { enqueued, jobRuntime } = fakeJobs(overrides)
   let sequence = 0
   const service = createSignalAnalysisRequest({
     repository: repository as never,
     jobRuntime: jobRuntime as never,
-    now: () => asOf,
+    now: () => overrides.now ?? asOf,
     idFactory: () => `${++sequence}`,
     isEnabled: async () => overrides.enabled ?? true
   })
@@ -210,6 +210,36 @@ it('一条故事连续失败只停它自己：同组退避，别的故事照常�
     groupType: 'sentiment' as const
   }
   await expect(other.service(otherRequest)).resolves.toMatchObject({ state: 'queued' })
+})
+
+it('观察窗只管额度：同一条新闻仍只分析一次、连挂三次仍退避（用户 2026-12-09 反向要求）', async () => {
+  // 放开的是**额度**，不是「值不值得分析」的判据。这两条谁被一起放开，两天测出来的数据就没有意义：
+  // 同一条新闻被反复分析、坏故事无限重试，都会把量刷高。
+  const insideWindow = '2026-12-08T15:00:00.000Z' // 观察窗（2026-12-08T14:55Z 起）里
+  const fixture = entry({ now: insideWindow })
+  const newsRequest = {
+    signals: [{ signal: signal({ moduleId: 'news-sentiment', ruleId: 'strong-story', severity: 'high', dedupeKey: 'story:2026-12-08:item-obs' }), window }],
+    groupType: 'sentiment' as const
+  }
+  // 第一条：照常入队（额度不再挡）。
+  await expect(fixture.service(newsRequest)).resolves.toMatchObject({ state: 'queued' })
+  // 第二条（同一条故事、同一份证据）：**仍然判重复**，不因为观察窗就放行第二次。
+  await expect(fixture.service(newsRequest)).resolves.toMatchObject({ state: 'duplicate' })
+
+  // 连挂三次的故事：观察窗里也一样退避。
+  const backoffFixture = entry({ now: insideWindow })
+  await expect(backoffFixture.service(newsRequest)).resolves.toMatchObject({ state: 'queued' })
+  const groupId = [...backoffFixture.groups.keys()][0]!
+  backoffFixture.ledger.splice(0)
+  for (const index of [0, 1, 2]) {
+    backoffFixture.runs.set(`failed-${index}`, {
+      id: `failed-${index}`,
+      triggerKey: 'signal.news-sentiment.strong-story', eventGroupId: groupId, status: 'failed',
+      queuedAt: new Date(Date.parse(insideWindow) + index * 60_000).toISOString()
+    })
+  }
+  await expect(backoffFixture.service(newsRequest)).resolves.toMatchObject({ state: 'duplicate' })
+  expect(backoffFixture.ledger.at(-1)).toMatchObject({ reasonCode: 'signal-repeated-failure-backoff' })
 })
 
 it('hands the freeze job a payload its entry boundary accepts, module and all', async () => {
@@ -806,14 +836,27 @@ it('records a named skip row when one batch is too large for one evidence row', 
     }),
     window
   }))
-  await expect(service({ signals, groupType: 'sentiment' })).rejects.toThrow('signal-evidence-shape-mismatch')
-  // 之前这里一行都没有；现在必须有一行，且原因说得出口。
-  const skipped = fixture.ledger.filter(row => row.decision === 'skipped')
-  expect(skipped).toHaveLength(1)
-  expect(skipped[0]).toMatchObject({ reasonCode: 'signal-batch-oversized' })
-  // 拒收行不能占用这批信号自己的去重键，否则真正的 queued 行再也写不进来。
-  expect(skipped[0]!.changeHash).toBe(`${signals[0]!.signal.dedupeKey}#batch-refused`)
-  expect(fixture.ledger.some(row => row.decision === 'queued')).toBe(false)
+  // 单批上限（证据成员上限）**随测量开关走**（2026-12-09 用户要求放开单批上限）：
+  // `measure` 档读到的是无上限哨兵，30 条照常入队；`enforce` 档仍是 24，超了就「先落具名 skip 再抛」。
+  // 两档都要能判，所以这里按当前模式分支，而不是假装上限永远是 24。
+  if (moduleSignalEvidencePolicy.maximumMemberKeys < signals.length) {
+    await expect(service({ signals, groupType: 'sentiment' })).rejects.toThrow('signal-evidence-shape-mismatch')
+  } else {
+    await expect(service({ signals, groupType: 'sentiment' })).resolves.toMatchObject({ state: 'queued' })
+  }
+  if (moduleSignalEvidencePolicy.maximumMemberKeys < signals.length) {
+    // 之前这里一行都没有；现在必须有一行，且原因说得出口。
+    const skipped = fixture.ledger.filter(row => row.decision === 'skipped')
+    expect(skipped).toHaveLength(1)
+    expect(skipped[0]).toMatchObject({ reasonCode: 'signal-batch-oversized' })
+    // 拒收行不能占用这批信号自己的去重键，否则真正的 queued 行再也写不进来。
+    expect(skipped[0]!.changeHash).toBe(`${signals[0]!.signal.dedupeKey}#batch-refused`)
+    expect(fixture.ledger.some(row => row.decision === 'queued')).toBe(false)
+  } else {
+    // 测量期不限单批：不该有「批量过大」的跳行，也不该静默——就是正常排队。
+    expect(fixture.ledger.filter(row => row.reasonCode === 'signal-batch-oversized')).toHaveLength(0)
+    expect(fixture.ledger.some(row => row.decision === 'queued')).toBe(true)
+  }
 })
 
 /**
