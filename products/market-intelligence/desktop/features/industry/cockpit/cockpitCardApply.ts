@@ -76,6 +76,8 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
   const text = (id: string, value: string, className?: string): void => {
     const element = root.querySelector<SVGTextElement>(`#${id}`)
     if (element === null) return
+    // 空串不写：宁可留着美术层自带的定稿文字，也不许把标签擦空。
+    if (value.trim() === '') return
     element.textContent = value
     if (className !== undefined) element.setAttribute('class', className)
   }

@@ -182,7 +182,8 @@ function ratioSeriesOf(ratio: CockpitCardInputs['ratio']): CockpitCardView['rati
  */
 export function cockpitRenderFromView(
   view: CockpitCardView,
-  text: Readonly<{ notConnected: string; range7d: string; flowSubNotConnected: string }>,
+  text: Readonly<{ notConnected: string; range7d: string; flowSubNotConnected: string }>
+    & Partial<import('./cockpitText').CockpitCardText>,
   formatTime?: (instant: string, precision?: 'minute' | 'second') => string
 ): import('./cockpitCardApply').CockpitCardRender {
   const obsParts: string[] = []
@@ -194,10 +195,19 @@ export function cockpitRenderFromView(
   const funding = view.funding.ratePercent8h
   const notConnected = text.notConnected
   return {
+    // 标签**必须来自文案表**：这里曾写成空串，写值那一步照写，把美术层自带的定稿文字擦成了空白
+    // （2026-12-08 真机第三次「文字全丢」）。缺键就不传，交给美术层自己的默认值。
     labels: {
-      title: '', flow: '', risk: '', remaining: '', funding: '', ratios: '',
-      legendTopAccounts: '', legendAllAccounts: '', legendTopPositions: ''
-    },
+      ...(text.title === undefined ? {} : { title: text.title }),
+      ...(text.dialFlow === undefined ? {} : { flow: text.dialFlow }),
+      ...(text.dialRisk === undefined ? {} : { risk: text.dialRisk }),
+      ...(text.dialRemaining === undefined ? {} : { remaining: text.dialRemaining }),
+      ...(text.funding === undefined ? {} : { funding: text.funding }),
+      ...(text.ratios === undefined ? {} : { ratios: text.ratios }),
+      ...(text.ratioTopAccounts === undefined ? {} : { legendTopAccounts: text.ratioTopAccounts }),
+      ...(text.ratioAllAccounts === undefined ? {} : { legendAllAccounts: text.ratioAllAccounts }),
+      ...(text.ratioTopPositions === undefined ? {} : { legendTopPositions: text.ratioTopPositions })
+    } as never,
     obs: obsParts.length === 0 ? notConnected : obsParts.join(' · '),
     fund: funding === null ? notConnected : `${funding < 0 ? '−' : '+'}${Math.abs(funding).toFixed(4)}%`,
     fundNegative: funding !== null && funding < 0,

@@ -27,6 +27,7 @@
   "products/market-intelligence/contracts/dailyBriefing.ts": 647,
   "products/market-intelligence/contracts/intelligenceQueryContracts.ts": 443,
   "products/market-intelligence/contracts/marketAnalysisContracts.ts": 687,
+  "products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.tsx": 533,
   "products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490,
   "products/market-intelligence/desktop/pages/intelligence/dailyBriefingIssues.ts": 480,
   "products/market-intelligence/desktop/shared/ipc/marketAnalysisTimelineClient.ts": 244,

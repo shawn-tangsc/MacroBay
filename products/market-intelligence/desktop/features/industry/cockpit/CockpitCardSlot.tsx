@@ -57,11 +57,7 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
       ...(props.ratio?.state.state === 'available' ? { ratio: props.ratio.state.result } : {}),
       ...(props.liquidation?.state.state === 'available' ? { liquidation: props.liquidation.state.result } : {})
     })
-    return cockpitRenderFromView(view, {
-      notConnected: props.text.notConnected,
-      range7d: props.text.range7d ?? '近 7 日 {range}',
-      flowSubNotConnected: props.text.flowSubNotConnected
-    }, formatTime)
+    return cockpitRenderFromView(view, props.text, formatTime)
   }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, formatTime])
   return (
     <div className="mi-cockpit-card-slot">

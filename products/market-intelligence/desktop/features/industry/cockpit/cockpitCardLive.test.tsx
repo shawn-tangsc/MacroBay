@@ -156,3 +156,43 @@ describe('卡面接实时：喂两版数据，卡面跟着变', () => {
     await act(async () => { root.unmount() })
   })
 })
+
+describe('实时路径上静态标签不许空白（第三次「文字全丢」的守卫）', () => {
+  it('宿主给数据、不塞 labels：15 个文字槽位全部有值（含标签与图例）', async () => {
+    const { host, root } = await mount(V1)
+    const slots = [
+      'lblTitle', 'lblFlow', 'lblRisk', 'lblRemain', 'lblFunding', 'lblRatio',
+      'obsLine', 'fundVal', 'lv1', 'lv2', 'rv1', 'rv2', 'mv1', 'mv2', 'rleg'
+    ] as const
+    for (const id of slots) {
+      const value = (host.querySelector(`#${id}`)?.textContent ?? '').trim()
+      expect(value, `${id} 在实时路径上是空的`).not.toBe('')
+    }
+    // 标签必须是文案表里的句子，不是空串占位。
+    expect(host.querySelector('#lblTitle')?.textContent).toBe(CARD.title)
+    expect(host.querySelector('#lblFlow')?.textContent).toBe(CARD.dialFlow)
+    await act(async () => { root.unmount() })
+  })
+})
+
+describe('标签确实由写值那一步写进去（不是靠美术层默认值蒙混）', () => {
+  it('换一份文案 → 标签跟着换；写值不写标签时这条红', async () => {
+    const custom = { ...CARD, title: '标签哨兵·标题', dialFlow: '标签哨兵·左', ratioTopPositions: '哨兵持仓' }
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(CockpitCardSlot, {
+        text: custom as never, asset: 'btc' as const, onAssetChange: () => undefined,
+        now: () => new Date('2026-12-08T08:00:00.000Z'),
+        positioning: positioning(V1.btc), funding: fundingState(V1.funding), ratio: ratioState(2.4),
+        ...(V1.liquidation === undefined ? {} : { liquidation: V1.liquidation })
+      }))
+    })
+    // 美术层自带的默认值是定稿文案，只有`写值`跑过才会变成哨兵串。
+    expect(host.querySelector('#lblTitle')?.textContent).toBe('标签哨兵·标题')
+    expect(host.querySelector('#lblFlow')?.textContent).toBe('标签哨兵·左')
+    expect(host.querySelector('#rleg')?.textContent ?? '').toContain('哨兵持仓')
+    await act(async () => { root.unmount() })
+  })
+})

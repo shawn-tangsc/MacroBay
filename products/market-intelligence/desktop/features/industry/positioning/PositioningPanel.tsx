@@ -72,6 +72,16 @@ export type PositioningPanelProps = Readonly<{
   ratioEnabled?: boolean
   /** 足迹图那一行画不画（同一套四态与零请求口径）。不传 = 不画。 */
   footprintEnabled?: boolean
+  /**
+   * 宿主已读好的三份结果（2026-12-08）：卡面、抽屉与页面上这三行**共用同一份**，
+   * 免得同一批数据被读三次。不传就退回本文件自己调 hook——老调用点与既有用例行为不变。
+   */
+  ratioState?: ReturnType<typeof useDashboardRatio>
+  /** 资产选择同样可以由宿主给：宿主读的那一份和图上显示的那一份必须是同一个资产。 */
+  ratioAsset?: FootprintAsset
+  onRatioAssetChange?: (asset: FootprintAsset) => void
+  footprintState?: ReturnType<typeof useDashboardFootprint>
+  liquidationState?: ReturnType<typeof useDashboardLiquidationOverlay>
 }>
 
 // A strip above the plot belongs to the liquidation marks: a label drawn over the curves hid the
@@ -91,9 +101,12 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
 /** 重试冷却：同一行、同一次失败之后 60 秒内不许再点——额度是三条端点共用的 10 次/60 秒。 */
 export const RETRY_COOLDOWN_MS = 60_000
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled }: PositioningPanelProps): React.ReactElement {
-  const [ratioAsset, setRatioAsset] = useState<FootprintAsset>('btc')
-  const ratio = useDashboardRatio({ enabled: ratioEnabled === true, asset: ratioAsset })
+export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset: hostRatioAsset, onRatioAssetChange }: PositioningPanelProps): React.ReactElement {
+  const [ownRatioAsset, setOwnRatioAsset] = useState<FootprintAsset>('btc')
+  const ratioAsset = hostRatioAsset ?? ownRatioAsset
+  const setRatioAsset = onRatioAssetChange ?? setOwnRatioAsset
+  const ownRatio = useDashboardRatio({ enabled: ratioEnabled === true, asset: ratioAsset })
+  const ratio = ratioState ?? ownRatio
   /**
    * 足迹图看哪一个资产、要不要叠清算层，是读者当场点的两件事，所以状态住在这里：
    * 读失败时这两颗也得点得动（图那一块只在 `available` 时才画得出来）。
@@ -116,8 +129,10 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     const timer = setInterval(() => { setNowMs(Date.now()) }, 1_000)
     return () => { clearInterval(timer) }
   }, [ratioRetryAt, footprintRetryAt])
-  const footprint = useDashboardFootprint({ enabled: footprintEnabled === true, asset: footprintAsset })
-  const liquidation = useDashboardLiquidationOverlay({ enabled: footprintEnabled === true && liquidationOn, asset: footprintAsset })
+  const ownFootprint = useDashboardFootprint({ enabled: footprintEnabled === true, asset: footprintAsset })
+  const ownLiquidation = useDashboardLiquidationOverlay({ enabled: footprintEnabled === true && liquidationOn, asset: footprintAsset })
+  const footprint = footprintState ?? ownFootprint
+  const liquidation = liquidationState ?? ownLiquidation
   /** 被限流：文案换一句，并自动进冷却（把额度让给每小时采集），不许读者一直点。 */
   const RATE_LIMITED = 'futures-crowding-rate-limited'
   const ratioLimited = ratio.state.state === 'unavailable' && ratio.state.failureCode === RATE_LIMITED
