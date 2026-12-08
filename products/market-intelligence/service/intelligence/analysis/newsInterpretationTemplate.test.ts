@@ -33,11 +33,25 @@ describe('五段标准文案', () => {
     expect(newsInterpretationSectionOrder).toEqual(['when', 'what', 'market', 'judgement', 'source'])
   })
 
-  it('says the news never stated when the event happened, instead of leaving the line out', () => {
+  it('says nothing about a missing event time — no 「未写明」 line at all', () => {
+    // 用户 2026-12-08：「没说明时间，就不要具体说了」。没时间就只剩固定文案 + 来源，绝不印「未写明」。
     const text = renderNewsInterpretationText(base, 'zh-CN')
     const lines = text.split('\n')
     expect(lines[0]).toBe('刚刚收到消息')
-    expect(lines[1]).toBe(`${newsInterpretationTemplateText.eventTimeMissing['zh-CN']} · 币安广场`)
+    expect(lines[1]).toBe('币安广场')
+    for (const forbidden of ['未写明', '未提供', '不详', '未知时间']) expect(text).not.toContain(forbidden)
+  })
+
+  it('never prints an internal source id, even when one is passed', () => {
+    // 截图里那行 `· binance-square-news` 是内部 slug：读者看不懂，也不许上屏。
+    const text = renderNewsInterpretationText({ ...base, sourceLabel: 'binance-square-news', eventTimeText: '本周四' }, 'zh-CN')
+    expect(text).not.toContain('binance-square-news')
+    expect(text.split('\n')[1]).toBe('本周四')
+    // 没有展示名、只有 id：整段来源不显示，也不回落成 id。
+    const onlyId = renderNewsInterpretationText({ ...base, sourceLabel: 'binance-square-news' }, 'zh-CN')
+    // 只有 id ＝没有可显示的名字：段 1 就只剩固定文案一行，不留空行、不回落 id。
+    expect(onlyId.split('\n')[0]).toBe(newsInterpretationReceivedLine['zh-CN'])
+    expect(onlyId).not.toContain('binance-square-news')
   })
 
   it('never prints the publication time in the first section', () => {
@@ -49,7 +63,7 @@ describe('五段标准文案', () => {
       whenText: '12-07 16:20'
     }, 'zh-CN')
     expect(text).not.toContain('12-07 16:20')
-    expect(text.split('\n')[1]).toBe(`${newsInterpretationTemplateText.eventTimeMissing['zh-CN']} · 币安广场`)
+    expect(text.split('\n')[1]).toBe('币安广场')
   })
 
   it('uses the English fixed lines for an English reader, never the Chinese ones', () => {
@@ -57,8 +71,8 @@ describe('五段标准文案', () => {
     expect(withTime.split('\n')[0]).toBe(newsInterpretationReceivedLine['en-US'])
     expect(withTime).not.toContain('刚刚收到消息')
     const without = renderNewsInterpretationText(base, 'en-US')
-    expect(without).toContain(newsInterpretationTemplateText.eventTimeMissing['en-US'])
-    expect(without).not.toContain('新闻未写明事件发生时间')
+    expect(without).not.toContain('未写明')
+    expect(without).not.toContain('does not state')
   })
 
   it('drops the source section entirely when the link is missing or not http(s)', () => {

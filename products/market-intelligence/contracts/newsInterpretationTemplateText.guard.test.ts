@@ -53,10 +53,7 @@ describe('舆情解读文案：字面量只许一处', () => {
   it('keeps the fixed first lines as a single definition', () => {
     expect(newsInterpretationTemplateText.receivedLine['zh-CN']).toBe('刚刚收到消息')
     const contractsCopy = 'market-intelligence/contracts/newsInterpretationTemplateText.ts'
-    for (const sentence of [
-      '刚刚收到消息', 'Just received',
-      '新闻未写明事件发生时间', 'The news does not state when the event happened'
-    ]) {
+    for (const sentence of ['刚刚收到消息', 'Just received']) {
       expect(countOccurrences(sentence), sentence).toEqual([contractsCopy])
     }
   })

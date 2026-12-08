@@ -93,6 +93,21 @@ export function newsEventTimeText(
   return text.length === 0 ? undefined : text
 }
 
+/** 内部来源 id 的形状：全小写、短横线分段、没有空格与中文。 */
+const INTERNAL_SOURCE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)+$/u
+
+/**
+ * 来源显示名：**绝不把内部 id 印给读者**（用户 2026-12-08 截图里出现了 `binance-square-news`）。
+ *
+ * 调用方应当传展示名；万一传了 id，这里按形状识别后**直接不显示来源**——宁可少一行，
+ * 也不让读者看见内部 slug。真正的短名表（如「币安广场」）还没有，等它落地只需在这里查表。
+ */
+export function newsSourceDisplayName(label: string | undefined): string | undefined {
+  const value = label?.trim()
+  if (value === undefined || value.length === 0) return undefined
+  return INTERNAL_SOURCE_ID.test(value) ? undefined : value
+}
+
 /**
  * 按固定五段渲染成纯文本（卡片与推送共用）。
  *
@@ -104,12 +119,12 @@ export function renderNewsInterpretationText(
   language: 'zh-CN' | 'en-US'
 ): string {
   const titles = newsInterpretationSectionTitles[language]
-  // 段 1 第二行：事件发生时间。正文没写就印固定句（进 contracts，一处字面量）。
-  // 传来的 `when` / `whenText` 是发布时间——**不印**，印了就成编事实。
+  // 段 1 第二行：事件发生时间 + 来源。**正文没写时间就整段不说**（用户 2026-12-08：
+  // 「没说明时间，就不要具体说了」）——不再印「未写明」这类话。
+  // 传来的 `when` / `whenText` 是发布时间，**一律不印**（印了就是把发布说成事件发生）。
   const eventTime = input.eventTimeText?.trim()
-  const whenLine = [eventTime === undefined || eventTime.length === 0
-    ? newsInterpretationTemplateText.eventTimeMissing[language]
-    : eventTime, input.sourceLabel?.trim()].filter(Boolean).join(' · ')
+  const sourceName = newsSourceDisplayName(input.sourceLabel)
+  const whenLine = [eventTime, sourceName].filter(Boolean).join(' · ')
   const bodies: Partial<Record<NewsInterpretationSectionKey, string>> = {
     when: whenLine,
     what: input.what.trim(),
@@ -122,8 +137,10 @@ export function renderNewsInterpretationText(
   for (const key of newsInterpretationSectionOrder) {
     if (key === 'source') continue
     const body = bodies[key] ?? ''
-    if (body.length === 0) continue
-    sections.push(key === 'when' ? `${firstLine}\n${body}` : `${titles[key]}\n${body}`)
+    // 段 1 永远在（固定文案「刚刚收到消息」），其余段没内容就整段不出现。
+    if (body.length === 0 && key !== 'when') continue
+    // 段 1 没有第二行（没时间也没来源）时只印固定文案，不留空行。
+    sections.push(key === 'when' ? (body.length === 0 ? firstLine : `${firstLine}\n${body}`) : `${titles[key]}\n${body}`)
   }
   // 段 5：链接合法性判据就一个实现（`appendSourceUrl`）。它没贴出 URL 就说明这不合法，
   // 那一段整段不出现——不留标题、不留空括号、不留占位。
