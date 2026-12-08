@@ -14,16 +14,27 @@ import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio
  * 开关口径沿用页面原来那句：`positioningFigureRowVisible(decide('positioning','多空比'))`；
  * 清算层默认关（`enabled: false`），读者点开才读。
  */
+export type CockpitLiquidationSource = ReturnType<typeof useDashboardLiquidationOverlay> & Readonly<{
+  /** 清算层默认关：读者不点，一次请求都不发。 */
+  enabled: boolean
+  setEnabled: (on: boolean) => void
+}>
+
 export function useCockpitCardSources(enabled: boolean): Readonly<{
   asset: 'btc' | 'eth'
   setAsset: (asset: 'btc' | 'eth') => void
   ratio: ReturnType<typeof useDashboardRatio>
   footprint: ReturnType<typeof useDashboardFootprint>
-  liquidation: ReturnType<typeof useDashboardLiquidationOverlay>
+  liquidation: CockpitLiquidationSource
 }> {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
+  // 清算层默认关；开关只有这一份，卡面与抽屉共用（两处各存一份就会各说各的）。
+  const [liquidationOn, setLiquidationOn] = useState(false)
   const ratio = useDashboardRatio({ enabled, asset })
   const footprint = useDashboardFootprint({ enabled, asset })
-  const liquidation = useDashboardLiquidationOverlay({ enabled: false, asset })
-  return { asset, setAsset, ratio, footprint, liquidation }
+  const liquidation = useDashboardLiquidationOverlay({ enabled: liquidationOn, asset })
+  return {
+    asset, setAsset, ratio, footprint,
+    liquidation: { ...liquidation, enabled: liquidationOn, setEnabled: setLiquidationOn }
+  }
 }

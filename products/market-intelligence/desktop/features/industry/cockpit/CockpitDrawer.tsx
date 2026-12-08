@@ -8,7 +8,7 @@ import type { OpenInterestWindow } from '../../../../contracts/openInterestHisto
 import type { CockpitDrawerText } from './cockpitText'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
-import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import type { CockpitLiquidationSource } from './cockpitCardSources'
 import type { PositioningPanelText } from '../positioning/positioningText'
 
 import './cockpitDrawer.css'
@@ -42,7 +42,7 @@ export type CockpitDrawerProps = Readonly<{
   positioningText?: PositioningPanelText
   ratio?: ReturnType<typeof useDashboardRatio>
   footprint?: ReturnType<typeof useDashboardFootprint>
-  liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
+  liquidation?: CockpitLiquidationSource
   ratioAsset?: 'btc' | 'eth'
   onRatioAssetChange?: (asset: 'btc' | 'eth') => void
   onClose: () => void

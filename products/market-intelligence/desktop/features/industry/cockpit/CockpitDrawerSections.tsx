@@ -2,8 +2,13 @@ import type { CockpitDrawerText } from './cockpitText'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
+import { Switch } from 'antd'
+
 import { CockpitDualAxisChart } from './CockpitDualAxisChart'
 import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
+import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'
+import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
+import type { CockpitLiquidationSource } from './cockpitCardSources'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
@@ -28,7 +33,8 @@ export type CockpitDrawerSectionsProps = Readonly<{
   positioningText?: PositioningPanelText
   ratio?: ReturnType<typeof useDashboardRatio>
   footprint?: ReturnType<typeof useDashboardFootprint>
-  liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
+  /** 清算层连同它的开关：开关只有一份，抽屉与卡面共用（`cockpitCardSources`）。 */
+  liquidation?: CockpitLiquidationSource
   ratioAsset?: 'btc' | 'eth'
   onRatioAssetChange?: (asset: 'btc' | 'eth') => void
 }>
@@ -43,6 +49,14 @@ const ANCHORS = [
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
   const { text } = props
+  // 收窄一次、给下面两处用：`props.footprint?.state.result` 在 JSX 里 TS 追不到判别式。
+  const footprintReading = props.footprint?.state.state === 'available' ? props.footprint.state.result : undefined
+  const footprintAvailable = footprintReading !== undefined && props.positioningText !== undefined
+  const liquidationOn = props.liquidation?.enabled === true
+  // 清算层只在真的读到档位时才叠；开关关着、或这一层读不到，就按原价轴画（不是画一条空带）。
+  const bands = liquidationOn && props.liquidation?.state.state === 'available'
+    ? footprintLiquidationBands(props.liquidation.state.result, props.asset)
+    : []
   return (
     <div className="mi-cockpit-drawer">
       {/* 锚点导航：跳转用真实链接，键盘与读屏都能用；滚动高亮在第 4 阶段接上。 */}
@@ -68,7 +82,27 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
               asset={props.ratioAsset} onAssetChange={props.onRatioAssetChange} />
           : <p className="mi-cockpit-drawer__gap">{text.notConnected}</p>}
       </Section>
-      <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow} />
+      <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow}>
+        {/* 成交密集带：复用页面上那张图与宿主已读好的那一份结果，抽屉里一次请求都不发。
+            数据没读到就写「未接」——不画空轴、不补 0，空轴会被读成「这一带没有成交」。 */}
+        {footprintAvailable
+          ? <>
+              <div className="mi-cockpit-drawer__footprint-row">
+                <span className="mi-cockpit-drawer__footprint-toggle">
+                  <Switch size="small" checked={liquidationOn} aria-label={props.positioningText!.liquidationToggle}
+                    onChange={(next) => { props.liquidation?.setEnabled(next) }} />
+                  <span>{props.positioningText!.liquidationToggle}</span>
+                </span>
+              </div>
+              <PositioningFootprintChart result={footprintReading!} asset={props.asset}
+                text={props.positioningText!} liquidationBands={bands} />
+            </>
+          : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="footprint">{text.notConnected}</p>}
+        {/* 清算层自己没读到：给具名的一句，不画一层空的带，也不消失得不留话。 */}
+        {footprintAvailable && liquidationOn && props.liquidation?.state.state !== 'available'
+          ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation">{text.notConnected}</p>
+          : null}
+      </Section>
       <Section id="liquidation" title={text.anchorLiquidation} how={text.sectionLiquidationHow} />
 
       <section className="mi-cockpit-drawer__source" aria-label={text.sourceTitle}>
