@@ -102,6 +102,11 @@
 }
 .mi-news-sentiment__updated { margin: 0; padding: 6px 12px 9px; font-size: 9.5px; color: var(--muted, #93a196); }
 
+/* 行尾这句与前面的事实段是同一个 `<small>` 里两个相邻 inline 元素，中间没有空隙：
+   「已排上队／正在分析／没有触发记录」这三句没有「未触发：」那样的前缀，会直接贴到强度档位词后面
+   （界面设计 2026-12-09 复核：短来源的行在 340 宽会读成「…高没有触发记录」）。用左分隔撑开。 */
+[data-news-sentiment-auto-analysis] { margin-left: 6px; }
+
 /* 窄档只让位元信息：隐藏规则收窄到 `driver-meta-facts` 这一层，不再吃整条 `small`。
    原因：卡片 340–360 宽时（Agent 右栏 clamp(340px, 26cqw, 440px) 正好落进来），
    「未触发：原因」是这条新闻为什么没分析的唯一出口，被一起隐藏就等于没有解释。 */

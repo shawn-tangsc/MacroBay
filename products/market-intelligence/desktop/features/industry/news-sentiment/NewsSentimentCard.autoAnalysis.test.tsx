@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -122,5 +125,14 @@ describe('news card auto analysis line', () => {
       { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-some-new-code' } }
     ]))
     expect(container.querySelector('[data-news-sentiment-auto-analysis]')?.textContent).toContain('原因没记录')
+  })
+})
+describe('行尾那句与事实段之间的分隔（界面设计 2026-12-09 复核的必改项）', () => {
+  it('样式表给这句话留了左分隔——这是棘轮，视觉上仍要真机看', () => {
+    // 棘轮：只防这条规则被悄悄删掉，不证明像素上真的分开了（真机看「短来源那几行行尾是否贴着『高』」）。
+    const css = readFileSync(join(
+      process.cwd(), 'products/market-intelligence/desktop/features/industry/news-sentiment/newsSentiment.css'
+    ), 'utf8')
+    expect(css).toMatch(/\[data-news-sentiment-auto-analysis\]\s*\{[^}]*margin-left:\s*6px/)
   })
 })
