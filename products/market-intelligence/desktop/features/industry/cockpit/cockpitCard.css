@@ -1,0 +1,59 @@
+/*
+ * 合约驾驶舱卡面（2026-12-08）。
+ *
+ * 卡体是一张 1005×350 的 SVG（宽随容器、高固定 350），这里只管外壳与那个 HTML 分段控件：
+ * - 分段控件压在原型右上角（884–976, 14–30）的位置上，用平台 `Segmented`，不手绘假按钮；
+ * - 卡体不加内距、不加圆角：圆角与描边都在 SVG 里，避免「框套框」。
+ */
+.mi-cockpit-card-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  min-width: 0;
+}
+
+.mi-cockpit-card {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  line-height: 0;
+}
+
+.mi-cockpit-card svg {
+  display: block;
+}
+
+.mi-cockpit-card__tabs {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+}
+
+/*
+ * 动态图元的颜色：这些色值来自原型美术层（`.ck-*`），必须与切图里的青/红/绿/琥珀同值，
+ * 否则价位尺与折线会和表盘不是一套色。它们只服务这张卡，作用域收在 `.mi-cockpit-card` 下。
+ */
+.mi-cockpit-card .ck-cyan { stroke: #8BEDF1; fill: none; }
+.mi-cockpit-card .ck-red { stroke: #ff6b76; fill: none; }
+.mi-cockpit-card .ck-green { stroke: #35e0a1; fill: none; }
+.mi-cockpit-card .ck-amber { stroke: #e0a34a; fill: none; }
+.mi-cockpit-card .ck-grid { stroke: #1b333d; fill: none; }
+.mi-cockpit-card .ck-track { stroke: #22404a; }
+.mi-cockpit-card .ck-rail-cyan { stroke: #8BEDF1; }
+.mi-cockpit-card .ck-mono { font-family: ui-monospace, Menlo, monospace; }
+.mi-cockpit-card .ck-strong { fill: #eef6f9; }
+.mi-cockpit-card .ck-muted { fill: #5f7d86; }
+/* 折线两条灰线：定稿用的是 #8fa8b3 描边（不是填充），线宽与透明度由元素给。 */
+.mi-cockpit-card .ck-line-2 { stroke: #8fa8b3; fill: none; }
+.mi-cockpit-card .ck-fill-cyan { fill: #8BEDF1; }
+.mi-cockpit-card .ck-fill-red { fill: #ff6b76; }
+.mi-cockpit-card .ck-fill-green { fill: #35e0a1; }
+.mi-cockpit-card .ck-fill-amber { fill: #e0a34a; }
+.mi-cockpit-card .ck-fill-track { fill: #0e181e; }
+.mi-cockpit-card .ck-fill-knob { fill: #0a1116; }
+.mi-cockpit-card .ck-knob { stroke: #5b7f88; }
+.mi-cockpit-card .ck-tab-on { stroke: #8BEDF1; fill: #123039; }
+.mi-cockpit-card .ck-tab-off { stroke: #2c4650; fill: #0a1418; }
+.mi-cockpit-card .ck-tab-text-on { fill: #d8f6f9; }
+.mi-cockpit-card .ck-tab-text-off { fill: #6d8d96; }

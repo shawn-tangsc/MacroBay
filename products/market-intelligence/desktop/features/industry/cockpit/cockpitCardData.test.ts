@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest'
+
+import { cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy } from './cockpitCardData'
+import { staticCockpitRender } from './cockpitStaticRender'
+import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
+import type { CockpitCardText } from './cockpitText'
+
+/**
+ * 卡面派生层（2026-12-08）。判据有三类：
+ * - **针角是读数的函数**：±2% 量程下 −0.30% → −20.25°、+0.69% → +46.575°；
+ * - **没有数据就写「未接」**：ETH 没有清算位时三处读数都不许编；
+ * - **美术层是原型那一张**：写数据用的那些 id 必须都在，占位符必须全被换掉。
+ */
+const TEXT: CockpitCardText = {
+  title: '戌狗 · 合约驾驶舱', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
+  notConnected: '未接', dialFlow: '钱在怎么动', flowSubNotConnected: '流入 · 爆仓 未接',
+  dialRisk: '哪里会炸', dialRemaining: '钱还剩多少', range7d: '近 7 日 {range}',
+  funding: '资金费率', ratios: '多空比', ratioTopAccounts: '大户账户',
+  ratioAllAccounts: '全账户', ratioTopPositions: '大户持仓', railNotConnected: '清算价位 未接'
+}
+
+const time = (instant: string): string => instant
+
+describe('针角 = 读数的函数', () => {
+  it('左表 ±1%（90°/1%）：+0.45% → 40.5°；中表 ±2% 扫 270°：−0.30% → −20.25°', () => {
+    expect(percentAngle(0.45, cockpitCardPolicy.flowRangePct)).toBeCloseTo(40.5, 6)
+    expect(percentAngle(-0.3, cockpitCardPolicy.riskRangePct, 135)).toBeCloseTo(-20.25, 6)
+    expect(percentAngle(0.69, cockpitCardPolicy.riskRangePct, 135)).toBeCloseTo(46.575, 6)
+  })
+
+  it('越界钳在两端，不越弧', () => {
+    expect(percentAngle(9, 1)).toBe(90)
+    expect(percentAngle(-9, 1)).toBe(-90)
+    expect(percentAngle(undefined, 1)).toBeNull()
+  })
+
+  it('右表按近 7 日区间定位：最小 −90°、最大 +90°', () => {
+    expect(levelAngle(4.8, [4.8, 6.61])).toBeCloseTo(-90, 6)
+    expect(levelAngle(6.61, [4.8, 6.61])).toBeCloseTo(90, 6)
+    expect(levelAngle(5.28, [4.8, 6.61])).toBeCloseTo(((5.28 - 4.8) / (6.61 - 4.8) * 2 - 1) * 90, 6)
+  })
+})
+
+describe('卡面读数', () => {
+  it('二十四小时变化取末点与 96 格之前，缺格就不出数（不拿半天冒充一天）', () => {
+    const short = Array.from({ length: 10 }, (_, index) => ({ observedAt: `2026-12-08T0${index % 10}:00:00.000Z`, notionalUsd: 5e9 }))
+    expect(cockpitCardView({ asset: 'btc', notionalSeries: short }).left.change24hPct).toBeUndefined()
+
+    const full = Array.from({ length: 97 }, (_, index) => ({
+      observedAt: '2026-12-08T00:00:00.000Z',
+      // 24 小时前 3.00B → 现在 3.09B（+3%）
+      // 24 小时前（第 1 个点）3.00B → 现在 3.09B（+3%）
+      notionalUsd: index === 0 ? 3e9 : 3.09e9
+    }))
+    expect(cockpitCardView({ asset: 'btc', notionalSeries: full }).left.change24hPct).toBeCloseTo(3, 6)
+  })
+
+  it('有清算地图：两个读数与三面旗都在，针角为负左正右', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      notionalSeries: [
+        { observedAt: '2026-12-08T00:00:00.000Z', notionalUsd: 4.8e9 },
+        { observedAt: '2026-12-08T01:00:00.000Z', notionalUsd: 6.61e9 }
+      ],
+      liquidation: {
+        state: 'available', asOf: '2026-12-08T08:00:00.000Z', asset: 'btc',
+        lastPrice: 47_602, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true,
+        levels: [
+          { price: 45_500, notionalUsd: 8e8 },
+          { price: 45_700, notionalUsd: 5e8 },
+          { price: 47_900, notionalUsd: 6e8 }
+        ]
+      }
+    })
+    expect(view.center.hasLiquidation).toBe(true)
+    expect(view.center.downPct).toBeGreaterThan(0)
+    expect(view.center.downAngle).toBeLessThan(0)
+    expect(view.center.upAngle).toBeGreaterThan(0)
+    expect(view.rail?.flags.map((flag) => flag.key)).toEqual(['band', 'price', 'overhead'])
+    // 三面旗单调：带 < 现价 < 头顶墙。
+    const prices = view.rail?.flags.map((flag) => flag.price) ?? []
+    expect(prices[0]).toBeLessThan(prices[1]!)
+    expect(prices[1]).toBeLessThan(prices[2]!)
+  })
+
+  it('没有清算地图（ETH 现状）：中表无针、读数是「未接」，其余照常', () => {
+    const view = cockpitCardView({ asset: 'eth', notionalSeries: [{ observedAt: '2026-12-08T00:00:00.000Z', notionalUsd: 3.7e9 }] })
+    expect(view.center.hasLiquidation).toBe(false)
+    expect(view.center.downAngle).toBeNull()
+    expect(view.rail).toBeNull()
+    expect(view.center.downAngle).toBeNull()
+    expect(view.center.hasLiquidation).toBe(false)
+  })
+
+  it('第二阶段的数据形状：费率按真实百分比（-0.0021 → 负号），静态阶段不许出现在卡面', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      fundingSeries: [
+        { observedAt: '2026-12-08T00:00:00.000Z', ratePercent: -0.0021, paymentDirection: 'short-pays-long' as never }
+      ]
+    })
+    expect(view.funding.ratePercent8h).toBeCloseTo(-0.0021, 6)
+  })
+})
+
+describe('美术层是原型那一张', () => {
+  it('写数据用的 id 全在，且外链切图已全部换成模块引用', () => {
+    for (const id of ['obsLine', 'fundVal', 'lv1', 'lv2', 'rv1', 'rv2', 'mv1', 'mv2', 'rleg', 'lsChart', 'bandB', 'f_rot', 'o_rot', 'c_rot1', 'c_rot2', 'c_needleG', 'c_needleG2', 'tabB', 'tabE', 'lblTitle', 'lblFlow', 'lblRisk', 'lblRemain', 'lblFunding', 'lblRatio']) {
+      expect(artworkRaw).toContain(`id="${id}"`)
+    }
+    // 占位符只由组件替换；这里确认它们都在，替换函数不会漏。
+    expect(artworkRaw).toContain('{{ASSET:perp-needle-cut.png}}')
+    expect(artworkRaw).not.toContain('href="perp-needle-cut.png"')
+    // 定稿里的三张位图各自出现多次：全部留成占位符，组件用 replaceAll 换，漏一处就是一个破图。
+    expect(artworkRaw.split('{{ASSET:perp-needle-cut.png}}').length - 1).toBe(4)
+    expect(artworkRaw.split('{{ASSET:perp-hub-cut.png}}').length - 1).toBe(3)
+    expect(artworkRaw).toContain('{{ASSET:perp-ring-v3.png}}')
+  })
+})

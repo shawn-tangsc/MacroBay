@@ -12,6 +12,7 @@ import { Info } from 'lucide-react'
 import type { MacroEconomicCalendarClient } from '../../features/macro/economic-calendar'
 import { DivergencePanel } from '../../features/industry/divergence/DivergencePanel'
 import { PositioningPanel } from '../../features/industry/positioning/PositioningPanel'
+import { CockpitCardSlot } from '../../features/industry/cockpit/CockpitCardSlot'
 import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '../../features/industry/positioning/positioningWindow'
 import { useDashboardDivergence } from './useDashboardDivergence'
@@ -439,6 +440,9 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
           refreshing={capitalRefreshing} refreshFailed={capitalRefreshFailed}
           cellAvailability={capitalCellAvailability} />
       </div>
+      {/* 合约驾驶舱（戌狗）：挂在「未羊 · 资金面」正下方，同一列、同宽（用户 2026-12-08 定）。
+          数据全部复用既有通道，卡面自己不新开读取契约。 */}
+      <CockpitCardSlot text={text.cockpit} now={now} revision={dataRevision} />
       <div className="mi-crypto-dashboard__positioning-row">
         <PositioningPanel funding={fundingRateState} positioning={positioningState} window={positioningWindow}
           onWindowChange={setPositioningWindow} text={text.positioning}
