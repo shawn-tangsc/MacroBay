@@ -112,7 +112,15 @@ describe('美术层是原型那一张', () => {
     expect(artworkRaw).toContain('{{ASSET:perp-needle-cut.png}}')
     expect(artworkRaw).not.toContain('href="perp-needle-cut.png"')
     // 定稿里的三张位图各自出现多次：全部留成占位符，组件用 replaceAll 换，漏一处就是一个破图。
-    expect(artworkRaw.split('{{ASSET:perp-needle-cut.png}}').length - 1).toBe(4)
+    // 中表两针改成预染色切图（去掉染色滤镜），白针只剩两侧两根。
+    expect(artworkRaw.split('{{ASSET:perp-needle-cut.png}}').length - 1).toBe(2)
+    expect(artworkRaw.split('{{ASSET:perp-needle-green.png}}').length - 1).toBe(1)
+    expect(artworkRaw.split('{{ASSET:perp-needle-red.png}}').length - 1).toBe(1)
+    // 针上不许再有滤镜：滤镜是软件栅格化的主因，留着就是「一直闪」。
+    expect(artworkRaw).not.toContain('c_tintGreen)')
+    expect(artworkRaw).not.toContain('c_tintRed)')
+    // 微摆走 CSS 合成层：四个摆动组各就位。
+    expect(artworkRaw.split('ck-wobble').length - 1).toBe(8)
     expect(artworkRaw.split('{{ASSET:perp-hub-cut.png}}').length - 1).toBe(3)
     expect(artworkRaw).toContain('{{ASSET:perp-ring-v3.png}}')
   })

@@ -43,7 +43,7 @@
   
   
   <!-- 指针：白，位置＝ΔOI -->
-  <g id="f_needleG"><g id="f_rot" transform="translate(481,327) rotate(40.50)"><image href="{{ASSET:perp-needle-cut.png}}" x="-150.5" y="-233.7" width="302.1" height="262.7"></image></g></g>
+  <g id="f_needleG"><g id="f_rot" transform="translate(481,327) rotate(40.50)"><g class="ck-wobble ck-wobble--f"><image href="{{ASSET:perp-needle-cut.png}}" x="-150.5" y="-233.7" width="302.1" height="262.7"></image></g></g></g>
   <!-- 轴盖 -->
   <g id="f_capG"><circle cx="481" cy="327" r="15.6" fill="#0a0c0f"></circle><image href="{{ASSET:perp-hub-cut.png}}" x="455.6" y="301.6" width="50.5" height="50.5"></image></g>
 
@@ -124,8 +124,8 @@
   <!-- 真切图：轴盖 346 -->
   <g id="c_hubG"><image href="{{ASSET:perp-base-cut.png}}" x="445.78550295857985" y="294.78550295857985" width="70.63313609467455" height="70.63313609467455"></image></g>
   <g id="c_glowLines"></g>
-  <g id="c_needleG"><g id="c_rot1" transform="translate(481,330) rotate(94.50)"><image href="{{ASSET:perp-needle-cut.png}}" x="-139.38" y="-216.4964705882353" width="279.8531764705882" height="243.3505882352941" filter="url(#c_tintGreen)"></image></g></g>
-  <g id="c_needleG2"><g id="c_rot2" transform="translate(481,330) rotate(41.85)"><image href="{{ASSET:perp-needle-cut.png}}" x="-148.27659574468083" y="-230.3153942428035" width="297.7161451814768" height="258.88360450563204" filter="url(#c_tintRed)"></image></g></g>
+  <g id="c_needleG"><g id="c_rot1" transform="translate(481,330) rotate(94.50)"><g class="ck-wobble ck-wobble--c1"><image href="{{ASSET:perp-needle-green.png}}" x="-139.38" y="-216.4964705882353" width="279.8531764705882" height="243.3505882352941"></image></g></g></g>
+  <g id="c_needleG2"><g id="c_rot2" transform="translate(481,330) rotate(41.85)"><g class="ck-wobble ck-wobble--c2"><image href="{{ASSET:perp-needle-red.png}}" x="-148.27659574468083" y="-230.3153942428035" width="297.7161451814768" height="258.88360450563204"></image></g></g></g>
   <g id="c_capG"><image href="{{ASSET:perp-hub-cut.png}}" x="442.15072463768115" y="291.15072463768115" width="77.17101449275363" height="77.17101449275363"></image></g>
 
   <g>
@@ -172,7 +172,7 @@
   
   
   <!-- 指针：白，位置＝ΔOI -->
-  <g id="o_needleG"><g id="o_rot" transform="translate(481,327) rotate(-63.72)"><image href="{{ASSET:perp-needle-cut.png}}" x="-150.5" y="-233.7" width="302.1" height="262.7"></image></g></g>
+  <g id="o_needleG"><g id="o_rot" transform="translate(481,327) rotate(-63.72)"><g class="ck-wobble ck-wobble--o"><image href="{{ASSET:perp-needle-cut.png}}" x="-150.5" y="-233.7" width="302.1" height="262.7"></image></g></g></g>
   <!-- 轴盖 -->
   <g id="o_capG"><circle cx="481" cy="327" r="15.6" fill="#0a0c0f"></circle><image href="{{ASSET:perp-hub-cut.png}}" x="455.6" y="301.6" width="50.5" height="50.5"></image></g>
 

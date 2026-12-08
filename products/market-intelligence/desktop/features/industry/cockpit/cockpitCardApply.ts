@@ -195,25 +195,3 @@ function drawRail(root: HTMLElement, rail: CockpitCardRender['rail']): void {
   }
   host.innerHTML = parts.join('')
 }
-
-/** 微摆：原型同一组频率与幅度（±1.5° 内），`reduced` 时一次都不调。 */
-export function swayNeedles(
-  root: HTMLElement,
-  targets: Readonly<{ left: number | null; right: number | null; down: number | null; up: number | null }>
-): (nowMs: number) => void {
-  const start = 0
-  return (nowMs: number): void => {
-    const t = (nowMs - start) / 1000
-    const wobble = (phase: number): number => Math.sin(t * 2.4 + phase) * 1.05 + Math.sin(t * 7 + phase * 2.3) * 0.45
-    const apply = (id: string, angle: number | null, phase: number, pivotY: number): void => {
-      if (angle === null) return
-      const element = root.querySelector<SVGGElement>(`#${id}`)
-      if (element === null) return
-      element.setAttribute('transform', `translate(481,${pivotY}) rotate(${(angle + wobble(phase)).toFixed(2)})`)
-    }
-    apply('f_rot', targets.left, 0.9, LEFT_PIVOT_Y)
-    apply('o_rot', targets.right, 1.4, LEFT_PIVOT_Y)
-    apply('c_rot1', targets.down, 2.2, NEEDLE_PIVOT.y)
-    apply('c_rot2', targets.up, 3.1, NEEDLE_PIVOT.y)
-  }
-}

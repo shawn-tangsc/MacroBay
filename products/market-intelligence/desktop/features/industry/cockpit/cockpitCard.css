@@ -57,3 +57,94 @@
 .mi-cockpit-card .ck-tab-off { stroke: #2c4650; fill: #0a1418; }
 .mi-cockpit-card .ck-tab-text-on { fill: #d8f6f9; }
 .mi-cockpit-card .ck-tab-text-off { fill: #6d8d96; }
+
+
+/*
+ * 指针微摆（2026-12-08）：**纯 CSS 合成层动画**，不再每帧写 SVG 属性。
+ *
+ * 为什么换：每帧 `setAttribute('transform', …)` 会让带位图（原先还带染色滤镜）的针
+ * 反复重新栅格化，读起来就是「一直在闪」。现在角度分两层：
+ * - 外层组用**属性**写读数角（数据变了才写一次，不再逐帧改）；
+ * - 内层 `.ck-wobble` 用 CSS `transform: rotate()` 叠 ±1.5° 微摆，加 `will-change` 提升为合成层。
+ * 中表红绿两针改用**预染色切图**（像素级等价于原来的 feColorMatrix），针上不再有任何滤镜。
+ *
+ * 频率按用户要求下调：f 1.7/3.0、o 1.4/2.5、c1 1.1/2.2、c2 1.5/3.1 rad/s（双频正弦，幅值 ±1.5°）。
+ * 下面是按这四组数采样出来的关键帧；「减少动态效果」时整段关掉，针停在读数角。
+ */
+.mi-cockpit-card .ck-wobble {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  will-change: transform;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+.mi-cockpit-card .ck-wobble--f { animation-name: ck-wobble-f; animation-duration: 3.70s; }
+.mi-cockpit-card .ck-wobble--o { animation-name: ck-wobble-o; animation-duration: 4.49s; }
+.mi-cockpit-card .ck-wobble--c1 { animation-name: ck-wobble-c1; animation-duration: 5.71s; }
+.mi-cockpit-card .ck-wobble--c2 { animation-name: ck-wobble-c2; animation-duration: 4.19s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mi-cockpit-card .ck-wobble { animation: none; }
+}
+
+@keyframes ck-wobble-f {
+  0.0% { transform: rotate(1.218deg); }
+  8.3% { transform: rotate(1.105deg); }
+  16.7% { transform: rotate(0.661deg); }
+  25.0% { transform: rotate(0.206deg); }
+  33.3% { transform: rotate(-0.068deg); }
+  41.7% { transform: rotate(-0.208deg); }
+  50.0% { transform: rotate(-0.385deg); }
+  58.3% { transform: rotate(-0.690deg); }
+  66.7% { transform: rotate(-0.993deg); }
+  75.0% { transform: rotate(-1.022deg); }
+  83.3% { transform: rotate(-0.582deg); }
+  91.7% { transform: rotate(0.239deg); }
+  100.0% { transform: rotate(1.073deg); }
+}
+@keyframes ck-wobble-o {
+  0.0% { transform: rotate(0.999deg); }
+  8.3% { transform: rotate(0.603deg); }
+  16.7% { transform: rotate(0.254deg); }
+  25.0% { transform: rotate(0.064deg); }
+  33.3% { transform: rotate(-0.081deg); }
+  41.7% { transform: rotate(-0.357deg); }
+  50.0% { transform: rotate(-0.783deg); }
+  58.3% { transform: rotate(-1.135deg); }
+  66.7% { transform: rotate(-1.102deg); }
+  75.0% { transform: rotate(-0.540deg); }
+  83.3% { transform: rotate(0.364deg); }
+  91.7% { transform: rotate(1.170deg); }
+  100.0% { transform: rotate(1.464deg); }
+}
+@keyframes ck-wobble-c1 {
+  0.0% { transform: rotate(0.426deg); }
+  8.3% { transform: rotate(0.347deg); }
+  16.7% { transform: rotate(0.234deg); }
+  25.0% { transform: rotate(-0.195deg); }
+  33.3% { transform: rotate(-0.881deg); }
+  41.7% { transform: rotate(-1.388deg); }
+  50.0% { transform: rotate(-1.272deg); }
+  58.3% { transform: rotate(-0.505deg); }
+  66.7% { transform: rotate(0.455deg); }
+  75.0% { transform: rotate(1.041deg); }
+  83.3% { transform: rotate(1.038deg); }
+  91.7% { transform: rotate(0.700deg); }
+  100.0% { transform: rotate(0.426deg); }
+}
+@keyframes ck-wobble-c2 {
+  0.0% { transform: rotate(0.381deg); }
+  8.3% { transform: rotate(-0.065deg); }
+  16.7% { transform: rotate(-0.828deg); }
+  25.0% { transform: rotate(-1.416deg); }
+  33.3% { transform: rotate(-1.333deg); }
+  41.7% { transform: rotate(-0.574deg); }
+  50.0% { transform: rotate(0.348deg); }
+  58.3% { transform: rotate(0.866deg); }
+  66.7% { transform: rotate(0.851deg); }
+  75.0% { transform: rotate(0.636deg); }
+  83.3% { transform: rotate(0.578deg); }
+  91.7% { transform: rotate(0.645deg); }
+  100.0% { transform: rotate(0.473deg); }
+}

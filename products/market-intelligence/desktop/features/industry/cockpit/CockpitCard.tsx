@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react'
 
 import type { CockpitCardText } from './cockpitText'
-import { renderCockpitCard, swayNeedles, type CockpitCardRender } from './cockpitCardApply'
+import { renderCockpitCard, type CockpitCardRender } from './cockpitCardApply'
 
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 // 位图用 `?inline` 拿 data URI：构建后不再依赖相对路径，且 RGBA 原样保留（不许转 JPEG）。
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import faceUrl from './assets/perp-flow-face.png?inline'
 import needleUrl from './assets/perp-needle-cut.png?inline'
+import needleGreenUrl from './assets/perp-needle-green.png?inline'
+import needleRedUrl from './assets/perp-needle-red.png?inline'
 import hubUrl from './assets/perp-hub-cut.png?inline'
 import ringUrl from './assets/perp-ring-v3.png?inline'
 import baseUrl from './assets/perp-base-cut.png?inline'
@@ -38,6 +40,8 @@ const ARTWORK: string = artworkRaw
   .replaceAll('{{ASSET:perp-zodiac-dog.jpg}}', dogUrl)
   .replaceAll('{{ASSET:perp-flow-face.png}}', faceUrl)
   .replaceAll('{{ASSET:perp-needle-cut.png}}', needleUrl)
+  .replaceAll('{{ASSET:perp-needle-green.png}}', needleGreenUrl)
+  .replaceAll('{{ASSET:perp-needle-red.png}}', needleRedUrl)
   .replaceAll('{{ASSET:perp-hub-cut.png}}', hubUrl)
   .replaceAll('{{ASSET:perp-ring-v3.png}}', ringUrl)
   .replaceAll('{{ASSET:perp-base-cut.png}}', baseUrl)
@@ -55,21 +59,9 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
     bindTabs(element, props.text, props.asset, props.onAssetChange)
   }, [render, props.text, props.asset, props.onAssetChange])
 
-  // 微摆：ref 直接改 transform，不进 React 状态——每帧重渲染整张 SVG 会掉帧。
-  useEffect(() => {
-    const element = host.current
-    if (element === null) return
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const frame = requestAnimationFrame(function tick(now: number) {
-      swayNeedles(element, {
-        left: render.leftAngle, right: render.rightAngle, down: render.downAngle, up: render.upAngle
-      })(now)
-      animation = requestAnimationFrame(tick)
-    })
-    let animation = frame
-    return () => { cancelAnimationFrame(animation) }
-  }, [render.leftAngle, render.rightAngle, render.downAngle, render.upAngle])
+  // 微摆改由 CSS 关键帧完成（`.ck-wobble`，合成层、带 will-change）：
+  // 每帧写 SVG 属性会让带位图的针反复重新栅格化，这就是「一直在闪」的根因。
+  // 这里只在数据变化时写一次读数角，动画本身不经过 JS。
 
   return (
     <div
