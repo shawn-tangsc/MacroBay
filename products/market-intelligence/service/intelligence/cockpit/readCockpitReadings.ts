@@ -1,5 +1,6 @@
 import { FUTURES_CROWDING_FRESHNESS_MS } from '../../../contracts/futuresCrowdingReadPath'
 import { cockpitFailureCodes, cockpitFreshnessMs, completeHourlyBuckets, isSegmentStale, medianPrice, sameBucketRatios, whalePriceMismatch, type SegmentState } from './cockpitReadPort'
+import { sentimentBucket, sentimentFreshnessMs, volatility24hPct, type SentimentReading, type VolatilityReading } from './cockpitDials'
 import type { CockpitStore } from '../store/cockpitStore'
 
 /**
@@ -32,6 +33,10 @@ export type CockpitReadings = Readonly<{
   }>>
   basis: CockpitSegment<Readonly<{ basisRate: number; futuresPrice: number; indexPrice: number }>>
   fundingArbitrage: CockpitSegment<Readonly<{ spreadPp: number; venues: number; binanceRatePercent8h: number }>>
+  /** 24h 实现波动率（%）：0 根 empty、<90 根 coverage-incomplete 带 bars、≤0 shape-rejected。 */
+  volatility: CockpitSegment<Readonly<{ vol24hPct: number; bars: number; expectedBars: number }>>
+  /** 情绪（日频）：score + 五档档位；新鲜度 36 小时，不是 4 小时。 */
+  sentiment: CockpitSegment<SentimentReading>
 }>
 
 export type CockpitReadDeps = Readonly<{
@@ -53,6 +58,10 @@ export type CockpitReadDeps = Readonly<{
     basis: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<Readonly<{ basisRate: number; futuresPrice: number; indexPrice: number }> | undefined>
     arbitrage: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<Readonly<{ venues: Readonly<Record<string, number>> }> | undefined>
     markPrice: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<number | undefined>
+    /** 既有采集写下的 15 分钟收盘价（升序）；拿不到就是 undefined，不编。 */
+    closes15m: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<readonly number[] | undefined>
+    /** 恐惧贪婪指数既有库：分数 + 那一刻的时刻。 */
+    sentiment: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<Readonly<{ score: number; asOf: string }> | undefined>
     binanceFundingPercent8h: (input: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>) => Promise<number | undefined>
   }>
   /** 每段各自的失败码来源：429 时由页面退避，读口只把码传出去。 */
@@ -217,9 +226,40 @@ export async function readCockpitReadings(
           }
         })()
 
+  // 波动率：读既有 15 分钟收盘价，按 volatile24hPct 一个实现算；三态各自带原因。
+  const [closes, sentimentRaw] = await Promise.all([
+    deps.remote.closes15m({ asset: request.asset, asOf: request.asOf }),
+    deps.remote.sentiment({ asset: request.asset, asOf: request.asOf })
+  ])
+  const volatilityReading: VolatilityReading = closes === undefined
+    ? { state: 'unavailable', failureCode: 'coverage-incomplete', bars: 0, expectedBars: 96 }
+    : volatility24hPct(closes)
+  const volatility: CockpitSegment<Readonly<{ vol24hPct: number; bars: number; expectedBars: number }>> =
+    volatilityReading.state === 'available'
+      ? {
+          state: 'ready',
+          value: { vol24hPct: volatilityReading.vol24hPct, bars: volatilityReading.bars, expectedBars: volatilityReading.expectedBars },
+          asOf: request.asOf,
+          stale: isSegmentStale(request.asOf, request.asOf, cockpitFreshnessMs.hourly)
+        }
+      : volatilityReading.state === 'empty'
+        ? { state: 'empty', asOf: request.asOf, stale: false }
+        : {
+            state: 'unavailable', asOf: request.asOf, stale: false,
+            failureCode: volatilityReading.failureCode
+          }
+
+  const senti = sentimentRaw === undefined ? undefined : sentimentBucket(sentimentRaw.score)
+  const sentiment: CockpitSegment<SentimentReading> = sentimentRaw === undefined || senti === undefined
+    ? { state: 'unavailable', asOf: request.asOf, stale: false, failureCode }
+    : {
+        state: 'ready', value: senti, asOf: sentimentRaw.asOf,
+        stale: isSegmentStale(request.asOf, sentimentRaw.asOf, sentimentFreshnessMs)
+      }
+
   return Object.freeze({
     asset: request.asset, asOf: request.asOf,
-    ratios, netPosition, liquidation, maxPain, whale, basis, fundingArbitrage
+    ratios, netPosition, liquidation, maxPain, whale, basis, fundingArbitrage, volatility, sentiment
   })
 }
 

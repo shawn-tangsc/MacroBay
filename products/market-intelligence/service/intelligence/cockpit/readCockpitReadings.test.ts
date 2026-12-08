@@ -40,6 +40,12 @@ function remoteSpy(overrides: Partial<CockpitReadDeps['remote']> = {}) {
     arbitrage: vi.fn(async () => ({ venues: { binance: 0.0001, bybit: 0.0002, okx: 0.0003 } })),
     markPrice: vi.fn(async () => 47_455),
     binanceFundingPercent8h: vi.fn(async () => 0.0009),
+    // 既有采集的 15 分钟收盘价（97 根 → 出 96 个收益）。
+    closes15m: vi.fn(async () => {
+      let price = 100
+      return Array.from({ length: 97 }, () => { price *= 1.001; return price })
+    }),
+    sentiment: vi.fn(async () => ({ score: 55, asOf: new Date(bucketMs).toISOString() })),
     ...overrides
   }
 }
@@ -145,5 +151,56 @@ describe('readCockpitReadings', () => {
     expect(read.netPosition.asOf).toBe(new Date(olderBucket).toISOString())
     expect(read.netPosition.asOf).not.toBe(asOf)
     expect(read.netPosition.stale).toBe(false)
+  })
+
+  it('波动率四态：正常出数、不足 90 根带 coverage-incomplete、读不到 unavailable、坏形状 shape-rejected', async () => {
+    const ok = await readCockpitReadings({ asset: 'btc', asOf }, deps({}))
+    expect(ok.volatility.state).toBe('ready')
+    if (ok.volatility.state === 'ready') {
+      expect(ok.volatility.value.expectedBars).toBe(96)
+      expect(ok.volatility.value.bars).toBe(97)
+    }
+
+    const short = await readCockpitReadings({ asset: 'btc', asOf }, deps({
+      remote: remoteSpy({ closes15m: vi.fn(async () => Array.from({ length: 60 }, (_, index) => 100 + index)) })
+    }))
+    expect(short.volatility).toMatchObject({ state: 'unavailable', failureCode: 'coverage-incomplete' })
+
+    const unreadable = await readCockpitReadings({ asset: 'btc', asOf }, deps({
+      remote: remoteSpy({ closes15m: vi.fn(async () => undefined) })
+    }))
+    expect(unreadable.volatility.state).toBe('unavailable')
+
+    const broken = await readCockpitReadings({ asset: 'btc', asOf }, deps({
+      remote: remoteSpy({ closes15m: vi.fn(async () => Array.from({ length: 97 }, (_, index) => (index === 5 ? 0 : 100 + index))) })
+    }))
+    expect(broken.volatility).toMatchObject({ state: 'unavailable', failureCode: 'shape-rejected' })
+  })
+
+  it('情绪四态：正常落档、越界判不出、读不到 unavailable、旧数带自己的时刻', async () => {
+    const ok = await readCockpitReadings({ asset: 'btc', asOf }, deps({}))
+    expect(ok.sentiment.state).toBe('ready')
+    if (ok.sentiment.state === 'ready') expect(ok.sentiment.value).toMatchObject({ score: 55, bucket: 'greed' })
+
+    const outOfRange = await readCockpitReadings({ asset: 'btc', asOf }, deps({
+      remote: remoteSpy({ sentiment: vi.fn(async () => ({ score: 101, asOf })) })
+    }))
+    expect(outOfRange.sentiment.state).toBe('unavailable')
+
+    const missing = await readCockpitReadings({ asset: 'btc', asOf }, deps({
+      remote: remoteSpy({ sentiment: vi.fn(async () => undefined) })
+    }))
+    expect(missing.sentiment.state).toBe('unavailable')
+
+    // 日频：数据时刻可以老到 30 小时仍不算过期（36h 一档），且 asOf 用数据自己的时刻。
+    const olderAsOf = new Date(asOfMs - 30 * hour).toISOString()
+    const stale = await readCockpitReadings({ asset: 'btc', asOf }, deps({
+      remote: remoteSpy({ sentiment: vi.fn(async () => ({ score: 55, asOf: olderAsOf })) })
+    }))
+    expect(stale.sentiment.state).toBe('ready')
+    if (stale.sentiment.state === 'ready') {
+      expect(stale.sentiment.asOf).toBe(olderAsOf)
+      expect(stale.sentiment.stale).toBe(false)
+    }
   })
 })
