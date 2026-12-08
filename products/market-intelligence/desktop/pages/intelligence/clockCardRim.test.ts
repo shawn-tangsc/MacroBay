@@ -98,7 +98,7 @@ describe('the layers we draw ourselves', () => {
     expect(clockCardGeometry.flowLine.inner).toBeGreaterThan(clockCardGeometry.innerTicks.outer)
     // 头端亮芯仍占头端 10°，但现在是渐变里的第一条停靠点（不再是单独一块 path）。
     expect(clockCardGeometry.flow.headCoreDegrees).toBe(10)
-    expect(clockFlowStyleVars()['--mi-clock-flow-gradient']).toContain('78%, white) 0deg')
+    expect(clockFlowStyleVars()['--mi-clock-flow-gradient']).toContain('78%, white) 90deg')
     // 8 秒一圈；减弱动效时停转但仍可见（不是 display:none）。
     expect(CSS).toMatch(/\.mi-clock__orbit \{[^}]*animation: mi-clock-spin 8s linear infinite/u)
     expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mi-clock__orbit \{ animation: none; \}\s*\}/u)
@@ -110,7 +110,7 @@ describe('the layers we draw ourselves', () => {
     expect(CARD).not.toContain('mi-clock__nowmark')
     expect(CARD).not.toContain('mi-clock__zoneend')
     // 头的亮度现在是渐变里的一条停靠点，不再是一个 `<circle>`。
-    expect(clockFlowStyleVars()['--mi-clock-flow-gradient']).toContain('78%, white) 0deg')
+    expect(clockFlowStyleVars()['--mi-clock-flow-gradient']).toContain('78%, white) 90deg')
     for (const gone of ['.mi-clock__nowmark', '.mi-clock__zoneend', '.mi-clock__band']) {
       expect(CSS, `${gone} 该删了`).not.toContain(gone)
     }

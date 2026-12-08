@@ -46,25 +46,29 @@ export const clockFlowGradientStops: readonly Readonly<{ offset: number; opacity
  * 流光的 **conic 渐变**（用户 2026-12 定的最简做法：画一整个圆，从 0° 渐变到 90°，
  * 90° 之后完全透明，整圈转）。
  *
- * 角度从 `startDegrees` 起算、顺时针：0° 那一端是**头**（最亮），沿 `rampDegrees` 落到 0，
- * 之后到整圈结束全透明。衰减曲线只有 `clockFlowGradientStops` 一处定义，这里只把
- * 「尾→头」的 offset 翻成角度，样式表里不写第二份色标。
+ * 角度从 `startDegrees` 起算、顺时针：**0° 是尾巴（全透明）→ `rampDegrees` 是头（最亮）**，
+ * 头之后到整圈结束全透明。这样整圈顺时针转起来时，头在前进方向那一端、尾巴拖在后面；
+ * 反着放就成了「尾巴在前、头在后」，看着像被拖着走。
+ *
+ * 衰减曲线只有 `clockFlowGradientStops` 一处定义，这里只把「尾→头」的 offset 翻成角度。
  */
 export function clockFlowConicGradient(): string {
   const { startDegrees, rampDegrees, headCoreDegrees } = clockCardGeometry.flow
   const color = (opacity: number): string =>
     `color-mix(in srgb, var(--mi-clock-flow) ${Math.round(opacity * 100)}%, transparent)`
-  const stops: string[] = []
-  // 头端亮芯：头几度混白（不改图、不新增颜色），比尾巴亮一档。
-  stops.push('color-mix(in srgb, var(--mi-clock-flow) 78%, white) 0deg')
-  // 衰减段：表是「尾→头」的顺序，翻成角度后要按角度**升序**排——CSS 渐变不接受倒着走的停靠点。
-  const decay = clockFlowGradientStops
-    .filter((stop) => stop.offset > 0)
-    .map((stop) => ({ angle: round((1 - stop.offset) * rampDegrees), opacity: stop.opacity }))
-    .filter((stop) => stop.angle > headCoreDegrees)
-    .sort((left, right) => left.angle - right.angle)
-  for (const stop of decay) stops.push(`${color(stop.opacity)} ${stop.angle}deg`)
-  // 尾巴之后：90° 到整圈结束全程透明（这就是「90 度后面完全透明」）。
+  const coreStart = rampDegrees - headCoreDegrees
+  const stops: string[] = ['transparent 0deg']
+  for (const stop of clockFlowGradientStops) {
+    // 尾巴那条就是上面的 `transparent 0deg`；头那一条由下面的白芯接管。
+    if (stop.offset === 0 || stop.offset === 1) continue
+    const angle = round(stop.offset * rampDegrees)
+    if (angle >= coreStart) continue
+    stops.push(`${color(stop.opacity)} ${angle}deg`)
+  }
+  // 头端亮芯：最后 headCoreDegrees 度混白（它是「更亮」，不是新颜色）。
+  stops.push(`color-mix(in srgb, var(--mi-clock-flow) 78%, white) ${round(coreStart)}deg`)
+  stops.push(`color-mix(in srgb, var(--mi-clock-flow) 78%, white) ${rampDegrees}deg`)
+  // 头之后：到整圈结束全程透明（这就是「90 度后面完全透明」）。
   stops.push(`transparent ${rampDegrees}deg`, 'transparent 360deg')
   return `conic-gradient(from ${startDegrees}deg, ${stops.join(', ')})`
 }

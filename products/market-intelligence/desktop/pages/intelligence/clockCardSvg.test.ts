@@ -32,6 +32,8 @@ describe('the flow is one circle filled by a conic gradient', () => {
   /** 把 `conic-gradient(...)` 拆成 `{ 角度, 值 }` 的停靠点，按角度升序。 */
   const stopsOf = (gradient: string): Readonly<{ angle: number; value: string }>[] => {
     const body = gradient.slice(gradient.indexOf('(') + 1, gradient.lastIndexOf(')'))
+      // 去掉开头的 `from -45deg,` 朝向声明，它不是一个颜色停靠点。
+      .replace(/^\s*from\s+-?[\d.]+deg\s*,/u, '')
     return [...body.matchAll(/(?:^|,)\s*(.+?)\s(\d+(?:\.\d+)?)deg(?![\w-])/gu)]
       .map((match) => ({ value: match[1]!.trim(), angle: Number(match[2]) }))
   }
@@ -43,18 +45,23 @@ describe('the flow is one circle filled by a conic gradient', () => {
     expect(clockCardGeometry.flow.headCoreDegrees).toBe(10)
 
     const stops = stopsOf(gradient)
-    // 头那一端最亮：0° 是混白的亮芯（不透明），不是透明的起点。
+    // 尾巴那一端是透明的：0° 处不亮，光才不会「尾巴在前」。
     expect(stops[0]!.angle).toBe(0)
-    expect(stops[0]!.value).toContain('78%, white')
-    // 衰减段按角度递增、透明度单调下降（改回对称渐变即红）。
-    const ramp = stops.filter((stop) => stop.angle > 0 && stop.angle < 90)
-    expect(ramp.length).toBeGreaterThanOrEqual(3)
+    expect(stops[0]!.value).toBe('transparent')
+    // 头那一端最亮：90° 之前 10° 是混白的亮芯。
+    const core = stops.filter((stop) => stop.value.includes('78%, white'))
+    expect(core.map((stop) => stop.angle)).toEqual([80, 90])
+    // 衰减段在 0° 与 80° 之间、透明度单调**上升**（越靠近头越亮；改回对称即红）。
+    const ramp = stops.filter((stop) => stop.angle > 0 && stop.angle < 80)
+    expect(ramp.length).toBeGreaterThanOrEqual(2)
     const opacities = ramp.map((stop) => Number(/ (\d+)%/u.exec(stop.value)?.[1] ?? 'NaN'))
     for (let index = 1; index < opacities.length; index += 1) {
-      expect(opacities[index]!, `第 ${index} 个停靠点比前一个亮了`).toBeLessThan(opacities[index - 1]!)
+      expect(opacities[index]!, `第 ${index} 个停靠点比前一个暗了`).toBeGreaterThan(opacities[index - 1]!)
     }
-    // 90° 与整圈结束都是透明——「90 度后面完全透明」。
-    for (const stop of stops.filter((entry) => entry.angle >= 90)) {
+    // 头正好落在 90°，紧跟着一条 90° 的 transparent：之后到整圈结束全透明。
+    expect(stops.filter((stop) => stop.angle === 90).map((stop) => stop.value === 'transparent'))
+      .toEqual([false, true])
+    for (const stop of stops.filter((entry) => entry.angle > 90)) {
       expect(stop.value, `${stop.angle}° 之后必须完全透明`).toBe('transparent')
     }
     expect(stops.at(-1)!.angle).toBe(360)
@@ -62,13 +69,13 @@ describe('the flow is one circle filled by a conic gradient', () => {
 
   it('takes its decay curve from the one stop table', () => {
     expect(clockFlowGradientStops.map((stop) => stop.opacity)).toEqual([0, 0.06, 0.18, 0.45, 0.8, 1])
-    // 表里每个过了亮芯、又还没到尾巴的停靠点都在渐变里出现一次
-    // （头的 1.0 换成上面那条混白；尾巴的 0 就是那条 `transparent`）。
+    // 表里每个落在衰减段里的停靠点都在渐变里出现一次（尾巴那条是 `transparent`，
+    // 头端两条被白芯接管）。
     const gradient = clockFlowConicGradient()
     for (const stop of clockFlowGradientStops) {
       if (stop.offset === 0 || stop.offset === 1) continue
-      const angle = Number(((1 - stop.offset) * clockCardGeometry.flow.rampDegrees).toFixed(2))
-      if (angle <= clockCardGeometry.flow.headCoreDegrees) continue
+      const angle = Number((stop.offset * clockCardGeometry.flow.rampDegrees).toFixed(2))
+      if (angle >= clockCardGeometry.flow.rampDegrees - clockCardGeometry.flow.headCoreDegrees) continue
       expect(gradient, `${angle}° 那档缺了`).toContain(`${Math.round(stop.opacity * 100)}%, transparent) ${angle}deg`)
     }
   })
