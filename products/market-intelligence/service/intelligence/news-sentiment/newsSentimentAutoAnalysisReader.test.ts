@@ -55,10 +55,37 @@ describe('the news card auto-analysis read', () => {
     expect(states.has('story:failed')).toBe(false)
   })
 
-  it('leaves a story with no ledger row out of the map', async () => {
+  it('reports "no record" only when the read went through and this story truly has no row', async () => {
+    // 用户 2026-12-08：库里有记录却写「原因没记录」是假话；反过来，读通了没有这一行就该说出来，
+    // 而不是留白让人以为我们不知道。读失败是另一条路（会抛，查询层吞成空表、卡片不说话）。
     const { reader } = readerFor([], {})
     const states = await reader({ storyKeys: ['story:never-seen'], asOf: '2026-11-27T10:00:00.000Z' })
-    expect(states.size).toBe(0)
+    expect(states.get('story:never-seen')).toEqual({ state: 'no-record' })
+  })
+
+  it('finds a backoff row keyed with the #backoff suffix and takes the newest of the two', async () => {
+    // 退避行的 change_hash 是「故事键 + #backoff」（requestSignalAnalysis 里拼的）。
+    // 只按故事键查会漏，界面就会在一行有具名原因的记录上写「原因没记录」（2026-12-08 截图）。
+    const { reader, listLatestSignalLedgerStates } = readerFor(
+      [
+        { changeHash: 'story:a#backoff', decision: 'skipped', reasonCode: 'signal-repeated-failure-backoff', analysisRunId: null },
+        { changeHash: 'story:a', decision: 'skipped', reasonCode: 'sentiment-stale', analysisRunId: null }
+      ],
+      {}
+    )
+    const states = await reader({ storyKeys: ['story:a'], asOf: '2026-12-08T10:00:00.000Z' })
+    // 返回顺序是 created_at 倒序：第一条命中的就是最新的那条（这里是退避行）。
+    expect(states.get('story:a')).toEqual({ state: 'not-triggered', reasonCode: 'signal-repeated-failure-backoff' })
+    expect(listLatestSignalLedgerStates.mock.calls[0]![0]).toEqual(['story:a', 'story:a#backoff'])
+  })
+
+  it('carries the run status for a story that is already queued', async () => {
+    const { reader } = readerFor(
+      [{ changeHash: 'story:q', decision: 'queued', reasonCode: null, analysisRunId: 'mi-ar-1' }],
+      { 'mi-ar-1': 'running' }
+    )
+    const states = await reader({ storyKeys: ['story:q'], asOf: '2026-12-08T10:00:00.000Z' })
+    expect(states.get('story:q')).toEqual({ state: 'pending', runStatus: 'running' })
   })
 
   it('asks the store once for all story keys, not once per story', async () => {
@@ -72,10 +99,13 @@ describe('the news card auto-analysis read', () => {
     )
     const states = await reader({ storyKeys: keys, asOf: '2026-11-27T10:00:00.000Z' })
     expect(listLatestSignalLedgerStates).toHaveBeenCalledTimes(1)
-    expect(listLatestSignalLedgerStates).toHaveBeenCalledWith(keys)
+    // 一次查询带上「故事键 + 退避键」两种写法，不是按条循环查。
+    expect(listLatestSignalLedgerStates).toHaveBeenCalledWith([
+      'story:a', 'story:a#backoff', 'story:b', 'story:b#backoff', 'story:c', 'story:c#backoff'
+    ])
     expect(states.get('story:a')).toEqual({ state: 'not-triggered', reasonCode: 'sentiment-stale' })
-    expect(states.get('story:c')).toEqual({ state: 'pending' })
-    expect(states.has('story:b')).toBe(false)
+    expect(states.get('story:c')).toEqual({ state: 'pending', runStatus: 'running' })
+    expect(states.get('story:b')).toEqual({ state: 'no-record' })
   })
 })
 

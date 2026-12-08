@@ -79,17 +79,20 @@ describe('news card auto analysis line', () => {
     expect(container.textContent).not.toContain('sentiment-below-strength')
   })
 
-  it('says nothing when the state is pending, published, or unknown', async () => {
-    // 「已经排上」「跑过了」「没有记录」都不该出现「未触发」：前两个不是拒绝，第三个是不知道。
-    for (const autoAnalysis of [
-      { state: 'pending' as const },
-      { state: 'published' as const },
-      undefined
-    ]) {
-      const container = await mountCard(view([{ ...base, ...(autoAnalysis === undefined ? {} : { autoAnalysis }) }]))
-      expect(container.querySelector('[data-news-sentiment-auto-analysis]')).toBeNull()
+  it('names queued, running, published and no-record differently', async () => {
+    // 用户口径（2026-12-08）：三种说法分开——已排上队／正在跑／确实没有触发记录；
+    // 跑过了不解释「为什么没跑」；读不到（undefined）仍然一个字都不说。
+    const lineOf = async (autoAnalysis: { state: string; runStatus?: string } | undefined): Promise<string | null> => {
+      const container = await mountCard(view([{ ...base, ...(autoAnalysis === undefined ? {} : { autoAnalysis: autoAnalysis as never }) }]))
+      const line = container.querySelector('[data-news-sentiment-auto-analysis]')
       expect(container.textContent).not.toContain('未触发')
+      return line?.textContent ?? null
     }
+    expect(await lineOf({ state: 'pending' })).toBe('已排上队')
+    expect(await lineOf({ state: 'pending', runStatus: 'running' })).toBe('正在分析')
+    expect(await lineOf({ state: 'no-record' })).toBe('没有触发记录')
+    expect(await lineOf({ state: 'published' })).toBeNull()
+    expect(await lineOf(undefined)).toBeNull()
   })
 
   it('keeps the reason outside the layer that narrow cards hide', async () => {

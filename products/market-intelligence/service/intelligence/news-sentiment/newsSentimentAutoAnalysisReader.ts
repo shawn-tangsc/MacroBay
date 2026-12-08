@@ -3,6 +3,9 @@ import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } 
 import { newsSentimentTriggerKey } from '../analysis/newsSentimentTriggerPolicy'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
+/** 退避行的账本键后缀（与 `requestSignalAnalysis` 写入时一致）。 */
+const BACKOFF_HASH_SUFFIX = '#backoff'
+
 /**
  * 卡片读口：按归并键批量取「这件事的自动分析到哪一步」（用户 2026-11-27 定）。
  *
@@ -16,12 +19,23 @@ export function createNewsSentimentAutoAnalysisReader(
   repository: MarketAnalysisRepository
 ): (input: Readonly<{ storyKeys: readonly string[]; asOf: string }>) => Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>> {
   return async (input) => {
-    const rows = repository.listLatestSignalLedgerStates(input.storyKeys)
-    const byHash = new Map(rows.map((row) => [row.changeHash, row]))
+    // 退避行的 `change_hash` 是「故事键 + #backoff」（`requestSignalAnalysis` 里拼的）。
+    // 只按故事键查会查不到，界面就会在一行**有具名原因**的记录上写「原因没记录」
+    // （用户 2026-12-08 截图：signal-freeze-job-failed-permanent 被印成这样）。
+    const queryKeys = [...new Set(input.storyKeys.flatMap((key) => [key, `${key}${BACKOFF_HASH_SUFFIX}`]))]
+    const rows = repository.listLatestSignalLedgerStates(queryKeys)
     const states = new Map<string, NewsSentimentAutoAnalysisView>()
     for (const storyKey of input.storyKeys) {
-      const row = byHash.get(storyKey)
-      if (row === undefined) continue
+      // 查询结果按 `created_at` 倒序：第一个命中的就是这条故事最近的一行（普通行与退避行一起比）。
+      const row = rows.find(
+        (entry) => entry.changeHash === storyKey || entry.changeHash === `${storyKey}${BACKOFF_HASH_SUFFIX}`
+      )
+      if (row === undefined) {
+        // 查通了、确实没有这一行：说「没有触发记录」。读不到是另一回事——读失败会抛到这里，
+        // 由查询层吞成空表，卡片一个字都不说（不把读不到写成事实）。
+        states.set(storyKey, { state: 'no-record' })
+        continue
+      }
       const run = row.analysisRunId === null ? undefined : repository.getRun(row.analysisRunId)
       const view = resolveNewsSentimentAutoAnalysis({
         storyKey,
@@ -29,7 +43,11 @@ export function createNewsSentimentAutoAnalysisReader(
         ledger: [{ triggerKey: newsSentimentTriggerKey, decision: row.decision, reasonCode: row.reasonCode, createdAt: '' }],
         runs: run === undefined ? [] : [{ status: run.status }]
       })
-      if (view !== undefined) states.set(storyKey, view)
+      if (view === undefined) continue
+      // 排上队时把运行此刻的状态带出去：卡片才能分开「已排上队」与「正在分析」。
+      states.set(storyKey, view.state === 'pending' && run !== undefined
+        ? { ...view, runStatus: run.status }
+        : view)
     }
     return states
   }
