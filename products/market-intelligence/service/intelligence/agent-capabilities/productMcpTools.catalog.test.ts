@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { intelligenceAgentCapabilities } from '../../../../products/market-intelligence/service/intelligence/agent-capabilities/capabilityCatalog'
-import { toManifestRegistrations } from '../../../../products/market-intelligence/service/intelligence/agent-capabilities/toManifestRegistrations'
-import type { ProductAgentToolResolvedRegistration } from '../../../ai/agent-platform/productTools/productAgentToolSchemas'
-import { resolveProductMcpTools, setProductMcpToolSource } from './productMcpTools'
+import { resolveProductMcpTools, setProductMcpToolSource } from '@platform/desktop/main/mcp/productMcpTools'
+import type { ProductAgentToolResolvedRegistration } from '@platform/ai/agent-platform/productTools/productAgentToolSchemas'
+
+import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { toManifestRegistrations } from './toManifestRegistrations'
 
 /**
  * 判据（架构师给的）：**删目录一条，工具自动少一条**。
