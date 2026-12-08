@@ -3,7 +3,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { PRODUCT_SKILLS_DEV_DIR, PRODUCT_SKILLS_RESOURCE_DIR } from './productSkillsRoot'
+import { PRODUCT_SKILLS_RESOURCE_DIR } from './productSkillsRoot'
+import { PRODUCT_SKILLS_DEV_DIRS } from '@products/generated/productSkillsRoots'
 
 /**
  * 打包把产品技能带进去（用户 2026-12-06 21:2x：「我所有的 skill 都要保证新装或升级能覆盖进去」）。
@@ -15,6 +16,8 @@ import { PRODUCT_SKILLS_DEV_DIR, PRODUCT_SKILLS_RESOURCE_DIR } from './productSk
  */
 const REPO = process.cwd()
 const YML = readFileSync(join(REPO, 'electron-builder.yml'), 'utf8')
+// 开发期技能目录来自生成物（平台不再持有硬编码常量）。
+const PRODUCT_SKILLS_DEV_DIR = PRODUCT_SKILLS_DEV_DIRS[0] ?? ''
 const SKILLS_DIR = join(REPO, PRODUCT_SKILLS_DEV_DIR)
 
 /** 每个有 SKILL.md 的目录名就是技能 id。 */

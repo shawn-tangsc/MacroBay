@@ -4,8 +4,6 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { renderAnalystSharedWritingBlock } from '@products/market-intelligence/contracts/analystSharedWriting'
-
 import {
   BYPASS_DATA_GUARD,
   BYPASS_PRESETS,
@@ -34,7 +32,9 @@ afterEach(() => {
 })
 
 const repoAgents = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'agents')
-const SHARED = renderAnalystSharedWritingBlock()
+// 夹具：平台用例只验「传进来的共用写法被逐字带进人设」，不 import 产品代码
+// （那条「产品的共用写法真的进了预置」属产品侧事实，用例搬到产品侧）。
+const SHARED = '一、先给结论再给依据。\n二、拿不到数据写拿不到，不许编。\n三、不写仓位与止损。'
 
 describe('预置声明的形状', () => {
   it('花名册恰好四条：chief（就是市场解读）+ 宏观 + 舆情 + 日报，且没有与 chief 重复的那条', () => {

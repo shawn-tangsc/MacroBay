@@ -205,7 +205,7 @@ export type PresetWriteResult = 'written' | 'already' | `skipped: ${string}` | `
 /**
  * 把预置写进它的 profile 覆盖层。**只追加、只在我们自己的标记块里动**。
  *
- * @param skillsRoot 观潮 skills 目录（`products/market-intelligence/agents/skills`）。不存在就不挂技能行：
+ * @param skillsRoot 观潮 skills 目录（开发期由生成物给出，打包后由 resourcesPath 给出）。不存在就不挂技能行：
  *   宁可角色没有技能，也不要写一条指向不存在目录的 row（那会让它在启动时报错）。
  */
 export function ensureAgentPresets(input: {
