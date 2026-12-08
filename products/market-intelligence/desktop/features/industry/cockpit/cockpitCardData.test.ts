@@ -129,19 +129,23 @@ describe('美术层是原型那一张', () => {
   })
 })
 
-describe('指针不许闪（用户 2026-12-08：不闪优先于动效）', () => {
-  it('卡面 CSS 里没有任何旋转关键帧、也没有 will-change', () => {
+describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
+  it('CSS 里有四组 @keyframes 与四个摆动组，且带 will-change', () => {
     const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
-    expect(css).not.toContain('@keyframes')
-    expect(css).not.toContain('will-change')
-    expect(css).not.toContain('animation')
+    for (const phase of ['f', 'o', 'c1', 'c2']) expect(css).toContain(`@keyframes ck-wobble-${phase}`)
+    expect(css).toContain('will-change: transform')
+    // 摆幅不许超过 ±1.5°：关键帧里的角度值逐个过一遍。
+    for (const match of css.matchAll(/rotate\((-?[\d.]+)deg\)/g)) {
+      expect(Math.abs(Number(match[1]))).toBeLessThanOrEqual(1.5)
+    }
   })
 
-  it('渲染层里没有 rAF：角度只在数据变化时写一次', () => {
-    // 判据不是「有没有动画元素」，而是「有没有逐帧驱动」：rAF 一回来，针就会重新开始闪。
+  it('渲染层里没有 rAF、没有定时器：动画只由 CSS 驱动', () => {
     const dir = resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit')
-    for (const name of ['CockpitCard.tsx', 'cockpitCardApply.ts', 'cockpitStaticRender.ts']) {
-      expect(readFileSync(resolve(dir, name), 'utf8'), `${name} 不许逐帧驱动`).not.toContain('requestAnimationFrame')
+    for (const name of ['CockpitCard.tsx', 'cockpitCardApply.ts', 'cockpitStaticRender.ts', 'CockpitCardSlot.tsx']) {
+      const source = readFileSync(resolve(dir, name), 'utf8')
+      expect(source, `${name} 不许逐帧驱动`).not.toContain('requestAnimationFrame')
+      expect(source, `${name} 不许自带定时器`).not.toContain('setInterval')
     }
   })
 })
