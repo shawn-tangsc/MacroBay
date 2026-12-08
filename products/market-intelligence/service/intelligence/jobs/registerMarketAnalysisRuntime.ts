@@ -64,6 +64,7 @@ import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
+import { startScheduledDailyMacro } from './manualDailyMacro'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
 
 export { buildMarketAnalysisVerificationObservations } from '../analysis/verificationObservations'
@@ -291,6 +292,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     log: (message, metadata) => jobLog?.({ level: 'info', message, metadata }) ?? Promise.resolve()
   })
   const analysisJobs = registerMarketAnalysisJobs(input.jobRuntime, {
+    runDailyMacro: () => startScheduledDailyMacro({ repository, requestGroupCorrection: () => requestGroupCorrection, now }),
     runSessionSlots: async (context) => {
       // The schedule is unarmed while the capability is off, and the handler still refuses: a run
       // queued before the switch was turned off must not spend a request either.
@@ -300,9 +302,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       try {
         result = await slotTick.run()
       } finally {
-        // Keep the logger until the signal phase is done; only then clear it.
+        // Keep the logger until the signal phase is done; only then clear it (switch re-checked after).
       }
-      // Re-checked after the slot phase: the switch may have been turned off during this tick.
       if (!await isEnabled()) { jobLog = undefined; return }
       await context.log({
         level: result.outcome === 'no-anchor' ? 'warn' : 'info',

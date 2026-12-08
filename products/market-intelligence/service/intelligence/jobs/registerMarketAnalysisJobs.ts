@@ -1,6 +1,6 @@
 import type { JobContext, JobRuntime } from '@platform/jobs'
 import {
-  ANALYSIS_SESSION_SLOTS_JOB,
+  ANALYSIS_SESSION_SLOTS_JOB, DAILY_MACRO_ANALYSIS_JOB,
   FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB,
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
@@ -56,6 +56,8 @@ type Dependencies = Readonly<{
    */
   abandonSignalAttempt?: (input: Readonly<{ attemptLedgerId: string; reasonCode: string; detail: string }>) => void
   runSessionSlots: (context: JobContext) => Promise<void>
+  /** 每日兜底（用户 2026-12-08）：一天一次，UTC 日桶；不到点或今天跑过就什么都不做。 */
+  runDailyMacro?: () => Promise<unknown>
   /**
    * Stores the job run id on the analysis run it executes.
    *
@@ -178,6 +180,10 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     assertPayload(payload, [])
     await deps.runSessionSlots(context)
   })
+  jobRuntime.registerHandler(DAILY_MACRO_ANALYSIS_JOB, async (payload) => {
+    assertPayload(payload, [])
+    await deps.runDailyMacro?.()
+  })
   const hasScheduler = typeof jobRuntime.setSchedule === 'function'
   console.log(JSON.stringify({ marker: 'MI_ANALYSIS_JOBS_REGISTERING', hasScheduler }))
   if (!hasScheduler) {
@@ -196,6 +202,12 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     handlerId: ANALYSIS_SESSION_SLOTS_JOB, title: 'Serve the market analysis session slots',
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: analysisSlotTickPolicy.intervalMs, anchor: 'lastComplete' }, payload: {}
+  } as const
+  const dailyMacroDefinition = {
+    id: DAILY_MACRO_ANALYSIS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
+    handlerId: DAILY_MACRO_ANALYSIS_JOB, title: 'Daily macro reading',
+    audience: 'user' as const,
+    trigger: { kind: 'interval', intervalMs: 15 * 60_000, anchor: 'lastComplete' }, payload: {}
   } as const
   const stalledSweepDefinition = {
     id: SWEEP_STALLED_ANALYSIS_RUNS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
@@ -237,6 +249,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
         jobRuntime.removeSchedule(RECOVER_MARKET_ANALYSIS_RUNS_JOB)
         jobRuntime.removeSchedule(SWEEP_STALLED_ANALYSIS_RUNS_JOB)
         jobRuntime.removeSchedule(calendarReleaseAnalysisScanDefinition().id as string)
+        jobRuntime.removeSchedule(DAILY_MACRO_ANALYSIS_JOB)
       }
       armed = false
       return
@@ -253,6 +266,9 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     jobRuntime.setSchedule(recoveryDefinition)
     jobRuntime.setSchedule(stalledSweepDefinition)
     jobRuntime.setSchedule(calendarReleaseAnalysisDefinition)
+    jobRuntime.setSchedule(dailyMacroDefinition)
+    // 第一拍要等满一个周期；启动时先问一次，重启后才不会错过当天的 22:15Z。
+    void jobRuntime.enqueueDefinition({ ...dailyMacroDefinition, id: `${DAILY_MACRO_ANALYSIS_JOB}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
     // 一分钟 interval 的第一拍要等满一个周期；而重启后「到点时应用没开」那几笔必须立刻记账，
     // 所以启动时先按已登记的那条定义手动跑一次（不注册第二个定义，避免出现两条同名作业）。
     void jobRuntime.enqueueManual(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB).catch(() => undefined)

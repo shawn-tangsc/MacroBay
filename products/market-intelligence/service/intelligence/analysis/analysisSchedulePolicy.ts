@@ -64,3 +64,37 @@ export function slotForTriggerKey(triggerKey: string): AnalysisSessionSlot | nul
 export function isScheduledSlotTriggerKey(triggerKey: string): boolean {
   return slotForTriggerKey(triggerKey) !== null
 }
+
+/**
+ * 每日兜底（用户 2026-12-08：「宁可每天一条，也不要两天静默」）。
+ *
+ * 它不是信号：没有越线事件也跑，一天一次，按 **UTC 日桶**去重；时点 22:15Z（美国收盘后、
+ * FRED T+1 数据通常已在），额度记在**日历线**（不是事件线，事件线被舆情吃满正是辰龙一直不响的原因）。
+ */
+export const dailyMacroTriggerPolicy = Object.freeze({
+  triggerKey: 'schedule.macro.daily',
+  /** 到点判定的 UTC 时刻：22:15Z。 */
+  hourUtc: 22,
+  minuteUtc: 15,
+  moduleId: 'ust-rates'
+})
+
+export function isDailyMacroTriggerKey(triggerKey: string): boolean {
+  return triggerKey === dailyMacroTriggerPolicy.triggerKey
+}
+
+/**
+ * 这一刻该不该跑今天这次：过了今天的 22:15Z，且今天（UTC 日）还没有一次 `schedule.macro.daily` 运行。
+ * `lastRunAt` 是同一触发键最近一次运行入队时刻；落在同一个 UTC 日就不再跑。
+ */
+export function isDailyMacroDue(input: Readonly<{ now: string; lastRunAt: string | null }>): boolean {
+  const nowMs = Date.parse(input.now)
+  if (!Number.isFinite(nowMs)) return false
+  const now = new Date(nowMs)
+  const dueAt = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), dailyMacroTriggerPolicy.hourUtc, dailyMacroTriggerPolicy.minuteUtc)
+  if (nowMs < dueAt) return false
+  if (input.lastRunAt === null) return true
+  const lastMs = Date.parse(input.lastRunAt)
+  if (!Number.isFinite(lastMs)) return true
+  return new Date(lastMs).toISOString().slice(0, 10) !== now.toISOString().slice(0, 10)
+}

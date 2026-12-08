@@ -57,6 +57,8 @@ export function dshAnalysisRoleForTrigger(
   if (key === 'signal.macro-calendar.release-initial' || key === 'signal.macro-calendar.release-review') {
     return roleOf('macro-calendar')
   }
+  // 每日兜底（用户 2026-12-08）：不是信号也没有越线事件，仍由辰龙写，走同一套七问。
+  if (key === 'schedule.macro.daily') return roleOf('macro-calendar')
   // 国债与利率路径（Chief 2026-12-06：不新建 `rate-path`，两条规则同挂 `ust-rates`）：精确键，不做前缀。
   if (key === 'signal.ust-rates.curve-shift' || key === 'signal.ust-rates.policy-path-repricing') {
     return roleOf('macro-calendar')

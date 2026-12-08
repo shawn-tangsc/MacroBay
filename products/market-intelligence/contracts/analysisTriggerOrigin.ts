@@ -26,6 +26,8 @@ export type TriggerOriginCategory =
   | 'macroRelease'
   /** 手动跑的宏观解读（用户 2026-12-07）：辰龙手动跑的是整条宏观线，不叫「美债利率」。 */
   | 'macroReading'
+  /** 每日兜底（用户 2026-12-08）：每天一次，不是信号、没有越线事件。 */
+  | 'macroDaily'
   | 'scheduledOpen'
   | 'readerRerun'
   /** 那一期日报（架构师 2026-12-04 签）：非模块族，没有运行、没有组。 */
@@ -159,6 +161,8 @@ export function triggerOriginOf(input: Readonly<{
     return { kind: 'manual', category, detail }
   }
   if (triggerKey === 'news.manual') return { kind: 'manual', category: 'readerRerun', detail: 'manual-news' }
+  // 每日兜底：精确键，一个读者能懂的分类（不是「来源未知」）。
+  if (triggerKey === 'schedule.macro.daily') return { kind: 'schedule', category: 'macroDaily' }
   // 日历刷新不是「读者重跑」：它由数据落地引起，读者没点任何东西。
   if (triggerKey === 'calendar.refresh') return { kind: 'calendar', category: 'macroRelease' }
   // 日报那一行：**精确键**（不是前缀），它不是分析运行，单独一档。
