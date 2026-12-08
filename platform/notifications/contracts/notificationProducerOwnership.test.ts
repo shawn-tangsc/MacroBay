@@ -39,4 +39,33 @@ describe('notification producer ownership', () => {
       })
     ).toThrow(/notification-producer-claim-empty/)
   })
+
+  it('「产品自有、平台照发」登记成不让渡的那一档', () => {
+    const ownership = createNotificationProducerOwnership({
+      manifests: [
+        {
+          id: 'market-intelligence',
+          notificationProducerPlatformDelivers: ['market-intelligence.runMarketAnalysis']
+        }
+      ]
+    })
+    expect(ownership['market-intelligence.runMarketAnalysis']).toEqual({
+      productId: 'market-intelligence',
+      platformDelivers: true
+    })
+  })
+
+  it('同一 producerId 不能既 claim 又走「平台照发」：那是既让渡又不让渡', () => {
+    expect(() =>
+      createNotificationProducerOwnership({
+        manifests: [
+          {
+            id: 'market-intelligence',
+            notificationProducerClaims: ['market-intelligence.job'],
+            notificationProducerPlatformDelivers: ['market-intelligence.job']
+          }
+        ]
+      })
+    ).toThrow(/notification-producer-claim-conflict/)
+  })
 })

@@ -9,11 +9,24 @@
  */
 import type { ProductManifest } from '../../product-manifest'
 
-export type NotificationProducerOwner = 'platform' | { productId: string }
+export type NotificationProducerOwner =
+  | 'platform'
+  | { productId: string }
+  /**
+   * 产品自有、**不让渡**：登记了归属（不再报「未登记」），但投递仍由平台做。
+   *
+   * 这一档存在的理由：认领会把产品的 `platform.*` 事件整条吞掉
+   * （`notificationProducerGate.ts` → `notificationRuntime.ts:209-215`），而任务失败通知
+   * 恰恰走 `platform.*`。既不想吞、又不想永远留着「未登记」诊断时，只有这一档是对的。
+   */
+  | { productId: string; platformDelivers: true }
 
 export type NotificationProducerOwnership = Readonly<Record<string, NotificationProducerOwner>>
 
-export type NotificationProducerClaimSource = Pick<ProductManifest, 'id' | 'notificationProducerClaims'>
+export type NotificationProducerClaimSource = Pick<
+  ProductManifest,
+  'id' | 'notificationProducerClaims' | 'notificationProducerPlatformDelivers'
+>
 
 /**
  * 建归属表。三件在登记时校验：
@@ -39,6 +52,17 @@ export function createNotificationProducerOwnership(input: {
         throw new Error(`notification-producer-claim-conflict:${producerId}`)
       }
       owners[producerId] = { productId: manifest.id }
+    }
+    for (const declared of manifest.notificationProducerPlatformDelivers ?? []) {
+      const producerId = declared.trim()
+      if (producerId === '') throw new Error(`notification-producer-claim-empty:${manifest.id}`)
+      if (!producerId.startsWith(`${manifest.id}.`)) {
+        throw new Error(`notification-producer-claim-prefix-mismatch:${manifest.id}:${producerId}`)
+      }
+      if (owners[producerId] !== undefined) {
+        throw new Error(`notification-producer-claim-conflict:${producerId}`)
+      }
+      owners[producerId] = { productId: manifest.id, platformDelivers: true }
     }
   }
   return Object.freeze(owners)

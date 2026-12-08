@@ -245,6 +245,45 @@ function assertNotificationProducerClaims(manifest: ProductManifest, productId: 
   }
 }
 
+/**
+ * 「产品自有、平台照发」的 producerId（契约 §14.1）：格式规则与 claim 相同，另加一条——
+ * 同一个 producerId 不能既 claim 又走这一档，那是「既让渡又不让渡」。
+ */
+function assertNotificationProducerPlatformDelivers(manifest: ProductManifest, productId: string): void {
+  const declares = manifest.notificationProducerPlatformDelivers
+  if (declares === undefined) return
+  if (!Array.isArray(declares)) {
+    throw new ProductRegistryValidationError(
+      `product "${productId}" notificationProducerPlatformDelivers must be an array`
+    )
+  }
+  const claims = new Set(manifest.notificationProducerClaims ?? [])
+  const seen = new Set<string>()
+  for (const id of declares) {
+    if (typeof id !== 'string' || id.trim() === '' || id !== id.trim()) {
+      throw new ProductRegistryValidationError(
+        `product "${productId}" notificationProducerPlatformDelivers must contain non-empty trimmed strings`
+      )
+    }
+    if (!id.startsWith(`${productId}.`)) {
+      throw new ProductRegistryValidationError(
+        `product "${productId}" notificationProducerPlatformDelivers must start with "${productId}.", got "${id}"`
+      )
+    }
+    if (seen.has(id)) {
+      throw new ProductRegistryValidationError(
+        `product "${productId}" declares duplicate platform-delivered producer: ${id}`
+      )
+    }
+    if (claims.has(id)) {
+      throw new ProductRegistryValidationError(
+        `product "${productId}" declares the same producer as claimed and platform-delivered: ${id}`
+      )
+    }
+    seen.add(id)
+  }
+}
+
 function assertPublishableEventTopics(manifest: ProductManifest, productId: string): void {
   const topics = manifest.eventTopics
   if (topics === undefined) return
@@ -434,6 +473,7 @@ export function validateDiscoveredProductManifest(
   assertPublishableEventTopics(manifest, productId)
   assertNotificationEvents(manifest, productId)
   assertNotificationProducerClaims(manifest, productId)
+  assertNotificationProducerPlatformDelivers(manifest, productId)
 
   const reservedProductIds = RESERVED_SHELL_ROUTE_PATHS.map((routePath) => routePath.slice(1))
   if (reservedProductIds.includes(productId)) {

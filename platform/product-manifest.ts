@@ -293,6 +293,17 @@ export interface ProductManifest {
    * `unclaimed-producer` 诊断。格式在生成期校验（前缀、非空、去重），存在性只能运行期观察。
    */
   notificationProducerClaims?: readonly string[]
+  /**
+   * 该产品**声明归属、但不让渡投递**的 producerId（契约 §14.1，2026-12-08）。
+   *
+   * 与 `notificationProducerClaims` 的区别只有一个：认领会让渡——产品的 `platform.*` 事件
+   * 从此不由平台发；而这一档**只登记归属，投递仍由平台做**。
+   *
+   * 为什么需要它：`runMarketAnalysis` 这类处理器既发自己产品的事件、又发 `platform.analysis.*`
+   * 失败通知。用 claim 登记它，等于把五类真实失败通知一起吞掉；不登记，日志里永远是一条
+   * `unclaimed-producer`。两难的正确解是第三档，而不是二选一。
+   */
+  notificationProducerPlatformDelivers?: readonly string[]
   productAgentTools?: readonly ProductAgentToolRegistration[]
   assistantTemplates?: readonly ProductAssistantTemplateRegistration[]
   /**

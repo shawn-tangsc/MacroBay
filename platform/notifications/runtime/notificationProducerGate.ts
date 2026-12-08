@@ -32,6 +32,20 @@ export function evaluateProducerGate(input: {
   const owner = input.ownership?.[producerId]
   if (owner !== undefined) {
     if (owner === 'platform') return { action: 'send' }
+    // 产品自有、平台照发：登记了归属，但**不让渡**——`platform.*` 事件（任务失败通知就在这里）
+    // 必须照常投递。诊断只说「这个 handler 归产品、投递仍由平台做」，一次即可。
+    if ('platformDelivers' in owner) {
+      if (!input.seenUnclaimedProducers.has(producerId)) {
+        input.seenUnclaimedProducers.add(producerId)
+        input.diagnostics?.({
+          code: 'platform-delivers-for-product',
+          eventTypeId: input.eventTypeId,
+          producerId,
+          at: input.now
+        })
+      }
+      return { action: 'send' }
+    }
     // 让渡只吞**平台事件**：产品自己的 `<productId>.*` 提交照常走，claim 不能把
     // 产品自有事件整 handler 吞掉。
     if (input.eventTypeId.startsWith('platform.')) {

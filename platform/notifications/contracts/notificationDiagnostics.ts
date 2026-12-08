@@ -13,6 +13,13 @@ export type NotificationDiagnosticsEntry = {
     | 'unclaimed-producer'
     | 'claim-never-registered'
     /**
+     * **产品自有、平台照发**（2026-12-08）：这个 producerId 由产品登记归属，但投递仍由平台做。
+     *
+     * 它不是问题，是**事实**：读者要能从日志里读出「这条事件没被让渡、平台仍然代发」，
+     * 而不是看到一条含糊的 `unclaimed-producer` 就去补 claim——补了会把真实失败通知吞掉。
+     */
+    | 'platform-delivers-for-product'
+    /**
      * 这一侧**只剩一种文案失败**（契约 v2.56 收窄）：按挑选顺序挑不出可发的成品——
      * 两份都没有、或选中的那一段里有裸键 / 花括号 / 内部 id / 指向本条通知的动作词（平台**只拦不改**）。
      *
