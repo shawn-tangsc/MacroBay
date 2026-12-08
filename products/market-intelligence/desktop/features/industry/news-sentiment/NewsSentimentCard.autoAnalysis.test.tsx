@@ -133,6 +133,6 @@ describe('行尾那句与事实段之间的分隔（界面设计 2026-12-09 复�
     const css = readFileSync(join(
       process.cwd(), 'products/market-intelligence/desktop/features/industry/news-sentiment/newsSentiment.css'
     ), 'utf8')
-    expect(css).toMatch(/\[data-news-sentiment-auto-analysis\]\s*\{[^}]*margin-left:\s*6px/)
+    expect(css).toMatch(/\.mi-news-sentiment__driver-meta-facts\s*\{[^}]*margin-right:\s*6px/)
   })
 })
