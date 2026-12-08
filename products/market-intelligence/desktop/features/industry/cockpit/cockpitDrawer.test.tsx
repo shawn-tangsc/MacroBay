@@ -31,6 +31,7 @@ function Harness(): React.JSX.Element {
     open
       ? createElement(CockpitDrawer, {
           text: DRAWER, asset, onAssetChange: setAsset,
+          window: '7d', onWindowChange: () => undefined,
           onClose: () => { setOpen(false) }, returnFocusTo: entry.current
         })
       : null

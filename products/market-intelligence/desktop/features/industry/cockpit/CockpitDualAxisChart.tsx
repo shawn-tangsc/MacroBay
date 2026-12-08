@@ -1,0 +1,93 @@
+import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
+
+/**
+ * 持仓名义额 + 资金费率的双轴时间序列（2026-12-08 抽屉第 4 阶段第 2 段）。
+ *
+ * 两条线一张图，两个轴：
+ * - **橙线＝持仓名义额**，走左轴（美元）；
+ * - **紫线＝资金费率**，走右轴（%/8h），可以正负，零点必须在轴上（不然「谁在付钱」会被画反）。
+ *
+ * 这一层是纯展示：数据由宿主一次读好传进来（页面那两行用的是同一份），抽屉不再自己发请求。
+ * 两腿任一读不到就整段写「未接」，不画半张图——半张图会让人以为另一条是 0。
+ */
+export type CockpitDualAxisChartProps = Readonly<{
+  oi: readonly Readonly<{ observedAt: string; notionalUsd: number }>[]
+  funding: readonly Readonly<{ observedAt: string; ratePercent: number }>[]
+  window: OpenInterestWindow
+  /** 缺口句与两条线的名字，全部走文案。 */
+  text: Readonly<{ notConnected: string; oiLabel: string; fundingLabel: string }>
+  height?: number
+}>
+
+const PADDING = Object.freeze({ left: 8, right: 56, top: 10, bottom: 18 })
+
+export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JSX.Element {
+  const height = props.height ?? 160
+  const oi = props.oi.filter((point) => Number.isFinite(point.notionalUsd) && point.notionalUsd > 0)
+  const funding = props.funding.filter((point) => Number.isFinite(point.ratePercent))
+  if (oi.length < 2 || funding.length < 2) {
+    return <p className="mi-cockpit-drawer__gap">{props.text.notConnected}</p>
+  }
+
+  const width = 768
+  const innerWidth = width - PADDING.left - PADDING.right
+  const innerHeight = height - PADDING.top - PADDING.bottom
+  const times = [...oi.map((p) => Date.parse(p.observedAt)), ...funding.map((p) => Date.parse(p.observedAt))]
+    .filter((value) => Number.isFinite(value))
+  const start = Math.min(...times)
+  const end = Math.max(...times)
+  const span = end - start
+  if (!(span > 0)) return <p className="mi-cockpit-drawer__gap">{props.text.notConnected}</p>
+
+  const x = (instant: string): number => PADDING.left + ((Date.parse(instant) - start) / span) * innerWidth
+
+  const oiValues = oi.map((point) => point.notionalUsd)
+  const oiLow = Math.min(...oiValues)
+  const oiHigh = Math.max(...oiValues)
+  const oiSpan = oiHigh > oiLow ? oiHigh - oiLow : 1
+  const yOi = (value: number): number => PADDING.top + (1 - (value - oiLow) / oiSpan) * innerHeight
+
+  // 费率轴：**零点必须在轴上**，正负两侧等比例，否则零线位置会随数据漂。
+  const fundingValues = funding.map((point) => point.ratePercent)
+  const fundingMagnitude = Math.max(Math.abs(Math.min(...fundingValues)), Math.abs(Math.max(...fundingValues)), 1e-9)
+  const yFunding = (value: number): number =>
+    PADDING.top + (0.5 - (value / (fundingMagnitude * 2)) * 1) * innerHeight * 1
+
+  const path = (points: readonly { at: string; y: number }[]): string =>
+    points.map((point, index) => `${index === 0 ? 'M' : 'L'}${x(point.at).toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
+
+  const oiPath = path(oi.map((point) => ({ at: point.observedAt, y: yOi(point.notionalUsd) })))
+  const fundingPath = path(funding.map((point) => ({ at: point.observedAt, y: yFunding(point.ratePercent) })))
+  const lastOi = oi[oi.length - 1]!
+  const lastFunding = funding[funding.length - 1]!
+
+  return (
+    <svg
+      className="mi-cockpit-drawer__chart" role="img" width="100%" height={height}
+      viewBox={`0 0 ${width} ${height}`} aria-label={`${props.text.oiLabel} / ${props.text.fundingLabel}`}
+      data-cockpit-dual-axis="1" data-window={props.window}
+    >
+      {/* 费率零线：右轴的正负分界，画出来才能读「谁在付钱」。 */}
+      <line
+        x1={PADDING.left} x2={width - PADDING.right} y1={yFunding(0)} y2={yFunding(0)}
+        className="mi-cockpit-drawer__zero" strokeWidth="1"
+      />
+      <path d={oiPath} className="mi-cockpit-drawer__oi-line" fill="none" strokeWidth="1.6" />
+      <path d={fundingPath} className="mi-cockpit-drawer__funding-line" fill="none" strokeWidth="1.2" />
+      {/* 末端标现值：轴外的两个数，与卡面同一量级写法。 */}
+      <text x={width - PADDING.right + 6} y={yOi(lastOi.notionalUsd) + 3} className="mi-cockpit-drawer__axis-value">
+        {compactUsd(lastOi.notionalUsd)}
+      </text>
+      <text x={width - PADDING.right + 6} y={yFunding(lastFunding.ratePercent) + 3} className="mi-cockpit-drawer__axis-value">
+        {`${lastFunding.ratePercent < 0 ? '−' : '+'}${Math.abs(lastFunding.ratePercent).toFixed(4)}%`}
+      </text>
+    </svg>
+  )
+}
+
+function compactUsd(value: number): string {
+  const absolute = Math.abs(value)
+  if (absolute >= 1e9) return `$${(absolute / 1e9).toFixed(2)}B`
+  if (absolute >= 1e6) return `$${(absolute / 1e6).toFixed(1)}M`
+  return `$${Math.round(absolute)}`
+}

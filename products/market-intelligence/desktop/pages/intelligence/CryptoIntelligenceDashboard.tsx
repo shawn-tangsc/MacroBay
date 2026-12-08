@@ -473,6 +473,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       </div>
       {cockpitDrawerOpen ? (
         <CockpitDrawer text={text.cockpitDrawer} asset={cockpitAsset} onAssetChange={setCockpitAsset}
+          positioning={positioningState} funding={fundingRateState}
+          window={positioningWindow} onWindowChange={setPositioningWindow}
           onClose={() => setCockpitDrawerOpen(false)} returnFocusTo={cockpitEntry.current} />
       ) : null}
     </main>

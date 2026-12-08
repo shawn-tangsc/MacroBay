@@ -47,6 +47,8 @@ export type CockpitDrawerText = Readonly<{
   sectionRatiosHow: string
   sectionFootprintHow: string
   sectionLiquidationHow: string
+  anchorFunding: string
+  notConnected: string
   sourceTitle: string
   sourceBands: string
   sourceFrozen: string

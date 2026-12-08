@@ -2,6 +2,9 @@ import { Segmented } from '@platform/ui/components/segmented'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
+import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
 import type { CockpitDrawerText } from './cockpitText'
 
 import './cockpitDrawer.css'
@@ -26,6 +29,11 @@ export type CockpitDrawerProps = Readonly<{
   asOf?: string
   /** 关闭后焦点回到哪里（卡片那一行的入口按钮）。 */
   returnFocusTo?: HTMLElement | null
+  /** 宿主已读好的两腿数据：抽屉只显示，不再发请求。 */
+  positioning?: DashboardPositioningViewState
+  funding?: DashboardFundingRateHistoryState
+  window: OpenInterestWindow
+  onWindowChange: (window: OpenInterestWindow) => void
   onClose: () => void
 }>
 
@@ -60,7 +68,10 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
       {...(props.returnFocusTo === undefined ? {} : { returnFocusTo: props.returnFocusTo })}
     >
       <div className="mi-cockpit-drawer__body" data-cockpit-drawer-body="1">
-        <CockpitDrawerSections text={text} />
+        <CockpitDrawerSections text={text} asset={props.asset} window={props.window}
+          onWindowChange={props.onWindowChange}
+          {...(props.positioning === undefined ? {} : { positioning: props.positioning })}
+          {...(props.funding === undefined ? {} : { funding: props.funding })} />
       </div>
     </MiSideDrawer>
   )

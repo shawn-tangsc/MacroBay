@@ -1,4 +1,8 @@
 import type { CockpitDrawerText } from './cockpitText'
+import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
+import { CockpitDualAxisChart } from './CockpitDualAxisChart'
 
 /**
  * 抽屉正文的骨架（2026-12-08 第 3 阶段）：关键数字条 + 五块各一段 + 锚点导航 + 底部口径。
@@ -11,6 +15,11 @@ import type { CockpitDrawerText } from './cockpitText'
  */
 export type CockpitDrawerSectionsProps = Readonly<{
   text: CockpitDrawerText
+  asset: 'btc' | 'eth'
+  window: OpenInterestWindow
+  onWindowChange: (window: OpenInterestWindow) => void
+  positioning?: DashboardPositioningViewState
+  funding?: DashboardFundingRateHistoryState
 }>
 
 const ANCHORS = [
@@ -33,7 +42,13 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       </nav>
 
       <Section id="dials" title={text.anchorDials} how={text.sectionDials} />
-      <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} />
+      <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow}>
+        <CockpitDualAxisChart
+          {...(seriesLegs(props) ?? { oi: [], funding: [] })}
+          window={props.window}
+          text={{ notConnected: text.notConnected, oiLabel: text.anchorSeries, fundingLabel: text.anchorFunding }}
+        />
+      </Section>
       <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow} />
       <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow} />
       <Section id="liquidation" title={text.anchorLiquidation} how={text.sectionLiquidationHow} />
@@ -45,6 +60,25 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       </section>
     </div>
   )
+}
+
+/**
+ * 两条腿都从宿主那份状态里取：任一条读不到就交给图去写「未接」，不拿空数组当 0。
+ * 这里不读数据、不发请求——数据是页面上那两个 hook 的结果，抽屉只显示。
+ */
+function seriesLegs(props: CockpitDrawerSectionsProps): Readonly<{
+  oi: readonly Readonly<{ observedAt: string; notionalUsd: number }>[]
+  funding: readonly Readonly<{ observedAt: string; ratePercent: number }>[]
+}> | undefined {
+  const positioning = props.positioning
+  const funding = props.funding
+  if (positioning === undefined || positioning.state !== 'available') return undefined
+  const oi = props.asset === 'eth' ? positioning.eth : positioning.btc
+  const series = funding?.state === 'available' || funding?.state === 'partial'
+    ? (props.asset === 'eth' ? funding.eth : funding.btc)
+    : undefined
+  if (series === undefined) return undefined
+  return { oi, funding: series }
 }
 
 /** 一段：小标题 + 「怎么看」 + 图体（第 4 阶段往里填）。 */
