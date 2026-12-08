@@ -64,7 +64,13 @@ function readTrigger(value: Record<string, unknown>): NonNullable<SessionNarrati
     }).slice(0, 2)
     : []
   const revision = readRevision(record.revision)
-  return { ruleId: record.ruleId, ...(dataDay === undefined ? {} : { dataDay }), readings, ...(revision === undefined ? {} : { revision }) }
+  return {
+    ruleId: record.ruleId,
+    ...(dataDay === undefined ? {} : { dataDay }),
+    readings,
+    ...(revision === undefined ? {} : { revision }),
+    ...(record.retry === true ? { retry: true as const } : {})
+  }
 }
 
 /** 修订前后的两个值：都必须是有限数，缺一个就整块不出现（正文退回不带前后值那句）。 */

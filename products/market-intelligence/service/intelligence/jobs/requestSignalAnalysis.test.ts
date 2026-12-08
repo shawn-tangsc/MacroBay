@@ -21,14 +21,19 @@ type LedgerRow = { id: string; eventGroupId: string; triggerKey: string; changeH
 function fakeRepository() {
   const groups = new Map<string, EventGroup>()
   const ledger: LedgerRow[] = []
+  /** 运行行：补跑判据读它的 `status`（`failed` 才补，`running` 不许补）。 */
+  const runs = new Map<string, Readonly<{ id: string; status: string }>>()
   return {
     groups,
     ledger,
+    runs,
     repository: {
       appendEventGroup: (group: EventGroup) => { groups.set(group.id, group) },
       findEventGroupByMergeKey: (mergeKey: string) => [...groups.values()].find(group => group.mergeKey === mergeKey),
       listEventGroups: () => [...groups.values()],
       listRuns: () => [] as readonly unknown[],
+      // 补跑判据读的是**库里的运行状态**：假仓库给一个可塞的 map，测试按需放一行。
+      getRun: (id: string) => runs.get(id),
       // 线的判据（`interpretationKindForGroup`）要读快照：空数组＝这个组还没有带触发指针的快照，
       // 于是只看组类型。真仓库同签名，这里不另造一套语义。
       listSnapshots: () => [] as readonly unknown[],
@@ -55,7 +60,12 @@ function fakeRepository() {
           return {
             id: existing.id,
             created: false,
-            previous: { decision: existing.decision, reasonCode: existing.reasonCode, ...previousValuesInLedger(existing) }
+            previous: {
+              decision: existing.decision,
+              reasonCode: existing.reasonCode,
+              analysisRunId: existing.analysisRunId,
+              ...previousValuesInLedger(existing)
+            }
           }
         }
         ledger.push({ ...value, decision: 'queued', snapshotHash: null, analysisRunId: null })
@@ -123,7 +133,7 @@ function request(overrides: Partial<ModuleSignal> = {}, groupType: SignalAnalysi
 }
 
 function entry(overrides: Readonly<{ inFlightFreeze?: boolean; fail?: boolean; enabled?: boolean }> = {}) {
-  const { groups, ledger, repository } = fakeRepository()
+  const { groups, ledger, repository, runs } = fakeRepository()
   const { enqueued, jobRuntime } = fakeJobs(overrides)
   let sequence = 0
   const service = createSignalAnalysisRequest({
@@ -133,7 +143,7 @@ function entry(overrides: Readonly<{ inFlightFreeze?: boolean; fail?: boolean; e
     idFactory: () => `${++sequence}`,
     isEnabled: async () => overrides.enabled ?? true
   })
-  return { service, groups, ledger, repository, enqueued, jobRuntime }
+  return { service, groups, ledger, repository, enqueued, jobRuntime, runs }
 }
 
 it('names every module signal as the event line, never the calendar line', () => {
@@ -310,6 +320,73 @@ it('queues one run per bucket, so the same signal does not call the model twice'
 
   expect(ledger).toHaveLength(1)
   expect(enqueued).toHaveLength(1)
+})
+
+it('账本行在、但那次的运行失败了：当天补跑一次（:retry1），重启不会吃掉分析', async () => {
+  // 2026-12-08 真缺陷：账本行写好后应用重启，运行变成 analysis-run-interrupted，
+  // 之后每 15 分钟都因为「已有行」判重复，一整天一条分析都没有。
+  const { service, ledger, enqueued, runs } = entry()
+  expect((await service(request())).state).toBe('queued')
+  // 库里那一行指向的运行失败了（模拟重启打断）。
+  runs.set('mi-ar-1', { id: 'mi-ar-1', status: 'failed' })
+  ledger[0]!.analysisRunId = 'mi-ar-1'
+  const retried = await service(request())
+  expect(retried.state).toBe('queued')
+  expect(ledger.map(row => row.changeHash)).toEqual([
+    'oi|oi-liquidation-proxy|BTC|2026-11-03T06:30',
+    'oi|oi-liquidation-proxy|BTC|2026-11-03T06:30:retry1'
+  ])
+  expect(enqueued).toHaveLength(2)
+})
+
+it('运行成功过：仍判重复，不许因为「想再跑一次」放开', async () => {
+  const { service, ledger, enqueued, runs } = entry()
+  await service(request())
+  runs.set('mi-ar-1', { id: 'mi-ar-1', status: 'succeeded' })
+  ledger[0]!.analysisRunId = 'mi-ar-1'
+  expect((await service(request())).state).toBe('duplicate')
+  expect(enqueued).toHaveLength(1)
+})
+
+it('补跑那一行也失败了：不再补（每个数据日最多一次）', async () => {
+  const { service, ledger, enqueued, runs } = entry()
+  await service(request())
+  runs.set('mi-ar-1', { id: 'mi-ar-1', status: 'failed' })
+  ledger[0]!.analysisRunId = 'mi-ar-1'
+  expect((await service(request())).state).toBe('queued')
+  expect((await service(request())).state).toBe('duplicate')
+  expect(enqueued).toHaveLength(2)
+})
+
+it('运行还在跑（running）：不许补跑，防并发', async () => {
+  const { service, ledger, enqueued, runs } = entry()
+  await service(request())
+  runs.set('mi-ar-1', { id: 'mi-ar-1', status: 'running' })
+  ledger[0]!.analysisRunId = 'mi-ar-1'
+  expect((await service(request())).state).toBe('duplicate')
+  expect(enqueued).toHaveLength(1)
+})
+
+it('重启后同一数据日也能补：判据读库里的运行状态，不读进程内状态', async () => {
+  const { ledger, repository, runs } = entry()
+  const wiring = () => {
+    const { enqueued, jobRuntime } = fakeJobs()
+    return {
+      enqueued,
+      service: createSignalAnalysisRequest({
+        repository: repository as never, jobRuntime: jobRuntime as never,
+        now: () => asOf, idFactory: () => '1', isEnabled: async () => true
+      })
+    }
+  }
+  const before = wiring()
+  expect((await before.service(request())).state).toBe('queued')
+  runs.set('mi-ar-1', { id: 'mi-ar-1', status: 'failed' })
+  ledger[0]!.analysisRunId = 'mi-ar-1'
+  // 第二次装配＝重启后的进程：没有内存里的任何东西，只有库。
+  const after = wiring()
+  expect((await after.service(request())).state).toBe('queued')
+  expect(after.enqueued).toHaveLength(1)
 })
 
 it('同一数据日的数被改大 30%（T+1 补报）：判修订，用 :rev1 键再跑一次', async () => {

@@ -25,6 +25,8 @@ export type TriggerNoteNames = Readonly<{
   triggerSentenceNoReadings: string
   /** 「数据修订」那一档的句子（前后两个值都要念出来）；缺省就不写修订句。 */
   triggerRevision?: string
+  /** 「补跑」那一档的句子：上次没跑成，这次重来（别让读者以为又来了新数据）。 */
+  triggerRetry?: string
   rule: Readonly<Record<string, string>>
   value: Readonly<Record<string, string>>
 }>
@@ -47,6 +49,10 @@ export function composeTriggerNote(
     const percent = /pct|percent/iu.test(reading.key)
     return `${label} ${reading.value.toLocaleString(locale)}${percent ? '%' : ''}`
   })
+  // 补跑档（用户 2026-12-08）：上次没跑成，这次重来——不许让读者以为又来了新数据。
+  if (trigger.retry === true && names.triggerRetry !== undefined) {
+    return names.triggerRetry.replace('{rule}', rule).replace('{day}', trigger.dataDay)
+  }
   // 数据修订档（用户 2026-12-08 拍板 A）：写明「数被改了」与前后两个值，读者才知道为什么又跑一次。
   const revision = trigger.revision
   if (revision !== undefined && names.triggerRevision !== undefined) {

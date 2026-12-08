@@ -50,7 +50,7 @@ const render = (value: MarketAnalysisTimelineDetail): string => {
   return host.textContent ?? ''
 }
 
-const quietNarrative = (trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }> }>) => ({
+const quietNarrative = (trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }>; retry?: boolean }>) => ({
   previous: '稳定币总量今天几乎没动，但已连续四天净流出。',
   judgement: '1 日净减 8.4 亿美元；连续四个交易日同向。',
   expectation: '只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废。',
@@ -81,6 +81,14 @@ describe('读数触发的正文首句', () => {
     }, 'signal.etf-flows.etf-flow-anomaly'))
     expect(body).toContain('数据修订')
     expect(body).toContain('净流出从 -480,000,000 修到 -1,060,000,000')
+  })
+
+  it('补跑：那句写明「上次没跑成、这次补跑」，不让读者以为又来了新数据', () => {
+    const body = render(detail({
+      sessionNarrative: quietNarrative({ ruleId: 'stablecoin-daily-arrival', dataDay: '2026-12-07', readings: [], retry: true })
+    }, 'signal.capital.stablecoin-daily-arrival'))
+    expect(body).toContain('上次没跑成')
+    expect(body).toContain('补跑')
   })
 
   it('手动触发：正文第一段是结论，不出现「刚刚触发」也不出现「手动发起」', () => {

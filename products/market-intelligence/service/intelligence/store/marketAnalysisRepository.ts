@@ -18,7 +18,7 @@ import {
   parseSignalEvidence, signalEvidenceJson, type SignalEvidence
 } from '../../../contracts/moduleSignalEvidence'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
-import { previousValuesOf } from './signalLedgerPreviousValues'
+import { ledgerClaimPreviousOf } from './signalLedgerPreviousValues'
 import { canonicalizeMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } from './marketAnalysisStoreAssembly'
@@ -336,18 +336,18 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     appendSignalTrigger(value: Readonly<{
       id: string; eventGroupId: string; triggerKey: string; changeHash: string
       reasonCode: string; evidence: SignalEvidence | null; createdAt: string
-    }>): Readonly<{ id: string; created: boolean; previous: Readonly<{ decision: string; reasonCode: string; values?: Readonly<Record<string, number>> }> | null }> {
+    }>): Readonly<{ id: string; created: boolean; previous: Readonly<{ decision: string; reasonCode: string; analysisRunId?: string | null; values?: Readonly<Record<string, number>> }> | null }> {
       const evidenceJson = signalEvidenceJson('queued', value.evidence)
       const inserted = sqlite.database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,delivered_at,evidence_json) values (?,?,?,?,?,?,?,?,?,?,?,?) on conflict(event_group_id,trigger_key,change_hash) do nothing`)
         .run(value.id, 1, value.eventGroupId, value.triggerKey, value.changeHash, 'queued', value.reasonCode, null, null, value.createdAt, value.createdAt, evidenceJson)
       if (Number(inserted.changes) === 1) return { id: value.id, created: true, previous: null }
-      const row = sqlite.database.prepare('select id,decision,reason_code,evidence_json from mi_analysis_trigger_ledger where event_group_id=? and trigger_key=? and change_hash=?')
+      const row = sqlite.database.prepare('select id,decision,reason_code,evidence_json,analysis_run_id from mi_analysis_trigger_ledger where event_group_id=? and trigger_key=? and change_hash=?')
         .get(value.eventGroupId, value.triggerKey, value.changeHash) as Row | undefined
       // Deleted between the insert and this read: a duplicate cannot be reported for a row that is
       // gone, so fail closed with no `previous` and let the caller treat it as not claimed.
       if (!row) return { id: value.id, created: false, previous: null }
       // 上一行的读数一起带回去：「这次是不是数据修订」只在这里比得上（`decideSignalRevision`）。
-      return { id: String(row.id), created: false, previous: { decision: String(row.decision), reasonCode: String(row.reason_code), ...previousValuesOf(row.evidence_json) } }
+      return { id: String(row.id), created: false, previous: ledgerClaimPreviousOf(row as never) }
     },
     /**
      * Re-opens the one attempt whose enqueue failed, and nothing else.

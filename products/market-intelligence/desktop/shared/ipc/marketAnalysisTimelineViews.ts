@@ -309,7 +309,7 @@ export type MarketAnalysisTimelineDetail = Readonly<{
        * 读数触发的依据（规则 id + 数据日 + 关键读数）：正文最开头那句「刚刚发生了什么」。
        * 手动触发没有它——手动也不许写「这次是你手动发起的」占正文。
        */
-      trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }> }>
+      trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }>; retry?: boolean }>
     }>
     /** 盘口的两段动作；与四段并存，操作建议下各占一行。 */
     sessionPlan?: Readonly<{ suggested: string; avoid: string }>

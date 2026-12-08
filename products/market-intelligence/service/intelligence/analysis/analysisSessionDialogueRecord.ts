@@ -122,6 +122,8 @@ function narrativeTriggerBasisOf(
   readings: readonly Readonly<{ key: string; value: number }>[]
   /** 这一跑是「数据修订」那一档：带上被改的那一键与前后两个值。 */
   revision?: Readonly<{ key: string; previous: number; current: number }>
+  /** 这一跑是「补跑」那一档：上次没跑成（失败/被中断），这次重来一次。 */
+  retry?: boolean
 }> | undefined {
   if (repository === undefined || run === undefined) return undefined
   const triggerKey = run.triggerKey ?? ''
@@ -141,12 +143,15 @@ function revisionOf(
   repository: AnalysisOrchestratorRepository,
   run: Readonly<{ id: string; eventGroupId: string }>,
   evidence: ReturnType<typeof readRunTriggerEvidence>
-): Readonly<{ revision?: Readonly<{ key: string; previous: number; current: number }> }> {
+): Readonly<{ revision?: Readonly<{ key: string; previous: number; current: number }>; retry?: boolean }> {
   if (evidence === null || !('signals' in evidence)) return {}
   const rows = repository.listTriggerLedger?.(run.eventGroupId) ?? []
   const own = rows.find(row => row.analysisRunId === run.id)
   const changeHash = own?.changeHash
-  if (typeof changeHash !== 'string' || !changeHash.endsWith(':rev1')) return {}
+  if (typeof changeHash !== 'string') return {}
+  // 补跑那一档：正文要写明「上次没跑成、这次补跑」，别让读者以为又来了新数据。
+  if (changeHash.endsWith(':retry1')) return { retry: true }
+  if (!changeHash.endsWith(':rev1')) return {}
   const base = rows.find(row => row.changeHash === changeHash.slice(0, -':rev1'.length))
   if (base?.evidenceJson === null || base?.evidenceJson === undefined) return {}
   const previous = parseSignalEvidence('queued', base.evidenceJson)

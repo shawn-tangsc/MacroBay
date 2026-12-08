@@ -203,7 +203,12 @@ it('records a signal attempt once, and a duplicate leaves every column untouched
   // 上一行的读数一起带回来（数据修订判据要它）：这里的 previous 是那一刻写下的读数。
   expect(again).toEqual({
     id: 'mi-tl-s-1', created: false,
-    previous: { decision: 'queued', reasonCode: 'signal-high-triggered', values: { dropPct: -1.9, volumeMultiple: 3.4 } }
+    previous: {
+      decision: 'queued', reasonCode: 'signal-high-triggered',
+      // 还带上「这一行指向的运行」（补跑判据读它的状态）；这一次行还没挂运行，所以是 null。
+      analysisRunId: null,
+      values: { dropPct: -1.9, volumeMultiple: 3.4 }
+    }
   })
   expect(repo.listTriggerLedger(eventGroupId)).toHaveLength(1)
   // Every column, evidence included: nothing about the second call may leak into the stored row.

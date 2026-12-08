@@ -14,3 +14,31 @@ export function previousValuesOf(evidenceJson: unknown): Readonly<{ values?: Rea
   const first = parsed.signals[0]
   return first === undefined ? {} : { values: { ...first.values } }
 }
+
+/**
+ * 抢行失败时回给调用方的「上一行」：决定/原因码/指向的运行/上一次的读数。
+ *
+ * 一起搬到这里是为了 `marketAnalysisRepository` 的行数（贴着 500 行门禁）：
+ * 这一段是「读一行的字段」而不是查询本身，挪出来不影响谁能读库。
+ */
+export type LedgerClaimPrevious = Readonly<{
+  decision: string
+  reasonCode: string
+  analysisRunId: string | null
+  values?: Readonly<Record<string, number>>
+}>
+
+export function ledgerClaimPreviousOf(row: Readonly<{
+  decision: unknown
+  reason_code: unknown
+  analysis_run_id?: unknown
+  evidence_json?: unknown
+}>): LedgerClaimPrevious {
+  const runId = row.analysis_run_id
+  return {
+    decision: String(row.decision),
+    reasonCode: String(row.reason_code),
+    analysisRunId: runId === null || runId === undefined ? null : String(runId),
+    ...previousValuesOf(row.evidence_json)
+  }
+}

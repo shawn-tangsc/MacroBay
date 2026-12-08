@@ -35,6 +35,8 @@ export type TriggerOriginNames = Readonly<{
   triggerSentenceNoReadings?: string
   /** 「数据修订」那一档的句子（前后两个值都要念出来）。 */
   triggerRevision?: string
+  /** 「补跑」那一档的句子（上次没跑成）。 */
+  triggerRetry?: string
 }>
 
 /**

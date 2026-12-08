@@ -6,6 +6,7 @@ import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '../../..
 import { eventGroupPolicy } from '../analysis/eventGroupService'
 import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { decideSignalRevision, signalRevisionPolicy } from '../analysis/analysisSignalRevisionPolicy'
+import { isRetryableRun, signalRunRetryPolicy } from '../analysis/analysisSignalRunRetryPolicy'
 import { interpretationKindForGroup } from '../analysis/analysisInterpretationKind'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
@@ -201,6 +202,29 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         (signalTriggerRetryPolicy.reasonCodes as readonly string[]).includes(String(claimed.previous?.reasonCode))
       if (!retryable) {
         /**
+         * **补跑**（用户 2026-12-08 真缺陷）：账本行写好了，但它指向的那次运行**没跑成**——
+         * 2026-12-08 早 00:20 用户重启，运行变成 `analysis-run-interrupted`，之后每 15 分钟的扫描
+         * 都因为「账本里已有行」判重复，一整天一条分析都没有。
+         *
+         * 判据只看库里的运行状态（重启后要能补），每个数据日最多补一次：`:retry1` 键存在就止。
+         */
+        const previousRunId = claimed.previous?.analysisRunId
+        const previousRun = previousRunId === null || previousRunId === undefined ? undefined : deps.repository.getRun(previousRunId)
+        if (isRetryableRun(previousRun)) {
+          const retried = deps.repository.appendSignalTrigger({
+            id: `mi-ledger-${deps.idFactory()}`,
+            eventGroupId: group.id,
+            triggerKey,
+            changeHash: `${primary.signal.dedupeKey}${signalRunRetryPolicy.retryKeySuffix}`,
+            reasonCode,
+            evidence,
+            createdAt: deps.now()
+          })
+          // 补跑那行已经在（当天补过一次）：不再补——一次中断不该变成无限重试。
+          if (!retried.created) return { state: 'duplicate', groupId: group.id, attemptLedgerId: retried.id }
+          claimed = retried
+        } else {
+        /**
          * **数据修订**（用户 2026-12-08 拍板 A 方案）：同一数据日、同一规则，数被改了且改得够大，
          * 允许再跑一次。案例：ETF 12-04 那天先跑过一次（4.8 亿），T+1 补报把它改成 10.6 亿，
          * 通知照发、分析却被去重吞掉，读者只看到「有新数据」没有任何解读。
@@ -225,6 +249,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         // 当天已经修订过（rev1 行在）：这一次仍算重复——「又改了」不值得第二条解读。
         if (!revised.created) return { state: 'duplicate', groupId: group.id, attemptLedgerId: revised.id }
         claimed = revised
+        }
       } else try {
         deps.repository.rewriteSignalTrigger(claimed.id, { decision: 'queued', reasonCode, evidence, deliveredAt: deps.now() })
       } catch (error) {
