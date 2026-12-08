@@ -36,6 +36,10 @@ export type CockpitDrawerText = Readonly<{
   /** 锚点导航的可访问名 + 五个锚点文字（顺序＝用户点名的顺序）。 */
   navLabel: string
   anchorDials: string
+  /** 三只表各自的表名：与卡面同一句话（`cockpit.dialFlow` 等），不另起措辞。 */
+  dialFlow: string
+  dialRisk: string
+  dialRemaining: string
   anchorSeries: string
   anchorRatios: string
   anchorFootprint: string

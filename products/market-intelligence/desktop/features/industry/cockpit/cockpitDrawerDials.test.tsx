@@ -1,0 +1,131 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+
+import { productText } from '../../../shared/i18n/productText'
+import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import type { LiquidationMapReferenceResult } from '../../../../contracts/liquidationMapReference'
+import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
+
+/**
+ * 抽屉第 ① 段：三只表放大（2026-12-09）。
+ *
+ * 判据是「**与卡面同源**」，不是「画出来了」：抽屉里显示的三个数，必须等于用同一份输入走
+ * `cockpitCardInputs` + `cockpitCardView` 算出来的那三个数。把抽屉里那段改成自己算（换一个窗口、
+ * 少一个数据源），这条立刻红——这正是「两处各算一套」会长出来的形状。
+ */
+const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
+const POSITIONING_TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+
+const at = (minutesAgo: number) => new Date(Date.UTC(2026, 11, 9, 2, 0) - minutesAgo * 60_000).toISOString()
+
+/** 97 个点：末点比 24 小时前 +3.00%，与卡面用例同一套判据。 */
+const series = Array.from({ length: 97 }, (_, index) => ({
+  observedAt: at((96 - index) * 15),
+  notionalUsd: index === 0 ? 3e9 : 3.09e9
+}))
+
+const positioning: DashboardPositioningViewState = {
+  state: 'available',
+  window: '24h',
+  btc: series,
+  eth: series,
+  hints: [],
+  hiddenHits: 0,
+  signal: { state: 'hidden' },
+  onReload: () => undefined
+}
+
+const liquidation: Extract<LiquidationMapReferenceResult, { state: 'available' }> = {
+  state: 'available',
+  asOf: '2026-12-09T02:00:00.000Z',
+  asset: 'btc',
+  lastPrice: 44_500,
+  rangeLow: 43_000,
+  rangeHigh: 46_000,
+  notionalUnit: 'usd',
+  estimated: true,
+  levels: [{ price: 44_100, notionalUsd: 9e7 }, { price: 45_200, notionalUsd: 4e7 }]
+}
+
+const roots: ReturnType<typeof createRoot>[] = []
+
+afterEach(async () => {
+  for (const root of roots.splice(0)) await act(async () => { root.unmount() })
+  document.body.innerHTML = ''
+})
+
+async function mount(props: Readonly<{
+  positioning?: DashboardPositioningViewState
+  liquidation?: Readonly<{
+    state: { state: 'available'; result: Extract<LiquidationMapReferenceResult, { state: 'available' }> }
+    reload: () => void
+    enabled: boolean
+    setEnabled: (on: boolean) => void
+  }>
+}> = {}): Promise<HTMLElement> {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => {
+    root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
+      positioningText: POSITIONING_TEXT,
+      ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
+      ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
+    }) }))
+  })
+  return host
+}
+
+const dialValues = (host: HTMLElement): Record<string, string> => {
+  const out: Record<string, string> = {}
+  for (const node of host.querySelectorAll<HTMLElement>('[data-cockpit-slot="dials"] [data-dial-value]')) {
+    out[node.getAttribute('data-dial-value')!] = node.textContent ?? ''
+  }
+  return out
+}
+
+describe('抽屉第 ① 段 · 三只表放大', () => {
+  it('三只表都在，读数与卡面同一份 view（同一份输入算出来的那三个数）', async () => {
+    const host = await mount({
+      positioning,
+      liquidation: { state: { state: 'available', result: liquidation }, reload: () => undefined, enabled: false, setEnabled: () => undefined }
+    })
+    const shown = dialValues(host)
+    expect(Object.keys(shown).sort()).toEqual([DRAWER.dialFlow, DRAWER.dialRemaining, DRAWER.dialRisk].sort())
+
+    // 同源判据：抽屉显示的值 === 用同一份输入走卡面那条派生链算出来的值。
+    const view = cockpitCardView(cockpitCardInputs({
+      asset: 'btc', positioning,
+      liquidation: { state: { state: 'available', result: liquidation } }
+    }))
+    expect(shown[DRAWER.dialFlow]).toBe(`+${view.left.change24hPct!.toFixed(2)}%`)
+    expect(shown[DRAWER.dialRemaining]).toBe(`$${(view.right.notionalUsd! / 1e9).toFixed(2)}B`)
+    expect(shown[DRAWER.dialRisk]).not.toBe(DRAWER.notConnected)
+  })
+
+  it('ETH 没有清算位：中间那只表写「未接」，且不画指针', async () => {
+    const host = await mount({ positioning })
+    const shown = dialValues(host)
+    expect(shown[DRAWER.dialRisk]).toBe(DRAWER.notConnected)
+    const dials = host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
+    expect(dials).toHaveLength(3)
+    // 没有读数就没有针：一根指到 0 的针等于给了一个数。
+    expect(dials[1]!.querySelectorAll('.mi-cockpit-drawer__dial-needle')).toHaveLength(0)
+    // 另外两只表照常指。
+    expect(dials[0]!.querySelectorAll('.mi-cockpit-drawer__dial-needle')).toHaveLength(1)
+  })
+
+  it('一段数据都没有：三只表都写「未接」，一根针都不画', async () => {
+    const host = await mount()
+    const shown = dialValues(host)
+    expect(Object.values(shown).every(value => value === DRAWER.notConnected)).toBe(true)
+    expect(host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-needle')).toHaveLength(0)
+  })
+})

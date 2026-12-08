@@ -113,3 +113,77 @@
   line-height: var(--line-meta);
   color: var(--muted);
 }
+
+/* 第 ① 段：三只表放大（2026-12-09）。中央 Ø150 弧 + 指针，下面三条刻度条。
+   颜色全走卡内既有 token：弧用线色、指针用正文色、缺口与底片跟着表面走，不新造色值。 */
+.mi-cockpit-drawer__dials {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  justify-items: center;
+  padding: 8px 0;
+}
+
+.mi-cockpit-drawer__dial {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.mi-cockpit-drawer__dial-arc {
+  fill: none;
+  stroke: var(--mi-dashboard-line);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.mi-cockpit-drawer__dial-needle {
+  stroke: var(--mi-dashboard-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.mi-cockpit-drawer__dial-hub {
+  fill: var(--mi-dashboard-text);
+}
+
+.mi-cockpit-drawer__dial-caption {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.mi-cockpit-drawer__dial-label {
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 读数用等宽 + tabular：三只表的数字竖直对齐，扫一眼就能比。 */
+.mi-cockpit-drawer__dial-value {
+  color: var(--mi-dashboard-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 横向刻度条：与 `cockpitDrawerDialMetrics` 对账（260 × 10），三段刻度只交代量程。 */
+.mi-cockpit-drawer__dial-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  width: 260px;
+  height: 10px;
+  border-bottom: 1px solid var(--mi-dashboard-line);
+}
+
+.mi-cockpit-drawer__dial-strip i {
+  width: 1px;
+  height: 6px;
+  background: var(--mi-dashboard-muted);
+}
+
+.mi-cockpit-drawer__dial-strip i:first-child { justify-self: start; }
+.mi-cockpit-drawer__dial-strip i:last-child { justify-self: end; }

@@ -2,7 +2,8 @@ import { cockpitPriceRuler, cockpitRiskReading } from '../../../../contracts/coc
 import { footprintDensityPolicy } from '../../../../contracts/footprintDensity'
 import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
 import type { LiquidationMapReferenceResult } from '../../../../contracts/liquidationMapReference'
-import type { DashboardFundingRateHistoryPoint } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
+import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
 
 /**
  * 卡面的**唯一派生层**（2026-12-08）：数据 → 原型的八个数字 + 四根针的角度 + 价位尺 + 三条线。
@@ -77,6 +78,37 @@ export const cockpitCardPolicy = Object.freeze({
   /** 「24 小时前」在 15 分钟序列里的位置：24 小时 = 96 格。 */
   barsPerDay: 96
 })
+
+/**
+ * 从宿主那四份状态里取出卡面要的输入（2026-12-09）。
+ *
+ * 卡面与抽屉**读同一份 view**：两边都从这里取输入、再交给 `cockpitCardView` 算一次。
+ * 抽屉里另写一段「取哪条序列、什么才算 available」的判据，就会在两处各算一套读数。
+ */
+export function cockpitCardInputs(from: Readonly<{
+  asset: CockpitCardAsset
+  positioning?: DashboardPositioningViewState
+  funding?: DashboardFundingRateHistoryState
+  ratio?: Readonly<{ state: Readonly<{ state: string }> & Partial<Readonly<{ result: Extract<LongShortRatioResult, { state: 'available' }> }>> }>
+  liquidation?: Readonly<{ state: Readonly<{ state: string }> & Partial<Readonly<{ result: Extract<LiquidationMapReferenceResult, { state: 'available' }> }>> }>
+}>): CockpitCardInputs {
+  const { asset } = from
+  const positioningSeries = from.positioning?.state === 'available'
+    ? (asset === 'eth' ? from.positioning.eth : from.positioning.btc)
+    : undefined
+  const fundingSeries = from.funding?.state === 'available' || from.funding?.state === 'partial'
+    ? (asset === 'eth' ? from.funding.eth : from.funding.btc)
+    : undefined
+  const ratio = from.ratio?.state.state === 'available' ? from.ratio.state.result : undefined
+  const liquidation = from.liquidation?.state.state === 'available' ? from.liquidation.state.result : undefined
+  return {
+    asset,
+    ...(positioningSeries === undefined ? {} : { notionalSeries: positioningSeries }),
+    ...(fundingSeries === undefined ? {} : { fundingSeries }),
+    ...(ratio === undefined ? {} : { ratio }),
+    ...(liquidation === undefined ? {} : { liquidation })
+  }
+}
 
 export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
   const notional = (inputs.notionalSeries ?? []).filter((point) => Number.isFinite(point.notionalUsd) && point.notionalUsd > 0)

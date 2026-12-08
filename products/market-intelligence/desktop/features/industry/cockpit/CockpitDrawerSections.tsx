@@ -5,6 +5,8 @@ import type { OpenInterestWindow } from '../../../../contracts/openInterestHisto
 import { Switch } from 'antd'
 
 import { CockpitDualAxisChart } from './CockpitDualAxisChart'
+import { CockpitDrawerDials } from './CockpitDrawerDials'
+import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
 import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
 import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'
 import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
@@ -58,6 +60,14 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   const bands = liquidationOn && props.liquidation?.state.state === 'available'
     ? footprintLiquidationBands(props.liquidation.state.result, props.asset)
     : []
+  // 卡面那份读数（同一份输入、同一个派生函数）：三只表放大读它，不另算。
+  const view = cockpitCardView(cockpitCardInputs({
+    asset: props.asset,
+    ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
+    ...(props.funding === undefined ? {} : { funding: props.funding }),
+    ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
+    ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
+  }))
   const liquidationNote = props.positioning === undefined ? undefined : positioningLiquidationNote(props.positioning)
   const liquidationNoteText = props.positioningText === undefined
     ? undefined
@@ -71,7 +81,11 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         ))}
       </nav>
 
-      <Section id="dials" title={text.anchorDials} how={text.sectionDials} />
+      <Section id="dials" title={text.anchorDials} how={text.sectionDials}>
+        {/* 三只表放大：读数与卡面**同一份 view**（同一个 `cockpitCardInputs` + `cockpitCardView`）。
+            抽屉里不取序列、不判 available、不自己乘除——两处各算一套就会给出两个数。 */}
+        <CockpitDrawerDials view={view} text={text} />
+      </Section>
       <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow}>
         <CockpitDualAxisChart
           {...(seriesLegs(props) ?? { oi: [], funding: [] })}

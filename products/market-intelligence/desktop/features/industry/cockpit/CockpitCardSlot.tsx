@@ -4,7 +4,7 @@ import type { DashboardFundingRateHistoryState } from '../../../pages/intelligen
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
-import { cockpitCardView, cockpitRenderFromView } from './cockpitCardData'
+import { cockpitCardInputs, cockpitCardView, cockpitRenderFromView } from './cockpitCardData'
 
 import { CockpitCard } from './CockpitCard'
 import { staticCockpitRender } from './cockpitStaticRender'
@@ -45,18 +45,14 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
     || props.ratio !== undefined || props.liquidation !== undefined
   const render = useMemo(() => {
     if (!live) return staticCockpitRender(props.asset, props.text)
-    const view = cockpitCardView({
+    // 取输入这一步与抽屉共用（`cockpitCardInputs`）：两处各写一段判据，就会各算一套读数。
+    const view = cockpitCardView(cockpitCardInputs({
       asset: props.asset,
-      ...(props.positioning?.state === 'available' ? { notionalSeries: props.asset === 'eth' ? props.positioning.eth : props.positioning.btc } : {}),
-      ...(props.funding?.state === 'available' || props.funding?.state === 'partial'
-        ? (() => {
-            const series = props.asset === 'eth' ? props.funding?.eth : props.funding?.btc
-            return series === undefined ? {} : { fundingSeries: series }
-          })()
-        : {}),
-      ...(props.ratio?.state.state === 'available' ? { ratio: props.ratio.state.result } : {}),
-      ...(props.liquidation?.state.state === 'available' ? { liquidation: props.liquidation.state.result } : {})
-    })
+      ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
+      ...(props.funding === undefined ? {} : { funding: props.funding }),
+      ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
+      ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
+    }))
     return cockpitRenderFromView(view, props.text, formatTime)
   }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, formatTime])
   return (
