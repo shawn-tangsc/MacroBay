@@ -161,6 +161,7 @@ export const marketIntelligenceProductManifest = {
     { method: 'intelligence.queryCapitalConditionsSnapshot' },
     { method: 'intelligence.queryFearGreedSnapshot' },
     { method: 'intelligence.querySentimentOptionsCard' },
+    { method: 'intelligence.queryCockpitReadings' },
     { method: 'intelligence.dailyBriefing.getToday' },
     { method: 'intelligence.dailyBriefing.list' },
     { method: 'intelligence.dailyBriefing.get' },
