@@ -166,31 +166,44 @@ it('drives the flow animation from the ring centre, not from a hard-coded pixel'
   expect(card.style.getPropertyValue('--mi-clock-center-y')).toBe(`${clockCardCenter.svgY}px`)
   expect(clockCardCenter.svgX).toBe(clockCardGeometry.cardWidth / 2)
   const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
-  // 流光绕圆心转：transform-origin 取圆心常量，8 秒一圈。
-  const flow = /\.mi-clock__flow-spin \{([^}]*)\}/u.exec(css)?.[1] ?? ''
-  expect(flow).toContain('transform-origin: 126px 124px')
-  expect(flow).toContain('animation: mi-clock-flow-spin 8s linear infinite')
+  // 流光绕圆心转：transform-origin 取圆心变量（来自几何常量），8 秒一圈。
+  const flow = /\.mi-clock__orbit \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+  expect(flow).toContain('transform-origin: var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%)')
+  expect(flow).toContain('animation: mi-clock-spin 8s linear infinite')
 })
 
 /**
- * 遮罩不许挂在旋转组里（用户 2026-12「流光又断」的真因）。
+ * 断口不许跟着光转（用户 2026-12「流光又断」的真因）。
  *
- * SVG 的 mask 内容按被遮罩元素所在的 user space 解析：把遮罩写进 `.mi-clock__flow-spin`
- * 会让 210°–240° 那个断口跟着光一起转，光走到哪儿就在哪儿开一个洞。
- * 判据：旋转组自身与它内部都不许带 mask；遮罩只能由**外层静态组**引用。
+ * 现在两层是父子：`.mi-clock__flow` **不转**、遮罩就是 210°–240° 那一刀；
+ * 里面 `.mi-clock__orbit` 才自转、遮罩是环带（圆环自转等于没转）。
+ * 判据：会转的那层身上不许出现断口的角度；断口只在**不动**的那层上。
  */
-it('keeps the flow mask outside the rotating group so the break cannot spin', async () => {
+it('keeps the 7–8 o’clock cut on the layer that does not spin', async () => {
   const { host } = await render()
-  const spins = [...host.querySelectorAll('.mi-clock__flow-spin')]
-  expect(spins.length).toBeGreaterThan(0)
+  const clips = [...host.querySelectorAll('.mi-clock__flow')]
+  const spins = [...host.querySelectorAll('.mi-clock__orbit')]
+  // 硬边 + 柔光：各一层不动的裁剪层、各一个自转的圆。
+  expect(clips).toHaveLength(2)
+  expect(spins).toHaveLength(2)
   for (const spin of spins) {
-    expect(spin.getAttribute('mask')).toBeNull()
-    expect([...spin.querySelectorAll('[mask]')]).toHaveLength(0)
+    // 自转那层只吃环带半径，不碰断口角。
+    expect(spin.classList.contains('mi-clock__orbit')).toBe(true)
+    expect(spin.closest('.mi-clock__flow')).not.toBeNull()
   }
-  // 外层静态组各引用一个遮罩（硬边 81.3–83.3、柔光 80.5–85.0），里面装着旋转的扇形。
-  const masked = [...host.querySelectorAll('[mask]')]
-  expect(masked.length).toBeGreaterThanOrEqual(2)
-  for (const element of masked) expect(element.querySelector('.mi-clock__flow-spin')).not.toBeNull()
+  for (const clip of clips) {
+    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const rule = /\.mi-clock__flow \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+    expect(rule).toContain('var(--mi-clock-flow-break-from)')
+    expect(clip.getAttribute('style')).toBeNull()
+  }
+  const card = host.querySelector<HTMLElement>('.mi-clock')!
+  // 断口角与环带半径都由几何常量挂成变量，样式表里没有第二份。
+  expect(card.style.getPropertyValue('--mi-clock-flow-break-from')).toBe('210deg')
+  expect(card.style.getPropertyValue('--mi-clock-flow-break-to')).toBe('240deg')
+  expect(card.style.getPropertyValue('--mi-clock-flow-in')).toBe('81.3px')
+  expect(card.style.getPropertyValue('--mi-clock-flow-out')).toBe('83.3px')
+  expect(card.style.getPropertyValue('--mi-clock-flow-gradient')).toContain('conic-gradient(from -45deg')
 })
 
 /** 卡本体仍是 A 方案的 252×248（用户拍过），改尺寸要有人重新核一遍。 */

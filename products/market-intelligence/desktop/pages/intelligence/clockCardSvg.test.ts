@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  clockFlowGradientStops, clockFlowPath, clockFlowRingMaskPath, clockFlowWedges, clockTickLines,
-  isAngleInFlowBreak, clockArcPath
+  clockFlowConicGradient, clockFlowGradientStops, clockFlowStyleVars, clockTickLines, isAngleInFlowBreak
 } from './clockCardSvg'
 import { clockCardCenter, clockCardGeometry } from './clockPlaqueLayout'
 
 /**
- * 自绘层的形状：内圈细刻度、流光弧。数字全来自 `clockCardGeometry`，
+ * 自绘层的形状：内圈细刻度、流光的 conic 渐变。数字全来自 `clockCardGeometry`，
  * 这里断的是「几何常量真的被用上了」——改常量该红，在组件里写死数字也该红。
  */
 describe('the shapes we draw', () => {
@@ -23,60 +22,68 @@ describe('the shapes we draw', () => {
       expect(line.y1).toBeCloseTo(clockCardCenter.svgY - clockCardGeometry.innerTicks.inner * Math.cos(radians), 2)
     }
   })
-
-  it('draws the flow as one short arc on the ring it declares', () => {
-    const path = clockFlowPath()
-    const radius = clockCardGeometry.flow.radius
-    const half = clockCardGeometry.flow.spanDegrees / 2
-    const start = {
-      x: clockCardCenter.svgX + radius * Math.sin(-half * Math.PI / 180),
-      y: clockCardCenter.svgY - radius * Math.cos(-half * Math.PI / 180)
-    }
-    expect(path.startsWith(`M ${Number(start.x.toFixed(2))} ${Number(start.y.toFixed(2))}`)).toBe(true)
-    expect(path).toContain(`A ${radius} ${radius} 0 0 1`)
-    // 用户 2026-12：流光加长（100° → 140°，用户「扇形大一点」），头在前进方向。
-    expect(clockCardGeometry.flow.spanDegrees).toBe(140)
-  })
-
-  it('flags a large arc only when the sweep passes half a circle', () => {
-    expect(clockArcPath(0, 90, 82.3)).toContain('A 82.3 82.3 0 0 1')
-    expect(clockArcPath(0, 200, 82.3)).toContain('A 82.3 82.3 0 1 1')
-  })
 })
 
 /**
- * 流光 = 渐变扇形 + 环带 mask（用户 2026-12 说明的老做法）：头亮尾淡，7–8 点断开。
+ * 流光（用户 2026-12 定的最简做法）：**画一整个圆，conic 渐变从 0° 到 90°，90° 之后完全透明，整圈转**。
+ * 不再切片、也不沿弧描边——所以边缘不可能有折线。
  */
-describe('the flow is a wedge seen through a ring mask', () => {
-  it('fades monotonically from tail to head and ends at full opacity', () => {
-    const stops = clockFlowGradientStops
-    expect(stops[0]!.opacity).toBe(0)
-    expect(stops.at(-1)!.opacity).toBe(1)
-    for (let index = 1; index < stops.length; index += 1) {
-      expect(stops[index]!.opacity, `第 ${index} 个 stop 比前一个暗了`).toBeGreaterThan(stops[index - 1]!.opacity)
+describe('the flow is one circle filled by a conic gradient', () => {
+  /** 把 `conic-gradient(...)` 拆成 `{ 角度, 值 }` 的停靠点，按角度升序。 */
+  const stopsOf = (gradient: string): Readonly<{ angle: number; value: string }>[] => {
+    const body = gradient.slice(gradient.indexOf('(') + 1, gradient.lastIndexOf(')'))
+    return [...body.matchAll(/(?:^|,)\s*(.+?)\s(\d+(?:\.\d+)?)deg(?![\w-])/gu)]
+      .map((match) => ({ value: match[1]!.trim(), angle: Number(match[2]) }))
+  }
+
+  it('runs 0° → 90° and stays transparent after the ramp', () => {
+    const gradient = clockFlowConicGradient()
+    expect(gradient.startsWith('conic-gradient(from -45deg,')).toBe(true)
+    expect(clockCardGeometry.flow.rampDegrees).toBe(90)
+    expect(clockCardGeometry.flow.headCoreDegrees).toBe(10)
+
+    const stops = stopsOf(gradient)
+    // 头那一端最亮：0° 是混白的亮芯（不透明），不是透明的起点。
+    expect(stops[0]!.angle).toBe(0)
+    expect(stops[0]!.value).toContain('78%, white')
+    // 衰减段按角度递增、透明度单调下降（改回对称渐变即红）。
+    const ramp = stops.filter((stop) => stop.angle > 0 && stop.angle < 90)
+    expect(ramp.length).toBeGreaterThanOrEqual(3)
+    const opacities = ramp.map((stop) => Number(/ (\d+)%/u.exec(stop.value)?.[1] ?? 'NaN'))
+    for (let index = 1; index < opacities.length; index += 1) {
+      expect(opacities[index]!, `第 ${index} 个停靠点比前一个亮了`).toBeLessThan(opacities[index - 1]!)
     }
-    // 楔片按同一张表取透明度：单调不减，最后一片最亮。
-    const wedges = clockFlowWedges()
-    expect(wedges.length).toBeGreaterThan(8)
-    for (let index = 1; index < wedges.length; index += 1) {
-      expect(wedges[index]!.opacity).toBeGreaterThanOrEqual(wedges[index - 1]!.opacity)
+    // 90° 与整圈结束都是透明——「90 度后面完全透明」。
+    for (const stop of stops.filter((entry) => entry.angle >= 90)) {
+      expect(stop.value, `${stop.angle}° 之后必须完全透明`).toBe('transparent')
     }
-    expect(wedges.at(-1)!.opacity).toBe(1)
-    // 尾片取的是它自己前缘的插值，接近 0（视觉上就是透明）。
-    expect(wedges[0]!.opacity).toBeLessThanOrEqual(0.02)
+    expect(stops.at(-1)!.angle).toBe(360)
   })
 
-  it('reaches the arc inner edge so the mask does the cropping', () => {
-    // 扇形画到 84.3（掩住弧内缘），可见的那一圈靠 mask 裁到 81.3–83.3。
-    for (const wedge of clockFlowWedges()) {
-      const radii = [...wedge.d.matchAll(/-?[\d.]+ -?[\d.]+/gu)].map(([pair]) => {
-        const [x, y] = pair.split(' ').map(Number)
-        return Math.hypot((x ?? 0) - 126, (y ?? 0) - 124)
-      })
-      expect(Math.max(...radii)).toBeGreaterThan(83.3)
+  it('takes its decay curve from the one stop table', () => {
+    expect(clockFlowGradientStops.map((stop) => stop.opacity)).toEqual([0, 0.06, 0.18, 0.45, 0.8, 1])
+    // 表里每个过了亮芯、又还没到尾巴的停靠点都在渐变里出现一次
+    // （头的 1.0 换成上面那条混白；尾巴的 0 就是那条 `transparent`）。
+    const gradient = clockFlowConicGradient()
+    for (const stop of clockFlowGradientStops) {
+      if (stop.offset === 0 || stop.offset === 1) continue
+      const angle = Number(((1 - stop.offset) * clockCardGeometry.flow.rampDegrees).toFixed(2))
+      if (angle <= clockCardGeometry.flow.headCoreDegrees) continue
+      expect(gradient, `${angle}° 那档缺了`).toContain(`${Math.round(stop.opacity * 100)}%, transparent) ${angle}deg`)
     }
-    expect(clockFlowRingMaskPath()).toContain('A 83.3 83.3')
-    expect(clockFlowRingMaskPath()).toContain('A 81.3 81.3')
+  })
+
+  it('gives the layers their geometry as variables instead of px in the stylesheet', () => {
+    const vars = clockFlowStyleVars()
+    expect(vars['--mi-clock-flow-in']).toBe('81.3px')
+    expect(vars['--mi-clock-flow-out']).toBe('83.3px')
+    expect(vars['--mi-clock-glow-in']).toBe('80.5px')
+    expect(vars['--mi-clock-glow-out']).toBe('85px')
+    expect(vars['--mi-clock-flow-break-from']).toBe('210deg')
+    expect(vars['--mi-clock-flow-break-to']).toBe('240deg')
+    expect(vars['--mi-clock-glow-blur']).toBe('2.5px')
+    expect(vars['--mi-clock-glow-opacity']).toBe('0.35')
+    expect(vars['--mi-clock-flow-gradient']).toBe(clockFlowConicGradient())
   })
 
   it('is cut open between 7 and 8 o’clock', () => {

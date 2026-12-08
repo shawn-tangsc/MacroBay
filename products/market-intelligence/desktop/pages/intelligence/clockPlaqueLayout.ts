@@ -47,10 +47,23 @@ export const clockCardGeometry = Object.freeze({
     inner: 76, outer: 80.5, stepDegrees: 15, skipDegrees: 240, strokeWidth: 2, opacity: 0.75
   }),
   /**
-   * 流光：贴弧内缘、留 1px 暗缝的一段高光（用户 2026-12：加长到 100°），绕圆心 8 秒一圈。
-   * 头在前（+span/2 那一端），头端 10° 是亮芯。
+   * 流光（用户 2026-12 定的最简做法）：**一整个圆 + conic 渐变**，不再拼扇形。
+   *
+   * 头在起始角度那一侧、不透明度 1.0，沿 `rampDegrees`（90°）衰减到 0，之后到整圈结束全透明；
+   * 整圈 8 秒转一圈。环带（`flowLine`）与 7–8 点断口（`flowBreakDegrees`）都靠遮罩裁，
+   * 断口那层**不转**——这是它 2026-12 第一次实现时跟着转、看起来「又断」的那条教训。
    */
-  flow: Object.freeze({ radius: 82.3, width: 2, spanDegrees: 140, glowWidth: 6, periodSeconds: 8, headCoreDegrees: 10 }),
+  flow: Object.freeze({
+    /** 渐变的圆心半径（也是头端亮芯所在的那一圈）。 */
+    radius: 82.3,
+    /** 渐变的角长：头 0° → 90° 衰减到 0，90° 之后全程透明。 */
+    rampDegrees: 90,
+    /** 整圈起始朝向：头先落在 −45°（10:30 方向），再整体转。 */
+    startDegrees: -45,
+    /** 头端亮芯占的头几度：这一段混白，比尾巴更亮。 */
+    headCoreDegrees: 10,
+    periodSeconds: 8
+  }),
   /**
    * 柔光层：**允许外溢**（只此一层）——80.5–85.0，blur 2.5、opacity .35；
    * 硬边（2px 芯线）仍严格限定在 81.3–83.3，压到图上的只有这层柔光。

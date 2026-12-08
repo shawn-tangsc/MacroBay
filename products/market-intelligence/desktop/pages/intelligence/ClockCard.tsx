@@ -8,9 +8,7 @@ import { Popover } from '@platform/ui/components/popover'
 import type { ClockCardModel, ClockCenterFace, ClockRingArrow, ClockRingArrowEntry, ClockRingStructureMark } from './clockCardModel'
 import { clockCardCenter, clockCardGeometry, clockRingPointSvg } from './clockCardModel'
 import { clockArrowGeometry } from './clockCardModel'
-import {
-  clockFlowHeadCorePath, clockFlowHeadPoint, clockFlowRingMaskPath, clockFlowWedges, clockTickLines
-} from './clockCardSvg'
+import { clockFlowStyleVars, clockTickLines } from './clockCardSvg'
 import rimUrl from './assets/clock-rim.webp'
 import { ClockCategoryDetail } from './ClockCategoryDetail'
 import { ClockStructureDetail } from './ClockStructureDetail'
@@ -196,30 +194,34 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
     </section>
   }
   return <section className="mi-clock" aria-label={text.ariaLabel}
-    style={{ '--mi-clock-center-x': `${clockCardCenter.svgX}px`, '--mi-clock-center-y': `${clockCardCenter.svgY}px` } as React.CSSProperties}>
+    style={{
+      '--mi-clock-center-x': `${clockCardCenter.svgX}px`,
+      '--mi-clock-center-y': `${clockCardCenter.svgY}px`,
+      ...clockFlowStyleVars()
+    } as React.CSSProperties}>
       {/* 底图：用户的原图（用户 2026-12-08：「别动我的图」），只等比缩放，**一个像素都不改**。
           它自带内孔（≤82.2）、粉蓝渐变弧（84.3–99.8）、密集刻度（100–114）与金属外圈（114–122.6），
           所以自绘的刻度、色带、区域底色、r101 发丝线全部删掉。 */}
       <img className="mi-clock__rim" src={rimUrl} alt="" aria-hidden="true" />
 
+      {/* 流光（用户 2026-12 定的最简做法）：**一整个圆 + conic 渐变**——头最亮、90° 内衰减到 0、
+          之后全程透明，整圈 8 秒转一圈。不再是切片，也没有沿弧描边，所以边缘不可能有折线。
+
+          两层结构，各管一件事（断口跟着转的教训）：
+          - `.mi-clock__flow` **不转**，遮罩只做 7–8 点那一刀（210°–240°）——断口钉在原地；
+          - `.mi-clock__orbit` 才是自转的渐变圆，遮罩是环带（绕圆心自转的环带等于没转）。
+          柔光同一套，环带换成 80.5–85.0、再加一点 blur 与不透明度。 */}
+      <div className="mi-clock__flow" aria-hidden="true">
+        <div className="mi-clock__orbit" />
+      </div>
+      <div className="mi-clock__flow is-glow" aria-hidden="true">
+        <div className="mi-clock__orbit is-glow" />
+      </div>
+
       {/* 自绘层覆盖**整卡**：viewBox 就是 0 0 252 248、圆心 (126,124)，与底图同一个心。
           这一层只有两样东西（用户 2026-12：原来那两样自绘元素必须保留）——
           内圈细刻度 76→80.5、流光带 81.3–83.3；其余（渐变弧、密集刻度、金属圈）都在底图里。 */}
       <svg className="mi-clock__svg" viewBox={`0 0 ${clockCardGeometry.cardWidth} ${clockCardGeometry.cardHeight}`} aria-hidden="true">
-        <defs>
-          {/* 硬边那层的遮罩：环带 81.3–83.3，210°–240° 挖空（evenodd）。 */}
-          <mask id="miClockFlowMask" maskUnits="userSpaceOnUse" x="0" y="0" width="252" height="248">
-            <path d={clockFlowRingMaskPath()} fill="#fff" fillRule="evenodd" />
-          </mask>
-          {/* 柔光层的遮罩：80.5–85.0（允许外溢），同样在 7–8 点挖空。 */}
-          <mask id="miClockFlowGlowMask" maskUnits="userSpaceOnUse" x="0" y="0" width="252" height="248">
-            <path d={clockFlowRingMaskPath(clockCardGeometry.flowGlow)} fill="#fff" fillRule="evenodd" />
-          </mask>
-          <filter id="miClockFlowGlowBlur" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation={clockCardGeometry.flowGlow.blur} />
-          </filter>
-        </defs>
-
         {/* 浅色主题那条 1px 发丝线（r101）。**只在浅色画**：浅色不铺底图，靠它把环立出来；
             暗色里图自带同一位置的密集刻度，再画就是两层颜色（哪个主题画哪一层只在样式里写一处）。 */}
         <circle className="mi-clock__ring" cx={clockCardCenter.svgX} cy={clockCardCenter.svgY}
@@ -235,32 +237,6 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
           className={`mi-clock__arrow is-structure zone-${mark.zone}`} d={mark.path} aria-hidden="true" />)}
         {arrows.map((arrow: ClockRingArrow) => <path key={arrow.category} className={`mi-clock__arrow is-${arrow.category}`}
           d={arrow.path} aria-hidden="true" />)}
-
-        {/* 流光 = **渐变扇形 + 环带 mask**（用户 2026-12 说明的老做法）：
-            底下一个 72° 的扇形、沿角度从头 1.0 衰减到尾 0；上面用 mask 裁成 81.3–83.3 那一圈，
-            并在 210°–240°（7–8 点，对着两个金属旋钮）**挖空**——那一段是断的，不是变暗。
-            扇形与 mask 一起绕圆心转，8 秒一圈，头在前；减弱动效时停转但仍是一头亮一头淡。 */}
-        {/* mask 必须挂在**不旋转**的外层：mask 内容按被遮罩元素所在的 user space 解析，
-            挂进旋转组里断口就会跟着光一起转（用户 2026-12 报「流光又断」的真因）。
-            所以这里一层静态遮罩、里面一层旋转的扇形。 */}
-        <g mask="url(#miClockFlowGlowMask)">
-          <g className="mi-clock__flow-spin">
-            {/* 柔光层：允许外溢到 80.5–85.0（只有它压到图上，硬边仍被夹在 81.3–83.3）。 */}
-            <g className="mi-clock__flow-glow" filter="url(#miClockFlowGlowBlur)">
-              {clockFlowWedges().map((wedge, index) => <path key={`glow-${index}`} className="mi-clock__flow-wedge"
-                d={wedge.d} style={{ opacity: wedge.opacity }} />)}
-            </g>
-          </g>
-        </g>
-        <g mask="url(#miClockFlowMask)">
-          <g className="mi-clock__flow-spin">
-            {/* 硬边层：2px 的芯线，被裁成 81.3–83.3；头端那 10° 再加一块白芯。 */}
-            {clockFlowWedges().map((wedge, index) => <path key={`core-${index}`} className="mi-clock__flow-wedge"
-              d={wedge.d} style={{ opacity: wedge.opacity }} />)}
-            <path className="mi-clock__flow-head-core" d={clockFlowHeadCorePath()} />
-            <circle className="mi-clock__flow-head" cx={clockFlowHeadPoint().x} cy={clockFlowHeadPoint().y} r="3" />
-          </g>
-        </g>
       </svg>
 
       {/* 中央两张面（用户 2026-11-21 拍板，42 号文件）：平时利率路径，±24 小时内切成指标。

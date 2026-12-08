@@ -50,22 +50,43 @@
    浅色回到原来那条 1px 发丝线（`.mi-clock__ring`，规则在下面）。 */
 :root[data-theme='light'] .mi-clock__rim { display: none; }
 .mi-clock__svg circle[stroke='currentColor'], .mi-clock__svg line { fill: none; stroke: currentColor; }
-.mi-clock__orbit path { fill: url(#miClockFlowGrad); stroke: none; }
 .mi-clock__svg .mi-clock__now { fill: var(--accent); stroke: none; }
 /*
- * 环内那扇渐变光**整圈自转**，8 秒一圈——这是构图里的一道光，不是「正在读取」。
+ * 流光（用户 2026-12 定的最简做法）：**一整个圆 + conic 渐变**，头 1.0 → 90° 衰减到 0 → 之后全程透明。
+ * 它不是切片、也不是沿弧描边，所以边缘不可能有折线。
  *
- * 与加载态怎么区分：加载态是**整块区域被 `loadingState` 替换**，两者不会同屏；所以这条旋转在
- * `loadingStandard` 里是一处**具名例外**（只允许本文件 `.mi-clock__orbit`），别处加 `rotate(360deg)` 照样红。
+ * 两层结构，各管一件事：
+ * - `.mi-clock__flow` **不转**，遮罩只做 7–8 点那一刀（`--mi-clock-flow-break-*`）——断口钉在原地；
+ * - `.mi-clock__orbit` 才是自转的那个圆，遮罩是**环带**（`--mi-clock-flow-in/out`）。
+ *   环带绕圆心自转等于没转，所以把断口放在不转的外层是唯一稳的写法——第一版两层写在一起，
+ *   断口就跟着光跑，光走到哪儿就在哪儿开洞，用户看到的是「流光又断」。
+ *
+ * 这是构图里的一道装饰光，不是「正在读取」，所以在 `loadingStandard` 里是一处**具名例外**
+ * （只允许本文件 `.mi-clock__orbit`），别处加 `rotate(360deg)` 照样红。
  *
  * 旋转轴**必须**是环心：`--mi-clock-center-x/-y` 由组件从 `clockCardCenter` 写进来（见 ClockCard.tsx），
  * 这里不许再写一份像素圆心——写死的那次，卡从 336 缩到 252 后轴偏出 39px，光斑整个转到环外，
  * 读者看到的只是「流光不见了」（用户 2026-11-24）。
- *
- * 路径里**没有** `stroke-dasharray / dashoffset`：光是渐变 `userSpaceOnUse` 扇面，
- * 所以不存在「环周长（2π×101≈634.6）与虚线长度要对上」这件事——别去补不存在的数。
  */
-.mi-clock__orbit { transform-origin: var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%); animation: mi-clock-spin 8s linear infinite; }
+.mi-clock__flow { position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  mask-image: conic-gradient(from 0deg,
+    rgba(0, 0, 0, 1) 0deg var(--mi-clock-flow-break-from),
+    rgba(0, 0, 0, 0) var(--mi-clock-flow-break-from) var(--mi-clock-flow-break-to),
+    rgba(0, 0, 0, 1) var(--mi-clock-flow-break-to) 360deg); }
+.mi-clock__orbit { position: absolute; inset: 0;
+  background: var(--mi-clock-flow-gradient);
+  mask-image: radial-gradient(circle at var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%),
+    rgba(0, 0, 0, 0) 0 var(--mi-clock-flow-in),
+    rgba(0, 0, 0, 1) var(--mi-clock-flow-in) var(--mi-clock-flow-out),
+    rgba(0, 0, 0, 0) var(--mi-clock-flow-out) 100%);
+  transform-origin: var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%);
+  animation: mi-clock-spin 8s linear infinite; }
+/* 柔光：同一套做法，环带换成 80.5–85.0（允许外溢），再加一点 blur 与不透明度。 */
+.mi-clock__orbit.is-glow { mask-image: radial-gradient(circle at var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%),
+    rgba(0, 0, 0, 0) 0 var(--mi-clock-glow-in),
+    rgba(0, 0, 0, 1) var(--mi-clock-glow-in) var(--mi-clock-glow-out),
+    rgba(0, 0, 0, 0) var(--mi-clock-glow-out) 100%);
+  filter: blur(var(--mi-clock-glow-blur)); opacity: var(--mi-clock-glow-opacity); }
 @keyframes mi-clock-spin { to { transform: rotate(360deg); } }
 /* 减少动态效果：不转，但**必须留在画面上**——不是 `display: none`（那会让人以为它坏了）。 */
 @media (prefers-reduced-motion: reduce) {
@@ -175,9 +196,6 @@
 
 .mi-clock__foot { position: absolute; left: 12px; right: 12px; bottom: 1px; height: 14px; display: flex; align-items: center; gap: 8px; padding-top: 0; line-height: 1; font-size: var(--font-meta); color: var(--muted); z-index: var(--mi-clock-overlay-z, 100); }
 .mi-clock__info { margin-left: auto; color: var(--muted); font-size: var(--font-meta); cursor: help; }
-.mi-clock__flowStart { stop-color: var(--accent); stop-opacity: 0; }
-.mi-clock__flowEnd { stop-color: color-mix(in srgb, var(--accent) 72%, #fff); stop-opacity: 1; }
-.mi-clock__glow { filter: url(#miClockFlowGlow); opacity: 0.38; }
 
 /* 减少动效：流光整段隐藏，只剩 12 点那个绿点；牌不再过渡（设计如此，不是没实现）。 */
 @media (prefers-reduced-motion: reduce) {
@@ -194,15 +212,3 @@
    两样都画就是两层颜色。深色下收起、浅色下现形——这一对就是「外圈只有一层」的那一处定义。 */
 .mi-clock__svg .mi-clock__ring { display: none; fill: none; stroke: var(--border-strong); }
 :root[data-theme='light'] .mi-clock__svg .mi-clock__ring { display: inline; }
-/* 流光 = 渐变扇形（下面这些楔片）+ 环带 mask；颜色只走 `--mi-clock-flow` 这一个 token。 */
-.mi-clock__flow-wedge { fill: var(--mi-clock-flow); stroke: none; }
-/* 头部那团柔光：仍在环带内（mask 会裁），只让头看起来更实。 */
-.mi-clock__flow-head { fill: var(--mi-clock-flow); opacity: .3; filter: blur(1.5px); }
-/* 柔光层：整体 35% 不透明；blur 走 SVG filter（`stdDeviation=2.5`），这里只给透明度。 */
-.mi-clock__flow-glow { opacity: .35; }
-/* 头端亮芯：在流光色里混白，只占头端 10°——它是「更亮」，不是新颜色。 */
-.mi-clock__flow-head-core { fill: color-mix(in srgb, var(--mi-clock-flow) 78%, #fff); }
-/* 流光绕圆心 (126,124) 8 秒一圈；减弱动效时停转，但仍可见。 */
-.mi-clock__flow-spin { transform-origin: 126px 124px; animation: mi-clock-flow-spin 8s linear infinite; }
-@keyframes mi-clock-flow-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .mi-clock__flow-spin { animation: none; } }

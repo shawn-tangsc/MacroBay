@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildClockCardModel, clockArrowGeometry, clockCardCenter, clockCardGeometry, type ClockScheduleMetric
 } from './clockCardModel'
-import { clockFlowPath, clockFlowWedges, clockTickLines } from './clockCardSvg'
+import { clockFlowStyleVars, clockTickLines } from './clockCardSvg'
 
 /**
  * 用户 2026-12-08 拍板的原型（A 版）搬进应用后的守卫。
@@ -89,25 +89,19 @@ describe('the layers we draw ourselves', () => {
     }
   })
 
-  /** 硬边仍在 81.3–83.3；柔光层允许外溢到 80.5–85.0（只有它压到图上）。 */
+  /** 环带仍在 81.3–83.3 那一圈，柔光层允许外溢到 80.5–85.0（只有它压到图上）。 */
   it('keeps the flow highlight between the ticks and the arc', () => {
-    expect(clockCardGeometry.flow.radius).toBe(82.3)
     expect(clockCardGeometry.flowLine).toEqual({ inner: 81.3, outer: 83.3 })
     expect(clockCardGeometry.flowLine.outer).toBeLessThan(clockCardGeometry.rim.arc.inner)
     // 柔光层：blur 2.5、opacity .35、80.5–85.0（外溢只此一层，且不越过 85.0）。
     expect(clockCardGeometry.flowGlow).toEqual({ inner: 80.5, outer: 85, blur: 2.5, opacity: 0.35 })
     expect(clockCardGeometry.flowLine.inner).toBeGreaterThan(clockCardGeometry.innerTicks.outer)
-    const path = clockFlowPath()
-    for (const [, x, y] of path.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/gu)) {
-      const radius = Math.hypot(Number(x) - 126, Number(y) - 124)
-      expect(radius).toBeCloseTo(82.3, 1)
-    }
-    // 头端亮芯：在流光色里混白，只占头端 10°。
+    // 头端亮芯仍占头端 10°，但现在是渐变里的第一条停靠点（不再是单独一块 path）。
     expect(clockCardGeometry.flow.headCoreDegrees).toBe(10)
-    expect(CSS).toContain('.mi-clock__flow-head-core { fill: color-mix(in srgb, var(--mi-clock-flow) 78%, #fff); }')
+    expect(clockFlowStyleVars()['--mi-clock-flow-gradient']).toContain('78%, white) 0deg')
     // 8 秒一圈；减弱动效时停转但仍可见（不是 display:none）。
-    expect(CSS).toMatch(/\.mi-clock__flow-spin \{[^}]*animation: mi-clock-flow-spin 8s linear infinite/u)
-    expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.mi-clock__flow-spin \{ animation: none; \} \}/u)
+    expect(CSS).toMatch(/\.mi-clock__orbit \{[^}]*animation: mi-clock-spin 8s linear infinite/u)
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mi-clock__orbit \{ animation: none; \}\s*\}/u)
   })
 
   /** 我们自己**不画任何圆点**（底部那颗按钮也不需要）。 */
@@ -115,7 +109,8 @@ describe('the layers we draw ourselves', () => {
     // 只有流光头部那团柔光可以是一个 `<circle>`；「现在」点与断口点都不许回来。
     expect(CARD).not.toContain('mi-clock__nowmark')
     expect(CARD).not.toContain('mi-clock__zoneend')
-    expect(CARD).toContain('mi-clock__flow-head')
+    // 头的亮度现在是渐变里的一条停靠点，不再是一个 `<circle>`。
+    expect(clockFlowStyleVars()['--mi-clock-flow-gradient']).toContain('78%, white) 0deg')
     for (const gone of ['.mi-clock__nowmark', '.mi-clock__zoneend', '.mi-clock__band']) {
       expect(CSS, `${gone} 该删了`).not.toContain(gone)
     }
@@ -171,39 +166,52 @@ describe('name plates sit on the metal band', () => {
   })
 })
 
-/** 辉光层存在且 blur ≥2：去掉辉光（只剩 2px 芯线）即红。 */
+/** 辉光层存在且 blur ≥2：去掉辉光（只剩那圈 2px 硬的）即红。 */
 describe('the flow throws a soft halo', () => {
   it('renders a second, blurred layer on a wider band', () => {
-    expect(CARD).toContain('mi-clock__flow-glow')
-    expect(CARD).toContain('stdDeviation={clockCardGeometry.flowGlow.blur}')
+    expect(CARD).toContain('mi-clock__orbit is-glow')
+    const vars = clockFlowStyleVars()
+    expect(vars['--mi-clock-glow-blur']).toBe('2.5px')
+    expect(vars['--mi-clock-glow-opacity']).toBe('0.35')
     expect(clockCardGeometry.flowGlow.blur).toBeGreaterThanOrEqual(2)
-    expect(CSS).toMatch(/\.mi-clock__flow-glow \{[^}]*opacity: \.35/u)
-    // 硬边那一层仍是 81.3–83.3（`clockFlowRingMaskPath()` 的默认参数就是它）。
+    expect(CSS).toMatch(/\.mi-clock__orbit\.is-glow \{[^}]*filter: blur\(var\(--mi-clock-glow-blur\)\)/u)
+    // 硬边那一层仍是 81.3–83.3。
     expect(clockCardGeometry.flowLine).toEqual({ inner: 81.3, outer: 83.3 })
   })
 })
 
 /**
- * 流光的结构判据（用户 2026-12：mask 下面是一个渐变扇形）。
+ * 流光的结构判据（用户 2026-12 定的最简做法）：**一整个圆 + conic 渐变**，环带靠遮罩裁。
  *
- * 关键可红点：扇形**画到 84.3**（比环带外缘 83.3 更外），全靠 mask 裁回 81.3–83.3；
- * 所以「把 mask 去掉」不是审美问题，是光会直接糊到图弧上——这条断言会立刻红。
+ * 关键可红点：渐变那一层是**铺满整卡**的圆，不裁就是整卡发绿光；环带与断口都靠遮罩，
+ * 而断口那层必须**不转**——写进会转的那层，缺口就跟着光跑（2026-12 报「流光又断」的真因）。
  */
-describe('the flow is a wedge seen through the ring mask', () => {
-  it('crops the wedge with the ring mask and leaves 1.0px to the arc', () => {
+describe('the flow is one circle cropped by a ring mask', () => {
+  it('crops it to the ring and leaves 1.0px to the arc', () => {
     const ring = clockCardGeometry.flowLine
     expect(ring).toEqual({ inner: 81.3, outer: 83.3 })
     expect(clockCardGeometry.rim.arc.inner - ring.outer).toBeCloseTo(1.0, 6)
-    // 组件里那两处 mask 必须都在：硬边一层、柔光一层。
-    expect(CARD).toContain('mask="url(#miClockFlowMask)"')
-    expect(CARD).toContain('mask="url(#miClockFlowGlowMask)"')
-    // 楔片半径 > 环带外缘：没有 mask 就会溢出（这就是「去掉 mask 该红」的判据）。
-    const wedges = clockFlowWedges()
-    expect(wedges.length).toBeGreaterThan(0)
-    const farthest = Math.max(...wedges.flatMap((wedge) => [...wedge.d.matchAll(/-?[\d.]+ -?[\d.]+/gu)].map(([pair]) => {
-      const [x, y] = pair.split(' ').map(Number)
-      return Math.hypot((x ?? 0) - 126, (y ?? 0) - 124)
-    })))
-    expect(farthest).toBeGreaterThan(ring.outer)
+    // 环带遮罩取半径变量（样式表里没有第二个 px），且落在自转那一层上。
+    expect(CSS).toMatch(/\.mi-clock__orbit \{[^}]*mask-image: radial-gradient/u)
+    expect(CSS).toMatch(/\.mi-clock__orbit \{[^}]*var\(--mi-clock-flow-in\)/u)
+    // 断口那一层**不转**：它没有 animation，只有遮罩。
+    const clip = /\.mi-clock__flow \{([^}]*)\}/u.exec(CSS)?.[1] ?? ''
+    expect(clip).toContain('mask-image: conic-gradient')
+    expect(clip).not.toContain('animation')
+    expect(clip).not.toContain('transform')
+    // 断口的两个角来自几何常量，不是样式里手写的数。
+    expect(clip).toContain('var(--mi-clock-flow-break-from)')
+    expect(clip).toContain('var(--mi-clock-flow-break-to)')
+  })
+
+  it('draws exactly one gradient circle per layer, never a stack of slices', () => {
+    // 每层**只有一个**圆：多一个就是又回到「拼片」。
+    const count = (needle: string): number => CARD.split(needle).length - 1
+    expect(count('<div className="mi-clock__orbit" />')).toBe(1)
+    expect(count('<div className="mi-clock__orbit is-glow" />')).toBe(1)
+    expect(CARD, '切片那套必须清掉').not.toContain('clockFlowWedges')
+    expect(CARD).not.toContain('mi-clock__flow-wedge')
+    expect(CSS).not.toContain('mi-clock__flow-wedge')
+    expect(CSS, '旧的切片旋转 keyframes 必须删掉').not.toContain('mi-clock-flow-spin')
   })
 })
