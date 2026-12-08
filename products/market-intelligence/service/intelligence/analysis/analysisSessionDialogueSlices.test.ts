@@ -41,11 +41,25 @@ describe('盘口五问的读数切片', () => {
       metricName: () => '15 分钟收益',
       clock: (iso) => iso.slice(11, 16)
     })
-    expect(lines).toEqual(['[e172] BTC 15 分钟收益 0.13%，截至 10:10，binance-futures-positioning'])
+    // 原始精度原样给（用户 2026-12-09）：不再裁成两位小数——0.1285 就是 0.1285。
+    expect(lines).toEqual(['[e172] BTC 15 分钟收益 0.1285%，截至 10:10，binance-futures-positioning'])
     // 内部字段一个都不许出现在消息里。
     for (const banned of ['factId', 'comparability', 'confidence', 'freshness', 'asOf', 'domain']) {
       expect(lines[0]).not.toContain(banned)
     }
+  })
+
+  it('keeps a funding rate that two decimals would have flattened to zero', () => {
+    // 2026-12-08 真机：BTC 费率 0.000178% 被裁成「0%」，模型只能写「报 0%」。
+    const lines = renderSessionSliceLines({
+      facts: [{ metric: 'funding-rate-percent', value: -0.002168, unit: 'percent', observedAt: '2026-12-07T00:00:00.000Z', subject: 'BTC', evidenceRefId: 'e1' }],
+      factHandleById: new Map(),
+      evidenceHandleById: new Map([['e1', 'e1']]),
+      metricName: () => '资金费率',
+      clock: (iso) => iso.slice(11, 16)
+    })
+    expect(lines[0]).toContain('-0.002168%')
+    expect(lines[0]).not.toContain(' 0%')
   })
 
   it('keeps only events from the last 24 hours for Q3', () => {

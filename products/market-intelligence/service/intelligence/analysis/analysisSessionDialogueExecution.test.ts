@@ -21,7 +21,7 @@ const fact = (metric: string, value: number): FactIn => ({
 })
 
 describe('盘口编排：第四问的动作不许被拼错的数值白名单丢掉', () => {
-  it('keeps 建议/避免 from the real 20:02 answer', async () => {
+  it('rejects the real 20:02 answer because it came as a JSON string, and still publishes the rest', async () => {
     const answers: Record<string, string> = {
       previous: '过去 8 小时 BTC 涨 1.90%、ETH 涨 0.95%。',
       judgement: '杠杆在加仓。',
@@ -49,8 +49,10 @@ describe('盘口编排：第四问的动作不许被拼错的数值白名单丢�
     })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(result.sessionPlan.suggested).toBe('分批轻仓试多，等回踩确认后再进入，等到确认后再加，不一次进满。')
-    expect(result.sessionPlan.avoid).toBe('不追第一根放量，不在数据窗口前满仓，也不因持仓在增加就一次性把仓位加满。')
+    // 用户 2026-12-09：写成 JSON 字面量就是形状不对——落缺口，不替它剥引号。动作两行不再被抠出来。
+    expect(result.answers.plan).not.toContain('建议：')
+    expect(result.sessionPlan.suggested).not.toContain('分批轻仓试多')
+    expect(result.sessionPlan.avoid).not.toContain('不追第一根放量')
   })
 })
 

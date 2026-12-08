@@ -397,7 +397,11 @@ export function parseSessionOpenChip(text: string): SessionOpenChip {
  * 散文里的百分比必须能在本次快照里找到出处；找不到就点名「哪一句、哪个数」。
  *
  * 只核**百分比**（`12.4%` 这种）：整数金额、点位、条数不是判据，误杀比漏判更贵。
- * 允许「75」这种与快照值相等的整百分点写法（与既有 `untracedProsePercentageDefect` 同一口径）。
+ *
+ * **比对按正文写的那位小数**（Chief 2026-12-09 定）：正文写 `0.0075%`，快照值 `0.007514` 舍入到
+ * 四位小数就是 `0.0075`，算有出处；写 `0.01%` 对 `0.006574` 同理。这是「给原始精度 + 要求按
+ * 有效数字写」的配套：不给这一点余量，模型照规则写的数会被自己判成编造。
+ * **不放松成模糊相近**——舍入口径之外差一点，就是查无出处。
  */
 export function untracedProseNumber(input: Readonly<{
   text: string
@@ -405,40 +409,23 @@ export function untracedProseNumber(input: Readonly<{
   snapshotNumbers: readonly number[]
 }>): Readonly<{ sentence: string; number: string }> | undefined {
   const sentences = input.text.split(/(?<=[。！？!?])|\n/u).map(part => part.trim()).filter(part => part !== '')
-  const allowed = new Set(input.snapshotNumbers.map(value => Math.abs(value)))
+  const candidates = input.snapshotNumbers.map(value => Math.abs(value))
   for (const sentence of sentences) {
     for (const match of sentence.matchAll(/(-?\d+(?:\.\d+)?)%/gu)) {
-      const value = Math.abs(Number(match[1]))
-      if (allowed.has(value)) continue
-      // 整数写法（3% 对 3.1%）：与快照值同整百分点即可，和既有散文判据同一口径。
-      if ([...allowed].some(candidate => Math.round(candidate) === Math.round(value))) continue
+      const written = match[1]!
+      const value = Math.abs(Number(written))
+      // 小数位取自**正文自己写的那个数**：写几位就按几位比，多写一位就不算同一次读数。
+      const decimals = (written.split('.')[1] ?? '').length
+      if (candidates.some(candidate => Number(candidate.toFixed(decimals)) === value)) continue
       return { sentence, number: match[0] }
     }
   }
   return undefined
 }
 
-/**
- * 模型偶尔把整段答案写成**一个 JSON 字符串**（首尾引号、换行是转义的换行符）：
- * 2026-12-06 20:02 那次第四问就是这样，`建议：` 那一行把后面的 `避免：` 一起吞进了同一行。
- * 纯文本通道不做 JSON 解析，但这一步「还原成普通文本」是排版，不是校验。
- */
-export function normalizeProseAnswer(text: string): string {
-  const trimmed = text.trim()
-  if (!(trimmed.startsWith('"') && trimmed.endsWith('"')) || trimmed.length < 2) return trimmed
-  try {
-    const parsed: unknown = JSON.parse(trimmed)
-    if (typeof parsed === 'string') return parsed.trim()
-  } catch {
-    // 不是合法 JSON 也照样救：去掉首尾引号、把转义换行还原。
-  }
-  return trimmed.slice(1, -1).replace(/\\n/gu, '\n').replace(/\\"/gu, '"').trim()
-}
-
 /** 缺口原因的人话：兜底句要说得清「为什么没给」，不许只写「依据不足」。 */
 export function sessionGapReasonText(reason: string): string {
   const copy: Readonly<Record<string, string>> = {
-    'plan-contains-number': '写了具体数字，而建议只给动作',
     'number-not-traced': '里面的数字在本次读数里找不到出处',
     'empty-answer': '模型没有给出回答',
     timeout: '没等到回答，超时了',

@@ -2,7 +2,7 @@ import type { StructuredModelTaskResult } from '@platform/ai/invocation/structur
 
 import type { SessionSliceFamily } from './analysisSessionDialogueSlices'
 
-import { buildSessionOpenQuestionMessage, failurePolicyOf, normalizeProseAnswer, parsePlanLines, parseSessionOpenChip, sessionGapReasonText, sessionOpenQuestionSet, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
+import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionGapReasonText, sessionOpenQuestionSet, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
 
 /**
  * 盘口档的**五问**编排（用户 2026-12-06 17:2x）：Q1→Q5 逐问，每问只带前文与这一问需要的读数；
@@ -98,6 +98,19 @@ export type SessionDialogueDeps = Readonly<{
 
 const gapText = '这次没拿到，先按缺口看。'
 
+/**
+ * 这一段回答是不是被模型写成了**一个 JSON 字符串字面量**（首尾引号、换行是转义的）。
+ *
+ * 只看信封形状，不读句子：首尾各一个引号，且中间出现 `\n` 这类转义或 JSON 的键值形态。
+ * 判出来就拒收（落缺口），**不还原**——还原就是替模型改字。
+ */
+function looksLikeJsonStringAnswer(text: string): boolean {
+  const trimmed = text.trim()
+  if (trimmed.length < 2 || !trimmed.startsWith('"') || !trimmed.endsWith('"')) return false
+  const inner = trimmed.slice(1, -1)
+  return /\\n|\\"|^[{[]/u.test(inner)
+}
+
 export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise<SessionDialogueResult> {
   const answers: { id: SessionOpenQuestionId; text: string }[] = []
   /** 哪一问写了缺口、为什么：兜底动作句要说得清原因，不许写「依据不足」。 */
@@ -189,8 +202,9 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       attempts += 1
       callIndex += 1
       result = await deps.invoke({ callIndex, questionId: question.id, messages }).catch(() => undefined)
-      // 模型偶发把整段写成 JSON 字符串（首尾引号 + 转义换行）：先还原，否则「建议/避免」会粘成一行。
-      text = result === undefined ? '' : normalizeProseAnswer(textOf(result))
+      // 原样接下模型写的东西（用户 2026-12-09）：不再替它剥引号、还原转义换行。
+      // 写成 JSON 字符串就是排版坏了，按坏排版走校验（判不通过就退回重写），不在这里替它修。
+      text = result === undefined ? '' : textOf(result)
       const timedOut = result !== undefined && result.ok === false && result.errorCode === 'timeout'
       if (timedOut && attempts === 1) {
         deps.onRetry?.({ questionId: question.id, attempt: attempts, errorCode: 'timeout' })
@@ -217,24 +231,18 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       continue
     }
     /**
-     * 「怎么做」只给动作，不给点位（用户 2026-12-06 19:5x）：两行里出现数字就只缺这一段。
+     * 形状校验：这一档要的是**散文**，不是 JSON 字面量。
      *
-     * 判据只看**建议/避免那两行**：前一句局面里说「过去 8 小时」是允许的，那是窗口不是点位。
+     * 2026-12-06 20:02 那次模型把整段写成一个 JSON 字符串（首尾引号 + 转义换行）。以前我们替它
+     * 剥引号还原（`normalizeProseAnswer`），用户 2026-12-09 明确定调：**不替它改字**。所以改成
+     * 拒收——形状不对就这一问落缺口，不把带引号和 `\n` 的字符串印给读者。这是形状校验，不是改写。
      */
-    // 动作那一段：完整版是 `plan`（建议/避免两行），短版是 `action`（一句话）。同一条规矩：
-    // 只写动作，不写数字/百分比/点位。短版整句就是动作，所以整句都查。
-    if (question.id === 'plan' || question.id === 'action') {
-      const lines = parsePlanLines(text)
-      const candidates = question.id === 'action' ? [text] : [lines.suggested, lines.avoid]
-      // 窗口词不算数字（用户 2026-12-07）：「等 24 小时确认再进」是动作＋窗口，不是点位。
-      // 先剥掉 `N 分钟 / N 小时 / N 日 / N 天 / N 周` 再查有没有剩下的数字。
-      const hasDigit = candidates.some(line => line !== undefined &&
-        /[0-9０-９]/u.test(line.replace(/[0-9０-９]+\s*(分钟|小时|日|天|周|个月)/gu, '')))
-      if (hasDigit) {
-        gapOf('plan-contains-number', [lines.suggested, lines.avoid].filter(Boolean).join(' / '))
-        continue
-      }
+    if (looksLikeJsonStringAnswer(text)) {
+      gapOf('answer-not-prose', text.slice(0, 40))
+      continue
     }
+    // 「动作段不许写数字」不再由正则判（用户 2026-12-09）：拿句式正则判散文与我们定的
+    // 「AI 输出只查事实与结构」冲突——这条规矩归提示词 + 评审，代码不再兜这一道。
     // 数字核出处：整个回答里每个百分比都要能在本次快照找到；该问给了专属清单就只认那一份。
     const untraced = untracedProseNumber({ text, snapshotNumbers: deps.sectionNumbers?.[question.id] ?? deps.snapshotNumbers })
     if (untraced !== undefined) {

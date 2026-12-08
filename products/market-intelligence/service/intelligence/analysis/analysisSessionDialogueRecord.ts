@@ -74,7 +74,7 @@ function gapReasonText(reason: string): string {
     case 'slice-empty': return '这一段要的读数一条都没读到'
     case 'empty-answer': return '这次没有给出回答'
     case 'empty-answer-after-retry': return '重试一次后仍没有回答'
-    case 'plan-contains-number': return '动作那一段出现了数字，按缺口处理'
+    case 'answer-not-prose': return '这一段的回答不是一段话，按缺口处理'
     case 'number-not-traced': return '引用的数字在本次读数里找不到出处'
     case 'trigger-brief-missing': return '这次运行的触发证据没有拿到'
     default: return '这次没有完成'

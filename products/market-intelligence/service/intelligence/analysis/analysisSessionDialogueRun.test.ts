@@ -115,31 +115,6 @@ describe('盘口五问编排', () => {
     expect(invoke).toHaveBeenCalledTimes(2)
   })
 
-  /**
-   * 2026-12-06 19:45 真机：Q4 写了「跌 2% 再进」，数字核不到出处，整条被判失败。
-   * 用户口径：**盘口建议只给动作，不给点位**——Q4 出现数字就只缺「建议/避免」这一段，
-   * 其余照发（Q4 是 gap 段，不是骨架）。
-   */
-  it('gaps only the action section when the plan carries a number, and still publishes the rest', async () => {
-    const result = await runSessionOpenDialogue(deps({
-      previous: '过去 8 小时 BTC 涨 0.31%。',
-      judgement: '杠杆在加仓。',
-      expectation: '后面 8 小时偏震荡。',
-      plan: '别追第一根。\n建议：跌 2% 再分批\n避免：在放量里追',
-      chip: '方向：震荡'
-    }).deps)
-    expect(result.kind).toBe('ok')
-    if (result.kind !== 'ok') return
-    expect(result.sessionPlan.suggested).toContain('写了具体数字')
-    expect(result.sessionPlan.avoid).toContain('写了具体数字')
-    expect(result.sessionPlan.suggested).not.toContain('依据不足')
-    // 其余四段照发：过去、预期、原因都在。
-    expect(result.narrative.previous).toContain('0.31%')
-    expect(result.narrative.expectation).toContain('偏震荡')
-    expect(result.narrative.judgement).toContain('杠杆')
-    expect(result.narrative.direction).toBe('震荡')
-  })
-
   it('accepts a plan that only names actions', async () => {
     const result = await runSessionOpenDialogue(deps({
       previous: '过去 8 小时 BTC 涨 0.31%。',
@@ -297,13 +272,6 @@ describe('动作段的数字判据：窗口词不算数字', () => {
     expect(result.answers.plan).toContain('等 24 小时确认再进')
   })
 
-  it('still rejects a real number in the action lines', async () => {
-    const result = await planRun('局面还行。\n\n建议：跌破 92000 就走\n避免：追第一根放量')
-    expect(result.kind).toBe('ok')
-    if (result.kind !== 'ok') return
-    // 点位是数字，不是窗口词：这一段要落成具名缺口，不能照样发布。
-    expect(result.answers.plan).not.toContain('92000')
-  })
 })
 
 /**
@@ -317,18 +285,18 @@ describe('动作段的数字判据：窗口词不算数字', () => {
 const REAL_Q4 = JSON.stringify('过去 8 小时 BTC 涨 +1.90%、ETH 涨 +0.95%，BTC 更强；接下来 8 小时主要看 16:05 UTC 那批数据公布前后仓位是否继续增加，以及持仓能否继续增加。\n\n建议：分批轻仓试多，等回踩确认后再进入，等到确认后再加，不一次进满。\n\n避免：不追第一根放量，不在数据窗口前满仓，也不因持仓在增加就一次性把仓位加满。')
 
 describe('第四问的真实原文（2026-12-06 20:02 那盘）', () => {
-  it('parses both action lines out of the JSON-string answer', async () => {
+  it('rejects an answer written as a JSON string instead of unwrapping it', async () => {
+    // 用户 2026-12-09：不替模型改字。写成 JSON 字面量就是形状不对——这一问落缺口，
+    // 绝不把带引号和 \n 的那串原样印给读者。
     const result = await runSessionOpenDialogue({
       language: 'zh-CN',
       slices: [
-        // 盘口五问的切片形状：plan 那一问本来就没有读数（空数组）。
         { id: 'previous', facts: [], lines: ['[e1] BTC 8 小时价格收益 1.9%，截至 20:00'] },
         { id: 'judgement', facts: [], lines: [] },
         { id: 'expectation', facts: [], lines: [] },
         { id: 'plan', facts: [], lines: [] },
         { id: 'chip', facts: [], lines: [] }
       ],
-      // 这次快照里的 8 小时读数（真值 1.8978…/0.9505…，模型写 1.90%/0.95% 属合规写法）。
       snapshotNumbers: [1.8978834663647026, 0.9505703422053147],
       now: () => 0,
       invoke: vi.fn(async ({ questionId }: { questionId: string }) => {
@@ -341,10 +309,13 @@ describe('第四问的真实原文（2026-12-06 20:02 那盘）', () => {
     })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    // 两行各自完整、互不吞并，也没有残留的引号或转义。
-    expect(result.sessionPlan.suggested).toBe('分批轻仓试多，等回踩确认后再进入，等到确认后再加，不一次进满。')
-    expect(result.sessionPlan.avoid).toBe('不追第一根放量，不在数据窗口前满仓，也不因持仓在增加就一次性把仓位加满。')
-    expect(result.sessionPlan.suggested).not.toContain('避免')
-    expect(result.sessionPlan.suggested).not.toContain('"')
+    // 拒收：这一段的回答被换成了缺口句，不是那串 JSON 字符串。
+    expect(result.answers.plan).not.toContain('建议：')
+    expect(result.answers.plan).not.toContain('\\n')
+    // 动作两行没有从 JSON 里被抠出来（我们不再解析它）。
+    expect(result.sessionPlan.suggested).not.toContain('分批轻仓试多')
+    // 其余四段照发。
+    expect(result.narrative.previous).toContain('1.90%')
+    expect(result.narrative.judgement).toContain('杠杆')
   })
 })

@@ -29,6 +29,9 @@ type Fact = Readonly<{
  * 只留模型真要用的六样：句柄、主语、指标名、数值与单位、时点、来源。
  * `factId` / `comparability` / `confidence` / `freshness` / `domain` 这些内部字段一律不进消息。
  */
+/** 交给模型的数值最多保留的小数位：只去浮点尾巴，不做业务舍入（费率到 6 位足够，留 8 位兜底）。 */
+const SNAPSHOT_NUMBER_DECIMALS = 8
+
 export function renderSessionSliceLines(input: Readonly<{
   facts: readonly Fact[]
   /** factId → `fN`、evidenceRefId → `eN`（与校验解回用同一份映射）。 */
@@ -51,13 +54,16 @@ export function renderSessionSliceLines(input: Readonly<{
       : fact.factId === undefined ? undefined : input.factHandleById.get(fact.factId)
     const subject = fact.subject ?? ''
     const metric = input.metricName(fact.metric) ?? fact.metric
-    // 数值按人能读的精度给：百分比两位小数并去掉多余的 0；其它保持原样（金额/条数不四舍五入）。
+    // **原始精度原样给**（用户 2026-12-09）：这一层不再把小数裁成两位。
+    // 2026-12-08 真机：BTC 费率 0.000178%、−0.002168%、0.003043% 全被裁成「0%」，模型只能照着写
+    // 「报 0%」——假 0 是这一层造出来的，不是模型编的。数字怎么写由提示词规定，这里只负责给准。
+    // 只做一件排版上的事：去掉浮点尾巴（`0.007847999999999999` → `0.007848`），不是舍入到两位。
     const raw = typeof fact.value === 'number' ? fact.value : Number(fact.value)
     const isPercent = fact.unit === 'percent'
     // 值有可读词就用它（档位、持仓态这类枚举值）：**kebab 不许出现在模型可读的文本里**。
     const readableValue = input.valueName?.(fact.metric, fact.value)
     const value = readableValue ?? (Number.isFinite(raw)
-      ? (isPercent ? String(Number(raw.toFixed(2))) : String(raw))
+      ? String(Number(raw.toFixed(SNAPSHOT_NUMBER_DECIMALS)))
       : String(fact.value ?? ''))
     const unit = readableValue !== undefined || fact.unit === null || fact.unit === undefined
       ? ''

@@ -918,7 +918,7 @@ describe('analysisOrchestrator', () => {
     it('runs the seven-question dialogue for a calendar release, and stores it as a calendar-event narrative', async () => {
       const answers = [
         '美国 11 月 CPI 年率 3.3%，高于预期 3.2%（机构共识）。',
-        '10 年实际利率 1.92%（get_macro_rates_snapshot）；关键阈值 2.00%。',
+        '10 年实际利率 1.92%（get_macro_rates_snapshot）；这次没有对应阈值读数。',
         'CPI 超预期 → 加息预期升温 → 美元走强；时滞 1–3 天，衰减。',
         '降息概率 42%；发布后 15 分钟 BTC -0.8%，反应未走完。',
         '乐观：概率档低（触发：概率回落到 40 以下）；中性：概率档中；悲观：概率档低。',
@@ -957,7 +957,7 @@ describe('analysisOrchestrator', () => {
       expect(stored.sessionNarrative).toMatchObject({
         kind: 'calendar-event',
         previous: '美国 11 月 CPI 年率 3.3%，高于预期 3.2%（机构共识）。',
-        judgement: '10 年实际利率 1.92%（get_macro_rates_snapshot）；关键阈值 2.00%。'
+        judgement: '10 年实际利率 1.92%（get_macro_rates_snapshot）；这次没有对应阈值读数。'
       })
       // 传导与定价合成第三段；情景进第四段。
       expect(stored.sessionNarrative.expectation).toContain('时滞 1–3 天')
@@ -1130,7 +1130,7 @@ describe('analysisOrchestrator', () => {
       // 第一问（刚刚发生了什么）这次写具名缺口、不调模型，所以模型回答从第二问（nature）开始。
       const answers = [
         '急动性质：2 小时与前值同向，属突破区间。',
-        '跨资产同步：美元 15 分钟跌 0.05%，纳指同向走强。',
+        '跨资产同步：BTC 相对 ETH 两小时强 0.16%，纳指同向走强。',
         '接下来盯 24 小时相对强弱与美元 1 小时变化。',
         // 顺序按配置来：**chip 在 plan 之前**（91d38ec1a 把置信度前移，动作那问要按它约束自己）。
         '方向：偏多｜置信度：中',
@@ -1168,7 +1168,7 @@ describe('analysisOrchestrator', () => {
       // 第二段是「谁在动」+「结构与来路」（共振版配置，`96…` 之后第一问多了触发句）。
       expect(stored.sessionNarrative).toMatchObject({
         previous: '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。',
-        judgement: '急动性质：2 小时与前值同向，属突破区间。\n\n跨资产同步：美元 15 分钟跌 0.05%，纳指同向走强。'
+        judgement: '急动性质：2 小时与前值同向，属突破区间。\n\n跨资产同步：BTC 相对 ETH 两小时强 0.16%，纳指同向走强。'
       })
       // 第三段只剩「接下来盯什么」：跨资产那一答已经并进第二段，不许在这里再出现一次。
       expect(stored.sessionNarrative.expectation).toBe('接下来盯 24 小时相对强弱与美元 1 小时变化。')
