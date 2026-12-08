@@ -361,12 +361,12 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
      * win it, and the evidence must be the queued batch shape: a refused row carries the four-key
      * reading, and leaving it there under `queued` would read back as null.
      */
-    rewriteSignalTrigger(rowId: string, value: Readonly<{ decision: 'queued'; reasonCode: string; evidence: SignalEvidence; deliveredAt: string }>): void {
+    rewriteSignalTrigger(rowId: string, value: Readonly<{ decision: 'queued'; reasonCode: string; evidence: SignalEvidence; deliveredAt: string }>, retryableReasons: readonly string[] = signalTriggerRetryPolicy.reasonCodes): void {
       if (value.decision !== 'queued') throw new SignalLedgerError(signalLedgerErrorCodes.rewriteRefused)
       const evidenceJson = signalEvidenceJson('queued', value.evidence)
       // CAS 也要认**整个**可重试集合：只认一个值时，额度用完／作业失败的行永远抢不到重试
-      // （2026-12-02 积压卡死就是这一处与调用方两处判据一起造成的）。
-      const retryable = signalTriggerRetryPolicy.reasonCodes as readonly string[]
+      // （2026-12-02 积压卡死就是这一处与调用方两处判据一起造成的）。集合由调用方给（默认全局策略）。
+      const retryable = retryableReasons as readonly string[]
       const placeholders = retryable.map(() => '?').join(', ')
       const rewritten = sqlite.database.prepare(
         `update mi_analysis_trigger_ledger set decision=?, reason_code=?, evidence_json=?, delivered_at=? where id=? and decision=? and reason_code in (${placeholders})`

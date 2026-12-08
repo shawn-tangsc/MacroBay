@@ -187,33 +187,67 @@ describe('日历发布分析的到点扫描', () => {
  * 额度拒绝是**终态**（2026-12-08 真库：账本 skipped / day-budget-exhausted，待跑行却一直 queued，
  * 页面显示「排队中」直到两小时窗口过期，理由还写成 window-expired）。
  */
-describe('额度拒绝当场落终态，不留排队', () => {
-  it('回问是额度拒绝 → 这一行记 skipped + 那个额度码', async () => {
+describe('额度拒绝：窗口内重排，窗口外收口', () => {
+  const refusedByDayBudget = [{ state: 'refused' as const, reasonCode: 'day-budget-exhausted' }]
+
+  it('窗口内：把这一行再交一次，并把被拒的原因带下去', async () => {
     const { table, enqueue, initial } = setup()
     await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
     expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+    enqueue.mockClear()
 
     const summary = await scanMarketCalendarReleaseAnalysis({
-      table, enqueue, now: () => initial.dueAt,
-      readRunOutcome: () => ({ state: 'refused', reasonCode: 'day-budget-exhausted' })
+      table, enqueue, now: () => initial.dueAt, readRunOutcome: () => refusedByDayBudget[0]
     })
-    const row = table.read(releaseKey, 'initial')!
-    expect(row.status).toBe('skipped')
-    expect(row.skipReason).toBe('day-budget-exhausted')
-    // 复盘那一行会因「首份是 skipped」按既有规则记 window-expired，所以这里只钉首份与「有跳过」。
-    expect(summary.skipped).toBeGreaterThanOrEqual(1)
-    // 终态之后不再重复入队。
+    // 重排：同一个 releaseKey/phase 再交一次，且带上「上次被哪个额度拒的」。
     expect(enqueue).toHaveBeenCalledTimes(1)
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      releaseKey, phase: 'initial', refusedReason: 'day-budget-exhausted'
+    }))
+    expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+    expect(summary.enqueued).toBeGreaterThanOrEqual(1)
+    expect(summary.skipped).toBe(0)
   })
 
-  it('别的跳过理由（合并窗）不算终态：仍等下一拍，别记成没跑', async () => {
+  it('重排之后真排上了：下一拍只等结果，不再交第二次（同一行不许两次运行）', async () => {
     const { table, enqueue, initial } = setup()
     await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
+    enqueue.mockClear()
+    await scanMarketCalendarReleaseAnalysis({
+      table, enqueue, now: () => initial.dueAt, readRunOutcome: () => refusedByDayBudget[0]
+    })
+    expect(enqueue).toHaveBeenCalledTimes(1)
+    // 运行行已经在了（回问是 pending）：只等，不再入队。
+    await scanMarketCalendarReleaseAnalysis({
+      table, enqueue, now: () => initial.dueAt, readRunOutcome: () => 'pending'
+    })
+    expect(enqueue).toHaveBeenCalledTimes(1)
+    expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+  })
+
+  it('窗口外：不重排，按窗口过期收口', async () => {
+    const { table, enqueue, initial } = setup()
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
+    enqueue.mockClear()
+    const late = new Date(Date.parse(initial.dueAt) + 3 * 60 * 60_000).toISOString()
+    await scanMarketCalendarReleaseAnalysis({
+      table, enqueue, now: () => late, readRunOutcome: () => refusedByDayBudget[0]
+    })
+    expect(enqueue).not.toHaveBeenCalled()
+    const row = table.read(releaseKey, 'initial')!
+    expect(row.status).toBe('skipped')
+    expect(row.skipReason).toBe('window-expired')
+  })
+
+  it('合并窗（interval-active）不是额度：既不重排也不记终态，等下一拍', async () => {
+    const { table, enqueue, initial } = setup()
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
+    enqueue.mockClear()
     const summary = await scanMarketCalendarReleaseAnalysis({
       table, enqueue, now: () => initial.dueAt,
-      // interval-active 是「现在太近」，等一会儿再来是对的——不在额度闭集里。
       readRunOutcome: () => ({ state: 'refused', reasonCode: 'interval-active' })
     })
+    expect(enqueue).not.toHaveBeenCalled()
     expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
     expect(summary.waiting).toBeGreaterThanOrEqual(1)
     expect(summary.skipped).toBe(0)

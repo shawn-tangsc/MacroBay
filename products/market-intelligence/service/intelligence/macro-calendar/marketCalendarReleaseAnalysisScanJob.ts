@@ -37,6 +37,11 @@ export type CalendarReleaseAnalysisEnqueue = (input: Readonly<{
   dueAt: string
   /** 判定那一刻记下的门槛与读数：入队时原样带进账本的 values，不在这里重算。 */
   triggerBasis?: MarketCalendarAnalysisTriggerBasis
+  /**
+   * 上一次被额度拒掉的原因码：这一行在窗口内要「再交一次」，交给分析入口时只放行这一个原因。
+   * 不给就是普通入队。
+   */
+  refusedReason?: string
 }>) => Promise<CalendarReleaseAnalysisEnqueueOutcome>
 
 export type CalendarReleaseAnalysisScanSummary = Readonly<{
@@ -106,18 +111,41 @@ export async function scanMarketCalendarReleaseAnalysis(deps: Readonly<{
        * 判据是账本里同一去重键那次运行的终态；失败/作废一律不算 done，继续等窗口过期。
        */
       const outcome = outcomeOf(row)
-      if (typeof outcome === 'object' && outcome.state === 'refused') {
+      const queuedDueMs = Date.parse(row.dueAt)
+      const pastWindow = !Number.isNaN(queuedDueMs) && Date.parse(now) >= queuedDueMs + marketCalendarAnalysisDuePolicy.windowMs
+      if (typeof outcome === 'object' && outcome.state === 'refused' && isMarketCalendarAnalysisBudgetSkipReason(outcome.reasonCode)) {
         /**
-         * 额度拒绝是**终态**：把这一行当场记成 `skipped` + 那个额度码，别让它悬在 `queued`。
-         * 只认闭集里的额度码；别的原因（比如合并窗）说明「现在太近」，等下一拍重试才是对的。
+         * 额度拒绝是**终态**，但只在窗口外：窗口内它是**临时**的（额度下一拍可能回来，观察模式
+         * 期间必然回来），这一行要能再交一次，否则它会永远挂在 `queued`（2026-12-08 真库：那一场
+         * 12-08 13:45 的贸易账，`alreadyScheduled` 每拍为真，跳过不了也跑不了）。
+         *
+         * 幂等靠两端：分析入口按账本行抢一次（同一 changeHash 只认一条），冻结作业单飞。
+         * 所以反复扫只会反复算「要不要交」，不会产生第二次运行——真排上了，下一拍回问就是 pending。
          */
-        if (isMarketCalendarAnalysisBudgetSkipReason(outcome.reasonCode)) {
-          deps.table.markSkipped(row.releaseKey, row.phase, outcome.reasonCode)
-          skipped += 1
-          await deps.log?.({ level: 'warn',
-            message: `calendar release analysis refused by budget: ${row.releaseKey}/${row.phase} (${outcome.reasonCode})` })
+        if (!pastWindow) {
+          const retried = await deps.enqueue({
+            releaseKey: row.releaseKey, phase: row.phase, dueAt: row.dueAt,
+            ...(row.triggerBasis === undefined ? {} : { triggerBasis: row.triggerBasis }),
+            refusedReason: outcome.reasonCode
+          })
+          if (retried === 'disabled') {
+            deps.table.markSkipped(row.releaseKey, row.phase, 'source-disabled')
+            skipped += 1
+            continue
+          }
+          enqueued += 1
+          await deps.log?.({ level: 'info',
+            message: `calendar release analysis re-queued after budget refusal: ${row.releaseKey}/${row.phase} (${outcome.reasonCode} → ${retried})` })
           continue
         }
+        deps.table.markSkipped(row.releaseKey, row.phase, 'window-expired')
+        skipped += 1
+        await deps.log?.({ level: 'warn',
+          message: `calendar release analysis refused by budget and the window is over: ${row.releaseKey}/${row.phase} (${outcome.reasonCode})` })
+        continue
+      }
+      if (typeof outcome === 'object') {
+        // 合并窗之类的「现在太近」：等下一拍，不记终态。
         waiting += 1
         continue
       }
@@ -129,8 +157,7 @@ export async function scanMarketCalendarReleaseAnalysis(deps: Readonly<{
       }
       // 但「交出去之后进程被杀」要记账：过了窗口还停在 `queued`，就是那一次没跑成。
       // 不这么记，这一行会永远等下去，读者看到的是「一直准备中」，而不是「那份没跑」。
-      const queuedDueMs = Date.parse(row.dueAt)
-      if (!Number.isNaN(queuedDueMs) && Date.parse(now) >= queuedDueMs + marketCalendarAnalysisDuePolicy.windowMs) {
+      if (pastWindow) {
         deps.table.markSkipped(row.releaseKey, row.phase, 'window-expired')
         skipped += 1
         await deps.log?.({

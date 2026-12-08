@@ -71,11 +71,12 @@ function fakeRepository() {
         ledger.push({ ...value, decision: 'queued', snapshotHash: null, analysisRunId: null })
         return { id: value.id, created: true, previous: null }
       },
-      rewriteSignalTrigger: (rowId: string, value: Readonly<{ decision: string; reasonCode: string; evidence: unknown }>) => {
+      rewriteSignalTrigger: (rowId: string, value: Readonly<{ decision: string; reasonCode: string; evidence: unknown }>,
+        retryableReasons: readonly string[] = signalTriggerRetryPolicy.reasonCodes) => {
         const row = ledger.find(entry => entry.id === rowId)
-        // 与真仓储同一条 CAS：认**整个**可重试集合，不是一个固定串。
+        // 与真仓储同一条 CAS：认**整个**可重试集合（调用方可以只为自己那一次加宽），不是一个固定串。
         if (!row || row.decision !== 'skipped' ||
-          !(signalTriggerRetryPolicy.reasonCodes as readonly string[]).includes(row.reasonCode)) throw new Error('signal-trigger-rewrite-refused')
+          !retryableReasons.includes(row.reasonCode)) throw new Error('signal-trigger-rewrite-refused')
         Object.assign(row, { decision: value.decision, reasonCode: value.reasonCode, evidence: value.evidence })
       }
     }
@@ -505,6 +506,35 @@ it('retries a bucket the hourly budget refused — the quota is temporary', asyn
   expect(ledger).toHaveLength(1)
   expect(ledger[0]!.id).toBe(attemptLedgerId)
   expect(enqueued).toHaveLength(2)
+})
+
+it('retries a day-budget refusal only when the caller asks for that exact reason', async () => {
+  /**
+   * 默认集合**不放宽**：舆情线那批 `day-budget-exhausted` 每分钟重试一次是把噪声换个形式。
+   * 日历发布的到点扫描是个例外——那一行还在发布窗口内、额度下一拍可能就回来（观察模式期间
+   * 必然回来），所以它显式把自己被拒的那个码递进来，只加宽这一个。
+   */
+  const once = entry()
+  await once.service(request())
+  once.ledger[0]!.decision = 'skipped'
+  once.ledger[0]!.reasonCode = 'day-budget-exhausted'
+  expect((await once.service(request())).state).toBe('duplicate')
+
+  const asked = entry()
+  await asked.service(request())
+  asked.ledger[0]!.decision = 'skipped'
+  asked.ledger[0]!.reasonCode = 'day-budget-exhausted'
+  expect((await asked.service({ ...request(), retryRefusedReasons: ['day-budget-exhausted'] })).state).toBe('queued')
+  // 还是那一行：重试沿用原行，不新建第二次尝试。
+  expect(asked.ledger).toHaveLength(1)
+  expect(asked.enqueued).toHaveLength(2)
+
+  // 递进来的码只放行它自己：拿别的码来要，仍然判重复。
+  const mismatched = entry()
+  await mismatched.service(request())
+  mismatched.ledger[0]!.decision = 'skipped'
+  mismatched.ledger[0]!.reasonCode = 'day-budget-exhausted'
+  expect((await mismatched.service({ ...request(), retryRefusedReasons: ['hour-budget-exhausted'] })).state).toBe('duplicate')
 })
 
 it('retries a freeze failure that is temporary (job killed / timeout / unavailable)', async () => {

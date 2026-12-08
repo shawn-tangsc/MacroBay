@@ -53,7 +53,13 @@ export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
     // 事件键随请求走：运行行靠它记住「分析的是哪一场」，校验据此要那三条读数。
     const eventKey = eventKeyOfReleaseKey(input.releaseKey)
     return toEnqueueOutcome(await deps.requestAnalysis({
-      signals: withRuleWindow([signal], 1), groupType: 'macro', ...(eventKey === undefined ? {} : { eventKey })
+      signals: withRuleWindow([signal], 1), groupType: 'macro',
+      ...(eventKey === undefined ? {} : { eventKey }),
+      /**
+       * 被额度拒过、还在窗口内的这一行要能再交一次：额度是临时原因，下一拍可能就回来了。
+       * 只把**这一次被拒的那个码**加进允许重试集合——不在这里放宽全局重试策略。
+       */
+      ...(input.refusedReason === undefined ? {} : { retryRefusedReasons: [input.refusedReason] })
     }))
   }
 }

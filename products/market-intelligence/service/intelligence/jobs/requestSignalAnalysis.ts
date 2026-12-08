@@ -48,6 +48,15 @@ export type SignalAnalysisRequest = Readonly<{
    * 它随冻结载荷落进运行行，校验宏观档据此要那三条发布读数。
    */
   eventKey?: string
+  /**
+   * 调用方**显式**要求允许重试的拒绝原因（只加宽，不放宽默认）。
+   *
+   * 日历发布的到点扫描用这一项：额度被拒的那一行还在发布窗口内，额度下一拍可能就回来了
+   * （观察模式期间更是必然），所以它要能把同一行再交一次。默认集合
+   * （`signalTriggerRetryPolicy`）不放宽——否则舆情线那批 `day-budget-exhausted` 也会每分钟
+   * 重试一次，噪声换个形式回来。
+   */
+  retryRefusedReasons?: readonly string[]
 }>
 
 export type SignalAnalysisOutcome =
@@ -209,8 +218,10 @@ export function createSignalAnalysisRequest(deps: Readonly<{
       // `previous === null` 是「行在写与读之间被删了」的竞态，按未抢到处理，fail closed。
       // 已存在时能再叫一次的条件：上次落的是**临时性**原因（集合见 `signalTriggerRetryPolicy`）。
       // `previous === null` 是「行在写与读之间被删了」的竞态，按未抢到处理，fail closed。
+      const previousReason = String(claimed.previous?.reasonCode)
       const retryable = claimed.previous?.decision === signalTriggerRetryPolicy.decision &&
-        (signalTriggerRetryPolicy.reasonCodes as readonly string[]).includes(String(claimed.previous?.reasonCode))
+        ((signalTriggerRetryPolicy.reasonCodes as readonly string[]).includes(previousReason) ||
+          (request.retryRefusedReasons ?? []).includes(previousReason))
       if (!retryable) {
         /**
          * **补跑**（用户 2026-12-08 真缺陷）：账本行写好了，但它指向的那次运行**没跑成**——
@@ -262,7 +273,9 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         claimed = revised
         }
       } else try {
-        deps.repository.rewriteSignalTrigger(claimed.id, { decision: 'queued', reasonCode, evidence, deliveredAt: deps.now() })
+        deps.repository.rewriteSignalTrigger(claimed.id, { decision: 'queued', reasonCode, evidence, deliveredAt: deps.now() },
+          // 显式请求只加宽它自己点名的那些原因；不给就是全局那份集合。
+          [...signalTriggerRetryPolicy.reasonCodes, ...(request.retryRefusedReasons ?? [])])
       } catch (error) {
         // 只吞「守卫拒绝」这一种：另一个调用方已经抢到这次重试（CAS），按重复处理。
         // 其余一律往上抛——最要紧的是 evidence 形状不符，那是我们拼错了，绝不能伪装成
