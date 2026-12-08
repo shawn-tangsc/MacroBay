@@ -6,6 +6,10 @@ import type { DashboardPositioningViewState } from '../../../pages/intelligence/
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
 import type { CockpitDrawerText } from './cockpitText'
+import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
+import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
+import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import type { PositioningPanelText } from '../positioning/positioningText'
 
 import './cockpitDrawer.css'
 
@@ -34,6 +38,13 @@ export type CockpitDrawerProps = Readonly<{
   funding?: DashboardFundingRateHistoryState
   window: OpenInterestWindow
   onWindowChange: (window: OpenInterestWindow) => void
+  /** 页面那三行的文案与结果：抽屉复用同一份组件、同一份数据，不另画一遍。 */
+  positioningText?: PositioningPanelText
+  ratio?: ReturnType<typeof useDashboardRatio>
+  footprint?: ReturnType<typeof useDashboardFootprint>
+  liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
+  ratioAsset?: 'btc' | 'eth'
+  onRatioAssetChange?: (asset: 'btc' | 'eth') => void
   onClose: () => void
 }>
 
@@ -70,6 +81,12 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
       <div className="mi-cockpit-drawer__body" data-cockpit-drawer-body="1">
         <CockpitDrawerSections text={text} asset={props.asset} window={props.window}
           onWindowChange={props.onWindowChange}
+          {...(props.positioningText === undefined ? {} : { positioningText: props.positioningText })}
+          {...(props.ratioAsset === undefined ? {} : { ratioAsset: props.ratioAsset })}
+          {...(props.onRatioAssetChange === undefined ? {} : { onRatioAssetChange: props.onRatioAssetChange })}
+          {...(props.ratio === undefined ? {} : { ratio: props.ratio })}
+          {...(props.footprint === undefined ? {} : { footprint: props.footprint })}
+          {...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })}
           {...(props.positioning === undefined ? {} : { positioning: props.positioning })}
           {...(props.funding === undefined ? {} : { funding: props.funding })} />
       </div>

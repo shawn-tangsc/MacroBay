@@ -3,6 +3,11 @@ import type { DashboardPositioningViewState } from '../../../pages/intelligence/
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
 import { CockpitDualAxisChart } from './CockpitDualAxisChart'
+import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
+import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
+import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
+import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import type { PositioningPanelText } from '../positioning/positioningText'
 
 /**
  * 抽屉正文的骨架（2026-12-08 第 3 阶段）：关键数字条 + 五块各一段 + 锚点导航 + 底部口径。
@@ -20,6 +25,12 @@ export type CockpitDrawerSectionsProps = Readonly<{
   onWindowChange: (window: OpenInterestWindow) => void
   positioning?: DashboardPositioningViewState
   funding?: DashboardFundingRateHistoryState
+  positioningText?: PositioningPanelText
+  ratio?: ReturnType<typeof useDashboardRatio>
+  footprint?: ReturnType<typeof useDashboardFootprint>
+  liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
+  ratioAsset?: 'btc' | 'eth'
+  onRatioAssetChange?: (asset: 'btc' | 'eth') => void
 }>
 
 const ANCHORS = [
@@ -49,7 +60,14 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           text={{ notConnected: text.notConnected, oiLabel: text.anchorSeries, fundingLabel: text.anchorFunding }}
         />
       </Section>
-      <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow} />
+      <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow}>
+        {/* 复用页面那一张：同一个组件、同一份结果，抽屉里不另画一遍。 */}
+        {props.ratio?.state.state === 'available' && props.positioningText !== undefined
+          && props.ratioAsset !== undefined && props.onRatioAssetChange !== undefined
+          ? <PositioningRatioChart result={props.ratio.state.result} text={props.positioningText}
+              asset={props.ratioAsset} onAssetChange={props.onRatioAssetChange} />
+          : <p className="mi-cockpit-drawer__gap">{text.notConnected}</p>}
+      </Section>
       <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow} />
       <Section id="liquidation" title={text.anchorLiquidation} how={text.sectionLiquidationHow} />
 

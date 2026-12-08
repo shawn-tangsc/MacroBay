@@ -18,6 +18,7 @@ import { CockpitDrawer, cockpitDrawerWidthPx } from './CockpitDrawer'
  */
 const CARD = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
 const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
+const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
 
 function Harness(): React.JSX.Element {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
@@ -32,6 +33,7 @@ function Harness(): React.JSX.Element {
       ? createElement(CockpitDrawer, {
           text: DRAWER, asset, onAssetChange: setAsset,
           window: '7d', onWindowChange: () => undefined,
+          positioningText: POSITIONING, ratioAsset: asset, onRatioAssetChange: setAsset,
           onClose: () => { setOpen(false) }, returnFocusTo: entry.current
         })
       : null
