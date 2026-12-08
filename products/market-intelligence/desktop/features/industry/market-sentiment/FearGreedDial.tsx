@@ -22,7 +22,13 @@ import needleUrl from './assets/fear-greed-needle.png'
  * **浅色主题下这块保持深底**：它是一只实体仪表，套在浅底上会显脏（用户 2026-12-08 认可）。
  * 底色写在本组件自己的 CSS 变量上，不跟随主题的 surface。
  */
-export function FearGreedDial({ score }: Readonly<{ score: number | undefined }>): React.ReactElement {
+export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
+  score: number | undefined
+  /** 档位词（已 i18n）；读不到时传 undefined，与分数一起不渲染。 */
+  bucketLabel?: string
+  /** 五档语义色靠这个属性驱动（CSS 里 `[data-gauge-bucket-text=…]`），不许丢。 */
+  bucket?: string
+}>): React.ReactElement {
   const g = fearGreedDialGeometry
   const needleBox = g.needleCanvas * (g.needleLength / g.needleOpaqueHeight)
   const rotation = score === undefined ? undefined : dialNeedleRotationDeg(fearGreedDialScale, score)
@@ -47,8 +53,15 @@ export function FearGreedDial({ score }: Readonly<{ score: number | undefined }>
           left: `${g.centerX - g.knobSize / 2}px`,
           top: `${g.centerY - g.knobSize / 2}px`
         }} />
-      <span className="mi-defensive-premium__dial-score" data-dial-score
-        style={{ top: `${g.scoreTop}px` }}>{score}</span>
+      {/* 分数与档位词是一组：数字在上、词紧贴其下一行、整体居中（用户 2026-12-08）。
+          位置用 `bottom` 顶住图位底边，随图位高度自适应，不写死一个 top。 */}
+      <span className="mi-defensive-premium__dial-reading" data-dial-reading>
+        <span className="mi-defensive-premium__dial-score" data-dial-score>{score}</span>
+        {bucketLabel === undefined ? null
+          : <span className="mi-defensive-premium__dial-bucket" data-gauge-reading
+            data-gauge-bucket-text={bucket}
+            aria-label={`${score} ${bucketLabel}`}>{bucketLabel}</span>}
+      </span>
     </>}
   </div>
 }

@@ -47,18 +47,28 @@ async function render(state: DashboardFearGreedState, cellOff?: typeof openSourc
 }
 
 describe('the gauge column', () => {
-  it('keeps the bucket word above the arc, inside the 168 figure box (user 2026-11-24)', async () => {
+  it('puts the bucket word right under the score, as one group inside the figure box (user 2026-12-08)', async () => {
     const gauge = await render(available)
-    // 档位词在弧上方、图位之内（绝对定位，不新增行）；中列图下没有那一行，所以列高就是 168。
+    // 分数与档位词是一组：数字在上、词紧贴其下一行（用户 2026-12-08 把词从弧上方挪到这里），
+    // 组在 168 图位之内；中列图下没有那一行，所以列高就是 168。
     const word = gauge.querySelector('[data-gauge-reading]')!
+    const group = word.closest('[data-dial-reading]')!
+    expect(group).not.toBeNull()
+    // DOM 顺序：数字在词之前——读屏念「22 极度恐惧」，不是「极度恐惧 22」。
+    const score = group.querySelector('[data-dial-score]')!
+    expect(score.textContent).toBe('22')
+    expect(score.compareDocumentPosition(word) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 全卡只出现一次档位词（弧上方那一处已撤）。
+    expect(gauge.querySelectorAll('[data-gauge-reading]')).toHaveLength(1)
     expect(word.closest('.mi-defensive-premium__chart-slot')).not.toBeNull()
     expect(gauge.querySelector('.mi-defensive-premium__col-foot')).toBeNull()
     expect(word.textContent).toBe(buckets['extreme-fear'])
     expect(word.getAttribute('data-gauge-bucket-text')).toBe('extreme-fear')
     expect(word.getAttribute('aria-label')).toBe(`22 ${buckets['extreme-fear']}`)
-    // 画布里只许有数字（分数 + 0/50/100 三个刻度值），不许有一句界面文案。
+    // 画布里的文本只有三样：0/50/100 三个刻度值、分数、档位词——没有一句说明文案。
     expect(gauge.querySelector('[data-dial-score]')?.textContent).toBe('22')
-    expect(gauge.querySelector('[data-chart="gauge"]')?.textContent ?? '').toMatch(/^[0-9]+$/)
+    expect(gauge.querySelector('[data-chart="gauge"]')?.textContent)
+      .toBe(`05010022${buckets['extreme-fear']}`)
     // 这一列也没有读数行（用户 2026-11-22 删掉整条读数行）：DOM 里不留空节点。
     expect(gauge.querySelector('.mi-defensive-premium__reading')).toBeNull()
     // 三张切图都是装饰：读屏念的是头栏那一句，不是图；图本身不出 svg（换皮后是位图）。

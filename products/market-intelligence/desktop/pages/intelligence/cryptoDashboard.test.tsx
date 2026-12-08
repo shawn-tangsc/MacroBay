@@ -383,16 +383,22 @@ describe('crypto intelligence dashboard', () => {
     expect(cssBlock(styles, '.mi-defensive-premium__col-foot .mi-defensive-premium__headline-tail {'))
       .toContain('margin-left: 0')
     expect(styles).not.toContain('.mi-defensive-premium__notes {')
-    // 档位词在**弧上方、图位之内**（用户 2026-11-24）：绝对定位、top 6、铺满后居中，不新增行。
-    const bucketRule = cssBlock(styles, '.mi-defensive-premium__gauge-bucket {')
-    expect(bucketRule).toContain('position: absolute')
-    expect(bucketRule).toContain('inset-inline: 0')
-    expect(bucketRule).toContain('top: 6px')
-    expect(bucketRule).not.toContain('bottom:')
-    expect(bucketRule).toContain('text-align: center')
+    // 分数与档位词是**一组**（用户 2026-12-08：档位词挪到数字正下方）：
+    // 组用 `bottom` 顶住图位底边（随高度自适应，不写死 top），数字在上、词紧贴其下。
+    const readingRule = cssBlock(styles, '.mi-defensive-premium__dial-reading {')
+    expect(readingRule).toContain('position: absolute')
+    expect(readingRule).toContain('inset-inline: 0')
+    expect(readingRule).toContain('bottom: 2px')
+    expect(readingRule).toContain('flex-direction: column')
+    expect(readingRule).toContain('align-items: center')
+    // 弧上方那一处已撤：旧类名留在样式里，下一个人就会把它挂回去。
+    expect(styles).not.toContain('.mi-defensive-premium__gauge-bucket')
+    const bucketRule = cssBlock(styles, '.mi-defensive-premium__dial-bucket {')
     expect(bucketRule).toContain('font-size: var(--font-meta)')
-    expect(bucketRule).toContain('line-height: var(--line-meta)')
     expect(bucketRule).toContain('font-weight: 650')
+    // 数字那一行行高压到 1：默认行高会把下面的词顶出图位。
+    expect(cssBlock(styles, '.mi-defensive-premium__dial-reading .mi-defensive-premium__dial-score {'))
+      .toContain('line-height: 1')
     // 中列图下没有行：那条规则整个消失，否则中列又会多出 22 高、卡高变两档。
     expect(styles).not.toContain('.mi-defensive-premium__col-foot--gauge {')
     expect(styles).not.toContain('.mi-defensive-premium__topbar-mid {')
@@ -1423,11 +1429,13 @@ describe('host wiring: cells switched off and sources judged', () => {
     const gauge = container.querySelector('[data-sentiment-gauge]')!
     // 有数据时没有那一行：状态句只在没读数时出现。
     expect(gauge.querySelector('[data-sentiment-state]')).toBeNull()
-    // 档位词在仪表列的图位里、弧上方（用户 2026-11-24），不在画布上——画布是装饰，一个字都没有。
-    expect(container.querySelector('.mi-defensive-premium__chart-slot [data-gauge-reading]')?.textContent)
+    // 档位词与分数同组、落在数字正下方（用户 2026-12-08）：组在仪表列里，词是组里那一行。
+    expect(container.querySelector('.mi-defensive-premium__chart-slot [data-dial-reading]')).not.toBeNull()
+    expect(gauge.querySelector('[data-dial-reading] [data-dial-score]')?.textContent).toBe('22')
+    expect(gauge.querySelector('[data-dial-reading] [data-gauge-reading]')?.textContent)
       .toBe(dashboardText.fearGreed.buckets['extreme-fear'])
-    expect(gauge.querySelector('[data-chart="gauge"] [data-gauge-reading]')).toBeNull()
-    expect(gauge.querySelector('[data-chart="gauge"]')).not.toBeNull()
+    // 全卡只此一份档位词：同屏两处就是同一句话说两遍。
+    expect(container.querySelectorAll('[data-gauge-reading]')).toHaveLength(1)
   })
 })
 
