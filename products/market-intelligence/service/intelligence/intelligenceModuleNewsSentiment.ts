@@ -15,6 +15,7 @@ import { createSquareHotTopicsCollector, type PlatformPageRead } from './square-
 import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from './square-hot-topics/squareHotTopicsJob'
 import { createDshAnalysisInvocation } from './analysis/analysisDshInvocation'
 import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
+import { dshAnalysisRoleForTrigger } from '../../contracts/analysisDshRoles'
 import { processSquareHotTopicsBatch, type SquareHotTopicsClassifyPort, type SquareHotTopicsInterpretPort } from './square-hot-topics/squareHotTopicsProcessing'
 import { buildSquareHotTopicsClassifyMessages, buildSquareHotTopicsInterpretMessages } from './square-hot-topics/squareHotTopicsPrompts'
 import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from './square-hot-topics/squareHotTopicsStore'
@@ -153,8 +154,10 @@ export function createIntelligenceNewsSentiment(input: {
    * 热点线第二段：批量分类与三段解读都走**申猴**（`news-sentiment` 角色），一批一次调用。
    * 注入两个 port，处理层不认识 DSH；DSH 起不来时 port 返回具名码，所有待判话题留 pending。
    */
+  // 用与分析线同一枚「申猴」角色：DSH 运行时按生肖 bot 的 agentId 取，`news-sentiment` 是模块 id 不是角色键。
+  const hotTopicsRole = dshAnalysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')
   const hotTopicsInvocation = createDshAnalysisInvocation({
-    resolveRuntime: () => resolveDshRuntimeForRole('news-sentiment'),
+    resolveRuntime: async () => hotTopicsRole === undefined ? undefined : await resolveDshRuntimeForRole(hotTopicsRole.agentId),
     timeoutMs: 90_000
   })
   const classifyTopics: SquareHotTopicsClassifyPort = async (topics) => {
@@ -181,7 +184,8 @@ export function createIntelligenceNewsSentiment(input: {
       store: squareHotTopicsStore,
       classify: classifyTopics,
       interpret: interpretTopic,
-      now: () => new Date().toISOString()
+      now: () => new Date().toISOString(),
+      log: (level, message, fields) => hooks?.log?.(level, message, fields)
     }).then(() => undefined),
     isEnabled: async () => (await profileStore?.resolveProfile(SQUARE_HOT_TOPICS_SOURCE_ID))?.enabled === true,
     // 注册表状态与注册失败都要留痕：2026-12-06 那次一次没跑，日志里一个字都没有。

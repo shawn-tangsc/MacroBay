@@ -54,9 +54,14 @@ export async function processSquareHotTopicsBatch(input: {
   interpret: SquareHotTopicsInterpretPort
   now: () => string
   threshold?: number
+  /** 每轮结局留痕（`mi.square-hot-topics.classify`）：零待判也要打，不许静默。 */
+  log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }): Promise<SquareHotTopicsProcessingSummary> {
   const pending = input.store.listTopicStates().filter((topic) => topic.classifyState === 'pending')
   if (pending.length === 0) {
+    input.log?.('info', 'Square hot topics classify', {
+      marker: 'mi.square-hot-topics.classify', pending: 0, classified: 0, rejected: 0, interpreted: 0, failed: 0
+    })
     return { pending: 0, classified: 0, rejected: 0, interpreted: 0, classifyFailed: false }
   }
   const slugs = pending.map((topic) => topic.slug)
@@ -64,6 +69,10 @@ export async function processSquareHotTopicsBatch(input: {
   if (!classified.ok) {
     // 整批没答上来：全部留 pending，下一轮重试；不静默标成已判。
     input.store.markTopicClassifyFailed(slugs, `classify-failed:${classified.code}`)
+    input.log?.('warn', 'Square hot topics classify failed', {
+      marker: 'mi.square-hot-topics.classify', pending: pending.length, classified: 0, rejected: 0,
+      interpreted: 0, failed: pending.length, failureCode: classified.code
+    })
     return { pending: pending.length, classified: 0, rejected: 0, interpreted: 0, classifyFailed: true }
   }
 
@@ -106,6 +115,10 @@ export async function processSquareHotTopicsBatch(input: {
     interpreted += 1
   }
 
+  input.log?.('info', 'Square hot topics classify', {
+    marker: 'mi.square-hot-topics.classify', pending: pending.length, classified: parsed.items.length,
+    rejected: parsed.rejected.length, interpreted, failed: parsed.rejected.length + (parsed.items.length - interpreted)
+  })
   return {
     pending: pending.length,
     classified: parsed.items.length,

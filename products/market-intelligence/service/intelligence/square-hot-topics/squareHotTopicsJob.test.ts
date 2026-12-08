@@ -72,6 +72,30 @@ describe('squareHotTopicsJob', () => {
     expect(logs.some((entry) => entry.state === 'removed' && entry.reason === 'source-disabled')).toBe(true)
   })
 
+  it('runs the post-capture processing once when a round is captured, and not on failure', async () => {
+    const { runtime } = jobRuntime()
+    const process = vi.fn(async () => {})
+    const captured = createSquareHotTopicsJob({
+      jobRuntime: runtime,
+      collect: async () => ({ state: 'captured', itemCount: 10, capturedAt: '2026-12-09T00:00:00.000Z' }),
+      process,
+      isEnabled: async () => true,
+      catchUpDue: () => true
+    })
+    await captured.catchUp()
+    expect(process).toHaveBeenCalledTimes(1)
+
+    const failed = createSquareHotTopicsJob({
+      jobRuntime: runtime,
+      collect: async () => ({ state: 'failed', reason: 'parse-empty' }),
+      process,
+      isEnabled: async () => true,
+      catchUpDue: () => true
+    })
+    await failed.catchUp()
+    expect(process).toHaveBeenCalledTimes(1)
+  })
+
   it('logs a failed catch-up with its code, instead of dropping the result on the floor', async () => {
     // 2026-12-06 第二次事故：`return deps.collect()` 把 {state:'failed', reason} 丢掉，日志零行。
     const { runtime, logs } = jobRuntimeWithLogs()

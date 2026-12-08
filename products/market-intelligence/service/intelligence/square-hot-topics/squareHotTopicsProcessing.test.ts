@@ -83,11 +83,31 @@ describe('热点线第二段：批量分类 → 阈值 → 三段解读', () => 
     const store = storeWithCapture()
     const classify = vi.fn(async () => ({ ok: false as const, code: 'model-not-ready' }))
     const interpret = vi.fn(async () => ({ ok: true as const, raw: { paragraphs: PARAGRAPHS } }))
-    const summary = await processSquareHotTopicsBatch({ store, classify, interpret, now: () => '2026-12-07T02:01:00.000Z' })
+    const log = vi.fn()
+    const summary = await processSquareHotTopicsBatch({ store, classify, interpret, now: () => '2026-12-07T02:01:00.000Z', log })
+    expect(log).toHaveBeenCalledWith('warn', expect.any(String), expect.objectContaining({
+      marker: 'mi.square-hot-topics.classify', pending: 3, failed: 3, failureCode: 'model-not-ready'
+    }))
 
     expect(summary).toMatchObject({ classifyFailed: true, classified: 0, interpreted: 0 })
     expect(store.listTopicStates().every((state) => state.classifyState === 'pending' && state.reasonCode === 'classify-failed:model-not-ready')).toBe(true)
     expect(interpret).not.toHaveBeenCalled()
+  })
+
+  it('零待判也要打一行分类日志，不许静默', async () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    const log = vi.fn()
+    const summary = await processSquareHotTopicsBatch({
+      store,
+      classify: vi.fn(async () => ({ ok: true as const, raw: { items: [] } })),
+      interpret: vi.fn(),
+      now: () => '2026-12-07T02:01:00.000Z',
+      log
+    })
+    expect(summary.pending).toBe(0)
+    expect(log).toHaveBeenCalledWith('info', expect.any(String), expect.objectContaining({
+      marker: 'mi.square-hot-topics.classify', pending: 0, classified: 0, rejected: 0, interpreted: 0, failed: 0
+    }))
   })
 
   it('提示词复用同一份合格判据，且身份行由代码前置', () => {
