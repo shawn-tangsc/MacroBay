@@ -1,3 +1,4 @@
+import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import { describe, expect, it } from 'vitest'
 
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'
@@ -83,11 +84,12 @@ describe('splitting a module batch by the evidence member cap', () => {
       moduleId: 'open-interest', ruleId: 'oi-liquidation-proxy', asset: 'btc',
       observedAt: '2026-11-06T10:15:00.000Z', dedupeKey: `oi|btc|${index}`, values: { change24hPct: -1.9 }
     }))
+    // 切批上限只有一处（`newsBudgetLimits`），96 条按 24 切成 4 批。
     const plan = planSignalScan(signals)
     expect(plan.eligible).toBe(96)
     expect(plan.batches).toHaveLength(4)
     for (const batch of plan.batches) {
-      expect(batch.signals.length).toBeLessThanOrEqual(moduleSignalEvidencePolicy.maximumMemberKeys)
+      expect(batch.signals.length).toBeLessThanOrEqual(24)
       expect(() => signalEvidenceJson('queued', queuedSignalEvidence(batch.signals))).not.toThrow()
     }
     // 一条都不丢：96 个归并键一个不少。
@@ -112,7 +114,9 @@ describe('splitting a module batch by the evidence member cap', () => {
 
   it('pins the evidence member cap the batches are split by', () => {
     // 这个数决定一条证据能不能写进账本。要改就得同时改这条用例——那正是「改了就有人看见」。
-    expect(moduleSignalEvidencePolicy.maximumMemberKeys).toBe(24)
+    // 上限的唯一定义在 `newsBudgetLimits`（2026-12-08 从 analysisMeasureMode 拆出来），
+    // `moduleSignalEvidencePolicy.maximumMemberKeys` 由它派生，所以这里钉源头那个 24。
+    expect(newsBudgetLimits().memberKeys).toBe(24)
   })
 
   it('gives every news story its own batch and its own group, one run per story', () => {
