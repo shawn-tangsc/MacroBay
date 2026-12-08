@@ -41,11 +41,14 @@
 .mi-clock__svg { position: absolute; inset: 0; width: 252px; height: 248px; pointer-events: none; color: var(--muted-strong); }
 /* 底图：用户的原图，**一个像素都不改**（只等比缩放到 267px）。
    它自带内孔（≤82.2）、渐变弧（84.3–99.8）、密集刻度（100–114）与金属外圈（114–122.6），
-   所以自绘的刻度、色带、区域底色、r101 发丝线全部删掉——再画就是两层颜色。 */
+   所以自绘的刻度、色带、区域底色全部删掉——再画就是两层颜色。
+   浅色主题不铺它（见下一条），那里改画 1px 发丝线。 */
 .mi-clock__rim { position: absolute; left: -8.7px; top: -10.7px; width: 267.4px; height: 267.4px;
   pointer-events: none; user-select: none; z-index: 0; }
-/* 浅色主题：这张图是深色金属高光，白底上会变脏灰——整图反相去色压一档亮度。 */
-:root[data-theme='light'] .mi-clock__rim { filter: invert(1) grayscale(1) brightness(1.12) contrast(.92); }
+/* 外圈只有一层（用户 2026-12 定）：**暗色铺用户这张原图，浅色不铺**——反相去色之后金属在白底上
+   偏亮、12 点那颗光球还会变成一个深色圆点，那不是银白表圈，是一张被反相过的深色照片。
+   浅色回到原来那条 1px 发丝线（`.mi-clock__ring`，规则在下面）。 */
+:root[data-theme='light'] .mi-clock__rim { display: none; }
 .mi-clock__svg circle[stroke='currentColor'], .mi-clock__svg line { fill: none; stroke: currentColor; }
 .mi-clock__orbit path { fill: url(#miClockFlowGrad); stroke: none; }
 .mi-clock__svg .mi-clock__now { fill: var(--accent); stroke: none; }
@@ -185,8 +188,12 @@
 
 /* 弧内缘那条 2px 类别细线（用户 2026-12-08：图不动，类别色只走这条线）。
    颜色沿用四类既有 token（与箭头同一套），结构日取次级色；不叠加任何混合模式。 */
-/* 自绘层只有两样（用户 2026-12）：内圈细刻度、流光带。 */
+/* 自绘层只有三样（用户 2026-12）：内圈细刻度、流光带，以及**浅色主题**那条 1px 发丝线。 */
 .mi-clock__tick { stroke: var(--muted-strong); stroke-width: 2; opacity: .75; }
+/* 发丝线（r101）**只在浅色主题画**：暗色那圈外圈是用户的图，图上同一位置已有密集刻度，
+   两样都画就是两层颜色。深色下收起、浅色下现形——这一对就是「外圈只有一层」的那一处定义。 */
+.mi-clock__svg .mi-clock__ring { display: none; fill: none; stroke: var(--border-strong); }
+:root[data-theme='light'] .mi-clock__svg .mi-clock__ring { display: inline; }
 /* 流光 = 渐变扇形（下面这些楔片）+ 环带 mask；颜色只走 `--mi-clock-flow` 这一个 token。 */
 .mi-clock__flow-wedge { fill: var(--mi-clock-flow); stroke: none; }
 /* 头部那团柔光：仍在环带内（mask 会裁），只让头看起来更实。 */

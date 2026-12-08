@@ -12,6 +12,7 @@
  *    （`360 − 距上次发布天数 ÷ P × 360`）；周期读不出来时按同一 8°/天 摊。箭头不吸附刻度。
  * 3. **图上的东西不再自绘**：底图自带渐变弧（84.3–99.8）、密集刻度（100–114）、金属外圈；
  *    我们只留「内圈细刻度」与「流光」这两样自绘元素（用户 2026-12：原来那两样必须保留）。
+ *    唯一的例外是浅色主题：那里不铺图（反相后的深色照片不是银白表圈），改用 `hairline` 那条 1px 线。
  */
 
 export const clockCardGeometry = Object.freeze({
@@ -33,6 +34,12 @@ export const clockCardGeometry = Object.freeze({
     ticks: Object.freeze({ inner: 100, outer: 114 }),
     metal: Object.freeze({ inner: 114, outer: 122.6 })
   }),
+  /**
+   * 浅色主题那条 **1px 发丝线**（用户 2026-12 定：浅色不铺底图，回到原来那条轨道线）。
+   * 半径沿用原型的轨道 101；暗色主题**不画**——用户原图在同一位置（100–114）已有密集刻度，
+   * 再画就是两层颜色。哪个主题画哪一层只在 `clockCard.css` 写一处。
+   */
+  hairline: Object.freeze({ radius: 101, strokeWidth: 1, opacity: 0.9 }),
   /** 中心块：106×80，四行 12/11/30/11，大数字仍取 30 那一档。 */
   core: Object.freeze({ width: 106, height: 80 }),
   /** 自绘的**内圈细刻度**：76 → 80.5，每 15° 一根，240°（8 点断口）那根不画。 */

@@ -220,6 +220,12 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
           </filter>
         </defs>
 
+        {/* 浅色主题那条 1px 发丝线（r101）。**只在浅色画**：浅色不铺底图，靠它把环立出来；
+            暗色里图自带同一位置的密集刻度，再画就是两层颜色（哪个主题画哪一层只在样式里写一处）。 */}
+        <circle className="mi-clock__ring" cx={clockCardCenter.svgX} cy={clockCardCenter.svgY}
+          r={clockCardGeometry.hairline.radius} strokeWidth={clockCardGeometry.hairline.strokeWidth}
+          opacity={clockCardGeometry.hairline.opacity} />
+
         {/* 内圈细刻度：每 15° 一根、240°（8 点断口）那根不画。 */}
         {clockTickLines().map((line) => <line key={`tick-${line.angle}`} className="mi-clock__tick"
           x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />)}

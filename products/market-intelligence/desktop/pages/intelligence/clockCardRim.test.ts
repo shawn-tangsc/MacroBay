@@ -48,9 +48,30 @@ describe('the rim is the user’s image, only scaled', () => {
     const rimRule = /^\.mi-clock__rim \{([^}]*)\}/mu.exec(CSS)?.[1] ?? ''
     expect(rimRule).toContain('left: -8.7px')
     expect(rimRule).toContain('top: -10.7px')
-    // 浅色主题才反相去色，深色主题不加滤镜。
+    // 底图不带滤镜，浅色主题也**不铺**它（用户 2026-12：反相去色后是「被反相过的深色照片」）。
     expect(rimRule).not.toContain('filter')
-    expect(CSS).toMatch(/:root\[data-theme='light'\] \.mi-clock__rim \{[^}]*filter: invert\(1\) grayscale\(1\)/u)
+    expect(CSS, '浅色主题不该再给底图加反相滤镜').not.toContain('filter: invert(1) grayscale(1)')
+    expect(CSS).toMatch(/:root\[data-theme='light'\] \.mi-clock__rim \{ display: none; \}/u)
+  })
+})
+
+/**
+ * 外圈只有一层（用户 2026-12 定）：暗色铺图、浅色不铺图改画 1px 发丝线。
+ * 两条规则互为反面，改一条不改另一条就会同时出现两层或一层也没有。
+ */
+describe('the light theme draws the hairline instead of the photo', () => {
+  it('keeps the hairline at r101 and paints it only in the light theme', () => {
+    expect(clockCardGeometry.hairline).toEqual({ radius: 101, strokeWidth: 1, opacity: 0.9 })
+    // 暗色：图在（上面那条已断），发丝线收起。
+    expect(CSS).toMatch(/\.mi-clock__svg \.mi-clock__ring \{[^}]*display: none/u)
+    // 浅色：发丝线现形。改回「暗色也画」或删掉这条 → 红。
+    expect(CSS).toMatch(/:root\[data-theme='light'\] \.mi-clock__svg \.mi-clock__ring \{ display: inline; \}/u)
+    // 组件只画这一次，半径/线宽/透明度都从这里取，不写第二个数。
+    expect(CARD).toContain('className="mi-clock__ring"')
+    expect(CARD).toContain('r={clockCardGeometry.hairline.radius}')
+    expect(CARD).toContain('strokeWidth={clockCardGeometry.hairline.strokeWidth}')
+    // 卡片自己的 1px 描边要留着：去填充之后，浅色没有底图，靠它和发丝线成组。
+    expect(CSS).toMatch(/^\.mi-clock \{[^}]*border: 1px solid var\(--border\)/mu)
   })
 })
 
