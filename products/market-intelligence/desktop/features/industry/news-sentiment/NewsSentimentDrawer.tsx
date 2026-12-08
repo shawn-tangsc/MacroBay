@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Button, Select } from 'antd'
 import { MoreVertical } from 'lucide-react'
 
@@ -34,10 +34,16 @@ import { useNewsSentimentItemDetail } from './useNewsSentimentItemDetail'
 import { withTimeout } from './newsSentimentTimeout'
 
 /**
- * 折叠阈值：正文超过这个字数才给「展开全文」。12px 正文在右栏约一行 60–90 字，180 字必然超过三行；
- * 用字数而不是量高度，是因为要一条能断言的判据（量高度在无头环境里恒为 0，测不出来）。
+ * 「展开全文」出不出现，看**真实溢出**，不看字数（界面设计 2026-12-08 复核）：
+ * 右栏在 1440 窗口下 12px 英文一行约 150–160 字，三行能装 450 字；1080 窗口约 315 字；
+ * 中文约 240 字。任何固定字数都会在某一档宽度上出现「点了没变化」的按钮。
+ *
+ * 量的是折叠态那一个盒子：`scrollHeight > clientHeight + 1`。栏宽会变，所以窗口尺寸变化要重算；
+ * 展开后不再重算（否则展开那一下 scrollHeight === clientHeight，按钮会当场消失、收不回去）。
  */
-export const NEWS_BODY_COLLAPSE_CHARS = 180
+export function bodyOverflowsBox(metrics: Readonly<{ scrollHeight: number; clientHeight: number }>): boolean {
+  return metrics.scrollHeight > metrics.clientHeight + 1
+}
 
 /** 退避挡下的原因码（分析触发层自己的码，界面不另造一个）。 */
 export const NEWS_SENTIMENT_BACKOFF_REASON_CODE = 'signal-repeated-failure-backoff'
@@ -70,6 +76,9 @@ export function NewsSentimentDrawer(props: {
   // 正文默认折叠（用户 2026-12-08 看图误会：一大段英文正文铺在「判定理由」下面，像理由的一部分）。
   // 展开状态不持久化：换一条新闻就回到折叠，重开抽屉也一样。
   const [bodyExpanded, setBodyExpanded] = useState(false)
+  const [bodyOverflows, setBodyOverflows] = useState(false)
+  const bodyTextBoxRef = useRef<HTMLDivElement | null>(null)
+  const bodyTitleId = useId()
   // IconButton takes keys, not sentences; the resolver never falls back to the key itself.
   const resolveIconText = createIconTextResolver(text)
   const openContextMenu = (itemId: string, x: number, y: number): void => {
@@ -83,6 +92,9 @@ export function NewsSentimentDrawer(props: {
   const resetTransientState = useCallback(() => {
     setSelectedId(undefined)
     setContextMenu(undefined)
+    // 关抽屉必须把正文收回折叠：重开同一条时 activeId 没变，下面的复位 effect 不会跑，
+    // 否则读者会看到「默认折叠」但实际停在展开（界面设计 2026-12-08 复核）。
+    setBodyExpanded(false)
   }, [])
   const handleClose = useCallback(() => {
     resetTransientState()
@@ -125,6 +137,8 @@ export function NewsSentimentDrawer(props: {
   // 而这里排的是一次 AI 解读、不是通知。起个准确的名字，比往 `KNOWN_UNRESOLVED` 里加一行便宜。
   const requestInterpretation = interpretation.submit
   // 退避（连续失败）挡下的那条：界面要给出「怎么自己解开」，入口就是手动那条路，不新增机制。
+  // 手动解读**不写 trigger ledger**（12-07 口径），所以成功一次之后账本里最新那行仍是 skipped/backoff，
+  // 光读账本会一直显示这行、与它自己那句「手动成功一次即可恢复」自相矛盾；已有可读的解读就当作已解开。
   const backoffBlocked = active?.autoAnalysis?.state === 'not-triggered'
     && active.autoAnalysis.reasonCode === NEWS_SENTIMENT_BACKOFF_REASON_CODE
 
@@ -142,7 +156,24 @@ export function NewsSentimentDrawer(props: {
 
   useEffect(() => {
     setBodyExpanded(false)
+    setBodyOverflows(false)
   }, [activeId])
+
+  // 折叠态量一次真实溢出；栏宽变化时重量。展开后不再量，否则按钮会自己消失。
+  useEffect(() => {
+    if (bodyExpanded) return
+    const measure = (): void => {
+      const node = bodyTextBoxRef.current
+      if (node === null) return
+      setBodyOverflows(bodyOverflowsBox({ scrollHeight: node.scrollHeight, clientHeight: node.clientHeight }))
+    }
+    measure()
+    if (typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(measure)
+    const node = bodyTextBoxRef.current
+    if (node !== null) observer.observe(node)
+    return () => { observer.disconnect() }
+  }, [bodyExpanded, detail?.bodyExcerpt, props.open])
 
   // 行菜单只剩 AI 解读一项（翻译入口 2026-12-06 已删，用户定：读者直接看原文）。
   // Platform `MenuItem` takes a key, so the sentence still comes from this feature's text resolver.
@@ -351,43 +382,45 @@ export function NewsSentimentDrawer(props: {
                   </blockquote>
                 ) : null}
                 {/* 退避不是「没跑」，是「停下了等一个人」：说明 + 一个手动入口（把自动分析解开）。 */}
-                {backoffBlocked && active ? (
+                {backoffBlocked && active && interpretation.activeView?.state !== 'available' ? (
                   <p className="mi-news-drawer__backoff" data-news-sentiment-backoff>
                     <span>{text.drawer.detail.backoffNotice}</span>
-                    <button
-                      className="text-action"
+                    <Button
                       disabled={interpretation.submittingItemId === active.itemId}
                       onClick={() => requestInterpretation(active.itemId)}
-                      type="button"
+                      size="small"
+                      type="text"
                     >
                       {text.drawer.detail.analyseNow}
-                    </button>
+                    </Button>
                   </p>
                 ) : null}
                 {/* 正文单独成段、有标题、默认折叠：与「判定理由」不是同一件事（用户 2026-12-08）。
-                    没有正文时这一段整个不出现，只留一句「依据标题与摘要判断」。 */}
+                    没有正文时这一段整个不出现，只留一句「依据标题与摘要判断」。
+                    `aria-labelledby` 指向下面那个 h4，不用 aria-label：同名的两处会让读屏把「原文」念两遍。 */}
                 {detail?.bodyExcerpt ? (
                   <section
-                    aria-label={text.drawer.detail.body}
+                    aria-labelledby={bodyTitleId}
                     className="mi-news-drawer__body-section"
                     data-news-sentiment-body
                   >
-                    <h4 className="mi-news-drawer__body-title">{text.drawer.detail.body}</h4>
+                    <h4 className="mi-news-drawer__body-title" id={bodyTitleId}>{text.drawer.detail.body}</h4>
                     {/* A div, not a p: the loading state renders a div, and a p cannot contain one. */}
                     <div
                       className="mi-news-drawer__bodytext"
                       data-collapsed={bodyExpanded ? 'false' : 'true'}
+                      ref={bodyTextBoxRef}
                     >
                       {detail.bodyExcerpt}
                     </div>
-                    {detail.bodyExcerpt.length > NEWS_BODY_COLLAPSE_CHARS ? (
-                      <button
-                        className="text-action"
+                    {bodyOverflows || bodyExpanded ? (
+                      <Button
                         onClick={() => setBodyExpanded((value) => !value)}
-                        type="button"
+                        size="small"
+                        type="text"
                       >
                         {bodyExpanded ? text.drawer.detail.collapseBody : text.drawer.detail.expandBody}
-                      </button>
+                      </Button>
                     ) : null}
                   </section>
                 ) : detailLoading ? (

@@ -1494,25 +1494,57 @@ describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图�
     ))
   })
 
+  /**
+   * 「展开全文」出不出现按**真实溢出**判（界面设计 2026-12-08 复核），无头环境没有布局，
+   * 所以这里把盒子的 scrollHeight/clientHeight 钉住：不钉就是 0/0（不溢出），钉住就是溢出。
+   * 断的是「按溢出判」——把 180 字阈值改回来，下面「260 字但没溢出」那条会红。
+   */
+  const stubBox = (metrics: Readonly<{ scrollHeight: number; clientHeight: number }> | undefined): (() => void) => {
+    const proto = window.HTMLElement.prototype as unknown as Record<string, unknown>
+    const scroll = Object.getOwnPropertyDescriptor(proto, 'scrollHeight')
+    const client = Object.getOwnPropertyDescriptor(proto, 'clientHeight')
+    if (metrics === undefined) {
+      return () => {
+        if (scroll === undefined) delete proto.scrollHeight
+        if (client === undefined) delete proto.clientHeight
+      }
+    }
+    Object.defineProperty(proto, 'scrollHeight', { configurable: true, get: () => metrics.scrollHeight })
+    Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => metrics.clientHeight })
+    return () => {
+      if (scroll === undefined) delete proto.scrollHeight
+      else Object.defineProperty(proto, 'scrollHeight', scroll)
+      if (client === undefined) delete proto.clientHeight
+      else Object.defineProperty(proto, 'clientHeight', client)
+    }
+  }
+  const toggleIn = (section: Element): HTMLButtonElement | null =>
+    section.querySelector('button')
+
   it('有正文：出现「原文」段、默认折叠、展开可切回；判定理由不是这一段', async () => {
-    await mountDrawer({ view: withReason(), client: bodyClient(LONG_BODY) })
-    await act(async () => {})
-    const section = document.body.querySelector('[data-news-sentiment-body]')
-    expect(section).not.toBeNull()
-    expect(section!.querySelector('h4')?.textContent).toBe(text.drawer.detail.body)
-    const body = section!.querySelector('.mi-news-drawer__bodytext')
-    expect(body?.textContent).toContain('Ethereum spot ETFs')
-    expect(body?.getAttribute('data-collapsed')).toBe('true')
-    // 理由与正文是两个元素，互不包含（断言结构，不断言样式）。
-    const reason = document.body.querySelector('.mi-news-drawer__reason')
-    expect(reason?.textContent).toContain(REASON)
-    expect(section!.contains(reason!)).toBe(false)
-    expect(body?.textContent).not.toContain(REASON)
-    const toggle = section!.querySelector('button.text-action')
-    expect(toggle?.textContent).toBe(text.drawer.detail.expandBody)
-    await act(async () => { (toggle as HTMLButtonElement).click() })
-    expect(section!.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
-    expect(section!.querySelector('button.text-action')?.textContent).toBe(text.drawer.detail.collapseBody)
+    const restore = stubBox({ scrollHeight: 600, clientHeight: 60 })
+    try {
+      await mountDrawer({ view: withReason(), client: bodyClient(LONG_BODY) })
+      await act(async () => {})
+      const section = document.body.querySelector('[data-news-sentiment-body]')
+      expect(section).not.toBeNull()
+      expect(section!.querySelector('h4')?.textContent).toBe(text.drawer.detail.body)
+      const body = section!.querySelector('.mi-news-drawer__bodytext')
+      expect(body?.textContent).toContain('Ethereum spot ETFs')
+      expect(body?.getAttribute('data-collapsed')).toBe('true')
+      // 理由与正文是两个元素，互不包含（断言结构，不断言样式）。
+      const reason = document.body.querySelector('.mi-news-drawer__reason')
+      expect(reason?.textContent).toContain(REASON)
+      expect(section!.contains(reason!)).toBe(false)
+      expect(body?.textContent).not.toContain(REASON)
+      const toggle = toggleIn(section!)
+      expect(toggle?.textContent).toBe(text.drawer.detail.expandBody)
+      await act(async () => { toggle!.click() })
+      expect(section!.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
+      expect(toggleIn(section!)?.textContent).toBe(text.drawer.detail.collapseBody)
+    } finally {
+      restore()
+    }
   })
 
   it('没有正文：不出现「原文」段（不留空壳），只留一句依据说明', async () => {
@@ -1522,31 +1554,90 @@ describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图�
     expect(document.body.querySelector('.mi-news-drawer__bodytext')?.textContent).toBe(text.drawer.detail.noBody)
   })
 
-  it('展开状态不持久化：换一条新闻回到折叠', async () => {
-    const getItem = vi.fn(async (input: { itemId: string; asOf: string }) => {
-      const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
-      return { ...item, asOf: input.asOf, bodyExcerpt: LONG_BODY }
-    })
-    const twoRows: NewsSentimentView = {
-      ...VIEW,
-      items: VIEW.items.map((item) => ({ ...item, reasonText: REASON }))
+  it('正文 260 字但三行装得下（没溢出）：不给「展开全文」——按字数判会在这里出假按钮', async () => {
+    const restore = stubBox({ scrollHeight: 120, clientHeight: 120 })
+    try {
+      await mountDrawer({ view: withReason(), client: bodyClient('E'.repeat(260)) })
+      await act(async () => {})
+      const section = document.body.querySelector('[data-news-sentiment-body]')!
+      expect(section).not.toBeNull()
+      expect(toggleIn(section)).toBeNull()
+    } finally {
+      restore()
     }
-    await mountDrawer({ view: twoRows, client: client({ getItem }) })
-    await act(async () => {})
-    const expand = document.body.querySelector('[data-news-sentiment-body] button.text-action') as HTMLButtonElement
-    await act(async () => { expand.click() })
-    expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
-    const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
-    expect(rows.length).toBeGreaterThan(1)
-    await act(async () => { rows[1]?.click() })
-    await act(async () => {})
-    expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('true')
   })
 
-  it('短正文不出现「展开全文」：不做点了没变化的按钮', async () => {
-    await mountDrawer({ view: withReason(), client: bodyClient('The SEC approved options.') })
-    await act(async () => {})
-    expect(document.body.querySelector('[data-news-sentiment-body] button.text-action')).toBeNull()
+  it('短正文但盒子真的溢出：仍然给按钮（按钮的有无只看溢出，不看字数）', async () => {
+    const restore = stubBox({ scrollHeight: 400, clientHeight: 60 })
+    try {
+      await mountDrawer({ view: withReason(), client: bodyClient('中文正文很短。') })
+      await act(async () => {})
+      const section = document.body.querySelector('[data-news-sentiment-body]')!
+      expect(toggleIn(section)?.textContent).toBe(text.drawer.detail.expandBody)
+    } finally {
+      restore()
+    }
+  })
+
+  it('展开状态不持久化：换一条新闻回到折叠', async () => {
+    const restore = stubBox({ scrollHeight: 600, clientHeight: 60 })
+    try {
+      const getItem = vi.fn(async (input: { itemId: string; asOf: string }) => {
+        const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
+        return { ...item, asOf: input.asOf, bodyExcerpt: LONG_BODY }
+      })
+      const twoRows: NewsSentimentView = {
+        ...VIEW,
+        items: VIEW.items.map((item) => ({ ...item, reasonText: REASON }))
+      }
+      await mountDrawer({ view: twoRows, client: client({ getItem }) })
+      await act(async () => {})
+      const expand = toggleIn(document.body.querySelector('[data-news-sentiment-body]')!) as HTMLButtonElement
+      await act(async () => { expand.click() })
+      expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
+      const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
+      expect(rows.length).toBeGreaterThan(1)
+      await act(async () => { rows[1]?.click() })
+      await act(async () => {})
+      expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('true')
+    } finally {
+      restore()
+    }
+  })
+
+  it('关掉抽屉再打开同一条：回到折叠（重开不回折叠是界面设计复核的必改项）', async () => {
+    const restore = stubBox({ scrollHeight: 600, clientHeight: 60 })
+    try {
+      const build = (open: boolean) => (
+        <NewsSentimentDrawer
+          client={bodyClient(LONG_BODY)}
+          failed={false}
+          filters={{ direction: 'all', sourceId: 'all', scope: 'market', includeNeutral: true }}
+          focusItemId="item-a"
+          loading={false}
+          onClose={() => undefined}
+          onFilters={() => undefined}
+          onRefresh={() => undefined}
+          onWindowChange={() => undefined}
+          open={open}
+          resolveStateText={(key) => key}
+          text={text}
+          view={withReason()}
+          window="24h"
+        />
+      )
+      await mount(build(true))
+      await act(async () => {})
+      const expand = toggleIn(document.body.querySelector('[data-news-sentiment-body]')!) as HTMLButtonElement
+      await act(async () => { expand.click() })
+      expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
+      await act(async () => { root?.render(build(false)) })
+      await act(async () => { root?.render(build(true)) })
+      await act(async () => {})
+      expect(document.body.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('true')
+    } finally {
+      restore()
+    }
   })
 })
 
@@ -1580,6 +1671,29 @@ describe('退避挡下之后：详情给出动作与手动入口', () => {
     await act(async () => { (action as HTMLButtonElement).click() })
     await act(async () => {})
     expect(invoke.mock.calls.some((call) => call[1] === REQUEST)).toBe(true)
+  })
+
+  it('已经有一份可读的解读：这一行不再显示（手动跑成功那次就把它解开）', async () => {
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.readNewsInterpretation') {
+        return {
+          itemId: 'item-a', state: 'available', runId: 'run-1', summaryId: 'summary-1',
+          generatedAt: '2026-10-24T12:30:00.000Z', snapshotHash: 'snap-1', dataAsOf: '2026-10-24T12:00:00.000Z',
+          evidenceFingerprint: 'fp-1', currentEvidenceFingerprint: 'fp-1',
+          evidenceScope: { asOf: '2026-10-24T12:00:00.000Z', dataCutoff: '2026-10-24T11:00:00.000Z', factCount: 300, evidenceRefCount: 155, domains: ['market'] }
+        }
+      }
+      if (method === 'marketAnalysis.getSummary') {
+        return { id: 'summary-1', analysisRunId: 'run-1', conclusion: { summary: '正文一句话。', change: '变了。', causalChain: '链。' } }
+      }
+      return undefined
+    })
+    ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
+    await mountDrawer({ view: backoffView({ state: 'not-triggered', reasonCode: NEWS_SENTIMENT_BACKOFF_REASON_CODE }) })
+    await act(async () => {})
+    await act(async () => {})
+    // 手动解读不写账本，账本里最新那行仍是 backoff；靠「已有解读」把它当作已解开。
+    expect(document.body.querySelector('[data-news-sentiment-backoff]')).toBeNull()
   })
 
   it('恢复后（已经有过一次成功）这一行不再出现', async () => {
