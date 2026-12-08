@@ -207,7 +207,7 @@ describe('模块日额', () => {
 
 describe('读数映射', () => {
   it('curveReadingOf：窗口最后两点，各自带观测日；缺的腿不编一个值', () => {
-    const reading0 = curveReadingOf(snapshot({ spreads: [spread([['2026-12-03', 0.4], ['2026-12-04', 0.34]])] }))
+    const reading0 = curveReadingOf(snapshot({ spreads: [spread([['2026-12-03', 0.4], ['2026-12-04', 0.34]])] }), AS_OF)
     expect('arms' in reading0).toBe(true)
     if (!('arms' in reading0)) return
     expect(reading0.arms['10y']).toEqual({ latest: { day: '2026-12-04', value: 4.48 }, previous: { day: '2026-12-03', value: 4.4 } })
@@ -217,5 +217,34 @@ describe('读数映射', () => {
   it('pathReadingOf：只有会议没有盘口时是 unavailable（不是没动）', () => {
     const read = { state: 'available', reading: { meetingDate: '2026-12-16' } } as unknown as PolicyPathContextRead
     expect(pathReadingOf(read)).toEqual({ state: 'unavailable' })
+  })
+})
+
+/**
+ * 源滞后要具名（2026-12-08 用户的真问题：利率迟迟不响，是不是没跑）。
+ *
+ * FRED 的日收盘是 T+1 发布，所以「最新一条落后一个交易日」正常（周末、假期也在这里）；
+ * 落后两个及以上才是它没按节拍发——这时产出 `no-new-reading`，而不是拿着旧的一对判「今天没事」。
+ */
+describe('曲线读数的新鲜度', () => {
+  const flat = (latestDay: string) => snapshot({
+    readings: [
+      reading('DGS2', [['2026-12-03', 4.86], [latestDay, 4.79]]),
+      reading('DGS10', [['2026-12-03', 5.08], [latestDay, 5.01]]),
+      reading('DFII10', [['2026-12-03', 2.95], [latestDay, 2.9]])
+    ]
+  })
+
+  it('落后一个交易日是正常发布滞后：照常判', () => {
+    // 12-04 的最新收盘，在 12-08 15:58Z（周一收盘后、周二还在盘中）看到：落后 1 个交易日。
+    const reading0 = curveReadingOf(flat('2026-12-04'), '2026-12-08T15:58:00.000Z')
+    expect('arms' in reading0).toBe(true)
+    // 周末同理：周六看到周五的收盘，落后 0。
+    expect('arms' in curveReadingOf(flat('2026-12-04'), '2026-12-05T12:00:00.000Z')).toBe(true)
+  })
+
+  it('落后两个及以上交易日：no-new-reading，不拿旧的一对判「今天没事」', () => {
+    const stale = curveReadingOf(flat('2026-12-04'), '2026-12-09T23:00:00.000Z')
+    expect(stale).toEqual({ state: 'no-new-reading' })
   })
 })

@@ -9,6 +9,7 @@ import {
   type UstRatesCurveArm, type UstRatesCurveReading, type UstRatesDecision, type UstRatesPair, type UstRatesPathReading, type UstRatesRuleId
 } from '../analysis/ustRatesTriggerPolicy'
 import { withRuleWindow, type ModuleSignalProducer } from './moduleSignalQuery'
+import { tradingSessionsBehind } from '../macro-calendar/tradingDayCalendar'
 
 /**
  * 国债曲线与利率路径这两条腿的生产者：把**现成的读数**排成 0–2 条模块信号。
@@ -55,7 +56,7 @@ const CURVE_SPREAD_KEY = 'us10y-minus-us2y'
  *
  * 一条腿的窗口只有一天时 `previous` 缺席，判定那边会说 `no-baseline`——那正是「读到了但没法比」。
  */
-export function curveReadingOf(snapshot: MacroRatesSnapshot | undefined): UstRatesCurveReading | { state: 'read-failed' } | { state: 'no-new-reading' } {
+export function curveReadingOf(snapshot: MacroRatesSnapshot | undefined, asOf: string): UstRatesCurveReading | { state: 'read-failed' } | { state: 'no-new-reading' } {
   if (snapshot === undefined) return { state: 'read-failed' }
   if (snapshot.state === 'unavailable') return { state: 'read-failed' }
   const arms: Partial<Record<UstRatesCurveArm, UstRatesPair>> = {}
@@ -68,6 +69,16 @@ export function curveReadingOf(snapshot: MacroRatesSnapshot | undefined): UstRat
   const spreadPair = spread ? lastPair(spread.window) : undefined
   if (spreadPair) arms.spread = spreadPair
   if (Object.keys(arms).length === 0) return { state: 'no-new-reading' }
+  /**
+   * 源滞后要**具名**，不许静默（2026-12-08 用户问「利率应该比 CPI 早啊」的真答案：不是规则没跑，
+   * 是 FRED 自己的日收盘还没发到那一天）。
+   *
+   * 判据用交易日，不用自然日：FRED 的日收盘是 **T+1** 发布，所以「最新一条落后一个交易日」是正常的
+   * （周末与假期也落在这里）；落后**两个及以上**才是它没按自己的节拍发。这样既不会每逢周末误报，
+   * 也不会在一周不更新时一声不吭。
+   */
+  const behind = tradingSessionsBehind(`${newestDay({ arms })}T00:00:00.000Z`, asOf)
+  if (behind !== undefined && behind >= 2) return { state: 'no-new-reading' }
   return { arms }
 }
 
@@ -154,7 +165,7 @@ export function createUstRatesSignalQuery(deps: Readonly<{
         pathRead = { state: 'unavailable' }
       }
       const signals = buildUstRatesSignals({
-        curve: curveReadingOf(snapshot),
+        curve: curveReadingOf(snapshot, input.asOf),
         path: pathReadingOf(pathRead)
       }, input.asOf)
       return withRuleWindow(signals, 1)
