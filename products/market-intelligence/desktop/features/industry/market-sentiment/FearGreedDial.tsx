@@ -35,6 +35,9 @@ export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
   return <div className="mi-defensive-premium__dial" data-chart="gauge" data-dial-art>
     <img className="mi-defensive-premium__dial-arc" src={arcUrl} alt="" aria-hidden="true"
       style={{ width: `${g.arcWidth}px`, height: `${g.arcHeight}px`, top: `${g.arcTop}px` }} />
+    {/* 扫描层在刻度**下面**（用户 2026-12-08「底下有扫描的感觉」）：一圈锥形光慢转，
+        靠 plus-lighter 提亮经过的刻度，而不是蒙一层灰。纯 CSS，无 JS 定时器。 */}
+    <span className="mi-defensive-premium__dial-sweep" data-dial-sweep aria-hidden="true" />
     <TickRing />
     {rotation === undefined ? null : <>
       <img className="mi-defensive-premium__dial-needle" src={needleUrl} alt="" aria-hidden="true"

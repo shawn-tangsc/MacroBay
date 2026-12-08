@@ -167,6 +167,26 @@ describe('the gauge column', () => {
     })
   })
 
+  it('keeps a slow radar sweep under the tick ring, and stops it when motion is reduced', () => {
+    // 用户 2026-12-08：刻度底下要有一圈慢扫的光。三条都钉在样式上，不靠注释：
+    // 存在且 aria-hidden、周期 18s、减弱动效的媒体查询真的把动画停掉。
+    return render(available).then((gauge) => {
+      const sweep = gauge.querySelector('[data-dial-sweep]')!
+      expect(sweep).not.toBeNull()
+      expect(sweep.getAttribute('aria-hidden')).toBe('true')
+      // 扫描层在刻度**下面**：DOM 顺序在刻度环之前。
+      const ring = gauge.querySelector('.mi-defensive-premium__dial-ticks')!
+      expect(sweep.compareDocumentPosition(ring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }).then(() => {
+      // 周期与减动效只能从样式表读（happy-dom 不跑动画）：改成 12s、或删掉减动效那条，这里就红。
+      const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+      expect(css).toContain('animation: mi-defensive-premium-dial-sweep 18s linear infinite')
+      expect(css).toContain('mix-blend-mode: plus-lighter')
+      expect(css).toContain('mask: radial-gradient(circle 66px at 92.2px 114.2px')
+      expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mi-defensive-premium__dial-sweep \{ animation: none; \}/)
+    })
+  })
+
   it('never prints an English band word: the text comes from i18n, not from the artwork', async () => {
     // 素材里原本有 `FEAR`／`GOD` 刻字（生成时的错字），入库前已压掉。这条钉的是**渲染出来的文本**：
     // 成品里不许出现任何英文档位词，档位与分数一律走文案表。
