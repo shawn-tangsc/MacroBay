@@ -35,7 +35,11 @@ describe('驾驶舱读数解析', () => {
     expect(parseCvd({ data: [{ time: 1 }] })).toEqual({ state: 'unavailable' })
   })
 
-  it('主动买卖：字段随源走（v2 与聚合两种键都认）', () => {
+  it('主动买卖：**单位是美元**（实测键名带 _usd），v2 与聚合两种键都认', () => {
+    // 真机响应：{"time":1794884400,"taker_buy_volume_usd":"281132360.04","taker_sell_volume_usd":"210146524.42"}
+    const real = parseTakerVolume({ data: [{ time: 1794884400, taker_buy_volume_usd: '281132360.0445', taker_sell_volume_usd: '210146524.4233' }] })
+    expect(real.state).toBe('available')
+    if (real.state === 'available') expect(real.value[0]).toMatchObject({ buyUsd: 281132360.0445, sellUsd: 210146524.4233 })
     const single = parseTakerVolume({ data: [{ time: 1796680800, buy_vol: 100, sell_vol: 80 }] })
     expect(single.state).toBe('available')
     const aggregated = parseTakerVolume({ data: [{ time: 1796680800, aggregated_buy_volume: 5, aggregated_sell_volume: 4 }] })

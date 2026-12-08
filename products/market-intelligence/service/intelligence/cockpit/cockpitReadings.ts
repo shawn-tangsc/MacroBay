@@ -81,7 +81,9 @@ export function parseCvd(payload: unknown): CockpitReadState<readonly CvdPoint[]
   return { state: 'available', value: Object.freeze(points.sort((left, right) => left.bucketMs - right.bucketMs)) }
 }
 
-// ── 主动买卖（v2 单所，成交额）：字段随源走，缺失即读不到 ─────────────────────
+// ── 主动买卖（v2 单所）：**单位实测是美元**，键名自带 `_usd`（2026-12-08 实测）
+//    `{"time":1794884400,"taker_buy_volume_usd":"281132360.04","taker_sell_volume_usd":"210146524.42"}`
+//    所以字段叫 `buyUsd` / `sellUsd`；不给裸 amount/value。──────────────────────
 export type TakerVolumePoint = Readonly<{ bucketMs: number; buyUsd: number; sellUsd: number }>
 export function parseTakerVolume(payload: unknown): CockpitReadState<readonly TakerVolumePoint[]> {
   const rows = rowsOf(payload)
@@ -91,8 +93,8 @@ export function parseTakerVolume(payload: unknown): CockpitReadState<readonly Ta
     const entry = record(row)
     if (entry === undefined) return { state: 'unavailable' }
     const bucketMs = instantMs(entry.time ?? entry.timestamp)
-    const buyUsd = numeric(entry.buy_vol ?? entry.aggregated_buy_volume ?? entry.buyVol)
-    const sellUsd = numeric(entry.sell_vol ?? entry.aggregated_sell_volume ?? entry.sellVol)
+    const buyUsd = numeric(entry.taker_buy_volume_usd ?? entry.buy_vol ?? entry.aggregated_buy_volume ?? entry.buyVol)
+    const sellUsd = numeric(entry.taker_sell_volume_usd ?? entry.sell_vol ?? entry.aggregated_sell_volume ?? entry.sellVol)
     if (bucketMs === undefined || buyUsd === undefined || sellUsd === undefined) return { state: 'unavailable' }
     points.push({ bucketMs, buyUsd, sellUsd })
   }
