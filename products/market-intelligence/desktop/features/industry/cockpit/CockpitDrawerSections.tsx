@@ -175,8 +175,9 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
 
       <section className="mi-cockpit-drawer__source" aria-label={text.sourceTitle}>
         <h3>{text.sourceTitle}</h3>
+        {/* 来源 → 口径顺序：先说这一屏的数从哪来，再说哪两块是估算。 */}
+        <p data-source-venues="1">{text.sourceVenues}</p>
         <p>{text.sourceBands}</p>
-        <p>{text.sourceFrozen}</p>
       </section>
     </div>
   )

@@ -542,8 +542,10 @@ mi: miText['zh-CN'],
               sectionFootprintHow: '看最粗那一条落在哪个价位：那是这七天成交堆得最多的地方',
               sectionLiquidationHow: '近 24 小时价格穿过清算密集区就是命中；没命中就写没有命中',
               sourceTitle: '口径与来源',
-              sourceBands: '成交密集带与清算层是模型估算，不是交易所强平数据',
-              sourceFrozen: '本版读数按定稿示例显示，接入后为真实采集值'
+              /* 来源句：只说这次的读数从哪来；估算只提两块（密集带里的清算层、清算地图）——
+                 爆仓额还没有数据源，不许先写成「已估算」。观测时刻不重复（抽屉头已有）。 */
+              sourceVenues: '数据：币安 USDT-M 行情 ／ 0xRouter（估算类已在各图内标注）',
+              sourceBands: '成交密集带与清算层是模型估算，不是交易所强平数据'
             },
             signalAnalysis: {
               label: '分析到哪一步',
@@ -2766,8 +2768,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               sectionFootprintHow: 'Look at where the widest band sits: that is where the most volume traded in these seven days',
               sectionLiquidationHow: 'A hit is price crossing a dense liquidation band in the last 24 hours; otherwise say there was no hit',
               sourceTitle: 'Scope and sources',
-              sourceBands: 'Volume-by-price bands and the liquidation layer are model estimates, not exchange force-liquidations',
-              sourceFrozen: 'Readings in this build are the frozen sample values; they become live once data is wired'
+              sourceVenues: 'Data: Binance USDT-M market data / 0xRouter (estimates are marked inside each chart)',
+              sourceBands: 'Volume-by-price bands and the liquidation layer are model estimates, not exchange force-liquidations'
             },
                         signalAnalysis: {
               label: 'Analysis progress',

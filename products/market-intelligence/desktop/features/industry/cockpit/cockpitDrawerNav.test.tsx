@@ -73,13 +73,26 @@ describe('抽屉第 4 阶段 · 锚点高亮与底部口径', () => {
     }
   })
 
-  it('底部「口径与来源」三句都在：标题、口径提醒、版本说明', async () => {
+  it('底部「口径与来源」：标题、数据来源、估算口径三句都在', async () => {
     const host = await mount()
     const block = host.querySelector<HTMLElement>('.mi-cockpit-drawer__source')
     expect(block).not.toBeNull()
     expect(block!.getAttribute('aria-label')).toBe(DRAWER.sourceTitle)
     expect(block!.textContent).toContain(DRAWER.sourceTitle)
+    // 来源句在前、口径句在后：先说这一屏的数从哪来，再说哪两块是估算。
+    expect(block!.textContent).toContain(DRAWER.sourceVenues)
     expect(block!.textContent).toContain(DRAWER.sourceBands)
-    expect(block!.textContent).toContain(DRAWER.sourceFrozen)
+    const paragraphs = [...block!.querySelectorAll('p')].map((node) => node.textContent)
+    expect(paragraphs[0]).toBe(DRAWER.sourceVenues)
+    expect(paragraphs[1]).toBe(DRAWER.sourceBands)
+    // 估算只提两块（密集带里的清算层、清算地图），不许在这儿把「爆仓额」写成已估算。
+    expect(DRAWER.sourceBands).not.toContain('爆仓额')
+    expect(DRAWER.sourceVenues).not.toContain('爆仓额')
+  })
+
+  it('版本说明这类内部阶段话不许再出现（用户 2026-11-13 定）', async () => {
+    const host = await mount()
+    const block = host.querySelector<HTMLElement>('.mi-cockpit-drawer__source')
+    expect(block!.textContent).not.toMatch(/本版|定稿示例|frozen sample/i)
   })
 })

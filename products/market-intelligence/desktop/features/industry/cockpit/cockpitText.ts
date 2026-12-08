@@ -54,6 +54,7 @@ export type CockpitDrawerText = Readonly<{
   anchorFunding: string
   notConnected: string
   sourceTitle: string
+  /** 数据从哪来（一句话）；估算只提两块，不写爆仓额。 */
+  sourceVenues: string
   sourceBands: string
-  sourceFrozen: string
 }>
