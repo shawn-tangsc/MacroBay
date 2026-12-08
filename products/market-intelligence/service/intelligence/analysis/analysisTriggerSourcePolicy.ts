@@ -141,7 +141,21 @@ export function analysisRunLineOf(triggerKey: string): AnalysisRunLine {
   // 按条解读是独立的线（R39 §6）：不写账本行、不占自动额度，但失败通知与台账要能和日历分开。
   if (triggerKey === 'news.manual') return 'news'
   if (isScheduledSlotTriggerKey(triggerKey)) return 'scheduled'
-  if (isSignalTriggerKey(triggerKey)) return 'event'
+  if (isSignalTriggerKey(triggerKey)) {
+    /**
+     * **发布解读是日历线**，不是事件线。
+     *
+     * 这条分析的日额度从来是日历线那 9 次：它以前挂在 `macro.actual.first-confirmed` 这个日历线键上。
+     * 触发迁到 `signal.macro-calendar.release-initial/review` 之后，落进了「所有 `signal.*` 都算事件线」
+     * 这一支——于是舆情线把事件线的 48 次占满时，发布解读被 `day-budget-exhausted` 拒掉，而且是**静默**
+     * 的：账本里只有一行 skipped，时间轴上什么都没有。
+     *
+     * 2026-12-08 的真库：事件线当天 45 条舆情 + 2 条资金面 + 1 条 ETF = 48 已满，13:45 那场美国贸易账
+     * （实际 −29.4 vs 预期 −119.3，相对偏离 75%，判定是 surprise-above-threshold、待跑行也落了）就被
+     * 这条额度拒了；12-05 起每一场都是同一个死法。
+     */
+    return signalModuleOf(triggerKey) === 'macro-calendar' ? 'calendar' : 'event'
+  }
   return 'calendar'
 }
 

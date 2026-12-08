@@ -90,6 +90,29 @@ describe('日历发布分析的触发判定（口径：一级与 FOMC 发布即�
     expect(decideReleaseAnalysisTrigger({ ...base, actual: '46.0', consensus: '50.0' }).schedule).toBe(true)
   })
 
+  /**
+   * 真库那一行（2026-12-08 美国贸易账，`US.TRADE_BALANCE.NONE.DIFF`，期次 2026-10）：
+   * `{"consensus":"-119.3","previous":"-105.0","actual":"-29.4"}`，重要性列是 high、档位是二级。
+   * 判定是 surprise-above-threshold（相对偏离 75.4%），**不是**未触发——线上它被额度拒掉，
+   * 这一条钉住「闸门本身没判错」，免得下次把额度问题误读成判据问题。
+   */
+  it('真库的负数贸易账不因负号或单位被判不可比：相对偏离过线就排', () => {
+    const diff = decideReleaseAnalysisTrigger({
+      eventKey: '["207198",54688]',
+      metricKeys: ['US.EXPORTS.NONE.AMOUNT', 'US.IMPORTS.NONE.AMOUNT', 'US.TRADE_BALANCE.NONE.DIFF'],
+      actual: '-29.4', consensus: '-119.3', importance: 'high'
+    })
+    expect(diff.schedule).toBe(true)
+    expect(diff.reasonCode).toBe('surprise-above-threshold')
+    expect(diff.triggerBasis?.thresholdRelativeFraction).toBe(0.05)
+    expect(diff.triggerBasis?.observedRelativeFraction).toBeCloseTo(0.7536, 3)
+    // 这一场被判 importance 为 low 时也一样排：二级不看重要性。
+    expect(decideReleaseAnalysisTrigger({
+      eventKey: '["207198",54688]', metricKeys: ['US.TRADE_BALANCE.NONE.DIFF'],
+      actual: '-29.4', consensus: '-119.3', importance: 'low'
+    }).schedule).toBe(true)
+  })
+
   it('二级指标没有预期：没有可比之物，不触发', () => {
     expect(decideReleaseAnalysisTrigger({
       eventKey: 'US.ISM_MANUFACTURING.2026-10', metricKeys: ['US.ISM_MANUFACTURING.SA.LEVEL'], actual: '48.2'
@@ -102,6 +125,8 @@ describe('发布落地时写待跑表', () => {
     const database = setup([row({ metricKey: 'US.CORE_PCE.SA.YOY', actual: '3.3', sourceEventId: 'US.CORE_PCE.2026-10' })])
     const report = scheduleLandedReleaseAnalysis(database, { today: '2026-11-25' })
     expect(report).toMatchObject({ scheduled: 1, notTriggered: 0, incomplete: 0 })
+    // 原因码分组：只报一个总数时，分不清「口径本来就不该跑」与「我们没判出来」。
+    expect(report.reasonCodes).toEqual({ 'tier-one-release': 1 })
     const rows = dueRows(database)
     expect(rows.map((entry) => entry.phase)).toEqual(['initial', 'review'])
     expect(rows[0]!.due_at).toBe('2026-11-25T13:45:00.000Z')
@@ -201,5 +226,20 @@ describe('发布落地时写待跑表', () => {
     ])
     expect(scheduleLandedReleaseAnalysis(database, { today: '2026-11-25' }).scheduled).toBe(0)
     expect(dueRows(database)).toHaveLength(0)
+  })
+})
+
+describe('报告按原因码分组', () => {
+  it('没抓住的那几场各自带原因，不是一个 notTriggered 总数', () => {
+    const database = setup([
+      // 二级、偏离 3.6% < 5%：口径本来就不该跑。
+      row({ metricKey: 'US.ISM_MANUFACTURING.SA.LEVEL', actual: '48.2', consensus: '50.0', periodKey: '2026-10', scheduledDate: '2026-11-02' }),
+      // 一级：不看偏离，直接排。
+      row({ metricKey: 'US.CORE_PCE.SA.YOY', actual: '3.3', consensus: '3.9', periodKey: '2026-10', scheduledDate: '2026-11-02' })
+    ])
+    const report = scheduleLandedReleaseAnalysis(database, { sinceDate: '2026-11-01', today: '2026-11-02' })
+    expect(report.notTriggered).toBe(1)
+    // 「口径不该跑」与「排了」两件事各自有数，日志里能分开读。
+    expect(report.reasonCodes).toEqual({ 'below-threshold': 1, 'tier-one-release': 1 })
   })
 })

@@ -77,6 +77,17 @@ it('spends the event line for a signal and leaves the calendar line alone', () =
   }
   expect(analysisRunLineOf('calendar.refresh')).toBe('calendar')
   expect(analysisRunLineOf('schedule.asia.open')).toBe('scheduled')
+  /**
+   * 发布解读回到日历线（2026-12-08 真库：事件线被舆情占满，发布解读被判 day-budget-exhausted）。
+   * 它以前挂在 `macro.actual.first-confirmed`（日历线）上，迁成 signal 键之后被算进了事件线。
+   */
+  for (const key of ['signal.macro-calendar.release-initial', 'signal.macro-calendar.release-review']) {
+    expect(analysisRunLineOf(key)).toBe('calendar')
+  }
+  // 别的模块搬不走别人的额度：只有发布解读这一条模块例外。
+  for (const key of ['signal.fear-greed.fear-greed-index-move', 'signal.ust-rates.curve-shift', 'signal.news-sentiment.strong-story']) {
+    expect(analysisRunLineOf(key)).toBe('event')
+  }
   // The item line's keys no longer exist: an unregistered key keeps the strict default.
   expect(analysisRunLineOf('macro.actual.first-confirmed')).toBe('calendar')
   expect(analysisRunLineOf('future.unknown.key')).toBe('calendar')

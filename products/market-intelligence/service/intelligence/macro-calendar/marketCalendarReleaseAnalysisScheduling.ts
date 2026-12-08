@@ -183,6 +183,14 @@ export type LandedReleaseScheduleReport = Readonly<{
   notTriggered: number
   /** 身份不全的发布数：不猜、不写，计数上报。 */
   incomplete: number
+  /**
+   * 按**原因码**分组计数（Chief 2026-12-08）。
+   *
+   * 只报一个 `notTriggered` 总数，事后分不清卡在 `importance-below-high`（口径本来就不该跑）还是
+   * `below-threshold` / `no-comparable-values`（读数判不出来，值得查）。两者对读者的意思完全不同：
+   * 一个是「今天没什么大事」，一个是「我们没判出来」。
+   */
+  reasonCodes: Readonly<Record<string, number>>
 }>
 
 type StandardReleaseRow = Readonly<{
@@ -254,6 +262,7 @@ export function scheduleLandedReleaseAnalysis(calendarDatabase: DatabaseSync, in
   let alreadyScheduled = 0
   let notTriggered = 0
   let incomplete = 0
+  const reasonCodes: Record<string, number> = {}
   for (const bucket of groups.values()) {
     const release = toLandedRelease(bucket)
     if (release === undefined) { incomplete += 1; continue }
@@ -272,11 +281,12 @@ export function scheduleLandedReleaseAnalysis(calendarDatabase: DatabaseSync, in
       incomplete += 1
       continue
     }
+    reasonCodes[outcome.reasonCode] = (reasonCodes[outcome.reasonCode] ?? 0) + 1
     if (outcome.state === 'not-triggered') notTriggered += 1
     else if (existed) alreadyScheduled += 1
     else scheduled += 1
   }
-  return { scanned: groups.size, scheduled, alreadyScheduled, notTriggered, incomplete }
+  return { scanned: groups.size, scheduled, alreadyScheduled, notTriggered, incomplete, reasonCodes }
 }
 
 /** 一组行 → 一场发布；身份或时刻读不出来就返回 `undefined`（调用方计数，不猜）。 */

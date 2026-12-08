@@ -220,3 +220,29 @@ it('refuses to decide from module counts it cannot read', () => {
   expect(marketState({ eventRunsTodayByModule: { 'market-state': -1 } }))
     .toEqual({ decision: 'skipped', reasonCode: 'invalid-budget-input' })
 })
+
+/**
+ * 发布解读走**日历线**（2026-12-08 真库形状）：当天事件线 45 条舆情 + 2 条资金面 + 1 条 ETF = 48 已满，
+ * 13:45 那场美国贸易账被判 `day-budget-exhausted` 拒掉——闸门判的是「该跑」，额度判的是「不让跑」。
+ * 这一条钉住：事件线满不等于发布解读不能跑；同时别的 signal 键照旧被事件线挡住。
+ */
+// 12-08 13:45:56 那一瞬的真库计数（只数 decision='queued' 的行）：
+// 事件线 45 舆绪 + 2 资金面 + 1 ETF = 48（满），日历线 0，日总 50（两个会话槽 + 48），近一小时 7。
+const eventLineFull: Partial<AnalysisBudgetInput> = {
+  hourRuns: 7, dayRuns: 50,
+  eventRunsToday: 48, eventRunsThisHour: 7, eventRunsTodayByModule: { 'news-sentiment': 45, capital: 2, 'etf-flows': 1 },
+  calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 2
+}
+
+it('keeps the release analysis runnable when the event line is spent by news', () => {
+  expect(decideBudget({ triggerKey: 'signal.macro-calendar.release-initial', ...roomy, ...eventLineFull }).decision)
+    .toBe('queued')
+  expect(decideBudget({ triggerKey: 'signal.macro-calendar.release-review', ...roomy, ...eventLineFull }).decision)
+    .toBe('queued')
+  // 对照：同样是 signal 键，别的模块照旧被事件线挡住（不能顺手把别人的额度也放大）。
+  expect(decideBudget({ triggerKey: 'signal.news-sentiment.strong-story', ...roomy, ...eventLineFull }))
+    .toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
+  // 日历线自己的 9 次用满时，发布解读照样被拒——它换的是线，不是没有上限。
+  expect(decideBudget({ triggerKey: 'signal.macro-calendar.release-initial', ...roomy, ...eventLineFull, calendarRunsToday: 9 }))
+    .toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
+})
