@@ -150,3 +150,16 @@ describe('微摆只能走 CSS 关键帧，不许逐帧驱动', () => {
     }
   })
 })
+
+describe('BTC/ETH 标签不许拦截点击（用户 2026-12-08 报：点标签变选中文字）', () => {
+  it('文字节点 pointer-events:none、tab 容器 user-select:none、处理绑在 rect 上', () => {
+    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
+    expect(css).toContain('.mi-cockpit-card #tabG text {\n  pointer-events: none;')
+    expect(css).toContain('user-select: none')
+    expect(css).toContain('-webkit-user-select: none')
+    // 点击必须绑在 rect（tabB/tabE）上：绑到文字节点就又会变成选中文字。
+    const apply = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/CockpitCard.tsx'), 'utf8')
+    expect(apply).toContain("root.querySelector<SVGGElement>(`#${pair.id}`)")
+    expect(apply).not.toContain('tabBt`.onclick')
+  })
+})

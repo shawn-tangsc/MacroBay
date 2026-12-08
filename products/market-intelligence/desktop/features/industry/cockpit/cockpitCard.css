@@ -172,3 +172,21 @@
 .mi-cockpit-card__artwork {
   line-height: 0;
 }
+
+/*
+ * 卡头的 BTC/ETH：**文字不许拦截点击**（用户 2026-12-08 报：点标签中间变成选中文字）。
+ *
+ * 三处一起才成立：
+ * 1. 文字节点 `pointer-events: none`——命中回落到下面的 rect；
+ * 2. tab 容器 `user-select: none`（含 -webkit-）——按住拖动也选不中；
+ * 3. 真正响应点击的是 `#tabB` / `#tabE` 两个 rect（点击处理绑在它们身上，不在文字上）。
+ * 这条同样适用于其它「带文字的可点元素」。
+ */
+.mi-cockpit-card #tabG {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mi-cockpit-card #tabG text {
+  pointer-events: none;
+}
