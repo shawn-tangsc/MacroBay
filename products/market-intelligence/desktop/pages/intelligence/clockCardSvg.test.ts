@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  clockSvgGeometry, clockSvgMarks, clockTickRadius, scaleClockPath, scaleClockPoint, scaleClockRadius
+  clockCategoryArcPath, clockSvgGeometry, scaleClockPath, scaleClockPoint, scaleClockRadius
 } from './clockCardSvg'
 import { clockCardCenter, clockCardGeometry, clockCardSvgScale, prototypeOrbitRadius } from './clockPlaqueLayout'
 
@@ -14,12 +14,13 @@ describe('prototype svg is scaled onto the smaller card', () => {
   it('keeps the centre and the radius ratio', () => {
     // 原型圆心 (156,153) 就是这张卡的 SVG 圆心 (117,115)。
     expect(scaleClockPoint(156, 153)).toEqual({ x: clockCardCenter.svgX, y: clockCardCenter.svgY })
-    expect(clockCardSvgScale).toBeCloseTo(clockCardGeometry.orbitRadius / prototypeOrbitRadius, 12)
+    // 自绘轨道删掉后系数改用画布比（原型 312 宽 → 卡 234 宽 = 0.75）。
+    expect(clockCardSvgScale).toBeCloseTo(clockCardGeometry.svgWidth / (prototypeOrbitRadius * 2 + 42), 12)
     // 环最上一点：原型 (156,153−135) → 这张卡 (117, 115−101)。
     const top = scaleClockPoint(156, 153 - prototypeOrbitRadius)
     expect(top.x).toBe(clockCardCenter.svgX)
-    expect(top.y).toBeCloseTo(clockCardCenter.svgY - clockCardGeometry.orbitRadius, 6)
-    expect(clockCardGeometry.orbitRadius * 2).toBe(202)
+    // 原型 r135 × 0.75 = 101.25：图上刻度带外圈就落在这附近。
+    expect(top.y).toBeCloseTo(clockCardCenter.svgY - prototypeOrbitRadius * clockCardSvgScale, 6)
   })
 
   it('scales arc radii by the same factor and keeps the arc flags', () => {
@@ -51,12 +52,17 @@ describe('prototype svg is scaled onto the smaller card', () => {
     }
   })
 
-  it('puts the tick marks on the scale ring and the marks above the ring', () => {
-    expect(clockTickRadius.outer).toBe(clockCardGeometry.scaleRadius)
-    expect(clockTickRadius.inner).toBeLessThan(clockTickRadius.outer)
-    // 12 点那颗点与「现在」的字都在环内、卡内。
-    expect(clockSvgMarks.nowMarkY).toBeGreaterThan(0)
-    expect(clockSvgMarks.nowMarkY).toBeLessThan(clockCardCenter.svgY - clockCardGeometry.scaleRadius)
-    expect(clockSvgMarks.nowLabelY).toBeGreaterThan(clockSvgMarks.nowMarkY)
+  /** 类别细线：一段圆弧，半径取 `categoryLine.radius`（弧内缘内侧 0.5）。 */
+  it('draws one category arc per segment on the inner edge of the rim arc', () => {
+    const path = clockCategoryArcPath(20, 80)
+    const radius = clockCardGeometry.categoryLine.radius
+    expect(path.startsWith('M ')).toBe(true)
+    expect(path).toContain(`A ${radius} ${radius} 0 0 1`)
+    for (const [, x, y] of path.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/gu)) {
+      const radiusAt = Math.hypot(Number(x) - clockCardCenter.svgX, Number(y) - clockCardCenter.svgY)
+      expect(radiusAt).toBeCloseTo(radius, 1)
+    }
+    expect(clockCategoryArcPath(0, 240)).toContain('A 83.3 83.3 0 1 1')
   })
+
 })

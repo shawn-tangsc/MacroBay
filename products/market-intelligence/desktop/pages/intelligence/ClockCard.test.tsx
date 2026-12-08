@@ -108,14 +108,14 @@ it('positions the names absolutely and colours only the arrows', () => {
 })
 
 /** 「现在」那支三角删掉（用户 2026-11）：环上只留四支类别箭头。 */
-it('drops the 12 o’clock triangle, keeping only a dot', async () => {
+it('drops the 12 o’clock triangle and draws no dot of our own', async () => {
   const { host } = await render()
   const paths = [...host.querySelectorAll<SVGPathElement>('path')].map((path) => path.getAttribute('d'))
   expect(paths).not.toContain(clockSvgGeometry.pointer)
   const nowText = [...host.querySelectorAll('text')].map((node) => node.textContent)
   expect(nowText).not.toContain('现在')
-  // 12 点仍有一颗圆点（位置标记，不是断口收口）。
-  expect(host.querySelector('circle.mi-clock__nowmark')).not.toBeNull()
+  // 用户 2026-12-08：我们自己画的圆点一个都不要（底部那个圆点不需要）。
+  expect(host.querySelectorAll('.mi-clock__svg circle')).toHaveLength(0)
 })
 
 /** 底部溢出行整行删掉（用户 2026-11：「本来就是几个大类」）。 */
@@ -174,7 +174,8 @@ it('draws the card at the size the user asked for', () => {
   const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
   expect(css).toMatch(/\.mi-clock \{[^}]*width: 252px; height: 248px;/u)
   expect(css).toMatch(/\.mi-clock__svg \{[^}]*width: 234px; height: 230px;/u)
-  expect(css).toMatch(/\.mi-clock__core \{[^}]*width: 120px;/u)
+  // 名字卡仍在 r92 带里，中心块 110×84（用户 2026-12-08 半径表），英雄数字 30 不降档。
+  expect(css).toMatch(/\.mi-clock__core \{[^}]*width: 110px;/u)
 })
 
 /** 环上不再有牌子：`.mi-clock__node` 那套连同样式一起删干净。 */

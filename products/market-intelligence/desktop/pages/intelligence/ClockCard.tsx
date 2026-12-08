@@ -8,7 +8,8 @@ import { Popover } from '@platform/ui/components/popover'
 import type { ClockCardModel, ClockCenterFace, ClockRingArrow, ClockRingArrowEntry, ClockRingStructureMark } from './clockCardModel'
 import { clockCardCenter, clockCardGeometry, clockRingPointSvg } from './clockCardModel'
 import { clockArrowGeometry } from './clockCardModel'
-import { clockSvgGeometry, clockSvgMarks, clockTickRadius } from './clockCardSvg'
+import { clockCategoryArcPath } from './clockCardSvg'
+import rimUrl from './assets/clock-rim.webp'
 import { ClockCategoryDetail } from './ClockCategoryDetail'
 import { ClockStructureDetail } from './ClockStructureDetail'
 import { ClockFace } from './ClockFace'
@@ -26,21 +27,6 @@ import './clockCard.css'
  * 环与刻度环的路径在 `clockCardSvg` 里：照原型逐字搬，再按 A 方案的系数等比缩一次
  * （用户 2026-11：整体小四分之一），组件里不写死任何一个坐标。
  */
-/** 刻度：按 30° 布置 12 个位置，240° 那个已删（它在 8 点断口上）→ 实画 11 根。 */
-const TICK_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 270, 300, 330] as const
-const TICK_INNER = clockTickRadius.inner
-const TICK_OUTER = clockTickRadius.outer
-
-function tick(angle: number): Readonly<{ x1: number; y1: number; x2: number; y2: number }> {
-  const radians = angle * Math.PI / 180
-  return {
-    x1: Number((clockCardCenter.svgX + TICK_INNER * Math.sin(radians)).toFixed(1)),
-    y1: Number((clockCardCenter.svgY - TICK_INNER * Math.cos(radians)).toFixed(1)),
-    x2: Number((clockCardCenter.svgX + TICK_OUTER * Math.sin(radians)).toFixed(1)),
-    y2: Number((clockCardCenter.svgY - TICK_OUTER * Math.cos(radians)).toFixed(1))
-  }
-}
-
 export type ClockCardText = Readonly<{
   ariaLabel: string
   /** 指标缩写：牌上第一行。 */
@@ -209,50 +195,25 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
   }
   return <section className="mi-clock" aria-label={text.ariaLabel}
     style={{ '--mi-clock-center-x': `${clockCardCenter.svgX}px`, '--mi-clock-center-y': `${clockCardCenter.svgY}px` } as React.CSSProperties}>
-      <svg className="mi-clock__svg" viewBox={`0 0 ${clockCardGeometry.svgWidth} ${clockCardGeometry.svgHeight}`} aria-hidden="true">
-        <defs>
-          <filter id="miClockFlowGlow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="2.5" /></filter>
-          <clipPath id="miClockGlowClip" clipPathUnits="userSpaceOnUse">
-            <path d={clockSvgGeometry.glowClipA} fill="#fff" /><path d={clockSvgGeometry.glowClipB} fill="#fff" />
-          </clipPath>
-          <clipPath id="miClockFlowClip" clipPathUnits="userSpaceOnUse">
-            <path d={clockSvgGeometry.flowClipA} fill="#fff" /><path d={clockSvgGeometry.flowClipB} fill="#fff" />
-          </clipPath>
-          <linearGradient id="miClockFlowGrad" gradientUnits="userSpaceOnUse" x1="65.93" y1="153.00" x2="246.07" y2="153.00">
-            <stop className="mi-clock__flowStart" offset="0" /><stop className="mi-clock__flowEnd" offset="1" />
-          </linearGradient>
-        </defs>
-        <circle className="mi-clock__ring" cx={clockCardCenter.svgX} cy={clockCardCenter.svgY} r={clockCardGeometry.orbitRadius} strokeWidth="1" opacity=".9" />
-        <path className="mi-clock__zone-future" d={clockSvgGeometry.zoneFuture} />
-        <path className="mi-clock__zone-past" d={clockSvgGeometry.zonePast} />
-        <path d={clockSvgGeometry.scaleArcA} fill="none" stroke="currentColor" strokeWidth="1" />
-        <path d={clockSvgGeometry.scaleArcB} fill="none" stroke="currentColor" strokeWidth="1" />
-        {TICK_ANGLES.map((angle) => {
-          const line = tick(angle)
-          return <line key={angle} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} stroke="currentColor" strokeWidth="1" />
-        })}
-        <g clipPath="url(#miClockGlowClip)"><g className="mi-clock__orbit">
-          <path className="mi-clock__glow" d={clockSvgGeometry.flowFan} fill="url(#miClockFlowGrad)" />
-        </g></g>
-        {/* 内圈那块静态渐变扇：仍用旧遮罩（半径 102.5~105.5），与高光无关。 */}
-        <g clipPath="url(#miClockFlowClip)"><g className="mi-clock__orbit">
-          <path d={clockSvgGeometry.flowFan} fill="url(#miClockFlowGrad)" clipPath="url(#miClockFlowClip)" />
-        </g></g>
+      {/* 底图：用户的原图（用户 2026-12-08：「别动我的图」），只等比缩放，**一个像素都不改**。
+          它自带内孔（≤82.2）、粉蓝渐变弧（84.3–99.8）、密集刻度（100–114）与金属外圈（114–122.6），
+          所以自绘的刻度、色带、区域底色、r101 发丝线全部删掉。 */}
+      <img className="mi-clock__rim" src={rimUrl} alt="" aria-hidden="true" />
 
-        {/* 近期仓位变化期（用户 2026-12-01 改形态）：**和一级指标同款**——一支大类箭头 + 一枚名字卡。
-            窗口是前 15 天到后 3 天；与四类箭头同角度时让位（那一枚仍在 ⓘ 清单里）。
-            原先那颗 3×3 小方点读者认不出来，已删。颜色走 `--text-secondary`，不占四类语义色。 */}
+      <svg className="mi-clock__svg" viewBox={`0 0 ${clockCardGeometry.svgWidth} ${clockCardGeometry.svgHeight}`} aria-hidden="true">
+        {/* 类别色**只画一条 2px 细线**，压在弧内缘内侧（82.3–84.3），不覆盖、不混合用户的弧。
+            段长由数据给：相邻两场发布之间一段，颜色取起点那一类，结构日取灰；不足两场就不画。 */}
+        {(model.bands ?? []).map((band) => <path key={`band-${band.from}-${band.category}`}
+          className={`mi-clock__band is-${band.category}`} d={band.path} aria-hidden="true" />)}
+
+        {/* 近 15 天到后 3 天的仓位变化期：与一级指标同款（箭头 + 名字卡）。 */}
         {(model.structure?.marks ?? []).map((mark) => <path key={`structure-${mark.key}`}
           className={`mi-clock__arrow is-structure zone-${mark.zone}`} d={mark.path} aria-hidden="true" />)}
 
-        {/* 12 点只剩一颗 2.5px 的圆点：原来那支「现在」小三角删掉（用户 2026-11）——
-            环上已经有四支类别箭头，再来一支无色彩的同形三角会被读成第五类。也不写「现在」二字。 */}
-        <circle className="mi-clock__nowmark" cx={clockCardCenter.svgX} cy={clockSvgMarks.nowMarkY} r="2.5" />
-        <circle className="mi-clock__zoneend" cx={clockSvgMarks.zoneEndA.x} cy={clockSvgMarks.zoneEndA.y} r="3.5" />
-        <circle className="mi-clock__zoneend" cx={clockSvgMarks.zoneEndB.x} cy={clockSvgMarks.zoneEndB.y} r="3.5" />
+        {/* 我们自己**不画任何圆点**（用户 2026-12-08：底部那个圆点按钮不需要）。
+            图里的光球与两个金属旋钮属于原图，不遮不删；过去/未来靠箭头在哪一侧读。 */}
 
-        {/* 四支大类箭头（用户 2026-11 第三版）：从环内朝外指，箭尖在 r101、底边 r91。
-            纯装饰、不可点（`aria-hidden` 在 svg 上），信息全在名字那颗按钮的浮层里。 */}
+        {/* 四支大类箭头：75.5→83.5（弧内侧指向刻度），纯装饰、不可点。 */}
         {arrows.map((arrow: ClockRingArrow) => <path key={arrow.category} className={`mi-clock__arrow is-${arrow.category}`}
           d={arrow.path} aria-hidden="true" />)}
       </svg>

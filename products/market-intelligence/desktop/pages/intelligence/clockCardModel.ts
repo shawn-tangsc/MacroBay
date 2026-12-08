@@ -17,9 +17,11 @@ import {
 } from './clockPlaqueLayout'
 import { marketStructurePriorityOf } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 import { clockCenterFace, selectCenterWindow, type ClockCenterFace } from './clockCenterFace'
+import { clockCategoryArcPath } from './clockCardSvg'
 import {
   clockArrowGeometry, clockArrowPath, clockNameWidth,
-  placeCategoryNames, placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingNote, type ClockRingStructure
+  placeCategoryNames, placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingBand,
+  type ClockRingNote, type ClockRingStructure
 } from './clockRingArrows'
 import { clockCategoryOf, clockRingCategories, type ClockRingCategory } from './clockRingCategories'
 
@@ -60,6 +62,8 @@ export type ClockScheduleMetric = Readonly<{
 
 export type ClockCardModel = Readonly<{
   arrows: readonly ClockRingArrow[]
+  /** 弧内缘那条 2px 类别细线：相邻两场发布之间一段（不足两场就不画）。 */
+  bands: readonly ClockRingBand[]
   center?: ClockCenterFace
   notes: readonly ClockRingNote[]
   /** 近 30 天的仓位变化期：环上小方点 + ⓘ 清单（永远存在，空数组表示这 30 天没有）。 */
@@ -91,11 +95,13 @@ export function buildClockCardModel(input: Readonly<{
   const center = clockCenterFace({ today: input.today, metrics: input.metrics,
     ...(window === undefined ? {} : { window }) })
   const { arrows, notes } = buildRingArrows(input)
+  const structure = structureMarks(input.structure ?? [], arrows)
   return {
     arrows,
+    bands: clockRingBands(arrows, structure),
     notes,
     ...(center === undefined ? {} : { center }),
-    structure: structureMarks(input.structure ?? [], arrows)
+    structure
   }
 }
 
@@ -217,6 +223,36 @@ export function clockStructureAngle(daysUntil: number): number {
 function angleDifference(left: number, right: number): number {
   const raw = Math.abs(((left - right) % 360 + 360) % 360)
   return raw > 180 ? 360 - raw : raw
+}
+
+/**
+ * 弧内缘 2px 类别细线的分段（用户 2026-12-08）。
+ *
+ * 只取**未来区**按角度排序后相邻两点之间一段，颜色取起点那一类；最后一段收到 240°。
+ * 不足两场就不画——一段弧没有「区间」可言，画出来就是装饰。
+ */
+function clockRingBands(
+  arrows: readonly ClockRingArrow[],
+  structure: ClockRingStructure
+): readonly ClockRingBand[] {
+  const marks: Array<Readonly<{ angle: number; category: ClockRingCategory }>> = [
+    ...arrows.filter((arrow) => arrow.zone === 'future').map((arrow) => ({ angle: arrow.angle, category: arrow.category })),
+    ...structure.marks.filter((mark) => mark.zone === 'future')
+      .map((mark) => ({ angle: mark.angle, category: 'structure' as ClockRingCategory }))
+  ].sort((left, right) => left.angle - right.angle)
+  if (marks.length < 2) return []
+  const gap = clockCardGeometry.categoryLine.gapDegrees / 2
+  const max = clockCardGeometry.categoryLine.maxDegrees
+  const bands: ClockRingBand[] = []
+  for (let index = 0; index < marks.length; index += 1) {
+    const start = marks[index]!
+    const last = index + 1 >= marks.length
+    const from = Math.min(start.angle + gap, max)
+    const to = last ? max : Math.min(marks[index + 1]!.angle - gap, max)
+    if (!(to > from)) continue
+    bands.push(Object.freeze({ from, to, category: start.category, path: clockCategoryArcPath(from, to) }))
+  }
+  return Object.freeze(bands)
 }
 
 /** 摆好位置前的一个大类：角度、日期、这一类的全部指标。 */

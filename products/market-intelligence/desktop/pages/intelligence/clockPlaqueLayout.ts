@@ -21,10 +21,28 @@ export const clockCardGeometry = Object.freeze({
   /** SVG 画布：卡扣掉两侧内距（234×230），圆心由它和 pad 一起决定。 */
   svgWidth: 252 - 2 * 9,
   svgHeight: 248 - 2 * 9,
-  /** 刻度环半径（里面那圈带短线的环）。 */
-  scaleRadius: 78,
-  /** 轨道半径：环上那根 1px 发丝线（直径 202）。 */
-  orbitRadius: 101,
+  /**
+   * **底图自带的四圈**（用户 2026-12-08；界面设计量）。卡里铺一张用户给的金属表圈切图：
+   * 内孔 ≤82.2，内孔外依次是粉蓝渐变弧 84.3–99.8、密集刻度 100–114、金属外圈 114–122.6。
+   * 因此自绘的刻度环、色带、区域底色与 r101 发丝线**全部删除**——图上已经有了。
+   */
+  rim: Object.freeze({
+    /** 1x 显示边长（2048 画布 × s=0.1305）。 */
+    displaySize: 267,
+    innerHoleRadius: 82.2,
+    arc: Object.freeze({ inner: 84.3, outer: 99.8 }),
+    ticks: Object.freeze({ inner: 100, outer: 114 }),
+    metal: Object.freeze({ inner: 114, outer: 122.6 })
+  }),
+  /** 中心块：名字卡仍在 r92 带里，内孔可用到 r≈72 → 110×84，英雄数字保持 30。 */
+  core: Object.freeze({ width: 110, height: 84 }),
+  /**
+   * **类别色只画一条 2px 细线，压在弧内缘内侧**（用户 2026-12-08：不许动他的图，也不叠加混合）。
+   *
+   * 段语义由数据决定：从某场发布的角度起、到下一场为止，段间 1.5° 断口，最后一段收到 240°。
+   * 线中心 83.3、宽 2 → 覆盖 82.3–84.3，碰不到 84.3 以外的图。
+   */
+  categoryLine: Object.freeze({ radius: 83.3, width: 2, gapDegrees: 1.5, maxDegrees: 240 }),
   /** 未来区：240° 对应 30 天。 */
   futureArcDegrees: 240,
   futureHorizonDays: 30,
@@ -68,7 +86,8 @@ export function clockPeriodIsUsable(periodDays: number | undefined): periodDays 
 export const prototypeOrbitRadius = 135
 
 /** 等比重算系数：这张卡的轨道 ÷ 原型轨道（252 宽时 = 101 / 135 ≈ 0.748）。 */
-export const clockCardSvgScale = clockCardGeometry.orbitRadius / prototypeOrbitRadius
+/** 原型 → 这张卡的等比系数：自绘轨道删掉后改用画布比（原型 312 宽 → 卡 234 宽）。 */
+export const clockCardSvgScale = clockCardGeometry.svgWidth / (336 - 2 * 12)
 
 /** 卡圆心：只有这一处算它（原型 (168,165) 与 SVG (156,153) 都由 CARD/PAD 得出）。 */
 export const clockCardCenter = Object.freeze({
@@ -126,7 +145,7 @@ export function clockPastAngleFor(daysSince: number, periodDays: number | undefi
  * 角度 → 卡片坐标（相对 12 点顺时针，半径默认发丝线 101）。
  * 原型那四个点按同一比例缩到这张卡上就是判据（见 `clockCardModel.test.ts`）。
  */
-export function clockRingPoint(angle: number, radius: number = clockCardGeometry.orbitRadius):
+export function clockRingPoint(angle: number, radius: number = clockCardGeometry.rim.innerHoleRadius):
 Readonly<{ x: number; y: number }> {
   const radians = angle * Math.PI / 180
   return {

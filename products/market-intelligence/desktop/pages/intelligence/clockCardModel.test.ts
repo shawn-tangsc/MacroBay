@@ -27,16 +27,20 @@ describe('clock card geometry has one source', () => {
     expect(clockCardCenter.svgY).toBe(115)
     expect(clockCardGeometry.svgWidth).toBe(234)
     expect(clockCardGeometry.svgHeight).toBe(230)
-    expect(clockCardGeometry.orbitRadius * 2).toBe(202)
-    expect(clockCardGeometry.scaleRadius * 2).toBe(156)
+    // 自绘轨道与刻度环已删（图自带）：几何里只剩底图那四圈与中心块。
+    expect((clockCardGeometry as unknown as Record<string, unknown>).orbitRadius).toBeUndefined()
+    expect((clockCardGeometry as unknown as Record<string, unknown>).scaleRadius).toBeUndefined()
+    expect(clockCardGeometry.rim.arc).toEqual({ inner: 84.3, outer: 99.8 })
+    expect(clockCardGeometry.rim.metal).toEqual({ inner: 114, outer: 122.6 })
   })
 
-  it('puts the prototype’s four points where the scaled ring puts them', () => {
-    const cases: ReadonlyArray<readonly [number, number, number]> = [
-      [176.8, 131.64, 224.84],
-      [218.4, 63.26, 203.15],
-      [288.0, 29.94, 92.79],
-      [337.2, 86.86, 30.89]
+  /** 环上取点以圆心为唯一来源：默认半径 = 图的内孔（82.2）。 */
+  it('puts ring points on the inner-hole radius by default', () => {
+    const cases: readonly [number, number, number][] = [
+      [0, 126, 41.8],
+      [90, 208.2, 124],
+      [180, 126, 206.2],
+      [270, 43.8, 124]
     ]
     for (const [angle, x, y] of cases) {
       const point = clockRingPoint(angle)
@@ -44,6 +48,7 @@ describe('clock card geometry has one source', () => {
       expect(Number(point.y.toFixed(2)), `${angle}° y`).toBe(y)
     }
   })
+
 })
 
 describe('the two halves move at different speeds', () => {
@@ -160,11 +165,12 @@ describe('the ring carries four category arrows', () => {
 
   /** ① 尖端 r101、底边 r91：把底边改回 111（原型那支的箭底）就要红。 */
   it('puts the tip on the orbit and the base inside it', () => {
-    expect(clockArrowGeometry.tipRadius).toBe(72)
-    expect(clockArrowGeometry.baseRadius).toBe(64)
-    // 长 8：最外点 72 离流光带内缘 74.4 还有 2.4px，箭头**任何一点**都不许进 r ≥ 74 的彩色带。
+    // 用户 2026-12-08：弧内侧指向刻度，75.5 → 83.5（尖离弧内缘 84.3 留 0.8）。
+    expect(clockArrowGeometry.tipRadius).toBe(83.5)
+    expect(clockArrowGeometry.baseRadius).toBe(75.5)
     expect(clockArrowGeometry.tipRadius - clockArrowGeometry.baseRadius).toBe(8)
-    expect(clockArrowGeometry.tipRadius).toBeLessThan(74)
+    // 箭头任何一点都不许进图上的弧带（内缘 84.3）。
+    expect(clockArrowGeometry.tipRadius).toBeLessThan(clockCardGeometry.rim.arc.inner)
     // 每个 arrow 的 path 三个点都落在 r91 或 r101 上。
     for (const arrow of build({ today: '2026-11-24', metrics: real }).arrows) {
       for (const [, , x, y] of arrow.path.matchAll(/([ML])(-?[\d.]+) (-?[\d.]+)/gu)) {

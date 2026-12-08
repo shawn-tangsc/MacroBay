@@ -9,7 +9,7 @@
  * 判据：等比缩放下圆心不动（靠近环形变），所以「一个点在新坐标里到新圆心的距离」
  * 必须等于「原型里到旧圆心的距离 × 系数」。用例按这条断，不逐字比对字符串。
  */
-import { clockCardCenter, clockCardGeometry, clockCardSvgScale } from './clockPlaqueLayout'
+import { clockCardCenter, clockCardGeometry, clockCardSvgScale, clockRingPointSvg } from './clockPlaqueLayout'
 
 /** 原型画布：336×330 卡、内距 12 → SVG 312×306，圆心 (156,153)。 */
 const PROTOTYPE_CENTER = Object.freeze({ x: 156, y: 153 })
@@ -100,25 +100,20 @@ export const clockSvgGeometry: ClockSvgGeometry = Object.freeze(
   Object.fromEntries(Object.entries(PROTOTYPE_GEOMETRY).map(([key, path]) => [key, scaleClockPath(path)]))
 ) as ClockSvgGeometry
 
-/**
- * 三颗小圆点与「现在」的字位，同样按系数搬。
- * 点的半径保持 3.5（点跟描边一样不跟着缩，否则小卡上几乎看不见）；字仍是 11px 档，只挪位置。
- */
-export const clockSvgMarks = Object.freeze({
-  nowMarkRadius: 110.5,
-  nowMarkY: scaleClockPoint(156, 42.5).y,
-  zoneEndA: scaleClockPoint(63.86, 213.99),
-  zoneEndB: scaleClockPoint(57.11, 202.30),
-  nowLabelY: scaleClockPoint(156, 67.0).y
-})
+/* 我们自己**不画任何圆点、不画刻度**（用户 2026-12-08：底部那个圆点不需要；刻度与光球都在图里）。
+   过去/未来靠箭头在哪一侧读，`clockSvgMarks` / `clockTickRadius` 两个导出因此删掉。 */
 
 /**
- * 刻度短线的内外半径：外圈就是刻度环本身（`clockCardGeometry.scaleRadius`），内圈按原型 92/104 的比例。
+ * 一段类别细线：**弧内缘内侧那条 2px 线**（用户 2026-12-08：不许动他的图，也不叠加混合模式）。
  *
- * 原型里那条刻度弧的半径 104 缩过来是 77.81，而常量取整成 78——两者差 0.19px，
- * 肉眼与 1px 描边都看不出来；**刻度必须贴着常量那圈**，否则线头会和弧错开。
+ * 起止角由数据给（相邻两场发布之间一段），所以只画一段圆弧；半径取 `categoryLine.radius`
+ * （83.3，覆盖 82.3–84.3），碰不到 84.3 以外的图。
  */
-export const clockTickRadius = Object.freeze({
-  inner: clockCardGeometry.scaleRadius * (92 / 104),
-  outer: clockCardGeometry.scaleRadius
-})
+export function clockCategoryArcPath(fromDegrees: number, toDegrees: number): string {
+  const radius = clockCardGeometry.categoryLine.radius
+  const start = clockRingPointSvg(fromDegrees, radius)
+  const end = clockRingPointSvg(toDegrees, radius)
+  // 超过半圈要置 large-arc，否则 SVG 只画短的那一段。
+  const largeArc = Math.abs(toDegrees - fromDegrees) > 180 ? 1 : 0
+  return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y}`
+}
