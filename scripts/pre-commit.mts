@@ -15,6 +15,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { findCallers, programFiles } from './pre-commit-callers.mts'
 import { fileSizeCheckVerdict, mergeSizePaths } from './pre-commit-file-size.mts'
+import { notCheckedVerdict } from './pre-commit-not-checked.mts'
 import { filesWithUnstagedChanges } from './pre-commit-unstaged.mts'
 import { materializeCommitTree, readDeletedPaths } from './pre-commit-tree.mts'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -92,8 +93,14 @@ try {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
-} catch {
-  process.exit(0)
+} catch (error) {
+  // 连「这一笔有哪些文件」都读不出来，就等于什么都没查。同一口径：没有结论不算通过。
+  const verdict = notCheckedVerdict(
+    '读不出本次提交的路径（git diff --cached 失败）',
+    error instanceof Error ? error.message.split('\n').slice(0, 3).join('\n') : String(error)
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+  process.exit(1)
 }
 
 const codeStaged = staged.filter((path) => CODE_FILE.test(path))
@@ -204,11 +211,14 @@ try {
     deleted: readDeletedPaths(root)
   })
 } catch (error) {
-  // 树落不出来 ⇒ 后面任何类型错都是假的。明说「没检查」，不静默放行。
-  say(`提交树没能落出来，**这一次没有检查**；请自己跑 pnpm typecheck。`)
-  console.error(error instanceof Error ? error.message.split('\n').slice(0, 5).join('\n') : String(error))
+  // 树落不出来 ⇒ 后面任何类型错都是假的。所以这一次**什么都没验证**：没有结论就不算通过。
+  const verdict = notCheckedVerdict(
+    '提交树无法落出',
+    error instanceof Error ? error.message.split('\n').slice(0, 5).join('\n') : String(error)
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
   rmSync(treeRoot, { recursive: true, force: true })
-  process.exit(0)
+  process.exit(1)
 }
 /** 临时树用完就删（报错信息里已经把路径剥成仓库相对形式，作者不需要它留在磁盘上）。 */
 const dropTree = (): void => { rmSync(treeRoot, { recursive: true, force: true }) }
@@ -293,16 +303,20 @@ const generation = spawnSync(join(root, 'node_modules', '.bin', 'tsx'), ['script
 })
 if (timedOut(generation) || generation.status !== 0) {
   // 生成不出来 ⇒ 这棵树缺了「入库文件之外的一半」，此时 tsc 的报错全是假的，跑了也只会骗人。
-  say(`生成物没能在提交树里生成（${Math.round(performance.now() - generateStart)}ms），**这一次没有检查**；请自己跑 pnpm typecheck。`)
-  const detail = `${generation.stdout ?? ''}${generation.stderr ?? ''}`.trim()
-  if (detail !== '') console.error(detail.split('\n').slice(-5).join('\n'))
+  // 同一姿态：没有结论就不算通过。
+  const verdict = notCheckedVerdict(
+    `生成物没能在提交树里生成（${Math.round(performance.now() - generateStart)}ms）`,
+    `${generation.stdout ?? ''}${generation.stderr ?? ''}`.trim().split('\n').slice(-5).join('\n')
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
   dropTree()
-  process.exit(0)
+  process.exit(1)
 }
 if (!existsSync(join(treeRoot, 'products', 'generated', 'shellRegistry.ts'))) {
-  say('生成器跑完了但树里仍没有 products/generated/shellRegistry.ts，**这一次没有检查**；请自己跑 pnpm typecheck。')
+  const verdict = notCheckedVerdict('生成器跑完了但树里仍没有 products/generated/shellRegistry.ts')
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
   dropTree()
-  process.exit(0)
+  process.exit(1)
 }
 /**
  * 环境声明（`*.d.ts`）必须一起进这棵树。
