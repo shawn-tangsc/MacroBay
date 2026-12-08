@@ -24,6 +24,27 @@ import type { DshEnsureOutcome, DshProcessState } from '../dsh/dshEnsureRunning'
  * 任何真正的 DSH 用法（频道应答、日报、分析）都会走这里，所以自检只在这一处点火——
  * 用户不开「AI（直连）」那一屏也要能自检（用户 2026-12-05）。
  */
+/**
+ * 从会话里读回这个 origin 上的 `dsh-auth-*` 票，供传输层显式携带。
+ *
+ * 为什么必须从会话读：token 换 cookie 的响应是 **303 + Set-Cookie**，而 Chromium 把 `Set-Cookie`
+ * 列为 forbidden response header（`net.fetch` 拿到 null），跟随重定向后更是只剩 SPA 那个 200 的头。
+ * 票只有被会话收下才读得回来——这就是 2026-12-08「聊天通、分析 401」的那半边。
+ *
+ * 同名只留一条：每次 DSH 启动发的票同名，`cookies.get` 返回的就是当前生效那张。
+ */
+export function createSessionAuthCookieReader(
+  sessionApi: Readonly<{
+    cookies: { get: (filter: { url: string }) => Promise<ReadonlyArray<{ name: string; value: string }>> }
+  }>
+): (url: string) => Promise<string | undefined> {
+  return async (url) => {
+    const cookies = await sessionApi.cookies.get({ url })
+    const ticket = cookies.find((cookie) => cookie.name.startsWith('dsh-auth'))
+    return ticket === undefined ? undefined : `${ticket.name}=${ticket.value}`
+  }
+}
+
 export function createBypassEmbedDshEndpoint(input: Readonly<{
   ensureProcess: () => Promise<DshEnsureOutcome>
   onFirstReady: () => void
@@ -39,13 +60,24 @@ export function createBypassEmbedDshPort(input: Readonly<{
   /** 取地址的三态：`not-ready` 与 `unavailable` 在传输层分开处理，不许压成一个布尔。 */
   resolveEndpoint: () => Promise<DshEnsureOutcome>
   fetchImpl: typeof fetch
+  /**
+   * 从会话里读回「这个 origin 上的 `dsh-auth-*` 票」。
+   *
+   * Chromium 不把 `Set-Cookie` 交给 JS，跟随 303 之后拿到的是 SPA 那个 200 的响应头，
+   * 所以传输层自己读不到票 → 只能靠会话罐 → 罐里是上一个实例的旧票 → 401（2026-12-08）。
+   * 主进程能从会话读，所以这里注入；不给就退回旧行为（只认 set-cookie 头）。
+   */
+  readAuthCookie?: (url: string) => Promise<string | undefined>
   log: (event: string, fields: Record<string, unknown>) => void
 }>): DshInvocationPort {
   return createDshInvocationPort({
     transport: createDshHttpTransport({
       resolveEndpoint: input.resolveEndpoint,
       fetchImpl: input.fetchImpl,
-      onSend: (event) => input.log('bypass-embed.dsh-send', event)
+      ...(input.readAuthCookie === undefined ? {} : { readAuthCookie: input.readAuthCookie }),
+      onSend: (event) => input.log('bypass-embed.dsh-send', event),
+      // 首次 401 → 重建凭据 → 重试：这三步要能在 app.log 里看见（用户 2026-12-08）。
+      onAuthRetry: (fields) => input.log('bypass-embed.dsh-auth-retry', { ...fields })
     }),
     onFreshPart: (event) => input.log('bypass-embed.dsh-fresh-part', event)
   })

@@ -171,12 +171,97 @@ describe('DSH host 桥传输层', () => {
 
     await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
 
-    // 罐里那 16 KB 是历史票据，不是这次的身份：一个都不许带。
+    // 罐里那 16 KB 是历史票据，不是这次的身份：**发请求的那几跳一个都不许带罐**。
+    // 握手那一跳必须带（`include`）：Set-Cookie 只有被会话收下才读得回来，
+    // 而消息发不出去正是「读不到票 → 只能靠罐 → 罐里是上一次实例的旧票 → 401」（2026-12-08）。
     expect(seen.length).toBeGreaterThanOrEqual(3)
-    for (const init of seen) expect(init?.credentials).toBe('omit')
+    const posts = seen.filter((init) => (init?.method ?? 'GET') !== 'GET')
+    for (const init of posts) expect(init?.credentials).toBe('omit')
     // 我们只带自己握手拿到的那一张票。
-    const posts = seen.filter((init) => (init?.method ?? 'GET') === 'POST')
     expect(JSON.stringify(posts)).toContain('dsh-auth-abc123=xyz')
+  })
+
+  it('mints the ticket through the session when Set-Cookie is unreadable (Chromium hides it)', async () => {
+    /* 真机 2026-12-08：token 换 cookie 的响应是 303 + Set-Cookie，`net.fetch` 读不到这个头
+       （forbidden response header），跟随重定向后拿到的是 SPA 那个 200 的头。
+       于是 `cookie` 一直是 undefined，只能靠会话罐——罐里是上一次 DSH 实例的票 → 401。 */
+    const posts: RequestInit[] = []
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 200, headers: { 'content-type': 'text/html' } })
+      posts.push(init ?? {})
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      const carriesTicket = JSON.stringify(init?.headers ?? {}).includes('dsh-auth-fresh=abc')
+      if (!carriesTicket) return new Response('unauthorized', { status: 401 })
+      return body.endpoint === 'chat' ? envelope(botPage([])) : envelope({ queued: true })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({
+      url: URL_WITH_TOKEN,
+      fetchImpl,
+      readAuthCookie: async () => 'dsh-auth-fresh=abc'
+    })
+
+    await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    expect(posts.length).toBeGreaterThan(0)
+    expect(JSON.stringify(posts)).toContain('dsh-auth-fresh=abc')
+  })
+
+  it('re-handshakes once after the instance rotates its token, instead of keeping the stale ticket', async () => {
+    /* DSH 重启换端口换 token：传输层手里那张票属于上一个实例，带着它发只会 401。
+       判据是「自己恢复」：401 后重走握手一次，第二次用新票成功，且失败不落到读者面前。 */
+    let ticket = 'dsh-auth-old=1'
+    const handshakes: string[] = []
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') {
+        handshakes.push(url)
+        // 第一次握手给出的票已经作废（模拟：Set-Cookie 不可读，只能靠会话读回旧票）
+        return new Response('', { status: 200 })
+      }
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      // 上一只实例的票已经作废：只有重走握手换来的新票能用。
+      if (!JSON.stringify(init?.headers ?? {}).includes('dsh-auth-new=2')) return new Response('unauthorized', { status: 401 })
+      return body.endpoint === 'chat' ? envelope(botPage([])) : envelope({ queued: true })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({
+      url: URL_WITH_TOKEN,
+      fetchImpl,
+      // 前两次读回旧票，重走握手后给出新票——正是真机上「实例换了，会话里先读到旧的」那种形状。
+      readAuthCookie: async () => {
+        const value = handshakes.length >= 2 ? (ticket = 'dsh-auth-new=2') : ticket
+        return value
+      }
+    })
+
+    await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    expect(handshakes.length).toBeGreaterThanOrEqual(2)
+    expect(ticket).toBe('dsh-auth-new=2')
+  })
+
+  it('keeps dsh-unauthorized when the rebuilt credential is refused too, and logs the three steps', async () => {
+    /* 判据二/三（用户 2026-12-08）：两次都 401 时仍报 `dsh-unauthorized`，不许吞成超时或空回答；
+       日志里要能看出「首次 401 → 重建凭据 → 重试」，且只重试一次。 */
+    const retries: unknown[] = []
+    let posts = 0
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 200 })
+      posts += 1
+      return new Response('unauthorized', { status: 401 })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({
+      url: URL_WITH_TOKEN,
+      fetchImpl,
+      readAuthCookie: async () => 'dsh-auth-x=1',
+      onAuthRetry: (fields) => { retries.push(fields) }
+    })
+
+    const posted = await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    expect(dshOutcomeOf(posted.snapshot)).toMatchObject({ state: 'failed', code: 'dsh-unauthorized' })
+    // 只重试一次：首跳 + 重建后的那一次（+ 有票时的罐兜底一次）。
+    expect(posts).toBeLessThanOrEqual(3)
+    expect(retries).toHaveLength(1)
+    expect(retries[0]).toMatchObject({ first: 'unauthorized', ticketRebuilt: true, second: 401 })
   })
 
   it('maps 431 to its own code, never to unauthorized', async () => {

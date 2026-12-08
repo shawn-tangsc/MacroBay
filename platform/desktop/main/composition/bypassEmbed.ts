@@ -30,7 +30,7 @@ import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
 import { runDailySelfCheck } from '../dsh/dshSelfCheckBot'
 import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } from '../dsh/dshEnsureRunning'
 import type { DshInvocationPort } from '../dsh/dshInvocationPort'
-import { createBypassEmbedDshEndpoint, createBypassEmbedDshPort, createDshStarter, createLoopbackCookieSweepOnce, registerBypassEmbedDshAccess } from './bypassEmbedDshPort'
+import { createBypassEmbedDshEndpoint, createBypassEmbedDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerBypassEmbedDshAccess } from './bypassEmbedDshPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 import { join } from 'node:path'
@@ -253,6 +253,7 @@ export function createBypassEmbedComposition(input: {
   const dshPort = (): DshInvocationPort => createBypassEmbedDshPort({
     resolveEndpoint: ensureDshRunning,
     fetchImpl: getPlatformFetch(),
+    readAuthCookie: createSessionAuthCookieReader(session.defaultSession),
     log: (event, fields) => getPlatformLog().log('info', event, fields)
   })
 

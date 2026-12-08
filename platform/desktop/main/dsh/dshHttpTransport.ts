@@ -155,10 +155,34 @@ export function createDshHttpTransport(input: Readonly<{
   onHeuristic?: (fields: Readonly<{ mode: 'chat-poll'; stablePolls: number }>) => void
   /** 发送前一行诊断：发到哪个 bot / 会话、等了多久、成没成、失败码。 */
   onSend?: (event: DshSendEvent) => void
+  /**
+   * 读回「这一次 DSH 实例发给我的那张票」（`dsh-auth-*`）。
+   *
+   * 为什么需要：token 换 cookie 的响应是 **303 + Set-Cookie**，而两条真机路径都读不到这个头——
+   * Chromium 把 `Set-Cookie` 列为 forbidden response header（`net.fetch` 里 `get('set-cookie')`
+   * 给 null），而跟随重定向后拿到的是 SPA 那个 200 的响应头。于是 `cookie` 一直是 `undefined`，
+   * 请求只能靠会话罐：罐里是上一次 DSH 实例的票 → 401（2026-12-08 全天分析空白）。
+   *
+   * 主进程能从会话里读回它（`session.cookies.get({ url })`），交给这里按 origin 取最新一张。
+   * 不注入口时退回原行为（只认 set-cookie 头），用例与离线脚本逐字不变。
+   */
+  readAuthCookie?: (url: string) => Promise<string | undefined>
+  /**
+   * 「首次 401 → 重建凭据 → 重试」的那一行诊断（用户 2026-12-08 要求日志里能看出这三步）。
+   * `resolved` 说明重建后拿没拿到新票；`retried` 是第二次的状态码类别。
+   */
+  onAuthRetry?: (fields: Readonly<{
+    origin: string
+    first: 'unauthorized' | 'forbidden'
+    ticketRebuilt: boolean
+    second?: number
+  }>) => void
 }>): DshInvocationTransport {
   const hopTimeoutMs = input.hopTimeoutMs ?? dshHopPolicy.hopTimeoutMs
   let cookie: string | undefined
   let explicitCookieFor: string | undefined
+  /** 已经为哪个 origin 走过握手；`401` 时清掉它，重走一次（DSH 重启换票）。 */
+  let handshakedOrigin: string | undefined
   const now = () => Date.now()
 
   /** 每次用之前拿地址：三态直接透传，**未就绪不发任何请求**。 */
@@ -186,25 +210,37 @@ export function createDshHttpTransport(input: Readonly<{
   const chats = new Map<string, ChatState>()
   const loggedHeuristic = new Set<string>()
 
-  const ensureCookie = async (url: string): Promise<void> => {
-    if (cookie !== undefined && explicitCookieFor === new URL(url).origin) return
+  const ensureCookie = async (url: string, force = false): Promise<void> => {
+    const origin = new URL(url).origin
+    if (!force && cookie !== undefined && explicitCookieFor === origin) return
+    if (!force && cookie === undefined && handshakedOrigin === origin) return
+    handshakedOrigin = origin
     try {
-      // **不带上会话罐**：罐里按域名累积着历次 DSH 启动留下的票据（现场 71 条、约 16 KB），
-      // 整包带出去会把服务端请求头撑爆（431）。这一步只用来「拿回 Set-Cookie」。
+      /**
+       * **这一跳必须带罐（`include`）**：token 换 cookie 的 Set-Cookie 只有被会话收下，
+       * 才读得回来（Chromium 不把 `Set-Cookie` 交给 JS）。发请求那一跳仍然不带罐（见 `send`），
+       * 所以罐里堆到 16 KB 也不会把 `/api/bot` 的请求头撑爆（431）。
+       */
       const response = await input.fetchImpl(url, {
         method: 'GET',
-        credentials: 'omit',
+        credentials: 'include',
         signal: AbortSignal.timeout(hopTimeoutMs)
       })
       const raw = response.headers.get('set-cookie') ?? ''
-      const pair = raw.split(';')[0]?.trim() ?? ''
+      let pair = raw.split(';')[0]?.trim() ?? ''
+      if (!pair.includes('=') && input.readAuthCookie !== undefined) {
+        pair = (await input.readAuthCookie(url))?.trim() ?? ''
+      }
       if (pair.includes('=')) {
         cookie = pair
-        explicitCookieFor = new URL(url).origin
+        explicitCookieFor = origin
+      } else {
+        // 读不到票就**不要留着上一只实例的票**：带着旧票发过去只会被 401，而且没人知道是旧的。
+        cookie = undefined
+        explicitCookieFor = undefined
       }
     } catch {
-      // 拿不到 Set-Cookie 不等于没凭据：Electron 的 net.fetch 自带 cookie jar（真机 2026-12-05 的教训）。
-      // 握手到点也只是「没拿到显式 cookie」，后面的真请求会自己说明问题。
+      // 拿不到票不等于没凭据：发送那一跳还有一次「带罐」的兜底（`include`）。
     }
   }
 
@@ -223,35 +259,57 @@ export function createDshHttpTransport(input: Readonly<{
     // 每一跳都有自己的上限：宿主收下连接却永不应答时，不许把整条调用挂在这里。
     const timeout = AbortSignal.timeout(options.timeoutMs ?? hopTimeoutMs)
     const signal = options.signal === undefined ? timeout : AbortSignal.any([options.signal, timeout])
-    // 只发必要的头：`content-type` + 我们自己握手拿到的那一张票。罐不参与（见下）。
-    const headers: Record<string, string> = {
+    /**
+     * 只发必要的头：`content-type` + 我们自己握手拿到的那一张票。罐不参与（见下）。
+     * **每次都现建**：401 后重走握手会换一张票，缓存这份头就等于重发旧票。
+     */
+    const headersOf = (): Record<string, string> => ({
       'content-type': 'application/json',
       ...(cookie === undefined ? {} : { cookie })
-    }
-    const digest = Object.entries(headers).map(([name, value]) => ({ name, bytes: byteSizeOf(name) + byteSizeOf(value) + 2 }))
+    })
     const send = (credentials: RequestCredentials): Promise<Response> =>
       input.fetchImpl(`${origin}/api/bot`, {
         method: 'POST',
-        headers,
+        headers: headersOf(),
         body: JSON.stringify({ endpoint, payload }),
         credentials,
         signal
       })
+    const digestOf = (): readonly Readonly<{ name: string; bytes: number }>[] =>
+      Object.entries(headersOf()).map(([name, value]) => ({ name, bytes: byteSizeOf(name) + byteSizeOf(value) + 2 }))
     let response: Response
     try {
       /**
-       * 默认 **omit**：Chromium 的会话罐按**域名**累积（同一台 127.0.0.1 上每次 DSH 启动都留下一条新票，
-       * 端口变化并不区分它们），现场堆到 71 条、约 16 KB，服务端直接回 431。
-       * 只有「我们手里没有票」时，才回退到让罐参与一次——那是旧行为，且失败会具名。
+       * 手里有票就 **omit**：Chromium 的会话罐按**域名**累积（同一台 127.0.0.1 上每次 DSH 启动都留下
+       * 一条新票，端口变化并不区分它们），现场堆到 71 条、约 16 KB，服务端直接回 431。
+       * 手里没票时才让罐参与一次（`include`）——这一次是兜底，失败会具名。
        */
-      response = await send('omit')
-      if ((response.status === 401 || response.status === 403) && cookie === undefined) {
-        response = await send('include')
+      response = await send(cookie === undefined ? 'include' : 'omit')
+      if (response.status === 401 || response.status === 403) {
+        /**
+         * 401 只有两种可能：这张票属于上一个实例（DSH 重启换了 token），或者罐里的票过期。
+         * 两种都靠「重建一次凭据 + 重试一次」解决——2026-12-08 那次全天 401 就是没人重走过。
+         *
+         * 聊天通、分析不通正是这个形状：聊天走嵌入视图那个会话分区（每次 loadURL 都带 token 换了新票），
+         * 分析走主进程这条默认会话（罐里是旧票）。**只重试一次**：再失败就是真的凭据问题，
+         * 仍报 `dsh-unauthorized`（用户 2026-12-08 的口径：不许吞成超时/空回答）。
+         */
+        const first = response.status === 403 ? 'forbidden' as const : 'unauthorized' as const
+        cookie = undefined
+        explicitCookieFor = undefined
+        await ensureCookie(url, true)
+        const rebuilt = cookie !== undefined
+        response = await send(cookie === undefined ? 'include' : 'omit')
+        if ((response.status === 401 || response.status === 403) && cookie !== undefined) {
+          response = await send('include')
+        }
+        input.onAuthRetry?.({ origin, first, ticketRebuilt: rebuilt, second: response.status })
       }
     } catch (error) {
       const code = isTimeoutAbort(error, timeout, options.signal) ? 'dsh-hop-timeout' : 'dsh-transport-error'
       return { ok: false, value: undefined, code, message: error instanceof Error ? error.message : String(error) }
     }
+    const digest = digestOf()
     lastDigest = { headers: digest, credentials: cookie === undefined ? 'include' : 'omit' }
     if (response.status === 431) {
       // 请求头过大：与「凭据不对」是两回事（重试前该清掉过大的头，不是去设置里改密钥）。
