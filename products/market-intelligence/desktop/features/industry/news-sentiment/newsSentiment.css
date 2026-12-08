@@ -160,6 +160,15 @@
 .mi-news-drawer__original { margin: 0; font-size: var(--font-meta); color: var(--text-secondary); }
 .mi-news-drawer__reason { margin: 0; font-size: var(--font-meta); line-height: 1.6; color: var(--text-secondary); }
 .mi-news-drawer__reason span { margin-right: 6px; }
+
+/* 正文与「判定理由」是两件事：单独成段、有标题，默认折三行（用户 2026-12-08 看图误会）。
+   折叠用行数截断而不是高度，展开状态不持久化（换一条/重开抽屉就回到折叠）。 */
+.mi-news-drawer__body-section { margin: 0; }
+.mi-news-drawer__body-title { margin: 0 0 4px; font-size: var(--font-meta); font-weight: 500; color: var(--text-secondary); }
+.mi-news-drawer__bodytext[data-collapsed='true'] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* 退避挡下的那条：说一句「停下等一个人」+ 一个手动入口，不与正文混排。 */
+.mi-news-drawer__backoff { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: var(--font-meta); color: var(--text-secondary); }
 .mi-news-drawer__meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 9.5px; color: var(--muted, #93a196); }
 .mi-news-drawer__badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 9.5px; color: var(--muted, #93a196); }
 /* 详情：强度旁的判据来源。规则判定同一行接一句「不会推送手机」，不另起一行、也不与元信息行重复。 */

@@ -8,7 +8,7 @@ import type { NewsSentimentSettingsView } from '../../../../service/intelligence
 import { productText } from '../../../shared/i18n/productText'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
-import { NewsSentimentDrawer } from './NewsSentimentDrawer'
+import { NEWS_SENTIMENT_BACKOFF_REASON_CODE, NewsSentimentDrawer } from './NewsSentimentDrawer'
 import { NewsSentimentFeature } from './NewsSentimentFeature'
 import { NewsSentimentCard } from './NewsSentimentCard'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
@@ -1476,5 +1476,100 @@ describe('置信度缺失时抽屉不画那一格（2026-12-08）', () => {
     // 缺失 = 没有这一项：不出现百分比、也不留「—」占位。
     expect(badges!.textContent).not.toContain('%')
     expect(badges!.textContent).not.toContain('—')
+  })
+})
+
+describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图误会）', () => {
+  const LONG_BODY = 'Ethereum spot ETFs recorded a total net outflow of $33.5614 million on Dec. 7, extending their outflow streak to 16 days. '.repeat(4)
+  const REASON = '文章显示连续16天净流出。'
+  const withReason = (): NewsSentimentView => ({
+    ...VIEW,
+    items: [{ ...VIEW.items[0]!, reasonText: REASON }]
+  })
+  const bodyClient = (body: string | undefined) => client({
+    getItem: vi.fn(async (input: { asOf: string }) => (
+      body === undefined
+        ? { ...VIEW.items[0]!, asOf: input.asOf }
+        : { ...VIEW.items[0]!, bodyExcerpt: body, asOf: input.asOf }
+    ))
+  })
+
+  it('有正文：出现「原文」段、默认折叠、展开可切回；判定理由不是这一段', async () => {
+    await mountDrawer({ view: withReason(), client: bodyClient(LONG_BODY) })
+    await act(async () => {})
+    const section = document.body.querySelector('[data-news-sentiment-body]')
+    expect(section).not.toBeNull()
+    expect(section!.querySelector('h4')?.textContent).toBe(text.drawer.detail.body)
+    const body = section!.querySelector('.mi-news-drawer__bodytext')
+    expect(body?.textContent).toContain('Ethereum spot ETFs')
+    expect(body?.getAttribute('data-collapsed')).toBe('true')
+    // 理由与正文是两个元素，互不包含（断言结构，不断言样式）。
+    const reason = document.body.querySelector('.mi-news-drawer__reason')
+    expect(reason?.textContent).toContain(REASON)
+    expect(section!.contains(reason!)).toBe(false)
+    expect(body?.textContent).not.toContain(REASON)
+    const toggle = section!.querySelector('button.text-action')
+    expect(toggle?.textContent).toBe(text.drawer.detail.expandBody)
+    await act(async () => { (toggle as HTMLButtonElement).click() })
+    expect(section!.querySelector('.mi-news-drawer__bodytext')?.getAttribute('data-collapsed')).toBe('false')
+    expect(section!.querySelector('button.text-action')?.textContent).toBe(text.drawer.detail.collapseBody)
+  })
+
+  it('没有正文：不出现「原文」段（不留空壳），只留一句依据说明', async () => {
+    await mountDrawer({ view: withReason(), client: bodyClient(undefined) })
+    await act(async () => {})
+    expect(document.body.querySelector('[data-news-sentiment-body]')).toBeNull()
+    expect(document.body.querySelector('.mi-news-drawer__bodytext')?.textContent).toBe(text.drawer.detail.noBody)
+  })
+
+  it('短正文不出现「展开全文」：不做点了没变化的按钮', async () => {
+    await mountDrawer({ view: withReason(), client: bodyClient('The SEC approved options.') })
+    await act(async () => {})
+    expect(document.body.querySelector('[data-news-sentiment-body] button.text-action')).toBeNull()
+  })
+})
+
+describe('退避挡下之后：详情给出动作与手动入口', () => {
+  const REQUEST = 'marketAnalysis.requestNewsInterpretation'
+  const backoffView = (autoAnalysis: NewsSentimentView['items'][number]['autoAnalysis']): NewsSentimentView => ({
+    ...VIEW,
+    items: [{ ...VIEW.items[0]!, autoAnalysis }]
+  })
+  const stubInterpretation = (): ReturnType<typeof vi.fn> => {
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.readNewsInterpretation') {
+        return { itemId: 'item-a', state: 'none', currentEvidenceFingerprint: 'fp-1' }
+      }
+      if (method === REQUEST) return { state: 'queued', itemId: 'item-a' }
+      return undefined
+    })
+    ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
+    return invoke
+  }
+
+  it('退避态：一行说明 + 「立即分析」可点，点它走的就是手动那条路', async () => {
+    const invoke = stubInterpretation()
+    await mountDrawer({ view: backoffView({ state: 'not-triggered', reasonCode: NEWS_SENTIMENT_BACKOFF_REASON_CODE }) })
+    await act(async () => {})
+    const row = document.body.querySelector('[data-news-sentiment-backoff]')
+    expect(row?.textContent).toContain(text.drawer.detail.backoffNotice)
+    const action = [...(row?.querySelectorAll('button') ?? [])]
+      .find((node) => node.textContent === text.drawer.detail.analyseNow)
+    expect(action).toBeTruthy()
+    await act(async () => { (action as HTMLButtonElement).click() })
+    await act(async () => {})
+    expect(invoke.mock.calls.some((call) => call[1] === REQUEST)).toBe(true)
+  })
+
+  it('恢复后（已经有过一次成功）这一行不再出现', async () => {
+    await mountDrawer({ view: backoffView({ state: 'published' }) })
+    await act(async () => {})
+    expect(document.body.querySelector('[data-news-sentiment-backoff]')).toBeNull()
+  })
+
+  it('只是没过强度闸（不是退避）不显示这一行', async () => {
+    await mountDrawer({ view: backoffView({ state: 'not-triggered', reasonCode: 'sentiment-below-strength' }) })
+    await act(async () => {})
+    expect(document.body.querySelector('[data-news-sentiment-backoff]')).toBeNull()
   })
 })

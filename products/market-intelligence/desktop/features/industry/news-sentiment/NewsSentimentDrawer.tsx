@@ -33,6 +33,15 @@ import { drawerSourceOptions } from './newsSentimentDrawerModel'
 import { useNewsSentimentItemDetail } from './useNewsSentimentItemDetail'
 import { withTimeout } from './newsSentimentTimeout'
 
+/**
+ * 折叠阈值：正文超过这个字数才给「展开全文」。12px 正文在右栏约一行 60–90 字，180 字必然超过三行；
+ * 用字数而不是量高度，是因为要一条能断言的判据（量高度在无头环境里恒为 0，测不出来）。
+ */
+export const NEWS_BODY_COLLAPSE_CHARS = 180
+
+/** 退避挡下的原因码（分析触发层自己的码，界面不另造一个）。 */
+export const NEWS_SENTIMENT_BACKOFF_REASON_CODE = 'signal-repeated-failure-backoff'
+
 export function NewsSentimentDrawer(props: {
   open: boolean
   text: NewsSentimentText
@@ -58,6 +67,9 @@ export function NewsSentimentDrawer(props: {
   const locale = useShellLanguage()
   const [selectedId, setSelectedId] = useState<string>()
   const [contextMenu, setContextMenu] = useState<{ itemId: string; x: number; y: number }>()
+  // 正文默认折叠（用户 2026-12-08 看图误会：一大段英文正文铺在「判定理由」下面，像理由的一部分）。
+  // 展开状态不持久化：换一条新闻就回到折叠，重开抽屉也一样。
+  const [bodyExpanded, setBodyExpanded] = useState(false)
   // IconButton takes keys, not sentences; the resolver never falls back to the key itself.
   const resolveIconText = createIconTextResolver(text)
   const openContextMenu = (itemId: string, x: number, y: number): void => {
@@ -112,6 +124,9 @@ export function NewsSentimentDrawer(props: {
   // 这个入口故意不叫 `submit`：通知生产者门禁把任何 `*.submit(` 都当成「提交通知」的调用点，
   // 而这里排的是一次 AI 解读、不是通知。起个准确的名字，比往 `KNOWN_UNRESOLVED` 里加一行便宜。
   const requestInterpretation = interpretation.submit
+  // 退避（连续失败）挡下的那条：界面要给出「怎么自己解开」，入口就是手动那条路，不新增机制。
+  const backoffBlocked = active?.autoAnalysis?.state === 'not-triggered'
+    && active.autoAnalysis.reasonCode === NEWS_SENTIMENT_BACKOFF_REASON_CODE
 
   // 点完立刻可见：把那一节滚进可视区（等它挂载出来再滚）。
   useEffect(() => {
@@ -124,6 +139,10 @@ export function NewsSentimentDrawer(props: {
   useEffect(() => {
     if (props.open && props.focusItemId) setSelectedId(props.focusItemId)
   }, [props.open, props.focusItemId])
+
+  useEffect(() => {
+    setBodyExpanded(false)
+  }, [activeId])
 
   // 行菜单只剩 AI 解读一项（翻译入口 2026-12-06 已删，用户定：读者直接看原文）。
   // Platform `MenuItem` takes a key, so the sentence still comes from this feature's text resolver.
@@ -331,18 +350,53 @@ export function NewsSentimentDrawer(props: {
                     {active.evidenceQuote}
                   </blockquote>
                 ) : null}
-                {/* A div, not a p: the loading state renders a div, and a p cannot contain one. */}
-                <div className="mi-news-drawer__bodytext">
-                  {detail?.bodyExcerpt ? (
-                    detail.bodyExcerpt
-                  ) : detailLoading ? (
-                    <LoadingState label={text.loading} minHeight={80} />
-                  ) : detailFailed ? (
-                    text.unavailable
-                  ) : (
-                    text.drawer.detail.noBody
-                  )}
-                </div>
+                {/* 退避不是「没跑」，是「停下了等一个人」：说明 + 一个手动入口（把自动分析解开）。 */}
+                {backoffBlocked && active ? (
+                  <p className="mi-news-drawer__backoff" data-news-sentiment-backoff>
+                    <span>{text.drawer.detail.backoffNotice}</span>
+                    <button
+                      className="text-action"
+                      disabled={interpretation.submittingItemId === active.itemId}
+                      onClick={() => requestInterpretation(active.itemId)}
+                      type="button"
+                    >
+                      {text.drawer.detail.analyseNow}
+                    </button>
+                  </p>
+                ) : null}
+                {/* 正文单独成段、有标题、默认折叠：与「判定理由」不是同一件事（用户 2026-12-08）。
+                    没有正文时这一段整个不出现，只留一句「依据标题与摘要判断」。 */}
+                {detail?.bodyExcerpt ? (
+                  <section
+                    aria-label={text.drawer.detail.body}
+                    className="mi-news-drawer__body-section"
+                    data-news-sentiment-body
+                  >
+                    <h4 className="mi-news-drawer__body-title">{text.drawer.detail.body}</h4>
+                    {/* A div, not a p: the loading state renders a div, and a p cannot contain one. */}
+                    <div
+                      className="mi-news-drawer__bodytext"
+                      data-collapsed={bodyExpanded ? 'false' : 'true'}
+                    >
+                      {detail.bodyExcerpt}
+                    </div>
+                    {detail.bodyExcerpt.length > NEWS_BODY_COLLAPSE_CHARS ? (
+                      <button
+                        className="text-action"
+                        onClick={() => setBodyExpanded((value) => !value)}
+                        type="button"
+                      >
+                        {bodyExpanded ? text.drawer.detail.collapseBody : text.drawer.detail.expandBody}
+                      </button>
+                    ) : null}
+                  </section>
+                ) : detailLoading ? (
+                  <LoadingState label={text.loading} minHeight={80} />
+                ) : detailFailed ? (
+                  <div className="mi-news-drawer__bodytext">{text.unavailable}</div>
+                ) : (
+                  <div className="mi-news-drawer__bodytext">{text.drawer.detail.noBody}</div>
+                )}
                 <div ref={interpretationSectionRef}>
                 <NewsSentimentInterpretation
                   failure={interpretation.failureFor(activeId)}
