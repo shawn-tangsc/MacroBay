@@ -905,3 +905,51 @@ describe('日历发布一条发布一个组（2026-12-03 事故）', () => {
     expect(signalGroupMergeKey('macro-calendar', asOf)).toBe(`signal|macro-calendar|${asOf.slice(0, 10)}`)
   })
 })
+
+/**
+ * 额度放开**不许连带放开**的两样（用户 2026-12-09 的反向要求）：
+ * 同一场发布只分析一次、连续失败要退避。这两条都在分析入口，不在额度里——额度开关怎么拨，
+ * 它们都不该动。这里用发布解读的精确键钉住，因为它是这次放开的主角。
+ */
+describe('额度放开时仍然守住的两条', () => {
+  const releaseRequest = () => ({
+    signals: [{
+      signal: signal({
+        moduleId: 'macro-calendar', ruleId: 'release-initial', severity: 'high', asset: null,
+        dedupeKey: 'rel:2026-12-09:initial'
+      }),
+      window
+    }],
+    groupType: 'macro' as const
+  })
+
+  it('同一场发布再交一次：判重复，不再排第二次', async () => {
+    const fixture = entry()
+    await expect(fixture.service(releaseRequest())).resolves.toMatchObject({ state: 'queued' })
+    await expect(fixture.service(releaseRequest())).resolves.toMatchObject({ state: 'duplicate' })
+    // 一次发布一次运行：冻结作业只排了一次，账本也只有一行。
+    expect(fixture.enqueued).toHaveLength(1)
+    expect(fixture.ledger).toHaveLength(1)
+  })
+
+  it('同一个组连挂三次：退避生效，不许自动重试', async () => {
+    const fixture = entry()
+    await expect(fixture.service(releaseRequest())).resolves.toMatchObject({ state: 'queued' })
+    const groupId = [...fixture.groups.keys()][0]!
+    // 清掉首次那行账本，免得撞上重复判据——这里要测的是退避，不是去重。
+    fixture.ledger.splice(0)
+    for (const index of [0, 1, 2]) {
+      fixture.runs.set(`run-${index}`, {
+        id: `run-${index}`,
+        triggerKey: 'signal.macro-calendar.release-initial', eventGroupId: groupId, status: 'failed',
+        queuedAt: new Date(Date.parse(asOf) + index * 60_000).toISOString()
+      })
+    }
+    await expect(fixture.service(releaseRequest())).resolves.toMatchObject({ state: 'duplicate' })
+    expect(fixture.ledger.at(-1)).toMatchObject({
+      reasonCode: 'signal-repeated-failure-backoff', decision: 'skipped'
+    })
+    // 退避不是「再排一次」：没有新增冻结作业。
+    expect(fixture.enqueued).toHaveLength(1)
+  })
+})
