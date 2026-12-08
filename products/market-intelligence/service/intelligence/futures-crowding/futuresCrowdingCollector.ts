@@ -42,6 +42,30 @@ export type FuturesCrowdingCollector = Readonly<{
 
 const ASSETS = futuresCrowdingStoragePolicy.assets
 
+/**
+ * 驾驶舱六张表的写入（2026-12-08）。**并进既有 4 小时那一轮**（`liquidation` 那个作业），
+ * 不新开作业：净头寸 v2、爆仓额、爆仓单 Top、最大痛点、鲸鱼 agg、鲸鱼 Top。
+ *
+ * 三条纪律：
+ * - **串行**且每次请求间隔 ≥8 秒（源限 10 次/60 秒，7 秒实测仍会撞）；
+ * - 遇 429 **退避重试一次**（15s → 30s），仍失败就记缺口，不硬刷；
+ * - `volUsd` 门槛与鲸鱼预算写在调用点（100000 / 1 MB），不做成配置。
+ *
+ * **写脚本的坑（2026-12-08 实测）**：离线跑采集脚本时必须先 `markTempDirectoryVerified()`，
+ * 否则 `openSqliteDatabase` 抛 `sqlite-temp-directory-not-verified`，而 store 会把异常吞成
+ * 「不可用的替身」——表面上一切正常，实际六张表一行没写。第一次跑就是这样全 false 的。
+ */
+export const cockpitCollectionPolicy = Object.freeze({
+  /** 源限 10 次/60 秒；8 秒留余量。 */
+  minimumGapMs: 8_000,
+  /** 429 后的退避序列（毫秒），只重试一次。 */
+  backoffMs: Object.freeze([15_000, 30_000] as const),
+  /** 爆仓单最小美元门槛：常量，不做设置项。 */
+  minimumLiquidationOrderUsd: 100_000,
+  /** 鲸鱼全量一次约 521 KB：预算写在这里，依据 2026-12-08 实测。 */
+  whaleMaximumBodyBytes: 1024 * 1024
+})
+
 export function createFuturesCrowdingCollector(deps: Readonly<{
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'removeSchedule'>
   read: ReturnType<typeof createFuturesCrowdingRead>
@@ -50,6 +74,10 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
   isEnabled: (kind: Kind) => Promise<boolean>
   now?: () => number
   log?: (level: 'info' | 'warn', event: string, fields?: Record<string, unknown>) => void
+  /** 驾驶舱六张表：与上面三项并进同一轮（4 小时）。不注入就只采前三项。 */
+  cockpit?: Readonly<{
+    collect: (input: Readonly<{ asOf: string; minimumGapMs: number; minimumLiquidationOrderUsd: number; whaleMaximumBodyBytes: number }>) => Promise<Readonly<{ written: number }>>
+  }>
 }>): FuturesCrowdingCollector {
   const now = deps.now ?? Date.now
   const asOf = (ms: number): string => new Date(ms).toISOString()
@@ -112,6 +140,16 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
     }
 
     let written = 0
+    // 驾驶舱六张表也在这一轮写：同一个 4 小时作业，不另开。
+    if (deps.cockpit !== undefined) {
+      const cockpit = await deps.cockpit.collect({
+        asOf: stamp,
+        minimumGapMs: cockpitCollectionPolicy.minimumGapMs,
+        minimumLiquidationOrderUsd: cockpitCollectionPolicy.minimumLiquidationOrderUsd,
+        whaleMaximumBodyBytes: cockpitCollectionPolicy.whaleMaximumBodyBytes
+      })
+      deps.log?.('info', 'MI_COCKPIT_COLLECTED', { buckets: cockpit.written })
+    }
     for (const asset of ASSETS) {
       const result = await deps.read.liquidationMap({ asOf: stamp, asset })
       if (result.state !== 'available') continue
