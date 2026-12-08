@@ -121,6 +121,23 @@ export function parseBasis(payload: unknown): CockpitReadState<readonly BasisPoi
   return { state: 'available', value: Object.freeze(points.sort((left, right) => left.bucketMs - right.bucketMs)) }
 }
 
+// ── 基差快照（币安 /futures/data/basis 最后一条）：三个字段一起取，缺一个就整份读不到 ──
+export type BasisSnapshot = Readonly<{ basisRate: number; futuresPrice: number; indexPrice: number }>
+export function parseBasisSnapshot(payload: unknown): CockpitReadState<BasisSnapshot> {
+  const rows = rowsOf(payload)
+  if (rows === undefined) return { state: 'unavailable' }
+  if (rows.length === 0) return { state: 'empty' }
+  // 末条 = 最新那条（币安按 timestamp 升序返回，不另排——排序会把两份实现带进来）。
+  const entry = record(rows.at(-1))
+  if (entry === undefined) return { state: 'unavailable' }
+  const basisRate = numeric(entry.basisRate)
+  const futuresPrice = numeric(entry.futuresPrice)
+  const indexPrice = numeric(entry.indexPrice)
+  if (basisRate === undefined || futuresPrice === undefined || indexPrice === undefined) return { state: 'unavailable' }
+  if (!(futuresPrice > 0) || !(indexPrice > 0)) return { state: 'unavailable' }
+  return { state: 'available', value: Object.freeze({ basisRate, futuresPrice, indexPrice }) }
+}
+
 // ── 爆仓额（aggregated-history）：`time` 毫秒，美元额是**字符串** ──────────────
 export type LiquidationBucketPoint = Readonly<{ bucketMs: number; longUsd: number; shortUsd: number }>
 export function parseLiquidationBuckets(payload: unknown): CockpitReadState<readonly LiquidationBucketPoint[]> {

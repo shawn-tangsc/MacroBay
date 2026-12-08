@@ -4,6 +4,8 @@ import { createFuturesCrowdingReader } from './futures-crowding/futuresCrowdingR
 import { createBinanceLongShortRatioRead } from './futures-crowding/binanceLongShortRatio'
 import { FUTURES_CROWDING_FRESHNESS_MS } from '../../contracts/futuresCrowdingReadPath'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from './store/futuresCrowdingStore'
+import { createCockpitRuntime } from './cockpit/cockpitRuntime'
+import type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
 
@@ -13,6 +15,7 @@ import { createIntelligenceArchiveService } from './application/intelligenceArch
 import { createIntelligenceReplayService } from './application/intelligenceReplayService'
 import { createIntelligenceSourcesService } from './application/intelligenceSourcesService'
 import { createMarketIntelligencePublicQueryService } from './public-query/publicQueryService'
+import { queryFearGreedSnapshot } from './public-query/fearGreedSnapshotQuery'
 import { setAnalysisDiagnosticLog } from './analysis/analysisDiagnosticLog'
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from './application/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from './application/marketAnalysisSettingsService'
@@ -159,6 +162,31 @@ export function createIntelligenceRuntimes(input: {
    * 合约拥挤度三项的读取器（2026-12-07）：多空比与清算地图按需读 0xRouter，
    * 只进图、不进六问快照。凭据与 fetch 都取自这台机器的配置——没配就是不再往下走一步。
    */
+  /**
+   * 0xRouter 的凭据与传输只建一份：合约拥挤度三项与驾驶舱九段是**同一个源项、同一条代理判定**。
+   * 各建一份的后果是「采集器认为配了、看板认为没配」——真机上就是这样整行不渲染的。
+   */
+  const zeroXRouterApiKey = async (): Promise<string> => {
+    const profile = await profileStore.resolveProfile(zeroXRouterSourcePolicy.sourceId)
+    const credential = profile.credentialRef ? await credentialStore.getByRef(profile.credentialRef as never) : null
+    return credential?.apiKey ?? ''
+  }
+  const zeroXRouterRequest: CockpitRemoteRequest = async ({ url, apiKey, maximumBodyBytes }) => {
+    if (apiKey === '') return { ok: false as const, reason: 'credential-not-configured' }
+    const platformFetch = hooks?.platformFetch as unknown as typeof fetch | undefined
+    if (platformFetch === undefined) return { ok: false as const, reason: 'fetch-unavailable' }
+    try {
+      const response = await platformFetch(url, { headers: { 'X-My-Token': apiKey, accept: 'application/json' } })
+      if (!response.ok) return { ok: false as const, reason: `http-${response.status}` }
+      const body = await response.text()
+      // 足迹图一次约 1.78MB、鲸鱼快照约 521KB：默认给 4MB 上限，超了按读不到处理
+      // （不截断——截断的 JSON 解析不出来）。个别端点自带更紧的预算。
+      if (body.length > (maximumBodyBytes ?? 4 * 1024 * 1024)) return { ok: false as const, reason: 'response-too-large' }
+      return { ok: true as const, body }
+    } catch {
+      return { ok: false as const, reason: 'request-failed' }
+    }
+  }
   const futuresCrowdingRead = createFuturesCrowdingRead({
     /* 失败必须落到 app.log：`console.log` 只在终端里，读者/我们事后都查不到（2026-12-07 真机：
        「多空比/成交密集带这次没读到」，日志里一条 marker 都没有，就是因为走的是 console）。 */
@@ -169,26 +197,8 @@ export function createIntelligenceRuntimes(input: {
       })
     }),
     /* 与 0xRouter 采集器读同一对 profile + credential：看板不能与采集器各判一套「配没配」。 */
-    getApiKey: async () => {
-      const profile = await profileStore.resolveProfile(zeroXRouterSourcePolicy.sourceId)
-      const credential = profile.credentialRef ? await credentialStore.getByRef(profile.credentialRef as never) : null
-      return credential?.apiKey ?? ''
-    },
-    request: async ({ url, apiKey }) => {
-      if (apiKey === '') return { ok: false as const, reason: 'credential-not-configured' }
-      const platformFetch = hooks?.platformFetch as unknown as typeof fetch | undefined
-      if (platformFetch === undefined) return { ok: false as const, reason: 'fetch-unavailable' }
-      try {
-        const response = await platformFetch(url, { headers: { 'X-My-Token': apiKey, accept: 'application/json' } })
-        if (!response.ok) return { ok: false as const, reason: `http-${response.status}` }
-        const body = await response.text()
-        // 足迹图一次约 1.78MB：给 4MB 上限，超了按读不到处理（不截断——截断的 JSON 解析不出来）。
-        if (body.length > 4 * 1024 * 1024) return { ok: false as const, reason: 'response-too-large' }
-        return { ok: true as const, body }
-      } catch {
-        return { ok: false as const, reason: 'request-failed' }
-      }
-    }
+    getApiKey: zeroXRouterApiKey,
+    request: zeroXRouterRequest
   })
   /**
    * 落库（2026-12-07 用户拍板）：三张表放进自己的 sqlite 文件，采集交给下面那台 collector。
@@ -214,6 +224,25 @@ export function createIntelligenceRuntimes(input: {
    */
   const futuresCrowdingSourceOf = (kind: 'ratio' | 'footprint' | 'liquidation'): string =>
     kind === 'liquidation' ? '0xrouter-futures-liquidation-map' : '0xrouter-futures-long-short-ratio'
+  /**
+   * 驾驶舱这一条（2026-12-08）：库、九条取数、六张表采集、读口一次建好。
+   * 组装细节在 `cockpit/cockpitRuntime.ts`——装配根只负责把件递给它。
+   */
+  const cockpitRuntime = createCockpitRuntime({
+    dataDir,
+    apiKey: zeroXRouterApiKey,
+    request: zeroXRouterRequest,
+    positioning: perpetualPositioningStore,
+    ...(futuresCrowdingStore === undefined ? {} : { ratioStore: futuresCrowdingStore }),
+    fundingStore: fundingRateHistoryStore,
+    /* 恐惧贪婪是日频、36 小时新鲜度：读既有库，读不到就整段缺口（不换回别的指标顶替）。 */
+    sentiment: async ({ asOf }) => {
+      const read = queryFearGreedSnapshot({ asOf, pipeline })
+      return read.state === 'available' ? { score: read.score, asOf: read.observedAt } : undefined
+    },
+    ...(hooks?.log === undefined ? {} : { log: hooks.log })
+  })
+
   const futuresCrowdingCollector = futuresCrowdingStore === undefined ? undefined : createFuturesCrowdingCollector({
     jobRuntime: jobRuntime as never,
     read: futuresCrowdingRead,
@@ -224,6 +253,7 @@ export function createIntelligenceRuntimes(input: {
         return profile.enabled === true
       } catch { return false }
     },
+    ...(cockpitRuntime.collector === undefined ? {} : { cockpit: { collect: (input) => cockpitRuntime.collector!.collect(input) } }),
     ...(hooks?.log === undefined ? {} : { log: hooks.log })
   })
   /**
@@ -299,6 +329,7 @@ export function createIntelligenceRuntimes(input: {
   const publicQueryService = createMarketIntelligencePublicQueryService({
     pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore,
     ...(queryFuturesCrowdingSnapshot === undefined ? {} : { futuresCrowdingSnapshot: queryFuturesCrowdingSnapshot }),
+    ...(cockpitRuntime.read === undefined ? {} : { cockpitReadings: cockpitRuntime.read }),
     futuresCrowding: {
       // 库命中零请求；过期或空才落到 0xRouter。
       ratios: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).ratios(queryInput),
