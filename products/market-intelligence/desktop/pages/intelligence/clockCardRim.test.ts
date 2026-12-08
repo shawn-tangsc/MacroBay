@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildClockCardModel, clockArrowGeometry, clockCardCenter, clockCardGeometry, type ClockScheduleMetric
 } from './clockCardModel'
-import { clockFlowPath, clockTickLines } from './clockCardSvg'
+import { clockFlowPath, clockFlowWedges, clockTickLines } from './clockCardSvg'
 
 /**
  * 用户 2026-12-08 拍板的原型（A 版）搬进应用后的守卫。
@@ -159,5 +159,30 @@ describe('the flow throws a soft halo', () => {
     expect(CSS).toMatch(/\.mi-clock__flow-glow \{[^}]*opacity: \.35/u)
     // 硬边那一层仍是 81.3–83.3（`clockFlowRingMaskPath()` 的默认参数就是它）。
     expect(clockCardGeometry.flowLine).toEqual({ inner: 81.3, outer: 83.3 })
+  })
+})
+
+/**
+ * 流光的结构判据（用户 2026-12：mask 下面是一个渐变扇形）。
+ *
+ * 关键可红点：扇形**画到 84.3**（比环带外缘 83.3 更外），全靠 mask 裁回 81.3–83.3；
+ * 所以「把 mask 去掉」不是审美问题，是光会直接糊到图弧上——这条断言会立刻红。
+ */
+describe('the flow is a wedge seen through the ring mask', () => {
+  it('crops the wedge with the ring mask and leaves 1.0px to the arc', () => {
+    const ring = clockCardGeometry.flowLine
+    expect(ring).toEqual({ inner: 81.3, outer: 83.3 })
+    expect(clockCardGeometry.rim.arc.inner - ring.outer).toBeCloseTo(1.0, 6)
+    // 组件里那两处 mask 必须都在：硬边一层、柔光一层。
+    expect(CARD).toContain('mask="url(#miClockFlowMask)"')
+    expect(CARD).toContain('mask="url(#miClockFlowGlowMask)"')
+    // 楔片半径 > 环带外缘：没有 mask 就会溢出（这就是「去掉 mask 该红」的判据）。
+    const wedges = clockFlowWedges()
+    expect(wedges.length).toBeGreaterThan(0)
+    const farthest = Math.max(...wedges.flatMap((wedge) => [...wedge.d.matchAll(/-?[\d.]+ -?[\d.]+/gu)].map(([pair]) => {
+      const [x, y] = pair.split(' ').map(Number)
+      return Math.hypot((x ?? 0) - 126, (y ?? 0) - 124)
+    })))
+    expect(farthest).toBeGreaterThan(ring.outer)
   })
 })
