@@ -42,7 +42,13 @@ export const clockCardGeometry = Object.freeze({
    * 段语义由数据决定：从某场发布的角度起、到下一场为止，段间 1.5° 断口，最后一段收到 240°。
    * 线中心 83.3、宽 2 → 覆盖 82.3–84.3，碰不到 84.3 以外的图。
    */
-  categoryLine: Object.freeze({ radius: 83.3, width: 2, gapDegrees: 1.5, maxDegrees: 240 }),
+  categoryBands: Object.freeze({
+    /** 弧带中心半径 = (84.3 + 99.8) / 2；线宽 = 带厚。 */
+    radius: (84.3 + 99.8) / 2,
+    width: 99.8 - 84.3,
+    gapDegrees: 1.5,
+    maxDegrees: 240
+  }),
   /** 未来区：240° 对应 30 天。 */
   futureArcDegrees: 240,
   futureHorizonDays: 30,

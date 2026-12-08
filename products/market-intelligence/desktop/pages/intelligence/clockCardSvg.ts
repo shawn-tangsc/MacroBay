@@ -110,7 +110,7 @@ export const clockSvgGeometry: ClockSvgGeometry = Object.freeze(
  * （83.3，覆盖 82.3–84.3），碰不到 84.3 以外的图。
  */
 export function clockCategoryArcPath(fromDegrees: number, toDegrees: number): string {
-  const radius = clockCardGeometry.categoryLine.radius
+  const radius = clockCardGeometry.categoryBands.radius
   const start = clockRingPointSvg(fromDegrees, radius)
   const end = clockRingPointSvg(toDegrees, radius)
   // 超过半圈要置 large-arc，否则 SVG 只画短的那一段。

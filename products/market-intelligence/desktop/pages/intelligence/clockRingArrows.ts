@@ -26,18 +26,18 @@ export const clockArrowGeometry = Object.freeze({
    * 底边半宽：**4（底宽 8）**。原型那支 9×10 的尖角是 48.5°，9×8 会变成 58.7°（像楔子），
    * 8×8 是 53.4°（面积 32px²），仍在「同一支箭头」的观感里（界面设计 2026-11 实测）。
    */
-  halfWidth: 4,
+  halfWidth: 3,
   /** 名字卡高（11px 一行 + 上下内距与描边）。 */
   nameHeight: 15,
   /** 名字卡左右内距合计（两侧 2px 内距）：宽度估算要加进去。 */
   namePaddingX: 4,
   /** 名字卡的径向中心：放在流光外面、发丝线里面那条带上（用户 2026-11 定的 r92）。 */
-  nameRadius: 92,
+  nameRadius: 110.5,
   /**
    * 四类名字卡挤在一起时的**第二档半径**（Chief 2026-12-05 定的错开规则：两档交替）。
    * 在 r92 外面 14px，仍在卡内（卡半高 124，r106 + 半个卡高不越界）。
    */
-  categoryAltNameRadius: 85.5,
+  categoryAltNameRadius: 104,
   /** 两档还撞时再沿角度微调，一次 6°，正负各试一次——方位上仍是那一天。 */
   categoryAngleStepDeg: 6,
   /**

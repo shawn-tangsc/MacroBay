@@ -55,14 +55,14 @@ describe('prototype svg is scaled onto the smaller card', () => {
   /** 类别细线：一段圆弧，半径取 `categoryLine.radius`（弧内缘内侧 0.5）。 */
   it('draws one category arc per segment on the inner edge of the rim arc', () => {
     const path = clockCategoryArcPath(20, 80)
-    const radius = clockCardGeometry.categoryLine.radius
+    const radius = clockCardGeometry.categoryBands.radius
     expect(path.startsWith('M ')).toBe(true)
     expect(path).toContain(`A ${radius} ${radius} 0 0 1`)
     for (const [, x, y] of path.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/gu)) {
       const radiusAt = Math.hypot(Number(x) - clockCardCenter.svgX, Number(y) - clockCardCenter.svgY)
       expect(radiusAt).toBeCloseTo(radius, 1)
     }
-    expect(clockCategoryArcPath(0, 240)).toContain('A 83.3 83.3 0 1 1')
+    expect(clockCategoryArcPath(0, 240)).toContain('A 92.05 92.05 0 1 1')
   })
 
 })

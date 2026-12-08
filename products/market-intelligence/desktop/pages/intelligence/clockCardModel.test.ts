@@ -188,7 +188,7 @@ describe('the ring carries four category arrows', () => {
     const names = model.arrows.flatMap((arrow) => arrow.name === undefined ? [] : [{ category: arrow.category, ...arrow.name }])
     expect(names.length).toBeGreaterThanOrEqual(3)
     // 径向中心：链到常量上（环 ++ 间距 + 半个卡高），改 105 就红。
-    expect(clockArrowNameRadius).toBe(92)
+    expect(clockArrowNameRadius).toBe(110.5)
     for (const name of names) {
       const radius = Math.hypot(name.x - clockCardCenter.cardX, name.y - clockCardCenter.cardY)
       // 贴到卡缘的那几张会被夹一小段；没被夹的中心就在 r92。
@@ -196,7 +196,7 @@ describe('the ring carries four category arrows', () => {
         name.x + name.width / 2 >= clockCardGeometry.cardWidth - 2.5 ||
         name.y - clockArrowGeometry.nameHeight / 2 <= 2.5 ||
         name.y + clockArrowGeometry.nameHeight / 2 >= clockCardGeometry.cardHeight - 2.5
-      if (!clampedToEdge) expect(radius, `${name.category} 的卡中心在 r92`).toBeCloseTo(92, 0)
+      if (!clampedToEdge) expect(radius, `${name.category} 的卡中心在 r110.5`).toBeCloseTo(110.5, 0)
     }
     for (let index = 0; index < names.length; index += 1) {
       for (let other = index + 1; other < names.length; other += 1) {

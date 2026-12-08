@@ -241,8 +241,8 @@ function clockRingBands(
       .map((mark) => ({ angle: mark.angle, category: 'structure' as ClockRingCategory }))
   ].sort((left, right) => left.angle - right.angle)
   if (marks.length < 2) return []
-  const gap = clockCardGeometry.categoryLine.gapDegrees / 2
-  const max = clockCardGeometry.categoryLine.maxDegrees
+  const gap = clockCardGeometry.categoryBands.gapDegrees / 2
+  const max = clockCardGeometry.categoryBands.maxDegrees
   const bands: ClockRingBand[] = []
   for (let index = 0; index < marks.length; index += 1) {
     const start = marks[index]!

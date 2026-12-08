@@ -174,7 +174,7 @@
 
 /* 弧内缘那条 2px 类别细线（用户 2026-12-08：图不动，类别色只走这条线）。
    颜色沿用四类既有 token（与箭头同一套），结构日取次级色；不叠加任何混合模式。 */
-.mi-clock__band { fill: none; stroke-width: 2; stroke-linecap: butt; }
+.mi-clock__band { fill: none; stroke-width: 15.5; stroke-linecap: butt; mix-blend-mode: color; }
 .mi-clock__band.is-rate { stroke: var(--mi-clock-cat-rate); }
 .mi-clock__band.is-cpi { stroke: var(--mi-clock-cat-cpi); }
 .mi-clock__band.is-payrolls { stroke: var(--mi-clock-cat-payrolls); }
