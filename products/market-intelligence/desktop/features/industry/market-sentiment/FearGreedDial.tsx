@@ -19,8 +19,10 @@ import needleUrl from './assets/fear-greed-needle.png'
  * - **`score === undefined` 时只画弧**：读不到／未启用／加载中都不画针、不画旋钮、不印分数——
  *   针指向一个不存在的分数，比不画更糟。四态由宿主 `SentimentGauge` 决定，这里只认「有没有分」。
  *
- * **浅色主题下这块保持深底**：它是一只实体仪表，套在浅底上会显脏（用户 2026-12-08 认可）。
- * 底色写在本组件自己的 CSS 变量上，不跟随主题的 surface。
+ * **不铺底色**（用户 2026-12-08 真机指出「图片不是透明的吗？怎么还有个底色」）：三张切图
+ * 四角与盘心 alpha=0，方块是样式画的。深色主题下卡片本身就是深底，金属弧直接落上去；
+ * 浅色主题若显脏，只调刻度与弧的亮度（`cryptoDashboard.css` 里那组 light 规则），
+ * **不许加回底块**——那是用户已经看到并否掉的东西。
  */
 export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
   score: number | undefined

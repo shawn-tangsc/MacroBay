@@ -318,8 +318,9 @@
 .mi-defensive-premium__col-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 /* 恐惧贪婪仪表（用户 2026-12-08 换金属拟物）：弧、针、旋钮三张切图叠在同一图位里，
    针绕自己的根部转（`transform-origin` 取切图实测的轴心 49.8%/88.96%）。
-   分数印在旋钮下方、盘外居中——对照图里数字不在盘里。
-   **这块不跟随主题**：它是一只实体仪表，浅底会显脏（用户 2026-12-08 认可），所以底色写死。 */
+   分数与档位词一组、落在旋钮下方（用户 2026-12-08 把词从弧上方挪到这里）。
+   **这块不铺底色**：切图自身透明，方块是样式画的（用户真机问过「怎么还有个底色」）；
+   浅色主题只调刻度与辉光的亮度，不许加回底块。 */
 .mi-defensive-premium__dial {
   position: relative;
   width: 184px;
