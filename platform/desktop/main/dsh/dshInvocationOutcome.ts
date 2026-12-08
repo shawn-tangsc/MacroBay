@@ -68,7 +68,7 @@ export type DshInvocationOutcome =
      * （冷启动窗口、发送与读基线的那一跳到点），不是「跑了没通过」也**不是**系统级故障：
      * 三条都可重试，且都不发系统通知——真起不来才是 `dsh-unavailable`。
      */
-    code: 'dsh-model-quota' | 'dsh-unauthorized' | 'dsh-bot-not-found' | 'dsh-route-not-found' | 'dsh-endpoint-method' | 'dsh-handshake-headers-too-large' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated' | 'dsh-not-ready' | 'dsh-send-timeout' | 'dsh-read-timeout'
+    code: 'dsh-model-quota' | 'dsh-unauthorized' | 'dsh-bot-not-found' | 'dsh-route-not-found' | 'dsh-endpoint-method' | 'dsh-handshake-headers-too-large' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated' | 'dsh-not-ready' | 'dsh-send-timeout' | 'dsh-read-timeout' | 'dsh-run-not-started'
     /** 原始失败码/说明（给排查，不给读者）；额度那条也带上，便于确认是哪一类额度。 */
     detail?: string
     /** 额度类**永远不可重试**：重试只是再撞一次同一堵墙。其余按调用方策略。 */
@@ -85,12 +85,17 @@ const textOf = (snapshot: DshRunSnapshot): string => {
 /** 一份 run 视图 → 四态。`timedOut` 只由调用方按**业务给的总超时**传进来。 */
 export function dshOutcomeOf(
   snapshot: DshRunSnapshot | undefined | null,
-  options: Readonly<{ timedOut?: boolean }> = {}
+  options: Readonly<{ timedOut?: boolean; neverStarted?: boolean }> = {}
 ): DshInvocationOutcome {
   if (snapshot === undefined || snapshot === null) return { state: 'unavailable', code: 'dsh-unavailable', detail: 'run-view-missing' }
   const { runId } = snapshot
   if (snapshot.pendingAction !== undefined && snapshot.pendingAction !== null) return { state: 'waiting-human', runId }
   if (snapshot.status === 'queued' || snapshot.status === 'running') {
+    // **「从未开始」与「跑一半卡住」必须两个码**（2026-12-08）：前者立刻重试有意义，
+    // 后者重试是白费；写成一个码会让调用方对一种情形做错决定。
+    if (options.neverStarted === true) {
+      return { state: 'failed', runId, code: 'dsh-run-not-started', detail: 'no progress event ever observed', retryable: true }
+    }
     return options.timedOut === true ? { state: 'timeout', runId, code: 'dsh-run-timeout' } : { state: 'running', runId }
   }
   const rawCode = typeof snapshot.error?.code === 'string' ? snapshot.error.code : ''

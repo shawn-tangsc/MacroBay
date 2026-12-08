@@ -72,3 +72,15 @@ describe('DSH 调用结果映射', () => {
     expect(dshWatchdogPolicy.idleProbeMs).toBe(120_000)
   })
 })
+
+describe('「从未开始」与「跑一半卡住」必须两个码（2026-12-08）', () => {
+  const running = { runId: 'r1', status: 'running' as const }
+  it('neverStarted → dsh-run-not-started（retryable），不是 dsh-run-timeout', () => {
+    expect(dshOutcomeOf(running, { timedOut: true, neverStarted: true })).toMatchObject({
+      state: 'failed', code: 'dsh-run-not-started', retryable: true
+    })
+  })
+  it('有事件后卡住 → 仍是 timeout（重试白费的那一档）', () => {
+    expect(dshOutcomeOf(running, { timedOut: true })).toMatchObject({ state: 'timeout', code: 'dsh-run-timeout' })
+  })
+})

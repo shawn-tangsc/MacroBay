@@ -372,6 +372,23 @@ export function createDshHttpTransport(input: Readonly<{
       return { ok: true, sessionId }
     },
 
+    /**
+     * 进度信号（2026-12-08）：run 视图没有单独的事件流，用**会话里 bot 文本的总量**当进度。
+     *
+     * `events` = 已落库的 bot 文本条数；`usage` = 这些文本的总字符数。
+     * 流式输出时字符数会持续增长 ⇒ watchdog 的 `lastActivity` 能真刷新，
+     * 不会再把「一轮正常跑了 40 秒」误判成卡死（原来 readProgress 根本没实现，
+     * 120 秒就成了任何一轮的绝对上限）。
+     */
+    async readProgress(runId) {
+      const resolved = await endpointOf()
+      if (!resolved.ok) return undefined
+      const page = await readChat(runId)
+      const texts = botTextsOf(page)
+      const usage = texts.reduce((total, item) => total + item.text.length, 0)
+      return { events: texts.length, usage }
+    },
+
     async readRun(runId) {
       const resolved = await endpointOf()
       if (!resolved.ok) return { runId, status: 'stopped', error: { code: resolved.code } }

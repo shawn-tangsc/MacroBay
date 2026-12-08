@@ -40,6 +40,11 @@ export type DshFailureCode =
   | 'dsh-send-timeout'
   | 'dsh-read-timeout'
   | 'dsh-run-timeout'
+  /**
+   * 「从未开始」：一轮跑完 120 秒都没有任何进展事件。
+   * 与 `dsh-run-timeout`（跑了但卡住）分开——前者立刻重试有意义，后者重试是白费。
+   */
+  | 'dsh-run-not-started'
   | 'dsh-run-failed'
   | 'dsh-run-stopped'
   | 'dsh-empty-output'
@@ -70,6 +75,7 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
   'dsh-send-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-read-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-timeout': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-run-not-started': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-failed': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-stopped': Object.freeze({ layer: 'task', phone: false }),
   'dsh-empty-output': Object.freeze({ layer: 'task', phone: false }),
@@ -90,6 +96,7 @@ export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = O
   'dsh-send-timeout': 'send-timeout',
   'dsh-read-timeout': 'read-timeout',
   'dsh-run-timeout': 'run-timeout',
+  'dsh-run-not-started': 'run-not-started',
   'dsh-run-failed': 'run-failed',
   'dsh-run-stopped': 'run-stopped',
   'dsh-empty-output': 'empty-output',

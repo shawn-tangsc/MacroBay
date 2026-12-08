@@ -278,13 +278,16 @@ export function createDshInvocationPort(deps: Readonly<{
       let lastProgress = readProgressOf === undefined
         ? undefined
         : await bounded(readProgressOf(posted.runId), input.pollMs ?? 2_000).catch(() => undefined)
-      const settle = (current: DshRunSnapshot | undefined, timedOut: boolean): DshInvocationResult => ({
+      // 基线那次读数已经有内容 = 这一轮确实开始过（否则会把「跑过但首轮无新文本」误判成从未开始）。
+      let sawProgress = lastProgress !== undefined && (lastProgress.events > 0 || (lastProgress.usage ?? 0) > 0)
+      // 见过的最大进展：用来区分「从未开始」与「跑一半卡住」（两个码，重试策略不同）。
+      const settle = (current: DshRunSnapshot | undefined, timedOut: boolean, neverStarted = false): DshInvocationResult => ({
         runId: posted.runId,
         replayed: posted.replayed,
         mode: posted.status === 200 ? 'terminal' as const : 'queued' as const,
         fieldNames: current === undefined ? [] : Object.keys(current).sort(),
         ...(current?.toolCalls === undefined ? {} : { toolCalls: current.toolCalls }),
-        outcome: dshOutcomeOf(current, { timedOut })
+        outcome: dshOutcomeOf(current, { timedOut, ...(neverStarted ? { neverStarted: true } : {}) })
       })
       // 200 = 已经终态：不用等，直接映射。
       if (posted.status === 200 && TERMINAL.has(snapshot.status)) return settle(snapshot, false)
@@ -293,7 +296,14 @@ export function createDshInvocationPort(deps: Readonly<{
         snapshot = (await bounded(deps.transport.readRun(posted.runId), input.pollMs ?? 2_000)) ?? snapshot
         const progress = await deps.transport.readProgress?.(posted.runId).catch(() => undefined)
         if (progress !== undefined && lastProgress !== undefined
-          && (progress.events !== lastProgress.events || progress.usage !== lastProgress.usage)) lastActivity = now()
+          && (progress.events !== lastProgress.events || progress.usage !== lastProgress.usage)) {
+          lastActivity = now()
+          sawProgress = true
+        }
+        // 首轮就有任何事件也算「开始过」（progress 从无到有）。
+        if (progress !== undefined && lastProgress === undefined && (progress.events > 0 || (progress.usage ?? 0) > 0)) {
+          sawProgress = true
+        }
         lastProgress = progress ?? lastProgress
         // 终态（含 waiting-human）立刻返回：等人审批不占超时预算。
         if (snapshot.status === 'completed' || snapshot.status === 'stopped' || snapshot.status === 'failed'
@@ -304,10 +314,10 @@ export function createDshInvocationPort(deps: Readonly<{
         if (now() - lastActivity >= idleProbeMs) {
           const fresh = await bounded(deps.transport.readRun(posted.runId), input.pollMs ?? 2_000)
           if (fresh !== undefined && (fresh.status === 'completed' || fresh.status === 'stopped' || fresh.status === 'failed')) return settle(fresh, false)
-          return settle(fresh ?? snapshot, true)
+          return settle(fresh ?? snapshot, true, !sawProgress)
         }
       }
-      return settle(snapshot, true)
+      return settle(snapshot, true, !sawProgress)
     })
   })
 }

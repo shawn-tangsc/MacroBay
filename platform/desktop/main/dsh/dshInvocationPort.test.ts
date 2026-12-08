@@ -41,8 +41,13 @@ describe('DSH 调用端口', () => {
   it('times out on the business deadline and never returns a half answer', async () => {
     // 一直 running：到点判 timeout，且结果里没有 text 字段（半截正文不可能被当结果）。
     let clock = 0
+    let tick = 0
     const port = createDshInvocationPort({
-      transport: transport({ readRun: async () => run({ status: 'running', output: { text: '半截' } }) }),
+      // 有进度（真的跑了）→ 到点才判 timeout；「从未开始」是另一个码，见 2026-12-08 的那组用例。
+      transport: transport({
+        readRun: async () => run({ status: 'running', output: { text: '半截' } }),
+        readProgress: async () => ({ events: 1, usage: tick++ })
+      }),
       now: () => clock,
       sleep: async (ms) => { clock += ms }
     })
@@ -62,7 +67,9 @@ describe('DSH 调用端口', () => {
       transport: transport({
         postMessage: async () => ({ status: 202, runId: 'run-1', replayed: false, snapshot: run() }),
         // 永不 resolve：宿主那边挂起的样子。
-        readRun: () => new Promise<never>(() => undefined)
+        readRun: () => new Promise<never>(() => undefined),
+        // 已经有过进度：这一档是「跑起来后卡住」，判 timeout（不是 not-started）。
+        readProgress: async () => ({ events: 1, usage: 1 })
       }),
       now: () => clock,
       sleep: async (ms) => { clock += ms }
@@ -216,5 +223,40 @@ describe('DSH 调用端口', () => {
     const port = createDshInvocationPort({ transport: transport() })
     await expect(port.startFreshPart({ botId: 'session-monkey' }))
       .resolves.toEqual({ state: 'not-started', code: 'dsh-new-part-unsupported' })
+  })
+})
+
+describe('进度信号接上后，120s 不再是任何一轮的绝对上限（2026-12-08）', () => {
+  it('transport 有 readProgress 且持续增长 → 40 秒正常轮次不被 idle 闸切掉', async () => {
+    let clock = 0
+    let reads = 0
+    const transport = {
+      postMessage: async () => ({ status: 202, runId: 'r1', replayed: false }),
+      readRun: async () => ({ runId: 'r1', status: reads >= 20 ? ('completed' as const) : ('running' as const), output: { text: 'ok' } }),
+      readProgress: async () => ({ events: 1, usage: reads })
+    }
+    const port = createDshInvocationPort({
+      transport: transport as never,
+      now: () => clock,
+      sleep: async (ms: number) => { clock += ms; reads += 1 }
+    })
+    const result = await port.invoke({ botId: 'session-x', idempotencyKey: 'k', text: 'hi', timeoutMs: 300_000, pollMs: 1_000 })
+    expect(result.outcome.state).toBe('completed')
+    expect(clock).toBeGreaterThan(10_000)
+  })
+
+  it('transport 没有 readProgress（现状缺口）→ 零进展时落 dsh-run-not-started，而不是 timeout', async () => {
+    let clock = 0
+    const transport = {
+      postMessage: async () => ({ status: 202, runId: 'r1', replayed: false }),
+      readRun: async () => ({ runId: 'r1', status: 'running' as const })
+    }
+    const port = createDshInvocationPort({
+      transport: transport as never,
+      now: () => clock,
+      sleep: async (ms: number) => { clock += ms }
+    })
+    const result = await port.invoke({ botId: 'session-x', idempotencyKey: 'k', text: 'hi', timeoutMs: 300_000, pollMs: 5_000 })
+    expect(result.outcome).toMatchObject({ state: 'failed', code: 'dsh-run-not-started' })
   })
 })
