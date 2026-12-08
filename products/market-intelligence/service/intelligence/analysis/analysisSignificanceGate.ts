@@ -1,5 +1,8 @@
 import { normalizeMacroRouteMonths, type MacroRoute } from '../public-query/macroRouteQuery'
-import { analysisBudgetPolicy, decideBudget, type DailyQuota } from './analysisBudgetPolicy'
+import { analysisBudgetPolicy, budgetObservation, decideBudget, isBudgetObservationActive, type DailyQuota } from './analysisBudgetPolicy'
+
+/** 观察模式那条日志一个进程只打一次：它回答「现在是不是观察模式、开到哪天」。 */
+let observationAnnounced = false
 import { countAnalysisRuns, lastAutoRunAt, type AnalysisRunCounts } from './analysisRunCounter'
 import { analysisSignificancePolicy, evaluateSignificance, type SignificanceDecision } from './analysisSignificancePolicy'
 import { moduleGateFor } from './analysisModuleGates'
@@ -256,11 +259,26 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
           return { decision: 'skipped', reasonCode: moduleVerdict.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: null }
         }
         const now = dependencies.now()
+        // 进程内第一条分析运行把观察窗写进日志一次：看得出「现在处于观察模式、到哪天」。
+        if (!observationAnnounced && isBudgetObservationActive(now)) {
+          observationAnnounced = true
+          console.log(JSON.stringify({ marker: 'MI_BUDGET_OBSERVATION', active: true, until: budgetObservation.endsAtUtc, breaker: budgetObservation.dailyBreaker }))
+        }
         const budget = decideBudget({
           triggerKey: input.triggerKey, now,
           lastAutoRunAt: dependencies.lastAutoRunAt(input.eventGroupId, now),
           ...dependencies.countRuns(now, input.attemptLedgerId)
         })
+        // 观察模式（用户 2026-12-08）：放行但要留对照——「本来会被哪条额度挡住、当天已用多少」。
+        if (budget.observation !== undefined) {
+          console.log(JSON.stringify({
+            marker: 'MI_BUDGET_OBSERVATION_WOULD_BLOCK', triggerKey: input.triggerKey,
+            wouldBlockedReason: budget.observation.wouldBlockedReason,
+            ...(budget.observation.used === undefined ? {} : { used: budget.observation.used }),
+            ...(budget.observation.limit === undefined ? {} : { limit: budget.observation.limit }),
+            until: budget.observation.until
+          }))
+        }
         if (budget.decision === 'skipped' && budget.reasonCode !== null) {
           // The freeze boundary refuses an item-line payload without its attempt row, so the id is
           // always present here; without one there is no counted attempt to correct either.

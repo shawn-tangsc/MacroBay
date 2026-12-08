@@ -123,6 +123,33 @@ export const analysisBudgetPolicy = Object.freeze({
 })
 
 /**
+ * 观察模式（用户 2026-12-08 22:5x：「额度暂时全放开，我要看两天，看到底能到多少」）。
+ *
+ * 一处常量、带结束时刻：开启时跳过**所有数字上限**（事件线 48/日、日历线 9/日、模块日额、
+ * 全局 60/日与 15/小时、盘口保留额度），到点自动恢复——不靠人记得改回来。
+ * 不跳过的是「不是额度」的那几档：去重（同键同 hash）、单飞、失败退避、合并窗，否则两天数据没有意义。
+ * 另加一条熔断：单日超过 `dailyBreaker` 次仍停，防死循环——它不是额度，观察模式也照停。
+ */
+export const budgetObservation = Object.freeze({
+  enabled: true,
+  /** = 2026-12-08T22:55:00+08:00（用户说「看两天」那一刻）。窗外的历史时间仍按老规矩判。 */
+  startsAtUtc: '2026-12-08T14:55:00.000Z',
+  /** = 2026-12-10T23:59:59+08:00。留 ISO-UTC 形式，比较只用 Date.parse。 */
+  endsAtUtc: '2026-12-10T15:59:59.000Z',
+  dailyBreaker: 300,
+  reasonCode: 'budget-observation-breaker'
+})
+
+/** 这一刻是否处于观察窗内：开关关着、或已过截止时刻都为 false（到点自动恢复）。 */
+export function isBudgetObservationActive(nowIso: string): boolean {
+  if (!budgetObservation.enabled) return false
+  const at = Date.parse(nowIso)
+  const starts = Date.parse(budgetObservation.startsAtUtc)
+  const ends = Date.parse(budgetObservation.endsAtUtc)
+  return Number.isFinite(at) && Number.isFinite(starts) && Number.isFinite(ends) && at >= starts && at <= ends
+}
+
+/**
  * The numbers behind a refusal, in the same shape the reader sees them.
  *
  * The policy owns the quota numbers, so it also reports the pair that was actually hit: `used`
@@ -135,6 +162,16 @@ export type DailyQuota = Readonly<{ used: number; limit: number }>
 export type BudgetDecision = Readonly<{
   decision: 'queued' | 'skipped'
   reasonCode: string | null
+  /**
+   * 观察模式开着时的对照：这条运行为什么**本来**会被挡、挡在哪条额度、当天已用多少、开到哪天。
+   * 只做记录，不改变决定——两天后出「真实量 vs 被挡量」的对照表靠它。
+   */
+  observation?: Readonly<{
+    wouldBlockedReason: string
+    used?: number
+    limit?: number
+    until: string
+  }>
   /**
    * The day's pair behind a **daily** refusal — the only refusal that means 「今天的次数用完了」.
    * Absent on a queue and on hourly / interval / reserve refusals: those are not the day's quota,
@@ -182,14 +219,31 @@ export function decideBudget(input: AnalysisBudgetInput): BudgetDecision {
     moduleCounts === null || moduleCounts.some(count => !Number.isSafeInteger(count) || count < 0)) {
     return skip(analysisBudgetPolicy.reasonCodes.invalidInput)
   }
+  const observing = isBudgetObservationActive(input.now)
+  // 观察模式的**对照**：把本来会拒绝的那一条记下来，但决定仍是放行。
+  let wouldBlocked: BudgetDecision | undefined
+  const deny = (reasonCode: string, dailyQuota?: DailyQuota): BudgetDecision | undefined => {
+    if (!observing) return skip(reasonCode, dailyQuota)
+    if (wouldBlocked === undefined) wouldBlocked = { decision: 'skipped', reasonCode, ...(dailyQuota === undefined ? {} : { dailyQuota }) }
+    return undefined
+  }
+  /** 观察窗结束后的回执：放行 + 对照（本来会被哪条挡住）。 */
+  const observed = (): BudgetDecision => wouldBlocked === undefined ? queued : {
+    decision: 'queued', reasonCode: null,
+    observation: {
+      wouldBlockedReason: wouldBlocked.reasonCode ?? analysisBudgetPolicy.reasonCodes.invalidInput,
+      ...(wouldBlocked.dailyQuota === undefined ? {} : { used: wouldBlocked.dailyQuota.used, limit: wouldBlocked.dailyQuota.limit }),
+      until: budgetObservation.endsAtUtc
+    }
+  }
+  // 熔断不是额度：观察模式也照停，防的是死循环把两天数据跑成噪声。
+  if (observing && input.dayRuns >= budgetObservation.dailyBreaker) return skip(budgetObservation.reasonCode)
   // A human asked for this run: no significance, interval or budget limit applies.
   if (isGateExempt(input.triggerKey)) return queued
-  // Session slots are decided *before* every other line. That total is spent by data-driven runs,
-  // and a busy day would otherwise spend the three calls the slots exist to reserve. Their own
-  // reserve is the only limit they obey.
+  // Session slots are decided *before* every other line. Their own reserve is the only limit they obey.
   if (isScheduledSlotTriggerKey(input.triggerKey)) {
     return input.scheduledRunsToday >= analysisBudgetPolicy.reservedScheduledRunsPerDay
-      ? skip(analysisBudgetPolicy.reasonCodes.scheduleReserve)
+      ? (deny(analysisBudgetPolicy.reasonCodes.scheduleReserve) ?? observed())
       : queued
   }
   // Each data-driven line reads its own day and hour. A new key is the calendar line until it is
@@ -198,24 +252,25 @@ export function decideBudget(input: AnalysisBudgetInput): BudgetDecision {
   const quota = line === 'event' ? analysisBudgetPolicy.lineQuotas.event : analysisBudgetPolicy.lineQuotas.calendar
   const runsToday = line === 'event' ? input.eventRunsToday : input.calendarRunsToday
   const runsThisHour = line === 'event' ? input.eventRunsThisHour : input.calendarRunsThisHour
-  if (runsToday >= quota.daily) return skip(analysisBudgetPolicy.reasonCodes.daily, quotaOf(runsToday, quota.daily))
-  if (runsThisHour >= quota.hourly) return skip(analysisBudgetPolicy.reasonCodes.hourly)
+  const dayDenial = runsToday >= quota.daily ? deny(analysisBudgetPolicy.reasonCodes.daily, quotaOf(runsToday, quota.daily)) : undefined
+  if (dayDenial !== undefined) return dayDenial
+  const hourDenial = runsThisHour >= quota.hourly ? deny(analysisBudgetPolicy.reasonCodes.hourly) : undefined
+  if (hourDenial !== undefined) return hourDenial
+  // 合并窗不是额度：同一件事在窗口内重复跑没有信息量，观察模式也不放开（两天数据才有意义）。
   if (quota.coalesce && input.lastAutoRunAt !== null && Date.parse(input.now) - Date.parse(input.lastAutoRunAt) < analysisBudgetPolicy.minimumIntervalMs) {
     return skip(analysisBudgetPolicy.reasonCodes.interval)
   }
-  // 模块日上限：顺序在**线日、线时、合并窗之后**——两个上限同时成立时说「线用完」是真话，
-  // 说「这个模块用完」会让读者以为别的模块还能跑。没有登记配额的模块在这里原样通过。
-  // 拒绝**不带** `dailyQuota`：那个数会喂给按线写正文的额度通知，拿模块的 12 去发就是一句话两义。
+  // 模块日上限：顺序在**线日、线时、合并窗之后**——两个上限同时成立时说「线用完」是真话。
   const moduleId = signalModuleOf(input.triggerKey)
   const moduleQuota = moduleId === undefined ? undefined : analysisBudgetPolicy.moduleQuotas[moduleId]
-  if (moduleId !== undefined && moduleQuota !== undefined && (input.eventRunsTodayByModule[moduleId] ?? 0) >= moduleQuota.daily) {
-    return skip(analysisBudgetPolicy.reasonCodes.moduleDaily)
-  }
+  const moduleDenial = moduleId !== undefined && moduleQuota !== undefined && (input.eventRunsTodayByModule[moduleId] ?? 0) >= moduleQuota.daily
+    ? deny(analysisBudgetPolicy.reasonCodes.moduleDaily)
+    : undefined
+  if (moduleDenial !== undefined) return moduleDenial
   // Global gates last: a data-driven line inside its own quota is still refused once the whole day
-  // or hour is spent. `dayRuns`/`hourRuns` count every delivered run including the reserved slots,
-  // which is what the combined guard these replace used to count. The slots themselves are exempt:
-  // they are already capped at three a day, and 48 + 9 + 3 is exactly the 60 this gate enforces.
-  if (input.hourRuns >= analysisBudgetPolicy.maximumHourlyRuns) return skip(analysisBudgetPolicy.reasonCodes.hourly)
-  if (input.dayRuns >= analysisBudgetPolicy.maximumDailyRuns) return skip(analysisBudgetPolicy.reasonCodes.dailyGlobal, quotaOf(input.dayRuns, analysisBudgetPolicy.maximumDailyRuns))
-  return queued
+  // or hour is spent.
+  const globalHourDenial = input.hourRuns >= analysisBudgetPolicy.maximumHourlyRuns ? deny(analysisBudgetPolicy.reasonCodes.hourly) : undefined
+  if (globalHourDenial !== undefined) return globalHourDenial
+  if (input.dayRuns >= analysisBudgetPolicy.maximumDailyRuns) return deny(analysisBudgetPolicy.reasonCodes.dailyGlobal, quotaOf(input.dayRuns, analysisBudgetPolicy.maximumDailyRuns)) ?? observed()
+  return observing ? observed() : queued
 }

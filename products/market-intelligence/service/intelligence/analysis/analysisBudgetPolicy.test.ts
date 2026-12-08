@@ -246,3 +246,51 @@ it('keeps the release analysis runnable when the event line is spent by news', (
   expect(decideBudget({ triggerKey: 'signal.macro-calendar.release-initial', ...roomy, ...eventLineFull, calendarRunsToday: 9 }))
     .toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
 })
+
+/**
+ * 观察模式（用户 2026-12-08 22:5x：额度暂时全放开，看两天能到多少）。
+ * 四处必须能红：窗内放行、窗外照挡、到点自动恢复、去重与合并窗不被放开。
+ */
+it('opens every numeric quota inside the observation window, and records what it would have blocked', () => {
+  const inside = '2026-12-09T12:00:00.000Z'
+  expect(event({ now: inside, eventRunsToday: 48 })).toEqual({
+    decision: 'queued', reasonCode: null,
+    observation: { wouldBlockedReason: 'day-budget-exhausted', used: 48, limit: 48, until: '2026-12-10T15:59:59.000Z' }
+  })
+  expect(calendar({ now: inside, calendarRunsToday: 9 })).toMatchObject({
+    decision: 'queued', observation: { wouldBlockedReason: 'day-budget-exhausted' }
+  })
+  expect(slot({ now: inside, scheduledRunsToday: 3 })).toMatchObject({
+    decision: 'queued', observation: { wouldBlockedReason: 'schedule-reserve-exhausted' }
+  })
+  expect(event({ now: inside, dayRuns: 60 })).toMatchObject({
+    decision: 'queued', observation: { wouldBlockedReason: 'global-day-budget-exhausted' }
+  })
+  expect(event({ now: inside, eventRunsThisHour: 12 })).toMatchObject({
+    decision: 'queued', observation: { wouldBlockedReason: 'hour-budget-exhausted' }
+  })
+  expect(decideBudget({ triggerKey: 'signal.market-state.sharp-move', ...roomy, now: inside, eventRunsTodayByModule: { 'market-state': 12 } })).toMatchObject({
+    decision: 'queued', observation: { wouldBlockedReason: 'module-day-budget-exhausted' }
+  })
+})
+
+it('still blocks the same input once the window has passed — this is not a permanent opening', () => {
+  const after = '2026-12-11T00:01:00.000Z'
+  expect(event({ now: after, eventRunsToday: 48 })).toEqual({
+    decision: 'skipped', reasonCode: 'day-budget-exhausted', dailyQuota: { used: 48, limit: 48 }
+  })
+  // 窗口之前也一样按老规矩判（历史时间不能因为「以后会开」而放行）。
+  expect(event({ now: '2026-12-08T12:00:00.000Z', eventRunsToday: 48 })).toMatchObject({ decision: 'skipped' })
+})
+
+it('keeps the breaker and the coalescing window inside observation mode', () => {
+  const inside = '2026-12-09T12:00:00.000Z'
+  // 熔断不是额度：一天 300 次仍停。
+  expect(event({ now: inside, dayRuns: 300, eventRunsToday: 0 })).toEqual({ decision: 'skipped', reasonCode: 'budget-observation-breaker' })
+  // 合并窗是去重不是额度：观察模式不放开它。
+  expect(calendar({ now: inside, lastAutoRunAt: '2026-12-09T11:45:00.000Z' })).toEqual({
+    decision: 'skipped', reasonCode: 'interval-active'
+  })
+  // 人去点的那一次仍然完全豁免。
+  expect(decideBudget({ triggerKey: 'manual.refresh', ...roomy, now: inside })).toEqual({ decision: 'queued', reasonCode: null })
+})
