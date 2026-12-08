@@ -92,6 +92,15 @@
   color: var(--muted);
 }
 
+/* 五段里「未接」那一行（双轴、多空比、成交密集带、清算层、强平判定都挂它）。
+   以前全仓零规则，走的是 UA 默认外边距；补上以后它和段说明同一档，上下不再多出一截。 */
+.mi-cockpit-drawer__gap {
+  margin: 0;
+  font-size: var(--font-section);
+  line-height: var(--line-section);
+  color: var(--muted);
+}
+
 /* 图体槽：这一阶段空着，但要有高度，否则看不出「这里会有一张图」。 */
 .mi-cockpit-drawer__slot {
   min-height: 120px;
