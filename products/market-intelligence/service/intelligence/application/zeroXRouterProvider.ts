@@ -39,6 +39,13 @@ export const zeroXRouterProvider: ProviderDefinition = provider({
          读发生在看板画图时。未配置 0xRouter 时整行不渲染（`futuresCrowdingRowState`），不在这里判。 */
       src({ purposes: ['dashboard'], sourceId: '0xrouter-futures-long-short-ratio', summaryKey: 'settings.intelligenceSources.sourceSummary.0xrouter-futures-long-short-ratio', displayName: 'Futures long/short ratio', collection: 'none', kind: 'feed', readiness: 'live', capabilities: { runNow: 'none', testConnection: false }, requiresProxy: true }),
       src({ purposes: ['dashboard'], sourceId: '0xrouter-futures-liquidation-map', summaryKey: 'settings.intelligenceSources.sourceSummary.0xrouter-futures-liquidation-map', displayName: 'Futures liquidation map (estimated)', collection: 'none', kind: 'feed', readiness: 'live', capabilities: { runNow: 'none', testConnection: false }, requiresProxy: true }),
+      /* 驾驶舱三组读数（2026-12-08）：读者侧**不新增开关**——PRD §2.3 定「复用既有提供方」，
+         所以这三条 `purposes: []` + `maintenanceOnly`？不：它们要给看板供数，必须进 dashboard 面板，
+         但它们不单独出现在设置页（设置页只列带 sourceSummary 的格），开关仍走既有「合约拥挤度」那格。
+         采集读发生在驾驶舱打开/4 小时轮，不排独立作业 → `collection: 'none'`。 */
+      src({ purposes: ['dashboard'], sourceId: '0xrouter-futures-liquidation-flow', summaryKey: 'settings.intelligenceSources.sourceSummary.0xrouter-futures-liquidation-flow', displayName: 'Futures liquidation flow', collection: 'none', kind: 'feed', readiness: 'live', capabilities: { runNow: 'none', testConnection: false }, requiresProxy: true }),
+      src({ purposes: ['dashboard'], sourceId: '0xrouter-futures-positioning-flows', summaryKey: 'settings.intelligenceSources.sourceSummary.0xrouter-futures-positioning-flows', displayName: 'Futures positioning flows', collection: 'none', kind: 'feed', readiness: 'live', capabilities: { runNow: 'none', testConnection: false }, requiresProxy: true }),
+      src({ purposes: ['dashboard'], sourceId: '0xrouter-hyperliquid-whales', summaryKey: 'settings.intelligenceSources.sourceSummary.0xrouter-hyperliquid-whales', displayName: 'Hyperliquid whale positions', collection: 'none', kind: 'feed', readiness: 'live', capabilities: { runNow: 'none', testConnection: false }, requiresProxy: true }),
     ]
   })
 

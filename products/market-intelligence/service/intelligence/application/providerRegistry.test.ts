@@ -208,7 +208,11 @@ describe('source projections', () => {
       '0xrouter-aggregate-provider',
       // 2026-12-07：合约拥挤度两条，只进图、不进六问快照；按需读，没有采集作业。
       '0xrouter-futures-long-short-ratio',
-      '0xrouter-futures-liquidation-map'
+      '0xrouter-futures-liquidation-map',
+      // 2026-12-08：驾驶舱三组读数（爆仓流 / 仓位与量能流 / 链上大户），同样按需读、无作业。
+      '0xrouter-futures-liquidation-flow',
+      '0xrouter-futures-positioning-flows',
+      '0xrouter-hyperliquid-whales'
     ])
     for (const source of router?.sources.slice(0, 3) ?? []) {
       expect(source.purposes).toEqual(['calendar'])

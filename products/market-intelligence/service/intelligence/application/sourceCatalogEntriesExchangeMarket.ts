@@ -372,6 +372,55 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     /* 档位与金额都不折美元：量是 base 币，价格是报价币。 */
     adapterConfig: { baseUrl: 'https://0xrouter.app' }
   }),
+  /* 驾驶舱读数三组（2026-12-08）：不排作业、按需读；读者侧不新增开关（复用合约拥挤度那格）。 */
+  source({
+    sourceId: '0xrouter-futures-liquidation-flow',
+    displayName: 'Futures liquidation flow',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: '0xrouter-liquidation-flow-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'aggregator',
+    readiness: 'live',
+    readinessNote: '按需读多空爆仓额（1 小时桶）、最新爆仓单（最多 100 条）与最大痛点；单所 Binance。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://0xrouter.app' }
+  }),
+  source({
+    sourceId: '0xrouter-futures-positioning-flows',
+    displayName: 'Futures positioning flows',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: '0xrouter-positioning-flows-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'aggregator',
+    readiness: 'live',
+    readinessNote: '按需读净头寸、CVD、主动买卖额与跨所费率差；单所口径，聚合值不可信。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://0xrouter.app' }
+  }),
+  source({
+    sourceId: '0xrouter-hyperliquid-whales',
+    displayName: 'Hyperliquid whale positions',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: '0xrouter-hyperliquid-whales-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'aggregator',
+    readiness: 'live',
+    readinessNote: '链上公开样本，仅 Hyperliquid 一家；含开仓价、杠杆、强平价与方向。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://0xrouter.app' }
+  }),
   source({
     sourceId: '0xrouter-futures-liquidation-map',
     displayName: 'Futures liquidation map (estimated)',
