@@ -2,6 +2,8 @@ import type { CockpitDrawerText } from './cockpitText'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
+import { useEffect, useRef, useState } from 'react'
+
 import { Switch } from 'antd'
 
 import { CockpitDualAxisChart } from './CockpitDualAxisChart'
@@ -52,6 +54,42 @@ const ANCHORS = [
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
   const { text } = props
+  /**
+   * 锚点高亮（2026-12-09）：当前读到哪一段，导航上那颗就点亮。
+   *
+   * 两条来路，都落在同一个 `active` 上：
+   * - **点导航**：立刻点亮并聚焦到那一段（读屏跟着跳，不只有视觉位移）；
+   * - **滚动**：`IntersectionObserver` 认出哪一段在视口里，交给同一份状态。
+   *
+   * 没有 `IntersectionObserver` 的环境（老运行时、用例里）就只有点击这一条——不报错、不假亮。
+   */
+  const [active, setActive] = useState<string>(ANCHORS[0]!.id)
+  const navRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const sections = ANCHORS
+      .map((anchor) => navRef.current?.ownerDocument.getElementById(`cockpit-${anchor.id}`))
+      .filter((node): node is HTMLElement => node !== null)
+    if (sections.length === 0) return
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+      const id = visible?.target.getAttribute('data-cockpit-section')
+      if (id !== null && id !== undefined) setActive(id)
+    }, { rootMargin: '-20% 0px -60% 0px', threshold: [0, 0.25, 0.5, 1] })
+    for (const node of sections) observer.observe(node)
+    return () => { observer.disconnect() }
+  }, [])
+
+  const jumpTo = (id: string): void => {
+    setActive(id)
+    const target = navRef.current?.ownerDocument.getElementById(`cockpit-${id}`)
+    if (target === null || target === undefined) return
+    // 段本身可聚焦一次：读屏与键盘跟着跳过去，而不是只有画面滚了一下。
+    target.setAttribute('tabindex', '-1')
+    target.focus({ preventScroll: true })
+    target.scrollIntoView?.({ block: 'start' })
+  }
   // 收窄一次、给下面两处用：`props.footprint?.state.result` 在 JSX 里 TS 追不到判别式。
   const footprintReading = props.footprint?.state.state === 'available' ? props.footprint.state.result : undefined
   const footprintAvailable = footprintReading !== undefined && props.positioningText !== undefined
@@ -74,10 +112,13 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
     : positioningLiquidationNoteText(liquidationNote, props.positioningText)
   return (
     <div className="mi-cockpit-drawer">
-      {/* 锚点导航：跳转用真实链接，键盘与读屏都能用；滚动高亮在第 4 阶段接上。 */}
-      <nav className="mi-cockpit-drawer__nav" aria-label={text.navLabel}>
+      {/* 锚点导航：跳转用真实链接（键盘与读屏都能用），当前那一段用 `aria-current` 标出来。 */}
+      <nav className="mi-cockpit-drawer__nav" aria-label={text.navLabel} ref={navRef}>
         {ANCHORS.map((anchor) => (
-          <a key={anchor.id} href={`#cockpit-${anchor.id}`}>{text[anchor.key]}</a>
+          <a key={anchor.id} href={`#cockpit-${anchor.id}`}
+            aria-current={active === anchor.id ? 'true' : undefined}
+            data-cockpit-anchor={anchor.id}
+            onClick={(event) => { event.preventDefault(); jumpTo(anchor.id) }}>{text[anchor.key]}</a>
         ))}
       </nav>
 

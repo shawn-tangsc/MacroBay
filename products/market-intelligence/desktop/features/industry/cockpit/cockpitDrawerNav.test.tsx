@@ -1,0 +1,85 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+
+import { productText } from '../../../shared/i18n/productText'
+import { CockpitDrawerSections } from './CockpitDrawerSections'
+
+/**
+ * 抽屉第 4 阶段：锚点高亮 + 底部「口径与来源」（2026-12-09）。
+ *
+ * 判据：
+ * - 五颗锚点，**同一时刻只有一颗**带 `aria-current="true"`（两颗同时亮＝读者不知道自己在哪）；
+ * - 点一颗 → 高亮移到它，那一段拿到焦点（读屏与键盘跟着跳，不只有视觉位移）；
+ * - 底部那块三句都在（标题 / 口径提醒 / 版本说明），它回答的是「这些数从哪来」。
+ */
+const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
+const POSITIONING_TEXT = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+
+const roots: ReturnType<typeof createRoot>[] = []
+
+afterEach(async () => {
+  for (const root of roots.splice(0)) await act(async () => { root.unmount() })
+  document.body.innerHTML = ''
+})
+
+async function mount(): Promise<HTMLElement> {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => {
+    root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
+      positioningText: POSITIONING_TEXT
+    }) }))
+  })
+  return host
+}
+
+const current = (host: HTMLElement): string[] =>
+  [...host.querySelectorAll<HTMLElement>('.mi-cockpit-drawer__nav a[aria-current="true"]')]
+    .map((node) => node.getAttribute('data-cockpit-anchor') ?? '')
+
+describe('抽屉第 4 阶段 · 锚点高亮与底部口径', () => {
+  it('五颗锚点，同一时刻只有一颗点亮；进场默认第一颗', async () => {
+    const host = await mount()
+    const links = host.querySelectorAll('.mi-cockpit-drawer__nav a')
+    expect(links).toHaveLength(5)
+    expect(current(host)).toEqual(['dials'])
+  })
+
+  it('点第二颗：高亮移到它、且只留一颗；那一段拿到焦点', async () => {
+    const host = await mount()
+    const link = host.querySelector<HTMLAnchorElement>('.mi-cockpit-drawer__nav a[data-cockpit-anchor="series"]')
+    expect(link).not.toBeNull()
+    await act(async () => { link!.click() })
+
+    expect(current(host)).toEqual(['series'])
+    const section = host.querySelector<HTMLElement>('#cockpit-series')
+    expect(section?.getAttribute('tabindex')).toBe('-1')
+    expect(document.activeElement).toBe(section)
+  })
+
+  it('每一颗都能点到，且都停在唯一一颗上：不会累积出两颗亮的', async () => {
+    const host = await mount()
+    for (const id of ['ratios', 'footprint', 'liquidation', 'dials']) {
+      const link = host.querySelector<HTMLAnchorElement>(`.mi-cockpit-drawer__nav a[data-cockpit-anchor="${id}"]`)
+      await act(async () => { link!.click() })
+      expect(current(host), id).toEqual([id])
+    }
+  })
+
+  it('底部「口径与来源」三句都在：标题、口径提醒、版本说明', async () => {
+    const host = await mount()
+    const block = host.querySelector<HTMLElement>('.mi-cockpit-drawer__source')
+    expect(block).not.toBeNull()
+    expect(block!.getAttribute('aria-label')).toBe(DRAWER.sourceTitle)
+    expect(block!.textContent).toContain(DRAWER.sourceTitle)
+    expect(block!.textContent).toContain(DRAWER.sourceBands)
+    expect(block!.textContent).toContain(DRAWER.sourceFrozen)
+  })
+})
