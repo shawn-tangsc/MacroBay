@@ -74,8 +74,16 @@ export const fearGreedDialGeometry = Object.freeze({
   minorTickInner: 52,
   minorTickOuter: 57,
   majorTickInner: 50,
-  innerTickInner: 44,
-  innerTickOuter: 47,
-  /** 0 / 50 / 100 三个数字的半径：落在刻度环以里、旋钮以外。 */
-  tickLabelRadius: 38
+  /* 内圈那圈断续光环退到 40–42（Chief 2026-12-08 裁定）：45 那一圈留给 0/50/100 三个数字，
+     两者在径向分开，数字才不会被光环压住。 */
+  innerTickInner: 40,
+  innerTickOuter: 42,
+  /**
+   * 0 / 50 / 100 三个数字的半径：45（更靠外沿）。
+   *
+   * **「不进指针扫过的扇形」物理上做不到**——指针从圆心扫到 68，会经过全部半径。
+   * 所以目标改成「更靠外沿、与环和内圈都不擦边」：45 落在刻度环（50–57）以里、
+   * 内圈光环（40–42）以外，两头都留了空隙。
+   */
+  tickLabelRadius: 45
 })

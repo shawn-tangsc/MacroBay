@@ -354,6 +354,8 @@
     transparent 0deg, color-mix(in srgb, var(--mi-defensive-premium-dial-teal) 30%, transparent) 16deg,
     transparent 36deg);
   mask: radial-gradient(circle 66px at 92.2px 114.2px, transparent 46px, #000 52px, #000 58px, transparent 66px);
+  /* `plus-lighter` 依赖同层叠上下文：真机若看到的不是「扫过时亮一下」而是「蒙了一层灰」，
+     就换成 `screen`——**不许加底色**（用户已经否过一次方块）。 */
   mix-blend-mode: plus-lighter;
   transform-origin: 92.2px 114.2px;
   animation: mi-defensive-premium-dial-sweep 18s linear infinite;

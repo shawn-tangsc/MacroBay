@@ -11,8 +11,8 @@ import { SentimentGauge } from './SentimentGauge'
 import { CHART_PALETTE_FIXTURE } from './defensivePremiumChartPalette.fixture'
 import { CHART_FONTS_FALLBACK } from './defensivePremiumChartOptions'
 import { CHART_HEIGHT } from './DefensivePremiumCharts'
-import { dialNeedleRotationDeg } from '../../../../contracts/cockpitDialScale'
-import { fearGreedDialScale } from './fearGreedDialScale'
+import { dialNeedleRotationDeg, dialValueAngleDeg } from '../../../../contracts/cockpitDialScale'
+import { fearGreedDialGeometry, fearGreedDialScale } from './fearGreedDialScale'
 
 /**
  * 仪表那一列：只回答「落在哪一档」。
@@ -163,6 +163,19 @@ describe('the gauge column', () => {
       // 0 / 50 / 100 三个数字在环里，且它们的位置就是那个角度算出来的点——不是另写一份。
       const labels = [...ring.querySelectorAll('[data-dial-tick-value]')]
       expect(labels.map(label => label.getAttribute('data-dial-tick-value'))).toEqual(['0', '50', '100'])
+      // 三个数字的坐标必须是 `tickLabelRadius` 那个半径算出来的点——改半径（比如挪回 38）
+      // 而忘了改这里就红；同时钉住「比内圈光环更靠外、比刻度环更靠里」这条几何关系。
+      const toRadians = (value: number): number => (dialValueAngleDeg(fearGreedDialScale, value) * Math.PI) / 180
+      for (const label of labels) {
+        const value = Number(label.getAttribute('data-dial-tick-value'))
+        const radians = toRadians(value)
+        expect(Number(label.getAttribute('x')))
+          .toBeCloseTo(fearGreedDialGeometry.centerX + fearGreedDialGeometry.tickLabelRadius * Math.cos(radians), 6)
+        expect(Number(label.getAttribute('y')))
+          .toBeCloseTo(fearGreedDialGeometry.centerY + fearGreedDialGeometry.tickLabelRadius * Math.sin(radians), 6)
+      }
+      expect(fearGreedDialGeometry.tickLabelRadius).toBeGreaterThan(fearGreedDialGeometry.innerTickOuter)
+      expect(fearGreedDialGeometry.tickLabelRadius).toBeLessThan(fearGreedDialGeometry.majorTickInner)
       // 读不到：环照画，针与分数都不在。
     })
   })
