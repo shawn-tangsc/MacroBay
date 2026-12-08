@@ -48,6 +48,14 @@ export type NotificationDiagnosticsEntry = {
     | 'push-hook-missing'
     /** 推送**没有派生入口**（`resolvePushChannel` 缺席）：装配漏了这根线（2026-11-08 事故的形态）。 */
     | 'push-resolver-missing'
+    /**
+     * 手机这一跳的**逐通道结果**（2026-12-08）：成功也要有一行。
+     *
+     * 由来：一次分析结论投递成功、库里 `delivery.push` 有回执，但日志里一个字都没有，
+     * 排障只能靠翻库——「发出去了」和「根本没发」在终端的观感是一样的。
+     * 每次推送**每个目标通道一行**；没发出去的（事件关、无目标、退避中）也各一行并带原因。
+     */
+    | 'push-delivery'
     /** 0 条通道：`channels.list()` 里就一条都没有——配置事实，不是瞬时失败。 */
     | 'push-target-none'
     /** 有通道、但没有一条是 `runtime-ready`：带状态直方图，说清「卡在哪种状态」。 */
@@ -92,6 +100,11 @@ export type NotificationDiagnosticsEntry = {
   language?: 'zh-CN' | 'en-US'
   /** 条数（这几种伤病都用它，不含通道名与凭据）。 */
   count?: number
+  /** `push-delivery` 用：哪条通道、这一跳的结局（`sent-accepted` / `failed` / `queued`）。 */
+  channelId?: string
+  state?: string
+  /** `push-delivery` 用：通道给的上游受理凭据（与记录里 `channels[].attemptId` 同一份）。 */
+  attemptId?: string
   /**
    * `mutation-queue-stuck` 用：**哪一条操作**。`queue-watchdog` 记卡住的那条（队头）；
    * `queued-operation-timeout` 记被拒的那个调用方。

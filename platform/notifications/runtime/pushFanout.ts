@@ -88,11 +88,20 @@ export async function attemptChannelPush(input: {
   // 事件级开关的兜底：规划层已经不排手机，但严重度升级与手动重投不经过规划。
   // 明确关掉的事件在这里直接不发，也不写 `delivery.push`——「读者选择不推」不是一次失败。
   if ((settings.channelEvents ?? {})[record.eventTypeId] === false) {
+    // 读者明确关掉了这个事件的手机推送：**没发生也要有原因**，否则排障只能靠猜。
+    input.diagnostics?.({ code: 'push-delivery', reason: 'event-channel-disabled', recordId: record.id, eventTypeId: record.eventTypeId, at })
     return { pushBackoff }
   }
   if (targets.length === 0 || !input.pushHook) {
     // 钩子缺席是**装配漏了出站端口**，与「没有可用通道」是两件事：分开记，下一次一眼定案。
     if (!input.pushHook) input.diagnostics?.({ code: 'push-hook-missing', count: 0, at })
+    input.diagnostics?.({
+      code: 'push-delivery',
+      reason: targets.length === 0 ? 'push-target-none' : 'push-hook-missing',
+      recordId: record.id,
+      eventTypeId: record.eventTypeId,
+      at
+    })
     delivery.push = { state: 'failed', reason: 'push-unavailable', at, ...(previousHighest === undefined ? {} : { highestSeverity: previousHighest }) }
     return { pushBackoff }
   }
@@ -156,6 +165,19 @@ export async function attemptChannelPush(input: {
   const outcomes: PushChannelOutcome[] = targets
     .map((target) => byOutcome.get(target.channelId))
     .filter((outcome): outcome is PushChannelOutcome => outcome !== undefined)
+  // 逐通道一行（成功也记）：库里 `delivery.push` 是事实，日志是能直接读的证据，两者缺一都查不动。
+  for (const outcome of outcomes) {
+    input.diagnostics?.({
+      code: 'push-delivery',
+      recordId: record.id,
+      eventTypeId: record.eventTypeId,
+      channelId: outcome.channelId,
+      state: outcome.state,
+      ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
+      ...(outcome.attemptId === undefined ? {} : { attemptId: outcome.attemptId }),
+      at
+    })
+  }
   const aggregate = aggregatePushDelivery(outcomes)
   const anySent = outcomes.some((outcome) => outcome.state === 'sent-accepted' || outcome.state === 'sent-unconfirmed')
   const nextHighest = highest(anySent)
