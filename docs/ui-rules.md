@@ -138,7 +138,7 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 | Part | Value | Constraint |
 |---|---|---|
 | **Inner padding** | **12** on all four sides | Express it once, in `padding`; **never use `margin` to create inner padding** (it pushes the header-to-body gap outside the card box and breaks alignment with the neighbouring card); the **card boundary** comes from the parent: zero row spacing, one 1px line, and 12 on each side of it from the two cards' own padding (content to content 25). A card sets no `margin` and draws no boundary line — see "Card boundary and in-card lines" below |
-| **Header** | one row, height **22** | Fixed order: mark **22** → status light (8px core + 1px ring) → card name → ⓘ **22** → trailing action. 22 is a row height, not a content height: the mark, the ⓘ and `IconButton sm` are all 22, so one row holds them |
+| **Header** | one row, height **22** | Fixed order: mark **22** → status light (12px solid ball, 14 box) → card name → ⓘ **22** → trailing action. 22 is a row height, not a content height: the mark, the ⓘ and `IconButton sm` are all 22, so one row holds them (a 12 ball with 5 above and below also fits) |
 | **Card name** | 13 / 1.4 / **650** `--font-card-title` / `--text-strong` | Token only; **6 on each side of the status light** (header `gap: 4` + 2 on each side of the light); ⓘ follows the name at **4** |
 | **Trailing action** | at most **one** per card, `margin-left: auto` | Text action 11 / 1.5 / 400 `--muted`; icon action only `IconButton sm 22` |
 | **Header → body** | **8** | Provided by the card's own `gap: 8` (`display: flex; flex-direction: column`); the header sets no `margin` |
@@ -148,6 +148,15 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 | **Columns** | name column left-aligned; numeric columns right-aligned | The same column must share **one right edge** across cards: fixed column template / `justify-content`, never spaces or padding; long names truncate inside the name column (`min-width: 0` + ellipsis) and **never push the numeric columns** |
 
 **The status light never goes inside the `h2` (user, 2026-12-09).** The visual order is "mark → light → name", but the **DOM order must be "mark → name (h2) → light"**: the light is written after the h2 and ordered into position 2 with `order`, so a screen reader reads "card name → state word" and never "normal · open interest". How to land it: the header container carries `data-card-head` (it must be flex), the mark carries `data-card-head-mark` (on the `CardZodiacMark` root, so all five cards get it at once), and the light is wrapped in `data-card-head-light`; the three order rules live in `cardZodiacMark.css`. The light **may not** go inside the h2, and adding an `aria-label` to the h2 to paper over it is equally forbidden.
+
+**Light form (settled 2026-12-09 after three rejections, `6f1aa644f`): a 12px solid saturated ball, one highlight at upper left, glow inside 14px.**
+
+- **Core 12px** (box 14), **solid**: the tone colour mixed 15% toward the theme's strongest ink — a little darker, never desaturated. **Not** a "white centre with a coloured edge", and **not** an outlined ring.
+- **Ball shading**: a small highlight at 32% / 28% from the upper left (base 40% mixed with white, fading out by 32%). The highlight **never reaches the centre** — the centre pixel keeps the full-saturation tone colour, and that is the pixel the contrast criterion measures.
+- **Glow stops inside 14px**: 3–4px of soft light at the edge plus one very faint 7px outer ring; **the visible radius may not exceed 14px**. **A large halo is forbidden**: the previous version spread an 8px dot into a 20–30px `box-shadow` haze and the user rejected it outright; the light must sit at the edge and clear out within a dozen pixels.
+- **Criteria**: centre against the card face ≥ **4.5:1** (dark and light each measured once); a clear brightness step at 2px and 4px from the core, gone by 6px; the light theme keeps the highlight and the ball shading too.
+- **8 → 12 is a one-off exception the user granted that day**; the 4/6/8/10/12/16 steps are unchanged, and 8px cores must not be quoted again.
+- **Red ripple**: only for `tone="bad"` (every source of that card unreachable) — the ring grows from the 12px core to about **28px**, starting opacity **.8**, looping forever; green / amber / grey **never** play it; under `prefers-reduced-motion: reduce` it does not play and only the static glow remains. The ripple may only be driven by a real signal, **never decoration or loading**.
 
 **The card's light reports whether its sources are reachable, not how fresh the reading is (user, 2026-12-09).**
 
