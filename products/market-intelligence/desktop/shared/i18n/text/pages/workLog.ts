@@ -25,6 +25,24 @@ export const workLogText = {
       rooster: { session: '场次', lateCatchUp: '迟到补跑', focusRef: '当日关注点' },
       dog: { oiWindow: '持仓窗口', fundingWindow: '资金费率窗口', gaps: '缺口' }
     },
+    hall: {
+      title: '十二生肖殿',
+      subtitle: '谁、什么时候、干了什么、成没成',
+      retry: '重试',
+      newRecords: '{count} 条新记录',
+      unreadable: '有新记录没拉到',
+      stalled: '疑似卡住，已 {minutes} 分钟无进展',
+      disabled: '未启用',
+      never: '未记录',
+      duty: '祖师爷值班：今日 {today} 条，最近 {last}，失败 {failed} 条',
+      records: '{count} 条记录',
+      reconciled: '补记',
+      close: '关闭',
+      loadEarlier: '加载更早的记录',
+      activityTitle: '正在干活',
+      activityEmpty: '现在没有角色在干活',
+      activityUnreadable: '状态未知（读不到）'
+    },
     status: {
       queued: '已排队',
       skipped: '已跳过',
@@ -60,6 +78,24 @@ export const workLogText = {
       monkey: { strengthTier: 'Strength tier', storyKey: 'Story key' },
       rooster: { session: 'Session', lateCatchUp: 'Late catch-up', focusRef: 'Focus' },
       dog: { oiWindow: 'Open-interest window', fundingWindow: 'Funding window', gaps: 'Gaps' }
+    },
+    hall: {
+      title: 'Zodiac hall',
+      subtitle: 'Who did what, when, and whether it worked',
+      retry: 'Retry',
+      newRecords: '{count} new records',
+      unreadable: 'New records could not be fetched',
+      stalled: 'Possibly stuck, no progress for {minutes} minutes',
+      disabled: 'Not enabled',
+      never: 'No records',
+      duty: 'Channel master on duty: {today} today, last {last}, {failed} failed',
+      records: '{count} records',
+      reconciled: 'backfilled',
+      close: 'Close',
+      loadEarlier: 'Load earlier records',
+      activityTitle: 'Working now',
+      activityEmpty: 'No role is working right now',
+      activityUnreadable: 'Status unknown (unreadable)'
     },
     status: {
       queued: 'Queued',

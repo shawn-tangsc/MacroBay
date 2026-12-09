@@ -1,0 +1,206 @@
+import type { ReactElement } from 'react'
+import { X } from 'lucide-react'
+
+import { IconButton } from '@platform/ui/components/icon-button'
+import { StateView } from '@platform/ui/components/state'
+import { StatusPill } from '@platform/ui/components/status-pill'
+import type { WorkLogActivitySnapshot } from '../../../../service/intelligence/store/workLogActivity'
+import type { WorkLogActorStatus } from '../../../../contracts/workLog'
+import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogStore'
+import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
+import { workLogActors } from '../../../../contracts/workLogActors'
+
+/**
+ * 十二生肖殿的**纯视图**（S4）：不拿 IPC、不建 hook，状态与动作都由调用方给。
+ *
+ * 三块按 hall §6–§7.2：状态条（12 只 + 祖师爷值班）、列表（一次工作一行，折叠后的那一行）、
+ * 活动条（现在谁在干活，按 `work_key`）。
+ *
+ * 可见文案全部走 `resolveText(key, params)`；这里没有一个读者能看见的字面量。
+ */
+export const HALL_TEXT_KEYS = Object.freeze({
+  title: 'hall.title',
+  subtitle: 'hall.subtitle',
+  retry: 'hall.retry',
+  newRecords: 'hall.newRecords',
+  unreadable: 'hall.unreadable',
+  stalled: 'hall.stalled',
+  disabled: 'hall.disabled',
+  never: 'hall.never',
+  duty: 'hall.duty',
+  records: 'hall.records',
+  reconciled: 'hall.reconciled',
+  close: 'hall.close',
+  loadEarlier: 'hall.loadEarlier',
+  activityTitle: 'hall.activityTitle',
+  activityEmpty: 'hall.activityEmpty',
+  activityUnreadable: 'hall.activityUnreadable'
+})
+
+export type ZodiacHallProps = Readonly<{
+  feed: WorkLogFeedState
+  actors: readonly WorkLogActorStatus[]
+  activity: WorkLogActivitySnapshot | null
+  /** 祖师爷只读值班条（读 channel_dispatch_runs）：今日条数 / 最近时刻 / 失败条数。 */
+  duty: Readonly<{ today: number; lastAt: string | null; failed: number }> | null
+  detail: WorkLogDetail | null
+  timeOf: (iso: string) => string
+  resolveText: (key: string, params?: Record<string, string | number>) => string
+  onRetry: () => void
+  onLoadNewer: () => void
+  onLoadEarlier: () => void
+  onOpen: (workKey: string) => void
+  onClose: () => void
+}>
+
+const STALL_MINUTES = 60_000
+
+function statusKey(status: WorkLogListItem['status']): string {
+  return `pages.intelligence.portal.dashboard.workLog.status.${status}`
+}
+
+function toneOf(status: WorkLogListItem['status']): 'ok' | 'info' | 'muted' | 'warn' | 'bad' {
+  if (status === 'succeeded') return 'ok'
+  if (status === 'running' || status === 'queued') return 'info'
+  if (status === 'failed' || status === 'refused') return 'bad'
+  if (status === 'abandoned') return 'warn'
+  return 'muted'
+}
+
+/** 抽屉里只给读者看「可见且两语都解析得出」的格子（契约里 `visible` + `labelKeys`）。 */
+function visibleFieldPairs(detail: WorkLogDetail, resolveText: ZodiacHallProps['resolveText']): readonly Readonly<{ label: string; value: string }>[] {
+  const latest = detail.items.at(-1)
+  if (latest === undefined) return []
+  const declaration = workLogActors.find((actor) => actor.actorKey === latest.actorKey)
+  if (declaration === undefined) return []
+  const payload = latest.detailRef
+  const pairs: Array<Readonly<{ label: string; value: string }>> = []
+  for (const field of declaration.payload.fields) {
+    if (field.visible !== true || field.labelKeys === undefined) continue
+    const raw = (payload as Record<string, unknown>)[field.name]
+    if (raw === undefined || raw === null || raw === '') continue
+    const labelKey = field.labelKeys[0]
+    if (labelKey === undefined) continue
+    pairs.push({ label: resolveText(labelKey), value: String(raw) })
+  }
+  return pairs
+}
+
+export function ZodiacHall(props: ZodiacHallProps): ReactElement {
+  const { feed, actors, activity, duty, detail, resolveText } = props
+  const t = resolveText
+  const set = (key: string, params?: Record<string, string | number>): string => t(key, params)
+  const running = new Set((activity?.items ?? []).map((item) => item.workKey))
+
+  return (
+    <section className="zodiac-hall" aria-label={set(HALL_TEXT_KEYS.title)}>
+      <header className="zodiac-hall__header">
+        <h1 className="zodiac-hall__title">{set(HALL_TEXT_KEYS.title)}</h1>
+        <p className="zodiac-hall__subtitle">{set(HALL_TEXT_KEYS.subtitle)}</p>
+      </header>
+
+      <div className="zodiac-hall__status" role="list">
+        {actors.map((actor) => {
+          const declaration = workLogActors.find((entry) => entry.actorKey === actor.actorKey)
+          const enabled = declaration?.enabled !== false
+          const working = actor.running > 0 || [...running].some((key) => key.startsWith(`run:${actor.actorKey}:`))
+          return (
+            <span key={actor.actorKey} className="zodiac-hall__actor" role="listitem" data-actor={actor.actorKey}>
+              {enabled
+                ? <StatusPill tone={working ? 'info' : actor.lastOccurredAt === null ? 'muted' : 'ok'} labelKey={working ? statusKey('running') : actor.lastOccurredAt === null ? HALL_TEXT_KEYS.never : statusKey('succeeded')} resolveText={set} />
+                : <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />}
+              <span className="zodiac-hall__actor-time">{actor.lastOccurredAt === null ? '' : props.timeOf(actor.lastOccurredAt)}</span>
+            </span>
+          )
+        })}
+      </div>
+
+      {duty === null ? null : (
+        <p className="zodiac-hall__duty">
+          {set(HALL_TEXT_KEYS.duty, {
+            today: duty.today,
+            last: duty.lastAt === null ? set(HALL_TEXT_KEYS.never) : props.timeOf(duty.lastAt),
+            failed: duty.failed
+          })}
+        </p>
+      )}
+
+      <div className="zodiac-hall__activity" role="list" aria-label={set(HALL_TEXT_KEYS.activityTitle)}>
+        {activity === null ? <p className="zodiac-hall__activity-empty">{set(HALL_TEXT_KEYS.activityUnreadable)}</p> : null}
+        {activity !== null && activity.items.length === 0 ? <p className="zodiac-hall__activity-empty">{set(HALL_TEXT_KEYS.activityEmpty)}</p> : null}
+        {(activity?.items ?? []).map((item) => (
+          <span key={item.workKey} className="zodiac-hall__activity-item" role="listitem" data-stalled={item.stalled ? 'true' : 'false'}>
+            {item.actorKey}
+            {' · '}
+            {item.workKey}
+            {' · '}
+            {item.stalled ? set(HALL_TEXT_KEYS.stalled, { minutes: Math.floor(STALL_MINUTES / 60_000) }) : item.step}
+          </span>
+        ))}
+      </div>
+
+      {feed.pendingNewRecords > 0 || feed.unreadable ? (
+        <div className="zodiac-hall__banner" role="status">
+          {feed.unreadable
+            ? <span>{set(HALL_TEXT_KEYS.unreadable)}</span>
+            : <button type="button" className="zodiac-hall__jump" onClick={props.onLoadNewer}>{set(HALL_TEXT_KEYS.newRecords, { count: feed.pendingNewRecords })}</button>}
+          {feed.unreadable ? <button type="button" className="zodiac-hall__retry" onClick={props.onRetry}>{set(HALL_TEXT_KEYS.retry)}</button> : null}
+        </div>
+      ) : null}
+
+      {feed.items.length === 0 ? (
+        feed.status === 'error'
+          ? <StateView state="error" reasonCode="unreadable" />
+          : feed.status === 'ready'
+            ? <StateView state="empty" reasonCode="not-yet" />
+            : <StateView state="loading" />
+      ) : (
+        <ol className="zodiac-hall__list">
+          {feed.items.map((item) => (
+            <li key={item.workKey}>
+              <button type="button" className="zodiac-hall__row" onClick={() => props.onOpen(item.workKey)}>
+                <span className="zodiac-hall__row-time">{props.timeOf(item.occurredAt)}</span>
+                <span className="zodiac-hall__row-title">{set(item.titleKey)}</span>
+                <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
+                {typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {feed.status === 'error' ? (
+        <button type="button" className="zodiac-hall__retry" onClick={props.onRetry}>{set(HALL_TEXT_KEYS.retry)}</button>
+      ) : null}
+      {feed.items.length > 0 ? (
+        <button type="button" className="zodiac-hall__earlier" onClick={props.onLoadEarlier}>{set(HALL_TEXT_KEYS.loadEarlier)}</button>
+      ) : null}
+
+      {detail === null ? null : (
+        <aside className="zodiac-hall__drawer" aria-label={set(HALL_TEXT_KEYS.title)}>
+          <div className="zodiac-hall__drawer-head">
+            <span>{detail.workKey}</span>
+            <IconButton ariaLabelKey={HALL_TEXT_KEYS.close} resolveText={set} icon={X} size="sm" onSelect={props.onClose} />
+          </div>
+          {detail.bodyState !== 'ok' ? <p className="zodiac-hall__drawer-body-state">{detail.bodyState}</p> : null}
+          <ol className="zodiac-hall__versions">
+            {[...detail.items].reverse().map((item) => (
+              <li key={item.seq}>
+                <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
+                <span>{props.timeOf(item.occurredAt)}</span>
+              </li>
+            ))}
+          </ol>
+          <dl className="zodiac-hall__fields">
+            {visibleFieldPairs(detail, set).map((pair) => (
+              <div key={pair.label}>
+                <dt>{pair.label}</dt>
+                <dd>{pair.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </aside>
+      )}
+    </section>
+  )
+}
