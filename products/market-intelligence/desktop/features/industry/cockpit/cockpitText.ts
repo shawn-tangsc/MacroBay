@@ -60,6 +60,8 @@ export type CockpitDrawerText = Readonly<{
   dialFlow: string
   dialRisk: string
   dialRemaining: string
+  /** 中表量程那句话：`量程 ±3%`（值由 view 给，不写死）。 */
+  dialRange: string
   anchorSeries: string
   anchorRatios: string
   anchorFootprint: string

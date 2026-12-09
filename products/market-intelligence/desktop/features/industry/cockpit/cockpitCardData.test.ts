@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { cockpitCardInputs, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
+import { cockpitCardInputs, cockpitRiskRange, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
 import { staticCockpitRender } from './cockpitStaticRender'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 import type { CockpitCardText } from './cockpitText'
@@ -127,6 +127,33 @@ describe('卡面读数', () => {
       ]
     })
     expect(view.funding.ratePercent8h).toBeCloseTo(-0.0021, 6)
+  })
+})
+
+describe('中表量程按数据自适应（2026-12-10）', () => {
+  it('最大距离 2.49% → 量程 3%；0.8% → 回落到下限 2%', () => {
+    expect(cockpitRiskRange(2.49, 1.94)).toBe(3)
+    expect(cockpitRiskRange(0.5, 0.8)).toBe(2)
+    expect(cockpitRiskRange(4.2, 1.1)).toBe(5)
+    expect(cockpitRiskRange(undefined, undefined)).toBe(2)
+    // 异常大的距离封顶 20%，不无限放大。
+    expect(cockpitRiskRange(60, 1)).toBe(20)
+  })
+
+  it('给定 −2.11% / +2.00% 的档位：量程 ≥ 2.5，两针都不在端点', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      quote: { price: 45_000 },
+      liquidation: {
+        state: 'available', asOf: '2026-12-10T00:00:00.000Z', asset: 'btc',
+        lastPrice: 45_000, rangeLow: 41_000, rangeHigh: 52_000, notionalUnit: 'usd', estimated: true,
+        levels: [{ price: 43_900, notionalUsd: 9e8 }, { price: 46_050, notionalUsd: 4e8 }]
+      }
+    })
+    expect(view.center.rangePct).toBeGreaterThanOrEqual(2.5)
+    expect(Math.abs(view.center.downPct!)).toBeGreaterThan(2)
+    expect(Math.abs(view.center.downAngle!)).toBeLessThan(135)
+    expect(Math.abs(view.center.upAngle!)).toBeLessThan(135)
   })
 })
 

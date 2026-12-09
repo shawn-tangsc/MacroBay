@@ -112,6 +112,10 @@ export function CockpitDrawerDials({ view, text }: Readonly<{
     <div className="mi-cockpit-drawer__dials">
       <Dial slot="flow" label={text.dialFlow} caption={left} needles={FLOW_NEEDLE(view.left.angleDeg)} />
       <Dial slot="risk" label={text.dialRisk} caption={risk}
+        /* 量程（2026-12-10）：按当天两侧距离自适应，写在表下。表盘刻度环是美术层（没有可改的数字），
+           读者要知道「顶到端点是不是真到端」，就得看见这一次用的是哪个量程。 */
+        rangePct={view.center.rangePct}
+        rangeLabel={text.dialRange.replace('{value}', String(view.center.rangePct))}
         needles={RISK_NEEDLES(view.center.downAngle, view.center.upAngle)} />
       <Dial slot="remain" label={text.dialRemaining} caption={right} needles={REMAIN_NEEDLE(view.right.angleDeg)} />
     </div>
@@ -124,10 +128,14 @@ export function CockpitDrawerDials({ view, text }: Readonly<{
  * 没有读数（`angleDeg` 为 null）时**只藏针，不藏表体**：读者仍要看到「这一只是什么表、量程在哪」，
  * 读数那一行写「未接」；空框会被读成「这张表还没做」，而一个停在 0 的针会被读成一个读数。
  */
-function Dial({ slot, label, caption, needles }: Readonly<{
+function Dial({ slot, label, caption, needles, rangePct, rangeLabel }: Readonly<{
   slot: 'flow' | 'risk' | 'remain'
   label: string
   caption: string
+  /** 这只表这一次用的量程（目前只有中表有：两侧对称，按数据自适应）。 */
+  rangePct?: number
+  /** 量程那句话（键已解析）；与 `rangePct` 一起出现。 */
+  rangeLabel?: string
   needles: readonly Needle[]
 }>): React.JSX.Element {
   const host = useRef<HTMLDivElement | null>(null)
@@ -159,6 +167,9 @@ function Dial({ slot, label, caption, needles }: Readonly<{
       <figcaption className="mi-cockpit-drawer__dial-caption">
         <span className="mi-cockpit-drawer__dial-label">{label}</span>
         <span className="mi-cockpit-drawer__dial-value" data-dial-value={label}>{caption}</span>
+        {rangePct === undefined || rangeLabel === undefined ? null : (
+          <span className="mi-cockpit-drawer__dial-range" data-dial-range={rangePct}>{rangeLabel}</span>
+        )}
       </figcaption>
     </figure>
   )

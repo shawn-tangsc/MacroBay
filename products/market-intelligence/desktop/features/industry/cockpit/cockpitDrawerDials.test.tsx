@@ -127,6 +127,35 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     expect(shown[DRAWER.dialRisk]).not.toBe(DRAWER.notConnected)
   })
 
+  /**
+   * 量程自适应（用户 2026-12-10：「多头绝对安全、空头绝对危险？」）。
+   * 旧版量程写死 ±2%，−2.49% 超出后被钳在端点；现在量程按当天两侧距离向上取整，针落在弧内。
+   */
+  it('量程按数据自适应，写在表下；针不因超出旧量程被钳在端点', async () => {
+    const host = await mount({
+      positioning,
+      liquidation: {
+        state: { state: 'available', result: {
+          state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc', lastPrice: 45_000,
+          rangeLow: 41_000, rangeHigh: 52_000, notionalUnit: 'usd', estimated: true,
+          // 下方带上沿 44,050（−2.11%）、上方墙 45,900（+2.00%）→ 量程取 3%。
+          levels: [{ price: 43_900, notionalUsd: 9e8 }, { price: 46_050, notionalUsd: 4e8 }]
+        } },
+        reload: () => undefined, enabled: false, setEnabled: () => undefined
+      }
+    })
+    const dial = host.querySelector('[data-cockpit-slot="dials"] [data-cockpit-dial="risk"]')!
+    const range = dial.querySelector('[data-dial-range]')
+    expect(range, '表下没有写量程').not.toBeNull()
+    expect(Number(range!.getAttribute('data-dial-range'))).toBeGreaterThanOrEqual(2.5)
+    expect(range!.textContent).toBe(DRAWER.dialRange.replace('{value}', range!.getAttribute('data-dial-range')!))
+    // 两针都不在端点（端点＝±135°）。
+    for (const id of ['c_rot1', 'c_rot2']) {
+      const angle = Number(dial.querySelector(`#${id}`)?.getAttribute('transform')?.match(/rotate\((-?[\d.]+)\)/)?.[1])
+      expect(Math.abs(angle), `${id} 被钳在端点`).toBeLessThan(135)
+    }
+  })
+
   it('ETH 没有清算位：中间那只表写「未接」，表体完整、只藏针', async () => {
     const host = await mount({ positioning })
     const shown = dialValues(host)
@@ -197,9 +226,11 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     const dials = host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
     expect(dials).toHaveLength(3)
     for (const dial of dials) {
-      // 每只表都是「表体 + 一行标签 + 一行读数」：标签与读数各一个 span，结构完全一致。
+      // 每只表都是「表体 + 一行标签 + 一行读数」；中表多一行量程（2026-12-10 自适应量程）。
       const caption = dial.querySelector('.mi-cockpit-drawer__dial-caption')!
-      expect(caption.children).toHaveLength(2)
+      expect(caption.children.length).toBeGreaterThanOrEqual(2)
+      const value = caption.querySelector('.mi-cockpit-drawer__dial-value')!
+      expect(value.children, '读数被拆成了多个节点').toHaveLength(0)
     }
     // 中表读数在**一个** value 节点里（两行会被拆成两个节点/两个 span），与左右两表同一结构。
     const riskValue = dials[1]!.querySelector('.mi-cockpit-drawer__dial-value')!
