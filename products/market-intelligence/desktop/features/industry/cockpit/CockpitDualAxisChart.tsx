@@ -26,7 +26,11 @@ export type CockpitDualAxisChartProps = Readonly<{
  * 右侧留白 74：末端两个现值写在**绘图区之外**的这条带子里，压不到曲线上；
  * 值本身 `text-anchor:end` 停在 `width - 8`，与画布右缘永远留 ≥8px（2026-12-09 真机：贴边被裁）。
  */
-const PADDING = Object.freeze({ left: 8, right: 74, top: 10, bottom: 18 })
+/**
+ * 轴标签的留白（用户 2026-12-09 真机：左右轴数字被挤出画布，左边只剩 `3B/3B/2B` 的字尾）。
+ * 左 40 够 `$6.4B`、右 44 够 `+0.01%`，标签与绘图区之间各留 8。
+ */
+const PADDING = Object.freeze({ left: 40, right: 56, top: 10, bottom: 18 })
 
 /** 末端现值与画布右缘的最小边距，和上面那条右留白一起管「不贴边」。 */
 const AXIS_VALUE_MARGIN = 8
