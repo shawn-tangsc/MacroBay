@@ -91,6 +91,36 @@ describe('抽屉页头（两行，2026-12-09）', () => {
   })
 })
 
+describe('同一事实全页只出现一次（去重）', () => {
+  /**
+   * 用户 2026-12-09：同一个事实在抽屉里写两遍三遍。
+   * 两条可自动核的判据：整个抽屉里「标的」不出现（右上切换就是当前标的）、
+   * 读数时刻字符串只出现一次（meta 那一行）。
+   */
+  it('「标的」0 次、读数时刻 1 次', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
+        text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
+        window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
+        positioning: {
+          state: 'available', window: '7d', btc: [], eth: [], hints: [], hiddenHits: 0,
+          signal: { state: 'hidden' }, newestReadingAt: '2026-12-09T05:45:00.000Z', onReload: () => undefined
+        } as never,
+        onClose: () => undefined
+      }) }))
+    })
+    const body = host.textContent ?? ''
+    expect(body.split('标的').length - 1, '「标的」又出现了').toBe(0)
+    // 页头 meta 里的时刻只写一次（各段里的桶时刻是别的事实，不在此列）。
+    const stamp = '2026-12-09 05:45'
+    expect(body.split(stamp).length - 1, '读数时刻写了两遍').toBe(1)
+    await act(async () => { root.unmount() })
+  })
+})
+
 describe('内容区：没有可聚焦容器', () => {
   /**
    * 用户 2026-12-09 截图里内容区冒出一圈绿色焦点环 + DevTools 的

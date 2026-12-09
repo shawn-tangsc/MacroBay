@@ -15,6 +15,8 @@ export type CockpitCardText = Readonly<{
   dialRisk: string
   dialRemaining: string
   range7d: string
+  /** 持仓变化那一行的窗口前缀（固定 24 小时，不是近 7 日）。 */
+  deltaWindow: string
   funding: string
   ratios: string
   ratioTopAccounts: string

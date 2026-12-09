@@ -134,6 +134,19 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
    * 用 `display:none` 藏不掉），含义也和「钱在怎么动」对不上。已按像素抹掉：只改字与它下面
    * 那圈暗影，圈外 0 像素变动。这一条把图钉住——谁把原图换回来、或者换了一张带字的底图，立刻红。
    */
+  /**
+   * 上下两张卡的内容左缘要对齐（用户 2026-12-09：上图 x≈20、驾驶舱 x≈55，差 35px）。
+   * 对齐由**美术层自带的 21 单位左边距**提供，容器不再叠加 padding——叠了就差出一整条。
+   */
+  it('卡面不再叠内边距：内容左缘由美术层 x=21 提供', () => {
+    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
+    const card = css.slice(css.indexOf('.mi-cockpit-card {'), css.indexOf('.mi-cockpit-card svg'))
+    expect(card).toContain('padding: 0;')
+    expect(card).not.toContain('padding: 0 16px;')
+    // 美术层里最靠左的内容就是那个头像（x=21）：容器 padding 0 时它的左缘≈上卡的 20。
+    expect(artworkRaw).toContain('x="21" y="19" width="18" height="18"')
+  })
+
   it('表盘底图已抹掉 FEAR / GOOD：内容哈希钉住，换回原图就红', () => {
     const face = readFileSync(resolve(__dirname, 'assets/perp-flow-face.png'))
     expect(createHash('sha256').update(face).digest('hex'))

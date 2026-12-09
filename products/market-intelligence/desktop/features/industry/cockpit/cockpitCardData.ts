@@ -35,7 +35,14 @@ export type CockpitCardView = Readonly<{
     upAngle: number | null
     hasLiquidation: boolean
   }>
-  right: Readonly<{ notionalUsd?: number; angleDeg: number | null; lowUsd?: number; highUsd?: number }>
+  right: Readonly<{
+    notionalUsd?: number
+    angleDeg: number | null
+    lowUsd?: number
+    highUsd?: number
+    /** 持仓名义额的 24 小时变化（%）：正＝在加，负＝在减。 */
+    change24hPct?: number
+  }>
   funding: Readonly<{ ratePercent8h: number | null }>
   ratios: Readonly<{
     topPositions: number | null
@@ -180,7 +187,9 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
     right: Object.freeze({
       ...(latest === undefined ? {} : { notionalUsd: latest.notionalUsd }),
       angleDeg: levelAngle(latest?.notionalUsd, levels),
-      ...(levels.length < 2 ? {} : { lowUsd: Math.min(...levels), highUsd: Math.max(...levels) })
+      ...(levels.length < 2 ? {} : { lowUsd: Math.min(...levels), highUsd: Math.max(...levels) }),
+      // 持仓名义额的 **24 小时变化**（ΔOI）：判断「增还是减」要它，只有存量读不出方向。
+      ...(seriesChange24hPct === undefined ? {} : { change24hPct: seriesChange24hPct })
     }),
     funding: Object.freeze({ ratePercent8h: inputs.fundingSeries?.at(-1)?.ratePercent ?? null }),
     ratios: Object.freeze({
@@ -296,10 +305,15 @@ export function cockpitRenderFromView(
     lv2Hidden: view.left.change24hPct === undefined,
     rv1: view.right.notionalUsd === undefined ? notConnected
       : view.right.notionalUsd >= 1e9 ? `$${(view.right.notionalUsd / 1e9).toFixed(2)}B` : `$${Math.round(view.right.notionalUsd).toLocaleString('en-US')}`,
-    rv2: view.right.lowUsd === undefined || view.right.highUsd === undefined
-      ? ''
-      : text.range7d.replace('{range}', `${(view.right.lowUsd / 1e9).toFixed(2)}–${(view.right.highUsd / 1e9).toFixed(2)}B`),
-    rv2Hidden: view.right.lowUsd === undefined || view.right.highUsd === undefined,
+    // 持仓副行＝**24h 变化**（ΔOI，带正负号）：只有存量数时读者判不出「在加还是在减」；
+    // 取不到变化就写「未接」，不许退回只留存量、也不许写 0（2026-12-09）。
+    rv2: view.right.change24hPct === undefined
+      ? notConnected
+      : `${text.deltaWindow} ${view.right.change24hPct < 0 ? '−' : '+'}${Math.abs(view.right.change24hPct).toFixed(2)}%`,
+    rv2Hidden: view.right.notionalUsd === undefined,
+    rv2Delta: view.right.change24hPct === undefined || view.right.change24hPct === 0
+      ? 'none'
+      : view.right.change24hPct > 0 ? 'up' : 'down',
     // 中表读数窗两行各一次；**没有任何清算数据时只写一行「未接」**，不重复两行（2026-12-09 真机）。
     mv1: view.center.downPct === undefined ? notConnected : `−${Math.abs(view.center.downPct).toFixed(2)}%`,
     mv2: view.center.upPct === undefined ? '' : `+${Math.abs(view.center.upPct).toFixed(2)}%`,

@@ -22,6 +22,8 @@ export type CockpitCardRender = Readonly<{
   rv1: string
   rv2: string
   rv2Hidden: boolean
+  /** 副行是「增」还是「减」：颜色按增减给，不用多空色。 */
+  rv2Delta: 'up' | 'down' | 'none'
   mv1: string
   mv2: string
   mv2Hidden: boolean
@@ -124,7 +126,7 @@ function writeLabels(root: HTMLElement, render: CockpitCardRender): void {
   text('lv1', render.lv1, 'ck-mono ck-strong')
   text('lv2', render.lv2, 'ck-muted')
   text('rv1', render.rv1, 'ck-mono ck-strong')
-  text('rv2', render.rv2, 'ck-muted')
+  text('rv2', render.rv2, render.rv2Delta === 'none' ? 'ck-muted' : `ck-mono ck-delta-${render.rv2Delta}`)
   text('mv1', render.mv1, `ck-mono ${render.hasLiquidation ? 'ck-fill-green' : 'ck-muted'}`)
   text('mv2', render.mv2, `ck-mono ${render.hasLiquidation ? 'ck-fill-red' : 'ck-muted'}`)
   // 未接时每块只出现一次：副行整行藏起来（不是写空串——空串会跳过，留下的就是美术层示例值）。

@@ -1,4 +1,4 @@
-<svg id="d" width="1005" height="350" viewBox="0 0 1005 350" xmlns="http://www.w3.org/2000/svg">
+<svg id="d" width="1005" height="350" viewBox="13 0 979 350" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <linearGradient id="panel" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0%" stop-color="#0a0a0a"/><stop offset="42%" stop-color="#050505"/><stop offset="100%" stop-color="#000000"/></linearGradient>
 <radialGradient id="sheen" cx="14%" cy="-8%" r="66%"><stop offset="0%" stop-color="#243640" stop-opacity=".30"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/></radialGradient>
