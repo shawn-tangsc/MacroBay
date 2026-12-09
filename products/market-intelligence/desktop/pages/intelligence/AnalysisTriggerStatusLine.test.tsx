@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { AnalysisTriggerStatusLine, type AnalysisTriggerStatusText } from './AnalysisTriggerStatusLine'
+import { composeTriggerNote } from './AnalysisConclusionSessionNarrative'
 
 /**
  * 时间轴那一行「最近一次判定」要说清**刚刚发生了什么**（用户 2026-12-07 原话：
@@ -94,5 +95,53 @@ describe('最近一次判定：规则名 + 数据日', () => {
       signalBasis: { ruleId: 'etf-flow-anomaly', dataDay: '2026-12-04', readings: [] }
     }, false)
     expect(noNames).not.toContain('etf-flow-anomaly')
+  })
+})
+
+describe('时间轴那一行与详情用同一句话（2026-12-10 漏改的防线）', () => {
+  const plainNames = {
+    ruleUnnamed: '规则未记录', ruleMissing: '这次没拿到触发规则的名字',
+    triggerSentence: '刚刚触发：{rule}在 {day} 那天命中{readings}。',
+    triggerSentenceNoReadings: '刚刚触发：{rule}在 {day} 那天命中。',
+    rule: {}, value: { close: '收', rangeHigh: '区间上沿' },
+    triggerWhat: {
+      whyNow: '所以现在给你这份分析。',
+      rangeBreakHigh: '刚刚 {leg} 冲过了最近三天的最高点：从 {from} 涨到 {to}，涨了 {pct}%。',
+      rangeBreakLow: '刚刚 {leg} 跌破了最近三天的最低点：从 {from} 跌到 {to}，跌了 {pct}%。',
+      sharpMove: '刚刚 {leg} 15 分钟动了 {pct}%，比平常快得多。',
+      flip: 'x', flipFromTo: '{from}{to}', flipNow: '{to}', flipUnknown: 'x', flipGap: 'x', noMatch: 'x',
+      schedule: '到点了，{slot}开盘。',
+      legBtc: 'BTC', legEth: 'ETH', legNasdaq: '纳指', legDxy: '美元', legGold: '黄金',
+      slotAsia: '亚洲盘', slotEurope: '欧洲盘', slotUs: '美洲盘'
+    },
+    legNames: { btc: 'BTC', eth: 'ETH', nasdaq: '纳指', dxy: '美元', gold: '黄金' },
+    scenarioNames: []
+  } as never
+
+  it('renders exactly the sentence the detail composes from the same evidence', () => {
+    // 2026-12-10 真机：时间轴那条还是「刚刚触发：规则未记录…close 50,773.5…」，因为那一面
+    // 自己拼了一句。现在两面都调 `composeTriggerNote`，这句必须逐字相同。
+    const basis = {
+      ruleId: 'range-break-btc', dataDay: '2026-12-09',
+      readings: [{ key: 'close', value: 50_773.5 }, { key: 'rangeHigh', value: 48_750 }]
+    }
+    const expected = composeTriggerNote(basis as never, plainNames, 'zh-CN') ?? ''
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    mounted.push(root)
+    act(() => {
+      root.render(createElement(AnalysisTriggerStatusLine, {
+        status: { triggerKey: 'signal.market-state.range-break-btc', reasonCode: 'signal-medium-triggered', decidedAt: '2026-12-10T02:00:00.000Z', signalBasis: basis },
+        text,
+        oneOff: false,
+        formatDecidedAt: (instant: string) => instant,
+        ...names,
+        plain: { names: plainNames, locale: 'zh-CN', ruleTable: {} }
+      }))
+    })
+    const line = container.textContent ?? ''
+    // 两个渲染面逐字一致——这是这次漏改的根因防线。
+    expect(line).toContain(expected)
+    for (const jargon of ['规则未记录', 'close', 'rangeHigh']) expect(line).not.toContain(jargon)
   })
 })

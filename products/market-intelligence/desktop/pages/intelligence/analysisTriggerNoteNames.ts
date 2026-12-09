@@ -1,4 +1,6 @@
 import { marketStateRuleNames } from '../../../service/intelligence/signals/marketStateRuleNames'
+import { readingScenarioIds } from '../../../service/intelligence/signals/marketStateReadingChange'
+import type { TriggerNoteNames } from './AnalysisConclusionSessionNarrative'
 
 /**
  * 触发句要用的名字表：子鼠那 12 条规则 + 五条腿。
@@ -42,4 +44,41 @@ export function scenarioNamesOf(
   names: Readonly<Record<string, string>>
 ): readonly (string | undefined)[] {
   return ids.map(id => names[id])
+}
+
+/**
+ * 把「触发句要用的名字」一次性配齐：规则名表、腿名、剧本名、缺口句。
+ *
+ * 详情与时间轴**都调它**，只差自己的 locale——这样两面不会各拼一套（2026-12-10 时间轴漏改的根因）。
+ * `origin` 就是 `productText.triggerOrigin`，`reading` 是 `productText.reading`。
+ */
+export function triggerNoteNamesOf(
+  origin: Readonly<Record<string, unknown>>,
+  reading: Readonly<{ scenarios?: Readonly<Record<string, string>> }> | undefined,
+  locale: string
+): TriggerNoteNames {
+  const what = (origin as { triggerWhat: TriggerNoteNames['triggerWhat'] }).triggerWhat
+  return {
+    ...(origin as unknown as TriggerNoteNames),
+    ruleMissing: (origin as { ruleMissing?: string }).ruleMissing ?? (origin as { ruleUnnamed: string }).ruleUnnamed,
+    triggerWhat: what,
+    legNames: triggerLegNamesOf(origin),
+    scenarioNames: scenarioNamesOf(readingScenarioIds, reading?.scenarios ?? {})
+  }
+}
+
+/** 时间轴那一行要的「发生了什么」名字：与详情同一个 builder，只是词条来源是本行的 `text`。 */
+export function triggerLinePlainOf(
+  text: Readonly<Record<string, unknown>>,
+  language: string
+): Readonly<{ names: TriggerNoteNames; locale: string; ruleTable: Readonly<Record<string, string>> }> {
+  return {
+    names: triggerNoteNamesOf(
+      text.triggerOrigin as Readonly<Record<string, unknown>>,
+      (text as { reading?: { scenarios?: Readonly<Record<string, string>> } }).reading,
+      language
+    ),
+    locale: language,
+    ruleTable: marketStateRuleNamesOf(language)
+  }
 }

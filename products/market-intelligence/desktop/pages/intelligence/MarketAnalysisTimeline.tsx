@@ -1,3 +1,4 @@
+import { triggerLinePlainOf } from './analysisTriggerNoteNames'
 import { Button } from 'antd'
 import { ArrowLeft, ChevronRight, Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -320,7 +321,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
         {...(text.triggerOrigin === undefined ? {} : {
           ruleNames: text.triggerOrigin.rule,
           valueNames: text.triggerOrigin.value,
-          ruleUnnamed: text.triggerOrigin.ruleUnnamed
+          ruleUnnamed: text.triggerOrigin.ruleUnnamed,
+          plain: triggerLinePlainOf(text, language) // 与详情同一个纯函数：2026-12-10 漏改的根因防线
         })}
       /> : null}
       </span>
@@ -496,4 +498,3 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
     </section>
   )
 }
-

@@ -1,4 +1,5 @@
 import type { MarketAnalysisTriggerStatus } from '../../shared/ipc/marketAnalysisTimelineViews'
+import { composeTriggerNote } from './AnalysisConclusionSessionNarrative'
 
 /**
  * 时间轴每一行底下那半句「最近一次判定：…」。
@@ -76,8 +77,14 @@ export function slotDelayNoteOf(
 function signalBasisText(
   basis: NonNullable<MarketAnalysisTriggerStatus['signalBasis']>,
   text: AnalysisTriggerStatusText,
-  names: Readonly<{ ruleNames: Record<string, string>; valueNames: Record<string, string>; ruleUnnamed: string }>
+  names: Readonly<{ ruleNames: Record<string, string>; valueNames: Record<string, string>; ruleUnnamed: string }>,
+  /** 人话那一套（与详情共用同一个纯函数）：给了就走它，时间轴与详情逐字一致。 */
+  plain?: Readonly<{ names: import('./AnalysisConclusionSessionNarrative').TriggerNoteNames; locale: string; ruleTable: Readonly<Record<string, string>> }>
 ): string {
+  if (plain !== undefined) {
+    const composed = composeTriggerNote(basis, plain.names, plain.locale, plain.ruleTable)
+    if (composed !== undefined) return composed
+  }
   const rule = names.ruleNames[basis.ruleId] ?? names.ruleUnnamed
   const ruleOnly = text.signalBasisRuleNoDay ?? '{rule}'
   const ruleWithDay = text.signalBasisRule ?? '{rule}'
@@ -106,6 +113,15 @@ export function AnalysisTriggerStatusLine(input: Readonly<{
   ruleNames?: Record<string, string>
   valueNames?: Record<string, string>
   ruleUnnamed?: string
+  /**
+   * 「发生了什么」那一套（用户 2026-12-09）：与详情**同一个纯函数** `composeTriggerNote`。
+   * 给齐这几项就由它拼句子，时间轴与详情不会再各说一套（这次漏改的根因就是两条路各拼一份）。
+   */
+  plain?: Readonly<{
+    names: import('./AnalysisConclusionSessionNarrative').TriggerNoteNames
+    locale: string
+    ruleTable: Readonly<Record<string, string>>
+  }>
 }>): React.ReactElement {
   const { status, text } = input
   const delay = slotDelayNoteOf(status, text)
@@ -114,7 +130,7 @@ export function AnalysisTriggerStatusLine(input: Readonly<{
   const basis = status.signalBasis === undefined
     || input.ruleNames === undefined || input.valueNames === undefined || input.ruleUnnamed === undefined
     ? undefined
-    : signalBasisText(status.signalBasis, text, { ruleNames: input.ruleNames, valueNames: input.valueNames, ruleUnnamed: input.ruleUnnamed })
+    : signalBasisText(status.signalBasis, text, { ruleNames: input.ruleNames, valueNames: input.valueNames, ruleUnnamed: input.ruleUnnamed }, input.plain)
   return <small className="mi-analysis-timeline__trigger-status" data-trigger-status={status.reasonCode}>
     {text.label}：{basis ?? text.reasons[status.reasonCode]}
     {delay === undefined ? null : ` · ${delay}`}
