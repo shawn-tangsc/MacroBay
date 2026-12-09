@@ -23,6 +23,11 @@ export type CockpitExtrasPayload = Readonly<{
   liquidationOrders: CockpitExtraSegment<readonly Readonly<{
     createdAt: string; side: 'long' | 'short'; price: number; qtyBase: number; volUsd: number; cexname: string
   }>[]>
+  liquidationHeatmap?: CockpitExtraSegment<Readonly<{
+    priceBands: readonly Readonly<{ lowPrice: number; highPrice: number }>[]
+    bucketAt: readonly string[]
+    cells: readonly (readonly number[])[]
+  }>>
   whale: Readonly<{
     scope: 'hyperliquid-only'
     bands: CockpitExtraSegment<readonly Readonly<{
@@ -62,6 +67,7 @@ export async function readCockpitExtras(
   request: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>,
   store: Pick<CockpitStore,
     'readLiquidationBuckets' | 'readLiquidationOrderTop' | 'readWhaleAgg' | 'readWhaleTop'>
+    & Partial<Pick<CockpitStore, 'readLiquidationLevels'>>
 ): Promise<CockpitExtrasPayload> {
   const windowMs = BARS * HOUR_MS
   const [buckets, orders, bands, top] = await Promise.all([
@@ -92,9 +98,12 @@ export async function readCockpitExtras(
       }))
     : []
 
+  const heatmap = await heatmapSegment(request, store)
+
   return Object.freeze({
     asset: request.asset,
     asOf: request.asOf,
+    ...(heatmap === undefined ? {} : { liquidationHeatmap: heatmap }),
     liquidationBars: barsSegment(request.asOf, buckets.state, bars),
     liquidationOrders: ordersSegment(request.asOf, orders.state, orderRows),
     whale: Object.freeze({
@@ -125,4 +134,55 @@ function ordersSegment(
   if (state === 'unavailable') return { state: 'unavailable', asOf, failureCode: 'cockpit-extras-unavailable' }
   if (state === 'empty' || rows.length === 0) return { state: 'empty', asOf }
   return { state: 'available', value: rows, asOf, stale: false }
+}
+
+
+/**
+ * 清算热力图（第九段）：最近 12 个采集桶 × 固定 14 个价位档。
+ *
+ * - **价位档固定**：取所有桶里 price 的最小/最大值等分成 14 段，行数与 cells 严格对齐；
+ * - **空桶整列 0**：某桶没有数据就整列 0，**不拿上一桶补**；
+ * - `cells[row][col]`：行＝价位档（低→高），列＝时间桶（旧→新），值＝该格 `notional_usd` 之和（美元）。
+ */
+const HEATMAP_BUCKETS = 12
+const HEATMAP_BANDS = 14
+
+async function heatmapSegment(
+  request: Readonly<{ asset: 'btc' | 'eth'; asOf: string }>,
+  store: Partial<Pick<CockpitStore, 'readLiquidationLevels'>>
+): Promise<CockpitExtrasPayload['liquidationHeatmap']> {
+  if (store.readLiquidationLevels === undefined) return undefined
+  const read = await store.readLiquidationLevels({ asset: request.asset, asOf: request.asOf, buckets: HEATMAP_BUCKETS })
+  if (read.state === 'unavailable') {
+    return { state: 'unavailable', asOf: request.asOf, failureCode: 'cockpit-extras-unavailable' }
+  }
+  if (read.state === 'empty') return { state: 'empty', asOf: request.asOf }
+
+  const prices = read.value.flatMap((bucket) => bucket.levels.map((level) => level.price)).filter((price) => Number.isFinite(price) && price > 0)
+  if (prices.length === 0) return { state: 'empty', asOf: request.asOf }
+  const low = Math.min(...prices)
+  const high = Math.max(...prices)
+  if (!(high > low)) return { state: 'empty', asOf: request.asOf }
+  const width = (high - low) / HEATMAP_BANDS
+  const priceBands = Array.from({ length: HEATMAP_BANDS }, (_, index) => Object.freeze({
+    lowPrice: low + index * width,
+    highPrice: index === HEATMAP_BANDS - 1 ? high : low + (index + 1) * width
+  }))
+  const bucketAt = read.value.map((bucket) => new Date(bucket.bucketMs).toISOString())
+  const cells = priceBands.map(() => bucketAt.map(() => 0))
+  read.value.forEach((bucket, column) => {
+    for (const level of bucket.levels) {
+      if (!Number.isFinite(level.price) || !Number.isFinite(level.notionalUsd)) continue
+      const row = Math.min(HEATMAP_BANDS - 1, Math.max(0, Math.floor((level.price - low) / width)))
+      cells[row]![column] += level.notionalUsd
+    }
+  })
+  return {
+    state: 'available', asOf: request.asOf, stale: false,
+    value: Object.freeze({
+      priceBands: Object.freeze(priceBands),
+      bucketAt: Object.freeze(bucketAt),
+      cells: Object.freeze(cells.map((row) => Object.freeze(row)))
+    })
+  }
 }

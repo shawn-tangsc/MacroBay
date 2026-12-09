@@ -253,6 +253,36 @@ export function createCockpitSqliteStore(filePath: string) {
         cexname: String(row.cexname), createdAtMs: Number(row.created_at_ms)
       })),
 
+    /**
+     * 清算热力图用的原始档位：`mi_futures_liquidation_snapshot` 最近 N 个**采集桶**，
+     * 每桶一组 `{price, notionalUsd}`（模型估算值，单位美元）。
+     * 空桶不发出来——渲染层按「该列全 0」处理，不许拿上一桶补。
+     */
+    async readLiquidationLevels(input: Readonly<{ asset: CockpitAsset; asOf: string; buckets: number }>) {
+      const asOfMs = Date.parse(input.asOf)
+      if (!Number.isFinite(asOfMs) || !Number.isSafeInteger(input.buckets) || input.buckets <= 0) {
+        return { state: 'unavailable' as const }
+      }
+      try {
+        if (!hasColumns('mi_futures_liquidation_snapshot', ['notional_usd', 'last_price'])) return { state: 'unavailable' as const }
+        const bucketRows = database.prepare(`select distinct collected_bucket_ms from mi_futures_liquidation_snapshot
+          where asset = ? and collected_bucket_ms <= ? order by collected_bucket_ms desc limit ?`)
+          .all(input.asset, asOfMs, input.buckets) as Array<{ collected_bucket_ms: number }>
+        if (bucketRows.length === 0) return { state: 'empty' as const }
+        const buckets = bucketRows.map((row) => Number(row.collected_bucket_ms)).reverse()
+        const rows = database.prepare(`select collected_bucket_ms, price, notional_usd from mi_futures_liquidation_snapshot
+          where asset = ? and collected_bucket_ms between ? and ? order by collected_bucket_ms asc, price asc`)
+          .all(input.asset, buckets[0]!, buckets[buckets.length - 1]!) as Array<{ collected_bucket_ms: number; price: number; notional_usd: number }>
+        const grouped = buckets.map((bucketMs) => ({
+          bucketMs,
+          levels: rows
+            .filter((row) => Number(row.collected_bucket_ms) === bucketMs)
+            .map((row) => ({ price: Number(row.price), notionalUsd: Number(row.notional_usd) }))
+        }))
+        return { state: 'available' as const, value: Object.freeze(grouped) }
+      } catch { return { state: 'unavailable' as const } }
+    },
+
     readMaxPain: (input: CockpitSeriesInput) => readSeries('mi_max_pain_snapshot',
       ['max_long_price', 'max_short_price'], input, (row) => ({
         bucketMs: Number(row.bucket_ms), range: String(row.range),
@@ -313,6 +343,7 @@ function unavailableStore(): unknown {
     readNetPositionSeries: unavailable,
     readLiquidationBuckets: unavailable,
     readLiquidationOrderTop: unavailable,
+    readLiquidationLevels: async () => ({ state: 'unavailable' as const }),
     readMaxPain: unavailable,
     readWhaleAgg: unavailable,
     readWhaleTop: unavailable,
