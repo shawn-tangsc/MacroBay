@@ -83,9 +83,28 @@ export function usePositioningReadings(input: PositioningReadingsInput): Positio
   const cooling = (at: number | undefined): boolean => at !== undefined && nowMs - at < RETRY_COOLDOWN_MS
   useEffect(() => {
     if (ratioRetryAt === undefined && footprintRetryAt === undefined) return
-    // 冷却结束自动恢复：一秒一跳，到点那一下就不再禁用。
-    const timer = setInterval(() => { setNowMs(Date.now()) }, 1_000)
-    return () => { clearInterval(timer) }
+    /**
+     * 冷却结束自动恢复：**一次定时到那一刻**，不是每秒一跳。
+     *
+     * 原来的 1 秒 `setInterval` 每跳一次 `setNowMs`，整块卡片的 subtree 就跟着重渲染一次；
+     * 2026-12-09 真机报「进入模块后每个卡片都卡、滚动慢几秒」，这是其中之一。这里只需要
+     * 「冷却到点那一下」重渲染，把跳数从「每秒」压到「一次」。
+     * 页面不可见时更不空转：回到前台再对一次表，不在后台攒定时器。
+     */
+    const cooldownEnds = [ratioRetryAt, footprintRetryAt]
+      .filter((at): at is number => at !== undefined)
+      .map(at => at + RETRY_COOLDOWN_MS)
+    let timer = window.setTimeout(() => { setNowMs(Date.now()) }, Math.max(0, Math.min(...cooldownEnds) - Date.now()))
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState !== 'visible') return
+      window.clearTimeout(timer)
+      setNowMs(Date.now())
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
   }, [ratioRetryAt, footprintRetryAt])
 
   const ownFootprint = useDashboardFootprint({
