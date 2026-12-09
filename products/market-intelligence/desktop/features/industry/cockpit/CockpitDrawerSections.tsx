@@ -11,7 +11,8 @@ import { Switch } from 'antd'
 import { CockpitDualAxisChart } from './CockpitDualAxisChart'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
 import {
-  CockpitLiquidationBars, CockpitLiquidationOrders, CockpitLiquidationHeatmapView, CockpitWhalePositions
+  CockpitLiquidationBars, CockpitLiquidationOrders, CockpitLiquidationHeatmapView, CockpitLiquidationMap,
+  CockpitWhalePositions
 } from './CockpitDrawerExtras'
 import type { CockpitExtraProps } from './cockpitExtraData'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
@@ -62,16 +63,21 @@ export type CockpitDrawerSectionsProps = Readonly<{
 }>
 
 const ANCHORS = [
+  /* 顺序＝故事线（2026-12-09）：先危险 → 再有没有被强平 → 再钱流 → 再谁在做 → 再成本与巨鲸。 */
   { id: 'dials', key: 'anchorDials' },
-  { id: 'series', key: 'anchorSeries' },
-  { id: 'ratios', key: 'anchorRatios' },
-  { id: 'footprint', key: 'anchorFootprint' },
+  { id: 'map', key: 'anchorMap' },
+  { id: 'heatmap', key: 'anchorHeatmap' },
   { id: 'liquidation', key: 'anchorLiquidation' },
   { id: 'liquidations', key: 'anchorLiquidationBars' },
   { id: 'orders', key: 'anchorOrders' },
-  { id: 'whales', key: 'anchorWhale' },
-  { id: 'heatmap', key: 'anchorHeatmap' }
+  { id: 'series', key: 'anchorSeries' },
+  { id: 'ratios', key: 'anchorRatios' },
+  { id: 'footprint', key: 'anchorFootprint' },
+  { id: 'whales', key: 'anchorWhale' }
 ] as const
+
+/** 页头那行「N 段 · 数据 … 更新」的 N：由锚点表长度派生，加一段不会忘记改页头。 */
+export const COCKPIT_DRAWER_SECTION_COUNT = ANCHORS.length
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
   const { text } = props
@@ -156,6 +162,33 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
             抽屉里不取序列、不判 available、不自己乘除——两处各算一套就会给出两个数。 */}
         <CockpitDrawerDials view={view} text={text} />
       </Section>
+      <Section id="map" title={text.anchorMap} how={text.sectionMapHow}>
+        <CockpitLiquidationMap
+          levels={props.liquidationRead?.state.state === 'available' ? props.liquidationRead.state.result.levels : []}
+          lastPrice={props.liquidationRead?.state.state === 'available' ? props.liquidationRead.state.result.lastPrice : undefined}
+          text={text} />
+      </Section>
+
+      <Section id="heatmap" title={text.anchorHeatmap} how={text.sectionHeatmapHow}>
+        <CockpitLiquidationHeatmapView extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
+      </Section>
+
+      <Section id="liquidation" title={text.anchorLiquidation} how={text.sectionLiquidationHow}>
+        {/* 判定结论与卡面同一份投影、同一套互斥判据（`positioningLiquidationNote`）：
+            两个地方各算一套，就会对同一天给出两个结论。这里只说结论，数字在图与卡面。 */}
+        {liquidationNoteText === undefined
+          ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-verdict">{text.notConnected}</p>
+          : <p className="mi-cockpit-drawer__verdict" data-liquidation-note={liquidationNote} role="status">
+              {liquidationNoteText}
+            </p>}
+      </Section>
+
+      <Section id="liquidations" title={text.anchorLiquidationBars} how={text.sectionLiquidationBarsHow}>
+        <CockpitLiquidationBars extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
+      </Section>
+      <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow}>
+        <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
+      </Section>
       <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow}>
         <CockpitDualAxisChart
           {...(seriesLegs(props) ?? { oi: [], funding: [] })}
@@ -192,28 +225,8 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation">{text.notConnected}</p>
           : null}
       </Section>
-      <Section id="liquidation" title={text.anchorLiquidation} how={text.sectionLiquidationHow}>
-        {/* 判定结论与卡面同一份投影、同一套互斥判据（`positioningLiquidationNote`）：
-            两个地方各算一套，就会对同一天给出两个结论。这里只说结论，数字在图与卡面。 */}
-        {liquidationNoteText === undefined
-          ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-verdict">{text.notConnected}</p>
-          : <p className="mi-cockpit-drawer__verdict" data-liquidation-note={liquidationNote} role="status">
-              {liquidationNoteText}
-            </p>}
-      </Section>
-
-      <Section id="liquidations" title={text.anchorLiquidationBars} how={text.sectionLiquidationBarsHow}>
-        <CockpitLiquidationBars extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
-      </Section>
-      <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow}>
-        <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
-      </Section>
       <Section id="whales" title={text.anchorWhale} how={text.sectionWhaleHow}>
         <CockpitWhalePositions extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
-      </Section>
-
-      <Section id="heatmap" title={text.anchorHeatmap} how={text.sectionHeatmapHow}>
-        <CockpitLiquidationHeatmapView extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
       </Section>
 
       <section className="mi-cockpit-drawer__source" aria-label={text.sourceTitle}>

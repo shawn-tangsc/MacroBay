@@ -50,6 +50,43 @@ async function mount(): Promise<{ host: HTMLElement; root: ReturnType<typeof cre
   return { host, root }
 }
 
+describe('抽屉页头（2026-12-09 参考样式）', () => {
+  it('大圆头像 + 小标 + 大标题 + 两行副信息 + 底部状态（段数按锚点表算）', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
+        text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
+        window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
+        positioning: {
+          state: 'available', window: '7d', btc: [], eth: [], hints: [], hiddenHits: 0,
+          signal: { state: 'hidden' }, newestReadingAt: '2026-12-09T05:45:00.000Z', onReload: () => undefined
+        } as never,
+        onClose: () => undefined
+      }) }))
+    })
+    // 头像是卡面同一张图，不是小图标
+    const avatar = host.querySelector<HTMLImageElement>('[data-cockpit-avatar]')
+    expect(avatar, '页头没有头像').not.toBeNull()
+    expect(avatar!.getAttribute('src') ?? '').toContain('data:image/jpeg')
+    // 小标不是英文大字：中文短标
+    expect(host.querySelector('[data-cockpit-kicker]')?.textContent).toBe(DRAWER.headerKicker)
+    // 大标题与卡头同一句
+    expect(host.querySelector('.mi-cockpit-drawer__title')?.textContent).toBe(DRAWER.title)
+    expect(DRAWER.title).toContain('戌狗')
+    // 两行副信息
+    const lines = [...host.querySelectorAll('.mi-cockpit-drawer__meta-line')].map((node) => node.textContent ?? '')
+    expect(lines[0]).toContain('BTC')
+    expect(lines[1]).toContain('2026-12-09')
+    // 底部状态：段数按锚点表算（现在是 10），时刻跟着数据
+    const status = host.querySelector('[data-cockpit-status]')?.textContent ?? ''
+    expect(status).toContain('10 段')
+    expect(status).toContain('2026-12-09')
+    await act(async () => { root.unmount() })
+  })
+})
+
 describe('抽屉页头：标的 + 读数时刻', () => {
   /**
    * 页头第二段是**宿主已经算好的**「最新一条读数时刻」（`positioning.newestReadingAt`），

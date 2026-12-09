@@ -56,8 +56,33 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
     observer.observe(node)
     return () => { observer.disconnect() }
   }, [])
-  const oi = props.oi.filter((point) => Number.isFinite(point.notionalUsd) && point.notionalUsd > 0)
-  const funding = props.funding.filter((point) => Number.isFinite(point.ratePercent))
+  const oiAll = props.oi.filter((point) => Number.isFinite(point.notionalUsd) && point.notionalUsd > 0)
+  const fundingAll = props.funding.filter((point) => Number.isFinite(point.ratePercent))
+  if (oiAll.length < 2 || fundingAll.length < 2) {
+    return <p className="mi-cockpit-drawer__gap">{props.text.notConnected}</p>
+  }
+
+  /**
+   * **两条线必须同窗**（2026-12-09 真机）：橙线只在最右边一小段出现，就是持仓序列比费率序列短，
+   * 各自按自己的首末点铺开、再按并集做时间轴，短的只能占一段。
+   * 这里取两条序列时间范围的**交集**：交点为空就整段写未接（两条线没有共同读数的时段，
+   * 画在一起只会让人以为它们同一段）。
+   */
+  const oiTimes = oiAll.map((point) => Date.parse(point.observedAt)).filter(Number.isFinite)
+  const fundingTimes = fundingAll.map((point) => Date.parse(point.observedAt)).filter(Number.isFinite)
+  if (oiTimes.length === 0 || fundingTimes.length === 0) {
+    return <p className="mi-cockpit-drawer__gap">{props.text.notConnected}</p>
+  }
+  const start = Math.max(Math.min(...oiTimes), Math.min(...fundingTimes))
+  const end = Math.min(Math.max(...oiTimes), Math.max(...fundingTimes))
+  const span = end - start
+  if (!(span > 0)) return <p className="mi-cockpit-drawer__gap">{props.text.notConnected}</p>
+  const within = <T extends { observedAt: string }>(point: T): boolean => {
+    const at = Date.parse(point.observedAt)
+    return Number.isFinite(at) && at >= start && at <= end
+  }
+  const oi = oiAll.filter(within)
+  const funding = fundingAll.filter(within)
   if (oi.length < 2 || funding.length < 2) {
     return <p className="mi-cockpit-drawer__gap">{props.text.notConnected}</p>
   }
@@ -65,13 +90,6 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
   const width = measured > 0 ? measured : DUAL_AXIS_FALLBACK_WIDTH
   const innerWidth = width - PADDING.left - PADDING.right
   const innerHeight = height - PADDING.top - PADDING.bottom
-  const times = [...oi.map((p) => Date.parse(p.observedAt)), ...funding.map((p) => Date.parse(p.observedAt))]
-    .filter((value) => Number.isFinite(value))
-  const start = Math.min(...times)
-  const end = Math.max(...times)
-  const span = end - start
-  if (!(span > 0)) return <p className="mi-cockpit-drawer__gap">{props.text.notConnected}</p>
-
   const x = (instant: string): number => PADDING.left + ((Date.parse(instant) - start) / span) * innerWidth
 
   const oiValues = oi.map((point) => point.notionalUsd)
@@ -84,7 +102,7 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
   const fundingValues = funding.map((point) => point.ratePercent)
   const fundingMagnitude = Math.max(Math.abs(Math.min(...fundingValues)), Math.abs(Math.max(...fundingValues)), 1e-9)
   const yFunding = (value: number): number =>
-    PADDING.top + (0.5 - (value / (fundingMagnitude * 2)) * 1) * innerHeight * 1
+    PADDING.top + (0.5 - (value / (fundingMagnitude * 2))) * innerHeight
 
   const path = (points: readonly { at: string; y: number }[]): string =>
     points.map((point, index) => `${index === 0 ? 'M' : 'L'}${x(point.at).toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
@@ -102,13 +120,27 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
     ? clampY(oiLabelY + (rawFundingY >= oiLabelY ? AXIS_VALUE_GAP : -AXIS_VALUE_GAP), height)
     : rawFundingY
 
+  const axisText = 'mi-cockpit-drawer__dual-axis-label'
+  const fundingTick = (value: number): string =>
+    `${value < 0 ? '−' : '+'}${significantPercent(Math.abs(value) * 100)}%`
+
   return (
     <div className="mi-cockpit-drawer__chart-box" ref={host} data-cockpit-dual-axis-box="1">
     <svg
       className="mi-cockpit-drawer__chart" role="img" width="100%" height={height}
       viewBox={`0 0 ${width} ${height}`} aria-label={`${props.text.oiLabel} / ${props.text.fundingLabel}`}
       data-cockpit-dual-axis="1" data-window={props.window}
-    >
+      data-span-from={new Date(start).toISOString()} data-span-to={new Date(end).toISOString()}>
+      {/* 左轴：持仓名义额的三个刻度（自己一把尺子，单位美元）。 */}
+      {[oiHigh, (oiHigh + oiLow) / 2, oiLow].map((value, index) => (
+        <text key={`oi-${index}`} x={PADDING.left - 6} y={yOi(value) + 3} textAnchor="end"
+          className={axisText} data-axis-tick="oi">{compactUsd(value)}</text>
+      ))}
+      {/* 右轴：费率的三个刻度（零点在轴上，正负两侧等比例），读者能看出它是另一把尺子。 */}
+      {[fundingMagnitude, 0, -fundingMagnitude].map((value, index) => (
+        <text key={`funding-${index}`} x={width - PADDING.right + 6} y={yFunding(value) + 3} textAnchor="start"
+          className={axisText} data-axis-tick="funding">{fundingTick(value)}</text>
+      ))}
       {/* 费率零线：右轴的正负分界，画出来才能读「谁在付钱」。 */}
       <line
         x1={PADDING.left} x2={width - PADDING.right} y1={yFunding(0)} y2={yFunding(0)}

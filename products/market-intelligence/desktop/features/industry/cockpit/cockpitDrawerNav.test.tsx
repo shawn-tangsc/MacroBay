@@ -45,11 +45,17 @@ const current = (host: HTMLElement): string[] =>
     .map((node) => node.getAttribute('data-cockpit-anchor') ?? '')
 
 describe('抽屉第 4 阶段 · 锚点高亮与底部口径', () => {
-  it('九颗锚点（五段 + 三块数据段 + 清算热力图），同一时刻只有一颗点亮；进场默认第一颗', async () => {
+  it('十颗锚点按故事线排（先危险 → 被强平 → 钱流 → 谁在做 → 成本 → 巨鲸），同一时刻只有一颗点亮', async () => {
     const host = await mount()
     const links = host.querySelectorAll('.mi-cockpit-drawer__nav a')
-    expect(links).toHaveLength(9)
+    expect(links).toHaveLength(10)
     expect(current(host)).toEqual(['dials'])
+    // 顺序＝故事线，不是数据类目：两张清算图紧跟三只表，钱流退到强平之后。
+    expect([...host.querySelectorAll<HTMLElement>('.mi-cockpit-drawer__nav a')]
+      .map((node) => node.getAttribute('data-cockpit-anchor'))).toEqual([
+      'dials', 'map', 'heatmap', 'liquidation', 'liquidations', 'orders',
+      'series', 'ratios', 'footprint', 'whales'
+    ])
   })
 
   it('点第二颗：高亮移到它、且只留一颗；那一段拿到焦点', async () => {

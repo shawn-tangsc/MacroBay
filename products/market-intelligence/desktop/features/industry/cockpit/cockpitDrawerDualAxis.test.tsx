@@ -113,6 +113,47 @@ describe('双轴图按容器实测宽度画', () => {
     expect(funding.textContent ?? '').toBe('−0.31%')
   })
 
+  /**
+   * 真机 2026-12-09：橙线只在最右边一小段——持仓序列比费率序列短，两条各自铺开后再按并集做时间轴，
+   * 短的那条只能占一段。判据：两条线必须落在同一个时间窗里（取交集），且左右两把尺子的刻度都要标出来。
+   */
+  it('两条线同窗：短序列裁到交集，左右两把尺子的刻度都标出来', async () => {
+    const measured = ((): void => {
+      const isBox = (node: Element): boolean => node.classList.contains('mi-cockpit-drawer__chart-box')
+      Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+        configurable: true, get(this: HTMLElement) { return isBox(this) ? 720 : 0 }
+      })
+    })()
+    void measured
+    // 持仓只有最近 4 小时，费率有 24 小时：交集是最近 4 小时。
+    const shortOi = series(4, 8.9e9)
+    const longFunding = fundingSeries(24)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    roots.push(root)
+    await act(async () => {
+      root.render(createElement(CockpitDualAxisChart, {
+        oi: shortOi, funding: longFunding, window: '24h', text: TEXT, height: 160
+      }))
+    })
+    const svg = host.querySelector('svg')!
+    expect(svg.getAttribute('data-span-from')).toBe(shortOi[0]!.observedAt)
+    expect(svg.getAttribute('data-span-to')).toBe(shortOi[shortOi.length - 1]!.observedAt)
+    // 两条线的 x 都必须落在这个窗内：橙色第一点不能出现在窗口左侧。
+    const left = Number(svg.getAttribute('viewBox')!.split(' ')[2]) === 0 ? 0 : 8
+    for (const path of svg.querySelectorAll('path')) {
+      const d = path.getAttribute('d') ?? ''
+      const xs = [...d.matchAll(/[ML]([\d.]+) /g)].map((match) => Number(match[1]))
+      expect(Math.min(...xs)).toBeGreaterThanOrEqual(left - 0.01)
+    }
+    // 两把尺子各有三个刻度：左轴美元、右轴百分比。
+    expect(svg.querySelectorAll('[data-axis-tick="oi"]').length).toBe(3)
+    expect(svg.querySelectorAll('[data-axis-tick="funding"]').length).toBe(3)
+    expect(svg.querySelector('[data-axis-tick="oi"]')?.textContent).toMatch(/^\$/)
+    expect(svg.querySelector('[data-axis-tick="funding"]')?.textContent).toMatch(/%$/)
+  })
+
   it('量不到时退回兜底宽度，仍然画得出来（静态渲染/首帧）', async () => {
     const host = document.createElement('div')
     document.body.append(host)

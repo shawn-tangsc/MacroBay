@@ -291,3 +291,78 @@
 .mi-cockpit-drawer__heat-1 { fill: var(--mi-dashboard-liquidation-1); }
 .mi-cockpit-drawer__heat-2 { fill: var(--mi-dashboard-liquidation-2); }
 .mi-cockpit-drawer__heat-3 { fill: var(--mi-dashboard-liquidation-3); }
+
+/*
+ * 页头（2026-12-09，用户给的参考样式）：左侧大圆头像 + 右侧小标 / 大标题 / 两行副信息 / 底部状态。
+ * 头像是卡面同一张生肖图（不另找），直径按标题两行的高度给，外圈一道细描边。
+ */
+.mi-analysis-drawer__header--slot { align-items: flex-start; }
+
+.mi-cockpit-drawer__header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--mi-dashboard-line) 70%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--mi-dashboard-line) 35%, transparent);
+  outline-offset: 2px;
+}
+
+.mi-cockpit-drawer__headlines {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__kicker {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+.mi-cockpit-drawer__title {
+  margin: 0;
+  color: var(--mi-dashboard-text);
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+  letter-spacing: .02em;
+}
+
+.mi-cockpit-drawer__meta-line {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 底部状态：一颗绿点 + 段数与数据时刻，两个数都由宿主算，不写死。 */
+.mi-cockpit-drawer__status {
+  margin: 4px 0 0;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-cockpit-drawer__status::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--mi-dashboard-positive);
+  vertical-align: middle;
+}

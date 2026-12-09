@@ -28,6 +28,9 @@ export type CockpitCardText = Readonly<{
 /** 抽屉自己的文案（第 1 阶段只要标题、入口名与页头两段）。 */
 export type CockpitDrawerText = Readonly<{
   title: string
+  /** 页头左上小标（短标，不是英文大字）与底部状态行（2026-12-09）。 */
+  headerKicker: string
+  headerStatus: string
   assetBtc: string
   assetEth: string
   assetLabel: string
@@ -82,6 +85,14 @@ export type CockpitDrawerText = Readonly<{
   sectionHeatmapHow: string
   /** 图内固定标注：这是模型估算，不是交易所强平数据。 */
   heatmapEstimate: string
+  /** 第 ⑩ 段：清算地图（2026-12-09，用户点名）。 */
+  anchorMap: string
+  sectionMapHow: string
+  mapZoneBelow: string
+  mapZoneAbove: string
+  mapLegendLong: string
+  mapLegendShort: string
+  mapLeverageNote: string
   anchorFunding: string
   notConnected: string
   sourceTitle: string

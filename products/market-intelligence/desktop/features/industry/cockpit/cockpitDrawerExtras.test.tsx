@@ -54,7 +54,10 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
-async function mount(input: Readonly<{ extras?: CockpitExtraProps }> = {}): Promise<HTMLElement> {
+async function mount(input: Readonly<{
+  extras?: CockpitExtraProps
+  liquidationRead?: Readonly<{ state: { state: 'available'; result: any }; reload: () => void }>
+}> = {}): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -63,7 +66,8 @@ async function mount(input: Readonly<{ extras?: CockpitExtraProps }> = {}): Prom
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
       text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
       positioningText: POSITIONING,
-      ...(input.extras === undefined ? {} : { extras: input.extras })
+      ...(input.extras === undefined ? {} : { extras: input.extras }),
+      ...(input.liquidationRead === undefined ? {} : { liquidationRead: input.liquidationRead })
     }) }))
   })
   return host
@@ -123,6 +127,55 @@ describe('抽屉第 ⑥–⑧ 段', () => {
   })
 })
 
+describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', () => {
+  const levels = [
+    { price: 44_000, notionalUsd: 9e8 },
+    { price: 45_000, notionalUsd: 2e8 },
+    { price: 46_000, notionalUsd: 4e8 },
+    { price: 48_000, notionalUsd: 6e8 },
+    { price: 49_000, notionalUsd: 3e8 }
+  ]
+
+  it('每个价位一条柱、现价虚线、上下最大清算区都由数据算出来', async () => {
+    const host = await mount({
+      extras,
+      liquidationRead: {
+        state: { state: 'available', result: {
+          state: 'available', asOf: AS_OF, asset: 'btc', lastPrice: 47_000,
+          rangeLow: 43_000, rangeHigh: 50_000, notionalUnit: 'usd', estimated: true, levels
+        } },
+        reload: () => undefined
+      }
+    })
+    const map = host.querySelector('[data-cockpit-extras="liquidation-map"]')
+    expect(map, '清算地图没画').not.toBeNull()
+    expect(map!.getAttribute('data-levels')).toBe('5')
+    expect(map!.querySelectorAll('[data-level-price]').length).toBe(5)
+    // 现价虚线 + 标签
+    expect(map!.getAttribute('data-last-price')).toBe('47000')
+    expect(map!.querySelector('[data-price-label]')?.textContent).toBe('47,000')
+    // 下方最大 = 44,000 那条（9e8），上方最大 = 48,000（6e8）；百分比由数据算
+    const below = map!.querySelector('[data-zone="below"]')
+    const above = map!.querySelector('[data-zone="above"]')
+    expect(below?.getAttribute('data-zone-price')).toBe('44000')
+    expect(below?.textContent).toContain('44,000')
+    expect(below?.textContent).toMatch(/−6\.38%/)
+    expect(above?.getAttribute('data-zone-price')).toBe('48000')
+    expect(above?.textContent).toMatch(/\+2\.13%/)
+    // 两条累计曲线 + 图例（不分杠杆档 + 估算）
+    expect(map!.querySelector('.mi-cockpit-drawer__map-cum-long')).not.toBeNull()
+    expect(map!.querySelector('.mi-cockpit-drawer__map-cum-short')).not.toBeNull()
+    expect(map!.textContent).toContain(DRAWER.mapLeverageNote)
+    expect(map!.textContent).toContain(DRAWER.heatmapEstimate)
+  })
+
+  it('没有清算档位：这一段写未接，不画空轴', async () => {
+    const host = await mount({ extras })
+    expect(host.querySelector('[data-cockpit-gap="liquidation-map"]')).not.toBeNull()
+    expect(host.querySelector('[data-cockpit-extras="liquidation-map"]')).toBeNull()
+  })
+})
+
 describe('第 ⑨ 段 · 清算热力图', () => {
   const heatmapExtras: CockpitExtraProps = {
     ...extras,
@@ -165,9 +218,9 @@ describe('第 ⑨ 段 · 清算热力图', () => {
     expect(host.querySelector('[data-cockpit-extras="liquidation-bars"]')).not.toBeNull()
   })
 
-  it('锚点扩到九颗，热力图有跳转目标', async () => {
+  it('锚点扩到十颗，热力图与清算地图都有跳转目标', async () => {
     const host = await mount({ extras: heatmapExtras })
-    expect(host.querySelectorAll('.mi-cockpit-drawer__nav a')).toHaveLength(9)
+    expect(host.querySelectorAll('.mi-cockpit-drawer__nav a')).toHaveLength(10)
     const link = host.querySelector('.mi-cockpit-drawer__nav a[data-cockpit-anchor="heatmap"]')
     expect(link?.textContent).toBe(DRAWER.anchorHeatmap)
     expect(host.querySelector('[data-cockpit-section="heatmap"]')).not.toBeNull()

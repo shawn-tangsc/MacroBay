@@ -2,7 +2,7 @@ import { Segmented } from '@platform/ui/components/segmented'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
-import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { CockpitDrawerSections, COCKPIT_DRAWER_SECTION_COUNT as DRAWER_SECTION_COUNT } from './CockpitDrawerSections'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
@@ -10,6 +10,7 @@ import type { CockpitDrawerText } from './cockpitText'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
+import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { useCockpitExtras } from '../../../pages/intelligence/useCockpitExtras'
 import type { PositioningPanelText } from '../positioning/positioningText'
@@ -78,10 +79,30 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
     <MiSideDrawer
       title={text.title}
       widthPx={cockpitDrawerWidthPx}
-      meta={<>
-        <span>{text.assetLabel.replace('{asset}', assetKey)}</span>
-        {asOf === undefined ? null : <span>{text.asOfLabel.replace('{time}', formatTime(asOf, 'minute'))}</span>}
-      </>}
+      /*
+       * 页头（2026-12-09，用户给参考样式）：左侧大圆头像 + 小标 + 大标题 + 两行副信息，
+       * 底部一行状态。头像用卡面同一张生肖图，不另找一张——两处必须是同一只狗。
+       */
+      headerSlot={(
+        <div className="mi-cockpit-drawer__header" data-cockpit-drawer-header="1">
+          <img className="mi-cockpit-drawer__avatar" src={dogUrl} alt="" data-cockpit-avatar="1" />
+          <div className="mi-cockpit-drawer__headlines">
+            <p className="mi-cockpit-drawer__kicker" data-cockpit-kicker="1">{text.headerKicker}</p>
+            <h2 className="mi-cockpit-drawer__title">{text.title}</h2>
+            <p className="mi-cockpit-drawer__meta-line">{text.assetLabel.replace('{asset}', assetKey)}</p>
+            {asOf === undefined ? null : (
+              <p className="mi-cockpit-drawer__meta-line">
+                {text.asOfLabel.replace('{time}', formatTime(asOf, 'minute'))}
+              </p>
+            )}
+            <p className="mi-cockpit-drawer__status" data-cockpit-status="1">
+              {text.headerStatus
+                .replace('{count}', String(DRAWER_SECTION_COUNT))
+                .replace('{time}', asOf === undefined ? '--:--' : formatTime(asOf, 'minute'))}
+            </p>
+          </div>
+        </div>
+      )}
       actions={
         /* 资产切换在页头：与卡面共用同一份状态，关掉再开还是原来那个。 */
         <Segmented
