@@ -207,7 +207,7 @@ export type MarketCalendarSource = Readonly<{ eventType: MarketCalendarEvent['ev
 export type { MarketCalendarDayNote, MarketCalendarOptionsExpiry, MarketCalendarOptionsExpiryLeg,
   MarketCalendarOptionsExpirySeriesEntry } from './marketCalendarPageFieldContracts'
 import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from './marketCalendarPageFieldContracts'
-import { isDayNotesStateForPage, isOptionsExpiryForPage, type MarketCalendarPageFieldPrimitives } from './marketCalendarPageFieldContracts'
+import { isDayNotesStateForPage, isOptionsExpiryForPage, webBackfillAlternatesFieldOk, type MarketCalendarPageFieldPrimitives } from './marketCalendarPageFieldContracts'
 export type MarketCalendarPage = Readonly<{ state: 'available'; month: string; locale: 'zh' | 'en'; asOf: string;
   events: readonly MarketCalendarEvent[]; sources: readonly MarketCalendarSource[];
   /**
@@ -364,9 +364,9 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     // 详情那一行就靠它。白名单漏了它，页面出口 `marketExact` 直接判非法——真实 11 月整月有 4 条
     // 带这个字段，于是整页「读不到」，而行级断言全绿（2026-11-30 的回归就是这么来的）。
     // 读者自己填的数只带来一个来源字段；不带它的时候页面形状与今天逐字一致。
-    'valueSources', 'webBackfill', 'sourceTitle']) &&
+    'valueSources', 'webBackfill', 'sourceTitle', 'webBackfillAlternates']) &&
     (!Object.hasOwn(value, 'valueSources') || isMarketCalendarValueSources((value as { valueSources?: unknown }).valueSources)) &&
-    (!Object.hasOwn(value, 'webBackfill') || isMarketCalendarWebBackfill((value as { webBackfill?: unknown }).webBackfill)) && (!Object.hasOwn(value, 'sourceTitle') || text((value as { sourceTitle?: unknown }).sourceTitle)) &&
+    (!Object.hasOwn(value, 'webBackfill') || isMarketCalendarWebBackfill((value as { webBackfill?: unknown }).webBackfill)) && webBackfillAlternatesFieldOk(value as Record<string, unknown>) && (!Object.hasOwn(value, 'sourceTitle') || text((value as { sourceTitle?: unknown }).sourceTitle)) &&
     (!Object.hasOwn(value, 'timePrecision') || value.timePrecision === 'minute' || value.timePrecision === 'date') &&
     (!Object.hasOwn(value, 'releaseStatus') || (marketCalendarPublicPolicy.releaseStatuses as readonly string[]).includes(String(value.releaseStatus))) &&
     (!Object.hasOwn(value, 'rowKind') || value.rowKind === 'release' || value.rowKind === 'estimate') && (!Object.hasOwn(value, 'releaseTimeSource') || value.releaseTimeSource === 'user-edited') &&

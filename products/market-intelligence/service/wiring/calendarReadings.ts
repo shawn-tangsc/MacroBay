@@ -10,6 +10,7 @@ import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketC
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
 import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { calendarValueKey } from '../intelligence/macro-calendar/macroCalendarManualValues'
+import { webBackfillAlternates } from '../intelligence/macro-calendar/marketCalendarWebBackfill'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
@@ -235,7 +236,18 @@ export function wireCalendarReadings(input: Readonly<{
     // 同一层覆盖、同一处贴上：月格/当日列表/播报读的都是这里出去的这一刻。
     ...(input.releaseTimeOverrides === undefined ? {} : {
       readManualReleaseTime: (eventKey: string) => input.releaseTimeOverrides!.get(eventKey)
-    })
+    }),
+    /**
+     * 共识的「另一个数」（Chief 2026-12-10 §2.4）：同一格上被拒的那几次抓取并列给读者看。
+     * 读的是值回补那张审计表，键与写入口同一个（`calendarValueKey`）。
+     */
+    readWebConsensusAlternates: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string;
+      effective?: string }>) => {
+      const valueKey = calendarValueKey(identity)
+      return valueKey === undefined ? undefined : webBackfillAlternates(input.database, {
+        valueKey, measure: 'consensus', ...(identity.effective === undefined ? {} : { effective: identity.effective })
+      })
+    }
   })
   /**
    * 渲染口那条读口要的一份补充：**观测里没有、标准表里有的到期事件族**（整月、不分页）。

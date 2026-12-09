@@ -80,6 +80,8 @@ export function createStandardMonthPageReader(deps: Readonly<{
    * 不传＝这条读路没带上覆盖层，那么改过的时间在月格/当日列表/播报里永远回不去源头那一份。
    */
   readManualReleaseTime?: StandardEventContext['readManualReleaseTime']
+  /** 共识的「另一个数」（冲突并列），与值回补共用同一份审计。 */
+  readWebConsensusAlternates?: StandardEventContext['readWebConsensusAlternates']
 }>): StandardMonthPageReader {
   const contexts = new Map<string, { month: string; locale: 'zh' | 'en'; asOf: string; offset: number }>()
   const limit = deps.limit ?? marketCalendarPublicPolicy.maximumEvents
@@ -96,6 +98,7 @@ export function createStandardMonthPageReader(deps: Readonly<{
       locale: input.locale, resolveTitle: deps.resolveTitle,
       ...(deps.readManualValue === undefined ? {} : { readManualValue: deps.readManualValue }),
       ...(deps.readManualReleaseTime === undefined ? {} : { readManualReleaseTime: deps.readManualReleaseTime }),
+      ...(deps.readWebConsensusAlternates === undefined ? {} : { readWebConsensusAlternates: deps.readWebConsensusAlternates }),
       ...(deps.sourceOf === undefined ? {} : {
         resolveSource: (row: Readonly<{ sourceProviderId: string }>) =>
           deps.sourceOf!({ sourceProviderId: row.sourceProviderId })

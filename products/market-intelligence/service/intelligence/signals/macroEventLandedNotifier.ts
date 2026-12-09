@@ -82,7 +82,12 @@ export type LandingSelection = Readonly<{
    * 分两种：算不出偏差（缺预期、单位对不上），以及没过阈值（例行发布）。两种都不报，但**必须
    * 能被数出来**——否则「筛得对」和「读漏了」在日志里长得一模一样。
    */
-  suppressed: Readonly<{ notComparable: number; belowThreshold: number; missingTitle: number; importanceNotSelected: number }>
+  /**
+   * `webConsensus`：预期是网上抓来的，所以**不参与偏离判定**（Chief 2026-12-10 §2.7）。
+   * 单独一档，不并进 `notComparable`——那一档说的是「算不出偏差」，这里说的是「算得出但不该用它」。
+   */
+  suppressed: Readonly<{ notComparable: number; belowThreshold: number; missingTitle: number; importanceNotSelected: number;
+    webConsensus: number }>
 }>
 
 /**
@@ -119,7 +124,8 @@ export function selectLandedReleases(
 ): LandingSelection {
   const asOfMs = Date.parse(asOf)
   if (!Number.isFinite(asOfMs)) {
-    return Object.freeze({ landings: [], suppressed: { notComparable: 0, belowThreshold: 0, missingTitle: 0, importanceNotSelected: 0 } })
+    return Object.freeze({ landings: [], suppressed: { notComparable: 0, belowThreshold: 0, missingTitle: 0,
+      importanceNotSelected: 0, webConsensus: 0 } })
   }
   const policy = providerReleaseSurprisePolicy
   const landings: MacroEventLanding[] = []
@@ -127,6 +133,8 @@ export function selectLandedReleases(
   let belowThreshold = 0
   let missingTitle = 0
   let importanceNotSelected = 0
+  /** 预期是网上抓来的：不算偏离、不发通知（单独一档，不冒充「不可比」）。 */
+  let webConsensus = 0
   const importance = filter?.importance ?? [policy.qualifyingImportance]
   const includeMatched = filter?.includeMatched === true
   for (const event of events) {
@@ -146,6 +154,12 @@ export function selectLandedReleases(
     // 指标名为空 → 标题会变成「美国  高于预期」：双空格、没有指标，比不发更糟。
     // 与「算不出偏差不报」同性质，所以算进 suppressed，而不是静默跳过。
     if (event.title.trim() === '') { missingTitle += 1; continue }
+    /**
+     * **网上共识不参与偏离判定**（Chief 2026-12-10 §2.7）：偏离通知是对读者的强断言，
+     * 不能建立在我方上网抓来的预期上——通知只认源公布的共识与盘口。
+     * 这条也顺带让「同一期只发一次」的名额不被它占掉：没进来就不占。
+     */
+    if (event.valueSources?.consensus === 'web-backfill') { webConsensus += 1; continue }
     const assessment = assessMarketCalendarSurprise(event.providerActual, event.consensus)
     const matched = includeMatched && assessment.direction === 'inline'
     if (!exceedsSurpriseTrigger(assessment) && !matched) {
@@ -177,7 +191,7 @@ export function selectLandedReleases(
   }
   return Object.freeze({
     landings: Object.freeze(landings),
-    suppressed: Object.freeze({ notComparable, belowThreshold, missingTitle, importanceNotSelected })
+    suppressed: Object.freeze({ notComparable, belowThreshold, missingTitle, importanceNotSelected, webConsensus })
   })
 }
 

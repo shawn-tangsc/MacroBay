@@ -156,6 +156,17 @@ export type MarketCalendarEvent = Readonly<{
   sourceTitle?: string
   webBackfill?: Readonly<Partial<Record<'actual' | 'previous' | 'consensus',
     Readonly<{ domain: string; sourceUrl: string; fetchedAt: string }>>>>
+  /**
+   * **同一格上另一个数**（Chief 2026-12-10 §2.4）：网上共识先到的那次是显示值，后来又抓到一个
+   * 不同的数——不覆盖，也不丢，并列出来让读者自己看（最多 3 条，按抓取时间倒序）。
+   * 只有「两源不一致」才有这个键；没有就不出现，不写空数组。
+   */
+  webBackfillAlternates?: readonly Readonly<{
+    value: string
+    domain?: string
+    sourceUrl?: string
+    fetchedAt: string
+  }>[]
 }>
 /**
  * The most recent refresh attempt for one source, whichever path ran it.

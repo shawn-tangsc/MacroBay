@@ -102,7 +102,7 @@ describe('macro event landed notifier', () => {
     // The two that were dropped for a reason worth counting are counted: "signed filter kept" and
     // "we read nothing" must not look the same in a log.
     // 低重要性那条现在**有名字地**被数出来（以前是静默跳过）：重要性的筛选也是「筛得对」的一部分。
-    expect(selection.suppressed).toEqual({ notComparable: 1, belowThreshold: 1, missingTitle: 0, importanceNotSelected: 1 })
+    expect(selection.suppressed).toEqual({ notComparable: 1, belowThreshold: 1, missingTitle: 0, importanceNotSelected: 1, webConsensus: 0 })
     // A release this process already announced is not announced again, even though the key would merge.
     expect(selectLandedReleases([event()], asOf, new Set(['US.CPI.RELEASE.2026-M08:2026-09-10T10:00:00.000Z'])).landings).toEqual([])
     // `eventKey` is a per-batch HMAC: two collections of one release carry different ones, so identity
@@ -188,7 +188,7 @@ describe('macro event landed notifier', () => {
     // 空标题会拼出「美国  高于预期」：双空格、没有指标，比不发更糟。纯空格走同一条路。
     const empty = selectLandedReleases([event({ title: '' })], asOf)
     expect(empty.landings).toHaveLength(0)
-    expect(empty.suppressed).toEqual({ notComparable: 0, belowThreshold: 0, missingTitle: 1, importanceNotSelected: 0 })
+    expect(empty.suppressed).toEqual({ notComparable: 0, belowThreshold: 0, missingTitle: 1, importanceNotSelected: 0, webConsensus: 0 })
     const blank = selectLandedReleases([event({ title: '   ' })], asOf)
     expect(blank.landings).toHaveLength(0)
     expect(blank.suppressed.missingTitle).toBe(1)

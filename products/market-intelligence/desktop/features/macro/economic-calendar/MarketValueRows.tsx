@@ -3,6 +3,7 @@ import { Check, Pencil, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { helpTrigger } from '@platform/ui/components/popover'
 import { calendarValueKey } from '../../../../service/intelligence/macro-calendar/macroCalendarManualValues'
 import type { MacroEconomicCalendarManualValueResult } from '../../../../contracts/macro/economicCalendarQueryContracts'
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
@@ -27,7 +28,9 @@ export type MarketValueWriteClient = Readonly<{
 
 type Field = 'consensus' | 'actual'
 type ValueError = 'empty' | 'format' | 'unit' | 'decimals'
-type RowValue = Readonly<{ displayValue?: string; manual: boolean; webBackfillDomain?: string }>
+type RowValue = Readonly<{ displayValue?: string; manual: boolean; webBackfillDomain?: string
+  /** 共识这一格上另一个被拒的数（「两源不一致」）：没有就不出现，不写空数组。 */
+  alternates?: readonly Readonly<{ value: string; domain?: string; sourceUrl?: string; fetchedAt: string }>[] }>
 
 /** `^-?\d+(\.\d{1,3})?$` 的那四条失败原因；顺序即提示优先级（说清怎么改，不说「格式错误」）。 */
 export function valueInputError(raw: string): ValueError | undefined {
@@ -70,7 +73,9 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
       manual: event.valueSources?.consensus === 'manual',
       // 网上回补值：行尾标「网上回补 · 域名」（用户 2026-12-07）。手填盖过之后不标——那已经是读者的数。
       ...(event.valueSources?.consensus === 'web-backfill' && event.webBackfill?.consensus !== undefined
-        ? { webBackfillDomain: event.webBackfill.consensus.domain } : {})
+        ? { webBackfillDomain: event.webBackfill.consensus.domain } : {}),
+      ...(event.webBackfillAlternates === undefined || event.webBackfillAlternates.length === 0
+        ? {} : { alternates: event.webBackfillAlternates })
     },
     actual: {
       ...(event.providerActual?.displayValue === undefined ? {} : { displayValue: event.providerActual.displayValue }),
@@ -84,7 +89,7 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
    * 组件**跟着它渲染的那条事件走**：抽屉重读回来（源补了值、读者刚保存过）时，行上的数与来源标记
    * 必须换成新的。只认 props 里这三个会变的东西——组件内部的编辑结果不在这里，保存后不会被冲掉。
    */
-  const signature = `${event.consensus?.displayValue ?? ''}|${event.providerActual?.displayValue ?? ''}|${event.valueSources?.updatedAt ?? ''}|${event.valueSources?.consensus ?? ''}|${event.valueSources?.actual ?? ''}|${event.webBackfill?.consensus?.fetchedAt ?? ''}|${event.webBackfill?.actual?.fetchedAt ?? ''}`
+  const signature = `${event.consensus?.displayValue ?? ''}|${event.providerActual?.displayValue ?? ''}|${event.valueSources?.updatedAt ?? ''}|${event.valueSources?.consensus ?? ''}|${event.valueSources?.actual ?? ''}|${event.webBackfill?.consensus?.fetchedAt ?? ''}|${event.webBackfill?.actual?.fetchedAt ?? ''}|${event.webBackfillAlternates?.map((alternate) => alternate.value).join(',') ?? ''}`
   const [rendered, setRendered] = useState(signature)
   if (rendered !== signature) {
     // React 允许在渲染期用新 props 调整自己的 state（会立刻重渲染，不产生第二次绘制）。
@@ -197,7 +202,16 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
         {value.manual ? <span className="mi-calendar-value__manual"> · {text.details.valueEdit.manual}</span> : null}
         {value.webBackfillDomain === undefined ? null
           : <span className="mi-calendar-value__manual" data-web-backfill={value.webBackfillDomain}>
-              · {text.details.valueEdit.webBackfill.replace('{domain}', value.webBackfillDomain)}
+              · {(field === 'consensus' ? text.details.valueEdit.webConsensus : text.details.valueEdit.webBackfill)
+                .replace('{domain}', value.webBackfillDomain)}
+            </span>}
+        {/* 「两源不一致」：并列的数与各自域名放进 ⓘ（多行说明不塞 tooltip），不替读者选。 */}
+        {value.alternates === undefined ? null
+          : <span className="mi-calendar-value__manual" data-web-consensus-conflict={value.alternates.length}>
+              · {text.details.valueEdit.webConsensusConflict}{' '}
+              {helpTrigger({ text: value.alternates.map((alternate) => text.details.valueEdit.webConsensusAlternate
+                .replace('{value}', alternate.value)
+                .replace('{domain}', alternate.domain ?? text.market.sourceUnknown ?? '')).join('\n') })}
             </span>}
       </span>
       {isEditing

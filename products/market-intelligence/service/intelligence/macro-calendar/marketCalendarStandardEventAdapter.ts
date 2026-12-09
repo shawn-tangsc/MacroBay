@@ -98,6 +98,12 @@ export type StandardEventContext = Readonly<{
    * 这条读路一次都没把那层覆盖贴回来——「保存了也没变」就是在这里断的。键用**行派生的
    * `eventKey`**（`eventKeyForIdentity`，跨改期稳定），与写入口同一个键。
    */
+  /**
+   * **同一格上另一个数**（Chief 2026-12-10 §2.4）：网上共识先到的那次是显示值，后来又抓到
+   * 不同的数——不覆盖，并列给读者看。键与写入口同一个（`国家|码|期次`），有效值由调用方给。
+   */
+  readWebConsensusAlternates?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string;
+    effective?: string }>) => readonly Readonly<{ value: string; domain?: string; sourceUrl?: string; fetchedAt: string }>[] | undefined
   readManualReleaseTime?: (eventKey: string) =>
     Readonly<{ scheduledAt: string; scheduledDate: string }> | undefined
   /**
@@ -170,6 +176,15 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
   const webBackfill = Object.freeze(Object.fromEntries(
     Object.entries(merged.provenance).filter(([measure]) => !(measure in overrideSides))
   )) as NonNullable<MarketCalendarEvent['webBackfill']>
+  /**
+   * 冲突并列只对**共识**：盘口/数据商的共识优先，网上共识只有排在最后才轮得到它；
+   * 并列的是「同一格上另一个被拒的数」，与有效值相同的尝试不列（那不是冲突）。
+   */
+  const consensusValue = withManual('consensus', value('consensus'))
+  const alternates = context.readWebConsensusAlternates === undefined || valueSources.consensus !== 'web-backfill'
+    ? undefined
+    : context.readWebConsensusAlternates({ countryCode: row.countryCode, metricKey: row.metricKey,
+      periodKey: row.periodKey, ...(consensusValue?.displayValue === undefined ? {} : { effective: consensusValue.displayValue }) })
   // 时刻覆盖：**键必须与写入口是同一个**（行派生的 eventKey，不带 scheduled_date，改期后仍找得到）。
   const eventKey = eventKeyForIdentity(row)
   const editedTime = context.readManualReleaseTime?.(eventKey)
@@ -201,7 +216,8 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     // 读者会在旧那天看到一个新时刻。日期型行被改出具体时刻后精度变 `minute`，
     // 当日排序与播报排档据此把它当有时刻的事件（原来它会因为 `date` 被跳过）。
     scheduledAt: editedTime?.scheduledAt ?? row.scheduledAt ?? `${row.scheduledDate}T00:00:00.000Z`,
-    consensus: withManual('consensus', value('consensus')),
+    consensus: consensusValue,
+    ...(alternates === undefined || alternates.length === 0 ? {} : { webBackfillAlternates: alternates }),
     providerPrevious: value('previous'),
     providerActual: withManual('actual', value('actual')),
     ...(Object.getOwnPropertyNames(valueSources).length === 0 ? {} : { valueSources }),
