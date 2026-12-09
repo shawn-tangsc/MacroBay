@@ -19,6 +19,10 @@ import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
  */
 
 /** 一次读取的硬上限，与 `listLatestSentiment` 的上限一致。 */
+/**
+ * 一次读取的行数上限：这是**读窗口**的技术上限（`listLatestSentiment` 一次最多 500 行），
+ * 不是分析额度——2026-12-09 放开额度时不放开它，否则一次扫描可能把整库读进内存。
+ */
 export const NEWS_SENTIMENT_SCAN_LIMIT = 500
 
 /** 判定窗口：与触发判据的时新闸同一个数——读得比它宽，多读的都是注定要被丢掉的行。 */
@@ -56,9 +60,22 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
       const triggerKey = signalTriggerKey(newsSentimentTriggerPolicy.moduleId, newsSentimentTriggerPolicy.ruleId)
       if (triggerKey === undefined) return []
       const signals: ModuleSignal[] = []
+      // **一天只放行 N 条**（2026-12-09 用户：频道额度撤掉，各模块自己的闸留着）。
+      // 按 UTC 日计、只在自动这条路上；被挡的条目仍在列表里，读者可手动按条解读（免闸）。
+      const dayOf = (value: string): string => value.slice(0, 10)
+      const today = dayOf(asOf)
+      let eligibleToday = 0
       for (const record of records) {
         const signal = newsSentimentSignalOf(record, { asOf, enabledAt })
-        if (signal !== undefined) signals.push(signal)
+        if (signal === undefined) continue
+        // 只数**今天发布**的那批：昨天的行不算进今天的额度。
+        if (dayOf(record.publishedAt ?? '') !== today) {
+          signals.push(signal)
+          continue
+        }
+        if (eligibleToday >= newsSentimentTriggerPolicy.dailyEligibleLimit) continue
+        eligibleToday += 1
+        signals.push(signal)
       }
       // 判定窗口固定 24 小时：牌子说的是「现在怎么样」，不跟卡片页签走。
       return withRuleWindow(signals, NEWS_SENTIMENT_WINDOW_BUCKETS)
