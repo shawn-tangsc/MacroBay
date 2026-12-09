@@ -48,15 +48,16 @@ which reads as a dull disc on screen. So it is re-laid for 12px:
 - **Glass shell:** a 1px opaque bright rim, a weak white edge, top-left lighting, bottom transmission;
   a 33%×25% specular (about 4×3px at 90% white), a small glint and a bottom caustic patch. The light
   theme has its own variant (body pressed to 72%, dark glass rim) or white on white loses the edge.
-- **Outer light (after the cut):** `::before` at `inset: -40%`, 40/20/7/2% fading by 74%; shadows
-  `0 0 6px 1px` at 55% and `0 0 14px 4px` at 30%.
+- **Outer light (cut twice, now small):** `::before` at `inset: -24%`, 34/18/6/1% fading by 70%;
+  shadows `0 0 5px 1px` at 55% and `0 0 10px 3px` at 21%. Measured 32/4/1 grey steps at 2/6/10px from
+  the ball edge, zero by 10px.
 - **Red ripple:** 12px → 28px, start opacity .6, 1.8s loop; not played under `prefers-reduced-motion`.
 
 Measured (1x, real palette and this stylesheet, 140×140): the weakest interior pixel on the dark card
 is 4.54:1 (red), the rest 5.9–7.3; the light card's body and edge are 4.6–5.7. On a light card the
 white core and specular sit near 1.0:1 — white on white is the physical ceiling, and the reference is
-itself an orb on a dark stage. The outer light reads 44/13/5 grey steps at 2/6/10px from the edge and
-reaches zero at 14px.
+itself an orb on a dark stage. The outer light reads 32/4/1 grey steps at 2/6/10px from the edge and
+reaches zero at 10px.
 
 ## Class names
 

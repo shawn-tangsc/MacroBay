@@ -14,6 +14,9 @@
  * 尺寸：**12px**（用户当天破一次尺寸档：8 → 12，§5 由界面设计同步）。光晕与波纹都画在盒子外面，不占布局。
  * 波纹：只有 `tone="bad"` 渲染，从球边扩到约 28px，`prefers-reduced-motion` 下不播。
  *
+ * 外圈光收得很小（用户 2026-12-09 两次拍板：先「辉光降低」，再「辉光小一点」）：
+ * `::before` -24% + 4px/9px 两层阴影，10px 内归零。球体的受光/厚度/底部透光是球感，不是辉光。
+ *
  * 颜色只从档位 token 推导（`--success` / `--caution` / `--danger` / `--muted`）；
  * `white` / `black` 只作玻璃的物理端点（镜面最亮、厚度最暗），不是调色板颜色。
  *
@@ -71,7 +74,7 @@
   /*
    * 玻璃感：1px 亮边（参考 2px→0.13px，12px 上按判据取 1px 最小可见）+ 弱白边（5px→0.3px）
    * + 左上受光（14/16/22 → 0.9/1/1.4）+ 右下厚度暗边（−18/−22/30 → −1.2/−1.4/2）
-   * + 底部透光（0/−16/22 → 0/−1/1.4）+ 两层外发光（用户 2026-12-09 拍板收一档：6px/1px/.55、14px/4px/.30）。
+   * + 底部透光（0/−16/22 → 0/−1/1.4）+ 两层外发光（用户 2026-12-09 再收一档：4px/.42、9px/.16）。
    */
   box-shadow:
     inset 0 0 0 1px var(--csl-glass-rim),
@@ -79,28 +82,28 @@
     inset 0.9px 1px 1.4px color-mix(in srgb, white 42%, transparent),
     inset -1.2px -1.4px 2px color-mix(in srgb, black 3%, transparent),
     inset 0 -1px 1.4px color-mix(in srgb, white 28%, transparent),
-    0 0 6px 1px color-mix(in srgb, var(--csl-core) 55%, transparent),
-    0 0 14px 4px color-mix(in srgb, var(--csl-core) 30%, transparent);
+    0 0 5px 1px color-mix(in srgb, var(--csl-core) 55%, transparent),
+    0 0 10px 3px color-mix(in srgb, var(--csl-core) 21%, transparent);
   vertical-align: middle;
 }
 
 /*
- * 外圈光晕：参考 `inset: -62%` + 五段淡出。用户 2026-12-09 拍板「辉光降低」：
- * 范围收到 −40%、透明度降到 .40/.20/.07/.02——球体和高光不动，只收外圈。
+ * 外圈光晕：参考 `inset: -62%` + 五段淡出，用户两次拍板后收到 `-24%`、26/12/4/1%，
+ * 到 70% 淡出——离球面 2px 约 25 灰阶、6px 基本没了、10px 归零。
  */
 .card-status-light::before {
   content: '';
   position: absolute;
-  inset: -40%;
+  inset: -24%;
   z-index: -1;
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--csl-core) 40%, transparent) 0%,
-    color-mix(in srgb, var(--csl-core) 20%, transparent) 26%,
-    color-mix(in srgb, var(--csl-core) 7%, transparent) 46%,
-    color-mix(in srgb, var(--csl-core) 2%, transparent) 62%,
-    transparent 74%
+    color-mix(in srgb, var(--csl-core) 34%, transparent) 0%,
+    color-mix(in srgb, var(--csl-core) 18%, transparent) 26%,
+    color-mix(in srgb, var(--csl-core) 6%, transparent) 46%,
+    color-mix(in srgb, var(--csl-core) 1%, transparent) 62%,
+    transparent 70%
   );
   pointer-events: none;
 }

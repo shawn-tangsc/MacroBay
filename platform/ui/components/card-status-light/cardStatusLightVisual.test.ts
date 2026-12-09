@@ -215,15 +215,15 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     expect(specular).not.toContain('blur')
   })
 
-  it('draws the halo in ::before, with the reference fade stops', () => {
+  it('keeps the outer glow small: -24% halo, and it fades out inside 10px', () => {
+    // 用户 2026-12-09 两次拍板：先「辉光降低」，再「辉光小一点」。球外只许有一圈很小的光。
     const halo = ruleBlock(LIGHT_CSS, '.card-status-light::before')
-    expect(halo).toContain('inset: -40%')
+    expect(halo).toContain('inset: -24%')
     expect(halo).toContain('z-index: -1')
-    // 用户 2026-12-09 拍板「辉光降低」：透明度收一档到 .40/.20/.07/.02。
-    for (const alpha of ['40%', '20%', '7%', '2%']) {
+    for (const alpha of ['34%', '18%', '6%', '1%']) {
       expect(halo).toContain(`var(--csl-core) ${alpha}, transparent`)
     }
-    expect(halo).toContain('transparent 74%')
+    expect(halo).toContain('transparent 70%')
     // 自己的层叠上下文：`z-index:-1` 只排到球后面，不会跑到卡面后面。
     expect(base()).toContain('isolation: isolate')
   })
@@ -235,11 +235,11 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     expect(shadow).toContain('inset 0.9px 1px 1.4px')
     expect(shadow).toContain('inset -1.2px -1.4px 2px')
     expect(shadow).toContain('inset 0 -1px 1.4px')
-    // 两层外发光按拍板收一档：6px/1px/.55、14px/4px/.30。
-    expect(shadow).toContain('0 0 6px 1px')
-    expect(shadow).toContain('0 0 14px 4px')
+    // 向外的只有两层很小的光：5px/1px/.55 与 10px/3px/.21（上一版是 6px/.55 与 14px/.30）。
+    expect(shadow).toContain('0 0 5px 1px')
+    expect(shadow).toContain('0 0 10px 3px')
     expect(shadow).toContain('55%, transparent)')
-    expect(shadow).toContain('30%, transparent)')
+    expect(shadow).toContain('21%, transparent)')
   })
 
   it('derives every tone from its own palette variable, with no per-tone override', () => {
