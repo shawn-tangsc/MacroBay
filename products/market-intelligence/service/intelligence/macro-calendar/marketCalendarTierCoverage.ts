@@ -14,6 +14,7 @@
  * 这里的判断本来也是按族做的（「非农分项都不进名字位」），前缀才如实表达这一点。
  */
 import { marketCalendarTierByMetricKey } from './marketCalendarMetricTiers'
+import { tierOfMetricKey } from './marketCalendarReleaseGroups'
 
 /** 一条「有意不纳入」规则：前缀 → 一句话理由。 */
 export type UntieredRule = Readonly<{ prefix: string; reason: string }>
@@ -45,7 +46,6 @@ export const untieredByDesign: readonly UntieredRule[] = Object.freeze([
   { prefix: 'US.API_', reason: '能源库存周报，非利率定价输入' },
   { prefix: 'US.EIA_', reason: '能源库存周报，非利率定价输入' },
   { prefix: 'US.BAKER_HUGHES_', reason: '钻井数，行业活动度，非利率定价输入' },
-  { prefix: 'US.FEDERAL_FUNDS_BENCHMARK.', reason: '利率本身不是发布，利率路径卡已承担' },
   { prefix: 'US.GSCPI.', reason: '全球供应链压力指数，月度且滞后，作参考不进名字位' },
   { prefix: 'US.NAHB_HOUSE_PRICE.', reason: '房价指数，频率与发布日不稳定' },
   { prefix: 'US.NAR_EXISTING_HOME_CONTRACTED_SALES.', reason: '成屋签约销售，前瞻性弱于母项' },
@@ -64,7 +64,13 @@ export type TierCoverageVerdict =
   | Readonly<{ kind: 'missing' }>
 
 export function tierCoverageOf(metricKey: string): TierCoverageVerdict {
-  const tier = marketCalendarTierByMetricKey[metricKey]
+  /**
+   * **先问唯一的分级判据**（用户 2026-12-10）：分级除了手写表，还有规则算出来的那一档
+   * （美国的利率发布：`US.FOMC.` / `US.FEDERAL_FUNDS_BENCHMARK.` / 美国 `.POLICY_RATE.`）。
+   * 这里只查静态表的话，`US.FEDERAL_FUNDS_BENCHMARK.*` 会被判成「没有分级」，
+   * 于是那条「有意不纳入」的例外成了唯一解释——两处各说一套，正是要撤掉的东西。
+   */
+  const tier = tierOfMetricKey(metricKey)
   if (tier !== undefined) return { kind: 'tiered', tier }
   const rule = untieredByDesign.find((entry) => metricKey.startsWith(entry.prefix))
   if (rule !== undefined) return { kind: 'excluded', reason: rule.reason }

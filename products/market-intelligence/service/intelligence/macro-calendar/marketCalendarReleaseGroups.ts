@@ -1,4 +1,5 @@
 import { germanTierByMetricKey } from './marketCalendarGermanSourceMappings'
+import { fomcDecisionReleaseGroup, releaseGroupOfMetricKey } from './marketCalendarReleaseGroupAliases'
 import type { UsMetricCode } from './marketCalendarCodeNames'
 
 /**
@@ -329,9 +330,52 @@ export const marketCalendarTierByMetricKey: Readonly<Record<string, 1 | 2 | 3>> 
   'US.ADP.SA.CHANGE': 2
 } satisfies Readonly<Partial<Record<UsMetricCode, 1 | 2 | 3>>>)
 
-/** 一个码的分级；没标就是「未分级」（返回 `undefined`，不返回 4）。 */
+/** 码的第一段就是国家码（`US.FOMC.2026-12-09` → `US`）：分级的国家维度从这里来。 */
+export function countryCodeOfMetricKey(metricKey: string): string | undefined {
+  const head = metricKey.split('.')[0]
+  return head !== undefined && /^[A-Z]{2,3}$/.test(head) ? head : undefined
+}
+
+/**
+ * **分级带国家维度**（用户 2026-12-10「国家要分的」，Chief 并成一条）：
+ * 先定国家、再按那个国家自己的表查——**美国的「利率发布＝一级」只作用于美国码**，
+ * 别国撞上同一个指标族不会被算成美国的一级。
+ *
+ * 美国：`US.FOMC.`（美联储决议）、`US.FEDERAL_FUNDS_BENCHMARK.`（联邦基金利率本身）、
+ * 美国 `.POLICY_RATE.` → 一级；其码按美国那张表。
+ * 其他国家：只查各自国家的表（现在只有德国那张）；没有就是**未分级**——它们的政策利率
+ * 仍是高重要性事件（importance 是源给的证据），但不占一级名字位、不按一级排播报。
+ *
+ * 利率发布组（`us-fomc-decision`）是美国的：组内政策声明、发布会没有 `POLICY_RATE` 段，
+ * 但也是那一场决议的分项——按**组**判一次，不在这里再列一遍码。
+ */
+export function tierOf(country: string | undefined, metricKey: string): 1 | 2 | 3 | undefined {
+  const resolved = country === undefined || country === '' ? countryCodeOfMetricKey(metricKey) : country
+  const isUnitedStates = resolved === 'US'
+  if (isUnitedStates && isUsRateReleaseKey(metricKey)) return 1
+  if (releaseGroupOfMetricKey(metricKey) === fomcDecisionReleaseGroup) return 1
+  if (resolved === 'DE') return germanTierByMetricKey[metricKey]
+  return isUnitedStates ? marketCalendarTierByMetricKey[metricKey] : undefined
+}
+
+/** 一个码的分级；没标就是「未分级」（返回 `undefined`，不返回 4）。国家从码的第一段取。 */
 export function tierOfMetricKey(metricKey: string): 1 | 2 | 3 | undefined {
-  return marketCalendarTierByMetricKey[metricKey] ?? germanTierByMetricKey[metricKey]
+  return tierOf(countryCodeOfMetricKey(metricKey), metricKey)
+}
+
+/** 老调用点的写法：按码自身推国家（等价于 `tierOf(countryCodeOfMetricKey(key), key)`）。 */
+export function isPolicyRateDecisionKey(metricKey: string): boolean {
+  const country = countryCodeOfMetricKey(metricKey)
+  return country === 'US' ? isUsRateReleaseKey(metricKey) : releaseGroupOfMetricKey(metricKey) === fomcDecisionReleaseGroup
+}
+
+/**
+ * 美国的「利率发布」三种写法：美联储会议前缀、联邦基金利率本身、美国的政策利率段。
+ * **只在国家判定为美国之后才问它**——这就是「带 POLICY_RATE 就一级」那个宽口径的收窄处。
+ */
+export function isUsRateReleaseKey(metricKey: string): boolean {
+  return metricKey.startsWith('US.FOMC.') || metricKey.startsWith('US.FEDERAL_FUNDS_BENCHMARK.') ||
+    (countryCodeOfMetricKey(metricKey) === 'US' && metricKey.split('.').includes('POLICY_RATE'))
 }
 
 /** 一级码集合：配额与缺口检查用它，别在调用点各自写一份。 */
