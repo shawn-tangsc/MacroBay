@@ -33,7 +33,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 3
 
-export const AGENT_ROLE_SEED_VERSION = 6
+export const AGENT_ROLE_SEED_VERSION = 7
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -62,8 +62,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'b981130e',
-  previous: Object.freeze({ version: 5, digest: 'adee18bd' })
+  digest: 'aacccfa0',
+  previous: Object.freeze({ version: 6, digest: 'b981130e' })
 })
 
 export type AgentRole = Readonly<{
@@ -105,9 +105,14 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'calendarBroadcast', emoji: '🐂', zh: '丑牛', en: 'Ox',
     agentId: 'zodiac-ox', title: '丑牛 · 日历播报',
-    description: '读日历上每场发布的名字、时刻与剩余时间；只播三样，不解读、不代发。',
-    skillIds: ['calendar-broadcast-skill-v1'],
-    toolIds: ['query_macro_calendar', 'get_calendar_state', 'get_source_health'],
+    description: '读日历上每场发布的名字、时刻与剩余时间；发布到点后，用自己那份 skill 讲这一场的偏离与含义。',
+    // 两本：播报（只播三样）+ 它自己的发布解读（不与他人共用同一份文本，用户 2026-12 定）。
+    skillIds: ['calendar-broadcast-skill-v1', 'ox-macro-event-analysis-skill-v1'],
+    // 解读要读的宏观读数与定价：全是只读口。
+    toolIds: [
+      'query_macro_calendar', 'get_calendar_state', 'get_source_health',
+      'get_macro_rates_snapshot', 'get_policy_path', 'get_macro_market_snapshot', 'get_market_analysis_context', 'explain_figure'
+    ],
     order: '0200'
   },
   {

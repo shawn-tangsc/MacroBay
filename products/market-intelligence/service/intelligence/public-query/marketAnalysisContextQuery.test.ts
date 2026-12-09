@@ -388,8 +388,13 @@ describe('market analysis data-access matrix', () => {
       'market-state-skill-v1',
       'daily-review-skill-v1',
       'market-trading-skill-v1',
+      // 2026-12-09 巳蛇（审稿发帖）拆成三本，这份期望当时没跟；2026-12-10 与丑牛那份一起补齐。
+      'publish-angle-skill-v1',
+      'publish-write-skill-v1',
       'publish-review-skill-v1',
       'calendar-broadcast-skill-v1',
+      // 2026-12-10 加：丑牛自己的发布解读（与辰龙那份分开，用户 2026-12 定）。
+      'ox-macro-event-analysis-skill-v1',
       'fear-greed-skill-v1',
       'daily-briefing-skill-v1',
       'funds-skill-v1',

@@ -21,6 +21,7 @@ import { mergeAgentStoreSeeds } from '@platform/ai/agent-platform/store/agentPer
 import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
 
 import { buildZodiacAgentSeed, legacyZodiacPersonaPrefixes } from './zodiacAgentSeed'
+import { createProductAgentSeed as createOxSeed } from './zodiac/ox'
 
 /**
  * 十二生肖智能体（用户 2026-12-05：注册 12 个，做成通用方式）。
@@ -414,6 +415,34 @@ describe('十二生肖智能体', () => {
       expect(plan.instructions, plan.id).toContain('只读工具取数')
       expect(plan.instructions, plan.id).toContain('get_')
     }
+  })
+
+  it('mounts 丑牛\'s own macro analysis skill on its analysis entry, never the dragon\'s', () => {
+    /* 用户 2026-12 定：丑牛的分析有自己的套路，后面会和辰龙的分开，不共用同一份 skill。
+       这条钉四件事：①角色表（能力声明）挂的是自己那份；②产品 seed 交出去的也是它；
+       ③SKILL.md 与辰龙那份不是同一个文件、也不指向辰龙；④旁路分析入口（preset 的 skillDirs）同样挂它。
+       挂错（换成 macro-event-analysis-skill-v1）即红。 */
+    const oxSkillId = 'ox-macro-event-analysis-skill-v1'
+    const dragonSkillId = 'macro-event-analysis-skill-v1'
+    const role = agentRoleOf('zodiac-ox')
+    expect(role.skillIds).toContain(oxSkillId)
+    expect(role.skillIds).not.toContain(dragonSkillId)
+
+    const seed = createOxSeed([], { language: 'zh-CN' })
+    const mounted = seed.agentSkills!.map((skill) => skill.skillId).sort()
+    expect(mounted).toEqual(['calendar-broadcast-skill-v1', oxSkillId])
+    expect(seed.agents![0]!.instructions).toContain('ox-macro-event-analysis')
+
+    // 文本独立：不是复制粘贴的同一份，也不引用辰龙那份 skill 的 id。
+    const oxText = readFileSync(join(SKILLS_DIR, 'ox-macro-event-analysis', 'SKILL.md'), 'utf8')
+    const dragonText = readFileSync(join(SKILLS_DIR, 'macro-event-analysis', 'SKILL.md'), 'utf8')
+    expect(oxText).not.toBe(dragonText)
+    expect(oxText).not.toContain(dragonSkillId)
+    expect(oxText).not.toContain('固定七步')
+
+    // 旁路分析入口（DSH preset）也挂它：skillDirs 来自角色表，不能是另一只的。
+    const preset = BYPASS_PRESETS.find((entry) => entry.id === 'zodiac-ox')!
+    expect(preset.skillDirs ?? [preset.skillDir]).toEqual(['calendar-broadcast', 'ox-macro-event-analysis'])
   })
 
   it('does not hard-code any zodiac agent in the registry source (it must come from the table)', () => {

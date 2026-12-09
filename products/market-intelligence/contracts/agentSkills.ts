@@ -75,6 +75,12 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/calendar-broadcast'
   },
   {
+    id: 'ox-macro-event-analysis-skill-v1',
+    title: '日历发布解读（丑牛）',
+    description: '丑牛自己的宏观发布解读：先核对发布与共识，再讲偏离、对利率与风险资产的含义、什么条件下判断失效。',
+    module: './agents/skills/ox-macro-event-analysis'
+  },
+  {
     id: 'fear-greed-skill-v1',
     title: '恐惧贪婪（寅虎）',
     description: '看情绪换没换档、期权偏斜同不同意，按代码里的触发口径解释为什么跑。',
