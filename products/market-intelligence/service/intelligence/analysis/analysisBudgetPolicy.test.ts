@@ -198,9 +198,9 @@ it('caps ust-rates at two runs a day inside the event line', () => {
 })
 
 it('leaves a module without a declared quota exactly as it is today', () => {
-  // 反向守卫：只登记声明过的模块。ETF / 持仓 / 舆情 / 费率跑满 20 次仍然是线在管。
-  // （国债 2026-12-06 起登记了 daily 2，所以它不在这一组里——见上面那条用例。）
-  for (const moduleId of ['etf-flows', 'open-interest', 'news-sentiment', 'funding-rate']) {
+  // 反向守卫：只登记声明过的模块。ETF / 持仓 / 费率跑满 20 次仍然是线在管。
+  // （舆情 2026-12-09 起登记了 daily 10、国债 2026-12-06 起登记了 daily 2，所以它们不在这一组里。）
+  for (const moduleId of ['etf-flows', 'open-interest', 'funding-rate']) {
     expect(decideBudget({
       triggerKey: `signal.${moduleId}.some-rule`, ...roomy,
       eventRunsToday: 20, eventRunsTodayByModule: { [moduleId]: 20 }
@@ -293,4 +293,46 @@ it('keeps the breaker and the coalescing window inside observation mode', () => 
   })
   // 人去点的那一次仍然完全豁免。
   expect(decideBudget({ triggerKey: 'manual.refresh', ...roomy, now: inside })).toEqual({ decision: 'queued', reasonCode: null })
+})
+
+/**
+ * 重点舆情自己的模块闸（申猴 2026-12-09 真库核查后定）。
+ *
+ * 背景：频道级 30 条额度被用户同日撤掉，但那是**共用一份**的额度，撤掉不等于这条线可以一天跑 41 次。
+ * 同一天 41 个事件组各起一次运行、推送 28 条，读者看到的是刷屏；门槛与归并键都在按预期工作，
+ * 缺的是这条线自己的频次闸。
+ */
+it('gives the news line its own daily gate, at the number the evidence supports', () => {
+  expect(analysisBudgetPolicy.moduleQuotas['news-sentiment']).toEqual({ daily: 10 })
+  const news = (overrides: Partial<AnalysisBudgetInput> = {}) =>
+    decideBudget({ triggerKey: 'signal.news-sentiment.strong-story', ...roomy, ...overrides })
+  expect(news({ eventRunsToday: 9, eventRunsTodayByModule: { 'news-sentiment': 9 } }))
+    .toEqual({ decision: 'queued', reasonCode: null })
+  expect(news({ eventRunsToday: 10, eventRunsTodayByModule: { 'news-sentiment': 10 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
+  // 别的模块的额度不动：同一天资金面照跑。
+  expect(decideBudget({
+    triggerKey: 'signal.capital.stablecoin-daily-arrival', ...roomy,
+    eventRunsToday: 10, eventRunsTodayByModule: { 'news-sentiment': 10 }
+  })).toEqual({ decision: 'queued', reasonCode: null })
+})
+
+it('keeps the news gate closed inside the observation window, and only that one', () => {
+  const inside = '2026-12-09T12:00:00.000Z'
+  // 观察窗放开的数字上限里**不含**这条：它是产品口径，不是这轮要量的调用量。
+  // 不豁免的话，加多少额度都要等到 12-10 23:59 之后才生效，中间照样一天 40+。
+  expect(decideBudget({
+    triggerKey: 'signal.news-sentiment.strong-story', ...roomy, now: inside,
+    eventRunsToday: 10, eventRunsTodayByModule: { 'news-sentiment': 10 }
+  })).toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
+  // 对照：市场状态的 12 次在窗内仍然按观察模式放行并留对照记录。
+  expect(decideBudget({
+    triggerKey: 'signal.market-state.sharp-move', ...roomy, now: inside,
+    eventRunsTodayByModule: { 'market-state': 12 }
+  })).toMatchObject({ decision: 'queued', observation: { wouldBlockedReason: 'module-day-budget-exhausted' } })
+  // 窗外与窗内同一条判据，不许出现「窗外才挡」的两套语义。
+  expect(decideBudget({
+    triggerKey: 'signal.news-sentiment.strong-story', ...roomy, now: '2026-12-11T00:01:00.000Z',
+    eventRunsToday: 10, eventRunsTodayByModule: { 'news-sentiment': 10 }
+  })).toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
 })

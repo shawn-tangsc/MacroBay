@@ -24,6 +24,18 @@ import { analysisRunLineOf, isGateExempt, signalModuleOf } from './analysisTrigg
  * 这个说法从此指的就是这里——数字只有这一份，别处只读。
  */
 const moduleDailyQuotas: Readonly<Record<string, Readonly<{ daily: number }>>> = Object.freeze({
+  /**
+   * 重点舆情：**一天 10 次**（申猴 2026-12-09 真库核查后定的刻度）。
+   *
+   * 为什么是 10：频道级 30 条额度已被用户 2026-12-09 撤掉，撤的是**共用一份**的那条，不是这个模块
+   * 该跑几次的问题。同一天 41 条强新闻各起一次运行、28 条推出去，读者看到的是刷屏，所以这里给这条线
+   * 自己的闸。刻度取近 14 天已发布条数的中位（8.5）到峰值（17）之间的下沿，并与手机「10 条故事/日」
+   * 对齐——一天最多 10 条解读，第 11 条起不再花模型调用。
+   *
+   * 为什么不改 4–5 档门槛、不动归并判据：门槛与归并键都在按预期工作（41 个事件组、0 条 duplicate），
+   * 收的是**频次**，不是准入。
+   */
+  'news-sentiment': Object.freeze({ daily: 10 }),
   'market-state': Object.freeze({ daily: 12 }),
   /**
    * 恐惧贪婪：一天 1 次——「每日 1 次」与「24 小时」是同一个账本桶的两面，不是两条规则
@@ -137,7 +149,15 @@ export const budgetObservation = Object.freeze({
   /** = 2026-12-10T23:59:59+08:00。留 ISO-UTC 形式，比较只用 Date.parse。 */
   endsAtUtc: '2026-12-10T15:59:59.000Z',
   dailyBreaker: 300,
-  reasonCode: 'budget-observation-breaker'
+  reasonCode: 'budget-observation-breaker',
+  /**
+   * 观察窗内**照常执行**的模块额度（2026-12-09）。
+   *
+   * 观察窗是「看真实调用量」，前提是那条线还在按自己的闸跑。重点舆情一天 41 条运行、28 条推送
+   * 是它自己的模块闸缺位，不是观察窗要量到的东西；不豁免这一条，加多少额度都要等到窗口结束
+   * （12-10 23:59+08:00）才生效，中间照样刷屏。所以只放开别的数字上限，这一条照挡。
+   */
+  enforcedModules: Object.freeze(['news-sentiment'])
 })
 
 /** 这一刻是否处于观察窗内：开关关着、或已过截止时刻都为 false（到点自动恢复）。 */
@@ -222,8 +242,14 @@ export function decideBudget(input: AnalysisBudgetInput): BudgetDecision {
   const observing = isBudgetObservationActive(input.now)
   // 观察模式的**对照**：把本来会拒绝的那一条记下来，但决定仍是放行。
   let wouldBlocked: BudgetDecision | undefined
-  const deny = (reasonCode: string, dailyQuota?: DailyQuota): BudgetDecision | undefined => {
-    if (!observing) return skip(reasonCode, dailyQuota)
+  const deny = (
+    reasonCode: string,
+    dailyQuota?: DailyQuota,
+    options?: Readonly<{ enforceDuringObservation?: boolean }>
+  ): BudgetDecision | undefined => {
+    // 观察窗默认把「本来会拒」改成放行并留对照；`enforceDuringObservation` 的模块例外——
+    // 它的额度是产品口径，不是这轮要量的调用量（见 `budgetObservation.enforcedModules`）。
+    if (!observing || options?.enforceDuringObservation === true) return skip(reasonCode, dailyQuota)
     if (wouldBlocked === undefined) wouldBlocked = { decision: 'skipped', reasonCode, ...(dailyQuota === undefined ? {} : { dailyQuota }) }
     return undefined
   }
@@ -264,7 +290,9 @@ export function decideBudget(input: AnalysisBudgetInput): BudgetDecision {
   const moduleId = signalModuleOf(input.triggerKey)
   const moduleQuota = moduleId === undefined ? undefined : analysisBudgetPolicy.moduleQuotas[moduleId]
   const moduleDenial = moduleId !== undefined && moduleQuota !== undefined && (input.eventRunsTodayByModule[moduleId] ?? 0) >= moduleQuota.daily
-    ? deny(analysisBudgetPolicy.reasonCodes.moduleDaily)
+    ? deny(analysisBudgetPolicy.reasonCodes.moduleDaily, undefined, {
+      enforceDuringObservation: budgetObservation.enforcedModules.includes(moduleId)
+    })
     : undefined
   if (moduleDenial !== undefined) return moduleDenial
   // Global gates last: a data-driven line inside its own quota is still refused once the whole day
