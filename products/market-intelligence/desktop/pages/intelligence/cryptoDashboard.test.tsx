@@ -1618,6 +1618,22 @@ describe('the defensive premium band', () => {
     }
   })
 
+  it('measures the left gap from grid.left alone — containLabel must stay off', () => {
+    // 用户 2026-12-09 真机：「走势图左边间距太大」。
+    // 根因是 `containLabel: true`：ECharts 会在 `left` 之外**再让出标签宽度**，
+    // 「100」到曲线被撑两遍（真机约 60，而 left 写的是 24）。关掉之后 left 才是确定距离。
+    const left = fearGreedChartOption({ days: ['2026-12-01', '2026-12-02'], points: [], palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK } as never) as { grid?: { left?: number; right?: number; containLabel?: boolean } }
+    const right = skewChartOption({ points: skewPoints(30), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK }) as { grid?: { left?: number; right?: number; containLabel?: boolean } }
+    // 两张图都必须显式关掉，且 `left` 同值——改一处或另写数字就红。
+    expect(left.grid?.containLabel).toBe(false)
+    expect(right.grid?.containLabel).toBe(false)
+    expect(left.grid?.left).toBe(24)
+    expect(right.grid?.left).toBe(24)
+    // 净绘图宽由 left/right 直接决定（列宽 420）：420 − 24 − 0 = 396，两图相等。
+    expect(420 - (left.grid!.left ?? 0) - (left.grid!.right ?? 0)).toBe(396)
+    expect(420 - (right.grid!.left ?? 0) - (right.grid!.right ?? 0)).toBe(396)
+  })
+
   it('uses one Y-axis tick count for both charts, and anchors the reading to the box bottom', () => {
     // 用户 2026-12-09 两处：① 左 100/50/0 三档、右 24.8/18.8/12.8/6.8 四档——同一张卡像两套尺子；
     // ② 三列内容底不齐。两件的判据都在配置层，能反向跑红：

@@ -51,10 +51,14 @@ const CHART_Y_AXIS_SPLIT_NUMBER = 4
 
 /** 偏斜：图位 168 里扣掉上面 12、下面 24（日期），中间 132 给曲线。
  *  单位名 2026-11-22 起重排：不再画在图里，改由读数字与行名带出（`10.9 百分点`）。 */
-// 左 **24**（用户 2026-12-09「数轴的宽度放小一点」；原 32 偏宽）。这是**绘图留白**，不是间距——
+// 左 **24** 且 `containLabel: false`（用户 2026-12-09 真机：「走势图左边间距太大」）。
+// `containLabel: true` 时 ECharts 会在 `left` 之外**再让出标签宽度**，「100」到曲线被撑了两遍
+// （真机看着约 60，而 `left` 写的是 24）。关掉之后 `left` 就是「容器左缘 → 绘图区左缘」的确定距离。
+// 左 24 的由来：`100` 三个字按 11px 约 19 宽，留约 5 的呼吸；被裁就加到 28，不回 32。
+// 这是**绘图留白**，不是间距——
 // 它按标签实测宽度定，不是主档值：`100` 三个字符加 8 的间距约 24，再多就是白留的。
 // 底线是「三位数不许被裁」：真机上 100 若贴边或压线，退 26，不回 32。
-const SKEW_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: true } as const
+const SKEW_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: false } as const
 
 /**
  * 恐惧贪婪的留白：左右下三项维持改造前那套，上 34 → 12（量程 `指数 0–100` 挪到行名后缀，图里不再有那行字）。
@@ -67,7 +71,7 @@ const SKEW_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: true }
  * 三个字符的 `100` 加 8 的间距约 32。左列自己也限宽 176，两头一起保证不越界。
  */
 // 右 0：右缘要吃到图位边（= 卡边 − 12），呼吸由卡根 padding 负责；见下方 alignMaxLabel 那段。
-const FEAR_GREED_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: true } as const
+const FEAR_GREED_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: false } as const
 
 function axisLabelFormatter(day: string): string {
   // 源日就是 `YYYY-MM-DD`：只印月-日，不换算时区、不带钟点。
