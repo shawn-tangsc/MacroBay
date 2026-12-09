@@ -248,6 +248,8 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('分析分节换了个脸')
     expect(write).toContain('同一 emoji 连用三次以上')
     expect(write).toContain('表情 3–6 个且不代替词')
+    // 「用 emoji 冒充结构」全文件唯一（审稿对照里是「冒充分节」，不是这句）——删掉它必须红。
+    expect(write).toContain('用 emoji 冒充结构')
     // 用户 2026-12-10：正文里首次提标的也用 cashtag（X 会挂实时价）——$BTC／$NVDA，同一标的全文只带一次。
     expect(write).toContain('同一个标的全文只带一次')
     expect(write).toContain('不许 `$美联储`')
