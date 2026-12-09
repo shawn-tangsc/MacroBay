@@ -185,12 +185,17 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     expect(base()).toContain('var(--csl-solid)')
   })
 
-  it('draws no big haze: the outer light is a 3px soft edge plus a faint 7px rim', () => {
+  it('glows in three layers, and none of them is a 20px+ haze', () => {
     const shadow = /box-shadow:([\s\S]*?);/u.exec(base())?.[1] ?? ''
-    expect(shadow).toContain('0 0 3px')
-    expect(shadow).toContain('0 0 7px')
-    // 没有比 7px 更大的模糊：20–30px 的雾圈正是被用户否掉的那一版。
-    expect(shadow).not.toMatch(/0 0 (?:[89]|\d{2,})px/u)
+    expect(shadow).toContain('0 0 6px')
+    expect(shadow).toContain('0 0 12px')
+    expect(shadow).toContain('0 0 20px')
+    // 上限钉死：最外层 20px 模糊、15% 浓度，实测 14px 内收干净；
+    // 再大就是被用户否掉的二十几像素雾圈（上一版 26–30px）。
+    expect(shadow).not.toMatch(/0 0 (?:2[1-9]|[3-9]\d)px/u)
+    expect(base()).toContain('--csl-glow-near: 70%')
+    expect(base()).toContain('--csl-glow-mid: 38%')
+    expect(base()).toContain('--csl-glow-far: 15%')
   })
 
   it('orders the four tones: red brightest, green and amber together, grey weakest but not off', () => {
@@ -201,13 +206,13 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     }
     const bad = ruleBlock(LIGHT_CSS, '.card-status-light--bad')
     const muted = ruleBlock(LIGHT_CSS, '.card-status-light--muted')
-    for (const layer of ['csl-edge', 'csl-outer'] as const) {
+    for (const layer of ['csl-glow-near', 'csl-glow-mid', 'csl-glow-far'] as const) {
       expect(percent(bad, layer)).toBeGreaterThan(percent(base(), layer))
       expect(percent(muted, layer)).toBeLessThan(percent(base(), layer))
       expect(percent(muted, layer)).toBeGreaterThan(0)
     }
-    expect(ruleBlock(LIGHT_CSS, '.card-status-light--ok')).not.toContain('csl-edge')
-    expect(ruleBlock(LIGHT_CSS, '.card-status-light--warn')).not.toContain('csl-edge')
+    expect(ruleBlock(LIGHT_CSS, '.card-status-light--ok')).not.toContain('csl-glow')
+    expect(ruleBlock(LIGHT_CSS, '.card-status-light--warn')).not.toContain('csl-glow')
   })
 })
 

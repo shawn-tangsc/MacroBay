@@ -9,7 +9,8 @@
  * - 底色就是这一档的 tone（满饱和），只在**左上 32%/28%** 放一小块高光做球感——
  *   高光 32% 就淡没了，够不到圆心：中心那一像素仍是满饱和的档位色（对比度判的就是它）。
  *   中心仍是同色系的饱和色，不是白点。
- * - 外发光收到贴边的一点柔光（3px）+ 一层很淡的外沿（7px、≤20%），没有 20–30px 的雾圈。
+ * - 外发光（用户当晚追加：「球看到了，然后能让他发光吗？」）：三层 `box-shadow`（6 / 12 / 20px，
+ *   70% / 38% / 15%），亮在贴边那几像素，到 14px 收干净——不是上次被否的二十几像素雾圈。
  * - 边缘干净：不再加 1px 描边圈（12px 的球在深浅卡面上本来就够分得清）。
  * - 红档波纹保留：从 12px 扩到约 28px，`prefers-reduced-motion` 下不播。
  *
@@ -27,9 +28,10 @@
   --csl-solid: color-mix(in srgb, var(--csl-core) 85%, var(--text-strong));
   /* 左上高光：球体底色 58% 混白，只做一小块，不是整颗发白。 */
   --csl-sheen: color-mix(in oklab, var(--csl-solid) 40%, white);
-  /* 贴边柔光与外沿浓度：默认一套，红档更强、灰档更弱。 */
-  --csl-edge: 55%;
-  --csl-outer: 15%;
+  /* 外发光三层浓度：默认一套，红档更强、灰档更弱。 */
+  --csl-glow-near: 70%;
+  --csl-glow-mid: 38%;
+  --csl-glow-far: 15%;
   display: inline-flex;
   flex: none;
   width: 12px;
@@ -39,8 +41,9 @@
     radial-gradient(circle at 32% 28%, var(--csl-sheen) 0%, transparent 32%),
     var(--csl-solid);
   box-shadow:
-    0 0 3px color-mix(in srgb, var(--csl-solid) var(--csl-edge), transparent),
-    0 0 7px color-mix(in srgb, var(--csl-solid) var(--csl-outer), transparent);
+    0 0 6px color-mix(in srgb, var(--csl-solid) var(--csl-glow-near), transparent),
+    0 0 12px color-mix(in srgb, var(--csl-solid) var(--csl-glow-mid), transparent),
+    0 0 20px color-mix(in srgb, var(--csl-solid) var(--csl-glow-far), transparent);
   vertical-align: middle;
 }
 
@@ -49,13 +52,15 @@
 .card-status-light--bad {
   --csl-core: var(--danger);
   /* 红档最亮：读失败是四态里唯一要立刻被看见的那一档。 */
-  --csl-edge: 65%;
-  --csl-outer: 20%;
+  --csl-glow-near: 82%;
+  --csl-glow-mid: 46%;
+  --csl-glow-far: 20%;
 }
 .card-status-light--muted {
-  /* 灰档最弱：未接/未启用不该抢眼，但球体与那点柔光都还在。 */
-  --csl-edge: 35%;
-  --csl-outer: 8%;
+  /* 灰档最弱：未接/未启用不该抢眼，但球体与那一圈光都还在。 */
+  --csl-glow-near: 48%;
+  --csl-glow-mid: 24%;
+  --csl-glow-far: 8%;
 }
 
 /*

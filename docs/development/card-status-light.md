@@ -44,8 +44,11 @@ glow bigger, it is still not bright and it looks ugly"):
   depth — not "white centre plus coloured rim", and not washed out.
 - **Sphere feel:** one small sheen at 32%/28%, fading out by 32%, so it never reaches the middle —
   the centre pixel stays the saturated tone, which is the pixel the contrast judgement uses.
-- **No big haze:** a 3px soft edge (55%) plus one faint 7px rim (15%). Measured 2px outside the core
-  the difference is 6 grey steps, 4px out it is ≤2; the outer light radius is about 3–4px.
+- **Outer light** (user, same evening: "the ball is there, can you make it glow?"): three
+  `box-shadow` layers — 6px / 70%, 12px / 38%, 20px / 15% (red 82/46/20, grey 48/24/8), bright right
+  at the edge. Measured 2px outside the bead: 31 grey steps (red 43); 6px: 5 (red 8); 10px: 2;
+  14px: ≤1; zero by 16px — contained inside 14px, not last round's twenty-something-pixel haze.
+  No `::before` halo layer: the three shadows are enough.
 - **Red ripple:** the concentric ring node is rendered only for `tone="bad"`, expanding from 12px to
   about 28px, opacity .8 → 0, one 1.8s cycle, infinite. Under `prefers-reduced-motion: reduce` it
   does not play; the static soft edge stays.
@@ -54,10 +57,10 @@ Measured (1x, real palette values and this component's stylesheet, headless rend
 
 | | Centre | Rim | Contrast to the card | Outer light radius |
 | --- | --- | --- | --- | --- |
-| Dark green | `#5cc985` | `#57be7e` | 8.59 : 1 | ~3–4px |
-| Dark red | `#e56569` | `#da6064` | 5.42 : 1 | ~4px |
-| Light green | `#2b6e47` | `#367551` | 5.74 : 1 | ~3–4px |
-| Light red | `#ac2e34` | `#af383e` | 6.16 : 1 | ~4px |
+| Dark green | `#5cc985` | `#58bf7e` | 8.59 : 1 | ~10px (zero by 14px) |
+| Dark red | `#e56569` | `#da6164` | 5.42 : 1 | ~10px (zero by 14px) |
+| Light green | `#2b6e47` | `#357550` | 5.74 : 1 | ~10px (zero by 14px) |
+| Light red | `#ac2e34` | `#af373d` | 6.16 : 1 | ~10px (zero by 14px) |
 
 The 4.5:1 threshold is enforced by `cardStatusLightVisual.test.ts`, computed from the real palette —
 changing a tone colour or the mix share turns it red.
