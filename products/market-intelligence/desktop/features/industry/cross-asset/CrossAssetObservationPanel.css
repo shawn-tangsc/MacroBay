@@ -46,7 +46,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border-block: 1px solid var(--mi-cross-asset-line);
+  /* 卡界由页面容器画（1px 通栏 + 两侧各 12），卡自己不再画：原来这里是 `border-block`
+     上下各 1px，与容器那条叠成两层，下沿还会随卡高浮动（架构师 2026-12-09 核出）。
+     卡内表格自己的行线、表头线属 §5 表头档，仍走 `--mi-cross-asset-line`。 */
   /* 卡内距 12，四边同一档（原来是 padding-block: 14）。 */
   padding: 12px;
   color: var(--mi-cross-asset-text);

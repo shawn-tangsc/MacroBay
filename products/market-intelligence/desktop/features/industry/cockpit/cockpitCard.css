@@ -9,13 +9,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /*
-   * 与上一张卡之间：一条 1px 分隔线（用户 2026-12-09：两张卡贴在一起像一张卡）。
-   * 线上下各 16px；线本身左右各内缩 16px，不通栏。
-   */
+  /* 卡界由页面容器画（一条 1px 通栏线 + 两侧各 12），卡自己不许再画线、不许写 margin：
+     原来这里 margin-top 16 + padding-top 16 + 一条 left/right 16 的 ::before 短线，
+     既不通栏也不在「卡边 + 12」那条竖线上，与容器那条叠成两层（架构师 2026-12-09 核出）。 */
   position: relative;
-  margin-top: 16px;
-  padding-top: 16px;
   /* 左右一律 0：卡面与同页其它卡落在同一条左右边线上（2026-12-09）。 */
   margin-left: 0;
   margin-right: 0;
@@ -25,13 +22,7 @@
 }
 
 .mi-cockpit-card-slot::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 16px;
-  right: 16px;
-  height: 1px;
-  background: var(--mi-dashboard-line);
+  content: none;
 }
 
 
@@ -39,7 +30,10 @@
   position: relative;
   width: 100%;
   min-width: 0;
-  /* 卡根只给一次 12 内距；卡头 → OBS → 卡体靠 8 的间距，不叠边距。 */
+  /* 卡内距 12，四边同一档（ui-rules §5 卡片骨架）。卡头与 OBS 行都吃这 12；
+     美术层由 `__artwork` 的 −12 抵消，SVG 的铺开宽度与卡高一行不动。
+     这里曾经在后面又写一条 `padding: 0`，把 12 覆盖掉：卡头与 OBS 行贴到卡边，
+     而 OBS 那条规则的注释还写着「左 12」——同一份文件里两套说法（用户 2026-12-09 看对齐时发现）。 */
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -49,14 +43,12 @@
    * 裁切只负责本卡自己的取景，不用来遮别的卡的溢出。
    */
   overflow: hidden;
-  /*
-   * 外框只由平台卡片提供（2026-12-09：SVG 自带那圈描边与平台卡片叠成两层框）。
-   * 左右内边距**不再加**：美术层内容的左缘在 x=21（1005 宽里），等比缩到容器后约 20px，
-   * 正好与同页「未羊·资金面」那张卡的内容左缘对齐；再叠加 16px 就会比它多出 16。
-   */
-  padding: 0;
   line-height: 0;
 }
+
+/* 美术层抵消卡根的 12 内距：SVG 仍从卡边画起、宽度仍是卡宽，
+   卡头与 OBS 行则从「卡边 + 12」起，与同页其它卡的卡名左缘同一条竖线。 */
+.mi-cockpit-card__artwork { margin-inline: -12px; }
 
 .mi-cockpit-card svg {
   display: block;

@@ -136,14 +136,17 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
    */
   /**
    * 上下两张卡的内容左缘要对齐（用户 2026-12-09：上图 x≈20、驾驶舱 x≈55，差 35px）。
-   * 对齐由**美术层自带的 21 单位左边距**提供，容器不再叠加 padding——叠了就差出一整条。
+   * 美术层里最靠左的内容自带 x=21 的留白；卡根给 12 内距（与其它卡的卡名左缘同一条线），
+   * 美术层再用 −12 抵消，SVG 仍从卡边画起、宽度仍是卡宽——两张卡的内容左缘由此对上，
+   * 卡头也不再贴卡边。
    */
-  it('卡面不再叠内边距：内容左缘由美术层 x=21 提供', () => {
+  it('卡根 12 内距，美术层 −12 抵消：内容左缘由美术层 x=21 照旧提供', () => {
     const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
-    const card = css.slice(css.indexOf('.mi-cockpit-card {'), css.indexOf('.mi-cockpit-card svg'))
-    expect(card).toContain('padding: 0;')
-    expect(card).not.toContain('padding: 0 16px;')
-    // 美术层里最靠左的内容就是那个头像（x=21）：容器 padding 0 时它的左缘≈上卡的 20。
+    const card = css.slice(css.indexOf('.mi-cockpit-card {'))
+    expect(card.slice(0, card.indexOf('.mi-cockpit-card__artwork {'))).toContain('padding: 12px')
+    // 美术层抵消这条内距：少写它，SVG 会被两侧各挤 12，卡面几何跟着变。
+    expect(css).toContain('.mi-cockpit-card__artwork { margin-inline: -12px; }')
+    // 美术层里最靠左的内容就是那个头像（x=21）：它仍在卡边 + 21，不受卡根内距影响。
     expect(artworkRaw).toContain('x="21" y="19" width="18" height="18"')
   })
 

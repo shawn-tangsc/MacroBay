@@ -1,14 +1,16 @@
 .mi-positioning-panel {
   --mi-positioning-summary-width: 264px;
+  /* 卡内距 12，四边同一档；卡头 → 正文 8 由根 grid 的行距给（§5 卡片骨架）。
+     卡界不再自己画：原来这条 `border-bottom` 与下一张卡所在行容器的 `border-top`
+     贴在一起，卡与卡之间是 2px（架构师 2026-12-09 核出）。 */
   display: grid;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding: 6px 0 10px;
-  border-bottom: 1px solid var(--mi-dashboard-line);
+  padding: 12px;
 }
 
-.mi-positioning-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.mi-positioning-panel h2 { margin: 0; color: var(--mi-dashboard-text); font-size: 13px; font-weight: 650; }
+.mi-positioning-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 22px; }
+.mi-positioning-panel h2 { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650; }
 /* 两段时刻同一档 meta（`--font-meta` / `--line-meta` / 400 / `--muted`）；数字对齐靠 `tabular-nums`，
    不是靠 monospace 字族——对齐是数字的事（界面设计 2026-11-10）。 */
 .mi-positioning-panel__asof { margin-left: auto; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 400; font-variant-numeric: tabular-nums; }
