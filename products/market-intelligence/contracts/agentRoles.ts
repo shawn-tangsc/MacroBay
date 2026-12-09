@@ -177,7 +177,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'scheduledOpen', emoji: '🐔', zh: '酉鸡', en: 'Rooster',
     agentId: 'zodiac-rooster', title: '酉鸡 · 定时盘口',
-    description: '三个开盘到点跑一次：这一盘的局面与当日关注点，不等信号、不追涨跌。',
+    description: '三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。',
     skillIds: ['session-open-skill-v1'],
     toolIds: [
       'get_cross_asset_snapshot', 'get_market_analysis_context', 'get_macro_market_snapshot', 'query_macro_calendar',

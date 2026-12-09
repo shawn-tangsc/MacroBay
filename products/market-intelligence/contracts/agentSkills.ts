@@ -101,7 +101,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
   {
     id: 'session-open-skill-v1',
     title: '定时盘口（酉鸡）',
-    description: '三个开盘到点跑一次：这一盘的局面与当日关注点，不等信号、不给点位。',
+    description: '三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不给点位。',
     module: './agents/skills/session-open'
   },
   {
