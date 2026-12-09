@@ -288,6 +288,13 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   }
 
 
+  if (deps.mode === 'create-only') {
+    // 启动路径到此为止：只补了缺的角色，别的一律不动（用户 2026-12-10）。
+    outcome.skipped.push('create-only: 已存在的角色不读不写')
+    deps.log?.('bypass.roster.created-missing', { created: outcome.created.length })
+    return outcome
+  }
+
   // 2.5) 已有 bot 补「图片头像」：**只在我们创建、且当前仍是我们写的那个图形时**替换。
   //      判据（防覆盖用户）：当前没有 image、且 shape 等于 plan.shape（我们建它时写的就是它）。
   //      用户在它设置里换过形状/换过图 → 一律不动，记 skipped。

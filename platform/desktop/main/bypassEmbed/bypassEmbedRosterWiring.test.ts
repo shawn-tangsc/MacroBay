@@ -54,24 +54,46 @@ describe('接线源码守卫：ready 维护只经由 startup 入口', () => {
  * 为什么需要它：删掉 `resetProductBotSessionsFromRoster(` 那一行，重置模块自己那 6 条用例照样全绿
  * ——因为它们直接调函数。用户要的是「每次启动清一遍」，没有这条守卫就等于没接线。
  */
-describe('接线源码守卫：会话重置先于建角色', () => {
-  it('先退役、再清、最后建', () => {
-    const retireAt = startupSource.indexOf('retireRemovedRoleBots(')
-    const resetAt = startupSource.indexOf('resetProductBotSessions(')
-    // 用 lastIndexOf：握手失败那条兜底分支里也会调它，但那不是主路径。
-    const rosterAt = startupSource.lastIndexOf('ensureDsBotRoster(')
-    expect(retireAt).toBeGreaterThan(-1)
-    expect(resetAt).toBeGreaterThan(retireAt)
-    expect(rosterAt).toBeGreaterThan(resetAt)
+/** 取一个 `export async function <name>(` 到下一个 `\n}` 的函数体文本（源码级守卫用）。 */
+function bodyOf(source: string, name: string): string {
+  const start = source.indexOf(`export async function ${name}(`)
+  expect(start).toBeGreaterThan(-1)
+  const end = source.indexOf('\n}', start)
+  expect(end).toBeGreaterThan(start)
+  return source.slice(start, end)
+}
+
+/**
+ * 源码级守卫：启动**只补缺**，重置只走手动、且只动一个角色。
+ *
+ * 用户 2026-12-10：每次重启不许再删/重建；重置是逐行手动动作，而且不删 bot（改名 + 新建）。
+ */
+describe('接线源码守卫：启动只补缺，重置只手动且不删', () => {
+  it('启动路径不调重置、不调退役', () => {
+    const body = bodyOf(startupSource, 'runDsBotStartupOnce')
+    expect(body).not.toContain('resetProductBotSessions(')
+    expect(body).not.toContain('retireRemovedRoleBots(')
+    // 补缺走的是 create-only：已存在的角色一个字节都不动。
+    expect(body).toContain("mode: 'create-only'")
   })
 
-  it('每个进程只清一遍（有闸，且跳过时留日志）', () => {
+  it('重置只动一个角色：按 roleId 取那一只，改名 + 新建，不删', () => {
+    const body = bodyOf(startupSource, 'resetRoleSessionsNow')
+    expect(body).toContain('roleId')
+    expect(body).toContain("poster.post('update-bot'")
+    expect(body).toContain("poster.post('create-bot'")
+    // 不删 bot：历史靠「改名带走」留住。
+    expect(body).not.toContain("'delete-bot'")
+    // 也不许回头调「删 + 重建」那条老路。
+    expect(body).not.toContain('resetProductBotSessions(')
+  })
+
+  it('每个进程只跑一次（有闸，且跳过时留日志）', () => {
     expect(startupSource).toContain('doneThisProcess')
     expect(startupSource).toContain('already-done-this-process')
   })
 
   it('名单来自预置清单，不是手写的角色数组', () => {
-    // `plans:` 的实参必须是 builder 的结果；写成 `plans: [{ id: 'zodiac-…` 就是第二份名单。
     expect(startupSource).not.toContain('plans: [')
     expect(compositionSource).not.toContain('plans: [')
   })

@@ -1,0 +1,233 @@
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
+import { buildRosterPlans } from './bypassEmbedDsBotRoster'
+import {
+  previewRoleReset,
+  resetRoleSessionsNow,
+  resetStartupGateForTest,
+  runDsBotStartupOnce,
+  type DsBotStartupOnceDeps
+} from './bypassEmbedDsBotStartupOnce'
+
+const SHARED = '共用写法段落'
+const URL_WITH_TOKEN = 'http://127.0.0.1:5060/?token=t'
+
+type Call = { endpoint: string; payload: Record<string, unknown> }
+
+function workspace(): { root: string; dshHome: string } {
+  const root = mkdtempSync(join(tmpdir(), 'startup-'))
+  const dshHome = join(root, 'dsh-home')
+  mkdirSync(join(dshHome, 'bot'), { recursive: true })
+  return { root, dshHome }
+}
+
+function seedState(dshHome: string, bots: Array<{ id: string; name: string; instructions: string; avatarImage?: string }>): void {
+  const map: Record<string, unknown> = {}
+  for (const bot of bots) {
+    map[bot.id] = {
+      id: bot.id,
+      name: bot.name,
+      instructions: bot.instructions,
+      ...(bot.avatarImage === undefined ? {} : { avatar: { image: bot.avatarImage } })
+    }
+  }
+  writeFileSync(join(dshHome, 'bot', 'state.json'), JSON.stringify({ bots: map }), 'utf8')
+}
+
+function seedMap(root: string, map: Record<string, string>): void {
+  writeFileSync(join(root, 'dsbot-roster.json'), JSON.stringify({ version: 1, bots: map }), 'utf8')
+}
+
+/** 把「已建齐」的花名册写进存档：名字、人设、头像都按当前预置，等于「没有任何待应用项」。 */
+function seedCompleteRoster(input: { root: string; dshHome: string }): { bots: readonly ReturnType<typeof buildRosterPlans>[number][]; map: Record<string, string> } {
+  const rosterInput = buildRosterRunInput({
+    dshHome: input.dshHome,
+    root: input.root,
+    url: URL_WITH_TOKEN,
+    sharedWriting: SHARED,
+    fetchImpl: (async () => new Response('{}')) as unknown as typeof fetch,
+    sessionExists: () => true
+  })
+  const bots = rosterInput.plans.map((plan, index) => ({
+    id: `session-${plan.id}-${index}`,
+    name: plan.name,
+    instructions: plan.instructions,
+    ...(plan.avatarImage === undefined ? {} : { avatarImage: plan.avatarImage })
+  }))
+  const map: Record<string, string> = {}
+  rosterInput.plans.forEach((plan, index) => { map[plan.id] = bots[index]!.id })
+  const channel = rosterInput.channelBot
+  if (channel !== undefined) {
+    bots.push({
+      id: 'session-channel',
+      name: channel.name,
+      instructions: channel.instructions,
+      ...(channel.avatarImage === undefined ? {} : { avatarImage: channel.avatarImage })
+    })
+  }
+  seedState(input.dshHome, bots)
+  seedMap(input.root, map)
+  return { bots: rosterInput.plans, map }
+}
+
+function deps(input: { root: string; dshHome: string }, calls: Call[], events: string[] = []): DsBotStartupOnceDeps {
+  return {
+    url: URL_WITH_TOKEN,
+    dshHome: input.dshHome,
+    root: input.root,
+    sharedWriting: SHARED,
+    fetchImpl: (async (_url: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('{}')
+      const parsed = JSON.parse(String(init?.body)) as Call
+      calls.push(parsed)
+      if (parsed.endpoint === 'create-bot') {
+        return new Response(JSON.stringify({ ok: true, value: { id: `session-new-${calls.length}` } }))
+      }
+      return new Response(JSON.stringify({ ok: true, value: {} }))
+    }) as unknown as typeof fetch,
+    sessionExists: () => true,
+    sessionBytes: () => 1024,
+    log: (event) => events.push(event),
+    warn: (event) => events.push(event)
+  }
+}
+
+beforeEach(() => { resetStartupGateForTest() })
+
+describe('启动维护：只补缺，不重建（用户 2026-12-10）', () => {
+  it('第二次启动、清单没有差异 → 一条 POST 都不发，记 roster.unchanged', async () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    const calls: Call[] = []
+    const events: string[] = []
+    resetStartupGateForTest()
+    await runDsBotStartupOnce(deps(ws, calls, events))
+
+    expect(calls).toEqual([])
+    expect(events).toContain('roster.unchanged')
+    // 这条是用户的口径：重启不许删、不许重建。
+    expect(calls.some((call) => call.endpoint === 'delete-bot')).toBe(false)
+  })
+
+  it('缺了一个角色 → 只 create 那一个，不删也不改别人', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    // 把子鼠删掉：只剩它缺失。
+    const ratId = seeded.map['zodiac-rat']!
+    seeded.map['zodiac-rat'] = ratId
+    const state = JSON.parse(String(require('node:fs').readFileSync(join(ws.dshHome, 'bot', 'state.json'), 'utf8'))) as {
+      bots: Record<string, { name: string }>
+    }
+    delete state.bots[ratId]
+    writeFileSync(join(ws.dshHome, 'bot', 'state.json'), JSON.stringify(state), 'utf8')
+    seedMap(ws.root, seeded.map)
+
+    const calls: Call[] = []
+    resetStartupGateForTest()
+    await runDsBotStartupOnce(deps(ws, calls, eventsOf()))
+
+    const creates = calls.filter((call) => call.endpoint === 'create-bot')
+    expect(creates).toHaveLength(1)
+    expect(creates[0]?.payload.name).toBe('子鼠 · 市场状态')
+    expect(calls.some((call) => call.endpoint === 'delete-bot')).toBe(false)
+    expect(calls.some((call) => call.endpoint === 'update-bot')).toBe(false)
+  })
+
+  it('同进程只跑一次：第二次调用直接跳过', async () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    const calls: Call[] = []
+    const events: string[] = []
+    const input = deps(ws, calls, events)
+    await runDsBotStartupOnce(input)
+    await runDsBotStartupOnce(input)
+
+    expect(events).toContain('startup-skipped')
+    expect(calls).toEqual([])
+  })
+})
+
+function eventsOf(): string[] { return [] }
+
+describe('手动「重置一个角色」= 改名 + 新建，一只都不删', () => {
+  const NOW = '2026-12-10 05:45 GMT+8'
+
+  it('预览给出这一只的历史大小（重置后它仍留在改名的那只上）', () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    const preview = previewRoleReset(deps(ws, []), 'zodiac-rat')
+
+    expect(preview?.name).toBe('子鼠 · 市场状态')
+    expect(preview?.sessionBytes).toBe(1024)
+  })
+
+  it('只动这一只：旧的改名带时刻，新建一只原名，其余映射逐个不变', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    const oldRatId = seeded.map['zodiac-rat']!
+    const calls: Call[] = []
+    const events: string[] = []
+    const outcome = await resetRoleSessionsNow(deps(ws, calls, events), 'zodiac-rat', () => NOW)
+
+    // 一条 delete 都不许有：历史要靠改名留住，不是删掉再归档。
+    expect(calls.some((call) => call.endpoint === 'delete-bot')).toBe(false)
+
+    const renames = calls.filter((call) => call.endpoint === 'update-bot' && call.payload.name !== undefined)
+    expect(renames).toHaveLength(1)
+    expect(renames[0]?.payload).toEqual({ id: oldRatId, name: `子鼠 · 市场状态 · ${NOW}` })
+
+    const creates = calls.filter((call) => call.endpoint === 'create-bot')
+    expect(creates).toHaveLength(1)
+    expect(creates[0]?.payload.name).toBe('子鼠 · 市场状态')
+    expect(creates[0]?.payload.instructions).toBe(
+      buildRosterPlans({ sharedWriting: SHARED }).find((plan) => plan.id === 'zodiac-rat')?.instructions
+    )
+
+    expect(outcome.renamedTo).toBe(`子鼠 · 市场状态 · ${NOW}`)
+    expect(events).toContain('role-renamed')
+    expect(events).toContain('role-created')
+
+    // 其余 11 个角色的映射一个都不许变。
+    const after = JSON.parse(String(readFileSync(join(ws.root, 'dsbot-roster.json'), 'utf8'))) as { bots: Record<string, string> }
+    for (const [roleId, botId] of Object.entries(seeded.map)) {
+      if (roleId === 'zodiac-rat') continue
+      expect(after.bots[roleId]).toBe(botId)
+    }
+    expect(after.bots['zodiac-rat']).not.toBe(oldRatId)
+  })
+
+  it('对这只一只 delete 都不发（历史靠改名留住，不是删了再归档）', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    const oldRatId = seeded.map['zodiac-rat']!
+    const calls: Call[] = []
+    await resetRoleSessionsNow(deps(ws, calls), 'zodiac-rat', () => NOW)
+
+    // 断在请求上：夹具里的假 fetch 不会真改 state.json，所以「读文件仍在」证明不了任何事
+    // （把 rename 换成 delete 时它照样绿）。真机上「旧那只能打开、历史还在」由用户验。
+    expect(calls.some((call) => call.endpoint === 'delete-bot')).toBe(false)
+    expect(calls.some((call) => call.endpoint === 'delete-bot' && call.payload.id === oldRatId)).toBe(false)
+  })
+
+  it('重名时追加序号，不覆盖已有名字', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    // 事先存在一只同名的旧历史 bot。
+    const state = JSON.parse(String(readFileSync(join(ws.dshHome, 'bot', 'state.json'), 'utf8'))) as {
+      bots: Record<string, { id: string; name: string; instructions: string }>
+    }
+    state.bots['session-old-history'] = { id: 'session-old-history', name: `子鼠 · 市场状态 · ${NOW}`, instructions: 'x' }
+    writeFileSync(join(ws.dshHome, 'bot', 'state.json'), JSON.stringify(state), 'utf8')
+    const calls: Call[] = []
+    await resetRoleSessionsNow(deps(ws, calls), 'zodiac-rat', () => NOW)
+
+    const rename = calls.find((call) => call.endpoint === 'update-bot' && call.payload.name !== undefined)
+    expect(rename?.payload.name).toBe(`子鼠 · 市场状态 · ${NOW} (2)`)
+    expect(seeded.map['zodiac-rat']).toBeDefined()
+  })
+})
