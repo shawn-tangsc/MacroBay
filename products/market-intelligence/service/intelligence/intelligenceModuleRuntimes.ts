@@ -7,6 +7,9 @@ import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from '
 import { createCockpitRuntime } from './cockpit/cockpitRuntime'
 import { createCockpitExtrasQuery } from './cockpit/cockpitExtrasRuntime'
 import type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
+import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
+import { INTELLIGENCE_WORK_LOG_APPENDED_EVENT } from '../../contracts/intelligenceWorkLogEvent'
+import { registerWorkLogAppendedEmitter } from './store/workLogStore'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
 
@@ -148,6 +151,8 @@ export function createIntelligenceRuntimes(input: {
   registerIntelligenceJobs(jobRuntime, intelligenceJobDeps)
   /* 采集写了库 → 发一条 `intelligence.dataChanged`（形状见合同，映射在 `jobs/dataChangedJobMap.ts`）。 */
   registerIntelligenceDataChangedEvents(INTELLIGENCE_PRODUCT_ID)
+  /* 殿的实时叫醒（§7.1）：写者提交之后只发 `{ maxSeq }`，行内容由读口拉。 */
+  registerWorkLogAppendedEmitter((payload) => { emitProductIpcEvent(INTELLIGENCE_PRODUCT_ID, INTELLIGENCE_WORK_LOG_APPENDED_EVENT, payload) })
   // Judgments are event-driven: normalize only sends the items it just created. A cleared
   // database, a partial write failure, or a settings change leaves older admitted items with no
   // current row and no event to bring them back. One idempotent pass per start reconciles them

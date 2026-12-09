@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import { workLogPolicy, type WorkLogEntryInput, type ZodiacActorKey } from '../../../contracts/workLog'
 import { workLogActorOf, workLogActors } from '../../../contracts/workLogActors'
-import { createWorkLogStore } from './workLogStore'
+import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { createWorkLogStore, WORK_LOG_BODY_RETENTION_DAYS } from './workLogStore'
 
 /**
  * 十二生肖殿的表与唯一写者。这里守的是**能反向变红**的五件事：
@@ -269,5 +270,109 @@ describe('mi_work_log：表形状', () => {
     const db = database()
     createWorkLogStore(db)
     expect(() => createWorkLogStore(db)).not.toThrow()
+  })
+})
+
+describe('workLog.appended：叫醒只带 maxSeq', () => {
+  it('提交后发一次 { maxSeq }，不带任何行内容', () => {
+    const db = database()
+    const events: Array<Record<string, unknown>> = []
+    const store = createWorkLogStore(db, { emitAppended: (payload) => { events.push({ ...payload }) } })
+    store.appendWorkLog(aiAction())
+
+    expect(events).toEqual([{ maxSeq: 1 }])
+    expect(Object.keys(events[0]!)).toEqual(['maxSeq'])
+  })
+})
+
+describe('workLog.list：游标、折叠与非法请求', () => {
+  function seeded(count: number) {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    for (let index = 1; index <= count; index += 1) {
+      store.appendWorkLog(aiAction({
+        workKey: `run:${index}`, revision: 1,
+        occurredAt: `2026-12-09T05:${String(index % 60).padStart(2, '0')}:00.000Z`
+      }))
+    }
+    return { db, store }
+  }
+
+  it('两个游标都给＝非法请求，抛错不猜', () => {
+    const { store } = seeded(1)
+    expect(() => store.list({ afterSeq: 0, beforeSeq: 5 })).toThrow(/work-log-cursor-conflict/)
+  })
+
+  it('默认页按最近在前，limit 默认 50、上限 100', () => {
+    const { store } = seeded(120)
+    expect(store.list().items).toHaveLength(50)
+    expect(store.list({ limit: 500 }).items).toHaveLength(100)
+    expect(store.list({ limit: 500 }).hasMore).toBe(true)
+  })
+
+  it('游标失效：afterSeq 落在 oldestSeq-1 之前才算过期', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    for (let index = 1; index <= 3; index += 1) store.appendWorkLog(aiAction({ workKey: `run:${index}` }))
+    db.prepare('delete from mi_work_log where seq = 1').run()
+    // oldest 现在是 2：afterSeq=0 早于 oldest-1=1，中间那行被删过。
+    expect(store.list({ afterSeq: 0 }).cursorExpired).toBe(true)
+    expect(store.list({ afterSeq: 1 }).cursorExpired).toBe(false)
+  })
+
+  it('同一条链只出现一次（按 work_key 折叠取最大 seq）', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    store.appendWorkLog(aiAction({ status: 'running', revision: 1 }))
+    store.appendWorkLog(aiAction({ status: 'succeeded', revision: 2 }))
+    const page = store.list()
+    expect(page.items).toHaveLength(1)
+    expect(page.items[0]!.revision).toBe(2)
+    expect(page.items[0]!.status).toBe('succeeded')
+  })
+
+  it('afterSeq 只回比游标新的行，nextAfterSeq 是本批最大 seq', () => {
+    const { store } = seeded(3)
+    const page = store.list({ afterSeq: 1 })
+    expect(page.items.map((item) => item.seq)).toEqual([2, 3])
+    expect(page.nextAfterSeq).toBe(3)
+    expect(page.hasMore).toBe(false)
+  })
+})
+
+describe('workLog.detail：整条 revision 链与正文过期', () => {
+  it('一条链的全部 revision 都回来，顺序按 revision 升序', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    db.prepare(`insert into mi_analysis_event_groups (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run('g1', 1, 'open', 'market', 'm1', '2026-12-09T05:00:00.000Z', '2026-12-09T05:00:00.000Z', '2026-12-09T06:00:00.000Z', '[]', 0, 0, 1, '2026-12-09T05:00:00.000Z', '2026-12-09T05:00:00.000Z')
+    db.prepare(`insert into mi_analysis_snapshots (id,schema_version,event_group_id,as_of,data_cutoff,snapshot_hash,profile_id,facts_json,missing_domains_json,caveats_json,evidence_refs_json,source_health_json,created_at,policy_version) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run('s1', 1, 'g1', '2026-12-09T05:00:00.000Z', '2026-12-09T05:00:00.000Z', 'h1', 'p1', '{}', '[]', '[]', '[]', '{}', '2026-12-09T05:00:00.000Z', '1')
+    db.prepare(`insert into mi_analysis_runs (id,schema_version,event_group_id,snapshot_id,snapshot_hash,analysis_phase,trigger_key,idempotency_key,status,attempt,policy_version,prompt_version,skill_version,output_schema_version,queued_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run('run-1', 1, 'g1', 's1', 'h1', 'initial', 'signal.market-state.sharp-move', 'idem:run-1', 'succeeded', 1, '1', '1', '1', 1, '2026-12-09T05:00:00.000Z')
+    const store = createWorkLogStore(db)
+    store.appendWorkLog(aiAction({ status: 'running', revision: 1 }))
+    store.appendWorkLog(aiAction({ status: 'succeeded', revision: 2 }))
+
+    const result = store.detail('run:run-1')
+    expect(result.items.map((item) => [item.revision, item.status])).toEqual([[1, 'running'], [2, 'succeeded']])
+    expect(result.bodyState).toBe('ok')
+  })
+
+  it('指针指向的运行被保留期删掉后：bodyState=expired，带原因码与 14 天，不返回空', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    store.appendWorkLog(aiAction({ detailRef: { runId: 'deleted-run' }, payload: { band: 'x' } }))
+
+    const result = store.detail('run:run-1')
+    expect(result.items).toHaveLength(1)
+    expect(result.bodyState).toBe('expired')
+    expect(result.reasonCode).toBe('body-retention-elapsed')
+    expect(result.bodyRetentionDays).toBe(WORK_LOG_BODY_RETENTION_DAYS)
+    expect(result.bodyRetentionDays).toBe(14)
   })
 })

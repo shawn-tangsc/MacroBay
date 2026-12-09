@@ -27,7 +27,8 @@ export type MarketAnalysisRepositoryStores = Readonly<{
 
 export function assembleMarketAnalysisStores(
   sqlite: MarketAnalysisSqlite,
-  schemaVersion: number
+  schemaVersion: number,
+  onWorkLogAppended?: (payload: { maxSeq: number }) => void
 ): MarketAnalysisRepositoryStores {
   migrateAnalysisSchema(sqlite.database, schemaVersion)
   // One row per model call, in the analysis database but with its own table and its own cleanup:
@@ -41,6 +42,6 @@ export function assembleMarketAnalysisStores(
   const records = createAnalysisRecordReader(sqlite.database)
   // 十二生肖殿：新表由它自己建（与未羊明细表同一类），这里只把唯一写者接起来。
   // S1 只建表与写口；W1–W6 的接线在 S2，读口与实时在 S3。
-  const workLog = createWorkLogStore(sqlite.database)
+  const workLog = createWorkLogStore(sqlite.database, onWorkLogAppended === undefined ? {} : { emitAppended: onWorkLogAppended })
   return { analysisIo, retry, records, workLog }
 }

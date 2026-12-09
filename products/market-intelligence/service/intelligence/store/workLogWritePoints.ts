@@ -65,7 +65,12 @@ export type WorkLogWritePoints = Readonly<{
    * 启动对账：扫出「业务行在、殿上那一行不在」的，补一行。与 W6 共用同一个补记入口，
    * 幂等键仍是 `work_key:revision`——已经有的行不重复写。
    */
-  backfillBusinessRows: (kind: 'briefing' | 'broadcast', entries: readonly Readonly<{ key: string; occurredAt: string; failureCode?: string }>[]) => number
+  backfillBusinessRows: (
+    kind: 'briefing' | 'broadcast',
+    entries: readonly Readonly<{ key: string; occurredAt: string; failureCode?: string }>[],
+    /** 这次扫的窗口：扫到边界（`scanned >= limit`）必须留一条具名日志，不许静默。 */
+    window?: Readonly<{ limit: number; scanned: number; oldestAt?: string | null }>
+  ) => number
 }>
 
 type RunFacts = Readonly<{ id: string; triggerKey: string; moduleId: string | null; startedAt: string | null; queuedAt: string }>
@@ -297,7 +302,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
       ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode })
     }),
-    backfillBusinessRows: (kind, entries) => {
+    backfillBusinessRows: (kind, entries, window) => {
       let written = 0
       for (const entry of entries) {
         const workKey = `${kind === 'briefing' ? 'briefing' : 'broadcast'}:${entry.key}`
@@ -310,6 +315,12 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
             ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode })
           })
         if (ok) written += 1
+      }
+      // 补记窗口到顶：下一次启动只会扫同样的边界，再早的漏行不会自己补——必须可查。
+      if (window !== undefined && window.scanned >= window.limit) {
+        console.warn('MI_WORK_LOG_BACKFILL_WINDOW_REACHED', {
+          kind, scanned: window.scanned, limit: window.limit, oldestAt: window.oldestAt ?? null
+        })
       }
       return written
     },

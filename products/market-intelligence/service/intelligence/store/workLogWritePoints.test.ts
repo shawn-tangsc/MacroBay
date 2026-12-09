@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
@@ -179,7 +179,7 @@ describe('写点失败 → 整笔回滚', () => {
       values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('g1', 1, 'open', 'market', 'm1', T0, T0, T1, '[]', 0, 0, 1, T0, T0)
 
     // 写者当场失败（唯一写入口抛错）：账本那一笔必须跟着回滚。
-    const failingStore: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [] }
+    const failingStore: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [], list: () => ({ items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }), detail: () => ({ workKey: '', items: [], bodyState: 'ok' }) }
     const points = createWorkLogWritePoints({ database, workLog: failingStore })
 
     expect(() => withWorkLogTransaction(database, () => {
@@ -216,7 +216,7 @@ describe('W4/W5：跨库事后补记（业务成功即成功，日志失败不�
     database.exec('create table business_editions (key text primary key, occurred_at text not null)')
     database.prepare('insert into business_editions (key, occurred_at) values (?,?)').run('2026-12-09:day', T0)
 
-    const failing: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [] }
+    const failing: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [], list: () => ({ items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }), detail: () => ({ workKey: '', items: [], bodyState: 'ok' }) }
     const brokenPoints = createWorkLogWritePoints({ database, workLog: failing })
     // 日志写失败：返回 false，不抛——业务那一行已经在自己的库里提交完了。
     expect(brokenPoints.briefingSaved({ key: '2026-12-09:day', occurredAt: T0 })).toBe(false)
@@ -259,6 +259,24 @@ describe('W4/W5：跨库事后补记（业务成功即成功，日志失败不�
       ['broadcast:batch-2', 'zodiac-ox', 'failed']
     ])
     expect(JSON.parse(String(rows[1]!.detail_ref_json)).failureCode).toBe('channel-unreachable')
+  })
+})
+
+describe('补记窗口边界：必须可查，不许静默', () => {
+  it('扫到边界留一条具名日志（带边界时间与已扫条数），没到边界不记', () => {
+    const { database } = seed()
+    const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    points.backfillBusinessRows('broadcast', [{ key: 'b1', occurredAt: T0 }], { limit: 1, scanned: 1, oldestAt: T0 })
+    expect(warn).toHaveBeenCalledWith('MI_WORK_LOG_BACKFILL_WINDOW_REACHED', {
+      kind: 'broadcast', scanned: 1, limit: 1, oldestAt: T0
+    })
+
+    warn.mockClear()
+    points.backfillBusinessRows('broadcast', [{ key: 'b2', occurredAt: T0 }], { limit: 50, scanned: 1 })
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
   })
 })
 

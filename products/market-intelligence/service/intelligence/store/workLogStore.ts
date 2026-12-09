@@ -15,6 +15,7 @@ import {
   type ZodiacActorKey
 } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
+import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 
 /**
  * 十二生肖殿的工作日志表：建表 + **唯一写者** `appendWorkLog`（设计 §2、§5、§7）。
@@ -78,6 +79,16 @@ export function createWorkLogSchema(database: DatabaseSync): void {
   database.exec(`CREATE INDEX IF NOT EXISTS ix_mi_work_log_kind ON ${workLogPolicy.table} (event_kind, seq DESC)`)
 }
 
+/**
+ * 平台 IPC 的叫醒口只在装配根注册一次（`intelligenceModuleRuntimes`）：存储层不 import 平台 IPC，
+ * 也不猜产品 id。没注册时写者照常落库，只是没人被叫醒——事件丢了、行不丢。
+ */
+let registeredEmitter: ((payload: WorkLogAppendedPayload) => void) | undefined
+
+export function registerWorkLogAppendedEmitter(emit: (payload: WorkLogAppendedPayload) => void): void {
+  registeredEmitter = emit
+}
+
 export type WorkLogStoreOptions = Readonly<{
   /**
    * 提交之后叫醒读方一次，载荷只有 `{ maxSeq }`（事件是叫醒不是事实，见事件契约）。
@@ -86,6 +97,44 @@ export type WorkLogStoreOptions = Readonly<{
    * 用例里也好换成数组来数「发了几次」。
    */
   emitAppended?: (payload: WorkLogAppendedPayload) => void
+}>
+
+/** 正文保留天数：唯一出处是结论保留策略（14 天），这里只换算，不写死数字。 */
+export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetentionPolicy.keepMs / 86_400_000)
+
+export type WorkLogListItem = Readonly<{
+  seq: number
+  workKey: string
+  revision: number
+  actorKey: ZodiacActorKey
+  moduleId: string | null
+  eventKind: 'rule-trigger' | 'ai-action'
+  status: ReturnType<typeof workLogStatusesOf>[number]
+  titleKey: string
+  titleParams: Readonly<Record<string, unknown>>
+  occurredAt: string
+  recordedAt: string
+  /** 这一行指回的正文还在不在（`detailRef` 指向的运行/摘要被保留期删了就是 `expired`）。 */
+  bodyState: 'ok' | 'expired'
+  detailRef: Readonly<Record<string, unknown>>
+}>
+
+export type WorkLogPage = Readonly<{
+  items: readonly WorkLogListItem[]
+  nextAfterSeq: number | null
+  nextBeforeSeq: number | null
+  oldestSeq: number | null
+  hasMore: boolean
+  cursorExpired: boolean
+}>
+
+export type WorkLogDetail = Readonly<{
+  workKey: string
+  items: readonly WorkLogListItem[]
+  /** 整条链的正文状态：最新那一行指回的正文被清理了就是 `expired`，**不许返回空**。 */
+  bodyState: 'ok' | 'expired'
+  reasonCode?: 'body-retention-elapsed'
+  bodyRetentionDays?: number
 }>
 
 export type WorkLogStore = Readonly<{
@@ -97,10 +146,23 @@ export type WorkLogStore = Readonly<{
    * 十二只都返回：没有行的给 `null`，让界面说「未记录」，不并到「未启用」里。
    */
   statusSummary: () => readonly WorkLogActorStatus[]
+  /**
+   * 殿列表（设计 §6.1）。`afterSeq` 向前追、`beforeSeq` 向后翻，**两个都给就是非法请求**，
+   * 抛错不猜；`limit` 上限 100、默认 50。`items` 已按 `work_key` 折叠（同一条链只留最大 seq）。
+   */
+  list: (input?: Readonly<{
+    afterSeq?: number | null
+    beforeSeq?: number | null
+    limit?: number
+    actorKeys?: readonly ZodiacActorKey[]
+    eventKinds?: readonly ('rule-trigger' | 'ai-action')[]
+  }>) => WorkLogPage
+  /** 抽屉：整条 revision 链（设计 §8 / 架构师 `6d12b97` §8）。 */
+  detail: (workKey: string) => WorkLogDetail
 }>
 
 export function createWorkLogStore(database: DatabaseSync, options: WorkLogStoreOptions = {}): WorkLogStore {
-  const emitAppended = options.emitAppended
+  const emitAppended = options.emitAppended ?? registeredEmitter
   /** 外层事务里写完、还没到提交时刻的那批最大 seq（同批只叫醒一次）。 */
   let pendingMaxSeq = 0
   let flushScheduled = false
@@ -213,7 +275,123 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     })
   }
 
-  return Object.freeze({ appendWorkLog, statusSummary })
+
+  const PAGE_DEFAULT_LIMIT = 50
+  const PAGE_MAX_LIMIT = 100
+
+  function bodyStateOf(detailRef: Readonly<Record<string, unknown>>): 'ok' | 'expired' {
+    const runId = detailRef.runId
+    if (typeof runId === 'string' && runId !== '') {
+      return database.prepare('select 1 as present from mi_analysis_runs where id=?').get(runId) === undefined ? 'expired' : 'ok'
+    }
+    const summaryId = detailRef.summaryId
+    if (typeof summaryId === 'string' && summaryId !== '') {
+      return database.prepare('select 1 as present from mi_analysis_summaries where id=?').get(summaryId) === undefined ? 'expired' : 'ok'
+    }
+    // 指到别的库（日报期号、播报批 id）或没有指针：本库证不了「已清理」，不许冒充 expired。
+    return 'ok'
+  }
+
+  function itemOf(row: Record<string, unknown>): WorkLogListItem {
+    const detailRef = parseJson(row.detail_ref_json)
+    return Object.freeze({
+      seq: Number(row.seq),
+      workKey: String(row.work_key),
+      revision: Number(row.revision),
+      actorKey: String(row.actor_key) as ZodiacActorKey,
+      moduleId: row.module_id === null || row.module_id === undefined ? null : String(row.module_id),
+      eventKind: String(row.event_kind) as 'rule-trigger' | 'ai-action',
+      status: String(row.status) as WorkLogListItem['status'],
+      titleKey: String(row.title_key),
+      titleParams: parseJson(row.title_params_json),
+      occurredAt: String(row.occurred_at),
+      recordedAt: String(row.recorded_at),
+      bodyState: bodyStateOf(detailRef),
+      detailRef
+    })
+  }
+
+  /** 同一批里按 `work_key` 折叠：一条工作只留链内最大 `seq` 那一行（§2.2）。 */
+  function folded(rows: readonly Record<string, unknown>[]): WorkLogListItem[] {
+    const latest = new Map<string, Record<string, unknown>>()
+    for (const row of rows) {
+      const key = String(row.work_key)
+      const previous = latest.get(key)
+      if (previous === undefined || Number(row.seq) > Number(previous.seq)) latest.set(key, row)
+    }
+    return [...latest.values()].sort((left, right) => Number(left.seq) - Number(right.seq)).map(itemOf)
+  }
+
+  function list(input: Parameters<NonNullable<WorkLogStore['list']>>[0] = {}): WorkLogPage {
+    const afterSeq = input.afterSeq ?? null
+    const beforeSeq = input.beforeSeq ?? null
+    // 两个都给＝读者自己也不知道要哪一种方向：拒绝，不猜。
+    if (afterSeq !== null && beforeSeq !== null) throw new Error('work-log-cursor-conflict')
+    const limit = Math.max(1, Math.min(PAGE_MAX_LIMIT, Number.isSafeInteger(input.limit) ? Number(input.limit) : PAGE_DEFAULT_LIMIT))
+
+    const filters: string[] = []
+    const parameters: string[] = []
+    if (input.actorKeys !== undefined && input.actorKeys.length > 0) {
+      filters.push(`actor_key in (${input.actorKeys.map(() => '?').join(',')})`)
+      parameters.push(...input.actorKeys)
+    }
+    if (input.eventKinds !== undefined && input.eventKinds.length > 0) {
+      filters.push(`event_kind in (${input.eventKinds.map(() => '?').join(',')})`)
+      parameters.push(...input.eventKinds)
+    }
+    const where = filters.length === 0 ? '' : ` where ${filters.join(' and ')}`
+
+    const oldestRow = database.prepare(`select min(seq) as oldest from ${workLogPolicy.table}${where}`).get(...parameters) as Record<string, unknown> | undefined
+    const oldestSeq = oldestRow?.oldest === null || oldestRow?.oldest === undefined ? null : Number(oldestRow.oldest)
+
+    if (afterSeq !== null) {
+      // 游标比最老的还老：中间那一段已经被保留期删了。**不许**当成「没有新记录」。
+      const cursorExpired = oldestSeq !== null && afterSeq < oldestSeq - 1
+      const rows = database.prepare(`select * from ${workLogPolicy.table}${where === '' ? ' where' : `${where} and`} seq > ? order by seq asc limit ?`)
+        .all(...parameters, afterSeq, limit + 1) as Record<string, unknown>[]
+      const hasMore = rows.length > limit
+      const page = rows.slice(0, limit)
+      const items = folded(page)
+      return Object.freeze({
+        items,
+        nextAfterSeq: items.length === 0 ? afterSeq : items[items.length - 1]!.seq,
+        nextBeforeSeq: null,
+        oldestSeq,
+        hasMore,
+        cursorExpired
+      })
+    }
+
+    // 默认与向后翻：最近发生的在前。
+    const rows = (beforeSeq === null
+      ? database.prepare(`select * from ${workLogPolicy.table}${where} order by seq desc limit ?`).all(...parameters, limit + 1)
+      : database.prepare(`select * from ${workLogPolicy.table}${where === '' ? ' where' : `${where} and`} seq < ? order by seq desc limit ?`).all(...parameters, beforeSeq, limit + 1)) as Record<string, unknown>[]
+    const hasMore = rows.length > limit
+    const page = rows.slice(0, limit)
+    const items = folded(page)
+    return Object.freeze({
+      items,
+      nextAfterSeq: null,
+      nextBeforeSeq: items.length === 0 ? beforeSeq : items[0]!.seq,
+      oldestSeq,
+      hasMore,
+      cursorExpired: false
+    })
+  }
+
+  function detail(workKey: string): WorkLogDetail {
+    const rows = database.prepare(`select * from ${workLogPolicy.table} where work_key=? order by revision asc, seq asc`).all(workKey) as Record<string, unknown>[]
+    const items = rows.map(itemOf)
+    const latest = items[items.length - 1]
+    if (latest === undefined) {
+      return Object.freeze({ workKey, items, bodyState: 'ok' })
+    }
+    return latest.bodyState === 'expired'
+      ? Object.freeze({ workKey, items, bodyState: 'expired', reasonCode: 'body-retention-elapsed', bodyRetentionDays: WORK_LOG_BODY_RETENTION_DAYS })
+      : Object.freeze({ workKey, items, bodyState: 'ok' })
+  }
+
+  return Object.freeze({ appendWorkLog, statusSummary, list, detail })
 }
 
 /** 行身份：`${work_key}:${revision}`（设计 §2 的 `id` 定义）。 */
@@ -277,6 +455,16 @@ function requireUtcInstant(value: string, field: string): void {
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString() !== value) {
     throw new Error(`work-log-${field}-not-utc:${value}`)
+  }
+}
+
+function parseJson(raw: unknown): Readonly<Record<string, unknown>> {
+  if (typeof raw !== 'string' || raw === '') return Object.freeze({})
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed !== null && typeof parsed === 'object' ? Object.freeze(parsed as Record<string, unknown>) : Object.freeze({})
+  } catch {
+    return Object.freeze({})
   }
 }
 

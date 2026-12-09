@@ -64,6 +64,9 @@ export function createBriefingPosterRuntime(input: Readonly<{
  * 再补启动对账；`onEditionSaved` 在 `put` 成功之后才叫，日志写失败由写点自己吞掉，
  * **绝不让日报失败**。
  */
+/** 补记窗口：最近 3 天、两语各一条（扫到边界会留具名日志，见 `backfillBusinessRows`）。 */
+const BRIEFING_BACKFILL_DAYS = 3
+
 export function createBriefingPosterRuntimeWithWorkLog(input: Readonly<{
   databasePath: string
   posterDirectory: string
@@ -92,10 +95,11 @@ export function createBriefingPosterRuntimeWithWorkLog(input: Readonly<{
         ...(await runtime.store.list(from, to, 'zh-CN')),
         ...(await runtime.store.list(from, to, 'en-US'))
       ]
+      // 窗口是显式参数（3 天 × 两语），扫到边界会留 MI_WORK_LOG_BACKFILL_WINDOW_REACHED。
       workLogWrites.backfillBusinessRows('briefing', editions.map((row) => ({
         key: `${row.date}:${row.periodId ?? 'single'}:${row.locale}`,
         occurredAt: row.generatedAt
-      })))
+      })), { limit: BRIEFING_BACKFILL_DAYS * 2, scanned: editions.length, oldestAt: editions.at(-1)?.generatedAt ?? null })
     } catch {
       // 补记是记录：读不到就下一次启动再补，不阻断日报装配。
     }

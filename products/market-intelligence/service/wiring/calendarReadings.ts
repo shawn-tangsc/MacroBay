@@ -321,10 +321,12 @@ export function wireCalendarReadings(input: Readonly<{
   })
   // W5 启动对账：日历库里已经有行、殿上还缺的补一次（幂等；失败不影响日历）。
   try {
-    workLogWrites.backfillBusinessRows('broadcast', broadcastLog.list().map((row) => ({
+    // 窗口是显式参数（50 条），扫到边界会留 MI_WORK_LOG_BACKFILL_WINDOW_REACHED。
+    const recent = broadcastLog.list()
+    workLogWrites.backfillBusinessRows('broadcast', recent.map((row) => ({
       key: row.id, occurredAt: row.submittedAt,
       ...(row.failureCode === undefined ? {} : { failureCode: row.failureCode })
-    })))
+    })), { limit: 50, scanned: recent.length, oldestAt: recent.at(-1)?.submittedAt ?? null })
   } catch {
     // 补记是记录：读不到就下一次启动再补，不阻断日历装配。
   }

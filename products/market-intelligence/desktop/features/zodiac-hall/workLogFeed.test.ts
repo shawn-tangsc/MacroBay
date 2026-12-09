@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+
+import type { WorkLogListItem, WorkLogPage } from '../../../service/intelligence/store/workLogStore'
+import { createWorkLogFeed, mergeWorkLogItems } from './workLogFeed'
+
+/**
+ * 殿的增量时序（设计 §7.2）。这里守的是四条能反向变红的行为：
+ * 1. 事件只拿来「叫醒」——`maxSeq` 不大于游标就不拉；
+ * 2. 同一时刻只有一个拉取在飞，期间的事件合并成一次补拉；
+ * 3. 新行按 `work_key` 就地替换，不新增行；
+ * 4. 拉取失败＝错误态 + 重试（`pendingNewRecords`），不是「没有新记录」；游标失效＝整表重载 + 提示。
+ */
+function item(seq: number, workKey: string, revision = 1): WorkLogListItem {
+  return {
+    seq, workKey, revision, actorKey: 'zodiac-rat', moduleId: 'market-state',
+    eventKind: 'ai-action', status: 'running', titleKey: 'k', titleParams: {},
+    occurredAt: '2026-12-09T05:00:00.000Z', recordedAt: '2026-12-09T05:00:00.000Z',
+    bodyState: 'ok', detailRef: {}
+  }
+}
+
+function page(items: readonly WorkLogListItem[], input: Readonly<{
+  nextAfterSeq?: number | null
+  cursorExpired?: boolean
+}> = {}): WorkLogPage {
+  return {
+    items,
+    nextAfterSeq: input.nextAfterSeq ?? (items.length === 0 ? 0 : Math.max(...items.map((entry) => entry.seq))),
+    nextBeforeSeq: null,
+    oldestSeq: 1,
+    hasMore: false,
+    cursorExpired: input.cursorExpired ?? false
+  }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<T>((resolveFn, rejectFn) => { resolve = resolveFn; reject = rejectFn })
+  return { promise, resolve, reject }
+}
+
+function harness(responses: Array<() => Promise<WorkLogPage>>) {
+  const calls: Array<{ afterSeq?: number; limit?: number }> = []
+  let handler: ((payload: unknown) => void) | undefined
+  const ports = {
+    list: async (input: { afterSeq?: number; limit?: number }) => {
+      calls.push(input)
+      const next = responses.shift()
+      if (next === undefined) throw new Error('no-scripted-response')
+      return next()
+    },
+    subscribe: (next: (payload: unknown) => void) => { handler = next; return () => { handler = undefined } }
+  }
+  return { ports, calls, emit: (payload: unknown) => handler?.(payload) }
+}
+
+describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
+  it('挂载先取首页（afterSeq 0），游标记 nextAfterSeq', async () => {
+    const { ports, calls } = harness([async () => page([item(3, 'run:a'), item(2, 'run:b')])])
+    const feed = createWorkLogFeed({ ports })
+    await feed.start()
+
+    expect(calls).toEqual([{ afterSeq: 0, limit: 50 }])
+    expect(feed.getState().cursor).toBe(3)
+    expect(feed.getState().items.map((entry) => entry.workKey)).toEqual(['run:a', 'run:b'])
+  })
+
+  it('maxSeq 不大于游标不拉；大于才拉一次，且用游标做 afterSeq', async () => {
+    const { ports, calls, emit } = harness([
+      async () => page([item(3, 'run:a')]),
+      async () => page([item(4, 'run:c')])
+    ])
+    const feed = createWorkLogFeed({ ports })
+    await feed.start()
+
+    emit({ maxSeq: 3 })
+    emit({ maxSeq: 2 })
+    await Promise.resolve()
+    expect(calls).toHaveLength(1)
+
+    emit({ maxSeq: 4 })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(calls[1]).toEqual({ afterSeq: 3, limit: 50 })
+  })
+
+  it('一次拉取在飞时再来两个事件：合并成一次补拉', async () => {
+    const slow = deferred<WorkLogPage>()
+    const { ports, calls, emit } = harness([
+      async () => page([item(3, 'run:a')]),
+      () => slow.promise,
+      async () => page([item(5, 'run:c')])
+    ])
+    const feed = createWorkLogFeed({ ports })
+    await feed.start()
+
+    emit({ maxSeq: 4 })
+    emit({ maxSeq: 5 })
+    emit({ maxSeq: 6 })
+    expect(feed.getState().pendingNewRecords).toBe(2)
+
+    slow.resolve(page([item(4, 'run:b')]))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(calls).toHaveLength(3)
+    expect(feed.getState().cursor).toBe(5)
+    expect(feed.getState().pendingNewRecords).toBe(0)
+  })
+
+  it('新行按 work_key 就地替换：同一条链从 running 到 succeeded 只是同一行换状态', () => {
+    const running = item(2, 'run:a', 1)
+    const succeeded = { ...item(3, 'run:a', 2), status: 'succeeded' as const }
+    const merged = mergeWorkLogItems([running, item(1, 'run:b')], [succeeded])
+    expect(merged).toHaveLength(2)
+    expect(merged[0]!.status).toBe('succeeded')
+  })
+
+  it('游标失效：整表重载，并置 cursorReset 让界面提示', async () => {
+    const { ports, calls, emit } = harness([
+      async () => page([item(3, 'run:a')]),
+      async () => page([], { cursorExpired: true }),
+      async () => page([item(20, 'run:z')], { nextAfterSeq: 20 })
+    ])
+    const feed = createWorkLogFeed({ ports })
+    await feed.start()
+
+    emit({ maxSeq: 10 })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // 增量那一拉说游标失效 → 从 0 整表重载，并让界面提示「记录已清理」。
+    expect(calls.map((call) => call.afterSeq)).toEqual([0, 3, 0])
+    expect(feed.getState().cursorReset).toBe(true)
+    expect(feed.getState().items.map((entry) => entry.workKey)).toEqual(['run:z'])
+  })
+
+  it('拉取失败：错误态 + 保留已读到的行；重试成功后恢复', async () => {
+    const failing = deferred<WorkLogPage>()
+    const { ports, emit } = harness([
+      async () => page([item(3, 'run:a')]),
+      () => failing.promise,
+      async () => page([item(4, 'run:b')])
+    ])
+    const feed = createWorkLogFeed({ ports })
+    await feed.start()
+
+    emit({ maxSeq: 9 })
+    await Promise.resolve()
+    failing.reject(new Error('read-failed'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(feed.getState().status).toBe('error')
+    expect(feed.getState().unreadable).toBe(true)
+    expect(feed.getState().items).toHaveLength(1)
+
+    await feed.retry()
+    expect(feed.getState().status).toBe('ready')
+    expect(feed.getState().items).toHaveLength(2)
+  })
+
+  it('畸形的叫醒载荷整条丢掉，不去全量重读', async () => {
+    const { ports, calls, emit } = harness([async () => page([item(3, 'run:a')])])
+    const feed = createWorkLogFeed({ ports })
+    await feed.start()
+    emit({ maxSeq: 0 })
+    emit({ maxSeq: 'x' })
+    emit(null)
+    await Promise.resolve()
+    expect(calls).toHaveLength(1)
+  })
+})

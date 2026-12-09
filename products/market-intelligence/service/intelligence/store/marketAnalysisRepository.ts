@@ -65,7 +65,10 @@ export const marketAnalysisStoragePolicy = Object.freeze({
 export type MarketAnalysisTimelinePage = Readonly<{ items: TimelineEntry[]; nextCursor: string | null }>
 export type MarketAnalysisRepository = Readonly<ReturnType<typeof createRepository>>
 type Row = StoredRow
-type RepositoryInput = ({ filePath: string; storage?: never } | { storage: MarketAnalysisSqlite; filePath?: never })
+type RepositoryInput = ({ filePath: string; storage?: never } | { storage: MarketAnalysisSqlite; filePath?: never }) & Readonly<{
+  /** 殿的实时叫醒：写者提交之后发一次 `{ maxSeq }`（由装配根接平台 IPC）。 */
+  onWorkLogAppended?: (payload: { maxSeq: number }) => void
+}>
 
 export function createMarketAnalysisRepository(input: RepositoryInput): MarketAnalysisRepository {
   const owned = !input.storage
@@ -73,7 +76,7 @@ export function createMarketAnalysisRepository(input: RepositoryInput): MarketAn
   try {
     // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
     // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
-    const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION)
+    const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION, input.onWorkLogAppended)
     return createRepository(sqlite, owned, stores)
   } catch (error) {
     if (owned) sqlite.close()
