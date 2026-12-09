@@ -115,7 +115,9 @@ describe('失败也要署名，并说清哪个数没核到', () => {
    * 因为作者只在**成功**分支带出去。失败发生在校验之后，作者其实已经拿到了。
    * 同一个地方还要交出「命中的那个数」，否则失败码只能说「数字没出处」，说不出是哪个。
    */
-  it('carries the author bot and the untraced number on the failed outcome', async () => {
+  it('publishes the passage, keeps the author, and only records the untraced number', async () => {
+    /** 2026-12-09 新原则：读内容去决定「用不用」是缺陷。核不到出处的数字只进内部记录，正文照发。 */
+    const logged: string[] = []
     const result = await runSessionOpenDialogueForRun({
       runId: 'mi-ar-author',
       asOf: '2026-12-08T07:02:57.000Z',
@@ -127,6 +129,7 @@ describe('失败也要署名，并说清哪个数没核到', () => {
       now: () => '2026-12-08T07:02:57.000Z',
       // 作者信息由调用方带进来（DSH 那条路是 bot 的 session id）。
       model: { providerId: 'dsh', modelId: 'session-dog-1' },
+      log: (line: string) => logged.push(line),
       invokeText: vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
         const asked = messages.map((message) => message.content).join('\n')
         // 只有「过去 8 小时这一盘」那一问写了一个快照里没有的数。
@@ -134,9 +137,13 @@ describe('失败也要署名，并说清哪个数没核到', () => {
       })
     } as never)
 
-    expect(result).toMatchObject({ kind: 'failed', reason: 'number-not-traced' })
+    // 照发：不判失败、不丢段、不换兜底句——模型写的那句原样在里面。
+    expect(result).toMatchObject({ kind: 'ok' })
+    expect(result.kind === 'ok' ? result.narrative.previous : '').toContain('3.7')
+    // 署名照旧带出去（成功分支也要带）。
     expect(result).toMatchObject({ authorBotId: 'session-dog-1' })
-    expect(result).toMatchObject({ detailValue: '3.7%' })
+    // 核不到出处的那个数只进内部记录，读者面不加标注。
+    expect(logged.join('\n')).toContain('3.7')
   })
 })
 
@@ -145,9 +152,9 @@ describe('失败明细码的写法', () => {
     expect(dialogueFailureDetailCodeOf({ questionId: 'judgement', reason: 'number-not-traced', detailValue: '3.7%' }))
       .toBe('dialogue-judgement:number-not-traced:3.7%')
     // 值里不带空白、最多 40 字符：不把整段正文抄进码里。
-    const long = dialogueFailureDetailCodeOf({ questionId: 'plan', reason: 'plan-contains-number', detailValue: ` 建议  分批 ${'x'.repeat(80)} ` })
-    expect(long.startsWith('dialogue-plan:plan-contains-number:建议 分批 x')).toBe(true)
-    expect(long.length).toBe('dialogue-plan:plan-contains-number:'.length + 40)
+    const long = dialogueFailureDetailCodeOf({ questionId: 'plan', reason: 'number-not-traced', detailValue: ` 建议  分批 ${'x'.repeat(80)} ` })
+    expect(long.startsWith('dialogue-plan:number-not-traced:建议 分批 x')).toBe(true)
+    expect(long.length).toBe('dialogue-plan:number-not-traced:'.length + 40)
     // 没有值就不许多一个冒号。
     expect(dialogueFailureDetailCodeOf({ questionId: 'previous', reason: 'timeout' })).toBe('dialogue-previous:timeout')
   })
