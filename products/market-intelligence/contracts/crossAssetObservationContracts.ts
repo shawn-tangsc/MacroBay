@@ -303,7 +303,28 @@ export function crossAssetCurveStrideMs(range: CrossAssetRange): number {
 export type CrossAssetRejection = { field?: string }
 
 
+/**
+ * 解析结果按**入参身份**缓存（2026-12-09 Allocation sampling）。
+ *
+ * 采样里 `parseCrossAssetSnapshot` 占 22.7% 里的一大块（232KB/次 Self）：同一份 payload 每次渲染都被
+ * 从头解析一遍，而它来自主进程、在两次刷新之间是**同一个对象引用**。所以按引用缓存：
+ * 引用没变就不重解析；引用变了（新一次查询）自然重算。无效值也缓存（用 `undefined` 作值），
+ * 免得坏 payload 反复走一遍校验。
+ *
+ * 不缓存「按内容相等」：那是把引用比较换成序列化比较，省下的解析时间会以 JSON.stringify 付回去。
+ */
+const parsedSnapshots = new WeakMap<object, CrossAssetSnapshot | undefined>()
+
 export function parseCrossAssetSnapshot(value: unknown, rejection?: CrossAssetRejection): CrossAssetSnapshot | undefined {
+  // 带拒绝汇（诊断路径）不缓存：那一路要的是「这一次为什么被拒」，不是结果。
+  const cacheable = typeof value === 'object' && value !== null && rejection === undefined
+  if (cacheable && parsedSnapshots.has(value as object)) return parsedSnapshots.get(value as object)
+  const parsed = parseCrossAssetSnapshotUncached(value, rejection)
+  if (cacheable) parsedSnapshots.set(value as object, parsed)
+  return parsed
+}
+
+function parseCrossAssetSnapshotUncached(value: unknown, rejection?: CrossAssetRejection): CrossAssetSnapshot | undefined {
   const policy = crossAssetContractPolicy
   /** Records the most specific check that refused the snapshot, then answers the old way. */
   const reject = (field: string): undefined => {

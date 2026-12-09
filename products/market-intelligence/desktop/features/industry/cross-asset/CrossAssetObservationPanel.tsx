@@ -328,6 +328,27 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
   // 图区在不在：卡头右格（分区标题 + ⓘ）与最右格（窗口 + 刷新）只在图区存在时渲染。
   const chartEnabled = crossAssetReadingEnabled && !allChartLinesUnusable
   /**
+   * 传给图表的两个**引用必须稳定**（2026-12-09 Allocation sampling：整图每次重渲染都在重解析、重初始化）。
+   *
+   * `hiddenLines` 与 `text` 原来都是内联新建的数组/对象，每次渲染换身份 → 图表那只 effect 的依赖全变
+   * → 它每次 `echarts.init` 一遍（`SeriesData2._doInit` / `brushSVGPath` 就是这么烧掉的）。
+   * 这里按真实输入记忆住，数据没变身份就不变，effect 不再重跑。
+   */
+  const chartHiddenLines = useMemo(
+    () => chartLinesHiddenBy([
+      ...(hideStatusRows ?? []),
+      ...Object.keys(rowStates ?? {}),
+      ...planRefusedLines.map(entry => entry.line)
+    ]),
+    [hideStatusRows, rowStates, planRefusedLines]
+  )
+  const chartText = useMemo<Parameters<typeof CrossAssetReturnChart>[0]['text'] | undefined>(() => snapshot === undefined ? undefined : {
+    ...text,
+    assets: { ...text.assets, index: indexRowName(snapshot, text) },
+    // 宏观线的名字与左侧「市场状态」行一致：一件工具一个名字，图例与表永远不打架。
+    macroAssets: { dxy: text.assetLabels.dxy, gold: text.assetLabels.gold }
+  }, [text, snapshot])
+  /**
    * 卡头警告灯的四档（用户 2026-12-09「每张模块卡名字后面都有这个警告灯」）。
    * **看行级状态，不看「有没有数据」**：几行里任意一行 `unreadable` 就是 bad；
    * 全部读到但带的是旧数据 → warn；通道没接或全行未启用 → muted；其余 ok。
@@ -426,16 +447,12 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
             per figure, so a legend reading 「纳斯达克 100」 can never sit above `QQQUSDT`'s curve. */}
         {snapshot && view.stale ? <p data-cross-asset-stale>{text.staleRead}</p> : null}
         {(() => {
-          return snapshot ? <CrossAssetReturnChart curves={snapshot.curves} macroCurves={snapshot.macroCurves} forming={snapshot.forming}
+          // `chartText` 在 snapshot 存在时必定有值（它就是从 snapshot 派生的），所以这里收窄而不是再造一份。
+          return snapshot && chartText !== undefined ? <CrossAssetReturnChart curves={snapshot.curves} macroCurves={snapshot.macroCurves} forming={snapshot.forming}
           crossings={snapshot.relativeStrengthCrossings}
-          hiddenLines={chartLinesHiddenBy([
-            ...(hideStatusRows ?? []), ...Object.keys(rowStates ?? {}), ...planRefusedLines.map(entry => entry.line)
-          ])}
+          hiddenLines={chartHiddenLines}
           events={eventLines.lines} eventsCollapsed={eventLines.collapsed} onSelectEvent={selectEvent}
-          text={{ ...text, assets: { ...text.assets, index: indexRowName(snapshot, text) },
-            // The macro lines carry the very names the 市场状态 rows beside them carry: one instrument,
-            // one name per figure, so the legend and the table can never disagree.
-            macroAssets: { dxy: text.assetLabels.dxy, gold: text.assetLabels.gold } }} />
+          text={chartText} />
           : view.state === 'loading'
             ? <LoadingState label={text.loading} fill />
             // 查询失败是「读不到」，不是「没有」：走统一状态面，码用 unreadable（程序故障，可重试）。
