@@ -12,6 +12,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { loadUsEquityTradingDayClosures } from './narwhal-holidays/calendarDayNotesStore'
 import { marketStructureSchedule, marketStructureDayRules } from './marketStructureSchedule'
 import type { CalendarDayTypeItem, CalendarDayTypeLabel, CalendarDayTypeSources } from './calendarDayTypeBroadcast'
+import type { CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { registerCalendarEventReminderJob } from './calendarEventReminderJob'
 import type { CalendarBroadcastEvent as CalendarReminderEvent } from './calendarReleaseBroadcast'
 import type { CalendarReminderSettingsStore } from './calendarEventReminderSettingsStore'
@@ -99,11 +100,11 @@ export function registerCalendarEventReminder(input: Readonly<{
    * 由组合根注入：那份库与「这一轮」的口径归期权线，播报侧不重算。
    */
   readOptionExpiryDayList?: (day: string) => Readonly<{ state: 'listed'; label: CalendarDayTypeLabel } | { state: 'not-listed' } | { state: 'unavailable'; reason: string }>
-  /** 播报提交成功后写一行记录（殿上那一栏）；不传＝这一版不记。 */
-  recordBroadcast?: (row: Readonly<{
-    id: string; trigger: 'manual' | 'auto'; slot: string; scheduledAt: string
-    countryCode?: string; itemCount: number; summary: string; submittedAt: string
-  }>) => void
+  /**
+   * 播报记录一行（用户 2026-12-09「记录先修」）：成了 `delivered`、没成 `failed` 带失败码；
+   * 不传＝这一版不记。形状只有 `CalendarBroadcastLogWrite` 一处，别再在这里内联一份。
+   */
+  recordBroadcast?: (row: CalendarBroadcastLogWrite) => void
 }>): CalendarEventReminderWiring {
   const now = input.now ?? (() => new Date().toISOString())
   const settings = input.settings

@@ -1,6 +1,7 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { MACRO_EVENT_ANALYST_AGENT_ID } from '../../../contracts/productAgents'
+import type { CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
 import { buildCalendarManualBroadcast } from './calendarManualBroadcast'
@@ -67,11 +68,11 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
    * 读者只看到「原因还不认识」，群里三个人查了半小时。**成功也记**——「没记」和「没发」从此分得开。
    */
   log?: (line: CalendarManualPushLogLine) => void
-  /** 提交成功 → 写一行播报记录（殿上那一行只代表真发出去了）。 */
-  recordBroadcast?: (row: Readonly<{
-    id: string; trigger: 'manual' | 'auto'; slot: string; scheduledAt: string
-    countryCode?: string; itemCount: number; summary: string; submittedAt: string
-  }>) => void
+  /**
+   * 播报记录一行（用户 2026-12-09「记录先修」）：**成了写 `delivered`、没成写 `failed`**。
+   * 殿上只读 `delivered`；`failed` 那行留给复盘——「点了一次没发出去」在记录里必须留下。
+   */
+  recordBroadcast?: (row: CalendarBroadcastLogWrite) => void
 }>): () => Promise<CalendarPushUpcomingResult> {
   const writeLog = (line: Omit<CalendarManualPushLogLine, 'marker'>): void => {
     deps.log?.({ marker: 'MI_CALENDAR_MANUAL_PUSH', ...line })
@@ -127,25 +128,40 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
       narrowedDisruptionLevels: ['channel'],
       occurredAt: deps.now()
     }
+    // 记录行按**这一批真实列出来的对象**写：只有日期类时也要有行，否则殿上又看不到。
+    const first = built.releases[0]
+    const firstItem = built.items[0]
     const receipt = await deps.submit(request)
     // 提交成功 ≠ 手机收到（用户 2026-12-06）：推送是提交之后单独一跳，结果只看投递回执。
     const sent = calendarBroadcastDelivery(receipt)
     if (!sent.delivered) {
+      const failureCode = sent.reason ?? 'push-not-accepted'
       writeLog({
         ok: false, eventCount: built.items.length,
-        failureCode: sent.reason ?? 'push-not-accepted',
+        failureCode,
         ...(sent.state === undefined ? {} : { channelState: sent.state }),
         ...(sent.reason === undefined ? {} : { detail: sent.reason })
       })
+      // 没发出去也留一行（带失败码）：殿上不显示它，但「点了一次没成」查得到。
+      if (firstItem !== undefined) {
+        deps.recordBroadcast?.({
+          id: `manual:${built.dedupeKey}`,
+          trigger: 'manual',
+          slot: 'manual',
+          scheduledAt: first?.scheduledAt ?? firstItem.scheduledAt,
+          ...(first?.countryCode === undefined ? {} : { countryCode: first.countryCode }),
+          items: built.items.map((item) => item.title),
+          summary: `${built.items.length} 条 · 手动触发`,
+          submit: { state: 'failed', failureCode },
+          submittedAt: deps.now()
+        })
+      }
       return { state: 'failed', ...(sent.reason === undefined ? {} : { reasonCode: sent.reason }) }
     }
     const channels = ((receipt as { delivery?: { channels?: readonly { channelName?: string }[] } } | undefined)
       ?.delivery?.channels ?? [])
       .map((channel) => channel.channelName)
       .filter((name): name is string => typeof name === 'string' && name.trim() !== '')
-    // 记录行按**这一批真实列出来的对象**写：只有日期类时也要有行，否则殿上又看不到。
-    const first = built.releases[0]
-    const firstItem = built.items[0]
     if (firstItem !== undefined) {
       deps.recordBroadcast?.({
         id: `manual:${built.dedupeKey}`,
@@ -153,8 +169,9 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
         slot: 'manual',
         scheduledAt: first?.scheduledAt ?? firstItem.scheduledAt,
         ...(first?.countryCode === undefined ? {} : { countryCode: first.countryCode }),
-        itemCount: built.items.length,
+        items: built.items.map((item) => item.title),
         summary: `${built.items.length} 条 · 手动触发`,
+        submit: { state: 'delivered' },
         submittedAt: deps.now()
       })
     }

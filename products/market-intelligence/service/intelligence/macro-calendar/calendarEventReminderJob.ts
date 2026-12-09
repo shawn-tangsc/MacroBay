@@ -3,6 +3,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 
 import type { CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
 import { MACRO_EVENT_ANALYST_AGENT_ID } from '../../../contracts/productAgents'
+import { calendarBroadcastSlotOf, type CalendarBroadcastLogWrite } from './calendarBroadcastLog'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { calendarBroadcastNotifTitle, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
@@ -72,11 +73,13 @@ export type CalendarEventReminderDeps = Readonly<{
    * 作业只负责「到点没有」与合并措辞。不给就不发这一类（不是「明天没有」）。
    */
   readDayTypeSources?: (day: string) => CalendarDayTypeSources
-  /** 播报提交成功后写一行记录（用户 2026-12-04）：供「十二生肖殿」时间轴读取。 */
-  recordBroadcast?: (row: Readonly<{
-    id: string; trigger: 'manual' | 'auto'; slot: string; scheduledAt: string
-    countryCode?: string; itemCount: number; summary: string; submittedAt: string
-  }>) => void
+  /**
+   * 写一行播报记录（用户 2026-12-04）：供「十二生肖殿」时间轴读取。
+   *
+   * 2026-12-09「记录先修」：**成了 `delivered`、没成 `failed` 带失败码**——以前只写真发出去的，
+   * 「这一场没播」与「播了没发出去」在记录里分不开。殿上读口只取 `delivered`。
+   */
+  recordBroadcast?: (row: CalendarBroadcastLogWrite) => void
   /** 选「前一天 20:00」用的本地时刻（读者时区）；缺省用 `timeZone` 现算。 */
   localClock?: (nowIso: string, timeZone: string) => Readonly<{ hour: number; day: string }>
 }>
@@ -195,33 +198,53 @@ export function registerCalendarEventReminderJob(
       if (count > 0) deps.log?.({ kind: 'skipped', reason: reason as CalendarReminderSkipReason, count })
     }
     const submitted: CalendarBroadcastCandidate[] = []
-    /** 提交了、但手机那一跳没成：**不写记录行**，记具名原因（用户 2026-12-06）。 */
+    /** 提交了、但手机那一跳没成：记具名原因，**记录里也落一行 `failed`**（用户 2026-12-09）。 */
     const undelivered: string[] = []
+    /**
+     * 一条播报的失败行。**殿上不显示它**（读口只取 `delivered`），但它必须留在记录里：
+     * 否则「这一场没播」和「播了没发出去」只有 `app.log` 能分，页面上一律是「没有」。
+     */
+    const recordFailed = (candidate: CalendarReminderCandidate, failureCode: string): void => {
+      deps.recordBroadcast?.({
+        id: `auto:${candidate.dedupeKey}`,
+        trigger: 'auto',
+        slot: calendarBroadcastSlotOf(candidate.offsetMinutes),
+        scheduledAt: candidate.scheduledAt,
+        ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
+        items: candidate.items.map((item) => item.title),
+        summary: broadcastSummary(candidate),
+        submit: { state: 'failed', failureCode },
+        submittedAt: deps.now()
+      })
+    }
     for (const candidate of selection.candidates) {
       // 一条提交失败不该让这一批剩下的都不发：每条独立，失败留给下一轮（键相同→合并）。
       try {
         const receipt = await deps.submit(buildCalendarBroadcastRequest(candidate, deps))
         const sent = calendarBroadcastDelivery(receipt)
         if (!sent.delivered) {
-          undelivered.push(sent.reason ?? 'channel-rejected')
+          const failureCode = sent.reason ?? 'channel-rejected'
+          undelivered.push(failureCode)
+          recordFailed(candidate, failureCode)
           continue
         }
         submitted.push(candidate)
-        // 手机那一跳被受理了才写记录行：殿上那一行只代表真的发到手机了。
+        // 手机那一跳被受理了才写 `delivered` 行：殿上那一行只代表真的发到手机了。
         deps.recordBroadcast?.({
           id: `auto:${candidate.dedupeKey}`,
           trigger: 'auto',
-          slot: slotLabelOf(candidate.offsetMinutes),
+          slot: calendarBroadcastSlotOf(candidate.offsetMinutes),
           scheduledAt: candidate.scheduledAt,
           ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
-          itemCount: candidate.items.length,
-          summary: candidate.remainingMinutes >= 0
-            ? `${candidate.items.length} 条 · 还有 ${candidate.remainingMinutes} 分钟`
-            : '',
+          items: candidate.items.map((item) => item.title),
+          summary: broadcastSummary(candidate),
+          submit: { state: 'delivered' },
           submittedAt: deps.now()
         })
       } catch {
-        // 采集与日历本身不受影响；平台的诊断里有这次失败。
+        // 采集与日历本身不受影响；平台的诊断里有这次失败。记录里落一行 `failed`，
+        // 让「提交这一跳炸了」也能在播报记录里查到，而不是只在日志里。
+        recordFailed(candidate, 'submit-error')
       }
     }
     /**
@@ -231,28 +254,39 @@ export function registerCalendarEventReminderJob(
      * **绝不写「明天没有」**——那会把「我们没读到」说成「市场很安静」。
      */
     const dayType = buildDayTypeRequest(settings.enabled)
-    if (dayType !== undefined) {
+    if (dayType !== undefined && dayTypeCandidate !== undefined) {
+      const candidate = dayTypeCandidate
+      /** 日期类的摘要：正文首行（它本身就是这一句「明天（12-06）：…」）。 */
+      const summary = dayType.rendered?.['zh-CN']?.body.split('\n')[0] ?? ''
+      const record = (submit: CalendarBroadcastLogWrite['submit']): void => {
+        deps.recordBroadcast?.({
+          id: `auto:${candidate.dedupeKey}`,
+          trigger: 'auto',
+          slot: 'daytype',
+          scheduledAt: candidate.scheduledAt,
+          items: candidate.items.map((item) => item.title),
+          summary,
+          submit,
+          submittedAt: deps.now()
+        })
+      }
       try {
         const receipt = await deps.submit(dayType)
         const sent = calendarBroadcastDelivery(receipt)
         if (!sent.delivered) {
-          undelivered.push(sent.reason ?? 'channel-rejected')
+          const failureCode = sent.reason ?? 'channel-rejected'
+          undelivered.push(failureCode)
+          // 日期类没发出去也留一行：这一条正是「殿上永远看不到」的那种。
+          record({ state: 'failed', failureCode })
         } else {
-          submitted.push(dayTypeCandidate!)
+          submitted.push(candidate)
           // 日期类也是丑牛播报：手机那一跳被受理后同样写一行记录（用户 2026-12-05）——
           // 不写的话「十二生肖殿」上永远看不到这一条，而它确实发到手机了。
-          deps.recordBroadcast?.({
-            id: `auto:${dayTypeCandidate!.dedupeKey}`,
-            trigger: 'auto',
-            slot: 'daytype',
-            scheduledAt: dayTypeCandidate!.scheduledAt,
-            itemCount: dayTypeCandidate!.items.length,
-            summary: dayType.rendered?.['zh-CN']?.body.split('\n')[0] ?? '',
-            submittedAt: deps.now()
-          })
+          record({ state: 'delivered' })
         }
       } catch {
-        // 与逐条播报同一规矩：一条失败不影响别的，下一拍同键会再试。
+        // 与逐条播报同一规矩：一条失败不影响别的，下一拍同键会再试；记录里落失败行。
+        record({ state: 'failed', failureCode: 'submit-error' })
       }
     }
     if (submitted.length > 0) deps.log?.({ kind: 'submitted', count: submitted.length })
@@ -300,10 +334,14 @@ export function tomorrowOf(day: string): string {
   return at.toISOString().slice(0, 10)
 }
 
-/** 档位标签：24h / 2h / 1h / 10min（记录行与殿上显示用同一套）。 */
-function slotLabelOf(offsetMinutes: number): string {
-  if (offsetMinutes >= 1440) return '1440'
-  return String(offsetMinutes)
+/**
+ * 记录行的一行摘要：**给人看的一句话**，不是结构化事实——对象名在 `items` 里，条数由它给。
+ * 日期类那一拍不用它（它的摘要是正文首行）。
+ */
+function broadcastSummary(candidate: CalendarReminderCandidate): string {
+  return candidate.remainingMinutes >= 0
+    ? `${candidate.items.length} 条 · 还有 ${candidate.remainingMinutes} 分钟`
+    : ''
 }
 
 /**

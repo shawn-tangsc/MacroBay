@@ -140,13 +140,28 @@ describe('手动触发丑牛：提交一跳', () => {
     expect(submit).not.toHaveBeenCalled()
   })
 
-  it('提交成功但手机那一跳被拒 → 回 failed 具名原因，且不写播报记录（2026-12-06 的真身）', async () => {
+  it('提交成功但手机那一跳被拒 → 回 failed 具名原因，记录里落一行 failed（2026-12-06 的真身）', async () => {
     const { run, recordBroadcast } = harness([event()], {
       kind: 'accepted',
       delivery: { push: { state: 'failed', reason: 'channel-rejected' } }
     })
     expect(await run()).toEqual({ state: 'failed', reasonCode: 'channel-rejected' })
-    expect(recordBroadcast).not.toHaveBeenCalled()
+    // 用户 2026-12-09：点了没发出去也要留痕——以前只有 app.log 里那一行。
+    expect(recordBroadcast).toHaveBeenCalledTimes(1)
+    expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
+      trigger: 'manual', slot: 'manual', items: ['非农就业人数 · 美国'],
+      submit: { state: 'failed', failureCode: 'channel-rejected' }
+    })
+  })
+
+  it('发到手机了 → 记录行是 delivered，对象名逐条进记录（条数不再另报）', async () => {
+    const { run, recordBroadcast } = harness([event()])
+    expect((await run()).state).toBe('sent')
+    expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
+      trigger: 'manual', slot: 'manual', items: ['非农就业人数 · 美国'],
+      summary: '1 条 · 手动触发', submit: { state: 'delivered' }
+    })
+    expect(recordBroadcast.mock.calls[0]![0]).not.toHaveProperty('itemCount')
   })
 
   it('被平台拒收 → 回具名拒绝码（界面据此说人话，不裸码上屏）', async () => {

@@ -224,16 +224,32 @@ describe('calendar reminder job', () => {
     expect(sentence['en-US']!.body).toContain('20 min')
   })
 
-  it('四档那条手机没收到（channel-rejected）→ 不写记录行，也不记成已发布', async () => {
+  it('四档那条手机没收到（channel-rejected）→ 记录里落一行 failed，且不记成已发布', async () => {
     const { job, submit, recordBroadcast } = harness({ events: [event()] })
     submit.mockResolvedValueOnce({
       kind: 'accepted', recordId: 'notification-1', levels: ['channel'], suppressedLevels: [],
       delivery: { push: { state: 'failed', reason: 'channel-rejected' } }
     })
     const result = await job.runOnce()
-    expect(recordBroadcast).not.toHaveBeenCalled()
+    // 用户 2026-12-09：以前这条不落行，于是「这场没播」和「播了没发出去」在记录里分不开。
+    expect(recordBroadcast).toHaveBeenCalledTimes(1)
+    expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
+      trigger: 'auto', slot: '1h', items: ['CPI 年率 · 美国'],
+      submit: { state: 'failed', failureCode: 'channel-rejected' }
+    })
     expect(result.submitted).toEqual([])
     expect(result.skipped['not-delivered']).toBe(1)
+  })
+
+  it('记录里的档位是殿上认得的名字，不是分钟数（2026-12-09 修的真身）', async () => {
+    // 以前写 `String(offsetMinutes)`＝`60`，而殿上闭集只认 `24h/2h/1h/10min`，
+    // 于是**所有自动播报行都落成 other**、档位这一列等于没有。这条钉住「写的是名字」。
+    const { job, recordBroadcast } = harness({ events: [event()] })
+    await job.runOnce()
+    expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
+      slot: '1h', items: ['CPI 年率 · 美国'], submit: { state: 'delivered' }
+    })
+    for (const [row] of recordBroadcast.mock.calls) expect((row as { slot: string }).slot).not.toMatch(/^\d+$/)
   })
 
   it('keeps going when one submission fails, so one bad release cannot silence the others', async () => {
@@ -307,14 +323,15 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
     expect(recordBroadcast).toHaveBeenCalledTimes(1)
     expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
       trigger: 'auto', slot: 'daytype', scheduledAt: '2026-12-05T00:00:00.000Z',
-      itemCount: 2, summary: '明天（12-05）：四巫日、期权到期'
+      items: ['四巫日', '期权到期'], summary: '明天（12-05）：四巫日、期权到期',
+      submit: { state: 'delivered' }
     })
     // 同一天再扫一拍（20 点那一小时内每 5 分钟一次）：行 id 不变，靠主键去重，不刷出第二行。
     await job.runOnce()
     expect(recordBroadcast.mock.calls[1]![0].id).toBe(recordBroadcast.mock.calls[0]![0].id)
   })
 
-  it('提交成功但手机那一跳被拒（2026-12-06 20:00 的真身）→ 不写记录行，记 not-delivered', async () => {
+  it('提交成功但手机那一跳被拒（2026-12-06 20:00 的真身）→ 记录里落一行 failed，记 not-delivered', async () => {
     const { job, submit, recordBroadcast, log } = harness({
       settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
     })
@@ -324,14 +341,18 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
       delivery: { push: { state: 'failed', reason: 'channel-rejected' } }
     })
     const result = await job.runOnce()
-    expect(recordBroadcast).not.toHaveBeenCalled()
+    // 日期类这一条尤其不能静默：它不在四档里，殿上「看不到」时读者没有任何别的线索。
+    expect(recordBroadcast).toHaveBeenCalledTimes(1)
+    expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
+      slot: 'daytype', submit: { state: 'failed', failureCode: 'channel-rejected' }
+    })
     expect(result.submitted).toEqual([])
     expect(result.skipped['not-delivered']).toBe(1)
     expect(log.mock.calls.some((call) => call[0].reason === 'not-delivered' && call[0].detail === 'channel-rejected'))
       .toBe(true)
   })
 
-  it('退避隔离（queued）也没发出去 → 不写记录行', async () => {
+  it('退避隔离（queued）也没发出去 → 记录里落一行 failed，失败码是通道给的那个', async () => {
     const { job, submit, recordBroadcast } = harness({
       settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
     })
@@ -340,17 +361,22 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
       delivery: { push: { state: 'queued', reason: 'push-backoff' } }
     })
     const result = await job.runOnce()
-    expect(recordBroadcast).not.toHaveBeenCalled()
+    expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
+      submit: { state: 'failed', failureCode: 'push-backoff' }
+    })
     expect(result.skipped['not-delivered']).toBe(1)
   })
 
-  it('没发出去就不许写记录：殿上那一行只代表真发到手机了', async () => {
+  it('提交这一跳直接抛错 → 记录里落一行 failed / submit-error（不再只在日志里）', async () => {
     const { job, submit, recordBroadcast } = harness({
       settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
     })
     submit.mockRejectedValueOnce(new Error('channel-down'))
     await job.runOnce()
-    expect(recordBroadcast).not.toHaveBeenCalled()
+    expect(recordBroadcast).toHaveBeenCalledTimes(1)
+    expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
+      slot: 'daytype', submit: { state: 'failed', failureCode: 'submit-error' }
+    })
   })
 
   it('不是 20 点那一拍不发（一天只发一次，不按四档重复）', async () => {
