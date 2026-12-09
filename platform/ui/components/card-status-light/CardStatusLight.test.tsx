@@ -75,6 +75,36 @@ describe('CardStatusLight：不许只靠颜色', () => {
   })
 })
 
+/**
+ * 调用点的落点：一个稳定的属性 + 可选的类名合并。
+ *
+ * 资金情绪那条线要的是「灯与前面 ⓘ 之间 6px」——组件不自带 margin（位置归调用点），
+ * 所以它必须有一个**只属于这颗灯**的挂点：`data-tone` 太泛，别的组件也可能有。
+ */
+describe('CardStatusLight：调用点的挂点', () => {
+  it('puts a stable hook attribute on the root, next to the component class', async () => {
+    await mount()
+
+    const el = light()!
+    expect(el.className).toContain('card-status-light')
+    expect(el.getAttribute('data-card-status-light')).toBe('ok')
+    // 具体档位也照旧在，便于按态写样式。
+    expect(el.getAttribute('data-tone')).toBe('ok')
+  })
+
+  it('merges a caller className onto that same node instead of replacing its own classes', async () => {
+    await mount({ className: 'mi-card-head__light' })
+
+    const el = light()!
+    expect(el.className).toContain('card-status-light')
+    expect(el.className).toContain('card-status-light--ok')
+    expect(el.className).toContain('mi-card-head__light')
+    // 同一个节点：不是在外层又包了一层。
+    expect(document.querySelectorAll('[data-card-status-light]')).toHaveLength(1)
+    expect(el.getAttribute('data-card-status-light')).toBe('ok')
+  })
+})
+
 describe('CardStatusLight：四档就是四档', () => {
   it('puts a distinct tone marker on every tone so the four states cannot collapse', async () => {
     for (const tone of ['ok', 'warn', 'bad', 'muted'] as const) {

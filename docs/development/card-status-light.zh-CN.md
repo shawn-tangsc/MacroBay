@@ -14,6 +14,10 @@
 | `tone` | `'ok' \| 'warn' \| 'bad' \| 'muted'` | 这张卡**现在**的状态：正常 / 旧数据或降级 / 读失败 / 未接未启用。第五个值编译不过。 |
 | `ariaLabelKey` | `string`，可选 | 状态词的**覆盖**键。不传就由组件按平台表自己命名。 |
 | `resolveText` | `(key: string) => string`，可选 | 覆盖键的解析入口。不传就用平台的解析。 |
+| `className` | `string`，可选 | **合并**到根节点（组件自己的两个类保留）。只用于调用点给间距。 |
+
+根节点带 `data-card-status-light="<tone>"`（另保留 `data-tone`）。调用点用它当挂点：
+`.卡名行 [data-card-status-light] { margin-left: 6px }`。**位置与间距归调用点——组件不自带 margin。**
 
 **文案由组件自己解析**：状态词（`ui.cardStatus.<tone>`）与悬停/聚焦那一行说明（`ui.cardStatus.hint.*`）
 都来自组件自己的表，中英各一份，语言读壳层——所以调用点一行就够：`<CardStatusLight tone={tone} />`。

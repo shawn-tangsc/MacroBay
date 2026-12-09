@@ -61,9 +61,16 @@ export type CardStatusLightProps = {
   ariaLabelKey?: string
   /** 覆盖键的解析入口（可选）。与 `ariaLabelKey` 配套；不传就走平台解析。 */
   resolveText?: (key: string) => string
+  /**
+   * 调用点自己的类名，**合并**到根节点（不覆盖组件自己的两个类）。
+   *
+   * 用途只有一个：卡头里那颗灯与前面 ⓘ 的间距。组件**不自带 margin**——位置归调用点；
+   * 不想透传类名时，用 `.卡名行 [data-card-status-light] { margin-left: 6px }` 也一样。
+   */
+  className?: string
 }
 
-export function CardStatusLight({ tone, ariaLabelKey, resolveText }: CardStatusLightProps): ReactElement {
+export function CardStatusLight({ tone, ariaLabelKey, resolveText, className }: CardStatusLightProps): ReactElement {
   const resolveHint = useCardStatusLightHint()
   const resolveState = useCardStatusLightState()
   const hintKey = HINT_KEYS[tone]
@@ -77,8 +84,12 @@ export function CardStatusLight({ tone, ariaLabelKey, resolveText }: CardStatusL
       */}
       <span
         aria-label={label}
-        className={`card-status-light card-status-light--${tone}`}
+        className={className === undefined
+          ? `card-status-light card-status-light--${tone}`
+          : `card-status-light card-status-light--${tone} ${className}`}
         data-tone={tone}
+        /* 调用点的挂点（例如给间距）：`data-tone` 太泛，别的组件也可能有同名属性。 */
+        data-card-status-light={tone}
         role="img"
         tabIndex={0}
       />

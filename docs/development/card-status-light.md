@@ -15,6 +15,11 @@ card header, with no text and no line of its own.
 | `tone` | `'ok' \| 'warn' \| 'bad' \| 'muted'` | The card's **current** state: normal / stale-or-degraded / read failed / not connected. A fifth value does not compile. |
 | `ariaLabelKey` | `string`, optional | **Override** for the state word. Omit it and the component names itself from the platform table. |
 | `resolveText` | `(key: string) => string`, optional | Resolver for the override key. Omit it and the platform resolver is used. |
+| `className` | `string`, optional | Merged onto the root node (the component's own two classes stay). For call-site spacing only. |
+
+The root node carries `data-card-status-light="<tone>"` (plus `data-tone`). Use it as the call-site
+hook: `.card-name-row [data-card-status-light] { margin-left: 6px }`. **Position and spacing belong to
+the call site — the component carries no margin.**
 
 **The component resolves its own copy.** The state word (`ui.cardStatus.<tone>`) and the one-line
 explanation (`ui.cardStatus.hint.*`) both come from the component's table, in both languages, read
