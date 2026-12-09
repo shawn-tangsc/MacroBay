@@ -16,7 +16,8 @@ describe('分析档的联网工具', () => {
   })
 
   it('gives nothing to the other lines — no second web list grows quietly', () => {
-    for (const zodiacKey of ['scheduledOpen', 'market-state', 'capital', 'fear-greed', 'open-interest', 'news-sentiment', 'daily-briefing', 'unknown']) {
+    // 申猴是唯一例外（2026-12-09：正文缺失时要能自己抓、能搜），它有自己的守卫用例。
+    for (const zodiacKey of ['scheduledOpen', 'market-state', 'capital', 'fear-greed', 'open-interest', 'daily-briefing', 'unknown']) {
       expect(analysisDshAllowedToolsFor(zodiacKey), zodiacKey).toBeUndefined()
     }
     expect(analysisDshAllowedToolsFor(undefined)).toBeUndefined()

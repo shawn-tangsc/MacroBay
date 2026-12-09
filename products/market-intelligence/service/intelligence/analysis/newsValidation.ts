@@ -55,6 +55,13 @@ export type NewsValidationContext = Readonly<{
    * 两处各推一次、输入还不一样，就是「拼进去的和校验要的不是同一句」。
    */
   identityLine?: string
+  /**
+   * 「内容对不上」的**记录**出口（用户 2026-12-09：不做引导式提问，只记录）。
+   *
+   * 原则：内容判断不许挡发布。以前这些判据命中就整条判失败；现在只记下来、正文照发。
+   * 形状（必填、键集、闭集）仍能判失败——那是「没有内容可发」，不是「内容说了什么」。
+   */
+  onUnchecked?: (note: Readonly<{ rule: string; detail?: string }>) => void
 }>
 
 /** 校验只需要事实的这几个字段（`FrozenAnalysisEvidence` 的投影正好覆盖它们）。 */
@@ -71,6 +78,8 @@ export type NewsValidationResult =
     paragraphs: NewsInterpretationParagraphs
     /** 新闻身份行：校验与发布共用这一份（见 `validateNewsInterpretation`）。 */
     identityLine?: string
+    /** 这次运行里「记录而未拦」的项：内容对不上时照发，供内部日志与抽检。 */
+    unchecked: readonly Readonly<{ rule: string; detail?: string }>[]
     redactions: readonly []
   }>
   | Readonly<{ ok: false; errorCode: string; rule?: string; detail?: string; redactions: readonly [] }>
@@ -179,12 +188,20 @@ function validateBody(
   context: NewsValidationContext
 ): NewsValidationResult {
   const { what, reading, outlook, gaps } = body
+  const unchecked: { rule: string; detail?: string }[] = []
+  /** 记录一条「内容对不上」并继续：不判失败、不改写、不回问（用户 2026-12-09）。 */
+  const note = (rule: string, detail?: string): void => {
+    unchecked.push(detail === undefined ? { rule } : { rule, detail })
+    context.onUnchecked?.(detail === undefined ? { rule } : { rule, detail })
+  }
   // 1. 第一段三件缺一不可。
   if (!what.actor.trim() || !what.action.trim() || !what.whyRelated.trim()) return failMissing(newsInterpretationRules.whatMissing)
   // 2. 偏向是闭集。
   if (!NEWS_INTERPRETATION_STANCES.includes(what.stance as NewsInterpretationStance)) return failMissing(newsInterpretationRules.stanceInvalid)
   // 3. 第一段必须带触发这条新闻的证据，且与快照触发指针一致。
-  if (!snapshot.trigger || what.evidenceRefId !== snapshot.trigger.evidenceRefId) return failMissing(newsInterpretationRules.citationMissing)
+  if (!snapshot.trigger || what.evidenceRefId !== snapshot.trigger.evidenceRefId) {
+    note(newsInterpretationRules.citationMissing, what.evidenceRefId)
+  }
   // 4. 第二段至少两条读数。
   if (reading.checks.length < 2) return failMissing(newsInterpretationRules.checksTooFew)
 
@@ -203,19 +220,19 @@ function validateBody(
   // 8. `contradiction` 与「两种 effect 是否同时出现」一致。
   const effects = new Set(reading.checks.map(check => check.effect))
   const bothSides = effects.has('supports') && effects.has('contradicts')
-  if (reading.contradiction !== bothSides) return failMissing(newsInterpretationRules.contradictionMismatch)
+  if (reading.contradiction !== bothSides) note(newsInterpretationRules.contradictionMismatch)
   // 9. `verdict` 与 effects 集合一致：单边读数只能给单边结论；两边都有时不许说「无关」。
-  if (!verdictMatches(reading.verdict, effects)) return failMissing(newsInterpretationRules.verdictMismatch)
+  if (!verdictMatches(reading.verdict, effects)) note(newsInterpretationRules.verdictMismatch, reading.verdict)
   // 10. 盯什么必须指得到：事实句柄，或日历事实（指标属于日历身份集）。
-  if (outlook.watchFor.length === 0) return failMissing(newsInterpretationRules.watchUnresolvable, 'empty')
+  if (outlook.watchFor.length === 0) note(newsInterpretationRules.watchUnresolvable, 'empty')
   const factsById = new Map(snapshot.facts.map(fact => [fact.factId, fact]))
   for (const watch of outlook.watchFor) {
     const fact = factsById.get(watch.ref)
-    if (!fact) return failMissing(newsInterpretationRules.watchUnresolvable, watch.ref)
-    if (watch.refKind === 'calendar' && !isCalendarFact(fact)) return failMissing(newsInterpretationRules.watchUnresolvable, watch.ref)
+    if (!fact) { note(newsInterpretationRules.watchUnresolvable, watch.ref); continue }
+    if (watch.refKind === 'calendar' && !isCalendarFact(fact)) note(newsInterpretationRules.watchUnresolvable, watch.ref)
   }
   // 11. 失效条件只能指到快照里真的有的东西。
-  if (!invalidationResolves(outlook.invalidation, snapshot)) return failMissing(newsInterpretationRules.invalidationUnresolvable)
+  if (!invalidationResolves(outlook.invalidation, snapshot)) note(newsInterpretationRules.invalidationUnresolvable)
   const paragraphs = toSummaryParagraphs(body, context.proseLanguage ?? 'zh-CN')
   // 12. **2026-12-09 删掉这条闸**：原判据要求读数句逐字包含它引用事实的 `observedAtText`。
   //    用户同日立的团队原则是「不许用固定规则卡 AI 的正文」——「正文必须包含这个时刻串」正是
@@ -227,14 +244,14 @@ function validateBody(
       conditions: [], macro: null, evidenceStrength: null, dataGaps: [] },
     scenarios: [], transmissionHypotheses: [], nextCatalysts: [], directions: []
   }, snapshot)
-  if (numberDefect) return failMissing(newsInterpretationRules.numberNotInSnapshot, numberDefect)
+  if (numberDefect) note(newsInterpretationRules.numberNotInSnapshot, numberDefect)
   // 缺口是闭集里的那一项；不在闭集里是形状问题，不是句子问题。
   for (const gap of gaps) {
     if (!NEWS_INTERPRETATION_GAP_ITEMS.includes(gap.item) || !NEWS_INTERPRETATION_GAP_STATES.includes(gap.state)) {
       return fail(MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, 'news-shape:gaps')
     }
   }
-  return { ok: true, value: body, paragraphs, redactions: [] }
+  return { ok: true, value: body, paragraphs, unchecked, redactions: [] }
 }
 
 /** 读者格式的观测时刻：与提示词/任务消息读同一个函数（`newsTimeText`），不在这里另写一份。 */

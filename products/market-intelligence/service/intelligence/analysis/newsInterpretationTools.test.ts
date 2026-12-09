@@ -18,7 +18,8 @@ const monkeyTools = agentRoles.find(role => role.zodiacKey === 'news-sentiment')
 describe('只读工具白名单', () => {
   it('takes the list from the role declaration instead of inventing a second one', () => {
     // 角色声明的那组，外加 DSH 内置的网页读取（只读、用于读原文）；不另编清单。
-    expect(newsSentimentAllowedToolsOfRole()).toEqual([...newsVerificationToolNames(monkeyTools), 'web_fetch'])
+    // 2026-12-09：网页读取 + 搜索两件都给（正文缺失时先抓、抓不到再搜）。
+    expect(newsSentimentAllowedToolsOfRole()).toEqual([...newsVerificationToolNames(monkeyTools), 'web_search', 'web_fetch'])
     // 五件必须都在：查舆情 / 查单条 / 查时间轴 / 市场上下文 / 证据摘录。
     for (const toolId of ['query_news_sentiment', 'get_news_sentiment_item', 'get_intelligence_timeline', 'get_market_analysis_context', 'get_evidence_excerpt']) {
       expect(newsSentimentAllowedToolsOfRole()).toContain(toolId)

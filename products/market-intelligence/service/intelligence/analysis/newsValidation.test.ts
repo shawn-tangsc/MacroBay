@@ -127,6 +127,13 @@ function ruleOf(mutate: (output: Record<string, unknown>) => void): string {
   return result.rule ?? ''
 }
 
+/** 「记录 + 照发」的项：内容对不上时不再拦稿（用户 2026-12-09），但必须留下一条记录。 */
+function uncheckedOf(mutate: (output: Record<string, unknown>) => void): readonly string[] {
+  const result = validate(mutate)
+  if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
+  return result.unchecked.map(note => note.rule)
+}
+
 it('accepts a well-formed reading and maps it onto the three paragraphs', () => {
   const result = validate()
   if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
@@ -140,7 +147,9 @@ it('accepts a well-formed reading and maps it onto the three paragraphs', () => 
 it('rejects a missing first paragraph, a bad stance and a missing news citation', () => {
   expect(ruleOf(output => { (output.what as Record<string, string>).actor = '  ' })).toBe(newsInterpretationRules.whatMissing)
   expect(ruleOf(output => { (output.what as Record<string, string>).stance = 'mixed' })).toBe(newsInterpretationRules.stanceInvalid)
-  expect(ruleOf(output => { (output.what as Record<string, string>).evidenceRef = e('ev-A') })).toBe(newsInterpretationRules.citationMissing)
+  // 2026-12-09：内容对不上**不再判失败**，只记录（照发）。把 failMissing 加回去这条就红。
+  expect(uncheckedOf(output => { (output.what as Record<string, string>).evidenceRef = e('ev-A') }))
+    .toContain(newsInterpretationRules.citationMissing)
 })
 
 it('rejects fewer than two checks, non-market readings and unknown or duplicated checks', () => {
@@ -160,24 +169,25 @@ it('rejects fewer than two checks, non-market readings and unknown or duplicated
 })
 
 it('rejects a contradiction flag and a verdict that disagree with the effects', () => {
-  expect(ruleOf(output => { ((output.reading as { checks: Array<Record<string, string>> }).checks[1]!).effect = 'contradicts' }))
-    .toBe(newsInterpretationRules.contradictionMismatch)
-  expect(ruleOf(output => { ((output.reading as { checks: Array<Record<string, string>> }).checks[1]!).effect = 'contradicts'; (output.reading as { contradiction: boolean }).contradiction = true; (output.reading as { verdict: string }).verdict = 'unrelated' }))
-    .toBe(newsInterpretationRules.verdictMismatch)
-  expect(ruleOf(output => { (output.reading as { verdict: string }).verdict = 'contradicts' }))
-    .toBe(newsInterpretationRules.verdictMismatch)
+  // 三条都改成「记录 + 照发」（用户 2026-12-09：不做内容判断挡发布）。
+  expect(uncheckedOf(output => { ((output.reading as { checks: Array<Record<string, string>> }).checks[1]!).effect = 'contradicts' }))
+    .toContain(newsInterpretationRules.contradictionMismatch)
+  expect(uncheckedOf(output => { ((output.reading as { checks: Array<Record<string, string>> }).checks[1]!).effect = 'contradicts'; (output.reading as { contradiction: boolean }).contradiction = true; (output.reading as { verdict: string }).verdict = 'unrelated' }))
+    .toContain(newsInterpretationRules.verdictMismatch)
+  expect(uncheckedOf(output => { (output.reading as { verdict: string }).verdict = 'contradicts' }))
+    .toContain(newsInterpretationRules.verdictMismatch)
 })
 
 it('rejects a watch target or an invalidation the snapshot cannot resolve', () => {
-  expect(ruleOf(output => { ((output.outlook as { watchFor: Array<Record<string, string>> }).watchFor[0]!).ref = 'f999' }))
-    .toBe(newsInterpretationRules.watchUnresolvable)
-  // 声明成日历事件却指到非日历事实。
-  expect(ruleOf(output => { ((output.outlook as { watchFor: Array<Record<string, string>> }).watchFor[0]!).refKind = 'calendar' }))
-    .toBe(newsInterpretationRules.watchUnresolvable)
-  expect(ruleOf(output => { (output.outlook as { invalidation: Record<string, string> }).invalidation.factRef = 'f999' }))
-    .toBe(newsInterpretationRules.invalidationUnresolvable)
-  expect(ruleOf(output => { (output.outlook as { invalidation: Record<string, string> }).invalidation = { refKind: 'instant', at: '2026-11-17T13:00:00.000Z' } }))
-    .toBe(newsInterpretationRules.invalidationUnresolvable)
+  // 2026-12-09：指向不到具体事实不再拦稿，只记录。
+  expect(uncheckedOf(output => { ((output.outlook as { watchFor: Array<Record<string, string>> }).watchFor[0]!).ref = 'f999' }))
+    .toContain(newsInterpretationRules.watchUnresolvable)
+  expect(uncheckedOf(output => { ((output.outlook as { watchFor: Array<Record<string, string>> }).watchFor[0]!).refKind = 'calendar' }))
+    .toContain(newsInterpretationRules.watchUnresolvable)
+  expect(uncheckedOf(output => { (output.outlook as { invalidation: Record<string, string> }).invalidation.factRef = 'f999' }))
+    .toContain(newsInterpretationRules.invalidationUnresolvable)
+  expect(uncheckedOf(output => { (output.outlook as { invalidation: Record<string, string> }).invalidation = { refKind: 'instant', at: '2026-11-17T13:00:00.000Z' } }))
+    .toContain(newsInterpretationRules.invalidationUnresolvable)
 })
 
 it('does not judge a reading sentence by whether it repeats the fact’s instant (2026-12-09)', () => {
@@ -198,11 +208,11 @@ it('does not judge a reading sentence by whether it repeats the fact’s instant
   }).ok).toBe(true)
 })
 
-it('rejects a percentage that has no snapshot source', () => {
-  expect(ruleOf(output => {
+it('records a percentage that has no snapshot source, and still publishes', () => {
+  expect(uncheckedOf(output => {
     const checks = (output.reading as { checks: Array<Record<string, string>> }).checks
     checks[0] = { ...checks[0]!, statement: `ETF 净流出 ${'-9.99%'}，截至 ${time('fact-A')}。` }
-  })).toBe(newsInterpretationRules.numberNotInSnapshot)
+  })).toContain(newsInterpretationRules.numberNotInSnapshot)
 })
 
 it('turns gaps into one reader sentence plus “no call yet”, and writes no direction', () => {
