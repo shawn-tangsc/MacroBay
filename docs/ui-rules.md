@@ -131,7 +131,29 @@ Three gates, each with one hole:
 
 So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep both on the review checklist. A hand-written black mask is no longer one of the holes: it is gated at zero hits with no baseline, so a second mask value is a red build rather than a review note.
 
-## 5. Never do
+## 5. Card skeleton
+
+**A card has one skeleton: a single header row plus body blocks.** Inner padding, header, table header and data rows each have exactly one value; a card never picks its own (audit 2026-12-09: four cards on one screen had card names at 14px / 13 / 12 / undefined, inner padding 0 / 14+16 / none / 16, row heights 26 / 44 / 34 — that is why nothing lines up horizontally).
+
+| Part | Value | Constraint |
+|---|---|---|
+| **Inner padding** | **16** on all four sides | Express it once, in `padding`; **never use `margin` to create inner padding** (it pushes the header-to-body gap outside the card box and breaks alignment with the neighbouring card); the **16** between cards comes from the parent's `gap`, a card never sets its own `margin` |
+| **Header** | one row, height **22** | Fixed order: mark **22** → card name → ⓘ **22** → trailing action. 22 is a row height, not a content height: the mark, the ⓘ and `IconButton sm` are all 22, so one row holds them |
+| **Card name** | 13 / 1.4 / **650** `--font-card-title` / `--text-strong` | Token only; **6** after the mark (in-group step, icon next to text); ⓘ follows the name at **4** |
+| **Trailing action** | at most **one** per card, `margin-left: auto` | Text action 11 / 1.5 / 400 `--muted`; icon action only `IconButton sm 22` |
+| **Header → body** | **16** | Provided by the card's own `gap: 16` (`display: flex; flex-direction: column`); the header sets no `margin` |
+| **Blocks inside a card** | **12** | 12 between two blocks; rows inside a block add no second layer of margin |
+| **Table header** | 11 / **1.5** / 400 `--muted` | Numeric column headers add `tabular-nums`; **8** between the header and the first row |
+| **Data row** | **32** | Reuse the dense-row step from §3: express it as `min-height: 32` with vertical centring, **do not add top/bottom `padding` to reach it** (12/1.5 is 18; 18 + 4 + 4 is 26, which is not 32); a row carrying two lines (value + meta) uses **44** (the §3 one-line list row) and also adds no vertical padding |
+| **Columns** | name column left-aligned; numeric columns right-aligned | The same column must share **one right edge** across cards: fixed column template / `justify-content`, never spaces or padding; long names truncate inside the name column (`min-width: 0` + ellipsis) and **never push the numeric columns** |
+
+**Only the steps 4 / 6 / 8 / 10 / 12 / 16**; any spacing, padding or row height in a card skeleton that is not one of them is a defect. Row heights are the exception: **22** comes from `IconButton sm` in §1 (22, the same step as the mark), **32 / 44** from the dense-row and list-row steps in §3 — three numbers with a source, none of them new.
+
+**Criterion (human review, three checks on one screenshot)**: ① two cards in the same row have **header y within 1px**, and both names start at "card edge + 16"; ② their **first data row y within 1px**; ③ numeric columns **coincide column by column** (no 1px drift). Any of the three failing means the skeleton was not applied — "each card holds different content" is not an explanation.
+
+**Existing implementations merge toward this, no page-wide rewrite**: off-by-one-step values (12→13, 14→16, 26/34→32) are fixed card by card; turning a `padding-block` + `margin-block` mix into a single `padding` is a structural change and lands as its own commit.
+
+## 6. Never do
 
 - Hand-write `<button>` instead of `IconButton`.
 - Use a non-tier weight (620 / 680 / 700 / 750).
@@ -143,7 +165,7 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 - Put explanatory prose in the body — scope notes, implementation detail, reassurance ("only affects…", "will not affect…").
 - Offer **Retry on an unrecoverable failure** (an official source returning 403, data written by another version) — a retry that must fail is a fake control. Say "unavailable", give the reason, and say nobody knows when it will recover.
 
-## 6. Animation
+## 7. Animation
 
 **Rotation belongs to loading, with no exception.** Only `loadingState.css` may rotate (a spinner means "in progress").
 
