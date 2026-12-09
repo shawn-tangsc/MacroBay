@@ -197,6 +197,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('夸张只许修饰情绪')
     expect(write).toContain('把夸张词去掉，那句话还是不是事实')
     expect(write).toContain('必须落在具体对象上')
+    // 用户 2026-12-09：把话说满也是 AI 味——自我澄清、替读者反驳、边界全交代。
+    expect(write).toContain('不许自我澄清')
+    expect(write).toContain('靶子')
+    expect(write).toContain('「说全」不等于「说清楚」')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
