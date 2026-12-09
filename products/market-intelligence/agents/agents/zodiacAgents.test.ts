@@ -193,6 +193,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('推演句')
     expect(write).toContain('必须带推算条件')
     expect(write).toContain('两种写法')
+    // 用户 2026-12-09：夸张只修饰情绪，不修饰事实；口语化问句必须落在具体对象上。
+    expect(write).toContain('夸张只许修饰情绪')
+    expect(write).toContain('把夸张词去掉，那句话还是不是事实')
+    expect(write).toContain('必须落在具体对象上')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
