@@ -112,9 +112,13 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
    */
   it('中表刻度线宽按 1x 可读加粗，红带仍是 26 宽 / 28%', () => {
     const ticks = artworkRaw.slice(artworkRaw.indexOf('id="c_ticks"'), artworkRaw.indexOf('id="c_ghost"'))
+    // 青刻度：细 45 条、主 9 条。
     expect(ticks, '细刻度没有加粗').not.toContain('stroke-width="1.1"')
-    expect(ticks.split('stroke-width="2.2"').length - 1).toBe(45)
-    expect(ticks.split('stroke-width="3"').length - 1).toBe(9)
+    // 红刻度：细 15 条、主 4 条，一起加粗（1.4 → 2.2、2.6 → 3）。
+    expect(ticks, '红色细刻度没有加粗').not.toContain('stroke-width="1.4"')
+    expect(ticks, '红色主刻度没有加粗').not.toContain('stroke-width="2.6"')
+    expect(ticks.split('stroke-width="2.2"').length - 1).toBe(60)
+    expect(ticks.split('stroke-width="3"').length - 1).toBe(13)
     // 红带：一条 26 宽、28% 透明，半径与线宽都不许跟着刻度一起变。
     expect(ticks.split('stroke-width="26"').length - 1).toBe(1)
     expect(ticks).toContain('stroke-width="26" opacity=".28"')
