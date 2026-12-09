@@ -150,6 +150,7 @@ import { buildAppMenu } from '../menu/appMenu'
 import { createAppTray } from '../tray/appTray'
 import { createMainWindow, loadMainWindowRenderer } from '../window/createMainWindow'
 import { wireRendererProcessDiagnostics } from '../window/rendererProcessDiagnostics'
+import { startWindowMemoryObservation } from './window/windowMemoryObserver'
 import { createRendererProcessLog } from '../window/rendererProcessLog'
 import { createAppLog } from '../../observability/logging/appLog'
 import { redactText } from '../../secrets/redaction/redactText'
@@ -1041,6 +1042,10 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
 
   await mainWindowHost.createAndWire()
   tray = createAppTray(getMainWindow)
+  // 内存观测：应用就绪后每 60 秒一行 `window.memory`（pid ↔ webContentsId ↔ 脱敏地址 ↔ RSS/CPU）。
+  // 只读，不改行为；它回答的是「2.8GB 是哪个窗口」，取代按 pid 猜页面的做法。
+  const stopWindowMemoryObservation = startWindowMemoryObservation({ log: appLog.log })
+  app.once('will-quit', () => { stopWindowMemoryObservation() })
   await applySessionProxySettings((await settingsStore.readStartup()).network, {
     // 历史遗留的坏地址只可能是旧版本存进去的：退回直连，但要在日志里留一句，不许无声。
     onRejectedProxyConfig: (reason) => appLog.log('warn', 'app.proxy.invalid-config', { reason })
