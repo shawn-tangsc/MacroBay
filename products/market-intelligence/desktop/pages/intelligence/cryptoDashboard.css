@@ -196,7 +196,12 @@
   grid-template-columns: minmax(0, 1fr) var(--mi-defensive-premium-gauge-width) minmax(0, 1fr);
   column-gap: var(--mi-defensive-premium-column-gap);
   /* 行间 0：头栏与图本来就该贴（用户 2026-11-23）。结论行自己带上距（见 `__verdict` 那条）。 */
-  row-gap: 0;
+  /* 卡内距 12，四边同一档，**只写在卡根**（用户 2026-12-09：卡大大小小、要紧凑）。
+     卡与卡的间距由页面容器一条规则给，**卡自己一律不写 margin**。
+     卡头到正文 8：本卡是**三列网格**（头栏与结论行跨全宽），所以用 `row-gap: 8` 而不是
+     `flex-direction: column + gap`，后者会把三列压成一列。 */
+  padding: 12px;
+  row-gap: 8;
   min-width: 0;
 }
 .mi-defensive-premium > .mi-defensive-premium__topbar,
@@ -215,7 +220,7 @@
   /* 三轨都按行心对齐：卡名 22 高的那颗 ⓘ、档位词 16.5 的行盒、右轨 24 的刷新——
      不对齐的话，档位词会比卡名高出约 4px（探针量到词底 16.5、卡名底 20.09）。 */
   align-items: center;
-  min-height: 24px;
+  min-height: 22px;
   min-width: 0;
 }
 /* 左轨：卡名 ⓘ 窗口（用户 2026-11-24：两个格名都下移到图下，头栏只剩这四样）；右轨：卡级动作。 */
@@ -437,17 +442,13 @@
   margin: 0; color: var(--mi-dashboard-text);
   font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650;
 }
-.mi-capital-conditions {
-  /* 卡内距 12、四边同一档（§5）：卡自己写 padding，页面那层不再给；卡头→正文 8 由这里的 gap 承担。 */
-  display: flex; flex-direction: column; gap: 8px;
-  padding: 12px; min-width: 0;
-}
+.mi-capital-conditions { display: grid; align-content: start; row-gap: var(--mi-dashboard-capital-content-row-gap); min-width: 0; }
 .mi-crypto-dashboard__sentiment { display: grid; align-content: center; row-gap: 2px; container-name: mi-sentiment-positioning; container-type: inline-size; /* 卡宽跟卡片内容区：不由内容宽决定（空态不许缩水）。 */ width: 100%; min-width: 0; padding-left: var(--mi-dashboard-band-zone-inline); padding-right: var(--mi-dashboard-band-zone-inline); }
 .mi-capital-conditions__summary > p { color: var(--mi-dashboard-muted); font-size: 12px; }
 .mi-capital-conditions__header-band {
   display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0;
   gap: var(--mi-dashboard-capital-header-row-gap) var(--mi-dashboard-capital-header-column-gap);
-  /* 卡头内距 12、四边一致；到正文的 8 由卡片根 row-gap 承担，不在这里叠边距。 */
+  /* 卡头内距 12、四边一致；到正文的 8 由卡片根的 row-gap 承担，不在这里叠边距。 */
   padding: 12px;
 }
 .mi-capital-conditions__observed-at { color: var(--mi-dashboard-muted); font-size: 10px; }
@@ -528,13 +529,7 @@
 
 .mi-capital-conditions__etf-flow-title .icon-button { flex: none; }
 .mi-capital-conditions__etf-flow-title .mi-capital-conditions__chart-window { flex: none; }
-.mi-capital-conditions__etf-flow h3,
-.mi-capital-conditions__etf-flow-title h3 {
-  /* 分区小标题（界面设计 2026-12-09 签字）：11.5 / 1.6 / 600。
-     四个渲染分支（骨架 / 未启用 / 未接入 / 有数据）共用这一条，只改这里有数据的那个就分叉了。 */
-  margin: 0; color: var(--mi-dashboard-text);
-  font-size: var(--font-section); line-height: 1.6; font-weight: 600;
-}
+.mi-capital-conditions__etf-flow h3 { margin: 0; color: var(--mi-dashboard-text); font-size: 12px; font-weight: 650; }
 .mi-capital-conditions__chart-window { color: var(--mi-dashboard-muted); font-size: 10px; }
 .mi-capital-conditions__etf-flow > p { color: var(--mi-dashboard-muted); font-size: 12px; }
 .mi-capital-conditions__chart-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--mi-dashboard-muted); font-size: 10px; }

@@ -1651,11 +1651,13 @@ describe('the defensive premium band', () => {
     expect(topbar.querySelector('h2 .mi-card-zodiac__card-name')?.textContent).toBe(dashboardText.defensivePremium.title)
     expect(topbar.querySelectorAll('h3')).toHaveLength(0)
     expect(topbar.textContent).toContain(dashboardText.defensivePremium.window)
-    // 头栏三轨与三列同宽（1fr / 仪表 / 1fr），行高 24 由动作兜住——它不再单独占一行。
+    // 头栏三轨与三列同宽（1fr / 仪表 / 1fr），行高 **22**（用户 2026-12-09 骨架：卡头高 22，
+    // 此前 24 是动作 22 + 2 撑出来的），由动作兜住——它不单独占一行。
     const topbarRule = cssBlock(styles, '.mi-defensive-premium__topbar {')
     expect(topbarRule).toContain('grid-template-columns: minmax(0, 1fr) var(--mi-defensive-premium-gauge-width) minmax(0, 1fr)')
-    expect(topbarRule).toContain('min-height: 24px')
-    expect(cssBlock(styles, '.mi-defensive-premium {')).toContain('row-gap: 0')
+    expect(topbarRule).toContain('min-height: 22px')
+    // 卡头到正文 8（骨架）：此前 row-gap 0，头栏与图贴在一起。
+    expect(cssBlock(styles, '.mi-defensive-premium {')).toContain('row-gap: 8')
     // 曲线高度是一个变量（`--mi-defensive-premium-chart-height`），三列共用，不再按比例算；
     // 间距（6 与 10）算在行高里，不让外边距溢出到行外。
     expect(cssBlock(styles, '.mi-defensive-premium__col {'))
@@ -1946,18 +1948,21 @@ describe('the defensive premium band', () => {
     // 上留白 34 → 12（2026-11-22 重排：量程挪进行名，图里不再有那行字）；
     // 下留白 24 → 2（界面 2026-11-24 紧凑化）：那 24 里日期只用到一部分，剩下 23 全是空，
     // 把图下名字推得离图 30 多。两张图仍是同一个 bottom，日期行才在同一条线上。
-    // 右留白 28 → 16（界面 2026-11-24）：这张图右边没有刻度，只剩末位日期居中要约 15，28 那一截是白留的。
-    expect(option.grid).toMatchObject({ left: 32, right: 16, top: 12, bottom: 2 })
-    // 两张图的右留白**不再同一套**：偏斜那张左边要留 32 给 `10.4` 这种四字符标签、右边仍是 28。
-    // 同线判据只剩「左 + 下」——日期行对齐靠 bottom，左右两边的刻度需求本来就不同。
+    // **两张图同一套 grid**（用户 2026-12-09：「右图右边空一大块」「以子鼠内容区两边为准」）。
+    // 左 32 留给两图各自的 Y 轴刻度；右 12 —— 此前 16 / 28 两张不同，右图因此比左图多缩 12，
+    // 加上末点日期居中向右溢出半个标签宽，看着就是不贴边。
+    expect(option.grid).toMatchObject({ left: 32, right: 12, top: 12, bottom: 2 })
     const skewGrid = skewChartOption({ points: skewPoints(30), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
       .grid as { left: number; right: number; bottom: number }
-    expect(skewGrid).toMatchObject({ left: 32, right: 28, bottom: 2 })
+    expect(skewGrid).toMatchObject({ left: 32, right: 12, bottom: 2 })
+    // **判据是绘图区等宽**：同列宽下左右两图净宽必须相等，这才是「右缘落在同一条竖线」的可判形式。
     expect(skewGrid.bottom).toBe((option.grid as { bottom: number }).bottom)
     expect(skewGrid.left).toBe((option.grid as { left: number }).left)
-    // 净绘图宽（1040 下每格 420）：左 420 − 32 − 16 = 372、右 420 − 32 − 28 = 360。
-    expect(420 - 32 - (option.grid as { right: number }).right).toBe(372)
-    expect(420 - skewGrid.left - skewGrid.right).toBe(360)
+    expect(skewGrid.right).toBe((option.grid as { right: number }).right)
+    const leftNet = 420 - 32 - (option.grid as { right: number }).right
+    const rightNet = 420 - skewGrid.left - skewGrid.right
+    expect(leftNet).toBe(376)
+    expect(rightNet).toBe(leftNet)
     // 横轴跟着数据走（不是钉住 30 天的窗口）：5 个读数就只印 5 个刻度，首日就是数据最早那天。
     const axis = (option.xAxis as { data: string[]; axisLabel: { interval: (index: number) => boolean } }).data
     expect(axis).toHaveLength(5)
@@ -2147,22 +2152,22 @@ describe('the defensive premium band', () => {
     expect(actions.map(button => button.textContent)).toEqual([dashboardText.defensivePremium.action.viewSource])
   })
 
-  it('draws the skew chart at every count, with the name under it as the only row below', async () => {
+  // 五档各自一条（原先是 for 循环挤在一条用例里）：整页渲染一次约 1 秒，五档串起来在忙的机器上
+  // 会顶到 5 秒预算——2026-12-09 实测同一提交单跑绿、并发跑红。拆开不是放宽阈值，是让每档各自计时。
+  it.each([1, 2, 3, 6, 30])('draws the skew chart at %i readings, with the name under it as the only row below', async (count) => {
     // 用户 2026-11-24：图下不再有「已有几个、还差几个」那种计数说明；图下只有一行名字。
     // 用户 2026-11-22：1 个读数也要把点画出来，画成空框会让人以为没采到——所以各点数都画图、都不空框。
-    for (const count of [1, 2, 3, 6, 30]) {
-      const container = await renderBand(skewClient({ kind: count < 5 ? 'unknown' : 'steeper', ...(count < 5 ? { reason: 'insufficient' as const } : {}) }, count))
-      const column = container.querySelector('[data-half="skew"]')!
-      expect(column.querySelector('[data-chart="skew"]')).not.toBeNull()
-      expect(column.querySelector('figure')).not.toBeNull()
-      expect(column.querySelector('.mi-defensive-premium__state-box')).toBeNull()
-      // 图下只有名字行那一行（不是「没有某个属性」这种查不出来的事）。
-      expect(column.children).toHaveLength(2)
-      // 图在前、名字行在后（DOM 顺序也照读者看到的样子：名字读的是它上面那张图）。
-      const foot = column.querySelector('.mi-defensive-premium__col-foot')!
-      expect(foot.querySelector('h3')?.textContent).toBe(dashboardText.defensivePremium.skew.name)
-      expect(column.querySelector('figure')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    }
+    const container = await renderBand(skewClient({ kind: count < 5 ? 'unknown' : 'steeper', ...(count < 5 ? { reason: 'insufficient' as const } : {}) }, count))
+    const column = container.querySelector('[data-half="skew"]')!
+    expect(column.querySelector('[data-chart="skew"]')).not.toBeNull()
+    expect(column.querySelector('figure')).not.toBeNull()
+    expect(column.querySelector('.mi-defensive-premium__state-box')).toBeNull()
+    // 图下只有名字行那一行（不是「没有某个属性」这种查不出来的事）。
+    expect(column.children).toHaveLength(2)
+    // 图在前、名字行在后（DOM 顺序也照读者看到的样子：名字读的是它上面那张图）。
+    const foot = column.querySelector('.mi-defensive-premium__col-foot')!
+    expect(foot.querySelector('h3')?.textContent).toBe(dashboardText.defensivePremium.skew.name)
+    expect(column.querySelector('figure')!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it.each([
