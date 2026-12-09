@@ -189,6 +189,8 @@ export function projectMacroCalendar(
   input: Readonly<{
     official: MacroEconomicCalendarMonthResult | undefined
     provider: MacroCalendarProviderObservationSet | undefined
+    /** 标题按读者语言选（缺省中文：产品默认界面语言）。 */
+    titleLocale?: 'zh-CN' | 'en-US'
   }>,
   asOf: string,
   facts: AgentFact[],
@@ -203,7 +205,10 @@ export function projectMacroCalendar(
   // 官方日历查询缺失不再等于「日历不可用」：标准表把官方与市场写在一起，官方行经同一个月查询
   // 进来。只有两路都没有事件时才报这条缺口，否则每次分析都会挂一条假的「不可用」。
   if (!officialEvents && providerEvents.length === 0) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable)
-  const events: readonly MacroCalendarProviderObservation[] = [...(officialEvents ?? []), ...providerEvents]
+  const events: readonly MacroCalendarProviderObservation[] = dedupeEventLanguages(
+    [...(officialEvents ?? []), ...providerEvents],
+    input.titleLocale ?? 'zh-CN'
+  )
   if (events.length === 0) {
     // 读成功但为空 = 空；一次都没读成 = 不可用。两者不许合并。
     const readable = officialEvents !== undefined || input.provider?.readState === 'available'
@@ -442,3 +447,35 @@ export function pushDivergenceFacts(domain: AnalysisDomain, divergence: MarketDi
   }
   return count + (divergence.escalated ? 1 : 0)
 }
+
+/** 标题书写脚本（判断是否同一种语言）与数值键（机器值优先，缺席=null）：都只服务于下面的合并判据。 */
+const titleLocaleOf = (title: string): 'zh-CN' | 'en-US' => /[\u3400-\u9fff]/u.test(title) ? 'zh-CN' : 'en-US'
+
+const machineValueOf = (v: Readonly<{ displayValue: string; numericValue?: number }> | null | undefined): string =>
+  v === null || v === undefined ? 'null' : String(v.numericValue ?? v.displayValue)
+
+/**
+ * 同一场发布的中英两次落库：**同一天 + 同一分钟 + 三个数值全同**才合并（Chief 2026-12-09 拍）。
+ * 数值只要有一项不同就两条都留——同一分钟里真有两场不同发布时，并错比重复更糟；
+ * 不用「同族 + 同一时刻」硬规则，那正是会误并的口子。语言只看标题书写脚本，标题按读者语言选。
+ */
+export function dedupeEventLanguages(
+  events: readonly MacroCalendarProviderObservation[], preferred: 'zh-CN' | 'en-US'
+): readonly MacroCalendarProviderObservation[] {
+  const kept: MacroCalendarProviderObservation[] = []
+  const firstByKey = new Map<string, MacroCalendarProviderObservation>()
+  for (const event of events) {
+    const key = [event.scheduledDate, (event.scheduledAt ?? '').slice(0, 16),
+      machineValueOf(event.actual as never), machineValueOf(event.consensus as never), machineValueOf(event.previous as never)].join('|')
+    const first = firstByKey.get(key)
+    if (first === undefined) { firstByKey.set(key, event); kept.push(event); continue }
+    if (titleLocaleOf(first.titleKey) === titleLocaleOf(event.titleKey)) { kept.push(event); continue }
+    if (titleLocaleOf(event.titleKey) === preferred) {
+      const at = kept.indexOf(first)
+      if (at >= 0) kept.splice(at, 1, event)
+      firstByKey.set(key, event)
+    }
+  }
+  return kept
+}
+

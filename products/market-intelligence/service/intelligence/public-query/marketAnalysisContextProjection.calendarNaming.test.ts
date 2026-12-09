@@ -69,3 +69,24 @@ it('keeps the label out of a fact\'s identity', () => {
   expect(named.subjectLabel).toBe('9月零售销售(月率)')
   expect(bare.subjectLabel).toBeUndefined()
 })
+
+/**
+ * 同一场发布的中英两次落库（Chief 2026-12-09 拍）：
+ * **同一天 + 同一分钟 + 三个数值完全相同** 才认作同一条、按读者语言选标题；
+ * 只要有一项数值不同，两条都留、各显示各的名字——并错比重复更糟。
+ */
+it('同值不同名：合并成一条，标题按读者语言选（默认中文）', () => {
+  const zh = providerObservation({ eventKey: 'ev-zh', titleKey: '隔夜目标利率' })
+  const en = providerObservation({ eventKey: 'ev-en', titleKey: 'Overnight Target interest rate' })
+  const names = project([zh, en]).filter(value => value.metric === 'event-name')
+  expect(names).toHaveLength(1)
+  expect(names[0]!.subjectLabel).toBe('隔夜目标利率')
+})
+
+it('语言不同但数值不同：两条都留（并错比重复更糟）', () => {
+  // 必须让「语言不同」与「数值不同」同时出现，才真正测到数值那一段判据：
+  // 两条同语言时本来就不合并，测不出「数值不同就不许并」。
+  const zh = providerObservation({ eventKey: 'ev-a', titleKey: '隔夜目标利率', actual: { displayValue: '0.8%' } as never })
+  const en = providerObservation({ eventKey: 'ev-b', titleKey: 'Overnight Target interest rate', actual: { displayValue: '0.9%' } as never })
+  expect(project([zh, en]).filter(value => value.metric === 'event-name')).toHaveLength(2)
+})
