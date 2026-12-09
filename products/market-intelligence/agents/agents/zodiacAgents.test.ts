@@ -153,6 +153,7 @@ describe('十二生肖智能体', () => {
     expect(review).toContain('argument-unsound')
     // 方向与来源一致、但与当日已发生事实矛盾（价格在涨却写正在崩）同样退回。
     expect(review).toContain('与当日已发生的事实矛盾')
+    expect(review).toContain('先过三条铁律')
   })
 
   it('写文章/选题技能带齐新判据：五段结构、禁元叙述、入口路由', () => {
@@ -205,6 +206,11 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('敢下判断')
     expect(write).toContain('不是自己造方向')
     expect(write).toContain('准确性 ≠ 防守')
+    // 用户 2026-12-09 总则：数据不能错／观点可以错／观点必须与事实有关；任一条不满足整篇不合格。
+    expect(write).toContain('数据不能错')
+    expect(write).toContain('观点可以错')
+    expect(write).toContain('观点必须与事实有关')
+    expect(write).toContain('任一条不满足，整篇不合格')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
