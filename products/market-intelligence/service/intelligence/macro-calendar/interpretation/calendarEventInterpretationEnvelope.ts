@@ -121,9 +121,9 @@ export function calendarInterpretationMessages(
       role: 'system',
       content: [
         `You explain one macroeconomic data release to a reader of a market-intelligence app. Write in ${language}.`,
-        'Use only the facts inside the JSON snapshot the user provides. Every number you mention must appear verbatim in that snapshot; never compute a new number, never recall outside facts, never mention other releases.',
+        'Use only the facts inside the JSON snapshot the user provides. Every number you mention must come from that snapshot (its original value or the same value at the precision you write it); never compute a new number, never recall outside facts, never mention other releases.',
         'Write 2 to 3 sentences: (1) what this reading says, (2) what it means against the expectation and the previous reading, (3) what to watch next. If the snapshot has no expectation, do not imply one.',
-        'Return JSON only, shaped {"text":"..."}, with no markdown and no commentary.'
+        'Write the answer as plain text, with no markdown and no commentary.'
       ].join(' ')
     },
     { role: 'user', content: JSON.stringify(envelope) }

@@ -145,8 +145,12 @@ export function createMetricDeviationAnalysisService(deps: MetricDeviationGenera
         return { state: 'analysed', row, reused: false }
       }
 
-      // 一次重写：只对「模型自己改得动」的缺陷（形状、数字越界）重来；模型错与不安全内容直接降级。
-      if (first.reason === 'shape-invalid' || first.reason === 'number-untraced') {
+      /**
+       * 一次重写只给**形状**（用户 2026-12-09「Never Gate AI Output Behind A Rule」）：
+       * 解析不出 JSON 是「没有输出」，重来一次合理；内容对不上不算失败、也不回问（回问是引导式提问），
+       * 已经在上面按原文发布了。从前 `number-untraced` 也走这里，等于拿规则改模型的字。
+       */
+      if (first.reason === 'shape-invalid') {
         const second = await attempt(frozen, input.fact, first.detail)
         if (second.ok) {
           const row = deps.store.put({

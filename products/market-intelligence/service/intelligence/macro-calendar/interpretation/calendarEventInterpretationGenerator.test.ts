@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildCalendarInterpretationEnvelope } from './calendarEventInterpretationEnvelope'
 import { createCalendarInterpretationGenerator } from './calendarEventInterpretationGenerator'
@@ -122,20 +122,43 @@ describe('calendarEventInterpretation: 失败与重试', () => {
     expect(calls).toBe(2)
   })
 
-  it('输出引用了信封外的数字：按 fact-mismatch 落失败，不把编的数给读者', async () => {
+  it('输出引用了信封外的数字：**照发**，只记一行可查的标记（内容不拦稿）', async () => {
+    const logged: string[] = []
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })
+    try {
+      const h = harness(ok('CPI 年率 3.2%，折年率 4.4%，明显偏高。'))
+      const result = await h.generate()
+      expect(result.state).toBe('ready')
+      // 读者的原文一字不改；对不上的事实只落在日志里。
+      expect(result.state === 'ready' && result.text).toBe('CPI 年率 3.2%，折年率 4.4%，明显偏高。')
+      expect(logged.some(line => line.includes('CALENDAR_INTERPRETATION_UNMATCHED_NUMBERS'))).toBe(true)
+    } finally { spy.mockRestore() }
+  })
+
+  it('落库的是 ready + 原文：对不上的数不会让这一条消失', async () => {
     const h = harness(ok('CPI 年率 3.2%，折年率 4.4%，明显偏高。'))
-    expect(await h.generate()).toEqual({ state: 'failed', failureCode: 'fact-mismatch' })
+    await h.generate()
     const row = readCalendarInterpretation(h.db, {
       eventKey: facts.eventKey,
       dataKey: (await import('./calendarEventInterpretationPolicy')).calendarInterpretationDataKey(values),
       locale: 'zh-CN'
     })
-    expect(row?.state).toBe('failed')
-    expect(row?.text).toBeUndefined()
+    expect(row?.state).toBe('ready')
+    expect(row?.text).toBe('CPI 年率 3.2%，折年率 4.4%，明显偏高。')
   })
 
-  it('输出太短：invalid-output，不落 ready', async () => {
-    const h = harness(ok('3.2%'))
+  it('输出太短：照发 + 记长度标记（长度不是内容判定）', async () => {
+    const logged: string[] = []
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })
+    try {
+      const h = harness(ok('3.2%'))
+      expect((await h.generate()).state).toBe('ready')
+      expect(logged.some(line => line.includes('CALENDAR_INTERPRETATION_LENGTH_OUTSIDE_RANGE'))).toBe(true)
+    } finally { spy.mockRestore() }
+  })
+
+  it('空回答才算形状失败（没有东西可发）', async () => {
+    const h = harness(ok('   '))
     expect(await h.generate()).toEqual({ state: 'failed', failureCode: 'invalid-output' })
   })
 

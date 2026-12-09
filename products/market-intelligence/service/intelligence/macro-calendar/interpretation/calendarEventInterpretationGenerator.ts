@@ -4,7 +4,7 @@ import type { StructuredModelTaskResult } from '@platform/ai/invocation/structur
 
 import {
   calendarInterpretationDataKey, calendarInterpretationFailureCodes, calendarInterpretationTier,
-  interpretationCitesOnlyEnvelopeNumbers, interpretationTextFits,
+  interpretationCitesOnlyEnvelopeNumbers, interpretationHasOutput, interpretationTextFits,
   type CalendarInterpretationFailureCode, type CalendarInterpretationValues
 } from './calendarEventInterpretationPolicy'
 import {
@@ -107,7 +107,12 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     const result = await deps.invoke({
       taskId: `market-intelligence.calendar-interpretation:${input.eventKey}:${dataKey.slice(0, 12)}` as string,
       messages: [...calendarInterpretationMessages(frozen.envelope, input.locale)].map((message) => ({ ...message })),
-      parse: (value: unknown) => ({ text: typeof (value as Record<string, unknown> | null)?.text === 'string' ? String((value as Record<string, unknown>).text).trim() : '' })
+      // 纯文本优先；平台若仍按结构化返回 `{text}` 也认——壳不再要求模型套（用户 2026-12-09）。
+      parse: (value: unknown) => ({
+        text: typeof value === 'string'
+          ? value.trim()
+          : (typeof (value as Record<string, unknown> | null)?.text === 'string' ? String((value as Record<string, unknown>).text).trim() : '')
+      })
     })
     if (!result.ok) {
       const failureCode = mapFailure(result.errorCode)
@@ -117,8 +122,19 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
       return fail(deps, key, frozen, failureCode)
     }
     const text = result.output.text
-    if (!interpretationTextFits(text)) return fail(deps, key, frozen, 'invalid-output')
-    if (!interpretationCitesOnlyEnvelopeNumbers(text, frozen.envelope)) return fail(deps, key, frozen, 'fact-mismatch')
+    /**
+     * **内容不拦稿**（用户 2026-12-09「Never Gate AI Output Behind A Rule」）。
+     *
+     * 只有「没有输出」（空答案）才算失败；正文里的数找不到出处**照发**，只记一行可查的标记，
+     * 读者看到的是模型原文。从前这里判 `fact-mismatch` 把整条丢掉，读者什么也看不到。
+     */
+    if (!interpretationHasOutput(text)) return fail(deps, key, frozen, 'invalid-output')
+    if (!interpretationTextFits(text)) {
+      console.log(JSON.stringify({ marker: 'CALENDAR_INTERPRETATION_LENGTH_OUTSIDE_RANGE', eventKey: input.eventKey, chars: text.trim().length }))
+    }
+    if (!interpretationCitesOnlyEnvelopeNumbers(text, frozen.envelope)) {
+      console.log(JSON.stringify({ marker: 'CALENDAR_INTERPRETATION_UNMATCHED_NUMBERS', eventKey: input.eventKey, text: text.slice(0, 200) }))
+    }
     const generatedAt = deps.now()
     writeCalendarInterpretation(deps.database, {
       ...key, state: 'ready', text, modelRef: `${result.providerId}/${result.modelId}`,

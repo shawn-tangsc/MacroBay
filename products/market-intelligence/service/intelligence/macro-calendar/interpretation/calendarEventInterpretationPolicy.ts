@@ -109,6 +109,11 @@ export function interpretationCitesOnlyEnvelopeNumbers(text: string, envelope: u
 /** 输出形状与长度的硬边界：太短等于没写，太长是模型把整份快照复述了一遍。 */
 export const calendarInterpretationTextPolicy = Object.freeze({ minimumChars: 20, maximumChars: 600 })
 
+/** 有没有输出：只有这一条能判失败（形状），内容判定一律不拦稿（用户 2026-12-09）。 */
+export function interpretationHasOutput(text: string): boolean {
+  return text.trim() !== ''
+}
+
 export function interpretationTextFits(text: string): boolean {
   const trimmed = text.trim()
   return trimmed.length >= calendarInterpretationTextPolicy.minimumChars &&

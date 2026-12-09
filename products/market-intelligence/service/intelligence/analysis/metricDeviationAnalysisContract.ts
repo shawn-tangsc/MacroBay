@@ -59,8 +59,16 @@ export type MetricDeviationFactNumbers = Readonly<{
   previous?: string
 }>
 
+/**
+ * 校验只有两种结局（2026-12-09「Never Gate AI Output Behind A Rule」）：
+ *
+ * - **形状不过** → 失败（没东西可发）；
+ * - **内容对不上**（偏离没写清、某个数找不到出处）→ **照发**，只把对不上的地方记进 `notes`。
+ *
+ * 从前这两类都算失败，模型写「偏离 0.1 个百分点」对 +0.13 就被判编造、整条丢掉——那是拿规则卡正文。
+ */
 export type MetricDeviationValidation =
-  | Readonly<{ ok: true; value: MetricDeviationAnalysis }>
+  | Readonly<{ ok: true; value: MetricDeviationAnalysis; notes?: readonly string[] }>
   | Readonly<{ ok: false; reason: Exclude<MetricDeviationFailureReason, 'model-error' | 'timeout' | 'not-enabled'>; detail: string }>
 
 /**
@@ -147,10 +155,12 @@ export function validateMetricDeviationAnalysis(
    * 了措辞。现在只问一件事：正文里有没有一个数与事实的偏离值相差不超过 `deviationTolerance`。
    * 负号两种写法（`−` 与 `-`）本来就靠解析抹平，不再需要文本归一。
    */
+  const notes: string[] = []
   const deviationValue = parseAllowed(fact.deviation)?.value
   if (deviationValue === undefined
     || !numbersIn(summary).some((value) => Math.abs(value - deviationValue) <= metricDeviationAnalysisShape.deviationTolerance)) {
-    return { ok: false, reason: 'shape-invalid', detail: 'shape:deviation-not-in-summary' }
+    // 不拦：只记下「summary 没把偏离写出来」，正文照发。
+    notes.push('deviation-not-stated')
   }
 
   const allowed = allowedNumbers(fact)
@@ -162,8 +172,9 @@ export function validateMetricDeviationAnalysis(
        */
       if (tracedToDisplayed(token, allowed)
         || (deviationValue !== undefined && Math.abs(token - deviationValue) <= metricDeviationAnalysisShape.deviationTolerance)) continue
-      return { ok: false, reason: 'number-untraced', detail: `number-untraced:${token}` }
+      // 找不到出处也不拦：记下来，正文照发（读者看到的是模型原文）。
+      notes.push(`number-untraced:${token}`)
     }
   }
-  return { ok: true, value: analysis }
+  return { ok: true, value: analysis, ...(notes.length === 0 ? {} : { notes }) }
 }
