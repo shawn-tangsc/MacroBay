@@ -36,6 +36,7 @@ export const newsInterpretationRules = Object.freeze({
   verdictMismatch: 'news-verdict-mismatch',
   watchUnresolvable: 'news-watch-unresolvable',
   invalidationUnresolvable: 'news-invalidation-unresolvable',
+  /** 2026-12-09 退役：不再要求读数句包含时刻串。常量保留给历史运行行读回。 */
   checkTimeMissing: 'news-check-time-missing',
   numberNotInSnapshot: 'news-number-not-in-snapshot'
 } as const)
@@ -216,18 +217,10 @@ function validateBody(
   // 11. 失效条件只能指到快照里真的有的东西。
   if (!invalidationResolves(outlook.invalidation, snapshot)) return failMissing(newsInterpretationRules.invalidationUnresolvable)
   const paragraphs = toSummaryParagraphs(body, context.proseLanguage ?? 'zh-CN')
-  // 12. 时刻逐条对到**这条读数自己引用的那条事实**。
-  // 有 `gaps` 时第二段是缺口句、不是读数段：这条不适用。
-  //
-  // 2026-12-09 曾改成「快照里任何事实的时刻出现在正文里、却没被引用就拒」——快照里多条事实
-  // 常共用同一个时刻（同一次采样的价格收益、同一批政策路径读数），那句话必然误杀：正文按 A 条
-  // 写的时刻，撞上了没被引用的 B 条。判据回到「读数句包含自己所引事实的时刻」，那里不含歧义。
-  if (gaps.length === 0) {
-    for (const { check, fact } of marketChecks) {
-      const time = observedAtText(fact!, context)
-      if (time.length > 0 && !check.statement.includes(time)) return failMissing(newsInterpretationRules.checkTimeMissing, time)
-    }
-  }
+  // 12. **2026-12-09 删掉这条闸**：原判据要求读数句逐字包含它引用事实的 `observedAtText`。
+  //    用户同日立的团队原则是「不许用固定规则卡 AI 的正文」——「正文必须包含这个时刻串」正是
+  //    被点名的一类；模型换个时间说法就该被判失败，那是把措辞当事实。时刻对不对交给读者看原文。
+  //    理由码 `news-check-time-missing` 保留只给历史运行行读回，不再产生。
   // 13. 三段里的每个百分数都要有快照出处（复用市场同一条判据）。
   const numberDefect: AnalysisProbabilityDefect | undefined = untracedProsePercentageDefect({
     conclusion: { direction: 'undecided', summary: paragraphs.summary, change: paragraphs.change, causalChain: paragraphs.causalChain,

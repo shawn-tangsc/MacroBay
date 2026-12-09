@@ -180,18 +180,18 @@ it('rejects a watch target or an invalidation the snapshot cannot resolve', () =
     .toBe(newsInterpretationRules.invalidationUnresolvable)
 })
 
-it('rejects a check whose statement does not contain the fact’s observedAtText verbatim', () => {
-  // 缺整串。
-  expect(ruleOf(output => {
+it('does not judge a reading sentence by whether it repeats the fact’s instant (2026-12-09)', () => {
+  // 用户同日立的团队原则：不许用固定规则卡 AI 的正文。「正文必须包含这个时刻串」正是被点名的一类。
+  // 这三条原来都断言「缺串 → 拒」，现在全部必须**放行**；万一有人把这条闸加回来，这里先红。
+  expect(validate(output => {
     const checks = (output.reading as { checks: Array<Record<string, string>> }).checks
     checks[1] = { ...checks[1]!, statement: '资金费率 0.01%，读数偏弱。' }
-  })).toBe(newsInterpretationRules.checkTimeMissing)
-  // 时刻被改过格式同样拒：不做任何时刻解析，只问原串在不在。
-  expect(ruleOf(output => {
+  }).ok).toBe(true)
+  expect(validate(output => {
     const checks = (output.reading as { checks: Array<Record<string, string>> }).checks
     checks[0] = { ...checks[0]!, statement: `ETF 净流出 -2.92%，截至 ${time('fact-A').replace(' GMT+8', '')}。` }
-  })).toBe(newsInterpretationRules.checkTimeMissing)
-  // 两条事实同一时刻时，正文出现一次就够（按不同时刻串去重）。
+  }).ok).toBe(true)
+  // 两条事实同一时刻、只引一条：过去会被误杀，现在也必须放行。
   expect(validate(output => {
     const checks = (output.reading as { checks: Array<Record<string, string>> }).checks
     checks[1] = { evidenceRef: e('ev-E'), effect: 'supports', statement: `指数 -1.20%，截至 ${time('fact-E')}。` }
