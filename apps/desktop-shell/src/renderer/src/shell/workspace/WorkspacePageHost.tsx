@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { PageActivationProvider } from '@platform/ui/shell/PageActivationContext'
 import type { WorkspaceTabSnapshot, WorkspaceTabState } from '@platform/workspace/contracts'
 import { platformText } from '../../i18n/platformText'
 
@@ -64,7 +65,10 @@ export function WorkspacePageHost(props: WorkspacePageHostProps): React.ReactEle
             data-page-id={tab.pageId}
             data-active={active ? 'true' : 'false'}
             {...(content === null ? { 'data-page-missing': 'true' } : {})}>
-            {content ?? <p className="workspace-page-placeholder">{labels.tabPageMissing}</p>}
+            {/* 页签活动状态只在这里下发：隐藏页仍挂载（不丢草稿），但页面据此停掉持续工作。 */}
+            <PageActivationProvider active={active}>
+              {content ?? <p className="workspace-page-placeholder">{labels.tabPageMissing}</p>}
+            </PageActivationProvider>
           </section>
         )
       })}
