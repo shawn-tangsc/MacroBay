@@ -45,10 +45,10 @@ const current = (host: HTMLElement): string[] =>
     .map((node) => node.getAttribute('data-cockpit-anchor') ?? '')
 
 describe('抽屉第 4 阶段 · 锚点高亮与底部口径', () => {
-  it('五颗锚点，同一时刻只有一颗点亮；进场默认第一颗', async () => {
+  it('八颗锚点（五段 + ⑧ 段前新增的三块），同一时刻只有一颗点亮；进场默认第一颗', async () => {
     const host = await mount()
     const links = host.querySelectorAll('.mi-cockpit-drawer__nav a')
-    expect(links).toHaveLength(5)
+    expect(links).toHaveLength(8)
     expect(current(host)).toEqual(['dials'])
   })
 
@@ -66,7 +66,7 @@ describe('抽屉第 4 阶段 · 锚点高亮与底部口径', () => {
 
   it('每一颗都能点到，且都停在唯一一颗上：不会累积出两颗亮的', async () => {
     const host = await mount()
-    for (const id of ['ratios', 'footprint', 'liquidation', 'dials']) {
+    for (const id of ['ratios', 'footprint', 'liquidation', 'liquidations', 'orders', 'whales', 'dials']) {
       const link = host.querySelector<HTMLAnchorElement>(`.mi-cockpit-drawer__nav a[data-cockpit-anchor="${id}"]`)
       await act(async () => { link!.click() })
       expect(current(host), id).toEqual([id])

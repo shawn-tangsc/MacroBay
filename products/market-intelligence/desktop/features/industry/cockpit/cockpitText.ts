@@ -60,6 +60,23 @@ export type CockpitDrawerText = Readonly<{
   liquidationVerdictNoHit: string
   liquidationVerdictUnreadable: string
   liquidationVerdictInsufficient: string
+  /** 第 ⑥–⑧ 段：爆仓历史柱、实时爆仓列表、巨鲸持仓（2026-12-09）。 */
+  anchorLiquidationBars: string
+  anchorOrders: string
+  anchorWhale: string
+  sectionLiquidationBarsHow: string
+  sectionOrdersHow: string
+  sectionWhaleHow: string
+  /** 柱图脚下那句：峰值与桶数，两个数都由数据算出来，不写死。 */
+  liquidationBarsPeak: string
+  /** 口径限制，写在块头，不写进每一行。 */
+  ordersScope: string
+  whaleScope: string
+  /** 「确实是空的」与「读不到」是两种话，不许合并。 */
+  extrasEmpty: string
+  sideLong: string
+  sideShort: string
+  baseUnit: string
   anchorFunding: string
   notConnected: string
   sourceTitle: string

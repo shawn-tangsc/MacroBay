@@ -10,6 +10,8 @@ import type { CockpitDrawerText } from './cockpitText'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
+import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
+import { useCockpitExtras } from '../../../pages/intelligence/useCockpitExtras'
 import type { PositioningPanelText } from '../positioning/positioningText'
 
 import './cockpitDrawer.css'
@@ -64,6 +66,14 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
    * 时刻走壳的统一格式化（跟读者设置时区），不直接把 ISO 串塞进句子。
    */
   const asOf = props.asOf ?? (props.positioning?.state === 'available' ? cockpitCardAsOf(props.positioning) : undefined)
+  /**
+   * 三只表放大要的那份清算读数：**抽屉自己按需读一次**（库优先，与卡面同一把合并器，
+   * 同一小时同资产不会多发请求）。页面「清算层」开关仍是另一份，只管画不画那层带。
+   * 2026-12-09 真机：中表在抽屉里一直「未接」，就是这里拿了默认关的那一份。
+   */
+  const liquidationRead = useDashboardLiquidationOverlay({ enabled: true, asset: props.asset })
+  // 第 ⑥–⑧ 段：进抽屉读一次（库读、零网络），切资产再读一次；不轮询、不加定时器。
+  const { extras } = useCockpitExtras({ enabled: true, asset: props.asset })
   return (
     <MiSideDrawer
       title={text.title}
@@ -97,6 +107,8 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
           {...(props.ratio === undefined ? {} : { ratio: props.ratio })}
           {...(props.footprint === undefined ? {} : { footprint: props.footprint })}
           {...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })}
+          liquidationRead={liquidationRead}
+          extras={extras}
           {...(props.positioning === undefined ? {} : { positioning: props.positioning })}
           {...(props.funding === undefined ? {} : { funding: props.funding })} />
       </div>

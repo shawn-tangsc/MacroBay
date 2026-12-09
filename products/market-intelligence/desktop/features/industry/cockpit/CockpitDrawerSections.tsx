@@ -8,6 +8,9 @@ import { Switch } from 'antd'
 
 import { CockpitDualAxisChart } from './CockpitDualAxisChart'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
+import { CockpitLiquidationBars, CockpitLiquidationOrders, CockpitWhalePositions } from './CockpitDrawerExtras'
+import type { CockpitExtraProps } from './cockpitExtraData'
+import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
 import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
 import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
 import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'
@@ -42,6 +45,14 @@ export type CockpitDrawerSectionsProps = Readonly<{
   footprint?: ReturnType<typeof useDashboardFootprint>
   /** 清算层连同它的开关：开关只有一份，抽屉与卡面共用（`cockpitCardSources`）。 */
   liquidation?: CockpitLiquidationSource
+  /**
+   * 三只表读数用的那份清算（卡面 `cardLiquidation`：常开、库优先）。
+   * 与上面那个开关分开：开关决定画不画那层带，不决定读不读——2026-12-09 真机中表一直是「未接」，
+   * 就是因为抽屉拿的是默认关的那一份。
+   */
+  liquidationRead?: ReturnType<typeof useDashboardLiquidationOverlay>
+  /** 第 ⑥–⑧ 段的三块数据（一次读、一个 asOf，三块各自三态）。 */
+  extras?: CockpitExtraProps
   ratioAsset?: 'btc' | 'eth'
   onRatioAssetChange?: (asset: 'btc' | 'eth') => void
 }>
@@ -51,7 +62,10 @@ const ANCHORS = [
   { id: 'series', key: 'anchorSeries' },
   { id: 'ratios', key: 'anchorRatios' },
   { id: 'footprint', key: 'anchorFootprint' },
-  { id: 'liquidation', key: 'anchorLiquidation' }
+  { id: 'liquidation', key: 'anchorLiquidation' },
+  { id: 'liquidations', key: 'anchorLiquidationBars' },
+  { id: 'orders', key: 'anchorOrders' },
+  { id: 'whales', key: 'anchorWhale' }
 ] as const
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
@@ -106,7 +120,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
     ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
     ...(props.funding === undefined ? {} : { funding: props.funding }),
     ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
-    ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
+    ...(props.liquidationRead === undefined ? {} : { liquidation: props.liquidationRead })
   }))
   const liquidationNote = props.positioning === undefined ? undefined : positioningLiquidationNote(props.positioning)
   // 判定**只有一套**（`positioningLiquidationNote`，与卡面脚注同源），但措辞按段内不重复标题：
@@ -179,6 +193,16 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           : <p className="mi-cockpit-drawer__verdict" data-liquidation-note={liquidationNote} role="status">
               {liquidationNoteText}
             </p>}
+      </Section>
+
+      <Section id="liquidations" title={text.anchorLiquidationBars} how={text.sectionLiquidationBarsHow}>
+        <CockpitLiquidationBars extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
+      </Section>
+      <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow}>
+        <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
+      </Section>
+      <Section id="whales" title={text.anchorWhale} how={text.sectionWhaleHow}>
+        <CockpitWhalePositions extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
       </Section>
 
       <section className="mi-cockpit-drawer__source" aria-label={text.sourceTitle}>

@@ -77,7 +77,10 @@ async function mount(props: Readonly<{
       text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
       positioningText: POSITIONING_TEXT,
       ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
-      ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
+      ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
+      // 读数列那一份与开关那一份在真机里是两件事：这里把同一份同时喂给两处，
+      // 测的是「三只表读的是卡面那份 view」，不是开关语义。
+      ...(props.liquidation === undefined ? {} : { liquidationRead: props.liquidation })
     }) }))
   })
   return host
@@ -137,6 +140,43 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     }
     expect(dials[1]!.querySelector('#c_needleG')?.getAttribute('style'), '中表没数据时还在探针').toContain('none')
     expect(dials[1]!.querySelector('#c_needleG2')?.getAttribute('style'), '中表没数据时还在探针').toContain('none')
+  })
+
+  /**
+   * 真机 2026-12-09：卡面中表有 −2.24% / +2.38%，抽屉里同一只表却一直「未接」。
+   * 根因是抽屉拿的是「清算层开关」那一份（默认关），而读数该用卡面那份常开的 `cardLiquidation`。
+   */
+  it('抽屉的中表用读数那份清算：开关关着也要出数', async () => {
+    const dense = Array.from({ length: 60 }, (_, index) => ({
+      price: 41_454 + index * 58,
+      notionalUsd: 1e6 * (1 + (index % 7))
+    }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    roots.push(root)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
+        positioningText: POSITIONING_TEXT, positioning,
+        // 读数列那一份：available；页面开关那一份：默认关（idle）。
+        liquidationRead: {
+          state: {
+            state: 'available',
+            result: {
+              state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc',
+              lastPrice: 45_000, rangeLow: 41_000, rangeHigh: 52_000,
+              notionalUnit: 'usd', estimated: true, levels: dense
+            }
+          },
+          reload: () => undefined
+        },
+        liquidation: { state: { state: 'idle' }, reload: () => undefined, enabled: false, setEnabled: () => undefined }
+      }) }))
+    })
+    const shown = dialValues(host)
+    expect(shown[DRAWER.dialRisk], '抽屉中表还是未接').not.toBe(DRAWER.notConnected)
+    expect(shown[DRAWER.dialRisk]).toMatch(/[−+]\d/)
   })
 
   it('未接时表体照旧完整：色带、内圈青弧、刻度都在，表下不再挂占位框', async () => {

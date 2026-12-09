@@ -225,3 +225,58 @@
 .mi-cockpit-drawer__footprint-toggle .ant-switch.ant-switch-checked {
   background: var(--mi-dashboard-positive);
 }
+
+/*
+ * 第 ⑥–⑧ 段（2026-12-09）：爆仓历史柱、实时爆仓列表、巨鲸持仓。
+ * 颜色只用门户既有 token：多＝positive、空＝negative，不新造色。
+ */
+.mi-cockpit-drawer__extras {
+  display: grid;
+  gap: 8px;
+}
+
+.mi-cockpit-drawer__extras-chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.mi-cockpit-drawer__bar-long { fill: var(--mi-dashboard-positive); opacity: .72; }
+.mi-cockpit-drawer__bar-short { fill: var(--mi-dashboard-negative); opacity: .72; }
+
+.mi-cockpit-drawer__extras-caption {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 口径限制写在块头：一行小字，不抢图的注意力，也不许省。 */
+.mi-cockpit-drawer__extras-scope {
+  margin: 0;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-cockpit-drawer__extras-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.mi-cockpit-drawer__extras-list li {
+  display: grid;
+  grid-template-columns: 32px 1fr 1fr 1fr;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.mi-cockpit-drawer__extras-muted { color: var(--mi-dashboard-muted); }
+.mi-cockpit-drawer__extras-list .ck-long { color: var(--mi-dashboard-positive); }
+.mi-cockpit-drawer__extras-list .ck-short { color: var(--mi-dashboard-negative); }
