@@ -4,7 +4,16 @@
  * 单独一份，因为请求状态机（`marketAnalysisRequestRunner`）与 hook 都要读它；类型住在 hook 里会让
  * 模块反向依赖 hook，循环一旦形成，下一次改动只能靠猜。
  */
-export type AnalysisRequestState = 'idle' | 'loading' | 'queued' | 'preparing' | 'still-running' | 'unavailable' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available'
+export type AnalysisRequestState =
+  | 'idle' | 'loading' | 'queued' | 'preparing' | 'still-running'
+  /**
+   * **成功**。此前成功被折成 `idle`，而提示行在 `idle` 时不渲染——于是「跑完了」在界面上
+   * 没有任何承载者：读者看到的是转圈消失、按钮恢复、什么都没有（用户 2026-12-09「点了没反应」，
+   * 实际那次 14:40:10 发起、14:41:03 发布成功）。
+   * 它由 `useAnalysisRequestState` 在几秒后自动退回 `idle`，不是持久状态。
+   */
+  | 'published'
+  | 'unavailable' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available'
 
 /**
  * Where a failed request failed.

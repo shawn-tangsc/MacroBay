@@ -27,6 +27,7 @@ export type AnalysisSelectionState = 'none' | 'loading' | 'ready' | 'unavailable
 // 两个请求态类型住在请求状态机那一侧；这里再导出，既有调用点不用改 import。
 export type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnalysisRequestState'
 import type { AnalysisRequestFailure as Failure, AnalysisRequestState as RequestState } from './marketAnalysisRequestState'
+import { useAnalysisRequestState } from './useAnalysisRequestState'
 
 /** Text slice the workspace surfaces need; owned by the product i18n registry. */
 export type AnalysisTimelineText = Readonly<{
@@ -155,7 +156,7 @@ export function useMarketAnalysisTimeline(input: Readonly<{
 }>): UseMarketAnalysisTimelineResult {
   const policy = input.policy ?? analysisTimelineRefreshPolicy
   const [state, setState] = useState<State>({ loading: true, entries: [] })
-  const [requestState, setRequestState] = useState<RequestState>('idle')
+  const [requestState, setRequestState] = useAnalysisRequestState(policy.publishedNoteMs)
   const [requestFailure, setRequestFailure] = useState<Failure>()
   const [attempt, setAttempt] = useState<MarketAnalysisAttempt | null>(null)
   const generation = useRef(0)

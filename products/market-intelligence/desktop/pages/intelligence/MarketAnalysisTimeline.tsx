@@ -72,6 +72,7 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   /** 冻结链的内部校验没过：重试不会自己好，句子要说清这一点。 */
   analysisInternalFailure: string
   /** The bounded wait ended while the run was still queued/running. */
+  analysisPublished: string
   analysisStillRunning: string
   /** 这次刷新没读出来、旧条目还在：说清屏幕上是上一次的读数。 */
   analysisRefreshStale: string

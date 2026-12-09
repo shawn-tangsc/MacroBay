@@ -76,7 +76,8 @@ export function createAnalysisRequestRunner(deps: Readonly<{
     }
     const published = loaded.entries[0]
     if (published && published.id !== baselineEntryId) {
-      deps.setRequestState('idle')
+      // 成功也必须留一句：折成 `idle` 时提示行不渲染，读者经历的是「转圈消失、什么都没发生」。
+      deps.setRequestState('published')
       return { outcome: 'published' }
     }
     const latest = loaded.attempt
