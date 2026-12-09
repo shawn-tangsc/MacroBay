@@ -32,7 +32,8 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'band',
           records: '这次判出的档位，与跨资产强弱一起构成「当下是什么状态」',
-          whenMissing: 'empty'
+          whenMissing: 'empty',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rat.band'],
         },
         {
           name: 'crossAsset',
@@ -42,7 +43,8 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'readsState',
           records: '这一批读数整体的四态；`empty` 与 `unavailable` 各自带原因码，不许合并',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rat.readsState'],
         }
       ]
     },
@@ -74,17 +76,20 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'slot',
           records: '播报档位（`24h` / `2h` / `1h` / `10min` / `daytype`）；不认识的档写 `other`',
-          whenMissing: 'not-applicable'
+          whenMissing: 'not-applicable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.ox.slot'],
         },
         {
           name: 'itemCount',
           records: '这一批列了几项；计数永远有值（含 0），0 是「这批没有可播的」不是「读不到」',
-          whenMissing: 'not-applicable'
+          whenMissing: 'not-applicable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.ox.itemCount'],
         },
         {
           name: 'deliveryState',
           records: '这一批发出去没有（`delivered` / `failed`）；失败码进 detail_ref_json.failureCode',
-          whenMissing: 'not-applicable'
+          whenMissing: 'not-applicable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.ox.deliveryState'],
         }
       ]
     },
@@ -113,12 +118,14 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'dataDay',
           records: '触发所依据的数据日；没有数据日就整个字段不写，不写 null',
-          whenMissing: 'empty'
+          whenMissing: 'empty',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.tiger.dataDay'],
         },
         {
           name: 'legs',
           records: '六路读数各自 { leg, state, reasonCode?, direction?, value?, asOf? }；缺一路不等于那一路看空',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.tiger.legs'],
         },
         {
           name: 'questions',
@@ -155,7 +162,8 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'edition',
           records: '日报期号，一份日报的身份；没生成就没有这一次工作',
-          whenMissing: 'not-applicable'
+          whenMissing: 'not-applicable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rabbit.edition'],
         },
         {
           name: 'readingsRef',
@@ -165,7 +173,8 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'missingBlocks',
           records: '缺了哪几块，每块带原因码；「确实没有」与「拿不到」用不同码',
-          whenMissing: 'empty'
+          whenMissing: 'empty',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rabbit.missingBlocks'],
         }
       ]
     },
@@ -189,17 +198,20 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'actual',
           records: '实际值（原值，不做二次换算）',
-          whenMissing: 'empty'
+          whenMissing: 'empty',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.dragon.actual'],
         },
         {
           name: 'forecast',
           records: '市场预期值',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.dragon.forecast'],
         },
         {
           name: 'previous',
           records: '前值',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.dragon.previous'],
         },
         {
           name: 'surpriseRef',
@@ -228,12 +240,14 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'channels',
           records: '这一篇发往哪些通道（通道 id 列表）；发往 0 个通道等于这次没发，不写成功行',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.snake.channels'],
         },
         {
           name: 'reviewResult',
           records: '过审结果（过了 / 没过 + 原因码）；不写没有判据的「大概没问题」',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.snake.reviewResult'],
         },
         {
           name: 'revisions',
@@ -273,17 +287,20 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'stablecoinDataDay',
           records: '稳定币腿的数据日（完整 UTC 日）',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.goat.stablecoinDataDay'],
         },
         {
           name: 'etfTradingDay',
           records: 'ETF 腿的数据日（美股交易日）；周末/假期 = 确实没有交易日，不是读不到',
-          whenMissing: 'empty'
+          whenMissing: 'empty',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.goat.etfTradingDay'],
         },
         {
           name: 'gapCount',
           records: '这次工作留下的缺口条数；缺口明细在明细表的 gaps_json，0 = 没有缺口',
-          whenMissing: 'not-applicable'
+          whenMissing: 'not-applicable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.goat.gapCount'],
         }
       ]
     },
@@ -310,7 +327,8 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'storyKey',
           records: '归并后的事件键（同一件事的多条新闻共用）；挑不出实体就不写，不许编一个',
-          whenMissing: 'empty'
+          whenMissing: 'empty',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.monkey.storyKey'],
         },
         {
           name: 'sourceReadings',
@@ -320,7 +338,8 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'strengthTier',
           records: '这条判到哪一档、够不够 4–5 档；判过才有行，不许拿默认档顶',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.monkey.strengthTier'],
         },
         {
           name: 'recordRef',
@@ -347,17 +366,20 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'session',
           records: '这是哪个开盘场次（亚洲 / 欧洲 / 美洲），闭集三选一；读不到就不写行',
-          whenMissing: 'not-applicable'
+          whenMissing: 'not-applicable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rooster.session'],
         },
         {
           name: 'lateCatchUp',
           records: '是不是迟到补跑；补跑必须显式标出，否则「准时看了一次」与「晚了补的」分不开',
-          whenMissing: 'not-applicable'
+          whenMissing: 'not-applicable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rooster.lateCatchUp'],
         },
         {
           name: 'focusRef',
           records: '当日关注点的引用（关注点本身在别的读口，不复制正文）',
-          whenMissing: 'empty'
+          whenMissing: 'empty',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rooster.focusRef'],
         }
       ]
     },
@@ -376,17 +398,20 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         {
           name: 'oiWindow',
           records: '持仓量这一腿的窗口与覆盖（起止时刻、覆盖了几个窗口点）',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.dog.oiWindow'],
         },
         {
           name: 'fundingWindow',
           records: '资金费率这一腿的窗口与覆盖；两条腿各记各的，不许合成一个「数据够不够」',
-          whenMissing: 'unavailable'
+          whenMissing: 'unavailable',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.dog.fundingWindow'],
         },
         {
           name: 'gaps',
           records: '这次工作留下的缺口，逐条 { leg, reason, detail? }；没有缺口 = 空数组',
-          whenMissing: 'empty'
+          whenMissing: 'empty',
+          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.dog.gaps'],
         }
       ]
     },

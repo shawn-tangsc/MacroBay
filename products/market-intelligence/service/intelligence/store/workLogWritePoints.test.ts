@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
-import type { WorkLogStore } from './workLogStore'
+import { createWorkLogStore, type WorkLogStore } from './workLogStore'
 import {
   createWorkLogWritePoints, withWorkLogTransaction, workLogActorForTrigger
 } from './workLogWritePoints'
@@ -179,7 +179,7 @@ describe('写点失败 → 整笔回滚', () => {
       values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('g1', 1, 'open', 'market', 'm1', T0, T0, T1, '[]', 0, 0, 1, T0, T0)
 
     // 写者当场失败（唯一写入口抛错）：账本那一笔必须跟着回滚。
-    const failingStore: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') } }
+    const failingStore: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [] }
     const points = createWorkLogWritePoints({ database, workLog: failingStore })
 
     expect(() => withWorkLogTransaction(database, () => {
@@ -207,5 +207,76 @@ describe('归属推导不回落', () => {
     expect(workLogActorForTrigger('signal.macro-calendar.release-initial')).toBe('zodiac-dragon')
     expect(workLogActorForTrigger('news.manual', 'news-sentiment')).toBe('zodiac-monkey')
     expect(workLogActorForTrigger('something.unregistered')).toBeUndefined()
+  })
+})
+
+describe('W4/W5：跨库事后补记（业务成功即成功，日志失败不回滚业务）', () => {
+  it('a. 日志写抛错：业务行在、殿上缺一行；下次启动补上恰好一次', () => {
+    const { database } = seed()
+    database.exec('create table business_editions (key text primary key, occurred_at text not null)')
+    database.prepare('insert into business_editions (key, occurred_at) values (?,?)').run('2026-12-09:day', T0)
+
+    const failing: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [] }
+    const brokenPoints = createWorkLogWritePoints({ database, workLog: failing })
+    // 日志写失败：返回 false，不抛——业务那一行已经在自己的库里提交完了。
+    expect(brokenPoints.briefingSaved({ key: '2026-12-09:day', occurredAt: T0 })).toBe(false)
+    const business = database.prepare('select count(*) as count from business_editions').get() as Record<string, unknown>
+    expect(Number(business.count)).toBe(1)
+    expect(workLogRows(database)).toHaveLength(0)
+
+    // 下一次启动：按业务行补记。
+    const good = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    expect(good.backfillBusinessRows('briefing', [{ key: '2026-12-09:day', occurredAt: T0 }])).toBe(1)
+    const rows = workLogRows(database)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.work_key).toBe('briefing:2026-12-09:day')
+    expect(rows[0]!.status).toBe('succeeded')
+  })
+
+  it('b. 连续两次启动不重复补：第二次补记 0 行', () => {
+    const { database } = seed()
+    const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    expect(points.broadcastSaved({ batchId: 'batch-1', occurredAt: T0 })).toBe(true)
+    expect(workLogRows(database)).toHaveLength(1)
+
+    expect(points.backfillBusinessRows('broadcast', [{ key: 'batch-1', occurredAt: T0 }])).toBe(0)
+    expect(points.backfillBusinessRows('broadcast', [{ key: 'batch-1', occurredAt: T0 }])).toBe(0)
+    expect(workLogRows(database)).toHaveLength(1)
+  })
+
+  it('c. 正常路径：业务行与殿上行都在，播报失败带失败码', () => {
+    const { database } = seed()
+    const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    database.exec('create table business_editions (key text primary key, occurred_at text not null)')
+    database.prepare('insert into business_editions (key, occurred_at) values (?,?)').run('2026-12-09:day', T0)
+
+    expect(points.briefingSaved({ key: '2026-12-09:day', occurredAt: T0 })).toBe(true)
+    expect(points.broadcastSaved({ batchId: 'batch-2', occurredAt: T1, failureCode: 'channel-unreachable' })).toBe(true)
+
+    const rows = workLogRows(database)
+    expect(rows.map((row) => [row.work_key, row.actor_key, row.status])).toEqual([
+      ['briefing:2026-12-09:day', 'zodiac-rabbit', 'succeeded'],
+      ['broadcast:batch-2', 'zodiac-ox', 'failed']
+    ])
+    expect(JSON.parse(String(rows[1]!.detail_ref_json)).failureCode).toBe('channel-unreachable')
+  })
+})
+
+describe('状态条聚合：一条查询，折叠后仍 running 的才算进行中', () => {
+  it('每只给最近时刻与进行中条数；跑完的那条不再算进行中；没有行的给 null', () => {
+    const { database, repository } = seed()
+    const store = createWorkLogStore(database)
+    insertRun(database, { id: 'run-a', status: 'queued', triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state' })
+    insertRun(database, { id: 'run-b', status: 'queued', triggerKey: 'signal.market-state.range-break', moduleId: 'market-state' })
+    repository.claimRun('run-a', T0)
+    repository.claimRun('run-b', T1)
+    repository.updateRunStatus({ id: 'run-b', status: 'failed', completedAt: T2, failureCode: 'x' })
+
+    const summary = store.statusSummary()
+    expect(summary).toHaveLength(12)
+    const rat = summary.find((entry) => entry.actorKey === 'zodiac-rat')
+    expect(rat).toEqual({ actorKey: 'zodiac-rat', lastOccurredAt: T2, running: 1 })
+    const horse = summary.find((entry) => entry.actorKey === 'zodiac-horse')
+    expect(horse).toEqual({ actorKey: 'zodiac-horse', lastOccurredAt: null, running: 0 })
   })
 })

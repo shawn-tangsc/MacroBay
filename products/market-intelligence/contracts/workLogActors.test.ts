@@ -91,6 +91,25 @@ describe('workLogActors 登记', () => {
     }
   })
 
+  it('抽屉只认 visible=true 且两语都解析得出的字段；指针类字段默认不显示', () => {
+    // 指针类：读者拿它们做不了任何事，印出来就是「把内部 id 顶给读者」。
+    const pointerFields = new Set(['snapshotId', 'snapshotHash', 'recordRef', 'itemId', 'releaseKey'])
+    for (const actor of enabledWorkLogActors) {
+      for (const field of actor.payload.fields) {
+        expect(field.visible === true, `${actor.actorKey}.${field.name} 不该默认可见`).toBe(
+          pointerFields.has(field.name) ? false : field.visible === true
+        )
+        if (pointerFields.has(field.name)) expect(field.visible ?? false, `${actor.actorKey}.${field.name} 是指针，不许可见`).toBe(false)
+        if (field.visible !== true) continue
+        expect(field.labelKeys?.length ?? 0, `${actor.actorKey}.${field.name} 可见却没有文案键`).toBeGreaterThan(0)
+        for (const key of field.labelKeys ?? []) {
+          expect(textOf('zh-CN', key), `${actor.actorKey}.${field.name} 的中文键不存在：${key}`).toBeDefined()
+          expect(textOf('en-US', key), `${actor.actorKey}.${field.name} 的英文键不存在：${key}`).toBeDefined()
+        }
+      }
+    }
+  })
+
   it('七种状态词在中英两侧都有句子', () => {
     for (const status of [...workLogRuleTriggerStatuses, ...workLogAiActionStatuses]) {
       const key = `pages.intelligence.portal.dashboard.workLog.status.${status}`

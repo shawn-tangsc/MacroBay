@@ -45,7 +45,14 @@ export const dailyBriefingStoragePolicy = Object.freeze({
  */
 export function createDailyBriefingSqliteStore(
   filePath: string,
-  options?: Readonly<{ posterFiles?: Pick<BriefingPosterFiles, 'remove'> }>
+  options?: Readonly<{
+    posterFiles?: Pick<BriefingPosterFiles, 'remove'>
+    /**
+     * 十二生肖殿 W4：这一版真的写进去之后叫一次（跨库，事后补记；业务成功即成功）。
+     * 只在 `put` 成功返回后叫，失败不叫——日志不许让已经落库的版次变成失败。
+     */
+    onEditionSaved?: (edition: DailyBriefingStoredEdition) => void
+  }>
 ): DailyBriefingStore {
   if (filePath !== ':memory:') mkdirSync(dirname(filePath), { recursive: true })
   const db = openSqliteDatabase(filePath)
@@ -209,6 +216,8 @@ export function createDailyBriefingSqliteStore(
         } else {
           put.run(edition.date, edition.locale, edition.generatedAt, edition.windowStart, edition.windowEnd, JSON.stringify(edition.document), dailyBriefingStoragePolicy.schemaVersion)
         }
+        // 先落库、后补记：`onEditionSaved` 抛错由调用方吞（这里是记录，不是业务前置）。
+        options?.onEditionSaved?.({ ...edition, periodId })
       },
       prune(beforeDate: string) {
         prune.run(beforeDate)

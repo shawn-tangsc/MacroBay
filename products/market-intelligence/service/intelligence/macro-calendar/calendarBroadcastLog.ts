@@ -111,7 +111,14 @@ function tierOf(raw: string): CalendarBroadcastTier {
     : 'other'
 }
 
-export function createCalendarBroadcastLog(database: DatabaseSync) {
+export function createCalendarBroadcastLog(
+  database: DatabaseSync,
+  /**
+   * W5 的落点：这一批的尝试真的写进日历库之后叫一次（跨库，事后补记；业务成功即成功）。
+   * 只在**真的插进一行**时叫——`insert or ignore` 撞上重复的那次不算新的状态变化。
+   */
+  onRecorded?: (row: Readonly<{ batchId: string; submittedAt: string; failureCode?: string }>) => void
+) {
   let ready = false
 
   /**
@@ -173,12 +180,23 @@ export function createCalendarBroadcastLog(database: DatabaseSync) {
     record(row: CalendarBroadcastLogWrite): void {
       ensure()
       const id = `${row.id}:${row.submit.state}`
-      database.prepare(`insert or ignore into ${calendarBroadcastLogPolicy.table}
+      const inserted = database.prepare(`insert or ignore into ${calendarBroadcastLogPolicy.table}
         (id, trigger, slot, scheduled_at, country_code, item_count, objects, summary, submit_state, failure_code, submitted_at)
         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         id, row.trigger, row.slot, row.scheduledAt, row.countryCode ?? null,
         row.items.length, row.items.join('\n'), row.summary, row.submit.state,
         row.submit.state === 'failed' ? row.submit.failureCode : null, row.submittedAt)
+      // 写失败（日志口抛错）不许把已经提交的播报变成失败：补记是记录，不是业务前置。
+      if (Number(inserted.changes) === 1) {
+        try {
+          onRecorded?.({
+            batchId: row.id, submittedAt: row.submittedAt,
+            ...(row.submit.state === 'failed' ? { failureCode: row.submit.failureCode } : {})
+          })
+        } catch (error) {
+          console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey: `broadcast:${row.id}`, message: error instanceof Error ? error.message : String(error) })
+        }
+      }
     },
     /** 殿上读口：**只取真发到手机的**。空数组＝确实没有播报；抛错＝读不到（调用方走错误态）。 */
     list(limit = calendarBroadcastLogPolicy.defaultLimit): readonly CalendarBroadcastLogRow[] {

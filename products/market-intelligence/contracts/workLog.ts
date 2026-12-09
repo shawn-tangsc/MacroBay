@@ -49,6 +49,16 @@ export type WorkLogAiActionStatus = (typeof workLogAiActionStatuses)[number]
 
 export type WorkLogStatus = WorkLogRuleTriggerStatus | WorkLogAiActionStatus
 
+/**
+ * 状态条的一格（设计 §6.2）：每只最近一条工作的 `occurred_at`，与**折叠后**仍是 `running` 的条数。
+ * 两个数都来自 `mi_work_log` 的同一条查询，不另算；没有行的给 `null`，不是空字符串。
+ */
+export type WorkLogActorStatus = Readonly<{
+  actorKey: ZodiacActorKey
+  lastOccurredAt: string | null
+  running: number
+}>
+
 export function workLogStatusesOf(kind: WorkLogEventKind): readonly WorkLogStatus[] {
   return kind === 'rule-trigger' ? workLogRuleTriggerStatuses : workLogAiActionStatuses
 }
@@ -75,6 +85,16 @@ export type WorkLogPayloadField = Readonly<{
   records: string
   /** 这一格缺席时落哪个词（上表四选一），读侧据此区分「没有」与「读不到」。 */
   whenMissing: WorkLogFieldMissingState
+  /**
+   * 给读者看的两语句子键：**每个键在 zh-CN / en-US 两侧都必须解析得出**（守卫钉）。
+   * 不写的格子不进抽屉——`records` 是写给评审的说明，不是给读者的文案。
+   */
+  labelKeys?: readonly string[]
+  /**
+   * 默认 `false`：只有显式 `true` 且 `labelKeys` 两侧都解析得出的字段才进抽屉。
+   * 指针类（`snapshotId`、`recordRef`…）默认不显示，读者拿它们做不了任何事。
+   */
+  visible?: boolean
 }>
 
 /**

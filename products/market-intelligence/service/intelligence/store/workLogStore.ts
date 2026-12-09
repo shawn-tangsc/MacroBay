@@ -3,13 +3,16 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { WorkLogAppendedPayload } from '../../../contracts/intelligenceWorkLogEvent'
 import {
   workLogAiActionStatuses,
+  zodiacActorKeys,
   workLogEventKinds,
   workLogPolicy,
   workLogRuleTriggerStatuses,
   workLogStatusesOf,
-  zodiacActorKeys,
+  
+  type WorkLogActorStatus,
   type WorkLogAppendedEntry,
-  type WorkLogEntryInput
+  type WorkLogEntryInput,
+  type ZodiacActorKey
 } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 
@@ -88,6 +91,12 @@ export type WorkLogStoreOptions = Readonly<{
 export type WorkLogStore = Readonly<{
   /** **唯一写入口**：所有行都从这里进库（W1–W6 都不许自己拼 SQL）。 */
   appendWorkLog: (entry: WorkLogEntryInput) => WorkLogAppendedEntry
+  /**
+   * 状态条（设计 §6.2）：每只最近一条工作的 `occurred_at` + 折叠后仍是 `running` 的条数。
+   * **一条聚合查询**，不从 `list` 拼——某只的最近一条可能不在首页（`list` 的 limit ≤ 100）。
+   * 十二只都返回：没有行的给 `null`，让界面说「未记录」，不并到「未启用」里。
+   */
+  statusSummary: () => readonly WorkLogActorStatus[]
 }>
 
 export function createWorkLogStore(database: DatabaseSync, options: WorkLogStoreOptions = {}): WorkLogStore {
@@ -181,7 +190,30 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     return appendedEntry(entry, { seq, id, payloadSchemaVersion: declaration.payloadSchemaVersion })
   }
 
-  return Object.freeze({ appendWorkLog })
+  function statusSummary(): readonly WorkLogActorStatus[] {
+    // 只看每条链的最新一行（按 work_key 取 max(seq) 折叠）：一条已经 succeeded 的工作，
+    // 它早先那行 running 不该还被算成「进行中」。
+    const rows = database.prepare(`
+      select actor_key,
+             max(occurred_at) as last_occurred_at,
+             sum(case when status = 'running' then 1 else 0 end) as running
+        from ${workLogPolicy.table}
+       where seq in (select max(seq) from ${workLogPolicy.table} group by work_key)
+       group by actor_key
+    `).all() as Record<string, unknown>[]
+    const byActor = new Map(rows.map((row) => [String(row.actor_key), row]))
+    return zodiacActorKeys.map((actorKey: ZodiacActorKey) => {
+      const row = byActor.get(actorKey)
+      if (row === undefined) return Object.freeze({ actorKey, lastOccurredAt: null, running: 0 })
+      return Object.freeze({
+        actorKey,
+        lastOccurredAt: row.last_occurred_at === null ? null : String(row.last_occurred_at),
+        running: Number(row.running ?? 0)
+      })
+    })
+  }
+
+  return Object.freeze({ appendWorkLog, statusSummary })
 }
 
 /** 行身份：`${work_key}:${revision}`（设计 §2 的 `id` 定义）。 */

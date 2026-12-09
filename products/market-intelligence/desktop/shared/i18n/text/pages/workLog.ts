@@ -13,6 +13,18 @@ export const workLogText = {
       rooster: { aiAction: '酉鸡 · 定时盘口 · 动作' },
       dog: { ruleTrigger: '戌狗 · 永续持仓 · 规则触发', aiAction: '戌狗 · 永续持仓 · 动作' }
     },
+    field: {
+      rat: { band: '档位', readsState: '读数状态' },
+      ox: { slot: '播报档位', itemCount: '条数', deliveryState: '交付结果' },
+      tiger: { legs: '六路读数', dataDay: '数据日' },
+      rabbit: { edition: '期号', missingBlocks: '缺块' },
+      dragon: { actual: '实际值', forecast: '预期值', previous: '前值' },
+      snake: { channels: '发往通道', reviewResult: '过审结果' },
+      goat: { stablecoinDataDay: '稳定币数据日', etfTradingDay: 'ETF 数据日', gapCount: '缺口条数' },
+      monkey: { strengthTier: '强度档', storyKey: '事件键' },
+      rooster: { session: '场次', lateCatchUp: '迟到补跑', focusRef: '当日关注点' },
+      dog: { oiWindow: '持仓窗口', fundingWindow: '资金费率窗口', gaps: '缺口' }
+    },
     status: {
       queued: '已排队',
       skipped: '已跳过',
@@ -35,6 +47,18 @@ export const workLogText = {
       monkey: { ruleTrigger: 'Monkey · Top stories · rule fired', aiAction: 'Monkey · Top stories · action' },
       rooster: { aiAction: 'Rooster · Session open · action' },
       dog: { ruleTrigger: 'Dog · Perpetual positioning · rule fired', aiAction: 'Dog · Perpetual positioning · action' }
+    },
+    field: {
+      rat: { band: 'Band', readsState: 'Reading state' },
+      ox: { slot: 'Broadcast tier', itemCount: 'Items', deliveryState: 'Delivery' },
+      tiger: { legs: 'Six legs', dataDay: 'Data day' },
+      rabbit: { edition: 'Edition', missingBlocks: 'Missing blocks' },
+      dragon: { actual: 'Actual', forecast: 'Forecast', previous: 'Previous' },
+      snake: { channels: 'Channels', reviewResult: 'Review result' },
+      goat: { stablecoinDataDay: 'Stablecoin data day', etfTradingDay: 'ETF trading day', gapCount: 'Gaps' },
+      monkey: { strengthTier: 'Strength tier', storyKey: 'Story key' },
+      rooster: { session: 'Session', lateCatchUp: 'Late catch-up', focusRef: 'Focus' },
+      dog: { oiWindow: 'Open-interest window', fundingWindow: 'Funding window', gaps: 'Gaps' }
     },
     status: {
       queued: 'Queued',

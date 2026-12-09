@@ -54,6 +54,18 @@ export type WorkLogWritePoints = Readonly<{
   }>) => boolean
   /** W6：启动时补记一条被打断的运行（`detail_ref_json.reconciled = true`）。 */
   runReconciled: (runId: string, recordedAt: string) => boolean
+  /**
+   * W4：日报落库之后补记一行（`briefing:<期号>`）。**跨库**（日报在自己的 sqlite 文件里），
+   * 所以只能事后补：业务写成功即算成功，日志写失败只记一条具名日志，绝不回滚业务。
+   */
+  briefingSaved: (entry: Readonly<{ key: string; occurredAt: string }>) => boolean
+  /** W5：日历播报落库之后补记一行（`broadcast:<批 id>`）。同上，跨库、事后补。 */
+  broadcastSaved: (entry: Readonly<{ batchId: string; occurredAt: string; failureCode?: string }>) => boolean
+  /**
+   * 启动对账：扫出「业务行在、殿上那一行不在」的，补一行。与 W6 共用同一个补记入口，
+   * 幂等键仍是 `work_key:revision`——已经有的行不重复写。
+   */
+  backfillBusinessRows: (kind: 'briefing' | 'broadcast', entries: readonly Readonly<{ key: string; occurredAt: string; failureCode?: string }>[]) => number
 }>
 
 type RunFacts = Readonly<{ id: string; triggerKey: string; moduleId: string | null; startedAt: string | null; queuedAt: string }>
@@ -212,6 +224,38 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     })
   }
 
+  /** 这条链在殿上有没有任何一行（跨库补记的幂等判据）。 */
+  function hasAnyRow(workKey: string): boolean {
+    return database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? limit 1`).get(workKey) !== undefined
+  }
+
+  /**
+   * W4/W5 的落点：业务库那一刻已经提交了，这里只是往分析库补一行。**永不抛**——日志是记录，
+   * 不是业务的前置；写失败留一条具名日志，下次启动由 `backfillBusinessRows` 补齐。
+   */
+  function businessRow(entry: Readonly<{
+    key: string
+    actorKey: ZodiacActorKey
+    occurredAt: string
+    detailRef: Readonly<Record<string, unknown>>
+    failureCode?: string
+  }>): boolean {
+    try {
+      if (hasAnyRow(entry.key)) return false
+      return appendAction({
+        actorKey: entry.actorKey,
+        status: entry.failureCode === undefined ? 'succeeded' : 'failed',
+        workKey: entry.key,
+        occurredAt: entry.occurredAt,
+        recordedAt: entry.occurredAt,
+        detailRef: entry.detailRef
+      })
+    } catch (error) {
+      console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey: entry.key, message: error instanceof Error ? error.message : String(error) })
+      return false
+    }
+  }
+
   return Object.freeze({
     triggerDecided,
     runRunning: (runId, startedAt) => runEvent(runId, { status: 'running', occurredAt: startedAt, recordedAt: startedAt }),
@@ -246,6 +290,28 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         detailRef: { refusalId: value.refusalId, failureCode: value.errorCode },
         moduleId: value.moduleId ?? null
       })
+    },
+    briefingSaved: (entry) => businessRow({ key: `briefing:${entry.key}`, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key } }),
+    broadcastSaved: (entry) => businessRow({
+      key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
+      detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
+      ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode })
+    }),
+    backfillBusinessRows: (kind, entries) => {
+      let written = 0
+      for (const entry of entries) {
+        const workKey = `${kind === 'briefing' ? 'briefing' : 'broadcast'}:${entry.key}`
+        if (hasAnyRow(workKey)) continue
+        const ok = kind === 'briefing'
+          ? businessRow({ key: workKey, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key } })
+          : businessRow({
+            key: workKey, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
+            detailRef: { broadcast: entry.key, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
+            ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode })
+          })
+        if (ok) written += 1
+      }
+      return written
     },
     runReconciled: (runId, recordedAt) => {
       const run = runFacts(runId)

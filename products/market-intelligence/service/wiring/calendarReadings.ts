@@ -8,6 +8,7 @@ import { eventTypeNameByCode, nameByMetricKey, nameForMetricKey, registeredSourc
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { calendarValueKey } from '../intelligence/macro-calendar/macroCalendarManualValues'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
@@ -313,7 +314,20 @@ export function wireCalendarReadings(input: Readonly<{
       .catch(() => undefined)
   })
   /** 播报记录行（殿上那一栏）：写在日历库，分析线只读。 */
-  const broadcastLog = createCalendarBroadcastLog(input.database)
+  // 十二生肖殿 W5：播报先落日历库，再补殿上一行（跨库、事后补；日志失败不许影响播报）。
+  const workLogWrites = input.intelligenceModule.marketAnalysisRuntime.repository.workLogWrites
+  const broadcastLog = createCalendarBroadcastLog(input.database, (row) => {
+    workLogWrites.broadcastSaved({ batchId: row.batchId, occurredAt: row.submittedAt, ...(row.failureCode === undefined ? {} : { failureCode: row.failureCode }) })
+  })
+  // W5 启动对账：日历库里已经有行、殿上还缺的补一次（幂等；失败不影响日历）。
+  try {
+    workLogWrites.backfillBusinessRows('broadcast', broadcastLog.list().map((row) => ({
+      key: row.id, occurredAt: row.submittedAt,
+      ...(row.failureCode === undefined ? {} : { failureCode: row.failureCode })
+    })))
+  } catch {
+    // 补记是记录：读不到就下一次启动再补，不阻断日历装配。
+  }
   /**
    * 日期类那一路的**唯一一份读口**：期权到期当日列表只在这里建一次。
    *

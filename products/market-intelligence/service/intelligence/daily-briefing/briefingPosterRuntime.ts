@@ -1,6 +1,8 @@
 import { configureBriefingPosterRead } from '@platform/ai/agent-platform/channels/briefingPosterReadRegistry'
 
 import type { DailyBriefingStore } from './dailyBriefingService'
+import type { DailyBriefingStore as _Store, DailyBriefingStoredEdition } from './dailyBriefingServiceContracts'
+import type { WorkLogWritePoints } from '../store/workLogWritePoints'
 import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { OffscreenCaptureOutcome } from '@platform/desktop/main/window/offscreenCaptureWindow'
 import { createDailyBriefingSqliteStore } from './dailyBriefingStore'
@@ -26,9 +28,11 @@ export function createBriefingPosterRuntime(input: Readonly<{
   }>) => Promise<OffscreenCaptureOutcome>
   productId?: string
   entryId?: string
+  /** 十二生肖殿 W4：一版日报落库之后叫一次（跨库，事后补记）。 */
+  onEditionSaved?: (edition: DailyBriefingStoredEdition) => void
 }>): Readonly<{ store: DailyBriefingStore; renderPoster?: BriefingPosterProducer['render'] }> {
   const posterFiles = createBriefingPosterFiles({ directory: input.posterDirectory })
-  const store = createDailyBriefingSqliteStore(input.databasePath, { posterFiles })
+  const store = createDailyBriefingSqliteStore(input.databasePath, { posterFiles, ...(input.onEditionSaved === undefined ? {} : { onEditionSaved: input.onEditionSaved }) })
   const posters = store.posters
   if (posters === undefined) return { store }
 
@@ -50,4 +54,51 @@ export function createBriefingPosterRuntime(input: Readonly<{
 
   configureBriefingPosterRead(toBriefingPosterRead(createBriefingPosterSource({ store: posters, files: posterFiles })))
   return { store, renderPoster }
+}
+
+/**
+ * 十二生肖殿 W4：把「一版日报真的落库了」接成殿上一行。
+ *
+ * 为什么包一层而不是让调用方自己接：日报库是**另一个 sqlite 文件**，跨库没有共享事务；
+ * 所以只能事后补（Chief 2026-12-09 裁：不跨库、不搬库）。这里顺序写死——先建运行时，
+ * 再补启动对账；`onEditionSaved` 在 `put` 成功之后才叫，日志写失败由写点自己吞掉，
+ * **绝不让日报失败**。
+ */
+export function createBriefingPosterRuntimeWithWorkLog(input: Readonly<{
+  databasePath: string
+  posterDirectory: string
+  capture?: Parameters<typeof createBriefingPosterRuntime>[0]['capture']
+  productId?: string
+  entryId?: string
+  workLogWrites: Pick<WorkLogWritePoints, 'briefingSaved' | 'backfillBusinessRows'>
+}>): Readonly<{ store: _Store; renderPoster?: BriefingPosterProducer['render'] }> {
+  const { workLogWrites, ...runtimeInput } = input
+  const runtime = createBriefingPosterRuntime({
+    ...runtimeInput,
+    onEditionSaved: (edition: DailyBriefingStoredEdition) => {
+      workLogWrites.briefingSaved({
+        key: `${edition.date}:${edition.periodId ?? 'single'}:${edition.locale}`,
+        occurredAt: edition.generatedAt
+      })
+    }
+  })
+  // 启动对账：最近三天已经写进日报库、殿上还缺的补一次（幂等，重复启动不重复写）。
+  void (async () => {
+    try {
+      const now = Date.now()
+      const from = new Date(now - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      const to = new Date(now).toISOString().slice(0, 10)
+      const editions = [
+        ...(await runtime.store.list(from, to, 'zh-CN')),
+        ...(await runtime.store.list(from, to, 'en-US'))
+      ]
+      workLogWrites.backfillBusinessRows('briefing', editions.map((row) => ({
+        key: `${row.date}:${row.periodId ?? 'single'}:${row.locale}`,
+        occurredAt: row.generatedAt
+      })))
+    } catch {
+      // 补记是记录：读不到就下一次启动再补，不阻断日报装配。
+    }
+  })()
+  return runtime
 }
