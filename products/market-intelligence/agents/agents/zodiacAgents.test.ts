@@ -224,8 +224,11 @@ describe('十二生肖智能体', () => {
     // 断 R118 正文里那对反例整句：只断「我起了一卦」会被审稿对照那一行满足（假绿）。
     expect(write).toContain('不写「我起了一卦」「我这边收到一条」')
     expect(write).toContain('不是转发的频道')
-    expect(write).toContain('转发的人不是作者')
-    expect(write).toContain('给一个读者看')
+    // 用户 2026-12-10「署名是最没用的」：正文不挂来源标注行；防冒充那一半（不许是频道 bot）仍在。
+    expect(write).toContain('不写署名行')
+    expect(write).toContain('不许是频道 bot')
+    expect(write).not.toContain('观潮 · 今日帖')
+    expect(write).not.toContain('观潮编辑部')
     // 用户 2026-12-10：标题不按定义写（只有事件、没有情绪冲击）——两件齐，缺一不合格。
     // 断「两件齐、缺一不合格」整句：只断「两件齐」会被下面的例句「两件齐＝…」满足（假绿）。
     expect(write).toContain('两件齐、缺一不合格')
