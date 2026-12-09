@@ -748,6 +748,31 @@ describe('受众标签（开放文本）与结论句形状', () => {
     expect(result.polarity).toBe('neutral')
   })
 
+  it('受众结局三态：答了 / 空答 / 调用失败——不许糊成一个「没有」', async () => {
+    const answered = await scoreWithFieldQuestions({ ...base, call: mockCall({
+      direction: ['neutral | | other'], strength: ['3'], reason: ['中性：一般事件'], title: ['译文'],
+      audience: ['做 ETH 合约的短线交易者']
+    }).call })
+    expect(answered.ok && answered.audienceState).toBe('answered')
+
+    const empty = await scoreWithFieldQuestions({ ...base, call: mockCall({
+      direction: ['neutral | | other'], strength: ['3'], reason: ['中性：一般事件'], title: ['译文'],
+      audience: ['   ']
+    }).call })
+    expect(empty.ok && empty.audienceState).toBe('empty')
+    expect(empty.ok && empty.polarity).toBe('neutral')
+
+    // 调用本身失败（含预算/超时）：记那条具名码，不写成一个空标签。
+    const failing = (async (field: string) => {
+      if (field === 'audience') return { ok: false as const, errorCode: 'timeout', durationMs: 5 }
+      const text = field === 'direction' ? 'neutral | | other' : field === 'strength' ? '3' : '译文'
+      return { ok: true as const, text, durationMs: 5 }
+    }) as unknown as FieldCall
+    const failed = await scoreWithFieldQuestions({ ...base, call: failing })
+    expect(failed.ok && failed.audienceState).toBe('failed:model-timeout')
+    expect(failed.ok && failed.audience).toBeUndefined()
+  })
+
   it('结论句形状：模型没写方向词 → 代码补在开头；已经写了就不重复', () => {
     expect(parseConclusionAnswer('ETF 连续净流出，抛压仍在', 'bearish', 'zh-CN', stripTemplateTokens, 120))
       .toBe('偏空：ETF 连续净流出，抛压仍在')

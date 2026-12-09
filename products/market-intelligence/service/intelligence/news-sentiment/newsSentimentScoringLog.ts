@@ -4,11 +4,31 @@
  * 一条 JSON 一行，带 marker 好检索；`undefined` 的字段整条不出现——「没这一项」与「空串」
  * 在排查时是两件事。失败类走 `warn`，其余走 `info`。
  */
+/**
+ * 平台日志口（`bootstrap` 装配时登记）。
+ *
+ * 2026-12-09 事故复盘：这一层原来是裸 `console.info`，而桌面端的 `logs/app.log` 只收平台日志口
+ * 写出的行——于是「受众一条都没落库」时，日志里连一行都没有，只能靠猜。裸 console 只在没有
+ * 日志口时兜底（终端里直接跑服务、用例里断言行）。
+ */
+type ScoringLogSink = (level: 'info' | 'warn', marker: string, fields: Readonly<Record<string, unknown>>) => void
+
+let sink: ScoringLogSink | undefined
+
+export function setNewsSentimentLogSink(next: ScoringLogSink | undefined): void {
+  sink = next
+}
+
 export function logNewsSentimentScoring(fields: Readonly<Record<string, unknown>>): void {
   const payload = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
-  const line = JSON.stringify(payload)
   const marker = String(fields.marker)
-  if (marker.endsWith('.failed') || marker.endsWith('.truncated')) console.warn(line)
+  const level = marker.endsWith('.failed') || marker.endsWith('.truncated') ? 'warn' : 'info'
+  if (sink !== undefined) {
+    sink(level, marker, payload)
+    return
+  }
+  const line = JSON.stringify(payload)
+  if (level === 'warn') console.warn(line)
   else console.info(line)
 }
 

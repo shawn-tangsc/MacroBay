@@ -53,6 +53,14 @@ export type FieldFactState = 'done' | `failed:${NewsSentimentModelFailureCode}`
 
 /** 理由问的结局：`failed:<code>` 不影响极性与强度落库。 */
 export type FieldReasonState = NewsSentimentReasonState
+/**
+ * 受众那一问的结局：**答了 / 答了但清洗后为空 / 调用失败**。
+ *
+ * 加这三个状态是 2026-12-09 的事故复盘：受众一条都没落库，日志里却什么都没有——
+ * 「没问」「空答」「清洗后为空」分不出来，等于把「确实没有」和「没走到」混成一个 NULL。
+ */
+export type FieldAudienceState = 'answered' | 'empty' | `failed:${NewsSentimentModelFailureCode}`
+
 /** 标题翻译的结局：英文界面是 `not-needed`——不是失败，也不是「没有」。 */
 export type FieldTitleTranslationState = NewsSentimentTitleTranslationState
 
@@ -85,6 +93,8 @@ export type FieldScoringResult =
     mainstream?: boolean
     /** 受众标签（开放文本，≤12 字）：问不到就不落，不判失败。 */
     audience?: string
+    /** 受众那一问到底怎么了：答了/空答/调用失败（见 `FieldAudienceState`）。 */
+    audienceState: FieldAudienceState
     /** 一句结论（方向词开头 + 最关键事实）；问不到就缺席（记 `reasonState`）。 */
     reason?: string
     reasonState: FieldReasonState
@@ -272,6 +282,7 @@ export async function scoreWithFieldQuestions(input: {
 
   // audience question (single call): no tag when unreadable, never a failure.
   let audience: string | undefined
+  let audienceState: FieldAudienceState = 'empty'
   {
     calls += 1
     const built = fitMessages('audience', { ...input, title, directionLine }, audienceBody)
@@ -280,6 +291,11 @@ export async function scoreWithFieldQuestions(input: {
     noteCall('audience', result, built.truncatedChars)
     durations.push(result.durationMs)
     audience = result.ok ? parseAudienceAnswer(result.text) : undefined
+    audienceState = audience !== undefined
+      ? 'answered'
+      : result.ok
+        ? 'empty'
+        : `failed:${fieldFailureCode(result.errorCode)}`
   }
 
   return {
@@ -290,6 +306,7 @@ export async function scoreWithFieldQuestions(input: {
     factState,
     ...(mainstream === undefined ? {} : { mainstream }),
     ...(audience === undefined ? {} : { audience }),
+    audienceState,
     ...(reason === undefined ? {} : { reason }),
     reasonState,
     ...(titleZh === undefined ? {} : { titleZh }),

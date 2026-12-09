@@ -14,6 +14,7 @@ import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { ModelDefaultsSettings, NetworkSettings } from '@platform/settings/schema/appSettings'
 import { createCrossAssetStore, crossAssetStoragePolicy } from './intelligence/cross-asset/crossAssetStore'
+import { setNewsSentimentLogSink } from './intelligence/news-sentiment/newsSentimentScoringLog'
 import { registerMarketRetention } from './intelligence/retention/registerMarketRetention'
 import { createCrossAssetRuntime } from './intelligence/cross-asset/crossAssetRuntime'
 import { createBinanceCrossAssetClient } from './intelligence/cross-asset/binanceCrossAssetClient'
@@ -151,6 +152,11 @@ export function getBlsApiCompatibilityProbe(): BlsApiCompatibilityProbe | undefi
 }
 
 export function registerServices(deps: ProductBootstrapDependencies): void {
+  // 评分链的结构化日志原来走裸 console，桌面端 `logs/app.log` 只收平台日志口写出的行——
+  // 于是「受众标签一条都没落库」时，日志里连一行都查不到。这个口在这里登记一次。
+  if (deps.log !== undefined) {
+    setNewsSentimentLogSink((level, marker, fields) => deps.log?.(level, marker, fields))
+  }
   blsApiCompatibilityHost.initialize(Object.freeze({ platformFetch: deps.platformFetch }))
   /**
    * 示例模式（设计 155/156）。整份产品只有这一个拦截点：包装注册表，方法集合不变，只换执行。

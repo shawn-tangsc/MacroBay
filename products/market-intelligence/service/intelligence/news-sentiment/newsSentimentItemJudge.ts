@@ -2,7 +2,7 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 
 import { NEWS_SENTIMENT_PROMPT_VERSION, isNewsSymbol, type NewsSentimentJudgment } from '../schema/newsSentiment'
 import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
-import { scoreWithFieldQuestions, type FieldCallResult, type FieldQuestionMessage } from './newsSentimentFieldScoring'
+import { scoreWithFieldQuestions, type FieldAudienceState, type FieldCallResult, type FieldQuestionMessage } from './newsSentimentFieldScoring'
 
 /**
  * 一条新闻 → 一次判定：两条通道共用一个出口。
@@ -33,6 +33,11 @@ export type NewsSentimentItemJudgeOutcome =
     scoredLanguage?: 'zh-CN' | 'en-US'
   }>
   | Readonly<{ kind: 'fail'; error: 'invalid' | 'failed' | 'budget' }>
+
+/** 日志里的受众状态：答了就带前 20 字，没答就写状态词，别只落一个 NULL。 */
+function audienceLogValue(state: FieldAudienceState, tag: string | undefined): string {
+  return state === 'answered' ? `answered:${(tag ?? '').slice(0, 20)}` : state
+}
 
 export function createNewsSentimentItemJudge(deps: {
   invoke: NewsSentimentInvoke
@@ -156,6 +161,9 @@ export function createNewsSentimentItemJudge(deps: {
         // （「否 + 4」还剩多少条），两个数必须写进同一条日志，否则没法对账。
         mainstream: scored.mainstream,
         strength: scored.strength,
+        // 受众那一问的结局：`answered:<前 20 字>` / `empty` / `failed:<码>`。
+        // 2026-12-09 事故：库里 735 条受众全空，日志里连「问没问」都看不出来，所以这个字段必须有。
+        audience: audienceLogValue(scored.audienceState, scored.audience),
         reasonState: scored.reasonState,
         titleTranslationState: scored.titleTranslationState
       })
@@ -266,6 +274,18 @@ export function createNewsSentimentItemJudge(deps: {
         if (outcome === 'invalid') break
       }
       if (modelJudgment === null) return { kind: 'fail', error: modelError }
+      // 旧结构通道不逐问，也就没有受众那一问：日志里标「没问」，与「答了为空」分开。
+      deps.log({
+        marker: 'mi.news-sentiment.scoring.item',
+        itemId: target.itemId,
+        channel: 'json',
+        language: deps.language,
+        providerId,
+        modelId,
+        host: deps.host,
+        audience: 'not-asked',
+        mainstream: 'not-asked'
+      })
       return { kind: 'ok', judgment: modelJudgment, promptVersion: NEWS_SENTIMENT_PROMPT_VERSION, channel: 'json' }
     }
   }

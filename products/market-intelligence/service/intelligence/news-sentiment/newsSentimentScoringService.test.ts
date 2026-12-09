@@ -951,7 +951,7 @@ describe('未挂上的晚绑定不许静默', () => {
 })
 
 describe('newsSentimentScoringService 四问链路（invokeText）', () => {
-  type Answers = { direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[] }
+  type Answers = { direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[] }
 
   async function fieldHarness(options: {
     language: 'zh-CN' | 'en-US'
@@ -994,7 +994,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       const replies = {
         // 事实问的合法答案：引句必须复述正文里的一句（子串校验），这里取正文开头一段。
         facts: [`facts: 交易所被盗，主流资产承压。\nquotes: ${BODY.slice(0, 40)}`],
-        audience: ['做 ETH 合约的短线交易者'],
+        audience: answers.audience ?? ['做 ETH 合约的短线交易者'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
         strength: answers.strength ?? ['4'],
@@ -1058,6 +1058,11 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     })
     // 用户 2026-12-08：问不到置信就是 NULL，绝不填 50/0——落库读回是缺席。
     expect(record?.confidence).toBeUndefined()
+    // 受众标签与事实段：问了、答了，就必须落到库里（2026-12-09 事故：两条都在这一层被丢掉，
+    // 库里 735 条 audience_tag 全空，日志里也看不出来）。
+    expect(record?.audienceTag).toBe('做ETH合约的短线交易者')
+    expect(record?.factState).toBe('done')
+    expect(record?.factText).toContain('交易所被盗')
     expect(record?.entities?.map((entity) => entity.name)).toEqual(['BTC', 'ETH'])
     expect(record?.symbols).toEqual(['BTC', 'ETH'])
     // 有实体才有归并键（跨媒体归并靠它）。
@@ -1126,6 +1131,46 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       expect(failure).toContain('"host":"example.com"')
     } finally {
       warn.mockRestore()
+    }
+  })
+
+  it('每条评分的日志都带受众状态：答了带前 20 字、空答写 empty（2026-12-09 事故复盘）', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    try {
+      const answered = await fieldHarness({ language: 'zh-CN' })
+      await answered.service.scoreItems({})
+      const answeredItems = info.mock.calls
+        .map((entry) => String(entry[0]))
+        .filter((line) => line.includes('"marker":"mi.news-sentiment.scoring.item"'))
+      expect(answeredItems).toHaveLength(1)
+      expect(answeredItems[0]).toContain('"audience":"answered:做ETH合约的短线交易者"')
+
+      info.mockClear()
+      // 受众那一问答了、但清洗后为空：判定照写，日志写 empty——不能与「没问」共用一个 NULL。
+      const empty = await fieldHarness({ language: 'zh-CN', answers: { audience: ['   '] } })
+      await empty.service.scoreItems({})
+      const emptyLines = info.mock.calls.map((entry) => String(entry[0]))
+      const emptyItem = emptyLines.find((line) => line.includes('"marker":"mi.news-sentiment.scoring.item"'))
+      expect(emptyItem).toContain('"audience":"empty"')
+      const record = empty.store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+      expect(record?.audienceTag).toBeUndefined()
+      expect(record?.polarity).toBe('bearish')
+    } finally {
+      info.mockRestore()
+    }
+  })
+
+  it('旧结构通道不问受众：日志写 not-asked，与「答了为空」区分开', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    try {
+      const { service } = await harness({ withModel: true })
+      await service.scoreItems({})
+      const lines = info.mock.calls.map((entry) => String(entry[0]))
+      const item = lines.find((line) => line.includes('"marker":"mi.news-sentiment.scoring.item"'))
+      expect(item).toContain('"channel":"json"')
+      expect(item).toContain('"audience":"not-asked"')
+    } finally {
+      info.mockRestore()
     }
   })
 

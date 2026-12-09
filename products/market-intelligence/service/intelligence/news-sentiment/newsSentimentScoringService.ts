@@ -1,3 +1,4 @@
+import { buildNewsSentimentRecord } from './newsSentimentRecordBuilder'
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
@@ -375,38 +376,25 @@ export function createNewsSentimentScoringService(deps: {
           ...(storyKey ? { storyKey } : {})
         })
 
-        const record: NewsSentimentRecord = {
-          itemId: item.itemId,
-          sourceId: item.sourceId,
-          publishedAt: item.publishedAt,
-          scoredAt: deps.now(),
-          // 标题与来源信任度落库（v5）：按条解读要按条目身份建组、拼身份行，而重启后未重新采集的
-          // 新闻只在库里——不落这两项，读者点它就只能得到「引用建不出来」。
-          ...(item.title ? { title: item.title } : {}),
-          ...(item.sourceTrust ? { sourceTrust: item.sourceTrust } : {}),
-          polarity: judgment.polarity,
-          strength: judgment.strength,
-          // 置信可缺席：四问链路不问它，落库时由存储记成「不可得」，不填 50/0。
-          ...(judgment.confidence === undefined ? {} : { confidence: judgment.confidence }),
+        const record = buildNewsSentimentRecord({
+          item: {
+            itemId: item.itemId,
+            sourceId: item.sourceId,
+            publishedAt: item.publishedAt,
+            title: item.title,
+            ...(item.sourceTrust === undefined ? {} : { sourceTrust: item.sourceTrust })
+          },
+          judgment,
           ...(scoredLanguageUsed === undefined ? {} : { scoredLanguage: scoredLanguageUsed }),
-          symbols: judgment.symbols,
-          reasonCode: judgment.reasonCode,
-          ...(judgment.evidenceQuote ? { evidenceQuote: judgment.evidenceQuote } : {}),
-          ...(entities.length > 0 ? { entities } : {}),
+          entities,
           eventKind,
           ...(storyKey ? { storyKey } : {}),
-          ...(judgment.why ? { why: judgment.why } : {}),
-          // 同一次评分调用顺带产出的中文标题：只入库供显示，不参与触发/推送。
-          // 数据侧兜底（2026-12-07 界面设计签字）：超原题 2 倍或 >90 字视为没有译文，回落原文。
-          ...(judgment.reasonText === undefined ? {} : { reasonText: judgment.reasonText }),
-          ...(judgment.reasonState === undefined ? {} : { reasonState: judgment.reasonState }),
-          ...(judgment.titleTranslationState === undefined ? {} : { titleTranslationState: judgment.titleTranslationState }),
-          ...(judgment.titleZh && isUsableChineseTitle(item.title, judgment.titleZh) ? { titleZh: judgment.titleZh } : {}),
-          engine: 'model',
           ...(modelRefUsed ? { modelRef: modelRefUsed } : {}),
           ...(promptVersion ? { promptVersion } : {}),
-          caveats: [...new Set([...judgment.caveats, ...bodyCaveats, ...caveats])]
-        }
+          bodyCaveats,
+          caveats,
+          now: deps.now()
+        })
         deps.store.upsertSentiment(record)
         // 事件驱动（2026-12-02）：判定落库这一刻就排一次分析，不等 15 分钟扫描。只对**第一次**
         // 判定排（`earlier === undefined`）——重新打分不是新事件，同一条新闻不该被再分析一遍。
