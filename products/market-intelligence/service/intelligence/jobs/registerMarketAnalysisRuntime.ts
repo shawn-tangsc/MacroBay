@@ -533,7 +533,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       if (!jobContext) return
       await jobContext.log({ level: 'info', message: 'Market analysis freeze stage', metadata: { stage: name, ...extra } })
     }
-    const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind; moduleId?: ModuleSignalModuleId; triggeredEventKey?: string }
+    const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind; moduleId?: ModuleSignalModuleId; triggeredEventKey?: string; retryOfRunId?: string; attempt?: number }
     // R39 闸（判据在 `acceptsNewsTriggerPointer` 一处）：只有手动按条解读与重点舆情模块信号可带 itemId。
     if (!acceptsNewsTriggerPointer(value)) return { eventGroupId: value.eventGroupId }
     const previousSnapshot = repository.listSnapshots(value.eventGroupId).at(-1)
@@ -593,6 +593,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       triggerEventKey: value.triggeredEventKey ?? null,
       eventGroupId: value.eventGroupId, snapshotId: snapshot.id, snapshotHash: snapshot.snapshotHash,
       analysisPhase: value.analysisPhase, triggerKey: value.triggerKey, model,
+      // 重跑身份（用户 2026-12-09）：载荷带了就原样落到运行行；没带仍是首跑（null / 1）。
+      retryOfRunId: value.retryOfRunId ?? null,
+      attempt: value.attempt ?? 1,
       // Decided here, with the snapshot in hand: no change record / cut facts / degraded subject are
       // all knowable now, so nothing needs a later write-back.
       validationMode: resolveTriggerFocus(snapshot).mode

@@ -153,3 +153,15 @@ describe('失败之后再跑一次（2026-12-02 用户：失败要能手动再�
     expect(fixture.frozen).toHaveLength(2)
   })
 })
+
+/** 重跑身份（用户 2026-12-09）：调用方点名被重跑的那一条 → 载荷带 retryOfRunId 且 attempt 递增。 */
+it('carries the retry origin and the next attempt when the caller names the run it re-runs', async () => {
+  const fixture = setup()
+  await fixture.request(fixture.group.id, 'manual.refresh', 'ust-rates', 'mi-ar-original')
+  expect(fixture.frozen[0]).toMatchObject({ retryOfRunId: 'mi-ar-original', attempt: 2 })
+  // 不点名就还是普通一次纠正（载荷里没有这两个键，运行行落 null/1）。
+  const plain = setup()
+  await plain.request(plain.group.id)
+  expect(plain.frozen[0]).not.toHaveProperty('retryOfRunId')
+  expect(plain.frozen[0]).not.toHaveProperty('attempt')
+})

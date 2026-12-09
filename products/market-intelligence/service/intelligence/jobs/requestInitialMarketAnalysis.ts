@@ -214,7 +214,9 @@ export function createInitialMarketAnalysisRequest(deps: {
     const outcome = await enqueue({
       analysisKind: 'market', eventGroupId: group.id, triggerKey, analysisPhase: mode === 'refresh' ? 'correction' : 'initial', asOf: deps.now(),
       // 选了哪一档就落哪一档：署名、来源分类、徽记、走哪套问题都按这一列取。
-      ...(options?.moduleId === undefined ? {} : { moduleId: options.moduleId })
+      ...(options?.moduleId === undefined ? {} : { moduleId: options.moduleId }),
+      // 重跑某一次：指出原运行并递增 attempt（首跑没有这两项，行为不变）。
+      ...(previousRun === undefined ? {} : { retryOfRunId: previousRun.id, attempt: previousRun.attempt + 1 })
     })
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return familyKey === undefined ? { itemId: item!.itemId, queued: true } : { eventGroupId: group.id, queued: true }
     // 冻结还在跑：这次点击**已经生效**，只是没等到终态。带 `preparing` 回去，界面据此说「正在准备」。
@@ -272,9 +274,9 @@ export function createGroupCorrectionRequest(deps: Readonly<{
   isEnabled?: () => Promise<boolean>
   /** 与条目入口同一条：没有可用模型就不要排冻结，否则读者看到的是排上去之后才出现的失败。 */
   hasModel: () => Promise<boolean>
-}>): (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }> {
+}>): (eventGroupId: string, triggerKey?: string, moduleId?: string, retryOfRunId?: string) => Promise<{ eventGroupId: string; queued: true }> {
   const enqueue = createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now })
-  return async (eventGroupId, triggerKey = 'manual.refresh', moduleId) => {
+  return async (eventGroupId, triggerKey = 'manual.refresh', moduleId, retryOfRunId) => {
     if (deps.isEnabled && !await deps.isEnabled()) throw new Error('analysis-not-enabled')
     if (!await deps.hasModel()) throw new Error(MARKET_ANALYSIS_ERROR_CODES.providerNotReady)
     if (!deps.repository.getEventGroup(eventGroupId)) throw new Error('analysis-event-group-not-found')
@@ -287,7 +289,11 @@ export function createGroupCorrectionRequest(deps: Readonly<{
     if (inFlight) return { eventGroupId, queued: true }
     const outcome = await enqueue({
       analysisKind: 'market', eventGroupId, triggerKey, analysisPhase: 'correction', asOf: deps.now(),
-      ...(moduleId === undefined ? {} : { moduleId })
+      ...(moduleId === undefined ? {} : { moduleId }),
+      // 读者重跑：指出被重跑的是哪一条，attempt 跟着它递增（没传就是普通一次纠正）。
+      ...(retryOfRunId === undefined
+        ? {}
+        : { retryOfRunId, attempt: ((deps.repository.getRun(retryOfRunId)?.attempt ?? 1) + 1) })
     })
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { eventGroupId, queued: true }
     if (outcome.state === 'preparing') return { eventGroupId, queued: true, preparing: true }
