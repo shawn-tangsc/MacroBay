@@ -244,7 +244,15 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     // 「动作段不许写数字」不再由正则判（用户 2026-12-09）：拿句式正则判散文与我们定的
     // 「AI 输出只查事实与结构」冲突——这条规矩归提示词 + 评审，代码不再兜这一道。
     // 数字核出处：整个回答里每个百分比都要能在本次快照找到；该问给了专属清单就只认那一份。
-    const untraced = untracedProseNumber({ text, snapshotNumbers: deps.sectionNumbers?.[question.id] ?? deps.snapshotNumbers })
+    /**
+     * **按整份冻结快照比对**（用户 2026-12-09 09:5x）：同一个快照里的数，在任何一问写出来都算有出处。
+     *
+     * 以前按「这一问的切片」比对，于是模型在第一问算出的 2.28%、第二问复述同一份快照里的读数，
+     * 会被判成「查无出处」——把真数判成编造，比漏判一次更糟，读者看到的是「解析失败」。
+     * 切片的作用是**控制给模型看什么**（拿 24 小时假装 8 小时的压力在提示词那一侧），不是判罪：
+     * 写一个快照里根本没有的数，照样红。
+     */
+    const untraced = untracedProseNumber({ text, snapshotNumbers: deps.snapshotNumbers })
     if (untraced !== undefined) {
       const detail = `${untraced.number} @ ${untraced.sentence}`
       // 命中的那个数单独交出去：失败码要靠它说清「哪个数编的」，不是只报一个原因。

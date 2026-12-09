@@ -23,7 +23,7 @@ import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableT
  *
  * 两件不许在这里悄悄改的事：
  * - 每一问**先落一行 io 再调用**（「有一个录一个」，失败也落）；
- * - 「过去 8 小时」那一问只许引用它自己那份读数（`sectionNumbers`），拿别的窗口冒充即拒收。
+ * - 数值出处**按整份冻结快照**核（用户 2026-12-09）：切片只决定给模型看什么，不判它有罪。
  */
 
 type Fact = Readonly<{ metric: string; value: unknown; unit: string | null; observedAt: string | null; asOf?: string; subject?: string; sourceLabel?: string; factId?: string; evidenceRefId?: string | null }>
@@ -226,14 +226,6 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     },
     // 切片按**人话**渲染（一条一行）：模型不用从原始 JSON 里自己找数，消息体积也小一个量级。
     slices,
-    // 每一问只许引用它自己那份读数：「过去 8 小时」拿 24 小时的数说成 8 小时，在这里红。
-    // 只给**真的带了读数**的那几问放白名单：plan / chip / scenarios 本来就不带数据，
-    // 给它们一个空数组等于说「这一问一个数也不许写」——2026-12-06 20:02 那次就是这样把
-    // 第四问里合法的 +1.90% 判成「查不到出处」，模型写好的建议/避免被整段丢掉。
-    // 没进表的问落回本次快照的全量数值（与盘口五问里 plan/chip 的口径一致）。
-    sectionNumbers: Object.fromEntries(
-      slices.filter(slice => slice.facts.length > 0).map(slice => [slice.id, slice.facts.flatMap(fact => numbersIn(fact.value))])
-    ),
     language: input.language,
     // 窗口词按档给：共振这档是 15 分钟 / 2 小时 / 24 小时；盘口仍是 8 小时 / 24 小时。
     ...(profile.id === 'market-state' ? { windowWords: ['15 分钟', '2 小时', '24 小时'] as const } : {}),

@@ -16,6 +16,23 @@ describe('档位配置', () => {
     expect(sessionOpenProfile.triggerBrief).toBeUndefined()
   })
 
+  /**
+   * 用户 2026-12-09 09:5x（辰龙两笔真机失败）：判断那一问只给了持仓/费率/ETF/恐惧贪婪/偏斜，
+   * **没有价格窗口**——模型想说「这波上涨由空头回补带动」，只能从第一问借 `2.28%`，
+   * 而当时校验按单问切片比对，于是真数被判成编造。
+   * 这一问本来就要说「由什么带动」，价格必须自己看得见。
+   */
+  it('盘口第二问自己带价格窗口：讲「这波由什么带动」不能只给持仓', () => {
+    const judgement = sessionOpenProfile.questions.find(question => question.id === 'judgement')
+    const metrics = judgement?.metrics ?? []
+    expect(metrics).toContain('price-return-8h')
+    expect(metrics).toContain('price-return-24h')
+    expect(metrics).toContain('relative-return-2h')
+    // 持仓与费率仍在（它们是「由什么带动」的另一半），不是被替换掉。
+    expect(metrics).toContain('open-interest-change-24h-pct')
+    expect(metrics).toContain('funding-rate-percent')
+  })
+
   it('发布解读：七问，传导与定价合成一段', () => {
     expect(calendarEventProfile.questions).toHaveLength(7)
     expect(calendarEventProfile.narrative.sections.find(s => s.key === 'expectation')?.from).toEqual(['transmission', 'pricing'])

@@ -105,6 +105,12 @@ export type SessionProfile = Readonly<{
 const SESSION_OPEN_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   previous: ['price-return-8h'],
   judgement: [
+    /**
+     * 价格窗口（用户 2026-12-09 09:5x 真机：Q2 写了「BTC 8 小时涨 +2.28%」，快照里确实有
+     * `price-return-8h = 2.2830498339715954`，却因为这一问的切片里没有价格而被判「查无出处」）。
+     * 「这波由什么带动」本来就要说价格，不给它看只能从上一问借。
+     */
+    'price-return-8h', 'price-return-24h', 'relative-return-2h',
     'open-interest-change-24h-pct', 'open-interest-notional-usd', 'funding-rate-percent',
     'etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd', 'fear-greed-index',
     'option-skew-risk-reversal-points', 'option-skew-change-5d-points'

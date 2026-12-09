@@ -114,7 +114,8 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
       const dayCounts = bucketOf(now, timeZone)
       const sentToday = { byBucket: dayCounts.byBucket.get(notice.bucket) ?? 0, module: dayCounts.module }
       // 达门槛就全档提交；只有配额用尽才收窄到中心（2026-12-01 去掉「同向收窄」）。
-      const delivery = analysisConclusionPushesPhone({ sentToday })
+      // `now` 用**这一条自己的时钟**（不是墙上时间）：额度观察窗按同一条时刻判，测试与回退都能钉。
+      const delivery = analysisConclusionPushesPhone({ sentToday, now })
       // 只剩一种写法诊断：>60 字说明模型没守提示词里的首句长度，正文照**全**给（不截、不拒收）。
       // 2026-12-02 用户「AI 返回多少就推多少」之后，代码里已没有截断，也就不再有「撞远界」这个码。
       const firstSentenceLength = firstSentenceLengthOf(notice.summary)

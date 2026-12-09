@@ -65,17 +65,35 @@ describe('盘口五问编排', () => {
   })
 
   /**
-   * 用户 18:4x：「过去 8 小时」段引用了别的窗口的数却写成 8 小时 → 红。
-   * 判据不读句子：这一问的数值清单里只有 8 小时读数，写出来的百分比核不到出处就拒收。
+   * 数值出处**按整份冻结快照**核（用户 2026-12-09 09:5x，辰龙两笔真机失败）。
+   *
+   * ```
+   * 08:14:56 / 08:30:00  schedule.asia.open → dialogue-judgement:number-not-traced:2.03% / 2.28%
+   * 快照里 price-return-8h BTC = 2.2830498339715954，正文写「BTC 8 小时涨 +2.28%」
+   * ```
+   *
+   * 数是真的、有出处、精度也对——被判「查无出处」只是因为第二问的切片里没有价格窗口。
+   * 切片的作用是**控制给模型看什么**，不是判它有罪；把真数判成编造比漏判一次更糟。
+   * 反向仍在：写一个快照里根本没有的数，照样红。
    */
-  it('rejects a past-8-hours answer citing a number from another window', async () => {
-    const base = deps({ previous: '过去 8 小时 BTC 涨 2.79%。', judgement: 'x', expectation: 'x', plan: '建议：a\n避免：b', chip: '方向：震荡' })
-    const strict = { ...base.deps, sectionNumbers: { previous: [2.79] } as const }
-    expect((await runSessionOpenDialogue(strict)).kind).toBe('ok')
+  it('accepts a number the frozen snapshot carries, even when this question’s slice did not show it', async () => {
+    const input = deps({
+      previous: '过去 8 小时 BTC 涨 2.79%。',
+      judgement: 'BTC 8 小时涨 2.28%，持仓在减、空头回补在推。',
+      expectation: '偏震荡。', plan: '建议：a\n避免：b', chip: '方向：震荡'
+    })
+    const result = await runSessionOpenDialogue({ ...input.deps, snapshotNumbers: [2.2830498339715954, 2.79] })
+    expect(result.kind).toBe('ok')
+  })
 
-    const borrowed = deps({ previous: '过去 8 小时 BTC 涨 4.94%。', judgement: 'x', expectation: 'x', plan: '建议：a\n避免：b', chip: '方向：震荡' })
-    const rejected = await runSessionOpenDialogue({ ...borrowed.deps, sectionNumbers: { previous: [2.79] } })
-    expect(rejected).toMatchObject({ kind: 'failed', questionId: 'previous', reason: 'number-not-traced' })
+  it('still rejects a number the frozen snapshot does not carry', async () => {
+    const input = deps({
+      previous: '过去 8 小时 BTC 涨 2.79%。',
+      judgement: '这波由持仓回补带动，涨幅 9.99%。',
+      expectation: '偏震荡。', plan: '建议：a\n避免：b', chip: '方向：震荡'
+    })
+    const rejected = await runSessionOpenDialogue({ ...input.deps, snapshotNumbers: [2.2830498339715954, 2.79] })
+    expect(rejected).toMatchObject({ kind: 'failed', questionId: 'judgement', reason: 'number-not-traced' })
   })
 
   /**
