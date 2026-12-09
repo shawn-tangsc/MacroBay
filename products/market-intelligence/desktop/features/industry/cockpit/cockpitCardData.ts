@@ -44,6 +44,8 @@ export type CockpitCardView = Readonly<{
     change24hPct?: number
     /** 持仓名义额序列（卡面曲线用，采样 ≤120 点，不多发请求）。 */
     series?: readonly number[]
+    /** 与 `series` 一一对应的时刻（卡面 x 轴标时间用）。 */
+    seriesAt?: readonly string[]
   }>
   funding: Readonly<{ ratePercent8h: number | null }>
   ratios: Readonly<{
@@ -193,7 +195,10 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
       // 持仓名义额的 **24 小时变化**（ΔOI）：判断「增还是减」要它，只有存量读不出方向。
       ...(seriesChange24hPct === undefined ? {} : { change24hPct: seriesChange24hPct }),
       // 卡面曲线用**持仓名义额**（用户三次要求：不要多空比三条线）。
-      ...(levels.length === 0 ? {} : { series: sampleSeries(levels, 120) })
+      ...(levels.length === 0 ? {} : {
+        series: sampleSeries(levels, 120),
+        seriesAt: sampleTimes(notional, 120)
+      })
     }),
     funding: Object.freeze({ ratePercent8h: inputs.fundingSeries?.at(-1)?.ratePercent ?? null }),
     ratios: Object.freeze({
@@ -234,6 +239,12 @@ export function levelAngle(value: number | undefined, levels: readonly number[])
  * 三条线画**宿主的整个 7 天窗口**（原型就是 168 个点）。曾截成末 60 点：卡面那张图的横轴
  * 就只代表 15 小时，「近 7 天」的读法没了，曲线上方也空掉大半（2026-12-09 真机）。
  */
+function sampleTimes(points: readonly Readonly<{ observedAt: string }>[], limit: number): readonly string[] {
+  if (points.length <= limit) return points.map((point) => point.observedAt)
+  const step = (points.length - 1) / (limit - 1)
+  return Array.from({ length: limit }, (_, index) => points[Math.round(index * step)]!.observedAt)
+}
+
 function sampleSeries(values: readonly number[], limit: number): readonly number[] {
   if (values.length <= limit) return values
   const step = (values.length - 1) / (limit - 1)
@@ -346,6 +357,11 @@ export function cockpitRenderFromView(
     // y 轴口径与页面那张图**同一个规则**（分位定界、含 1.0、两端留白），所以参考线落在
     // 同一条 1.0/3.09/5.51 上，曲线也铺满绘图区；不再是写死的 1–5.6 把真实数据挤在底部。
     rightSeries: view.right.series ?? null,
+    // 走势图的横轴是**时间**（用户 2026-12-09：现在标的 49,000/49,500 是价位，跑错了）。
+    rightSeriesLabels: view.right.seriesAt === undefined || view.right.seriesAt.length < 2
+      ? null
+      : [0, Math.floor((view.right.seriesAt.length - 1) / 2), view.right.seriesAt.length - 1]
+          .map((index) => formatTime?.(view.right.seriesAt![index]!, 'minute') ?? ''),
     series: view.ratios.series === null || ratioAxis === null ? null : {
       topPositions: view.ratios.series.topPositions,
       topAccounts: view.ratios.series.topAccounts,

@@ -50,6 +50,8 @@ export type CockpitCardRender = Readonly<{
   /** 三条线的序列与值域：值域与网格来自原型（固定 v0/v1 + grid），不按数据自适应。 */
   /** 卡面曲线：持仓名义额序列（原值，美元）。 */
   rightSeries: readonly number[] | null
+  /** 走势图 x 轴的首/中/末三个时刻（已按读者时区格式化）。 */
+  rightSeriesLabels?: readonly string[] | null
   series: Readonly<{
     topPositions: readonly number[]
     topAccounts: readonly number[]
@@ -99,7 +101,7 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
   step('labels', () => writeLabels(root, render))
   step('needles', () => writeNeedles(root, render))
   // 卡面曲线＝**持仓名义额**（用户三次要求：不要多空比三条线；多空比只留那行三个数）。
-  step('oi-curve', () => drawOiCurve(root, render.rightSeries))
+  step('oi-curve', () => drawOiCurve(root, render.rightSeries, render.rightSeriesLabels))
   step('rail', () => drawRail(root, render.rail))
   return failed
 }
@@ -197,7 +199,7 @@ function setNeedle(root: HTMLElement, id: string, angle: number | null, pivotY: 
  * 卡面曲线：持仓名义额（青色线 + 渐隐面积），画在美术层原来那块图区里。
  * 缺序列就清空图区（不画空轴——空轴会被读成「持仓为零」）。
  */
-function drawOiCurve(root: HTMLElement, series: readonly number[] | null): void {
+function drawOiCurve(root: HTMLElement, series: readonly number[] | null, labels?: readonly string[] | null): void {
   const host = root.querySelector<SVGGElement>('#lsChart')
   if (host === null) return
   if (series === null || series.length < 2) { host.innerHTML = ''; return }
@@ -209,9 +211,18 @@ function drawOiCurve(root: HTMLElement, series: readonly number[] | null): void 
   const y = (value: number): number => y1 - ((value - low) / span) * (y1 - y0)
   const line = series.map((value, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(' ')
   const area = `${line} L${x(series.length - 1).toFixed(1)} ${y1} L${x(0).toFixed(1)} ${y1} Z`
+  // 横轴标**时间**（首/中/末三个），不是价位——价位刻度只属于下面的价位尺。
+  const timeMarks = labels === null || labels === undefined || labels.length !== 3
+    ? ''
+    : labels.map((label, index) => {
+        const anchor = index === 0 ? 'start' : index === 1 ? 'middle' : 'end'
+        const x = index === 0 ? x0 : index === 1 ? (x0 + x1) / 2 : x1
+        return `<text x="${x.toFixed(1)}" y="${(y1 + 7).toFixed(1)}" text-anchor="${anchor}" class="ck-oi-time" data-cockpit-oi-time="1">${label}</text>`
+      }).join('')
   host.innerHTML =
     `<path d="${area}" class="ck-oi-area" data-cockpit-oi-area="1" />`
     + `<path d="${line}" class="ck-oi-line" data-cockpit-oi-curve="1" fill="none" />`
+    + timeMarks
 }
 
 function drawRatios(root: HTMLElement, series: CockpitCardRender['series']): void {

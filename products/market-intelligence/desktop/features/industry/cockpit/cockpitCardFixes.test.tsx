@@ -303,6 +303,20 @@ describe('多空比图：y 轴与页面那张图同一个域（参考线落在�
    * 卡面曲线换成**持仓名义额**（用户 2026-12-09 三次要求：不要多空比三条线）。
    * 判据：绘图区有持仓曲线与面积、没有比值线；三个多空比数字仍在。
    */
+  /**
+   * 走势图的横轴必须是**时间**（用户 2026-12-09：图下标的是 49,000/49,500 那套价位，属价位尺）。
+   * 判据：时间刻度含冒号或日期分隔符，且不出现纯数字价位。
+   */
+  it('走势图 x 轴标的是时间，不是价位数字', async () => {
+    const host = await mount({ positioning })
+    const marks = [...host.querySelectorAll('[data-cockpit-oi-time]')].map((node) => node.textContent ?? '')
+    expect(marks.length).toBeGreaterThanOrEqual(2)
+    for (const mark of marks) {
+      expect(mark, `像价位不像时间：${mark}`).toMatch(/[:\-/]/)
+      expect(Number.isNaN(Number(mark.replace(/,/g, ''))), `纯数字价位出现在走势图 x 轴：${mark}`).toBe(true)
+    }
+  })
+
   it('卡面画的是持仓曲线，多空比只留三个数', async () => {
     const host = await mount({ positioning })
     expect(host.querySelector('[data-cockpit-oi-curve]'), '卡面没有持仓曲线').not.toBeNull()

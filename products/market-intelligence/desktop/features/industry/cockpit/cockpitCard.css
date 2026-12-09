@@ -337,3 +337,6 @@
 /* 卡面曲线＝持仓名义额：青色线 + 渐隐面积（用户 2026-12-09）。 */
 .mi-cockpit-card .ck-oi-line { stroke: #8BEDF1; stroke-width: 1.2; }
 .mi-cockpit-card .ck-oi-area { fill: #8BEDF1; opacity: .12; }
+
+/* 走势图横轴的时间刻度（首/中/末三点），字号与色调跟轴标签同档。 */
+.mi-cockpit-card .ck-oi-time { fill: #6d8d96; font-size: 7px; }
