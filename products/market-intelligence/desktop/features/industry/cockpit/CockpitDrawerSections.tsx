@@ -7,6 +7,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import { Switch } from 'antd'
+import { Info } from 'lucide-react'
+
+import { IconButton } from '@platform/ui/components/icon-button'
+import { Popover } from '@platform/ui/components/popover'
+import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
 import { CockpitDualAxisChart } from './CockpitDualAxisChart'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
@@ -189,7 +194,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow}>
         <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
       </Section>
-      <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow}>
+      <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info>
         <CockpitDualAxisChart
           {...(seriesLegs(props) ?? { oi: [], funding: [] })}
           window={props.window}
@@ -287,12 +292,39 @@ function footprintBands(props: CockpitDrawerSectionsProps): ReturnType<typeof li
 }
 
 /** 一段：小标题 + 「怎么看」 + 图体（第 4 阶段往里填）。 */
-function Section(props: Readonly<{ id: string; title: string; how: string; children?: React.ReactNode }>): React.JSX.Element {
+function Section(props: Readonly<{
+  id: string
+  title: string
+  how: string
+  /**
+   * 把「怎么看」收进标题右侧那颗 ⓘ（用户 2026-11-10 的界面通则：解释性文字进浮层，
+   * 触发器放在小标题之后）。正文只留标题与图——双轴图那段按这条处理（2026-12-09）。
+   */
+  info?: boolean
+  children?: React.ReactNode
+}>): React.JSX.Element {
+  const resolveText = useProductTextKey()
   return (
     <section id={`cockpit-${props.id}`} className="mi-cockpit-drawer__section" data-cockpit-section={props.id}>
       <header className="mi-cockpit-drawer__section-head">
         <h3>{props.title}</h3>
-        <p>{props.how}</p>
+        {props.info === true
+          ? (
+              <Popover
+                content={<span>{props.how}</span>}
+                trigger={(triggerProps) => (
+                  <IconButton
+                    {...triggerProps}
+                    ariaLabelKey="pages.intelligence.portal.dashboard.cockpitDrawer.sectionInfoAria"
+                    icon={Info}
+                    onSelect={() => undefined}
+                    resolveText={resolveText}
+                    size="sm"
+                    variant="plain" />
+                )} />
+            )
+          : null}
+        {props.info === true ? null : <p>{props.how}</p>}
       </header>
       <div className="mi-cockpit-drawer__slot" data-cockpit-slot={props.id}>
         {props.children}

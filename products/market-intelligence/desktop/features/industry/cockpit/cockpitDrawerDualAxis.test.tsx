@@ -6,7 +6,13 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+
 import { CockpitDualAxisChart, DUAL_AXIS_FALLBACK_WIDTH } from './CockpitDualAxisChart'
+import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { productText } from '../../../shared/i18n/productText'
+
+const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
 
 /**
  * 双轴图的宽度跟着容器走（界面设计 2026-12-09 拒签第 4 条）。
@@ -152,6 +158,27 @@ describe('双轴图按容器实测宽度画', () => {
     expect(svg.querySelectorAll('[data-axis-tick="funding"]').length).toBe(3)
     expect(svg.querySelector('[data-axis-tick="oi"]')?.textContent).toMatch(/^\$/)
     expect(svg.querySelector('[data-axis-tick="funding"]')?.textContent).toMatch(/%$/)
+  })
+
+  /**
+   * 解释句不进正文（用户 2026-11-10 的界面通则）：正文只留小标题与图，
+   * 「橙线是持仓名义额、紫线是费率……」这句收进标题右侧那颗 ⓘ。
+   */
+  it('段头的「怎么看」收进 ⓘ：正文里没有那句，按钮有可访问名', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    roots.push(root)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined
+      }) }))
+    })
+    const section = host.querySelector('[data-cockpit-section="series"]')!
+    expect(section.textContent, '解释句还在正文里').not.toContain(DRAWER.sectionSeriesHow)
+    const button = section.querySelector('button[aria-label]')
+    expect(button, '那颗 ⓘ 不见了').not.toBeNull()
+    expect(button!.getAttribute('aria-label')).toBe(DRAWER.sectionInfoAria)
   })
 
   it('量不到时退回兜底宽度，仍然画得出来（静态渲染/首帧）', async () => {
