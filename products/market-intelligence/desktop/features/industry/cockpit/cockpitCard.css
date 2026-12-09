@@ -9,7 +9,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 16px;
+  /* 上距 0（用户 2026-12-09 真机指着 DevTools 要求去掉）：卡面上一行自己已经带了下距，
+     这里再加 16 就是两段空白叠在一起。 */
+  margin-top: 0;
   /* 左右一律 0：卡面与同页其它卡落在同一条左右边线上（2026-12-09）。 */
   margin-left: 0;
   margin-right: 0;
