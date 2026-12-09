@@ -30,10 +30,9 @@
   flex-direction: column;
   gap: 8px;
   /*
-   * 卡片自己的底与边界（用户 2026-12-09：上一张卡的内容从这张卡顶部透出来了）。
-   * 卡体从容器顶边开始，外部内容一律裁掉。
+   * 不给自己加底色：与兄弟卡一样透明，底色由页面统一给（用户 2026-12-09：「谁让你还加背景色了」）。
+   * 裁切只负责本卡自己的取景，不用来遮别的卡的溢出。
    */
-  background: var(--mi-dashboard-surface);
   overflow: hidden;
   /*
    * 外框只由平台卡片提供（2026-12-09：SVG 自带那圈描边与平台卡片叠成两层框）。
@@ -271,8 +270,7 @@
 }
 
 /* 美术层里那两颗药丸也藏掉（现在由 DOM 渲染，出现在卡头右槽里）。 */
-.mi-cockpit-card__artwork [id='tabB'],
-.mi-cockpit-card__artwork [id='tabE'] {
+.mi-cockpit-card__artwork [id='tabG'] {
   display: none;
 }
 
