@@ -33,7 +33,7 @@ export type CellSlot<T> =
   /** 重要期权到期：一行纯名字（`期权到期` / `季度大到期`），也不带状态点与国别。 */
   | Readonly<{ kind: 'expiry'; name: string }>
 
-export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
+export function cellCountParts<T extends Readonly<{ metricKey: string; sessionOnly?: boolean }>>(
   items: readonly T[],
   maximumVisible: number,
   structureNameAllowed: boolean,
@@ -46,8 +46,14 @@ export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
   const maximum = Math.max(0, maximumVisible)
   const structure = byPriority(items.filter((item) => marketStructureEventKeys.includes(item.metricKey)))
   const expiryItems = items.filter((item) => item.metricKey === optionsExpiryEventKey)
+  /**
+   * **会期行不占名字位**（用户 2026-12-09）：日期型的央行活动（`US.FOMC.<日期>`）只有会期日、
+   * 没有公布时刻，摆在名字位会和同一天有时刻的政策声明并排，读成「利率时间差一天」。
+   * 它仍**计入数字**（这一格确实有这件事），只是不出名字。
+   */
+  const session = items.filter((item) => item.sessionOnly === true)
   const countable = items.filter((item) => !marketStructureEventKeys.includes(item.metricKey)
-    && item.metricKey !== optionsExpiryEventKey)
+    && item.metricKey !== optionsExpiryEventKey && item.sessionOnly !== true)
   const tierOne = countable.filter((item) => tierOfMetricKey(item.metricKey) === 1 || isDecisionEventMetricKey(item.metricKey))
   const tierTwo = countable.filter((item) => tierOfMetricKey(item.metricKey) === 2)
 
@@ -95,7 +101,8 @@ export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
      * - 到期：名字出来了就不再算它（同一个东西不许又出名字又算数），没出名字时照旧算；
      * - 三级与未分级的行永远不露名，但它们仍是「当天有几条」的组成，所以数的是 `countable`。
      */
-    hidden: countable.length - shown.length + (expiryShown ? Math.max(0, expiryItems.length - 1) : expiryItems.length)
+    hidden: countable.length - shown.length + session.length
+      + (expiryShown ? Math.max(0, expiryItems.length - 1) : expiryItems.length)
   }
 }
 

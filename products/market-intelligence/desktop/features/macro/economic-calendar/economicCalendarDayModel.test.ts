@@ -64,6 +64,18 @@ it('带指标码的日子按分级收窄：只露两条名字，其余进数字�
   expect(result.hiddenUntiered).toBe(1)                        // 无码行
   expect(result.visible.length + result.hiddenTotal).toBe(5)   // 恒等式
 })
+/**
+ * **决议那条仍按真实时刻落在读者时区**（用户 2026-12-09）：19:00Z 在北京是次日 03:00。
+ * 与「会期行按自己的日期、不换算」是一条规则的两半：日期型不换算，有时刻的照常换算。
+ */
+it('决议按真实时刻换算到读者时区；会期行按自己的日期不换算', async () => {
+  const { marketEventCalendarDay } = await import('./economicCalendarDayModel')
+  expect(marketEventCalendarDay({ scheduledAt: '2026-12-09T19:00:00.000Z', timePrecision: 'minute' }, 'Asia/Shanghai'))
+    .toBe('2026-12-10')
+  expect(marketEventCalendarDay({ scheduledAt: '2026-12-09T00:00:00.000Z', timePrecision: 'date' }, 'Asia/Shanghai'))
+    .toBe('2026-12-09')
+})
+
 it('决议类事件按显式清单露名字，讲话与库存这类事件只进数字', async () => {
   const { unifiedCalendarDay } = await model()
   const result = unifiedCalendarDay('2026-09-10', [], [
