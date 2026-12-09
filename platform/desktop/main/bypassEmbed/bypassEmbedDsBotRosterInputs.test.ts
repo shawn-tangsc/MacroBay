@@ -42,3 +42,29 @@ describe('祖师爷：手机渠道的安全边界', () => {
     expect(instructions).toContain('不要因此不回复')
   })
 })
+
+describe('署名规则：本职自己发 / 其它交回（2026-12-09）', () => {
+  it('祖师爷：按「已发/未发」标记判断，不许猜、不许重复；服务性答复由它统一回', () => {
+    expect(instructions).toContain('已发/未发')
+    expect(instructions).toContain('不许靠猜')
+    expect(instructions).toContain('不要重复发')
+    expect(instructions).toContain('服务性答复')
+  })
+
+  it('仍是四段（分工与派活都并进定位段）', () => {
+    expect(instructions.split('\n\n')).toHaveLength(4)
+  })
+
+  it('分工从角色表派生：换掉角色输入，名字跟着变（不许手抄第二份名单）', async () => {
+    const { buildChannelBotInstructions: build } = await import('./bypassEmbedDsBotRosterInputs')
+    const text = build({
+      sharedWriting: '共用写法',
+      roles: [
+        { id: 'zodiac-snake', name: '巳蛇 · 审稿发帖', description: '审稿发帖', skillDir: 'post-review' },
+        { id: 'zodiac-monkey', name: '申猴 · 重点舆情', description: '重点舆情', skillDir: 'sentiment' }
+      ]
+    })
+    expect(text).toContain('巳蛇 · 审稿发帖')
+    expect(text).toContain('申猴 · 重点舆情')
+  })
+})

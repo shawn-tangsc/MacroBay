@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  roleDivisionRule,
   ENABLED_ROSTER_IDS,
   LEGACY_AGENT_PRESET,
   buildChiefInstructions,
@@ -839,5 +840,30 @@ describe('内置角色只隐藏不删除（2026-12-07）', () => {
     expect(events.some((entry) => JSON.stringify(entry.fields).includes('bot-missing'))).toBe(true)
     // 只断言「隐藏这一步没把缺 bot 记成失败」——建角色那几步本来就会有自己的 partialFailure。
     expect(outcome.partialFailures?.some((entry) => entry.id === 'daily-brief-editor')).toBeFalsy()
+  })
+})
+
+describe('每个生肖的 instructions：本职自己发、其它交回祖师爷（2026-12-09）', () => {
+  it('逐角色都有这两层意思（不比对字面）', () => {
+    const plans = buildRosterPlans({ sharedWriting: '共用写法' })
+    expect(plans.length).toBeGreaterThan(0)
+    for (const plan of plans) {
+      expect(plan.instructions, plan.id).toContain('由你自己直接发回读者')
+      expect(plan.instructions, plan.id).toContain('交回祖师爷')
+      expect(plan.instructions, plan.id).toContain('不要谎称已发')
+    }
+  })
+
+  it('本职描述来自角色表：改 description，文本跟着变', () => {
+    // 直接用派生函数验「描述进文本」，不依赖某一条具体角色的字面。
+    expect(roleDivisionRule({ description: '审稿发帖' })).toContain('审稿发帖')
+    const snake = buildRosterPlans({ sharedWriting: 'x' }).find((plan) => plan.id === 'zodiac-snake')
+    expect(snake).toBeDefined()
+    expect(snake?.instructions).toContain('审稿发帖')
+  })
+
+  it('角色 instructions 仍是三段（护栏 + 定位/署名 + 共用写法）', () => {
+    const plan = buildRosterPlans({ sharedWriting: '共用写法' })[0]!
+    expect(plan.instructions.split('\n\n')).toHaveLength(3)
   })
 })

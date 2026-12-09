@@ -117,10 +117,25 @@ export type DsBotRosterPlan = {
  * 取数**——不把这条说清楚，模型会对着工具也会答「拿不到」（真机就是这么答的）。
  * 工具清单来自产品 12 行表的 `toolIds`，MCP 那一侧只映射 `readOnly === true`，写工具根本不会出现。
  */
+/**
+ * 每个角色的「署名规则」（用户 2026-12-09 定，写进文本、不靠模型临场发挥）：
+ * **本职产出由产出者自己直接发回读者；其它问题（进度、查数、跨角色汇总）交回祖师爷统一回。**
+ *
+ * 本职描述从角色表派生（`description` 就是它在表里的定位），不在这里手抄第二份名单。
+ * 最后一句是诚实兜底：发回通道还没上线时，不许谎称已发。
+ */
+export function roleDivisionRule(input: { description: string }): string {
+  return `你的本职是「${input.description}」这类产出：这类成果写完由你自己直接发回读者；`
+    + '其它问题——问进度、查某个数字、要跨角色汇总——一律交回祖师爷，由它统一回复。'
+    + '若你此刻没有发回读者的通道，就交回祖师爷，**不要谎称已发**。'
+}
+
 export function buildRosterInstructions(input: {
   persona: string
   sharedWriting: string
   tools?: readonly string[]
+  /** 署名规则：并进 persona 段，不新开段。 */
+  division?: string
 }): string {
   const tools = input.tools ?? []
   // 名字要写成模型**真能点到的那个**：MCP 客户端把工具挂在 `mcp__<server>__<tool>` 下，
@@ -133,7 +148,7 @@ export function buildRosterInstructions(input: {
       '护栏那句话限制的是「界面上显示的数值」；**你自己用工具读到的读数就是这次的事实**，引用时带时点。',
       '工具报错或某一项读不到，就写「拿不到」并说清是哪一项、换哪个工具也不行；不许编，也不许拿旧值顶。'
     ].join('\n')
-  return [BYPASS_DATA_GUARD, input.persona, toolParagraph, input.sharedWriting]
+  return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, toolParagraph, input.sharedWriting]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .join('\n\n')
@@ -160,6 +175,7 @@ export function buildRosterPlans(input: {
       instructions: buildRosterInstructions({
         persona: preset.personaPrefix,
         sharedWriting: input.sharedWriting,
+        division: roleDivisionRule({ description: preset.description }),
         ...(preset.tools === undefined ? {} : { tools: preset.tools })
       })
     })
