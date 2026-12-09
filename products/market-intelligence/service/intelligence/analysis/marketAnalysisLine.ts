@@ -32,7 +32,7 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     const trigger = context.trigger === undefined
       ? undefined
       : { ...context.trigger, ...(context.newsAnchor === undefined ? {} : { newsAnchor: context.newsAnchor }) }
-    return validateAnalysisModelOutput(raw, evidence, focus, trigger)
+    return validateAnalysisModelOutput(raw, evidence, focus, trigger, { settleContent: context.settleContent === true })
   },
 
   repairableRejections: repairableRejection,

@@ -24,9 +24,11 @@ import { missingTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
 import { marketStateTriggerLegVerdict } from './marketStateTriggerLeg'
 import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
 import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
+import type { AnalysisContentNote } from './analysisContentNotes'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
-import { readerVisibleTextDefect } from './analysisReaderVisibleText'
+import { readerVisibleTextRuleOf } from './analysisReaderVisibleText'
+import { collectContentProblems } from './analysisContentChecks'
 import { marketAnalysisConclusionFields, marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import {
   hasExactKeys, isBoundedCollection, isBoundedText, isBoundedTextCollection, isEvidenceClaims,
@@ -117,10 +119,13 @@ import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisVa
 export type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
 
 export type AnalysisOutputValidationResult =
-  | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[] }>
+  | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[]
+    /** 内容对不上、问过之后照发：读者要能看到的那一句来自这里（见 `analysisContentNotes`）。 */
+    contentNotes?: readonly AnalysisContentNote[] }>
   | Readonly<{ ok: false; errorCode: typeof MARKET_ANALYSIS_ERROR_CODES.invalidJson | typeof MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema | typeof MARKET_ANALYSIS_ERROR_CODES.missingEvidence | typeof MARKET_ANALYSIS_ERROR_CODES.unsafeOutput; rule?: AnalysisValidationRule | AnalysisShapeDefect; detail?: AnalysisProbabilityDefect | string
     /** 给修复环的**具体**提示：哪一条、应引什么、实引什么（只有能点名时才给）。 */
-    repairHint?: string }>
+    repairHint?: string
+    }>
 
 function missingEvidence(rule: AnalysisValidationRule, detail?: AnalysisProbabilityDefect | string, repairHint?: string): AnalysisOutputValidationResult {
   return { ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence, rule, ...(detail ? { detail } : {}), ...(repairHint === undefined ? {} : { repairHint }) }
@@ -241,7 +246,29 @@ function topLevelShapeDefect(value: unknown): AnalysisShapeDefect | undefined {
  * （默认值，保持既有调用方行为）。`missingTriggerFocus` 不在此列：它是「回答了 change 吗」，
  * 市场线仍然要过。
  */
-export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnalysisEvidence, focus?: TriggerFocus, trigger?: AnalysisValidationTrigger): AnalysisOutputValidationResult {
+export function validateAnalysisModelOutput(
+  input: string,
+  snapshot: FrozenAnalysisEvidence,
+  focus?: TriggerFocus,
+  trigger?: AnalysisValidationTrigger,
+  /**
+   * `settleContent`：这一次是**问过之后的重跑**——内容类判据不再拒绝，改为记注记并放行。
+   * 缺省 false，于是同一个判据第一次仍然只产出「问题」，供编排器去问模型。
+   */
+  options?: Readonly<{ settleContent?: boolean }>
+): AnalysisOutputValidationResult {
+  const contentNotes: AnalysisContentNote[] = []
+  /**
+   * 内容类判据的收集口（用户 2026-12-09 原则）：**这里从不判失败**。
+   *
+   * 第一次跑 → 记成「要问的那一问」（函数末尾按代码顺序取第一条返回给编排器去问）；
+   * 问过之后 `settleContent` → 记成注记，照发。正文一个字不动、段一个不丢。
+   */
+  const contentProblems: { rule: AnalysisValidationRule; detail?: string; repairHint?: string }[] = []
+  const contentProblem = (rule: AnalysisValidationRule, detail?: string, repairHint?: string): void => {
+    if (options?.settleContent === true) contentNotes.push({ rule, ...(detail === undefined ? {} : { detail }) })
+    else contentProblems.push({ rule, ...(detail === undefined ? {} : { detail }), ...(repairHint === undefined ? {} : { repairHint }) })
+  }
   if (utf8Length(input) > marketAnalysisValidationPolicy.maximumOutputBytes) return invalidSchema('shape:too-large')
 
   let value: unknown
@@ -278,17 +305,9 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   // rejection is diagnosable.
   // 读者可见正文里的三类机器写法（HTML 标签 / 原始时刻 / 内部原因码）：它们不是「写得不好」，
   // 而是模型在替界面排版、替读者翻译。判据只看形状，见 `analysisReaderVisibleText`。
-  const visibleDefect = readerVisibleTextDefect(output)
-  if (visibleDefect !== undefined) {
-    const rule = visibleDefect.kind === 'markup'
-      ? analysisValidationRules.markupInBody
-      : visibleDefect.kind === 'raw-instant'
-        ? analysisValidationRules.rawInstantInBody
-        : analysisValidationRules.internalCodeInBody
-    // `failure_detail_code` 是读者要看的那一句的来源，**不许写裸值**（2026-12-06：一个 ISO 时刻
-    // 被当成失败原因显示在界面上）。规则码本身就有句子，落它。
-    return missingEvidence(rule)
-  }
+  // 命中哪一类、对应哪个规则码，与判据同住 `analysisReaderVisibleText`：这里只问一次。
+  const visibleRule = readerVisibleTextRuleOf(output)
+  if (visibleRule !== undefined) contentProblem(visibleRule)
   if (!hasCompleteDirectionHorizons(output.directions)) return invalidSchema(analysisValidationRules.directionHorizonsIncomplete)
   // 操作方向必须是可执行的三档：给了「暂不判断」等于没给方向。
   if (!output.directions.every(entry => (marketAnalysisValidationPolicy.directionAdviceKeys as readonly string[]).includes(entry.direction))) {
@@ -298,13 +317,13 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   // snapshot does not hold" is a different defect from "some claim cites an unknown reference", and
   // the shared code alone could not tell them apart.
   if (!output.directions.flatMap(entry => entry.evidenceRefIds).every(reference => evidenceRefIds.has(reference))) {
-    return missingEvidence(analysisValidationRules.directionEvidenceMismatch)
+    {
+      contentProblem(analysisValidationRules.directionEvidenceMismatch)
+    }
   }
-  if (!hasKnownReferences(output, factIds, evidenceRefIds)) return missingEvidence(analysisValidationRules.unknownReference)
+  if (!hasKnownReferences(output, factIds, evidenceRefIds)) contentProblem(analysisValidationRules.unknownReference)
   // 催化剂说它指向日历上的哪一场：写了键就必须是快照里真的那一场，否则这句不发布。
-  if (!catalystsReferToKnownCalendarEvents(output.nextCatalysts, snapshot.facts)) {
-    return missingEvidence(analysisValidationRules.calendarEventKey)
-  }
+  if (!catalystsReferToKnownCalendarEvents(output.nextCatalysts, snapshot.facts)) contentProblem(analysisValidationRules.calendarEventKey)
   const evidenceByFact = new Map(snapshot.facts.map(fact => [fact.factId, fact.evidenceRefId]))
   const matchesFacts = (ids: readonly string[], refs: readonly string[]): boolean => {
     const expected = ids.map(id => evidenceByFact.get(id))
@@ -312,65 +331,30 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   }
   if (!output.knownFacts.every(claim => matchesFacts([claim.factId], claim.evidenceRefIds)) ||
     !output.marketReaction.every(claim => matchesFacts(claim.factIds, claim.evidenceRefIds))) {
-    return missingEvidence(analysisValidationRules.factEvidenceMismatch, undefined,
+    contentProblem(analysisValidationRules.factEvidenceMismatch, undefined,
       factEvidenceMismatchHint(output, snapshot, { fact: referenceMap.factHandleById, evidence: referenceMap.evidenceHandleById }))
   }
   const reactionFactIds = new Set(snapshot.facts.filter(isMarketReactionFact).map(fact => fact.factId))
-  if (!output.marketReaction.every(claim => claim.factIds.every(id => reactionFactIds.has(id)))) return missingEvidence(analysisValidationRules.ineligibleMarketReaction)
-  // 重点舆情是本次分析必须权衡的输入：至少一条实质性论证要引用它，否则「带上了」只是 prompt 里的
-  // 一句话。只认论证区（事实、支撑/反向证据、方向、催化剂、传导假设），不认顶层 evidenceRefs 清单。
-  const sentimentRefs = new Set(snapshot.facts.filter(fact => fact.metric === 'news-sentiment' && fact.evidenceRefId).map(fact => fact.evidenceRefId!))
-  // 论证区引用（事实、传导、支撑/反向、方向、催化剂）：不是顶层 evidenceRefs 清单——那份是登记。
-  const citedEvidence = new Set([
-    ...output.knownFacts.flatMap(claim => claim.evidenceRefIds),
-    ...output.transmissionHypotheses.flatMap(claim => claim.evidenceRefIds),
-    ...output.supportingEvidence.map(claim => claim.evidenceRefId),
-    ...output.counterEvidence.map(claim => claim.evidenceRefId),
-    ...output.directions.flatMap(entry => entry.evidenceRefIds),
-    ...output.nextCatalysts.flatMap(claim => claim.evidenceRefIds)
-  ])
-  if (sentimentRefs.size > 0 && ![...sentimentRefs].some(ref => citedEvidence.has(ref))) {
-    return missingEvidence(analysisValidationRules.sentimentNotWeighed)
-  }
-  // 背离立场（`02` 系统设计 §背离一致性）：只判**说出来的**那些对——不写就是没意见。
-  // 与证据相反即拒；pairId 认不出来是引用缺陷（不许就地编一对）。
-  const divergenceDefect = divergenceDefectOf(output.divergences, snapshot.facts)
-  if (divergenceDefect === 'unknown-pair') return missingEvidence(analysisValidationRules.unknownReference)
-  if (divergenceDefect === 'contradiction') return missingEvidence(analysisValidationRules.divergenceContradiction)
-  const probabilityDefect = policyProbabilityDefect(output.conclusion, snapshot)
-  if (probabilityDefect) return missingEvidence(analysisValidationRules.policyProbabilityCitation, probabilityDefect)
-  // 同一条判据扩到**所有会印数字的段落**：只验 conclusion 时，情景与方向理由里的编造数没人管。
-  const proseNumberDefect = untracedProsePercentageDefect(output, snapshot)
-  if (proseNumberDefect) return missingEvidence(analysisValidationRules.proseNumberCitation, proseNumberDefect)
-  // 失效条件只许引用快照里真的有的东西：一条事实 id，或事实/快照上的一个时刻。
-  if (!scenarioInvalidationsReferToSnapshot(output.scenarios, snapshot)) {
-    return missingEvidence(analysisValidationRules.invalidationReference)
-  }
-  // 宏观发布档：语义（引用那场发布）+ 覆盖（三条读数进输出），同一个码（R44）。
-  const macroVerdict = macroReleaseTriggerFactsVerdict(output, snapshot.facts, trigger)
-  if (macroVerdict.kind === 'missing') {
-    return missingEvidence(analysisValidationRules.macroReleaseMissingField, macroVerdict.detail)
-  }
-  // 舆情档：输出必须引用触发那条新闻的事实（R44）。锚点由编排器从账本取出，判据只读引用。
-  const newsVerdict = newsSentimentTriggerFactVerdict(output, snapshot.facts, trigger)
-  if (newsVerdict.kind === 'missing') {
-    return missingEvidence(analysisValidationRules.newsSentimentTriggerFact, `news-item:${newsVerdict.itemId}`)
-  }
-  // 市场状态档：输出必须引用触发那条腿的读数（R44）。腿从运行行的规则名取，判据只读引用。
-  const legVerdict = marketStateTriggerLegVerdict(output, snapshot.facts, trigger)
-  if (legVerdict.kind === 'missing') {
-    return missingEvidence(analysisValidationRules.marketStateWithoutTriggerLeg, `trigger-leg:${legVerdict.leg}`)
-  }
-  const notApplicable = [
-    ...(macroVerdict.kind === 'not-applicable' ? [macroVerdict.note] : []),
-    ...(newsVerdict.kind === 'not-applicable' ? [newsVerdict.note] : []),
-    ...(legVerdict.kind === 'not-applicable' ? [legVerdict.note] : [])
-  ]
-  // Only when the caller could resolve a trigger source; a snapshot with no change record never
-  // ran this rule and must not be judged by it.
-  if (focus && missingTriggerFocus(output, focus)) return missingEvidence(analysisValidationRules.triggerFocus)
+  if (!output.marketReaction.every(claim => claim.factIds.every(id => reactionFactIds.has(id)))) contentProblem(analysisValidationRules.ineligibleMarketReaction)
+  // 内容类判据整块在 `analysisContentChecks`（舆情权衡 / 背离 / 数字出处 / 失效引用 / 三档锚点 /
+  // 触发焦点）：它们只产出「问题」与「注记」，永不在这里判失败。判定顺序就是那里的书写顺序。
+  const { notApplicable: contentNotApplicable } = collectContentProblems({
+    output, snapshot, focus,
+    ...(trigger === undefined ? {} : { trigger }),
+    report: contentProblem
+  })
 
-  return { ok: true, value: output, redactions, ...(notApplicable.length === 0 ? {} : { notApplicable }) }
+  // 内容对不上：第一次到这里仍按原样把**第一条**交回去（编排器据此去问模型一次）。
+  // 问过之后到这里时 `contentProblems` 一定是空的（那些都记成注记了）。
+  const firstProblem = contentProblems[0]
+  if (firstProblem !== undefined) {
+    return missingEvidence(firstProblem.rule, firstProblem.detail, firstProblem.repairHint)
+  }
+  return {
+    ok: true, value: output, redactions,
+    ...(contentNotApplicable.length === 0 ? {} : { notApplicable: contentNotApplicable }),
+    ...(contentNotes.length === 0 ? {} : { contentNotes })
+  }
 }
 
 export function formatMarketAnalysisAcceptanceMarker(details: Readonly<{
@@ -419,23 +403,6 @@ function isInvalidation(value: unknown): value is AnalysisInvalidation {
     return hasExactKeys(record, ['kind', 'at', 'statement']) && isCanonicalInstant(record.at) && isBoundedText(record.statement)
   }
   return false
-}
-
-/**
- * 失效条件只能引用**快照里真的有**的东西：一条事实 id，或事实/快照上的一个时刻。
- * 只比数据，不读句子。
- */
-function scenarioInvalidationsReferToSnapshot(scenarios: readonly Scenario[], snapshot: FrozenAnalysisEvidence): boolean {
-  const factIds = new Set(snapshot.facts.map(fact => fact.factId))
-  const instants = new Set<string>()
-  for (const fact of snapshot.facts) {
-    if (typeof fact.observedAt === 'string') instants.add(fact.observedAt)
-  }
-  return scenarios.every(scenario => {
-    const invalidation = scenario.invalidation
-    if (typeof invalidation === 'string') return false
-    return invalidation.kind === 'fact' ? factIds.has(invalidation.factId) : instants.has(invalidation.at)
-  })
 }
 
 /** 严格 ISO 时刻（UTC、毫秒）：与快照里存的形状一致，写错一位就是没出处。 */

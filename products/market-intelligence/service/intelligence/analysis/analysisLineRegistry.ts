@@ -9,6 +9,7 @@ import type {
 } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
+import type { AnalysisContentNote } from './analysisContentNotes'
 import type { TriggerFocus } from './analysisTriggerFocus'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from './analysisConclusionNotifier'
@@ -100,6 +101,11 @@ export type AnalysisLinePersistDeps = Readonly<{
 export type AnalysisLineContext = Readonly<{
   timeZone: string
   /**
+   * 这一次是**问过之后的重跑**：内容类判据不再产出问题，改为记注记并放行（用户 2026-12-09）。
+   * 由编排器在第二次校验时置 true；缺省 false，于是第一次仍会产出「要问的那一问」。
+   */
+  settleContent?: boolean
+  /**
    * 新闻身份行（编排器按完整快照算好，一次）。
    *
    * 校验与发布都读这一份；线内不再从 facts 推——冻结证据是窄切片，推不出来。
@@ -142,8 +148,13 @@ export type AnalysisLineValidationResult =
     identityLine?: string
     redactions: readonly AnalysisOutputRedaction[]
     notApplicable?: readonly AnalysisRuleNotApplicable[]
+    /** 内容对不上、问过之后照发：读者可见的那一句由这里来（见 `analysisContentNotes`）。 */
+    contentNotes?: readonly AnalysisContentNote[]
   }>
-  | Readonly<{ ok: false; errorCode: string; rule?: string; detail?: string; redactions?: readonly AnalysisOutputRedaction[] }>
+  | Readonly<{
+    ok: false; errorCode: string; rule?: string; detail?: string
+    redactions?: readonly AnalysisOutputRedaction[]
+  }>
 
 export type AnalysisLine = Readonly<{
   analysisKind: AnalysisKind

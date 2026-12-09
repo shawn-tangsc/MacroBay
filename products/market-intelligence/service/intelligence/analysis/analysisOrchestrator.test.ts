@@ -585,19 +585,24 @@ describe('analysisOrchestrator', () => {
     output.supportingEvidence = [{ statement: '官方发布可核验。', evidenceRefId: 'evidence-1' }]
     output.directions = output.directions.map(entry => ({ ...entry, evidenceRefIds: ['evidence-1'] }))
     output.nextCatalysts = []
+    const commit = vi.fn()
+    const invoke = vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
     const orchestrator = createAnalysisOrchestrator({
-      repository: createRepository({ updateRunStatus, getRun: () => run, getSnapshot: () => snapshot }),
-      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+      repository: createRepository({ updateRunStatus, getRun: () => run, getSnapshot: () => snapshot, commitSuccessfulAnalysis: commit }),
+      structuredModelInvocation: { invoke } as never,
       now: () => asOf, timeZone: () => 'UTC',
       idFactory: idFactory()
     })
 
     const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
 
-    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
-    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
-      failureCode: 'analysis-missing-evidence', failureDetailCode: 'trigger-leg:btc'
-    }))
+    // 2026-12-09：内容对不上不许判失败——问一次，仍不合就照发，读者在缺口里看到一句事实。
+    expect(result).toMatchObject({ status: 'succeeded' })
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
+    // 问过一次（两次调用），正文一个字不改，只在数据缺口里加一行。
+    expect(invoke.mock.calls.length).toBe(2)
+    const published = commit.mock.calls[0]?.[0] as { summary?: { conclusion?: { dataGaps?: readonly string[] } } } | undefined
+    expect(published?.summary?.conclusion?.dataGaps ?? []).toContain('上面有一处数字或引用没有核对到本次的读数，已按原文发布。')
   })
 
   it('writes a marker for a rule it cannot judge, instead of passing silently', async () => {
@@ -621,8 +626,9 @@ describe('analysisOrchestrator', () => {
     }
   })
 
-  it('records which evidence rule rejected the output, not only the shared code', async () => {
+  it('asks once when an evidence rule disagrees, then publishes with a note', async () => {
     const updateRunStatus = vi.fn()
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const repository = createRepository({
       getSnapshot: () => ({ snapshotHash: 'snapshot-hash', facts: [{ factId: 'mi-fact-1', evidenceRefId: 'mi-ev-1', metric: 'price-return', comparability: 'comparable', freshness: 'fresh' }], evidenceRefs: [{ evidenceRefId: 'mi-ev-1' }] }),
       updateRunStatus
@@ -650,22 +656,29 @@ describe('analysisOrchestrator', () => {
       ],
       nextCatalysts: [], dataCaveats: [], evidenceRefs: ['mi-ev-unknown']
     }
+    const invoke = vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
     const orchestrator = createAnalysisOrchestrator({
       repository,
-      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+      structuredModelInvocation: { invoke } as never,
       now: () => asOf, timeZone: () => 'UTC',
       idFactory: idFactory()
     })
 
     const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
 
-    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
-    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
-      id: 'mi-ar-1', status: 'invalid-output', failureCode: 'analysis-missing-evidence', failureDetailCode: 'unknown-reference'
-    }))
+    // 2026-12-09：引用对不上是**内容**问题——问一次，仍不合就照发并标注，不判失败。
+    expect(result).toMatchObject({ status: 'succeeded' })
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'invalid-output' }))
+    expect(invoke.mock.calls.length).toBe(2)
+    const marker = spy.mock.calls.map(([line]) => String(line)).find((line) => line.includes('MI_ANALYSIS_CONTENT_NOTE'))
+    expect(marker).toBeDefined()
+    // 同一次输出可能同时踩到两条内容判据（引用不存在 + 事实借了别人的证据）：都记下来，都照发。
+    expect(JSON.parse(marker!).marker).toBe('MI_ANALYSIS_CONTENT_NOTE')
+    expect(JSON.parse(marker!).rules).toEqual(expect.arrayContaining(['unknown-reference']))
+    spy.mockRestore()
   })
 
-  it('fails the run with the rule and a marker when the retry still contradicts the evidence', async () => {
+  it('publishes with a note when the retry still contradicts the evidence', async () => {
     // 判据 A 的收尾：拒 → 重写一次 → 仍相反 → 整条 run 失败（`fail`），并留 `MI_ANALYSIS_OUTPUT_REJECTED`
     // 与 rule 名；**不许**降级成"把句子删掉照常发布"。
     const updateRunStatus = vi.fn()
@@ -704,16 +717,14 @@ describe('analysisOrchestrator', () => {
 
     const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
 
-    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
-    // 拒收后走重写，次数受 `maximumCallsPerRun` 上限：至少重写一次，绝不无限重试。
-    expect(invoke.mock.calls.length).toBeGreaterThanOrEqual(2)
-    expect(invoke.mock.calls.length).toBeLessThanOrEqual(analysisUpstreamRetryPolicy.maximumCallsPerRun)
-    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
-      id: 'mi-ar-1', status: 'invalid-output', failureCode: 'analysis-missing-evidence', failureDetailCode: 'divergence-contradiction'
-    }))
-    const printed = marker.mock.calls.map(([line]) => String(line)).find((line) => line.includes('MI_ANALYSIS_OUTPUT_REJECTED'))
+    // 2026-12-09：问一次 → 仍相反 → **照发并标注**。不判失败、不删段、不换兜底句。
+    expect(result).toMatchObject({ status: 'succeeded' })
+    expect(invoke.mock.calls.length).toBe(2)
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'invalid-output' }))
+    const printed = marker.mock.calls.map(([line]) => String(line)).find((line) => line.includes('MI_ANALYSIS_CONTENT_NOTE'))
     expect(printed).toBeDefined()
-    expect(JSON.parse(printed!)).toMatchObject({ marker: 'MI_ANALYSIS_OUTPUT_REJECTED', analysisRunId: 'mi-ar-1', rule: 'divergence-contradiction' })
+    expect(JSON.parse(printed!)).toMatchObject({ marker: 'MI_ANALYSIS_CONTENT_NOTE', analysisRunId: 'mi-ar-1' })
+    expect(JSON.parse(printed!).rules).toEqual(expect.arrayContaining(['divergence-contradiction']))
     marker.mockRestore()
   })
 
@@ -1389,9 +1400,11 @@ describe('analysisOrchestrator', () => {
       }
     })
 
-    it('never pushes a failed or rejected run — those already have their own events', async () => {
+    it('never pushes a run that failed on shape — those already have their own events', async () => {
+      /* 2026-12-09 之后，**内容**对不上不再判失败（照发 + 标注，所以要推）；能不能推这条用例改用
+         「形状错」来钉：空答案/缺段那种才是「没有可发布的内容」，那种不推。 */
       const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
-      const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), knownFacts: [{ factId: 'fact-1', statement: '事实。', evidenceRefIds: ['evidence-unknown'] }] }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+      const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), directions: [] }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       const orchestrator = createAnalysisOrchestrator({
         repository: createRepository({ getRun: () => runFixture('signal.open-interest.oi-liquidation-proxy') }),
         structuredModelInvocation: { invoke } as never,
@@ -1707,16 +1720,92 @@ describe('macro release trigger facts (R44)', () => {
     expect(await orchestratorFor(vi.fn(), coveredOutput()).run({ analysisRunId: 'mi-ar-1' })).toMatchObject({ status: 'succeeded' })
   })
 
+  /* ── 用户 2026-12-09「不许用规则卡 AI 输出」的三条红证（Chief 2026-12-10 派）──────────────
+     ① 引不到触发那条发布的事实 → **不再判失败**；
+     ② 问回去一次、模型改正 → 用**改正后的文本**发出；
+     ③ 问回去仍不一致 → **带注记发出，段落完整**（不丢段、不换兜底句）。
+     `orchestratorFor` 只回同一份输出，这两条用带序列的 invoke 另建。 */
+  function orchestratorWith(updateRunStatus: ReturnType<typeof vi.fn>, answers: readonly unknown[]) {
+    const invoke = vi.fn(async () => {
+      const output = answers[Math.min(invoke.mock.calls.length - 1, answers.length - 1)]
+      return { ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }
+    })
+    const commit = vi.fn()
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ updateRunStatus, commitSuccessfulAnalysis: commit, getRun: () => run(), getSnapshot: () => snapshot }),
+      structuredModelInvocation: { invoke } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+    return { orchestrator, invoke, commit }
+  }
+
+  it('never fails a run because the release was not cited — it asks once instead', async () => {
+    const updateRunStatus = vi.fn()
+    const incomplete = coveredOutput()
+    incomplete.knownFacts = incomplete.knownFacts.filter(claim => claim.factId !== consensusId)
+    const { orchestrator, invoke } = orchestratorWith(updateRunStatus, [incomplete])
+
+    const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+
+    expect(result).toMatchObject({ status: 'succeeded' })
+    // 问过一次：同一份输出答两次，第二次照发。
+    expect(invoke.mock.calls.length).toBe(2)
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'invalid-output' }))
+  })
+
+  it('publishes the corrected text when the follow-up fixes the release coverage', async () => {
+    const updateRunStatus = vi.fn()
+    const incomplete = coveredOutput()
+    incomplete.knownFacts = incomplete.knownFacts.filter(claim => claim.factId !== consensusId)
+    const corrected = coveredOutput()
+    corrected.conclusion.summary = '核心 CPI 高于预期，问过之后补上了预期那一条。'
+    const { orchestrator, invoke, commit } = orchestratorWith(updateRunStatus, [incomplete, corrected])
+
+    const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+
+    expect(result).toMatchObject({ status: 'succeeded' })
+    expect(invoke.mock.calls.length).toBe(2)
+    // 用的是改正后的那段话，不是第一次那份。
+    const published = commit.mock.calls[0]?.[0] as { summary?: { conclusion?: { summary?: string; dataGaps?: readonly string[] } } } | undefined
+    expect(published?.summary?.conclusion?.summary).toContain('问过之后补上了预期那一条')
+    // 改正了就**不**再标注：注记只在问过仍不合时出现。
+    expect(published?.summary?.conclusion?.dataGaps ?? []).not.toContain('上面有一处数字或引用没有核对到本次的读数，已按原文发布。')
+  })
+
+  it('publishes anyway with a note, and keeps every section, when the follow-up still disagrees', async () => {
+    const updateRunStatus = vi.fn()
+    const incomplete = coveredOutput()
+    incomplete.knownFacts = incomplete.knownFacts.filter(claim => claim.factId !== consensusId)
+    const { orchestrator, invoke, commit } = orchestratorWith(updateRunStatus, [incomplete])
+
+    const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+
+    expect(result).toMatchObject({ status: 'succeeded' })
+    expect(invoke.mock.calls.length).toBe(2)
+    const published = commit.mock.calls[0]?.[0] as {
+      summary?: {
+        knownFacts?: readonly unknown[]; directions?: readonly unknown[]; scenarios?: readonly unknown[]
+        conclusion?: { dataGaps?: readonly string[] }
+      }
+    } | undefined
+    // 段一个不丢：事实、三档方向、情景都还在。
+    expect(published?.summary?.knownFacts?.length).toBeGreaterThanOrEqual(2)
+    expect(published?.summary?.directions).toHaveLength(3)
+    expect(published?.summary?.scenarios?.length).toBeGreaterThanOrEqual(1)
+    // 读者能看到那一句事实。
+    expect(published?.summary?.conclusion?.dataGaps ?? []).toContain('上面有一处数字或引用没有核对到本次的读数，已按原文发布。')
+  })
+
   it('rejects a release whose expectation never reaches the output, and names it', async () => {
     // 发布身份从运行行带进校验器：这里只删预期那条 factId，判据必须点名 consensus。
     const output = coveredOutput()
     output.knownFacts = output.knownFacts.filter(claim => claim.factId !== consensusId)
     const updateRunStatus = vi.fn()
     const result = await orchestratorFor(updateRunStatus, output).run({ analysisRunId: 'mi-ar-1' })
-    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
-    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
-      failureCode: 'analysis-missing-evidence', failureDetailCode: 'missing:consensus'
-    }))
+    // 2026-12-09：没把这场发布讲全是内容问题——问一次，仍不合就照发并标注。
+    expect(result).toMatchObject({ status: 'succeeded' })
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'invalid-output' }))
   })
 })
 
@@ -1760,10 +1849,9 @@ describe('news sentiment trigger anchor (R44)', () => {
     const updateRunStatus = vi.fn()
     const result = await orchestratorFor({ updateRunStatus, triggerOf: () => ({ changeHash: `story:2026-11-30:${anchorItem}`, reasonCode: 'sentiment-story-strong' }) })
       .run({ analysisRunId: 'mi-ar-1' })
-    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
-    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
-      failureCode: 'analysis-missing-evidence', failureDetailCode: `news-item:${anchorItem}`
-    }))
+    // 2026-12-09：没引用触发那条新闻同样是内容问题——问一次，仍不合就照发并标注。
+    expect(result).toMatchObject({ status: 'succeeded' })
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'invalid-output' }))
   })
 
   it('treats an unreadable ledger as our read failure, never as a bad answer', async () => {

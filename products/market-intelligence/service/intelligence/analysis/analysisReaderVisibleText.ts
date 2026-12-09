@@ -129,3 +129,18 @@ export function readerVisibleTextDefect(value: unknown): ReaderVisibleTextDefect
   }
   return undefined
 }
+
+/**
+ * 命中时对应的**规则码**（与判据同一处实现）。
+ *
+ * 放在这里而不是调用方：三类机器写法各归哪个码，是这条判据自己的属性；写在调用方就会变成
+ * 「判据说 markup、映射表说 raw-instant」这种漂移。
+ */
+export function readerVisibleTextRuleOf(
+  value: unknown
+): 'analysis-markup-in-body' | 'analysis-raw-instant-in-body' | 'analysis-internal-code-in-body' | undefined {
+  const defect = readerVisibleTextDefect(value)
+  if (defect === undefined) return undefined
+  if (defect.kind === 'markup') return 'analysis-markup-in-body'
+  return defect.kind === 'raw-instant' ? 'analysis-raw-instant-in-body' : 'analysis-internal-code-in-body'
+}

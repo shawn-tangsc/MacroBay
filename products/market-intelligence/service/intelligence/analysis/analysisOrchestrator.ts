@@ -43,6 +43,7 @@ import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
 import { dialogueTriggerInputsOf } from './analysisDialogueTriggerInputs'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
+import { analysisContentRules, appendContentNotesToDataGaps } from './analysisContentNotes'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type { AnalysisOrchestratorDeps } from './analysisOrchestratorDeps'
@@ -277,6 +278,14 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
     let nextCallKind: 'initial' | 'repair' | 'transport-retry' = 'initial'
     let retried = false
     let repaired = false
+    /**
+     * 内容对不上时**只问一次**（用户 2026-12-09）。问过仍不合就照发并标注——绝不判失败。
+     * 与 `repaired` 分开记：形状错的重写与内容对不上的回问是两件事，混一个布尔会让第二次形状重写
+     * 直接把内容问题判死。
+     */
+    let contentAsked = false
+    /** 问过之后的那一次重跑：内容判据只记注记。 */
+    let settleContent = false
     while (callsSpent < analysisUpstreamRetryPolicy.maximumCallsPerRun) {
       if (signal.aborted) return cancel(runRecord.id)
       callsSpent += 1
@@ -374,8 +383,26 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
       validated = line.validate(JSON.stringify(invocation.output), frozenEvidence, triggerFocus, {
         ...lineContext,
         // 身份行只算一次（这里），校验与发布读同一句：冻结证据没有标题/发布时刻，线内推不出来。
-        ...(newsRule === undefined ? {} : { identityLine: newsRule.identityLine })
+        ...(newsRule === undefined ? {} : { identityLine: newsRule.identityLine }),
+        ...(settleContent ? { settleContent: true } : {})
       })
+      // 内容对不上：**问一次**，然后用它的改正版本（用户 2026-12-09）。
+      if (!validated.ok && analysisContentRules.has(String(validated.rule ?? '')) && !contentAsked
+        && callsSpent < analysisUpstreamRetryPolicy.maximumCallsPerRun) {
+        contentAsked = true
+        nextCallKind = 'repair'
+        messages = [...messages, ...repairMessage(validated, invocation.output)]
+        continue
+      }
+      // 问过仍不合：照发——同一份输出再校验一次，这次内容判据只记注记、不拦。
+      if (!validated.ok && analysisContentRules.has(String(validated.rule ?? '')) && contentAsked && !settleContent) {
+        settleContent = true
+        validated = line.validate(JSON.stringify(invocation.output), frozenEvidence, triggerFocus, {
+          ...lineContext,
+          ...(newsRule === undefined ? {} : { identityLine: newsRule.identityLine }),
+          settleContent: true
+        })
+      }
       if (validated.ok) break
       if (repaired || callsSpent >= analysisUpstreamRetryPolicy.maximumCallsPerRun || !line.repairableRejections.has(validated.errorCode)) break
       nextCallKind = 'repair'
@@ -483,6 +510,26 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         detail: validated.detail ?? null
       }))
       return fail(runRecord.id, 'invalid-output', validated.errorCode, validated.detail ?? validated.rule ?? validated.errorCode)
+    }
+    // 内容注记：问过仍对不上的地方照发，读者在「数据缺口」里看到一句事实（拼接不算卡）。
+    // 正文与段落一个字都不动——这条注记只说「有一处没核对到」，不替模型改判。
+    const contentNotes = validated.contentNotes
+    if (contentNotes !== undefined && contentNotes.length > 0) {
+      const value = validated.value as { conclusion?: { dataGaps?: readonly string[] } }
+      if (value.conclusion !== undefined) {
+        validated = {
+          ...validated,
+          value: {
+            ...(validated.value as Record<string, unknown>),
+            conclusion: appendContentNotesToDataGaps(value.conclusion, contentNotes, proseLanguage ?? 'zh-CN')
+          }
+        }
+      }
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_CONTENT_NOTE',
+        analysisRunId: runRecord.id,
+        rules: contentNotes.map((note) => note.rule)
+      }))
     }
     // A removed prohibited value is recorded rather than silently dropped: the
     // conclusion stays usable, and the run says what was taken out and where.
