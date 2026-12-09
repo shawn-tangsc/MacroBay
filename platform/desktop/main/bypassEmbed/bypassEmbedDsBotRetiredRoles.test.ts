@@ -65,6 +65,21 @@ describe('退役角色：删 bot、留代码', () => {
     expect(outcome.failed).toEqual([])
   })
 
+  it('映射已失效（指向不存在的 id）时，按名字删掉真在的那只，且不为旧 id 白发请求', async () => {
+    const { calls, maps, deps } = harness()
+    const outcome = await retireRemovedRoleBots({
+      ...deps,
+      rosterMap: { 'macro-event-analyst': 'session-gone', 'zodiac-rat': 'session-rat' }
+    })
+
+    const deleted = calls.map((call) => String(call.payload.id))
+    expect(deleted).not.toContain('session-gone')
+    // 宏观那只真身的名字还在 → 照样删掉；其余两条按名字认。
+    expect(deleted).toEqual(['session-macro', 'session-news', 'session-brief'])
+    expect(outcome.removed.map((row) => row.id)).toEqual(RETIRED_ROSTER_ROLES.map((role) => role.id))
+    expect(maps.at(-1)).toEqual({ 'zodiac-rat': 'session-rat' })
+  })
+
   it('没有映射时按名字认（老存档里没登记的那几只也能删）', async () => {
     const { calls, deps } = harness()
     const outcome = await retireRemovedRoleBots({ ...deps, rosterMap: {} })

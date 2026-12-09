@@ -53,56 +53,68 @@ export async function retireRemovedRoleBots(deps: RetiredRoleDeps): Promise<Reti
   let changed = false
 
   for (const role of RETIRED_ROSTER_ROLES) {
-    const mappedId = map[role.id]
-    const botId = mappedId ?? deps.bots.find((bot) => bot.name === role.name)?.id
-    if (botId === undefined) {
-      // 已经不在了：只把残留的映射键去掉（不然每次启动都要再找一遍）。
-      if (mappedId !== undefined) {
-        delete map[role.id]
-        changed = true
-      }
+    /**
+     * 候选 id **两路取并集**：映射里的 + 所有同名 bot。
+     *
+     * 只用映射会漏：真机上 `dsbot-roster.json` 里记的 id 已经对不上 state.json 里那只
+     * （同一角色被重建过、映射没跟上），照着映射删会「删了个不存在的东西」，
+     * 同名的那只反而留着——用户看到的就是「说了删还在这儿」。
+     */
+    const known = new Set(deps.bots.map((bot) => bot.id))
+    const mapped = map[role.id]
+    const candidates = [...new Set([
+      // 映射里那只必须**真的还在**才去删：指向已不存在的 id 的请求是白打一次失败日志。
+      ...(mapped !== undefined && known.has(mapped) ? [mapped] : []),
+      ...deps.bots.filter((bot) => bot.name === role.name).map((bot) => bot.id)
+    ])]
+
+    if (candidates.length === 0) {
+      const had = map[role.id] !== undefined
+      if (had) { delete map[role.id]; changed = true }
       continue
     }
-    const bytes = deps.sessionBytes?.(botId)
 
-    let response: Response | null
-    try {
-      response = await deps.post('delete-bot', { id: botId })
-    } catch {
-      response = null
+    for (const botId of candidates) {
+      const bytes = deps.sessionBytes?.(botId)
+      let response: Response | null
+      try {
+        response = await deps.post('delete-bot', { id: botId })
+      } catch {
+        response = null
+      }
+      if (response === null) {
+        outcome.failure = { kind: 'route-unreachable', detail: `delete-bot(${role.id}): no response` }
+        break
+      }
+      if (response.status === 401 || response.status === 403) {
+        outcome.failure = { kind: 'auth-rejected', detail: `delete-bot(${role.id}) status ${response.status}` }
+        break
+      }
+      let body: Envelope = {}
+      try {
+        body = (await response.json()) as Envelope
+      } catch {
+        body = {}
+      }
+      if (response.status !== 200 || body.ok !== true) {
+        const message = typeof body.error?.message === 'string' ? body.error.message : `status ${response.status}`
+        outcome.failed.push({ id: role.id, botId, detail: message })
+        deps.log?.('role-retire-failed', { id: role.id, botId, detail: message })
+        continue
+      }
+      outcome.removed.push({ id: role.id, botId, sessionBytes: bytes })
+      deps.log?.('role-retired', {
+        id: role.id,
+        botId,
+        ...(bytes === undefined ? {} : { sessionBytes: bytes })
+      })
     }
-    if (response === null) {
-      outcome.failure = { kind: 'route-unreachable', detail: `delete-bot(${role.id}): no response` }
-      break
-    }
-    if (response.status === 401 || response.status === 403) {
-      outcome.failure = { kind: 'auth-rejected', detail: `delete-bot(${role.id}) status ${response.status}` }
-      break
-    }
-    let body: Envelope = {}
-    try {
-      body = (await response.json()) as Envelope
-    } catch {
-      body = {}
-    }
-    if (response.status !== 200 || body.ok !== true) {
-      const message = typeof body.error?.message === 'string' ? body.error.message : `status ${response.status}`
-      // 单条失败不拖全停；但**失败时也要把遗留的映射键清掉**，否则下次启动会重复试同一只。
+    // 映射键一律去掉：哪怕这一轮某只没删掉，也不许下次再按旧 id 重试（同名那只已经单独处理过）。
+    if (map[role.id] !== undefined) {
       delete map[role.id]
       changed = true
-      outcome.failed.push({ id: role.id, botId, detail: message })
-      deps.log?.('role-retire-failed', { id: role.id, botId, detail: message })
-      continue
     }
-
-    delete map[role.id]
-    changed = true
-    outcome.removed.push({ id: role.id, botId, sessionBytes: bytes })
-    deps.log?.('role-retired', {
-      id: role.id,
-      botId,
-      ...(bytes === undefined ? {} : { sessionBytes: bytes })
-    })
+    if (outcome.failure !== undefined) break
   }
 
   if (changed) deps.onRosterMap?.({ ...map })
