@@ -28,6 +28,7 @@ export type CockpitCardSlotProps = Readonly<{
   onAssetChange: (asset: 'btc' | 'eth') => void
   /** 打开抽屉；入口按钮的 ref 由宿主拿着，用于关闭后回焦。 */
   onOpen?: () => void
+  /** 卡头警告灯的读数状态由这里算，卡面只管画。 */
   entryRef?: React.RefObject<HTMLButtonElement | null>
   /** 宿主已读好的四份结果：卡面只显示，不再自己发请求（2026-12-08 第二笔）。 */
   positioning?: DashboardPositioningViewState
@@ -55,10 +56,29 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
     }))
     return cockpitRenderFromView(view, props.text, formatTime)
   }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, formatTime])
+  /**
+   * 卡头警告灯的四档（用户 2026-12-09 定）：
+   * - `bad`：主力读数读失败（持仓这条读不到）；
+   * - `muted`：全部未接（三路都没有数）；
+   * - `warn`：有一路未接但主体可读；
+   * - `ok`：三路都读到。
+   * 颜色只是提示，读屏靠 `aria-label` 的状态词（闭集 `ui.cardStatus.*`）。
+   */
+  const notConnected = props.text.notConnected
+  const positioningMissing = render.rv1 === notConnected
+  const fundingMissing = render.fund === notConnected
+  const ratioMissing = render.ratios.topPositions === notConnected
+  const missing = [positioningMissing, fundingMissing, ratioMissing]
+  const tone: 'ok' | 'warn' | 'bad' | 'muted' = props.positioning?.state === 'unavailable'
+    ? 'bad'
+    : missing.every(Boolean)
+      ? 'muted'
+      : missing.some(Boolean) ? 'warn' : 'ok'
   return (
     <div className="mi-cockpit-card-slot">
       <CockpitCard
         render={render}
+        tone={tone}
         text={props.text}
         asset={props.asset}
         onAssetChange={props.onAssetChange}

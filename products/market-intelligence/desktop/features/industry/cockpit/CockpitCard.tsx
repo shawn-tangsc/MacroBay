@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
+import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { Info, Maximize2 } from 'lucide-react'
 
 import { Popover } from '@platform/ui/components/popover'
@@ -42,6 +43,8 @@ export type CockpitCardProps = Readonly<{
   onAssetChange: (asset: 'btc' | 'eth') => void
   /** 打开抽屉（卡头那一行是唯一入口）。 */
   onOpen?: () => void
+  /** 卡头那颗警告灯的状态（闭集，颜色只是提示，读屏靠可访问名）。 */
+  tone?: 'ok' | 'warn' | 'bad' | 'muted'
   /** 入口按钮的 ref：抽屉关闭后把焦点还给它。 */
   entryRef?: React.RefObject<HTMLButtonElement | null>
 }>
@@ -126,6 +129,15 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
           <CardZodiacMark moduleId="open-interest" />
           <span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
         </span>
+        {/* 卡名 → ⓘ（4px）→ 警告灯（6px）→ 右槽（用户 2026-12-09）。 */}
+        {props.tone === undefined ? null : (
+          <span className="mi-cockpit-card__light">
+            <CardStatusLight
+              tone={props.tone}
+              ariaLabelKey={`ui.cardStatus.${props.tone}`}
+              resolveText={resolveText} />
+          </span>
+        )}
         {/* 卡名后紧跟 ⓘ（4px）：描述性文字默认不可见，悬停/聚焦才出。 */}
         <Popover
           content={<span>{props.text.cardInfo}</span>}
