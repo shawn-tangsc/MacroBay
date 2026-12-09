@@ -24,6 +24,11 @@
   position: relative;
   width: 100%;
   min-width: 0;
+  /* 卡根只给一次 12 内距；卡头 → OBS → 卡体靠 8 的间距，不叠边距。 */
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   /* 不裁内容：美术层按比例撑满，卡高由 SVG 的比例算出来。 */
   overflow: visible;
   /*
@@ -43,7 +48,7 @@
    */
   width: 100%;
   height: auto;
-  aspect-ratio: 978.5 / 350;
+  aspect-ratio: 978.5 / 306;
   overflow: visible;
 }
 
@@ -217,11 +222,62 @@
  * 定位按美术层标题的右端来：标题在 x=62 起、字号 11.5、字距 3，十个字约 160 设计单位；
  * 卡片按 979 宽铺开，所以图标落在约 23% 处、垂直对齐标题基线。
  */
-.mi-cockpit-card__open {
-  position: absolute;
-  right: 168px;
-  top: 10px;
+/*
+ * 卡头：真 DOM 浮在美术层那条带上面（用户 2026-12-09）。卡高与美术层几何一行不动，
+ * 所以这里用绝对定位占住原来那条带的位置：左/右 12、高 22。
+ */
+.mi-cockpit-card__head {
+  /* 真 DOM 卡头，正常流：卡根 12 内距 + 卡体 8 间距，卡高由内容算出来。 */
+  height: 22px;
   display: flex;
   align-items: center;
+  gap: 4px;
   line-height: normal;
+  z-index: 2;
+}
+
+.mi-cockpit-card__head [data-card-title-with-zodiac] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 卡名 13 / 1.4 / 650，与其它卡同一个档。 */
+.mi-cockpit-card__name {
+  color: var(--mi-dashboard-text);
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+/* 右角动作推到卡右缘（`margin-left: auto`），与其它卡的右角动作同一语义。 */
+.mi-cockpit-card__open {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+/* OBS 行落在美术层原来那行的位置：左 12、顶 34，meta 档 muted。 */
+.mi-cockpit-card__obs {
+  margin: 0;
+  z-index: 2;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 400;
+}
+
+/*
+ * 美术层里那三样藏掉（用户 2026-12-09：只藏这三处，表盘/刻度/价位尺/三面旗一行不动）：
+ * 头像圆（两圈 circle）、头像位图（clip-path 指向 #avClip）、标题文字、OBS 文字。
+ */
+.mi-cockpit-card__artwork [id='lblTitle'],
+.mi-cockpit-card__artwork [id='obsLine'],
+.mi-cockpit-card__artwork image[clip-path],
+.mi-cockpit-card__artwork circle[cx='30'][cy='28'],
+/* 美术层卡名中间那颗绿点：警告灯由共享件统一接，先把画里那颗藏掉。 */
+.mi-cockpit-card__artwork circle[cx='52'][cy='24'] {
+  display: none;
 }

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
 import { Maximize2 } from 'lucide-react'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
@@ -113,18 +114,31 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
     <div className="mi-cockpit-card" role="group" aria-label={props.text.title}>
       {/* 美术层：`__html` 是模块级常量对象，React 只在首次挂载时写一次（重渲染不会重设）。 */}
       <div className="mi-cockpit-card__artwork" ref={host} dangerouslySetInnerHTML={ARTWORK_HTML} />
-      {props.onOpen === undefined ? null : (
-        <span className="mi-cockpit-card__open">
-          <IconButton
-            ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.openAria"
-            icon={Maximize2}
-            onSelect={() => { props.onOpen?.() }}
-            ref={props.entryRef}
-            resolveText={resolveText}
-            size="sm"
-          />
+      {/*
+        * 卡头是**真 DOM**（用户 2026-12-09 两次指出：头像与标题跟别的卡对不上）。
+        * 浮在美术层原来那条带上面，卡高与美术层几何一行不动；
+        * 美术层里那三样（18px 头像圆 / 11.5px 无字重标题 / 7px OBS）由 CSS 藏掉。
+        */}
+      <div className="mi-cockpit-card__head">
+        <span data-card-title-with-zodiac>
+          <CardZodiacMark moduleId="open-interest" />
+          <span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
         </span>
-      )}
+        {props.onOpen === undefined ? null : (
+          <span className="mi-cockpit-card__open">
+            <IconButton
+              ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.openAria"
+              icon={Maximize2}
+              onSelect={() => { props.onOpen?.() }}
+              ref={props.entryRef}
+              resolveText={resolveText}
+              size="sm"
+            />
+          </span>
+        )}
+      </div>
+      {/* OBS 行改由 DOM 渲染（11/1.5/400 muted），落在美术层原来那行的位置上，不留空。 */}
+      <p className="mi-cockpit-card__obs" data-cockpit-obs="1">{props.render.obs}</p>
     </div>
   )
 }

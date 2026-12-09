@@ -342,13 +342,23 @@ describe('抽屉入口：看得见能点（悬浮/聚焦），点它打开', () 
     expect(css).not.toContain('.mi-cockpit-card__entry')
   })
 
-  it('样式契约：icon 按钮贴在标题右侧，旧整块按钮的样式一条不剩', () => {
+  /**
+   * 卡头是 DOM（用户 2026-12-09）：徽记 22 + 卡名 13/1.4/650 + 右角动作 `margin-left:auto`；
+   * 美术层里那三样藏掉；旧整块按钮的样式一条不许留。
+   */
+  it('卡头契约：DOM 卡头、卡名 13/650、右角动作推右、美术层三处隐藏', () => {
     const css = readFileSync(resolve(__dirname, 'cockpitCard.css'), 'utf8')
-    // 新入口：定位壳 + 绝对定位在标题右边。
-    expect(css).toMatch(/\.mi-cockpit-card__open\s*\{[^}]*position:\s*absolute/)
-    // 作为卡头右角动作：贴右缘推过去（`right`），不再是标题里的一颗字符。
-    expect(css).toMatch(/\.mi-cockpit-card__open\s*\{[^}]*right:/)
-    // 旧整块按钮（含 hover / ::after / focus）一条都不许留。
+    const name = css.slice(css.indexOf('.mi-cockpit-card__name {'), css.indexOf('}', css.indexOf('.mi-cockpit-card__name {')))
+    expect(name).toContain('font-size: var(--font-card-title);')
+    expect(name).toContain('font-weight: 650;')
+    expect(name).toContain('line-height: var(--line-card-title);')
+    const open = css.slice(css.indexOf('.mi-cockpit-card__open {'), css.indexOf('}', css.indexOf('.mi-cockpit-card__open {')))
+    expect(open, '右角动作没有推到右缘').toContain('margin-left: auto;')
+    // 美术层里那三样必须被藏（只藏这三处）。
+    expect(css).toContain(".mi-cockpit-card__artwork [id='lblTitle']")
+    expect(css).toContain(".mi-cockpit-card__artwork [id='obsLine']")
+    expect(css).toContain(".mi-cockpit-card__artwork circle[cx='30'][cy='28']")
+    // 旧整块按钮的样式与 content 一条不留。
     expect(css).not.toContain('.mi-cockpit-card__entry')
     expect(css).not.toContain("content: '›'")
   })

@@ -15,7 +15,7 @@ import type { CockpitCardText } from './cockpitText'
  * - **美术层是原型那一张**：写数据用的那些 id 必须都在，占位符必须全被换掉。
  */
 const TEXT: CockpitCardText = {
-  title: '戌狗 · 合约驾驶舱', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
+  title: '戌狗 · 合约驾驶舱', cardName: '合约驾驶舱', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
   notConnected: '未接', dialFlow: '钱在怎么动', flowSubNotConnected: '流入 · 爆仓 未接',
   dialRisk: '哪里会炸', dialRemaining: '钱还剩多少', range7d: '近 7 日 {range}', deltaWindow: '24h',
   funding: '资金费率', ratios: '多空比', ratioTopAccounts: '大户账户',
