@@ -37,10 +37,28 @@ export function applyMacroFactCap(
   const protectedFacts = macro.filter(fact => MACRO_BUDGET_PROTECTED_SOURCES.includes(fact.sourceId))
   const others = macro.filter(fact => !MACRO_BUDGET_PROTECTED_SOURCES.includes(fact.sourceId))
   const keptProtected = protectedFacts.slice(0, maximum)
-  const kept = new Set([
-    ...keptProtected.map(fact => fact.factId),
-    ...others.slice(0, Math.max(0, maximum - keptProtected.length)).map(fact => fact.factId)
-  ])
+  const kept = new Set(keptProtected.map(fact => fact.factId))
+  let remaining = Math.max(0, maximum - keptProtected.length)
+  /**
+   * **按一场事件的整组留，不按单条切**（2026-12-09 真库：07:26 那档快照宏观正好 90 条，
+   * 16 条 `event-name` + 16 条 `lifecycle-state` 都在，`scheduled-at` 只剩 4 条、`scheduled-date`
+   * 一条不剩——因为同一场事件的几条事实 `observedAt` 完全相同，并列时按 `factId` 字典序切，
+   * 于是「名字」留下、「时刻」被切掉，模型只能说「没拿到时刻」）。
+   *
+   * 组的划分就是证据引用（一场事件一条）：组内要么全留、要么全不留。
+   */
+  const groups = new Map<string, AgentFact[]>()
+  for (const fact of others) {
+    const key = fact.evidenceRefId ?? fact.factId
+    const bucket = groups.get(key)
+    if (bucket === undefined) groups.set(key, [fact])
+    else bucket.push(fact)
+  }
+  for (const group of groups.values()) {
+    if (group.length > remaining) continue
+    for (const fact of group) kept.add(fact.factId)
+    remaining -= group.length
+  }
   return {
     facts: sorted.filter(fact => fact.domain !== 'macro' || kept.has(fact.factId)),
     truncated: true

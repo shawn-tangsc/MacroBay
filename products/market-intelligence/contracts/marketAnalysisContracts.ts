@@ -104,6 +104,8 @@ export const MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS = Object.freeze({
   // (`pp` or `relative-percent`), so a conclusion can cite the surprise instead of subtracting
   // two display strings it cannot compare.
   surprise: 'surprise',
+  /** 重要性档（`high`/`medium`/`low`）：读者问「后面几小时盯哪个」就靠它；缺席＝源没给，不占位。 */
+  importance: 'importance',
   /** 来源即指标名（v2 §5）：读者的数**替代** `actual` / `consensus` / `surprise`，值只出现一次。 */
   readerEnteredActual: 'reader-entered-actual',
   readerEnteredConsensus: 'reader-entered-consensus',

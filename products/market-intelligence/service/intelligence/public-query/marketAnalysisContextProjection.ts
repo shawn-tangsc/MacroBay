@@ -250,6 +250,8 @@ export function projectMacroCalendar(
     add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledDate, event.scheduledDate, 'date')
     if (event.scheduledAt) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledAt, event.scheduledAt, 'UTC')
     if (event.officialReleaseDate) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.officialReleaseDate, event.officialReleaseDate, 'date')
+    // 重要性档缺席就不写（源没给 ≠ low）：读者要问「盯哪几个时点」全靠它，从前根本没投影这一条。
+    if (event.importance !== undefined) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.importance, event.importance)
     // 来源即指标名（v2 §5）：读者的数换名字，不并列（判据在 `calendarFactMetricNames` 一处）。
     const names = calendarFactMetricNames(event.valueSources)
     if (event.actual) add(names.actual, event.actual.displayValue, event.actual.unit ?? null)

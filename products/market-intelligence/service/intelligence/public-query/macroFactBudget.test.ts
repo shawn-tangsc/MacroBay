@@ -82,3 +82,36 @@ describe('fixed blocks survive a busy calendar month', () => {
     expect(kept.filter(item => item.sourceId === 'policy-path-market')).toHaveLength(7)
   })
 })
+
+/**
+ * 一场事件的几条事实必须整组留（2026-12-09 真库）：07:26 那档快照宏观正好 90 条，
+ * 16 条 `event-name` 与 16 条 `lifecycle-state` 都在，`scheduled-at` 只剩 4 条、`scheduled-date`
+ * 一条不剩——同一场事件的 `observedAt` 完全相同，并列时按 `factId` 字典序切，名字留下、时刻被切掉，
+ * 模型只能说「没拿到发布时刻」。
+ */
+describe('按事件整组裁剪', () => {
+  const event = (index: number, metric: string, observedAt = '2026-12-09T07:22:42.657Z') => ({
+    ...fact(index, 'macro-calendar-narwhal-economic-data', 'macro', observedAt),
+    // 一场事件一条证据：同组的证据引用相同、factId 不同（正是被切开的那一维）。
+    evidenceRefId: `macro-calendar:src:event-${Math.floor(index / 4)}`,
+    factId: `mi-fact-macro-economic-indicator-${metric}-event-${Math.floor(index / 4)}`,
+    metric
+  })
+
+  it('额度只够一部分时，留下的是「整场」，不是「每场的名字」', () => {
+    // 每场 4 条：event-name / lifecycle-state / scheduled-at / scheduled-date；共 30 场 = 120 条。
+    const metrics = ['scheduled-at', 'scheduled-date', 'event-name', 'lifecycle-state']
+    const facts = Array.from({ length: 120 }, (_, index) => event(index, metrics[index % 4]!))
+    const result = applyMacroFactCap(facts, 90)
+    const kept = result.facts.filter(item => item.domain === 'macro')
+    expect(kept).toHaveLength(88) // 22 场整组（22×4），不是 90 条被切碎
+
+    // 每一场要么四条都在、要么一条都没有。
+    const byEvent = new Map<string, string[]>()
+    for (const item of kept) {
+      const key = item.evidenceRefId!
+      byEvent.set(key, [...(byEvent.get(key) ?? []), item.metric])
+    }
+    for (const group of byEvent.values()) expect(group.sort()).toEqual([...metrics].sort())
+  })
+})
