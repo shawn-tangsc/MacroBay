@@ -191,8 +191,8 @@
 
 
 <!-- 右下：多空比 -->
-<text x="762" y="112" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8.5" fill="#6d8d96" letter-spacing="2.2" id="lblRatio">多空比</text>
-<text id="rleg" x="764" y="299" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8">2.41 大户账户 2.13 全账户 1.60 大户持仓</text>
+<text x="635" y="240" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC'" font-size="7.5" fill="#6d8d96" letter-spacing="1.2" id="lblRatio">多空比</text>
+<text id="rleg" x="635" y="252" text-anchor="middle" font-family="system-ui,-apple-system,'PingFang SC'" font-size="8">2.41 大户账户 2.13 全账户 1.60 大户持仓</text>
 <g id="lsChart"></g>
 
 <!-- 底：价位轨 -->

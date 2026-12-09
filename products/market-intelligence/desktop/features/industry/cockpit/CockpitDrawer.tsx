@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+
 import { Segmented } from '@platform/ui/components/segmented'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
@@ -50,6 +52,8 @@ export type CockpitDrawerProps = Readonly<{
   ratioAsset?: 'btc' | 'eth'
   onRatioAssetChange?: (asset: 'btc' | 'eth') => void
   onClose: () => void
+  /** 打开时直接落到这一段（卡面「多空比」那行进来的就是 'ratios'）；不传就从头看。 */
+  initialSection?: string
 }>
 
 export const cockpitDrawerWidthPx = 800
@@ -73,6 +77,12 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
    * 2026-12-09 真机：中表在抽屉里一直「未接」，就是这里拿了默认关的那一份。
    */
   const liquidationRead = useDashboardLiquidationOverlay({ enabled: true, asset: props.asset })
+  // 从卡面「多空比」那行进来时落到那一段（用户 2026-12-09）：只滚到可见，不改顺序、不加导航条。
+  useEffect(() => {
+    if (props.initialSection === undefined) return
+    const target = document.getElementById(`cockpit-${props.initialSection}`)
+    if (target !== null) target.scrollIntoView({ block: 'start' })
+  }, [props.initialSection])
   // 第 ⑥–⑧ 段：进抽屉读一次（库读、零网络），切资产再读一次；不轮询、不加定时器。
   const { extras } = useCockpitExtras({ enabled: true, asset: props.asset })
   return (

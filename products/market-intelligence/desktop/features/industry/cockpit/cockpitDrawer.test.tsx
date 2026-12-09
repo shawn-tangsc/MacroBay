@@ -180,7 +180,7 @@ describe('抽屉页头：标的 + 读数时刻', () => {
 describe('驾驶舱抽屉：壳与开合', () => {
   it('从卡头那一行打开；宽度 800；关闭后焦点回到那一行', async () => {
     const { host, root } = await mount()
-    const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__entry')
+    const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__open button')
     expect(entry, '卡头入口不存在').not.toBeNull()
     expect(entry?.getAttribute('aria-label')).toBe(CARD.openAria)
     expect(host.querySelector('.mi-analysis-drawer'), '还没点就出现了抽屉').toBeNull()
@@ -206,7 +206,7 @@ describe('驾驶舱抽屉：壳与开合', () => {
 
   it('Esc 关闭，点遮罩也关闭', async () => {
     const { host, root } = await mount()
-    const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__entry')
+    const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__open button')
     await act(async () => { entry?.click() })
     expect(host.querySelector('.mi-analysis-drawer')).not.toBeNull()
 
@@ -226,7 +226,7 @@ describe('驾驶舱抽屉：壳与开合', () => {
     const { host, root } = await mount()
     const ethTab = host.querySelector<SVGGElement>('#tabE')
     await act(async () => { ethTab?.dispatchEvent(new Event('click')) })
-    const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__entry')
+    const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__open button')
     await act(async () => { entry?.click() })
     const drawer = host.querySelector('.mi-analysis-drawer')
     expect(drawer?.textContent).toContain(DRAWER.title)

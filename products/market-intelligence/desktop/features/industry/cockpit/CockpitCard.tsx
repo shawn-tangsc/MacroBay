@@ -1,5 +1,10 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 
+import { IconButton } from '@platform/ui/components/icon-button'
+import { Maximize2 } from 'lucide-react'
+
+import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+
 import type { CockpitCardText } from './cockpitText'
 import { renderCockpitCard, type CockpitCardRender } from './cockpitCardApply'
 
@@ -66,6 +71,7 @@ function renderSignature(render: CockpitCardRender): string {
 
 export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   const host = useRef<HTMLDivElement | null>(null)
+  const resolveText = useProductTextKey()
 
   const render = useMemo(() => props.render, [props.render])
 
@@ -108,14 +114,16 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
       {/* 美术层：`__html` 是模块级常量对象，React 只在首次挂载时写一次（重渲染不会重设）。 */}
       <div className="mi-cockpit-card__artwork" ref={host} dangerouslySetInnerHTML={ARTWORK_HTML} />
       {props.onOpen === undefined ? null : (
-        /* 卡头那一行是唯一入口：整个标题区可点、可聚焦、有可访问名；tab 在右上，不压它。 */
-        <button
-          type="button"
-          className="mi-cockpit-card__entry"
-          aria-label={props.text.openAria}
-          ref={props.entryRef}
-          onClick={props.onOpen}
-        />
+        <span className="mi-cockpit-card__open">
+          <IconButton
+            ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.openAria"
+            icon={Maximize2}
+            onSelect={() => { props.onOpen?.() }}
+            ref={props.entryRef}
+            resolveText={resolveText}
+            size="sm"
+          />
+        </span>
       )}
     </div>
   )

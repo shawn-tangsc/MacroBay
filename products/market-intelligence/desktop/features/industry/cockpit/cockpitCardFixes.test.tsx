@@ -93,7 +93,7 @@ async function mount(props: Readonly<{
   liquidation?: { state: DashboardLiquidationState; reload: () => void }
   ratio?: Extract<LongShortRatioResult, { state: 'available' }>
   onOpen?: () => void
-}>): Promise<HTMLElement> {
+}> = {}): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -309,26 +309,29 @@ describe('多空比图：y 轴与页面那张图同一个域（参考线落在�
 })
 
 describe('抽屉入口：看得见能点（悬浮/聚焦），点它打开', () => {
-  it('卡头整行一颗按钮：可访问名、点击打开、Tab 可达', async () => {
-    const onOpen = vi.fn()
-    const host = await mount({ positioning, funding, liquidation, onOpen })
-    const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__entry')
-    expect(entry).not.toBeNull()
-    expect(entry!.type).toBe('button')
+  /**
+   * 用户 2026-12-09：不要整块大按钮，改成标题边上的一颗小 icon。
+   * 这条同时守两条：新入口是 icon 按钮（有可访问名、sm 档），旧的大按钮类彻底消失。
+   */
+  it('入口是标题旁的一颗 icon 按钮；整块大按钮已删', async () => {
+    const host = await mount({ onOpen: () => undefined })
+    const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__open button')
+    expect(entry, '卡头没有那颗 icon 按钮').not.toBeNull()
     expect(entry!.getAttribute('aria-label')).toBe(CARD.openAria)
-    expect(entry!.getAttribute('tabindex')).toBeNull() // 原生 button，天然可 Tab 聚焦
-    await act(async () => { entry!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
-    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(entry!.getAttribute('type')).toBe('button')
+    // 反向断言：整块大按钮不许回来。
+    expect(host.querySelector('.mi-cockpit-card__entry'), '整块大按钮又回来了').toBeNull()
+    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
+    expect(css).not.toContain('.mi-cockpit-card__entry')
   })
 
-  it('样式契约：悬浮加深 + 右侧 `›` + 可见焦点环 + 文字不许选中', () => {
+  it('样式契约：icon 按钮贴在标题右侧，旧整块按钮的样式一条不剩', () => {
     const css = readFileSync(resolve(__dirname, 'cockpitCard.css'), 'utf8')
-    expect(css).toContain('.mi-cockpit-card__entry:hover')
-    expect(css).toMatch(/\.mi-cockpit-card__entry:hover\s*\{[^}]*background:/)
-    expect(css).toMatch(/\.mi-cockpit-card__entry::after\s*\{[^}]*content:\s*'›'/)
-    expect(css).toContain('.mi-cockpit-card__entry:focus-visible')
-    expect(css).toMatch(/\.mi-cockpit-card__entry\s*\{[^}]*user-select:\s*none/)
-    // 入口是压在整个标题区上的绝对定位按钮：整行任一位置（含标题与 OBS 的文字）点下去都落到它。
-    expect(css).toMatch(/\.mi-cockpit-card__entry\s*\{[^}]*position:\s*absolute[^}]*top:\s*0[^}]*height:\s*52px/)
+    // 新入口：定位壳 + 绝对定位在标题右边。
+    expect(css).toMatch(/\.mi-cockpit-card__open\s*\{[^}]*position:\s*absolute/)
+    expect(css).toMatch(/\.mi-cockpit-card__open\s*\{[^}]*left:/)
+    // 旧整块按钮（含 hover / ::after / focus）一条都不许留。
+    expect(css).not.toContain('.mi-cockpit-card__entry')
+    expect(css).not.toContain("content: '›'")
   })
 })
