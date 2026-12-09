@@ -126,6 +126,33 @@ describe('段头的描述性文字全在 ⓘ 里（2026-12-09 新规矩）', () 
   })
 })
 
+describe('内容区：没有可聚焦容器', () => {
+  /**
+   * 用户 2026-12-09 截图里内容区冒出一圈绿色焦点环 + DevTools 的
+   *「Role generic / keyboard-focusable」提示。代码里内容区不应有任何 tabindex：
+   * 焦点环只许出现在真正的交互元素（按钮、链接、图表）上。
+   */
+  it('内容容器不带 tabindex / role / aria-label，段容器也不可聚焦', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
+      }) }))
+    })
+    const content = host.querySelector('.mi-cockpit-drawer')!
+    expect(content.hasAttribute('tabindex'), '内容区又变成可聚焦容器了').toBe(false)
+    expect(content.hasAttribute('role')).toBe(false)
+    expect(content.hasAttribute('aria-label')).toBe(false)
+    // 可聚焦的只该是交互元素：按钮/链接/图表。
+    const focusable = [...host.querySelectorAll<HTMLElement>('.mi-cockpit-drawer [tabindex]')]
+      .filter((node) => !node.closest('button, a, svg, [role="img"]'))
+    expect(focusable, '有非交互元素被设成可聚焦').toHaveLength(0)
+    await act(async () => { root.unmount() })
+  })
+})
+
 describe('抽屉页头：标的 + 读数时刻', () => {
   /**
    * 页头第二段是**宿主已经算好的**「最新一条读数时刻」（`positioning.newestReadingAt`），

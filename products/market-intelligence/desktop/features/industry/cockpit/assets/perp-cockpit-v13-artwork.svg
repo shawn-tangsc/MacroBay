@@ -8,7 +8,7 @@
 <clipPath id="avClip"><circle cx="30" cy="28" r="9"/></clipPath>
 </defs>
 
-<rect x="5" y="5" width="995" height="340" rx="10" fill="none" stroke="#294049" stroke-width="1"/>
+
 
 
 <g id="tabG" font-family="ui-monospace,Menlo,monospace" font-size="8.5"><rect id="tabB" x="884" y="14" width="44" height="16" rx="8" fill="#123039" stroke="#8BEDF1" stroke-width="1"/><rect id="tabE" x="932" y="14" width="44" height="16" rx="8" fill="#0a1418" stroke="#2c4650" stroke-width="1"/><text id="tabBt" x="906" y="25" text-anchor="middle" fill="#d8f6f9" letter-spacing=".8">BTC</text><text id="tabEt" x="954" y="25" text-anchor="middle" fill="#6d8d96" letter-spacing=".8">ETH</text></g>

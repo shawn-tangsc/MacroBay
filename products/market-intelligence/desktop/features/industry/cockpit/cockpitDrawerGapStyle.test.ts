@@ -36,8 +36,8 @@ describe('抽屉里「未接」那一行的样式', () => {
 
     // 间距进主档 4/6/8/10/12/16：2px 与 20px 都不在档里。
     expect(block('.mi-cockpit-drawer')).toContain('gap: 16px;')
-    // 紧凑版（2026-12-09）：抽屉左右 16，没有锚点条那一行。
-    expect(block('.mi-cockpit-drawer')).toContain('padding: 0 16px;')
+    // 边距不叠加：内层容器 padding 为 0，左右 16 由抽屉壳提供。
+    expect(block('.mi-cockpit-drawer')).toContain('padding: 0;')
     expect(css).not.toContain('.mi-cockpit-drawer__nav')
     // 紧凑版（2026-12-09）：标签到读数 2px。
     expect(block('.mi-cockpit-drawer__dial-caption')).toContain('gap: 2px;')
@@ -69,7 +69,8 @@ describe('抽屉里「未接」那一行的样式', () => {
    */
   it('紧凑档：内边距/段间距/段头到图/页头高度都收到指定值', () => {
     const drawer = block('.mi-cockpit-drawer')
-    expect(drawer).toContain('padding: 0 16px;')
+    // 左右内边距由抽屉壳的 `__body`（16px）提供，内层容器不再叠加。
+    expect(drawer).toContain('padding: 0;')
     expect(drawer).toContain('gap: 16px;')
     expect(block('.mi-cockpit-drawer__section')).toContain('gap: 8px;')
     // 页头：头像 48、上下 12。
@@ -79,6 +80,25 @@ describe('抽屉里「未接」那一行的样式', () => {
     // 三只表：仪表下沿到标签 8、标签到读数 2。
     expect(block('.mi-cockpit-drawer__dial')).toContain('gap: 8px;')
     expect(block('.mi-cockpit-drawer__dial-caption')).toContain('gap: 2px;')
+  })
+
+  /**
+   * 抽屉里不许有 sticky/fixed（用户 2026-12-09：段标题吸顶带不透明底色，横跨一行把三只表盖住）。
+   * 先剥掉注释再断言——注释里出现这个词不算。
+   */
+  it('抽屉内没有 sticky / fixed：标题随内容滚，不覆盖图表', () => {
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(stripped).not.toContain('position: sticky')
+    expect(stripped).not.toContain('position: fixed')
+    expect(block('.mi-cockpit-drawer__section-head')).toContain('position: static;')
+  })
+
+  it('段容器不带自己的内边距与边框：边距只由抽屉壳给一层', () => {
+    const section = block('.mi-cockpit-drawer__section')
+    expect(section, '段容器又加了内边距').not.toContain('padding')
+    expect(section, '段容器又加了边框').not.toContain('border')
+    expect(section, '段容器又加了圆角').not.toContain('border-radius')
+    expect(section).not.toContain('box-shadow')
   })
 
   it('有自己的一条规则，且是段说明那一档（不再走 UA 默认外边距）', () => {

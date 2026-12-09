@@ -15,8 +15,8 @@
 /*
  * 骨架（第 3 阶段）：锚点导航 + 五段 + 底部口径。
  *
- * 区块标题吸顶：抽屉正文自己是滚动容器（壳给了 `min-height: 0`），所以 `position: sticky`
- * 以正文为参照；锚点用真实 `<a href="#…">`，键盘与读屏都能用。
+ * 段标题**不吸顶**（用户 2026-12-09：sticky + 不透明底会横跨一行压在图表上，三只表被盖住）。
+ * 抽屉里不允许任何元素压住图表区域；页头只占固定高度、不浮在内容上。
  * 这一阶段图体是空槽（第 4 阶段填），槽位有最小高度，避免「点开一片空白」看不出结构。
  */
 .mi-cockpit-drawer {
@@ -24,8 +24,8 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
-  /* 紧凑版（用户 2026-12-09）：左右 16、段与段 16，锚点条整行已删。 */
-  padding: 0 16px;
+  /* 左右内边距由抽屉壳的 `.mi-analysis-drawer__body`（16px）提供，这里不再叠加。 */
+  padding: 0;
 }
 
 
@@ -45,9 +45,8 @@
 }
 
 .mi-cockpit-drawer__section-head {
-  position: sticky;
-  top: 44px;
-  z-index: 1;
+  /* 用户 2026-12-09：段标题不再吸顶——sticky + 不透明底色会横跨一行压在图表上。 */
+  position: static;
   /*
    * ⓘ 与标题**同一行**（用户 2026-12-09）：左图标 + 紧接标题，垂直居中。
    * 以前是 `column`，图标独占一行把标题顶下去，白多出约 20px——段头高度必须等于一行标题高。
@@ -126,7 +125,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   justify-items: center;
-  padding: 8px 0;
+  padding: 0;
 }
 
 .mi-cockpit-drawer__dial {
@@ -152,10 +151,11 @@
 }
 
 .mi-cockpit-drawer__dial-caption {
-  /* 标签到读数 2px。 */
+  /* 标签到读数 2px；再往上吸 12px，抵掉画布 230 里那段看不见的下留白（仪表尺寸不动）。 */
   display: grid;
   justify-items: center;
   gap: 2px;
+  margin-top: -12px;
 }
 
 .mi-cockpit-drawer__dial-label {
