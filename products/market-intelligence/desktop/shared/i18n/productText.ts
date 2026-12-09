@@ -1042,6 +1042,9 @@ mi: miText['zh-CN'],
               },
               stale: { pill: '偏旧', stopsAt: '数据停在 {date}' },
               action: { refresh: '刷新', enable: '去启用', viewSource: '查看来源' },
+              /* 卡头那颗状态灯的四档状态词（读屏名）。与平台 `ui.cardStatus.*` 同义：
+                 产品侧解析器只读产品词表，所以这里必须有键，否则读屏念空串。 */
+              status: { ok: '已更新', warn: '可能有旧数据', bad: '这次没读到', muted: '未启用' },
               verdict: {
                 insufficient: '偏斜还不够 5 天，暂不判方向。',
                 stale: '偏斜数据停在 {date}，暂不判方向。',
@@ -3289,6 +3292,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               },
               stale: { pill: 'Stale', stopsAt: 'Data stops at {date}' },
               action: { refresh: 'Refresh', enable: 'Turn on', viewSource: 'View source' },
+              status: { ok: 'Up to date', warn: 'May include older data', bad: 'Not read this time', muted: 'Off' },
               verdict: {
                 insufficient: 'Fewer than 5 days of skew, so no direction is called yet.',
                 stale: 'Skew data stops at {date}, so no direction is called yet.',

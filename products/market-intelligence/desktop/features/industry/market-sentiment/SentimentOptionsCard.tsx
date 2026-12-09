@@ -7,6 +7,7 @@ import { Popover } from '@platform/ui/components/popover'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
+import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import type { OptionSkewCardSection, SentimentOptionsCardResult } from '../../../../contracts/intelligenceQueryContracts'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
@@ -59,6 +60,13 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
   // 「有过读数、正在重读」才留一颗禁用的刷新，保住焦点与入口。
   const firstReading = state.state === 'loading' && state.hadReading !== true
   const showRefresh = !firstReading && wholeCardState === undefined && (notConnected ? fearGreedFailed : !showEnable)
+  /** 卡头那颗状态灯的四档（Chief 2026-12-09）：两路状态合成，不新算一套读数。 */
+  const statusTone: 'ok' | 'warn' | 'bad' | 'muted' = cellOff !== undefined
+    ? 'muted'
+    : fearGreed?.state === 'unavailable' && skew?.state === 'unavailable' ? 'bad'
+    : fearGreed?.state === 'available' && skew?.state === 'available' && !fearGreed.stale && !skew.stale
+      ? 'ok'
+      : 'warn'
   const verdict = result && wholeCardState === undefined ? verdictPath(result) : undefined
   const percentile = fearGreed?.state === 'available' ? fearGreed.percentile : undefined
   const loading = state.state === 'loading'
@@ -75,6 +83,11 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
           trigger={triggerProps => (
             <IconButton {...triggerProps} ariaLabelKey="pages.intelligence.portal.dashboard.defensivePremium.titleInfoLabel" icon={Info} resolveText={dataText} size="sm" variant="plain" />
           )} />
+        {/* 警告灯：卡名 → ⓘ（4）→ 灯（6）→ 右槽（Chief 2026-12-09）。颜色只是第二信号，
+            读屏名是「已更新／可能有旧数据／这次没读到／未启用」四句里的一句。 */}
+        <span className="mi-defensive-premium__status-light" data-card-status-light={statusTone}>
+          <CardStatusLight tone={statusTone} ariaLabelKey={`${TEXT_PREFIX}.status.${statusTone}`} resolveText={dataText} />
+        </span>
         {/* 窗口是整卡的事（用户 2026-11-23 定的排布）：贴卡名读，不放到最右那一轨。 */}
         <span className="mi-defensive-premium__window">{dataText(`${TEXT_PREFIX}.window`)}</span>
       </div>

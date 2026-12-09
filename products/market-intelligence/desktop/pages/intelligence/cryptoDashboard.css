@@ -106,6 +106,12 @@
   padding: var(--mi-dashboard-page-block) var(--mi-dashboard-page-inline);
 }
 
+/* 卡与卡之间**只在这里留一次**（用户 2026-12-09，第三次追「大大小小、上上下下」）。
+   三个分块的 wrapper 原来各写了一遍 margin-top + 上下 padding，卡片自己还有 margin——同一段
+   间距被写三遍，页面上就是「一层一层叠边距」。现在：wrapper 的竖向 margin/padding 全撤，
+   间距只由这一条给；卡片根节点一律 margin: 0。 */
+.mi-crypto-dashboard__scroll > * + * { margin-top: 12px; }
+
 /* 页脚只放一行横条；它不吸顶、不覆盖内容，滚到底时来源状态区整行可见。 */
 
 .mi-crypto-dashboard *,
@@ -153,14 +159,14 @@
 .mi-crypto-dashboard__capital-positioning-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line);
+  min-width: 0; padding: 0; border-top: 1px solid var(--mi-dashboard-line);
   /* 屏外的分块不参与布局与绘制（用户 2026-12-07「滚动都卡」）：滚到附近才算，占位高度按 1280 窗口量，
      宁可估大不漏白。只跳过绘制，不裁剪内容。 */
   content-visibility: auto; contain-intrinsic-size: auto 320px; }
 
 /* 恐惧与防跌溢价：整行一条带。宽度跟着看板容器走（1080 视口下是 1040），两半各自 minmax(0,1fr)，
    所以窄到哪里都不会把曲线挤成负宽。 */
-.mi-crypto-dashboard__defensive-premium-row { min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
+.mi-crypto-dashboard__defensive-premium-row { min-width: 0; padding: 0; border-top: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
 
 /*
  * 屏外的分块不参与布局与绘制（用户 2026-12-07：「这个看板现在滚动都卡」）。
@@ -229,6 +235,10 @@
 .mi-defensive-premium__topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 .mi-defensive-premium__topbar h2 { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650; }
 /* 窗口左右各 12（8 的轨间距 + 4）：它左边是卡级 ⓘ、右边是格名，8 太紧。 */
+/* 卡头那颗状态灯（Chief 2026-12-09）：卡名 → ⓘ（4）→ 灯（6）→ 右槽。
+   间距只写在这里一次，灯自己不带外边距。 */
+.mi-defensive-premium__status-light { display: inline-flex; align-items: center; margin-left: 6px; }
+.mi-defensive-premium__topbar-lead > .ant-btn-icon-only + .mi-defensive-premium__status-light { margin-left: 6px; }
 .mi-defensive-premium__window { margin-inline: 4px; color: var(--mi-dashboard-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 一列 = 三行（用户 2026-11-24）：图 168 / 名字行 auto / 列尾富余 1fr。
    名字行在**图下面**（格名读的是它上面那张图）；第三行是弹性行：三列内容不齐时多出来的高度落在列尾，
@@ -436,7 +446,7 @@
 }
 .mi-defensive-premium__state-box[data-state='unreadable'] .lucide-triangle-alert { color: var(--mi-dashboard-negative); }
 .mi-defensive-premium__state-box[data-state='disabled'] .lucide-circle-slash { color: var(--mi-dashboard-muted); }
-.mi-crypto-dashboard__positioning-row { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; margin-top: 16px; padding: var(--mi-dashboard-band-block-padding) 0 8px; border-top: 1px solid var(--mi-dashboard-line); border-bottom: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
+.mi-crypto-dashboard__positioning-row { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 0; border-top: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
 .mi-capital-conditions h2,
 .mi-capital-conditions__header-band h2 {
   margin: 0; color: var(--mi-dashboard-text);
