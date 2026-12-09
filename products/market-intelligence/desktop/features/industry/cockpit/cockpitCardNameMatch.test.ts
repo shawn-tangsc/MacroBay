@@ -24,6 +24,25 @@ function block(source: string, selector: string): string {
 }
 
 describe('卡名与子鼠卡同档', () => {
+
+  /**
+   * 卡头区域的内边距与「子鼠 · 市场状态」同源（2026-12-09）：两卡都是
+   * 「卡壳给 12、卡头自身 0、卡头到正文靠卡体 gap 8」这一套，不各写一份 padding。
+   */
+  it('卡头内边距与卡头→正文间距与子鼠卡同一套（卡壳 12 / 卡头 0 / gap 8）', () => {
+    const cross = read('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css')
+    const ours = read('products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css')
+    // 卡壳：两边都是 12 的卡内距 + 8 的卡体间距。
+    expect(block(cross, '.mi-cross-asset {')).toContain('padding: 12px')
+    expect(block(cross, '.mi-cross-asset {')).toContain('gap: 8px')
+    expect(block(ours, '.mi-cockpit-card {')).toContain('padding: 12px')
+    expect(block(ours, '.mi-cockpit-card {')).toContain('gap: 8px')
+    // 卡头行自己不加内边距（否则就是「边距套边距」）。
+    const head = block(ours, '.mi-cockpit-card__head {')
+    expect(head).not.toContain('padding:')
+    expect(head).toContain('height: 22px')
+  })
+
   it('font-size / line-height / font-weight 三项与子鼠卡逐字相等', () => {
     const baseline = block(
       read('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css'),
