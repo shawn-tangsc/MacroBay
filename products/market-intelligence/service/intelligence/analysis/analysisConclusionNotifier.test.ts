@@ -78,9 +78,10 @@ describe('the analysis conclusion submit', () => {
     const log = vi.fn()
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
 
-    // 40 字首句（合规）：不出诊断。
+    // 40 字首句（合规）：只留「推成」那一行，不出「首句过长」的诊断。
     await send(notice({ summary: '抛压来自被动减仓，不是趋势反转，资金面也没有继续恶化。后面的句子不参与首句长度。' }))
-    expect(log).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_CONCLUSION_PUSHED', runId: expect.any(String), stage: 'submit', reason: 'push' })
+    expect(log.mock.calls.map(([entry]) => entry.marker)).not.toContain('MI_ANALYSIS_FIRST_SENTENCE_LONG')
 
     // 90 字首句：正文照全给，但记一条诊断。
     const longFirst = `${'这一句故意写得很长用来验证诊断会不会真的记下来'.repeat(4)}。`

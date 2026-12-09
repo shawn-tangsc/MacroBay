@@ -82,7 +82,12 @@ export function createAnalysisNoticeDeps(input: Readonly<{
           notifyAnalysisConclusion: createAnalysisConclusionNotifier({
             submit: input.submitNotification as Parameters<typeof createAnalysisConclusionNotifier>[0]['submit'],
             now: input.now,
-            timeZone: input.timeZone
+            timeZone: input.timeZone,
+            // 诊断出口接产品日志（2026-12-09）：不接的话 notifier 的跳过与失败只落到 stdout，
+            // app.log 里按 runId 一条都查不到——「没推也没留为什么」就是这么来的。
+            // notifier 的条目可能只有 `firstSentenceLength`（首句过长），它没有 stage：
+            // 统一补一个 `stage: 'notifier'` 再进产品日志，不丢那条事实。
+            log: (entry) => pushDiagnosticToAnalysisLog({ ...entry, stage: entry.stage ?? 'notifier' })
           })
         }
       : {}),  }

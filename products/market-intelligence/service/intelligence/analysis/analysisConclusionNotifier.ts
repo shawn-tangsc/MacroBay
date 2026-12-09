@@ -157,6 +157,9 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         })
       }
       await deps.submit(request)
+      // 推成了也要留一行（2026-12-09）：此前成功路径**一条记录都没有**，于是「推了」与「没推也没留原因」
+      // 在日志里长得一模一样，用户报「没收到」时查不出到底发生了哪种。
+      log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSHED', runId: notice.runId, stage: 'submit', reason: centerOnly ? 'center-only' : 'push' })
       dayCounts.module += 1
       dayCounts.byBucket.set(notice.bucket, (dayCounts.byBucket.get(notice.bucket) ?? 0) + 1)
     } catch (error) {
