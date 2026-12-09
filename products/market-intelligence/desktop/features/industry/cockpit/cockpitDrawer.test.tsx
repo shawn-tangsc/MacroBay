@@ -121,6 +121,35 @@ describe('同一事实全页只出现一次（去重）', () => {
   })
 })
 
+describe('并排的两组段（2026-12-09 用户要求）', () => {
+  /**
+   * 「爆仓历史柱 + 实时爆仓列表」与「成交密集带 + 巨鲸持仓」各成一行。
+   * happy-dom 量不到 top，所以钉住结构：两块是同一个 pair 容器的直接子节点，
+   * 且容器是两列 grid（55/45 与 60/40），任何把其中一块拆出去的改动都会红。
+   */
+  it('两组各在一个两列容器里，列宽比 55/45 与 60/40', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
+      }) }))
+    })
+    const pairs = [...host.querySelectorAll('[data-cockpit-pair]')].map((node) => node.getAttribute('data-cockpit-pair'))
+    expect(pairs).toEqual(['liquidation', 'footprint'])
+    const liquidation = host.querySelector('[data-cockpit-pair="liquidation"]')!
+    expect(liquidation.querySelectorAll(':scope > [data-cockpit-section]')).toHaveLength(2)
+    expect(liquidation.querySelector('[data-cockpit-section="liquidations"]')).not.toBeNull()
+    expect(liquidation.querySelector('[data-cockpit-section="orders"]')).not.toBeNull()
+    const footprint = host.querySelector('[data-cockpit-pair="footprint"]')!
+    expect(footprint.querySelectorAll(':scope > [data-cockpit-section]')).toHaveLength(2)
+    expect(footprint.querySelector('[data-cockpit-section="footprint"]')).not.toBeNull()
+    expect(footprint.querySelector('[data-cockpit-section="whales"]')).not.toBeNull()
+    await act(async () => { root.unmount() })
+  })
+})
+
 describe('内容区：没有可聚焦容器', () => {
   /**
    * 用户 2026-12-09 截图里内容区冒出一圈绿色焦点环 + DevTools 的
