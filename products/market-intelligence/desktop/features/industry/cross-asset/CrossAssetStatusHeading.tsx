@@ -20,7 +20,10 @@ export function CrossAssetStatusHeading({ text, resolveProductText, statusLight 
   /** 卡头状态灯（警告灯）：由调用方按行级状态算好 tone 再传进来，组件不认识数据。 */
   statusLight?: React.ReactNode
 }>): React.ReactElement {
-  return <div className="mi-cross-asset__header-left"><div className="mi-cross-asset__header-name"><h2 data-card-title-with-zodiac><CardZodiacMark moduleId="market-state" /><span className="mi-card-zodiac__card-name">{text.statusTitle}</span></h2>
+  return <div className="mi-cross-asset__header-left"><div className="mi-cross-asset__header-name" data-card-head><CardZodiacMark moduleId="market-state" /><h2 data-card-title-with-zodiac><span className="mi-card-zodiac__card-name">{text.statusTitle}</span></h2>
+    {/* 灯在徽记与卡名之间（用户 2026-12-09）。DOM 里它写在 h2 之后、靠 order 排到第 2 位：
+        读屏先念卡名，再念状态词。 */}
+    {statusLight === undefined ? null : <span data-card-head-light>{statusLight}</span>}
     {/* 这段是代理说明，一段话而不是一句：走浮层（多行走浮层），点一下钉住。
         原来它挂在 `Tooltip` 上、`onSelect` 是空的——一段远长于提示上限的话配一颗点了没反应的 ⓘ，
         两处都不对（界面设计 2026-11-07：补充说明要么有真动作，要么不该长成按钮）。
@@ -41,6 +44,5 @@ export function CrossAssetStatusHeading({ text, resolveProductText, statusLight 
           variant="plain"
         />
       )} /></div>
-    {statusLight}
   </div>
 }

@@ -138,14 +138,16 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 | Part | Value | Constraint |
 |---|---|---|
 | **Inner padding** | **12** on all four sides | Express it once, in `padding`; **never use `margin` to create inner padding** (it pushes the header-to-body gap outside the card box and breaks alignment with the neighbouring card); the **card boundary** comes from the parent: zero row spacing, one 1px line, and 12 on each side of it from the two cards' own padding (content to content 25). A card sets no `margin` and draws no boundary line — see "Card boundary and in-card lines" below |
-| **Header** | one row, height **22** | Fixed order: mark **22** → card name → ⓘ **22** → trailing action. 22 is a row height, not a content height: the mark, the ⓘ and `IconButton sm` are all 22, so one row holds them |
-| **Card name** | 13 / 1.4 / **650** `--font-card-title` / `--text-strong` | Token only; **6** after the mark (in-group step, icon next to text); ⓘ follows the name at **4** |
+| **Header** | one row, height **22** | Fixed order: mark **22** → status light (8px core + 1px ring) → card name → ⓘ **22** → trailing action. 22 is a row height, not a content height: the mark, the ⓘ and `IconButton sm` are all 22, so one row holds them |
+| **Card name** | 13 / 1.4 / **650** `--font-card-title` / `--text-strong` | Token only; **6 on each side of the status light** (header `gap: 4` + 2 on each side of the light); ⓘ follows the name at **4** |
 | **Trailing action** | at most **one** per card, `margin-left: auto` | Text action 11 / 1.5 / 400 `--muted`; icon action only `IconButton sm 22` |
 | **Header → body** | **8** | Provided by the card's own `gap: 8` (`display: flex; flex-direction: column`); the header sets no `margin` |
 | **Blocks inside a card** | **12** | 12 between two blocks; rows inside a block add no second layer of margin |
 | **Table header** | 11 / **1.5** / 400 `--muted` | Numeric column headers add `tabular-nums`; **8** between the header and the first row |
 | **Data row** | **32** | Reuse the dense-row step from §3: express it as `min-height: 32` with vertical centring, **do not add top/bottom `padding` to reach it** (12/1.5 is 18; 18 + 4 + 4 is 26, which is not 32); a row carrying two lines (value + meta) uses **44** (the §3 one-line list row) and also adds no vertical padding |
 | **Columns** | name column left-aligned; numeric columns right-aligned | The same column must share **one right edge** across cards: fixed column template / `justify-content`, never spaces or padding; long names truncate inside the name column (`min-width: 0` + ellipsis) and **never push the numeric columns** |
+
+**The status light never goes inside the `h2` (user, 2026-12-09).** The visual order is "mark → light → name", but the **DOM order must be "mark → name (h2) → light"**: the light is written after the h2 and ordered into position 2 with `order`, so a screen reader reads "card name → state word" and never "normal · open interest". How to land it: the header container carries `data-card-head` (it must be flex), the mark carries `data-card-head-mark` (on the `CardZodiacMark` root, so all five cards get it at once), and the light is wrapped in `data-card-head-light`; the three order rules live in `cardZodiacMark.css`. The light **may not** go inside the h2, and adding an `aria-label` to the h2 to paper over it is equally forbidden.
 
 **Only the steps 4 / 6 / 8 / 10 / 12 / 16**; any spacing, padding or row height in a card skeleton that is not one of them is a defect. Row heights are the exception: **22** comes from `IconButton sm` in §1 (22, the same step as the mark), **32 / 44** from the dense-row and list-row steps in §3 — three numbers with a source, none of them new.
 

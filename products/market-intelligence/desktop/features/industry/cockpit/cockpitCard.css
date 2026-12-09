@@ -295,8 +295,8 @@
   display: none;
 }
 
-/* 警告灯：卡名后的 ⓘ 之后 6px。 */
-.mi-cockpit-card__light { margin-left: 6px; display: inline-flex; align-items: center; }
+/* 警告灯的位置与间距由共享的 `[data-card-head]` 给（徽记 → 灯 → 卡名，界面设计 2026-12-09）：
+   原来这里那条 `.mi-cockpit-card__light { margin-left: 6px }` 随旧顺序一起撤掉了。 */
 
 /* OBS 行落在美术层原来那行的位置：左 12、顶 34，meta 档 muted。 */
 .mi-cockpit-card__obs {

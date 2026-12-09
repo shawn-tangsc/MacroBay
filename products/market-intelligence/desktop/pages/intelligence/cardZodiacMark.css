@@ -75,6 +75,39 @@
   min-width: 0;
 }
 
+/*
+ * 卡头元素顺序（用户 2026-12-09：灯挪到徽记与卡名之间）。
+ *
+ * 视觉顺序：徽记 → 灯 → 卡名 → ⓘ → 右槽。
+ * **DOM 顺序与视觉不同**：徽记 → 卡名（h2）→ 灯，这样读屏念的是「卡名 → 状态词」，
+ * 不会念成「正常 合约驾驶舱」。顺序靠 order，不靠 DOM，所以容器必须是 flex。
+ *
+ * 间距：容器 gap 4 + 灯左右各 2 = 徽记→灯 6、灯→卡名 6；卡名→ⓘ 仍是 4。
+ * 6 是「徽记后 6」那一档，4 是「ⓘ 紧跟卡名」那一档，两个数都有出处（ui-rules §5）。
+ */
+[data-card-head] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/*
+ * 各卡自己的卡头容器可能已经写了 gap（寅虎 8、驾驶舱 6）。这里用两组属性把特异性抬到 0,2,0，
+ * 压过那一类 `.某卡__卡头 { gap }` 的单类规则，且不必去改那些页面级样式表
+ * （`cryptoDashboard.css` 那边有别人的在途改动，界面设计不碰）。
+ */
+[data-card-head][data-card-head] { gap: 4px; }
+
+/* 旧口径在灯自己身上挂过 `margin-left: 6px`（寅虎、未羊）。灯现在外面有 `[data-card-head-light]`
+   统一给 2，灯自己必须归零，否则变成 8。 */
+[data-card-head][data-card-head] > [data-card-head-light] [data-card-status-light] { margin-left: 0; }
+
+[data-card-head] > [data-card-head-mark] { order: 1; flex: none; }
+[data-card-head] > [data-card-head-light] { order: 2; flex: none; display: inline-flex; align-items: center; margin-inline: 2px; }
+[data-card-head] > [data-card-title-with-zodiac] { order: 3; }
+/* 卡头里没登记的元素（ⓘ、右槽、窗口词）统一排在卡名之后；更具体的上面三条胜这一条。 */
+[data-card-head] > * { order: 4; }
+
 .mi-card-zodiac__card-name {
   min-width: 0;
   overflow: hidden;

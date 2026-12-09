@@ -124,14 +124,23 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         * 浮在美术层原来那条带上面，卡高与美术层几何一行不动；
         * 美术层里那三样（18px 头像圆 / 11.5px 无字重标题 / 7px OBS）由 CSS 藏掉。
         */}
-      <div className="mi-cockpit-card__head">
+      <div className="mi-cockpit-card__head" data-card-head>
         {/* 卡名用 `h2` + `data-card-title-with-zodiac`：与「未羊 · 资金面」「子鼠 · 市场状态」同一结构，
-            字号/字重/行高由共享的卡名档给，不再自己写一套。 */}
+            字号/字重/行高由共享的卡名档给，不再自己写一套。
+            徽记移出 h2（用户 2026-12-09：灯要排在徽记与卡名之间），h2 里只剩卡名。 */}
+        <CardZodiacMark moduleId="open-interest" />
         <h2 data-card-title-with-zodiac>
-          <CardZodiacMark moduleId="open-interest" />
           <span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
         </h2>
-        {/* 卡名 → ⓘ（4px）→ 警告灯（6px）→ 右槽（用户 2026-12-09）。 */}
+        {/* 灯在徽记与卡名之间：DOM 写在 h2 之后、靠 order 排第 2 位，读屏先念卡名再念状态词。 */}
+        {props.tone === undefined ? null : (
+          <span data-card-head-light>
+            <CardStatusLight
+              tone={props.tone}
+              ariaLabelKey={`ui.cardStatus.${props.tone}`}
+              resolveText={resolveText} />
+          </span>
+        )}
         {/* 卡名后紧跟 ⓘ（4px）：描述性文字默认不可见，悬停/聚焦才出。 */}
         <Popover
           content={<span>{props.text.cardInfo}</span>}
@@ -145,14 +154,6 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
               size="sm"
               variant="plain" />
           )} />
-        {props.tone === undefined ? null : (
-          <span className="mi-cockpit-card__light">
-            <CardStatusLight
-              tone={props.tone}
-              ariaLabelKey={`ui.cardStatus.${props.tone}`}
-              resolveText={resolveText} />
-          </span>
-        )}
         <span className="mi-cockpit-card__right">
           <Segmented
             items={[

@@ -77,15 +77,16 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
         中轨空着。这一行挂在**卡级**（`grid-column: 1 / -1`）：整卡读失败/空时它留着——那时 ⓘ 最需要；
         三个名字跟着三列一起收起来，下面已经被一张状态面替掉，留着名字等于给空格子立标题。 */}
     <div className="mi-defensive-premium__topbar">
-      <div className="mi-defensive-premium__topbar-lead">
-        <h2 id={TITLE_ID} data-card-title-with-zodiac><CardZodiacMark moduleId="fear-greed" /><span className="mi-card-zodiac__card-name">{text.title}</span></h2>
+      <div className="mi-defensive-premium__topbar-lead" data-card-head>
+        <CardZodiacMark moduleId="fear-greed" />
+        <h2 id={TITLE_ID} data-card-title-with-zodiac><span className="mi-card-zodiac__card-name">{text.title}</span></h2>
+        {/* 警告灯在徽记与卡名之间（用户 2026-12-09）。DOM 写在 h2 之后、靠 order 排到第 2 位：
+            读屏先念卡名，再念状态词。颜色只是第二信号，读屏名是「已更新／可能有旧数据／这次没读到／未启用」四句里的一句。 */}
+        <span data-card-head-light><CardStatusLight tone={statusTone} /></span>
         <Popover lines={[{ labelKey: `${TEXT_PREFIX}.titleInfo` }]} resolveText={dataText}
           trigger={triggerProps => (
             <IconButton {...triggerProps} ariaLabelKey="pages.intelligence.portal.dashboard.defensivePremium.titleInfoLabel" icon={Info} resolveText={dataText} size="sm" variant="plain" />
           )} />
-        {/* 警告灯：卡名 → ⓘ（4）→ 灯（6）→ 右槽（Chief 2026-12-09）。颜色只是第二信号，
-            读屏名是「已更新／可能有旧数据／这次没读到／未启用」四句里的一句。 */}
-        <CardStatusLight tone={statusTone} />
         {/* 窗口是整卡的事（用户 2026-11-23 定的排布）：贴卡名读，不放到最右那一轨。 */}
         <span className="mi-defensive-premium__window">{dataText(`${TEXT_PREFIX}.window`)}</span>
       </div>

@@ -47,6 +47,10 @@ export function CardZodiacMark({ moduleId, category }: Readonly<{
   return <span
     className="mi-card-zodiac"
     data-zodiac={key}
+    /* 卡头顺序的第一位（用户 2026-12-09：灯挪到徽记与卡名之间）。
+       属性放这里，五张卡一处生效；视觉顺序由 `cardZodiacMark.css` 的 order 给，
+       DOM 顺序仍是「徽记 → 卡名 → 灯」，读屏先念卡名再念状态词。 */
+    data-card-head-mark=""
     aria-hidden="true"
     // 与 `AnalysisEntryBadge` 同一写法：色值不在组件里，只注入 token 名。
     style={{ '--mi-badge-color': `var(${badge.colorToken})` } as React.CSSProperties}
