@@ -76,6 +76,11 @@ export function decideMerge(
   if (isZeroValue(incoming) && existing !== undefined && existing.trim() !== '') {
     return { decision: 'keep:zero-does-not-overwrite' }
   }
+  /**
+   * 值没变也是 `write`：**去重不在这一层**（Chief 2026-12-09）。这里只说「这一笔要不要把值写进去」；
+   * 「同一条修订要不要再记一行」由 `recordCalendarValueRevision` 按**这一格上一条修订**判，
+   * 那样连 `keep:*` / `conflict:*` 的重复也一并挡掉，而且能更新 `last_seen_at`。
+   */
   return { value: incoming, decision: 'write' }
 }
 

@@ -47,6 +47,8 @@ export function ensureCalendarValueRevisionTable(database: DatabaseSync): void {
     value_before text, value_after text, decision text not null,
     provider_id text not null, source_event_id text not null, parser_version text not null,
     observed_at text not null, incoming_hash text not null, raw_record_id text,
+    -- 最后一次仍然看到这个值的时间（2026-12-09）：同一状态重复采集只推进这一列，不新增行。
+    last_seen_at text,
     primary key(country_code, metric_key, period_key, first_scheduled_date, field, observed_at, provider_id))`)
   /**
    * 冲突互指的两列（Chief 2026-11-21）：**追加可空列、幂等**，与标准表 `source_release_id` 同款。
@@ -60,6 +62,11 @@ export function ensureCalendarValueRevisionTable(database: DatabaseSync): void {
   if (!columns.some((column) => column.name === 'conflict_with_source_event_id')) {
     database.exec(`alter table ${calendarValueRevisionPolicy.table} add column conflict_with_source_event_id text`)
   }
+  if (!columns.some((column) => column.name === 'last_seen_at')) {
+    database.exec(`alter table ${calendarValueRevisionPolicy.table} add column last_seen_at text`)
+    // 老行没有这一列：把已观测到的那一刻当「最后看到」，不猜别的时刻。
+    database.exec(`update ${calendarValueRevisionPolicy.table} set last_seen_at = observed_at where last_seen_at is null`)
+  }
 }
 
 /** 本次 incoming values 的 sha256（键排序后序列化）：重放时能一眼认出「同一笔」。 */
@@ -68,19 +75,40 @@ export function hashIncomingValues(values: Readonly<Record<string, string | unde
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
 }
 
-/** 写一行审计；**`write` 且值没变直接返回 false，不碰表**。返回这一行是否真的写进去了（冲突重记不翻倍）。 */
+/**
+ * 写一行审计。返回这一行是否真的**新增**了。
+ *
+ * **「没有变化」不是一次修订**（Chief 2026-12-09）：同一格上一条修订的 `value_after` 与 `decision`
+ * 都没变 → 不插新行，只把那条的 `last_seen_at` 推到这一刻。这张表记的是「值变了」，
+ * 不是「又轮询了一次」——否则每一轮回放都给同一格加一行（真库存量 98.9% 是这么来的）。
+ *
+ * `conflict:cross-source` 不参与去重：冲突是审计事实，每次冲突都要留痕（62 行那类）。
+ */
 export function recordCalendarValueRevision(database: DatabaseSync, input: CalendarValueRevisionInput): boolean {
-  if (input.decision === 'write' && input.valueBefore === input.valueAfter) return false
   ensureCalendarValueRevisionTable(database)
+  if (input.decision !== crossSourceConflictDecision) {
+    const last = database.prepare(`select rowid, value_after, decision from ${calendarValueRevisionPolicy.table}
+      where country_code = ? and metric_key = ? and period_key = ? and field = ? and provider_id = ?
+      order by observed_at desc, rowid desc limit 1`).get(
+      input.countryCode, input.metricKey, input.periodKey, input.field, input.providerId) as
+      { rowid: number; value_after: string | null; decision: string } | undefined
+    if (last !== undefined && last.value_after === (input.valueAfter ?? null) && last.decision === input.decision) {
+      database.prepare(`update ${calendarValueRevisionPolicy.table} set last_seen_at = ? where rowid = ?`)
+        .run(input.observedAt, last.rowid)
+      return false
+    }
+  }
+  // 值没变、但这一格还没有上一条修订可推进：不是一次修订，不留行（老规则，保留）。
+  if (input.decision === 'write' && input.valueBefore === input.valueAfter) return false
   const result = database.prepare(`insert or ignore into ${calendarValueRevisionPolicy.table}
     (country_code, metric_key, period_key, first_scheduled_date, field, value_before, value_after, decision,
      provider_id, source_event_id, parser_version, observed_at, incoming_hash, raw_record_id,
-     conflict_with_provider_id, conflict_with_source_event_id)
-    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+     conflict_with_provider_id, conflict_with_source_event_id, last_seen_at)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     input.countryCode, input.metricKey, input.periodKey, input.firstScheduledDate, input.field,
     input.valueBefore, input.valueAfter, input.decision, input.providerId, input.sourceEventId,
     input.parserVersion, input.observedAt, input.incomingHash, input.rawRecordId ?? null,
-    input.conflictWithProviderId ?? null, input.conflictWithSourceEventId ?? null)
+    input.conflictWithProviderId ?? null, input.conflictWithSourceEventId ?? null, input.observedAt)
   return Number(result.changes) > 0
 }
 

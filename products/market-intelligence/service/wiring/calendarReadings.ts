@@ -374,11 +374,6 @@ export function wireCalendarReadings(input: Readonly<{
   // 只读、零网络、不改数据；启动时的那一次盘点在 `syncOfficialStandardRowsAtStartup` 里。
   registerCalendarIntegrityJob(input.jobRuntime, {
     database: input.database,
-    // 值修订的归档 + 保留（用户 2026-12-09）：与证据载荷同根，挂在同一条每天一次的维护作业上。
-    retention: {
-      archiveDirectory: input.intelligenceModule.macroCalendarEvidenceArchive.archiveDirectory,
-      ...(input.log === undefined ? {} : { log: input.log })
-    },
     log: (line) => { console.log(JSON.stringify(line)) },
     // 注册那一行要能在 `app.log` 里 grep 到（用户 2026-11-19）：两个口都写。
     announce: (message) => {

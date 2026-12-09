@@ -7,6 +7,7 @@ import { nameForMetricKey } from './marketCalendarCodeNames'
 /** 事件型身份的第二段：不是指标码，`evt.*` 映射还没接。 */
 const EVENT_KINDS: readonly string[] = ['central-bank-activity', 'financial-event']
 import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
+import { resolveSameSourceIdentityTarget } from './marketCalendarSameIdentityWrite'
 import { calendarStandardTablePolicy, findCalendarStandardRowBySource, promoteCalendarStandardRowToCode,
   recordCalendarSourceId, recordCalendarUnmapped, upsertCalendarStandardRow,
   CalendarValueShapeError, type CalendarIdentityKind, type CalendarReleaseStatus,
@@ -154,16 +155,33 @@ export function dualWriteMeasureRows(
        * 拿到的就是刚写进去的新值，`value_before === value_after` 恒成立，按「值变了才写」的规则
        * 一条审计都不会写，而系统看起来完全正常——最难发现的空转。
        */
-      const existingValues = existing === undefined ? {} : readValuesJson(database, existing)
+      /**
+       * **先认回「这一笔最后会写进哪一行」**（2026-12-09 修）：源对同一件事发中英两条时，
+       * `findCalendarStandardRowBySource` 只认自己那条 `source_event_id`——另一条身份找不到行，
+       * 于是「改前值」按**自己的**身份去读，读不到对方写下的数，每次都判成第一次写
+       * （真库实测：98.9% 的 write 行 value_before 是 NULL，单格 1126 条审计全是 `∅ → 同一个值`）。
+       * `upsertCalendarStandardRow` 本来就会用 `resolveSameSourceIdentityTarget` 认回到同一行；
+       * 判定必须**按那一行**比，不能各按各的视角。
+       */
+      const resolved = existing === undefined
+        ? resolveSameSourceIdentityTarget(database, {
+          countryCode: toAlpha2Country(row.countryCode), sourceProviderId: input.providerId,
+          metricKey: row.metricKey, periodKey: row.periodKey
+        })
+        : undefined
+      const targetIdentity = {
+        countryCode: toAlpha2Country(row.countryCode),
+        metricKey: resolved?.metricKey ?? existing?.metricKey ?? row.metricKey,
+        periodKey: resolved?.periodKey ?? existing?.periodKey ?? row.periodKey,
+        firstScheduledDate: resolved?.firstScheduledDate ?? existing?.firstScheduledDate ?? row.scheduledDate
+      }
+      const existingValues = readValuesJson(database, targetIdentity)
       /**
        * **审计用的旧值按「目标身份」取，不是按源内发布 id**（用户 2026-11-20）：
        * 不同来源写同一格时 `findCalendarStandardRowBySource` 找不到（sourceEventId 不同），
        * 但库里那一格已经有值——按 id 取会把 before 记成 null，审计就说了假话。
        */
-      const priorValues = readValuesJson(database, {
-        countryCode: toAlpha2Country(row.countryCode), metricKey: row.metricKey, periodKey: row.periodKey,
-        firstScheduledDate: existing?.firstScheduledDate ?? row.scheduledDate
-      })
+      const priorValues = readValuesJson(database, targetIdentity)
       /**
        * 字段级判定**只此一处**（`calendarStandardValueMerge`）：值与 decision 同一处产出，
        * 不许「算一次值、再猜一次为什么没写」。补值那条路走的是同一个函数。
@@ -171,10 +189,7 @@ export function dualWriteMeasureRows(
       const plan = planCalendarStandardValueMerge({
         database, providerId: input.providerId, sourceEventId: row.sourceEventId,
         parserVersion: input.parserVersion, observedAt: input.observedAt,
-        identity: {
-          countryCode: toAlpha2Country(row.countryCode), metricKey: row.metricKey, periodKey: row.periodKey,
-          firstScheduledDate: existing?.firstScheduledDate ?? row.scheduledDate
-        },
+        identity: targetIdentity,
         incoming: { actual: row.actual, previous: row.previous, consensus: row.consensus },
         existingValues,
         ...(row.status === undefined ? {} : { status: row.status }),

@@ -17,7 +17,10 @@ import { payloadHash, readPayload, writeVerifiedPayload, type ReadPayloadResult,
  *    最多 20 批、批间让出事件循环），删不完记 `remaining`。
  */
 export const calendarRevisionRetentionPolicy = Object.freeze({
-  /** 热数据窗口：**90 天为默认，待用户确认**（Chief 2026-12-09）。 */
+  /**
+   * 热数据窗口：**90 天为默认**。⚠️ 用户 2026-12-09 改口：窗口口径作废，存量压缩改由存储缓存
+   * 按「每格最新 + 真变化」做；本模块只保留归档机制（可被复用），不再挂定时删除。
+   */
   hotWindowDays: 90,
   /** 一次删多少行。 */
   batchSize: 500,

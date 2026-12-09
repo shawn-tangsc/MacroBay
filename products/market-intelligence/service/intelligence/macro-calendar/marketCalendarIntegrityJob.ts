@@ -1,7 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { JobRuntime } from '@platform/jobs'
 
-import { runCalendarRevisionRetention } from './marketCalendarRevisionRetention'
 import {
   auditCalendarIntegrity,
   calendarIntegrityGaps,
@@ -51,16 +50,6 @@ export type CalendarIntegrityJobDeps = Readonly<{
    * 验证「巡检作业真的排上了」。只报一次，跑完的那次巡检不走这里。
    */
   announce?: (message: string) => void
-  /**
-   * **值修订的归档 + 保留**（用户 2026-12-09 拍板、Chief 定口径）：复用这条每天一次的维护作业，
-   * 不新开定时器。启动跑一次（注册后 fire-and-forget）+ 每 24 小时一次（与巡检同一条定义）。
-   * 归档目录与证据载荷同根；失败不删任何行，原因进日志。
-   */
-  retention?: Readonly<{
-    archiveDirectory: string
-    now?: () => Date
-    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
-  }>
 }>
 
 export function registerCalendarIntegrityJob(
@@ -86,34 +75,8 @@ export function registerCalendarIntegrityJob(
     }
   }
 
-  /**
-   * 值修订的保留：巡检**只读**，保留会删热表——两件事分开写、分开失败，互不牵连。
-   * 启动一次 + 每 24 小时一次（挂在同一个定义上，不另起定时器）。
-   */
-  const runRetention = async (): Promise<void> => {
-    if (deps.retention === undefined) return
-    try {
-      await runCalendarRevisionRetention(deps.database, {
-        directory: deps.retention.archiveDirectory,
-        ...(deps.retention.now === undefined ? {} : { now: deps.retention.now() }),
-        log: deps.retention.log
-          ?? ((level, event, fields) => console.log(JSON.stringify({ level, event, ...fields })))
-      })
-    } catch (error) {
-      // 保留作业失败不该把巡检记录写成崩溃：留一条带原因的日志，下一轮再来。
-      deps.retention.log?.('warn', 'calendar.revisions-retention', {
-        deleted: 0, rounds: 0, failed: 'threw',
-        detail: error instanceof Error ? error.message : 'unknown'
-      })
-    }
-  }
-  jobRuntime.registerHandler(CALENDAR_INTEGRITY_JOB_ID, async () => {
-    runOnce()
-    await runRetention()
-  })
+  jobRuntime.registerHandler(CALENDAR_INTEGRITY_JOB_ID, async () => { runOnce() })
   jobRuntime.setSchedule(calendarIntegrityDefinition() as never)
-  // **启动一次**：不等 24 小时那一拍（`setSchedule` 只排未来）。
-  void runRetention()
   deps.announce?.(`[macro-calendar] 巡检作业已注册 id=${CALENDAR_INTEGRITY_JOB_ID}`
     + ` 频率=每日（间隔 ${CALENDAR_INTEGRITY_INTERVAL_MS / 60_000} 分钟）`)
   return { runOnce }
