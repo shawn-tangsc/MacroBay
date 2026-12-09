@@ -217,6 +217,9 @@ export type NewsSentimentModelFailureCode = (typeof NEWS_SENTIMENT_MODEL_FAILURE
 /** 判定理由的结局：问到了 `done`；问不到记 `failed:<码>`——理由失败不影响极性与强度落库。 */
 export type NewsSentimentReasonState = 'done' | `failed:${NewsSentimentModelFailureCode}`
 
+/** 事实摘取的结局：失败时事实段缺席，下游回退读原文；不影响极性与强度落库。 */
+export type NewsSentimentFactState = 'done' | `failed:${NewsSentimentModelFailureCode}`
+
 /**
  * 中文标题的结局：`done` 有译文；`not-needed`＝英文界面整问跳过（不是失败、也不是「没有」）；
  * `failed:<码>` 问了但没拿到。
@@ -237,6 +240,12 @@ export type NewsSentimentJudgment = {
   symbols: NewsSentimentSymbol[]
   reasonCode: string
   evidenceQuote?: string
+  /** 事实段的一句话状态（`done` / `failed:<码>`）：失败时下游回退读原文。 */
+  factState?: NewsSentimentFactState
+  /** 事实描述（用户 2026-12-09；≤120 字，只摘录不判断）；抽取失败就缺席，不写半截。 */
+  factText?: string
+  /** 与事实描述配套的原文引句（正文原样子串，1–2 句）；没有事实段时一起缺席。 */
+  factQuotes?: readonly string[]
   /** 判定理由一句话（用户 2026-12-08；≤120 字）；问不到就缺席，`reasonState` 记具名原因。 */
   reasonText?: string
   reasonState?: NewsSentimentReasonState

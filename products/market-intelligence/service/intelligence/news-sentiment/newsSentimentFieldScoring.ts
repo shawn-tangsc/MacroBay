@@ -11,6 +11,9 @@ import {
 } from '../schema/newsSentiment'
 import { isUsableChineseTitle } from './newsTitleLanguage'
 import { NEWS_SENTIMENT_STRENGTH_SCALE } from './newsSentimentModel'
+import { FACTS_SYSTEM, FIELD_FACTS_MAX_CHARS, parseFactsAnswer } from './newsSentimentFactsExtraction'
+
+export { FACTS_SYSTEM, FIELD_FACTS_MAX_CHARS, parseFactsAnswer } from './newsSentimentFactsExtraction'
 
 /**
  * 本地小模型的**逐字段短问**（用户 2026-12-08：不让模型拼 JSON，代码自己拼）。
@@ -31,7 +34,7 @@ import { NEWS_SENTIMENT_STRENGTH_SCALE } from './newsSentimentModel'
  * - 每问输出 max_tokens 32–100；估算按字符数 /2（6000 字 ≈ 3000 token，留足余量）。
  */
 
-export type FieldQuestion = 'direction' | 'strength' | 'reason' | 'title'
+export type FieldQuestion = 'facts' | 'direction' | 'strength' | 'reason' | 'title'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
 export type FieldScoringLanguage = AppLanguage
@@ -48,6 +51,9 @@ export function fieldFailureCode(errorCode: string | undefined): NewsSentimentMo
   if (code === '' || code.includes('invalid') || code.includes('json') || code.includes('schema')) return 'model-invalid-output'
   return 'model-unavailable'
 }
+
+/** 事实摘取的结局：失败时事实段缺席、下游回退读原文；不影响极性与强度落库。 */
+export type FieldFactState = 'done' | `failed:${NewsSentimentModelFailureCode}`
 
 /** 理由问的结局：`failed:<code>` 不影响极性与强度落库。 */
 export type FieldReasonState = NewsSentimentReasonState
@@ -72,6 +78,9 @@ export type FieldScoringResult =
     ok: true
     polarity: NewsSentimentJudgment['polarity']
     strength: number
+    /** 事实段（只摘录、不判断）：`text` 是中文事实描述，`quotes` 是正文原样子串。 */
+    fact?: Readonly<{ text: string; quotes: readonly string[] }>
+    factState: FieldFactState
     /** 判定理由一句话；问不到就缺席（记 `reasonState`），不许编。 */
     reason?: string
     reasonState: FieldReasonState
@@ -104,12 +113,16 @@ export const FIELD_REASON_MAX_CHARS = 120
 /** 单次/单条预算（token 估算，字符数 /2）。 */
 export const FIELD_TOKEN_BUDGET = Object.freeze({
   perCall: 8000,
-  perItem: 24000,
-  /** 正文按问截断：方向要全文尾部，强度/理由只看开头，标题不带正文。 */
+  perItem: 30000,
+  /**
+   * 正文按问截断：事实问 4000 字（摘要不需要全文尾部），方向 6000 字，强度/理由只看开头，
+   * 标题不带正文。
+   */
+  factsBodyChars: 4000,
   directionBodyChars: 6000,
   strengthBodyChars: 1500,
   reasonBodyChars: 1500,
-  maxTokens: Object.freeze({ direction: 64, strength: 32, reason: 80, title: 100 } as const)
+  maxTokens: Object.freeze({ facts: 200, direction: 64, strength: 32, reason: 80, title: 100 } as const)
 })
 
 export function estimatedTokens(text: string): number {
@@ -211,6 +224,12 @@ function messagesOf(
   input: QuestionInput,
   bodyChars: number
 ): FieldQuestionMessage[] {
+  if (field === 'facts') {
+    return [
+      { role: 'system', content: FACTS_SYSTEM + (strict ? ' Reply with ONLY the two lines; copy the quotes character for character.' : '') },
+      { role: 'user', content: `source: ${input.sourceName}\ntitle: ${input.title}\n\narticle:\n${input.body.slice(0, bodyChars)}` }
+    ]
+  }
   if (field === 'direction') {
     return [
       { role: 'system', content: DIRECTION_SYSTEM + (strict ? ' Reply with ONLY the one line; no other words.' : '') },
@@ -331,22 +350,25 @@ export async function scoreWithFieldQuestions(input: {
   language: FieldScoringLanguage
   call: FieldCall
 }): Promise<FieldScoringResult> {
-  // 中文界面四问（含中文标题）；英文界面三问——Q4 整问跳过，不花一次调用。
+  // 事实问两语都跑；中文界面再跑方向/强度/理由/中文标题 = 5 问，英文界面跳过标题问 = 4 问。
   const asksChineseTitle = input.language === 'zh-CN'
   const durations: number[] = []
-  const estimated: Record<FieldQuestion, number> = { direction: 0, strength: 0, reason: 0, title: 0 }
+  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, strength: 0, reason: 0, title: 0 }
   const maxTokens: Record<FieldQuestion, number> = { ...FIELD_TOKEN_BUDGET.maxTokens }
   let calls = 0
   let direction: ReturnType<typeof parseDirectionAnswer>
   let directionLine: string | undefined
 
-  // 合计预算：先按单问预算拼；合计超 24000 就按比例减正文（强度先让位、再理由、再方向），问数不变。
+  // 合计预算：先按单问预算拼；合计超 30000 就按比例减正文（强度先让位、再理由、再方向），问数不变。
+  let factsBody: number = FIELD_TOKEN_BUDGET.factsBodyChars
   let directionBody: number = FIELD_TOKEN_BUDGET.directionBodyChars
   let strengthBody: number = FIELD_TOKEN_BUDGET.strengthBodyChars
   let reasonBody: number = FIELD_TOKEN_BUDGET.reasonBodyChars
   let title = input.title
-  const total = (): number => estimated.direction + estimated.strength + estimated.reason + estimated.title
-  for (let guard = 0; guard < 40; guard += 1) {
+  const total = (): number =>
+    estimated.facts + estimated.direction + estimated.strength + estimated.reason + estimated.title
+  for (let guard = 0; guard < 120; guard += 1) {
+    estimated.facts = fitMessages('facts', false, { ...input, title }, factsBody).estimated
     estimated.direction = fitMessages('direction', false, { ...input, title }, directionBody).estimated
     estimated.strength = fitMessages('strength', false, { ...input, title, directionLine }, strengthBody).estimated
     estimated.reason = fitMessages('reason', false, { ...input, title, directionLine }, reasonBody).estimated
@@ -355,8 +377,24 @@ export async function scoreWithFieldQuestions(input: {
     if (strengthBody > 0) strengthBody = Math.max(0, strengthBody - 300)
     else if (reasonBody > 0) reasonBody = Math.max(0, reasonBody - 300)
     else if (directionBody > 0) directionBody = Math.max(0, directionBody - 300)
-    else title = title.slice(0, Math.max(50, Math.floor(title.length * 0.8)))
+    else if (factsBody > 0) factsBody = Math.max(0, factsBody - 300)
+    else title = title.slice(0, Math.max(50, Math.floor(title.length * 0.7)))
   }
+
+  // 第 0 问：事实摘取。两次都无效 → 事实段缺席（下游回退读原文），**不把整条判成未评分**。
+  let fact: Readonly<{ text: string; quotes: readonly string[] }> | undefined
+  let factsError: NewsSentimentModelFailureCode | undefined
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    calls += 1
+    const built = fitMessages('facts', attempt > 0, { ...input, title }, factsBody)
+    estimated.facts = built.estimated
+    const result = await input.call('facts', built.messages, attempt, maxTokens.facts)
+    durations.push(result.durationMs)
+    factsError = result.ok ? 'model-invalid-output' : fieldFailureCode(result.errorCode)
+    fact = result.ok ? parseFactsAnswer(result.text, input.body) : undefined
+    if (fact !== undefined) break
+  }
+  const factState: FieldFactState = fact === undefined ? `failed:${factsError ?? 'model-invalid-output'}` : 'done'
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     calls += 1
@@ -423,6 +461,8 @@ export async function scoreWithFieldQuestions(input: {
     ok: true,
     polarity: direction.polarity,
     strength,
+    ...(fact === undefined ? {} : { fact }),
+    factState,
     ...(reason === undefined ? {} : { reason }),
     reasonState,
     ...(titleZh === undefined ? {} : { titleZh }),

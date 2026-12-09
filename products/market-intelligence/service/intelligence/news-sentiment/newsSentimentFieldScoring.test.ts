@@ -7,6 +7,8 @@ import { NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_MODEL_FAILURE_CODES } from '
 import { NEWS_SENTIMENT_STRENGTH_SCALE } from './newsSentimentModel'
 import { buildNewsSentimentMessages } from './newsSentimentModel'
 import {
+  FACTS_SYSTEM,
+  FIELD_FACTS_MAX_CHARS,
   FIELD_REASON_INSTRUCTION,
   FIELD_REASON_MAX_CHARS,
   FIELD_TOKEN_BUDGET,
@@ -14,6 +16,7 @@ import {
   estimatedTokens,
   fieldFailureCode,
   parseDirectionAnswer,
+  parseFactsAnswer,
   parseReasonAnswer,
   parseStrengthAnswer,
   parseTitleAnswer,
@@ -27,11 +30,17 @@ import {
 const BODY = 'A'.repeat(1500) + 'ZZZ-MARKER' + 'A'.repeat(4489) + 'B'.repeat(6000)
 const TITLE = 'Fed holds rates steady as inflation cools'
 
+/**
+ * 事实问的合法答案（引句必须是正文子串）：测试正文是 'A' 重复，所以引句取一段 A。
+ * 事实问默认答对，让「四问」用例仍只测它自己那几问的计数；要测事实问失败的在用例里显式喂坏答案。
+ */
+const DEFAULT_FACTS = 'facts: 交易所被盗，主流资产承压。\nquotes: AAAAAAAAAAAAAAAAAAAA'
+
 function mockCall(answers: Record<string, string[]>) {
-  const messages: Record<string, FieldQuestionMessage[][]> = { direction: [], strength: [], reason: [], title: [] }
+  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], strength: [], reason: [], title: [] }
   const call = vi.fn(async (field: string, sent: readonly FieldQuestionMessage[], attempt: number) => {
     messages[field]!.push([...sent])
-    const text = answers[field]?.[attempt] ?? ''
+    const text = answers[field]?.[attempt] ?? (field === 'facts' ? DEFAULT_FACTS : '')
     return { ok: true as const, text, durationMs: 10 + attempt }
   }) as unknown as FieldCall
   return { call, messages }
@@ -51,8 +60,8 @@ function readyProviderState() {
 
 const base = { title: TITLE, body: BODY, sourceName: 'binance-square-news', language: 'zh-CN' as const }
 
-describe('四问字段流（中文界面）', () => {
-  it('四问各回一个合规答案：极性/强度/理由/实体/事件类/译文，4 次调用', async () => {
+describe('五问字段流（中文界面）', () => {
+  it('五问各回一个合规答案：事实/极性/强度/理由/实体/事件类/译文，5 次调用', async () => {
     const { call } = mockCall({
       direction: ['bearish | BTC,ETF | exploit'],
       strength: ['4'],
@@ -71,18 +80,19 @@ describe('四问字段流（中文界面）', () => {
       titleTranslationState: 'done',
       scoredLanguage: 'zh-CN',
       eventKind: 'exploit',
-      calls: 4
+      calls: 5
     })
     expect(result.entities).toEqual([
       { name: 'BTC', kind: 'asset' },
       { name: 'ETF', kind: 'org' }
     ])
-    expect(result.durations).toHaveLength(4)
+    expect(result.durations).toHaveLength(5)
+    expect(result.estimatedInputTokens.facts).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.direction).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.strength).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.reason).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.title).toBeGreaterThan(0)
-    expect(result.maxTokens).toEqual({ direction: 64, strength: 32, reason: 80, title: 100 })
+    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, strength: 32, reason: 80, title: 100 })
   })
 
   it('方向带一句解释但只要闭集词唯一就接受；实体空、事件类闭集外归 other', async () => {
@@ -100,7 +110,7 @@ describe('四问字段流（中文界面）', () => {
     expect(result.eventKind).toBe('other')
   })
 
-  it('强度回 strong → 重试一次；第二次回 4 → 成功且共 5 次调用', async () => {
+  it('强度回 strong → 重试一次；第二次回 4 → 成功且共 6 次调用', async () => {
     const { call } = mockCall({
       direction: ['neutral | | other'],
       strength: ['strong', '4'],
@@ -111,7 +121,7 @@ describe('四问字段流（中文界面）', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.strength).toBe(4)
-    expect(result.calls).toBe(5)
+    expect(result.calls).toBe(6)
   })
 
   it('强度两次都无效 → 整条失败并写明字段；不调用后面的问', async () => {
@@ -122,7 +132,7 @@ describe('四问字段流（中文界面）', () => {
       title: ['译文']
     })
     const result = await scoreWithFieldQuestions({ ...base, call })
-    expect(result).toMatchObject({ ok: false, code: 'field-invalid:strength', calls: 3 })
+    expect(result).toMatchObject({ ok: false, code: 'field-invalid:strength', calls: 4 })
     expect(messages.reason).toHaveLength(0)
     expect(messages.title).toHaveLength(0)
   })
@@ -135,13 +145,13 @@ describe('四问字段流（中文界面）', () => {
       title: ['译文']
     })
     const result = await scoreWithFieldQuestions({ ...base, call })
-    expect(result).toMatchObject({ ok: false, code: 'field-invalid:direction', calls: 2 })
+    expect(result).toMatchObject({ ok: false, code: 'field-invalid:direction', calls: 3 })
     expect(messages.strength).toHaveLength(0)
   })
 })
 
-describe('三问字段流（英文界面，Q4 跳过）', () => {
-  it('英文界面只调用 3 次：方向、强度、英文理由；标题标 not-needed、不发起第 4 次调用', async () => {
+describe('四问字段流（英文界面，标题问跳过）', () => {
+  it('英文界面只调用 4 次：事实、方向、强度、英文理由；标题标 not-needed、不发起标题问', async () => {
     const { call, messages } = mockCall({
       direction: ['bearish | BTC | exploit'],
       strength: ['4'],
@@ -151,14 +161,14 @@ describe('三问字段流（英文界面，Q4 跳过）', () => {
     const result = await scoreWithFieldQuestions({ ...base, language: 'en-US', call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.calls).toBe(3)
+    expect(result.calls).toBe(4)
     expect(messages.title).toHaveLength(0)
     expect(result.titleZh).toBeUndefined()
     expect(result.titleTranslationState).toBe('not-needed')
     expect(result.reason).toBe('An exchange was drained and majors are selling off.')
     expect(result.scoredLanguage).toBe('en-US')
     expect(result.estimatedInputTokens.title).toBe(0)
-    expect(result.durations).toHaveLength(3)
+    expect(result.durations).toHaveLength(4)
   })
 
   it('英文界面的理由指令用英文那一份（中英各一份常量，不互相串）', async () => {
@@ -222,8 +232,8 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     expect(result.reason).toBeUndefined()
     expect(result.reasonState).toBe('failed:model-invalid-output')
     expect(result.titleTranslationState).toBe('done')
-    // 方向 1 + 强度 1 + 理由 2 次空答案 + 标题 1 = 5 次。
-    expect(result.calls).toBe(5)
+    // 事实 1 + 方向 1 + 强度 1 + 理由 2 次空答案 + 标题 1 = 6 次。
+    expect(result.calls).toBe(6)
   })
 
   it('理由调用本身失败 → 记 failed:<那个错码>，不是假装没有理由', async () => {
@@ -278,7 +288,7 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
 })
 
 describe('问法的分寸与预算', () => {
-  it('四问各自带正文的分寸：第 1 问带正文、第 2/3 问只带 1500 字、第 4 问只带标题', async () => {
+  it('五问各自带正文的分寸：事实/方向带正文、强度/理由只带 1500 字、标题只带标题', async () => {
     const { call, messages } = mockCall({
       direction: ['neutral | | other'],
       strength: ['3'],
@@ -310,7 +320,7 @@ describe('问法的分寸与预算', () => {
     expect(user).toContain('strength: 4')
   })
 
-  it('输入超预算自动截断：单问 ≤ 8k、四问合计 ≤ 24k，仍是 4 问', async () => {
+  it('输入超预算自动截断：单问 ≤ 8k、五问合计 ≤ 30k，仍是 5 问', async () => {
     const huge = { ...base, title: 'T'.repeat(30_000), body: 'A'.repeat(60_000) }
     const { call, messages } = mockCall({
       direction: ['neutral | | other'],
@@ -321,15 +331,15 @@ describe('问法的分寸与预算', () => {
     const result = await scoreWithFieldQuestions({ ...huge, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    for (const field of ['direction', 'strength', 'reason', 'title'] as const) {
+    for (const field of ['facts', 'direction', 'strength', 'reason', 'title'] as const) {
       const sent = messages[field]![0]!
       const tokens = sent.reduce((sum, message) => sum + estimatedTokens(message.content), 0)
       expect(tokens).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perCall)
     }
-    const total = result.estimatedInputTokens.direction + result.estimatedInputTokens.strength
-      + result.estimatedInputTokens.reason + result.estimatedInputTokens.title
+    const total = result.estimatedInputTokens.facts + result.estimatedInputTokens.direction
+      + result.estimatedInputTokens.strength + result.estimatedInputTokens.reason + result.estimatedInputTokens.title
     expect(total).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perItem)
-    expect(result.calls).toBe(4)
+    expect(result.calls).toBe(5)
   })
 })
 
@@ -467,5 +477,96 @@ describe('强度标尺：两处必须同一份（2026-12-09 事故的守卫）',
     // 两条判档规则两边也都在：只给数字阈值、不给判档规则，模型仍会按范围就近取高档。
     expect(oldSystem).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
     expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
+  })
+})
+
+describe('事实摘取问（用户 2026-12-09：抽取交小模型，判断留申猴）', () => {
+  const GOOD_FACTS = 'facts: 某交易所被盗，损失约 1000 万美元。\nquotes: AAAAAAAAAAAAAAAAAAAA | AAAAAAAAAA'
+
+  it('合法答案：返回中文事实与原文引句，factState=done', async () => {
+    const { call, messages } = mockCall({
+      facts: [GOOD_FACTS],
+      direction: ['bearish | BTC | exploit'],
+      strength: ['4'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.factState).toBe('done')
+    expect(result.fact?.text).toContain('交易所被盗')
+    expect(result.fact?.quotes).toHaveLength(2)
+    // 事实问在**最前面**：第一次调用就是它，且带正文。
+    expect(messages.facts).toHaveLength(1)
+    const firstUser = messages.facts[0]!.find((message) => message.role === 'user')!.content
+    expect(firstUser).toContain('article:')
+    expect(firstUser).toContain(BODY.slice(0, 100))
+  })
+
+  it('引句不是正文子串 → 判无效并重试；第二次合法 → 取第二次', async () => {
+    const { call, messages } = mockCall({
+      facts: ['facts: 编的。\nquotes: 这段话根本不在正文里', GOOD_FACTS],
+      direction: ['neutral | | other'],
+      strength: ['3'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(messages.facts).toHaveLength(2)
+    expect(result.factState).toBe('done')
+    expect(result.fact?.quotes[0]).toContain('AAAAAAAAAAAAAAAAAAAA')
+  })
+
+  it('引句两次都不是正文子串 → 事实段缺席（failed:model-invalid-output），极性/强度照写', async () => {
+    const { call } = mockCall({
+      facts: ['facts: 编的。\nquotes: 不在正文里', 'facts: 又编。\nquotes: 还是不在'],
+      direction: ['bearish | BTC | exploit'],
+      strength: ['4'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.fact).toBeUndefined()
+    expect(result.factState).toBe('failed:model-invalid-output')
+    expect(result.polarity).toBe('bearish')
+    expect(result.strength).toBe(4)
+  })
+
+  it('事实段超过 120 字 → 截断，不判失败', async () => {
+    const longFacts = `facts: ${'长'.repeat(200)}\nquotes: AAAAAAAAAA`
+    const { call } = mockCall({
+      facts: [longFacts],
+      direction: ['neutral | | other'],
+      strength: ['3'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.factState).toBe('done')
+    expect(result.fact?.text).toHaveLength(FIELD_FACTS_MAX_CHARS)
+  })
+
+  it('解析边界：缺 facts 段 / 缺 quotes 段 / 无引句 → 无效；弯引号与换行被抹平', () => {
+    expect(parseFactsAnswer('facts: 只有事实', BODY)).toBeUndefined()
+    expect(parseFactsAnswer('quotes: AAAAAAAAAA', BODY)).toBeUndefined()
+    expect(parseFactsAnswer('facts: 事实\nquotes:', BODY)).toBeUndefined()
+    // 引号拉直、空白折叠之后仍要能对上正文。
+    expect(parseFactsAnswer('facts: 事实\nquotes: "AAAA AAAA"', 'AAAA   AAAA 其余正文')?.quotes)
+      .toEqual(['AAAA AAAA'])
+    expect(parseFactsAnswer('facts: 事实\nquotes: AAAA | AAAAA', BODY)?.quotes).toEqual(['AAAA', 'AAAAA'])
+  })
+
+  it('提示词要求两段、原样抄写，并写明「不判断」', () => {
+    expect(FACTS_SYSTEM).toContain('facts:')
+    expect(FACTS_SYSTEM).toContain('quotes:')
+    expect(FACTS_SYSTEM).toContain('VERBATIM')
+    expect(FACTS_SYSTEM).toContain('do NOT judge')
   })
 })

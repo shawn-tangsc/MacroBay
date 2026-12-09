@@ -167,6 +167,9 @@ export function createNewsSentimentItemJudge(deps: {
           // 闭集的事件类就是这次判定「因为什么」，不再另造一个自由文本理由码。
           reasonCode: scored.eventKind,
           ...(scored.titleZh === undefined ? {} : { titleZh: scored.titleZh }),
+          // 事实段（抽取）：失败就缺席，不写半截；下游回退读原文。
+          factState: scored.factState,
+          ...(scored.fact === undefined ? {} : { factText: scored.fact.text, factQuotes: scored.fact.quotes }),
           ...(scored.reason === undefined ? {} : { reasonText: scored.reason }),
           reasonState: scored.reasonState,
           titleTranslationState: scored.titleTranslationState,

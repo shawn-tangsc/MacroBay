@@ -33,13 +33,15 @@ export const newsSentimentStoragePolicy = Object.freeze({
    *   评分那一刻的界面语言快照 + 判定理由 + 各自结局；旧行 `NULL`＝没记录，显示按旧口径回落）；
    *   同版本补 `confidence_missing`：`confidence` 是 not null 的老列，问不到置信时写 0 并用这一位
    *   记住「不可得」，读侧交回缺席——不把占位的 0 当成「很不确定」；
+   *   v8 补 `fact_text` / `fact_quotes_json` / `fact_state`（用户 2026-12-09：事实摘取交本机小模型，
+   *   申猴只做判断）；旧行 `NULL`＝没记录，读侧按「没有事实段」处理、下游回退读原文；
    *   最早一版还多一列
    *   `news_document.extraction_version`（not null、无默认），迁移时去掉，否则新写入必失败；
    * - **比当前更新的版本直接拒绝**：列的含义可能已经变了，盲读等于把别人的格式当自己的事实；
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 7
+  schemaVersion: 8
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -82,6 +84,9 @@ const CREATE_TABLES_SQL = `
     reason_text text,
     reason_state text,
     title_translation_state text,
+    fact_text text,
+    fact_quotes_json text,
+    fact_state text,
     primary key (item_id, scored_at)
   );
   /*
@@ -201,8 +206,9 @@ export function createNewsSentimentSqliteStore(filePath: string) {
           item_id, source_id, published_at, scored_at, polarity, strength, confidence,
           symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json,
           entities_json, story_key, why_text, event_kind, title, source_trust, title_zh,
-          confidence_missing, scored_language, reason_text, reason_state, title_translation_state
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          confidence_missing, scored_language, reason_text, reason_state, title_translation_state,
+          fact_text, fact_quotes_json, fact_state
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
@@ -231,7 +237,10 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         record.scoredLanguage ?? null,
         record.reasonText ?? null,
         record.reasonState ?? null,
-        record.titleTranslationState ?? null
+        record.titleTranslationState ?? null,
+        record.factText ?? null,
+        record.factQuotes === undefined ? null : JSON.stringify(record.factQuotes),
+        record.factState ?? null
       )
       return 'inserted'
     },
@@ -427,6 +436,10 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   addColumnIfMissing(db, 'news_sentiment', 'reason_text', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'reason_state', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'title_translation_state', 'text')
+  // v8：事实段（抽取，不是判断）。旧行没有这三列＝没有事实段，读侧回退读原文。
+  addColumnIfMissing(db, 'news_sentiment', 'fact_text', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'fact_quotes_json', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'fact_state', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.
   // Today's writes do not supply it, so the column has to go before the first document insert —
   // otherwise an upgraded file accepts reads and rejects every new body.

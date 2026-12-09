@@ -69,7 +69,13 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
       : { reasonState: String(row.reason_state) as NewsSentimentRecord['reasonState'] }),
     ...(row.title_translation_state == null
       ? {}
-      : { titleTranslationState: String(row.title_translation_state) as NewsSentimentRecord['titleTranslationState'] })
+      : { titleTranslationState: String(row.title_translation_state) as NewsSentimentRecord['titleTranslationState'] }),
+    // v8 的事实段：旧行 NULL＝没有事实段（下游回退读原文），不编。
+    ...(row.fact_text == null ? {} : { factText: String(row.fact_text) }),
+    ...(row.fact_quotes_json == null
+      ? {}
+      : { factQuotes: parseJsonArray(row.fact_quotes_json).filter((entry): entry is string => typeof entry === 'string') }),
+    ...(row.fact_state == null ? {} : { factState: String(row.fact_state) as NewsSentimentRecord['factState'] })
   }
 }
 

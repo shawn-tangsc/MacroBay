@@ -564,4 +564,69 @@ describe('newsSentimentStore v7：四问链路的记录', () => {
     expect(() => store.upsertSentiment(sentiment({ reasonText: '   ' }))).toThrow()
   })
 })
+describe('newsSentimentStore v8：事实段（抽取，不是判断）', () => {
+  it('读上一版（v7）写的行：事实段三列补空，行数与旧字段不变', () => {
+    // 基础规范第 1 条：每次 bump 都要有一条「读上一版写的行」的回归。
+    const dir = mkdtempSync(join(tmpdir(), 'news-sentiment-v8-'))
+    const file = join(dir, 'store.sqlite')
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(V2_SENTIMENT_SQL)
+      db.prepare(`insert into news_sentiment (
+        item_id, source_id, published_at, scored_at, polarity, strength, confidence,
+        symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json
+      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        'item-a', 'coindesk-rss', '2026-12-08T12:00:00.000Z', '2026-12-08T12:01:00.000Z',
+        'bearish', 4, 80, '["BTC"]', 'news.rule.v1', 'quote', 'model', 'p:m', 'news-polarity-v1', null, '[]'
+      )
+      db.exec('pragma user_version = 7')
+    } finally {
+      db.close()
+    }
+    const store = createNewsSentimentSqliteStore(file)
+    const record = store.getLatestSentiment('item-a', '2026-12-08T13:00:00.000Z')
+    expect(record).toMatchObject({ itemId: 'item-a', polarity: 'bearish', strength: 4 })
+    // 旧行没有事实段：读作「没有」，下游回退读原文；不编空串。
+    expect(record?.factText).toBeUndefined()
+    expect(record?.factQuotes).toBeUndefined()
+    expect(record?.factState).toBeUndefined()
+    const check = new DatabaseSync(file)
+    try {
+      expect(check.prepare('select count(*) as count from news_sentiment').get()).toEqual({ count: 1 })
+      expect(check.prepare('pragma user_version').get()).toEqual({ user_version: newsSentimentStoragePolicy.schemaVersion })
+    } finally {
+      check.close()
+    }
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('事实段与引句往返：写进去读回来一致', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({
+      confidence: undefined,
+      factText: '某交易所被盗，损失约 1000 万美元。',
+      factQuotes: ['An exchange was drained.', 'Losses are estimated at $10 million.'],
+      factState: 'done'
+    }))
+    const record = store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')
+    expect(record?.factText).toBe('某交易所被盗，损失约 1000 万美元。')
+    expect(record?.factQuotes).toEqual(['An exchange was drained.', 'Losses are estimated at $10 million.'])
+    expect(record?.factState).toBe('done')
+  })
+
+  it('事实摘取失败：只写状态、不写半截事实段', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({ confidence: undefined, factState: 'failed:model-timeout' }))
+    const record = store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')
+    expect(record?.factState).toBe('failed:model-timeout')
+    expect(record?.factText).toBeUndefined()
+    expect(record?.factQuotes).toBeUndefined()
+  })
+
+  it('拒绝自由文本的事实状态', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    expect(() => store.upsertSentiment(sentiment({ factState: 'failed:whatever' as never }))).toThrow()
+    expect(() => store.upsertSentiment(sentiment({ factState: 'oops' as never }))).toThrow()
+  })
+})
 })

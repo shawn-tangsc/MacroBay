@@ -44,6 +44,8 @@ export function assertSentiment(record: NewsSentimentRecord): void {
   if (record.titleTranslationState !== undefined && !isTitleTranslationState(record.titleTranslationState)) {
     throw new Error('invalid-news-sentiment')
   }
+  // 事实段的结局与理由同一套闭集（done / failed:<码>）：状态字段不许自由文本。
+  if (record.factState !== undefined && !isReasonState(record.factState)) throw new Error('invalid-news-sentiment')
   if (record.reasonText !== undefined && (record.reasonText.trim().length === 0 || record.reasonText.length > NEWS_SENTIMENT_LIMITS.reasonTextChars)) {
     throw new Error('invalid-news-sentiment')
   }

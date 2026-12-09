@@ -974,18 +974,22 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const asked: string[] = []
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
       const text = request.messages.map((message) => message.content).join('\n')
-      const field = text.includes('eventKind')
-        ? 'direction'
-        : text.includes('integer from 1 to 5')
-          ? 'strength'
-          : text.includes('strength:')
-            ? 'reason'
-            : 'title'
+      const field = text.includes('quotes:')
+        ? 'facts'
+        : text.includes('eventKind')
+          ? 'direction'
+          : text.includes('integer from 1 to 5')
+            ? 'strength'
+            : text.includes('strength:')
+              ? 'reason'
+              : 'title'
       asked.push(field)
       if (options.failCalls === true) {
         return { ok: false as const, errorCode: 'provider-error', httpStatus: 502, responseBodyPreview: 'bad gateway from model host', trace: { taskId: 't', durationMs: 1 } }
       }
       const replies = {
+        // 事实问的合法答案：引句必须复述正文里的一句（子串校验），这里取正文开头一段。
+        facts: [`facts: 交易所被盗，主流资产承压。\nquotes: ${BODY.slice(0, 40)}`],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         strength: answers.strength ?? ['4'],
         reason: answers.reason ?? ['交易所被盗，主流资产承压'],
@@ -1026,9 +1030,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const { store, service, invokeText, asked, getAppLanguage } = await fieldHarness({ language: 'zh-CN' })
     const result = await service.scoreItems({})
 
-    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 4 })
-    expect(asked).toEqual(['direction', 'strength', 'reason', 'title'])
-    expect(invokeText).toHaveBeenCalledTimes(4)
+    // 事实问在最前面：中文界面 5 次（事实/方向/强度/理由/标题）。
+    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 5 })
+    expect(asked).toEqual(['facts', 'direction', 'strength', 'reason', 'title'])
+    expect(invokeText).toHaveBeenCalledTimes(5)
     // 语言只读一次（评分那一刻），不在每问里各读一遍。
     expect(getAppLanguage).toHaveBeenCalledTimes(1)
 
@@ -1063,9 +1068,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     })
     const result = await service.scoreItems({})
 
-    expect(result).toMatchObject({ processed: 1, modelCalls: 3 })
-    expect(asked).toEqual(['direction', 'strength', 'reason'])
-    expect(invokeText).toHaveBeenCalledTimes(3)
+    // 英文界面跳过标题问：事实 + 方向 + 强度 + 理由 = 4 次。
+    expect(result).toMatchObject({ processed: 1, modelCalls: 4 })
+    expect(asked).toEqual(['facts', 'direction', 'strength', 'reason'])
+    expect(invokeText).toHaveBeenCalledTimes(4)
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
     expect(record?.titleZh).toBeUndefined()
     expect(record?.titleTranslationState).toBe('not-needed')
