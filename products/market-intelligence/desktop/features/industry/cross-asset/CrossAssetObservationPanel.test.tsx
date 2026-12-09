@@ -768,4 +768,38 @@ describe('首次进入的状态顺序', () => {
       expect(host.querySelector('[data-cross-asset-region="chart"] .state-view--error')).toBeNull()
     } finally { vi.useRealTimers(); await act(async () => root.unmount()); host.remove() }
   })
+
+  it('keeps the lamp amber when only the cross-asset road is down and the macro legs still answer', async () => {
+    // 版本对不上只说明这一条路不通：美元与黄金照常读数，整张卡不是全不通 → 黄，不是红。
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const asOf = '2026-09-14T12:00:00.000Z'
+    const macro = {
+      state: 'available', asOf, source: { enabled: true, hasCredential: true }, readings: [
+        { seriesId: 'dxy-synthetic', level: 101.42, atMs: Date.parse(asOf), returns: {}, synthetic: true },
+        { seriesId: 'xau-usd', level: 3412.55, atMs: Date.parse(asOf), returns: {} }
+      ], caveats: []
+    }
+    const client = { acquire: async () => ({ state: 'active', leaseId: 'lamp-lease', expiresAt: Date.now() + 30_000 }), query: async () => ({ state: 'unavailable', cause: 'contract' }), release: vi.fn(async () => ({ state: 'released' })) }
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
+        { client: client as never, macroSnapshot: macro as never, macroState: 'ready', text })))
+      // 三条行情线不通、两条宏观腿通：部分不通 → 黄。旧判法看到一个契约失败就红。
+      expect(host.querySelector('[data-card-status-light]')?.getAttribute('data-tone')).toBe('warn')
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
+
+  it('turns the same card red only when the macro legs are gone too', async () => {
+    // 同样的跨资产失败，只是宏观这一路也没有有效答复：五行都拿不到数才是红。
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const client = { acquire: async () => ({ state: 'active', leaseId: 'lamp-lease', expiresAt: Date.now() + 30_000 }), query: async () => ({ state: 'unavailable', cause: 'contract' }), release: vi.fn(async () => ({ state: 'released' })) }
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
+        { client: client as never, macroState: 'unavailable', text })))
+      expect(host.querySelector('[data-card-status-light]')?.getAttribute('data-tone')).toBe('bad')
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
 })

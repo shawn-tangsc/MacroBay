@@ -349,16 +349,20 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
     macroAssets: { dxy: text.assetLabels.dxy, gold: text.assetLabels.gold }
   }, [text, snapshot])
   /**
-   * 卡头警告灯的四档（用户 2026-12-09「每张模块卡名字后面都有这个警告灯」）。
-   * **看行级状态，不看「有没有数据」**：几行里任意一行 `unreadable` 就是 bad；
-   * 全部读到但带的是旧数据 → warn；通道没接或全行未启用 → muted；其余 ok。
+   * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：红＝这张卡依赖的源**全部**调不通；
+   * 黄＝部分不通 / 部分格未接 / 旧数据；绿＝全通且新；灰＝整卡都没接 / 没启用。
+   * 判定只在 `crossAssetStatusLightTone` 里做；这里只交事实——跨资产快照挂掉只让三条行情线不通，
+   * 宏观两条腿照常读数就还是黄，不会因为一条路失败把整张卡判红。
    */
   const statusLightTone: CardStatusLightTone = crossAssetStatusLightTone({
-    rowIds: statusRows.map(row => row.id),
+    rows: statusRows,
     rowStateOf: id => rowStateOf(id as CrossAssetStatusId),
-    contractMismatch,
-    stale: sourceStatusStale !== undefined,
-    channelUnavailable
+    snapshot: channelUnavailable || contractMismatch ? 'unreachable' : snapshot === undefined ? 'loading' : 'reading',
+    indexUnavailable: snapshot?.indexSource === 'unavailable',
+    quotesStale: view.stale || sourceStatusStale !== undefined,
+    macroUnreachable: macroState === 'unavailable',
+    macroReadings: readings,
+    macroAsOfMs: snapshotAsOfMs
   })
   const language = useShellLanguage()
   /**

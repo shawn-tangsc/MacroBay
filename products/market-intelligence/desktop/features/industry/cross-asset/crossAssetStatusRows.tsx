@@ -14,8 +14,7 @@ import { Popover as FocusPopover } from '@platform/ui/components/popover'
 import { Info } from 'lucide-react'
 import { TriangleAlert } from 'lucide-react'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
-// 「偏旧」的阈值只认仓里那一处定义：另开一个数，两处迟早漂成两种说法（界面设计 2026-11-16）。
-import { dashboardPositioningPresentationPolicy } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { macroReadingStale } from './crossAssetFreshness'
 
 /**
  * 市场状态表里三行行情（纳指 / BTC / ETH）与它们共用的单元格、空行、末次收盘说明。
@@ -260,8 +259,7 @@ export function MacroStatusRow({ id, reading, text, formatTime, asOfMs }: {
    * 「偏旧」只认仓里那一处阈值（`staleAfterMs`），不另开一个数：两个数早晚会漂成两种说法。
    * 被供应商永久拒绝时换整句——「套餐不提供」是原因，不是另一种新鲜度（界面设计 2026-11-16）。
    */
-  const stale = reading !== undefined && asOfMs !== undefined &&
-    asOfMs - reading.atMs > dashboardPositioningPresentationPolicy.staleAfterMs
+  const stale = macroReadingStale(reading, asOfMs)
   const age = stale && reading !== undefined
     ? fillLabelParams(
         resolveText(crossAssetTextKeys.staleAsOf),
