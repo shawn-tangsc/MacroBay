@@ -15,7 +15,15 @@ export {
 export { createJobScheduleQueryService, type JobScheduleQueryService } from './runtime/jobScheduleQueryService'
 export { createJobRunSqliteRepository, type JobRunSqliteRepository } from './runtime/jobRunSqliteRepository'
 export { createJobRunSqliteStore, type JobRunSqliteStore } from './runtime/jobRunSqliteStore'
-export { jobRunRetentionPolicy, runJobRunRetention, scheduleJobRunRetention, type JobRunRetentionResult } from './runtime/jobRunRetention'
+export {
+  jobRunRetentionPolicy,
+  runJobRunRetention,
+  scheduleJobRunRetention,
+  sweepJobRunRetention,
+  type JobRunRetentionBudgetResult,
+  type JobRunRetentionLog,
+  type JobRunRetentionResult
+} from './runtime/jobRunRetention'
 export type { JobRunDailyAggregate, JobRunRetentionSweep } from './runtime/jobRunSqliteRepository'
 export { computeNextCronRunAt } from './runtime/jobCronSchedule'
 export {

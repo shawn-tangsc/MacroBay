@@ -56,6 +56,11 @@ export type JobRunSqliteRepository = {
   allocateRunId: () => string
   /** Aggregates runs older than `cutoff` into daily counters, then removes them. */
   purgeRunsOlderThan: (cutoff: string, batchLimit: number) => JobRunRetentionSweep
+  /**
+   * 仍早于 `cutoff` 的行数：清理到达预算上限时用它说清「还剩多少」，不许静默截断。
+   * 走 `idx_job_runs_created_at`，与 `purgeRunsOlderThan` 同一条件。
+   */
+  countRunsOlderThan: (cutoff: string) => number
   /** Daily counters, filtered by half-open UTC day window and definition prefix, both ascending. */
   listRunAggregates: (query?: JobRunAggregateQuery) => readonly JobRunDailyAggregate[]
   close: () => void
@@ -166,6 +171,12 @@ export function createJobRunSqliteRepository(path: string): JobRunSqliteReposito
         try { db.exec('rollback') } catch { /* preserve original failure */ }
         throw error
       }
+    },
+    countRunsOlderThan(cutoff) {
+      const row = db.prepare('select count(*) as total from job_runs where created_at < ?').get(cutoff) as
+        | { total?: number }
+        | undefined
+      return Number(row?.total ?? 0)
     },
     listRunAggregates(query = {}) {
       const conditions: string[] = []

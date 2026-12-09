@@ -1166,7 +1166,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   agentTaskSchedulerRuntimeService.syncFromState(await agentStore.getState())
   await mainWindowHost.loadAndMount() // 界面先上：会在界面体现状态的恢复（通道/任务/工具/巡检）都已完成。
   setDisposeTaskAutomationMaintenance(scheduleTaskAutomationMaintenance(taskAutomationMaintenance))
-  setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore))
+  setDisposeJobRunRetention(scheduleJobRunRetention(jobRunStore, { log: appLog.log }))
   const channelMaintenanceJobDeps = {
     deliveryCleanup: () => channelDeliveryMaintenance.runSlice(),
     deliveryRetry: () => channelDeliveryMaintenance.runRetrySlice(),
