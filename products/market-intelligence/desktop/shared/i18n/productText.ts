@@ -370,6 +370,23 @@ mi: miText['zh-CN'],
             /** 日历播报那一行的可访问名：点它去日历看那一场。 */
             openCalendarBroadcast: '打开 {time} 的日历播报',
             /**
+             * 殿里的「播报尝试」复盘区（界面设计 2026-12-09 签）：失败码必须显性可见；
+             * 档位写产品词、不露枚举值；同一批的「第 k 次」只能从这一列读。
+             */
+            broadcastAttempts: {
+              title: '播报尝试 · {count} 次',
+              allDeliveredMeta: '{count} 次全部交付',
+              batchHeader: '{time} · {mode} · 试了 {attempts} 次，{delivered} 次交付',
+              batchHeaderAllDelivered: '{time} · {mode} · {attempts} 次全部交付',
+              triggerMode: { manual: '手动', auto: '自动' },
+              attemptNo: '第 {n} 次',
+              delivered: '已交付',
+              failed: '失败',
+              objectMany: '{name} 等 {count} 条',
+              objectCountOnly: '{count} 条',
+              tiers: { '24h': '收盘播报', '2h': '两小时播报', '1h': '每小时播报', '10min': '十分钟播报', manual: '手动', daytype: '日型播报', other: '未知档位' }
+            },
+            /**
              * DSH 报错翻成读者句子（用户 2026-12-05「dsh 的报错是要发通知的」）。
              * 任务级失败复用它所属任务既有的那条通知，只有系统级（额度/DSH 没在跑）另发一条。
              */
@@ -2635,6 +2652,19 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             briefingFailed: 'This daily brief was not generated ({reason}). Open it to see this issue’s attempts.',
             briefingFailedUnknownReason: 'reason not recorded',
             openCalendarBroadcast: 'Open the calendar broadcast of {time}',
+            broadcastAttempts: {
+              title: 'Broadcast attempts · {count}',
+              allDeliveredMeta: '{count} delivered',
+              batchHeader: '{time} · {mode} · {attempts} attempts, {delivered} delivered',
+              batchHeaderAllDelivered: '{time} · {mode} · all {attempts} delivered',
+              triggerMode: { manual: 'Manual', auto: 'Automatic' },
+              attemptNo: 'Attempt {n}',
+              delivered: 'Delivered',
+              failed: 'Failed',
+              objectMany: '{name} (+{more} more)',
+              objectCountOnly: '{count} items',
+              tiers: { '24h': 'Close broadcast', '2h': 'Two-hour broadcast', '1h': 'Hourly broadcast', '10min': 'Ten-minute broadcast', manual: 'Manual', daytype: 'Day-type broadcast', other: 'Unknown tier' }
+            },
             dshFailure: {
               quota: 'The model account is out of credit, so today’s analyses did not run. They resume after a top-up.',
               unavailable: 'The local AI runtime is not running, so this one was not generated. Restarting the app brings it back.',
