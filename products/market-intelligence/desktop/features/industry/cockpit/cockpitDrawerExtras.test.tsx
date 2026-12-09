@@ -353,6 +353,112 @@ describe('第 ⑨ 段 · 清算热力图', () => {
     expect(host.textContent).toContain(DRAWER.heatmapEstimate)
   })
 
+  /**
+   * 2026-12-10 用户「这个热力图，我看不懂」：现价线、空格含义、y 轴 4–5 档、图例方向、
+   * 悬停读数。这里用升序价位档（服务侧就是升序）与几格 0 值来验。
+   */
+  const readableHeatmap: CockpitExtraProps = {
+    ...extras,
+    liquidationHeatmap: {
+      state: 'available', asOf: AS_OF, stale: false,
+      value: {
+        // 真实是 14 档 × 12 列；这里用 8 档 × 3 列，够验「y 轴 ≥4 档」与空格。
+        priceBands: Array.from({ length: 8 }, (_, index) => ({
+          lowPrice: 46_400 + index * 100,
+          highPrice: 46_500 + index * 100
+        })),
+        bucketAt: [bucketAt(2), bucketAt(1), bucketAt(0)],
+        cells: [
+          [1e6, 0, 8e6],
+          [0, 0, 0],
+          [0, 3e6, 0],
+          [0, 0, 0],
+          [2e6, 0, 0],
+          [0, 0, 0],
+          [0, 1e6, 0],
+          [4e6, 0, 6e6]
+        ]
+      }
+    }
+  }
+
+  it('现价线：横贯全图的虚线 + 右侧现价标签，用行情快照那份价', async () => {
+    const host = await mount({ extras: readableHeatmap, quote: { price: 47_000 } })
+    const chart = host.querySelector('[data-cockpit-extras="liquidation-heatmap"]')!
+    const line = chart.querySelector('[data-heat-price-line]')
+    expect(line, '没有现价线').not.toBeNull()
+    expect(line!.getAttribute('data-heat-price-line')).toBe('47000')
+    // 横贯绘图区：x1/x2 横跨整块图。
+    expect(Number(line!.getAttribute('x2')) - Number(line!.getAttribute('x1'))).toBeGreaterThan(500)
+    expect(line!.getAttribute('class')).toContain('price-line')
+    const label = chart.querySelector('[data-heat-price-label]')
+    expect(label?.textContent).toBe(`${DRAWER.heatmapPriceNow} 47,000`)
+  })
+
+  it('现价不在价位区间内：不画那条线（画在边上会被读成「刚好在那档」）', async () => {
+    const host = await mount({ extras: readableHeatmap, quote: { price: 60_000 } })
+    expect(host.querySelector('[data-heat-price-line]')).toBeNull()
+    expect(host.querySelector('[data-heat-price-label]')).toBeNull()
+  })
+
+  it('空格与三档分开：0 值不填色，有金额才上三档；底色与网格铺满绘图区', async () => {
+    const host = await mount({ extras: readableHeatmap, quote: { price: 47_000 } })
+    const chart = host.querySelector('[data-cockpit-extras="liquidation-heatmap"]')!
+    const cells = [...chart.querySelectorAll('[data-level]')]
+    // 夹具 24 格（8 档 × 3 列）里有 7 格有金额：只画这 7 个，没有 level=0 的填充。
+    expect(cells).toHaveLength(7)
+    expect(chart.querySelectorAll('[data-level="0"]')).toHaveLength(0)
+    expect(new Set(cells.map((cell) => cell.getAttribute('data-level')))).toEqual(new Set(['1', '2', '3']))
+    // 空格子只剩底色 + 网格（这两样铺满绘图区）。
+    expect(chart.querySelector('.mi-cockpit-drawer__heat-bg'), '没有底色，空格与背景分不开').not.toBeNull()
+    expect(chart.querySelector('.mi-cockpit-drawer__heat-grid'), '没有网格').not.toBeNull()
+  })
+
+  it('图例：待清算三档 + 「越亮越多」方向说明 + 空格的含义', async () => {
+    const host = await mount({ extras: readableHeatmap, quote: { price: 47_000 } })
+    const legend = host.querySelector('[data-cockpit-legend="heatmap"]')!
+    const text = legend.textContent ?? ''
+    expect(text).toContain(DRAWER.heatmapLegendPrefix)
+    expect(text).toContain('≤')
+    expect(text).toContain('≥')
+    expect(text, '没有方向说明').toContain(DRAWER.heatmapLegendBrighter)
+    expect(text, '没说清空格是什么意思').toContain(DRAWER.heatmapLegendEmpty)
+  })
+
+  it('y 轴 4–5 档带千分位；x 轴仍是 3 个时刻', async () => {
+    const host = await mount({ extras: readableHeatmap, quote: { price: 47_000 } })
+    const chart = host.querySelector('[data-cockpit-extras="liquidation-heatmap"]')!
+    const yTicks = [...chart.querySelectorAll('[data-price-tick]')].map((node) => node.textContent ?? '')
+    expect(yTicks.length).toBeGreaterThanOrEqual(4)
+    for (const tick of yTicks) expect(tick).toMatch(/^\d{1,3}(,\d{3})+$/)
+    expect(new Set(yTicks).size).toBe(yTicks.length)
+    expect(chart.querySelectorAll('[data-time-tick]')).toHaveLength(3)
+  })
+
+  it('悬停吸附到格子：浮层给「价位档 · 时刻 · 金额」，空格写无数据', async () => {
+    const host = await mount({ extras: readableHeatmap, quote: { price: 47_000 } })
+    const chart = host.querySelector<HTMLElement>('[data-cockpit-extras="liquidation-heatmap"]')!
+    Object.defineProperty(chart, 'getBoundingClientRect', {
+      value: () => ({ left: 0, top: 0, right: 720, bottom: 260, width: 720, height: 260 })
+    })
+    // 绘图区 68…704 × 14…232，8 行 3 列；最低那行（y≈218）第一列（x≈174）是 1e6 那格。
+    await act(async () => chart.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 174, clientY: 218 })))
+    const tip = host.querySelector<HTMLElement>('[data-heat-tooltip]')
+    expect(tip, '悬停后没有浮层').not.toBeNull()
+    const body = tip!.textContent ?? ''
+    expect(body).toContain('46,400–46,500')
+    expect(body).toMatch(/\d{2}-\d{2} \d{2}:\d{2}/)
+    expect(body).toContain('$1.0M')
+
+    // 同一行第二列是 0 值格：写「无数据」。
+    await act(async () => chart.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 386, clientY: 218 })))
+    expect(host.querySelector('[data-heat-tooltip]')?.textContent ?? '').toContain(DRAWER.heatmapCellEmpty)
+
+    // 移出图区收起。
+    await act(async () => chart.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })))
+    expect(host.querySelector('[data-heat-tooltip]')).toBeNull()
+  })
+
   it('没有热力图数据：这一段写未接，前面几块照常', async () => {
     const host = await mount({ extras })
     expect(host.querySelector('[data-cockpit-gap="liquidation-heatmap"]')).not.toBeNull()

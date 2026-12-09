@@ -372,6 +372,34 @@
   overflow: visible;
 }
 
+/* 热力图的底色与网格（2026-12-10）：空格子只显示这两样，与「有金额」一眼分开。 */
+.mi-cockpit-drawer__heat-bg { fill: var(--mi-dashboard-surface-muted); }
+.mi-cockpit-drawer__heat-grid { fill: none; stroke: var(--mi-dashboard-line); stroke-width: .5; opacity: .6; }
+
+/* 现价线：横贯全图的虚线 + 右侧标签（与其它图同一个实时价）。 */
+.mi-cockpit-drawer__heat-price-line {
+  stroke: var(--mi-dashboard-text);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: .85;
+}
+.mi-cockpit-drawer__heat-price-label {
+  fill: var(--mi-dashboard-text);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--mi-dashboard-surface-muted);
+  stroke-width: 3px;
+}
+
+/* 选中的格子描一圈：浮层说的是它，不遮住它。 */
+.mi-cockpit-drawer__heat-pick { fill: none; stroke: var(--mi-dashboard-text); stroke-width: 1.4; }
+
+/* 图例里那句「待清算」前缀与两条说明：与色块同一行，读起来是一句话。 */
+.mi-cockpit-drawer__legend-prefix { color: var(--mi-dashboard-text); }
+.mi-cockpit-drawer__legend-note { color: var(--mi-dashboard-muted); }
+
 .mi-cockpit-drawer__heat-1 { fill: var(--mi-dashboard-liquidation-1); }
 .mi-cockpit-drawer__heat-2 { fill: var(--mi-dashboard-liquidation-2); }
 .mi-cockpit-drawer__heat-3 { fill: var(--mi-dashboard-liquidation-3); }

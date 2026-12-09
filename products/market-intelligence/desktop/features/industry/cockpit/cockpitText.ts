@@ -115,6 +115,12 @@ export type CockpitDrawerText = Readonly<{
   sectionHeatmapHow: string
   /** 图内固定标注：这是模型估算，不是交易所强平数据。 */
   heatmapEstimate: string
+  /** 热力图图例与悬停（2026-12-10）：现价、三档前缀、方向说明、空格含义、空格读数。 */
+  heatmapPriceNow: string
+  heatmapLegendPrefix: string
+  heatmapLegendBrighter: string
+  heatmapLegendEmpty: string
+  heatmapCellEmpty: string
   /** 第 ⑩ 段：清算地图（2026-12-09，用户点名）。 */
   anchorMap: string
   sectionMapHow: string

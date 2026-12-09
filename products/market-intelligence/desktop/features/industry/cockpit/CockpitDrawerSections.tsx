@@ -19,9 +19,10 @@ import { WindowTabs } from '../positioning/positioningWindowTabs'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
 import { CockpitLiquidationBars } from './CockpitLiquidationBars'
 import {
-  CockpitLiquidationOrders, CockpitLiquidationHeatmapView, CockpitLiquidationMap,
+  CockpitLiquidationOrders, CockpitLiquidationMap,
   CockpitWhalePositions
 } from './CockpitDrawerExtras'
+import { CockpitLiquidationHeatmapView } from './CockpitLiquidationHeatmap'
 import type { CockpitExtraProps } from './cockpitExtraData'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
 import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
@@ -183,7 +184,8 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       </Section>
 
       <Section id="heatmap" title={text.anchorHeatmap} how={text.sectionHeatmapHow} tone={tones.heatmap}>
-        <CockpitLiquidationHeatmapView extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
+        <CockpitLiquidationHeatmapView extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime}
+          {...(props.quote === undefined ? {} : { quote: props.quote })} />
       </Section>
 
       {/* 爆仓历史柱与实时爆仓列表**并排**（用户 2026-12-09）：左 55% / 右 45%，
