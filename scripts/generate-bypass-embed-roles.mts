@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { agentRoles } from '../products/market-intelligence/contracts/agentRoles'
-import { zodiacRolePersona } from '../products/market-intelligence/agents/agents/zodiacAgentSeed'
+import { zodiacPresetPersona } from '../products/market-intelligence/agents/agents/zodiacAgentSeed'
 
 const roles = agentRoles.map((role) => ({
   id: role.agentId,
@@ -19,7 +19,7 @@ const roles = agentRoles.map((role) => ({
   skillDir: role.skillIds[0]!.replace(/-skill-v\d+$/u, ''),
   skillDirs: role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, '')),
   tools: [...role.toolIds],
-  persona: zodiacRolePersona(role)
+  persona: zodiacPresetPersona(role)
 }))
 
 const outDir = join(process.cwd(), 'build')

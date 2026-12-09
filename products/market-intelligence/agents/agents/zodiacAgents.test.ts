@@ -126,6 +126,23 @@ describe('十二生肖智能体', () => {
     }
   })
 
+  it('发帖角色的旁路 persona 带同一份发帖写法，其余角色不带', () => {
+    for (const role of agentRoles) {
+      const preset = BYPASS_PRESETS.find((entry) => entry.id === role.agentId)!
+      const persona = preset.personaPrefix
+      const publication = role.skillIds.includes('publish-write-skill-v1')
+      if (publication) {
+        // 六条规则必须在 persona 里：DS Bot 读的是这一份，不是产品库那份。
+        expect(persona, role.agentId).toContain('publish-write')
+        expect(persona, role.agentId).toContain('不得套用')
+        expect(persona, role.agentId).toContain('形态硬约束')
+      } else {
+        expect(persona, role.agentId).not.toContain('不得套用')
+        expect(persona, role.agentId).not.toContain('形态硬约束')
+      }
+    }
+  })
+
   it('shows up in the bypass roster: presets and id list both follow this table', () => {
     // 「AI（直连）」那一栏显示的是旁路侧的 bot；预置与名单都由构建期脚本从这张表渲染，
     // 平台不手写第二份。缺一条生肖、或 name/order/skill 与表不一致，这条就红。

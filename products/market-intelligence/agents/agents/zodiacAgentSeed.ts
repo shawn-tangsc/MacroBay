@@ -92,6 +92,18 @@ export function legacyZodiacPersonaPrefixes(role: AgentRole): readonly string[] 
   return (['zh-CN', 'en-US'] as const).map((language) => `${BYPASS_DATA_GUARD}\n\n${legacyPersona(role, language)}\n\n`)
 }
 
+/**
+ * 旁路（嵌入端）那份预设的 persona：**与产品库同一份来源**，不许手写第二份。
+ *
+ * 2026-12-09 的坑：生成脚本只取了一句「按顺序读三本技能」，没拼 writingBlock，
+ * 于是产品库有六条规则、嵌入端只有一句话——它当然照旧写分析报告。
+ * 发帖角色在这里把同一份发帖写法整段带上；其余角色保持原样（它们用分析写法，由产品库的 instructions 带）。
+ */
+export function zodiacPresetPersona(role: AgentRole, language: AppLanguage = 'zh-CN'): string {
+  const base = zodiacRolePersona(role, language)
+  return isPublicationRole(role) ? `${base}\n\n${renderPublicationWritingBlock()}` : base
+}
+
 export function buildZodiacAgentSeed(
   role: AgentRole,
   providers: SafeModelProvider[] = [],
