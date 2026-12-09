@@ -45,12 +45,14 @@ which reads as a dull disc on screen. So it is re-laid for 12px:
   and highlight — that was the root cause of the dull look.
 - **Body colour:** the tone keeps 90% (only 10% of the theme's strongest ink) — anything more looks
   grey at this size.
-- **Glass shell:** a 1px opaque bright rim, a weak white edge, top-left lighting, bottom transmission;
-  a 33%×25% specular (about 4×3px at 90% white), a small glint and a bottom caustic patch. The light
-  theme has its own variant (body pressed to 72%, dark glass rim) or white on white loses the edge.
-- **Outer light (cut twice, now small):** `::before` at `inset: -24%`, 34/18/6/1% fading by 70%;
-  shadows `0 0 5px 1px` at 55% and `0 0 10px 3px` at 21%. Measured 32/4/1 grey steps at 2/6/10px from
-  the ball edge, zero by 10px.
+- **Glass shell:** the **outermost 1px is an opaque `deep` hard edge** (it blocks the outer light so the
+  ball's boundary stops looking fuzzy); the white hairline moved one pixel inside (tone mixed 30% white,
+  28% opaque), plus top-left lighting and bottom transmission; a 17%×13% specular (about 2×1.5px at 70%
+  white), a small glint and a bottom caustic patch. The light theme presses the body to 72%.
+- **Outer light (cut twice, now small):** `::before` at `inset: -24%`, but the first 80% is
+  transparent — light starts only outside the ball edge so the two do not bleed into each other — then
+  34/12/3% fading out; shadows `0 0 5px 1px` at 55% and `0 0 10px 3px` at 21%. Measured 32/4/1 grey
+  steps at 2/6/10px from the ball edge, zero by 10px.
 - **Red ripple:** 12px → 28px, start opacity .6, 1.8s loop; not played under `prefers-reduced-motion`.
 
 Measured (1x, real palette and this stylesheet, 140×140): the weakest interior pixel on the dark card

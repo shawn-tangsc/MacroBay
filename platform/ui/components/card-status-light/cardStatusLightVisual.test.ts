@@ -183,8 +183,8 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     // 半径写死 6px：默认 farthest-corner 会把「主体」推到 9.6px，12px 的球走不到。
     expect(background).toContain('circle 6px at 34% 28%')
     for (const stop of [
-      'white 0%',
-      'white 14%',
+      'var(--csl-hi) 0%',
+      'var(--csl-hi) 14%',
       'var(--csl-hi) 45%',
       'var(--csl-mid) 65%',
       'var(--csl-solid) 82%',
@@ -208,8 +208,8 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     const specular = ruleBlock(LIGHT_CSS, '.card-status-light::after')
     expect(specular).toContain('left: 17%')
     expect(specular).toContain('top: 12%')
-    expect(specular).toContain('width: 33%')
-    expect(specular).toContain('height: 25%')
+    expect(specular).toContain('width: 17%')
+    expect(specular).toContain('height: 13%')
     expect(specular).toContain('rotate(-36deg)')
     // 参考里这块高光不模糊：「小、亮、边缘清楚」。
     expect(specular).not.toContain('blur')
@@ -220,10 +220,11 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     const halo = ruleBlock(LIGHT_CSS, '.card-status-light::before')
     expect(halo).toContain('inset: -24%')
     expect(halo).toContain('z-index: -1')
-    for (const alpha of ['34%', '18%', '6%', '1%']) {
+    // 光只画在球边之外：前 80% 透明，之后才开始淡出，球边内外不互相渗透。
+    expect(halo).toContain('transparent 80%')
+    for (const alpha of ['34%', '12%', '3%']) {
       expect(halo).toContain(`var(--csl-core) ${alpha}, transparent`)
     }
-    expect(halo).toContain('transparent 70%')
     // 自己的层叠上下文：`z-index:-1` 只排到球后面，不会跑到卡面后面。
     expect(base()).toContain('isolation: isolate')
   })
@@ -232,6 +233,7 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     const shadow = /box-shadow:([\s\S]*?);/u.exec(base())?.[1] ?? ''
     // 玻璃亮边 1px（参考 2px 缩到 0.13px，12px 上按判据取最小可见 1px）。
     expect(shadow).toContain('inset 0 0 0 1px')
+    expect(shadow).toContain('inset 0 0 0 2px')
     expect(shadow).toContain('inset 0.9px 1px 1.4px')
     expect(shadow).toContain('inset -1.2px -1.4px 2px')
     expect(shadow).toContain('inset 0 -1px 1.4px')
@@ -310,7 +312,7 @@ describe('CardStatusLight：色值只从配色变量与 color-mix 推导', () =>
     // 白核与最暗的边缘是这颗球的物理端点，不是调色板里的颜色；除它们之外不许出现任何具名颜色。
     const named = code().match(/\b(?:red|blue|green|yellow|orange|purple|pink|gray|grey|cyan|magenta|lime|navy|teal)\b/giu) ?? []
     expect(named).toEqual([])
-    expect(code()).toContain('white 0%')
+    expect(code()).toContain('var(--csl-hi) 0%')
     expect(code()).toMatch(/color-mix\(in srgb, var\(--csl-solid\) \d+%, black\)/u)
   })
 

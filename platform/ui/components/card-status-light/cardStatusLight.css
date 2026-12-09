@@ -34,7 +34,10 @@
   --csl-edge: color-mix(in srgb, var(--csl-solid) 97%, black);
   --csl-deep: color-mix(in srgb, var(--csl-solid) 96%, black);
   /* 玻璃亮边：深色卡面上是白边（参考的玻璃外壳）；浅色卡面另给一档深边，见下面的主题块。 */
-  --csl-glass-rim: white;
+  /* 最外一圈：deep 档的不透明硬边——挡住球外那层光，球边不再糊。 */
+  --csl-glass-rim: var(--csl-deep);
+  /* 内侧第二圈：本色提亮（主体混白 30%）的细白边，28% 不透明，不许比球体本身亮。 */
+  --csl-inner-rim: color-mix(in srgb, color-mix(in srgb, var(--csl-solid) 70%, white) 28%, transparent);
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -63,8 +66,8 @@
     ),
     radial-gradient(
       circle 6px at 34% 28%,
-      white 0%,
-      white 14%,
+      var(--csl-hi) 0%,
+      var(--csl-hi) 14%,
       var(--csl-hi) 45%,
       var(--csl-mid) 65%,
       var(--csl-solid) 82%,
@@ -78,7 +81,7 @@
    */
   box-shadow:
     inset 0 0 0 1px var(--csl-glass-rim),
-    inset 0 0 0 0.3px color-mix(in srgb, white 12%, transparent),
+    inset 0 0 0 2px var(--csl-inner-rim),
     inset 0.9px 1px 1.4px color-mix(in srgb, white 42%, transparent),
     inset -1.2px -1.4px 2px color-mix(in srgb, black 3%, transparent),
     inset 0 -1px 1.4px color-mix(in srgb, white 28%, transparent),
@@ -97,13 +100,15 @@
   inset: -24%;
   z-index: -1;
   border-radius: 50%;
+  /* 只画球边之外的一段环：0–80% 透明（这一圈被球体盖住，也不许透上来），80% 之后才开始发光。 */
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--csl-core) 34%, transparent) 0%,
-    color-mix(in srgb, var(--csl-core) 18%, transparent) 26%,
-    color-mix(in srgb, var(--csl-core) 6%, transparent) 46%,
-    color-mix(in srgb, var(--csl-core) 1%, transparent) 62%,
-    transparent 70%
+    transparent 0%,
+    transparent 80%,
+    color-mix(in srgb, var(--csl-core) 34%, transparent) 82%,
+    color-mix(in srgb, var(--csl-core) 12%, transparent) 89%,
+    color-mix(in srgb, var(--csl-core) 3%, transparent) 95%,
+    transparent 100%
   );
   pointer-events: none;
 }
@@ -117,13 +122,13 @@
   position: absolute;
   left: 17%;
   top: 12%;
-  width: 33%;
-  height: 25%;
+  width: 17%;
+  height: 13%;
   border-radius: 50%;
   background: radial-gradient(
     ellipse at 42% 38%,
-    color-mix(in srgb, white 90%, transparent) 0%,
-    color-mix(in srgb, white 90%, transparent) 40%,
+    color-mix(in srgb, white 70%, transparent) 0%,
+    color-mix(in srgb, white 70%, transparent) 46%,
     color-mix(in srgb, white 40%, transparent) 70%,
     transparent 100%
   );
