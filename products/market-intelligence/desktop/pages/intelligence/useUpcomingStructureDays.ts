@@ -140,11 +140,27 @@ export function useClockCalendarWindow(input: Readonly<{
   const reader = useRef(input.readCalendarMonth)
   reader.current = input.readCalendarMonth
   const { enabled, asOf, today, locale, nowIso } = input
+  /**
+   * 「现在」只从 ref 里取最新值，**不进依赖**（Chief 2026-12-10 查实的那场 12 次/秒）：
+   * 宿主（`DashboardMacroRow`）每次渲染现算 `nowIso`，而它一变这个 effect 就重跑——
+   * 一次跑读**今天到 +30 天跨的两个月**，于是每一帧都打两条月读 IPC，日志里就是
+   * 2026-12 / 2027-01 交替、8 分钟 6117 条。跨月读只需分钟粒度：依赖降成「哪一分钟」。
+   */
+  const readAsOf = useRef(asOf)
+  readAsOf.current = asOf
+  const readNowIso = useRef(nowIso)
+  readNowIso.current = nowIso
+  const asOfMinute = typeof asOf === 'string' ? asOf.slice(0, 16) : undefined
+  const nowIsoMinute = typeof nowIso === 'string' ? nowIso.slice(0, 16) : undefined
+  /** 上一次落到状态里的内容签名：同一分钟重算出来的同一份结果不再重设状态（省掉一轮子组件重渲染）。 */
+  const signature = useRef('')
   useEffect(() => {
     const read = reader.current
+    const asOf = readAsOf.current
     if (!enabled || read === undefined || asOf === undefined || today.length < 10) {
       setWindow((previous) => (previous.days.length === 0 && Object.keys(previous.survey).length === 0
         ? previous : { days: [], survey: {} }))
+      signature.current = ''
       return undefined
     }
     let current = true
@@ -153,14 +169,18 @@ export function useClockCalendarWindow(input: Readonly<{
       .then((pages) => {
         if (!current) return
         const events = pages.flatMap((page) => page?.events ?? [])
-        setWindow({
+        const next: ClockCalendarWindow = {
           days: upcomingStructureDays({ today, locale, events: events as never }),
-          survey: surveyExpectationsFrom({ nowIso: nowIso ?? `${today}T00:00:00.000Z`, events: events as never })
-        })
+          survey: surveyExpectationsFrom({ nowIso: readNowIso.current ?? `${today}T00:00:00.000Z`, events: events as never })
+        }
+        const key = `${next.days.length}|${Object.keys(next.survey).length}|${today}`
+        if (key === signature.current) return
+        signature.current = key
+        setWindow(next)
       })
-      .catch(() => { if (current) setWindow({ days: [], survey: {} }) })
+      .catch(() => { if (current) { signature.current = ''; setWindow({ days: [], survey: {} }) } })
     return () => { current = false }
-  }, [enabled, asOf, today, locale, nowIso])
+  }, [enabled, asOfMinute, today, locale, nowIsoMinute])
   return window
 }
 
