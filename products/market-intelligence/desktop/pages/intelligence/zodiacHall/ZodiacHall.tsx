@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { X } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import { StateView } from '@platform/ui/components/state'
+import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import type { WorkLogActivitySnapshot } from '../../../../service/intelligence/store/workLogActivity'
 import type { WorkLogActorStatus } from '../../../../contracts/workLog'
@@ -163,7 +163,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
 
       {feed.items.length === 0 ? (
         feed.status === 'error'
-          ? <StateView state="error" reasonCode="unreadable" />
+          ? <StateView
+            state="error"
+            reasonCode="unreadable"
+            action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: props.onRetry }}
+          />
           : feed.status === 'ready'
             ? <StateView state="empty" reasonCode="not-yet" />
             : <StateView state="loading" />
