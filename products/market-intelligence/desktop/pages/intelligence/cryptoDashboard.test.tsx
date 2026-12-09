@@ -1951,18 +1951,19 @@ describe('the defensive premium band', () => {
     // **两张图同一套 grid**（用户 2026-12-09：「右图右边空一大块」「以子鼠内容区两边为准」）。
     // 左 32 留给两图各自的 Y 轴刻度；右 12 —— 此前 16 / 28 两张不同，右图因此比左图多缩 12，
     // 加上末点日期居中向右溢出半个标签宽，看着就是不贴边。
-    expect(option.grid).toMatchObject({ left: 32, right: 0, top: 12, bottom: 2 })
+    expect(option.grid).toMatchObject({ left: 24, right: 0, top: 12, bottom: 2 })
     const skewGrid = skewChartOption({ points: skewPoints(30), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
       .grid as { left: number; right: number; bottom: number }
-    expect(skewGrid).toMatchObject({ left: 32, right: 0, bottom: 2 })
+    expect(skewGrid).toMatchObject({ left: 24, right: 0, bottom: 2 })
     // **判据是绘图区等宽**：同列宽下左右两图净宽必须相等，这才是「右缘落在同一条竖线」的可判形式。
     expect(skewGrid.bottom).toBe((option.grid as { bottom: number }).bottom)
     expect(skewGrid.left).toBe((option.grid as { left: number }).left)
     expect(skewGrid.right).toBe((option.grid as { right: number }).right)
-    const leftNet = 420 - 32 - (option.grid as { right: number }).right
+    const leftNet = 420 - 24 - (option.grid as { right: number }).right
     const rightNet = 420 - skewGrid.left - skewGrid.right
-    // 净宽 388 = 420 − 32（刻度窝）− 0：图要吃到图位右缘，那一侧由卡根的 12 负责呼吸。
-    expect(leftNet).toBe(388)
+    // 净宽 396 = 420 − 24（刻度窝）− 0：左轴收到 24（用户 2026-12-09「数轴放小一点」），
+    // 右缘仍吃到图位边。
+    expect(leftNet).toBe(396)
     expect(rightNet).toBe(leftNet)
     // 横轴跟着数据走（不是钉住 30 天的窗口）：5 个读数就只印 5 个刻度，首日就是数据最早那天。
     const axis = (option.xAxis as { data: string[]; axisLabel: { interval: (index: number) => boolean } }).data

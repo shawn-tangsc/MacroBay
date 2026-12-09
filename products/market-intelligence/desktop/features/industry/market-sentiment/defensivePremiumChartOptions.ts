@@ -44,9 +44,10 @@ const CHART_WINDOW_DAYS = 30
 
 /** 偏斜：图位 168 里扣掉上面 12、下面 24（日期），中间 132 给曲线。
  *  单位名 2026-11-22 起重排：不再画在图里，改由读数字与行名带出（`10.9 百分点`）。 */
-// 左 32：偏斜格是最右一格、紧挨仪表列，`10.4` 这种四字符标签在 left 8 时会画到框外压到仪表上
-// （ECharts 6 不认 containLabel，只能显式留窝；界面 2026-11-22 要求复核的就是这里）。
-const SKEW_GRID = { left: 32, right: 0, top: 12, bottom: 2, containLabel: true } as const
+// 左 **24**（用户 2026-12-09「数轴的宽度放小一点」；原 32 偏宽）。这是**绘图留白**，不是间距——
+// 它按标签实测宽度定，不是主档值：`100` 三个字符加 8 的间距约 24，再多就是白留的。
+// 底线是「三位数不许被裁」：真机上 100 若贴边或压线，退 26，不回 32。
+const SKEW_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: true } as const
 
 /**
  * 恐惧贪婪的留白：左右下三项维持改造前那套，上 34 → 12（量程 `指数 0–100` 挪到行名后缀，图里不再有那行字）。
@@ -58,9 +59,8 @@ const SKEW_GRID = { left: 32, right: 0, top: 12, bottom: 2, containLabel: true }
  * `containLabel`（会警告并要求改用 outerBounds），所以只能显式留出刻度与日期的落脚处——
  * 三个字符的 `100` 加 8 的间距约 32。左列自己也限宽 176，两头一起保证不越界。
  */
-// 右留白 16（界面 2026-11-24）：这张图右边没有刻度、只剩末位日期居中要约 15，28 那一截是白留的。
-// 右图（偏斜）的 32 不动——`10.4` 这种四字符标签加 8 间距就是 32，再收会裁字。
-const FEAR_GREED_GRID = { left: 32, right: 0, top: 12, bottom: 2, containLabel: true } as const
+// 右 0：右缘要吃到图位边（= 卡边 − 12），呼吸由卡根 padding 负责；见下方 alignMaxLabel 那段。
+const FEAR_GREED_GRID = { left: 24, right: 0, top: 12, bottom: 2, containLabel: true } as const
 
 function axisLabelFormatter(day: string): string {
   // 源日就是 `YYYY-MM-DD`：只印月-日，不换算时区、不带钟点。
