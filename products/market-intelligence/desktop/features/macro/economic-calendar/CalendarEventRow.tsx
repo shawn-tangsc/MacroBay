@@ -43,7 +43,16 @@ export function CalendarEventRow({ item, text, statusNow, onSelect, marketSource
   repeatCountLabel?: string
 }) {
   const title = item.source === 'market' ? item.event.title : text.events[item.event.labelKey]
-  const time = item.time ?? text.unifiedDay.timePending
+  /**
+   * **「会期」不是「待定」**（用户 2026-12-09）：FOMC 议息那类会期行只有日期、没有公布时刻，
+   * 以前时间位写「待定」，和同一天那条有时刻的政策声明并排，读者会读成「决议没时间」。
+   * 判据：官方会议类且没有时刻；市场侧只有日期（`timePrecision='date'`）的央行活动。
+   * 决议的具体时刻由另一条（政策声明）表达，这一条只说「这是会期」。
+   */
+  const sessionOnly = item.source === 'official'
+    ? item.event.category === 'monetary-policy' && item.event.scheduledAt === undefined
+    : item.event.timePrecision === 'date' && item.event.eventType === 'central-bank-activity'
+  const time = sessionOnly ? text.unifiedDay.timeSession : (item.time ?? text.unifiedDay.timePending)
   const attempt = item.source === 'market'
     ? marketSources.find(source => source.eventType === item.event.eventType)?.latestAttempt
     : undefined

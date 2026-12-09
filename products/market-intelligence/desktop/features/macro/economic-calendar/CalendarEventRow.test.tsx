@@ -58,6 +58,30 @@ it('uses only localized time and full accessible topic for both event sources', 
   } finally { await act(async () => root.unmount()) }
 }, MOUNT_TIMEOUT_MS)
 
+/**
+ * **「会期」与「几点公布」要分得清**（用户 2026-12-09）：FOMC 议息那类是会期行（只有日期、
+ * 没有公布时刻），时间位显示「待定」会和同一天那条有时刻的政策声明并排误读成「决议没时间」。
+ * 判据：会期行的时间位不出现「待定」。红证：改回 `timePending` → 本用例红。
+ */
+it('labels a session-only central-bank event as a session, never as TBD', async () => {
+  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const text = productText['zh-CN'].pages.intelligence.portal.calendar
+  const host = document.createElement('div'); const root = createRoot(host)
+  const official = { key: 'official:fomc', source: 'official', date: '2026-12-09',
+    event: { eventKey: 'US.FOMC.2026-12-09', labelKey: 'fomc', category: 'monetary-policy' } } as CalendarEventItem
+  const market = { key: 'market:fomc', source: 'market', date: '2026-12-09', time: '08:00',
+    event: { eventKey: 'fomc-1', title: '议息会议', eventType: 'central-bank-activity', timePrecision: 'date',
+      importance: 'high', source: 'us-federal-reserve' } } as unknown as CalendarEventItem
+  try {
+    await act(async () => root.render(<CalendarEventRow item={official} text={text} statusNow="2026-12-09T00:00:00.000Z" onSelect={() => {}} />))
+    expect(host.textContent).toContain(text.unifiedDay.timeSession)
+    expect(host.textContent).not.toContain(text.unifiedDay.timePending)
+    await act(async () => root.render(<CalendarEventRow item={market} text={text} statusNow="2026-12-09T00:00:00.000Z" onSelect={() => {}} />))
+    expect(host.textContent).toContain(text.unifiedDay.timeSession)
+    expect(host.textContent).not.toContain(text.unifiedDay.timePending)
+  } finally { await act(async () => root.unmount()) }
+}, MOUNT_TIMEOUT_MS)
+
 it('shows the provider country before the title, and never a country for an official event', async () => {
   const { CalendarEventRow } = await import('./CalendarEventRow')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
