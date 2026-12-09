@@ -56,7 +56,8 @@
   gap: 6px;
   min-height: calc(var(--line-card-title) + 8px);
   padding: 4px 0;
-  background: var(--surface);
+  /* 不吸顶，所以不要不透明底：留着就是一道压在内容上的色带。 */
+  background: none;
 }
 
 /* 图标按行内尺寸，别把行高撑开；点击区仍由 IconButton 自己保证 ≥20×20。 */
