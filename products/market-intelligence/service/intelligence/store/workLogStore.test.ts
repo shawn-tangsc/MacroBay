@@ -362,6 +362,18 @@ describe('workLog.detail：整条 revision 链与正文过期', () => {
     expect(result.bodyState).toBe('ok')
   })
 
+  it('指针指向别的库（日报期号/播报批）时答 unknown：证不了「在」，也不冒充「已清理」', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    store.appendWorkLog(aiAction({ detailRef: { edition: '2026-12-09:day' } }))
+
+    const result = store.detail('run:run-1')
+    expect(result.bodyState).toBe('unknown')
+    expect(result.reasonCode).toBe('body-in-other-store')
+    expect(result.bodyRetentionDays).toBeUndefined()
+  })
+
   it('指针指向的运行被保留期删掉后：bodyState=expired，带原因码与 14 天，不返回空', () => {
     const db = database()
     migrateAnalysisSchema(db, 7)

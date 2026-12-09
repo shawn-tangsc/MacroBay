@@ -114,8 +114,11 @@ export type WorkLogListItem = Readonly<{
   titleParams: Readonly<Record<string, unknown>>
   occurredAt: string
   recordedAt: string
-  /** 这一行指回的正文还在不在（`detailRef` 指向的运行/摘要被保留期删了就是 `expired`）。 */
-  bodyState: 'ok' | 'expired'
+  /**
+   * 这一行指回的正文还在不在：`expired` = 本库能证明它被清理了；`unknown` = 指针指向**别的库**
+   * （日报期号、播报批 id），本库证不了——不许把「证不了」说成「没问题」。
+   */
+  bodyState: 'ok' | 'expired' | 'unknown'
   detailRef: Readonly<Record<string, unknown>>
 }>
 
@@ -131,9 +134,9 @@ export type WorkLogPage = Readonly<{
 export type WorkLogDetail = Readonly<{
   workKey: string
   items: readonly WorkLogListItem[]
-  /** 整条链的正文状态：最新那一行指回的正文被清理了就是 `expired`，**不许返回空**。 */
-  bodyState: 'ok' | 'expired'
-  reasonCode?: 'body-retention-elapsed'
+  /** 整条链的正文状态：本库能证明被清理＝`expired`；指向别的库＝`unknown`，**不许返回空**。 */
+  bodyState: 'ok' | 'expired' | 'unknown'
+  reasonCode?: 'body-retention-elapsed' | 'body-in-other-store'
   bodyRetentionDays?: number
 }>
 
@@ -279,7 +282,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   const PAGE_DEFAULT_LIMIT = 50
   const PAGE_MAX_LIMIT = 100
 
-  function bodyStateOf(detailRef: Readonly<Record<string, unknown>>): 'ok' | 'expired' {
+  function bodyStateOf(detailRef: Readonly<Record<string, unknown>>): 'ok' | 'expired' | 'unknown' {
     const runId = detailRef.runId
     if (typeof runId === 'string' && runId !== '') {
       return database.prepare('select 1 as present from mi_analysis_runs where id=?').get(runId) === undefined ? 'expired' : 'ok'
@@ -288,7 +291,9 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     if (typeof summaryId === 'string' && summaryId !== '') {
       return database.prepare('select 1 as present from mi_analysis_summaries where id=?').get(summaryId) === undefined ? 'expired' : 'ok'
     }
-    // 指到别的库（日报期号、播报批 id）或没有指针：本库证不了「已清理」，不许冒充 expired。
+    // 指到别的库（日报期号、播报批 id）：本库既证不了「在」也证不了「清了」，答 unknown。
+    // 等那两个库给出「这一版还在不在」的读口，再升级成 ok/expired（Chief 2026-12-09）。
+    if (typeof detailRef.edition === 'string' || typeof detailRef.broadcast === 'string') return 'unknown'
     return 'ok'
   }
 
@@ -386,9 +391,13 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     if (latest === undefined) {
       return Object.freeze({ workKey, items, bodyState: 'ok' })
     }
-    return latest.bodyState === 'expired'
-      ? Object.freeze({ workKey, items, bodyState: 'expired', reasonCode: 'body-retention-elapsed', bodyRetentionDays: WORK_LOG_BODY_RETENTION_DAYS })
-      : Object.freeze({ workKey, items, bodyState: 'ok' })
+    if (latest.bodyState === 'expired') {
+      return Object.freeze({ workKey, items, bodyState: 'expired', reasonCode: 'body-retention-elapsed', bodyRetentionDays: WORK_LOG_BODY_RETENTION_DAYS })
+    }
+    if (latest.bodyState === 'unknown') {
+      return Object.freeze({ workKey, items, bodyState: 'unknown', reasonCode: 'body-in-other-store' })
+    }
+    return Object.freeze({ workKey, items, bodyState: 'ok' })
   }
 
   return Object.freeze({ appendWorkLog, statusSummary, list, detail })
