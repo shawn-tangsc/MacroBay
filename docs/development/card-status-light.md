@@ -35,35 +35,34 @@ that job to callers would mean every product writes its own four synonyms for th
 
 ## How it is painted
 
-A **solid, saturated bead** (user, 2026-12-09, rejecting the previous version: "you just made the
-glow bigger, it is still not bright and it looks ugly"):
+Built from the user's second reference on 2026-12-09 (`glow_orb (1).html`, a glowing glass orb),
+scaled from 184px to 12px (×0.0652), with the outer light cut one step by the same day's decision
+("reduce the glow"):
 
-- **12px core** (a one-off size-tier change that day: 8 → 12; a 22px card header has room; §5 is
-  synced by the UI line).
-- **Solid:** the fill is the tone itself, mixed only 15% toward the theme's strongest ink for a little
-  depth — not "white centre plus coloured rim", and not washed out.
-- **Sphere feel:** one small sheen at 32%/28%, fading out by 32%, so it never reaches the middle —
-  the centre pixel stays the saturated tone, which is the pixel the contrast judgement uses.
-- **Outer light** (user, same evening: "the ball is there, can you make it glow?"): three
-  `box-shadow` layers — 6px / 70%, 12px / 38%, 20px / 15% (red 82/46/20, grey 48/24/8), bright right
-  at the edge. Measured 2px outside the bead: 31 grey steps (red 43); 6px: 5 (red 8); 10px: 2;
-  14px: ≤1; zero by 16px — contained inside 14px, not last round's twenty-something-pixel haze.
-  No `::before` halo layer: the three shadows are enough.
-- **Red ripple:** the concentric ring node is rendered only for `tone="bad"`, expanding from 12px to
-  about 28px, opacity .8 → 0, one 1.8s cycle, infinite. Under `prefers-reduced-motion: reduce` it
-  does not play; the static soft edge stays.
+- **Ball:** a seven-stop radial gradient lit at 34%/28% — white 0% → clear core 10% → highlight 24% →
+  mid 42% → body 62% → edge 80% → deep 100% — plus a 48%/46% clear-core layer, a 42%/20% glint and a
+  bottom caustic patch. Every stop is derived from the tone; `white`/`black` are the two physical
+  endpoints of the glass, not palette colours.
+- **Glass shell:** a 1px bright rim (the reference's 2px scales to 0.13px; 1px is the smallest visible
+  step at 12px), a weak white edge, top-left lighting, a bottom-right thickness shadow and bottom
+  transmission. The light theme gets its own variant: darker ramp and a dark glass rim — white on
+  white would eat the boundary.
+- **Specular:** `::after`, 17%/12%, 30%×18%, −36°, no blur (the reference keeps it "small, bright,
+  sharp").
+- **Outer light (after the cut):** `::before` at `inset: -40%`, radial 40/20/7/2% fading by 74%;
+  shadows `0 0 6px 1px` at 55% and `0 0 14px 4px` at 30%. No black drop shadow: there is no room for
+  one at 12px.
+- **Red ripple:** 12px → about 28px, start opacity .6, 1.8s loop; not played under
+  `prefers-reduced-motion`.
 
-Measured (1x, real palette values and this component's stylesheet, headless render at 140×140):
+Measured (1x, real palette and this stylesheet, headless render at 140×140; grey steps from the ball
+edge): before the cut, +2/6/10/14px read 59/36/17/6; after it, 44/13/5/1 (light 57/18/7/2). From half
+a metre away there is no haze left, yet the ball still reads as lit.
 
-| | Centre | Rim | Contrast to the card | Outer light radius |
-| --- | --- | --- | --- | --- |
-| Dark green | `#5cc985` | `#58bf7e` | 8.59 : 1 | ~10px (zero by 14px) |
-| Dark red | `#e56569` | `#da6164` | 5.42 : 1 | ~10px (zero by 14px) |
-| Light green | `#2b6e47` | `#357550` | 5.74 : 1 | ~10px (zero by 14px) |
-| Light red | `#ac2e34` | `#af373d` | 6.16 : 1 | ~10px (zero by 14px) |
-
-The 4.5:1 threshold is enforced by `cardStatusLightVisual.test.ts`, computed from the real palette —
-changing a tone colour or the mix share turns it red.
+Contrast: on the dark card the weakest interior pixel is 4.98:1 (red), the rest 6.5–7.9; the light
+card's body and edge are 5.2–6.2. **On a light card the white core and specular only reach 1.0–2.6:1**
+— white on white is the physical ceiling, and the reference itself is an orb on a dark stage; there
+the body and the dark glass rim carry it.
 
 ## Class names
 
@@ -71,6 +70,8 @@ changing a tone colour or the mix share turns it red.
 
 ## Dimensions
 
-**12px** diameter (before 2026-12-09 it was 8px plus a 1px ring, 10px in total). The ring is gone: a
-12px solid bead is already distinguishable on both card faces. Soft edge and ripple are painted
-outside the box and take no layout space.
+**12px** diameter (before 2026-12-09 it was 8px plus a 1px ring, 10px in total). Outer light and
+ripple are painted outside the box and take no layout space. The reference is a 184px orb: at 12px
+the seven-stop ramp only has 6px of radius, and the reference's 1% (2px) bright rim becomes 8% of the
+diameter — the proportions are exact, the weaker sphere feel is decided by size, not by a
+copied-wrong ratio.

@@ -161,15 +161,15 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
   it('fills the whole bead with the tone colour and keeps it saturated', () => {
     // 「实心、饱和」的判据：底色与档位色同色相、饱和度不被洗淡；不是「白心 + 色边」。
     const share = solidShare()
-    expect(share).toBeGreaterThan(0.8)
+    expect(share).toBeGreaterThan(0.7)
     for (const theme of ['dark', 'light'] as const) {
       for (const tone of TONES) {
         const token = themeColor(theme, TONE_TOKEN[tone])
         const bead = solid(theme, tone)
         if (chroma(token) > 16) {
           expect(Math.abs(hue(bead) - hue(token))).toBeLessThan(6)
-          // 往主题墨色混 12% 只该压掉一点彩度，不该把球洗成灰调。
-          expect(chroma(bead)).toBeGreaterThan(chroma(token) * 0.8)
+          // 往主题墨色混 24% 只该压掉一点彩度，不该把球洗成灰调（实测保留 76% 彩度）。
+          expect(chroma(bead)).toBeGreaterThan(chroma(token) * 0.7)
         }
         // 中心不是白点：最亮通道明显低于白。
         expect(Math.max(...bead)).toBeLessThan(250)
@@ -177,42 +177,82 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     }
   })
 
-  it('puts the sheen off-centre and small, so the centre stays the tone colour', () => {
+  it('builds the seven-stop main gradient from the reference orb, centred at 34%/28%', () => {
     const background = /background:([\s\S]*?);/u.exec(base())?.[1] ?? ''
-    // 高光在左上 32%/28%，到 32% 就淡没了——够不到圆心，中心那一像素还是饱和的档位色。
-    expect(background).toContain('radial-gradient(circle at 32% 28%')
-    expect(background).toMatch(/transparent 32%/u)
-    expect(base()).toContain('var(--csl-solid)')
+    // 参考 `glow_orb (1).html`：白 0% → 透亮核 10% → 亮部 24% → 中间色 42% → 主体 62% → 边缘 80% → 加深 100%。
+    expect(background).toContain('circle at 34% 28%')
+    for (const stop of [
+      'white 0%',
+      'var(--csl-ice) 10%',
+      'var(--csl-hi) 24%',
+      'var(--csl-mid) 42%',
+      'var(--csl-solid) 62%',
+      'var(--csl-edge) 80%',
+      'var(--csl-deep) 100%'
+    ]) {
+      expect(background).toContain(stop)
+    }
+    // 透亮核心是另一层，位置与参考一致（48%/46%）。
+    expect(background).toContain('circle at 48% 46%')
+    // 七段都从档位色推出来，不是写死的色值。
+    for (const name of ['ice', 'hi', 'mid']) {
+      expect(base()).toContain(`--csl-${name}: color-mix(in oklab, var(--csl-solid)`)
+    }
+    for (const name of ['edge', 'deep']) {
+      expect(base()).toContain(`--csl-${name}: color-mix(in srgb, var(--csl-solid)`)
+    }
   })
 
-  it('glows in three layers, and none of them is a 20px+ haze', () => {
+  it('adds the reference specular as a rotated pseudo-element, sharp and small', () => {
+    const specular = ruleBlock(LIGHT_CSS, '.card-status-light::after')
+    expect(specular).toContain('left: 17%')
+    expect(specular).toContain('top: 12%')
+    expect(specular).toContain('width: 30%')
+    expect(specular).toContain('height: 18%')
+    expect(specular).toContain('rotate(-36deg)')
+    // 参考里这块高光不模糊：「小、亮、边缘清楚」。
+    expect(specular).not.toContain('blur')
+  })
+
+  it('draws the halo in ::before, with the reference fade stops', () => {
+    const halo = ruleBlock(LIGHT_CSS, '.card-status-light::before')
+    expect(halo).toContain('inset: -40%')
+    expect(halo).toContain('z-index: -1')
+    // 用户 2026-12-09 拍板「辉光降低」：透明度收一档到 .40/.20/.07/.02。
+    for (const alpha of ['40%', '20%', '7%', '2%']) {
+      expect(halo).toContain(`var(--csl-core) ${alpha}, transparent`)
+    }
+    expect(halo).toContain('transparent 74%')
+    // 自己的层叠上下文：`z-index:-1` 只排到球后面，不会跑到卡面后面。
+    expect(base()).toContain('isolation: isolate')
+  })
+
+  it('lays the glass shell: bright rim, lit top-left, thick dark bottom-right, bottom glow', () => {
     const shadow = /box-shadow:([\s\S]*?);/u.exec(base())?.[1] ?? ''
-    expect(shadow).toContain('0 0 6px')
-    expect(shadow).toContain('0 0 12px')
-    expect(shadow).toContain('0 0 20px')
-    // 上限钉死：最外层 20px 模糊、15% 浓度，实测 14px 内收干净；
-    // 再大就是被用户否掉的二十几像素雾圈（上一版 26–30px）。
-    expect(shadow).not.toMatch(/0 0 (?:2[1-9]|[3-9]\d)px/u)
-    expect(base()).toContain('--csl-glow-near: 70%')
-    expect(base()).toContain('--csl-glow-mid: 38%')
-    expect(base()).toContain('--csl-glow-far: 15%')
+    // 玻璃亮边 1px（参考 2px 缩到 0.13px，12px 上按判据取最小可见 1px）。
+    expect(shadow).toContain('inset 0 0 0 1px')
+    expect(shadow).toContain('inset 0.9px 1px 1.4px')
+    expect(shadow).toContain('inset -1.2px -1.4px 2px')
+    expect(shadow).toContain('inset 0 -1px 1.4px')
+    // 两层外发光按拍板收一档：6px/1px/.55、14px/4px/.30。
+    expect(shadow).toContain('0 0 6px 1px')
+    expect(shadow).toContain('0 0 14px 4px')
+    expect(shadow).toContain('55%, transparent)')
+    expect(shadow).toContain('30%, transparent)')
   })
 
-  it('orders the four tones: red brightest, green and amber together, grey weakest but not off', () => {
-    const percent = (block: string, name: string): number => {
-      const match = new RegExp(`--${name}:\\s*(\\d+(?:\\.\\d+)?)%`, 'u').exec(block)
-      if (match === null) throw new Error(`缺少 --${name}`)
-      return Number(match[1])
+  it('derives every tone from its own palette variable, with no per-tone override', () => {
+    const tone = (name: string, variable: string): void => {
+      const block = ruleBlock(LIGHT_CSS, `.card-status-light--${name}`)
+      expect(block).toContain(`--csl-core: var(--${variable})`)
+      // 七段渐变、玻璃内阴影与光晕都从 --csl-core 推出来：任何一档都不许自己再写一组色。
+      expect(block).not.toContain('csl-solid')
+      expect(block).not.toContain('box-shadow')
     }
-    const bad = ruleBlock(LIGHT_CSS, '.card-status-light--bad')
-    const muted = ruleBlock(LIGHT_CSS, '.card-status-light--muted')
-    for (const layer of ['csl-glow-near', 'csl-glow-mid', 'csl-glow-far'] as const) {
-      expect(percent(bad, layer)).toBeGreaterThan(percent(base(), layer))
-      expect(percent(muted, layer)).toBeLessThan(percent(base(), layer))
-      expect(percent(muted, layer)).toBeGreaterThan(0)
-    }
-    expect(ruleBlock(LIGHT_CSS, '.card-status-light--ok')).not.toContain('csl-glow')
-    expect(ruleBlock(LIGHT_CSS, '.card-status-light--warn')).not.toContain('csl-glow')
+    tone('ok', 'success')
+    tone('warn', 'caution')
+    tone('bad', 'danger')
+    tone('muted', 'muted')
   })
 })
 
@@ -241,7 +281,7 @@ describe('CardStatusLight：红档的波纹与「减少动态效果」', () => {
     const diameter = 12 * Number(end)
     expect(diameter).toBeGreaterThanOrEqual(26)
     expect(diameter).toBeLessThanOrEqual(30)
-    expect(/0%\s*\{[^}]*opacity:\s*0?\.8\b/u.test(LIGHT_CSS)).toBe(true)
+    expect(/0%\s*\{[^}]*opacity:\s*0?\.6\b/u.test(LIGHT_CSS)).toBe(true)
     expect(/100%\s*\{[^}]*opacity:\s*0\b/u.test(LIGHT_CSS)).toBe(true)
   })
 
@@ -265,9 +305,12 @@ describe('CardStatusLight：色值只从配色变量与 color-mix 推导', () =>
     expect(code()).not.toMatch(/\bhsla?\(/u)
   })
 
-  it('uses the `white` keyword exactly once — the physical ceiling, not a palette colour', () => {
-    expect(code().match(/\bwhite\b/gu) ?? []).toHaveLength(1)
-    expect(code()).toContain('color-mix(in oklab, var(--csl-solid)')
+  it('uses only `white` and `black` as the physics endpoints of the ramp — no other named colour', () => {
+    // 白核与最暗的边缘是这颗球的物理端点，不是调色板里的颜色；除它们之外不许出现任何具名颜色。
+    const named = code().match(/\b(?:red|blue|green|yellow|orange|purple|pink|gray|grey|cyan|magenta|lime|navy|teal)\b/giu) ?? []
+    expect(named).toEqual([])
+    expect(code()).toContain('white 0%')
+    expect(code()).toMatch(/color-mix\(in srgb, var\(--csl-solid\) \d+%, black\)/u)
   })
 
   it('takes each tone colour from its own palette variable', () => {
