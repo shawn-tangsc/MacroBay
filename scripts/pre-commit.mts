@@ -258,6 +258,22 @@ if (drifted.length > 0) {
  * 这条判据必须来自机器产物。用「输出里出现守卫路径」判会被骗——守卫路径写错时 vitest 会把
  * 传进去的过滤器回显在报错里（2026-12-10 实测）。
  */
+/**
+ * 守卫清单里每一条都得真的存在。
+ *
+ * 实测（2026-12-10）：清单里写错一条路径，vitest 把它当过滤器，其余守卫照跑、退出码仍是 0——
+ * 那条守卫就**静静地从检查里消失**了，没有任何红。清单是我们自己写的来源数据，存在性可以查。
+ */
+const missingGuards = GUARDS.filter((guard) => !existsSync(join(root, guard)))
+if (missingGuards.length > 0) {
+  const verdict = notCheckedVerdict(
+    '守卫清单里有不存在的路径，这一笔没法确保每条守卫都跑了',
+    missingGuards.join('\n')
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+  process.exit(1)
+}
+
 const guardReportDir = mkdtempSync(join(tmpdir(), 'macrobay-guards-'))
 const guardReportPath = join(guardReportDir, 'guards.json')
 // 一次性清理：成功、失败、后面任何一步 exit 都会走到（否则 /tmp 里每次提交留一个目录）。
