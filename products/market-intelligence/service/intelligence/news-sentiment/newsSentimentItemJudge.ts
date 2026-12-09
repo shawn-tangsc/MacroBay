@@ -97,7 +97,6 @@ export function createNewsSentimentItemJudge(deps: {
     const call = async (
       field: string,
       messages: readonly FieldQuestionMessage[],
-      _attempt: number,
       _maxTokens: number
     ): Promise<FieldCallResult> => {
       if (!deps.takeCall()) {
@@ -153,6 +152,10 @@ export function createNewsSentimentItemJudge(deps: {
         // 真实用量：每问一条（服务端不回的那一问缺席，不用估算冒充）。
         promptTokens: scored.promptTokens,
         estimatedInputTokens: scored.estimatedInputTokens,
+        // 主流资产那一问的答案与它对应的强度：收标尺改完之后要看分布
+        // （「否 + 4」还剩多少条），两个数必须写进同一条日志，否则没法对账。
+        mainstream: scored.mainstream,
+        strength: scored.strength,
         reasonState: scored.reasonState,
         titleTranslationState: scored.titleTranslationState
       })

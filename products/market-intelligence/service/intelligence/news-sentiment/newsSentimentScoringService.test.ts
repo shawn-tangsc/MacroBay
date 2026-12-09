@@ -951,7 +951,7 @@ describe('未挂上的晚绑定不许静默', () => {
 })
 
 describe('newsSentimentScoringService 四问链路（invokeText）', () => {
-  type Answers = { direction?: string[]; strength?: string[]; reason?: string[]; title?: string[] }
+  type Answers = { direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[] }
 
   async function fieldHarness(options: {
     language: 'zh-CN' | 'en-US'
@@ -978,13 +978,15 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         ? 'audience'
         : text.includes('quotes:')
           ? 'facts'
-        : text.includes('eventKind')
-          ? 'direction'
-          : text.includes('integer from 1 to 5')
-            ? 'strength'
-            : text.includes('strength:')
-              ? 'reason'
-              : 'title'
+          : text.includes('Answer with ONLY 是 or 否')
+            ? 'mainstream'
+            : text.includes('eventKind')
+              ? 'direction'
+              : text.includes('integer from 1 to 5')
+                ? 'strength'
+                : text.includes('strength:')
+                  ? 'reason'
+                  : 'title'
       asked.push(field)
       if (options.failCalls === true) {
         return { ok: false as const, errorCode: 'provider-error', httpStatus: 502, responseBodyPreview: 'bad gateway from model host', trace: { taskId: 't', durationMs: 1 } }
@@ -994,6 +996,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         facts: [`facts: 交易所被盗，主流资产承压。\nquotes: ${BODY.slice(0, 40)}`],
         audience: ['做 ETH 合约的短线交易者'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
+        mainstream: answers.mainstream ?? ['是'],
         strength: answers.strength ?? ['4'],
         reason: answers.reason ?? ['交易所被盗，主流资产承压'],
         title: answers.title ?? ['交易所被盗']
@@ -1033,10 +1036,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const { store, service, invokeText, asked, getAppLanguage } = await fieldHarness({ language: 'zh-CN' })
     const result = await service.scoreItems({})
 
-    // 事实问在最前面：中文界面 5 次（事实/方向/强度/理由/标题）。
-    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 6 })
-    expect(asked).toEqual(['facts', 'direction', 'strength', 'reason', 'title', 'audience'])
-    expect(invokeText).toHaveBeenCalledTimes(6)
+    // 中文界面 7 次：事实 / 方向 / 主流资产 / 强度 / 结论 / 标题 / 受众（每问只问一次）。
+    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 7 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'reason', 'title', 'audience'])
+    expect(invokeText).toHaveBeenCalledTimes(7)
     // 语言只读一次（评分那一刻），不在每问里各读一遍。
     expect(getAppLanguage).toHaveBeenCalledTimes(1)
 
@@ -1071,10 +1074,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     })
     const result = await service.scoreItems({})
 
-    // 英文界面跳过标题问：事实 + 方向 + 强度 + 理由 = 4 次。
-    expect(result).toMatchObject({ processed: 1, modelCalls: 5 })
-    expect(asked).toEqual(['facts', 'direction', 'strength', 'reason', 'audience'])
-    expect(invokeText).toHaveBeenCalledTimes(5)
+    // 英文界面整问跳过标题：事实 / 方向 / 主流资产 / 强度 / 结论 / 受众 = 6 次。
+    expect(result).toMatchObject({ processed: 1, modelCalls: 6 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'reason', 'audience'])
+    expect(invokeText).toHaveBeenCalledTimes(6)
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
     expect(record?.titleZh).toBeUndefined()
     expect(record?.titleTranslationState).toBe('not-needed')
@@ -1082,22 +1085,24 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(record?.scoredLanguage).toBe('en-US')
   })
 
-  it('方向两次无效 → 整条未评分、不写半份记录、原因写 model-invalid-output', async () => {
-    const { store, service } = await fieldHarness({
+  it('方向答不出来（只问一次）→ 整条未评分、不写半份记录、原因写 model-invalid-output', async () => {
+    const { store, service, invokeText } = await fieldHarness({
       language: 'zh-CN',
-      answers: { direction: ['sideways | BTC | other', 'sideways | BTC | other'] }
+      answers: { direction: ['sideways | BTC | other', 'neutral | BTC | other'] }
     })
     const result = await service.scoreItems({})
 
     expect(result).toMatchObject({ processed: 0, unjudged: 1, rules: 0 })
     expect(result.unscored['model-invalid-output']).toBe(1)
+    // 不追问：事实 + 方向各一次就停（第二次那个"正确"答案没有被问过）。
+    expect(invokeText).toHaveBeenCalledTimes(2)
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
   })
 
-  it('理由问不到 → 极性与强度照写、记具名失败码；判定不受拖累', async () => {
+  it('结论问不到（只问一次）→ 极性与强度照写、记具名失败码；判定不受拖累', async () => {
     const { store, service } = await fieldHarness({
       language: 'zh-CN',
-      answers: { reason: ['', ''] }
+      answers: { reason: ['', '偏空：这次不许被问到'] }
     })
     const result = await service.scoreItems({})
 
