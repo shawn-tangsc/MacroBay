@@ -133,7 +133,7 @@ describe('真实发布快照：Q2 关键变量非空', () => {
     // 具名缺口：说清缺的是哪一族，而不是留一个空段。
     expect(answer?.gapReason).toBe('slice-empty')
     expect(answer?.text).toContain('利率、美元与黄金的读数')
-    expect(answer?.text).toContain('一条都没读到')
+    expect(answer?.text).toContain('这次没读到')
     // 空手问模型只会得到一个编出来的数：这一问一次都不许调。
     expect(asked).not.toContain('variables')
     expect(result.kind).toBe('ok')
@@ -201,6 +201,6 @@ describe('档位配置那条路：族名透传后，空切片仍写具名缺口'
     const gap = partial.answers.find(answer => answer.questionId === 'variables')
     expect(gap?.gapReason).toBe('slice-empty')
     expect(gap?.text).toContain('利率、美元与黄金的读数')
-    expect(gap?.text).toContain('一条都没读到')
+    expect(gap?.text).toContain('这次没读到')
   })
 })

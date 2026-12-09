@@ -133,6 +133,11 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty]: '查询结果为空',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.evidenceUnavailable]: '证据不可用',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable]: '与其他数据不可比',
+    // 合约拥挤度那三条（2026-12-07 架构师签）：没配 / 读失败 / 确实没有，三种必须分开写。
+    'futures-crowding-not-configured': '合约拥挤度这一路没配置',
+    'futures-crowding-unavailable': '合约拥挤度这次没读到',
+    'futures-crowding-empty': '合约拥挤度今天没有档位',
+    'futures-crowding-position-unknown': '合约拥挤度这一档判断不了现价在哪一侧',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable]: '经济日历不可用',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarEmpty]: '经济日历为空',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarConsensusUnavailable]: '缺少市场预期值',
