@@ -172,6 +172,11 @@ export function registerCalendarEventReminder(input: Readonly<{
         ...(event.countryCode === null || event.countryCode === undefined
           ? {} : { countryCode: event.countryCode }),
         ...(tier === 1 || tier === 2 ? { tier } : {}),
+        /**
+         * 码要带给播报：决议类（FOMC 声明等）没有分级也没有 `importance`，档位判据靠它
+         * （用户 2026-12-09）。码不上屏，只用于 `isDecisionEventMetricKey`。
+         */
+        ...(metricKey === undefined ? {} : { metricKey }),
         ...(official.kind === 'verified' ? { officialUrl: official.url } : {}),
         // 类型词（用户 2026-12-04）：三档闭集与日历页同一份，事件没有类型就不写这一节。
         ...(event.eventType === undefined ? {} : { category: event.eventType }),

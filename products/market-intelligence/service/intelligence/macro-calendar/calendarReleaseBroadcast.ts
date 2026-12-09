@@ -3,6 +3,7 @@ import {
   type CalendarReminderImportance,
   type CalendarReminderSettings
 } from '../../../contracts/calendarEventReminder'
+import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
 
 /**
  * **发布前播报**（用户 2026-12-03 定稿）：四档时点、按对象逐条、只播不解读。
@@ -56,6 +57,12 @@ export type CalendarBroadcastEvent = Readonly<{
   importance?: CalendarReminderImportance
   /** 指标分级：1 一级、2 二级；没有指标码的央行活动与事件没有这个字段。 */
   tier?: 1 | 2
+  /**
+   * 对象的指标/事件码（`eventNameKey`）：播报档位要用它判「是不是决议类」——
+   * 决议类（FOMC 声明、议息、政策利率决议）没有分级也没有 `importance`，但要四档
+   * （用户 2026-12-09 拍板：只认决议类，发布会不并入）。码本身不上屏。
+   */
+  metricKey?: string
   /**
    * 官网页地址（**只从码表的 `officialSource` 取**，`verified` 才有）。
    * 待核 / 无指标码一律不带：宁可没有链接，也不拿机构主页顶。
@@ -136,8 +143,17 @@ export function calendarBroadcastRemainingMinutes(scheduledAtMs: number, nowMs: 
  *
  * **不看有没有指标码**（用户 2026-12-03）：FOMC 决议、主席讲话、无码的高重要性事件都算。
  */
-export function isCalendarBroadcastable(event: Pick<CalendarBroadcastEvent, 'tier' | 'importance'>): boolean {
-  return event.tier === 1 || event.tier === 2 || event.importance === 'high'
+export function isCalendarBroadcastable(
+  event: Pick<CalendarBroadcastEvent, 'tier' | 'importance' | 'metricKey'>
+): boolean {
+  if (event.tier === 1 || event.tier === 2 || event.importance === 'high') return true
+  /**
+   * **决议类没有分级也要四档**（用户 2026-12-09 拍板，Chief 定「只认决议类」）：FOMC 声明、
+   * 议息、政策利率决议在库里 `importance` 是空的、也没有指标码分级，按旧判据只配一小时前一次。
+   * 判据复用 `isDecisionEventMetricKey`（含三条事件码与 `US.FOMC.<日期>` 码形），
+   * **不另写第二份清单**；发布会不并入（同一场决议只提醒一次，问答半场再播是噪音）。
+   */
+  return event.metricKey !== undefined && isDecisionEventMetricKey(event.metricKey)
 }
 
 /**
@@ -146,7 +162,9 @@ export function isCalendarBroadcastable(event: Pick<CalendarBroadcastEvent, 'tie
  *
  * 两档是节奏，不是筛对象——所以这个函数**永不为空**：日历页上有的行，都播。
  */
-export function broadcastOffsetsFor(event: Pick<CalendarBroadcastEvent, 'tier' | 'importance'>): readonly number[] {
+export function broadcastOffsetsFor(
+  event: Pick<CalendarBroadcastEvent, 'tier' | 'importance' | 'metricKey'>
+): readonly number[] {
   return isCalendarBroadcastable(event) ? CALENDAR_BROADCAST_OFFSET_MINUTES : [CALENDAR_BROADCAST_SINGLE_OFFSET_MINUTES]
 }
 

@@ -110,6 +110,29 @@ describe('发布前播报：同一发布时刻合成一条', () => {
     expect(result.candidates).toHaveLength(1)
   })
 
+  /**
+   * **决议类没有分级也要四档**（用户 2026-12-09 拍板）：FOMC 声明/议息/政策利率决议在库里
+   * `importance` 是空的、也没有指标码分级——按旧判据只配一小时前一次，读者没收到提醒。
+   * 判据复用 `isDecisionEventMetricKey`，不另写清单；**发布会不并入**（同一场决议只提醒一次）。
+   * 红证：去掉 `isCalendarBroadcastable` 里的决议类那一支 → 四档用例只剩 60 分钟那一档。
+   */
+  it('决议类（FOMC 声明 / 议息日期码）没有 importance 也走四档；发布会不并入', () => {
+    for (const metricKey of ['evt.monetary-policy-statement', 'evt.fomc', 'US.FOMC.2026-12-09']) {
+      for (const offsetMinutes of CALENDAR_BROADCAST_OFFSET_MINUTES) {
+        const { candidates } = scanAt(offsetMinutes, [
+          event({ metricKey, tier: undefined, importance: undefined, title: 'FOMC' })
+        ])
+        expect(candidates, `${metricKey} @ ${offsetMinutes}`).toHaveLength(1)
+        expect(candidates[0]!.offsetMinutes).toBe(offsetMinutes)
+      }
+    }
+    // 发布会不并入决议类：没有 importance 就只播一小时前一次
+    expect(scanAt(1440, [event({ metricKey: 'evt.monetary-policy-press-conference', tier: undefined, importance: undefined })]).candidates)
+      .toHaveLength(0)
+    expect(scanAt(60, [event({ metricKey: 'evt.monetary-policy-press-conference', tier: undefined, importance: undefined })]).candidates)
+      .toHaveLength(1)
+  })
+
   it('二级指标同样四档都播', () => {
     const { candidates } = scanAt(10, [event({ tier: 2, importance: 'medium' })])
     expect(candidates).toHaveLength(1)
