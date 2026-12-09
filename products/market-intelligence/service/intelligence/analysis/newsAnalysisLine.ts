@@ -103,8 +103,10 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     // （2026-12-09 截图：有中文译文却印了英文标题）。
     const factTitle = (() => {
       const value = typeof triggeredFact?.value === 'string' ? triggeredFact.value : ''
-      const segment = value.split('｜')[1]?.trim()
-      return segment !== undefined && segment.length > 0 ? segment : undefined
+      const segment = value.split('｜')[1]?.trim() ?? ''
+      // 只认「看起来像标题」的那一段：夹具/老快照里这一位常是占位符（`title`），
+      // 拿它当标题会印出「刚刚收到消息：title」。
+      return segment.length >= 8 && /[\p{Script=Han}]/u.test(segment) ? segment : undefined
     })()
     const newsTitle = factTitle ?? triggeredFact?.subjectLabel?.trim()
     const newsUrl = triggeredFact?.sourceUrl

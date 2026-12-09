@@ -104,13 +104,18 @@ export function newsEventTimeText(
  * RSS/News/Feed 是我们采集方式的尾巴，不是读者认识的那个来源。规则只此一处；
  * 清洗后为空就不显示来源行，绝不回落成内部 id。
  */
-const SOURCE_SUFFIX = /\s*(?:RSS|News|Feed|新闻流|快讯)\s*$/iu
+// 只剥**采集方式**的尾巴：`RSS` / `Feed` / 中文那几个，以及大写的 `News`（`CoinDesk News Feed`）。
+// 小写 `news` 可能是来源自己的名字（`Binance Square news` 是注册表里的展示名），剥了就是改人家名字。
+const SOURCE_SUFFIX = /\s*(?:RSS|Feed|新闻流|快讯)\s*$/iu
+const SOURCE_SUFFIX_CASED = /\s+News\s*$/u
 
 export function cleanNewsSourceName(label: string | undefined): string | undefined {
   let value = label?.trim() ?? ''
   if (value.length === 0) return undefined
   // 可能连着好几个尾巴（`CoinDesk News Feed`）：循环剥到不再命中。
-  while (SOURCE_SUFFIX.test(value)) value = value.replace(SOURCE_SUFFIX, '').trim()
+  while (SOURCE_SUFFIX.test(value) || SOURCE_SUFFIX_CASED.test(value)) {
+    value = value.replace(SOURCE_SUFFIX, '').replace(SOURCE_SUFFIX_CASED, '').trim()
+  }
   return value.length === 0 ? undefined : value
 }
 
