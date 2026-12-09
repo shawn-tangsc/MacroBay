@@ -41,7 +41,7 @@ function refused(message: string): Response {
 
 const plans = buildRosterPlans({ sharedWriting: '共用写法段落' })
 
-describe('角色清单：三个手写的 + 十二个生肖都启用', () => {
+describe('角色清单：三条内置角色已退役，只剩十二个生肖', () => {
   it('十二个生肖全部进名单，顺序跟着 12 行表（鼠牛虎兔龙蛇马羊猴鸡狗猪）', () => {
     const zodiac = ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))
     expect(zodiac).toEqual([
@@ -50,10 +50,12 @@ describe('角色清单：三个手写的 + 十二个生肖都启用', () => {
     ])
   })
 
-  it('宏观事件 / 舆情 / 日报三条，字段一致', () => {
-    // 手写三条（用户要求保留）＋ 这一轮启用的三个生肖（子鼠/亥猪/酉鸡）。
-    expect(ENABLED_ROSTER_IDS.slice(0, 3)).toEqual(['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'])
-    expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))).toHaveLength(12)
+  it('用户 2026-12-10 退役的三条不再进名单，剩下 12 条全是生肖', () => {
+    // 退役只从名单里拿掉，不删除任何代码或技能；已有 bot 由启动期退役流程删掉。
+    for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']) {
+      expect(ENABLED_ROSTER_IDS).not.toContain(retired)
+    }
+    expect(ENABLED_ROSTER_IDS).toHaveLength(12)
     expect(plans.map((plan) => plan.id)).toEqual(ENABLED_ROSTER_IDS)
     for (const plan of plans) {
       expect(plan.model).toBe('deepseek-official/deepseek-flash')
@@ -463,8 +465,8 @@ describe('失败隔离：单条失败不许拖停后面的动作', () => {
       if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
       const parsed = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string } }
       endpoints.push(`${parsed.endpoint}:${parsed.payload.name ?? ''}`)
-      if (parsed.endpoint === 'create-bot' && parsed.payload.name === '宏观事件分析师') {
-        return new Response(JSON.stringify({ ok: false, error: { message: 'A Bot named 宏观事件分析师 already exists' } }), { status: 200 })
+      if (parsed.endpoint === 'create-bot' && parsed.payload.name === '子鼠 · 市场状态') {
+        return new Response(JSON.stringify({ ok: false, error: { message: 'A Bot named 子鼠 · 市场状态 already exists' } }), { status: 200 })
       }
       if (parsed.endpoint === 'create-bot') return created('session-ok')
       return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
@@ -481,10 +483,10 @@ describe('失败隔离：单条失败不许拖停后面的动作', () => {
     })
     // 第一条失败只进 partialFailures，不设致命 failure
     expect(outcome.failure).toBeUndefined()
-    expect(outcome.partialFailures?.map((entry) => entry.id)).toEqual(['macro-event-analyst'])
-    // 后两条角色仍然建了
+    expect(outcome.partialFailures?.map((entry) => entry.id)).toEqual(['zodiac-rat'])
+    // 后面的角色仍然建了
     expect(outcome.created.map((entry) => entry.id)).toEqual(
-      expect.arrayContaining(['news-sentiment-analyst', 'daily-brief-editor'])
+      expect.arrayContaining(['zodiac-ox', 'zodiac-tiger'])
     )
     // Chief 的人设动作也执行了
     expect(outcome.created.map((entry) => entry.id)).toContain('chief:instructions')
@@ -775,74 +777,6 @@ describe('祖师爷权限：注册即「仅可查看」（2026-12-06）', () => 
   })
 })
 
-describe('内置角色只隐藏不删除（2026-12-07）', () => {
-  const planName = (id: string): string => buildRosterPlans({ sharedWriting: 'x' }).find((plan) => plan.id === id)?.name ?? id
-
-  const run = async (bots: Array<Record<string, unknown>>, responder?: (endpoint: string, payload: Record<string, unknown>) => Response) => {
-    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
-    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
-      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
-      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
-      bodies.push(body)
-      return responder === undefined
-        ? new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
-        : responder(body.endpoint, body.payload)
-    }) as unknown as typeof fetch
-    const outcome = await ensureDsBotRoster({
-      url: URL_WITH_TOKEN,
-      plans: buildRosterPlans({ sharedWriting: 'x' }),
-      existingNames: bots.map((bot) => bot.name as string),
-      existingBots: bots as never,
-      fetchImpl,
-      sessionExists: () => true,
-      log: (event, fields) => events.push({ event, fields })
-    })
-    return { outcome, bodies, events }
-  }
-
-  const allBots = (hidden: boolean) => ['daily-brief-editor', 'macro-event-analyst', 'news-sentiment-analyst'].map((id, index) => ({
-    id: `session-${index}`, name: planName(id), instructions: '有', avatarImage: 'data:image/png;base64,X', hidden
-  }))
-
-  it('a 三个都已 hidden → 一条 set-flags 都不发，只记 skipping', async () => {
-    const { bodies, events } = await run(allBots(true))
-    expect(bodies.some((body) => body.endpoint === 'set-flags')).toBe(false)
-    expect(events.filter((entry) => entry.event === 'bypass.roster.builtin-hidden-skipping')).toHaveLength(3)
-  })
-
-  it('b 其中一个是 false → 只对它发一次', async () => {
-    const bots = allBots(true)
-    bots[1]!.hidden = false
-    const { bodies } = await run(bots)
-    const flags = bodies.filter((body) => body.endpoint === 'set-flags')
-    expect(flags).toHaveLength(1)
-    expect(flags[0]?.payload).toMatchObject({ id: 'session-1', hidden: true })
-  })
-
-  it('c 服务端拒绝 → 记 failed 带原文，其它两个照做', async () => {
-    const bots = allBots(false)
-    const { events, outcome } = await run(bots, (endpoint, payload) =>
-      endpoint === 'set-flags' && payload.id === 'session-0'
-        ? new Response(JSON.stringify({ ok: false, error: { message: 'Unknown conversation' } }), { status: 200 })
-        : new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
-    )
-    const failed = events.find((entry) => entry.event === 'bypass.roster.builtin-hidden-failed')
-    expect(failed?.fields).toMatchObject({ id: 'daily-brief-editor' })
-    expect(JSON.stringify(failed?.fields)).toContain('Unknown conversation')
-    expect(events.filter((entry) => entry.event === 'bypass.roster.builtin-hidden')).toHaveLength(2)
-    expect(outcome.partialFailures?.some((entry) => entry.id === 'daily-brief-editor')).toBe(true)
-  })
-
-  it('d 名单里那只 bot 不存在（用户真删了）→ 跳过不报错', async () => {
-    const bots = allBots(true).slice(0, 2)
-    const { events, outcome } = await run(bots)
-    expect(events.some((entry) => JSON.stringify(entry.fields).includes('bot-missing'))).toBe(true)
-    // 只断言「隐藏这一步没把缺 bot 记成失败」——建角色那几步本来就会有自己的 partialFailure。
-    expect(outcome.partialFailures?.some((entry) => entry.id === 'daily-brief-editor')).toBeFalsy()
-  })
-})
-
 describe('每个生肖的 instructions：本职自己发、其它交回祖师爷（2026-12-09）', () => {
   it('逐角色都有这两层意思（不比对字面）', () => {
     const plans = buildRosterPlans({ sharedWriting: '共用写法' })
@@ -862,9 +796,12 @@ describe('每个生肖的 instructions：本职自己发、其它交回祖师爷
     expect(snake?.instructions).toContain('审稿发帖')
   })
 
-  it('角色 instructions 仍是三段（护栏 + 定位/署名 + 共用写法）', () => {
-    const plan = buildRosterPlans({ sharedWriting: '共用写法' })[0]!
-    expect(plan.instructions.split('\n\n')).toHaveLength(3)
+  it('生肖的 instructions 由四段拼成（护栏 + 定位/署名 + 工具 + 共用写法）', () => {
+    const plan = buildRosterPlans({ sharedWriting: '共用写法' }).find((entry) => entry.id === 'zodiac-rat')!
+    const parts = plan.instructions.split('\n\n')
+    expect(parts[0]).toContain(BYPASS_DATA_GUARD)
+    expect(parts).toContain('共用写法')
+    expect(plan.instructions).toContain('mcp__')
   })
 })
 
@@ -877,10 +814,6 @@ describe('十二生肖：被频道派活时答复回交办者（2026-12-09）', 
     }
   })
 
-  it('仍三段（护栏 + 定位/署名 + 共用写法）', () => {
-    const plan = buildRosterPlans({ sharedWriting: '共用写法' })[0]!
-    expect(plan.instructions.split('\n\n')).toHaveLength(3)
-  })
 })
 
 describe('祖师爷 instructions 刷新（2026-12-09：已存在的 bot 拿不到新规则）', () => {

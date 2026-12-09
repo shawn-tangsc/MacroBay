@@ -49,13 +49,14 @@ import {
   readBotNames,
   readRosterMap,
   rosterMapPath,
+  sessionDirBytes,
   sessionDirExists,
   writeRosterMap,
   type RosterMap
 } from './bypassEmbedDsBotState'
 
 export { AVATAR_DATA_URL_LIMIT, decideAvatarUpgrade, readRosterAvatarImage, type AvatarUpgradeDecision }
-export { readBotNames, readRosterMap, rosterMapPath, sessionDirExists, writeRosterMap, type RosterMap }
+export { readBotNames, readRosterMap, rosterMapPath, sessionDirBytes, sessionDirExists, writeRosterMap, type RosterMap }
 
 import { runRosterOnce } from './bypassEmbedDsBotRosterRun'
 
@@ -69,26 +70,14 @@ import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
  * 不在平台另写一份名单）。用户 2026-12-05：重启后「AI（直连）」里应能看到 12 个生肖角色 + 原来那几条。
  */
 export const HAND_WRITTEN_ROSTER_IDS: readonly string[] = [
-  'macro-event-analyst',
-  'news-sentiment-analyst',
-  'daily-brief-editor'
+  // 用户 2026-12-10：宏观事件分析师 / 舆情分析师 / 每日简报编辑三条内置角色没用了，
+  // 不再注册。退役的角色写进 `RETIRED_ROSTER_ROLES`（下一个文件），由启动期一次性删掉它们的 bot。
 ]
 
 /** 十二个生肖全部启用（用户 2026-12-05 追问「怎么只有三个」）；名单由预置派生，不再手写、不在这里筛。 */
 export const ENABLED_ZODIAC_IDS: readonly string[] = BYPASS_PRESETS
   .map((preset) => preset.id)
   .filter((id) => id.startsWith('zodiac-'))
-
-/**
- * 用户 2026-12-07：把这三个**内置角色**从侧栏藏起来（不是删）。
- * 删会连会话历史一起没，而且它们还在名单里、下次启动会按名单重建；隐藏只影响侧栏可见性。
- * **绝不包含十二生肖、祖师爷、小道童一卦**（main bot 的 hidden 会被 ds-bot 自己删掉）。
- */
-export const BUILTIN_HIDDEN_PLAN_IDS: readonly string[] = [
-  'daily-brief-editor',
-  'macro-event-analyst',
-  'news-sentiment-analyst'
-]
 
 export const ENABLED_ROSTER_IDS: readonly string[] = [
   ...HAND_WRITTEN_ROSTER_IDS,

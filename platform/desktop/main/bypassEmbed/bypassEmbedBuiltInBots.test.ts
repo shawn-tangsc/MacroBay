@@ -41,7 +41,7 @@ beforeEach(() => {
 })
 
 describe('内置名单：精确匹配，不做前缀', () => {
-  it('四个内置角色都认', () => {
+  it('名单里的每个角色都认（现在 = Chief + 十二生肖）', () => {
     for (const name of BUILT_IN_BOT_NAMES) expect(isBuiltInBotName(name)).toBe(true)
   })
 
@@ -52,13 +52,13 @@ describe('内置名单：精确匹配，不做前缀', () => {
   })
 
   it('前后空格不影响判据（它渲染出来可能带空白）', () => {
-    expect(isBuiltInBotName('  舆情分析师 ')).toBe(true)
+    expect(isBuiltInBotName('  子鼠 · 市场状态 ')).toBe(true)
   })
 })
 
 describe('右键菜单：按 aria-label 前缀认，带空格', () => {
   it('内置角色的菜单认得出来', () => {
-    expect(menuBelongsToBuiltInBot('舆情分析师 的操作')).toBe(true)
+    expect(menuBelongsToBuiltInBot('子鼠 · 市场状态 的操作')).toBe(true)
     expect(menuBelongsToBuiltInBot('Chief 的操作')).toBe(true)
   })
 
@@ -94,7 +94,7 @@ describe('右键菜单：CSS 只对内置角色的那一项生效', () => {
 describe('设置页：读名字再决定，认不出就放', () => {
   it('内置角色 → 删除行被藏，并记一条 page-builtin=yes', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    settingsPage('舆情分析师')
+    settingsPage('子鼠 · 市场状态')
     runGuard()
     expect(deleteRow().style.display).toBe('none')
     expect(warn.mock.calls.map((call) => String(call[0]))).toContain('[bypass-embed] builtin-delete page-builtin=yes')

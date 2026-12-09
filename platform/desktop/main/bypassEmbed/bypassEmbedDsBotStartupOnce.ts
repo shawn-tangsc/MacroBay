@@ -14,7 +14,8 @@
 
 import { ensureDsBotRoster } from './bypassEmbedDsBotRoster'
 import { buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
-import { resetProductBotSessionsFromRoster } from './bypassEmbedDsBotSessionReset'
+import { retireRemovedRoleBots } from './bypassEmbedDsBotRetiredRoles'
+import { createDshBotPost, resetProductBotSessions } from './bypassEmbedDsBotSessionReset'
 
 export type DsBotStartupOnceDeps = {
   url: string
@@ -24,6 +25,8 @@ export type DsBotStartupOnceDeps = {
   fetchImpl: typeof fetch
   sessionExists: (botId: string) => boolean
   chiefAvatar?: { dataUrl: string }
+  /** 会话目录字节数（报告「删掉的历史有多大」用）；拿不到就不传。 */
+  sessionBytes?: (botId: string) => number | undefined
   /** info 档：角色建没建、会话清没清。 */
   log: (event: string, fields?: Record<string, unknown>) => void
   /** warn 档：失败与停手。 */
@@ -54,16 +57,40 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
       sessionExists: deps.sessionExists,
       ...(deps.chiefAvatar === undefined ? {} : { chiefAvatar: deps.chiefAvatar })
     })
+    const poster = await createDshBotPost({ url: rosterInput.url, fetchImpl: rosterInput.fetchImpl })
+    if (!poster.ok) {
+      // 握手不过：不清、不删，交给 roster 自己按老路径再试一次（它有自己的失败分类与日志）。
+      deps.warn('session-reset-failed', { kind: 'handshake', detail: poster.detail })
+      const fallback = await ensureDsBotRoster({ ...rosterInput, log: deps.log })
+      if (fallback.failure !== undefined) {
+        deps.warn('roster-failed', { kind: fallback.failure.kind, detail: fallback.failure.detail })
+      }
+      return
+    }
+    let rosterMap: Readonly<Record<string, string>> = rosterInput.rosterMap ?? {}
+    const writeMap = (map: Readonly<Record<string, string>>): void => {
+      rosterMap = map
+      rosterInput.onRosterMap?.(map)
+    }
+    // 0) 退役：用户明确说没用的角色，不再注册；已经存在的 bot 顺手删掉（含它的会话）。
+    await retireRemovedRoleBots({
+      bots: rosterInput.existingBots ?? [],
+      rosterMap,
+      post: poster.post,
+      onRosterMap: writeMap,
+      ...(deps.sessionBytes === undefined ? {} : { sessionBytes: deps.sessionBytes }),
+      log: deps.log
+    })
     // 1) 清：产品智能体的会话换成新的（谁的名单、清谁，见 bypassEmbedDsBotSessionReset 的文件头）。
-    const reset = await resetProductBotSessionsFromRoster({
-      url: rosterInput.url,
+    const reset = await resetProductBotSessions({
       plans: rosterInput.plans,
-      existingBots: rosterInput.existingBots ?? [],
-      rosterMap: rosterInput.rosterMap ?? {},
+      bots: rosterInput.existingBots ?? [],
+      rosterMap,
+      post: poster.post,
       sessionExists: rosterInput.sessionExists,
-      fetchImpl: rosterInput.fetchImpl,
-      ...(rosterInput.onRosterMap === undefined ? {} : { onRosterMap: rosterInput.onRosterMap })
-    }, deps.log)
+      onRosterMap: writeMap,
+      log: deps.log
+    })
     if (reset.failure !== undefined) {
       deps.warn('session-reset-aborted', { kind: reset.failure.kind, detail: reset.failure.detail })
     }

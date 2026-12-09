@@ -203,7 +203,43 @@ export type SessionResetInputs = {
 }
 
 /**
- * 接线的上一层：同一条握手（跟随重定向、让 cookie 罐收票），再逐只重置。
+ * 同一条握手（跟随重定向、让 cookie 罐收票）+ 一个 `/api/bot` 的 POST。
+ *
+ * 为什么单独抽出来：启动期要连做两件事（先退役旧角色、再重置会话），它们必须共用同一条握手——
+ * 各握一次会把 cookie 罐在同一秒里叠两遍，而 431 就是这么攒出来的。
+ */
+export async function createDshBotPost(input: { url: string; fetchImpl: typeof fetch }): Promise<
+  | { ok: true; post: SessionResetPost }
+  | { ok: false; kind: 'auth-rejected' | 'route-unreachable'; detail: string }
+> {
+  let base: string
+  try {
+    base = new URL(input.url).origin
+    const handshake = await input.fetchImpl(input.url, { method: 'GET' })
+    if (!handshake.ok) {
+      return { ok: false, kind: 'auth-rejected', detail: `handshake ${handshake.status}` }
+    }
+  } catch (error) {
+    return { ok: false, kind: 'route-unreachable', detail: error instanceof Error ? error.message : String(error) }
+  }
+  return {
+    ok: true,
+    post: async (endpoint, payload) => {
+      try {
+        return await input.fetchImpl(`${base}/api/bot`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ endpoint, payload })
+        })
+      } catch {
+        return null
+      }
+    }
+  }
+}
+
+/**
+ * 接线的上一层：同一条握手，再逐只重置。
  *
  * 握手失败记一条具名日志就返回——**不阻塞启动**（用户 2026-12-10 第 3 条）；
  * 这时 roster 自己会再握手一次并按老路径处理，读者看不到「卡在启动」。
@@ -212,34 +248,16 @@ export async function resetProductBotSessionsFromRoster(
   inputs: SessionResetInputs,
   log?: (event: string, fields?: Record<string, unknown>) => void
 ): Promise<SessionResetOutcome> {
-  let base: string
-  try {
-    base = new URL(inputs.url).origin
-    const handshake = await inputs.fetchImpl(inputs.url, { method: 'GET' })
-    if (!handshake.ok) {
-      log?.('session-reset-failed', { kind: 'handshake', status: handshake.status })
-      return { reset: [], failed: [], failure: { kind: 'auth-rejected', detail: `handshake ${handshake.status}` } }
-    }
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
-    log?.('session-reset-failed', { kind: 'handshake', detail })
-    return { reset: [], failed: [], failure: { kind: 'route-unreachable', detail } }
+  const poster = await createDshBotPost({ url: inputs.url, fetchImpl: inputs.fetchImpl })
+  if (!poster.ok) {
+    log?.('session-reset-failed', { kind: 'handshake', detail: poster.detail })
+    return { reset: [], failed: [], failure: poster }
   }
   return await resetProductBotSessions({
     plans: inputs.plans,
     bots: inputs.existingBots,
     rosterMap: inputs.rosterMap,
-    post: async (endpoint, payload) => {
-      try {
-        return await inputs.fetchImpl(`${base}/api/bot`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ endpoint, payload })
-        })
-      } catch {
-        return null
-      }
-    },
+    post: poster.post,
     sessionExists: inputs.sessionExists,
     ...(inputs.onRosterMap === undefined ? {} : { onRosterMap: inputs.onRosterMap }),
     ...(log === undefined ? {} : { log })

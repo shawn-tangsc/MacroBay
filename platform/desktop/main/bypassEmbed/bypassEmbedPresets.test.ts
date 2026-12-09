@@ -37,22 +37,15 @@ const repoAgents = join(process.cwd(), 'products', 'market-intelligence', 'agent
 const SHARED = '一、先给结论再给依据。\n二、拿不到数据写拿不到，不许编。\n三、不写仓位与止损。'
 
 describe('预置声明的形状', () => {
-  it('花名册恰好四条：chief（就是市场解读）+ 宏观 + 舆情 + 日报，且没有与 chief 重复的那条', () => {
-    // 手写四条（用户要求保留）＋ 十二生肖（构建期从产品那张表渲染）；数量跟着表走，不写死。
-    expect(BYPASS_PRESETS.filter((preset) => !preset.id.startsWith('zodiac-'))).toHaveLength(4)
+  it('预置只剩 chief + 十二生肖（2026-12-10 三条内置角色退役）', () => {
+    // 手写只剩 chief；三条退役角色一个都不许再出现在预置里（否则已建出来的会按名单重建）。
+    expect(BYPASS_PRESETS.filter((preset) => !preset.id.startsWith('zodiac-')).map((preset) => preset.id)).toEqual(['chief'])
     expect(BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-'))).toHaveLength(12)
-    expect(BYPASS_PRESETS).toHaveLength(16)
+    expect(BYPASS_PRESETS).toHaveLength(13)
+    for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']) {
+      expect(BYPASS_PRESETS.some((preset) => preset.id === retired)).toBe(false)
+    }
     for (const preset of BYPASS_PRESETS) expect(preset.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
-    // 前四条是手写的（顺序固定）；其后是十二生肖，按表里的 order 升序。
-    expect(BYPASS_PRESETS.slice(0, 4).map((preset) => preset.id)).toEqual([
-      'chief',
-      'macro-event-analyst',
-      'news-sentiment-analyst',
-      'daily-brief-editor'
-    ])
-    expect(BYPASS_PRESETS.slice(0, 4).map((preset) => preset.order)).toEqual([1, 2, 3, 4])
-    const zodiacOrders = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-')).map((preset) => preset.order)
-    expect(zodiacOrders).toEqual([...zodiacOrders].sort((left, right) => left - right))
     // 用户定：市场解读就是 chief 本人，不能再有第二条同身份
     expect(BYPASS_PRESETS.some((preset) => preset.id === 'crypto-market-analyst')).toBe(false)
     expect(BYPASS_PRESETS.find((preset) => preset.id === 'chief')?.name).toBe('市场解读')
@@ -79,18 +72,12 @@ describe('预置声明的形状', () => {
     expect(claim?.skillDir).toBe('market-analysis')
   })
 
-  it('三个角色的 persona 逐字等于仓里对应 file 的中文 instructions（抄，不许改写）', () => {
-    const pairs: Array<[string, string]> = [
-      ['macroEventAnalyst.ts', 'macro-event-analyst'],
-      ['newsSentimentAnalyst.ts', 'news-sentiment-analyst'],
-      ['dailyBriefEditor.ts', 'daily-brief-editor']
-    ]
-    for (const [file, presetId] of pairs) {
-      const source = readFileSync(join(repoAgents, file), 'utf8')
-      const preset = BYPASS_PRESETS.find((entry) => entry.id === presetId)
-      expect(preset?.personaPrefix, `${file} 的 instructions 必须逐字出现在 preset 里`).toBeTruthy()
-      expect(source).toContain(preset?.personaPrefix ?? '')
+  it('三条退役角色：源文件与技能都还在，但预置里不再有它们', () => {
+    // 用户说的是「角色不要了」，不是「代码删掉」——这两件事必须能同时被验到。
+    for (const file of ['macroEventAnalyst.ts', 'newsSentimentAnalyst.ts', 'dailyBriefEditor.ts']) {
+      expect(readFileSync(join(repoAgents, file), 'utf8').length).toBeGreaterThan(0)
     }
+    expect(BYPASS_PRESETS.some((preset) => ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'].includes(preset.id))).toBe(false)
   })
 
   it('技能指向真实存在的 SKILL.md 目录（每一本都要查，不是只看第一本）', () => {

@@ -10,7 +10,7 @@
  * - 会话目录按 `sessions/<workspace>/<id>/` 判断（bot id 就是会话 id）。
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
@@ -65,5 +65,29 @@ export function sessionDirExists(dshHome: string, sessionId: string): boolean {
     return false
   } catch {
     return false
+  }
+}
+
+/**
+ * 一个会话目录的总字节数；读不到返回 undefined（**不返回 0**：0 会被读成「没有历史」）。
+ * 只在「退役某角色、要如实报删掉了多大」时用。
+ */
+export function sessionDirBytes(dshHome: string, sessionId: string): number | undefined {
+  const root = join(dshHome, 'sessions')
+  try {
+    for (const workspace of readdirSync(root, { withFileTypes: true })) {
+      if (!workspace.isDirectory()) continue
+      const dir = join(root, workspace.name, sessionId)
+      if (!existsSync(dir)) continue
+      let total = 0
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isFile()) continue
+        total += statSync(join(dir, entry.name)).size
+      }
+      return total
+    }
+    return undefined
+  } catch {
+    return undefined
   }
 }

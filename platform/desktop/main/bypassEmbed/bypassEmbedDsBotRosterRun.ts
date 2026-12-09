@@ -26,7 +26,6 @@ import {
 import { readRosterAvatarImage } from './bypassEmbedDsBotAvatars'
 import { setupChannelBot } from './bypassEmbedDsBotChannelBotSetup'
 import { CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
-import { builtinRoleIdsNeedingHide, hideBuiltinRoles } from './bypassEmbedDsBotHideBuiltin'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
 
@@ -131,11 +130,6 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   // 以后新增一个动作，只往这个清单里加一条即可；漏加就会在用例里红（有「只缺某一样」的用例）。
   const channelBot = deps.channelBot
   const channelBotMissing = channelBot !== undefined && !existing.some((bot) => bot.name === channelBot.name)
-  // 内置角色里还有没隐藏的（按 plan id → 名字 → 那只 bot 的 hidden 判）。
-  const builtinNeedsHide = builtinRoleIdsNeedingHide({
-    plans: deps.plans,
-    bots: existing as readonly { id: string; name: string; hidden?: boolean }[]
-  })
   // 已存在但权限不是「仅可查看」：也算待办（用户 2026-12-06：注册时就该是仅可查看）。
   // 祖师爷的 instructions 与最新规则不同 → 也算待办（2026-12-09：否则已存在的它永远刷不到）。
   const channelBotInstructionsStale = channelBot !== undefined && existing.some(
@@ -154,8 +148,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     chiefNeedsPresetClean ? 'chief-preset-clean' : null,
     channelBotMissing ? 'channel-bot' : null,
     channelBotPermissionWrong ? 'channel-bot-permission' : null,
-    channelBotInstructionsStale ? 'channel-bot-instructions' : null,
-    builtinNeedsHide.length > 0 ? 'hide-builtin-roles' : null
+    channelBotInstructionsStale ? 'channel-bot-instructions' : null
   ].filter((action): action is string => action !== null)
 
   if (pendingActions.length === 0) {
@@ -346,15 +339,6 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     outcome.failure = { kind: 'auth-rejected', detail: channelBotSetup.authRejected }
     return outcome
   }
-
-  // 2.8) 内置角色只隐藏、不删除（细节见 bypassEmbedDsBotHideBuiltin）。
-  await hideBuiltinRoles({
-    plans: deps.plans,
-    bots: existing as readonly { id: string; name: string; hidden?: boolean }[],
-    post,
-    ...(deps.log === undefined ? {} : { log: deps.log }),
-    addPartial: (entry) => { outcome.partialFailures = [...(outcome.partialFailures ?? []), entry] }
-  })
 
   // 3) Chief 由它自建，我们只补人设：走它自己的 update-bot 路由，**不直写 state.json**。
   if (deps.chiefInstructions !== undefined && chief !== undefined) {

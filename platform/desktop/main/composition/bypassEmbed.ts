@@ -25,7 +25,7 @@ import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { installChannelAnswerSource } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
-import { readRosterMap, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { readRosterMap, sessionDirBytes, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
@@ -162,6 +162,7 @@ export function createBypassEmbedComposition(input: {
         sharedWriting,
         fetchImpl: getPlatformFetch(),
         sessionExists: (botId) => sessionDirExists(dshHome, botId),
+        sessionBytes: (botId) => sessionDirBytes(dshHome, botId),
         ...(chiefAvatarOf() === undefined ? {} : { chiefAvatar: chiefAvatarOf() }),
         log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
         warn: (event, fields) => getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})

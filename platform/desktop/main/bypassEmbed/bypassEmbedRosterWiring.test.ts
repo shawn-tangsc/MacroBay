@@ -55,10 +55,13 @@ describe('接线源码守卫：ready 维护只经由 startup 入口', () => {
  * ——因为它们直接调函数。用户要的是「每次启动清一遍」，没有这条守卫就等于没接线。
  */
 describe('接线源码守卫：会话重置先于建角色', () => {
-  it('先清后建', () => {
-    const resetAt = startupSource.indexOf('resetProductBotSessionsFromRoster(')
-    const rosterAt = startupSource.indexOf('ensureDsBotRoster(')
-    expect(resetAt).toBeGreaterThan(-1)
+  it('先退役、再清、最后建', () => {
+    const retireAt = startupSource.indexOf('retireRemovedRoleBots(')
+    const resetAt = startupSource.indexOf('resetProductBotSessions(')
+    // 用 lastIndexOf：握手失败那条兜底分支里也会调它，但那不是主路径。
+    const rosterAt = startupSource.lastIndexOf('ensureDsBotRoster(')
+    expect(retireAt).toBeGreaterThan(-1)
+    expect(resetAt).toBeGreaterThan(retireAt)
     expect(rosterAt).toBeGreaterThan(resetAt)
   })
 
