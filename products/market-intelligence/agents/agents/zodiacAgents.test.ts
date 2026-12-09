@@ -151,6 +151,8 @@ describe('十二生肖智能体', () => {
     const review = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
     expect(review).toContain('无传导的新闻里出现方向、动作或失效条件')
     expect(review).toContain('argument-unsound')
+    // 方向与来源一致、但与当日已发生事实矛盾（价格在涨却写正在崩）同样退回。
+    expect(review).toContain('与当日已发生的事实矛盾')
   })
 
   it('shows up in the bypass roster: presets and id list both follow this table', () => {
