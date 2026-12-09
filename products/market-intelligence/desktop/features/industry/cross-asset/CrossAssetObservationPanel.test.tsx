@@ -790,6 +790,22 @@ describe('首次进入的状态顺序', () => {
     } finally { await act(async () => root.unmount()); host.remove() }
   })
 
+  it('does not turn the lamp green before any source has answered', async () => {
+    // 绿＝所有依赖源都通、数据是新的。首读还在路上、宏观也在等，一个结果都没有：灯不许替这个
+    // 还不存在的结论担保（灰＝还没有可判断的源），更不许先亮红黄。
+    const { client } = deferredClient()
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
+        { client: client as never, macroState: 'loading', text })))
+      for (let tick = 0; tick < 6; tick += 1) await act(async () => { await Promise.resolve() })
+      const tone = host.querySelector('[data-card-status-light]')?.getAttribute('data-tone')
+      expect(tone).not.toBe('ok')
+      expect(tone).toBe('muted')
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
+
   it('turns the same card red only when the macro legs are gone too', async () => {
     // 同样的跨资产失败，只是宏观这一路也没有有效答复：五行都拿不到数才是红。
     const host = document.createElement('div'); document.body.append(host)

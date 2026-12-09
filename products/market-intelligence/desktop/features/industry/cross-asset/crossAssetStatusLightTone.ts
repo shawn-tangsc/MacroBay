@@ -8,9 +8,15 @@ import { crossAssetMacroReading, isCrossAssetMacroRow } from './crossAssetStatus
  * 不是「这一次读数有没有失败」**：
  *
  * 1. `bad`   —— 这张卡依赖的源**全部**调不通（一个通的都没有）；
- * 2. `muted` —— 整卡所有源都没接 / 没启用（读者自己关掉了，或宿主根本没接）：没有可判断的源；
+ * 2. `muted` —— 整卡所有源都没接 / 没启用（读者自己关掉了，或宿主根本没接），或第一次读还一条都
+ *              没回来：没有可判断的源；
  * 3. `warn`  —— 至少一条源不通、未接或带的是旧数据（源通、数滞后），但不是全不通；
- * 4. `ok`    —— 所有源都通、数据是新的。
+ * 4. `ok`    —— 所有源都**结算**了、都通、数据是新的。
+ *
+ * **绿要等所有源都结算。** 还有源在等（首读没回来、宏观还没答）时不亮绿：绿的意思是「所有源都通、
+ * 数据是新」，此刻一个结论都还没有，亮绿就是替一个还不存在的结论担保。此时已经看出的问题照报黄
+ * （一条不通 / 旧数不藏在「还在读」后面），其余走灰——灰是四档里唯一不替数据下结论的那一档，
+ * 同屏的戌狗两张卡也是把「一次都还没回来」判成灰（`cardSourceTone`）。
  *
  * 「源」= 市场状态表里的五行：三条行情线（指数 / BTC / ETH，走跨资产快照这一路）与两条宏观腿
  * （美元 / 黄金，走宏观快照这一路）。所以契约对不上时只是那三行不通，宏观两条腿照常读数就该是黄——
@@ -63,16 +69,22 @@ export function crossAssetCardSourceStates(input: CrossAssetStatusLightInput): r
 }
 
 export function crossAssetStatusLightTone(input: CrossAssetStatusLightInput): CardStatusLightTone {
-  // 还没结算的源不参与判定：加载不是错误，也不是「未启用」。
-  const states = crossAssetCardSourceStates(input).filter(state => state !== 'loading')
-  // 一条都没结算：不下结论（沿用今天：不示红黄）。
-  if (states.length === 0) return 'ok'
+  const states = crossAssetCardSourceStates(input)
+  const settled = states.filter(state => state !== 'loading')
+  // 还有源没结算：不亮绿（绿＝所有源都通且新，此刻还担保不了）。
+  // 已经看出的问题照报黄——一条源不通、或留着旧数，不该藏进「还在读」后面；
+  // 其余（结算了的都通、只是还没等齐）走灰：没有可判断的源。
+  if (settled.length < states.length) {
+    return settled.some(state => state !== 'reading') ? 'warn' : 'muted'
+  }
+  // 一行源都没有：也没有可判断的源。
+  if (settled.length === 0) return 'muted'
   // 1) 全不通 → 红。一个通的都没有才算。
   if (states.every(state => state === 'unreachable')) return 'bad'
   // 2) 整卡都没接 / 没启用 → 灰（读者要做的是去接线，不是等重试）。
-  if (states.every(state => state === 'not-connected')) return 'muted'
+  if (settled.every(state => state === 'not-connected')) return 'muted'
   // 3) 全通且新 → 绿。
-  if (states.every(state => state === 'reading')) return 'ok'
+  if (settled.every(state => state === 'reading')) return 'ok'
   // 4) 其余：部分不通 / 部分未接 / 旧数据 → 黄。
   return 'warn'
 }

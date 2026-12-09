@@ -112,8 +112,17 @@ describe('卡头警告灯的四档', () => {
     })).toBe('warn')
   })
 
-  it('全部还在读 → 不下结论（不示红黄）', () => {
-    // 加载不是一个档位；灯只有四档，还没结算时沿用今天的绿，不许先给一个「部分失败」的结论。
-    expect(crossAssetStatusLightTone({ ...base, rows: rows('loading'), snapshot: 'loading', macroReadings: [] })).toBe('ok')
+  it('五条源全还在读 → 不亮绿（灰：还没有可判断的源）', () => {
+    // 绿＝所有源都通、数据是新。一条都还没回来时亮绿，就是替一个还不存在的结论担保。
+    expect(crossAssetStatusLightTone({ ...base, rows: rows('loading'), snapshot: 'loading', macroReadings: [] })).toBe('muted')
+  })
+
+  it('三条行情线已读到、宏观还在等 → 也不提前亮绿', () => {
+    // 结算了的都通、但还有源没回来：绿要等所有源都结算，先灰（不是红黄，也不是绿）。
+    expect(crossAssetStatusLightTone({
+      ...base,
+      rows: rows('loading', { index: 'connected', btc: 'connected', eth: 'connected' }),
+      macroReadings: []
+    })).toBe('muted')
   })
 })
