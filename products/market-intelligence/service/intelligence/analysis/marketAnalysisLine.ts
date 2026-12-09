@@ -57,6 +57,9 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     const predictions = buildPredictionRecords(summary, validated, deps.now, deps.idFactory)
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory)
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions, timeline })
+    // 殿里那条指针在结论落库之后写：写失败只记日志，不影响这条结论。
+    deps.recordDragonHall?.({ run, summary })
+    
     // 摘要写进会话；原文仍在 mi_analysis_io，按 run id 读出，不复制到这来。失败不阻断发布，
     // 留痕在 helper 里（读者打开只剩卡片时，事后只有那条 marker 能查得到）。
     await deps.appendRunSummary?.({ runId: run.id, summary: summary.conclusion?.summary ?? summary.eventAssessment ?? '' })

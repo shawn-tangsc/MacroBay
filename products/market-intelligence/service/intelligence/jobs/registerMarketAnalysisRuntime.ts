@@ -27,6 +27,7 @@ import { createEvidenceSnapshotService } from '../analysis/evidenceSnapshotServi
 import { hashMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { notifyAnalysisQuota } from '../analysis/analysisQuotaNotifier'
+import type { AnalysisOrchestratorDeps } from '../analysis/analysisOrchestratorDeps'
 import { createAnalysisOrchestrator } from '../analysis/analysisOrchestrator'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
 import { createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
@@ -150,6 +151,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   /** 通知端口（额度提醒等）；缺省表示未装配运行时，分析与结算照常。日历发布不走这里，见下。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   crossAssetQuery?: (input: { range: '1h' | '24h' | '7d'; asOf: string }) => unknown
+  /** 殿写入：装配层传进来的写入口（写失败只记日志，不影响结论）。 */
+  recordDragonHall?: AnalysisOrchestratorDeps['recordDragonHall']
 }>): MarketAnalysisRuntime {
   const now = input.now ?? (() => new Date().toISOString())
   const timeZone = input.timeZone ?? (() => 'UTC')
@@ -193,6 +196,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   const runSession = createRunSessionBinding()
   const analysisOrchestrator = createAnalysisOrchestrator({
+    ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     repository,
     // 原文存档：每次模型调用一行，提示词在调用前落盘、回答在回来后回填。存储那半在
     // `repository.analysisIo`，这里只是把它交给编排器，不另开一条写路径。

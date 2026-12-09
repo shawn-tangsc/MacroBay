@@ -47,6 +47,8 @@ export type AnalysisLinePersistDeps = Readonly<{
     getSummary?: (id: string) => Readonly<{ version: number }> | undefined
     triggerReasonOf?: (runId: string) => string | undefined
   }>
+  /** 辰龙那档：结论落库之后往殿里写一条指针（别的线不传）。 */
+  recordDragonHall?: (input: Readonly<{ run: AnalysisRun; summary: AnalysisSummary }>) => void
   /** 冻结快照：市场推送要写 as-of，新闻线只读不改。 */
   snapshot: EvidenceSnapshot
   now: string

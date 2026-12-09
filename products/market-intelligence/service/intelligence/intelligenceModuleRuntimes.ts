@@ -8,9 +8,7 @@ import { createCockpitRuntime } from './cockpit/cockpitRuntime'
 import { createCockpitExtrasQuery } from './cockpit/cockpitExtrasRuntime'
 import type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
-import { INTELLIGENCE_WORK_LOG_APPENDED_EVENT } from '../../contracts/intelligenceWorkLogEvent'
-import { registerWorkLogAppendedEmitter } from './store/workLogStore'
-import { createWorkLogActivity, registerWorkLogActivity } from './store/workLogActivity'
+import { registerIntelligenceWorkLogWiring } from './workLogWiring'
 import { INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT } from '../../contracts/intelligenceWorkLogEvent'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
@@ -96,6 +94,8 @@ export function createIntelligenceRuntimes(input: {
   structuredModelInvocation: ReturnType<typeof createStructuredModelInvocationService>
   credentialStore: IntelligenceCredentialStore
   requestGovernanceQueue: ReturnType<typeof createSourceRequestGovernanceQueue>
+  /** 殿写入（辰龙）：装配层传进来的写入口；写失败只记日志，不影响结论。 */
+  recordDragonHall?: import('./analysis/analysisOrchestratorDeps').AnalysisOrchestratorDeps['recordDragonHall']
   /** 标准表写库失败的四态读口（写入层）；没绑定就不出现写失败字段。 */
   readStandardWriteFailures?: () => import('./application/calendarStandardWriteReader').SourceWriteFailureView | undefined
   hooks: IntelligenceModulePlatformHooks
@@ -153,8 +153,6 @@ export function createIntelligenceRuntimes(input: {
   registerIntelligenceJobs(jobRuntime, intelligenceJobDeps)
   /* 采集写了库 → 发一条 `intelligence.dataChanged`（形状见合同，映射在 `jobs/dataChangedJobMap.ts`）。 */
   registerIntelligenceDataChangedEvents(INTELLIGENCE_PRODUCT_ID)
-  /* 殿的实时叫醒（§7.1）：写者提交之后只发 `{ maxSeq }`，行内容由读口拉。 */
-  registerWorkLogAppendedEmitter((payload) => { emitProductIpcEvent(INTELLIGENCE_PRODUCT_ID, INTELLIGENCE_WORK_LOG_APPENDED_EVENT, payload) })
   // Judgments are event-driven: normalize only sends the items it just created. A cleared
   // database, a partial write failure, or a settings change leaves older admitted items with no
   // current row and no event to bring them back. One idempotent pass per start reconciles them
@@ -404,6 +402,7 @@ export function createIntelligenceRuntimes(input: {
   setAnalysisDiagnosticLog(hooks?.log)
   const marketAnalysisRuntime = registerMarketAnalysisRuntime({
     jobRuntime,
+    ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     // 开盘时刻按设置的读者时区换算（唯一提供者）。
     timeZone: timeZone,
     pipeline,
@@ -444,8 +443,8 @@ export function createIntelligenceRuntimes(input: {
     dataDir
   })
   /* 卡片读口在这里挂上：分析库就在上面这一句建出来，读口是晚绑定的，挂点在创建处。 */
-  // 殿的活动内存：进程内一份。库赢判据只认运行行的终态，事件只带 revision。
-  registerWorkLogActivity(createWorkLogActivity({ runStateOf: (workKey) => { const run = workKey.startsWith('run:') ? marketAnalysisRuntime.repository.getRun(workKey.slice(4)) : undefined; return run === undefined ? 'unknown' : ['succeeded', 'failed', 'cancelled', 'invalid-output', 'stale', 'superseded'].includes(run.status) ? 'terminal' : 'active' }, emit: (payload) => { emitProductIpcEvent(INTELLIGENCE_PRODUCT_ID, INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT, payload) } }))
+  // 殿的两处实时接线（写者叫醒 + 进程内活动）：搬在 `workLogWiring` 一处。
+  registerIntelligenceWorkLogWiring({ getRun: (runId) => marketAnalysisRuntime.repository.getRun(runId) })
   setNewsSentimentAnalysisRepository(marketAnalysisRuntime.repository)
   /**
    * 事件驱动（2026-12-02 用户：「不该 15 分钟扫一遍，应该有一条高重要性的就分析一次」）。

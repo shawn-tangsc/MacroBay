@@ -24,6 +24,8 @@ import { createCrossAssetIndexRuntime } from './intelligence/cross-asset/crossAs
 import { crossAssetPolicy } from './intelligence/cross-asset/crossAssetPolicy'
 import { installBriefMarketBackfill } from './intelligence/daily-briefing/dailyBriefMarketBackfill'
 import { sampleModeRecorderDirectory, sampleModeScenarioDirectory } from './sampleModeDirectories'
+import { createZodiacHallWriter } from './intelligence/macro-calendar/zodiacHallIndex'
+import { recordDragonHallEntry } from './intelligence/analysis/analysisDragonHallEntry'
 import { registerCrossAssetIpc } from './intelligence/cross-asset/registerCrossAssetIpc'
 
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
@@ -176,6 +178,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     getModelDefaults: deps.getModelDefaults, getTimeZone: deps.getTimeZone,
     eventBusRuntime: deps.eventBusRuntime,
     platformFetch,
+    recordDragonHall: (input) => recordDragonHallEntry({ writer: hallWriter, run: input.run as never, summary: input.summary as never }),
     createAgentSession: deps.createAgentSession,
     findAgentSessionByAutomationRef: deps.findAgentSessionByAutomationRef,
     sendAgentMessage: deps.sendAgentMessage,
@@ -225,6 +228,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 采集失败的现场必须进主进程日志：`console.warn` 走 stdout，打包后直接丢。
     ...(deps.log === undefined ? {} : { log: deps.log })
   })
+  // 殿写入（2026-12-09）：日历库句柄只在这里，建好写入口交给模块，分析线只拿函数。
+  const hallWriter = createZodiacHallWriter(macroCalendarBackend.storage.database)
   const macroEconomicCalendarQueryService = createMacroEconomicCalendarQueryService({ repository: macroCalendarBackend.repository })
   intelligenceModule.publicQueryService.setMacroEconomicCalendarQuery(macroEconomicCalendarQueryService)
   const policyPathRuntime = createPolicyPathRuntime({

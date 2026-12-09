@@ -284,6 +284,7 @@ export function getIntelligenceModule(
     const { newsSentimentExposure } = newsSentiment
     const runtimes = createIntelligenceRuntimes({
       jobRuntime,
+      ...(hooks.recordDragonHall === undefined ? {} : { recordDragonHall: hooks.recordDragonHall }),
       dataDir,
       timeZone: shellTimeZone,
       getAppLanguage,

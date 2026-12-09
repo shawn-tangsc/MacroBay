@@ -504,6 +504,7 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
         ...(validated.identityLine === undefined ? {} : { identityLine: validated.identityLine }),
         ...(deps.appendRunSummary === undefined ? {} : { appendRunSummary: deps.appendRunSummary }),
+        ...(deps.recordDragonHall === undefined ? {} : { recordDragonHall: deps.recordDragonHall }),
         ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
         // 结论推送的具名留痕：缺省落到 console 的 MI_* marker（与本文件其它诊断同一形态）。
         logPushDiagnostic: deps.logPushDiagnostic ?? defaultPushDiagnostic
