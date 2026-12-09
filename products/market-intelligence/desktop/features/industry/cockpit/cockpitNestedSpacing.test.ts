@@ -35,6 +35,25 @@ describe('nested containers do not each add the same spacing', () => {
     expect(block(drawer, '.mi-cockpit-drawer__body {')).toContain('padding: 16px')
   })
 
+  /**
+   * 两张卡之间必须有分界（用户 2026-12-09：未羊·资金面 与 戌狗·合约驾驶舱 贴在一起像一张卡）。
+   * 用 1px 线，不用背景/阴影（背景色已被用户否掉）。
+   */
+  it('驾驶舱卡上方有一条 1px 分隔线，左右内缩 16、上下各 16', () => {
+    const card = css('cockpitCard.css')
+    const line = block(card, '.mi-cockpit-card-slot::before')
+    expect(line, '分隔线不存在——两张卡会连成一张').not.toBe('')
+    expect(line).toContain('height: 1px')
+    expect(line).toContain('background: var(--mi-dashboard-line)')
+    expect(line).toContain('left: 16px')
+    expect(line).toContain('right: 16px')
+    const slot = block(card, '.mi-cockpit-card-slot {')
+    expect(slot, '线上方 16px').toContain('margin-top: 16px')
+    expect(slot, '线下方 16px').toContain('padding-top: 16px')
+    // 区分卡片只许用线，不许用底色或阴影。
+    expect(block(card, '.mi-cockpit-card {')).not.toContain('box-shadow')
+  })
+
   it('keeps the card slot from adding a second top margin under the row above', () => {
     const card = css('cockpitCard.css')
     const slot = block(card, '.mi-cockpit-card-slot')
