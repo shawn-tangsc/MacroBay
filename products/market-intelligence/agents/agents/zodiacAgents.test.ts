@@ -231,6 +231,9 @@ describe('十二生肖智能体', () => {
     // 断「两件齐、缺一不合格」整句：只断「两件齐」会被下面的例句「两件齐＝…」满足（假绿）。
     expect(write).toContain('两件齐、缺一不合格')
     expect(write).toContain('按汉字计')
+    // 用户 2026-12-10：每篇都「卧槽」会变成新的模板腔——情绪优先落具体代价，感叹词不是每篇都用。
+    expect(write).toContain('情绪优先落在具体代价上')
+    expect(write).toContain('不是每篇都用')
     expect(write).toContain('可机器一台都不存在')
     expect(write).toContain('含情绪＋事件')
     expect(write).toContain('情绪那半没写')
