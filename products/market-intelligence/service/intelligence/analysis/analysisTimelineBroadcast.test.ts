@@ -62,7 +62,7 @@ describe('日历播报那一栏的接线', () => {
     const failed = calendarRow({ id: 'broadcast:2026-12-04T15:30:00.000Z:auto', submittedAt: '2026-12-04T14:33:00.000Z' })
     const read = createCalendarBroadcastReader({
       list: vi.fn(() => [delivered]),
-      listAttempts: vi.fn(() => [{ ...delivered, submitState: 'delivered' as const }, { ...failed, submitState: 'failed' as const, failureCode: 'channel-rejected' }])
+      listAttempts: vi.fn(() => [{ ...delivered, submitState: 'submitted' as const }, { ...failed, submitState: 'failed' as const, failureCode: 'channel-rejected' }])
     })
     const result = await read({ from: '2026-12-04', to: '2026-12-04' })
     if (result.state !== 'available') throw new Error('expected an available read')
@@ -86,8 +86,8 @@ describe('日历播报那一栏的接线', () => {
     expect(failed).toMatchObject({ submitState: 'failed', failureCode: 'not-delivered', occurredAt: '2026-12-04T12:33:00.000Z' })
     // 没带失败码就是 null：不写空串、不编一个原因。
     expect(calendarBroadcastAttemptOf({ ...calendarRow(), submitState: 'failed' }).failureCode).toBeNull()
-    expect(calendarBroadcastAttemptOf({ ...calendarRow(), submitState: 'delivered' }).summary).toBe('12/04 21:30 发布 · 还有 57 分钟')
-    expect(calendarBroadcastAttemptOf({ ...calendarRow({ summary: '   ' }), submitState: 'delivered' }).summary).toBeNull()
+    expect(calendarBroadcastAttemptOf({ ...calendarRow(), submitState: 'submitted' }).summary).toBe('12/04 21:30 发布 · 还有 57 分钟')
+    expect(calendarBroadcastAttemptOf({ ...calendarRow({ summary: '   ' }), submitState: 'submitted' }).summary).toBeNull()
     expect(sanitizeBroadcastAttemptEntries([failed])).toHaveLength(1)
   })
 

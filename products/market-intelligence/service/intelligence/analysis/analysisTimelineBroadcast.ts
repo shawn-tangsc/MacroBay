@@ -7,6 +7,8 @@
  *
  * 这里只有**形状与映射**：读口由日历线给（只读），时间轴不碰那份库。
  */
+import type { CalendarBroadcastSubmitState } from '../macro-calendar/calendarBroadcastLog'
+
 export type CalendarBroadcastTier = '24h' | '2h' | '1h' | '10min' | 'manual' | 'daytype' | 'other'
 
 /**
@@ -72,7 +74,8 @@ export type CalendarBroadcastListRow = Readonly<{
 export type CalendarBroadcastAttemptRow = CalendarBroadcastListRow & Readonly<{
   /** 这一批列出来的对象名（逐条；殿上那一行只写「第一条 等 N 条」）。 */
   items: readonly string[]
-  submitState: 'delivered' | 'failed'
+  /** 数据线那张表的五值联合（2026-12-09 扩的），原样带过来，别在这里抄一份。 */
+  submitState: CalendarBroadcastSubmitState
   failureCode?: string
 }>
 
@@ -111,6 +114,7 @@ export type CalendarBroadcastAttemptRecord = Readonly<{
   /** 对象名逐条带过来：复盘那一行要写「第一条 等 N 条」，不能只剩一个数。 */
   items: readonly string[]
   summary: string | null
+  /** 复盘那一行对内统一成两档（见 `calendarBroadcastAttemptOf` 的映射）；原始值在数据线那张表里。 */
   submitState: 'delivered' | 'failed'
   failureCode: string | null
 }>
@@ -126,8 +130,11 @@ export function calendarBroadcastAttemptOf(row: CalendarBroadcastAttemptRow): Ca
     itemCount: row.itemCount,
     items: Object.freeze([...row.items]),
     summary: summary === undefined || summary === '' ? null : summary,
-    submitState: row.submitState,
-    failureCode: row.failureCode === undefined || row.failureCode === '' ? null : row.failureCode
+    submitState: row.submitState === 'submitted' || row.submitState === 'partial' ? 'delivered' : 'failed',
+    // `partial` 是「发了一部分」：结果按 delivered 记（确实发出去了），原因另写一句。
+    failureCode: (row.submitState === 'partial' && (row.failureCode === undefined || row.failureCode === '')
+      ? 'broadcast-partial'
+      : row.failureCode === undefined || row.failureCode === '' ? null : row.failureCode),
   })
 }
 
