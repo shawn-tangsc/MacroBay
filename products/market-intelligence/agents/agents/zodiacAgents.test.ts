@@ -173,6 +173,12 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('值得注意的是')
     expect(write).toContain('R92')
     expect(write).toContain('R94')
+    // 用户 2026-12-09：读者要知道「是谁在说话」——身份是一句第一人称处境，不是头衔。
+    expect(write).toContain('第一人称')
+    // 断言到**具体那条**与**例子里那个「我」**：只断「R95」会被小节标题满足，等于假绿。
+    expect(write).toContain('R95 身份读得出来')
+    expect(write).toContain('我手里那批 2017 年的老地址')
+    expect(write).toContain('R99 审稿判据')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
