@@ -317,9 +317,12 @@ describe('notification runtime: a refusal leaves exactly one trace', () => {
     const second = await runtime.submit(
       request({ eventTypeId: 'platform.capped', dedupeVars: { builder: 'template', vars: { id: 'b' } } })
     )
-    // 折叠不是「被拒」：记录里有痕（`lastSuppressedReason`），日志里不该再有一条——两个痕迹就是两套说法。
+    // 折叠不是「被拒」：不许记任何拒收码（那会让调用方以为这条该重试或该换句话）。
+    // 但 2026-12-09 起它要留**一行 `submit-merged`**（info）：读者问「为什么没收到新的」时，
+    // 「没发」必须有据可查——记录里的 `lastSuppressedReason` 只有翻库才看得到，日志里不能一片空白。
     expect(second).toMatchObject({ kind: 'merged', occurrenceCount: 2 })
-    expect(diagnosticEntries).toEqual([])
+    expect(diagnosticEntries.map((entry) => entry.code)).toEqual(['submit-merged'])
+    expect(diagnosticEntries[0]).toMatchObject({ level: 'info', count: second.kind === 'merged' ? second.occurrenceCount : -1 })
     expect(state().records).toHaveLength(1)
     expect(state().records[0]?.safeMetadata.lastSuppressedReason).toBe('daily-limit-reached')
   })

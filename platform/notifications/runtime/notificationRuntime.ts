@@ -37,7 +37,6 @@ import { pruneNotificationRecords } from '../store/notificationRetention'
 import { findActiveDuplicate } from '../runtime/notificationDedupe'
 import { planNotificationSubmit } from './notificationSubmitPlan'
 import { countCriticalFactBypassesForCatalog } from './notificationBypassQualification'
-import { rejectionTraceLevel } from '../contracts/notificationSubmitRejection'
 import { reportPersistFailure, traceSubmitFailure } from './notificationSubmitFailureTrace'
 import { pruneNotificationDailyCounters } from './notificationBreaker'
 import { countSameEventToday, foldSuppressedIntoLatest, withCenterForDisruptiveChannels } from './notificationAggregate'
@@ -49,6 +48,7 @@ import { pruneNotificationState } from './notificationRuntimePrune'
 import { createNotificationMutationQueue, currentMutationEpoch } from './notificationMutationQueue'
 import { createNotificationStoreCache } from './notificationStoreCache'
 import { decideSubmitQuota } from './notificationSubmitQuota'
+import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
   normalizeRequestedChannels,
   routeTransientDelivery,
@@ -177,15 +177,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
   /** 新提交路径（契约 §3.2）：规划器回答「变成什么」，这里落库、合并与投递。 */
   async function submitEvent(request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> {
     const outcome = await traceSubmitFailure(() => decideAndStoreSubmit(request), { eventTypeId: request.eventTypeId, diagnostics: deps.diagnostics, at: nowIso })
-    // 被拒也要留一行痕（2026-11-08）：调用方普遍 `catch {}`，拒收原本三处都查不到。只留痕、不改行为。
-    if (outcome.kind === 'rejected') {
-      deps.diagnostics({
-        code: outcome.reason,
-        level: rejectionTraceLevel(outcome.reason),
-        eventTypeId: request.eventTypeId,
-        at: nowIso()
-      })
-    }
+    traceSubmitNotDelivered(outcome, { diagnostics: deps.diagnostics, eventTypeId: request.eventTypeId, at: nowIso() })
     return outcome
   }
 

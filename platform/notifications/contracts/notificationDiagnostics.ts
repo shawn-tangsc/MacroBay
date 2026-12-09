@@ -89,6 +89,13 @@ export type NotificationDiagnosticsEntry = {
      * 补救动作也不同（前者看那次提交，后者只能重启）。
      */
     | 'mutation-queue-stuck'
+    /**
+     * 提交**成功但没有发任何东西**（2026-12-09）：`merged`＝去重键命中已有记录（不新建、不重推），
+     * `collapsed`＝当日写入额度用完（原文不落库，只更新聚合）。两条按契约都不重推，
+     * 但「按设计不发」必须可查——否则读者问「为什么没收到」时手里只有一句「提交成功了」。
+     */
+    | 'submit-merged'
+    | 'submit-collapsed'
     /** 提交被拒（`rejected`）**沿用拒绝码本身**，不发明第二个码：原因就是这行痕要回答的问题。 */
     | NotificationSubmitRejectionReason
   eventTypeId?: string
