@@ -346,7 +346,8 @@ describe('抽屉入口：看得见能点（悬浮/聚焦），点它打开', () 
     const css = readFileSync(resolve(__dirname, 'cockpitCard.css'), 'utf8')
     // 新入口：定位壳 + 绝对定位在标题右边。
     expect(css).toMatch(/\.mi-cockpit-card__open\s*\{[^}]*position:\s*absolute/)
-    expect(css).toMatch(/\.mi-cockpit-card__open\s*\{[^}]*left:/)
+    // 作为卡头右角动作：贴右缘推过去（`right`），不再是标题里的一颗字符。
+    expect(css).toMatch(/\.mi-cockpit-card__open\s*\{[^}]*right:/)
     // 旧整块按钮（含 hover / ::after / focus）一条都不许留。
     expect(css).not.toContain('.mi-cockpit-card__entry')
     expect(css).not.toContain("content: '›'")
