@@ -251,7 +251,7 @@ describe('一段数据坏了不拖死整卡', () => {
     const view = cockpitCardView({
       asset: 'btc',
       notionalSeries: notional,
-      fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.00004341, paymentDirection: 'long-pays-short' as never }],
+      fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.004341, paymentDirection: 'long-pays-short' as never }],
       liquidation: { state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc', lastPrice: 45_900,
         rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true, levels: [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }] } as never
     } as never)

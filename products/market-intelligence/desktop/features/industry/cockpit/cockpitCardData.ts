@@ -308,10 +308,11 @@ export function cockpitRenderFromView(
     obs: obsParts.length === 0 ? notConnected : obsParts.join(' · '),
     // 费率按**有效数字**印：4 位小数会把 −0.0042% 压成 0.0000%（2026-12-09 真机）。
     /*
-     * 源值是**小数速率**：0.00004341 → 先 ×100 → 0.004341%，再按 4 位有效数字印（用户 2026-12-09 确认的口径）。
-     * 卡面此前显示 `+0.4341%`，说明进来的值本身已经是 0.004341（百分数口径）——单位在源头，不在这一行。
+     * `ratePercent` **已经是百分数**：同一份数据页面那边用 `formatRate(v) = v.toFixed(4) + '%'`（不乘 100），
+     * 显示 +0.0043% 是对的；卡面这里再乘一次 100 就成了 +0.4341%（用户 2026-12-09 报的 100 倍差）。
+     * 以页面那个格式化器为准，卡面不再乘。
      */
-    fund: funding === null ? notConnected : `${funding < 0 ? '−' : '+'}${significantPercent(funding * 100)}%`,
+    fund: funding === null ? notConnected : `${funding < 0 ? '−' : '+'}${significantPercent(funding)}%`,
     fundNegative: funding !== null && funding < 0,
     lv1: view.left.change24hPct === undefined ? notConnected : `${view.left.change24hPct < 0 ? '−' : '+'}${Math.abs(view.left.change24hPct).toFixed(2)}%`,
     // 未接时**每块只出现一次**：主读数写「未接」，副行藏起来（不写空串，也不留着美术层的示例值）。

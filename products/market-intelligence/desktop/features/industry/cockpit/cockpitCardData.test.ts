@@ -50,7 +50,7 @@ describe('卡面读数', () => {
    * 费率精度：源值是小数速率 → ×100 才是百分比 → 4 位有效数字 → **剥掉尾部多余的 0**。
    * 真机两次报「+0.001100%」，都是尾零没剥：`.0011` 与 `.001100` 是同一个数，读起来却差一个量级。
    */
-  it('4 位有效数字之后剥尾零：0.00004341 → +0.004341%（源值已是百分数，不再乘 100）', () => {
+  it('4 位有效数字之后剥尾零：0.004341 → +0.004341%（源值已是百分数，与页面 formatRate 同口径）', () => {
     expect(significantPercent(0.0011)).toBe('0.0011')
     expect(significantPercent(0.000178)).toBe('0.000178')
     expect(significantPercent(0.0042)).toBe('0.0042')
@@ -62,7 +62,7 @@ describe('卡面读数', () => {
     // 走一遍卡面那条路：funding 是小数速率，×100 后是 0.0011%。
     const view = cockpitCardView({
       asset: 'btc',
-      fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.00004341, paymentDirection: 'long-pays-short' as never }]
+      fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.004341, paymentDirection: 'long-pays-short' as never }]
     })
     const render = cockpitRenderFromView(view, TEXT, time)
     expect(render.fund).toBe('+0.004341%')
