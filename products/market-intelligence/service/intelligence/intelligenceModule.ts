@@ -44,6 +44,7 @@ import { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSes
 import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRunnerWiring'
 import { DSH_AUTHOR_ZODIAC_KEYS, registerDshAnalysisAuthorForRole } from './analysis/analysisDshAuthors'
 import { createManualMacroReadsFor, type ManualMacroReads } from './jobs/manualMacroRead'
+import { createPolicyPathContextRead } from './policyPathQueryWiring'
 import { randomUUID } from 'node:crypto'
 import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
@@ -601,21 +602,12 @@ export function getIntelligenceModule(
       macroMarketLive, structuredModelInvocation, dashboardFeedStatus,
       setPolicyPathQuery: (query: PolicyPathQueryService) => {
         briefingPolicyPathQuery = query
-        // The analysis reads through the public query service, not the briefing's direct handle.
-        // The wrapper owns the one thing the direct handle cannot know: whether the reader has the
-        // source switched on. A disabled source answers `disabled`, so the analysis neither leaks
-        // stale odds nor reports a gap the reader chose to hide.
+        // 包装的判据搬在 `policyPathQueryWiring`（源关掉回答 disabled），这里只绑一次。
         publicQueryService.setPolicyPathQuery({
-          read: async ({ asOf }) => {
-            try {
-              const profile = await profileStore.resolveProfile('policy-path-market')
-              if (!profile.enabled) return { state: 'disabled' as const }
-              const reading = query.read({ asOf })
-              return reading ? { state: 'available' as const, reading } : { state: 'unavailable' as const }
-            } catch {
-              return { state: 'unavailable' as const }
-            }
-          }
+          read: createPolicyPathContextRead({
+            query,
+            isSourceEnabled: async () => (await profileStore.resolveProfile('policy-path-market')).enabled
+          })
         })
       },
       bindBriefingCalendarRefresh: briefingCalendar.bind,
