@@ -174,18 +174,64 @@ export function readCalendarValueRevisions(
   }
 }
 
-/** 盘点第 7 项（用户 2026-11-20）：这张表随每次改值增长，**必须可见**——条数 + 最近一条时刻。 */
-export function inspectCalendarValueRevisions(database: DatabaseSync): Readonly<{
-  rows: number; latestObservedAt: string | null
-}> {
+/**
+ * 值修订表清点的结论（Chief 2026-12-10 增量口径）。
+ *
+ * `rows` 恒为**全表条数**（读者看到的那一句「这张表有多大」），`mode` 说明这一次是怎么得到的：
+ * 整表 `count(*)`，还是「上次条数 + 水位之后的新行」。
+ */
+export type CalendarValueRevisionInventory = Readonly<{
+  rows: number
+  latestObservedAt: string | null
+  mode: 'full' | 'incremental'
+  /** 增量时用的水位（不含）；整表数为 `null`。 */
+  since: string | null
+  /** 这一次真正新增的条数（整表数时等于 `rows`）。 */
+  newRows: number
+}>
+
+const canonicalInventoryInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+
+/**
+ * 盘点第 7 项（用户 2026-11-20）：这张表随每次改值增长，**必须可见**——条数 + 最近一条时刻。
+ *
+ * 177 万行整表 `count(*)` 要两秒多，而它只是启动时的一句账（Chief 2026-12-10）。给了上一次的
+ * 结论（`previous`）就只数**水位之后的新行**，把上次条数加上去；没给、或水位不可信（不是规范
+ * 瞬时、比库里的最新一条还新）就回到整表数——慢一秒，但账一定是真的。
+ */
+export function inspectCalendarValueRevisions(database: DatabaseSync, options: Readonly<{
+  previous?: Readonly<{ rows: number; latestObservedAt: string | null }> | undefined
+}> = {}): CalendarValueRevisionInventory {
   try {
     const exists = database.prepare(`select 1 from sqlite_master where type='table' and name=?`)
       .get(calendarValueRevisionPolicy.table)
-    if (exists === undefined) return { rows: 0, latestObservedAt: null }
-    const row = database.prepare(`select count(*) as n, max(observed_at) as latest
+    if (exists === undefined) return { rows: 0, latestObservedAt: null, mode: 'full', since: null, newRows: 0 }
+    const countAll = database.prepare(`select count(*) as n, max(observed_at) as latest
       from ${calendarValueRevisionPolicy.table}`).get() as { n: number; latest: string | null }
-    return { rows: Number(row.n), latestObservedAt: row.latest }
-  } catch { return { rows: 0, latestObservedAt: null } }
+    const previous = options.previous
+    const since = previous?.latestObservedAt ?? null
+    if (previous === undefined || since === null || !canonicalInventoryInstant.test(since)) {
+      return { rows: Number(countAll.n), latestObservedAt: countAll.latest, mode: 'full', since: null, newRows: Number(countAll.n) }
+    }
+    /**
+     * **水位比库里最新一条还新 → 重新整表数**：那说明库被换过、或被清过，增量算出来的账会偏小。
+     * 读不到最新一条时同理（`max` 为 null 而表非空对新库不成立，按整表数处理最安全）。
+     */
+    if (countAll.latest === null || countAll.latest < since) {
+      return { rows: Number(countAll.n), latestObservedAt: countAll.latest, mode: 'full', since: null, newRows: Number(countAll.n) }
+    }
+    const added = database.prepare(`select count(*) as n from ${calendarValueRevisionPolicy.table}
+      where observed_at > ?`).get(since) as { n: number }
+    const newRows = Number(added.n)
+    return {
+      rows: previous.rows + newRows,
+      latestObservedAt: countAll.latest,
+      mode: 'incremental', since, newRows
+    }
+  } catch {
+    // 数不出来就是「不知道」：`rows: 0` 会被读成「这张表是空的」，所以抛给调用方由它记一条失败。
+    throw new Error('value-revision-inventory-unavailable')
+  }
 }
 
 /** 一致性守卫：每格最新一条 `write` 的 `value_after` 必须等于当前 `values_json` 该字段。 */

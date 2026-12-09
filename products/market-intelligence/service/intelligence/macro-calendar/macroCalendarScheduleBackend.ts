@@ -14,6 +14,7 @@ import { createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarRelease
 import { createMacroCalendarValueOverrideCache, createMacroCalendarValueOverrideJsonStorage, createMacroCalendarValueOverrideStore } from './macroCalendarValueOverrideStore'
 import { createMacroCalendarRepository } from './macroCalendarRepository'
 import { inspectCalendarValueRevisions } from './marketCalendarValueRevisionAudit'
+import { createCalendarValueRevisionInventoryStateStore } from './macroCalendarValueRevisionInventoryState'
 import { auditStandardWriteRecords, calendarStandardWriterVisibility, createCalendarStandardWriteLayer,
   createJsonFileCalendarStandardWriteStorage, migrateLegacyWriteFailures, seedStandardWriteRecords }
   from './calendarStandardWriteLayer'
@@ -52,6 +53,12 @@ export function createMacroCalendarScheduleBackend(input: {
 }) {
   const profiles = input.profiles ?? createMacroCalendarProviderProfileStore(createMacroCalendarProviderProfileJsonStorage(join(input.dataDir, 'macro-calendar-provider-profiles.json')))
   const healthStore = createMacroCalendarProviderHealthStore(createMacroCalendarProviderHealthJsonStorage(join(input.dataDir, 'macro-calendar-provider-health.json')))
+  /**
+   * 值修订表清点的水位（Chief 2026-12-10）：177 万行的整表 count 每次启动两秒多，而它只是一句账。
+   * 记下上次的条数与最近一条时刻，下次只数水位之后的新行。
+   */
+  const revisionInventoryState = createCalendarValueRevisionInventoryStateStore(
+    join(input.dataDir, 'macro-calendar-value-revisions-inventory.json'))
   /**
    * **写入层**（用户 2026-11-19 / 架构师裁决）：写库结果独立成层，与采集健康正交。
    * 成功也建记录——「行存在 ⇒ 一定有写入记录」这条自证守卫的前提。
@@ -153,9 +160,16 @@ export function createMacroCalendarScheduleBackend(input: {
          * **盘点第 7 项**（用户 2026-11-20）：值修订表随每次改值增长，必须可见——
          * 条数 + 最近一条 `observed_at`。否则半年后没人知道它多大、什么时候开始不写。
          */
-        const revisions = inspectCalendarValueRevisions(storage.database)
-        input.log?.('info', 'macro-calendar.value-revisions-inventory',
-          { rows: revisions.rows, latestObservedAt: revisions.latestObservedAt })
+        const startedAt = Date.now()
+        const previous = revisionInventoryState.read()
+        const revisions = inspectCalendarValueRevisions(storage.database,
+          previous === undefined ? {} : { previous })
+        revisionInventoryState.write({ rows: revisions.rows, latestObservedAt: revisions.latestObservedAt })
+        input.log?.('info', 'macro-calendar.value-revisions-inventory', {
+          rows: revisions.rows, newRows: revisions.newRows, latestObservedAt: revisions.latestObservedAt,
+          mode: revisions.mode, ...(revisions.since === null ? {} : { since: revisions.since }),
+          durationMs: Date.now() - startedAt
+        })
       } catch { /* 补种不影响启动：读不到就下次再来，日志由上层采集失败体现。 */ }
     }
     const health = createMacroCalendarScheduleHealthService({ workflow, health: healthStore,
