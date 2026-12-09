@@ -17,7 +17,7 @@ describe('buildSentimentAlertRequest', () => {
     const request = buildSentimentAlertRequest({ ...BASE, url: 'https://www.coindesk.com/markets/x' })
     expect(request?.sourceAgentId).toBe(NEWS_SENTIMENT_NOTIFICATION_AGENT_ID)
     // 提交请求里这一项必须是清单元数据里的那个键（清单侧另有守卫逐条对）。
-    expect(NEWS_SENTIMENT_NOTIFICATION_AGENT_ID).toBe('news-sentiment-analyst')
+    expect(NEWS_SENTIMENT_NOTIFICATION_AGENT_ID).toBe('zodiac-monkey')
   })
 
   it('carries exactly one open-external action with the same public url, and no deeplink', () => {

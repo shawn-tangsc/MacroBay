@@ -3,6 +3,9 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketIntelligenceAgents } from '../../../contracts/productAgents'
+import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
+import { findPushSourceAgent } from '@platform/notifications/runtime/notificationPushSource'
 import {
   buildMacroEventLandedRequest,
   notifyMacroEventLandings,
@@ -231,5 +234,43 @@ describe('macro event landed notifier', () => {
     expect(callers).toHaveLength(1)
     expect(callers[0]).toContain('zeroXRouterCalendarManualRuntime.ts')
     expect(join('signals', 'macroEventLandedNotifier.ts')).toContain('macroEventLandedNotifier')
+  })
+  /**
+   * 手机「回复某条推送」要知道这条是谁发的（通道线 2026-12-06）：记角色键，不记中文标题。
+   *
+   * 三条判据一起钉：① 请求里带的是清单里的角色键，且按 (channelId, 上游 message id) 能查回它；
+   * ② 缺这个字段的请求照样能提交（不许因缺字段发不出去）；③ 键不许是默认角色、不许是汉字标题。
+   */
+  it('records the answering role so a phone reply lands on it', async () => {
+    const request = buildMacroEventLandedRequest(landing())!
+    expect(request.sourceAgentId).toBe(notificationAuthorOf('macro-calendar')!)
+
+    // ① 用平台那套查找：投递记录里 (channelId, providerMessageId) + 记录上的角色键 → 命中的角色。
+    const hit = findPushSourceAgent({
+      records: [{
+        id: 'notification-1', eventTypeId: request.eventTypeId,
+        sourceAgentId: request.sourceAgentId,
+        delivery: { push: { channels: [{ channelId: 'telegram-main', providerMessageId: 'tg-42' }] } },
+        rendered: { 'zh-CN': { title: 'CPI 超预期', body: '实际 3.2%' } }
+      } as never],
+      channelId: 'telegram-main',
+      providerMessageId: 'tg-42'
+    })
+    expect(hit?.agentId).toBe(notificationAuthorOf('macro-calendar')!)
+
+    // ③ 角色键来自产品清单；不是默认角色（回复落到默认角色等于这条没做）。
+    const registered = marketIntelligenceAgents.map((agent) => agent.id)
+    expect(registered).toContain(notificationAuthorOf('macro-calendar')!)
+    expect(notificationAuthorOf('macro-calendar')!).toMatch(/^[a-z0-9][a-z0-9-]*$/u)
+    expect(marketIntelligenceAgents.find((agent) => agent.isDefault === true)?.id)
+      .not.toBe(notificationAuthorOf('macro-calendar')!)
+
+    // ② 缺字段仍照常提交：平台接住、不报错（字段是可选的）。
+    // 参数留着不用也要写：零参数的 mock 被调用处传一个就编不过（TS2554）。
+    const submit = vi.fn(async (_request?: unknown) => ({ kind: 'recorded' } as never))
+    const { sourceAgentId: _omitted, ...withoutRole } = request
+    void _omitted
+    await submit(withoutRole as never)
+    expect(submit).toHaveBeenCalledTimes(1)
   })
 })

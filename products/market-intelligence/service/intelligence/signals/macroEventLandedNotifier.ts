@@ -8,6 +8,7 @@ import {
 import { assessMarketCalendarSurprise, exceedsSurpriseTrigger } from '../../../contracts/macro/marketCalendarSurprise'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
 import { providerReleaseSurprisePolicy } from '../analysis/providerReleaseSurprisePolicy'
 import { recognizePeriodicity, type SurprisePeriodicity } from './macroEventCopy'
 import { renderMacroEventSentence } from './macroEventSentence'
@@ -204,6 +205,12 @@ export function buildMacroEventLandedRequest(landing: MacroEventLanding): Notifi
   return {
     eventTypeId: EVENT_IDS.macroEventLanded,
     producerId: MACRO_EVENT_LANDED_PRODUCER_ID,
+    /**
+     * **谁产出了这条通知**（通道线 2026-12-06）：手机「回复某条推送」按它把问题落回这个角色。
+     * 不传也能发，但回复只会落到默认角色；键来自产品清单，不写中文标题、不从标题反解。
+     */
+    // 宏观发布这条由辰龙产出（旧 `macro-event-analyst` 已退役，2026-12-10）。
+    ...(notificationAuthorOf('macro-calendar') === undefined ? {} : { sourceAgentId: notificationAuthorOf('macro-calendar')! }),
     dedupeVars: { builder: 'template', vars: { eventId: landing.eventId, releaseAt: landing.releaseAt } },
     rendered,
     actions: [],

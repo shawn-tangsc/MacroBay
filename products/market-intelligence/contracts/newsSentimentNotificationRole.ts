@@ -12,4 +12,9 @@
  * 为什么不放 `agents/agents/newsSentimentAnalyst.ts`：服务侧（推送提交处）不能反向依赖智能体种子模块，
  * 那会把种子装配拖进服务运行时；契约层是两边都读得着的最底一层。
  */
-export const NEWS_SENTIMENT_NOTIFICATION_AGENT_ID = 'news-sentiment-analyst'
+/**
+ * 舆情推送署谁的名字：**申猴**（2026-12-10）。
+ * 旧值 `news-sentiment-analyst` 已随该智能体退役（用户 2026-12-10：删掉、不再注册），
+ * 留着会把读者回复交给一个不存在的角色。真正产出这条内容的作者就是新闻线的申猴。
+ */
+export const NEWS_SENTIMENT_NOTIFICATION_AGENT_ID = 'zodiac-monkey'

@@ -8,7 +8,7 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { notificationEventBodyKey } from '@platform/notifications/contracts/platformNotificationEvents'
 import { buildBriefingNoticeRequest, monthDay, notifyDailyBriefing } from './dailyBriefingNotifier'
-import { DAILY_BRIEF_EDITOR_AGENT_ID, marketIntelligenceAgents } from '../../../contracts/productAgents'
+import { notificationAuthorOf } from '../../../contracts/notificationAuthorAgent'
 
 const NOW = '2026-11-03T00:30:00.000Z'
 const DATE = '2026-11-03'
@@ -194,7 +194,7 @@ describe('daily briefing notifier', () => {
     })
   })
 
-  it('每条推送都报「我是哪个角色」：完成与失败都落到简报编辑（用户 2026-12-06）', () => {
+  it('每条推送都报「我是哪个角色」：完成与失败都落到卯兔（用户 2026-12-06）', () => {
     // 手机里「回复某条推送」据此把问题交给那条推送的角色。键取自产品清单，不是中文标题——
     // 标题是展示文案会改，反解出来迟早指错人。
     const ready = buildBriefingNoticeRequest(
@@ -202,12 +202,11 @@ describe('daily briefing notifier', () => {
     const failures = (['not-generated', 'editorial-missing'] as const).map((variant) => buildBriefingNoticeRequest(
       { kind: 'failed', variant, date: DATE, periodId: 'default' }, NOW))
 
-    expect(ready.sourceAgentId).toBe(DAILY_BRIEF_EDITOR_AGENT_ID)
-    for (const request of failures) expect(request.sourceAgentId).toBe(DAILY_BRIEF_EDITOR_AGENT_ID)
-    // 报的是**角色键**：它必须真的在清单里，且不等于那一行的中文标题。
-    const registered = marketIntelligenceAgents.find((agent) => agent.id === DAILY_BRIEF_EDITOR_AGENT_ID)
-    expect(registered).toBeDefined()
-    expect(ready.sourceAgentId).not.toBe(registered?.title)
+    // 2026-12-10：旧 `daily-brief-editor` 已退役，改署产出这条内容的角色——卯兔。
+    const expected = notificationAuthorOf('dailyBriefing')
+    expect(expected).toBeDefined()
+    expect(ready.sourceAgentId).toBe(expected)
+    for (const request of failures) expect(request.sourceAgentId).toBe(expected)
     expect(ready.sourceAgentId).not.toMatch(/[^\x00-\x7F]/u)
   })
 
@@ -216,7 +215,7 @@ describe('daily briefing notifier', () => {
     await notifyDailyBriefing((request) => runtime.submit(request), {
       kind: 'ready', date: DATE, periodId: 'default', editionId: `${DATE}:zh-CN:default`, locale: 'zh-CN'
     }, NOW)
-    expect(records()[0]?.sourceAgentId).toBe(DAILY_BRIEF_EDITOR_AGENT_ID)
+    expect(records()[0]?.sourceAgentId).toBe(notificationAuthorOf('dailyBriefing'))
   })
 
   it('不带 sourceAgentId 的提交照常被接受：缺这个字段不是失败（老调用方不受影响）', async () => {
