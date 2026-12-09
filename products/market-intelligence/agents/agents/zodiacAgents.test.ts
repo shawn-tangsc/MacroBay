@@ -179,6 +179,12 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('R95 身份读得出来')
     expect(write).toContain('我手里那批 2017 年的老地址')
     expect(write).toContain('R99 审稿判据')
+    // 外部写法样本只吸收技法：数字要带参照、动作只能转述（断在正文使用处，不断编号）。
+    expect(write).toContain('至少给一个参照')
+    expect(write).toContain('只能转述来源角色的动作')
+    // 红线：技能里不许出现真人姓名或账号名。
+    expect(write).not.toContain('老潘')
+    expect(write).not.toContain('@pwt2011')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
