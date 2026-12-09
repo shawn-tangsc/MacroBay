@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
@@ -89,5 +91,24 @@ describe('四轮问答执行器', () => {
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.paragraphs.summary).toBe('某公司宣布裁员。')
+  })
+})
+
+describe('唯一的失败条件是「没有输出」', () => {
+  it('fails with a named no-output code when all four answers are blank', async () => {
+    const blank = vi.fn(async () => ({ ok: true as const, text: '   ' }))
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText: blank, language: 'zh-CN' })
+    expect(outcome.ok).toBe(false)
+    if (outcome.ok) return
+    expect(outcome.errorCode).toBe('news-no-output')
+    expect(outcome.errorCode).not.toBe('invalid-json')
+  })
+
+  it('never parses JSON on the new path (no validation import)', () => {
+    // 新路径不经过 `newsValidation`：JSON 解析与为 JSON 服务的形状校验随 JSON 一起退役。
+    const source = readFileSync(new URL('./newsInterpretationRoundsRun.ts', import.meta.url), 'utf8')
+    expect(source).not.toContain('validateNewsInterpretation')
+    expect(source).not.toContain('JSON.parse')
+    expect(source).not.toContain('invalid-json')
   })
 })

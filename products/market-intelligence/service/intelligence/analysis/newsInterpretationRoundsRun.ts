@@ -113,6 +113,13 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     // 受众那一问：语言裁剪由调用方决定；这里始终问（开放回答，12 字上限在解析里处理）。
     const audienceAnswer = await ask(questions.audience, calls); calls += 1
 
+    // **唯一的失败条件**：四问都没拿到任何文本。有字就组稿——内容从不判失败
+    // （`ai-output-no-gating`），JSON 那一套在这里根本没有解析步骤。
+    const allText = [factsAnswer, readingsAnswer, invalidationAnswer, audienceAnswer]
+      .map(answer => answer.replace(/```[a-zA-Z]*/gu, '').trim())
+    if (allText.every(text => text.length === 0)) {
+      return { ok: false, errorCode: 'news-no-output', calls }
+    }
     const parsed = parseReadingAnswers(readingsAnswer, options)
     const invalidation = parseInvalidationAnswer(invalidationAnswer)
     // 事实那一问只取第一句人话：围栏、多余空行都不算错（格式从不判失败）。
