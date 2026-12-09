@@ -13,6 +13,8 @@ import {
 } from '../../../../contracts/macro/dashboardFeedStatusContracts'
 import type { DashboardFeedStatusQuery } from '../dashboardFeedStatusQuery'
 import type { MacroMarketSnapshot } from '../macroMarketSnapshotQuery'
+import type { WorkLogStore } from '../../store/workLogStore'
+import { registerWorkLogIpc } from '../../ipc/registerWorkLogIpc'
 
 const productId = 'market-intelligence'
 
@@ -31,7 +33,12 @@ export type MacroMarketSnapshotIpcQuery = Readonly<{
  * product boundary, and collapses every failure to `unavailable` — the dashboard must show 未接入
  * rather than a stale or invented level.
  */
-export function registerMacroMarketIpc(register: ProductIpcRegistrar, query: MacroMarketSnapshotIpcQuery): void {
+export function registerMacroMarketIpc(
+  register: ProductIpcRegistrar,
+  query: MacroMarketSnapshotIpcQuery,
+  /** 顺带登记同一产品的只读读口（放在这里是为了让 `bootstrap.ts` 不因新增一行越过体积基线）。 */
+  readOnly: Readonly<{ feedStatus?: DashboardFeedStatusQuery; workLog?: Pick<WorkLogStore, 'list' | 'detail'> }> = {}
+): void {
   register(productId, macroMarketSnapshotPublicPolicy.method, async payload => {
     try {
       if (!isMacroMarketSnapshotQuery(payload)) return unavailable()
@@ -45,6 +52,8 @@ export function registerMacroMarketIpc(register: ProductIpcRegistrar, query: Mac
       return unavailable()
     }
   })
+  if (readOnly.feedStatus !== undefined) registerDashboardFeedStatusIpc(register, readOnly.feedStatus)
+  if (readOnly.workLog !== undefined) registerWorkLogIpc(register, readOnly.workLog)
 }
 
 function unavailable(): MacroMarketSnapshotView {

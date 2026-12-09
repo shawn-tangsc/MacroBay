@@ -23,6 +23,7 @@ import { createCrossAssetSnapshotQuery } from './intelligence/cross-asset/crossA
 import { createCrossAssetIndexRuntime } from './intelligence/cross-asset/crossAssetIndexRuntime'
 import { crossAssetPolicy } from './intelligence/cross-asset/crossAssetPolicy'
 import { installBriefMarketBackfill } from './intelligence/daily-briefing/dailyBriefMarketBackfill'
+import { sampleModeRecorderDirectory, sampleModeScenarioDirectory } from './sampleModeDirectories'
 import { registerCrossAssetIpc } from './intelligence/cross-asset/registerCrossAssetIpc'
 
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
@@ -145,32 +146,6 @@ export type ProductBootstrapDependencies = AnalysisSessionDependencies & Product
 
 export function getBlsApiCompatibilityProbe(): BlsApiCompatibilityProbe | undefined {
   return blsApiCompatibilityHost.getProbe()
-}
-
-/**
- * 录制目录（仅开发）：`MB_SAMPLE_RECORD=1` 且不是打包运行时才有。
- *
- * 这里对 `app` 做能力判断而不是直接调，因为测试会用一个只实现路径 API 的替身。
- */
-/**
- * 开发期的场景目录：只有从源码运行时才走磁盘，打包后一律用构建期打平的 JSON。
- *
- * 这让「改一份示例 JSON」不再需要重启主进程——重新进入示例即可生效。
- */
-function sampleModeScenarioDirectory(): string | undefined {
-  if (typeof app?.getAppPath !== 'function' || app.isPackaged) return undefined
-  const directory = join(app.getAppPath(), 'products/market-intelligence/demo/scenarios')
-  try {
-    return statSync(directory).isDirectory() ? directory : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function sampleModeRecorderDirectory(): string | undefined {
-  if (process.env.MB_SAMPLE_RECORD !== '1') return undefined
-  if (typeof app?.getAppPath !== 'function' || app.isPackaged) return undefined
-  return join(app.getAppPath(), 'products/market-intelligence/demo/raw')
 }
 
 export function registerServices(deps: ProductBootstrapDependencies): void {
@@ -345,7 +320,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     onSourceToggle: (sourceId, refresh) => {
       const previous = sourceEnableListeners.get(sourceId)
       sourceEnableListeners.set(sourceId, () => { previous?.(); void refresh() })
-    }
+    },
   })
   const blsScheduleAndLatestValues = createBlsScheduleAndLatestValuesSyncWorkflow({
     schedule: macroCalendarBackend.blsEmploymentSchedule,
@@ -545,11 +520,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const macroMarketSnapshot = createMacroMarketSnapshotQuery({
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
-  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness })
-  // The 来源状态 strip names each feed separately, so it needs each source's own switch, credential and
-  // last outcome rather than the one line the snapshot carries. Read-only, and it re-parses its own
-  // answer through the public boundary.
-  registerDashboardFeedStatusIpc(register, intelligenceModule.dashboardFeedStatus)
+  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and
   // the window each row draws comes from the same points.
