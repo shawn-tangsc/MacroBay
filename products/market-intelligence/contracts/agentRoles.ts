@@ -25,12 +25,15 @@
  * 守卫用下面那张封条把「表内容」和「版本号」绑在一起——改了表却没 bump，digest 对不上即红。
  */
 /**
- * 文案版本（2026-12-09）：表没变、但 instructions 的写法段换了（发帖改成「定观点→定身份读者→成文→自审」，
- * 并且明令不许套六个小标题）时，也要让 digest 变、让老安装对齐。它进摘要材料。
+ * 文案版本（2026-12-09）：表没变、但 instructions 的写法段换了时要让 digest 变、让老安装对齐。
+ *
+ * v3（2026-12-09）：写法规格从「共用写规则」收成**渲染契约**（方向闭集 / 缺口三态 / 六个小标题），
+ * 分析方式改由各角色自己的 skill 写；盘口按「过去 8 小时 → 是谁在推 → 后面 8 小时 → 动作」定序；
+ * 巳蛇（审稿发帖）技能与 instructions 同批落。这一版的能力变化就是这些。
  */
-export const AGENT_ROLE_COPY_REVISION = 2
+export const AGENT_ROLE_COPY_REVISION = 3
 
-export const AGENT_ROLE_SEED_VERSION = 4
+export const AGENT_ROLE_SEED_VERSION = 5
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -59,8 +62,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '0ba90c1c',
-  previous: Object.freeze({ version: 3, digest: 'dcaa2e57' })
+  digest: 'adee18bd',
+  previous: Object.freeze({ version: 4, digest: '0ba90c1c' })
 })
 
 export type AgentRole = Readonly<{
