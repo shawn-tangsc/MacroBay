@@ -90,6 +90,10 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
           ...(revision.actual === undefined ? {} : { actual: revision.actual.displayValue }),
           ...(revision.previous === undefined ? {} : { previous: revision.previous.displayValue }),
           ...(revision.consensus === undefined ? {} : { consensus: revision.consensus.displayValue }),
+          // 原始值只作为「引用的数有没有出处」的补充：展示串会被精度取整，原文的那一位才是源给的数。
+          ...(revision.actual?.numericValue === undefined ? {} : { actualNumber: revision.actual.numericValue }),
+          ...(revision.previous?.numericValue === undefined ? {} : { previousNumber: revision.previous.numericValue }),
+          ...(revision.consensus?.numericValue === undefined ? {} : { consensusNumber: revision.consensus.numericValue }),
           source: sourceNameOf(revision.providerId)
         },
         history: historyOf(revision)

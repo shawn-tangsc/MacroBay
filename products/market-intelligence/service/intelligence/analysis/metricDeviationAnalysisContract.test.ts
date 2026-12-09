@@ -43,8 +43,17 @@ describe('metricDeviationAnalysisContract', () => {
     expect(validateMetricDeviationAnalysis(withoutRisk, fact).ok).toBe(false)
   })
 
-  it('rejects a summary that does not spell out the deviation verbatim', () => {
-    /* 「说清偏离多少」的唯一判据：原样包含事实那格的偏离展示串，不读句子。 */
+  it('accepts the deviation rounded to one decimal: 0.1 against +0.13pp (not a fabrication)', () => {
+    /* 用户 2026-12-09：偏离那条比**数值**，不比字面。手写「偏离 0.1 个百分点」是同一个数。 */
+    const result = validateMetricDeviationAnalysis(
+      analysis({ summary: '核心年率高于预期，偏离 0.1 个百分点，是这一轮里少见的向上偏离。' }),
+      { actual: '3.33%', consensus: '3.20%', deviation: '+0.13pp', relativeDeviation: '+4.1%' }
+    )
+    expect(result.ok).toBe(true)
+  })
+
+  it('rejects a summary that does not state the deviation at all', () => {
+    /* 「说清偏离多少」的唯一判据：正文里必须有一个数与事实的偏离值相差不超过 0.05。句子怎么写不管。 */
     const result = validateMetricDeviationAnalysis(
       analysis({ summary: '核心年率高于预期，市场需要重新定价。' }),
       fact

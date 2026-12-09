@@ -45,6 +45,25 @@ describe('calendarEventInterpretation: 只查事实，不查句式', () => {
     expect(interpretationCitesOnlyEnvelopeNumbers('折年率 4.4%。', frozen.envelope)).toBe(false)
   })
 
+  it('按数值比、并按正文小数位取整：原始值 76.43 与展示串 76.4% 都算有出处', () => {
+    /* 用户 2026-12-09 报的那类：源给 76.43，展示串印成 76.4%，模型写 76.43 被判编造。 */
+    const envelope = {
+      event: { key: 'US.X.2026-11', title: '消费者信心', country: 'US', importance: 'medium', period: '2026-11', releaseDate: '2026-12-09', source: 'x' },
+      values: { actual: '76.4%' },
+      numeric: { actual: 76.43 }
+    }
+    expect(interpretationCitesOnlyEnvelopeNumbers('消费者信心 76.43%，高于预期。', envelope)).toBe(true)
+    expect(interpretationCitesOnlyEnvelopeNumbers('消费者信心 76.4%，高于预期。', envelope)).toBe(true)
+    // 没出处的数照样拒：76.5 不在信封里，也不是 76.43 按一位小数的样子。
+    expect(interpretationCitesOnlyEnvelopeNumbers('消费者信心 76.5%，高于预期。', envelope)).toBe(false)
+    // 只有原始值、没有展示串时，正文写少一位也要认：76.43 按一位小数就是 76.4。
+    const rawOnly = {
+      event: { key: 'US.X.2026-11', title: '消费者信心', country: 'US', importance: 'medium', period: '2026-11', releaseDate: '2026-12-09', source: 'x' },
+      numeric: { actual: 76.43 }
+    }
+    expect(interpretationCitesOnlyEnvelopeNumbers('消费者信心 76.4%，高于预期。', rawOnly)).toBe(true)
+  })
+
   it('允许集来自信封里的值、期次与标题，不是一张词表', () => {
     const allowed = interpretationAllowedNumbers(frozen.envelope)
     expect(allowed.has('3.2')).toBe(true)

@@ -88,9 +88,20 @@ function normalizeNumber(token: string): string {
  * 找不到就是模型自己造了一个数——那一段不能给读者看，落 `fact-mismatch`。
  */
 export function interpretationCitesOnlyEnvelopeNumbers(text: string, envelope: unknown): boolean {
-  const allowed = interpretationAllowedNumbers(envelope)
+  const allowed = [...interpretationAllowedNumbers(envelope)].map(Number).filter((value) => Number.isFinite(value))
   for (const match of text.matchAll(NUMBER_TOKEN)) {
-    if (!allowed.has(normalizeNumber(match[0]!))) return false
+    const raw = match[0]!
+    const token = Number(raw.replaceAll(',', ''))
+    if (!Number.isFinite(token)) return false
+    /**
+     * 比**数值**，按正文自己的小数位取整（用户 2026-12-09）。
+     *
+     * 从前是字符串相等：快照里是 `76.43`、正文写 `76.4`（或反过来），同一个数被判成编造。
+     * 现在只要「按正文那一位印出来一致」就算有出处，与偏离那条同一条口径；没出处的数照样拒。
+     */
+    const decimals = /\.(\d+)/u.exec(raw)?.[1]?.length ?? 0
+    const rounded = (value: number): number => Number(value.toFixed(decimals))
+    if (!allowed.some((value) => rounded(value) === rounded(token))) return false
   }
   return true
 }

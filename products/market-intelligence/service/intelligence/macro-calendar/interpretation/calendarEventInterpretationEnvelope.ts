@@ -19,6 +19,10 @@ export type CalendarInterpretationEventFacts = Readonly<{
   actual?: string
   previous?: string
   consensus?: string
+  /** 原始数值（展示串按精度取整之前的那一位）；没有就不带，不拿展示串反推一个。 */
+  actualNumber?: number
+  previousNumber?: number
+  consensusNumber?: number
   /** 来源名（`BLS` / `BEA` / `Fed`）。 */
   source: string
 }>
@@ -31,6 +35,14 @@ export type CalendarInterpretationHistoryRow = Readonly<{
 }>
 
 export type CalendarInterpretationEnvelope = Readonly<{
+  /**
+   * 原始数值（源给的、未按展示精度取整的那一位），只用于「正文引用的数有没有出处」。
+   *
+   * 2026-12-09 用户报的那类：「快照原始值是 76.43，展示串印成 76.4%，模型写 76.43 被判编造」。
+   * 展示串是给读者看的，出处应当以原始值为准；两样都在，判据才既能接受 76.43 也能接受 76.4。
+   * 缺席＝这条没有原始值（真实情况），不补 0。
+   */
+  numeric?: Readonly<{ actual?: number; consensus?: number; previous?: number }>
   event: Readonly<{
     key: string; title: string; country: string; importance: 'high' | 'medium' | 'low'
     period: string; releaseDate: string; releaseTime?: string; source: string
@@ -53,6 +65,11 @@ export function buildCalendarInterpretationEnvelope(input: Readonly<{
     ...(event.previous === undefined ? {} : { previous: event.previous }),
     ...(event.consensus === undefined ? {} : { consensus: event.consensus })
   }
+  const numeric = {
+    ...(event.actualNumber === undefined ? {} : { actual: event.actualNumber }),
+    ...(event.consensusNumber === undefined ? {} : { consensus: event.consensusNumber }),
+    ...(event.previousNumber === undefined ? {} : { previous: event.previousNumber })
+  }
   const history = input.history
     .filter((row) => row.actual !== undefined || row.previous !== undefined)
     .slice(0, calendarInterpretationHistoryLimit)
@@ -69,6 +86,8 @@ export function buildCalendarInterpretationEnvelope(input: Readonly<{
       source: event.source
     },
     values,
+    ...(numeric.actual === undefined && numeric.consensus === undefined && numeric.previous === undefined
+      ? {} : { numeric }),
     ...(history.length === 0 ? {} : { history })
   }
   return {
