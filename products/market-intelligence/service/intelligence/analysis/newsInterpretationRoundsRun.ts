@@ -1,0 +1,192 @@
+import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
+import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import { newsAudienceTextOf } from '../../../contracts/newsAudience'
+import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
+import { isMarketReading } from './analysisNewsReadingPredicate'
+import {
+  assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
+  parseInvalidationAnswer, parseReadingAnswers
+} from './newsInterpretationRounds'
+
+/**
+ * 新闻解读的四轮问答**执行器**（用户 2026-12-09）：申猴不再一次吐整块 JSON。
+ *
+ * 每问一次 `invokeText`、纯文本；任何一问的答案带围栏/多余话都照用（只有「一次调用都没答」
+ * 才算失败）。四问固定：发生了什么 / 哪几条读数印证或否证 / 什么时候失效 / 谁会最关心。
+ *
+ * 这一层不碰发布：它只把四份答案拼成记录形状与三段正文，落库、时间轴、推送仍走既有路径。
+ */
+export type NewsRoundInvokeText = (request: Readonly<{
+  taskId: string
+  messages: readonly StructuredModelMessage[]
+  timeoutMs?: number
+  abortSignal?: AbortSignal
+}>) => Promise<
+  | Readonly<{ ok: true; text: string; modelId?: string }>
+  | Readonly<{ ok: false; errorCode: string; detailCode?: string }>
+>
+
+export type NewsRoundOutcome =
+  | Readonly<{
+    ok: true
+    paragraphs: Readonly<{ summary: string; change: string; causalChain: string }>
+    body: NewsInterpretationBody
+    /** 第 4 问的开放答案（分析侧优先，落库给显示判据用）。 */
+    audienceText?: string
+    /** 回答里出现、但编号对不上的那些（只记录，不影响出稿）。 */
+    ignoredLetters: readonly string[]
+    /** 一次运行的模型调用次数（= 问数），给用量统计与日志。 */
+    calls: number
+    modelId?: string
+  }>
+  | Readonly<{ ok: false; errorCode: string; detailCode?: string; calls: number }>
+
+const SYSTEM = [
+  '你是加密市场的新闻解读器。下面会逐条问你几件事，每次只回答被问的那一件，用中文写人话。',
+  '不要输出 JSON，不要加标题、编号或解释你在做什么；不要复述问题。',
+  '只根据给你的事实与读数作答；要给数字时，必须能在给你的读数里找到，找不到就如实说没有。'
+].join('\n')
+
+function userMessage(question: string): StructuredModelMessage {
+  return { role: 'user', content: question }
+}
+
+/** 读数标签：编号映射要让人能核对，所以带指标名、值与时刻。 */
+function readingLabel(fact: AgentFact, index: number): string {
+  const value = `${fact.value ?? ''}${fact.unit === null || fact.unit === undefined ? '' : ` ${fact.unit}`}`
+  const when = typeof fact.observedAt === 'string' ? `，${fact.observedAt.slice(5, 16).replace('T', ' ')} UTC` : ''
+  return `${index + 1}. ${fact.subject ?? ''} ${fact.metric} ${value}${when}`.trim()
+}
+
+export async function runNewsInterpretationRounds(input: Readonly<{
+  runId: string
+  snapshot: EvidenceSnapshot
+  invokeText: NewsRoundInvokeText
+  language: 'zh-CN' | 'en-US'
+  /** 事件发生时间（读者格式串）：来自快照触发事实，缺省就不问。 */
+  eventTimeText?: string
+  /** 来源展示名：调用方已按注册表取好，模板侧再做 id 兜底。 */
+  sourceLabel?: string
+  /** 新闻正文：读数之外，第 1 问只用事实段/引句，不再整篇。 */
+  sourceUrl?: string
+  /** 评分那次抽好的事实段（有就用，没有就退回标题）。 */
+  factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
+  timeoutMs?: number
+  signal?: AbortSignal
+}>): Promise<NewsRoundOutcome> {
+  const facts = (input.snapshot.facts ?? []).filter(fact => fact.evidenceRefId)
+  const trigger = input.snapshot.trigger
+  const triggerFact = trigger === undefined ? undefined : facts.find(fact => fact.factId === trigger.factId)
+  const marketFacts = facts.filter(isMarketReading).slice(0, 12)
+  const options = newsReadingOptions(marketFacts.map((fact, index) => ({
+    evidenceRefId: fact.evidenceRefId!,
+    label: readingLabel(fact, index)
+  })))
+  const questions = newsRoundQuestions({
+    ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary }),
+    options,
+    title: typeof triggerFact?.subjectLabel === 'string' ? triggerFact.subjectLabel : (triggerFact?.subject ?? ''),
+    ...(input.eventTimeText === undefined ? {} : { eventTimeText: input.eventTimeText })
+  })
+
+  /** 每问一次；失败即整条失败（一次都没答出来＝没有内容可发布，属形状而非内容判断）。 */
+  const ask = async (question: string, index: number): Promise<string> => {
+    const answer = await input.invokeText({
+      taskId: `${input.runId}:q${index + 1}`,
+      messages: [{ role: 'system', content: SYSTEM }, userMessage(question)],
+      ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
+      ...(input.signal === undefined ? {} : { abortSignal: input.signal })
+    })
+    if (!answer.ok) throw Object.assign(new Error(answer.errorCode), { detailCode: answer.detailCode, calls: index + 1 })
+    return answer.text
+  }
+
+  let calls = 0
+  try {
+    const factsAnswer = await ask(questions.facts, calls); calls += 1
+    const readingsAnswer = await ask(questions.readings, calls); calls += 1
+    const invalidationAnswer = await ask(questions.invalidation, calls); calls += 1
+    // 受众那一问：语言裁剪由调用方决定；这里始终问（开放回答，12 字上限在解析里处理）。
+    const audienceAnswer = await ask(questions.audience, calls); calls += 1
+
+    const parsed = parseReadingAnswers(readingsAnswer, options)
+    const invalidation = parseInvalidationAnswer(invalidationAnswer)
+    // 事实那一问只取第一句人话：围栏、多余空行都不算错（格式从不判失败）。
+    const factsText = factsAnswer
+      .replace(/```[a-zA-Z]*/gu, ' ')
+      .split('\n').map(line => line.trim()).filter(line => line.length > 0)[0] ?? ''
+    const audienceText = parseAudienceAnswer(audienceAnswer)
+
+    // 方向：沿用评分给出的极性（触发事实的 value 开头），拿不到就退 range——不编方向。
+    const polarity = /^(bullish|bearish|neutral|mixed)\b/u.exec(String(triggerFact?.value ?? ''))?.[1]
+    const direction: AnalysisConclusionDirection = polarity === 'bullish' || polarity === 'bearish' || polarity === 'mixed'
+      ? polarity : 'range'
+
+    const readingsText = parsed.judgements
+      .map(judgement => `${judgement.effect === 'contradicts' ? '否证' : '印证'}：${judgement.reason}`)
+      .join('；')
+    const paragraphs = {
+      summary: factsText,
+      change: readingsText,
+      causalChain: invalidation.length > 0 ? `${directionText(direction)}；${invalidation}` : directionText(direction)
+    }
+    // 完整五段文案：模板负责身份行、来源、链接与顺序（推送与卡片读同一份）。
+    const rendered = assembleNewsInterpretation({
+      ...(input.eventTimeText === undefined ? {} : { whenText: input.eventTimeText }),
+      ...(input.sourceLabel === undefined ? {} : { sourceLabel: input.sourceLabel }),
+      facts: factsText,
+      judgements: parsed.judgements,
+      invalidation,
+      ...(input.sourceUrl === undefined ? {} : { sourceUrl: input.sourceUrl }),
+      language: input.language
+    })
+    const body: NewsInterpretationBody = {
+      analysisKind: 'news',
+      schemaVersion: 1,
+      what: {
+        evidenceRefId: trigger?.evidenceRefId ?? '',
+        actor: '',
+        action: factsText,
+        whyRelated: '',
+        stance: direction === 'bullish' ? 'bullish' : direction === 'bearish' ? 'bearish' : 'neutral'
+      },
+      reading: {
+        checks: parsed.judgements.map(judgement => ({
+          evidenceRefId: judgement.evidenceRefId,
+          effect: judgement.effect === 'contradicts' ? 'contradicts' : 'supports',
+          statement: judgement.reason
+        })),
+        contradiction: parsed.judgements.some(judgement => judgement.effect === 'contradicts'),
+        verdict: 'supports'
+      },
+      outlook: {
+        direction,
+        mechanism: rendered,
+        watchFor: [],
+        invalidation: { refKind: 'instant', at: input.snapshot.asOf }
+      },
+      gaps: []
+    }
+    return {
+      ok: true, paragraphs, body, calls,
+      ignoredLetters: parsed.ignoredLetters,
+      ...(audienceText === undefined ? {} : { audienceText })
+    }
+  } catch (error) {
+    const detail = (error as { detailCode?: string }).detailCode
+    return {
+      ok: false, calls,
+      errorCode: error instanceof Error ? error.message : 'news-rounds-failed',
+      ...(detail === undefined ? {} : { detailCode: detail })
+    }
+  }
+}
+
+function directionText(direction: AnalysisConclusionDirection): string {
+  return { bullish: '偏多', bearish: '偏空', range: '看不出方向', undecided: '看不出方向', mixed: '方向混合' }[direction] ?? '看不出方向'
+}
+
+/** 受众文本落库前的唯一形状判据（12 字、去引号、空则不落）。 */
+export function newsAudienceForRecord(answer: string): string | undefined {
+  return newsAudienceTextOf(answer)
+}

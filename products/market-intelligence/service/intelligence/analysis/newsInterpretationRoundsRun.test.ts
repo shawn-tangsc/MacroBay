@@ -1,0 +1,93 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import { runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
+
+/**
+ * 新闻解读四轮问答的执行器（用户 2026-12-09）：不再要 JSON，也不再因「不是 JSON」判失败。
+ *
+ * 钉四件：一问一次调用（共 4 次）；题面里没有 JSON 要求；纯文本答案能组稿；
+ * 只有「一次都没答出来」才失败，且码不是 invalid-json。
+ */
+const snapshot = {
+  id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf: '2026-12-09T02:00:00.000Z',
+  dataCutoff: '2026-12-09T02:00:00.000Z', snapshotHash: 'h', profileId: 'p',
+  facts: [
+    {
+      factId: 'triggered-news:item-1', evidenceRefId: 'news:item-1', metric: 'news-sentiment', domain: 'sentiment',
+      subject: 'BTC', subjectLabel: 'Binance moves 248,600 bitcoin', value: 'bearish · strength 4/5｜title｜quote',
+      observedAt: '2026-12-09T01:40:00.000Z'
+    },
+    { factId: 'f1', evidenceRefId: 'ev-1', metric: 'etf-net-flow-usd', domain: 'capital', subject: 'BTC', value: -2.92, unit: 'percent', observedAt: '2026-12-09T00:00:00.000Z' },
+    { factId: 'f2', evidenceRefId: 'ev-2', metric: 'funding-rate-percent', domain: 'funding', subject: 'BTC', value: 0.01, unit: 'percent', observedAt: '2026-12-09T01:00:00.000Z' }
+  ],
+  evidenceRefs: [{ evidenceRefId: 'news:item-1' }, { evidenceRefId: 'ev-1' }, { evidenceRefId: 'ev-2' }],
+  sourceHealth: [], createdAt: '2026-12-09T02:00:00.000Z', policyVersion: 'p',
+  trigger: { source: 'intelligence-item', itemId: 'item-1', factId: 'triggered-news:item-1', evidenceRefId: 'news:item-1' }
+} as unknown as EvidenceSnapshot
+
+const answers = [
+  '币安因公钥暴露，把约 24.86 万枚比特币转入新钱包。',
+  'A：印证，价格没跟着涨，抛压没有兑现\nB：否证，ETF 还在净流出\nZ：编号不在清单里',
+  '若 BTC 8 小时收益转正到 +1%，这个判断不成立。',
+  '「做 ETH 合约的短线交易者」'
+]
+
+describe('四轮问答执行器', () => {
+  it('asks four questions once each, over plain text, and assembles the record', async () => {
+    const sent: string[] = []
+    const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
+      for (const message of request.messages) sent.push(message.content)
+      const index = sent.length === 0 ? 0 : Math.min(Math.floor((sent.length - 1) / 2), answers.length - 1)
+      return { ok: true as const, text: answers[index]! }
+    })
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN', eventTimeText: '本周四', sourceLabel: '币安广场'
+    })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    // 一问一次：四问 = 四次调用。
+    expect(invokeText).toHaveBeenCalledTimes(4)
+    expect(outcome.calls).toBe(4)
+    // 题面里不再要求任何 JSON 结构（这次要拆掉的就是它）；系统提示里那句「不要输出 JSON」不算要求。
+    for (const text of sent) {
+      expect(text).not.toContain('"what"')
+      expect(text).not.toContain('字段结构')
+      expect(text).not.toContain('JSON 对象')
+    }
+    // 三段正文都来自纯文本答案，且编号对不上的 Z 只记录不出错。
+    expect(outcome.paragraphs.summary).toContain('币安')
+    expect(outcome.paragraphs.change).toContain('印证')
+    expect(outcome.paragraphs.causalChain).toContain('不成立')
+    expect(outcome.ignoredLetters).toEqual(['Z'])
+    // 受众按开放回答收（12 字上限、去掉包裹引号）。
+    expect(outcome.audienceText).toBe('做 ETH 合约的短线交易者')
+    // 方向沿用评分极性（触发事实开头），不编。
+    expect(outcome.body.outlook.direction).toBe('bearish')
+  })
+
+  it('fails only when the model answered nothing — never because it is not JSON', async () => {
+    const failing = vi.fn(async () => ({ ok: false as const, errorCode: 'timeout' }))
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText: failing, language: 'zh-CN' })
+    expect(outcome.ok).toBe(false)
+    if (outcome.ok) return
+    expect(outcome.errorCode).toBe('timeout')
+    expect(outcome.errorCode).not.toBe('invalid-json')
+    expect(outcome.calls).toBe(0)
+  })
+
+  it('uses an answer wrapped in code fences as-is', async () => {
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      const text = question.includes('发生了什么') ? '```\n某公司宣布裁员。\n```'
+        : question.includes('印证') ? 'A：印证，价格没动'
+          : question.includes('失效') ? '跌破 60,000 就不成立'
+            : '现货持有者'
+      return { ok: true as const, text }
+    })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN' })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.paragraphs.summary).toBe('某公司宣布裁员。')
+  })
+})
