@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { renderAnalystSharedWritingBlock } from '../contracts/analystSharedWriting'
+import { buildRosterPlans } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotRoster'
 import {
   BYPASS_DATA_GUARD,
   BYPASS_PRESETS,
@@ -22,13 +23,12 @@ import {
 const SHARED = renderAnalystSharedWritingBlock()
 
 describe('产品的共用写法真的进了旁路预置', () => {
-  it('chief 的 prefix 逐行包含共用写法（整段逐字，不是关键词）', () => {
-    const claim = BYPASS_PRESETS.find((preset) => preset.id === 'chief')
-    const persona = chiefPersona({ instructions: claim?.personaPrefix ?? '', sharedWritingBlock: SHARED })
-    expect(persona.startsWith(BYPASS_DATA_GUARD)).toBe(true)
-    expect(persona).toContain(SHARED)
+  it('分析角色逐行包含共用写法（整段逐字，不是关键词）', () => {
+    // 2026-12-09 §G：契约只属于分析角色；祖师爷与 chief 不再带它，所以这里断的是分析角色。
+    const plan = buildRosterPlans({ sharedWriting: SHARED }).find((candidate) => candidate.id.startsWith('zodiac-'))
+    expect(plan?.instructions).toContain(SHARED)
     for (const line of SHARED.split('\n').map((entry) => entry.trim()).filter((entry) => entry.length > 0)) {
-      expect(persona).toContain(line)
+      expect(plan?.instructions).toContain(line)
     }
   })
 

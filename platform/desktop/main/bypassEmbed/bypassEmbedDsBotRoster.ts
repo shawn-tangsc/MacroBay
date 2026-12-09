@@ -196,14 +196,30 @@ export const CHANNEL_BOT_PRESET_ID = 'channel-bot'
 /** 由 ds-bot 自建的是主 Bot（小道童一卦），我们只补人设；不许直写 state.json。 */
 export const CHIEF_PRESET_ID = 'chief'
 
-export function buildChiefInstructions(input: { sharedWriting: string }): string {
+/**
+ * 派活模板（用户 2026-12-09 定，§G）：**派活方不许转述目标自己的写作规则**，让目标按自己的 skill 发挥。
+ * 只给三样：素材 / 意图 / 交付物硬约束。分析类只写一句「按对方 skill 写，不要转述渲染契约」。
+ *
+ * 六个小标题与「动作三件套」是**分析契约**的版式，只属于 `analystSharedWriting`（分析角色自己的契约），
+ * 不在派活模板里出现——混用那一次，对方会把报告版式当成任务要求，写出来就是一份报告。
+ */
+export function buildDelegationRule(): string {
+  return [
+    '派活先分类型，两类模板不许混用：',
+    '分析类：只写要判的那一件事，并说明「按你自己的 skill 写，不要照抄或转述任何渲染契约」。',
+    '成稿类：只给三样——写一篇帖子、要答的那一个问题、原样素材。',
+    '最多再加两句：手机端要用纯文本；素材里只有 N 处数字，帖子不许出现素材以外的数字。'
+  ].join('')
+}
+
+export function buildChiefInstructions(_input: { sharedWriting: string }): string {
   const preset = BYPASS_PRESETS.find((candidate) => candidate.id === CHIEF_PRESET_ID)
   if (preset === undefined) return ''
-  return buildRosterInstructions({
-    persona: preset.personaPrefix,
-    sharedWriting: input.sharedWriting,
-    ...(preset.tools === undefined ? {} : { tools: preset.tools })
-  })
+  // **不带分析渲染契约**（用户 2026-12-09：「同样的，还有其他人也是」）：
+  // 它只解释已有读数与结论，派活也只给素材/意图/交付物约束。
+  return [BYPASS_DATA_GUARD, `${preset.personaPrefix}${buildDelegationRule()}`, ...(preset.tools === undefined ? [] : [])]
+    .filter((part) => part.trim().length > 0)
+    .join('\n\n')
 }
 
 /** 记一条头像结论（写、跳过、无动作都要有）：日志 + 结果数组，两边都留。 */

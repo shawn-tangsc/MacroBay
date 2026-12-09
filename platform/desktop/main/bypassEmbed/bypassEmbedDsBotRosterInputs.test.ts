@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
+
+import { buildRosterPlans } from './bypassEmbedDsBotRoster'
 
 import { buildChannelBotInstructions } from './bypassEmbedDsBotRosterInputs'
 
@@ -27,13 +32,13 @@ describe('祖师爷：手机渠道的安全边界', () => {
     expect(instructions).toContain('不要泄漏本机路径、用户名、进程名、配置细节')
   })
 
-  it('d 仍是四段：护栏 + 定位 + 软约束 + 共用写法', () => {
+  it('d 三段：护栏 + 定位 + 软约束（不再无条件拼分析渲染契约，§G）', () => {
     const parts = instructions.split('\n\n')
-    expect(parts).toHaveLength(4)
+    expect(parts).toHaveLength(3)
     expect(parts[0]).toContain('当前没有接入观潮平台的数据')
     expect(parts[1]).toContain('祖师爷')
     expect(parts[2]).toContain('软约束，不是安全边界')
-    expect(parts[3]).toContain('共用写法')
+    expect(instructions).not.toContain('共用写法：五条。')
   })
 
   it('e 转达判断：问内容可派活、操作指令直接回、查不到来源也要回', () => {
@@ -51,8 +56,8 @@ describe('署名规则：本职自己发 / 其它交回（2026-12-09）', () => 
     expect(instructions).toContain('服务性答复')
   })
 
-  it('仍是四段（分工与派活都并进定位段）', () => {
-    expect(instructions.split('\n\n')).toHaveLength(4)
+  it('仍是三段（分工与派活都并进定位段）', () => {
+    expect(instructions.split('\n\n')).toHaveLength(3)
   })
 
   it('分工从角色表派生：换掉角色输入，名字跟着变（不许手抄第二份名单）', async () => {
@@ -77,8 +82,8 @@ describe('派活的交付目标（2026-12-09 真机：四次 delegate_work 全�
     expect(instructions).toContain('再由你回给读者')
   })
 
-  it('仍是四段（新规则并进定位段）', () => {
-    expect(instructions.split('\n\n')).toHaveLength(4)
+  it('仍是三段（新规则并进定位段）', () => {
+    expect(instructions.split('\n\n')).toHaveLength(3)
   })
 })
 
@@ -90,33 +95,43 @@ describe('派活模板分两类（2026-12-09 真机：巳蛇照模板逐条办�
     expect(instructions).toContain('不许混用')
   })
 
-  it('成稿类给的是帖子要求：标题行、开头两句、一稿一问、280 字、不写分节标题/免责/自述', () => {
-    expect(instructions).toContain('第一行是标题')
-    expect(instructions).toContain('开头两句内给结果或冲突')
-    expect(instructions).toContain('一个都不许新增')
-    expect(instructions).toContain('不写分节标题')
-    expect(instructions).toContain('不写免责')
-    expect(instructions).toContain('不写自述处境')
-    expect(instructions).toContain('280 字')
+
+
+})
+
+describe('§G 守卫：派活不转述目标的写作规则', () => {
+  const shared = readFileSync(join(process.cwd(), 'build', 'analyst-shared-writing.txt'), 'utf8')
+  const sharedLines = shared.split('\n').map((line) => line.trim()).filter((line) => line.length > 20)
+
+  it('G1 祖师爷文本里没有任何一条分析契约原文（逐条断，不写字面量）', () => {
+    for (const line of sharedLines) expect(instructions, line.slice(0, 20)).not.toContain(line)
   })
 
-  it('成稿类点名禁止把六块与三件套转给对方（这才是报告体的来源）', () => {
-    for (const block of ['判断前提', '传导链', '证据与推导', '数据缺口', '本次变化', '情景与后续关注']) {
-      expect(instructions).toContain(block)
+  it('G2 反向：分析角色仍带整份契约（删掉必红）', () => {
+    const plan = buildRosterPlans({ sharedWriting: shared }).find((candidate) => candidate.id.startsWith('zodiac-'))
+    expect(plan?.instructions).toContain(sharedLines[0] ?? '')
+    expect(plan?.instructions).toContain(sharedLines[sharedLines.length - 1] ?? '')
+  })
+
+  it('G3 派活模板两类都在（成稿类只三样 + 最多两句）', () => {
+    expect(instructions).toContain('分析类')
+    expect(instructions).toContain('成稿类')
+    expect(instructions).toContain('写一篇帖子')
+    expect(instructions).toContain('要答的那一个问题')
+    expect(instructions).toContain('原样素材')
+  })
+
+  it('G4 六块/三件套/方向五档/第一行标题/开头两句/一稿一问/字数上限都不进派活文本', () => {
+    for (const forbidden of ['判断前提', '传导链', '证据与推导', '数据缺口', '本次变化', '情景与后续关注',
+      '触发条件', '失效条件', '偏多', '偏空', '暂不判断', '信号冲突',
+      '第一行是标题', '开头两句', '一篇只答一个问题', '280 字']) {
+      expect(instructions, forbidden).not.toContain(forbidden)
     }
-    expect(instructions).toContain('三件套')
-    expect(instructions).toContain('套到帖子上就成了报告')
   })
 
-  it('分析契约带前提：只用于自己回答与派分析类活，成稿类一个字都不许提', () => {
-    const scope = '成稿类派活（写帖子）一个字都不许提'
-    expect(instructions).toContain(scope)
-    // 前提句必须在分析契约正文之前，且紧挨着它——顺序反了就等于没有前提。
-    const scopeAt = instructions.indexOf(scope)
-    const contractAt = instructions.indexOf('共用写法：五条。')
-    expect(scopeAt).toBeGreaterThan(-1)
-    expect(contractAt).toBeGreaterThan(scopeAt)
-    // 前提句与契约之间不许夹别人的句子：只隔一个换行。
-    expect(instructions.slice(scopeAt, contractAt).endsWith('：\n')).toBe(true)
+  it('G5 运行时不做过滤：源码里不许出现「扫派活文本删段」式的处理', () => {
+    const source = readFileSync(join(__dirname, 'bypassEmbedDsBotRosterInputs.ts'), 'utf8')
+    expect(source).not.toContain('判断前提')
+    expect(source).not.toContain('replace(/')
   })
 })
