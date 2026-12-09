@@ -1215,6 +1215,8 @@ describe('analysisOrchestrator', () => {
       const stored = commit.mock.calls[0]![0].summary
       expect(stored.fearGreedWork).toBeDefined()
       expect(stored.fearGreedWork).toMatchObject({ snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash' })
+      // 源日来自读数自己的观察时刻（这次夹具里就是 asOf），不是「运行当天」——手动跑也必须有值。
+      expect(stored.fearGreedWork.dataDay).toBe(asOf.slice(0, 10))
       // 六路都在；缺的那两路 direction 必须是 null（缺不是看空）。
       const legs = stored.fearGreedWork.legs as readonly { leg: string; state: string; direction: string | null }[]
       expect(legs).toHaveLength(6)

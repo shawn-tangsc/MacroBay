@@ -30,7 +30,7 @@ describe('六路证据的 state 与 direction', () => {
     expect(byLeg.sentiment).toMatchObject({ state: 'available', direction: 'down', value: -2 })
     expect(byLeg['option-skew']).toMatchObject({ state: 'available', direction: 'down', value: -5.8 })
     expect(byLeg.funding).toMatchObject({ state: 'available', direction: 'up', value: 0.01 })
-    expect(byLeg.etf).toMatchObject({ state: 'available', direction: 'down', value: -12000000 })
+    expect(byLeg.etf).toMatchObject({ state: 'available', direction: 'down', value: -12000000, directionMetric: 'etf-net-flow-usd' })
     expect(byLeg.stablecoin).toMatchObject({ state: 'available', direction: 'down', value: -774700000 })
     // 舆情是文字读数，没有数值方向：即使读到也不编 direction；这里没有舆情读数、也没有缺口码 → missing。
     expect(byLeg.news).toMatchObject({ state: 'missing', direction: null })
@@ -149,5 +149,23 @@ describe('一次工作的完整记录', () => {
     const serialized = JSON.stringify(work)
     expect(serialized).not.toContain('facts')
     expect(serialized).not.toContain('caveats')
+  })
+
+  it('derives the source day from the reading, never from the run day', () => {
+    // 2026-12-09 真机：手动跑出来的 dataDay 是空的（读数触发块只有 signal.* 才写）。
+    // 源日取读数自己的观察时刻；只有读不到时才退到快照 asOf——都不是「运行当天」。
+    const fromReading = fearGreedWorkOf({
+      run: { id: 'mi-ar-1', triggerKey: 'manual.refresh', snapshotId: 'mi-es-1', snapshotHash: 'hash-1' },
+      facts: [{ metric: 'fear-greed-index', value: 6, observedAt: '2026-12-08T00:00:00.000Z' }],
+      caveats: [], questionIds: ['previous'], answers: { previous: 'x' }, gaps: []
+    })
+    expect(fromReading.dataDay).toBe('2026-12-08')
+
+    const fromSnapshot = fearGreedWorkOf({
+      run: { id: 'mi-ar-2', triggerKey: 'manual.refresh', snapshotId: 'mi-es-2', snapshotHash: 'hash-2' },
+      asOf: '2026-12-09T06:30:00.000Z',
+      facts: [], caveats: [], questionIds: [], answers: {}, gaps: []
+    })
+    expect(fromSnapshot.dataDay).toBe('2026-12-09')
   })
 })

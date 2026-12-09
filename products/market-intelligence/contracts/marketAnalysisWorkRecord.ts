@@ -31,8 +31,16 @@ export type FearGreedLeg = Readonly<{
   state: FearGreedLegState
   /** 为什么是这个 state（caveat 码或本模块的阅读码），便于复盘。 */
   reasonCode?: string
-  /** 这一路对风险偏好的方向；`state !== 'available'` 时必须为 `null`。 */
+  /**
+   * **读数符号**，不是多空判断：`up` / `down` / `flat` 说的是「`directionMetric` 那条读数是正、
+   * 负还是零」。ETF 今日净流入为正就是 `up`，明日净流出为负就是 `down`——读记录时先看
+   * `directionMetric` 是哪条数，不要把它当成「这一路看多/看空」。
+   *
+   * 非读到（`stale` 以外的非 available 态）一律 `null`。
+   */
   direction?: 'up' | 'down' | 'flat' | null
+  /** 判这个符号用的是哪条读数（如 `etf-net-flow-usd`）；`direction` 为 null 时没有它。 */
+  directionMetric?: string
   /** 用来判方向的那条读数（原值），便于核对，不做二次解释。 */
   value?: number
   asOf?: string
@@ -69,7 +77,12 @@ export type FearGreedWork = Readonly<{
   /** 引用，不复制读数：本次运行冻的那份快照。 */
   snapshotId: string
   snapshotHash: string
-  /** 触发所依据的数据日（读数触发才有）。 */
+  /**
+   * 这次读数所属的**源日**（UTC 日，`YYYY-MM-DD`），不是运行当天。
+   *
+   * 取情绪读数自己的观察时刻；读不到才退到快照 `asOf`——两者都是「数据属于哪一天」，
+   * 时间轴上的「今天」与它不是一回事。
+   */
   dataDay?: string
   legs: readonly FearGreedLeg[]
   questions: readonly FearGreedQuestionRecord[]

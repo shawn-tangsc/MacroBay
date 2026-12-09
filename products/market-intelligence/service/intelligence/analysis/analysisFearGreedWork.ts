@@ -106,10 +106,13 @@ export function fearGreedLegsOf(input: Readonly<{
       codes?.find(code => caveats.has(code))
     if (present.length > 0) {
       const allStale = present.every(fact => fact.freshness === 'stale')
+      const direction = directionOf(value)
       return {
         leg: spec.leg,
         state: (allStale ? 'stale' : 'available') as FearGreedLegState,
-        direction: directionOf(value),
+        direction,
+        // 符号必须自证：记下是哪条读数给出的，读者不会把「今日净流入为正」读成「这一路看多」。
+        ...(direction === null || spec.directionMetric === undefined ? {} : { directionMetric: spec.directionMetric }),
         ...(value === undefined ? {} : { value }),
         ...(directionFact?.observedAt === undefined || directionFact?.observedAt === null
           ? {}
@@ -176,7 +179,10 @@ export function fearGreedRerunOf(input: Readonly<{
 /** 一次寅虎工作的完整结构化记录；缺任何一项都不影响发布（记录只是事实）。 */
 export function fearGreedWorkOf(input: Readonly<{
   run: Readonly<{ id: string; triggerKey: string; retryOfRunId?: string | null; snapshotId: string; snapshotHash: string }>
+  /** 读数触发时键值里已经写好的源日；没有就由下面的 facts/asOf 推。 */
   dataDay?: string
+  /** 冻结快照 asOf：源日读不到时退到它（仍不是「运行当天」）。 */
+  asOf?: string
   facts: readonly Fact[]
   caveats: readonly string[]
   questionIds: readonly string[]
@@ -185,10 +191,11 @@ export function fearGreedWorkOf(input: Readonly<{
   previousPublished?: Readonly<{ id: string; snapshotId: string }>
 }>): FearGreedWork {
   const rerunOf = fearGreedRerunOf({ run: input.run, ...(input.previousPublished === undefined ? {} : { previousPublished: input.previousPublished }) })
+  const dataDay = input.dataDay ?? sourceDayOf({ facts: input.facts, ...(input.asOf === undefined ? {} : { asOf: input.asOf }) })
   return {
     snapshotId: input.run.snapshotId,
     snapshotHash: input.run.snapshotHash,
-    ...(input.dataDay === undefined ? {} : { dataDay: input.dataDay }),
+    ...(dataDay === undefined ? {} : { dataDay }),
     legs: fearGreedLegsOf({ facts: input.facts, caveats: input.caveats }),
     questions: fearGreedQuestionsOf({ questionIds: input.questionIds, answers: input.answers, gaps: input.gaps }),
     sections: fearGreedSections,
@@ -205,17 +212,20 @@ export function fearGreedWorkForRun(input: Readonly<{
   run: Readonly<{ id: string; triggerKey: string; retryOfRunId?: string | null; snapshotId: string; snapshotHash: string; eventGroupId: string; queuedAt: string }>
   repository?: Readonly<{ listRuns?: () => readonly Readonly<{ id: string; eventGroupId: string; status: string; queuedAt: string; snapshotId: string }>[] }>
   sessionNarrative?: Readonly<Record<string, unknown>>
+  /** 冻结快照的 asOf：源日读不到时退到它（仍然不是运行当天）。 */
+  asOf?: string
   facts: readonly Fact[]
   caveats: readonly string[]
   questionIds: readonly string[]
   answers: Readonly<Partial<Record<string, string>>>
   gaps: readonly Readonly<{ questionId: string; reason: string }>[]
 }>): FearGreedWork {
-  const dataDay = dataDayOf(input.sessionNarrative)
+  const triggeredDay = triggeredDataDayOf(input.sessionNarrative)
   const previousPublished = previousPublishedRunOf(input.repository, input.run)
   return fearGreedWorkOf({
     run: input.run,
-    ...(dataDay === undefined ? {} : { dataDay }),
+    ...(triggeredDay === undefined ? {} : { dataDay: triggeredDay }),
+    ...(input.asOf === undefined ? {} : { asOf: input.asOf }),
     facts: input.facts,
     caveats: input.caveats,
     questionIds: input.questionIds,
@@ -225,12 +235,31 @@ export function fearGreedWorkForRun(input: Readonly<{
   })
 }
 
-/** 读数触发时记在 `sessionNarrative.trigger.dataDay`；手动触发没有它。 */
-function dataDayOf(narrative: Readonly<Record<string, unknown>> | undefined): string | undefined {
+/**
+ * 源日（UTC 日）：**读数自己的观察时刻**优先，其次快照 `asOf`；**永不取运行当天**。
+ *
+ * 2026-12-09 真机：手动跑出来的 `dataDay` 是空的——因为读数触发那一块只有 `signal.*` 才写，
+ * 手动没有它。源日与「谁点的」无关，必须从数据本身取。
+ */
+/** 读数触发块里已经写好的源日（只有 `signal.*` 才有）。 */
+function triggeredDataDayOf(narrative: Readonly<Record<string, unknown>> | undefined): string | undefined {
   const trigger = narrative?.trigger
-  if (typeof trigger !== 'object' || trigger === null) return undefined
-  const dataDay = (trigger as Readonly<{ dataDay?: unknown }>).dataDay
+  const dataDay = typeof trigger === 'object' && trigger !== null
+    ? (trigger as Readonly<{ dataDay?: unknown }>).dataDay
+    : undefined
   return typeof dataDay === 'string' && dataDay !== '' ? dataDay : undefined
+}
+
+/** 源日回退：**读数自己的观察时刻**优先，其次快照 `asOf`；永不取运行当天。 */
+function sourceDayOf(input: Readonly<{ facts: readonly Fact[]; asOf?: string }>): string | undefined {
+  const indexFact = input.facts.find(fact => fact.metric === 'fear-greed-index')
+  return dayOf(indexFact?.observedAt) ?? dayOf(input.asOf)
+}
+
+/** ISO 时刻 → UTC 日（`YYYY-MM-DD`）；不是合法时刻就 `undefined`。 */
+function dayOf(iso: string | null | undefined): string | undefined {
+  if (typeof iso !== 'string' || iso.length < 10) return undefined
+  return Number.isFinite(Date.parse(iso)) ? iso.slice(0, 10) : undefined
 }
 
 /** 同一事件组里、比这次早的上一份**已发布**运行：给重跑关系标出处。 */
@@ -257,6 +286,8 @@ export function withFearGreedWork<T extends object>(
     run: Readonly<{ id: string; triggerKey: string; retryOfRunId?: string | null; snapshotId: string; snapshotHash: string; eventGroupId: string; queuedAt: string }>
     repository?: Readonly<{ listRuns?: () => readonly Readonly<{ id: string; eventGroupId: string; status: string; queuedAt: string; snapshotId: string }>[] }>
     sessionNarrative?: Readonly<Record<string, unknown>>
+    /** 冻结快照 asOf：源日读不到时退到它（仍不是「运行当天」）。 */
+    asOf?: string
     facts: readonly Fact[]
     caveats: readonly string[]
     questionIds: readonly string[]
@@ -269,6 +300,7 @@ export function withFearGreedWork<T extends object>(
     run: input.run,
     ...(input.repository === undefined ? {} : { repository: input.repository }),
     ...(input.sessionNarrative === undefined ? {} : { sessionNarrative: input.sessionNarrative }),
+    ...(input.asOf === undefined ? {} : { asOf: input.asOf }),
     facts: input.facts,
     caveats: input.caveats,
     questionIds: input.questionIds,
