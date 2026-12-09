@@ -205,6 +205,23 @@ function seriesLegs(props: CockpitDrawerSectionsProps): Readonly<{
 }
 
 /**
+ * 强平判定一行：直接读宿主那份 `positioning`（与页面同一份判定），不另算。
+ * 三种结果分开：命中 / 没有命中 / 读不到——「没有命中」不许写成 0，也不许拿旧数顶。
+ */
+function liquidationLine(props: CockpitDrawerSectionsProps, text: CockpitDrawerText): string {
+  const positioning = props.positioning
+  if (positioning === undefined || positioning.state !== 'available') return text.notConnected
+  const pool = props.ratioAsset === 'eth' ? positioning.eth : positioning.btc
+  const latest = pool.at(-1)
+  if (latest === undefined) return text.notConnected
+  // 判定结果没有暴露命中列表时**不许写「没有命中」**——那会把「判不了」说成「确实没有」。
+  const marks = (positioning as unknown as { liquidationMarks?: readonly unknown[] }).liquidationMarks
+  if (!Array.isArray(marks)) return text.notConnected
+  if (marks.length === 0) return text.liquidationNone
+  return text.liquidationHit.replace('{count}', String(marks.length))
+}
+
+/**
  * 清算层参考带：只在宿主那份 liquidation 读到了才给（默认关 → 宿主不读 → 这里是空）。
  * 档宽按资产，与足迹图同一把尺。
  */

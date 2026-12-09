@@ -541,6 +541,8 @@ mi: miText['zh-CN'],
               sectionRatiosHow: '三条线一起看：都在 1 之上是多头占优，分岔说明大户和全市场看法不一样',
               sectionFootprintHow: '看最粗那一条落在哪个价位：那是这七天成交堆得最多的地方',
               sectionLiquidationHow: '近 24 小时价格穿过清算密集区就是命中；没命中就写没有命中',
+              liquidationHit: '近 24 小时命中 {count} 次清算密集区',
+              liquidationNone: '近 24 小时没有命中',
               sourceTitle: '口径与来源',
               /* 来源句：只说这次的读数从哪来；估算只提两块（密集带里的清算层、清算地图）——
                  爆仓额还没有数据源，不许先写成「已估算」。观测时刻不重复（抽屉头已有）。 */
@@ -2767,6 +2769,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               sectionRatiosHow: 'Read the three together: all above 1 means longs dominate; when they split, large traders and the wider market disagree',
               sectionFootprintHow: 'Look at where the widest band sits: that is where the most volume traded in these seven days',
               sectionLiquidationHow: 'A hit is price crossing a dense liquidation band in the last 24 hours; otherwise say there was no hit',
+              liquidationHit: '{count} liquidation-band hits in the last 24 hours',
+              liquidationNone: 'No hit in the last 24 hours',
               sourceTitle: 'Scope and sources',
               sourceVenues: 'Data: Binance USDT-M market data / 0xRouter (estimates are marked inside each chart)',
               sourceBands: 'Volume-by-price bands and the liquidation layer are model estimates, not exchange force-liquidations'
