@@ -98,7 +98,15 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     const triggeredFact = trigger === undefined
       ? undefined
       : deps.snapshot.facts.find(fact => fact.factId === (trigger.factId ?? `triggered-news:${trigger.itemId}`))
-    const newsTitle = triggeredFact?.subjectLabel?.trim()
+    // 标题优先用**评分那次的中文译文**：快照里触发事实的 value 形如 `偏空 · 强度 4/5｜<标题>｜<引句>`，
+    // 而 `composeFactValue` 写的就是 displayTitle（有译文用译文）——`subjectLabel` 常是英文原文
+    // （2026-12-09 截图：有中文译文却印了英文标题）。
+    const factTitle = (() => {
+      const value = typeof triggeredFact?.value === 'string' ? triggeredFact.value : ''
+      const segment = value.split('｜')[1]?.trim()
+      return segment !== undefined && segment.length > 0 ? segment : undefined
+    })()
+    const newsTitle = factTitle ?? triggeredFact?.subjectLabel?.trim()
     const newsUrl = triggeredFact?.sourceUrl
       ?? deps.snapshot.evidenceRefs.find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)?.sourceUrl
     // 时间轴要写（用户 2026-12-07）：十二生肖殿读的就是时间轴，不写就等于把申猴干的活藏起来。

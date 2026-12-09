@@ -174,7 +174,10 @@ export function renderNewsInterpretationText(
     bodies.judgement = normalizePercentText(bodies.judgement).slice(0, NEWS_JUDGEMENT_MAX_CHARACTERS)
   }
   const sections: string[] = []
-  const headlineText = (input.title ?? '').trim()
+  // 标题末尾若粘着来源名（采集器把「标题 来源」拼成一条），把它剥下来，来源走自己那一行。
+  const headlineText = sourceName === undefined
+    ? (input.title ?? '').trim()
+    : (input.title ?? '').trim().replace(new RegExp(`\\s*${sourceName.replace(/[.*+?^${}()|[\]\\]/gu, '$&')}\\s*$`, 'u'), '').trim()
   for (const key of newsInterpretationSectionOrder) {
     if (key === 'source') continue
     const body = bodies[key] ?? ''
@@ -182,8 +185,10 @@ export function renderNewsInterpretationText(
     if (body.length === 0 && key !== 'when') continue
     // 「发生了什么」不许复述标题（用户 2026-12-09）：标题已经说过的事，这一段不再说一遍。
     if (key === 'what' && headlineText.length > 0 && repeatsHeadline(body, headlineText)) continue
+    // 只有标题、没读到正文时，这段只剩我们自己让模型写的那句空话——整段不出现，不拿占位凑段。
+    if (key === 'what' && isFillerOnly(body)) continue
     // 段 1 没有第二行（没时间也没来源）时只印固定文案，不留空行。
-    sections.push(key === 'when' ? whenSection(firstLine, input.title, body) : `${titles[key]}\n${body}`)
+    sections.push(key === 'when' ? whenSection(firstLine, headlineText, body) : `${titles[key]}\n${body}`)
   }
   // 段 5：链接合法性判据就一个实现（`appendSourceUrl`）。它没贴出 URL 就说明这不合法，
   // 那一段整段不出现——不留标题、不留空括号、不留占位。
@@ -235,4 +240,11 @@ function repeatsHeadline(body: string, headline: string): boolean {
   const right = normalize(headline)
   if (left.length === 0 || right.length === 0) return false
   return left.includes(right) || right.includes(left)
+}
+
+/** 这一段是不是只剩「仅据标题 / 没有补充」这类占位话：是就整段不出现（用户 2026-12-09）。 */
+function isFillerOnly(text: string): boolean {
+  const compact = text.replace(/[\s，。、；：！？,.;:!?]/gu, '')
+  if (compact.length === 0) return true
+  return /^(?:仅据标题|仅有标题|没有补充|正文缺失|暂无补充)/u.test(compact) && compact.length <= 20
 }

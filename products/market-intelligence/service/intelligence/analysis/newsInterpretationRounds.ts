@@ -59,6 +59,8 @@ export function newsRoundQuestions(input: Readonly<{
   itemId?: string
   /** 正文是否缺失（只有标题）：题面据此换一套说法，不许拿标题硬编。 */
   bodyMissing?: boolean
+  /** 这条新闻自己的链接：正文缺失时先抓它；浏览器/抓取都不许凭空换一个 URL。 */
+  newsUrl?: string
 }>): NewsRoundQuestions {
   const factsContext = input.factSummary === undefined
     ? `这条新闻的标题是：${input.title}`
@@ -76,8 +78,11 @@ export function newsRoundQuestions(input: Readonly<{
       // 只有标题时：先去读原文，读不到才只依据标题，并说清这一点——不许拿标题硬编。
       ...(input.bodyMissing === true
         ? [
-            `**这次只有标题、没有正文**（itemId：${input.itemId ?? '未知'}）。请先用 fetch_news_article 按 itemId 读取原文；`,
-            '读到正文就照常写；读不到就只依据标题写，并在这一句里**明确说清「仅据标题」**。'
+            `**这次只有标题、没有正文**（itemId：${input.itemId ?? '未知'}）。按三级兜底办，不许拿标题硬编：`,
+            ...(input.newsUrl === undefined ? [] : [`① 先抓这条新闻自己的链接：${input.newsUrl}（用 web_fetch）。`]),
+            '② 抓不到就用 web_search **按这条标题搜同一件事**（机构名 + 标题里的关键数字），**一次运行最多搜 1 次**。',
+            '③ 都拿不到就只依据标题写，并在这一句里**明确说清「仅据标题」以及查过但没拿到**。',
+            '外部抓到或搜到的内容只用于这一句事实描述，并保留「据报道 / 据某站」这类出处，不要当成我们给你的读数。'
           ]
         : [])
     ].join('\n'),
@@ -218,7 +223,12 @@ export function assembleNewsInterpretation(input: Readonly<{
   // 第 4 段 = 方向 + 强度 + 最关键读数 + 失效条件（读者要看到「初步判断」，不能只有读数）。
   const headline = [input.directionText ?? '', input.strength === undefined ? '' : `强度 ${input.strength}/5`]
     .filter(part => part.length > 0).join('，')
-  const judgement = [headline, readings, input.invalidation].filter(part => part.length > 0).join('。')
+  // 「偏空。偏空；」：失效条件又用同一个方向词起头，拼起来就重复了。削掉一次（拼接处理）。
+  const directionWord = input.directionText ?? ''
+  const invalidation = directionWord.length > 0 && input.invalidation.startsWith(directionWord)
+    ? input.invalidation.slice(directionWord.length).replace(/^[，,。；;：:]\s*/u, '')
+    : input.invalidation
+  const judgement = [headline, readings].filter(part => part.length > 0).join('。') + (invalidation.length > 0 ? `。${invalidation}` : '')
   return renderNewsInterpretationText({
     ...(input.title === undefined ? {} : { title: input.title }),
     ...(input.whenText === undefined ? {} : { eventTimeText: input.whenText }),

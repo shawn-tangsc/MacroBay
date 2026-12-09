@@ -123,12 +123,20 @@ describe('第 4 问：受众（开放回答，用户 2026-12-09 改口径）', (
 
 describe('只有标题时的题面（用户 2026-12-09）', () => {
   it('tells the model to read the article by itemId, and to say so when it cannot', () => {
-    const { facts } = newsRoundQuestions({ title: '某条只有标题的新闻', options, itemId: 'item-1', bodyMissing: true })
+    const { facts } = newsRoundQuestions({
+      title: '某条只有标题的新闻', options, itemId: 'item-1', bodyMissing: true,
+      newsUrl: 'https://example.com/a'
+    })
     expect(facts).toContain('item-1')
-    expect(facts).toContain('fetch_news_article')
+    // 三级兜底：先抓自己的链接、再按标题搜一次、都不行才仅据标题。
+    expect(facts).toContain('https://example.com/a')
+    expect(facts).toContain('web_fetch')
+    expect(facts).toContain('web_search')
+    expect(facts).toContain('最多搜 1 次')
     expect(facts).toContain('仅据标题')
+    expect(facts).toContain('查过但没拿到')
     // 正文在的时候不出现这套话，免得模型去抓不需要抓的东西。
-    expect(newsRoundQuestions({ title: 'x', options }).facts).not.toContain('fetch_news_article')
+    expect(newsRoundQuestions({ title: 'x', options }).facts).not.toContain('web_fetch')
   })
 })
 
@@ -150,5 +158,19 @@ describe('真机那条坏推送：正文只一份、没有编号残留（2026-12
   it('strips the list letters the model leaked into the sentence', () => {
     expect(stripReadingLetters('到 L 全是 BTC 和 ETF 的净流入')).toBe('全是 BTC 和 ETF 的净流入')
     expect(stripReadingLetters('A. ETF 净流入')).toBe('ETF 净流入')
+  })
+})
+
+describe('判断段不重复方向词', () => {
+  it('does not print 偏空 twice when the invalidation starts with the same word', () => {
+    const text = assembleNewsInterpretation({
+      directionText: '偏空',
+      facts: '日银总裁称物价与 2% 目标一致。',
+      judgements: [],
+      invalidation: '偏空；如果日本央行下一次会议明确不再收紧，这个判断就不成立。',
+      language: 'zh-CN'
+    })
+    expect(text).toContain('偏空。如果日本央行')
+    expect(text).not.toContain('偏空。偏空')
   })
 })

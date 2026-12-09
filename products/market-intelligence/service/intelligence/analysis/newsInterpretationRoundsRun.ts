@@ -77,6 +77,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   language: 'zh-CN' | 'en-US'
   /** 新闻标题：与固定句同一行（`刚刚收到消息：<标题>`），并用来避免「发生了什么」复述。 */
   title?: string
+  /** 这条新闻自己的链接：正文缺失时题面会先让它抓这个 URL（不许换别的）。 */
+  newsUrl?: string
   /** 事件发生时间（读者格式串）：来自快照触发事实，缺省就不问。 */
   eventTimeText?: string
   /** 来源展示名：调用方已按注册表取好，模板侧再做 id 兜底。 */
@@ -109,13 +111,22 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   const itemId = input.snapshot.trigger?.itemId
   const bodyMissing = String((input.snapshot.facts ?? []).find(fact => fact.factId === input.snapshot.trigger?.factId)?.value ?? '')
     .split('｜').slice(2).join('｜').trim().length === 0
-  if (bodyMissing) console.log(JSON.stringify({ marker: 'MI_NEWS_ARTICLE_MISSING', itemId: itemId ?? null, reason: 'trigger-excerpt-empty' }))
+  if (bodyMissing) {
+    // 三级兜底由模型自己走（web_fetch 链接 → web_search 一次 → 仅据标题）；我们这侧只能记下
+    // 「这次是缺正文进场的」，真实工具调用要等端口回传 tool-call 事件。
+    console.log(JSON.stringify({
+      marker: 'MI_NEWS_ARTICLE_MISSING', itemId: itemId ?? null,
+      reason: 'trigger-excerpt-empty', plan: ['web_fetch', 'web_search<=1', 'title-only'],
+      ...(input.newsUrl === undefined ? {} : { url: input.newsUrl })
+    }))
+  }
   const questions = newsRoundQuestions({
     ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary }),
     options,
     title,
     ...(itemId === undefined ? {} : { itemId }),
     ...(bodyMissing ? { bodyMissing: true } : {}),
+    ...(input.newsUrl === undefined ? {} : { newsUrl: input.newsUrl }),
     ...(input.eventTimeText === undefined ? {} : { eventTimeText: input.eventTimeText })
   })
 

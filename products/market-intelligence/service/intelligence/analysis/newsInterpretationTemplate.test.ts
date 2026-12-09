@@ -135,3 +135,21 @@ describe('用户 2026-12-09 贴出的那五处', () => {
     expect(judged.length).toBeLessThanOrEqual(NEWS_JUDGEMENT_MAX_CHARACTERS)
   })
 })
+
+describe('2026-12-09 日本央行那条：空段、重复方向、标题粘来源', () => {
+  it('drops the 发生了什么 section entirely when it only holds the placeholder line', () => {
+    const text = renderNewsInterpretationText({ what: '仅据标题，没有补充。', market: '影响日元与日本利率。', judgement: '偏空；等下一步动作。' } as never, 'zh-CN')
+    expect(text).not.toContain('发生了什么')
+  })
+
+  it('keeps the title and the source on separate lines', () => {
+    const text = renderNewsInterpretationText({
+      title: '日银总裁：物价与 2% 目标一致 Binance Square',
+      what: '日银总裁称物价与 2% 目标一致。', market: '影响日元。', judgement: '偏空。',
+      sourceLabel: 'Binance Square'
+    } as never, 'zh-CN')
+    const first = text.split('\n')[0]!
+    expect(first).toBe('刚刚收到消息：日银总裁：物价与 2% 目标一致')
+    expect(text.split('\n')[1]).toBe('Binance Square')
+  })
+})
