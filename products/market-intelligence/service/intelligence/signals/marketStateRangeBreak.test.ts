@@ -294,3 +294,53 @@ describe('rangeBreakSignals', () => {
     expect(isModuleSignal(signals[0]!)).toBe(true)
   })
 })
+
+/**
+ * **状态机**（2026-12-10 用户选「两个都做」后按回放数据纠正的口径）。
+ *
+ * 回放依据：今天那批真触发里 `observedPercent` 是 3.7%–4.5%，价格**持续待在区间外**——
+ * 所以「抬阈值」与「站住 2 拍」都不减少次数（每拍都在外面、每拍都算站住）。真正贴合
+ * 「发生了什么」的判据是：**同一次突破只报一次**，要等价格回到区间内再穿出去才算下一次。
+ */
+describe('区间突破的状态机：一次突破只报一次', () => {
+  const allQuiet: Partial<Record<RangeBreakLeg, RangeBreakLegInput>> = {
+    index: leg(), btc: leg(), eth: leg(), dxy: leg(), gold: leg()
+  }
+  const tick = (over: Partial<RangeBreakTickReading> = {}): RangeBreakTickReading => ({
+    tickBucketStart: TICK, previousTickBucketStart: PREVIOUS, indexSource: 'proxy',
+    legs: { ...allQuiet, btc: leg({ close: 110.99 }) }, ...over
+  })
+
+  it('① 第一次越界（上一拍在区间内）→ 命中', () => {
+    const signals = rangeBreakSignals(tick({ previousPassed: { btc: false } }))
+    expect(signals.map(signal => signal.ruleId)).toEqual(['range-break-btc'])
+  })
+
+  it('② 一直待在外面（上一拍也在外面）→ 不再命中，即使幅度照旧 ≥ 0.8%', () => {
+    const signals = rangeBreakSignals(tick({ previousPassed: { btc: true } }))
+    expect(signals).toHaveLength(0)
+    // 判定本身仍说「在外面」——只是不再唤起分析：这两件事分开表达，读者面靠它画状态、不靠它报警。
+    const judged = evaluateRangeBreak(tick({ previousPassed: { btc: true } }))
+    const btc = judged.find(result => result.leg === 'btc')!
+    expect(btc.decision).toBe('passed')
+    expect(btc.breakout).toBe(false)
+  })
+
+  it('③ 回到区间内、再穿出去 → 第二次命中', () => {
+    // 上一拍在里面（close 落在区间内 → passed=false），这一拍又出去了。
+    expect(rangeBreakSignals(tick({ previousPassed: { btc: false } }))).toHaveLength(1)
+    expect(rangeBreakSignals(tick({ previousPassed: { btc: true } }))).toHaveLength(0)
+  })
+
+  it('④ 越界幅度不足 0.8% → 不命中（地板仍在，治「贴着上沿擦一下」）', () => {
+    const signals = rangeBreakSignals(tick({
+      legs: { ...allQuiet, btc: leg({ close: 110 * (1 + 0.79 / 100) }) },
+      previousPassed: { btc: false }
+    }))
+    expect(signals).toHaveLength(0)
+  })
+
+  it('没给上一拍状态时按「见到即新」处理：老调用方与回放行为不变', () => {
+    expect(rangeBreakSignals(tick())).toHaveLength(1)
+  })
+})

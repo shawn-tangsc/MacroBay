@@ -50,6 +50,13 @@ export type RangeBreakLegInput = Readonly<{
 }>
 
 export type RangeBreakTickReading = Readonly<{
+  /**
+   * 上一拍每条腿**是否还在区间外**（`decision === 'passed'`）。
+   *
+   * 状态机靠它区分「刚穿出去」（新突破，要报）与「一直待在外面」（不报）。缺省＝没有上一拍信息，
+   * 此时按「见到即新」处理——老调用方与回放脚本不必改，行为与以前一致。
+   */
+  previousPassed?: Readonly<Partial<Record<SharpMoveLeg, boolean>>>
   tickBucketStart: string
   previousTickBucketStart: string | null
   indexSource: SharpMoveIndexSource
@@ -86,8 +93,16 @@ export type RangeBreakLegResult = Readonly<{
   excessPercent?: number
   /** 这一拍的**带符号**读数：正 = 上破、负 = 下破。分析详情念的是这一个数。 */
   observedPercent?: number
-  /** 生效的缓冲：一个典型波动。 */
+  /** 生效的缓冲：一个典型波动（至少 0.8% 地板）。 */
   bufferPercent?: number
+  /**
+   * **这一次是不是「新突破」**（2026-12-10 状态机）。
+   *
+   * `decision === 'passed'` 说的是「这一拍还在区间外」——它可能已经持续几小时。真正值得唤起分析的
+   * 只有**从区间内穿出去的那一下**：给了上一拍状态时，只有 `!previousPassed` 才算新突破；
+   * 没给（老调用方、回放）就按「见到即新」处理，行为与以前一致。
+   */
+  breakout?: boolean
   reason?: RangeBreakReason
 }>
 
@@ -214,16 +229,19 @@ function judgeLeg(leg: SharpMoveLeg, input: RangeBreakTickReading): RangeBreakLe
   const downExcess = roundPercent(downPercent - bufferPercent)
   const boundary: RangeBreakBoundary = upExcess >= downExcess ? 'upper' : 'lower'
   const excessPercent = Math.max(upExcess, downExcess)
+  const passed = excessPercent >= 0
   return Object.freeze({
     leg,
-    decision: excessPercent >= 0 ? 'passed' as const : 'quiet' as const,
+    decision: passed ? 'passed' as const : 'quiet' as const,
     boundary,
     rangeHigh: range.high,
     rangeLow: range.low,
     excessPercent,
     // 带符号：上破取正、下破取负。判定时算一次，写进证据的就是这一个数。
     observedPercent: boundary === 'upper' ? upPercent : -downPercent,
-    bufferPercent
+    bufferPercent,
+    // 状态机：只有「这一拍在外面、上一拍不在外面」才算新突破；上一拍状态缺省时按新突破处理。
+    breakout: passed && input.previousPassed?.[leg] !== true
   })
 }
 
@@ -258,6 +276,12 @@ export function rangeBreakSignals(
   const signals: ModuleSignal[] = []
   for (const result of results) {
     if (result.decision === 'quiet' || result.decision === 'window-discontinuous') continue
+    /**
+     * **状态机**（2026-12-10）：只有「新突破」才唤起分析。价格一直待在区间外时，
+     * `decision` 每一拍都是 `passed`，但 `breakout` 只有穿出去那一下是 true——
+     * 今天三小时 11 次里有 10 次属于「一直待在外面」，不该再报。
+     */
+    if (result.decision === 'passed' && result.breakout === false) continue
     const passed = result.decision === 'passed'
     const ruleId = rangeBreakRuleIds[result.leg]
     const dedupeKey = buildSignalDedupeKey({
