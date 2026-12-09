@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -124,6 +125,19 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
     expect(ticks).toContain('stroke-width="26" opacity=".28"')
     const inner = artworkRaw.slice(artworkRaw.indexOf('id="c_innerGlow"'))
     expect(inner.slice(0, inner.indexOf('<g id=', 10)), '内圈弧没有加粗').not.toContain('stroke-width="3"')
+  })
+
+  /**
+   * 表盘底图上的 FEAR / GOOD（2026-12-09 Chief 拍板隐藏）。
+   *
+   * 这两个词是旧情绪量表留下来的，印在 `perp-flow-face.png` 这张位图里（不是 SVG 文字，
+   * 用 `display:none` 藏不掉），含义也和「钱在怎么动」对不上。已按像素抹掉：只改字与它下面
+   * 那圈暗影，圈外 0 像素变动。这一条把图钉住——谁把原图换回来、或者换了一张带字的底图，立刻红。
+   */
+  it('表盘底图已抹掉 FEAR / GOOD：内容哈希钉住，换回原图就红', () => {
+    const face = readFileSync(resolve(__dirname, 'assets/perp-flow-face.png'))
+    expect(createHash('sha256').update(face).digest('hex'))
+      .toBe('a879ddebab044f18a2209c5b58a4821ba2606b1f5efff4601f67c7df05868c1b')
   })
 
   it('弧半径与针长：美术层量出的数就是常量里那两个，比例也一致', () => {
