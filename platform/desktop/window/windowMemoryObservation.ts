@@ -49,6 +49,12 @@ export type WindowMemoryObservationOptions = Readonly<{
   listTargets: () => readonly WindowMemoryTarget[]
   readProcessMemory: (target: WindowMemoryTarget) => Promise<WindowProcessMemory | null>
   log: (level: AppLogLevel, event: string, fields?: Record<string, unknown>) => void
+  /**
+   * 一次采样开始前调用一次（整轮只调一次，不是每个窗口一次）。
+   * 取数侧据此刷新「本轮共用」的进程表：`app.getAppMetrics()` 的 CPU 是「自上次调用以来」的平均，
+   * 逐窗口各调一次会让后面的窗口拿到 ≈0 的假读数。
+   */
+  onSampleStart?: () => void
   intervalMs?: number
   schedule?: (run: () => void, intervalMs: number) => unknown
   cancel?: (handle: unknown) => void
@@ -94,6 +100,7 @@ export function createWindowMemoryObservation(options: WindowMemoryObservationOp
 
   async function sampleOnce(): Promise<readonly WindowMemorySample[]> {
     const samples: WindowMemorySample[] = []
+    options.onSampleStart?.()
     for (const target of options.listTargets()) {
       let memory: WindowProcessMemory | null
       try {

@@ -17,7 +17,11 @@ const mainTarget: WindowMemoryTarget = {
 }
 const viewTarget: WindowMemoryTarget = { webContentsId: 11, url: 'file:///app/out/renderer/index.html', pid: 24600 }
 
-function harness(memory: Record<number, WindowProcessMemory | Error | null>, targets: WindowMemoryTarget[]) {
+function harness(
+  memory: Record<number, WindowProcessMemory | Error | null>,
+  targets: WindowMemoryTarget[],
+  onSampleStart?: () => void
+) {
   const lines: LoggedLine[] = []
   const observation = createWindowMemoryObservation({
     listTargets: () => targets,
@@ -26,6 +30,7 @@ function harness(memory: Record<number, WindowProcessMemory | Error | null>, tar
       if (value instanceof Error) throw value
       return value ?? null
     },
+    onSampleStart,
     log: (level, event, fields) => {
       lines.push({ level, event, fields })
     }
@@ -108,6 +113,19 @@ describe('window memory observation', () => {
       url: 'file:///app/out/renderer/index.html',
       rssMB: 2
     })
+  })
+
+  it('takes the shared process table once per sample, not once per window', async () => {
+    const onSampleStart = vi.fn()
+    const { observation } = harness(
+      { 7: { residentKb: 2048 }, 11: { residentKb: 4096 } },
+      [mainTarget, viewTarget],
+      onSampleStart
+    )
+
+    await observation.sampleOnce()
+
+    expect(onSampleStart).toHaveBeenCalledTimes(1)
   })
 
   it('samples immediately on start, then every 60 seconds, and stop cancels once', async () => {
