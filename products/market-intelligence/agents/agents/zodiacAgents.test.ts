@@ -185,6 +185,9 @@ describe('十二生肖智能体', () => {
     // 红线：技能里不许出现真人姓名或账号名。
     expect(write).not.toContain('老潘')
     expect(write).not.toContain('@pwt2011')
+    // 用户 2026-12-09：五年后的风险不许写成「这波抛压」——时间尺度不许压缩。
+    expect(write).toContain('时间尺度不许压缩')
+    expect(write).toContain('五年后的风险不许写成')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
