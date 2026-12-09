@@ -38,10 +38,47 @@ export type NewsSentimentEntity = {
  */
 export const NEWS_SENTIMENT_EVENT_KINDS = [
   'exploit', 'halt', 'listing', 'delisting', 'etf-approval', 'enforcement',
-  'macro-release', 'policy', 'market-move', 'corporate', 'other'
+  'macro-release', 'policy', 'market-move', 'etf-flow', 'capital-flow', 'corporate', 'other'
 ] as const
 
 export type NewsSentimentEventKind = (typeof NEWS_SENTIMENT_EVENT_KINDS)[number]
+
+/**
+ * 新闻重量标尺（用户 2026-12-09 纠正）：重要性判的是「这条新闻本身有多重、相关人群多在意」，
+ * **不是「对加密市场的影响范围」**。看主体地位、金额/规模绝对值、罕见程度、波及范围、讨论热度（参考），
+ * 不许拿「是否影响 BTC/ETH」当依据。新闻线与热点线共用这一份，不许各写一份。
+ * 阈值：≥3 值得深解读；≥4 且市场影响为「是」才考虑对外（发帖/推送）。
+ */
+export const NEWS_IMPORTANCE_SCALE = Object.freeze([
+  { level: 1, definition: '极小/无关/纯背景科普（不该进情报）' },
+  { level: 2, definition: '单个小项目/小币种，相关人群很窄' },
+  { level: 3, definition: '一个板块或行业事件，相关人群关注，知道即可' },
+  { level: 4, definition: '重大：主权/头部交易所/大型机构，金额或规模量级大，或波及整个行业' },
+  { level: 5, definition: '极重：首次/多年未见/破纪录、跨行业、广泛讨论，可能改变格局' }
+] as const)
+
+/** 市场影响是独立一问（是/否）：直接影响 BTC/ETH 或主流资产价格、资金流、主流交易所/托管风险。 */
+export const NEWS_MARKET_IMPACT_DEFINITION = '是否直接影响 BTC/ETH 或主流资产的价格、资金流、或主流交易所/托管风险'
+
+/**
+ * 事件类是**闭集分类键**（要能分组、筛选、统计），每个键一句定义；受众标签是**开放描述**，
+ * 两者不是一回事——分类键必须穷举，描述不能穷举。
+ */
+export const NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS: Readonly<Record<NewsSentimentEventKind, string>> = Object.freeze({
+  exploit: '漏洞利用、被黑、攻击、资金被盗',
+  halt: '停牌、暂停充值/提现/交易',
+  listing: '上架/上线新交易对或产品',
+  delisting: '下架/停止交易',
+  'etf-approval': 'ETF 的监管批准或否决',
+  enforcement: '诉讼、调查、处罚、禁令',
+  'macro-release': '央行/财政部/统计机构发布数字或决定（利率决议、国债拍卖、CPI、GDP、非农）',
+  policy: '政策表态/立法/监管规则，不是数据发布',
+  'market-move': '价格本身的涨跌、突破、波动',
+  'etf-flow': 'ETF 申购/赎回/净流入流出',
+  'capital-flow': '稳定币增发/赎回、交易所净流、清算额等资金流',
+  corporate: '公司融资、并购、人事、财报',
+  other: '以上都不属于'
+})
 
 export function isNewsSentimentEventKind(value: unknown): value is NewsSentimentEventKind {
   return typeof value === 'string' && (NEWS_SENTIMENT_EVENT_KINDS as readonly string[]).includes(value)
@@ -143,7 +180,7 @@ export const NEWS_SENTIMENT_WINDOW_MS: Readonly<Record<NewsSentimentWindow, numb
  * （`newsSentimentScoringService.ts:471`），不看提示词版本；旧行保持原样，历史不回溯改写。
  * 所以「升到 v4 让旧行拿到 eventKind」这条路不存在——旧行仍是 NULL，归并时按 `other` 处理。
  */
-export const NEWS_SENTIMENT_PROMPT_VERSION = 'news-polarity-v5'
+export const NEWS_SENTIMENT_PROMPT_VERSION = 'news-polarity-v6'
 
 /** 正文抽取器版本：选择器变更时递增，旧正文不会被当成新格式复用。 */
 

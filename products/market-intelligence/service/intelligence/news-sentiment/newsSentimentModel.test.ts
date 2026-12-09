@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { NEWS_SENTIMENT_EVENT_KINDS } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS } from '../schema/newsSentiment'
 import {
   buildNewsSentimentMessages,
   NEWS_SENTIMENT_STRENGTH_SCALE,
@@ -193,6 +193,22 @@ const APPROVED_STRENGTH_SCALE = Object.freeze([
   '4 = 影响 BTC/ETH 或主流资产的价格、资金流、或主流交易所/托管风险：读者应重新看一眼仓位与风险',
   '5 = 可能改变趋势或监管格局：重大政策落地、系统性风险、头部平台级别的黑天鹅'
 ] as const)
+
+describe('event kinds are one unique closed set with one definition each', () => {
+  it('has no duplicate keys and every key has exactly one sentence', () => {
+    expect(new Set(NEWS_SENTIMENT_EVENT_KINDS).size).toBe(NEWS_SENTIMENT_EVENT_KINDS.length)
+    for (const kind of NEWS_SENTIMENT_EVENT_KINDS) {
+      expect(NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS[kind].length).toBeGreaterThan(0)
+    }
+    // 资金流不是价格异动：两个新类必须进闭集，题面也要提醒。
+    expect(NEWS_SENTIMENT_EVENT_KINDS).toContain('etf-flow')
+    expect(NEWS_SENTIMENT_EVENT_KINDS).toContain('capital-flow')
+    const prompt = buildNewsSentimentMessages({ sourceName: 's', publishedAt: '2026-12-09T00:00:00.000Z', title: 't', body: 'b' })[0]!.content
+    expect(prompt).toContain('etf-flow')
+    expect(prompt).toContain('capital-flow')
+    expect(prompt).toContain('ETF net inflow/outflow is etf-flow')
+  })
+})
 
 describe('strength scale is written into the prompt, all five levels', () => {
   const system = (): string => buildNewsSentimentMessages({

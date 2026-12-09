@@ -6,6 +6,7 @@ import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } 
 import { newsBudgetLimits } from '../../contracts/newsBudgetLimits'
 import { budgetObservationNotice } from './analysis/analysisBudgetObservationNotice'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
+import { createNewsSentimentLocalAsk, type NewsSentimentLocalTextInvoke } from './news-sentiment/newsSentimentLocalAsk'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from './news-sentiment/newsSentimentStore'
 import { createNewsSentimentServices } from './news-sentiment/newsSentimentServices'
 import { readNewsSentimentAutoAnalysis } from './news-sentiment/newsSentimentAutoAnalysisReader'
@@ -163,8 +164,22 @@ export function createIntelligenceNewsSentiment(input: {
     resolveRuntime: async () => hotTopicsRole === undefined ? undefined : await resolveDshRuntimeForRole(hotTopicsRole.agentId),
     timeoutMs: 90_000
   })
-  // 逐问纯文本：每问一次 DSH 文本调用；分类 5 问、解读 3 问，代码拼记录（用户 2026-12-09：不许要 JSON）。
-  const askHotTopics: SquareHotTopicsAskPort = async (messages) => {
+  // 封闭字段（币种/事件类/重要性/受众）走本地评分模型，复用评分链同一份模型解析与 invokeText；
+  // 「为什么值得看」与三段解读是判断，走申猴。用户 2026-12-09：不许让分类问题占申猴。
+  const askLocal = createNewsSentimentLocalAsk({
+    getSettings: () => newsSentimentSettingsStore.getSettings(),
+    ...(hooks.getProviderState === undefined ? {} : { getProviderState: hooks.getProviderState }),
+    ...(hooks.getModelDefaults === undefined ? {} : { getModelDefaults: hooks.getModelDefaults }),
+    ...(structuredModelInvocation.invokeText === undefined ? {} : {
+      invokeText: async (request: Parameters<NewsSentimentLocalTextInvoke>[0]) => {
+        const result = await structuredModelInvocation.invokeText!(request)
+        if (!result.ok) return { ok: false as const, errorCode: result.errorCode }
+        return 'text' in result ? { ok: true as const, text: result.text } : { ok: false as const, errorCode: 'model-unavailable' }
+      }
+    })
+  })
+  // 逐问纯文本；判断类（why/解读）每问一次 DSH 文本调用，代码拼记录（不许要 JSON）。
+  const askAgent: SquareHotTopicsAskPort = async (messages) => {
     const result = await hotTopicsInvocation.invokeText({
       taskId: `square-hot-topics:${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
       messages: messages.map((message) => ({ role: message.role, content: message.content })),
@@ -177,7 +192,8 @@ export function createIntelligenceNewsSentiment(input: {
     collect: () => squareHotTopicsCollector.collect(),
     process: () => processSquareHotTopicsBatch({
       store: squareHotTopicsStore,
-      ask: askHotTopics,
+      askLocal,
+      askAgent,
       now: () => new Date().toISOString(),
       log: (level, message, fields) => hooks?.log?.(level, message, fields)
     }).then(() => undefined),

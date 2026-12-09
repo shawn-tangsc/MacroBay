@@ -49,6 +49,8 @@ export type SquareHotTopicClassification = Readonly<{
   why?: string
   /** 谁会最关心（2026-12-09 第 5 问）。 */
   audience?: string
+  /** 独立的市场影响（是/否）；只用于对外（发帖/推送），不参与重要性。 */
+  marketImpact?: boolean
 }>
 
 /** 当前一份榜单里每个话题的状态（`listTopicStates` 的返回；下一段批量分类也读它）。 */

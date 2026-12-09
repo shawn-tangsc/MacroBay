@@ -21,7 +21,9 @@ export const NEWS_SENTIMENT_EVENT_KIND_CRITERIA: Readonly<Record<NewsSentimentEv
   enforcement: 'a regulator fines, charges or bans someone',
   'macro-release': 'a central bank, treasury or statistics office RELEASES a number or decision — rate decisions, treasury auctions, CPI, GDP, payrolls; if the item reports such a release, choose this even when policy is also mentioned',
   policy: 'a law, rule or government policy is decided or proposed; never a data release',
-  'market-move': 'a price or flow move is the news itself',
+  'market-move': 'a price move (up/down/breakout/volatility) is the news itself; flows belong to etf-flow or capital-flow',
+  'etf-flow': 'ETF creations/redemptions or net inflows/outflows; not a price move',
+  'capital-flow': 'stablecoin issuance/redemption, exchange net flows or liquidations; not a price move',
   corporate: 'a company acts: earnings, funding, layoffs, treasury purchase',
   other: 'nothing above fits'
 })

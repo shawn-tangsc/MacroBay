@@ -9,6 +9,7 @@ import {
   parseEventKindAnswer,
   parseImportanceAnswer,
   parseInterpretAnswer,
+  parseMarketImpactAnswer,
   parseOneLine,
   squareHotTopicsIdentityLine,
   type HotTopicClassifyQuestion,
@@ -48,14 +49,28 @@ export type SquareHotTopicsProcessingSummary = Readonly<{
   interpreted: number
 }>
 
+type SquareHotTopicsQuestionModel = 'local' | 'agent'
+
+/** 封闭字段打分走本地；「为什么值得看」是判断，留申猴。 */
+function questionModel(question: HotTopicClassifyQuestion): SquareHotTopicsQuestionModel {
+  return question === 'why' ? 'agent' : 'local'
+}
+
 async function classifyTopic(input: {
   topic: SquareHotTopicTopicState
-  ask: SquareHotTopicsAskPort
+  askLocal: SquareHotTopicsAskPort
+  askAgent: SquareHotTopicsAskPort
+  log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }): Promise<Readonly<{ fields: SquareHotTopicsClassifyItem; reasonCode?: string }> | undefined> {
   const answers = new Map<HotTopicClassifyQuestion, string>()
   const missing: HotTopicClassifyQuestion[] = []
   for (const question of HOT_TOPIC_CLASSIFY_QUESTIONS) {
-    const result = await input.ask(buildClassifyQuestionMessages(question, input.topic))
+    const model = questionModel(question)
+    const result = await (model === 'agent' ? input.askAgent : input.askLocal)(buildClassifyQuestionMessages(question, input.topic))
+    input.log?.('info', 'Square hot topic question', {
+      marker: 'mi.square-hot-topics.question', question, model, ok: result.ok,
+      ...(result.ok ? {} : { code: result.code })
+    })
     if (!result.ok) { missing.push(question); continue }
     const parsed = question === 'coin'
       ? parseCoinOrSector(result.text)
@@ -65,7 +80,9 @@ async function classifyTopic(input: {
           ? parseImportanceAnswer(result.text)
           : question === 'why'
             ? parseOneLine(result.text, 40)
-            : parseOneLine(result.text, 12)
+            : question === 'audience'
+              ? parseOneLine(result.text, 12)
+              : parseMarketImpactAnswer(result.text)
     if (parsed === undefined) {
       // 币种问回「无」是合法的「没有」；其余问解析不出才算缺。
       if (!(question === 'coin' && /^(无|none|null|n\/a)$/i.test(result.text.trim()))) missing.push(question)
@@ -84,6 +101,7 @@ async function classifyTopic(input: {
     ...(answers.get('importance') === undefined ? {} : { importance: parseImportanceAnswer(answers.get('importance')!) }),
     ...(answers.get('why') === undefined ? {} : { why: answers.get('why') }),
     ...(answers.get('audience') === undefined ? {} : { audience: answers.get('audience') }),
+    ...(answers.get('market-impact') === undefined ? {} : { marketImpact: answers.get('market-impact') === 'true' }),
     missing
   }
   return { fields, ...(missing.length === 0 ? {} : { reasonCode: `classify-missing:${missing.join(',')}` }) }
@@ -93,16 +111,21 @@ async function interpretTopic(input: {
   topic: SquareHotTopicTopicState
   classification: SquareHotTopicsClassifyItem
   peers: readonly SquareHotTopicTopicState[]
-  ask: SquareHotTopicsAskPort
+  askAgent: SquareHotTopicsAskPort
+  log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }): Promise<readonly string[]> {
   const paragraphs: string[] = []
   for (const question of HOT_TOPIC_INTERPRET_QUESTIONS) {
-    const result = await input.ask(buildInterpretQuestionMessages({
+    const result = await input.askAgent(buildInterpretQuestionMessages({
       question,
       topic: input.topic,
       classification: input.classification,
       peers: input.peers
     }))
+    input.log?.('info', 'Square hot topic question', {
+      marker: 'mi.square-hot-topics.question', question, model: 'agent', ok: result.ok,
+      ...(result.ok ? {} : { code: result.code })
+    })
     if (!result.ok) continue
     const parsed = parseInterpretAnswer(question, result.text)
     if (parsed !== undefined) paragraphs.push(parsed)
@@ -112,7 +135,8 @@ async function interpretTopic(input: {
 
 export async function processSquareHotTopicsBatch(input: {
   store: SquareHotTopicsProcessingStore
-  ask: SquareHotTopicsAskPort
+  askLocal: SquareHotTopicsAskPort
+  askAgent: SquareHotTopicsAskPort
   now: () => string
   threshold?: number
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
@@ -132,7 +156,7 @@ export async function processSquareHotTopicsBatch(input: {
   let interpreted = 0
 
   for (const topic of pending) {
-    const outcome = await classifyTopic({ topic, ask: input.ask })
+    const outcome = await classifyTopic({ topic, askLocal: input.askLocal, askAgent: input.askAgent, ...(input.log === undefined ? {} : { log: input.log }) })
     if (outcome === undefined) {
       input.store.markTopicClassifyFailed([topic.slug], 'classify-failed:no-output')
       failed += 1
@@ -146,7 +170,8 @@ export async function processSquareHotTopicsBatch(input: {
       ...(fields.eventKind === undefined ? {} : { eventKind: fields.eventKind }),
       ...(fields.importance === undefined ? {} : { importance: fields.importance }),
       ...(fields.why === undefined ? {} : { why: fields.why }),
-      ...(fields.audience === undefined ? {} : { audience: fields.audience })
+      ...(fields.audience === undefined ? {} : { audience: fields.audience }),
+      ...(fields.marketImpact === undefined ? {} : { marketImpact: fields.marketImpact })
     }
     const high = fields.importance !== undefined && fields.importance >= threshold
     input.store.applyTopicClassification({
@@ -162,7 +187,8 @@ export async function processSquareHotTopicsBatch(input: {
       topic,
       classification: fields,
       peers: pending.filter((peer) => peer.slug !== topic.slug),
-      ask: input.ask
+      askAgent: input.askAgent,
+      ...(input.log === undefined ? {} : { log: input.log })
     })
     if (paragraphs.length === 0) {
       input.store.markTopicInterpretationFailed(topic.slug, 'hot-topic-no-output')

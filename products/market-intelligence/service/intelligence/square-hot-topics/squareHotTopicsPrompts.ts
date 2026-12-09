@@ -1,6 +1,5 @@
 import { newsQualityCriteria } from '../analysis/newsQualityCriteria'
-import { NEWS_SENTIMENT_STRENGTH_SCALE } from '../news-sentiment/newsSentimentModel'
-import { NEWS_SENTIMENT_EVENT_KINDS, type NewsSentimentEventKind } from '../schema/newsSentiment'
+import { NEWS_IMPORTANCE_SCALE, NEWS_MARKET_IMPACT_DEFINITION, NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS, type NewsSentimentEventKind } from '../schema/newsSentiment'
 import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
 
 /**
@@ -13,11 +12,11 @@ import type { SquareHotTopicTopicState } from './squareHotTopicsStore'
  *
  * 重要性标尺与新闻线**同一份定义**（`NEWS_SENTIMENT_STRENGTH_SCALE`），阈值仍 ≥4。
  */
-export const SQUARE_HOT_TOPICS_CLASSIFY_PROMPT_VERSION = 'square-hot-topics-classify-v2'
+export const SQUARE_HOT_TOPICS_CLASSIFY_PROMPT_VERSION = 'square-hot-topics-classify-v4'
 export const SQUARE_HOT_TOPICS_INTERPRET_PROMPT_VERSION = 'square-hot-topics-interpret-v2'
-export const SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD = 4
+export const SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD = 3
 
-export type HotTopicClassifyQuestion = 'coin' | 'event-kind' | 'importance' | 'why' | 'audience'
+export type HotTopicClassifyQuestion = 'coin' | 'event-kind' | 'importance' | 'why' | 'audience' | 'market-impact'
 export type HotTopicInterpretQuestion = 'what' | 'why-hot' | 'when-cold'
 export type HotTopicQuestion = HotTopicClassifyQuestion | HotTopicInterpretQuestion
 
@@ -31,15 +30,17 @@ export type SquareHotTopicsClassifyItem = Readonly<{
   importance?: number
   why?: string
   audience?: string
+  /** 独立的市场影响（是/否）：只用于对外（发帖/推送），不参与重要性。 */
+  marketImpact?: boolean
   /** 哪几问没拿到（`classify-missing:<逗号列表>` 的由来）。 */
   missing: readonly HotTopicClassifyQuestion[]
 }>
 
-export const HOT_TOPIC_CLASSIFY_QUESTIONS: readonly HotTopicClassifyQuestion[] = ['coin', 'event-kind', 'importance', 'why', 'audience']
+export const HOT_TOPIC_CLASSIFY_QUESTIONS: readonly HotTopicClassifyQuestion[] = ['coin', 'event-kind', 'importance', 'why', 'audience', 'market-impact']
 export const HOT_TOPIC_INTERPRET_QUESTIONS: readonly HotTopicInterpretQuestion[] = ['what', 'why-hot', 'when-cold']
 
-const EVENT_KIND_HELP = NEWS_SENTIMENT_EVENT_KINDS.join(' / ')
-const IMPORTANCE_HELP = NEWS_SENTIMENT_STRENGTH_SCALE.map((entry) => `${entry.level} = ${entry.definition}`).join('；')
+const EVENT_KIND_HELP = NEWS_SENTIMENT_EVENT_KINDS.map((kind) => `${kind}（${NEWS_SENTIMENT_EVENT_KIND_DEFINITIONS[kind]}）`).join(' / ')
+const IMPORTANCE_HELP = NEWS_IMPORTANCE_SCALE.map((entry) => `${entry.level} = ${entry.definition}`).join('；')
 
 function topicContext(topic: SquareHotTopicTopicState): string {
   return [
@@ -55,12 +56,14 @@ export function buildClassifyQuestionMessages(question: HotTopicClassifyQuestion
   const system = question === 'coin'
     ? '这个热点主要涉及哪个币种或板块？只回一个名称；没有就回「无」。不要解释。'
     : question === 'event-kind'
-      ? `它属于哪一类事件？只回一个词，从这几个里选：${EVENT_KIND_HELP}。不要解释。`
+      ? `它属于哪一类事件？只回一个词，从这几个里选：${EVENT_KIND_HELP}。示例不是穷举，按定义选：ETF 净流入/流出选 etf-flow；稳定币与交易所资金流选 capital-flow；价格涨跌本身才是 market-move。不要解释。`
       : question === 'importance'
-        ? `重要性 1–5，只回一个数字。标尺：${IMPORTANCE_HELP}。不要解释。`
+        ? `重要性 1–5，只回一个数字。它判的是「这条新闻本身有多重、相关人群多在意」，不是「对加密市场的影响范围」；看涉及主体的地位、金额与规模的绝对量级、罕见程度、波及人数与范围、是否已被广泛讨论（讨论数只作参考）；不许用「是否影响 BTC/ETH」当依据。标尺：${IMPORTANCE_HELP}。不要解释。`
         : question === 'why'
           ? '一句话说清为什么值得看（不超过 40 字）。只回这一句。'
-          : '谁会最关心？（不超过 12 字）只回这一句。'
+          : question === 'audience'
+            ? '谁会最关心？（不超过 12 字）只回这一句。'
+            : `${NEWS_MARKET_IMPACT_DEFINITION}？只回「是」或「否」，不要解释。`
   return [
     { role: 'system', content: system },
     { role: 'user', content: topicContext(topic) }
@@ -120,6 +123,14 @@ export function parseEventKindAnswer(text: string): NewsSentimentEventKind | und
   const clean = stripNoise(text).toLowerCase()
   const found = (NEWS_SENTIMENT_EVENT_KINDS as readonly string[]).filter((kind) => new RegExp(`\\b${kind}\\b`).test(clean))
   return found.length === 1 ? found[0] as NewsSentimentEventKind : undefined
+}
+
+/** 市场影响：只认是/否；其它算缺席（不猜）。 */
+export function parseMarketImpactAnswer(text: string): boolean | undefined {
+  const clean = stripNoise(text)
+  if (/(^|\s)(是|yes|true)(\s|$)/i.test(clean) || clean === '是') return true
+  if (/(^|\s)(否|no|false)(\s|$)/i.test(clean) || clean === '否') return false
+  return undefined
 }
 
 /** 重要性：只接受 1–5 的单个整数；找不到或出现两个不同数字算缺席。 */
