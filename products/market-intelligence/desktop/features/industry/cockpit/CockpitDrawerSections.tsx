@@ -11,6 +11,8 @@ import { CockpitDrawerDials } from './CockpitDrawerDials'
 import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
 import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
 import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'
+import { liquidationOverlayBands } from '../positioning/positioningFootprintModel'
+import { footprintDensityPolicy } from '../../../../contracts/footprintDensity'
 import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
 import { positioningLiquidationNote, positioningLiquidationNoteText } from '../positioning/positioningLiquidationNote'
 import type { CockpitLiquidationSource } from './cockpitCardSources'
@@ -200,6 +202,17 @@ function seriesLegs(props: CockpitDrawerSectionsProps): Readonly<{
     : undefined
   if (series === undefined) return undefined
   return { oi, funding: series }
+}
+
+/**
+ * 清算层参考带：只在宿主那份 liquidation 读到了才给（默认关 → 宿主不读 → 这里是空）。
+ * 档宽按资产，与足迹图同一把尺。
+ */
+function footprintBands(props: CockpitDrawerSectionsProps): ReturnType<typeof liquidationOverlayBands> {
+  if (props.ratioAsset === undefined || props.liquidation?.state.state !== 'available') return []
+  const levels = props.liquidation.state.result.levels
+  if (levels.length === 0) return []
+  return liquidationOverlayBands(levels, footprintDensityPolicy.bandWidth[props.ratioAsset])
 }
 
 /** 一段：小标题 + 「怎么看」 + 图体（第 4 阶段往里填）。 */
