@@ -147,6 +147,21 @@ mi: miText['zh-CN'],
               , review: { label: '本次为复盘', firstPrefix: '首份' },
               /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
               ruleUnnamed: '规则未记录', dataSourcesLabel: '数据来源：', dataSourcesAria: '数据来源', dataSourcesEmpty: '这次没记录数据来源。', unregisteredSource: '（未登记的来源）',
+              /**
+               * 触发句说「发生了什么事」，不说规则名（用户 2026-12-09：「这个触发。人看不懂啊」）。
+               * 内部分类（突破区间 / 急动 / 判读变化）读者不需要，数字也只留必要的两三个。
+               */
+              triggerWhat: {
+                whyNow: '所以现在给你这份分析。',
+                rangeBreakHigh: '刚刚 {leg} 冲过了最近三天的最高点：从 {from} 涨到 {to}。',
+                rangeBreakLow: '刚刚 {leg} 跌破了最近三天的最低点：从 {from} 跌到 {to}。',
+                sharpMove: '刚刚 {leg} 15 分钟动了 {pct}%，比平常快得多。',
+                flip: '几条线的走势从一种组合换成了另一种。',
+                noMatch: '几条线的走势凑不成任何已知组合。',
+                schedule: '到点了，{slot}开盘。',
+                legBtc: 'BTC', legEth: 'ETH', legNasdaq: '纳指', legDxy: '美元', legGold: '黄金',
+                slotAsia: '亚洲盘', slotEurope: '欧洲盘', slotUs: '美洲盘'
+              },
               basisMissing: '这次没记录触发依据',
               triggerSentence: '刚刚触发：{rule}在 {day} 那天命中{readings}。',
               triggerSentenceNoReadings: '刚刚触发：{rule}在 {day} 那天命中。',
@@ -167,7 +182,11 @@ mi: miText['zh-CN'],
                 // 强平代理的观测值：判定那一刻写进账本的三个数（`openInterestSignals.ts`）。
                 // 「持仓跌幅」这个名字属于强平阈值那条常量，观测值不能沿用——阈值与观测混名，读者会把线读成读数。
                 dropPct: '15 分钟持仓变化', volumeMultiple: '量能倍数', notionalUsd: '持仓名义额',
-                strength: '情绪强度', dueOffsetMinutes: '发布后分钟'
+                strength: '情绪强度', dueOffsetMinutes: '发布后分钟',
+                // 区间突破（2026-12-09 真机）：账本里的键是 close/rangeHigh/rangeLow，
+                // 读者面必须是「收 / 区间上沿 / 区间下沿」——原来没有这三条，句子直接印了键名。
+                close: '收', rangeHigh: '区间上沿', rangeLow: '区间下沿',
+                returnPercent: '15 分钟收益', thresholdPercent: '阈值', observedPercent: '越界幅度'
               }
             }, changeFacts: '发生变化的字段', changeStructural: '结构性变化', changeDomainAdded: '新增缺失域', changeDomainRemoved: '恢复缺失域', changeCaveatAdded: '新增数据限制', changeCaveatRemoved: '解除数据限制', changeEvidenceAdded: '新增证据', changeEvidenceRemoved: '移除证据', changeObservationsAdded: '新增观测', changeObservationsRemoved: '退出窗口',
             changeSummary: '本次数据变化', noChange: '本次无新变化（与上一次读取一致）。', latestConclusion: '最新 AI 结论', latestConclusionHint: '点击下方时间轴节点可在左侧查看该节点的完整结论，不影响当前绑定。', latestConclusionEmpty: '暂无已发布的 AI 结论。可在下方时间轴生成首次分析。', latestConclusionAttemptFailed: '最近一次解析失败', latestConclusionLoading: '正在读取最新 AI 结论…', latestConclusionUnavailable: '最新结论详情暂不可用，请稍后重试。', openDetail: '查看完整结论',
@@ -2481,6 +2500,17 @@ mi: miText['en-US'],
               zodiac: { 'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Goat', 'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Dog', 'fear-greed': 'Tiger', 'ust-rates': 'Dragon', dailyBriefing: 'Rabbit', calendarBroadcast: 'Ox', scheduledOpen: 'Rooster', readerRerun: '', unknown: '' },
               detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
               , review: { label: 'This is a review', firstPrefix: 'first analysis' },
+              triggerWhat: {
+                whyNow: 'So here is that analysis.',
+                rangeBreakHigh: 'just pushed above its highest point of the last three days: from {from} to {to}.',
+                rangeBreakLow: 'just broke below its lowest point of the last three days: from {from} to {to}.',
+                sharpMove: 'moved {pct}% in 15 minutes, much faster than usual.',
+                flip: 'The lines shifted from one combination to another.',
+                noMatch: 'The lines do not add up to any known combination.',
+                schedule: 'Time to run: the {slot} session is open.',
+                legBtc: 'BTC', legEth: 'ETH', legNasdaq: 'the Nasdaq 100', legDxy: 'the dollar', legGold: 'gold',
+                slotAsia: 'Asian', slotEurope: 'European', slotUs: 'US'
+              },
               ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ', dataSourcesAria: 'Data sources', dataSourcesEmpty: 'No data sources were recorded for this run.', unregisteredSource: ' (unregistered source)',
               basisMissing: 'No trigger basis was recorded for this run',
               triggerSentence: 'Just triggered: {rule} hit on {day}{readings}.',
@@ -2499,7 +2529,9 @@ mi: miText['en-US'],
                 observedPct: '15-minute change', thresholdPct: 'threshold', observedRelativeFraction: 'relative deviation', thresholdRelativeFraction: 'threshold',
                 ratePct: 'current rate', previousRatePct: 'previous rate', strongDropPct: 'open interest drop', priceChangePct: 'price change',
                 dropPct: '15-minute open interest change', volumeMultiple: 'volume multiple', notionalUsd: 'notional open interest',
-                strength: 'sentiment strength', dueOffsetMinutes: 'minutes after release'
+                strength: 'sentiment strength', dueOffsetMinutes: 'minutes after release',
+                close: 'close', rangeHigh: 'range high', rangeLow: 'range low',
+                returnPercent: '15-minute return', thresholdPercent: 'threshold', observedPercent: 'distance beyond the range'
               }
             }, changeFacts: 'Fields that changed', changeStructural: 'Structural changes', changeDomainAdded: 'Missing domains added', changeDomainRemoved: 'Missing domains resolved', changeCaveatAdded: 'Data caveats added', changeCaveatRemoved: 'Data caveats cleared', changeEvidenceAdded: 'Evidence added', changeEvidenceRemoved: 'Evidence removed', changeObservationsAdded: 'Observations added', changeObservationsRemoved: 'Left the window',
             changeSummary: 'What changed', noChange: 'No new change since the previous read.', latestConclusion: 'Latest AI conclusion', latestConclusionHint: 'Select a timeline entry below to read that entry in full on the left; the current binding is unchanged.', latestConclusionEmpty: 'No published AI conclusion yet. Start the first analysis from the timeline below.', latestConclusionAttemptFailed: 'The latest analysis attempt failed', latestConclusionLoading: 'Reading the latest AI conclusion…', latestConclusionUnavailable: 'The latest conclusion is unavailable. Try again later.', openDetail: 'Read in full',

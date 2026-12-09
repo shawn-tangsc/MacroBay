@@ -29,6 +29,23 @@ export type TriggerNoteNames = Readonly<{
   triggerRetry?: string
   rule: Readonly<Record<string, string>>
   value: Readonly<Record<string, string>>
+  /** 规则名查不到时那句完整缺口话（不拼接半句）。 */
+  ruleMissing: string
+  /**
+   * 触发句的「发生了什么事」句式（用户 2026-12-09：「这个触发。人看不懂啊」）。
+   * 内部分类名（突破区间 / 急动 / 判读变化）读者不需要，这里按触发**事实**说。
+   */
+  triggerWhat: Readonly<{
+    whyNow: string
+    rangeBreakHigh: string
+    rangeBreakLow: string
+    sharpMove: string
+    flip: string
+    noMatch: string
+    schedule: string
+  }>
+  /** 五条腿与盘口槽位的读者名（触发句里要用「BTC」而不是 `btc`）。 */
+  legNames: Readonly<Record<string, string>>
 }>
 
 /**
@@ -40,14 +57,38 @@ export type TriggerNoteNames = Readonly<{
 export function composeTriggerNote(
   trigger: NonNullable<Narrative>['trigger'],
   names: TriggerNoteNames,
-  locale: string
+  locale: string,
+  /**
+   * 规则名表的第二来源（2026-12-09）：子鼠那四条规则的名字由产出它们的线维护
+   * （`signals/marketStateRuleNames`），不在这里再抄一份。查表顺序：专用表 → 渲染层词表。
+   */
+  extraRuleNames?: Readonly<Record<string, string>>
 ): string | undefined {
   if (trigger === undefined || trigger.dataDay === undefined) return undefined
-  const rule = names.rule[trigger.ruleId] ?? names.ruleUnnamed
-  const readings = trigger.readings.map((reading) => {
-    const label = names.value[reading.key] ?? reading.key
+  /**
+   * 子鼠这四类触发一律说**发生了什么事**，不说规则名（用户 2026-12-09）。
+   * 「BTC 突破近三日区间（收 50,542.7，区间上沿 48,750）」对人还是术语：区间是什么、上沿是什么，
+   * 为什么值得给一份分析，都没说。所以这里改成「刚刚 BTC 冲过了最近三天的最高点：从 48,750 涨到
+   * 50,542。所以现在给你这份分析。」
+   */
+  const plain = plainTriggerSentence(trigger, names, locale)
+  if (plain !== undefined) return plain
+  const ruleName = extraRuleNames?.[trigger.ruleId] ?? names.rule[trigger.ruleId]
+  /**
+   * 拿不到规则名就写成**一句完整的缺口话**，不许把「规则未记录」这种半成品拼进句子
+   * （2026-12-09 真机：「刚刚触发：规则未记录在 2026-12-09 那天命中，close 50,542.7…」）。
+   */
+  if (ruleName === undefined) return names.ruleMissing
+  const rule = ruleName
+  /**
+   * 读数只念**有读者词**的那几项：没有映射的键（`rangeHigh` 这类）不许原样印出来。
+   * 一个能念的都没有 → 退回「只写规则名 + 数据日」，不补数、不印键。
+   */
+  const readings = trigger.readings.flatMap((reading) => {
+    const label = names.value[reading.key]
+    if (label === undefined) return []
     const percent = /pct|percent/iu.test(reading.key)
-    return `${label} ${reading.value.toLocaleString(locale)}${percent ? '%' : ''}`
+    return [`${label} ${reading.value.toLocaleString(locale)}${percent ? '%' : ''}`]
   })
   // 补跑档（用户 2026-12-08）：上次没跑成，这次重来——不许让读者以为又来了新数据。
   if (trigger.retry === true && names.triggerRetry !== undefined) {
@@ -154,4 +195,54 @@ export function AnalysisConclusionSessionNarrative(input: Readonly<{
       </p>
     </>
   )
+}
+
+/** 账本里那条读数的数值（找不到就是 undefined，不补 0）。 */
+function readingOf(readings: readonly Readonly<{ key: string; value: number }>[], key: string): number | undefined {
+  return readings.find(reading => reading.key === key)?.value
+}
+
+/**
+ * 子鼠四类触发的「发生了什么」：**只讲事实，不讲分类名**（用户 2026-12-09）。
+ *
+ * 读的是账本 values 里那两个数：突破用 `close` 与 `rangeHigh`/`rangeLow`，
+ * 急动用 `returnPercent`（或 `observedPercent`）。数字只留必要的两三个，其余不排。
+ * 不是子鼠那四类就返回 `undefined`，走原来的（带规则名的）路径，不硬套。
+ */
+function plainTriggerSentence(
+  trigger: NonNullable<NonNullable<Narrative>['trigger']>,
+  names: TriggerNoteNames,
+  locale: string
+): string | undefined {
+  // 老调用方/老词条没有这一份「发生了什么」的句式：整条退回带规则名的老路径，不猜、不印键名。
+  const phrases = names.triggerWhat
+  if (phrases === undefined || names.legNames === undefined) return undefined
+  const ruleId = trigger.ruleId
+  const number = (value: number): string => value.toLocaleString(locale, { maximumFractionDigits: 2 })
+  const legOf = (id: string): string | undefined => names.legNames[id]
+  const why = phrases.whyNow
+
+  if (ruleId.startsWith('range-break-')) {
+    const leg = legOf(ruleId.slice('range-break-'.length))
+    const close = readingOf(trigger.readings, 'close')
+    const high = readingOf(trigger.readings, 'rangeHigh')
+    const low = readingOf(trigger.readings, 'rangeLow')
+    if (leg === undefined || close === undefined) return undefined
+    const template = high !== undefined && close >= high ? phrases.rangeBreakHigh
+      : low !== undefined && close <= low ? phrases.rangeBreakLow
+        : phrases.rangeBreakHigh
+    const boundary = high ?? low
+    if (boundary === undefined) return undefined
+    return `${template.replace('{leg}', leg).replace('{from}', number(boundary)).replace('{to}', number(close))}${why}`
+  }
+  if (ruleId.startsWith('sharp-move-')) {
+    const leg = legOf(ruleId.slice('sharp-move-'.length))
+    const move = readingOf(trigger.readings, 'returnPercent') ?? readingOf(trigger.readings, 'observedPercent')
+    if (leg === undefined || move === undefined) return undefined
+    const pct = `${number(Math.abs(move))}`
+    return `${phrases.sharpMove.replace('{leg}', leg).replace('{pct}', pct)}${why}`
+  }
+  if (ruleId === 'reading-flip') return `${phrases.flip}${why}`
+  if (ruleId === 'reading-no-match') return `${phrases.noMatch}${why}`
+  return undefined
 }

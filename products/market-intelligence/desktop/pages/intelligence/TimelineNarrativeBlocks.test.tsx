@@ -130,3 +130,51 @@ describe('触发依据：行与详情同源同字', () => {
     expect(host.querySelector('[data-narrative-paragraph="trigger"]')).toBeNull()
   })
 })
+
+describe('触发句说「发生了什么事」，不说规则名（用户 2026-12-09）', () => {
+  const names = {
+    ruleUnnamed: '规则未记录', ruleMissing: '这次没拿到触发规则的名字',
+    triggerSentence: '刚刚触发：{rule}在 {day} 那天命中{readings}。',
+    triggerSentenceNoReadings: '刚刚触发：{rule}在 {day} 那天命中。',
+    rule: {}, value: {},
+    triggerWhat: {
+      whyNow: '所以现在给你这份分析。',
+      rangeBreakHigh: '刚刚 {leg} 冲过了最近三天的最高点：从 {from} 涨到 {to}。',
+      rangeBreakLow: '刚刚 {leg} 跌破了最近三天的最低点：从 {from} 跌到 {to}。',
+      sharpMove: '刚刚 {leg} 15 分钟动了 {pct}%，比平常快得多。',
+      flip: '几条线的走势从一种组合换成了另一种。',
+      noMatch: '几条线的走势凑不成任何已知组合。',
+      schedule: '到点了，{slot}开盘。',
+      legBtc: 'BTC', legEth: 'ETH', legNasdaq: '纳指', legDxy: '美元', legGold: '黄金',
+      slotAsia: '亚洲盘', slotEurope: '欧洲盘', slotUs: '美洲盘'
+    },
+    legNames: { btc: 'BTC', eth: 'ETH', nasdaq: '纳指', dxy: '美元', gold: '黄金' }
+  } as never
+
+  it('turns a real range break into what happened, not into a rule name', () => {
+    // 2026-12-09 真机那条：`range-break-btc`，close 50542.7、rangeHigh 48750。
+    const basis = {
+      ruleId: 'range-break-btc', dataDay: '2026-12-09',
+      readings: [{ key: 'close', value: 50542.7 }, { key: 'rangeHigh', value: 48750 }]
+    }
+    const sentence = composeTriggerNote(basis as never, names, 'zh-CN') ?? ''
+    expect(sentence).toContain('BTC')
+    expect(sentence).toContain('冲过了最近三天的最高点')
+    expect(sentence).toContain('48,750')
+    expect(sentence).toContain('50,542')
+    // 读者不需要我们的分类名、也不需要账本键名。
+    for (const jargon of ['区间', '上沿', '规则', '阈值', 'close', 'rangeHigh']) {
+      expect(sentence).not.toContain(jargon)
+    }
+    expect(sentence.trimEnd().endsWith('所以现在给你这份分析。')).toBe(true)
+  })
+
+  it('says a sharp move in plain words too', () => {
+    const sentence = composeTriggerNote({
+      ruleId: 'sharp-move-btc', dataDay: '2026-12-09', readings: [{ key: 'returnPercent', value: -0.92 }]
+    } as never, names, 'zh-CN') ?? ''
+    expect(sentence).toContain('15 分钟动了 0.92%')
+    expect(sentence).not.toContain('急动')
+    expect(sentence.trimEnd().endsWith('所以现在给你这份分析。')).toBe(true)
+  })
+})

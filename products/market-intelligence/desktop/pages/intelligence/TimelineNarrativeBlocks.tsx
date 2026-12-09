@@ -40,13 +40,30 @@ export type TimelineRowBodyProps = Readonly<{
  */
 function triggerNoteOf(input: TimelineRowBodyProps): string | undefined {
   const basis = input.entry.triggerBasis ?? input.entry.triggerStatus?.signalBasis
-  const names = input.triggerOrigin
+  const names = input.triggerOrigin as typeof input.triggerOrigin & Readonly<{
+    ruleMissing?: string
+    triggerWhat?: Readonly<{
+      legBtc: string; legEth: string; legNasdaq: string; legDxy: string; legGold: string
+    }>
+  }>
   if (basis === undefined || names?.triggerSentence === undefined) return undefined
-  return composeTriggerNote(basis, {
+  return composeTriggerNote(basis, ({
     ...names,
     triggerSentence: names.triggerSentence,
-    triggerSentenceNoReadings: names.triggerSentenceNoReadings ?? names.triggerSentence
-  }, input.language)
+    triggerSentenceNoReadings: names.triggerSentenceNoReadings ?? names.triggerSentence,
+    // 子鼠那 12 条规则的名字与「发生了什么」的句式来自同一份词条（服务侧表 + productText），
+    // 时间轴这一行与详情用同一句，不各拼一套。
+    ...(names.ruleMissing === undefined || names.triggerWhat === undefined
+      ? {}
+      : {
+          ruleMissing: names.ruleMissing,
+          triggerWhat: names.triggerWhat,
+          legNames: {
+            btc: names.triggerWhat.legBtc, eth: names.triggerWhat.legEth, nasdaq: names.triggerWhat.legNasdaq,
+            dxy: names.triggerWhat.legDxy, gold: names.triggerWhat.legGold
+          }
+        })
+  } as unknown) as import('./AnalysisConclusionSessionNarrative').TriggerNoteNames, input.language)
 }
 
 /**

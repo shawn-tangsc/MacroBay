@@ -1,3 +1,4 @@
+import { marketStateRuleNamesOf, triggerLegNamesOf } from './analysisTriggerNoteNames'
 import { Button } from 'antd'
 import { localizeAnalysisMagnitudeUnits, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
@@ -212,7 +213,12 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
     ruleUnnamed: text.triggerOrigin.ruleUnnamed
   })
   // 正文开头那句「刚刚发生了什么」：读数触发才有（拼装在 `AnalysisConclusionSessionNarrative`）。
-  const triggerNote = composeTriggerNote(sessionNarrative?.trigger, text.triggerOrigin, locale)
+  const triggerNote = composeTriggerNote(sessionNarrative?.trigger, ({
+    ...(text.triggerOrigin as unknown as Partial<import('./AnalysisConclusionSessionNarrative').TriggerNoteNames>),
+    legNames: triggerLegNamesOf(text.triggerOrigin as unknown as Readonly<Record<string, unknown>>),
+    ruleMissing: (text.triggerOrigin as unknown as { ruleMissing?: string }).ruleMissing ?? text.triggerOrigin.ruleUnnamed,
+    triggerWhat: (text.triggerOrigin as unknown as { triggerWhat: import('./AnalysisConclusionSessionNarrative').TriggerNoteNames['triggerWhat'] }).triggerWhat
+  } as unknown) as import('./AnalysisConclusionSessionNarrative').TriggerNoteNames, locale, marketStateRuleNamesOf(locale))
   const basisText = basis === undefined
     ? text.triggerOrigin.basisMissing
     : [
