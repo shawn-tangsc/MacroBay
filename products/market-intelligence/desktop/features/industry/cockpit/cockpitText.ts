@@ -74,6 +74,13 @@ export type CockpitDrawerText = Readonly<{
    * 否则真机上就是「强平判定 / 强平判定（近 24 小时）没有命中」两行说同一件事（2026-12-09）。
    */
   liquidationVerdictNoHit: string
+  /** 强平判定行：只给数与短标签，不写句子（用户 2026-12-09）。 */
+  verdictZero: string
+  /** 顶部横幅（用户 2026-12-09）：只在有特别事项时出现。 */
+  bannerPositioningFailed: string
+  bannerStaleExtras: string
+  bannerMore: string
+  verdictHit: string
   liquidationVerdictUnreadable: string
   liquidationVerdictInsufficient: string
   /** 第 ⑥–⑧ 段：爆仓历史柱、实时爆仓列表、巨鲸持仓（2026-12-09）。 */

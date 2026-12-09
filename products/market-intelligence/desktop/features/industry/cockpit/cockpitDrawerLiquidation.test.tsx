@@ -50,63 +50,81 @@ async function mount(state?: DashboardPositioningViewState): Promise<HTMLElement
     root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
       text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
       positioningText: POSITIONING,
+      /* 判定行的数是爆仓样本（24 小时窗口）；这里给空样本 → 写「0 次」。 */
+      extras: {
+        asOf: '2026-12-09T05:45:00.000Z',
+        liquidationBars: { state: 'empty', asOf: '2026-12-09T05:45:00.000Z' },
+        liquidationOrders: { state: 'available', value: [], asOf: '2026-12-09T05:45:00.000Z', stale: false },
+        whale: {
+          scope: 'hyperliquid-only',
+          bands: { state: 'empty', asOf: '2026-12-09T05:45:00.000Z' },
+          top: { state: 'empty', asOf: '2026-12-09T05:45:00.000Z' }
+        }
+      } as never,
       ...(state === undefined ? {} : { positioning: state })
     }) }))
   })
   return host
 }
 
+
+/** 爆仓样本换成指定状态：判定行的数是它算出来的。 */
+async function mountWithOrders(orders: { state: 'unavailable'; asOf: string }): Promise<HTMLElement> {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  roots.push(root)
+  await act(async () => {
+    root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
+      positioningText: POSITIONING,
+      extras: {
+        asOf: orders.asOf,
+        liquidationBars: { state: 'empty', asOf: orders.asOf },
+        liquidationOrders: orders,
+        whale: {
+          scope: 'hyperliquid-only',
+          bands: { state: 'empty', asOf: orders.asOf },
+          top: { state: 'empty', asOf: orders.asOf }
+        }
+      } as never
+    }) }))
+  })
+  return host
+}
+
 const verdict = (host: HTMLElement): HTMLElement | null =>
-  host.querySelector<HTMLElement>('[data-cockpit-slot="liquidation"] [data-liquidation-note]')
+  host.querySelector<HTMLElement>('[data-cockpit-slot="liquidation"] [data-liquidation-verdict], [data-cockpit-slot="liquidation"] [data-cockpit-gap="liquidation-verdict"]')
 
 describe('抽屉第 ⑤ 段 · 强平判定一行', () => {
-  it('零命中：写「没有命中」，且不写成「读不到」', async () => {
-    const host = await mount(positioning({ state: 'hidden' }))
-    expect(verdict(host)?.getAttribute('data-liquidation-note')).toBe('noHit')
-    expect(verdict(host)?.textContent).toBe(DRAWER.liquidationVerdictNoHit)
-    expect(verdict(host)?.textContent).not.toContain(DRAWER.liquidationVerdictUnreadable)
-  })
-
   /**
-   * 段标题已经写着「强平判定」，结论行再念一遍就是两行说同一件事（2026-12-09 真机）。
-   * 判据是**同段内不许出现两次标题词**：把结论句换回那种带标题前缀的写法，这条立刻红。
+   * 判定行只给数与短标签（用户 2026-12-09：「近 24 小时：没有命中」看不懂）。
+   * - 未命中：`近 24 小时：0 次`
+   * - 一个都读不到：`未接`（不是 0 次——0 表示确实没有）
    */
-  it('结论行不重复段标题：同段里「强平判定」只出现一次', async () => {
+  it('零命中：写「0 次」，不写成「未接」', async () => {
     const host = await mount(positioning({ state: 'hidden' }))
-    // 段标题在 `<section>` 的 header 里，结论行在它的槽里：按段取整块文本才看得见两行。
-    const section = host.querySelector('[data-cockpit-section="liquidation"]')!
-    const occurrences = (section.textContent ?? '').split(DRAWER.anchorLiquidation).length - 1
-    expect(occurrences, '段标题与结论行都写着「强平判定」').toBe(1)
-    expect(DRAWER.liquidationVerdictNoHit).not.toContain(DRAWER.anchorLiquidation)
+    expect(verdict(host)?.textContent).toBe(DRAWER.verdictZero)
+    expect(verdict(host)?.textContent).not.toContain(DRAWER.notConnected)
   })
 
-  it('规则读不到：写「暂时读不到」，且不写成「数据不齐」', async () => {
-    const host = await mount(positioning({ state: 'unreadable', failureCode: 'query-failed', onReload: () => undefined }))
-    expect(verdict(host)?.getAttribute('data-liquidation-note')).toBe('unreadable')
-    expect(verdict(host)?.textContent).toBe(DRAWER.liquidationVerdictUnreadable)
-    expect(verdict(host)?.textContent).not.toContain(DRAWER.liquidationVerdictInsufficient)
+  it('爆仓样本读不到：写「未接」，不写成 0 次', async () => {
+    const host = await mountWithOrders({ state: 'unavailable', asOf: '2026-12-09T05:45:00.000Z' })
+    expect(verdict(host)?.textContent).toBe(DRAWER.notConnected)
+    expect(verdict(host)?.textContent).not.toContain(DRAWER.verdictZero)
   })
 
-  it('成交量腿不齐：写「这次不下结论」', async () => {
-    const host = await mount(positioning({ state: 'insufficient' }))
-    expect(verdict(host)?.getAttribute('data-liquidation-note')).toBe('insufficient')
-    expect(verdict(host)?.textContent).toBe(DRAWER.liquidationVerdictInsufficient)
-  })
-
-  it('命中时不给这句：牌子已经在说这一次命中', async () => {
+  it('命中时这一行照常给数（判定行是数据行，不随信号隐藏）', async () => {
     const host = await mount(positioning({
       state: 'alert', asset: 'btc', direction: 'long', dropPct: -1.9, volumeMultiple: 3.4, observedAt: at(15)
     }))
-    expect(verdict(host)).toBeNull()
+    expect(verdict(host)?.textContent).toBe(DRAWER.verdictZero)
   })
 
-  it('整卡不可用时不编一句判定：三句都不出现', async () => {
-    const host = await mount({ state: 'unavailable', cause: 'query-failed', onReload: () => undefined })
-    expect(verdict(host)).toBeNull()
-    const text = host.querySelector('[data-cockpit-slot="liquidation"]')!.textContent
-    for (const sentence of [DRAWER.liquidationVerdictNoHit, DRAWER.liquidationVerdictUnreadable, DRAWER.liquidationVerdictInsufficient]) {
-      expect(text).not.toContain(sentence)
-    }
-    expect(text).toContain(DRAWER.notConnected)
+  it('整卡不可用时这一行不编句子，只给读数（0 次）', async () => {
+    const host = await mount(positioning({ state: 'unreadable', failureCode: 'query-failed', onReload: () => undefined }))
+    const line = verdict(host)?.textContent ?? ''
+    expect(line).toBe(DRAWER.verdictZero)
+    expect(line).not.toContain(DRAWER.liquidationVerdictUnreadable)
   })
 })

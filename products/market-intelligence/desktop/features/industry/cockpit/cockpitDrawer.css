@@ -493,3 +493,28 @@
 .mi-cockpit-drawer__pair[data-cockpit-pair='footprint'] {
   grid-template-columns: 60fr 40fr;
 }
+
+/* 顶部横幅（用户 2026-12-09）：只在有特别事项时出现，圆角 6、内距 8/12、行高紧凑。 */
+.mi-cockpit-drawer__banners {
+  display: grid;
+  gap: 8px;
+}
+
+.mi-cockpit-drawer__banner {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--mi-dashboard-line);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-cockpit-drawer__banner--bad {
+  border-color: var(--mi-dashboard-negative);
+  color: var(--mi-dashboard-negative);
+}
+
+.mi-cockpit-drawer__banner--warn {
+  border-color: var(--mi-dashboard-star, var(--mi-dashboard-liquidation-2));
+  color: var(--mi-dashboard-liquidation-2);
+}
