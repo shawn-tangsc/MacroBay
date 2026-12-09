@@ -64,9 +64,9 @@
    * （它本来就是这套青蓝里最深的一档），但必须独立命名，将来调热力图不会把资金流那条线带走。
    * 对比度必须单调递增 l1 < l2 < l3，由 `liquidationHeatmapContrast.test.ts` 守着。
    */
-  --mi-dashboard-liquidation-1: #1e3a4a;
-  --mi-dashboard-liquidation-2: #2f6f92;
-  --mi-dashboard-liquidation-3: #63c9ff;
+  --mi-dashboard-liquidation-1: #14303d;
+  --mi-dashboard-liquidation-2: #2f7ba3;
+  --mi-dashboard-liquidation-3: #8fe9ff;
   /*
    * 页面根必须把宿主给出的确定高度继续往下传。
    *

@@ -179,6 +179,37 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     expect(shown[DRAWER.dialRisk]).toMatch(/[−+]\d/)
   })
 
+  /**
+   * 中表读数收成一行（用户 2026-12-09）：`−0.71% / +1.39%`，与左右两只表的单行读数同一结构，
+   * 三个标签与三个读数因此同基线（同一套 grid，两行 vs 两行）。
+   */
+  it('三只表的标签与读数各占一行：结构一致、中表读数不拆两行', async () => {
+    const dense = Array.from({ length: 60 }, (_, index) => ({
+      price: 41_454 + index * 58, notionalUsd: 1e6 * (1 + (index % 7))
+    }))
+    const host = await mount({
+      positioning,
+      liquidation: {
+        state: { state: 'available', result: {
+          state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc', lastPrice: 42_500,
+          rangeLow: 41_000, rangeHigh: 52_000, notionalUnit: 'usd', estimated: true, levels: dense
+        } },
+        reload: () => undefined, enabled: false, setEnabled: () => undefined
+      }
+    })
+    const dials = host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
+    expect(dials).toHaveLength(3)
+    for (const dial of dials) {
+      // 每只表都是「表体 + 一行标签 + 一行读数」：标签与读数各一个 span，结构完全一致。
+      const caption = dial.querySelector('.mi-cockpit-drawer__dial-caption')!
+      expect(caption.children).toHaveLength(2)
+    }
+    // 中表读数在**一个** value 节点里（两行会被拆成两个节点/两个 span），与左右两表同一结构。
+    const riskValue = dials[1]!.querySelector('.mi-cockpit-drawer__dial-value')!
+    expect(riskValue.children).toHaveLength(0)
+    expect(riskValue.textContent ?? '').toMatch(/%/)
+  })
+
   it('未接时表体照旧完整：色带、内圈青弧、刻度都在，表下不再挂占位框', async () => {
     const host = await mount({ positioning })
     const dials = host.querySelectorAll<HTMLElement>('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')

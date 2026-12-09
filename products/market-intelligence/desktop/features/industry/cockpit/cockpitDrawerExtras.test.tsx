@@ -112,18 +112,12 @@ describe('抽屉第 ⑥–⑧ 段', () => {
     expect(host.querySelector('[data-cockpit-extras="liquidation-bars"]')).toBeNull()
   })
 
-  it('锚点导航带上三块新的，跳转目标存在', async () => {
+  it('三块数据段的段落都在（导航条删了，锚点链接也没有了）', async () => {
     const host = await mount({ extras })
-    for (const [id, label] of [
-      ['liquidations', DRAWER.anchorLiquidationBars],
-      ['orders', DRAWER.anchorOrders],
-      ['whales', DRAWER.anchorWhale]
-    ] as const) {
-      const link = host.querySelector(`.mi-cockpit-drawer__nav a[data-cockpit-anchor="${id}"]`)
-      expect(link, `${label} 没有锚点`).not.toBeNull()
-      expect(host.querySelector(`[data-cockpit-section="${id}"]`), `${label} 的段落不存在`).not.toBeNull()
-      expect(link?.textContent).toBe(label)
+    for (const id of ['liquidations', 'orders', 'whales']) {
+      expect(host.querySelector(`[data-cockpit-section="${id}"]`), `${id} 的段落不见了`).not.toBeNull()
     }
+    expect(host.querySelector('[data-cockpit-anchor]')).toBeNull()
   })
 })
 
@@ -223,12 +217,11 @@ describe('第 ⑨ 段 · 清算热力图', () => {
     expect(host.querySelector('[data-cockpit-extras="liquidation-bars"]')).not.toBeNull()
   })
 
-  it('锚点扩到十颗，热力图与清算地图都有跳转目标', async () => {
+  it('导航条已删：热力图与清算地图的段落仍在（跳转目标还在）', async () => {
     const host = await mount({ extras: heatmapExtras })
-    expect(host.querySelectorAll('.mi-cockpit-drawer__nav a')).toHaveLength(10)
-    const link = host.querySelector('.mi-cockpit-drawer__nav a[data-cockpit-anchor="heatmap"]')
-    expect(link?.textContent).toBe(DRAWER.anchorHeatmap)
+    expect(host.querySelector('nav')).toBeNull()
     expect(host.querySelector('[data-cockpit-section="heatmap"]')).not.toBeNull()
+    expect(host.querySelector('[data-cockpit-section="map"]')).not.toBeNull()
   })
 
   it('金额只有一种写法：K / M / B 三档，一位小数', async () => {

@@ -36,15 +36,49 @@ describe('抽屉里「未接」那一行的样式', () => {
 
     // 间距进主档 4/6/8/10/12/16：2px 与 20px 都不在档里。
     expect(block('.mi-cockpit-drawer')).toContain('gap: 16px;')
-    expect(block('.mi-cockpit-drawer__nav a')).toContain('padding: 4px 10px;')
-    expect(block('.mi-cockpit-drawer__dial-caption')).toContain('gap: 4px;')
+    // 紧凑版（2026-12-09）：抽屉左右 16，没有锚点条那一行。
+    expect(block('.mi-cockpit-drawer')).toContain('padding: 0 16px;')
+    expect(css).not.toContain('.mi-cockpit-drawer__nav')
+    // 紧凑版（2026-12-09）：标签到读数 2px。
+    expect(block('.mi-cockpit-drawer__dial-caption')).toContain('gap: 2px;')
     // 表下面不再挂横向刻度条：真机把它读成骨架期的占位框（2026-12-09）。
     expect(css).not.toContain('.mi-cockpit-drawer__dial-strip')
 
-    // 焦点环只许强调色：警示色不许当焦点环。
-    const focus = block('.mi-cockpit-drawer__nav a:focus-visible')
-    expect(focus).toContain('outline: 2px solid var(--accent);')
-    expect(focus).not.toContain('caution')
+    // 图表与图例之间 6px（紧凑版）。
+  })
+
+  /**
+   * 段头只有一行（用户 2026-12-09：ⓘ 独占一行会把标题顶下去，白多约 20px）。
+   * happy-dom 量不到高度，钉住让「不会多出一行」的样式契约：横向排、垂直居中、间隙 6px。
+   */
+  it('段头单行：ⓘ 与标题同一行、垂直居中、不留额外行高', () => {
+    const head = block('.mi-cockpit-drawer__section-head')
+    expect(head, '段头还在纵向排，图标会独占一行').toContain('display: flex;')
+    expect(head).not.toContain('flex-direction: column;')
+    expect(head).toContain('align-items: center;')
+    expect(head).toContain('gap: 6px;')
+    // 高度锁在一行标题档上，多出来的只有 8px 上下内距。
+    expect(head).toContain('min-height: calc(var(--line-card-title) + 8px);')
+    // 标题自身不许带上下外边距（会把行高顶开）。
+    expect(block('.mi-cockpit-drawer__section-head h3')).toContain('margin: 0;')
+  })
+
+  /**
+   * 抽屉紧凑版（用户 2026-12-09）：左右 16、段与段 16、段头到图 8、页头 48 头像 + 上下 12。
+   * happy-dom 量不到像素高度，钉住这几条数值契约；删掉锚点条那一行由 nav 用例单独守。
+   */
+  it('紧凑档：内边距/段间距/段头到图/页头高度都收到指定值', () => {
+    const drawer = block('.mi-cockpit-drawer')
+    expect(drawer).toContain('padding: 0 16px;')
+    expect(drawer).toContain('gap: 16px;')
+    expect(block('.mi-cockpit-drawer__section')).toContain('gap: 8px;')
+    // 页头：头像 48、上下 12。
+    expect(block('.mi-cockpit-drawer__avatar')).toContain('width: 48px;')
+    expect(block('.mi-cockpit-drawer__avatar')).toContain('height: 48px;')
+    expect(block('.mi-cockpit-drawer__header')).toContain('padding: 12px 0;')
+    // 三只表：仪表下沿到标签 8、标签到读数 2。
+    expect(block('.mi-cockpit-drawer__dial')).toContain('gap: 8px;')
+    expect(block('.mi-cockpit-drawer__dial-caption')).toContain('gap: 2px;')
   })
 
   it('有自己的一条规则，且是段说明那一档（不再走 UA 默认外边距）', () => {

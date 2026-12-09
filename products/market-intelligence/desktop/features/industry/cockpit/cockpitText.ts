@@ -38,6 +38,11 @@ export type CockpitDrawerText = Readonly<{
   entry: string
   /** 锚点导航的可访问名 + 五个锚点文字（顺序＝用户点名的顺序）。 */
   navLabel: string
+  /** 锚点条的短标签（2–4 字）：段标题仍是完整措辞，导航条单行放得下。 */
+  nav: Readonly<{
+    dials: string; map: string; heatmap: string; liquidation: string; liquidations: string
+    orders: string; series: string; ratios: string; footprint: string; whales: string
+  }>
   anchorDials: string
   /** 三只表各自的表名：与卡面同一句话（`cockpit.dialFlow` 等），不另起措辞。 */
   dialFlow: string
@@ -96,6 +101,7 @@ export type CockpitDrawerText = Readonly<{
   /** 柱三档的图例文案（金额区间由数据填进去）。 */
   unitWan: string
   unitYi: string
+  mapNoStackNote: string
   mapBarLow: string
   mapBarMid: string
   mapBarHigh: string

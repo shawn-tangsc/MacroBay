@@ -67,64 +67,24 @@ export type CockpitDrawerSectionsProps = Readonly<{
   onRatioAssetChange?: (asset: 'btc' | 'eth') => void
 }>
 
-const ANCHORS = [
-  /* 顺序＝故事线（2026-12-09）：先危险 → 再有没有被强平 → 再钱流 → 再谁在做 → 再成本与巨鲸。 */
-  { id: 'dials', key: 'anchorDials' },
-  { id: 'map', key: 'anchorMap' },
-  { id: 'heatmap', key: 'anchorHeatmap' },
-  { id: 'liquidation', key: 'anchorLiquidation' },
-  { id: 'liquidations', key: 'anchorLiquidationBars' },
-  { id: 'orders', key: 'anchorOrders' },
-  { id: 'series', key: 'anchorSeries' },
-  { id: 'ratios', key: 'anchorRatios' },
-  { id: 'footprint', key: 'anchorFootprint' },
-  { id: 'whales', key: 'anchorWhale' }
+const SECTION_IDS = [
+  /*
+   * 顺序＝故事线（2026-12-09）：先危险 → 再有没有被强平 → 再钱流 → 再谁在做 → 再成本与巨鲸。
+   * 用户 2026-12-09 把锚点导航整块删了，这里只保留段顺序与 id（跳转目标仍要靠 id 存在）。
+   */
+  'dials', 'map', 'heatmap', 'liquidation', 'liquidations',
+  'orders', 'series', 'ratios', 'footprint', 'whales'
 ] as const
 
 /** 页头那行「N 段 · 数据 … 更新」的 N：由锚点表长度派生，加一段不会忘记改页头。 */
-export const COCKPIT_DRAWER_SECTION_COUNT = ANCHORS.length
+/** 页头那行「N 段 · 数据 … 更新」的 N：由段 id 表派生。 */
+export const COCKPIT_DRAWER_SECTION_COUNT = SECTION_IDS.length
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
   const { text } = props
   // 时间一律走壳的统一格式化（跟读者设置时区）：桶的起止、热力图的列头都不许自己拼 ISO。
   const formatTime = useShellTimeFormat()
-  /**
-   * 锚点高亮（2026-12-09）：当前读到哪一段，导航上那颗就点亮。
-   *
-   * 两条来路，都落在同一个 `active` 上：
-   * - **点导航**：立刻点亮并聚焦到那一段（读屏跟着跳，不只有视觉位移）；
-   * - **滚动**：`IntersectionObserver` 认出哪一段在视口里，交给同一份状态。
-   *
-   * 没有 `IntersectionObserver` 的环境（老运行时、用例里）就只有点击这一条——不报错、不假亮。
-   */
-  const [active, setActive] = useState<string>(ANCHORS[0]!.id)
-  const navRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return
-    const sections = ANCHORS
-      .map((anchor) => navRef.current?.ownerDocument.getElementById(`cockpit-${anchor.id}`))
-      .filter((node): node is HTMLElement => node !== null)
-    if (sections.length === 0) return
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
-      const id = visible?.target.getAttribute('data-cockpit-section')
-      if (id !== null && id !== undefined) setActive(id)
-    }, { rootMargin: '-20% 0px -60% 0px', threshold: [0, 0.25, 0.5, 1] })
-    for (const node of sections) observer.observe(node)
-    return () => { observer.disconnect() }
-  }, [])
-
-  const jumpTo = (id: string): void => {
-    setActive(id)
-    const target = navRef.current?.ownerDocument.getElementById(`cockpit-${id}`)
-    if (target === null || target === undefined) return
-    // 段本身可聚焦一次：读屏与键盘跟着跳过去，而不是只有画面滚了一下。
-    target.setAttribute('tabindex', '-1')
-    target.focus({ preventScroll: true })
-    target.scrollIntoView?.({ block: 'start' })
-  }
-  // 收窄一次、给下面两处用：`props.footprint?.state.result` 在 JSX 里 TS 追不到判别式。
+  // 收窄一次、给下面几处用：`props.footprint?.state.result` 在 JSX 里 TS 追不到判别式。
   const footprintReading = props.footprint?.state.state === 'available' ? props.footprint.state.result : undefined
   const footprintAvailable = footprintReading !== undefined && props.positioningText !== undefined
   const liquidationOn = props.liquidation?.enabled === true
@@ -132,7 +92,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   const bands = liquidationOn && props.liquidation?.state.state === 'available'
     ? footprintLiquidationBands(props.liquidation.state.result, props.asset)
     : []
-  // 卡面那份读数（同一份输入、同一个派生函数）：三只表放大读它，不另算。
+  // 三只表放大读的是**卡面那份常开清算**（`liquidationRead`），不是页面那个开关。
   const view = cockpitCardView(cockpitCardInputs({
     asset: props.asset,
     ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
@@ -141,8 +101,6 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
     ...(props.liquidationRead === undefined ? {} : { liquidation: props.liquidationRead })
   }))
   const liquidationNote = props.positioning === undefined ? undefined : positioningLiquidationNote(props.positioning)
-  // 判定**只有一套**（`positioningLiquidationNote`，与卡面脚注同源），但措辞按段内不重复标题：
-  // 这一段的小标题就是「强平判定」，结论行若再把四个字念一遍，读者看到的是两行说同一件事（真机 2026-12-09）。
   const liquidationNoteText = liquidationNote === undefined
     ? undefined
     : liquidationNote === 'noHit'
@@ -150,17 +108,14 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       : liquidationNote === 'unreadable'
         ? text.liquidationVerdictUnreadable
         : text.liquidationVerdictInsufficient
+  // 时间一律走壳的统一格式化（跟读者设置时区）：桶的起止、热力图的列头都不许自己拼 ISO。
+  
   return (
     <div className="mi-cockpit-drawer">
+      {/* 锚点导航整块已按用户 2026-12-09 的要求删除：段与段直接排下去，只保留 id 作跳转目标。 */}
+
       {/* 锚点导航：跳转用真实链接（键盘与读屏都能用），当前那一段用 `aria-current` 标出来。 */}
-      <nav className="mi-cockpit-drawer__nav" aria-label={text.navLabel} ref={navRef}>
-        {ANCHORS.map((anchor) => (
-          <a key={anchor.id} href={`#cockpit-${anchor.id}`}
-            aria-current={active === anchor.id ? 'true' : undefined}
-            data-cockpit-anchor={anchor.id}
-            onClick={(event) => { event.preventDefault(); jumpTo(anchor.id) }}>{text[anchor.key]}</a>
-        ))}
-      </nav>
+
 
       <Section id="dials" title={text.anchorDials} how={text.sectionDials}>
         {/* 三只表放大：读数与卡面**同一份 view**（同一个 `cockpitCardInputs` + `cockpitCardView`）。
