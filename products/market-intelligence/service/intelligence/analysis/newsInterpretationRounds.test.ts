@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
-  parseInvalidationAnswer, parseReadingAnswers
+  parseInvalidationAnswer, parseReadingAnswers, stripReadingLetters
 } from './newsInterpretationRounds'
 import { newsAudiencePolicy, resolveNewsAudienceText } from '../../../contracts/newsAudience'
 
@@ -129,5 +129,26 @@ describe('只有标题时的题面（用户 2026-12-09）', () => {
     expect(facts).toContain('仅据标题')
     // 正文在的时候不出现这套话，免得模型去抓不需要抓的东西。
     expect(newsRoundQuestions({ title: 'x', options }).facts).not.toContain('fetch_news_article')
+  })
+})
+
+describe('真机那条坏推送：正文只一份、没有编号残留（2026-12-09）', () => {
+  const options2 = newsReadingOptions([{ evidenceRefId: 'ev-a', label: 'BTC 现货 ETF 5 日净流入 9,645 万美元' }])
+
+  it('prints the opening line and the link exactly once', () => {
+    const text = assembleNewsInterpretation({
+      title: '贝莱德 ETF 申报把量子计算风险列为威胁', directionText: '偏空',
+      facts: '贝莱德申报文件把量子计算风险列为威胁。', marketText: '影响 BTC 现货 ETF 的资金叙事，一天内可见。',
+      judgements: parseReadingAnswers('A：印证，ETF 净流入说明资金还在', options2).judgements,
+      invalidation: '若 ETF 5 日净流入转负，判断不成立。', sourceUrl: 'https://example.com/p', language: 'zh-CN'
+    })
+    expect(text.match(/刚刚收到消息/gu)).toHaveLength(1)
+    expect(text.match(/原文链接/gu)).toHaveLength(1)
+    expect(text).not.toMatch(/到\s*[A-L]|(?:^|\s)[A-L](?=[.、])/u)
+  })
+
+  it('strips the list letters the model leaked into the sentence', () => {
+    expect(stripReadingLetters('到 L 全是 BTC 和 ETF 的净流入')).toBe('全是 BTC 和 ETF 的净流入')
+    expect(stripReadingLetters('A. ETF 净流入')).toBe('ETF 净流入')
   })
 })

@@ -40,9 +40,15 @@ describe('四轮问答执行器', () => {
   it('asks four questions once each, over plain text, and assembles the record', async () => {
     const sent: string[] = []
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
       for (const message of request.messages) sent.push(message.content)
-      const index = sent.length === 0 ? 0 : Math.min(Math.floor((sent.length - 1) / 2), answers.length - 1)
-      return { ok: true as const, text: answers[index]! }
+      // 按问句分派（问的影响排在读数之前，不能再用下标猜）。
+      const text = question.includes('发生了什么') ? answers[0]!
+        : question.includes('影响哪个资产') ? answers[2]!
+          : question.includes('印证') ? answers[1]!
+            : question.includes('这个判断就不成立') ? answers[3]!
+              : answers[4]!
+      return { ok: true as const, text }
     })
     const outcome = await runNewsInterpretationRounds({
       runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN', eventTimeText: '本周四', sourceLabel: '币安广场'

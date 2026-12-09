@@ -134,8 +134,9 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   let calls = 0
   try {
     const factsAnswer = await ask(questions.facts, calls); calls += 1
-    const readingsAnswer = await ask(questions.readings, calls); calls += 1
+    // 影响先问、读数后给：它还没看到读数，就不可能去评价读数（真机那条的根因）。
     const marketAnswer = await ask(questions.market, calls); calls += 1
+    const readingsAnswer = await ask(questions.readings, calls); calls += 1
     const invalidationAnswer = await ask(questions.invalidation, calls); calls += 1
     // 受众那一问：语言裁剪由调用方决定；这里始终问（开放回答，12 字上限在解析里处理）。
     const audienceAnswer = await ask(questions.audience, calls); calls += 1
@@ -194,7 +195,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
         evidenceRefId: trigger?.evidenceRefId ?? '',
         actor: '',
         action: factsText,
-        whyRelated: '',
+        // 「影响哪个市场」段由推送/卡片从 `what.whyRelated` 取——原来这里是空串，那一段就丢了。
+        whyRelated: firstSentenceOf(marketAnswer),
         stance: direction === 'bullish' ? 'bullish' : direction === 'bearish' ? 'bearish' : 'neutral'
       },
       reading: {
@@ -208,7 +210,9 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       },
       outlook: {
         direction,
-        mechanism: rendered,
+        // 只放**第 4 段自己的话**：整份五段渲染放这里，会被发布侧再按五段拼一次，
+        // 读者就看到「刚刚收到消息」两遍、链接两遍（2026-12-09 真机那条）。
+        mechanism: paragraphs.causalChain,
         watchFor: [],
         invalidation: { refKind: 'instant', at: input.snapshot.asOf }
       },

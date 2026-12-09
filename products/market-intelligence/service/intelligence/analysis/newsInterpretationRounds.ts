@@ -87,7 +87,11 @@ export function newsRoundQuestions(input: Readonly<{
       '哪几条印证这条新闻、哪几条否证？逐条用「编号 + 印证/否证 + 一句为什么」回答；都不沾就说都不沾。'
     ].join('\n'),
     // 只问影响：判定词（偏多/偏空/中性）不许写进这一段，它们是第 4 问的事。
-    market: '这条内容影响哪个资产或市场、通过什么传导、大概多快看得见？一句话；不要写方向或「偏多/偏空/中性」这类判断。',
+    market: [
+      '这条内容影响哪个资产或市场、通过什么传导、大概多快看得见？一句话。',
+      '只回答影响本身：**不要**评价我们给的读数是否相关，也**不要**说「读数」「不是一回事」「回答不了」这类话。',
+      '不要写方向或「偏多/偏空/中性」这类判断。'
+    ].join('\n'),
     invalidation: [
       // 影响那一问已经单独问过（第 3 问），这里不再重复问「意味着什么」。
       '**不要把短周期价格动量当依据**（8 小时/3 日收益那类）：那是行情面板的活，不是这条新闻的含义。',
@@ -125,6 +129,22 @@ export type NewsReadingParseResult = Readonly<{
  * - 编号不在本次给出的表里 → 丢掉那一条并记下（不失败）；
  * - 一行里没写印证/否证 → 按「印证」处理并保留理由（模型说了哪条，就算它相信哪条）。
  */
+/**
+ * 去掉编号残留（`A.`、`到 L`、`A、`）：题面用 A/B/C 只是让它指代读数，
+ * 字母本身不该出现在读者面前（2026-12-09 真机：「到 L 全是…」）。
+ */
+export function stripReadingLetters(text: string): string {
+  return text
+    .replace(/(?:^|\s)[A-L](?=[.、:：)）\s])/gu, ' ')
+    .replace(/到\s*[A-L](?=[\s，。、；]|$)/gu, '')
+    // 「到 L 全是…」剥掉字母后还剩一个悬空的「到」，一并去掉。
+    .replace(/^到\s+/u, '')
+    // 字母被剥掉后开头的标点也去掉（`A. ETF…` → `. ETF…` → `ETF…`）。
+    .replace(/^\s*[.、:：)）]\s*/u, '')
+    .replace(/\s{2,}/gu, ' ')
+    .trim()
+}
+
 export function parseReadingAnswers(
   answer: string,
   options: readonly NewsReadingOption[]
@@ -191,7 +211,7 @@ export function assembleNewsInterpretation(input: Readonly<{
   const readings = input.judgements
     .map(judgement => {
       // 模型常自己写「否证，…」：前缀已经在，别再叠一次「否证：否证，…」。
-      const reason = judgement.reason.replace(/^(?:印证|否证|支持|反对|不印证)\s*[，,：:、]?\s*/u, '').trim()
+      const reason = stripReadingLetters(judgement.reason.replace(/^(?:印证|否证|支持|反对|不印证)\s*[，,：:、]?\s*/u, '')).trim()
       return `${judgement.effect === 'contradicts' ? '否证' : '印证'}：${reason.length === 0 ? judgement.reason : reason}`
     })
     .join('；')

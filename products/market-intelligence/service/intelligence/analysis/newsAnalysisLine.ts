@@ -117,6 +117,8 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     // 段 1 第二行是**事件发生时间**（新闻里那件事何时发生），不是发布时间——发布时间在原文链接里，
     // 写了等于废话，更不许拿它顶替（用户 2026-12-07 口径）。正文没写就由模板印固定句。
     const pushBodyOf = (language: 'zh-CN' | 'en-US'): string => renderNewsInterpretationText({
+      // 首行「刚刚收到消息：<标题>」：标题就是这条新闻的标题（用户 2026-12-09 截图要求同一行）。
+      ...(newsTitle === undefined || newsTitle.length === 0 ? {} : { title: newsTitle }),
       ...((): { eventTimeText?: string } => {
         const text = newsEventTimeText(body.what.eventTime, { timeZone: deps.timeZone ?? 'UTC', language })
         return text === undefined ? {} : { eventTimeText: text }
