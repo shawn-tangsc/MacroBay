@@ -18,8 +18,7 @@ import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from './square-
 import { createDshAnalysisInvocation } from './analysis/analysisDshInvocation'
 import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
 import { dshAnalysisRoleForTrigger } from '../../contracts/analysisDshRoles'
-import { processSquareHotTopicsBatch, type SquareHotTopicsClassifyPort, type SquareHotTopicsInterpretPort } from './square-hot-topics/squareHotTopicsProcessing'
-import { buildSquareHotTopicsClassifyMessages, buildSquareHotTopicsInterpretMessages } from './square-hot-topics/squareHotTopicsPrompts'
+import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from './square-hot-topics/squareHotTopicsProcessing'
 import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from './square-hot-topics/squareHotTopicsStore'
 import { setSquareHotTopicsReader } from './square-hot-topics/squareHotTopicsTool'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
@@ -164,30 +163,21 @@ export function createIntelligenceNewsSentiment(input: {
     resolveRuntime: async () => hotTopicsRole === undefined ? undefined : await resolveDshRuntimeForRole(hotTopicsRole.agentId),
     timeoutMs: 90_000
   })
-  const classifyTopics: SquareHotTopicsClassifyPort = async (topics) => {
-    const result = await hotTopicsInvocation.invoke<unknown>({
-      taskId: `square-hot-topics:classify:${Date.now()}`,
-      messages: buildSquareHotTopicsClassifyMessages(topics),
-      parse: (raw) => raw
+  // 逐问纯文本：每问一次 DSH 文本调用；分类 5 问、解读 3 问，代码拼记录（用户 2026-12-09：不许要 JSON）。
+  const askHotTopics: SquareHotTopicsAskPort = async (messages) => {
+    const result = await hotTopicsInvocation.invokeText({
+      taskId: `square-hot-topics:${Date.now()}-${Math.floor(Math.random() * 1e6)}`,
+      messages: messages.map((message) => ({ role: message.role, content: message.content })),
+      timeoutMs: 90_000
     })
-    return result.ok ? { ok: true, raw: result.output } : { ok: false, code: result.errorCode }
-  }
-  const interpretTopic: SquareHotTopicsInterpretPort = async (topic, classification) => {
-    const peers = squareHotTopicsStore.listTopicStates().filter((entry) => entry.slug !== topic.slug)
-    const result = await hotTopicsInvocation.invoke<unknown>({
-      taskId: `square-hot-topics:interpret:${topic.slug}:${Date.now()}`,
-      messages: buildSquareHotTopicsInterpretMessages({ topic, classification, peers }),
-      parse: (raw) => raw
-    })
-    return result.ok ? { ok: true, raw: result.output } : { ok: false, code: result.errorCode }
+    return result.ok ? { ok: true, text: result.text } : { ok: false, code: result.errorCode }
   }
   const squareHotTopicsJob = input.jobRuntime === undefined ? undefined : createSquareHotTopicsJob({
     jobRuntime: input.jobRuntime,
     collect: () => squareHotTopicsCollector.collect(),
     process: () => processSquareHotTopicsBatch({
       store: squareHotTopicsStore,
-      classify: classifyTopics,
-      interpret: interpretTopic,
+      ask: askHotTopics,
       now: () => new Date().toISOString(),
       log: (level, message, fields) => hooks?.log?.(level, message, fields)
     }).then(() => undefined),

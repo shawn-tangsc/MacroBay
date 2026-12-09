@@ -26,6 +26,16 @@ export type DshTaskMessageInput = Readonly<{
 
 export type DshAnalysisInvocation = Readonly<{
   invoke: <TOutput>(request: StructuredModelTaskRequest<TOutput>) => Promise<StructuredModelTaskResult<TOutput>>
+  /** 纯文本调用（2026-12-09 热点逐问用）：与 invoke 共用模型解析/超时/取消，只回原文。 */
+  invokeText: (request: Readonly<{
+    taskId: string
+    messages: readonly StructuredModelMessage[]
+    timeoutMs?: number
+    abortSignal?: AbortSignal
+  }>) => Promise<
+    | Readonly<{ ok: true; text: string; providerId: string; modelId: string; trace: SafeModelInvocationTrace }>
+    | Readonly<{ ok: false; errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>; trace: SafeModelInvocationTrace }>
+  >
   /**
    * 这一次的**任务消息**：只有任务、冻结核据与输出契约，**没有产品侧人设/导读**
    * （人设归 bot 自己的 SKILL.md，用户 2026-12-06）。编排器优先用它替代 `line.buildMessages`。

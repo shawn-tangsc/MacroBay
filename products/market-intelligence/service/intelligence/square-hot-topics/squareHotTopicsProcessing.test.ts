@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SquareHotTopicsCapture } from '../../../contracts/squareHotTopics'
-import { buildSquareHotTopicsClassifyMessages, buildSquareHotTopicsInterpretMessages, parseSquareHotTopicsClassifyOutput } from './squareHotTopicsPrompts'
-import { processSquareHotTopicsBatch } from './squareHotTopicsProcessing'
+import {
+  HOT_TOPIC_CLASSIFY_QUESTIONS,
+  HOT_TOPIC_INTERPRET_QUESTIONS,
+  buildClassifyQuestionMessages,
+  buildInterpretQuestionMessages
+} from './squareHotTopicsPrompts'
+import { processSquareHotTopicsBatch, type SquareHotTopicsAskPort } from './squareHotTopicsProcessing'
 import { createSquareHotTopicsStore } from './squareHotTopicsStore'
 
 const BASE = 'https://www.binance.com/zh-CN/square/hashtag/'
 const CAPTURE: SquareHotTopicsCapture = {
-  capturedAt: '2026-12-07T02:00:00.000Z',
+  capturedAt: '2026-12-09T02:00:00.000Z',
   sourcePage: 'https://www.binance.com/zh-CN/square/trends',
   items: [
     { rank: 1, topicTag: '#话题一', topicUrl: `${BASE}a`, discussingCount: 100 },
@@ -22,130 +27,125 @@ function storeWithCapture() {
   return store
 }
 
-const PARAGRAPHS = ['在争什么的一句话。', '凭什么这么热的一句话。', '什么情况就凉了的一句话。']
+function topicOf(user: string): string {
+  return /话题：(\S+)/.exec(user)?.[1] ?? ''
+}
 
-describe('热点线第二段：批量分类 → 阈值 → 三段解读', () => {
-  it('一批三条里坏一条：另两条 classified、坏的那条 classify-invalid 且保持 pending；只调一次', async () => {
+function makeAsk(overrides?: {
+  importanceByTag?: Record<string, string>
+  failFor?: (system: string, tag: string) => boolean
+  emptyFor?: (system: string, tag: string) => boolean
+}): { ask: SquareHotTopicsAskPort; calls: string[] } {
+  const calls: string[] = []
+  const ask: SquareHotTopicsAskPort = async (messages) => {
+    const system = messages.find((message) => message.role === 'system')!.content
+    const user = messages.find((message) => message.role === 'user')!.content
+    const tag = topicOf(user)
+    calls.push(`${tag}:${system.slice(0, 12)}`)
+    if (overrides?.failFor?.(system, tag)) return { ok: false, code: 'model-not-ready' }
+    if (overrides?.emptyFor?.(system, tag)) return { ok: true, text: '' }
+    if (system.includes('主要涉及')) return { ok: true, text: 'BTC' }
+    if (system.includes('属于哪一类事件')) return { ok: true, text: 'policy' }
+    if (system.includes('重要性 1–5')) return { ok: true, text: overrides?.importanceByTag?.[tag] ?? '3' }
+    if (system.includes('为什么值得看')) return { ok: true, text: '这条值得看' }
+    if (system.includes('谁会最关心')) return { ok: true, text: '交易员' }
+    if (system.includes('在争什么')) return { ok: true, text: '大家在争这件事' }
+    if (system.includes('凭什么这么热')) return { ok: true, text: '排名靠前、讨论数多' }
+    if (system.includes('什么情况它就凉了')) return { ok: true, text: '讨论数跌破一半' }
+    return { ok: true, text: '' }
+  }
+  return { ask, calls }
+}
+
+const NOW = () => '2026-12-09T02:01:00.000Z'
+
+describe('热点线：纯文本多问、代码拼装', () => {
+  it('分类 5 问/条；重要性 ≥4 的再问 3 段；没有 JSON', async () => {
     const store = storeWithCapture()
-    const classify = vi.fn(async () => ({
-      ok: true as const,
-      raw: {
-        items: [
-          { slug: 'a', eventKind: 'policy', importance: 3, why: '只是板块讨论' },
-          { slug: 'b', eventKind: 'not-a-kind', importance: 4 }, // 坏：事件类不在闭集
-          { slug: 'c', eventKind: 'other', importance: 5, why: '市场级争议' }
-        ]
-      }
-    }))
-    const interpret = vi.fn(async () => ({ ok: true as const, raw: { paragraphs: PARAGRAPHS } }))
-    const summary = await processSquareHotTopicsBatch({ store, classify, interpret, now: () => '2026-12-07T02:01:00.000Z' })
+    const { ask, calls } = makeAsk({ importanceByTag: { '#话题一': '3', '#话题二': '4', '#话题三': '5' } })
+    const summary = await processSquareHotTopicsBatch({ store, ask, now: NOW })
 
-    // 每批只一次；坏的那条不许把整批作废。
-    expect(classify).toHaveBeenCalledTimes(1)
-    expect(summary).toMatchObject({ classified: 2, rejected: 1, interpreted: 1 })
-    const states = new Map(store.listTopicStates().map((state) => [state.slug, state]))
-    expect(states.get('a')).toMatchObject({ classifyState: 'classified', importance: 3, interpretedState: 'none' })
-    expect(states.get('b')).toMatchObject({ classifyState: 'pending', reasonCode: 'classify-invalid:event-kind' })
-    expect(states.get('c')).toMatchObject({ classifyState: 'classified', importance: 5, interpretedState: 'done', eventKind: 'other' })
-    // 身份行由代码前置：#话题名 + 链接，来自条目本身（不是标题）。
-    expect(states.get('c')?.interpretation?.startsWith('#话题三 · ')).toBe(true)
-    expect(states.get('c')?.interpretation).toContain(`${BASE}c`)
-    expect(states.get('c')?.interpretation).toContain(PARAGRAPHS[0]!)
-    expect(states.get('c')?.interpretedAt).toBe('2026-12-07T02:01:00.000Z')
-    // 只有过阈值的 c 做了深解读；a 是 3 档，不出解读。
-    expect(interpret).toHaveBeenCalledTimes(1)
-  })
-
-  it('阈值：3 档不出三段、4 档出三段；删掉阈值判断就会把 3 档也解读', async () => {
-    const store = storeWithCapture()
-    const classify = vi.fn(async () => ({
-      ok: true as const,
-      raw: {
-        items: [
-          { slug: 'a', eventKind: 'policy', importance: 3 },
-          { slug: 'b', eventKind: 'policy', importance: 4 },
-          { slug: 'c', eventKind: 'other', importance: 3 }
-        ]
-      }
-    }))
-    const interpret = vi.fn(async () => ({ ok: true as const, raw: { paragraphs: PARAGRAPHS } }))
-    await processSquareHotTopicsBatch({ store, classify, interpret, now: () => '2026-12-07T02:01:00.000Z' })
-
+    expect(summary).toMatchObject({ pending: 3, classified: 3, failed: 0, partial: 0, interpreted: 2 })
+    // 3 条 × 5 问分类 + 2 条 × 3 问解读 = 21 次；每条分类正好 5 次。
+    expect(calls).toHaveLength(21)
+    for (const tag of ['#话题一', '#话题二', '#话题三']) {
+      expect(calls.filter((call) => call.startsWith(`${tag}:`)).length).toBe(tag === '#话题一' ? 5 : 8)
+    }
     const states = new Map(store.listTopicStates().map((state) => [state.slug, state]))
     expect(states.get('a')).toMatchObject({ classifyState: 'classified', importance: 3, interpretedState: 'none' })
     expect(states.get('b')).toMatchObject({ classifyState: 'classified', importance: 4, interpretedState: 'done' })
-    expect(states.get('c')).toMatchObject({ classifyState: 'classified', importance: 3, interpretedState: 'none' })
-    expect(interpret).toHaveBeenCalledTimes(1)
-    expect(interpret).toHaveBeenCalledWith(expect.objectContaining({ slug: 'b' }), expect.objectContaining({ slug: 'b' }))
+    expect(states.get('c')).toMatchObject({ classifyState: 'classified', importance: 5, interpretedState: 'done' })
+    expect(states.get('b')?.interpretation?.startsWith('#话题二 · ')).toBe(true)
+    expect(states.get('b')?.interpretation).toContain('大家在争这件事')
+
+    // 题面不含 JSON / {" / 字段结构（用户 2026-12-09）。
+    const topics = store.listTopicStates()
+    const topic = topics[0]!
+    const classification = { slug: topic.slug, eventKind: 'policy' as const, importance: 4 as const, missing: [] as const }
+    const all = [
+      ...HOT_TOPIC_CLASSIFY_QUESTIONS.flatMap((question) => buildClassifyQuestionMessages(question, topic)),
+      ...HOT_TOPIC_INTERPRET_QUESTIONS.flatMap((question) => buildInterpretQuestionMessages({ question, topic, classification, peers: topics.slice(1) }))
+    ].map((message) => message.content.toLowerCase()).join('\n')
+    expect(all).not.toContain('json')
+    expect(all).not.toContain('{"')
+    expect(all).not.toContain('字段结构')
   })
 
-  it('整批调用失败：全部留 pending 且记 classify-failed，不静默标成已判', async () => {
+  it('某问拿不到 → 该字段缺席、记 classify-missing、其余照落', async () => {
     const store = storeWithCapture()
-    const classify = vi.fn(async () => ({ ok: false as const, code: 'model-not-ready' }))
-    const interpret = vi.fn(async () => ({ ok: true as const, raw: { paragraphs: PARAGRAPHS } }))
-    const log = vi.fn()
-    const summary = await processSquareHotTopicsBatch({ store, classify, interpret, now: () => '2026-12-07T02:01:00.000Z', log })
-    expect(log).toHaveBeenCalledWith('warn', expect.any(String), expect.objectContaining({
-      marker: 'mi.square-hot-topics.classify', pending: 3, failed: 3, failureCode: 'model-not-ready'
-    }))
-
-    expect(summary).toMatchObject({ classifyFailed: true, classified: 0, interpreted: 0 })
-    expect(store.listTopicStates().every((state) => state.classifyState === 'pending' && state.reasonCode === 'classify-failed:model-not-ready')).toBe(true)
-    expect(interpret).not.toHaveBeenCalled()
+    const { ask } = makeAsk({
+      importanceByTag: { '#话题一': '3', '#话题二': '4', '#话题三': '5' },
+      failFor: (system, tag) => tag === '#话题二' && system.includes('为什么值得看')
+    })
+    const summary = await processSquareHotTopicsBatch({ store, ask, now: NOW })
+    expect(summary).toMatchObject({ pending: 3, classified: 3, failed: 0, partial: 1 })
+    const b = store.listTopicStates().find((state) => state.slug === 'b')!
+    expect(b).toMatchObject({ classifyState: 'classified', importance: 4 })
+    expect(b.reasonCode).toBe('classify-missing:why')
+    expect(b.classificationJson ?? '').not.toContain('why')
   })
 
-  it('零待判也要打一行分类日志，不许静默', async () => {
-    const store = createSquareHotTopicsStore(':memory:')
-    const log = vi.fn()
-    const summary = await processSquareHotTopicsBatch({
-      store,
-      classify: vi.fn(async () => ({ ok: true as const, raw: { items: [] } })),
-      interpret: vi.fn(),
-      now: () => '2026-12-07T02:01:00.000Z',
-      log
+  it('全 5 问都没拿到 → 该条 classify-failed:no-output，其它条照常', async () => {
+    const store = storeWithCapture()
+    const { ask } = makeAsk({
+      importanceByTag: { '#话题三': '5' },
+      failFor: (_system, tag) => tag === '#话题三'
     })
-    expect(summary.pending).toBe(0)
+    const summary = await processSquareHotTopicsBatch({ store, ask, now: NOW })
+    expect(summary).toMatchObject({ pending: 3, classified: 2, failed: 1 })
+    const states = new Map(store.listTopicStates().map((state) => [state.slug, state]))
+    expect(states.get('c')).toMatchObject({ classifyState: 'pending', reasonCode: 'classify-failed:no-output' })
+    expect(states.get('a')?.classifyState).toBe('classified')
+  })
+
+  it('解读三问全空 → hot-topic-no-output；有任一段就照发', async () => {
+    const store = storeWithCapture()
+    const { ask } = makeAsk({
+      importanceByTag: { '#话题一': '4', '#话题二': '5', '#话题三': '3' },
+      emptyFor: (system, tag) => tag === '#话题一' && (
+        system.includes('在争什么') || system.includes('凭什么这么热') || system.includes('什么情况它就凉了')
+      )
+    })
+    const summary = await processSquareHotTopicsBatch({ store, ask, now: NOW })
+    expect(summary).toMatchObject({ classified: 3, interpreted: 1 })
+    const states = new Map(store.listTopicStates().map((state) => [state.slug, state]))
+    expect(states.get('a')).toMatchObject({ interpretedState: 'failed', reasonCode: 'hot-topic-no-output' })
+    expect(states.get('b')).toMatchObject({ interpretedState: 'done' })
+  })
+
+  it('零待判也打一行分类日志；正常轮次打 pending/classified/failed/partial/interpreted', async () => {
+    const empty = createSquareHotTopicsStore(':memory:')
+    const log = vi.fn()
+    await processSquareHotTopicsBatch({ store: empty, ask: vi.fn(), now: NOW, log })
     expect(log).toHaveBeenCalledWith('info', expect.any(String), expect.objectContaining({
-      marker: 'mi.square-hot-topics.classify', pending: 0, classified: 0, rejected: 0, interpreted: 0, failed: 0
+      marker: 'mi.square-hot-topics.classify', pending: 0, classified: 0, failed: 0, partial: 0, interpreted: 0
     }))
-  })
 
-  it('提示词复用同一份合格判据，且身份行由代码前置', () => {
     const store = storeWithCapture()
-    const topic = store.listTopicStates()[0]!
-    const classifyMessages = buildSquareHotTopicsClassifyMessages(store.listTopicStates())
-    const classifySystem = classifyMessages.find((message) => message.role === 'system')!.content
-    expect(classifySystem).toContain('slug')
-    expect(classifySystem).toContain('eventKind')
-    expect(classifySystem).toContain('importance')
-
-    const interpretMessages = buildSquareHotTopicsInterpretMessages({
-      topic,
-      classification: { slug: topic.slug, eventKind: 'policy', importance: 5 },
-      peers: store.listTopicStates().slice(1)
-    })
-    const interpretSystem = interpretMessages.find((message) => message.role === 'system')!.content
-    // 五问 / 一票否决 / 长度 / 说不出来也要说：都来自 analysis/newsQualityCriteria.ts。
-    expect(interpretSystem).toContain('30 秒读完')
-    expect(interpretSystem).toContain('一票否决')
-    expect(interpretSystem).toContain('150–250')
-    expect(interpretSystem).toContain('说不出来也要说')
-    expect(interpretSystem).toContain('prepended by code')
-  })
-
-  it('逐条校验：事件类/重要性/缺条各自记码，不拖垮其他条', () => {
-    const parsed = parseSquareHotTopicsClassifyOutput({
-      items: [
-        { slug: 'a', eventKind: 'policy', importance: 4 },
-        { slug: 'b', eventKind: 'nope', importance: 4 },
-        { slug: 'c', eventKind: 'other', importance: 9 }
-      ]
-    }, ['a', 'b', 'c', 'd'])
-    expect(parsed.items.map((item) => item.slug)).toEqual(['a'])
-    expect(parsed.rejected).toEqual([
-      { slug: 'b', code: 'classify-invalid:event-kind' },
-      { slug: 'c', code: 'classify-invalid:importance' },
-      { slug: 'd', code: 'classify-invalid:missing-item' }
-    ])
+    const { ask } = makeAsk({ importanceByTag: { '#话题二': '4' } })
+    await processSquareHotTopicsBatch({ store, ask, now: NOW, log })
+    expect(log).toHaveBeenCalledWith('info', expect.any(String), expect.objectContaining({
+      marker: 'mi.square-hot-topics.classify', pending: 3, classified: 3, failed: 0, partial: 0, interpreted: 1
+    }))
   })
 })

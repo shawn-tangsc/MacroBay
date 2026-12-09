@@ -1,31 +1,31 @@
 import type { SquareHotTopicClassification, SquareHotTopicTopicState } from './squareHotTopicsStore'
 import {
-  parseSquareHotTopicsClassifyOutput,
-  parseSquareHotTopicsInterpretOutput,
-  squareHotTopicsIdentityLine,
+  HOT_TOPIC_CLASSIFY_QUESTIONS,
+  HOT_TOPIC_INTERPRET_QUESTIONS,
   SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD,
-  type SquareHotTopicsClassifyItem,
-  type SquareHotTopicsInterpretParse
+  buildClassifyQuestionMessages,
+  buildInterpretQuestionMessages,
+  parseCoinOrSector,
+  parseEventKindAnswer,
+  parseImportanceAnswer,
+  parseInterpretAnswer,
+  parseOneLine,
+  squareHotTopicsIdentityLine,
+  type HotTopicClassifyQuestion,
+  type HotTopicMessage,
+  type SquareHotTopicsClassifyItem
 } from './squareHotTopicsPrompts'
 
 /**
- * 热点线第二段的处理层：批量分类 → 阈值 → 三段解读。**不直接认识 DSH**——模型调用由
- * 注入的两个 port 完成（装配处接申猴；用例接 mock），这一层只做批语义、校验与状态机。
+ * 热点线第二段的处理层：**逐问纯文本**分类 → 阈值 → 逐问纯文本解读。
  *
- * 三条硬判据（Chief 2026-12-07）：
- * 1. 一批**只调一次** classify；某条坏了只丢那一条（记 `classify-invalid:<原因>`、保持 pending），
- *    不许整批作废、不许静默标成已判；
- * 2. 重要性 ≥4 才出三段；不过阈值的只落分类、不出解读；
- * 3. 身份行由代码用 `#话题名` + 链接前置，模型不写；解读写进热点库，不主动推送。
+ * 用户 2026-12-09：不许再让申猴返回 JSON。分类 5 问、解读 3 问，代码逐项拼记录；
+ * 某问拿不到 → 该字段缺席并记 `classify-missing:<问>`，不判整批失败；全 5 问都没拿到才判该条失败。
+ * 解读三问全空才 `hot-topic-no-output`，有任一段就照发。身份行由代码前置。
  */
 
-export type SquareHotTopicsClassifyPort = (topics: readonly SquareHotTopicTopicState[]) =>
-  Promise<Readonly<{ ok: true; raw: unknown }> | Readonly<{ ok: false; code: string }>>
-
-export type SquareHotTopicsInterpretPort = (
-  topic: SquareHotTopicTopicState,
-  classification: SquareHotTopicsClassifyItem
-) => Promise<Readonly<{ ok: true; raw: unknown }> | Readonly<{ ok: false; code: string }>>
+export type SquareHotTopicsAskPort = (messages: readonly HotTopicMessage[]) =>
+  Promise<Readonly<{ ok: true; text: string }> | Readonly<{ ok: false; code: string }>>
 
 export type SquareHotTopicsProcessingStore = Readonly<{
   listTopicStates: () => SquareHotTopicTopicState[]
@@ -33,97 +33,153 @@ export type SquareHotTopicsProcessingStore = Readonly<{
     slug: string
     classification: SquareHotTopicClassification
     interpretedState: 'pending' | 'none'
+    reasonCode?: string
   }) => void
-  markTopicClassifyInvalid: (slug: string, code: string) => void
   markTopicClassifyFailed: (slugs: readonly string[], code: string) => void
-  applyTopicInterpretation: (input: { slug: string; interpretation: string; interpretedAt: string }) => void
+  applyTopicInterpretation: (input: { slug: string; interpretation: string; interpretedAt: string; reasonCode?: string }) => void
   markTopicInterpretationFailed: (slug: string, code: string) => void
 }>
 
 export type SquareHotTopicsProcessingSummary = Readonly<{
   pending: number
   classified: number
-  rejected: number
+  failed: number
+  partial: number
   interpreted: number
-  classifyFailed: boolean
 }>
+
+async function classifyTopic(input: {
+  topic: SquareHotTopicTopicState
+  ask: SquareHotTopicsAskPort
+}): Promise<Readonly<{ fields: SquareHotTopicsClassifyItem; reasonCode?: string }> | undefined> {
+  const answers = new Map<HotTopicClassifyQuestion, string>()
+  const missing: HotTopicClassifyQuestion[] = []
+  for (const question of HOT_TOPIC_CLASSIFY_QUESTIONS) {
+    const result = await input.ask(buildClassifyQuestionMessages(question, input.topic))
+    if (!result.ok) { missing.push(question); continue }
+    const parsed = question === 'coin'
+      ? parseCoinOrSector(result.text)
+      : question === 'event-kind'
+        ? parseEventKindAnswer(result.text)
+        : question === 'importance'
+          ? parseImportanceAnswer(result.text)
+          : question === 'why'
+            ? parseOneLine(result.text, 40)
+            : parseOneLine(result.text, 12)
+    if (parsed === undefined) {
+      // 币种问回「无」是合法的「没有」；其余问解析不出才算缺。
+      if (!(question === 'coin' && /^(无|none|null|n\/a)$/i.test(result.text.trim()))) missing.push(question)
+      else answers.set(question, '')
+      continue
+    }
+    answers.set(question, String(parsed))
+  }
+  if (missing.length === HOT_TOPIC_CLASSIFY_QUESTIONS.length) return undefined
+  const coinOrSector = answers.get('coin')?.trim() ?? ''
+  const isCoin = /^(btc|eth|bitcoin|ethereum)$/i.test(coinOrSector)
+  const fields: SquareHotTopicsClassifyItem = {
+    slug: input.topic.slug,
+    ...(coinOrSector.length === 0 ? {} : isCoin ? { coin: coinOrSector } : { sector: coinOrSector }),
+    ...(answers.get('event-kind') === undefined ? {} : { eventKind: parseEventKindAnswer(answers.get('event-kind')!) }),
+    ...(answers.get('importance') === undefined ? {} : { importance: parseImportanceAnswer(answers.get('importance')!) }),
+    ...(answers.get('why') === undefined ? {} : { why: answers.get('why') }),
+    ...(answers.get('audience') === undefined ? {} : { audience: answers.get('audience') }),
+    missing
+  }
+  return { fields, ...(missing.length === 0 ? {} : { reasonCode: `classify-missing:${missing.join(',')}` }) }
+}
+
+async function interpretTopic(input: {
+  topic: SquareHotTopicTopicState
+  classification: SquareHotTopicsClassifyItem
+  peers: readonly SquareHotTopicTopicState[]
+  ask: SquareHotTopicsAskPort
+}): Promise<readonly string[]> {
+  const paragraphs: string[] = []
+  for (const question of HOT_TOPIC_INTERPRET_QUESTIONS) {
+    const result = await input.ask(buildInterpretQuestionMessages({
+      question,
+      topic: input.topic,
+      classification: input.classification,
+      peers: input.peers
+    }))
+    if (!result.ok) continue
+    const parsed = parseInterpretAnswer(question, result.text)
+    if (parsed !== undefined) paragraphs.push(parsed)
+  }
+  return paragraphs
+}
 
 export async function processSquareHotTopicsBatch(input: {
   store: SquareHotTopicsProcessingStore
-  classify: SquareHotTopicsClassifyPort
-  interpret: SquareHotTopicsInterpretPort
+  ask: SquareHotTopicsAskPort
   now: () => string
   threshold?: number
-  /** 每轮结局留痕（`mi.square-hot-topics.classify`）：零待判也要打，不许静默。 */
   log?: (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) => void
 }): Promise<SquareHotTopicsProcessingSummary> {
   const pending = input.store.listTopicStates().filter((topic) => topic.classifyState === 'pending')
   if (pending.length === 0) {
     input.log?.('info', 'Square hot topics classify', {
-      marker: 'mi.square-hot-topics.classify', pending: 0, classified: 0, rejected: 0, interpreted: 0, failed: 0
+      marker: 'mi.square-hot-topics.classify', pending: 0, classified: 0, failed: 0, partial: 0, interpreted: 0
     })
-    return { pending: 0, classified: 0, rejected: 0, interpreted: 0, classifyFailed: false }
-  }
-  const slugs = pending.map((topic) => topic.slug)
-  const classified = await input.classify(pending)
-  if (!classified.ok) {
-    // 整批没答上来：全部留 pending，下一轮重试；不静默标成已判。
-    input.store.markTopicClassifyFailed(slugs, `classify-failed:${classified.code}`)
-    input.log?.('warn', 'Square hot topics classify failed', {
-      marker: 'mi.square-hot-topics.classify', pending: pending.length, classified: 0, rejected: 0,
-      interpreted: 0, failed: pending.length, failureCode: classified.code
-    })
-    return { pending: pending.length, classified: 0, rejected: 0, interpreted: 0, classifyFailed: true }
+    return { pending: 0, classified: 0, failed: 0, partial: 0, interpreted: 0 }
   }
 
-  const parsed = parseSquareHotTopicsClassifyOutput(classified.raw, slugs)
   const threshold = input.threshold ?? SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD
-  const bySlug = new Map(pending.map((topic) => [topic.slug, topic]))
-  for (const item of parsed.items) {
-    input.store.applyTopicClassification({
-      slug: item.slug,
-      classification: item,
-      interpretedState: item.importance >= threshold ? 'pending' : 'none'
-    })
-  }
-  for (const rejected of parsed.rejected) {
-    // 坏的那条只丢那一条：留回 pending 下轮重试，原因具名。
-    input.store.markTopicClassifyInvalid(rejected.slug, rejected.code)
-  }
-
+  let classified = 0
+  let failed = 0
+  let partial = 0
   let interpreted = 0
-  for (const item of parsed.items) {
-    if (item.importance < threshold) continue
-    const topic = bySlug.get(item.slug)
-    if (topic === undefined) continue
-    const outcome = await input.interpret(topic, item)
-    if (!outcome.ok) {
-      input.store.markTopicInterpretationFailed(item.slug, `interpret-failed:${outcome.code}`)
+
+  for (const topic of pending) {
+    const outcome = await classifyTopic({ topic, ask: input.ask })
+    if (outcome === undefined) {
+      input.store.markTopicClassifyFailed([topic.slug], 'classify-failed:no-output')
+      failed += 1
       continue
     }
-    const reading: SquareHotTopicsInterpretParse = parseSquareHotTopicsInterpretOutput(outcome.raw)
-    if (reading.state !== 'ok') {
-      input.store.markTopicInterpretationFailed(item.slug, reading.code)
+    const { fields, reasonCode } = outcome
+    if (reasonCode !== undefined) partial += 1
+    const storeClassification: SquareHotTopicClassification = {
+      ...(fields.coin === undefined ? {} : { coin: fields.coin }),
+      ...(fields.sector === undefined ? {} : { sector: fields.sector }),
+      ...(fields.eventKind === undefined ? {} : { eventKind: fields.eventKind }),
+      ...(fields.importance === undefined ? {} : { importance: fields.importance }),
+      ...(fields.why === undefined ? {} : { why: fields.why }),
+      ...(fields.audience === undefined ? {} : { audience: fields.audience })
+    }
+    const high = fields.importance !== undefined && fields.importance >= threshold
+    input.store.applyTopicClassification({
+      slug: topic.slug,
+      classification: storeClassification,
+      interpretedState: high ? 'pending' : 'none',
+      ...(reasonCode === undefined ? {} : { reasonCode })
+    })
+    classified += 1
+    if (!high) continue
+
+    const paragraphs = await interpretTopic({
+      topic,
+      classification: fields,
+      peers: pending.filter((peer) => peer.slug !== topic.slug),
+      ask: input.ask
+    })
+    if (paragraphs.length === 0) {
+      input.store.markTopicInterpretationFailed(topic.slug, 'hot-topic-no-output')
       continue
     }
-    // 身份行只在这里前置一次：`#话题名` + 链接，来自条目本身，不来自任何标题。
-    const interpretation = [
-      squareHotTopicsIdentityLine(topic),
-      ...reading.paragraphs
-    ].join('\n\n')
-    input.store.applyTopicInterpretation({ slug: item.slug, interpretation, interpretedAt: input.now() })
+    const interpretation = [squareHotTopicsIdentityLine(topic), ...paragraphs].join('\n\n')
+    input.store.applyTopicInterpretation({
+      slug: topic.slug,
+      interpretation,
+      interpretedAt: input.now(),
+      ...(reasonCode === undefined ? {} : { reasonCode })
+    })
     interpreted += 1
   }
 
   input.log?.('info', 'Square hot topics classify', {
-    marker: 'mi.square-hot-topics.classify', pending: pending.length, classified: parsed.items.length,
-    rejected: parsed.rejected.length, interpreted, failed: parsed.rejected.length + (parsed.items.length - interpreted)
+    marker: 'mi.square-hot-topics.classify', pending: pending.length, classified, failed, partial, interpreted
   })
-  return {
-    pending: pending.length,
-    classified: parsed.items.length,
-    rejected: parsed.rejected.length,
-    interpreted,
-    classifyFailed: false
-  }
+  return { pending: pending.length, classified, failed, partial, interpreted }
 }

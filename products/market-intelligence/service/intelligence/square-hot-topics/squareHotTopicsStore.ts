@@ -43,9 +43,12 @@ export type SquareHotTopicsLatest = Readonly<{
 export type SquareHotTopicClassification = Readonly<{
   coin?: string
   sector?: string
-  eventKind: string
-  importance: number
+  /** 某问没拿到就缺席（不是整条失败）；重要性缺席时不会进入解读。 */
+  eventKind?: string
+  importance?: number
   why?: string
+  /** 谁会最关心（2026-12-09 第 5 问）。 */
+  audience?: string
 }>
 
 /** 当前一份榜单里每个话题的状态（`listTopicStates` 的返回；下一段批量分类也读它）。 */
@@ -185,16 +188,19 @@ export function createSquareHotTopicsStore(filePath: string) {
       slug: string
       classification: SquareHotTopicClassification
       interpretedState: 'pending' | 'none'
+      /** 缺了哪几问时记具名码；全齐就不记。 */
+      reasonCode?: string
     }): void {
       db.prepare(`
         update square_hot_topic
         set classify_state = 'classified', importance = ?, event_kind = ?, classification_json = ?,
-            reason_code = null, interpreted_state = ?
+            reason_code = ?, interpreted_state = ?
         where slug = ?
       `).run(
-        input.classification.importance,
-        input.classification.eventKind,
+        input.classification.importance ?? null,
+        input.classification.eventKind ?? null,
         JSON.stringify(input.classification),
+        input.reasonCode ?? null,
         input.interpretedState,
         input.slug
       )
@@ -212,12 +218,12 @@ export function createSquareHotTopicsStore(filePath: string) {
     },
 
     /** 三段解读落库：正文含代码前置的身份行；解读状态 done。 */
-    applyTopicInterpretation(input: { slug: string; interpretation: string; interpretedAt: string }): void {
+    applyTopicInterpretation(input: { slug: string; interpretation: string; interpretedAt: string; reasonCode?: string }): void {
       db.prepare(`
         update square_hot_topic
-        set interpreted_state = 'done', interpretation_zh = ?, interpreted_at = ?, reason_code = null
+        set interpreted_state = 'done', interpretation_zh = ?, interpreted_at = ?, reason_code = ?
         where slug = ?
-      `).run(input.interpretation, input.interpretedAt, input.slug)
+      `).run(input.interpretation, input.interpretedAt, input.reasonCode ?? null, input.slug)
     },
 
     /** 解读调用/校验失败：状态 failed（不再自动重试这条解读），原因具名。 */
