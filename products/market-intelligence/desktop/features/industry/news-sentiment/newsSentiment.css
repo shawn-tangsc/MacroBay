@@ -78,13 +78,25 @@
   color: var(--text); font-size: inherit; font-weight: 500; line-height: 1.4;
 }
 
-.mi-news-sentiment__drivers { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 2px; }
+.mi-news-sentiment__drivers {
+  display: flex; flex-direction: column; flex: 1 1 0; min-height: 0;
+  /* 滚动容器在列容器上（2026-12-10 滚动掉帧）：内容不要再 height:100%，否则容器会被撑成一整页高、
+     每帧都按整页重排。overscroll-behavior 防止滚到底把滚动传给外层（抽屉/页面）。 */
+  overflow-y: auto; overscroll-behavior: contain; padding: 4px 12px 2px;
+}
 .mi-news-sentiment__drivers button {
   display: flex; flex-direction: column; gap: 3px; align-items: stretch;
   border: 0; border-bottom: 1px solid color-mix(in srgb, var(--border, #2a352b) 55%, transparent);
   background: transparent; text-align: left; padding: 7px 0; cursor: pointer; color: inherit;
 }
 .mi-news-sentiment__driver-line { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
+
+/* 屏外行跳过布局与绘制，但 **DOM 一个不留地都在**（不虚拟化、不 display:none）：
+   读屏顺序、选中态、Ctrl+F 都不变。只加在**行**上，不加在列容器上。 */
+.mi-news-sentiment__drivers > button {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 32px;
+}
 .mi-news-sentiment__drivers button:last-child { border-bottom: 0; }
 /* 整行即动作的行需要悬停反馈（ui-spec「可点击行」第②条：不能靠读者猜）。
    只借既有的 `--surface-soft` 底色，不改尺寸、间距与字色。 */
@@ -236,7 +248,6 @@
 .mi-news-strength.is-compact em { display: none; }
 .mi-news-strength.is-compact i { width: 3px; height: 7px; }
 
-.mi-news-sentiment__drivers { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 
 .mi-news-sentiment__header-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .mi-news-sentiment__open-all {
