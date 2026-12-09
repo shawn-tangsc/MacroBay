@@ -8,6 +8,7 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot } from './CockpitCardSlot'
 import { CockpitDrawer, cockpitDrawerWidthPx } from './CockpitDrawer'
+import { CockpitDrawerSections } from './CockpitDrawerSections'
 
 /**
  * 抽屉第 1 阶段：壳与开合（2026-12-08）。
@@ -83,6 +84,44 @@ describe('抽屉页头（2026-12-09 参考样式）', () => {
     const status = host.querySelector('[data-cockpit-status]')?.textContent ?? ''
     expect(status).toContain('10 段')
     expect(status).toContain('2026-12-09')
+    await act(async () => { root.unmount() })
+  })
+})
+
+describe('段头的描述性文字全在 ⓘ 里（2026-12-09 新规矩）', () => {
+  it('十段都有 ⓘ，且 ⓘ 在标题**左边**；正文里没有任何一段的「怎么看」句子', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
+      }) }))
+    })
+    const sections = [...host.querySelectorAll<HTMLElement>('[data-cockpit-section]')]
+    expect(sections.length).toBe(10)
+    for (const section of sections) {
+      const head = section.querySelector('.mi-cockpit-drawer__section-head')!
+      const info = head.querySelector<HTMLElement>('button[aria-label]')
+      const title = head.querySelector<HTMLElement>('h3')
+      expect(info, `${section.id} 没有那颗 ⓘ`).not.toBeNull()
+      expect(info!.getAttribute('aria-label')).toBe(DRAWER.sectionInfoAria)
+      // ⓘ 必须排在标题**前面**（DOM 顺序，不是靠 CSS 挪位置）。
+      expect(
+        info!.compareDocumentPosition(title!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        `${section.id} 的 ⓘ 不在标题左边`
+      ).toBeTruthy()
+    }
+    // 正文里不该再出现任何一段的「怎么看」句子。
+    const body = host.textContent ?? ''
+    for (const sentence of [
+      DRAWER.sectionDials, DRAWER.sectionSeriesHow, DRAWER.sectionRatiosHow,
+      DRAWER.sectionFootprintHow, DRAWER.sectionLiquidationHow,
+      DRAWER.sectionLiquidationBarsHow, DRAWER.sectionOrdersHow,
+      DRAWER.sectionWhaleHow, DRAWER.sectionHeatmapHow, DRAWER.sectionMapHow
+    ]) {
+      expect(body).not.toContain(sentence)
+    }
     await act(async () => { root.unmount() })
   })
 })
