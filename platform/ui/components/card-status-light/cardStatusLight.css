@@ -17,7 +17,9 @@
  *   `--danger` / `--muted` 四个来源，不新造颜色 token。
  * - 边缘色对最不利卡面的对比度：深色 7.19–10.17:1，浅色 5.33–6.16:1（≥4.5:1，由用例算）。
  *
- * 光晕：三层 `box-shadow`（10 / 18 / 26px，80% / 45% / 22%），颜色由边缘色推导，四档都带；
+ * 光晕：三层 `box-shadow`（10 / 18+2 / 23+3px，80% / 45% / 34%），颜色由边缘色推导，四档都带；
+ * 后两层带 spread：8px 的点用大模糊半径，阴影能量被摊到几十倍面积上——30px 纯模糊实测
+ * 外沿只剩 1–2 灰阶，Δ≥8 的可见直径仍停在 20px。spread 把阴影本体撑大才留得住密度。
  * 红档最亮、绿/琥珀同档、灰档最弱。
  *
  * 红档波纹：只在 `tone="bad"` 时渲染（见组件），从灯芯边缘扩到约 26px、opacity .8 → 0，
@@ -31,7 +33,7 @@
   /* 光晕强度：默认一套，红档更强、灰档更弱。 */
   --csl-glow-near: 80%;
   --csl-glow-mid: 45%;
-  --csl-glow-far: 22%;
+  --csl-glow-far: 34%;
   /* 中心热点：档位色 45% 混白（物理上限）。浅色主题一样朝白走，中心比边缘亮。 */
   --csl-hot: color-mix(in oklab, var(--csl-core) 45%, white);
   /* 边缘色：档位色往当前主题的最强墨色混一档（深色提亮、浅色略压实）。 */
@@ -53,8 +55,8 @@
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--text-strong) 22%, transparent),
     0 0 10px color-mix(in srgb, var(--csl-lit) var(--csl-glow-near), transparent),
-    0 0 18px color-mix(in srgb, var(--csl-lit) var(--csl-glow-mid), transparent),
-    0 0 26px color-mix(in srgb, var(--csl-lit) var(--csl-glow-far), transparent);
+    0 0 18px 2px color-mix(in srgb, var(--csl-lit) var(--csl-glow-mid), transparent),
+    0 0 23px 3px color-mix(in srgb, var(--csl-lit) var(--csl-glow-far), transparent);
   vertical-align: middle;
 }
 
@@ -70,7 +72,7 @@
   /* 红档最亮：读失败是四态里唯一要立刻被看见的那一档。 */
   --csl-glow-near: 92%;
   --csl-glow-mid: 55%;
-  --csl-glow-far: 28%;
+  --csl-glow-far: 42%;
 }
 .card-status-light--muted {
   /* 灰档最弱：未接/未启用不该抢眼，但热点与三层光晕都还在，不许看不见。 */

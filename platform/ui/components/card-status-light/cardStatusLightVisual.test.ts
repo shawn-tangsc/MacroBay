@@ -245,8 +245,8 @@ describe('CardStatusLight：光晕四档都带，红最亮、灰最弱', () => {
   it('stacks three glow layers off the lit core, not a flat dot', () => {
     const shadow = /box-shadow:([\s\S]*?);/u.exec(base())?.[1] ?? ''
     expect(shadow).toContain('0 0 10px')
-    expect(shadow).toContain('0 0 18px')
-    expect(shadow).toContain('0 0 26px')
+    expect(shadow).toContain('0 0 18px 2px')
+    expect(shadow).toContain('0 0 23px 3px')
     for (const layer of ['csl-glow-near', 'csl-glow-mid', 'csl-glow-far']) {
       expect(shadow).toContain(`var(--csl-lit) var(--${layer})`)
     }

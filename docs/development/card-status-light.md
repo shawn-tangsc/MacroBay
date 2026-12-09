@@ -43,8 +43,10 @@ A **glowing bead**, not a flat disc (user, 2026-12-09: "the light is still not b
 - **Rim colour:** the tone token mixed one step toward the theme's strongest ink — 35% in the dark
   theme (brighter), 15% in the light theme (lifting toward white on a white card is fading). Colour
   sources stay `--success` / `--caution` / `--danger` / `--muted`.
-- **Glow:** three `box-shadow` layers (10 / 18 / 26px, 80% / 45% / 22%) derived from the rim colour.
-  All four tones carry it; red is brightest, green and amber share a step, grey is weakest.
+- **Glow:** three `box-shadow` layers (10 / 18+2 / 23+3px, 80% / 45% / 34%) derived from the rim
+  colour. All four tones carry it; red is brightest, green and amber share a step, grey is weakest.
+  The outer two carry spread: a large blur on an 8px dot spreads its energy over tens of times the
+  area — 30px of plain blur leaves 1–2 grey steps at the edge, so the Δ≥8 diameter stays at 20px.
 - **Red ripple:** the concentric ring node is rendered only for `tone="bad"`, expanding from the core
   edge to about 26px, opacity .8 → 0, one 1.8s cycle, infinite. Under
   `prefers-reduced-motion: reduce` it does not play; the static glow stays.
@@ -53,8 +55,8 @@ Measured (1x, real tokens plus this component's stylesheet, headless render at 1
 
 | | Centre peak channel | Rim contrast against the card | Visible glow diameter (Δ≥8 grey steps) |
 | --- | --- | --- | --- |
-| Dark | 207–245 / 255 | 6.54–9.20 : 1 | 20–22px (grey 16px) |
-| Light | 166–220 / 255 | 4.72–5.57 : 1 | 24–26px (grey 16px) |
+| Dark | 207–245 / 255 | 6.54–9.20 : 1 | 30–34px (grey 18px) |
+| Light | 166–220 / 255 | 4.72–5.58 : 1 | 34–38px (grey 22px) |
 
 The 4.5:1 threshold is enforced by `cardStatusLightVisual.test.ts`, computed from the real tokens —
 changing a tone colour or the mix share turns it red.
