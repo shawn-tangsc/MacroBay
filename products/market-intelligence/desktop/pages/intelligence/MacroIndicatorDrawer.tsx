@@ -190,13 +190,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   // 判据在 `optionsExpiryForDay` 一处（日键取事件自己的 UTC 日），这里只拿那一行的话与各档行。
   const expiryCopy = optionsExpiryCopyForDay(dayEvents, releases.optionsExpiry,
     (key) => resolveProductTextKey(locale, key), formatExpiryInstant, selectedDay)
-  const dayGroupsList = useMemo(() => dayGroups(dayEvents, selectedDay, timeZone, text.mkDay.sequence,
-    // 「其余 N 条」：三级、未分级与无分级的事件都在这一组，默认折叠。
-    (count) => text.mkDay.restGroup.replace('{count}', String(count)),
-    (tier, count) => text.mkDay.tierGroup.replace('{tier}', text.mkDay.tiers[tier]).replace('{count}', String(count)),
-    (count) => text.mkDay.highEventGroup.replace('{count}', String(count)),
-    // 期权到期自己一组、排最上面（用户 2026-11-26）：与其它组同格式。
-    (count) => text.mkDay.expiryGroup.replace('{count}', String(count)), (count) => text.mkDay.structureGroup.replace('{count}', String(count)),
+  const dayGroupsList = useMemo(() => drawerDayGroups(dayEvents, selectedDay, timeZone, text,
     // 日/周档位行：那天有几档就几行，只有时刻 + 档位名；月/季是事件行，不在这里重复。
     (expiryCopy?.series ?? []).filter((row) => row.tier !== 'monthly' && row.tier !== 'quarterly')),
   [dayEvents, selectedDay, timeZone, text, expiryCopy])
@@ -484,7 +478,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
 
 // 纯函数与卡片文案分别搬进两个聚焦模块（这里只留组件本体）；对外仍从本文件转出，
 // 现有调用点与用例一行不用改。
-import { nextReleaseOf, defaultDayFor, dayGroups, dayTierOf, splitDayLayers, marketStructureRangesOnDay, type CalendarDrawerRequest, type DayTier, type DayLayers } from './macroIndicatorDrawerModel'
+import { nextReleaseOf, defaultDayFor, drawerDayGroups, dayTierOf, splitDayLayers, marketStructureRangesOnDay, type CalendarDrawerRequest, type DayTier, type DayLayers } from './macroIndicatorDrawerModel'
 import {
   cardValueClass, cardSourceLabel, previousText, CardWhy, consensusText,
   cardValueText, cardChangeText, cardStateText, formatCardNumber, formatCardPeriod

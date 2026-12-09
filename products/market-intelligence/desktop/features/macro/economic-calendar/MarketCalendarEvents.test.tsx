@@ -11,6 +11,28 @@ const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence
 
 /** 显示时区由窗口级 provider 提供；测试固定 UTC，断言才与宿主时区无关。 */
 const scoped = (node: React.ReactElement): React.ReactElement => <ShellTimeZoneProvider timeZone="UTC">{node}</ShellTimeZoneProvider>
+/**
+ * **被合并进来的源标题在详情里看得到**（用户 2026-12-09「信息不丢」）：主名用名表名，
+ * 源原文标题原样显示在「源标题」一行；没有就整行不画（不留空标签）。
+ * 红证：去掉 `MarketCalendarEvents` 里那一行 → 本用例红。
+ */
+it('shows the merged source title as its own detail row', async () => {
+  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+  const host = document.createElement('div'); const root = createRoot(host)
+  const text = productText['zh-CN'].pages.intelligence.portal.calendar
+  const statement = { eventKey: '00000000-0000-4000-8000-000000000002', title: '政策声明', countryCode: 'US',
+    eventType: 'central-bank-activity' as const, scheduledAt: '2026-12-09T19:00:00.000Z',
+    sourceTitle: '美联储FOMC公布利率决议和经济预期摘要',
+    consensus: null, providerPrevious: null, providerActual: null,
+    source: 'Narwhal' as const, sourceObservedAt: '2026-12-09T19:01:00.000Z', coverage: 'observed-unverified' as const }
+  try {
+    await act(async () => root.render(scoped(<MarketCalendarInspector event={statement} text={text} />)))
+    const row = host.querySelector('[data-market-source-title]')
+    expect(row?.textContent).toBe('源标题美联储FOMC公布利率决议和经济预期摘要')
+    await act(async () => root.render(scoped(<MarketCalendarInspector event={{ ...statement, sourceTitle: undefined }} text={text} />)))
+    expect(host.querySelector('[data-market-source-title]')).toBeNull()
+  } finally { await act(async () => root.unmount()) }
+})
 it('renders provider-only economic values and unknown country without numerical fields for other events', async () => {
   const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
   const host = document.createElement('div'); const root = createRoot(host)

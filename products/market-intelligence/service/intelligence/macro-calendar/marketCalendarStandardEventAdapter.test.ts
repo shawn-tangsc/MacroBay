@@ -327,3 +327,36 @@ describe('决议类事件在格子里露得出名字', () => {
     expect(fomc!.scheduledAt).toBe('2026-12-09T00:00:00.000Z')
   })
 })
+
+/**
+ * **同刻同事的两个身份合成一行、源标题进详情**（用户 2026-12-09，Chief 定「组内三行」）：
+ * 政策声明（`evt.monetary-policy-statement`）与源标题身份「美联储FOMC公布利率决议和经济预期摘要」
+ * 同在 19:00Z——列表只出一行（主名用名表名），源标题原文挂在 `sourceTitle` 上（详情显示）。
+ * 红证：去掉 `mergeReleaseGroupAliasRows` → 这一场变成两行。
+ */
+describe('利率发布：同刻同事合成一行', () => {
+  it('声明与源标题身份同刻 → 一行 + sourceTitle；利率值与发布会各留各的', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    const statement = { ...base, metricKey: 'evt.monetary-policy-statement', periodKey: '2026-12-09',
+      scheduledDate: '2026-12-09', scheduledAt: '2026-12-09T19:00:00.000Z', valuesJson: '{}', valueState: 'missing' as const,
+      sourceProviderId: 'narwhal', sourceEventId: 'statement-1' }
+    const sourceTitleRow = { ...base, metricKey: '["45315",80609]', identityKind: 'source' as const,
+      sourceLabel: '美联储FOMC公布利率决议和经济预期摘要', periodKey: '2026-12-09',
+      scheduledDate: '2026-12-09', scheduledAt: '2026-12-09T19:00:00.000Z', valuesJson: '{}', valueState: 'missing' as const,
+      sourceProviderId: '0xrouter', sourceEventId: '["45315",80609]"' }
+    const rate = { ...base, metricKey: 'US.FEDERAL_FUNDS_BENCHMARK.NONE.RATE', periodKey: '2026-11',
+      scheduledDate: '2026-12-09', scheduledAt: '2026-12-09T19:00:00.000Z',
+      valuesJson: '{"previous":"3.75% - 4.00%"}', valueState: 'missing' as const,
+      sourceProviderId: '0xrouter', sourceEventId: 'rate-1' }
+    for (const row of [statement, sourceTitleRow, rate]) upsertCalendarStandardRow(database, row)
+    const rows = readStandardCalendarMonth(database, { month: '2026-12' })
+    const events = standardRowsToMarketEvents(rows, context)
+    const statementEvent = events.find((event) => event.eventNameKey === 'evt.monetary-policy-statement')
+    expect(statementEvent?.sourceTitle).toBe('美联储FOMC公布利率决议和经济预期摘要')
+    // 源身份那条不再作为独立事件出现；利率值那条照旧
+    expect(events.some((event) => event.title === '美联储FOMC公布利率决议和经济预期摘要')).toBe(false)
+    expect(events.some((event) => event.eventNameKey === 'US.FEDERAL_FUNDS_BENCHMARK.NONE.RATE')).toBe(true)
+    database.close()
+  })
+})

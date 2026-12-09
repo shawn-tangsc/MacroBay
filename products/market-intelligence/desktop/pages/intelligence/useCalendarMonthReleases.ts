@@ -223,6 +223,9 @@ export function marketEventOf(entry: unknown): readonly MarketCalendarEvent[] {
     ...(isMarketCalendarValueSources(record.valueSources) ? { valueSources: record.valueSources } : {}),
     /* **网上回补的来源也要跟着走**（用户 2026-12-07）：少了这一段，读者在行上看到的是网上找来的数，
        却没有任何标记说它不是官方口径——那正是这条功能要避免的。形状只由契约那一处判。 */
-    ...(isMarketCalendarWebBackfill(record.webBackfill) ? { webBackfill: record.webBackfill } : {})
+    ...(isMarketCalendarWebBackfill(record.webBackfill) ? { webBackfill: record.webBackfill } : {}),
+    // 被合并进来的源标题（用户 2026-12-09）：少了这一跳，详情里就看不到源原文标题。
+    ...(typeof record.sourceTitle === 'string' && record.sourceTitle.trim() !== ''
+      ? { sourceTitle: record.sourceTitle } : {})
   }]
 }

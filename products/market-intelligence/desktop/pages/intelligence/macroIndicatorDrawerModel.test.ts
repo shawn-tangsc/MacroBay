@@ -226,3 +226,55 @@ describe('规则日程在当日列表里的时刻与顺序', () => {
       .toEqual(['四巫日', '指数季度调整', '纳指年度重排'])
   })
 })
+
+/**
+ * **同一场发布的分项归一个组**（用户 2026-12-09「关联成利率发布」，Chief 定「组内三行」）：
+ * 政策声明（合并了源标题身份）、联邦基金利率、新闻发布会——组头一条、组内各一行，
+ * 每条保留自己的时刻与名字；这些行**不许**再出现在一级/高重要性/其余里。
+ * 判据四：真实的同刻两场（加拿大就业 × 美国非农）没有该组，照旧各在自己的组里。
+ */
+describe('dayGroups: 利率发布组', () => {
+  const releaseGroups = (events: readonly MarketCalendarEvent[]) => dayGroups(events, '2026-12-10', 'Asia/Shanghai',
+    '{name} · {index}/{total}',
+    (count) => `其余 ${count} 条`,
+    (tier, count) => `${tier} ${count} 条`,
+    (count) => `高重要性事件 ${count} 条`,
+    (count) => `期权到期 ${count} 条`,
+    (count) => `市场结构日 ${count}`,
+    [],
+    (group, count) => `${group === 'us-fomc-decision' ? '利率发布' : group} · ${count} 条`)
+
+  it('① 组头一条 + 组内三行，且三条不再出现在别的组里', () => {
+    const statement = event({ eventKey: 'st', eventType: 'central-bank-activity',
+      eventNameKey: 'evt.monetary-policy-statement', scheduledAt: '2026-12-09T19:00:00.000Z',
+      title: '政策声明', sourceTitle: '美联储FOMC公布利率决议和经济预期摘要' })
+    const rate = event({ eventKey: 'rate', eventType: undefined, eventNameKey: 'US.FEDERAL_FUNDS_BENCHMARK.NONE.RATE',
+      scheduledAt: '2026-12-09T19:00:00.000Z', title: '联邦基金利率' })
+    const press = event({ eventKey: 'pc', eventType: 'central-bank-activity',
+      eventNameKey: 'evt.monetary-policy-press-conference', scheduledAt: '2026-12-09T19:30:00.000Z',
+      title: '发布会', sourceTitle: '美联储主席沃什召开货币政策新闻发布会' })
+    const other = event({ eventKey: 'cpi', eventNameKey: 'US.CPI.NSA.YOY', scheduledAt: '2026-12-09T13:30:00.000Z' })
+    const result = releaseGroups([statement, rate, press, other])
+    const group = result.find((entry) => entry.key === 'release:us-fomc-decision')
+    expect(group?.title).toBe('利率发布 · 3 条')
+    expect(group?.items.map((item) => (item as { event: { eventKey: string } }).event.eventKey)).toEqual(['st', 'rate', 'pc'])
+    // 三条不再出现在任何别的组里（否则同一件事会被数两遍）
+    const elsewhere = result.filter((entry) => entry.key !== 'release:us-fomc-decision')
+      .flatMap((entry) => entry.items.map((item) => (item as { event: { eventKey: string } }).event.eventKey))
+    expect(elsewhere).not.toContain('st')
+    expect(elsewhere).not.toContain('rate')
+    expect(elsewhere).not.toContain('pc')
+  })
+
+  it('④ 加拿大就业 × 美国非农同刻：没有利率发布组，两场各在自己的组里', () => {
+    const cad = event({ eventKey: 'ca-emp', countryCode: 'CA', eventNameKey: 'CA.EMPLOYMENT.SA.CHANGE',
+      eventType: 'economic-indicator', scheduledAt: '2026-12-09T13:30:00.000Z', importance: 'high' })
+    const nfp = event({ eventKey: 'us-nfp', countryCode: 'US', eventNameKey: 'US.NONFARM.SA.CHANGE',
+      eventType: 'economic-indicator', scheduledAt: '2026-12-09T13:30:00.000Z', importance: 'high' })
+    const result = releaseGroups([cad, nfp])
+    expect(result.some((entry) => entry.key.startsWith('release:'))).toBe(false)
+    const ids = result.flatMap((entry) => entry.items.map((item) => (item as { event: { eventKey: string } }).event.eventKey))
+    expect(ids).toContain('ca-emp')
+    expect(ids).toContain('us-nfp')
+  })
+})

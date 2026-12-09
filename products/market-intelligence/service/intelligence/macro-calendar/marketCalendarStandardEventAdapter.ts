@@ -10,6 +10,7 @@ import { hierarchyForMetricKey } from './marketCalendarZeroXRouterSourceMappings
 import { metricDeclaredWithoutOfficialLeg } from './coreIndicatorValueSources'
 import { normalizeDisplayValueForMetricKey } from './marketCalendarNumericUnits'
 import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
+import { mergeReleaseGroupAliasRows } from './marketCalendarEventAliasMerge'
 import { mergeWebBackfillValues } from './macroCalendarWebBackfillValues'
 
 /**
@@ -90,6 +91,11 @@ export type StandardEventContext = Readonly<{
    */
   readManualValue?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>) =>
     Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt?: string }> | undefined
+  /**
+   * **同刻同事的源标题**（用户 2026-12-09）：这一行是「利率发布」组里被合并的源身份，
+   * 主名用名表名、源标题原文进详情（`sourceTitle`），信息一个字不丢。
+   */
+  sourceTitle?: string
 }>
 
 /** `undefined` ↔ 「这条行没有可显示的名字」：调用方按「不显示」处理，不猜。 */
@@ -206,6 +212,8 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
       ? { hierarchy: hierarchyForMetricKey(row.metricKey)! } : {}),
     // 次数只在 >1 时下发（1 次是常态，挂上去就是噪声）；界面 `=== 1` 或缺省都不显示。
     ...((row.releaseCount ?? 1) > 1 ? { releaseCount: row.releaseCount } : {}),
+    // 被合并进来的源标题：详情里原样显示（用户 2026-12-09「信息不丢」）。
+    ...(context.sourceTitle === undefined ? {} : { sourceTitle: context.sourceTitle }),
     ...((row.releaseDates ?? []).length > 1 ? { releaseDates: row.releaseDates! } : {})
   }
 }
@@ -224,7 +232,15 @@ export function standardRowsToMarketEvents(rows: readonly StandardMonthRow[], co
    * **不是静默消失**：码仍在这次发布的分组里（详情「覆盖指标」逐条列出），登记表里也写明了为什么没有、
    * 怎么解——读者从发布详情仍能查到它，只是不再让它冒充一条可以看的日程。
    */
-  return rows
+  /**
+   * **同刻同事的两个身份合成一行**（用户 2026-12-09）：合并到码行、源标题进详情。
+   * 判据只在 `mergeReleaseGroupAliasRows` 一处；这里只负责把源标题交给适配器。
+   */
+  const merged = mergeReleaseGroupAliasRows(rows)
+  return merged.rows
     .filter((row) => !(row.identityKind === 'code' && metricDeclaredWithoutOfficialLeg(row.metricKey)))
-    .map((row) => standardRowToMarketEvent(row, context))
+    .map((row) => {
+      const sourceTitle = merged.sourceTitleByIdentity.get(row.identityKey)
+      return standardRowToMarketEvent(row, sourceTitle === undefined ? context : { ...context, sourceTitle })
+    })
 }

@@ -150,6 +150,22 @@ describe('发布前播报：同一发布时刻合成一条', () => {
     expect(scanAt(60, [statement]).candidates).toHaveLength(1)
   })
 
+  /**
+   * **同一场发布同刻只播一次**（用户 2026-12-09「播报按组」）：同刻的两条（政策声明 + 源标题身份）
+   * 是一条播报里的两个对象，不是一个码一条推送。红证：按 eventKey 各自成批 → 两条候选。
+   */
+  it('同刻同组的两条合成一条播报（一个候选、两个对象）', () => {
+    const statement = event({ eventKey: 'st', title: '政策声明', metricKey: 'evt.monetary-policy-statement',
+      tier: undefined, importance: undefined, timePrecision: 'minute' })
+    const aliasRow = event({ eventKey: 'alias', title: '美联储FOMC公布利率决议和经济预期摘要',
+      metricKey: undefined, tier: undefined, importance: undefined, timePrecision: 'minute' })
+    const { candidates } = scanAt(60, [statement, aliasRow])
+    expect(candidates).toHaveLength(1)
+    // 标题带国家名（同一场发布里每条都这么写）：两条都在，只是一个候选。
+    expect(candidates[0]!.items.map((item) => item.title)).toEqual([
+      '政策声明 · 美国', '美联储FOMC公布利率决议和经济预期摘要 · 美国'])
+  })
+
   it('二级指标同样四档都播', () => {
     const { candidates } = scanAt(10, [event({ tier: 2, importance: 'medium' })])
     expect(candidates).toHaveLength(1)

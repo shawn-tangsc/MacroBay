@@ -141,6 +141,11 @@ export type MarketCalendarEvent = Readonly<{
    * 只带能核对的三个字段（域名 / 实际网址 / 抓取时刻），不带原文片段——片段是审计材料，
    * 不进渲染层。值本身就在 `providerActual` / `consensus` / `providerPrevious` 里，**不另存一份**。
    */
+  /**
+   * **被合并进来的源原文标题**（用户 2026-12-09）：同一场发布的同一个分项，源与名表各给了一个名字；
+   * 列表只出一行、主名用名表名，源标题原样放在这里进详情——信息一个字不丢。
+   */
+  sourceTitle?: string
   webBackfill?: Readonly<Partial<Record<'actual' | 'previous' | 'consensus',
     Readonly<{ domain: string; sourceUrl: string; fetchedAt: string }>>>>
 }>

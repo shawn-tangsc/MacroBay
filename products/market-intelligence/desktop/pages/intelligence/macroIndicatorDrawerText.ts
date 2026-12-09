@@ -167,6 +167,9 @@ export const macroIndicatorDrawerText = {
       expiryGroup: '期权到期 · {count} 条',
       structureGroup: '市场结构日 · {count}',
       tierGroup: '{tier} · {count} 条',
+      /* 同一场发布的分项（用户 2026-12-09）：组头写场名 + 条数，组内各分项各留时刻与名字。 */
+      releaseGroup: '{name} · {count} 条',
+      releaseGroups: { 'us-fomc-decision': '利率发布' },
       tiers: { '1': '一级指标', '2': '二级指标', '3': '三级指标', other: '未分级' },
       /* 两个 tab（界面设计 2026-11-16）：条数进标签，**0 也显示 `(0)`**——tab 条是框架，
          不随当天数据变形，否则读者会以为功能没了。读不到时不带数字（数量未知，写 0 就是撒谎）。 */
@@ -382,6 +385,8 @@ export const macroIndicatorDrawerText = {
       expiryGroup: 'Options expiry · {count}',
       structureGroup: 'Market structure · {count}',
       tierGroup: '{tier} · {count} events',
+      releaseGroup: '{name} · {count} events',
+      releaseGroups: { 'us-fomc-decision': 'Fed rate decision' },
       tiers: { '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3', other: 'Untiered' },
       tabStandard: 'Standard ({count})',
       tabUnmapped: 'Not mapped ({count})',

@@ -19,6 +19,8 @@ import { EventSourceWritesBlocks, fieldConflicts } from './EventSourceWritesBloc
 import { EventValueRevisions } from './EventValueRevisions'
 import { useEventSourceWrites } from './useEventSourceWrites'
 import { officialSourceStateFor } from '../../../../service/intelligence/macro-calendar/rendering/marketCalendarMappingRulesRead'
+import { releaseGroupOfMetricKey, releaseGroupPrimaryCode as releaseGroupPrimaryCodeOf }
+  from '../../../../service/intelligence/macro-calendar/marketCalendarReleaseGroupAliases'
 
 /**
  * 来源显示名：**feed id → 名字**，认不出用「未标来源」，都不是就退回旧的通用名。
@@ -90,7 +92,18 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
    * 两样都没有才是真的没有码。
    */
   const officialMetricKey = event.eventNameKey ?? event.measureKeys?.[0]
-  const official = officialSourceStateFor(officialMetricKey)
+  /**
+   * **会期行不再说「没有对应指标码，没有官网」**（用户 2026-12-09，Chief 批）：`US.FOMC.<日期>`
+   * 是日期码形、码表里没有它；它属于「利率发布」组，官网按**组的主码**（政策声明 → 美联储货币政策页）
+   * 解析。主码也查不到才退回「没有码」。事件标识仍写 `US.FOMC.<日期>`，覆盖指标照旧「未提供」。
+   */
+  const eventReleaseGroup = releaseGroupOfMetricKey(event.eventNameKey)
+  const releaseGroupPrimaryCode = eventReleaseGroup === undefined ? undefined : releaseGroupPrimaryCodeOf(eventReleaseGroup)
+  const official = (() => {
+    const direct = officialSourceStateFor(officialMetricKey)
+    if (direct.kind !== 'none') return direct
+    return releaseGroupPrimaryCode === undefined ? direct : officialSourceStateFor(releaseGroupPrimaryCode)
+  })()
   /**
    * 层级那一行的一句话：子项给母名，母项给分项列表（`、` 连接）。
    * 需要的名字不齐时返回 `undefined`——**整行不显示**，比画一个「所属指标：源未给出」更少误导：
@@ -144,6 +157,9 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
       {/* 国家位可能是**空**（`GLB` 这类没有国家的辖区，判据在 `calendarCountryLabel` 一处）：
           空的时候只写来源，别留一个「 · 」在前面——那看起来像丢了一格数据。 */}
       <div><dt>{text.details.source}</dt><dd data-market-country>{[calendarCountryLabel(event, text), sourceLabel(text, event.source)].filter(Boolean).join(' · ')}</dd></div>
+      {/* 源原文标题（用户 2026-12-09）：与名表名合并成一行后，源的说法放这里，信息一个字不丢。 */}
+      {event.sourceTitle === undefined ? null
+        : <div data-market-source-title><dt>{text.details.sourceTitle}</dt><dd>{event.sourceTitle}</dd></div>}
       {/* 源没给重要性就是「未提供」：不许挑一档顶上去（读者会以为那是源的判断）。 */}
       <div data-market-importance><dt>{text.details.importance}</dt><dd>{event.importance === undefined
         ? text.market.missingValue
