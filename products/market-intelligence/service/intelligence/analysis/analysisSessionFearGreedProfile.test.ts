@@ -54,14 +54,14 @@ const ANSWERS: Readonly<Record<string, string>> = {
 
 /** 只取「这一问可用的读数」那一段：前面几问的答案会带着别的读数，不能拿来判切片。 */
 function readingsOf(content: string): string {
-  const marker = '## 这一问可用的读数（只用这些）'
+  const marker = '## 这次可用的读数（只用这些）'
   const at = content.indexOf(marker)
   return at === -1 ? '' : content.slice(at)
 }
 
 /** 每轮消息按题面认问：题面改了这里跟着改（认不出就落空，用例会红）。 */
 function questionIdOf(message: string): string | undefined {
-  if (message.includes('现在情绪在哪一档')) return 'previous'
+  if (message.includes('现在是什么状态')) return 'previous'
   if (message.includes('六路证据一致吗')) return 'judgement'
   if (message.includes('价格有没有印证')) return 'divergence'
   if (message.includes('现在处在什么阶段')) return 'expectation'
@@ -148,6 +148,28 @@ describe('寅虎六问：每问只带自己那一层读数', () => {
   })
 })
 
+describe('六路证据那一问的口径（用户 2026-12-09 真机：符号读反、ETF 归属混、名单自相矛盾）', () => {
+  const judgement = fearGreedProfile.questions.find(question => question.id === 'judgement')!
+
+  it('asks for the raw value and sign first, and states plus/minus as the rule', () => {
+    expect(judgement.zh).toContain('先写这条读数的原始值与符号')
+    expect(judgement.zh).toContain('正号＝流入')
+    expect(judgement.zh).toContain('负号＝流出')
+    expect(judgement.zh).toContain('不许把负号说成流入')
+  })
+
+  it('requires ETFs split by asset, never one word for both legs', () => {
+    expect(judgement.zh).toContain('ETF 必须按资产分开报')
+    expect(judgement.zh).toContain('BTC、ETH 各自报当日与 5 日')
+    expect(judgement.zh).toContain('不许把一条腿的数说成另一条腿')
+  })
+
+  it('lets the agreement list cite only legs already given a direction', () => {
+    expect(judgement.zh).toContain('只许引用你刚在前面报过方向的那几路')
+    expect(judgement.zh).toContain('前面说偏弱的不许出现在「偏强」里')
+  })
+})
+
 describe('寅虎第一问要交代「刚刚发生了什么」', () => {
   const evidence = {
     signalCount: 1,
@@ -210,7 +232,7 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
       return { ok: true as const, text: ANSWERS[id] ?? '' }
     }), { facts: without3d as never })
 
-    expect(asked.divergence).toContain('## 这一问**没给到**的读数')
+    expect(asked.divergence).toContain('## 这次**没给到**的读数')
     expect(asked.divergence).toContain('3 天价格收益')
     // 没问这一档的问不许挂这条（挂了模型会去解释一个它没被要求的缺口）。
     expect(asked.judgement).not.toContain('3 天价格收益')

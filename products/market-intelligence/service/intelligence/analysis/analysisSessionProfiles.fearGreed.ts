@@ -44,8 +44,8 @@ const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'judgement',
-    zh: '六路证据一致吗？指数、防跌保费（期权偏斜，含它在往哪边动）、资金费率、ETF 净流、稳定币、舆情，逐路给方向（走强／走弱／没变／没拿到），再点名哪几路同向、哪几路分歧。指数与偏斜是两件事，不许相加；也不许用「互相印证」当结论代替点名。',
-    en: 'Do the six legs agree? Index, protection premium (option skew, including which way it is moving), funding rate, ETF flows, stablecoins and news sentiment: give each a direction (stronger, weaker, unchanged, not available), then name which legs agree and which diverge. The index and the skew are two things; never add them, and never answer with “they confirm each other” instead of naming the legs.'
+    zh: '六路证据一致吗？逐路说，**先写这条读数的原始值与符号，再给方向**——例如「稳定币 1 日 +7.9 亿美元，是净流入」「BTC ETF 5 日 −4.29 亿美元，是净流出」。规则是**正号＝流入／走高，负号＝流出／走低**：不许把负号说成流入，也不许把两个窗口的数混成一个。**ETF 必须按资产分开报**：BTC、ETH 各自报当日与 5 日两条数，不许用「ETF」一个词概括两条腿，也不许把一条腿的数说成另一条腿的。然后点名哪几路同向、哪几路分歧——**这份名单只许引用你刚在前面报过方向的那几路**：前面说偏弱的不许出现在「偏强」里。指数与偏斜是两件事，不许相加；也不许用「互相印证」当结论代替点名。如果某一路没拿到，就写「这一路没拿到」，不要给它安方向。',
+    en: 'Do the six legs agree? For each leg, **state the raw value and its sign first, then the direction** — e.g. “stablecoins +790m on the day, an inflow”, “BTC ETF −429m over five days, an outflow”. The rule is **a plus sign means inflow / higher, a minus sign means outflow / lower**: never call a minus an inflow, and never merge the two windows into one number. **Report ETFs per asset**: BTC and ETH each with their own daily and five-day figures; never use “ETF” to cover both legs, and never attribute one leg’s number to the other. Then name which legs agree and which diverge — **that list may cite only the legs whose direction you have just given**: a leg you called weak must not appear among the strong ones. The index and the skew are two things; never add them, and never answer with “they confirm each other” instead of naming the legs. If a leg was not read, say so and give it no direction.'
   },
   {
     id: 'divergence',
