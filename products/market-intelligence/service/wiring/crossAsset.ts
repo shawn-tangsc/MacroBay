@@ -41,6 +41,9 @@ const readingChangeTriggerKeys = Object.freeze([
   `signal.market-state.${readingChangeRuleIds.noMatch}`
 ])
 
+/** 区间突破状态机的持久键：值是 `{ bucket, outside: { btc: true, … } }`。 */
+const RANGE_BREAK_OUTSIDE_KEY = 'market-state.range-break.outside'
+
 export function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
   deps: Pick<ProductBootstrapDependencies, 'jobRuntime' | 'platformFetch' | 'getNetworkSettings'>
@@ -166,7 +169,29 @@ export function wireCrossAsset(input: Readonly<{
     // 日界/交易日/当日桶不进区间都在它自己的读取口里定。
     input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateRangeBreakSignals({
       readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
-      readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource
+      readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource,
+      /**
+       * 状态机的「上一拍是否仍在区间外」**落库**（`cross_asset_meta` 那张 KV 表，本 store 自己就有）。
+       *
+       * 只放内存的话，重启后第一拍会把「一直在外面」误判成新突破、再报一次——这正是用户
+       * 「有分析就卡」那天反复收到的那类通知。键里带拍桶：只有**正好上一拍**的记录才算数，
+       * 中间漏了一拍就按「没有历史」处理（见到即新），不拿几小时前的状态冒充上一拍。
+       */
+      readPreviousPassed: ({ previousTickBucketStart }) => {
+        const raw = crossAssetStore.readNote(RANGE_BREAK_OUTSIDE_KEY)
+        if (raw === undefined) return {}
+        try {
+          const parsed = JSON.parse(raw) as { bucket?: string; outside?: Record<string, boolean> }
+          if (parsed.bucket !== previousTickBucketStart || parsed.outside === undefined) return {}
+          return parsed.outside
+        } catch {
+          // 读坏当没有历史：宁可多报一次，也不要因为一条坏记录把状态机永久卡住。
+          return {}
+        }
+      },
+      writeOutside: ({ tickBucketStart, outside }) => {
+        crossAssetStore.note(RANGE_BREAK_OUTSIDE_KEY, JSON.stringify({ bucket: tickBucketStart, outside }))
+      }
     }))
     /*
      * 判读变化：读的是面板快照里现成的那份判读，比的是账本里最近一次**已落地**的判读。

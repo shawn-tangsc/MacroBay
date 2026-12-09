@@ -366,11 +366,28 @@ export function rangeBreakUnavailableSignals(asOf: string): readonly ModuleSigna
  */
 export function createRangeBreakSignalsQuery(deps: Readonly<{
   readTick: (input: Readonly<{ asOf: string }>) => Promise<RangeBreakTickReading>
+  /**
+   * 这一拍判完之后**把每条腿「是否仍在区间外」写回去**（2026-12-10 状态机）。
+   *
+   * 写回必须持久（wiring 落在 `cross_asset_meta`）：只放内存，重启后第一拍会把「一直在外面」
+   * 误判成新突破。写回失败不许影响这一拍的产出——状态机退化一次（多报一次），
+   * 比把这一拍整条吞掉好。
+   */
+  onEvaluated?: (input: Readonly<{
+    tick: RangeBreakTickReading
+    outside: Readonly<Partial<Record<SharpMoveLeg, boolean>>>
+  }>) => void | Promise<void>
 }>): ModuleSignalQuery {
   return {
     async query(input) {
       try {
-        return withRuleWindow(rangeBreakSignals(await deps.readTick({ asOf: input.asOf })), 1)
+        const tick = await deps.readTick({ asOf: input.asOf })
+        if (deps.onEvaluated !== undefined) {
+          const outside: Partial<Record<SharpMoveLeg, boolean>> = {}
+          for (const result of evaluateRangeBreak(tick)) outside[result.leg] = result.decision === 'passed'
+          try { await deps.onEvaluated({ tick, outside: Object.freeze(outside) }) } catch { /* 见上方注释：退化一次，不吞这一拍 */ }
+        }
+        return withRuleWindow(rangeBreakSignals(tick), 1)
       } catch {
         // 读抛错不是安静：五条腿都记读不到，读者至少知道去查数据。
         return withRuleWindow(rangeBreakUnavailableSignals(input.asOf), 1)
