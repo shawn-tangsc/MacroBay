@@ -143,6 +143,16 @@ describe('十二生肖智能体', () => {
     }
   })
 
+  it('发帖 persona 带「先判传导」；审稿 skill 把无传导写方向判为论证不成立', () => {
+    const snake = BYPASS_PRESETS.find((entry) => entry.id === 'zodiac-snake')!
+    // 无传导时禁写方向/动作/失效条件——这条必须进 DS Bot 读的那份 persona。
+    expect(snake.personaPrefix).toContain('先判传导')
+    expect(snake.personaPrefix).toContain('无传导的帖子不写方向')
+    const review = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
+    expect(review).toContain('无传导的新闻里出现方向、动作或失效条件')
+    expect(review).toContain('argument-unsound')
+  })
+
   it('shows up in the bypass roster: presets and id list both follow this table', () => {
     // 「AI（直连）」那一栏显示的是旁路侧的 bot；预置与名单都由构建期脚本从这张表渲染，
     // 平台不手写第二份。缺一条生肖、或 name/order/skill 与表不一致，这条就红。
