@@ -320,9 +320,12 @@ const FEAR_GREED_METRICS: Readonly<Record<string, readonly string[]>> = Object.f
     'fear-greed-index', 'fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points',
     'fear-greed-band-streak-days', 'fear-greed-percentile', 'fear-greed-percentile-basis-days'
   ],
-  // ③多路证据：偏斜（防跌保费）三项、资金费率、ETF 净流（当日＋5 日）、稳定币（水平＋1 日变化）、舆情。
-  // 指数与档位在第一问，不在这里重复；ETF 20 日累计不进——它讲的是趋势，不是这一路的「现在」。
+  // ③多路证据：**指数本身是第一路**，然后偏斜（防跌保费）三项、资金费率、ETF 净流（当日＋5 日）、
+  // 稳定币（水平＋1 日变化）、舆情。指数与档位以前只放第一问，可这一问的问句第一路就是
+  // 「指数」——问句要点名它，就必须在它自己的切片里看到（用户 2026-12-09 的口径）。
+  // ETF 20 日累计不进：它讲的是趋势，不是这一路的「现在」。
   judgement: [
+    'fear-greed-index', 'fear-greed-band',
     'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days',
     'funding-rate-percent', 'etf-net-flow-usd', 'etf-net-flow-5d-usd',
     'current-usd', 'change-1d-usd', 'news-sentiment'

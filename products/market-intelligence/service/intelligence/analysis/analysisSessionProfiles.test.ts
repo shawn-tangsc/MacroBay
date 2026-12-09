@@ -39,6 +39,21 @@ describe('档位配置', () => {
     expect(calendarEventProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['event', 'variables'])
   })
 
+  /**
+   * 用户 2026-12-09「类似的情况还有没有」：判据是**这一问的问句要点名什么，就必须在自己的切片里看到**。
+   * 寅虎第二问问句的第一路就是「指数」，可白名单里只有偏斜/费率/ETF/稳定币/舆情——模型只能从上一问借。
+   */
+  it('寅虎第二问自己带指数与档位：问句第一路就是「指数」', () => {
+    const judgement = fearGreedProfile.questions.find(question => question.id === 'judgement')
+    const metrics = judgement?.metrics ?? []
+    expect(metrics).toContain('fear-greed-index')
+    expect(metrics).toContain('fear-greed-band')
+    // 另外五路仍在，不是替换掉。
+    for (const metric of ['option-skew-risk-reversal-points', 'funding-rate-percent', 'etf-net-flow-usd', 'current-usd', 'news-sentiment']) {
+      expect(metrics).toContain(metric)
+    }
+  })
+
   /** 子鼠：按市场状态线 2026-12-06 的规格——六问、前两问骨架、性质只读账本触发读数。 */
   it('市场状态：共振六问、骨架是「谁在一起动」与「结构」、白名单逐条都能译成人话', () => {
     expect(marketStateProfile.questions.map(q => q.id)).toEqual(['move', 'nature', 'sync', 'watch', 'chip', 'plan'])
@@ -136,8 +151,10 @@ describe('虎 / 狗两档', () => {
       'fear-greed-index', 'fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points',
       'fear-greed-band-streak-days', 'fear-greed-percentile', 'fear-greed-percentile-basis-days'
     ])
-    // ③六路证据：ETF 当日与 5 日、稳定币、舆情、费率、偏斜三项都开（此前没读的这几路）。
+    // ③六路证据：**指数与档位是第一路**（问句点了它的名，见上面那条用例），
+    // 再加偏斜三项、费率、ETF 当日与 5 日、稳定币、舆情。
     expect(fearGreedProfile.questions.find(q => q.id === 'judgement')?.metrics).toEqual([
+      'fear-greed-index', 'fear-greed-band',
       'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days',
       'funding-rate-percent', 'etf-net-flow-usd', 'etf-net-flow-5d-usd',
       'current-usd', 'change-1d-usd', 'news-sentiment'
