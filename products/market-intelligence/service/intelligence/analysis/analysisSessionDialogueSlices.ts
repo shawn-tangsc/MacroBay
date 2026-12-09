@@ -68,7 +68,9 @@ export function renderSessionSliceLines(input: Readonly<{
     const unit = readableValue !== undefined || fact.unit === null || fact.unit === undefined
       ? ''
       : isPercent ? '%' : fact.unit
-    const when = fact.observedAt === null || fact.observedAt === undefined ? '' : `，截至 ${input.clock(fact.observedAt)}`
+    // 说的是**读数**截至这个时刻，不是这件事发生在几点。2026-12-09 真机：日历事实只有 event-name、
+    // 没有 scheduled-at，题面里的「截至 07:00」被模型当成了发布时刻，正文就写出了凭空的 12:00/14:45 UTC。
+    const when = fact.observedAt === null || fact.observedAt === undefined ? '' : `，读数截至 ${input.clock(fact.observedAt)}`
     const source = fact.sourceLabel === undefined ? '' : `，${fact.sourceLabel}`
     return `[${handle ?? '?'}] ${subject} ${metric} ${value}${unit}${when}${source}`
   })

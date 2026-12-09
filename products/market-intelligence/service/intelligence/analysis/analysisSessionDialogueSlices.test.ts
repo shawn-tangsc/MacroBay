@@ -42,7 +42,8 @@ describe('盘口五问的读数切片', () => {
       clock: (iso) => iso.slice(11, 16)
     })
     // 原始精度原样给（用户 2026-12-09）：不再裁成两位小数——0.1285 就是 0.1285。
-    expect(lines).toEqual(['[e172] BTC 15 分钟收益 0.1285%，截至 10:10，binance-futures-positioning'])
+    // 「读数截至」：2026-12-09 起明写，别让模型把读数时刻当成发布时刻。
+    expect(lines).toEqual(['[e172] BTC 15 分钟收益 0.1285%，读数截至 10:10，binance-futures-positioning'])
     // 内部字段一个都不许出现在消息里。
     for (const banned of ['factId', 'comparability', 'confidence', 'freshness', 'asOf', 'domain']) {
       expect(lines[0]).not.toContain(banned)
@@ -175,5 +176,29 @@ describe('这场发布只取这一场，且条数有上限', () => {
       .find(slice => slice.id === 'event')!
     expect(legacy.facts.length).toBeLessThanOrEqual(CALENDAR_EVENT_FACT_CAP)
     expect(calendarEventFactsOf(calendarFacts as never).length).toBeLessThanOrEqual(CALENDAR_EVENT_FACT_CAP)
+  })
+})
+
+describe('题面里的时刻只说「读数截至」，不许被当成发布时刻', () => {
+  /**
+   * 2026-12-09 真机（盘口欧洲盘那期）：日历事实只有 event-name、没有 scheduled-at，
+   * 题面每行却带「截至 07:00」，模型把读数时刻写成发布时刻，正文里出现了凭空的两个 UTC 时刻。
+   * 判据：这一行必须明写「读数截至」；裸的「，截至」不许再出现。
+   */
+  it('labels the fact clock as the reading instant, not a schedule time', () => {
+    const lines = renderSessionSliceLines({
+      facts: [{
+        metric: 'event-name', value: 'MBA 申请指数', unit: null, subject: 'MBA 申请指数',
+        observedAt: '2026-12-09T07:00:00.000Z', asOf: '2026-12-09T08:00:00.000Z',
+        sourceLabel: '日历', factId: 'f-1', evidenceRefId: 'e-1'
+      } as never],
+      evidenceHandleById: new Map([['e-1', 'e1']]),
+      factHandleById: new Map(),
+      metricName: () => '事件',
+      clock: (iso: string) => iso.slice(11, 16)
+    })
+    const text = lines.join('\n')
+    expect(text).toContain('读数截至 07:00')
+    expect(text).not.toMatch(/，截至 07:00/u)
   })
 })
