@@ -437,7 +437,11 @@
   margin: 0; color: var(--mi-dashboard-text);
   font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650;
 }
-.mi-capital-conditions { display: grid; align-content: start; row-gap: var(--mi-dashboard-capital-content-row-gap); min-width: 0; }
+.mi-capital-conditions {
+  /* 卡内距 12、四边同一档（§5）：卡自己写 padding，页面那层不再给；卡头→正文 8 由这里的 gap 承担。 */
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; min-width: 0;
+}
 .mi-crypto-dashboard__sentiment { display: grid; align-content: center; row-gap: 2px; container-name: mi-sentiment-positioning; container-type: inline-size; /* 卡宽跟卡片内容区：不由内容宽决定（空态不许缩水）。 */ width: 100%; min-width: 0; padding-left: var(--mi-dashboard-band-zone-inline); padding-right: var(--mi-dashboard-band-zone-inline); }
 .mi-capital-conditions__summary > p { color: var(--mi-dashboard-muted); font-size: 12px; }
 .mi-capital-conditions__header-band {
