@@ -77,6 +77,11 @@ export type CockpitDrawerText = Readonly<{
   sideLong: string
   sideShort: string
   baseUnit: string
+  /** 第 ⑨ 段：清算热力图（2026-12-09，用户点名）。 */
+  anchorHeatmap: string
+  sectionHeatmapHow: string
+  /** 图内固定标注：这是模型估算，不是交易所强平数据。 */
+  heatmapEstimate: string
   anchorFunding: string
   notConnected: string
   sourceTitle: string

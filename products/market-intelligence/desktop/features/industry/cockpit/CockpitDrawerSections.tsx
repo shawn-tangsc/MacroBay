@@ -4,11 +4,15 @@ import type { DashboardFundingRateHistoryState } from '../../../pages/intelligen
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
 import { useEffect, useRef, useState } from 'react'
 
+import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+
 import { Switch } from 'antd'
 
 import { CockpitDualAxisChart } from './CockpitDualAxisChart'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
-import { CockpitLiquidationBars, CockpitLiquidationOrders, CockpitWhalePositions } from './CockpitDrawerExtras'
+import {
+  CockpitLiquidationBars, CockpitLiquidationOrders, CockpitLiquidationHeatmapView, CockpitWhalePositions
+} from './CockpitDrawerExtras'
 import type { CockpitExtraProps } from './cockpitExtraData'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
 import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
@@ -65,11 +69,14 @@ const ANCHORS = [
   { id: 'liquidation', key: 'anchorLiquidation' },
   { id: 'liquidations', key: 'anchorLiquidationBars' },
   { id: 'orders', key: 'anchorOrders' },
-  { id: 'whales', key: 'anchorWhale' }
+  { id: 'whales', key: 'anchorWhale' },
+  { id: 'heatmap', key: 'anchorHeatmap' }
 ] as const
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
   const { text } = props
+  // 时间一律走壳的统一格式化（跟读者设置时区）：桶的起止、热力图的列头都不许自己拼 ISO。
+  const formatTime = useShellTimeFormat()
   /**
    * 锚点高亮（2026-12-09）：当前读到哪一段，导航上那颗就点亮。
    *
@@ -196,13 +203,17 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       </Section>
 
       <Section id="liquidations" title={text.anchorLiquidationBars} how={text.sectionLiquidationBarsHow}>
-        <CockpitLiquidationBars extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
+        <CockpitLiquidationBars extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
       </Section>
       <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow}>
         <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
       </Section>
       <Section id="whales" title={text.anchorWhale} how={text.sectionWhaleHow}>
         <CockpitWhalePositions extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
+      </Section>
+
+      <Section id="heatmap" title={text.anchorHeatmap} how={text.sectionHeatmapHow}>
+        <CockpitLiquidationHeatmapView extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
       </Section>
 
       <section className="mi-cockpit-drawer__source" aria-label={text.sourceTitle}>

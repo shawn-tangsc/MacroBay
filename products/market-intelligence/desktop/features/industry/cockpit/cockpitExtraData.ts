@@ -64,6 +64,27 @@ export type CockpitWhaleTop = Readonly<{
   positionUsd: number
 }>
 
+/**
+ * ④ 清算热力图：价位 × 时间（2026-12-09，用户点名要）。源：`mi_futures_liquidation_snapshot`
+ * 的最近若干桶（同一张表，按 `collected_bucket_ms` 分列）。
+ *
+ * 表格形状固定：行＝价位档、列＝时间桶（旧→新），`cells[row][col]` 是该格待清算的美元额，
+ * **0 表示这一格没有**（不是「读不到」——读不到在分段那一层就已经是 unavailable 了）。
+ * 三档切分（60% / 88% 分位）由渲染层算，服务端只给原始金额——切档规则跟主题走，不该写进仓库层。
+ */
+export type CockpitLiquidationHeatCell = Readonly<{
+  /** 该价位档的下沿；上沿由下一档的下沿决定，最后一档到 `priceBands` 的末尾。 */
+  lowPrice: number
+  highPrice: number
+}>
+
+export type CockpitLiquidationHeatmap = Readonly<{
+  priceBands: readonly CockpitLiquidationHeatCell[]
+  /** 时间桶（UTC ISO，旧→新），与 `cells[i]` 逐列对齐。 */
+  bucketAt: readonly string[]
+  cells: readonly (readonly number[])[]
+}>
+
 /** 三块一起交给组件的那一份 props（一次读、一个 asOf）。 */
 export type CockpitExtraProps = Readonly<{
   asOf: string
@@ -74,4 +95,8 @@ export type CockpitExtraProps = Readonly<{
     bands: CockpitExtraState<readonly CockpitWhaleBand[]>
     top: CockpitExtraState<readonly CockpitWhaleTop[]>
   }>
+  /**
+   * ④ 清算热力图。可选：服务侧还没给出这一项时整段按「未接」显示，**不许**因此把前三块也拖成未接。
+   */
+  liquidationHeatmap?: CockpitExtraState<CockpitLiquidationHeatmap>
 }>

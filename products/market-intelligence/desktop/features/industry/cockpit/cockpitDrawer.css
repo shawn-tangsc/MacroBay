@@ -280,3 +280,14 @@
 .mi-cockpit-drawer__extras-muted { color: var(--mi-dashboard-muted); }
 .mi-cockpit-drawer__extras-list .ck-long { color: var(--mi-dashboard-positive); }
 .mi-cockpit-drawer__extras-list .ck-short { color: var(--mi-dashboard-negative); }
+
+/* 清算热力图（第 ⑨ 段）：三级青蓝，越深越重；色值全部来自门户色板的 liquidation token。 */
+.mi-cockpit-drawer__heatmap {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.mi-cockpit-drawer__heat-1 { fill: var(--mi-dashboard-liquidation-1); }
+.mi-cockpit-drawer__heat-2 { fill: var(--mi-dashboard-liquidation-2); }
+.mi-cockpit-drawer__heat-3 { fill: var(--mi-dashboard-liquidation-3); }

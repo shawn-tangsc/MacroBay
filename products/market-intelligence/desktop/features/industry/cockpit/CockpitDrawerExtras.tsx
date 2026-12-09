@@ -8,9 +8,17 @@ import type { CockpitDrawerText } from './cockpitText'
  * 口径写在块头（不写进每一行）：「最近 100 条 · 单所样本」「仅 Hyperliquid 链上样本，非全市场」。
  * 被爆人数、全市场逐笔强平、全市场最大单笔——**没有源，一律不出现**。
  */
-const usd = (value: number): string => value >= 1e9
-  ? `$${(value / 1e9).toFixed(2)}B`
-  : value >= 1e6 ? `$${(value / 1e6).toFixed(1)}M` : `$${Math.round(value).toLocaleString('en-US')}`
+/**
+ * 金额只有这一种写法：K / M / B 三档，一律一位小数。
+ * 真机 2026-12-09：列表里 `$551,858` 与 `$1.4M` 混着出现，读者得自己换算才知道谁大。
+ */
+const usd = (value: number): string => {
+  const absolute = Math.abs(value)
+  if (absolute >= 1e9) return `$${(absolute / 1e9).toFixed(1)}B`
+  if (absolute >= 1e6) return `$${(absolute / 1e6).toFixed(1)}M`
+  if (absolute >= 1e3) return `$${(absolute / 1e3).toFixed(1)}K`
+  return `$${Math.round(absolute)}`
+}
 
 const base = (value: number): string => value >= 1e3 ? `${(value / 1e3).toFixed(1)}K` : value.toFixed(0)
 
@@ -20,9 +28,10 @@ function stateLine<T>(state: CockpitExtraState<readonly T[]>, text: CockpitDrawe
 }
 
 /** ① 爆仓历史柱：多单在下、空单在上，同一条美元轴上比。 */
-export function CockpitLiquidationBars({ extras, text }: Readonly<{
+export function CockpitLiquidationBars({ extras, text, formatTime }: Readonly<{
   extras: CockpitExtraProps
   text: CockpitDrawerText
+  formatTime: (instant: string, precision?: 'minute' | 'second') => string
 }>): React.JSX.Element {
   const bars = extras.liquidationBars
   const missing = stateLine(bars, text)
@@ -30,6 +39,7 @@ export function CockpitLiquidationBars({ extras, text }: Readonly<{
     return <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-bars">{missing ?? text.notConnected}</p>
   }
   const rows = [...bars.value].sort((left, right) => Date.parse(left.bucketAt) - Date.parse(right.bucketAt))
+  const formatBucket = (instant: string): string => formatTime(instant, 'minute')
   const peak = Math.max(...rows.map((row) => Math.max(row.longUsd, row.shortUsd)), 1)
   const width = 720
   const height = 132
@@ -55,8 +65,13 @@ export function CockpitLiquidationBars({ extras, text }: Readonly<{
           )
         })}
       </svg>
-      <p className="mi-cockpit-drawer__extras-caption" data-extras-peak={Math.round(peak)}>
-        {text.liquidationBarsPeak.replace('{value}', usd(peak)).replace('{count}', String(rows.length))}
+      <p className="mi-cockpit-drawer__extras-caption" data-extras-peak={Math.round(peak)}
+        data-span-from={rows[0]!.bucketAt} data-span-to={rows[rows.length - 1]!.bucketAt}>
+        {text.liquidationBarsPeak
+          .replace('{value}', usd(peak))
+          .replace('{count}', String(rows.length))
+          .replace('{from}', formatBucket(rows[0]!.bucketAt))
+          .replace('{to}', formatBucket(rows[rows.length - 1]!.bucketAt))}
       </p>
     </div>
   )
@@ -135,6 +150,72 @@ export function CockpitWhalePositions({ extras, text }: Readonly<{
             </ul>
           )
         : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="whale-top">{topMissing ?? text.notConnected}</p>}
+    </div>
+  )
+}
+
+/**
+ * ④ 清算热力图：价位 × 时间，青蓝三级、越深越重（用户 2026-12-08 定的配色）。
+ *
+ * 三档怎么切：非零格按金额取 **60% / 88% 分位**，≤p60 一级、≤p88 二级、其余三级——规则在这里算一次，
+ * 服务端只给原始金额（切档跟主题走，不该写进仓库层）。颜色只用 `--mi-dashboard-liquidation-1/2/3`，
+ * 组件里不写色值。
+ *
+ * 0 表示这一格没有，画成空格子；整段读不到才写「未接」。图内固定标「估算 · 非交易所强平数据」。
+ */
+export function CockpitLiquidationHeatmapView({ extras, text, formatTime }: Readonly<{
+  extras: CockpitExtraProps
+  text: CockpitDrawerText
+  formatTime: (instant: string, precision?: 'minute' | 'second') => string
+}>): React.JSX.Element {
+  const state = extras.liquidationHeatmap
+  if (state === undefined) {
+    return <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-heatmap">{text.notConnected}</p>
+  }
+  if (state.state !== 'available') {
+    return (
+      <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-heatmap">
+        {state.state === 'empty' ? text.extrasEmpty : text.notConnected}
+      </p>
+    )
+  }
+  const { priceBands, bucketAt, cells } = state.value
+  const values = cells.flat().filter((value) => value > 0).sort((left, right) => left - right)
+  const quantile = (q: number): number => values.length === 0
+    ? 0
+    : values[Math.min(values.length - 1, Math.floor(q * (values.length - 1)))]!
+  const p60 = quantile(0.6)
+  const p88 = quantile(0.88)
+  const level = (value: number): 0 | 1 | 2 | 3 =>
+    value <= 0 ? 0 : value <= p60 ? 1 : value <= p88 ? 2 : 3
+
+  const columns = bucketAt.length
+  const rows = priceBands.length
+  const cellW = 10
+  const cellH = 10
+  const width = columns * cellW
+  const height = rows * cellH
+  return (
+    <div className="mi-cockpit-drawer__chart-box">
+      <svg className="mi-cockpit-drawer__heatmap" role="img" width="100%" height={height}
+        viewBox={`0 0 ${width} ${height}`} aria-label={text.anchorHeatmap}
+        data-cockpit-extras="liquidation-heatmap" data-columns={columns} data-rows={rows}
+        data-p60={Math.round(p60)} data-p88={Math.round(p88)}>
+        {cells.map((row, rowIndex) => row.map((value, columnIndex) => {
+          const lv = level(value)
+          if (lv === 0) return null
+          return (
+            <rect key={`${rowIndex}-${columnIndex}`}
+              x={columnIndex * cellW} y={(rows - 1 - rowIndex) * cellH}
+              width={cellW - 0.6} height={cellH - 0.6}
+              className={`mi-cockpit-drawer__heat-${lv}`} data-level={lv} data-usd={Math.round(value)} />
+          )
+        }))}
+      </svg>
+      <p className="mi-cockpit-drawer__extras-caption">
+        {`${formatTime(bucketAt[0]!, 'minute')} → ${formatTime(bucketAt[columns - 1]!, 'minute')}`}
+      </p>
+      <p className="mi-cockpit-drawer__extras-caption" data-heatmap-estimate="1">{text.heatmapEstimate}</p>
     </div>
   )
 }

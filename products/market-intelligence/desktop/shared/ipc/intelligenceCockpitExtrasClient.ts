@@ -1,5 +1,7 @@
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import type { CockpitExtraProps, CockpitExtraState } from '../../features/industry/cockpit/cockpitExtraData'
+import type {
+  CockpitExtraProps, CockpitExtraState, CockpitLiquidationHeatmap
+} from '../../features/industry/cockpit/cockpitExtraData'
 
 /**
  * 抽屉三块（爆仓历史柱 / 实时爆仓列表 / 巨鲸持仓）的渲染层读口（2026-12-09）。
@@ -62,6 +64,57 @@ function readSegment<T>(
   return { state: 'available', value: Object.freeze(rows), asOf, stale: raw.stale === true }
 }
 
+
+/** 热力图：行＝价位档、列＝时间桶；`cells` 的行列必须与两个轴对齐，否则整段退回未接。 */
+function readHeatmap(raw: unknown): CockpitExtraState<CockpitLiquidationHeatmap> {
+  if (!isRecord(raw) || !isCanonicalInstant(raw.asOf)) {
+    return { state: 'unavailable', asOf: '', failureCode: 'cockpit-extras-shape' }
+  }
+  const asOf = raw.asOf
+  if (raw.state === 'unavailable') {
+    return { state: 'unavailable', asOf, failureCode: typeof raw.failureCode === 'string' ? raw.failureCode : 'cockpit-extras-unavailable' }
+  }
+  if (raw.state === 'empty') return { state: 'empty', asOf }
+  if (raw.state !== 'available' || !isRecord(raw.value)) {
+    return { state: 'unavailable', asOf, failureCode: 'cockpit-extras-shape' }
+  }
+  const value = raw.value
+  if (!isExact(value, ['priceBands', 'bucketAt', 'cells'])) {
+    return { state: 'unavailable', asOf, failureCode: 'cockpit-extras-shape' }
+  }
+  if (!Array.isArray(value.priceBands) || !Array.isArray(value.bucketAt) || !Array.isArray(value.cells)) {
+    return { state: 'unavailable', asOf, failureCode: 'cockpit-extras-shape' }
+  }
+  const bands: { lowPrice: number; highPrice: number }[] = []
+  for (const band of value.priceBands) {
+    if (!isRecord(band) || !isExact(band, ['lowPrice', 'highPrice'])
+      || !finite(band.lowPrice) || !finite(band.highPrice)) {
+      return { state: 'unavailable', asOf, failureCode: 'cockpit-extras-shape' }
+    }
+    bands.push({ lowPrice: band.lowPrice, highPrice: band.highPrice })
+  }
+  const buckets: string[] = []
+  for (const bucket of value.bucketAt) {
+    if (!isCanonicalInstant(bucket)) return { state: 'unavailable', asOf, failureCode: 'cockpit-extras-shape' }
+    buckets.push(bucket)
+  }
+  if (value.cells.length !== bands.length) return { state: 'unavailable', asOf, failureCode: 'cockpit-extras-shape' }
+  const cells: number[][] = []
+  for (const row of value.cells) {
+    if (!Array.isArray(row) || row.length !== buckets.length || !row.every(finite)) {
+      return { state: 'unavailable', asOf, failureCode: 'cockpit-extras-shape' }
+    }
+    cells.push([...row] as number[])
+  }
+  if (bands.length === 0 || buckets.length === 0) return { state: 'empty', asOf }
+  return {
+    state: 'available',
+    asOf,
+    stale: raw.stale === true,
+    value: { priceBands: Object.freeze(bands), bucketAt: Object.freeze(buckets), cells: Object.freeze(cells) }
+  }
+}
+
 export const cockpitExtrasUnavailable: CockpitExtraProps = Object.freeze({
   asOf: '',
   liquidationBars: { state: 'unavailable' as const, asOf: '', failureCode: 'cockpit-extras-query-unavailable' },
@@ -82,7 +135,14 @@ export async function queryCockpitExtras(
     if (call === undefined) return cockpitExtrasUnavailable
     const raw = await call('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCockpitExtras, input)
     if (!isRecord(raw)) return cockpitExtrasUnavailable
-    if (!isExact(raw, ['asset', 'asOf', 'liquidationBars', 'liquidationOrders', 'whale'])) return cockpitExtrasUnavailable
+    // `liquidationHeatmap` 是后加的一块（2026-12-09）：可以还没来，来了就必须形状对。
+    // 它缺失只让**这一段**写未接，不许把前三块一起拖黑。
+    const heatmapRaw = raw.liquidationHeatmap
+    if (!isExact(raw, heatmapRaw === undefined
+      ? ['asset', 'asOf', 'liquidationBars', 'liquidationOrders', 'whale']
+      : ['asset', 'asOf', 'liquidationBars', 'liquidationOrders', 'whale', 'liquidationHeatmap'])) {
+      return cockpitExtrasUnavailable
+    }
     if (raw.asset !== input.asset || raw.asOf !== input.asOf) return cockpitExtrasUnavailable
     if (!isRecord(raw.whale) || raw.whale.scope !== 'hyperliquid-only') return cockpitExtrasUnavailable
     if (!isExact(raw.whale, ['scope', 'bands', 'top'])) return cockpitExtrasUnavailable
@@ -126,7 +186,8 @@ export async function queryCockpitExtras(
                 sizeBase: row.sizeBase, positionUsd: row.positionUsd
               }
             : undefined)
-      })
+      }),
+      ...(heatmapRaw === undefined ? {} : { liquidationHeatmap: readHeatmap(heatmapRaw) })
     })
   } catch {
     return cockpitExtrasUnavailable

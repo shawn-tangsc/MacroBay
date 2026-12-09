@@ -122,3 +122,83 @@ describe('抽屉第 ⑥–⑧ 段', () => {
     }
   })
 })
+
+describe('第 ⑨ 段 · 清算热力图', () => {
+  const heatmapExtras: CockpitExtraProps = {
+    ...extras,
+    liquidationHeatmap: {
+      state: 'available',
+      asOf: AS_OF,
+      stale: false,
+      value: {
+        priceBands: [
+          { lowPrice: 47_400, highPrice: 47_700 },
+          { lowPrice: 47_100, highPrice: 47_400 },
+          { lowPrice: 46_800, highPrice: 47_100 }
+        ],
+        bucketAt: [bucketAt(2), bucketAt(1), bucketAt(0)],
+        // 行＝价位档、列＝时间桶；三列分别落在三档
+        cells: [
+          [1e6, 0, 8e6],
+          [0, 3e6, 0],
+          [2e6, 1e6, 0]
+        ]
+      }
+    }
+  }
+
+  it('画成格子、三档都出现，图内标「估算 · 非交易所强平数据」', async () => {
+    const host = await mount({ extras: heatmapExtras })
+    const chart = host.querySelector('[data-cockpit-extras="liquidation-heatmap"]')
+    expect(chart, '热力图画出来').not.toBeNull()
+    expect(chart!.getAttribute('data-rows')).toBe('3')
+    expect(chart!.getAttribute('data-columns')).toBe('3')
+    const levels = [...chart!.querySelectorAll('[data-level]')].map((node) => node.getAttribute('data-level'))
+    expect(levels.length, '0 值不该画格子').toBe(5)
+    expect(new Set(levels)).toEqual(new Set(['1', '2', '3']))
+    expect(host.textContent).toContain(DRAWER.heatmapEstimate)
+  })
+
+  it('没有热力图数据：这一段写未接，前面几块照常', async () => {
+    const host = await mount({ extras })
+    expect(host.querySelector('[data-cockpit-gap="liquidation-heatmap"]')).not.toBeNull()
+    expect(host.querySelector('[data-cockpit-extras="liquidation-bars"]')).not.toBeNull()
+  })
+
+  it('锚点扩到九颗，热力图有跳转目标', async () => {
+    const host = await mount({ extras: heatmapExtras })
+    expect(host.querySelectorAll('.mi-cockpit-drawer__nav a')).toHaveLength(9)
+    const link = host.querySelector('.mi-cockpit-drawer__nav a[data-cockpit-anchor="heatmap"]')
+    expect(link?.textContent).toBe(DRAWER.anchorHeatmap)
+    expect(host.querySelector('[data-cockpit-section="heatmap"]')).not.toBeNull()
+  })
+
+  it('金额只有一种写法：K / M / B 三档，一位小数', async () => {
+    const many: CockpitExtraProps = {
+      ...extras,
+      liquidationOrders: {
+        state: 'available', asOf: AS_OF, stale: false,
+        value: [
+          { createdAt: AS_OF, side: 'long', price: 45_000, qtyBase: 0.4, volUsd: 551_858, cexname: 'Binance' },
+          { createdAt: AS_OF, side: 'short', price: 45_100, qtyBase: 0.4, volUsd: 1_400_000, cexname: 'Binance' }
+        ]
+      }
+    }
+    const host = await mount({ extras: many })
+    const cells = [...host.querySelectorAll('[data-cockpit-extras="liquidation-orders"] li span')]
+      .map((node) => node.textContent ?? '')
+      .filter((value) => value.startsWith('$'))
+    expect(cells.length).toBe(2)
+    for (const value of cells) expect(value, `${value} 不是 K/M/B 写法`).toMatch(/^\$\d+(\.\d)?[KMB]$/)
+    expect(cells).toContain('$551.9K')
+    expect(cells).toContain('$1.4M')
+  })
+
+  it('爆仓历史柱脚下带时间段（从哪一桶到哪一桶）', async () => {
+    const host = await mount({ extras })
+    const caption = host.querySelector('[data-extras-peak]')
+    expect(caption?.getAttribute('data-span-from')).toBe(bucketAt(2))
+    expect(caption?.getAttribute('data-span-to')).toBe(bucketAt(0))
+    expect(caption?.textContent).toMatch(/\d{4}-\d{2}-\d{2}/)
+  })
+})

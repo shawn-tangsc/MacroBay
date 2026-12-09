@@ -59,6 +59,15 @@
   --ratio-2: #e5ae43;
   --ratio-3: #63c9ff;
   /*
+   * 清算热力图三级（用户 2026-12-08 定：青蓝三级、越深越严重；非零金额按 60% / 88% 分位切档）。
+   * 三级各起独立 token，不在组件 CSS 里写色值：最深档今天与 `--mi-dashboard-etf-funds` 同值是有意的
+   * （它本来就是这套青蓝里最深的一档），但必须独立命名，将来调热力图不会把资金流那条线带走。
+   * 对比度必须单调递增 l1 < l2 < l3，由 `liquidationHeatmapContrast.test.ts` 守着。
+   */
+  --mi-dashboard-liquidation-1: #1e3a4a;
+  --mi-dashboard-liquidation-2: #2f6f92;
+  --mi-dashboard-liquidation-3: #63c9ff;
+  /*
    * 页面根必须把宿主给出的确定高度继续往下传。
    *
    * 约束链（见 `workspaceLayout.css`）：`.workspace-page-body (100%)` → `.settings-contribution-host (100%)`
@@ -103,6 +112,10 @@
   --ratio-1: var(--text);
   --ratio-2: #a2691a;
   --ratio-3: #1f7fb8;
+  /* 清算热力图三级：浅色下压暗，保证 l1 < l2 < l3 且最浅的一档也看得见（对比度守卫同一份）。 */
+  --mi-dashboard-liquidation-1: #dce9f0;
+  --mi-dashboard-liquidation-2: #6fa8c7;
+  --mi-dashboard-liquidation-3: #1f7fb8;
 }
 
 /* 示例水印是覆盖层，不参与布局。 */
