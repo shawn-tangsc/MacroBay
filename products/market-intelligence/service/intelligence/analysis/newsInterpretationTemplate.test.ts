@@ -153,3 +153,14 @@ describe('2026-12-09 日本央行那条：空段、重复方向、标题粘来�
     expect(text.split('\n')[1]).toBe('Binance Square')
   })
 })
+
+it('cuts the judgement at a sentence mark instead of mid-word', () => {
+  const text = renderNewsInterpretationText({
+    what: 'x', market: '影响现货。',
+    judgement: '偏空，强度 3/5。如果日本央行下一次会议明确不再收紧，或核心通胀回落到 2% 以下，这个判断就不成立。'
+  } as never, 'zh-CN')
+  const judged = text.split('我的判断\n')[1]!.split('\n')[0]!
+  expect(judged.length).toBeLessThanOrEqual(NEWS_JUDGEMENT_MAX_CHARACTERS)
+  // 收在标点上：不许出现「或核」这种把词切两半的尾巴。
+  expect(/[。；，、]$/u.test(judged)).toBe(true)
+})

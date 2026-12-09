@@ -171,7 +171,7 @@ export function renderNewsInterpretationText(
   const firstLine = newsInterpretationReceivedLine[language]
   // 判断段：数字按两位小数、整段不超过 60 字（截断是显示处理，不是判内容）。
   if (bodies.judgement !== undefined && bodies.judgement.length > 0) {
-    bodies.judgement = normalizePercentText(bodies.judgement).slice(0, NEWS_JUDGEMENT_MAX_CHARACTERS)
+    bodies.judgement = truncateJudgement(normalizePercentText(bodies.judgement))
   }
   const sections: string[] = []
   // 标题末尾若粘着来源名（采集器把「标题 来源」拼成一条），把它剥下来，来源走自己那一行。
@@ -247,4 +247,16 @@ function isFillerOnly(text: string): boolean {
   const compact = text.replace(/[\s，。、；：！？,.;:!?]/gu, '')
   if (compact.length === 0) return true
   return /^(?:仅据标题|仅有标题|没有补充|正文缺失|暂无补充)/u.test(compact) && compact.length <= 20
+}
+
+/**
+ * 判断段收口：先按 60 字上限截，**尽量切在句读处**（「…或核」这种半句尾巴读者看不懂）。
+ * 只动显示长度，不改内容判断。
+ */
+function truncateJudgement(text: string): string {
+  if (text.length <= NEWS_JUDGEMENT_MAX_CHARACTERS) return text
+  const window = text.slice(0, NEWS_JUDGEMENT_MAX_CHARACTERS)
+  const cut = Math.max(window.lastIndexOf('。'), window.lastIndexOf('；'), window.lastIndexOf('，'), window.lastIndexOf('、'))
+  // 切点太靠前（不到一半）就宁可硬截，不然整段只剩方向和半句读数。
+  return cut >= Math.floor(NEWS_JUDGEMENT_MAX_CHARACTERS / 2) ? window.slice(0, cut + 1) : `${window}…`
 }
