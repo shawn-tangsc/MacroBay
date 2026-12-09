@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import { createAnalysisConclusionNotifier } from './analysisConclusionNotifier'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
 
@@ -28,6 +28,32 @@ const notice = (overrides: Partial<Parameters<ReturnType<typeof createAnalysisCo
 const narrowOf = (request: NotificationSubmitRequest) => request.narrowedDisruptionLevels
 
 describe('the analysis conclusion submit', () => {
+  it('does not call a folded submission “pushed”: daily-limit-reached is a named skip', async () => {
+    // 2026-12-09 真机：当日额度 30 条用完之后，平台把第 31 条起**折进今天最后一条同事件记录**，
+    // 不新建、不投递。此前这里无条件记 pushed，于是「手机上没响」在账上写成「推了」。
+    const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
+      kind: 'merged', recordId: 'notification-1', occurrenceCount: 17, mergedEventTypes: ['market-intelligence.analysis.conclusion'],
+      mergedBy: 'daily-limit-reached'
+    }))
+    const log = vi.fn()
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai', log })
+    await expect(send(notice())).resolves.toEqual({ state: 'skipped', reason: 'daily-limit-reached' })
+    // 跳过要留痕，且**不许**再写 pushed。
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({
+      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-1', stage: 'platform', reason: 'daily-limit-reached'
+    }))
+    expect(log.mock.calls.map(([entry]) => entry.marker)).not.toContain('MI_ANALYSIS_CONCLUSION_PUSHED')
+  })
+
+  it('reports a dedupe-key merge as skipped too, naming which rule folded it', async () => {
+    const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
+      kind: 'merged', recordId: 'notification-1', occurrenceCount: 2, mergedEventTypes: ['market-intelligence.analysis.conclusion'],
+      mergedBy: 'dedupe-key-matched'
+    }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai' })
+    await expect(send(notice())).resolves.toEqual({ state: 'skipped', reason: 'dedupe-key-matched' })
+  })
+
   it('gives each run its own dedupe key: a second run never reuses the first run\'s trigger key or cutoff', async () => {
     // 2026-12-09 真机：22:14 那条市场状态运行被并进了 10:40 的一条舆情记录（occurrenceCount 17），
     // 通知层拿到的去重键是「上一个事件的触发键 + 截止时刻」。这条钉住我方：**每次运行现构造**，

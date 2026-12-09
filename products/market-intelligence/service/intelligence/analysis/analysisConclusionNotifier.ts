@@ -162,8 +162,23 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
           centerOnly
         })
       }
-      await deps.submit(request)
-      // 推成了也要留一行（2026-12-09）：此前成功路径**一条记录都没有**，于是「推了」与「没推也没留原因」
+      const outcome = await deps.submit(request)
+      /**
+       * **提交被接受才算推了**（2026-12-09 真机）：此前这里无条件记 `pushed`，于是
+       * `merged` / `collapsed`（当日额度用完、冷却、去重命中）都写着 pushed——
+       * 手机上一条没响，账上却说推了，17 条结论折进同一条记录也没人看得出。
+       *
+       * 三档分开记，`mergedBy` 原样带出来（平台 2026-12-09 补了这个字段）：
+       * `dedupe-key-matched` 是同一件事又来一次；`daily-limit-reached` / `minimum-gap-active`
+       * 是额度或冷却把这条折进今天最后一条同事件记录——读者「收不到新的一条」正是这两支。
+       */
+      if (outcome.kind !== 'accepted') {
+        const mergedBy = outcome.kind === 'merged' ? (outcome.mergedBy ?? 'dedupe-key-matched') : outcome.kind
+        log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: notice.runId, stage: 'platform', reason: mergedBy })
+        // 折进去的那一次**没有新投递**，但事件确实发生了：额度计数照记（平台也记了 occ）。
+        return { state: 'skipped' as const, reason: mergedBy }
+      }
+      // 推成了也要留一行：此前成功路径**一条记录都没有**，于是「推了」与「没推也没留原因」
       // 在日志里长得一模一样，用户报「没收到」时查不出到底发生了哪种。
       log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSHED', runId: notice.runId, stage: 'submit', reason: centerOnly ? 'center-only' : 'push' })
       dayCounts.module += 1
