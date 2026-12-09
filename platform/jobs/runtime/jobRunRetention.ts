@@ -7,6 +7,13 @@ import type { JobRunSqliteRepository, JobRunRetentionSweep } from './jobRunSqlit
  * the largest single file the product writes. Detail is kept for a bounded window
  * because that is what troubleshooting needs; beyond it the information worth
  * keeping is the per-day outcome, which is far smaller.
+ *
+ * 三个数字的出处（2026-12-09 核）：
+ * - `detailRetentionDays: 30` 是**代码里的当前值，不是用户拍板过的产品口径**——没有任何
+ *   用户原话或需求稿定过 30 天；它当初是按「排障够用」取的实现值。要改它需要用户拍板。
+ * - 别把这个 30 天和 `platform/desktop/main/taskAutomationMaintenance.ts` 里的 365 天混成
+ *   一个数：那个 365 管的是**任务自动化的运行记录**（`agent_task_run_logs` 与变更审计），
+ *   不碰 `job_runs`。两张表两个保留期，各有各的消费者。
  */
 export const jobRunRetentionPolicy = Object.freeze({
   detailRetentionDays: 30,

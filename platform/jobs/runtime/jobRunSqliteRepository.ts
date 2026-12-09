@@ -269,6 +269,12 @@ function applySchema(db: DatabaseSync): void {
     create index if not exists idx_job_runs_status_id
       on job_runs(status, id desc);
 
+    -- 保留期清理按 created_at 取最老的一批（purgeRunsOlderThan）。没有这条索引时那句话
+    -- 是全表扫描加临时排序：27 万行实测 47ms（冷缓存 327ms），而且行数只增不减。
+    -- 列顺序与清理语句的 order by created_at asc, id asc 一致，让它走索引而不是再排一次。
+    create index if not exists idx_job_runs_created_at
+      on job_runs(created_at asc, id asc);
+
     create table if not exists job_run_daily_aggregates (
       id text primary key,
       day text not null,
