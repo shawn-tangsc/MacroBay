@@ -167,6 +167,22 @@ describe('盘口五问编排', () => {
     expect(result.gaps).toEqual([])
   })
 
+  it('records a direction line it cannot read, without blocking or dropping anything', async () => {
+    // 用户 2026-12-09：芯片解析不出三档之一 → 只记录，方向按「未定」走，那一段照发。
+    const unchecked: Array<Record<string, unknown>> = []
+    const base = deps({
+      previous: '过去 8 小时 BTC 涨 2.24%。', judgement: '杠杆在加仓。', expectation: '偏震荡。',
+      plan: '建议：等确认\n避免：追高', chip: '我的看法是偏空一点，但不完全确定'
+    })
+    const result = await runSessionOpenDialogue({ ...base.deps, onUnchecked: (input) => unchecked.push({ ...input }) })
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    // 不猜方向、也不把芯片那段丢掉。
+    expect(result.narrative.direction).toBeUndefined()
+    expect(result.answers.chip).toContain('偏空一点')
+    expect(unchecked).toContainEqual({ questionId: 'chip', kind: 'direction-chip' })
+  })
+
   it('publishes a run whose chip never came back, leaving the direction open', async () => {
     const result = await runSessionOpenDialogue(deps({
       previous: '过去 8 小时 BTC 涨 0.31%。', judgement: '杠杆在加仓。', expectation: '偏震荡。',

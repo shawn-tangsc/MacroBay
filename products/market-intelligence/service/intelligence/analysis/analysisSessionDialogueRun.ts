@@ -83,8 +83,10 @@ export type SessionDialogueDeps = Readonly<{
    */
   onUnchecked?: (input: Readonly<{
     questionId: SessionOpenQuestionId
-    number: string
-    sentence: string
+    /** `number` = 正文里的百分比没核到出处；`direction-chip` = 方向那一行解析不出三档之一。 */
+    kind: 'number' | 'direction-chip'
+    number?: string
+    sentence?: string
   }>) => void
   /** 每问答完的回调（落 io / trace，满足「有一个录一个」）。 */
   /** 某一段写了缺口：原因具名留痕（整条照发，但「哪一段为什么缺」必须查得到）。 */
@@ -267,14 +269,22 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
      */
     const untraced = untracedProseNumber({ text, snapshotNumbers: deps.snapshotNumbers })
     if (untraced !== undefined) {
-      deps.onUnchecked?.({ questionId: question.id, number: untraced.number, sentence: untraced.sentence })
+      deps.onUnchecked?.({ questionId: question.id, kind: 'number', number: untraced.number, sentence: untraced.sentence })
     }
     answers.push({ id: question.id, text })
     deps.onAnswered?.({ questionId: question.id, text, ms, promptBytes, attempts })
   }
 
   const byId = new Map(answers.map(answer => [answer.id, answer.text]))
-  const chip = parseSessionOpenChip(byId.get('chip') ?? '')
+  const chipAnswer = byId.get('chip') ?? ''
+  const chip = parseSessionOpenChip(chipAnswer)
+  /**
+   * 方向那一行解析不出三档之一：**只记录**（用户 2026-12-09 定的原则）。
+   * 不拦、不丢这一段、不给读者加标注；方向按「未定」走（不猜），事后能从运行记录里查到。
+   */
+  if (chip.direction === undefined && chipAnswer.trim() !== '') {
+    deps.onUnchecked?.({ questionId: 'chip', kind: 'direction-chip' })
+  }
   const plan = parsePlanLines(byId.get('plan') ?? '')
   /** 「这次没拿到动作」的兜底句：带原因；原因缺失也说清是未完成，不留空白。 */
   const planFallback = (): string => {

@@ -244,8 +244,9 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     })),
     // 内部记录（用户 2026-12-10）：哪一问、哪个数在本次读数里没核到出处。
     // **只记录，不回问、不改正文、不给读者加标注**——这是「模型自己写对的比例」的唯一数据源。
-    onUnchecked: ({ questionId, number, sentence }) => (input.log ?? console.log)(JSON.stringify({
-      marker: 'MI_ANALYSIS_DIALOGUE_UNCHECKED', analysisRunId: input.runId, questionId, number, sentence
+    onUnchecked: ({ questionId, kind, number, sentence }) => (input.log ?? console.log)(JSON.stringify({
+      marker: 'MI_ANALYSIS_DIALOGUE_UNCHECKED', analysisRunId: input.runId, questionId, kind,
+      ...(number === undefined ? {} : { number }), ...(sentence === undefined ? {} : { sentence })
     }))
   })
   if (dialogue.kind !== 'ok') {
