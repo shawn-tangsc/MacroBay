@@ -73,7 +73,7 @@ export function NewsSentimentDrawer(props: {
   const locale = useShellLanguage()
   const [selectedId, setSelectedId] = useState<string>()
   const [contextMenu, setContextMenu] = useState<{ itemId: string; x: number; y: number }>()
-  // 正文默认折叠（用户 2026-12-08 看图误会：一大段英文正文铺在「判定理由」下面，像理由的一部分）。
+  // 正文默认折叠（用户 2026-12-08 看图误会：一大段英文正文铺在「结论」下面，像理由的一部分）。
   // 展开状态不持久化：换一条新闻就回到折叠，重开抽屉也一样。
   const [bodyExpanded, setBodyExpanded] = useState(false)
   const [bodyOverflows, setBodyOverflows] = useState(false)
@@ -375,7 +375,7 @@ export function NewsSentimentDrawer(props: {
                     {active.audienceTag}
                   </p>
                 ) : null}
-                {/* 判定理由（2026-12-08）：缺就不显示这一行——不问、问不到都不许印占位符。 */}
+                {/* 结论（2026-12-08 起；此前叫「判定理由」）：缺就不显示这一行——不问、问不到都不许印占位符。 */}
                 {active.reasonText ? (
                   <p className="mi-news-drawer__reason">
                     <span>{text.drawer.detail.reason}</span>
@@ -403,7 +403,7 @@ export function NewsSentimentDrawer(props: {
                     </Button>
                   </p>
                 ) : null}
-                {/* 正文单独成段、有标题、默认折叠：与「判定理由」不是同一件事（用户 2026-12-08）。
+                {/* 正文单独成段、有标题、默认折叠：与「结论」不是同一件事（用户 2026-12-08）。
                     没有正文时这一段整个不出现，只留一句「依据标题与摘要判断」。
                     `aria-labelledby` 指向下面那个 h4，不用 aria-label：同名的两处会让读屏把「原文」念两遍。 */}
                 {detail?.bodyExcerpt ? (

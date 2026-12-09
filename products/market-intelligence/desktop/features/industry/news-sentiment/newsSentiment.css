@@ -165,11 +165,11 @@
 .mi-news-drawer__detail { border-left: 1px solid var(--border, #2a352b); padding-left: 12px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .mi-news-drawer__detail h3 { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text, #e7efe5); }
 .mi-news-drawer__original { margin: 0; font-size: var(--font-meta); color: var(--text-secondary); }
-.mi-news-drawer__reason { margin: 0; font-size: var(--font-meta); line-height: 1.6; color: var(--text-secondary); }
-.mi-news-drawer__reason span { margin-right: 6px; }
-.mi-news-sentiment__audience { font-size: var(--font-meta); color: var(--text-secondary); }
-.mi-news-drawer__audience { margin: 0; font-size: var(--font-meta); color: var(--text-secondary); }
-.mi-news-drawer__audience span { margin-right: 6px; }
+.mi-news-drawer__reason, .mi-news-drawer__audience { margin: 0; font-size: var(--font-meta); color: var(--text-secondary); }
+.mi-news-drawer__reason { line-height: 1.6; }
+/* 行首标签与正文之间 6px、不加冒号（界面设计 2026-12-09 定：这两行同一种排法，只有空格）。
+   间距只写一条规则，别两行各写一份。 */
+.mi-news-drawer__reason span, .mi-news-drawer__audience span { margin-right: 6px; }
 
 /* 正文与「判定理由」是两件事：单独成段、有标题，默认折三行（用户 2026-12-08 看图误会）。
    折叠用行数截断而不是高度，展开状态不持久化（换一条/重开抽屉就回到折叠）。 */

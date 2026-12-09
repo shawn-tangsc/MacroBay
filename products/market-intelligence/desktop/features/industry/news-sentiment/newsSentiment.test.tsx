@@ -1729,17 +1729,15 @@ describe('受众标签：有就显示、没有不留空位（用户 2026-12-09�
     expect(document.body.querySelector('.mi-news-drawer__audience')).toBeNull()
   })
 
-  it('列表行：有标签就出现在行里，没有就没有', async () => {
+  it('列表行：不画受众标签——位置只在详情（界面设计 2026-12-09 复核）', async () => {
     const container = await mount(<NewsSentimentCard failed={false} loading={false}
       onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
       onSelectItem={() => undefined} onWidenWindow={() => undefined}
       text={text} view={withAudience('做ETH合约的短线交易者')} />)
-    expect(container.querySelector('.mi-news-sentiment__audience')?.textContent).toBe('做ETH合约的短线交易者')
-
-    const bare = await mount(<NewsSentimentCard failed={false} loading={false}
-      onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
-      onSelectItem={() => undefined} onWidenWindow={() => undefined}
-      text={text} view={withAudience()} />)
-    expect(bare.querySelector('.mi-news-sentiment__audience')).toBeNull()
+    // 标题行是 flex 行，受众是开放长度文本：放进去两边互相压缩，标签折行、标题每行少一半字。
+    // 谁把它加回这一行，这条就红。
+    const line = container.querySelector('.mi-news-sentiment__driver-line')
+    expect(line?.textContent).not.toContain('做ETH合约的短线交易者')
+    expect(container.querySelector('.mi-news-sentiment__audience')).toBeNull()
   })
 })
