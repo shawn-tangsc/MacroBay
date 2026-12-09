@@ -3,7 +3,7 @@ import { latestAttemptView } from '../analysis/latestAttemptView'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { rendererBriefingEntryOf } from '../analysis/analysisTimelineBriefing'
-import { rendererBroadcastEntryOf, type CalendarBroadcastRecord } from '../analysis/analysisTimelineBroadcast'
+import { rendererBroadcastEntryOf, type CalendarBroadcastAttemptRecord, type CalendarBroadcastRecord } from '../analysis/analysisTimelineBroadcast'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
 import { createAnalysisFailedRunReader } from '../analysis/analysisFailedRunRead'
 import { macroCalendarEventContextReaders, type MacroCalendarEventContextQuerySources } from '../public-query/macroCalendarEventContextReaders'
@@ -53,9 +53,16 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
      * 日历播报给时间轴的只读投影（用户 2026-12-04：丑牛播报也要在殿上看到）。同样是三态：
      * `unavailable` 或抛错＝这一栏读不到（**不给这一栏**），`available` + 空数组＝这段确实没有播报。
      * 日历线写自己的库、给这个读口；时间轴不碰那份库。
+     *
+     * 两个数组**分开**（2026-12-09 Chief 核出来的漏接）：`rows` 只含已发布，殿上「已发布」那一栏
+     * 只读它；`attempts` 是复盘用的全部尝试（含失败那一行与失败码），进页面载荷的另一个键。
      */
     readCalendarBroadcasts?: (range: Readonly<{ from: string; to: string }>) => Promise<
-      | Readonly<{ state: 'available'; rows: readonly CalendarBroadcastRecord[] }>
+      | Readonly<{
+          state: 'available'
+          rows: readonly CalendarBroadcastRecord[]
+          attempts: readonly CalendarBroadcastAttemptRecord[]
+        }>
       | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
     >
     getAnalysisSettings?: () => Promise<MarketAnalysisSettings>
@@ -81,13 +88,17 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     const briefings = readBriefings === undefined ? undefined : readBriefings({ from, to }).then(
       (read) => (read.state === 'available' ? read.rows.map(rendererBriefingEntryOf) : undefined), () => undefined
     )
+    // 播报那一栏带两样东西：`broadcasts`（已发布，只来自 `list`）与 `broadcastAttempts`（全部尝试，
+    // 复盘用）。**两个键**：失败尝试混进已发布那一栏，读者就会以为手机上收到过一条没发出去的消息。
     const broadcasts = readBroadcasts === undefined ? undefined : readBroadcasts({ from, to }).then(
-      (read) => (read.state === 'available' ? read.rows.map(rendererBroadcastEntryOf) : undefined), () => undefined
+      (read) => (read.state === 'available'
+        ? { rows: read.rows.map(rendererBroadcastEntryOf), attempts: read.attempts }
+        : undefined), () => undefined
     )
-    return Promise.all([briefings, broadcasts]).then(([briefingRows, broadcastRows]) => ({
+    return Promise.all([briefings, broadcasts]).then(([briefingRows, broadcastColumn]) => ({
       ...page,
       ...(briefingRows === undefined ? {} : { briefings: briefingRows }),
-      ...(broadcastRows === undefined ? {} : { broadcasts: broadcastRows })
+      ...(broadcastColumn === undefined ? {} : { broadcasts: broadcastColumn.rows, broadcastAttempts: broadcastColumn.attempts })
     }))
   })
   // 失败页的独立读口：只读、分页；输入校验与时间轴同一套边界（不认识的形状一律边界错误）。

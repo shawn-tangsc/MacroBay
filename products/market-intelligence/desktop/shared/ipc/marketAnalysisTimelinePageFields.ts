@@ -7,5 +7,5 @@
  */
 export const marketAnalysisTimelinePageFields = Object.freeze({
   required: Object.freeze(['schemaVersion', 'items', 'nextCursor'] as const),
-  optional: Object.freeze(['briefings', 'broadcasts', 'refusals'] as const)
+  optional: Object.freeze(['briefings', 'broadcasts', 'broadcastAttempts', 'refusals'] as const)
 })

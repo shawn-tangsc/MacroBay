@@ -1,5 +1,5 @@
-import { marketAnalysisBroadcastTiers, type MarketAnalysisBroadcastEntry } from './marketAnalysisTimelineViews'
-import { isExactRecord, isExactRecordWithOptionals, isText } from './marketAnalysisSanitizerPrimitives'
+import { marketAnalysisBroadcastTiers, type MarketAnalysisBroadcastAttempt, type MarketAnalysisBroadcastEntry } from './marketAnalysisTimelineViews'
+import { isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isText } from './marketAnalysisSanitizerPrimitives'
 
 /**
  * 日历播报那一栏的形状校验：不合法就整体读失败（不静默丢一条）。
@@ -34,4 +34,39 @@ export function sanitizeBroadcastEntries(value: unknown): readonly MarketAnalysi
     })
   }
   return out
+}
+
+/**
+ * 播报尝试那一栏（复盘用）的形状校验（Chief 2026-12-09）。
+ *
+ * 与已发布那一栏同一条规矩：有一条坏行就整栏当「读不到」，不许悄悄跳过一条——
+ * 复盘要回答「哪一场失败了、为什么」，静默丢一条正是把失败的那一场抹掉。
+ *
+ * 与已发布那一栏一样，档位认不出时落 `other` 而不是丢掉整行：档位不是这一行的身份。
+ */
+export function sanitizeBroadcastAttemptEntries(value: unknown): readonly MarketAnalysisBroadcastAttempt[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const out: MarketAnalysisBroadcastAttempt[] = []
+  for (const entry of value) {
+    if (!isExactRecord(entry, ['id', 'occurredAt', 'triggerMode', 'tier', 'scheduledAt', 'itemCount', 'summary', 'submitState', 'failureCode'])) return undefined
+    if (!isText(entry.id) || !isCanonicalTime(entry.occurredAt) || !isText(entry.scheduledAt)) return undefined
+    if (entry.triggerMode !== 'manual' && entry.triggerMode !== 'auto') return undefined
+    if (!marketAnalysisBroadcastTiers.includes(entry.tier as never)) return undefined
+    if (typeof entry.itemCount !== 'number' || !Number.isSafeInteger(entry.itemCount) || entry.itemCount < 0) return undefined
+    if (entry.summary !== null && !isText(entry.summary)) return undefined
+    if (entry.submitState !== 'delivered' && entry.submitState !== 'failed') return undefined
+    if (entry.failureCode !== null && !isText(entry.failureCode)) return undefined
+    out.push(Object.freeze({
+      id: entry.id,
+      occurredAt: entry.occurredAt,
+      triggerMode: entry.triggerMode,
+      tier: entry.tier as MarketAnalysisBroadcastAttempt['tier'],
+      scheduledAt: entry.scheduledAt,
+      itemCount: entry.itemCount,
+      summary: entry.summary as string | null,
+      submitState: entry.submitState,
+      failureCode: entry.failureCode as string | null
+    }))
+  }
+  return Object.freeze(out)
 }

@@ -52,13 +52,8 @@ export type RendererBroadcastEntry = Readonly<{
   broadcastRef: Readonly<{ scheduledAt: string; triggerMode: CalendarBroadcastTriggerMode; tier: CalendarBroadcastTier; itemCount: number }>
 }>
 
-/**
- * 日历库那一行 → 时间轴这一行的口径（字段名两侧不同，映射只在这里）。
- *
- * 她的行：`trigger` / `slot` / `summary`；我的行：`triggerMode` / `tier` / `summary`。
- * 她多一个 `countryCode`：这一行不按国家分（一行代表一次提交，批内可能同国也可能多国），所以不带。
- */
-export function calendarBroadcastRecordOf(row: Readonly<{
+/** 日历库那一行的字段（两侧字段名不同，映射只在下面的两个函数里）。 */
+export type CalendarBroadcastListRow = Readonly<{
   id: string
   trigger: 'manual' | 'auto'
   slot: string
@@ -66,7 +61,26 @@ export function calendarBroadcastRecordOf(row: Readonly<{
   itemCount: number
   summary: string
   submittedAt: string
-}>): CalendarBroadcastRecord {
+}>
+
+/**
+ * 复盘用的那一行：同一批播报的一次尝试，**带提交结果**。
+ *
+ * 与已发布那一行是同一张表的两把读法：`list` 只给 `delivered`，这里给全部尝试——
+ * `submitState` 原样带过来，界面才分得清「发出去了」和「试过但没发出去」。
+ */
+export type CalendarBroadcastAttemptRow = CalendarBroadcastListRow & Readonly<{
+  submitState: 'delivered' | 'failed'
+  failureCode?: string
+}>
+
+/**
+ * 日历库那一行 → 时间轴这一行的口径（字段名两侧不同，映射只在这里）。
+ *
+ * 她的行：`trigger` / `slot` / `summary`；我的行：`triggerMode` / `tier` / `summary`。
+ * 她多一个 `countryCode`：这一行不按国家分（一行代表一次提交，批内可能同国也可能多国），所以不带。
+ */
+export function calendarBroadcastRecordOf(row: CalendarBroadcastListRow): CalendarBroadcastRecord {
   return Object.freeze({
     id: row.id,
     triggerMode: row.trigger,
@@ -75,6 +89,40 @@ export function calendarBroadcastRecordOf(row: Readonly<{
     itemCount: row.itemCount,
     summary: row.summary,
     submittedAt: row.submittedAt
+  })
+}
+
+/**
+ * 复盘行 → 页面那一栏的行。**它永远不进「已发布」列表**：`submitState` 在这里如实带着，
+ * 失败的尝试只出现在 `broadcastAttempts` 这个键下。
+ *
+ * `failureCode` 缺席写成 `null`（不是空串）：界面据此判断「这里有没有原因可写」。
+ */
+export type CalendarBroadcastAttemptRecord = Readonly<{
+  id: string
+  /** 提交时刻：与已发布那一行同一个口径，复盘按它倒序。 */
+  occurredAt: string
+  triggerMode: CalendarBroadcastTriggerMode
+  tier: CalendarBroadcastTier
+  scheduledAt: string
+  itemCount: number
+  summary: string | null
+  submitState: 'delivered' | 'failed'
+  failureCode: string | null
+}>
+
+export function calendarBroadcastAttemptOf(row: CalendarBroadcastAttemptRow): CalendarBroadcastAttemptRecord {
+  const summary = row.summary?.trim()
+  return Object.freeze({
+    id: row.id,
+    occurredAt: row.submittedAt,
+    triggerMode: row.trigger,
+    tier: (KNOWN_TIERS.includes(row.slot) ? row.slot : 'other') as CalendarBroadcastTier,
+    scheduledAt: row.scheduledAt,
+    itemCount: row.itemCount,
+    summary: summary === undefined || summary === '' ? null : summary,
+    submitState: row.submitState,
+    failureCode: row.failureCode === undefined || row.failureCode === '' ? null : row.failureCode
   })
 }
 
@@ -101,15 +149,31 @@ export function rendererBroadcastEntryOf(row: CalendarBroadcastRecord): Renderer
 }
 
 /**
+ * 日历线交出来的两把读口（`calendarBroadcastReadout` 就是这个形状）。
+ * 两把都要：只有 `list` 时，「失败了、为什么失败、试了几次」在殿上仍然看不到。
+ */
+export type CalendarBroadcastReads = Readonly<{
+  list: () => readonly CalendarBroadcastListRow[]
+  listAttempts: () => readonly CalendarBroadcastAttemptRow[]
+}>
+
+/**
  * 只读口 → 时间轴那一栏要的那个函数（装配里一行接上）。
  *
- * **读失败写成 `unavailable`，不是空数组**：空数组只有一个含义——这段确实没有播报。
+ * 结果里两栏**分开**：`rows` 只含已发布（殿上「已发布」列表只读它），`attempts` 是全部尝试
+ * （复盘用，含失败那一行与失败码）。不许把失败尝试混进 `rows`——那会让读者以为手机上收到过。
+ *
+ * **读失败写成 `unavailable`，不是空数组**：空数组只有一个含义——这段确实没有播报/尝试。
  * 把抛错吞成空，读者会以为手机收到的那两条根本没发过。
  */
 export function createCalendarBroadcastReader(
-  list: () => readonly Parameters<typeof calendarBroadcastRecordOf>[0][]
+  reads: CalendarBroadcastReads
 ): (range: Readonly<{ from: string; to: string }>) => Promise<
-  | Readonly<{ state: 'available'; rows: readonly CalendarBroadcastRecord[] }>
+  | Readonly<{
+      state: 'available'
+      rows: readonly CalendarBroadcastRecord[]
+      attempts: readonly CalendarBroadcastAttemptRecord[]
+    }>
   | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
 > {
   return async (range) => {
@@ -117,7 +181,8 @@ export function createCalendarBroadcastReader(
     try {
       return Object.freeze({
         state: 'available' as const,
-        rows: Object.freeze(list().map(calendarBroadcastRecordOf))
+        rows: Object.freeze(reads.list().map(calendarBroadcastRecordOf)),
+        attempts: Object.freeze(reads.listAttempts().map(calendarBroadcastAttemptOf))
       })
     } catch (error) {
       return Object.freeze({

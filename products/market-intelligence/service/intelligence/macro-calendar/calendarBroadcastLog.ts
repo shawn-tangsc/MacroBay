@@ -192,3 +192,23 @@ export function createCalendarBroadcastLog(database: DatabaseSync) {
 }
 
 export type CalendarBroadcastLog = ReturnType<typeof createCalendarBroadcastLog>
+
+/**
+ * 殿上能读到的两把口子（形状只在这里定一次）：
+ * - `list`：**已发布**——真发到手机的那些行，殿上那一栏只认它；
+ * - `listAttempts`：**全部尝试**——含提交失败那一行与失败码，复盘看「失败了、为什么、试了几次」。
+ *
+ * 两把口子必须一起交出去：只给 `list` 的时候，失败了的那一场在殿上等于没发生过。
+ * 分析侧读口是 `createCalendarBroadcastReader`，它要的正是这个对象。
+ */
+export type CalendarBroadcastReadout = Readonly<{
+  list: () => readonly CalendarBroadcastLogRow[]
+  listAttempts: () => readonly CalendarBroadcastLogRow[]
+}>
+
+export function calendarBroadcastReadout(log: CalendarBroadcastLog): CalendarBroadcastReadout {
+  return Object.freeze({
+    list: () => log.list(),
+    listAttempts: () => log.listAttempts()
+  })
+}

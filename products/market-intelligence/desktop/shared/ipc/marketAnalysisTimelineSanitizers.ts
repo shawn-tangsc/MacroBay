@@ -25,7 +25,7 @@ import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAna
 import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
 import { marketAnalysisTimelinePageFields } from './marketAnalysisTimelinePageFields'
 import { sanitizeBriefingEntries } from './marketAnalysisBriefingSanitizer'
-import { sanitizeBroadcastEntries } from './marketAnalysisBroadcastSanitizer'
+import { sanitizeBroadcastAttemptEntries, sanitizeBroadcastEntries } from './marketAnalysisBroadcastSanitizer'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
   MarketAnalysisBriefingEntry,
@@ -92,7 +92,10 @@ export function sanitizePage(value: unknown): { state: 'available'; page: Market
   if (value.refusals !== undefined && refusals === undefined) return undefined
   const broadcasts = value.broadcasts === undefined ? undefined : sanitizeBroadcastEntries(value.broadcasts)
   if (value.broadcasts !== undefined && broadcasts === undefined) return undefined
-  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor, ...(briefings === undefined ? {} : { briefings }), ...(broadcasts === undefined ? {} : { broadcasts }), ...(refusals === undefined ? {} : { refusals }) } }
+  // 复盘那一栏与已发布那一栏分开校验、分开保留：失败尝试不许混进 `broadcasts`（那等于谎报已发布）。
+  const broadcastAttempts = value.broadcastAttempts === undefined ? undefined : sanitizeBroadcastAttemptEntries(value.broadcastAttempts)
+  if (value.broadcastAttempts !== undefined && broadcastAttempts === undefined) return undefined
+  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor, ...(briefings === undefined ? {} : { briefings }), ...(broadcasts === undefined ? {} : { broadcasts }), ...(broadcastAttempts === undefined ? {} : { broadcastAttempts }), ...(refusals === undefined ? {} : { refusals }) } }
 }
 
 

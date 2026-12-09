@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { calendarBroadcastSlotOf, createCalendarBroadcastLog } from './calendarBroadcastLog'
+import { calendarBroadcastReadout, calendarBroadcastSlotOf, createCalendarBroadcastLog } from './calendarBroadcastLog'
 
 /**
  * 播报记录行（用户 2026-12-04）：殿上那一栏的唯一来源。
@@ -73,6 +73,16 @@ describe('播报记录行', () => {
     expect(log.list()).toHaveLength(1)
     expect(log.list()[0]!.submitState).toBe('delivered')
     expect(log.listAttempts()).toHaveLength(2)
+  })
+
+  it('读口一次交两把：已发布与全部尝试；少交 listAttempts，殿上就看不到失败那一场', () => {
+    const log = createCalendarBroadcastLog(new DatabaseSync(':memory:'))
+    log.record(row({ submit: { state: 'failed', failureCode: 'channel-rejected' } }))
+    const readout = calendarBroadcastReadout(log)
+    // 已发布那一栏没有它（没发出去），但复盘读得到失败码。
+    expect(readout.list()).toEqual([])
+    expect(readout.listAttempts()).toHaveLength(1)
+    expect(readout.listAttempts()[0]).toMatchObject({ submitState: 'failed', failureCode: 'channel-rejected' })
   })
 
   it('没有播报过 → 空数组（确实没有）', () => {

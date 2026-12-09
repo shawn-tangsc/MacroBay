@@ -488,7 +488,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   }, {
     ...deps,
     timeZone: () => currentReaderTimeZone(),
-    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, readBriefings: (range: Readonly<{ from: string; to: string }>) => readBriefingTimeline(intelligenceModule.dailyBriefingTimelinePorts as never, range), readCalendarBroadcasts: createCalendarBroadcastReader(calendarBroadcasts.list),
+    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, readBriefings: (range: Readonly<{ from: string; to: string }>) => readBriefingTimeline(intelligenceModule.dailyBriefingTimelinePorts as never, range), readCalendarBroadcasts: createCalendarBroadcastReader(calendarBroadcasts),
     ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings

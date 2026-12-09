@@ -19,6 +19,8 @@ describe('时间轴页的键集', () => {
     expect([...marketAnalysisTimelinePageFields.required]).toEqual(['schemaVersion', 'items', 'nextCursor'])
     // 新增可选列**只准加在这里**：两边都读它，就不存在「服务端加了、渲染侧没登记」。
     expect([...marketAnalysisTimelinePageFields.optional]).toContain('briefings')
+    // 播报的复盘栏（Chief 2026-12-09）也走这里：服务端与渲染侧各持一份键表就是整页判死的老路。
+    expect([...marketAnalysisTimelinePageFields.optional]).toContain('broadcastAttempts')
   })
 
   it('is the source both sides read — a second copy of these lists is what broke the panel', () => {

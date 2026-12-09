@@ -28,7 +28,7 @@ import { createMacroCalendarInterpretationService, type MacroCalendarInterpretat
 import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { createDayTypeSourceReader, registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
 import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
-import { createCalendarBroadcastLog, type CalendarBroadcastLogRow } from '../intelligence/macro-calendar/calendarBroadcastLog'
+import { calendarBroadcastReadout, createCalendarBroadcastLog, type CalendarBroadcastReadout } from '../intelligence/macro-calendar/calendarBroadcastLog'
 import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
 import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
   from '../intelligence/macro-calendar/calendarStandardWriteLayer'
@@ -156,8 +156,11 @@ export function wireCalendarReadings(input: Readonly<{
   monthLevelProviders: CalendarMonthLevelProviders
   /** 手动触发丑牛播报（用户 2026-12-04）：与自动播报同一份 readEvents。 */
   pushUpcomingToPhone: ReturnType<typeof createCalendarPushUpcomingService>
-  /** 播报记录行的**只读**视图（分析线的时间轴读它）：只给 `list`，写口仍归这条线。 */
-  calendarBroadcasts: Readonly<{ list: () => readonly CalendarBroadcastLogRow[] }>
+  /**
+   * 播报记录行的**只读**视图（分析线的时间轴读它）：`list` 只给已发布，`listAttempts` 给全部尝试。
+   * 两把口子一起交（`calendarBroadcastReadout`）——只给 `list` 时，失败了的那一场在殿上等于没发生过。写口仍归这条线。
+   */
+  calendarBroadcasts: CalendarBroadcastReadout
   /** 日历侧到点用的检索口（Chief 2026-12-07）：`undefined` = 宿主没给 `searchWeb`，记 `no-means`。 */
   releaseValueLookup: CalendarReleaseValueLookup | undefined
 }> {
@@ -395,9 +398,9 @@ export function wireCalendarReadings(input: Readonly<{
     standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone,
     // 检索口交给后台作业装配（`createMacroCalendarJobsWiring`）：`undefined` 是「没有手段」，不是「没有内容」。
     releaseValueLookup,
-    // 播报记录行的**只读**视图（分析线的时间轴读它）：只给 `list`，写口仍归这条线。
-    // 读失败由调用方按错误态处理（`list()` 会抛），不在这里吞成空数组。
-    calendarBroadcasts: Object.freeze({ list: () => broadcastLog.list() })
+    // 播报记录行的**只读**视图（分析线的时间轴读它）：`list`（已发布）＋`listAttempts`（全部尝试，复盘用）。
+    // 读失败由调用方按错误态处理（读口会抛），不在这里吞成空数组。
+    calendarBroadcasts: calendarBroadcastReadout(broadcastLog)
   })
 }
 

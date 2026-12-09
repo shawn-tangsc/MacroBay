@@ -171,6 +171,27 @@ export type MarketAnalysisBroadcastEntry = Readonly<{
   broadcastRef: Readonly<{ scheduledAt: string; triggerMode: 'manual' | 'auto'; tier: MarketAnalysisBroadcastTier; itemCount: number }>
 }>
 
+/**
+ * 播报的一次尝试（复盘用，Chief 2026-12-09）。
+ *
+ * **它不表示「已发布」**：`submitState` 如实带着，失败的尝试只出现在这个类型所在的那一栏。
+ * 已发布那一栏（`broadcasts`）永远只来自日历线的 `list`（delivered），两者不混。
+ */
+export type MarketAnalysisBroadcastAttempt = Readonly<{
+  id: string
+  /** 提交时刻（与已发布那一行同一个口径）。 */
+  occurredAt: string
+  triggerMode: 'manual' | 'auto'
+  tier: MarketAnalysisBroadcastTier
+  scheduledAt: string
+  itemCount: number
+  /** 这一批的摘要；没有就是 `null`（不写空串冒充「有摘要」）。 */
+  summary: string | null
+  submitState: 'delivered' | 'failed'
+  /** 失败原因码；只有失败行有，其余为 `null`。 */
+  failureCode: string | null
+}>
+
 /** 播报档位（与播报侧同一套闭集：四档节奏 + 手动那一条）。 */
 export const marketAnalysisBroadcastTiers = Object.freeze(['24h', '2h', '1h', '10min', 'manual', 'daytype', 'other'] as const)
 export type MarketAnalysisBroadcastTier = (typeof marketAnalysisBroadcastTiers)[number]
@@ -192,6 +213,11 @@ export type MarketAnalysisTimelinePage = Readonly<{
   briefings?: readonly MarketAnalysisBriefingEntry[]
   /** 日历播报那一栏：同样的规矩——缺席＝读不到，空数组＝这段确实没有播报。 */
   broadcasts?: readonly MarketAnalysisBroadcastEntry[]
+  /**
+   * 播报的**全部尝试**（复盘用，Chief 2026-12-09）：含失败那一行与失败码。
+   * 与 `broadcasts` 是两个键——已发布那一栏只认 `broadcasts`，失败尝试永远不混进去。
+   */
+  broadcastAttempts?: readonly MarketAnalysisBroadcastAttempt[]
   /**
    * 请求被拒的行（用户 2026-12-07）：被拒的那一次**没有运行**，所以它不是时间轴条目，
    * 只挂在失败页上、与运行失败分开显示。缺席＝这一版主进程没有这一栏。

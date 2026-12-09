@@ -211,3 +211,46 @@ describe('请求被拒那一栏', () => {
     expect(sanitizePage({ schemaVersion: 1, items: [], nextCursor: null })?.state).toBe('available')
   })
 })
+
+/**
+ * 播报尝试那一栏（复盘用，Chief 2026-12-09）：与已发布那一栏**分开**的一个键。
+ *
+ * 它承载失败那一条与失败码；一条坏行整栏当「读不到」，但**不许并进** `broadcasts`。
+ */
+describe('播报尝试那一栏', () => {
+  const page = (broadcastAttempts: unknown) => ({ schemaVersion: 1, items: [], nextCursor: null, broadcastAttempts })
+  const row = {
+    id: 'broadcast:1:failed', occurredAt: '2026-12-04T12:32:30.000Z', triggerMode: 'manual',
+    tier: 'manual', scheduledAt: '2026-12-04T13:30:00.000Z', itemCount: 12,
+    summary: '12/04 21:30 发布 · 还有 57 分钟', submitState: 'failed', failureCode: 'channel-rejected'
+  }
+
+  it('accepts the column and keeps the failed attempt with its reason', () => {
+    const result = sanitizePage(page([row]))
+    expect(result?.state).toBe('available')
+    expect(result?.state === 'available' ? result.page.broadcastAttempts : undefined).toEqual([row])
+    // 它没有并进「已发布」那一栏：后者这一页根本没带，页面载荷里也没有这个键。
+    expect(Object.prototype.hasOwnProperty.call(result?.state === 'available' ? result.page : {}, 'broadcasts')).toBe(false)
+  })
+
+  it('keeps the column even when the same read carries published rows', () => {
+    const result = sanitizePage({
+      schemaVersion: 1, items: [], nextCursor: null,
+      broadcasts: [], broadcastAttempts: [{ ...row, submitState: 'delivered', failureCode: null, summary: null }]
+    })
+    expect(result?.state).toBe('available')
+    expect(result?.state === 'available' ? result.page.broadcastAttempts?.length : undefined).toBe(1)
+  })
+
+  it('rejects the whole column when one row is malformed, instead of showing half', () => {
+    expect(sanitizePage(page([row, { ...row, occurredAt: 'not-a-time' }]))).toBeUndefined()
+    expect(sanitizePage(page([{ ...row, submitState: 'unknown' }]))).toBeUndefined()
+    expect(sanitizePage(page([{ ...row, extra: 1 }]))).toBeUndefined()
+  })
+
+  it('treats an absent column as "no column", not as "no attempts"', () => {
+    const result = sanitizePage({ schemaVersion: 1, items: [], nextCursor: null })
+    expect(result?.state).toBe('available')
+    expect(Object.prototype.hasOwnProperty.call(result?.state === 'available' ? result.page : {}, 'broadcastAttempts')).toBe(false)
+  })
+})
