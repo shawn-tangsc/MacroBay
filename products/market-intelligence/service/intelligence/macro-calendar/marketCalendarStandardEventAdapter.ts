@@ -105,7 +105,9 @@ export type StandardEventContext = Readonly<{
   readWebConsensusAlternates?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string;
     effective?: string }>) => readonly Readonly<{ value: string; domain?: string; sourceUrl?: string; fetchedAt: string }>[] | undefined
   readManualReleaseTime?: (eventKey: string) =>
-    Readonly<{ scheduledAt: string; scheduledDate: string }> | undefined
+    Readonly<{ scheduledAt: string; scheduledDate: string
+      /** 谁给的这一刻：手填 / 网上补录（缺省按手填）。 */
+      source?: 'user-edited' | 'web-backfill'; domain?: string }> | undefined
   /**
    * **同刻同事的源标题**（用户 2026-12-09）：这一行是「利率发布」组里被合并的源身份，
    * 主名用名表名、源标题原文进详情（`sourceTitle`），信息一个字不丢。
@@ -236,7 +238,9 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
      */
     coverage: coverageForValueSources(row.valueSourceProviders,
       officialFeedIdOf(row.sourceProviderId) === undefined ? 'observed-unverified' : 'available'),
-    ...(editedTime === undefined ? {} : { releaseTimeSource: 'user-edited' as const }),
+    // 谁给的这一刻要标出来（用户 2026-12-10）：读者手填与网上补录是两件事，读侧都得看见。
+    ...(editedTime === undefined ? {} : { releaseTimeSource: editedTime.source ?? 'user-edited' as const }),
+    ...(editedTime?.domain === undefined ? {} : { releaseTimeDomain: editedTime.domain }),
     timePrecision: editedTime === undefined ? row.timePrecision : 'minute' as const,
     releaseStatus: row.status, rowKind: row.rowKind,
     // **指标层级**（用户 2026-11-17）：只有规范码行才有层级；普通指标没有这一段，详情整行不显示。

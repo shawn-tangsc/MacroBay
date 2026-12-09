@@ -175,9 +175,10 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
               ...(event.scheduledAt === undefined ? {} : { scheduledAt: event.scheduledAt }),
               // 日期型行只有「哪一天」是事实：它自己那个日历日，不随手区换算法。
               scheduledDate: event.scheduledAt.slice(0, 10),
-              source: event.releaseTimeSource === 'user-edited'
-                ? 'user-edited'
-                : event.timePrecision === 'date' ? 'date-only' : 'official'
+              source: event.releaseTimeSource === 'user-edited' ? 'user-edited'
+                : event.releaseTimeSource === 'web-backfill' ? 'web-backfill'
+                  : event.timePrecision === 'date' ? 'date-only' : 'official',
+              ...(event.releaseTimeDomain === undefined ? {} : { domain: event.releaseTimeDomain })
             }}
           />}
       <div><dt>{text.market.observed}</dt><dd>{formatTime(event.sourceObservedAt, 'second')}</dd></div>

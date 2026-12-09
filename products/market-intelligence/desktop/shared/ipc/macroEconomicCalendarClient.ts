@@ -264,7 +264,7 @@ function readManualBlsIcsCounts(
 function sanitizeEvent(value: unknown, asOf: string): MacroEconomicCalendarEventView | undefined {
   if (!isRecord(value) || !hasOnlyFields(value, [
     'eventKey', 'releaseGroupKey', 'eventFamily', 'titleKey', 'countryCode', 'importance', 'periodKey', 'lifecycleState',
-    'coverage', 'scheduledDate', 'scheduledAt', 'releaseTimeSource', 'conventionScheduledAt', 'officialReleaseDate', 'publishedAt', 'detectedAt', 'createdAt', 'actualDetectedAt', 'actual', 'previous', 'consensus',
+    'coverage', 'scheduledDate', 'scheduledAt', 'releaseTimeSource', 'releaseTimeDomain', 'conventionScheduledAt', 'officialReleaseDate', 'publishedAt', 'detectedAt', 'createdAt', 'actualDetectedAt', 'actual', 'previous', 'consensus',
     'consensusState', 'surprise', 'providerIds', 'caveats'
   ]) || !hasRequiredFields(value, [
     'eventKey', 'releaseGroupKey', 'eventFamily', 'titleKey', 'countryCode', 'periodKey', 'lifecycleState',
@@ -283,6 +283,8 @@ function sanitizeEvent(value: unknown, asOf: string): MacroEconomicCalendarEvent
     countryCode: 'US', ...(value.importance === undefined ? {} : { importance: value.importance as MacroEconomicCalendarImportance }), periodKey: value.periodKey, lifecycleState: value.lifecycleState,
     coverage: value.coverage, scheduledDate: value.scheduledDate, ...(value.scheduledAt ? { scheduledAt: value.scheduledAt } : {}),
     releaseTimeSource: value.releaseTimeSource as MacroEconomicCalendarEventView['releaseTimeSource'],
+    ...(typeof value.releaseTimeDomain === 'string' && value.releaseTimeDomain.length > 0
+      ? { releaseTimeDomain: value.releaseTimeDomain } : {}),
     ...(value.conventionScheduledAt ? { conventionScheduledAt: value.conventionScheduledAt as string } : {}),
     ...(value.officialReleaseDate ? { officialReleaseDate: value.officialReleaseDate as string } : {}),
     ...(value.publishedAt ? { publishedAt: value.publishedAt } : {}), detectedAt: value.detectedAt,

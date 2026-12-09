@@ -213,7 +213,14 @@ export type MacroEconomicCalendarEventView = {
    * expectation (the family's customary release time), never a time the source published — without
    * this field a convention would be indistinguishable from an official schedule.
    */
-  releaseTimeSource: 'official' | 'convention-default' | 'user-edited' | 'date-only'
+  /**
+   * 时刻从哪来：源给的 / 惯例补的 / **读者手填的** / **网上补录的**（我方取证）/ 只有日期。
+   * `web-backfill` 与 `user-edited` 分开（用户 2026-12-10 第②句）：网上补录永不覆盖手填，
+   * 界面上也要分得清哪个是你自己给的。
+   */
+  releaseTimeSource: 'official' | 'convention-default' | 'user-edited' | 'web-backfill' | 'date-only'
+  /** 网上补录的域名（`releaseTimeSource === 'web-backfill'` 时才有）；手填与源值都没有。 */
+  releaseTimeDomain?: string
   /** Our expectation for this family's release instant, even when something else outranked it. */
   conventionScheduledAt?: string
   officialReleaseDate?: string

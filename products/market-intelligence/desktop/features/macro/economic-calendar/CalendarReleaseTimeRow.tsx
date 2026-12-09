@@ -31,7 +31,9 @@ export type CalendarReleaseTimeValue = Readonly<{
    * 时刻从哪来。`convention-default`（惯例推算）与 `date-only`（源只给了日期）都**不是发布时刻**，
    * 只给日期并写「发布时间未公布」；`user-edited` 是读者自己改的，值后面标「你录入」。
    */
-  source: 'official' | 'convention-default' | 'user-edited' | 'date-only'
+  source: 'official' | 'convention-default' | 'user-edited' | 'web-backfill' | 'date-only'
+  /** 网上补录的域名（`source === 'web-backfill'` 时才有）。 */
+  domain?: string
 }>
 
 /**
@@ -173,5 +175,12 @@ export function releaseTimeText(value: CalendarReleaseTimeValue, text: EconomicC
   }
   if (value.source === 'convention-default') return `${value.scheduledDate} ${text.details.timeNotPublished}`
   const time = `${calendarDisplayDate(value.scheduledAt, timeZone)} ${formatEconomicCalendarTime(value.scheduledAt, timeZone, timeZoneLabel)}`
-  return value.source === 'user-edited' ? `${time}（${text.details.editedTime}）` : time
+  if (value.source === 'user-edited') return `${time}（${text.details.editedTime}）`
+  // 网上补录单独一句（用户 2026-12-10）：读者手填与「我们上网查到的」不是一件事。
+  if (value.source === 'web-backfill') {
+    return `${time}（${value.domain === undefined
+      ? text.details.webBackfillTime
+      : text.details.webBackfillTimeDomain.replace('{domain}', value.domain)}）`
+  }
+  return time
 }

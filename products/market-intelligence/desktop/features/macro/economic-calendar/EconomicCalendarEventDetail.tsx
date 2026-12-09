@@ -162,7 +162,8 @@ export function EconomicCalendarEventDetail({ event, officialConsensus, linkedCo
         value={{
           ...(event.scheduledAt === undefined ? {} : { scheduledAt: event.scheduledAt }),
           scheduledDate: event.scheduledDate,
-          source: event.releaseTimeSource ?? 'official'
+          source: event.releaseTimeSource ?? 'official',
+          ...(event.releaseTimeDomain === undefined ? {} : { domain: event.releaseTimeDomain })
         }}
       />
       {event.sources.includes(fedFomcRefreshPresentationPolicy.source) && event.publishedAt ? <Meta label={text.fomcRefresh.publishedAt} value={formatTime(event.publishedAt, 'second')} /> : null}

@@ -73,7 +73,9 @@ export const macroEconomicCalendarQueryPolicy = {
  * disk; this port only answers "has the reader edited this event, and to what".
  */
 export type MacroCalendarReleaseTimeOverrides = Readonly<{
-  get: (eventKey: string) => Readonly<{ scheduledAt: string; scheduledDate: string }> | undefined
+  get: (eventKey: string) => Readonly<{ scheduledAt: string; scheduledDate: string
+    /** 谁给的这一刻（用户 2026-12-10）：手填 / 网上补录。缺省按手填。 */
+    source?: 'user-edited' | 'web-backfill'; domain?: string }> | undefined
 }>
 
 const noReleaseTimeOverrides: MacroCalendarReleaseTimeOverrides = Object.freeze({ get: () => undefined })
@@ -358,7 +360,9 @@ function toPublicEvent(revision: MacroCalendarRevision, asOf: string, overrides:
     // without its provenance: `releaseTimeSource` says which of the three supplied it, and
     // `conventionScheduledAt` keeps our expectation visible even when something outranked it.
     ...(releaseTime.scheduledAt === undefined ? {} : { scheduledAt: releaseTime.scheduledAt }),
-    releaseTimeSource: releaseTime.provenance,
+    // 网上补录与读者手填分开标（用户 2026-12-10）：覆盖层自己带着来源，不在这里一刀切。
+    releaseTimeSource: edited === undefined ? releaseTime.provenance : (edited.source ?? 'user-edited'),
+    ...(edited?.domain === undefined ? {} : { releaseTimeDomain: edited.domain }),
     ...(releaseTime.conventionAt === undefined ? {} : { conventionScheduledAt: releaseTime.conventionAt }),
     ...(officialReleaseDate ? { officialReleaseDate } : {}), publishedAt: revision.publishedAt,
     detectedAt: revision.detectedAt, actual: revision.actual, previous: revision.previous,

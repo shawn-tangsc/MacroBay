@@ -105,7 +105,9 @@ export type MarketCalendarEvent = Readonly<{
    * 所以它是一个**标记**，不是第四种来源。日期型事件被改出具体时刻后，`timePrecision` 随之为
    * `minute`——它从「只有日期」变成了「读者给了时刻」，读侧据此参与当日排序与播报排档。
    */
-  releaseTimeSource?: 'user-edited'
+  releaseTimeSource?: 'user-edited' | 'web-backfill'
+  /** 网上补录的域名（`releaseTimeSource === 'web-backfill'` 时才有）。 */
+  releaseTimeDomain?: string
   /**
    * 源给的发布状态：读侧分「已发布 / 排期 / 待补值 / 未提供 / 取消」**只许读它，不按日期推**。
    *

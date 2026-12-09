@@ -11,7 +11,7 @@ export type EconomicCalendarSourceKey = 'federalReserve' | 'bea' | 'blsManualIcs
 export type EconomicCalendarEventView = Pick<
   EconomicCalendarPublicEvent,
   'eventKey' | 'eventFamily' | 'titleKey' | 'countryCode' | 'importance' | 'periodKey' | 'lifecycleState' | 'coverage' | 'scheduledDate' |
-  'scheduledAt' | 'releaseTimeSource' | 'publishedAt' | 'detectedAt' | 'createdAt' | 'actualDetectedAt' | 'actual' | 'previous' | 'caveats'
+  'scheduledAt' | 'releaseTimeSource' | 'releaseTimeDomain' | 'publishedAt' | 'detectedAt' | 'createdAt' | 'actualDetectedAt' | 'actual' | 'previous' | 'caveats'
 > & {
   category: EconomicCalendarCategory
   labelKey: EconomicCalendarTitleKey
@@ -146,6 +146,8 @@ export function isTitleOnlyCalendarEvent(event: Readonly<{
   scheduledDate?: string | undefined
   scheduledAt?: string | undefined
   releaseTimeSource?: EconomicCalendarEventView['releaseTimeSource'] | undefined
+  /** 网上补录的域名（`releaseTimeSource === 'web-backfill'` 时才有）。 */
+  releaseTimeDomain?: string
   actual?: unknown
   previous?: unknown
   consensus?: unknown
@@ -244,9 +246,10 @@ export function economicCalendarCompactPrimaryValue(
     : text.dateOnly
 }
 
-/** The four provenances the contract admits; anything else is not a source and is normalised away. */
+/** The five provenances the contract admits; anything else is not a source and is normalised away. */
 export function isReleaseTimeSource(value: unknown): value is EconomicCalendarEventView['releaseTimeSource'] {
-  return value === 'official' || value === 'convention-default' || value === 'user-edited' || value === 'date-only'
+  return value === 'official' || value === 'convention-default' || value === 'user-edited' ||
+    value === 'web-backfill' || value === 'date-only'
 }
 
 function toEventView(event: EconomicCalendarPublicEvent): EconomicCalendarEventView | undefined {
@@ -263,6 +266,8 @@ function toEventView(event: EconomicCalendarPublicEvent): EconomicCalendarEventV
       lifecycleState: event.lifecycleState, coverage: event.coverage, scheduledDate: event.scheduledDate,
       ...(event.scheduledAt ? { scheduledAt: event.scheduledAt } : {}),
       releaseTimeSource: isReleaseTimeSource(event.releaseTimeSource) ? event.releaseTimeSource : 'official',
+      ...(typeof (event as { releaseTimeDomain?: unknown }).releaseTimeDomain === 'string'
+        ? { releaseTimeDomain: (event as { releaseTimeDomain: string }).releaseTimeDomain } : {}),
       detectedAt: event.detectedAt,
       ...(event.publishedAt ? { publishedAt: event.publishedAt } : {}),
       ...(event.createdAt ? { createdAt: event.createdAt } : {}),
