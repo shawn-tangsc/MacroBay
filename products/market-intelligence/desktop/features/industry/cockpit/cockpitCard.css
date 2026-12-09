@@ -325,3 +325,16 @@
 .mi-cockpit-card__artwork circle[cx='52'][cy='24'] {
   display: none;
 }
+
+/*
+ * 四块标题（钱在怎么动 / 哪里会炸 / 钱还剩多少 / 资金费率）唯一的样式来源（用户 2026-12-09：
+ * 「资金费率」看着比另外三块大一号、还更粗）。
+ * 四块都是美术层里的 `<text>`，字号跟着画布等比缩放，所以这里只锁相对档位：
+ * 同一字号、同一字重、同一字距、同一颜色——任何一块要改都必须改这一条。
+ */
+.mi-cockpit-card .ck-block-title {
+  font-size: 8.5px;
+  font-weight: 400;
+  letter-spacing: 2.2px;
+  fill: #6d8d96;
+}

@@ -119,7 +119,11 @@ function writeLabels(root: HTMLElement, render: CockpitCardRender): void {
   if (labels.flow !== undefined) text('lblFlow', labels.flow)
   if (labels.risk !== undefined) text('lblRisk', labels.risk)
   if (labels.remaining !== undefined) text('lblRemain', labels.remaining)
-  if (labels.funding !== undefined) text('lblFunding', labels.funding)
+  // 四块标题同一个类，字号/字重/字距/颜色只有一个来源（`ck-block-title`）。
+  if (labels.funding !== undefined) text('lblFunding', labels.funding, 'ck-block-title')
+  text('lblFlow', labels.flow ?? '', 'ck-block-title')
+  text('lblRisk', labels.risk ?? '', 'ck-block-title')
+  text('lblRemain', labels.remaining ?? '', 'ck-block-title')
   if (labels.ratios !== undefined) text('lblRatio', labels.ratios)
   text('obsLine', render.obs)
   text('fundVal', render.fund, `ck-mono ${render.fundNegative ? 'ck-fill-red' : 'ck-fill-green'}`)
