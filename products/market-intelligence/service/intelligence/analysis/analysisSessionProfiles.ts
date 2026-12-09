@@ -191,10 +191,12 @@ export const sessionOpenProfile: SessionProfile = Object.freeze({
   questions: specsOf(sessionOpenQuestions, SESSION_OPEN_METRICS, ['previous', 'judgement'], ['expectation']),
   narrative: {
     labels: 'session-open' as const,
+    // 顺序按 skill（用户 2026-12-06 定的那一版）：过去 8 小时 → 原因 → 后面 8 小时 → 动作。
+    // 2026-12-09：实现曾把「预期」排在「原因」前面，与 skill 不一致，已改回。
     sections: [
       { key: 'previous' as const, from: ['previous'] as const },
-      { key: 'expectation' as const, from: ['expectation'] as const },
       { key: 'judgement' as const, from: ['judgement'] as const },
+      { key: 'expectation' as const, from: ['expectation'] as const },
       { key: 'plan' as const, from: ['plan'] as const }
     ] as const
   },

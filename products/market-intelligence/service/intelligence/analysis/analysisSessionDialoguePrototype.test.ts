@@ -86,10 +86,11 @@ describe('四问一答的原型件', () => {
     expect(body).toContain('后面 8 小时预期')
     expect(body).toContain('原因')
     expect(body).toContain('操作建议')
-    // 顺序就是读者读的顺序，不是问的顺序。
-    expect(body.indexOf('过去 8 小时')).toBeLessThan(body.indexOf('后面 8 小时预期'))
-    expect(body.indexOf('后面 8 小时预期')).toBeLessThan(body.indexOf('原因'))
-    expect(body.indexOf('原因')).toBeLessThan(body.indexOf('操作建议'))
+    // 顺序就是读者读的顺序，也等于 skill 写的那一版（用户 2026-12-06 定、2026-12-09 复查）：
+    // 过去 8 小时 → 原因 → 后面 8 小时 → 动作。实现曾把「预期」放在「原因」前面，已改回。
+    expect(body.indexOf('过去 8 小时')).toBeLessThan(body.indexOf('原因'))
+    expect(body.indexOf('原因')).toBeLessThan(body.indexOf('后面 8 小时预期'))
+    expect(body.indexOf('后面 8 小时预期')).toBeLessThan(body.indexOf('操作建议'))
     // 建议与避免各自成段（各占一行），不许并成一句。
     expect(body).toMatch(/建议：等回踩确认再分批\n避免：在第一根放量里追/u)
     expect(body).not.toContain('方向：偏空')

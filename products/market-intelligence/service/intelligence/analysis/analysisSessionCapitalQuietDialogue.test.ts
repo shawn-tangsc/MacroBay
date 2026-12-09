@@ -147,16 +147,16 @@ describe('资金面平静日短版', () => {
     expect(record.value.conclusion.dataGaps.join('')).not.toContain('动作那一段出现了数字')
   })
 
-  it('真正的数值仍然拦：动作段写「−0.5%」按缺口处理', async () => {
+  it('动作段写了数字也照发（不再按写法拦，用户 2026-12-10）', async () => {
+    // 从前这条是「动作段出现数字 → 按缺口处理」。用户 2026-12-09/10 定：**只有形状能判失败**，
+    // 内容对不上只记录。所以正文原样保留，不再替换成兜底句。
     const result = await run(QUIET_FACTS, asker([], { action: '跌 −0.5% 再进，先减半。' }))
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     const record = dialogueRecordOf({ dialogue: result, profile: sessionProfileOf(result.profileId) })
-    // 这一段写成缺口句（读者看得到「为什么没有动作」），而不是把数字端上去。
-    expect(record.value.sessionNarrative.plan).not.toContain('0.5')
-    // 「动作段不许写数字」那条正则已按用户口径删除（2026-12-09）：现在由**事实核对**拦——
-    // 这个数在快照里查不到，所以照样落缺口。读者看到的结果不变，判据换了一条。
-    expect(record.value.conclusion.dataGaps.join('')).toContain('引用的数字在本次读数里找不到出处')
+    // 正文原样留着：−0.5% 不被换掉、也不被当成缺口句。
+    expect(record.value.sessionNarrative.plan).toContain('−0.5%')
+    expect(record.value.conclusion.dataGaps.join('')).not.toContain('动作那一段出现了数字')
   })
 
   it('非平静日走完整五问（把噪音带改小这条必须红）', async () => {

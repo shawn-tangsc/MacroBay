@@ -274,16 +274,14 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
           ? positioningNarrativeSectionLabels[language]
           : sessionNarrativeSectionLabels[language]
   /**
-   * 顺序也按档取，不只换标题：日历发布是「发布 → 关键变量 → 传导与定价 → 情景与动作」，
-   * 盘口与资金面是「先看当下、再看预期、再说为什么」。只换标题不换顺序，读者会读到
-   * 一段讲发布、下一段突然讲预期。
+   * 四段顺序**全档统一**：过去这一段 → 为什么（原因/性质）→ 后面怎么走 → 怎么做。
+   *
+   * 2026-12-09 用户口径（Chief 批准）：盘口按 skill 就是「过去 8 小时 → 原因 → 后面 8 小时 → 动作」，
+   * 实现却把「后面 8 小时预期」排在「原因」前面，读者会比预期早一段看到预期。别的档（资金面
+   * 流向→持续性→背离、持仓→费率、水平→证据→印证、发布→变量→传导）同样是「先讲已发生的与为什么，
+   * 再讲接下来」——所以不再按档分叉，只留这一个顺序。
    */
-  const order: readonly ('previous' | 'judgement' | 'expectation' | 'plan')[] = input.quiet === true
-    // 短版四段：结论 → 依据 → 判断 → 操作建议（用户 2026-12-07：四段齐全，手动/自动一样）。
-    ? ['previous', 'judgement', 'expectation', 'plan']
-    : input.kind === 'calendar-event' || input.kind === 'market-state'
-      ? ['previous', 'judgement', 'expectation', 'plan']
-      : ['previous', 'expectation', 'judgement', 'plan']
+  const order = ['previous', 'judgement', 'expectation', 'plan'] as const satisfies readonly ('previous' | 'judgement' | 'expectation' | 'plan')[]
   const planCopy = language === 'zh-CN' ? { suggested: '建议：', avoid: '避免：' } : { suggested: 'Do: ', avoid: 'Avoid: ' }
   const body = (text: string) => text.trim() === '' ? (language === 'zh-CN' ? '这次没拿到。' : 'Not available this time.') : text.trim()
   const sectionOf = (key: 'previous' | 'judgement' | 'expectation' | 'plan'): string => key === 'plan'

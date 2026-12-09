@@ -12,7 +12,8 @@ describe('档位配置', () => {
   it('盘口：五问，前两问骨架，四段按读者顺序', () => {
     expect(sessionOpenProfile.questions.map(q => q.id)).toEqual(['previous', 'judgement', 'expectation', 'plan', 'chip'])
     expect(sessionOpenProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['previous', 'judgement'])
-    expect(sessionOpenProfile.narrative.sections.map(s => s.key)).toEqual(['previous', 'expectation', 'judgement', 'plan'])
+    // 顺序与 skill 一致：过去 8 小时 → 原因 → 后面 8 小时 → 动作（2026-12-09 修正）。
+    expect(sessionOpenProfile.narrative.sections.map(s => s.key)).toEqual(['previous', 'judgement', 'expectation', 'plan'])
     expect(sessionOpenProfile.triggerBrief).toBeUndefined()
   })
 
