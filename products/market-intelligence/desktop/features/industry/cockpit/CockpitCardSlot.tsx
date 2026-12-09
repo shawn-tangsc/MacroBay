@@ -5,6 +5,7 @@ import type { useDashboardRatio } from '../../../pages/intelligence/useDashboard
 import type { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { cockpitCardInputs, cockpitCardView, cockpitRenderFromView } from './cockpitCardData'
+import { cockpitCardStatusTone } from './cockpitCardStatusTone'
 
 import { CockpitCard } from './CockpitCard'
 import { staticCockpitRender } from './cockpitStaticRender'
@@ -57,23 +58,20 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
     return cockpitRenderFromView(view, props.text, formatTime)
   }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, formatTime])
   /**
-   * 卡头警告灯的四档（用户 2026-12-09 定）：
-   * - `bad`：主力读数读失败（持仓这条读不到）；
-   * - `muted`：全部未接（三路都没有数）；
-   * - `warn`：有一路未接但主体可读；
-   * - `ok`：三路都读到。
+   * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：**四路（持仓、费率、多空比、清算）
+   * 全部调不通才红**；部分不通/部分未接/旧读数黄；全通且新绿；全部未接灰。
+   *
+   * 判据收在 `cockpitCardStatusTone` 一个纯函数里，而且看的是**这四份源状态**，
+   * 不再拿「某个槽位渲染成了未接」回推——那样费率、多空比、清算坏掉时灯不会变，
+   * 只有持仓坏却红，判据写错了对象。
    * 颜色只是提示，读屏靠 `aria-label` 的状态词（闭集 `ui.cardStatus.*`）。
    */
-  const notConnected = props.text.notConnected
-  const positioningMissing = render.rv1 === notConnected
-  const fundingMissing = render.fund === notConnected
-  const ratioMissing = render.ratios.topPositions === notConnected
-  const missing = [positioningMissing, fundingMissing, ratioMissing]
-  const tone: 'ok' | 'warn' | 'bad' | 'muted' = props.positioning?.state === 'unavailable'
-    ? 'bad'
-    : missing.every(Boolean)
-      ? 'muted'
-      : missing.some(Boolean) ? 'warn' : 'ok'
+  const tone = cockpitCardStatusTone({
+    ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
+    ...(props.funding === undefined ? {} : { funding: props.funding }),
+    ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
+    ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
+  })
   return (
     <div className="mi-cockpit-card-slot">
       <CockpitCard

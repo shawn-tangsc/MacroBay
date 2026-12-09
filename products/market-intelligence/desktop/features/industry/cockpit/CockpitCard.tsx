@@ -132,13 +132,12 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         <h2 data-card-title-with-zodiac>
           <CardZodiacName moduleId="open-interest" /><span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
         </h2>
-        {/* 灯在徽记与卡名之间：DOM 写在 h2 之后、靠 order 排第 2 位，读屏先念卡名再念状态词。 */}
+        {/* 灯在徽记与卡名之间：DOM 写在 h2 之后、靠 order 排第 2 位，读屏先念卡名再念状态词。
+            状态词由组件自己按平台词表解析（`ui.cardStatus.*`）：产品词表里没有这几个平台键，
+            以前把产品解析器塞进来，读屏读到的是空串。 */}
         {props.tone === undefined ? null : (
           <span data-card-head-light>
-            <CardStatusLight
-              tone={props.tone}
-              ariaLabelKey={`ui.cardStatus.${props.tone}`}
-              resolveText={resolveText} />
+            <CardStatusLight tone={props.tone} />
           </span>
         )}
         {/* 卡名后紧跟 ⓘ（4px）：描述性文字默认不可见，悬停/聚焦才出。 */}

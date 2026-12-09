@@ -236,7 +236,11 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
               funding={props.funding}
               window={props.window}
               onWindowChange={props.onWindowChange}
-              text={props.positioningText} />
+              text={props.positioningText}
+              /* 卡头灯算的是**这张卡的四路源**：多空比与足迹的行不在这里画（抽屉各自成段），
+                 但它们的读数要交给卡，否则灯会把「没画这一行」误判成「没接入」而常亮黄。 */
+              {...(props.ratio === undefined ? {} : { ratioState: props.ratio })}
+              {...(props.footprint === undefined ? {} : { footprintState: props.footprint })} />
           : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="series">{text.notConnected}</p>}
       </Section>
       <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow}>

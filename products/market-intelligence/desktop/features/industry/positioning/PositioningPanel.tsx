@@ -1,13 +1,13 @@
 import { ChevronRight, CircleSlash, Info } from 'lucide-react'
-import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
+import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { useEffect, useState } from 'react'
 
 import { Button, Switch } from 'antd'
 import { Segmented } from '@platform/ui/components/segmented'
+import { CardStatusLight } from '@platform/ui/components/card-status-light'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { IconButton } from '@platform/ui/components/icon-button'
-import { Modal } from '@platform/ui/components/modal'
 import { Popover } from '@platform/ui/components/popover'
 import { Tooltip } from '@platform/ui/components/tooltip'
 import { STATE_VIEW_ACTION_KEYS, useStateViewText } from '@platform/ui/components/state'
@@ -26,7 +26,6 @@ import {
   type DashboardSignalChip
 } from '../../../pages/intelligence/dashboardOpenInterestModel'
 
-import { SignalDetail } from '../shared'
 import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
 import { PositioningChartBody, PositioningChartSkeleton } from './PositioningChart'
 import { PositioningRatioChart } from './PositioningRatioChart'
@@ -34,6 +33,8 @@ import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio
 import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { usePositioningReadings } from './usePositioningReadings'
+import { positioningCardStatusTone } from './positioningCardStatusTone'
+import { PositioningSignalDialog } from './positioningSignalDialog'
 import { positioningLiquidationNote, positioningLiquidationNoteText } from './positioningLiquidationNote'
 import type { FootprintAsset } from '../../../../contracts/footprintDensity'
 import { footprintLiquidationBands } from './positioningFootprintModel'
@@ -48,7 +49,7 @@ import {
   type PositioningCells,
   type PositioningCellState
 } from '../../../pages/intelligence/dashboardPositioningSourceState'
-import { positioningNoteKeys, resolvePositioningNote } from './positioningNotes'
+import { resolvePositioningNote } from './positioningNotes'
 // 三态怎么画在独立模块里：句式落在结构行上，卡片骨架不动（用户 2026-11-11 定的形态）。
 import { SourceStateLine, type SourceStateLineView } from './positioningSourceState'
 
@@ -136,6 +137,18 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
     ...(onRatioAssetChange === undefined ? {} : { onRatioAssetChange })
   })
   const formatTime = useShellTimeFormat()
+  /**
+   * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：持仓、费率、多空比、足迹四路源，
+   * 全部调不通才红；部分不通/部分未接/旧读数黄；全通且新绿；全部未接灰。
+   * 判据收在 `positioningCardStatusTone` 里（与合约驾驶舱共用 `cardSourceTone`），卡面不各判一套。
+   */
+  const tone = positioningCardStatusTone({
+    positioning,
+    funding,
+    ...(cells === undefined ? {} : { cells }),
+    ratio: ratio.state,
+    footprint: footprint.state
+  })
   const resolveProductKey = useProductTextKey()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
   const resolveNote = resolvePositioningNote(useShellLanguage())
@@ -160,11 +173,15 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   // 这行只在整卡可用时存在，但 JSX 里读不到那个收窄：把重读入口先取出来。
   const reloadPositioning = positioning.state === 'available' ? positioning.onReload : undefined
   const header = (extra?: React.ReactNode, showTabs = true) => (
-    <header className="mi-positioning-panel__head">
+    <header className="mi-positioning-panel__head" data-card-head>
+      {/* 卡头顺序（ui-rules §5）：徽记 22 → 灯 → 卡名。灯在 DOM 里写在 h2 之后、靠 order 排第 2，
+          读屏念「卡名 → 状态词」；灯不进 h2。抽屉里（embedded）没有徽记，顺序退化成「灯 → 卡名」。 */}
+      {embedded ? null : <CardZodiacMark moduleId="open-interest" glyphOnly />}
       <h2 {...(embedded ? {} : { 'data-card-title-with-zodiac': '' })}>
-        {embedded ? null : <CardZodiacMark moduleId="open-interest" />}
+        {embedded ? null : <CardZodiacName moduleId="open-interest" />}
         <span className="mi-card-zodiac__card-name">{text.pairTitle}</span>
       </h2>
+      <span data-card-head-light><CardStatusLight tone={tone} /></span>
       {alertChip ? (
         // 说明与点击并存：说明是规则/窗口/「这是推断值」那一句，悬停与聚焦都能读到；气泡在下、
         // 点在牌子上。牌子本身不重建（弹层打开时只让气泡让位），焦点回位才落得回它身上。
@@ -291,50 +308,16 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
             : null}
         </>
       )}
-      {/*
-        弹层里三组，讲的是同一件事的三个层次：这次读数是什么、这张卡在读什么、口径上哪里容易读错。
-        读数原先挂在牌子下面就地展开；牌子现在只开这一个弹层，那些数字跟着进来，否则它们没有第二个家。
-
-        `mi-sample-surface` 挂在弹层根上：弹窗 portal 到 `<body>`，页面根上的门户色板到不了这里，
-        不带它，`--mi-dashboard-*` 会全部解析成空（资金流那张卡的柱子就这样透明过一次）。
-      */}
       {alertChip ? (
-        <Modal open={dialogOpen} width="standard"
-          ariaLabelKey="pages.intelligence.portal.dashboard.positioning.signalDetailsTitle"
+        <PositioningSignalDialog
+          open={dialogOpen}
           onClose={() => setDialogOpen(false)}
-          className="mi-sample-surface mi-positioning-panel__help-modal"
-          destroyOnHidden
-          resolveText={resolveProductKey}>
-          <div className="mi-positioning-panel__help-dialog">
-            {/* 标题行：标题文字在前、ⓘ 紧跟其后，同一行、间距 4px（用户 2026-11-08 的截图：
-                「这个 icon hover 给我放到标题边上不行吗」）。**不许**推到行尾——`space-between`
-                与 `margin-left: auto` 会让图标和它解释的文字脱钩。弹层因此改成无头、标题画在正文第一行。 */}
-            <div className="mi-positioning-panel__dialog-head">
-              <h3 className="mi-positioning-panel__dialog-title">{text.signalDetailsTitle}</h3>
-              <Popover lines={positioningNoteKeys.map(labelKey => ({ labelKey }))} resolveText={resolveNote}
-                trigger={triggerProps => (
-                  <IconButton {...triggerProps}
-                    ariaLabelKey="pages.intelligence.portal.dashboard.positioning.helpDetailsLabel"
-                    icon={Info} resolveText={resolveProductKey} size="sm" variant="plain" />
-                )} />
-            </div>
-            <SignalDetail
-              id="mi-positioning-signal-detail"
-              titleKey="pages.intelligence.portal.dashboard.positioning.signalDetailsTitle"
-              rows={[
-                // 第一行回答「这次分析到哪一步」：读者点开牌子最先想知道的是分析会不会来。
-                ...(analysisSentence ? [{ labelKey: 'pages.intelligence.portal.dashboard.signalAnalysis.label', value: analysisSentence }] : []),
-                // The rule's own words, never its internal id: the reader came to check the reading,
-                // not to learn a code name.
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsRule', value: text.signalDetailsRuleName },
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsWindow', value: text.window15m },
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsDrop', value: formatDashboardChange(alertChip.dropPct) },
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsVolume', value: `${alertChip.volumeMultiple.toFixed(1)}×` },
-                { labelKey: 'pages.intelligence.portal.dashboard.positioning.signalDetailsObservedAt', value: formatTime(alertChip.observedAt) }
-              ]}
-              noteKey="pages.intelligence.portal.dashboard.positioning.signalDetailsNote" />
-          </div>
-        </Modal>
+          chip={alertChip}
+          {...(analysisSentence ? { analysisSentence } : {})}
+          observedAt={formatTime(alertChip.observedAt)}
+          text={text}
+          resolveProductKey={resolveProductKey}
+          resolveNote={resolveNote} />
       ) : null}
       {allCellsDisabled ? (
         /* 两格都没启用：读者这一屏还没有可以读的数。数据区整块盖共享遮罩，居中一颗「启用数据」；
