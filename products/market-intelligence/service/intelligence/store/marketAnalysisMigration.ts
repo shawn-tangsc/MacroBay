@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { ensureRunColumns } from './marketAnalysisColumns'
 import { migrateAnalysisIo } from './marketAnalysisIoStore'
+import { createWorkLogSchema } from './workLogStore'
 
 /**
  * 分析库的建表与增量迁移（R43/A 笔的 `analysis_kind` 也在这里）。
@@ -59,6 +60,9 @@ export function migrateAnalysisSchema(database: DatabaseSync, schemaVersion: num
     // cannot ride on the snapshot's six archive columns (a repair or a retry would overwrite the
     // first answer — the one a post-mortem needs). Purely additive, so old databases keep every row.
     migrateAnalysisIo(database)
+    // 十二生肖殿：新表（不是新列），与本次迁移同一个事务建。幂等，重复启动只再确认一次；
+    // 库版本号 7→8 另起一笔补（等未羊线把这一带的在途改动落库后再动那一行）。
+    createWorkLogSchema(database)
     database.exec('commit')
   } catch (error) {
     try { database.exec('rollback') } catch { /* preserve original failure */ }

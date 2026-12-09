@@ -1,0 +1,247 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import type { WorkLogAppendedPayload } from '../../../contracts/intelligenceWorkLogEvent'
+import {
+  workLogAiActionStatuses,
+  workLogEventKinds,
+  workLogPolicy,
+  workLogRuleTriggerStatuses,
+  workLogStatusesOf,
+  zodiacActorKeys,
+  type WorkLogAppendedEntry,
+  type WorkLogEntryInput
+} from '../../../contracts/workLog'
+import { workLogActorOf } from '../../../contracts/workLogActors'
+
+/**
+ * 十二生肖殿的工作日志表：建表 + **唯一写者** `appendWorkLog`（设计 §2、§5、§7）。
+ *
+ * 这张表只做两件事，做别的都会把它变成第二个真相：
+ * 1. **记事实**：一行 = 一次状态变化。同一次工作从排队到终态追加多行（`work_key` 相同、
+ *    `revision` 递增），**不原地 UPDATE**——原地改状态不产生新 `seq`，增量读口永远看不见它。
+ * 2. **给游标**：`seq` 用 `AUTOINCREMENT`，只增不重用。保留期删老行后，普通主键会在删到最大行
+ *    之后**重用编号**，持有游标的读者会静默漏行；AUTOINCREMENT 让删行只留下「跳过已删」的空洞。
+ *
+ * 列与 CHECK 逐字来自设计 §2；三个闭集从 `contracts/workLog.ts` 取，代码与库认同一份。
+ */
+
+/** 闭集拼进 SQL：值来自契约那份唯一清单，不在这里手抄。 */
+function sqlList(values: readonly string[]): string {
+  return values.map((value) => `'${value}'`).join(',')
+}
+
+const EVENT_KINDS_SQL = sqlList(workLogEventKinds)
+const RULE_TRIGGER_STATUSES_SQL = sqlList(workLogRuleTriggerStatuses)
+const AI_ACTION_STATUSES_SQL = sqlList(workLogAiActionStatuses)
+const ACTOR_KEYS_SQL = sqlList(zodiacActorKeys)
+
+/**
+ * 建表与四个索引（幂等）。
+ *
+ * 调用有两处：迁移（`migrateAnalysisSchema`，与其它表同一个事务）和写者自己（构造时建，
+ * 单独拿一份库的用例与装配都靠它）。两处都 `if not exists`，重复启动不重建、不加列。
+ */
+export function createWorkLogSchema(database: DatabaseSync): void {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS ${workLogPolicy.table} (
+      seq                    INTEGER PRIMARY KEY AUTOINCREMENT,
+      id                     TEXT    NOT NULL UNIQUE,
+      work_key               TEXT    NOT NULL,
+      revision               INTEGER NOT NULL CHECK (revision >= 1),
+      schema_version         INTEGER NOT NULL,
+      payload_schema_version INTEGER NOT NULL,
+      occurred_at            TEXT    NOT NULL,
+      recorded_at            TEXT    NOT NULL,
+      event_kind             TEXT    NOT NULL CHECK (event_kind IN (${EVENT_KINDS_SQL})),
+      status                 TEXT    NOT NULL CHECK (
+                               (event_kind = 'rule-trigger' AND status IN (${RULE_TRIGGER_STATUSES_SQL}))
+                            OR (event_kind = 'ai-action'    AND status IN (${AI_ACTION_STATUSES_SQL}))),
+      actor_key              TEXT    NOT NULL CHECK (actor_key IN (${ACTOR_KEYS_SQL})),
+      module_id              TEXT,
+      trigger_rule_id        TEXT,
+      title_key              TEXT    NOT NULL,
+      title_params_json      TEXT    NOT NULL DEFAULT '{}',
+      detail_ref_json        TEXT    NOT NULL DEFAULT '{}',
+      payload_json           TEXT    NOT NULL DEFAULT '{}'
+    )
+  `)
+  // 一次工作链的身份：(work_key, revision) 唯一，重复写同一个 revision 是装配错误，抛出来而不是覆盖。
+  database.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ux_mi_work_log_work_revision ON ${workLogPolicy.table} (work_key, revision)`)
+  // 殿列表的默认顺序：最近发生的在前（ISO UTC 字符串可直接比较，见 `requireUtcInstant`）。
+  database.exec(`CREATE INDEX IF NOT EXISTS ix_mi_work_log_occurred ON ${workLogPolicy.table} (occurred_at DESC, seq DESC)`)
+  // 状态条按只数取最近一条 / 有没有 running。
+  database.exec(`CREATE INDEX IF NOT EXISTS ix_mi_work_log_actor ON ${workLogPolicy.table} (actor_key, seq DESC)`)
+  // 视图预设（event_kind 过滤）与按类别的增量。
+  database.exec(`CREATE INDEX IF NOT EXISTS ix_mi_work_log_kind ON ${workLogPolicy.table} (event_kind, seq DESC)`)
+}
+
+export type WorkLogStoreOptions = Readonly<{
+  /**
+   * 提交之后叫醒读方一次，载荷只有 `{ maxSeq }`（事件是叫醒不是事实，见事件契约）。
+   *
+   * 由调用方注入而不是在这里 import 平台 IPC：存储层不许知道产品事件通道长什么样，
+   * 用例里也好换成数组来数「发了几次」。
+   */
+  emitAppended?: (payload: WorkLogAppendedPayload) => void
+}>
+
+export type WorkLogStore = Readonly<{
+  /** **唯一写入口**：所有行都从这里进库（W1–W6 都不许自己拼 SQL）。 */
+  appendWorkLog: (entry: WorkLogEntryInput) => WorkLogAppendedEntry
+}>
+
+export function createWorkLogStore(database: DatabaseSync, options: WorkLogStoreOptions = {}): WorkLogStore {
+  const emitAppended = options.emitAppended
+  /** 外层事务里写完、还没到提交时刻的那批最大 seq（同批只叫醒一次）。 */
+  let pendingMaxSeq = 0
+  let flushScheduled = false
+
+  // 构造即建表：装配与用例都不该先 append 一次才让表存在（旧库重开只再确认一次表）。
+  createWorkLogSchema(database)
+
+  /**
+   * 叫醒读方。**叫醒失败不许把已经提交的写入变成失败**：事件会丢、会成为多一次空拉取，
+   * 但行已经在库里，下一次 append 或页面重载都会把游标补上。
+   */
+  function emitNow(maxSeq: number): void {
+    if (emitAppended === undefined) return
+    try {
+      emitAppended(Object.freeze({ maxSeq }))
+    } catch {
+      // 见上：叫醒是叫醒，不是事实。
+    }
+  }
+
+  /**
+   * 写在**调用方的事务**里时，`appendWorkLog` 不知道外层什么时候提交，于是把叫醒排到本次同步块
+   * 之后的第一个微任务——库的事务都是同步的（`DatabaseSync`），那一刻外层已经提交。
+   *
+   * 三道保险，缺一条都会变成「事件说写了、读者拉不到」：
+   * 1. 还在事务里（跨 tick 的异常事务）就不叫醒，把 `maxSeq` 留给下一次 append 合并；
+   * 2. 行不在库里（外层回滚了）就不叫醒——回滚不该发事件；
+   * 3. 同一批多行 / 同一事务多次 append 只发一次，取最大 seq。
+   */
+  function scheduleAfterCommit(maxSeq: number): void {
+    pendingMaxSeq = Math.max(pendingMaxSeq, maxSeq)
+    if (flushScheduled) return
+    flushScheduled = true
+    queueMicrotask(flushPending)
+  }
+
+  function flushPending(): void {
+    flushScheduled = false
+    if (pendingMaxSeq <= 0) return
+    if (database.isTransaction) return
+    const maxSeq = pendingMaxSeq
+    pendingMaxSeq = 0
+    const present = database.prepare(`select 1 as present from ${workLogPolicy.table} where seq = ?`).get(maxSeq) !== undefined
+    if (present) emitNow(maxSeq)
+  }
+
+  function appendWorkLog(entry: WorkLogEntryInput): WorkLogAppendedEntry {
+    validateWrite(entry)
+    const declaration = workLogActorOf(entry.actorKey)
+    const id = workLogRowId(entry)
+
+    const ownTransaction = !database.isTransaction
+    if (ownTransaction) database.exec('begin immediate')
+    let seq: number
+    try {
+      const result = database.prepare(`
+        insert into ${workLogPolicy.table} (
+          id, work_key, revision, schema_version, payload_schema_version,
+          occurred_at, recorded_at, event_kind, status, actor_key,
+          module_id, trigger_rule_id, title_key, title_params_json, detail_ref_json, payload_json
+        ) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `).run(
+        id, entry.workKey, entry.revision, workLogPolicy.schemaVersion,
+        declaration.payloadSchemaVersion,
+        entry.occurredAt, entry.recordedAt, entry.eventKind, entry.status, entry.actorKey,
+        entry.moduleId ?? null, entry.triggerRuleId ?? null, entry.titleKey,
+        jsonOf(entry.titleParams), jsonOf(entry.detailRef), jsonOf(entry.payload)
+      )
+      seq = Number(result.lastInsertRowid)
+      if (ownTransaction) database.exec('commit')
+    } catch (error) {
+      // 自己的事务自己收；外层事务抛出去，由外层回滚。
+      if (ownTransaction) {
+        try { database.exec('rollback') } catch { /* 保留原始失败 */ }
+      }
+      throw error
+    }
+    // 提交之后才叫醒（同事务的调用方由微任务兜住，见 `scheduleAfterCommit`）。
+    if (ownTransaction) emitNow(seq)
+    else scheduleAfterCommit(seq)
+    return appendedEntry(entry, { seq, id, payloadSchemaVersion: declaration.payloadSchemaVersion })
+  }
+
+  return Object.freeze({ appendWorkLog })
+}
+
+/** 行身份：`${work_key}:${revision}`（设计 §2 的 `id` 定义）。 */
+export function workLogRowId(entry: Readonly<{ workKey: string; revision: number }>): string {
+  return `${entry.workKey}:${entry.revision}`
+}
+
+/** 写进去的那一行：入参 + 库给的游标 + 登记表决定的版本（调用方不许自报这两样）。 */
+function appendedEntry(
+  entry: WorkLogEntryInput,
+  base: Readonly<{ seq: number; id: string; payloadSchemaVersion: number }>
+): WorkLogAppendedEntry {
+  return entry.eventKind === 'rule-trigger'
+    ? { ...entry, ...base }
+    : { ...entry, ...base }
+}
+
+/**
+ * 一次写入的契约校验。**库里的 CHECK 是最后一道**，这里先给出说得清的错误码：
+ * 写点接错人、拿别只的标题键、状态与类别不配对，都应该在写之前就炸出名字，而不是等 SQLite 报
+ * `CHECK constraint failed` 让人去猜是哪一列。
+ */
+function validateWrite(entry: WorkLogEntryInput): void {
+  const declaration = workLogActorOf(entry.actorKey)
+  // 未启用的两只没有写点：有人给它们写行就是写点接错了。
+  if (!declaration.enabled) throw new Error(`work-log-actor-disabled:${entry.actorKey}`)
+  if (typeof entry.workKey !== 'string' || entry.workKey.trim() === '') throw new Error('work-log-work-key-missing')
+  if (!Number.isInteger(entry.revision) || entry.revision < 1) throw new Error(`work-log-revision-invalid:${entry.revision}`)
+  // 这只登记了哪几类事件：登记表是「它会写什么」的唯一出处，写别类就是接错线。
+  if (!declaration.eventKinds.includes(entry.eventKind)) {
+    throw new Error(`work-log-actor-kind-undeclared:${entry.actorKey}:${entry.eventKind}`)
+  }
+  // 状态必须属于这一类事件（库里的 CHECK 与这里同源）。
+  if (!workLogStatusesOf(entry.eventKind).includes(entry.status)) {
+    throw new Error(`work-log-status-kind-mismatch:${entry.eventKind}:${entry.status}`)
+  }
+  // 规则触发必须说清是哪条规则；AI 动作可空。
+  if (entry.eventKind === 'rule-trigger' && (entry.triggerRuleId ?? '').trim() === '') {
+    throw new Error(`work-log-trigger-rule-missing:${entry.workKey}`)
+  }
+  // 行标题只许用这只登记过的键：写句子、或抄别只的键都不行（可见文案零字面量）。
+  if (typeof entry.titleKey !== 'string' || entry.titleKey === '') {
+    throw new Error(`work-log-title-key-missing:${entry.actorKey}`)
+  }
+  if (!declaration.titleKeys.includes(entry.titleKey)) {
+    throw new Error(`work-log-title-key-undeclared:${entry.actorKey}:${entry.titleKey}`)
+  }
+  requireUtcInstant(entry.occurredAt, 'occurred-at')
+  requireUtcInstant(entry.recordedAt, 'recorded-at')
+}
+
+/**
+ * 时刻必须是 `Date.prototype.toISOString()` 的形状。
+ *
+ * 不是为了好看：`occurred_at` 的倒序索引与游标比较都靠**字符串直接比**，混进
+ * `2026-12-09T05:00:00Z`（没有毫秒）会让同一天的排序出错。UTC 也在这里钉死——读者看不见的
+ * 记账一律 UTC（团队时区口径），本地时区字符串会在排序里排到错误的一天。
+ */
+function requireUtcInstant(value: string, field: string): void {
+  if (typeof value !== 'string' || value === '') throw new Error(`work-log-${field}-missing`)
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString() !== value) {
+    throw new Error(`work-log-${field}-not-utc:${value}`)
+  }
+}
+
+function jsonOf(value: Readonly<Record<string, unknown>> | undefined): string {
+  return JSON.stringify(value ?? {})
+}

@@ -18,6 +18,7 @@ import { analysisNewsInterpretationResultText } from './text/pages/analysisNewsI
 import { releaseTimeWords } from './text/releaseTimeWords'
 import { macroCalendarText } from './text/settings/macroCalendar'
 import { intelligenceSourcesText } from './text/settings/intelligenceSources'
+import { workLogText } from './text/pages/workLog'
 
 
 /**
@@ -497,6 +498,7 @@ mi: miText['zh-CN'],
           },
           analysisDrawer: { title: '分析时间轴', open: '分析时间轴', failureList: '失败明细', close: '关闭' },
           dashboard: {
+            workLog: workLogText['zh-CN'],
             cockpit: {
               title: '戌狗 · 合约驾驶舱',
               assetGroup: '驾驶舱看哪个资产',
@@ -2731,6 +2733,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
           },
           analysisDrawer: { title: 'Analysis timeline', open: 'Analysis timeline', failureList: 'Failure details', close: 'Close' },
           dashboard: {
+            workLog: workLogText['en-US'],
             cockpit: {
               title: 'Dog · Perpetual cockpit',
               assetGroup: 'Which asset the cockpit shows',
