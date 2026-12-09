@@ -143,12 +143,17 @@ describe('触发句说「发生了什么事」，不说规则名（用户 2026-1
       rangeBreakLow: '刚刚 {leg} 跌破了最近三天的最低点：从 {from} 跌到 {to}，跌了 {pct}%。',
       sharpMove: '刚刚 {leg} 15 分钟动了 {pct}%，比平常快得多。',
       flip: '几条线的走势从一种组合换成了另一种。',
+      flipFromTo: '刚刚几条线的走势从「{from}」变成了「{to}」。',
+      flipNow: '现在几条线的走势是「{to}」。',
+      flipUnknown: '刚刚几条线换了个样，但哪种组合都对不上。',
+      flipGap: '这次没拿到前后是哪两种组合。',
       noMatch: '几条线的走势凑不成任何已知组合。',
       schedule: '到点了，{slot}开盘。',
       legBtc: 'BTC', legEth: 'ETH', legNasdaq: '纳指', legDxy: '美元', legGold: '黄金',
       slotAsia: '亚洲盘', slotEurope: '欧洲盘', slotUs: '美洲盘'
     },
-    legNames: { btc: 'BTC', eth: 'ETH', nasdaq: '纳指', dxy: '美元', gold: '黄金' }
+    legNames: { btc: 'BTC', eth: 'ETH', nasdaq: '纳指', dxy: '美元', gold: '黄金' },
+    scenarioNames: ['钱在躲', '钱变贵', '钱在冒险（还留着保险）', '不怕了', '只有加密在动']
   } as never
 
   it('turns a real range break into what happened, not into a rule name', () => {
@@ -178,5 +183,54 @@ describe('触发句说「发生了什么事」，不说规则名（用户 2026-1
     expect(sentence).toContain('15 分钟动了 0.92%')
     expect(sentence).not.toContain('急动')
     expect(sentence.trimEnd().endsWith('所以现在给你这份分析。')).toBe(true)
+  })
+})
+
+describe('判读变化说清「从哪一种变成哪一种」（2026-12-09）', () => {
+  const names = {
+    ruleUnnamed: '规则未记录', ruleMissing: '这次没拿到触发规则的名字',
+    triggerSentence: '{rule}', triggerSentenceNoReadings: '{rule}',
+    rule: {}, value: {},
+    triggerWhat: {
+      whyNow: '所以现在给你这份分析。',
+      rangeBreakHigh: 'x', rangeBreakLow: 'x', sharpMove: 'x', schedule: 'x',
+      flip: '几条线的走势从一种组合换成了另一种。',
+      flipFromTo: '刚刚几条线的走势从「{from}」变成了「{to}」。',
+      flipNow: '现在几条线的走势是「{to}」。',
+      flipUnknown: '刚刚几条线换了个样，但哪种组合都对不上。',
+      flipGap: '这次没拿到前后是哪两种组合。',
+      noMatch: 'x',
+      legBtc: 'BTC', legEth: 'ETH', legNasdaq: '纳指', legDxy: '美元', legGold: '黄金',
+      slotAsia: '亚洲盘', slotEurope: '欧洲盘', slotUs: '美洲盘'
+    },
+    legNames: { btc: 'BTC', eth: 'ETH', nasdaq: '纳指', dxy: '美元', gold: '黄金' },
+    scenarioNames: ['钱在躲', '钱变贵', '钱在冒险（还留着保险）', '不怕了', '只有加密在动']
+  } as never
+
+  it('names both combinations when the reading flipped from one to another', () => {
+    const sentence = composeTriggerNote({
+      ruleId: 'reading-flip', dataDay: '2026-12-09',
+      readings: [{ key: 'readingChange', value: 0 }, { key: 'previousLanded', value: 1 }, { key: 'previousScenarioIndex', value: 0 }, { key: 'scenarioIndex', value: 2 }]
+    } as never, names, 'zh-CN') ?? ''
+    expect(sentence).toContain('从「钱在躲」变成了「钱在冒险（还留着保险）」')
+    expect(sentence.trimEnd().endsWith('所以现在给你这份分析。')).toBe(true)
+  })
+
+  it('says plainly when it matches no known combination', () => {
+    const sentence = composeTriggerNote({
+      ruleId: 'reading-no-match', dataDay: '2026-12-09',
+      readings: [{ key: 'readingChange', value: 1 }, { key: 'previousLanded', value: 1 }, { key: 'previousScenarioIndex', value: 4 }, { key: 'scenarioIndex', value: -1 }]
+    } as never, names, 'zh-CN') ?? ''
+    expect(sentence).toContain('哪种组合都对不上')
+  })
+
+  it('never invents a “from” when nothing landed before', () => {
+    // `previousLanded=0`：之前从没落地过，没有「从」可讲——直接说现在是什么。
+    const sentence = composeTriggerNote({
+      ruleId: 'reading-flip', dataDay: '2026-12-09',
+      readings: [{ key: 'readingChange', value: 0 }, { key: 'previousLanded', value: 0 }, { key: 'previousScenarioIndex', value: -1 }, { key: 'scenarioIndex', value: 3 }]
+    } as never, names, 'zh-CN') ?? ''
+    expect(sentence).toContain('现在几条线的走势是「不怕了」')
+    expect(sentence).not.toContain('从「')
   })
 })

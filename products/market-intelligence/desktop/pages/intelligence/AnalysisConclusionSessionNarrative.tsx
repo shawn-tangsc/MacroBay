@@ -41,11 +41,17 @@ export type TriggerNoteNames = Readonly<{
     rangeBreakLow: string
     sharpMove: string
     flip: string
+    flipFromTo: string
+    flipNow: string
+    flipUnknown: string
+    flipGap: string
     noMatch: string
     schedule: string
   }>
   /** 五条腿与盘口槽位的读者名（触发句里要用「BTC」而不是 `btc`）。 */
   legNames: Readonly<Record<string, string>>
+  /** 剧本序号 → 读者名（`readingScenarioIds` 的顺序 + `productText.reading.scenarios` 那一份名字）。 */
+  scenarioNames?: readonly (string | undefined)[]
 }>
 
 /**
@@ -248,7 +254,27 @@ function plainTriggerSentence(
     const pct = `${number(Math.abs(move))}`
     return `${phrases.sharpMove.replace('{leg}', leg).replace('{pct}', pct)}${why}`
   }
-  if (ruleId === 'reading-flip') return `${phrases.flip}${why}`
-  if (ruleId === 'reading-no-match') return `${phrases.noMatch}${why}`
+  if (ruleId === 'reading-flip' || ruleId === 'reading-no-match') {
+    /**
+     * 判读变化（2026-12-09）：账本现在带 `readingChange` / `previousLanded` / 两个序号。
+     * `序号 → 剧本 id → 读者名` 一条链，名字只有 `productText.reading.scenarios` 那一份；
+     * 查不到就写完整缺口句，**不印数字、不编名字**。
+     */
+    const value = (key: string): number | undefined => readingOf(trigger.readings, key)
+    const names2 = names.scenarioNames
+    const nameOf = (index: number | undefined): string | undefined =>
+      index === undefined || index < 0 || names2 === undefined ? undefined : names2[index]
+    const change = value('readingChange')
+    const landed = value('previousLanded')
+    const from = nameOf(value('previousScenarioIndex'))
+    const to = nameOf(value('scenarioIndex'))
+    // 凑不成组合：账本写 readingChange=1。
+    if (change === 1) return `${phrases.flipUnknown}${why}`
+    if (to === undefined) return `${phrases.flipGap}${why}`
+    // 之前从没落地过：没有「从」可讲，直接说现在是什么。
+    if (landed === 0) return `${phrases.flipNow.replace('{to}', to)}${why}`
+    if (from === undefined) return `${phrases.flipGap}${why}`
+    return `${phrases.flipFromTo.replace('{from}', from).replace('{to}', to)}${why}`
+  }
   return undefined
 }

@@ -234,9 +234,17 @@ export function signalBasisOfKey(
   const reading = 'signals' in evidence ? evidence.signals[0] : evidence
   if (reading === undefined) return { ruleId, readings: [] }
   const values = (reading.values ?? {}) as Readonly<Record<string, number>>
+  /**
+   * 判读变化那两条规则要**四个字段一起**读（2026-12-09）：`readingChange`、`previousLanded`、
+   * `previousScenarioIndex`、`scenarioIndex`。原来 `slice(0, 2)` 会把它们切掉几项，
+   * 渲染层就拿不到「换成了哪一种」「之前落地过没有」。键是闭集，多带两个也不会串到别的规则。
+   */
+  const readingKeys = ['readingChange', 'previousLanded', 'previousScenarioIndex', 'scenarioIndex']
   const readings = Object.entries(values)
     .filter(([key, value]) => !COVERAGE_KEYS.has(key) && typeof value === 'number' && Number.isFinite(value))
-    .slice(0, 2)
+    .filter(([key], index) => ruleId.startsWith('reading-')
+      ? readingKeys.includes(key) || index < 2
+      : index < 2)
     .map(([key, value]) => ({ key, value }))
   const observedAt = (reading as { observedAt?: string }).observedAt
   return {

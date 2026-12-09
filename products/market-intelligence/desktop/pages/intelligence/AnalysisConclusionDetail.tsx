@@ -1,4 +1,5 @@
-import { marketStateRuleNamesOf, triggerLegNamesOf } from './analysisTriggerNoteNames'
+import { marketStateRuleNamesOf, scenarioNamesOf, triggerLegNamesOf } from './analysisTriggerNoteNames'
+import { readingScenarioIds } from '../../../service/intelligence/signals/marketStateReadingChange'
 import { Button } from 'antd'
 import { localizeAnalysisMagnitudeUnits, type MarketAnalysisReadableLocale, type MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
@@ -216,6 +217,9 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
   const triggerNote = composeTriggerNote(sessionNarrative?.trigger, ({
     ...(text.triggerOrigin as unknown as Partial<import('./AnalysisConclusionSessionNarrative').TriggerNoteNames>),
     legNames: triggerLegNamesOf(text.triggerOrigin as unknown as Readonly<Record<string, unknown>>),
+    // 剧本读者名在 `productText.reading.scenarios`（与本页别处的类型收窄无关，按需读那一块）。
+    scenarioNames: scenarioNamesOf(readingScenarioIds,
+      ((text as unknown as { reading?: { scenarios?: Readonly<Record<string, string>> } }).reading?.scenarios) ?? {}),
     ruleMissing: (text.triggerOrigin as unknown as { ruleMissing?: string }).ruleMissing ?? text.triggerOrigin.ruleUnnamed,
     triggerWhat: (text.triggerOrigin as unknown as { triggerWhat: import('./AnalysisConclusionSessionNarrative').TriggerNoteNames['triggerWhat'] }).triggerWhat
   } as unknown) as import('./AnalysisConclusionSessionNarrative').TriggerNoteNames, locale, marketStateRuleNamesOf(locale))

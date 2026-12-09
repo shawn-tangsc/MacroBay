@@ -31,3 +31,15 @@ export function triggerLegNamesOf(origin: Readonly<Record<string, unknown>>): Re
     gold: what?.legGold ?? 'gold'
   }
 }
+
+/**
+ * 剧本序号 → 读者名：`readingScenarioIds` 的顺序 + `productText.reading.scenarios` 那一份名字。
+ *
+ * 顺序在服务侧（产出这些序号的那条线），名字在文案表——这里只把两者对齐，不另存一份名字。
+ */
+export function scenarioNamesOf(
+  ids: readonly string[],
+  names: Readonly<Record<string, string>>
+): readonly (string | undefined)[] {
+  return ids.map(id => names[id])
+}
