@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { marketCalendarTierByMetricKey } from './marketCalendarReleaseGroups'
+import { tierOfMetricKey } from './marketCalendarReleaseGroups'
 import { parseWebBackfillJson, type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
 import {
   dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt,
@@ -71,27 +71,42 @@ function candidatesOf(database: DatabaseSync, nowMs: number): readonly WebBackfi
   const table = calendarStandardTablePolicy.eventsTable
   const now = new Date(nowMs).toISOString()
   const from = new Date(nowMs - webBackfillScope.cutoffMs).toISOString()
-  const rows = database.prepare(`select country_code, metric_key, period_key, scheduled_at, time_precision,
-      event_type, values_json, web_backfill_json
+  /**
+   * **日期型行也要进来**（用户 2026-12-10 共识回补）：它们没有 `scheduled_at`，但共识的窗口
+   * 锚在「当天 00:00Z」——以前这条 SQL 把它们整个过滤掉，于是会期日那类事件永远补不到预期。
+   * 实际值/前值仍由判据挡掉（日期型没有时刻就没有超时）。
+   */
+  const rows = database.prepare(`select country_code, metric_key, period_key, scheduled_at, scheduled_date,
+      time_precision, event_type, values_json, web_backfill_json
     from ${table}
-    where scheduled_at is not null and scheduled_at <= ? and scheduled_at >= ?
+    where ((scheduled_at between ? and ?) or (scheduled_at is null and scheduled_date between ? and ?))
       and row_kind = 'release'
-    order by scheduled_at asc`).all(now, from) as Record<string, unknown>[]
+    order by coalesce(scheduled_at, scheduled_date) asc`)
+    // `between` 的上下界顺序不能反过来：以前写成 `<= ? and >= ?`，照抄成 between 会把两界倒置、一行都选不到。
+    .all(from, now, from.slice(0, 10), now.slice(0, 10)) as Record<string, unknown>[]
   const out: WebBackfillRow[] = []
   for (const row of rows) {
     const countryCode = String(row.country_code)
     const metricKey = String(row.metric_key)
     const eventType = String(row.event_type ?? '') as 'economic-indicator' | 'central-bank-activity' | 'financial-event' | 'unknown'
-    const releaseAt = String(row.scheduled_at)
-    const tier = marketCalendarTierByMetricKey[metricKey]
+    // 日期型行没有时刻：锚它自己那一天 00:00Z（共识窗口用得到，其余测度由判据挡掉）。
+    const releaseAt = row.scheduled_at === null || row.scheduled_at === undefined
+      ? `${String(row.scheduled_date)}T00:00:00.000Z`
+      : String(row.scheduled_at)
     const values = readValues(row.values_json)
     const backfill = parseWebBackfillJson(row.web_backfill_json)
+    /** 逐测度有没有值：共识看它自己那一格（标准行给了，或网上已经抓到），不看 `value_state`。 */
+    const hasMeasure = Object.freeze({
+      actual: (values.actual ?? '').trim() !== '' || backfill.actual !== undefined,
+      previous: (values.previous ?? '').trim() !== '' || backfill.previous !== undefined,
+      consensus: (values.consensus ?? '').trim() !== '' || backfill.consensus !== undefined
+    }) as Readonly<Record<'actual' | 'previous' | 'consensus', boolean>>
     for (const measure of ['actual', 'previous', 'consensus'] as const) {
-      const hasValue = (values[measure] ?? '').trim() !== '' || backfill[measure] !== undefined
       const verdict = webBackfillEligibility({
         valueKey: `${countryCode}|${metricKey}|${String(row.period_key)}`, countryCode, metricKey,
-        eventType: isEventType(eventType) ? eventType : 'unknown', releaseAt, hasValue,
-        tier: tier === 1 || tier === 2 || tier === 3 ? tier : undefined,
+        eventType: isEventType(eventType) ? eventType : 'unknown', releaseAt, measure, hasMeasure,
+        // 分级走唯一判据（含「美国的利率发布＝一级」那条规则），不再只查静态表。
+        tier: tierOfMetricKey(metricKey),
         timePrecision: String(row.time_precision) === 'minute' ? 'minute' : 'date'
       }, nowMs)
       if (verdict.kind !== 'enqueue') continue
@@ -204,7 +219,8 @@ async function dispatchRow(
   if (reply.kind === 'found') {
     const write: WebBackfillWriteInput = {
       valueKey: row.valueKey, measure: row.measure, releaseAt: row.releaseAt, value: reply.value,
-      sourceType: reply.sourceType, sourceUrl: reply.sourceUrl, fetchedAt: reply.fetchedAt, snippet: reply.snippet
+      sourceType: reply.sourceType, sourceUrl: reply.sourceUrl, fetchedAt: reply.fetchedAt, snippet: reply.snippet,
+      attemptedAt
     }
     const written = writeWebBackfillValue(database, write)
     if (written.ok) {

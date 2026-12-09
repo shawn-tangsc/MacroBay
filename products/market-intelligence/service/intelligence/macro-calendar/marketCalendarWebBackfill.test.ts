@@ -21,7 +21,8 @@ const release = (over: Partial<WebBackfillRelease> = {}): WebBackfillRelease => 
   metricKey: 'US.CPI.NSA.YOY',
   eventType: 'economic-indicator',
   releaseAt: '2026-12-07T13:30:00.000Z',
-  hasValue: false,
+  measure: 'actual',
+  hasMeasure: { actual: false, previous: false, consensus: false },
   tier: 1,
   timePrecision: 'minute',
   ...over
@@ -82,7 +83,7 @@ describe('范围：只有美国的一/二级指标、美国的央行活动与金
   })
 
   it('已经有值 → 不进队（不抢官方/源值）', () => {
-    expect(webBackfillEligibility(release({ hasValue: true }), at('2026-12-07T13:41:00.000Z')))
+    expect(webBackfillEligibility(release({ hasMeasure: { actual: true, previous: false, consensus: false } }), at('2026-12-07T13:41:00.000Z')))
       .toEqual({ kind: 'skip', reason: 'value-present' })
   })
 })
@@ -135,5 +136,61 @@ describe('表：入队幂等、到点取行、审计一行', () => {
     const count = (db.prepare('select count(*) c from mi_calendar_web_backfill_attempt').get() as { c: number }).c
     expect(count).toBe(1)
     db.close()
+  })
+})
+/**
+ * **共识（预期）回补的窗口与判据**（用户 2026-12-10；Chief 契约 §2.1）。
+ *
+ * 三条分开钉：
+ * - 窗口不同：发布**前 24 小时**起，发布后 **10 分钟**止（其余测度仍是发布后再补）；
+ * - `hasMeasure` 逐测度：有实际值不算「共识已有」，否则有值的那条永远补不到预期；
+ * - 日期型共识：没有时刻就锚当天 00:00Z，窗口放到次日 +10 分钟——宁可多试，不在发布前停手。
+ *
+ * 红证 A1：把窗口末端改成 +1h → 「发布后 30 分钟」那条红。
+ * 红证 A2：让 eligibility 回头读「这条发布有没有值」那把尺子 → 「有实际值、无共识」那条红。
+ */
+describe('共识回补：窗口按测度分、逐测度判有没有值', () => {
+  const consensus = (over: Partial<WebBackfillRelease> = {}): WebBackfillRelease =>
+    release({ measure: 'consensus', ...over })
+
+  it('发布前 24 小时起：前 25 小时不进队、前 23 小时进队', () => {
+    expect(webBackfillEligibility(consensus(), at('2026-12-06T12:30:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-due' })
+    expect(webBackfillEligibility(consensus(), at('2026-12-06T14:30:00.000Z')))
+      .toEqual({ kind: 'enqueue', dueAt: '2026-12-06T13:30:00.000Z' })
+  })
+
+  it('发布后 10 分钟停：+5 分钟还进队、+11 分钟已过期（A1）', () => {
+    expect(webBackfillEligibility(consensus(), at('2026-12-07T13:35:00.000Z')))
+      .toMatchObject({ kind: 'enqueue' })
+    expect(webBackfillEligibility(consensus(), at('2026-12-07T13:41:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'expired' })
+    // 这一拍正好卡在边界上：10 分钟仍在窗口内（宁可多试一次，不提前停手）。
+    expect(webBackfillEligibility(consensus(), at('2026-12-07T13:40:00.000Z')))
+      .toMatchObject({ kind: 'enqueue' })
+  })
+
+  it('有实际值、没有共识 → 共识仍进队（A2：别拿「有没有值」一把尺子量三个测度）', () => {
+    expect(webBackfillEligibility(consensus({ hasMeasure: { actual: true, previous: true, consensus: false } }),
+      at('2026-12-06T14:30:00.000Z'))).toMatchObject({ kind: 'enqueue' })
+    // 已经有共识（源的或已抓到的）→ 不再入队。
+    expect(webBackfillEligibility(consensus({ hasMeasure: { actual: true, previous: true, consensus: true } }),
+      at('2026-12-06T14:30:00.000Z'))).toEqual({ kind: 'skip', reason: 'value-present' })
+  })
+
+  it('日期型共识：锚当天 00:00Z，窗口到次日 +10 分钟；日期型的实际值仍不进队', () => {
+    const session = consensus({ timePrecision: 'date', releaseAt: '2026-12-09T00:00:00.000Z' })
+    // 前 24 小时（12-08 00:00Z）起：早一分钟不进。
+    expect(webBackfillEligibility(session, at('2026-12-07T23:59:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-due' })
+    expect(webBackfillEligibility(session, at('2026-12-08T00:00:00.000Z')))
+      .toMatchObject({ kind: 'enqueue' })
+    // 次日 00:10Z 仍在窗口内，+11 分钟过期。
+    expect(webBackfillEligibility(session, at('2026-12-10T00:10:00.000Z'))).toMatchObject({ kind: 'enqueue' })
+    expect(webBackfillEligibility(session, at('2026-12-10T00:11:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'expired' })
+    // 实际值那一路不变：日期型没有时刻就不进队。
+    expect(webBackfillEligibility(release({ timePrecision: 'date' }), at('2026-12-09T12:00:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-due' })
   })
 })

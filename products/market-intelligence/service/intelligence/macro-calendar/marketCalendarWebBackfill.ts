@@ -31,7 +31,13 @@ export const webBackfillScope = Object.freeze({
   /** 没找到就每小时再试。 */
   retryIntervalMs: 60 * 60 * 1_000,
   /** 超过 24 小时（从发布时刻算）放弃。 */
-  cutoffMs: 24 * 60 * 60 * 1_000
+  cutoffMs: 24 * 60 * 60 * 1_000,
+  /**
+   * **共识（预期）的窗口与上面三档不同**（用户 2026-12-10 拍板）：发布前 24 小时就开始找，
+   * 发布后 10 分钟停。预期是「发布之前要有」的东西，按「发布后再补」的窗口找它永远晚一步。
+   */
+  consensusLeadMs: 24 * 60 * 60 * 1_000,
+  consensusTailMs: 10 * 60 * 1_000
 })
 
 /** 被挡的原因：**闭集**，只有这五个（写进 `last_result` / 审计，不用自由文本）。 */
@@ -47,8 +53,19 @@ export type WebBackfillRelease = Readonly<{
   eventType: 'economic-indicator' | 'central-bank-activity' | 'financial-event' | 'unknown'
   /** 发布时刻（UTC，canonical ISO）：**24 小时窗的锚**。 */
   releaseAt: string
-  /** 该测度现在有没有值（`value_state === 'present'`）。 */
-  hasValue: boolean
+  /**
+   * **这次问的是哪个测度**（用户 2026-12-10 共识回补）：三个测度的窗口不同，
+   * 判据必须知道自己被问的是哪一个，不能拿「这条发布有没有值」一把尺子量三件事。
+   */
+  measure: CalendarWebBackfillMeasure
+  /**
+   * **逐测度**有没有值（`actual` / `previous` / `consensus` 各一格）。
+   *
+   * 以前是一个 `hasValue`，读的是 `value_state === 'present'`——那是 `actual` 的存在性；
+   * 用它判共识，会让「有实际值、没有预期」的发布永远不进共识队列（A2 那条红证）。
+   * 共识有没有值要看它自己：标准行的 consensus，或已抓到的网上共识。
+   */
+  hasMeasure: Readonly<Record<'actual' | 'previous' | 'consensus', boolean>>
   /** 分级：一/二级才有资格（只对经济指标生效）。 */
   tier: 1 | 2 | 3 | undefined
   /** 时间精度：`date` 的行没有时刻，就没有「超时」可言——不进队。 */
@@ -76,9 +93,26 @@ export function webBackfillEligibility(release: WebBackfillRelease, nowMs: numbe
     && release.eventType !== 'central-bank-activity' && release.eventType !== 'financial-event') {
     return { kind: 'skip', reason: 'not-tiered' }
   }
-  if (release.timePrecision === 'date') return { kind: 'skip', reason: 'not-due' }
-  if (release.hasValue) return { kind: 'skip', reason: 'value-present' }
   const releaseMs = Date.parse(release.releaseAt)
+  /**
+   * **共识走它自己的窗口**（用户 2026-12-10）：发布前 24 小时起、发布后 10 分钟止。
+   * 日期型事件没有时刻、锚不住「前 24 小时」，取**当天 00:00Z** 做锚、窗口放到次日 +10 分钟——
+   * 宁可多试几次，也不在发布前停手（这条只对共识生效，其余测度仍按「日期型不进队」）。
+   */
+  if (release.measure === 'consensus') {
+    if (release.hasMeasure.consensus) return { kind: 'skip', reason: 'value-present' }
+    if (!Number.isFinite(releaseMs)) return { kind: 'skip', reason: 'not-due' }
+    const dayMs = 24 * 60 * 60 * 1_000
+    const startMs = releaseMs - webBackfillScope.consensusLeadMs
+    const endMs = release.timePrecision === 'date'
+      ? releaseMs + dayMs + webBackfillScope.consensusTailMs
+      : releaseMs + webBackfillScope.consensusTailMs
+    if (nowMs < startMs) return { kind: 'skip', reason: 'not-due' }
+    if (nowMs > endMs) return { kind: 'skip', reason: 'expired' }
+    return { kind: 'enqueue', dueAt: new Date(startMs).toISOString() }
+  }
+  if (release.timePrecision === 'date') return { kind: 'skip', reason: 'not-due' }
+  if (release.hasMeasure[release.measure]) return { kind: 'skip', reason: 'value-present' }
   if (!Number.isFinite(releaseMs)) return { kind: 'skip', reason: 'not-due' }
   const delay = release.eventType === 'economic-indicator'
     ? webBackfillScope.indicatorDelayMs : webBackfillScope.eventDelayMs
@@ -118,6 +152,18 @@ export function ensureWebBackfillTables(database: DatabaseSync): void {
     value_key text not null, measure text not null, attempted_at text not null,
     result text not null, domain text, elapsed_ms integer not null,
     primary key (value_key, measure, attempted_at))`)
+  /**
+   * **替代值必须可追溯**（Chief 2026-12-10，§2.4）：以前只记「找到了」，不记「找到了几」。
+   * 追加两列（幂等）：`value_display` 是那次抓到的数，`source_url` 是它的出处——
+   * 「两源不一致」要并列 2–3 个数与各自域名，只能从这里读。
+   */
+  const columns = database.prepare(`select name from pragma_table_info('${ATTEMPTS}')`).all() as Array<{ name: string }>
+  if (!columns.some((column) => column.name === 'value_display')) {
+    database.exec(`alter table ${ATTEMPTS} add column value_display text`)
+  }
+  if (!columns.some((column) => column.name === 'source_url')) {
+    database.exec(`alter table ${ATTEMPTS} add column source_url text`)
+  }
 }
 
 /**
@@ -161,12 +207,17 @@ export function dueWebBackfill(database: DatabaseSync, nowMs: number): readonly 
 export function recordWebBackfillAttempt(database: DatabaseSync, input: Readonly<{
   valueKey: string; measure: WebBackfillRow['measure']; attemptedAt: string
   result: WebBackfillAttemptResult; domain?: string; elapsedMs: number
+  /** 抓到的那次数（替代值并列用）：没有值就不传，不写空串。 */
+  valueDisplay?: string
+  /** 抓到时的出处（替代值并列用）：只在该次真的找到时记。 */
+  sourceUrl?: string
 }>): void {
   ensureWebBackfillTables(database)
   database.prepare(`insert or ignore into ${ATTEMPTS}
-    (value_key, measure, attempted_at, result, domain, elapsed_ms) values (?,?,?,?,?,?)`)
+    (value_key, measure, attempted_at, result, domain, elapsed_ms, value_display, source_url)
+    values (?,?,?,?,?,?,?,?)`)
     .run(input.valueKey, input.measure, input.attemptedAt, input.result,
-      input.domain ?? null, input.elapsedMs)
+      input.domain ?? null, input.elapsedMs, input.valueDisplay ?? null, input.sourceUrl ?? null)
 }
 /** 一次尝试的结果闭集：四种「尝试结论」+ 写回被拒的每一种原因（拒写也要留一行审计）。 */
 export const webBackfillWriteRejections = [
@@ -199,6 +250,11 @@ export type WebBackfillWriteInput = Readonly<{
   sourceUrl: string
   fetchedAt: string
   snippet: string
+  /**
+   * 这一次尝试的时刻（默认取现在）。审计行以它做主键的一段，同一毫秒内两次尝试会被
+   * `insert or ignore` 静默吞掉第二行——派单方传自己那一拍的时刻，两次抓取也能分开记。
+   */
+  attemptedAt?: string
 }>
 
 /** 域名由 URL 派生（同一条事实不写两遍）；host 取不到就没有域名。 */
@@ -222,12 +278,18 @@ export function domainOfSourceUrl(sourceUrl: string): string | undefined {
  */
 export function writeWebBackfillValue(database: DatabaseSync, input: WebBackfillWriteInput): WebBackfillWriteResult {
   ensureWebBackfillTables(database)
-  const attemptedAt = new Date().toISOString()
-  const reject = (reason: WebBackfillWriteRejection, domain?: string): WebBackfillWriteResult => {
-    // 拒写也留一行审计：不记的话「为什么这个值没写进去」只剩调用方的日志，库里查不到。
+  const attemptedAt = input.attemptedAt ?? new Date().toISOString()
+  const reject = (reason: WebBackfillWriteRejection, domain?: string, foundValue?: string): WebBackfillWriteResult => {
+    /**
+     * 拒写也留一行审计：不记的话「为什么这个值没写进去」只剩调用方的日志，库里查不到。
+     * **拒的那次也要记下抓到的数**（Chief 2026-12-10 §2.4）：`value-present` 不是「没找到」，
+     * 是「找到了另一个数」——它就是冲突并列里的那一条替代值。
+     */
     recordWebBackfillAttempt(database, {
       valueKey: input.valueKey, measure: input.measure, attemptedAt, result: reason,
-      ...(domain === undefined ? {} : { domain }), elapsedMs: 0
+      ...(domain === undefined ? {} : { domain }), elapsedMs: 0,
+      ...(reason === 'value-present' && input.value.trim() !== ''
+        ? { valueDisplay: input.value.trim(), sourceUrl: input.sourceUrl.trim() } : {})
     })
     markWebBackfillAttempt(database, {
       valueKey: input.valueKey, measure: input.measure, attemptedAt, result: reason,
@@ -315,7 +377,8 @@ export function writeWebBackfillValue(database: DatabaseSync, input: WebBackfill
     where value_key = ? and measure = ?`)
     .run(attemptedAt, domain, sourceUrl, input.fetchedAt, snippet, input.valueKey, input.measure)
   recordWebBackfillAttempt(database, {
-    valueKey: input.valueKey, measure: input.measure, attemptedAt, result: 'found', domain, elapsedMs: 0
+    valueKey: input.valueKey, measure: input.measure, attemptedAt, result: 'found', domain, elapsedMs: 0,
+    valueDisplay: value, sourceUrl
   })
   return Object.freeze({ ok: true })
 }
@@ -328,6 +391,41 @@ function readValuesOf(raw: unknown): Readonly<Record<string, string>> {
     return Object.freeze(Object.fromEntries(Object.entries(parsed as Record<string, unknown>)
       .filter((entry): entry is [string, string] => typeof entry[1] === 'string')))
   } catch { return {} }
+}
+
+/**
+ * **冲突并列**（Chief 2026-12-10 §2.4）：同一格上「与有效值不同」的网上尝试。
+ *
+ * 有效值不变（先到的那次仍是显示值），新值不覆盖；新值**也不丢**——读者要能看到
+ * 「两源不一致」时并排的两个数与各自域名。最多 3 条、按抓取时间倒序；
+ * 与有效值相同的尝试不并列（那是同一条事实的重复抓到，不是冲突）。
+ */
+export function webBackfillAlternates(database: DatabaseSync, input: Readonly<{
+  valueKey: string
+  measure: CalendarWebBackfillMeasure
+  /** 当前显示的那个值；没有就不列替代值（没有可比的「一致」）。 */
+  effective?: string
+}>): readonly Readonly<{ value: string; domain?: string; sourceUrl?: string; fetchedAt: string }>[] {
+  ensureWebBackfillTables(database)
+  if (input.effective === undefined) return Object.freeze([])
+  const rows = database.prepare(`select value_display, domain, source_url, attempted_at
+    from ${ATTEMPTS} where value_key = ? and measure = ? and value_display is not null
+    order by attempted_at desc limit 12`).all(input.valueKey, input.measure) as Record<string, unknown>[]
+  const seen = new Set<string>()
+  const out: Array<Readonly<{ value: string; domain?: string; sourceUrl?: string; fetchedAt: string }>> = []
+  for (const row of rows) {
+    const value = String(row.value_display)
+    if (value.trim() === '' || value === input.effective || seen.has(value)) continue
+    seen.add(value)
+    out.push(Object.freeze({
+      value,
+      ...(row.domain === null || row.domain === undefined ? {} : { domain: String(row.domain) }),
+      ...(row.source_url === null || row.source_url === undefined ? {} : { sourceUrl: String(row.source_url) }),
+      fetchedAt: String(row.attempted_at)
+    }))
+    if (out.length === 3) break
+  }
+  return Object.freeze(out)
 }
 
 /** 一次失败的尝试落到队列行上（时间 + 结果 + 域名）；行不在也不报错——审计已单独记了一行。 */
