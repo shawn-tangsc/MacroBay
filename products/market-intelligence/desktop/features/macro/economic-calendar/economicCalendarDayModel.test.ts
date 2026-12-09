@@ -91,13 +91,21 @@ it('决议类事件按显式清单露名字，讲话与库存这类事件只进�
   expect(result.hiddenTiered).toBe(1)                          // 失业率（一级）超出上限
   expect(result.visible.length + result.hiddenTotal).toBe(result.items.length)
 })
-it('只有清单里的决议码能露名字：清单外的 evt.* 一律进数字', async () => {
+/**
+ * **利率发布组内三条都按一级呈现**（用户 2026-12-10「级别和一级指标一样」，Chief 定稿）：
+ * 政策声明与新闻发布会没有 `POLICY_RATE` 段，但属于 `us-fomc-decision` 这一场发布——
+ * 分级按**组**判一次，所以两条都占名字位，不再只有声明那条露名字。
+ *
+ * 不在组里的 `evt.*` 仍只进数字（讲话、库存那类），这条同时盯住「组规则没有放宽成所有 evt.*」。
+ */
+it('利率发布组内两条都露名字；不在组里的 evt.* 仍只进数字', async () => {
   const { unifiedCalendarDay } = await model()
   const result = unifiedCalendarDay('2026-09-10', [], [
     { ...market(1), eventNameKey: 'evt.monetary-policy-press-conference' },
-    { ...market(2), eventNameKey: 'evt.monetary-policy-statement' }
+    { ...market(2), eventNameKey: 'evt.monetary-policy-statement' },
+    { ...market(3), eventNameKey: 'evt.central-bank-speech' }
   ], 'complete')
-  expect(result.visible.map(item => item.key)).toEqual(['market:market-2'])
+  expect(result.visible.map(item => item.key)).toEqual(['market:market-1', 'market:market-2'])
   expect(result.hiddenUntiered).toBe(1)
 })
 it('a linked official row borrows the market row\'s metric code, so a graded release keeps its name', async () => {
