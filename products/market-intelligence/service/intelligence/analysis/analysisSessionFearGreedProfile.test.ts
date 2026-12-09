@@ -72,8 +72,20 @@ function questionIdOf(message: string): string | undefined {
 
 function harness(
   invokeText: SessionDialogueExecutionInput['invokeText'],
-  extras: Partial<Pick<SessionDialogueExecutionInput, 'triggerEvidence' | 'triggerBriefRequired' | 'facts'>> = {}
+  extras: Partial<Pick<SessionDialogueExecutionInput, 'triggerEvidence' | 'triggerBriefRequired' | 'facts'>> & { review?: string } = {}
 ) {
+  /**
+   * 自审那一回合（第六问之后的额外一次调用）默认回 `pass`，让既有用例只测它们各自那件事；
+   * 要测 `fixed` / `unresolved` 的用 `review` 覆盖。
+   */
+  type InvokeText = NonNullable<SessionDialogueExecutionInput['invokeText']>
+  const reviewed: InvokeText = vi.fn(async (request: Parameters<InvokeText>[0]) => {
+    const content = request.messages.map(message => message.content).join('\n')
+    if (content.includes('审自己写的这四段')) {
+      return { ok: true as const, text: extras.review ?? '{"verdict":"pass","issues":[]}' }
+    }
+    return invokeText === undefined ? { ok: false as const, errorCode: 'text-invoker-missing' } : invokeText(request)
+  })
   return runSessionOpenDialogueForRun({
     runId: 'mi-ar-fear-greed',
     asOf: '2026-12-07T00:00:00.000Z',
@@ -84,8 +96,10 @@ function harness(
     signal: undefined,
     now: () => '2026-12-07T00:00:00.000Z',
     log: () => undefined,
-    invokeText,
-    ...extras
+    invokeText: reviewed,
+    ...(extras.triggerEvidence === undefined ? {} : { triggerEvidence: extras.triggerEvidence }),
+    ...(extras.triggerBriefRequired === undefined ? {} : { triggerBriefRequired: extras.triggerBriefRequired }),
+    ...(extras.facts === undefined ? {} : { facts: extras.facts })
   })
 }
 
@@ -167,6 +181,40 @@ describe('六路证据那一问的口径（用户 2026-12-09 真机：符号读�
   it('lets the agreement list cite only legs already given a direction', () => {
     expect(judgement.zh).toContain('只许引用你刚在前面报过方向的那几路')
     expect(judgement.zh).toContain('前面说偏弱的不许出现在「偏强」里')
+  })
+})
+
+describe('自审回合（用户 2026-12-09）：三种结局都不许拦发布', () => {
+  const run = async (review: string) => harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+    const content = messages.map(message => message.content).join('\n')
+    const id = questionIdOf(content) ?? 'unknown'
+    return { ok: true as const, text: ANSWERS[id] ?? '' }
+  }), { review })
+
+  it('fixed: the corrected section replaces the old one and the count is recorded', async () => {
+    const corrected = '仍按出清判断——指数 6 分、连续 25 天，偏斜已回落到 13.7。'
+    const result = await run(JSON.stringify({ verdict: 'fixed', issues: [{ where: 'expectation', what: '缺了偏斜', corrected }] }))
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.narrative.expectation).toBe(corrected)
+    expect(result.selfReview).toMatchObject({ verdict: 'fixed', correctedCount: 1 })
+  })
+
+  it('unresolved: still publishes, with the self-check sentence in the verdict section', async () => {
+    const result = await run(JSON.stringify({ verdict: 'unresolved', issues: [{ where: 'judgement', what: '符号说反' }], notes: '稳定币读数与正文冲突' }))
+    // 关键防回归：这里必须是 ok，不许因为自审没过就判失败。
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.narrative.expectation).toContain('未通过自检：稳定币读数与正文冲突')
+    expect(result.selfReview).toMatchObject({ verdict: 'unresolved', issueCount: 1, correctedCount: 0 })
+  })
+
+  it('pass: the four sections go out exactly as written', async () => {
+    const result = await run('{"verdict":"pass","issues":[]}')
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.narrative.expectation).not.toContain('未通过自检')
+    expect(result.selfReview).toMatchObject({ verdict: 'pass', issueCount: 0 })
   })
 })
 

@@ -10,6 +10,8 @@ import { analysisModelVocabulary, readableFactValueName } from './analysisModelV
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 import { renderSessionSliceLines, profileSlicesOf } from './analysisSessionDialogueSlices'
+import { runSelfReview, type SelfReviewRecord } from './analysisSelfReview'
+import { fearGreedLegsOf } from './analysisFearGreedWork'
 import { manualRatesBriefHeader, manualRatesBriefLines } from './analysisManualRatesBrief'
 import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
 import { marketStateRuleNames } from '../signals/marketStateRuleNames'
@@ -49,6 +51,8 @@ export type SessionDialogueOutcome =
      * 那一档；按入参的档位建记录，`conclusion` 在完整版里不存在，整条结论就落成缺口句。
      */
     profileId: SessionProfileId
+    /** 自审那一回合的结果（只有寅虎那档跑）；它是事后事实，`unresolved` 也照发。 */
+    selfReview?: SelfReviewRecord
   }>
   | Readonly<{
     kind: 'failed'
@@ -253,9 +257,24 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       ...(authorBotId === undefined ? {} : { authorBotId })
     }
   }
+  /**
+   * 自审（用户 2026-12-09）：写完四段后，拿「自己写的」与「本次读数」再问一次。
+   * **它不许卡发布**：pass 原样、fixed 用改后句子、unresolved 照发并带一句「未通过自检」。
+   */
+  const review = profile.id === 'fear-greed' && input.invokeText !== undefined
+    ? await runSelfReview({
+        invokeText: input.invokeText,
+        taskId: input.runId,
+        narrative: dialogue.narrative,
+        legs: fearGreedLegsOf({ facts: facts as never, caveats: [] }),
+        language: input.language,
+        ...(input.signal === undefined ? {} : { abortSignal: input.signal })
+      })
+    : undefined
   return {
-    kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps,
+    kind: 'ok', narrative: review?.narrative ?? dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps,
     profileId: profile.id,
+    ...(review === undefined ? {} : { selfReview: review.record }),
     ...(authorBotId === undefined ? {} : { authorBotId })
   }
 }
