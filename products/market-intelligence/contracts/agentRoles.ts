@@ -33,7 +33,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 3
 
-export const AGENT_ROLE_SEED_VERSION = 5
+export const AGENT_ROLE_SEED_VERSION = 6
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -62,8 +62,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'adee18bd',
-  previous: Object.freeze({ version: 4, digest: '0ba90c1c' })
+  digest: 'b981130e',
+  previous: Object.freeze({ version: 5, digest: 'adee18bd' })
 })
 
 export type AgentRole = Readonly<{
@@ -152,7 +152,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'dailyReview', emoji: '🐴', zh: '午马', en: 'Horse',
     agentId: 'zodiac-horse', title: '午马 · 复盘',
-    description: '收盘后逐条对账今天的判断，错只归三类，产出改提示词或改阈值的具体建议。',
+    description: '同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，不重写首屏结论。',
     skillIds: ['daily-review-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_intelligence_timeline', 'query_impact_timeline', 'query_related_events',

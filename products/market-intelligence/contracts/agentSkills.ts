@@ -41,7 +41,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
   {
     id: 'daily-review-skill-v1',
     title: '复盘',
-    description: '收盘后逐条对账今天的判断，错只归三类（证据不足／阈值太松／传导判断错），产出改提示词或改阈值的具体建议。',
+    description: '同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，比不了的带理由码，不重写首屏结论。',
     module: './agents/skills/daily-review'
   },
   {
