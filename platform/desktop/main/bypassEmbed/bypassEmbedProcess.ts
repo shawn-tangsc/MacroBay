@@ -8,6 +8,7 @@ import { ensureMcpClientConfig } from './bypassEmbedMcp'
 import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
 import { ensureDsBotPresets } from './bypassEmbedDsBot'
 import { presentSections, readPatchText } from './bypassPatchWriter'
+import { childExitLogFields, decideChildExit } from './bypassEmbedChildExit'
 import { createProcessRecordStore } from './bypassEmbedProcessRecord'
 import { ensureWorkspaceSeed } from './bypassEmbedWorkspaceSeed'
 import { installDsBotBundle, readPackageVersion } from './bypassEmbedDsBotInstall'
@@ -140,6 +141,9 @@ export function createBypassEmbedProcess(input: {
 
   let state: BypassEmbedState = { status: 'idle' }
   let child: ChildProcess | null = null
+  let intentionalKill = false // 我们自己杀的（stop / restart）
+  let autostartAttempts = 0 // 本次会话已自动拉起几次（不是退出次数）
+  let childStartedAt = 0
   /**
    * **单飞**：一次启动只允许一条在途 promise。
    *
@@ -174,6 +178,7 @@ export function createBypassEmbedProcess(input: {
   }
 
   const killChild = (): void => {
+    if (child !== null) intentionalKill = true
     const current = child
     child = null
     if (current === null || current.pid === undefined) return
@@ -371,6 +376,8 @@ export function createBypassEmbedProcess(input: {
         return
       }
       child = spawned
+      childStartedAt = Date.now()
+      intentionalKill = false
 
       const timer = setTimeout(() => settle(fail(`start-timeout: ${config.startTimeoutMs}ms 内没有打印地址`)), config.startTimeoutMs)
 
@@ -406,6 +413,16 @@ export function createBypassEmbedProcess(input: {
       spawned.on('exit', (code, signal) => {
         // 已经 ready 之后再退出：视图里那一块变成「不可用 + 原因」，不是白屏。
         child = null
+        const facts = { code, signal, uptimeMs: childStartedAt === 0 ? null : Date.now() - childStartedAt, intentional: intentionalKill }
+        input.onLog?.('child exit', childExitLogFields(facts))
+        const decision = decideChildExit(facts, autostartAttempts)
+        if (decision.action === 'restart') {
+          autostartAttempts += 1
+          input.onLog?.('autostart', { delayMs: decision.delayMs, attempts: autostartAttempts })
+          setTimeout(() => { void beginStart() }, decision.delayMs).unref?.()
+        } else if (decision.action === 'give-up') {
+          input.onLog?.('autostart-given-up', { attempts: autostartAttempts })
+        }
         const reason = `process-exited: ${signal ?? code ?? 'unknown'}`
         settle(fail(reason))
       })

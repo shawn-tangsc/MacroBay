@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { PresetWriteResult } from './bypassEmbedPresets'
+import { resolveBypassEmbedConfig } from './bypassEmbedConfig'
+import { productSkillsRootOf } from './bypassEmbedProductSkills'
+import { ensureAgentPresets } from './bypassEmbedPresets'
+import { getPlatformLog } from '../composition/platformCore'
 
 /**
  * 预置写盘 + 「正在跑就重启」这一条的唯一实现（用户 2026-12-09）。
@@ -76,4 +80,32 @@ export function readSharedWritingBlock(): string | undefined {
   } catch {
     return undefined
   }
+}
+
+
+/**
+ * 应用启动就写一次预置：**不等用户打开嵌入页**（用户 2026-12-09）。
+ *
+ * 没在跑只写盘（下次它起来自然读到）；已经跑着由调用方的  判断要不要重启。
+ */
+export function startupPresetSync(input: Readonly<{
+  userDataDir: string
+  isPackaged: boolean
+  resourcesPath: string
+  env?: Readonly<Record<string, string | undefined>>
+}>): PresetWriteResult {
+  const config = resolveBypassEmbedConfig({
+    userDataDir: input.userDataDir,
+    isPackaged: input.isPackaged,
+    resourcesPath: input.resourcesPath,
+    ...(input.env === undefined ? {} : { env: input.env })
+  })
+  const sharedWriting = readSharedWritingBlock()
+  const skillsRoot = productSkillsRootOf(input).skillsRoot
+  return syncPresetsAtStartup({
+    ensure: () => (sharedWriting === undefined
+      ? 'skipped: shared-writing-missing'
+      : ensureAgentPresets({ dshHome: join(config.root, 'dsh-home'), sharedWritingBlock: sharedWriting, ...(skillsRoot === undefined ? {} : { skillsRoot }) })),
+    log: (event, fields) => { getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) }
+  })
 }

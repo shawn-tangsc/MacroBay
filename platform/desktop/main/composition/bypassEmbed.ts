@@ -8,7 +8,7 @@ import { nativeTheme, session } from 'electron'
 import { clearLoopbackCookies, createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
 import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypassEmbed/bypassEmbedAppearance'
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
-import { createPresetSync, readSharedWritingBlock, syncPresetsAtStartup } from '../bypassEmbed/bypassEmbedPresetSync'
+import { createPresetSync, readSharedWritingBlock, startupPresetSync } from '../bypassEmbed/bypassEmbedPresetSync'
 import { ensureAgentPresets } from '../bypassEmbed/bypassEmbedPresets'
 import type { PresetWriteResult } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
@@ -65,6 +65,8 @@ export type BypassEmbedComposition = {
    * 文件变了且它正在跑 → 自动重启子进程（`[bypass-embed] preset-updated → restart`），不要求用户手动重启两遍。
    */
   syncPresets: () => PresetWriteResult
+  /** 启动就把宿主拉起来（幂等）：用户不必先点开这一页。 */
+  startHost: () => void
 }
 
 export function createBypassEmbedComposition(input: {
@@ -348,6 +350,7 @@ export function createBypassEmbedComposition(input: {
     // 旧名转发：日报那边已接的是这个，别改调用点。
     resolveDshBriefRuntime: async () => resolveDshRuntime(),
     syncPresets,
+    startHost: () => { void process.start() },
     register: (ipcMain) => {
       // 装配期先对齐一次（不依赖用户是否点过这个菜单：themeSource 只是把我们的设置如实告诉渲染层）。
       void themeSync.sync()
@@ -399,32 +402,18 @@ export function configureBypassEmbedComposition(deps: BypassEmbedCompositionDeps
   compositionDeps = deps
   // 启动即写（幂等）：用户不打开嵌入页也要更新人设与技能目录（用户 2026-12-09）。
   syncBypassEmbedPresetsOnStartup()
+  // 启动即拉起宿主（幂等）：子进程掉了不该等用户来点。
+  getBypassEmbedComposition().startHost()
 }
 
 /**
- * 应用启动就写一次预置，**不等用户打开嵌入页**。没在跑只写盘；已经跑着（热重载/重入）
- * 就交给 composition 的 `syncPresets()` 判断要不要重启。
+ * 应用启动就写一次预置，**不等用户打开嵌入页**。没在跑只写盘；已经跑着就交给
+ * composition 的 `syncPresets()` 判断要不要重启（判定都住在 presetSync 模块里）。
  */
 export function syncBypassEmbedPresetsOnStartup(): void {
   if (compositionDeps === null) return
   if (compositionInstance !== null) { compositionInstance.syncPresets(); return }
-  const input = compositionDeps
-  const config = resolveBypassEmbedConfig({
-    userDataDir: input.userDataDir, isPackaged: input.isPackaged, resourcesPath: input.resourcesPath,
-    ...((input as { env?: Readonly<Record<string, string | undefined>> }).env === undefined
-      ? {} : { env: (input as { env?: Readonly<Record<string, string | undefined>> }).env })
-  })
-  const sharedWriting = readSharedWritingBlock()
-  const skillsRoot = productSkillsRootOf(input).skillsRoot
-  const log = (event: string, fields?: Record<string, unknown>): void => {
-    getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})
-  }
-  syncPresetsAtStartup({
-    ensure: () => (sharedWriting === undefined
-      ? 'skipped: shared-writing-missing'
-      : ensureAgentPresets({ dshHome: join(config.root, 'dsh-home'), sharedWritingBlock: sharedWriting, ...(skillsRoot === undefined ? {} : { skillsRoot }) })),
-    log
-  })
+  startupPresetSync(compositionDeps)
 }
 
 export function getBypassEmbedComposition(): BypassEmbedComposition {
