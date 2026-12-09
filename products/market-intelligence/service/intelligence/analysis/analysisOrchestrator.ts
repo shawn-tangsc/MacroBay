@@ -247,7 +247,7 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
       }
       // 映射成记录（结论三段 + 四段人话）在 `analysisSessionDialogueRecord`：两档形状不同，
       // 编排器只取结果，不在这里判断「哪一段该并进哪一段」。
-      const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId), repository: deps.repository, run: runRecord })
+      const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId), repository: deps.repository, run: runRecord, facts: withChange.facts ?? [], observedAt: withChange.asOf })
       // 记账不改结果：写一行台账，写不进去只留日志。模型调用数取 IO 记录的真实条数，不填占位。
       try {
         deps.onCapitalWorkCompleted?.({

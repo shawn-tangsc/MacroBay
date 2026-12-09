@@ -965,6 +965,13 @@ describe('analysisOrchestrator', () => {
       expect(stored.sessionNarrative.plan).toContain('概率档低')
       expect(stored.sessionPlan).toEqual({ suggested: '等确认再分批', avoid: '追第一根' })
       expect(stored.conclusion.direction).toBe('bearish')
+      // 六段结构化量走真实路径（2026-12-09）：意外段取事件事实、定价段取政策路径事实。
+      // 以前编排器没把 facts 传进记录层，这里只能是用例里通；现在这条断言走的是真实那一跳。
+      expect(stored.dragonWork?.surprise).toMatchObject({ actual: 3.3, consensus: 3.2, direction: 'above' })
+      expect(stored.dragonWork?.pricing).toMatchObject({ impliedProbability: 42 })
+      // 每段证据来自本次切片（事件读数挂同一个 evidenceRef）。
+      const surprise = stored.dragonWork?.sections.find((section: { key: string }) => section.key === 'surprise')
+      expect(surprise?.evidenceRefs).toContain('e1')
     })
 
     /**
