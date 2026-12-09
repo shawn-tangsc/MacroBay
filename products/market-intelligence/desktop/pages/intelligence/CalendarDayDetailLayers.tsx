@@ -24,7 +24,8 @@ import { optionsExpiryEventKey, type OptionsExpiryDayCopy, type OptionsExpiryTie
  * - **焦点归还**：关闭后焦点回到被点的那一行。档位行由宿主按 `tier` 找回——抽屉不猜锚点。
  */
 export function CalendarDayDetailLayers({
-  event, expiryCopy, tierCopy, sources, text, onCloseEvent, onCloseTier, returnFocusToTier, valueClient, onValueChanged
+  event, expiryCopy, tierCopy, sources, text, onCloseEvent, onCloseTier, returnFocusToTier, valueClient, onValueChanged,
+  releaseTimeClient
 }: Readonly<{
   event?: MarketCalendarEvent | undefined
   /** 当天那一块的文案（事件详情里的规模块）；缺席就不画那一块。 */
@@ -49,6 +50,14 @@ export function CalendarDayDetailLayers({
   valueClient?: MarketValueWriteClient
   /** 值改过了。宿主若能把这一条重新读一遍，就接上它；不接时这一层只更新自己显示的这份。 */
   onValueChanged?: () => void
+  /**
+   * 发布时刻的写入口（用户 2026-12-10「这个发布时间要支持修改」）。
+   *
+   * 与 `valueClient` 同一条政策：**不传不等于只读**——不传就用产品客户端单例，这一面照样有铅笔、
+   * 照样能存。读者点的正是这一层（情报页月历下方那天的「议息会议」），只接另一处入口是不够的。
+   * 可替换只为用例注入假客户端。
+   */
+  releaseTimeClient?: Pick<typeof macroEconomicCalendarClient, 'setReleaseTime' | 'clearReleaseTime'>
 }>): React.ReactElement {
   /**
    * 焦点归还**由这一层做**，不交给抽屉自己的关闭回调：点开的这一档一旦清空，整个抽屉（含它那条
@@ -78,6 +87,9 @@ export function CalendarDayDetailLayers({
           text={text}
           valueClient={valueClient ?? macroEconomicCalendarClient}
           {...(onValueChanged === undefined ? {} : { onValueChanged })}
+          // 发布时刻：存完让宿主重读这一天——不然详情换了、列表那一行还是旧时刻（写对了读不回来）。
+          releaseTimeClient={releaseTimeClient ?? macroEconomicCalendarClient}
+          {...(onValueChanged === undefined ? {} : { onReleaseTimeChanged: onValueChanged })}
           // 名义规模只在**详情**里（用户 2026-11-26）；认这一行用**事件自己的事件码**，不是 id：
           // 同一天只有一条到期事件，`eventNameKey` 就是它。
           {...(event.eventNameKey === optionsExpiryEventKey && expiryCopy !== undefined
