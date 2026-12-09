@@ -41,6 +41,15 @@ export const workLogText = {
       loadEarlier: '加载更早的记录',
       activityTitle: '正在干活',
       activityEmpty: '现在没有角色在干活',
+      cursorReset: '记录已清理，已重新载入',
+      openDetail: '打开详情',
+      stepQueued: '排队中',
+      stepPreparing: '准备中',
+      stepAnalyzing: '分析中',
+      stepPersisting: '写入中',
+      stepNotifying: '通知中',
+      stepRecovering: '补记中',
+
       activityUnreadable: '状态未知（读不到）'
     },
     status: {
@@ -95,6 +104,15 @@ export const workLogText = {
       loadEarlier: 'Load earlier records',
       activityTitle: 'Working now',
       activityEmpty: 'No role is working right now',
+      cursorReset: 'Records were cleaned up; reloaded',
+      openDetail: 'Open details',
+      stepQueued: 'Queued',
+      stepPreparing: 'Preparing',
+      stepAnalyzing: 'Analyzing',
+      stepPersisting: 'Saving',
+      stepNotifying: 'Notifying',
+      stepRecovering: 'Backfilling',
+
       activityUnreadable: 'Status unknown (unreadable)'
     },
     status: {
