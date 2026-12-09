@@ -196,6 +196,60 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
   })
 })
 
+describe('旁路进程：代际（2026-12-09 真机「一次打开两个进程」）', () => {
+  it('被 restart 换下来的旧进程迟到退出，不许把新一代判死、也不许再排一次自动拉起', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const root = tempRoot()
+    const first = fakeChild(6101)
+    const second = fakeChild(6102)
+    const spawned: FakeChild[] = []
+    const kills: Array<{ pid: number; signal: string }> = []
+    const config = { ...resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
+    const process = createBypassEmbedProcess({
+      config,
+      killGraceMs: 5,
+      onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
+      deps: {
+        spawn: (() => {
+          const child = spawned.length === 0 ? first : second
+          spawned.push(child)
+          return child
+        }) as unknown as BypassEmbedProcessDeps['spawn'],
+        readProcess: () => ({ command: 'x', startedAt: 'y' }),
+        kill: (pid, signal) => { kills.push({ pid, signal }) },
+        now: () => 0
+      }
+    })
+
+    const started = process.start()
+    first.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5053/?token=t\n'))
+    await expect(started).resolves.toMatchObject({ status: 'ready' })
+
+    const restarted = process.restart()
+    await vi.waitFor(() => expect(spawned).toHaveLength(2))
+    expect(kills).toEqual([{ pid: 6101, signal: 'SIGTERM' }])
+
+    // 旧一代被 SIGTERM 之后才到的 exit：真机上它的 code=0、signal=null，且比新一代 spawn 晚 1–2ms。
+    first.emit('exit', 0, null)
+
+    // 新一代仍在起：状态没被判死，也没有排第二次拉起（这是真机上「多起一份」的直接原因）
+    expect(process.state().status).toBe('starting')
+    expect(logs.some((entry) => entry.event === 'autostart')).toBe(false)
+    expect(logs.some((entry) => entry.event === 'bypass.state' && entry.fields?.status === 'failed')).toBe(false)
+    // 旧一代的退出只解释它自己：记成「我们自己杀的 + 上一代」，不再是「自己崩了」
+    const exitLog = logs.find((entry) => entry.event === 'child exit')
+    expect(exitLog?.fields).toMatchObject({ code: 0, signal: null, intentional: true, superseded: true })
+    // 发起方点名：这次「又起一份」是 restart 来的，不是页面/自动拉起
+    expect(logs.filter((entry) => entry.event === 'start-requested').map((entry) => entry.fields?.via)).toEqual([
+      'start',
+      'restart'
+    ])
+
+    second.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5054/?token=t\n'))
+    await expect(restarted).resolves.toMatchObject({ status: 'ready' })
+  })
+})
+
 describe('旁路进程：起之前先扫孤儿', () => {
   it('start 之前调用一次 sweepOrphans（观潮被强退时子进程会留下来）', async () => {
     const root = tempRoot()

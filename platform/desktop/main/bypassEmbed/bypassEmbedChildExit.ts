@@ -42,3 +42,40 @@ export function decideChildExit(facts: ChildExitFacts, attempts: number): ChildE
   if (attempts >= 1) return { action: 'give-up' }
   return { action: 'restart', delayMs: 5_000 }
 }
+
+/** 一次退出的完整解释：日志字段 + 它是不是「上一代」+ 当前代接下来怎么办。 */
+export type ChildExitResolution = Readonly<{
+  logFields: Record<string, unknown>
+  /**
+   * true = 上一代（被 restart 换掉的）迟到的退出。
+   * 它只解释它自己：调用方**不许**清当前句柄、不许改状态、不许加自动拉起计数。
+   * 2026-12-09 真机：restart 之后旧进程的退出晚 1–2 毫秒才到，共享标记已被新一代重置，
+   * 于是上一代的退出被当成「自己崩了」，新一代刚起来就被判死，自动拉起再起一份。
+   */
+  superseded: boolean
+  /** superseded 时为 null；否则是当前代退出后该做什么。 */
+  decision: ChildExitDecision | null
+}>
+
+export function resolveChildExit(input: {
+  code: number | null
+  signal: string | null
+  /** 这个子进程**自己**的启动时刻（不是共享变量）。 */
+  startedAt: number
+  now: number
+  /** 这个子进程是不是被我们自己杀的。 */
+  intentional: boolean
+  isCurrent: boolean
+  /** 本次会话已自动拉起几次。 */
+  attempts: number
+}): ChildExitResolution {
+  const facts: ChildExitFacts = {
+    code: input.code,
+    signal: input.signal,
+    uptimeMs: input.now - input.startedAt,
+    intentional: input.intentional
+  }
+  const logFields = { ...childExitLogFields(facts), ...(input.isCurrent ? {} : { superseded: true }) }
+  if (!input.isCurrent) return { logFields, superseded: true, decision: null }
+  return { logFields, superseded: false, decision: decideChildExit(facts, input.attempts) }
+}

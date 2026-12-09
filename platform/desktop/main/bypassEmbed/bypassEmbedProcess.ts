@@ -8,7 +8,9 @@ import { ensureMcpClientConfig } from './bypassEmbedMcp'
 import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
 import { ensureDsBotPresets } from './bypassEmbedDsBot'
 import { presentSections, readPatchText } from './bypassPatchWriter'
-import { childExitLogFields, decideChildExit } from './bypassEmbedChildExit'
+import { resolveChildExit } from './bypassEmbedChildExit'
+import { appendStdoutTail, parseAddressLine } from './bypassEmbedAddressLine'
+import { terminateChild } from './bypassEmbedChildKill'
 import { createProcessRecordStore } from './bypassEmbedProcessRecord'
 import { ensureWorkspaceSeed } from './bypassEmbedWorkspaceSeed'
 import { installDsBotBundle, readPackageVersion } from './bypassEmbedDsBotInstall'
@@ -51,9 +53,6 @@ export type BypassEmbedProcessDeps = {
   kill: (pid: number, signal: NodeJS.Signals) => void
   now: () => number
 }
-
-/** 它打印地址的那一行：`dsh web: http://127.0.0.1:<port>/?token=…`。 */
-const ADDRESS_LINE = /dsh web:\s+(https?:\/\/\S+)/
 
 export type BypassEmbedProcess = {
   state: () => BypassEmbedState
@@ -141,9 +140,16 @@ export function createBypassEmbedProcess(input: {
 
   let state: BypassEmbedState = { status: 'idle' }
   let child: ChildProcess | null = null
-  let intentionalKill = false // 我们自己杀的（stop / restart）
+  /**
+   * 「我们自己杀的」按**那个子进程自己**记，不能是一个共享布尔量。
+   *
+   * 2026-12-09 真机：restart 先杀旧的、紧接着 spawn 新的；旧进程的 `exit` 事件要 1–2 毫秒后才到，
+   * 那一刻共享标记已被新一代重置成 false，于是上一代的退出被记成「自己崩了」（`intentional:false`），
+   * 它的处理器还把 `child` 清成 null、把状态改写成 `failed` —— 新一代刚起来就被判死，
+   * 自动拉起再起一份，两个实例同时活着。按进程对象记账，退出事件只解释它自己。
+   */
+  const intentionallyKilled = new WeakSet<ChildProcess>()
   let autostartAttempts = 0 // 本次会话已自动拉起几次（不是退出次数）
-  let childStartedAt = 0
   /**
    * **单飞**：一次启动只允许一条在途 promise。
    *
@@ -178,26 +184,14 @@ export function createBypassEmbedProcess(input: {
   }
 
   const killChild = (): void => {
-    if (child !== null) intentionalKill = true
     const current = child
     child = null
-    if (current === null || current.pid === undefined) return
-    const pid = current.pid
-    try {
-      deps.kill(pid, 'SIGTERM')
-    } catch {
-      return
-    }
-    const timer = setTimeout(() => {
-      try {
-        deps.kill(pid, 'SIGKILL')
-      } catch {
-        /* 已经退出 */
-      }
-    }, killGraceMs)
-    // 让定时器不拖住进程退出：Electron 主进程里 unref 仍然有效。
-    timer.unref?.()
-    current.once('exit', () => clearTimeout(timer))
+    terminateChild({
+      child: current,
+      kill: deps.kill,
+      graceMs: killGraceMs,
+      markIntentional: (target) => intentionallyKilled.add(target)
+    })
   }
 
   const fail = (reason: string): BypassEmbedState => {
@@ -376,22 +370,16 @@ export function createBypassEmbedProcess(input: {
         return
       }
       child = spawned
-      childStartedAt = Date.now()
-      intentionalKill = false
+      const startedAt = Date.now()
 
       const timer = setTimeout(() => settle(fail(`start-timeout: ${config.startTimeoutMs}ms 内没有打印地址`)), config.startTimeoutMs)
 
       const consume = (chunk: Buffer): void => {
-        stdoutTail = `${stdoutTail}${chunk.toString('utf8')}`
-        const match = ADDRESS_LINE.exec(stdoutTail)
-        if (match === null) {
-          // 只留尾巴，避免长期运行把整段 stdout 攒在内存里。
-          if (stdoutTail.length > 4_096) stdoutTail = stdoutTail.slice(-1_024)
-          return
-        }
-        const url = match[1] as string
-        const port = Number(new URL(url).port)
-        if (!Number.isInteger(port) || port <= 0) {
+        stdoutTail = appendStdoutTail(stdoutTail, chunk.toString('utf8'))
+        const address = parseAddressLine(stdoutTail)
+        if (address === null) return
+        const { url, port } = address
+        if (port <= 0) {
           settle(fail('address-unparsable'))
           return
         }
@@ -412,14 +400,27 @@ export function createBypassEmbedProcess(input: {
       spawned.on('error', (error: Error) => settle(fail(`spawn-failed: ${error.message}`)))
       spawned.on('exit', (code, signal) => {
         // 已经 ready 之后再退出：视图里那一块变成「不可用 + 原因」，不是白屏。
+        const exit = resolveChildExit({
+          code,
+          signal,
+          startedAt,
+          now: Date.now(),
+          intentional: intentionallyKilled.has(spawned),
+          isCurrent: child === spawned,
+          attempts: autostartAttempts
+        })
+        input.onLog?.('child exit', exit.logFields)
+        if (exit.superseded || exit.decision === null) {
+          // 上一代（被 restart 换掉的）迟到的退出：只落定它自己的 promise，不碰这一代。
+          settle({ status: 'failed', reason: `superseded: ${signal ?? code ?? 'unknown'}` })
+          return
+        }
         child = null
-        const facts = { code, signal, uptimeMs: childStartedAt === 0 ? null : Date.now() - childStartedAt, intentional: intentionalKill }
-        input.onLog?.('child exit', childExitLogFields(facts))
-        const decision = decideChildExit(facts, autostartAttempts)
+        const decision = exit.decision
         if (decision.action === 'restart') {
           autostartAttempts += 1
           input.onLog?.('autostart', { delayMs: decision.delayMs, attempts: autostartAttempts })
-          setTimeout(() => { void beginStart() }, decision.delayMs).unref?.()
+          setTimeout(() => { void beginStart('autostart') }, decision.delayMs).unref?.()
         } else if (decision.action === 'give-up') {
           input.onLog?.('autostart-given-up', { attempts: autostartAttempts })
         }
@@ -429,8 +430,10 @@ export function createBypassEmbedProcess(input: {
     })
   }
 
-  const beginStart = (): Promise<BypassEmbedState> => {
+  /** `via` 点名这次从哪条路来：2026-12-09 双起排查时只有 `starting`，看不出是页面、重试还是自动拉起。 */
+  const beginStart = (via: 'start' | 'restart' | 'autostart'): Promise<BypassEmbedState> => {
     if (inFlight !== null) return inFlight
+    input.onLog?.('start-requested', { via })
     // 结构性保险：任何路径都不允许「旧的还活着又起一个新的」——那正是真机上
     // 「一个打开两个进程、process.json 只记得住后一个」的形状。
     if (child !== null) killChild()
@@ -450,14 +453,14 @@ export function createBypassEmbedProcess(input: {
     killChild()
     removeRecordQuietly()
     state = { status: 'idle' }
-    return beginStart()
+    return beginStart('restart')
   }
 
   return {
     state: () => state,
     start: () => {
       if (state.status === 'ready') return Promise.resolve(state)
-      return beginStart()
+      return beginStart('start')
     },
     restart: () => {
       // 有启动在途就等它落定再重启：两路同时动子进程会又造出「一个打开两个进程」。
@@ -474,7 +477,7 @@ export function createBypassEmbedProcess(input: {
       killChild()
       removeRecordQuietly()
       releaseMcp()
-      state = current === null ? { status: 'idle' } : { status: 'idle' }
+      state = { status: 'idle' }
       if (current === null) return
       await new Promise<void>((resolve) => {
         if (current.exitCode !== null || current.signalCode !== null) {
