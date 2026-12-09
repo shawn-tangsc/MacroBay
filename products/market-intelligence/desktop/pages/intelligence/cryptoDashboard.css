@@ -468,7 +468,9 @@
   grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation));
   column-gap: var(--mi-dashboard-capital-content-column-gap);
   align-items: center;
-  min-height: 22px;
+  /* 22 是**行高**不是内容高：与子鼠卡同一个值（`CrossAssetObservationPanel.css` 的
+     `.mi-cross-asset__header { height: 22px }`）；徽记、`IconButton sm`、日表入口都是 22。 */
+  height: 22px;
   min-width: 0;
 }
 /* 左格：徽记 + 卡名 + 警告灯 + 右槽。卡名先截断（共享类给），槽 `flex: none` 不动不叠行。 */

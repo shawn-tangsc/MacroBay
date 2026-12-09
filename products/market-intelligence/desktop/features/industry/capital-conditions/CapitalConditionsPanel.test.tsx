@@ -494,6 +494,8 @@ describe('CapitalConditionsPanel', () => {
     const template = /grid-template-columns:\s*([^;]+);/
     expect(ruleBody('.mi-capital-conditions__header').match(template)?.[1])
       .toBe(ruleBody('.mi-capital-conditions__content-row').match(template)?.[1])
+    // 卡头是 22 的**行高**（不是 min-height）：与子鼠卡 `.mi-cross-asset__header` 同值。
+    expect(ruleBody('.mi-capital-conditions__header')).toMatch(/height:\s*22px/)
 
     // 文字让位：标题可缩到 0 并省略；图标固定不被挤压；入口也不被挤压、贴右缘。
     const title = ruleBody('.mi-capital-conditions__header-flow h3')
