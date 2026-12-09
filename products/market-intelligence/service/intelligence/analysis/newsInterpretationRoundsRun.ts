@@ -3,6 +3,7 @@ import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '.
 import { newsAudienceTextOf } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { isMarketReading } from './analysisNewsReadingPredicate'
+import { selectNewsPromptFacts } from './newsPromptSlice'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
   assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
@@ -51,6 +52,13 @@ function systemMessage(language: 'zh-CN' | 'en-US'): string {
   ].join('\n')
 }
 
+/** 只取第一句：模型常把一段话写成两三句，第 3 问我们只要一句影响。 */
+function firstSentenceOf(answer: string): string {
+  const text = answer.replace(/```[a-zA-Z]*/gu, ' ').replace(/\s+/gu, ' ').trim()
+  const match = /^[^。！？!?]*[。！？!?]?/u.exec(text)
+  return (match?.[0] ?? text).trim()
+}
+
 function userMessage(question: string): StructuredModelMessage {
   return { role: 'user', content: question }
 }
@@ -67,6 +75,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   snapshot: EvidenceSnapshot
   invokeText: NewsRoundInvokeText
   language: 'zh-CN' | 'en-US'
+  /** 新闻标题：与固定句同一行（`刚刚收到消息：<标题>`），并用来避免「发生了什么」复述。 */
+  title?: string
   /** 事件发生时间（读者格式串）：来自快照触发事实，缺省就不问。 */
   eventTimeText?: string
   /** 来源展示名：调用方已按注册表取好，模板侧再做 id 兜底。 */
@@ -79,17 +89,33 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   signal?: AbortSignal
 }>): Promise<NewsRoundOutcome> {
   const facts = (input.snapshot.facts ?? []).filter(fact => fact.evidenceRefId)
+  // 这条新闻本身是不是价格异动：触发事实的 value 里带事件类时以它为准（拿不到就当不是）。
+  const priceIsTheNews = /(?:^|[｜|\s])market-move(?:[｜|\s]|$)/u.test(String((input.snapshot.facts ?? []).find(fact => fact.factId === input.snapshot.trigger?.factId)?.value ?? ''))
   const trigger = input.snapshot.trigger
   const triggerFact = trigger === undefined ? undefined : facts.find(fact => fact.factId === trigger.factId)
-  const marketFacts = facts.filter(isMarketReading).slice(0, 12)
+  const slice = selectNewsPromptFacts({
+    facts: input.snapshot.facts ?? [], asOf: input.snapshot.asOf,
+    ...(input.snapshot.trigger === undefined ? {} : { trigger: input.snapshot.trigger }),
+    citableEvidenceRefIds: (input.snapshot.evidenceRefs ?? []).map(ref => ref.evidenceRefId),
+    priceIsTheNews
+  })
+  const marketFacts = slice.marketFacts
   const options = newsReadingOptions(marketFacts.map((fact, index) => ({
     evidenceRefId: fact.evidenceRefId!,
     label: readingLabel(fact, index)
   })))
+  const title = typeof triggerFact?.subjectLabel === 'string' ? triggerFact.subjectLabel : (triggerFact?.subject ?? '')
+  // 正文是否缺失：触发事实里那段引句为空，说明这条新闻只有标题。
+  const itemId = input.snapshot.trigger?.itemId
+  const bodyMissing = String((input.snapshot.facts ?? []).find(fact => fact.factId === input.snapshot.trigger?.factId)?.value ?? '')
+    .split('｜').slice(2).join('｜').trim().length === 0
+  if (bodyMissing) console.log(JSON.stringify({ marker: 'MI_NEWS_ARTICLE_MISSING', itemId: itemId ?? null, reason: 'trigger-excerpt-empty' }))
   const questions = newsRoundQuestions({
     ...(input.factSummary === undefined ? {} : { factSummary: input.factSummary }),
     options,
-    title: typeof triggerFact?.subjectLabel === 'string' ? triggerFact.subjectLabel : (triggerFact?.subject ?? ''),
+    title,
+    ...(itemId === undefined ? {} : { itemId }),
+    ...(bodyMissing ? { bodyMissing: true } : {}),
     ...(input.eventTimeText === undefined ? {} : { eventTimeText: input.eventTimeText })
   })
 
@@ -109,9 +135,14 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   try {
     const factsAnswer = await ask(questions.facts, calls); calls += 1
     const readingsAnswer = await ask(questions.readings, calls); calls += 1
+    const marketAnswer = await ask(questions.market, calls); calls += 1
     const invalidationAnswer = await ask(questions.invalidation, calls); calls += 1
     // 受众那一问：语言裁剪由调用方决定；这里始终问（开放回答，12 字上限在解析里处理）。
     const audienceAnswer = await ask(questions.audience, calls); calls += 1
+    // 判断段引用了短周期动量只**记内部事件**，不拦稿、不改写（团队原则：内容不判失败）。
+    if (!priceIsTheNews && /(?:8 ?小时|3 ?日|24 ?小时)/u.test(`${marketAnswer}${invalidationAnswer}`)) {
+      console.log(JSON.stringify({ marker: 'MI_NEWS_JUDGEMENT_MOMENTUM_CITED', runId: input.runId }))
+    }
 
     // **唯一的失败条件**：四问都没拿到任何文本。有字就组稿——内容从不判失败
     // （`ai-output-no-gating`），JSON 那一套在这里根本没有解析步骤。
@@ -132,6 +163,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     const polarity = /^(bullish|bearish|neutral|mixed)\b/u.exec(String(triggerFact?.value ?? ''))?.[1]
     const direction: AnalysisConclusionDirection = polarity === 'bullish' || polarity === 'bearish' || polarity === 'mixed'
       ? polarity : 'range'
+    const strengthValue = Number(/strength\s+(\d)\/5/u.exec(String(triggerFact?.value ?? ''))?.[1] ?? NaN)
 
     const readingsText = parsed.judgements
       .map(judgement => `${judgement.effect === 'contradicts' ? '否证' : '印证'}：${judgement.reason}`)
@@ -145,7 +177,11 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     const rendered = assembleNewsInterpretation({
       ...(input.eventTimeText === undefined ? {} : { whenText: input.eventTimeText }),
       ...(input.sourceLabel === undefined ? {} : { sourceLabel: input.sourceLabel }),
+      ...(input.title === undefined ? {} : { title: input.title }),
+      directionText: directionText(direction),
+      ...(Number.isInteger(strengthValue) && strengthValue >= 1 && strengthValue <= 5 ? { strength: strengthValue } : {}),
       facts: factsText,
+      marketText: firstSentenceOf(marketAnswer),
       judgements: parsed.judgements,
       invalidation,
       ...(input.sourceUrl === undefined ? {} : { sourceUrl: input.sourceUrl }),

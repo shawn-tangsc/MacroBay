@@ -41,7 +41,8 @@ const run = {
 const answerFor = (question: string): string => {
   if (question.includes('发生了什么')) return '币安因公钥暴露，把约 24.86 万枚比特币转入新钱包。'
   if (question.includes('印证')) return 'A：印证，价格没跟涨\nB：否证，ETF 还在净流出'
-  if (question.includes('这个判断就不成立')) return '若 BTC 8 小时收益转正到 +1%，这个判断不成立。'
+  if (question.includes('影响哪个资产')) return '影响现货与托管信心，经 ETF 净流传导。'
+  if (question.includes('这个判断就不成立')) return '若 ETF 净流转正，这个判断不成立。'
   return '做 ETH 合约的短线交易者'
 }
 
@@ -69,7 +70,7 @@ describe('编排器：新闻线走四轮问答', () => {
     await expect(orchestrator.run({ analysisRunId: run.id })).resolves.toEqual({ status: 'succeeded' })
 
     // 一问一次：四问 = 四次纯文本调用；结构化调用一次都没发生。
-    expect(invokeText).toHaveBeenCalledTimes(4)
+    expect(invokeText).toHaveBeenCalledTimes(5)
     // 题面里不再要求任何 JSON 结构。
     for (const text of sent) {
       expect(text).not.toContain('字段结构')

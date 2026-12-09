@@ -7,7 +7,9 @@
  *    名单来自角色，这条守卫防的是「以后有人往角色里塞一个写工具」；
  * 3. 工具失败不阻塞：查不到照样出稿，只把「这次没核实到」记录下来。
  *
- * 编号清单那一套已经废了：不给它候选编号让它猜，而是允许它去查。
+ * 关于编号：**读数的 A/B/C 是题面给的引用方式**（第 2 问按编号答，代码映射回 evidenceRefId），
+ * 已废的只有「受众标签也列九类编号」那一套——受众是开放题，模型自己说。
+ * 这两件事别混：编号是引用格式，不是穷举语义。
  */
 const WRITE_TOOL_PATTERN = /(?:^|_)(?:set|update|upsert|delete|remove|create|add|save|submit|approve|cancel|run|configure|toggle)(?:_|$)/u
 

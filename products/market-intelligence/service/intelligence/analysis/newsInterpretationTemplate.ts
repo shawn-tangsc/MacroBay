@@ -50,6 +50,11 @@ export const newsInterpretationReceivedLine: Readonly<Record<'zh-CN' | 'en-US', 
  * 印固定句 `eventTimeMissing`。**绝不许拿发布时间顶上**——那是编事实。
  */
 export type NewsInterpretationTextInput = Readonly<{
+  /**
+   * 新闻标题（用户 2026-12-09）：与固定句**同一行**，`刚刚收到消息：<标题>`。
+   * 标题单独掉到下一行会被读成两句话；没有标题就只印固定句。
+   */
+  title?: string
   /** 事件发生时间：模型从正文抽出的「原文表述」，或已换算好的可读时刻；没写就不传。 */
   eventTimeText?: string
   /** 来源名（与事件时间同一行，`·` 分隔，如「币安广场」）。 */
@@ -93,6 +98,34 @@ export function newsEventTimeText(
   return text.length === 0 ? undefined : text
 }
 
+/**
+ * 来源名清洗（用户 2026-12-09）：`CoinDesk RSS` → `CoinDesk`。
+ *
+ * RSS/News/Feed 是我们采集方式的尾巴，不是读者认识的那个来源。规则只此一处；
+ * 清洗后为空就不显示来源行，绝不回落成内部 id。
+ */
+const SOURCE_SUFFIX = /\s*(?:RSS|News|Feed|新闻流|快讯)\s*$/iu
+
+export function cleanNewsSourceName(label: string | undefined): string | undefined {
+  let value = label?.trim() ?? ''
+  if (value.length === 0) return undefined
+  // 可能连着好几个尾巴（`CoinDesk News Feed`）：循环剥到不再命中。
+  while (SOURCE_SUFFIX.test(value)) value = value.replace(SOURCE_SUFFIX, '').trim()
+  return value.length === 0 ? undefined : value
+}
+
+/**
+ * 判断段的数字格式化：百分比最多两位小数（用户 2026-12-09：`5.5099%` 这种没有意义）。
+ * 只动显示位数，不改数值含义；不是百分比的数字不碰。
+ */
+export function normalizePercentText(text: string): string {
+  // 按四舍五入收到两位：`5.5099%` → `5.51%`（截断会变 5.50%，差一位读起来就是另一个数）。
+  return text.replace(/(\d+\.\d{2,})\s*%/gu, (_whole, number: string) => `${Number(number).toFixed(2)}%`)
+}
+
+/** 判断段长度上限（用户 2026-12-09）：一段话说清方向 + 最关键读数 + 何时不成立。 */
+export const NEWS_JUDGEMENT_MAX_CHARACTERS = 60
+
 /** 内部来源 id 的形状：全小写、短横线分段、没有空格与中文。 */
 const INTERNAL_SOURCE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)+$/u
 
@@ -123,7 +156,10 @@ export function renderNewsInterpretationText(
   // 「没说明时间，就不要具体说了」）——不再印「未写明」这类话。
   // 传来的 `when` / `whenText` 是发布时间，**一律不印**（印了就是把发布说成事件发生）。
   const eventTime = input.eventTimeText?.trim()
-  const sourceName = newsSourceDisplayName(input.sourceLabel)
+  // 先判「这是不是内部 id」（是就不显示，不许回落），再剥采集尾巴——顺序反了会把
+  // `binance-square-news` 剥成 `binance-square-`，反而绕过 id 识别印上屏。
+  const labelledSource = newsSourceDisplayName(input.sourceLabel)
+  const sourceName = labelledSource === undefined ? undefined : newsSourceDisplayName(cleanNewsSourceName(labelledSource))
   const whenLine = [eventTime, sourceName].filter(Boolean).join(' · ')
   const bodies: Partial<Record<NewsInterpretationSectionKey, string>> = {
     when: whenLine,
@@ -133,14 +169,21 @@ export function renderNewsInterpretationText(
   }
   // 段 1 第一行是固定文案（用户 2026-12-07），第二行才是真实时刻——补跑也不会把「刚刚」写进时间行。
   const firstLine = newsInterpretationReceivedLine[language]
+  // 判断段：数字按两位小数、整段不超过 60 字（截断是显示处理，不是判内容）。
+  if (bodies.judgement !== undefined && bodies.judgement.length > 0) {
+    bodies.judgement = normalizePercentText(bodies.judgement).slice(0, NEWS_JUDGEMENT_MAX_CHARACTERS)
+  }
   const sections: string[] = []
+  const headlineText = (input.title ?? '').trim()
   for (const key of newsInterpretationSectionOrder) {
     if (key === 'source') continue
     const body = bodies[key] ?? ''
     // 段 1 永远在（固定文案「刚刚收到消息」），其余段没内容就整段不出现。
     if (body.length === 0 && key !== 'when') continue
+    // 「发生了什么」不许复述标题（用户 2026-12-09）：标题已经说过的事，这一段不再说一遍。
+    if (key === 'what' && headlineText.length > 0 && repeatsHeadline(body, headlineText)) continue
     // 段 1 没有第二行（没时间也没来源）时只印固定文案，不留空行。
-    sections.push(key === 'when' ? (body.length === 0 ? firstLine : `${firstLine}\n${body}`) : `${titles[key]}\n${body}`)
+    sections.push(key === 'when' ? whenSection(firstLine, input.title, body) : `${titles[key]}\n${body}`)
   }
   // 段 5：链接合法性判据就一个实现（`appendSourceUrl`）。它没贴出 URL 就说明这不合法，
   // 那一段整段不出现——不留标题、不留空括号、不留占位。
@@ -173,4 +216,23 @@ export function newsInterpretationShapeRule(language: 'zh-CN' | 'en-US'): string
         `4. ${titles.judgement}: direction, strength, and **what would prove this wrong** (a specific price level or reading range; never "watch out for risk").`,
         `5. ${titles.source}: code fills the original link; do not write or invent a URL.`
       ].join('\n')
+}
+
+/**
+ * 段 1：固定句 + 标题**同一行**（`刚刚收到消息：<标题>`），下面才是时刻/来源那一行。
+ * 没有标题就只印固定句；没有时刻也没有来源就不再占一行。
+ */
+function whenSection(firstLine: string, title: string | undefined, body: string): string {
+  const headline = title?.trim() ?? ''
+  const head = headline.length === 0 ? firstLine : `${firstLine}：${headline}`
+  return body.length === 0 ? head : `${head}\n${body}`
+}
+
+/** 这一句是不是把标题又说了一遍（互含即算）：重复的两段读者只会跳着读。 */
+function repeatsHeadline(body: string, headline: string): boolean {
+  const normalize = (text: string): string => text.replace(/[\s，。、；：！？,.;:!?—–-]/gu, '')
+  const left = normalize(body)
+  const right = normalize(headline)
+  if (left.length === 0 || right.length === 0) return false
+  return left.includes(right) || right.includes(left)
 }

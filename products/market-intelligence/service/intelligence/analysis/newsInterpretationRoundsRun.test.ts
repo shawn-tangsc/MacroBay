@@ -31,7 +31,8 @@ const snapshot = {
 const answers = [
   '币安因公钥暴露，把约 24.86 万枚比特币转入新钱包。',
   'A：印证，价格没跟着涨，抛压没有兑现\nB：否证，ETF 还在净流出\nZ：编号不在清单里',
-  '若 BTC 8 小时收益转正到 +1%，这个判断不成立。',
+  '影响 BTC 现货与托管信心，经交易所净流出传导，一天内可见。',
+  '若 ETF 净流转正，这个判断不成立。',
   '「做 ETH 合约的短线交易者」'
 ]
 
@@ -49,8 +50,8 @@ describe('四轮问答执行器', () => {
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     // 一问一次：四问 = 四次调用。
-    expect(invokeText).toHaveBeenCalledTimes(4)
-    expect(outcome.calls).toBe(4)
+    expect(invokeText).toHaveBeenCalledTimes(5)
+    expect(outcome.calls).toBe(5)
     // 题面里不再要求任何 JSON 结构（这次要拆掉的就是它）；系统提示里那句「不要输出 JSON」不算要求。
     for (const text of sent) {
       expect(text).not.toContain('"what"')
@@ -83,8 +84,9 @@ describe('四轮问答执行器', () => {
       const question = request.messages.at(-1)!.content
       const text = question.includes('发生了什么') ? '```\n某公司宣布裁员。\n```'
         : question.includes('印证') ? 'A：印证，价格没动'
-          : question.includes('失效') ? '跌破 60,000 就不成立'
-            : '现货持有者'
+          : question.includes('影响哪个资产') ? '影响现货，经 ETF 净流传导。'
+            : question.includes('失效') ? '跌破 60,000 就不成立'
+              : '现货持有者'
       return { ok: true as const, text }
     })
     const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN' })

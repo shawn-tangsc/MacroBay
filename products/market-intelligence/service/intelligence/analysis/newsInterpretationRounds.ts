@@ -25,6 +25,8 @@ export type NewsReadingOption = Readonly<{
 export type NewsRoundQuestions = Readonly<{
   facts: string
   readings: string
+  /** 第 3 问：影响哪个市场（只写影响，不写判定——判定只出现在「我的判断」）。 */
+  market: string
   invalidation: string
   /** 第 4 问：谁会最关心（**开放回答**，用户 2026-12-09 改掉闭集）。 */
   audience: string
@@ -53,6 +55,10 @@ export function newsRoundQuestions(input: Readonly<{
   options: readonly NewsReadingOption[]
   title: string
   eventTimeText?: string
+  /** 这条新闻的 itemId：正文缺失时靠它去调 `fetch_news_article`；也写进题面，模型手上有它才调得动。 */
+  itemId?: string
+  /** 正文是否缺失（只有标题）：题面据此换一套说法，不许拿标题硬编。 */
+  bodyMissing?: boolean
 }>): NewsRoundQuestions {
   const factsContext = input.factSummary === undefined
     ? `这条新闻的标题是：${input.title}`
@@ -64,14 +70,30 @@ export function newsRoundQuestions(input: Readonly<{
     facts: [
       factsContext,
       ...(input.eventTimeText === undefined ? [] : [`事件发生时间：${input.eventTimeText}`]),
-      '用一句话说清发生了什么：谁、做了什么、哪家说的。120 字以内，只陈述事实，不评价、不预测。'
+      // 标题已经说了的事不要复述：这一段只补正文里标题没有的信息，没有就不写。
+      '用一句话说清发生了什么：谁、做了什么、哪家说的。120 字以内，只陈述事实，不评价、不预测。',
+      `标题是「${input.title}」——标题已经说过的内容不要复述，只补它没说的信息；正文里没有新信息就只回「没有补充」。`,
+      // 只有标题时：先去读原文，读不到才只依据标题，并说清这一点——不许拿标题硬编。
+      ...(input.bodyMissing === true
+        ? [
+            `**这次只有标题、没有正文**（itemId：${input.itemId ?? '未知'}）。请先用 fetch_news_article 按 itemId 读取原文；`,
+            '读到正文就照常写；读不到就只依据标题写，并在这一句里**明确说清「仅据标题」**。'
+          ]
+        : [])
     ].join('\n'),
     readings: [
       '这次可用的盘面读数如下（只用它们，别的数不要写）：',
       ...input.options.map(option => `${option.letter}. ${option.label}`),
       '哪几条印证这条新闻、哪几条否证？逐条用「编号 + 印证/否证 + 一句为什么」回答；都不沾就说都不沾。'
     ].join('\n'),
-    invalidation: '什么价位、或哪条读数到什么区间，这个判断就不成立？一句话，指到具体数字。',
+    // 只问影响：判定词（偏多/偏空/中性）不许写进这一段，它们是第 4 问的事。
+    market: '这条内容影响哪个资产或市场、通过什么传导、大概多快看得见？一句话；不要写方向或「偏多/偏空/中性」这类判断。',
+    invalidation: [
+      // 影响那一问已经单独问过（第 3 问），这里不再重复问「意味着什么」。
+      '**不要把短周期价格动量当依据**（8 小时/3 日收益那类）：那是行情面板的活，不是这条新闻的含义。',
+      '另外给一句失效条件：什么事件或数据出现，这个判断就不成立（例如「ETF 净流转正」「监管排期确定」）。',
+      '**失效条件要指向事件或数据，不要写「某某收益由正转负」这类纯价格阈值**。'
+    ].join('\n'),
     // 开放题：不给编号、不给候选清单——一旦列清单，模型就会挑，反而丢了它自己的判断。
     audience: '谁会最关心这条内容？用一句不超过 12 个字的中文说清楚（例如「做 ETH 合约的短线交易者」）。'
   }
@@ -150,9 +172,16 @@ export function parseInvalidationAnswer(answer: string): string {
  * 段 4 = 方向（沿用既有判定）+ 失效条件（第 3 问）。
  */
 export function assembleNewsInterpretation(input: Readonly<{
+  /** 评分给的方向（偏多/偏空/中性/混合/看不出方向）：第 4 段要带它，读者才看得到「初步判断」。 */
+  directionText?: string
+  /** 评分给的强度（1–5），可缺。 */
+  strength?: number
+  title?: string
   whenText?: string
   sourceLabel?: string
   facts: string
+  /** 第 3 问的答案：只写影响（哪个市场、传导、多快），不带判定。 */
+  marketText?: string
   judgements: readonly NewsReadingJudgement[]
   invalidation: string
   sourceUrl?: string
@@ -160,14 +189,22 @@ export function assembleNewsInterpretation(input: Readonly<{
 }>): string {
   const titles = newsInterpretationSectionTitles[input.language]
   const readings = input.judgements
-    .map(judgement => `${judgement.effect === 'contradicts' ? '否证' : '印证'}：${judgement.reason}`)
+    .map(judgement => {
+      // 模型常自己写「否证，…」：前缀已经在，别再叠一次「否证：否证，…」。
+      const reason = judgement.reason.replace(/^(?:印证|否证|支持|反对|不印证)\s*[，,：:、]?\s*/u, '').trim()
+      return `${judgement.effect === 'contradicts' ? '否证' : '印证'}：${reason.length === 0 ? judgement.reason : reason}`
+    })
     .join('；')
-  const judgement = [readings, input.invalidation].filter(part => part.length > 0).join('。')
+  // 第 4 段 = 方向 + 强度 + 最关键读数 + 失效条件（读者要看到「初步判断」，不能只有读数）。
+  const headline = [input.directionText ?? '', input.strength === undefined ? '' : `强度 ${input.strength}/5`]
+    .filter(part => part.length > 0).join('，')
+  const judgement = [headline, readings, input.invalidation].filter(part => part.length > 0).join('。')
   return renderNewsInterpretationText({
+    ...(input.title === undefined ? {} : { title: input.title }),
     ...(input.whenText === undefined ? {} : { eventTimeText: input.whenText }),
     ...(input.sourceLabel === undefined ? {} : { sourceLabel: input.sourceLabel }),
     what: input.facts,
-    market: titles.market.length > 0 ? input.judgements.length > 0 ? readings : '' : '',
+    market: input.marketText?.trim() ?? '',
     judgement,
     ...(input.sourceUrl === undefined ? {} : { sourceUrl: input.sourceUrl })
   }, input.language)

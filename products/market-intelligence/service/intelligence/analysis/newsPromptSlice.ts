@@ -72,6 +72,11 @@ export type NewsPromptSliceInput = Readonly<{
    * 给了就只发可引用的（触发条目那条除外：它证明「读的是这条内容」，由 `what.evidenceRef` 承担）。
    */
   citableEvidenceRefIds?: readonly string[]
+  /**
+   * 这条新闻是不是**价格异动类**（`market-move`）。不是的话，短周期动量不进切片——
+   * 8 小时/3 日收益是行情面板的活，不是舆论解读的依据（用户 2026-12-09）。
+   */
+  priceIsTheNews?: boolean
 }>
 
 export function selectNewsPromptFacts(snapshot: NewsPromptSliceInput): NewsPromptSlice {
@@ -101,7 +106,14 @@ export function selectNewsPromptFacts(snapshot: NewsPromptSliceInput): NewsPromp
   // 日频的 ETF 净流与资金费率全被挤出——模型于是说「拿不到盘面数据」，而快照里其实有。
   // 现在：先按**指标**去重（同一指标只留最新一条），再保证**每个域至少一条**（capital /
   // funding / cross-asset / macro，快照里有才算），剩下的按时间补齐。
-  const allMarket = facts.filter(isMarketReading).sort(byNewestFirst)
+  // 短周期动量（小时级/三日收益率）默认不给：它不是这条新闻的含义，是我们另一块面板的读数。
+  // 唯一例外：这条新闻本身就是价格异动（那时价格才是新闻本体）。
+  const momentumMetric = /(?:^|-)(?:15m|2h|8h|24h|3d)(?:-|$)/u
+  const isMomentum = (fact: AgentFact): boolean => fact.metric.startsWith('price-return') && momentumMetric.test(fact.metric)
+  const allMarket = facts
+    .filter(isMarketReading)
+    .filter(fact => snapshot.priceIsTheNews === true || !isMomentum(fact))
+    .sort(byNewestFirst)
   const byMetric = new Map<string, AgentFact>()
   for (const fact of allMarket) if (!byMetric.has(fact.metric)) byMetric.set(fact.metric, fact)
   const marketFacts: AgentFact[] = [...byMetric.values()].slice(0, newsPromptSlicePolicy.maximumMarketFacts)

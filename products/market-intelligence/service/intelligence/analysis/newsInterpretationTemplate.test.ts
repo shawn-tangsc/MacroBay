@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import {
+  cleanNewsSourceName, NEWS_JUDGEMENT_MAX_CHARACTERS,
   newsEventTimeText, newsInterpretationReceivedLine, newsInterpretationSectionOrder,
   newsInterpretationSectionTitles, newsInterpretationShapeRule, renderNewsInterpretationText
 } from './newsInterpretationTemplate'
@@ -101,5 +102,36 @@ describe('五段标准文案', () => {
     for (const title of Object.values(newsInterpretationSectionTitles['zh-CN'])) expect(rule).toContain(title)
     expect(rule).toContain('什么情况下这个判断会错')
     expect(newsInterpretationShapeRule('en-US')).toContain('what would prove this wrong')
+  })
+})
+
+describe('用户 2026-12-09 贴出的那五处', () => {
+  it('puts the title on the same line as the fixed opening, after a colon', () => {
+    const text = renderNewsInterpretationText({ title: 'Polymarket 结算争议', what: '一笔 50 枚 BTC 转账引发争议。', market: '', judgement: '偏空。', language: 'zh-CN' } as never, 'zh-CN')
+    expect(text.split('\n')[0]).toBe('刚刚收到消息：Polymarket 结算争议')
+  })
+
+  it('does not repeat the headline in the 发生了什么 section', () => {
+    const title = 'Polymarket 结算争议升级'
+    const text = renderNewsInterpretationText({ title, what: title, market: '影响该合约。', judgement: '偏空。' } as never, 'zh-CN')
+    expect(text).not.toContain(`发生了什么\n${title}`)
+  })
+
+  it('cleans the collector suffix off the source name, and hides an empty one', () => {
+    expect(cleanNewsSourceName('CoinDesk RSS')).toBe('CoinDesk')
+    expect(cleanNewsSourceName('CoinDesk News Feed')).toBe('CoinDesk')
+    expect(cleanNewsSourceName('RSS')).toBeUndefined()
+    const text = renderNewsInterpretationText({ sourceLabel: 'CoinDesk RSS', what: 'x', market: '影响现货。', judgement: '偏空。' } as never, 'zh-CN')
+    expect(text).toContain('CoinDesk')
+    expect(text).not.toContain('RSS')
+  })
+
+  it('keeps the judgement under 60 characters and rounds percentages to two decimals', () => {
+    const long = `偏空：BTC 近 8 小时跌 0.6503%、3 日涨 5.5099%，${'再补一句'.repeat(20)}`
+    const text = renderNewsInterpretationText({ what: 'x', market: '影响现货。', judgement: long } as never, 'zh-CN')
+    expect(text).toContain('5.51%')
+    expect(text).not.toContain('5.5099%')
+    const judged = text.split('我的判断\n')[1]!.split('\n')[0]!
+    expect(judged.length).toBeLessThanOrEqual(NEWS_JUDGEMENT_MAX_CHARACTERS)
   })
 })

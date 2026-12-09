@@ -131,7 +131,9 @@ describe('新闻线切片', () => {
     const metrics = slice.marketFacts.map(fact => fact.metric)
     expect(metrics).toContain('etf-net-flow-usd')
     expect(metrics).toContain('funding-rate-percent')
-    expect(new Set(slice.marketFacts.map(fact => fact.domain))).toEqual(new Set(['capital', 'funding', 'cross-asset']))
+    // 2026-12-09 起小时级收益不再进切片（价格动量归行情面板）：域覆盖仍要，但不再靠它凑数。
+    expect(metrics).not.toContain('price-return-24h')
+    expect(new Set(slice.marketFacts.map(fact => fact.domain))).toEqual(new Set(['capital', 'funding']))
   })
 
   it('keeps validation passing on the sliced message: two real readings still satisfy the contract', () => {
@@ -166,5 +168,40 @@ describe('新闻线切片', () => {
       trigger: snapshot.trigger
     }, { timeZone: 'UTC', proseLanguage: 'zh-CN' })
     expect(result.ok).toBe(true)
+  })
+})
+
+describe('短周期动量不是解读的依据（用户 2026-12-09）', () => {
+  const fact = (factId: string, metric: string, value: number, evidenceRefId: string) => ({
+    factId, evidenceRefId, metric, subject: 'BTC', value, unit: 'percent', observedAt: '2026-12-09T01:00:00.000Z',
+    domain: metric.startsWith('price-return') ? 'cross-asset' : 'capital'
+  })
+  const base = {
+    asOf: '2026-12-09T02:00:00.000Z',
+    evidenceRefs: [{ evidenceRefId: 'ev-news' }],
+    facts: [
+      fact('t', 'news-sentiment', 1, 'ev-news'),
+      fact('m8', 'price-return-8h', -0.65, 'ev-8h'),
+      fact('m24', 'price-return-24h', -1.2, 'ev-24h'),
+      fact('m3d', 'price-return-3d', 5.5, 'ev-3d'),
+      fact('etf', 'etf-net-flow-usd', -2.9, 'ev-etf')
+    ]
+  } as never
+
+  it('leaves hourly and three-day returns out of an ordinary news item', () => {
+    const slice = selectNewsPromptFacts({ ...(base as Record<string, unknown>), citableEvidenceRefIds: ['ev-news', 'ev-8h', 'ev-24h', 'ev-3d', 'ev-etf'] } as never)
+    const metrics = slice.marketFacts.map(item => item.metric)
+    expect(metrics).not.toContain('price-return-8h')
+    expect(metrics).not.toContain('price-return-24h')
+    expect(metrics).not.toContain('price-return-3d')
+    expect(metrics).toContain('etf-net-flow-usd')
+  })
+
+  it('keeps them when the news itself is a price move', () => {
+    const slice = selectNewsPromptFacts({
+      ...(base as Record<string, unknown>), priceIsTheNews: true,
+      citableEvidenceRefIds: ['ev-news', 'ev-8h', 'ev-24h', 'ev-3d', 'ev-etf']
+    } as never)
+    expect(slice.marketFacts.map(item => item.metric)).toContain('price-return-8h')
   })
 })

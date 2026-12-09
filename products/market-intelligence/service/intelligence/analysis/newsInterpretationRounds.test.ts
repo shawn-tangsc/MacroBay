@@ -120,3 +120,14 @@ describe('第 4 问：受众（开放回答，用户 2026-12-09 改口径）', (
     expect(resolveNewsAudienceText('  ', '  ')).toBeUndefined()
   })
 })
+
+describe('只有标题时的题面（用户 2026-12-09）', () => {
+  it('tells the model to read the article by itemId, and to say so when it cannot', () => {
+    const { facts } = newsRoundQuestions({ title: '某条只有标题的新闻', options, itemId: 'item-1', bodyMissing: true })
+    expect(facts).toContain('item-1')
+    expect(facts).toContain('fetch_news_article')
+    expect(facts).toContain('仅据标题')
+    // 正文在的时候不出现这套话，免得模型去抓不需要抓的东西。
+    expect(newsRoundQuestions({ title: 'x', options }).facts).not.toContain('fetch_news_article')
+  })
+})
