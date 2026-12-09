@@ -204,7 +204,7 @@ export function buildPresetBlock(input: {
   return `${lines.join('\n')}\n`
 }
 
-export type PresetWriteResult = 'written' | 'already' | `skipped: ${string}` | `failed: ${string}`
+export type PresetWriteResult = 'written' | 'rewritten' | 'already' | `skipped: ${string}` | `failed: ${string}`
 
 /**
  * 把预置写进它的 profile 覆盖层。**只追加、只在我们自己的标记块里动**。
@@ -231,11 +231,31 @@ export function ensureAgentPresets(input: {
     return `failed: read ${error instanceof Error ? error.message : String(error)}`
   }
 
-  if (existing.includes(PRESET_BLOCK_BEGIN)) return 'already'
-
   // 技能目录不存在的就整块不挂技能（下面每个 role 会各自判断），这里只决定传不传。
   const skillsRoot = input.skillsRoot !== undefined && existsSync(input.skillsRoot) ? input.skillsRoot : undefined
   const block = buildPresetBlock({ sharedWritingBlock: input.sharedWritingBlock, ...(skillsRoot === undefined ? {} : { skillsRoot }) })
+
+  /**
+   * 已经写过：**按标记块原地替换**，不是「有就跳过」。
+   *
+   * 原来这里 `return 'already'`，后果是角色人设与技能目录**永远停在第一次写入的那版**：
+   * 改了 `BYPASS_PRESETS`（换人设、加技能目录）重启也不会生效——2026-12-09 巳蛇在频道里
+   * 一直写报告体就是这个原因。块由观潮写、注释里也写明不要手改，所以整块换是它的契约；
+   * 块外用户自己的条目一个字节都不动。
+   */
+  if (existing.includes(PRESET_BLOCK_BEGIN)) {
+    const beginAt = existing.indexOf(PRESET_BLOCK_BEGIN)
+    const endAt = existing.indexOf(PRESET_BLOCK_END)
+    if (endAt < beginAt) return 'failed: block-markers-malformed'
+    const next = `${existing.slice(0, beginAt)}${block}${existing.slice(endAt + PRESET_BLOCK_END.length).replace(/^\n+/u, '')}`
+    if (next === existing) return 'already'
+    try {
+      writeFileSync(file, next, 'utf8')
+    } catch (error) {
+      return `failed: write ${error instanceof Error ? error.message : String(error)}`
+    }
+    return readFileSync(file, 'utf8').includes(PRESET_BLOCK_BEGIN) ? 'rewritten' : 'failed: read-back missing'
+  }
 
   // 默认智能体：只在它还没有这一行时写（用户改过默认就一个字节不动）。
   const hasRegistryRow = /^-\s*id:\s*agent-preset-registry\s*$/m.test(existing)

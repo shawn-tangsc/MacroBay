@@ -141,6 +141,22 @@ describe('写进 profile 覆盖层', () => {
     expect(readFileSync(profileFile(home), 'utf8')).toBe(before)
   })
 
+  it('块内容变了 → 原地换块（不是「有就跳过」），块外条目原样保留', () => {
+    const home = tempHome()
+    mkdirSync(join(home, 'profiles', 'web'), { recursive: true })
+    writeFileSync(profileFile(home), '- id: workspace-controller\n  config:\n    documentsDirectory: "/x/ws"\n', 'utf8')
+    expect(ensureAgentPresets({ dshHome: home, sharedWritingBlock: SHARED })).toBe('written')
+    // 换一份「共用写法」——等价于产品改了角色人设。
+    const changed = `${SHARED}\n（新增一条）`
+    expect(ensureAgentPresets({ dshHome: home, sharedWritingBlock: changed })).toBe('rewritten')
+    const text = readFileSync(profileFile(home), 'utf8')
+    expect(text).toContain('（新增一条）')
+    expect(text).toContain('workspace-controller')
+    expect((text.match(/agent-preset-registry/g) ?? []).length).toBe(1)
+    // 再跑一次同样的内容 → 幂等。
+    expect(ensureAgentPresets({ dshHome: home, sharedWritingBlock: changed })).toBe('already')
+  })
+
   it('不覆盖用户改过的默认：已有 agent-preset-registry 行 → 不写默认', () => {
     const home = tempHome()
     mkdirSync(join(home, 'profiles', 'web'), { recursive: true })
