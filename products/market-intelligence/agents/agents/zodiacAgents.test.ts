@@ -160,6 +160,9 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-09 指出的稿子问题：元叙述开头、报告式收尾、结尾自述 → 五段结构。
     expect(write).toContain('不许写元叙述')
     expect(write).toContain('五段')
+    // 用户 2026-12-09：五段可以短、不可以缺；无传导时第 4 段写「值得盯哪个节点」而不是空着。
+    expect(write).toContain('至少一句')
+    expect(write).toContain('值得盯哪个节点')
     expect(write).toContain('预判')
     expect(write).toContain('目标价只引用')
     expect(write).toContain('不许自己算')
