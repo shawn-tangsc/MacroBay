@@ -1,130 +1,61 @@
-// @vitest-environment happy-dom
-import { act, createElement } from 'react'
-import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
-
-import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
-import { CockpitDrawerSections } from './CockpitDrawerSections'
+import type { CockpitExtraState, CockpitLiquidationOrderView } from './cockpitExtraData'
+import { cockpitVerdictLine } from './cockpitVerdictLine'
 
 /**
- * 抽屉第 ⑤ 段：强平判定一行（2026-12-09）。
+ * 强平判定那一行（2026-12-10 从独立段挪进抽屉页头；用户：「单独给他一趴好蠢」）。
  *
- * 三种说法互斥、同位置只出现一句，判据与卡面读**同一份投影**（`positioningLiquidationNote`）。
- * 这三条的价值在于：把判据改错一档，这里立刻红——不是「渲染出来了」。
+ * 三种说法互斥、同一处只出现一句：
+ * - 有样本：`近 24 小时：N 次 · 最大单笔 $X`（数由样本真算，不写死）；
+ * - 确实没有：`0 次`；
+ * - 读不到：`未接`（不是 0 次——0 表示「确实没有」，两件事不许混）。
+ *
+ * 页头里不再单开一段：段数与段顺序由 `cockpitDrawerNav.test.tsx` 钉住（9 段、无 liquidation）。
  */
 const DRAWER = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpitDrawer
-const POSITIONING = productText['zh-CN'].pages.intelligence.portal.dashboard.positioning
+const AS_OF = '2026-12-09T05:45:00.000Z'
 
-const at = (minutesAgo: number) => new Date(Date.UTC(2026, 12 - 1, 8, 8, 0) - minutesAgo * 60_000).toISOString()
-
-/** 一份可用的投影：`signal` 换掉就是另外两种说法。 */
-const positioning = (
-  signal: Extract<DashboardPositioningViewState, { state: 'available' }>['signal']
-): DashboardPositioningViewState => ({
-  state: 'available',
-  window: '7d',
-  btc: [{ observedAt: at(60), notionalUsd: 8.9e9 }],
-  eth: [{ observedAt: at(60), notionalUsd: 2.4e9 }],
-  hints: [],
-  hiddenHits: 0,
-  signal,
-  onReload: () => undefined
+/** 读到的那一份：`state: 'available'` + 样本。 */
+const available = (value: readonly CockpitLiquidationOrderView[]): CockpitExtraState<readonly CockpitLiquidationOrderView[]> => ({
+  state: 'available', asOf: AS_OF, stale: false, value
 })
 
-const roots: ReturnType<typeof createRoot>[] = []
-
-afterEach(async () => {
-  for (const root of roots.splice(0)) await act(async () => { root.unmount() })
-  document.body.innerHTML = ''
+const row = (minutesAgo: number, volUsd: number): CockpitLiquidationOrderView => ({
+  createdAt: new Date(Date.parse(AS_OF) - minutesAgo * 60_000).toISOString(),
+  side: 'long', price: 45_000, qtyBase: 0.1, volUsd, cexname: 'Binance'
 })
 
-async function mount(state?: DashboardPositioningViewState): Promise<HTMLElement> {
-  const host = document.createElement('div')
-  document.body.append(host)
-  const root = createRoot(host)
-  roots.push(root)
-  await act(async () => {
-    root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-      positioningText: POSITIONING,
-      /* 判定行的数是爆仓样本（24 小时窗口）；这里给空样本 → 写「0 次」。 */
-      extras: {
-        asOf: '2026-12-09T05:45:00.000Z',
-        liquidationBars: { state: 'empty', asOf: '2026-12-09T05:45:00.000Z' },
-        liquidationOrders: { state: 'available', value: [], asOf: '2026-12-09T05:45:00.000Z', stale: false },
-        whale: {
-          scope: 'hyperliquid-only',
-          bands: { state: 'empty', asOf: '2026-12-09T05:45:00.000Z' },
-          top: { state: 'empty', asOf: '2026-12-09T05:45:00.000Z' }
-        }
-      } as never,
-      ...(state === undefined ? {} : { positioning: state })
-    }) }))
-  })
-  return host
-}
+const nowMs = Date.parse(AS_OF)
 
-
-/** 爆仓样本换成指定状态：判定行的数是它算出来的。 */
-async function mountWithOrders(orders: { state: 'unavailable'; asOf: string }): Promise<HTMLElement> {
-  const host = document.createElement('div')
-  document.body.append(host)
-  const root = createRoot(host)
-  roots.push(root)
-  await act(async () => {
-    root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-      text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-      positioningText: POSITIONING,
-      extras: {
-        asOf: orders.asOf,
-        liquidationBars: { state: 'empty', asOf: orders.asOf },
-        liquidationOrders: orders,
-        whale: {
-          scope: 'hyperliquid-only',
-          bands: { state: 'empty', asOf: orders.asOf },
-          top: { state: 'empty', asOf: orders.asOf }
-        }
-      } as never
-    }) }))
-  })
-  return host
-}
-
-const verdict = (host: HTMLElement): HTMLElement | null =>
-  host.querySelector<HTMLElement>('[data-cockpit-slot="liquidation"] [data-liquidation-verdict], [data-cockpit-slot="liquidation"] [data-cockpit-gap="liquidation-verdict"]')
-
-describe('抽屉第 ⑤ 段 · 强平判定一行', () => {
-  /**
-   * 判定行只给数与短标签（用户 2026-12-09：「近 24 小时：没有命中」看不懂）。
-   * - 未命中：`近 24 小时：0 次`
-   * - 一个都读不到：`未接`（不是 0 次——0 表示确实没有）
-   */
-  it('零命中：写「0 次」，不写成「未接」', async () => {
-    const host = await mount(positioning({ state: 'hidden' }))
-    expect(verdict(host)?.textContent).toBe(DRAWER.verdictZero)
-    expect(verdict(host)?.textContent).not.toContain(DRAWER.notConnected)
-  })
-
-  it('爆仓样本读不到：写「未接」，不写成 0 次', async () => {
-    const host = await mountWithOrders({ state: 'unavailable', asOf: '2026-12-09T05:45:00.000Z' })
-    expect(verdict(host)?.textContent).toBe(DRAWER.notConnected)
-    expect(verdict(host)?.textContent).not.toContain(DRAWER.verdictZero)
-  })
-
-  it('命中时这一行照常给数（判定行是数据行，不随信号隐藏）', async () => {
-    const host = await mount(positioning({
-      state: 'alert', asset: 'btc', direction: 'long', dropPct: -1.9, volumeMultiple: 3.4, observedAt: at(15)
-    }))
-    expect(verdict(host)?.textContent).toBe(DRAWER.verdictZero)
-  })
-
-  it('整卡不可用时这一行不编句子，只给读数（0 次）', async () => {
-    const host = await mount(positioning({ state: 'unreadable', failureCode: 'query-failed', onReload: () => undefined }))
-    const line = verdict(host)?.textContent ?? ''
+describe('强平判定一行：24 小时窗口、数与「没有 / 读不到」分开', () => {
+  it('没有样本：写「0 次」，不写「未接」', () => {
+    const line = cockpitVerdictLine(available([]), DRAWER, nowMs)
     expect(line).toBe(DRAWER.verdictZero)
-    expect(line).not.toContain(DRAWER.liquidationVerdictUnreadable)
+    expect(line).not.toContain(DRAWER.notConnected)
+  })
+
+  it('读不到：写「未接」，不写 0 次', () => {
+    const line = cockpitVerdictLine({ state: 'unavailable', asOf: AS_OF } as never, DRAWER, nowMs)
+    expect(line).toBe(DRAWER.notConnected)
+    expect(line).not.toContain(DRAWER.verdictZero)
+  })
+
+  it('命中：次数与最大单笔都由样本算出来', () => {
+    const line = cockpitVerdictLine(available([row(30, 1_200_000), row(120, 4_200_000), row(600, 900_000)]), DRAWER, nowMs)
+    expect(line).toContain('3')
+    expect(line).toContain('$4.2M')
+  })
+
+  it('24 小时窗口外的样本不算（25 小时前的那一笔不许进次数与最大单笔）', () => {
+    const line = cockpitVerdictLine(available([row(60, 1_000_000), row(25 * 60, 9_900_000)]), DRAWER, nowMs)
+    expect(line).toContain('1')
+    expect(line).toContain('$1.0M')
+    expect(line).not.toContain('$9.9M')
+  })
+
+  it('没有这份源：整行不写（不编 0 次）', () => {
+    expect(cockpitVerdictLine(undefined, DRAWER, nowMs)).toBeUndefined()
   })
 })

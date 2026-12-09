@@ -75,7 +75,7 @@ const SECTION_IDS = [
    * 顺序＝故事线（2026-12-09）：先危险 → 再有没有被强平 → 再钱流 → 再谁在做 → 再成本与巨鲸。
    * 用户 2026-12-09 把锚点导航整块删了，这里只保留段顺序与 id（跳转目标仍要靠 id 存在）。
    */
-  'dials', 'map', 'heatmap', 'liquidation', 'liquidations',
+  'dials', 'map', 'heatmap', 'liquidations',
   'orders', 'series', 'ratios', 'footprint', 'whales'
 ] as const
 
@@ -114,28 +114,6 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         ? text.liquidationVerdictUnreadable
         : text.liquidationVerdictInsufficient
 
-  /**
-   * 强平判定那一行：`近 24 小时：N 次 · 最大单笔 $X`（未命中写 `0 次`，读不到写「未接」）。
-   * 次数与最大单笔都来自最近 100 条爆仓样本（`liquidationOrders`），按 24 小时窗口真算。
-   */
-  const ordersState = props.extras?.liquidationOrders
-  const verdictLine = ((): string | undefined => {
-    if (ordersState === undefined) return undefined
-    if (ordersState.state === 'available') {
-      const since = Date.now() - 24 * 60 * 60 * 1000
-      const rows = ordersState.value.filter((row) => {
-        const at = Date.parse(row.createdAt)
-        return Number.isFinite(at) && at >= since
-      })
-      if (rows.length === 0) return text.verdictZero
-      const max = Math.max(...rows.map((row) => row.volUsd))
-      return text.verdictHit
-        .replace('{count}', String(rows.length))
-        .replace('{max}', `$${max >= 1e6 ? `${(max / 1e6).toFixed(1)}M` : `${(max / 1e3).toFixed(1)}K`}`)
-    }
-    if (ordersState.state === 'empty') return text.verdictZero
-    return undefined
-  })()
   // 时间一律走壳的统一格式化（跟读者设置时区）：桶的起止、热力图的列头都不许自己拼 ISO。
   
   /**
@@ -201,18 +179,6 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
 
       <Section id="heatmap" title={text.anchorHeatmap} how={text.sectionHeatmapHow}>
         <CockpitLiquidationHeatmapView extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
-      </Section>
-
-      <Section id="liquidation" title={text.anchorLiquidation} how={text.sectionLiquidationHow}>
-        {/* 判定结论与卡面同一份投影、同一套互斥判据（`positioningLiquidationNote`）：
-            两个地方各算一套，就会对同一天给出两个结论。这里只说结论，数字在图与卡面。 */}
-        {/*
-          * 只给数与短标签，不写句子（用户 2026-12-09：「近 24 小时：没有命中」看不懂）。
-          * 次数与最大单笔都从最近 100 条爆仓样本里按 24 小时窗口真算；读不到写「未接」，不写 0 次。
-          */}
-        {verdictLine === undefined
-          ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-verdict">{text.notConnected}</p>
-          : <p className="mi-cockpit-drawer__verdict" data-liquidation-verdict="1" role="status">{verdictLine}</p>}
       </Section>
 
       {/* 爆仓历史柱与实时爆仓列表**并排**（用户 2026-12-09）：左 55% / 右 45%，

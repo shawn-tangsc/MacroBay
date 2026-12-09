@@ -12,6 +12,7 @@ import type { CockpitDrawerText } from './cockpitText'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
+import { cockpitVerdictLine } from './cockpitVerdictLine'
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { useCockpitExtras } from '../../../pages/intelligence/useCockpitExtras'
@@ -87,6 +88,12 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
   }, [props.initialSection])
   // 第 ⑥–⑧ 段：进抽屉读一次（库读、零网络），切资产再读一次；不轮询、不加定时器。
   const { extras } = useCockpitExtras({ enabled: true, asset: props.asset })
+  /**
+   * 强平判定那一行（用户 2026-12-10：「单独给他一趴好蠢」，改主意要放页头）：
+   * 全页级摘要，放页头第二行 meta 的右端，与「读数 … · N 段」同一行、靠右，
+   * 不与右上 BTC/ETH 抢位置（那在标题行）。段里不再重复这一行。
+   */
+  const verdictLine = cockpitVerdictLine(extras.liquidationOrders, text)
   return (
     <MiSideDrawer
       title={text.title}
@@ -104,11 +111,18 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
           <div className="mi-cockpit-drawer__headlines">
             <h2 className="mi-cockpit-drawer__title">{text.title}</h2>
             <p className="mi-cockpit-drawer__meta-line" data-cockpit-meta="1">
-              {asOf === undefined
-                ? text.headerMetaNoTime.replace('{count}', String(DRAWER_SECTION_COUNT))
-                : text.headerMeta
-                  .replace('{time}', formatTime(asOf, 'minute'))
-                  .replace('{count}', String(DRAWER_SECTION_COUNT))}
+              <span className="mi-cockpit-drawer__meta-text">
+                {asOf === undefined
+                  ? text.headerMetaNoTime.replace('{count}', String(DRAWER_SECTION_COUNT))
+                  : text.headerMeta
+                    .replace('{time}', formatTime(asOf, 'minute'))
+                    .replace('{count}', String(DRAWER_SECTION_COUNT))}
+              </span>
+              {verdictLine === undefined ? null : (
+                <span className="mi-cockpit-drawer__meta-verdict" data-cockpit-verdict="1" role="status">
+                  {verdictLine}
+                </span>
+              )}
             </p>
           </div>
         </div>

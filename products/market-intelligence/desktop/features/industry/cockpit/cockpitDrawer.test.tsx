@@ -80,7 +80,7 @@ describe('抽屉页头（两行，2026-12-09）', () => {
     expect(header.querySelectorAll('h2, p')).toHaveLength(2)
     const meta = header.querySelector('[data-cockpit-meta]')?.textContent ?? ''
     expect(meta).toContain('2026-12-09')
-    expect(meta).toContain('10 段')
+    expect(meta).toContain('9 段')
     // 去重：页头里不写「标的」，也不再有「合约」小标。
     expect(header.textContent).not.toContain('标的')
     expect(header.querySelector('[data-cockpit-kicker]')).toBeNull()

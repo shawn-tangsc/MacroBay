@@ -44,12 +44,13 @@ describe('锚点导航已删除，段落顺序与跳转目标保留', () => {
     expect(host.querySelector('[data-cockpit-anchor]')).toBeNull()
   })
 
-  it('故事线顺序不变，十段 id 都在（跳转目标仍可用）', async () => {
+  it('故事线顺序不变，九段 id 都在（跳转目标仍可用）', async () => {
     const host = await mount()
     const ids = [...host.querySelectorAll<HTMLElement>('[data-cockpit-section]')]
       .map((node) => node.getAttribute('data-cockpit-section'))
+    // 「强平判定」不再独立成段（用户 2026-12-10：并进页头），段落数 10 → 9。
     expect(ids).toEqual([
-      'dials', 'map', 'heatmap', 'liquidation', 'liquidations',
+      'dials', 'map', 'heatmap', 'liquidations',
       'orders', 'series', 'ratios', 'footprint', 'whales'
     ])
     for (const id of ids) expect(host.querySelector(`#cockpit-${id}`), `${id} 的跳转目标不见了`).not.toBeNull()

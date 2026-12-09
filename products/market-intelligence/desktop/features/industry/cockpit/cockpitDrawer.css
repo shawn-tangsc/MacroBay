@@ -430,9 +430,22 @@
 
 .mi-cockpit-drawer__meta-line {
   margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
   color: var(--mi-dashboard-muted);
   font-size: var(--font-meta);
   line-height: var(--line-meta);
+}
+
+/* 页头第二行右端那句强平判定摘要（用户 2026-12-10：全页级的数，放页头比单开一段好）。
+   与左侧「读数 … · N 段」同一行、靠右；不换行、不撑高页头（页头高仍 ≤72px）。 */
+.mi-cockpit-drawer__meta-text { min-width: 0; }
+.mi-cockpit-drawer__meta-verdict {
+  margin-left: auto;
+  color: var(--mi-dashboard-text);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* 底部状态：一颗绿点 + 段数与数据时刻，两个数都由宿主算，不写死。 */
