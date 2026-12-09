@@ -219,7 +219,14 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('写之前五问')
     expect(write).toContain('交之前五查')
     expect(write).toContain('以这一页的顺序为准')
-    expect(write).toContain('R1–R117')
+    // 用户 2026-12-10：帖子里的「我」是读者中的一员，不是转发它的频道——两个身份不许撞。
+    expect(write).toContain('帖子里的「我」不是频道')
+    // 断 R118 正文里那对反例整句：只断「我起了一卦」会被审稿对照那一行满足（假绿）。
+    expect(write).toContain('不写「我起了一卦」「我这边收到一条」')
+    expect(write).toContain('不是转发的频道')
+    expect(write).toContain('转发的人不是作者')
+    expect(write).toContain('给一个读者看')
+    expect(write).toContain('R1–R118')
     // 用户 2026-12-10：标题不按定义写（只有事件、没有情绪冲击）——两件齐，缺一不合格。
     // 断「两件齐、缺一不合格」整句：只断「两件齐」会被下面的例句「两件齐＝…」满足（假绿）。
     expect(write).toContain('两件齐、缺一不合格')
