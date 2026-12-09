@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { productText } from '../../shared/i18n/productText'
 import { CHART_HEIGHT } from '../../features/industry/market-sentiment/DefensivePremiumCharts'
+import { fearGreedDialGeometry } from '../../features/industry/market-sentiment/fearGreedDialScale'
 import { dialNeedleRotationDeg } from '../../../contracts/cockpitDialScale'
 import { fearGreedDialScale } from '../../features/industry/market-sentiment/fearGreedDialScale'
 import { CHART_PALETTE_FIXTURE } from '../../features/industry/market-sentiment/defensivePremiumChartPalette.fixture'
@@ -593,8 +594,10 @@ describe('crypto intelligence dashboard', () => {
     expect(rowRule).not.toContain('overflow-x: hidden')
     expect(scrollRule).toContain('container-type: inline-size')
     expect(dashboardRootRule).not.toContain('container-type')
+    // 2026-12-09 页面层收成一条间距来源（用户第三次追「大大小小、上上下下」）：
+    // 分块的分隔线只留**上边一条**——上下各一条会在 12px 卡间距里显示成「多出来的一层」。
     expect(rowRule).toContain('border-top: 1px solid var(--mi-dashboard-line)')
-    expect(rowRule).toContain('border-bottom: 1px solid var(--mi-dashboard-line)')
+    expect(rowRule).not.toContain('border-bottom')
     // 资金面带只剩资金面自己，一列到底；旧的「情绪 | 资金面」1fr:4fr 与两个分配 token 一起删掉，
     // 断言反过来钉死：谁把它们加回来，这条就红。
     expect(rowRule).toContain('grid-template-columns: minmax(0, 1fr)')
@@ -635,7 +638,9 @@ describe('crypto intelligence dashboard', () => {
     expect(dashboardRootRule).toContain('--mi-dashboard-capital-header-row-gap')
     expect(dashboardRootRule).toContain('--mi-dashboard-capital-header-column-gap')
     expect(dashboardRootRule).toContain('--mi-dashboard-band-zone-inline')
-    expect(rowRule).toContain('padding: var(--mi-dashboard-band-block-padding) 0')
+    // 竖向 padding 撤掉：卡间距只在页面容器那一条给（`scroll > * + *`），wrapper 自己不再写一遍。
+    expect(rowRule).not.toContain('padding: var(--mi-dashboard-band-block-padding) 0')
+    expect(rowRule).toContain('padding: 0')
     expect(headerBandRule).toContain('flex-wrap: wrap')
     expect(headerBandRule).toContain('gap: var(--mi-dashboard-capital-header-row-gap) var(--mi-dashboard-capital-header-column-gap)')
     expect(stableRule).toContain('width: 26%')
@@ -1111,10 +1116,11 @@ describe('host wiring: cells switched off and sources judged', () => {
         query: async () => ({ state: 'unavailable' as const, cause: 'query' as const })
       }
     })
-    await settle(container, '.mi-cross-asset__quote-heading button')
+    // 2026-12-09：卡头横跨整卡后，「补数据」动作住在最右格（贴卡右缘），不在左列里了。
+    await settle(container, '.mi-cross-asset__heading-actions button')
 
     const card = container.querySelector('.mi-cross-asset')!
-    const titleButton = [...card.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__quote-heading button')]
+    const titleButton = [...card.querySelectorAll<HTMLButtonElement>('.mi-cross-asset__heading-actions button')]
       .find(button => button.textContent === '启用数据')
     expect(titleButton).toBeDefined()
     // 同屏只得这一颗「补数据」动作：表尾与行内都不再有。
@@ -1590,7 +1596,7 @@ describe('the defensive premium band', () => {
     // 列宽与图高各只有一处定义（两个变量），三列都用它们。
     const cardRule = cssBlock(styles, '.mi-defensive-premium {')
     expect(cardRule).toContain('--mi-defensive-premium-gauge-width: 184px')
-    expect(cardRule).toContain('--mi-defensive-premium-chart-height: 168px')
+    expect(cardRule).toContain('--mi-defensive-premium-chart-height: 194px')
     expect(cardRule).toContain('--mi-defensive-premium-column-gap: 8px')
     // 标题行的动作与文字按钮同档（24）：图标按钮用 md，换态时不跳 2px。
     expect(band.querySelector('.mi-defensive-premium__refresh')?.className).toContain('icon-button--md')
@@ -1601,6 +1607,28 @@ describe('the defensive premium band', () => {
       expect(figure.querySelector('svg')).not.toBeNull()
       expect(figure.querySelector('canvas')).toBeNull()
     }
+  })
+
+  it('takes all three columns’ chart height from one variable — two走势图 must be the same size', () => {
+    // 用户 2026-12-09：左右两张走势图大小、高度必须一样。
+    // 根因是曾经存在两个高度：中列仪表 194、左右 168，三列不等高。
+    // 判据不是「CSS 里有 194」，而是**只有一个高度来源**：
+    const cardRule = cssBlock(styles, '.mi-defensive-premium {')
+    expect(cardRule).toContain('--mi-defensive-premium-chart-height: 194px')
+    // ① 独立高度变量必须不存在（名字都不许留，留了就有人再用）；
+    expect(styles).not.toContain('--mi-defensive-premium-gauge-height:')
+    // ② 列里不许再给仪表单独的行高或槽高：那会让中列脱离共用行。
+    expect(styles).not.toMatch(/\.mi-defensive-premium__col--gauge\s*\{[^}]*grid-template-rows/)
+    expect(styles).not.toMatch(/\.mi-defensive-premium__col--gauge > \.mi-defensive-premium__chart-slot\s*\{[^}]*height/)
+    // ③ 曲线容器、仪表容器、刻度环、背光四处都读同一个变量。
+    expect(cssBlock(styles, '.mi-defensive-premium__chart {')).toContain('height: var(--mi-defensive-premium-chart-height)')
+    expect(cssBlock(styles, '.mi-defensive-premium__chart-slot {')).toContain('height: var(--mi-defensive-premium-chart-height)')
+    expect(cssBlock(styles, '.mi-defensive-premium__dial {')).toContain('height: var(--mi-defensive-premium-chart-height)')
+    // ④ 三列的图位高度来自同一行模板：改那一个变量，三列一起变。
+    expect(cssBlock(styles, '.mi-defensive-premium__col {'))
+      .toContain('grid-template-rows: var(--mi-defensive-premium-chart-height) auto minmax(0, 1fr)')
+    // ⑤ 仪表自己的几何常量必须与那个变量同值，否则 SVG viewBox 与容器会差一档。
+    expect(fearGreedDialGeometry.chartHeight).toBe(194)
   })
 
   it('sizes every canvas from its own column, never by borrowing another column', async () => {

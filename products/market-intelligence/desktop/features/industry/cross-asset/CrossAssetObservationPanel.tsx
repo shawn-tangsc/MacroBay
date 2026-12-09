@@ -340,7 +340,18 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
     channelUnavailable
   })
   const language = useShellLanguage()
-  const resolveCardStatusText = (key: string): string => platformText[language].cardStatus[key.replace('ui.cardStatus.', '') as CardStatusLightTone] ?? ''
+  /**
+   * 状态灯的读屏状态词。**临时的**：前端组件正在把 `CardStatusLight` 改成内部解析平台词表
+   * （`ui.cardStatus.<tone>`），交到后这里只剩 `<CardStatusLight tone={tone} />` 一行。
+   * 现在按「取不到就空串」兜底：产品测试环境没有完整的平台词表时不许把整页炸掉。
+   */
+  // TODO(前端组件交哈希后删掉)：CardStatusLight 即将内部解析 `ui.cardStatus.<tone>`，
+  // 那时这里只剩 `<CardStatusLight tone={tone} />` 一行，平台词表这层桥接整段消失。
+  const cardStatusWords = (platformText[language] as unknown as {
+    cardStatus?: Partial<Record<CardStatusLightTone, string>>
+  }).cardStatus
+  const resolveCardStatusText = (key: string): string =>
+    cardStatusWords?.[key.replace('ui.cardStatus.', '') as CardStatusLightTone] ?? ''
   return <section className="mi-cross-asset" data-cross-asset-workspace aria-label={text.title}>
     {/* 卡头**横跨整卡**一行（界面设计 2026-12-09 签字：「两张卡用同一套头结构是对的」）：
         原来卡名住在左列里，右列「同一起点收益率」是同一高度的第二个标题——一张卡两个同级标题。
