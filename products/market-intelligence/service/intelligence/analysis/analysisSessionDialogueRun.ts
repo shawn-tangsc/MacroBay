@@ -110,6 +110,14 @@ export type SessionDialogueDeps = Readonly<{
 
 const gapText = '这次没拿到，先按缺口看。'
 
+/** 取一句话的第一句（到第一个句号/问号/感叹号或换行）：芯片只看这一句就够。 */
+function byIdFirstSentence(text: string | undefined): string | undefined {
+  const value = (text ?? '').trim()
+  if (value === '') return undefined
+  const end = value.search(/[。！？!?\n]/u)
+  return end === -1 ? value : value.slice(0, end + 1)
+}
+
 /**
  * 这一段回答是不是被模型写成了**一个 JSON 字符串字面量**（首尾引号、换行是转义的）。
  *
@@ -142,6 +150,14 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       .filter(slice => answeredIds.has(slice.id) && slice.lines !== undefined && slice.lines.length > 0)
       .flatMap(slice => slice.lines as readonly string[])
       .filter((line, index, all) => all.indexOf(line) === index)
+    /**
+     * 芯片那一问只回一行方向，它看不到前一问的证据，容易与正文打架
+     * （2026-12-09 真机：chip「偏空」，正文写「资金面并未一边倒」）。
+     * 所以给它**Q2 结论的首句**当依据——只放一句，不回灌整段，免得它学着抄措辞。
+     */
+    const directionBasis = question.id === 'chip' && answeredIds.has('judgement')
+      ? (byIdFirstSentence(answers.find(answer => answer.id === 'judgement')?.text))
+      : undefined
     const startedAt = deps.now()
     const slice = deps.slices.find(candidate => candidate.id === question.id)
     /**
@@ -197,6 +213,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       language: deps.language,
       // 只灌事实：前面几问的读数行。回灌原句会让模型照着学前几句的措辞（2026-12-08）。
       priorFacts,
+      // 键名就是构建器的 `previousAnswers`：写成别的名字会被对象展开吞掉、静默不生效。
+      ...(directionBasis === undefined ? {} : { previousAnswers: [{ id: 'judgement' as const, text: directionBasis }] }),
       ...(deps.windowWords === undefined ? {} : { windowWords: deps.windowWords })
     })
     const promptBytes = messages.reduce((sum, message) => sum + [...message.content].length, 0)
