@@ -5,6 +5,7 @@ import { createBinanceLongShortRatioRead } from './futures-crowding/binanceLongS
 import { FUTURES_CROWDING_FRESHNESS_MS } from '../../contracts/futuresCrowdingReadPath'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from './store/futuresCrowdingStore'
 import { createCockpitRuntime } from './cockpit/cockpitRuntime'
+import { createCockpitExtrasQuery } from './cockpit/cockpitExtrasRuntime'
 import type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
@@ -326,10 +327,12 @@ export function createIntelligenceRuntimes(input: {
         }
       }
 
+  const cockpitExtrasQuery = createCockpitExtrasQuery(cockpitRuntime.store)
   const publicQueryService = createMarketIntelligencePublicQueryService({
     pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore,
     ...(queryFuturesCrowdingSnapshot === undefined ? {} : { futuresCrowdingSnapshot: queryFuturesCrowdingSnapshot }),
     ...(cockpitRuntime.read === undefined ? {} : { cockpitReadings: cockpitRuntime.read }),
+    ...(cockpitExtrasQuery === undefined ? {} : { cockpitExtras: cockpitExtrasQuery }),
     futuresCrowding: {
       // 库命中零请求；过期或空才落到 0xRouter。
       ratios: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).ratios(queryInput),

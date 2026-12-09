@@ -5,7 +5,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
 import { registerFuturesCrowdingQueryIpc } from './futuresCrowdingQueryIpc'
-import { registerCockpitQueryIpc } from './cockpitQueryIpc'
+import { registerCockpitExtrasQueryIpc, registerCockpitQueryIpc } from './cockpitQueryIpc'
 import { getModulePlatformHooks } from '../intelligenceModuleEnvironment'
 import type {
   EvidenceExcerptQueryInput,
@@ -133,7 +133,7 @@ export function registerIntelligencePublicQueryIpc(
   })
 
   // 驾驶舱读数（2026-12-08）：一个页面一次读；读口由模块装配，未接线时如实回 unavailable。
-  registerCockpitQueryIpc(register, () => publicQueryService().queryCockpitReadings,
+  registerCockpitExtrasQueryIpc(register, () => publicQueryService().queryCockpitExtras); registerCockpitQueryIpc(register, () => publicQueryService().queryCockpitReadings,
     (failure) => getModulePlatformHooks()?.log?.('warn', 'MI_COCKPIT_READ_FAILED', failure))
   registerFuturesCrowdingQueryIpc(register, publicQueryService, (failure) => {
     // 落盘日志（app.log）：handler 的失败也要进日志，不能只在终端里。

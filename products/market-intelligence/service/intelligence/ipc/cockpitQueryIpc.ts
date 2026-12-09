@@ -11,6 +11,28 @@ const PRODUCT_ID = 'market-intelligence'
  * 读口本身已保证：库命中零请求、缺则现取、各段带 state/asOf/stale、asset 不符丢弃。
  * 失败只记原因码与端点，不记凭据、不记入参。
  */
+/**
+ * 抽屉三块（爆仓历史柱 / 实时爆仓列表 / 巨鲸）的出口：与读数同一个 registrar、同一个文件。
+ * 单独成文件会让注册根多两行、直接顶破 500 行上限，所以并在这里。
+ */
+export function registerCockpitExtrasQueryIpc(
+  register: ProductIpcRegistrar,
+  extras: () => ((input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>) | undefined
+): void {
+  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCockpitExtras, async (payload: unknown) => {
+    try {
+      const input = asAssetAsOf(payload)
+      const read = extras()
+      if (input === undefined || read === undefined) {
+        return { state: 'unavailable', failureCode: 'cockpit-extras-query-unavailable' }
+      }
+      return await read(input)
+    } catch {
+      return { state: 'unavailable', failureCode: 'cockpit-extras-query-unavailable' }
+    }
+  })
+}
+
 export function registerCockpitQueryIpc(
   register: ProductIpcRegistrar,
   readings: () => ((input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>) | undefined,

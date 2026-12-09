@@ -18,6 +18,8 @@ export const INTELLIGENCE_PUBLIC_QUERY_METHODS = {
   queryFootprintDensity: 'intelligence.queryFootprintDensity',
   /** 驾驶舱读数（2026-12-08）：一个页面一次读，9 段各带 state/asOf/stale。 */
   queryCockpitReadings: 'intelligence.queryCockpitReadings',
+  /** 抽屉三块（爆仓历史柱 / 实时爆仓列表 / 巨鲸）：全走库、零网络、进页面读一次。 */
+  queryCockpitExtras: 'intelligence.queryCockpitExtras',
   queryMarketDivergence: 'intelligence.queryMarketDivergence',
   queryModuleSignalRead: 'intelligence.queryModuleSignalRead',
   queryCapitalConditionsSnapshot: 'intelligence.queryCapitalConditionsSnapshot',

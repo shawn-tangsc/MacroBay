@@ -133,6 +133,8 @@ export type MarketIntelligencePublicQueryService = {
   hasFuturesCrowding?: () => boolean
   /** 驾驶舱读数：一个页面一次读（库优先，缺则现取）。 */
   queryCockpitReadings?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
+  /** 抽屉三块：爆仓历史柱 / 实时爆仓列表 / 巨鲸（全走库，零网络）。 */
+  queryCockpitExtras?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
   /**
    * **只读库**的合约拥挤度快照（分析侧用）：不现取、不占额度；没过期就返回数据，
    * 过期或空由调用方记 caveat。返回 undefined 表示这台机器没有这条读口。
@@ -262,6 +264,8 @@ export type CreateMarketIntelligencePublicQueryServiceInput = {
    */
   futuresCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('../../../contracts/futuresCrowdingFacts').FuturesCrowdingSnapshotData>
   cockpitReadings?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
+  /** 抽屉三块的数据：全部读库，零网络。 */
+  cockpitExtras?: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<unknown>
   futuresCrowding?: Readonly<{
     ratios: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LongShortRatioResult>
     liquidationMap: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LiquidationMapReferenceResult>
@@ -413,6 +417,9 @@ export function createMarketIntelligencePublicQueryService(
     ...(input.cockpitReadings === undefined
       ? {}
       : { queryCockpitReadings: (queryInput: { asOf: string; asset: 'btc' | 'eth' }) => input.cockpitReadings!(queryInput) }),
+    ...(input.cockpitExtras === undefined
+      ? {}
+      : { queryCockpitExtras: (queryInput: { asOf: string; asset: 'btc' | 'eth' }) => input.cockpitExtras!(queryInput) }),
     queryLongShortRatio: async (queryInput) => input.futuresCrowding === undefined
       ? { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
       : input.futuresCrowding.ratios(queryInput),
