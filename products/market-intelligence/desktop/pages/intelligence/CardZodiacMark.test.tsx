@@ -160,6 +160,13 @@ describe('the mark keeps the title row and the left edge', () => {
     return readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cardZodiacMark.css'), 'utf8')
   }
 
+  /** `.mi-card-zodiac__glyph` 那一条规则块：声明都从它读，不扫全文件。 */
+  const glyphBlock = (): string => {
+    const source = css()
+    const start = source.indexOf('.mi-card-zodiac__glyph')
+    return source.slice(start, source.indexOf('}', start))
+  }
+
   it('is an inline, non-shrinking row that never wraps away from the title', () => {
     const source = css()
     expect(source).toMatch(/\.mi-card-zodiac\s*\{[^}]*display:\s*inline-flex/)
@@ -192,19 +199,47 @@ describe('the mark keeps the title row and the left edge', () => {
     expect(mark.textContent).not.toContain('子鼠·')
   })
 
-  it('sizes the badge in em, never in fixed px', () => {
-    const source = css()
-    const block = source.slice(source.indexOf('.mi-card-zodiac__glyph'), source.indexOf('}', source.indexOf('.mi-card-zodiac__glyph')))
-    // 用户 2026-12-04：「大小、字号都不一样」——22px／15px 那对固定值在卡标题位不成立。
-    expect(block).toMatch(/width:\s*[\d.]+em/)
-    expect(block).toMatch(/height:\s*[\d.]+em/)
-    expect(block).toMatch(/border:\s*[\d.]+em/)
-    expect(block).not.toMatch(/width:\s*[\d.]+px/)
-    expect(block).not.toMatch(/height:\s*[\d.]+px/)
+  it('sizes the badge in fixed px, so it cannot follow each card title’s font size', () => {
+    const block = glyphBlock()
+    // 用户 2026-12-09 真机：「头像大小也和别人不一样」。根因是 `1.6em` 跟着卡名字号走——
+    // 恐惧贪婪卡标题 13px → 20.8px、资金面 14px → 22.4px。框必须固定，十二张卡才一样大。
+    expect(block).toMatch(/width:\s*22px/)
+    expect(block).toMatch(/height:\s*22px/)
+    expect(block).toMatch(/border:\s*1px/)
+    // 反向：任何尺寸再写成 em，就等于把「跟着标题档变」这条重新引回来。
+    expect(block).not.toMatch(/width:\s*[\d.]+em/)
+    expect(block).not.toMatch(/height:\s*[\d.]+em/)
+    expect(block).not.toMatch(/border:\s*[\d.]+em/)
     // 只盯**声明**，不盯注释：`font-size:` 这种带冒号的才算设了字号。
     expect(block).not.toMatch(/font-size\s*:/)
     expect(block).not.toMatch(/var\(--mi-badge-box/)
-    expect(block).not.toMatch(/var\(--mi-badge-glyph/)
+  })
+
+  it('computes the same badge width under any card-title font size', () => {
+    // 「跟着字号变」这件事，只有让同一份 CSS 在不同字号下**算一遍**才能证出来。
+    // happy-dom 不做真布局，但 `getComputedStyle` 会把 em 解析成 px——所以这里造两个容器，
+    // 一个 13px（恐惧贪婪卡）、一个 14px（资金面卡），量同一个类算出来的宽度。
+    const sheet = document.createElement('style')
+    sheet.textContent = css()
+    document.head.append(sheet)
+    const widthUnder = (fontSize: string): string => {
+      const host = document.createElement('div')
+      host.style.fontSize = fontSize
+      const glyph = document.createElement('span')
+      glyph.className = 'mi-card-zodiac__glyph'
+      host.append(glyph)
+      document.body.append(host)
+      const width = window.getComputedStyle(glyph).width
+      host.remove()
+      return width
+    }
+    const thirteen = widthUnder('13px')
+    const fourteen = widthUnder('14px')
+    expect(thirteen).toBe('22px')
+    expect(fourteen).toBe('22px')
+    // 这条是「真的换字号也算出 22」的证明：两档必须相同，而不是各自跟着字号变。
+    expect(thirteen).toBe(fourteen)
+    sheet.remove()
   })
 
   it('aligns the left edge with the box, not a fixed width on the stem name', () => {

@@ -40,7 +40,8 @@ export function CardZodiacMark({ moduleId, category }: Readonly<{
   if (badge.emoji === '' || zodiac === '') return null
   /**
    * 有真头像的生肖画图（用户 2026-12-06：鸡、兔换 agent 头像，三处同一张图）。
-   * 这里**只换图源，不动尺寸**——卡标题位是 1.6em 等比，与时间轴那 26px 不是一个档，也不该并成一档。
+   * 这里**只换图源，不动尺寸**——卡标题位固定 22px（2026-12-09 改），与时间轴那 26px 不是一个档，
+   * 也不该并成一档。
    */
   const image = analysisZodiacBadgeImageOf(key)
   return <span
