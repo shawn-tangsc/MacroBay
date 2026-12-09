@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChartVisibilityPause } from './useChartVisibilityPause'
+import { useNearViewport } from './useNearViewport'
 import { OFFLINE_CHART_SIZE, measureChartHost } from './crossAssetChartSize'
 import { Button } from 'antd'
 import * as echarts from 'echarts/core'
@@ -215,10 +216,10 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     clockOf: instant => formatTime(instant, 'minute')
   }), [crossings, text, crossingNameOf, formatTime])
 
-  // 页签不可见时停工：判据在 effect 顶部、`echarts.init` 之前（见 useChartVisibilityPause）。
-  const paused = useChartVisibilityPause()
+  // 页签不可见、或还没滚到附近（提前 300px）都不干活；判据在 `echarts.init` 之前生效。
+  const shouldDraw = !useChartVisibilityPause() && useNearViewport(plotRef)
   useEffect(() => {
-    if (paused) return undefined
+    if (!shouldDraw) return undefined
     const element = hostRef.current
     if (element === null || visible.length === 0 || grid.length < 2) return undefined
     /**
@@ -325,7 +326,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     }
     // 五条线的数据、图例开关与文案都在 `series` / `labels` / `instants` 里；换一份就整块重画。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, curves, macroCurves, forming, hidden, text.noData, text.forming, grid, labels, instants, visible.map(id => id).join('|')])
+  }, [shouldDraw, curves, macroCurves, forming, hidden, text.noData, text.forming, grid, labels, instants, visible.map(id => id).join('|')])
 
   // 唯一销毁点：组件卸载（或换了宿主节点）。切页、数据变化都不销毁实例。
   useEffect(() => () => {

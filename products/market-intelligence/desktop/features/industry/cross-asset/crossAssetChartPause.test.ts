@@ -25,16 +25,18 @@ describe('跨资产图在页签不可见时停工', () => {
     expect(hook).toContain('usePageVisibilityPaused()')
     const pauseAt = source.indexOf('useChartVisibilityPause()')
     expect(pauseAt).toBeGreaterThan(-1)
+    // 2026-12-10 滚动卡：再加一道「滚到附近才初始化」——屏外实例不 init、不跑全量 setOption。
+    expect(source).toContain('useNearViewport(plotRef)')
     const initAt = source.indexOf('echarts.init(')
     expect(initAt).toBeGreaterThan(-1)
-    const guardAt = source.indexOf('if (paused) return undefined')
+    const guardAt = source.indexOf('if (!shouldDraw) return undefined')
     expect(guardAt).toBeGreaterThan(pauseAt)
     // 判据必须落在 init 之前：否则实例照建，只是不画。
     expect(guardAt).toBeLessThan(initAt)
   })
 
   it('paused 在 effect 的依赖里，切回可见时会立刻补一次', () => {
-    expect(source).toMatch(/\}, \[paused, /u)
+    expect(source).toMatch(/\}, \[shouldDraw, /u)
   })
 
   it('停工不许顺手卸载或清状态：不出现 return null 式早退', () => {
