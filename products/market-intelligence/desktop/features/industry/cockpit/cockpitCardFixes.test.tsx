@@ -155,6 +155,23 @@ describe('未接：每块只出现一次，副行藏起来（不再压盘心、�
    * 色带是表盘的一部分，未接**只藏针与第二行读数**（2026-12-09 真机报「中表只剩环和刻度」）。
    * 这条守卫盯住「谁把色带一起藏了」：把那段宽弧或两条青弧写成 `display:none`，这里立刻红。
    */
+  /**
+   * 持仓读数必须是「存量 + 24h 变化」两段（用户 2026-12-09：只有一个数判不出增减）。
+   * 缺变化时该位写「未接」，不许退化成只有存量、也不许写 0。
+   */
+  it('持仓读数是 $x.xxB + 24h ±x.xx%；缺变化时写未接，不写 0', async () => {
+    const withChange = await mount({ positioning })
+    expect(shown(withChange, 'rv1')).toMatch(/^\$[\d.]+B$/)
+    expect(shown(withChange, 'rv2')).toMatch(/^24h [+−][\d.]+%$/)
+    // 只有存量、没有变化：副行写「未接」，不是空、不是 0。
+    // 序列短于一天（不足 96 格回看）且源侧没给变化 → 读不出 24h 变化，只能写「未接」。
+    const noChange = await mount({
+      positioning: { ...positioning, changeBtc: undefined, btc: positioning.btc.slice(-10) } as never
+    })
+    expect(shown(noChange, 'rv2')).toBe(CARD.notConnected)
+    expect(shown(noChange, 'rv2')).not.toMatch(/0\.00%/)
+  })
+
   it('未接不藏色带：中表那条宽红弧、两条青弧、刻度都还在', async () => {
     const host = await mount({
       positioning: { ...positioning, btc: [], eth: [] },
