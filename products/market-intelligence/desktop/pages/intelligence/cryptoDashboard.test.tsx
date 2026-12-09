@@ -1963,6 +1963,26 @@ describe('the defensive premium band', () => {
     expect(stacked).toContain('.mi-defensive-premium__col--gauge { width: min(184px, 100%); justify-self: center; }')
   })
 
+  it('puts the status light straight in the header row, with its 6px coming from the card', async () => {
+    // Chief 2026-12-09：不包 span——多一层就是多一个要维护的盒子；间距由卡头的属性选择器给，
+    // 组件自己不带 margin（「灯的间距由卡头给、组件不带 margin」以后每张卡都照这个写）。
+    const container = await renderBand(skewClient({ kind: 'steeper' }))
+    // 只在**这张卡**里数：整页别的卡也有灯（跨资产/资金面），拿 container 数会数到别人的。
+    const card = container.querySelector('.mi-defensive-premium')!
+    const lights = card.querySelectorAll('[data-card-status-light]')
+    // 一颗，且**没有中间包裹层**：它的父节点就是卡头那一行。
+    expect(lights).toHaveLength(1)
+    const light = lights[0]!
+    // 中间**没有我们加的那层 span**：旧包装类在 DOM 里一个都不该有。
+    expect(card.querySelectorAll('.mi-defensive-premium__status-light')).toHaveLength(0)
+    // 灯在卡头那一行里（`closest` 穿过组件的 Tooltip 包装，直接问最近的卡头）。
+    expect(light.closest('.mi-defensive-premium__topbar')).not.toBeNull()
+    // 6px 落在灯根节点自己身上（不是落在某个包装 div 上）。
+    expect(cssBlock(styles, '.mi-defensive-premium__topbar [data-card-status-light] {')).toContain('margin-left: 6px')
+    // 反向：旧的包装类不许再出现在样式里，否则有人照它把 span 加回来。
+    expect(styles).not.toContain('.mi-defensive-premium__status-light')
+  })
+
   it('leaves the fear-greed chart exactly as it was before the skew rework', () => {
     // 用户 2026-11-22：这一半本来就是现成的，不该被偏斜的新规矩带着改。它有自己的网格与横轴，
     // 与偏斜不共用坐标轴配置——这里钉住三条事实，防止下次再被顺手改到。

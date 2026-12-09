@@ -193,11 +193,11 @@
   /* 列间距 8（界面 2026-11-24）：12 太松，两块绘图区之间白得厉害。头栏三轨用同一个变量，
      所以头栏的轨间距跟着变——左轨的数值都是按「读得顺」定的，8 仍然够。 */
   --mi-defensive-premium-column-gap: 8px;
-  --mi-defensive-premium-chart-height: 168px;
-  /* 仪表那一列比两侧走势图高：用户 2026-12-08「数字对上面的图表也要有间距」，
-     弧底 145.75 之下还要放「分数 + 档位词」41.2 高的一组，168 放不下。
-     只给中列用；两侧曲线仍是 168——共用会连带把三列一起拔高。 */
-  --mi-defensive-premium-gauge-height: 194px;
+  --mi-defensive-premium-chart-height: 194px;
+  /* 图位高度**只有一个来源**（用户 2026-12-09：左右两张走势图必须一样大、对称）。
+     此前中列仪表单独用过另一个高度变量（194）、左右仍是 168，三列不等高，两张走势图一大一小。
+     现在三列共用这一个变量（194），
+     仪表那多出来的空间在弧下方——分数组按弧底定位，不受影响。 */
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--mi-defensive-premium-gauge-width) minmax(0, 1fr);
   column-gap: var(--mi-defensive-premium-column-gap);
@@ -236,9 +236,10 @@
 .mi-defensive-premium__topbar h2 { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650; }
 /* 窗口左右各 12（8 的轨间距 + 4）：它左边是卡级 ⓘ、右边是格名，8 太紧。 */
 /* 卡头那颗状态灯（Chief 2026-12-09）：卡名 → ⓘ（4）→ 灯（6）→ 右槽。
-   间距只写在这里一次，灯自己不带外边距。 */
-.mi-defensive-premium__status-light { display: inline-flex; align-items: center; margin-left: 6px; }
-.mi-defensive-premium__topbar-lead > .ant-btn-icon-only + .mi-defensive-premium__status-light { margin-left: 6px; }
+   **间距由卡头给、组件不带 margin**；挂点是组件根节点的 `data-card-status-light`
+   （`data-tone` 太泛，别的组件也可能有同名属性）。不包 span——多一层就是多一个要维护的盒子，
+   而且别的卡接的时候会各写各的。 */
+.mi-defensive-premium__topbar [data-card-status-light] { margin-left: 6px; }
 .mi-defensive-premium__window { margin-inline: 4px; color: var(--mi-dashboard-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 一列 = 三行（用户 2026-11-24）：图 168 / 名字行 auto / 列尾富余 1fr。
    名字行在**图下面**（格名读的是它上面那张图）；第三行是弹性行：三列内容不齐时多出来的高度落在列尾，
@@ -355,8 +356,6 @@
 /* 仪表那一列的图框：转圈叠在图上，不占行。 */
 .mi-defensive-premium__chart-slot { position: relative; align-self: end; margin: 0; height: var(--mi-defensive-premium-chart-height); }
 /* 中列的图位自己更高一档：这一行由内容决定高度，两侧仍按 168 对齐自己的图。 */
-.mi-defensive-premium__col--gauge { grid-template-rows: auto auto minmax(0, 1fr); }
-.mi-defensive-premium__col--gauge > .mi-defensive-premium__chart-slot { height: var(--mi-defensive-premium-gauge-height); }
 .mi-defensive-premium__chart-slot > .mi-defensive-premium__chart { margin-top: 0; }
 .mi-defensive-premium__col-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 /* 恐惧贪婪仪表（用户 2026-12-08 换金属拟物）：弧、针、旋钮三张切图叠在同一图位里，
@@ -367,7 +366,7 @@
 .mi-defensive-premium__dial {
   position: relative;
   width: 184px;
-  height: var(--mi-defensive-premium-gauge-height);
+  height: var(--mi-defensive-premium-chart-height);
   margin-inline: auto;
   /* 不铺底色：三张切图自身是透明的，硬写一块深底会在浅色主题下露出一块方块
      （用户 2026-12-08 真机指出「怎么还有个底色」）。深色主题下卡片本身就是深底，
@@ -392,7 +391,7 @@
    **不再靠 `mix-blend-mode` 提亮**：这次是遮罩决定哪里亮。 */
 .mi-defensive-premium__dial-glow {
   position: absolute; left: 0; top: 0;
-  width: 184px; height: var(--mi-defensive-premium-gauge-height);
+  width: 184px; height: var(--mi-defensive-premium-chart-height);
   pointer-events: none;
   color: var(--mi-defensive-premium-dial-teal);
 }
@@ -413,7 +412,7 @@
 @media (prefers-reduced-motion: reduce) {
   .mi-defensive-premium__dial-sweep-window { animation: none; }
 }
-.mi-defensive-premium__dial-ticks { position: absolute; left: 0; top: 0; width: 184px; height: var(--mi-defensive-premium-gauge-height); pointer-events: none; }
+.mi-defensive-premium__dial-ticks { position: absolute; left: 0; top: 0; width: 184px; height: var(--mi-defensive-premium-chart-height); pointer-events: none; }
 .mi-defensive-premium__dial-tick { stroke: var(--mi-defensive-premium-dial-teal); stroke-width: 1; }
 /* 次刻度压淡一档，主刻度更长更亮：两级一眼分得开，是这一环的全部意义。 */
 .mi-defensive-premium__dial-tick--minor { opacity: 0.5; }

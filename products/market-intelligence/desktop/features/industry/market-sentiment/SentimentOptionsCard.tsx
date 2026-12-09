@@ -85,9 +85,7 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
           )} />
         {/* 警告灯：卡名 → ⓘ（4）→ 灯（6）→ 右槽（Chief 2026-12-09）。颜色只是第二信号，
             读屏名是「已更新／可能有旧数据／这次没读到／未启用」四句里的一句。 */}
-        <span className="mi-defensive-premium__status-light" data-card-status-light={statusTone}>
-          <CardStatusLight tone={statusTone} />
-        </span>
+        <CardStatusLight tone={statusTone} />
         {/* 窗口是整卡的事（用户 2026-11-23 定的排布）：贴卡名读，不放到最右那一轨。 */}
         <span className="mi-defensive-premium__window">{dataText(`${TEXT_PREFIX}.window`)}</span>
       </div>
