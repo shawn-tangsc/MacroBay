@@ -7,6 +7,7 @@ import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbe
 import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
 
 import { AGENT_ROLE_SEED_VERSION, agentRoleTableDigest, type AgentRole } from '../../contracts/agentRoles'
+import { renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
 import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } from './analystAgentSeed'
 
@@ -65,6 +66,28 @@ function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {
   }
 }
 
+/**
+ * 上一版（v3）我们会写进 instructions 的那份文本——**只用于认领老记录**。
+ *
+ * 老记录没有指令指纹，判不出「读者改没改」。与其猜，不如把我们当初生成的那份逐字重算出来：
+ * 当前 instructions 与它逐字相同＝读者没改过，可以升级；不同＝不动。
+ *
+ * v3 与现在的差别只有两处：人设句是「读那一份」（单本），写法段是分析写法（六个小标题）。
+ * 巳蛇在 v3 挂的是 `publish-review` 一本，现在挂三本，所以它的旧人设要按旧清单重算。
+ */
+const LEGACY_V3_SKILL_IDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'zodiac-snake': ['publish-review-skill-v1']
+})
+
+export function legacyZodiacInstructions(role: AgentRole, language: AppLanguage = 'zh-CN'): string {
+  const skillIds = LEGACY_V3_SKILL_IDS[role.agentId] ?? role.skillIds
+  const skillName = skillIds[0]!.replace(/-skill-v\d+$/u, '')
+  const persona = language === 'en-US'
+    ? `You are "${role.en}" in MacroBay. Read the \`${skillName}\` SKILL.md for what you may query, how you judge, and what you must not do; it is not repeated here.`
+    : `你是「${role.title}」。按任务读 \`${skillName}\` 那份 SKILL.md：能查什么、口径与不能做什么都写在那里，这里不复述。`
+  return [BYPASS_DATA_GUARD, persona, renderAnalystSharedWritingBlock()].join('\n\n')
+}
+
 export function buildZodiacAgentSeed(
   role: AgentRole,
   providers: SafeModelProvider[] = [],
@@ -97,7 +120,12 @@ export function buildZodiacAgentSeed(
         seededVersion: AGENT_ROLE_SEED_VERSION,
         seededSignature: agentRoleTableDigest(),
         // 我们这次写进去的 instructions 指纹：合并时靠它判断「读者有没有手改过」。
-        seededInstructionsHash: seededInstructionsHash(agent.instructions ?? '')
+        seededInstructionsHash: seededInstructionsHash(agent.instructions ?? ''),
+        // 老记录（v3 及以前）没有指纹：把上一版文案的指纹一并给出，能逐字对上才认领升级。
+        seededPreviousInstructionsHashes: [...new Set([
+          seededInstructionsHash(legacyZodiacInstructions(role, 'zh-CN')),
+          seededInstructionsHash(legacyZodiacInstructions(role, 'en-US'))
+        ])]
       }
     }))
   }

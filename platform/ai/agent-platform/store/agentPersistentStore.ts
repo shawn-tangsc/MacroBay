@@ -165,8 +165,22 @@ function upgradeSeededInstructions(agent: AgentEntity, seedAgent: AgentEntity | 
   const currentConfig = agent.configuration as SeedConfigurationKeys | undefined
   if (currentConfig?.seededSignature === nextSignature) return agent
   if (currentConfig?.seededInstructionsHash === undefined) {
-    console.warn(`[agent-seed] instructions-skip:${agent.id}:no-fingerprint`)
-    return agent
+    // 老记录没有指纹：只有「逐字等于我们上一版生成的那份」才认领，否则一律不动。
+    const previous = (seedConfig as { seededPreviousInstructionsHashes?: readonly string[] }).seededPreviousInstructionsHashes ?? []
+    if (!previous.includes(seededInstructionsHash(agent.instructions ?? ''))) {
+      console.warn(`[agent-seed] instructions-skip:${agent.id}:no-fingerprint`)
+      return agent
+    }
+    return {
+      ...agent,
+      instructions: seedAgent.instructions,
+      configuration: {
+        ...agent.configuration,
+        seededVersion: seedConfig?.seededVersion,
+        seededSignature: nextSignature,
+        seededInstructionsHash: nextHash
+      }
+    }
   }
   if (currentConfig.seededInstructionsHash !== seededInstructionsHash(agent.instructions ?? '')) {
     console.warn(`[agent-seed] instructions-skip:${agent.id}:edited`)
@@ -177,7 +191,7 @@ function upgradeSeededInstructions(agent: AgentEntity, seedAgent: AgentEntity | 
     instructions: seedAgent.instructions,
     configuration: {
       ...agent.configuration,
-      seededVersion: seedConfig.seededVersion,
+      seededVersion: seedConfig?.seededVersion,
       seededSignature: nextSignature,
       seededInstructionsHash: nextHash
     }

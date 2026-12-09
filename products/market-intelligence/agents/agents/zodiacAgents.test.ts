@@ -20,7 +20,7 @@ import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentSt
 import { mergeAgentStoreSeeds } from '@platform/ai/agent-platform/store/agentPersistentStore'
 import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
 
-import { buildZodiacAgentSeed } from './zodiacAgentSeed'
+import { buildZodiacAgentSeed, legacyZodiacInstructions } from './zodiacAgentSeed'
 
 /**
  * 十二生肖智能体（用户 2026-12-05：注册 12 个，做成通用方式）。
@@ -177,6 +177,31 @@ describe('十二生肖智能体', () => {
     // 保留读者自己的设置：模型与头像不动。
     expect(agent.model).toBe(seededAgent.model)
     expect(agent.configuration?.avatar).toBe(seededAgent.configuration?.avatar)
+  })
+
+  it('adopts a v3 record that still carries our exact old copy, and leaves an edited one alone', () => {
+    const role = agentRoleOf('zodiac-snake')
+    const seed = buildZodiacAgentSeed(role, [], 'zh-CN')
+    const seededAgent = seed.agents![0]!
+    const legacyText = legacyZodiacInstructions(role, 'zh-CN')
+    // 老记录的特征：没有指令指纹，只有版本与摘要；正文正是我们 v3 写的那份。
+    const legacy = {
+      ...seededAgent,
+      instructions: legacyText,
+      configuration: { ...seededAgent.configuration, seededVersion: 3, seededSignature: 'sig-v3', seededInstructionsHash: undefined as string | undefined }
+    }
+    const merged = mergeAgentStoreSeeds(createAgentStoreState({ agents: [legacy] }), seed)
+    const adopted = merged.agents.find((entry) => entry.id === 'zodiac-snake')!
+    expect(adopted.instructions).toContain('publish-write')
+    expect(adopted.instructions).not.toContain('判断前提、因果链')
+
+    // 同一份旧记录，但人改过一个字 → 不认领。
+    const edited = {
+      ...legacy,
+      instructions: legacyText.replace('你是', '你是（改过）')
+    }
+    const kept = mergeAgentStoreSeeds(createAgentStoreState({ agents: [edited] }), seed)
+    expect(kept.agents.find((entry) => entry.id === 'zodiac-snake')!.instructions).toBe(edited.instructions)
   })
 
   it('seals the table so a capability change without a version bump is red', () => {
