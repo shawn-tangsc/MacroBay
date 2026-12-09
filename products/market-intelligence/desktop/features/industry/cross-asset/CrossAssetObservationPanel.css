@@ -115,11 +115,21 @@
 .mi-cross-asset__status-table tbody th, .mi-cross-asset__status-table tbody td { vertical-align: middle; }
 /* 左列表头与右列「同一起点收益率」同一条基线（界面设计 2026-12-09 判据：差 ≤ 1px）。
    做法是让两侧第一个文字行同高、都把字垂直居中：11/1.5 与 11.5/1.6 居中后基线差 < 0.3px。 */
-.mi-cross-asset__status-table thead th { height: calc(var(--font-meta) * 1.5); vertical-align: middle; }
+/* 表头：11 / 1.5 / 400（§5），行高 22，与首行之间 8（2026-12-09 用户：内容区太挤，按 A 抬高）。
+   原来写死 10px/500，与 §5 的 11/400 不一致，同笔改回。 */
+.mi-cross-asset__status-table thead th {
+  height: 22px;
+  padding-block: 0 8px;
+  font-size: var(--font-meta);
+  font-weight: 400;
+  line-height: 1.5;
+  vertical-align: middle;
+}
 .mi-cross-asset__chart-toolbar { min-height: calc(var(--font-meta) * 1.5); align-items: center; }
-/* 行高 32（上下各 4）：2026-12-09 骨架统一后的紧凑档，单行信息放得下。
-   不用「自然高」：四五行的表自然高只有 29，旁边那张图的地板都比它高，左栏底下会空出一大块。 */
-.mi-cross-asset__status-table tbody tr { height: 32px; }
+/* 数据行 44（§5：一行放两行文字用 44，§3 列表行单档）——2026-12-09 用户报「内容区太挤、放大高度」。
+   不写上下 padding 去凑（§5）：高度由行本身给，单元格垂直居中。
+   40 / 36 在 ui-rules 里都没有出处（行高只有 22 / 32 / 44 三档），所以取 44。 */
+.mi-cross-asset__status-table tbody tr { height: 44px; }
 /* 卡内**分块之间** 12（规范档），与卡头→正文的 8 是两件事：这里原来跟着 --mi-cross-asset-gap 走 16。 */
 .mi-cross-asset__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .mi-cross-asset__body > * { min-width: 0; box-sizing: border-box; }
@@ -285,7 +295,7 @@
 .mi-cross-asset__status-table .mi-cross-asset__status-col-latest { width: 16%; }
 .mi-cross-asset__status-table .mi-cross-asset__status-col-window { width: 13.5%; }
 .mi-cross-asset__status-table th, .mi-cross-asset__status-table td { padding: 3px 2px; }
-.mi-cross-asset__status-table thead th { color: var(--muted); font-size: 10px; font-weight: 500; text-align: right; border-bottom: 1px solid var(--mi-cross-asset-line); }
+.mi-cross-asset__status-table thead th { color: var(--muted); text-align: right; border-bottom: 1px solid var(--mi-cross-asset-line); }
 .mi-cross-asset__status-table thead th:first-child { text-align: left; }
 .mi-cross-asset__status-table tbody th { text-align: left; font-weight: 600; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 /* 名字与那颗 ⓘ 是**一组**：inline-flex + nowrap，间距归容器（gap），图标 flex:none ——
