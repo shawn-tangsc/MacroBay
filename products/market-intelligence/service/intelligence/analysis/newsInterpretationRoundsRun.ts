@@ -3,6 +3,7 @@ import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '.
 import { newsAudienceTextOf } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { isMarketReading } from './analysisNewsReadingPredicate'
+import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
   assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
   parseInvalidationAnswer, parseReadingAnswers
@@ -41,11 +42,14 @@ export type NewsRoundOutcome =
   }>
   | Readonly<{ ok: false; errorCode: string; detailCode?: string; calls: number }>
 
-const SYSTEM = [
-  '你是加密市场的新闻解读器。下面会逐条问你几件事，每次只回答被问的那一件，用中文写人话。',
-  '不要输出 JSON，不要加标题、编号或解释你在做什么；不要复述问题。',
-  '只根据给你的事实与读数作答；要给数字时，必须能在给你的读数里找到，找不到就如实说没有。'
-].join('\n')
+/** 系统提示：逐问作答 + 不说 JSON + **数字不是我们给的就去查**（用户 2026-12-09）。 */
+function systemMessage(language: 'zh-CN' | 'en-US'): string {
+  return [
+    '你是加密市场的新闻解读器。下面会逐条问你几件事，每次只回答被问的那一件，用中文写人话。',
+    '不要输出 JSON，不要加标题、编号或解释你在做什么；不要复述问题。',
+    newsVerificationInstruction(language)
+  ].join('\n')
+}
 
 function userMessage(question: string): StructuredModelMessage {
   return { role: 'user', content: question }
@@ -93,7 +97,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   const ask = async (question: string, index: number): Promise<string> => {
     const answer = await input.invokeText({
       taskId: `${input.runId}:q${index + 1}`,
-      messages: [{ role: 'system', content: SYSTEM }, userMessage(question)],
+      messages: [{ role: 'system', content: systemMessage(input.language) }, userMessage(question)],
       ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
       ...(input.signal === undefined ? {} : { abortSignal: input.signal })
     })

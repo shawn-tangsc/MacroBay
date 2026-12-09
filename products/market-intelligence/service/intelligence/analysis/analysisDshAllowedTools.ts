@@ -1,4 +1,6 @@
 import { platformWebSearchSessionToolName } from '@platform/ai/agent-platform/tools/platformWebTools'
+import { agentRoles } from '../../../contracts/agentRoles'
+import { newsVerificationToolNames } from './newsInterpretationTools'
 
 /**
  * 哪条分析档可以联网（Chief 2026-12-07 拍板：走仓内端口契约，不去配仓外 bot profile）。
@@ -16,7 +18,19 @@ export const MACRO_ANALYSIS_ALLOWED_TOOLS = Object.freeze([
   'web_fetch'
 ] as const)
 
-/** 这一档该给哪些工具：只有宏观那档给，其余返回 undefined（＝沿用 bot 自己那套，行为不变）。 */
+/**
+ * 舆情（申猴）那档：**只读工具**，名单不在这里另编——直接取角色声明里的 `toolIds`
+ * （用户 2026-12-09：「按申猴角色已声明的那组」）。以后角色加/减工具，这里自动跟着变。
+ */
+export function newsSentimentAllowedToolsOfRole(): readonly string[] {
+  const role = agentRoles.find(candidate => candidate.zodiacKey === 'news-sentiment')
+  return Object.freeze(newsVerificationToolNames(role?.toolIds ?? []))
+}
+
+/** 这一档该给哪些工具：只有宏观那档给联网，其余返回 undefined（＝沿用 bot 自己那套，行为不变）。 */
 export function analysisDshAllowedToolsFor(zodiacKey: string | undefined): readonly string[] | undefined {
-  return zodiacKey === 'macro-calendar' ? MACRO_ANALYSIS_ALLOWED_TOOLS : undefined
+  if (zodiacKey === 'macro-calendar') return MACRO_ANALYSIS_ALLOWED_TOOLS
+  // 申猴：允许它自己查（核实读数）。给的是**只读**子集，写工具一律不进。
+  if (zodiacKey === 'news-sentiment') return newsSentimentAllowedToolsOfRole()
+  return undefined
 }
