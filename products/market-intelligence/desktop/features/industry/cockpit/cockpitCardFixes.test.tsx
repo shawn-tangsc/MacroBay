@@ -93,12 +93,19 @@ async function mount(props: Readonly<{
   funding?: DashboardFundingRateHistoryState
   liquidation?: { state: DashboardLiquidationState; reload: () => void }
   ratio?: Extract<LongShortRatioResult, { state: 'available' }>
+  /** 实时现价（宿主从行情快照读好交进来）；不给就按夹具里那份清算快照的价，只为让老用例数字不变。 */
+  quote?: { price: number }
   onOpen?: () => void
 }> = {}): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   roots.push(root)
+  // 夹具里的现价：显式给的优先；否则取清算夹具那条 `lastPrice`（只为让老用例的期望数字不变）。
+  const liquidationPrice = props.liquidation?.state.state === 'available'
+    ? (props.liquidation.state.result as { lastPrice?: number }).lastPrice
+    : undefined
+  const quotePrice = props.quote?.price ?? liquidationPrice
   function Host(): React.JSX.Element {
     const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
     return createElement(ShellTimeZoneProvider, {
@@ -109,6 +116,7 @@ async function mount(props: Readonly<{
         ...(props.funding === undefined ? {} : { funding: props.funding }),
         ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
         ...(props.ratio === undefined ? {} : { ratio: { state: { state: 'available', result: props.ratio }, reload: () => undefined } }),
+        ...(quotePrice === undefined ? {} : { quote: { price: quotePrice } }),
         ...(props.onOpen === undefined ? {} : { onOpen: props.onOpen })
       })
     })
@@ -253,6 +261,7 @@ describe('一段数据坏了不拖死整卡', () => {
       asset: 'btc',
       notionalSeries: notional,
       fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.004341, paymentDirection: 'long-pays-short' as never }],
+      quote: { price: 45_900 },
       liquidation: { state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc', lastPrice: 45_900,
         rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true, levels: [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }] } as never
     } as never)
@@ -340,6 +349,47 @@ describe('卡面绘图区：持仓走势图（曲线 / 时间刻度 / 图名）�
     expect(host.querySelector('.mi-cockpit-card__entry'), '整块大按钮又回来了').toBeNull()
     const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
     expect(css).not.toContain('.mi-cockpit-card__entry')
+  })
+
+  /**
+   * 卡面现价＝行情快照那份（用户 2026-12-09：卡面 49,214 是清算快照的价，上面子鼠卡是实时的 50,649.9）。
+   * 走真实挂载路径，两份价**故意给成不一致**：谁赢由断言说。
+   */
+  it('现价用行情快照：两份价不一致时行情赢，清算那份不许露出来', async () => {
+    const host = await mount({
+      positioning,
+      quote: { price: 50_649.9 },
+      liquidation: {
+        state: {
+          state: 'available',
+          result: {
+            state: 'available', asOf: '2026-12-09T20:00:00.000Z', asset: 'btc',
+            lastPrice: 49_214, rangeLow: 47_000, rangeHigh: 51_000, notionalUnit: 'usd', estimated: true,
+            levels: [{ price: 49_900, notionalUsd: 8e8 }, { price: 51_200, notionalUsd: 6e8 }]
+          }
+        } as DashboardLiquidationState,
+        reload: () => undefined
+      }
+    })
+    const obs = shown(host, 'obsLine')
+    expect(obs).toContain('BTCUSDT 50,650')
+    expect(obs, '清算快照那个旧价又冒出来了').not.toContain('49,214')
+    // 价位尺的现价旗也是行情那份。
+    const railTexts = [...host.querySelectorAll('#bandB text')].map((node) => node.textContent ?? '')
+    expect(railTexts).toContain('50,650')
+    expect(railTexts).not.toContain('49,214')
+  })
+
+  /**
+   * 多空比三个数现在全是「未接」（用户 2026-12-09）。屏上仍只写未接，但**真实状态**必须可读：
+   * `absent`（宿主没给这份源）/ `loading` / `available` / `empty` / `unavailable:<code>`。
+   * 读不到究竟是「没数据」还是「读失败」，靠这一个属性，不靠猜。
+   */
+  it('多空比那段的真实状态写进 data-cockpit-ratio-state', async () => {
+    const without = await mount({ positioning })
+    expect(without.querySelector('.mi-cockpit-card-slot')?.getAttribute('data-cockpit-ratio-state')).toBe('absent')
+    const withRatio = await mount({ positioning, ratio: ratioResult() })
+    expect(withRatio.querySelector('.mi-cockpit-card-slot')?.getAttribute('data-cockpit-ratio-state')).toBe('available')
   })
 
   /**

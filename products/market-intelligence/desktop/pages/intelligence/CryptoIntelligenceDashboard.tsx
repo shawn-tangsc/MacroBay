@@ -16,6 +16,7 @@ import { positioningFigureRowVisible } from './futuresCrowdingRowState'
 import { positioningDefaultWindow } from '../../features/industry/positioning/positioningWindow'
 import { useDashboardDivergence } from './useDashboardDivergence'
 import { useCockpitCardSources } from '../../features/industry/cockpit/cockpitCardSources'
+import { useCockpitQuote } from '../../features/industry/cockpit/useCockpitQuote'
 import { useDashboardOpenInterest } from './useDashboardOpenInterest'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
@@ -230,6 +231,13 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
     : undefined
   /* 多空比 / 足迹 / 清算层：宿主读一次，面板与（下一步的）卡面、抽屉共用同一份结果。 */
   const cockpitSources = useCockpitCardSources(readsReady && positioningFigureRowVisible(decide('positioning', '多空比')))
+  /* 驾驶舱现价：与子鼠卡**同一份**行情（同一个 hook、同一个字段 `quotes[asset].price`）。
+     清算快照的 `lastPrice` 最多差 5 小时，只够算档位，不再当现价显示（用户 2026-12-09）。 */
+  const cockpitQuote = useCockpitQuote({
+    ...(crossAssetClient === undefined ? {} : { client: crossAssetClient }),
+    enabled: readsReady && anyReadable(['quotes', 'btc'], ['quotes', 'eth']),
+    asset: cockpitAsset
+  })
   const divergence = useDashboardDivergence({ client: divergenceClient, now, revision: dataRevision })
   // 刷新 re-collects the sources before re-reading: re-reading the stored snapshot only ever
   // shows the reader the state they are already looking at.
@@ -450,6 +458,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
           数据全部复用既有通道，卡面自己不新开读取契约。 */}
       <CockpitCardSlot text={text.cockpit} asset={cockpitAsset} onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }}
         positioning={positioningState} funding={fundingRateState} ratio={cockpitSources.ratio} liquidation={cockpitSources.cardLiquidation}
+        {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}
         now={now} revision={dataRevision} onOpen={() => setCockpitDrawerOpen(true)} entryRef={cockpitEntry} />
       {/* 持仓那一格**转述卡片算出来的判定**（`positioningState`），不自己判新鲜度：
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
@@ -458,6 +467,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         <CockpitDrawer text={text.cockpitDrawer} asset={cockpitAsset} onAssetChange={setCockpitAsset} positioning={positioningState}
           funding={fundingRateState} positioningText={text.positioning} ratio={cockpitSources.ratio}
           footprint={cockpitSources.footprint} liquidation={cockpitSources.liquidation} ratioAsset={cockpitSources.asset}
+          {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}
           onRatioAssetChange={cockpitSources.setAsset} window={positioningWindow} onWindowChange={setPositioningWindow}
           onClose={() => setCockpitDrawerOpen(false)} returnFocusTo={cockpitEntry.current} />
       ) : null}

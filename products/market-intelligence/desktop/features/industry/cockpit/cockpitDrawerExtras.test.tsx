@@ -57,6 +57,8 @@ afterEach(async () => {
 async function mount(input: Readonly<{
   extras?: CockpitExtraProps
   liquidationRead?: Readonly<{ state: { state: 'available'; result: any }; reload: () => void }>
+  /** 实时现价（宿主从行情快照读好交进来）；不给就是没有现价，图写未接。 */
+  quote?: { price: number }
 }> = {}): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
@@ -67,7 +69,8 @@ async function mount(input: Readonly<{
       text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
       positioningText: POSITIONING,
       ...(input.extras === undefined ? {} : { extras: input.extras }),
-      ...(input.liquidationRead === undefined ? {} : { liquidationRead: input.liquidationRead })
+      ...(input.liquidationRead === undefined ? {} : { liquidationRead: input.liquidationRead }),
+      ...(input.quote === undefined ? {} : { quote: input.quote })
     }) }))
   })
   return host
@@ -133,6 +136,8 @@ describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', (
   it('每个价位一条柱、现价虚线、上下最大清算区都由数据算出来', async () => {
     const host = await mount({
       extras,
+      // 现价线只认行情快照那份（不再用清算快照的 `lastPrice`）：这里把两者给成同一个数，只测画法。
+      quote: { price: 47_000 },
       liquidationRead: {
         state: { state: 'available', result: {
           state: 'available', asOf: AS_OF, asset: 'btc', lastPrice: 47_000,
@@ -166,6 +171,24 @@ describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', (
     // 三条图例色块：多单 / 空单 / 三档柱子
     const swatches = [...host.querySelectorAll('[data-cockpit-legend="map"] i')].map((node) => node.getAttribute('data-swatch'))
     expect(swatches).toEqual(['l1', 'l2', 'l3', 'long', 'short'])
+  })
+
+  /** 用户 2026-12-09：清算快照的价最多差 5 小时；图里那条现价线与卡面必须是同一个价。 */
+  it('现价线用行情快照那份：两份价不一致时以行情为准', async () => {
+    const host = await mount({
+      extras,
+      quote: { price: 46_500 },
+      liquidationRead: {
+        state: { state: 'available', result: {
+          state: 'available', asOf: AS_OF, asset: 'btc', lastPrice: 47_000,
+          rangeLow: 43_000, rangeHigh: 50_000, notionalUnit: 'usd', estimated: true, levels
+        } },
+        reload: () => undefined
+      }
+    })
+    const map = host.querySelector('[data-cockpit-extras="liquidation-map"]')
+    expect(map?.getAttribute('data-last-price')).toBe('46500')
+    expect(map?.querySelector('[data-price-label]')?.textContent).toBe('46,500')
   })
 
   it('没有清算档位：这一段写未接，不画空轴', async () => {

@@ -61,6 +61,8 @@ export type CockpitDrawerSectionsProps = Readonly<{
    * 就是因为抽屉拿的是默认关的那一份。
    */
   liquidationRead?: ReturnType<typeof useDashboardLiquidationOverlay>
+  /** 实时现价（与卡面同一份行情）：放大版三只表与卡面用同一个价算距离。 */
+  quote?: Readonly<{ price: number }>
   /** 第 ⑥–⑧ 段的三块数据（一次读、一个 asOf，三块各自三态）。 */
   extras?: CockpitExtraProps
   ratioAsset?: 'btc' | 'eth'
@@ -99,7 +101,8 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
     ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
     ...(props.funding === undefined ? {} : { funding: props.funding }),
     ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
-    ...(props.liquidationRead === undefined ? {} : { liquidation: props.liquidationRead })
+    ...(props.liquidationRead === undefined ? {} : { liquidation: props.liquidationRead }),
+    ...(props.quote === undefined ? {} : { quote: props.quote })
   }))
   const liquidationNote = props.positioning === undefined ? undefined : positioningLiquidationNote(props.positioning)
   const liquidationNoteText = liquidationNote === undefined
@@ -188,9 +191,10 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         <CockpitDrawerDials view={view} text={text} />
       </Section>
       <Section id="map" title={text.anchorMap} how={text.sectionMapHow}>
+        {/* 图里那条现价线也只认行情快照那份：拿清算快照的 `lastPrice` 画，会跟卡面出现两个现价。 */}
         <CockpitLiquidationMap
           levels={props.liquidationRead?.state.state === 'available' ? props.liquidationRead.state.result.levels : []}
-          lastPrice={props.liquidationRead?.state.state === 'available' ? props.liquidationRead.state.result.lastPrice : undefined}
+          lastPrice={props.quote?.price}
           text={text} />
       </Section>
 

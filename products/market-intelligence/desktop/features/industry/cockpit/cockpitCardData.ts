@@ -82,6 +82,13 @@ export type CockpitCardInputs = Readonly<{
   fundingSeries?: readonly DashboardFundingRateHistoryPoint[]
   ratio?: Extract<LongShortRatioResult, { state: 'available' }>
   liquidation?: Extract<LiquidationMapReferenceResult, { state: 'available' }>
+  /**
+   * **实时现价**，与子鼠卡同一份：`useCrossAssetObservation().snapshot.quotes[asset].price`。
+   *
+   * 用户 2026-12-09：卡面现价 49,214 是清算快照的 `lastPrice`（最多差 5 小时），而子鼠卡是实时的
+   * 50,649.9——差一千多点。清算快照的价只够算「档位离现价多远」，不能当现价显示。
+   */
+  quote?: Readonly<{ price: number }>
 }>
 
 /** 左/右小表 180° 面、中表 270° 弧：量程都写在这里一处。 */
@@ -109,6 +116,8 @@ export function cockpitCardInputs(from: Readonly<{
   funding?: DashboardFundingRateHistoryState
   ratio?: Readonly<{ state: Readonly<{ state: string }> & Partial<Readonly<{ result: Extract<LongShortRatioResult, { state: 'available' }> }>> }>
   liquidation?: Readonly<{ state: Readonly<{ state: string }> & Partial<Readonly<{ result: Extract<LiquidationMapReferenceResult, { state: 'available' }> }>> }>
+  /** 实时现价（子鼠卡同一份行情快照）；没有就写未接，不拿清算快照的旧价顶替。 */
+  quote?: Readonly<{ price: number }>
 }>): CockpitCardInputs {
   const { asset } = from
   const observedAt = from.positioning?.state === 'available'
@@ -125,6 +134,9 @@ export function cockpitCardInputs(from: Readonly<{
     : undefined
   const ratio = from.ratio?.state.state === 'available' ? from.ratio.state.result : undefined
   const liquidation = from.liquidation?.state.state === 'available' ? from.liquidation.state.result : undefined
+  const quote = from.quote !== undefined && Number.isFinite(from.quote.price) && from.quote.price > 0
+    ? Object.freeze({ price: from.quote.price })
+    : undefined
   return {
     asset,
     ...(observedAt === undefined ? {} : { observedAt }),
@@ -132,7 +144,8 @@ export function cockpitCardInputs(from: Readonly<{
     ...(positioningSeries === undefined ? {} : { notionalSeries: positioningSeries }),
     ...(fundingSeries === undefined ? {} : { fundingSeries }),
     ...(ratio === undefined ? {} : { ratio }),
-    ...(liquidation === undefined ? {} : { liquidation })
+    ...(liquidation === undefined ? {} : { liquidation }),
+    ...(quote === undefined ? {} : { quote })
   }
 }
 
@@ -148,9 +161,15 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
     ? inputs.change24hPct
     : seriesChange24hPct
 
+  /**
+   * 显示与量距的**唯一现价**：实时行情那份。清算快照的 `lastPrice` 不再出现在任何读数里
+   * （它只描述「采集那一刻」，与现价差过几小时；2026-12-09 用户看到卡面 49,214 对子鼠 50,649.9）。
+   * 行情没读到就没有现价：OBS 少一段、中表与本尺写未接，不拿旧价冒充实时价。
+   */
+  const price = inputs.quote?.price
   const risk = inputs.liquidation === undefined ? undefined : cockpitRiskReading({
     asset: inputs.asset,
-    markPrice: inputs.liquidation.lastPrice,
+    markPrice: price,
     levels: inputs.liquidation.levels,
     bandWidth: footprintDensityPolicy.bandWidth[inputs.asset]
   })
@@ -159,9 +178,8 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
    * 缺档位只缺那两面清算旗。以前 `risk` 一没有（清算层没开、档位不到两条）整条尺就整块消失，
    * 读者看到的是「底部空着」，而不是「清算那两面旗没到」。
    */
-  const lastPrice = inputs.liquidation?.lastPrice
-  const ruler = lastPrice === undefined || !Number.isFinite(lastPrice) ? undefined : cockpitPriceRuler({
-    price: lastPrice,
+  const ruler = price === undefined || !Number.isFinite(price) ? undefined : cockpitPriceRuler({
+    price,
     ...(risk?.nearBandHighPrice === undefined ? {} : { bandPrice: risk.nearBandHighPrice }),
     ...(risk?.overheadPrice === undefined ? {} : { overheadPrice: risk.overheadPrice })
   })
@@ -174,7 +192,7 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
     asset: inputs.asset,
     obs: Object.freeze({
       ...(inputs.observedAt === undefined ? {} : { asOf: inputs.observedAt }),
-      ...(inputs.liquidation === undefined ? {} : { price: inputs.liquidation.lastPrice }),
+      ...(price === undefined ? {} : { price }),
       ...(change24hPct === undefined ? {} : { change24hPct })
     }),
     left: Object.freeze({

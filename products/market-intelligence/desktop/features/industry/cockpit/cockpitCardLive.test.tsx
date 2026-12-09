@@ -78,7 +78,11 @@ function Harness(props: Readonly<{ inputs: Inputs }>): React.JSX.Element {
     positioning: positioning(props.inputs.btc, props.inputs.change24hPct),
     funding: fundingState(props.inputs.funding),
     ratio: ratioState(2.4),
-    ...(props.inputs.liquidation === undefined ? {} : { liquidation: props.inputs.liquidation })
+    ...(props.inputs.liquidation === undefined ? {} : { liquidation: props.inputs.liquidation }),
+    // 现价＝行情快照那份；夹具里就用清算夹具的 lastPrice（只为让这组数字保持原样）。
+    ...(props.inputs.liquidation?.state.state === 'available'
+      ? { quote: { price: (props.inputs.liquidation.state.result as { lastPrice: number }).lastPrice } }
+      : {})
   })
 }
 

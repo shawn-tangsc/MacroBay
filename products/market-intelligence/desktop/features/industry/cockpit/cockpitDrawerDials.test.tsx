@@ -80,7 +80,9 @@ async function mount(props: Readonly<{
       ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
       // 读数列那一份与开关那一份在真机里是两件事：这里把同一份同时喂给两处，
       // 测的是「三只表读的是卡面那份 view」，不是开关语义。
-      ...(props.liquidation === undefined ? {} : { liquidationRead: props.liquidation })
+      ...(props.liquidation === undefined ? {} : { liquidationRead: props.liquidation }),
+      // 现价：真机由宿主传行情快照那份；夹具里取清算夹具的 lastPrice，数字与原来一致。
+      ...(props.liquidation === undefined ? {} : { quote: { price: props.liquidation.state.result.lastPrice } })
     }) }))
   })
   return host
@@ -117,7 +119,8 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     // 同源判据：抽屉显示的值 === 用同一份输入走卡面那条派生链算出来的值。
     const view = cockpitCardView(cockpitCardInputs({
       asset: 'btc', positioning,
-      liquidation: { state: { state: 'available', result: liquidation } }
+      liquidation: { state: { state: 'available', result: liquidation } },
+      quote: { price: liquidation.lastPrice }
     }))
     expect(shown[DRAWER.dialFlow]).toBe(`+${view.left.change24hPct!.toFixed(2)}%`)
     expect(shown[DRAWER.dialRemaining]).toBe(`$${(view.right.notionalUsd! / 1e9).toFixed(2)}B`)
@@ -171,7 +174,8 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
           },
           reload: () => undefined
         },
-        liquidation: { state: { state: 'idle' }, reload: () => undefined, enabled: false, setEnabled: () => undefined }
+        liquidation: { state: { state: 'idle' }, reload: () => undefined, enabled: false, setEnabled: () => undefined },
+        quote: { price: 45_000 }
       }) }))
     })
     const shown = dialValues(host)
@@ -246,7 +250,8 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     })
     const view = cockpitCardView(cockpitCardInputs({
       asset: 'btc', positioning,
-      liquidation: { state: { state: 'available', result: liquidation } }
+      liquidation: { state: { state: 'available', result: liquidation } },
+      quote: { price: liquidation.lastPrice }
     }))
     const dials = host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
     const flow = dials[0]!.querySelector('#f_rot')?.getAttribute('transform') ?? ''

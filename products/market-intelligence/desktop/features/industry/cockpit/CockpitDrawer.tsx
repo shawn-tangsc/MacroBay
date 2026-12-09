@@ -49,6 +49,8 @@ export type CockpitDrawerProps = Readonly<{
   ratio?: ReturnType<typeof useDashboardRatio>
   footprint?: ReturnType<typeof useDashboardFootprint>
   liquidation?: CockpitLiquidationSource
+  /** 实时现价（与卡面同一份行情）：三只表放大版与卡面必须算同一个价，否则两处读数不一致。 */
+  quote?: Readonly<{ price: number }>
   ratioAsset?: 'btc' | 'eth'
   onRatioAssetChange?: (asset: 'btc' | 'eth') => void
   onClose: () => void
@@ -136,6 +138,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
           {...(props.ratio === undefined ? {} : { ratio: props.ratio })}
           {...(props.footprint === undefined ? {} : { footprint: props.footprint })}
           {...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })}
+          {...(props.quote === undefined ? {} : { quote: props.quote })}
           liquidationRead={liquidationRead}
           extras={extras}
           {...(props.positioning === undefined ? {} : { positioning: props.positioning })}

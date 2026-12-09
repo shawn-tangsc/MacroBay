@@ -88,6 +88,7 @@ describe('卡面读数', () => {
         { observedAt: '2026-12-08T00:00:00.000Z', notionalUsd: 4.8e9 },
         { observedAt: '2026-12-08T01:00:00.000Z', notionalUsd: 6.61e9 }
       ],
+      quote: { price: 47_602 },
       liquidation: {
         state: 'available', asOf: '2026-12-08T08:00:00.000Z', asset: 'btc',
         lastPrice: 47_602, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true,
@@ -137,6 +138,7 @@ describe('价位尺不依赖清算档位', () => {
   it('只有现价、没有档位：尺还在，只画现价那面旗', () => {
     const view = cockpitCardView({
       asset: 'btc',
+      quote: { price: 45_900 },
       liquidation: {
         state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc',
         lastPrice: 45_900, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true, levels: []
@@ -149,6 +151,47 @@ describe('价位尺不依赖清算档位', () => {
     expect(view.rail!.flags.map((flag) => flag.key)).toEqual(['price'])
     expect(view.rail!.flags[0]!.price).toBe(45_900)
     expect(view.rail!.step).toBeGreaterThan(0)
+  })
+})
+
+/**
+ * 现价只认**行情快照**（与子鼠卡同一份：`useCrossAssetObservation().snapshot.quotes[asset].price`）。
+ *
+ * 用户 2026-12-09：卡面价位尺跑在 49,214，子鼠卡是实时的 50,649.9——差一千多点，因为卡面读的是
+ * 清算快照的 `lastPrice`（每 4 小时一轮采集）。清算那个价只够算档位，不能当现价。
+ */
+describe('现价只认行情快照', () => {
+  const liquidationWith = (lastPrice: number): never => ({
+    state: 'available', asOf: '2026-12-09T20:00:00.000Z', asset: 'btc',
+    lastPrice, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true,
+    levels: [{ price: 49_900, notionalUsd: 8e8 }, { price: 51_200, notionalUsd: 6e8 }]
+  }) as never
+
+  it('两份价不一致：OBS、现价旗、量距都用行情那份', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      quote: { price: 50_649.9 },
+      liquidation: liquidationWith(49_214)
+    })
+    expect(view.obs.price).toBe(50_649.9)
+    const priceFlag = view.rail!.flags.find((flag) => flag.key === 'price')
+    expect(priceFlag?.price).toBe(50_649.9)
+    // 量程仍按「三面旗 + 现价」上下 10%：现价落在轴内，轴不贴着它。
+    expect(view.rail!.minimum).toBeLessThan(50_649.9)
+    expect(view.rail!.maximum).toBeGreaterThan(50_649.9)
+    // 中表距离按实时价算，不是按清算快照的 49,214：下方那条带由 49,900 那一档按档宽 300 展开，
+    // 上沿 = 50,050；距离 = (50,649.9 − 50,050) / 50,649.9。
+    expect(view.center.downPct).toBeCloseTo(((50_649.9 - (49_900 + 300 / 2)) / 50_649.9) * 100, 4)
+    // 换一份更高的行情价，距离按新价重算（分母换了）：证明确实用的是传入的现价。
+    const higher = cockpitCardView({ asset: 'btc', quote: { price: 51_000 }, liquidation: liquidationWith(49_214) })
+    expect(higher.center.downPct).toBeCloseTo(((51_000 - 50_050) / 51_000) * 100, 4)
+  })
+
+  it('行情没读到：现价不写、尺不画，不拿清算快照的旧价顶替', () => {
+    const view = cockpitCardView({ asset: 'btc', liquidation: liquidationWith(49_214) })
+    expect(view.obs.price, '又拿清算快照的旧价当现价了').toBeUndefined()
+    expect(view.rail).toBeNull()
+    expect(view.center.hasLiquidation, '没有现价就没有距离可指').toBe(false)
   })
 })
 
@@ -228,8 +271,8 @@ describe('数据一变，读数与针角跟着变（实时接数的判据）', (
       { observedAt: '2026-12-08T00:00:00.000Z', notionalUsd: latest }
     ])
 
-    const v1 = cockpitCardView({ asset: 'btc', notionalSeries: series(4.8e9, 5.1e9, 6.6e9), liquidation: liquidation(levelsV1, 47_602) })
-    const v2 = cockpitCardView({ asset: 'btc', notionalSeries: series(5.4e9, 6.0e9, 6.9e9), liquidation: liquidation(levelsV2, 48_900) })
+    const v1 = cockpitCardView({ asset: 'btc', quote: { price: 47_602 }, notionalSeries: series(4.8e9, 5.1e9, 6.6e9), liquidation: liquidation(levelsV1, 47_602) })
+    const v2 = cockpitCardView({ asset: 'btc', quote: { price: 48_900 }, notionalSeries: series(5.4e9, 6.0e9, 6.9e9), liquidation: liquidation(levelsV2, 48_900) })
 
     // 左表：右表区间与读数变了
     expect(v1.right.notionalUsd).not.toBe(v2.right.notionalUsd)

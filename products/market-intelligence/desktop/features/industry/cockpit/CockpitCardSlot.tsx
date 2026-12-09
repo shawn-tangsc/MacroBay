@@ -36,6 +36,11 @@ export type CockpitCardSlotProps = Readonly<{
   funding?: DashboardFundingRateHistoryState
   ratio?: ReturnType<typeof useDashboardRatio>
   liquidation?: ReturnType<typeof useDashboardLiquidationOverlay>
+  /**
+   * 实时现价（子鼠卡同一份行情快照）。宿主读好交进来，卡面只显示，不自己发请求。
+   * 没有就写未接——不许拿清算快照的 `lastPrice` 顶替现价（那是采集时刻的价）。
+   */
+  quote?: Readonly<{ price: number }>
   revision?: number
   now?: () => Date
 }>
@@ -53,10 +58,11 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
       ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
       ...(props.funding === undefined ? {} : { funding: props.funding }),
       ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
-      ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
+      ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
+      ...(props.quote === undefined ? {} : { quote: props.quote })
     }))
     return cockpitRenderFromView(view, props.text, formatTime)
-  }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, formatTime])
+  }, [live, props.asset, props.text, props.positioning, props.funding, props.ratio, props.liquidation, props.quote, formatTime])
   /**
    * 卡头警告灯的四档（用户 2026-12-09 定，ui-rules §5）：**四路（持仓、费率、多空比、清算）
    * 全部调不通才红**；部分不通/部分未接/旧读数黄；全通且新绿；全部未接灰。
@@ -72,8 +78,20 @@ export function CockpitCardSlot(props: CockpitCardSlotProps): React.JSX.Element 
     ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
     ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
   })
+  /**
+   * 多空比那三个数的**真实状态**（2026-12-09 用户：三个数都成了「未接」）。
+   *
+   * 写进 DOM 是为了真机能一眼读出是哪一种，而不是让所有人对着一句「未接」猜：
+   * `absent`（宿主没传这份源）/ `loading` / `available` / `empty`（读到了但窗口里没有点）
+   * / `unavailable:<failureCode>`（读失败，码来自服务侧）。屏上仍只写「未接」，不写字句。
+   */
+  const ratioState = props.ratio === undefined
+    ? 'absent'
+    : props.ratio.state.state === 'unavailable'
+      ? `unavailable:${props.ratio.state.failureCode ?? 'unknown'}`
+      : props.ratio.state.state
   return (
-    <div className="mi-cockpit-card-slot">
+    <div className="mi-cockpit-card-slot" data-cockpit-ratio-state={ratioState}>
       <CockpitCard
         render={render}
         tone={tone}
