@@ -203,9 +203,17 @@ export function dialogueRecordOf(input: Readonly<{
    * 四段由**配置**合成（2026-12-06 23:0x 参数化）：一段可以由一问或多问组成
    * （发布解读的「传导与定价」就是两问拼的），拼法是配置里的 `sections.from`。
    */
+  /**
+   * 自审改过的**基问**（用户 2026-12-09）：`fixed` 是改后整段、`unresolved` 是原段加一句
+   * 「未通过自检：…」。这里按基问粒度替换，再按配置拼段——不能整段整个换掉，
+   * 因为一段可能由两问拼成（`judgement` = judgement + divergence，见档位配置）。
+   */
+  const reviewedSections = dialogue.selfReview === undefined
+    ? undefined
+    : (dialogue.narrative as unknown as Readonly<Record<string, string | undefined>>)
   const composed = Object.fromEntries(profile.narrative.sections.map((section) => [
     section.key,
-    section.from.map(id => gapOr(dialogue.answers[id])).join('\n\n')
+    section.from.map(id => reviewedSections?.[id] ?? gapOr(dialogue.answers[id])).join('\n\n')
   ])) as Partial<Record<'previous' | 'judgement' | 'expectation' | 'plan', string>>
   /**
    * 平静日短版（用户 2026-12-08）：只有两段。

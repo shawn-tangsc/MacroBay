@@ -222,6 +222,8 @@ export function fearGreedWorkForRun(input: Readonly<{
   questionIds: readonly string[]
   answers: Readonly<Partial<Record<string, string>>>
   gaps: readonly Readonly<{ questionId: string; reason: string }>[]
+  /** 自审那个回合的结果（事后事实；unresolved 也照发）。 */
+  selfReview?: FearGreedWork['selfReview']
 }>): FearGreedWork {
   const triggeredDay = triggeredDataDayOf(input.sessionNarrative)
   const previousPublished = previousPublishedRunOf(input.repository, input.run)
@@ -234,6 +236,7 @@ export function fearGreedWorkForRun(input: Readonly<{
     questionIds: input.questionIds,
     answers: input.answers,
     gaps: input.gaps,
+    ...(input.selfReview === undefined ? {} : { selfReview: input.selfReview }),
     ...(previousPublished === undefined ? {} : { previousPublished })
   })
 }

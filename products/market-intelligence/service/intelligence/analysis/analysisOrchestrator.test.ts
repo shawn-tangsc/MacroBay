@@ -1186,7 +1186,9 @@ describe('analysisOrchestrator', () => {
         '价格反向：24 小时 BTC 涨 10.16%，属于怕但没人卖。',
         '仍按出清判断——指数 6 分、连续 25 天。',
         '方向：偏空｜置信度：中',
-        '这份情绪对持仓意味着先别追。\n建议：等确认\n避免：追第一根'
+        '这份情绪对持仓意味着先别追。\n建议：等确认\n避免：追第一根',
+        // 第七次是自审回合（用户 2026-12-09）：这次故意回 unresolved，钉住「自审没过也照发」。
+        '{"verdict":"unresolved","issues":[],"notes":"数字与读数对不上"}'
       ]
       let asked = 0
       const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))
@@ -1228,6 +1230,12 @@ describe('analysisOrchestrator', () => {
         .toEqual(['bandMove', 'evidence', 'verdict', 'watch'])
       // 每一问都有结果。
       expect((stored.fearGreedWork.questions as readonly { status: string }[]).every(question => question.status !== 'skipped')).toBe(true)
+      // 自审那一节（2026-12-09）：记录里有 verdict，且 unresolved 时**正文照发并带自检句**。
+      const selfReview = (stored.fearGreedWork as { selfReview?: { verdict: string } }).selfReview
+      expect(selfReview).toBeDefined()
+      expect(['pass', 'fixed', 'unresolved']).toContain(selfReview!.verdict)
+      expect(selfReview!.verdict).toBe('unresolved')
+      expect(String((stored.sessionNarrative as { expectation?: string }).expectation)).toContain('未通过自检')
     })
 
     /**

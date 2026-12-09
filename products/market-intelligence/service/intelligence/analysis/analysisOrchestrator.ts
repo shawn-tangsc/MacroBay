@@ -262,7 +262,7 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
       } catch {
         // 台账是附带品：它的失败不许变成分析的失败。
       } // 按实际用了哪一档建（14:12 真机：按入参建，结论落成缺口句）
-      const withWork = withFearGreedWork(value, { profileId: sessionProfileOf(dialogue.profileId).id, run: runRecord, repository: deps.repository, sessionNarrative: value.sessionNarrative, asOf: withChange.asOf, facts: withChange.facts ?? [], caveats: withChange.caveats ?? [], questionIds: sessionProfileOf(dialogue.profileId).questions.map(question => question.id), answers: dialogue.answers, gaps: dialogue.gaps }) // 寅虎工作记录：只挂事实，不参与判定
+      const withWork = withFearGreedWork(value, { profileId: sessionProfileOf(dialogue.profileId).id, run: runRecord, repository: deps.repository, sessionNarrative: value.sessionNarrative, asOf: withChange.asOf, facts: withChange.facts ?? [], caveats: withChange.caveats ?? [], questionIds: sessionProfileOf(dialogue.profileId).questions.map(question => question.id), answers: dialogue.answers, gaps: dialogue.gaps, selfReview: dialogue.selfReview }) // 寅虎工作记录：只挂事实，不参与判定
       validated = { ok: true, value: withWork, redactions: [], notApplicable: [] }
       invocation = { ok: true, output: value, providerId: 'dsh', modelId: 'dialogue', trace: { taskId: runRecord.id, durationMs: 0 } }
       dialogueUsed = true
