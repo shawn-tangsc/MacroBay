@@ -62,6 +62,14 @@ export function ensureCalendarValueRevisionTable(database: DatabaseSync): void {
   if (!columns.some((column) => column.name === 'conflict_with_source_event_id')) {
     database.exec(`alter table ${calendarValueRevisionPolicy.table} add column conflict_with_source_event_id text`)
   }
+  /**
+   * **`observed_at` 上的索引**（Chief 2026-12-10）：整表 count 要 4 秒（实测 177 万行），
+   * 而清点改成增量之后只剩两个查询——`max(observed_at)` 和「水位之后有多少行」。
+   * 没有这个索引，这两个查询和 count(*) 一样要全表扫；有了它分别是 0.06ms / 0.05ms。
+   * `create index if not exists` 幂等：老库第一次启动建一次（1.77 万行量级约 2 秒），之后不再建。
+   */
+  database.exec(`create index if not exists mi_calendar_value_revisions_observed_at
+    on ${calendarValueRevisionPolicy.table} (observed_at)`)
   if (!columns.some((column) => column.name === 'last_seen_at')) {
     database.exec(`alter table ${calendarValueRevisionPolicy.table} add column last_seen_at text`)
     // 老行没有这一列：把已观测到的那一刻当「最后看到」，不猜别的时刻。
@@ -206,28 +214,32 @@ export function inspectCalendarValueRevisions(database: DatabaseSync, options: R
     const exists = database.prepare(`select 1 from sqlite_master where type='table' and name=?`)
       .get(calendarValueRevisionPolicy.table)
     if (exists === undefined) return { rows: 0, latestObservedAt: null, mode: 'full', since: null, newRows: 0 }
-    const countAll = database.prepare(`select count(*) as n, max(observed_at) as latest
-      from ${calendarValueRevisionPolicy.table}`).get() as { n: number; latest: string | null }
+    /** 整表 count（慢，4 秒级）：只在**没有水位**时才跑。 */
+    const countAll = (): Readonly<{ rows: number; latestObservedAt: string | null }> => {
+      const row = database.prepare(`select count(*) as n, max(observed_at) as latest
+        from ${calendarValueRevisionPolicy.table}`).get() as { n: number; latest: string | null }
+      return { rows: Number(row.n), latestObservedAt: row.latest }
+    }
     const previous = options.previous
     const since = previous?.latestObservedAt ?? null
     if (previous === undefined || since === null || !canonicalInventoryInstant.test(since)) {
-      return { rows: Number(countAll.n), latestObservedAt: countAll.latest, mode: 'full', since: null, newRows: Number(countAll.n) }
+      const all = countAll()
+      return { rows: all.rows, latestObservedAt: all.latestObservedAt, mode: 'full', since: null, newRows: all.rows }
     }
     /**
-     * **水位比库里最新一条还新 → 重新整表数**：那说明库被换过、或被清过，增量算出来的账会偏小。
-     * 读不到最新一条时同理（`max` 为 null 而表非空对新库不成立，按整表数处理最安全）。
+     * **增量这一支不许再跑整表 count**（否则省了个寂寞）：先取最新一条（有索引，毫秒级），
+     * 只有它比水位还旧（库被换过/清过）才回到整表数——增量算出来的账会偏小，宁可慢一次。
      */
-    if (countAll.latest === null || countAll.latest < since) {
-      return { rows: Number(countAll.n), latestObservedAt: countAll.latest, mode: 'full', since: null, newRows: Number(countAll.n) }
+    const latest = (database.prepare(`select max(observed_at) as latest
+      from ${calendarValueRevisionPolicy.table}`).get() as { latest: string | null }).latest
+    if (latest === null || latest < since) {
+      const all = countAll()
+      return { rows: all.rows, latestObservedAt: all.latestObservedAt, mode: 'full', since: null, newRows: all.rows }
     }
     const added = database.prepare(`select count(*) as n from ${calendarValueRevisionPolicy.table}
       where observed_at > ?`).get(since) as { n: number }
     const newRows = Number(added.n)
-    return {
-      rows: previous.rows + newRows,
-      latestObservedAt: countAll.latest,
-      mode: 'incremental', since, newRows
-    }
+    return { rows: previous.rows + newRows, latestObservedAt: latest, mode: 'incremental', since, newRows }
   } catch {
     // 数不出来就是「不知道」：`rows: 0` 会被读成「这张表是空的」，所以抛给调用方由它记一条失败。
     throw new Error('value-revision-inventory-unavailable')
