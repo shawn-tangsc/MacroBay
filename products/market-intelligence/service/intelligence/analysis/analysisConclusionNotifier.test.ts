@@ -28,6 +28,20 @@ const notice = (overrides: Partial<Parameters<ReturnType<typeof createAnalysisCo
 const narrowOf = (request: NotificationSubmitRequest) => request.narrowedDisruptionLevels
 
 describe('the analysis conclusion submit', () => {
+  it('gives each run its own dedupe key: a second run never reuses the first run\'s trigger key or cutoff', async () => {
+    // 2026-12-09 真机：22:14 那条市场状态运行被并进了 10:40 的一条舆情记录（occurrenceCount 17），
+    // 通知层拿到的去重键是「上一个事件的触发键 + 截止时刻」。这条钉住我方：**每次运行现构造**，
+    // 两个 run 的 triggerKey / cutoff 不同 → 两次提交的 dedupeVars 必须不同。
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
+    await send(notice({ runId: 'mi-ar-a', triggerKey: 'signal.news-sentiment.strong-story', cutoff: '2026-12-09T10:40:04.355Z', bucket: 'signal:mi-eg-a' }))
+    await send(notice({ runId: 'mi-ar-b', triggerKey: 'signal.market-state.range-break-btc', cutoff: '2026-12-09T14:14:03.308Z', bucket: 'signal:mi-eg-b' }))
+    const [first, second] = submit.mock.calls.map(([request]) => (request as NotificationSubmitRequest).dedupeVars)
+    expect(first).not.toEqual(second)
+    expect(JSON.stringify(second)).toContain('signal.market-state.range-break-btc')
+    expect(JSON.stringify(second)).toContain('2026-12-09T14:14:03.308Z')
+  })
+
   it('submits once with the trigger key and the cutoff, and no run id in the vars', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
