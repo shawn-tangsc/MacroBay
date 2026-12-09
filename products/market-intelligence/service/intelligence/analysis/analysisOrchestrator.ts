@@ -29,6 +29,8 @@ import { repairMessage } from './analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
 import { resolveModelForRunGate } from './analysisRunModelResolution'
 import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
+import { beginRunActivity, beatRun, endRunActivity } from './analysisActivity'
+import { logRulesNotApplicable, persistRunWithDiagnostics } from './analysisRunDiagnostics'
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 import { dshAnalysisAuthorFor } from './analysisDshAuthors'
@@ -43,125 +45,33 @@ import { dialogueTriggerInputsOf } from './analysisDialogueTriggerInputs'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
+import type { AnalysisOrchestratorDeps } from './analysisOrchestratorDeps'
+
 type InvocationResult = StructuredModelTaskResult<unknown>
 
 export { analysisModelResolutionPolicy, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 
 export type { AnalysisOrchestratorResult } from './analysisRunTermination'
 
-export function createAnalysisOrchestrator(deps: Readonly<{
-  repository: AnalysisOrchestratorRepository
-  structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
-  /**
-   * 「谁来写这一次」（可选覆盖）：命中已切模块时返回该生肖 bot 的作者（DSH）。
-   * 不传时按 `analysisDshAuthors` 的进程级登记查；两处都没有就仍走产品侧作者。
-   */
-  authorInvocationFor?: (run: Readonly<{ triggerKey?: string; moduleId?: string | null }>) =>
-    Pick<StructuredModelInvocationService, 'invoke'> | undefined
-  now: () => string
-  /** 读者时区：本次运行服务的开盘按它换算。 */
-  timeZone: () => string
-  idFactory: () => string
-  /**
-   * 正文语言在**提交时**读取：读者切换语言后，后续运行按新语言写，已发布结论保持原样。
-   * 缺省（headless / 测试）按契约原语言处理。
-   */
-  getLanguage?: () => Promise<import('@platform/settings/schema/appSettings').AppLanguage>
-  /**
-   * 0′ notice for a failure the reader asked for.
-   *
-   * The reader pressed the button and is watching: this attempt always gets an answer. Only the
-   * attempt itself is notified (dedupe key is the run id), and a submission that fails must not
-   * change the run's outcome — the notifier swallows its own errors.
-   */
-  notifyManualFailure?: (input: Omit<AnalysisManualFailure, 'language'>) => Promise<void>
-  /**
-   * The three throttled notices (repeated failure / abandoned / recovered). Optional so the tests and
-   * any caller without the notification runtime keep working; the decision itself lives in
-   * `analysisFailureNotices`, not here.
-   */
-  notifyAnalysisNotice?: (input: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) => Promise<void>
-  /**
-   * One conversation per run, created once the run is claimed and before the first model call — so a
-   * run that fails still has a conversation the reader can open to find the archived prompt.
-   */
-  ensureRunSession?: (input: Readonly<{ runId: string; queuedAt: string }>) => Promise<string | undefined>
-  /** The summary, appended after the run published. Never the prompt or the model's answer. */
-  appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
-  /**
-   * N12：分析结论推送。**只在信号唤起的那一次**提交（手动、日报那次都不发），且只有一个提交点——
-   * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。
-   */
-  notifyAnalysisConclusion?: (notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<void>
-  /**
-   * 舆情档那条新闻的身份（标题/来源/发布时间）。读不到返回 `undefined`——那时提示词不写身份，
-   * 校验也不拿它当判据；**不许编一个身份**。
-   */
-  readTriggeredNews?: (itemId: string) => import('./analysisTriggerNews').AnalysisTriggerNews | undefined
-  /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */
-  logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
-  /**
-   * 触发这次运行的信号长什么样（方向与它带的事实）；读不出来就返回空对象——
-   * 没有证据说"反了"，推送只会进中心，不叫醒手机。
-   */
-  /**
-   * 启动窗口的就绪门：启动引导阶段探一次 provider 的 `/models`，启动窗口内排队的运行等这一个
-   * 标记，不各自探测。只有启动引导装配时注入；缺席（headless / 窄测试）就不等待。
-   * **只覆盖启动窗口**，不是网络抖动的通用兜底——门一旦结算（ready / 超时）就不再阻塞。
-   */
-  networkReadiness?: Readonly<{ wait: () => Promise<'ready' | 'not-ready'> }>
-  /**
-   * 运行行没带模型（启动恢复补排的旧行）时，调用前解析出「读者选的那个模型」。
-   *
-   * 只有产品装配时注入：缺席（headless / 窄测试）保留旧行为——按平台默认模型调用，因为没有
-   * 读者可问。注入了就**必须**解析出结果才允许调用；解析不出来落 `analysis-provider-not-ready`，
-   * 不许把读者没选的供应商叫起来。
-   */
-  resolveAnalysisModel?: () => Promise<Readonly<{ providerId: string; modelId: string }> | null>
-  /**
-   * 供应商的地址（用来判「本机/内网」）。产品侧目前没有 provider 记录读口，装配处给不出就只按
-   * 供应商分类判——不假装按地址也判过了。
-   */
-  providerBaseUrlOf?: (providerId: string) => string | undefined
-  /**
-   * 调用前把打算用的模型写回运行行：失败的那次也要留得下「用的是谁」。
-   * 返回是否真的写入了（并发/已终态时可能不写）。
-   */
-  recordRunModel?: (id: string, model: Readonly<{ providerId: string; modelId: string }>) => boolean
-  /** 记下这次是谁写的（DSH 生肖 bot 的真实 bot id）。产品侧作者不写，留空。 */
-  recordRunAuthor?: (runId: string, botId: string) => boolean
-  /**
-   * 资金面工作记录（用户 2026-12-09 批的设计）：只记「这次工作做了什么」。
-   *
-   * **不是闸门**：包在 try 里调用——写记录失败不许影响读者能看的结论，也不许让运行判失败。
-   * 只有 `capital` / `capital-quiet` 两档会走到它（实现里自己判档）。
-   */
-  onCapitalWorkCompleted?: (input: Readonly<{
-    runId: string
-    profileId: string
-    triggerKey: string
-    asOf: string
-    modelCalls: number
-    facts: readonly Readonly<{ metric: string; value: number | null; observedAt?: string }>[]
-    narrative?: Readonly<{ direction?: string; confidence?: string }> | null
-  }>) => void
-  /**
-   * 盘口档走五问（用户 17:3x：需要结构化的小问题只在那一问里结构化）。
-   * 由装配处显式打开；测试替身不传就仍走原来的一问大 JSON。
-   */
-  sessionDialogue?: boolean
-}>): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
+export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDeps>): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
   // 收尾那三段（取消 / 失败 / 至多一条通知）在 `analysisRunTermination`：它们只碰运行行与通知出口。
-  const { cancel, fail, announceRunOutcome } = createRunTermination({
+  const { cancel: terminateCancel, fail: terminateFail, announceRunOutcome } = createRunTermination({
     repository: deps.repository,
     now: deps.now,
     ...(deps.notifyManualFailure === undefined ? {} : { notifyManualFailure: deps.notifyManualFailure }),
     ...(deps.notifyAnalysisNotice === undefined ? {} : { notifyAnalysisNotice: deps.notifyAnalysisNotice })
   })
+  // 失败/取消也是一次结束：日志行写完之后，活动条里那一条必须跟着消失，不许残留。
+  const cancel = (id: string) => { endRunActivity(id); return terminateCancel(id) }
+  const fail = (id: string, status: 'failed' | 'invalid-output', errorCode: string, failureDetailCode?: string) => {
+    endRunActivity(id)
+    return terminateFail(id, status, errorCode, failureDetailCode)
+  }
 
   async function run(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }): Promise<AnalysisOrchestratorResult> {
     const runRecord = deps.repository.getRun(input.analysisRunId)
     if (!runRecord || !deps.repository.claimRun(runRecord.id, deps.now())) return { status: 'failed', errorCode: 'analysis-run-not-available' }
+    beginRunActivity(runRecord)
     // 会话在「认领成功、还没调模型」之间建：失败那次也要有会话，否则最需要查原文的那种恰好没有。
     // 建会话失败不影响这次分析——它是记录的附加物，不是分析的前提。
     // 建不出来不许静默（F1 / 架构师条件）：端口缺失、窄查抛错、create 失败都留一条 marker。
@@ -190,6 +100,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     if (runModel && (runRecord.modelProviderId !== runModel.providerId || runRecord.modelId !== runModel.modelId)) deps.recordRunModel?.(runRecord.id, runModel)
 
     // 冻结证据的构造（快照哈希、可用事实、变更摘要里的数、语言）在 `analysisFrozenEvidence` 一处。
+    beatRun(runRecord.id, 'preparing')
     const frozen = await frozenEvidenceForRun({
       run: runRecord,
       repository: deps.repository,
@@ -382,6 +293,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       })
       try {
         const invoking = authorInvocation ?? deps.structuredModelInvocation
+        beatRun(runRecord.id, 'analyzing')
         invocation = await invoking.invoke({
           taskId: runRecord.id,
           messages,
@@ -577,17 +489,11 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     if (validated.redactions.length > 0) console.log(formatUnsafeOutputRedaction(runRecord.id, validated.redactions))
     // 「不适用」也要留痕：规则这次没判（无腿的规则、快照里没有这条腿），静默放过等于把
     // 「没判」画成「判过了」。
-    if (validated.notApplicable !== undefined && validated.notApplicable.length > 0) {
-      console.log(JSON.stringify({
-        marker: 'MI_ANALYSIS_RULE_NOT_APPLICABLE',
-        analysisRunId: runRecord.id,
-        rules: validated.notApplicable
-      }))
-    }
+    logRulesNotApplicable(runRecord.id, validated.notApplicable ?? [])
     if (signal.aborted) return cancel(runRecord.id)
 
-    try {
-      await line.persist(runRecord, validated.value, {
+    beatRun(runRecord.id, 'persisting')
+    const persisted = await persistRunWithDiagnostics(runRecord.id, () => line.persist(runRecord, validated.value, {
         // 新闻线的三段（含身份行）由校验算好、原样交给 persist：发布侧不再自己拼一次，
         // 两处各算一份就是 2026-12-07 那次「拼进去的和校验要的不是同一句」。
         ...(validatedParagraphs === undefined ? {} : { paragraphs: validatedParagraphs }),
@@ -601,17 +507,12 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
         // 结论推送的具名留痕：缺省落到 console 的 MI_* marker（与本文件其它诊断同一形态）。
         logPushDiagnostic: deps.logPushDiagnostic ?? defaultPushDiagnostic
-      })
-    } catch (error) {
-      // 原因不许吞：从前这里是裸 `catch {`，于是「写库失败」在库里只剩一个笼统码，读者与诊断都
-      // 不知道是唯一键、外键还是别的（2026-11-29：一个版本号撞唯一键，查了两轮才定位）。
-      console.log(JSON.stringify({
-        marker: 'MI_ANALYSIS_STORAGE_FAILED',
-        analysisRunId: runRecord.id,
-        message: error instanceof Error ? error.message : String(error)
-      }))
-      return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.storageFailed)
-    }
+    }))
+    if (!persisted) return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.storageFailed)
+    // 日志那一行已经写进去了：推送这一步发生在 persist 里面，所以「通知中」只在这里报一次，
+    // 紧接着按「先写库、再 finish」把它从活动条移除。
+    beatRun(runRecord.id, 'notifying')
+    endRunActivity(runRecord.id)
     if (retried) deps.repository.retry?.record(runRecord.id, 'succeeded')
     // A success may end a failure episode; the decision is made once, from the same rows the notices
     // are judged from, so "recovered" and "still failing" can never both be true.

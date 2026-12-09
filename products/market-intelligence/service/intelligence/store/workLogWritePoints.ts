@@ -11,6 +11,7 @@ import {
 } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from './workLogStore'
+import { currentWorkLogActivity } from './workLogActivity'
 
 /**
  * 六个写点（设计 §5）共用的那一点推导：**谁、哪条链、第几行**。
@@ -229,6 +230,18 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     })
   }
 
+  /** 日报/播报的活动窗口：进入 → 写日志那一行 → 移除（「先写库、再 finish」）。 */
+  function withActivity<T>(target: Readonly<{ actorKey: ZodiacActorKey; workKey: string; step: 'persisting' | 'notifying' }>, run: () => T): T {
+    const activity = currentWorkLogActivity()
+    activity?.enter({ actorKey: target.actorKey, workKey: target.workKey, step: target.step })
+
+    try {
+      return run()
+    } finally {
+      activity?.finish(target.workKey)
+    }
+  }
+
   /** 这条链在殿上有没有任何一行（跨库补记的幂等判据）。 */
   function hasAnyRow(workKey: string): boolean {
     return database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? limit 1`).get(workKey) !== undefined
@@ -296,12 +309,12 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         moduleId: value.moduleId ?? null
       })
     },
-    briefingSaved: (entry) => businessRow({ key: `briefing:${entry.key}`, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key } }),
-    broadcastSaved: (entry) => businessRow({
+    briefingSaved: (entry) => withActivity({ actorKey: 'zodiac-rabbit', workKey: `briefing:${entry.key}`, step: 'persisting' }, () => businessRow({ key: `briefing:${entry.key}`, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key } })),
+    broadcastSaved: (entry) => withActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
       key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
       detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
       ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode })
-    }),
+    })),
     backfillBusinessRows: (kind, entries, window) => {
       let written = 0
       for (const entry of entries) {

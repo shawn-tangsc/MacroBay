@@ -10,6 +10,8 @@ import type { CockpitRemoteRequest } from './cockpit/cockpitRemote'
 import { emitProductIpcEvent } from '@platform/desktop/ipc/productIpcEventBridge'
 import { INTELLIGENCE_WORK_LOG_APPENDED_EVENT } from '../../contracts/intelligenceWorkLogEvent'
 import { registerWorkLogAppendedEmitter } from './store/workLogStore'
+import { createWorkLogActivity, registerWorkLogActivity } from './store/workLogActivity'
+import { INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT } from '../../contracts/intelligenceWorkLogEvent'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
 
@@ -442,6 +444,8 @@ export function createIntelligenceRuntimes(input: {
     dataDir
   })
   /* 卡片读口在这里挂上：分析库就在上面这一句建出来，读口是晚绑定的，挂点在创建处。 */
+  // 殿的活动内存：进程内一份。库赢判据只认运行行的终态，事件只带 revision。
+  registerWorkLogActivity(createWorkLogActivity({ runStateOf: (workKey) => { const run = workKey.startsWith('run:') ? marketAnalysisRuntime.repository.getRun(workKey.slice(4)) : undefined; return run === undefined ? 'unknown' : ['succeeded', 'failed', 'cancelled', 'invalid-output', 'stale', 'superseded'].includes(run.status) ? 'terminal' : 'active' }, emit: (payload) => { emitProductIpcEvent(INTELLIGENCE_PRODUCT_ID, INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT, payload) } }))
   setNewsSentimentAnalysisRepository(marketAnalysisRuntime.repository)
   /**
    * 事件驱动（2026-12-02 用户：「不该 15 分钟扫一遍，应该有一条高重要性的就分析一次」）。

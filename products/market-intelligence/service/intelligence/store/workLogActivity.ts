@@ -122,6 +122,17 @@ export function createWorkLogActivity(options: WorkLogActivityOptions = {}): Wor
   })
 }
 
+/** 进程内的那一份：装配根注册一次，编排器与日报/播报都从它拿（没注册时整套打点静默）。 */
+let registered: WorkLogActivity | undefined
+
+export function registerWorkLogActivity(activity: WorkLogActivity): void {
+  registered = activity
+}
+
+export function currentWorkLogActivity(): WorkLogActivity | undefined {
+  return registered
+}
+
 /** 活动条的一行显示名：只给生肖名，不露 bot 与模型。 */
 export function workLogActivityActorName(actorKey: string): string {
   try {
