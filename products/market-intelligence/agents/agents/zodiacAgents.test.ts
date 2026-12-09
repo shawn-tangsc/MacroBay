@@ -228,7 +228,13 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('凭什么叫人点开')
     expect(write).toContain('爆点只许从三处来')
     // 拿不到真实曝光数据：不许编「预计曝光 X」。
-    expect(write).toContain('量不到不许编')
+    expect(write).toContain('怎么验收（不接曝光数据）')
+    expect(write).toContain('不做曝光仪表盘')
+    expect(write).toContain('不接第三方统计')
+    expect(write).toContain('不许编')
+    // 用户 2026-12-09 已否掉接平台曝光数据：技能里不许再有「接平台接口／单独立项」这类尾巴。
+    expect(write).not.toContain('就得接平台接口')
+    expect(write).not.toContain('单独立项')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
