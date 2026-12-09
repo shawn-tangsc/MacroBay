@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { Segmented } from '@platform/ui/components/segmented'
+import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
@@ -13,6 +14,7 @@ import type { useDashboardRatio } from '../../../pages/intelligence/useDashboard
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
 import { cockpitVerdictLine } from './cockpitVerdictLine'
+import { cockpitDrawerTones, cockpitWorstTone } from './cockpitSectionTone'
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { useCockpitExtras } from '../../../pages/intelligence/useCockpitExtras'
@@ -94,6 +96,19 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
    * 不与右上 BTC/ETH 抢位置（那在标题行）。段里不再重复这一行。
    */
   const verdictLine = cockpitVerdictLine(extras.liquidationOrders, text)
+  /**
+   * 页头标题后面那颗灯（用户 2026-12-10）：表示**整个抽屉**的联通情况——取九段的最差那档。
+   * 与每段标题后面那颗用同一个判据（`cockpitSectionTone`），页头不另算一套。
+   */
+  const drawerTone = cockpitWorstTone(Object.values(cockpitDrawerTones({
+    ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
+    ...(props.funding === undefined ? {} : { funding: props.funding }),
+    ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
+    ...(props.footprint === undefined ? {} : { footprint: props.footprint }),
+    ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
+    liquidationRead,
+    extras
+  })))
   return (
     <MiSideDrawer
       title={text.title}
@@ -109,7 +124,10 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
         <div className="mi-cockpit-drawer__header" data-cockpit-drawer-header="1">
           <img className="mi-cockpit-drawer__avatar" src={dogUrl} alt="" data-cockpit-avatar="1" />
           <div className="mi-cockpit-drawer__headlines">
-            <h2 className="mi-cockpit-drawer__title">{text.title}</h2>
+            <div className="mi-cockpit-drawer__title-row">
+              <h2 className="mi-cockpit-drawer__title">{text.title}</h2>
+              <CardStatusLight tone={drawerTone} />
+            </div>
             <p className="mi-cockpit-drawer__meta-line" data-cockpit-meta="1">
               <span className="mi-cockpit-drawer__meta-text">
                 {asOf === undefined

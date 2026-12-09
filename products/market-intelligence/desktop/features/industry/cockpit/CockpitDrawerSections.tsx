@@ -10,6 +10,7 @@ import { Switch } from 'antd'
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { Popover } from '@platform/ui/components/popover'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
@@ -24,6 +25,7 @@ import {
 import type { CockpitExtraProps } from './cockpitExtraData'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
 import { cockpitCardInputs, cockpitCardView } from './cockpitCardData'
+import { cockpitDrawerTones, type CockpitDrawerSectionId, COCKPIT_DRAWER_SECTION_IDS } from './cockpitSectionTone'
 import { PositioningRatioChart } from '../positioning/PositioningRatioChart'
 import { PositioningFootprintChart } from '../positioning/PositioningFootprintChart'
 import { liquidationOverlayBands } from '../positioning/positioningFootprintModel'
@@ -71,23 +73,25 @@ export type CockpitDrawerSectionsProps = Readonly<{
   onRatioAssetChange?: (asset: 'btc' | 'eth') => void
 }>
 
-const SECTION_IDS = [
-  /*
-   * 顺序＝故事线（2026-12-09）：先危险 → 再有没有被强平 → 再钱流 → 再谁在做 → 再成本与巨鲸。
-   * 用户 2026-12-09 把锚点导航整块删了，这里只保留段顺序与 id（跳转目标仍要靠 id 存在）。
-   */
-  'dials', 'map', 'heatmap', 'liquidations',
-  'orders', 'series', 'ratios', 'footprint', 'whales'
-] as const
-
-/** 页头那行「N 段 · 数据 … 更新」的 N：由锚点表长度派生，加一段不会忘记改页头。 */
-/** 页头那行「N 段 · 数据 … 更新」的 N：由段 id 表派生。 */
-export const COCKPIT_DRAWER_SECTION_COUNT = SECTION_IDS.length
+export const COCKPIT_DRAWER_SECTION_COUNT = COCKPIT_DRAWER_SECTION_IDS.length
 
 export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.JSX.Element {
   const { text } = props
   // 时间一律走壳的统一格式化（跟读者设置时区）：桶的起止、热力图的列头都不许自己拼 ISO。
   const formatTime = useShellTimeFormat()
+  /**
+   * 每段标题后面那颗灯（用户 2026-12-10）：判据全在 `cockpitSectionTone` 里按**数据 state** 算，
+   * 渲染层不猜；页头那颗取同一份结果的最差值。
+   */
+  const tones = cockpitDrawerTones({
+    ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
+    ...(props.funding === undefined ? {} : { funding: props.funding }),
+    ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
+    ...(props.footprint === undefined ? {} : { footprint: props.footprint }),
+    ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
+    ...(props.liquidationRead === undefined ? {} : { liquidationRead: props.liquidationRead }),
+    ...(props.extras === undefined ? {} : { extras: props.extras })
+  })
   // 收窄一次、给下面几处用：`props.footprint?.state.result` 在 JSX 里 TS 追不到判别式。
   const footprintReading = props.footprint?.state.state === 'available' ? props.footprint.state.result : undefined
   const footprintAvailable = footprintReading !== undefined && props.positioningText !== undefined
@@ -165,12 +169,12 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       {/* 锚点导航：跳转用真实链接（键盘与读屏都能用），当前那一段用 `aria-current` 标出来。 */}
 
 
-      <Section id="dials" title={text.anchorDials} how={text.sectionDials}>
+      <Section id="dials" title={text.anchorDials} how={text.sectionDials} tone={tones.dials}>
         {/* 三只表放大：读数与卡面**同一份 view**（同一个 `cockpitCardInputs` + `cockpitCardView`）。
             抽屉里不取序列、不判 available、不自己乘除——两处各算一套就会给出两个数。 */}
         <CockpitDrawerDials view={view} text={text} />
       </Section>
-      <Section id="map" title={text.anchorMap} how={text.sectionMapHow}>
+      <Section id="map" title={text.anchorMap} how={text.sectionMapHow} tone={tones.map}>
         {/* 图里那条现价线也只认行情快照那份：拿清算快照的 `lastPrice` 画，会跟卡面出现两个现价。 */}
         <CockpitLiquidationMap
           levels={props.liquidationRead?.state.state === 'available' ? props.liquidationRead.state.result.levels : []}
@@ -178,17 +182,17 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           text={text} />
       </Section>
 
-      <Section id="heatmap" title={text.anchorHeatmap} how={text.sectionHeatmapHow}>
+      <Section id="heatmap" title={text.anchorHeatmap} how={text.sectionHeatmapHow} tone={tones.heatmap}>
         <CockpitLiquidationHeatmapView extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
       </Section>
 
       {/* 爆仓历史柱与实时爆仓列表**并排**（用户 2026-12-09）：左 55% / 右 45%，
           两栏顶部对齐、块头同基线；窄到 768 仍并排，右栏列表按列宽自行精简。 */}
       <div className="mi-cockpit-drawer__pair" data-cockpit-pair="liquidation">
-        <Section id="liquidations" title={text.anchorLiquidationBars} how={text.sectionLiquidationBarsHow}>
+        <Section id="liquidations" title={text.anchorLiquidationBars} how={text.sectionLiquidationBarsHow} tone={tones.liquidations}>
           <CockpitLiquidationBars extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
         </Section>
-        <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow}>
+        <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow} tone={tones.orders}>
           <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
         </Section>
       </div>
@@ -196,7 +200,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         * 持仓名义额 + 资金费率：**直接复用页面那张图**（用户 2026-12-09：「持仓你就用外面的持仓卡片就行了」）。
         * 同一组件、同一份 hook 数据，抽屉里不再自绘第二套；宽度由容器给（图本身 `width: 100%`）。
         */}
-      <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info
+      <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info tone={tones.series}
         /* 7 天 / 24 小时切换搬到段头右侧（用户 2026-12-10）：嵌入卡自带的那行卡头已经去掉，
            切换仍是同一个组件、同一份 `window` 状态，不新造第二个控件。 */
         action={props.positioningText === undefined
@@ -221,7 +225,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
               {...(props.footprint === undefined ? {} : { footprintState: props.footprint })} />
           : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="series">{text.notConnected}</p>}
       </Section>
-      <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow}>
+      <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow} tone={tones.ratios}>
         {/* 复用页面那一张：同一个组件、同一份结果，抽屉里不另画一遍。 */}
         {props.ratio?.state.state === 'available' && props.positioningText !== undefined
           && props.ratioAsset !== undefined && props.onRatioAssetChange !== undefined
@@ -231,7 +235,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       </Section>
             {/* 成交密集带与巨鲸持仓并排（用户 2026-12-09）：左 60% / 右 40%，块头同基线。 */}
       <div className="mi-cockpit-drawer__pair" data-cockpit-pair="footprint">
-  <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow}
+  <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow} tone={tones.footprint}
             action={footprintAvailable ? (
               <span className="mi-cockpit-drawer__footprint-toggle">
                 <span>{props.positioningText!.liquidationToggle}</span>
@@ -252,7 +256,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
             ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation">{text.notConnected}</p>
             : null}
         </Section>
-  <Section id="whales" title={text.anchorWhale} how={text.sectionWhaleHow}>
+  <Section id="whales" title={text.anchorWhale} how={text.sectionWhaleHow} tone={tones.whales}>
           <CockpitWhalePositions extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
         </Section>
       </div>
@@ -321,6 +325,8 @@ function Section(props: Readonly<{
   id: string
   title: string
   how: string
+  /** 这一段自己的数据联通情况（`cockpitSectionTone` 按 state 算，渲染层不猜）。 */
+  tone: CardStatusLightTone
   /** 段头行右侧的动作（如「清算层」开关），与标题同一行、右对齐。 */
   action?: React.ReactNode
   /**
@@ -351,6 +357,9 @@ function Section(props: Readonly<{
               variant="plain" />
           )} />
         <h3>{props.title}</h3>
+        {/* 标题右侧 6px 一颗灯（用户 2026-12-10）：这一段自己的联通情况；颜色只是第二信号，
+            读屏靠 `aria-label` 的状态词，悬停给 Tooltip（都由共享件给）。 */}
+        <CardStatusLight tone={props.tone} />
         {props.action === undefined ? null : <span className="mi-cockpit-drawer__section-action">{props.action}</span>}
       </header>
       <div className="mi-cockpit-drawer__slot" data-cockpit-slot={props.id}>

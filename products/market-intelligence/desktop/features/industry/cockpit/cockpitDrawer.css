@@ -428,6 +428,16 @@
   letter-spacing: .02em;
 }
 
+/* 页头标题 + 那颗汇总灯：同一行、灯在标题右侧 6px，不撑高页头（灯 12px，标题行本来就更高）。 */
+.mi-cockpit-drawer__title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 段头那颗灯：标题右侧 6px，垂直居中；段头高度不变。 */
+.mi-cockpit-drawer__section-head [data-card-status-light] { margin-left: 6px; }
+
 .mi-cockpit-drawer__meta-line {
   margin: 0;
   display: flex;
