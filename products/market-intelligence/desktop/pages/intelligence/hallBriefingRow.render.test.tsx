@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
-import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 
@@ -100,12 +99,8 @@ describe('日报行在组件里', () => {
     const opened: unknown[] = []
     function Embedded(): React.ReactElement {
       const timeline = useMarketAnalysisTimeline({ text, onSelect: () => undefined })
-      return createElement(AnalysisDrawerTimeline, {
-        timeline, timelineText: text, onOpenDetail: () => undefined,
-        onOpenDailyBriefing: (edition) => opened.push(edition),
-        onOpenSettings: () => undefined, onOpenFailures: () => undefined,
-        text: { refreshAnalysis: text.refreshAnalysis, failureList: 'failureList', settings: text.settings, runTarget: text.runTarget }
-      })
+      // 抽屉已换成殿；日报行的点击仍归旧时间轴，直接渲染它，这条判据才还在。
+      return createElement(MarketAnalysisTimeline, { text, timeline, onOpenDailyBriefing: (edition) => opened.push(edition) })
     }
     const container = document.createElement('div')
     document.body.append(container)

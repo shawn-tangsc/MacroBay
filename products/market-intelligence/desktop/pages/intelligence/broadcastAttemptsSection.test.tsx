@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
-import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
+import { BroadcastAttemptsSection } from './BroadcastAttemptsSection'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 
 /**
@@ -44,11 +44,10 @@ async function renderHall(page: Readonly<Record<string, unknown>>, onOpenCalenda
   stubTimeline(page)
   function Hall(): React.ReactElement {
     const timeline = useMarketAnalysisTimeline({ text, onSelect: () => undefined })
-    return createElement(AnalysisDrawerTimeline, {
-      timeline, timelineText: text, onOpenDetail: () => undefined,
-      ...(onOpenCalendar === undefined ? {} : { onOpenCalendar }),
-      onOpenSettings: () => undefined, onOpenFailures: () => undefined,
-      text: { refreshAnalysis: text.refreshAnalysis, failureList: 'failureList', settings: text.settings, runTarget: text.runTarget }
+    // 抽屉里已换成殿（S4）；播报尝试这一块仍归旧组件，直接渲染它，覆盖不丢。
+    return createElement(BroadcastAttemptsSection, {
+      attempts: timeline.state.broadcastAttempts,
+      ...(onOpenCalendar === undefined ? {} : { onOpenCalendar })
     })
   }
   const container = document.createElement('div')
