@@ -188,6 +188,11 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-09：五年后的风险不许写成「这波抛压」——时间尺度不许压缩。
     expect(write).toContain('时间尺度不许压缩')
     expect(write).toContain('五年后的风险不许写成')
+    // 用户 2026-12-09 改口：口语与轻粗口放开但有上限；第一人称只许「可核的量」或「带条件的推演句」。
+    expect(write).toContain('同一篇不超过 2 处')
+    expect(write).toContain('推演句')
+    expect(write).toContain('必须带推算条件')
+    expect(write).toContain('两种写法')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
