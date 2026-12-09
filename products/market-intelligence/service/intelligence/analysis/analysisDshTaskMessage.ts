@@ -4,6 +4,7 @@ import { analysisPromptSchemaExample } from './analysisOutputLanguage'
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
 import { logThinNewsPromptSlice, newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
+import { logNewsFactSummaryFallback, newsFactSummaryContext, usableNewsFactSummary } from './newsFactSummary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsQualityCriteria } from './newsQualityCriteria'
 import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
@@ -46,6 +47,13 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
   evidenceRefs: readonly unknown[]
   /** 编排器给的额外规则（如舆情那条身份行）；只作任务要求，不覆盖人设。 */
   taskRules?: readonly string[]
+  /**
+   * 评分链路（本机小模型）抽出的事实段：给了就用它替代全文（用户 2026-12-09 的分工）。
+   * 形状由评分侧提供；这里只做「引句能不能在正文里原样找到」这一件可校验的事。
+   */
+  factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
+  /** 新闻正文（抽取侧的输入，也是引句子串校验的基准）。缺省时按不可用处理、回退。 */
+  newsBodyText?: string
   /** **上一次盘口运行**的关键读数（用户 2026-12-06：「上一盘怎么走」要有读数）。没有就不传。 */
   previousSession?: Readonly<{ triggerKey: string; asOf: string; readings: readonly Readonly<{ metric: string; value: string | number | null; unit: string | null; observedAt: string | null }>[] }>
 }>): readonly StructuredModelMessage[] {
@@ -108,6 +116,8 @@ function newsTaskMessages(input: Readonly<{
   evidenceRefs: readonly unknown[]
   taskRules?: readonly string[]
   previousSession?: unknown
+  factSummary?: Readonly<{ facts: string; quotes: readonly string[] }>
+  newsBodyText?: string
 }>): readonly StructuredModelMessage[] {
   const { task } = input
   // **新闻线切片**（用户 2026-12-07 / Chief 派工）：真机实测这条消息 148–166KB，其中 158–163KB
@@ -157,13 +167,22 @@ function newsTaskMessages(input: Readonly<{
   const handleOfFact = (factId: string): string => references.factHandleById.get(factId) ?? factId
   const handleOfEvidence = (evidenceRefId: string | null | undefined): string | undefined =>
     evidenceRefId === null || evidenceRefId === undefined ? undefined : references.evidenceHandleById.get(evidenceRefId) ?? evidenceRefId
+  // 事实段（小模型抽取）：可用就替代全文；不可用就回退，并留一行日志说明「本次回退原文」。
+  const usableSummary = usableNewsFactSummary(input.factSummary, input.newsBodyText ?? '')
+  if (usableSummary === undefined) {
+    logNewsFactSummaryFallback(input.task.role === 'news-sentiment' ? triggerFact?.factId : undefined, input.factSummary === undefined ? 'absent' : 'unusable')
+  }
   const factLines = slicedFacts.map(fact => ({
+    // 有事实段时，触发条目的正文不再重复发（它已经在 `news.context` 里只留前 600 字）：
+    // 两份都发等于把省下来的长度又加回去。
+    ...(usableSummary !== undefined && (fact.factId.startsWith('triggered-news:') || fact.metric === 'event-excerpt')
+      ? { value: undefined }
+      : { value: fact.value }),
     factRef: handleOfFact(fact.factId),
     ...(fact.evidenceRefId === null || fact.evidenceRefId === undefined ? {} : { evidenceRef: handleOfEvidence(fact.evidenceRefId) }),
     metric: fact.metric,
     ...(fact.subject === undefined ? {} : { subject: fact.subject }),
     ...(fact.subjectLabel === undefined ? {} : { subjectLabel: fact.subjectLabel }),
-    value: fact.value,
     unit: fact.unit,
     ...(fact.observedAt === undefined ? {} : { observedAtText: newsObservedAtText(fact, { timeZone, language: task.language }) })
   }))
@@ -206,7 +225,12 @@ function newsTaskMessages(input: Readonly<{
     '## 本次运行的冻结证据',
     JSON.stringify({
       asOf: task.asOf,
-      news: { evidenceRef: newsEvidenceRef ?? null },
+      news: {
+        evidenceRef: newsEvidenceRef ?? null,
+        // 有事实段：正文只给事实段 + 引句 + 前 600 字，读者看的是「抽出来的事实」；
+        // 没有：退回原文摘录，绝不让申猴拿半截摘要做判断。
+        ...(usableSummary === undefined ? {} : { factSummary: usableSummary, context: newsFactSummaryContext(input.newsBodyText) })
+      },
       facts: factLines,
       marketFactRefs,
       calendarFactRefs

@@ -90,6 +90,17 @@ it('判不了时正文只说一句人话，不出现内部词（2026-12-08）', 
   expect(paragraphs.causalChain).not.toContain('内部机制描述')
 })
 
+it('同一时刻被多条读数共用时，不把没引用的那条当成「正文写了它的时刻」（2026-12-09）', () => {
+  // 声明用同一 observedAt 的两条事实：一条被引用、一条没有。正文里的时刻只能对到被引用的那条，
+  // 「快照里任何事实的时刻出现就必须被引用」这条改法会在这种快照上必红（同一次采样的读数常共享时刻）。
+  const result = validate(output => {
+    const checks = (output.reading as { checks: Array<Record<string, string>> }).checks
+    // 两条 check 引的都是 fact-A（同一时刻），fact-B 没被引用——旧判据会因为它也带这个时刻而误杀。
+    checks[1] = { ...checks[1]!, evidenceRef: e('ev-E'), statement: `指数 ${'-1.20%'}，截至 ${time('fact-E')}。` }
+  })
+  expect(result.ok).toBe(true)
+})
+
 it('按事件发生时间的原文表述放行，空表述按形状拒收（2026-12-07）', () => {
   // 正文写明时点：给原文表述（可选换算时刻）就通过——代码只校验「有表述」，不去替模型换算。
   const withTime = validate(output => {

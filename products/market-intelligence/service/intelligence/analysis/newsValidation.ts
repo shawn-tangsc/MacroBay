@@ -216,12 +216,16 @@ function validateBody(
   // 11. 失效条件只能指到快照里真的有的东西。
   if (!invalidationResolves(outlook.invalidation, snapshot)) return failMissing(newsInterpretationRules.invalidationUnresolvable)
   const paragraphs = toSummaryParagraphs(body, context.proseLanguage ?? 'zh-CN')
-  // 12. 第二段必须逐字包含每条被引用事实的读者格式观测时刻（按不同时刻串去重，不解析）。
-  // 有 `gaps` 时第二段是缺口句、不是读数段：这条不适用（判不了时读者不该被要求读读数的时刻）。
+  // 12. 时刻逐条对到**这条读数自己引用的那条事实**。
+  // 有 `gaps` 时第二段是缺口句、不是读数段：这条不适用。
+  //
+  // 2026-12-09 曾改成「快照里任何事实的时刻出现在正文里、却没被引用就拒」——快照里多条事实
+  // 常共用同一个时刻（同一次采样的价格收益、同一批政策路径读数），那句话必然误杀：正文按 A 条
+  // 写的时刻，撞上了没被引用的 B 条。判据回到「读数句包含自己所引事实的时刻」，那里不含歧义。
   if (gaps.length === 0) {
-    const requiredTimes = new Set(marketChecks.map(({ fact }) => observedAtText(fact!, context)))
-    for (const time of requiredTimes) {
-      if (time.length > 0 && !paragraphs.change.includes(time)) return failMissing(newsInterpretationRules.checkTimeMissing, time)
+    for (const { check, fact } of marketChecks) {
+      const time = observedAtText(fact!, context)
+      if (time.length > 0 && !check.statement.includes(time)) return failMissing(newsInterpretationRules.checkTimeMissing, time)
     }
   }
   // 13. 三段里的每个百分数都要有快照出处（复用市场同一条判据）。
