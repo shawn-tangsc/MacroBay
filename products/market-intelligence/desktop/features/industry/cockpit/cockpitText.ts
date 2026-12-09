@@ -80,6 +80,8 @@ export type CockpitDrawerText = Readonly<{
   bannerPositioningFailed: string
   bannerStaleExtras: string
   bannerMore: string
+  bannerAssetNotice: string
+  bannerRetry: string
   verdictHit: string
   liquidationVerdictUnreadable: string
   liquidationVerdictInsufficient: string

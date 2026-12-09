@@ -150,6 +150,68 @@ describe('并排的两组段（2026-12-09 用户要求）', () => {
   })
 })
 
+describe('顶部横幅（2026-12-09）', () => {
+  /**
+   * 只在「有特别要说的」时出现：没有就整块不渲染（不占高度）；
+   * 最多 2 条，多出的合并成「另有 N 项提示」；颜色只是提示，读屏靠文案。
+   */
+  it('无异常时不渲染横幅容器', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
+      }) }))
+    })
+    expect(host.querySelector('[data-cockpit-banners]')).toBeNull()
+    await act(async () => { root.unmount() })
+  })
+
+  it('持仓读不到时出现红色横幅，带可读文案与重试', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
+        positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never
+      }) }))
+    })
+    const banner = host.querySelector('[data-cockpit-banners] [data-banner-tone="bad"]')
+    expect(banner, '没有出现红色横幅').not.toBeNull()
+    expect(banner!.textContent).toContain(DRAWER.bannerPositioningFailed)
+    expect(banner!.querySelector('button')?.textContent).toBe(DRAWER.bannerRetry)
+    await act(async () => { root.unmount() })
+  })
+
+  it('超过两条：只显示两条 + 合并成「另有 N 项」', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
+        text: DRAWER, asset: 'eth', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
+        positioning: { state: 'unavailable', cause: 'query-failed', onReload: () => undefined } as never,
+        extras: {
+          asOf: '2026-01-01T00:00:00.000Z',
+          liquidationBars: { state: 'empty', asOf: '2026-01-01T00:00:00.000Z' },
+          liquidationOrders: { state: 'empty', asOf: '2026-01-01T00:00:00.000Z' },
+          whale: {
+            scope: 'hyperliquid-only',
+            bands: { state: 'empty', asOf: '2026-01-01T00:00:00.000Z' },
+            top: { state: 'empty', asOf: '2026-01-01T00:00:00.000Z' }
+          }
+        } as never
+      }) }))
+    })
+    const banners = [...host.querySelectorAll('[data-cockpit-banners] [data-banner-tone]')]
+    expect(banners.filter((node) => node.getAttribute('data-banner-tone') !== 'more')).toHaveLength(2)
+    expect(banners.some((node) => node.getAttribute('data-banner-tone') === 'more')).toBe(true)
+    await act(async () => { root.unmount() })
+  })
+})
+
 describe('内容区：没有可聚焦容器', () => {
   /**
    * 用户 2026-12-09 截图里内容区冒出一圈绿色焦点环 + DevTools 的

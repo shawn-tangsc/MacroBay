@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import { Switch } from 'antd'
-import { Info } from 'lucide-react'
+import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
@@ -137,8 +137,10 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
    * 顶部横幅（用户 2026-12-09）：只列「特别要说的」，没有就整块不渲染。
    * 红＝读失败/严重风险；琥珀＝降级或旧数据。正常态不出绿条（常驻绿灯是禁止的）。
    */
-  const notices: { tone: 'bad' | 'warn'; text: string }[] = []
+  const notices: { tone: 'bad' | 'warn' | 'info'; text: string }[] = []
+  const positioningReload = props.positioning?.state === 'unavailable' ? props.positioning.onReload : undefined
   if (props.positioning?.state === 'unavailable') notices.push({ tone: 'bad', text: text.bannerPositioningFailed })
+  if (props.asset !== 'btc') notices.push({ tone: 'info', text: text.bannerAssetNotice })
   const extrasAsOf = props.extras?.asOf
   if (extrasAsOf !== undefined) {
     const age = Date.now() - Date.parse(extrasAsOf)
@@ -154,7 +156,18 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         <div className="mi-cockpit-drawer__banners" data-cockpit-banners="1">
           {shownNotices.map((notice) => (
             <p key={notice.text} className={`mi-cockpit-drawer__banner mi-cockpit-drawer__banner--${notice.tone}`}
-              data-banner-tone={notice.tone} role="status">{notice.text}</p>
+              data-banner-tone={notice.tone} role="status">
+              {/* 形状区分，不只靠颜色：红=圆叹号，琥珀=三角，蓝=信息圆点。 */}
+              {notice.tone === 'bad' ? <CircleAlert aria-hidden="true" size={14} /> : null}
+              {notice.tone === 'warn' ? <TriangleAlert aria-hidden="true" size={14} /> : null}
+              {notice.tone === 'info' ? <Info aria-hidden="true" size={14} /> : null}
+              <span>{notice.text}</span>
+              {notice.tone === 'bad' && positioningReload !== undefined ? (
+                <button type="button" className="mi-cockpit-drawer__banner-action" onClick={positioningReload}>
+                  {text.bannerRetry}
+                </button>
+              ) : null}
+            </p>
           ))}
           {hiddenNotices <= 0 ? null : (
             <p className="mi-cockpit-drawer__banner mi-cockpit-drawer__banner--warn" data-banner-tone="more" role="status">
