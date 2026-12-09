@@ -1,7 +1,6 @@
 import { useState, type ReactElement } from 'react'
-import { Button, DatePicker } from 'antd'
-import dayjs, { type Dayjs } from 'dayjs'
-import { Info, Pencil, RefreshCw } from 'lucide-react'
+import { Button } from 'antd'
+import { Info, RefreshCw } from 'lucide-react'
 
 import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
 import { resolveCalendarConsensus, type CalendarConsensusValue } from '../../../../contracts/macro/calendarConsensus'
@@ -17,6 +16,7 @@ import { formatShellTimeZoneLabel } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { CalendarEventInterpretation } from './CalendarEventInterpretation'
+import { CalendarReleaseTimeRow } from './CalendarReleaseTimeRow'
 import { calendarEventOfficialExplanation } from './calendarEventExplanation'
 import type { EconomicCalendarText } from './economicCalendarText'
 import type { EconomicCalendarEventView } from './economicCalendarModel'
@@ -25,14 +25,7 @@ import type { EconomicCalendarEventView } from './economicCalendarModel'
    与 `CalendarEventRow.tsx` 那一处是同一份表，CSS 全局，重复 import 由打包器去重。 */
 import './economicCalendar.css'
 import { calendarDisplayDate } from './economicCalendarDayModel'
-import {
-  economicCalendarCaveats,
-  formatEconomicCalendarTime,
-  fromWallClock,
-  resolveReleaseTimeWrite,
-  toWallClock,
-  wallClockIsAmbiguous
-} from './economicCalendarModel'
+import { economicCalendarCaveats } from './economicCalendarModel'
 
 /**
  * The one detail surface for an official calendar event.
@@ -77,21 +70,9 @@ const fedFomcRefreshPresentationPolicy = {
 } as const
 
 /**
- * The release time, always with where it came from.
- *
- * A time we filled in from the family's convention is not a time the source published, so it is
- * never printed bare: it carries a label saying so, exactly like the row labels the rest of this
- * board uses for a proxy or a synthesis. A published time needs no label, and with neither we print
- * the date and say the time is not published rather than borrowing a number.
+ * 「发布时间」这一行搬去 `CalendarReleaseTimeRow`：来源正文（日期型的会期行就落在那边）也要
+ * 有同一颗铅笔、同一句来源说明（用户 2026-12-10）。两块正文各画一份必然一份能改、一份不能。
  */
-function releaseTimeText(event: EconomicCalendarEventView, text: EconomicCalendarText, timeZone: string, timeZoneLabel: string): string {
-  if (event.scheduledAt === undefined) return `${event.scheduledDate} ${text.details.scheduledDateOnly}`
-  // 惯例推算的时刻**不是发布时刻**：官方没公布就只给日期，说「发布时间未公布」（MI-1-R39 §4）。
-  if (event.releaseTimeSource === 'convention-default') return `${event.scheduledDate} ${text.details.timeNotPublished}`
-  const time = `${calendarDisplayDate(event.scheduledAt, timeZone)} ${formatEconomicCalendarTime(event.scheduledAt, timeZone, timeZoneLabel)}`
-  if (event.releaseTimeSource === 'user-edited') return `${time}（${text.details.editedTime}）`
-  return time
-}
 
 export function EconomicCalendarEventDetail({ event, officialConsensus, linkedConsensus, linkedConsensusFailure, now, onRefresh, onReleaseTimeChanged, releaseTimeClient, refreshState, text, blsUnavailableNotice, blsRefreshBlocked, blsRefreshBlockedCode, interpretationClient }: {
   event: EconomicCalendarEventView
@@ -174,7 +155,16 @@ export function EconomicCalendarEventDetail({ event, officialConsensus, linkedCo
       <Meta label={text.details.category} value={text.categories[event.category]} />
       <Meta label={text.details.period} value={period} />
       <Meta label={text.details.source} value={event.sources.map((source) => text.sources[source]).join(', ')} />
-      <ReleaseTimeRow client={releaseTimeClient} event={event} onChanged={onReleaseTimeChanged} text={text} timeZone={timeZone} timeZoneLabel={timeZoneLabel} />
+      {/* 这一行与来源正文共用一份实现（用户 2026-12-10）：两块正文本该有同一颗铅笔、同一句来源说明。 */}
+      <CalendarReleaseTimeRow
+        client={releaseTimeClient} eventKey={event.eventKey} onChanged={onReleaseTimeChanged}
+        released={event.actual !== undefined} text={text} timeZone={timeZone} timeZoneLabel={timeZoneLabel}
+        value={{
+          ...(event.scheduledAt === undefined ? {} : { scheduledAt: event.scheduledAt }),
+          scheduledDate: event.scheduledDate,
+          source: event.releaseTimeSource ?? 'official'
+        }}
+      />
       {event.sources.includes(fedFomcRefreshPresentationPolicy.source) && event.publishedAt ? <Meta label={text.fomcRefresh.publishedAt} value={formatTime(event.publishedAt, 'second')} /> : null}
       {/* 两个时刻都是"记录本身"的时间，不是发布时刻：创建时间在修订后不变；实际值时间取第一次
           拿到非空现值那刻的**来源观测时刻**。缺就不画，不拿别的时刻顶上。 */}
@@ -256,119 +246,6 @@ export function EconomicCalendarEventDetail({ event, officialConsensus, linkedCo
       : text.fomcRefresh[refreshState.feedback]}</p> : null}
     {economicCalendarCaveats(event).map((caveat) => <p className="mi-economic-calendar__comparison-rule" key={caveat}>{text.caveats[caveat as keyof EconomicCalendarText['caveats']]}</p>)}
   </aside>
-}
-/**
- * The release time is the control.
- *
- * The reader clicks the value they are already looking at — the same row, the same place — and it
- * becomes an antd date **and** time picker, because a release that moves to another day has to be
- * expressible: storing only a time-of-day would pin the edit to the day the source announced.
- *
- * The value shown and edited is wall-clock in the workspace's display zone; what is stored is the
- * instant it names, converted through `Intl` so the hour follows daylight saving. Two cases are
- * refused with a reason rather than rounded to a nearby hour: an instant that occurs twice, and an
- * edit whose two halves disagree.
- */
-function ReleaseTimeRow({ client, event, onChanged, text, timeZone, timeZoneLabel }: {
-  client: Pick<MacroEconomicCalendarClient, 'setReleaseTime' | 'clearReleaseTime'>
-  event: EconomicCalendarEventView; onChanged: () => Promise<void>; text: EconomicCalendarText
-  timeZone: string; timeZoneLabel: string
-}): ReactElement {
-  const [editing, setEditing] = useState(false)
-  /** Wall-clock text in the display zone; the picker is naive and interprets no zone. */
-  const [draft, setDraft] = useState<string | null>(null)
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'rejected' | 'ambiguous'>('idle')
-  const edited = event.releaseTimeSource === 'user-edited'
-  const shown = releaseTimeText(event, text, timeZone, timeZoneLabel)
-  /**
-   * A row that carries an actual value has already been released: the time it happened is history,
-   * and letting the reader move it would be editing the past. Those rows show the time as plain text.
-   */
-  const resolveKey = useProductTextKey()
-  const canEdit = event.actual === undefined && event.lifecycleState === 'scheduled'
-
-  const open = (): void => {
-    const instant = event.scheduledAt
-    // Filled from the display zone, the same zone the save path reads back. Formatting the instant
-    // on the reader's machine here is what made the editor and the store disagree by an offset.
-    setDraft(instant === undefined ? null : toWallClock(instant, timeZone) ?? null)
-    setState('idle')
-    setEditing(true)
-  }
-
-  async function save(): Promise<void> {
-    if (draft === null) return
-    const decision = resolveReleaseTimeWrite(draft, timeZone)
-    if (decision.kind === 'ambiguous') { setState('ambiguous'); return }
-    if (decision.kind === 'invalid') { setState('rejected'); return }
-    setState('saving')
-    const result = await client.setReleaseTime({
-      eventKey: event.eventKey, scheduledAt: decision.instant, scheduledDate: decision.scheduledDate
-    })
-    if (result.state !== 'saved') { setState('rejected'); return }
-    setState('saved')
-    await onChanged()
-    // A spring gap resolves forward, so the stored instant can differ from the text the reader
-    // picked. Writing the correction back into the picker and leaving the row open is the only way
-    // the reader sees what was stored: closing straight away would hide a value that changed.
-    if (decision.correctedWallClock !== undefined) {
-      setDraft(decision.correctedWallClock)
-      return
-    }
-    setEditing(false)
-  }
-
-  async function restore(): Promise<void> {
-    setState('saving')
-    const result = await client.clearReleaseTime({ eventKey: event.eventKey })
-    if (result.state !== 'cleared') { setState('rejected'); return }
-    setState('saved')
-    setEditing(false)
-    await onChanged()
-  }
-
-  return <div className="mi-economic-calendar__release-time" data-release-time-row={event.releaseTimeSource}>
-    <dt>{text.details.time}</dt>
-    <dd>
-      {editing
-        ? <DatePicker
-            allowClear={false}
-            aria-label={text.details.editTime.label}
-            className="mi-economic-calendar__release-time-picker"
-            format="YYYY-MM-DD HH:mm"
-            minuteStep={1}
-            onChange={(value) => { setDraft(value === null ? null : value.format('YYYY-MM-DDTHH:mm')); setState('idle') }}
-            showTime={{ format: 'HH:mm' }}
-            value={draft === null ? null : dayjs(draft)}
-          />
-        : canEdit
-          ? <span className="mi-economic-calendar__release-time-value">
-              {shown}
-              <IconButton
-                ariaLabelKey="pages.intelligence.portal.calendar.details.editTime.label"
-                icon={Pencil}
-                onSelect={open}
-                resolveText={resolveKey}
-                size="sm"
-              />
-            </span>
-          : <span className="mi-economic-calendar__release-time-value" data-release-time-fixed="true">{shown}
-              {event.releaseTimeSource === 'convention-default'
-                ? <> {helpTrigger({ text: text.details.timeNotPublishedReason })}</>
-                : null}
-            </span>}
-      {editing
-        ? <span className="mi-economic-calendar__release-time-actions">
-            <Button aria-label={text.details.editTime.save} disabled={state === 'saving' || draft === null} onClick={() => void save()} size="small" type="primary">{text.details.editTime.save}</Button>
-            {edited ? <Button aria-label={text.details.editTime.restore} disabled={state === 'saving'} onClick={() => void restore()} size="small">{text.details.editTime.restore}</Button> : null}
-            <Button aria-label={text.details.editTime.cancel} onClick={() => { setEditing(false); setState('idle') }} size="small" type="text">{text.details.editTime.cancel}</Button>
-          </span>
-        : edited && canEdit ? <Button aria-label={text.details.editTime.restore} onClick={() => void restore()} size="small" type="text">{text.details.editTime.restore}</Button> : null}
-      {state === 'saved' ? <span role="status">{text.details.editTime.saved}</span> : null}
-      {state === 'rejected' ? <span role="alert">{text.details.editTime.rejected}</span> : null}
-      {state === 'ambiguous' ? <span role="alert">{text.details.editTime.ambiguous}</span> : null}
-    </dd>
-  </div>
 }
 
 function BlsRefreshAction({ disabled, eventKey, onRefresh, pending, text }: { disabled: boolean; eventKey: string; onRefresh: (operation: EconomicCalendarRefreshOperation, eventKey: string) => Promise<void>; pending: boolean; text: EconomicCalendarText }): ReactElement {

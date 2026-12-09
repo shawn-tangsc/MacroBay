@@ -3,6 +3,7 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellTimeZoneLabel } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import type { MarketCalendarEvent, MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
 import {
   assessMarketCalendarSurprise,
   toCalendarSurpriseView,
@@ -15,6 +16,7 @@ import { calendarCountryLabel } from './calendarCountryLabel'
 import { calendarDisplayDate, calendarDisplayTime } from './economicCalendarDayModel'
 import { MarketCalendarSourceStatus } from './MarketCalendarSourceStatus'
 import { MarketValueRows, type MarketValueWriteClient } from './MarketValueRows'
+import { CalendarReleaseTimeRow } from './CalendarReleaseTimeRow'
 import { EventSourceWritesBlocks, fieldConflicts } from './EventSourceWritesBlocks'
 import { EventValueRevisions } from './EventValueRevisions'
 import { useEventSourceWrites } from './useEventSourceWrites'
@@ -39,13 +41,21 @@ export function sourceLabel(text: { market: { source: string
  * 这一层不认识它的数据与文案类型——由调用方把整块节点交进来；事件详情是经济日历页与看板共用的
  * 同一份正文，所以不能在这里替某一页去取数。
  */
-export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient, onValueChanged }: {
+export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient, onValueChanged, releaseTimeClient, onReleaseTimeChanged }: {
   event: MarketCalendarEvent; source?: MarketCalendarSource; text: EconomicCalendarText
   expiryBlock?: React.ReactNode
   /** 人工填值的写入口。不传＝这一面不提供编辑（没有身份或没接线的面不该出现假控件）。 */
   valueClient?: MarketValueWriteClient
   /** 值改过了：上层重读这条事件（清除后的源值只有重读才知道，别处显示同一事实的也要跟着变）。 */
   onValueChanged?: () => void
+  /**
+   * 发布时刻的写入口（用户 2026-12-10：「这个发布时间要支持修改」）。
+   *
+   * 日期型的事件（12-09 的「议息会议」那种）在官方读口里没有行，抽屉打开的就是这一块来源正文；
+   * 这一块原来只有一行静态时刻，读者找不到能改的地方。不传＝这一面不提供编辑。
+   */
+  releaseTimeClient?: Pick<MacroEconomicCalendarClient, 'setReleaseTime' | 'clearReleaseTime'>
+  onReleaseTimeChanged?: () => void
 }) {
   const timeZone = useShellTimeZone()
   const language = useShellLanguage()
@@ -146,13 +156,30 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
     <dl className="mi-economic-calendar__metadata">
       {/* 合并后同一期可能发过多次（GDP 二读/三读）：**每一次排期都列出来**，只写合并后的那一个，
           读者会把二读当初值。序号是事实（第几次），时间也是事实，两者之间不写阶段名。 */}
-      <div><dt>{text.details.time}</dt><dd>
-        {event.releaseDates !== undefined && event.releaseDates.length > 1
-          ? <span data-release-dates>{event.releaseDates.map((date, index) => <span key={date} data-release-date>
+      {event.releaseDates !== undefined && event.releaseDates.length > 1
+        ? <div><dt>{text.details.time}</dt><dd>
+          <span data-release-dates>{event.releaseDates.map((date, index) => <span key={date} data-release-date>
             {text.details.releaseOrdinal.replace('{index}', String(index + 1))} · {date}{index === event.releaseDates!.length - 1 ? '' : '　'}
           </span>)}</span>
-          : <>{calendarDisplayDate(event.scheduledAt, timeZone)} {calendarDisplayTime(event.scheduledAt, timeZone)} {timeZoneLabel}</>}
-      </dd></div>
+        </dd></div>
+        // 有写入口就交给那一份共享实现（与官方正文同一颗铅笔、同一句来源说明）；没接线时退回静态时刻。
+        : releaseTimeClient === undefined || onReleaseTimeChanged === undefined
+          ? <div><dt>{text.details.time}</dt><dd>
+            {calendarDisplayDate(event.scheduledAt, timeZone)} {calendarDisplayTime(event.scheduledAt, timeZone)} {timeZoneLabel}
+          </dd></div>
+          : <CalendarReleaseTimeRow
+            client={releaseTimeClient} eventKey={event.eventKey} text={text} timeZone={timeZone} timeZoneLabel={timeZoneLabel}
+            // 有实际值＝这条已经发布过，时刻是历史，不给铅笔（判据与官方正文同一处 `canEditReleaseTime`）。
+            released={event.providerActual !== null} onChanged={async () => onReleaseTimeChanged()}
+            value={{
+              ...(event.scheduledAt === undefined ? {} : { scheduledAt: event.scheduledAt }),
+              // 日期型行只有「哪一天」是事实：它自己那个日历日，不随手区换算法。
+              scheduledDate: event.scheduledAt.slice(0, 10),
+              source: event.releaseTimeSource === 'user-edited'
+                ? 'user-edited'
+                : event.timePrecision === 'date' ? 'date-only' : 'official'
+            }}
+          />}
       <div><dt>{text.market.observed}</dt><dd>{formatTime(event.sourceObservedAt, 'second')}</dd></div>
       {/* 国家位可能是**空**（`GLB` 这类没有国家的辖区，判据在 `calendarCountryLabel` 一处）：
           空的时候只写来源，别留一个「 · 」在前面——那看起来像丢了一格数据。 */}
