@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 
 import type { DatabaseSync } from 'node:sqlite'
 
-import { payloadHash, readPayload, writeVerifiedPayload, type ReadPayloadResult,
+import { gunzipSync } from 'node:zlib'
+import { payloadHash, readPayload, readPayloadBytes, writeVerifiedPayload,
+  type ReadPayloadBytesResult, type ReadPayloadResult,
   type WriteVerifiedPayloadResult } from '../storage/contentAddressedPayloads'
 
 /**
@@ -76,6 +78,19 @@ export function ensureCalendarRevisionArchiveTable(database: DatabaseSync): void
     rows integer not null, bytes integer not null,
     archived_at text not null, last_observed_at text not null,
     primary key(month, part))`)
+  /**
+   * 编码与**压缩后字节数**（Chief 2026-12-09）：老库没有这两列，追加可空、幂等；
+   * `codec` 缺省按 `none` 读（老载荷是未压缩的 UTF-8 正文），`stored_bytes` 为空时按 `bytes` 算。
+   * `bytes` 一列的口径**不变**：仍然是解压后的明文字节数，报表与回放都按它。
+   */
+  const columns = database.prepare(`select name from pragma_table_info('${calendarRevisionRetentionPolicy.archiveTable}')`)
+    .all() as Array<{ name: string }>
+  if (!columns.some((column) => column.name === 'codec')) {
+    database.exec(`alter table ${calendarRevisionRetentionPolicy.archiveTable} add column codec text not null default 'none'`)
+  }
+  if (!columns.some((column) => column.name === 'stored_bytes')) {
+    database.exec(`alter table ${calendarRevisionRetentionPolicy.archiveTable} add column stored_bytes integer`)
+  }
 }
 
 /**
@@ -134,9 +149,13 @@ export type CalendarRevisionArchiveIo = Readonly<{
   write: (input: Readonly<{ directory: string; body: string; expectedHash: string; temporarySequence: number }>) =>
     WriteVerifiedPayloadResult
   read: (input: Readonly<{ directory: string; fileRef: string; expectedHash?: string }>) => ReadPayloadResult
+  /** 读原始字节：压缩载荷（`.gz`）先读字节再解压。缺省实现走同一份内容寻址原语。 */
+  readBytes?: (input: Readonly<{ directory: string; fileRef: string; expectedHash?: string }>) =>
+    ReadPayloadBytesResult
 }>
 
-const defaultIo: CalendarRevisionArchiveIo = { write: writeVerifiedPayload, read: readPayload }
+const defaultIo: CalendarRevisionArchiveIo = { write: writeVerifiedPayload, read: readPayload,
+  readBytes: readPayloadBytes }
 
 /**
  * 归档 + 分批删除。**失败一步都不删**：归档载荷、读回校验、记索引三件都成功之后，才开始删热表。
@@ -253,13 +272,13 @@ CalendarRevisionRetentionReport {
 export function readArchivedRevisions(database: DatabaseSync, input: Readonly<{
   directory: string
   month: string
-  io?: Pick<CalendarRevisionArchiveIo, 'read'>
+  io?: Pick<CalendarRevisionArchiveIo, 'read' | 'readBytes'>
 }>): Readonly<{ state: 'found'; rows: readonly unknown[] }> | Readonly<{ state: 'missing' }>
   | Readonly<{ state: 'corrupt'; reason: string }> {
   const io = input.io ?? defaultIo
-  let parts: Array<{ file_ref: string; payload_hash: string; rows: number }>
+  let parts: Array<{ file_ref: string; payload_hash: string; rows: number; codec: string | null }>
   try {
-    parts = database.prepare(`select file_ref, payload_hash, rows from
+    parts = database.prepare(`select file_ref, payload_hash, rows, codec from
       ${calendarRevisionRetentionPolicy.archiveTable} where month = ? order by part asc`)
       .all(input.month) as typeof parts
   } catch {
@@ -268,9 +287,25 @@ export function readArchivedRevisions(database: DatabaseSync, input: Readonly<{
   if (parts.length === 0) return Object.freeze({ state: 'missing' as const })
   const rows: unknown[] = []
   for (const part of parts) {
-    const read = io.read({ directory: input.directory, fileRef: part.file_ref, expectedHash: part.payload_hash })
-    if (read.state !== 'found') return Object.freeze({ state: 'corrupt' as const, reason: read.state })
-    const lines = read.body === '' ? [] : read.body.split('\n')
+    // 编码以索引为准；老库里 `codec` 为空或 `none` → 未压缩正文（`.bin`）。
+    const codec = part.codec ?? (part.file_ref.endsWith('.gz') ? 'gzip' : 'none')
+    let body: string
+    if (codec === 'gzip') {
+      const bytes = (io.readBytes ?? readPayloadBytes)({
+        directory: input.directory, fileRef: part.file_ref, expectedHash: part.payload_hash
+      })
+      if (bytes.state !== 'found') return Object.freeze({ state: 'corrupt' as const, reason: bytes.state })
+      try {
+        body = gunzipSync(bytes.bytes).toString('utf8')
+      } catch {
+        return Object.freeze({ state: 'corrupt' as const, reason: 'gzip-invalid' })
+      }
+    } else {
+      const read = io.read({ directory: input.directory, fileRef: part.file_ref, expectedHash: part.payload_hash })
+      if (read.state !== 'found') return Object.freeze({ state: 'corrupt' as const, reason: read.state })
+      body = read.body
+    }
+    const lines = body === '' ? [] : body.split('\n')
     if (lines.length !== part.rows) return Object.freeze({ state: 'corrupt' as const, reason: 'row-count-mismatch' })
     for (const line of lines) {
       try { rows.push(JSON.parse(line)) } catch { return Object.freeze({ state: 'corrupt' as const, reason: 'line-invalid' }) }
