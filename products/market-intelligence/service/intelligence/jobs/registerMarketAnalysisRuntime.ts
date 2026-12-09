@@ -47,7 +47,7 @@ import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
 import { createSignalScanRunner } from '../signals/signalScanRunner'
-import { createMarketStateNotificationDependencies } from '../signals/marketStateNotificationWiring'
+import { createRuntimeMarketStateNotifications } from '../signals/marketStateNotificationWiring'
 import { createSessionSlotChecks } from './analysisSessionSlotChecks'
 import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
 import { isMarketAnalysisEnabled, isMarketAnalysisModelSet, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '../application/marketAnalysisSettings'
@@ -467,32 +467,11 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       getRun: (id) => repository.getRun(id)
     })
   })
-  // The tick is the only entry that asks for a signal analysis; the push paths were removed with it.
-  /**
-   * 市场状态的通知相位（腿状态 + 相对强弱换人）的四个依赖，都接在**已有的**读口与提交口上：
-   *
-   * - 读：跨资产快照（`crossAssetQuery`，与面板同一份）；没有读口时这一相位整拍不做；
-   * - 落：`marketStateLegStatusStore`（五列、主键 `leg`，表与迁移归 AI分析）；
-   * - 发：`input.submitNotification`（该位置已有的提交通道）。
-   *
-   * 判据与键形都在 `signals/marketState*` 里，这里不重算任何阈值、不造第二份判定。
-   */
-  /**
-   * 市场状态的通知相位（腿状态 + 相对强弱换人）：读的是**已有的**跨资产快照，落的是 AI分析 那张
-   * 五列状态表，发的是该位置已有的 `submitNotification`。这一层只搬运，判据与键形都在 signals 里。
-   */
-  const marketStateNotifications = input.submitNotification === undefined ? undefined : createMarketStateNotificationDependencies({
+  // 市场状态通知相位的那层薄皮在 `signals/marketStateNotificationWiring`（装配文件只许变短）。
+  const marketStateNotifications = createRuntimeMarketStateNotifications({
     database: analysisSqlite.database,
-    readSnapshot: (asOf) => {
-      if (crossAssetQuery === undefined) return undefined
-      try {
-        return parseCrossAssetSnapshot(crossAssetQuery({ range: '24h', asOf }))
-      } catch {
-        // 读挂了不等于没接线：前者要按 failed 记，后者整拍不做。
-        return null
-      }
-    },
-    submitNotification: input.submitNotification
+    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification }),
+    getCrossAssetQuery: () => crossAssetQuery
   })
   const runSignalScan = createSignalScanRunner({
     now,

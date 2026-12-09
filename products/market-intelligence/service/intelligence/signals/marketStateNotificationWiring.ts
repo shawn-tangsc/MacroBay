@@ -1,6 +1,7 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import type { DatabaseSync } from 'node:sqlite'
 import { createMarketStateLegStatusStore } from '../store/marketStateLegStatusStore'
 import { sharpMoveLegs } from './marketStateSharpMove'
@@ -75,4 +76,33 @@ export function createMarketStateNotificationDependencies(input: Readonly<{
       })
     }
   }
+}
+
+/**
+ * 装配侧那一层薄皮（2026-12-09 从 `registerMarketAnalysisRuntime` 搬出来）：把「跨资产读口可能还没接上」
+ * 这件事在这里处理完——读口没有就整拍不做；读挂了记 `failed`，不冒充「那一刻没交易」。
+ *
+ * 搬出来的理由只有一个：装配文件贴着体积基线，只许变短；行为一字未改。
+ */
+export function createRuntimeMarketStateNotifications(input: Readonly<{
+  database: DatabaseSync
+  submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
+  /** 读口是后挂的（装配顺序），所以传 getter，不传当时的函数。 */
+  getCrossAssetQuery?: () => ((query: { range: '1h' | '24h' | '7d'; asOf: string }) => unknown) | undefined
+}>): MarketStateNotificationDependencies | undefined {
+  if (input.submitNotification === undefined) return undefined
+  return createMarketStateNotificationDependencies({
+    database: input.database,
+    readSnapshot: (asOf) => {
+      const query = input.getCrossAssetQuery?.()
+      if (query === undefined) return undefined
+      try {
+        return parseCrossAssetSnapshot(query({ range: '24h', asOf }))
+      } catch {
+        // 读挂了不等于没接线：前者要按 failed 记，后者整拍不做。
+        return null
+      }
+    },
+    submitNotification: input.submitNotification
+  })
 }
