@@ -37,7 +37,7 @@ export function registerMacroMarketIpc(
   register: ProductIpcRegistrar,
   query: MacroMarketSnapshotIpcQuery,
   /** 顺带登记同一产品的只读读口（放在这里是为了让 `bootstrap.ts` 不因新增一行越过体积基线）。 */
-  readOnly: Readonly<{ feedStatus?: DashboardFeedStatusQuery; workLog?: Pick<WorkLogStore, 'list' | 'detail'> }> = {}
+  readOnly: Readonly<{ feedStatus?: DashboardFeedStatusQuery; workLog?: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'> }> = {}
 ): void {
   register(productId, macroMarketSnapshotPublicPolicy.method, async payload => {
     try {

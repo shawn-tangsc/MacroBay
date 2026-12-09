@@ -7,5 +7,6 @@
 export const WORK_LOG_IPC_METHODS = Object.freeze({
   list: 'workLog.list',
   detail: 'workLog.detail',
-  activity: 'workLog.activity'
+  activity: 'workLog.activity',
+  statusSummary: 'workLog.statusSummary'
 })

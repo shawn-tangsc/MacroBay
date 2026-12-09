@@ -18,6 +18,7 @@ export const WORK_LOG_PRODUCT_ID = 'market-intelligence'
 export const WORK_LOG_LIST_METHOD = WORK_LOG_IPC_METHODS.list
 export const WORK_LOG_DETAIL_METHOD = WORK_LOG_IPC_METHODS.detail
 export const WORK_LOG_ACTIVITY_METHOD = WORK_LOG_IPC_METHODS.activity
+export const WORK_LOG_STATUS_SUMMARY_METHOD = WORK_LOG_IPC_METHODS.statusSummary
 
 export type WorkLogListIpcInput = Readonly<{
   afterSeq?: number | null
@@ -68,7 +69,7 @@ export function parseWorkLogListInput(payload: unknown): ParsedList {
   }
 }
 
-export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<WorkLogStore, 'list' | 'detail'>): void {
+export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>): void {
   register(WORK_LOG_PRODUCT_ID, WORK_LOG_LIST_METHOD, async (payload) => {
     const parsed = parseWorkLogListInput(payload)
     if (parsed.state === 'conflict') return { state: 'rejected', reasonCode: 'cursor-conflict' }
@@ -86,6 +87,14 @@ export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<
     if (typeof workKey !== 'string' || workKey === '') return { state: 'rejected', reasonCode: 'request-invalid' }
     try {
       return { state: 'available', detail: workLog.detail(workKey) }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'work-log-unreadable' }
+    }
+  })
+  // 状态条（每只最近一次 + 折叠后仍 running 的条数）：一条聚合查询，不从 list 拼。
+  register(WORK_LOG_PRODUCT_ID, WORK_LOG_STATUS_SUMMARY_METHOD, async () => {
+    try {
+      return { state: 'available', actors: workLog.statusSummary() }
     } catch {
       return { state: 'unavailable', reasonCode: 'work-log-unreadable' }
     }
