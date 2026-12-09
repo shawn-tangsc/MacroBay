@@ -135,3 +135,13 @@ describe('§G 守卫：派活不转述目标的写作规则', () => {
     expect(source).not.toContain('replace(/')
   })
 })
+
+describe('成稿类派活：问法必须是读者能问自己的问题（2026-12-10）', () => {
+  it('明令「要答的问题」是读者自己的问题，并点名不许写成预测/综合判断', () => {
+    expect(instructions).toContain('读者能拿去问自己的那个问题')
+    expect(instructions).toContain('这条对持币的人意味着什么')
+    expect(instructions).toContain('把 A 和 B 合起来给个预测')
+    expect(instructions).toContain('综合判断方向')
+    expect(instructions).toContain('问法在要分析')
+  })
+})
