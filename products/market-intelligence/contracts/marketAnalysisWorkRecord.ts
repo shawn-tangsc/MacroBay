@@ -88,4 +88,16 @@ export type FearGreedWork = Readonly<{
   questions: readonly FearGreedQuestionRecord[]
   sections: readonly FearGreedSection[]
   rerunOf?: FearGreedRerun
+  /**
+   * 自审那一回合的结果（用户 2026-12-09）：通过 / 改了一版 / 改不动但照发。
+   *
+   * **不是校验门**：`unresolved` 也照发，正文里带一句「未通过自检：…」；这一节只用来统计
+   * 「自审救回多少条」。
+   */
+  selfReview?: Readonly<{
+    verdict: 'pass' | 'fixed' | 'unresolved'
+    issueCount: number
+    correctedCount: number
+    notes?: string
+  }>
 }>

@@ -189,6 +189,8 @@ export function fearGreedWorkOf(input: Readonly<{
   answers: Readonly<Partial<Record<string, string>>>
   gaps: readonly Readonly<{ questionId: string; reason: string }>[]
   previousPublished?: Readonly<{ id: string; snapshotId: string }>
+  /** 自审那个回合的结果（事后事实；unresolved 也照发）。 */
+  selfReview?: FearGreedWork['selfReview']
 }>): FearGreedWork {
   const rerunOf = fearGreedRerunOf({ run: input.run, ...(input.previousPublished === undefined ? {} : { previousPublished: input.previousPublished }) })
   const dataDay = input.dataDay ?? sourceDayOf({ facts: input.facts, ...(input.asOf === undefined ? {} : { asOf: input.asOf }) })
@@ -199,6 +201,7 @@ export function fearGreedWorkOf(input: Readonly<{
     legs: fearGreedLegsOf({ facts: input.facts, caveats: input.caveats }),
     questions: fearGreedQuestionsOf({ questionIds: input.questionIds, answers: input.answers, gaps: input.gaps }),
     sections: fearGreedSections,
+    ...(input.selfReview === undefined ? {} : { selfReview: input.selfReview }),
     ...(rerunOf === undefined ? {} : { rerunOf })
   }
 }
@@ -293,6 +296,7 @@ export function withFearGreedWork<T extends object>(
     questionIds: readonly string[]
     answers: Readonly<Partial<Record<string, string>>>
     gaps: readonly Readonly<{ questionId: string; reason: string }>[]
+    selfReview?: FearGreedWork['selfReview']
   }>
 ): T & Readonly<{ fearGreedWork?: FearGreedWork }> {
   if (input.profileId !== 'fear-greed') return value
@@ -305,7 +309,8 @@ export function withFearGreedWork<T extends object>(
     caveats: input.caveats,
     questionIds: input.questionIds,
     answers: input.answers,
-    gaps: input.gaps
+    gaps: input.gaps,
+    ...(input.selfReview === undefined ? {} : { selfReview: input.selfReview })
   })
   return { ...value, fearGreedWork: work }
 }
