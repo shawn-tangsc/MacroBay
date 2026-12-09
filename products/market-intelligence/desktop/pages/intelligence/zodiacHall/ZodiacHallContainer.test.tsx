@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogPage } from '../../../../service/intelligence/store/workLogStore'
 import { ZodiacHallContainer } from './ZodiacHallContainer'
+import { HALL_TEXT_KEYS } from './ZodiacHall'
 
 /**
  * 容器：读者滚下去以后，新记录**不许把视口顶走**——只浮一条可点的提示；点它才回到最新。
@@ -34,7 +35,7 @@ function page(seqs: readonly number[]): WorkLogPage {
 }
 
 const text = (key: string, params: Record<string, string | number> = {}): string => {
-  const raw = key === 'hall.newRecords' ? '{count} 条新记录' : key
+  const raw = key === HALL_TEXT_KEYS.newRecords ? '{count} 条新记录' : key
   return raw.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''))
 }
 
