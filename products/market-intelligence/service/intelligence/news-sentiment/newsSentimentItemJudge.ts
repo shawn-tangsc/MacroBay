@@ -178,6 +178,15 @@ export function createNewsSentimentItemJudge(deps: {
           label: scored.audienceKeptWhole
         })
       }
+      // 事实句里的名字在正文找不到原词：记一条 warn，让「同类错还在不在」能从日志里数出来。
+      if (scored.fact !== undefined && scored.fact.namesUnverified.length > 0) {
+        deps.log({
+          marker: 'mi.news-sentiment.facts.names-unverified',
+          itemId: target.itemId,
+          channel: 'field',
+          label: scored.fact.namesUnverified.join(' / ')
+        })
+      }
       if (scored.audienceFollowUp === 'still-unclear') {
         deps.log({
           marker: 'mi.news-sentiment.audience.follow-up-unclear',
@@ -221,10 +230,15 @@ export function createNewsSentimentItemJudge(deps: {
                 factQuotes: scored.fact.quotes.map((quote) => quote.text),
                 ...(scored.fact.quotes.some((quote) => !quote.verified)
                   ? { factQuotesUnverified: scored.fact.quotes.filter((quote) => !quote.verified).map((quote) => quote.text) }
-                  : {})
+                  : {}),
+                // 事实句里的名字在正文找不到原词：照样落库，只把这份名单带上（内容判断不许卡输出）。
+                ...(scored.fact.namesUnverified.length === 0
+                  ? {}
+                  : { factNamesUnverified: scored.fact.namesUnverified })
               }),
-          // 受众标签（开放文本）：模型说什么就是什么，空就不落。
+          // 受众标签（开放文本）：模型说什么就是什么，空就不落；原话另存一份（R67 要原文）。
           ...(scored.audience === undefined ? {} : { audienceTag: scored.audience }),
+          ...(scored.audienceRaw === undefined ? {} : { audienceRaw: scored.audienceRaw }),
           ...(scored.reason === undefined ? {} : { reasonText: scored.reason }),
           reasonState: scored.reasonState,
           titleTranslationState: scored.titleTranslationState,

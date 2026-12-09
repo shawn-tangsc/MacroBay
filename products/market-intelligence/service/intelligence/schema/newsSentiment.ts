@@ -252,11 +252,24 @@ export type NewsSentimentJudgment = {
    */
   factQuotesUnverified?: readonly string[]
   /**
+   * 事实句里**在正文中找不到原词**的人名/机构名/媒体名（2026-12-09 修「来源写错」）。
+   *
+   * 只记名字，不改句子：找不到可能是译名（「英国央行」对原文 Bank of England），也可能是编的
+   * （真例：正文 Google Quantum AI ＋ KTH，事实句写「中国研究人员」）。事实段照发，附这条注。
+   */
+  factNamesUnverified?: readonly string[]
+  /**
    * 受众标签（用户 2026-12-09）：**开放自由文本**，模型自己说「谁最关心这条」，
    * 不穷举、不做同义词归一、不建映射表。代码只去空白/引号、超 12 字截断；空则不落。
    * 因此它**不能用来做统计或筛选**（分不了组）；将来要按受众筛选，只能改成闭集，那是产品决定。
    */
   audienceTag?: string
+  /**
+   * 受众那一问的**原话**（v10，未按 12 字处理）。`audienceTag` 是给读者看的短版，
+   * 而 R67 要求「取那句原文」：截断版不能替代原文，所以原话单独留一份。
+   * 旧行 `NULL`＝没记录（那时只存过短版），读侧按「原文没留存」处理，不拿短版冒充。
+   */
+  audienceRaw?: string
   /** 判定理由一句话（用户 2026-12-08；≤120 字）；问不到就缺席，`reasonState` 记具名原因。 */
   reasonText?: string
   reasonState?: NewsSentimentReasonState

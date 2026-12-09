@@ -76,6 +76,28 @@ function readyProviderState() {
 const base = { title: TITLE, body: BODY, sourceName: 'binance-square-news', language: 'zh-CN' as const }
 
 describe('五问字段流（中文界面）', () => {
+  it('事实句里的名字正文找不到原词：带上名单，句子照发，且不加问一遍', async () => {
+    const { call, messages } = mockCall({
+      facts: ['facts: 中国研究人员估计量子计算机可在21秒内破解比特币密钥。\nquotes: AAAAAAAAAAAAAAAAAAAA'],
+      direction: ['bearish | BTC | exploit'],
+      strength: ['4'],
+      reason: ['交易所被盗，主流资产承压'],
+      title: ['美联储维持利率不变'],
+      audience: ['关注量子计算安全的长期持币者']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.fact?.namesUnverified).toEqual(['中国研究人员'])
+    expect(result.fact?.text).toContain('21秒')
+    // 口径不变：事实问仍然只问一次（「回问即引导」不许借这次修复加回去）。
+    expect(messages.facts).toHaveLength(1)
+    // 受众：短版与模型原话各一份，R67 取原文时不拿截断版冒充。
+    // 短版按「的」切：「关注量子计算安全的长期持币者」→「关注量子计算安全」。
+    expect(result.audience).toBe('关注量子计算安全')
+    expect(result.audienceRaw).toBe('关注量子计算安全的长期持币者')
+  })
+
   it('五问各回一个合规答案：事实/极性/强度/理由/实体/事件类/译文，5 次调用', async () => {
     const { call } = mockCall({
       direction: ['bearish | BTC,ETF | exploit'],

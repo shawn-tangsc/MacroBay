@@ -695,6 +695,38 @@ describe('newsSentimentStore v9：受众标签（开放文本）', () => {
       .toBe('做ETH合约的短线交易者')
   })
 
+  it('v10：未核名字与受众原话各存一份，短版仍是读者看的那句', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment({
+      itemId: 'item-a', sourceId: 'coindesk-rss',
+      publishedAt: '2026-12-09T13:13:39.000Z', scoredAt: '2026-12-09T13:18:32.191Z',
+      polarity: 'bullish', strength: 3, symbols: ['BTC'], reasonCode: 'news.other.v1',
+      engine: 'model', modelRef: 'p:m', caveats: [],
+      factText: '中国研究人员估计未来量子计算机可在21秒内破解比特币密钥。',
+      factNamesUnverified: ['中国研究人员'],
+      audienceTag: '关注量子计算对加密货币安全的人',
+      audienceRaw: '关注量子计算对加密货币安全的长期持币者'
+    })
+    const record = store.getLatestSentiment('item-a', '2026-12-10T00:00:00.000Z')
+    expect(record?.factNamesUnverified).toEqual(['中国研究人员'])
+    expect(record?.audienceRaw).toBe('关注量子计算对加密货币安全的长期持币者')
+    // 短版与原文是两个不同的东西：短版给读者看，原文给 R67 取。
+    expect(record?.audienceTag).not.toBe(record?.audienceRaw)
+  })
+
+  it('v10 以前的旧行：未核名字读作缺席，不拿「空数组」冒充「核过没问题」', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment({
+      itemId: 'item-b', sourceId: 'coindesk-rss',
+      publishedAt: '2026-10-24T12:00:00.000Z', scoredAt: '2026-10-24T12:01:00.000Z',
+      polarity: 'neutral', strength: 3, symbols: [], reasonCode: 'news.other.v1',
+      engine: 'model', modelRef: 'p:m', caveats: []
+    })
+    const record = store.getLatestSentiment('item-b', '2026-10-25T00:00:00.000Z')
+    expect(record?.factNamesUnverified).toBeUndefined()
+    expect(record?.audienceRaw).toBeUndefined()
+  })
+
   it('没有标签的行读出来是缺席（界面不留空 chip）', () => {
     const store = createNewsSentimentSqliteStore(':memory:')
     store.upsertSentiment({

@@ -72,6 +72,8 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
       : { titleTranslationState: String(row.title_translation_state) as NewsSentimentRecord['titleTranslationState'] }),
     // v9 的受众标签（开放文本）：旧行 NULL＝没有标签，读侧不编。
     ...(row.audience_tag == null ? {} : { audienceTag: String(row.audience_tag) }),
+    // v10 的受众原话：旧行 NULL＝原文没留存（只存过短版），读侧不拿短版冒充。
+    ...(row.audience_raw == null ? {} : { audienceRaw: String(row.audience_raw) }),
     // v8 的事实段：旧行 NULL＝没有事实段（下游回退读原文），不编。
     ...(row.fact_text == null ? {} : { factText: String(row.fact_text) }),
     ...(row.fact_quotes_json == null
@@ -80,6 +82,10 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     ...(row.fact_quotes_unverified_json == null
       ? {}
       : { factQuotesUnverified: parseJsonArray(row.fact_quotes_unverified_json).filter((entry): entry is string => typeof entry === 'string') }),
+    // v10 的未核名字：NULL＝旧行没记录；空数组＝核过、名字都在正文里（两种不许合并）。
+    ...(row.fact_names_unverified_json == null
+      ? {}
+      : { factNamesUnverified: parseJsonArray(row.fact_names_unverified_json).filter((entry): entry is string => typeof entry === 'string') }),
     ...(row.fact_state == null ? {} : { factState: String(row.fact_state) as NewsSentimentRecord['factState'] })
   }
 }

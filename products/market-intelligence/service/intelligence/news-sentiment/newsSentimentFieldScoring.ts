@@ -89,13 +89,24 @@ export type FieldScoringResult =
     /**
      * 事实段（只摘录、不判断）：`text` 是中文事实描述，`quotes.verified` 表示这句话在正文里找得到。
      * 没找到的引句照样带着、由下游带注显示——内容判断不许卡输出。
+     * `namesUnverified`：事实句里在正文中找不到原词的人名/机构名/媒体名（可能是译名，也可能是编的）；
+     * 同样是「记录下来、带注显示」，不拦输出。
      */
-    fact?: Readonly<{ text: string; quotes: readonly Readonly<{ text: string; verified: boolean }>[] }>
+    fact?: Readonly<{
+      text: string
+      quotes: readonly Readonly<{ text: string; verified: boolean }>[]
+      namesUnverified: readonly string[]
+    }>
     factState: FieldFactState
     /** 「是否直接影响主流资产」的模型答案：缺席＝没答出来（不猜、不降档）。 */
     mainstream?: boolean
     /** 受众标签（开放文本，≤12 字）：问不到就不落，不判失败。 */
     audience?: string
+    /**
+     * 模型那句**原话**（清洗掉模板符后，未按 12 字处理）：读者侧显示仍用 `audience`，
+     * 但「R67 要取那句原文」时读这一份——截断版不能替代原文（2026-12-09）。
+     */
+    audienceRaw?: string
     /** 受众那一问到底怎么了：答了/空答/调用失败（见 `FieldAudienceState`）。 */
     audienceState: FieldAudienceState
     /**
@@ -292,6 +303,8 @@ export async function scoreWithFieldQuestions(input: {
 
   // 受众问：正常一次；**答成了废话允许追问一次**（Chief 2026-12-09：「回问即引导」的边界内最多一次）。
   let audience: string | undefined
+  /** 模型原话（未按 12 字处理）：R67 要「那句原文」，截断版不能替代它（2026-12-09）。 */
+  let audienceRaw: string | undefined
   let audienceState: FieldAudienceState = 'empty'
   /** 太长又切不出完整短语、只能整句保留的标签（调用方据此打一条 warn）。 */
   let audienceKeptWhole: string | undefined
@@ -304,6 +317,7 @@ export async function scoreWithFieldQuestions(input: {
     const result = await input.call('audience', built.messages, maxTokens.audience)
     noteCall('audience', result, built.truncatedChars)
     durations.push(result.durationMs)
+    if (result.ok) audienceRaw = stripTemplateTokens(result.text).replace(/\s+/g, ' ').trim() || undefined
     // 标签不许硬切成半句：切不出完整短语就整句保留，并记一条 warn（读者看完整句比看半句强）。
     const parsedAudience = result.ok ? parseAudienceAnswerDetailed(result.text) : { state: 'as-is' as const }
     audience = parsedAudience.label
@@ -327,6 +341,8 @@ export async function scoreWithFieldQuestions(input: {
       const second = retry.ok ? parseAudienceAnswerDetailed(retry.text) : { state: 'as-is' as const }
       if (second.label !== undefined) {
         audience = second.label
+        // 追问也算「模型说的那句」：留最后一次的原话，R67 取原文时不该取到被否掉的第一句。
+        if (retry.ok) audienceRaw = stripTemplateTokens(retry.text).replace(/\s+/g, ' ').trim() || undefined
         audienceState = 'answered'
         audienceFollowUp = retry.ok && audienceNeedsFollowUp(retry.text) ? 'still-unclear' : 'improved'
         if (second.state === 'kept-whole') audienceKeptWhole = second.label
@@ -346,6 +362,7 @@ export async function scoreWithFieldQuestions(input: {
     factState,
     ...(mainstream === undefined ? {} : { mainstream }),
     ...(audience === undefined ? {} : { audience }),
+    ...(audienceRaw === undefined ? {} : { audienceRaw }),
     audienceState,
     ...(audienceKeptWhole === undefined ? {} : { audienceKeptWhole }),
     audienceFollowUp,

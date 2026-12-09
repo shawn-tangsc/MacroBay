@@ -951,7 +951,7 @@ describe('未挂上的晚绑定不许静默', () => {
 })
 
 describe('newsSentimentScoringService 四问链路（invokeText）', () => {
-  type Answers = { direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[] }
+  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[] }
 
   async function fieldHarness(options: {
     language: 'zh-CN' | 'en-US'
@@ -994,7 +994,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       }
       const replies = {
         // 事实问的合法答案：引句必须复述正文里的一句（子串校验），这里取正文开头一段。
-        facts: [`facts: 交易所被盗，主流资产承压。\nquotes: ${BODY.slice(0, 40)}`],
+        facts: answers.facts ?? [`facts: 交易所被盗，主流资产承压。\nquotes: ${BODY.slice(0, 40)}`],
         audience: answers.audience ?? ['做 ETH 合约的短线交易者'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
@@ -1068,6 +1068,23 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(record?.symbols).toEqual(['BTC', 'ETH'])
     // 有实体才有归并键（跨媒体归并靠它）。
     expect(record?.storyKey).toMatch(/^story:\d{4}-\d{2}-\d{2}:/)
+  })
+
+  it('事实句里出现正文没有的名字：名单落库、句子照写；受众原话也留一份', async () => {
+    const { store, service } = await fieldHarness({
+      language: 'zh-CN',
+      answers: {
+        facts: [`facts: 中国研究人员估计量子计算机可在21秒内破解比特币密钥。\nquotes: ${BODY.slice(0, 40)}`],
+        audience: ['关注量子计算安全的长期持币者']
+      }
+    })
+    await service.scoreItems({})
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    // 判定 → 记录 → 库：这一层掉过东西（2026-12-09 事故），名单和原话都必须真落下去。
+    expect(record?.factNamesUnverified).toEqual(['中国研究人员'])
+    expect(record?.factText).toContain('21秒')
+    expect(record?.audienceRaw).toBe('关注量子计算安全的长期持币者')
+    expect(record?.audienceTag).toBe('关注量子计算安全')
   })
 
   it('英文界面：三次调用，整问跳过 Q4，标题标 not-needed、理由用英文', async () => {
