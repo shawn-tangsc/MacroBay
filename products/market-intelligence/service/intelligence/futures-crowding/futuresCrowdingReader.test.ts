@@ -93,6 +93,27 @@ describe('库优先读路径', () => {
     expect(read.liquidationMap).toHaveBeenCalledTimes(0)
   })
 
+  /**
+   * 真机 2026-12-09：12:15（桶龄 3h15m）中表有数，13:16（桶龄 4h16m）中表与价位尺一起空。
+   * 采集 4 小时一轮、桶按整点写；阈值恰好 4 小时时，每轮末尾都会被判过期 → 回落现取 → 一失败就是「未接」。
+   * 阈值改成「采集间隔 + 一个桶」后，桶龄 4h16m 必须仍然命中库、零请求。
+   */
+  it('桶龄 4 小时 16 分仍在窗口内：命中库、零请求', async () => {
+    const { reader, read, store } = harness({ liquidationFresh: true })
+    store.readLiquidation.mockResolvedValueOnce({
+      state: 'available' as const,
+      value: {
+        collectedBucketMs: asOfMs - (4 * hour + 16 * 60 * 1000),
+        windowStartMs: asOfMs - windowMs, windowEndMs: asOfMs,
+        lastPrice: 47_480, rangeLow: 41_396, rangeHigh: 52_829,
+        levels: [{ price: 44_958, notionalUsd: 5.9e8 }]
+      }
+    } as never)
+    const result = await reader.liquidationMap({ asOf, asset: 'btc' })
+    expect(result.state, '桶龄 4h16m 被判过期，中表就会写未接').toBe('available')
+    expect(read.liquidationMap, '判过期就会回落现取，多花一次请求').toHaveBeenCalledTimes(0)
+  })
+
   it('库过期：才现取，并把结果回写', async () => {
     const { reader, read, store } = harness({ ratioFresh: false, liquidationFresh: false })
     await reader.ratios({ asOf, asset: 'btc' })
@@ -111,7 +132,9 @@ describe('库优先读路径', () => {
     expect(FUTURES_CROWDING_CADENCE_MS.footprint).toBe(4 * hour)
     expect(FUTURES_CROWDING_FRESHNESS_MS.footprint).toBe(4 * hour)
     expect(FUTURES_CROWDING_CADENCE_MS.liquidation).toBe(4 * hour)
-    expect(FUTURES_CROWDING_FRESHNESS_MS.liquidation).toBe(4 * hour)
+    // 清算的阈值是「采集间隔 + 一个整点桶」：等于采集间隔时，桶一写下就开始倒计时，
+    // 下一轮采集稍晚几分钟判 stale，界面回落现取一失败就是「未接」（2026-12-09 真机两次）。
+    expect(FUTURES_CROWDING_FRESHNESS_MS.liquidation).toBe(5 * hour)
   })
 
   it('平均请求数 ≈ 7 次/小时（最坏一轮 10 次只在三种都到点时发生）', () => {
@@ -202,7 +225,8 @@ describe('库优先读路径', () => {
 
   it('首选失败才回退 0xRouter，且回退不改选择', async () => {
     const built = harness({ ratioFresh: false })
-    const primary = vi.fn(async () => ({ state: 'unavailable' as const, failureCode: 'x' }))
+    const primary = vi.fn(async (_input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>): Promise<import('../../../contracts/longShortRatio').LongShortRatioResult> =>
+      ({ state: 'unavailable', failureCode: 'long-short-ratio-query-unavailable' }))
     const reader = createFuturesCrowdingReader({
       read: built.read as never, store: built.store as never, now: () => asOf, ratioPrimary: primary
     })
