@@ -32,6 +32,24 @@ describe('风险距离', () => {
     expect(read?.overheadPct).toBeCloseTo(1.17, 1)
   })
 
+  /**
+   * 真机 2026-12-09：库里 183 档、相邻档距 ~58，`bandWidth` 300 让它们从最低价一路并成一条巨带，
+   * 现价正落在这条带里 → 下方与上方都没有带 → 中表写「未接」。一条带必须有宽度上限。
+   */
+  it('密档地图不许并成一条巨带：现价上下都要有带，距离能算出来', () => {
+    const dense = Array.from({ length: 183 }, (_, index) => ({
+      price: 41_454 + index * 58,
+      notionalUsd: 1e6 * (1 + (index % 7))
+    }))
+    const read = cockpitRiskReading({ asset: 'btc', markPrice: 47_480, levels: dense })
+    expect(read?.distancePct, '密档时下方最近一条带不见了').toBeDefined()
+    expect(read?.nearBandHighPrice).toBeLessThan(47_480)
+    expect(read?.nearBandLowPrice).toBeDefined()
+    // 一条带最多 5 档宽（5 × 300），绝不吞掉整段 41,454–52,029。
+    expect((read!.nearBandHighPrice! - read!.nearBandLowPrice!)).toBeLessThanOrEqual(1_500 + 1e-6)
+    expect(read?.overheadPrice).toBeGreaterThan(47_480)
+  })
+
   it('没有下方带：距离为 undefined，不写 0（0 会被读成贴着清算带）', () => {
     const read = cockpitRiskReading({ asset: 'btc', markPrice: 10_000, levels: BTC_LEVELS })
     expect(read).toBeDefined()

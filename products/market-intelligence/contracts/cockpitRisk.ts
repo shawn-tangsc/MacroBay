@@ -15,10 +15,18 @@ import { footprintDensityPolicy } from './footprintDensity'
  */
 export type CockpitLiquidationBand = Readonly<{ lowPrice: number; highPrice: number; notionalUsd: number }>
 
-/** 把散档并成带：相邻档的中心距不超过 `bandWidth` 就并，一条带一个区间。 */
+/**
+ * 把散档并成带：相邻档的中心距不超过 `bandWidth` 就并，一条带一个区间。
+ *
+ * `maximumBandWidth` 是**一条带能有多宽**的上限：清算地图的档位很密（真实数据 183 档、相邻档距 ~58），
+ * 只要 `bandWidth`（300）大于档距，整张图就会从最低价一路并成一条巨带，而现价正落在这条带里——
+ * 于是「下方最近一条带」和「头顶那道墙」都不存在，中表只能写「未接」（2026-12-09 真机）。
+ * 上限按价格跨度取（与足迹图叠加带同一条规则：一条带吞掉整个区间比少画一条糟得多）。
+ */
 export function clusterLiquidationBands(
   levels: readonly Readonly<{ price: number; notionalUsd: number }>[],
-  bandWidth: number
+  bandWidth: number,
+  maximumBandWidth: number = Number.POSITIVE_INFINITY
 ): readonly CockpitLiquidationBand[] {
   if (!(bandWidth > 0) || levels.length === 0) return Object.freeze([])
   const usable = levels
@@ -31,12 +39,16 @@ export function clusterLiquidationBands(
     const highPrice = level.price + half
     const last = bands.at(-1)
     if (last !== undefined && lowPrice <= last.highPrice) {
-      bands[bands.length - 1] = Object.freeze({
-        lowPrice: last.lowPrice,
-        highPrice: Math.max(last.highPrice, highPrice),
-        notionalUsd: last.notionalUsd + level.notionalUsd
-      })
-      continue
+      const mergedHigh = Math.max(last.highPrice, highPrice)
+      // 并进这一条会让它宽过上限：另起一条，绝不吞掉整个区间。
+      if (mergedHigh - last.lowPrice <= maximumBandWidth) {
+        bands[bands.length - 1] = Object.freeze({
+          lowPrice: last.lowPrice,
+          highPrice: mergedHigh,
+          notionalUsd: last.notionalUsd + level.notionalUsd
+        })
+        continue
+      }
     }
     bands.push(Object.freeze({ lowPrice, highPrice, notionalUsd: level.notionalUsd }))
   }
@@ -67,7 +79,9 @@ export function cockpitRiskReading(input: Readonly<{
   const markPrice = input.markPrice
   if (markPrice === undefined || !Number.isFinite(markPrice) || !(markPrice > 0)) return undefined
   const bandWidth = input.bandWidth ?? footprintDensityPolicy.bandWidth[input.asset]
-  const bands = clusterLiquidationBands(input.levels ?? [], bandWidth)
+  // 一条带最宽几档：真实清算地图档位很密（183 档、相邻档距 ~58），不设上限时整张图会并成
+  // 一条从最低价到最高价的巨带，现价正好落在带里 → 「下方最近一条带」不存在 → 中表只能写「未接」。
+  const bands = clusterLiquidationBands(input.levels ?? [], bandWidth, bandWidth * 5)
 
   const below = bands.filter((band) => band.highPrice <= markPrice).at(-1)
   const above = bands.find((band) => band.lowPrice >= markPrice)
