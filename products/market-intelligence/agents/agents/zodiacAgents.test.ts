@@ -168,6 +168,11 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不许自己算')
     expect(write).toContain('钩子')
     expect(write).toContain('先判传导')
+    // 用户 2026-12-09：「说人话」那九条太抽象，要给能逐条对照的句式清单。
+    expect(write).toContain('式5')
+    expect(write).toContain('值得注意的是')
+    expect(write).toContain('R92')
+    expect(write).toContain('R94')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
