@@ -1,4 +1,5 @@
-import type { CockpitExtraProps, CockpitExtraState } from './cockpitExtraData'
+import type { CockpitExtraProps } from './cockpitExtraData'
+import { base, stateLine, usd } from './cockpitExtrasFormat'
 import type { CockpitDrawerText } from './cockpitText'
 
 /**
@@ -8,74 +9,6 @@ import type { CockpitDrawerText } from './cockpitText'
  * 口径写在块头（不写进每一行）：「最近 100 条 · 单所样本」「仅 Hyperliquid 链上样本，非全市场」。
  * 被爆人数、全市场逐笔强平、全市场最大单笔——**没有源，一律不出现**。
  */
-/**
- * 金额只有这一种写法：K / M / B 三档，一律一位小数。
- * 真机 2026-12-09：列表里 `$551,858` 与 `$1.4M` 混着出现，读者得自己换算才知道谁大。
- */
-const usd = (value: number): string => {
-  const absolute = Math.abs(value)
-  if (absolute >= 1e9) return `$${(absolute / 1e9).toFixed(1)}B`
-  if (absolute >= 1e6) return `$${(absolute / 1e6).toFixed(1)}M`
-  if (absolute >= 1e3) return `$${(absolute / 1e3).toFixed(1)}K`
-  return `$${Math.round(absolute)}`
-}
-
-const base = (value: number): string => value >= 1e3 ? `${(value / 1e3).toFixed(1)}K` : value.toFixed(0)
-
-function stateLine<T>(state: CockpitExtraState<readonly T[]>, text: CockpitDrawerText): string | null {
-  if (state.state === 'available') return null
-  return state.state === 'empty' ? text.extrasEmpty : text.notConnected
-}
-
-/** ① 爆仓历史柱：多单在下、空单在上，同一条美元轴上比。 */
-export function CockpitLiquidationBars({ extras, text, formatTime }: Readonly<{
-  extras: CockpitExtraProps
-  text: CockpitDrawerText
-  formatTime: (instant: string, precision?: 'minute' | 'second') => string
-}>): React.JSX.Element {
-  const bars = extras.liquidationBars
-  const missing = stateLine(bars, text)
-  if (missing !== null || bars.state !== 'available') {
-    return <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation-bars">{missing ?? text.notConnected}</p>
-  }
-  const rows = [...bars.value].sort((left, right) => Date.parse(left.bucketAt) - Date.parse(right.bucketAt))
-  const formatBucket = (instant: string): string => formatTime(instant, 'minute')
-  const peak = Math.max(...rows.map((row) => Math.max(row.longUsd, row.shortUsd)), 1)
-  const width = 720
-  const height = 132
-  const slot = width / rows.length
-  const barWidth = Math.max(1.5, slot - 2)
-  const mid = height / 2
-  const scale = (value: number): number => (value / peak) * (mid - 8)
-  return (
-    <div className="mi-cockpit-drawer__chart-box">
-      <svg className="mi-cockpit-drawer__extras-chart" role="img" width="100%" height={height}
-        viewBox={`0 0 ${width} ${height}`} aria-label={text.anchorLiquidationBars}
-        data-cockpit-extras="liquidation-bars" data-bars={rows.length}>
-        <line x1={0} x2={width} y1={mid} y2={mid} className="mi-cockpit-drawer__zero" strokeWidth="1" />
-        {rows.map((row, index) => {
-          const x = index * slot + (slot - barWidth) / 2
-          const longH = scale(row.longUsd)
-          const shortH = scale(row.shortUsd)
-          return (
-            <g key={row.bucketAt} data-bar={row.bucketAt}>
-              <rect x={x} y={mid} width={barWidth} height={longH} className="mi-cockpit-drawer__bar-long" />
-              <rect x={x} y={mid - shortH} width={barWidth} height={shortH} className="mi-cockpit-drawer__bar-short" />
-            </g>
-          )
-        })}
-      </svg>
-      <p className="mi-cockpit-drawer__extras-caption" data-extras-peak={Math.round(peak)}
-        data-span-from={rows[0]!.bucketAt} data-span-to={rows[rows.length - 1]!.bucketAt}>
-        {text.liquidationBarsPeak
-          .replace('{value}', usd(peak))
-          .replace('{count}', String(rows.length))
-          .replace('{from}', formatBucket(rows[0]!.bucketAt))
-          .replace('{to}', formatBucket(rows[rows.length - 1]!.bucketAt))}
-      </p>
-    </div>
-  )
-}
 
 /** ② 实时爆仓列表：最近一批里金额最大的那些，一行一笔。 */
 export function CockpitLiquidationOrders({ extras, text }: Readonly<{

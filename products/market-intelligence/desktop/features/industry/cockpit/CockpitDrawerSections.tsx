@@ -15,8 +15,9 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
 import { PositioningPanel } from '../positioning/PositioningPanel'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
+import { CockpitLiquidationBars } from './CockpitLiquidationBars'
 import {
-  CockpitLiquidationBars, CockpitLiquidationOrders, CockpitLiquidationHeatmapView, CockpitLiquidationMap,
+  CockpitLiquidationOrders, CockpitLiquidationHeatmapView, CockpitLiquidationMap,
   CockpitWhalePositions
 } from './CockpitDrawerExtras'
 import type { CockpitExtraProps } from './cockpitExtraData'

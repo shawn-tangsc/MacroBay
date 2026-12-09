@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -103,6 +106,122 @@ describe('抽屉第 ⑥–⑧ 段', () => {
     expect(host.querySelector('[data-cockpit-gap="whale-top"]')?.textContent).toBe(DRAWER.extrasEmpty)
     expect(host.querySelector('[data-cockpit-extras="liquidation-bars"]'), '别的块被拖空了').not.toBeNull()
     expect(host.querySelector('[data-cockpit-extras="liquidation-orders"]')).not.toBeNull()
+  })
+
+  /**
+   * 2026-12-09 用户真机：柱图**两个轴都没有**（纵轴无金额、横轴无时刻），鼠标移上去也没有读数。
+   * 判据：纵轴刻度 ≥4 个带美元单位、零线居中且上下对称；横轴 ≥2 个 `MM-DD HH:mm` 时刻、
+   * 相邻不重叠；两轴文字都在 viewBox 内（不被裁）。
+   */
+  it('纵轴有金额刻度、零线居中、上下对称，且都在绘图区内', async () => {
+    const host = await mount({ extras })
+    const bars = host.querySelector('[data-cockpit-extras="liquidation-bars"]')!
+    const [viewWidth, viewHeight] = (bars.getAttribute('viewBox') ?? '').split(' ').slice(2).map(Number)
+    expect(viewWidth, 'viewBox 读不出来').toBeGreaterThan(0)
+    const ticks = [...bars.querySelectorAll('[data-y-tick]')]
+    expect(ticks.length, '纵轴刻度不到 4 个').toBeGreaterThanOrEqual(4)
+    for (const tick of ticks) {
+      expect(tick.textContent ?? '').toMatch(/^(−)?\$\d/)
+      // 图区域内：往左不出界、上下不被裁。
+      expect(Number(tick.getAttribute('x'))).toBeGreaterThanOrEqual(0)
+      expect(Number(tick.getAttribute('y'))).toBeGreaterThanOrEqual(0)
+      expect(Number(tick.getAttribute('y'))).toBeLessThanOrEqual(viewHeight!)
+    }
+    // 夹具峰值 36M → 步长 20M、轴顶 40M。
+    const labels = ticks.map((tick) => tick.textContent ?? '')
+    for (const expected of ['$0', '$20.0M', '$40.0M', '−$20.0M', '−$40.0M']) expect(labels).toContain(expected)
+    // 零线正好落在正负同档之间。
+    const yOf = (value: number): number => Number(bars.querySelector(`[data-y-tick="${value}"]`)?.getAttribute('y'))
+    expect(yOf(0)).toBeCloseTo((yOf(20_000_000) + yOf(-20_000_000)) / 2, 3)
+    expect(yOf(0)).toBeCloseTo((yOf(40_000_000) + yOf(-40_000_000)) / 2, 3)
+  })
+
+  it('横轴有 3 个时刻（MM-DD HH:mm），相邻不重叠，且都在绘图区内', async () => {
+    const host = await mount({ extras })
+    const bars = host.querySelector('[data-cockpit-extras="liquidation-bars"]')!
+    const [viewWidth, viewHeight] = (bars.getAttribute('viewBox') ?? '').split(' ').slice(2).map(Number)
+    const ticks = [...bars.querySelectorAll('[data-x-tick]')]
+    expect(ticks.length, '横轴时刻不到 2 个').toBeGreaterThanOrEqual(2)
+    for (const tick of ticks) {
+      const text = tick.textContent ?? ''
+      expect(text).toContain(':')
+      expect(text, `还带着年份或时区：${text}`).toMatch(/^\d{2}-\d{2} \d{2}:\d{2}$/)
+      expect(Number(tick.getAttribute('x'))).toBeGreaterThanOrEqual(0)
+      expect(Number(tick.getAttribute('x'))).toBeLessThanOrEqual(viewWidth!)
+      expect(Number(tick.getAttribute('y'))).toBeLessThanOrEqual(viewHeight!)
+    }
+    // 相邻标签的矩形至少隔 8px（按 12px 等宽字宽估）。
+    const rects = ticks.map((tick) => {
+      const width = (tick.textContent ?? '').length * 7.2
+      const x = Number(tick.getAttribute('x'))
+      const anchor = tick.getAttribute('text-anchor')
+      return { left: anchor === 'end' ? x - width : anchor === 'middle' ? x - width / 2 : x, right: anchor === 'end' ? x : anchor === 'middle' ? x + width / 2 : x + width }
+    })
+    for (let index = 1; index < rects.length; index += 1) {
+      expect(rects[index]!.left - rects[index - 1]!.right).toBeGreaterThanOrEqual(8)
+    }
+  })
+
+  /** 高度按内容定：画布宽度＝元素宽度（不缩放、不留上下黑边），容器不许写死高度。 */
+  it('画布按实测宽度画，容器不写死高度、不加空白', async () => {
+    const host = await mount({ extras })
+    const bars = host.querySelector('[data-cockpit-extras="liquidation-bars"]')!
+    const [viewWidth] = (bars.getAttribute('viewBox') ?? '').split(' ').slice(2).map(Number)
+    expect(viewWidth).toBe(Number(bars.getAttribute('width')))
+    const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitDrawer.css'), 'utf8')
+    const box = css.slice(css.indexOf('.mi-cockpit-drawer__chart-box {'), css.indexOf('}', css.indexOf('.mi-cockpit-drawer__chart-box {')))
+    expect(box, '图容器写死了高度').not.toMatch(/\bheight\s*:/)
+    const caption = css.slice(css.indexOf('.mi-cockpit-drawer__extras-caption {'), css.indexOf('}', css.indexOf('.mi-cockpit-drawer__extras-caption {')))
+    expect(caption).toContain('margin: 6px 0 0;')
+    expect(caption).toContain('font-size: 12px;')
+  })
+
+  it('鼠标移上去吸附到最近一柱：浮层给时刻、空单、多单、合计', async () => {
+    const host = await mount({ extras })
+    const focus = host.querySelector<HTMLElement>('.mi-cockpit-drawer__chart-focus')
+    const chart = host.querySelector<HTMLElement>('[data-cockpit-extras="liquidation-bars"]')
+    expect(focus, '图区不可交互（没有 chart-focus）').not.toBeNull()
+    expect(chart, '柱图没画').not.toBeNull()
+    const chartWidth = Number(chart!.getAttribute('width'))
+    Object.defineProperty(chart!, 'getBoundingClientRect', {
+      value: () => ({ left: 0, top: 0, right: chartWidth, bottom: 148, width: chartWidth, height: 148 })
+    })
+    // 第一桶（最早的 03:00 那根：多单 36.0M、空单 25.5M）里点一下。
+    await act(async () => focus!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 80, clientY: 60 })))
+    const tip = host.querySelector<HTMLElement>('[data-bar-tooltip]')
+    expect(tip, '悬停后没有浮层').not.toBeNull()
+    const body = tip!.textContent ?? ''
+    expect(body, '浮层没有时刻').toMatch(/\d{2}-\d{2} \d{2}:\d{2}/)
+    expect(body).toContain(`${DRAWER.barsTipShort} $25.5M`)
+    expect(body).toContain(`${DRAWER.barsTipLong} $36.0M`)
+    expect(body).toContain(`${DRAWER.barsTipTotal} $61.5M`)
+    expect(chart!.querySelectorAll('[data-bar][data-selected="true"]')).toHaveLength(1)
+    // 移出图区浮层收起（React 的 onMouseLeave 走的是 mouseout）。
+    await act(async () => focus!.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body })))
+    expect(host.querySelector('[data-bar-tooltip]')).toBeNull()
+  })
+
+  it('键盘：可 Tab 聚焦，方向键换柱，Esc 清除', async () => {
+    const host = await mount({ extras })
+    const focus = host.querySelector<HTMLElement>('.mi-cockpit-drawer__chart-focus')
+    expect(focus?.getAttribute('tabindex')).toBe('0')
+    expect(focus?.getAttribute('role')).toBe('group')
+    expect(focus?.getAttribute('aria-label')).toBe(DRAWER.anchorLiquidationBars)
+    const press = async (key: string): Promise<void> => {
+      await act(async () => focus!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })))
+    }
+    await press('ArrowRight')
+    expect(focus?.getAttribute('data-cockpit-bars-selected')).toBe('0')
+    const firstTip = host.querySelector('[data-bar-tooltip]')?.getAttribute('data-bar-tooltip')
+    await press('ArrowRight')
+    expect(focus?.getAttribute('data-cockpit-bars-selected')).toBe('1')
+    expect(host.querySelector('[data-bar-tooltip]')?.getAttribute('data-bar-tooltip')).not.toBe(firstTip)
+    await press('ArrowLeft')
+    expect(focus?.getAttribute('data-cockpit-bars-selected')).toBe('0')
+    expect(host.querySelector('[data-cockpit-bars-readable]')?.textContent ?? '').toContain(DRAWER.barsTipTotal)
+    await press('Escape')
+    expect(focus?.getAttribute('data-cockpit-bars-selected')).toBeNull()
+    expect(host.querySelector('[data-bar-tooltip]')).toBeNull()
   })
 
   it('没有数据：三块都写未接，不写 0、不画空轴', async () => {

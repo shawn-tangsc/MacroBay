@@ -98,6 +98,10 @@ export type CockpitDrawerText = Readonly<{
   sectionWhaleHow: string
   /** 柱图脚下那句：峰值与桶数，两个数都由数据算出来，不写死。 */
   liquidationBarsPeak: string
+  /** 悬停浮层的三段标签：空单爆仓 / 多单爆仓 / 合计（值由数据填）。 */
+  barsTipShort: string
+  barsTipLong: string
+  barsTipTotal: string
   /** 口径限制，写在块头，不写进每一行。 */
   ordersScope: string
   whaleScope: string
