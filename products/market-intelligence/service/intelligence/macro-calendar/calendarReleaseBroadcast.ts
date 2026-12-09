@@ -39,6 +39,13 @@ export type CalendarBroadcastOffsetMinutes = (typeof CALENDAR_BROADCAST_OFFSET_M
  */
 export const CALENDAR_BROADCAST_WINDOW_MS = 5 * 60_000
 
+/**
+ * **单档（一小时前那一次）的命中窗放宽到 15 分钟**（Chief 2026-12-09）：
+ * 单档只有一次机会，5 分钟的窗遇到应用那一刻不在运行就整档没有行、页面上和「没发生」一样。
+ * 四档不变（5 分钟）——四档有四次机会，放宽会让相邻两档重叠。
+ */
+export const CALENDAR_BROADCAST_SINGLE_WINDOW_MS = 15 * 60_000
+
 export type CalendarBroadcastEvent = Readonly<{
   /** 稳定身份（`observationKey ?? eventKey`）：去重键用它，不用每批都变的 `eventKey`。 */
   eventKey: string
@@ -119,9 +126,20 @@ export type CalendarBroadcastSkipReason =
    */
   | 'not-delivered'
 
+/** 单档窗口已过、这一档再也不会发的那一条：交给作业落一行 `skipped`（原因 `missed-window`）。 */
+export type CalendarBroadcastMissedWindow = Readonly<{
+  dedupeKey: string
+  scheduledAt: string
+  countryCode?: string
+  offsetMinutes: number
+  items: readonly CalendarBroadcastItem[]
+}>
+
 export type CalendarBroadcastSelection = Readonly<{
   candidates: readonly CalendarBroadcastCandidate[]
   skipped: Readonly<Partial<Record<CalendarBroadcastSkipReason, number>>>
+  /** 单档错过的那几条（四档错过只计数，不逐条落行——那是四次机会里的一次）。 */
+  missed: readonly CalendarBroadcastMissedWindow[]
 }>
 
 /** 同一对象同一档只播一次：键里带档位，四档因此是四条互不相同的键。 */
@@ -178,12 +196,13 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
   const skip = (reason: CalendarBroadcastSkipReason, count = 1): void => {
     skipped[reason] = (skipped[reason] ?? 0) + count
   }
+  const missed: CalendarBroadcastMissedWindow[] = []
   if (!input.settings.enabled) {
     if (input.events.length > 0) skip('reminder-disabled', input.events.length)
-    return { candidates, skipped }
+    return { candidates, skipped, missed }
   }
   const nowMs = Date.parse(input.now)
-  if (!Number.isFinite(nowMs)) return { candidates, skipped }
+  if (!Number.isFinite(nowMs)) return { candidates, skipped, missed }
 
   /**
    * 同一场发布的锚＝**国家 + 发布时刻**（用户 2026-12-04：加拿大就业与美国非农同在 21:30，
@@ -225,10 +244,25 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
         ...(event.category === undefined ? {} : { category: event.category })
       })
     }
+    /** 单档只有一次机会：窗放宽到 15 分钟；四档四次机会，仍 5 分钟（放大到 15 会让相邻档重叠）。 */
+    const singleSlot = offsets.length === 1
+    const windowMs = singleSlot ? CALENDAR_BROADCAST_SINGLE_WINDOW_MS : CALENDAR_BROADCAST_WINDOW_MS
     for (const offsetMinutes of offsets as readonly (typeof CALENDAR_BROADCAST_OFFSET_MINUTES[number])[]) {
       const offsetMs = offsetMinutes * 60_000
       if (remainingMs > offsetMs) continue
-      if (remainingMs <= offsetMs - CALENDAR_BROADCAST_WINDOW_MS) { skip('missed-window'); continue }
+      if (remainingMs <= offsetMs - windowMs) {
+        skip('missed-window')
+        // 单档错过了就**再也发不出来**：逐条记下来，作业据此落一行 `skipped`（不是空白）。
+        // 发布已经过去（remaining <= 0）算「没赶上」，同样记——复核时「这一档错过了」比空白清楚。
+        if (singleSlot) {
+          missed.push(Object.freeze({
+            dedupeKey: calendarBroadcastDedupeKey({ scheduledAt, offsetMinutes, ...(countryCode === undefined ? {} : { countryCode }) }),
+            scheduledAt, ...(countryCode === undefined ? {} : { countryCode }), offsetMinutes,
+            items: Object.freeze(items)
+          }))
+        }
+        continue
+      }
       candidates.push({
         ...(countryCode === undefined ? {} : { countryCode }),
         scheduledAt,
@@ -239,7 +273,7 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
       })
     }
   }
-  return { candidates, skipped }
+  return { candidates, skipped, missed }
 }
 
 /** 四档只在这里写一份，界面/文案要列档位时读它，不再各自抄一遍。 */

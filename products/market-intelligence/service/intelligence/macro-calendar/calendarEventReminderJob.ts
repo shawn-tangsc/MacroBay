@@ -80,6 +80,11 @@ export type CalendarEventReminderDeps = Readonly<{
    * 「这一场没播」与「播了没发出去」在记录里分不开。殿上读口只取 `delivered`。
    */
   recordBroadcast?: (row: CalendarBroadcastLogWrite) => void
+  /**
+   * 这一批是否已经记过任何一行（`auto:<dedupeKey>` 前缀）。单档错过只在**没发过**时补一行 `skipped`：
+   * 已经发过的档位不再补「错过」，否则复盘区会把成功的一档也写成错过。
+   */
+  hasBroadcastRecorded?: (idPrefix: string) => boolean
   /** 选「前一天 20:00」用的本地时刻（读者时区）；缺省用 `timeZone` 现算。 */
   localClock?: (nowIso: string, timeZone: string) => Readonly<{ hour: number; day: string }>
 }>
@@ -196,6 +201,26 @@ export function registerCalendarEventReminderJob(
     })
     for (const [reason, count] of Object.entries(selection.skipped)) {
       if (count > 0) deps.log?.({ kind: 'skipped', reason: reason as CalendarReminderSkipReason, count })
+    }
+    /**
+     * **单档错过了要留一行，不能只剩空白**（用户 2026-12-09）：这一档过了窗口就再也不会发，
+     * 页面上以前和「没发生」一样。只在没记过任何行时补，已经发过的档位不再补「错过」。
+     * `submit_state='skipped'` 不进已发布栏，只在复盘区的尝试列表里可见。
+     */
+    for (const missed of selection.missed) {
+      const idPrefix = `auto:${missed.dedupeKey}`
+      if (deps.hasBroadcastRecorded?.(idPrefix) === true) continue
+      deps.recordBroadcast?.({
+        id: idPrefix,
+        trigger: 'auto',
+        slot: calendarBroadcastSlotOf(missed.offsetMinutes),
+        scheduledAt: missed.scheduledAt,
+        ...(missed.countryCode === undefined ? {} : { countryCode: missed.countryCode }),
+        items: missed.items.map((item) => item.title),
+        summary: missed.items.map((item) => item.title).join(' · '),
+        submit: { state: 'skipped', failureCode: 'missed-window' },
+        submittedAt: deps.now()
+      })
     }
     const submitted: CalendarBroadcastCandidate[] = []
     /** 提交了、但手机那一跳没成：记具名原因，**记录里也落一行 `failed`**（用户 2026-12-09）。 */

@@ -43,6 +43,7 @@ function harness(input: Readonly<{
   timeZone?: string
   now?: string
   dayType?: (day: string) => Parameters<typeof buildCalendarDayTypeBroadcast>[0]
+  hasBroadcastRecorded?: (idPrefix: string) => boolean
 }> = {}) {
   const setSchedule = vi.fn()
   const removeSchedule = vi.fn()
@@ -58,6 +59,7 @@ function harness(input: Readonly<{
     now: () => input.now ?? NOW,
     timeZone: () => input.timeZone ?? 'Asia/Shanghai',
     ...(input.dayType === undefined ? {} : { readDayTypeSources: input.dayType }),
+    ...(input.hasBroadcastRecorded === undefined ? {} : { hasBroadcastRecorded: input.hasBroadcastRecorded }),
     recordBroadcast,
     log
   }
@@ -65,6 +67,50 @@ function harness(input: Readonly<{
   const job = registerCalendarEventReminderJob(jobRuntime as never, deps)
   return { job, submit, log, recordBroadcast, setSchedule, removeSchedule, registerHandler }
 }
+
+/**
+ * **单档错过要留一行**（用户 / Chief 2026-12-09）：单档只有一小时前那一次机会，
+ * 窗口（15 分钟）过了仍未播时，以前只剩日志里的 `missed-window`，页面上跟「没发生」一样。
+ * 红证：把补 `skipped` 那一循环删掉 → 本用例红；把单档窗口改回 5 分钟 → 12 分钟那条变错过。
+ */
+describe('单档错过：窗口与记录', () => {
+  /** 单档对象（无分级、无 importance）：只有一小时前一次。 */
+  const single = (scheduledAt: string) => event({
+    eventKey: 'single-slot', title: '低重要性发布', scheduledAt, tier: undefined, importance: undefined
+  })
+
+  it('单档窗口 15 分钟：还剩 50 分钟仍在窗口内，照常播（改回 5 分钟即红）', async () => {
+    // NOW 12:00，发布 12:50 → 还剩 50 分钟。单档在「发布前 60 分钟」那一拍，
+    // 15 分钟窗覆盖 45–60 分钟；5 分钟窗只覆盖 55–60，50 分钟就已经算错过了。
+    const h = harness({ events: [single('2026-11-07T12:50:00.000Z')] })
+    await h.job.runOnce()
+    expect(h.submit).toHaveBeenCalledTimes(1)
+    expect(h.recordBroadcast).toHaveBeenCalledWith(expect.objectContaining({ submit: { state: 'delivered' } }))
+  })
+
+  it('窗口已过（只剩 40 分钟）：不播，但落一行 skipped 带 missed-window', async () => {
+    const h = harness({ events: [single('2026-11-07T12:40:00.000Z')] })
+    await h.job.runOnce()
+    expect(h.submit).not.toHaveBeenCalled()
+    const rows = h.recordBroadcast.mock.calls.map((call) => call[0] as Record<string, unknown>)
+    const skippedRow = rows.find((row) => (row.submit as { state?: string }).state === 'skipped')
+    expect(skippedRow).toMatchObject({
+      trigger: 'auto', slot: '1h', scheduledAt: '2026-11-07T12:40:00.000Z',
+      submit: { state: 'skipped', failureCode: 'missed-window' }
+    })
+  })
+
+  it('这一批已经记过（发过或失败过）：不再补「错过」', async () => {
+    const h = harness({
+      events: [single('2026-11-07T12:40:00.000Z')],
+      // 装配处按日志前缀问过：这一批已经有行（发过/失败过），不再补「错过」。
+      hasBroadcastRecorded: () => true
+    })
+    await h.job.runOnce()
+    const rows = h.recordBroadcast.mock.calls.map((call) => call[0] as Record<string, unknown>)
+    expect(rows.some((row) => (row.submit as { state?: string }).state === 'skipped')).toBe(false)
+  })
+})
 
 /** 真实的 :memory: 库 + 真实的日注表：半日市走事实表，不是规则现算。 */
 function databaseWithEarlyClose(day: string) {

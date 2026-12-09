@@ -105,6 +105,8 @@ export function registerCalendarEventReminder(input: Readonly<{
    * 不传＝这一版不记。形状只有 `CalendarBroadcastLogWrite` 一处，别再在这里内联一份。
    */
   recordBroadcast?: (row: CalendarBroadcastLogWrite) => void
+  /** 这一批记过没有（`auto:<dedupeKey>` 前缀）：单档错过补行前先问，已发过的不再补「错过」。 */
+  hasBroadcastRecorded?: (idPrefix: string) => boolean
 }>): CalendarEventReminderWiring {
   const now = input.now ?? (() => new Date().toISOString())
   const settings = input.settings
@@ -192,6 +194,7 @@ export function registerCalendarEventReminder(input: Readonly<{
   }
 
   const job = registerCalendarEventReminderJob(input.jobRuntime, {
+    ...(input.hasBroadcastRecorded === undefined ? {} : { hasBroadcastRecorded: input.hasBroadcastRecorded }),
     readSettings: () => settings.readWithStatus(),
     readEvents,
     submit: input.submit as never,

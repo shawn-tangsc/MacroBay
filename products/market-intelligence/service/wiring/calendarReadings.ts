@@ -354,6 +354,8 @@ export function wireCalendarReadings(input: Readonly<{
     database: input.database,
     isHolidaySourceEnabled: () => dayNotesSourceEnabled,
     recordBroadcast: (row) => broadcastLog.record(row),
+    // 单档错过补 `skipped` 行之前先问「这一批记过没有」（已发过的档位不再补「错过」）。
+    hasBroadcastRecorded: (idPrefix) => broadcastLog.hasAnyFor(idPrefix),
     readOptionExpiryDayList: optionExpiryDayList })
   /**
    * 手动触发丑牛播报（用户 2026-12-04）：与自动播报**同一份 readEvents**，所以「同一场发布」

@@ -84,6 +84,11 @@ export type CalendarBroadcastLogWrite = Readonly<{
     /** `delivered` 是旧名，写侧照收并落成 `submitted`——换名字不该让现有调用点编译不过。 */
     | Readonly<{ state: 'submitted' | 'partial' | 'delivered' }>
     | Readonly<{ state: 'failed'; failureCode: string }>
+    /**
+     * **这一档没发**（用户 2026-12-09）：单档窗口过了仍未播，落一行带原因，复盘区能看见
+     * 「这一档错过了」；它**不进已发布栏**（读口只认 submitted/partial）。
+     */
+    | Readonly<{ state: 'skipped'; failureCode?: string }>
     | Readonly<{ state: 'skipped' }>
   submittedAt: string
   /** 按什么档位筛的这一批（`null` = 老行没记）。 */
@@ -246,6 +251,12 @@ export function createCalendarBroadcastLog(
   }
 
   return {
+    /** 这一批是否已经有过任何记录（`auto:<dedupeKey>` 前缀）：单档错过只在**没发过**时补一行。 */
+    hasAnyFor(idPrefix: string): boolean {
+      ensure()
+      return database.prepare(`select 1 from ${calendarBroadcastLogPolicy.table} where id like ? limit 1`)
+        .get(`${idPrefix}%`) !== undefined
+    },
     /**
      * 写一行。**id 接上状态**：同一批先失败后成功是两条尝试，不该把后者被前者挡掉；
      * 同一批同一状态重复写仍然只留一行（自动播报一拍扫两次是常态）。
@@ -265,7 +276,7 @@ export function createCalendarBroadcastLog(
         id, row.trigger, row.slot, row.scheduledAt, row.countryCode ?? null,
         row.items.length, row.items.join('\n'), row.summary,
         row.submit.state === 'delivered' ? 'submitted' : row.submit.state,
-        row.submit.state === 'failed' ? row.submit.failureCode : null, row.submittedAt,
+        'failureCode' in row.submit ? (row.submit.failureCode ?? null) : null, row.submittedAt,
         row.importanceTier ?? null,
         row.itemKeys === undefined ? null : JSON.stringify(row.itemKeys),
         row.deliveryRefs === undefined ? null : JSON.stringify(row.deliveryRefs),

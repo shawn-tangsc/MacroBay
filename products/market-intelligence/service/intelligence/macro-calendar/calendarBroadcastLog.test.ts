@@ -85,6 +85,22 @@ describe('播报记录行', () => {
     expect(readout.listAttempts()[0]).toMatchObject({ submitState: 'failed', failureCode: 'channel-rejected' })
   })
 
+  /**
+   * **单档错过落一行 `skipped`**（用户 2026-12-09）：它进复盘（`listAttempts`），
+   * 但**不许进已发布栏**——那一栏只代表真发到手机了。
+   */
+  it('错过的单档：落一行 skipped 带 missed-window，殿上名单里没有它', () => {
+    const log = createCalendarBroadcastLog(new DatabaseSync(':memory:'))
+    log.record(row({
+      id: 'auto:calendar-broadcast:US:2026-12-07T19:00:00.000Z:60',
+      submit: { state: 'skipped', failureCode: 'missed-window' }
+    }))
+    expect(log.list()).toEqual([])
+    const attempts = log.listAttempts()
+    expect(attempts).toHaveLength(1)
+    expect(attempts[0]).toMatchObject({ submitState: 'skipped', failureCode: 'missed-window' })
+  })
+
   it('没有播报过 → 空数组（确实没有）', () => {
     expect(createCalendarBroadcastLog(new DatabaseSync(':memory:')).list()).toEqual([])
   })
