@@ -6,6 +6,9 @@ export type CockpitCardText = Readonly<{
   title: string
   /** 卡头卡名：**纯模块名**（徽记自带生肖名，卡头再带一遍就是重复）。 */
   cardName: string
+  /** 卡头那颗 ⓘ 的可访问名与它说的那句口径（描述性文字进浮层）。 */
+  cardInfoAria: string
+  cardInfo: string
   assetBtc: string
   assetEth: string
   /** 卡头 OBS 行前缀（`OBS` 三个字母在英文里也是它，一并走表）。 */

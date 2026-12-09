@@ -2,7 +2,9 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
-import { Maximize2 } from 'lucide-react'
+import { Info, Maximize2 } from 'lucide-react'
+
+import { Popover } from '@platform/ui/components/popover'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
@@ -124,6 +126,19 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
           <CardZodiacMark moduleId="open-interest" />
           <span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
         </span>
+        {/* 卡名后紧跟 ⓘ（4px）：描述性文字默认不可见，悬停/聚焦才出。 */}
+        <Popover
+          content={<span>{props.text.cardInfo}</span>}
+          trigger={(triggerProps) => (
+            <IconButton
+              {...triggerProps}
+              ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.cardInfoAria"
+              icon={Info}
+              onSelect={() => undefined}
+              resolveText={resolveText}
+              size="sm"
+              variant="plain" />
+          )} />
         {props.onOpen === undefined ? null : (
           <span className="mi-cockpit-card__open">
             <IconButton
