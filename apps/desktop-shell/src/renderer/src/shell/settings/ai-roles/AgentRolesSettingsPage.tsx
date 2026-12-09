@@ -1,0 +1,200 @@
+import { Button } from 'antd'
+import { useCallback, useEffect, useState } from 'react'
+
+import type { AppLanguage } from '@platform/settings/schema/appSettings'
+import { useConfirm } from '@platform/ui/components/confirm'
+import { LoadingState } from '@platform/ui/components/loading'
+import { StateView } from '@platform/ui/components/state'
+
+import {
+  agentRoleFailureText,
+  agentRolesText
+} from './agentRolesText'
+import {
+  readAgentRolesBridge,
+  type AgentRolesBridge,
+  type AgentRolesViewState
+} from './agentRolesBridge'
+import './agentRolesSettings.css'
+
+/**
+ * 设置 › AI 角色（用户 2026-12-10）。
+ *
+ * 这一屏只做一件事：**让读者能把某个角色「重置」成一只空的，同时不丢旧对话**。
+ * 重置的语义（改名带走历史 + 原名新建）归主进程，界面只负责问一句、显示结果、说清旧对话在哪。
+ *
+ * 三条写进结构：
+ * - **不做批量**：每行一个动作，只按 roleId 发一条；没有全选。
+ * - **确认框写清楚新名字**：那个名字由主进程按同一处规则算出来（与真正写进去的逐字相同），
+ *   界面不自己拼时间串。
+ * - **失败落在那一行**：某个角色失败不影响其它行，也不把整屏变空白。
+ */
+export function AgentRolesSettingsPage(props: {
+  language: AppLanguage
+  /** 只在用例里传；`null` = 明确按「桥不在」渲染。 */
+  client?: AgentRolesBridge | null
+}): React.ReactElement {
+  const text = agentRolesText[props.language]
+  const confirm = useConfirm()
+  const bridge = props.client === undefined ? readAgentRolesBridge() : props.client
+  const [state, setState] = useState<AgentRolesViewState>({ status: 'loading' })
+  const [busyRoleId, setBusyRoleId] = useState<string | null>(null)
+  const [applying, setApplying] = useState(false)
+  const [rowFailures, setRowFailures] = useState<Record<string, string>>({})
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const load = useCallback(async (): Promise<void> => {
+    if (bridge === null) {
+      setState({ status: 'not-wired' })
+      return
+    }
+    try {
+      const snapshot = await bridge.list()
+      if (snapshot.failure !== undefined) {
+        setState({ status: 'error' })
+        return
+      }
+      setState({ status: 'ready', rows: snapshot.rows, pending: snapshot.pending })
+    } catch {
+      setState({ status: 'error' })
+    }
+  }, [bridge])
+
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      if (!alive) return
+      await load()
+    })()
+    return () => { alive = false }
+  }, [load])
+
+  const resetRole = (roleId: string): void => {
+    if (bridge === null) return
+    void (async () => {
+      let preview: { name: string; newName: string } | null = null
+      try {
+        const value = await bridge.previewReset(roleId)
+        if (!('failure' in value)) preview = value
+      } catch {
+        preview = null
+      }
+      if (preview === null) {
+        setRowFailures((current) => ({ ...current, [roleId]: text.failurePrefix }))
+        return
+      }
+      confirm({
+        title: text.resetTitle,
+        description: text.confirmBody.replace('{name}', preview.newName),
+        confirmLabel: text.reset,
+        cancelLabel: text.cancel,
+        tone: 'default',
+        onConfirm: async () => {
+          setBusyRoleId(roleId)
+          setRowFailures((current) => {
+            const next = { ...current }
+            delete next[roleId]
+            return next
+          })
+          try {
+            const outcome = await bridge.reset(roleId)
+            if (outcome.failure !== undefined || outcome.failed !== undefined) {
+              const kind = outcome.failure?.kind ?? outcome.failed?.stage
+              setRowFailures((current) => ({ ...current, [roleId]: agentRoleFailureText(text, kind) }))
+              return
+            }
+            setNotice(text.resetDone.replace('{name}', outcome.renamedTo ?? preview.newName))
+            await load()
+          } catch {
+            setRowFailures((current) => ({ ...current, [roleId]: text.failurePrefix }))
+          } finally {
+            setBusyRoleId(null)
+          }
+        }
+      })
+    })()
+  }
+
+  const applyRoster = (pending: number): void => {
+    if (bridge === null) return
+    confirm({
+      title: text.applyTitle,
+      description: text.applyBody,
+      confirmLabel: text.apply,
+      cancelLabel: text.cancel,
+      tone: 'danger',
+      onConfirm: async () => {
+        setApplying(true)
+        try {
+          const outcome = await bridge.apply()
+          if (outcome.failure !== undefined) {
+            setNotice(agentRoleFailureText(text, outcome.failure.kind))
+          } else {
+            setNotice(text.applyDone(outcome.created, outcome.retired))
+          }
+          await load()
+        } catch {
+          setNotice(text.failurePrefix)
+        } finally {
+          setApplying(false)
+          void pending
+        }
+      }
+    })
+  }
+
+  return (
+    <section className="settings-detail-pane agent-roles-pane" data-agent-roles>
+      <div className="section-heading">
+        <span>{text.title}</span>
+      </div>
+
+      {state.status === 'loading' ? <LoadingState label={text.reload} /> : null}
+      {state.status === 'not-wired' ? <StateView state="disabled" reasonCode="capability-not-wired" /> : null}
+      {state.status === 'error' ? (
+        <StateView
+          state="error"
+          reasonCode="unreadable"
+          action={{ labelKey: 'ui.state.action.retry', onSelect: () => { void load() } }}
+        />
+      ) : null}
+      {state.status === 'ready' ? (
+        <>
+          <p className="agent-roles-intro">{text.intro}</p>
+          {state.pending > 0 ? (
+            <div className="agent-roles-pending" data-agent-roles-pending>
+              <span>{text.pending(state.pending)}</span>
+              <Button type="link" size="small" disabled={applying} onClick={() => applyRoster(state.pending)}>
+                {applying ? text.applying : text.apply}
+              </Button>
+            </div>
+          ) : null}
+          {notice !== null ? <p className="agent-roles-notice" role="status">{notice}</p> : null}
+          {state.rows.length === 0 ? <StateView state="empty" reasonCode="nothing-in-window" /> : null}
+          <ul className="agent-roles-list">
+            {state.rows.map((row) => (
+              <li key={row.roleId} className="agent-role-row" data-agent-role={row.roleId}>
+                <span className="agent-role-name">{row.name}</span>
+                <span className="agent-role-size">
+                  {row.sessionBytes === undefined
+                    ? text.unknownSessionSize
+                    : text.sessionSize(row.sessionBytes)}
+                </span>
+                {rowFailures[row.roleId] !== undefined ? (
+                  <span className="agent-role-failure" role="alert">{rowFailures[row.roleId]}</span>
+                ) : null}
+                <Button
+                  type="link"
+                  size="small"
+                  disabled={busyRoleId !== null}
+                  onClick={() => resetRole(row.roleId)}>
+                  {busyRoleId === row.roleId ? text.resetting : text.reset}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </section>
+  )
+}

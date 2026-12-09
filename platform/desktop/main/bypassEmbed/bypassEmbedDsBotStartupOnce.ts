@@ -211,6 +211,23 @@ export function previewRoleReset(deps: DsBotStartupOnceDeps, roleId: string): Ro
   return { roleId: row.roleId, name: row.name, sessionBytes: row.sessionBytes }
 }
 
+/**
+ * 「改名 + 新建」里那只旧名字：`<原名> · <时刻>`，重名追加 `(2)(3)`。
+ *
+ * **预览与执行共用这一处**：确认框里给读者看的新名字，必须就是真的会写进去的那个，
+ * 否则确认框说的是一个名字、结果写的是另一个。
+ */
+export function resetRenameFor(
+  currentName: string,
+  label: string,
+  takenNames: ReadonlySet<string>
+): string {
+  const base = `${currentName} · ${label}`
+  let renamedTo = base
+  for (let index = 2; takenNames.has(renamedTo); index += 1) renamedTo = `${base} (${index})`
+  return renamedTo
+}
+
 export type RoleResetOutcome = {
   roleId: string
   /** 旧那只改名后的名字（读者要能照着去找历史）。 */
@@ -255,10 +272,7 @@ export async function resetRoleSessionsNow(
   if (!poster.ok) return { roleId, failure: { kind: poster.kind, detail: poster.detail } }
 
   // ① 改名：重名时追加序号，绝不覆盖已有的名字。
-  const base = `${current.name} · ${nowLabel()}`
-  const taken = new Set(bots.map((bot) => bot.name))
-  let renamedTo = base
-  for (let index = 2; taken.has(renamedTo); index += 1) renamedTo = `${base} (${index})`
+  const renamedTo = resetRenameFor(current.name, nowLabel(), new Set(bots.map((bot) => bot.name)))
 
   const renamed = await poster.post('update-bot', { id: current.id, name: renamedTo })
   if (renamed === null) return { roleId, failure: { kind: 'route-unreachable', detail: 'update-bot: no response' } }

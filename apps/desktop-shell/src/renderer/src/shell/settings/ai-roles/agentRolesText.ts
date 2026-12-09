@@ -1,0 +1,115 @@
+import type { AppLanguage } from '@platform/settings/schema/appSettings'
+
+/**
+ * 「设置 › AI 角色」这一屏的文案（与 `local-mcp/localMcpText.ts` 同一做法：
+ * 导航名在 platformText，正文文案留在这屏自己的模块里，不去摊薄公共词表）。
+ *
+ * 读者读完要能回答两件事：**点是会发生什么**、**旧对话去哪了**。
+ */
+export type AgentRolesText = {
+  title: string
+  intro: string
+  reset: string
+  resetting: string
+  resetTitle: string
+  /** `{name}` 会被替换成确认框里那个新名字（与真正写进去的逐字相同）。 */
+  confirmBody: string
+  cancel: string
+  resetDone: string
+  failurePrefix: string
+  unknownSessionSize: string
+  sessionSize: (bytes: number) => string
+  pending: (count: number) => string
+  apply: string
+  applying: string
+  applyTitle: string
+  applyBody: string
+  applyDone: (created: number, retired: number) => string
+  empty: string
+  retry: string
+  reload: string
+  failures: Record<string, string>
+}
+
+const MB = 1024 * 1024
+
+const zh: AgentRolesText = {
+  title: 'AI 角色',
+  intro: '重置会把当前角色改名为「名字 · 时刻」并新建一只空的；旧对话仍留在改名后的那只里，可以翻、可以分析。不删除任何东西。',
+  reset: '重置',
+  resetting: '重置中…',
+  resetTitle: '重置这个角色',
+  confirmBody: '会把当前角色改名为「{name}」并新建一只空的；旧对话仍可查看。',
+  cancel: '取消',
+  resetDone: '已重置；旧对话在「{name}」里',
+  failurePrefix: '这次没完成',
+  unknownSessionSize: '会话大小未知',
+  sessionSize: (bytes) => `历史会话 ${Math.max(1, Math.round(bytes / MB))} MB`,
+  pending: (count) => `清单待应用 ${count} 项`,
+  apply: '应用',
+  applying: '应用中…',
+  applyTitle: '应用角色清单',
+  applyBody: '会建出缺的角色，并停用清单里已经没有的那些（连同它们的会话记录）。这一步不能撤回。',
+  applyDone: (created, retired) => `已应用：新建 ${created} 只，停用 ${retired} 只`,
+  empty: '这一版还没有可重置的角色',
+  retry: '重试',
+  reload: '重新读取',
+  failures: {
+    'dsh-unavailable': 'AI 引擎还没起来，先打开一次 AI 页再试',
+    'shared-writing-missing': '角色的预置文件缺失，重建它之前无法执行',
+    'auth-rejected': 'AI 引擎拒绝了这次请求（凭据无效）',
+    'unknown-role': '这一行已经不在了，刷新后再看',
+    'bot-missing': '这一行对应的角色找不到了',
+    'route-unreachable': '连不上 AI 引擎，稍后再试',
+    'roster-unreadable': '花名册读不出来',
+    rename: '改名这一步失败了',
+    create: '新建那一步失败了',
+    avatar: '头像没写上去（角色本身已重置）'
+  }
+}
+
+const en: AgentRolesText = {
+  title: 'AI roles',
+  intro: 'Resetting renames the current role to "name · time" and creates an empty one; the old conversation stays with the renamed role, so you can still read it. Nothing is deleted.',
+  reset: 'Reset',
+  resetting: 'Resetting…',
+  resetTitle: 'Reset this role',
+  confirmBody: 'The current role will be renamed to "{name}" and a new empty one created; the old conversation stays readable.',
+  cancel: 'Cancel',
+  resetDone: 'Reset done; the old conversation is under "{name}"',
+  failurePrefix: 'Not done',
+  unknownSessionSize: 'Session size unknown',
+  sessionSize: (bytes) => `History ${Math.max(1, Math.round(bytes / MB))} MB`,
+  pending: (count) => `${count} change${count === 1 ? '' : 's'} waiting to be applied`,
+  apply: 'Apply',
+  applying: 'Applying…',
+  applyTitle: 'Apply the role list',
+  applyBody: 'Creates the missing roles and stops the ones no longer in the list (their sessions go with them). This cannot be undone.',
+  applyDone: (created, retired) => `Applied: ${created} created, ${retired} stopped`,
+  empty: 'No role can be reset in this version',
+  retry: 'Retry',
+  reload: 'Reload',
+  failures: {
+    'dsh-unavailable': 'The AI engine is not running yet; open the AI page once and retry',
+    'shared-writing-missing': 'The role preset file is missing, so this cannot run until it is rebuilt',
+    'auth-rejected': 'The AI engine refused this request (credentials rejected)',
+    'unknown-role': 'This row is gone; reload the list',
+    'bot-missing': 'The role behind this row could not be found',
+    'route-unreachable': 'Cannot reach the AI engine; try again later',
+    'roster-unreadable': 'The role list could not be read',
+    rename: 'The rename step failed',
+    create: 'The create step failed',
+    avatar: 'The avatar was not written (the role itself was reset)'
+  }
+}
+
+export const agentRolesText: Record<AppLanguage, AgentRolesText> = {
+  'zh-CN': zh,
+  'en-US': en
+}
+
+/** 具名原因 → 读者能照做的一句；认不出的码不冒充知道，回退到「这次没完成」。 */
+export function agentRoleFailureText(text: AgentRolesText, kind: string | undefined): string {
+  if (kind === undefined) return text.failurePrefix
+  return text.failures[kind] ?? text.failurePrefix
+}

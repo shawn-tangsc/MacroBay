@@ -775,7 +775,7 @@ function registerIpcHandlers(
   })
 
   registerNotificationIpcHandlers()
-  configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network })
+  configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network, getTimeZone: () => shellTimeZone.get() })
   getBypassEmbedComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
   registerEventBusIpcHandlers()
   registerJobIpcHandlers(ipcMain, jobRunQueryService, jobScheduleQueryService)

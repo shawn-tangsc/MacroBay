@@ -28,6 +28,9 @@ import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
 import { readRosterMap, sessionDirBytes, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
+import { createBypassRosterIpcApi } from '../bypassEmbed/bypassEmbedRosterApi'
+import { registerBypassRosterIpc } from '../bypassEmbed/bypassEmbedRosterIpc'
+import { resolveSystemTimeZone } from '../../../ui/time/shellTimeFormat'
 import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
@@ -347,6 +350,17 @@ export function createBypassEmbedComposition(input: {
         void themeSync.sync()
       })
       registerBypassEmbedIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
+      registerBypassRosterIpc(ipcMain, createBypassRosterIpcApi({
+        dshHome,
+        root: config.root,
+        sharedWriting,
+        chiefAvatar: chiefAvatarOf,
+        getTimeZone: () => compositionDeps?.getTimeZone() ?? resolveSystemTimeZone(),
+        ensureUrl: async () => {
+          const outcome = await ensureRunning()
+          return outcome.state === 'ready' ? outcome.url : null
+        }
+      }))
     },
     dispose: () => {
       host?.dispose()
@@ -375,6 +389,8 @@ type BypassEmbedCompositionDeps = {
   getThemeMode: () => Promise<BypassEmbedThemeMode>
   onSettingsCommitted: (listener: () => void) => void
   getNetworkSettings: () => Promise<{ proxyBypassRules: string }>
+  /** 读者设置时区（改名标签用它，与界面同一口径）。 */
+  getTimeZone: () => string
 }
 
 let compositionInstance: BypassEmbedComposition | null = null

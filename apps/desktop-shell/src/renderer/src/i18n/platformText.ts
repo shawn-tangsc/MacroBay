@@ -170,6 +170,8 @@ export type PlatformText = {
   settings: {
     modelService: string
     assistantLibrary: string
+    /** 设置 › AI 角色：花名册角色的重置入口。 */
+    aiRoles: string
     webSearch: string
     storageAndCache: string
     taskAutomation: string
@@ -1767,6 +1769,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
     settings: {
       modelService: '模型服务',
       assistantLibrary: '助手库',
+      aiRoles: 'AI 角色',
       webSearch: '网页搜索',
       storageAndCache: '存储与缓存',
       taskAutomation: '任务自动化',
@@ -3243,6 +3246,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
     settings: {
       modelService: 'Model Service',
       assistantLibrary: 'Assistant Library',
+      aiRoles: 'AI Roles',
       webSearch: 'Web Search',
       storageAndCache: 'Storage and Cache',
       taskAutomation: 'Task Automation',

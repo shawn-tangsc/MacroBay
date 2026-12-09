@@ -1,0 +1,66 @@
+/*
+ * 设置 › AI 角色。只有四件事需要排版：一行说明、待应用条、角色列表、行内失败。
+ * 间距只用主档（8 / 12 / 16），颜色只用 token；无圆角/阴影叠加。
+ */
+
+.agent-roles-pane .agent-roles-intro {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.agent-roles-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  font-size: 12px;
+}
+
+.agent-roles-notice {
+  margin: 0 0 12px;
+  color: var(--muted-strong);
+  font-size: 12px;
+}
+
+.agent-roles-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-role-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.agent-role-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-role-size {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 失败落在那一行：整行宽，不挤掉名字与动作。 */
+.agent-role-failure {
+  grid-column: 1 / -1;
+  color: var(--danger);
+}

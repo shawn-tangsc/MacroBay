@@ -12,6 +12,7 @@ import { findProductSettingsEntry } from './navigation/mergeShellNavigation'
 import { isBuiltInSettingsPanelId } from './navigation/builtInNavEntries'
 import { AboutSettingsPage } from './settings/about/AboutSettingsPage'
 import { AssistantLibrarySettingsPage } from './settings/assistants/AssistantLibrarySettingsPage'
+import { AgentRolesSettingsPage } from './settings/ai-roles/AgentRolesSettingsPage'
 import { ChannelSettingsPage } from './settings/channels/ChannelSettingsPage'
 import { NotificationSettingsScreen } from './settings/NotificationSettingsScreen'
 import { StorageCacheSettingsPage } from './settings/storage-cache/StorageCacheSettingsPage'
@@ -124,6 +125,9 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'assistant-library' ? (
           <AssistantLibrarySettingsPage language={settings.language} onManageAssistants={() => setActiveNavKey('assistants')} />
+        ) : null}
+        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'ai-roles' ? (
+          <AgentRolesSettingsPage language={settings.language} />
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'web-search' ? (
           <WebSearchSettingsPage language={settings.language} />

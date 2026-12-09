@@ -1,0 +1,147 @@
+// @vitest-environment happy-dom
+/**
+ * 设置 › AI 角色（用户 2026-12-10：重置 = 改名带走历史 + 原名新建，不删）。
+ *
+ * 判据（Chief 12-10）：
+ *  a 清单条数与名字来自真实数据量（这里用 13 条，不是两三条夹具）
+ *  b 点「重置」先出确认框；取消 → 一条 IPC 都不发
+ *  c 确认 → 只有该 roleId 走 reset，其余行一次都不发
+ *  d 有差异时出现「待应用 N 项」，点「应用」并确认后才调 apply
+ *  e 某一行失败 → 只在那行显示具名原因，其余行不受影响
+ */
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ConfirmProvider } from '@platform/ui/components/confirm'
+
+import { AgentRolesSettingsPage } from './AgentRolesSettingsPage'
+import type { AgentRolesBridge } from './agentRolesBridge'
+
+let root: Root | undefined
+let container: HTMLDivElement | undefined
+
+const rows = Array.from({ length: 13 }, (_value, index) => ({
+  roleId: `role-${index + 1}`,
+  name: `角色 ${index + 1}`,
+  sessionBytes: index === 0 ? undefined : 1024 * 1024 * (index + 1)
+}))
+
+function bridgeOf(overrides: Partial<AgentRolesBridge> = {}): AgentRolesBridge {
+  return {
+    list: vi.fn(async () => ({ rows, pending: 0 })),
+    previewReset: vi.fn(async (roleId: string) => {
+      const row = rows.find((candidate) => candidate.roleId === roleId)!
+      return { name: row.name, newName: `${row.name} · 2026-12-10 05:45 GMT+8`, sessionBytes: row.sessionBytes }
+    }),
+    reset: vi.fn(async (roleId: string) => ({ roleId, renamedTo: `${roleId} · 2026-12-10 05:45 GMT+8`, createdBotId: 'new-bot' })),
+    apply: vi.fn(async () => ({ retired: 0, created: 1 })),
+    ...overrides
+  }
+}
+
+async function render(bridge: AgentRolesBridge): Promise<void> {
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+  await act(async () => {
+    root!.render(
+      <ConfirmProvider>
+        <AgentRolesSettingsPage language="zh-CN" client={bridge} />
+      </ConfirmProvider>
+    )
+  })
+  await act(async () => { await Promise.resolve() })
+  await act(async () => { await Promise.resolve() })
+}
+
+/** antd 会在两个汉字之间插一个空格（「重 置」），比较前统一去掉空白。 */
+const normalize = (value: string | null | undefined): string => (value ?? '').replace(/\s+/gu, '')
+
+const buttonByText = (text: string): HTMLButtonElement | undefined =>
+  Array.from(document.querySelectorAll<HTMLButtonElement>('button'))
+    .find((button) => normalize(button.textContent) === normalize(text))
+
+/** 确认框里的按钮：行内也有「重置」「应用」，必须限定在弹窗里点。 */
+const dialogButtonByText = (text: string): HTMLButtonElement | undefined => {
+  const dialog = document.querySelector('[role="dialog"], .ant-modal')
+  return Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+    .find((button) => normalize(button.textContent) === normalize(text))
+}
+
+beforeEach(() => { document.body.replaceChildren() })
+afterEach(() => {
+  act(() => { root?.unmount() })
+  root = undefined
+  container?.remove()
+  container = undefined
+  document.body.replaceChildren()
+})
+
+describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
+  it('lists every role from the real payload, with an unknown session size shown as unknown', async () => {
+    await render(bridgeOf())
+    const items = document.querySelectorAll('[data-agent-role]')
+    expect(items).toHaveLength(13)
+    expect(items[0]?.textContent).toContain('角色 1')
+    expect(items[0]?.textContent).toContain('会话大小未知')
+    expect(items[12]?.textContent).toContain('角色 13')
+  })
+
+  it('asks before resetting and sends nothing when cancelled', async () => {
+    const bridge = bridgeOf()
+    await render(bridge)
+    await act(async () => { buttonByText('重置')?.click() })
+    await act(async () => { await Promise.resolve() })
+    expect(document.body.textContent).toContain('2026-12-10 05:45 GMT+8')
+
+    await act(async () => { dialogButtonByText('取消')?.click() })
+    expect(bridge.reset).not.toHaveBeenCalled()
+  })
+
+  it('resets only the clicked role when confirmed', async () => {
+    const bridge = bridgeOf()
+    await render(bridge)
+    const row = document.querySelector<HTMLElement>('[data-agent-role="role-3"]')!
+    await act(async () => {
+      Array.from(row.querySelectorAll('button')).find((button) => button.textContent?.includes('重置'))?.click()
+    })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { dialogButtonByText('重置')?.click() })
+    await act(async () => { await Promise.resolve() })
+
+
+    expect(bridge.reset).toHaveBeenCalledTimes(1)
+    expect(bridge.reset).toHaveBeenCalledWith('role-3')
+  })
+
+  it('shows the pending bar only when there are differences, and applies after confirmation', async () => {
+    const bridge = bridgeOf({ list: vi.fn(async () => ({ rows, pending: 2 })) })
+    await render(bridge)
+    expect(document.querySelector('[data-agent-roles-pending]')?.textContent).toContain('2')
+
+    await act(async () => { buttonByText('应用')?.click() })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { dialogButtonByText('应用')?.click() })
+    await act(async () => { await Promise.resolve() })
+    expect(bridge.apply).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a failure on its own row and leaves the others alone', async () => {
+    const bridge = bridgeOf({
+      reset: vi.fn(async (roleId: string) => ({ roleId, failure: { kind: 'dsh-unavailable', detail: '' } }))
+    })
+    await render(bridge)
+    const row = document.querySelector<HTMLElement>('[data-agent-role="role-2"]')!
+    await act(async () => {
+      Array.from(row.querySelectorAll('button')).find((button) => button.textContent?.includes('重置'))?.click()
+    })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { dialogButtonByText('重置')?.click() })
+    await act(async () => { await Promise.resolve() })
+
+    expect(document.querySelector('[data-agent-role="role-2"]')?.textContent).toContain('AI 引擎还没起来')
+    expect(document.querySelector('[data-agent-role="role-4"]')?.textContent).not.toContain('AI 引擎还没起来')
+    expect(document.querySelectorAll('[data-agent-role]')).toHaveLength(13)
+  })
+})

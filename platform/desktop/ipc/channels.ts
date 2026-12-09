@@ -337,6 +337,11 @@ export const IpcChannels = {
   bypassEmbedRetry: 'platform:bypass-embed-retry',
   bypassEmbedStatus: 'platform:bypass-embed-status',
   bypassEmbedFocus: 'platform:bypass-embed-focus',
+  /** 花名册（DSH 角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
+  bypassRolesList: 'platform:bypass-roles-list',
+  bypassRolesPreviewReset: 'platform:bypass-roles-preview-reset',
+  bypassRolesReset: 'platform:bypass-roles-reset',
+  bypassRolesApply: 'platform:bypass-roles-apply',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

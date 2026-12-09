@@ -19,6 +19,7 @@ import {
 } from '../modelPins'
 import { BypassEmbedPage } from '../bypass/BypassEmbedPage'
 import { AssistantLibrarySettingsPage } from '../settings/assistants/AssistantLibrarySettingsPage'
+import { AgentRolesSettingsPage } from '../settings/ai-roles/AgentRolesSettingsPage'
 import { NotificationSettingsScreen } from '../settings/NotificationSettingsScreen'
 import { StorageCacheSettingsPage } from '../settings/storage-cache/StorageCacheSettingsPage'
 import { TaskAutomationSettingsPage } from '../settings/task-automation/TaskAutomationSettingsPage'
@@ -230,6 +231,9 @@ function DetachedSettingsBody({ language, settingsPanelEntries }: {
           language={language}
           load={productEntry.load}
         />
+      ) : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'ai-roles' ? (
+        <AgentRolesSettingsPage language={language} />
       ) : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'assistant-library'
         ? <AssistantLibrarySettingsPage language={language} onManageAssistants={() => undefined} /> : null}

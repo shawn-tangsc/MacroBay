@@ -121,6 +121,19 @@ describe('mergeShellNavigation', () => {
     expect(chineseGroups.find((group) => group.id === 'sample-product')?.panels[0]?.label).toBe('风险偏好')
   })
 
+  // AI 角色（DSH 花名册）与助手库同属「模型与助手」组，紧跟其后：两处都是「AI 里有谁」。
+  it('keeps AI roles as a built-in platform settings panel right after the assistant library', () => {
+    const panels = createBuiltInSettingsPanels('zh-CN')
+    const ids = panels.map((panel) => panel.id)
+    const panel = panels.find((candidate) => candidate.id === 'ai-roles')
+
+    expect(ids).toContain('ai-roles')
+    expect(panel?.label).toBe('AI 角色')
+    expect(panel?.group).toBe('models')
+    expect(ids.indexOf('ai-roles')).toBe(ids.indexOf('assistant-library') + 1)
+    expect(createBuiltInSettingsPanels('en-US').find((candidate) => candidate.id === 'ai-roles')?.label).toBe('AI Roles')
+  })
+
   it('keeps assistant library as a built-in platform settings panel', () => {
     const panels = createBuiltInSettingsPanels('zh-CN')
 
