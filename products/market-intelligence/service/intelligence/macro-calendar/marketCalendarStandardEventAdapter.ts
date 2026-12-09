@@ -92,6 +92,15 @@ export type StandardEventContext = Readonly<{
   readManualValue?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>) =>
     Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt?: string }> | undefined
   /**
+   * **读者自己改过的发布时刻**（用户 2026-12-10「发布时间要支持修改」）。
+   *
+   * 与上面那个数值覆盖同源：写入口把时刻存进覆盖文件，而月格/当日列表/播报都改读标准表之后，
+   * 这条读路一次都没把那层覆盖贴回来——「保存了也没变」就是在这里断的。键用**行派生的
+   * `eventKey`**（`eventKeyForIdentity`，跨改期稳定），与写入口同一个键。
+   */
+  readManualReleaseTime?: (eventKey: string) =>
+    Readonly<{ scheduledAt: string; scheduledDate: string }> | undefined
+  /**
    * **同刻同事的源标题**（用户 2026-12-09）：这一行是「利率发布」组里被合并的源身份，
    * 主名用名表名、源标题原文进详情（`sourceTitle`），信息一个字不丢。
    */
@@ -161,10 +170,13 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
   const webBackfill = Object.freeze(Object.fromEntries(
     Object.entries(merged.provenance).filter(([measure]) => !(measure in overrideSides))
   )) as NonNullable<MarketCalendarEvent['webBackfill']>
+  // 时刻覆盖：**键必须与写入口是同一个**（行派生的 eventKey，不带 scheduled_date，改期后仍找得到）。
+  const eventKey = eventKeyForIdentity(row)
+  const editedTime = context.readManualReleaseTime?.(eventKey)
   return {
     // `eventKey` 由稳定身份派生（UUID 形状、跨查询不变）；`observationKey` 是同一身份的明文串，
     // 下游要「同一次发布」时用它，要「稳定的键」时用 eventKey。
-    eventKey: eventKeyForIdentity(row),
+    eventKey,
     observationKey: row.identityKey,
     title,
     countryCode: row.countryCode,
@@ -185,7 +197,10 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     // 读行里那一列：官方行本来就是 high。行上没有值（源没提供）就先不出这个字段——
     // 契约把 `importance` 改成可缺省之后，读者看到的就是「未提供」；在此之前调用方会看到 undefined。
     ...(row.importance === undefined ? {} : { importance: row.importance }),
-    scheduledAt: row.scheduledAt ?? `${row.scheduledDate}T00:00:00.000Z`,
+    // **读者改过的时刻压过源给的**（用户 2026-12-10）：日期也跟着改——时刻换了日子却不换，
+    // 读者会在旧那天看到一个新时刻。日期型行被改出具体时刻后精度变 `minute`，
+    // 当日排序与播报排档据此把它当有时刻的事件（原来它会因为 `date` 被跳过）。
+    scheduledAt: editedTime?.scheduledAt ?? row.scheduledAt ?? `${row.scheduledDate}T00:00:00.000Z`,
     consensus: withManual('consensus', value('consensus')),
     providerPrevious: value('previous'),
     providerActual: withManual('actual', value('actual')),
@@ -205,7 +220,9 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
      */
     coverage: coverageForValueSources(row.valueSourceProviders,
       officialFeedIdOf(row.sourceProviderId) === undefined ? 'observed-unverified' : 'available'),
-    timePrecision: row.timePrecision, releaseStatus: row.status, rowKind: row.rowKind,
+    ...(editedTime === undefined ? {} : { releaseTimeSource: 'user-edited' as const }),
+    timePrecision: editedTime === undefined ? row.timePrecision : 'minute' as const,
+    releaseStatus: row.status, rowKind: row.rowKind,
     // **指标层级**（用户 2026-11-17）：只有规范码行才有层级；普通指标没有这一段，详情整行不显示。
     // 名字与词表序由层级表给，这里只负责搬过去——渲染层不拼、不数点号。
     ...(row.identityKind === 'code' && hierarchyForMetricKey(row.metricKey) !== undefined

@@ -359,7 +359,7 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
       // 切到标准表后适配器**每行都写**这四个（时间精度、生命周期、行类型、来源真值）。
       // 白名单里没有它们时，`marketExact` 判 false → 整页非法 → 读者看到「读不到」，
       // 而行级断言全绿（那一层不跑页面校验）。
-      'timePrecision', 'releaseStatus', 'rowKind', 'sourceFeedId',
+      'timePrecision', 'releaseStatus', 'rowKind', 'sourceFeedId', 'releaseTimeSource',
     // `releaseDates` 也在事件类型上（`marketCalendarEventContracts.ts`）：同一条发布发过多次时列出来，
     // 详情那一行就靠它。白名单漏了它，页面出口 `marketExact` 直接判非法——真实 11 月整月有 4 条
     // 带这个字段，于是整页「读不到」，而行级断言全绿（2026-11-30 的回归就是这么来的）。
@@ -369,7 +369,7 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     (!Object.hasOwn(value, 'webBackfill') || isMarketCalendarWebBackfill((value as { webBackfill?: unknown }).webBackfill)) && (!Object.hasOwn(value, 'sourceTitle') || text((value as { sourceTitle?: unknown }).sourceTitle)) &&
     (!Object.hasOwn(value, 'timePrecision') || value.timePrecision === 'minute' || value.timePrecision === 'date') &&
     (!Object.hasOwn(value, 'releaseStatus') || (marketCalendarPublicPolicy.releaseStatuses as readonly string[]).includes(String(value.releaseStatus))) &&
-    (!Object.hasOwn(value, 'rowKind') || value.rowKind === 'release' || value.rowKind === 'estimate') &&
+    (!Object.hasOwn(value, 'rowKind') || value.rowKind === 'release' || value.rowKind === 'estimate') && (!Object.hasOwn(value, 'releaseTimeSource') || value.releaseTimeSource === 'user-edited') &&
     (!Object.hasOwn(value, 'sourceFeedId') ||
       (marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds.includes(String(value.sourceFeedId)) ||
       value.sourceFeedId === marketCalendarPublicPolicy.unspecifiedSource) &&

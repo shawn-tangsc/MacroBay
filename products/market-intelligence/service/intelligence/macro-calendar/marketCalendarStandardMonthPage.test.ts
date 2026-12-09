@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { isMarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { createStandardMonthPageReader } from './marketCalendarStandardMonthPage'
+import { eventKeyForIdentity } from './marketCalendarStandardEventAdapter'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow, type CalendarStandardRow }
   from './marketCalendarStandardTable'
 
@@ -325,5 +326,71 @@ describe('读者自己填的数：月页要把覆盖层贴回去', () => {
     const event = page.events.find((row) => row.consensus !== null)!
     expect(event.consensus?.displayValue).toBe('750.0')
     expect(event.valueSources).toBeUndefined()
+  })
+})
+
+/**
+ * **读者改过的发布时刻必须从月页读得回来**（用户 2026-12-10「这个发布时间要支持修改」）。
+ *
+ * 真机形态：12-09 的「议息会议」是日期型行（`scheduled_at` 空），详情里没有时刻可改；
+ * 就算把时刻存进覆盖文件，月格、当日列表与播报读的都是标准表这一侧，**以前一次都没把覆盖层贴回来**。
+ * 这里钉住三件事：时刻换掉、精度从 `date` 变 `minute`、行上标成「读者改过」。
+ */
+describe('读者改过的发布时刻：月页要把覆盖层贴回来', () => {
+  const sessionRow: CalendarStandardRow = { ...base,
+    metricKey: 'US.FOMC.2026-12-09', periodKey: '2026-12-09', scheduledDate: '2026-12-09',
+    firstScheduledDate: '2026-12-09',
+    scheduledAt: undefined, timePrecision: 'date', status: 'scheduled', valuesJson: '{}', valueState: 'missing',
+    sourceProviderId: 'macro-calendar-narwhal-central-bank-activities', sourceEventId: 'fomc-session',
+    observedAt: '2026-12-01T00:00:00.000Z', firstSeenAt: '2026-12-01T00:00:00.000Z' }
+
+  const query = { month: '2026-12', locale: 'zh' as const, asOf: '2026-12-02T00:00:00.000Z' }
+  /**
+   * 覆盖层的键**只能从读出来的那一行拿**：`eventKey` 由行身份派生，测试里手算一份就等于
+   * 把「写入口与读入口是不是同一个键」这件事假设掉了——那条正是要钉的东西。
+   */
+  const build = (override: { scheduledAt: string; scheduledDate: string } | undefined) => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, sessionRow)
+    const plain = createStandardMonthPageReader({ database, resolveTitle: () => '议息会议', sourceOf: () => 'Narwhal' as const })
+    const before = plain.queryMonth(query)
+    if (before.state !== 'available') throw new Error('unavailable')
+    const eventKey = before.events.find((candidate) => candidate.title === '议息会议')!.eventKey
+    /** 读口拿去问覆盖层的那个键——它必须正是读者在详情里按下的那条事件的 `eventKey`。 */
+    const asked: string[] = []
+    return {
+      eventKey,
+      asked,
+      monthPage: createStandardMonthPageReader({
+        database, resolveTitle: () => '议息会议', sourceOf: () => 'Narwhal' as const,
+        ...(override === undefined ? {} : { readManualReleaseTime: (key) => { asked.push(key); return key === eventKey ? override : undefined } })
+      })
+    }
+  }
+
+  it('改过之后：按新时刻显示、精度变 minute、标成读者改过，整页仍合法', () => {
+    const { monthPage, eventKey, asked } = build({ scheduledAt: '2026-12-10T03:00:00.000Z', scheduledDate: '2026-12-10' })
+    expect(eventKey).toMatch(/^[a-f0-9]{8}-/)
+    const page = monthPage.queryMonth(query)
+    if (page.state !== 'available') throw new Error('unavailable')
+    const event = page.events.find((candidate) => candidate.title === '议息会议')!
+    expect(event.scheduledAt).toBe('2026-12-10T03:00:00.000Z')
+    // 写入口存的是页面事件的 `eventKey`，读入口问的必须也是它——两处不是同一个键就等于没存。
+    expect(asked).toContain(eventKey)
+    // 日期型行没有时刻可播：改出时刻之后它才**算有时刻的事件**（当日排序、播报排档都靠这个精度）。
+    expect(event.timePrecision).toBe('minute')
+    expect(event.releaseTimeSource).toBe('user-edited')
+    // 白名单漏了新字段就会整页判非法 → 回落旧源（2026-11-30 那类事故）。
+    expect(isMarketCalendarPage(page, query)).toBe(true)
+  })
+
+  it('没改过：仍是日期型、不标读者改过（标记只属于读者自己给的那一次）', () => {
+    const { monthPage } = build(undefined)
+    const page = monthPage.queryMonth(query)
+    if (page.state !== 'available') throw new Error('unavailable')
+    const event = page.events.find((candidate) => candidate.title === '议息会议')!
+    expect(event.timePrecision).toBe('date')
+    expect(event.releaseTimeSource).toBeUndefined()
   })
 })

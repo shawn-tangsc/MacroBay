@@ -150,6 +150,12 @@ export function wireCalendarReadings(input: Readonly<{
    */
   valueOverrides?: Readonly<{ get: (valueKey: string) =>
     Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt: string }> | undefined }>
+  /**
+   * 读者改过的**发布时刻**（用户 2026-12-10）：键是标准表的行派生 `eventKey`，与写入口同一个键。
+   * 不传＝这条装配没带上覆盖层，读者改过的时间在月格、当日列表与播报里都读不回来。
+   */
+  releaseTimeOverrides?: Readonly<{ get: (eventKey: string) =>
+    Readonly<{ scheduledAt: string; scheduledDate: string }> | undefined }>
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
@@ -225,6 +231,10 @@ export function wireCalendarReadings(input: Readonly<{
         const key = calendarValueKey(identity)
         return key === undefined ? undefined : input.valueOverrides!.get(key)
       }
+    }),
+    // 同一层覆盖、同一处贴上：月格/当日列表/播报读的都是这里出去的这一刻。
+    ...(input.releaseTimeOverrides === undefined ? {} : {
+      readManualReleaseTime: (eventKey: string) => input.releaseTimeOverrides!.get(eventKey)
     })
   })
   /**
