@@ -34,7 +34,14 @@ export type UstCurveChartProps = Readonly<{
 }>
 
 const GUTTER_LEFT = 52
-const GUTTER_RIGHT = 16
+/**
+ * 绘图区右缘 = 卡内内容的右缘（用户 2026-12-09 的全局标尺：内容区右 = 卡边 − 12）。
+ *
+ * 从前留 16px 给「末点日期标签」，于是曲线比上下的读数早 16px 收口，右边多一条谁也说不清的空带。
+ * 标签是 `text-anchor: end` 的，本来就从末点向左长，不需要预留；末点圆点的半径
+ * （2.5px）落在卡内距里，不越出卡边。
+ */
+const GUTTER_RIGHT = 0
 const TOP = 8
 const BOTTOM_GAP = 18
 
