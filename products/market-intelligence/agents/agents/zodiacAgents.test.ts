@@ -219,6 +219,13 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('写之前五问')
     expect(write).toContain('交之前五查')
     expect(write).toContain('以这一页的顺序为准')
+    expect(write).toContain('R1–R117')
+    // 用户 2026-12-10：素材是分析结论时，巳蛇照素材版式写回了报告——原料不等于成品模板。
+    expect(write).toContain('素材是原料')
+    expect(write).toContain('不继承版式')
+    expect(write).toContain('分析语言要翻译')
+    expect(write).toContain('没有照抄素材的分节')
+    expect(write).toContain('把素材那五个分节名整段拿掉')
     expect(write).toContain('查完写回执五项')
     // 用户 2026-12-09：观点可以由巳蛇自拟（含反共识）；放开的是来源，不是依据——
     // 正文可以狠，回执必须全（五项：爆点／判断／依据／反证／失效条件）；正文不写「算我错」类失效条件句。
