@@ -30,7 +30,8 @@ export function MinicalEventRows({ slots }: Readonly<{ slots: readonly CellSlot<
         {...(slot.kind === 'structure' ? { 'data-cell-structure-name': true } : { 'data-cell-expiry-name': true })}>
         {slot.kind === 'structure' ? slot.item.name : slot.name}
       </span>
-      : <span className="mk-mcell__row" key={`${slot.item.name}-${slot.item.at}`}>
+      // 同名同刻可能有两行（同一天既有官方行又有 provider 行），只按「名字-时刻」拼会撞 key。
+      : <span className="mk-mcell__row" key={`${slot.item.name}-${slot.item.at}-${slot.item.state}-${index}`}>
         <i className={`mk-mdot mk-mdot--${slot.item.state}`} />
         {/* 国家在名字前、次级色紧挨名字；只有国名会被截，事件名不截。 */}
         <em className="mk-mcell__country" data-mcell-country>{slot.item.country}</em>

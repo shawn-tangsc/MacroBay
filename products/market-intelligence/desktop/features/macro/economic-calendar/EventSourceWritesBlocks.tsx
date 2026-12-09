@@ -180,7 +180,10 @@ export function EventSourceWritesBlocks({ rows, text, dateOnly = false }: Readon
           <span className="mi-source-writes__meta">{statusText(block[0]!.status)} · {kind}</span>
         </p>
         <ul className="mi-source-writes__rows">
-          {block.map((row) => <li key={`${row.providerId}:${row.source}:${row.observedAt}`} data-source-write>
+          {/* key 要能区分「同一次写入」的两条：同一 provider 在同一 observedAt 上可能既有观测又有修订，
+              原来按 `providerId:source:observedAt` 拼会撞（真机日志里 `0xrouter:observation:2026-12-09T17:43:57Z`
+              每秒两条），React 撞 key 会整块卸载重挂。`kind` 已进 key，再加序号兜住同 kind 同刻的重复。 */}
+          {block.map((row, rowIndex) => <li key={`${row.providerId}:${row.source}:${row.observedAt}:${kind}:${rowIndex}`} data-source-write>
             <span className="mi-source-writes__time">{DATE_ONLY.test(row.observedAt)
               ? row.observedAt
               : dateOnly ? formatShellDayOf(row.observedAt) : formatTime(row.observedAt, 'second')}</span>

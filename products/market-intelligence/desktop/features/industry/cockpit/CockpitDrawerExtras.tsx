@@ -25,8 +25,10 @@ export function CockpitLiquidationOrders({ extras, text }: Readonly<{
     <div className="mi-cockpit-drawer__extras">
       <p className="mi-cockpit-drawer__extras-scope">{text.ordersScope}</p>
       <ul className="mi-cockpit-drawer__extras-list" data-cockpit-extras="liquidation-orders">
-        {rows.map((row) => (
-          <li key={`${row.createdAt}-${row.price}-${row.volUsd}`} data-order={row.createdAt}>
+        {/* 同刻同价同量的两笔单是正常的（不同交易所、不同笔），只按「时刻-价-量」拼会撞 key；
+            key 里补交易所与序号。 */}
+        {rows.map((row, rowIndex) => (
+          <li key={`${row.createdAt}-${row.price}-${row.volUsd}-${row.cexname ?? ''}-${rowIndex}`} data-order={row.createdAt}>
             <span className={row.side === 'long' ? 'ck-long' : 'ck-short'}>
               {row.side === 'long' ? text.sideLong : text.sideShort}
             </span>
