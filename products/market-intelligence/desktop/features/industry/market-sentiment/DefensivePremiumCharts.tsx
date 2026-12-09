@@ -32,7 +32,7 @@ echarts.use([...CHART_MODULES])
  */
 
 /** 曲线区高度（px）。与 CSS 里的 `--mi-defensive-premium-chart-height` 是同一个数，有用例对账。 */
-export const CHART_HEIGHT = 168
+export const CHART_HEIGHT = 194
 
 /**
  * 走势格的兜底宽：1040 内容宽下两格各 388。
