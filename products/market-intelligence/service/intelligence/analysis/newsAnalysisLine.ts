@@ -120,7 +120,15 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     // **去向不看触发入口**（用户 2026-12-07「都统一」）：系统自动跑的和读者点的一样，都推。
     // 保护另有一套，就在 notifier 里（同一故事每天一条、模块每天 30 条、去重、免打扰），
     // 那是闸，不是「手动不推」这种按来源开的豁免——把豁免写在入口上，两条入口就会慢慢长出两套。
-    if (deps.notifyAnalysisConclusion === undefined) return
+    if (deps.notifyAnalysisConclusion === undefined) {
+      // 没装通知口 ≠ 没发生：与市场线同一个码（`wiring` / `notifier-not-wired`），
+      // 并落一行「这次没推，为什么」——静默 return 就是「查不出来」的来源（2026-12-09）。
+      deps.logPushDiagnostic?.({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'wiring', reason: 'notifier-not-wired'
+      })
+      deps.repository.recordPushOutcome?.({ runId: run.id, state: 'skipped', reason: 'notifier-not-wired', recordedAt: deps.now })
+      return
+    }
     // 推送正文按**五段模板**渲（用户 2026-12-07 定的最终形状），一处实现：
     // `renderNewsInterpretationText` 也是提示词读的那一份，这里只把代码该填的三项交进去——
     // 真实时刻（读者时区）、来源名、原文链接。段 2/3/4 从这份结构化记录取，不自造句子。
@@ -144,7 +152,7 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     }, language)
     const noticeBody = { 'zh-CN': pushBodyOf('zh-CN'), 'en-US': pushBodyOf('en-US') } as const
     try {
-      await deps.notifyAnalysisConclusion({
+      const outcome = await deps.notifyAnalysisConclusion({
         runId: run.id,
         triggerKey: run.triggerKey,
         // 去重桶只按**故事**（事件组）：同一条新闻今天被自动跑一次、读者又点一次，是同一件事，
@@ -160,8 +168,18 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         conclusionDirection: body.outlook.direction,
         occurredAt: deps.now
       })
-    } catch {
+      // 与市场线同一张表：`pushed` / `skipped + 原因` / `failed + 原因`（2026-12-09）。
+      if (outcome !== undefined) {
+        deps.repository.recordPushOutcome?.({
+          runId: run.id,
+          ...(outcome.state === 'pushed' ? { state: 'pushed' as const } : { state: outcome.state, reason: outcome.reason }),
+          recordedAt: deps.now
+        })
+      }
+    } catch (error) {
       // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+      const reason = error instanceof Error ? `${error.name}:${error.message}` : String(error)
+      deps.repository.recordPushOutcome?.({ runId: run.id, state: 'failed', reason, recordedAt: deps.now })
     }
   }
 })

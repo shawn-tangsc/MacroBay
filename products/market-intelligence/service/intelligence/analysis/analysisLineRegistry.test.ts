@@ -143,6 +143,48 @@ it('writes the line’s own prompt and skill versions onto the run row', () => {
   }
 })
 
+it('records the news line’s push outcome, including a named skip when the notifier is not wired', async () => {
+  // 2026-12-09：新闻线原来在 `notifyAnalysisConclusion === undefined` 时**静默 return**，
+  // 于是「没推」在库里、日志里都查不到。现在与市场线同一个码（wiring / notifier-not-wired），
+  // 并且落一行推送结局（同一条表）。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news')
+    const logPushDiagnostic = vi.fn()
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-1',
+      appendRunSummary: vi.fn(async () => undefined), logPushDiagnostic
+    })
+    expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'wiring', reason: 'notifier-not-wired'
+    }))
+    expect(repository.readPushOutcome(run.id)).toMatchObject({ state: 'skipped', reason: 'notifier-not-wired' })
+  } finally {
+    repository.close()
+  }
+})
+
+it('records a merged news submission as skipped, not pushed', async () => {
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news')
+    // 线的入参约定是 notifier 的**结局**（`{state, reason}`），平台原始 kind 在 notifier 里已被翻译。
+    const notifyAnalysisConclusion = vi.fn(async () => ({ state: 'skipped' as const, reason: 'daily-limit-reached' }))
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-1',
+      appendRunSummary: vi.fn(async () => undefined), notifyAnalysisConclusion
+    })
+    // 折进旧记录 = 手机上什么都没收到，账上不许写 pushed。
+    expect(repository.readPushOutcome(run.id)).toMatchObject({ state: 'skipped', reason: 'daily-limit-reached' })
+  } finally {
+    repository.close()
+  }
+})
+
 it('keeps the news line’s record out of the market surfaces', async () => {
   const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
   try {
