@@ -122,8 +122,15 @@ export function cockpitPriceRuler(input: Readonly<{
   if (!Number.isFinite(input.price) || !(input.price > 0)) return undefined
   const candidates = [input.price, input.bandPrice, input.overheadPrice]
     .filter((value): value is number => value !== undefined && Number.isFinite(value) && value > 0)
-  const low = Math.min(...candidates) - input.price * 0.02
-  const high = Math.max(...candidates) + input.price * 0.02
+  /*
+   * 量程按**内容**算（用户 2026-12-09：三面旗只占 230 点，却被写进 2,500 点的尺子里挤成一团）。
+   * 取「三面旗 + 现价」的最小/最大值，上下各加内容跨度的 10%。
+   */
+  const rawLow = Math.min(...candidates)
+  const rawHigh = Math.max(...candidates)
+  const span = rawHigh - rawLow > 0 ? rawHigh - rawLow : input.price * 0.002
+  const low = rawLow - span * 0.1
+  const high = rawHigh + span * 0.1
   if (!(high > low)) return undefined
   const step = niceStep(high - low)
   return Object.freeze({
