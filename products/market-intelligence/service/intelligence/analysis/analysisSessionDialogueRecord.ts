@@ -1,3 +1,4 @@
+import { readerWordsOf } from '../../../contracts/readerWords'
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
 import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from './analysisDragonWork'
@@ -290,9 +291,35 @@ export function dialogueRecordOf(input: Readonly<{
       sessionPlan: quiet ? { suggested: '', avoid: '' } : dialogue.sessionPlan,
       ...(dragonWork === undefined ? {} : { dragonWork }),
       // 触发句是**结构化**的：正文那一句由渲染层按语言拼，服务端不写死中文；手动触发没有它。
-      sessionNarrative: eventNarrative === undefined
-        ? { ...dialogue.narrative, ...composed, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) }
-        : { ...dialogue.narrative, ...eventNarrative, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) }
+      sessionNarrative: readerWordsInNarrative(
+        eventNarrative === undefined
+          ? { ...dialogue.narrative, ...composed, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) }
+          : { ...dialogue.narrative, ...eventNarrative, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) },
+        input.run?.id ?? 'unknown-run'
+      )
     }
   }
+}
+
+/**
+ * 落库前换一次读者词（用户 2026-12-10：「我哪看得懂什么这一拍那一拍」）。
+ *
+ * **存进去的就是读者读到的**：三面（详情 / 时间轴 / 推送）读同一份，不再各换一次。
+ * 只换词：不删句、不改发不发、不判内容；换了几处记一行日志，事后能对账。
+ */
+function readerWordsInNarrative<T extends Readonly<Record<string, unknown>>>(narrative: T, runId: string): T {
+  let changed = 0
+  const out: Record<string, unknown> = { ...narrative }
+  for (const key of ['previous', 'judgement', 'expectation', 'plan'] as const) {
+    const value = out[key]
+    if (typeof value !== 'string' || value === '') continue
+    const { text, replaced } = readerWordsOf(value)
+    if (replaced.length === 0) continue
+    changed += replaced.reduce((sum, item) => sum + item.count, 0)
+    out[key] = text
+  }
+  if (changed > 0) {
+    console.log(JSON.stringify({ marker: 'MI_ANALYSIS_READER_WORDS', runId, replaced: changed }))
+  }
+  return out as T
 }
