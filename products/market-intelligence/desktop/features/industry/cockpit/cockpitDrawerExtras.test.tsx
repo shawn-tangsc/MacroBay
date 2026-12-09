@@ -318,6 +318,10 @@ describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', (
 })
 
 describe('第 ⑨ 段 · 清算热力图', () => {
+  /** 格子现在是「每档一条 path」：数子路径（每个 M…Z 是一个格子）。 */
+  const cellCount = (chart: Element): number => [...chart.querySelectorAll('[data-level]')]
+    .reduce((sum, node) => sum + ((node.getAttribute('d') ?? '').match(/M/g)?.length ?? 0), 0)
+
   const heatmapExtras: CockpitExtraProps = {
     ...extras,
     liquidationHeatmap: {
@@ -348,8 +352,10 @@ describe('第 ⑨ 段 · 清算热力图', () => {
     expect(chart!.getAttribute('data-rows')).toBe('3')
     expect(chart!.getAttribute('data-columns')).toBe('3')
     const levels = [...chart!.querySelectorAll('[data-level]')].map((node) => node.getAttribute('data-level'))
-    expect(levels.length, '0 值不该画格子').toBe(5)
+    // 每档一条 path（性能：上百个 rect → 3 个节点），格子数 = 子路径数。
+    expect(levels.length, '三档应该是三条 path').toBe(3)
     expect(new Set(levels)).toEqual(new Set(['1', '2', '3']))
+    expect(cellCount(chart!), '0 值不该画格子').toBe(5)
     expect(host.textContent).toContain(DRAWER.heatmapEstimate)
   })
 
@@ -405,8 +411,9 @@ describe('第 ⑨ 段 · 清算热力图', () => {
     const host = await mount({ extras: readableHeatmap, quote: { price: 47_000 } })
     const chart = host.querySelector('[data-cockpit-extras="liquidation-heatmap"]')!
     const cells = [...chart.querySelectorAll('[data-level]')]
-    // 夹具 24 格（8 档 × 3 列）里有 7 格有金额：只画这 7 个，没有 level=0 的填充。
-    expect(cells).toHaveLength(7)
+    // 夹具 24 格（8 档 × 3 列）里有 7 格有金额：画成 3 条 path、共 7 个子路径，没有 level=0 的填充。
+    expect(cells, '每档一条 path').toHaveLength(3)
+    expect(cellCount(chart)).toBe(7)
     expect(chart.querySelectorAll('[data-level="0"]')).toHaveLength(0)
     expect(new Set(cells.map((cell) => cell.getAttribute('data-level')))).toEqual(new Set(['1', '2', '3']))
     // 空格子只剩底色 + 网格（这两样铺满绘图区）。

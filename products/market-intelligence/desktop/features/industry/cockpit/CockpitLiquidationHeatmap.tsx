@@ -39,6 +39,27 @@ export function CockpitLiquidationHeatmapView({ extras, text, formatTime, quote 
   return <LiquidationHeatmap value={state.value} text={text} formatTime={formatTime} {...(quote === undefined ? {} : { quote })} />
 }
 
+/**
+ * 把同一档的格子拼成**一条** path：每格仍是 `M x y h w v h h -w Z` 的独立子路径，
+ * 格宽与 0.8 的缝隙原样保留——只是不再是「一格一个节点」。
+ */
+function cellPath(
+  cells: readonly (readonly number[])[],
+  target: number,
+  boxOf: (rowIndex: number, columnIndex: number) => Readonly<{ x: number; y: number; width: number; height: number }>,
+  levelOf: (amount: number) => number
+): string {
+  const parts: string[] = []
+  cells.forEach((row, rowIndex) => {
+    row.forEach((amount, columnIndex) => {
+      if (levelOf(amount) !== target) return
+      const box = boxOf(rowIndex, columnIndex)
+      parts.push(`M${box.x.toFixed(1)} ${box.y.toFixed(1)}h${box.width.toFixed(1)}v${box.height.toFixed(1)}h${(-box.width).toFixed(1)}Z`)
+    })
+  })
+  return parts.join('')
+}
+
 function LiquidationHeatmap({ value, text, formatTime, quote }: Readonly<{
   value: NonNullable<CockpitExtraProps['liquidationHeatmap']> extends infer T
     ? T extends Readonly<{ value: infer V }> ? V : never
@@ -181,18 +202,21 @@ function LiquidationHeatmap({ value, text, formatTime, quote }: Readonly<{
           {/* 底色 + 网格：空格子只显示这两样（不填充），与「有金额」一眼分开。 */}
           <rect className="mi-cockpit-drawer__heat-bg" x={pad.left} y={pad.top} width={plotW} height={plotH} />
           <path className="mi-cockpit-drawer__heat-grid" d={grid} />
-          <g>
-            {cells.map((row, rowIndex) => row.map((amount, columnIndex) => {
-              const lv = level(amount)
-              if (lv === 0) return null
-              return (
-                <rect key={`${rowIndex}-${columnIndex}`}
-                  x={pad.left + columnIndex * cellW} y={rowY(rowIndex)}
-                  width={cellW - 0.8} height={cellH - 0.8}
-                  className={`mi-cockpit-drawer__heat-${lv}`} data-level={lv} data-usd={Math.round(amount)} />
-              )
-            }))}
-          </g>
+          {/*
+            每档一条 path（2026-12-10 性能）：14×12 的格子原来是上百个 rect，滚动时整块重绘；
+            合成三条 path 后节点数从「有金额的格数」降到 3，视觉一模一样（格宽与 0.8 的缝都保留）。
+          */}
+          {[1, 2, 3].map((lv) => {
+            const d = cellPath(cells, lv, (rowIndex, columnIndex) => ({
+              x: pad.left + columnIndex * cellW,
+              y: rowY(rowIndex),
+              width: cellW - 0.8,
+              height: cellH - 0.8
+            }), level)
+            return d === ''
+              ? null
+              : <path key={lv} className={`mi-cockpit-drawer__heat-${lv}`} data-level={lv} d={d} />
+          })}
           {/* 现价线：横贯全图，右侧标当前价。 */}
           {priceY === undefined ? null : (
             <>

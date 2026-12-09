@@ -62,6 +62,21 @@ export type CockpitDrawerText = Readonly<{
   dialRemaining: string
   /** 中表量程那句话：`量程 ±3%`（值由 view 给，不写死）。 */
   dialRange: string
+  /** 段级状态灯的句子（按原因分，2026-12-10）。 */
+  sectionLightOk: string
+  sectionLightWarn: string
+  sectionLightBad: string
+  sectionLightDisabled: string
+  sectionLightEmpty: string
+  sectionLightAbsent: string
+  sectionLightLoading: string
+  /** 抽屉页头那颗灯的分级句子。 */
+  drawerLightOk: string
+  drawerLightBad: string
+  drawerLightGaps: string
+  drawerLightAllMuted: string
+  /** 列段名时的分隔符（中文顿号 / 英文逗号）。 */
+  sectionNameSeparator: string
   anchorSeries: string
   anchorRatios: string
   anchorFootprint: string

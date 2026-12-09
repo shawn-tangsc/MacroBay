@@ -466,6 +466,27 @@
 /* 段头那颗灯：标题右侧 6px，垂直居中；段头高度不变。 */
 .mi-cockpit-drawer__section-head [data-card-status-light] { margin-left: 6px; }
 
+/*
+ * 屏外段不绘制（2026-12-10 用户「这个驾驶舱怎么那么卡」）：
+ * 整张抽屉比视口高数倍，九段各自是自绘 SVG，滚动时每帧重绘整片。只对**段**加，
+ * 不对整张抽屉加（整抽屉加会把滚动容器一起跳过，回顶会跳）。
+ * `contain-intrinsic-size: auto <高度>` 让浏览器在段没画过时按这个高度预留位置，
+ * 画过一次之后改用实测高度，所以回顶位置一致、滚动条不跳。
+ */
+.mi-cockpit-drawer__section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+.mi-cockpit-drawer__section[data-cockpit-section='dials'] { contain-intrinsic-size: auto 300px; }
+.mi-cockpit-drawer__section[data-cockpit-section='map'] { contain-intrinsic-size: auto 380px; }
+.mi-cockpit-drawer__section[data-cockpit-section='heatmap'] { contain-intrinsic-size: auto 360px; }
+.mi-cockpit-drawer__section[data-cockpit-section='liquidations'] { contain-intrinsic-size: auto 260px; }
+.mi-cockpit-drawer__section[data-cockpit-section='orders'] { contain-intrinsic-size: auto 300px; }
+.mi-cockpit-drawer__section[data-cockpit-section='series'] { contain-intrinsic-size: auto 420px; }
+.mi-cockpit-drawer__section[data-cockpit-section='ratios'] { contain-intrinsic-size: auto 320px; }
+.mi-cockpit-drawer__section[data-cockpit-section='footprint'] { contain-intrinsic-size: auto 380px; }
+.mi-cockpit-drawer__section[data-cockpit-section='whales'] { contain-intrinsic-size: auto 420px; }
+
 .mi-cockpit-drawer__meta-line {
   margin: 0;
   display: flex;

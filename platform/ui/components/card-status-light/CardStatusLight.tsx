@@ -62,6 +62,11 @@ export type CardStatusLightProps = {
   /** 覆盖键的解析入口（可选）。与 `ariaLabelKey` 配套；不传就走平台解析。 */
   resolveText?: (key: string) => string
   /**
+   * 覆盖**读屏名与 Tooltip 文案**的整句（已解析）。给「一段一条、带原因码」的调用点用：
+   * 键表里没有动态参数；不传就仍走 `ui.cardStatus.*`，卡片那条默认文案一个字不改。
+   */
+  text?: string
+  /**
    * 调用点自己的类名，**合并**到根节点（不覆盖组件自己的两个类）。
    *
    * 用途只有一个：卡头里那颗灯与前面 ⓘ 的间距。组件**不自带 margin**——位置归调用点；
@@ -70,14 +75,14 @@ export type CardStatusLightProps = {
   className?: string
 }
 
-export function CardStatusLight({ tone, ariaLabelKey, resolveText, className }: CardStatusLightProps): ReactElement {
+export function CardStatusLight({ tone, ariaLabelKey, resolveText, text, className }: CardStatusLightProps): ReactElement {
   const resolveHint = useCardStatusLightHint()
   const resolveState = useCardStatusLightState()
   const hintKey = HINT_KEYS[tone]
   // 读屏名：给了覆盖键就用调用方的解析（它们是一对），否则用平台自己的四档状态词。
-  const label = ariaLabelKey === undefined ? resolveState(STATE_KEYS[tone]) : (resolveText ?? resolveState)(ariaLabelKey)
+  const label = text ?? (ariaLabelKey === undefined ? resolveState(STATE_KEYS[tone]) : (resolveText ?? resolveState)(ariaLabelKey))
   return (
-    <Tooltip labelKey={hintKey} resolveText={resolveHint}>
+    <Tooltip {...(text === undefined ? { labelKey: hintKey } : { dataText: text })} resolveText={resolveHint}>
       {/*
         可聚焦（`tabIndex=0`）不是为了「能点」——它不可点；是为了键盘读者也能拿到那一行说明。
         语义是 `role="img"`：一颗灯是一张图，不是一个按钮，也不该被读成列表项。

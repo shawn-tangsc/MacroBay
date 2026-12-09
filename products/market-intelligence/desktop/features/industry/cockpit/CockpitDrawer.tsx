@@ -14,7 +14,7 @@ import type { useDashboardRatio } from '../../../pages/intelligence/useDashboard
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
 import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
 import { cockpitVerdictLine } from './cockpitVerdictLine'
-import { cockpitDrawerTones, cockpitWorstTone } from './cockpitSectionTone'
+import { cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections } from './cockpitSectionTone'
 import dogUrl from './assets/perp-zodiac-dog.jpg?inline'
 import { useDashboardLiquidationOverlay } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { useCockpitExtras } from '../../../pages/intelligence/useCockpitExtras'
@@ -100,7 +100,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
    * 页头标题后面那颗灯（用户 2026-12-10）：表示**整个抽屉**的联通情况——取九段的最差那档。
    * 与每段标题后面那颗用同一个判据（`cockpitSectionTone`），页头不另算一套。
    */
-  const drawerTone = cockpitWorstTone(Object.values(cockpitDrawerTones({
+  const drawerSections = cockpitDrawerSections({
     ...(props.positioning === undefined ? {} : { positioning: props.positioning }),
     ...(props.funding === undefined ? {} : { funding: props.funding }),
     ...(props.ratio === undefined ? {} : { ratio: props.ratio }),
@@ -108,7 +108,13 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
     ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation }),
     liquidationRead,
     extras
-  })))
+  })
+  /**
+   * 页头那颗灯按**分级**算（用户 2026-12-10）：只有关键段（三只表 / 持仓与费率）读失败才红；
+   * 其它段缺或多段有缺口 → 最多琥珀，并在提示里列清是哪些段——不许一句「都连不上」。
+   */
+  const drawerLight = cockpitDrawerLight(drawerSections)
+  const drawerLightText = cockpitDrawerLightText(text, drawerLight)
   return (
     <MiSideDrawer
       title={text.title}
@@ -126,7 +132,7 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
           <div className="mi-cockpit-drawer__headlines">
             <div className="mi-cockpit-drawer__title-row">
               <h2 className="mi-cockpit-drawer__title">{text.title}</h2>
-              <CardStatusLight tone={drawerTone} />
+              <CardStatusLight tone={drawerLight.tone} text={drawerLightText} />
             </div>
             <p className="mi-cockpit-drawer__meta-line" data-cockpit-meta="1">
               <span className="mi-cockpit-drawer__meta-text">

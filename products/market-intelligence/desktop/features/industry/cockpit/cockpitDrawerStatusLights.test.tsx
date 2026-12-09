@@ -10,9 +10,9 @@ import type { DashboardPositioningViewState } from '../../../pages/intelligence/
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import { cockpitExtrasUnavailable } from '../../../shared/ipc/intelligenceCockpitExtrasClient'
 import { CockpitDrawer } from './CockpitDrawer'
-import { CockpitDrawerSections } from './CockpitDrawerSections'
+import { CockpitDrawerSections, type CockpitDrawerSectionsProps } from './CockpitDrawerSections'
 import type { CockpitExtraProps } from './cockpitExtraData'
-import { cockpitCombineTones, cockpitDrawerTones, cockpitToneOf, cockpitWorstTone } from './cockpitSectionTone'
+import { cockpitCombineTones, cockpitDrawerLight, cockpitDrawerLightText, cockpitDrawerSections, cockpitDrawerTones, cockpitToneOf, cockpitWorstTone } from './cockpitSectionTone'
 
 /**
  * 抽屉里的状态灯（用户 2026-12-10）：
@@ -75,7 +75,10 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
-async function mountSections(extras: CockpitExtraProps): Promise<HTMLElement> {
+async function mountSections(
+  extras: CockpitExtraProps,
+  ratio?: CockpitDrawerSectionsProps['ratio']
+): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
@@ -85,7 +88,8 @@ async function mountSections(extras: CockpitExtraProps): Promise<HTMLElement> {
       timeZone: 'UTC',
       children: createElement(CockpitDrawerSections, {
         text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined,
-        positioningText: POSITIONING, positioning, funding, extras
+        positioningText: POSITIONING, positioning, funding, extras,
+        ...(ratio === undefined ? {} : { ratio })
       })
     }))
   })
@@ -190,5 +194,96 @@ describe('判据（纯函数）：单份 state → 灯、多份合并、全抽�
     expect(tones.ratios).toBe('bad')
     expect(tones.footprint).toBe('muted')
     expect(tones.whales).toBe('warn')
+  })
+})
+
+/**
+ * 段级灯的**句子**（用户 2026-12-10）：按原因分，不再一句「这张卡的数据源都连不上」——
+ * 一段读不到不等于整卡，读者还要知道是读失败、没启用、还是这段时间确实没有。
+ */
+describe('段级灯的句子：按原因分、不说「这张卡」', () => {
+  const lightLabel = (host: HTMLElement, id: string): string =>
+    host.querySelector<HTMLElement>(`[data-cockpit-section='${id}'] .mi-cockpit-drawer__section-head [data-card-status-light]`)
+      ?.getAttribute('aria-label') ?? ''
+
+  it('读失败：带原因码', async () => {
+    const host = await mountSections(cockpitExtrasUnavailable)
+    expect(lightLabel(host, 'orders')).toBe(DRAWER.sectionLightBad.replace('{code}', 'cockpit-extras-query-unavailable'))
+  })
+
+  it('确实没有 / 没启用 / 没有这份源：三种话分开', async () => {
+    const empty = await mountSections({ ...extrasAvailable, liquidationOrders: { state: 'empty', asOf: AS_OF } })
+    expect(lightLabel(empty, 'orders')).toBe(DRAWER.sectionLightEmpty)
+
+    const idle = await mountSections(extrasAvailable, { state: { state: 'idle' }, reload: () => undefined } as never)
+    expect(lightLabel(idle, 'ratios')).toBe(DRAWER.sectionLightDisabled)
+
+    const absent = await mountSections(extrasAvailable)
+    expect(lightLabel(absent, 'ratios')).toBe(DRAWER.sectionLightAbsent)
+  })
+
+  it('有数 / 部分缺：各自一句', async () => {
+    const ok = await mountSections(extrasAvailable)
+    expect(lightLabel(ok, 'orders')).toBe(DRAWER.sectionLightOk)
+  })
+
+  it('四档文案里都不出现「这张卡」（段级结论不许冒充整卡）', async () => {
+    for (const phase of [DRAWER.sectionLightOk, DRAWER.sectionLightWarn, DRAWER.sectionLightBad, DRAWER.sectionLightEmpty]) {
+      expect(phase).not.toContain('这张卡')
+    }
+  })
+})
+
+/**
+ * 页头那颗灯分级（用户 2026-12-10）：一段次要数据缺，不该等于整个抽屉坏。
+ * 关键段＝三只表（持仓 + 中表清算）与持仓名义额+费率；其余段缺口最多琥珀，并列出段名。
+ */
+describe('页头灯分级：关键段坏了才红', () => {
+  const sectionsOf = (overrides: Readonly<Record<string, Readonly<{ state: string; failureCode?: string }>>>) => ({
+    positioning: overrides.positioning ?? { state: 'available' },
+    funding: overrides.funding ?? { state: 'available' },
+    ratio: { state: overrides.ratio ?? { state: 'available' } },
+    footprint: { state: overrides.footprint ?? { state: 'available' } },
+    liquidationRead: { state: overrides.liquidationRead ?? { state: 'available' } },
+    extras: {
+      liquidationBars: overrides.liquidationBars ?? { state: 'available' },
+      liquidationOrders: overrides.liquidationOrders ?? { state: 'available' },
+      liquidationHeatmap: overrides.liquidationHeatmap ?? { state: 'available' },
+      whale: {
+        bands: overrides.whaleBands ?? { state: 'available' },
+        top: overrides.whaleTop ?? { state: 'available' }
+      }
+    }
+  })
+
+  it('多空比读失败、关键段正常 → 琥珀，并列段名', () => {
+    const sections = cockpitDrawerSections(sectionsOf({ ratio: { state: 'unavailable', failureCode: 'long-short-ratio-query-unavailable' } }))
+    const light = cockpitDrawerLight(sections)
+    expect(light.tone).toBe('warn')
+    expect(light.gaps).toEqual(['ratios'])
+    const line = cockpitDrawerLightText(DRAWER, light)
+    expect(line).toBe(DRAWER.drawerLightGaps.replace('{count}', '1').replace('{names}', DRAWER.anchorRatios))
+    expect(line).not.toContain('都连不上')
+  })
+
+  it('关键段（三只表 / 持仓与费率）读失败 → 红', () => {
+    expect(cockpitDrawerLight(cockpitDrawerSections(sectionsOf({ liquidationRead: { state: 'unavailable' } }))).tone).toBe('bad')
+    expect(cockpitDrawerLight(cockpitDrawerSections(sectionsOf({ positioning: { state: 'unavailable' } }))).tone).toBe('bad')
+    expect(cockpitDrawerLightText(DRAWER, cockpitDrawerLight(cockpitDrawerSections(sectionsOf({ funding: { state: 'unavailable' } }))))).toBe(DRAWER.drawerLightBad)
+  })
+
+  it('九段全都 muted → 灰；九段都有数 → 绿', () => {
+    const muted = cockpitDrawerLight(cockpitDrawerSections({
+      positioning: { state: 'idle' }, funding: { state: 'idle' }, ratio: { state: { state: 'idle' } },
+      footprint: { state: { state: 'idle' } }, liquidationRead: { state: { state: 'idle' } },
+      extras: {
+        liquidationBars: { state: 'empty' }, liquidationOrders: { state: 'empty' },
+        liquidationHeatmap: { state: 'empty' },
+        whale: { bands: { state: 'empty' }, top: { state: 'empty' } }
+      }
+    }))
+    expect(muted.tone).toBe('muted')
+    expect(cockpitDrawerLightText(DRAWER, muted)).toBe(DRAWER.drawerLightAllMuted)
+    expect(cockpitDrawerLight(cockpitDrawerSections(sectionsOf({}))).tone).toBe('ok')
   })
 })
