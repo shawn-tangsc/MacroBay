@@ -214,6 +214,12 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('观点可以错')
     expect(write).toContain('观点必须与事实有关')
     expect(write).toContain('任一条不满足，整篇不合格')
+    // 用户 2026-12-09：115 条没人背得下来，压成一页——照着写用这页，出问题才查编号。
+    expect(write).toContain('没写完，不要读后面')
+    expect(write).toContain('写之前五问')
+    expect(write).toContain('交之前五查')
+    expect(write).toContain('以这一页的顺序为准')
+    expect(write).toContain('查完写回执五项')
     // 用户 2026-12-09：观点可以由巳蛇自拟（含反共识）；放开的是来源，不是依据——
     // 正文可以狠，回执必须全（五项：爆点／判断／依据／反证／失效条件）；正文不写「算我错」类失效条件句。
     expect(write).toContain('正文可以狠，回执必须全')
