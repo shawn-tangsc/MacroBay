@@ -1,7 +1,12 @@
 import type { ReactElement } from 'react'
 
 import { Tooltip } from '../tooltip'
-import { useCardStatusLightHint, type CardStatusLightHintKey } from './cardStatusLightText'
+import {
+  useCardStatusLightHint,
+  useCardStatusLightState,
+  type CardStatusLightHintKey,
+  type CardStatusLightStateKey
+} from './cardStatusLightText'
 
 import './cardStatusLight.css'
 
@@ -28,6 +33,14 @@ export const CARD_STATUS_LIGHT_TONES = ['ok', 'warn', 'bad', 'muted'] as const
 
 export type CardStatusLightTone = (typeof CARD_STATUS_LIGHT_TONES)[number]
 
+/** 档位 → 状态词的键（组件自己解析；调用方只在要改措辞时覆盖）。 */
+const STATE_KEYS: Readonly<Record<CardStatusLightTone, CardStatusLightStateKey>> = Object.freeze({
+  ok: 'ui.cardStatus.ok',
+  warn: 'ui.cardStatus.warn',
+  bad: 'ui.cardStatus.bad',
+  muted: 'ui.cardStatus.muted'
+})
+
 /** 档位 → 组件自己那句提示的键（颜色由 CSS 按 `data-tone` 决定，只在一处）。 */
 const HINT_KEYS: Readonly<Record<CardStatusLightTone, CardStatusLightHintKey>> = Object.freeze({
   ok: 'ui.cardStatus.hint.ok',
@@ -39,15 +52,23 @@ const HINT_KEYS: Readonly<Record<CardStatusLightTone, CardStatusLightHintKey>> =
 export type CardStatusLightProps = {
   /** 这张卡**现在**的真实状态；由调用方算，组件不读数据。 */
   tone: CardStatusLightTone
-  /** 状态词的 i18n 键（必填）：读屏先读到它，颜色只是第二信号。 */
-  ariaLabelKey: string
-  /** 文案解析入口，由调用方注入（壳层传 `t` 的包装，测试传键回显）。 */
-  resolveText: (key: string) => string
+  /**
+   * 状态词的**覆盖**键（可选）。不传就用平台默认的 `ui.cardStatus.<tone>`。
+   *
+   * 只在产品**确实要改措辞**时才传；读屏名不能默认交给调用方——产品词表解析不出平台键，
+   * 等于逼每个产品再写四个同义词（同一件事两套话，早晚漂）。
+   */
+  ariaLabelKey?: string
+  /** 覆盖键的解析入口（可选）。与 `ariaLabelKey` 配套；不传就走平台解析。 */
+  resolveText?: (key: string) => string
 }
 
 export function CardStatusLight({ tone, ariaLabelKey, resolveText }: CardStatusLightProps): ReactElement {
   const resolveHint = useCardStatusLightHint()
+  const resolveState = useCardStatusLightState()
   const hintKey = HINT_KEYS[tone]
+  // 读屏名：给了覆盖键就用调用方的解析（它们是一对），否则用平台自己的四档状态词。
+  const label = ariaLabelKey === undefined ? resolveState(STATE_KEYS[tone]) : (resolveText ?? resolveState)(ariaLabelKey)
   return (
     <Tooltip labelKey={hintKey} resolveText={resolveHint}>
       {/*
@@ -55,7 +76,7 @@ export function CardStatusLight({ tone, ariaLabelKey, resolveText }: CardStatusL
         语义是 `role="img"`：一颗灯是一张图，不是一个按钮，也不该被读成列表项。
       */}
       <span
-        aria-label={resolveText(ariaLabelKey)}
+        aria-label={label}
         className={`card-status-light card-status-light--${tone}`}
         data-tone={tone}
         role="img"

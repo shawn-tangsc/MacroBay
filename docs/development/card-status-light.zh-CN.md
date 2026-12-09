@@ -12,10 +12,12 @@
 | 属性 | 类型 | 为什么 |
 | --- | --- | --- |
 | `tone` | `'ok' \| 'warn' \| 'bad' \| 'muted'` | 这张卡**现在**的状态：正常 / 旧数据或降级 / 读失败 / 未接未启用。第五个值编译不过。 |
-| `ariaLabelKey` | `string`，必填 | 状态词的键。它是这颗灯的读屏名——颜色是第二信号，永远不是唯一信号。 |
-| `resolveText` | `(key: string) => string` | 调用方的文案解析入口，与 `StatusPill`、`IconButton` 一致。 |
+| `ariaLabelKey` | `string`，可选 | 状态词的**覆盖**键。不传就由组件按平台表自己命名。 |
+| `resolveText` | `(key: string) => string`，可选 | 覆盖键的解析入口。不传就用平台的解析。 |
 
-悬停与聚焦时那一行说明来自组件自己的表（`ui.cardStatus.hint.*`，中英各一份）——调用方的键只负责状态词。
+**文案由组件自己解析**：状态词（`ui.cardStatus.<tone>`）与悬停/聚焦那一行说明（`ui.cardStatus.hint.*`）
+都来自组件自己的表，中英各一份，语言读壳层——所以调用点一行就够：`<CardStatusLight tone={tone} />`。
+把这件事推给调用方，等于让每个产品为同样四个状态再写四个同义词。
 
 ## 组件不做什么
 

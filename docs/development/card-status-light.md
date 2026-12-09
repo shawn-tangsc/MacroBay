@@ -13,11 +13,13 @@ card header, with no text and no line of its own.
 | Prop | Type | Why |
 | --- | --- | --- |
 | `tone` | `'ok' \| 'warn' \| 'bad' \| 'muted'` | The card's **current** state: normal / stale-or-degraded / read failed / not connected. A fifth value does not compile. |
-| `ariaLabelKey` | `string`, required | The state word, as a key. It is the light's accessible name — colour is the second signal, never the only one. |
-| `resolveText` | `(key: string) => string` | The caller's copy resolver, exactly like `StatusPill` and `IconButton`. |
+| `ariaLabelKey` | `string`, optional | **Override** for the state word. Omit it and the component names itself from the platform table. |
+| `resolveText` | `(key: string) => string`, optional | Resolver for the override key. Omit it and the platform resolver is used. |
 
-The one-line explanation shown on hover and on focus comes from the component's own table
-(`ui.cardStatus.hint.*`, both languages) — the caller's keys only supply the state word.
+**The component resolves its own copy.** The state word (`ui.cardStatus.<tone>`) and the one-line
+explanation (`ui.cardStatus.hint.*`) both come from the component's table, in both languages, read
+through the shell language — so a call site is one line: `<CardStatusLight tone={tone} />`. Handing
+that job to callers would mean every product writes its own four synonyms for the same four states.
 
 ## What the component does not do
 

@@ -28,7 +28,7 @@ async function mount(overrides: Partial<CardStatusLightProps> = {}): Promise<HTM
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(<CardStatusLight tone="ok" ariaLabelKey="card.volume.ok" resolveText={key} {...overrides} />)
+    root!.render(<CardStatusLight tone="ok" {...overrides} />)
   })
   return host
 }
@@ -36,21 +36,29 @@ async function mount(overrides: Partial<CardStatusLightProps> = {}): Promise<HTM
 const light = (): HTMLElement | null => document.querySelector<HTMLElement>('.card-status-light')
 
 describe('CardStatusLight：不许只靠颜色', () => {
-  it('renders role="img" with the resolved state word as its accessible name', async () => {
+  it('renders role="img" and names itself from the platform table when the caller passes nothing', async () => {
+    // 只给 tone —— 调用方一行就够；读屏名由组件自己解析（产品词表解析不出平台键）。
     await mount()
 
     const el = light()
     expect(el).not.toBeNull()
     // 一颗灯是一张图，不是按钮：读屏先读到的是**状态词**，颜色只是第二信号。
     expect(el?.getAttribute('role')).toBe('img')
-    expect(el?.getAttribute('aria-label')).toBe('card.volume.ok')
+    expect(el?.getAttribute('aria-label')).toBe('正常')
+  })
+
+  it('lets a caller override the wording when it really has to', async () => {
+    await mount({ ariaLabelKey: 'card.volume.ok', resolveText: key })
+
+    // 覆盖是「可选」：给了键与解析器，就用调用方那句话。
+    expect(light()?.getAttribute('aria-label')).toBe('card.volume.ok')
   })
 
   it('is still readable when the only signal left is the label (no tone class)', async () => {
-    await mount({ tone: 'bad', ariaLabelKey: 'card.volume.bad' })
+    await mount({ tone: 'bad' })
 
     // 『色觉不同 / 灰度打印』的等价条件：去掉视觉后再问一次，答案仍然来自 aria-label。
-    expect(light()?.getAttribute('aria-label')).toBe('card.volume.bad')
+    expect(light()?.getAttribute('aria-label')).toBe('读取失败')
   })
 
   it('carries a one-line explanation that is reachable by keyboard', async () => {

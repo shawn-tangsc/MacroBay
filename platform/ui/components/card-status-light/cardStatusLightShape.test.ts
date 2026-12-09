@@ -15,9 +15,12 @@ const VALID: readonly CardStatusLightTone[] = ['ok', 'warn', 'bad', 'muted']
 // @ts-expect-error `info` 不是状态灯的档位
 const FIFTH_TONE: CardStatusLightTone = 'info'
 
-/** 状态词是必填的：少了它，这颗灯就只剩颜色——而颜色不许是唯一信号。 */
-// @ts-expect-error `ariaLabelKey` 必填
-const WITHOUT_LABEL: CardStatusLightProps = { tone: 'ok', resolveText: (key: string) => key }
+/**
+ * 只给 `tone` 就必须能编译：读屏名由组件自己解析平台表，调用方一行就够。
+ * 覆盖是可选的——两个都传才是「我要改措辞」。
+ */
+const ONLY_TONE: CardStatusLightProps = { tone: 'ok' }
+const OVERRIDE: CardStatusLightProps = { tone: 'warn', ariaLabelKey: 'x.status', resolveText: (key: string) => key }
 
 describe('CardStatusLight 的闭集与必填项', () => {
   it('has exactly the four tones the card states need', () => {
@@ -25,6 +28,7 @@ describe('CardStatusLight 的闭集与必填项', () => {
     expect(CARD_STATUS_LIGHT_TONES).toHaveLength(4)
     // 两条类型判据在这里被引用一次，免得被当成「声明了没人用」而删掉。
     expect(FIFTH_TONE).toBe('info')
-    expect(WITHOUT_LABEL.tone).toBe('ok')
+    expect(ONLY_TONE.ariaLabelKey).toBeUndefined()
+    expect(OVERRIDE.ariaLabelKey).toBe('x.status')
   })
 })
