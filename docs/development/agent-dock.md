@@ -63,10 +63,16 @@ calls.
 
 ## Mask, layers and the side-step
 
-The host paints **above page content and below antd's modal layer (1000)**. So an open modal covers
-it, its mask takes the click, and its focus trap holds the keyboard. That is why there is no
-`suppressed` prop and no "is a modal open" listener: yielding is structural, not something every
-call site has to remember.
+The host paints **above page content, tab content, product drawer panels and antd's drawer mask
+(1000)**, and **below the context menu (1200)**: user decision 2026-12-10, "this floating control
+should sit on the top layer". The value comes only from `--layer-agent-dock` (1180) in
+`platform/ui/tokens/tokens.css`; a literal z-index here would be a second layering table.
+
+One thing this cannot do, and the component must never claim it does: a native `WebContentsView`
+always paints above the web layer, so a web z-index cannot beat it. The shell's agent drawer
+(`agentDock.tsx`, `useBypassDrawerOpen`) still hides this control while its own drawer is open; when
+a tab hosts the native view and the two rectangles overlap, the view covers the control. That is the
+native layer's nature, not a mis-set layer.
 
 ## The close control is the component's
 

@@ -148,10 +148,16 @@
   /*
    * Layering. Theme-independent: defined once, here.
    *
-   * The one sequence, in ascending order — agent dock button **990** (`agent-dock`, deliberately
-   * below the antd layer so a modal covers it) → antd modal/drawer **1000** (inline from
-   * rc-dialog, not a token we can own) → `--layer-modal-top` **1150** → context menu **1200** →
-   * over-drawer Modal **1500** → toast **1600**.
+   * The one sequence, in ascending order — antd modal/drawer **1000** (inline from rc-dialog,
+   * not a token we can own) → `--layer-modal-top` **1150** → agent dock button **1180**
+   * (`--layer-agent-dock`) → context menu **1200** → over-drawer Modal **1500** → toast **1600**.
+   *
+   * 1180 是用户 2026-12-10 02:20 定的：「这颗悬浮钮的层级应该最高」。它要压过页面卡片、
+   * 页签内容、产品抽屉面板与抽屉遮罩（antd 遮罩 1000），所以必须高于 1000；同时**低于右键菜单
+   * 1200**——在角落弹出的菜单仍要盖住它。
+   * 原生 `WebContentsView` 永远画在网页之上，网页里的 z-index 管不到它：AI 抽屉打开时这颗钮
+   * 本来就自己让开（`useBypassDrawerOpen`），页签持有视图且两者重叠时它会被视图盖住——这是
+   * 唯一做不到的地方，不许声称「已压过原生视图」。
    *
    * 1150 is "stack on top of a modal without closing it" (the policy drawer over the indicator
    * drawer). It must stay above 1000 and **below the context menu 1200**: a menu opened inside
@@ -162,6 +168,7 @@
    * opening a detail from inside the policy drawer puts the detail above it — later-opened wins.
    */
   --layer-modal-top: 1150;
+  --layer-agent-dock: 1180;
 }
 
 :root[data-theme="light"] {

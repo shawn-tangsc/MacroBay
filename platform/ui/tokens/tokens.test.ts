@@ -82,28 +82,37 @@ describe('UI token file', () => {
   /**
    * 层级 token 与主题无关：只在 `:root` 定义一次，**不进浅色块**。
    *
-   * 这条是**棘轮**（防数值倒退/重复），不是行为负向验证：行为在抽屉用例里量真实层级，
-   * 这里只钉住「一处定义 + 停靠钮在 antd 之下 + 1150 < 1200」的顺序。
+   * 这条是**棘轮**（防数值倒退/重复），不是行为负向验证：行为在真机上看，这里只钉住顺序与来源。
    *
-   * 2026-12-06 `768617cc0` 退役了产品页那颗旧本地会话浮钮（连同 `--mi-agent-floating-z: 1100`），
-   * 旧的「1100 < 1150」没有了对象。现役的全局停靠钮在 `agent-dock` 里是 **990**，刻意低于 antd
-   * 模态层 1000（模态一开就盖住它、点遮罩命中的是遮罩）——所以这里改钉这条约定：谁把停靠钮抬到
-   * 模态上面，这条红。antd 的 1000 是 rc-dialog 内联的，不是我们的 token，只能当常量比较。
+   * 2026-12-10 用户定「悬浮钮层级应该最高」：它要压过卡片、页签内容、产品抽屉面板与抽屉遮罩
+   * （antd 遮罩 1000），所以 `--layer-agent-dock` 放在 1150 之上、1200（右键菜单）之下。
+   * 2026-12-06 `768617cc0` 退役了旧产品浮钮（连同 `--mi-agent-floating-z`），这里改钉现役这一档。
+   *
+   * 两条退化方向都要红：把停靠钮调回 1000 以下（又会被遮罩压住）、或让菜单低于它（角落菜单被盖）。
    */
-  it('defines --layer-modal-top exactly once, below the context menu and above the antd modal layer', () => {
+  it('keeps the dock above the antd modal layer and below the context menu, by token only', () => {
     expect((css.match(/--layer-modal-top\s*:/g) ?? [])).toHaveLength(1)
     expect(dark).toMatch(/--layer-modal-top:\s*1150;/)
     expect(light).not.toMatch(/--layer-modal-top/)
 
+    expect((css.match(/--layer-agent-dock\s*:/g) ?? [])).toHaveLength(1)
+    expect(dark).toMatch(/--layer-agent-dock:\s*1180;/)
+    expect(light).not.toMatch(/--layer-agent-dock/)
+
     const dockCss = readFileSync(join(ROOT, 'platform/ui/components/agent-dock/agentDock.css'), 'utf8')
     const menuCss = readFileSync(join(ROOT, 'platform/ui/components/menu/contextMenu.css'), 'utf8')
-    const dock = Number(/\.agent-dock__button\s*\{[^}]*z-index:\s*(\d+)/.exec(dockCss)?.[1])
     const menu = Number(/z-index:\s*(\d+)/.exec(menuCss)?.[1])
     const top = Number(/--layer-modal-top:\s*(\d+)/.exec(css)?.[1])
-    expect(dock).toBeGreaterThan(0)
-    expect(dock).toBeLessThan(1000)
+    const dockLayer = Number(/--layer-agent-dock:\s*(\d+)/.exec(css)?.[1])
+
+    // 停靠钮的 z-index 只许来自 token：字面量就是第二份层级表（不许出现 9999 那种魔法值）。
+    expect(dockCss).toMatch(/\.agent-dock__button\s*\{[^}]*z-index:\s*var\(--layer-agent-dock\)/u)
+    expect(dockCss).not.toMatch(/\.agent-dock__button\s*\{[^}]*z-index:\s*\d/u)
+
+    // antd 的 1000 是 rc-dialog 内联的，不是我们的 token，只能当常量比较。
     expect(top).toBeGreaterThan(1000)
-    expect(menu).toBeGreaterThan(top)
+    expect(dockLayer).toBeGreaterThan(top)
+    expect(menu).toBeGreaterThan(dockLayer)
   })
 
   it('has no colour fallback at the call site', () => {
