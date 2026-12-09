@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
+import { newsAudienceFollowUpQuestion } from './newsInterpretationRounds'
 
 /**
  * 新闻解读四轮问答的执行器（用户 2026-12-09）：不再要 JSON，也不再因「不是 JSON」判失败。
@@ -118,5 +119,50 @@ describe('唯一的失败条件是「没有输出」', () => {
     expect(source).not.toContain('validateNewsInterpretation')
     expect(source).not.toContain('JSON.parse')
     expect(source).not.toContain('invalid-json')
+  })
+})
+
+describe('受众：答成「……的」就追问一次（用户 2026-12-09）', () => {
+  const base = { runId: 'mi-ar-1', snapshot, language: 'zh-CN' as const }
+
+  it('asks once more when the answer is not a group name, and uses the second answer', async () => {
+    const asked: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      asked.push(question)
+      if (question === newsAudienceFollowUpQuestion) return { ok: true as const, text: '拉美宏观基金' }
+      if (question.includes('发生了什么')) return { ok: true as const, text: '日银表态。' }
+      if (question.includes('影响哪个资产')) return { ok: true as const, text: '影响日元。' }
+      if (question.includes('印证')) return { ok: true as const, text: 'A：印证，ETF 净流入' }
+      if (question.includes('这个判断就不成立')) return { ok: true as const, text: '若 ETF 转净流出，判断不成立。' }
+      return { ok: true as const, text: '关注巴西对冲基金流动性的' }
+    })
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    // 追问恰好一次：5 问 + 1 次追问。
+    expect(invokeText).toHaveBeenCalledTimes(6)
+    expect(asked).toContain(newsAudienceFollowUpQuestion)
+    expect(outcome.audienceText).toBe('拉美宏观基金')
+    expect(outcome.audienceText?.endsWith('的')).toBe(false)
+  })
+
+  it('adopts a still-unclear follow-up answer without asking a third time', async () => {
+    let audienceCalls = 0
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      if (question.includes('发生了什么')) return { ok: true as const, text: '日银表态。' }
+      if (question.includes('影响哪个资产')) return { ok: true as const, text: '影响日元。' }
+      if (question.includes('印证')) return { ok: true as const, text: 'A：印证，ETF 净流入' }
+      if (question.includes('这个判断就不成立')) return { ok: true as const, text: '若 ETF 转净流出，判断不成立。' }
+      audienceCalls += 1
+      return { ok: true as const, text: audienceCalls === 1 ? '关注巴西对冲基金流动性的' : '关注巴西流动性的人群的' }
+    })
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    // 第 3 次必须不发生：受众这一问最多 2 次。
+    expect(audienceCalls).toBe(2)
+    expect(outcome.audienceText?.endsWith('的')).toBe(false)
   })
 })

@@ -90,11 +90,19 @@ describe('拼五段', () => {
 describe('第 4 问：受众（开放回答，用户 2026-12-09 改口径）', () => {
   it('asks an open question and prints no numbered candidate list', () => {
     const { audience } = newsRoundQuestions({ title: '某条新闻', options })
-    expect(audience).toContain('谁会最关心')
-    expect(audience).toContain('12 个字')
+    // 2026-12-09 新口径：直接说「这群人叫什么」，不再是「12 字说清楚」那种软题面。
+    expect(audience).toContain('这群人叫什么')
+    expect(audience).not.toContain('用一句不超过 12 个字')
+    expect(audience).not.toContain('做 ETH 合约的短线交易者')
     // 一旦列清单，模型就会挑，反而丢了它自己的判断。
     expect(audience).not.toContain('1 ')
     expect(audience).not.toContain('合约/杠杆')
+  })
+
+  it('asks for a group name, not a "关注……的" sentence', () => {
+    const { audience } = newsRoundQuestions({ title: 'x', options })
+    expect(audience).toContain('关注')
+    expect(audience).toContain('ETH 合约短线客')
   })
 
   it('keeps the answer as written and only trims the shape', () => {

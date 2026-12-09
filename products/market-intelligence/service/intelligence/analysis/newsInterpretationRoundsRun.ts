@@ -6,7 +6,7 @@ import { isMarketReading } from './analysisNewsReadingPredicate'
 import { selectNewsPromptFacts } from './newsPromptSlice'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
-  assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
+  assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
   parseInvalidationAnswer, parseReadingAnswers
 } from './newsInterpretationRounds'
 
@@ -150,7 +150,11 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     const readingsAnswer = await ask(questions.readings, calls); calls += 1
     const invalidationAnswer = await ask(questions.invalidation, calls); calls += 1
     // 受众那一问：语言裁剪由调用方决定；这里始终问（开放回答，12 字上限在解析里处理）。
-    const audienceAnswer = await ask(questions.audience, calls); calls += 1
+    let audienceAnswer = await ask(questions.audience, calls); calls += 1
+    // 答成「关注……的」或以「的」结尾：**追问一次**（最多一次），追问后的答案无条件采用。
+    if (audienceNeedsFollowUp(audienceAnswer)) {
+      audienceAnswer = await ask(newsAudienceFollowUpQuestion, calls); calls += 1
+    }
     // 判断段引用了短周期动量只**记内部事件**，不拦稿、不改写（团队原则：内容不判失败）。
     if (!priceIsTheNews && /(?:8 ?小时|3 ?日|24 ?小时)/u.test(`${marketAnswer}${invalidationAnswer}`)) {
       console.log(JSON.stringify({ marker: 'MI_NEWS_JUDGEMENT_MOMENTUM_CITED', runId: input.runId }))

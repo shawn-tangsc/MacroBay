@@ -104,7 +104,12 @@ export function newsRoundQuestions(input: Readonly<{
       '**失效条件要指向事件或数据，不要写「某某收益由正转负」这类纯价格阈值**。'
     ].join('\n'),
     // 开放题：不给编号、不给候选清单——一旦列清单，模型就会挑，反而丢了它自己的判断。
-    audience: '谁会最关心这条内容？用一句不超过 12 个字的中文说清楚（例如「做 ETH 合约的短线交易者」）。'
+    // 但**必须是人群名称**（2026-12-09 用户截图：「关注巴西对冲基金流动性的」既断在「的」上、也不是一群人）。
+    audience: [
+      '这条内容最该由哪一群人关注？**直接说这群人叫什么**——6 到 10 个字的名词短语（最多 12 字）。',
+      '不要写「关注……的」「……的人」这种句式；出现「关注」「关心」就当没答。',
+      '例如：ETH 合约短线客、美股盘前交易者、拉美宏观基金、巴西本地做市商。'
+    ].join('\n')
   }
 }
 
@@ -180,9 +185,23 @@ export function parseReadingAnswers(
   return { judgements, ignoredLetters: [...new Set(ignored)] }
 }
 
-/** 第 4 问：开放回答，只做形状处理（去引号、截 12 字、空则不落），认不出不判失败。 */
+/** 追问题面：只问一次，问完无条件采用（「回问即引导」的边界）。 */
+export const newsAudienceFollowUpQuestion = [
+  '这个答案不是一群具体的人（它以「的」结尾，或不是人群名称）。',
+  '请直接说这群人叫什么，6 到 10 个字的名词短语，例如「拉美宏观基金」「ETH 合约短线客」。'
+].join('\n')
+
+/** 这一答看起来不是人群名（空、以「的」结尾、或含「关注/关心」）：值得追问一次。 */
+export function audienceNeedsFollowUp(answer: string): boolean {
+  const text = answer.replace(/[\s"'“”‘’「」『』]/gu, '').trim()
+  if (text.length === 0) return true
+  return text.endsWith('的') || /关注|关心/u.test(text)
+}
+
+/** 第 4 问：开放回答，只做形状处理（去引号、去掉尾部的「的」、截 12 字、空则不落），认不出不判失败。 */
 export function parseAudienceAnswer(answer: string): string | undefined {
-  return newsAudienceTextOf(answer)
+  const text = newsAudienceTextOf(answer)
+  return text === undefined ? undefined : newsAudienceTextOf(text.replace(/[的\s]+$/u, ''))
 }
 
 /** 第 3 问：一句失效条件；空回答就留空（由模板决定不显示），不判失败。 */
