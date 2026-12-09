@@ -87,7 +87,8 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
   // 收窄一次、给下面几处用：`props.footprint?.state.result` 在 JSX 里 TS 追不到判别式。
   const footprintReading = props.footprint?.state.state === 'available' ? props.footprint.state.result : undefined
   const footprintAvailable = footprintReading !== undefined && props.positioningText !== undefined
-  const liquidationOn = props.liquidation?.enabled === true
+  // 默认开（用户 2026-12-09）：有这份源就按开处理（宿主显式关掉才是关）。
+  const liquidationOn = props.liquidation !== undefined && props.liquidation.enabled !== false
   // 清算层只在真的读到档位时才叠；开关关着、或这一层读不到，就按原价轴画（不是画一条空带）。
   const bands = liquidationOn && props.liquidation?.state.state === 'available'
     ? footprintLiquidationBands(props.liquidation.state.result, props.asset)
@@ -236,18 +237,18 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
       </Section>
             {/* 成交密集带与巨鲸持仓并排（用户 2026-12-09）：左 60% / 右 40%，块头同基线。 */}
       <div className="mi-cockpit-drawer__pair" data-cockpit-pair="footprint">
-  <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow}>
+  <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow}
+            action={footprintAvailable ? (
+              <span className="mi-cockpit-drawer__footprint-toggle">
+                <span>{props.positioningText!.liquidationToggle}</span>
+                <Switch size="small" checked={liquidationOn} aria-label={props.positioningText!.liquidationToggle}
+                  onChange={(next) => { props.liquidation?.setEnabled(next) }} />
+              </span>
+            ) : undefined}>
           {/* 成交密集带：复用页面上那张图与宿主已读好的那一份结果，抽屉里一次请求都不发。
               数据没读到就写「未接」——不画空轴、不补 0，空轴会被读成「这一带没有成交」。 */}
           {footprintAvailable
             ? <>
-                <div className="mi-cockpit-drawer__footprint-row">
-                  <span className="mi-cockpit-drawer__footprint-toggle">
-                    <Switch size="small" checked={liquidationOn} aria-label={props.positioningText!.liquidationToggle}
-                      onChange={(next) => { props.liquidation?.setEnabled(next) }} />
-                    <span>{props.positioningText!.liquidationToggle}</span>
-                  </span>
-                </div>
                 <PositioningFootprintChart result={footprintReading!} asset={props.asset}
                   text={props.positioningText!} liquidationBands={bands} />
               </>
@@ -326,6 +327,8 @@ function Section(props: Readonly<{
   id: string
   title: string
   how: string
+  /** 段头行右侧的动作（如「清算层」开关），与标题同一行、右对齐。 */
+  action?: React.ReactNode
   /**
    * 把「怎么看」收进标题右侧那颗 ⓘ（用户 2026-11-10 的界面通则：解释性文字进浮层，
    * 触发器放在小标题之后）。正文只留标题与图——双轴图那段按这条处理（2026-12-09）。
@@ -354,6 +357,7 @@ function Section(props: Readonly<{
               variant="plain" />
           )} />
         <h3>{props.title}</h3>
+        {props.action === undefined ? null : <span className="mi-cockpit-drawer__section-action">{props.action}</span>}
       </header>
       <div className="mi-cockpit-drawer__slot" data-cockpit-slot={props.id}>
         {props.children}

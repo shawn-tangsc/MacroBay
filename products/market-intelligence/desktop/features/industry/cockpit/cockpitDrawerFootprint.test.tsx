@@ -153,7 +153,7 @@ describe('抽屉第 ④ 段 · 成交密集带', () => {
     const footprintSlot = slot(host, 'footprint')
     expect(footprintSlot.querySelectorAll('[data-liquidation-band]')).toHaveLength(0)
     // 开关本身在：读者点得动，且默认是关的（antd 的 Switch 是 role="switch" 的按钮）。
-    const toggle = footprintSlot.querySelector<HTMLElement>('[role="switch"]')
+    const toggle = host.querySelector<HTMLElement>('[data-cockpit-section="footprint"] [role="switch"]')
     expect(toggle, '清算层开关不存在').not.toBeNull()
     expect(toggle!.getAttribute('aria-checked')).toBe('false')
     expect(toggle!.getAttribute('aria-label')).toBe(POSITIONING.liquidationToggle)

@@ -528,3 +528,25 @@
   font-size: var(--font-meta);
   font-variant-numeric: tabular-nums;
 }
+
+/* 段头右侧动作（如「清算层」开关）：与标题同一行、右对齐、紧凑一档。 */
+.mi-cockpit-drawer__section-action {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.mi-cockpit-drawer__footprint-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+}
+
+.mi-cockpit-drawer__footprint-toggle .ant-switch {
+  min-width: 28px;
+  height: 16px;
+}
