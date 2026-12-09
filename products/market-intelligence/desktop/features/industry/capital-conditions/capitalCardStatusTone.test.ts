@@ -54,11 +54,21 @@ describe('the capital card warning light', () => {
     expect(capitalCardStatusTone(blocks('reading', 'disabled', 'disabled'))).toBe('warn')
   })
 
-  it('is bad as soon as one block failed, even when another is switched off', () => {
-    expect(capitalCardStatusTone(blocks('failed', 'reading', 'reading'))).toBe('bad')
-    expect(capitalCardStatusTone(blocks('reading', 'failed', 'reading'))).toBe('bad')
-    expect(capitalCardStatusTone(blocks('reading', 'reading', 'failed'))).toBe('bad')
-    expect(capitalCardStatusTone(blocks('failed', 'disabled', 'disabled'))).toBe('bad')
+  it('is bad only when both sources are unreachable', () => {
+    // 用户 2026-12-09（ui-rules §5）：红＝这张卡依赖的源**全都**调不通；一红一绿不算红。
+    // 这张卡的两个源是稳定币、BTC/ETH ETF（资金流图由两者的日流合起来画，不算第三个源）。
+    expect(capitalCardStatusTone(blocks('failed', 'failed', 'failed'))).toBe('bad')
+    expect(capitalCardStatusTone(blocks('failed', 'failed', 'reading'))).toBe('bad')
+    // 只烂一个源 → 黄：另一个源还在读，读者别的东西还能看。
+    expect(capitalCardStatusTone(blocks('failed', 'reading', 'reading'))).toBe('warn')
+    expect(capitalCardStatusTone(blocks('reading', 'failed', 'failed'))).toBe('warn')
+    // 一个源不通、另一个源本来就没启用：也不是全不通 → 黄，不是红。
+    expect(capitalCardStatusTone(blocks('failed', 'disabled', 'disabled'))).toBe('warn')
+  })
+
+  it('treats a missing flow chart as a degraded block, not as a dead source', () => {
+    // 资金流图缺数（稳定币日流缺席/两支源都读不到）时，两个源自己可能都还在读：黄，不押红。
+    expect(capitalCardStatusTone(blocks('reading', 'reading', 'failed'))).toBe('warn')
   })
 
   it('treats a partial read and an old reading as warn, not as a failure', () => {
@@ -94,7 +104,18 @@ describe('projecting the three block states from one available snapshot', () => 
       flowHistory: undefined
     })
     expect(capitalCardBlocks(unreadable)).toEqual({ stablecoin: 'reading', etf: 'failed', flows: 'failed' })
-    expect(capitalCardStatusTone(capitalCardBlocks(unreadable))).toBe('bad')
+    // 只有一个源不通 → 黄（不是红）。
+    expect(capitalCardStatusTone(capitalCardBlocks(unreadable))).toBe('warn')
+  })
+
+  it('is bad when neither the stablecoin nor the ETF source can be read', () => {
+    const neither = available({
+      stablecoinSeries: undefined,
+      etfReading: { state: 'unreadable', comparison: { state: 'unaligned', reason: 'source-unreadable' }, coverage: [] },
+      flowHistory: undefined
+    })
+    expect(capitalCardBlocks(neither)).toEqual({ stablecoin: 'failed', etf: 'failed', flows: 'failed' })
+    expect(capitalCardStatusTone(capitalCardBlocks(neither))).toBe('bad')
   })
 
   it('keeps a one-sided ETF read and a short flow window at warn', () => {
