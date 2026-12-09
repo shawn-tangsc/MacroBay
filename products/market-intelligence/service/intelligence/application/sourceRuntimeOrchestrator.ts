@@ -79,7 +79,8 @@ export function createSourceRuntimeOrchestrator(deps: {
         intervalMs,
         anchor: 'lastComplete'
       }))
-      void deps.jobRuntime.enqueueManual(jobId).catch(() => undefined)
+      // 启动时自动补采：进启动静默窗（用户的「立即采集」走 runNow，不在这里）。
+      void deps.jobRuntime.enqueueManual(jobId, { deferDuringStartupQuiet: true }).catch(() => undefined)
     },
     remove(sourceId) {
       deps.jobRuntime.removeSchedule(intelligenceCollectJobId(sourceId))

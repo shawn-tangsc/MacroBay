@@ -46,7 +46,11 @@ describe('option skew wiring: startup catch-up', () => {
 
     // 补跑走的是作业队列（有一条运行记录），不是悄悄跑一下。
     await wiring.ready
-    expect(jobRuntime.enqueueManual).toHaveBeenCalledWith(OPTION_SKEW_COLLECT_JOB_ID)
+    // 启动补跑是自动路径：要进启动静默窗，所以第二个参数必须带上 defer
+    expect(jobRuntime.enqueueManual).toHaveBeenCalledWith(
+      OPTION_SKEW_COLLECT_JOB_ID,
+      { deferDuringStartupQuiet: true }
+    )
   })
 
   it('stays quiet when today already has a point', async () => {

@@ -103,7 +103,7 @@ export function wireOptionSkew(deps: {
         startupCatchUp = false
       }
       if (startupCatchUp && (await deps.isEnabled())) {
-        await deps.jobRuntime.enqueueManual(OPTION_SKEW_COLLECT_JOB_ID).catch(() => undefined)
+        await deps.jobRuntime.enqueueManual(OPTION_SKEW_COLLECT_JOB_ID, { deferDuringStartupQuiet: true }).catch(() => undefined)
       }
     })
     .catch(() => undefined)

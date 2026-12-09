@@ -120,6 +120,7 @@ export function createIntelligenceRuntimes(input: {
   })
   const replayService = createIntelligenceReplayService({
     pipeline,
+    // 回放是**用户动作**（设置页里点回放）：不受启动静默窗限制。
     enqueueJob: async (jobId, payload) => {
       await jobRuntime.enqueueDefinition({
         id: `${jobId}:${String(payload.sourceId ?? 'global')}:${Date.now()}`,
@@ -129,7 +130,7 @@ export function createIntelligenceRuntimes(input: {
         title: `Intelligence ${jobId.split('.').pop()}`,
         trigger: { kind: 'manual' },
         payload
-      })
+      }, { bypassStartupQuiet: true })
     }
   })
 

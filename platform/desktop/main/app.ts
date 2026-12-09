@@ -883,7 +883,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   /* 扇出：原有那条（任务失败通知）原样保留；产品登记的数据变更发射器从登记表里取。
      平台不 import 产品，产品在自己的装配处 `registerProductRunTerminalListener` 登记。 */
   const onRunTerminal = fanOutRunTerminal([taskFailureNotifier])
-  const jobRuntime = createJobRuntime({ store: jobRunStore, onRunTerminal })
+  const jobRuntime = createJobRuntime({ store: jobRunStore, onRunTerminal, startupGate: platformCore.startupQuietWindow })
   setJobRuntimeForDisposal(jobRuntime)
   jobRuntime.recover()
   const jobRunQueryService = createJobRunQueryService({ runtime: jobRuntime })

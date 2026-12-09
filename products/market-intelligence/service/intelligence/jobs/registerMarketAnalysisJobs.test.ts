@@ -150,7 +150,11 @@ describe('registerMarketAnalysisJobs', () => {
     const freeze = vi.fn(async () => ({ eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', analysisRunId: 'mi-ar-1', triggerKey: 'manual.initial', analysisPhase: 'initial' as const, asOf: '2026-09-27T00:00:00.000Z' }))
     registerMarketAnalysisJobs(runtime, { freezeSnapshot: freeze, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) }).applySchedules(true)
     // 一分钟扫描的第一拍要等满一个周期；重启后「到点时应用没开」那几笔必须立刻记账。
-    expect(enqueueManual).toHaveBeenCalledWith(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB)
+    // 随日历发布自动触发的分析：要进启动静默窗，所以第二个参数必须带上 defer
+    expect(enqueueManual).toHaveBeenCalledWith(
+      INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB,
+      { deferDuringStartupQuiet: true }
+    )
     expect([...handlers.keys()]).toEqual(expect.arrayContaining([FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB]))
     expect(schedules).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, trigger: { kind: 'interval', intervalMs: 300_000, anchor: 'lastComplete' } }),

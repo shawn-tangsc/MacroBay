@@ -275,7 +275,8 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     void jobRuntime.enqueueDefinition({ ...dailyMacroDefinition, id: `${DAILY_MACRO_ANALYSIS_JOB}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
     // 一分钟 interval 的第一拍要等满一个周期；而重启后「到点时应用没开」那几笔必须立刻记账，
     // 所以启动时先按已登记的那条定义手动跑一次（不注册第二个定义，避免出现两条同名作业）。
-    void jobRuntime.enqueueManual(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB).catch(() => undefined)
+    // 随日历发布自动触发的分析：进启动静默窗。
+    void jobRuntime.enqueueManual(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, { deferDuringStartupQuiet: true }).catch(() => undefined)
     if (options.startRecovery !== false) {
       void jobRuntime.enqueueStartup(RECOVER_MARKET_ANALYSIS_RUNS_JOB).catch(() => undefined)
       // 第一轮清点不必等一个完整周期：上一次进程可能就是这样死掉的。
