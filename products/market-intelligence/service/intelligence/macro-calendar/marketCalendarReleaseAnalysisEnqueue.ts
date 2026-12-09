@@ -43,7 +43,8 @@ export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
       values: {
         dueOffsetMinutes: calendarReleaseAnalysisDueOffsetMinutesByPhase[input.phase],
         // 判定时的门槛（数字）原样带下去：显示「超过 0.2pp」时不许去读今天的常量。
-        ...(input.triggerBasis ?? {})
+        // 信号 `values` 只收数字；测度键是字符串，留在待跑行那一边（账本不承载它）。
+        ...(input.triggerBasis === undefined ? {} : numericBasisOf(input.triggerBasis))
       },
       dedupeKey,
       readiness: 'available',
@@ -69,4 +70,13 @@ function toEnqueueOutcome(outcome: SignalAnalysisOutcome): CalendarReleaseAnalys
   if (outcome.state === 'duplicate') return 'duplicate'
   if (outcome.state === 'in-flight') return 'in-flight'
   return 'queued'
+}
+
+/** 只把数字那部分带进信号；`measureMetricKey` 留在待跑行（`values` 的数字闭集不接受字符串）。 */
+function numericBasisOf(basis: Readonly<Record<string, number | string | undefined>>): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [key, value] of Object.entries(basis)) {
+    if (typeof value === 'number' && Number.isFinite(value)) out[key] = value
+  }
+  return out
 }

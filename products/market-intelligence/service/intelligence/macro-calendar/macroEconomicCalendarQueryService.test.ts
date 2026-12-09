@@ -22,10 +22,16 @@ describe('macroEconomicCalendarQueryService', () => {
     const later = revision({ eventKey: 'US.FOMC.2026-12-09', eventFamily: 'fomc', eventNameKey: 'fomc', scheduledDate: '2026-12-09', providerId: 'macro-calendar-fed', descriptorId: 'macro-calendar-fed-schedule' })
     const service = createMacroEconomicCalendarQueryService({ repository: createRepository({ month: [later, past, nearer] }) })
 
+    // 会议时刻：源没给就用 FOMC 约定时刻（14:00 ET = 18:00Z，夏令时）。
     expect(service.nextFomcMeeting({ asOf: '2026-08-04T00:00:00.000Z' })).toEqual({
       state: 'available',
-      meeting: { eventKey: 'US.FOMC.2026-10-28', scheduledDate: '2026-10-28' }
+      meeting: { eventKey: 'US.FOMC.2026-10-28', scheduledDate: '2026-10-28', releaseAt: '2026-10-28T18:00:00.000Z' }
     })
+    // 会议当天、约定时刻之前：仍是「下次」；之后：已经开完，滚到下一场（这里没有下一场 → 找不到）。
+    expect(service.nextFomcMeeting({ asOf: '2026-12-09T12:00:00.000Z' }))
+      .toMatchObject({ state: 'available', meeting: { eventKey: 'US.FOMC.2026-12-09' } })
+    expect(service.nextFomcMeeting({ asOf: '2026-12-09T19:52:00.000Z' }))
+      .toEqual({ state: 'unavailable', failureCode: 'meeting-not-found' })
     expect(service.nextFomcMeeting({ asOf: '2026-12-10T00:00:00.000Z' })).toEqual({ state: 'unavailable', failureCode: 'meeting-not-found' })
     expect(service.nextFomcMeeting({ asOf: '2026-08-04T00:00:00Z' })).toEqual({ state: 'unavailable', failureCode: 'query-input-invalid' })
   })

@@ -243,3 +243,42 @@ describe('报告按原因码分组', () => {
     expect(report.reasonCodes).toEqual({ 'below-threshold': 1, 'tier-one-release': 1 })
   })
 })
+
+/**
+ * 一场发布里任一测度过线就排（用户 2026-12-10：成屋销售 COUNT 相对 4.38% 没到 5%，
+ * MOM 低 4.2 个百分点；只看主测度就漏了整场）。
+ */
+describe('按组内全部测度判偏离', () => {
+  const count = { metricKey: 'US.EXISTING_HOME_SALES.SA.COUNT', actual: '3.49', consensus: '3.65' }
+  const mom = { metricKey: 'US.EXISTING_HOME_SALES.SA.MOM', actual: '-6.2%', consensus: '-2.0%' }
+
+  it('主测度不过线、另一测度过线 → 排，且依据记的是过线那一条', () => {
+    const decision = decideReleaseAnalysisTrigger({
+      eventKey: 'US.EXISTING_HOME_SALES.2026-M11',
+      metricKeys: [count.metricKey, mom.metricKey],
+      actual: count.actual, consensus: count.consensus,
+      measures: [count, mom]
+    })
+    expect(decision.schedule).toBe(true)
+    expect(decision.reasonCode).toBe('surprise-above-threshold')
+    expect(decision.triggerBasis?.measureMetricKey).toBe(mom.metricKey)
+    // MOM 是百分点口径：依据里记的是 pp，不是相对比例。
+    expect(decision.triggerBasis?.thresholdPp).toBe(0.2)
+  })
+
+  it('两个测度都不过线 → 不排', () => {
+    expect(decideReleaseAnalysisTrigger({
+      eventKey: 'US.EXISTING_HOME_SALES.2026-M11',
+      metricKeys: [count.metricKey, mom.metricKey],
+      measures: [count, { ...mom, actual: '-2.1%', consensus: '-2.0%' }]
+    })).toMatchObject({ schedule: false, reasonCode: 'below-threshold' })
+  })
+
+  it('一个测度读数缺失、另一个过线：照样按有的那条判', () => {
+    expect(decideReleaseAnalysisTrigger({
+      eventKey: 'US.EXISTING_HOME_SALES.2026-M11',
+      metricKeys: [count.metricKey, mom.metricKey],
+      measures: [{ metricKey: count.metricKey, actual: '3.49' }, mom]
+    }).schedule).toBe(true)
+  })
+})

@@ -1,4 +1,5 @@
 import type { MacroCalendarRevision } from './macroCalendarContracts'
+import { conventionReleaseInstant } from './macroCalendarConventionTime'
 import type { MacroCalendarRepository } from './macroCalendarRepository'
 import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
 import { formatBlsCalendarValue } from './bls-employment-refresh/blsCalendarDisplayValue'
@@ -19,7 +20,14 @@ export type MacroEconomicCalendarQueryService = {
 }
 
 export type MacroEconomicCalendarNextFomcResult =
-  | { state: 'available'; meeting: { eventKey: string; scheduledDate: string; scheduledAt?: string } }
+  | {
+    state: 'available'
+    /**
+     * `releaseAt` 是这场会议的**时刻**：有源给的就用它，没有就用 FOMC 的约定时刻（14:00 ET）。
+     * 「下次会议」按时刻判、不按日期判——美东 12-09 14:00 的决议，在北京已经是 12-10 03:00（用户 2026-12-10）。
+     */
+    meeting: { eventKey: string; scheduledDate: string; scheduledAt?: string; releaseAt?: string }
+  }
   | { state: 'unavailable'; failureCode: 'query-input-invalid' | 'calendar-query-unavailable' | 'meeting-not-found' }
 
 export type MacroEconomicCalendarMonthResult =
@@ -107,9 +115,28 @@ export function createMacroEconomicCalendarQueryService(deps: {
           const bounds = monthBounds(shiftMonth(input.asOf.slice(0, 7), offset))
           if (!bounds) return { state: 'unavailable', failureCode: 'query-input-invalid' }
           const meeting = deps.repository.listEffectiveMonthAsOf({ ...bounds, asOf: input.asOf, limit: macroEconomicCalendarQueryPolicy.monthResultLimit })
-            .filter((revision) => revision.eventFamily === 'fomc' && revision.scheduledDate >= input.asOf.slice(0, 10))
-            .sort((left, right) => left.scheduledDate.localeCompare(right.scheduledDate) || left.scheduledAt?.localeCompare(right.scheduledAt ?? '') || 0)[0]
-          if (meeting) return { state: 'available', meeting: { eventKey: meeting.eventKey, scheduledDate: meeting.scheduledDate, ...(meeting.scheduledAt ? { scheduledAt: meeting.scheduledAt } : {}) } }
+            .filter((revision) => revision.eventFamily === 'fomc')
+            .map((revision) => ({
+              revision,
+              // 会议时刻：源给的就用源的，没给就用约定时刻（FOMC 14:00 ET）。两者都没有才退回日期比较。
+              releaseAt: revision.scheduledAt ?? conventionReleaseInstant('fomc', revision.scheduledDate)
+            }))
+            .filter(({ revision, releaseAt }) => releaseAt === undefined
+              ? revision.scheduledDate >= input.asOf.slice(0, 10)
+              : Date.parse(releaseAt) >= Date.parse(input.asOf))
+            .sort((left, right) => (left.releaseAt ?? left.revision.scheduledDate)
+              .localeCompare(right.releaseAt ?? right.revision.scheduledDate))[0]
+          if (meeting) {
+            return {
+              state: 'available',
+              meeting: {
+                eventKey: meeting.revision.eventKey,
+                scheduledDate: meeting.revision.scheduledDate,
+                ...(meeting.revision.scheduledAt ? { scheduledAt: meeting.revision.scheduledAt } : {}),
+                ...(meeting.releaseAt === undefined ? {} : { releaseAt: meeting.releaseAt })
+              }
+            }
+          }
         }
         return { state: 'unavailable', failureCode: 'meeting-not-found' }
       } catch {

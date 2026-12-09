@@ -67,8 +67,11 @@ export type ReleaseAnalysisTriggerDecision = Readonly<{
 export function decideReleaseAnalysisTrigger(input: Readonly<{
   eventKey: string
   metricKeys: readonly string[]
+  /** 主测度的读数（保留给调用方；闸门现在按 `measures` 逐个判）。 */
   actual?: string
   consensus?: string
+  /** 这场发布里的全部测度：任一测度过线就排（用户 2026-12-10 成屋销售那一场）。 */
+  measures?: readonly LandedReleaseMeasure[]
   /** 这场发布的最高重要性档（用户 2026-12-03：三级及以下要「重要性判为高」）。 */
   importance?: 'high' | 'medium' | 'low'
 }>): ReleaseAnalysisTriggerDecision {
@@ -83,18 +86,31 @@ export function decideReleaseAnalysisTrigger(input: Readonly<{
   if (!tierTwo && input.importance !== 'high') {
     return { schedule: false, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.importanceBelowHigh }
   }
-  if (input.actual === undefined || input.consensus === undefined) {
-    return { schedule: false, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.noComparableValues }
-  }
-  const assessment = assessMarketCalendarSurprise(
-    { displayValue: input.actual }, { displayValue: input.consensus })
-  if (!exceedsSurpriseTrigger(assessment)) {
-    return { schedule: false, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.belowThreshold }
+  /**
+   * **一组里的任一测度过线就排**（用户 2026-12-10：成屋销售 COUNT 相对 4.38% 没到 5%，
+   * 而同一场的 MOM 低 4.2 个百分点——只看主测度就漏了整场）。
+   *
+   * 每个测度用同一套阈值口径（`exceedsSurpriseTrigger`），先到先得（按主测度在前、其余按码排序），
+   * `triggerBasis` 记下**是哪个测度、哪个口径**过的线。
+   */
+  const measures = input.measures !== undefined && input.measures.length > 0
+    ? input.measures
+    : [{ metricKey: input.metricKeys[0] ?? '', ...(input.actual === undefined ? {} : { actual: input.actual }), ...(input.consensus === undefined ? {} : { consensus: input.consensus }) }]
+  let comparable = 0
+  for (const measure of measures) {
+    if (measure.actual === undefined || measure.consensus === undefined) continue
+    comparable += 1
+    const assessment = assessMarketCalendarSurprise(
+      { displayValue: measure.actual }, { displayValue: measure.consensus })
+    if (!exceedsSurpriseTrigger(assessment)) continue
+    const basis = triggerBasisOf(assessment, measure.metricKey)
+    return { schedule: true, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.surprise, ...(basis === undefined ? {} : { triggerBasis: basis }) }
   }
   return {
-    schedule: true,
-    reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.surprise,
-    ...(triggerBasisOf(assessment) === undefined ? {} : { triggerBasis: triggerBasisOf(assessment)! })
+    schedule: false,
+    reasonCode: comparable === 0
+      ? releaseAnalysisTriggerPolicy.reasonCodes.noComparableValues
+      : releaseAnalysisTriggerPolicy.reasonCodes.belowThreshold
   }
 }
 
@@ -103,22 +119,32 @@ export function decideReleaseAnalysisTrigger(input: Readonly<{
  * 记的是**判定时的常量**，不是显示时再读一遍代码。
  */
 function triggerBasisOf(
-  assessment: ReturnType<typeof assessMarketCalendarSurprise>
+  assessment: ReturnType<typeof assessMarketCalendarSurprise>,
+  measureMetricKey: string
 ): MarketCalendarAnalysisTriggerBasis | undefined {
   if (assessment.presentation?.unit === 'pp') {
     return {
+      measureMetricKey,
       thresholdPp: marketCalendarSurprisePolicy.trigger.percentPoints,
       observedPp: Math.abs(assessment.absoluteDifference ?? 0)
     }
   }
   if (assessment.presentation?.unit === 'relative-percent' && assessment.relativeDifferencePercent !== null) {
     return {
+      measureMetricKey,
       thresholdRelativeFraction: marketCalendarSurprisePolicy.trigger.relativeFraction,
       observedRelativeFraction: Math.abs(assessment.relativeDifferencePercent) / 100
     }
   }
   return undefined
 }
+
+/** 一场发布里的一个测度（COUNT / MOM / YOY…）：闸门要逐个判，只看主测度会漏。 */
+export type LandedReleaseMeasure = Readonly<{
+  metricKey: string
+  actual?: string
+  consensus?: string
+}>
 
 export type LandedRelease = Readonly<{
   /** 发布事件键（同一场发布的多个码共用一条）。 */
@@ -129,8 +155,11 @@ export type LandedRelease = Readonly<{
   releasedAt: string
   /** 同一场发布里的全部指标码；事件类发布（FOMC）为空数组。 */
   metricKeys: readonly string[]
+  /** 主测度的读数（保留给调用方；闸门现在按 `measures` 逐个判）。 */
   actual?: string
   consensus?: string
+  /** 这场发布里的全部测度：任一测度过线就排（用户 2026-12-10 成屋销售那一场）。 */
+  measures?: readonly LandedReleaseMeasure[]
   /** 这场发布的最高重要性档（用户 2026-12-03：三级及以下要「重要性判为高」）。 */
   importance?: 'high' | 'medium' | 'low'
 }>
@@ -159,7 +188,8 @@ export function scheduleReleaseAnalysisOnLanding(analysisDatabase: DatabaseSync,
     eventKey: release.eventKey, metricKeys: release.metricKeys,
     ...(release.importance === undefined ? {} : { importance: release.importance }),
     ...(release.actual === undefined ? {} : { actual: release.actual }),
-    ...(release.consensus === undefined ? {} : { consensus: release.consensus })
+    ...(release.consensus === undefined ? {} : { consensus: release.consensus }),
+    ...(release.measures === undefined ? {} : { measures: release.measures })
   })
   if (!decision.schedule) {
     return { state: 'not-triggered', releaseKey, reasonCode: decision.reasonCode, rows: [] }
@@ -317,6 +347,10 @@ function toLandedRelease(bucket: readonly StandardReleaseRow[]): LandedRelease |
     firstScheduledDate: primary.first_scheduled_date,
     releasedAt,
     metricKeys: bucket.map((row) => row.metric_key),
+    measures: bucket.map((row) => {
+      const measure = safeValues(row.values_json)
+      return { metricKey: row.metric_key, ...(measure.actual === undefined ? {} : { actual: measure.actual }), ...(measure.consensus === undefined ? {} : { consensus: measure.consensus }) }
+    }),
     ...(highestImportanceOf(bucket) === undefined ? {} : { importance: highestImportanceOf(bucket)! }),
     ...(values.actual === undefined ? {} : { actual: values.actual }),
     ...(values.consensus === undefined ? {} : { consensus: values.consensus })
