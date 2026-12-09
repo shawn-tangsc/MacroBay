@@ -154,6 +154,9 @@ describe('十二生肖智能体', () => {
     // 方向与来源一致、但与当日已发生事实矛盾（价格在涨却写正在崩）同样退回。
     expect(review).toContain('与当日已发生的事实矛盾')
     expect(review).toContain('先过三条铁律')
+    // 通篇读不出爆点 = 退回重写（按论证问题处理，不当文笔问题）；回执五项缺一项也是 argument-unsound。
+    expect(review).toContain('没有爆点')
+    expect(review).toContain('交付回执五项')
   })
 
   it('写文章/选题技能带齐新判据：五段结构、禁元叙述、入口路由', () => {
@@ -211,11 +214,32 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('观点可以错')
     expect(write).toContain('观点必须与事实有关')
     expect(write).toContain('任一条不满足，整篇不合格')
+    // 用户 2026-12-09：观点可以由巳蛇自拟（含反共识）；放开的是来源，不是依据——
+    // 正文可以狠，回执必须全（五项：爆点／判断／依据／反证／失效条件）；正文不写「算我错」类失效条件句。
+    expect(write).toContain('正文可以狠，回执必须全')
+    expect(write).toContain('不许在回执里也挑')
+    expect(write).toContain('不许冒用')
+    expect(write).toContain('正文里不写失效条件')
+    expect(write).toContain('正文给读者，回执给审稿')
+    expect(write).toContain('五项必须齐')
+    // 用户 2026-12-09 定目标：赚曝光量，不是转发新闻——一句话说不出凭什么叫人点开，就不发。
+    expect(write).toContain('赚曝光量')
+    expect(write).toContain('不是转发新闻')
+    expect(write).toContain('凭什么叫人点开')
+    expect(write).toContain('爆点只许从三处来')
+    // 拿不到真实曝光数据：不许编「预计曝光 X」。
+    expect(write).toContain('量不到不许编')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
     expect(angle).toContain('priceRelevance')
     expect(angle).toContain('equityDimension')
+    // 选题前置一关：写不出「凭什么叫人点开／转发」就不选它；观点可以自拟，但不许冒用角色结论。
+    // 断 B5 正文里的判据句，不断小节标题——标题也含「能不能爆」，断它会假绿。
+    expect(angle).toContain('这是比「值不值得写」')
+    expect(angle).toContain('说不出一条爆点就换下一条')
+    expect(angle).toContain('自拟观点')
+    expect(angle).toContain('不许冒用')
   })
 
   it('shows up in the bypass roster: presets and id list both follow this table', () => {
