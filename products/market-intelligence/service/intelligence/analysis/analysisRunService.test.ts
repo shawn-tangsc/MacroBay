@@ -169,3 +169,20 @@ function makeSnapshot(id: string, eventGroupId: string, createdAt: string, snaps
 function makeRun(id: string, eventGroupId: string, snapshotId: string, snapshotHash: string): AnalysisRun {
   return { id, schemaVersion: 1, analysisKind: 'market', eventGroupId, snapshotId, snapshotHash, analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', idempotencyKey: id, status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: null, modelId: null, validationMode: null, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1', promptVersion: 'market-analysis-v1', skillVersion: 'market-analysis-v1', outputSchemaVersion: 1, jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, queuedAt: asOf, startedAt: null, completedAt: null }
 }
+
+/**
+ * 重跑身份（用户 2026-12-09）：这一条是「重跑哪一条」而不是普通新跑。
+ * 没传就保持首跑语义（null / 1）——既有调用一字不变。
+ */
+it('writes who this run is a retry of, and which attempt it is, when the caller says so', () => {
+  const enqueueRun = vi.fn((run: Record<string, unknown>) => ({ created: true, run }))
+  const service = createAnalysisRunService({ repository: { enqueueRun } as never, now: () => asOf, idFactory: () => 'mi-ar-2' })
+  service.enqueue({
+    analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'h',
+    analysisPhase: 'correction', triggerKey: 'manual.refresh', retryOfRunId: 'mi-ar-1', attempt: 2
+  })
+  expect(enqueueRun.mock.calls[0]![0]).toMatchObject({ retryOfRunId: 'mi-ar-1', attempt: 2 })
+  // 不传时仍是首跑语义。
+  service.enqueue({ analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'h', analysisPhase: 'initial', triggerKey: 'calendar.refresh' })
+  expect(enqueueRun.mock.calls[1]![0]).toMatchObject({ retryOfRunId: null, attempt: 1 })
+})

@@ -57,6 +57,12 @@ export type AnalysisRunEnqueueInput = Readonly<{
   snapshotHash: string
   analysisPhase: AnalysisPhase
   triggerKey: string
+  /**
+   * 这一次是「重跑哪一条」（用户 2026-12-09）：读者点重新生成时，运行行要能指出原运行，
+   * `attempt` 跟着递增。没传就是首跑（null / 1），既有调用一字不变。
+   */
+  retryOfRunId?: string | null
+  attempt?: number
   /** Absent for a run queued before the model could be known; the invocation then follows the platform default. */
   model?: AnalysisRunModelRef | null
   /** Which criterion the trigger-focus rule will use; decided at freeze, stored so passes can be grouped. */
@@ -92,7 +98,7 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
       triggerEventKey: input.triggerEventKey ?? null,
       eventGroupId: input.eventGroupId, snapshotId: input.snapshotId,
       snapshotHash: input.snapshotHash, analysisPhase: input.analysisPhase, triggerKey: input.triggerKey,
-      idempotencyKey: buildAnalysisIdempotencyKey(input), status: 'queued', attempt: 1, retryOfRunId: null,
+      idempotencyKey: buildAnalysisIdempotencyKey(input), status: 'queued', attempt: input.attempt ?? 1, retryOfRunId: input.retryOfRunId ?? null,
       modelProviderId: input.model?.providerId ?? null, modelId: input.model?.modelId ?? null, policyVersion: analysisRunPolicy.version,
       promptVersion: line.promptVersion, skillVersion: line.skillVersion, outputSchemaVersion: line.outputSchemaVersion,
       jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: input.validationMode ?? null, queuedAt, startedAt: null, completedAt: null

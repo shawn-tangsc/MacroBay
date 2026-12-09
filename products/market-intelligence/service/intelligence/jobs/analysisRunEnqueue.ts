@@ -40,6 +40,9 @@ export type EnqueueAnalysisRunInput = Readonly<{
   asOf: string
   /** 按条解读才有：主触发条目，会随载荷进冻结，写触发指针。 */
   triggeredItemId?: string
+  /** 读者重跑：原运行 id 与第几次（默认 null / 1，冻结载荷原样带到运行行）。 */
+  retryOfRunId?: string | null
+  attempt?: number
   /**
    * 这次运行的模块身份（Chief 2026-12-07：宏观页「叫辰龙解读」用 `manual.refresh` + `ust-rates`）。
    * 署名、来源分类、徽记都按它取；信号那条路本来就带，这里只是把手动这条也接上。
@@ -78,6 +81,8 @@ export function createAnalysisRunEnqueuer(deps: Readonly<{
           eventGroupId: input.eventGroupId, triggerKey: input.triggerKey, analysisPhase: input.analysisPhase, asOf: input.asOf,
           analysisKind: input.analysisKind,
           ...(input.moduleId === undefined ? {} : { moduleId: input.moduleId }),
+          ...(input.retryOfRunId === undefined || input.retryOfRunId === null ? {} : { retryOfRunId: input.retryOfRunId }),
+          ...(input.attempt === undefined ? {} : { attempt: input.attempt }),
           ...(input.triggeredItemId ? { triggeredItemId: input.triggeredItemId } : {})
         }
       })
