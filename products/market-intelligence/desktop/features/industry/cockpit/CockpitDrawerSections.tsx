@@ -14,6 +14,7 @@ import { Popover } from '@platform/ui/components/popover'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
 import { PositioningPanel } from '../positioning/PositioningPanel'
+import { WindowTabs } from '../positioning/positioningWindowTabs'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
 import { CockpitLiquidationBars } from './CockpitLiquidationBars'
 import {
@@ -195,11 +196,17 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         * 持仓名义额 + 资金费率：**直接复用页面那张图**（用户 2026-12-09：「持仓你就用外面的持仓卡片就行了」）。
         * 同一组件、同一份 hook 数据，抽屉里不再自绘第二套；宽度由容器给（图本身 `width: 100%`）。
         */}
-      <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info>
+      <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info
+        /* 7 天 / 24 小时切换搬到段头右侧（用户 2026-12-10）：嵌入卡自带的那行卡头已经去掉，
+           切换仍是同一个组件、同一份 `window` 状态，不新造第二个控件。 */
+        action={props.positioningText === undefined
+          ? undefined
+          : <WindowTabs window={props.window} onWindowChange={props.onWindowChange} text={props.positioningText} />}>
         {/*
           * **整张持仓卡原样搬进来**（用户 2026-12-09：「这个卡片一模一样搬」）：
-          * 卡头（含观测时间与 7 天/24 小时切换）、左列 BTC/ETH 两块摘要、持仓名义额双线、
-          * 资金费率 8h 柱、x 轴时刻——全是页面那一份实现，抽屉里不重画任何一块。
+          * 左列 BTC/ETH 两块摘要、持仓名义额双线、资金费率 8h 柱、x 轴时刻——全是页面那一份实现。
+          * 嵌入模式（2026-12-10）不再画它自带的那行卡头（绿点 +「永续持仓与资金费率 · Binance USDT 永续」
+          * + 观测时间）：段头已有一行标题、读时刻页头已有，两行标题说的是同一件事。
           */}
         {props.positioning !== undefined && props.funding !== undefined && props.positioningText !== undefined
           ? <PositioningPanel variant="embedded"
