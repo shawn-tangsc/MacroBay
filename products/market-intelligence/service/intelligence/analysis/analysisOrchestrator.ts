@@ -131,6 +131,21 @@ export function createAnalysisOrchestrator(deps: Readonly<{
   /** 记下这次是谁写的（DSH 生肖 bot 的真实 bot id）。产品侧作者不写，留空。 */
   recordRunAuthor?: (runId: string, botId: string) => boolean
   /**
+   * 资金面工作记录（用户 2026-12-09 批的设计）：只记「这次工作做了什么」。
+   *
+   * **不是闸门**：包在 try 里调用——写记录失败不许影响读者能看的结论，也不许让运行判失败。
+   * 只有 `capital` / `capital-quiet` 两档会走到它（实现里自己判档）。
+   */
+  onCapitalWorkCompleted?: (input: Readonly<{
+    runId: string
+    profileId: string
+    triggerKey: string
+    asOf: string
+    modelCalls: number
+    facts: readonly Readonly<{ metric: string; value: number | null; observedAt?: string }>[]
+    narrative?: Readonly<{ direction?: string; confidence?: string }> | null
+  }>) => void
+  /**
    * 盘口档走五问（用户 17:3x：需要结构化的小问题只在那一问里结构化）。
    * 由装配处显式打开；测试替身不传就仍走原来的一问大 JSON。
    */
@@ -321,7 +336,21 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       }
       // 映射成记录（结论三段 + 四段人话）在 `analysisSessionDialogueRecord`：两档形状不同，
       // 编排器只取结果，不在这里判断「哪一段该并进哪一段」。
-      const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId), repository: deps.repository, run: runRecord }) // 按实际用了哪一档建（14:12 真机：按入参建，结论落成缺口句）
+      const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId), repository: deps.repository, run: runRecord })
+      // 记账不改结果：写一行台账，写不进去只留日志。模型调用数取 IO 记录的真实条数，不填占位。
+      try {
+        deps.onCapitalWorkCompleted?.({
+          runId: runRecord.id,
+          profileId: dialogue.profileId,
+          triggerKey: runRecord.triggerKey,
+          asOf: withChange.asOf,
+          modelCalls: deps.repository.analysisIo?.readByRunId(runRecord.id).length ?? 0,
+          facts: (withChange.facts ?? []) as never,
+          narrative: (value as { sessionNarrative?: { direction?: string; confidence?: string } }).sessionNarrative ?? null
+        })
+      } catch {
+        // 台账是附带品：它的失败不许变成分析的失败。
+      } // 按实际用了哪一档建（14:12 真机：按入参建，结论落成缺口句）
       const withWork = withFearGreedWork(value, { profileId: sessionProfileOf(dialogue.profileId).id, run: runRecord, repository: deps.repository, sessionNarrative: value.sessionNarrative, asOf: withChange.asOf, facts: withChange.facts ?? [], caveats: withChange.caveats ?? [], questionIds: sessionProfileOf(dialogue.profileId).questions.map(question => question.id), answers: dialogue.answers, gaps: dialogue.gaps }) // 寅虎工作记录：只挂事实，不参与判定
       validated = { ok: true, value: withWork, redactions: [], notApplicable: [] }
       invocation = { ok: true, output: value, providerId: 'dsh', modelId: 'dialogue', trace: { taskId: runRecord.id, durationMs: 0 } }

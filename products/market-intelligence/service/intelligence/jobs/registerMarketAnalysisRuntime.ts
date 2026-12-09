@@ -12,6 +12,8 @@ import { buildMarketAnalysisVerificationObservations, readFundingHistory } from 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { countAnalysisRuns, lastAutoRunAt } from '../analysis/analysisRunCounter'
+import { createCapitalWorkWriter } from '../analysis/capitalWorkRecordWriter'
+import { createCapitalWorkRecordStore } from '../store/capitalWorkRecordStore'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis/analysisSignificanceGate'
 import { createAnalysisSlotTick } from '../analysis/analysisSlotTick'
 import type { SessionSlotInstant } from '../analysis/analysisSlotCoverage'
@@ -164,6 +166,16 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   // 一个库一条连接：待跑表（日历发布分析）与账本同库，各开一条会在并发写时互撞。
   const analysisSqlite = createMarketAnalysisSqlite(`${input.dataDir}/market-analysis.sqlite`)
   const repository = createMarketAnalysisRepository({ storage: analysisSqlite })
+  /**
+   * 资金面工作记录（用户 2026-12-09）：与殿同一个库，一行一次工作。
+   * 写失败只留日志——台账不改分析结果（`createCapitalWorkWriter` 内部已包 try）。
+   */
+  const capitalWorkRecords = createCapitalWorkRecordStore(analysisSqlite.database)
+  const writeCapitalWorkRecord = createCapitalWorkWriter({
+    append: (record) => capitalWorkRecords.append(record),
+    log: (line) => { console.log(JSON.stringify(line)) },
+    previousRunOf: (day) => day === null ? null : (capitalWorkRecords.listByStablecoinDay(day).at(-1)?.runId ?? null)
+  })
   // 缺 settingsService 不是常态：三道门会一起消失，接线模块会留下 MI_ANALYSIS_MODEL_WIRING_MISSING。
   const modelWiring = createAnalysisModelWiring(input.settingsService, repository.recordRunModel)
   const groups = createEventGroupService({ now, idFactory: () => `mi-eg-${randomUUID()}` })
@@ -196,6 +208,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(repository.recordRunAuthor === undefined
       ? {}
       : { recordRunAuthor: (runId: string, botId: string) => repository.recordRunAuthor!(runId, botId) }),
+    onCapitalWorkCompleted: writeCapitalWorkRecord,
     now,
     idFactory: () => randomUUID(),
     ...(input.getAppLanguage ? { getLanguage: input.getAppLanguage } : {}),
