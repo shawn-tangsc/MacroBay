@@ -37,6 +37,7 @@ import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
 import { dialogueTriggerInputsOf } from './analysisDialogueTriggerInputs'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
@@ -278,7 +279,17 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     let validated: AnalysisLineValidationResult | undefined
     /** 盘口档走五问（用户 17:3x）：这一轮不再要一份大 JSON。 */
     let dialogueUsed = false
-    if (deps.sessionDialogue === true && isDialogueRun) {
+    // 新闻线走四轮问答（用户 2026-12-09）：判据在 `newsInterpretationRoundsRun`，这里只接线。
+    const newsRounds = await newsRoundsWiringOf({ run: runRecord, authorInvocation, snapshot: withChange as never, ...(proseLanguage === undefined ? {} : { proseLanguage }), timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, ...(signal === undefined ? {} : { signal }) })
+    let newsRoundsUsed = false
+    if (newsRounds !== undefined) {
+      if (!newsRounds.ok) return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, newsRounds.detailCode ?? newsRounds.errorCode)
+      validated = { ok: true, value: newsRounds.body as never, paragraphs: newsRounds.paragraphs, redactions: [], notApplicable: [], ...(newsRounds.audienceText === undefined ? {} : { audienceText: newsRounds.audienceText }) }
+      invocation = { ok: true, output: newsRounds.body as never, providerId: 'dsh', modelId: 'news-rounds', trace: { taskId: runRecord.id, durationMs: 0 } }
+      newsRoundsUsed = true
+      dialogueUsed = true // 已有输出：跳过下面那次结构化调用与修复轮（与盘口同一条）。
+    }
+    if (!newsRoundsUsed && deps.sessionDialogue === true && isDialogueRun) {
       const profile = sessionProfileOf(sessionProfileId)
       const invoking = authorInvocation ?? deps.structuredModelInvocation
       // 散文调用：`invoke` 会按 JSON 解析，Q1–Q3 的人话会变成 invalid-json（2026-12-06 真机）。
@@ -433,15 +444,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // 新闻线的身份行与「引用这条新闻」都在它自己的形状里：身份行在 `paragraphs.summary`（校验时
     // 已前置），新闻证据是 `what.evidenceRefId`（校验第 3 条已要求它等于快照触发指针）。市场线的
     // `conclusion.summary` / `evidenceRefs` 在新闻输出里不存在，直接读会永远判「身份缺失」。
-    // 身份行改由**代码前置**（2026-12-03）：模型只写后四段，发布前在这里补第一段。
-    // 这一步必须在建 newsView 与 persist 之前——两处读的是同一个对象。
-    // 身份行由代码前置（2026-12-03）：模型只写后四段。`validated` 是只读结果，所以覆盖
-    // `value.paragraphs` —— persist 读的就是 `validated.value`。
-    // 身份行：新闻线由校验算好（`validated.identityLine`）；市场线不返回它，但同一个函数已经
-    // 在 `newsRule` 里算过——自动舆情走市场线，不取这一份就永远前置不到（2026-12-04 实证）。
-    // 新闻线的三段**带着身份行**由校验算好（`validated.paragraphs`）；`validated.value` 是结构化
-    // body，没有 `paragraphs` 字段。编排器过去在 `value.paragraphs` 上找它，于是检查读到空串、
-    // 恒判「缺前缀」（2026-12-07 生产：运行跑了 15 秒，报 news-identity-prefix-missing）。
+    // 身份行由代码前置（2026-12-03/12-07）：新闻线读校验算好的三段，市场线（自动舆情走这条）
+    // 前置到 `conclusion.summary`。两处都必须在建 newsView 与 persist 之前完成。
     const validatedParagraphs = validated.ok && 'paragraphs' in validated ? validated.paragraphs : undefined
     const identityLine = validated.ok ? (validated.identityLine ?? newsRule?.identityLine) : undefined
     if (validated.ok && identityLine !== undefined && validatedParagraphs === undefined) {
@@ -462,15 +466,12 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     }
     const newsView = validated.ok && identityLine !== undefined
       ? {
-        // 读**改写后**的那一份（`value.paragraphs`），否则前置白做了。
         conclusion: {
-          // 新闻线读校验算好的那三段（已带身份行）；市场线（自动舆情走这条）读 `conclusion`。
           summary: validatedParagraphs?.summary
             ?? (validated.value as { conclusion?: { summary?: string } }).conclusion?.summary
             ?? ''
         },
-        // 新闻线把「这条新闻」写在 `what.evidenceRefId`；市场线（自动舆情走这条）写在
-        // `evidenceRefs` 数组里。两种线共用这一处判断，读错那一份就会误判「没引用这条新闻」。
+        // 新闻线写在 `what.evidenceRefId`，市场线写在 `evidenceRefs` 数组。
         evidenceRefs: Array.isArray((validated.value as { evidenceRefs?: unknown }).evidenceRefs)
           ? (validated.value as { evidenceRefs: unknown[] }).evidenceRefs.filter(
             (id): id is string => typeof id === 'string' && id.length > 0
@@ -480,11 +481,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
           )
       }
       : validated.ok ? validated.value : undefined
-    // **判据必须读校验侧拼进去的那一行**（2026-12-03 生产实证）：`newsValidation` 用
-    // `context.proseLanguage` 拼身份行，而这里早先另用 `proseLanguage ?? 'zh-CN'` 又算了一遍；
-    // 两个语言档给出的是两句不同的话，于是「已经拼上」的正文被判「缺前缀」——今天 5 条全挂在这。
-    // 现在只认 `validated.identityLine`（校验那条链自己拼进去的那一句）。
-    const newsProblem = newsView === undefined ? undefined : newsIdentityRejectionOf(
+    // 判据只认校验侧拼进去的那一句（`validated.identityLine`），不在这里另算一遍。
+    const newsProblem = newsRoundsUsed || newsView === undefined ? undefined : newsIdentityRejectionOf(
       identityRuleForCheck(newsRule, validated.ok ? validated.identityLine : undefined),
       newsView
     )
