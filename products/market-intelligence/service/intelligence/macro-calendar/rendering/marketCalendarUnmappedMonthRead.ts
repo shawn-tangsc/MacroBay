@@ -106,6 +106,7 @@ export function listUnmappedCalendarObservationsForRendering(
   // **一条都不许藏**（用户 2026-11-18）：这个页签就是「所有没进日历的东西」，四类全列，
   // 原因用列区分、可筛选；下面这几个计数只用于诊断参考（谁多谁少一眼看得出）。
   let noStandardRow = 0
+  let duplicates = 0
   let events = 0
   let noCode = 0
   let periodUnresolved = 0
@@ -120,6 +121,7 @@ export function listUnmappedCalendarObservationsForRendering(
     // **一条都不许藏**（用户 2026-11-18）：没进日历的东西全部列出来，原因用列区分；
     // 计数照旧统计，供诊断参考。
     if (row.reason === 'no-standard-row') noStandardRow += 1
+    if (row.reason === 'duplicate') duplicates += 1
     // **事件单独一页**（用户 2026-11-18）：判据只看源自己的 `eventKind`（不是标题字面），
     // 事件不参与映射，所以从「未映射」里分出去，进事件页只读展示。
     if (row.reason === 'unknown-event-type') events += 1

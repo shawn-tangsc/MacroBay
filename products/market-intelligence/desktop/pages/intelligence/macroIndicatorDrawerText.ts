@@ -223,7 +223,7 @@ export const macroIndicatorDrawerText = {
       mappingUnmappedReasons: {
         'no-code': '没有对应的码', 'period-unresolved': '源没给统计期', 'no-standard-row': '没进标准表',
         'unknown-event-type': '事件，不是指标', 'missing-country': '源没给国家', 'bad-identity': '认不出是什么',
-        'no-values': '这次没带数值'
+        'no-values': '这次没带数值', duplicate: '同一期已经有值（重复投递）'
       },
       mappingReasonFilter: '按原因筛选', mappingReasonAll: '全部原因',
       /* 分级用星级：列里和筛选项同一套写法；读屏名写全（「一级（三颗星）」），不只念符号。 */
@@ -426,7 +426,7 @@ export const macroIndicatorDrawerText = {
       mappingUnmappedReasons: {
         'no-code': 'No matching code', 'period-unresolved': 'Source gave no period', 'no-standard-row': 'Not in the standard table',
         'unknown-event-type': 'Event, not an indicator', 'missing-country': 'Source gave no country', 'bad-identity': 'Cannot identify',
-        'no-values': 'No values in this release'
+        'no-values': 'No values in this release', duplicate: 'This period already has a value (duplicate delivery)'
       },
       mappingReasonFilter: 'Filter by reason', mappingReasonAll: 'All reasons',
       mappingTierStars: { '1': '★★★', '2': '★★', '3': '★', other: '—' },

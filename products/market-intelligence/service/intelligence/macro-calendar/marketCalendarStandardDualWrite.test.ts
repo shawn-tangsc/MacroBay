@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
 import { narwhalSourceEventIdForIdentity } from './marketCalendarMetricIdentity'
+import { mergedReasonOf } from './marketCalendarUnmappedGrouping'
 
 const key = (metricKey: string, periodKey = '2026-10') =>
   JSON.stringify(['narwhal', 'macro-calendar-narwhal-economic-data', 'zh',
@@ -151,5 +152,97 @@ describe('同身份同日两份发布（夹具，不靠真实数据）', () => {
     expect(row.value_state).toBe('present')
     expect(ids.map((entry) => entry.source_event_id)).toEqual(['empty-shell', 'with-values'])
     expect(counts.mergedSameDay).toBe(1)
+  })
+})
+
+/**
+ * **同一 (国家, 码, 期次) 只许一行**（用户 2026-12-09 拍板，Chief 定「先做数据正确」）。
+ *
+ * 真库形态：10 月 CPI 早已在 11-10 发布，源 12 月换了一个 `source_event_id` 又发一遍、排期改成 12-10，
+ * 主键（含 first_scheduled_date）于是多插一行——同一天出现两条同名。
+ */
+describe('同码同期闸门', () => {
+  const seed = (database: DatabaseSync, over: Readonly<Record<string, unknown>> = {}) => {
+    ensureCalendarStandardTables(database)
+    return dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1',
+      observedAt: '2026-11-10T13:31:00.000Z',
+      rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-11-10',
+        scheduledAt: '2026-11-10T13:30:00.000Z', sourceEventId: 'oct-1', kind: 'indicator' as const,
+        identityKind: 'code' as const, status: 'published' as const, actual: '0.4%', ...over
+      }] as never })
+  }
+  const rows = (database: DatabaseSync) => database.prepare(`select metric_key, period_key, scheduled_date,
+      first_scheduled_date, values_json from mi_calendar_events where metric_key = 'US.CPI.SA.MOM' order by first_scheduled_date`).all() as
+    Array<Record<string, unknown>>
+
+  it('① 同码同期已有（已发布）行 + 源换 id 重发：仍只有一行，并停靠成 duplicate', () => {
+    const database = new DatabaseSync(':memory:')
+    seed(database)
+    // 换 id、排期改成 12-10、值相同——这正是真库 12-10 那一行的形状。
+    dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1', observedAt: '2026-11-30T03:13:42.478Z',
+      rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-12-10',
+        scheduledAt: '2026-12-10T13:30:00.000Z', sourceEventId: 'dec-reissue-1', kind: 'indicator' as const,
+        identityKind: 'code' as const, status: 'unknown' as const, actual: '0.4%'
+      }] as never })
+    expect(rows(database)).toHaveLength(1)
+    expect(rows(database)[0]).toMatchObject({ scheduled_date: '2026-11-10', first_scheduled_date: '2026-11-10' })
+    // **不许静默丢**：停靠进未映射，原因必须是 duplicate（不是 no-standard-row）
+    const parked = database.prepare(`select reason, raw_json from mi_calendar_unmapped where source_key = 'dec-reissue-1'`)
+      .all() as Array<{ reason: string; raw_json: string }>
+    expect(parked.map((row) => row.reason)).toEqual(['duplicate'])
+    expect(JSON.parse(parked[0]!.raw_json)).toMatchObject({ metricKey: 'US.CPI.SA.MOM', duplicateOf: '2026-11-10' })
+    database.close()
+  })
+
+  it('② 真改期（这一期还没有值）：显示日期更新，不新增行', () => {
+    const database = new DatabaseSync(':memory:')
+    seed(database, { sourceEventId: 'oct-pending', status: 'scheduled' as const, actual: undefined })
+    dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1', observedAt: '2026-11-20T00:00:00.000Z',
+      rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-11-20',
+        scheduledAt: '2026-11-20T13:30:00.000Z', sourceEventId: 'oct-moved', kind: 'indicator' as const,
+        identityKind: 'code' as const, status: 'scheduled' as const, actual: '0.3%'
+      }] as never })
+    expect(rows(database)).toHaveLength(1)
+    expect(rows(database)[0]).toMatchObject({ scheduled_date: '2026-11-20', first_scheduled_date: '2026-11-10' })
+    database.close()
+  })
+
+  /**
+   * 同一期的**第二次真实发布**（终值/修订，值不同）照常各成一行——既有设计。
+   * 红证：把「值相同才判重复」放宽成「同期有行就判重复」→ 终值被吞掉，只剩一行。
+   */
+  it('④ 同期第二份发布值不同（终值/修订）：照常两行，不许当重复吞掉', () => {
+    const database = new DatabaseSync(':memory:')
+    seed(database)
+    dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1', observedAt: '2026-11-24T00:00:00.000Z',
+      rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-11-24',
+        scheduledAt: '2026-11-24T13:30:00.000Z', sourceEventId: 'oct-final', kind: 'indicator' as const,
+        identityKind: 'code' as const, status: 'published' as const, actual: '0.5%'
+      }] as never })
+    expect(rows(database)).toHaveLength(2)
+    expect((database.prepare(`select count(*) n from mi_calendar_unmapped`).get() as { n: number }).n).toBe(0)
+    database.close()
+  })
+
+  it('③ 停靠原因只有 duplicate 一个来源；合并后的原因也不许被改写成 no-standard-row', () => {
+    const database = new DatabaseSync(':memory:')
+    seed(database)
+    dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1', observedAt: '2026-11-30T03:13:42.478Z',
+      rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-12-10',
+        scheduledAt: '2026-12-10T13:30:00.000Z', sourceEventId: 'dec-reissue-2', kind: 'indicator' as const,
+        identityKind: 'code' as const, status: 'unknown' as const
+      }] as never })
+    const parked = database.prepare(`select reason from mi_calendar_unmapped where source_key = 'dec-reissue-2'`)
+      .get() as { reason: string }
+    expect(parked.reason).toBe('duplicate')
+    // 合并判据：这一条没有标准行（hasStandardRow=false），但原因必须保持 duplicate
+    expect(mergedReasonOf([{ sourceId: 'dec-reissue-2', scheduledDate: '2026-12-10', title: 'CPI', reason: 'duplicate', hasStandardRow: false }]))
+      .toBe('duplicate')
+    database.close()
   })
 })

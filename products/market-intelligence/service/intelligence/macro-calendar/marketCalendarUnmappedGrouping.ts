@@ -36,6 +36,12 @@ export function groupKeyOf(row: UnmappedGroupable): string {
  */
 export function mergedReasonOf(group: readonly UnmappedGroupable[]): string {
   if (group.some((row) => row.reason === 'unknown-event-type')) return 'unknown-event-type'
+  /**
+   * **重复投递优先于「没进标准表」**：它的 `hasStandardRow` 是 false（重复那条的源内 id 确实没进表），
+   * 但那一期在表里、而且有值。按 `no-standard-row` 报等于说「我们没写进去」——与事实相反，
+   * 而且会让人去补映射（修法方向错）。判据只这一处（用户 2026-12-09）。
+   */
+  if (group.some((row) => row.reason === 'duplicate')) return 'duplicate'
   const withStandardRow = group.filter((row) => row.hasStandardRow)
   if (withStandardRow.length === 0) return 'no-standard-row'
   if (withStandardRow.some((row) => row.reason === 'no-code')) return 'no-code'

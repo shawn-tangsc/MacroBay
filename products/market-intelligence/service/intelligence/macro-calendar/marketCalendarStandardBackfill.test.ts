@@ -351,8 +351,9 @@ describe('旧源重放：只补历史，不覆盖新源', () => {
      */
     expect(report.indicator).toBe(3)
     expect(report.unmapped['period-unresolved']).toBe(1)
-    // 两条 17 日的发布落成同一行（同期 + 同首次排期），18 日那条另一行。
-    expect(database.prepare('select count(*) as c from mi_calendar_events').get()).toEqual({ c: 2 })
+    // 两条 17 日的发布落成同一行（同期 + 同首次排期）；18 日那条与它同码同期、同值——
+    // **2026-12-09 起**按「同码同期只许一行」停靠成 duplicate，不再插第二行。
+    expect(database.prepare('select count(*) as c from mi_calendar_events').get()).toEqual({ c: 1 })
     const unmapped = database.prepare(`select reason from mi_calendar_unmapped where source_key = '["900",2]'`)
       .all() as Array<{ reason: string }>
     expect(unmapped.map((row) => row.reason)).toEqual(['period-unresolved'])

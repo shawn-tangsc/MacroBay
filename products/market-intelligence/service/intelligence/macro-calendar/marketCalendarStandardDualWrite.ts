@@ -8,7 +8,7 @@ import { nameForMetricKey } from './marketCalendarCodeNames'
 const EVENT_KINDS: readonly string[] = ['central-bank-activity', 'financial-event']
 import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
 import { resolveSameSourceIdentityTarget } from './marketCalendarSameIdentityWrite'
-import { calendarStandardTablePolicy, findCalendarStandardRowBySource, promoteCalendarStandardRowToCode,
+import { calendarStandardTablePolicy, findCalendarStandardRowBySource, hasActualValue, promoteCalendarStandardRowToCode,
   recordCalendarSourceId, recordCalendarUnmapped, upsertCalendarStandardRow,
   CalendarValueShapeError, type CalendarIdentityKind, type CalendarReleaseStatus,
   type CalendarUnmappedReason } from './marketCalendarStandardTable'
@@ -134,6 +134,72 @@ export function dualWriteMeasureRows(
       const existing = findCalendarStandardRowBySource(database, {
         sourceProviderId: input.providerId, sourceEventId: row.sourceEventId
       })
+      /**
+       * **同一 (国家, 码, 期次) 只许一行**（用户 2026-12-09 拍板，Chief 定「先做数据正确」）。
+       *
+       * 源换一个 `source_event_id` 重发同一期、排期也变了时，主键（含 `first_scheduled_date`）
+       * 会把它当「新的一行」插进来——真库 12-10 那三条同名行就是这么来的（10 月数据早已发布，
+       * 源在 12 月又发了一遍，两条都留在日历上）。
+       *
+       * 两种后果分开处理：
+       * - 这一期**已经发布**（有 actual）→ 判定为重复，停靠进未映射（`reason=duplicate`），不插第二行；
+       * - 这一期**还没发布** → 视为同一次发布改期：把这一笔指向已有行，只更新显示日期，不新增行。
+       * 事件码（`evt.*`）与源内身份不走这道闸：它们本来就不共享「期次」这个身份。
+       */
+      /**
+       * 只对**同一个来源**、**排期真的变了**的那一形生效：同一天换 id 重发是同城两条观测，
+       * 交给既有的审计去重（推进 `last_seen_at`）；跨来源写同一身份是「来源同权」，
+       * 也照旧各写各的。闸门只挡「换排期重发」这一种。
+       */
+      const samePeriod = existing === undefined && !isSourceIdentity && !isEventCode
+        ? database.prepare(`select first_scheduled_date, scheduled_date, value_state, values_json
+            from ${calendarStandardTablePolicy.eventsTable}
+            where country_code = ? and metric_key = ? and period_key = ? and source_event_id <> ?
+              and source_provider_id = ? and scheduled_date <> ?
+            order by scheduled_date desc limit 1`)
+          .get(toAlpha2Country(row.countryCode), row.metricKey, row.periodKey, row.sourceEventId,
+            input.providerId, row.scheduledDate) as
+          { first_scheduled_date: string; scheduled_date: string; value_state: string | null
+            values_json: string } | undefined
+        : undefined
+      const samePeriodValues = readValuesJson(database, {
+        countryCode: toAlpha2Country(row.countryCode), metricKey: row.metricKey, periodKey: row.periodKey,
+        firstScheduledDate: samePeriod?.first_scheduled_date ?? row.scheduledDate
+      })
+      /**
+       * 「重复」与「终值/修订」必须分开：同一期真的会有第二次发布（密歇根初值/终值、二读 GDP），
+       * 那是**另一行**，值也不同；重复投递是**同一份数**换个 `source_event_id` 再发一次。
+       * 判据因此看值：这一笔带的每个测度都与已有行一致（或这一笔根本没带值）→ 重复；
+       * 只要有一个测度不同 → 是终值/修订，照常各成一行（既有设计）。
+       */
+      const duplicatesPublished = samePeriod !== undefined
+        && (samePeriod.value_state === 'present' || hasActualValue(String(samePeriod.values_json ?? '{}')))
+        && [row.actual, row.previous, row.consensus].every((incoming, index) => {
+          if (incoming === undefined || incoming.trim() === '') return true
+          const field = (['actual', 'previous', 'consensus'] as const)[index]!
+          return (samePeriodValues[field] ?? '').trim() === incoming.trim()
+        })
+      if (samePeriod !== undefined && !duplicatesPublished) {
+        // 还没发布或值不同：同一次发布改期 / 终值 → 不在这里判重复（改期走已有行，终值照常新增）。
+      } else if (samePeriod !== undefined) {
+        reasons.duplicate += 1
+        recordCalendarUnmapped(database, {
+          providerId: input.providerId, sourceKey: row.sourceEventId, detectedAt: input.observedAt,
+          rawJson: JSON.stringify({
+            metricKey: row.metricKey, periodKey: row.periodKey, countryCode: toAlpha2Country(row.countryCode),
+            scheduledDate: row.scheduledDate, duplicateOf: samePeriod.first_scheduled_date
+          }),
+          reason: 'duplicate'
+        })
+        continue
+      }
+      /**
+       * **只有「这一期还没值」才算改期**（写到已有行、只挪显示日期）。
+       * 已经有值、而这一笔的值不同 → 那是终值/修订，必须各成一行，不能借着「改期」把值盖掉。
+       */
+      const rescheduledTo = samePeriod !== undefined && !duplicatesPublished
+        && samePeriod.value_state !== 'present' && !hasActualValue(String(samePeriod.values_json ?? '{}'))
+        ? samePeriod.first_scheduled_date : undefined
       // 同身份同日的**另一份发布**：先数出来再写（值取并集、两个 id 都留痕）。
       if (existing === undefined) {
         const collision = database.prepare(`select source_event_id from ${calendarStandardTablePolicy.eventsTable}
@@ -173,7 +239,8 @@ export function dualWriteMeasureRows(
         countryCode: toAlpha2Country(row.countryCode),
         metricKey: resolved?.metricKey ?? existing?.metricKey ?? row.metricKey,
         periodKey: resolved?.periodKey ?? existing?.periodKey ?? row.periodKey,
-        firstScheduledDate: resolved?.firstScheduledDate ?? existing?.firstScheduledDate ?? row.scheduledDate
+        firstScheduledDate: resolved?.firstScheduledDate ?? existing?.firstScheduledDate
+          ?? rescheduledTo ?? row.scheduledDate
       }
       const existingValues = readValuesJson(database, targetIdentity)
       /**
@@ -221,9 +288,9 @@ export function dualWriteMeasureRows(
         countryCode: row.countryCode, metricKey: row.metricKey, periodKey: row.periodKey,
         scheduledDate: row.scheduledDate,
         ...(row.scheduledAt === undefined ? {} : { scheduledAt: row.scheduledAt }),
-        ...(frozen === undefined && existing === undefined
+        ...(frozen === undefined && existing === undefined && rescheduledTo === undefined
           ? {}
-          : { firstScheduledDate: frozen?.firstScheduledDate ?? existing!.firstScheduledDate }),
+          : { firstScheduledDate: frozen?.firstScheduledDate ?? existing?.firstScheduledDate ?? rescheduledTo! }),
         ...(row.sourceReleaseId === undefined ? {} : { sourceReleaseId: row.sourceReleaseId }),
         timePrecision: row.timePrecision ?? (row.scheduledAt === undefined || row.scheduledAt.endsWith('T00:00:00.000Z') ? 'date' : 'minute'),
         ...(row.rowKind === undefined ? {} : { rowKind: row.rowKind }),
@@ -346,7 +413,7 @@ function isZeroValue(value: string): boolean {
 }
 
 const emptyReasons = (): Record<CalendarUnmappedReason, number> =>
-  ({ 'unknown-measure': 0, 'unknown-event-type': 0, 'bad-period': 0, 'bad-identity': 0,
+  ({ 'unknown-measure': 0, 'unknown-event-type': 0, 'bad-period': 0, 'bad-identity': 0, duplicate: 0,
     'unknown-release-group': 0, 'ambiguous-same-day': 0, 'no-values': 0, 'missing-country': 0, 'no-code': 0, 'no-standard-row': 0, 'period-unresolved': 0 })
 
 /**
