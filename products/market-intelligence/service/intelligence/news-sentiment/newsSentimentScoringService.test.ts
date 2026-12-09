@@ -974,7 +974,8 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const asked: string[] = []
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
       const text = request.messages.map((message) => message.content).join('\n')
-      const field = text.includes('谁会最关心')
+      // 受众问的题面（2026-12-09 改成「这群人叫什么」）：按题面里那句独有的话认，不用旧措辞。
+      const field = text.includes('这群人叫什么')
         ? 'audience'
         : text.includes('quotes:')
           ? 'facts'
@@ -1088,6 +1089,16 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(record?.titleTranslationState).toBe('not-needed')
     expect(record?.reasonText).toBe('bearish: An exchange was drained and majors are selling off.')
     expect(record?.scoredLanguage).toBe('en-US')
+  })
+
+  it('结论分隔符在落库前统一成「方向：事实」（模型写逗号或竖线都收）', async () => {
+    const { store, service } = await fieldHarness({
+      language: 'zh-CN',
+      answers: { reason: ['偏空，ETF 连续净流出'] }
+    })
+    await service.scoreItems({})
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record?.reasonText).toBe('偏空：ETF 连续净流出')
   })
 
   it('方向答不出来（只问一次）→ 整条未评分、不写半份记录、原因写 model-invalid-output', async () => {

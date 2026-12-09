@@ -7,6 +7,9 @@ import {
   FIELD_TOKEN_BUDGET,
   fitMessages,
   parseAudienceAnswer,
+  parseAudienceAnswerDetailed,
+  audienceFollowUpMessages,
+  audienceNeedsFollowUp,
   parseMainstreamAnswer,
   parseStrengthAnswer,
   parseTitleAnswer,
@@ -95,6 +98,13 @@ export type FieldScoringResult =
     audience?: string
     /** 受众那一问到底怎么了：答了/空答/调用失败（见 `FieldAudienceState`）。 */
     audienceState: FieldAudienceState
+    /**
+     * 标签超长又切不出完整短语、因此**整句保留**的那一句（2026-12-09：不许把词切一半）。
+     * 有值就说明这条标签读起来会偏长，调用方打一条 warn，别让它悄悄变长。
+     */
+    audienceKeptWhole?: string
+    /** 追问结果：`not-needed` / `improved` / `still-unclear`（照用并记 warn）。 */
+    audienceFollowUp: 'not-needed' | 'improved' | 'still-unclear'
     /** 一句结论（方向词开头 + 最关键事实）；问不到就缺席（记 `reasonState`）。 */
     reason?: string
     reasonState: FieldReasonState
@@ -280,9 +290,13 @@ export async function scoreWithFieldQuestions(input: {
     titleTranslationState = titleZh === undefined ? `failed:${titleError ?? 'model-invalid-output'}` : 'done'
   }
 
-  // audience question (single call): no tag when unreadable, never a failure.
+  // 受众问：正常一次；**答成了废话允许追问一次**（Chief 2026-12-09：「回问即引导」的边界内最多一次）。
   let audience: string | undefined
   let audienceState: FieldAudienceState = 'empty'
+  /** 太长又切不出完整短语、只能整句保留的标签（调用方据此打一条 warn）。 */
+  let audienceKeptWhole: string | undefined
+  /** 追问的结果：没需要 / 改好了 / 追问了还是废话（照用，只记 warn）。 */
+  let audienceFollowUp: 'not-needed' | 'improved' | 'still-unclear' = 'not-needed'
   {
     calls += 1
     const built = fitMessages('audience', { ...input, title, directionLine }, audienceBody)
@@ -290,12 +304,38 @@ export async function scoreWithFieldQuestions(input: {
     const result = await input.call('audience', built.messages, maxTokens.audience)
     noteCall('audience', result, built.truncatedChars)
     durations.push(result.durationMs)
-    audience = result.ok ? parseAudienceAnswer(result.text) : undefined
+    // 标签不许硬切成半句：切不出完整短语就整句保留，并记一条 warn（读者看完整句比看半句强）。
+    const parsedAudience = result.ok ? parseAudienceAnswerDetailed(result.text) : { state: 'as-is' as const }
+    audience = parsedAudience.label
+    if (parsedAudience.state === 'kept-whole') {
+      audienceKeptWhole = audience
+    }
     audienceState = audience !== undefined
       ? 'answered'
       : result.ok
         ? 'empty'
         : `failed:${fieldFailureCode(result.errorCode)}`
+    // 空了、或者断在「的」上：这就是没答出一群人，问一次「这群人叫什么」。
+    if (result.ok && audienceNeedsFollowUp(result.text)) {
+      calls += 1
+      const retry = await input.call(
+        'audience',
+        audienceFollowUpMessages(built.messages, result.text),
+        maxTokens.audience
+      )
+      durations.push(retry.durationMs)
+      const second = retry.ok ? parseAudienceAnswerDetailed(retry.text) : { state: 'as-is' as const }
+      if (second.label !== undefined) {
+        audience = second.label
+        audienceState = 'answered'
+        audienceFollowUp = retry.ok && audienceNeedsFollowUp(retry.text) ? 'still-unclear' : 'improved'
+        if (second.state === 'kept-whole') audienceKeptWhole = second.label
+        else audienceKeptWhole = undefined
+      } else {
+        // 追问也没给出东西：保留第一次的结果，不判失败。
+        audienceFollowUp = 'still-unclear'
+      }
+    }
   }
 
   return {
@@ -307,6 +347,8 @@ export async function scoreWithFieldQuestions(input: {
     ...(mainstream === undefined ? {} : { mainstream }),
     ...(audience === undefined ? {} : { audience }),
     audienceState,
+    ...(audienceKeptWhole === undefined ? {} : { audienceKeptWhole }),
+    audienceFollowUp,
     ...(reason === undefined ? {} : { reason }),
     reasonState,
     ...(titleZh === undefined ? {} : { titleZh }),

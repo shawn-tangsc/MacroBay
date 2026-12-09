@@ -164,9 +164,28 @@ export function createNewsSentimentItemJudge(deps: {
         // 受众那一问的结局：`answered:<前 20 字>` / `empty` / `failed:<码>`。
         // 2026-12-09 事故：库里 735 条受众全空，日志里连「问没问」都看不出来，所以这个字段必须有。
         audience: audienceLogValue(scored.audienceState, scored.audience),
+        audienceFollowUp: scored.audienceFollowUp,
         reasonState: scored.reasonState,
         titleTranslationState: scored.titleTranslationState
       })
+      // 受众标签的两个「不完美」各记一条 warn：整句保留（太长切不出短语）、追问了还是废话。
+      // 两者都照常落库、不判失败——读者看到的是一句读得通的话，但这两种要去调题面。
+      if (scored.audienceKeptWhole !== undefined) {
+        deps.log({
+          marker: 'mi.news-sentiment.audience.kept-whole',
+          itemId: target.itemId,
+          channel: 'field',
+          label: scored.audienceKeptWhole
+        })
+      }
+      if (scored.audienceFollowUp === 'still-unclear') {
+        deps.log({
+          marker: 'mi.news-sentiment.audience.follow-up-unclear',
+          itemId: target.itemId,
+          channel: 'field',
+          label: scored.audience
+        })
+      }
       if (Object.keys(scored.truncated).length > 0) {
         // 单问超 8k 被按 500 字步长截过正文：留一条 warn，别让「模型没看到全文」变成猜。
         deps.log({

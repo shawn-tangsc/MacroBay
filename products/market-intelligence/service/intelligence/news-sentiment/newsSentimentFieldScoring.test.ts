@@ -22,6 +22,7 @@ import {
   parseDirectionAnswer,
   parseFactsAnswer,
   parseReasonAnswer,
+  parseAudienceAnswer,
   parseStrengthAnswer,
   parseTitleAnswer,
   scoreWithFieldQuestions,
@@ -719,7 +720,7 @@ describe('受众标签（开放文本）与结论句形状', () => {
     expect(result.audience).toBe('做ETH合约的短线交易者')
   })
 
-  it('受众回 15 字 → 截到 12 字，不判失败', async () => {
+  it('受众超 12 字 → 在「的」处切成完整短语，不切出半句', async () => {
     const { call } = mockCall({
       direction: ['neutral | | other'],
       strength: ['3'],
@@ -730,7 +731,55 @@ describe('受众标签（开放文本）与结论句形状', () => {
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.audience).toHaveLength(FIELD_AUDIENCE_MAX_CHARS)
+    // 切在「的」之前，切出来的是能读的短语；不是按字数硬切 12 个字。
+    expect(result.audience).toBe('这是一句十五个字')
+    expect(result.audience!.length).toBeLessThanOrEqual(FIELD_AUDIENCE_MAX_CHARS)
+    expect(result.audience!.endsWith('的')).toBe(false)
+  })
+
+  it('12 字以内的完整短语原样保留（不许切得太早把短语切碎）', () => {
+    // 「做ETH合约的短线交易者」11 字，是完整短语；早期按 10 字切会变成「做ETH合约」。
+    expect(parseAudienceAnswer('做 ETH 合约的短线交易者')).toBe('做ETH合约的短线交易者')
+    expect(parseAudienceAnswer('拉美宏观基金')).toBe('拉美宏观基金')
+    // 以「的」结尾：剥掉尾巴那个「的」，标签不以「的」结尾。
+    expect(parseAudienceAnswer('关注巴西对冲基金流动性的')).toBe('关注巴西对冲基金流动性')
+  })
+
+  it('受众答案以「的」结尾或为空 → 触发一次追问，追问的答案无条件采用', async () => {
+    const calls: Record<string, string[]> = {
+      audience: ['关注巴西对冲基金流动性的', '拉美宏观基金']
+    }
+    const sent: string[][] = []
+    const call = (async (field: string, messages: readonly FieldQuestionMessage[]) => {
+      const index = sent.filter((entry) => entry[0] === field).length
+      sent.push([field, JSON.stringify(messages)])
+      const text = calls[field]?.[index] ?? (field === 'direction' ? 'neutral | | other' : field === 'strength' ? '3' : '译文')
+      return { ok: true as const, text, durationMs: 5 }
+    }) as unknown as FieldCall
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.audience).toBe('拉美宏观基金')
+    expect(result.audienceFollowUp).toBe('improved')
+    // 受众这一问最多 2 次（首次 + 一次追问），第 3 次必须红。
+    expect(sent.filter((entry) => entry[0] === 'audience')).toHaveLength(2)
+  })
+
+  it('追问后仍是「关注……的」→ 照用、不判失败、记 still-unclear（只留一条 warn）', async () => {
+    const answer = ['关注巴西对冲基金流动性的', '关注巴西对冲基金流动性的']
+    const call = (async (field: string) => {
+      const text = field === 'audience'
+        ? answer.shift() ?? '关注巴西对冲基金流动性的'
+        : field === 'direction' ? 'neutral | | other' : field === 'strength' ? '3' : '译文'
+      return { ok: true as const, text, durationMs: 5 }
+    }) as unknown as FieldCall
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.audienceFollowUp).toBe('still-unclear')
+    // 照用（只把结尾那个「的」剥掉），绝不因此把这条判成未评分。
+    expect(result.audience).toBe('关注巴西对冲基金流动性')
+    expect(result.polarity).toBe('neutral')
   })
 
   it('受众空/纯空白 → 不落标签，判定照写', async () => {
@@ -771,6 +820,18 @@ describe('受众标签（开放文本）与结论句形状', () => {
     const failed = await scoreWithFieldQuestions({ ...base, call: failing })
     expect(failed.ok && failed.audienceState).toBe('failed:model-timeout')
     expect(failed.ok && failed.audience).toBeUndefined()
+  })
+
+  it('结论分隔符统一成「方向：事实」：模型给 |、，、不加分隔，落库都是同一种写法', () => {
+    const norm = (text: string) => parseConclusionAnswer(text, 'bearish', 'zh-CN', stripTemplateTokens, 120)
+    // 三种混着写的情况（2026-12-09 实测），统一成全角冒号；原文内容不动。
+    expect(norm('偏空，AI融资审查加剧导致贷款 syndication 延误')).toBe('偏空：AI融资审查加剧导致贷款 syndication 延误')
+    expect(norm('偏空 | Lumentum Holdings股价暴跌8.7%')).toBe('偏空：Lumentum Holdings股价暴跌8.7%')
+    expect(norm('偏空—科技股受Nvidia担忧拖累')).toBe('偏空：科技股受Nvidia担忧拖累')
+    expect(norm('偏空：本来就是冒号')).toBe('偏空：本来就是冒号')
+    expect(norm('事实在前但没写方向词')).toBe('偏空：事实在前但没写方向词')
+    // 英文同一套：分隔符是 ": "。
+    expect(parseConclusionAnswer('bearish | ETF outflows', 'bearish', 'en-US', stripTemplateTokens, 120)).toBe('bearish: ETF outflows')
   })
 
   it('结论句形状：模型没写方向词 → 代码补在开头；已经写了就不重复', () => {

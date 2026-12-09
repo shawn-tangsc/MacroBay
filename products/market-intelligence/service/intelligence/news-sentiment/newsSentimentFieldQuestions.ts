@@ -89,8 +89,10 @@ export const FIELD_AUDIENCE_MAX_CHARS = 12
  * 模型自己说「谁最关心这条」，代码只去空白/引号、超 12 字截断；空就不落标签。
  */
 const AUDIENCE_SYSTEM = [
-  '用一句不超过 12 个字的中文，说清楚谁会最关心这条内容（例如「做 ETH 合约的短线交易者」）。',
-  '只回这一句，不要解释、不要引号。'
+  '直接回答「这群人叫什么」：6–10 个字的名词短语（人群名称），最多不超过 12 个字。',
+  '不要写「关注……的」「……的人」这种句式；答案里一旦出现「关注」「关心」两个词，就当作你没回答。',
+  '例如：拉美宏观基金 / 巴西本地做市商 / 新兴市场债基经理 / ETH 合约短线客 / 美股盘前交易者 / DeFi 老用户 / ETF 配置顾问 / 加密矿工。',
+  '只回这一个名称，不要解释、不要引号、不要以「的」结尾。'
 ].join(' ')
 
 /**
@@ -228,13 +230,72 @@ export function parseTitleAnswer(text: string): string | undefined {
  * 受众解析：只做形状——去引号/空白、折叠换行、超 12 字截断；空即「没有标签」（不判失败）。
  * **不做**同义词归一或词表匹配：模型说什么就是什么。
  */
-export function parseAudienceAnswer(text: string): string | undefined {
+export type AudienceParseState = 'as-is' | 'cut' | 'kept-whole'
+
+/**
+ * 受众标签的形状处理：不许把词切一半（Chief 2026-12-09 实测「关注meme模式功能的用」）。
+ *
+ * 优先保住「读得通」：
+ * 1. ≤ 12 个字（硬上限）：原样，只在以「的」结尾时剥掉那个「的」；
+ * 2. 超了就在标点处切（切在标点之前、丢掉标点）——那是一句话的天然边界；
+ * 3. 没有标点就退一步在「的」处切（切在「的」之前）——切出来的仍是读者能解析的短语；
+ * 4. 两处都切不出 ≥4 个字的部分：整句保留，不硬切，由调用方记 warn。
+ */
+/** 标签不许以「的」结尾：剥掉尾部那个「的」（`关注X流动性的` → `关注X流动性`）。 */
+function trimTrailingDe(label: string): string {
+  return label.endsWith('的') ? label.replace(/的+$/, '') : label
+}
+
+export function parseAudienceAnswerDetailed(text: string): { label?: string; state: AudienceParseState } {
   const cleaned = stripTemplateTokens(text)
     .replace(/^["“”'‘’]+|["“”'‘’]+$/g, '')
     .replace(/\s+/g, '')
     .trim()
-  if (cleaned.length === 0) return undefined
-  return cleaned.slice(0, FIELD_AUDIENCE_MAX_CHARS)
+  if (cleaned.length === 0) return { state: 'as-is' }
+  // 12 个字以内整句保留——**10 是题面里的目标，不是代码的截断线**：切得太早会把
+  // 「做ETH合约的短线交易者」这种完整短语切成「做ETH合约」（2026-12-09 实测）。
+  if (cleaned.length <= FIELD_AUDIENCE_MAX_CHARS) {
+    return { label: trimTrailingDe(cleaned), state: cleaned.endsWith('的') ? 'cut' : 'as-is' }
+  }
+  const head = cleaned.slice(0, FIELD_AUDIENCE_MAX_CHARS)
+  const punctuation = head.search(/[，,、；;。.：:！!？?|｜]/)
+  if (punctuation >= 4) return { label: trimTrailingDe(cleaned.slice(0, punctuation)), state: 'cut' }
+  const de = head.lastIndexOf('的')
+  if (de >= 4) return { label: trimTrailingDe(cleaned.slice(0, de)), state: 'cut' }
+  return { label: trimTrailingDe(cleaned), state: 'kept-whole' }
+}
+
+/**
+ * 受众答案是不是「没答成」：空、或者以「的」结尾（`关注巴西对冲基金流动性的`）。
+ *
+ * 只看形状：不列词表、不猜词意。「关注/关心就当没答」写在题面里（哪是模型的活），
+ * 这里只管两件事：空了、或者断在「的」上。
+ */
+export function audienceNeedsFollowUp(rawText: string): boolean {
+  const cleaned = stripTemplateTokens(rawText)
+    .replace(/^[“”"‘’']+|[“”"‘’']+$/g, '')
+    .replace(/\s+/g, '')
+    .trim()
+  return cleaned.length === 0 || cleaned.endsWith('的')
+}
+
+/**
+ * 追问一次（Chief 2026-12-09：「回问即引导」的边界内最多一次）。
+ * 把它刚才那句原样摆回去，要它直接说这群人叫什么。追问后的答案无条件采用。
+ */
+export function audienceFollowUpMessages(
+  messages: readonly FieldQuestionMessage[],
+  rawAnswer: string
+): FieldQuestionMessage[] {
+  return [
+    ...messages,
+    { role: 'user', content: `你回答的是：${rawAnswer}` },
+    { role: 'user', content: '这个答案不是一群具体的人，请直接说这群人叫什么，例如「拉美宏观基金」。' }
+  ]
+}
+
+export function parseAudienceAnswer(text: string): string | undefined {
+  return parseAudienceAnswerDetailed(text).label
 }
 
 /** 理由解析：去引号/空白；空即无效（重试）；超过 120 字截断，不因此判无效。 */

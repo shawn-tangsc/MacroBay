@@ -57,8 +57,11 @@ export const CONCLUSION_PREFIX: Readonly<Record<'zh-CN' | 'en-US', Readonly<Reco
 }
 
 /**
- * 结论解析：一句结论，形状要求「方向词开头」。
- * 模型没写方向词时由**代码补上**（拼接不算卡输出）；空即无效。
+ * 结论解析：一句结论，形状统一成 `方向：<事实>`（全角冒号）。
+ *
+ * 模型有时写 `偏空，AI 融资审查加剧`、有时写 `偏空 | …`、有时只写事实不给方向词。
+ * 这里把方向词与它后面那串分隔符一起剥掉、再按同一形状拼回去——**只统一形状，不改原文内容**
+ * （Chief 2026-12-09：分隔符混着三种，读者看着像是三种不同的东西）。
  */
 export function parseConclusionAnswer(
   text: string,
@@ -71,8 +74,13 @@ export function parseConclusionAnswer(
   if (cleaned.length === 0) return undefined
   const words = Object.values(CONCLUSION_PREFIX[language])
   const flat = cleaned.replace(/\s+/g, '').toLowerCase()
-  const startsWithDirection = words.some((word) => flat.startsWith(word.toLowerCase()))
+  const matched = words.find((word) => flat.startsWith(word.toLowerCase()))
+  // 方向词后面常跟分隔符（：、，、|、——、空格）：一并剥掉，正文单独取出来重新拼。
+  const body = matched === undefined
+    ? cleaned
+    : cleaned.slice(matched.length).replace(/^[\s:：,，|｜/、—\-–]+/, '')
   const separator = language === 'zh-CN' ? '：' : ': '
-  const sentence = startsWithDirection ? cleaned : `${CONCLUSION_PREFIX[language][polarity]}${separator}${cleaned}`
+  const head = CONCLUSION_PREFIX[language][polarity]
+  const sentence = body.length === 0 ? head : `${head}${separator}${body}`
   return sentence.slice(0, maxChars)
 }
