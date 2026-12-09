@@ -543,6 +543,10 @@ mi: miText['zh-CN'],
               sectionLiquidationHow: '近 24 小时价格穿过清算密集区就是命中；没命中就写没有命中',
               liquidationHit: '近 24 小时命中 {count} 次清算密集区',
               liquidationNone: '近 24 小时没有命中',
+              /* 抽屉第 ⑤ 段的结论行：段标题已经写着「强平判定」，这一行不再重复它（2026-12-09 真机）。 */
+              liquidationVerdictNoHit: '近 24 小时：没有命中',
+              liquidationVerdictUnreadable: '近 24 小时：这次没读到判定，说不出有没有命中',
+              liquidationVerdictInsufficient: '近 24 小时：成交量那一项不齐，这次不下结论',
               sourceTitle: '口径与来源',
               /* 来源句：只说这次的读数从哪来；估算只提两块（密集带里的清算层、清算地图）——
                  爆仓额还没有数据源，不许先写成「已估算」。观测时刻不重复（抽屉头已有）。 */
@@ -2771,6 +2775,9 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               sectionLiquidationHow: 'A hit is price crossing a dense liquidation band in the last 24 hours; otherwise say there was no hit',
               liquidationHit: '{count} liquidation-band hits in the last 24 hours',
               liquidationNone: 'No hit in the last 24 hours',
+              liquidationVerdictNoHit: 'Last 24 hours: no hit',
+              liquidationVerdictUnreadable: 'Last 24 hours: the check could not be read, so no verdict',
+              liquidationVerdictInsufficient: 'Last 24 hours: volume was incomplete, so no verdict',
               sourceTitle: 'Scope and sources',
               sourceVenues: 'Data: Binance USDT-M market data / 0xRouter (estimates are marked inside each chart)',
               sourceBands: 'Volume-by-price bands and the liquidation layer are model estimates, not exchange force-liquidations'

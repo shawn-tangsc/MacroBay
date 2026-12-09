@@ -14,7 +14,7 @@ import { PositioningFootprintChart } from '../positioning/PositioningFootprintCh
 import { liquidationOverlayBands } from '../positioning/positioningFootprintModel'
 import { footprintDensityPolicy } from '../../../../contracts/footprintDensity'
 import { footprintLiquidationBands } from '../positioning/positioningFootprintModel'
-import { positioningLiquidationNote, positioningLiquidationNoteText } from '../positioning/positioningLiquidationNote'
+import { positioningLiquidationNote } from '../positioning/positioningLiquidationNote'
 import type { CockpitLiquidationSource } from './cockpitCardSources'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
@@ -109,9 +109,15 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
     ...(props.liquidation === undefined ? {} : { liquidation: props.liquidation })
   }))
   const liquidationNote = props.positioning === undefined ? undefined : positioningLiquidationNote(props.positioning)
-  const liquidationNoteText = props.positioningText === undefined
+  // 判定**只有一套**（`positioningLiquidationNote`，与卡面脚注同源），但措辞按段内不重复标题：
+  // 这一段的小标题就是「强平判定」，结论行若再把四个字念一遍，读者看到的是两行说同一件事（真机 2026-12-09）。
+  const liquidationNoteText = liquidationNote === undefined
     ? undefined
-    : positioningLiquidationNoteText(liquidationNote, props.positioningText)
+    : liquidationNote === 'noHit'
+      ? text.liquidationVerdictNoHit
+      : liquidationNote === 'unreadable'
+        ? text.liquidationVerdictUnreadable
+        : text.liquidationVerdictInsufficient
   return (
     <div className="mi-cockpit-drawer">
       {/* 锚点导航：跳转用真实链接（键盘与读屏都能用），当前那一段用 `aria-current` 标出来。 */}

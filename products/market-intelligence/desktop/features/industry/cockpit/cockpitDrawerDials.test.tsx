@@ -91,6 +91,17 @@ const dialValues = (host: HTMLElement): Record<string, string> => {
   return out
 }
 
+/** 自己或任何一层祖先被写成 `display:none` 就是看不见——只查节点自己会漏掉「把整组藏了」。 */
+function visibleInTree(node: Element | null | undefined): boolean {
+  let current: Element | null = node ?? null
+  while (current !== null) {
+    const style = (current as unknown as { style?: { display?: string } }).style
+    if (style?.display === 'none' || current.getAttribute('display') === 'none') return false
+    current = current.parentElement
+  }
+  return true
+}
+
 describe('抽屉第 ① 段 · 三只表放大', () => {
   it('三只表都在，读数与卡面同一份 view（同一份输入算出来的那三个数）', async () => {
     const host = await mount({
@@ -126,6 +137,25 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     }
     expect(dials[1]!.querySelector('#c_needleG')?.getAttribute('style'), '中表没数据时还在探针').toContain('none')
     expect(dials[1]!.querySelector('#c_needleG2')?.getAttribute('style'), '中表没数据时还在探针').toContain('none')
+  })
+
+  it('未接时表体照旧完整：色带、内圈青弧、刻度都在，表下不再挂占位框', async () => {
+    const host = await mount({ positioning })
+    const dials = host.querySelectorAll<HTMLElement>('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
+    const body = dials[1]!.querySelector<HTMLElement>('[data-dial-body="risk"]')!
+    // 中表那条宽色带（红区）是表盘的一部分：未接只藏针，不许连色带一起藏（2026-12-09 真机）。
+    const band = [...body.querySelectorAll<SVGPathElement>('#c_ticks path')]
+      .find((path) => path.getAttribute('stroke-width') === '26')
+    expect(band, '中表那条宽色带不见了').toBeDefined()
+    expect(band!.getAttribute('stroke')).toBe('#ff4d5e')
+    expect(visibleInTree(band), '未接时把色带（或它所在的那一组）藏了').toBe(true)
+    for (const id of ['c_cyanarc', 'c_cyanarc2', 'c_outerRing', 'c_ringG']) {
+      const node = body.querySelector<SVGElement>(`#${id}`)
+      expect(node, `中表的 ${id} 不见了`).not.toBeNull()
+      expect(visibleInTree(node), `未接时把 ${id}（或它的祖先）藏了`).toBe(true)
+    }
+    // 骨架期那圈占位框（表下的横向刻度条）已经删掉：读数下面只留数值。
+    for (const dial of dials) expect(dial.querySelector('.mi-cockpit-drawer__dial-strip')).toBeNull()
   })
 
   it('一段数据都没有：三只表都写「未接」，表体都在，一根针都不画', async () => {

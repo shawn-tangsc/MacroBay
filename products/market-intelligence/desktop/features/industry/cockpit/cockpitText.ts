@@ -53,6 +53,13 @@ export type CockpitDrawerText = Readonly<{
   sectionLiquidationHow: string
   liquidationHit: string
   liquidationNone: string
+  /**
+   * 第 ⑤ 段的结论行（三种结果分开）：段标题已经写着「强平判定」，这三句**不许再带那四个字**，
+   * 否则真机上就是「强平判定 / 强平判定（近 24 小时）没有命中」两行说同一件事（2026-12-09）。
+   */
+  liquidationVerdictNoHit: string
+  liquidationVerdictUnreadable: string
+  liquidationVerdictInsufficient: string
   anchorFunding: string
   notConnected: string
   sourceTitle: string

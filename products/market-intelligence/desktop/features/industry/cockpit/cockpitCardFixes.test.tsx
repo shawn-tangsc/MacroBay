@@ -120,6 +120,20 @@ const shown = (host: HTMLElement, id: string): string => (host.querySelector(`#$
 const hidden = (host: HTMLElement, id: string): boolean =>
   (host.querySelector<SVGTextElement>(`#${id}`)?.style.display ?? '') === 'none'
 
+/**
+ * 这一个节点在屏幕上还看得见吗：自己或**任何一层祖先**被写成 `display:none` / `display="none"`，
+ * 读者看到的就是没有。只查节点自己的 style 会漏掉「把整组藏了」那一种——色带就常被这么藏。
+ */
+function visible(node: Element | null | undefined): boolean {
+  let current: Element | null = node ?? null
+  while (current !== null) {
+    const style = (current as unknown as { style?: { display?: string } }).style
+    if (style?.display === 'none' || current.getAttribute('display') === 'none') return false
+    current = current.parentElement
+  }
+  return true
+}
+
 describe('未接：每块只出现一次，副行藏起来（不再压盘心、不再重复）', () => {
   it('三块读数各一个「未接」，lv2 / rv2 / mv2 都不显示', async () => {
     const host = await mount({
@@ -135,6 +149,27 @@ describe('未接：每块只出现一次，副行藏起来（不再压盘心、�
     expect(hidden(host, 'mv2'), '中表读数窗重复了两行').toBe(true)
     // 指针读到「未接」时是藏起来的，不是停在 0 度。
     expect(host.querySelector<SVGGElement>('#c_needleG')?.style.display).toBe('none')
+  })
+
+  /**
+   * 色带是表盘的一部分，未接**只藏针与第二行读数**（2026-12-09 真机报「中表只剩环和刻度」）。
+   * 这条守卫盯住「谁把色带一起藏了」：把那段宽弧或两条青弧写成 `display:none`，这里立刻红。
+   */
+  it('未接不藏色带：中表那条宽红弧、两条青弧、刻度都还在', async () => {
+    const host = await mount({
+      positioning: { ...positioning, btc: [], eth: [] },
+      funding: { state: 'unavailable', failureCode: 'x' } as never
+    })
+    const band = [...host.querySelectorAll<SVGPathElement>('#c_ticks path')]
+      .find((path) => path.getAttribute('stroke-width') === '26')
+    expect(band, '中表那条宽色带不见了').toBeDefined()
+    expect(band!.getAttribute('stroke')).toBe('#ff4d5e')
+    expect(visible(band), '未接时把色带（或它所在的那一组）藏了').toBe(true)
+    for (const id of ['c_cyanarc', 'c_cyanarc2', 'c_outerRing', 'c_ringG']) {
+      const node = host.querySelector<SVGElement>(`#${id}`)
+      expect(node, `中表的 ${id} 不见了`).not.toBeNull()
+      expect(visible(node), `未接时把 ${id}（或它的祖先）藏了`).toBe(true)
+    }
   })
 
   it('有数据时副行回来（藏是缺数据时的形态，不是永久删掉）', async () => {

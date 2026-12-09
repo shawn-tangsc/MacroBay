@@ -63,21 +63,34 @@ describe('抽屉第 ⑤ 段 · 强平判定一行', () => {
   it('零命中：写「没有命中」，且不写成「读不到」', async () => {
     const host = await mount(positioning({ state: 'hidden' }))
     expect(verdict(host)?.getAttribute('data-liquidation-note')).toBe('noHit')
-    expect(verdict(host)?.textContent).toBe(POSITIONING.liquidationNoteNoHit)
-    expect(verdict(host)?.textContent).not.toContain(POSITIONING.liquidationNoteUnreadable)
+    expect(verdict(host)?.textContent).toBe(DRAWER.liquidationVerdictNoHit)
+    expect(verdict(host)?.textContent).not.toContain(DRAWER.liquidationVerdictUnreadable)
+  })
+
+  /**
+   * 段标题已经写着「强平判定」，结论行再念一遍就是两行说同一件事（2026-12-09 真机）。
+   * 判据是**同段内不许出现两次标题词**：把结论句换回那种带标题前缀的写法，这条立刻红。
+   */
+  it('结论行不重复段标题：同段里「强平判定」只出现一次', async () => {
+    const host = await mount(positioning({ state: 'hidden' }))
+    // 段标题在 `<section>` 的 header 里，结论行在它的槽里：按段取整块文本才看得见两行。
+    const section = host.querySelector('[data-cockpit-section="liquidation"]')!
+    const occurrences = (section.textContent ?? '').split(DRAWER.anchorLiquidation).length - 1
+    expect(occurrences, '段标题与结论行都写着「强平判定」').toBe(1)
+    expect(DRAWER.liquidationVerdictNoHit).not.toContain(DRAWER.anchorLiquidation)
   })
 
   it('规则读不到：写「暂时读不到」，且不写成「数据不齐」', async () => {
     const host = await mount(positioning({ state: 'unreadable', failureCode: 'query-failed', onReload: () => undefined }))
     expect(verdict(host)?.getAttribute('data-liquidation-note')).toBe('unreadable')
-    expect(verdict(host)?.textContent).toBe(POSITIONING.liquidationNoteUnreadable)
-    expect(verdict(host)?.textContent).not.toContain(POSITIONING.liquidationNoteInsufficient)
+    expect(verdict(host)?.textContent).toBe(DRAWER.liquidationVerdictUnreadable)
+    expect(verdict(host)?.textContent).not.toContain(DRAWER.liquidationVerdictInsufficient)
   })
 
   it('成交量腿不齐：写「这次不下结论」', async () => {
     const host = await mount(positioning({ state: 'insufficient' }))
     expect(verdict(host)?.getAttribute('data-liquidation-note')).toBe('insufficient')
-    expect(verdict(host)?.textContent).toBe(POSITIONING.liquidationNoteInsufficient)
+    expect(verdict(host)?.textContent).toBe(DRAWER.liquidationVerdictInsufficient)
   })
 
   it('命中时不给这句：牌子已经在说这一次命中', async () => {
@@ -91,7 +104,7 @@ describe('抽屉第 ⑤ 段 · 强平判定一行', () => {
     const host = await mount({ state: 'unavailable', cause: 'query-failed', onReload: () => undefined })
     expect(verdict(host)).toBeNull()
     const text = host.querySelector('[data-cockpit-slot="liquidation"]')!.textContent
-    for (const sentence of [POSITIONING.liquidationNoteNoHit, POSITIONING.liquidationNoteUnreadable, POSITIONING.liquidationNoteInsufficient]) {
+    for (const sentence of [DRAWER.liquidationVerdictNoHit, DRAWER.liquidationVerdictUnreadable, DRAWER.liquidationVerdictInsufficient]) {
       expect(text).not.toContain(sentence)
     }
     expect(text).toContain(DRAWER.notConnected)

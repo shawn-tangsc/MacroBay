@@ -22,7 +22,17 @@ export type CockpitDualAxisChartProps = Readonly<{
   height?: number
 }>
 
-const PADDING = Object.freeze({ left: 8, right: 56, top: 10, bottom: 18 })
+/**
+ * 右侧留白 74：末端两个现值写在**绘图区之外**的这条带子里，压不到曲线上；
+ * 值本身 `text-anchor:end` 停在 `width - 8`，与画布右缘永远留 ≥8px（2026-12-09 真机：贴边被裁）。
+ */
+const PADDING = Object.freeze({ left: 8, right: 74, top: 10, bottom: 18 })
+
+/** 末端现值与画布右缘的最小边距，和上面那条右留白一起管「不贴边」。 */
+const AXIS_VALUE_MARGIN = 8
+
+/** 两个末端值之间至少留这么多像素，否则费率和 OI 会叠成一行读不清。 */
+const AXIS_VALUE_GAP = 12
 
 /**
  * 量不到容器时的兜底宽度：静态渲染与首帧用。
@@ -84,6 +94,14 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
   const lastOi = oi[oi.length - 1]!
   const lastFunding = funding[funding.length - 1]!
 
+  // 两个末端值各自的落点：先各贴自己那条线的末端，再保证两者不叠在一起（近到 12px 以内时把费率那行推开）。
+  const labelX = width - AXIS_VALUE_MARGIN
+  const oiLabelY = clampY(yOi(lastOi.notionalUsd) + 4, height)
+  const rawFundingY = clampY(yFunding(lastFunding.ratePercent) + 4, height)
+  const fundingLabelY = Math.abs(rawFundingY - oiLabelY) < AXIS_VALUE_GAP
+    ? clampY(oiLabelY + (rawFundingY >= oiLabelY ? AXIS_VALUE_GAP : -AXIS_VALUE_GAP), height)
+    : rawFundingY
+
   return (
     <div className="mi-cockpit-drawer__chart-box" ref={host} data-cockpit-dual-axis-box="1">
     <svg
@@ -100,11 +118,11 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
       <path d={fundingPath} className="mi-cockpit-drawer__funding-line" fill="none" strokeWidth="1.2" />
       {/* 末端标现值：贴在轴内侧右端（`text-anchor:end`），任何宽度下都不伸出 viewBox 被裁。
           费率与卡面同一口径：源值是小数速率，先 ×100 才是百分比，再按 4 位有效数字印。 */}
-      <text x={width - 4} y={yOi(lastOi.notionalUsd) + 3} textAnchor="end"
+      <text x={labelX} y={oiLabelY} textAnchor="end"
         className="mi-cockpit-drawer__axis-value" data-cockpit-axis-value="oi">
         {compactUsd(lastOi.notionalUsd)}
       </text>
-      <text x={width - 4} y={yFunding(lastFunding.ratePercent) + 3} textAnchor="end"
+      <text x={labelX} y={fundingLabelY} textAnchor="end"
         className="mi-cockpit-drawer__axis-value" data-cockpit-axis-value="funding">
         {`${lastFunding.ratePercent < 0 ? '−' : '+'}${significantPercent(Math.abs(lastFunding.ratePercent) * 100)}%`}
       </text>
@@ -118,4 +136,9 @@ function compactUsd(value: number): string {
   if (absolute >= 1e9) return `$${(absolute / 1e9).toFixed(2)}B`
   if (absolute >= 1e6) return `$${(absolute / 1e6).toFixed(1)}M`
   return `$${Math.round(absolute)}`
+}
+
+/** 末端值不许写出绘图区上下边（画布只有 `height` 高，超出去就被裁掉一半）。 */
+function clampY(value: number, height: number): number {
+  return Math.min(height - 4, Math.max(10, value))
 }

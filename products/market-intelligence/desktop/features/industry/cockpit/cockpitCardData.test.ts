@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy } from './cockpitCardData'
+import { cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
 import { staticCockpitRender } from './cockpitStaticRender'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 import type { CockpitCardText } from './cockpitText'
@@ -46,6 +46,28 @@ describe('针角 = 读数的函数', () => {
 })
 
 describe('卡面读数', () => {
+  /**
+   * 费率精度：源值是小数速率 → ×100 才是百分比 → 4 位有效数字 → **剥掉尾部多余的 0**。
+   * 真机两次报「+0.001100%」，都是尾零没剥：`.0011` 与 `.001100` 是同一个数，读起来却差一个量级。
+   */
+  it('4 位有效数字之后剥尾零：0.000011 → +0.0011%（不是 +0.001100%）', () => {
+    expect(significantPercent(0.0011)).toBe('0.0011')
+    expect(significantPercent(0.000178)).toBe('0.000178')
+    expect(significantPercent(0.0042)).toBe('0.0042')
+    // 至少留一位小数：整数不写成 "2"，写成 "2.0"。
+    expect(significantPercent(2)).toBe('2.0')
+    expect(significantPercent(1.5)).toBe('1.5')
+    // 真 0 才写 0（源值确实是 0 的那一种）。
+    expect(significantPercent(0)).toBe('0')
+    // 走一遍卡面那条路：funding 是小数速率，×100 后是 0.0011%。
+    const view = cockpitCardView({
+      asset: 'btc',
+      fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.000011, paymentDirection: 'long-pays-short' as never }]
+    })
+    const render = cockpitRenderFromView(view, TEXT, time)
+    expect(render.fund).toBe('+0.0011%')
+  })
+
   it('二十四小时变化取末点与 96 格之前，缺格就不出数（不拿半天冒充一天）', () => {
     const short = Array.from({ length: 10 }, (_, index) => ({ observedAt: `2026-12-08T0${index % 10}:00:00.000Z`, notionalUsd: 5e9 }))
     expect(cockpitCardView({ asset: 'btc', notionalSeries: short }).left.change24hPct).toBeUndefined()

@@ -160,12 +160,6 @@ function Dial({ slot, label, caption, needles }: Readonly<{
         <span className="mi-cockpit-drawer__dial-label">{label}</span>
         <span className="mi-cockpit-drawer__dial-value" data-dial-value={label}>{caption}</span>
       </figcaption>
-      {/* 横向刻度条：中央 Ø150 的弧已经自带刻度；两侧这一条是抽屉版的量程条（卡面那半圆表体的两端）。 */}
-      <div className="mi-cockpit-drawer__dial-strip" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </div>
     </figure>
   )
 }

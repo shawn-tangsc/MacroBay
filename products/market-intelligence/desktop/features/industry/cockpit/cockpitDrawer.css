@@ -183,32 +183,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 横向刻度条：`cockpitDrawerDialMetrics` 的 260 只作**上限**，宽度按列吃满（800 宽抽屉下每列约
-   245px，固定 260 会每边越出、把相邻两条的间距压到 1px 级）。高度照旧与常量对账。 */
-.mi-cockpit-drawer__dial-strip {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  align-items: end;
-  width: 100%;
-  max-width: 260px;
-  height: 10px;
-  border-bottom: 1px solid var(--mi-dashboard-line);
-}
+/*
+ * 三只表**只有表体 + 读数**：表下面不再挂横向刻度条（2026-12-09 真机把它读成骨架期的占位框）。
+ * 量程本来就在表盘自己的刻度里，读数下面只留数值。
+ */
 
 /* 双轴图自己的量宽容器：图按它的实测宽度画（窄档不越出）。 */
 .mi-cockpit-drawer__chart-box {
   min-width: 0;
   width: 100%;
 }
-
-.mi-cockpit-drawer__dial-strip i {
-  width: 1px;
-  height: 6px;
-  background: var(--mi-dashboard-muted);
-}
-
-.mi-cockpit-drawer__dial-strip i:first-child { justify-self: start; }
-.mi-cockpit-drawer__dial-strip i:last-child { justify-self: end; }
 
 /*
  * 双轴图（2026-12-09）：图体与两条线的颜色。

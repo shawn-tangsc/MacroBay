@@ -98,12 +98,19 @@ describe('双轴图按容器实测宽度画', () => {
     expect(values).toHaveLength(2)
     for (const text of values) {
       expect(text.getAttribute('text-anchor')).toBe('end')
-      expect(Number(text.getAttribute('x'))).toBeLessThanOrEqual(640)
-      expect(Number(text.getAttribute('x'))).toBeGreaterThan(600)
+      const x = Number(text.getAttribute('x'))
+      expect(x).toBeLessThanOrEqual(640)
+      // 与画布右缘至少留 8px（2026-12-09 真机：压在右缘上被裁）。
+      expect(640 - x, '末端值贴边了').toBeGreaterThanOrEqual(8)
+      // 而且必须落在**绘图区之外**那条带子里：线的末点 x 是 640-74=566，标注要更靠右，才压不到曲线。
+      expect(x, '末端值压到曲线上了').toBeGreaterThan(566)
     }
-    // 费率按 4 位有效数字、先 ×100：末点源值 −0.0031 → −0.3100%，不是 −0.0031%。
+    // 两个末端值不许叠成一行：纵向至少隔 12px（费率与 OI 挨近时会被推开）。
+    const ys = values.map((node) => Number(node.getAttribute('y')))
+    expect(Math.abs(ys[0]! - ys[1]!), '两个末端值叠在一起了').toBeGreaterThanOrEqual(12)
+    // 费率按 4 位有效数字、先 ×100、再剥尾零：末点源值 −0.0031 → −0.31%。
     const funding = values.find((node) => node.getAttribute('data-cockpit-axis-value') === 'funding')!
-    expect(funding.textContent ?? '').toBe('−0.3100%')
+    expect(funding.textContent ?? '').toBe('−0.31%')
   })
 
   it('量不到时退回兜底宽度，仍然画得出来（静态渲染/首帧）', async () => {

@@ -325,13 +325,21 @@ export function cockpitRenderFromView(
 }
 
 
-/** 4 位有效数字的百分数：0.0042 → 0.0042，0.000178 → 0.000178，真 0 才写 0。 */
+/**
+ * 4 位有效数字的百分数：0.0042 → 0.0042，0.000178 → 0.000178，真 0 才写 0。
+ *
+ * 取到 4 位有效数字之后**剥掉尾部多余的 0**，但至少留一位小数（`+0.001100%` 应印 `+0.0011%`）。
+ * 尾零不是精度，是「这个数没取够位」的假象：`.0011` 与 `.001100` 是同一个数，读起来却差一个量级。
+ */
 export function significantPercent(value: number, digits = 4): string {
   const absolute = Math.abs(value)
   if (absolute === 0) return '0'
   const exponent = Math.floor(Math.log10(absolute))
   const decimals = Math.max(0, digits - 1 - exponent)
-  return absolute.toFixed(Math.min(decimals, 10))
+  const fixed = absolute.toFixed(Math.min(decimals, 10))
+  if (!fixed.includes('.')) return fixed
+  const trimmed = fixed.replace(/0+$/, '')
+  return trimmed.endsWith('.') ? `${trimmed}0` : trimmed
 }
 
 
