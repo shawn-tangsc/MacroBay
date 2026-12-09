@@ -25,8 +25,9 @@ import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { installChannelAnswerSource } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
-import { ensureDsBotRoster, readRosterMap, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
-import { buildRosterRunInput, readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
+import { readRosterMap, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
+import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
@@ -151,32 +152,19 @@ export function createBypassEmbedComposition(input: {
     onMcpLog: (line) => {
       getPlatformLog().log('warn', 'bypass-embed.mcp', { line })
     },
-    // 子进程 ready 之后再走它自己的创建路径建角色：失败只记日志，页面不受影响。
+    // 子进程 ready 之后的维护：**先清产品 bot 的会话，再建角色**（顺序与「每进程一次」见那个文件头）。
     onReady: ({ url }) => {
       if (sharedWriting === undefined) return
-      const rosterInput = buildRosterRunInput({
+      void runDsBotStartupOnce({
+        url,
         dshHome,
         root: config.root,
-        url,
         sharedWriting,
         fetchImpl: getPlatformFetch(),
         sessionExists: (botId) => sessionDirExists(dshHome, botId),
-        ...(chiefAvatarOf() === undefined ? {} : { chiefAvatar: chiefAvatarOf() })
-      })
-      void ensureDsBotRoster({
-        ...rosterInput,
-        log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})
-      }).then((outcome) => {
-        if (outcome.failure !== undefined) {
-          getPlatformLog().log('warn', 'bypass-embed.roster-failed', {
-            kind: outcome.failure.kind,
-            detail: outcome.failure.detail
-          })
-        }
-      }).catch((error: unknown) => {
-        getPlatformLog().log('warn', 'bypass-embed.roster-threw', {
-          message: error instanceof Error ? error.message : String(error)
-        })
+        ...(chiefAvatarOf() === undefined ? {} : { chiefAvatar: chiefAvatarOf() }),
+        log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
+        warn: (event, fields) => getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})
       })
       // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
       triggerSelfCheck()

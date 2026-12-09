@@ -4,32 +4,40 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * 源码级守卫：composition 必须**经由 builder** 调 roster。
+ * 源码级守卫：composition 必须**经由 builder 与 startup 入口**做 ready 之后的维护。
  *
  * 为什么需要它：2026-12-05 真机事故是「接线漏传 existingBots」，用例当时全绿，因为用例直接调的是
  * roster 函数、自己把入参造齐了。上一笔补了 `buildRosterRunInput` + 断言它的返回键，但**没有人保证
  * composition 真的走 builder** —— 将来有人图省事在 onReady 里手写那七个字段，测试照样全绿，
  * 同一个 bug 会第二次发生。这条守卫就是堵这个洞（与「读源码断言选择器仍在」同类，不新造机制）。
+ *
+ * 2026-12-10 起 ready 维护收进 `bypassEmbedDsBotStartupOnce`（先清会话、再建角色），
+ * 于是「走 builder」与「先清后建」两件事都改在那一份源码上断言，composition 只允许有那一次调用。
  */
 
-const compositionSource = readFileSync(
-  join(process.cwd(), 'platform/desktop/main/composition/bypassEmbed.ts'),
-  'utf8'
-)
+const read = (relative: string): string => readFileSync(join(process.cwd(), relative), 'utf8')
+const compositionSource = read('platform/desktop/main/composition/bypassEmbed.ts')
+const startupSource = read('platform/desktop/main/bypassEmbed/bypassEmbedDsBotStartupOnce.ts')
 
 /** 取出 `ensureDsBotRoster({ ... })` 那次调用的实参文本（到第一个 `})` 为止，够断言用）。 */
-function ensureCallArgs(): string {
-  const match = /ensureDsBotRoster\(\{([\s\S]*?)\n\s*\}\)/.exec(compositionSource)
+function ensureCallArgs(source: string): string {
+  const match = /ensureDsBotRoster\(\{([\s\S]*?)\}\)/.exec(source)
   return match?.[1] ?? ''
 }
 
-describe('接线源码守卫：调 roster 必须经由 builder', () => {
-  it('onReady 里调用了 buildRosterRunInput', () => {
-    expect(compositionSource).toContain('buildRosterRunInput(')
+describe('接线源码守卫：ready 维护只经由 startup 入口', () => {
+  it('composition 的 onReady 调用了 startup 入口', () => {
+    expect(compositionSource).toContain('void runDsBotStartupOnce(')
   })
 
-  it('ensureDsBotRoster 的实参是 builder 结果展开，不是手写字段', () => {
-    const args = ensureCallArgs()
+  it('composition 里不再自己建角色（否则顺序与「每进程一次」都会绕开）', () => {
+    expect(compositionSource).not.toContain('ensureDsBotRoster(')
+    expect(compositionSource).not.toContain('buildRosterRunInput(')
+  })
+
+  it('startup 里调 roster 必须经由 builder', () => {
+    expect(startupSource).toContain('buildRosterRunInput(')
+    const args = ensureCallArgs(startupSource)
     expect(args.length).toBeGreaterThan(0)
     // 必须展开 builder 的返回值
     expect(args).toContain('...rosterInput')
@@ -37,5 +45,31 @@ describe('接线源码守卫：调 roster 必须经由 builder', () => {
     for (const field of ['existingBots', 'chiefRename', 'chiefInstructions', 'rosterMap', 'onRosterMap']) {
       expect(args).not.toContain(`${field}:`)
     }
+  })
+})
+
+/**
+ * 源码级守卫：启动时清产品 bot 的会话，必须在建角色之前发生，且每个进程只清一遍。
+ *
+ * 为什么需要它：删掉 `resetProductBotSessionsFromRoster(` 那一行，重置模块自己那 6 条用例照样全绿
+ * ——因为它们直接调函数。用户要的是「每次启动清一遍」，没有这条守卫就等于没接线。
+ */
+describe('接线源码守卫：会话重置先于建角色', () => {
+  it('先清后建', () => {
+    const resetAt = startupSource.indexOf('resetProductBotSessionsFromRoster(')
+    const rosterAt = startupSource.indexOf('ensureDsBotRoster(')
+    expect(resetAt).toBeGreaterThan(-1)
+    expect(rosterAt).toBeGreaterThan(resetAt)
+  })
+
+  it('每个进程只清一遍（有闸，且跳过时留日志）', () => {
+    expect(startupSource).toContain('doneThisProcess')
+    expect(startupSource).toContain('already-done-this-process')
+  })
+
+  it('名单来自预置清单，不是手写的角色数组', () => {
+    // `plans:` 的实参必须是 builder 的结果；写成 `plans: [{ id: 'zodiac-…` 就是第二份名单。
+    expect(startupSource).not.toContain('plans: [')
+    expect(compositionSource).not.toContain('plans: [')
   })
 })
