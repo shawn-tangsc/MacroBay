@@ -13,6 +13,7 @@ import type { DashboardPositioningViewState } from '../../../pages/intelligence/
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { DashboardLiquidationState } from '../../../pages/intelligence/useDashboardLiquidationOverlay'
 import { CockpitCardSlot } from './CockpitCardSlot'
+import { COCKPIT_CHART_LAYOUT } from './cockpitCardApply'
 import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
 import { ratioDomainOf, ratioPlot, type RatioBox } from '../positioning/positioningRatioModel'
 
@@ -298,7 +299,7 @@ describe('卡头 OBS 行：时刻 · 币种+现价 · 24h 三段独立拼接', (
   })
 })
 
-describe('多空比图：y 轴与页面那张图同一个域（参考线落在同一条 1.0/3.09/5.51）', () => {
+describe('卡面绘图区：持仓走势图（曲线 / 时间刻度 / 图名）与价位尺分区', () => {
   /**
    * 卡面曲线换成**持仓名义额**（用户 2026-12-09 三次要求：不要多空比三条线）。
    * 判据：绘图区有持仓曲线与面积、没有比值线；三个多空比数字仍在。
@@ -339,6 +340,72 @@ describe('多空比图：y 轴与页面那张图同一个域（参考线落在�
     expect(host.querySelector('.mi-cockpit-card__entry'), '整块大按钮又回来了').toBeNull()
     const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitCard.css'), 'utf8')
     expect(css).not.toContain('.mi-cockpit-card__entry')
+  })
+
+  /**
+   * 走势图三块不许互相压（用户 2026-12-09 真机：图名「持仓走势图」被价位尺的金属轨压住一半、
+   * `48,409` 旗标又压在图名上、时间刻度与旗标挤在同一行）。
+   *
+   * 判据全部量**挂载后的 SVG 属性**，不读画图代码里的常量：
+   * - 面积 path 的底边 y（绘图区下沿）；
+   * - 图名 / 时间刻度的 `y` 基线（字号见 CSS：图名 8、时间刻度 7，只用于把基线换算成矩形）；
+   * - `#bandB` 里旗标矩形的 `y/height`（价位尺顶）与刻度数字的 `y`（价位尺底）。
+   *
+   * 自下而上顺序：走势图 → 图名（距图 4）→ 时间刻度（图名下一行）→ 价位尺（离时间刻度 ≥16）。
+   */
+  it('走势图 / 图名 / 时间刻度 / 价位尺：四段互不相交', async () => {
+    const host = await mount({ positioning, liquidation })
+    const art = host.querySelector('.mi-cockpit-card__artwork')
+    expect(art, '美术层没挂上').not.toBeNull()
+
+    // 绘图区下沿＝面积 path 最后一个 `L x y`（`… L x0 y1 L x1 y1 Z` 收口的那条基线）。
+    const area = art!.querySelector('[data-cockpit-oi-area]')
+    expect(area, '没有持仓面积').not.toBeNull()
+    const areaY = [...(area!.getAttribute('d') ?? '').matchAll(/L([\d.]+) ([\d.]+)/g)].map((match) => Number(match[2]))
+    const plotBottom = areaY.at(-1)!
+    expect(Number.isFinite(plotBottom), '面积底边读不出 y').toBe(true)
+
+    // 图名：基线 247 一档时矩形约 −6…+2（8px 字）。
+    const titleY = Number(art!.querySelector('[data-cockpit-oi-title]')?.getAttribute('y'))
+    const title = { top: titleY - 6, bottom: titleY + 2 }
+    expect(Number.isFinite(titleY), '图名不在图下（没有 data-cockpit-oi-title）').toBe(true)
+
+    // 时间刻度：两枚，基线同上换算（7px 字）。
+    const times = [...art!.querySelectorAll('[data-cockpit-oi-time]')].map((node) => Number(node.getAttribute('y')))
+    expect(times, '时间刻度不是两枚').toHaveLength(2)
+    const time = { top: Math.min(...times) - 5, bottom: Math.max(...times) + 2 }
+
+    // 价位尺：顶＝旗标/轨道矩形的最高 y，底＝刻度数字的最大 y + 2。
+    const railBoxes = [...art!.querySelectorAll('#bandB rect')].map((node) => ({
+      top: Number(node.getAttribute('y')),
+      bottom: Number(node.getAttribute('y')) + Number(node.getAttribute('height'))
+    }))
+    expect(railBoxes.length, '价位尺没画（没有轨道与旗标矩形）').toBeGreaterThan(0)
+    const railTop = Math.min(...railBoxes.map((box) => box.top))
+    const railBottom = Math.max(
+      ...[...art!.querySelectorAll('#bandB text')].map((node) => Number(node.getAttribute('y')) + 2)
+    )
+
+    // 1) 图名在图下 4 起；2) 时间刻度在图名下一行；3) 价位尺离时间刻度 ≥16。
+    expect(title.top - plotBottom, `图名压住了图（图底 ${plotBottom}、图名顶 ${title.top}）`).toBeGreaterThanOrEqual(4)
+    expect(time.top - title.bottom, `时间刻度没在图名下一行（图名底 ${title.bottom}、刻度顶 ${time.top}）`).toBeGreaterThanOrEqual(4)
+    expect(railTop - time.bottom, `价位尺压到时间刻度（刻度底 ${time.bottom}、价位尺顶 ${railTop}）`).toBeGreaterThanOrEqual(16)
+
+    // 四段首尾不交叠（顺序也锁死：图 → 图名 → 刻度 → 尺）。
+    expect(plotBottom).toBeLessThan(title.top)
+    expect(title.bottom).toBeLessThan(time.top)
+    expect(time.bottom).toBeLessThan(railTop)
+    expect(railTop).toBeLessThan(railBottom)
+    // 画出来的底边必须就是那一份几何常量：常量改了不画、或画了不用常量，都在这里红。
+    expect(plotBottom).toBe(COCKPIT_CHART_LAYOUT.plot.bottom)
+  })
+
+  /** 用户 2026-12-09：图太高，绘制区压小约 25–30%（定稿图区 122…290，高 168）。 */
+  it('绘制区高度比定稿压掉 25–30%', () => {
+    const frozenHeight = 290 - 122
+    const height = COCKPIT_CHART_LAYOUT.plot.bottom - COCKPIT_CHART_LAYOUT.plot.top
+    expect(height).toBeLessThanOrEqual(frozenHeight * 0.75)
+    expect(height).toBeGreaterThanOrEqual(frozenHeight * 0.70)
   })
 
   /**

@@ -72,7 +72,31 @@ export type CockpitCardRender = Readonly<{
 
 /** 原型里的绘图常量（全部照抄：`X0/X1/RAIL`、三条线的 `Y0/Y1`）。 */
 const RAIL = Object.freeze({ x0: 60, x1: 950, y: 310 })
-const RATIOS = Object.freeze({ x0: 764, x1: 980, y0: 122, y1: 290 })
+
+/**
+ * 走势图那三块的 y 分区（SVG 单位，与美术层同一个坐标系；卡按 978.5 宽铺开时 1 单位 ≈ 1px，
+ * 窗口变窄整卡等比缩小，间距同比缩小）。
+ *
+ * 用户 2026-12-09 真机：图名「持仓走势图」被价位尺的金属轨压住一半、`48,409` 旗标又压在图名上、
+ * 时间刻度与旗标挤在同一行——三块互相压。定稿的图区是 122…290（高 168），图名落在 308，
+ * 正好压在轨道（307.5…312.5）上；这里把图压矮、把图名与时间刻度提到轨道之上：
+ *
+ *   绘图区   106 … 232   高 126（比定稿 168 压掉 25%，去掉上下多余留白）
+ *   图名     基线 242    距图底 4（矩形 ≈236…244）
+ *   时间刻度 基线 253    在图名下一行（矩形 ≈248…255）
+ *   价位尺   顶 280 … 底 ≈330（旗标 280…292、轨 307.5…312.5、刻度数字 ≈320…330）
+ *
+ * 四段首尾不交叠，且价位尺离时间刻度 25（卡按 978.5 宽铺开时 25px；窄窗口整卡等比缩小，
+ * 到 0.65 倍仍有 16px）。判据见 `cockpitCardFixes.test.tsx`
+ * 「走势图 / 图名 / 时间刻度 / 价位尺：四段互不相交」——量的是挂载后的 SVG 属性，不是这里的常量。
+ */
+export const COCKPIT_CHART_LAYOUT = Object.freeze({
+  plot: Object.freeze({ x0: 764, x1: 980, top: 106, bottom: 232 }),
+  title: Object.freeze({ x: 764, baseline: 242 }),
+  time: Object.freeze({ baseline: 253 })
+})
+
+const PLOT = COCKPIT_CHART_LAYOUT.plot
 const NEEDLE_PIVOT = Object.freeze({ x: 481, y: 330 })
 const LEFT_PIVOT_Y = 327
 
@@ -203,15 +227,15 @@ function drawOiCurve(root: HTMLElement, series: readonly number[] | null, labels
   const host = root.querySelector<SVGGElement>('#lsChart')
   if (host === null) return
   if (series === null || series.length < 2) { host.innerHTML = ''; return }
-  const { x0, x1, y0, y1 } = RATIOS
+  const { x0, x1, top, bottom } = PLOT
   const low = Math.min(...series)
   const high = Math.max(...series)
   const span = high > low ? high - low : 1
   const x = (index: number): number => x0 + (index / Math.max(1, series.length - 1)) * (x1 - x0)
-  const y = (value: number): number => y1 - ((value - low) / span) * (y1 - y0)
+  const y = (value: number): number => bottom - ((value - low) / span) * (bottom - top)
   const line = series.map((value, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(' ')
-  const area = `${line} L${x(series.length - 1).toFixed(1)} ${y1} L${x(0).toFixed(1)} ${y1} Z`
-  // 横轴标**时间**（首/中/末三个），不是价位——价位刻度只属于下面的价位尺。
+  const area = `${line} L${x(series.length - 1).toFixed(1)} ${bottom} L${x(0).toFixed(1)} ${bottom} Z`
+  // 横轴标**时间**（首/末两个），不是价位——价位刻度只属于下面的价位尺。
   /*
    * 时间刻度只标**首末两个**，格式 `12-08 20:49`（去掉年份与时区，时区在卡头写一次）。
    * 三个标签会互相压（用户 2026-12-09 真机：`2026-12-08 20:49 GMT+8` 叠成一团）。
@@ -222,10 +246,10 @@ function drawOiCurve(root: HTMLElement, series: readonly number[] | null, labels
   }
   const timeMarks = labels === null || labels === undefined || labels.length < 2
     ? ''
-    : `<text x="${x0.toFixed(1)}" y="${(y1 + 7).toFixed(1)}" class="ck-oi-time" data-cockpit-oi-time="1">${short(labels[0]!)}</text>`
-      + `<text x="${x1.toFixed(1)}" y="${(y1 + 7).toFixed(1)}" text-anchor="end" class="ck-oi-time" data-cockpit-oi-time="1">${short(labels[labels.length - 1]!)}</text>`
-  // 图名放在最下面一行（读者一眼知道这是持仓走势图）。
-  const title = `<text x="${x0.toFixed(1)}" y="${(y1 + 18).toFixed(1)}" class="ck-oi-title" data-cockpit-oi-title="1">持仓走势图</text>`
+    : `<text x="${x0.toFixed(1)}" y="${COCKPIT_CHART_LAYOUT.time.baseline}" class="ck-oi-time" data-cockpit-oi-time="1">${short(labels[0]!)}</text>`
+      + `<text x="${x1.toFixed(1)}" y="${COCKPIT_CHART_LAYOUT.time.baseline}" text-anchor="end" class="ck-oi-time" data-cockpit-oi-time="1">${short(labels[labels.length - 1]!)}</text>`
+  // 图名紧贴图下（4）、在时间刻度**之上**：用户 2026-12-09 第三次报的是图名被轨道压住，先图名后刻度。
+  const title = `<text x="${COCKPIT_CHART_LAYOUT.title.x}" y="${COCKPIT_CHART_LAYOUT.title.baseline}" class="ck-oi-title" data-cockpit-oi-title="1">持仓走势图</text>`
   host.innerHTML =
     `<path d="${area}" class="ck-oi-area" data-cockpit-oi-area="1" />`
     + `<path d="${line}" class="ck-oi-line" data-cockpit-oi-curve="1" fill="none" />`
@@ -237,10 +261,10 @@ function drawRatios(root: HTMLElement, series: CockpitCardRender['series']): voi
   const host = root.querySelector<SVGGElement>('#lsChart')
   if (host === null) return
   if (series === null) { host.innerHTML = ''; return }
-  const { x0, x1, y0, y1 } = RATIOS
+  const { x0, x1, top, bottom } = PLOT
   const span = series.v1 - series.v0
   if (!(span > 0)) { host.innerHTML = ''; return }
-  const y = (value: number): number => y1 - ((value - series.v0) / span) * (y1 - y0)
+  const y = (value: number): number => bottom - ((value - series.v0) / span) * (bottom - top)
   const path = (values: readonly number[], className: string, width: number, opacity: number): string => {
     const d = values
       .map((value, index) => `${index === 0 ? 'M' : 'L'}${(x0 + (index / Math.max(1, values.length - 1)) * (x1 - x0)).toFixed(1)} ${y(value).toFixed(1)}`)
