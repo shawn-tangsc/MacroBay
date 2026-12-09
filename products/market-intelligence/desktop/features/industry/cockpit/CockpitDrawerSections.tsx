@@ -143,12 +143,16 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
             </p>}
       </Section>
 
-      <Section id="liquidations" title={text.anchorLiquidationBars} how={text.sectionLiquidationBarsHow}>
-        <CockpitLiquidationBars extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
-      </Section>
-      <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow}>
-        <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
-      </Section>
+      {/* 爆仓历史柱与实时爆仓列表**并排**（用户 2026-12-09）：左 55% / 右 45%，
+          两栏顶部对齐、块头同基线；窄到 768 仍并排，右栏列表按列宽自行精简。 */}
+      <div className="mi-cockpit-drawer__pair" data-cockpit-pair="liquidation">
+        <Section id="liquidations" title={text.anchorLiquidationBars} how={text.sectionLiquidationBarsHow}>
+          <CockpitLiquidationBars extras={props.extras ?? cockpitExtrasUnavailable} text={text} formatTime={formatTime} />
+        </Section>
+        <Section id="orders" title={text.anchorOrders} how={text.sectionOrdersHow}>
+          <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
+        </Section>
+      </div>
       <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info>
         <CockpitDualAxisChart
           {...(seriesLegs(props) ?? { oi: [], funding: [] })}
@@ -164,30 +168,35 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
               asset={props.ratioAsset} onAssetChange={props.onRatioAssetChange} compact />
           : <p className="mi-cockpit-drawer__gap">{text.notConnected}</p>}
       </Section>
-      <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow}>
-        {/* 成交密集带：复用页面上那张图与宿主已读好的那一份结果，抽屉里一次请求都不发。
-            数据没读到就写「未接」——不画空轴、不补 0，空轴会被读成「这一带没有成交」。 */}
-        {footprintAvailable
-          ? <>
-              <div className="mi-cockpit-drawer__footprint-row">
-                <span className="mi-cockpit-drawer__footprint-toggle">
-                  <Switch size="small" checked={liquidationOn} aria-label={props.positioningText!.liquidationToggle}
-                    onChange={(next) => { props.liquidation?.setEnabled(next) }} />
-                  <span>{props.positioningText!.liquidationToggle}</span>
-                </span>
-              </div>
-              <PositioningFootprintChart result={footprintReading!} asset={props.asset}
-                text={props.positioningText!} liquidationBands={bands} />
-            </>
-          : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="footprint">{text.notConnected}</p>}
-        {/* 清算层自己没读到：给具名的一句，不画一层空的带，也不消失得不留话。 */}
-        {footprintAvailable && liquidationOn && props.liquidation?.state.state !== 'available'
-          ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation">{text.notConnected}</p>
-          : null}
-      </Section>
-      <Section id="whales" title={text.anchorWhale} how={text.sectionWhaleHow}>
-        <CockpitWhalePositions extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
-      </Section>
+            {/* 成交密集带与巨鲸持仓并排（用户 2026-12-09）：左 60% / 右 40%，块头同基线。 */}
+      <div className="mi-cockpit-drawer__pair" data-cockpit-pair="footprint">
+  <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow}>
+          {/* 成交密集带：复用页面上那张图与宿主已读好的那一份结果，抽屉里一次请求都不发。
+              数据没读到就写「未接」——不画空轴、不补 0，空轴会被读成「这一带没有成交」。 */}
+          {footprintAvailable
+            ? <>
+                <div className="mi-cockpit-drawer__footprint-row">
+                  <span className="mi-cockpit-drawer__footprint-toggle">
+                    <Switch size="small" checked={liquidationOn} aria-label={props.positioningText!.liquidationToggle}
+                      onChange={(next) => { props.liquidation?.setEnabled(next) }} />
+                    <span>{props.positioningText!.liquidationToggle}</span>
+                  </span>
+                </div>
+                <PositioningFootprintChart result={footprintReading!} asset={props.asset}
+                  text={props.positioningText!} liquidationBands={bands} />
+              </>
+            : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="footprint">{text.notConnected}</p>}
+          {/* 清算层自己没读到：给具名的一句，不画一层空的带，也不消失得不留话。 */}
+          {footprintAvailable && liquidationOn && props.liquidation?.state.state !== 'available'
+            ? <p className="mi-cockpit-drawer__gap" data-cockpit-gap="liquidation">{text.notConnected}</p>
+            : null}
+        </Section>
+  <Section id="whales" title={text.anchorWhale} how={text.sectionWhaleHow}>
+          <CockpitWhalePositions extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
+        </Section>
+      </div>
+
+      
 
       <section className="mi-cockpit-drawer__source" aria-label={text.sourceTitle}>
         <h3>{text.sourceTitle}</h3>

@@ -36,32 +36,24 @@ describe('nested containers do not each add the same spacing', () => {
   })
 
   /**
-   * 两张卡之间必须有分界（用户 2026-12-09：未羊·资金面 与 戌狗·合约驾驶舱 贴在一起像一张卡）。
-   * 用 1px 线，不用背景/阴影（背景色已被用户否掉）。
+   * 卡与卡之间的分界**由页面容器画**（架构师 2026-12-09 核出：本卡原先自己画的那条短线
+   * 既不通栏、也不在「卡边 + 12」那条竖线上，与容器那条叠成了两层）。
+   * 所以这张卡现在只负责「不自己画、也不自己加间距」。
    */
-  it('驾驶舱卡上方有一条 1px 分隔线，左右内缩 16、上下各 16', () => {
+  it('卡自己不画分界线、也不自己加卡间距（交给页面容器）', () => {
     const card = css('cockpitCard.css')
-    const line = block(card, '.mi-cockpit-card-slot::before')
-    expect(line, '分隔线不存在——两张卡会连成一张').not.toBe('')
-    expect(line).toContain('height: 1px')
-    expect(line).toContain('background: var(--mi-dashboard-line)')
-    expect(line).toContain('left: 16px')
-    expect(line).toContain('right: 16px')
+    expect(block(card, '.mi-cockpit-card-slot::before')).toContain('content: none')
     const slot = block(card, '.mi-cockpit-card-slot {')
-    expect(slot, '线上方 16px').toContain('margin-top: 16px')
-    expect(slot, '线下方 16px').toContain('padding-top: 16px')
-    // 区分卡片只许用线，不许用底色或阴影。
-    expect(block(card, '.mi-cockpit-card {')).not.toContain('box-shadow')
+    expect(slot).not.toContain('margin-top:')
+    expect(slot).not.toContain('padding-top:')
   })
 
   it('keeps the card slot from adding a second top margin under the row above', () => {
     const card = css('cockpitCard.css')
-    const slot = block(card, '.mi-cockpit-card-slot')
-    // 2026-12-09 真机：上距 0 让上一张卡的 ETF 行与柱图压到本卡顶上，改回主档 8（不回到 16）。
+    const slot = block(card, '.mi-cockpit-card-slot {')
     expect(slot, '.mi-cockpit-card-slot 必须存在').not.toBe('')
-    // 上一行自己带下距：这里再来一个 16 就是两段空白叠在一起（用户指的就是这一处）。
-    // 与上一张卡之间现在是「线上下各 16」：margin-top 16 + padding-top 16，不再是叠加的空隙。
-    expect(slot).toContain('margin-top: 16px')
-    expect(slot).toContain('padding-top: 16px')
+    // 卡间距与分界线都归页面容器：本卡不许再自己加一层。
+    expect(slot).not.toContain('margin-top:')
+    expect(slot).not.toContain('padding-top:')
   })
 })

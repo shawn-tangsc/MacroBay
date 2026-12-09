@@ -50,7 +50,10 @@
    卡头与 OBS 行则从「卡边 + 12」起，与同页其它卡的卡名左缘同一条竖线。 */
 .mi-cockpit-card__artwork { margin-inline: -12px; }
 
-.mi-cockpit-card svg {
+/* 只量美术层那一张 SVG。原来选择器是 `.mi-cockpit-card svg`，卡头 DOM 化之后它把卡头里
+   的 ⓘ / ↗ 图标一起按 978.5:306 压扁：22 宽的按钮里图形只剩不到 7px 高，看上去就是
+   卡名后面一个「句号」（用户 2026-12-09 真机：「这是一个句号吗？」）。 */
+.mi-cockpit-card__artwork svg {
   display: block;
   /*
    * 卡高跟着美术层走（用户 2026-12-09：卡底一大片空白、最下面那行被切）。

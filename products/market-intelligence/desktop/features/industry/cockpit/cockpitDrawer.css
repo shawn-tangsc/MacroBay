@@ -467,3 +467,29 @@
 .mi-cockpit-drawer__legend i[data-swatch='below'] { background: var(--mi-dashboard-positive); }
 .mi-cockpit-drawer__map-zones i[data-swatch='above'],
 .mi-cockpit-drawer__legend i[data-swatch='above'] { background: var(--mi-dashboard-negative); }
+
+/*
+ * 爆仓历史柱 + 实时爆仓列表并排（用户 2026-12-09：两块原来上下堆叠）。
+ * 左 55% / 右 45%，两栏顶部对齐；抽屉可用宽 768 时仍并排，右栏按列宽自己精简。
+ */
+.mi-cockpit-drawer__pair {
+  display: grid;
+  grid-template-columns: 55fr 45fr;
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.mi-cockpit-drawer__pair > .mi-cockpit-drawer__section {
+  min-width: 0;
+}
+
+/* 右栏窄：交易所名（当前全是同一家）不再占一列，避免挤成两行。 */
+.mi-cockpit-drawer__pair [data-cockpit-col='exchange'] {
+  display: none;
+}
+
+/* 成交密集带（60%）与巨鲸持仓（40%）并排：块头同基线，中间 16px，768 宽下仍并排。 */
+.mi-cockpit-drawer__pair[data-cockpit-pair='footprint'] {
+  grid-template-columns: 60fr 40fr;
+}
