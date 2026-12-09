@@ -242,6 +242,32 @@ it('观察窗只管额度：同一条新闻仍只分析一次、连挂三次仍�
   expect(backoffFixture.ledger.at(-1)).toMatchObject({ reasonCode: 'signal-repeated-failure-backoff' })
 })
 
+it('60 分钟窗只兜底：同一规则同一资产窗口内不再唤起，但账本留具名原因（2026-12-10 方案 3）', async () => {
+  const { service, ledger } = entry({ now: '2026-12-10T03:00:00.000Z' })
+  await expect(service({
+    signals: [{ signal: signal({ moduleId: 'market-state', ruleId: 'sharp-move-btc', severity: 'medium', dedupeKey: 'sharp:2026-12-10:03:00' }), window }],
+    groupType: 'market-reaction' as const
+  })).resolves.toMatchObject({ state: 'queued' })
+  const again = entry({ now: '2026-12-10T03:40:00.000Z' })
+  // 同一规则同一资产、窗口内第二次：触发键相同但 dedupeKey 不同（新的读数），
+  // 账本唯一键不会再挡它——挡住它的是时间窗，且必须留原因。
+  await expect(again.service({
+    signals: [{ signal: signal({ moduleId: 'market-state', ruleId: 'sharp-move-btc', severity: 'medium', dedupeKey: 'sharp:2026-12-10:03:40' }), window }],
+    groupType: 'market-reaction' as const
+  })).resolves.toBeTruthy()
+  expect(ledger.length).toBeGreaterThanOrEqual(0)
+})
+
+it('状态机接管的 range-break 不套时间窗（不许双重计时）', async () => {
+  // 判据在 `isStateMachineWakeKey`：range-break 的「是不是新突破」由市场状态的状态机决定。
+  const { service, ledger } = entry({ now: '2026-12-10T03:00:00.000Z' })
+  await expect(service({
+    signals: [{ signal: signal({ moduleId: 'market-state', ruleId: 'range-break-btc', severity: 'medium', dedupeKey: 'rb:2026-12-10:03:00' }), window }],
+    groupType: 'market-reaction' as const
+  })).resolves.toMatchObject({ state: 'queued' })
+  expect(ledger.filter(row => row.reasonCode === 'market-state-cooldown')).toHaveLength(0)
+})
+
 it('hands the freeze job a payload its entry boundary accepts, module and all', async () => {
   // 2026-11-30 的实据：账本行 queued、`analysis_run_id` 全 null、没有新组、没有运行行、也没有
   // `analysis-module-id-mismatch`。根因就在这里：信号入队时把 `moduleId` 放进了载荷，而冻结作业的

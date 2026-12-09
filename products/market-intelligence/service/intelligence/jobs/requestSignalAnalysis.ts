@@ -9,6 +9,7 @@ import { decideSignalRevision, signalRevisionPolicy } from '../analysis/analysis
 import { isRetryableRun, signalRunRetryPolicy } from '../analysis/analysisSignalRunRetryPolicy'
 import { interpretationKindForGroup } from '../analysis/analysisInterpretationKind'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
+import { decideSignalWake } from '../analysis/signalWakeCooldown'
 import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
 import { signalTriggerRetryPolicy, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
@@ -180,6 +181,36 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         reasonCode: REPEATED_FAILURE_BACKOFF_REASON, snapshotHash: null, analysisRunId: null, createdAt: deps.now()
       })
       return { state: 'duplicate', groupId: group.id, attemptLedgerId: backoffId }
+    }
+    /**
+     * **唤起去重窗**（用户 2026-12-10 方案 3 的第二层，兜底）：同一规则同一资产 60 分钟内只唤起一次。
+     *
+     * 主判据是市场状态那条线的**状态机**（一次突破只报一次，回区间内再穿出才算下一次）；
+     * 所以 `range-break-*` 这两条**不套时间窗**——否则会出现「状态机判这是新突破、时间窗说不行」
+     * 的双重计时（Chief 2026-12-10 明确提醒）。这里只兜「反复进出、每次幅度都不大」的抖动。
+     *
+     * 被挡的那次不跑分析，但**要留具名原因**（`market-state-cooldown`），可查、不推送；
+     * 也不刷新窗口（判据里只看 `queued` 行）。
+     */
+    const ledgerRows = deps.repository.listTriggerLedger?.(group.id) ?? []
+    // 同一个 `dedupeKey` 已经落过账：那是**账本唯一键**的活（同一次触发只跑一次），
+    // 交给下面那次 `appendSignalTrigger` 去判重复，这里不插一脚、也不多写一行。
+    const sameTriggerAlreadyLedgered = ledgerRows.some(row => row.changeHash === primary.signal.dedupeKey)
+    if (!sameTriggerAlreadyLedgered && !isStateMachineWakeKey(triggerKey)) {
+      const decided = decideSignalWake({
+        triggerKey,
+        now: deps.now(),
+        rows: ledgerRows.map(row => ({ triggerKey: row.triggerKey, decision: row.decision, createdAt: row.createdAt }))
+      })
+      if (!decided.wake) {
+        const cooledId = `mi-ledger-${deps.idFactory()}`
+        deps.repository.appendTriggerLedger({
+          id: cooledId, eventGroupId: group.id, triggerKey,
+          changeHash: `${primary.signal.dedupeKey}#cooldown`, decision: 'skipped',
+          reasonCode: decided.reasonCode, snapshotHash: null, analysisRunId: null, createdAt: deps.now()
+        })
+        return { state: 'duplicate', groupId: group.id, attemptLedgerId: cooledId }
+      }
     }
     const evidence = queuedSignalEvidence(request.signals)
     const reasonCode = queuedReasonCodeOf(primary.signal)
@@ -431,4 +462,9 @@ function requestTriggerKey(signal: ModuleSignal): string {
   const key = signalTriggerKey(signal.moduleId, signal.ruleId)
   if (!key) throw new Error('analysis-invalid-request')
   return key
+}
+
+/** 状态机已接管的规则：时间窗不套（避免双重计时）。 */
+function isStateMachineWakeKey(triggerKey: string): boolean {
+  return triggerKey.startsWith('signal.market-state.range-break-')
 }
