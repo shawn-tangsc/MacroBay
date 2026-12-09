@@ -1,0 +1,198 @@
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
+import type {
+  FearGreedLeg,
+  FearGreedLegId,
+  FearGreedLegState,
+  FearGreedQuestionRecord,
+  FearGreedRerun,
+  FearGreedWork
+} from '../../../contracts/marketAnalysisWorkRecord'
+
+/**
+ * 寅虎一次工作的结构化记录：**只读这次运行已有的东西**（冻结快照、每问回包、运行行），
+ * 不重算读数、不改写正文、不参与任何「发不发」的判断。
+ *
+ * 四条边界（对应用户 2026-12-09 的要求）：
+ * 1. **不新建表**：这块进 `mi_analysis_summaries.payload_json` 的 `fearGreedWork`；
+ * 2. **不 bump 契约**：老记录没有这个键，读侧照读（缺省＝「这条老记录没有结构化记录」）；
+ * 3. **不卡输出**：这里只是组装事实，调用方拿到 `undefined` 也必须照常发布；
+ * 4. **`direction` 只在 `available` 时有值**，其余一律 `null`——缺一路不是看空。
+ */
+
+type Fact = Readonly<{ metric?: string; value?: unknown; unit?: string | null; observedAt?: string | null }>
+
+type LegSpec = Readonly<{
+  leg: FearGreedLegId
+  /** 这一路的读数（任一出现即视为读到了）。 */
+  metrics: readonly string[]
+  /** 判方向用的那一条：符号即方向。 */
+  directionMetric?: string
+  /** 读不到时用哪个 caveat 码说明（按顺序取第一个命中的）。 */
+  unavailableCaveats?: readonly string[]
+  /** 读成功但窗口内为空时用哪个 caveat 码。 */
+  emptyCaveats?: readonly string[]
+  /** 有数据但不在本次窗口。 */
+  outsideWindowCaveats?: readonly string[]
+}>
+
+/**
+ * 两条**不属于分析 caveat 枚举**的码，各自是生产者那边的原码（照抄，不新造）：
+ * - `sentiment-not-computed-as-of`：情绪投影在「有读数但没算出来」时加的那条；
+ * - `fear-greed-query-unavailable`：恐惧贪婪读口自己的失败码（日报那侧也在用）。
+ */
+const SENTIMENT_NOT_COMPUTED = 'sentiment-not-computed-as-of'
+const FEAR_GREED_QUERY_UNAVAILABLE = 'fear-greed-query-unavailable'
+
+const LEG_SPECS: readonly LegSpec[] = Object.freeze([
+  {
+    leg: 'sentiment',
+    metrics: ['fear-greed-index'],
+    directionMetric: 'fear-greed-change-points',
+    emptyCaveats: [SENTIMENT_NOT_COMPUTED],
+    unavailableCaveats: [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable, FEAR_GREED_QUERY_UNAVAILABLE]
+  },
+  {
+    leg: 'option-skew',
+    metrics: ['option-skew-risk-reversal-points'],
+    directionMetric: 'option-skew-change-5d-points',
+    unavailableCaveats: [MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewUnavailable]
+  },
+  { leg: 'funding', metrics: ['funding-rate-percent'], directionMetric: 'funding-rate-percent' },
+  { leg: 'etf', metrics: ['etf-net-flow-usd'], directionMetric: 'etf-net-flow-usd' },
+  { leg: 'stablecoin', metrics: ['current-usd', 'change-1d-usd'], directionMetric: 'change-1d-usd' },
+  {
+    leg: 'news',
+    metrics: ['news-sentiment'],
+    unavailableCaveats: [MARKET_ANALYSIS_CONTEXT_CAVEATS.newsSentimentUnavailable],
+    outsideWindowCaveats: [MARKET_ANALYSIS_CONTEXT_CAVEATS.newsSentimentNoneInWindow]
+  }
+])
+
+/** 四段语义声明：本模块自己的段名 → 已有键（键名不改，老记录照读）。 */
+export const fearGreedSections = Object.freeze([
+  { key: 'bandMove', order: 1, mapsTo: 'previous' },
+  { key: 'evidence', order: 2, mapsTo: 'judgement' },
+  { key: 'verdict', order: 3, mapsTo: 'expectation' },
+  { key: 'watch', order: 4, mapsTo: 'plan' }
+] as const)
+
+const numberIn = (fact: Fact | undefined): number | undefined => {
+  if (fact === undefined) return undefined
+  const value = typeof fact.value === 'number' ? fact.value : Number(fact.value)
+  return Number.isFinite(value) ? value : undefined
+}
+
+/** 读数方向：**只看用来判方向那条读数的符号**（这是读数事实，不是替模型下判断）。 */
+function directionOf(value: number | undefined): 'up' | 'down' | 'flat' | null {
+  if (value === undefined) return null
+  if (value > 0) return 'up'
+  if (value < 0) return 'down'
+  return 'flat'
+}
+
+/** 六路证据各自的 state 与读数方向；缺失的一律 `direction: null`。 */
+export function fearGreedLegsOf(input: Readonly<{
+  facts: readonly Fact[]
+  caveats: readonly string[]
+}>): readonly FearGreedLeg[] {
+  const caveats = new Set(input.caveats)
+  return LEG_SPECS.map(spec => {
+    const present = input.facts.filter(fact => fact.metric !== undefined && spec.metrics.includes(fact.metric))
+    const directionFact = spec.directionMetric === undefined
+      ? undefined
+      : input.facts.find(fact => fact.metric === spec.directionMetric)
+    const value = numberIn(directionFact)
+    const firstCaveat = (codes: readonly string[] | undefined): string | undefined =>
+      codes?.find(code => caveats.has(code))
+    if (present.length > 0) {
+      return {
+        leg: spec.leg,
+        state: 'available' as FearGreedLegState,
+        direction: directionOf(value),
+        ...(value === undefined ? {} : { value }),
+        ...(directionFact?.observedAt === undefined || directionFact?.observedAt === null
+          ? {}
+          : { asOf: directionFact.observedAt })
+      }
+    }
+    const outside = firstCaveat(spec.outsideWindowCaveats)
+    if (outside !== undefined) return { leg: spec.leg, state: 'not-in-window', reasonCode: outside, direction: null }
+    const readableButEmpty = firstCaveat(spec.emptyCaveats)
+    if (readableButEmpty !== undefined) return { leg: spec.leg, state: 'empty', reasonCode: readableButEmpty, direction: null }
+    const unavailable = firstCaveat(spec.unavailableCaveats)
+    return {
+      leg: spec.leg,
+      state: 'unavailable',
+      reasonCode: unavailable ?? 'no-reading',
+      direction: null
+    }
+  })
+}
+
+/**
+ * 每一问的结果。判据只看**这次运行的 answers / gaps**（都是运行自己记下来的）：
+ * - 有 gap → `failed`（缺段，带原因码）；
+ * - 有答案 → `answered`；
+ * - 既没答案也没 gap（短版没问、或那一问被跳过）→ `skipped`。
+ */
+export function fearGreedQuestionsOf(input: Readonly<{
+  questionIds: readonly string[]
+  answers: Readonly<Partial<Record<string, string>>>
+  gaps: readonly Readonly<{ questionId: string; reason: string }>[]
+}>): readonly FearGreedQuestionRecord[] {
+  const gapOf = new Map(input.gaps.map(gap => [gap.questionId, gap.reason]))
+  return input.questionIds.map(id => {
+    const reason = gapOf.get(id)
+    if (reason !== undefined) return { id, status: 'failed', failureReason: reason }
+    const answer = (input.answers[id] ?? '').trim()
+    return answer === '' ? { id, status: 'skipped' } : { id, status: 'answered' }
+  })
+}
+
+/**
+ * 重跑关系：同快照重试 / 手动重跑 / 重新冻结后重跑。
+ *
+ * `snapshotChanged` 只在两次快照 id 不同时写 `true`——否则读者会把「同一时刻的两种说法」
+ * 和「隔了半小时的两次读数」当成一回事。
+ */
+export function fearGreedRerunOf(input: Readonly<{
+  run: Readonly<{ id: string; triggerKey: string; retryOfRunId?: string | null; snapshotId: string }>
+  previousPublished?: Readonly<{ id: string; snapshotId: string }>
+}>): FearGreedRerun | undefined {
+  const retryOf = input.run.retryOfRunId
+  if (typeof retryOf === 'string' && retryOf !== '') {
+    const snapshotId = input.previousPublished?.id === retryOf ? input.previousPublished.snapshotId : input.run.snapshotId
+    return { runId: retryOf, reason: 'retry', snapshotId, ...(snapshotId !== input.run.snapshotId ? { snapshotChanged: true as const } : {}) }
+  }
+  if (!input.run.triggerKey.startsWith('manual.') || input.previousPublished === undefined) return undefined
+  const snapshotId = input.previousPublished.snapshotId
+  return {
+    runId: input.previousPublished.id,
+    reason: 'manual-rerun',
+    snapshotId,
+    ...(snapshotId !== input.run.snapshotId ? { snapshotChanged: true as const } : {})
+  }
+}
+
+/** 一次寅虎工作的完整结构化记录；缺任何一项都不影响发布（记录只是事实）。 */
+export function fearGreedWorkOf(input: Readonly<{
+  run: Readonly<{ id: string; triggerKey: string; retryOfRunId?: string | null; snapshotId: string; snapshotHash: string }>
+  dataDay?: string
+  facts: readonly Fact[]
+  caveats: readonly string[]
+  questionIds: readonly string[]
+  answers: Readonly<Partial<Record<string, string>>>
+  gaps: readonly Readonly<{ questionId: string; reason: string }>[]
+  previousPublished?: Readonly<{ id: string; snapshotId: string }>
+}>): FearGreedWork {
+  const rerunOf = fearGreedRerunOf({ run: input.run, ...(input.previousPublished === undefined ? {} : { previousPublished: input.previousPublished }) })
+  return {
+    snapshotId: input.run.snapshotId,
+    snapshotHash: input.run.snapshotHash,
+    ...(input.dataDay === undefined ? {} : { dataDay: input.dataDay }),
+    legs: fearGreedLegsOf({ facts: input.facts, caveats: input.caveats }),
+    questions: fearGreedQuestionsOf({ questionIds: input.questionIds, answers: input.answers, gaps: input.gaps }),
+    sections: fearGreedSections,
+    ...(rerunOf === undefined ? {} : { rerunOf })
+  }
+}
