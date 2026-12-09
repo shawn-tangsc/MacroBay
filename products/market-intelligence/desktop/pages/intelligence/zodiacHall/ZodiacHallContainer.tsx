@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import { useWorkLogFeed } from '../../../features/zodiac-hall/useWorkLogFeed'
 import type { WorkLogFeedPorts } from '../../../features/zodiac-hall/workLogFeed'
@@ -18,7 +20,8 @@ export type ZodiacHallContainerProps = Readonly<{
   ports?: WorkLogFeedPorts & Readonly<{ statusSummary?: () => Promise<readonly WorkLogActorStatus[]> }>
   detailOf?: (workKey: string) => Promise<WorkLogDetail>
   resolveText: (key: string, params?: Record<string, string | number>) => string
-  timeOf: (iso: string) => string
+  /** 不传就用平台时钟格式（今天只给时间、跨天给日期+时间）。 */
+  timeOf?: (iso: string) => string
   duty?: Readonly<{ today: number; lastAt: string | null; failed: number }> | null
 }>
 
@@ -29,6 +32,8 @@ function defaultPorts() {
 
 export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactElement {
   const ports = useMemo(() => props.ports ?? defaultPorts(), [props.ports])
+  const timeZone = useShellTimeZone()
+  const timeOf = props.timeOf ?? ((iso: string) => formatShellClock(iso, { timeZone }) ?? '')
   const feed = useWorkLogFeed({ ports })
   const [actors, setActors] = useState<readonly WorkLogActorStatus[]>([])
   const [activitySnapshot, setActivitySnapshot] = useState<WorkLogActivitySnapshot | null>(null)
@@ -81,7 +86,7 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
         activity={activitySnapshot}
         duty={props.duty ?? null}
         detail={detail}
-        timeOf={props.timeOf}
+        timeOf={timeOf}
         resolveText={props.resolveText}
         onRetry={feed.retry}
         onLoadNewer={jumpToLatest}

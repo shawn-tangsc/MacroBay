@@ -9,6 +9,8 @@ import type { WorkLogActorStatus } from '../../../../contracts/workLog'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogStore'
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
 import { workLogActors } from '../../../../contracts/workLogActors'
+import { agentRoles } from '../../../../contracts/agentRoles'
+import './zodiacHall.css'
 
 /**
  * 十二生肖殿的**纯视图**（S4）：不拿 IPC、不建 hook，状态与动作都由调用方给。
@@ -112,8 +114,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
           const declaration = workLogActors.find((entry) => entry.actorKey === actor.actorKey)
           const enabled = declaration?.enabled !== false
           const working = actor.running > 0 || [...running].some((key) => key.startsWith(`run:${actor.actorKey}:`))
+          const role = agentRoles.find((entry) => entry.agentId === actor.actorKey)
           return (
-            <span key={actor.actorKey} className="zodiac-hall__actor" role="listitem" data-actor={actor.actorKey}>
+            <span key={actor.actorKey} className="zodiac-hall__actor" role="listitem" data-actor={actor.actorKey} data-enabled={enabled ? 'true' : 'false'}>
+              <span className="zodiac-hall__actor-avatar" aria-hidden="true">{role?.emoji ?? ''}</span>
+              <span className="zodiac-hall__actor-name">{role?.title ?? actor.actorKey}</span>
               {enabled
                 ? <StatusPill tone={working ? 'info' : actor.lastOccurredAt === null ? 'muted' : 'ok'} labelKey={working ? statusKey('running') : actor.lastOccurredAt === null ? HALL_TEXT_KEYS.never : statusKey('succeeded')} resolveText={set} />
                 : <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />}
@@ -166,7 +171,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         <ol className="zodiac-hall__list">
           {feed.items.map((item) => (
             <li key={item.workKey}>
-              <button type="button" className="zodiac-hall__row" onClick={() => props.onOpen(item.workKey)}>
+              <button type="button" className="zodiac-hall__row" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
                 <span className="zodiac-hall__row-time">{props.timeOf(item.occurredAt)}</span>
                 <span className="zodiac-hall__row-title">{set(item.titleKey)}</span>
                 <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
