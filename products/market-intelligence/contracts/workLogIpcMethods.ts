@@ -1,0 +1,11 @@
+/**
+ * 殿的 IPC 方法名（**只读三件**）：注册器、产品清单基线与渲染层客户端都从这里取，
+ * 三处各写一遍方法名就会漂——漂了的表现是「清单封条红」或「客户端调一个不存在的口」。
+ *
+ * 写口不在这里，也不在 IPC：`appendWorkLog` 只在主进程里被写点调用。
+ */
+export const WORK_LOG_IPC_METHODS = Object.freeze({
+  list: 'workLog.list',
+  detail: 'workLog.detail',
+  activity: 'workLog.activity'
+})

@@ -5,6 +5,7 @@ import { marketStateNotificationEvents } from './contracts/marketStateNotificati
 import { newsArrivalNotificationEvents } from './contracts/newsArrivalNotificationEvents'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
+import { WORK_LOG_IPC_METHODS } from './contracts/workLogIpcMethods'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
 import {
   notificationEventBodyKey,
@@ -86,6 +87,8 @@ export const marketIntelligenceProductManifest = {
     ...Object.values(MARKET_ANALYSIS_IPC_METHODS).map(method => ({ method })),
     // 情报这一族与上面同形：方法名只在 contracts/intelligenceIpcMethods.ts 写一次，注册器与基线同源。
     ...Object.values(INTELLIGENCE_IPC_METHODS).map(method => ({ method })),
+    // 十二生肖殿只读三件（list / detail / activity）：写口不进 IPC。
+    ...Object.values(WORK_LOG_IPC_METHODS).map(method => ({ method })),
     { method: 'intelligence.crossAsset.acquire' },
     { method: 'intelligence.crossAsset.renew' },
     { method: 'intelligence.crossAsset.release' },

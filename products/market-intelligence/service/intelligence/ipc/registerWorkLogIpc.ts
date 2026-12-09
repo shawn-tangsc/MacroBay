@@ -1,6 +1,7 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { workLogEventKinds, zodiacActorKeys, type WorkLogEventKind, type ZodiacActorKey } from '../../../contracts/workLog'
+import { WORK_LOG_IPC_METHODS } from '../../../contracts/workLogIpcMethods'
 import { currentWorkLogActivity } from '../store/workLogActivity'
 import type { WorkLogStore } from '../store/workLogStore'
 
@@ -14,9 +15,9 @@ import type { WorkLogStore } from '../store/workLogStore'
  * 渲染层据此进错误态 + 重试，而不是画成「没有记录」。
  */
 export const WORK_LOG_PRODUCT_ID = 'market-intelligence'
-export const WORK_LOG_LIST_METHOD = 'workLog.list'
-export const WORK_LOG_DETAIL_METHOD = 'workLog.detail'
-export const WORK_LOG_ACTIVITY_METHOD = 'workLog.activity'
+export const WORK_LOG_LIST_METHOD = WORK_LOG_IPC_METHODS.list
+export const WORK_LOG_DETAIL_METHOD = WORK_LOG_IPC_METHODS.detail
+export const WORK_LOG_ACTIVITY_METHOD = WORK_LOG_IPC_METHODS.activity
 
 export type WorkLogListIpcInput = Readonly<{
   afterSeq?: number | null
