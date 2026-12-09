@@ -154,9 +154,9 @@ describe('十二生肖智能体', () => {
     // 方向与来源一致、但与当日已发生事实矛盾（价格在涨却写正在崩）同样退回。
     expect(review).toContain('与当日已发生的事实矛盾')
     expect(review).toContain('先过三条铁律')
-    // 通篇读不出爆点 = 退回重写（按论证问题处理，不当文笔问题）；回执五项缺一项也是 argument-unsound。
+    // 通篇读不出爆点 = 退回重写（按论证问题处理，不当文笔问题）；回执六项缺一项也是 argument-unsound。
     expect(review).toContain('没有爆点')
-    expect(review).toContain('交付回执五项')
+    expect(review).toContain('交付回执六项')
   })
 
   it('写文章/选题技能带齐新判据：五段结构、禁元叙述、入口路由', () => {
@@ -268,15 +268,21 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('分析语言要翻译')
     expect(write).toContain('没有照抄素材的分节')
     expect(write).toContain('把素材那五个分节名整段拿掉')
-    expect(write).toContain('查完写回执五项')
+    expect(write).toContain('查完写回执六项')
+    // 回执统一六项（第六项身份），同一件事不许两个数：正反两条断言一起钉住。
+    expect(write).toContain('六项必须齐')
+    expect(write).toContain('⑥ **身份**')
+    expect(write).not.toContain('回执五项')
+    const reviewText = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
+    expect(reviewText).not.toContain('回执五项')
     // 用户 2026-12-09：观点可以由巳蛇自拟（含反共识）；放开的是来源，不是依据——
-    // 正文可以狠，回执必须全（五项：爆点／判断／依据／反证／失效条件）；正文不写「算我错」类失效条件句。
+    // 正文可以狠，回执必须全（六项：爆点／判断／依据／反证／失效条件／身份）；正文不写「算我错」类失效条件句。
     expect(write).toContain('正文可以狠，回执必须全')
     expect(write).toContain('不许在回执里也挑')
     expect(write).toContain('不许冒用')
     expect(write).toContain('正文里不写失效条件')
     expect(write).toContain('正文给读者，回执给审稿')
-    expect(write).toContain('五项必须齐')
+    expect(write).toContain('六项必须齐')
     // 用户 2026-12-09 定目标：赚曝光量，不是转发新闻——一句话说不出凭什么叫人点开，就不发。
     expect(write).toContain('赚曝光量')
     expect(write).toContain('不是转发新闻')
