@@ -38,9 +38,11 @@ describe('nested containers do not each add the same spacing', () => {
   it('keeps the card slot from adding a second top margin under the row above', () => {
     const card = css('cockpitCard.css')
     const slot = block(card, '.mi-cockpit-card-slot')
+    // 2026-12-09 真机：上距 0 让上一张卡的 ETF 行与柱图压到本卡顶上，改回主档 8（不回到 16）。
     expect(slot, '.mi-cockpit-card-slot 必须存在').not.toBe('')
     // 上一行自己带下距：这里再来一个 16 就是两段空白叠在一起（用户指的就是这一处）。
-    expect(slot).toContain('margin-top: 0')
-    expect(slot).not.toMatch(/margin-top:\s*1[26]px/)
+    // 与上一张卡之间现在是「线上下各 16」：margin-top 16 + padding-top 16，不再是叠加的空隙。
+    expect(slot).toContain('margin-top: 16px')
+    expect(slot).toContain('padding-top: 16px')
   })
 })

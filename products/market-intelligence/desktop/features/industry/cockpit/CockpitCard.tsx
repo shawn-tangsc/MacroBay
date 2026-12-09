@@ -125,10 +125,12 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
         * 美术层里那三样（18px 头像圆 / 11.5px 无字重标题 / 7px OBS）由 CSS 藏掉。
         */}
       <div className="mi-cockpit-card__head">
-        <span data-card-title-with-zodiac>
+        {/* 卡名用 `h2` + `data-card-title-with-zodiac`：与「未羊 · 资金面」「子鼠 · 市场状态」同一结构，
+            字号/字重/行高由共享的卡名档给，不再自己写一套。 */}
+        <h2 data-card-title-with-zodiac>
           <CardZodiacMark moduleId="open-interest" />
           <span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
-        </span>
+        </h2>
         {/* 卡名 → ⓘ（4px）→ 警告灯（6px）→ 右槽（用户 2026-12-09）。 */}
         {/* 卡名后紧跟 ⓘ（4px）：描述性文字默认不可见，悬停/聚焦才出。 */}
         <Popover

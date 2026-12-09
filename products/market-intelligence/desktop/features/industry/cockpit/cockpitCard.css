@@ -9,9 +9,13 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* 上距 0（用户 2026-12-09 真机指着 DevTools 要求去掉）：卡面上一行自己已经带了下距，
-     这里再加 16 就是两段空白叠在一起。 */
-  margin-top: 0;
+  /*
+   * 与上一张卡之间：一条 1px 分隔线（用户 2026-12-09：两张卡贴在一起像一张卡）。
+   * 线上下各 16px；线本身左右各内缩 16px，不通栏。
+   */
+  position: relative;
+  margin-top: 16px;
+  padding-top: 16px;
   /* 左右一律 0：卡面与同页其它卡落在同一条左右边线上（2026-12-09）。 */
   margin-left: 0;
   margin-right: 0;
@@ -19,6 +23,17 @@
   padding-right: 0;
   min-width: 0;
 }
+
+.mi-cockpit-card-slot::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: var(--mi-dashboard-line);
+}
+
 
 .mi-cockpit-card {
   position: relative;
@@ -234,15 +249,26 @@
   height: 22px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  /* 与「子鼠 · 市场状态」同一档：卡根 padding 12、卡头内元素 gap 6、徽记→卡名 6、卡名→ⓘ 4、ⓘ→灯 6。 */
+  gap: 6px;
   line-height: normal;
   z-index: 2;
 }
 
+.mi-cockpit-card__head h2 {
+  margin: 0;
+  color: var(--mi-dashboard-text);
+  /* 卡名档：与其它卡同一个 token（13 / 1.4 / 650），不是自己写的一套。 */
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+}
+
 .mi-cockpit-card__head [data-card-title-with-zodiac] {
+  /* 徽记 → 卡名：与子鼠那张同一个 6px（`--mi-cross-asset__header h2 { gap: 6px }`）。 */
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
 
