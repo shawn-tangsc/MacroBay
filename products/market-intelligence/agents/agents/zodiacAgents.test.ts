@@ -226,7 +226,6 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不是转发的频道')
     expect(write).toContain('转发的人不是作者')
     expect(write).toContain('给一个读者看')
-    expect(write).toContain('R1–R118')
     // 用户 2026-12-10：标题不按定义写（只有事件、没有情绪冲击）——两件齐，缺一不合格。
     // 断「两件齐、缺一不合格」整句：只断「两件齐」会被下面的例句「两件齐＝…」满足（假绿）。
     expect(write).toContain('两件齐、缺一不合格')
@@ -234,6 +233,17 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-10：每篇都「卧槽」会变成新的模板腔——情绪优先落具体代价，感叹词不是每篇都用。
     expect(write).toContain('情绪优先落在具体代价上')
     expect(write).toContain('不是每篇都用')
+    // 用户 2026-12-10：钩子加「二选一决策句」；末尾带 3–6 个相关话题标签（可选，蹭无关热词不合格）。
+    // 每条都断文件里唯一的那一句（「3–6 个」在检查单里也有第二处，不断它）。
+    expect(write).toContain('二选一决策句')
+    expect(write).toContain('重仓赌命')
+    expect(write).toContain('都必须是读者真会做的选择')
+    expect(write).toContain('必须与内容真相关')
+    expect(write).toContain('标签不算五段')
+    expect(write).toContain('不靠删标签侥幸')
+    expect(write).toContain('R1–R119')
+    // 一页检查单那半句也断上：不然删掉它用例照样绿（空转的验证）。
+    expect(write).toContain('末尾若带 tag 是否 3–6 个且相关')
     expect(write).toContain('可机器一台都不存在')
     expect(write).toContain('含情绪＋事件')
     expect(write).toContain('情绪那半没写')
