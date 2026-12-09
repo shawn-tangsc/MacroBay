@@ -55,13 +55,14 @@ describe('内置分析助手', () => {
       for (const marker of ['五段', '禁令', '正例', '反例']) {
         expect(instructions, `${entry.id} instructions contains ${marker}`).not.toContain(marker)
       }
-      // 六块标题只在共用写规则里出现一次（那是它该在的地方）；出现两次就是模块又抄了一份。
+      // 六块标题只在**渲染契约**那一段出现一次（那是它该在的地方）；出现两次就是模块又抄了一份。
+      // 2026-12-09：那段从「共用写规则」改成「渲染契约」——分析方式归各角色 skill，不再逼大家用一套写法。
       for (const block of ['判断前提', '因果链', '证据与推导', '数据缺口', '本次变化', '情景与后续关注']) {
         expect(instructions.split(block)).toHaveLength(2)
       }
       // 一句指向 skill + 那段共用的写规则（唯一一份，见 `analystSharedWriting`）。
       expect(instructions).toContain(entry.dir)
-      expect(instructions).toContain('共用写规则')
+      expect(instructions).toContain('渲染契约')
     }
   })
 
