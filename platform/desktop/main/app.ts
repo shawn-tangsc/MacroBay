@@ -422,7 +422,7 @@ async function disposePlatformRuntimes(): Promise<void> {
 // 两条纯闭包（唯一依赖是接缝之后就绪的 `mainWindowHost`）提到通道构造之前：行为不变——发送那一刻
 // 仍然现取主窗。通道运行时快照的广播就是这个出口，而通道构造仍在它原本的位置。
 const getMainWindow = (): BrowserWindow | null => mainWindowHost.getMainWindow()
-const agentBroadcasts = createAgentBroadcasts({ getMainWindow: () => getMainWindow() })
+const agentBroadcasts = createAgentBroadcasts({ getMainWindow: () => getMainWindow(), log: appLog.log })
 
 /**
  * 通道与任务作业的构造。**退出链没有搬**：`markClosed → flush 布局 → 8 个维护定时器 → 6 个
