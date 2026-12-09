@@ -1,7 +1,14 @@
+import { DatabaseSync } from 'node:sqlite'
+
 import { describe, expect, it } from 'vitest'
 
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import { dashboardFeedStatusPublicPolicy } from '../../../../contracts/macro/dashboardFeedStatusContracts'
 import { macroMarketSnapshotPublicPolicy } from '../../../../contracts/macro/macroMarketSnapshotContracts'
+import {
+  WORK_LOG_ACTIVITY_METHOD, WORK_LOG_DETAIL_METHOD, WORK_LOG_LIST_METHOD
+} from '../../ipc/registerWorkLogIpc'
+import { createWorkLogStore } from '../../store/workLogStore'
 import { goldLivePolicy } from '../goldLivePolicy'
 import { createMacroMarketSnapshotQuery } from '../macroMarketSnapshotQuery'
 import type { MacroMarketStore } from '../macroMarketStore'
@@ -149,5 +156,46 @@ describe('macro market snapshot IPC', () => {
       // seven-day figure computed from two days of data is the one thing this row must never print.
       expect(Object.keys(gold.returns)).toEqual(['15m', '1h', '4h', '24h'])
     })
+  })
+})
+
+/**
+ * 第三参 `readOnly` 是「一次调用登记同一产品其余只读口」的入口（2026-12-09，为了不让
+ * `bootstrap.ts` 因新增一行越过体积基线）。这条用例钉两件事：
+ * 1. **不给就不登记**——没传第三参时注册表里只有快照一条，不能有隐式副作用；
+ * 2. **给了就真登记**——工作日志的 list/detail/activity 与来源状态各自进了同一张注册表，
+ *    且 handler 能读到底下的只读口（不是登记了一个回 unavailable 的空壳）。
+ */
+describe('the read-only ports handed in with the snapshot', () => {
+  it('registers the work log and feed status ports only when the third argument carries them', async () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const register: ProductIpcRegistrar = (productId, method, handler) => {
+      handlers.set(`${productId}:${method}`, handler)
+    }
+    const query = createMacroMarketSnapshotQuery({ store: store({}), now: () => now })
+    const readiness = async () => ({ enabled: true, hasCredential: true })
+
+    registerMacroMarketIpc(register, { snapshot: query.snapshot, readiness })
+    expect([...handlers.keys()]).toEqual([`market-intelligence:${macroMarketSnapshotPublicPolicy.method}`])
+
+    const source = { sourceId: 'realmarketapi-market', enabled: true, hasCredential: false } as const
+    registerMacroMarketIpc(register, { snapshot: query.snapshot, readiness }, {
+      feedStatus: { status: async () => [source] },
+      workLog: createWorkLogStore(new DatabaseSync(':memory:'))
+    })
+    expect([...handlers.keys()]).toEqual([
+      `market-intelligence:${macroMarketSnapshotPublicPolicy.method}`,
+      `market-intelligence:${dashboardFeedStatusPublicPolicy.method}`,
+      `market-intelligence:${WORK_LOG_LIST_METHOD}`,
+      `market-intelligence:${WORK_LOG_DETAIL_METHOD}`,
+      `market-intelligence:${WORK_LOG_ACTIVITY_METHOD}`
+    ])
+    // 登记不是空壳：三个 handler 都真的读到底下的只读口。
+    expect(await handlers.get(`market-intelligence:${WORK_LOG_LIST_METHOD}`)!({}))
+      .toMatchObject({ state: 'available', page: { items: [], hasMore: false, cursorExpired: false } })
+    expect(await handlers.get(`market-intelligence:${WORK_LOG_DETAIL_METHOD}`)!({ workKey: 'trigger:missing' }))
+      .toEqual({ state: 'available', detail: { workKey: 'trigger:missing', items: [], bodyState: 'ok' } })
+    expect(await handlers.get(`market-intelligence:${dashboardFeedStatusPublicPolicy.method}`)!({}))
+      .toEqual({ state: 'available', sources: [source] })
   })
 })
