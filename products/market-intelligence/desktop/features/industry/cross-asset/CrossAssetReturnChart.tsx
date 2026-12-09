@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useChartVisibilityPause } from './useChartVisibilityPause'
+import { OFFLINE_CHART_SIZE, measureChartHost } from './crossAssetChartSize'
 import { Button } from 'antd'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
@@ -86,8 +87,6 @@ export function linesWithoutComparableData(input: Readonly<{
  * 量不到容器尺寸时（离屏首帧、用例环境，`clientWidth` 为 0）先按这个尺寸画一份，布局一出现就换成真值。
  * 它**不是**图框高度：高度由 CSS 的地板与行高决定，这里只是给「量不出来」那一刻一个能画的画布。
  */
-const OFFLINE_CHART_SIZE = { width: 640, height: 116 } as const
-
 /**
  * 触控板两指横滑 → 视窗平移多少。**纯函数**，好用例钉方向与夹边。
  *
@@ -227,18 +226,14 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
      * `svg` 又被 CSS 拉成 100% 高，等于把刻度压扁；宽度取 `|| 640` 则会在量到 0 时画出一份错的尺寸。
      * 容器当下没布局（宽高 0，离屏首帧与用例环境）就返回 `undefined`，由调用方兜底。
      */
-    const measure = (): { width: number; height: number } | undefined => {
-      const width = element.clientWidth
-      const height = element.clientHeight
-      return width > 0 && height > 0 ? { width, height } : undefined
-    }
-    // 初始化就把量到的尺寸交给它：先按 0×0 建实例、再 resize，库会先报一句「量不到宽高」。
-    const created = echarts.init(element, undefined, { renderer: 'svg', ...(measure() ?? OFFLINE_CHART_SIZE) })
+    // **复用实例**（2026-12-09「切页面很卡」）：切页时 paused 翻回 false 会让本 effect 重跑，
+    // 上一版因此每次都 init 一遍；实例只在卸载时销毁（下一个 effect）。
+    const created = chartRef.current ?? echarts.init(element, undefined, { renderer: 'svg', ...(measureChartHost(element) ?? OFFLINE_CHART_SIZE) })
     chartRef.current = created
     // 名字挂哪一侧要按实宽算；同一个数不会引起重渲染，也不在画图依赖里（不会重建实例）。
-    setPlotWidth(measure()?.width ?? OFFLINE_CHART_SIZE.width)
+    setPlotWidth(measureChartHost(element)?.width ?? OFFLINE_CHART_SIZE.width)
     const resizeToElement = (): void => {
-      const size = measure()
+      const size = measureChartHost(element)
       if (size === undefined) return
       created.resize(size)
       setPlotWidth(size.width)
@@ -326,12 +321,17 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
       if (frame !== undefined) cancelAnimationFrame(frame)
       observer?.disconnect()
       zr.off('rendered', syncEventLines)
-      created.dispose()
-      chartRef.current = null
+      // **不在这里 dispose**：实例跨数据更新、跨隐藏/显示复用，只有卸载才销毁（下一个 effect）。
     }
     // 五条线的数据、图例开关与文案都在 `series` / `labels` / `instants` 里；换一份就整块重画。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paused, curves, macroCurves, forming, hidden, text.noData, text.forming, grid, labels, instants, visible.map(id => id).join('|')])
+
+  // 唯一销毁点：组件卸载（或换了宿主节点）。切页、数据变化都不销毁实例。
+  useEffect(() => () => {
+    chartRef.current?.dispose()
+    chartRef.current = null
+  }, [])
 
   const applyZoom = (next: Zoom): void => {
     zoomRef.current = next
