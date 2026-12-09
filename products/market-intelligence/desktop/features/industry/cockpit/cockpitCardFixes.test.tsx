@@ -352,6 +352,56 @@ describe('卡面绘图区：持仓走势图（曲线 / 时间刻度 / 图名）�
   })
 
   /**
+   * 中表读数窗（用户 2026-12-10：「未接 + +2746.05%」并存）。走真实挂载路径：
+   * 有数时窗里不许出现「未接」；缺一条时窗里只有「未接」、另一行整行藏起来。
+   */
+  it('有数：读数窗两条百分比，不含「未接」', async () => {
+    const host = await mount({
+      positioning,
+      quote: { price: 45_900 },
+      liquidation: {
+        state: {
+          state: 'available',
+          result: {
+            state: 'available', asOf: '2026-12-09T20:00:00.000Z', asset: 'btc',
+            lastPrice: 45_900, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true,
+            levels: [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }]
+          }
+        } as DashboardLiquidationState,
+        reload: () => undefined
+      }
+    })
+    expect(shown(host, 'mv1')).toMatch(/^−\d+\.\d{2}%$/)
+    expect(shown(host, 'mv2')).toMatch(/^\+\d+\.\d{2}%$/)
+    expect(shown(host, 'mv1')).not.toContain('未接')
+    expect(shown(host, 'mv2')).not.toContain('未接')
+    expect(hidden(host, 'mv2')).toBe(false)
+  })
+
+  it('缺一条：窗里只有「未接」，第二行藏起来', async () => {
+    const host = await mount({
+      positioning,
+      quote: { price: 45_900 },
+      liquidation: {
+        state: {
+          state: 'available',
+          result: {
+            state: 'available', asOf: '2026-12-09T20:00:00.000Z', asset: 'btc',
+            lastPrice: 45_900, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true,
+            // 只有下方一条带：上方没有墙。
+            levels: [{ price: 45_500, notionalUsd: 8e8 }]
+          }
+        } as DashboardLiquidationState,
+        reload: () => undefined
+      }
+    })
+    // 第一行写未接；第二行整行藏起来（美术层自带的那句示例值留在 DOM 里但不可见）。
+    expect(shown(host, 'mv1')).toBe(CARD.notConnected)
+    expect(shown(host, 'mv1')).not.toMatch(/[−+]\d/)
+    expect(hidden(host, 'mv2'), '缺一条时第二行还露着').toBe(true)
+  })
+
+  /**
    * 卡面现价＝行情快照那份（用户 2026-12-09：卡面 49,214 是清算快照的价，上面子鼠卡是实时的 50,649.9）。
    * 走真实挂载路径，两份价**故意给成不一致**：谁赢由断言说。
    */

@@ -134,6 +134,11 @@ export function cockpitCardInputs(from: Readonly<{
     : undefined
   const ratio = from.ratio?.state.state === 'available' ? from.ratio.state.result : undefined
   const liquidation = from.liquidation?.state.state === 'available' ? from.liquidation.state.result : undefined
+  /**
+   * 清算档位必须与**当前资产**同源（2026-12-10 真机：现价 1,520（ETH）配了 BTC 的档位，
+   * 中表算出上方 +2746.05%）。快照自带 `asset`，对不上就整份不用——宁可写未接，不给一个跨资产的距离。
+   */
+  const matchingLiquidation = liquidation !== undefined && liquidation.asset === asset ? liquidation : undefined
   const quote = from.quote !== undefined && Number.isFinite(from.quote.price) && from.quote.price > 0
     ? Object.freeze({ price: from.quote.price })
     : undefined
@@ -144,7 +149,7 @@ export function cockpitCardInputs(from: Readonly<{
     ...(positioningSeries === undefined ? {} : { notionalSeries: positioningSeries }),
     ...(fundingSeries === undefined ? {} : { fundingSeries }),
     ...(ratio === undefined ? {} : { ratio }),
-    ...(liquidation === undefined ? {} : { liquidation }),
+    ...(matchingLiquidation === undefined ? {} : { liquidation: matchingLiquidation }),
     ...(quote === undefined ? {} : { quote })
   }
 }
@@ -184,6 +189,7 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
     ...(risk?.overheadPrice === undefined ? {} : { overheadPrice: risk.overheadPrice })
   })
 
+  const bothSides = risk?.distancePct !== undefined && risk?.overheadPct !== undefined
   const levels = notional.map((point) => point.notionalUsd)
   const ratioLatest = (series: 'topPositions' | 'topAccounts' | 'allAccounts'): number | undefined =>
     inputs.ratio?.points[series].at(-1)?.ratio
@@ -199,12 +205,16 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
       ...(change24hPct === undefined ? {} : { change24hPct }),
       angleDeg: percentAngle(change24hPct, cockpitCardPolicy.flowRangePct)
     }),
+    /**
+     * 中表：**两条读数必须同时成立**（2026-12-10 真机：读数窗同时写「未接」和 `+2746.05%`，
+     * 读者看到的是自相矛盾）。缺任何一条就整窗写「未接」、两根针都藏——
+     * 「上方 +x% 下方未接」这种半截数不显示，要显示就两边都有。
+     */
     center: Object.freeze({
-      ...(risk?.distancePct === undefined ? {} : { downPct: risk.distancePct }),
-      ...(risk?.overheadPct === undefined ? {} : { upPct: risk.overheadPct }),
-      downAngle: percentAngle(risk?.distancePct === undefined ? undefined : -Math.abs(risk.distancePct), cockpitCardPolicy.riskRangePct, 135),
-      upAngle: percentAngle(risk?.overheadPct === undefined ? undefined : Math.abs(risk.overheadPct), cockpitCardPolicy.riskRangePct, 135),
-      hasLiquidation: risk !== undefined
+      ...(bothSides ? { downPct: risk!.distancePct!, upPct: risk!.overheadPct! } : {}),
+      downAngle: bothSides ? percentAngle(-Math.abs(risk!.distancePct!), cockpitCardPolicy.riskRangePct, 135) : null,
+      upAngle: bothSides ? percentAngle(Math.abs(risk!.overheadPct!), cockpitCardPolicy.riskRangePct, 135) : null,
+      hasLiquidation: bothSides
     }),
     right: Object.freeze({
       ...(latest === undefined ? {} : { notionalUsd: latest.notionalUsd }),

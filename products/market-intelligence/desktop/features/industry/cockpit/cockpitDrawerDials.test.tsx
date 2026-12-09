@@ -150,10 +150,11 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
    * 根因是抽屉拿的是「清算层开关」那一份（默认关），而读数该用卡面那份常开的 `cardLiquidation`。
    */
   it('抽屉的中表用读数那份清算：开关关着也要出数', async () => {
-    const dense = Array.from({ length: 60 }, (_, index) => ({
-      price: 41_454 + index * 58,
-      notionalUsd: 1e6 * (1 + (index % 7))
-    }))
+    // 中表要上下两侧都有档位才出数（2026-12-10：半截数不显示），所以在价上方补一档。
+    const dense = [
+      ...Array.from({ length: 60 }, (_, index) => ({ price: 41_454 + index * 58, notionalUsd: 1e6 * (1 + (index % 7)) })),
+      { price: 45_400, notionalUsd: 5e7 }
+    ]
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -188,18 +189,10 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
    * 三个标签与三个读数因此同基线（同一套 grid，两行 vs 两行）。
    */
   it('三只表的标签与读数各占一行：结构一致、中表读数不拆两行', async () => {
-    const dense = Array.from({ length: 60 }, (_, index) => ({
-      price: 41_454 + index * 58, notionalUsd: 1e6 * (1 + (index % 7))
-    }))
+    // 中表要上下两侧都有档位才给读数（2026-12-10：半截数不显示），用那份两档的夹具。
     const host = await mount({
       positioning,
-      liquidation: {
-        state: { state: 'available', result: {
-          state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc', lastPrice: 42_500,
-          rangeLow: 41_000, rangeHigh: 52_000, notionalUnit: 'usd', estimated: true, levels: dense
-        } },
-        reload: () => undefined, enabled: false, setEnabled: () => undefined
-      }
+      liquidation: { state: { state: 'available', result: liquidation }, reload: () => undefined, enabled: false, setEnabled: () => undefined }
     })
     const dials = host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
     expect(dials).toHaveLength(3)

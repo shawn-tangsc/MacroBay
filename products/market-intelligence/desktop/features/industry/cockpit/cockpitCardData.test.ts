@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
+import { cockpitCardInputs, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
 import { staticCockpitRender } from './cockpitStaticRender'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 import type { CockpitCardText } from './cockpitText'
@@ -160,6 +160,60 @@ describe('价位尺不依赖清算档位', () => {
  * 用户 2026-12-09：卡面价位尺跑在 49,214，子鼠卡是实时的 50,649.9——差一千多点，因为卡面读的是
  * 清算快照的 `lastPrice`（每 4 小时一轮采集）。清算那个价只够算档位，不能当现价。
  */
+/**
+ * 中表读数（2026-12-10 真机：读数窗同时写「未接」和 `+2746.05%`）。
+ *
+ * 两件事：① 清算档位必须与当前资产同源——ETH 现价配 BTC 档位就会算出百分之几千；
+ * ② 两条读数要么都在、要么整窗未接，不许「未接 + 一个百分比」并排。
+ */
+describe('中表读数：跨资产不混算、半截数不显示', () => {
+  const btcSnapshot = (levels: readonly Readonly<{ price: number; notionalUsd: number }>[], lastPrice: number) => ({
+    state: 'available' as const, asOf: '2026-12-10T00:00:00.000Z', asset: 'btc' as const,
+    lastPrice, rangeLow: 40_000, rangeHigh: 55_000, notionalUnit: 'usd' as const, estimated: true as const, levels
+  }) as never
+
+  it('清算档位是另一个资产的：整份不用，不拿它算距离', () => {
+    // 走真实取输入那条路（宿主读到的清算结果 → `cockpitCardInputs` → view）。
+    const view = cockpitCardView(cockpitCardInputs({
+      asset: 'eth',
+      quote: { price: 1_520 },
+      // 真机那组：ETH 现价 1,520，档位却是 BTC 的 ~43,300 → (43,300 − 1,520) / 1,520 ≈ +2,746%。
+      liquidation: { state: { state: 'available', result: btcSnapshot([{ price: 43_000, notionalUsd: 9e8 }, { price: 43_600, notionalUsd: 4e8 }], 43_300) } }
+    }))
+    expect(view.center.hasLiquidation, '跨资产的档位被拿去算距离了').toBe(false)
+    expect(view.center.downPct).toBeUndefined()
+    expect(view.center.upPct).toBeUndefined()
+    // 尺还在（现价那面旗属于行情价），但只有现价那面旗。
+    expect(view.rail?.flags.map((flag) => flag.key)).toEqual(['price'])
+  })
+
+  it('两侧都有档位：两条读数都在，量级合理（|距离| ≤ 20%）', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      quote: { price: 45_000 },
+      liquidation: btcSnapshot([{ price: 44_000, notionalUsd: 9e8 }, { price: 46_200, notionalUsd: 4e8 }], 45_000)
+    })
+    expect(view.center.hasLiquidation).toBe(true)
+    expect(Math.abs(view.center.downPct!)).toBeLessThanOrEqual(20)
+    expect(Math.abs(view.center.upPct!)).toBeLessThanOrEqual(20)
+    expect(view.center.downAngle).not.toBeNull()
+    expect(view.center.upAngle).not.toBeNull()
+  })
+
+  it('只有一侧有档位：整窗未接、两根针都不画（半截数不显示）', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      quote: { price: 45_000 },
+      liquidation: btcSnapshot([{ price: 44_000, notionalUsd: 9e8 }], 45_000)
+    })
+    expect(view.center.hasLiquidation).toBe(false)
+    expect(view.center.downAngle).toBeNull()
+    expect(view.center.upAngle).toBeNull()
+    expect(view.center.downPct).toBeUndefined()
+    expect(view.center.upPct).toBeUndefined()
+  })
+})
+
 describe('现价只认行情快照', () => {
   const liquidationWith = (lastPrice: number): never => ({
     state: 'available', asOf: '2026-12-09T20:00:00.000Z', asset: 'btc',

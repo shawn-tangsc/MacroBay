@@ -464,7 +464,10 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>
       {cockpitDrawerOpen ? (
-        <CockpitDrawer text={text.cockpitDrawer} asset={cockpitAsset} onAssetChange={setCockpitAsset} positioning={positioningState}
+        <CockpitDrawer text={text.cockpitDrawer} asset={cockpitAsset}
+          /* 抽屉里切资产与卡面同一条路：只改页面状态会让清算档位留在上一个资产——2026-12-10 真机
+             「现价 1,520 + 上方 +2746.05%」就是 ETH 行情配了 BTC 的清算档位。 */
+          onAssetChange={(next) => { setCockpitAsset(next); cockpitSources.setAsset(next) }} positioning={positioningState}
           funding={fundingRateState} positioningText={text.positioning} ratio={cockpitSources.ratio}
           footprint={cockpitSources.footprint} liquidation={cockpitSources.liquidation} ratioAsset={cockpitSources.asset}
           {...(cockpitQuote === undefined ? {} : { quote: cockpitQuote })}
