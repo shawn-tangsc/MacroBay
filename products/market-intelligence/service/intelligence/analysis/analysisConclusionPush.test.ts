@@ -107,7 +107,7 @@ describe('who gets woken up', () => {
       .toMatchObject({ phone: true, centerOnly: false })
   })
 
-  it('keeps the day and module caps: over the cap is centre only, never silence', () => {
+  it('keeps the bucket cap, and the module cap is gone (user 2026-12-09)', () => {
     // 额度放开是**按观察窗**判的（用户 2026-12-09）：这条用例钉的是窗口之外的老规矩，
     // 所以显式给一个窗外时刻，免得「今天正好在观察期」把这条判据测没。
     const enforcedAt = '2026-11-01T00:00:00.000Z'
@@ -116,11 +116,12 @@ describe('who gets woken up', () => {
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
     expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 29, module: 1 }, now: enforcedAt }))
       .toMatchObject({ phone: true })
-    // 模块每天 30 条：第 31 条起只进中心。
-    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 30 }, now: enforcedAt }))
-      .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-module' })
-    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 29 }, now: enforcedAt }))
-      .toMatchObject({ phone: true })
+    // **模块额度已撤**（用户「频道要个毛线额度？？」）：一条线一天推 40 条也照推，不再收窄到中心。
+    // 防「同一件事推两遍」的是去重键，不是日额度——两者别再混。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 40 }, now: enforcedAt }))
+      .toMatchObject({ phone: true, centerOnly: false })
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 200 }, now: enforcedAt }))
+      .toMatchObject({ phone: true, centerOnly: false })
   })
 })
 
@@ -158,8 +159,9 @@ describe('the dedupe key ignores the run id', () => {
     expect(analysisConclusionPushPolicy.dedupeKeyTemplate).toBe('analysis:{triggerKey}:{cutoff}')
     expect(analysisConclusionPushPolicy.dedupeKeyTemplate).not.toContain('run')
     expect(analysisConclusionPushPolicy.perBucketDailyLimit).toBe(30)
-    // 4 → 30：近 14 天已发布条数中位 8.5、峰值 17，4 会压掉真分析（2026-12-01）。
-    expect(analysisConclusionPushPolicy.moduleDailyLimit).toBe(30)
+    // **模块日额度已撤**（用户 2026-12-09「频道要个毛线额度？？」）：这个键不该再存在——
+    // 留着它，下一个人就会把它加回判断里。
+    expect(analysisConclusionPushPolicy).not.toHaveProperty('moduleDailyLimit')
   })
 })
 
@@ -440,5 +442,19 @@ describe('额度观察期：不按推送额度收窄，但去重键照旧', () =
     const duringObservation = '2026-12-09T00:30:00.000Z'
     expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 300, module: 300 }, now: duringObservation }))
       .toMatchObject({ phone: true, centerOnly: false })
+  })
+})
+
+describe('频道日额度已撤（用户 2026-12-09「频道要个毛线额度？？」）', () => {
+  it('结论事件不再声明 dailyLimit——留着它，下一个人就会把它当额度加回判断里', async () => {
+    const { marketIntelligenceProductManifest } = await import('../../../product.manifest')
+    const event = marketIntelligenceProductManifest.notificationEvents
+      .find(candidate => candidate.id === 'market-intelligence.analysis.conclusion')
+    expect(event).toBeDefined()
+    // 省略 = 不限（平台 `notificationSubmitPlan.ts:188` 判的是 `dailyLimit !== undefined`，
+    // 不是当 0）。写回 30 就在这里红。
+    expect(event).not.toHaveProperty('dailyLimit')
+    // 去重键仍在：同一触发 + 同一截止时刻只发一条——防重复靠它，不靠额度。
+    expect(event).toMatchObject({ dedupeKeyTemplate: 'analysis:{triggerKey}:{cutoff}' })
   })
 })

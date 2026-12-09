@@ -4,6 +4,7 @@ import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/n
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
 import {
+  analysisConclusionPushPolicy,
   analysisConclusionPushesPhone,
   buildAnalysisConclusionRequest,
   type AnalysisPushLanguage, firstSentenceLengthOf } from './analysisConclusionPush'
@@ -102,11 +103,15 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
     const day = analysisPushDayOf(now, timeZone)
     const existing = counts.get(day)
     if (existing !== undefined) return existing
+    // 换日：观测的「今天已经报过」也跟着清空，否则第二天同一个模块不再报。
+    volumeAnomalyLogged.clear()
     const fresh = { day, module: 0, byBucket: new Map<string, number>() }
     counts.set(day, fresh)
     return fresh
   }
   const log = deps.log ?? ((entry) => console.log(JSON.stringify(entry)))
+  /** 当天已报过观测的模块：一天每模块一条，不刷屏（跨天跟着 `counts` 换日一起清）。 */
+  const volumeAnomalyLogged = new Set<string>()
   return async (notice) => {
     // 缺内容不是截断（2026-12-02 用户「AI 返回多少就推多少」的极端保底）：模型没给正文时
     // 不该只把一行方向词推上手机，也不该静默——留一条具名 skip，能按 run 反查到。
@@ -183,6 +188,18 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
       log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSHED', runId: notice.runId, stage: 'submit', reason: centerOnly ? 'center-only' : 'push' })
       dayCounts.module += 1
       dayCounts.byBucket.set(notice.bucket, (dayCounts.byBucket.get(notice.bucket) ?? 0) + 1)
+      // **只告警不拦截**（用户 2026-12-09 点头）：投递**之后**记一笔，判断发生在已经推成之后，
+      // 所以它不可能少推、挡推、或把某条收窄到中心。一天每模块最多一条。
+      // 它与「额度」是两件事：频道日额度已撤（manifest 不再声明 `dailyLimit`），这条只是让人看一眼。
+      if (dayCounts.module >= analysisConclusionPushPolicy.volumeAnomalyThreshold && !volumeAnomalyLogged.has(notice.moduleId ?? '')) {
+        volumeAnomalyLogged.add(notice.moduleId ?? '')
+        // 走裸 console 而不是 `log`：那个口的字段是闭集（marker/runId/stage/reason/error），
+        // 这条要带 moduleId/date/count/threshold 四个数——为它改共享类型不划算。
+        console.log(JSON.stringify({
+          marker: 'mi.push.volume-anomaly', moduleId: notice.moduleId ?? 'unknown', date: dayCounts.day,
+          count: dayCounts.module, threshold: analysisConclusionPushPolicy.volumeAnomalyThreshold
+        }))
+      }
       return { state: 'pushed' as const }
     } catch (error) {
       // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。

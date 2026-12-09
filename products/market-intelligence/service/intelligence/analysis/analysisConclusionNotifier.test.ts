@@ -202,7 +202,7 @@ describe('the analysis conclusion submit', () => {
     }
   })
 
-  it('keeps both caps at 30: the 31st of a bucket, and the 31st of the module, go centre-only', async () => {
+  it('keeps the bucket cap; the module cap is gone (user 2026-12-09)', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const now = () => '2026-11-08T03:10:00.000Z'
     // 桶上限 30（A6）：同一个桶（原因码 + 事件组）前 30 条都全档提交。
@@ -213,16 +213,16 @@ describe('the analysis conclusion submit', () => {
     await sendBucket(notice({ runId: 'mi-ar-b-31' }))
     expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
 
-    // 模块上限 30：换一个通知器、每条换一个桶，第 31 条起只进中心。
+    // **模块额度已撤**（用户 2026-12-09「频道要个毛线额度？？」）：换一个通知器、每条换一个桶，
+    // 第 31 条、第 41 条也照样全档提交——不因为一条线今天推得多就收窄到中心。
     submit.mockClear()
     const sendModule = createAnalysisConclusionNotifier({ submit, now, timeZone: () => 'Asia/Shanghai' })
-    for (let index = 0; index < 30; index += 1) await sendModule(notice({
+    for (let index = 0; index < 41; index += 1) await sendModule(notice({
       runId: `mi-ar-m-${index}`, triggerKey: `signal.open-interest.rule-${index}`, bucket: `signal:mi-eg-${index}`
     }))
-    expect(submit).toHaveBeenCalledTimes(30)
-    expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
-    await sendModule(notice({ runId: 'mi-ar-m-31', triggerKey: 'signal.open-interest.rule-31', bucket: 'signal:mi-eg-31' }))
-    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
+    expect(submit).toHaveBeenCalledTimes(41)
+    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toBeUndefined()
+    expect(narrowOf(submit.mock.calls[40]![0] as NotificationSubmitRequest)).toBeUndefined()
   })
 
   it('carries one sentence in both languages, ending with the direction and never the evidence count', async () => {
@@ -259,7 +259,7 @@ describe('the analysis conclusion submit', () => {
     expect(narrowOf(submit.mock.calls[1]![0] as NotificationSubmitRequest)).toBeUndefined()
   })
 
-  it('still merges the same event triggered twice, and keeps the module cap', async () => {
+  it('still merges the same event triggered twice, without any module cap', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
     const threshold = (bucket: string) => notice({ bucket, triggerKey: 'macro.actual.first-confirmed', conclusionDirection: 'bearish' })
@@ -276,8 +276,59 @@ describe('the analysis conclusion submit', () => {
     for (let index = 6; index < 30; index += 1) await send(threshold(`provider-surprise-confirmed:mi-eg-${index}`))
     expect(submit).toHaveBeenCalledTimes(30)
     expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
-    // 第 31 条：模块当天满 30 条之后只进中心，但依旧提交。
+    // 第 31 条：模块额度已撤，照旧全档提交（只记一条观测，不拦）。
     await send(threshold('provider-surprise-confirmed:mi-eg-31'))
-    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
+    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toBeUndefined()
+  })
+})
+
+/**
+ * 观测：某条线一天推过 40 条就记一次「你该看一眼」（用户 2026-12-09「只告警不拦截」）。
+ *
+ * 三条判据：**不拦**（40 条全部 accepted，一条不少）、**一天一模块只记一条**、**换模块各记各的**。
+ * 它发生在投递**之后**，所以永远不可能把某条收窄或挡掉——这也正是「撤额度」之后还敢留它的理由。
+ */
+describe('推送量观测：只告警不拦截', () => {
+  const accepted = async (): Promise<NotificationSubmitOutcome> => ({ kind: 'accepted', recordId: 'notification-1' } as NotificationSubmitOutcome)
+
+  it('40 条不同触发全部投出，且每个模块只记一条观测', async () => {
+    const submit = vi.fn(accepted)
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai' })
+    const lines: string[] = []
+    const original = console.log
+    console.log = (line: unknown) => { lines.push(String(line)) }
+    try {
+      for (let index = 0; index < 45; index += 1) {
+        await expect(send(notice({ runId: `mi-ar-${index}`, triggerKey: `signal.news-sentiment.rule-${index}`, moduleId: 'news-sentiment' })))
+          .resolves.toEqual({ state: 'pushed' })
+      }
+    } finally { console.log = original }
+    // 一条都没少（撤额度后不挡、不收窄）。
+    expect(submit).toHaveBeenCalledTimes(45)
+    // 同一天同模块只记一条。
+    const anomalies = lines.filter(line => line.includes('mi.push.volume-anomaly') && line.includes('news-sentiment'))
+    expect(anomalies).toHaveLength(1)
+    const parsed = JSON.parse(anomalies[0]!) as Record<string, unknown>
+    expect(parsed).toMatchObject({ moduleId: 'news-sentiment', threshold: 40 })
+    expect(Number(parsed.count)).toBeGreaterThanOrEqual(40)
+  })
+
+  it('别的模块各自计数：未羊走自己的那条，不共用申猴的「已报过」', async () => {
+    const submit = vi.fn(accepted)
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai' })
+    const lines: string[] = []
+    const original = console.log
+    console.log = (line: unknown) => { lines.push(String(line)) }
+    try {
+      for (let index = 0; index < 45; index += 1) {
+        await send(notice({ runId: `mi-ar-n-${index}`, triggerKey: `signal.news-sentiment.rule-${index}`, moduleId: 'news-sentiment' }))
+      }
+      for (let index = 0; index < 45; index += 1) {
+        await send(notice({ runId: `mi-ar-c-${index}`, triggerKey: `signal.capital.rule-${index}`, moduleId: 'capital' }))
+      }
+    } finally { console.log = original }
+    const modules = lines.filter(line => line.includes('mi.push.volume-anomaly'))
+      .map(line => (JSON.parse(line) as { moduleId: string }).moduleId)
+    expect(modules.sort()).toEqual(['capital', 'news-sentiment'])
   })
 })

@@ -432,12 +432,14 @@ export const marketIntelligenceProductManifest = {
       requestedDisruptionLevels: ['channel'],
       dedupeKeyTemplate: 'analysis:{triggerKey}:{cutoff}',
       dedupeUnit: 'occurrence',
-      // 模块每天 30 条——与 `analysisConclusionPushPolicy.moduleDailyLimit` 同数：改一处另一处就漂。
-      // 4 → 30 的依据（2026-12-01）：近 14 天已发布条数中位 8.5、峰值 17，4 会压掉真分析。
-      // **棘轮**：撞到 30 说明某个模块的闸在跑飞，修闸，不许抬限。
-      // **不声明 `minimumGapMs`**：代码里没有这个数，编一个就是第二个没有出处的阈值；
-      // 「同一触发键每天 1 条」由去重键（`triggerKey`+`cutoff`）保证，不靠间隔。
-      dailyLimit: 30,
+      // **不声明 `dailyLimit`：这类结论不限条数**（用户 2026-12-09 原话「频道要个毛线额度？？」）。
+      // 旧口径「模块每天 30、撞到 30 说明闸在跑飞、修闸不许抬限」已被用户推翻，作废。
+      // 现在的口径：**不限条数，只靠同触发去重 + 各模块自己的闸**——防同一件事重复推的是
+      // 下面那个去重键（同一 triggerKey + 同一 cutoff 只发一条），不是日额度。
+      // 平台侧「省略就等同不限」的判据在 `notificationSubmitPlan.ts:188`
+      // （`entry.dailyLimit !== undefined && …`），不是当 0。
+      // **不声明 `minimumGapMs`**：代码里没有这个数，编一个就是第二个没有出处的阈值。
+      // 其余事件（失败通知、市场状态那几条）的额度本轮不动。
       // 不穿免打扰：这条说"结论出来了"，不是必须立刻打断读者的那种事。
       requestedBypassQuietHours: false
     }),

@@ -14,8 +14,9 @@ import { analysisConclusionPushPolicy } from './analysisConclusionPush'
  * 事实时，把这次提交收窄到 `center`。后果是市场状态与舆情这两条信号线在方向一致时手机永远不响
  * ——和「每次都推」直接冲突，产品经理 2026-12-01 签字去掉。
  *
- * **配额收窄保留**：同一个桶每天 30 条、模块每天 30 条，用尽时仍然只进中心。那条不是偏好，
- * 是防跑飞的闸：撞到上限说明某个模块的闸在跑飞，修闸、不许抬限。
+ * **模块日额度已撤**（用户 2026-12-09「频道要个毛线额度？？」）：原来 module 每天 30 条、用尽只进
+ * 中心；现在不限条数。防「同一件事推两遍」的是**去重键**（`analysis:{triggerKey}:{cutoff}`），
+ * 不是日额度——两件事别再混。同一个桶（原因码 + 事件组）每天 30 条这条**本轮保留**，没动。
  */
 export function analysisConclusionPushesPhone(input: Readonly<{
   sentToday: Readonly<{ byBucket: number; module: number }>
@@ -26,9 +27,6 @@ export function analysisConclusionPushesPhone(input: Readonly<{
   if (isBudgetObservationActive(input.now ?? new Date().toISOString())) return Object.freeze({ phone: true, centerOnly: false })
   if (input.sentToday.byBucket >= analysisConclusionPushPolicy.perBucketDailyLimit) {
     return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
-  }
-  if (input.sentToday.module >= analysisConclusionPushPolicy.moduleDailyLimit) {
-    return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-module' })
   }
   return Object.freeze({ phone: true, centerOnly: false })
 }
