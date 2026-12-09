@@ -692,11 +692,11 @@ function registerIpcHandlers(
         ? await app.getApplicationInfoForProtocol(protocol)
         : {}
     ),
-    openExternal: async (url) => { await shell.openExternal(url) }
+    openExternal: (url) => platformCore.openExternal.open(url, 'external-app')
   })
 
   // 窗口/应用/外壳/对话框类 16 个 handler 搬到 ipc/windowIpc.ts：运行期状态只经两个端口进来。
-  registerWindowIpc(ipcMain, { getMainWindow, resolveInvokingWindow })
+  registerWindowIpc(ipcMain, { getMainWindow, resolveInvokingWindow, openExternal: (url) => platformCore.openExternal.open(url, 'renderer') })
 
   // 存储/缓存 + 外部应用 + 产品清单摘要 8 个 handler 搬到 ipc/storageIpc.ts。
   composeStorageIpc(ipcMain, {
@@ -946,7 +946,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     currentVersion: app.getVersion(), platform: process.platform,
     stateFilePath: join(platformDataDirectory, 'updates', 'state.json'), releaseNotesFilePath: join(platformDataDirectory, 'updates', 'release-notes.json'), fetch: getPlatformFetch(),
     now: () => new Date(), isCheckEnabled: async () => (await settingsStore.get()).updates.checkEnabled,
-    openExternal: (url) => shell.openExternal(url), log: appLog.log,
+    openExternal: (url) => platformCore.openExternal.open(url, 'update-check'), log: appLog.log,
     broadcast: (projection) => safeSendToMainWindow(getMainWindow, IpcChannels.updatesChanged, projection)
   })
 
@@ -987,7 +987,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     entryUrl: workspaceDetachedEntryUrl,
     devOrigins: workspaceDetachedDevOrigins,
     // 外链出口与主窗同源：独立窗的 window.open 一律 deny，只有 http(s) 交给系统浏览器
-    openExternal: (url) => void shell.openExternal(url),
+    openExternal: (url) => { void platformCore.openExternal.open(url, 'detached-window') },
     onNativeClose: (input) => { void panelWorkspaceMainHostBridge?.nativeClose(input).catch(() => undefined) },
     onWindowDestroyed: (input) => { void panelWorkspaceMainHostBridge?.windowDestroyed(input).catch(() => undefined) },
     // P1-06m：退出期标记注入 —— 退出期间 close 绝不 preventDefault（否则 app.quit() 被取消、主进程残留）
@@ -998,10 +998,10 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
     appRoot: workspaceRendererRootUrl,
     devOrigins: workspaceDetachedDevOrigins,
     createWindow: panelDetachedWindowFactory,
-    // 与主窗逐字段同源的安全基线：preload 用同一个路径，外链出口复用同一 shell.openExternal
+    // 与主窗逐字段同源的安全基线：preload 用同一个路径，外链出口复用同一个守卫
     security: createSecureWindowSecurity({
       preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH),
-      openExternal: (url) => void shell.openExternal(url)
+      openExternal: (url) => { void platformCore.openExternal.open(url, 'detached-window') }
     }),
     registry: workspaceWindowRegistry,
     // 显示器工作区只作安置策略输入（DIP）；不读 profile/userData，不上抛到 renderer
@@ -1191,7 +1191,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
   agentRuntimeService.subscribe((snapshot) => {
     agentBroadcasts.runtimeStateChanged(snapshot)
   })
-  buildAppMenu(getMainWindow)
+  buildAppMenu(getMainWindow, (url) => { void platformCore.openExternal.open(url, 'menu') })
 
   // 自动检查：主界面出来之后才排，一次性、延迟 15 秒；闸门与静默都在服务里。
   updateCheck.startAutomaticCheck()

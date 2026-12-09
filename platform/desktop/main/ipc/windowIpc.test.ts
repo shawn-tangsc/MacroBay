@@ -72,6 +72,33 @@ describe('window ipc surface', () => {
     expect(channels).toEqual(EXPECTED_CHANNELS)
   })
 
+  it('renderer 的外链打开走注入的出口，非 http(s) 仍然被拒', async () => {
+    const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()
+    const ipcMain = {
+      handle: (channel: string, listener: (event: unknown, ...args: unknown[]) => unknown) => {
+        handlers.set(channel, listener)
+      }
+    }
+    const openExternal = vi.fn(async () => undefined)
+    registerWindowIpc(ipcMain as never, {
+      getMainWindow: () => null,
+      resolveInvokingWindow: () => null,
+      openExternal
+    })
+
+    const open = handlers.get('platform:shell-open-external')
+    expect(open).toBeTypeOf('function')
+    await open?.({}, 'https://example.com/post')
+    expect(openExternal).toHaveBeenCalledTimes(1)
+    expect(openExternal).toHaveBeenCalledWith('https://example.com/post')
+
+    // 协议校验仍在守卫之前：挡下来的地址一次都不许到出口
+    await expect(Promise.resolve().then(() => open?.({}, 'file:///etc/passwd'))).rejects.toThrow(
+      'Only http(s) URLs can be opened externally.'
+    )
+    expect(openExternal).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the snapshot in step with the source: no channel appears without the list', async () => {
     // 产品经理那条「只许多不许少」的机械版本：源码里引用的通道名，必须与签入清单逐名相等。
     // 少一个 → 有人把通道搬走了而清单没跟上；多一个 → 有人加了通道而清单没更新。

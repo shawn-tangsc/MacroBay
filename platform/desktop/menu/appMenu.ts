@@ -2,7 +2,11 @@ import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from
 
 import { IpcChannels } from '../ipc/channels'
 
-export function buildAppMenu(getMainWindow: () => BrowserWindow | null): void {
+export function buildAppMenu(
+  getMainWindow: () => BrowserWindow | null,
+  /** 外链出口：组合根注入守卫（日志 + 去重）；不传时直接交给系统浏览器。 */
+  openExternal: (url: string) => void = (url) => void shell.openExternal(url)
+): void {
   const template: MenuItemConstructorOptions[] = [
     ...(process.platform === 'darwin'
       ? [
@@ -70,7 +74,7 @@ export function buildAppMenu(getMainWindow: () => BrowserWindow | null): void {
       submenu: [
         {
           label: 'Electron Documentation',
-          click: () => shell.openExternal('https://www.electronjs.org/docs/latest')
+          click: () => openExternal('https://www.electronjs.org/docs/latest')
         }
       ]
     }

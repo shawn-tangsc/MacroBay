@@ -1,11 +1,12 @@
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { app, safeStorage } from 'electron'
+import { app, safeStorage, shell } from 'electron'
 import { join } from 'node:path'
 
 import { createElectronSecretVault } from '../../../secrets'
 import { redactText } from '../../../secrets/redaction/redactText'
 import { createAppLog, type AppLog } from '../../../observability/logging/appLog'
+import { createGuardedOpenExternal } from '../openExternalGuard'
 
 let platformLogRef: AppLog | null = null
 
@@ -100,9 +101,18 @@ if (writableTempDirectory.redirected) {
 }
 const rendererProcessLog = createRendererProcessLog(appLog)
 
+/**
+ * 外链的**唯一出口**：每次打开都留一行 `app.open-external`，同一地址 5 秒内只开一次、
+ * 10 分钟最多 3 次（2026-12-09「疯狂跳 Chrome」那次的观测与止血）。
+ */
+const openExternal = createGuardedOpenExternal({
+  log: appLog.log,
+  open: (url) => shell.openExternal(url)
+})
+
 /** 主窗持有者：建窗、窗口事件、两个取窗口函数（加载/挂载时机由它自己掌握）。 */
 const mainWindowHost = createMainWindowHost({
-  createWindow: () => createMainWindow(),
+  createWindow: () => createMainWindow({ openExternal: (url) => { void openExternal.open(url, 'main-window') } }),
   loadRenderer: (window) => loadMainWindowRenderer(window),
   logRendererEvent: (event) => rendererProcessLog.write(event),
   getWorkspace: () => getPanelWorkspaceForDisposal()
@@ -112,5 +122,5 @@ const taskIpcScheduleValidationOptions = createTaskIpcScheduleValidationOptions(
   timeZone: () => shellTimeZone.get()
 })
 
-  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, mainWindowHost, taskIpcScheduleValidationOptions, workspaceTestFixtures, appVersion }
+  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, openExternal, mainWindowHost, taskIpcScheduleValidationOptions, workspaceTestFixtures, appVersion }
 }
