@@ -882,3 +882,60 @@ describe('十二生肖：被频道派活时答复回交办者（2026-12-09）', 
     expect(plan.instructions.split('\n\n')).toHaveLength(3)
   })
 })
+
+describe('祖师爷 instructions 刷新（2026-12-09：已存在的 bot 拿不到新规则）', () => {
+  const spec = {
+    name: '祖师爷',
+    role: '起卦断卦',
+    color: 'brown',
+    instructions: '新规则文本',
+    workDir: '/tmp/channel-workspace-instr',
+    shape: 'gumdrop'
+  }
+
+  const run = async (instructions: string, responder?: (endpoint: string, payload: Record<string, unknown>) => Response) => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      bodies.push(body)
+      return responder === undefined
+        ? new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+        : responder(body.endpoint, body.payload)
+    }) as unknown as typeof fetch
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: ['祖师爷'],
+      existingBots: [{ id: 'session-founder', name: '祖师爷', instructions, permission: 'read-only', hidden: true }] as never,
+      channelBot: spec,
+      fetchImpl,
+      sessionExists: () => true,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    return { bodies, events, outcome }
+  }
+
+  it('a 文本不同 → 发一次 update-bot 带新 instructions', async () => {
+    const { bodies, events } = await run('旧规则文本')
+    const updated = bodies.find((body) => body.endpoint === 'update-bot' && body.payload.instructions !== undefined)
+    expect(updated?.payload).toMatchObject({ id: 'session-founder', instructions: '新规则文本' })
+    expect(events.some((entry) => entry.event === 'bypass.roster.instructions-updated')).toBe(true)
+  })
+
+  it('b 文本相同 → 一条 instructions 请求都不发', async () => {
+    const { bodies } = await run('新规则文本')
+    expect(bodies.some((body) => body.payload.instructions !== undefined)).toBe(false)
+  })
+
+  it('c 服务端拒绝 → 落 channel-bot-failed 带原文，不静默', async () => {
+    const { events } = await run('旧规则文本', (endpoint, payload) =>
+      endpoint === 'update-bot' && payload.instructions !== undefined
+        ? new Response(JSON.stringify({ ok: false, error: { message: 'instructions too long' } }), { status: 200 })
+        : new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    )
+    const failed = events.find((entry) => entry.event === 'bypass.roster.channel-bot-failed')
+    expect(JSON.stringify(failed?.fields)).toContain('instructions too long')
+  })
+})

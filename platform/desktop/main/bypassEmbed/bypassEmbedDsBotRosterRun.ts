@@ -24,8 +24,8 @@ import {
   decideAvatarUpgrade
 } from './bypassEmbedDsBotAvatars'
 import { readRosterAvatarImage } from './bypassEmbedDsBotAvatars'
-import { createChannelBot, type ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
-import { applyChannelBotPermission, CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
+import { setupChannelBot } from './bypassEmbedDsBotChannelBotSetup'
+import { CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
 import { builtinRoleIdsNeedingHide, hideBuiltinRoles } from './bypassEmbedDsBotHideBuiltin'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
@@ -137,6 +137,10 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     bots: existing as readonly { id: string; name: string; hidden?: boolean }[]
   })
   // 已存在但权限不是「仅可查看」：也算待办（用户 2026-12-06：注册时就该是仅可查看）。
+  // 祖师爷的 instructions 与最新规则不同 → 也算待办（2026-12-09：否则已存在的它永远刷不到）。
+  const channelBotInstructionsStale = channelBot !== undefined && existing.some(
+    (bot) => bot.name === channelBot.name && (bot as { instructions?: string }).instructions !== channelBot.instructions
+  )
   const channelBotPermissionWrong = channelBot !== undefined && existing.some(
     (bot) => bot.name === channelBot.name && (bot as { permission?: string }).permission !== CHANNEL_BOT_PERMISSION
   )
@@ -150,6 +154,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     chiefNeedsPresetClean ? 'chief-preset-clean' : null,
     channelBotMissing ? 'channel-bot' : null,
     channelBotPermissionWrong ? 'channel-bot-permission' : null,
+    channelBotInstructionsStale ? 'channel-bot-instructions' : null,
     builtinNeedsHide.length > 0 ? 'hide-builtin-roles' : null
   ].filter((action): action is string => action !== null)
 
@@ -326,37 +331,20 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     deps.log?.('bypass.roster.avatar-image', { id: plan.id })
   }
 
-  // 2.6) 频道专用角色（祖师爷）：目录先建、四个失败分支都留日志（细节见 channelBot 模块）。
-  if (channelBotMissing && channelBot !== undefined) {
-    const result = await createChannelBot({ spec: channelBot, post })
-    if (result.kind === 'created') {
-      outcome.created.push({ id: 'channel-bot', botId: result.botId })
-      deps.log?.('bypass.roster.channel-bot', { botId: result.botId, workDir: channelBot.workDir })
-    } else if (result.kind === 'workdir-failed') {
-      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: 'channel-bot', kind: 'workdir-create-failed', detail: result.detail }]
-      deps.log?.('bypass.roster.channel-bot-failed', { stage: 'workdir', workDir: channelBot.workDir, message: result.detail })
-    } else {
-      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: 'channel-bot', kind: 'create-failed', detail: `${result.stage}: ${result.detail}` }]
-      deps.log?.('bypass.roster.channel-bot-failed', { stage: result.stage, message: result.detail })
-    }
-  }
-
-  // 2.7) 权限档：祖师爷必须是「仅可查看」（挡写/改，不挡读）。
-  if (channelBot !== undefined) {
-    const known = existing.find((bot) => bot.name === channelBot.name) as { id: string; permission?: string } | undefined
-    const createdBotId = outcome.created.find((entry) => entry.id === 'channel-bot')?.botId
-    const botId = createdBotId ?? known?.id
-    if (botId !== undefined) {
-      const result = await applyChannelBotPermission({ botId, current: known?.permission, post })
-      if (result.kind === 'changed') {
-        deps.log?.('bypass.roster.channel-bot-permission', { botId, from: result.from ?? '(default)', to: CHANNEL_BOT_PERMISSION })
-      } else if (result.kind === 'already') {
-        deps.log?.('bypass.roster.channel-bot-permission-skipping', { botId })
-      } else {
-        outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: 'channel-bot', kind: 'create-failed', detail: `permission: ${result.detail}` }]
-        deps.log?.('bypass.roster.channel-bot-permission-failed', { botId, message: result.detail })
-      }
-    }
+  // 2.6/2.7/2.75) 祖师爷：建（缺失时）→ 权限档 → instructions 刷新（细节见 ChannelBotSetup）。
+  const channelBotSetup = await setupChannelBot({
+    channelBot,
+    missing: channelBotMissing,
+    existing: existing as readonly { id: string; name: string; instructions?: string; permission?: string; hidden?: boolean }[],
+    createdBotId: outcome.created.find((entry) => entry.id === 'channel-bot')?.botId,
+    post,
+    ...(deps.log === undefined ? {} : { log: deps.log }),
+    addCreated: (entry) => outcome.created.push(entry),
+    addPartial: (entry) => { outcome.partialFailures = [...(outcome.partialFailures ?? []), entry] }
+  })
+  if (channelBotSetup.authRejected !== undefined) {
+    outcome.failure = { kind: 'auth-rejected', detail: channelBotSetup.authRejected }
+    return outcome
   }
 
   // 2.8) 内置角色只隐藏、不删除（细节见 bypassEmbedDsBotHideBuiltin）。
