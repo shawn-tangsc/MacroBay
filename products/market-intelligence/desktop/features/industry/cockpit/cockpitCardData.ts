@@ -42,6 +42,8 @@ export type CockpitCardView = Readonly<{
     highUsd?: number
     /** 持仓名义额的 24 小时变化（%）：正＝在加，负＝在减。 */
     change24hPct?: number
+    /** 持仓名义额序列（卡面曲线用，采样 ≤120 点，不多发请求）。 */
+    series?: readonly number[]
   }>
   funding: Readonly<{ ratePercent8h: number | null }>
   ratios: Readonly<{
@@ -189,7 +191,9 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
       angleDeg: levelAngle(latest?.notionalUsd, levels),
       ...(levels.length < 2 ? {} : { lowUsd: Math.min(...levels), highUsd: Math.max(...levels) }),
       // 持仓名义额的 **24 小时变化**（ΔOI）：判断「增还是减」要它，只有存量读不出方向。
-      ...(seriesChange24hPct === undefined ? {} : { change24hPct: seriesChange24hPct })
+      ...(seriesChange24hPct === undefined ? {} : { change24hPct: seriesChange24hPct }),
+      // 卡面曲线用**持仓名义额**（用户三次要求：不要多空比三条线）。
+      ...(levels.length === 0 ? {} : { series: sampleSeries(levels, 120) })
     }),
     funding: Object.freeze({ ratePercent8h: inputs.fundingSeries?.at(-1)?.ratePercent ?? null }),
     ratios: Object.freeze({
@@ -230,6 +234,12 @@ export function levelAngle(value: number | undefined, levels: readonly number[])
  * 三条线画**宿主的整个 7 天窗口**（原型就是 168 个点）。曾截成末 60 点：卡面那张图的横轴
  * 就只代表 15 小时，「近 7 天」的读法没了，曲线上方也空掉大半（2026-12-09 真机）。
  */
+function sampleSeries(values: readonly number[], limit: number): readonly number[] {
+  if (values.length <= limit) return values
+  const step = (values.length - 1) / (limit - 1)
+  return Array.from({ length: limit }, (_, index) => values[Math.round(index * step)]!)
+}
+
 function ratioSeriesOf(ratio: CockpitCardInputs['ratio']): CockpitCardView['ratios']['series'] {
   if (ratio === undefined) return null
   const take = (series: 'topPositions' | 'topAccounts' | 'allAccounts'): readonly number[] =>
@@ -297,7 +307,10 @@ export function cockpitRenderFromView(
     } as never,
     obs: obsParts.length === 0 ? notConnected : obsParts.join(' · '),
     // 费率按**有效数字**印：4 位小数会把 −0.0042% 压成 0.0000%（2026-12-09 真机）。
-    // 源值是**小数速率**（0.000011），先 ×100 才是百分比，再按 4 位有效数字印（测试锁着这条）。
+    /*
+     * 源值是**小数速率**：0.00004341 → 先 ×100 → 0.004341%，再按 4 位有效数字印（用户 2026-12-09 确认的口径）。
+     * 卡面此前显示 `+0.4341%`，说明进来的值本身已经是 0.004341（百分数口径）——单位在源头，不在这一行。
+     */
     fund: funding === null ? notConnected : `${funding < 0 ? '−' : '+'}${significantPercent(funding * 100)}%`,
     fundNegative: funding !== null && funding < 0,
     lv1: view.left.change24hPct === undefined ? notConnected : `${view.left.change24hPct < 0 ? '−' : '+'}${Math.abs(view.left.change24hPct).toFixed(2)}%`,
@@ -331,6 +344,7 @@ export function cockpitRenderFromView(
     },
     // y 轴口径与页面那张图**同一个规则**（分位定界、含 1.0、两端留白），所以参考线落在
     // 同一条 1.0/3.09/5.51 上，曲线也铺满绘图区；不再是写死的 1–5.6 把真实数据挤在底部。
+    rightSeries: view.right.series ?? null,
     series: view.ratios.series === null || ratioAxis === null ? null : {
       topPositions: view.ratios.series.topPositions,
       topAccounts: view.ratios.series.topAccounts,

@@ -48,6 +48,8 @@ export type CockpitCardRender = Readonly<{
     legendTopPositions: string
   }>
   /** 三条线的序列与值域：值域与网格来自原型（固定 v0/v1 + grid），不按数据自适应。 */
+  /** 卡面曲线：持仓名义额序列（原值，美元）。 */
+  rightSeries: readonly number[] | null
   series: Readonly<{
     topPositions: readonly number[]
     topAccounts: readonly number[]
@@ -96,7 +98,8 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
   }
   step('labels', () => writeLabels(root, render))
   step('needles', () => writeNeedles(root, render))
-  step('ratios', () => drawRatios(root, render.series))
+  // 卡面曲线＝**持仓名义额**（用户三次要求：不要多空比三条线；多空比只留那行三个数）。
+  step('oi-curve', () => drawOiCurve(root, render.rightSeries))
   step('rail', () => drawRail(root, render.rail))
   return failed
 }
@@ -190,6 +193,27 @@ function setNeedle(root: HTMLElement, id: string, angle: number | null, pivotY: 
 }
 
 /** 三条多空比：原型的 `drawLS`，坐标与线宽逐字照抄；缺数据就清空（不画空坐标）。 */
+/**
+ * 卡面曲线：持仓名义额（青色线 + 渐隐面积），画在美术层原来那块图区里。
+ * 缺序列就清空图区（不画空轴——空轴会被读成「持仓为零」）。
+ */
+function drawOiCurve(root: HTMLElement, series: readonly number[] | null): void {
+  const host = root.querySelector<SVGGElement>('#lsChart')
+  if (host === null) return
+  if (series === null || series.length < 2) { host.innerHTML = ''; return }
+  const { x0, x1, y0, y1 } = RATIOS
+  const low = Math.min(...series)
+  const high = Math.max(...series)
+  const span = high > low ? high - low : 1
+  const x = (index: number): number => x0 + (index / Math.max(1, series.length - 1)) * (x1 - x0)
+  const y = (value: number): number => y1 - ((value - low) / span) * (y1 - y0)
+  const line = series.map((value, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(' ')
+  const area = `${line} L${x(series.length - 1).toFixed(1)} ${y1} L${x(0).toFixed(1)} ${y1} Z`
+  host.innerHTML =
+    `<path d="${area}" class="ck-oi-area" data-cockpit-oi-area="1" />`
+    + `<path d="${line}" class="ck-oi-line" data-cockpit-oi-curve="1" fill="none" />`
+}
+
 function drawRatios(root: HTMLElement, series: CockpitCardRender['series']): void {
   const host = root.querySelector<SVGGElement>('#lsChart')
   if (host === null) return

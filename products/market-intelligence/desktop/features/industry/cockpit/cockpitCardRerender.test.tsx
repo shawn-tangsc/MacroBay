@@ -43,17 +43,17 @@ describe('驾驶舱卡面不被父级重渲染拆掉', () => {
     await act(async () => { root.render(createElement(Parent)) })
     const svg = host.querySelector('svg')
     const rail = host.querySelector('#bandB rect')
-    const ratioLine = host.querySelector('#lsChart path')
+    const oiCurve = host.querySelector('#lsChart path')
     const readout = host.querySelector('#lv1')
     expect(svg).not.toBeNull()
     expect(rail).not.toBeNull()
-    expect(ratioLine).not.toBeNull()
+    expect(oiCurve).not.toBeNull()
 
     for (let index = 0; index < 5; index += 1) await act(async () => { bump!() })
 
     expect(host.querySelector('svg'), '整段 SVG 被重设了').toBe(svg)
     expect(host.querySelector('#bandB rect'), '价位尺被重画了').toBe(rail)
-    expect(host.querySelector('#lsChart path'), '三条多空比线被重画了').toBe(ratioLine)
+    expect(host.querySelector('#lsChart path'), '持仓曲线被重画了').toBe(oiCurve)
     expect(host.querySelector('#lv1'), '读数节点被换掉了').toBe(readout)
 
     // 静态阶段的读数：BTC 一套冻结值；切到 ETH 要真的换成另一套（守卫不能把更新也挡掉）。

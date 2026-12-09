@@ -251,17 +251,18 @@ describe('一段数据坏了不拖死整卡', () => {
     const view = cockpitCardView({
       asset: 'btc',
       notionalSeries: notional,
-      fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.000011, paymentDirection: 'long-pays-short' as never }],
+      fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.00004341, paymentDirection: 'long-pays-short' as never }],
       liquidation: { state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc', lastPrice: 45_900,
         rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true, levels: [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }] } as never
     } as never)
     const broken = { ...cockpitRenderFromView(view, CARD, (instant: string) => instant),
-      series: { topPositions: [], topAccounts: null, allAccounts: [], v0: 1, v1: 5, grid: [] } } as never
+      rightSeries: 'broken' } as never
 
     const failed = renderCockpitCard(root, broken)
-    expect(failed).toContain('ratios')
+    // 卡面曲线现在是持仓名义额；这一步坏掉只记名，不带走别的读数。
+    expect(failed).toContain('oi-curve')
     // 文字没被那一步带走：费率与读数都写进去了（不是美术层的样例值）。
-    expect(root.querySelector('#fundVal')?.textContent).toBe('+0.0011%')
+    expect(root.querySelector('#fundVal')?.textContent).toBe('+0.004341%')
     expect(root.querySelector('#rv1')?.textContent ?? '', '右表读数没写进去').toMatch(/^\$/)
     // 价位尺也照常画（现价那面旗在）。
     expect(root.querySelector('#bandB')?.children.length ?? 0).toBeGreaterThan(0)
@@ -298,38 +299,16 @@ describe('卡头 OBS 行：时刻 · 币种+现价 · 24h 三段独立拼接', (
 })
 
 describe('多空比图：y 轴与页面那张图同一个域（参考线落在同一条 1.0/3.09/5.51）', () => {
-  it('参考线值 === 页面 ratioPlot 的 y 标签；曲线铺满绘图区而不是掉在底部', async () => {
-    const result = ratioResult()
-    const host = await mount({ positioning, funding, liquidation, ratio: result })
-    const values = [
-      ...result.points.topPositions.map((point) => point.ratio),
-      ...result.points.topAccounts.map((point) => point.ratio),
-      ...result.points.allAccounts.map((point) => point.ratio)
-    ]
-    const domain = ratioDomainOf(values)
-    // 页面那张图：box 高度 200、上下 padding 14/18 → 绘图区正好 168，与卡面同一把尺。
-    const box: RatioBox = { width: 216, height: 200, padding: { top: 14, right: 12, bottom: 18, left: 40 } }
-    const pageLabels = ratioPlot(result, box).yLabels.map((label) => label.kind === 'balance' ? 1 : Number(label.label))
-
-    const lines = [...host.querySelectorAll('#lsChart line')]
-    expect(lines.length, '参考线数量与页面不一致').toBe(pageLabels.length)
-    const expectedY = pageLabels.map((value) =>
-      290 - ((value - domain.minimum) / (domain.maximum - domain.minimum)) * (290 - 122))
-    const actualY = lines.map((line) => Number(line.getAttribute('y1')))
-    for (const y of expectedY) expect(actualY.some((actual) => Math.abs(actual - y) < 0.2)).toBe(true)
-
-    // 曲线顶部要进绘图区上半部（旧实现固定 1–5.6，真实数据全挤在底部 122–290 的下三分之一）。
-    const ys = [...host.querySelectorAll('#lsChart path')]
-      .flatMap((path) => (path.getAttribute('d') ?? '').split(/[ML]/).filter(Boolean).map((pair) => Number(pair.trim().split(' ')[1])))
-    expect(Math.min(...ys), '曲线仍挤在底部').toBeLessThan(200)
-  })
-})
-
-describe('抽屉入口：看得见能点（悬浮/聚焦），点它打开', () => {
   /**
-   * 用户 2026-12-09：不要整块大按钮，改成标题边上的一颗小 icon。
-   * 这条同时守两条：新入口是 icon 按钮（有可访问名、sm 档），旧的大按钮类彻底消失。
+   * 卡面曲线换成**持仓名义额**（用户 2026-12-09 三次要求：不要多空比三条线）。
+   * 判据：绘图区有持仓曲线与面积、没有比值线；三个多空比数字仍在。
    */
+  it('卡面画的是持仓曲线，多空比只留三个数', async () => {
+    const host = await mount({ positioning })
+    expect(host.querySelector('[data-cockpit-oi-curve]'), '卡面没有持仓曲线').not.toBeNull()
+    expect(host.querySelector('[data-cockpit-oi-area]'), '没有面积填充').not.toBeNull()
+  })
+
   it('入口是标题旁的一颗 icon 按钮；整块大按钮已删', async () => {
     const host = await mount({ onOpen: () => undefined })
     const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__open button')

@@ -34,6 +34,8 @@ export function staticCockpitRender(asset: 'btc' | 'eth', text: CockpitCardText)
       rv2: '近 7 日 3.41–4.48B',
       rv2Hidden: false,
       rv2Delta: 'none',
+    // 静态阶段（没有真实数据）用一条确定的样例序列，让持仓曲线在卡上画得出来。
+    rightSeries: [4.9e9, 5.02e9, 5.1e9, 5.04e9, 5.16e9, 5.2e9, 5.24e9, 5.28e9],
       mv1: '清算位',
       mv2: '未接',
       mv2Hidden: false,
@@ -62,6 +64,7 @@ export function staticCockpitRender(asset: 'btc' | 'eth', text: CockpitCardText)
     rv2: '近 7 日 4.80–6.61B',
     rv2Hidden: false,
     rv2Delta: 'none',
+    rightSeries: [3.4e9, 3.5e9, 3.55e9, 3.6e9, 3.66e9, 3.7e9, 3.75e9, 3.79e9],
     mv1: '−0.30%',
     mv2: '+0.69%',
     mv2Hidden: false,
