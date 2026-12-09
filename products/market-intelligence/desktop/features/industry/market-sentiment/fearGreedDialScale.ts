@@ -102,8 +102,10 @@ export const fearGreedDialGeometry = Object.freeze({
    */
   tickLabelRadius: 45,
   /**
-   * 分数那一组的顶边 = 弧底 + 6（用户 2026-12-08：数字与弧之间要能看出空隙）。
-   * 不给魔法数字：它就是 `arcTop + arcHeight + 6`，改上面任一个都会跟着动。
+   * 分数组的**高度**（数字 24 + 间距 4 + 词 13.2）。它从图位底往上放（CSS `bottom: 0`），
+   * 所以「弧底到这一组之间还剩多少」= `chartHeight − readingHeight − 弧底`，用例钉 ≥ 6。
    */
-  readingTop: 22.25 + 123.5 + 6
+  readingHeight: 24 + 4 + 13.2,
+  /** 弧底到分数组的最小间隙：对齐图位底之后这一条是唯一不许被吃掉的东西。 */
+  readingMinimumGap: 6
 })

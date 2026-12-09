@@ -318,7 +318,9 @@
 /* 分数与档位词是一组（用户 2026-12-08）：数字在上、词紧贴其下一行、整体居中，
    位置用 `bottom` 顶住图位底边——换图位高度时这组跟着走，不写死一个 top。 */
 .mi-defensive-premium__dial-reading {
-  position: absolute; inset-inline: 0;
+  /* 按**图位底**锚定（用户 2026-12-09「三列内容底对齐」）：左右两条曲线撑满到图位底，
+     这一组也从底往上放，三列内容底才在同一条线上。此前从弧底算，差一两个像素。 */
+  position: absolute; inset-inline: 0; bottom: 0;
   /* 数字与档位词之间留 4（间距主档最小一档）：原来 gap 0，用户 2026-12-08 真机
      指出「7 和下面的极度恐惧一点间距都没有」，两行贴在一起像一个字。 */
   display: flex; flex-direction: column; align-items: center; gap: 4px;

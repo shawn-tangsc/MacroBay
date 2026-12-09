@@ -47,20 +47,22 @@ async function render(state: DashboardFearGreedState, cellOff?: typeof openSourc
 }
 
 describe('the gauge column', () => {
-  it('anchors the reading block at the geometric readingTop, not by a bare style attribute', () => {
-    // 2026-12-08 真机事故：这个块从 bottom 锚改成「按弧底锚」之后，组件漏传了 `top`，
-    // absolute 落到静态位置，整个「7 极度恐惧」跳到表盘上方。
-    // 所以判据必须是**值**：`top` 等于几何常量算出来的那个数（写成「有 style 属性」这次就会绿）。
+  it('anchors the reading block to the figure box bottom, and keeps 6 of air below the arc', () => {
+    // 用户 2026-12-09：三列内容底要在同一条线上。左右两条曲线撑满到图位底，
+    // 所以这一组也从底往上放（CSS `bottom: 0`），不再从弧底算一个 top。
     return render(available).then((gauge) => {
       const reading = gauge.querySelector('[data-dial-reading]') as HTMLElement
       expect(reading).not.toBeNull()
-      const expected = fearGreedDialGeometry.readingTop
-      expect(reading.style.top).toBe(`${expected}px`)
-      // 而且它必须落在弧底之下：否则「与弧之间有间距」这件事根本没做到。
-      const arcBottom = fearGreedDialGeometry.arcTop + fearGreedDialGeometry.arcHeight
-      expect(expected).toBeGreaterThan(arcBottom)
-      // 整组（数字 + 间距 + 词）要装得进图位，别把词顶出去。
-      expect(expected + 24 + 4 + 13.2).toBeLessThanOrEqual(fearGreedDialGeometry.chartHeight)
+      // ① 不再有内联 top——它曾经漏传导致整组跳到图位顶部。
+      expect(reading.style.top).toBe('')
+      // ② 两条一起钉：底对齐发生在 CSS 上，且「弧底到这一组」的间隙仍 ≥ 6。
+      //    只断 bottom 会让人为了对齐把数字顶回弧口；只断间隙又会放过「不按底对齐」。
+      const g = fearGreedDialGeometry
+      const arcBottom = g.arcTop + g.arcHeight
+      const gap = g.chartHeight - g.readingHeight - arcBottom
+      expect(gap).toBeGreaterThanOrEqual(g.readingMinimumGap)
+      // ③ 组必须落在图位里（底对齐之后不许溢出）。
+      expect(g.readingHeight).toBeLessThanOrEqual(g.chartHeight - arcBottom)
     })
   })
 

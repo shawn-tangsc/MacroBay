@@ -41,6 +41,13 @@ const CHART_LINE_MIN_POINTS = 5
 const CHART_LINE_MIN_SKEW_POINTS = 2
 const CHART_WINDOW_DAYS = 30
 
+/**
+ * 两张图的 Y 轴档数，**一处定义**（用户 2026-12-09：同一张卡里两张图像两套尺子）。
+ * 取 4：右图数据在 6.8–24.8，3 档只剩 24.8/14.8/4.8 那种粗刻度；左图 0–100 分 4 档是 0/25/50/75/100。
+ * 两图都读这一个常量，谁也不许再写一份。
+ */
+const CHART_Y_AXIS_SPLIT_NUMBER = 4
+
 
 /** 偏斜：图位 168 里扣掉上面 12、下面 24（日期），中间 132 给曲线。
  *  单位名 2026-11-22 起重排：不再画在图里，改由读数字与行名带出（`10.9 百分点`）。 */
@@ -127,6 +134,7 @@ export function fearGreedChartOption(input: {
     },
     yAxis: {
       type: 'value',
+      splitNumber: CHART_Y_AXIS_SPLIT_NUMBER,
       min: 0,
       max: 100,
       interval: 50,
@@ -282,6 +290,7 @@ function lineChartOption(input: {
     },
     yAxis: {
       type: 'value',
+      splitNumber: CHART_Y_AXIS_SPLIT_NUMBER,
       min: input.min,
       max: input.max,
       interval: input.interval,

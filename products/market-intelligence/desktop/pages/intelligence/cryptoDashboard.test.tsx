@@ -391,7 +391,9 @@ describe('crypto intelligence dashboard', () => {
     const readingRule = cssBlock(styles, '.mi-defensive-premium__dial-reading {')
     expect(readingRule).toContain('position: absolute')
     expect(readingRule).toContain('inset-inline: 0')
-    expect(readingRule).not.toContain('bottom:')
+    // 口径 2026-12-09 反转：从「按弧底锚定、不许 bottom」改成「按图位底锚定 = bottom: 0」，
+    // 因为左右两条曲线撑满到图位底，三列内容底要落在同一条线上。
+    expect(readingRule).toContain('bottom: 0')
     expect(readingRule).not.toMatch(/\btop:\s*\d/) 
     expect(readingRule).toContain('flex-direction: column')
     expect(readingRule).toContain('align-items: center')
@@ -1607,6 +1609,20 @@ describe('the defensive premium band', () => {
       expect(figure.querySelector('svg')).not.toBeNull()
       expect(figure.querySelector('canvas')).toBeNull()
     }
+  })
+
+  it('uses one Y-axis tick count for both charts, and anchors the reading to the box bottom', () => {
+    // 用户 2026-12-09 两处：① 左 100/50/0 三档、右 24.8/18.8/12.8/6.8 四档——同一张卡像两套尺子；
+    // ② 三列内容底不齐。两件的判据都在配置层，能反向跑红：
+    const left = fearGreedChartOption({ days: ['2026-12-01', '2026-12-02'], points: [], palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK } as never) as { yAxis?: { splitNumber?: number } }
+    const right = skewChartOption({ points: skewPoints(30), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK }) as { yAxis?: { splitNumber?: number } }
+    // ① 两图档数**同源**且都是 4：任一边改动或另写一份数字，这里就红。
+    expect(left.yAxis?.splitNumber).toBe(4)
+    expect(right.yAxis?.splitNumber).toBe(4)
+    // ② 分数组按图位底锚定：CSS 里有 bottom: 0，且组内不再出现内联 top。
+    const reading = cssBlock(styles, '.mi-defensive-premium__dial-reading {')
+    expect(reading).toContain('bottom: 0')
+    expect(reading).not.toMatch(/\btop:\s*\d/)
   })
 
   it('takes all three columns’ chart height from one variable — two走势图 must be the same size', () => {
