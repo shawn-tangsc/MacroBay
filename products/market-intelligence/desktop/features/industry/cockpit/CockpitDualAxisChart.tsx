@@ -136,7 +136,7 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
       data-cockpit-dual-axis="1" data-window={props.window}
       data-span-from={new Date(start).toISOString()} data-span-to={new Date(end).toISOString()}>
       {/* 左轴：持仓名义额的三个刻度（自己一把尺子，单位美元）。 */}
-      {[oiHigh, (oiHigh + oiLow) / 2, oiLow].map((value, index) => (
+      {[oiHigh, oiLow + (oiHigh - oiLow) * 0.66, oiLow + (oiHigh - oiLow) * 0.33, oiLow].map((value, index) => (
         <text key={`oi-${index}`} x={PADDING.left - 6} y={yOi(value) + 3} textAnchor="end"
           className={axisText} data-axis-tick="oi">{compactUsd(value)}</text>
       ))}
@@ -154,7 +154,8 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
       <path d={fundingPath} className="mi-cockpit-drawer__funding-line" fill="none" strokeWidth="1.2" />
       {/* 末端标现值：贴在轴内侧右端（`text-anchor:end`），任何宽度下都不伸出 viewBox 被裁。
           费率与卡面同一口径：源值是小数速率，先 ×100 才是百分比，再按 4 位有效数字印。 */}
-      <text x={labelX} y={oiLabelY} textAnchor="end"
+      {/* 持仓现值贴在**橙线末端**（用户 2026-12-09：它不该出现在费率刻度列里）。 */}
+      <text x={x(lastOi.observedAt) - 4} y={oiLabelY} textAnchor="end"
         className="mi-cockpit-drawer__axis-value" data-cockpit-axis-value="oi">
         {compactUsd(lastOi.notionalUsd)}
       </text>
@@ -163,6 +164,11 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
         {`${lastFunding.ratePercent < 0 ? '−' : '+'}${significantPercent(Math.abs(lastFunding.ratePercent))}%`}
       </text>
     </svg>
+    {/* 图例：橙＝持仓名义额、紫＝资金费率（用户 2026-12-09 问「线都是什么意思」）。 */}
+    <div className="mi-cockpit-drawer__legend" data-cockpit-legend="dual-axis">
+      <span><i data-swatch="oi" />{props.text.oiLabel}</span>
+      <span><i data-swatch="funding" />{props.text.fundingLabel}</span>
+    </div>
     </div>
   )
 }

@@ -550,3 +550,7 @@
   min-width: 28px;
   height: 16px;
 }
+
+/* 双轴图图例的色块：橙＝持仓名义额、紫＝资金费率（与线同色）。 */
+.mi-cockpit-drawer__legend i[data-swatch='oi'] { background: #f5a524; }
+.mi-cockpit-drawer__legend i[data-swatch='funding'] { background: #a78bfa; }

@@ -155,7 +155,8 @@ describe('双轴图按容器实测宽度画', () => {
       expect(Math.min(...xs)).toBeGreaterThanOrEqual(left - 0.01)
     }
     // 两把尺子各有三个刻度：左轴美元、右轴百分比。
-    expect(svg.querySelectorAll('[data-axis-tick="oi"]').length).toBe(3)
+    // 左轴取 4 个刻度（用户 2026-12-09：原来 3 个头一个还被裁掉）。
+    expect(svg.querySelectorAll('[data-axis-tick="oi"]').length).toBe(4)
     expect(svg.querySelectorAll('[data-axis-tick="funding"]').length).toBe(3)
     expect(svg.querySelector('[data-axis-tick="oi"]')?.textContent).toMatch(/^\$/)
     expect(svg.querySelector('[data-axis-tick="funding"]')?.textContent).toMatch(/%$/)
@@ -180,6 +181,40 @@ describe('双轴图按容器实测宽度画', () => {
     const button = section.querySelector('button[aria-label]')
     expect(button, '那颗 ⓘ 不见了').not.toBeNull()
     expect(button!.getAttribute('aria-label')).toBe(DRAWER.sectionInfoAria)
+  })
+
+  /**
+   * 三条（用户 2026-12-09）：①图例带两个色块与两条线的名字；②右轴刻度里不许出现 `$`
+   * （持仓现值贴在橙线末端，不混进费率刻度列）；③左轴四个刻度、最外侧两个都落在画布内。
+   */
+  it('图例两条线、右轴只有百分比、左轴刻度不越界', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    roots.push(root)
+    await act(async () => {
+      root.render(createElement(CockpitDualAxisChart, {
+        oi: series(24, 8.9e9), funding: fundingSeries(24), window: '24h', text: TEXT, height: 160
+      }))
+    })
+    const legend = host.querySelector('[data-cockpit-legend="dual-axis"]')!
+    expect(legend).not.toBeNull()
+    expect(legend.querySelectorAll('i')).toHaveLength(2)
+    expect(legend.textContent).toContain(TEXT.oiLabel)
+    expect(legend.textContent).toContain(TEXT.fundingLabel)
+    const svg = host.querySelector('svg')!
+    // 右轴（费率）刻度：只有百分比，没有美元。
+    const fundingTicks = [...svg.querySelectorAll('[data-axis-tick="funding"]')].map((n) => n.textContent ?? '')
+    expect(fundingTicks.length).toBeGreaterThan(0)
+    for (const tick of fundingTicks) {
+      expect(tick, '右轴混进了美元值').not.toContain('$')
+      expect(tick).toMatch(/%$/)
+    }
+    // 左轴刻度：4 个，文本都以 $ 开头。
+    const oiTicks = [...svg.querySelectorAll('[data-axis-tick="oi"]')].map((n) => n.textContent ?? '')
+    expect(oiTicks).toHaveLength(4)
+    for (const tick of oiTicks) expect(tick).toMatch(/^\$/)
+    await act(async () => { root.unmount() })
   })
 
   it('量不到时退回兜底宽度，仍然画得出来（静态渲染/首帧）', async () => {
