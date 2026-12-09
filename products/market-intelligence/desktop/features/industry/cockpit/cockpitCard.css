@@ -39,10 +39,11 @@
   flex-direction: column;
   gap: 8px;
   /*
-   * 不给自己加底色：与兄弟卡一样透明，底色由页面统一给（用户 2026-12-09：「谁让你还加背景色了」）。
-   * 裁切只负责本卡自己的取景，不用来遮别的卡的溢出。
+   * 不给自己加底色：与兄弟卡一样透明，底色由页面统一给。
+   * 也**不裁切**：卡高由内容撑开，`overflow: hidden` 会把底部的价位尺与多空比那行切掉
+   * （用户 2026-12-09 真机：卡底只剩一条细边）。
    */
-  overflow: hidden;
+  overflow: visible;
   line-height: 0;
 }
 
@@ -60,9 +61,8 @@
    * 宽度随容器、高度保持 979:350 的比，**不许裁内容、不许拉伸**。
    */
   width: 100%;
+  /* 高度由 viewBox 比例自然算出来（不再写死 aspect-ratio：写死过一次，改 viewBox 时忘了同步就裁底）。 */
   height: auto;
-  aspect-ratio: 978.5 / 306;
-  overflow: visible;
 }
 
 .mi-cockpit-card__tabs {

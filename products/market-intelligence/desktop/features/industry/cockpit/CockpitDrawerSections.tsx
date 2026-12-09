@@ -13,7 +13,7 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
-import { PositioningChartBody } from '../positioning/PositioningChart'
+import { PositioningPanel } from '../positioning/PositioningPanel'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
 import {
   CockpitLiquidationBars, CockpitLiquidationOrders, CockpitLiquidationHeatmapView, CockpitLiquidationMap,
@@ -225,12 +225,18 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         * 同一组件、同一份 hook 数据，抽屉里不再自绘第二套；宽度由容器给（图本身 `width: 100%`）。
         */}
       <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info>
-        {props.positioning?.state === 'available' && props.funding !== undefined && props.positioningText !== undefined
-          ? <PositioningChartBody
+        {/*
+          * **整张持仓卡原样搬进来**（用户 2026-12-09：「这个卡片一模一样搬」）：
+          * 卡头（含观测时间与 7 天/24 小时切换）、左列 BTC/ETH 两块摘要、持仓名义额双线、
+          * 资金费率 8h 柱、x 轴时刻——全是页面那一份实现，抽屉里不重画任何一块。
+          */}
+        {props.positioning !== undefined && props.funding !== undefined && props.positioningText !== undefined
+          ? <PositioningPanel
               positioning={props.positioning}
               funding={props.funding}
-              text={props.positioningText}
-              fundingNote={props.funding.state === 'partial' ? props.positioningText.fundingMissingLeg : ''} />
+              window={props.window}
+              onWindowChange={props.onWindowChange}
+              text={props.positioningText} />
           : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="series">{text.notConnected}</p>}
       </Section>
       <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow}>
