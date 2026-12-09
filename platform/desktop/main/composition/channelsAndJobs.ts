@@ -188,7 +188,9 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     repository: channelDeliveryRepository,
     cipher: channelCredentialVault.payloadCipher,
     transport: channelDeliveryRouter,
-    imageTransport: channelDeliveryRouter
+    imageTransport: channelDeliveryRouter,
+    // 内容去重跳过要留痕（用户 2026-12-09：同一个问题最多到手机一次）。
+    log: (event, fields) => log('info', event, fields)
   })
   // 助手图消息与日报海报的装配在 `channelImageAssembly`（这个文件贴着 500 行上限）。
   const channelImageWiring = assembleChannelImageWiring({

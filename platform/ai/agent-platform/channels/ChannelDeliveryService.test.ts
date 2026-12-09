@@ -39,6 +39,43 @@ describe('ChannelDeliveryService', () => {
     expect(result).toMatchObject({ status: 'delivered', providerMessageId: '450' })
   })
 
+  it('a) 同一频道、同一会话、同一段正文在 10 分钟内来两次 → 只投递一次', async () => {
+    let clock = Date.parse('2026-07-18T00:00:00.000Z')
+    const log = vi.fn()
+    const { service, transport } = harness(true, undefined, undefined, { now: () => new Date(clock), log })
+
+    const first = await service.deliver({ ...baseRequest('run-1'), source: 'inbound-reply', sourceId: 'dispatch-1', executionClaim: { dispatchId: 'dispatch-1' } as never })
+    clock += 3_000
+    const second = await service.deliver({ ...baseRequest('run-2'), source: 'agent-notify', sourceId: 'late-reply:turn-1' })
+
+    expect(first.status).toBe('delivered')
+    expect(second).toMatchObject({ status: 'skipped', errorCode: 'delivery-duplicate-content' })
+    expect(transport.send).toHaveBeenCalledTimes(1)
+    // d) 跳过要有具名日志，且看得出是哪个来源被跳。
+    expect(log).toHaveBeenCalledWith('bypass.channel-dedup-skip', expect.objectContaining({
+      channelId: 'channel-a', reason: 'duplicate-content', source: 'agent-notify'
+    }))
+  })
+
+  it('b) 正文不同 → 两条都发', async () => {
+    let clock = Date.parse('2026-07-18T00:00:00.000Z')
+    const { service, transport } = harness(true, undefined, undefined, { now: () => new Date(clock) })
+    await service.deliver({ ...baseRequest('a'), source: 'agent-notify', sourceId: 'src-a', text: '第一段' })
+    clock += 1_000
+    await service.deliver({ ...baseRequest('b'), source: 'agent-notify', sourceId: 'src-b', text: '第二段' })
+    expect(transport.send).toHaveBeenCalledTimes(2)
+  })
+
+  it('c) 超过 10 分钟再发同一段 → 照发（窗口是有意的，不作永久去重）', async () => {
+    let clock = Date.parse('2026-07-18T00:00:00.000Z')
+    const { service, transport } = harness(true, undefined, undefined, { now: () => new Date(clock) })
+    await service.deliver({ ...baseRequest('a'), source: 'agent-notify', sourceId: 'src-a', text: '同一段' })
+    clock += 11 * 60 * 1000
+    const second = await service.deliver({ ...baseRequest('b'), source: 'agent-notify', sourceId: 'src-b', text: '同一段' })
+    expect(second.status).toBe('delivered')
+    expect(transport.send).toHaveBeenCalledTimes(2)
+  })
+
   it('rejects discovery and legacy data by requiring an enabled target', async () => {
     const { service, database, transport } = harness(false)
     const result = await service.deliverToEnabledTargets({
@@ -259,7 +296,12 @@ describe('ChannelDeliveryService', () => {
   })
 })
 
-function harness(enabled = true, beforeSendOwnership?: () => void, deliveredDetail?: string) {
+function harness(
+  enabled = true,
+  beforeSendOwnership?: () => void,
+  deliveredDetail?: string,
+  options: { now?: () => Date; log?: (event: string, fields?: Record<string, unknown>) => void } = {}
+) {
   const database = createAgentPlatformDatabase(':memory:')
   database.connection.exec(`
     insert into agent_entities(id,type, name, mcps_json, disabled_tools_json, order_key, created_at, updated_at) values ('agent-a', 'general', 'Agent', '[]', '[]', '0', '2026-01-01', '2026-01-01');
@@ -275,7 +317,29 @@ function harness(enabled = true, beforeSendOwnership?: () => void, deliveredDeta
     supportsIdempotency: vi.fn(() => false)
   }
   const cipher = cipherForTests()
-  return { database, transport, service: new ChannelDeliveryService({ repository: new ChannelDeliveryRepository(database), cipher, transport, now: () => new Date('2026-07-18T00:00:00.000Z'), beforeSendOwnership }) }
+  return {
+    database,
+    transport,
+    service: new ChannelDeliveryService({
+      repository: new ChannelDeliveryRepository(database),
+      cipher,
+      transport,
+      now: options.now ?? (() => new Date('2026-07-18T00:00:00.000Z')),
+      beforeSendOwnership,
+      ...(options.log === undefined ? {} : { log: options.log })
+    })
+  }
+}
+
+function baseRequest(sourceId: string) {
+  return {
+    channelId: 'channel-a',
+    agentId: 'agent-a',
+    conversationId: 'conversation-a',
+    source: 'agent-notify' as const,
+    sourceId,
+    text: '同一段正文'
+  }
 }
 
 function imageHarness(options: { supportsImage?: boolean; withImageTransport?: boolean } = {}) {
