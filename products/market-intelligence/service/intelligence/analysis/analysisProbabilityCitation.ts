@@ -30,6 +30,7 @@ export const analysisProbabilityDefects = Object.freeze({
    * and the reader would get a complete-looking analysis with the policy pricing silently missing.
    */
   absent: 'policy-probability-absent',
+  /** 2026-12-09 退役：不再判「正文没写时刻」。常量保留给历史运行行读回。 */
   missingInstant: 'policy-probability-missing-instant',
   /**
    * `conclusion` 散文（摘要、变化、因果链、条件、宏观、证据强弱、缺口）里的某个百分数，
@@ -91,12 +92,8 @@ export function policyProbabilityDefect(conclusion: AnalysisConclusion, snapshot
   const probabilityValues = probabilities.map(fact => Number(fact.value))
   // 整段没有一处提到快照里的概率 → 与原来的「回避」同一个缺陷（事实判据，不靠关键词）。
   if (!mentioned.some(value => tracedToProbability(value, probabilityValues))) return analysisProbabilityDefects.absent
-  for (const fact of probabilities) {
-    const value = Number(fact.value)
-    if (mentioned.some(candidate => tracedToProbability(candidate, [value])) && !mentionsInstant(prose, fact.observedAt!)) {
-      return analysisProbabilityDefects.missingInstant
-    }
-  }
+  // **2026-12-09 删掉「必须写出那个时刻」那条闸**（用户同日立的团队原则：不许用固定规则卡 AI 的正文；
+  // 「正文必须以某种形式写出这个时刻」正是被点名删除的一类）。正文写不写时刻不再影响判定。
   return undefined
 }
 
@@ -134,8 +131,10 @@ export function untracedProsePercentageDefect(output: ProseBearingOutput, snapsh
     // 新闻解读里的一句话同样是正文：它写的每个百分数也要有出处（R37 C 第 6 条）。
     ...(output.conclusion.newsImpact?.verdict === 'no-transmission' ? [output.conclusion.newsImpact.reason] : [])
   ].join('\n')
-  for (const value of percentagesIn(prose)) {
-    if (!tracedToSnapshot(value, allowed)) return analysisProbabilityDefects.proseNumberNotInSnapshot
+  for (const written of percentagesWithDecimals(prose)) {
+    if (!tracedAtWrittenPrecision(written.value, written.decimals, allowed)) {
+      return analysisProbabilityDefects.proseNumberNotInSnapshot
+    }
   }
   return undefined
 }
@@ -157,6 +156,29 @@ function snapshotNumbers(snapshot: ProbabilityEvidence): readonly number[] {
  */
 function tracedToSnapshot(value: number, allowed: readonly number[]): boolean {
   return tracedToOneOf(value, allowed)
+}
+
+/** 正文里写出来的百分数，连同**它写了几位小数**（`3.1%` 一位、`3%` 零位）。 */
+function percentagesWithDecimals(text: string): readonly { value: number; decimals: number }[] {
+  return [...text.matchAll(/(?<![\d%％–—])([-−])?(\d+(?:\.(\d+))?)\s*(?:%|％)/gu)]
+    .map((match) => ({
+      value: Number(`${match[1] === undefined ? '' : '-'}${match[2]}`),
+      decimals: (match[3] ?? '').length
+    }))
+    .filter((entry) => Number.isFinite(entry.value))
+}
+
+/**
+ * 快照里有没有这个数——**按正文写的小数位比对**（2026-12-09 用户口径：真数被判成编造）。
+ *
+ * 模型写 `3.1%`、快照是 `3.14159%`，原来的精确相等判「查无出处」；那是把真数判成编造。
+ * 现在按正文那一位舍入后比较：`3.1` 对 `3.14159` 绿；写 `9.99` 对不上任何快照数仍红。
+ * 与「指标偏离」那条同一把尺子（那边按**允许值**的小数位，这里按**正文**的小数位——
+ * 读者读到几位就按几位核，正文更细时仍要求真的更细）。
+ */
+function tracedAtWrittenPrecision(value: number, decimals: number, allowed: readonly number[]): boolean {
+  const written = Number(value.toFixed(decimals))
+  return allowed.some(candidate => Number(candidate.toFixed(decimals)) === written)
 }
 
 /**
@@ -199,14 +221,7 @@ function tracedToOneOf(value: number, allowed: readonly number[]): boolean {
   })
 }
 
-/** `observedAt` is UTC; accept the ISO form, `YYYY-MM-DD HH:mm`, or `MM-DD HH:mm`. */
-function mentionsInstant(text: string, observedAt: string): boolean {
-  const date = observedAt.slice(0, 10)
-  const time = observedAt.slice(11, 16)
-  const short = date.slice(5)
-  return text.includes(observedAt) || text.includes(`${date} ${time}`) || text.includes(`${date}T${time}`) ||
-    text.includes(`${short} ${time}`) || text.includes(`${short}T${time}`)
-}
+
 
 /** 结论里读者能看到的那几段文字，按判定需要拼成一份（只用于正则读，不改变任何内容）。 */
 function conclusionProse(conclusion: AnalysisConclusion): string {
