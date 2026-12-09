@@ -21,7 +21,7 @@ const row = (over: Partial<Parameters<ReturnType<typeof createCalendarBroadcastL
   countryCode: 'US',
   items: ['ADP 就业人数', '非农就业人口', '失业率'],
   summary: '3 条 · 还有 120 分钟',
-  submit: { state: 'delivered' as const },
+  submit: { state: 'submitted' as const },
   submittedAt: '2026-12-04T11:30:00.000Z',
   ...over
 })
@@ -71,7 +71,7 @@ describe('播报记录行', () => {
     log.record(row({ submit: { state: 'failed', failureCode: 'not-delivered' } }))
     log.record(row({ submittedAt: '2026-12-04T11:35:00.000Z' }))
     expect(log.list()).toHaveLength(1)
-    expect(log.list()[0]!.submitState).toBe('delivered')
+    expect(log.list()[0]!.submitState).toBe('submitted')
     expect(log.listAttempts()).toHaveLength(2)
   })
 
@@ -124,7 +124,7 @@ describe('老库（发布过的版本）打开后', () => {
     const database = new DatabaseSync(':memory:')
     legacyTable(database)
     const [saved] = createCalendarBroadcastLog(database).list()
-    expect(saved).toMatchObject({ slot: '2h', itemCount: 3, submitState: 'delivered' })
+    expect(saved).toMatchObject({ slot: '2h', itemCount: 3, submitState: 'submitted' })
     expect(saved!.items).toEqual([])
   })
 
@@ -135,6 +135,70 @@ describe('老库（发布过的版本）打开后', () => {
     const log = createCalendarBroadcastLog(database)
     expect(() => log.record(row({ id: 'auto:after-upgrade' }))).not.toThrow()
     expect(log.list()).toHaveLength(2)
-    expect(log.list().map((entry) => entry.id)).toContain('auto:after-upgrade:delivered')
+    expect(log.list().map((entry) => entry.id)).toContain('auto:after-upgrade:submitted')
+  })
+})
+
+/**
+ * 2026-12-09 用户：丑牛的工作记录要能回答「对象 / 档位 / 条数 / 提交结果」，并且
+ * **0 条**要分清「窗口内确实没有」与「我们读不到」。四项判据，每条都能红。
+ */
+describe('丑牛的工作记录：档位、对象、结果、0 条的两种事实', () => {
+  it('① 同窗口重发：两行、retry_of 指向第一次、attempt 递增，原行一字不动', () => {
+    const log = createCalendarBroadcastLog(new DatabaseSync(':memory:'))
+    const first = row({ id: 'auto:resend', submit: { state: 'failed', failureCode: 'channel-rejected' } })
+    log.record(first)
+    log.record({ ...first, attempt: 2, retryOf: 'auto:resend:failed', submit: { state: 'submitted' } })
+
+    const all = log.listAttempts()
+    expect(all).toHaveLength(2)
+    const byId = new Map(all.map((entry) => [entry.id, entry]))
+    expect(byId.get('auto:resend:failed')!.submitState).toBe('failed')
+    expect(byId.get('auto:resend:failed')!.retryOf).toBeUndefined()
+    // 重发是**新行**：id 带 attempt、retry_of 指向第一次；原行没被覆盖。
+    expect(byId.get('auto:resend:submitted#2')).toMatchObject({ retryOf: 'auto:resend:failed', attempt: 2, submitState: 'submitted' })
+  })
+
+  it('② 老行（四列全空）读出来是「没记」，不许当 failed', () => {
+    const database = new DatabaseSync(':memory:')
+    database.exec(`create table mi_calendar_broadcast_log (
+      id text primary key, trigger text not null, slot text not null, scheduled_at text not null,
+      country_code text, item_count integer not null, summary text not null, submitted_at text not null)`)
+    database.prepare(`insert into mi_calendar_broadcast_log values (?,?,?,?,?,?,?,?)`).run(
+      'auto:legacy', 'auto', '60', '2026-12-04T13:30:00.000Z', 'US', 3, '3 条', '2026-12-04T12:30:00.000Z')
+    const [saved] = createCalendarBroadcastLog(database).list()
+    expect(saved!.submitState).toBe('submitted')
+    // 新六列：没记就是缺省，读侧不许补一个看起来像结论的值。
+    expect(saved!.importanceTier).toBeUndefined()
+    expect(saved!.itemKeys).toBeUndefined()
+    expect(saved!.deliveryRefs).toBeUndefined()
+    expect(saved!.gapCode).toBeUndefined()
+    expect(saved!.retryOf).toBeUndefined()
+    expect(saved!.attempt).toBeUndefined()
+  })
+
+  it('③ 0 条的两种事实在查询里分得开', () => {
+    const log = createCalendarBroadcastLog(new DatabaseSync(':memory:'))
+    log.record(row({ id: 'auto:quiet', items: [], summary: '窗口内没有事件' }))
+    log.record(row({ id: 'auto:unreadable', items: [], summary: '日历读不到', gapCode: 'calendar-unavailable' }))
+    const byId = new Map(log.listAttempts().map((entry) => [entry.id, entry]))
+    expect(byId.get('auto:quiet:submitted')!.gapCode).toBeUndefined()
+    expect(byId.get('auto:quiet:submitted')!.itemCount).toBe(0)
+    expect(byId.get('auto:unreadable:submitted')!.gapCode).toBe('calendar-unavailable')
+  })
+
+  it('④ 档位、对象键、通道回执都落得下来（殿上能按它们读）', () => {
+    const log = createCalendarBroadcastLog(new DatabaseSync(':memory:'))
+    log.record(row({
+      id: 'auto:rich', importanceTier: 'high',
+      itemKeys: ['US.CPI|2026-11', 'US.NONFARM|2026-11'],
+      deliveryRefs: [{ channel: 'push', ref: 'msg-1', at: '2026-12-09T01:30:05.000Z' }]
+    }))
+    const [saved] = log.list()
+    expect(saved).toMatchObject({
+      importanceTier: 'high',
+      itemKeys: ['US.CPI|2026-11', 'US.NONFARM|2026-11'],
+      deliveryRefs: [{ channel: 'push', ref: 'msg-1', at: '2026-12-09T01:30:05.000Z' }]
+    })
   })
 })

@@ -42,7 +42,25 @@ export function calendarBroadcastSlotOf(offsetMinutes: number): CalendarBroadcas
   return 'other'
 }
 
-export type CalendarBroadcastSubmitState = 'delivered' | 'failed'
+/**
+ * 提交结果闭集（2026-12-09 用户：对象、发布时刻、档位、条数、提交结果）。
+ *
+ * `submitted` 取代原来的 `delivered`（老行里存的是旧名，读侧映射过来）；`partial` = 多通道里
+ * 只到了一部分；`skipped` = 这一档判定不该发（不是失败，也不许在殿上冒充已发布）。
+ */
+export const calendarBroadcastSubmitStates = Object.freeze(['submitted', 'partial', 'failed', 'skipped'] as const)
+export type CalendarBroadcastSubmitState = (typeof calendarBroadcastSubmitStates)[number]
+
+/** 只是「依据什么档位筛的」，不是播报时间档（时间档在 `slot`）。 */
+export const calendarBroadcastImportanceTiers = Object.freeze(['all', 'high', 'medium+'] as const)
+export type CalendarBroadcastImportanceTier = (typeof calendarBroadcastImportanceTiers)[number]
+
+/**
+ * 「这一批为什么是 0 条」的闭集：`null` = 窗口内确实没有事件；两个码 = 我们读不到。
+ * 从前 `item_count = 0` 把两种事实混成一个数。
+ */
+export const calendarBroadcastGapCodes = Object.freeze(['calendar-unavailable', 'source-disabled'] as const)
+export type CalendarBroadcastGapCode = (typeof calendarBroadcastGapCodes)[number]
 
 /**
  * 要写的一行。**`id` 是这一批播报的身份**，状态由 `record` 接在后面（见下面的注释），
@@ -61,9 +79,25 @@ export type CalendarBroadcastLogWrite = Readonly<{
   items: readonly string[]
   /** 给人看的一行摘要（殿上那一行用）；**不是**结构化事实。 */
   summary: string
-  /** 提交结果：发到手机了，还是没成（没成必须带失败码）。 */
-  submit: Readonly<{ state: 'delivered' }> | Readonly<{ state: 'failed'; failureCode: string }>
+  /** 提交结果（闭集）：真发出去了 / 部分通道 / 没成 / 这一档不该发。没成必须带失败码。 */
+  submit:
+    /** `delivered` 是旧名，写侧照收并落成 `submitted`——换名字不该让现有调用点编译不过。 */
+    | Readonly<{ state: 'submitted' | 'partial' | 'delivered' }>
+    | Readonly<{ state: 'failed'; failureCode: string }>
+    | Readonly<{ state: 'skipped' }>
   submittedAt: string
+  /** 按什么档位筛的这一批（`null` = 老行没记）。 */
+  importanceTier?: CalendarBroadcastImportanceTier
+  /** 对象的机读身份（`eventKey|periodKey`）；`items` 是给人看的名字，两者不互相顶替。 */
+  itemKeys?: readonly string[]
+  /** 每通道的回执（通道名 + 回执 id + 时刻）；凭 `submittedAt` 分不出「发给谁了」。 */
+  deliveryRefs?: readonly Readonly<{ channel: string; ref?: string; at?: string }>[]
+  /** 0 条的两种事实：`null`/缺省 = 窗口内确实没有；有码 = 读不到。 */
+  gapCode?: CalendarBroadcastGapCode
+  /** 重发：指向第一次那条的 id；首次不给。 */
+  retryOf?: string
+  /** 第几次尝试（1 = 首次）。 */
+  attempt?: number
 }>
 
 export type CalendarBroadcastLogRow = Readonly<{
@@ -79,6 +113,13 @@ export type CalendarBroadcastLogRow = Readonly<{
   submitState: CalendarBroadcastSubmitState
   failureCode?: string
   submittedAt: string
+  /** 以下六项为 null/缺省＝**没记**（老行），读侧不许补一个看起来像结论的值。 */
+  importanceTier?: CalendarBroadcastImportanceTier
+  itemKeys?: readonly string[]
+  deliveryRefs?: readonly Readonly<{ channel: string; ref?: string; at?: string }>[]
+  gapCode?: CalendarBroadcastGapCode
+  retryOf?: string
+  attempt?: number
 }>
 
 const createSql = `create table if not exists ${calendarBroadcastLogPolicy.table} (
@@ -90,9 +131,17 @@ const createSql = `create table if not exists ${calendarBroadcastLogPolicy.table
   item_count integer not null,
   objects text not null default '',
   summary text not null,
-  submit_state text not null default 'delivered',
+  -- 值域在库层放开：老行存的是旧名 'delivered'，读侧映射成 'submitted'（不许因为改名读不出老行）。
+  submit_state text not null default 'submitted',
   failure_code text,
-  submitted_at text not null
+  submitted_at text not null,
+  -- 以下六列为 2026-12-09 新增：全部**可空、无默认**——老行读出来是「没记」，不是编一个值。
+  importance_tier text check(importance_tier is null or importance_tier in ('all','high','medium+')),
+  item_keys_json text,
+  delivery_refs_json text,
+  gap_code text check(gap_code is null or gap_code in ('calendar-unavailable','source-disabled')),
+  retry_of_id text,
+  attempt integer
 )`
 
 /** 老库的档位是分钟数：开库时一次改回档位名（幂等，改过的不会再命中）。 */
@@ -138,13 +187,26 @@ export function createCalendarBroadcastLog(
     addColumn('objects', "objects text not null default ''")
     addColumn('submit_state', "submit_state text not null default 'delivered'")
     addColumn('failure_code', 'failure_code text')
+    // 2026-12-09：档位、对象键、通道回执、0 条的两种事实、重发链。可空无默认，老行即「没记」。
+    addColumn('importance_tier', 'importance_tier text')
+    addColumn('item_keys_json', 'item_keys_json text')
+    addColumn('delivery_refs_json', 'delivery_refs_json text')
+    addColumn('gap_code', 'gap_code text')
+    addColumn('retry_of_id', 'retry_of_id text')
+    addColumn('attempt', 'attempt integer')
     database.exec(migrateLegacySlotsSql)
     ready = true
   }
 
   const toRow = (raw: Record<string, unknown>): CalendarBroadcastLogRow => {
     const items = String(raw.objects ?? '').split('\n').filter((item) => item !== '')
-    const submitState = String(raw.submit_state) === 'failed' ? 'failed' as const : 'delivered' as const
+    const rawState = String(raw.submit_state)
+    // 老行存的是旧名 `delivered`：读成 `submitted`，不许因为改名把历史播报读丢。
+    const submitState: CalendarBroadcastSubmitState =
+      rawState === 'failed' ? 'failed'
+        : rawState === 'partial' ? 'partial'
+          : rawState === 'skipped' ? 'skipped'
+            : 'submitted'
     return {
       id: String(raw.id),
       trigger: String(raw.trigger) === 'manual' ? 'manual' as const : 'auto' as const,
@@ -157,15 +219,26 @@ export function createCalendarBroadcastLog(
       summary: String(raw.summary),
       submitState,
       ...(raw.failure_code === null || raw.failure_code === undefined ? {} : { failureCode: String(raw.failure_code) }),
-      submittedAt: String(raw.submitted_at)
+      submittedAt: String(raw.submitted_at),
+      // 以下：空就是**没记**（老行），不补一个看起来像结论的值。
+      ...(raw.importance_tier === null || raw.importance_tier === undefined
+        ? {} : { importanceTier: String(raw.importance_tier) as CalendarBroadcastImportanceTier }),
+      ...(readJsonArray(raw.item_keys_json) === undefined ? {} : { itemKeys: readJsonArray(raw.item_keys_json)! as readonly string[] }),
+      ...(readJsonArray(raw.delivery_refs_json) === undefined
+        ? {} : { deliveryRefs: readJsonArray(raw.delivery_refs_json)! as readonly Readonly<{ channel: string; ref?: string; at?: string }>[] }),
+      ...(raw.gap_code === null || raw.gap_code === undefined ? {} : { gapCode: String(raw.gap_code) as CalendarBroadcastGapCode }),
+      ...(raw.retry_of_id === null || raw.retry_of_id === undefined ? {} : { retryOf: String(raw.retry_of_id) }),
+      ...(raw.attempt === null || raw.attempt === undefined ? {} : { attempt: Number(raw.attempt) })
     }
   }
 
   const read = (state: 'delivered' | 'all', limit: number): readonly CalendarBroadcastLogRow[] => {
     ensure()
-    const where = state === 'delivered' ? "where submit_state <> 'failed'" : ''
+    // 殿上那一栏只认真发出去的：`submitted` / `partial`（含老名字 `delivered`）；失败与「没该发」不冒充已发布。
+    const where = state === 'delivered' ? "where submit_state in ('delivered','submitted','partial')" : ''
     const rows = database.prepare(`select id, trigger, slot, scheduled_at, country_code, item_count, objects,
-        summary, submit_state, failure_code, submitted_at
+        summary, submit_state, failure_code, submitted_at, importance_tier, item_keys_json, delivery_refs_json,
+        gap_code, retry_of_id, attempt
       from ${calendarBroadcastLogPolicy.table} ${where}
       order by submitted_at desc, id desc limit ?`).all(limit) as unknown as
       ReadonlyArray<Record<string, unknown>>
@@ -179,13 +252,26 @@ export function createCalendarBroadcastLog(
      */
     record(row: CalendarBroadcastLogWrite): void {
       ensure()
-      const id = `${row.id}:${row.submit.state}`
+      /**
+       * 重发不覆盖（用户 2026-12-09）：第 `attempt` 次就在 id 后面加 `#attempt`，并写 `retry_of_id`
+       * 指向第一次那条。原行一个字不动——「同一窗口发过几次、每次结果」都要查得到。
+       */
+      const attempt = row.attempt ?? 1
+      const id = `${row.id}:${row.submit.state}${attempt > 1 ? `#${attempt}` : ''}`
       const inserted = database.prepare(`insert or ignore into ${calendarBroadcastLogPolicy.table}
-        (id, trigger, slot, scheduled_at, country_code, item_count, objects, summary, submit_state, failure_code, submitted_at)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        (id, trigger, slot, scheduled_at, country_code, item_count, objects, summary, submit_state, failure_code,
+         submitted_at, importance_tier, item_keys_json, delivery_refs_json, gap_code, retry_of_id, attempt)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         id, row.trigger, row.slot, row.scheduledAt, row.countryCode ?? null,
-        row.items.length, row.items.join('\n'), row.summary, row.submit.state,
-        row.submit.state === 'failed' ? row.submit.failureCode : null, row.submittedAt)
+        row.items.length, row.items.join('\n'), row.summary,
+        row.submit.state === 'delivered' ? 'submitted' : row.submit.state,
+        row.submit.state === 'failed' ? row.submit.failureCode : null, row.submittedAt,
+        row.importanceTier ?? null,
+        row.itemKeys === undefined ? null : JSON.stringify(row.itemKeys),
+        row.deliveryRefs === undefined ? null : JSON.stringify(row.deliveryRefs),
+        row.gapCode ?? null,
+        row.retryOf ?? null,
+        row.attempt ?? null)
       // 写失败（日志口抛错）不许把已经提交的播报变成失败：补记是记录，不是业务前置。
       if (Number(inserted.changes) === 1) {
         try {
@@ -229,4 +315,13 @@ export function calendarBroadcastReadout(log: CalendarBroadcastLog): CalendarBro
     list: () => log.list(),
     listAttempts: () => log.listAttempts()
   })
+}
+
+/** JSON 数组列：空串/坏 JSON 都当没记（老行与手改库不许把整行读挂）。 */
+function readJsonArray(raw: unknown): readonly unknown[] | undefined {
+  if (typeof raw !== 'string' || raw.trim() === '') return undefined
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? parsed : undefined
+  } catch { return undefined }
 }
