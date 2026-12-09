@@ -14,6 +14,8 @@ import type { ManualBlsIcsImportService } from '../bls-ics-manual/blsManualIcsIm
 import type { BlsEmploymentMvpRefreshService } from '../bls-employment-refresh/blsEmploymentMvpRefreshService'
 import type { BlsScheduleAndValuesSyncWorkflow } from '../bls-schedule-catch-up/blsScheduleAndLatestValuesSyncWorkflow'
 import type { FedFomcManualRefreshService } from '../fed-statements/fedFomcManualRefreshService'
+import { createMonthFallbackLogGate } from './monthFallbackLogGate'
+import { marketCalendarPageShapeProblem } from '../../../../contracts/macro/marketCalendarPageShape'
 import { isMarketCalendarFreshness, isMarketCalendarPage, isMarketCalendarQuery, isMarketCalendarRefreshNowResult,
   isMarketCalendarScope, isMarketCalendarRefreshResult, marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { createMacroCalendarLinkedQueryService, type SafeMarketQuery } from '../macroCalendarLinkedQueryService'
@@ -44,6 +46,18 @@ const productId = 'market-intelligence'
 function localeOf(payload: unknown): 'zh' | 'en' {
   const raw = (payload ?? {}) as { locale?: unknown }
   return raw.locale === 'en' ? 'en' : 'zh'
+}
+
+/**
+ * 回落日志的闸门：**同一个月的回落一分钟最多记一条**（Chief 2026-12-10）。
+ * 2026-12-09 18:52 那次 8 分钟 6117 条把日志淹了，判据反而看不见；节奏由渲染循环决定，
+ * 可读性不该跟着它走。挡的是日志，不是回落本身。
+ */
+let monthFallbackGate = createMonthFallbackLogGate()
+
+/** 用例用：闸门是进程级状态，上一个用例记过的那一分钟会串到下一个。 */
+export function resetMonthFallbackGateForTests(): void {
+  monthFallbackGate = createMonthFallbackLogGate()
 }
 
 export function registerMacroEconomicCalendarIpc(
@@ -166,8 +180,11 @@ export function registerMacroEconomicCalendarIpc(
         let payloadMonth: string | undefined
         let payloadLocale: string | undefined
         let pageLocale: string | undefined
+        /** 标准读的产物：诊断要在 `try` 之外用它，所以提到外面（曾经写在里面，运行期 ReferenceError）。 */
+        let standardPage: unknown
         try {
           const standard = await standardMonth.queryMonth(payload)
+          standardPage = standard
           standardState = (standard as { state?: string }).state
           /**
            * **`state !== 'available'` 必须单独判**：出口校验 `isMarketCalendarPage` 对
@@ -197,14 +214,24 @@ export function registerMacroEconomicCalendarIpc(
         } catch {
           reason = 'threw'
         }
-        log?.('warn', 'macro-calendar.month-read-fallback', {
+        /**
+         * **shape 失败要点名是哪一条**（Chief 2026-12-10）：诊断只给判据名，不放事件内容；
+         * 放行与拦截仍只有 `isMarketCalendarPage` 一处。
+         */
+        const shapeFail = mismatch === 'shape' ? marketCalendarPageShapeProblem(standardPage, payload) : undefined
+        const gate = monthFallbackGate.admit(typeof (payload as { month?: unknown }).month === 'string'
+          ? String((payload as { month?: unknown }).month) : 'unknown')
+        if (gate.log) log?.('warn', 'macro-calendar.month-read-fallback', {
           month: (payload as { month?: unknown }).month, reason,
           ...(failureCode === undefined ? {} : { failureCode }),
           ...(standardState === undefined ? {} : { standardState }),
           ...(mismatch === undefined ? {} : { mismatch }),
           ...(payloadMonth === undefined ? {} : { payloadMonth }),
           ...(payloadLocale === undefined ? {} : { payloadLocale }),
-          ...(pageLocale === undefined ? {} : { pageLocale })
+          ...(pageLocale === undefined ? {} : { pageLocale }),
+          ...(shapeFail === undefined ? {} : { shapeFail }),
+          // 这一分钟内被闸门挡掉的条数：为 0 时不写（常态是每分钟一条）。
+          ...(gate.suppressed === 0 ? {} : { suppressed: gate.suppressed })
         })
       }
       if (isMarketCalendarQuery(payload) && market) {
