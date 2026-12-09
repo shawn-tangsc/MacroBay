@@ -7,7 +7,9 @@ import type { ChannelDeliveryResult } from './ChannelDeliveryContracts'
  * 这一层只回答一件事：**这个会话里后来又多出来的一段 bot 文本，要不要、往哪条通道发。**
  *
  * 四条边界（用户 2026-12-09 定的形状）：
- * - **有活跃派发时不发**：那一轮自己的回复负责它，两条都发就是双发；
+ * - **有活跃派发时不立刻发，但不许丢掉**（2026-12-10 真机丢件）：那一轮自己的回复负责它，
+ *   立刻发就是双发；可**直接丢掉**会把「子活真正写完的结果」吞掉——05:44:08 就吞了一条。
+ *   所以改成有界等待：派发落定后重试，重试仍走同一个出口（内容去重兜底，重复的记 duplicate）；
  * - **只发回发起它的那条通道会话**：按 `conversationHash` 找回会话，找不到就不发（不猜聊天）；
  * - **同一 turn 只发一次**：靠投递层既有的 claim 唯一键去重（`sourceId` 由 turnId 派生），
  *   重放回来的 `replayed` 记为 duplicate，不再发第二遍；
@@ -51,6 +53,11 @@ export function createChannelLateReplyDelivery(deps: {
   }) => Promise<ChannelDeliveryResult>
   log?: (event: string, fields?: Record<string, unknown>) => void
   /**
+   * 有活跃派发时的有界等待策略（默认 5 次 × 2 秒 = 10 秒；再长会把 feed 消费拖住）。
+   * 等待期间不占住调用方：每次等待后重新问一次 `hasActiveDispatch`；到点还活跃才落 skipped。
+   */
+  activeDispatchWait?: Readonly<{ attempts: number; intervalMs: number; sleep?: (ms: number) => Promise<void> }>
+  /**
    * 投递**真的成功**之后回调一次（`state === 'delivered'`）。
    *
    * 唯一用途是让装配点接「一条迟到回复已经到手机」这个事实（2026-12-10 的换 part 实验）。
@@ -74,10 +81,15 @@ export function createChannelLateReplyDelivery(deps: {
         return { state: 'skipped', reason: 'unknown-conversation' }
       }
       if (deps.hasActiveDispatch(conversation.conversationId)) {
-        deps.log?.('channel.late-reply.skipped', {
-          reason: 'active-dispatch', turnId: event.turnId, channelId: conversation.channelId
+        // 有界等待：派发落定就继续发（这不等于双发——那一轮的正文由它自己负责，
+        // 这里等的是**子活后来多出来的那一段**）。到点还活跃才算真的跳过。
+        const settled = await waitForActiveDispatchToSettle(deps, conversation.conversationId)
+        deps.log?.(settled ? 'channel.late-reply.dispatch-settled' : 'channel.late-reply.skipped', {
+          ...(settled ? { waitedMs: settledAfterMs(deps) } : { reason: 'active-dispatch' }),
+          turnId: event.turnId,
+          channelId: conversation.channelId
         })
-        return { state: 'skipped', reason: 'active-dispatch' }
+        if (!settled) return { state: 'skipped', reason: 'active-dispatch' }
       }
       const result = await deps.deliver({
         channelId: conversation.channelId,
@@ -111,4 +123,31 @@ export function createChannelLateReplyDelivery(deps: {
       return { state: 'failed', code: result.errorCode ?? result.status }
     }
   }
+}
+
+/**
+ * 10 秒：足够覆盖「派发刚收尾、子活结果先到」这个常见窗口，又不至于把 feed 消费拖太久。
+ * **局限要写出来**：活跃派发若超过 10 秒（子活跑得比这条长），这条仍会落 skipped——
+ * 那属于上游 work 投递的设计问题（地址存成会话 id），不是这一层能补的。
+ */
+const DEFAULT_ACTIVE_DISPATCH_WAIT = Object.freeze({ attempts: 5, intervalMs: 2_000 })
+
+/** 等派发落定：每 `intervalMs` 问一次，最多 `attempts` 次。只在「还活跃」时等，落定立刻返回。 */
+async function waitForActiveDispatchToSettle(
+  deps: Parameters<typeof createChannelLateReplyDelivery>[0],
+  conversationId: string
+): Promise<boolean> {
+  const policy: Readonly<{ attempts: number; intervalMs: number; sleep?: (ms: number) => Promise<void> }> =
+    deps.activeDispatchWait ?? DEFAULT_ACTIVE_DISPATCH_WAIT
+  const sleep = policy.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  for (let attempt = 0; attempt < policy.attempts; attempt += 1) {
+    await sleep(policy.intervalMs)
+    if (!deps.hasActiveDispatch(conversationId)) return true
+  }
+  return !deps.hasActiveDispatch(conversationId)
+}
+
+function settledAfterMs(deps: Parameters<typeof createChannelLateReplyDelivery>[0]): number {
+  const policy: Readonly<{ attempts: number; intervalMs: number }> = deps.activeDispatchWait ?? DEFAULT_ACTIVE_DISPATCH_WAIT
+  return policy.attempts * policy.intervalMs
 }

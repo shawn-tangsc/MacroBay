@@ -16,6 +16,9 @@ const conversation = { channelId: 'channel-a', conversationId: 'conversation-a',
 function harness(options: {
   conversation?: typeof conversation | null
   active?: boolean
+  /** 每次问 hasActiveDispatch 依次返回的值（默认全按 options.active）。 */
+  activeSequence?: boolean[]
+  wait?: Readonly<{ attempts: number; intervalMs: number; sleep?: (ms: number) => Promise<void> }>
   results?: Array<{ status: 'delivered' | 'failed'; errorCode?: string | null; replayed?: boolean }>
 } = {}) {
   const deliver = vi.fn(async () => {
@@ -29,12 +32,15 @@ function harness(options: {
   })
   const log = vi.fn()
   const onDelivered = vi.fn()
+  const sequence = [...(options.activeSequence ?? [])]
   const delivery = createChannelLateReplyDelivery({
     findConversation: () => (options.conversation === undefined ? conversation : options.conversation),
-    hasActiveDispatch: () => options.active === true,
+    hasActiveDispatch: () => (sequence.length > 0 ? sequence.shift() === true : options.active === true),
     deliver: deliver as never,
     log,
-    onDelivered
+    onDelivered,
+    // 默认给一个不消耗时间的策略：老用例的语义是「一次判定」，不是「等 30 秒」。
+    activeDispatchWait: options.wait ?? { attempts: 1, intervalMs: 0, sleep: async () => undefined }
   })
   return { delivery, deliver, log, onDelivered }
 }
@@ -112,5 +118,31 @@ describe('迟到回复：投递成功之后的通知', () => {
     })
 
     await expect(delivery.deliver(event)).resolves.toEqual({ state: 'delivered' })
+  })
+})
+
+describe('迟到回复：有活跃派发时不再直接丢弃', () => {
+  it('派发落定后重试并投递（05:44:08 那条被吞的形态）', async () => {
+    const { delivery, deliver, log } = harness({
+      // 第一次问还在跑，第二次问已落定
+      activeSequence: [true, false],
+      wait: { attempts: 3, intervalMs: 10, sleep: async () => undefined }
+    })
+
+    await expect(delivery.deliver(event)).resolves.toEqual({ state: 'delivered' })
+    expect(deliver).toHaveBeenCalledTimes(1)
+    expect(log.mock.calls.some(([name]) => name === 'channel.late-reply.dispatch-settled')).toBe(true)
+  })
+
+  it('到点仍然活跃才落 skipped:active-dispatch（有界，不会无限等）', async () => {
+    const { delivery, deliver, log } = harness({
+      active: true,
+      wait: { attempts: 2, intervalMs: 10, sleep: async () => undefined }
+    })
+
+    await expect(delivery.deliver(event)).resolves.toEqual({ state: 'skipped', reason: 'active-dispatch' })
+    expect(deliver).not.toHaveBeenCalled()
+    expect(log.mock.calls.some(([name, fields]) =>
+      name === 'channel.late-reply.skipped' && (fields as { reason?: string } | undefined)?.reason === 'active-dispatch')).toBe(true)
   })
 })
