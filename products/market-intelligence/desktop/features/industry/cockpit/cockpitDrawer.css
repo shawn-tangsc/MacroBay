@@ -366,3 +366,92 @@
   background: var(--mi-dashboard-positive);
   vertical-align: middle;
 }
+
+/*
+ * 清算地图（2026-12-09）：柱按金额三档着色，两条累计曲线各一色，现价虚线。
+ * 之前这几条规则一条都没有——柱是默认黑、路径默认 `stroke:none`，所以「图上没有线、柱子是黑的」。
+ */
+.mi-cockpit-drawer__map { display: block; width: 100%; overflow: visible; }
+.mi-cockpit-drawer__map-bar-1 { fill: var(--mi-dashboard-liquidation-1); }
+.mi-cockpit-drawer__map-bar-2 { fill: var(--mi-dashboard-liquidation-2); }
+.mi-cockpit-drawer__map-bar-3 { fill: var(--mi-dashboard-liquidation-3); }
+.mi-cockpit-drawer__map-cum-long { stroke: var(--mi-dashboard-positive); }
+.mi-cockpit-drawer__map-cum-short { stroke: var(--mi-dashboard-negative); }
+.mi-cockpit-drawer__map-price-line { stroke: var(--mi-dashboard-text); opacity: .6; }
+.mi-cockpit-drawer__map-price-label,
+.mi-cockpit-drawer__map-zone,
+.mi-cockpit-drawer__heat-axis {
+  fill: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.mi-cockpit-drawer__map-price-label { fill: var(--mi-dashboard-text); }
+
+/* 顶部两行最大清算区：放在图外，不压柱子。 */
+.mi-cockpit-drawer__map-zones {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 图例：色块样本 + 文字，一行排开；色块用同一批 token。 */
+.mi-cockpit-drawer__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  color: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+.mi-cockpit-drawer__legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.mi-cockpit-drawer__legend i[data-swatch='l1'] { background: var(--mi-dashboard-liquidation-1); }
+.mi-cockpit-drawer__legend i[data-swatch='l2'] { background: var(--mi-dashboard-liquidation-2); }
+.mi-cockpit-drawer__legend i[data-swatch='l3'] { background: var(--mi-dashboard-liquidation-3); }
+.mi-cockpit-drawer__legend i[data-swatch='long'] { background: var(--mi-dashboard-positive); }
+.mi-cockpit-drawer__legend i[data-swatch='short'] { background: var(--mi-dashboard-negative); }
+
+/* 清算地图补齐（2026-12-09）：网格、轴标签、现价白底标签、两处最大清算区的圆点色标。 */
+.mi-cockpit-drawer__map-grid { stroke: var(--mi-dashboard-line); opacity: .45; }
+
+.mi-cockpit-drawer__map-axis {
+  fill: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 现价：白底圆角标签，字用底色，压在虚线上不抢眼。 */
+.mi-cockpit-drawer__map-price-tag { fill: var(--mi-dashboard-text); }
+.mi-cockpit-drawer__map-price-tag-text {
+  fill: var(--mi-dashboard-surface);
+  font-size: var(--font-meta);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+}
+
+.mi-cockpit-drawer__map-zones i,
+.mi-cockpit-drawer__legend i[data-swatch='below'],
+.mi-cockpit-drawer__legend i[data-swatch='above'] {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.mi-cockpit-drawer__map-zones i[data-swatch='below'],
+.mi-cockpit-drawer__legend i[data-swatch='below'] { background: var(--mi-dashboard-positive); }
+.mi-cockpit-drawer__map-zones i[data-swatch='above'],
+.mi-cockpit-drawer__legend i[data-swatch='above'] { background: var(--mi-dashboard-negative); }

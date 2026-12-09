@@ -93,6 +93,12 @@ export type CockpitDrawerText = Readonly<{
   mapLegendLong: string
   mapLegendShort: string
   mapLeverageNote: string
+  /** 柱三档的图例文案（金额区间由数据填进去）。 */
+  unitWan: string
+  unitYi: string
+  mapBarLow: string
+  mapBarMid: string
+  mapBarHigh: string
   anchorFunding: string
   notConnected: string
   sourceTitle: string

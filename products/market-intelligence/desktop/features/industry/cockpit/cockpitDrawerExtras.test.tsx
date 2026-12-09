@@ -155,8 +155,9 @@ describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', (
     expect(map!.getAttribute('data-last-price')).toBe('47000')
     expect(map!.querySelector('[data-price-label]')?.textContent).toBe('47,000')
     // 下方最大 = 44,000 那条（9e8），上方最大 = 48,000（6e8）；百分比由数据算
-    const below = map!.querySelector('[data-zone="below"]')
-    const above = map!.querySelector('[data-zone="above"]')
+    // 两处最大清算区挪到图外了（不再压柱子），所以在整段里找。
+    const below = host.querySelector('[data-zone="below"]')
+    const above = host.querySelector('[data-zone="above"]')
     expect(below?.getAttribute('data-zone-price')).toBe('44000')
     expect(below?.textContent).toContain('44,000')
     expect(below?.textContent).toMatch(/−6\.38%/)
@@ -165,8 +166,12 @@ describe('第 ② 段 · 清算地图（按故事线排在三只表之后）', (
     // 两条累计曲线 + 图例（不分杠杆档 + 估算）
     expect(map!.querySelector('.mi-cockpit-drawer__map-cum-long')).not.toBeNull()
     expect(map!.querySelector('.mi-cockpit-drawer__map-cum-short')).not.toBeNull()
-    expect(map!.textContent).toContain(DRAWER.mapLeverageNote)
-    expect(map!.textContent).toContain(DRAWER.heatmapEstimate)
+    // 图例在图外（带色块），所以整段文本里找。
+    expect(host.textContent).toContain(DRAWER.mapLeverageNote)
+    expect(host.textContent).toContain(DRAWER.heatmapEstimate)
+    // 三条图例色块：多单 / 空单 / 三档柱子
+    const swatches = [...host.querySelectorAll('[data-cockpit-legend="map"] i')].map((node) => node.getAttribute('data-swatch'))
+    expect(swatches).toEqual(['l1', 'l2', 'l3', 'long', 'short'])
   })
 
   it('没有清算档位：这一段写未接，不画空轴', async () => {

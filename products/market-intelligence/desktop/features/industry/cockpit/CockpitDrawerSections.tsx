@@ -307,24 +307,23 @@ function Section(props: Readonly<{
   return (
     <section id={`cockpit-${props.id}`} className="mi-cockpit-drawer__section" data-cockpit-section={props.id}>
       <header className="mi-cockpit-drawer__section-head">
+        {/*
+          ⓘ 在标题**左边**（用户 2026-12-09 改口，覆盖此前「放右边」）：所有描述性文字默认不可见，
+          悬停/聚焦才弹出；正文只留小标题与图。图例不算描述性文字，仍留在图内/图下。
+        */}
+        <Popover
+          content={<span>{props.how}</span>}
+          trigger={(triggerProps) => (
+            <IconButton
+              {...triggerProps}
+              ariaLabelKey="pages.intelligence.portal.dashboard.cockpitDrawer.sectionInfoAria"
+              icon={Info}
+              onSelect={() => undefined}
+              resolveText={resolveText}
+              size="sm"
+              variant="plain" />
+          )} />
         <h3>{props.title}</h3>
-        {props.info === true
-          ? (
-              <Popover
-                content={<span>{props.how}</span>}
-                trigger={(triggerProps) => (
-                  <IconButton
-                    {...triggerProps}
-                    ariaLabelKey="pages.intelligence.portal.dashboard.cockpitDrawer.sectionInfoAria"
-                    icon={Info}
-                    onSelect={() => undefined}
-                    resolveText={resolveText}
-                    size="sm"
-                    variant="plain" />
-                )} />
-            )
-          : null}
-        {props.info === true ? null : <p>{props.how}</p>}
       </header>
       <div className="mi-cockpit-drawer__slot" data-cockpit-slot={props.id}>
         {props.children}

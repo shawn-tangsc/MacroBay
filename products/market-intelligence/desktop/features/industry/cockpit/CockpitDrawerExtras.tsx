@@ -245,19 +245,25 @@ export function CockpitLiquidationHeatmapView({ extras, text, formatTime }: Read
           {text.heatmapEstimate}
         </text>
       </svg>
+      {/* 图例：三个色块 + 每档金额范围，读者能对着格子读出深浅含义。 */}
+      <div className="mi-cockpit-drawer__legend" data-cockpit-legend="heatmap">
+        <span><i data-swatch="l1" />{`≤${usd(p60)}`}</span>
+        <span><i data-swatch="l2" />{`${usd(p60)}–${usd(p88)}`}</span>
+        <span><i data-swatch="l3" />{`≥${usd(p88)}`}</span>
+      </div>
     </div>
   )
 }
 
 /**
- * ⑤ 清算地图（2026-12-09，用户点名）：价位横轴，每个价位一条柱，柱高＝该价位的待清算美元额；
- * 两条累计曲线由柱子自己累加（多单从右往左、空单从左往右），顶部标出下方/上方最大清算区，
- * 现价画一条虚线。
+ * ⑤ 清算地图（2026-12-09，按参考图补齐）：价位横轴、每档一条柱，柱高＝该档待清算美元额。
  *
- * **源里没有杠杆维度**（采集只落「价位 + 待清算金额」），所以参考图那种 100x/50x/25x/10x 分色
- * 做不出来——图例里明写「不分杠杆档」，不编四种颜色。
+ * 参考图里按杠杆 100x/50x/25x/10x 分四色——**源里没有杠杆维度，做不了**；改用「按金额分三档」
+ * 的青蓝三阶（与热力图同一套 token），图例里写明「不分杠杆档」，不编四种颜色。
  *
- * 数据与中表同一份（`liquidationRead`：最近一桶的 `levels` + `lastPrice`），不另开读口。
+ * 六件事都对上参考图：左轴待清算金额（万/亿自适应、5 条网格线）、右轴累计金额、x 轴 5–7 个价位、
+ * 柱子三档上色、两条累计曲线（绿＝多单从右往左、红＝空单从左往右，压在柱子上）、现价白底圆角标签
+ * + 竖虚线；两处最大清算区放在图外一行，前面带圆点色标（绿＝下方、红＝上方）。
  */
 export type CockpitLiquidationMapLevel = Readonly<{ price: number; notionalUsd: number }>
 
@@ -281,16 +287,12 @@ export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
   const span = maxPrice - minPrice > 0 ? maxPrice - minPrice : 1
   const peak = Math.max(...sorted.map((level) => level.notionalUsd), 1)
 
-  // 两条累计曲线：空单从左往右累加、多单从右往左累加（同参考图的走向）。
+  // 累计：空单从左往右累加（红）、多单从右往左累加（绿）。
   const prefix: number[] = []
   let running = 0
   for (const level of sorted) { running += level.notionalUsd; prefix.push(running) }
   const total = running
-  const suffix = prefix.map((value) => total - value + sorted[0]!.notionalUsd * 0)
-  // suffix[i] = 从 i 往右累加（含 i）；用 total - prefix[i] + 当前档即可，保持单调下降。
-  for (let index = 0; index < sorted.length; index += 1) {
-    suffix[index] = total - prefix[index] + sorted[index]!.notionalUsd
-  }
+  const suffix = sorted.map((level, index) => total - prefix[index]! + level.notionalUsd)
 
   const below = sorted.filter((level) => level.price <= lastPrice)
   const above = sorted.filter((level) => level.price > lastPrice)
@@ -303,56 +305,112 @@ export function CockpitLiquidationMap({ levels, lastPrice, text }: Readonly<{
     return `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(2)}%`
   }
 
-  const pad = { left: 8, right: 8, top: 26, bottom: 18 }
+  // 金额写法：万 / 亿 自适应（与参考图同一口径，中文单位走文案表）。
+  const money = (value: number): string => value >= 1e8
+    ? `${(value / 1e8).toFixed(1)}${text.unitYi}`
+    : value >= 1e4 ? `${(value / 1e4).toFixed(0)}${text.unitWan}` : `${Math.round(value)}`
+
+  // 柱子三档：非零金额的 60% / 88% 分位；第三档用 `>` 会把并列档全漏掉，所以钳到次大值。
+  const values = sorted.map((level) => level.notionalUsd).filter((value) => value > 0).sort((left, right) => left - right)
+  const quantile = (q: number): number => values.length === 0
+    ? 0
+    : values[Math.min(values.length - 1, Math.floor(q * (values.length - 1)))]!
+  const p60 = quantile(0.6)
+  const p88 = quantile(0.88)
+  // 三档按 60% / 88% 分位切；最重档用 `> p88`（并列时归中档），保证三档都有柱子。
+  const barLevel = (value: number): 1 | 2 | 3 => value > p60 ? (value > p88 ? 3 : 2) : 1
+
+  const pad = { left: 56, right: 56, top: 12, bottom: 30 }
   const width = 720
   const height = 260
   const plotW = width - pad.left - pad.right
   const plotH = height - pad.top - pad.bottom
   const x = (price: number): number => pad.left + ((price - minPrice) / span) * plotW
-  const barW = Math.max(1.5, plotW / sorted.length - 1)
+  const barW = Math.max(1.2, plotW / sorted.length - 1)
   const yBar = (value: number): number => pad.top + plotH - (value / peak) * plotH
-  const cum = Math.max(...suffix, 1)
-  const yCurve = (value: number): number => pad.top + plotH - (value / cum) * plotH
-  const curve = (values: readonly number[]): string =>
-    values.map((value, index) => `${index === 0 ? 'M' : 'L'}${x(sorted[index]!.price).toFixed(1)} ${yCurve(value).toFixed(1)}`).join(' ')
+  const yCum = (value: number): number => pad.top + plotH - (value / total) * plotH
+  const curve = (series: readonly number[]): string =>
+    series.map((value, index) => `${index === 0 ? 'M' : 'L'}${x(sorted[index]!.price).toFixed(1)} ${yCum(value).toFixed(1)}`).join(' ')
+
+  // 轴刻度：左轴 5 条网格线（金额），右轴 4 档（累计），x 轴 6 个价位。
+  const gridValues = [0, 1, 2, 3, 4].map((index) => (peak * index) / 4)
+  const cumValues = [1, 2, 3, 4].map((index) => (total * index) / 4)
+  const priceTicks = Array.from({ length: 6 }, (_, index) => minPrice + (span * index) / 5)
 
   return (
     <div className="mi-cockpit-drawer__chart-box">
+      <div className="mi-cockpit-drawer__map-zones">
+        {maxBelow === undefined ? <span /> : (
+          <span data-zone="below" data-zone-price={maxBelow.price} data-zone-usd={Math.round(maxBelow.notionalUsd)}>
+            <i data-swatch="below" />
+            {`${text.mapZoneBelow} · ${money(maxBelow.notionalUsd)} / ${Math.round(maxBelow.price).toLocaleString('en-US')} ${pct(maxBelow.price)}`}
+          </span>
+        )}
+        {maxAbove === undefined ? <span /> : (
+          <span data-zone="above" data-zone-price={maxAbove.price} data-zone-usd={Math.round(maxAbove.notionalUsd)}>
+            <i data-swatch="above" />
+            {`${text.mapZoneAbove} · ${money(maxAbove.notionalUsd)} / ${Math.round(maxAbove.price).toLocaleString('en-US')} ${pct(maxAbove.price)}`}
+          </span>
+        )}
+      </div>
       <svg className="mi-cockpit-drawer__map" role="img" width="100%" height={height}
         viewBox={`0 0 ${width} ${height}`} aria-label={text.anchorMap}
-        data-cockpit-extras="liquidation-map" data-levels={sorted.length} data-last-price={lastPrice}>
+        data-cockpit-extras="liquidation-map" data-levels={sorted.length} data-last-price={lastPrice}
+        data-p60={Math.round(p60)} data-peak={Math.round(peak)} data-total={Math.round(total)}>
+        {/* 左轴网格线 + 金额刻度 */}
+        {gridValues.map((value, index) => (
+          <g key={`grid-${index}`}>
+            <line x1={pad.left} x2={width - pad.right} y1={yBar(value)} y2={yBar(value)}
+              className="mi-cockpit-drawer__map-grid" strokeWidth="1" strokeDasharray="2 4" />
+            <text x={pad.left - 6} y={yBar(value) + 3} textAnchor="end" className="mi-cockpit-drawer__map-axis"
+              data-axis-tick="amount">{money(value)}</text>
+          </g>
+        ))}
+        {/* 右轴：累计金额 */}
+        {cumValues.map((value, index) => (
+          <text key={`cum-${index}`} x={width - pad.right + 6} y={yCum(value) + 3} textAnchor="start"
+            className="mi-cockpit-drawer__map-axis" data-axis-tick="cumulative">{money(value)}</text>
+        ))}
+        {/* 柱：三档上色 */}
         {sorted.map((level) => (
           <rect key={`bar-${level.price}`} x={x(level.price) - barW / 2} y={yBar(level.notionalUsd)}
             width={barW} height={pad.top + plotH - yBar(level.notionalUsd)}
-            className="mi-cockpit-drawer__map-bar" data-level-price={level.price}
+            className={`mi-cockpit-drawer__map-bar-${barLevel(level.notionalUsd)}`}
+            data-level-price={level.price} data-bar-level={barLevel(level.notionalUsd)}
             data-level-usd={Math.round(level.notionalUsd)} />
         ))}
-        <path d={curve(suffix)} className="mi-cockpit-drawer__map-cum-long" fill="none" strokeWidth="1.4" />
-        <path d={curve(prefix)} className="mi-cockpit-drawer__map-cum-short" fill="none" strokeWidth="1.4" />
-        {/* 现价：虚线 + 标签 */}
+        {/* 两条累计曲线：压在柱子上，绿＝多单（从右往左）、红＝空单（从左往右） */}
+        <path d={curve(suffix)} className="mi-cockpit-drawer__map-cum-long" fill="none" strokeWidth="2"
+          data-curve="long" data-points={suffix.length} />
+        <path d={curve(prefix)} className="mi-cockpit-drawer__map-cum-short" fill="none" strokeWidth="2"
+          data-curve="short" data-points={prefix.length} />
+        {/* 现价：竖虚线 + 白底圆角标签（参考图同款） */}
         <line x1={x(lastPrice)} x2={x(lastPrice)} y1={pad.top} y2={pad.top + plotH}
           className="mi-cockpit-drawer__map-price-line" strokeWidth="1" strokeDasharray="3 3" />
-        <text x={x(lastPrice)} y={pad.top - 8} textAnchor="middle" className="mi-cockpit-drawer__map-price-label"
-          data-price-label={lastPrice}>
-          {Math.round(lastPrice).toLocaleString('en-US')}
-        </text>
-        {/* 上下最大清算区：数值与百分比都由数据算 */}
-        {maxBelow === undefined ? null : (
-          <text x={pad.left} y={10} className="mi-cockpit-drawer__map-zone"
-            data-zone="below" data-zone-price={maxBelow.price} data-zone-usd={Math.round(maxBelow.notionalUsd)}>
-            {`${text.mapZoneBelow} · ${usd(maxBelow.notionalUsd)} / ${Math.round(maxBelow.price).toLocaleString('en-US')} ${pct(maxBelow.price)}`}
+        <g transform={`translate(${x(lastPrice)},${pad.top + 2})`}>
+          <rect x={-30} y={-2} width={60} height={16} rx={4} className="mi-cockpit-drawer__map-price-tag" />
+          <text x={0} y={9} textAnchor="middle" className="mi-cockpit-drawer__map-price-tag-text"
+            data-price-label={lastPrice}>
+            {Math.round(lastPrice).toLocaleString('en-US')}
           </text>
-        )}
-        {maxAbove === undefined ? null : (
-          <text x={width - pad.right} y={10} textAnchor="end" className="mi-cockpit-drawer__map-zone"
-            data-zone="above" data-zone-price={maxAbove.price} data-zone-usd={Math.round(maxAbove.notionalUsd)}>
-            {`${text.mapZoneAbove} · ${usd(maxAbove.notionalUsd)} / ${Math.round(maxAbove.price).toLocaleString('en-US')} ${pct(maxAbove.price)}`}
+        </g>
+        {/* x 轴：价位刻度 */}
+        {priceTicks.map((price, index) => (
+          <text key={`px-${index}`} x={x(price)} y={height - 8} textAnchor="middle"
+            className="mi-cockpit-drawer__map-axis" data-axis-tick="price">
+            {Math.round(price).toLocaleString('en-US')}
           </text>
-        )}
-        <text x={pad.left} y={height - 4} className="mi-cockpit-drawer__map-legend">
-          {`${text.mapLegendLong} · ${text.mapLegendShort} · ${text.mapLeverageNote} · ${text.heatmapEstimate}`}
-        </text>
+        ))}
       </svg>
+      <div className="mi-cockpit-drawer__legend" data-cockpit-legend="map">
+        <span><i data-swatch="l1" />{`${text.mapBarLow} ≤${money(p60)}`}</span>
+        <span><i data-swatch="l2" />{`${text.mapBarMid} ≤${money(p88)}`}</span>
+        <span><i data-swatch="l3" />{`${text.mapBarHigh} >${money(p88)}`}</span>
+        <span><i data-swatch="long" />{text.mapLegendLong}</span>
+        <span><i data-swatch="short" />{text.mapLegendShort}</span>
+        <span>{text.mapLeverageNote}</span>
+        <span>{text.heatmapEstimate}</span>
+      </div>
     </div>
   )
 }
