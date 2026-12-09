@@ -70,7 +70,6 @@ type Source = {
     stale: { pill: string; stopsAt: string }
     chart: { fearGreedAria: string; skewAria: string; fearGreedSummary: string; skewSummary: string }
     action: { refresh: string; enable: string; viewSource: string }
-    status: { ok: string; warn: string; bad: string; muted: string }
   }
   /** 格里的「截至」与档位名只该有一份。 */
   fearGreed: { loading: string; empty: string; buckets: Record<FearGreedSnapshotBucket, string> }
