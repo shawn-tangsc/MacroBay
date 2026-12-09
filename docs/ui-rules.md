@@ -145,14 +145,11 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 
 ## 6. Animation
 
-**Rotation belongs to loading — with exactly one named exception.** By default only `loadingState.css` may rotate (a spinner means "in progress"). The single exception is the clock card's decorative sweep, and it must be **registered by name**, never waved through as a category:
+**Rotation belongs to loading, with no exception.** Only `loadingState.css` may rotate (a spinner means "in progress").
 
-| | |
-|---|---|
-| Exception | `.mi-clock__orbit` in `products/market-intelligence/desktop/pages/intelligence/clockCard.css` (that selector only) |
-| Form | The gradient fan rotates itself: `animation: mi-clock-spin 8s linear infinite`, `@keyframes { to { transform: rotate(360deg) } }`, `transform-origin: 156px 153px` |
-| Why it cannot be confused with loading | While loading, the whole block is replaced by `loadingState`, so the two are never on screen together; and it is not a progress indicator — it is there whether or not anything is happening |
-| Reduced motion | `animation: none`, and the light **must stay visible** (frozen in place). **`display: none` is forbidden** — on 2026-11-15 it was hidden without telling anyone, the user read it as broken, and it cost two hours |
+**The clock card's named exception was withdrawn on 2026-12-09**: its flow light rotated forever at 8s per turn and kept the GPU busy (the user reported the whole page stuttering). It now plays **once and rests at 180deg** (bright end down; resting at 0deg leaves the transparent end down, which reads as broken); under reduced motion the terminal value is written directly as `transform: rotate(180deg)` and the light stays visible. **`display: none` is forbidden** — on 2026-11-15 it was hidden without telling anyone, the user read it as broken, and it cost two hours.
+
+Decorative motion in general: **play once when something changes, then stop, and rest somewhere meaningful**; nothing may keep turning while the screen is idle, and "in progress" is expressed only by the loading state.
 
 **Check:** `loadingStandard` reads the rule as "any `rotate` animation outside this one named exception fails". Add a rotation anywhere else and the guard must fail; delete this exception and the clock card's sweep test must fail.
 

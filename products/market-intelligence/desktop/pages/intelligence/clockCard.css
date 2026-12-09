@@ -80,7 +80,9 @@
     rgba(0, 0, 0, 1) var(--mi-clock-flow-in) var(--mi-clock-flow-out),
     rgba(0, 0, 0, 0) var(--mi-clock-flow-out) 100%);
   transform-origin: var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%);
-  animation: mi-clock-spin 8s linear infinite; }
+  /* 不再常驻旋转（界面设计 2026-12-09）：转 = 亮端沿圈跑，是「流光」；但无限转会让 GPU 一直忙。
+     改成**播一次 8s 停在 180deg**（亮端朝下）——停 0deg 是透明端朝下，看起来像坏了。 */
+  animation: mi-clock-spin 8s linear 1 forwards; }
 /* 柔光：同一套做法，环带换成 80.5–85.0（允许外溢），再加一点 blur 与不透明度。 */
 .mi-clock__orbit.is-glow { mask-image: radial-gradient(circle at var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%),
     rgba(0, 0, 0, 0) 0 var(--mi-clock-glow-in),
@@ -88,9 +90,10 @@
     rgba(0, 0, 0, 0) var(--mi-clock-glow-out) 100%);
   filter: blur(var(--mi-clock-glow-blur)); opacity: var(--mi-clock-glow-opacity); }
 @keyframes mi-clock-spin { to { transform: rotate(360deg); } }
-/* 减少动态效果：不转，但**必须留在画面上**——不是 `display: none`（那会让人以为它坏了）。 */
+/* 减少动态效果：不播动画，但**必须留在画面上**且停在终态——不是 `display: none`（那会让人以为
+   它坏了），也不能留在 0deg（透明端朝下，同样像坏了）。所以把终值直接写出来。 */
 @media (prefers-reduced-motion: reduce) {
-  .mi-clock__orbit { animation: none; }
+  .mi-clock__orbit { animation: none; transform: rotate(180deg); }
 }
 
 

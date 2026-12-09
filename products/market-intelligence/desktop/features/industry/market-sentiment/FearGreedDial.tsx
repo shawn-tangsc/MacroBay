@@ -42,7 +42,7 @@ export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
     {/* 背光 + SVG 遮罩（用户 2026-12-08 否掉了「上面罩一层转盘」那版）：
         光在刻度**下面**，靠 `<mask>` 开一个带软边的扇形窗口透出来——是「从底下漏上来照亮刻度」，
         不是「在上面蒙一层」。纯 SVG + CSS 动画，无 JS 定时器。 */}
-    <SweepGlow />
+    <SweepGlow score={score} />
     <TickRing />
     {rotation === undefined ? null : <>
       <img className="mi-defensive-premium__dial-needle" src={needleUrl} alt="" aria-hidden="true"
@@ -91,7 +91,7 @@ export function FearGreedDial({ score, bucketLabel, bucket }: Readonly<{
  * - 颜色读那一条青 token（`currentColor` 由 CSS 给），不硬编码 hex；
  * - 整层 `aria-hidden`，装饰。
  */
-function SweepGlow(): React.ReactElement {
+function SweepGlow({ score }: Readonly<{ score: number | undefined }>): React.ReactElement {
   const g = fearGreedDialGeometry
   const radius = g.minorTickOuter
   const half = g.sweepWindowDeg / 2
@@ -101,6 +101,11 @@ function SweepGlow(): React.ReactElement {
   }
   // 窗口从弧的起点开始：0 分那一侧，顺时针扫过来。
   const from = dialValueAngleDeg(fearGreedDialScale, fearGreedDialScale.minimum)
+  /**
+   * 静止时停在哪一格（界面设计 2026-12-09）：**指针那一格**，不是 0deg、也不是空白刻度。
+   * 读数没有（读不到／未启用）时才退回弧起点。
+   */
+  const stopAt = score === undefined ? from : dialValueAngleDeg(fearGreedDialScale, score)
   const [x1, y1] = edge(from - half)
   const [x2, y2] = edge(from + half)
   const fan = `M ${g.centerX} ${g.centerY} L ${x1} ${y1} A ${radius} ${radius} 0 0 1 ${x2} ${y2} Z`
@@ -117,8 +122,16 @@ function SweepGlow(): React.ReactElement {
       {/* 扇形窗口：白色 = 透光。软边靠 blur，宽 70°。 */}
       <mask id="mi-fg-dial-sweep" maskUnits="userSpaceOnUse"
         x="0" y="0" width={g.arcWidth} height={g.chartHeight}>
-        <g className="mi-defensive-premium__dial-sweep-window">
-          <path d={fan} fill="#fff" />
+        {/* 拆两层（界面设计 2026-12-09）：**blur 留在不动的外层**，旋转放到内层——
+            同一个元素上既转又模糊，等于每帧重新栅格化。 */}
+        <g className="mi-defensive-premium__dial-glow-static">
+          {/* 停位层：静态在指针那一笔上，不参与动画。 */}
+          <g transform={`rotate(${stopAt} ${g.centerX} ${g.centerY})`}>
+            {/* 扫光层：读数变了才播一次（`key` 换一下就重播），播完停在这一格。 */}
+            <g className="mi-defensive-premium__dial-sweep-window" key={score ?? 'no-reading'}>
+              <path d={fan} fill="#fff" />
+            </g>
+          </g>
         </g>
       </mask>
     </defs>

@@ -210,12 +210,16 @@ describe('the gauge column', () => {
     }).then(() => {
       // 周期与减动效只能从样式表读（happy-dom 不跑动画）：改成 12s、或删掉减动效那条，这里就红。
       const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
-      expect(css).toContain('animation: mi-defensive-premium-dial-sweep 18s linear infinite')
+      // 2026-12-09（界面设计定）：从「18s 无限扫」改成「读数变了播一次 900ms、播完停在指针那一格」。
+      expect(css).toContain('animation: mi-defensive-premium-dial-sweep 900ms linear 1')
+      expect(css).not.toContain('mi-defensive-premium-dial-sweep 18s')
       // 背光 + SVG 遮罩（用户 2026-12-08 否掉「上面罩一层转盘」）：窗口绕弧心转，
       // 软边靠 blur，不再靠 mix-blend-mode 提亮。
       expect(css).toContain('transform-box: view-box')
       expect(css).toContain('transform-origin: 92.2px 114.2px')
-      expect(css).toContain('filter: blur(6px)')
+      // blur 挪到**不动的外层**：同一个元素上既转又模糊，每帧都要重新栅格化。
+      expect(css).toContain('.mi-defensive-premium__dial-glow-static {\n  filter: blur(6px);')
+      expect(sweepRuleOf(css)).not.toContain('filter: blur(')
       // 只断这一层没有靠混合模式提亮（文件里别处还有 mix-blend-mode，不能全文断言）。
       const sweepRule = css.slice(css.indexOf('.mi-defensive-premium__dial-sweep-window {')).split('}')[0]!
       expect(sweepRule).not.toContain('mix-blend-mode')
@@ -302,3 +306,8 @@ describe('the gauge column', () => {
     expect(styles).not.toContain('@container (min-width: 940px) and (max-width: 995px)')
   })
 })
+
+/** 扫光层那一条规则体（只看它，不看同文件里别处的 blur）。 */
+function sweepRuleOf(css: string): string {
+  return css.slice(css.indexOf('.mi-defensive-premium__dial-sweep-window {')).split('}')[0]!
+}

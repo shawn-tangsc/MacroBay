@@ -72,8 +72,10 @@
 .mi-cockpit-card .ck-wobble {
   transform-box: view-box;
   transform-origin: 0 0;
-  will-change: transform;
-  animation-iteration-count: infinite;
+  /* 一次性微摆（界面设计 2026-12-09）：只在读数变化时播一遍，播完**停在最终角度**（`forwards`）。
+     不再 `infinite`，也不留 `will-change: transform`——那是给连续动画常驻的图层，一次性动画不值这笔显存。 */
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
   animation-timing-function: linear;
 }
 

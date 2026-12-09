@@ -371,8 +371,9 @@
 }
 /* 扫描背光（用户 2026-12-08 否掉「上面罩一层转盘」那版）：
    光在刻度**下面**，靠 SVG `<mask>` 开一个 70° 的扇形窗口透出来——未扫到的刻度保持暗，
-   扫到时像从背面打亮。窗口绕弧心（92.2, 114.2）转，18s 一圈，方向与指针顺时针一致；
-   软边由 `filter: blur` 做，不做硬切口。颜色读青 token（`color` 给 `currentColor`）。
+   扫到时像从背面打亮。**已改成「读数变化时播一次 900ms、播完停在指针那一格」**（界面设计
+   2026-12-09：常驻无限旋转会让 GPU 一直忙）；软边由外层的 `filter: blur` 做，不做硬切口。
+   颜色读青 token（`color` 给 `currentColor`）。
    **不再靠 `mix-blend-mode` 提亮**：这次是遮罩决定哪里亮。 */
 .mi-defensive-premium__dial-glow {
   position: absolute; left: 0; top: 0;
@@ -380,15 +381,20 @@
   pointer-events: none;
   color: var(--mi-defensive-premium-dial-teal);
 }
+/* 软边放在**不动的外层**（界面设计 2026-12-09）：同一个元素上既转又模糊，每帧都要重新栅格化。
+   静止时它只栅格化一次；动的是内层那圈亮区。 */
+.mi-defensive-premium__dial-glow-static {
+  filter: blur(6px);
+}
+/* 扫光层：**读数变了才播一次**（900ms），播完停在指针那一格，不再常驻旋转。
+   停位由组件的静态 `transform` 给出（指针角度），这里只管「从这一格再扫一整圈」。 */
 .mi-defensive-premium__dial-sweep-window {
   transform-box: view-box;
   transform-origin: 92.2px 114.2px;
-  animation: mi-defensive-premium-dial-sweep 18s linear infinite;
-  /* 软边：硬切口的扇形在实体表盘上像贴纸。 */
-  filter: blur(6px);
+  animation: mi-defensive-premium-dial-sweep 900ms linear 1;
 }
 @keyframes mi-defensive-premium-dial-sweep { to { transform: rotate(360deg); } }
-/* 系统开了「减弱动效」就停住：窗口停在初始位置，不留一圈在转。 */
+/* 系统开了「减弱动效」：不播动画，但**必须留在画面上**且停在指针那一格（停位来自组件，不是 0deg）。 */
 @media (prefers-reduced-motion: reduce) {
   .mi-defensive-premium__dial-sweep-window { animation: none; }
 }

@@ -169,7 +169,11 @@ it('drives the flow animation from the ring centre, not from a hard-coded pixel'
   // 流光绕圆心转：transform-origin 取圆心变量（来自几何常量），8 秒一圈。
   const flow = /\.mi-clock__orbit \{([^}]*)\}/u.exec(css)?.[1] ?? ''
   expect(flow).toContain('transform-origin: var(--mi-clock-center-x, 50%) var(--mi-clock-center-y, 50%)')
-  expect(flow).toContain('animation: mi-clock-spin 8s linear infinite')
+  // 2026-12-09：不再常驻自转（那让 GPU 一直忙）——播一次停在 180deg，亮端朝下。
+  expect(flow).toContain('animation: mi-clock-spin 8s linear 1 forwards')
+  expect(flow).not.toContain('infinite')
+  // 减动效时必须写终值：`animation: none` 会退回 0deg，那是透明端朝下，看起来像坏了。
+  expect(css).toContain('.mi-clock__orbit { animation: none; transform: rotate(180deg); }')
 })
 
 /**
