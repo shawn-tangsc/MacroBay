@@ -1177,6 +1177,57 @@ describe('analysisOrchestrator', () => {
       expect(stored.sessionPlan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
     })
 
+    it('writes the fear-greed work record into the summary payload', async () => {
+      // 用户 2026-12-09：寅虎一次工作要留下结构化事实（六路 state/读数方向、每问结果、段映射、重跑）。
+      // 记录是**事后事实**：它缺、它不一致，都不许影响发布——这条只核「写进去了什么」。
+      const answers = [
+        '情绪仍在极端恐惧，比上一份低 2 点，这一档连续 25 天。',
+        '六路里指数、ETF、稳定币同向；偏斜反着走。',
+        '价格反向：24 小时 BTC 涨 10.16%，属于怕但没人卖。',
+        '仍按出清判断——指数 6 分、连续 25 天。',
+        '方向：偏空｜置信度：中',
+        '这份情绪对持仓意味着先别追。\n建议：等确认\n避免：追第一根'
+      ]
+      let asked = 0
+      const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))
+      const commit = vi.fn()
+      const runner = createAnalysisOrchestrator({
+        repository: createRepository({
+          getRun: () => ({ ...runFixture('signal.fear-greed.fear-greed-index-move'), moduleId: 'fear-greed' }),
+          getSnapshot: () => ({
+            snapshotHash: 'snapshot-hash', asOf, dataCutoff: asOf,
+            facts: [
+              { factId: 'f-fg', domain: 'sentiment', subject: 'market', metric: 'fear-greed-index', value: 6, unit: 'score', sourceId: 'alternative-fear-greed', sourceLabel: '恐惧贪婪', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-chg', domain: 'sentiment', subject: 'market', metric: 'fear-greed-change-points', value: -2, unit: 'points', sourceId: 'alternative-fear-greed', sourceLabel: '恐惧贪婪', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-etf', domain: 'capital', subject: 'BTC', metric: 'etf-net-flow-usd', value: -12000000, unit: 'USD', sourceId: 'etf', sourceLabel: 'ETF', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' }
+            ],
+            evidenceRefs: [{ evidenceRefId: 'e1', sourceId: 'alternative-fear-greed', sourceLabel: '恐惧贪婪', itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' }],
+            missingDomains: [], caveats: ['option-skew-unavailable', 'news-sentiment-none-in-window'],
+            sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+          }),
+          commitSuccessfulAnalysis: commit
+        }),
+        structuredModelInvocation: { invoke: vi.fn(), invokeText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+      const stored = commit.mock.calls[0]![0].summary
+      expect(stored.fearGreedWork).toBeDefined()
+      expect(stored.fearGreedWork).toMatchObject({ snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash' })
+      // 六路都在；缺的那两路 direction 必须是 null（缺不是看空）。
+      const legs = stored.fearGreedWork.legs as readonly { leg: string; state: string; direction: string | null }[]
+      expect(legs).toHaveLength(6)
+      expect(legs.find(leg => leg.leg === 'option-skew')).toMatchObject({ state: 'unavailable', direction: null })
+      expect(legs.find(leg => leg.leg === 'news')).toMatchObject({ state: 'not-in-window', direction: null })
+      expect(legs.find(leg => leg.leg === 'sentiment')).toMatchObject({ state: 'available', direction: 'down' })
+      // 四段语义声明固定。
+      expect((stored.fearGreedWork.sections as readonly { key: string }[]).map(section => section.key))
+        .toEqual(['bandMove', 'evidence', 'verdict', 'watch'])
+      // 每一问都有结果。
+      expect((stored.fearGreedWork.questions as readonly { status: string }[]).every(question => question.status !== 'skipped')).toBe(true)
+    })
+
     /**
      * 资金面平静日短版（用户 2026-12-08 真机 `14:12`）：**记录必须按实际用了哪一档建**。
      *

@@ -1,4 +1,5 @@
 import type { AnalysisKind } from './analysisKinds'
+import type { FearGreedWork } from './marketAnalysisWorkRecord'
 import type { NewsInterpretationRecord } from './newsInterpretationContracts'
 import type {
   AgentFact,
@@ -445,6 +446,13 @@ export type AnalysisSummary = Readonly<{
     kind?: 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'; quiet?: boolean; trigger?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[]; revision?: Readonly<{ key: string; previous: number; current: number }>; retry?: boolean }>
   }>
   createdAt: string
+  /**
+   * 寅虎（恐惧贪婪）一次工作的结构化记录（用户 2026-12-09 批准）。
+   *
+   * 老记录没有这个键：读侧出 `undefined`，含义是「这条老记录没有结构化记录」，
+   * **不是**「六路全空」——不补造、不迁移、不 bump schema。
+   */
+  fearGreedWork?: FearGreedWork
 }>
 
 export type FactClaim = Readonly<{ factId: string; statement: string; evidenceRefIds: readonly string[] }>

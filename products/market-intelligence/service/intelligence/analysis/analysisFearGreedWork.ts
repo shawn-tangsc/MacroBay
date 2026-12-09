@@ -196,3 +196,85 @@ export function fearGreedWorkOf(input: Readonly<{
     ...(rerunOf === undefined ? {} : { rerunOf })
   }
 }
+
+/**
+ * 按**这次运行**组装（编排器只调这一处）：数据日从记录里的触发块取，上一份已发布运行从运行表取。
+ *
+ * 全部是读已有事实：不重算读数、不改写正文、不参与任何「发不发」的判断。
+ */
+export function fearGreedWorkForRun(input: Readonly<{
+  run: Readonly<{ id: string; triggerKey: string; retryOfRunId?: string | null; snapshotId: string; snapshotHash: string; eventGroupId: string; queuedAt: string }>
+  repository?: Readonly<{ listRuns?: () => readonly Readonly<{ id: string; eventGroupId: string; status: string; queuedAt: string; snapshotId: string }>[] }>
+  sessionNarrative?: Readonly<Record<string, unknown>>
+  facts: readonly Fact[]
+  caveats: readonly string[]
+  questionIds: readonly string[]
+  answers: Readonly<Partial<Record<string, string>>>
+  gaps: readonly Readonly<{ questionId: string; reason: string }>[]
+}>): FearGreedWork {
+  const dataDay = dataDayOf(input.sessionNarrative)
+  const previousPublished = previousPublishedRunOf(input.repository, input.run)
+  return fearGreedWorkOf({
+    run: input.run,
+    ...(dataDay === undefined ? {} : { dataDay }),
+    facts: input.facts,
+    caveats: input.caveats,
+    questionIds: input.questionIds,
+    answers: input.answers,
+    gaps: input.gaps,
+    ...(previousPublished === undefined ? {} : { previousPublished })
+  })
+}
+
+/** 读数触发时记在 `sessionNarrative.trigger.dataDay`；手动触发没有它。 */
+function dataDayOf(narrative: Readonly<Record<string, unknown>> | undefined): string | undefined {
+  const trigger = narrative?.trigger
+  if (typeof trigger !== 'object' || trigger === null) return undefined
+  const dataDay = (trigger as Readonly<{ dataDay?: unknown }>).dataDay
+  return typeof dataDay === 'string' && dataDay !== '' ? dataDay : undefined
+}
+
+/** 同一事件组里、比这次早的上一份**已发布**运行：给重跑关系标出处。 */
+function previousPublishedRunOf(
+  repository: Readonly<{ listRuns?: () => readonly Readonly<{ id: string; eventGroupId: string; status: string; queuedAt: string; snapshotId: string }>[] }> | undefined,
+  run: Readonly<{ id: string; eventGroupId: string; queuedAt: string }>
+): Readonly<{ id: string; snapshotId: string }> | undefined {
+  const earlier = (repository?.listRuns?.() ?? [])
+    .filter(candidate => candidate.eventGroupId === run.eventGroupId && candidate.id !== run.id && candidate.status === 'succeeded' && candidate.queuedAt < run.queuedAt)
+    .sort((left, right) => right.queuedAt.localeCompare(left.queuedAt))[0]
+  return earlier === undefined ? undefined : { id: earlier.id, snapshotId: earlier.snapshotId }
+}
+
+/**
+ * 编排器里那一行就调它：只有寅虎档才挂 `fearGreedWork`，其余档原样返回。
+ *
+ * **它永远不返回「不发布」**：记录缺什么都不会改变 `value` 里已有的正文与结论，
+ * 最多是这次复盘少几个字段。
+ */
+export function withFearGreedWork<T extends object>(
+  value: T,
+  input: Readonly<{
+    profileId: string
+    run: Readonly<{ id: string; triggerKey: string; retryOfRunId?: string | null; snapshotId: string; snapshotHash: string; eventGroupId: string; queuedAt: string }>
+    repository?: Readonly<{ listRuns?: () => readonly Readonly<{ id: string; eventGroupId: string; status: string; queuedAt: string; snapshotId: string }>[] }>
+    sessionNarrative?: Readonly<Record<string, unknown>>
+    facts: readonly Fact[]
+    caveats: readonly string[]
+    questionIds: readonly string[]
+    answers: Readonly<Partial<Record<string, string>>>
+    gaps: readonly Readonly<{ questionId: string; reason: string }>[]
+  }>
+): T & Readonly<{ fearGreedWork?: FearGreedWork }> {
+  if (input.profileId !== 'fear-greed') return value
+  const work = fearGreedWorkForRun({
+    run: input.run,
+    ...(input.repository === undefined ? {} : { repository: input.repository }),
+    ...(input.sessionNarrative === undefined ? {} : { sessionNarrative: input.sessionNarrative }),
+    facts: input.facts,
+    caveats: input.caveats,
+    questionIds: input.questionIds,
+    answers: input.answers,
+    gaps: input.gaps
+  })
+  return { ...value, fearGreedWork: work }
+}

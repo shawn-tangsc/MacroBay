@@ -13,6 +13,7 @@ import { mapInvocationError, marketAnalysisInvocationPolicy } from './analysisIn
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
+import { withFearGreedWork } from './analysisFearGreedWork'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
 import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
@@ -321,7 +322,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       // 映射成记录（结论三段 + 四段人话）在 `analysisSessionDialogueRecord`：两档形状不同，
       // 编排器只取结果，不在这里判断「哪一段该并进哪一段」。
       const { value } = dialogueRecordOf({ dialogue, profile: sessionProfileOf(dialogue.profileId), repository: deps.repository, run: runRecord }) // 按实际用了哪一档建（14:12 真机：按入参建，结论落成缺口句）
-      validated = { ok: true, value, redactions: [], notApplicable: [] }
+      const withWork = withFearGreedWork(value, { profileId: sessionProfileOf(dialogue.profileId).id, run: runRecord, repository: deps.repository, sessionNarrative: value.sessionNarrative, facts: withChange.facts ?? [], caveats: withChange.caveats ?? [], questionIds: sessionProfileOf(dialogue.profileId).questions.map(question => question.id), answers: dialogue.answers, gaps: dialogue.gaps }) // 寅虎工作记录：只挂事实，不参与判定
+      validated = { ok: true, value: withWork, redactions: [], notApplicable: [] }
       invocation = { ok: true, output: value, providerId: 'dsh', modelId: 'dialogue', trace: { taskId: runRecord.id, durationMs: 0 } }
       dialogueUsed = true
     }
