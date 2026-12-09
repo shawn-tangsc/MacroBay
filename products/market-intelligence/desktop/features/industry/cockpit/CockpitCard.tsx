@@ -130,14 +130,6 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
           <span className="mi-card-zodiac__card-name mi-cockpit-card__name">{props.text.cardName}</span>
         </span>
         {/* 卡名 → ⓘ（4px）→ 警告灯（6px）→ 右槽（用户 2026-12-09）。 */}
-        {props.tone === undefined ? null : (
-          <span className="mi-cockpit-card__light">
-            <CardStatusLight
-              tone={props.tone}
-              ariaLabelKey={`ui.cardStatus.${props.tone}`}
-              resolveText={resolveText} />
-          </span>
-        )}
         {/* 卡名后紧跟 ⓘ（4px）：描述性文字默认不可见，悬停/聚焦才出。 */}
         <Popover
           content={<span>{props.text.cardInfo}</span>}
@@ -151,6 +143,14 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
               size="sm"
               variant="plain" />
           )} />
+        {props.tone === undefined ? null : (
+          <span className="mi-cockpit-card__light">
+            <CardStatusLight
+              tone={props.tone}
+              ariaLabelKey={`ui.cardStatus.${props.tone}`}
+              resolveText={resolveText} />
+          </span>
+        )}
         <span className="mi-cockpit-card__right">
           <Segmented
             items={[
