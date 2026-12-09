@@ -4,6 +4,8 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
 
+import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
+
 import { AGENT_ROLE_SEED_VERSION, agentRoleTableDigest, type AgentRole } from '../../contracts/agentRoles'
 import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } from './analystAgentSeed'
 
@@ -81,7 +83,9 @@ export function buildZodiacAgentSeed(
       configuration: {
         ...agent.configuration,
         seededVersion: AGENT_ROLE_SEED_VERSION,
-        seededSignature: agentRoleTableDigest()
+        seededSignature: agentRoleTableDigest(),
+        // 我们这次写进去的 instructions 指纹：合并时靠它判断「读者有没有手改过」。
+        seededInstructionsHash: seededInstructionsHash(agent.instructions ?? '')
       }
     }))
   }

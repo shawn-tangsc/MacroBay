@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { AgentEntity } from '../schemas/agentSchemas'
+import { seededInstructionsHash } from './agentSeedInstructions'
 import type { AgentStoreSeed, AgentStoreState } from './agentStore'
 import {
   createAgentPersistentStore,
@@ -313,5 +314,61 @@ describe('agent persistent store', () => {
       sessionPanelPosition: 'left',
       sessionNaming: 'manual'
     })
+  })
+})
+
+describe('seed instructions upgrade (只覆盖没被手改的那份)', () => {
+  const oldText = 'old persona'
+  const newText = 'new persona'
+  const current = (instructions: string, hash: string | undefined, signature: string): AgentEntity => ({
+    ...baseAgent,
+    instructions,
+    configuration: {
+      ...baseAgent.configuration,
+      seededVersion: 2,
+      seededSignature: signature,
+      ...(hash === undefined ? {} : { seededInstructionsHash: hash })
+    }
+  })
+  const seeded = (): AgentEntity => ({
+    ...baseAgent,
+    instructions: newText,
+    configuration: {
+      ...baseAgent.configuration,
+      seededVersion: 3,
+      seededSignature: 'sig-new',
+      seededInstructionsHash: seededInstructionsHash(newText)
+    }
+  })
+
+  it('升级：读者没改过，指令与版本一起换，模型与头像不动', () => {
+    const persisted = createDefaultAgentPersistentState({ agents: [current(oldText, seededInstructionsHash(oldText), 'sig-old')] })
+    const merged = mergeAgentStoreSeeds(persisted, { agents: [seeded()] })
+    const agent = merged.agents.find((entry) => entry.id === baseAgent.id)!
+    expect(agent.instructions).toBe(newText)
+    expect((agent.configuration as { seededSignature?: string }).seededSignature).toBe('sig-new')
+    expect((agent.configuration as { seededInstructionsHash?: string }).seededInstructionsHash).toBe(seededInstructionsHash(newText))
+    expect(agent.model).toBe(baseAgent.model)
+    expect((agent.configuration as { avatar?: string }).avatar).toBe('A')
+  })
+
+  it('跳过：读者手改过，保留读者的那份并记一行诊断', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const persisted = createDefaultAgentPersistentState({ agents: [current('读者自己改过的指令', seededInstructionsHash(oldText), 'sig-old')] })
+    const merged = mergeAgentStoreSeeds(persisted, { agents: [seeded()] })
+    const agent = merged.agents.find((entry) => entry.id === baseAgent.id)!
+    expect(agent.instructions).toBe('读者自己改过的指令')
+    expect(warn).toHaveBeenCalledWith(`[agent-seed] instructions-skip:${baseAgent.id}:edited`)
+    warn.mockRestore()
+  })
+
+  it('跳过：旧版没记指纹，不猜也不覆盖', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const persisted = createDefaultAgentPersistentState({ agents: [current(oldText, undefined, 'sig-old')] })
+    const merged = mergeAgentStoreSeeds(persisted, { agents: [seeded()] })
+    const agent = merged.agents.find((entry) => entry.id === baseAgent.id)!
+    expect(agent.instructions).toBe(oldText)
+    expect(warn).toHaveBeenCalledWith(`[agent-seed] instructions-skip:${baseAgent.id}:no-fingerprint`)
+    warn.mockRestore()
   })
 })

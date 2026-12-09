@@ -1,6 +1,7 @@
 import type { AgentChannelTaskSubscription, AgentSkillBinding, AgentStoreSeed, AgentStoreState } from './agentStore'
 import { createAgentStoreState } from './agentStore'
 import type { AgentProductToolPackageBinding } from '../productTools/productAgentToolSchemas'
+import { seededInstructionsHash, type SeedConfigurationKeys } from './agentSeedInstructions'
 import type { AgentEntity } from '../schemas/agentSchemas'
 import type { AgentChannelEntity } from '../schemas/channelSchemas'
 import { mcpRuntimeStates, type McpRuntimeStatus, type McpServerEntity } from '../schemas/mcpServerSchemas'
@@ -140,9 +141,47 @@ function mergeSeedAgents(
 ): AgentEntity[] {
   const existingIds = new Set(current.map((item) => item.id))
   return [
-    ...current.map((agent) => upgradeUnconfiguredSeedAgentModel(agent, seedAgentsById.get(agent.id))),
+    ...current.map((agent) => upgradeSeededInstructions(upgradeUnconfiguredSeedAgentModel(agent, seedAgentsById.get(agent.id)), seedAgentsById.get(agent.id))),
     ...seed.filter((item) => !existingIds.has(item.id))
   ]
+}
+
+/**
+ * 指令随 seed 升级：**只覆盖我们写进去、且读者没改过的那份**。
+ *
+ * - seed 里没带指纹 → 不是我们管的副本，不动；
+ * - 指纹一致（`seededSignature` 没变）→ 已经是当前版，不动；
+ * - 读者改过（当前 instructions 的指纹 ≠ 当初写进去的）→ **保留读者的**，只记一行诊断；
+ * - 都不是（还是我们写的那份，且表变了）→ 换 instructions，其余字段（model / avatar / 名字 / 设置）一律不碰。
+ *
+ * 旧版本没有记指纹的 agent 判不出「改没改」，按保守处理跳过并记原因，不猜。
+ */
+function upgradeSeededInstructions(agent: AgentEntity, seedAgent: AgentEntity | undefined): AgentEntity {
+  if (!seedAgent) return agent
+  const seedConfig = seedAgent.configuration as SeedConfigurationKeys | undefined
+  const nextHash = seedConfig?.seededInstructionsHash
+  const nextSignature = seedConfig?.seededSignature
+  if (nextHash === undefined || nextSignature === undefined) return agent
+  const currentConfig = agent.configuration as SeedConfigurationKeys | undefined
+  if (currentConfig?.seededSignature === nextSignature) return agent
+  if (currentConfig?.seededInstructionsHash === undefined) {
+    console.warn(`[agent-seed] instructions-skip:${agent.id}:no-fingerprint`)
+    return agent
+  }
+  if (currentConfig.seededInstructionsHash !== seededInstructionsHash(agent.instructions ?? '')) {
+    console.warn(`[agent-seed] instructions-skip:${agent.id}:edited`)
+    return agent
+  }
+  return {
+    ...agent,
+    instructions: seedAgent.instructions,
+    configuration: {
+      ...agent.configuration,
+      seededVersion: seedConfig.seededVersion,
+      seededSignature: nextSignature,
+      seededInstructionsHash: nextHash
+    }
+  }
 }
 
 function upgradeUnconfiguredSeedAgentModel(agent: AgentEntity, seedAgent: AgentEntity | undefined): AgentEntity {
