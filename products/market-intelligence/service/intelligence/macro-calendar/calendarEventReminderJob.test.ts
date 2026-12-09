@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
+import { MACRO_EVENT_ANALYST_AGENT_ID } from '../../../contracts/productAgents'
+
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
 import { calendarBroadcastNotifTitle, formatCalendarReminderInstant, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
@@ -62,6 +64,29 @@ function harness(input: Readonly<{
   const jobRuntime = { registerHandler, setSchedule, removeSchedule }
   const job = registerCalendarEventReminderJob(jobRuntime as never, deps)
   return { job, submit, log, recordBroadcast, setSchedule, removeSchedule, registerHandler }
+}
+
+/** 真实的 :memory: 库 + 真实的日注表：半日市走事实表，不是规则现算。 */
+function databaseWithEarlyClose(day: string) {
+  const db = new DatabaseSync(':memory:')
+  db.exec(`create table if not exists mi_calendar_day_notes (day text not null, scope_kind text not null,
+    scope_code text not null, note_kind text not null, holiday_key text, holiday_name text, day_type text,
+    status text, close_local text, open_local text, source_provider_id text not null, observed_at text not null,
+    primary key (day, scope_kind, scope_code, note_kind))`)
+  db.exec(`create table if not exists mi_calendar_day_note_fetch (year integer not null, scope_kind text not null,
+    scope_code text not null, state text not null, failure_code text, fetched_at text not null,
+    primary key (year, scope_kind, scope_code, fetched_at))`)
+  const year = Number(day.slice(0, 4))
+  for (const scope of ['country', 'exchange']) {
+    db.prepare(`insert into mi_calendar_day_note_fetch values (?, ?, ?, 'ok', null, ?)`)
+      .run(year, scope, scope === 'country' ? 'USA' : 'XNYS', '2026-01-05T00:00:00.000Z')
+  }
+  db.prepare(`insert into mi_calendar_day_notes
+    (day, scope_kind, scope_code, note_kind, holiday_key, holiday_name, day_type, status, close_local, open_local,
+     source_provider_id, observed_at) values (?, 'exchange', 'XNYS', 'early-close', null, '圣诞夜',
+     'early-close', 'confirmed', '13:00', null, 'macro-calendar-narwhal-holidays', '2026-01-05T00:00:00.000Z')`)
+    .run(day)
+  return db
 }
 
 describe('calendar reminder job', () => {
@@ -344,32 +369,40 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
     await job.runOnce()
     expect(submit).not.toHaveBeenCalled()
   })
+
+  /**
+   * 手机回复一条播报，问题要落回「宏观事件分析师」（通道线 2026-12-06）。
+   *
+   * 发布类播报与 20 点那条日期类播报是两个独立的构造器，两处都要带角色——漏一处，
+   * 那一种回复就还是落回默认角色，而另一条用例仍绿。
+   */
+  it('records the answering role on both broadcast requests', async () => {
+    const { job, submit } = harness()
+    await job.runOnce()
+    expect(submit.mock.calls.length).toBeGreaterThan(0)
+    for (const [request] of submit.mock.calls) {
+      expect((request as NotificationSubmitRequest).eventTypeId)
+        .toBe('market-intelligence.calendar.event-upcoming')
+      expect((request as NotificationSubmitRequest).sourceAgentId).toBe(MACRO_EVENT_ANALYST_AGENT_ID)
+    }
+
+    // 日期类：本地 20 点那一拍才产出（`now` 是 UTC，Asia/Shanghai 的 20:00 = 12:00Z）。
+    // 用真实读口夹具（与上一条 20:00 用例同一份），不另造一个假 reader——那会测到假数据上。
+    const dayType = harness({
+      settings: settings(), events: [], now: '2026-12-17T12:00:00.000Z',
+      dayType: createDayTypeSourceReader({
+        database: databaseWithEarlyClose('2026-12-18'),
+        readOptionExpiryDayList: () => ({ state: 'listed' as const, label: { 'zh-CN': '期权到期', 'en-US': 'Options expiry' } })
+      })
+    })
+    await dayType.job.runOnce()
+    expect(dayType.submit).toHaveBeenCalledTimes(1)
+    expect((dayType.submit.mock.calls[0]![0] as NotificationSubmitRequest).sourceAgentId)
+      .toBe(MACRO_EVENT_ANALYST_AGENT_ID)
+  })
 })
 
 describe('日期类播报的端到端接线（Chief 12-04）', () => {
-  /** 真实的 :memory: 库 + 真实的日注表：半日市走事实表，不是规则现算。 */
-  function databaseWithEarlyClose(day: string) {
-    const db = new DatabaseSync(':memory:')
-    db.exec(`create table if not exists mi_calendar_day_notes (day text not null, scope_kind text not null,
-      scope_code text not null, note_kind text not null, holiday_key text, holiday_name text, day_type text,
-      status text, close_local text, open_local text, source_provider_id text not null, observed_at text not null,
-      primary key (day, scope_kind, scope_code, note_kind))`)
-    db.exec(`create table if not exists mi_calendar_day_note_fetch (year integer not null, scope_kind text not null,
-      scope_code text not null, state text not null, failure_code text, fetched_at text not null,
-      primary key (year, scope_kind, scope_code, fetched_at))`)
-    const year = Number(day.slice(0, 4))
-    for (const scope of ['country', 'exchange']) {
-      db.prepare(`insert into mi_calendar_day_note_fetch values (?, ?, ?, 'ok', null, ?)`)
-        .run(year, scope, scope === 'country' ? 'USA' : 'XNYS', '2026-01-05T00:00:00.000Z')
-    }
-    db.prepare(`insert into mi_calendar_day_notes
-      (day, scope_kind, scope_code, note_kind, holiday_key, holiday_name, day_type, status, close_local, open_local,
-       source_provider_id, observed_at) values (?, 'exchange', 'XNYS', 'early-close', null, '圣诞夜',
-       'early-close', 'confirmed', '13:00', null, 'macro-calendar-narwhal-holidays', '2026-01-05T00:00:00.000Z')`)
-      .run(day)
-    return db
-  }
-
   it('装配真实读口 → 20:00 那一拍只出一条，四巫日/半日市/期权到期三项都在', async () => {
     // 2026-12-18 是 12 月第三个周五（四巫日）；Asia/Shanghai 的 12-17 20:00 说「明天」。
     const database = databaseWithEarlyClose('2026-12-18')

@@ -2,6 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
+import { MACRO_EVENT_ANALYST_AGENT_ID } from '../../../contracts/productAgents'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { calendarBroadcastNotifTitle, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
@@ -100,6 +101,8 @@ export function buildCalendarBroadcastRequest(
 ): NotificationSubmitRequest {
   return {
     eventTypeId: CALENDAR_EVENT_UPCOMING_EVENT_ID,
+    // 谁产出了这条推送（通道线 2026-12-06）：手机回复时按它把问题落回「宏观事件分析师」。
+    sourceAgentId: MACRO_EVENT_ANALYST_AGENT_ID,
     dedupeVars: {
       builder: 'template',
       vars: {
@@ -150,6 +153,8 @@ export function registerCalendarEventReminderJob(
     }
     return {
       eventTypeId: CALENDAR_EVENT_UPCOMING_EVENT_ID,
+      // 同一条推送：日期类那条也记角色，否则回复「明天有什么」会落回默认角色。
+      sourceAgentId: MACRO_EVENT_ANALYST_AGENT_ID,
       dedupeVars: {
         builder: 'template',
         vars: { eventKey: `daytype:${built.day}`, scheduledAt: `${built.day}T00:00:00.000Z`, offsetMinutes: 'daytype' }
