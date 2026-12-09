@@ -321,13 +321,51 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
         ? { label: resolveProductText('pages.intelligence.portal.data.retry'), run: () => void view.refresh() }
         : undefined
 
+  // 图区在不在：卡头右格（分区标题 + ⓘ）与最右格（窗口 + 刷新）只在图区存在时渲染。
+  const chartEnabled = crossAssetReadingEnabled && !allChartLinesUnusable
   return <section className="mi-cross-asset" data-cross-asset-workspace aria-label={text.title}>
+    {/* 卡头**横跨整卡**一行（界面设计 2026-12-09 签字：「两张卡用同一套头结构是对的」）：
+        原来卡名住在左列里，右列「同一起点收益率」是同一高度的第二个标题——一张卡两个同级标题。
+        现在卡名是整卡唯一的 h2，右列那个降为分区小标题 h3。 */}
+    <header className="mi-cross-asset__header">
+      <CrossAssetStatusHeading text={text} resolveProductText={resolveProductText} />
+      {chartEnabled ? <div className="mi-cross-asset__header-right">
+        <h3>{text.chart}</h3>
+        <FocusPopover
+          lines={historyPopoverLines}
+          resolveText={resolveProductText}
+          trigger={(triggerProps) => (
+            <IconButton
+              ariaLabelKey={crossAssetTextKeys.analysis}
+              expanded={triggerProps.expanded}
+              icon={Info}
+              onBlur={triggerProps.onBlur}
+              onClick={triggerProps.onSelect}
+              onFocus={triggerProps.onFocus}
+              onMouseEnter={triggerProps.onMouseEnter}
+              onMouseLeave={triggerProps.onMouseLeave}
+              onSelect={() => undefined}
+              resolveText={resolveProductText}
+              size="md"
+              variant="plain"
+            />
+          )} />
+      </div> : null}
+      {chartEnabled || titleAction !== undefined ? <div className="mi-cross-asset__header-far">
+        {/* 同屏唯一的那颗「补数据」按钮（来源不可用的行不再有隐藏开关，用户 2026-11-25）。 */}
+        {titleAction === undefined ? null : <span className="mi-cross-asset__heading-actions"><Button size="small" onClick={titleAction.run}>{titleAction.label}</Button></span>}
+        {chartEnabled ? <><Segmented value={view.range} ariaLabelKey={crossAssetTextKeys.rangeLabel} resolveText={resolveProductText}
+          items={crossAssetRanges.map(range => ({ value: range, labelKey: crossAssetWindowLabelKeys[range] }))}
+          onChange={range => view.setRange(range as CrossAssetRange)} />
+        <IconButton ariaLabelKey={crossAssetTextKeys.refresh} icon={RefreshCw} loading={view.refreshing}
+          onSelect={() => void view.refresh()} size="md" tooltipKey={crossAssetTextKeys.refresh}
+          resolveText={(key) => key === crossAssetTextKeys.refresh ? text.refresh : key} /></> : null}
+      </div> : null}
+    </header>
     <div className="mi-cross-asset__body">
       {/* The left slot keeps its historical class name; its content is the cross-asset status block:
           every input the reading depends on, with the ones still missing named rather than faked. */}
       <div className="mi-cross-asset__quote" data-cross-asset-region="status">
-        <CrossAssetStatusHeading text={text} resolveProductText={resolveProductText}
-          {...(titleAction === undefined ? {} : { action: titleAction })} />
         <table className="mi-cross-asset__status-table">
           {/* Explicit widths: with `table-layout: fixed` the header and the figures share one grid. */}
           <colgroup><col className="mi-cross-asset__status-col" /><col className="mi-cross-asset__status-col-latest" /><col className="mi-cross-asset__status-col-window" span={crossAssetWindows.length} /></colgroup>
@@ -348,34 +386,7 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
           <tbody data-status-section="intraday">{visibleRows.map(renderStatusRow)}</tbody>
         </table>
       </div>
-      {crossAssetReadingEnabled && !allChartLinesUnusable ? <div data-cross-asset-region="chart"><div className="mi-cross-asset__chart-toolbar"><div className="mi-cross-asset__chart-actions"><h3>{text.chart}</h3>
-        <FocusPopover
-          lines={historyPopoverLines}
-          resolveText={resolveProductText}
-          trigger={(triggerProps) => (
-            // The same IconButton as the status block's help: two explanations beside two titles
-            // must not be two different-looking triggers.
-            <IconButton
-              ariaLabelKey={crossAssetTextKeys.analysis}
-              expanded={triggerProps.expanded}
-              icon={Info}
-              onBlur={triggerProps.onBlur}
-              onClick={triggerProps.onSelect}
-              onFocus={triggerProps.onFocus}
-              onMouseEnter={triggerProps.onMouseEnter}
-              onMouseLeave={triggerProps.onMouseLeave}
-              onSelect={() => undefined}
-              resolveText={resolveProductText}
-              size="md"
-              variant="plain"
-            />
-          )} /></div>
-        <div className="mi-cross-asset__chart-actions"><Segmented value={view.range} ariaLabelKey={crossAssetTextKeys.rangeLabel} resolveText={resolveProductText}
-            items={crossAssetRanges.map(range => ({ value: range, labelKey: crossAssetWindowLabelKeys[range] }))}
-            onChange={range => view.setRange(range as CrossAssetRange)} />
-          <IconButton ariaLabelKey={crossAssetTextKeys.refresh} icon={RefreshCw} loading={view.refreshing}
-            onSelect={() => void view.refresh()} size="md" tooltipKey={crossAssetTextKeys.refresh}
-            resolveText={(key) => key === crossAssetTextKeys.refresh ? text.refresh : key} /></div></div>
+      {chartEnabled ? <div data-cross-asset-region="chart">
         {/* 整块来源状态那枚药丸已撤掉（读者 2026-11-03）：曲线是已存下来的收盘，实时流断了它照样画，
             而药丸整块写「不可用」，读者只会读成「这张图坏了」。逐资产的读数仍在下一行，那才是读者要的答案。 */}
         {/* 实时报价那条腿没连上/过期：只在需要说明时画一行，句子按腿说、原因进 ⓘ。 */}

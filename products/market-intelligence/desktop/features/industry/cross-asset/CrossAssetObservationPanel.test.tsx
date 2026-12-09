@@ -322,8 +322,14 @@ describe('cross-asset observation workspace', () => {
       // 腿级说法（用户 2026-11-11）：这句只说实时报价这条腿，不说「这个资产没有数据」。
       expect(host.querySelector('[data-quote-asset="btc"]')?.textContent).toBe(`${text.assets.btc} ${text.quoteLeg.missing}`)
       for (const asset of ['index', 'btc', 'eth']) expect(host.querySelector(`[data-status-row="${asset}"][data-connected="true"]`)).not.toBeNull()
-      expect(host.querySelector('.mi-cross-asset > header, .mi-cross-asset > footer')).toBeNull()
-      const proxyInfo = host.querySelector<HTMLButtonElement>('.mi-cross-asset__quote button[aria-label]')
+      // 2026-12-09 结构改动（界面设计签字）：卡头**横跨整卡**，它就是卡根的直接子元素；
+      // 一张卡只有一个 h2（卡名），右列的「同一起点收益率」是分区小标题 h3。
+      expect(host.querySelectorAll('.mi-cross-asset > header')).toHaveLength(1)
+      expect(host.querySelectorAll('.mi-cross-asset h2')).toHaveLength(1)
+      expect(host.querySelector('.mi-cross-asset > header h2')?.textContent).toContain(text.statusTitle)
+      expect(host.querySelector('.mi-cross-asset > footer')).toBeNull()
+      // 代理说明的 ⓘ 跟着卡名走：卡头横跨整卡后它不在左列里了。
+      const proxyInfo = host.querySelector<HTMLButtonElement>('.mi-cross-asset__header button[aria-label]')
       expect(proxyInfo?.getAttribute('aria-label')).toBe(text.subtitle)
       // 代理说明那颗 ⓘ 不是死按钮（界面设计 2026-11-07）：点一下钉住整段，再点或 Esc 收起。
       // 它原来挂在 Tooltip 上、`onSelect` 是空的——一段远长于提示上限的话，配一颗点了没反应的按钮。
@@ -336,8 +342,10 @@ describe('cross-asset observation workspace', () => {
       // 收起它再继续：下面那颗图表 ⓘ 打开的是另一段说明，两层同时开着会让「读到哪一句」变成运气。
       await act(async () => { proxyInfo?.click() })
       await vi.waitFor(() => { expect(proxyInfo?.getAttribute('aria-expanded')).toBe('false') })
-      const toolbar = host.querySelector('.mi-cross-asset__chart-toolbar')!
-      const refresh = toolbar.querySelector<HTMLButtonElement>(`button[aria-label="${text.refresh}"]`)
+      // 2026-12-09：分区标题、ⓘ、窗口、刷新都上移到卡头，图区那行 toolbar 不再存在。
+      const toolbar = host.querySelector('.mi-cross-asset__header-right')!
+      // 刷新在最右格（窗口组旁边），分区标题与 ⓘ 在右格。
+      const refresh = host.querySelector<HTMLButtonElement>(`.mi-cross-asset__header-far button[aria-label="${text.refresh}"]`)
       expect(refresh).not.toBeNull()
       expect(refresh?.textContent).toBe('')
       const info = toolbar.querySelector<HTMLButtonElement>(`button[aria-label="${text.analysis}"]`)!
@@ -755,7 +763,7 @@ describe('首次进入的状态顺序', () => {
       const retryLabel = productText['zh-CN'].pages.intelligence.portal.data.retry
       const actions = [...host.querySelectorAll('button')].map(button => button.textContent).filter(label => label === retryLabel)
       expect(actions).toHaveLength(1)
-      expect(host.querySelector('.mi-cross-asset__quote-heading')?.textContent).toContain(retryLabel)
+      expect(host.querySelector('.mi-cross-asset__header')?.textContent).toContain(retryLabel)
       expect(host.querySelector('[data-cross-asset-region="chart"] .state-view--error')).toBeNull()
     } finally { vi.useRealTimers(); await act(async () => root.unmount()); host.remove() }
   })
