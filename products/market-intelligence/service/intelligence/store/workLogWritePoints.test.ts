@@ -1,0 +1,211 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import { describe, expect, it } from 'vitest'
+
+import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+import type { WorkLogStore } from './workLogStore'
+import {
+  createWorkLogWritePoints, withWorkLogTransaction, workLogActorForTrigger
+} from './workLogWritePoints'
+
+/**
+ * 写点 W1–W3、W6 的守卫（设计 §5）。守的是四件能反向变红的事：
+ *
+ * 1. 账本写下决策 → 殿上同一条链一行，`status` 与 `actor` 都抄对；
+ * 2. 账本改写决策 → 追加一行（revision 递增），同一个结论重复写不追加；
+ * 3. 运行 queued→running→failed → 两行同 `work_key`、失败码进 `detail_ref_json`；
+ * 4. 启动对账的补记：`occurred_at` 用运行开始时刻、`recorded_at` 用现在、`reconciled=true`，重复补不加行；
+ * 5. 日志写失败 → 账本那一笔一起回滚（同事务）。
+ *
+ * 期望值全部从库里读回来，不看写点自己返回的布尔。
+ */
+const T0 = '2026-12-09T05:00:00.000Z'
+const T1 = '2026-12-09T05:01:00.000Z'
+const T2 = '2026-12-09T05:05:00.000Z'
+
+type Seeded = Readonly<{ database: DatabaseSync; repository: ReturnType<typeof createMarketAnalysisRepository> }>
+
+function seed(): Seeded {
+  const sqlite = createMarketAnalysisSqlite(':memory:')
+  const repository = createMarketAnalysisRepository({ storage: sqlite })
+  sqlite.database.prepare(`insert into mi_analysis_event_groups
+    (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('g1', 1, 'open', 'market', 'm1', T0, T0, T1, '[]', 0, 0, 1, T0, T0)
+  sqlite.database.prepare(`insert into mi_analysis_snapshots
+    (id,schema_version,event_group_id,as_of,data_cutoff,snapshot_hash,profile_id,facts_json,missing_domains_json,caveats_json,evidence_refs_json,source_health_json,created_at,policy_version)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('s1', 1, 'g1', T0, T0, 'h1', 'p1', '{}', '[]', '[]', '[]', '{}', T0, '1')
+  return { database: sqlite.database, repository }
+}
+
+function insertRun(database: DatabaseSync, input: Readonly<{
+  id: string
+  status: 'queued' | 'running'
+  triggerKey: string
+  moduleId?: string | null
+  startedAt?: string | null
+}>): void {
+  database.prepare(`insert into mi_analysis_runs
+    (id,schema_version,analysis_kind,module_id,event_group_id,snapshot_id,snapshot_hash,analysis_phase,trigger_key,idempotency_key,status,attempt,policy_version,prompt_version,skill_version,output_schema_version,queued_at,started_at)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    input.id, 1, 'market', input.moduleId ?? null, 'g1', 's1', 'h1', 'initial', input.triggerKey,
+    `idem:${input.id}`, input.status, 1, '1', '1', '1', 1, T0, input.startedAt ?? null
+  )
+}
+
+function workLogRows(database: DatabaseSync): readonly Record<string, unknown>[] {
+  return database.prepare('select * from mi_work_log order by seq asc').all() as Record<string, unknown>[]
+}
+
+describe('W1：账本决策与殿上那一行同生共死', () => {
+  it('账本写下 queued → 一行 rule-trigger，actor 与 status 都抄对', () => {
+    const { database, repository } = seed()
+    repository.appendTriggerLedger({
+      id: 'ledger-1', eventGroupId: 'g1', triggerKey: 'signal.market-state.sharp-move', changeHash: 'c1',
+      decision: 'queued', reasonCode: 'market-state-sharp-move', snapshotHash: null, analysisRunId: null, createdAt: T0
+    })
+
+    const rows = workLogRows(database)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.work_key).toBe('trigger:ledger-1')
+    expect(rows[0]!.revision).toBe(1)
+    expect(rows[0]!.event_kind).toBe('rule-trigger')
+    expect(rows[0]!.status).toBe('queued')
+    expect(rows[0]!.actor_key).toBe('zodiac-rat')
+    expect(String(rows[0]!.trigger_rule_id)).toBe('signal.market-state.sharp-move')
+    expect(String(rows[0]!.title_key)).toMatch(/\.ruleTrigger$/)
+  })
+
+  it('账本改写 queued → skipped：追加第二行，同一个结论重复写不再追加', () => {
+    const { database, repository } = seed()
+    repository.appendTriggerLedger({
+      id: 'ledger-2', eventGroupId: 'g1', triggerKey: 'signal.fear-greed.extreme', changeHash: 'c1',
+      decision: 'queued', reasonCode: 'fear-greed-extreme', snapshotHash: null, analysisRunId: null, createdAt: T0
+    })
+    repository.updateTriggerLedgerDecision('ledger-2', 'skipped', 'day-budget-exhausted')
+
+    const rows = workLogRows(database)
+    expect(rows.map((row) => [row.work_key, row.revision, row.status])).toEqual([
+      ['trigger:ledger-2', 1, 'queued'],
+      ['trigger:ledger-2', 2, 'skipped']
+    ])
+    expect(rows[0]!.actor_key).toBe('zodiac-tiger')
+
+    // 再写一次同样的结论：不追加（第二次显著度闸门重判同一个跳过，不是新事实）。
+    repository.updateTriggerLedgerDecision('ledger-2', 'skipped', 'day-budget-exhausted')
+    expect(workLogRows(database)).toHaveLength(2)
+  })
+})
+
+describe('W2/W3：运行生命周期两行，链身份不变', () => {
+  it('queued → running → failed：同 work_key 两行，失败码进 detail_ref_json', () => {
+    const { database, repository } = seed()
+    insertRun(database, { id: 'run-1', status: 'queued', triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state' })
+
+    expect(repository.claimRun('run-1', T0)).toBe(true)
+    expect(repository.updateRunStatus({ id: 'run-1', status: 'failed', completedAt: T1, failureCode: 'analysis-model-timeout' })).toBe(true)
+
+    const rows = workLogRows(database)
+    expect(rows.map((row) => [row.work_key, row.revision, row.status])).toEqual([
+      ['run:run-1', 1, 'running'],
+      ['run:run-1', 2, 'failed']
+    ])
+    expect(rows[0]!.actor_key).toBe('zodiac-rat')
+    expect(rows[0]!.occurred_at).toBe(T0)
+    expect(JSON.parse(String(rows[1]!.detail_ref_json)).failureCode).toBe('analysis-model-timeout')
+  })
+
+  it('规则触发引起的运行与触发行共用 trigger:<账本行 id>', () => {
+    const { database, repository } = seed()
+    insertRun(database, { id: 'run-2', status: 'queued', triggerKey: 'signal.capital.window-shift', moduleId: 'capital' })
+    repository.appendTriggerLedger({
+      id: 'ledger-3', eventGroupId: 'g1', triggerKey: 'signal.capital.window-shift', changeHash: 'c3',
+      decision: 'queued', reasonCode: 'capital-window-shift', snapshotHash: 'h1', analysisRunId: 'run-2', createdAt: T0
+    })
+
+    expect(repository.claimRun('run-2', T1)).toBe(true)
+    const rows = workLogRows(database)
+    expect(rows.map((row) => [row.work_key, row.revision, row.status])).toEqual([
+      ['trigger:ledger-3', 1, 'queued'],
+      ['trigger:ledger-3', 2, 'running']
+    ])
+    expect(rows[1]!.actor_key).toBe('zodiac-goat')
+  })
+
+  it('没有运行行的拒绝：落一行 refused，链身份是这次拒绝', () => {
+    const { database, repository } = seed()
+    repository.appendRequestRefusal({
+      id: 'refusal-1', occurredAt: T0, triggerKey: 'signal.open-interest.window-gap', moduleId: 'open-interest',
+      reason: 'budget', errorCode: 'day-budget-exhausted', sentenceKey: 'pages.intelligence.workLog.refusal.budget'
+    })
+
+    const rows = workLogRows(database)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.work_key).toBe('refused:refusal-1')
+    expect(rows[0]!.status).toBe('refused')
+    expect(rows[0]!.actor_key).toBe('zodiac-dog')
+  })
+})
+
+describe('W6：启动补记与 W3 的交接', () => {
+  it('被打断的运行：occurred_at 用运行开始时刻、reconciled=true，重复补不加行', () => {
+    const { database, repository } = seed()
+    insertRun(database, { id: 'run-3', status: 'running', triggerKey: 'signal.market-state.range-break', moduleId: 'market-state', startedAt: T0 })
+
+    expect(repository.updateRunStatus({ id: 'run-3', status: 'failed', completedAt: T2, failureCode: 'analysis-run-interrupted', failureDetailCode: 'run-stalled' })).toBe(true)
+
+    const rows = workLogRows(database)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.occurred_at).toBe(T0)
+    expect(rows[0]!.recorded_at).toBe(T2)
+    const detail = JSON.parse(String(rows[0]!.detail_ref_json))
+    expect(detail.reconciled).toBe(true)
+    expect(detail.failureCode).toBe('analysis-run-interrupted')
+
+    // 运行已经终态：对账再跑一次不会再加行。
+    expect(repository.updateRunStatus({ id: 'run-3', status: 'failed', completedAt: T2, failureCode: 'analysis-run-interrupted', failureDetailCode: 'run-stalled' })).toBe(false)
+    expect(workLogRows(database)).toHaveLength(1)
+  })
+})
+
+describe('写点失败 → 整笔回滚', () => {
+  it('日志写不进去时，账本那一行也不留', () => {
+    const sqlite = createMarketAnalysisSqlite(':memory:')
+    const database = sqlite.database
+    migrateAnalysisSchema(database, 7)
+    database.prepare(`insert into mi_analysis_event_groups
+      (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at)
+      values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('g1', 1, 'open', 'market', 'm1', T0, T0, T1, '[]', 0, 0, 1, T0, T0)
+
+    // 写者当场失败（唯一写入口抛错）：账本那一笔必须跟着回滚。
+    const failingStore: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') } }
+    const points = createWorkLogWritePoints({ database, workLog: failingStore })
+
+    expect(() => withWorkLogTransaction(database, () => {
+      database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,delivered_at,evidence_json)
+        values (?,?,?,?,?,?,?,?,?,?,?,?)`).run('ledger-9', 1, 'g1', 'signal.market-state.sharp-move', 'c9', 'queued', 'r', null, null, T0, T0, null)
+      points.triggerDecided({
+        ledgerRowId: 'ledger-9', triggerKey: 'signal.market-state.sharp-move', decision: 'queued',
+        reasonCode: 'r', createdAt: T0
+      })
+    })).toThrow()
+
+    const ledger = database.prepare('select count(*) as count from mi_analysis_trigger_ledger').get() as Record<string, unknown>
+    expect(Number(ledger.count)).toBe(0)
+    expect(workLogRows(database)).toHaveLength(0)
+  })
+})
+
+describe('归属推导不回落', () => {
+  it('认得出的触发键解到对应生肖，认不出的返回 undefined', () => {
+    expect(workLogActorForTrigger('signal.market-state.sharp-move')).toBe('zodiac-rat')
+    expect(workLogActorForTrigger('signal.fear-greed.extreme')).toBe('zodiac-tiger')
+    expect(workLogActorForTrigger('signal.capital.window-shift')).toBe('zodiac-goat')
+    expect(workLogActorForTrigger('signal.open-interest.window-gap')).toBe('zodiac-dog')
+    expect(workLogActorForTrigger('schedule.asia.open')).toBe('zodiac-rooster')
+    expect(workLogActorForTrigger('signal.macro-calendar.release-initial')).toBe('zodiac-dragon')
+    expect(workLogActorForTrigger('news.manual', 'news-sentiment')).toBe('zodiac-monkey')
+    expect(workLogActorForTrigger('something.unregistered')).toBeUndefined()
+  })
+})

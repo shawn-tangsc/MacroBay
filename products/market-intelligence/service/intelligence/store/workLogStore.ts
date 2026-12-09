@@ -131,11 +131,17 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
   function flushPending(): void {
     flushScheduled = false
     if (pendingMaxSeq <= 0) return
-    if (database.isTransaction) return
-    const maxSeq = pendingMaxSeq
-    pendingMaxSeq = 0
-    const present = database.prepare(`select 1 as present from ${workLogPolicy.table} where seq = ?`).get(maxSeq) !== undefined
-    if (present) emitNow(maxSeq)
+    // 库可能已经被关掉（关库发生在微任务之前）：那一刻没有读者可叫醒，静默收手。不包这一层，
+    // 这就是一个未捕获异常，会把已经跑完的用例判成全红。
+    try {
+      if (database.isTransaction) return
+      const maxSeq = pendingMaxSeq
+      pendingMaxSeq = 0
+      const present = database.prepare(`select 1 as present from ${workLogPolicy.table} where seq = ?`).get(maxSeq) !== undefined
+      if (present) emitNow(maxSeq)
+    } catch {
+      pendingMaxSeq = 0
+    }
   }
 
   function appendWorkLog(entry: WorkLogEntryInput): WorkLogAppendedEntry {

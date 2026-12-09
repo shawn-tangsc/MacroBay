@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { withWorkLogTransaction } from './workLogWritePoints'
+
 /**
  * 请求被拒的留痕（用户 2026-12-07）：**独立一张表**，不是运行行。
  *
@@ -32,15 +34,20 @@ export type RequestRefusalInput = Readonly<{
 
 export function createRequestRefusalStore(
   database: DatabaseSync,
-  schemaVersion: number
+  schemaVersion: number,
+  /** W3：被拒也是一次动作的终态（`refused`），与留痕同一笔事务。 */
+  onRecorded?: (value: RequestRefusalInput) => void
 ): Readonly<{
     appendRequestRefusal: (value: RequestRefusalInput) => void
     listRequestRefusals: (limit?: number) => readonly RequestRefusalRow[]
   }> {
   return {
     appendRequestRefusal(value) {
-      database.prepare('insert into mi_analysis_request_refusals (id,schema_version,occurred_at,trigger_key,module_id,reason,error_code,sentence_key,created_at) values (?,?,?,?,?,?,?,?,?)')
-        .run(value.id, schemaVersion, value.occurredAt, value.triggerKey, value.moduleId ?? null, value.reason, value.errorCode, value.sentenceKey, value.occurredAt)
+      withWorkLogTransaction(database, () => {
+        database.prepare('insert into mi_analysis_request_refusals (id,schema_version,occurred_at,trigger_key,module_id,reason,error_code,sentence_key,created_at) values (?,?,?,?,?,?,?,?,?)')
+          .run(value.id, schemaVersion, value.occurredAt, value.triggerKey, value.moduleId ?? null, value.reason, value.errorCode, value.sentenceKey, value.occurredAt)
+        onRecorded?.(value)
+      })
     },
     listRequestRefusals(limit = 50) {
       const rows = database.prepare('select id,occurred_at,trigger_key,module_id,reason,error_code,sentence_key from mi_analysis_request_refusals order by occurred_at desc, id desc limit ?').all(limit) as Record<string, unknown>[]
