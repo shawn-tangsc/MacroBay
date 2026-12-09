@@ -8,9 +8,12 @@ import { nativeTheme, session } from 'electron'
 import { clearLoopbackCookies, createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
 import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypassEmbed/bypassEmbedAppearance'
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
+import { createPresetSync, readSharedWritingBlock, syncPresetsAtStartup } from '../bypassEmbed/bypassEmbedPresetSync'
+import { ensureAgentPresets } from '../bypassEmbed/bypassEmbedPresets'
+import type { PresetWriteResult } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
 import { getPlatformLog } from './platformCore'
-import { resolveProductSkillsRoot } from './productSkillsRoot'
+import { productSkillsRootOf } from '../bypassEmbed/bypassEmbedProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
 import {
@@ -57,6 +60,11 @@ export type BypassEmbedComposition = {
   resolveDshRuntime: (roleKey?: string) => Promise<{ port: DshInvocationPort; botId: string } | undefined>
   /** 旧名，转发到 `resolveDshRuntime()`（默认卯兔），保留给已接的调用方。 */
   resolveDshBriefRuntime: () => Promise<{ port: DshInvocationPort; botId: string } | undefined>
+  /**
+   * 预置写盘 + 需要时重启：启动同步与启动子进程前共用这一处。
+   * 文件变了且它正在跑 → 自动重启子进程（`[bypass-embed] preset-updated → restart`），不要求用户手动重启两遍。
+   */
+  syncPresets: () => PresetWriteResult
 }
 
 export function createBypassEmbedComposition(input: {
@@ -79,7 +87,7 @@ export function createBypassEmbedComposition(input: {
     userDataDir: input.userDataDir,
     isPackaged: input.isPackaged,
     resourcesPath: input.resourcesPath,
-    ...(input.env === undefined ? {} : { env: input.env })
+    ...((input as { env?: Readonly<Record<string, string | undefined>> }).env === undefined ? {} : { env: (input as { env?: Readonly<Record<string, string | undefined>> }).env })
   })
 
   const themeSync = createBypassEmbedThemeSync({
@@ -107,6 +115,8 @@ export function createBypassEmbedComposition(input: {
 
   // 共用写法（构建期注入的那份）：预置智能体与「建角色」两处共用同一个来源，不在别处手抄。
   const sharedWriting = readSharedWritingBlock()
+  /** 技能根只解析一次：子进程与预置写盘读同一份，避免两处各判一个"有没有"。 */
+  const productSkills = productSkillsRootOf(input)
   /** 子进程的家目录：建角色与「角色键→bot id」解析读的是同一处。 */
   const dshHome = join(config.root, 'dsh-home')
 
@@ -124,7 +134,7 @@ export function createBypassEmbedComposition(input: {
     // 技能的来源目录：打包后读 `resourcesPath/skills/product`（由 electron-builder 的 extraResources
     // 拷进去），开发期读仓库路径。两处都没有时记一条具名 warn，**不许静默不挂**——
     // 2026-12-06 用户问「新用户装上是不是默认有技能」时才发现：原来只读 cwd，装完一个技能都读不到。
-    ...productSkillsRootOf(input),
+    ...productSkills,
     // 共用写法：不由平台 import 产品代码（分层规矩），改由构建期脚本 `generate-analyst-shared-writing`
     // 用产品那个唯一来源渲染成文件，这里读文件；文件不在就返回 undefined，预置整块不写并留具名日志。
     sharedWritingBlock: sharedWriting,
@@ -316,6 +326,17 @@ export function createBypassEmbedComposition(input: {
     return host
   }
 
+  /**
+   * 预置写盘（唯一入口）：启动同步与子进程启动前都走它；文件变了且它正在跑时自动重启一次。
+   */
+  const syncPresets = createPresetSync({
+    ensure: () => (sharedWriting === undefined
+      ? 'skipped: shared-writing-missing'
+      : ensureAgentPresets({ dshHome, sharedWritingBlock: sharedWriting, ...(productSkills.skillsRoot === undefined ? {} : { skillsRoot: productSkills.skillsRoot }) })),
+    isRunning: () => ['ready', 'starting'].includes(process.state().status),
+    restart: () => { void process.restart() },
+    log: (event, fields) => { getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) }
+  })
   return {
     /**
      * 按角色键取运行时：同一个 `ensureRunning`（不缓存地址）、同一份角色解析。
@@ -326,6 +347,7 @@ export function createBypassEmbedComposition(input: {
     resolveDshRuntime,
     // 旧名转发：日报那边已接的是这个，别改调用点。
     resolveDshBriefRuntime: async () => resolveDshRuntime(),
+    syncPresets,
     register: (ipcMain) => {
       // 装配期先对齐一次（不依赖用户是否点过这个菜单：themeSource 只是把我们的设置如实告诉渲染层）。
       void themeSync.sync()
@@ -372,48 +394,37 @@ let compositionDeps: BypassEmbedCompositionDeps | null = null
  * 为什么要这层：`app.getPath('userData')` 是**构造期不能读**的那类调用（时机语义），所以路径由
  * 调用方在 app ready 之后传进来；而 `app.ts` 又受体积门禁约束，装配细节不该堆在入口文件里。
  */
-/**
- * 产品技能根的那一次决策：拿得到就给路径，拿不到就记具名 warn 并返回空对象（不挂技能行）。
- *
- * 抽成函数是为了让「打包后读哪里 / 开发期读哪里 / 都没有怎么报」这三件事各自可测，
- * 不再散在装配代码里靠注释说明。
- */
-function productSkillsRootOf(
-  input: Readonly<{ isPackaged: boolean; resourcesPath: string }>
-): { skillsRoot: string } | { skillsRoot: undefined } {
-  const resolved = resolveProductSkillsRoot({
-    packaged: input.isPackaged,
-    cwd: globalThis.process.cwd(),
-    resourcesPath: input.resourcesPath,
-    exists: (path) => existsSync(path)
-  })
-  if (resolved.ok) {
-    // 用户 2026-12-06：「启动时打一行日志，列出本机实际可用的 skill 数量与 id，少一份即异常」。
-    // 这一行就是那份清单：只写 id 与来源，不写内容。
-    const ids = listSkillIds(resolved.root)
-    getPlatformLog().log('info', 'bypass-embed.product-skills', {
-      source: resolved.source, count: ids.length, ids
-    })
-    return { skillsRoot: resolved.root }
-  }
-  getPlatformLog().log('warn', 'bypass-embed.product-skills-missing', { tried: resolved.tried })
-  return { skillsRoot: undefined }
-}
-
-/** 这个根下「有 SKILL.md 的目录名」就是可用的技能 id；读不到就是空（调用方按 0 份记异常）。 */
-function listSkillIds(root: string): string[] {
-  try {
-    return readdirSync(root, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'SKILL.md')))
-      .map((entry) => entry.name)
-      .sort()
-  } catch {
-    return []
-  }
-}
 
 export function configureBypassEmbedComposition(deps: BypassEmbedCompositionDeps): void {
   compositionDeps = deps
+  // 启动即写（幂等）：用户不打开嵌入页也要更新人设与技能目录（用户 2026-12-09）。
+  syncBypassEmbedPresetsOnStartup()
+}
+
+/**
+ * 应用启动就写一次预置，**不等用户打开嵌入页**。没在跑只写盘；已经跑着（热重载/重入）
+ * 就交给 composition 的 `syncPresets()` 判断要不要重启。
+ */
+export function syncBypassEmbedPresetsOnStartup(): void {
+  if (compositionDeps === null) return
+  if (compositionInstance !== null) { compositionInstance.syncPresets(); return }
+  const input = compositionDeps
+  const config = resolveBypassEmbedConfig({
+    userDataDir: input.userDataDir, isPackaged: input.isPackaged, resourcesPath: input.resourcesPath,
+    ...((input as { env?: Readonly<Record<string, string | undefined>> }).env === undefined
+      ? {} : { env: (input as { env?: Readonly<Record<string, string | undefined>> }).env })
+  })
+  const sharedWriting = readSharedWritingBlock()
+  const skillsRoot = productSkillsRootOf(input).skillsRoot
+  const log = (event: string, fields?: Record<string, unknown>): void => {
+    getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})
+  }
+  syncPresetsAtStartup({
+    ensure: () => (sharedWriting === undefined
+      ? 'skipped: shared-writing-missing'
+      : ensureAgentPresets({ dshHome: join(config.root, 'dsh-home'), sharedWritingBlock: sharedWriting, ...(skillsRoot === undefined ? {} : { skillsRoot }) })),
+    log
+  })
 }
 
 export function getBypassEmbedComposition(): BypassEmbedComposition {
@@ -461,18 +472,6 @@ function readChiefAvatar(): { dataUrl: string } | undefined {
     const file = join(globalThis.process.cwd(), 'assets', 'brand', 'chief-avatar.jpg')
     const bytes = readFileSync(file)
     return { dataUrl: `data:image/jpeg;base64,${bytes.toString('base64')}` }
-  } catch {
-    return undefined
-  }
-}
-
-function readSharedWritingBlock(): string | undefined {
-  const fromEnv = globalThis.process.env.MACROBAY_ANALYST_SHARED_WRITING
-  if (fromEnv !== undefined && fromEnv.trim().length > 0) return fromEnv
-  const file = join(globalThis.process.cwd(), 'build', 'analyst-shared-writing.txt')
-  try {
-    const text = readFileSync(file, 'utf8')
-    return text.trim().length > 0 ? text : undefined
   } catch {
     return undefined
   }
