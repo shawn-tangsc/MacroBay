@@ -297,6 +297,7 @@ export function cockpitRenderFromView(
     } as never,
     obs: obsParts.length === 0 ? notConnected : obsParts.join(' · '),
     // 费率按**有效数字**印：4 位小数会把 −0.0042% 压成 0.0000%（2026-12-09 真机）。
+    // 源值是**小数速率**（0.000011），先 ×100 才是百分比，再按 4 位有效数字印（测试锁着这条）。
     fund: funding === null ? notConnected : `${funding < 0 ? '−' : '+'}${significantPercent(funding * 100)}%`,
     fundNegative: funding !== null && funding < 0,
     lv1: view.left.change24hPct === undefined ? notConnected : `${view.left.change24hPct < 0 ? '−' : '+'}${Math.abs(view.left.change24hPct).toFixed(2)}%`,
