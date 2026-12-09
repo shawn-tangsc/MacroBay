@@ -3,66 +3,45 @@
  *
  * 类名归属：`card-status-light` 这个块只在这里定义，壳层与产品侧都不许单独写它的规则。
  *
- * 尺寸：**直径 8px**，外面一圈 1px 半透明描边做对比度托底，总直径 10px。描边用 `box-shadow`
- * 而不是 `border`：`border-box` 会把 8px 的灯芯吃到 6px，形状就不再是「一颗圆」。
- * 光晕与波纹都是**画出去**的（阴影与绝对定位的子节点），不占布局，尺寸档不动。
+ * 形态（用户 2026-12-09 第三次否掉上一版：「你只是把辉光加大了，但是不亮也很丑」）：
+ * **一颗实心、饱和的亮球**，不是「白心 + 色边」，也不是「小芯 + 大雾」。
+ * - 灯芯直径 **12px**（用户当天破一次尺寸档：8 → 12；行高 22 的卡头放得下）。§5 由界面设计同步。
+ * - 底色就是这一档的 tone（满饱和），只在**左上 32%/28%** 放一小块高光做球感——
+ *   高光 32% 就淡没了，够不到圆心：中心那一像素仍是满饱和的档位色（对比度判的就是它）。
+ *   中心仍是同色系的饱和色，不是白点。
+ * - 外发光收到贴边的一点柔光（3px）+ 一层很淡的外沿（7px、≤20%），没有 20–30px 的雾圈。
+ * - 边缘干净：不再加 1px 描边圈（12px 的球在深浅卡面上本来就够分得清）。
+ * - 红档波纹保留：从 12px 扩到约 28px，`prefers-reduced-motion` 下不播。
  *
- * 亮度（用户 2026-12-09 第三次：「灯还是不够亮，能不能再亮一点」，改成「发光珠子」）：
- * - 灯芯是**径向渐变**，不是一块实心色：中心走到近白的热点，边缘回到这一档的 tone 色。
- *   热点用 `color-mix(in oklab, var(--csl-core) 45%, white)` —— **白是物理上限，不是调色板里的
- *   一个颜色**（全文件只有这一处 `white`，由用例守着）；两个主题的中心都朝它走，浅色卡面上
- *   「中心更亮」就是更接近白。
- * - 边缘色 `--csl-lit` = 档位 token 往当前主题的最强墨色混一档：深色主题 35%（提亮），
- *   浅色主题 15%（白底上再往白就是褪色）。色值仍然只有 `--success` / `--caution` /
- *   `--danger` / `--muted` 四个来源，不新造颜色 token。
- * - 边缘色对最不利卡面的对比度：深色 7.19–10.17:1，浅色 5.33–6.16:1（≥4.5:1，由用例算）。
+ * 颜色只从档位 token 推导（`--success` / `--caution` / `--danger` / `--muted`），不新造颜色 token；
+ * 白只出现在高光那一处混色里（物理上限，不是调色板颜色）。
  *
- * 光晕：三层 `box-shadow`（10 / 18+2 / 23+3px，80% / 45% / 34%），颜色由边缘色推导，四档都带；
- * 后两层带 spread：8px 的点用大模糊半径，阴影能量被摊到几十倍面积上——30px 纯模糊实测
- * 外沿只剩 1–2 灰阶，Δ≥8 的可见直径仍停在 20px。spread 把阴影本体撑大才留得住密度。
- * 红档最亮、绿/琥珀同档、灰档最弱。
- *
- * 红档波纹：只在 `tone="bad"` 时渲染（见组件），从灯芯边缘扩到约 26px、opacity .8 → 0，
- * 1.8s 一轮、无限循环；`prefers-reduced-motion: reduce` 下不播，静态光晕保留。
+ * 对比度：底色与最不利卡面 ≥4.5:1（深色 6.9–8.6、浅色 5.0–5.5，由用例按真 token 算）。
  *
  * 位置与间距归调用点：这里只给 `inline-flex; flex: none`，组件不自带 margin。
  */
 .card-status-light {
-  /* 档位色：四档各一处（下面按档位改写），热点、边缘与光晕都从它推导。 */
+  /* 档位色：四档各一处（下面按档位改写）。 */
   --csl-core: var(--muted);
-  /* 光晕强度：默认一套，红档更强、灰档更弱。 */
-  --csl-glow-near: 80%;
-  --csl-glow-mid: 45%;
-  --csl-glow-far: 34%;
-  /* 中心热点：档位色 45% 混白（物理上限）。浅色主题一样朝白走，中心比边缘亮。 */
-  --csl-hot: color-mix(in oklab, var(--csl-core) 45%, white);
-  /* 边缘色：档位色往当前主题的最强墨色混一档（深色提亮、浅色略压实）。 */
-  --csl-lit: color-mix(in srgb, var(--csl-core) 65%, var(--text-strong));
-  position: relative;
+  /* 球体底色：档位色留 88%，往当前主题最强墨色混 12%——深色略提亮、浅色略压实，饱和度不丢。 */
+  --csl-solid: color-mix(in srgb, var(--csl-core) 85%, var(--text-strong));
+  /* 左上高光：球体底色 58% 混白，只做一小块，不是整颗发白。 */
+  --csl-sheen: color-mix(in oklab, var(--csl-solid) 40%, white);
+  /* 贴边柔光与外沿浓度：默认一套，红档更强、灰档更弱。 */
+  --csl-edge: 55%;
+  --csl-outer: 15%;
   display: inline-flex;
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  /*
-   * 一颗珠子：中心热点 → 边缘回到档位色。
-   * `closest-side` 不能省：默认的 `circle` 量到**外接矩形角**，8px 的灯芯上那意味着渐变
-   * 在半径 5.66px 处才走完，可见的 4px 边缘还停在热点与档位色之间——边缘色就不是
-   * `--csl-lit` 了，对比度也量不到要守的那条（实测浅色只有 4.35:1）。
-   */
-  background: radial-gradient(circle closest-side at 50% 50%, var(--csl-hot) 0%, var(--csl-lit) 62%, var(--csl-lit) 100%);
-  /* 第一层是 1px 托底描边（深浅卡上都能看出灯的边界），后三层是光晕。 */
+  background:
+    radial-gradient(circle at 32% 28%, var(--csl-sheen) 0%, transparent 32%),
+    var(--csl-solid);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--text-strong) 22%, transparent),
-    0 0 10px color-mix(in srgb, var(--csl-lit) var(--csl-glow-near), transparent),
-    0 0 18px 2px color-mix(in srgb, var(--csl-lit) var(--csl-glow-mid), transparent),
-    0 0 23px 3px color-mix(in srgb, var(--csl-lit) var(--csl-glow-far), transparent);
+    0 0 3px color-mix(in srgb, var(--csl-solid) var(--csl-edge), transparent),
+    0 0 7px color-mix(in srgb, var(--csl-solid) var(--csl-outer), transparent);
   vertical-align: middle;
-}
-
-/* 浅色主题：白底上再往白提亮就是褪色，边缘只混 15% 拿住 4.5:1 —— 发光靠热点与同色光晕。 */
-:root[data-theme='light'] .card-status-light {
-  --csl-lit: color-mix(in srgb, var(--csl-core) 85%, var(--text-strong));
 }
 
 .card-status-light--ok { --csl-core: var(--success); }
@@ -70,26 +49,23 @@
 .card-status-light--bad {
   --csl-core: var(--danger);
   /* 红档最亮：读失败是四态里唯一要立刻被看见的那一档。 */
-  --csl-glow-near: 92%;
-  --csl-glow-mid: 55%;
-  --csl-glow-far: 42%;
+  --csl-edge: 65%;
+  --csl-outer: 20%;
 }
 .card-status-light--muted {
-  /* 灰档最弱：未接/未启用不该抢眼，但热点与三层光晕都还在，不许看不见。 */
-  --csl-glow-near: 45%;
-  --csl-glow-mid: 24%;
-  --csl-glow-far: 12%;
+  /* 灰档最弱：未接/未启用不该抢眼，但球体与那点柔光都还在。 */
+  --csl-edge: 35%;
+  --csl-outer: 8%;
 }
 
 /*
  * 读失败的波纹：调用点只在 `tone="bad"` 时渲染这颗节点，所以类名本身不按档位加。
- * 从灯芯边缘（8px）扩到约 26px（scale 3.25），1.8s 一轮、无限循环，不接指针事件。
- * 起始 opacity .8：.7 在 1x 上仍然偏淡，看不出「在报警」。
+ * 从灯芯边缘（12px）扩到约 28px（scale 2.333），1.8s 一轮、无限循环，不接指针事件。
  */
 .card-status-light__ripple {
   position: absolute;
   inset: 0;
-  border: 1px solid var(--csl-lit);
+  border: 1px solid var(--csl-solid);
   border-radius: 50%;
   opacity: 0;
   animation: card-status-light-ripple 1.8s ease-out infinite;
@@ -99,7 +75,7 @@
 @keyframes card-status-light-ripple {
   0% { opacity: 0.8; transform: scale(1); }
   70% { opacity: 0.22; }
-  100% { opacity: 0; transform: scale(3.25); }
+  100% { opacity: 0; transform: scale(2.333); }
 }
 
 /* 键盘读者拿到那句提示时，焦点要看得见（灯本身不可点，但它是可聚焦的说明入口）。 */
@@ -108,7 +84,7 @@
   outline-offset: 2px;
 }
 
-/* 动效去掉，信息不丢：那颗灯仍然是「读失败」，只是不再呼吸；静态光晕照旧。 */
+/* 动效去掉，信息不丢：那颗灯仍然是「读失败」，只是不再呼吸；静态柔光照旧。 */
 @media (prefers-reduced-motion: reduce) {
   .card-status-light__ripple {
     animation: none;

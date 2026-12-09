@@ -35,30 +35,31 @@ that job to callers would mean every product writes its own four synonyms for th
 
 ## How it is painted
 
-A **glowing bead**, not a flat disc (user, 2026-12-09: "the light is still not bright enough"):
+A **solid, saturated bead** (user, 2026-12-09, rejecting the previous version: "you just made the
+glow bigger, it is still not bright and it looks ugly"):
 
-- **Core:** a radial gradient. The centre is a hot spot `color-mix(in oklab, <tone> 45%, white)`;
-  the rim returns to the tone colour. `white` appears exactly once — it is the physical ceiling, not
-  a palette colour, and both themes' centres move toward it.
-- **Rim colour:** the tone token mixed one step toward the theme's strongest ink — 35% in the dark
-  theme (brighter), 15% in the light theme (lifting toward white on a white card is fading). Colour
-  sources stay `--success` / `--caution` / `--danger` / `--muted`.
-- **Glow:** three `box-shadow` layers (10 / 18+2 / 23+3px, 80% / 45% / 34%) derived from the rim
-  colour. All four tones carry it; red is brightest, green and amber share a step, grey is weakest.
-  The outer two carry spread: a large blur on an 8px dot spreads its energy over tens of times the
-  area — 30px of plain blur leaves 1–2 grey steps at the edge, so the Δ≥8 diameter stays at 20px.
-- **Red ripple:** the concentric ring node is rendered only for `tone="bad"`, expanding from the core
-  edge to about 26px, opacity .8 → 0, one 1.8s cycle, infinite. Under
-  `prefers-reduced-motion: reduce` it does not play; the static glow stays.
+- **12px core** (a one-off size-tier change that day: 8 → 12; a 22px card header has room; §5 is
+  synced by the UI line).
+- **Solid:** the fill is the tone itself, mixed only 15% toward the theme's strongest ink for a little
+  depth — not "white centre plus coloured rim", and not washed out.
+- **Sphere feel:** one small sheen at 32%/28%, fading out by 32%, so it never reaches the middle —
+  the centre pixel stays the saturated tone, which is the pixel the contrast judgement uses.
+- **No big haze:** a 3px soft edge (55%) plus one faint 7px rim (15%). Measured 2px outside the core
+  the difference is 6 grey steps, 4px out it is ≤2; the outer light radius is about 3–4px.
+- **Red ripple:** the concentric ring node is rendered only for `tone="bad"`, expanding from 12px to
+  about 28px, opacity .8 → 0, one 1.8s cycle, infinite. Under `prefers-reduced-motion: reduce` it
+  does not play; the static soft edge stays.
 
-Measured (1x, real tokens plus this component's stylesheet, headless render at 140×140):
+Measured (1x, real palette values and this component's stylesheet, headless render at 140×140):
 
-| | Centre peak channel | Rim contrast against the card | Visible glow diameter (Δ≥8 grey steps) |
-| --- | --- | --- | --- |
-| Dark | 207–245 / 255 | 6.54–9.20 : 1 | 30–34px (grey 18px) |
-| Light | 166–220 / 255 | 4.72–5.58 : 1 | 34–38px (grey 22px) |
+| | Centre | Rim | Contrast to the card | Outer light radius |
+| --- | --- | --- | --- | --- |
+| Dark green | `#5cc985` | `#57be7e` | 8.59 : 1 | ~3–4px |
+| Dark red | `#e56569` | `#da6064` | 5.42 : 1 | ~4px |
+| Light green | `#2b6e47` | `#367551` | 5.74 : 1 | ~3–4px |
+| Light red | `#ac2e34` | `#af383e` | 6.16 : 1 | ~4px |
 
-The 4.5:1 threshold is enforced by `cardStatusLightVisual.test.ts`, computed from the real tokens —
+The 4.5:1 threshold is enforced by `cardStatusLightVisual.test.ts`, computed from the real palette —
 changing a tone colour or the mix share turns it red.
 
 ## Class names
@@ -67,6 +68,6 @@ changing a tone colour or the mix share turns it red.
 
 ## Dimensions
 
-8px diameter, with a 1px translucent ring drawn as `box-shadow` (a border would eat the 8px down to
-6px under `border-box`); total footprint 10px. Glow and ripple are painted outside the box and take
-no layout space.
+**12px** diameter (before 2026-12-09 it was 8px plus a 1px ring, 10px in total). The ring is gone: a
+12px solid bead is already distinguishable on both card faces. Soft edge and ripple are painted
+outside the box and take no layout space.

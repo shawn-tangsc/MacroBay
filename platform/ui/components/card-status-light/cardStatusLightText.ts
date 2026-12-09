@@ -68,14 +68,14 @@ export type CardStatusLightHintKey = (typeof CARD_STATUS_LIGHT_HINT_KEYS)[number
 const ZH_CN: Record<CardStatusLightHintKey, string> = {
   'ui.cardStatus.hint.ok': '这项数据最近一次读取正常',
   'ui.cardStatus.hint.warn': '这项数据可能不是最新的，或已降级读取',
-  'ui.cardStatus.hint.bad': '这项数据这次没读到，卡片里显示的不是最新值',
+  'ui.cardStatus.hint.bad': '这张卡的数据源都连不上',
   'ui.cardStatus.hint.muted': '这项数据还没接入或未启用'
 }
 
 const EN_US: Record<CardStatusLightHintKey, string> = {
   'ui.cardStatus.hint.ok': 'This data read normally the last time',
   'ui.cardStatus.hint.warn': 'This data may be out of date, or was read in a degraded way',
-  'ui.cardStatus.hint.bad': 'This data could not be read this time; the card is not showing the latest values',
+  'ui.cardStatus.hint.bad': "This card's data sources cannot be reached",
   'ui.cardStatus.hint.muted': 'This data is not connected or not enabled yet'
 }
 
