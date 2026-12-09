@@ -1,6 +1,6 @@
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
-import { dragonWorkOf } from './analysisDragonWork'
+import { dragonGapsOf, dragonPricingOf, dragonSectionSources, dragonSurpriseOf, dragonWorkOf } from './analysisDragonWork'
 
 import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
@@ -57,6 +57,18 @@ export type DialogueRecord = Readonly<{
     sessionNarrative: Readonly<Record<string, unknown>>
   }>
 }>
+
+/** 段→问 的映射反过来：问→段，好把执行层回传的证据挂到段上。 */
+function invertSectionSources(
+  evidence: Readonly<Partial<Record<string, readonly string[]>>>
+): Readonly<Partial<Record<string, readonly string[]>>> {
+  const byQuestion: Record<string, readonly string[]> = {}
+  for (const [key, question] of Object.entries(dragonSectionSources) as [string, string][]) {
+    const refs = evidence[question]
+    if (refs !== undefined) byQuestion[question] = refs
+  }
+  return byQuestion
+}
 
 /** 七问里某段没答：按缺口三态写一句，不留空段（与四段渲染的缺口句同一口径）。 */
 /**
@@ -176,6 +188,10 @@ export function dialogueRecordOf(input: Readonly<{
   triggerBasis?: Readonly<{ ruleId: string; dataDay?: string; readings: readonly Readonly<{ key: string; value: number }>[] }>
   repository?: AnalysisOrchestratorRepository
   run?: Readonly<{ id: string; eventGroupId: string; triggerKey?: string | null }>
+  /** 本次快照的事实（辰龙六段的结构化量与每段证据都从这里取；别的档不用）。 */
+  facts?: readonly Readonly<{ metric: string; value: unknown; observedAt?: string | null }>[]
+  /** 段的观测时刻（缺口用）：取本次运行的 asOf。 */
+  observedAt?: string
 }>): DialogueRecord {
   const triggerBasis = input.triggerBasis ?? narrativeTriggerBasisOf(input.repository, input.run)
   const { dialogue, profile } = input
@@ -207,7 +223,11 @@ export function dialogueRecordOf(input: Readonly<{
     ? undefined
     : dragonWorkOf({
       order: profile.dragonSectionOrder,
-      answers: dialogue.answers as Readonly<Partial<Record<string, string>>>
+      answers: dialogue.answers as Readonly<Partial<Record<string, string>>>,
+      // 每一段挂它自己那一问引用的证据（执行层回传），同一个数只挂它自己的。
+      ...(dialogue.sectionEvidence === undefined ? {} : { evidenceRefsByQuestion: invertSectionSources(dialogue.sectionEvidence) }),
+      ...(dialogue.gaps === undefined ? {} : { gaps: dragonGapsOf({ gaps: dialogue.gaps, observedAt: input.observedAt ?? new Date().toISOString() }) }),
+      ...(input.facts === undefined ? {} : { surprise: dragonSurpriseOf(input.facts), pricing: dragonPricingOf(input.facts) })
     })
   /**
    * 四段属于哪一档（写进记录，渲染按它选标题）：**每一档都写**（用户 2026-12-07 11:3x）。

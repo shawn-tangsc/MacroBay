@@ -51,6 +51,11 @@ export type SessionDialogueOutcome =
      * 那一档；按入参的档位建记录，`conclusion` 在完整版里不存在，整条结论就落成缺口句。
      */
     profileId: SessionProfileId
+    /**
+     * 每一问引用到的切片证据（2026-12-09）：记录层要把「这一段用的是哪几条证据」原样落库，
+     * 同一只数只挂它自己那一条。空数组＝这一问没有挂证据（不代表编造）。
+     */
+    sectionEvidence?: Readonly<Partial<Record<string, readonly string[]>>>
     /** 自审那一回合的结果（只有寅虎那档跑）；它是事后事实，`unresolved` 也照发。 */
     selfReview?: SelfReviewRecord
   }>
@@ -273,6 +278,10 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     : undefined
   return {
     kind: 'ok', narrative: review?.narrative ?? dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps,
+    sectionEvidence: Object.fromEntries(slices.map(slice => [
+      slice.id,
+      [...new Set(slice.facts.flatMap(fact => fact.evidenceRefId === null || fact.evidenceRefId === undefined ? [] : [fact.evidenceRefId]))]
+    ])),
     profileId: profile.id,
     ...(review === undefined ? {} : { selfReview: review.record }),
     ...(authorBotId === undefined ? {} : { authorBotId })

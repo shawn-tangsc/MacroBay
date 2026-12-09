@@ -69,3 +69,70 @@ export function dragonWorkOf(input: Readonly<{
 export function isDragonGapCode(value: string): value is DragonGapCode {
   return (dragonGapCodes as readonly string[]).includes(value)
 }
+
+/** 事件事实 → 意外段的结构化量（取不到就不写这一项；不做任何内容判定）。 */
+export function dragonSurpriseOf(facts: readonly Readonly<{ metric: string; value: unknown }>[]): DragonWork['surprise'] | undefined {
+  const number = (metric: string): number | undefined => {
+    const fact = facts.find(candidate => candidate.metric === metric)
+    const value = typeof fact?.value === 'number' ? fact.value : Number(fact?.value)
+    return Number.isFinite(value) ? value : undefined
+  }
+  const actual = number('actual')
+  if (actual === undefined) return undefined
+  const consensus = number('consensus')
+  const deviation = consensus === undefined ? undefined : Math.round((actual - consensus) * 100) / 100
+  return {
+    actual,
+    ...(consensus === undefined ? {} : { consensus }),
+    ...(number('previous') === undefined ? {} : { previous: number('previous') }),
+    ...(number('revision') === undefined ? {} : { revision: number('revision') }),
+    ...(deviation === undefined ? {} : { deviation }),
+    ...(deviation === undefined ? {} : { direction: deviation > 0 ? 'above' as const : deviation < 0 ? 'below' as const : 'inline' as const })
+  }
+}
+
+/** 政策路径事实 → 定价段的结构化量（取不到就不写这一项）。 */
+export function dragonPricingOf(facts: readonly Readonly<{ metric: string; value: unknown; observedAt?: string | null }>[]): DragonWork['pricing'] | undefined {
+  const fact = (metric: string) => facts.find(candidate => candidate.metric === metric)
+  const numeric = (metric: string): number | undefined => {
+    const value = fact(metric)?.value
+    const number = typeof value === 'number' ? value : Number(value)
+    return Number.isFinite(number) ? number : undefined
+  }
+  const range = fact('policy-target-range')?.value
+  const probability = numeric('policy-implied-probability')
+  const change = numeric('policy-expectation-change-24h')
+  const asOf = fact('policy-implied-probability')?.observedAt ?? undefined
+  if (range === undefined && probability === undefined && change === undefined) return undefined
+  return {
+    ...(typeof range === 'string' ? { policyRange: range } : {}),
+    ...(probability === undefined ? {} : { impliedProbability: probability }),
+    ...(change === undefined ? {} : { impliedChangeBp: change }),
+    ...(asOf === undefined || asOf === null ? {} : { asOf })
+  }
+}
+
+/**
+ * 问答缺口 → 六段的具名缺口（只取闭集里的五个；段身份由问题映射表给）。
+ * **「没查」与「真没有」分开**：不在映射里的原因不造缺口，那一段就不写。
+ */
+export function dragonGapsOf(input: Readonly<{
+  gaps: readonly Readonly<{ questionId: string; reason: string }>[]
+  observedAt: string
+}>): Readonly<Partial<Record<DragonSectionKey, DragonGap>>> {
+  const codeOf = (reason: string): DragonGapCode | undefined => {
+    if (reason === 'slice-empty') return 'no-new-reading'
+    if (['timeout', 'threw', 'text-invoker-missing', 'model-not-ready', 'empty-answer', 'empty-answer-after-retry'].includes(reason)) return 'read-failed'
+    return undefined
+  }
+  const byQuestion = new Map(input.gaps.map(gap => [gap.questionId, gap.reason]))
+  const result: Partial<Record<DragonSectionKey, DragonGap>> = {}
+  for (const [key, question] of Object.entries(dragonSectionSources) as [DragonSectionKey, string][]) {
+    const reason = byQuestion.get(question)
+    if (reason === undefined) continue
+    const code = codeOf(reason)
+    if (code === undefined) continue
+    result[key] = { code, tried: [question], observedAt: input.observedAt }
+  }
+  return result
+}

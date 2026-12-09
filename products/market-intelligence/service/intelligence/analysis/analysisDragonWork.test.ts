@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dragonGapCodes, dragonWorkOf, isDragonGapCode } from './analysisDragonWork'
+import { dragonGapCodes, dragonPricingOf, dragonSurpriseOf, dragonWorkOf, isDragonGapCode } from './analysisDragonWork'
 import { calendarEventProfile } from './analysisSessionProfiles.calendar'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 
@@ -56,5 +56,58 @@ describe('辰龙六段记录', () => {
     const dragon = (record.value as { dragonWork?: { sections: readonly { key: string }[] } }).dragonWork
     expect(dragon).toBeDefined()
     expect(dragon!.sections.map(section => section.key)).toEqual(['surprise', 'pricing', 'transmission', 'invalidation'])
+  })
+})
+
+/** 结构化量与每段证据（Chief 2026-12-09 四次补齐里的 1、2、3）。 */
+describe('意外/定价的结构化量与每段证据', () => {
+  const eventFacts = [
+    { metric: 'actual', value: 55.4 },
+    { metric: 'consensus', value: 55.0 },
+    { metric: 'previous', value: 55.5 }
+  ]
+
+  it('① 有事件事实时 surprise 六个字段是真值（取不到的字段就不写）', () => {
+    const surprise = dragonSurpriseOf(eventFacts)!
+    expect(surprise).toEqual({ actual: 55.4, consensus: 55, previous: 55.5, deviation: 0.4, direction: 'above' })
+    expect(surprise.revision).toBeUndefined()
+    // 没有 actual 就不写这一段（只记录、不编）。
+    expect(dragonSurpriseOf([{ metric: 'consensus', value: 55 }])).toBeUndefined()
+  })
+
+  it('定价段从政策路径事实取真值', () => {
+    const pricing = dragonPricingOf([
+      { metric: 'policy-target-range', value: '3.75%-4.00%', observedAt: '2026-12-09T00:00:00.000Z' },
+      { metric: 'policy-implied-probability', value: 97, observedAt: '2026-12-09T00:00:00.000Z' },
+      { metric: 'policy-expectation-change-24h', value: -0.1 }
+    ])!
+    expect(pricing).toEqual({ policyRange: '3.75%-4.00%', impliedProbability: 97, impliedChangeBp: -0.1, asOf: '2026-12-09T00:00:00.000Z' })
+    expect(dragonPricingOf([])).toBeUndefined()
+  })
+
+  it('② 段里挂执行层回传的证据；③ 缺口只在真缺时出现且码在闭集里', () => {
+    const record = dialogueRecordOf({
+      dialogue: {
+        kind: 'ok',
+        narrative: { previous: '', judgement: '', expectation: '', plan: '', direction: '震荡' },
+        sessionPlan: { suggested: 's', avoid: 'a' },
+        answers: { event: answers.event, transmission: answers.transmission },
+        gaps: [{ questionId: 'pricing', reason: 'slice-empty' }],
+        sectionEvidence: { event: ['e1', 'e2'], pricing: [], transmission: ['e9'] },
+        profileId: 'calendar-event'
+      } as never,
+      profile: calendarEventProfile,
+      facts: eventFacts,
+      observedAt: '2026-12-09T00:00:00.000Z'
+    })
+    const dragon = (record.value as { dragonWork?: { sections: readonly { key: string; evidenceRefs: readonly string[]; gap?: { code: string } }[]; surprise?: unknown } }).dragonWork!
+    const surprise = dragon.sections.find(section => section.key === 'surprise')!
+    expect(surprise.evidenceRefs).toEqual(['e1', 'e2'])
+    const pricing = dragon.sections.find(section => section.key === 'pricing')!
+    expect(pricing.gap?.code).toBe('no-new-reading')
+    expect(dragonGapCodes).toContain(pricing.gap!.code)
+    // 没有缺口的段不带 gap 键。
+    expect(surprise.gap).toBeUndefined()
+    expect(dragon.surprise).toMatchObject({ actual: 55.4, direction: 'above' })
   })
 })
