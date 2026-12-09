@@ -294,7 +294,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   return (
     <section className="mi-positioning-panel" data-state={positioning.state} data-funding-state={funding.state} data-window={window}
       data-stale={available && positioning.staleSince ? 'true' : undefined}>
-      {header(
+      {embedded ? null : header(
         <>
           {pointAt
             ? <small className="mi-positioning-panel__asof">{text.observedAt} {formatTime(pointAt)}
