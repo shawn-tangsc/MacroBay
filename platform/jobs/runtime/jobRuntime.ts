@@ -19,13 +19,7 @@ import { createJobRunStore } from './jobRunStore'
 import type { JobRunStore } from './jobRunStore'
 import { createIntervalHistoryPorts } from './jobIntervalHistory'
 import { createJobScheduler } from './jobScheduler'
-import {
-  awaitStartupQuietGate,
-  type DispatchOrigin,
-  type EnqueueDefinitionOptions,
-  type EnqueueManualOptions,
-  type StartupQuietGate
-} from './startupQuietWindow'
+import { withStartupQuiet, awaitStartupQuietWindow, type EnqueueDefinitionOptions, type EnqueueManualOptions, type StartupQuietGate } from './jobDispatchDeferral'
 
 export type JobRuntime = {
   registerHandler: (handlerId: string, handler: JobHandler) => void
@@ -33,10 +27,8 @@ export type JobRuntime = {
   removeSchedule: (definitionId: string) => void
   /** Definitions currently registered with the runtime scheduler, with their audience. */
   listSchedules: () => readonly ScheduledJobDefinition[]
-  /** 运行已注册作业一次；默认是用户语义（不进静默窗），自动路径传 `deferDuringStartupQuiet`。 */
   enqueueManual: (definitionId: string, options?: EnqueueManualOptions) => Promise<JobRunRecord>
   enqueueStartup: (definitionId: string) => Promise<JobRunRecord>
-  /** 一次性运行；默认进静默窗，用户动作传 `bypassStartupQuiet: true` 立刻派发。 */
   enqueueDefinition: (definition: JobDefinition, options?: EnqueueDefinitionOptions) => Promise<JobRunRecord>
   waitForRunTerminal: (runId: string, options?: WaitForRunTerminalOptions) => Promise<JobRunTerminalObservation>
   cancel: (runId: string, reason?: JobCancelReason) => void
@@ -91,7 +83,6 @@ export type JobRuntimeOptions = {
    * 一次通知失败不该让一个定时任务停摆。
    */
   onRunTerminal?: (input: JobRunTerminalHookInput) => void
-  /** 启动静默窗：首帧后一小段时间内，**后台**作业等窗口结束再跑（策略在 startupQuietWindow）。 */
   startupGate?: StartupQuietGate
 }
 
@@ -117,7 +108,8 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
   const scheduler = createJobScheduler({
     enqueue: async (definition) => {
       if (stopped) return
-      await dispatch(definition, 'scheduled')
+      if (!(await awaitStartupQuietWindow({ gate: options.startupGate, definitionId: definition.id, coalesce: true }))) return
+      await dispatch(definition)
     },
     isLocked: (key) => lock.isLocked(key),
     // 间隔排期的重挂读落盘记录（上次完成 + 间隔），不读「注册的此刻」；细节在 jobIntervalHistory。
@@ -136,7 +128,7 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
     }
   }
 
-  return {
+  return withStartupQuiet({
     registerHandler(handlerId, handler) {
       registry.register(handlerId, handler)
     },
@@ -152,11 +144,10 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
     listSchedules() {
       return [...definitions.values()]
     },
-    async enqueueManual(definitionId, manualOptions) {
+    async enqueueManual(definitionId) {
       const definition = requireDefinition(definitions, definitionId)
       assertHandlerRegistered(registry, definition.handlerId)
-      // 默认是用户点的「立即运行」：不受静默窗限制（判据 d）；自动路径显式要求推迟。
-      return dispatch(definition, manualOptions?.deferDuringStartupQuiet === true ? 'scheduled' : 'manual')
+      return dispatch(definition)
     },
     async enqueueStartup(definitionId) {
       const definition = requireDefinition(definitions, definitionId)
@@ -164,12 +155,11 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
       if (definition.trigger.kind !== 'startup') {
         throw new Error(`Startup trigger is not configured for "${definitionId}".`)
       }
-      return dispatch(definition, 'startup')
+      return dispatch(definition)
     },
-    async enqueueDefinition(definition, options) {
+    async enqueueDefinition(definition) {
       assertHandlerRegistered(registry, definition.handlerId)
-      // 用户动作（回放、立即运行某个任务）显式 bypass；流水线与启动补采仍进静默窗。
-      return dispatch(definition, options?.bypassStartupQuiet === true ? 'manual' : 'definition')
+      return dispatch(definition)
     },
     waitForRunTerminal(runId, options) {
       const run = store.getRun(runId)
@@ -248,19 +238,10 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
     markRunningForTest(runId) {
       store.markRunning(runId)
     }
-  }
+  }, options.startupGate)
 
-  async function dispatch(definition: JobDefinition, origin: DispatchOrigin = 'scheduled'): Promise<JobRunRecord> {
+  async function dispatch(definition: JobDefinition): Promise<JobRunRecord> {
     if (stopped) {
-      throw new Error(`Job runtime is stopped.`)
-    }
-    // 启动静默窗：后台作业等到窗口结束再跑（不丢、不重复）；用户主动的不进窗。
-    if ((await awaitStartupQuietGate({
-      gate: options.startupGate,
-      origin,
-      definitionId: definition.id,
-      isStopped: () => stopped
-    })) === 'stopped') {
       throw new Error(`Job runtime is stopped.`)
     }
     const run = store.createRun(toRunInput(definition))

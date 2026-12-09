@@ -113,6 +113,32 @@ describe('作业运行时的启动静默窗', () => {
     expect(runs).toEqual(['one-shot', 'one-shot'])
   })
 
+  it('定时触发在窗口内只留一次待跑：窗口一开不会同时跑 N 份', async () => {
+    const runs: string[] = []
+    const gate = createStartupQuietWindow({})
+    const runtime = createJobRuntime({ startupGate: gate })
+    runtime.registerHandler('collect', async () => {
+      runs.push('collect')
+    })
+    setSchedule(runtime, {
+      ...definition('job-interval', 'collect'),
+      trigger: { kind: 'interval', intervalMs: 1_000, anchor: 'lastStart' }
+    })
+
+    gate.arm()
+    await vi.advanceTimersByTimeAsync(9_000)
+    // 9 次 tick 都落在窗口里：一次都不跑
+    expect(runs).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    await flushUntil(() => runs.length > 0)
+    runtime.stopAll()
+    // 合并后最多两次：窗口内那次待跑 + 窗口结束那一刻正好到点的那一跳。
+    // 关键是**不是 9 次**——不合并的话，9 次 tick 会在窗口一开同时跑 9 份。
+    expect(runs.length).toBeLessThanOrEqual(2)
+    expect(runs.every((entry) => entry === 'collect')).toBe(true)
+  })
+
   it('没有静默窗时后台作业照旧立刻跑（默认行为不变）', async () => {
     const runs: string[] = []
     const runtime = createJobRuntime()
@@ -125,6 +151,13 @@ describe('作业运行时的启动静默窗', () => {
     expect(runs).toEqual(['model-call'])
   })
 })
+
+async function flushUntil(condition: () => boolean): Promise<void> {
+  for (let round = 0; round < 50; round += 1) {
+    if (condition()) return
+    await vi.advanceTimersByTimeAsync(0)
+  }
+}
 
 function setSchedule(runtime: ReturnType<typeof createJobRuntime>, definition: object): void {
   runtime.setSchedule({ ...definition, audience: 'user' } as never)

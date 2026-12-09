@@ -61,9 +61,6 @@ export function createStartupQuietWindow(input: {
   }
 }
 
-/** 一次派发是从哪来的：只有 `manual`（用户点的）不受静默窗限制。 */
-export type DispatchOrigin = 'scheduled' | 'startup' | 'definition' | 'manual'
-
 /** 作业运行时需要的最小契约（`createStartupQuietWindow()` 是生产实现）。 */
 export type StartupQuietGate = Readonly<{
   isClosed: () => boolean
@@ -79,20 +76,35 @@ export type EnqueueDefinitionOptions = { bypassStartupQuiet?: boolean }
 export type EnqueueManualOptions = { deferDuringStartupQuiet?: boolean }
 
 /**
- * 后台派发要不要先等静默窗。
- *
- * 放在这里而不是作业运行时里的理由：这是**静默窗的策略**，作业运行时只负责在派发口调用它；
- * 策略与实现同处一个模块，改动窗口语义时不必去读 500 行的运行时。
+ * 等到静默窗结束（没关窗就立刻返回）。调用方决定谁该等——「谁是用户」属于入口语义，
+ * 归 `jobDispatchDeferral`；这里只管「等」。
  */
-export async function awaitStartupQuietGate(input: {
+export async function awaitStartupQuietWindow(input: {
   gate: StartupQuietGate | undefined
-  origin: DispatchOrigin
   definitionId: string
-  /** 等待期间运行时可能被停掉：由调用方给一个现取的判断。 */
-  isStopped: () => boolean
-}): Promise<'proceed' | 'stopped'> {
-  if (input.origin === 'manual' || input.gate === undefined || !input.gate.isClosed()) return 'proceed'
+  /**
+   * 定时触发用：窗口内同一作业只留**一次**待跑（多出来的 tick 返回 false，不排队）。
+   * 不合并的话，1 秒一次的间隔作业会在 10 秒窗内排下 10 次，窗口一开同时跑 10 份。
+   */
+  coalesce?: boolean
+}): Promise<boolean> {
+  if (input.gate === undefined || !input.gate.isClosed()) return true
   input.gate.reportDeferred(input.definitionId)
-  await input.gate.wait()
-  return input.isStopped() ? 'stopped' : 'proceed'
+  if (input.coalesce !== true) {
+    await input.gate.wait()
+    return true
+  }
+  const waiting = pendingByGate.get(input.gate) ?? new Set<string>()
+  pendingByGate.set(input.gate, waiting)
+  if (waiting.has(input.definitionId)) return false
+  waiting.add(input.definitionId)
+  try {
+    await input.gate.wait()
+    return true
+  } finally {
+    waiting.delete(input.definitionId)
+  }
 }
+
+/** 每个窗口各自记「已经有人在等」的作业（一个应用一份窗口，不会跨应用串）。 */
+const pendingByGate = new WeakMap<StartupQuietGate, Set<string>>()
