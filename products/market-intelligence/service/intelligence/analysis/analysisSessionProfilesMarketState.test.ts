@@ -158,15 +158,15 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
       language: 'zh-CN', profile: marketStateProfile, signal: undefined, now: () => '2026-12-06T23:00:00.000Z',
       invokeText: vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
         const id = cueOf(messages.map(message => message.content).join('\n'))
-        // 模型硬写「偏多」——代码必须把它压成「暂不判断」。
+        // 模型写了「偏多」——代码**不许**改写它的结论（2026-12-09：不许用固定规则卡 AI 输出）。
         return { ok: true as const, text: id === 'chip' ? '方向：偏多｜置信度：高' : (answersById[id] ?? '') }
       })
     })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(result.directionJudgeable).toBe(false)
     const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
-    expect(record.direction).toBe('undecided')
+    // 数据只有 24 小时一档时「该不该给方向」由题面要求模型自己判；代码不覆盖、不降级、不丢段。
+    expect(record.direction).toBe('bullish')
   })
 
   it('treats “read but matches no combination” as an answer, not a gap', async () => {

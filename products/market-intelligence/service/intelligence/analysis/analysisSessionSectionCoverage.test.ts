@@ -21,7 +21,6 @@ const okDialogue = (answers: Record<string, string>): Extract<SessionDialogueOut
   sessionPlan: { suggested: '', avoid: '' },
   answers,
   gaps: [],
-  directionJudgeable: true,
   profileId: 'capital'
 })
 

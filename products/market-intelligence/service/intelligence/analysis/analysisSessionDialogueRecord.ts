@@ -177,7 +177,9 @@ export function dialogueRecordOf(input: Readonly<{
   const triggerBasis = input.triggerBasis ?? narrativeTriggerBasisOf(input.repository, input.run)
   const { dialogue, profile } = input
   // 数据不够判方向时，芯片一律「暂不判断」——不让模型用一句话把不确定性说成方向。
-  const direction = dialogue.directionJudgeable === false ? 'undecided' : directionOf(dialogue.narrative)
+  // 芯片就是模型给的那一行，代码不改写它（用户 2026-12-09：不许用固定规则卡 AI 输出）。
+  // 判不出方向这件事写在题面里（「判不出方向写『暂不判断』」），不靠这里兜。
+  const direction = directionOf(dialogue.narrative)
   /**
    * 四段由**配置**合成（2026-12-06 23:0x 参数化）：一段可以由一问或多问组成
    * （发布解读的「传导与定价」就是两问拼的），拼法是配置里的 `sections.from`。
