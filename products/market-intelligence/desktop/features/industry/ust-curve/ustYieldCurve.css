@@ -22,6 +22,8 @@
 /* 卡头一行 22（§5）：标记/名字/ⓘ 都是 22，一行装得下。 */
 .mi-ust__head { min-height: 22px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .mi-ust__heading { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+/* ⓘ 与警告灯是一组：组内 6（§5 卡头顺序：卡名 → ⓘ 4 → 灯 6），组外仍归 heading 的 4。 */
+.mi-ust__status { display: inline-flex; align-items: center; gap: 6px; }
 .mi-ust__heading h3 {
   margin: 0; font-size: var(--font-card-title); line-height: var(--line-card-title);
   font-weight: 650; color: var(--text);

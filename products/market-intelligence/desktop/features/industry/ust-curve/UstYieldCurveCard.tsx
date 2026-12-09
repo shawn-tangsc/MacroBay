@@ -7,9 +7,11 @@ import { StateView } from '@platform/ui/components/state'
 import { LoadingState } from '@platform/ui/components/loading'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { helpTrigger } from '@platform/ui/components/popover'
+import { CardStatusLight } from '@platform/ui/components/card-status-light'
 import { STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state/stateViewText'
 
 import type { MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
+import { tradingSessionsBehind } from '../../../../service/intelligence/macro-calendar/tradingDayCalendar'
 import { UstCurveChart } from './UstCurveChart'
 import {
   buildUstCurve, buildUstRows, ustChangeWindows, ustCurveRanges, ustHasAnyReading, ustHasCurveLines,
@@ -60,10 +62,32 @@ export function UstYieldCurveCard({
     [snapshot, admittedSeriesIds])
   const curve = useMemo(() => buildUstCurve({ rows, range, mode }), [rows, range, mode])
 
+  /**
+   * 警告灯的四档（用户 2026-12-09：每张模块卡名字后面都要有）——**按卡的真实状态算**，不拍：
+   * 源没启用 / 还在读 → `muted`（这时候没有可判断的东西）；整块读不到 → `bad`；
+   * 读到了但是空、或者最新一条落后两个交易日以上（源停更）→ `warn`；正常 → `ok`。
+   *
+   * 「落后」判据与曲线触发那条同一条：FRED 是 T+1 发布，落后一个交易日是正常的，两个才算没按节拍发。
+   */
+  const readings = snapshot?.state === 'available' ? snapshot.readings : []
+  const newestPeriod = readings.map((reading) => reading.period).sort().at(-1)
+  const behind = newestPeriod === undefined || snapshot?.state !== 'available'
+    ? undefined
+    : tradingSessionsBehind(`${newestPeriod}T00:00:00.000Z`, snapshot.asOf)
+  const tone = sourceDisabled ? 'muted'
+    : state === 'unavailable' ? 'bad'
+      : state === 'loading' || snapshot === undefined ? 'muted'
+        : readings.length === 0 || (behind ?? 0) >= 2 ? 'warn'
+          : 'ok'
+
   const title = <div className="mi-ust__head">
     <div className="mi-ust__heading">
       <h3>{copy('title')}</h3>
-      {helpTrigger({ text: copy('info') })}
+      {/* 卡名 → ⓘ 4（heading 的 gap）→ 灯 6（这一组的 gap）；右槽仍是刷新那颗。 */}
+      <span className="mi-ust__status">
+        {helpTrigger({ text: copy('info') })}
+        <CardStatusLight tone={tone} ariaLabelKey={`ui.cardStatus.${tone}`} resolveText={resolveText} />
+      </span>
     </div>
     <IconButton
       ariaLabelKey={`${KEY}.refresh`}

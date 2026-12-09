@@ -442,3 +442,48 @@ describe('国债收益率卡的行名外链', () => {
   })
 })
 
+/**
+ * 警告灯（用户 2026-12-09：每张模块卡名字后面都要有）。四档按卡的真实状态算，不是拍：
+ * 源关掉 / 还在读 → muted；整块读不到 → bad；读到但空或最新一条落后 ≥2 个交易日 → warn；正常 → ok。
+ */
+describe('kard heading 后面的警告灯', () => {
+  const lightOf = (host: HTMLElement): HTMLElement | null => host.querySelector('[data-tone]')
+
+  it('正常有读数：ok（最新一条就是最近一个交易日的收盘）', () => {
+    // 夹具默认那批窗口停在 2 月、asOf 是 11 月——那本来就是旧数据（warn 才对），
+    // 所以这里给一份「最新收盘 = 最近交易日」的快照。
+    const fresh = {
+      state: 'available', asOf: '2026-12-09T08:00:00.000Z',
+      readings: [{ seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: 5.01, period: '2026-12-08', window: [{ period: '2026-12-08', value: 5.01 }] }],
+      spreads: [], caveats: ['official-daily-close']
+    }
+    const { host } = mount({ snapshot: fresh as never })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('ok')
+  })
+
+  it('源被关掉：muted（不是 bad——读者自己关的，不是读不到）', () => {
+    const { host } = mount({ sourceDisabled: true })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('muted')
+  })
+
+  it('整块读不到：bad', () => {
+    const { host } = mount({ state: 'unavailable' })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('bad')
+  })
+
+  it('读到了但一条读数都没有：warn', () => {
+    const { host } = mount({ snapshot: { state: 'empty', asOf: '2026-12-09T08:00:00.000Z', readings: [], spreads: [], caveats: [] } as never })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('warn')
+  })
+
+  it('最新一条落后两个交易日以上（源停更）：warn', () => {
+    // 12-04 是周五；12-09 的 08:00Z 之前，最近收盘应是 12-08，落后 2 个交易日。
+    const stale = {
+      state: 'available', asOf: '2026-12-09T08:00:00.000Z',
+      readings: [{ seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: 5.01, period: '2026-12-04', window: [{ period: '2026-12-04', value: 5.01 }] }],
+      spreads: [], caveats: ['official-daily-close']
+    }
+    const { host } = mount({ snapshot: stale as never })
+    expect(lightOf(host)?.getAttribute('data-tone')).toBe('warn')
+  })
+})
