@@ -141,6 +141,17 @@ export type PlatformText = {
     tabDetachUnsupported: string
     tabDetachAlreadyDetached: string
     tabDetachLimitReached: string
+    /**
+     * 命令被拒的**逐码**说明（用户 2026-12-13：拒绝不许折叠成一句「操作被拒绝」）。
+     * 每条都回答三件事：谁没做、为什么、再点一次有没有用。错误码本身永远不出给读者。
+     */
+    tabRejectStaleRevision: string
+    tabRejectNotOwner: string
+    tabRejectInvalidRequest: string
+    tabRejectRegistrationMissing: string
+    tabRejectTransferInProgress: string
+    tabRejectMainWindowClosing: string
+    tabRejectUnsupported: string
     /** P2-15：独立页面窗右上角的「回停靠到主窗口」悬浮控件。 */
     pageWindowRedock: string
     /** PLAT-40：分离面板窗顶栏的「回停靠到主窗口」入口 + 被拒/失败时的可见提示。 */
@@ -1738,6 +1749,13 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       tabDetach: '分离到新窗口', tabDetachUnavailable: '当前没有可分离的标签',
       tabDetachUnsupported: '该页面不支持分离到新窗口', tabDetachAlreadyDetached: '该标签已在独立窗口中',
       tabDetachLimitReached: '独立窗口数量已达上限，请先把其中一个窗口回停靠',
+      tabRejectStaleRevision: '界面里的布局刚被别处改过，这次操作没生效，已按最新布局重试',
+      tabRejectNotOwner: '这个标签属于另一个窗口，请在那边操作',
+      tabRejectInvalidRequest: '这次操作的参数不完整，再点一次也没用；请关掉窗口重开后再试',
+      tabRejectRegistrationMissing: '这个页面没在当前窗口注册，打不开',
+      tabRejectTransferInProgress: '这个标签正在另一个窗口之间转移，等它落定后再点一次',
+      tabRejectMainWindowClosing: '主窗口正在关闭，这次操作没有执行；重新打开后再试',
+      tabRejectUnsupported: '当前版本不支持这个操作，重试也不会变成可用',
       pageWindowRedock: '回停靠到主窗口',
       panelWindowRedock: '回停靠到主窗口',
       panelWindowRedockFailed: '回停靠失败，请重试或点击窗口关闭按钮',
@@ -3207,6 +3225,13 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       tabDetach: 'Detach to new window', tabDetachUnavailable: 'No tab can be detached right now',
       tabDetachUnsupported: 'This page cannot be detached into a new window', tabDetachAlreadyDetached: 'This tab already has its own window',
       tabDetachLimitReached: 'Too many separate windows; dock one of them back first',
+      tabRejectStaleRevision: 'The layout was just changed elsewhere, so this action did not apply; it was retried on the latest layout',
+      tabRejectNotOwner: 'This tab belongs to another window; act on it there',
+      tabRejectInvalidRequest: 'This action is missing something it needs, so trying again will not help; reopen the window and try once more',
+      tabRejectRegistrationMissing: 'This page is not registered in the current window, so it cannot be opened',
+      tabRejectTransferInProgress: 'This tab is moving between windows; try again once it settles',
+      tabRejectMainWindowClosing: 'The main window is closing, so this action did not run; try again after reopening',
+      tabRejectUnsupported: 'This version does not support that action, and retrying will not change that',
       pageWindowRedock: 'Dock back into the main window',
       panelWindowRedock: 'Dock back into the main window',
       panelWindowRedockFailed: 'Dock back failed. Retry, or use the window close button',

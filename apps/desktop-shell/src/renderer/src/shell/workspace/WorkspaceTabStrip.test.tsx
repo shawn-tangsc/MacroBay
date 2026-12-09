@@ -487,8 +487,9 @@ describe('WorkspaceTabStrip：菜单动作（关闭其他/右侧/重开/空工�
     const [first] = ui.openTabKeys()
     stale = true
     await click(ui.tabEl(first))
-    // 权威拒绝（stale revision）不得被 strip 解释成成功，也不得把错误码直接渲染出来
-    expect(ui.container.textContent).toContain(labels.tabCommandRejected)
+    // 权威拒绝（stale revision）不得被 strip 解释成成功，也不得把错误码直接渲染出来。
+    // 2026-12-13 起这类拒绝有**自己的句子**（自动重试一次后仍被拒），不再是通用那句。
+    expect(ui.container.textContent).toContain(labels.tabRejectStaleRevision)
     expect(ui.container.textContent).not.toContain('stale-revision')
     expect(ui.container.textContent).not.toContain('errorCode')
   })

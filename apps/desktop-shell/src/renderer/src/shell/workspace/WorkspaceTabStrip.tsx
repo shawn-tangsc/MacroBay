@@ -6,6 +6,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { WorkspaceTabCommandResult, WorkspaceTabState } from '@platform/workspace/contracts'
 import { platformText } from '../../i18n/platformText'
 import { WorkspaceTabMenu, type WorkspaceTabMenuItem } from './WorkspaceTabMenu'
+import { executeWithStaleRetry, recordRejection } from './tabRejection'
 import { workspaceTabElementIds } from './WorkspacePageHost'
 import {
   runWorkspaceDraftBatch,
@@ -128,14 +129,16 @@ export function WorkspaceTabStrip(props: WorkspaceTabStripProps): React.ReactEle
    */
   const run = useCallback(async (
     command: () => Promise<WorkspaceTabCommandResult>,
+    commandName: string,
     rejectedNotice?: (errorCode: WorkspaceTabCommandResult['errorCode']) => string
   ): Promise<boolean> => {
     setBusy(true)
     setNotice(null)
     try {
-      const result = await command()
+      const { result, retried } = await executeWithStaleRetry(command)
       if (result.status === 'rejected') {
-        setNotice(rejectedNotice?.(result.errorCode) ?? labels.tabCommandRejected)
+        // 一码一句 + 留痕（见 tabRejection.ts）；调用点自己的映射优先。
+        setNotice(rejectedNotice?.(result.errorCode) ?? recordRejection(result, commandName, labels, retried))
         return false
       }
       return true
@@ -145,7 +148,7 @@ export function WorkspaceTabStrip(props: WorkspaceTabStripProps): React.ReactEle
     } finally {
       setBusy(false)
     }
-  }, [labels.tabCommandFailed, labels.tabCommandRejected])
+  }, [labels])
 
 /**
  * IME 组合中的按键判定：React 合成事件并不总是转发 `isComposing`，因此同时看 `nativeEvent`
@@ -190,11 +193,11 @@ function isCompositionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
         return
       }
     }
-    await run(command)
+    await run(command, 'guarded-close')
   }, [askDecision, guard, labels.draftGateSaveFailed, run])
 
   const activate = useCallback((workspaceInstanceKey: string): void => {
-    void run(() => props.port.activateTab({ workspaceInstanceKey }))
+    void run(() => props.port.activateTab({ workspaceInstanceKey }), 'activateTab')
   }, [props.port, run])
 
   const closeOne = useCallback((workspaceInstanceKey: string): void => {
@@ -228,7 +231,7 @@ function isCompositionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
     order[firstIndex] = visible[to]!
     order[secondIndex] = visible[from]!
     setFocusedKey(workspaceInstanceKey)
-    void run(() => props.port.reorderTabs({ workspaceInstanceKeys: order }))
+    void run(() => props.port.reorderTabs({ workspaceInstanceKeys: order }), 'reorderTabs')
   }, [props.port, props.state.tabs, run])
 
   /**
@@ -251,7 +254,7 @@ function isCompositionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
       event.preventDefault()
       event.stopPropagation()
       if (props.recentlyClosedCount === 0) return
-      void run(() => props.port.reopenLastClosed())
+      void run(() => props.port.reopenLastClosed(), 'reopenLastClosed')
     }
   }, [activeKey, closeOne, props.port, props.recentlyClosedCount, run])
 
@@ -382,7 +385,7 @@ function isCompositionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
   const onTabMenuSelect = useCallback((id: string, key: string | null): void => {
     // 「重开」不依赖锚点 Tab：空工作区（最后一个 Tab 刚关闭）必须仍然可用
     if (id === 'reopen') {
-      void run(() => props.port.reopenLastClosed())
+      void run(() => props.port.reopenLastClosed(), 'reopenLastClosed')
       return
     }
     if (key === null) return
@@ -390,10 +393,7 @@ function isCompositionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
     else if (id === 'close-others') void guardedClose(keysOtherThan(key), () => props.port.closeOthers({ workspaceInstanceKey: key }))
     else if (id === 'close-right') void guardedClose(keysRightOf(key), () => props.port.closeRight({ workspaceInstanceKey: key }))
     else if (id === 'detach') {
-      void run(
-        () => props.port.detachTab({ workspaceInstanceKey: key }),
-        (errorCode) => (errorCode === 'limit-reached' ? labels.tabDetachLimitReached : labels.tabCommandRejected)
-      )
+      void run(() => props.port.detachTab({ workspaceInstanceKey: key }), 'detachTab')
     }
   }, [closeOne, guardedClose, keysOtherThan, keysRightOf, labels.tabCommandRejected, labels.tabDetachLimitReached, props.port, run])
 
@@ -478,7 +478,7 @@ function isCompositionKey(event: React.KeyboardEvent<HTMLElement>): boolean {
             label={labels.tabOpenPage}
             icon={Plus}
             items={openPageMenuItems}
-            onSelect={(id) => { void run(() => props.port.openTab({ pageId: id.slice('page:'.length) })) }}
+            onSelect={(id) => { void run(() => props.port.openTab({ pageId: id.slice('page:'.length) }), 'openTab') }}
             triggerAttributes={{ 'data-tab-strip-open-page': 'true' }}
           />
           <WorkspaceTabMenu
