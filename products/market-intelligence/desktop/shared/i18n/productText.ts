@@ -206,7 +206,7 @@ mi: miText['zh-CN'],
                 // 期权偏斜（2026-11-28 进快照）：与指数口径不同，两个读数各一条事实。
                 'option-skew-risk-reversal-points': 'BTC 期权偏斜（25Δ／30 天，波动点）', 'option-skew-change-5d-points': 'BTC 期权偏斜 5 日变化（波动点）',
                 'option-skew-coverage-days': 'BTC 期权偏斜覆盖天数',
-                'event-name': '事件', 'lifecycle-state': '生命周期', 'scheduled-date': '计划日期', 'scheduled-at': '计划时间',
+                'event-name': '事件', 'lifecycle-state': '生命周期', 'scheduled-date': '计划日期', 'scheduled-at': '计划时间', importance: '重要性',
                 'official-release-date': '官方发布日期', actual: '实际值', previous: '前值', consensus: '市场预期', surprise: '预期差（实际−预期）',
                 // 读者自己录入的数（词表与 analysisModelVocabulary 逐字一致，改一处就要改两处）：
                 'reader-entered-actual': '公布值（读者自己录入）',
@@ -2482,7 +2482,7 @@ mi: miText['en-US'],
                 // Option skew (in the snapshot since 2026-11-28): a different reading from the index, never summed with it.
                 'option-skew-risk-reversal-points': 'BTC option skew (25Δ / 30-day, vol points)', 'option-skew-change-5d-points': 'BTC option skew 5-day change (vol points)',
                 'option-skew-coverage-days': 'BTC option skew coverage (days)',
-                'event-name': 'Event', 'lifecycle-state': 'Lifecycle', 'scheduled-date': 'Scheduled date', 'scheduled-at': 'Scheduled time',
+                'event-name': 'Event', 'lifecycle-state': 'Lifecycle', 'scheduled-date': 'Scheduled date', 'scheduled-at': 'Scheduled time', importance: 'Importance',
                 'official-release-date': 'Official release date', actual: 'Actual', previous: 'Previous', consensus: 'Expectation', surprise: 'Surprise (actual − expectation)',
                 // Figures the reader entered by hand (same keys as the zh table):
                 'reader-entered-actual': 'Actual (reader-entered)',

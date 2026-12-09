@@ -67,6 +67,8 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'lifecycle-state': '生命周期',
     'scheduled-date': '计划日期',
     'scheduled-at': '计划时间',
+    // 一直没有词表条目：Q3 缺口点名时会漏成 kebab，模型跟着把英文标识念进正文。
+    importance: '重要性',
     'official-release-date': '官方发布日期',
     actual: '实际值',
     previous: '前值',
