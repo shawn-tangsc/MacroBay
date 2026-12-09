@@ -158,15 +158,54 @@
   right: 128px;
   height: 52px;
   border: 0;
-  padding: 0;
+  padding: 0 10px 0 0;
   background: transparent;
   cursor: pointer;
   border-radius: 10px 0 0 0;
+  /* 行内文字（含美术层里的标题与 OBS）不许被选中、不许抢命中：命中一律落回这颗按钮。 */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/*
+ * 看得出来能点（用户 2026-12-09：「从哪里打开抽屉？」——看不出来就等于没有入口）。
+ * 悬浮时整行加深、右侧浮出一个 `›`；两个变化都只用现有 token，不新造颜色，也不动 SVG 几何。
+ */
+.mi-cockpit-card__entry::after {
+  content: '›';
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--mi-dashboard-muted);
+  font-size: 16px;
+  line-height: 1;
+  opacity: .55;
+  transition: opacity .12s ease, color .12s ease;
+}
+
+.mi-cockpit-card__entry:hover {
+  background: color-mix(in srgb, var(--mi-dashboard-line) 42%, transparent);
+}
+
+.mi-cockpit-card__entry:hover::after {
+  color: var(--mi-dashboard-text);
+  opacity: 1;
 }
 
 .mi-cockpit-card__entry:focus-visible {
   outline: 2px solid var(--mi-dashboard-caution);
   outline-offset: -2px;
+}
+
+.mi-cockpit-card__entry:focus-visible::after {
+  color: var(--mi-dashboard-text);
+  opacity: 1;
+}
+
+/* 位移反馈只给动效偏好允许的读者；`prefers-reduced-motion` 下不回弹。 */
+@media (prefers-reduced-motion: no-preference) {
+  .mi-cockpit-card__entry:hover::after { transform: translate(2px, -50%); }
 }
 
 .mi-cockpit-card__artwork {

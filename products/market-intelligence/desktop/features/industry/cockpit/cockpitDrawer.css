@@ -103,11 +103,15 @@
   color: var(--muted);
 }
 
-/* 图体槽：这一阶段空着，但要有高度，否则看不出「这里会有一张图」。 */
+/*
+ * 图体槽（2026-12-09）：五段都已接上真图，不再画骨架期的虚线占位框——
+ * 内容外面套一圈虚线，读者会以为「这一块还没做」。空态由每段自己那行「未接」说。
+ */
 .mi-cockpit-drawer__slot {
-  min-height: 120px;
-  border: 1px dashed var(--border);
-  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
 .mi-cockpit-drawer__source {
@@ -142,21 +146,18 @@
   margin: 0;
 }
 
-.mi-cockpit-drawer__dial-arc {
-  fill: none;
-  stroke: var(--mi-dashboard-line);
-  stroke-width: 10;
-  stroke-linecap: round;
+/* 表体：卡面美术层那一段 SVG 原样注入（坐标保留），这里只负责按容器缩放。
+   不许用 `overflow:hidden` 裁它：针尖与金属环的高光本来就贴着 viewBox 边。 */
+.mi-cockpit-drawer__dial-art {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
 }
 
-.mi-cockpit-drawer__dial-needle {
-  stroke: var(--mi-dashboard-text);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.mi-cockpit-drawer__dial-hub {
-  fill: var(--mi-dashboard-text);
+.mi-cockpit-drawer__dial-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .mi-cockpit-drawer__dial-caption {
@@ -208,3 +209,35 @@
 
 .mi-cockpit-drawer__dial-strip i:first-child { justify-self: start; }
 .mi-cockpit-drawer__dial-strip i:last-child { justify-self: end; }
+
+/*
+ * 双轴图（2026-12-09）：图体与两条线的颜色。
+ *
+ * 这一组类以前**一条规则都没有**，SVG `path` 默认 `stroke:none`、`fill:black`——
+ * 真机上就是「图区一片空」，只剩右侧两个黑字。颜色只引用门户色板，不新造值。
+ */
+.mi-cockpit-drawer__chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.mi-cockpit-drawer__oi-line { stroke: var(--mi-dashboard-etf-btc); }
+.mi-cockpit-drawer__funding-line { stroke: var(--mi-dashboard-etf-eth); }
+.mi-cockpit-drawer__zero { stroke: var(--mi-dashboard-line); }
+
+/* 末端现值：等宽 + tabular，贴在轴内侧右端（`text-anchor:end`），不再伸出 viewBox 被裁。 */
+.mi-cockpit-drawer__axis-value {
+  fill: var(--mi-dashboard-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「清算层」开关：关闭态也要看得见轨道（真机上报「只剩一个白点，像没做完」）。 */
+.mi-cockpit-drawer__footprint-toggle .ant-switch {
+  background: color-mix(in srgb, var(--mi-dashboard-line) 75%, transparent);
+}
+.mi-cockpit-drawer__footprint-toggle .ant-switch.ant-switch-checked {
+  background: var(--mi-dashboard-positive);
+}

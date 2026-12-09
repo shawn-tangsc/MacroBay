@@ -141,7 +141,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
         {props.ratio?.state.state === 'available' && props.positioningText !== undefined
           && props.ratioAsset !== undefined && props.onRatioAssetChange !== undefined
           ? <PositioningRatioChart result={props.ratio.state.result} text={props.positioningText}
-              asset={props.ratioAsset} onAssetChange={props.onRatioAssetChange} />
+              asset={props.ratioAsset} onAssetChange={props.onRatioAssetChange} compact />
           : <p className="mi-cockpit-drawer__gap">{text.notConnected}</p>}
       </Section>
       <Section id="footprint" title={text.anchorFootprint} how={text.sectionFootprintHow}>

@@ -110,25 +110,48 @@ describe('抽屉第 ① 段 · 三只表放大', () => {
     expect(shown[DRAWER.dialRisk]).not.toBe(DRAWER.notConnected)
   })
 
-  it('ETH 没有清算位：中间那只表写「未接」，且不画指针', async () => {
+  it('ETH 没有清算位：中间那只表写「未接」，表体完整、只藏针', async () => {
     const host = await mount({ positioning })
     const shown = dialValues(host)
     expect(shown[DRAWER.dialRisk]).toBe(DRAWER.notConnected)
     const dials = host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
     expect(dials).toHaveLength(3)
-    // 没有读数就**连弧带针一起不画**：空弧会被读成「量程 0 到 0」，指针等于给了一个数。
-    expect(dials[1]!.querySelectorAll('.mi-cockpit-drawer__dial-needle')).toHaveLength(0)
-    expect(dials[1]!.querySelectorAll('.mi-cockpit-drawer__dial-arc')).toHaveLength(0)
-    expect(host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-arc')).toHaveLength(2)
-    // 另外两只表照常指。
-    expect(dials[0]!.querySelectorAll('.mi-cockpit-drawer__dial-needle')).toHaveLength(1)
+    // 未接＝**一张完整的表 + 读数是「未接」**：表体（环、刻度、色带、轴盖）在，只有针藏起来。
+    // 空框会被读成「这张表还没做」；停在 0 的针会被读成一个读数。
+    for (const dial of dials) {
+      const body = dial.querySelector('[data-dial-body]')
+      expect(body, '表体被整块藏起来了').not.toBeNull()
+      expect(body!.querySelector('svg'), '表体没有画出来').not.toBeNull()
+      expect(body!.querySelectorAll('image').length, '表体的位图一块都没有').toBeGreaterThan(0)
+    }
+    expect(dials[1]!.querySelector('#c_needleG')?.getAttribute('style'), '中表没数据时还在探针').toContain('none')
+    expect(dials[1]!.querySelector('#c_needleG2')?.getAttribute('style'), '中表没数据时还在探针').toContain('none')
   })
 
-  it('一段数据都没有：三只表都写「未接」，一根针都不画', async () => {
+  it('一段数据都没有：三只表都写「未接」，表体都在，一根针都不画', async () => {
     const host = await mount()
     const shown = dialValues(host)
     expect(Object.values(shown).every(value => value === DRAWER.notConnected)).toBe(true)
-    expect(host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-needle')).toHaveLength(0)
-    expect(host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-arc')).toHaveLength(0)
+    expect(host.querySelectorAll('[data-cockpit-slot="dials"] [data-dial-body]')).toHaveLength(3)
+    for (const id of ['f_needleG', 'c_needleG', 'c_needleG2', 'o_needleG']) {
+      expect(host.querySelector(`#${id}`)?.getAttribute('style'), `${id} 没数据时还在`).toContain('none')
+    }
+  })
+
+  it('有读数：针按同一份 view 的角度写进表体（读哪张表、指多少度都由 view 决定）', async () => {
+    const host = await mount({
+      positioning,
+      liquidation: { state: { state: 'available', result: liquidation }, reload: () => undefined, enabled: false, setEnabled: () => undefined }
+    })
+    const view = cockpitCardView(cockpitCardInputs({
+      asset: 'btc', positioning,
+      liquidation: { state: { state: 'available', result: liquidation } }
+    }))
+    const dials = host.querySelectorAll('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial')
+    const flow = dials[0]!.querySelector('#f_rot')?.getAttribute('transform') ?? ''
+    expect(flow).toContain(`rotate(${view.left.angleDeg!.toFixed(2)})`)
+    const down = dials[1]!.querySelector('#c_rot1')?.getAttribute('transform') ?? ''
+    expect(down).toContain(`rotate(${view.center.downAngle!.toFixed(2)})`)
+    expect(dials[1]!.querySelector('#c_needleG')?.getAttribute('style') ?? '').not.toContain('none')
   })
 })

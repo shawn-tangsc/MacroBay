@@ -23,14 +23,17 @@ const CARD = productText['zh-CN'].pages.intelligence.portal.dashboard.cockpit
 
 type Inputs = Readonly<{
   btc: readonly Readonly<{ observedAt: string; notionalUsd: number }>[]
+  /** 源侧 24 小时变化（宿主 DTO 里那一份）：卡面优先用它，不再自己从序列下标算。 */
+  change24hPct: number
   funding: readonly Readonly<{ observedAt: string; ratePercent: number; paymentDirection: string }>[]
   liquidation?: { state: DashboardLiquidationState; reload: () => void }
 }>
 
-function positioning(notional: Inputs['btc']): DashboardPositioningViewState {
+function positioning(notional: Inputs['btc'], h24Pct: number): DashboardPositioningViewState {
   return {
     state: 'available', window: '7d', btc: notional, eth: notional,
-    changeBtc: { h24Pct: 1.2 }, changeEth: { h24Pct: 0.8 }
+    pointAt: '2026-12-08T08:00:00.000Z',
+    changeBtc: { h24Pct }, changeEth: { h24Pct: h24Pct / 2 }
   } as DashboardPositioningViewState
 }
 
@@ -72,7 +75,7 @@ function Harness(props: Readonly<{ inputs: Inputs }>): React.JSX.Element {
   const [asset, setAsset] = useState<'btc' | 'eth'>('btc')
   return createElement(CockpitCardSlot, {
     text: CARD, asset, onAssetChange: setAsset, now: () => new Date('2026-12-08T08:00:00.000Z'),
-    positioning: positioning(props.inputs.btc),
+    positioning: positioning(props.inputs.btc, props.inputs.change24hPct),
     funding: fundingState(props.inputs.funding),
     ratio: ratioState(2.4),
     ...(props.inputs.liquidation === undefined ? {} : { liquidation: props.inputs.liquidation })
@@ -97,12 +100,14 @@ function oiSeries(dayAgo: number, latest: number, high: number): Inputs['btc'] {
 
 const V1: Inputs = {
   btc: oiSeries(5.28e9, 5.34e9, 5.6e9),
+  change24hPct: 1.2,
   funding: [{ observedAt: '2026-12-08T00:00:00.000Z', ratePercent: 0.0082, paymentDirection: 'long-pays-short' }],
   liquidation: liquidationState(45_900, [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }])
 }
 
 const V2: Inputs = {
   btc: oiSeries(6.1e9, 6.02e9, 6.4e9),
+  change24hPct: -0.8,
   funding: [{ observedAt: '2026-12-08T00:00:00.000Z', ratePercent: -0.0042, paymentDirection: 'short-pays-long' }],
   liquidation: liquidationState(45_750, [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }])
 }
@@ -120,7 +125,7 @@ describe('卡面接实时：喂两版数据，卡面跟着变', () => {
     const rotateBefore = rotateOf(a.host)
     const svgBefore = a.host.querySelector('svg')
     const railBefore = a.host.querySelector('#bandB rect')
-    expect(lv1Before).toBe('+1.14%')
+    expect(lv1Before).toBe('+1.20%')
     expect(rv1Before).toBe('$5.34B')
 
     // 第二版：只换传入的数据，组件不重建
@@ -147,7 +152,7 @@ describe('卡面接实时：喂两版数据，卡面跟着变', () => {
   })
 
   it('读不到：对应槽位写「未接」，指针隐藏', async () => {
-    const { host, root } = await mount({ btc: [], funding: [], liquidation: undefined })
+    const { host, root } = await mount({ btc: [], change24hPct: undefined as never, funding: [], liquidation: undefined })
     expect(host.querySelector('#lv1')?.textContent).toBe(CARD.notConnected)
     expect(host.querySelector('#rv1')?.textContent).toBe(CARD.notConnected)
     expect(host.querySelector('#mv1')?.textContent).toBe(CARD.notConnected)
@@ -185,7 +190,7 @@ describe('标签确实由写值那一步写进去（不是靠美术层默认值�
       root.render(createElement(CockpitCardSlot, {
         text: custom as never, asset: 'btc' as const, onAssetChange: () => undefined,
         now: () => new Date('2026-12-08T08:00:00.000Z'),
-        positioning: positioning(V1.btc), funding: fundingState(V1.funding), ratio: ratioState(2.4),
+        positioning: positioning(V1.btc, V1.change24hPct), funding: fundingState(V1.funding), ratio: ratioState(2.4),
         ...(V1.liquidation === undefined ? {} : { liquidation: V1.liquidation })
       }))
     })

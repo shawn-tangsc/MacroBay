@@ -15,6 +15,9 @@ import {
   cockpitDialGeometry, DIAL_HALF_SPAN_DEG, DIAL_HUB_PX, DIAL_HUB_RATIO, DIAL_NEEDLE_PX, DIAL_NEEDLE_RATIO
 } from './cockpitDialGeometry'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
+import flowRaw from './assets/perp-cockpit-dial-flow.svg?raw'
+import riskRaw from './assets/perp-cockpit-dial-risk.svg?raw'
+import remainRaw from './assets/perp-cockpit-dial-remain.svg?raw'
 
 /**
  * 抽屉 SVG 与卡面美术层同一个形状（界面设计拒签第 6 条）。
@@ -110,7 +113,22 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
     expect(DIAL_HUB_RATIO).toBeCloseTo(cockpitDialGeometry.artworkHubRadius / radius, 4)
   })
 
-  it('抽屉画的针长与轴盖，是半径乘上那两个比例（不是手写数）', async () => {
+  it('抽屉的表体就是卡面美术层那三段（同一份槽位与几何，不另画一套）', async () => {
+    // 三只表的表体从卡面美术层逐字节抽出：这一条守着「抽屉没有偷偷自己画弧」。
+    expect(flowRaw).toContain('<g transform="translate(-4.9,77.4) scale(0.32)">')
+    expect(flowRaw).toContain('id="f_needleG"')
+    expect(riskRaw).toContain('<g id="midDial" transform="translate(199.6,27.2) scale(0.40)">')
+    expect(riskRaw).toContain('id="c_rot1"')
+    expect(riskRaw).toContain('id="c_rot2"')
+    expect(remainRaw).toContain('<g transform="translate(481.1,77.4) scale(0.32)">')
+    expect(remainRaw).toContain('id="o_rot"')
+    // 三段的外链切图与卡面是同一批占位符，替换漏一处就是一张破表。
+    expect(flowRaw).toContain('{{ASSET:perp-flow-face.png}}')
+    expect(riskRaw).toContain('{{ASSET:perp-ring-v3.png}}')
+    expect(remainRaw).toContain('{{ASSET:perp-flow-face.png}}')
+    expect(DIAL_NEEDLE_PX).toBeCloseTo(cockpitDialGeometry.radiusPx * DIAL_NEEDLE_RATIO, 1)
+    expect(DIAL_HUB_PX).toBeCloseTo(cockpitDialGeometry.radiusPx * DIAL_HUB_RATIO, 1)
+
     const host = document.createElement('div')
     document.body.append(host)
     const root = createRoot(host)
@@ -121,14 +139,8 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
         positioningText: POSITIONING_TEXT, positioning
       }) }))
     })
-    const needle = host.querySelector<SVGLineElement>('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-needle')!
-    const hub = host.querySelector<SVGCircleElement>('[data-cockpit-slot="dials"] .mi-cockpit-drawer__dial-hub')!
-    expect(needle).not.toBeNull()
-    expect(hub).not.toBeNull()
-
-    const drawnLength = Number(needle.getAttribute('y1')) - Number(needle.getAttribute('y2'))
-    expect(drawnLength).toBeCloseTo(DIAL_NEEDLE_PX, 1)
-    expect(DIAL_NEEDLE_PX).toBeCloseTo(cockpitDialGeometry.radiusPx * DIAL_NEEDLE_RATIO, 1)
-    expect(Number(hub.getAttribute('r'))).toBeCloseTo(DIAL_HUB_PX, 1)
+    const bodies = host.querySelectorAll('[data-cockpit-slot="dials"] [data-dial-body]')
+    expect(bodies).toHaveLength(3)
+    for (const body of bodies) expect(body.querySelector('svg')).not.toBeNull()
   })
 })

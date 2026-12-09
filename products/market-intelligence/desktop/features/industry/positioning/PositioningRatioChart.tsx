@@ -24,12 +24,17 @@ import type { PositioningPanelText } from './positioningText'
  * 十字线与浮层都从它渲染——两套交互各写一份，迟早会各说各话。
  * 浮层贴在选中点的另一侧（点靠右就贴左），不遮住正在读的那一点。
  */
-export function PositioningRatioChart({ result, text, asset, onAssetChange }: Readonly<{
+export function PositioningRatioChart({ result, text, asset, onAssetChange, compact = false }: Readonly<{
   result: Extract<LongShortRatioResult, { state: 'available' }>
   text: PositioningPanelText
   /** 看哪个资产：切换状态住面板内（不是 dashboard 传下来的），图只负责显示与回调。 */
   asset: 'btc' | 'eth'
   onAssetChange: (asset: 'btc' | 'eth') => void
+  /**
+   * 抽屉里那版（2026-12-09）：段头已经有标题与「怎么看」，组件自己那套标题/说明/资产切换
+   * 再画一遍就是串行重复。`compact` 只留窗口说明与图例，图本身与页面那版完全一样。
+   */
+  compact?: boolean
 }>): React.ReactElement {
   const resolveText = useProductTextKey()
   const [box, setBox] = useState<RatioBox>({ width: 0, height: 0, padding: RATIO_BOX_PADDING })
@@ -112,12 +117,13 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
     setActiveIndex(best)
   }
 
-  return <div className="mi-positioning-ratio" data-ratio-asset={result.asset}>
+  return <div className="mi-positioning-ratio" data-ratio-asset={result.asset}
+    data-compact={compact ? '1' : undefined}>
     <div className="mi-positioning-ratio__head">
-      <span className="mi-positioning-ratio__title">{text.ratioTitle}</span>
+      {compact ? null : <span className="mi-positioning-ratio__title">{text.ratioTitle}</span>}
       {/* 行头写清这三条线是谁的，并给切换：足迹图那一行有 BTC/ETH，这一行也该有
-          （用户 2026-12-07：「这里没有 ETH 吗？」）。 */}
-      <Segmented
+          （用户 2026-12-07：「这里没有 ETH 吗？」）。抽屉里资产由页头统一切换，这里不重复一颗。 */}
+      {compact ? null : <Segmented
         items={[
           { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.btc' },
           { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.positioning.assets.eth' }
@@ -125,11 +131,11 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
         value={asset}
         onChange={(value) => onAssetChange(value === 'eth' ? 'eth' : 'btc')}
         ariaLabelKey="pages.intelligence.portal.dashboard.positioning.ratioAssetGroup"
-        resolveText={resolveText} />
+        resolveText={resolveText} />}
       <span className="mi-positioning-ratio__window">{text.ratioWindow}</span>
       {/* 「怎么看」与足迹图同一套规格：文案与样式早就有，缺的是这一行渲染
           （界面设计 2026-12-07：死键 + 死 CSS）。 */}
-      <span className="mi-positioning-ratio__howto" data-ratio-howto="">{text.ratioHowTo}</span>
+      {compact ? null : <span className="mi-positioning-ratio__howto" data-ratio-howto="">{text.ratioHowTo}</span>}
       <ul className="mi-positioning-ratio__legend">
         {RATIO_SERIES_STYLE.map((style) => (
           <li key={style.id} data-series={style.id}>

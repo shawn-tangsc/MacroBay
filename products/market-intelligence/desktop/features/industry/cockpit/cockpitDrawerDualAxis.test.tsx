@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -79,6 +82,28 @@ describe('双轴图按容器实测宽度画', () => {
     // 零线：终点不越过绘图区右缘。
     const zero = svg.querySelector('.mi-cockpit-drawer__zero')!
     expect(Number(zero.getAttribute('x2'))).toBeLessThanOrEqual(viewWidth)
+  })
+
+  it('两条线真的可见：路径带着被样式接住的类，末端现值贴轴内侧右端不越界', async () => {
+    const host = await mount(640)
+    const svg = host.querySelector('svg')!
+    expect(svg.querySelector('.mi-cockpit-drawer__oi-line')).not.toBeNull()
+    expect(svg.querySelector('.mi-cockpit-drawer__funding-line')).not.toBeNull()
+    // 2026-12-09 真机：图区一片空，因为上面这两个类在样式里一条规则都没有（path 默认 stroke:none）。
+    const css = readFileSync(resolve(__dirname, 'cockpitDrawer.css'), 'utf8')
+    expect(css).toMatch(/\.mi-cockpit-drawer__oi-line\s*\{[^}]*stroke:/)
+    expect(css).toMatch(/\.mi-cockpit-drawer__funding-line\s*\{[^}]*stroke:/)
+
+    const values = [...svg.querySelectorAll('[data-cockpit-axis-value]')]
+    expect(values).toHaveLength(2)
+    for (const text of values) {
+      expect(text.getAttribute('text-anchor')).toBe('end')
+      expect(Number(text.getAttribute('x'))).toBeLessThanOrEqual(640)
+      expect(Number(text.getAttribute('x'))).toBeGreaterThan(600)
+    }
+    // 费率按 4 位有效数字、先 ×100：末点源值 −0.0031 → −0.3100%，不是 −0.0031%。
+    const funding = values.find((node) => node.getAttribute('data-cockpit-axis-value') === 'funding')!
+    expect(funding.textContent ?? '').toBe('−0.3100%')
   })
 
   it('量不到时退回兜底宽度，仍然画得出来（静态渲染/首帧）', async () => {

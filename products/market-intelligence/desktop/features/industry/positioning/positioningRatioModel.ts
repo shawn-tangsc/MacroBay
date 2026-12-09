@@ -26,6 +26,26 @@ export const RATIO_GAP_BREAK_MS = 2 * longShortRatioPolicy.barMs
  */
 export const RATIO_DOMAIN_QUANTILE = 0.02
 
+/**
+ * y 轴域（2026-12-09）：三条线的全部值取 2%–98% 分位定上下界，再**把 1.0 一起算进去**、
+ * 两端各留 8% 空白（至少 0.02）。页面图与卡面图共用这一处——两处各写一套，参考线就会
+ * 一个停在 1.0/3.09/5.51、另一个停在 2/3/4/5（2026-12-09 真机）。
+ *
+ * 抗异常点是有意的：一个 6.69 的尖点不该把整张图压平，它自己贴边标出来。
+ */
+export function ratioDomainOf(values: readonly number[]): Readonly<{ minimum: number; maximum: number }> {
+  if (values.length === 0) return Object.freeze({ minimum: 1, maximum: 1 })
+  const sorted = [...values].sort((left, right) => left - right)
+  const quantile = (fraction: number): number =>
+    sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(fraction * (sorted.length - 1))))]!
+  const qLow = Math.max(0, quantile(RATIO_DOMAIN_QUANTILE))
+  const qHigh = quantile(1 - RATIO_DOMAIN_QUANTILE)
+  const min = Math.min(qLow, 1)
+  const max = Math.max(qHigh, 1)
+  const padded = Math.max((max - min) * 0.08, 0.02)
+  return Object.freeze({ minimum: Math.max(0, min - padded), maximum: max + padded })
+}
+
 export type RatioSeriesStyle = Readonly<{
   id: LongShortRatioSeriesId
   /** 线宽：主判据 2，背景两条 1.35（v3 定：靠线宽与线型分主次）。 */
@@ -101,17 +121,8 @@ export function ratioPlot(result: Extract<LongShortRatioResult, { state: 'availa
   const span = Math.max(1, last - first)
   const xOf = (ms: number) => left + ((ms - first) / span) * (right - left)
 
-  const values = longShortRatioPolicy.series.flatMap((id) => result.points[id].map((point) => point.ratio)).sort((a, b) => a - b)
-  // 抗异常点：按分位定上下界，再把 1.0 一起算进去（平衡线必须永远在画布内）。
-  const quantile = (fraction: number): number =>
-    values[Math.min(values.length - 1, Math.max(0, Math.round(fraction * (values.length - 1))))]!
-  const qLow = Math.max(0, quantile(RATIO_DOMAIN_QUANTILE))
-  const qHigh = quantile(1 - RATIO_DOMAIN_QUANTILE)
-  const min = Math.min(qLow, 1)
-  const max = Math.max(qHigh, 1)
-  const padded = Math.max((max - min) * 0.08, 0.02)
-  const domainMin = Math.max(0, min - padded)
-  const domainMax = max + padded
+  const values = longShortRatioPolicy.series.flatMap((id) => result.points[id].map((point) => point.ratio))
+  const { minimum: domainMin, maximum: domainMax } = ratioDomainOf(values)
   const yOf = (ratio: number) => bottom - ((ratio - domainMin) / (domainMax - domainMin)) * (bottom - top)
 
   const segments: Record<LongShortRatioSeriesId, readonly string[]> = { topPositions: [], topAccounts: [], allAccounts: [] }

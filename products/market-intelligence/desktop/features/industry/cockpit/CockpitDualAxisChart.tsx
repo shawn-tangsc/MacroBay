@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
+import { significantPercent } from './cockpitCardData'
 
 /**
  * 持仓名义额 + 资金费率的双轴时间序列（2026-12-08 抽屉第 4 阶段第 2 段）。
@@ -97,12 +98,15 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
       />
       <path d={oiPath} className="mi-cockpit-drawer__oi-line" fill="none" strokeWidth="1.6" />
       <path d={fundingPath} className="mi-cockpit-drawer__funding-line" fill="none" strokeWidth="1.2" />
-      {/* 末端标现值：轴外的两个数，与卡面同一量级写法。 */}
-      <text x={width - PADDING.right + 6} y={yOi(lastOi.notionalUsd) + 3} className="mi-cockpit-drawer__axis-value">
+      {/* 末端标现值：贴在轴内侧右端（`text-anchor:end`），任何宽度下都不伸出 viewBox 被裁。
+          费率与卡面同一口径：源值是小数速率，先 ×100 才是百分比，再按 4 位有效数字印。 */}
+      <text x={width - 4} y={yOi(lastOi.notionalUsd) + 3} textAnchor="end"
+        className="mi-cockpit-drawer__axis-value" data-cockpit-axis-value="oi">
         {compactUsd(lastOi.notionalUsd)}
       </text>
-      <text x={width - PADDING.right + 6} y={yFunding(lastFunding.ratePercent) + 3} className="mi-cockpit-drawer__axis-value">
-        {`${lastFunding.ratePercent < 0 ? '−' : '+'}${Math.abs(lastFunding.ratePercent).toFixed(4)}%`}
+      <text x={width - 4} y={yFunding(lastFunding.ratePercent) + 3} textAnchor="end"
+        className="mi-cockpit-drawer__axis-value" data-cockpit-axis-value="funding">
+        {`${lastFunding.ratePercent < 0 ? '−' : '+'}${significantPercent(Math.abs(lastFunding.ratePercent) * 100)}%`}
       </text>
     </svg>
     </div>

@@ -17,10 +17,14 @@ export type CockpitCardRender = Readonly<{
   fundNegative: boolean
   lv1: string
   lv2: string
+  /** 副行没有数据时藏起来：未接的块只留一次「未接」，也不让美术层的示例值留在屏上。 */
+  lv2Hidden: boolean
   rv1: string
   rv2: string
+  rv2Hidden: boolean
   mv1: string
   mv2: string
+  mv2Hidden: boolean
   hasLiquidation: boolean
   /** 左/右两只小表的针角（度，0 = 正上方）。 */
   leftAngle: number | null
@@ -99,6 +103,10 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
   text('rv2', render.rv2, 'ck-muted')
   text('mv1', render.mv1, `ck-mono ${render.hasLiquidation ? 'ck-fill-green' : 'ck-muted'}`)
   text('mv2', render.mv2, `ck-mono ${render.hasLiquidation ? 'ck-fill-red' : 'ck-muted'}`)
+  // 未接时每块只出现一次：副行整行藏起来（不是写空串——空串会跳过，留下的就是美术层示例值）。
+  setHidden(root, 'lv2', render.lv2Hidden)
+  setHidden(root, 'rv2', render.rv2Hidden)
+  setHidden(root, 'mv2', render.mv2Hidden)
 
   // 指针：没有读数就整根藏起来（原型用 style.display 控制中表；左右两表没有读数时同样不画）。
   setNeedle(root, 'f_rot', render.leftAngle, LEFT_PIVOT_Y)
@@ -128,6 +136,13 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
 
   drawRatios(root, render.series)
   drawRail(root, render.rail)
+}
+
+/** 藏/显一行读数：`display` 是美术层与原型都在用的控制方式，文本节点本身不被擦掉。 */
+function setHidden(root: HTMLElement, id: string, hidden: boolean): void {
+  const element = root.querySelector<SVGTextElement>(`#${id}`)
+  if (element === null) return
+  element.style.display = hidden ? 'none' : ''
 }
 
 /** 文案进 innerHTML 之前转义：产品文案里出现 `<` 的可能性虽小，但一旦出现就是坏掉的 SVG。 */
