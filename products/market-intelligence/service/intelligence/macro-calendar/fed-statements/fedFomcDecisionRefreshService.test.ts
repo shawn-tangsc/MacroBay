@@ -53,6 +53,35 @@ describe('Fed FOMC decision refresh', () => {
     expect(result).toMatchObject({ state: 'available', event: { actual: { displayValue: '3.50%–3.75%' }, previous: undefined } })
     repository.close()
   })
+  /**
+   * **失败要有名字**（用户 2026-12-10「利率都发布了，辰龙的分析呢」）：这一跳以前任何失败都只回
+   * `unavailable`，调用点再 `catch {}` 一吞，真库里就只剩「没值」，事后分不出是源没给、正文取不到、
+   * 解析不动，还是这一期的行没落。四种断法各回各的码，日志才答得出「是我们坏了还是源没给」。
+   */
+  it('names a feed that could not be read', async () => {
+    const { refresh, repository } = harness({ history: history(), prior: priorBody(), failFeed: true })
+    await expect(refresh.refresh({ detectedAt, runId: 'named-feed' }))
+      .resolves.toEqual({ state: 'unavailable', reasonCode: 'feed-unavailable' })
+    repository.close()
+  })
+  it('names a statement body that could not be read', async () => {
+    const { refresh, repository } = harness({ history: history(), prior: priorBody(), failBody: true })
+    await expect(refresh.refresh({ detectedAt, runId: 'named-body' }))
+      .resolves.toEqual({ state: 'unavailable', reasonCode: 'body-unavailable' })
+    repository.close()
+  })
+  it('names a statement body the decision parser cannot read', async () => {
+    const { refresh, repository } = harness({ history: history(), prior: priorBody(), current: '<html><body>no decision text</body></html>' })
+    await expect(refresh.refresh({ detectedAt, runId: 'named-parse' }))
+      .resolves.toEqual({ state: 'unavailable', reasonCode: 'decision-unparsable' })
+    repository.close()
+  })
+  it('names a meeting whose schedule row this repository does not hold', async () => {
+    const { refresh, repository } = harness({ history: history(), prior: priorBody(), omitSchedule: true })
+    await expect(refresh.refresh({ detectedAt, runId: 'named-schedule' }))
+      .resolves.toEqual({ state: 'unavailable', reasonCode: 'schedule-not-published' })
+    repository.close()
+  })
   it.each(['actual', 'previous'] as const)('marks only a real existing %s value change, not enrichment or evidence-only revisions', async field => {
     const input = { history: '<html></html>', prior: priorBody(), current: currentBody() }
     const { refresh, repository } = harness(input)
@@ -247,7 +276,7 @@ describe('Fed FOMC decision refresh', () => {
       repository
     })
 
-    await expect(refresh.refresh({ detectedAt, runId: 'aborted-after-body-run' }, controller.signal)).resolves.toEqual({ state: 'unavailable' })
+    await expect(refresh.refresh({ detectedAt, runId: 'aborted-after-body-run' }, controller.signal)).resolves.toEqual({ state: 'unavailable', reasonCode: 'aborted' })
     expect(repository.inspectStorage().rowCount).toBe(1)
     expect(repository.getEffectiveEventAsOf({ eventKey: 'US.FOMC.2026-07-29', asOf: detectedAt })?.actual).toBeUndefined()
     expect(rawRecords.listSafeSummaries()).toEqual([])
@@ -296,7 +325,7 @@ describe('Fed FOMC decision refresh', () => {
       repository
     })
 
-    await expect(refresh.refresh({ detectedAt, runId: 'invalid-current-run' })).resolves.toEqual({ state: 'unavailable' })
+    await expect(refresh.refresh({ detectedAt, runId: 'invalid-current-run' })).resolves.toEqual({ state: 'unavailable', reasonCode: 'decision-unparsable' })
     expect(repository.inspectStorage().rowCount).toBe(1)
     expect(repository.getEffectiveEventAsOf({ eventKey: 'US.FOMC.2026-07-29', asOf: detectedAt })?.actual).toBeUndefined()
     expect(rawRecords.listSafeSummaries()).toEqual([])
@@ -325,29 +354,36 @@ describe('Fed FOMC decision refresh', () => {
 
     await expect(refresh.refresh({ detectedAt, runId: 'retention-success' })).resolves.toEqual({ state: 'updated' })
     available = false
-    await expect(refresh.refresh({ detectedAt: '2026-08-13T09:00:00.000Z', runId: 'retention-failure' })).resolves.toEqual({ state: 'unavailable' })
+    await expect(refresh.refresh({ detectedAt: '2026-08-13T09:00:00.000Z', runId: 'retention-failure' })).resolves.toEqual({ state: 'unavailable', reasonCode: 'feed-unavailable' })
     expect(repository.getEffectiveEventAsOf({ eventKey: 'US.FOMC.2026-07-29', asOf: '2026-08-13T09:00:00.000Z' })?.actual?.displayValue).toBe('3.50%–3.75%')
     repository.close()
   })
 })
 
-function harness(input: { history: string; prior: string; current?: string; failHistory?: boolean; feed?: string }) {
+function harness(input: { history: string; prior: string; current?: string; failHistory?: boolean; feed?: string
+  failFeed?: boolean; failBody?: boolean; omitSchedule?: boolean }) {
   const rawRecords = createRawRecordStore()
   const repository = createMacroCalendarRepository({ filePath: ':memory:' })
-  repository.appendManyIfNew([schedule(), priorSchedule()])
+  repository.appendManyIfNew(input.omitSchedule === true ? [priorSchedule()] : [schedule(), priorSchedule()])
   const refresh = createFedFomcDecisionRefreshService({
     http: {
       request: vi.fn(async (descriptorId: string) => {
-        if (descriptorId === 'macro-calendar-fed-statement') return response(descriptorId, input.feed ?? rss())
+        if (descriptorId === 'macro-calendar-fed-statement') {
+          if (input.failFeed === true) return unavailable(descriptorId)
+          return response(descriptorId, input.feed ?? rss())
+        }
         if (descriptorId === 'macro-calendar-fed-statement-history') {
           if (input.failHistory) throw new Error('derived-prior-failure')
           return response(descriptorId, input.history)
         }
         return unavailable(descriptorId)
       }),
-      requestFomcStatement: vi.fn(async (url: string) => url === currentUrl
-        ? response('macro-calendar-fed-statement-body', input.current ?? currentBody())
-        : response('macro-calendar-fed-statement-body', input.prior))
+      requestFomcStatement: vi.fn(async (url: string) => {
+        if (input.failBody === true) return unavailable('macro-calendar-fed-statement-body')
+        return url === currentUrl
+          ? response('macro-calendar-fed-statement-body', input.current ?? currentBody())
+          : response('macro-calendar-fed-statement-body', input.prior)
+      })
     },
     evidence: createFedFomcDecisionEvidence({ archive: createMacroCalendarEvidenceArchive({ rawRecords, archiveDirectory: mkdtempSync(join(tmpdir(), 'mi-fed-evidence-')) }) }),
     repository

@@ -133,7 +133,20 @@ export function createMacroCalendarScheduleBackend(input: {
       async collectAndPersistSchedule(run: Parameters<typeof scheduleWorkflow.collectAndPersistSchedule>[0]) {
         const result = await scheduleWorkflow.collectAndPersistSchedule(run)
         if (result.state === 'persisted' && result.descriptorId === 'macro-calendar-fed-schedule' && fedFomcDecisionRefresh) {
-          try { await fedFomcDecisionRefresh.refresh({ detectedAt: run.detectedAt, runId: run.runId }, run.signal) } catch { /* Schedule health is independent of optional FOMC value refresh. */ }
+          try {
+            const outcome = await fedFomcDecisionRefresh.refresh({ detectedAt: run.detectedAt, runId: run.runId }, run.signal)
+            // **「没值」要说出是哪一种**（用户 2026-12-10「利率都发布了，辰龙的分析呢」）：日程采集成功
+            // 不等于决议落了值。这一跳以前整块 catch 吞掉，真库里只剩 `backfilling`，事后分不出是源没给
+            // 还是我们坏了；现在按闭集码记一行，诊断读这一行就够。
+            if (outcome.state === 'unavailable') {
+              input.log?.('warn', 'macro-calendar.fed-fomc-decision.no-value', {
+                reasonCode: outcome.reasonCode, detectedAt: run.detectedAt, runId: run.runId })
+            }
+          } catch (error) {
+            // 日程健康与这条可选值刷新正交：决议取不到不改日程采集的结论，但必须留痕。
+            input.log?.('warn', 'macro-calendar.fed-fomc-decision.refresh-threw', {
+              message: error instanceof Error ? error.message : String(error), runId: run.runId })
+          }
         }
         return result
       }
