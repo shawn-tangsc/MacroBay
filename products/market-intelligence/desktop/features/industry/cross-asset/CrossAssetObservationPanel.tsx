@@ -5,11 +5,14 @@ import { Info, RefreshCw } from 'lucide-react'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { LoadingState } from '@platform/ui/components/loading'
 import { Popover as FocusPopover } from '@platform/ui/components/popover'
+import { CardStatusLight, type CardStatusLightTone } from '@platform/ui/components/card-status-light'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Segmented } from '@platform/ui/components/segmented'
 import { StateView, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
 import { Tooltip as FocusTooltip } from '@platform/ui/components/tooltip'
 import type { productText } from '../../../shared/i18n/productText'
+import { platformText } from '@renderer/i18n/platformText'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import type { createCrossAssetObservationClient } from '../../../shared/ipc/crossAssetObservationClient'
 import { crossAssetContractPolicy } from '../../../../contracts/crossAssetObservationContracts'
 import type { CrossAssetId, CrossAssetMetric, CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
@@ -37,6 +40,7 @@ import {
   type MacroDriverId, type RowMetrics, type Text
 } from './crossAssetStatusRows'
 import { crossAssetTextKeys, crossAssetWindowLabelKeys } from './crossAssetTextKeys'
+import { crossAssetStatusLightTone } from './crossAssetStatusLightTone'
 import { crossingHintParams } from './crossAssetChartCrossings'
 import { optionsExpiryEventNameKey, type CrossAssetEventLine } from './crossAssetEventLines'
 import { useCrossAssetEventLines } from './useCrossAssetEventLines'
@@ -323,12 +327,28 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
 
   // 图区在不在：卡头右格（分区标题 + ⓘ）与最右格（窗口 + 刷新）只在图区存在时渲染。
   const chartEnabled = crossAssetReadingEnabled && !allChartLinesUnusable
+  /**
+   * 卡头警告灯的四档（用户 2026-12-09「每张模块卡名字后面都有这个警告灯」）。
+   * **看行级状态，不看「有没有数据」**：几行里任意一行 `unreadable` 就是 bad；
+   * 全部读到但带的是旧数据 → warn；通道没接或全行未启用 → muted；其余 ok。
+   */
+  const statusLightTone: CardStatusLightTone = crossAssetStatusLightTone({
+    rowIds: statusRows.map(row => row.id),
+    rowStateOf: id => rowStateOf(id as CrossAssetStatusId),
+    contractMismatch,
+    stale: sourceStatusStale !== undefined,
+    channelUnavailable
+  })
+  const language = useShellLanguage()
+  const resolveCardStatusText = (key: string): string => platformText[language].cardStatus[key.replace('ui.cardStatus.', '') as CardStatusLightTone] ?? ''
   return <section className="mi-cross-asset" data-cross-asset-workspace aria-label={text.title}>
     {/* 卡头**横跨整卡**一行（界面设计 2026-12-09 签字：「两张卡用同一套头结构是对的」）：
         原来卡名住在左列里，右列「同一起点收益率」是同一高度的第二个标题——一张卡两个同级标题。
         现在卡名是整卡唯一的 h2，右列那个降为分区小标题 h3。 */}
     <header className="mi-cross-asset__header">
-      <CrossAssetStatusHeading text={text} resolveProductText={resolveProductText} />
+      <CrossAssetStatusHeading text={text} resolveProductText={resolveProductText}
+        statusLight={<CardStatusLight tone={statusLightTone} ariaLabelKey={`ui.cardStatus.${statusLightTone}`}
+          resolveText={resolveCardStatusText} />} />
       {chartEnabled ? <div className="mi-cross-asset__header-right">
         <h3>{text.chart}</h3>
         <FocusPopover

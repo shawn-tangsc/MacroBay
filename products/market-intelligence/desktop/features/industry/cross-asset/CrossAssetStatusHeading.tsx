@@ -14,11 +14,13 @@ import type { Text } from './crossAssetStatusRows'
  * 那颗「补数据」按钮**不在这里**：它属于卡右缘（界面设计 2026-12-09 §5：只有右角动作才贴卡右边），
  * 由面板放进最右格。这里只负责「徽记 + 卡名 + ⓘ」，ⓘ 紧跟卡名。
  */
-export function CrossAssetStatusHeading({ text, resolveProductText }: Readonly<{
+export function CrossAssetStatusHeading({ text, resolveProductText, statusLight }: Readonly<{
   text: Text
   resolveProductText: (key: string) => string
+  /** 卡头状态灯（警告灯）：由调用方按行级状态算好 tone 再传进来，组件不认识数据。 */
+  statusLight?: React.ReactNode
 }>): React.ReactElement {
-  return <div className="mi-cross-asset__header-left"><h2 data-card-title-with-zodiac><CardZodiacMark moduleId="market-state" /><span className="mi-card-zodiac__card-name">{text.statusTitle}</span></h2>
+  return <div className="mi-cross-asset__header-left"><div className="mi-cross-asset__header-name"><h2 data-card-title-with-zodiac><CardZodiacMark moduleId="market-state" /><span className="mi-card-zodiac__card-name">{text.statusTitle}</span></h2>
     {/* 这段是代理说明，一段话而不是一句：走浮层（多行走浮层），点一下钉住。
         原来它挂在 `Tooltip` 上、`onSelect` 是空的——一段远长于提示上限的话配一颗点了没反应的 ⓘ，
         两处都不对（界面设计 2026-11-07：补充说明要么有真动作，要么不该长成按钮）。
@@ -38,6 +40,7 @@ export function CrossAssetStatusHeading({ text, resolveProductText }: Readonly<{
           size="md"
           variant="plain"
         />
-      )} />
+      )} /></div>
+    {statusLight}
   </div>
 }

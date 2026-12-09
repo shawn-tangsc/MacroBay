@@ -82,7 +82,10 @@
   min-width: 0;
 }
 /* §5 的间距：徽记后 6（h2 内部 gap）、卡名右缘到 ⓘ 左缘 4、ⓘ 之后才是空白。 */
-.mi-cross-asset__header-left { display: flex; align-items: center; gap: 4px; min-width: 0; }
+/* 卡头左格两组：〔卡名 + ⓘ〕gap 4，然后警告灯 gap 6（§5：卡名 → ⓘ 4px → 灯 6px）。
+   用两层 gap 表达，不写 margin 魔数。 */
+.mi-cross-asset__header-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mi-cross-asset__header-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .mi-cross-asset__header-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
 /* 最右格：窗口 1H/24H/7D + 刷新，贴卡边 −12（卡根 padding 就是 12，这里不再另加）。 */
 .mi-cross-asset__header-far { display: flex; align-items: center; gap: var(--mi-cross-asset-gap-small); margin-left: auto; }
