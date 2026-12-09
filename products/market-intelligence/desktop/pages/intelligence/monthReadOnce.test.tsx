@@ -198,3 +198,30 @@ it('读者按下重试：钩子把 retry 意图交给读口（后台重读不带
     expect(seen.at(-1), '重试必须带 retry: true，否则会被失败窗口挡成「按了没反应」').toBe(true)
   } finally { await act(async () => root.unmount()) }
 })
+
+/**
+ * **同一份月读失败不许被渲染带着反复重发**（Chief 2026-12-10 判据）：同一个
+ * `(month, locale, asOf)` 连续触发 50 次失败读 → 真正走 IPC 的次数 = 1。
+ *
+ * 真机那次是 12 次/秒、8 分钟 6117 条。这里把节奏放大到 50 次，一次都不许多发。
+ * 红证：把 5 秒地板去掉 → 次数回到 50。
+ */
+it('同 key 连续 50 次失败读：真正走 IPC 的只有 1 次', async () => {
+  let calls = 0
+  const client = {
+    queryMonth: async (): Promise<never> => {
+      calls += 1
+      return { state: 'unavailable', failureCode: 'query-unavailable' } as never
+    }
+  }
+  const clock = 5_000_000
+  const now = (): number => clock
+  const results = await Promise.all(Array.from({ length: 50 }, () => readMonthOnce(client, key, { now })))
+  // 并发 50 次：同一个在途 promise；真正发出去的 IPC 只有一次。
+  expect(results.every((result) => result === null)).toBe(true)
+  expect(calls, '50 次触发只发 1 条 IPC').toBe(1)
+
+  // 再按顺序补 50 次（模拟渲染一帧一次地重发）：在途已落地，全被失败窗口挡住。
+  for (let index = 0; index < 50; index += 1) await readMonthOnce(client, key, { now })
+  expect(calls).toBe(1)
+})
