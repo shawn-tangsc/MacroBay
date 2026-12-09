@@ -92,7 +92,14 @@ export function CardStatusLight({ tone, ariaLabelKey, resolveText, className }: 
         data-card-status-light={tone}
         role="img"
         tabIndex={0}
-      />
+      >
+        {/*
+          红档（读失败）那颗波纹：只在 `bad` 时**渲染**，不是渲染四份再靠 CSS 藏起来——
+          绿/琥珀的卡里根本不该有这颗粒子。纯装饰，状态由根节点的 `aria-label` 说，
+          所以 `aria-hidden`；`prefers-reduced-motion` 下由 CSS 关掉动画。
+        */}
+        {tone === 'bad' ? <span aria-hidden="true" className="card-status-light__ripple" /> : null}
+      </span>
     </Tooltip>
   )
 }

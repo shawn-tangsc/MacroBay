@@ -4,8 +4,12 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { CardStatusLight, type CardStatusLightProps } from './CardStatusLight'
-import { CARD_STATUS_LIGHT_HINT_KEYS, resolveCardStatusLightHint } from './cardStatusLightText'
+import { CardStatusLight, CARD_STATUS_LIGHT_TONES, type CardStatusLightProps } from './CardStatusLight'
+import {
+  CARD_STATUS_LIGHT_HINT_KEYS,
+  resolveCardStatusLightHint,
+  resolveCardStatusLightState
+} from './cardStatusLightText'
 
 /**
  * 状态灯的判据都落在**读者拿得到的信号**上：读屏读到的状态词、有没有 `role="img"`、
@@ -33,7 +37,25 @@ async function mount(overrides: Partial<CardStatusLightProps> = {}): Promise<HTM
   return host
 }
 
+/** 换一档重挂一次：四档必须在同一个用例里各自成立，不能靠「ok 过了就算四档都过」。 */
+async function remount(tone: CardStatusLightProps['tone']): Promise<void> {
+  await act(async () => root?.unmount())
+  root = undefined
+  document.body.replaceChildren()
+  await mount({ tone })
+}
+
 const light = (): HTMLElement | null => document.querySelector<HTMLElement>('.card-status-light')
+
+const ripple = (): HTMLElement | null => document.querySelector<HTMLElement>('.card-status-light__ripple')
+
+/** 四档各自的状态词键（组件自己的表；调用方不传也该念得出来）。 */
+const STATE_KEY = {
+  ok: 'ui.cardStatus.ok',
+  warn: 'ui.cardStatus.warn',
+  bad: 'ui.cardStatus.bad',
+  muted: 'ui.cardStatus.muted'
+} as const
 
 describe('CardStatusLight：不许只靠颜色', () => {
   it('renders role="img" and names itself from the platform table when the caller passes nothing', async () => {
@@ -107,13 +129,48 @@ describe('CardStatusLight：调用点的挂点', () => {
 
 describe('CardStatusLight：四档就是四档', () => {
   it('puts a distinct tone marker on every tone so the four states cannot collapse', async () => {
-    for (const tone of ['ok', 'warn', 'bad', 'muted'] as const) {
-      await act(async () => root?.unmount())
-      root = undefined
-      document.body.replaceChildren()
-      await mount({ tone })
+    for (const tone of CARD_STATUS_LIGHT_TONES) {
+      await remount(tone)
       expect(light()?.getAttribute('data-tone')).toBe(tone)
       expect(light()?.className).toContain(`card-status-light--${tone}`)
+    }
+  })
+
+  it('names every tone from the platform table — not only the two that happen to be spot-checked', async () => {
+    // 四档各自都要：既有用例只断过 ok 与 bad，warn / muted 的读屏名断了没人知道。
+    for (const tone of CARD_STATUS_LIGHT_TONES) {
+      await remount(tone)
+      const el = light()!
+      expect(el.getAttribute('data-card-status-light')).toBe(tone)
+      expect(el.getAttribute('role')).toBe('img')
+      expect(el.getAttribute('aria-label')).toBe(resolveCardStatusLightState('zh-CN', STATE_KEY[tone]))
+      expect(el.getAttribute('aria-label')).not.toBe('')
+    }
+  })
+})
+
+/**
+ * 波纹是**红档专用**的：用户 2026-12-09 要「红色的时候要有波纹动画」。
+ *
+ * 两条会被静默做坏的事：把波纹节点无条件渲染（绿/琥珀也跟着呼吸，读者会以为那也在报警），
+ * 以及让波纹自己变成第二个可访问元素（读屏读到一颗空图）。
+ */
+describe('CardStatusLight：波纹只属于红档', () => {
+  it('renders the ripple node only for bad, and never as a second accessible element', async () => {
+    for (const tone of CARD_STATUS_LIGHT_TONES) {
+      await remount(tone)
+      if (tone === 'bad') {
+        expect(ripple()).not.toBeNull()
+        expect(ripple()?.parentElement).toBe(light())
+        // 空图不该被读屏念一遍：波纹是纯装饰，状态由根节点的 aria-label 说。
+        expect(ripple()?.getAttribute('aria-hidden')).toBe('true')
+        expect(ripple()?.textContent).toBe('')
+      } else {
+        expect(ripple()).toBeNull()
+      }
+      // 根节点的语义不因波纹改变。
+      expect(light()?.getAttribute('role')).toBe('img')
+      expect(light()?.getAttribute('aria-label')).not.toBe('')
     }
   })
 })

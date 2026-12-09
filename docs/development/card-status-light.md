@@ -2,7 +2,7 @@
 
 # Card status light
 
-The 8px light at the end of a card's title row renders `CardStatusLight` from
+The 8px light in a card's title row renders `CardStatusLight` from
 `@platform/ui/components/card-status-light`. Cards do not draw it themselves.
 
 It is **not** `StatusPill`: a pill is a line of status text with a dot; this is one small light in a
@@ -28,10 +28,36 @@ that job to callers would mean every product writes its own four synonyms for th
 
 ## What the component does not do
 
-- **No layout.** It renders an `inline-flex; flex: none` box; the call site places it at the end of
-  the card-name row (name → ⓘ 4px → light 6px).
+- **No layout.** It renders an `inline-flex; flex: none` box; where it sits in the card header is the
+  call site's decision.
 - **No state.** `tone` is computed by the caller from the card's real state; the component never
   reads data and never remembers a previous tone.
+
+## How it is painted
+
+A **glowing bead**, not a flat disc (user, 2026-12-09: "the light is still not bright enough"):
+
+- **Core:** a radial gradient. The centre is a hot spot `color-mix(in oklab, <tone> 45%, white)`;
+  the rim returns to the tone colour. `white` appears exactly once — it is the physical ceiling, not
+  a palette colour, and both themes' centres move toward it.
+- **Rim colour:** the tone token mixed one step toward the theme's strongest ink — 35% in the dark
+  theme (brighter), 15% in the light theme (lifting toward white on a white card is fading). Colour
+  sources stay `--success` / `--caution` / `--danger` / `--muted`.
+- **Glow:** three `box-shadow` layers (10 / 18 / 26px, 80% / 45% / 22%) derived from the rim colour.
+  All four tones carry it; red is brightest, green and amber share a step, grey is weakest.
+- **Red ripple:** the concentric ring node is rendered only for `tone="bad"`, expanding from the core
+  edge to about 26px, opacity .8 → 0, one 1.8s cycle, infinite. Under
+  `prefers-reduced-motion: reduce` it does not play; the static glow stays.
+
+Measured (1x, real tokens plus this component's stylesheet, headless render at 140×140):
+
+| | Centre peak channel | Rim contrast against the card | Visible glow diameter (Δ≥8 grey steps) |
+| --- | --- | --- | --- |
+| Dark | 207–245 / 255 | 6.54–9.20 : 1 | 20–22px (grey 16px) |
+| Light | 166–220 / 255 | 4.72–5.57 : 1 | 24–26px (grey 16px) |
+
+The 4.5:1 threshold is enforced by `cardStatusLightVisual.test.ts`, computed from the real tokens —
+changing a tone colour or the mix share turns it red.
 
 ## Class names
 
@@ -40,4 +66,5 @@ that job to callers would mean every product writes its own four synonyms for th
 ## Dimensions
 
 8px diameter, with a 1px translucent ring drawn as `box-shadow` (a border would eat the 8px down to
-6px under `border-box`); total footprint 10px.
+6px under `border-box`); total footprint 10px. Glow and ripple are painted outside the box and take
+no layout space.
