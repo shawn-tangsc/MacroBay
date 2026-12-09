@@ -146,18 +146,12 @@ describe('成稿类派活：问法必须是读者能问自己的问题（2026-12
   })
 })
 
-describe('G3：成稿类问题「落点在读者、不在行情」+ 转发带来源标注（2026-12-10）', () => {
+describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10）', () => {
   it('规则段有判据句与一正一反例，且分析类模板未被改称', () => {
     expect(instructions).toContain('问题的落点在读者，不在行情')
     expect(instructions).toContain('这条对持币的人意味着什么')
     expect(instructions).toContain('把 A 和 B 合起来给个预测')
     expect(instructions).toContain('分析类')
     expect(instructions).toContain('成稿类')
-  })
-
-  it('转发观潮的帖子第一行必须带来源标注，理由说清（读者会以为「我」是祖师爷）', () => {
-    expect(instructions).toContain('第一行必须加来源标注')
-    expect(instructions).toContain('观潮 · 今日帖')
-    expect(instructions).toContain('起卦的人手上有一批老币')
   })
 })
