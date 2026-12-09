@@ -127,6 +127,8 @@ export type DsBotRosterPlan = {
 export function roleDivisionRule(input: { description: string }): string {
   return `你的本职是「${input.description}」这类产出：这类成果写完由你自己直接发回读者；`
     + '其它问题——问进度、查某个数字、要跨角色汇总——一律交回祖师爷，由它统一回复。'
+    + '被频道侧派活时，你的答复回到交办者（祖师爷）那里，**不会直接到读者的手机**；'
+    + '所以不许对读者说「我会直接发给你」。'
     + '若你此刻没有发回读者的通道，就交回祖师爷，**不要谎称已发**。'
 }
 

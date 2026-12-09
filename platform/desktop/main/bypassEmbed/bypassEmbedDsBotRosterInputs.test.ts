@@ -68,3 +68,16 @@ describe('署名规则：本职自己发 / 其它交回（2026-12-09）', () => 
     expect(text).toContain('申猴 · 重点舆情')
   })
 })
+
+describe('派活的交付目标（2026-12-09 真机：四次 delegate_work 全带 deliver_to user，手机收不到）', () => {
+  it('祖师爷：一律用默认 me，禁止 user，并写明理由（user 会把答复送进对方自己的会话）', () => {
+    expect(instructions).toContain('deliver_to')
+    expect(instructions).toContain('禁止用 deliver_to「user」')
+    expect(instructions).toContain('读者的手机收不到')
+    expect(instructions).toContain('再由你回给读者')
+  })
+
+  it('仍是四段（新规则并进定位段）', () => {
+    expect(instructions.split('\n\n')).toHaveLength(4)
+  })
+})

@@ -867,3 +867,18 @@ describe('每个生肖的 instructions：本职自己发、其它交回祖师爷
     expect(plan.instructions.split('\n\n')).toHaveLength(3)
   })
 })
+
+describe('十二生肖：被频道派活时答复回交办者（2026-12-09）', () => {
+  it('逐角色都写明「答复回到交办者、不会直接到读者手机」，且不许说「我会直接发给你」', () => {
+    for (const plan of buildRosterPlans({ sharedWriting: '共用写法' })) {
+      expect(plan.instructions, plan.id).toContain('答复回到交办者')
+      expect(plan.instructions, plan.id).toContain('不要谎称已发')
+      expect(plan.instructions, plan.id).toContain('不许对读者说「我会直接发给你」')
+    }
+  })
+
+  it('仍三段（护栏 + 定位/署名 + 共用写法）', () => {
+    const plan = buildRosterPlans({ sharedWriting: '共用写法' })[0]!
+    expect(plan.instructions.split('\n\n')).toHaveLength(3)
+  })
+})
