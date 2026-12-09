@@ -1,5 +1,5 @@
 import { marketAnalysisBroadcastTiers, type MarketAnalysisBroadcastAttempt, type MarketAnalysisBroadcastEntry } from './marketAnalysisTimelineViews'
-import { isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isText } from './marketAnalysisSanitizerPrimitives'
+import { isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isText, isTextArray } from './marketAnalysisSanitizerPrimitives'
 
 /**
  * 日历播报那一栏的形状校验：不合法就整体读失败（不静默丢一条）。
@@ -48,11 +48,13 @@ export function sanitizeBroadcastAttemptEntries(value: unknown): readonly Market
   if (!Array.isArray(value)) return undefined
   const out: MarketAnalysisBroadcastAttempt[] = []
   for (const entry of value) {
-    if (!isExactRecord(entry, ['id', 'occurredAt', 'triggerMode', 'tier', 'scheduledAt', 'itemCount', 'summary', 'submitState', 'failureCode'])) return undefined
+    if (!isExactRecord(entry, ['id', 'occurredAt', 'triggerMode', 'tier', 'scheduledAt', 'itemCount', 'items', 'summary', 'submitState', 'failureCode'])) return undefined
     if (!isText(entry.id) || !isCanonicalTime(entry.occurredAt) || !isText(entry.scheduledAt)) return undefined
     if (entry.triggerMode !== 'manual' && entry.triggerMode !== 'auto') return undefined
     if (!marketAnalysisBroadcastTiers.includes(entry.tier as never)) return undefined
     if (typeof entry.itemCount !== 'number' || !Number.isSafeInteger(entry.itemCount) || entry.itemCount < 0) return undefined
+    // 对象名逐条过：条数算「等 N 条」，先截断再数就会报错数。
+    if (!isTextArray(entry.items)) return undefined
     if (entry.summary !== null && !isText(entry.summary)) return undefined
     if (entry.submitState !== 'delivered' && entry.submitState !== 'failed') return undefined
     if (entry.failureCode !== null && !isText(entry.failureCode)) return undefined
@@ -63,6 +65,7 @@ export function sanitizeBroadcastAttemptEntries(value: unknown): readonly Market
       tier: entry.tier as MarketAnalysisBroadcastAttempt['tier'],
       scheduledAt: entry.scheduledAt,
       itemCount: entry.itemCount,
+      items: Object.freeze([...entry.items]),
       summary: entry.summary as string | null,
       submitState: entry.submitState,
       failureCode: entry.failureCode as string | null

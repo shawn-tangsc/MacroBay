@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { analysisTimelineRefreshPolicy, type AnalysisTimelineRefreshPolicy } from './analysisTimelineRefreshPolicy'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
-import type { MarketAnalysisBriefingEntry, MarketAnalysisBroadcastEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
+import type { MarketAnalysisBriefingEntry, MarketAnalysisBroadcastAttempt, MarketAnalysisBroadcastEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { mergeHallEntries } from './hallBriefingMerge'
 export { briefingEntryOf, mergeHallEntries } from './hallBriefingMerge'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
@@ -63,6 +63,8 @@ type State = Readonly<{
   briefings?: readonly MarketAnalysisBriefingEntry[]
   /** 日历播报那一栏：同一条规矩——缺席＝读不到，空数组＝这段确实没有播报。 */
   broadcasts?: readonly MarketAnalysisBroadcastEntry[]
+  /** 播报的全部尝试（复盘区读它；已发布那一栏永远只读 broadcasts）。 */
+  broadcastAttempts?: readonly MarketAnalysisBroadcastAttempt[]
   selected?: MarketAnalysisTimelineEntry
   detail?: MarketAnalysisRunDetail
   detailLoading?: boolean
@@ -272,7 +274,7 @@ export function useMarketAnalysisTimeline(input: Readonly<{
       initialFailures.current = 0
       initialFailureSince.current = undefined
       setState(current => result.state === 'available'
-        ? { loading: false, lastRead: `${trace}->applied`, entries: cursor ? [...current.entries, ...result.page.items] : result.page.items, ...(result.page.briefings === undefined ? {} : { briefings: result.page.briefings }), ...(result.page.broadcasts === undefined ? {} : { broadcasts: result.page.broadcasts }), nextCursor: result.page.nextCursor,
+        ? { loading: false, lastRead: `${trace}->applied`, entries: cursor ? [...current.entries, ...result.page.items] : result.page.items, ...(result.page.briefings === undefined ? {} : { briefings: result.page.briefings }), ...(result.page.broadcasts === undefined ? {} : { broadcasts: result.page.broadcasts }), ...(result.page.broadcastAttempts === undefined ? {} : { broadcastAttempts: result.page.broadcastAttempts }), nextCursor: result.page.nextCursor,
           ...(cursor ? { selected: current.selected, detail: current.detail } : {}) }
         : { ...current, loading: false, failed: true })
       return result.state === 'available' ? { entries: result.page.items, attempt: latest } : undefined

@@ -222,6 +222,7 @@ describe('播报尝试那一栏', () => {
   const row = {
     id: 'broadcast:1:failed', occurredAt: '2026-12-04T12:32:30.000Z', triggerMode: 'manual',
     tier: 'manual', scheduledAt: '2026-12-04T13:30:00.000Z', itemCount: 12,
+    items: ['ADP 就业人数', '非农就业人口', '失业率'],
     summary: '12/04 21:30 发布 · 还有 57 分钟', submitState: 'failed', failureCode: 'channel-rejected'
   }
 

@@ -1,0 +1,91 @@
+/*
+ * 「播报尝试」复盘区（界面设计 2026-12-09 签的形态）。
+ *
+ * 字号/字重只取 `ui-rules` 的档：组头 11/600 muted-strong；行内对象名 12/500 text；
+ * 时间、档位、序号 11 muted；失败码 11 danger。颜色全部走 token，不写死色值。
+ */
+.mi-broadcast-attempts {
+  margin-top: 8px;
+}
+
+.mi-broadcast-attempts__batch + .mi-broadcast-attempts__batch {
+  border-top: 1px solid var(--line);
+}
+
+.mi-broadcast-attempts__batch-head {
+  margin: 0;
+  padding: 8px 12px 4px;
+  color: var(--muted-strong);
+  font-size: var(--font-meta);
+  font-weight: 600;
+  line-height: var(--line-meta);
+}
+
+.mi-broadcast-attempts__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mi-broadcast-attempts__item {
+  margin: 0;
+}
+
+/*
+ * 一行：时间 · 档位 · 对象 · 结果 · 第 k 次。
+ * 对象那一格是唯一的伸缩格：空间不够时先截对象名，其余各格不折行。
+ */
+.mi-broadcast-attempts__row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.mi-broadcast-attempts__row--action {
+  cursor: pointer;
+}
+
+.mi-broadcast-attempts__row--action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.mi-broadcast-attempts__time,
+.mi-broadcast-attempts__tier,
+.mi-broadcast-attempts__seq {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-meta);
+  white-space: nowrap;
+}
+
+.mi-broadcast-attempts__objects {
+  overflow: hidden;
+  font-size: var(--font-body);
+  font-weight: 500;
+  line-height: var(--line-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mi-broadcast-attempts__result {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  white-space: nowrap;
+}
+
+/* 只有「做了但失败」的失败码染红：整行不染、不加图标、不做药丸。 */
+.mi-broadcast-attempts__failure-code {
+  color: var(--danger);
+}

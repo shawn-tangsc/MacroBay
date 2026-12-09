@@ -31,6 +31,7 @@ const record = {
 const attempt = {
   id: 'broadcast:1:failed', occurredAt: '2026-12-04T12:32:30.000Z', triggerMode: 'manual' as const,
   tier: 'manual' as const, scheduledAt: '2026-12-04T13:30:00.000Z', itemCount: 12,
+  items: ['ADP 就业人数', '非农就业人口', '失业率'],
   summary: '12/04 21:30 发布 · 还有 57 分钟', submitState: 'failed' as const, failureCode: 'channel-rejected'
 }
 
@@ -58,6 +59,7 @@ describe('时间轴的日历播报那一栏', () => {
     expect(page.broadcastAttempts).toHaveLength(1)
     expect(page.broadcastAttempts?.[0]).toMatchObject({
       id: 'broadcast:1:failed', triggerMode: 'manual', tier: 'manual', itemCount: 12,
+      items: ['ADP 就业人数', '非农就业人口', '失业率'],
       occurredAt: '2026-12-04T12:32:30.000Z', submitState: 'failed', failureCode: 'channel-rejected'
     })
     // 两个键不是同一个数组，失败那一条也没被混进已发布那一栏。

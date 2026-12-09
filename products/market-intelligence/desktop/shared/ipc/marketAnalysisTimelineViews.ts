@@ -185,6 +185,8 @@ export type MarketAnalysisBroadcastAttempt = Readonly<{
   tier: MarketAnalysisBroadcastTier
   scheduledAt: string
   itemCount: number
+  /** 这一批列出来的对象名（逐条）：行里写「第一条 等 N 条」，不只剩一个数。 */
+  items: readonly string[]
   /** 这一批的摘要；没有就是 `null`（不写空串冒充「有摘要」）。 */
   summary: string | null
   submitState: 'delivered' | 'failed'

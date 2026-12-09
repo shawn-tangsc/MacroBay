@@ -2,6 +2,7 @@ import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysi
 import { AnalysisDrawerHeaderActions } from './AnalysisDrawerHeaderActions'
 import type { AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import { MarketAnalysisTimeline, type MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
+import { BroadcastAttemptsSection } from './BroadcastAttemptsSection'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
 /**
@@ -49,5 +50,7 @@ export function AnalysisDrawerTimeline({ timelineText, timeline, onOpenDetail, o
       text={timelineText}
       timeline={timeline}
     />
+    {/* 「已发布」列表之后：播报尝试的复盘区（失败尝试不进上面那一栏）。 */}
+    <BroadcastAttemptsSection attempts={timeline.state.broadcastAttempts} onOpenCalendar={onOpenCalendar} />
   </section>
 }

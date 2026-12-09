@@ -70,6 +70,8 @@ export type CalendarBroadcastListRow = Readonly<{
  * `submitState` 原样带过来，界面才分得清「发出去了」和「试过但没发出去」。
  */
 export type CalendarBroadcastAttemptRow = CalendarBroadcastListRow & Readonly<{
+  /** 这一批列出来的对象名（逐条；殿上那一行只写「第一条 等 N 条」）。 */
+  items: readonly string[]
   submitState: 'delivered' | 'failed'
   failureCode?: string
 }>
@@ -106,6 +108,8 @@ export type CalendarBroadcastAttemptRecord = Readonly<{
   tier: CalendarBroadcastTier
   scheduledAt: string
   itemCount: number
+  /** 对象名逐条带过来：复盘那一行要写「第一条 等 N 条」，不能只剩一个数。 */
+  items: readonly string[]
   summary: string | null
   submitState: 'delivered' | 'failed'
   failureCode: string | null
@@ -120,6 +124,7 @@ export function calendarBroadcastAttemptOf(row: CalendarBroadcastAttemptRow): Ca
     tier: (KNOWN_TIERS.includes(row.slot) ? row.slot : 'other') as CalendarBroadcastTier,
     scheduledAt: row.scheduledAt,
     itemCount: row.itemCount,
+    items: Object.freeze([...row.items]),
     summary: summary === undefined || summary === '' ? null : summary,
     submitState: row.submitState,
     failureCode: row.failureCode === undefined || row.failureCode === '' ? null : row.failureCode

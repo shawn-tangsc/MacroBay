@@ -18,6 +18,7 @@ const calendarRow = (overrides: Record<string, unknown> = {}) => ({
   scheduledAt: '2026-12-04T13:30:00.000Z',
   countryCode: 'CA',
   itemCount: 3,
+  items: ['ADP 就业人数', '非农就业人口', '失业率'],
   summary: '12/04 21:30 发布 · 还有 57 分钟',
   submittedAt: '2026-12-04T12:33:00.000Z',
   ...overrides
@@ -70,7 +71,9 @@ describe('日历播报那一栏的接线', () => {
     // 复盘那一栏拿到全部尝试，失败码如实带着。
     expect(result.attempts).toHaveLength(2)
     expect(result.attempts.find((row) => row.id === failed.id)).toMatchObject({
-      submitState: 'failed', failureCode: 'channel-rejected', occurredAt: '2026-12-04T14:33:00.000Z'
+      submitState: 'failed', failureCode: 'channel-rejected', occurredAt: '2026-12-04T14:33:00.000Z',
+      // 对象名逐条带过来：复盘行要写「第一条 等 N 条」，不能只剩一个数。
+      items: ['ADP 就业人数', '非农就业人口', '失业率']
     })
     // 这条复盘行的形状要能过页面那一栏的精确键集（映射错了界面就是「读取失败」）。
     expect(sanitizeBroadcastAttemptEntries(result.attempts)).toHaveLength(2)
