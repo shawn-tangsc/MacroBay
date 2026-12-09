@@ -20,11 +20,19 @@ import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
  * 5. **窄档不写降级**：承载「卡宽」的容器今天不存在（唯有看板级容器，拿它顶替就是一条
  *    从未匹配过任何节点的死规则）；四档实测全部放得下。将来真出现更窄的卡档再加 `@container`。
  */
-export function CardZodiacMark({ moduleId, category }: Readonly<{
+export function CardZodiacMark({ moduleId, category, glyphOnly = false }: Readonly<{
   /** 模块 id（与徽记表同一闭集）。与 `category` 二选一，模块优先。 */
   moduleId?: string
   /** 非模块分类（`dailyBriefing` 这类）。 */
   category?: string
+  /**
+   * 只画头像框，干支名与分隔符交给卡名那一行（`CardZodiacName`）。
+   *
+   * 用户 2026-12-09：灯要排在「头像」和「名字」之间。头像与干支名原来同在一个
+   * `aria-hidden` 块里，灯插不进去；拆开后卡头是「头像 → 灯 → 干支名 · 卡名」，
+   * 而 `h2` 里只有名字，读屏顺序仍是「卡名 → 状态词」。
+   */
+  glyphOnly?: boolean
 }>): React.ReactElement | null {
   const resolve = useProductTextKey()
   const key = analysisPosterBadgeKeyFor({
@@ -56,7 +64,37 @@ export function CardZodiacMark({ moduleId, category }: Readonly<{
     style={{ '--mi-badge-color': `var(${badge.colorToken})` } as React.CSSProperties}
   >
     <span className="mi-card-zodiac__glyph">{image === undefined ? badge.emoji : <img src={image} alt="" />}</span>
+    {glyphOnly ? null : <>
+      <span className="mi-card-zodiac__name">{zodiac}</span>
+      <span className="mi-card-zodiac__separator">{resolve('pages.intelligence.portal.analysisWorkspace.triggerOrigin.separator')}</span>
+    </>}
+  </span>
+}
+
+/**
+ * 卡名里的干支名与分隔符（「子鼠 · 」这一截）。
+ *
+ * 灯要在头像与名字之间，而名字必须住在 `h2` 里，所以这两段从徽记块里拆出来，
+ * 由卡头写成 `<CardZodiacMark glyphOnly /> + 灯 + <h2><CardZodiacName />卡名</h2>`。
+ * 它们**不带** `aria-hidden`：标题读出来就是「子鼠 · 市场状态」，与视觉一致。
+ */
+export function CardZodiacName({ moduleId, category }: Readonly<{
+  moduleId?: string
+  category?: string
+}>): React.ReactElement | null {
+  const resolve = useProductTextKey()
+  const key = analysisPosterBadgeKeyFor({
+    ...(moduleId === undefined ? {} : { moduleId }),
+    ...(category === undefined ? {} : { category })
+  })
+  const badge = analysisPosterBadgeFor({
+    ...(moduleId === undefined ? {} : { moduleId }),
+    ...(category === undefined ? {} : { category })
+  })
+  const zodiac = resolve(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.${key}`)
+  if (badge.emoji === '' || zodiac === '') return null
+  return <>
     <span className="mi-card-zodiac__name">{zodiac}</span>
     <span className="mi-card-zodiac__separator">{resolve('pages.intelligence.portal.analysisWorkspace.triggerOrigin.separator')}</span>
-  </span>
+  </>
 }

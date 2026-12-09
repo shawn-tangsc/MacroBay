@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
+import { CardZodiacMark, CardZodiacName } from '../../../pages/intelligence/CardZodiacMark'
 import { Button } from 'antd'
 import { CircleSlash, Info, TriangleAlert } from 'lucide-react'
 
@@ -334,8 +334,8 @@ function CapitalCardHeader({ text, tone, observedAt, chip, action, flow, onOpenD
   const showsChart = flow?.kind === 'available'
   return <header className="mi-capital-conditions__header">
     <div className="mi-capital-conditions__header-lead" data-card-head>
-      <CardZodiacMark moduleId="capital" />
-      <h2 data-card-title-with-zodiac><span className="mi-card-zodiac__card-name">{text.title}</span></h2>
+      <CardZodiacMark moduleId="capital" glyphOnly />
+      <h2 data-card-title-with-zodiac><CardZodiacName moduleId="capital" /><span className="mi-card-zodiac__card-name">{text.title}</span></h2>
       {/* 灯在徽记与卡名之间（用户 2026-12-09）；DOM 写在 h2 之后，靠 order 排第 2 位。 */}
       <span data-card-head-light><CardStatusLight tone={tone} ariaLabelKey={`ui.cardStatus.${tone}`} resolveText={resolveText} /></span>
       <div className="mi-capital-conditions__header-slot">

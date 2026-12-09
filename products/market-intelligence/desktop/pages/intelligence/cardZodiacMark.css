@@ -103,6 +103,9 @@
 [data-card-head][data-card-head] > [data-card-head-light] [data-card-status-light] { margin-left: 0; }
 
 [data-card-head] > [data-card-head-mark] { order: 1; flex: none; }
+/* 只画头像时（灯紧跟其后），框自己的 4px 右边距要收掉：它原本是给「头像 → 干支名」那一段的，
+   留着会让头像→灯变成 10（4 边距 + 4 gap + 2 灯边距）。收掉后正好 6。 */
+[data-card-head] > [data-card-head-mark] > .mi-card-zodiac__glyph:only-child { margin-right: 0; }
 [data-card-head] > [data-card-head-light] { order: 2; flex: none; display: inline-flex; align-items: center; margin-inline: 2px; }
 [data-card-head] > [data-card-title-with-zodiac] { order: 3; }
 /* 卡头里没登记的元素（ⓘ、右槽、窗口词）统一排在卡名之后；更具体的上面三条胜这一条。 */
