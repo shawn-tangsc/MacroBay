@@ -99,7 +99,7 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     description: role.description,
     seedModule: `./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`,
     seedOnStartup: true,
-    skillIds: [role.skillId],
+    skillIds: [...role.skillIds],
     toolIds: [...role.toolIds],
     workflowIds: []
   }))

@@ -15,7 +15,9 @@ const roles = agentRoles.map((role) => ({
   name: role.title,
   description: role.description,
   order: Number(role.order),
-  skillDir: role.skillId.replace(/-skill-v\d+$/u, ''),
+  // 主目录保留旧字段（旁路按它认「审稿发帖」那一只）；多本技能另给一个数组。
+  skillDir: role.skillIds[0]!.replace(/-skill-v\d+$/u, ''),
+  skillDirs: role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, '')),
   tools: [...role.toolIds],
   persona: zodiacRolePersona(role)
 }))

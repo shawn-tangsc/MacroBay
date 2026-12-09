@@ -93,11 +93,14 @@ describe('预置声明的形状', () => {
     }
   })
 
-  it('技能指向真实存在的 SKILL.md 目录', () => {
+  it('技能指向真实存在的 SKILL.md 目录（每一本都要查，不是只看第一本）', () => {
     const skillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
-    for (const preset of BYPASS_PRESETS.filter((entry) => entry.skillDir !== undefined)) {
-      const dir = join(skillsRoot, preset.skillDir as string)
-      expect(readFileSync(join(dir, 'SKILL.md'), 'utf8').length).toBeGreaterThan(0)
+    for (const preset of BYPASS_PRESETS) {
+      const dirs = preset.skillDirs ?? (preset.skillDir === undefined ? [] : [preset.skillDir])
+      for (const dirName of dirs) {
+        const dir = join(skillsRoot, dirName)
+        expect(readFileSync(join(dir, 'SKILL.md'), 'utf8').length, `${preset.id} 的 ${dirName}`).toBeGreaterThan(0)
+      }
     }
   })
 

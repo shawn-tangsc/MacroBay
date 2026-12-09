@@ -34,6 +34,8 @@ export type BypassPresetSpec = {
   personaPrefix: string
   /** 相对 `skillsRoot` 的目录名；`Chief` 不挂技能。 */
   skillDir?: string
+  /** 一个角色可以挂多本技能（2026-12-09：巳蛇挂 选题/写文章/审稿 三本）；缺省时只挂 `skillDir`。 */
+  skillDirs?: readonly string[]
   /** 这一档允许用的只读工具（十二生肖来自 12 行表；手写四条不列，保持原样）。 */
   tools?: readonly string[]
 }
@@ -100,6 +102,7 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
     order: role.order,
     personaPrefix: role.persona,
     skillDir: role.skillDir,
+    skillDirs: role.skillDirs,
     tools: role.tools
   }))
 )
@@ -176,12 +179,13 @@ export function buildPresetBlock(input: {
     lines.push(`              prefix: ${yamlString(prefix)}`)
     lines.push('              complete: true')
     lines.push('              includeRuntimeContext: false')
-    if (preset.skillDir !== undefined && input.skillsRoot !== undefined) {
+    const skillDirs = preset.skillDirs ?? (preset.skillDir === undefined ? [] : [preset.skillDir])
+    if (skillDirs.length > 0 && input.skillsRoot !== undefined) {
       lines.push('          - id: skill-filesystem')
       lines.push(`            name: '@deepseek-ai/dsh-skill-filesystem'`)
       lines.push('            config:')
       lines.push('              customSkillDirs:')
-      lines.push(`                - ${yamlString(join(input.skillsRoot, preset.skillDir))}`)
+      for (const dir of skillDirs) lines.push(`                - ${yamlString(join(input.skillsRoot, dir))}`)
     }
   }
 

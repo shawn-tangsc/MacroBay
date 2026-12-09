@@ -51,6 +51,18 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/market-trading'
   },
   {
+    id: 'publish-angle-skill-v1',
+    title: '选题与观点',
+    description: '从一条已分类的新闻/热点判断值不值得写；值得时给一句观点、方向、圈子、短标签、理由、有效期与依据引用。',
+    module: './agents/skills/publish-angle'
+  },
+  {
+    id: 'publish-write-skill-v1',
+    title: '写文章',
+    description: '把一句观点＋依据＋口吻写成可发布的正文：钩子、结构、口吻、数字回出处、条件与失效条件、去 AI 味、收尾。',
+    module: './agents/skills/publish-write'
+  },
+  {
     id: 'publish-review-skill-v1',
     title: '审稿发帖',
     description: '发出去前过一道：数字有出处、时刻统一、无内部码与 HTML、判断带条件，再按渠道给成稿。',

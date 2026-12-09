@@ -12,14 +12,14 @@ import { agentRoles } from './agentRoles'
  * - 日历发布解读 → 辰龙（`macro-calendar`，含美债利率那条，用户 2026-12-06 22:2x）。
  * 其余模块按 Chief 给的顺序逐个加，每加一个都要有「认得出/认不出」两条用例。
  */
-export type DshAnalysisRole = Readonly<{ zodiacKey: string; agentId: string; skillId?: string }>
+export type DshAnalysisRole = Readonly<{ zodiacKey: string; agentId: string; skillIds?: readonly string[] }>
 
 const ROLE_BY_ZODIAC_KEY = new Map(agentRoles.map((role) => [role.zodiacKey, role]))
 
 function roleOf(zodiacKey: string): DshAnalysisRole | undefined {
   const role = ROLE_BY_ZODIAC_KEY.get(zodiacKey)
   if (role === undefined) return undefined
-  return { zodiacKey: role.zodiacKey, agentId: role.agentId, ...(role.skillId === undefined ? {} : { skillId: role.skillId }) }
+  return { zodiacKey: role.zodiacKey, agentId: role.agentId, ...(role.skillIds.length === 0 ? {} : { skillIds: [...role.skillIds] }) }
 }
 
 /**

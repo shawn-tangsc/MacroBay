@@ -12,7 +12,7 @@ describe('分析运行该交给哪只生肖', () => {
     const rooster = agentRoles.find((role) => role.zodiacKey === 'scheduledOpen')!
     for (const key of ['schedule.asia.open', 'schedule.europe.open', 'schedule.us.open']) {
       expect(dshAnalysisRoleForTrigger(key), key).toEqual({
-        zodiacKey: 'scheduledOpen', agentId: rooster.agentId, skillId: rooster.skillId
+        zodiacKey: 'scheduledOpen', agentId: rooster.agentId, skillIds: [...rooster.skillIds]
       })
     }
     expect(dshAnalysisRoleForTrigger('schedule.asia.open')?.agentId).toBe('zodiac-rooster')

@@ -16,7 +16,10 @@ export type GeneratedBypassRole = Readonly<{
   name: string
   description: string
   order: number
+  /** 主技能目录（旧字段，旁路按它认「审稿发帖」那一只）。 */
   skillDir: string
+  /** 这个角色要挂的全部技能目录，按角色表里的顺序；缺省时等价于 [skillDir]。 */
+  skillDirs: readonly string[]
   persona: string
   /** 这一档允许用的只读工具（产品能力目录里的 id；MCP 那一侧只映射只读，写工具根本不会出现）。 */
   tools: readonly string[]
@@ -45,13 +48,17 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
     const role = item as Partial<Record<keyof GeneratedBypassRole, unknown>>
     if (!text(role.id) || !text(role.name) || !text(role.description) || !text(role.skillDir) || !text(role.persona)) return []
     if (typeof role.order !== 'number' || !Number.isSafeInteger(role.order)) return []
+    const dirs = (role as { skillDirs?: unknown }).skillDirs
+    if (dirs !== undefined && (!Array.isArray(dirs) || dirs.length === 0 || !dirs.every(text))) return []
     if (seen.has(role.id)) return []
     const tools = (role as { tools?: unknown }).tools
     if (!Array.isArray(tools) || !tools.every(text)) return []
     seen.add(role.id)
     out.push(Object.freeze({
       id: role.id, name: role.name, description: role.description,
-      order: role.order, skillDir: role.skillDir, persona: role.persona,
+      order: role.order, skillDir: role.skillDir,
+      skillDirs: Object.freeze(Array.isArray(dirs) && dirs.length > 0 ? [...dirs as string[]] : [role.skillDir]),
+      persona: role.persona,
       tools: Object.freeze([...tools])
     }))
   }

@@ -100,7 +100,7 @@ export function isAllowedChannelWorkDir(input: {
 export function buildChannelBotInstructions(input: {
   sharedWriting: string
   /** 分工从**唯一真源**派生：构建期从产品角色表渲染的生成物（不在这里手抄第二份名单）。 */
-  roles?: readonly { id: string; name: string; description: string; skillDir?: string }[]
+  roles?: readonly { id: string; name: string; description: string; skillDir?: string; skillDirs?: readonly string[] }[]
 }): string {
   const guard = '当前没有接入观潮平台的数据：平台侧的任何数值、来源状态都不是事实；拿不到就写拿不到，不许编。'
   const line = [
@@ -120,7 +120,8 @@ export function buildChannelBotInstructions(input: {
   ].join('')
   const roles = input.roles ?? readGeneratedBypassRoles()
   // 分工只从生成物派生：写帖子/发帖/润色默认交审稿发帖那只，其余按角色名派（名字与定位都来自角色表）。
-  const poster = roles.find((role) => role.skillDir === 'post-review')
+  const poster = roles.find((role) => role.skillDir === 'post-review' || role.skillDirs?.includes('post-review'))
+    ?? roles.find((role) => role.skillDirs?.includes('publish-review') || role.skillDir === 'publish-review')
     ?? roles.find((role) => role.name.includes('审稿'))
   const others = roles.filter((role) => role !== poster).slice(0, 6).map((role) => role.name).join('、')
   const division = [

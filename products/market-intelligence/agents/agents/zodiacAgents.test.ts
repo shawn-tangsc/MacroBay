@@ -10,6 +10,7 @@ import {
   AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, RESERVED_ZODIAC_KEYS
 } from '../../contracts/agentRoles'
 import { marketIntelligenceAgents } from '../../contracts/productAgents'
+import { marketIntelligenceSkills } from '../../contracts/agentSkills'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../desktop/pages/intelligence/analysisPosterBadges'
 import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-capabilities/capabilityCatalog'
 import { BYPASS_PRESETS } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
@@ -53,12 +54,19 @@ describe('十二生肖智能体', () => {
     }
   })
 
-  it('has a real SKILL.md for every row, and only read tools', () => {
+  it('has a real SKILL.md for every skill on every row, and only read tools', () => {
     // 目录里的 id 是字面量联合，这里按字符串查（未知 id 查出来就是 undefined，正是要断的）。
     const kinds = new Map<string, string>(intelligenceAgentCapabilities.map((entry) => [entry.id as string, entry.kind as string]))
+    const registeredSkills = new Set(marketIntelligenceSkills.map((skill) => skill.id))
     for (const role of agentRoles) {
-      const dir = role.skillId.replace(/-skill-v\d+$/u, '')
-      expect(existsSync(join(SKILLS_DIR, dir, 'SKILL.md')), `${role.agentId} 缺 ${dir}/SKILL.md`).toBe(true)
+      expect(role.skillIds.length, `${role.agentId} 一本技能都没挂`).toBeGreaterThan(0)
+      for (const skillId of role.skillIds) {
+        const dir = skillId.replace(/-skill-v\d+$/u, '')
+        // 每一本都要有实体：缺一本即红，不是只看第一本。
+        expect(existsSync(join(SKILLS_DIR, dir, 'SKILL.md')), `${role.agentId} 缺 ${dir}/SKILL.md`).toBe(true)
+        // 每一本都要真的注册过：挂了个不存在的技能同样红。
+        expect(registeredSkills.has(skillId), `${role.agentId} 挂的 ${skillId} 没在 agentSkills.ts 注册`).toBe(true)
+      }
       expect(role.toolIds.length).toBeGreaterThan(0)
       for (const toolId of role.toolIds) expect(kinds.get(toolId), `${role.agentId} 的 ${toolId}`).toBe('read')
     }
@@ -71,8 +79,10 @@ describe('十二生肖智能体', () => {
     for (const role of agentRoles) {
       const instructions = buildZodiacAgentSeed(agentRoleOf(role.agentId), [], 'zh-CN').agents![0]!.instructions ?? ''
       expect(instructions.startsWith(BYPASS_DATA_GUARD), role.agentId).toBe(true)
-      // ② 一句话 + 指向该行自己的 skill（目录名与 skillId 对得上）。
-      expect(instructions).toContain(role.skillId.replace(/-skill-v\d+$/u, ''))
+      // ② 一句话 + 指向该行**每一本** skill（少一本即红）。
+      for (const skillId of role.skillIds) {
+        expect(instructions).toContain(skillId.replace(/-skill-v\d+$/u, ''))
+      }
       // ③ 共用写法来自唯一来源，不是手抄。
       expect(instructions).toContain(renderAnalystSharedWritingBlock())
       // 名称、头像、顺序都从表里来。
@@ -91,7 +101,7 @@ describe('十二生肖智能体', () => {
     for (const role of agentRoles) {
       const registered = marketIntelligenceAgents.find((agent) => agent.id === role.agentId)
       expect(registered, role.agentId).toBeDefined()
-      expect(registered!.skillIds).toEqual([role.skillId])
+      expect(registered!.skillIds).toEqual([...role.skillIds])
       expect(registered!.toolIds).toEqual([...role.toolIds])
       expect(registered!.seedModule).toBe(`./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`)
       expect(registered!.seedOnStartup).toBe(true)
@@ -113,7 +123,8 @@ describe('十二生肖智能体', () => {
       expect(preset, `${role.agentId} 不在旁路预置里`).toBeDefined()
       expect(preset!.name).toBe(role.title)
       expect(preset!.order).toBe(Number(role.order))
-      expect(preset!.skillDir).toBe(role.skillId.replace(/-skill-v\d+$/u, ''))
+      expect(preset!.skillDir).toBe(role.skillIds[0]!.replace(/-skill-v\d+$/u, ''))
+      expect(preset!.skillDirs).toEqual(role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, '')))
       // 取数工具也必须跟着这张表：旁路 bot 靠这段文字知道「自己能用工具读数据」。
       expect(preset!.tools).toEqual([...role.toolIds])
       expect(ENABLED_ROSTER_IDS, role.agentId).toContain(role.agentId)

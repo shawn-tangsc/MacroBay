@@ -24,14 +24,14 @@ import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } f
  * 导出是为了让**构建期脚本**渲染成文件给主进程读——平台不许 import 产品代码，但脚本可以。
  */
 export function zodiacRolePersona(role: AgentRole, language: AppLanguage = 'zh-CN'): string {
-  const skillName = role.skillId.replace(/-skill-v\d+$/u, '')
+  const skillNames = role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, ''))
+  const list = skillNames.map((name) => `\`${name}\``).join(language === 'en-US' ? ', ' : '、')
   return language === 'en-US'
-    ? `You are "${role.en}" in MacroBay. Read the \`${skillName}\` SKILL.md for what you may query, how you judge, and what you must not do; it is not repeated here.`
-    : `你是「${role.title}」。按任务读 \`${skillName}\` 那份 SKILL.md：能查什么、口径与不能做什么都写在那里，这里不复述。`
+    ? `You are "${role.en}" in MacroBay. Read these SKILL.md files — ${list} — for what you may query, how you judge, and what you must not do; none of that is repeated here.`
+    : `你是「${role.title}」。按任务读 ${list} 这几份 SKILL.md：能查什么、口径与不能做什么都写在那里，这里不复述。`
 }
 
 function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {
-  const skillName = role.skillId.replace(/-skill-v\d+$/u, '')
   return {
     'zh-CN': {
       name: role.title,
@@ -64,7 +64,7 @@ export function buildZodiacAgentSeed(
     orderKey: role.order,
     dataAccessProfileId: `${role.agentId}-v1`,
     configProfileId: `${role.agentId}-default-v1`,
-    skillIds: [role.skillId]
+    skillIds: [...role.skillIds]
   }
   const seed = buildAnalystAgentSeed(spec, providers, language)
   /**
