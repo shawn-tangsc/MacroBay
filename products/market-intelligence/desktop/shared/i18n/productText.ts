@@ -345,7 +345,7 @@ mi: miText['zh-CN'],
                 reasons: {
                   timeout: '没等到回答（超时）', 'empty-answer': '模型没有给出回答',
                   'number-not-traced': '写到的数字在本次运行记下的读数里找不到出处',
-                  'plan-contains-number': '写了具体数字；盘口建议只给动作，不给点位', 'model-not-ready': '模型还没就绪',
+                  'model-not-ready': '模型还没就绪',
                   'text-invoker-missing': '调用通路没接上（我们这边的问题）', threw: '调用中断了', 'invalid-json': '的回答读不出来（既不是 JSON 也不像人话）'
                 }
               },
@@ -2599,7 +2599,7 @@ mi: miText['en-US'],
                 reasons: {
                   timeout: 'no answer arrived before it timed out', 'empty-answer': 'the model returned nothing',
                   'number-not-traced': 'a number in it has no source among this run\'s readings',
-                  'plan-contains-number': 'it named a specific number; a session call gives actions, not price levels', 'model-not-ready': 'the model was not ready',
+                  'model-not-ready': 'the model was not ready',
                   'text-invoker-missing': 'the call path was not wired (our side)', threw: 'the call was interrupted', 'invalid-json': 'could not be read (neither JSON nor prose)'
                 }
               },

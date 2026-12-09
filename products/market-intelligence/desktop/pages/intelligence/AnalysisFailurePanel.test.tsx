@@ -30,7 +30,6 @@ const text: AnalysisFailurePanelText = {
     questions: { previous: '第一问（过去 8 小时怎么走）', plan: '第四问（怎么做）' },
     reasons: {
       timeout: '没等到回答（超时）', 'number-not-traced': '写到的数字在本次快照里找不到出处',
-      'plan-contains-number': '写了具体数字；盘口建议只给动作，不给点位',
       'invalid-json': '的回答读不出来（既不是 JSON 也不像人话）'
     }
   },
@@ -168,11 +167,6 @@ describe('盘口五问的失败原因', () => {
 })
 
 describe('第四问的两种失败', () => {
-  it('says the plan wrote a number, naming question four', () => {
-    expect(analysisFailureReasonSentence(text, 'dialogue-plan:plan-contains-number'))
-      .toBe('第四问（怎么做）：写了具体数字；盘口建议只给动作，不给点位。')
-  })
-
   it('says the number in question four has no source in this snapshot', () => {
     expect(analysisFailureReasonSentence(text, 'dialogue-plan:number-not-traced'))
       .toBe('第四问（怎么做）：写到的数字在本次快照里找不到出处。')
@@ -236,7 +230,7 @@ it('never ships the old empty sentence "模型输出格式不符合要求"', asy
 describe('调用通路没接上不是模型的问题', () => {
   const dialogueReasons = [
     'timeout', 'empty-answer', 'threw', 'model-not-ready', 'text-invoker-missing',
-    'invalid-json', 'plan-contains-number', 'number-not-traced'
+    'invalid-json', 'number-not-traced'
   ] as const
 
   it('names our wiring, in both languages', async () => {

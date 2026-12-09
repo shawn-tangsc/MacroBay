@@ -36,7 +36,7 @@ export type SessionDialogueResult =
     /** 每一问的原文（按问题 id）：七问那档由调用方自己组装四段，不再塞进盘口那四个键。 */
     answers: Readonly<Partial<Record<SessionOpenQuestionId, string>>>
     /**
-     * 这一跑缺了哪几问、为什么（`slice-empty` / `empty-answer` / `plan-contains-number` …）。
+     * 这一跑缺了哪几问、为什么（`slice-empty` / `empty-answer` / `number-not-traced` …）。
      *
      * 结构化缺口必须带出去：只记日志会让正文写着「三条腿没读数」而 `dataGaps` 是空数组——
      * 读者在界面上看到「没有缺口」，正文却在讲缺口（2026-12-07 真机 `mi-ar-ff3c9043`）。

@@ -91,8 +91,8 @@ describe('盘口某一问失败：要能说出「哪个数」', () => {
     // 没有值的老行照旧解，不许多一个键。
     expect(analysisFailureReasonOf('dialogue-previous:timeout')).toEqual({ kind: 'dialogue', question: 'previous', reason: 'timeout' })
     // 值里带冒号也不许把原因切坏（只按第一个冒号分）。
-    expect(analysisFailureReasonOf('dialogue-plan:plan-contains-number:建议：分批')).toMatchObject({
-      question: 'plan', reason: 'plan-contains-number', value: '建议：分批'
+    expect(analysisFailureReasonOf('dialogue-plan:number-not-traced:建议：分批')).toMatchObject({
+      question: 'plan', reason: 'number-not-traced', value: '建议：分批'
     })
   })
 })
