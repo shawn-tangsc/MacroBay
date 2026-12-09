@@ -78,6 +78,7 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
       reportPushDiagnostic(deps.logPushDiagnostic, {
         marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'wiring', reason: 'notifier-not-wired'
       })
+      deps.repository.recordPushOutcome?.({ runId: run.id, state: 'skipped', reason: 'notifier-not-wired', recordedAt: deps.now })
     } else {
       const eligible = analysisConclusionPushEligible({
         triggerKey: run.triggerKey,
@@ -91,7 +92,7 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
         })
       } else {
         try {
-          await withNotifyTimeout(deps.notifyAnalysisConclusion({
+          const outcome = await withNotifyTimeout(deps.notifyAnalysisConclusion({
             runId: run.id,
             triggerKey: run.triggerKey,
             // 桶 = 原因码 + 事件：不同事件各算一次，同一条事件重复触发仍是一个桶。
@@ -108,12 +109,22 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
             conclusionDirection: validated.conclusion.direction,
             occurredAt: deps.now
           }))
+          // 三种结局都落一行（2026-12-09）：日志会轮转，库里这一行才是「那时到底推没推」的最终账。
+          // 老装配的 notifier 可能什么都不返回（`void`）：那种情况不落行，也不编一个结局。
+          if (outcome !== undefined) {
+            deps.repository.recordPushOutcome?.({
+              runId: run.id,
+              ...(outcome.state === 'pushed' ? { state: 'pushed' as const } : { state: outcome.state, reason: outcome.reason }),
+              recordedAt: deps.now
+            })
+          }
         } catch (error) {
           // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+          const reason = error instanceof Error ? `${error.name}:${error.message}` : String(error)
           reportPushDiagnostic(deps.logPushDiagnostic, {
-            marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: run.id, stage: 'notify',
-            error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+            marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: run.id, stage: 'notify', error: reason
           })
+          deps.repository.recordPushOutcome?.({ runId: run.id, state: 'failed', reason, recordedAt: deps.now })
         }
       }
     }
@@ -169,10 +180,10 @@ function reportPushDiagnostic(
  * 超时不等于没发——那次提交可能还在队列里排着。这里只保证「发布流程不被通知挂住」，
  * 以及「等不到的时候日志里有一行」，而不是替平台判它失败。
  */
-async function withNotifyTimeout(work: Promise<void>): Promise<void> {
+async function withNotifyTimeout<T>(work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    await Promise.race([
+    return await Promise.race([
       work,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => reject(new Error('analysis-conclusion-notify-timeout')), analysisConclusionPushPolicy.notifyTimeoutMs)

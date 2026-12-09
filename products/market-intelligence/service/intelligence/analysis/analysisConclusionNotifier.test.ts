@@ -122,7 +122,8 @@ describe('the analysis conclusion submit', () => {
     const submit = vi.fn(async () => { throw new Error('submit-boom') })
     const log = vi.fn()
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
-    await expect(send(notice())).resolves.toBeUndefined()
+    // 返回值是「这次推送的结局」，由调用方落库（2026-12-09）；失败也照样返回，不抛给发布流程。
+    await expect(send(notice())).resolves.toEqual({ state: 'failed', reason: 'Error:submit-boom' })
     expect(log).toHaveBeenCalledWith(expect.objectContaining({
       marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: 'mi-ar-1', stage: 'notifier', error: 'Error:submit-boom'
     }))
@@ -201,7 +202,8 @@ describe('the analysis conclusion submit', () => {
   it('never lets a failed submission break the run', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => { throw new Error('channel down') })
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
-    await expect(send(notice())).resolves.toBeUndefined()
+    // 返回值是「这次推送的结局」，由调用方落库（2026-12-09）；失败也照样返回，不抛给发布流程。
+    await expect(send(notice())).resolves.toEqual({ state: 'failed', reason: 'Error:channel down' })
   })
 
   it('gives two different events their own phone slot on the same day', async () => {

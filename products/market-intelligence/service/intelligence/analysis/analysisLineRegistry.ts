@@ -11,7 +11,7 @@ import type { AnalysisSessionInput } from './analysisModelPrompt'
 import type { AnalysisOutputRedaction, FrozenAnalysisEvidence } from './analysisOutputValidator'
 import type { TriggerFocus } from './analysisTriggerFocus'
 import type { SignificanceSignal } from './significanceChangeMatcher'
-import type { AnalysisConclusionNotice } from './analysisConclusionNotifier'
+import type { AnalysisConclusionNotice, AnalysisConclusionPushOutcome } from './analysisConclusionNotifier'
 import { marketAnalysisLine } from './marketAnalysisLine'
 import { newsAnalysisLine } from './newsAnalysisLine'
 
@@ -35,6 +35,11 @@ export type AnalysisLinePersistDeps = Readonly<{
       /** 市场线把摘要挂成组的当前结论；新闻线不挂（组上没有市场摘要）。 */
       recordGroupPointer?: boolean
     }>) => void
+    /**
+     * 一次运行推送到手机的结局（2026-12-09）：按 runId 一行，`pushed` / `skipped+reason` / `failed+reason`。
+     * 日志会轮转，这一行才是「那时到底推没推」的最终账；老装配不实现它就等于不落行。
+     */
+    recordPushOutcome?: (value: Readonly<{ runId: string; state: 'pushed' | 'skipped' | 'failed'; reason?: string; recordedAt: string }>) => void
     /** 新闻线算版本用：组指针只记市场摘要，新闻记录按行取最大版本。 */
     latestSummaryVersion?: (eventGroupId: string) => number
     /**
@@ -76,7 +81,7 @@ export type AnalysisLinePersistDeps = Readonly<{
    */
   paragraphs?: import('../../../contracts/newsInterpretationContracts').NewsInterpretationParagraphs
   appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
-  notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<void>
+  notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<AnalysisConclusionPushOutcome | void>
   /**
    * 结论推送的**具名留痕**出口（2026-12-01）。不传就不记（headless 装配），传了就不许自己抛。
    *

@@ -14,6 +14,7 @@ import type {
 } from '../../../contracts/marketAnalysisContracts'
 import { PREDICTION_LEDGER_SHAPE_POLICY } from '../../../contracts/marketAnalysisContracts'
 import { recordRunAuthor as recordRunAuthorIn } from './marketAnalysisRunAuthor'
+import { readAnalysisPushOutcome as readPushOutcomeIn, recordAnalysisPushOutcome as recordPushOutcomeIn } from './marketAnalysisPushRecord'
 import {
   parseSignalEvidence, signalEvidenceJson, type SignalEvidence
 } from '../../../contracts/moduleSignalEvidence'
@@ -401,6 +402,13 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
       sqlite.database.prepare(`insert into mi_analysis_calendar_read_streak(utc_day,side,count,updated_at) values (?,?,?,?)
         on conflict(utc_day,side) do update set count=excluded.count, updated_at=excluded.updated_at`)
         .run(input.utcDay, input.side, input.count, input.updatedAt)
+    },
+    /** 一次运行推送到手机的结局（按 runId 一行，只写一次）。 */
+    recordPushOutcome(value: Readonly<{ runId: string; state: 'pushed' | 'skipped' | 'failed'; reason?: string; recordedAt: string }>) {
+      recordPushOutcomeIn(sqlite.database, value)
+    },
+    readPushOutcome(runId: string) {
+      return readPushOutcomeIn(sqlite.database, runId)
     },
     readNote(key: string): string | undefined {
       const db = sqlite.database

@@ -90,7 +90,13 @@ export function analysisPushDayOf(now: string, timeZone: string): string {
   }
 }
 
-export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifierDeps): (notice: AnalysisConclusionNotice) => Promise<void> {
+/**
+ * 一次推送的结局，**作为返回值交给调用方落库**（2026-12-09）：光写日志答不了「昨晚那条为什么没响」。
+ * `reason` 只在跳过/失败时有：跳过是哪一个闸，失败是哪一类错。
+ */
+export type AnalysisConclusionPushOutcome = Readonly<{ state: 'pushed' } | { state: 'skipped'; reason: string } | { state: 'failed'; reason: string }>
+
+export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifierDeps): (notice: AnalysisConclusionNotice) => Promise<AnalysisConclusionPushOutcome> {
   const counts = new Map<string, { day: string; module: number; byBucket: Map<string, number> }>()
   const bucketOf = (now: string, timeZone: string) => {
     const day = analysisPushDayOf(now, timeZone)
@@ -106,7 +112,7 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
     // 不该只把一行方向词推上手机，也不该静默——留一条具名 skip，能按 run 反查到。
     if (notice.summary.trim().length === 0) {
       log({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: notice.runId, stage: 'content', reason: 'empty-summary' })
-      return
+      return { state: 'skipped', reason: 'empty-summary' }
     }
     try {
       const now = deps.now()
@@ -162,11 +168,13 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
       log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSHED', runId: notice.runId, stage: 'submit', reason: centerOnly ? 'center-only' : 'push' })
       dayCounts.module += 1
       dayCounts.byBucket.set(notice.bucket, (dayCounts.byBucket.get(notice.bucket) ?? 0) + 1)
+      return { state: 'pushed' as const }
     } catch (error) {
       // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
       // 但**不许沉默**：2026-12-01 用户报「又没推送」时，这段 `catch {}` 让库里和日志里都查不到原因。
       log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: notice.runId, stage: 'notifier',
         error: error instanceof Error ? `${error.name}:${error.message}` : String(error) })
+      return { state: 'failed', reason: error instanceof Error ? `${error.name}:${error.message}` : String(error) }
     }
   }
 }
