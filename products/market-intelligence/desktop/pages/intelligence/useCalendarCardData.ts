@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
@@ -148,6 +148,11 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
   const today = calendarDisplayDate(asOf, timeZone)
   // 日历来源采集写库 → 重读这一窗；读数不会因此清空（下面那条已有：有行就留着，失败标 stale）。
   const revision = useDataChangeRevision({ panel: 'economic-calendar' })
+  /**
+   * 读者按下的「重试」（`reload()`）：只有它会越过「同一个月刚失败就不重发」的窗口
+   * （Chief 2026-12-10 止血流）。后台重读（采集写库、定时）不带这个意图，失败就该停下。
+   */
+  const userRetry = useRef(false)
   useEffect(() => {
     let live = true
     // With rows on screen a re-read does not blank them: they stay until the new answer arrives
@@ -169,7 +174,8 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       const [official, market] = await Promise.all([
         withQueryDeadline(macroEconomicCalendarClient.queryMonth({ month, asOf })),
         // Paged: reading one page hid the provider's later days from the card.
-        withQueryDeadline(readMonthOnce(marketCalendarClient, { month, locale, asOf }))
+        withQueryDeadline(readMonthOnce(marketCalendarClient, { month, locale, asOf },
+          userRetry.current ? { retry: true } : undefined))
       ])
       /**
        * 官方腿：先去掉与标准表**同一场发布**的行（同一场两路各列一遍，用户 2026-11-25 看到的
@@ -251,6 +257,7 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       setSnapshot(current => current ? { ...current, stale: true } : current)
       setState(current => current === 'ready' ? 'ready' : 'error')
     })
+    userRetry.current = false
     return () => { live = false }
   }, [asOf, today, locale, attempt, readReaction, revision])
   return {
@@ -264,6 +271,6 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       ...(optionsExpiry === undefined ? {} : { optionsExpiry })
     },
     stale: snapshot?.stale ?? false,
-    reload: () => setAttempt(value => value + 1)
+    reload: () => { userRetry.current = true; setAttempt(value => value + 1) }
   }
 }

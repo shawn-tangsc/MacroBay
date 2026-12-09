@@ -57,7 +57,11 @@ export function useCalendarMonthReleases(input: Readonly<{
   asOf?: string
   /** 换语言要重读，否则格子里停在旧语言的名字上。 */
   locale?: string
-  readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
+  /**
+   * `options.retry` 只由读者的「重试」带上来（Chief 2026-12-10）：失败后**不许自动重试**，
+   * 但读者本人按下的重试要立刻真读一次——把这条意图传给读口，别让失败窗口把它也挡了。
+   */
+  readCalendarMonth?: (month: string, asOf: string, options?: { retry?: boolean }) => Promise<MarketCalendarMonthRead | null>
 }>): CalendarMonthReleases {
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle')
   const [events, setEvents] = useState<readonly MarketCalendarEvent[]>([])
@@ -87,7 +91,9 @@ export function useCalendarMonthReleases(input: Readonly<{
   reader.current = input.readCalendarMonth
   const { enabled, month, locale } = input
   const asOf = newerInstant(refreshAsOf, input.asOf)
-  const reload = useCallback(() => { setRefreshing(true); setTick(value => value + 1) }, [])
+  /** 这一次重读是不是读者按的「重试」（越过失败窗口）。 */
+  const userRetry = useRef(false)
+  const reload = useCallback(() => { userRetry.current = true; setRefreshing(true); setTick(value => value + 1) }, [])
   const refresh = useCallback(() => { setRefreshAsOf(new Date().toISOString()) }, [])
 
   useEffect(() => {
@@ -117,7 +123,9 @@ export function useCalendarMonthReleases(input: Readonly<{
      * 不动来源状态与休市标记——那两块说的是「源还健康吗」，与月份无关。
      */
     if (contentMonth.current !== month) { setEvents([]); setReadMonth(undefined) }
-    void read(month, asOf)
+    const retry = userRetry.current
+    userRetry.current = false
+    void read(month, asOf, retry ? { retry: true } : undefined)
       .then((page) => {
         if (!current) return
         // 只有这一页真的回来了才记住它属于哪个月：先记下、再交结果，调用方拿到的永远自洽。

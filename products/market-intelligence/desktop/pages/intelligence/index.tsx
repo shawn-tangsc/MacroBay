@@ -198,7 +198,10 @@ function IntelligencePageBody(): React.ReactElement {
    * month of the provider's calendar on every render.
    */
   const readMarketMonth = useCallback(
-    (month: string, asOf: string) => readMonthOnce(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }),
+    // `options` 只有读者的「重试」会带（`retry: true`）：同一个月的失败在 5 秒窗口内不再重发 IPC，
+    // 但读者按下的重试必须立刻真读（Chief 2026-12-10 止血流）。
+    (month: string, asOf: string, options?: { retry?: boolean }) =>
+      readMonthOnce(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }, options),
     [language]
   )
   // 图表竖线、曲线标注与抽屉**读同一次月查询**：整页（事件 + 来源状态）一起给，消费方各取所需。

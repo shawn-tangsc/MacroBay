@@ -46,7 +46,7 @@ export function useCalendarDrawerPosition(input: Readonly<{
   /** 按月读的快照时刻，必须是稳定值（每次渲染都变会让它无限重读）。 */
   asOf: string
   locale: 'zh-CN' | 'en-US'
-  readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
+  readCalendarMonth?: (month: string, asOf: string, options?: { retry?: boolean }) => Promise<MarketCalendarMonthRead | null>
 }>): CalendarDrawerPosition {
   const { open, openTarget, today, timeZone, asOf, locale, readCalendarMonth } = input
   // 月份与选中日是两个真状态：换月清掉选中的那一天，由「今天 / 最近一个有事件的日子」重新定。
