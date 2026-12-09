@@ -20,7 +20,7 @@ describe('资金面档位配置', () => {
   it('每问只带自己窗口的读数，且白名单里每个名字都真有中文名', () => {
     const metricsOf = (id: string) => capitalProfile.questions.find(question => question.id === id)?.metrics
     expect(metricsOf('flow')).toEqual(['current-usd', 'change-1d-usd', 'etf-net-flow-usd'])
-    expect(metricsOf('persistence')).toEqual(['change-7d-usd', 'change-30d-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd'])
+    expect(metricsOf('persistence')).toEqual(['change-7d-usd', 'change-30d-usd', 'etf-net-flow-3d-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd'])
     expect(metricsOf('divergence')).toEqual(['price-return-24h', 'price-return-3d', 'relative-return-2h', 'divergence-flows-price', 'divergence-liquidity-leverage'])
     // 不带读数的三问：给一个空数组，不是给一句「随便写」。
     for (const id of ['watch', 'plan', 'chip']) expect(metricsOf(id)).toEqual([])

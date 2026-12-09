@@ -74,13 +74,13 @@ export const capitalQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   },
   {
     id: 'persistence',
-    zh: '这是持续还是一次性的？用更长窗口判断：稳定币 7 日与 30 日变化、ETF 5 日与 20 日累计，跟上一问的当日读数比——同向且长窗口也同向就说「持续」；只有当日动、长窗口没跟上就说「一次性」；两个窗口方向相反就直接说「来回摆」。某个窗口没读到就写「这个窗口这次没拿到」，**不许拿更短的窗口顶替**（1 日不许顶 7 日，7 日不许顶 30 日）。',
-    en: 'Persistent or one-off? Judge on the longer windows: the stablecoin 7-day and 30-day changes, and the ETF 5-day and 20-day cumulatives, against the latest day from the previous question. Same direction on the long window means persistent; only the latest day moving means one-off; opposite directions mean it is swinging back and forth. If a window was not read, say so; never let a shorter window stand in for a longer one.'
+    zh: '这是持续还是一次性的？用更长窗口判断，每个窗口只引这次给到的读数、并带它自己的数据日：稳定币 7 日与 30 日变化、ETF 3 日、5 日与 20 日累计。**单日不算趋势**——1 日变化只做脚注，长窗口跟上一问的当日读数同向才叫「持续」；只有当日动、长窗口没跟上就写「一次性」；两个窗口方向相反就写「来回摆」。某个窗口没读到就写「这个窗口这次没拿到」，**不许拿更短的窗口顶替**（1 日不许顶 7 日，3 日不许顶 5 日，5 日不许顶 20 日）。',
+    en: 'Persistent or one-off? Judge on the longer windows, citing only the readings given here and each one’s own data date: the stablecoin 7-day and 30-day changes, and the ETF 3-, 5- and 20-day cumulatives. One day is never a trend: the single-day move is a footnote, and only a long window pointing the same way as the latest day counts as persistent. When only the latest day moved, say one-off; opposite directions mean it is swinging back and forth. If a window was not read, say so for that window; never let a shorter window stand in for a longer one (one day cannot stand in for seven, three days for five, five days for twenty).'
   },
   {
     id: 'divergence',
-    zh: '资金流和价格是否背离？用这次给到的价格读数（24 小时、3 天、BTC 相对 ETH 的 2 小时）说它们同向还是背离；如果给到的漂移规则已经判出背离（例如「现货流出而价格未跌」），直接引用那句判断，**不要自己再算一遍**。只说这一次读数呈现的事实，不预测价格往哪走；没有价格读数或没有背离判定就写「这次没有背离判定」，**不许拿别的数自己推**。',
-    en: 'Do flows diverge from price? Use the price readings attached here (24 hours, 3 days, BTC versus ETH over 2 hours) to say whether they agree or diverge; if the divergence rule already fired (for example "spot flowing out while price has not fallen"), quote that verdict instead of recomputing it. Describe only what these readings show, never where price is going; with no price reading or no divergence verdict, say it is missing and do not infer one from other numbers.'
+    zh: '资金流和价格是否背离？用这次给到的价格读数（24 小时、3 天、BTC 相对 ETH 的 2 小时）说它们同向还是背离；如果给到的漂移规则已经判出背离（例如「现货流出而价格未跌」），直接引用那句判断，**不要自己再算一遍**。**同向一句带过，背离要单独说清是哪条读数与价格反向**——它比同向更值得读者注意。只说这一次读数呈现的事实，不预测价格往哪走；没有价格读数或没有背离判定就写「这次没有背离判定」，**不许拿别的数自己推**。',
+    en: 'Do flows diverge from price? Use the price readings attached here (24 hours, 3 days, BTC versus ETH over 2 hours) to say whether they agree or diverge; if the divergence rule already fired (for example "spot flowing out while price has not fallen"), quote that verdict instead of recomputing it. **When they agree, one sentence is enough; a divergence must be stated on its own, naming which reading runs against price** — that is what the reader needs to see. Describe only what these readings show, never where price is going; with no price reading or no divergence verdict, say it is missing and do not infer one from other numbers.'
   },
   {
     id: 'watch',
@@ -127,8 +127,8 @@ export const capitalQuietQuestions: readonly SessionOpenQuestion[] = Object.free
   },
   {
     id: 'reasoning',
-    zh: '凭什么这么说？2–3 句说清依据：1 日、7 日、30 日的美元金额各是多少（每个数带数据日）、连续几天同向、ETF 那条腿跟没跟（读不到就写缺口）、资金面和价格是同向还是背离（只有给了价格读数才能说）。**只引用这里给的读数，不要换算成百分比。**',
-    en: 'Why? Two or three sentences of evidence: the one-day, seven-day and thirty-day USD amounts, each with its data date; how many days in a row moved the same way; whether the ETF leg followed (say it is missing if unread); and whether flows and price agree or diverge (only if a price reading was given). Use only the readings here; do not convert to percentages.'
+    zh: '凭什么这么说？2–3 句说清依据：1 日、7 日、30 日的美元金额各是多少（每个数带数据日）、长窗口跟没跟上（**单日不算趋势**：只有长窗口与当日同向才写「持续」，没跟上就写「一次性」）、ETF 那条腿跟没跟（3 日、5 日、20 日，读不到就写缺口）、资金面和价格是同向还是背离（只有给了价格读数才能说）。**只引用这里给的读数，不要换算成百分比。**',
+    en: 'Why? Two or three sentences of evidence: the one-day, seven-day and thirty-day USD amounts, each with its data date; whether the longer windows followed (**one day is never a trend**: say persistent only when a long window points the same way, one-off when it does not); whether the ETF leg followed (3-, 5- and 20-day, say it is missing if unread); and whether flows and price agree or diverge (only if a price reading was given). Use only the readings here; do not convert to percentages.'
   },
   {
     id: 'judgement',

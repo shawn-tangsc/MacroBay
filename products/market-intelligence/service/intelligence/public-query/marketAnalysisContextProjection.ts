@@ -1,4 +1,4 @@
-import { computeEtfCumulativeFlow, etfFlowPolicy } from '../../../contracts/etfFlows'
+import { computeEtfCumulativeFlow } from '../../../contracts/etfFlows'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
 import { resolvePositioningState } from '../../../contracts/openInterestPositioning'
@@ -94,6 +94,18 @@ export function normalizeContextMaxFacts(value: number | undefined): number | un
  */
 export const analysisRowsPerAsset = 5
 
+/**
+ * 分析快照要的累计窗口：3 日看突变（ETF 这条腿的加速度），5 日 / 20 日看趋势。
+ *
+ * **故意不与面板共用** `etfFlowPolicy.cumulativeWindows`（`[5, 20]`）。面板多一格是读者可见变化，
+ * 要走产品与界面点头；模型多一条事实不是。两个数字各取一个名字，理由同 `analysisRowsPerAsset`：
+ * 「面板怎么画」不许悄悄改写「模型读到什么」。
+ *
+ * 三个窗口都走契约层同一条求和（`computeEtfCumulativeFlow`）：尾部必须连续美股交易日，凑不齐就
+ * `complete: false`，这里不发这条事实——短窗顶长窗是另一个数穿了同一个名字。
+ */
+export const analysisEtfCumulativeWindows = Object.freeze([3, 5, 20] as const)
+
 function projectEtfDailyFlows(asset: { asset: 'BTC' | 'ETH'; rows: readonly Readonly<{ tradingDate: string; netFlowUsd: number; observedAt: string }>[] }, sourceId: string, asOf: string, facts: AgentFact[]): number {
   const rows = asset.rows.slice(-analysisRowsPerAsset)
   for (const row of rows) facts.push(fact('capital', asset.asset, 'etf-net-flow-usd', row.netFlowUsd, 'USD', sourceId, row.observedAt, asOf, 'comparable', row.tradingDate))
@@ -109,7 +121,7 @@ function projectEtfDailyFlows(asset: { asset: 'BTC' | 'ETH'; rows: readonly Read
  * the model is not asked to notice that `coveredDays` fell short.
  */
 function projectEtfCumulativeFlows(asset: { asset: 'BTC' | 'ETH'; rows: readonly Readonly<{ tradingDate: string; netFlowUsd: number; observedAt: string }>[] }, sourceId: string, asOf: string, facts: AgentFact[]): number {
-  const windows = computeEtfCumulativeFlow(asset.rows, etfFlowPolicy.cumulativeWindows)
+  const windows = computeEtfCumulativeFlow(asset.rows, analysisEtfCumulativeWindows)
   const newest = asset.rows.at(-1)
   if (!windows || !newest) return 0
   let projected = 0

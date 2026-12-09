@@ -31,6 +31,7 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'change-7d-usd': '7 日变化',
     'change-30d-usd': '30 日变化',
     'etf-net-flow-usd': 'ETF 净流入',
+    'etf-net-flow-3d-usd': 'ETF 3 日累计净流入',
     'etf-net-flow-5d-usd': 'ETF 5 日累计净流入',
     'etf-net-flow-20d-usd': 'ETF 20 日累计净流入',
     'funding-rate-percent': '资金费率',
@@ -225,7 +226,7 @@ export function readableFactValueName(
 export const analysisVocabularyRequiredIds = Object.freeze({
   metric: Object.freeze([
     ...Object.values(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS),
-    'current-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd',
+    'current-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'etf-net-flow-3d-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd',
     'funding-rate-percent', 'open-interest-notional-usd', 'open-interest-change-24h-pct', 'positioning-state', 'fear-greed-index',
     'fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points', 'fear-greed-band-streak-days',
     'fear-greed-percentile', 'fear-greed-percentile-basis-days',

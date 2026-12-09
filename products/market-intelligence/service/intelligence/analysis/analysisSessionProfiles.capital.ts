@@ -8,7 +8,7 @@ import { specsOf } from './analysisSessionQuestionSpecs'
 import type { SessionProfile, SessionQuestionFamily } from './analysisSessionProfiles'
 const CAPITAL_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
   flow: { zh: '稳定币与 ETF 净流的读数', en: 'the stablecoin and ETF flow readings' },
-  persistence: { zh: '7 日 / 30 日与 5 日 / 20 日这些更长窗口的读数', en: 'the longer-window readings (7d, 30d, 5d, 20d)' },
+  persistence: { zh: '7 日 / 30 日与 3 日 / 5 日 / 20 日这些更长窗口的读数', en: 'the longer-window readings (7d, 30d, 3d, 5d, 20d)' },
   divergence: { zh: '价格与背离判定的读数', en: 'the price and divergence readings' }
 })
 
@@ -18,11 +18,11 @@ const CAPITAL_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>>
  * 两处刻意的取舍：
  * - **稳定币没有百分比事实**（`projectCapital` 只投美元），所以白名单里没有任何 percent，
  *   第一问的问题文本也不许模型自己换算；
- * - **ETF 的 5/20 日累计只在窗口完整时才成为事实**，缺了就是缺口，不是 0。
+ * - **ETF 的 3/5/20 日累计只在窗口完整时才成为事实**，缺了就是缺口，不是 0。
  */
 const CAPITAL_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   flow: ['current-usd', 'change-1d-usd', 'etf-net-flow-usd'],
-  persistence: ['change-7d-usd', 'change-30d-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd'],
+  persistence: ['change-7d-usd', 'change-30d-usd', 'etf-net-flow-3d-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd'],
   divergence: ['price-return-24h', 'price-return-3d', 'relative-return-2h', 'divergence-flows-price', 'divergence-liquidity-leverage'],
   watch: [],
   plan: [],

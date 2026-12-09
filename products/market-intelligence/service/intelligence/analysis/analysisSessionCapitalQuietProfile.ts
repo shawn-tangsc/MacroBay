@@ -13,7 +13,7 @@ import { specsOf } from './analysisSessionQuestionSpecs'
  */
 const CAPITAL_QUIET_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
   conclusion: { zh: '稳定币总供给与 1 日变化的读数', en: 'the stablecoin supply and one-day change readings' },
-  reasoning: { zh: '1 日 / 7 日 / 30 日、ETF 净流与价格的读数', en: 'the one-, seven- and thirty-day, ETF flow and price readings' }
+  reasoning: { zh: '1 日 / 7 日 / 30 日、ETF 3 日 / 5 日 / 20 日与价格的读数', en: 'the one-, seven- and thirty-day, ETF 3/5/20-day and price readings' }
   // judgement / watch / chip 不带读数：**故意不给族名**，否则会被判成「一条都没读到」而每轮写缺口。
 })
 
@@ -21,7 +21,7 @@ const CAPITAL_QUIET_METRICS: Readonly<Record<string, readonly string[]>> = Objec
   // 结论句先给主语与「今天动没动」：1 日与总供给。
   conclusion: ['current-usd', 'change-1d-usd'],
   // 论证要回答「凭什么」：更长的窗口、ETF 那条腿、以及价格（有才给，读不到就是缺口）。
-  reasoning: ['change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'price-return-24h'],
+  reasoning: ['change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'etf-net-flow-3d-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd', 'price-return-24h'],
   // 判断、观察点与操作建议都基于前文，不新取数。
   judgement: [],
   watch: [],
