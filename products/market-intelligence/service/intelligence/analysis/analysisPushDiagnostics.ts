@@ -17,10 +17,30 @@ export type PushDiagnosticEntry = Readonly<{
   error?: string
 }>
 
+/** 进程内只报一次「日志出口没登记」：重复刷屏会把真正的那条埋掉，但完全不说又等于没有出口。 */
+let reportedMissingSink = false
+
+/** 只给用例：重置「已报过没出口」的标记，让每条用例都从干净状态开始。 */
+export function resetMissingSinkReportForTest(): void {
+  reportedMissingSink = false
+}
+
 /** 落产品日志；没登记就退回 stdout（原来那条路径，测试与 headless 靠它）。 */
 export function pushDiagnosticToAnalysisLog(entry: PushDiagnosticEntry): void {
   const log = analysisDiagnosticLog()
   if (log === undefined) {
+    /**
+     * 沉默的日志出口等于没有出口（2026-12-09）：`app.log` 里 0 条 `MI_ANALYSIS_` 那次，
+     * 谁也不知道是「没发生」还是「没登记出口」。所以第一次退回 stdout 时**自报一行**——
+     * 这条本身不是推送给读者的东西，是给排障的人看的。
+     */
+    if (!reportedMissingSink) {
+      reportedMissingSink = true
+      console.warn(JSON.stringify({
+        marker: 'MI_ANALYSIS_DIAGNOSTIC_SINK_MISSING',
+        detail: 'product log is not registered; push diagnostics fall back to stdout and will not reach app.log'
+      }))
+    }
     console.log(JSON.stringify(entry))
     return
   }
