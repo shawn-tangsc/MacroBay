@@ -506,6 +506,45 @@ describe('CapitalConditionsPanel', () => {
     expect(ruleBody('.mi-capital-conditions__daily-button')).toMatch(/margin-left:\s*auto/)
   })
 
+  // 2026-12-09 真机：「这个图的底部怎么那么高」。
+  // 卡头从右列搬走时，右列少了第一个子元素（header），但行模板还是按 [header, 图例, 图, 刻度] 写的：
+  // 图从 `minmax(108, 1fr)` 那一行掉到了 auto，刻度行继承了 108 的下限与 1fr——
+  // 日期贴在刻度行顶端，下面留出 100 多 px 的空带（无头浏览器实测：内容高 300 时图 108、刻度行 162、
+  // 日期底到内容区底约 149px；行的正确映射后图 257、刻度行 13、日期底即内容区底）。
+  // 这里钉的是「行模板与子元素一一对应」：子元素多一个/少一个、或 1fr 落回最后一行，这条就红。
+  it('keeps the chart in the flexible row and the dates in the last auto row', async () => {
+    const sheet = readFileSync(
+      resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
+    const ruleBody = (selector: string): string => {
+      const body = new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(sheet)?.[1]
+      expect(body).toBeTruthy()
+      return body!
+    }
+
+    // 三行一一对应：图例 auto / 图 minmax(108, 1fr) / 刻度 auto。
+    // 不许再写成 `auto auto minmax(...)`——那是「曲线行在第三格」的旧假设，图会被换成刻度行拉高。
+    expect(ruleBody('.mi-capital-conditions__etf-flow'))
+      .toMatch(/grid-template-rows:\s*auto\s+minmax\(var\(--mi-dashboard-etf-flow-chart-height\),\s*1fr\)\s+auto/)
+    // 块贴满整列、底边不另加 margin/padding：块的底 = 内容区的底，日期之后没有可藏的空白。
+    expect(ruleBody('.mi-capital-conditions__etf-flow')).toMatch(/align-self:\s*stretch/)
+    expect(ruleBody('.mi-capital-conditions__etf-flow')).not.toMatch(/(margin|padding)-(bottom|block-end)/)
+    // 刻度自己的上外边距 4 是唯一允许的间距；底下再挂 margin 就是新的空带。
+    expect(ruleBody('.mi-capital-conditions__chart-ticks')).toMatch(/margin:\s*4px 0 0/)
+
+    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() })))
+    const flow = container.querySelector('[data-etf-flow="available"]')!
+    // 子元素与三行严格一一对应：多一个/少一个都说明模板要重排，这条会红。
+    expect([...flow.children].map((child) => child.className)).toEqual([
+      'mi-capital-conditions__chart-legend',
+      'mi-capital-conditions__chart',
+      'mi-capital-conditions__chart-ticks'
+    ])
+  })
+
   it('draws no chip at all while the rule had nothing to say', () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() }))

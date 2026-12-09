@@ -538,7 +538,12 @@
 .mi-capital-conditions__etf-unavailable { color: var(--mi-dashboard-muted); font-family: inherit; font-size: 12px; text-align: left; }
 .mi-capital-conditions__etf-flow {
   display: grid; align-self: stretch; align-content: stretch;
-  grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr);
+  /* 三行与三个子元素**一一对应**：图例 auto / 图 minmax(108, 1fr) / 刻度 auto。
+     2026-12-09 真机报「图底部那么高」：卡头从右列搬走时，右列的第一个子元素（header）没了，
+     行模板没跟着改，于是图从 1fr 行掉到 auto、刻度行继承了 108 的下限和 1fr——
+     日期贴在刻度行顶端，下面空出 100 多 px。**加/删右列子元素必须同时重排这三行**，
+     `CapitalConditionsPanel.test.tsx` 里有一条按子元素顺序钉这个映射。 */
+  grid-template-rows: auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr) auto;
   gap: var(--mi-dashboard-etf-flow-block-gap); min-width: 0;
   /* 右缘不再缩：卡根 padding 12 已把它落在「卡边 − 12」，与卡头那颗日表入口同一条竖线。 */
 }

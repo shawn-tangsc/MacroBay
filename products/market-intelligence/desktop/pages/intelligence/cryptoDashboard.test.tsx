@@ -676,7 +676,9 @@ describe('crypto intelligence dashboard', () => {
 
     expect(dashboardRootRule).toContain('--mi-dashboard-etf-flow')
     expect(etfRule).toContain('align-self: stretch')
-    expect(etfRule).toContain('grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr)')
+    // 图吃弹性行、刻度贴底：卡头搬走后右列只有三个子元素，1fr 必须在第二行（图），
+    // 落回第三行（刻度）就会把日期顶到一行 108 高的顶端、下面留空（2026-12-09 真机）。
+    expect(etfRule).toContain('grid-template-rows: auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr) auto')
     // 右缘不再多缩 20：卡根 padding 12 已经给出「卡边 − 12」，图/轴/日表入口落在同一条竖线。
     expect(etfRule).not.toContain('margin-right')
     expect(barsRule).toContain('min-height: var(--mi-dashboard-etf-flow-chart-height)')
