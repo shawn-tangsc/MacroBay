@@ -1521,7 +1521,7 @@ describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图�
   const toggleIn = (section: Element): HTMLButtonElement | null =>
     section.querySelector('button')
 
-  it('有正文：出现「原文」段、默认折叠、展开可切回；判定理由不是这一段', async () => {
+  it('有正文：出现「原文」段、默认折叠、展开可切回；结论不是这一段', async () => {
     const restore = stubBox({ scrollHeight: 600, clientHeight: 60 })
     try {
       await mountDrawer({ view: withReason(), client: bodyClient(LONG_BODY) })

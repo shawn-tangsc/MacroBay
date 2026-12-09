@@ -171,7 +171,7 @@
    间距只写一条规则，别两行各写一份。 */
 .mi-news-drawer__reason span, .mi-news-drawer__audience span { margin-right: 6px; }
 
-/* 正文与「判定理由」是两件事：单独成段、有标题，默认折三行（用户 2026-12-08 看图误会）。
+/* 正文与「结论」是两件事：单独成段、有标题，默认折三行（用户 2026-12-08 看图误会）。
    折叠用行数截断而不是高度，展开状态不持久化（换一条/重开抽屉就回到折叠）。 */
 .mi-news-drawer__body-section { margin: 0; }
 .mi-news-drawer__body-title { margin: 0 0 4px; font-size: var(--font-meta); font-weight: 500; color: var(--text-secondary); }
