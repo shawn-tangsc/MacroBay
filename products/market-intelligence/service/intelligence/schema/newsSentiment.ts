@@ -251,6 +251,12 @@ export type NewsSentimentJudgment = {
    * 内容判断不许卡 AI 输出，对不上是「标出来」，不是「丢掉」。
    */
   factQuotesUnverified?: readonly string[]
+  /**
+   * 受众标签（用户 2026-12-09）：**开放自由文本**，模型自己说「谁最关心这条」，
+   * 不穷举、不做同义词归一、不建映射表。代码只去空白/引号、超 12 字截断；空则不落。
+   * 因此它**不能用来做统计或筛选**（分不了组）；将来要按受众筛选，只能改成闭集，那是产品决定。
+   */
+  audienceTag?: string
   /** 判定理由一句话（用户 2026-12-08；≤120 字）；问不到就缺席，`reasonState` 记具名原因。 */
   reasonText?: string
   reasonState?: NewsSentimentReasonState

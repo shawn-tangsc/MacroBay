@@ -70,6 +70,8 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     ...(row.title_translation_state == null
       ? {}
       : { titleTranslationState: String(row.title_translation_state) as NewsSentimentRecord['titleTranslationState'] }),
+    // v9 的受众标签（开放文本）：旧行 NULL＝没有标签，读侧不编。
+    ...(row.audience_tag == null ? {} : { audienceTag: String(row.audience_tag) }),
     // v8 的事实段：旧行 NULL＝没有事实段（下游回退读原文），不编。
     ...(row.fact_text == null ? {} : { factText: String(row.fact_text) }),
     ...(row.fact_quotes_json == null

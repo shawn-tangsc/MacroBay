@@ -50,7 +50,9 @@ export type NewsSentimentItemView = {
   symbols: NewsSentimentSymbol[]
   reasonCode: string
   evidenceQuote?: string
-  /** 判定理由一句话（2026-12-08）：详情页显示一行，缺就不显示这一行；列表不显示。 */
+  /** 受众标签（2026-12-09，开放文本）：详情与列表各显示一个小标签，缺就不显示。 */
+  audienceTag?: string
+  /** 判定理由（结论句）：详情页显示一行，缺就不显示这一行；列表不显示。 */
   reasonText?: string
   /** 理由问的结局（`done` / `failed:<码>`）：用来区分「没问」与「问了没拿到」。 */
   reasonState?: NewsSentimentRecord['reasonState']
@@ -346,6 +348,7 @@ function toItemView(
     symbols: row.symbols,
     reasonCode: row.reasonCode,
     ...(row.evidenceQuote ? { evidenceQuote: row.evidenceQuote } : {}),
+    ...(row.audienceTag ? { audienceTag: row.audienceTag } : {}),
     ...(row.reasonText ? { reasonText: row.reasonText } : {}),
     ...(row.reasonState === undefined ? {} : { reasonState: row.reasonState }),
     ...(row.titleTranslationState === undefined ? {} : { titleTranslationState: row.titleTranslationState }),

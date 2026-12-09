@@ -630,3 +630,79 @@ describe('newsSentimentStore v8：事实段（抽取，不是判断）', () => {
   })
 })
 })
+
+describe('newsSentimentStore v9：受众标签（开放文本）', () => {
+  const LEGACY_SQL = `create table news_sentiment (
+    item_id text not null,
+    source_id text not null,
+    published_at text not null,
+    scored_at text not null,
+    polarity text not null,
+    strength integer not null,
+    confidence integer not null,
+    symbols_json text not null,
+    reason_code text not null,
+    evidence_quote text,
+    engine text not null,
+    model_ref text,
+    prompt_version text,
+    rule_id text,
+    caveats_json text not null,
+    primary key (item_id, scored_at)
+  )`
+
+  it('读上一版（v8）写的行：受众列为空、行数不变、版本升到当前', () => {
+    // 基础规范第 1 条：每次 bump 都要有一条「读上一版写的行」的回归。
+    const dir = mkdtempSync(join(tmpdir(), 'news-sentiment-v9-'))
+    const file = join(dir, 'store.sqlite')
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(LEGACY_SQL)
+      db.prepare(`insert into news_sentiment (
+        item_id, source_id, published_at, scored_at, polarity, strength, confidence,
+        symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json
+      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        'item-a', 'coindesk-rss', '2026-12-09T10:00:00.000Z', '2026-12-09T10:01:00.000Z',
+        'bearish', 4, 80, '["BTC"]', 'news.rule.v1', 'quote', 'model', 'p:m', 'news-polarity-v1', null, '[]'
+      )
+      db.exec('pragma user_version = 8')
+    } finally {
+      db.close()
+    }
+    const store = createNewsSentimentSqliteStore(file)
+    const record = store.getLatestSentiment('item-a', '2026-12-09T11:00:00.000Z')
+    expect(record).toMatchObject({ itemId: 'item-a', polarity: 'bearish', strength: 4 })
+    expect(record?.audienceTag).toBeUndefined()
+    const check = new DatabaseSync(file)
+    try {
+      expect(check.prepare('select count(*) as count from news_sentiment').get()).toEqual({ count: 1 })
+      expect(check.prepare('pragma user_version').get()).toEqual({ user_version: newsSentimentStoragePolicy.schemaVersion })
+    } finally {
+      check.close()
+    }
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('受众标签原样往返：不做归一、不做词表匹配', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment({
+      itemId: 'item-a', sourceId: 'coindesk-rss',
+      publishedAt: '2026-10-24T12:00:00.000Z', scoredAt: '2026-10-24T12:01:00.000Z',
+      polarity: 'bearish', strength: 4, symbols: ['BTC'], reasonCode: 'news.exploit.v1',
+      engine: 'model', modelRef: 'p:m', caveats: [], audienceTag: '做ETH合约的短线交易者'
+    })
+    expect(store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')?.audienceTag)
+      .toBe('做ETH合约的短线交易者')
+  })
+
+  it('没有标签的行读出来是缺席（界面不留空 chip）', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment({
+      itemId: 'item-b', sourceId: 'coindesk-rss',
+      publishedAt: '2026-10-24T12:00:00.000Z', scoredAt: '2026-10-24T12:01:00.000Z',
+      polarity: 'neutral', strength: 3, symbols: [], reasonCode: 'news.other.v1',
+      engine: 'model', modelRef: 'p:m', caveats: []
+    })
+    expect(store.getLatestSentiment('item-b', '2026-10-25T00:00:00.000Z')?.audienceTag).toBeUndefined()
+  })
+})

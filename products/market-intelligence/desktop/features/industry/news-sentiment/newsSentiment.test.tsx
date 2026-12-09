@@ -1708,3 +1708,38 @@ describe('退避挡下之后：详情给出动作与手动入口', () => {
     expect(document.body.querySelector('[data-news-sentiment-backoff]')).toBeNull()
   })
 })
+
+describe('受众标签：有就显示、没有不留空位（用户 2026-12-09）', () => {
+  const withAudience = (audienceTag?: string): NewsSentimentView => ({
+    ...VIEW,
+    items: [{ ...VIEW.items[0]!, ...(audienceTag === undefined ? {} : { audienceTag }) }]
+  })
+
+  it('详情：有受众标签 → 一行「谁最关心」+ 原文标签', async () => {
+    await mountDrawer({ view: withAudience('做ETH合约的短线交易者') })
+    await act(async () => {})
+    const row = document.body.querySelector('.mi-news-drawer__audience')
+    expect(row?.textContent).toContain(text.drawer.detail.audience)
+    expect(row?.textContent).toContain('做ETH合约的短线交易者')
+  })
+
+  it('详情：没有标签 → 不画这一行（不留空位）', async () => {
+    await mountDrawer({ view: withAudience() })
+    await act(async () => {})
+    expect(document.body.querySelector('.mi-news-drawer__audience')).toBeNull()
+  })
+
+  it('列表行：有标签就出现在行里，没有就没有', async () => {
+    const container = await mount(<NewsSentimentCard failed={false} loading={false}
+      onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
+      onSelectItem={() => undefined} onWidenWindow={() => undefined}
+      text={text} view={withAudience('做ETH合约的短线交易者')} />)
+    expect(container.querySelector('.mi-news-sentiment__audience')?.textContent).toBe('做ETH合约的短线交易者')
+
+    const bare = await mount(<NewsSentimentCard failed={false} loading={false}
+      onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
+      onSelectItem={() => undefined} onWidenWindow={() => undefined}
+      text={text} view={withAudience()} />)
+    expect(bare.querySelector('.mi-news-sentiment__audience')).toBeNull()
+  })
+})

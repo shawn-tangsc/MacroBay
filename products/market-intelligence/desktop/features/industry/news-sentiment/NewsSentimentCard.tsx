@@ -271,6 +271,8 @@ export function NewsSentimentCard(props: {
                 >
                   <span className="mi-news-sentiment__driver-line">
                     <span className={`mi-news-sentiment__pill is-${item.polarity}`}>{labelText(text, item.polarity)}</span>
+                    {/* 受众标签（2026-12-09）：模型自己说的「谁最关心」；没有就不画，不留空位。 */}
+                    {item.audienceTag ? <span className="mi-news-sentiment__audience">{item.audienceTag}</span> : null}
                     <span className="mi-news-sentiment__title">{translatedTitle ?? item.title}</span>
                   </span>
                   <small className="mi-news-sentiment__driver-meta">

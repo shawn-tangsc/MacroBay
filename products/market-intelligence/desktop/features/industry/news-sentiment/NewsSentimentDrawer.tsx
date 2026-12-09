@@ -368,6 +368,13 @@ export function NewsSentimentDrawer(props: {
                   })()}
                   {active.symbols.map((symbol) => <i key={symbol}>{symbol}</i>)}
                 </div>
+                {/* 受众标签（2026-12-09）：模型自己说的「谁最关心」；没有就不画。 */}
+                {active.audienceTag ? (
+                  <p className="mi-news-drawer__audience">
+                    <span>{text.drawer.detail.audience}</span>
+                    {active.audienceTag}
+                  </p>
+                ) : null}
                 {/* 判定理由（2026-12-08）：缺就不显示这一行——不问、问不到都不许印占位符。 */}
                 {active.reasonText ? (
                   <p className="mi-news-drawer__reason">

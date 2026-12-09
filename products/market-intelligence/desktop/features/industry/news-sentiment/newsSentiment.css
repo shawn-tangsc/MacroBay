@@ -167,6 +167,9 @@
 .mi-news-drawer__original { margin: 0; font-size: var(--font-meta); color: var(--text-secondary); }
 .mi-news-drawer__reason { margin: 0; font-size: var(--font-meta); line-height: 1.6; color: var(--text-secondary); }
 .mi-news-drawer__reason span { margin-right: 6px; }
+.mi-news-sentiment__audience { font-size: var(--font-meta); color: var(--text-secondary); }
+.mi-news-drawer__audience { margin: 0; font-size: var(--font-meta); color: var(--text-secondary); }
+.mi-news-drawer__audience span { margin-right: 6px; }
 
 /* 正文与「判定理由」是两件事：单独成段、有标题，默认折三行（用户 2026-12-08 看图误会）。
    折叠用行数截断而不是高度，展开状态不持久化（换一条/重开抽屉就回到折叠）。 */

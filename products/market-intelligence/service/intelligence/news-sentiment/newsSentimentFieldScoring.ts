@@ -15,6 +15,9 @@ import {
   DIRECTION_SYSTEM,
   NEWS_SENTIMENT_EVENT_KIND_CRITERIA
 } from './newsSentimentDirectionPrompt'
+import { entitiesOf, parseConclusionAnswer, parseDirectionAnswer } from './newsSentimentDirectionParsers'
+
+export { entitiesOf, parseConclusionAnswer, parseDirectionAnswer } from './newsSentimentDirectionParsers'
 
 export { DIRECTION_SYSTEM, NEWS_SENTIMENT_EVENT_KIND_CRITERIA } from './newsSentimentDirectionPrompt'
 
@@ -42,7 +45,7 @@ export { FACTS_SYSTEM, FIELD_FACTS_MAX_CHARS, parseFactsAnswer } from './newsSen
  * - 每问输出 max_tokens 32–100；估算按字符数 /2（6000 字 ≈ 3000 token，留足余量）。
  */
 
-export type FieldQuestion = 'facts' | 'direction' | 'strength' | 'reason' | 'title'
+export type FieldQuestion = 'facts' | 'direction' | 'strength' | 'reason' | 'title' | 'audience'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
 export type FieldScoringLanguage = AppLanguage
@@ -92,7 +95,9 @@ export type FieldScoringResult =
      */
     fact?: Readonly<{ text: string; quotes: readonly Readonly<{ text: string; verified: boolean }>[] }>
     factState: FieldFactState
-    /** 判定理由一句话；问不到就缺席（记 `reasonState`），不许编。 */
+    /** 受众标签（开放文本，≤12 字）：问不到就不落，不判失败。 */
+    audience?: string
+    /** 一句结论（方向词开头 + 最关键事实）；问不到就缺席（记 `reasonState`）。 */
     reason?: string
     reasonState: FieldReasonState
     /** 没有译文/译文超限时缺席；英文界面恒 `not-needed`，不写「翻译失败」。 */
@@ -124,8 +129,6 @@ export type FieldScoringResult =
     maxTokens: Readonly<Record<FieldQuestion, number>>
   }>
 
-const DIRECTIONS: readonly NewsSentimentJudgment['polarity'][] = ['bullish', 'bearish', 'neutral', 'mixed']
-
 /** 理由最长字数：模型偶尔会写一段，超过就截断（不因此判无效）。 */
 export const FIELD_REASON_MAX_CHARS = 120
 
@@ -138,10 +141,12 @@ export const FIELD_TOKEN_BUDGET = Object.freeze({
    * 标题不带正文。
    */
   factsBodyChars: 4000,
+  /** 受众问只看标题与开头几句。 */
+  audienceBodyChars: 600,
   directionBodyChars: 6000,
   strengthBodyChars: 1500,
   reasonBodyChars: 1500,
-  maxTokens: Object.freeze({ facts: 200, direction: 64, strength: 32, reason: 80, title: 100 } as const)
+  maxTokens: Object.freeze({ facts: 200, direction: 64, strength: 32, reason: 80, title: 100, audience: 24 } as const)
 })
 
 /**
@@ -176,13 +181,25 @@ const TITLE_SYSTEM = [
  * 中文界面必须中文理由、英文界面必须英文理由——语言跟通用设置的界面语言走。
  */
 export const FIELD_REASON_INSTRUCTION: Readonly<Record<FieldScoringLanguage, string>> = Object.freeze({
-  'zh-CN': '用一句中文写出这个判定的理由：为什么是这个方向、这个强度，指到文章里的事实。不超过 60 字，不写买卖建议，不重复标题。',
-  'en-US': 'In one English sentence, state why this article gets this direction and strength, pointing at the facts in it. At most 25 words, no trading advice, do not repeat the title.'
+  'zh-CN': '用一句中文写结论：以方向词开头（偏多/偏空/中性/混合），后面接最关键的那个事实。不超过 40 字，不写买卖建议，不重复标题。',
+  'en-US': 'Write one conclusion: start with the direction word (bullish/bearish/neutral/mixed), then the single most important fact. At most 25 words, no trading advice, do not repeat the title.'
 })
 
 function reasonSystem(language: FieldScoringLanguage): string {
   return ['You score one crypto-market article.', FIELD_REASON_INSTRUCTION[language], 'Answer with that one sentence only, no markdown, no quotes.'].join(' ')
 }
+
+/** 受众问最长字数：超了截断（形状处理），不判失败；空则不落标签。 */
+export const FIELD_AUDIENCE_MAX_CHARS = 12
+
+/**
+ * 受众问（用户 2026-12-09 最终口径）：**开放自由回答**，不穷举、不建词表、不做归一。
+ * 模型自己说「谁最关心这条」，代码只去空白/引号、超 12 字截断；空就不落标签。
+ */
+const AUDIENCE_SYSTEM = [
+  '用一句不超过 12 个字的中文，说清楚谁会最关心这条内容（例如「做 ETH 合约的短线交易者」）。',
+  '只回这一句，不要解释、不要引号。'
+].join(' ')
 
 type QuestionInput = Readonly<{
   title: string
@@ -226,26 +243,21 @@ function messagesOf(
       }
     ]
   }
+  if (field === 'audience') {
+    return [
+      { role: 'system', content: AUDIENCE_SYSTEM },
+      {
+        role: 'user',
+        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
+      }
+    ]
+  }
   return [
     { role: 'system', content: TITLE_SYSTEM + (strict ? ' Do not add quotes or commentary.' : '') },
     { role: 'user', content: input.title }
   ]
 }
 
-/**
- * 追问：把「这几句在正文里找不到」原样指给模型，要求照抄正文。
- * 这是「问回去」，不是判它错——追问后不再拒绝，拿到什么发什么。
- */
-function withQuoteCorrection(
-  messages: readonly FieldQuestionMessage[],
-  unverified: readonly string[]
-): FieldQuestionMessage[] {
-  if (unverified.length === 0) return [...messages]
-  const note = `These quotes were not found in the article: ${unverified.map((quote) => `"${quote}"`).join(' ')}. `
-    + 'Quote the sentence character for character from the article, and keep the two-line shape (facts: / quotes:).'
-  return messages.map((message) =>
-    message.role === 'system' ? { role: 'system', content: `${message.content} ${note}` } : message)
-}
 
 function tokensOf(messages: readonly FieldQuestionMessage[]): number {
   return messages.reduce((sum, message) => sum + estimatedTokens(message.content), 0)
@@ -274,37 +286,8 @@ export function fitMessages(
   return { messages, estimated: tokensOf(messages), truncatedChars: bodyChars }
 }
 
-/** 第 1 问的解析：闭集方向 + 实体（≤3）+ 事件类（闭集外归 other）。 */
-export function parseDirectionAnswer(text: string): Readonly<{
-  polarity: NewsSentimentJudgment['polarity']
-  entities: readonly string[]
-  eventKind: NewsSentimentEventKind
-}> | undefined {
-  const segments = text.split('|')
-  const head = (segments[0] ?? '').toLowerCase()
-  const found = DIRECTIONS.filter((direction) => new RegExp(`\\b${direction}\\b`).test(head))
-  if (found.length !== 1) return undefined
-  const polarity = found[0]!
-  const names = (segments[1] ?? '')
-    .split(/[,，]/)
-    .map((name) => name.trim())
-    .filter((name) => name.length > 0)
-    .slice(0, 3)
-  // 第三段**整段缺失**（模型只回了两段）= 这一次没答完，按无效处理、交给那一次重试；
-  // 而「答了但不在闭集里」（例如模板符没被剥掉的 `delisting<|im_end|>`）沿用既有口径降级成 other，
-  // 不在这里判整条无效——那是平台剥除那一层的事，用例已经钉住它。
-  const third = segments[2]
-  if (third === undefined || third.trim().length === 0) return undefined
-  const rawKind = third.trim().toLowerCase()
-  const eventKind = (NEWS_SENTIMENT_EVENT_KINDS as readonly string[]).includes(rawKind)
-    ? rawKind as NewsSentimentEventKind
-    : 'other'
-  return { polarity, entities: names, eventKind }
-}
-
 /** 强度解析：只接受一个 1–5 的整数；「strong」或空都是无效。 */
 export function parseStrengthAnswer(text: string): number | undefined {
-  // 只接受「一个 1–5 的整数」本身：strong / 4/5 / 4分 都算无效，走一次重试。
   const clean = stripTemplateTokens(text)
   if (!/^[1-5]$/.test(clean)) return undefined
   return Number(clean)
@@ -316,19 +299,24 @@ export function parseTitleAnswer(text: string): string | undefined {
   return cleaned.length === 0 ? undefined : cleaned
 }
 
+/**
+ * 受众解析：只做形状——去引号/空白、折叠换行、超 12 字截断；空即「没有标签」（不判失败）。
+ * **不做**同义词归一或词表匹配：模型说什么就是什么。
+ */
+export function parseAudienceAnswer(text: string): string | undefined {
+  const cleaned = stripTemplateTokens(text)
+    .replace(/^["“”'‘’]+|["“”'‘’]+$/g, '')
+    .replace(/\s+/g, '')
+    .trim()
+  if (cleaned.length === 0) return undefined
+  return cleaned.slice(0, FIELD_AUDIENCE_MAX_CHARS)
+}
+
 /** 理由解析：去引号/空白；空即无效（重试）；超过 120 字截断，不因此判无效。 */
 export function parseReasonAnswer(text: string): string | undefined {
   const cleaned = stripTemplateTokens(text).replace(/^["“”'‘’]+|["“”'‘’]+$/g, '').trim()
   if (cleaned.length === 0) return undefined
   return cleaned.slice(0, FIELD_REASON_MAX_CHARS)
-}
-
-/** 实体名 → 现有归并判据要的实体形状：币种记 asset，其余记 org（person/org/bill 同一类条件）。 */
-export function entitiesOf(names: readonly string[]): readonly NewsSentimentEntity[] {
-  return names.map((name) => ({
-    name,
-    kind: /^(btc|eth|bitcoin|ethereum)$/i.test(name) ? 'asset' : 'org'
-  }))
 }
 
 export async function scoreWithFieldQuestions(input: {
@@ -342,7 +330,7 @@ export async function scoreWithFieldQuestions(input: {
   // 事实问两语都跑；中文界面再跑方向/强度/理由/中文标题 = 5 问，英文界面跳过标题问 = 4 问。
   const asksChineseTitle = input.language === 'zh-CN'
   const durations: number[] = []
-  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, strength: 0, reason: 0, title: 0 }
+  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, strength: 0, reason: 0, title: 0, audience: 0 }
   const promptTokens: Record<string, number> = {}
   const truncated: Record<string, number> = {}
   // 每次调用记两件事：服务端报的真实 prompt_tokens（有就记）与本问因预算被截掉的正文字数。
@@ -354,21 +342,21 @@ export async function scoreWithFieldQuestions(input: {
   let calls = 0
   let direction: ReturnType<typeof parseDirectionAnswer>
   let directionLine: string | undefined
-
-  // 合计预算：先按单问预算拼；合计超 30000 就按比例减正文（强度先让位、再理由、再方向），问数不变。
   let factsBody: number = FIELD_TOKEN_BUDGET.factsBodyChars
   let directionBody: number = FIELD_TOKEN_BUDGET.directionBodyChars
   let strengthBody: number = FIELD_TOKEN_BUDGET.strengthBodyChars
   let reasonBody: number = FIELD_TOKEN_BUDGET.reasonBodyChars
+  let audienceBody: number = FIELD_TOKEN_BUDGET.audienceBodyChars
   let title = input.title
   const total = (): number =>
-    estimated.facts + estimated.direction + estimated.strength + estimated.reason + estimated.title
+    estimated.facts + estimated.direction + estimated.strength + estimated.reason + estimated.title + estimated.audience
   for (let guard = 0; guard < 120; guard += 1) {
     estimated.facts = fitMessages('facts', false, { ...input, title }, factsBody).estimated
     estimated.direction = fitMessages('direction', false, { ...input, title }, directionBody).estimated
     estimated.strength = fitMessages('strength', false, { ...input, title, directionLine }, strengthBody).estimated
     estimated.reason = fitMessages('reason', false, { ...input, title, directionLine }, reasonBody).estimated
     estimated.title = asksChineseTitle ? fitMessages('title', false, { ...input, title }, 0).estimated : 0
+    estimated.audience = fitMessages('audience', false, { ...input, title, directionLine }, audienceBody).estimated
     if (total() <= FIELD_TOKEN_BUDGET.perItem) break
     if (strengthBody > 0) strengthBody = Math.max(0, strengthBody - 300)
     else if (reasonBody > 0) reasonBody = Math.max(0, reasonBody - 300)
@@ -377,27 +365,20 @@ export async function scoreWithFieldQuestions(input: {
     else title = title.slice(0, Math.max(50, Math.floor(title.length * 0.7)))
   }
 
-  // 第 0 问：事实摘取。
-  //
-  // 引句对不上正文**不拦输出**（2026-12-09 团队原则）：先正常问一次；有引句没在正文里出现，就
-  // **再问一次**（把对不上的句子指给它、要求照抄）；仍对不上就带注发布（引句标未核实）。
-  // 只有「输出根本没有两段」（形状不对）才判失败。
+  // 第 0 问：事实摘取。**只调用一次**（用户 2026-12-09：不许引导式回问，每问只调一次）。
+  // 引句对不上正文不拦输出：照写、标 verified=false，内部日志记一笔，由下游带注显示。
+  // 只有「形状不对」（没有两段、引句为空）才算这次没产出。
   let fact: ReturnType<typeof parseFactsAnswer>
   let factsError: NewsSentimentModelFailureCode | undefined
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  {
     calls += 1
-    const unverifiedBefore = fact?.quotes.filter((quote) => !quote.verified).map((quote) => quote.text) ?? []
-    const built = fitMessages('facts', attempt > 0, { ...input, title }, factsBody)
+    const built = fitMessages('facts', false, { ...input, title }, factsBody)
     estimated.facts = built.estimated
-    const messages = attempt === 0 ? built.messages : withQuoteCorrection(built.messages, unverifiedBefore)
-    const result = await input.call('facts', messages, attempt, maxTokens.facts)
+    const result = await input.call('facts', built.messages, 0, maxTokens.facts)
     noteCall('facts', result, built.truncatedChars)
     durations.push(result.durationMs)
     factsError = result.ok ? 'model-invalid-output' : fieldFailureCode(result.errorCode)
-    const parsed = result.ok ? parseFactsAnswer(result.text, input.body) : undefined
-    if (parsed === undefined) continue
-    fact = parsed
-    if (parsed.quotes.every((quote) => quote.verified)) break
+    fact = result.ok ? parseFactsAnswer(result.text, input.body) : undefined
   }
   const factState: FieldFactState = fact === undefined ? `failed:${factsError ?? 'model-invalid-output'}` : 'done'
 
@@ -442,7 +423,9 @@ export async function scoreWithFieldQuestions(input: {
     noteCall('reason', result, built.truncatedChars)
     durations.push(result.durationMs)
     reasonError = result.ok ? 'model-invalid-output' : fieldFailureCode(result.errorCode)
-    reason = result.ok ? parseReasonAnswer(result.text) : undefined
+    reason = result.ok
+      ? parseConclusionAnswer(result.text, direction.polarity, input.language, stripTemplateTokens, FIELD_REASON_MAX_CHARS)
+      : undefined
     if (reason !== undefined) break
   }
   const reasonState: FieldReasonState = reason === undefined ? `failed:${reasonError ?? 'model-invalid-output'}` : 'done'
@@ -470,12 +453,25 @@ export async function scoreWithFieldQuestions(input: {
     titleTranslationState = titleZh === undefined ? `failed:${titleError ?? 'model-invalid-output'}` : 'done'
   }
 
+  // audience question (single call): no tag when unreadable, never a failure.
+  let audience: string | undefined
+  {
+    calls += 1
+    const built = fitMessages('audience', false, { ...input, title, directionLine }, audienceBody)
+    estimated.audience = built.estimated
+    const result = await input.call('audience', built.messages, 0, maxTokens.audience)
+    noteCall('audience', result, built.truncatedChars)
+    durations.push(result.durationMs)
+    audience = result.ok ? parseAudienceAnswer(result.text) : undefined
+  }
+
   return {
     ok: true,
     polarity: direction.polarity,
     strength,
     ...(fact === undefined ? {} : { fact }),
     factState,
+    ...(audience === undefined ? {} : { audience }),
     ...(reason === undefined ? {} : { reason }),
     reasonState,
     ...(titleZh === undefined ? {} : { titleZh }),

@@ -193,6 +193,8 @@ export function createNewsSentimentItemJudge(deps: {
                   ? { factQuotesUnverified: scored.fact.quotes.filter((quote) => !quote.verified).map((quote) => quote.text) }
                   : {})
               }),
+          // 受众标签（开放文本）：模型说什么就是什么，空就不落。
+          ...(scored.audience === undefined ? {} : { audienceTag: scored.audience }),
           ...(scored.reason === undefined ? {} : { reasonText: scored.reason }),
           reasonState: scored.reasonState,
           titleTranslationState: scored.titleTranslationState,
