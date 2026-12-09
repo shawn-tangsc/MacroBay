@@ -58,6 +58,18 @@ export type PlatformText = {
     /** 自绘菜单条的分组名（菜单项标签本身来自应用菜单，不在这里重复）。 */
     menu: string
   }
+  /**
+   * 卡片标题行末尾那颗状态灯（`CardStatusLight`）的四档状态词。
+   *
+   * 四档与卡的真实状态一一对应：`ok` 正常、`warn` 旧数据/降级、`bad` 读失败、`muted` 未接/未启用。
+   * 状态灯**不许只靠颜色**读，所以这四个词是它的 `aria-label`；提示句在组件自己的表里。
+   */
+  cardStatus: {
+    ok: string
+    warn: string
+    bad: string
+    muted: string
+  }
   workspace: {
     eyebrow: string
     title: string
@@ -1714,6 +1726,12 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       close: '关闭',
       menu: '应用菜单'
     },
+    cardStatus: {
+      ok: '正常',
+      warn: '需留意',
+      bad: '读取失败',
+      muted: '未启用'
+    },
     workspace: {
       eyebrow: 'Electron 壳已运行',
       title: 'Hello World',
@@ -3189,6 +3207,12 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       restore: 'Restore down',
       close: 'Close',
       menu: 'Application menu'
+    },
+    cardStatus: {
+      ok: 'Normal',
+      warn: 'Needs attention',
+      bad: 'Could not read',
+      muted: 'Not enabled'
     },
     workspace: {
       eyebrow: 'Electron shell is alive',

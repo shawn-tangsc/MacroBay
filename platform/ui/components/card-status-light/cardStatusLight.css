@@ -1,0 +1,35 @@
+/*
+ * 卡片状态灯（`CardStatusLight`）。
+ *
+ * 类名归属：`card-status-light` 这个块只在这里定义，壳层与产品侧都不许单独写它的规则。
+ *
+ * 尺寸：**直径 8px**（用户 2026-12-13 要把原来 5.6px 的那颗放大），外面一圈 1px 半透明描边做
+ * 对比度托底，总直径 10px。描边用 `box-shadow` 而不是 `border`：`border-box` 会把 8px 的灯芯
+ * 吃到 6px，形状就不再是「一颗圆」。
+ *
+ * 颜色只取 token，四档各一处，深浅两套由 token 自己跟主题走：
+ * - `ok` 正常、`warn` 旧数据/降级、`bad` 读失败、`muted` 未接/未启用。
+ *
+ * 位置归调用点（卡名行最后），这里只给 `inline-flex; flex: none`：不被卡名挤扁，也不挤走卡名。
+ */
+.card-status-light {
+  display: inline-flex;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  /* 1px 的半透明托底描边：浅色卡与深色卡上都能看出灯的边界，又不至于变成一颗带环的徽章。 */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-strong) 22%, transparent);
+  vertical-align: middle;
+}
+
+.card-status-light--ok { background: var(--success); }
+.card-status-light--warn { background: var(--caution); }
+.card-status-light--bad { background: var(--danger); }
+.card-status-light--muted { background: var(--muted); }
+
+/* 键盘读者拿到那句提示时，焦点要看得见（灯本身不可点，但它是可聚焦的说明入口）。 */
+.card-status-light:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

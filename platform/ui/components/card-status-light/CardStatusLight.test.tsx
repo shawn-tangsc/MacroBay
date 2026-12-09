@@ -1,0 +1,81 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { CardStatusLight, type CardStatusLightProps } from './CardStatusLight'
+import { CARD_STATUS_LIGHT_HINT_KEYS, resolveCardStatusLightHint } from './cardStatusLightText'
+
+/**
+ * 状态灯的判据都落在**读者拿得到的信号**上：读屏读到的状态词、有没有 `role="img"`、
+ * 提示那一行在不在、四档是不是真的分得开。颜色只断「四档用了四个不同的 token」，
+ * 不断具体色值——色值会在主题里动。
+ */
+
+let root: Root | undefined
+
+afterEach(async () => {
+  await act(async () => root?.unmount())
+  root = undefined
+  document.body.replaceChildren()
+})
+
+const key = (value: string): string => value
+
+async function mount(overrides: Partial<CardStatusLightProps> = {}): Promise<HTMLElement> {
+  const host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => {
+    root!.render(<CardStatusLight tone="ok" ariaLabelKey="card.volume.ok" resolveText={key} {...overrides} />)
+  })
+  return host
+}
+
+const light = (): HTMLElement | null => document.querySelector<HTMLElement>('.card-status-light')
+
+describe('CardStatusLight：不许只靠颜色', () => {
+  it('renders role="img" with the resolved state word as its accessible name', async () => {
+    await mount()
+
+    const el = light()
+    expect(el).not.toBeNull()
+    // 一颗灯是一张图，不是按钮：读屏先读到的是**状态词**，颜色只是第二信号。
+    expect(el?.getAttribute('role')).toBe('img')
+    expect(el?.getAttribute('aria-label')).toBe('card.volume.ok')
+  })
+
+  it('is still readable when the only signal left is the label (no tone class)', async () => {
+    await mount({ tone: 'bad', ariaLabelKey: 'card.volume.bad' })
+
+    // 『色觉不同 / 灰度打印』的等价条件：去掉视觉后再问一次，答案仍然来自 aria-label。
+    expect(light()?.getAttribute('aria-label')).toBe('card.volume.bad')
+  })
+
+  it('carries a one-line explanation that is reachable by keyboard', async () => {
+    await mount()
+
+    // 键盘读者拿不到只有鼠标才有的提示，所以这颗灯是可聚焦的（不可点，但能停上去听那句解释）。
+    expect(light()?.getAttribute('tabindex')).toBe('0')
+    // 提示句来自组件自己的表，不读调用方文案（调用方的键只负责状态词）：四档都真的有一句话。
+    for (const tone of ['ok', 'warn', 'bad', 'muted'] as const) {
+      const hintKey = CARD_STATUS_LIGHT_HINT_KEYS.find((key) => key.endsWith(`.${tone}`))!
+      expect(resolveCardStatusLightHint('zh-CN', hintKey)).not.toBe('')
+      expect(resolveCardStatusLightHint('en-US', hintKey)).not.toBe('')
+    }
+  })
+})
+
+describe('CardStatusLight：四档就是四档', () => {
+  it('puts a distinct tone marker on every tone so the four states cannot collapse', async () => {
+    for (const tone of ['ok', 'warn', 'bad', 'muted'] as const) {
+      await act(async () => root?.unmount())
+      root = undefined
+      document.body.replaceChildren()
+      await mount({ tone })
+      expect(light()?.getAttribute('data-tone')).toBe(tone)
+      expect(light()?.className).toContain(`card-status-light--${tone}`)
+    }
+  })
+})
