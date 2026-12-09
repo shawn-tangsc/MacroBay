@@ -13,13 +13,18 @@
 export type FearGreedLegId = 'sentiment' | 'option-skew' | 'funding' | 'etf' | 'stablecoin' | 'news'
 
 /**
- * 这一路读数在**本次窗口**里的状态。四态与全仓口径一致（缺 ≠ 空 ≠ 读不到）：
+ * 这一路读数在**本次窗口**里的状态。**直接复用全仓六态**
+ * （`MARKET_ANALYSIS_QUERY_STATES`，与 `positioningWorkRecord` 同款），不新造第五种词：
  * - `available`：读到了；
- * - `empty`：读成功，窗口内确实没有（例如情绪指标尚未计算）；
+ * - `empty`：读成功，窗口内确实没有（例如情绪指标尚未计算、舆情窗口内无新增）；
+ * - `stale`：读到了，但读数已过新鲜度；
  * - `unavailable`：读不到（源错 / 未接线 / 超时）；
- * - `not-in-window`：有数据，但不在本次窗口。
+ * - `missing`：这一路这次根本没有被请求/不适用；
+ * - `not-comparable`：读到了但与其他数据不可比。
+ *
+ * 「有数据但不在本次窗口」**不新造一档**：写 `empty` + `reasonCode`（如 `news-sentiment-none-in-window`）。
  */
-export type FearGreedLegState = 'available' | 'empty' | 'unavailable' | 'not-in-window'
+export type FearGreedLegState = 'available' | 'empty' | 'stale' | 'unavailable' | 'missing' | 'not-comparable'
 
 export type FearGreedLeg = Readonly<{
   leg: FearGreedLegId

@@ -1219,7 +1219,7 @@ describe('analysisOrchestrator', () => {
       const legs = stored.fearGreedWork.legs as readonly { leg: string; state: string; direction: string | null }[]
       expect(legs).toHaveLength(6)
       expect(legs.find(leg => leg.leg === 'option-skew')).toMatchObject({ state: 'unavailable', direction: null })
-      expect(legs.find(leg => leg.leg === 'news')).toMatchObject({ state: 'not-in-window', direction: null })
+      expect(legs.find(leg => leg.leg === 'news')).toMatchObject({ state: 'empty', direction: null })
       expect(legs.find(leg => leg.leg === 'sentiment')).toMatchObject({ state: 'available', direction: 'down' })
       // 四段语义声明固定。
       expect((stored.fearGreedWork.sections as readonly { key: string }[]).map(section => section.key))

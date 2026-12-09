@@ -19,7 +19,7 @@ import type {
  * 4. **`direction` 只在 `available` 时有值**，其余一律 `null`——缺一路不是看空。
  */
 
-type Fact = Readonly<{ metric?: string; value?: unknown; unit?: string | null; observedAt?: string | null }>
+type Fact = Readonly<{ metric?: string; value?: unknown; unit?: string | null; observedAt?: string | null; freshness?: string }>
 
 type LegSpec = Readonly<{
   leg: FearGreedLegId
@@ -105,9 +105,10 @@ export function fearGreedLegsOf(input: Readonly<{
     const firstCaveat = (codes: readonly string[] | undefined): string | undefined =>
       codes?.find(code => caveats.has(code))
     if (present.length > 0) {
+      const allStale = present.every(fact => fact.freshness === 'stale')
       return {
         leg: spec.leg,
-        state: 'available' as FearGreedLegState,
+        state: (allStale ? 'stale' : 'available') as FearGreedLegState,
         direction: directionOf(value),
         ...(value === undefined ? {} : { value }),
         ...(directionFact?.observedAt === undefined || directionFact?.observedAt === null
@@ -115,17 +116,15 @@ export function fearGreedLegsOf(input: Readonly<{
           : { asOf: directionFact.observedAt })
       }
     }
+    // 「有数据但不在本次窗口」不新造一档：全仓六态里它属于 `empty`，原因写进 reasonCode。
     const outside = firstCaveat(spec.outsideWindowCaveats)
-    if (outside !== undefined) return { leg: spec.leg, state: 'not-in-window', reasonCode: outside, direction: null }
+    if (outside !== undefined) return { leg: spec.leg, state: 'empty', reasonCode: outside, direction: null }
     const readableButEmpty = firstCaveat(spec.emptyCaveats)
     if (readableButEmpty !== undefined) return { leg: spec.leg, state: 'empty', reasonCode: readableButEmpty, direction: null }
     const unavailable = firstCaveat(spec.unavailableCaveats)
-    return {
-      leg: spec.leg,
-      state: 'unavailable',
-      reasonCode: unavailable ?? 'no-reading',
-      direction: null
-    }
+    if (unavailable !== undefined) return { leg: spec.leg, state: 'unavailable', reasonCode: unavailable, direction: null }
+    // 既没读数也没缺口：这一路这次根本不在请求范围内（不是「读不到」）。
+    return { leg: spec.leg, state: 'missing', direction: null }
   })
 }
 

@@ -32,8 +32,8 @@ describe('六路证据的 state 与 direction', () => {
     expect(byLeg.funding).toMatchObject({ state: 'available', direction: 'up', value: 0.01 })
     expect(byLeg.etf).toMatchObject({ state: 'available', direction: 'down', value: -12000000 })
     expect(byLeg.stablecoin).toMatchObject({ state: 'available', direction: 'down', value: -774700000 })
-    // 舆情是文字读数，没有数值方向：读到了也只是 state=available，direction 不编。
-    expect(byLeg.news).toMatchObject({ state: 'unavailable' })
+    // 舆情是文字读数，没有数值方向：即使读到也不编 direction；这里没有舆情读数、也没有缺口码 → missing。
+    expect(byLeg.news).toMatchObject({ state: 'missing', direction: null })
   })
 
   it('keeps direction null for every leg that was not read — missing is never bearish', () => {
@@ -43,10 +43,12 @@ describe('六路证据的 state 与 direction', () => {
     })
     const byLeg = Object.fromEntries(legs.map(leg => [leg.leg, leg]))
     expect(byLeg['option-skew']).toMatchObject({ state: 'unavailable', reasonCode: 'option-skew-unavailable', direction: null })
-    expect(byLeg.news).toMatchObject({ state: 'not-in-window', reasonCode: 'news-sentiment-none-in-window', direction: null })
-    expect(byLeg.funding).toMatchObject({ state: 'unavailable', reasonCode: 'no-reading', direction: null })
-    expect(byLeg.etf).toMatchObject({ state: 'unavailable', direction: null })
-    expect(byLeg.stablecoin).toMatchObject({ state: 'unavailable', direction: null })
+    // 「窗口外」不新造一档：六态里是 `empty` + 原因码。
+    expect(byLeg.news).toMatchObject({ state: 'empty', reasonCode: 'news-sentiment-none-in-window', direction: null })
+    // 既没读数也没缺口 = 这次没请求它（missing），不是「读不到」。
+    expect(byLeg.funding).toMatchObject({ state: 'missing', direction: null })
+    expect(byLeg.etf).toMatchObject({ state: 'missing', direction: null })
+    expect(byLeg.stablecoin).toMatchObject({ state: 'missing', direction: null })
     // 每一条「缺」都不许出现 direction 具体值。
     for (const leg of legs.filter(leg => leg.state !== 'available')) expect(leg.direction).toBeNull()
   })
