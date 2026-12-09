@@ -1,5 +1,6 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
 import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from './analysisConclusionPush'
+import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import type { AnalysisLine } from './analysisLineRegistry'
 import { buildAnalysisMessages } from './analysisModelPrompt'
@@ -87,8 +88,17 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
       if (!eligible) {
         reportPushDiagnostic(deps.logPushDiagnostic, {
           marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'eligibility',
-          // 两种「没进表」要分开：没有原因码（老行/未链接）与 原因码不在表里（口径没登记）。
-          reason: triggerReasonCode === undefined ? `no-reason-code:${run.triggerKey}` : `code-not-in-entry-table:${triggerReasonCode}`
+          /**
+           * 三种「没推」要分开，否则日志会把「按口径不推」写成「缺了个理由码」（2026-12-09 用户
+           * 看到 `no-reason-code:manual.refresh` 以为是缺陷）：
+           * - `manual-trigger:<键>`：读者自己在界面上点的那一下（`analysisTriggerSourcePolicy` 的免闸键），
+           *   屏幕上已经有结果，再推一条手机是自说自话——这是口径，不是缺码；
+           * - `no-reason-code:<键>`：老行/没链上账本，读不出为什么跑；
+           * - `code-not-in-entry-table:<码>`：有原因码但不在达门槛表里。
+           */
+          reason: triggerReasonCode === undefined
+            ? (isGateExempt(run.triggerKey) ? `manual-trigger:${run.triggerKey}` : `no-reason-code:${run.triggerKey}`)
+            : `code-not-in-entry-table:${triggerReasonCode}`
         })
       } else {
         try {

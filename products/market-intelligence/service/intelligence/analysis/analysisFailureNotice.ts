@@ -173,8 +173,12 @@ export function buildAnalysisFailureRequest(input: AnalysisFailureNoticeInput): 
         ? [checkModelSettingsAction]
         // 其余（供应商/网关错误）与「其他失败」同一条动作规则：
         // 新闻解读不进时间轴——动作只有「重试」，不给「查看时间轴」（那条 deeplink 里没有这条解读）。
+        // 新闻解读**两种来路都给重试**（2026-12-09 `missing-action` 2 条）：这条事件声明了
+        // `requiresUserAction`，动作数组为空会被平台整条拒（`notification.missing-action`），
+        // 读者一条失败通知都收不到。自动那条不给「查看时间轴」是成立的（新闻解读不进时间轴），
+        // 但「重试」对两种来路都成立——读者就是想让这条再跑一次。
         : news
-          ? (input.kind === 'manual' ? [retryAction] : [])
+          ? [retryAction]
           : input.kind === 'manual'
             ? [retryAction, timelineAction]
             : [timelineAction]

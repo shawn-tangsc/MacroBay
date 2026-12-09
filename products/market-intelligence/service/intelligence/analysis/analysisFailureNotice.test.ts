@@ -62,6 +62,15 @@ it('自动链路级：连续 3 次失败，或最近一次成功后 2 小时零�
   expect(shouldReportAutomaticFailure({ occurredAt: at, history: [failed(1), oldSuccess] })).toBe(true)
 })
 
+it('④b 自动跑的那条新闻解读失败：也必须带一个动作（2026-12-09 `missing-action` 2 条）', async () => {
+  // 这条事件声明了 `requiresUserAction: true`：动作数组为空会被平台整条拒（`notification.missing-action`），
+  // 读者一条通知都收不到。自动来路不给「查看时间轴」（新闻解读不进时间轴），但「重试」成立。
+  const automaticNews = buildAnalysisFailureRequest({ ...base, kind: 'automatic', analysisKind: 'news', triggerKey: 'signal.news-sentiment.strong-story' })
+  expect(automaticNews.actions.length).toBeGreaterThanOrEqual(1)
+  const labelKeys = automaticNews.actions.map(action => action.labelRef && 'key' in action.labelRef ? action.labelRef.key : null)
+  expect(labelKeys).toEqual([ANALYSIS_RETRY_ACTION_KEY])
+})
+
 it('④ 新闻解读：正文说清是新闻，动作只有重试，不给不存在的「查看时间轴」', () => {
   const news = buildAnalysisFailureRequest({ ...base, kind: 'manual', analysisKind: 'news', triggerKey: 'news.manual' })
   expect(news.rendered!['zh-CN']!.title).toContain('新闻解读')
