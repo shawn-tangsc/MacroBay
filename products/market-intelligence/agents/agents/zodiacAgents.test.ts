@@ -241,7 +241,14 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('必须与内容真相关')
     expect(write).toContain('标签不算五段')
     expect(write).toContain('不靠删标签侥幸')
-    expect(write).toContain('R1–R119')
+    // 用户 2026-12-10：表情可以让眼睛歇一下，但不能替读者想——3–6 个、只在段首与结论前、不代替词、不冒充分节。
+    // 断言只挑文件里唯一的那几句（「3–6 个」「emoji 代替词」在 R119／审稿对照里也有第二处）。
+    expect(write).toContain('表情是节奏')
+    expect(write).toContain('读者要读的是意思')
+    expect(write).toContain('分析分节换了个脸')
+    expect(write).toContain('同一 emoji 连用三次以上')
+    expect(write).toContain('表情 3–6 个且不代替词')
+    expect(write).toContain('R1–R120')
     // 一页检查单那半句也断上：不然删掉它用例照样绿（空转的验证）。
     expect(write).toContain('末尾若带 tag 是否 3–6 个且相关')
     expect(write).toContain('可机器一台都不存在')
