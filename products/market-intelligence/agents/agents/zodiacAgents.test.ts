@@ -201,6 +201,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不许自我澄清')
     expect(write).toContain('靶子')
     expect(write).toContain('「说全」不等于「说清楚」')
+    // 用户 2026-12-09：规则是写之前对照的，不是写给读者的——敢下判断、不留后路，但方向仍来自角色。
+    expect(write).toContain('敢下判断')
+    expect(write).toContain('不是自己造方向')
+    expect(write).toContain('准确性 ≠ 防守')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
