@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useChartVisibilityPause } from './useChartVisibilityPause'
 import { Button } from 'antd'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
@@ -215,7 +216,10 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     clockOf: instant => formatTime(instant, 'minute')
   }), [crossings, text, crossingNameOf, formatTime])
 
+  // 页签不可见时停工：判据在 effect 顶部、`echarts.init` 之前（见 useChartVisibilityPause）。
+  const paused = useChartVisibilityPause()
   useEffect(() => {
+    if (paused) return undefined
     const element = hostRef.current
     if (element === null || visible.length === 0 || grid.length < 2) return undefined
     /**
@@ -327,7 +331,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     }
     // 五条线的数据、图例开关与文案都在 `series` / `labels` / `instants` 里；换一份就整块重画。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [curves, macroCurves, forming, hidden, text.noData, text.forming, grid, labels, instants, visible.map(id => id).join('|')])
+  }, [paused, curves, macroCurves, forming, hidden, text.noData, text.forming, grid, labels, instants, visible.map(id => id).join('|')])
 
   const applyZoom = (next: Zoom): void => {
     zoomRef.current = next
