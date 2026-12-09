@@ -161,7 +161,9 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
     </section>}
     {/* 各来源记录（#47）：一个来源一块，narwhal 与 0xrouter 各写什么并排看，不拼成一条。 */}
     {sourceWrites?.state === 'available'
-      ? <EventSourceWritesBlocks rows={sourceWrites.rows} text={text} />
+      ? <EventSourceWritesBlocks rows={sourceWrites.rows} text={text}
+          // 日期型事件（源没给时刻）整块只写日期：以前 00:00Z 被换算成 08:00 GMT+8，像编了一个时刻。
+          dateOnly={event.timePrecision === 'date'} />
       : null}
     {/* 事件内容（用户 2026-11-13 #7；边界由 Chief 2026-11-16 划）：只用记录里已有的字段，
         取不到就如实说，不拿别的事件凑。数据里还没有一句话式的事件描述，所以这一段现在能给的是

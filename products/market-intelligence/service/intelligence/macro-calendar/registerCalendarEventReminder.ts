@@ -179,6 +179,8 @@ export function registerCalendarEventReminder(input: Readonly<{
          * （用户 2026-12-09）。码不上屏，只用于 `isDecisionEventMetricKey`。
          */
         ...(metricKey === undefined ? {} : { metricKey }),
+        // 日期型事件不播（没有时刻可当锚）：判据在选择函数一处。
+        ...(event.timePrecision === undefined ? {} : { timePrecision: event.timePrecision }),
         ...(official.kind === 'verified' ? { officialUrl: official.url } : {}),
         // 类型词（用户 2026-12-04）：三档闭集与日历页同一份，事件没有类型就不写这一节。
         ...(event.eventType === undefined ? {} : { category: event.eventType }),

@@ -42,6 +42,41 @@ it('shows one block per source and keeps their values apart', async () => {
   } finally { await act(async () => root.unmount()) }
 })
 
+/**
+ * **日期型事件不出现钟点**（用户 2026-12-09 截图：`2026-12-09 08:00:00 GMT+8` 是编的）：
+ * 修订行的时间本来就是日期串，以前当成瞬时格式化成 08:00。判据：日期串原样显示、
+ * 日期型事件的块里不出现任何钟点；有时刻的事件照旧显示钟点。
+ */
+it('never prints a clock for a date-only event source record', async () => {
+  const rows = [
+    // 修订行：源只给日期（`2026-12-09`），这是 FOMC 会期那一行的真实形状。
+    { source: 'revision' as const, providerId: 'macro-calendar-fed', observedAt: '2026-12-09',
+      status: 'scheduled', consensus: null, actual: null, previous: null, identityKey: 'US.FOMC.2026-12-09' }
+  ]
+  const host = document.createElement('div'); const root = createRoot(host)
+  try {
+    await act(async () => root.render(scoped(<EventSourceWritesBlocks rows={rows} text={text} dateOnly />)))
+    const block = host.querySelector('[data-source-block]')!
+    expect(block.textContent).toContain('2026-12-09')
+    expect(block.textContent).not.toContain('08:00')
+    expect(block.textContent).not.toContain('00:00')
+    expect(block.textContent).not.toContain('T00:00:00Z')
+  } finally { await act(async () => root.unmount()) }
+})
+
+it('keeps the clock for an event that does have a time', async () => {
+  const rows = [
+    { source: 'observation' as const, providerId: 'narwhal', observedAt: '2026-12-09T19:00:00.000Z',
+      status: 'published', consensus: '2', actual: '3', previous: '2', identityKey: 'US.CPI.NSA.YOY' }
+  ]
+  const host = document.createElement('div'); const root = createRoot(host)
+  try {
+    await act(async () => root.render(scoped(<EventSourceWritesBlocks rows={rows} text={text} />)))
+    const block = host.querySelector('[data-source-block]')!
+    expect(block.textContent).toContain('19:00:00')
+  } finally { await act(async () => root.unmount()) }
+})
+
 it('labels a provider that does have revision writes as write records', async () => {
   const rows = [
     { source: 'revision' as const, providerId: 'macro-calendar-bls', observedAt: '2026-10-28',

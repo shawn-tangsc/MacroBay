@@ -133,6 +133,23 @@ describe('发布前播报：同一发布时刻合成一条', () => {
       .toHaveLength(1)
   })
 
+  /**
+   * **日期型事件不播**（用户 2026-12-09）：`US.FOMC.<日期>` 那行没有时刻，`scheduledAt` 是补的
+   * 00:00Z；拿它当锚就会在半夜发一条「还有 24 小时」。决议类有时刻的是政策声明那条。
+   * 红证：去掉 `timePrecision === 'date'` 那一支 → 本用例红（它在四档里各出一条）。
+   */
+  it('日期型事件一条都不播（没有时刻可当锚）；有时刻的声明照常四档', () => {
+    const session = event({ metricKey: 'US.FOMC.2026-12-09', tier: undefined, importance: undefined, timePrecision: 'date' })
+    for (const offsetMinutes of [1440, 120, 60, 10]) {
+      const result = scanAt(offsetMinutes, [session])
+      expect(result.candidates, String(offsetMinutes)).toHaveLength(0)
+      expect(result.skipped['date-only']).toBe(1)
+    }
+    const statement = event({ metricKey: 'evt.monetary-policy-statement', tier: undefined, importance: undefined,
+      timePrecision: 'minute' })
+    expect(scanAt(60, [statement]).candidates).toHaveLength(1)
+  })
+
   it('二级指标同样四档都播', () => {
     const { candidates } = scanAt(10, [event({ tier: 2, importance: 'medium' })])
     expect(candidates).toHaveLength(1)

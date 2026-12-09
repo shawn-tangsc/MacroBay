@@ -71,6 +71,12 @@ export type CalendarBroadcastEvent = Readonly<{
    */
   metricKey?: string
   /**
+   * 时间精度。**日期型（`date`）没有时刻，不播**（用户 2026-12-09）：那一行的 `scheduledAt`
+   * 是为了排序/归日补的 00:00Z，拿它当锚就会在凌晨三点说「还有 24 小时」——编了一个发布时刻。
+   * 决议类里真正有时刻的是政策声明那条，由它承担四档。
+   */
+  timePrecision?: 'minute' | 'date'
+  /**
    * 官网页地址（**只从码表的 `officialSource` 取**，`verified` 才有）。
    * 待核 / 无指标码一律不带：宁可没有链接，也不拿机构主页顶。
    */
@@ -117,6 +123,8 @@ export type CalendarBroadcastSkipReason =
   | 'not-broadcastable'
   | 'settlement-instant'
   | 'missed-window'
+  /** 日期型事件：源没给时刻，没有可播的锚点（不是「没发生」，也不补一个时刻）。 */
+  | 'date-only'
   | 'settings-unreadable'
   /** 日历这一批读不到（不是「没有」）：不发并记具名原因。 */
   | 'calendar-unreadable'
@@ -211,6 +219,7 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
   const byRelease = new Map<string, CalendarBroadcastEvent[]>()
   for (const event of input.events) {
     if (event.instantKind === 'settle') { skip('settlement-instant'); continue }
+    if (event.timePrecision === 'date') { skip('date-only'); continue }
     if (event.scheduledAt === undefined || event.scheduledAt.trim() === '') { skip('missing-schedule'); continue }
     if (!Number.isFinite(Date.parse(event.scheduledAt))) { skip('missing-schedule'); continue }
     const key = `${event.countryCode ?? ''}|${event.scheduledAt}`

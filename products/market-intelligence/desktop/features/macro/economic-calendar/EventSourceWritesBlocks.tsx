@@ -1,5 +1,7 @@
 import type { EventSourceWriteRow } from '../../../../service/intelligence/macro-calendar/rendering/marketCalendarEventSourceWritesRead'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { formatShellDay } from '@platform/ui/time/shellTimeFormat'
 import type { EconomicCalendarText } from './economicCalendarText'
 import './eventSourceWrites.css'
 
@@ -116,11 +118,24 @@ export function otherPeriodRows(rows: readonly SourceWriteRowWithPeriod[]): read
   return periods.filter((entry) => entry.periodKey !== majority)
 }
 
-export function EventSourceWritesBlocks({ rows, text }: Readonly<{
+/**
+ * **日期型事件不出现钟点**（用户 2026-12-09 抓到的假时间）：修订行的时间本来就是**日期**
+ * （`2026-12-09`），以前当成瞬时格式化成 `2026-12-09 08:00:00 GMT+8`——那个 08:00 是
+ * `00:00Z` 硬换算出来的，等于替源编了一个时刻。两条判据：
+ * 1. 传进来的本来就是日期串（`YYYY-MM-DD`）→ 原样写日期；
+ * 2. 事件是日期型（`dateOnly`）→ 即使拿到的是瞬时，也只写它在显示时区里的**日期**。
+ */
+const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/
+const DATE_ONLY = dateOnlyPattern
+
+export function EventSourceWritesBlocks({ rows, text, dateOnly = false }: Readonly<{
   rows: readonly SourceWriteRowWithPeriod[]
   text: EconomicCalendarText
+  /** 这条事件是日期型（`time_precision='date'`，源没给时刻）：整块只写日期，不写钟点。 */
+  dateOnly?: boolean
 }>): React.ReactElement | null {
   const formatTime = useShellTimeFormat()
+  const formatShellDayOf = (instant: string): string => formatShellDay(instant, useShellTimeZone()) ?? instant
   if (rows.length === 0) return null
   const providers = [...new Set(rows.map((row) => row.providerId))]
   const statusText = (status: string): string => {
@@ -166,7 +181,9 @@ export function EventSourceWritesBlocks({ rows, text }: Readonly<{
         </p>
         <ul className="mi-source-writes__rows">
           {block.map((row) => <li key={`${row.providerId}:${row.source}:${row.observedAt}`} data-source-write>
-            <span className="mi-source-writes__time">{formatTime(row.observedAt, 'second')}</span>
+            <span className="mi-source-writes__time">{DATE_ONLY.test(row.observedAt)
+              ? row.observedAt
+              : dateOnly ? formatShellDayOf(row.observedAt) : formatTime(row.observedAt, 'second')}</span>
             <span data-write-consensus>{text.market.consensus} {value(row.consensus)}</span>
             <span data-write-actual>{text.market.providerActual} {value(row.actual)}</span>
             <span data-write-previous>{text.market.providerPrevious} {value(row.previous)}</span>
