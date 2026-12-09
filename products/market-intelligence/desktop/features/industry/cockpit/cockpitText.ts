@@ -17,6 +17,10 @@ export type CockpitCardText = Readonly<{
   notConnected: string
   dialFlow: string
   flowSubNotConnected: string
+  /** 左表副行只给方向词（用户 2026-12-09：不要再带「爆仓 未接」那段）。 */
+  flowIn: string
+  flowOut: string
+  flowFlat: string
   dialRisk: string
   dialRemaining: string
   range7d: string

@@ -327,7 +327,15 @@ export function cockpitRenderFromView(
     fundNegative: funding !== null && funding < 0,
     lv1: view.left.change24hPct === undefined ? notConnected : `${view.left.change24hPct < 0 ? '−' : '+'}${Math.abs(view.left.change24hPct).toFixed(2)}%`,
     // 未接时**每块只出现一次**：主读数写「未接」，副行藏起来（不写空串，也不留着美术层的示例值）。
-    lv2: view.left.change24hPct === undefined ? '' : text.flowSubNotConnected,
+    /*
+     * 副行只给方向词（用户 2026-12-09：「流入 · 爆仓 未接」读起来像爆仓坏了）。
+     * 爆仓倍数这个字段**没有数据源**，不是读失败，所以整段不占位、也不写「未接」。
+     */
+    lv2: view.left.change24hPct === undefined
+      ? ''
+      : view.left.change24hPct > 0
+        ? (text.flowIn ?? '')
+        : view.left.change24hPct < 0 ? (text.flowOut ?? '') : (text.flowFlat ?? ''),
     lv2Hidden: view.left.change24hPct === undefined,
     rv1: view.right.notionalUsd === undefined ? notConnected
       : view.right.notionalUsd >= 1e9 ? `$${(view.right.notionalUsd / 1e9).toFixed(2)}B` : `$${Math.round(view.right.notionalUsd).toLocaleString('en-US')}`,

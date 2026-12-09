@@ -16,7 +16,7 @@ import type { CockpitCardText } from './cockpitText'
  */
 const TEXT: CockpitCardText = {
   title: '戌狗 · 合约驾驶舱', cardName: '合约驾驶舱', cardInfoAria: '这张卡怎么看', cardInfo: '口径说明', assetBtc: 'BTC', assetEth: 'ETH', obsPrefix: 'OBS',
-  notConnected: '未接', dialFlow: '钱在怎么动', flowSubNotConnected: '流入 · 爆仓 未接',
+  notConnected: '未接', dialFlow: '钱在怎么动', flowSubNotConnected: '流入', flowIn: '流入', flowOut: '流出', flowFlat: '走平',
   dialRisk: '哪里会炸', dialRemaining: '钱还剩多少', range7d: '近 7 日 {range}', deltaWindow: '24h',
   funding: '资金费率', ratios: '多空比', ratioTopAccounts: '大户账户',
   ratioAllAccounts: '全账户', ratioTopPositions: '大户持仓', railNotConnected: '清算价位 未接',

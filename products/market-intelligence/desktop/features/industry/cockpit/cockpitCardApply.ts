@@ -212,17 +212,25 @@ function drawOiCurve(root: HTMLElement, series: readonly number[] | null, labels
   const line = series.map((value, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`).join(' ')
   const area = `${line} L${x(series.length - 1).toFixed(1)} ${y1} L${x(0).toFixed(1)} ${y1} Z`
   // 横轴标**时间**（首/中/末三个），不是价位——价位刻度只属于下面的价位尺。
-  const timeMarks = labels === null || labels === undefined || labels.length !== 3
+  /*
+   * 时间刻度只标**首末两个**，格式 `12-08 20:49`（去掉年份与时区，时区在卡头写一次）。
+   * 三个标签会互相压（用户 2026-12-09 真机：`2026-12-08 20:49 GMT+8` 叠成一团）。
+   */
+  const short = (label: string): string => {
+    const match = label.match(/(\d{2})-(\d{2}).*?(\d{2}:\d{2})/)
+    return match === null ? label : `${match[1]}-${match[2]} ${match[3]}`
+  }
+  const timeMarks = labels === null || labels === undefined || labels.length < 2
     ? ''
-    : labels.map((label, index) => {
-        const anchor = index === 0 ? 'start' : index === 1 ? 'middle' : 'end'
-        const x = index === 0 ? x0 : index === 1 ? (x0 + x1) / 2 : x1
-        return `<text x="${x.toFixed(1)}" y="${(y1 + 7).toFixed(1)}" text-anchor="${anchor}" class="ck-oi-time" data-cockpit-oi-time="1">${label}</text>`
-      }).join('')
+    : `<text x="${x0.toFixed(1)}" y="${(y1 + 7).toFixed(1)}" class="ck-oi-time" data-cockpit-oi-time="1">${short(labels[0]!)}</text>`
+      + `<text x="${x1.toFixed(1)}" y="${(y1 + 7).toFixed(1)}" text-anchor="end" class="ck-oi-time" data-cockpit-oi-time="1">${short(labels[labels.length - 1]!)}</text>`
+  // 图名放在最下面一行（读者一眼知道这是持仓走势图）。
+  const title = `<text x="${x0.toFixed(1)}" y="${(y1 + 18).toFixed(1)}" class="ck-oi-title" data-cockpit-oi-title="1">持仓走势图</text>`
   host.innerHTML =
     `<path d="${area}" class="ck-oi-area" data-cockpit-oi-area="1" />`
     + `<path d="${line}" class="ck-oi-line" data-cockpit-oi-curve="1" fill="none" />`
     + timeMarks
+    + title
 }
 
 function drawRatios(root: HTMLElement, series: CockpitCardRender['series']): void {

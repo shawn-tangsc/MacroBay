@@ -340,3 +340,6 @@
 
 /* 走势图横轴的时间刻度（首/中/末三点），字号与色调跟轴标签同档。 */
 .mi-cockpit-card .ck-oi-time { fill: #6d8d96; font-size: 7px; }
+
+/* 走势图图名：meta 档、次要色，左对齐放在图下。 */
+.mi-cockpit-card .ck-oi-title { fill: #8fa3ab; font-size: 8px; letter-spacing: 1px; }
