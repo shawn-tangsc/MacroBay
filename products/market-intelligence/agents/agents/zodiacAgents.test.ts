@@ -238,8 +238,8 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('二选一决策句')
     expect(write).toContain('重仓赌命')
     expect(write).toContain('都必须是读者真会做的选择')
-    expect(write).toContain('必须与内容真相关')
-    expect(write).toContain('标签不算五段')
+    expect(write).toContain('与内容真相关（正文里真出现过的标的')
+    expect(write).toContain('都不算五段')
     expect(write).toContain('不靠删标签侥幸')
     // 用户 2026-12-10：表情可以让眼睛歇一下，但不能替读者想——3–6 个、只在段首与结论前、不代替词、不冒充分节。
     // 断言只挑文件里唯一的那几句（「3–6 个」「emoji 代替词」在 R119／审稿对照里也有第二处）。
@@ -248,6 +248,12 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('分析分节换了个脸')
     expect(write).toContain('同一 emoji 连用三次以上')
     expect(write).toContain('表情 3–6 个且不代替词')
+    // 用户 2026-12-10：正文里首次提标的也用 cashtag（X 会挂实时价）——$BTC／$NVDA，同一标的全文只带一次。
+    expect(write).toContain('同一个标的全文只带一次')
+    expect(write).toContain('不许 `$美联储`')
+    expect(write).toContain('拿不准就不用 `$`')
+    expect(write).toContain('标的用 `$CODE` 且全文只带一次')
+    expect(write).toContain('末尾标签（可选）')
     expect(write).toContain('R1–R120')
     // 一页检查单那半句也断上：不然删掉它用例照样绿（空转的验证）。
     expect(write).toContain('末尾若带 tag 是否 3–6 个且相关')
