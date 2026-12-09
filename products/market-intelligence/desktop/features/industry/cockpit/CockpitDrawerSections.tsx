@@ -13,7 +13,7 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
-import { CockpitDualAxisChart } from './CockpitDualAxisChart'
+import { PositioningChartBody } from '../positioning/PositioningChart'
 import { CockpitDrawerDials } from './CockpitDrawerDials'
 import {
   CockpitLiquidationBars, CockpitLiquidationOrders, CockpitLiquidationHeatmapView, CockpitLiquidationMap,
@@ -220,12 +220,18 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           <CockpitLiquidationOrders extras={props.extras ?? cockpitExtrasUnavailable} text={text} />
         </Section>
       </div>
+      {/*
+        * 持仓名义额 + 资金费率：**直接复用页面那张图**（用户 2026-12-09：「持仓你就用外面的持仓卡片就行了」）。
+        * 同一组件、同一份 hook 数据，抽屉里不再自绘第二套；宽度由容器给（图本身 `width: 100%`）。
+        */}
       <Section id="series" title={text.sectionSeries} how={text.sectionSeriesHow} info>
-        <CockpitDualAxisChart
-          {...(seriesLegs(props) ?? { oi: [], funding: [] })}
-          window={props.window}
-          text={{ notConnected: text.notConnected, oiLabel: text.anchorSeries, fundingLabel: text.anchorFunding }}
-        />
+        {props.positioning?.state === 'available' && props.funding !== undefined && props.positioningText !== undefined
+          ? <PositioningChartBody
+              positioning={props.positioning}
+              funding={props.funding}
+              text={props.positioningText}
+              fundingNote={props.funding.state === 'partial' ? props.positioningText.fundingMissingLeg : ''} />
+          : <p className="mi-cockpit-drawer__gap" data-cockpit-gap="series">{text.notConnected}</p>}
       </Section>
       <Section id="ratios" title={text.anchorRatios} how={text.sectionRatiosHow}>
         {/* 复用页面那一张：同一个组件、同一份结果，抽屉里不另画一遍。 */}
