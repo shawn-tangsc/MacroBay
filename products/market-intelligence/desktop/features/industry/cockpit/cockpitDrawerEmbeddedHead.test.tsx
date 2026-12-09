@@ -79,14 +79,17 @@ describe('「持仓名义额与资金费率」段：只留段头一行标题', (
     expect(options.join('|')).toContain(POSITIONING.window24h)
   })
 
-  it('嵌入卡那行卡头被藏掉（绿点 / 卡名 / 观测时间都不显示）', async () => {
+  it('嵌入卡那行卡头**根本不渲染**（DOM 里没有绿点 / 卡名 / 观测时间 / 卡内切换）', async () => {
     const host = await mount()
     const section = host.querySelector("[data-cockpit-section='series']")!
-    // 卡头节点还在树里（那是 positioning 线的组件），但抽屉这一层把它藏掉：
-    // 段头已有一行标题、读数时刻页头已有，两行说的是同一件事。
-    expect(section.querySelector('[data-card-head]'), '嵌入卡没有渲染卡头？那这条规则就该删掉').not.toBeNull()
+    // 2026-12-10：positioning 线把嵌入模式改成整行不渲染（提交 c005c9bff），
+    // 抽屉这边不再用作用域 CSS 藏它——藏起来 DOM 里仍然有那段文本，首页去重扫不到。
+    expect(section.querySelector('[data-card-head]'), '嵌入卡又渲染卡头了').toBeNull()
+    expect(section.textContent ?? '').not.toContain(POSITIONING.pairTitle)
+    // 卡内那个窗口切换也不许再出现一份（它已搬到段头）。
+    expect(section.querySelectorAll('.mi-positioning-panel__tabs')).toHaveLength(1)
     const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cockpit/cockpitDrawer.css'), 'utf8')
-    expect(css, '嵌入卡卡头没有藏掉').toContain(".mi-cockpit-drawer__section[id='cockpit-series'] .mi-positioning-panel__head { display: none; }")
+    expect(css, '那条藏卡头的 CSS 规则应当已删掉（现在是根本不渲染）').not.toContain(".mi-cockpit-drawer__section[id='cockpit-series']")
   })
 
   it('页面模式那行卡头不受影响（同一个组件、默认 variant=page 仍画卡名与切换）', async () => {

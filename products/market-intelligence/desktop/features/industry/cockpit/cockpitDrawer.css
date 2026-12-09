@@ -639,14 +639,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/*
- * 嵌入的持仓卡**不画它自带的那行卡头**（用户 2026-12-10：段头一行、卡头又一行，说的是同一件事）。
- * 只藏这一行：绿点、卡名、观测时间；卡体的左列摘要、双线图、费率柱一格不动。
- * `PositioningPanel` 属于 positioning 线，这里不靠改它的源码，靠嵌入容器的这一条作用域规则。
- * 7 天 / 24 小时切换不在这行里被藏掉——它已搬到段头右侧（同一个 `WindowTabs` 组件）。
- */
-.mi-cockpit-drawer__section[id='cockpit-series'] .mi-positioning-panel__head { display: none; }
-
 /* 段头右侧动作（如「清算层」开关）：与标题同一行、右对齐、紧凑一档。 */
 .mi-cockpit-drawer__section-action {
   margin-left: auto;

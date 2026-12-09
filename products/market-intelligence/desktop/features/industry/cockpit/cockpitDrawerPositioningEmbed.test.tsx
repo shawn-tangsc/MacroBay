@@ -92,7 +92,7 @@ const AVAILABLE = {
 }
 
 describe('抽屉里搬的是页面整张持仓卡', () => {
-  it('同一个组件：卡头 + 左列两块 + 窗口切换都在', async () => {
+  it('同一个组件：左列摘要 + 段头窗口切换都在，卡头整行不在（2026-12-10 改）', async () => {
     const host = await mount({
       positioning: AVAILABLE,
       funding: { state: 'available', asOf: at(12), btc: FUNDING, eth: FUNDING }
@@ -100,9 +100,14 @@ describe('抽屉里搬的是页面整张持仓卡', () => {
     const section = host.querySelector('[data-cockpit-section="series"]')!
     // 用的是页面那个组件（不是另一套实现）。
     expect(section.querySelector('.mi-positioning-panel'), '用的不是页面那个组件').not.toBeNull()
-    // 卡头、两个资产块、窗口切换按钮都在。
-    expect(section.querySelectorAll('button').length, '窗口切换没了').toBeGreaterThan(0)
-    expect(section.textContent).toContain(POSITIONING_TEXT.pairTitle.replace('{range}', '').slice(0, 2))
+    // 卡头整行不渲染（positioning 线 c005c9bff）：只留段头一行标题。
+    expect(section.querySelector('[data-card-head]'), '嵌入卡又渲染卡头了').toBeNull()
+    // 左列摘要还在（两块资产）。
+    expect(section.querySelector('.mi-positioning-panel__summary'), '左列摘要不见了').not.toBeNull()
+    // 窗口切换只剩段头那一份（卡内那份随卡头一起没了）。
+    const heads = section.querySelectorAll('.mi-positioning-panel__tabs')
+    expect(heads, '窗口切换不是一份').toHaveLength(1)
+    expect(heads[0]!.closest('.mi-cockpit-drawer__section-head'), '切换没在段头右侧').not.toBeNull()
   })
 
   it('数据没到：这一段写「未接」，不画空图', async () => {
@@ -112,17 +117,25 @@ describe('抽屉里搬的是页面整张持仓卡', () => {
     expect(section.querySelector('.mi-positioning-panel')).toBeNull()
   })
 
-  it('卡头灯算的是这张卡的四路源：抽屉把多空比与足迹的读数也交给卡，全通就该绿', async () => {
-    const host = await mount({
+  /**
+   * 这一段的灯（2026-12-10 改）：卡头不渲染了，原来那颗「四路源」灯跟着消失；
+   * 抽屉里这一段自己的灯改由段头那颗表示，判据是 positioning + funding
+   * （多空比与足迹在抽屉里各自成段、各有各的灯，不再挤到这张卡上）。
+   */
+  it('段头那颗灯按这一段的两份源算：都读到 → ok；费率读不到 → bad', async () => {
+    const ok = await mount({
       positioning: AVAILABLE,
-      funding: { state: 'available', asOf: at(12), btc: FUNDING, eth: FUNDING },
-      ratio: RATIO,
-      footprint: FOOTPRINT
+      funding: { state: 'available', asOf: at(12), btc: FUNDING, eth: FUNDING }
     })
-    const section = host.querySelector('[data-cockpit-section="series"]')!
-    const light = section.querySelector('[data-card-head-light] [data-card-status-light]')
-    expect(light, '抽屉里这张卡没有灯').not.toBeNull()
-    // 少交一份读数，灯会落到黄：这条用例同时守着「抽屉不许忘了把四路交进来」。
-    expect(light!.getAttribute('data-tone')).toBe('ok')
+    const okLight = ok.querySelector<HTMLElement>('[data-cockpit-section="series"] .mi-cockpit-drawer__section-head [data-card-status-light]')
+    expect(okLight, '这一段没有灯').not.toBeNull()
+    expect(okLight!.getAttribute('data-card-status-light')).toBe('ok')
+
+    const broken = await mount({
+      positioning: AVAILABLE,
+      funding: { state: 'unavailable', failureCode: 'query-failed', reload: () => undefined } as never
+    })
+    expect(broken.querySelector<HTMLElement>('[data-cockpit-section="series"] .mi-cockpit-drawer__section-head [data-card-status-light]')
+      ?.getAttribute('data-card-status-light')).toBe('bad')
   })
 })
