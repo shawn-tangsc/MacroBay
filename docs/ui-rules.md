@@ -85,7 +85,7 @@ Only four weights: **400 / 500 / 600 / 650**. Everything else (620, 680, 700, 75
 |---|---|
 | Allowed steps | **4 / 6 / 8 / 10 / 12 / 16** |
 | List row | height 44 (one line) / 60 (two); **32 for dense streams such as logs and message feeds**, inline padding 12, title to meta 8 |
-| Page outer padding | **24** (page frame only; never inline, never between blocks, and **never a card's inner padding** — a drawer card uses 16) |
+| Page outer padding | **24** (page frame only; never inline, never between blocks, and **never a card's inner padding**; the drawer body card `.config-drawer__card` keeps 16 as **an exception for that surface**, not part of the §5 card skeleton) |
 | New values | a non-step value is a defect; the existing ones merge file by file, no repo-wide rewrite |
 | Two-column rows (field area + trailing control) | field area **`flex: 1; min-width: 0`**, trailing control **`flex: none`** |
 
@@ -137,11 +137,11 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 
 | Part | Value | Constraint |
 |---|---|---|
-| **Inner padding** | **16** on all four sides | Express it once, in `padding`; **never use `margin` to create inner padding** (it pushes the header-to-body gap outside the card box and breaks alignment with the neighbouring card); the **16** between cards comes from the parent's `gap`, a card never sets its own `margin` |
+| **Inner padding** | **12** on all four sides | Express it once, in `padding`; **never use `margin` to create inner padding** (it pushes the header-to-body gap outside the card box and breaks alignment with the neighbouring card); the **12** between cards comes from the parent's `gap`, a card never sets its own `margin` |
 | **Header** | one row, height **22** | Fixed order: mark **22** → card name → ⓘ **22** → trailing action. 22 is a row height, not a content height: the mark, the ⓘ and `IconButton sm` are all 22, so one row holds them |
 | **Card name** | 13 / 1.4 / **650** `--font-card-title` / `--text-strong` | Token only; **6** after the mark (in-group step, icon next to text); ⓘ follows the name at **4** |
 | **Trailing action** | at most **one** per card, `margin-left: auto` | Text action 11 / 1.5 / 400 `--muted`; icon action only `IconButton sm 22` |
-| **Header → body** | **16** | Provided by the card's own `gap: 16` (`display: flex; flex-direction: column`); the header sets no `margin` |
+| **Header → body** | **8** | Provided by the card's own `gap: 8` (`display: flex; flex-direction: column`); the header sets no `margin` |
 | **Blocks inside a card** | **12** | 12 between two blocks; rows inside a block add no second layer of margin |
 | **Table header** | 11 / **1.5** / 400 `--muted` | Numeric column headers add `tabular-nums`; **8** between the header and the first row |
 | **Data row** | **32** | Reuse the dense-row step from §3: express it as `min-height: 32` with vertical centring, **do not add top/bottom `padding` to reach it** (12/1.5 is 18; 18 + 4 + 4 is 26, which is not 32); a row carrying two lines (value + meta) uses **44** (the §3 one-line list row) and also adds no vertical padding |
@@ -149,9 +149,11 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 
 **Only the steps 4 / 6 / 8 / 10 / 12 / 16**; any spacing, padding or row height in a card skeleton that is not one of them is a defect. Row heights are the exception: **22** comes from `IconButton sm` in §1 (22, the same step as the mark), **32 / 44** from the dense-row and list-row steps in §3 — three numbers with a source, none of them new.
 
-**Criterion (human review, three checks on one screenshot)**: ① two cards in the same row have **header y within 1px**, and both names start at "card edge + 16"; ② their **first data row y within 1px**; ③ numeric columns **coincide column by column** (no 1px drift). Any of the three failing means the skeleton was not applied — "each card holds different content" is not an explanation.
+**Criterion (human review, three checks on one screenshot)**: ① two cards in the same row have **header y within 1px**, and both names start at "card edge + 12"; ② their **first data row y within 1px**; ③ numeric columns **coincide column by column** (no 1px drift). Any of the three failing means the skeleton was not applied — "each card holds different content" is not an explanation.
 
-**Existing implementations merge toward this, no page-wide rewrite**: off-by-one-step values (12→13, 14→16, 26/34→32) are fixed card by card; turning a `padding-block` + `margin-block` mix into a single `padding` is a structural change and lands as its own commit.
+**A card title is never a button.** The only entry a card carries is the trailing one (icon `IconButton sm 22`; a text action counts as the same one entry); **a clickable card, a clickable row, or a clickable title is not allowed**, and wrapping the title in `role="button"` is banned for the same reason — the title names the block, it is not an action. Known counterexample: the zero-CSS empty `<button>` `.mi-cockpit-card__ratio-entry` in `CockpitCard.tsx`, already handed to that line.
+
+**Existing implementations merge toward this, no page-wide rewrite**: off-by-one-step values (card name 12→13, inner padding 14→12, row height 26/34→32) are fixed card by card; turning a `padding-block` + `margin-block` mix into a single `padding` is a structural change and lands as its own commit.
 
 ## 6. Never do
 
