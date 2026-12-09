@@ -80,25 +80,23 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
       title={text.title}
       widthPx={cockpitDrawerWidthPx}
       /*
-       * 页头（2026-12-09，用户给参考样式）：左侧大圆头像 + 小标 + 大标题 + 两行副信息，
-       * 底部一行状态。头像用卡面同一张生肖图，不另找一张——两处必须是同一只狗。
+       * 页头两行（用户 2026-12-09）：第一行大标题，第二行 meta。
+       * 去重原则（同一事实全页只出现一次）：
+       * - 「合约」小标删掉——标题里已经有了；
+       * - 「标的 BTC」删掉——右上 BTC/ETH 切换就是当前标的；
+       * - 读数时刻只写一次（原来「读数」与「数据…更新」各一次），段数也并进这一行。
        */
       headerSlot={(
         <div className="mi-cockpit-drawer__header" data-cockpit-drawer-header="1">
           <img className="mi-cockpit-drawer__avatar" src={dogUrl} alt="" data-cockpit-avatar="1" />
           <div className="mi-cockpit-drawer__headlines">
-            <p className="mi-cockpit-drawer__kicker" data-cockpit-kicker="1">{text.headerKicker}</p>
             <h2 className="mi-cockpit-drawer__title">{text.title}</h2>
-            <p className="mi-cockpit-drawer__meta-line">{text.assetLabel.replace('{asset}', assetKey)}</p>
-            {asOf === undefined ? null : (
-              <p className="mi-cockpit-drawer__meta-line">
-                {text.asOfLabel.replace('{time}', formatTime(asOf, 'minute'))}
-              </p>
-            )}
-            <p className="mi-cockpit-drawer__status" data-cockpit-status="1">
-              {text.headerStatus
-                .replace('{count}', String(DRAWER_SECTION_COUNT))
-                .replace('{time}', asOf === undefined ? '--:--' : formatTime(asOf, 'minute'))}
+            <p className="mi-cockpit-drawer__meta-line" data-cockpit-meta="1">
+              {asOf === undefined
+                ? text.headerMetaNoTime.replace('{count}', String(DRAWER_SECTION_COUNT))
+                : text.headerMeta
+                  .replace('{time}', formatTime(asOf, 'minute'))
+                  .replace('{count}', String(DRAWER_SECTION_COUNT))}
             </p>
           </div>
         </div>

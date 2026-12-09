@@ -28,9 +28,10 @@ export type CockpitCardText = Readonly<{
 /** 抽屉自己的文案（第 1 阶段只要标题、入口名与页头两段）。 */
 export type CockpitDrawerText = Readonly<{
   title: string
-  /** 页头左上小标（短标，不是英文大字）与底部状态行（2026-12-09）。 */
-  headerKicker: string
-  headerStatus: string
+  /** 页头第二行 meta：读数时刻 + 段数（同一事实只出现一次，2026-12-09）。 */
+  headerMeta: string
+  /** 没有读数时刻时的降级写法：只写段数。 */
+  headerMetaNoTime: string
   assetBtc: string
   assetEth: string
   assetLabel: string

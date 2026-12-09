@@ -291,17 +291,18 @@
 .mi-analysis-drawer__header--slot { align-items: flex-start; }
 
 .mi-cockpit-drawer__header {
-  /* 头像 48 + 上下 12 这一档（2026-12-09 收紧）。 */
+  /* 两行页头（2026-12-09）：头像 40 + 上下 12 + 两行文字，总高 ≤72。 */
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 0;
   min-width: 0;
+  max-height: 72px;
 }
 
 .mi-cockpit-drawer__avatar {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   object-fit: cover;
   flex: 0 0 auto;

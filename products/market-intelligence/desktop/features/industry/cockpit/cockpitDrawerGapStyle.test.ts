@@ -74,8 +74,8 @@ describe('抽屉里「未接」那一行的样式', () => {
     expect(drawer).toContain('gap: 16px;')
     expect(block('.mi-cockpit-drawer__section')).toContain('gap: 8px;')
     // 页头：头像 48、上下 12。
-    expect(block('.mi-cockpit-drawer__avatar')).toContain('width: 48px;')
-    expect(block('.mi-cockpit-drawer__avatar')).toContain('height: 48px;')
+    expect(block('.mi-cockpit-drawer__avatar')).toContain('width: 40px;')
+    expect(block('.mi-cockpit-drawer__avatar')).toContain('height: 40px;')
     expect(block('.mi-cockpit-drawer__header')).toContain('padding: 12px 0;')
     // 三只表：仪表下沿到标签 8、标签到读数 2。
     expect(block('.mi-cockpit-drawer__dial')).toContain('gap: 8px;')

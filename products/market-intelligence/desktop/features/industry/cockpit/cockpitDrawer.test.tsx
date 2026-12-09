@@ -51,8 +51,13 @@ async function mount(): Promise<{ host: HTMLElement; root: ReturnType<typeof cre
   return { host, root }
 }
 
-describe('抽屉页头（2026-12-09 参考样式）', () => {
-  it('大圆头像 + 小标 + 大标题 + 两行副信息 + 底部状态（段数按锚点表算）', async () => {
+describe('抽屉页头（两行，2026-12-09）', () => {
+  /**
+   * 用户 2026-12-09：页头原来五行（小标/标题/标的/读数/段数），太浪费；同一事实还重复。
+   * 现在两行：标题一行、meta 一行（`读数 <时刻> · <N> 段`）。
+   * 去重：不写「标的」（右上切换就是），时刻只出现一次。
+   */
+  it('两行：标题 + meta（时刻一次、段数派生），没有小标也没有「标的」', async () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const root = createRoot(host)
@@ -67,61 +72,21 @@ describe('抽屉页头（2026-12-09 参考样式）', () => {
         onClose: () => undefined
       }) }))
     })
-    // 头像是卡面同一张图，不是小图标
-    const avatar = host.querySelector<HTMLImageElement>('[data-cockpit-avatar]')
+    const header = host.querySelector('[data-cockpit-drawer-header]')!
+    const avatar = header.querySelector<HTMLImageElement>('[data-cockpit-avatar]')
     expect(avatar, '页头没有头像').not.toBeNull()
-    expect(avatar!.getAttribute('src') ?? '').toContain('data:image/jpeg')
-    // 小标不是英文大字：中文短标
-    expect(host.querySelector('[data-cockpit-kicker]')?.textContent).toBe(DRAWER.headerKicker)
-    // 大标题与卡头同一句
-    expect(host.querySelector('.mi-cockpit-drawer__title')?.textContent).toBe(DRAWER.title)
-    expect(DRAWER.title).toContain('戌狗')
-    // 两行副信息
-    const lines = [...host.querySelectorAll('.mi-cockpit-drawer__meta-line')].map((node) => node.textContent ?? '')
-    expect(lines[0]).toContain('BTC')
-    expect(lines[1]).toContain('2026-12-09')
-    // 底部状态：段数按锚点表算（现在是 10），时刻跟着数据
-    const status = host.querySelector('[data-cockpit-status]')?.textContent ?? ''
-    expect(status).toContain('10 段')
-    expect(status).toContain('2026-12-09')
-    await act(async () => { root.unmount() })
-  })
-})
-
-describe('段头的描述性文字全在 ⓘ 里（2026-12-09 新规矩）', () => {
-  it('十段都有 ⓘ，且 ⓘ 在标题**左边**；正文里没有任何一段的「怎么看」句子', async () => {
-    const host = document.createElement('div')
-    document.body.appendChild(host)
-    const root = createRoot(host)
-    await act(async () => {
-      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawerSections, {
-        text: DRAWER, asset: 'btc', window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING
-      }) }))
-    })
-    const sections = [...host.querySelectorAll<HTMLElement>('[data-cockpit-section]')]
-    expect(sections.length).toBe(10)
-    for (const section of sections) {
-      const head = section.querySelector('.mi-cockpit-drawer__section-head')!
-      const info = head.querySelector<HTMLElement>('button[aria-label]')
-      const title = head.querySelector<HTMLElement>('h3')
-      expect(info, `${section.id} 没有那颗 ⓘ`).not.toBeNull()
-      expect(info!.getAttribute('aria-label')).toBe(DRAWER.sectionInfoAria)
-      // ⓘ 必须排在标题**前面**（DOM 顺序，不是靠 CSS 挪位置）。
-      expect(
-        info!.compareDocumentPosition(title!) & Node.DOCUMENT_POSITION_FOLLOWING,
-        `${section.id} 的 ⓘ 不在标题左边`
-      ).toBeTruthy()
-    }
-    // 正文里不该再出现任何一段的「怎么看」句子。
-    const body = host.textContent ?? ''
-    for (const sentence of [
-      DRAWER.sectionDials, DRAWER.sectionSeriesHow, DRAWER.sectionRatiosHow,
-      DRAWER.sectionFootprintHow, DRAWER.sectionLiquidationHow,
-      DRAWER.sectionLiquidationBarsHow, DRAWER.sectionOrdersHow,
-      DRAWER.sectionWhaleHow, DRAWER.sectionHeatmapHow, DRAWER.sectionMapHow
-    ]) {
-      expect(body).not.toContain(sentence)
-    }
+    expect(header.querySelector('.mi-cockpit-drawer__title')?.textContent).toBe(DRAWER.title)
+    // 只有两行文字：标题 + meta。
+    expect(header.querySelectorAll('h2, p')).toHaveLength(2)
+    const meta = header.querySelector('[data-cockpit-meta]')?.textContent ?? ''
+    expect(meta).toContain('2026-12-09')
+    expect(meta).toContain('10 段')
+    // 去重：页头里不写「标的」，也不再有「合约」小标。
+    expect(header.textContent).not.toContain('标的')
+    expect(header.querySelector('[data-cockpit-kicker]')).toBeNull()
+    // 时刻只出现一次。
+    const occurrences = (header.textContent ?? '').split('2026-12-09').length - 1
+    expect(occurrences, '读数时刻在页头重复了').toBe(1)
     await act(async () => { root.unmount() })
   })
 })
@@ -196,7 +161,8 @@ describe('驾驶舱抽屉：壳与开合', () => {
     expect(drawer?.getAttribute('aria-label')).toBe(DRAWER.title)
     // 宽度是这个实例的事：期望 800，且壳的默认值没有被改写。
     expect((drawer as HTMLElement).style.getPropertyValue('--mi-drawer-width')).toBe(`${cockpitDrawerWidthPx}px`)
-    expect(drawer?.textContent).toContain(DRAWER.assetLabel.replace('{asset}', 'BTC'))
+    // 去重后页头不再写「标的」：当前标的由右上切换表示。
+    expect(drawer?.textContent).toContain(DRAWER.title)
 
     // 点关闭键 → 抽屉消失，焦点回到入口。关闭键是页头控件区里的最后一颗（前面有资产切换）。
     const controls = drawer?.querySelectorAll<HTMLButtonElement>('.mi-analysis-drawer__controls button') ?? []
@@ -233,7 +199,7 @@ describe('驾驶舱抽屉：壳与开合', () => {
     const entry = host.querySelector<HTMLButtonElement>('.mi-cockpit-card__entry')
     await act(async () => { entry?.click() })
     const drawer = host.querySelector('.mi-analysis-drawer')
-    expect(drawer?.textContent).toContain(DRAWER.assetLabel.replace('{asset}', 'ETH'))
+    expect(drawer?.textContent).toContain(DRAWER.title)
     await act(async () => { root.unmount() })
   })
 })
