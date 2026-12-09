@@ -232,8 +232,14 @@ function plainTriggerSentence(
       : low !== undefined && close <= low ? phrases.rangeBreakLow
         : phrases.rangeBreakHigh
     const boundary = high ?? low
-    if (boundary === undefined) return undefined
-    return `${template.replace('{leg}', leg).replace('{from}', number(boundary)).replace('{to}', number(close))}${why}`
+    if (boundary === undefined || boundary === 0) return undefined
+    // 「涨了多少」是读者判断严重程度的那一个数：由账本这两个值算出来（不是另取一个数）。
+    const pct = (Math.abs(close - boundary) / Math.abs(boundary)) * 100
+    return `${template
+      .replace('{leg}', leg)
+      .replace('{from}', number(boundary))
+      .replace('{to}', number(close))
+      .replace('{pct}', pct.toLocaleString(locale, { maximumFractionDigits: 1 }))}${why}`
   }
   if (ruleId.startsWith('sharp-move-')) {
     const leg = legOf(ruleId.slice('sharp-move-'.length))

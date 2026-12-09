@@ -139,8 +139,8 @@ describe('触发句说「发生了什么事」，不说规则名（用户 2026-1
     rule: {}, value: {},
     triggerWhat: {
       whyNow: '所以现在给你这份分析。',
-      rangeBreakHigh: '刚刚 {leg} 冲过了最近三天的最高点：从 {from} 涨到 {to}。',
-      rangeBreakLow: '刚刚 {leg} 跌破了最近三天的最低点：从 {from} 跌到 {to}。',
+      rangeBreakHigh: '刚刚 {leg} 冲过了最近三天的最高点：从 {from} 涨到 {to}，涨了 {pct}%。',
+      rangeBreakLow: '刚刚 {leg} 跌破了最近三天的最低点：从 {from} 跌到 {to}，跌了 {pct}%。',
       sharpMove: '刚刚 {leg} 15 分钟动了 {pct}%，比平常快得多。',
       flip: '几条线的走势从一种组合换成了另一种。',
       noMatch: '几条线的走势凑不成任何已知组合。',
@@ -162,6 +162,8 @@ describe('触发句说「发生了什么事」，不说规则名（用户 2026-1
     expect(sentence).toContain('冲过了最近三天的最高点')
     expect(sentence).toContain('48,750')
     expect(sentence).toContain('50,542')
+    // 「涨了多少」也要给：读者靠它判断这事有多严重（(50542.7−48750)/48750 ≈ 3.7%）。
+    expect(sentence).toContain('涨了 3.7%')
     // 读者不需要我们的分类名、也不需要账本键名。
     for (const jargon of ['区间', '上沿', '规则', '阈值', 'close', 'rangeHigh']) {
       expect(sentence).not.toContain(jargon)
