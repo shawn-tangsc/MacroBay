@@ -130,3 +130,76 @@ export function createZodiacHall(database: DatabaseSync) {
 }
 
 export type ZodiacHall = ReturnType<typeof createZodiacHall>
+
+/**
+ * 一次工作在殿上的 **id**：`<zodiac>:<kind>:<objectKey>:<occurredAt>`，重做再加 `#<attempt>`。
+ *
+ * 放在这里而不是让调用方各拼一遍：拼法的唯一出处一散，`attemptsOf` 就数不出「这一场跑过几次」。
+ */
+export function zodiacHallWorkIdOf(input: Readonly<{
+  zodiac: ZodiacHallZodiac
+  kind: ZodiacHallKind
+  objectKey: string
+  occurredAt: string
+  /** 第几次尝试；1（或省略）是首次。 */
+  attempt?: number
+}>): string {
+  const base = `${input.zodiac}:${input.kind}:${input.objectKey}:${input.occurredAt}`
+  const attempt = input.attempt ?? 1
+  return attempt > 1 ? `${base}#${attempt}` : base
+}
+
+/**
+ * **跨库写入口**（Chief 2026-12-09 拍板：选 1，不动已落库的表与数据）。
+ *
+ * 殿表在日历库；分析运行那条路径手上只有分析库（`market-analysis.sqlite`）。所以这里把日历库句柄
+ * 留在装配层，分析线只拿一个函数：它不看连接、不认识 SQL，也拿不到日历库的任何别的东西。
+ *
+ * 三条硬约束：
+ * 1. **幂等**：同一 id 重复写只有一行（`insert or ignore`）。
+ * 2. **重做按约定**：`attempt > 1` 必须带 `retryOf` 指向原条，否则拒绝——一条凭空出现的「第二次」
+ *    会让 `attemptsOf` 数出两个没有关系的首跑。
+ * 3. **写不进去不许拖垮分析**：台账写失败只是台账的事，结论照常落库；这里返回失败结果并留一条
+ *    具名日志，绝不抛给调用方。
+ */
+export type ZodiacHallWriteResult =
+  | Readonly<{ ok: true }>
+  | Readonly<{ ok: false; reason: 'unavailable' | 'rejected' | 'failed'; detail: string }>
+
+export type ZodiacHallWriter = Readonly<{
+  record: (entry: ZodiacHallEntry, attempt?: number) => ZodiacHallWriteResult
+}>
+
+export function createZodiacHallWriter(
+  database: DatabaseSync | undefined,
+  log: (line: string) => void = (line) => { console.log(line) }
+): ZodiacHallWriter {
+  // 会话只在这里建一次：每次写都 create 一遍会让 pragma 检查重复跑。
+  let hall: ZodiacHall | undefined
+  const hallOf = (): ZodiacHall | undefined => {
+    if (database === undefined) return undefined
+    hall ??= createZodiacHall(database)
+    return hall
+  }
+  const fail = (reason: 'unavailable' | 'rejected' | 'failed', detail: string, entry: ZodiacHallEntry): ZodiacHallWriteResult => {
+    // 具名日志：事后查「这一条为什么没进殿」靠它，不靠再翻一次代码。
+    log(JSON.stringify({ marker: 'ZODIAC_HALL_WRITE_FAILED', reason, detail, id: entry.id, kind: entry.kind }))
+    return { ok: false, reason, detail }
+  }
+  return Object.freeze({
+    record(entry, attempt = 1) {
+      const store = hallOf()
+      if (store === undefined) return fail('unavailable', 'calendar-database-not-wired', entry)
+      if (attempt > 1 && (entry.retryOf ?? '').trim() === '') {
+        return fail('rejected', 'retry-without-origin', entry)
+      }
+      try {
+        store.record(entry)
+        return { ok: true }
+      } catch (error) {
+        // 约束拒绝、库写失败都在这里：台账不许把分析运行拖下水。
+        return fail('failed', error instanceof Error ? error.message : String(error), entry)
+      }
+    }
+  })
+}

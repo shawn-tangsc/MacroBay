@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { createZodiacHall, type ZodiacHallEntry } from './zodiacHallIndex'
+import { createZodiacHall, createZodiacHallWriter, zodiacHallWorkIdOf, type ZodiacHallEntry } from './zodiacHallIndex'
 
 /**
  * 殿的薄索引：**只回答谁、哪一场、做成没做成、是不是重做**。
@@ -83,5 +83,78 @@ describe('十二生肖殿的薄索引', () => {
     expect(store.list({ kind: 'release-interpretation' })).toHaveLength(1)
     // 空数组＝确实没有这一类记录；读不到会抛错，不会伪装成空。
     expect(store.list({ zodiac: 'dragon', kind: 'broadcast' })).toEqual([])
+  })
+})
+
+/**
+ * 跨库写入口（Chief 2026-12-09 选的方案 1）：分析线只拿函数，不碰日历库连接；
+ * 台账写失败不许拖垮分析——这时返回失败并留一条具名日志，绝不抛。
+ */
+describe('殿的跨库写入口', () => {
+  const wire = () => {
+    // 分析线只拿到 writer；日历库连接归装配层，测试里就是这一个 database。
+    const database = new DatabaseSync(':memory:')
+    const hall = createZodiacHall(database)
+    const logged: string[] = []
+    const writer = createZodiacHallWriter(database, (line) => { logged.push(line) })
+    return { database, hall, writer, logged }
+  }
+
+  const entry = (overrides: Partial<ZodiacHallEntry> = {}): ZodiacHallEntry => ({
+    id: zodiacHallWorkIdOf({
+      zodiac: 'dragon', kind: 'release-interpretation',
+      objectKey: 'US.CPI|2026-11', occurredAt: '2026-12-10T13:45:00.000Z'
+    }),
+    zodiac: 'dragon', kind: 'release-interpretation', objectKey: 'US.CPI|2026-11',
+    occurredAt: '2026-12-10T13:45:00.000Z', state: 'done',
+    detailTable: 'mi_analysis_summaries', detailId: 'mi-sum-1',
+    ...overrides
+  })
+
+  it('① 写一条 release-interpretation：list 与 attemptsOf 都查得到', () => {
+    const { hall, writer } = wire()
+    expect(writer.record(entry())).toEqual({ ok: true })
+    expect(hall.list({ kind: 'release-interpretation' })).toHaveLength(1)
+    expect(hall.attemptsOf('US.CPI|2026-11', 'release-interpretation').map((row) => row.detailId)).toEqual(['mi-sum-1'])
+  })
+
+  it('② 同 id 重复写两次：一行（幂等）', () => {
+    const { database, writer } = wire()
+    expect(writer.record(entry())).toEqual({ ok: true })
+    expect(writer.record(entry())).toEqual({ ok: true })
+    const rows = database.prepare('select count(*) as n from mi_zodiac_hall_index').get() as { n: number }
+    expect(rows.n).toBe(1)
+  })
+
+  it('③ 日历库没接上 / 写炸：返回失败 + 具名日志，**不外抛**（结论照样能落库）', () => {
+    const missing = createZodiacHallWriter(undefined, () => undefined)
+    const failed = missing.record(entry())
+    expect(failed.ok).toBe(false)
+    expect(failed.ok === false && failed.reason).toBe('unavailable')
+
+    // 写炸：拿一个已经关掉的库当「装配给了坏句柄」。
+    const closed = new DatabaseSync(':memory:')
+    closed.close()
+    const logged: string[] = []
+    const broken = createZodiacHallWriter(closed, (line) => { logged.push(line) })
+    expect(() => broken.record(entry())).not.toThrow()
+    const result = broken.record(entry())
+    expect(result.ok).toBe(false)
+    expect(logged.some((line) => line.includes('ZODIAC_HALL_WRITE_FAILED'))).toBe(true)
+  })
+
+  it('重做必须指原条：attempt>1 却没有 retryOf 被拒，且有具名日志', () => {
+    const { hall, writer } = wire()
+    const first = entry()
+    expect(writer.record(first)).toEqual({ ok: true })
+    const second = entry({ id: zodiacHallWorkIdOf({ ...first, attempt: 2 }) })
+    const rejected = writer.record(second, 2)
+    expect(rejected.ok).toBe(false)
+    expect(rejected.ok === false && rejected.reason).toBe('rejected')
+    expect(hall.attemptsOf(first.objectKey, first.kind)).toHaveLength(1)
+
+    // 带上 retryOf 才写得进去，并且 #attempt 让两条并排存在。
+    expect(writer.record({ ...second, retryOf: first.id }, 2)).toEqual({ ok: true })
+    expect(hall.attemptsOf(first.objectKey, first.kind).map((row) => row.id)).toEqual([first.id, second.id])
   })
 })
