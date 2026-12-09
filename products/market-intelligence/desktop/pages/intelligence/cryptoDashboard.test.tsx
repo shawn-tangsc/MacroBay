@@ -180,12 +180,9 @@ describe('crypto intelligence dashboard', () => {
     expect(markup).toContain(text.dashboard.positioning.title)
   })
 
-  it('keeps both reading-note cards inside the scope that owns their type tokens', () => {
-    // The reading-note type and cap are custom properties on `.mi-crypto-dashboard`, so they only
-    // resolve inside that subtree. Move a card into a drawer or a dialog and `var()` resolves to
-    // nothing: the size falls back to inherited type and the 320px cap disappears — a silent
-    // layout break no other test would catch. No `var(--x, 11.5px)` fallback, on purpose: that
-    // would put the number back in two places, which is what these tokens removed.
+  it('看板只留驾驶舱卡：持仓/背离两张卡已从看板撤下（组件保留给抽屉复用）', () => {
+    // 用户 2026-12-09 定：那张卡的内容全在抽屉里，看板上只留「戌狗 · 合约驾驶舱」一张。
+    // 组件本身不删（抽屉里在复用），撤的是看板上的展示。
     const markup = renderToStaticMarkup(
       createElement(CryptoIntelligenceDashboard, {
         onConfigureSources: () => undefined,
@@ -198,25 +195,14 @@ describe('crypto intelligence dashboard', () => {
     )
     const host = document.createElement('div')
     host.innerHTML = markup
-    for (const selector of ['.mi-positioning-panel', '.mi-divergence']) {
-      const panel = host.querySelector(selector)
-      expect(panel, `${selector} must render in the dashboard`).not.toBeNull()
-      expect(panel!.closest('.mi-crypto-dashboard'), `${selector} must sit inside .mi-crypto-dashboard`).not.toBeNull()
-    }
-    // And the numbers exist once, in that scope — a second declaration is a second drift point.
-    for (const token of ['--mi-reading-note-size', '--mi-reading-note-line-height', '--mi-reading-note-max-height']) {
-      expect(styles.match(new RegExp(`${token}:`, 'gu')), `${token} is declared once`).toHaveLength(1)
-    }
-    expect(cssBlock(styles, '.mi-crypto-dashboard {')).toContain('--mi-reading-note-size: 11.5px')
+    // 撤下的两张卡
+    expect(host.querySelector('.mi-positioning-panel'), '持仓卡不该再出现在看板').toBeNull()
+    expect(host.querySelector('.mi-divergence'), '背离卡不该再出现在看板').toBeNull()
+    // 驾驶舱卡仍在（它是抽屉入口）
+    expect(host.querySelector('.mi-cockpit-card'), '驾驶舱卡必须还在').not.toBeNull()
+    // 未羊（资金面）卡仍在原位
+    expect(host.querySelector('.mi-crypto-dashboard__capital-positioning-row')).not.toBeNull()
   })
-
-  
-  
-  
-
-
-  
-  
 
   it('paints only a loading state on the frame before the enable map settles', async () => {
     // 用户真机两次白屏都发生在这帧：启用表/源状态还没回来时，组件只许画加载态——

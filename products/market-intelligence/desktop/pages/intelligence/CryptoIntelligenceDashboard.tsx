@@ -10,8 +10,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 
 import type { MacroEconomicCalendarClient } from '../../features/macro/economic-calendar'
-import { DivergencePanel } from '../../features/industry/divergence/DivergencePanel'
-import { PositioningPanel } from '../../features/industry/positioning/PositioningPanel'
 import { CockpitCardSlot } from '../../features/industry/cockpit/CockpitCardSlot'
 import { CockpitDrawer } from '../../features/industry/cockpit/CockpitDrawer'
 import { positioningFigureRowVisible } from './futuresCrowdingRowState'
@@ -453,28 +451,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
       <CockpitCardSlot text={text.cockpit} asset={cockpitAsset} onAssetChange={setCockpitAsset}
         positioning={positioningState} funding={fundingRateState} ratio={cockpitSources.ratio} liquidation={cockpitSources.cardLiquidation}
         now={now} revision={dataRevision} onOpen={() => setCockpitDrawerOpen(true)} entryRef={cockpitEntry} />
-      <div className="mi-crypto-dashboard__positioning-row">
-        <PositioningPanel funding={fundingRateState} positioning={positioningState} window={positioningWindow}
-          onWindowChange={setPositioningWindow} text={text.positioning}
-          {...(positioningCells ? { cells: positioningCells } : {})}
-          /* 两张新图各按自己那一格的判定决定挂不挂：**格关掉、源停用才隐藏**（`positioningFigureRowVisible`）；
-             源启用状态还没读到不算隐藏——那会把一行正常的数据判成不存在（2026-12-07 真机）：
-             重启两次都看不到，就是因为挂载当时只认 `read`。读不到由行内自己说，图不许消失。
-             足迹图还没有自己的设置格（源项未登记），暂时跟多空比用同一格——
-             两者同属 0xRouter 同一份凭据，凭据缺失时同样整行不渲染。 */
-          ratioEnabled={positioningFigureRowVisible(decide('positioning', '多空比'))}
-          footprintEnabled={positioningFigureRowVisible(decide('positioning', '多空比'))}
-          onOpenSources={() => onManageSource({ business: 'dashboard', moduleKey: 'positioning', cellId: 'positioning:oi' })}
-          onReloadFunding={() => setFundingReloadKey(key => key + 1)}
-          ratioState={cockpitSources.ratio} footprintState={cockpitSources.footprint}
-          liquidationState={cockpitSources.liquidation}
-          ratioAsset={cockpitSources.asset} onRatioAssetChange={cockpitSources.setAsset} />
-        {/* A conclusion about the card above it, not another section: the reader asks "so what do
-            these two legs mean together" while looking at the chart, and a band of its own read
-            as an unrelated module. */}
-        <DivergencePanel state={divergence.state} text={text.divergence} onRetry={divergence.reload} />
-      </div>
-
       {/* 持仓那一格**转述卡片算出来的判定**（`positioningState`），不自己判新鲜度：
               阈值只在 `dashboardPositioningPresentationPolicy` 里存在一次，行与卡不可能各判一套。 */}
       </div>
