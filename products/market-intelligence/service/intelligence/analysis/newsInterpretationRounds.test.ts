@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseInvalidationAnswer, parseReadingAnswers
+  assembleNewsInterpretation, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
+  parseInvalidationAnswer, parseReadingAnswers
 } from './newsInterpretationRounds'
+import { newsAudiencePolicy, resolveNewsAudienceText } from '../../../contracts/newsAudience'
 
 /**
  * 申猴新闻解读改三轮问答（用户 2026-12-09）：不许再要一次性 JSON，每轮只说一件事，代码拼五段。
@@ -16,9 +18,9 @@ const options = newsReadingOptions([
 ])
 
 describe('三轮题面', () => {
-  it('asks three short questions and never asks for a JSON object', () => {
+  it('asks four short questions and never asks for a JSON object', () => {
     const questions = newsRoundQuestions({ title: '币安把 24.8 万枚比特币转入新钱包', options })
-    for (const text of [questions.facts, questions.readings, questions.invalidation]) expect(text.length).toBeGreaterThan(0)
+    for (const text of [questions.facts, questions.readings, questions.invalidation, questions.audience]) expect(text.length).toBeGreaterThan(0)
     const all = `${questions.facts}\n${questions.readings}\n${questions.invalidation}`
     // 一次性 JSON 是这次要拆掉的东西：题面里不许再出现字段结构。
     expect(all).not.toContain('"what"')
@@ -82,5 +84,39 @@ describe('拼五段', () => {
     })
     expect(text).toContain('某公司宣布裁员')
     expect(text).not.toContain('未提供')
+  })
+})
+
+describe('第 4 问：受众（开放回答，用户 2026-12-09 改口径）', () => {
+  it('asks an open question and prints no numbered candidate list', () => {
+    const { audience } = newsRoundQuestions({ title: '某条新闻', options })
+    expect(audience).toContain('谁会最关心')
+    expect(audience).toContain('12 个字')
+    // 一旦列清单，模型就会挑，反而丢了它自己的判断。
+    expect(audience).not.toContain('1 ')
+    expect(audience).not.toContain('合约/杠杆')
+  })
+
+  it('keeps the answer as written and only trims the shape', () => {
+    expect(parseAudienceAnswer('做 ETH 合约的短线交易者')).toBe('做 ETH 合约的短线交易者')
+    expect(parseAudienceAnswer('「做 ETH 合约的短线交易者」')).toBe('做 ETH 合约的短线交易者')
+  })
+
+  it('truncates at the 12-character limit instead of failing', () => {
+    const long = parseAudienceAnswer('做 ETH 合约还盯着资金费率和爆仓风险的短线交易者')!
+    // 空格不计名额：中英混写时「做 ETH」中间的 2 个空格不该把字挤掉。
+    expect([...long].filter(character => character !== ' ')).toHaveLength(newsAudiencePolicy.maximumCharacters)
+  })
+
+  it('drops an empty or punctuation-only answer, and shows nothing', () => {
+    expect(parseAudienceAnswer('   ')).toBeUndefined()
+    expect(parseAudienceAnswer('。')).toBeUndefined()
+    expect(resolveNewsAudienceText(undefined, '   ')).toBeUndefined()
+  })
+
+  it('prefers the analysis answer over the scoring one, and falls back when absent', () => {
+    expect(resolveNewsAudienceText('做 ETH 合约的短线交易者', '现货持有者')).toBe('做 ETH 合约的短线交易者')
+    expect(resolveNewsAudienceText(undefined, '现货持有者')).toBe('现货持有者')
+    expect(resolveNewsAudienceText('  ', '  ')).toBeUndefined()
   })
 })

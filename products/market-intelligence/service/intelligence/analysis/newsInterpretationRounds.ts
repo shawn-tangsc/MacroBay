@@ -1,3 +1,4 @@
+import { newsAudienceTextOf } from '../../../contracts/newsAudience'
 import { newsInterpretationSectionTitles, renderNewsInterpretationText } from './newsInterpretationTemplate'
 
 /**
@@ -25,6 +26,8 @@ export type NewsRoundQuestions = Readonly<{
   facts: string
   readings: string
   invalidation: string
+  /** 第 4 问：谁会最关心（**开放回答**，用户 2026-12-09 改掉闭集）。 */
+  audience: string
 }>
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -68,7 +71,9 @@ export function newsRoundQuestions(input: Readonly<{
       ...input.options.map(option => `${option.letter}. ${option.label}`),
       '哪几条印证这条新闻、哪几条否证？逐条用「编号 + 印证/否证 + 一句为什么」回答；都不沾就说都不沾。'
     ].join('\n'),
-    invalidation: '什么价位、或哪条读数到什么区间，这个判断就不成立？一句话，指到具体数字。'
+    invalidation: '什么价位、或哪条读数到什么区间，这个判断就不成立？一句话，指到具体数字。',
+    // 开放题：不给编号、不给候选清单——一旦列清单，模型就会挑，反而丢了它自己的判断。
+    audience: '谁会最关心这条内容？用一句不超过 12 个字的中文说清楚（例如「做 ETH 合约的短线交易者」）。'
   }
 }
 
@@ -126,6 +131,11 @@ export function parseReadingAnswers(
     })
   }
   return { judgements, ignoredLetters: [...new Set(ignored)] }
+}
+
+/** 第 4 问：开放回答，只做形状处理（去引号、截 12 字、空则不落），认不出不判失败。 */
+export function parseAudienceAnswer(answer: string): string | undefined {
+  return newsAudienceTextOf(answer)
 }
 
 /** 第 3 问：一句失效条件；空回答就留空（由模板决定不显示），不判失败。 */
