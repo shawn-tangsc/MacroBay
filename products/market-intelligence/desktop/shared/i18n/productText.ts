@@ -1,3 +1,4 @@
+import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
 import { triggerSentenceCopy } from '../../../contracts/analysisTriggerSentenceCopy'
 /**
  * 已注册发布的事件名词表——全产品**唯一一份**（设计 145 §8 D）。
@@ -147,7 +148,7 @@ mi: miText['zh-CN'],
               detail: { 'slot-asia': '亚洲盘开盘', 'slot-europe': '欧洲盘开盘', 'slot-us': '美洲盘开盘', 'manual-refresh': '手动重跑', 'manual-initial': '手动生成', 'manual-news': '按条解读' }
               , review: { label: '本次为复盘', firstPrefix: '首份' },
               /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
-              ruleUnnamed: '规则未记录', dataSourcesLabel: '数据来源：', dataSourcesAria: '数据来源', dataSourcesEmpty: '这次没记录数据来源。', unregisteredSource: '（未登记的来源）',
+              ruleUnnamed: triggerRuleNames['zh-CN'].ruleUnnamed, dataSourcesLabel: '数据来源：', dataSourcesAria: '数据来源', dataSourcesEmpty: '这次没记录数据来源。', unregisteredSource: '（未登记的来源）',
               /**
                * 触发句说「发生了什么事」，不说规则名（用户 2026-12-09：「这个触发。人看不懂啊」）。
                * 内部分类（突破区间 / 急动 / 判读变化）读者不需要，数字也只留必要的两三个。
@@ -159,13 +160,7 @@ mi: miText['zh-CN'],
               triggerRevision: '刚刚触发：{rule}在 {day} 那天有数据修订，{label}从 {from} 修到 {to}。',
               triggerRetry: '刚刚触发：{rule}在 {day} 那天的分析上次没跑成，这次补跑。',
               thresholdOver: '超过 {threshold} 阈值',
-              rule: {
-                'etf-flow-anomaly': 'ETF 净流异常', 'funding-sign-flip': '费率符号反转', 'macro-surprise': '日历发布偏离',
-                'oi-liquidation-proxy': '持仓骤降（强平嫌疑）', 'oi-short-liquidation-proxy': '空头强平嫌疑',
-                'stablecoin-daily-jump': '稳定币单日跳变', 'stablecoin-direction-flip': '稳定币流向翻转',
-                'stablecoin-flow-7d': '稳定币 7 日净流', 'stablecoin-daily-arrival': '稳定币新数据日到货', 'strong-story': '强新闻', 'release-initial': '发布首份解读',
-                'release-review': '发布复盘', 'move': '15 分钟急动', 'breakout': '区间突破', 'flip': '方向翻面'
-              },
+              rule: triggerRuleNames['zh-CN'].rule,
               value: {
                 netFlowUsd: '净流出',
                 observedPct: '15 分钟变化', thresholdPct: '阈值', observedRelativeFraction: '相对偏离', thresholdRelativeFraction: '阈值',
@@ -2502,20 +2497,14 @@ mi: miText['en-US'],
               detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
               , review: { label: 'This is a review', firstPrefix: 'first analysis' },
               triggerWhat: triggerSentenceCopy['en-US'],
-              ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ', dataSourcesAria: 'Data sources', dataSourcesEmpty: 'No data sources were recorded for this run.', unregisteredSource: ' (unregistered source)',
+              ruleUnnamed: triggerRuleNames['en-US'].ruleUnnamed, dataSourcesLabel: 'Data sources: ', dataSourcesAria: 'Data sources', dataSourcesEmpty: 'No data sources were recorded for this run.', unregisteredSource: ' (unregistered source)',
               basisMissing: 'No trigger basis was recorded for this run',
               triggerSentence: 'Just triggered: {rule} hit on {day}{readings}.',
               triggerSentenceNoReadings: 'Just triggered: {rule} hit on {day}.',
               triggerRevision: 'Just triggered: {rule} had a data revision on {day}; {label} was revised from {from} to {to}.',
               triggerRetry: 'Just triggered: the analysis for {rule} on {day} did not finish last time; this is the retry.',
               thresholdOver: 'over the {threshold} threshold',
-              rule: {
-                'etf-flow-anomaly': 'ETF flow anomaly', 'funding-sign-flip': 'Funding rate sign flip', 'macro-surprise': 'Calendar release surprise',
-                'oi-liquidation-proxy': 'Open interest slide (liquidation proxy)', 'oi-short-liquidation-proxy': 'Short liquidation proxy',
-                'stablecoin-daily-jump': 'Stablecoin one-day jump', 'stablecoin-direction-flip': 'Stablecoin flow reversal',
-                'stablecoin-flow-7d': 'Stablecoin 7-day net flow', 'stablecoin-daily-arrival': 'Stablecoin data-day arrival', 'strong-story': 'Strong news story', 'release-initial': 'Release first read',
-                'release-review': 'Release review', 'move': '15-minute move', 'breakout': 'Range breakout', 'flip': 'Reading flip'
-              },
+              rule: triggerRuleNames['en-US'].rule,
               value: {
                 observedPct: '15-minute change', thresholdPct: 'threshold', observedRelativeFraction: 'relative deviation', thresholdRelativeFraction: 'threshold',
                 ratePct: 'current rate', previousRatePct: 'previous rate', strongDropPct: 'open interest drop', priceChangePct: 'price change',
