@@ -8,7 +8,7 @@ import { createWorkLogFeed, type WorkLogFeedPorts, type WorkLogFeedState } from 
  */
 export function useWorkLogFeed(input: Readonly<{ ports: WorkLogFeedPorts; limit?: number }>): WorkLogFeedState & Readonly<{ retry: () => void }> {
   const [state, setState] = useState<WorkLogFeedState>({
-    items: [], cursor: null, status: 'idle', unreadable: false, pendingNewRecords: 0, cursorReset: false
+    items: [], cursor: null, status: 'idle', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null
   })
   const feedRef = useRef<ReturnType<typeof createWorkLogFeed> | undefined>(undefined)
 

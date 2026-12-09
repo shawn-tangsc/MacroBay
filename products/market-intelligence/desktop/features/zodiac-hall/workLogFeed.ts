@@ -1,6 +1,7 @@
 import type { WorkLogAppendedPayload } from '../../../contracts/intelligenceWorkLogEvent'
 import { parseWorkLogAppended } from '../../../contracts/intelligenceWorkLogEvent'
 import type { WorkLogListItem, WorkLogPage } from '../../../service/intelligence/store/workLogStore'
+import type { WorkLogActivitySnapshot } from '../../../service/intelligence/store/workLogActivity'
 
 /**
  * 殿的增量读（设计 §7.2）：**事件是叫醒，事实只从读口拉**。
@@ -15,6 +16,9 @@ import type { WorkLogListItem, WorkLogPage } from '../../../service/intelligence
 export type WorkLogFeedPorts = Readonly<{
   list: (input: Readonly<{ afterSeq?: number; beforeSeq?: number; limit?: number }>) => Promise<WorkLogPage>
   subscribe: (handler: (payload: unknown) => void) => () => void
+  /** 活动内存：事件只叫醒，内容从读口拉。不传 = 这一页不看活动条。 */
+  subscribeActivity?: (handler: (payload: unknown) => void) => () => void
+  activity?: () => Promise<WorkLogActivitySnapshot>
 }>
 
 export type WorkLogFeedState = Readonly<{
@@ -28,6 +32,8 @@ export type WorkLogFeedState = Readonly<{
   pendingNewRecords: number
   /** 游标失效后整表重载过：界面要提示「记录已清理，正在重载」。 */
   cursorReset: boolean
+  /** 活动条快照（现在谁在干活）；还没拉到或读不到时是 null，界面说「状态未知」。 */
+  activity: WorkLogActivitySnapshot | null
 }>
 
 export type WorkLogFeed = Readonly<{
@@ -44,7 +50,8 @@ const EMPTY: WorkLogFeedState = Object.freeze({
   status: 'idle',
   unreadable: false,
   pendingNewRecords: 0,
-  cursorReset: false
+  cursorReset: false,
+  activity: null
 })
 
 /** 按 `work_key` 就地替换（新行赢），整体按 `seq` 倒序——最近发生的在前。 */
@@ -67,6 +74,7 @@ export function createWorkLogFeed(input: Readonly<{
   const limit = input.limit ?? 50
   let state: WorkLogFeedState = EMPTY
   let unsubscribe: (() => void) | undefined
+  let unsubscribeActivity: (() => void) | undefined
   let inFlight = false
   let queued = false
   let maxEventSeq = 0
@@ -101,11 +109,12 @@ export function createWorkLogFeed(input: Readonly<{
         status: 'ready',
         unreadable: false,
         pendingNewRecords: 0,
-        cursorReset: reset ? state.cursorReset : state.cursorReset
+        cursorReset: state.cursorReset,
+        activity: state.activity
       })
     } catch {
       // 读失败 ≠ 没有新记录：保留已读到的行，标错误态，等读者点重试。
-      setState({ ...state, status: 'error', unreadable: true })
+      setState({ ...state, status: 'error', unreadable: true, activity: state.activity })
     } finally {
       inFlight = false
       if (queued) {
@@ -114,6 +123,21 @@ export function createWorkLogFeed(input: Readonly<{
         await pull(false)
       }
     }
+  }
+
+  async function pullActivity(): Promise<void> {
+    if (ports.activity === undefined) return
+    try {
+      const snapshot = await ports.activity()
+      setState({ ...state, activity: snapshot })
+    } catch {
+      // 活动读不到：保留上一次快照（没有就是 null），界面说「状态未知」，不许画成没人干活。
+      setState({ ...state, activity: state.activity })
+    }
+  }
+
+  function onActivityEvent(): void {
+    void pullActivity()
   }
 
   function onEvent(raw: unknown): void {
@@ -134,11 +158,15 @@ export function createWorkLogFeed(input: Readonly<{
     async start() {
       unsubscribe?.()
       unsubscribe = ports.subscribe(onEvent)
-      await pull(true)
+      unsubscribeActivity?.()
+      unsubscribeActivity = ports.subscribeActivity?.(onActivityEvent)
+      await Promise.all([pull(true), pullActivity()])
     },
     stop() {
       unsubscribe?.()
       unsubscribe = undefined
+      unsubscribeActivity?.()
+      unsubscribeActivity = undefined
     },
     async retry() {
       if (inFlight) return

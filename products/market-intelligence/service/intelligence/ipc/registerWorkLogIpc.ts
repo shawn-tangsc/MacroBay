@@ -1,0 +1,103 @@
+import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+
+import { workLogEventKinds, zodiacActorKeys, type WorkLogEventKind, type ZodiacActorKey } from '../../../contracts/workLog'
+import { currentWorkLogActivity } from '../store/workLogActivity'
+import type { WorkLogStore } from '../store/workLogStore'
+
+/**
+ * 殿的读口 IPC（**只读两件**）：`workLog.list` 与 `workLog.detail`。
+ *
+ * 写不出去：这个模块只接 `Pick<WorkLogStore, 'list' | 'detail'>`，`appendWorkLog` 根本不在手里；
+ * 预加载那边的 `products.invoke` 是通用桥，能调什么由主进程这张注册表决定。
+ *
+ * 两个游标都给＝非法请求：**不猜方向**，回 `rejected/cursor-conflict`；读失败回 `unavailable`，
+ * 渲染层据此进错误态 + 重试，而不是画成「没有记录」。
+ */
+export const WORK_LOG_PRODUCT_ID = 'market-intelligence'
+export const WORK_LOG_LIST_METHOD = 'workLog.list'
+export const WORK_LOG_DETAIL_METHOD = 'workLog.detail'
+export const WORK_LOG_ACTIVITY_METHOD = 'workLog.activity'
+
+export type WorkLogListIpcInput = Readonly<{
+  afterSeq?: number | null
+  beforeSeq?: number | null
+  limit?: number
+  actorKeys?: readonly ZodiacActorKey[]
+  eventKinds?: readonly WorkLogEventKind[]
+}>
+
+type ParsedList = { state: 'ok'; input: WorkLogListIpcInput } | { state: 'conflict' } | { state: 'invalid' }
+
+function integerOf(value: unknown): number | undefined | null {
+  if (value === undefined || value === null) return null
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined
+}
+
+function stringsOf(value: unknown): readonly string[] | undefined {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) return undefined
+  return value as readonly string[]
+}
+
+/** 形状校验放在这里：读口不替调用方猜「你大概想查哪一段」。 */
+export function parseWorkLogListInput(payload: unknown): ParsedList {
+  if (payload === undefined || payload === null) return { state: 'ok', input: {} }
+  if (typeof payload !== 'object') return { state: 'invalid' }
+  const raw = payload as Record<string, unknown>
+  const afterSeq = integerOf(raw.afterSeq)
+  const beforeSeq = integerOf(raw.beforeSeq)
+  const limit = integerOf(raw.limit)
+  if (afterSeq === undefined || beforeSeq === undefined || limit === undefined) return { state: 'invalid' }
+  if (afterSeq !== null && beforeSeq !== null) return { state: 'conflict' }
+  const actorKeys = stringsOf(raw.actorKeys)
+  const eventKinds = stringsOf(raw.eventKinds)
+  if ((raw.actorKeys !== undefined && actorKeys === undefined) || (raw.eventKinds !== undefined && eventKinds === undefined)) return { state: 'invalid' }
+  // 只认闭集里的键：认不出就整条拒绝，不替调用方过滤（过滤会让「我查了鼠」变成「我查了空」）。
+  if (actorKeys !== undefined && !actorKeys.every((key) => (zodiacActorKeys as readonly string[]).includes(key))) return { state: 'invalid' }
+  if (eventKinds !== undefined && !eventKinds.every((kind) => (workLogEventKinds as readonly string[]).includes(kind))) return { state: 'invalid' }
+  return {
+    state: 'ok',
+    input: {
+      ...(afterSeq === null ? {} : { afterSeq }),
+      ...(beforeSeq === null ? {} : { beforeSeq }),
+      ...(limit === null ? {} : { limit }),
+      ...(actorKeys === undefined ? {} : { actorKeys: actorKeys as readonly ZodiacActorKey[] }),
+      ...(eventKinds === undefined ? {} : { eventKinds: eventKinds as readonly WorkLogEventKind[] })
+    }
+  }
+}
+
+export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<WorkLogStore, 'list' | 'detail'>): void {
+  register(WORK_LOG_PRODUCT_ID, WORK_LOG_LIST_METHOD, async (payload) => {
+    const parsed = parseWorkLogListInput(payload)
+    if (parsed.state === 'conflict') return { state: 'rejected', reasonCode: 'cursor-conflict' }
+    if (parsed.state === 'invalid') return { state: 'rejected', reasonCode: 'request-invalid' }
+    try {
+      return { state: 'available', page: workLog.list(parsed.input) }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'work-log-unreadable' }
+    }
+  })
+  register(WORK_LOG_PRODUCT_ID, WORK_LOG_DETAIL_METHOD, async (payload) => {
+    const workKey = typeof payload === 'object' && payload !== null
+      ? (payload as Record<string, unknown>).workKey
+      : undefined
+    if (typeof workKey !== 'string' || workKey === '') return { state: 'rejected', reasonCode: 'request-invalid' }
+    try {
+      return { state: 'available', detail: workLog.detail(workKey) }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'work-log-unreadable' }
+    }
+  })
+  // 活动内存的读口：只有 `{ revision, items }`。没注册内存时答 unavailable——界面说「状态未知」，
+  // 不许画成「现在没人干活」。
+  register(WORK_LOG_PRODUCT_ID, WORK_LOG_ACTIVITY_METHOD, async () => {
+    const activity = currentWorkLogActivity()
+    if (activity === undefined) return { state: 'unavailable', reasonCode: 'activity-unavailable' }
+    try {
+      return { state: 'available', snapshot: activity.snapshot() }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'activity-unavailable' }
+    }
+  })
+}

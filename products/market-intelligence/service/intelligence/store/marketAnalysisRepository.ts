@@ -94,6 +94,8 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     migrate() { migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION) },
     /** 十二生肖殿的写点（W4/W5 跨库补记要靠它，见 `intelligenceModule` 与日历装配）。 */
     workLogWrites: workLogPoints,
+    /** 殿的读口（只读三件）：IPC 只注册 list/detail 两个方法，写不出去。 */
+    workLogRead: stores.workLog,
     analysisIo,
     records,
     retry,
