@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
 
-import { renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
+import { ANALYST_SHARED_WRITING_HEADING, renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
+import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import {
   AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, RESERVED_ZODIAC_KEYS
 } from '../../contracts/agentRoles'
@@ -15,6 +16,10 @@ import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../..
 import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-capabilities/capabilityCatalog'
 import { BYPASS_PRESETS } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
 import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotRoster'
+import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
+import { mergeAgentStoreSeeds } from '@platform/ai/agent-platform/store/agentPersistentStore'
+import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
+
 import { buildZodiacAgentSeed } from './zodiacAgentSeed'
 
 /**
@@ -83,8 +88,15 @@ describe('十二生肖智能体', () => {
       for (const skillId of role.skillIds) {
         expect(instructions).toContain(skillId.replace(/-skill-v\d+$/u, ''))
       }
-      // ③ 共用写法来自唯一来源，不是手抄。
-      expect(instructions).toContain(renderAnalystSharedWritingBlock())
+      // ③ 写法段来自唯一来源，不是手抄。发帖角色带的是发帖写法，且**不许**带六个小标题那套。
+      const publication = role.skillIds.includes('publish-write-skill-v1')
+      if (publication) {
+        expect(instructions, role.agentId).toContain(renderPublicationWritingBlock())
+        expect(instructions, role.agentId).not.toContain(ANALYST_SHARED_WRITING_HEADING)
+        expect(instructions, role.agentId).not.toContain('判断前提、因果链')
+      } else {
+        expect(instructions).toContain(renderAnalystSharedWritingBlock())
+      }
       // 名称、头像、顺序都从表里来。
       const agent = buildZodiacAgentSeed(agentRoleOf(role.agentId), [], 'zh-CN').agents![0]!
       expect(agent.name).toBe(role.title)
@@ -136,6 +148,35 @@ describe('十二生肖智能体', () => {
       if (handWritten.has(id)) continue
       expect(tableIds.has(id), `${id} 不在 12 行表里`).toBe(true)
     }
+  })
+
+
+  it('upgrades an unedited seeded agent to the publication copy: three skills, no report headings', () => {
+    const seed = buildZodiacAgentSeed(agentRoleOf('zodiac-snake'), [], 'zh-CN')
+    const seededAgent = seed.agents![0]!
+    // 模拟一条上个版本 seed 出来的、读者没改过的记录：指令是旧文案，指纹记的是旧文案。
+    const stored = {
+      ...seededAgent,
+      instructions: '你是「巳蛇 · 审稿发帖」。按任务读 `publish-review` 那份 SKILL.md。',
+      configuration: {
+        ...seededAgent.configuration,
+        seededVersion: 3,
+        seededSignature: 'sig-v3',
+        seededInstructionsHash: seededInstructionsHash('你是「巳蛇 · 审稿发帖」。按任务读 `publish-review` 那份 SKILL.md。')
+      }
+    }
+    const merged = mergeAgentStoreSeeds(createAgentStoreState({ agents: [stored] }), seed)
+    const agent = merged.agents.find((entry) => entry.id === 'zodiac-snake')!
+    // 三本技能都点到名。
+    for (const skill of ['publish-angle', 'publish-write', 'publish-review']) {
+      expect(agent.instructions, skill).toContain(skill)
+    }
+    // 报告体那套标题不再教它写。
+    expect(agent.instructions).not.toContain('判断前提、因果链')
+    expect(agent.instructions).not.toContain(ANALYST_SHARED_WRITING_HEADING)
+    // 保留读者自己的设置：模型与头像不动。
+    expect(agent.model).toBe(seededAgent.model)
+    expect(agent.configuration?.avatar).toBe(seededAgent.configuration?.avatar)
   })
 
   it('seals the table so a capability change without a version bump is red', () => {

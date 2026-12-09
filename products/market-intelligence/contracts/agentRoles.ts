@@ -24,7 +24,13 @@
  * **任何一次改动** `instructions`（生成器的文案）、`skillIds`、`toolIds`、标题或顺序，都要 +1；
  * 守卫用下面那张封条把「表内容」和「版本号」绑在一起——改了表却没 bump，digest 对不上即红。
  */
-export const AGENT_ROLE_SEED_VERSION = 3
+/**
+ * 文案版本（2026-12-09）：表没变、但 instructions 的写法段换了（发帖改成「定观点→定身份读者→成文→自审」，
+ * 并且明令不许套六个小标题）时，也要让 digest 变、让老安装对齐。它进摘要材料。
+ */
+export const AGENT_ROLE_COPY_REVISION = 2
+
+export const AGENT_ROLE_SEED_VERSION = 4
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -33,8 +39,8 @@ export const AGENT_ROLE_SEED_VERSION = 3
  * 不能拖一个 node 内置模块进来。
  */
 export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): string {
-  const material = roles
-    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, ...role.toolIds].join('\u0001'))
+  const material = [`copy:${AGENT_ROLE_COPY_REVISION}`, ...roles
+    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, ...role.toolIds].join('\u0001'))]
     .join('\u0002')
   let hash = 0x811c9dc5
   for (let index = 0; index < material.length; index += 1) {
@@ -53,8 +59,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'dcaa2e57',
-  previous: Object.freeze({ version: 2, digest: '61640783' })
+  digest: '0ba90c1c',
+  previous: Object.freeze({ version: 3, digest: 'dcaa2e57' })
 })
 
 export type AgentRole = Readonly<{

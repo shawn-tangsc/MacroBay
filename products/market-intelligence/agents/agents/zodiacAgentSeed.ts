@@ -7,6 +7,7 @@ import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbe
 import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
 
 import { AGENT_ROLE_SEED_VERSION, agentRoleTableDigest, type AgentRole } from '../../contracts/agentRoles'
+import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } from './analystAgentSeed'
 
 /**
@@ -25,7 +26,17 @@ import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } f
  *
  * 导出是为了让**构建期脚本**渲染成文件给主进程读——平台不许 import 产品代码，但脚本可以。
  */
+/** 发帖这条路（挂了 publish-write）的角色：单人模式的一段顺序说明，不是「读那几本」这种泛话。 */
+function isPublicationRole(role: AgentRole): boolean {
+  return role.skillIds.includes('publish-write-skill-v1')
+}
+
 export function zodiacRolePersona(role: AgentRole, language: AppLanguage = 'zh-CN'): string {
+  if (isPublicationRole(role)) {
+    return language === 'en-US'
+      ? `You are "${role.en}" in MacroBay, and you carry the whole post path alone until the board ships. Work in this order: read \`publish-angle\` to decide whether the item is worth writing and to fix the one-line thesis, the identity and the reader; then \`publish-write\` to write the post; then \`publish-review\` to self-review. Never use the six-heading report structure that analyst conclusions use — that is a report, not a post.`
+      : `你是「${role.title}」，发帖台就绪之前这条路你一个人走完。按这个顺序做：先读 \`publish-angle\` 判断值不值得写、定下那句观点、身份与读者；再读 \`publish-write\` 写成帖子；最后读 \`publish-review\` 自审。不得套用分析结论那套「六个小标题」的报告结构——那是报告，不是帖子。`
+  }
   const skillNames = role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, ''))
   const list = skillNames.map((name) => `\`${name}\``).join(language === 'en-US' ? ', ' : '、')
   return language === 'en-US'
@@ -66,7 +77,8 @@ export function buildZodiacAgentSeed(
     orderKey: role.order,
     dataAccessProfileId: `${role.agentId}-v1`,
     configProfileId: `${role.agentId}-default-v1`,
-    skillIds: [...role.skillIds]
+    skillIds: [...role.skillIds],
+    ...(isPublicationRole(role) ? { writingBlock: renderPublicationWritingBlock() } : {})
   }
   const seed = buildAnalystAgentSeed(spec, providers, language)
   /**
