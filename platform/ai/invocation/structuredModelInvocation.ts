@@ -247,7 +247,15 @@ export function createStructuredModelInvocationService(deps: {
       timeoutMs?: number
       abortSignal?: AbortSignal
     }>): Promise<
-      | Readonly<{ ok: true; text: string; providerId: string; modelId: string; trace: SafeModelInvocationTrace }>
+      | Readonly<{
+        ok: true
+        text: string
+        providerId: string
+        modelId: string
+        /** 服务端报的真实用量（有些源不回）：日志里的 prompt_tokens 只认它，不认估算。 */
+        usage?: Readonly<{ promptTokens?: number; completionTokens?: number }>
+        trace: SafeModelInvocationTrace
+      }>
       | StructuredModelTaskResult<never>
     > {
       const startedAt = Date.now()
@@ -309,6 +317,7 @@ export function createStructuredModelInvocationService(deps: {
             text: stripChatTemplateTokens(completion.content),
             providerId: resolved.model.providerId,
             modelId: resolved.model.modelId,
+            ...(completion.usage === undefined ? {} : { usage: completion.usage }),
             trace: createTrace(request.taskId, startedAt, resolved.model.providerId, resolved.model.modelId)
           }
         } catch (error) {

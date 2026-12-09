@@ -126,7 +126,8 @@ export function createNewsSentimentItemJudge(deps: {
         return { ok: false, errorCode: 'invalid-json', durationMs }
       }
       lastText = result.text
-      return { ok: true, text: result.text, durationMs }
+      // 服务端报的真实用量（有就带出去，让日志记 prompt_tokens 而不是估算）。
+      return { ok: true, text: result.text, durationMs, ...(result.usage?.promptTokens === undefined ? {} : { promptTokens: result.usage.promptTokens }) }
     }
 
     const scored = await scoreWithFieldQuestions({
@@ -149,10 +150,24 @@ export function createNewsSentimentItemJudge(deps: {
         host: deps.host,
         calls: scored.calls,
         durations: scored.durations,
+        // 真实用量：每问一条（服务端不回的那一问缺席，不用估算冒充）。
+        promptTokens: scored.promptTokens,
         estimatedInputTokens: scored.estimatedInputTokens,
         reasonState: scored.reasonState,
         titleTranslationState: scored.titleTranslationState
       })
+      if (Object.keys(scored.truncated).length > 0) {
+        // 单问超 8k 被按 500 字步长截过正文：留一条 warn，别让「模型没看到全文」变成猜。
+        deps.log({
+          marker: 'mi.news-sentiment.scoring.truncated',
+          itemId: target.itemId,
+          channel: 'field',
+          truncated: scored.truncated,
+          providerId,
+          modelId,
+          host: deps.host
+        })
+      }
       const symbols = scored.entities
         .filter((entity) => entity.kind === 'asset')
         .map((entity) => entity.name.toUpperCase())
@@ -169,7 +184,15 @@ export function createNewsSentimentItemJudge(deps: {
           ...(scored.titleZh === undefined ? {} : { titleZh: scored.titleZh }),
           // 事实段（抽取）：失败就缺席，不写半截；下游回退读原文。
           factState: scored.factState,
-          ...(scored.fact === undefined ? {} : { factText: scored.fact.text, factQuotes: scored.fact.quotes }),
+          ...(scored.fact === undefined
+            ? {}
+            : {
+                factText: scored.fact.text,
+                factQuotes: scored.fact.quotes.map((quote) => quote.text),
+                ...(scored.fact.quotes.some((quote) => !quote.verified)
+                  ? { factQuotesUnverified: scored.fact.quotes.filter((quote) => !quote.verified).map((quote) => quote.text) }
+                  : {})
+              }),
           ...(scored.reason === undefined ? {} : { reasonText: scored.reason }),
           reasonState: scored.reasonState,
           titleTranslationState: scored.titleTranslationState,

@@ -15,6 +15,7 @@ import {
   NEWS_SENTIMENT_EVENT_KIND_CRITERIA,
   estimatedTokens,
   fieldFailureCode,
+  fitMessages,
   parseDirectionAnswer,
   parseFactsAnswer,
   parseReasonAnswer,
@@ -41,7 +42,8 @@ function mockCall(answers: Record<string, string[]>) {
   const call = vi.fn(async (field: string, sent: readonly FieldQuestionMessage[], attempt: number) => {
     messages[field]!.push([...sent])
     const text = answers[field]?.[attempt] ?? (field === 'facts' ? DEFAULT_FACTS : '')
-    return { ok: true as const, text, durationMs: 10 + attempt }
+    // 服务端报的真实用量：每问都带一条，日志才有 prompt_tokens 可记。
+    return { ok: true as const, text, durationMs: 10 + attempt, promptTokens: 100 }
   }) as unknown as FieldCall
   return { call, messages }
 }
@@ -504,9 +506,9 @@ describe('事实摘取问（用户 2026-12-09：抽取交小模型，判断留�
     expect(firstUser).toContain(BODY.slice(0, 100))
   })
 
-  it('引句不是正文子串 → 判无效并重试；第二次合法 → 取第二次', async () => {
+  it('引句对不上正文 → 再问一次（把对不上的句子指给它）；第二次照抄 → 都算核实过', async () => {
     const { call, messages } = mockCall({
-      facts: ['facts: 编的。\nquotes: 这段话根本不在正文里', GOOD_FACTS],
+      facts: ['facts: 某交易所被盗。\nquotes: 这段话根本不在正文里', GOOD_FACTS],
       direction: ['neutral | | other'],
       strength: ['3'],
       reason: ['理由'],
@@ -517,10 +519,13 @@ describe('事实摘取问（用户 2026-12-09：抽取交小模型，判断留�
     if (!result.ok) return
     expect(messages.facts).toHaveLength(2)
     expect(result.factState).toBe('done')
-    expect(result.fact?.quotes[0]).toContain('AAAAAAAAAAAAAAAAAAAA')
+    // 追问消息里点了名：告诉模型这几句在正文里找不到。
+    const followUp = messages.facts[1]!.find((message) => message.role === 'system')!.content
+    expect(followUp).toContain('这段话根本不在正文里')
+    expect(result.fact?.quotes.every((quote) => quote.verified)).toBe(true)
   })
 
-  it('引句两次都不是正文子串 → 事实段缺席（failed:model-invalid-output），极性/强度照写', async () => {
+  it('两次都对不上：事实段照写、引句标未核实——不丢、不判失败（内容判断不许卡输出）', async () => {
     const { call } = mockCall({
       facts: ['facts: 编的。\nquotes: 不在正文里', 'facts: 又编。\nquotes: 还是不在'],
       direction: ['bearish | BTC | exploit'],
@@ -531,8 +536,10 @@ describe('事实摘取问（用户 2026-12-09：抽取交小模型，判断留�
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.fact).toBeUndefined()
-    expect(result.factState).toBe('failed:model-invalid-output')
+    expect(result.factState).toBe('done')
+    // 追问一次后仍对不上：用第二次的回答，引句不丢、标成未核实，交给下游带注显示。
+    expect(result.fact?.text).toBe('又编。')
+    expect(result.fact?.quotes).toEqual([{ text: '还是不在', verified: false }])
     expect(result.polarity).toBe('bearish')
     expect(result.strength).toBe(4)
   })
@@ -559,8 +566,14 @@ describe('事实摘取问（用户 2026-12-09：抽取交小模型，判断留�
     expect(parseFactsAnswer('facts: 事实\nquotes:', BODY)).toBeUndefined()
     // 引号拉直、空白折叠之后仍要能对上正文。
     expect(parseFactsAnswer('facts: 事实\nquotes: "AAAA AAAA"', 'AAAA   AAAA 其余正文')?.quotes)
-      .toEqual(['AAAA AAAA'])
-    expect(parseFactsAnswer('facts: 事实\nquotes: AAAA | AAAAA', BODY)?.quotes).toEqual(['AAAA', 'AAAAA'])
+      .toEqual([{ text: 'AAAA AAAA', verified: true }])
+    expect(parseFactsAnswer('facts: 事实\nquotes: AAAA | AAAAA', BODY)?.quotes).toEqual([
+      { text: 'AAAA', verified: true },
+      { text: 'AAAAA', verified: true }
+    ])
+    // 正文里没有的引句：照样返回，只是标成未核实（不判无效）。
+    expect(parseFactsAnswer('facts: 事实\nquotes: 不在正文里', BODY)?.quotes)
+      .toEqual([{ text: '不在正文里', verified: false }])
   })
 
   it('提示词要求两段、原样抄写，并写明「不判断」', () => {
@@ -568,5 +581,57 @@ describe('事实摘取问（用户 2026-12-09：抽取交小模型，判断留�
     expect(FACTS_SYSTEM).toContain('quotes:')
     expect(FACTS_SYSTEM).toContain('VERBATIM')
     expect(FACTS_SYSTEM).toContain('do NOT judge')
+  })
+})
+
+describe('token 预算：分系数、500 字步长截断、真实用量', () => {
+  it('中文按更紧的系数估：同样 6000 字，中文估算 ≥ 英文的 2 倍（合并系数会红）', () => {
+    const english = estimatedTokens('A'.repeat(6000))
+    const chinese = estimatedTokens('中'.repeat(6000))
+    expect(english).toBe(3000)
+    expect(chinese).toBe(6000)
+    expect(chinese / english).toBeGreaterThanOrEqual(2)
+  })
+
+  it('单问估算超 8k：按 500 字步长截正文，截到进预算为止', () => {
+    // 60k 英文正文给方向问：一刀切不到位，按 500 字一格往下减。
+    const built = fitMessages('direction', false, { ...base, body: 'A'.repeat(60_000) }, 60_000)
+    expect(built.estimated).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perCall)
+    expect(built.truncatedChars).toBeGreaterThan(0)
+    expect(built.truncatedChars % 500).toBe(0)
+  })
+
+  it('整条跑超预算：每问发出去的消息都在 8k 以内，且结果里带 truncated 表', async () => {
+    const huge = { ...base, body: 'A'.repeat(60_000) }
+    const { call, messages } = mockCall({
+      direction: ['neutral | | other'],
+      strength: ['3'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...huge, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    for (const field of ['facts', 'direction', 'strength', 'reason', 'title'] as const) {
+      const sent = messages[field]![0]!
+      const tokens = sent.reduce((sum, message) => sum + estimatedTokens(message.content), 0)
+      expect(tokens, field).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perCall)
+    }
+    expect(result.promptTokens.facts).toBe(100)
+  })
+
+  it('每问都记真实的 prompt_tokens（缺哪一问的用量就红）', async () => {
+    const { call } = mockCall({
+      direction: ['bearish | BTC | exploit'],
+      strength: ['4'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    for (const field of ['facts', 'direction', 'strength', 'reason', 'title'] as const) {
+      expect(result.promptTokens[field], field).toBe(100)
+    }
   })
 })

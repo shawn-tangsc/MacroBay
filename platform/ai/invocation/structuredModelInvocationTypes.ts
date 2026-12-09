@@ -38,6 +38,9 @@ export type StructuredModelTaskRequest<TOutput> = {
   abortSignal?: AbortSignal
 }
 
+/** 服务端报的用量：真实 token 数只有这里有来源，估算函数不能替代它。 */
+export type ModelInvocationUsage = Readonly<{ promptTokens?: number; completionTokens?: number }>
+
 export type SafeModelInvocationTrace = {
   taskId: string
   providerId?: string

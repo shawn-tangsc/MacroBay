@@ -244,8 +244,13 @@ export type NewsSentimentJudgment = {
   factState?: NewsSentimentFactState
   /** 事实描述（用户 2026-12-09；≤120 字，只摘录不判断）；抽取失败就缺席，不写半截。 */
   factText?: string
-  /** 与事实描述配套的原文引句（正文原样子串，1–2 句）；没有事实段时一起缺席。 */
+  /** 与事实描述配套的原文引句（1–2 句）；没有事实段时一起缺席。 */
   factQuotes?: readonly string[]
+  /**
+   * 其中**没在正文里找到**的那几句（2026-12-09）：照样保留、由下游带注显示——
+   * 内容判断不许卡 AI 输出，对不上是「标出来」，不是「丢掉」。
+   */
+  factQuotesUnverified?: readonly string[]
   /** 判定理由一句话（用户 2026-12-08；≤120 字）；问不到就缺席，`reasonState` 记具名原因。 */
   reasonText?: string
   reasonState?: NewsSentimentReasonState

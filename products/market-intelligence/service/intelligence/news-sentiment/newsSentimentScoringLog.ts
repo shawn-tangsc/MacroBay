@@ -7,7 +7,8 @@
 export function logNewsSentimentScoring(fields: Readonly<Record<string, unknown>>): void {
   const payload = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
   const line = JSON.stringify(payload)
-  if (String(fields.marker).endsWith('.failed')) console.warn(line)
+  const marker = String(fields.marker)
+  if (marker.endsWith('.failed') || marker.endsWith('.truncated')) console.warn(line)
   else console.info(line)
 }
 

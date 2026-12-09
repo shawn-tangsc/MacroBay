@@ -10,7 +10,15 @@ import {
   type NewsSentimentTitleTranslationState
 } from '../schema/newsSentiment'
 import { isUsableChineseTitle } from './newsTitleLanguage'
-import { NEWS_SENTIMENT_STRENGTH_SCALE } from './newsSentimentModel'
+import { NEWS_SENTIMENT_STRENGTH_RULES, STRENGTH_SYSTEM } from './newsSentimentStrengthPrompt'
+import {
+  DIRECTION_SYSTEM,
+  NEWS_SENTIMENT_EVENT_KIND_CRITERIA
+} from './newsSentimentDirectionPrompt'
+
+export { DIRECTION_SYSTEM, NEWS_SENTIMENT_EVENT_KIND_CRITERIA } from './newsSentimentDirectionPrompt'
+
+export { NEWS_SENTIMENT_STRENGTH_RULES, STRENGTH_SYSTEM } from './newsSentimentStrengthPrompt'
 import { FACTS_SYSTEM, FIELD_FACTS_MAX_CHARS, parseFactsAnswer } from './newsSentimentFactsExtraction'
 
 export { FACTS_SYSTEM, FIELD_FACTS_MAX_CHARS, parseFactsAnswer } from './newsSentimentFactsExtraction'
@@ -63,7 +71,7 @@ export type FieldTitleTranslationState = NewsSentimentTitleTranslationState
 export type FieldQuestionMessage = Readonly<{ role: 'system' | 'user'; content: string }>
 
 export type FieldCallResult =
-  | Readonly<{ ok: true; text: string; durationMs: number }>
+  | Readonly<{ ok: true; text: string; durationMs: number; promptTokens?: number }>
   | Readonly<{ ok: false; errorCode: string; durationMs: number }>
 
 export type FieldCall = (
@@ -78,8 +86,11 @@ export type FieldScoringResult =
     ok: true
     polarity: NewsSentimentJudgment['polarity']
     strength: number
-    /** 事实段（只摘录、不判断）：`text` 是中文事实描述，`quotes` 是正文原样子串。 */
-    fact?: Readonly<{ text: string; quotes: readonly string[] }>
+    /**
+     * 事实段（只摘录、不判断）：`text` 是中文事实描述，`quotes.verified` 表示这句话在正文里找得到。
+     * 没找到的引句照样带着、由下游带注显示——内容判断不许卡输出。
+     */
+    fact?: Readonly<{ text: string; quotes: readonly Readonly<{ text: string; verified: boolean }>[] }>
     factState: FieldFactState
     /** 判定理由一句话；问不到就缺席（记 `reasonState`），不许编。 */
     reason?: string
@@ -93,6 +104,10 @@ export type FieldScoringResult =
     eventKind: NewsSentimentEventKind
     calls: number
     durations: readonly number[]
+    /** 服务端报的**真实** prompt_tokens（每问一条；服务端不回用量时这一问缺席）。 */
+    promptTokens: Readonly<Partial<Record<FieldQuestion, number>>>
+    /** 因预算被截掉的正文字数（按问）：>0 时调用方要打一条 warn。 */
+    truncated: Readonly<Partial<Record<FieldQuestion, number>>>
     estimatedInputTokens: Readonly<Record<FieldQuestion, number>>
     maxTokens: Readonly<Record<FieldQuestion, number>>
   }>
@@ -101,6 +116,10 @@ export type FieldScoringResult =
     code: 'field-invalid:direction' | 'field-invalid:strength'
     calls: number
     durations: readonly number[]
+    /** 服务端报的**真实** prompt_tokens（每问一条；服务端不回用量时这一问缺席）。 */
+    promptTokens: Readonly<Partial<Record<FieldQuestion, number>>>
+    /** 因预算被截掉的正文字数（按问）：>0 时调用方要打一条 warn。 */
+    truncated: Readonly<Partial<Record<FieldQuestion, number>>>
     estimatedInputTokens: Readonly<Record<FieldQuestion, number>>
     maxTokens: Readonly<Record<FieldQuestion, number>>
   }>
@@ -125,71 +144,27 @@ export const FIELD_TOKEN_BUDGET = Object.freeze({
   maxTokens: Object.freeze({ facts: 200, direction: 64, strength: 32, reason: 80, title: 100 } as const)
 })
 
+/**
+ * token 估算：**中英文分系数**（用户 2026-12-09）。
+ *
+ * 英文约 2 字符/token；中文按 1 字/token（同样字数约英文的 2 倍）。真实值以服务端 usage 为准，这里只做预算。
+ */
+const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF\u3040-\u30FF]/
+
 export function estimatedTokens(text: string): number {
-  return Math.ceil(text.length / 2)
+  let cjk = 0
+  let other = 0
+  for (const char of text) {
+    if (CJK_RE.test(char)) cjk += 1
+    else other += 1
+  }
+  return Math.ceil(cjk * 1 + other * 0.5)
 }
 
 /** 真实回复尾部常带模板符（`<|im_end|>` 等）：解析前剥掉，不许指望模型自己不出。 */
 export function stripTemplateTokens(text: string): string {
   return text.replace(/<\|[^>]*\|>/g, '').trim()
 }
-
-/**
- * 事件类的判据（2026-12-08 实测校准）：只给 11 个名字，小模型只认得出最典型的词，
- * 宏观类一律落 `other`——国债拍卖那条剥完模板符之后仍然是 `other`。每类补半句「什么时候算它」，
- * 判据仍写在这一个提示词里（不拆问：拆了调用次数与耗时都翻倍）。
- */
-export const NEWS_SENTIMENT_EVENT_KIND_CRITERIA: Readonly<Record<NewsSentimentEventKind, string>> = Object.freeze({
-  exploit: 'a hack, breach or stolen funds',
-  halt: 'trading or withdrawals suspended or resumed',
-  listing: 'an exchange adds a coin or pair',
-  delisting: 'an exchange removes a coin or pair',
-  'etf-approval': 'a fund or ETF approved, rejected or launched',
-  enforcement: 'a regulator fines, charges or bans someone',
-  'macro-release': 'a central bank, treasury or statistics office RELEASES a number or decision — rate decisions, treasury auctions, CPI, GDP, payrolls; if the item reports such a release, choose this even when policy is also mentioned',
-  policy: 'a law, rule or government policy is decided or proposed; never a data release',
-  'market-move': 'a price or flow move is the news itself',
-  corporate: 'a company acts: earnings, funding, layoffs, treasury purchase',
-  other: 'nothing above fits'
-})
-
-const DIRECTION_SYSTEM = [
-  'You score one crypto-market article. Answer with exactly ONE line:',
-  'direction | entities | eventKind',
-  'direction is one of: bullish, bearish, neutral, mixed.',
-  'entities are 0-3 coin or institution names that appear in the article, comma separated; leave empty when none.',
-  'eventKind is ONE of the following; pick the first whose description fits, and use "other" only when none does:',
-  ...NEWS_SENTIMENT_EVENT_KINDS.map((kind) => `${kind} = ${NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind]}`),
-  'Example: bearish | BTC,ETF | exploit',
-  'No explanation, no markdown.'
-].join(' ')
-
-/**
- * 强度标尺的判档规则（与旧链同一套说法，写一次、两处引用）。
- *
- * 2026-12-09 事故：`31f52a881` 的提交说明写「field 的 STRENGTH_SYSTEM 与旧链标尺同步」，
- * 实际只改了 `parseStrengthAnswer`，提示词仍是旧的按范围写的版本（`4 = BTC/ETH flows or a major venue risk`）。
- * 币圈新闻条条沾 BTC/ETH → 全落 4，高强度占比从 8%／14% 跳到 28%（1806 条里 507 条）。
- */
-export const NEWS_SENTIMENT_STRENGTH_RULES = Object.freeze({
-  between: 'When a case sits between two levels, take the LOWER one.',
-  highNeedsAsset: 'Writing 4 or 5 requires naming the affected mainstream asset (BTC/ETH or a major exchange); if you cannot name one, drop to 3.',
-  examples: 'Real examples from our feed (anchors only): 1 = "OKX to Perform Scheduled Maintenance on the RFQ System"; 2 = "A small DeFi token announces a rebrand"; 3 = "A bank completes a tokenised deposit pilot"; 4 = "A spot ETH ETF sees record outflows"; 5 = "A major jurisdiction bans crypto trading".'
-})
-
-/**
- * 强度问的提示词：标尺**逐条抄 `NEWS_SENTIMENT_STRENGTH_SCALE`**（旧链同一份数组），
- * 三条判档规则也来自上面那个常量。这里不许再写第二份标尺文本——上一笔就是写了两份、只改一份。
- */
-export const STRENGTH_SYSTEM = [
-  'You score one crypto-market article. Answer with ONLY one integer from 1 to 5.',
-  'The scale is anchored on what the reader would have to do; copy these definitions verbatim:',
-  ...NEWS_SENTIMENT_STRENGTH_SCALE.map((entry) => `${entry.level} = ${entry.definition}`),
-  NEWS_SENTIMENT_STRENGTH_RULES.between,
-  NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset,
-  NEWS_SENTIMENT_STRENGTH_RULES.examples,
-  'No words, no explanation.'
-].join(' ')
 
 const TITLE_SYSTEM = [
   'Translate the title into Chinese. Answer with the translation ONLY, no quotes, no explanation.',
@@ -257,32 +232,46 @@ function messagesOf(
   ]
 }
 
+/**
+ * 追问：把「这几句在正文里找不到」原样指给模型，要求照抄正文。
+ * 这是「问回去」，不是判它错——追问后不再拒绝，拿到什么发什么。
+ */
+function withQuoteCorrection(
+  messages: readonly FieldQuestionMessage[],
+  unverified: readonly string[]
+): FieldQuestionMessage[] {
+  if (unverified.length === 0) return [...messages]
+  const note = `These quotes were not found in the article: ${unverified.map((quote) => `"${quote}"`).join(' ')}. `
+    + 'Quote the sentence character for character from the article, and keep the two-line shape (facts: / quotes:).'
+  return messages.map((message) =>
+    message.role === 'system' ? { role: 'system', content: `${message.content} ${note}` } : message)
+}
+
 function tokensOf(messages: readonly FieldQuestionMessage[]): number {
   return messages.reduce((sum, message) => sum + estimatedTokens(message.content), 0)
 }
 
-/** 单问超预算：缩正文（标题问缩标题）直到 ≤ perCall；不减少问数。 */
-function fitMessages(
+/** 单问超预算：缩正文（标题问缩标题）直到 ≤ perCall；不减少问数。导出给用例钉步长。 */
+export function fitMessages(
   field: FieldQuestion,
   strict: boolean,
   input: QuestionInput,
   bodyChars: number
-): { messages: FieldQuestionMessage[]; estimated: number } {
+): { messages: FieldQuestionMessage[]; estimated: number; truncatedChars: number } {
   let chars = bodyChars
   let title = input.title
-  for (let guard = 0; guard < 30; guard += 1) {
+  // 单问超 8k：**按 500 字步长递减正文**（用户 2026-12-09），不一次减到位，避免砍过头。
+  for (let guard = 0; guard < 200; guard += 1) {
     const messages = messagesOf(field, strict, { ...input, title }, chars)
     const estimated = tokensOf(messages)
-    if (estimated <= FIELD_TOKEN_BUDGET.perCall) return { messages, estimated }
-    const excessChars = (estimated - FIELD_TOKEN_BUDGET.perCall) * 2
-    if (chars > 0) chars = Math.max(0, chars - excessChars)
-    else {
-      // 正文已减到 0 仍超预算：只能缩标题（极少见），仍保留这一问。
-      title = title.slice(0, Math.max(50, title.length - excessChars))
+    if (estimated <= FIELD_TOKEN_BUDGET.perCall) {
+      return { messages, estimated, truncatedChars: Math.max(0, bodyChars - chars) }
     }
+    if (chars > 0) chars = Math.max(0, chars - 500)
+    else title = title.slice(0, Math.max(50, Math.floor(title.length * 0.7)))
   }
   const messages = messagesOf(field, strict, { ...input, title }, 0)
-  return { messages, estimated: tokensOf(messages) }
+  return { messages, estimated: tokensOf(messages), truncatedChars: bodyChars }
 }
 
 /** 第 1 问的解析：闭集方向 + 实体（≤3）+ 事件类（闭集外归 other）。 */
@@ -354,6 +343,13 @@ export async function scoreWithFieldQuestions(input: {
   const asksChineseTitle = input.language === 'zh-CN'
   const durations: number[] = []
   const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, strength: 0, reason: 0, title: 0 }
+  const promptTokens: Record<string, number> = {}
+  const truncated: Record<string, number> = {}
+  // 每次调用记两件事：服务端报的真实 prompt_tokens（有就记）与本问因预算被截掉的正文字数。
+  const noteCall = (field: FieldQuestion, result: FieldCallResult, truncatedChars: number): void => {
+    if (result.ok && result.promptTokens !== undefined) promptTokens[field] = result.promptTokens
+    if (truncatedChars > 0) truncated[field] = Math.max(truncated[field] ?? 0, truncatedChars)
+  }
   const maxTokens: Record<FieldQuestion, number> = { ...FIELD_TOKEN_BUDGET.maxTokens }
   let calls = 0
   let direction: ReturnType<typeof parseDirectionAnswer>
@@ -381,18 +377,27 @@ export async function scoreWithFieldQuestions(input: {
     else title = title.slice(0, Math.max(50, Math.floor(title.length * 0.7)))
   }
 
-  // 第 0 问：事实摘取。两次都无效 → 事实段缺席（下游回退读原文），**不把整条判成未评分**。
-  let fact: Readonly<{ text: string; quotes: readonly string[] }> | undefined
+  // 第 0 问：事实摘取。
+  //
+  // 引句对不上正文**不拦输出**（2026-12-09 团队原则）：先正常问一次；有引句没在正文里出现，就
+  // **再问一次**（把对不上的句子指给它、要求照抄）；仍对不上就带注发布（引句标未核实）。
+  // 只有「输出根本没有两段」（形状不对）才判失败。
+  let fact: ReturnType<typeof parseFactsAnswer>
   let factsError: NewsSentimentModelFailureCode | undefined
   for (let attempt = 0; attempt < 2; attempt += 1) {
     calls += 1
+    const unverifiedBefore = fact?.quotes.filter((quote) => !quote.verified).map((quote) => quote.text) ?? []
     const built = fitMessages('facts', attempt > 0, { ...input, title }, factsBody)
     estimated.facts = built.estimated
-    const result = await input.call('facts', built.messages, attempt, maxTokens.facts)
+    const messages = attempt === 0 ? built.messages : withQuoteCorrection(built.messages, unverifiedBefore)
+    const result = await input.call('facts', messages, attempt, maxTokens.facts)
+    noteCall('facts', result, built.truncatedChars)
     durations.push(result.durationMs)
     factsError = result.ok ? 'model-invalid-output' : fieldFailureCode(result.errorCode)
-    fact = result.ok ? parseFactsAnswer(result.text, input.body) : undefined
-    if (fact !== undefined) break
+    const parsed = result.ok ? parseFactsAnswer(result.text, input.body) : undefined
+    if (parsed === undefined) continue
+    fact = parsed
+    if (parsed.quotes.every((quote) => quote.verified)) break
   }
   const factState: FieldFactState = fact === undefined ? `failed:${factsError ?? 'model-invalid-output'}` : 'done'
 
@@ -401,11 +406,14 @@ export async function scoreWithFieldQuestions(input: {
     const built = fitMessages('direction', attempt > 0, { ...input, title }, directionBody)
     estimated.direction = built.estimated
     const result = await input.call('direction', built.messages, attempt, maxTokens.direction)
+    noteCall('direction', result, built.truncatedChars)
     durations.push(result.durationMs)
     direction = result.ok ? parseDirectionAnswer(result.text) : undefined
     if (direction) break
   }
-  if (!direction) return { ok: false, code: 'field-invalid:direction', calls, durations, estimatedInputTokens: estimated, maxTokens }
+  if (!direction) {
+    return { ok: false, code: 'field-invalid:direction', calls, durations, promptTokens, truncated, estimatedInputTokens: estimated, maxTokens }
+  }
   directionLine = `${direction.polarity} | ${direction.entities.join(',')} | ${direction.eventKind}`
 
   let strength: number | undefined
@@ -414,11 +422,14 @@ export async function scoreWithFieldQuestions(input: {
     const built = fitMessages('strength', attempt > 0, { ...input, title, directionLine }, strengthBody)
     estimated.strength = built.estimated
     const result = await input.call('strength', built.messages, attempt, maxTokens.strength)
+    noteCall('strength', result, built.truncatedChars)
     durations.push(result.durationMs)
     strength = result.ok ? parseStrengthAnswer(result.text) : undefined
     if (strength !== undefined) break
   }
-  if (strength === undefined) return { ok: false, code: 'field-invalid:strength', calls, durations, estimatedInputTokens: estimated, maxTokens }
+  if (strength === undefined) {
+    return { ok: false, code: 'field-invalid:strength', calls, durations, promptTokens, truncated, estimatedInputTokens: estimated, maxTokens }
+  }
 
   // 理由是「解释」不是「判定」：两次都问不到，极性/强度照样落库，只把这一次的失败记成具名状态。
   let reason: string | undefined
@@ -428,6 +439,7 @@ export async function scoreWithFieldQuestions(input: {
     const built = fitMessages('reason', attempt > 0, { ...input, title, directionLine, strength }, reasonBody)
     estimated.reason = built.estimated
     const result = await input.call('reason', built.messages, attempt, maxTokens.reason)
+    noteCall('reason', result, built.truncatedChars)
     durations.push(result.durationMs)
     reasonError = result.ok ? 'model-invalid-output' : fieldFailureCode(result.errorCode)
     reason = result.ok ? parseReasonAnswer(result.text) : undefined
@@ -445,6 +457,7 @@ export async function scoreWithFieldQuestions(input: {
       const built = fitMessages('title', attempt > 0, { ...input, title }, 0)
       estimated.title = built.estimated
       const result = await input.call('title', built.messages, attempt, maxTokens.title)
+      noteCall('title', result, built.truncatedChars)
       durations.push(result.durationMs)
       titleError = result.ok ? 'model-invalid-output' : fieldFailureCode(result.errorCode)
       titleZh = result.ok ? parseTitleAnswer(result.text) : undefined
@@ -472,6 +485,8 @@ export async function scoreWithFieldQuestions(input: {
     eventKind: direction.eventKind,
     calls,
     durations,
+    promptTokens,
+    truncated,
     estimatedInputTokens: estimated,
     maxTokens
   }

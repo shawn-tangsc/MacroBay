@@ -31,14 +31,17 @@ function normalizeQuote(text: string): string {
 }
 
 /**
- * 事实段解析：必须先分 `facts` / `quotes` 两段；`quotes` 至少一句，且每句都要是**正文原样子串**
- * （归一空白与弯引号之后比对——这是可代码校验的事实，不是措辞白名单）。
- * 任何一条不满足都判这次无效，交给那一次重试；两次都无效 → 事实段缺席，下游回退读原文。
+ * 事实段解析。
+ *
+ * **只有形状能判无效**（缺 `facts`/`quotes` 段、引句为空）——这是「没有可发布的东西」，
+ * 不是对模型写了什么的判断。引句是否在正文里**不拦**：对不上就标 `verified: false`，
+ * 连同事实段一起发布、带注（2026-12-09 团队原则：内容判断不许卡 AI 输出；
+ * 对不上就走「再问一次」，仍对不上就带注发布，绝不丢）。
  */
 export function parseFactsAnswer(
   text: string,
   body: string
-): Readonly<{ text: string; quotes: readonly string[] }> | undefined {
+): Readonly<{ text: string; quotes: readonly Readonly<{ text: string; verified: boolean }>[] }> | undefined {
   const clean = stripTemplateTokens(text)
   const factsMatch = /facts?\s*[:：]\s*([\s\S]*?)(?=\n\s*quotes?\s*[:：]|$)/i.exec(clean)
   const quotesMatch = /quotes?\s*[:：]\s*([\s\S]*)$/i.exec(clean)
@@ -51,8 +54,8 @@ export function parseFactsAnswer(
     .filter((entry) => entry.length > 0)
   if (quotes.length === 0) return undefined
   const haystack = normalizeQuote(body)
-  for (const quote of quotes) {
-    if (!haystack.includes(normalizeQuote(quote))) return undefined
+  return {
+    text: facts.slice(0, FIELD_FACTS_MAX_CHARS),
+    quotes: quotes.map((quote) => ({ text: quote, verified: haystack.includes(normalizeQuote(quote)) }))
   }
-  return { text: facts.slice(0, FIELD_FACTS_MAX_CHARS), quotes }
 }

@@ -75,6 +75,9 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     ...(row.fact_quotes_json == null
       ? {}
       : { factQuotes: parseJsonArray(row.fact_quotes_json).filter((entry): entry is string => typeof entry === 'string') }),
+    ...(row.fact_quotes_unverified_json == null
+      ? {}
+      : { factQuotesUnverified: parseJsonArray(row.fact_quotes_unverified_json).filter((entry): entry is string => typeof entry === 'string') }),
     ...(row.fact_state == null ? {} : { factState: String(row.fact_state) as NewsSentimentRecord['factState'] })
   }
 }

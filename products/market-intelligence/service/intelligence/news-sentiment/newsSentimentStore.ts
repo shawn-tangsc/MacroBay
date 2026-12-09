@@ -86,6 +86,7 @@ const CREATE_TABLES_SQL = `
     title_translation_state text,
     fact_text text,
     fact_quotes_json text,
+    fact_quotes_unverified_json text,
     fact_state text,
     primary key (item_id, scored_at)
   );
@@ -207,8 +208,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
           symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json,
           entities_json, story_key, why_text, event_kind, title, source_trust, title_zh,
           confidence_missing, scored_language, reason_text, reason_state, title_translation_state,
-          fact_text, fact_quotes_json, fact_state
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          fact_text, fact_quotes_json, fact_quotes_unverified_json, fact_state
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
@@ -240,6 +241,7 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         record.titleTranslationState ?? null,
         record.factText ?? null,
         record.factQuotes === undefined ? null : JSON.stringify(record.factQuotes),
+        record.factQuotesUnverified === undefined ? null : JSON.stringify(record.factQuotesUnverified),
         record.factState ?? null
       )
       return 'inserted'
@@ -439,6 +441,7 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   // v8：事实段（抽取，不是判断）。旧行没有这三列＝没有事实段，读侧回退读原文。
   addColumnIfMissing(db, 'news_sentiment', 'fact_text', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'fact_quotes_json', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'fact_quotes_unverified_json', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'fact_state', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.
   // Today's writes do not supply it, so the column has to go before the first document insert —

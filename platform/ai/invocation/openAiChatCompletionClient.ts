@@ -15,7 +15,12 @@ export type ChatCompletionRequest = {
 }
 
 export type ChatCompletionResult =
-  | { ok: true; content: string }
+  | {
+      ok: true
+      content: string
+      /** 服务端报的用量（有些自托管服务不回这一块）：真实 token 数只能从这里来，不能估算。 */
+      usage?: Readonly<{ promptTokens?: number; completionTokens?: number }>
+    }
   | {
       ok: false
       errorCode: 'rate-limited' | 'provider-error'
@@ -59,13 +64,22 @@ export async function requestOpenAiCompatibleChatCompletion(
 
     const payload = (await response.json()) as {
       choices?: Array<{ message?: { content?: unknown } }>
+      usage?: { prompt_tokens?: unknown; completion_tokens?: unknown }
     }
     const content = payload.choices?.[0]?.message?.content
     if (typeof content !== 'string' || !content.trim()) {
       return { ok: false, errorCode: 'provider-error' }
     }
 
-    return { ok: true, content: content.trim() }
+    const promptTokens = typeof payload.usage?.prompt_tokens === 'number' ? payload.usage.prompt_tokens : undefined
+    const completionTokens = typeof payload.usage?.completion_tokens === 'number' ? payload.usage.completion_tokens : undefined
+    return {
+      ok: true,
+      content: content.trim(),
+      ...(promptTokens === undefined && completionTokens === undefined
+        ? {}
+        : { usage: { ...(promptTokens === undefined ? {} : { promptTokens }), ...(completionTokens === undefined ? {} : { completionTokens }) } })
+    }
   } catch (error) {
     if (isAbortError(error)) {
       throw error
