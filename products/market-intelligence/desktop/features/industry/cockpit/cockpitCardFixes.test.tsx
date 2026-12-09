@@ -183,6 +183,40 @@ describe('未接：每块只出现一次，副行藏起来（不再压盘心、�
   })
 })
 
+describe('中表能出数：密档清算地图', () => {
+  /**
+   * 真机 2026-12-09：库里 183 档、档距 ~58，中表却写「未接」、价位尺只剩现价旗。
+   * 根因在「并带」那一步（见 contracts/cockpitRisk.test.ts）。这里守住卡面这一侧：
+   * 同一份密档数据进来，中表两读数与三面旗都要有。
+   */
+  it('183 档密档：中表两读数写出来，价位尺三面旗', async () => {
+    const dense = Array.from({ length: 183 }, (_, index) => ({
+      price: 41_454 + index * 58,
+      notionalUsd: 1e6 * (1 + (index % 7))
+    }))
+    const host = await mount({
+      positioning,
+      liquidation: {
+        state: {
+          state: 'available',
+          result: {
+            state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc',
+            lastPrice: 47_480, rangeLow: 41_396, rangeHigh: 52_829,
+            notionalUnit: 'usd', estimated: true, levels: dense
+          }
+        } as DashboardLiquidationState,
+        reload: () => undefined
+      }
+    })
+    expect(shown(host, 'mv1'), '中表上方读数还是未接').toMatch(/^−\d/)
+    expect(shown(host, 'mv2')).toMatch(/^\+\d/)
+    expect(hidden(host, 'mv2')).toBe(false)
+    // 价位尺：现价 + 清算带近侧边 + 头顶那道墙，三面旗都在。
+    const flags = [...host.querySelectorAll('#bandB circle')].length
+    expect(flags, '价位尺只剩现价旗').toBeGreaterThanOrEqual(3)
+  })
+})
+
 describe('一段数据坏了不拖死整卡', () => {
   /**
    * 真机 2026-12-09：整卡停回冻结样例值，多空比与价位尺一起没了——一次写值被掀翻就是这个形状。

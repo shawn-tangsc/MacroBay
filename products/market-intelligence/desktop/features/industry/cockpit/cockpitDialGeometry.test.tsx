@@ -105,6 +105,23 @@ describe('三只表的形状：抽屉 == 常量 == 卡面美术层实测', () =>
     expect(DIAL_HALF_SPAN_DEG).toBe(cockpitDialGeometry.arcSpanDeg / 2)
   })
 
+  /**
+   * 线宽（2026-12-09 Chief 拍板，用户报「刻度不够」）：1.1 → 2.2、2.2 → 3、内圈弧 3 → 4。
+   * 换算到卡面 CSS 像素分别是 0.35 → 0.69、0.69 → 0.94、0.94 → 1.26——1x 屏上细刻度原来等于没有。
+   * 红带不在此列：半径、26 宽、28% 透明度都不许动，这条把两头一起钉住。
+   */
+  it('中表刻度线宽按 1x 可读加粗，红带仍是 26 宽 / 28%', () => {
+    const ticks = artworkRaw.slice(artworkRaw.indexOf('id="c_ticks"'), artworkRaw.indexOf('id="c_ghost"'))
+    expect(ticks, '细刻度没有加粗').not.toContain('stroke-width="1.1"')
+    expect(ticks.split('stroke-width="2.2"').length - 1).toBe(45)
+    expect(ticks.split('stroke-width="3"').length - 1).toBe(9)
+    // 红带：一条 26 宽、28% 透明，半径与线宽都不许跟着刻度一起变。
+    expect(ticks.split('stroke-width="26"').length - 1).toBe(1)
+    expect(ticks).toContain('stroke-width="26" opacity=".28"')
+    const inner = artworkRaw.slice(artworkRaw.indexOf('id="c_innerGlow"'))
+    expect(inner.slice(0, inner.indexOf('<g id=', 10)), '内圈弧没有加粗').not.toContain('stroke-width="3"')
+  })
+
   it('弧半径与针长：美术层量出的数就是常量里那两个，比例也一致', () => {
     const { needleLength, radius } = measuredNeedleAndRadius()
     expect(radius).toBeCloseTo(cockpitDialGeometry.artworkRadius, 0)
