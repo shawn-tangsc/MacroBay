@@ -17,6 +17,17 @@ import {
   hasActiveDispatchForConversation
 } from '../../../ai/agent-platform/channels/channelLateReplyLookup'
 import { setLateReplySink } from '../bypassEmbed/bypassEmbedDsBotChat'
+import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
+import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
+import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
+import {
+  createFreshPartExperiment,
+  isFreshPartExperimentEnabled,
+  FRESH_PART_EXPERIMENT_ROLE_KEY,
+  type FreshPartOutcome
+} from '../bypassEmbed/bypassEmbedFreshPartExperiment'
+import { dshProcessAccess, ensureDshReady } from '../dsh/dshProcessAccess'
+import { getPlatformFetch } from '../../../network/platformFetch'
 
 type LateReplyDatabase = Parameters<typeof findChannelConversationByKeyHash>[0]
 
@@ -32,13 +43,49 @@ export function wireChannelLateReplies(input: {
   }) => Promise<ChannelDeliveryResult>
   log?: (event: string, fields?: Record<string, unknown>) => void
 }): ChannelLateReplyDelivery {
+  // 一次性实验（默认关）：写完一单、迟到回复真的投到手机之后，给巳蛇开一段干净会话。
+  // 只记日志、延时执行、失败不影响投递（细节见 bypassEmbedFreshPartExperiment 头注）。
+  const experiment = createFreshPartExperiment({
+    enabled: isFreshPartExperimentEnabled(globalThis.process.env),
+    botName: readGeneratedBypassRoles().find((role) => role.id === FRESH_PART_EXPERIMENT_ROLE_KEY)?.name,
+    findBotId: findBotIdByName,
+    startFreshPart: startFreshPartViaBypass,
+    log: (event, fields) => input.log?.(event, fields)
+  })
   const delivery = createChannelLateReplyDelivery({
     findConversation: (conversationHash: string) => findChannelConversationByKeyHash(input.database, conversationHash),
     hasActiveDispatch: (conversationId: string) => hasActiveDispatchForConversation(input.database, conversationId),
     deliver: (request) => input.deliver(request),
+    onDelivered: (outcome) => experiment.noteDelivered(outcome),
     ...(input.log === undefined ? {} : { log: input.log })
   })
   // 旁路那边拿到这个 sink 后，feed 上「同一个频道会话又产出一轮 bot 文本」就能交到这里。
   setLateReplySink((event) => delivery.deliver(event))
   return delivery
+}
+
+/** 按**名字**找 bot id（不硬编码 session id）：读的是 DSH 自己的 bot 存档。 */
+function findBotIdByName(botName: string): string | undefined {
+  const home = dshProcessAccess()?.dshHome
+  if (home === undefined) return undefined
+  return readBotsForRoster(home).find((bot) => bot.name === botName)?.id
+}
+
+/**
+ * `new-part { manual: true, clean: true }`：新 sessionId、旧 part 留档、不删任何东西。
+ * 走的是旁路那条「握手拿票据 + POST /api/bot」的唯一实现，不另造一套。
+ */
+async function startFreshPartViaBypass(botId: string): Promise<FreshPartOutcome> {
+  const url = await ensureDshReady()
+  if (url === undefined) return { ok: false, code: 'dsh-unavailable' }
+  const poster = await createDshBotPost({ url, fetchImpl: getPlatformFetch() })
+  if (!poster.ok) return { ok: false, code: poster.kind, detail: poster.detail }
+  const response = await poster.post('new-part', { botId, manual: true, clean: true })
+  if (response === null) return { ok: false, code: 'new-part-unreachable' }
+  if (!response.ok) return { ok: false, code: `new-part-http-${response.status}` }
+  const body = (await response.json().catch(() => null)) as { sessionId?: unknown } | null
+  const sessionId = body?.sessionId
+  return typeof sessionId === 'string' && sessionId !== ''
+    ? { ok: true, sessionId }
+    : { ok: false, code: 'new-part-invalid' }
 }

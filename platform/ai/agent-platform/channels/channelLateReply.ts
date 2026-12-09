@@ -50,6 +50,14 @@ export function createChannelLateReplyDelivery(deps: {
     text: string
   }) => Promise<ChannelDeliveryResult>
   log?: (event: string, fields?: Record<string, unknown>) => void
+  /**
+   * 投递**真的成功**之后回调一次（`state === 'delivered'`）。
+   *
+   * 唯一用途是让装配点接「一条迟到回复已经到手机」这个事实（2026-12-10 的换 part 实验）。
+   * 三条边界：回调在返回值确定之后才调；回调抛错只吞掉，不许改变这次投递的结果；它同步执行，
+   * 谁要做延时动作谁自己排。
+   */
+  onDelivered?: (outcome: ChannelLateReplyOutcome) => void
 }): ChannelLateReplyDelivery {
   return {
     async deliver(event) {
@@ -86,7 +94,13 @@ export function createChannelLateReplyDelivery(deps: {
       }
       if (result.status === 'delivered') {
         deps.log?.('channel.late-reply.delivered', { turnId: event.turnId, channelId: conversation.channelId })
-        return { state: 'delivered' }
+        const delivered: ChannelLateReplyOutcome = { state: 'delivered' }
+        try {
+          deps.onDelivered?.(delivered)
+        } catch {
+          // 回调是「事后通知」，它的失败不是投递的失败。
+        }
+        return delivered
       }
       // 失败按既有失败面处理：码原样带出，不折成一句「发送失败」。
       deps.log?.('channel.late-reply.failed', {

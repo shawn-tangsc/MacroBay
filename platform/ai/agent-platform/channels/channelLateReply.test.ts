@@ -28,13 +28,15 @@ function harness(options: {
     } as never
   })
   const log = vi.fn()
+  const onDelivered = vi.fn()
   const delivery = createChannelLateReplyDelivery({
     findConversation: () => (options.conversation === undefined ? conversation : options.conversation),
     hasActiveDispatch: () => options.active === true,
     deliver: deliver as never,
-    log
+    log,
+    onDelivered
   })
-  return { delivery, deliver, log }
+  return { delivery, deliver, log, onDelivered }
 }
 
 const event = { conversationKey: 'hash-a', text: '巳蛇写好的帖子正文', turnId: 'turn-9' }
@@ -74,5 +76,41 @@ describe('channel late reply delivery', () => {
   it('发送失败时把投递层的真码原样带出，不折成一句「发送失败」', async () => {
     const { delivery } = harness({ results: [{ status: 'failed', errorCode: 'delivery-rate-limited' }] })
     await expect(delivery.deliver(event)).resolves.toEqual({ state: 'failed', code: 'delivery-rate-limited' })
+  })
+})
+
+describe('迟到回复：投递成功之后的通知', () => {
+  it('delivered → onDelivered 恰好一次，带的是 delivered 这个事实', async () => {
+    const { delivery, onDelivered } = harness()
+    await delivery.deliver(event)
+
+    expect(onDelivered).toHaveBeenCalledTimes(1)
+    expect(onDelivered).toHaveBeenCalledWith({ state: 'delivered' })
+  })
+
+  it('重复 / 跳过 / 失败都不通知（通知的语义是「已经到手机了」）', async () => {
+    const duplicate = harness({ results: [{ status: 'delivered', replayed: true }] })
+    await duplicate.delivery.deliver(event)
+    expect(duplicate.onDelivered).not.toHaveBeenCalled()
+
+    const skipped = harness({ conversation: null })
+    await skipped.delivery.deliver(event)
+    expect(skipped.onDelivered).not.toHaveBeenCalled()
+
+    const failed = harness({ results: [{ status: 'failed', errorCode: 'delivery-rate-limited' }] })
+    await failed.delivery.deliver(event)
+    expect(failed.onDelivered).not.toHaveBeenCalled()
+  })
+
+  it('通知自身抛错不影响这次投递的结果', async () => {
+    const deliver = vi.fn(async () => ({ status: 'delivered', attemptId: 'a', errorCode: null }))
+    const delivery = createChannelLateReplyDelivery({
+      findConversation: () => conversation,
+      hasActiveDispatch: () => false,
+      deliver: deliver as never,
+      onDelivered: () => { throw new Error('hook exploded') }
+    })
+
+    await expect(delivery.deliver(event)).resolves.toEqual({ state: 'delivered' })
   })
 })
