@@ -80,6 +80,8 @@ export type NewsValidationResult =
     identityLine?: string
     /** 这次运行里「记录而未拦」的项：内容对不上时照发，供内部日志与抽检。 */
     unchecked: readonly Readonly<{ rule: string; detail?: string }>[]
+    /** 被丢弃的读数（引用了快照里没有的 id）：不进正文，但要能对账。 */
+    droppedReadings: readonly Readonly<{ evidenceRefId: string; reason: string }>[]
     redactions: readonly []
   }>
   | Readonly<{ ok: false; errorCode: string; rule?: string; detail?: string; redactions: readonly [] }>
@@ -189,28 +191,39 @@ function validateBody(
 ): NewsValidationResult {
   const { what, reading, outlook, gaps } = body
   const unchecked: { rule: string; detail?: string }[] = []
+  /** 被丢掉的读数：引用了快照里没有的 id。留痕方便对账「这条解读少了一条印证」。 */
+  const droppedReadings: { evidenceRefId: string; reason: string }[] = []
   /** 记录一条「内容对不上」并继续：不判失败、不改写、不回问（用户 2026-12-09）。 */
   const note = (rule: string, detail?: string): void => {
     unchecked.push(detail === undefined ? { rule } : { rule, detail })
     context.onUnchecked?.(detail === undefined ? { rule } : { rule, detail })
   }
   // 1. 第一段三件缺一不可。
-  if (!what.actor.trim() || !what.action.trim() || !what.whyRelated.trim()) return failMissing(newsInterpretationRules.whatMissing)
+  // 2026-12-09 拍板：缺件只让首段短一点，不判失败（内容判断不挡发布）。
+  if (!what.actor.trim() || !what.action.trim() || !what.whyRelated.trim()) note(newsInterpretationRules.whatMissing)
   // 2. 偏向是闭集。
   if (!NEWS_INTERPRETATION_STANCES.includes(what.stance as NewsInterpretationStance)) return failMissing(newsInterpretationRules.stanceInvalid)
   // 3. 第一段必须带触发这条新闻的证据，且与快照触发指针一致。
   if (!snapshot.trigger || what.evidenceRefId !== snapshot.trigger.evidenceRefId) {
     note(newsInterpretationRules.citationMissing, what.evidenceRefId)
   }
-  // 4. 第二段至少两条读数。
-  if (reading.checks.length < 2) return failMissing(newsInterpretationRules.checksTooFew)
+  // 4. 第二段读数条数：**只记录**（有几条写几条，2026-12-09 拍板）。
+  // 2026-12-09 拍板：有几条写几条；逼它凑第二条才是造假。
+  if (reading.checks.length < 2) note(newsInterpretationRules.checksTooFew, String(reading.checks.length))
 
   const evidenceIds = new Set(snapshot.evidenceRefs.map(ref => ref.evidenceRefId))
   const factByEvidence = new Map(snapshot.facts.filter(fact => fact.evidenceRefId).map(fact => [fact.evidenceRefId!, fact]))
-  const marketChecks = reading.checks.map(check => ({ check, fact: factByEvidence.get(check.evidenceRefId) }))
+  // 2026-12-09 拍板：引用了快照里没有的 id → **丢掉那一条读数**、记下来、正文照发。
+  // 保留「id 必须存在」这个结构检查，只把处置从「整篇拒发」降成「丢那条」。
+  const keptChecks = reading.checks.filter(check => {
+    if (evidenceIds.has(check.evidenceRefId)) return true
+    droppedReadings.push({ evidenceRefId: check.evidenceRefId, reason: newsInterpretationRules.checkNotInSnapshot })
+    note(newsInterpretationRules.checkNotInSnapshot, check.evidenceRefId)
+    return false
+  })
+  const marketChecks = keptChecks.map(check => ({ check, fact: factByEvidence.get(check.evidenceRefId) }))
   // 5/6. 每条读数必须是快照里的市场事实（不是新闻舆情、不是事件摘录）。
   for (const { check, fact } of marketChecks) {
-    if (!evidenceIds.has(check.evidenceRefId)) return failMissing(newsInterpretationRules.checkNotInSnapshot, check.evidenceRefId)
     if (!fact || !isMarketReading(fact)) return failMissing(newsInterpretationRules.checkNotMarket, check.evidenceRefId)
   }
   // 7. 同一条读数不许重复引用充数。
@@ -251,7 +264,7 @@ function validateBody(
       return fail(MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, 'news-shape:gaps')
     }
   }
-  return { ok: true, value: body, paragraphs, unchecked, redactions: [] }
+  return { ok: true, value: { ...body, reading: { ...reading, checks: keptChecks } }, paragraphs, unchecked, droppedReadings, redactions: [] }
 }
 
 /** 读者格式的观测时刻：与提示词/任务消息读同一个函数（`newsTimeText`），不在这里另写一份。 */

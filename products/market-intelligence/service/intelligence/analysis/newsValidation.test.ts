@@ -134,6 +134,14 @@ function uncheckedOf(mutate: (output: Record<string, unknown>) => void): readonl
   return result.unchecked.map(note => note.rule)
 }
 
+it('asks for as many checks as the evidence supports, not a fixed two', async () => {
+  // 2026-12-09 拍板：题面从「至少两条」改成「有几条写几条」——逼它凑第二条才是造假。
+  const { buildNewsAnalysisMessages } = await import('./newsAnalysisPrompt')
+  const messages = buildNewsAnalysisMessages({ facts: [], evidenceRefs: [], asOf: '2026-12-09T00:00:00.000Z' } as never, [], undefined, { timeZone: 'UTC' })
+  // 题面里那句必须还在：改成「至少两条」就红。
+  expect(messages.map(message => String(message.content)).join('\n')).toContain('有几条写几条')
+})
+
 it('accepts a well-formed reading and maps it onto the three paragraphs', () => {
   const result = validate()
   if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
@@ -145,7 +153,8 @@ it('accepts a well-formed reading and maps it onto the three paragraphs', () => 
 })
 
 it('rejects a missing first paragraph, a bad stance and a missing news citation', () => {
-  expect(ruleOf(output => { (output.what as Record<string, string>).actor = '  ' })).toBe(newsInterpretationRules.whatMissing)
+  // 2026-12-09 拍板：缺件只让首段短一点，照发 + 记录。
+  expect(uncheckedOf(output => { (output.what as Record<string, string>).actor = '  ' })).toContain(newsInterpretationRules.whatMissing)
   expect(ruleOf(output => { (output.what as Record<string, string>).stance = 'mixed' })).toBe(newsInterpretationRules.stanceInvalid)
   // 2026-12-09：内容对不上**不再判失败**，只记录（照发）。把 failMissing 加回去这条就红。
   expect(uncheckedOf(output => { (output.what as Record<string, string>).evidenceRef = e('ev-A') }))
@@ -153,14 +162,18 @@ it('rejects a missing first paragraph, a bad stance and a missing news citation'
 })
 
 it('rejects fewer than two checks, non-market readings and unknown or duplicated checks', () => {
-  expect(ruleOf(output => { (output.reading as { checks: unknown[] }).checks = [(output.reading as { checks: unknown[] }).checks[0]] }))
-    .toBe(newsInterpretationRules.checksTooFew)
+  // 只有一条读数：照发 + 记录（逼它凑第二条才是造假）。
+  expect(uncheckedOf(output => { (output.reading as { checks: unknown[] }).checks = [(output.reading as { checks: unknown[] }).checks[0]] }))
+    .toContain(newsInterpretationRules.checksTooFew)
   // 新闻舆情不是市场读数。
   expect(ruleOf(output => { ((output.reading as { checks: Array<{ evidenceRef: string }> }).checks[0]).evidenceRef = e('news:item-1') }))
     .toBe(newsInterpretationRules.checkNotMarket)
-  // 快照里没有的 evidence 引用。
-  expect(ruleOf(output => { ((output.reading as { checks: Array<{ evidenceRef: string }> }).checks[0]).evidenceRef = 'e999' }))
-    .toBe(newsInterpretationRules.checkNotInSnapshot)
+  // 快照里没有的 evidence 引用：**丢掉那一条读数**、记录、正文照发，并留 droppedReadings 供对账。
+  const dropped = validate(output => { ((output.reading as { checks: Array<{ evidenceRef: string }> }).checks[0]).evidenceRef = 'e999' })
+  if (!dropped.ok) throw new Error(`expected ok, got ${dropped.rule}`)
+  expect(dropped.droppedReadings.map(entry => entry.evidenceRefId)).toEqual(['e999'])
+  expect(dropped.value.reading.checks.map(check => check.evidenceRefId)).not.toContain('e999')
+  expect(dropped.unchecked.map(note => note.rule)).toContain(newsInterpretationRules.checkNotInSnapshot)
   // 同一条读数写两遍充数。
   expect(ruleOf(output => {
     const checks = (output.reading as { checks: Array<Record<string, string>> }).checks
