@@ -179,21 +179,22 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
 
   it('builds the seven-stop main gradient from the reference orb, centred at 34%/28%', () => {
     const background = /background:([\s\S]*?);/u.exec(base())?.[1] ?? ''
-    // 参考 `glow_orb (1).html`：白 0% → 透亮核 10% → 亮部 24% → 中间色 42% → 主体 62% → 边缘 80% → 加深 100%。
-    expect(background).toContain('circle at 34% 28%')
+    // 12px 上重排（不再等比）：白核到 14%、亮部 45%、中间 65%、主体 82%、边缘 96%、deep 100%。
+    // 半径写死 6px：默认 farthest-corner 会把「主体」推到 9.6px，12px 的球走不到。
+    expect(background).toContain('circle 6px at 34% 28%')
     for (const stop of [
       'white 0%',
-      'var(--csl-ice) 10%',
-      'var(--csl-hi) 24%',
-      'var(--csl-mid) 42%',
-      'var(--csl-solid) 62%',
-      'var(--csl-edge) 80%',
+      'white 14%',
+      'var(--csl-hi) 45%',
+      'var(--csl-mid) 65%',
+      'var(--csl-solid) 82%',
+      'var(--csl-edge) 96%',
       'var(--csl-deep) 100%'
     ]) {
       expect(background).toContain(stop)
     }
     // 透亮核心是另一层，位置与参考一致（48%/46%）。
-    expect(background).toContain('circle at 48% 46%')
+    expect(background).toContain('circle 6px at 48% 46%')
     // 七段都从档位色推出来，不是写死的色值。
     for (const name of ['ice', 'hi', 'mid']) {
       expect(base()).toContain(`--csl-${name}: color-mix(in oklab, var(--csl-solid)`)
@@ -207,8 +208,8 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     const specular = ruleBlock(LIGHT_CSS, '.card-status-light::after')
     expect(specular).toContain('left: 17%')
     expect(specular).toContain('top: 12%')
-    expect(specular).toContain('width: 30%')
-    expect(specular).toContain('height: 18%')
+    expect(specular).toContain('width: 33%')
+    expect(specular).toContain('height: 25%')
     expect(specular).toContain('rotate(-36deg)')
     // 参考里这块高光不模糊：「小、亮、边缘清楚」。
     expect(specular).not.toContain('blur')

@@ -35,34 +35,28 @@ that job to callers would mean every product writes its own four synonyms for th
 
 ## How it is painted
 
-Built from the user's second reference on 2026-12-09 (`glow_orb (1).html`, a glowing glass orb),
-scaled from 184px to 12px (×0.0652), with the outer light cut one step by the same day's decision
-("reduce the glow"):
+A **glowing glass orb** (the user's 2026-12-09 reference, `glow_orb (1).html`). The reference is 184px,
+but 12px cannot be a proportional copy: the white core shrinks to 1.2px and the bright rim to 0.13px,
+which reads as a dull disc on screen. So it is re-laid for 12px:
 
-- **Ball:** a seven-stop radial gradient lit at 34%/28% — white 0% → clear core 10% → highlight 24% →
-  mid 42% → body 62% → edge 80% → deep 100% — plus a 48%/46% clear-core layer, a 42%/20% glint and a
-  bottom caustic patch. Every stop is derived from the tone; `white`/`black` are the two physical
-  endpoints of the glass, not palette colours.
-- **Glass shell:** a 1px bright rim (the reference's 2px scales to 0.13px; 1px is the smallest visible
-  step at 12px), a weak white edge, top-left lighting, a bottom-right thickness shadow and bottom
-  transmission. The light theme gets its own variant: darker ramp and a dark glass rim — white on
-  white would eat the boundary.
-- **Specular:** `::after`, 17%/12%, 30%×18%, −36°, no blur (the reference keeps it "small, bright,
-  sharp").
-- **Outer light (after the cut):** `::before` at `inset: -40%`, radial 40/20/7/2% fading by 74%;
-  shadows `0 0 6px 1px` at 55% and `0 0 14px 4px` at 30%. No black drop shadow: there is no room for
-  one at 12px.
-- **Red ripple:** 12px → about 28px, start opacity .6, 1.8s loop; not played under
-  `prefers-reduced-motion`.
+- **Seven-stop radial gradient** (lit at 34%/28%, **radius pinned to 6px**): white core 0–14% →
+  highlight 45% → mid 65% → body 82% → edge 96% → deep 100%. The pinned radius matters: the default
+  farthest-corner pushes "body" out to 9.6px, so a 12px ball never reaches it and shows only the core
+  and highlight — that was the root cause of the dull look.
+- **Body colour:** the tone keeps 90% (only 10% of the theme's strongest ink) — anything more looks
+  grey at this size.
+- **Glass shell:** a 1px opaque bright rim, a weak white edge, top-left lighting, bottom transmission;
+  a 33%×25% specular (about 4×3px at 90% white), a small glint and a bottom caustic patch. The light
+  theme has its own variant (body pressed to 72%, dark glass rim) or white on white loses the edge.
+- **Outer light (after the cut):** `::before` at `inset: -40%`, 40/20/7/2% fading by 74%; shadows
+  `0 0 6px 1px` at 55% and `0 0 14px 4px` at 30%.
+- **Red ripple:** 12px → 28px, start opacity .6, 1.8s loop; not played under `prefers-reduced-motion`.
 
-Measured (1x, real palette and this stylesheet, headless render at 140×140; grey steps from the ball
-edge): before the cut, +2/6/10/14px read 59/36/17/6; after it, 44/13/5/1 (light 57/18/7/2). From half
-a metre away there is no haze left, yet the ball still reads as lit.
-
-Contrast: on the dark card the weakest interior pixel is 4.98:1 (red), the rest 6.5–7.9; the light
-card's body and edge are 5.2–6.2. **On a light card the white core and specular only reach 1.0–2.6:1**
-— white on white is the physical ceiling, and the reference itself is an orb on a dark stage; there
-the body and the dark glass rim carry it.
+Measured (1x, real palette and this stylesheet, 140×140): the weakest interior pixel on the dark card
+is 4.54:1 (red), the rest 5.9–7.3; the light card's body and edge are 4.6–5.7. On a light card the
+white core and specular sit near 1.0:1 — white on white is the physical ceiling, and the reference is
+itself an orb on a dark stage. The outer light reads 44/13/5 grey steps at 2/6/10px from the edge and
+reaches zero at 14px.
 
 ## Class names
 
