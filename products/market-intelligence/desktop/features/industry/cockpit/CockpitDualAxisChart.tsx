@@ -126,7 +126,7 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
 
   const axisText = 'mi-cockpit-drawer__dual-axis-label'
   const fundingTick = (value: number): string =>
-    `${value < 0 ? '−' : '+'}${significantPercent(Math.abs(value) * 100)}%`
+    `${value < 0 ? '−' : '+'}${significantPercent(Math.abs(value))}%`
 
   return (
     <div className="mi-cockpit-drawer__chart-box" ref={host} data-cockpit-dual-axis-box="1">
@@ -160,7 +160,7 @@ export function CockpitDualAxisChart(props: CockpitDualAxisChartProps): React.JS
       </text>
       <text x={labelX} y={fundingLabelY} textAnchor="end"
         className="mi-cockpit-drawer__axis-value" data-cockpit-axis-value="funding">
-        {`${lastFunding.ratePercent < 0 ? '−' : '+'}${significantPercent(Math.abs(lastFunding.ratePercent) * 100)}%`}
+        {`${lastFunding.ratePercent < 0 ? '−' : '+'}${significantPercent(Math.abs(lastFunding.ratePercent))}%`}
       </text>
     </svg>
     </div>

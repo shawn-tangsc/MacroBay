@@ -518,3 +518,13 @@
   border-color: var(--mi-dashboard-star, var(--mi-dashboard-liquidation-2));
   color: var(--mi-dashboard-liquidation-2);
 }
+
+/*
+ * 双轴图的轴标签：这个类原来**一条样式都没有**，SVG 文字默认填黑，深底上等于看不见。
+ * 现在用次要文字色（`--mi-dashboard-muted`，深底下对 #15191d 实测 7.1:1）与 meta 字号。
+ */
+.mi-cockpit-drawer__dual-axis-label {
+  fill: var(--mi-dashboard-muted);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}

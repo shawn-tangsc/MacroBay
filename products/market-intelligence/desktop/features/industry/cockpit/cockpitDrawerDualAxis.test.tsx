@@ -114,9 +114,10 @@ describe('双轴图按容器实测宽度画', () => {
     // 两个末端值不许叠成一行：纵向至少隔 12px（费率与 OI 挨近时会被推开）。
     const ys = values.map((node) => Number(node.getAttribute('y')))
     expect(Math.abs(ys[0]! - ys[1]!), '两个末端值叠在一起了').toBeGreaterThanOrEqual(12)
-    // 费率按 4 位有效数字、先 ×100、再剥尾零：末点源值 −0.0031 → −0.31%。
+    // 费率按 4 位有效数字、剥尾零：末点源值 −0.0031 本身就是百分数 → −0.0031%。
+    // （以前这里还乘了一次 100，真机上刻度就成了 ±0.9% —— 用户 2026-12-09 报的那 ~100 倍差。）
     const funding = values.find((node) => node.getAttribute('data-cockpit-axis-value') === 'funding')!
-    expect(funding.textContent ?? '').toBe('−0.31%')
+    expect(funding.textContent ?? '').toBe('−0.0031%')
   })
 
   /**
