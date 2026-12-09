@@ -231,7 +231,7 @@ export function CockpitDrawerSections(props: CockpitDrawerSectionsProps): React.
           * 资金费率 8h 柱、x 轴时刻——全是页面那一份实现，抽屉里不重画任何一块。
           */}
         {props.positioning !== undefined && props.funding !== undefined && props.positioningText !== undefined
-          ? <PositioningPanel
+          ? <PositioningPanel variant="embedded"
               positioning={props.positioning}
               funding={props.funding}
               window={props.window}

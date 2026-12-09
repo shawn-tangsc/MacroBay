@@ -55,6 +55,14 @@ import { SourceStateLine, type SourceStateLineView } from './positioningSourceSt
 import './PositioningPanel.css'
 
 export type PositioningPanelProps = Readonly<{
+  /**
+   * `embedded`：嵌进驾驶舱抽屉时用（2026-12-09 用户定）。
+   *
+   * 抽屉页头已经有「戌狗 · 合约驾驶舱」+ 头像，卡内再出现一次生肖与头像就是同一事实写两遍。
+   * 这一档只藏这两样，标题其余部分（内容名 + 交易所）、观测时间、7/24 小时切换一律保留。
+   * 默认 `page`：页面那版外观与措辞一行不动。
+   */
+  variant?: 'page' | 'embedded'
   funding: DashboardFundingRateHistoryState
   positioning: DashboardPositioningViewState
   window: OpenInterestWindow
@@ -109,7 +117,8 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange }: PositioningPanelProps): React.ReactElement {
+export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled, ratioState, footprintState, liquidationState, ratioAsset, onRatioAssetChange, variant = 'page' }: PositioningPanelProps): React.ReactElement {
+  const embedded = variant === 'embedded'
   // 三份读数与各自的重试冷却在独立 hook 里（`usePositioningReadings`）：谁读、开关归谁、冷却怎么算。
   const {
     ratioAsset: readingAsset, setRatioAsset, ratio,
@@ -152,7 +161,10 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   const reloadPositioning = positioning.state === 'available' ? positioning.onReload : undefined
   const header = (extra?: React.ReactNode, showTabs = true) => (
     <header className="mi-positioning-panel__head">
-      <h2 data-card-title-with-zodiac><CardZodiacMark moduleId="open-interest" /><span className="mi-card-zodiac__card-name">{text.pairTitle}</span></h2>
+      <h2 {...(embedded ? {} : { 'data-card-title-with-zodiac': '' })}>
+        {embedded ? null : <CardZodiacMark moduleId="open-interest" />}
+        <span className="mi-card-zodiac__card-name">{text.pairTitle}</span>
+      </h2>
       {alertChip ? (
         // 说明与点击并存：说明是规则/窗口/「这是推断值」那一句，悬停与聚焦都能读到；气泡在下、
         // 点在牌子上。牌子本身不重建（弹层打开时只让气泡让位），焦点回位才落得回它身上。
