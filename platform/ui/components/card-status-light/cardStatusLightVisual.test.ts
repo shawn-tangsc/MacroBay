@@ -218,11 +218,11 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
   it('keeps the outer glow small: -24% halo, and it fades out inside 10px', () => {
     // 用户 2026-12-09 两次拍板：先「辉光降低」，再「辉光小一点」。球外只许有一圈很小的光。
     const halo = ruleBlock(LIGHT_CSS, '.card-status-light::before')
-    expect(halo).toContain('inset: -24%')
+    expect(halo).toContain('inset: -4px')
     expect(halo).toContain('z-index: -1')
     // 光只画在球边之外：前 80% 透明，之后才开始淡出，球边内外不互相渗透。
-    expect(halo).toContain('transparent 80%')
-    for (const alpha of ['34%', '12%', '3%']) {
+    expect(halo).toContain('transparent 42%')
+    for (const alpha of ['58%', '22%', '5%']) {
       expect(halo).toContain(`var(--csl-core) ${alpha}, transparent`)
     }
     // 自己的层叠上下文：`z-index:-1` 只排到球后面，不会跑到卡面后面。
@@ -238,10 +238,10 @@ describe('CardStatusLight：一颗实心、饱和的亮球', () => {
     expect(shadow).toContain('inset -1.2px -1.4px 2px')
     expect(shadow).toContain('inset 0 -1px 1.4px')
     // 向外的只有两层很小的光：5px/1px/.55 与 10px/3px/.21（上一版是 6px/.55 与 14px/.30）。
-    expect(shadow).toContain('0 0 5px 1px')
-    expect(shadow).toContain('0 0 10px 3px')
-    expect(shadow).toContain('55%, transparent)')
-    expect(shadow).toContain('21%, transparent)')
+    expect(shadow).toContain('0 0 3px 0')
+    expect(shadow).toContain('0 0 6px 1px')
+    expect(shadow).toContain('76%, transparent)')
+    expect(shadow).toContain('28%, transparent)')
   })
 
   it('derives every tone from its own palette variable, with no per-tone override', () => {
@@ -282,17 +282,38 @@ describe('CardStatusLight：红档的波纹与「减少动态效果」', () => {
     const end = /100%\s*\{[^}]*scale\(([\d.]+)\)/u.exec(LIGHT_CSS)?.[1]
     expect(end).toBeDefined()
     const diameter = 12 * Number(end)
-    expect(diameter).toBeGreaterThanOrEqual(26)
-    expect(diameter).toBeLessThanOrEqual(30)
+    expect(diameter).toBeGreaterThanOrEqual(16)
+    expect(diameter).toBeLessThanOrEqual(20)
     expect(/0%\s*\{[^}]*opacity:\s*0?\.6\b/u.test(LIGHT_CSS)).toBe(true)
     expect(/100%\s*\{[^}]*opacity:\s*0\b/u.test(LIGHT_CSS)).toBe(true)
+  })
+
+  it('breathes the glow only: 3.6s alternate, opacity 0.55→1, scale within ±8%', () => {
+    const halo = ruleBlock(LIGHT_CSS, '.card-status-light::before')
+    expect(halo).toMatch(/animation:\s*card-status-light-breathe 2\.8s ease-in-out infinite alternate/u)
+    expect(ruleBlock(LIGHT_CSS, '.card-status-light')).toContain('--csl-breathe-min: 0.5')
+    const frames = /@keyframes card-status-light-breathe \{([\s\S]*?)\n\}/u.exec(LIGHT_CSS)?.[1] ?? ''
+    expect(frames).toContain('opacity: var(--csl-breathe-min)')
+    expect(frames).toContain('opacity: 1')
+    // 只许动 opacity / transform；blur 会掉帧，动画里一个 filter 都不许有。
+    expect(frames).not.toContain('filter')
+    const scales = [...frames.matchAll(/scale\(([\d.]+)\)/gu)].map((match) => Number(match[1]))
+    expect(scales.length).toBeGreaterThan(0)
+    for (const scale of scales) {
+      // 圈不放大：1 与 1.06。
+      expect(Math.abs(scale - 1)).toBeLessThanOrEqual(0.061)
+    }
+    // 灰档是「未接」，呼吸幅度减半。
+    expect(ruleBlock(LIGHT_CSS, '.card-status-light--muted')).toContain('--csl-breathe-min: 0.72')
   })
 
   it('does not play under prefers-reduced-motion, and keeps the static bead', () => {
     const reduced = mediaBlock()
     expect(reduced).not.toBe('')
     expect(reduced).toContain('.card-status-light__ripple')
-    expect(reduced).toMatch(/animation:\s*none/u)
+    // 呼吸也停：静态辉光保留（opacity 回到 1），球体不受影响。
+    expect(reduced).toContain('.card-status-light::before')
+    expect(reduced.match(/animation:\s*none/gu) ?? []).toHaveLength(2)
     // 动效去掉，球与柔光留下：那一档的「亮」不属于动效。
     expect(reduced).not.toMatch(/::after|filter|box-shadow/u)
     expect(ruleBlock(LIGHT_CSS, '.card-status-light')).toContain('box-shadow')

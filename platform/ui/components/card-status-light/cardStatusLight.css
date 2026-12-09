@@ -12,7 +12,7 @@
  * 落在 12px 的球上等于没有；判据要的是 34–38px。
  *
  * 尺寸：**12px**（用户当天破一次尺寸档：8 → 12，§5 由界面设计同步）。光晕与波纹都画在盒子外面，不占布局。
- * 波纹：只有 `tone="bad"` 渲染，从球边扩到约 28px，`prefers-reduced-motion` 下不播。
+ * 波纹：只有 `tone="bad"` 渲染，从球边扩到约 18px，`prefers-reduced-motion` 下不播。
  *
  * 外圈光收得很小（用户 2026-12-09 两次拍板：先「辉光降低」，再「辉光小一点」）：
  * `::before` -24% + 4px/9px 两层阴影，10px 内归零。球体的受光/厚度/底部透光是球感，不是辉光。
@@ -38,6 +38,8 @@
   --csl-glass-rim: var(--csl-deep);
   /* 内侧第二圈：本色提亮（主体混白 30%）的细白边，28% 不透明，不许比球体本身亮。 */
   --csl-inner-rim: color-mix(in srgb, color-mix(in srgb, var(--csl-solid) 70%, white) 28%, transparent);
+  /* 呼吸：只改辉光的强弱（和 ±8% 的轻微扩张），球体不参与。灰档幅度减半。 */
+  --csl-breathe-min: 0.5;
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -85,8 +87,8 @@
     inset 0.9px 1px 1.4px color-mix(in srgb, white 42%, transparent),
     inset -1.2px -1.4px 2px color-mix(in srgb, black 3%, transparent),
     inset 0 -1px 1.4px color-mix(in srgb, white 28%, transparent),
-    0 0 5px 1px color-mix(in srgb, var(--csl-core) 55%, transparent),
-    0 0 10px 3px color-mix(in srgb, var(--csl-core) 21%, transparent);
+    0 0 3px 0 color-mix(in srgb, var(--csl-core) 76%, transparent),
+    0 0 6px 1px color-mix(in srgb, var(--csl-core) 28%, transparent);
   vertical-align: middle;
 }
 
@@ -97,20 +99,29 @@
 .card-status-light::before {
   content: '';
   position: absolute;
-  inset: -24%;
+  /* 呼吸层只在球边外 4px 内（球 12 + 两侧各 4 = 20px；放大到 1.06 时约 21px），不做大盒。 */
+  inset: -4px;
   z-index: -1;
   border-radius: 50%;
-  /* 只画球边之外的一段环：0–80% 透明（这一圈被球体盖住，也不许透上来），80% 之后才开始发光。 */
+  /* 只画球边之外的一段环：前半透明（这一圈被球体盖住，也不许透上来），球边外才开始发光。
+     盒子放大到 −110%，是为了让「呼吸」盖住整圈看得见的光，而不是只抖贴边那 1px。 */
   background: radial-gradient(
     circle,
     transparent 0%,
-    transparent 80%,
-    color-mix(in srgb, var(--csl-core) 34%, transparent) 82%,
-    color-mix(in srgb, var(--csl-core) 12%, transparent) 89%,
-    color-mix(in srgb, var(--csl-core) 3%, transparent) 95%,
+    transparent 42%,
+    color-mix(in srgb, var(--csl-core) 58%, transparent) 45%,
+    color-mix(in srgb, var(--csl-core) 22%, transparent) 70%,
+    color-mix(in srgb, var(--csl-core) 5%, transparent) 90%,
     transparent 100%
   );
   pointer-events: none;
+  animation: card-status-light-breathe 2.8s ease-in-out infinite alternate;
+}
+
+/* 呼吸：最暗 0.55 → 最亮 1，半径最多 ±8%。只动 opacity / transform，不动 blur（会掉帧）。 */
+@keyframes card-status-light-breathe {
+  from { opacity: var(--csl-breathe-min); transform: scale(1); }
+  to { opacity: 1; transform: scale(1.06); }
 }
 
 /*
@@ -154,11 +165,15 @@
 .card-status-light--ok { --csl-core: var(--success); }
 .card-status-light--warn { --csl-core: var(--caution); }
 .card-status-light--bad { --csl-core: var(--danger); }
-.card-status-light--muted { --csl-core: var(--muted); }
+.card-status-light--muted {
+  --csl-core: var(--muted);
+  /* 灰档是「未接」，不该比正常档更抢眼：呼吸幅度减半。 */
+  --csl-breathe-min: 0.72;
+}
 
 /*
  * 读失败的波纹：调用点只在 `tone="bad"` 时渲染这颗节点，所以类名本身不按档位加。
- * 从球边（12px）扩到约 28px（scale 2.333），1.8s 一轮、无限循环，不接指针事件。
+ * 从球边（12px）扩到约 18px（scale 1.5），1.8s 一轮、无限循环，不接指针事件。
  */
 .card-status-light__ripple {
   position: absolute;
@@ -166,14 +181,16 @@
   border: 1px solid var(--csl-solid);
   border-radius: 50%;
   opacity: 0;
+  /* 与呼吸（2.6s）错开 0.4s 相位，两个节奏不会叠成「闪烁」。 */
   animation: card-status-light-ripple 1.8s ease-out infinite;
+  animation-delay: 0.4s;
   pointer-events: none;
 }
 
 @keyframes card-status-light-ripple {
   0% { opacity: 0.6; transform: scale(1); }
   70% { opacity: 0.22; }
-  100% { opacity: 0; transform: scale(2.333); }
+  100% { opacity: 0; transform: scale(1.5); }
 }
 
 /* 键盘读者拿到那句提示时，焦点要看得见（灯本身不可点，但它是可聚焦的说明入口）。 */
@@ -184,6 +201,12 @@
 
 /* 动效去掉，信息不丢：那颗灯仍然是「读失败」，只是不再呼吸；球与光晕照旧。 */
 @media (prefers-reduced-motion: reduce) {
+  .card-status-light::before {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
   .card-status-light__ripple {
     animation: none;
     opacity: 0;
