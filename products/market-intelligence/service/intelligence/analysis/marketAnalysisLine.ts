@@ -6,6 +6,7 @@ import { buildAnalysisMessages } from './analysisModelPrompt'
 import { repairableRejection } from './analysisModelRepair'
 import { validateAnalysisModelOutput, type ValidatedAnalysisModelOutput } from './analysisOutputValidator'
 import { buildAnalysisSummary, buildPredictionRecords, buildPublishedTimeline } from './analysisRecordBuilders'
+import { nextSummaryVersionOf } from './analysisSummaryVersion'
 
 /**
  * 市场线（R39 §2）。
@@ -51,9 +52,8 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
      * 版本号是「这一组第几份记录」，不是「首屏那一份的第几版」——新闻线一直按最大版本取，这里
      * 跟上，同一个问题不写两套。
      */
-    const currentVersion = deps.repository.latestSummaryVersion?.(run.eventGroupId)
-      ?? (group.currentSummaryId ? deps.repository.getSummary?.(group.currentSummaryId)?.version ?? 0 : 0)
-    const summary = buildAnalysisSummary(run, validated, currentVersion + 1, deps.now, deps.idFactory, deps.proseLanguage)
+    // 版本规则在 `analysisSummaryVersion` 一处（同组 max + 1，不读指针）。
+    const summary = buildAnalysisSummary(run, validated, nextSummaryVersionOf(deps.repository, run.eventGroupId, group.currentSummaryId), deps.now, deps.idFactory, deps.proseLanguage)
     const predictions = buildPredictionRecords(summary, validated, deps.now, deps.idFactory)
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory)
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions, timeline })
