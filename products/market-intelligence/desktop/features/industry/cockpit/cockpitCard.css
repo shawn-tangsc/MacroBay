@@ -256,12 +256,28 @@
   letter-spacing: 0;
 }
 
-/* 右角动作推到卡右缘（`margin-left: auto`），与其它卡的右角动作同一语义。 */
-.mi-cockpit-card__open {
+/* 右槽：BTC/ETH 药丸 + ↗，整组推到卡右缘（`margin-left: auto`）。 */
+.mi-cockpit-card__right {
   margin-left: auto;
   display: flex;
   align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
 }
+
+.mi-cockpit-card__open {
+  display: flex;
+  align-items: center;
+}
+
+/* 美术层里那两颗药丸也藏掉（现在由 DOM 渲染，出现在卡头右槽里）。 */
+.mi-cockpit-card__artwork [id='tabB'],
+.mi-cockpit-card__artwork [id='tabE'] {
+  display: none;
+}
+
+/* 警告灯：卡名后的 ⓘ 之后 6px。 */
+.mi-cockpit-card__light { margin-left: 6px; display: inline-flex; align-items: center; }
 
 /* OBS 行落在美术层原来那行的位置：左 12、顶 34，meta 档 muted。 */
 .mi-cockpit-card__obs {

@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
 import { CardStatusLight } from '@platform/ui/components/card-status-light'
+import { Segmented } from '@platform/ui/components/segmented'
 import { Info, Maximize2 } from 'lucide-react'
 
 import { Popover } from '@platform/ui/components/popover'
@@ -150,7 +151,18 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
               size="sm"
               variant="plain" />
           )} />
-        {props.onOpen === undefined ? null : (
+        <span className="mi-cockpit-card__right">
+          <Segmented
+            items={[
+              { value: 'btc', labelKey: 'pages.intelligence.portal.dashboard.cockpit.assetBtc' },
+              { value: 'eth', labelKey: 'pages.intelligence.portal.dashboard.cockpit.assetEth' }
+            ]}
+            value={props.asset}
+            onChange={(next) => { props.onAssetChange(next === 'eth' ? 'eth' : 'btc') }}
+            ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.assetGroup"
+            resolveText={resolveText}
+          />
+          {props.onOpen === undefined ? null : (
           <span className="mi-cockpit-card__open">
             <IconButton
               ariaLabelKey="pages.intelligence.portal.dashboard.cockpit.openAria"
@@ -161,7 +173,8 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
               size="sm"
             />
           </span>
-        )}
+          )}
+        </span>
       </div>
       {/* OBS 行改由 DOM 渲染（11/1.5/400 muted），落在美术层原来那行的位置上，不留空。 */}
       <p className="mi-cockpit-card__obs" data-cockpit-obs="1">{props.render.obs}</p>
