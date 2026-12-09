@@ -143,10 +143,16 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
     levels: inputs.liquidation.levels,
     bandWidth: footprintDensityPolicy.bandWidth[inputs.asset]
   })
-  const ruler = risk === undefined ? undefined : cockpitPriceRuler({
-    price: risk.markPrice,
-    ...(risk.nearBandHighPrice === undefined ? {} : { bandPrice: risk.nearBandHighPrice }),
-    ...(risk.overheadPrice === undefined ? {} : { overheadPrice: risk.overheadPrice })
+  /**
+   * 价位尺**只要有一条现价就画**（2026-12-09 真机）：轨、刻度、现价那面旗不依赖清算档位，
+   * 缺档位只缺那两面清算旗。以前 `risk` 一没有（清算层没开、档位不到两条）整条尺就整块消失，
+   * 读者看到的是「底部空着」，而不是「清算那两面旗没到」。
+   */
+  const lastPrice = inputs.liquidation?.lastPrice
+  const ruler = lastPrice === undefined || !Number.isFinite(lastPrice) ? undefined : cockpitPriceRuler({
+    price: lastPrice,
+    ...(risk?.nearBandHighPrice === undefined ? {} : { bandPrice: risk.nearBandHighPrice }),
+    ...(risk?.overheadPrice === undefined ? {} : { overheadPrice: risk.overheadPrice })
   })
 
   const levels = notional.map((point) => point.notionalUsd)
@@ -189,7 +195,7 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
       step: ruler.step,
       flags: Object.freeze([
         ...(risk?.nearBandHighPrice === undefined ? [] : [{ key: 'band' as const, price: risk.nearBandHighPrice }]),
-        { key: 'price' as const, price: risk?.markPrice ?? ruler.price },
+        { key: 'price' as const, price: ruler.price },
         ...(risk?.overheadPrice === undefined ? [] : [{ key: 'overhead' as const, price: risk.overheadPrice }])
       ])
     })

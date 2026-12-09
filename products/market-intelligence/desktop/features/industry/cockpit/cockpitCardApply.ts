@@ -76,7 +76,31 @@ const FLAG_CLASS: Readonly<Record<CockpitCardFlagKey, string>> = Object.freeze({
   overhead: 'ck-cyan'
 })
 
-export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender): void {
+/**
+ * 写值分四步，**一步坏了不拖死整卡**（2026-12-09 真机：整卡停回冻结样例值）。
+ *
+ * 读者要的是「哪块缺就哪块写未接、其余照常」；一段坏数据把整次写值掀翻，屏幕上就只剩美术层的
+ * 定稿样例数——那比缺一块更糟，因为它看起来像有数。这里把四步各自包住，返回坏掉的步骤名，
+ * 由卡面写进 `data-cockpit-apply-failed`（排障用，不是屏上文案）。
+ */
+export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender): readonly string[] {
+  const failed: string[] = []
+  const step = (name: string, body: () => void): void => {
+    try {
+      body()
+    } catch {
+      failed.push(name)
+    }
+  }
+  step('labels', () => writeLabels(root, render))
+  step('needles', () => writeNeedles(root, render))
+  step('ratios', () => drawRatios(root, render.series))
+  step('rail', () => drawRail(root, render.rail))
+  return failed
+}
+
+/** 文字槽位的写值：空串一律跳过，宁可用美术层自带的定稿文字。 */
+function writeLabels(root: HTMLElement, render: CockpitCardRender): void {
   const text = (id: string, value: string, className?: string): void => {
     const element = root.querySelector<SVGTextElement>(`#${id}`)
     if (element === null) return
@@ -108,6 +132,22 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
   setHidden(root, 'rv2', render.rv2Hidden)
   setHidden(root, 'mv2', render.mv2Hidden)
 
+  // 多空比图例：三个数与三段标签同源（数来自读数、标签来自文案表），缺标签只少一个词。
+  const legend = root.querySelector<SVGTextElement>('#rleg')
+  if (legend !== null) {
+    legend.innerHTML = [
+      `<tspan class="ck-fill-cyan">${render.ratios.topAccounts}</tspan>`,
+      `<tspan class="ck-muted"> ${escapeText(labels.legendTopAccounts ?? '')} </tspan>`,
+      `<tspan class="ck-strong">${render.ratios.allAccounts}</tspan>`,
+      `<tspan class="ck-muted"> ${escapeText(labels.legendAllAccounts ?? '')} </tspan>`,
+      `<tspan class="ck-strong">${render.ratios.topPositions}</tspan>`,
+      `<tspan class="ck-muted"> ${escapeText(labels.legendTopPositions ?? '')}</tspan>`
+    ].join('')
+  }
+}
+
+/** 指针与「藏针」：没有读数就整根藏起来（原型用 `style.display` 控制中表）。 */
+function writeNeedles(root: HTMLElement, render: CockpitCardRender): void {
   // 指针：没有读数就整根藏起来（原型用 style.display 控制中表；左右两表没有读数时同样不画）。
   setNeedle(root, 'f_rot', render.leftAngle, LEFT_PIVOT_Y)
   setNeedle(root, 'o_rot', render.rightAngle, LEFT_PIVOT_Y)
@@ -122,20 +162,6 @@ export function renderCockpitCard(root: HTMLElement, render: CockpitCardRender):
     if (group !== null) group.style.display = render.hasLiquidation ? '' : 'none'
   }
 
-  const legend = root.querySelector<SVGTextElement>('#rleg')
-  if (legend !== null) {
-    legend.innerHTML = [
-      `<tspan class="ck-fill-cyan">${render.ratios.topAccounts}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(labels.legendTopAccounts ?? '')} </tspan>`,
-      `<tspan class="ck-strong">${render.ratios.allAccounts}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(labels.legendAllAccounts ?? '')} </tspan>`,
-      `<tspan class="ck-strong">${render.ratios.topPositions}</tspan>`,
-      `<tspan class="ck-muted"> ${escapeText(labels.legendTopPositions ?? '')}</tspan>`
-    ].join('')
-  }
-
-  drawRatios(root, render.series)
-  drawRail(root, render.rail)
 }
 
 /** 藏/显一行读数：`display` 是美术层与原型都在用的控制方式，文本节点本身不被擦掉。 */

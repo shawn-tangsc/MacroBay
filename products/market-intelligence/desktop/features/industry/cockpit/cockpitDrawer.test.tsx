@@ -3,6 +3,8 @@ import { act, createElement, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+
 import { productText } from '../../../shared/i18n/productText'
 import { CockpitCardSlot } from './CockpitCardSlot'
 import { CockpitDrawer, cockpitDrawerWidthPx } from './CockpitDrawer'
@@ -47,6 +49,35 @@ async function mount(): Promise<{ host: HTMLElement; root: ReturnType<typeof cre
   await act(async () => { root.render(createElement(Harness)) })
   return { host, root }
 }
+
+describe('抽屉页头：标的 + 读数时刻', () => {
+  /**
+   * 页头第二段是**宿主已经算好的**「最新一条读数时刻」（`positioning.newestReadingAt`），
+   * 不是折叠后的末点（7 天窗口按小时折叠，末点最多比真实读数早 45 分钟），也不是现取的 now。
+   * 时刻走壳的统一格式化（跟读者设置时区），不许把 ISO 串直接塞进句子。
+   */
+  it('有 readings 时刻就写出来：带时区、格式化成可读时刻，不是 ISO 串', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(createElement(ShellTimeZoneProvider, { timeZone: 'UTC', children: createElement(CockpitDrawer, {
+        text: DRAWER, asset: 'btc', onAssetChange: () => undefined,
+        window: '7d', onWindowChange: () => undefined, positioningText: POSITIONING,
+        positioning: {
+          state: 'available', window: '7d', btc: [], eth: [], hints: [], hiddenHits: 0,
+          signal: { state: 'hidden' }, newestReadingAt: '2026-12-09T08:00:00.000Z', onReload: () => undefined
+        } as never,
+        onClose: () => undefined
+      }) }))
+    })
+    const meta = host.querySelector('.mi-analysis-drawer__meta') ?? host.querySelector('.mi-analysis-drawer')
+    const text = meta?.textContent ?? ''
+    expect(text, '页头没有读数时刻').toContain('2026-12-09')
+    expect(text, '时刻没有格式化，还是 ISO 串').not.toContain('2026-12-09T08:00:00.000Z')
+    await act(async () => { root.unmount() })
+  })
+})
 
 describe('驾驶舱抽屉：壳与开合', () => {
   it('从卡头那一行打开；宽度 800；关闭后焦点回到那一行', async () => {

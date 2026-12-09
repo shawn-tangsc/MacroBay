@@ -82,9 +82,11 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
     if (applied.current !== signature) {
       // 失败留痕：真机上「只有表、没有字」时，先看这个属性，再看 data-cockpit-applied。
       try {
-        renderCockpitCard(element, render)
+        const failed = renderCockpitCard(element, render)
         applied.current = signature
-        element.removeAttribute('data-cockpit-apply-failed')
+        // 坏掉的步骤名留下来排障；屏上仍按「哪块缺就哪块空着」走，不回退整卡。
+        if (failed.length === 0) element.removeAttribute('data-cockpit-apply-failed')
+        else element.setAttribute('data-cockpit-apply-failed', failed.join(','))
       } catch (error) {
         element.setAttribute('data-cockpit-apply-failed', String(error).slice(0, 200))
       }

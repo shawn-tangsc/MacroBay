@@ -1,4 +1,5 @@
 import { Segmented } from '@platform/ui/components/segmented'
+import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { MiSideDrawer } from '../../../pages/intelligence/MiSideDrawer'
 import { CockpitDrawerSections } from './CockpitDrawerSections'
@@ -8,7 +9,7 @@ import type { OpenInterestWindow } from '../../../../contracts/openInterestHisto
 import type { CockpitDrawerText } from './cockpitText'
 import type { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import type { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
-import type { CockpitLiquidationSource } from './cockpitCardSources'
+import { cockpitCardAsOf, type CockpitLiquidationSource } from './cockpitCardSources'
 import type { PositioningPanelText } from '../positioning/positioningText'
 
 import './cockpitDrawer.css'
@@ -54,13 +55,22 @@ export function CockpitDrawer(props: CockpitDrawerProps): React.JSX.Element {
   const { text } = props
   const assetKey = props.asset === 'eth' ? text.assetEth : text.assetBtc
   const resolveText = useProductTextKey()
+  const formatTime = useShellTimeFormat()
+  /**
+   * 页头的读数时刻（2026-12-09）。优先用调用方给的 `asOf`；没有就从宿主那份投影里取
+   * `newestReadingAt`——它是「折叠前的最新一条读数」，比曲线末点准（7 天窗口按小时折叠，
+   * 末点最多比真实读数早 45 分钟）。两个都没有就整段不写，不拿别的时刻顶。
+   *
+   * 时刻走壳的统一格式化（跟读者设置时区），不直接把 ISO 串塞进句子。
+   */
+  const asOf = props.asOf ?? (props.positioning?.state === 'available' ? cockpitCardAsOf(props.positioning) : undefined)
   return (
     <MiSideDrawer
       title={text.title}
       widthPx={cockpitDrawerWidthPx}
       meta={<>
         <span>{text.assetLabel.replace('{asset}', assetKey)}</span>
-        {props.asOf === undefined ? null : <span>{text.asOfLabel.replace('{time}', props.asOf)}</span>}
+        {asOf === undefined ? null : <span>{text.asOfLabel.replace('{time}', formatTime(asOf, 'minute'))}</span>}
       </>}
       actions={
         /* 资产切换在页头：与卡面共用同一份状态，关掉再开还是原来那个。 */

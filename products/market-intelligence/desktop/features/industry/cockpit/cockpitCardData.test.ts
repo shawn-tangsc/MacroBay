@@ -129,6 +129,29 @@ describe('卡面读数', () => {
   })
 })
 
+describe('价位尺不依赖清算档位', () => {
+  /**
+   * 真机 2026-12-09：清算层没开时整条价位尺消失，底部空着。
+   * 尺只需要一条现价（轨、刻度、现价那面旗）；清算档位缺就缺那两面旗，不许整块不画。
+   */
+  it('只有现价、没有档位：尺还在，只画现价那面旗', () => {
+    const view = cockpitCardView({
+      asset: 'btc',
+      liquidation: {
+        state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc',
+        lastPrice: 45_900, rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true, levels: []
+      }
+    } as never)
+    // 档位为空：中表没有距离可指，两根针都不画（读数写「未接」）。
+    expect(view.center.downAngle, '没有档位时中表不该有针角').toBeNull()
+    expect(view.center.upAngle).toBeNull()
+    expect(view.rail, '没有档位就把整条尺丢了').not.toBeNull()
+    expect(view.rail!.flags.map((flag) => flag.key)).toEqual(['price'])
+    expect(view.rail!.flags[0]!.price).toBe(45_900)
+    expect(view.rail!.step).toBeGreaterThan(0)
+  })
+})
+
 describe('美术层是原型那一张', () => {
   it('写数据用的 id 全在，且外链切图已全部换成模块引用', () => {
     for (const id of ['obsLine', 'fundVal', 'lv1', 'lv2', 'rv1', 'rv2', 'mv1', 'mv2', 'rleg', 'lsChart', 'bandB', 'f_rot', 'o_rot', 'c_rot1', 'c_rot2', 'c_needleG', 'c_needleG2', 'tabB', 'tabE', 'lblTitle', 'lblFlow', 'lblRisk', 'lblRemain', 'lblFunding', 'lblRatio']) {

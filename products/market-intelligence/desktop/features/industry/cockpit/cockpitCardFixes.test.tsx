@@ -183,6 +183,40 @@ describe('未接：每块只出现一次，副行藏起来（不再压盘心、�
   })
 })
 
+describe('一段数据坏了不拖死整卡', () => {
+  /**
+   * 真机 2026-12-09：整卡停回冻结样例值，多空比与价位尺一起没了——一次写值被掀翻就是这个形状。
+   * 判据：让「画三条线」那一步拿到坏数据，文字与价位尺**照常写**，坏掉的只有那一步，
+   * 而且步骤名留在 `data-cockpit-apply-failed` 上（排障用，不上屏）。
+   */
+  it('多空比那一步抛错：读数与价位尺照常写，只记下坏掉的那一步', async () => {
+    const { renderCockpitCard } = await import('./cockpitCardApply')
+    const { cockpitRenderFromView, cockpitCardView } = await import('./cockpitCardData')
+    const artwork = (await import('./assets/perp-cockpit-v13-artwork.svg?raw')).default
+    const root = document.createElement('div')
+    root.innerHTML = artwork
+    document.body.append(root)
+
+    const view = cockpitCardView({
+      asset: 'btc',
+      notionalSeries: notional,
+      fundingSeries: [{ observedAt: '2026-12-09T00:00:00.000Z', ratePercent: 0.000011, paymentDirection: 'long-pays-short' as never }],
+      liquidation: { state: 'available', asOf: '2026-12-09T08:00:00.000Z', asset: 'btc', lastPrice: 45_900,
+        rangeLow: 41_000, rangeHigh: 53_000, notionalUnit: 'usd', estimated: true, levels: [{ price: 45_500, notionalUsd: 8e8 }, { price: 47_900, notionalUsd: 6e8 }] } as never
+    } as never)
+    const broken = { ...cockpitRenderFromView(view, CARD, (instant: string) => instant),
+      series: { topPositions: [], topAccounts: null, allAccounts: [], v0: 1, v1: 5, grid: [] } } as never
+
+    const failed = renderCockpitCard(root, broken)
+    expect(failed).toContain('ratios')
+    // 文字没被那一步带走：费率与读数都写进去了（不是美术层的样例值）。
+    expect(root.querySelector('#fundVal')?.textContent).toBe('+0.0011%')
+    expect(root.querySelector('#rv1')?.textContent ?? '', '右表读数没写进去').toMatch(/^\$/)
+    // 价位尺也照常画（现价那面旗在）。
+    expect(root.querySelector('#bandB')?.children.length ?? 0).toBeGreaterThan(0)
+  })
+})
+
 describe('卡头 OBS 行：时刻 · 币种+现价 · 24h 三段独立拼接', () => {
   it('三段齐：OBS 时刻 · BTCUSDT 现价 · 24h 涨跌', async () => {
     const host = await mount({ positioning, funding, liquidation })
