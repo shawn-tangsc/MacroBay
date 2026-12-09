@@ -67,6 +67,8 @@ describe('利率发布：只有美国的算一级（分级带国家维度）', (
     for (const key of ['NZ.POLICY_RATE.NONE.LEVEL', 'AU.POLICY_RATE.NONE.LEVEL', 'CA.POLICY_RATE.NONE.LEVEL',
       'CH.POLICY_RATE.NONE.LEVEL', 'SE.POLICY_RATE.NONE.LEVEL', 'NO.POLICY_RATE.NONE.LEVEL']) {
       expect({ key, tier: tierOfMetricKey(key) }).toEqual({ key, tier: undefined })
+      // Chief 判据原文的形式：先给国家、再给码。
+      expect({ key, tier: tierOf(key.slice(0, key.indexOf('.')), key) }).toEqual({ key, tier: undefined })
     }
     // 上一版正是把这三家放进了一级：这条专门盯它。
     for (const key of ['EMU.POLICY_RATE.NONE.LEVEL', 'GB.POLICY_RATE.NONE.LEVEL', 'JP.POLICY_RATE.NONE.LEVEL']) {
