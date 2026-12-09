@@ -36,17 +36,35 @@
   --mi-cross-asset-accent: var(--mi-dashboard-lime);
   container-name: mi-cross-asset;
   container-type: inline-size;
-  margin-block: var(--mi-cross-asset-gap);
+  /* 卡根 margin 一律 0（用户 2026-12-09：不要一层一层叠边距，大屏要紧凑）。
+     卡与卡之间的 12 **应由页面容器一条规则给**；那条规则还没落（另一位同事在同一份
+     `cryptoDashboard.css` 里正按「每张卡自己写 margin-top」的做法改），所以本卡先把
+     自己那份 margin 让出来，不与页面叠加。 */
+  margin: 0;
+  /* 卡头 → 正文 8：由卡体自己的 `gap` 给。**不要给卡头写 margin**——那会把间距算到卡框外，
+     页面上就成了「两层边距叠一起」（用户 2026-12-09 报「内容区一点间距都没了」，缺的就是这一条）。 */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   border-block: 1px solid var(--mi-cross-asset-line);
-  padding-block: 14px;
+  /* 卡内距 12，四边同一档（原来是 padding-block: 14）。 */
+  padding: 12px;
   color: var(--mi-cross-asset-text);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   box-sizing: border-box;
 }
 .mi-cross-asset h2, .mi-cross-asset h3, .mi-cross-asset p { margin: 0; }
-.mi-cross-asset h2 { font-size: 14px; }
-.mi-cross-asset h3 { font-size: 12px; font-weight: 600; }
+/* 卡名：一张卡只有一个标题元素（`data-card-title-with-zodiac` 只加在它身上），走卡名档 13/1.4/650。
+   原来这里是 h2 14 / h3 12+600 两套，卡名拿错了那套（用户 2026-12-09：骨架要统一）。 */
+.mi-cross-asset [data-card-title-with-zodiac] {
+  font-size: var(--font-card-title);
+  line-height: var(--line-card-title);
+  font-weight: 650;
+}
+/* 卡内的分区小标题（图区、解读行）不是卡名：走 section 档，别跟卡名长一样大。
+   原来写死 12px 不在任何一档上。 */
+.mi-cross-asset h2, .mi-cross-asset h3 { font-size: var(--font-section); line-height: var(--line-section); font-weight: 600; }
 .mi-cross-asset small { color: var(--mi-cross-asset-muted); font-size: 11px; }
 .mi-cross-asset__chart-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--mi-cross-asset-gap-small); flex-wrap: wrap; }
 .mi-cross-asset [data-cross-asset-region="chart"] { display: flex; flex-direction: column; height: 100%; min-height: 0; }
@@ -65,10 +83,11 @@
  */
 .mi-cross-asset__quote { display: flex; flex-direction: column; }
 .mi-cross-asset__status-table tbody th, .mi-cross-asset__status-table tbody td { vertical-align: middle; }
-/* 行高走应用列表行那一档（ui-rules 速查：列表行 44 单行 / 60 两行）。
+/* 行高 32（上下各 4）：2026-12-09 骨架统一后的紧凑档，单行信息放得下。
    不用「自然高」：四五行的表自然高只有 29，旁边那张图的地板都比它高，左栏底下会空出一大块。 */
-.mi-cross-asset__status-table tbody tr { height: 44px; }
-.mi-cross-asset__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mi-cross-asset-gap); }
+.mi-cross-asset__status-table tbody tr { height: 32px; }
+/* 卡内**分块之间** 12（规范档），与卡头→正文的 8 是两件事：这里原来跟着 --mi-cross-asset-gap 走 16。 */
+.mi-cross-asset__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .mi-cross-asset__body > * { min-width: 0; box-sizing: border-box; }
 .mi-cross-asset__quote > strong { display: inline-block; font-size: 24px; margin: 10px 6px 2px 0; }
 .mi-cross-asset__quote p { margin-bottom: 12px; }
@@ -143,7 +162,9 @@
 .mi-cross-asset__plot { position: relative; height: 100%; min-width: 0; }
 /* 绘图区是 ECharts（SVG renderer）：它自己给 svg 定宽高、自己上色，这一层只负责铺满格子。
    上一版手写的 `path { stroke: var(--asset-color) }` 会把 ECharts 的线色整条盖掉，已删。 */
-.mi-cross-asset__plot-canvas { position: absolute; inset: 0; }
+/* 同起点那张图：画布绝对铺满（`inset: 0`）⇒ 尺寸由容器给，不靠内容算，可以用 `contain: layout paint`
+   把重绘限制在绘图区里。不用 `strict`——含 `size`，绝对定位的子元素会被算成 0×0。 */
+.mi-cross-asset__plot-canvas { position: absolute; inset: 0; contain: layout paint; }
 /* 键盘读完那一格的值：ECharts 的浮层不读屏，这行只说给读屏。 */
 /* 视觉隐藏但读屏可读：靠 `clip-path` 裁掉——这条卡上有守卫，不许出现 overflow 那条声明。 */
 .mi-cross-asset__sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; clip-path: inset(50%); white-space: nowrap; border: 0; }

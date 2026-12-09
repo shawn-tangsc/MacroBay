@@ -528,7 +528,7 @@ describe('cross-asset observation workspace', () => {
     // 四行分下来每行 80 上下，才是用户截图的形状。
     expect(css).not.toMatch(/\.mi-cross-asset__body \{[^}]*min-height/)
     expect(css).toContain('--mi-cross-asset-chart-height-wide: 116px')
-    expect(css).toMatch(/\.mi-cross-asset__status-table tbody tr \{ height: 44px; \}/)
+    expect(css).toMatch(/\.mi-cross-asset__status-table tbody tr \{ height: 32px; \}/)
     // 表不许吃余量（`flex: 1` 会把行拉松）。
     expect(css).toMatch(/\.mi-cross-asset__status-table \{[^}]*flex: none/)
     // 表下面那句「已闭合涨跌 · 最后一根已收盘 K 线 …」已删（用户 2026-11-24：废话、而且那是纳指那一行
