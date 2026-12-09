@@ -356,7 +356,9 @@ export function directionTerm(direction: AnalysisConclusionDirection, language: 
 export const analysisConclusionPushBadges = Object.freeze({
   'market-state': { emoji: '🐭', zodiac: Object.freeze({ 'zh-CN': '子鼠', 'en-US': 'Rat' }) },
   'news-sentiment': { emoji: '🐵', zodiac: Object.freeze({ 'zh-CN': '申猴', 'en-US': 'Monkey' }) },
-  'macro-calendar': { emoji: '🐉', zodiac: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }) },
+  // 日历发布解读自 2026-12-10 起归丑牛（用户 2026-12 定）：推送头像跟着作者走，
+  // 署名与「回复这条推送落到谁」必须是同一只。
+  'macro-calendar': { emoji: '🐂', zodiac: Object.freeze({ 'zh-CN': '丑牛', 'en-US': 'Ox' }) },
   // 并入资金面（未羊，用户 2026-12-05）：手机标题与时间轴同一枚头像。
   'etf-flows': { emoji: '🐐', zodiac: Object.freeze({ 'zh-CN': '未羊', 'en-US': 'Goat' }) },
   'open-interest': { emoji: '🐶', zodiac: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }) },

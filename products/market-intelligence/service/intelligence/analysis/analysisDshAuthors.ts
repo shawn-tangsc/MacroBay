@@ -49,8 +49,12 @@ export function dshAnalysisAuthorFor(run: RunLike): DshAnalysisAuthor | undefine
  * 这张表加一行 → 该档的输出契约（`analysisDshTaskMessage`）能按它的线校验。
  */
 export const DSH_AUTHOR_ZODIAC_KEYS = Object.freeze([
-  // 顺序照 `agentRoles` 的生肖序：子鼠、寅虎、辰龙、未羊、申猴、酉鸡、戌狗。
+  // 顺序照 `agentRoles` 的生肖序：子鼠、丑牛、寅虎、辰龙、未羊、申猴、酉鸡、戌狗。
   'market-state',
+  // 丑牛：日历发布解读自 2026-12-10 起由它写（`MODULE_ZODIAC['macro-calendar']`），
+  // 不登记它的表现就是那一档回落到产品侧作者——只有 `invoke`、没有 `invokeText`，真机报
+  // `dialogue-previous:text-invoker-missing`。
+  'calendarBroadcast',
   'fear-greed',
   'macro-calendar',
   'capital',

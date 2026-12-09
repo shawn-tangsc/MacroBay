@@ -50,7 +50,7 @@ describe('CardZodiacMark', () => {
       ['fear-greed', '寅虎'],
       ['capital', '未羊'],
       ['open-interest', '戌狗'],
-      ['macro-calendar', '辰龙'],
+      ['macro-calendar', '丑牛'],
       ['news-sentiment', '申猴']
     ] as const
     for (const [moduleId, name] of expected) {

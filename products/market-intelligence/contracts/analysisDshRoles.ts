@@ -9,7 +9,7 @@ import { agentRoles } from './agentRoles'
  *
  * 现在只认两档：
  * - 定时盘口 `schedule.<slot>.open`（与无模块的「立即分析」）→ 酉鸡（`scheduledOpen`）；
- * - 日历发布解读 → 辰龙（`macro-calendar`，含美债利率那条，用户 2026-12-06 22:2x）。
+ * - 日历发布解读 → 丑牛（`calendarBroadcast`，2026-12-10 从辰龙移交；美债利率那两条仍在辰龙）。
  * 其余模块按 Chief 给的顺序逐个加，每加一个都要有「认得出/认不出」两条用例。
  */
 export type DshAnalysisRole = Readonly<{ zodiacKey: string; agentId: string; skillIds?: readonly string[] }>
@@ -52,10 +52,10 @@ export function dshAnalysisRoleForTrigger(
   if ((key === 'manual.refresh' || key === 'manual.initial') && (moduleId === undefined || moduleId === null || moduleId === '')) {
     return roleOf('scheduledOpen')
   }
-  // 日历发布解读（辰龙）：两条精确触发键，以及「这一条运行自己的模块就是 macro-calendar / ust-rates」。
-  // 后者覆盖读者重跑：重跑一条日历发布，正文应仍由辰龙写，不落回产品侧作者。
+  // 日历发布解读（丑牛，2026-12-10 由辰龙改名）：两条精确触发键，以及「这一条运行自己的模块就是
+  // macro-calendar」——后者覆盖读者重跑，重跑一条日历发布仍由丑牛写，不落回产品侧作者。
   if (key === 'signal.macro-calendar.release-initial' || key === 'signal.macro-calendar.release-review') {
-    return roleOf('macro-calendar')
+    return roleOf(MODULE_ZODIAC['macro-calendar']!)
   }
   // 每日兜底（用户 2026-12-08）：不是信号也没有越线事件，仍由辰龙写，走同一套七问。
   if (key === 'schedule.macro.daily') return roleOf('macro-calendar')
@@ -63,7 +63,9 @@ export function dshAnalysisRoleForTrigger(
   if (key === 'signal.ust-rates.curve-shift' || key === 'signal.ust-rates.policy-path-repricing') {
     return roleOf('macro-calendar')
   }
-  if (moduleId === 'macro-calendar' || moduleId === 'ust-rates') return roleOf('macro-calendar')
+  // 日历发布（含重跑）归丑牛；美债利率那两条仍归辰龙（不在这次移交里）。
+  if (moduleId === 'macro-calendar') return roleOf(MODULE_ZODIAC['macro-calendar']!)
+  if (moduleId === 'ust-rates') return roleOf('macro-calendar')
   // 模块信号：`signal.<moduleId>.*` 的第二段是闭集里的模块 id（架构师 2026-11-30 的三条精确规则之一），
   // 拿它查同一张角色表；认不出就返回 undefined，不许拿默认那个 bot 顶上。
   const signalModule = key.startsWith('signal.') ? key.split('.')[1] : undefined
@@ -84,6 +86,14 @@ export function dshAnalysisRoleForTrigger(
  */
 export const MODULE_ZODIAC: Readonly<Record<string, string>> = Object.freeze({
   'market-state': 'market-state',
+  /**
+   * 日历发布解读归丑牛（用户 2026-12 定、Chief 2026-12-10 派）：丑牛从播报员变成「维护员 + 解读员」，
+   * 它有自己的宏观发布解读 skill；辰龙在这条链上不再被调用。
+   *
+   * 用显式表项而不是「同名推断」：丑牛的角色键是 `calendarBroadcast`，与模块 id 不同名——
+   * 靠猜会静默落回产品侧作者。
+   */
+  'macro-calendar': 'calendarBroadcast',
   'fear-greed': 'fear-greed',
   capital: 'capital',
   // ETF 净流并入资金面（同未羊）：模块 id 各自独立，但落款是同一只。

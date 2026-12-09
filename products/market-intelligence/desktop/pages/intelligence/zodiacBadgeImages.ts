@@ -43,7 +43,7 @@ export const analysisZodiacBadgeImageByKey: Readonly<Partial<Record<AnalysisPost
   Object.freeze({
     'market-state': ratUrl,
     'news-sentiment': monkeyUrl,
-    'macro-calendar': dragonUrl,
+    'macro-calendar': oxUrl,
     'ust-rates': dragonUrl,
     'etf-flows': goatUrl,
     capital: goatUrl,

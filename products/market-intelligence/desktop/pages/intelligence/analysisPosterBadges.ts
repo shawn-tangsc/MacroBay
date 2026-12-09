@@ -58,7 +58,8 @@ export type AnalysisPosterNonModuleKey = (typeof analysisPosterNonModuleKeys)[nu
 export const analysisPosterModuleBadges = Object.freeze({
   'market-state': { shape: 'circle', emoji: '🐭', colorToken: '--mi-badge-market-state' },
   'news-sentiment': { shape: 'circle', emoji: '🐵', colorToken: '--mi-badge-news-sentiment' },
-  'macro-calendar': { shape: 'circle', emoji: '🐉', colorToken: '--mi-badge-macro-calendar' },
+  // 2026-12-10：日历发布解读的署名从辰龙移交丑牛，头像跟着作者走（与推送署名同一只）。
+  'macro-calendar': { shape: 'circle', emoji: '🐂', colorToken: '--mi-badge-macro-calendar' },
   // 市场资金流并入资金面（未羊，用户 2026-12-05「兔要合并给羊」）：头像共用，颜色仍自己一枚。
   'etf-flows': { shape: 'circle', emoji: '🐐', colorToken: '--mi-badge-etf-flows' },
   'open-interest': { shape: 'circle', emoji: '🐶', colorToken: '--mi-badge-open-interest' },

@@ -2,6 +2,7 @@ import { roleKeyOfDshBotId } from '@platform/desktop/main/dsh/dshProcessAccess'
 
 import { agentRoles } from '../../../contracts/agentRoles'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import { MODULE_ZODIAC } from '../../../contracts/analysisDshRoles'
 
 /**
  * 一条推送**是哪个角色发的**——手机上「回复这条推送」要靠它把问题落到那个角色身上。
@@ -24,6 +25,10 @@ export function sourceAgentIdOfModule(
   moduleId: ModuleSignalModuleId | string | null | undefined
 ): string | undefined {
   if (typeof moduleId !== 'string' || moduleId === '') return undefined
+  // 先查**显式归属表**（`MODULE_ZODIAC`）：像 `macro-calendar` 这种已经移交给丑牛的模块，角色键与
+  // 模块 id 不同名，只靠同名推断会落回旧作者。表里没有的再按同名取。
+  const declared = MODULE_ZODIAC[moduleId]
+  if (declared !== undefined) return agentRoles.find((role) => role.zodiacKey === declared)?.agentId
   return agentRoles.find((role) => role.zodiacKey === moduleId)?.agentId
 }
 

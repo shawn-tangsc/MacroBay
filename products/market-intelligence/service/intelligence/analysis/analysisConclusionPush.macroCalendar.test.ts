@@ -22,17 +22,18 @@ describe('宏观发布信号的结论推送', () => {
     expect(analysisConclusionPushEligible({ triggerKey: 'manual.refresh' })).toBe(false)
   })
 
-  it('names the author as 辰龙, by module when the run has no bot, and by bot when it has one', () => {
-    expect(sourceAgentIdOfRun({ moduleId: 'macro-calendar' })).toBe('zodiac-dragon')
+  it('names the author as 丑牛, by module when the run has no bot, and by bot when it has one', () => {
+    // 2026-12-10：日历发布解读从辰龙移交丑牛（用户 2026-12 定），推送署名与回复落点一起换。
+    expect(sourceAgentIdOfRun({ moduleId: 'macro-calendar' })).toBe('zodiac-ox')
     // 有作者 bot 时以 bot 为准（花名册反查）；反查不到才退回模块。
-    expect(sourceAgentIdOfRun({ authorBotId: 'session-dragon', moduleId: 'macro-calendar' }, () => 'zodiac-dragon')).toBe('zodiac-dragon')
-    expect(sourceAgentIdOfRun({ authorBotId: 'session-unknown', moduleId: 'macro-calendar' }, () => undefined)).toBe('zodiac-dragon')
+    expect(sourceAgentIdOfRun({ authorBotId: 'session-ox', moduleId: 'macro-calendar' }, () => 'calendarBroadcast')).toBe('calendarBroadcast')
+    expect(sourceAgentIdOfRun({ authorBotId: 'session-unknown', moduleId: 'macro-calendar' }, () => undefined)).toBe('zodiac-ox')
   })
 
-  it('renders the first line as the dragon badge plus the release category', () => {
+  it('renders the first line as the ox badge plus the release category', () => {
     const badge = analysisConclusionPushBadges['macro-calendar']
     const copy = analysisConclusionPushPolicy.renderedCopy['zh-CN']
     const title = `${badge.emoji} ${badge.zodiac['zh-CN']}${copy.separator}${copy.titleByCategory.macroRelease}`
-    expect(title).toBe('🐉 辰龙 · 宏观发布')
+    expect(title).toBe('🐂 丑牛 · 宏观发布')
   })
 })

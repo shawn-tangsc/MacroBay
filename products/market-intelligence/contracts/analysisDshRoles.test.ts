@@ -43,20 +43,25 @@ describe('分析运行该交给哪只生肖', () => {
   })
 
   /**
-   * 日历发布解读（用户 2026-12-06 22:2x）：辰龙写。两条精确触发键，以及「运行自己的模块就是
-   * macro-calendar / ust-rates」——后者保证读者重跑一条日历发布时仍由辰龙写，不落回产品侧作者。
+   * 日历发布解读归**丑牛**（用户 2026-12 定、Chief 2026-12-10 派：丑牛从播报员变成维护员 + 解读员，
+   * 用它自己那份 `ox-macro-event-analysis` skill；辰龙在这条链上不再被调用）。
+   *
+   * 两条精确触发键，以及「运行自己的模块就是 macro-calendar」——后者保证读者重跑一条日历发布时
+   * 仍由丑牛写，不落回产品侧作者。美债利率那两条**没有**跟着移交，仍归辰龙。
    */
-  it('sends the calendar release analysis to 辰龙, including the reader re-run of one', () => {
+  it('sends the calendar release analysis to 丑牛, and leaves ust-rates with 辰龙', () => {
     for (const key of ['signal.macro-calendar.release-initial', 'signal.macro-calendar.release-review']) {
       const role = dshAnalysisRoleForTrigger(key, 'macro-calendar')
-      expect(role?.zodiacKey, key).toBe('macro-calendar')
-      expect(role?.agentId, key).toBe('zodiac-dragon')
+      expect(role?.zodiacKey, key).toBe('calendarBroadcast')
+      expect(role?.agentId, key).toBe('zodiac-ox')
+      // 挂的是它自己那本：移交的是「谁写」，不是「用谁的写法」。
+      expect(role?.skillIds, key).toContain('ox-macro-event-analysis-skill-v1')
     }
-    // 读者重跑带的是被重跑那条的模块：日历发布与美债利率两条都归辰龙。
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'macro-calendar')?.agentId).toBe('zodiac-dragon')
+    // 读者重跑：日历发布归丑牛；美债利率仍归辰龙。
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'macro-calendar')?.agentId).toBe('zodiac-ox')
     expect(dshAnalysisRoleForTrigger('manual.refresh', 'ust-rates')?.agentId).toBe('zodiac-dragon')
-    // 别的模块的重跑不跟着变成辰龙。
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).not.toBe('zodiac-dragon')
+    // 别的模块的重跑不跟着变成丑牛。
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).not.toBe('zodiac-ox')
   })
 
   /**

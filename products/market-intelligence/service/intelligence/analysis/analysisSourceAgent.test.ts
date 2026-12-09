@@ -13,13 +13,17 @@ import {
  * 读者会把问题问到一个没发这条东西的角色那里。
  */
 describe('推送的角色键', () => {
-  it('模块 id 与角色表的生肖键同名时才取，取的是角色表里的 agentId', () => {
+  it('takes the declared owner first, then the same-name role — never a wild guess', () => {
+    // 同名：角色表里生肖键与模块 id 一致。
     expect(sourceAgentIdOfModule('fear-greed')).toBe('zodiac-tiger')
     expect(sourceAgentIdOfModule('open-interest')).toBe('zodiac-dog')
     expect(sourceAgentIdOfModule('news-sentiment')).toBe('zodiac-monkey')
-    // 角色表里没有同名键的三个模块：不猜、不近似配。
-    expect(sourceAgentIdOfModule('etf-flows')).toBeUndefined()
-    expect(sourceAgentIdOfModule('funding-rate')).toBeUndefined()
+    // **显式归属**（`MODULE_ZODIAC`）：模块 id 与角色键不同名，但表里写了谁写，就取谁。
+    // 日历发布 2026-12-10 移交丑牛；ETF 净流与资金费率并入资金面/永续持仓的落款。
+    expect(sourceAgentIdOfModule('macro-calendar')).toBe('zodiac-ox')
+    expect(sourceAgentIdOfModule('etf-flows')).toBe('zodiac-goat')
+    expect(sourceAgentIdOfModule('funding-rate')).toBe('zodiac-dog')
+    // 表里没有、角色表里也没有同名键：不猜、不近似配。
     expect(sourceAgentIdOfModule('ust-rates')).toBeUndefined()
     expect(sourceAgentIdOfModule(null)).toBeUndefined()
     expect(sourceAgentIdOfModule('')).toBeUndefined()

@@ -52,11 +52,13 @@ describe('analysis poster badges', () => {
       if (badge.emoji === '') continue
       byEmoji.set(badge.emoji, [...(byEmoji.get(badge.emoji) ?? []), key].sort())
     }
-    expect(byEmoji.get('🐉')).toEqual(['macro-calendar', 'ust-rates'])
+    // 2026-12-10：日历发布移交丑牛；🐂 因此有两键（丑牛本键 + 日历发布那键），🐉 只剩美债利率。
+    expect(byEmoji.get('🐂')?.sort()).toEqual(['calendarBroadcast', 'macro-calendar'])
+    expect(byEmoji.get('🐉')).toEqual(['ust-rates'])
     expect(byEmoji.get('🐐')).toEqual(['capital', 'etf-flows'])
     expect(byEmoji.get('🐶')).toEqual(['funding-rate', 'open-interest'])
     for (const [emoji, keys] of byEmoji) {
-      if (['🐉', '🐐', '🐶'].includes(emoji)) continue
+      if (['🐂', '🐉', '🐐', '🐶'].includes(emoji)) continue
       expect(keys, `${emoji} 撞了`).toHaveLength(1)
     }
     for (const free of ['🐷', '🐴', '🐍']) expect([...byEmoji.keys()], free).not.toContain(free)
@@ -163,10 +165,10 @@ describe('analysis poster badges', () => {
     })
 
     it('gives the one calendar-refresh key its own badge — the exact key, not a prefix', () => {
-      // 日历刷新：运行行没有模块归属，但它确实由日历刷新引起，所以按**这一个键**补回 🐉，
+      // 日历刷新：运行行没有模块归属，但它确实由日历刷新引起，所以按**这一个键**补回 🐂（2026-12-10 起归丑牛），
       // 与旁边那列「宏观发布」自洽。前缀 `calendar.*` 不在其中（见下一条）。
       const refresh = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'calendar.refresh' })
-      expect(refresh?.badge.emoji).toBe('🐉')
+      expect(refresh?.badge.emoji).toBe('🐂')
       expect(refresh?.badge.shape).toBe('circle')
       expect(refresh?.category).toBe('macroRelease')
     })
