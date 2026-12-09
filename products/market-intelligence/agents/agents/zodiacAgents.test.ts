@@ -155,6 +155,20 @@ describe('十二生肖智能体', () => {
     expect(review).toContain('与当日已发生的事实矛盾')
   })
 
+  it('写文章/选题技能带齐新判据：钩子禁元叙述、结尾回扣、入口路由', () => {
+    const write = readFileSync(join(SKILLS_DIR, 'publish-write', 'SKILL.md'), 'utf8')
+    // 这三处就是用户 2026-12-09 指出的稿子问题：元叙述开头、无回扣收尾、结尾自述。
+    expect(write).toContain('不许写元叙述')
+    expect(write).toContain('结尾回扣开头')
+    expect(write).toContain('收尾抛一个具体问题')
+    expect(write).toContain('先判传导')
+    const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
+    // 入口四样 + 个股那一面：下游只读，不许自己再判。
+    expect(angle).toContain('routedRole')
+    expect(angle).toContain('priceRelevance')
+    expect(angle).toContain('equityDimension')
+  })
+
   it('shows up in the bypass roster: presets and id list both follow this table', () => {
     // 「AI（直连）」那一栏显示的是旁路侧的 bot；预置与名单都由构建期脚本从这张表渲染，
     // 平台不手写第二份。缺一条生肖、或 name/order/skill 与表不一致，这条就红。
