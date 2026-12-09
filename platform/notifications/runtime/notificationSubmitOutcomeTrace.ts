@@ -35,7 +35,8 @@ export function traceSubmitNotDelivered(
       eventTypeId: input.eventTypeId,
       recordId: outcome.recordId,
       count: outcome.occurrenceCount,
-      reason: 'dedupe-key-matched',
+      // 不许把「当日额度折进来」说成「去重键命中」：前者与键无关，读者正是因此收不到新的那条。
+      reason: outcome.mergedBy ?? 'dedupe-key-matched',
       at: input.at
     })
     return

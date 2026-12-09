@@ -240,7 +240,8 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
             kind: 'merged',
             recordId: folded.record.id,
             occurrenceCount: folded.record.occurrenceCount,
-            mergedEventTypes: folded.record.mergedEventTypes ?? [folded.record.eventTypeId]
+            mergedEventTypes: folded.record.mergedEventTypes ?? [folded.record.eventTypeId],
+            mergedBy: first.outcome.reason
           }
         }
       }
@@ -288,6 +289,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
         recordId: settled.id,
         occurrenceCount: settled.occurrenceCount,
         mergedEventTypes: settled.mergedEventTypes ?? [settled.eventTypeId],
+        mergedBy: 'dedupe-key-matched',
         // 只有严重度升级那一次真的又推了手机；普通合并里旧记录的投递是历史，不是这次的结果。
         ...(next?.record.delivery.push === undefined ? {} : { delivery: { push: next.record.delivery.push } })
       }

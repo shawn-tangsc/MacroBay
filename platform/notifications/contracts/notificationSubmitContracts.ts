@@ -155,6 +155,13 @@ export type NotificationSubmitOutcome =
       recordId: string
       occurrenceCount: number
       mergedEventTypes: string[]
+      /**
+       * 为什么并进去了——两种完全不同的处境，**不许混成一个词**（2026-12-09）：
+       * - `dedupe-key-matched`：去重键命中同一条（同一件事又发生一次）；
+       * - `daily-limit-reached` / `minimum-gap-active`：当日额度或冷却把这条**折进今天最后一条同事件记录**，
+       *   与键无关——不同触发键也会被折进来。读者「收不到新的一条」正是这一支。
+       */
+      mergedBy?: 'dedupe-key-matched' | 'daily-limit-reached' | 'minimum-gap-active'
       /** **只有真发生了严重度升级**才带：那一次确实又推了手机；普通合并不带（旧投递是历史）。 */
       delivery?: NotificationSubmitDelivery
     }

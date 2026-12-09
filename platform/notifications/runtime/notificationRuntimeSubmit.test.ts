@@ -322,7 +322,13 @@ describe('notification runtime: a refusal leaves exactly one trace', () => {
     // 「没发」必须有据可查——记录里的 `lastSuppressedReason` 只有翻库才看得到，日志里不能一片空白。
     expect(second).toMatchObject({ kind: 'merged', occurrenceCount: 2 })
     expect(diagnosticEntries.map((entry) => entry.code)).toEqual(['submit-merged'])
-    expect(diagnosticEntries[0]).toMatchObject({ level: 'info', count: second.kind === 'merged' ? second.occurrenceCount : -1 })
+    // 这一类是「额度折进来」，与「去重键命中」是两件事：诊断必须说清是哪一种（2026-12-09 现场）。
+    expect(diagnosticEntries[0]).toMatchObject({
+      level: 'info',
+      reason: 'daily-limit-reached',
+      count: second.kind === 'merged' ? second.occurrenceCount : -1
+    })
+    expect(second.kind === 'merged' ? second.mergedBy : undefined).toBe('daily-limit-reached')
     expect(state().records).toHaveLength(1)
     expect(state().records[0]?.safeMetadata.lastSuppressedReason).toBe('daily-limit-reached')
   })
