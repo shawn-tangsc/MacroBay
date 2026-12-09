@@ -23,13 +23,15 @@ describe('申猴的联网许可', () => {
     }
   })
 
-  it('does not hand it web_search — its evidence is the readings we gave plus this article', () => {
-    expect(newsSentimentAllowedToolsOfRole()).not.toContain('web_search')
+  it('hands it web_search as the last resort of the three-step fallback', () => {
+    // 用户 2026-12-09：正文拿不到时要能搜；搜到的内容只用于「发生了什么」并标明来源。
+    expect(newsSentimentAllowedToolsOfRole()).toContain('web_search')
+    expect(newsSentimentAllowedToolsOfRole()).not.toContain('delete_news_item')
   })
 
   it('leaves the macro tier unchanged, and every other tier untouched', () => {
     expect(analysisDshAllowedToolsFor('macro-calendar')).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
-    expect(analysisDshAllowedToolsFor('news-sentiment')).toContain('web_fetch')
+    expect(analysisDshAllowedToolsFor('news-sentiment')).toEqual(expect.arrayContaining(['web_fetch', 'web_search']))
     // 别的档不给联网：返回 undefined 表示「沿用 bot 自己那套」。
     expect(analysisDshAllowedToolsFor('scheduledOpen')).toBeUndefined()
     expect(analysisDshAllowedToolsFor('open-interest')).toBeUndefined()

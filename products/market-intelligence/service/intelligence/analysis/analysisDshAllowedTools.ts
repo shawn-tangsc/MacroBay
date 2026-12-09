@@ -26,14 +26,15 @@ export const MACRO_ANALYSIS_ALLOWED_TOOLS = Object.freeze([
  * 再补一个 DSH 内置的网页读取（用户同日：「webfetch 这个不是基础工具吗？」——
  * 只来了一条标题、没有正文时，它用内置工具去读原文，不另造第二个出入口）。
  *
- * `web_search` 仍不给：申猴的判断依据应当是**我们给的读数 + 这条新闻原文**，
- * 不是它自己去搜来的说法（那是「拿搜索当依据」，2026-12-09 口径）。
+ * `web_search` 也给（用户 2026-12-09：「正文拿不到时申猴要有 websearch 的能力」）：
+ * 三级兜底的最后一级——原文链接抓不到时按标题搜同一件事，一次运行最多 1 次，
+ * 搜到的内容只用于「发生了什么」那一段并标明来源，不当成我们的读数。
  */
 export function newsSentimentAllowedToolsOfRole(): readonly string[] {
   const role = agentRoles.find(candidate => candidate.zodiacKey === 'news-sentiment')
   // 名字取自平台那份内置工具名常量，不另写字符串（改名时编译期就断）。
-  const webFetch = assistantWebSearchToolNames.find(name => name === 'web_fetch')
-  return Object.freeze([...newsVerificationToolNames(role?.toolIds ?? []), ...(webFetch === undefined ? [] : [webFetch])])
+  const webTools = assistantWebSearchToolNames.filter(name => name === 'web_fetch' || name === 'web_search')
+  return Object.freeze([...newsVerificationToolNames(role?.toolIds ?? []), ...webTools])
 }
 
 /** 这一档该给哪些工具：只有宏观那档给联网，其余返回 undefined（＝沿用 bot 自己那套，行为不变）。 */

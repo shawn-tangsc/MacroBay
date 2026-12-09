@@ -4,7 +4,7 @@ import {
   NEWS_SENTIMENT_BODY_SOURCE_IDS,
   type NewsDocumentRecord
 } from '../schema/newsSentiment'
-import { extractNewsBody } from './newsDocumentExtractor'
+import { extractNewsBody, isNewsBodyUsable } from './newsDocumentExtractor'
 import { binanceAnnouncementCodeFromUrl, binanceAnnouncementDetailUrl, extractBinanceAnnouncementBody } from './binanceAnnouncementBody'
 import {
   binanceSquareContentDetailUrl,
@@ -67,7 +67,8 @@ export function createNewsSentimentEnrichmentService(deps: {
           continue
         }
         const existing = deps.store.getDocument(itemId)
-        if (existing?.state === 'available') {
+        // 「有正文且够长」才算已抓过；`too-short` 现在也可能带正文（2026-12-09）。
+        if (isNewsBodyUsable(existing)) {
           skipped += 1
           continue
         }
@@ -115,7 +116,8 @@ export function createNewsSentimentEnrichmentService(deps: {
             bodyChars: extracted.chars,
             state: extracted.state
           })
-          if (extracted.state === 'available') available += 1
+          // 计数按**可用性**分，不按状态名：`too-short` 带 50 字以上正文时算可用（偏短）。
+          if (isNewsBodyUsable({ state: extracted.state, bodyText: extracted.text, bodyChars: extracted.chars })) available += 1
           else tooShort += 1
         } catch {
           deps.store.upsertDocument(failedDocument(item, url, 'fetch-failed', deps.now()))

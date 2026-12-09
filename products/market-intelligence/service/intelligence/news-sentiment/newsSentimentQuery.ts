@@ -1,4 +1,5 @@
 import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
+import { isNewsBodyUsable } from './newsDocumentExtractor'
 import { aggregateSentimentSignals } from '../application/sentimentScoring'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { SentimentSignalInput } from '../schema/intelligenceSentiment'
@@ -272,7 +273,7 @@ export function createNewsSentimentQuery(deps: {
       const document = deps.store.getDocument(input.itemId)
       return {
         ...toItemView(row, item),
-        ...(document?.state === 'available' && document.bodyText
+        ...(isNewsBodyUsable(document) && document?.bodyText
           ? { bodyExcerpt: document.bodyText.slice(0, 8_000) }
           : {}),
         asOf

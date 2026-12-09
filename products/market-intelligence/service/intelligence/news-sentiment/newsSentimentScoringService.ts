@@ -1,8 +1,8 @@
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
-
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
+import { isNewsBodyUsable } from './newsDocumentExtractor'
 import {
   NEWS_SENTIMENT_CAVEATS,
   NEWS_SENTIMENT_SOURCE_IDS,
@@ -275,7 +275,7 @@ export function createNewsSentimentScoringService(deps: {
           continue
         }
         const document = deps.store.getDocument(item.itemId)
-        const hasBody = document?.state === 'available' && Boolean(document.bodyText)
+        const hasBody = isNewsBodyUsable(document)
         const body = hasBody ? document!.bodyText! : `${item.title}\n${item.summary ?? ''}`
         const bodyCaveats = hasBody ? [] : [NEWS_SENTIMENT_CAVEATS.bodyLimited]
 
