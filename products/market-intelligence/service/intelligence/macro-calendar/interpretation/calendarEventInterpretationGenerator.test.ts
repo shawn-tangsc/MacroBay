@@ -61,6 +61,40 @@ const ok = (text: string) => async () => ({
   trace: { taskId: 't', providerId: 'p', modelId: 'm', durationMs: 1 }
 })
 
+/**
+ * 正文里的发布时刻（用户 2026-12-09「12:00 UTC / 14:45 UTC」那种错的根）：
+ * 时刻只能引 `scheduled-at`。**对不上不拦稿、只记录**——AGENTS「Never Gate AI Output Behind A Rule」
+ * 无例外；记录要能回答「哪一句、写的什么、正确是什么」，模型下次才改得动。
+ */
+it('正文写错发布时刻：正文照发 + 记录里有句子/写的时刻/正确时刻', async () => {
+  const logged: string[] = []
+  const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })
+  try {
+    const withTime = { ...facts, scheduledAt: '2026-11-13T13:30:00.000Z' }
+    const h = harness(ok('美国 10 月 CPI 于 12:00 UTC 发布，年率 3.2%，高于预期的 3.1%。'))
+    const result = await h.generate({
+      buildEnvelope: () => buildCalendarInterpretationEnvelope({ event: withTime, history: [] })
+    })
+    expect(result.state).toBe('ready')
+    expect(result.state === 'ready' && result.text).toContain('12:00 UTC')
+    const record = logged.find(line => line.includes('CALENDAR_INTERPRETATION_TIME_MISMATCH')) ?? ''
+    expect(record).toContain('12:00')
+    expect(record).toContain('13:30')          // scheduled-at
+    expect(record).toContain('sentence')
+  } finally { spy.mockRestore() }
+})
+
+it('正文写对时刻：一条记录都没有', async () => {
+  const logged: string[] = []
+  const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })
+  try {
+    const withTime = { ...facts, scheduledAt: '2026-11-13T13:30:00.000Z' }
+    const h = harness(ok('美国 10 月 CPI 于 13:30 UTC 发布，年率 3.2%，高于预期的 3.1%。'))
+    await h.generate({ buildEnvelope: () => buildCalendarInterpretationEnvelope({ event: withTime, history: [] }) })
+    expect(logged.some(line => line.includes('CALENDAR_INTERPRETATION_TIME_MISMATCH'))).toBe(false)
+  } finally { spy.mockRestore() }
+})
+
 describe('calendarEventInterpretation: 生成与复用', () => {
   let h: ReturnType<typeof harness>
   beforeEach(() => { h = harness(async (request) => ({

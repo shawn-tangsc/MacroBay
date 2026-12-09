@@ -119,3 +119,56 @@ export function interpretationTextFits(text: string): boolean {
   return trimmed.length >= calendarInterpretationTextPolicy.minimumChars &&
     trimmed.length <= calendarInterpretationTextPolicy.maximumChars
 }
+
+/**
+ * 正文里的**发布时刻**必须来自该场事件的 `releaseTime`（= `scheduled-at`）；
+ * 拿采集时刻（`observedAt`）冒充发布时刻是最容易错的一处（2026-12-09 盘口那边就报出了
+ * 「12:00 UTC / 14:45 UTC」）。这里**只记录、不拦稿**：对不上也要把正文发出去，只把
+ * 「哪一句、写的什么、正确是什么」留下，模型下次能改。
+ */
+export type CalendarInterpretationTimeMismatch = Readonly<{
+  /** 出现时刻的那一句（给模型看「是哪一句写错了」）。 */
+  sentence: string
+  /** 正文里写的时刻原文（例如 `12:00 UTC`）。 */
+  written: string
+  /** 这场事件真实的发布时刻（`scheduled-at`）；缺席＝源没给，不判。 */
+  scheduledAt: string
+}>
+
+const TIME_TOKEN = /(?:^|[^\d])([01]?\d|2[0-3])[:：]([0-5]\d)(?:\s*(?:UTC|Z|GMT))?/gu
+
+/**
+ * 文里每个「时刻」与发布时刻比对；全部对得上就返回空数组。
+ *
+ * 只比对**时分**，不比对日期与时区写法：正文写「13:30」还是「13:30 UTC」都算对。
+ * 没有 `releaseTime` 时不判（源没给时刻，模型写什么都无从核对）。
+ */
+export function interpretationTimeMismatches(text: string, envelope: unknown): readonly CalendarInterpretationTimeMismatch[] {
+  const scheduledAt = releaseInstantOf(envelope)
+  if (scheduledAt === undefined) return []
+  const expected = `${pad2(scheduledAt.hour)}:${pad2(scheduledAt.minute)}`
+  const mismatches: CalendarInterpretationTimeMismatch[] = []
+  for (const sentence of text.split(/(?<=[。！？!?])|\n/u).map((part) => part.trim()).filter((part) => part !== '')) {
+    for (const match of sentence.matchAll(TIME_TOKEN)) {
+      const written = `${pad2(Number(match[1]))}:${match[2]}`
+      if (written === expected) continue
+      mismatches.push(Object.freeze({ sentence, written: match[0].trim(), scheduledAt: scheduledAt.iso }))
+    }
+  }
+  return mismatches
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+/** 信封里的发布时刻 → UTC 时/分与原文；缺席返回 `undefined`（不猜）。 */
+function releaseInstantOf(envelope: unknown): Readonly<{ hour: number; minute: number; iso: string }> | undefined {
+  const event = (envelope as { event?: { releaseTime?: unknown } } | null | undefined)?.event
+  const iso = event?.releaseTime
+  if (typeof iso !== 'string' || iso.trim() === '') return undefined
+  const parsed = Date.parse(iso)
+  if (!Number.isFinite(parsed)) return undefined
+  const at = new Date(parsed)
+  return { hour: at.getUTCHours(), minute: at.getUTCMinutes(), iso }
+}

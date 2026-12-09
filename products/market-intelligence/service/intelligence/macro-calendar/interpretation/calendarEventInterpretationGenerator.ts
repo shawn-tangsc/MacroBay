@@ -4,7 +4,7 @@ import type { StructuredModelTaskResult } from '@platform/ai/invocation/structur
 
 import {
   calendarInterpretationDataKey, calendarInterpretationFailureCodes, calendarInterpretationTier,
-  interpretationCitesOnlyEnvelopeNumbers, interpretationHasOutput, interpretationTextFits,
+  interpretationCitesOnlyEnvelopeNumbers, interpretationHasOutput, interpretationTextFits, interpretationTimeMismatches,
   type CalendarInterpretationFailureCode, type CalendarInterpretationValues
 } from './calendarEventInterpretationPolicy'
 import {
@@ -134,6 +134,19 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     }
     if (!interpretationCitesOnlyEnvelopeNumbers(text, frozen.envelope)) {
       console.log(JSON.stringify({ marker: 'CALENDAR_INTERPRETATION_UNMATCHED_NUMBERS', eventKey: input.eventKey, text: text.slice(0, 200) }))
+    }
+    /**
+     * 发布时刻对不上：**记一条、正文照发**（AGENTS「Never Gate AI Output Behind A Rule」）。
+     * 记录要能回答「哪一句、写的什么、正确是什么」，模型下次能改；这里不判失败、不换句。
+     */
+    for (const mismatch of interpretationTimeMismatches(text, frozen.envelope)) {
+      console.log(JSON.stringify({
+        marker: 'CALENDAR_INTERPRETATION_TIME_MISMATCH',
+        eventKey: input.eventKey,
+        sentence: mismatch.sentence,
+        written: mismatch.written,
+        scheduledAt: mismatch.scheduledAt
+      }))
     }
     const generatedAt = deps.now()
     writeCalendarInterpretation(deps.database, {

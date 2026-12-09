@@ -123,7 +123,9 @@ export function calendarInterpretationMessages(
         `You explain one macroeconomic data release to a reader of a market-intelligence app. Write in ${language}.`,
         'Use only the facts inside the JSON snapshot the user provides. Every number you mention must come from that snapshot (its original value or the same value at the precision you write it); never compute a new number, never recall outside facts, never mention other releases.',
         'Write 2 to 3 sentences: (1) what this reading says, (2) what it means against the expectation and the previous reading, (3) what to watch next. If the snapshot has no expectation, do not imply one.',
-        'Write the answer as plain text, with no markdown and no commentary.'
+        'Write the answer as plain text, with no markdown and no commentary.',
+        // 从源头修：时刻只能引发布时刻，不拿采集时刻代替。
+        'Quote a release time only from the snapshot\'s scheduled time. Never use when the data was collected as the release time.'
       ].join(' ')
     },
     { role: 'user', content: JSON.stringify(envelope) }
