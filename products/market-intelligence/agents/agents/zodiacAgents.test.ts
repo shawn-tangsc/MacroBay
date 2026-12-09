@@ -220,6 +220,13 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('交之前五查')
     expect(write).toContain('以这一页的顺序为准')
     expect(write).toContain('R1–R117')
+    // 用户 2026-12-10：标题不按定义写（只有事件、没有情绪冲击）——两件齐，缺一不合格。
+    // 断「两件齐、缺一不合格」整句：只断「两件齐」会被下面的例句「两件齐＝…」满足（假绿）。
+    expect(write).toContain('两件齐、缺一不合格')
+    expect(write).toContain('按汉字计')
+    expect(write).toContain('可机器一台都不存在')
+    expect(write).toContain('含情绪＋事件')
+    expect(write).toContain('情绪那半没写')
     // 用户 2026-12-10：素材是分析结论时，巳蛇照素材版式写回了报告——原料不等于成品模板。
     expect(write).toContain('素材是原料')
     expect(write).toContain('不继承版式')
