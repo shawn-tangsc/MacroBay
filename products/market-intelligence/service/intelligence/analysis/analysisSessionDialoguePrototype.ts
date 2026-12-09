@@ -326,11 +326,22 @@ export function sessionNarrativeBodyOf(summary: Readonly<{
   })
 }
 
-/** Q4 的两行固定形状：`建议：…` / `避免：…`。 */
+/**
+ * Q4 的两行固定形状：`建议：…` / `避免：…`。
+ *
+ * **这是解析，不是判定**（用户 2026-12-09：不许拿写法卡正文的输出）。所以：
+ * - 认得的写法放宽到 markdown 加粗、「建议如下」「建议——」「建议 …」这几种常见形态；
+ * - 真拆不出来也**不判模型写错**：原文照旧进正文（`narrative.plan`），两行动作由调用方
+ *   写一句「没能拆出这一行」的具名缺口，而不是说「没有可用的回答」。
+ */
 export function parsePlanLines(text: string): Readonly<{ suggested?: string; avoid?: string }> {
-  const suggested = /建议[：:]\s*(.+)/u.exec(text)?.[1]?.trim()
-  const avoid = /避免[：:]\s*(.+)/u.exec(text)?.[1]?.trim()
-  return { ...(suggested === undefined ? {} : { suggested }), ...(avoid === undefined ? {} : { avoid }) }
+  const lineOf = (label: string): string | undefined => {
+    const pattern = new RegExp(`^[\\s>*#]*${label}[^\\n：:]{0,4}?[：:、—–-]?\\s*(.+)$`, 'mu')
+    return pattern.exec(text)?.[1]?.trim()
+  }
+  const suggested = lineOf('建议')
+  const avoid = lineOf('避免')
+  return { ...(suggested === undefined || suggested === '' ? {} : { suggested }), ...(avoid === undefined || avoid === '' ? {} : { avoid }) }
 }
 
 /** 每轮消息：只问一件，附该问自己的输出约定。 */
@@ -396,12 +407,12 @@ export function parseSessionOpenChip(text: string): SessionOpenChip {
 /**
  * 散文里的百分比必须能在本次快照里找到出处；找不到就点名「哪一句、哪个数」。
  *
- * 只核**百分比**（`12.4%` 这种）：整数金额、点位、条数不是判据，误杀比漏判更贵。
+ * **这是事实核对，不是写法判定**（用户 2026-12-09：不许拿规则卡 AI 的正文）。
+ * 判据只有一条：这个数在本次冻结快照里有没有出处。它写几位小数、用哪种说法，都不是罪——
+ * 所以要拿「正文写的那个数」和「快照值按同样位数舍入后的数」比：相等就说明它是某个真实读数
+ * 的写法，放行；快照里根本没有这个量级的数才入缺口。
  *
- * **比对按正文写的那位小数**（Chief 2026-12-09 定）：正文写 `0.0075%`，快照值 `0.007514` 舍入到
- * 四位小数就是 `0.0075`，算有出处；写 `0.01%` 对 `0.006574` 同理。这是「给原始精度 + 要求按
- * 有效数字写」的配套：不给这一点余量，模型照规则写的数会被自己判成编造。
- * **不放松成模糊相近**——舍入口径之外差一点，就是查无出处。
+ * 只核**百分比**（`12.4%` 这种）：整数金额、点位、条数不是判据，误杀比漏判更贵。
  */
 export function untracedProseNumber(input: Readonly<{
   text: string

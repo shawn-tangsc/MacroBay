@@ -107,15 +107,13 @@ function reasoningEvidenceIds(output: ValidatedAnalysisModelOutput): ReadonlySet
 export function missingTriggerFocus(output: ValidatedAnalysisModelOutput, focus: TriggerFocus): boolean {
   if (focus.mode.startsWith('not-applicable')) return false
   const cited = reasoningEvidenceIds(output)
-  const prose = `${output.conclusion.change}\n${output.conclusion.causalChain}`
-  const strict = focus.mode === 'strict'
-  return !focus.triggers.some(trigger => {
-    if (!cited.has(trigger.evidenceRefId)) return false
-    if (!strict) return true
-    // Substring of the data's own subject on purpose: a synonym or token match is what a model
-    // slips past, while the evidence citation is a closed set it cannot invent.
-    return typeof trigger.subject === 'string' && trigger.subject.length > 0 && prose.includes(trigger.subject)
-  })
+  /**
+   * **只认证据引用，不认措辞**（用户 2026-12-10：凡是「因为 AI 写的内容」判断这一段用不用的，
+   * 要么删、要么改成回问，不许拦）。这里原来还要求正文里**逐字出现**触发主体的原串
+   * （`prose.includes(trigger.subject)`）——那是纯写法判定：换个同义词、拆成两句话说，同一件事
+   * 就被判成没回答。证据引用是闭集（模型编不出 ref），已经足够回答「有没有引用到触发的那条腿」。
+   */
+  return !focus.triggers.some(trigger => cited.has(trigger.evidenceRefId))
 }
 
 /** Kept for callers that only hold a conclusion; the criterion never reads anything else. */

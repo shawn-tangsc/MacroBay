@@ -86,14 +86,17 @@ describe('盘口五问编排', () => {
     expect(result.kind).toBe('ok')
   })
 
-  it('still rejects a number the frozen snapshot does not carry', async () => {
+  it('keeps a number the snapshot does not carry, without gating or a visible note', async () => {
     const input = deps({
       previous: '过去 8 小时 BTC 涨 2.79%。',
       judgement: '这波由持仓回补带动，涨幅 9.99%。',
       expectation: '偏震荡。', plan: '建议：a\n避免：b', chip: '方向：震荡'
     })
-    const rejected = await runSessionOpenDialogue({ ...input.deps, snapshotNumbers: [2.2830498339715954, 2.79] })
-    expect(rejected).toMatchObject({ kind: 'failed', questionId: 'judgement', reason: 'number-not-traced' })
+    const kept = await runSessionOpenDialogue({ ...input.deps, snapshotNumbers: [2.2830498339715954, 2.79] })
+    expect(kept.kind).toBe('ok')
+    if (kept.kind !== 'ok') return
+    expect(kept.narrative.judgement).toContain('9.99%')
+    expect(kept.gaps).toEqual([])
   })
 
   /**
@@ -118,6 +121,7 @@ describe('盘口五问编排', () => {
     expect(result.kind).toBe('ok')
     // 重试用的是**同一问**、新的 call_index（io 表的唯一键是 run+call_index，不能复用）。
     expect(calls.slice(0, 2)).toEqual(['previous#1', 'previous#2'])
+    // 每问**只调用一次**（用户 2026-12-10 10:4x 撤掉了自检回问）+ 那次超时重试 = 6 次。
     expect(calls).toHaveLength(6)
   })
 
@@ -149,7 +153,7 @@ describe('盘口五问编排', () => {
    * Q3/Q5 是缺口段：数字核不到出处时**不整条失败**（19:45 那次是 Q4，但那一步的判据对
    * 所有 gap 段都太严：一处写错就把整条判死）。
    */
-  it('gaps a non-fatal section instead of failing the whole run when its number is untraced', async () => {
+  it('keeps the section and only records the untraced number (no gating, no note)', async () => {
     const result = await runSessionOpenDialogue(deps({
       previous: '过去 8 小时 BTC 涨 0.31%。',
       judgement: '杠杆在加仓。',
@@ -158,7 +162,9 @@ describe('盘口五问编排', () => {
     }).deps)
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(result.narrative.expectation).toContain('这次没拿到')
+    // 用户 2026-12-10：数字对不上**不删段、不判失败、也不给读者加标注**——原文照发，只进内部记录。
+    expect(result.narrative.expectation).toContain('9.9%')
+    expect(result.gaps).toEqual([])
   })
 
   it('publishes a run whose chip never came back, leaving the direction open', async () => {
@@ -172,13 +178,16 @@ describe('盘口五问编排', () => {
     expect(result.narrative.direction).toBeUndefined()
   })
 
-  it('rejects an answer whose percentage the snapshot does not carry, naming it', async () => {
+  it('no longer fails the run over an untraced number: it publishes the passage unchanged', async () => {
     const result = await runSessionOpenDialogue(deps({
       previous: '上一轮 15 分钟从 -0.16% 转到 3.7%。',
       judgement: 'x', expectation: 'x', plan: '建议：a\n避免：b', chip: '方向：震荡'
     }).deps)
-    expect(result).toMatchObject({ kind: 'failed', questionId: 'previous', reason: 'number-not-traced' })
-    expect((result as { detail?: string }).detail).toContain('3.7%')
+    // 用户 2026-12-10：**整条失败只由形状触发**。数字对不上 → 照常发布，正文原样，缺口栏不出现。
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.narrative.previous).toContain('3.7%')
+    expect(result.gaps).toEqual([])
   })
 })
 
@@ -206,7 +215,10 @@ describe('发布解读七问', () => {
       questions: calendarEventQuestionSet,
       language: 'zh-CN', slices: [], snapshotNumbers: [3.3, 3.2, 3.1, 1.92, 2.0, 42, 6, 0.8], now: () => 0, invoke: invoke(order)
     })
-    expect(order).toEqual(['event', 'variables', 'transmission', 'pricing', 'scenarios', 'plan', 'chip'])
+    // 每问**一次**调用（不许追加引导式提问）；顺序按问走。
+    expect(order).toHaveLength(7)
+    expect(order.filter((id, index) => order.indexOf(id) === index))
+      .toEqual(['event', 'variables', 'transmission', 'pricing', 'scenarios', 'plan', 'chip'])
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     expect(result.answers.event).toContain('3.3%')

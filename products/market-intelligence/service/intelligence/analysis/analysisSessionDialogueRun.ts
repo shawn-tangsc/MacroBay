@@ -76,6 +76,16 @@ export type SessionDialogueDeps = Readonly<{
   now: () => number
   /** 某一问重试了：留痕（超时重试必须能查到，不然一次超时会被当成模型没答）。 */
   onRetry?: (input: Readonly<{ questionId: SessionOpenQuestionId; attempt: number; errorCode: string }>) => void
+  /**
+   * 内部记录（用户 2026-12-10 10:4x）：正文里哪个数在本次读数里没核到出处。
+   *
+   * **只记录**：不改正文、不丢段、不判失败、不给读者加标注，也不回问（回问就是引导）。
+   */
+  onUnchecked?: (input: Readonly<{
+    questionId: SessionOpenQuestionId
+    number: string
+    sentence: string
+  }>) => void
   /** 每问答完的回调（落 io / trace，满足「有一个录一个」）。 */
   /** 某一段写了缺口：原因具名留痕（整条照发，但「哪一段为什么缺」必须查得到）。 */
   onGap?: (input: Readonly<{ questionId: SessionOpenQuestionId; reason: string; detail?: string }>) => void
@@ -245,20 +255,19 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     // 「AI 输出只查事实与结构」冲突——这条规矩归提示词 + 评审，代码不再兜这一道。
     // 数字核出处：整个回答里每个百分比都要能在本次快照找到；该问给了专属清单就只认那一份。
     /**
-     * **按整份冻结快照比对**（用户 2026-12-09 09:5x）：同一个快照里的数，在任何一问写出来都算有出处。
+     * **只记录，不回问、不拦**（用户 2026-12-10 10:4x：
+     * 「就算有问题，也不做引导式提问，让 AI 给出对应的说法，你记录下来就好了」）。
      *
-     * 以前按「这一问的切片」比对，于是模型在第一问算出的 2.28%、第二问复述同一份快照里的读数，
-     * 会被判成「查无出处」——把真数判成编造，比漏判一次更糟，读者看到的是「解析失败」。
-     * 切片的作用是**控制给模型看什么**（拿 24 小时假装 8 小时的压力在提示词那一侧），不是判罪：
-     * 写一个快照里根本没有的数，照样红。
+     * 模型每一问**只调用一次**：不追加「改一下」的提问（那本身就是引导）、不改它的正文、
+     * 不丢段、不判失败、不给读者加标注。核不到出处的那个数只进内部记录（`onUnchecked`），
+     * 供事后统计「模型自己写对的比例」。
+     *
+     * 出处按**整份冻结快照**核（用户 2026-12-09）：同一个快照里的数，在任何一问写出来都算有出处；
+     * 切片只决定给模型看什么，不是判它有罪。
      */
     const untraced = untracedProseNumber({ text, snapshotNumbers: deps.snapshotNumbers })
     if (untraced !== undefined) {
-      const detail = `${untraced.number} @ ${untraced.sentence}`
-      // 命中的那个数单独交出去：失败码要靠它说清「哪个数编的」，不是只报一个原因。
-      if (fatal) return { kind: 'failed', questionId: question.id, reason: 'number-not-traced', detail, detailValue: untraced.number }
-      gapOf('number-not-traced', detail)
-      continue
+      deps.onUnchecked?.({ questionId: question.id, number: untraced.number, sentence: untraced.sentence })
     }
     answers.push({ id: question.id, text })
     deps.onAnswered?.({ questionId: question.id, text, ms, promptBytes, attempts })
