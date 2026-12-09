@@ -127,6 +127,20 @@ export function createDshAnalysisInvocation(deps: Readonly<{
         trace: traceOf(request.taskId, startedAt, runtime.botId, code)
       }
     }
+    // 用量埋点（用户 2026-12-10）：快照里能拿到什么就记什么；拿不到写 absent，不编 0。
+    // 这是「238M 花在哪」的唯一原始依据——历史累积与工具轮次得靠它分辨。
+    // 这份端口类型是收窄过的（只声明分析用得到的两三个方法）：读取用量走可选能力探测，
+    // 没有这个方法就记 absent——不为了埋点去扩端口契约。
+    const progressReader = (runtime.port as { readProgress?: (runId: string) => Promise<Readonly<{ events: number; usage: number | null }> | undefined> }).readProgress
+    const progress = progressReader === undefined ? undefined : await progressReader(result.runId).catch(() => undefined)
+    console.log(JSON.stringify({
+      marker: 'MI_DSH_RUN_USAGE', taskId: request.taskId, runId: result.runId,
+      fieldNames: result.fieldNames,
+      toolCalls: result.toolCalls === undefined ? 'absent' : result.toolCalls.length,
+      events: progress?.events ?? 'absent',
+      usage: progress?.usage ?? 'absent',
+      durationMs: now() - startedAt
+    }))
     return { ok: true, text: result.outcome.text, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
   }
 

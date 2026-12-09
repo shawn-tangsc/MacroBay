@@ -99,3 +99,41 @@ describe('DSH 分析作者', () => {
       .toEqual(['analysis:run-1:1', 'analysis:run-1:2'])
   })
 })
+
+describe('用量埋点（用户 2026-12-10：先测再改）', () => {
+  it('logs the run snapshot fields, tool calls, events and usage; absent is written as absent', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const runtime = {
+      port: {
+        startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
+        invoke: vi.fn(async () => ({
+          outcome: { state: 'completed' as const, runId: 'run-9', text: 'ok' },
+          runId: 'run-9', replayed: false, mode: 'queued' as const,
+          fieldNames: ['output', 'usage'], toolCalls: [{ name: 'web_fetch', callId: 'c1' }]
+        })),
+        readProgress: vi.fn(async () => ({ events: 12, usage: 34567 }))
+      },
+      botId: 'session-monkey'
+    }
+    const invocation = createDshAnalysisInvocation({ resolveRuntime: async () => runtime, timeoutMs: 1_000 })
+    await invocation.invokeText({ taskId: 'mi-ar-1', messages: [{ role: 'user', content: 'q' }] })
+    const line = log.mock.calls.map(call => call.map(String).join(' ')).find(text => text.includes('MI_DSH_RUN_USAGE'))!
+    log.mockRestore()
+    expect(line).toContain('"toolCalls":1')
+    expect(line).toContain('"events":12')
+    expect(line).toContain('"usage":34567')
+    expect(line).toContain('"fieldNames":["output","usage"]')
+  })
+
+  it('writes absent — never 0 — when the port cannot report usage', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const runtime = runtimeOf({ state: 'completed', runId: 'run-1', text: 'ok' })
+    const invocation = createDshAnalysisInvocation({ resolveRuntime: async () => runtime, timeoutMs: 1_000 })
+    await invocation.invokeText({ taskId: 'mi-ar-2', messages: [{ role: 'user', content: 'q' }] })
+    const line = log.mock.calls.map(call => call.map(String).join(' ')).find(text => text.includes('MI_DSH_RUN_USAGE'))!
+    log.mockRestore()
+    expect(line).toContain('"usage":"absent"')
+    expect(line).toContain('"events":"absent"')
+    expect(line).toContain('"toolCalls":"absent"')
+  })
+})
