@@ -91,6 +91,15 @@ function signal(
 }
 
 /**
+ * 证据里那两格的取值（**数字**，见 `ModuleSignal['values']`：`Record<string, number>`，写不了字符串）。
+ *
+ * 剧本名不写进证据：那是渲染层的读者文案（`productText` 的 `reading.scenarios`），
+ * 服务侧再存一份就是第二份文案，改一处忘一处。渲染层拿 `previousScenarioIndex` / `scenarioIndex`
+ * 去 `readingScenarioIds` 查序号 → 剧本 id → 读者名，一条链只有一处定义。
+ */
+export const READING_CHANGE = Object.freeze({ flip: 0, noMatch: 1 } as const)
+
+/**
  * 这一拍的变化，最多一条（两种规则互斥，不会同一拍同时报）。
  *
  * `values` 带出「从哪个剧本到哪个剧本」的序号（`-1` 表示那一端不是某个剧本：`no-match` 或从未落地过），
@@ -109,7 +118,9 @@ export function readingChangeSignals(tick: ReadingChangeTick): readonly ModuleSi
     if (tick.previous !== null && previousScenario === null) return Object.freeze([])
     const produced = signal('no-match', 'no-match', observedAt, Object.freeze({
       previousScenarioIndex: previousIndex,
-      scenarioIndex: -1
+      scenarioIndex: -1,
+      readingChange: READING_CHANGE.noMatch,
+      previousLanded: tick.previous === null ? 0 : 1
     }))
     return produced === undefined ? Object.freeze([]) : Object.freeze([produced])
   }
@@ -119,7 +130,11 @@ export function readingChangeSignals(tick: ReadingChangeTick): readonly ModuleSi
   if (previousScenario === tick.current.scenario) return Object.freeze([])
   const produced = signal('flip', tick.current.scenario, observedAt, Object.freeze({
     previousScenarioIndex: previousIndex,
-    scenarioIndex: currentIndex
+    scenarioIndex: currentIndex,
+    // 供渲染层直接说人话（2026-12-10）：0 = 换成了另一种，1 = 凑不成组合。
+    readingChange: READING_CHANGE.flip,
+    // 「那一端是 -1」有两种意思：之前落地过但不像任何剧本，或从来没落地过。这一格把它们分开。
+    previousLanded: tick.previous === null ? 0 : 1
   }))
   return produced === undefined ? Object.freeze([]) : Object.freeze([produced])
 }
