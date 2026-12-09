@@ -15,12 +15,13 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { findCallers, programFiles } from './pre-commit-callers.mts'
 import { fileSizeCheckVerdict, mergeSizePaths } from './pre-commit-file-size.mts'
+import { guardRunOutcome, pickNode, requiredNodeMajor } from './pre-commit-node.mts'
 import { notCheckedVerdict } from './pre-commit-not-checked.mts'
 import { filesWithUnstagedChanges } from './pre-commit-unstaged.mts'
 import { materializeCommitTree, readDeletedPaths } from './pre-commit-tree.mts'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { performance } from 'node:perf_hooks'
 
@@ -98,6 +99,95 @@ try {
 }
 
 /**
+ * 选 node：**不依赖调用方 shell 的 PATH**（2026-12-10）。
+ *
+ * 事故：守卫那步用 `node_modules/.bin/vitest`，shim 是 `#!/usr/bin/env node`，于是走 PATH 里那个
+ * v19.6.0；`.nvmrc` 与 `engines.node` 都要求 ≥22，v19 下 vitest 4 `ERR_REQUIRE_ESM` 起不来，
+ * 输出里没有任何本笔文件路径，归属判据便读成「红在别人那里」——**整步静默放行**。
+ *
+ * 下限只读仓库声明；找不到满足下限的 node 就阻塞（凑合用等于把门禁关掉）。
+ */
+function readIfPresent(path: string): string | undefined {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return undefined
+  }
+}
+
+const nodeFloor = requiredNodeMajor({
+  enginesNode: (() => {
+    try {
+      return (JSON.parse(readIfPresent(join(root, 'package.json')) ?? '{}') as { engines?: { node?: string } }).engines?.node
+    } catch {
+      return undefined
+    }
+  })(),
+  nvmrc: readIfPresent(join(root, '.nvmrc'))
+})
+
+const nvmMajor = (() => {
+  const raw = (readIfPresent(join(root, '.nvmrc')) ?? '').trim()
+  const match = /v?(\d+)/u.exec(raw)
+  return match === null ? undefined : Number(match[1])
+})()
+
+if (nodeFloor === undefined) {
+  const verdict = notCheckedVerdict('仓库没有声明 node 版本下限（`engines.node` / `.nvmrc` 都读不到）')
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+  process.exit(1)
+}
+
+/** 当前进程自己排第一：能不换就不换，换 node 等于让子进程与钩子跑在不同运行时上。 */
+function nodeCandidate(bin: string): { bin: string; version: string | undefined } {
+  try {
+    return { bin, version: execFileSync(bin, ['-v'], { encoding: 'utf8' }).trim() }
+  } catch {
+    return { bin, version: undefined }
+  }
+}
+
+const nvmNodes = ((): string[] => {
+  const base = join(process.env.HOME ?? '', '.nvm', 'versions', 'node')
+  try {
+    return readdirSync(base).sort().reverse().map((dir) => join(base, dir, 'bin', 'node'))
+  } catch {
+    return []
+  }
+})()
+
+const chosenNode = pickNode(
+  [
+    nodeCandidate(process.execPath),
+    ...nvmNodes.map(nodeCandidate),
+    nodeCandidate('/opt/homebrew/bin/node'),
+    nodeCandidate('/usr/local/bin/node'),
+    nodeCandidate('/usr/bin/node')
+  ].filter((candidate, index, all) => all.findIndex((other) => other.bin === candidate.bin) === index && existsSync(candidate.bin)),
+  nodeFloor,
+  // `.nvmrc` 写了确切大版本时优先它，别因为机器上还装了更新的就把声明当摆设。
+  nvmMajor
+)
+
+if (chosenNode === undefined) {
+  const verdict = notCheckedVerdict(
+    `找不到 node ≥ ${nodeFloor}（\`engines.node\` / \`.nvmrc\` 的下限），这次无法可靠地跑任何检查`,
+    `当前进程：${process.execPath}（${process.version}）；已尝试：${[process.execPath, ...nvmNodes, '/usr/local/bin/node'].slice(0, 6).join('、')}`
+  )
+  for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+  process.exit(1)
+}
+
+/**
+ * 把选中的 node 放到 PATH 最前：`.bin/*` 的 shim 都是 `#!/usr/bin/env node`，一条 PATH 就覆盖
+ * vitest / tsx / tsc 三个子进程，不必分别改成「node + JS 入口」（那样每处都要知道包的入口文件名）。
+ */
+process.env.PATH = [dirname(chosenNode.bin), process.env.PATH ?? ''].filter((part) => part !== '').join(delimiter)
+if (dirname(chosenNode.bin) !== dirname(process.execPath)) {
+  say(`钩子改用 node ${chosenNode.version}（当前进程 ${process.version} 低于声明下限 ${nodeFloor}）`)
+}
+
+/**
  * 本次提交涉及哪些路径。`git commit -- <path>` 会用一个**临时索引**，`--cached` 读到的就是那一份；
  * 所以这里不用 `git status`（它会混进别人未暂存的改动）。
  */
@@ -162,7 +252,19 @@ if (drifted.length > 0) {
 }
 
 // ── 1. 按目录扫的守卫（组件四条 + 全仓五条）：红了也要看是谁的文件 ──────────────────────
-const guard = spawnSync('node_modules/.bin/vitest', ['run', ...GUARDS], {
+/**
+ * 让 vitest 同时写一份 json 报告：默认报告给人看，json 用来判「它到底跑起来了没有」。
+ *
+ * 这条判据必须来自机器产物。用「输出里出现守卫路径」判会被骗——守卫路径写错时 vitest 会把
+ * 传进去的过滤器回显在报错里（2026-12-10 实测）。
+ */
+const guardReportDir = mkdtempSync(join(tmpdir(), 'macrobay-guards-'))
+const guardReportPath = join(guardReportDir, 'guards.json')
+// 一次性清理：成功、失败、后面任何一步 exit 都会走到（否则 /tmp 里每次提交留一个目录）。
+process.on('exit', () => { try { rmSync(guardReportDir, { recursive: true, force: true }) } catch { /* 清理失败不改判定 */ } })
+const guard = spawnSync('node_modules/.bin/vitest', [
+  'run', '--reporter=default', '--reporter=json', `--outputFile.json=${guardReportPath}`, ...GUARDS
+], {
   cwd: root,
   encoding: 'utf8',
   timeout: remaining()
@@ -174,6 +276,34 @@ if (guard.error !== undefined && guard.error !== null && (guard.error as NodeJS.
 
 if (guard.status !== 0) {
   const guardOutput = `${guard.stdout ?? ''}${guard.stderr ?? ''}`
+  /**
+   * **先判它跑没跑起来**，再判红在谁头上（2026-12-10）。
+   *
+   * 起不来也是非零退出码，而下面的归属判据会把「输出里没有本笔文件」读成「红在别人的文件上」——
+   * 于是整步静默放行。实测：PATH 里是 v19.6.0 时 vitest 4 `ERR_REQUIRE_ESM` 起不来，
+   * 输出里一个守卫文件都没有，钩子照样说「都不在本次提交的文件里」。
+   *
+   * 判据用我们自己的 `GUARDS` 清单（来源数据，不是猜措辞）：一个都没出现 = 没跑出结论 = 拦。
+   */
+  const guardReport = ((): { reportExists: boolean; totalTests: number | undefined } => {
+    try {
+      const parsed = JSON.parse(readFileSync(guardReportPath, 'utf8')) as { numTotalTests?: unknown }
+      return { reportExists: true, totalTests: typeof parsed.numTotalTests === 'number' ? parsed.numTotalTests : undefined }
+    } catch {
+      return { reportExists: false, totalTests: undefined }
+    }
+  })()
+  const guardOutcome = guardRunOutcome(guardReport)
+  if (guardOutcome !== 'ran') {
+    const verdict = notCheckedVerdict(
+      guardOutcome === 'not-run'
+        ? '守卫没能跑起来（没有写出任何结果，通常是 node 版本不对）'
+        : '守卫跑起来了，但一条用例都没执行（守卫路径写错时也会这样）',
+      guardOutput.trim().split('\n').slice(0, 8).join('\n')
+    )
+    for (const line of verdict.lines) console.error(`[pre-commit] ${line}`)
+    process.exit(1)
+  }
   /**
    * 守卫红在别人的文件上时同样不拦：它扫的是目录，不是「这一笔」。
    *
@@ -278,7 +408,7 @@ const timedOut = (result: ReturnType<typeof spawnSync>): boolean =>
 // 预算给到 10s 只是兜底（远低于钩子总预算），绕过必须显式：`SKIP_PRE_COMMIT=1`。
 const SIZE_BUDGET_MS = 10_000
 const sizeStart = performance.now()
-const sizeCheck = spawnSync(process.execPath, [join(HOOK_SCRIPTS, 'check-file-size.mjs')], {
+const sizeCheck = spawnSync(chosenNode.bin, [join(HOOK_SCRIPTS, 'check-file-size.mjs')], {
   cwd: treeRoot,
   encoding: 'utf8',
   timeout: SIZE_BUDGET_MS,
