@@ -149,6 +149,27 @@ So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep bot
 
 **The status light never goes inside the `h2` (user, 2026-12-09).** The visual order is "mark → light → name", but the **DOM order must be "mark → name (h2) → light"**: the light is written after the h2 and ordered into position 2 with `order`, so a screen reader reads "card name → state word" and never "normal · open interest". How to land it: the header container carries `data-card-head` (it must be flex), the mark carries `data-card-head-mark` (on the `CardZodiacMark` root, so all five cards get it at once), and the light is wrapped in `data-card-head-light`; the three order rules live in `cardZodiacMark.css`. The light **may not** go inside the h2, and adding an `aria-label` to the h2 to paper over it is equally forbidden.
 
+**The card's light reports whether its sources are reachable, not how fresh the reading is (user, 2026-12-09).**
+
+| Tone | Meaning | Rule |
+|---|---|---|
+| Red `bad` | **every** data source this card depends on is unreachable | all of them unreachable; one reachable is not red |
+| Amber `warn` | some sources unreachable, or some cells not connected → degraded; **stale data is amber too** (source reachable, numbers old, so the cell cannot be read as current) | at least one unreachable / unconnected / stale, and not all unreachable |
+| Green `ok` | every source reachable and the data is new | all reachable, nothing stale |
+| Grey `muted` | every source for the card is not connected / not enabled | all unconnected or disabled |
+
+Two criteria: (1) each card derives its tone from **its own sources**, and **"this read failed" must not stand in for "the source is unreachable"**; (2) one rule lives in **one pure function**, cards never judge on their own.
+
+| Card | Sources it counts |
+|---|---|
+| Rat · market state | the four quote assets (index, BTC, ETH, DXY, gold) + the macro snapshot |
+| Tiger · fear & greed | fear & greed + options skew |
+| Goat · funding | stablecoins + BTC/ETH ETF |
+| Dog · cockpit | open interest, funding rate, ratio, liquidations |
+| Dog · positioning & funding | open interest, funding, ratio, footprint |
+
+**Known conflicts (audit 2026-12-09, fixes dispatched separately)**: the rat card's `crossAssetStatusLightTone`, the goat card's `capitalCardStatusTone` and the cockpit `CockpitCardSlot` all go red on any single failed source, which does not match "all unreachable"; the tiger card's tiers match; the positioning card has no light yet.
+
 **Only the steps 4 / 6 / 8 / 10 / 12 / 16**; any spacing, padding or row height in a card skeleton that is not one of them is a defect. Row heights are the exception: **22** comes from `IconButton sm` in §1 (22, the same step as the mark), **32 / 44** from the dense-row and list-row steps in §3 — three numbers with a source, none of them new.
 
 **Card boundary and in-card lines (2026-12-09, settled after the architect's review).** Lines are two semantic layers; **never write a rule as "at most N lines per card"** — the positioning card has three blocks, the rat card has a table-header line, the goat card has a `thead` line, so a count rule is violated by a normal card before it starts.
