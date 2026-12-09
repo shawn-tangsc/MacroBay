@@ -69,6 +69,8 @@ export type MacroCalendarEvidenceArchiveAppendInput = Omit<
 }
 
 export type MacroCalendarEvidenceArchive = Readonly<{
+  /** 载荷根目录（内容寻址）：值修订归档与证据归档同根，保留作业据此决定落哪儿。 */
+  archiveDirectory: string
   reserve: (maximumBytes: number) => MacroCalendarEvidenceReservation | undefined
   /** 上一次 `reserve` 被拒的原因：上层据此报 `metadata-quota-exceeded` 等独立码，不再折叠兜底。 */
   lastReserveRejection: () => EvidenceReserveRejection | undefined
@@ -171,6 +173,8 @@ export function createMacroCalendarEvidenceArchive(input: Readonly<{
   }
 
   return Object.freeze({
+    /** 载荷根目录：值与证据两类归档同根（保留作业据此决定修订归档落哪儿）。 */
+    archiveDirectory: input.archiveDirectory,
     reserve(maximumBytes) {
       lastRejection = undefined
       if (!Number.isSafeInteger(maximumBytes) || maximumBytes <= 0 ||
