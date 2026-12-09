@@ -49,6 +49,8 @@ const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Obje
  * 日历（`scheduled-at` 等）属日历线；带了它们，模型就会拿别人的数写自己的观察点。
  */
 export const calendarEventProfile: SessionProfile = Object.freeze({
+  // 六段记录的读者顺序（用户 2026-12-09）：意外 → 结构 → 边际 → 定价 → 传导 → 失效。
+  dragonSectionOrder: ['surprise', 'structure', 'marginal', 'pricing', 'transmission', 'invalidation'] as const,
   id: 'calendar-event',
   questions: specsOf(calendarEventQuestions, CALENDAR_EVENT_METRICS, ['event', 'variables'], [], CALENDAR_QUESTION_FAMILIES),
   narrative: {

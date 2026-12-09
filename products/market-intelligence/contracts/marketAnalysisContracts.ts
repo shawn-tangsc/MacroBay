@@ -453,6 +453,11 @@ export type AnalysisSummary = Readonly<{
    * **不是**「六路全空」——不补造、不迁移、不 bump schema。
    */
   fearGreedWork?: FearGreedWork
+  /**
+   * 辰龙（宏观发布解读）一次工作的结构化记录（用户 2026-12-09 批准）：六段 + 证据 + 缺口。
+   * 老记录没有这个键：读侧出 `undefined`，含义是「这条老记录没有结构化记录」，不是「六段全空」。
+   */
+  dragonWork?: import('./marketAnalysisDragonWork').DragonWork
 }>
 
 export type FactClaim = Readonly<{ factId: string; statement: string; evidenceRefIds: readonly string[] }>

@@ -58,6 +58,11 @@ export type SessionQuestionFamily = Readonly<{ zh: string; en: string }>
 
 export type SessionProfile = Readonly<{
   id: SessionProfileId
+  /**
+   * 六段结构化记录的**顺序**（辰龙那档；2026-12-09）：意外 / 结构 / 边际 / 定价 / 传导 / 失效。
+   * 顺序归角色配置，殿不存顺序；没写的档不产六段记录。
+   */
+  dragonSectionOrder?: readonly import('../../../contracts/marketAnalysisDragonWork').DragonSectionKey[]
   questions: readonly SessionQuestionSpec[]
   /**
    * 四段人话的来源与标题：

@@ -1,5 +1,7 @@
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
 import type { SessionProfile } from './analysisSessionProfiles'
+import { dragonWorkOf } from './analysisDragonWork'
+
 import { readRunTriggerEvidence } from './analysisDialogueTriggerInputs'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { decideSignalRevision } from './analysisSignalRevisionPolicy'
@@ -51,6 +53,7 @@ export type DialogueRecord = Readonly<{
     dataCaveats: readonly never[]
     evidenceRefs: readonly never[]
     sessionPlan: Readonly<{ avoid: string; suggested: string }>
+    dragonWork?: import('../../../contracts/marketAnalysisDragonWork').DragonWork
     sessionNarrative: Readonly<Record<string, unknown>>
   }>
 }>
@@ -197,6 +200,16 @@ export function dialogueRecordOf(input: Readonly<{
   const quiet = profile.quiet === true
   const calendarEvent = profile.narrative.labels === 'calendar-event'
   /**
+   * 辰龙六段记录（2026-12-09）：只记录、不拦——没有答案的段就不写这一段，缺了不影响落库；
+   * 缺口只接具名闭集，由调用方给（这里不造缺口）。
+   */
+  const dragonWork = profile.dragonSectionOrder === undefined
+    ? undefined
+    : dragonWorkOf({
+      order: profile.dragonSectionOrder,
+      answers: dialogue.answers as Readonly<Partial<Record<string, string>>>
+    })
+  /**
    * 四段属于哪一档（写进记录，渲染按它选标题）：**每一档都写**（用户 2026-12-07 11:3x）。
    *
    * 原来只写发布解读与资金面，市场状态/恐惧贪婪/持仓不写 kind，渲染就回落到盘口那套标题——
@@ -247,6 +260,7 @@ export function dialogueRecordOf(input: Readonly<{
       scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
       // 短版不给动作两行：空串让渲染层的 `readSessionPlan` 判成「没有这一段」，而不是印出兜底句。
       sessionPlan: quiet ? { suggested: '', avoid: '' } : dialogue.sessionPlan,
+      ...(dragonWork === undefined ? {} : { dragonWork }),
       // 触发句是**结构化**的：正文那一句由渲染层按语言拼，服务端不写死中文；手动触发没有它。
       sessionNarrative: eventNarrative === undefined
         ? { ...dialogue.narrative, ...composed, ...(triggerBasis === undefined ? {} : { trigger: triggerBasis }) }
