@@ -60,6 +60,7 @@ import type { createAgentRuntime } from './agentRuntime'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
 import { createChannelAnswerSourceForChannels } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
+import { wireChannelLateReplies } from './channelLateReplyWiring'
 import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 
 /**
@@ -208,6 +209,13 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
   // 运行审计的批量裁剪（0.4.3 B3）：库句柄在这里，保留期任务在别处注册——经槽传过去，
   // 不让 `app.ts` 为它多两行（受保护接缝只能变小）。
   setChannelRuntimeAuditPrune(() => pruneChannelRuntimeAudits(agentDatabase))
+  // 迟到回复：构造投递 + 把 sink 交给旁路的 feed 事件源（细节见 channelLateReplyWiring）。
+  wireChannelLateReplies({
+    database: agentDatabase,
+    deliver: (request) => channelDeliveryService.deliver(request),
+    log: (event, fields) => log('info', event, fields)
+  })
+
   const channelDispatchRuns = new ChannelDispatchRunRepository(agentDatabase)
   const channelInboundExecutionCoordinator = new ChannelInboundExecutionCoordinator({
     inbound: channelInboundRepository,

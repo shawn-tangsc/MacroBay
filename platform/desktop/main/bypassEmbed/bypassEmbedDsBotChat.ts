@@ -32,6 +32,11 @@
  */
 
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotRoster'
+import {
+  createLateReplyWatcher,
+  noteChannelConversation,
+  parseSseChunk
+} from './bypassEmbedDsBotLateReply'
 
 export type DsBotChatFailureKind =
   | 'child-not-running'
@@ -83,6 +88,22 @@ export type DsBotChatDeps = {
   newRequestId?: () => string
   now?: () => number
   sleep?: (ms: number) => Promise<void>
+}
+
+/** 频道侧交来的迟到回复投递入口（组合根注入；没有就只登记不发）。 */
+let lateReplySink: ((event: { conversationKey: string; text: string; turnId: string }) => Promise<unknown>) | null = null
+const lateReplyWatcher = createLateReplyWatcher({
+  deliver: async (event) => {
+    if (lateReplySink === null) return
+    await lateReplySink(event)
+  }
+})
+let feedStarted = false
+let feedOrigin: string | null = null
+let feedCookie: string | null = null
+
+export function setLateReplySink(sink: (event: { conversationKey: string; text: string; turnId: string }) => Promise<unknown>): void {
+  lateReplySink = sink
 }
 
 /** 进程内只落一条 soft-fence 日志（每次启动一条，不刷屏）。 */
@@ -204,6 +225,8 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         }
         const raw = typeof handshake.headers.getSetCookie === 'function' ? handshake.headers.getSetCookie()[0] ?? '' : ''
         cookie = raw.split(';')[0]?.trim() ?? null
+        feedOrigin = base
+        feedCookie = cookie
         // Chromium 的会话罐会自己带上票据，所以拿不到 set-cookie 也不算失败；
         // 但真拿不到时仍带上一个空值会让服务端 401 → 归类 auth-rejected（下面统一判）。
         if (cookie === '') cookie = null
@@ -328,7 +351,12 @@ export function createDsBotChat(deps: DsBotChatDeps): {
             if (fresh.length > 0) {
               sawAny = true
               const reply = extractNewReply(fresh)
-              if (reply !== null) return { ok: true, text: reply }
+              if (reply !== null) {
+                // 这个会话是频道发起的：登记下来，之后它再产出的新一轮文本才算「迟到回复」。
+                noteChannelConversation({ sessionId: bot.id, conversationKey })
+                ensureFeedStarted(deps)
+                return { ok: true, text: reply }
+              }
             }
           }
         } catch {
@@ -349,4 +377,42 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       }
     }
   }
+}
+
+/**
+ * 订阅 ds-bot 的实时流（`GET /api/bot/feed`）——迟到回复的**事件源**。
+ *
+ * 不自起第二个连接、不轮询聊天记录：流里 `message` 事件带 `{ sessionId, item }`，
+ * 由 `createLateReplyWatcher` 判断「是不是频道发起的会话、是不是同一 turn」。
+ * 断线按 30 秒重连一次（只重连这一条流，不影响 dispatch）。
+ */
+function ensureFeedStarted(deps: DsBotChatDeps): void {
+  if (feedStarted || feedOrigin === null) return
+  feedStarted = true
+  const origin = feedOrigin
+  const cookie = feedCookie
+  void (async () => {
+    for (;;) {
+      try {
+        const response = await deps.fetchImpl(`${origin}/api/bot/feed`, {
+          headers: cookie === null ? {} : { cookie }
+        })
+        if (response.body === null) throw new Error('feed-no-body')
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          const parsed = parseSseChunk(buffer)
+          buffer = parsed.rest
+          for (const event of parsed.events) await lateReplyWatcher.onFeedEvent(event)
+        }
+      } catch (error) {
+        deps.log?.('bypass.channel-late-reply-feed', { reason: error instanceof Error ? error.message : String(error), retryMs: 30_000 })
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 30_000))
+    }
+  })()
 }
