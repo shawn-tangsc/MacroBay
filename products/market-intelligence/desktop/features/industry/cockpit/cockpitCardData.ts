@@ -292,7 +292,7 @@ export function cockpitRenderFromView(
       : view.right.notionalUsd >= 1e9 ? `$${(view.right.notionalUsd / 1e9).toFixed(2)}B` : `$${Math.round(view.right.notionalUsd).toLocaleString('en-US')}`,
     rv2: view.right.lowUsd === undefined || view.right.highUsd === undefined
       ? ''
-      : text.range7d.replace('{range}', `${(view.right.lowUsd / 1e9).toFixed(2)}–${(view.right.highUsd / 1e9).toFixed(2)}`),
+      : text.range7d.replace('{range}', `${(view.right.lowUsd / 1e9).toFixed(2)}–${(view.right.highUsd / 1e9).toFixed(2)}B`),
     rv2Hidden: view.right.lowUsd === undefined || view.right.highUsd === undefined,
     // 中表读数窗两行各一次；**没有任何清算数据时只写一行「未接」**，不重复两行（2026-12-09 真机）。
     mv1: view.center.downPct === undefined ? notConnected : `−${Math.abs(view.center.downPct).toFixed(2)}%`,

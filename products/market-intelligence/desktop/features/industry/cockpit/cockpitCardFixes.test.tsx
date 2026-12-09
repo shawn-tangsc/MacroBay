@@ -178,6 +178,8 @@ describe('未接：每块只出现一次，副行藏起来（不再压盘心、�
     expect(hidden(host, 'lv2')).toBe(false)
     expect(hidden(host, 'rv2')).toBe(false)
     expect(shown(host, 'mv2')).toMatch(/^\+/)
+    // 右表副行与冻结稿同一个写法：两个数 + 末尾一个 B（「近 7 日 4.80–6.61B」）。
+    expect(shown(host, 'rv2')).toMatch(/^近 7 日 [\d.]+–[\d.]+B$/)
   })
 })
 
