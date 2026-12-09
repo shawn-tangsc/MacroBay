@@ -165,9 +165,9 @@ function upgradeSeededInstructions(agent: AgentEntity, seedAgent: AgentEntity | 
   const currentConfig = agent.configuration as SeedConfigurationKeys | undefined
   if (currentConfig?.seededSignature === nextSignature) return agent
   if (currentConfig?.seededInstructionsHash === undefined) {
-    // 老记录没有指纹：只有「逐字等于我们上一版生成的那份」才认领，否则一律不动。
-    const previous = (seedConfig as { seededPreviousInstructionsHashes?: readonly string[] }).seededPreviousInstructionsHashes ?? []
-    if (!previous.includes(seededInstructionsHash(agent.instructions ?? ''))) {
+    // 老记录没有指纹：只有开头仍是我们上一版写的那句（人设没被改过）才认领，否则一律不动。
+    const prefixes = (seedConfig as { seededLegacyPersonaPrefixes?: readonly string[] }).seededLegacyPersonaPrefixes ?? []
+    if (!prefixes.some((prefix) => (agent.instructions ?? '').startsWith(prefix))) {
       console.warn(`[agent-seed] instructions-skip:${agent.id}:no-fingerprint`)
       return agent
     }

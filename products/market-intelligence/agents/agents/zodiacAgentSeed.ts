@@ -67,25 +67,29 @@ function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {
 }
 
 /**
- * 上一版（v3）我们会写进 instructions 的那份文本——**只用于认领老记录**。
+ * 上一版（v3）写进 instructions 的**开头**：护栏 + 人设句 + 空行。
  *
- * 老记录没有指令指纹，判不出「读者改没改」。与其猜，不如把我们当初生成的那份逐字重算出来：
- * 当前 instructions 与它逐字相同＝读者没改过，可以升级；不同＝不动。
- *
- * v3 与现在的差别只有两处：人设句是「读那一份」（单本），写法段是分析写法（六个小标题）。
- * 巳蛇在 v3 挂的是 `publish-review` 一本，现在挂三本，所以它的旧人设要按旧清单重算。
+ * 为什么只比开头：老记录没有指令指纹，整段逐字比会失败——库里那条是更早一版的写法段
+ * （少了一句「不写对提问与流程的自指」），历史版本没法全部重算。所以只认**我们独有的开头**：
+ * 与 v3 逐字相同 → 人设没被改过，认领升级；不同（读者改过开头）→ 不动。
+ * 残留风险说清：读者只改后半段写法时仍会被覆盖——这几只角色是产品 seed 的，写法归我们，
+ * 这里按「人设未被改」为判据。
  */
 const LEGACY_V3_SKILL_IDS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   'zodiac-snake': ['publish-review-skill-v1']
 })
 
-export function legacyZodiacInstructions(role: AgentRole, language: AppLanguage = 'zh-CN'): string {
+function legacyPersona(role: AgentRole, language: AppLanguage): string {
   const skillIds = LEGACY_V3_SKILL_IDS[role.agentId] ?? role.skillIds
   const skillName = skillIds[0]!.replace(/-skill-v\d+$/u, '')
-  const persona = language === 'en-US'
+  return language === 'en-US'
     ? `You are "${role.en}" in MacroBay. Read the \`${skillName}\` SKILL.md for what you may query, how you judge, and what you must not do; it is not repeated here.`
     : `你是「${role.title}」。按任务读 \`${skillName}\` 那份 SKILL.md：能查什么、口径与不能做什么都写在那里，这里不复述。`
-  return [BYPASS_DATA_GUARD, persona, renderAnalystSharedWritingBlock()].join('\n\n')
+}
+
+/** 老记录认领用的开头（zh / en 各一份）。 */
+export function legacyZodiacPersonaPrefixes(role: AgentRole): readonly string[] {
+  return (['zh-CN', 'en-US'] as const).map((language) => `${BYPASS_DATA_GUARD}\n\n${legacyPersona(role, language)}\n\n`)
 }
 
 export function buildZodiacAgentSeed(
@@ -121,11 +125,8 @@ export function buildZodiacAgentSeed(
         seededSignature: agentRoleTableDigest(),
         // 我们这次写进去的 instructions 指纹：合并时靠它判断「读者有没有手改过」。
         seededInstructionsHash: seededInstructionsHash(agent.instructions ?? ''),
-        // 老记录（v3 及以前）没有指纹：把上一版文案的指纹一并给出，能逐字对上才认领升级。
-        seededPreviousInstructionsHashes: [...new Set([
-          seededInstructionsHash(legacyZodiacInstructions(role, 'zh-CN')),
-          seededInstructionsHash(legacyZodiacInstructions(role, 'en-US'))
-        ])]
+        // 老记录（v3 及以前）没有指纹：给出上一版人设的开头，逐字对上才认领升级。
+        seededLegacyPersonaPrefixes: [...legacyZodiacPersonaPrefixes(role)]
       }
     }))
   }

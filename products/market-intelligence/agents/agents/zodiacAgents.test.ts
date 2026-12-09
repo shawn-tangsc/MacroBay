@@ -20,7 +20,7 @@ import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentSt
 import { mergeAgentStoreSeeds } from '@platform/ai/agent-platform/store/agentPersistentStore'
 import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
 
-import { buildZodiacAgentSeed, legacyZodiacInstructions } from './zodiacAgentSeed'
+import { buildZodiacAgentSeed, legacyZodiacPersonaPrefixes } from './zodiacAgentSeed'
 
 /**
  * 十二生肖智能体（用户 2026-12-05：注册 12 个，做成通用方式）。
@@ -179,12 +179,13 @@ describe('十二生肖智能体', () => {
     expect(agent.configuration?.avatar).toBe(seededAgent.configuration?.avatar)
   })
 
-  it('adopts a v3 record that still carries our exact old copy, and leaves an edited one alone', () => {
+  it('adopts a v3 record whose persona is still ours, and leaves an edited one alone', () => {
     const role = agentRoleOf('zodiac-snake')
     const seed = buildZodiacAgentSeed(role, [], 'zh-CN')
     const seededAgent = seed.agents![0]!
-    const legacyText = legacyZodiacInstructions(role, 'zh-CN')
-    // 老记录的特征：没有指令指纹，只有版本与摘要；正文正是我们 v3 写的那份。
+    // 老记录的特征：没有指令指纹，只有版本与摘要；开头正是我们 v3 写的那句，
+    // 后半段是**更早一版**的写法段（历史版本不逐字重算，只认开头）。
+    const legacyText = `${legacyZodiacPersonaPrefixes(role)[0]}共用写规则（三档方向、动作三件套、缺口三态、不写内部话、六块标题与顺序）：\n1. 六个小标题按此顺序：判断前提、因果链、证据与推导、数据缺口、本次变化、情景与后续关注。`
     const legacy = {
       ...seededAgent,
       instructions: legacyText,
