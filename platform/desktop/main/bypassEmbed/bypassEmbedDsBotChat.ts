@@ -34,6 +34,8 @@
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotRoster'
 import {
   createLateReplyWatcher,
+  feedReconnectDelayMs,
+  feedResumeQuery,
   noteChannelConversation,
   parseSseChunk
 } from './bypassEmbedDsBotLateReply'
@@ -391,28 +393,47 @@ function ensureFeedStarted(deps: DsBotChatDeps): void {
   feedStarted = true
   const origin = feedOrigin
   const cookie = feedCookie
+  let lastEventId: string | null = null
   void (async () => {
     for (;;) {
+      let endedCleanly = false
       try {
-        const response = await deps.fetchImpl(`${origin}/api/bot/feed`, {
-          headers: cookie === null ? {} : { cookie }
-        })
+        const headers: Record<string, string> = cookie === null ? {} : { cookie }
+        if (lastEventId !== null) headers['last-event-id'] = lastEventId
+        const response = await deps.fetchImpl(`${origin}/api/bot/feed${feedResumeQuery(lastEventId)}`, { headers })
+        deps.log?.('bypass.channel-late-reply-feed', { phase: 'connected', lastId: lastEventId ?? '' })
         if (response.body === null) throw new Error('feed-no-body')
         const reader = response.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ''
         for (;;) {
           const { value, done } = await reader.read()
-          if (done) break
+          if (done) {
+            // 服务端**主动轮换**（每 6 秒一次）也会走到这里：这是正常结束，不是断线。
+            endedCleanly = true
+            break
+          }
           buffer += decoder.decode(value, { stream: true })
           const parsed = parseSseChunk(buffer)
           buffer = parsed.rest
-          for (const event of parsed.events) await lateReplyWatcher.onFeedEvent(event)
+          if (parsed.events.length > 0) {
+            deps.log?.('bypass.channel-late-reply-feed', { phase: 'frames', count: parsed.events.length, lastId: lastEventId ?? '' })
+          }
+          for (const event of parsed.events) {
+            if (event.id !== undefined) lastEventId = event.id
+            await lateReplyWatcher.onFeedEvent(event)
+          }
         }
+        deps.log?.('bypass.channel-late-reply-feed', { phase: 'rotated', lastId: lastEventId ?? '' })
       } catch (error) {
-        deps.log?.('bypass.channel-late-reply-feed', { reason: error instanceof Error ? error.message : String(error), retryMs: 30_000 })
+        deps.log?.('bypass.channel-late-reply-feed', {
+          phase: 'failed',
+          reason: error instanceof Error ? error.message : String(error),
+          lastId: lastEventId ?? ''
+        })
       }
-      await new Promise<void>((resolve) => setTimeout(resolve, 30_000))
+      // 正常轮换立刻重连（带 after 补断档）；真错误才退避 30 秒。
+      await new Promise<void>((resolve) => setTimeout(resolve, feedReconnectDelayMs({ endedCleanly })))
     }
   })()
 }

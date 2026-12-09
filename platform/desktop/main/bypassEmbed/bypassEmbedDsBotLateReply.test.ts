@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   channelSessionCount,
+  feedReconnectDelayMs,
+  feedResumeQuery,
   createLateReplyWatcher,
   forgetAllChannelConversations,
   lateReplyOf,
@@ -82,5 +84,35 @@ describe('SSE 解析', () => {
     const second = parseSseChunk(`${first.rest}:2}\n\n`)
     expect(second.events).toHaveLength(1)
     expect(second.events[0]?.data).toEqual({ a: 2 })
+  })
+})
+
+describe('feed 断档补回（2026-12-09：服务端每 6 秒轮换，我们睡 30 秒丢了整段）', () => {
+  it('帧带 id：解析出来，用于重连带 after / last-event-id', () => {
+    const parsed = parseSseChunk('id: 4242\nevent: message\ndata: {"sessionId":"s","item":{"kind":"bot","seq":9,"text":"成稿"}}\n\n')
+    expect(parsed.events[0]?.id).toBe('4242')
+    expect(feedResumeQuery(parsed.events[0]?.id ?? null)).toBe('?after=4242')
+  })
+
+  it('正常轮换（流正常结束）→ 立刻重连；只有真错误才退避 30 秒', () => {
+    expect(feedReconnectDelayMs({ endedCleanly: true })).toBe(0)
+    expect(feedReconnectDelayMs({ endedCleanly: false })).toBe(30_000)
+  })
+
+  it('a 断档期间那条回复在重连后补到，且只投递一次（同一 turn 重放不重复）', async () => {
+    const deliver = vi.fn(async () => ({ state: 'delivered' }))
+    const watcher = createLateReplyWatcher({ deliver })
+    noteChannelConversation({ sessionId: 'session-rabbit', conversationKey: 'hash-1' })
+    const frame = 'id: 500\nevent: message\ndata: {"sessionId":"session-rabbit","item":{"kind":"bot","seq":31,"text":"第二段"}}\n\n'
+    // 第一次连接没有这一帧；重连（after=500 之前）把它补回来。
+    for (const event of parseSseChunk(frame).events) await watcher.onFeedEvent(event)
+    // replay 同一 id 再来一次
+    for (const event of parseSseChunk(frame).events) await watcher.onFeedEvent(event)
+    expect(deliver).toHaveBeenCalledOnce()
+  })
+
+  it('b 首连不带 after；没有 id 时不编一个', () => {
+    expect(feedResumeQuery(null)).toBe('')
+    expect(feedResumeQuery('')).toBe('')
   })
 })

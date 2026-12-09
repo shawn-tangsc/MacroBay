@@ -91,24 +91,46 @@ export function createLateReplyWatcher(deps: {
   }
 }
 
-/** 把 SSE 文本切成 `{ type, data }`；跨块的不完整帧留在 `rest` 里等下一块。 */
-export function parseSseChunk(buffer: string): { events: Array<{ type: string; data: unknown }>; rest: string } {
-  const events: Array<{ type: string; data: unknown }> = []
+/** 把 SSE 文本切成 `{ id?, type, data }`；跨块的不完整帧留在 `rest` 里等下一块。 */
+export function parseSseChunk(buffer: string): {
+  events: Array<{ id?: string; type: string; data: unknown }>
+  rest: string
+} {
+  const events: Array<{ id?: string; type: string; data: unknown }> = []
   const parts = buffer.split('\n\n')
   const rest = parts.pop() ?? ''
   for (const frame of parts) {
     let type = 'message'
+    let id: string | undefined
     const dataLines: string[] = []
     for (const line of frame.split('\n')) {
       if (line.startsWith('event:')) type = line.slice('event:'.length).trim()
+      else if (line.startsWith('id:')) id = line.slice('id:'.length).trim()
       else if (line.startsWith('data:')) dataLines.push(line.slice('data:'.length).trim())
     }
     if (dataLines.length === 0) continue
     try {
-      events.push({ type, data: JSON.parse(dataLines.join('\n')) as unknown })
+      events.push({ ...(id === undefined ? {} : { id }), type, data: JSON.parse(dataLines.join('\n')) as unknown })
     } catch {
       // 解析不了就跳过这一帧（feed 是实时流，坏帧不该拖垮整个订阅）。
     }
   }
   return { events, rest }
+}
+
+/**
+ * 断线后的等待：**正常轮换（流正常结束）立刻重连**，只有真错误才退避。
+ *
+ * 2026-12-09 真机：feed 服务端每 6 秒主动轮换一次（`feed.js` MAX_LIFETIME_MS=6000），
+ * 而我们原来读到 done 就睡 30 秒 → 每 36 秒只有约 6 秒连着，断档里的回复全丢
+ * （巳蛇写完、祖师爷第二次发言，手机上什么都没收到）。
+ */
+export function feedReconnectDelayMs(input: { endedCleanly: boolean }): number {
+  return input.endedCleanly ? 0 : 30_000
+}
+
+/** 重连时带上的补段参数：`?after=<最后一条帧的 id>`。没有 id 就不带（首连/坏流）。 */
+export function feedResumeQuery(lastEventId: string | null): string {
+  if (lastEventId === null || lastEventId.trim() === '') return ''
+  return `?after=${encodeURIComponent(lastEventId.trim())}`
 }
