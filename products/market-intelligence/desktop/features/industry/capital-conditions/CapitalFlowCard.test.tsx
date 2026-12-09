@@ -202,7 +202,8 @@ describe('accessible names', () => {
   it('gives each label a role that can carry a name', () => {
     const markup = renderToStaticMarkup(scopedLang(
       createElement(CapitalConditionsPanel, { text: cardText(), state: state(plainRows) as never, onRefresh: () => undefined })))
-    expect((markup.match(/role="img"/g) ?? [])).toHaveLength(3)
+    // 只数图上的读数标签：卡头那颗警告灯也带 `role="img"`（那是另一条事实，不是图的标签）。
+    expect((markup.match(/data-flow-label="\d+"[^>]*role="img"/g) ?? [])).toHaveLength(3)
     expect(markup).toContain('role="img" aria-label="净流入 4.026 亿美元"')
   })
 

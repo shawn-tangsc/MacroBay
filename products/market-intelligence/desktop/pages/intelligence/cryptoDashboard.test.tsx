@@ -634,37 +634,38 @@ describe('crypto intelligence dashboard', () => {
   it('uses named compact rhythm inside the real data bands', () => {
     const dashboardRootRule = cssBlock(styles, '.mi-crypto-dashboard {')
     const rowRule = cssBlock(styles, '.mi-crypto-dashboard__capital-positioning-row {')
-    const headerBandRule = cssBlock(styles, '.mi-capital-conditions__header-band {')
+    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
     const stableRule = cssBlock(styles, '.mi-capital-conditions__etf-col-asset {')
 
-    expect(dashboardRootRule).toContain('--mi-dashboard-capital-header-row-gap')
-    expect(dashboardRootRule).toContain('--mi-dashboard-capital-header-column-gap')
     expect(dashboardRootRule).toContain('--mi-dashboard-band-zone-inline')
     // 竖向 padding 撤掉：卡间距只在页面容器那一条给（`scroll > * + *`），wrapper 自己不再写一遍。
     expect(rowRule).not.toContain('padding: var(--mi-dashboard-band-block-padding) 0')
     expect(rowRule).toContain('padding: 0')
-    expect(headerBandRule).toContain('flex-wrap: wrap')
-    expect(headerBandRule).toContain('gap: var(--mi-dashboard-capital-header-row-gap) var(--mi-dashboard-capital-header-column-gap)')
+    // 卡头与正文同一套列宽与列距（用户 2026-12-09：内容区边距跟上面卡头对齐）。
+    expect(headerRule).toContain('grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation))')
+    expect(headerRule).toContain('column-gap: var(--mi-dashboard-capital-content-column-gap)')
     expect(stableRule).toContain('width: 26%')
   })
 
   it('puts the stablecoin and fixed-layout ETF tables in the first band', () => {
     const dashboardRootRule = cssBlock(styles, '.mi-crypto-dashboard {')
     const capitalRule = cssBlock(styles, '.mi-capital-conditions {')
-    const headerBandRule = cssBlock(styles, '.mi-capital-conditions__header-band {')
+    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
     const stableRule = cssBlock(styles, '.mi-capital-conditions__etf-col-asset {')
     const tableRule = cssBlock(styles, '.mi-capital-conditions__etf-table {')
     const contentRowRule = cssBlock(styles, '.mi-capital-conditions__content-row {')
 
-    expect(capitalRule).toContain('align-content: start')
-    expect(capitalRule).toContain('row-gap: var(--mi-dashboard-capital-content-row-gap)')
+    // 卡内距只在卡根写一次：12 四边 + 卡头→正文 8（用户 2026-12-09 全看板标尺）。
+    expect(capitalRule).toContain('display: flex')
+    expect(capitalRule).toContain('padding: 12px')
+    expect(capitalRule).toContain('gap: 8px')
     expect(contentRowRule).toContain('grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation))')
     expect(dashboardRootRule).toContain('--mi-dashboard-capital-summary-allocation: 10fr')
     expect(dashboardRootRule).toContain('--mi-dashboard-market-flow-allocation: 15fr')
     expect(stableRule).toContain('width: 26%')
     expect(tableRule).toContain('table-layout: fixed')
     expect(tableRule).toContain('width: 100%')
-    expect(headerBandRule).toContain('min-width: 0')
+    expect(headerRule).toContain('min-width: 0')
   })
 
   it('keeps the unified three-series flow chart beside and as tall as the summary', () => {
@@ -676,10 +677,11 @@ describe('crypto intelligence dashboard', () => {
     expect(dashboardRootRule).toContain('--mi-dashboard-etf-flow')
     expect(etfRule).toContain('align-self: stretch')
     expect(etfRule).toContain('grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr)')
-    expect(etfRule).toContain('margin-right: var(--mi-dashboard-band-zone-inline)')
+    // 右缘不再多缩 20：卡根 padding 12 已经给出「卡边 − 12」，图/轴/日表入口落在同一条竖线。
+    expect(etfRule).not.toContain('margin-right')
     expect(barsRule).toContain('min-height: var(--mi-dashboard-etf-flow-chart-height)')
     expect(barsRule).toContain('linear-gradient')
-    expect(stackStyles).toContain('.mi-capital-conditions__etf-flow { margin-right: 0; }')
+    expect(stackStyles).toContain('.mi-capital-conditions__header { grid-template-columns: minmax(0, 1fr); }')
     expect(stackStyles).toContain('.mi-capital-conditions__content-row')
   })
 
@@ -801,12 +803,15 @@ describe('crypto intelligence dashboard', () => {
     const positioning = container.querySelector<HTMLElement>('.mi-crypto-dashboard__positioning-row')!
         // The perpetual card keeps the second band to itself, with the divergence footnote under it.
     expect([...positioning.children].map((child) => child.className || child.tagName)).toEqual(['mi-positioning-panel', 'mi-divergence'])
-    expect([...capital.children].map((child) => child.className || child.tagName)).toEqual(['mi-capital-conditions__content-row'])
-    expect([...capital.firstElementChild!.children].map((child) => child.className || child.tagName)).toEqual(['mi-capital-conditions__summary', 'mi-capital-conditions__etf-flow'])
-    const headerBandRule = cssBlock(styles, '.mi-capital-conditions__header-band {')
-    expect(headerBandRule).toContain('display: flex')
-    expect(headerBandRule).toContain('flex-wrap: wrap')
-    expect(headerBandRule).toContain('min-width: 0')
+    // 卡头是卡体的前一格、横跨整卡；正文仍是「左表 | 右图」两列。
+    expect([...capital.children].map((child) => child.className || child.tagName))
+      .toEqual(['mi-capital-conditions__header', 'mi-capital-conditions__content-row'])
+    const contentRow = capital.querySelector('.mi-capital-conditions__content-row')!
+    expect([...contentRow.children].map((child) => child.className || child.tagName))
+      .toEqual(['mi-capital-conditions__summary', 'mi-capital-conditions__etf-flow'])
+    const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
+    expect(headerRule).toContain('display: grid')
+    expect(headerRule).toContain('min-width: 0')
   })
 
   it('takes the gauge bands from the artwork, and colours the bucket word by band', () => {
@@ -2458,9 +2463,13 @@ describe('host wiring: capital cells, one row at a time', () => {
     expect(veil.textContent).toContain(dataText.sourcesNotEnabled)
     expect([...veil.querySelectorAll('button')]).toHaveLength(1)
     expect(veil.querySelector('button')!.textContent).toBe(dashboardText.crossAsset.enableData)
-    // 卡内可聚焦元素恰 1 个（就是遮罩里那颗），标题行没有任何动作。
+    // 卡内可聚焦的**入口**恰 1 个（就是遮罩里那颗），标题行没有任何动作。
+    // 卡头那颗警告灯也带 tabIndex（键盘读者要能听到那行说明），但它不是入口，所以按挂点剔掉。
     const focusable = [...card.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((node) => node.getAttribute('data-card-status-light') === null)
     expect(focusable).toHaveLength(1)
+    // 两格都关：整卡都不可用 → 灰灯，不是红灯。
+    expect(card.querySelector('[data-card-status-light="muted"]')).not.toBeNull()
     expect(card.querySelector('.mi-capital-conditions__title-action')).toBeNull()
     expect(card.querySelector('.state-view')).toBeNull()
     // 门禁只剩在请求上：两格都关时一次都不发。

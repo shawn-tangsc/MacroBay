@@ -21,8 +21,6 @@
   --mi-dashboard-surface-muted: #101416;
   --mi-dashboard-band-block-padding: 20px;
   --mi-dashboard-capital-content-column-gap: 32px;
-  --mi-dashboard-capital-header-row-gap: 8px;
-  --mi-dashboard-capital-header-column-gap: 16px;
   --mi-dashboard-capital-content-row-gap: 14px;
   --mi-dashboard-etf-flow-block-gap: 8px;
   --mi-dashboard-etf-flow-tooltip-width: 176px;
@@ -448,21 +446,47 @@
 .mi-defensive-premium__state-box[data-state='unreadable'] .lucide-triangle-alert { color: var(--mi-dashboard-negative); }
 .mi-defensive-premium__state-box[data-state='disabled'] .lucide-circle-slash { color: var(--mi-dashboard-muted); }
 .mi-crypto-dashboard__positioning-row { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 0; border-top: 1px solid var(--mi-dashboard-line); content-visibility: auto; contain-intrinsic-size: auto 320px; }
-.mi-capital-conditions h2,
-.mi-capital-conditions__header-band h2 {
+.mi-capital-conditions h2 {
   margin: 0; color: var(--mi-dashboard-text);
   font-size: var(--font-card-title); line-height: var(--line-card-title); font-weight: 650;
 }
-.mi-capital-conditions { display: grid; align-content: start; row-gap: var(--mi-dashboard-capital-content-row-gap); min-width: 0; }
+.mi-capital-conditions {
+  /* 卡内距 12、四边同一档（用户 2026-12-09 全看板标尺：卡内左缘 = 卡边 + 12）；
+     卡头→正文 8 由这一条 gap 承担。正文两列在 `__content-row` 自己的 grid 里，
+     所以这里用 flex column 不会把两列压掉（三列网格的是寅虎那张，不是这张）。 */
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; min-width: 0;
+}
 .mi-crypto-dashboard__sentiment { display: grid; align-content: center; row-gap: 2px; container-name: mi-sentiment-positioning; container-type: inline-size; /* 卡宽跟卡片内容区：不由内容宽决定（空态不许缩水）。 */ width: 100%; min-width: 0; padding-left: var(--mi-dashboard-band-zone-inline); padding-right: var(--mi-dashboard-band-zone-inline); }
 .mi-capital-conditions__summary > p { color: var(--mi-dashboard-muted); font-size: 12px; }
-.mi-capital-conditions__header-band {
-  display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0;
-  gap: var(--mi-dashboard-capital-header-row-gap) var(--mi-dashboard-capital-header-column-gap);
-  /* 卡头内距 12、四边一致；到正文的 8 由卡片根的 row-gap 承担，不在这里叠边距。 */
-  padding: 12px;
+/* 卡头一行横跨整卡（用户 2026-12-09：内容区的大小/边距要和上面的卡头对齐）：
+   与 `__content-row` **同一套列宽、同一个列距**，左格压左列、右格压右列。
+   于是「卡名左缘 = 卡边 + 12」由卡根的 padding 给，「市场资金流」左缘 = 右列正文左缘，
+   两个左缘靠同一条栅格对齐，不靠各处调 margin。22 高 = 徽记 22 / `IconButton sm` 22 同一档。 */
+.mi-capital-conditions__header {
+  display: grid;
+  grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation));
+  column-gap: var(--mi-dashboard-capital-content-column-gap);
+  align-items: center;
+  min-height: 22px;
+  min-width: 0;
 }
-.mi-capital-conditions__observed-at { color: var(--mi-dashboard-muted); font-size: 10px; }
+/* 左格：徽记 + 卡名 + 警告灯 + 右槽。卡名先截断（共享类给），槽 `flex: none` 不动不叠行。 */
+.mi-capital-conditions__header-lead { display: flex; align-items: center; min-width: 0; }
+/* 卡名 → ⓘ 4 → 灯 6 → 右槽（界面设计 2026-12-09 的卡头顺序）。本卡没有卡级 ⓘ，
+   灯直接跟卡名后 6；间距由卡头给、组件自己不带 margin。 */
+.mi-capital-conditions__header-lead [data-card-status-light] { flex: none; margin-left: 6px; }
+/* 右槽：观测时间 → 至多一颗徽标 → 一颗动作。`margin-left: auto` 只给整个槽。 */
+.mi-capital-conditions__header-slot {
+  display: flex; align-items: center; gap: 8px;
+  margin-left: auto; flex: none; min-width: 0;
+}
+.mi-capital-conditions__observed-at {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--mi-dashboard-muted); font-size: 10px;
+}
+/* 右格：分区标题 + ⓘ + 窗口说明，日表入口贴右缘（= 卡边 − 12，与图/轴同一条竖线）。 */
+.mi-capital-conditions__header-flow { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .mi-capital-conditions__content-row { display: grid; grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation)); gap: var(--mi-dashboard-capital-content-column-gap); min-width: 0; align-items: stretch; }
 .mi-capital-conditions__summary { display: grid; align-content: start; gap: var(--mi-dashboard-capital-content-row-gap); min-width: 0; }
 /* A grid item stretches to its column by default, which would give the refresh control the
@@ -510,37 +534,22 @@
 .mi-capital-conditions__asset-dot[data-series='eth'] { background: var(--mi-dashboard-etf-eth); }
 .mi-capital-conditions__coverage { margin-left: 4px; color: var(--mi-dashboard-caution); font-size: 9px; }
 .mi-capital-conditions__etf-unavailable { color: var(--mi-dashboard-muted); font-family: inherit; font-size: 12px; text-align: left; }
-.mi-capital-conditions__etf-flow { display: grid; align-self: stretch; align-content: stretch; grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr); gap: var(--mi-dashboard-etf-flow-block-gap); min-width: 0; margin-right: var(--mi-dashboard-band-zone-inline); }
-/* 标题行内的 ⓘ 紧跟标题文字：这一行按规范用 4px（块间距 8px 仍归 `--mi-dashboard-etf-flow-block-gap`，
-   那是这一块与图例/图之间的竖直间距，不是标题行内的间距）。
-
-   窄卡时的优先级：**先坏动作，不拆解释**。标题与 ⓘ 分成一组（组内 nowrap），动作是兄弟且
-   `flex: none`；整行允许换行，于是动作整颗折到下一行仍贴右，而 ⓘ 永远贴着它解释的标题。
-   `margin-left: auto` 只在动作上——那条禁令针对的是把**解释图标**甩出行，不是主动作靠右。 */
-.mi-capital-conditions__etf-flow > header { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-
-.mi-capital-conditions__etf-flow-title {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 4px;
-  /* 约六个汉字（12px × 6）——标题再窄就说明该让动作换行了，而不是继续挤解释。 */
-  min-width: 72px;
-  flex-wrap: nowrap;
+.mi-capital-conditions__etf-flow {
+  display: grid; align-self: stretch; align-content: stretch;
+  grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr);
+  gap: var(--mi-dashboard-etf-flow-block-gap); min-width: 0;
+  /* 右缘不再缩：卡根 padding 12 已把它落在「卡边 − 12」，与卡头那颗日表入口同一条竖线。 */
 }
-
-/* 文字负责让位：它截断，图标不动。 */
-.mi-capital-conditions__etf-flow-title h3 {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* 「市场资金流」降为分区小标题 11.5 / 1.6 / 600（界面设计 2026-12-09 签字）。
+   它现在只在卡头右格渲染一次——骨架 / 未启用 / 未读到 / 有数据四态共用这一条，
+   正文里不再有第二个 <h3>（只改有数据那一支就会分叉）。 */
+.mi-capital-conditions__header-flow h3 {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin: 0; color: var(--mi-dashboard-text);
+  font-size: var(--font-section); line-height: var(--line-section); font-weight: 600;
 }
-
-.mi-capital-conditions__etf-flow-title .icon-button { flex: none; }
-.mi-capital-conditions__etf-flow-title .mi-capital-conditions__chart-window { flex: none; }
-.mi-capital-conditions__etf-flow h3 { margin: 0; color: var(--mi-dashboard-text); font-size: 12px; font-weight: 650; }
+.mi-capital-conditions__header-flow .icon-button { flex: none; }
+.mi-capital-conditions__header-flow .mi-capital-conditions__chart-window { flex: none; }
 .mi-capital-conditions__chart-window { color: var(--mi-dashboard-muted); font-size: 10px; }
 .mi-capital-conditions__etf-flow > p { color: var(--mi-dashboard-muted); font-size: 12px; }
 .mi-capital-conditions__chart-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--mi-dashboard-muted); font-size: 10px; }
@@ -594,10 +603,9 @@
 .mi-capital-conditions__chart-label:focus-visible,
 .mi-capital-conditions__daily-table:focus-visible { outline: 2px solid var(--mi-dashboard-lime); outline-offset: 2px; }
 .mi-capital-conditions__chart-label { position: absolute; height: 14px; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--mi-dashboard-surface) 86%, transparent); color: var(--mi-dashboard-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; line-height: 14px; white-space: nowrap; }
-/* The trigger sits at the right end of the title row as a bordered small button: border, hover and
-   focus come from the antd button tokens, so only the geometry and the pushed-right placement are
-   set here. */
-.mi-capital-conditions__daily-button { flex: none; margin-left: auto; min-height: 24px; padding-inline: 10px; white-space: nowrap; }
+/* 卡头锁 22 高：这颗随卡头进右格的入口也收成 22（原 24，会把整行顶高 2px）。
+   它仍是**图表块自己的**带边框入口（用例钉着「不是文字链」），不是卡级 trailing action。 */
+.mi-capital-conditions__daily-button { flex: none; margin-left: auto; min-height: 22px; padding-block: 0; padding-inline: 10px; white-space: nowrap; }
 /* The trigger is a bordered button in both themes. antd's default variant reads its surface and
    border from the window theme, which left a filled block on the light card; these declarations
    come from the portal tokens instead, so the same button shows in either theme. */
@@ -624,9 +632,16 @@
 .mi-capital-conditions__daily-table tbody tr:last-child td { border-bottom: 0; }
 .mi-capital-conditions__daily-table tbody tr:hover { background: var(--surface-soft); }
 .mi-capital-conditions__daily-empty { margin: 0; color: var(--mi-dashboard-muted); font-size: 12px; }
-/* 卡片标题行那一颗是**次按钮**（界面设计 2026-11-12 五档）：24 高（antd small 就是 24）、
-   12 号字、正文色、`--border-strong` 描边。同屏同位置的卡级动作必须同形，所以这里不用 link 文字。 */
-.mi-capital-conditions__title-action.ant-btn { height: 24px; padding: 0 8px; color: var(--text); border-color: var(--border-strong); font-size: var(--font-body); }
+/* 卡头右槽的动作只许两形（界面设计 2026-12-09）：这里是**文本动作** 11 / 1.5 / 400 `--muted`。
+   原来那颗是带边框的 antd `Button size="small"`（24 高 / 12px / 描边），既不是图标动作也不是文本动作。 */
+.mi-capital-conditions__title-action {
+  flex: none; margin: 0; padding: 0; border: 0; background: none;
+  color: var(--mi-dashboard-muted);
+  font: inherit; font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 400;
+  white-space: nowrap; cursor: pointer;
+}
+.mi-capital-conditions__title-action:hover { color: var(--mi-dashboard-text); }
+.mi-capital-conditions__title-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 /*
  * 两条数据带**默认就是并排**，宽度按 fr 分配；断点只负责"真的放不下"时的堆叠。
  *
@@ -672,8 +687,9 @@
  */
 @container (max-width: 899px) {
   .mi-capital-conditions__content-row { grid-template-columns: minmax(0, 1fr); }
+  /* 卡头与正文同一套栅格：正文堆成一列，卡头也堆成一列，右格不再并排。 */
+  .mi-capital-conditions__header { grid-template-columns: minmax(0, 1fr); }
   .mi-crypto-dashboard__positioning-row { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .mi-capital-conditions__etf-flow { margin-right: 0; }
   .mi-crypto-dashboard__source-region { grid-template-columns: minmax(0, 1fr); }
   .mi-crypto-dashboard__source-region > header { grid-column: auto; }
 }

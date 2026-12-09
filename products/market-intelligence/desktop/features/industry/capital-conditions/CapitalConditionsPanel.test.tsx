@@ -83,11 +83,13 @@ describe('CapitalConditionsPanel', () => {
     state.change30dPercent = '-0.21%'
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state }))
 
-    expect(markup).toContain('class="mi-capital-conditions__header-band"')
+    expect(markup).toContain('class="mi-capital-conditions__header"')
     expect(markup).toContain(`aria-label="${text.title}"`)
     expect(markup).toContain('class="mi-capital-conditions__observed-at"')
-    expect(markup).toContain(`<h2>${text.title}</h2>`)
-    expect(markup).toMatch(new RegExp(`<div class="mi-capital-conditions__header-band"><h2>${text.title}</h2><small class="mi-capital-conditions__observed-at">`))
+    // 卡头一行横跨整卡：徽记 + 卡名在左格，观测时间在右槽；h2 只在卡头里出现一次。
+    expect(markup).toMatch(new RegExp(`<h2 data-card-title-with-zodiac="true">[\\s\\S]*<span class="mi-card-zodiac__card-name">${text.title}</span></h2>`))
+    expect(markup).toMatch(/<div class="mi-capital-conditions__header-slot">[\s\S]*<small class="mi-capital-conditions__observed-at">/)
+    expect(markup.split('<h2').length - 1).toBe(1)
     expect(markup).toContain('2026-08-18 07:00 GMT')
     expect(markup).toContain('mi-capital-conditions__stable-table')
     expect(markup).toContain(`<th scope="col">${text.asset}</th>`)
@@ -131,7 +133,7 @@ describe('CapitalConditionsPanel', () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() }))
 
-    expect(markup.indexOf('mi-capital-conditions__header-band')).toBeLessThan(markup.indexOf('mi-capital-conditions__stable-table'))
+    expect(markup.indexOf('mi-capital-conditions__header')).toBeLessThan(markup.indexOf('mi-capital-conditions__stable-table'))
     expect(markup.indexOf('mi-capital-conditions__stable-table')).toBeLessThan(markup.indexOf(text.btc))
     expect(markup.indexOf('mi-capital-conditions__summary')).toBeLessThan(markup.indexOf('mi-capital-conditions__etf-flow'))
     expect(markup).toContain('class="mi-capital-conditions__content-row"')
@@ -403,9 +405,10 @@ describe('CapitalConditionsPanel', () => {
     expect(pillLabel).toBe(text.signalInsufficient)
     expect(pillLabel).not.toMatch(/[\d$%]/)
     // 陈述不是控件：牌子本身不再是按钮，也没有可展开的读数；旁边的 ⓘ 才是控件（下一例断言）。
-    const header = markup.slice(markup.indexOf('mi-capital-conditions__header-band'), markup.indexOf('</div>', markup.indexOf('mi-capital-conditions__header-band')))
+    const header = markup.slice(markup.indexOf('mi-capital-conditions__header'), markup.indexOf('</header>', markup.indexOf('mi-capital-conditions__header')))
     expect(header).not.toContain('mi-capital-conditions__signal-statement')
-    expect(markup).toMatch(new RegExp(`<h2>${text.title}</h2><span class="status-pill`))
+    // 牌子在卡头右槽里（陈述不是控件）：不另起一行、也不在正文重复一遍。
+    expect(header).toMatch(new RegExp(`<div class="mi-capital-conditions__header-slot">[\\s\\S]*<span class="status-pill`))
   })
 
   // 说明图标统一：IconButton(sm+plain) + Popover；读屏名 = 它解释的东西 + 「说明」；
@@ -425,7 +428,7 @@ describe('CapitalConditionsPanel', () => {
       text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason } }
     })))
 
-    const info = container.querySelector<HTMLButtonElement>('.mi-capital-conditions__header-band button.icon-button')!
+    const info = container.querySelector<HTMLButtonElement>('.mi-capital-conditions__header-slot button.icon-button')!
     await act(async () => { info.focus() })
     await vi.waitFor(() => expect(info.getAttribute('aria-expanded')).toBe('true'))
     const described = document.getElementById(info.getAttribute('aria-describedby')!)
@@ -441,7 +444,7 @@ describe('CapitalConditionsPanel', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason: 'window-not-consecutive' as const } } })))
 
-    const header = container.querySelector('.mi-capital-conditions__header-band')!
+    const header = container.querySelector('.mi-capital-conditions__header-slot')!
     const info = header.querySelector<HTMLButtonElement>('button.icon-button')!
     expect(info).not.toBeNull()
     // 读屏名逐字：不念「更多信息」，也不把整段说明当名字。
@@ -472,8 +475,8 @@ describe('CapitalConditionsPanel', () => {
     expect(header.querySelectorAll('button.icon-button').length).toBe(1)
   })
 
-  // 标题行（含 ⓘ）：间距 4px；窄卡时**先坏动作、不拆解释**。断的是规则本身，不是「我改过了」。
-  it('keeps the flow block title line at the 4px gap the rule names', () => {
+  // 卡头右格（分区标题 + ⓘ + 窗口 + 日表入口）：一行 4px；标题让位，图标与入口不动。
+  it('keeps the flow title inside the card header, at the 4px gap the rule names', () => {
     const sheet = readFileSync(
       resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
     const ruleBody = (selector: string): string => {
@@ -482,23 +485,21 @@ describe('CapitalConditionsPanel', () => {
       return body!
     }
 
-    const header = ruleBody('.mi-capital-conditions__etf-flow > header')
+    const headerFlow = ruleBody('.mi-capital-conditions__header-flow')
     // 注释里的禁止说明不算命中：只在规则体内查声明。
-    expect(header).toMatch(/gap:\s*4px/)
-    expect(header).not.toMatch(/justify-content:\s*space-between/)
-    // 整行允许换行：窄卡时换的是动作。ⓘ 的「不许被推走」由下面那一组保证。
-    expect(header).toMatch(/flex-wrap:\s*wrap/)
+    expect(headerFlow).toMatch(/gap:\s*4px/)
+    expect(headerFlow).not.toMatch(/justify-content:\s*space-between/)
 
-    // 标题 + ⓘ 成组且组内不换行：解释永远贴着它解释的那句话。
-    const titleGroup = ruleBody('.mi-capital-conditions__etf-flow-title')
-    expect(titleGroup).toMatch(/flex-wrap:\s*nowrap/)
-    expect(titleGroup).toMatch(/min-width:\s*72px/)
+    // 卡头与正文同一套栅格：两格的列宽必须是**同一个值**，否则「和上面对齐」只是碰巧。
+    const template = /grid-template-columns:\s*([^;]+);/
+    expect(ruleBody('.mi-capital-conditions__header').match(template)?.[1])
+      .toBe(ruleBody('.mi-capital-conditions__content-row').match(template)?.[1])
 
-    // 文字让位：标题可缩到 0 并省略；图标固定不被挤压；动作也不被挤压。
-    const title = ruleBody('.mi-capital-conditions__etf-flow-title h3')
+    // 文字让位：标题可缩到 0 并省略；图标固定不被挤压；入口也不被挤压、贴右缘。
+    const title = ruleBody('.mi-capital-conditions__header-flow h3')
     expect(title).toMatch(/min-width:\s*0/)
     expect(title).toMatch(/text-overflow:\s*ellipsis/)
-    expect(ruleBody('.mi-capital-conditions__etf-flow-title .icon-button')).toMatch(/flex:\s*none/)
+    expect(ruleBody('.mi-capital-conditions__header-flow .icon-button')).toMatch(/flex:\s*none/)
     expect(ruleBody('.mi-capital-conditions__daily-button')).toMatch(/flex:\s*none/)
     expect(ruleBody('.mi-capital-conditions__daily-button')).toMatch(/margin-left:\s*auto/)
   })
@@ -737,7 +738,7 @@ describe('CapitalConditionsPanel', () => {
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state, onRefresh })))
     // 卡内两块各说各的（行内状态词），**动作只有一处**：标题行右侧那颗。
     // 判的是**动作**只有一处：ⓘ 是说明，不算动作（用户 2026-11-29 要的来源 icon）。
-    const actions = actionButtons(container).filter((button) => button.closest('.mi-capital-conditions__header-band') !== null)
+    const actions = actionButtons(container).filter((button) => button.closest('.mi-capital-conditions__header') !== null)
     expect(actions).toHaveLength(1)
     await act(async () => actions[0]!.click())
     expect(onRefresh).toHaveBeenCalledTimes(1)

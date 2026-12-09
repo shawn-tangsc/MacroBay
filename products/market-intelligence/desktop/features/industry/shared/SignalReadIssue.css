@@ -21,7 +21,7 @@
  * 否则会跑到最近的定位祖先（图表区）上去。只加 `position`，不动它们的既有布局。
  */
 .mi-positioning-panel__head,
-.mi-capital-conditions__header-band {
+.mi-capital-conditions__header-slot {
   position: relative;
 }
 
@@ -30,6 +30,6 @@
  * 有标记时给头部留 24px，**只挪横向、不动高度**；没有标记时这条规则不生效，布局与原来完全一样。
  */
 .mi-positioning-panel__head:has(.mi-signal-read-issue),
-.mi-capital-conditions__header-band:has(.mi-signal-read-issue) {
+.mi-capital-conditions__header-slot:has(.mi-signal-read-issue) {
   padding-inline-end: 24px;
 }
