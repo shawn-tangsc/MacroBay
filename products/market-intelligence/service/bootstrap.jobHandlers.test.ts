@@ -105,6 +105,8 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   // 那条线提交时漏了这里，快照把它当「多出来的一个 handler」报出来——补登记，不是放宽断言。
   'market-intelligence.collectSquareHotTopics',
   'market-intelligence.dailyBriefing',
+  // 每日宏观（2026-12-08 用户定）：辰龙每天 22:15Z 一次，UTC 日桶。
+  'market-intelligence.dailyMacroAnalysis',
   'market-intelligence.enrichNewsDocuments',
   'market-intelligence.freezeMarketAnalysisSnapshot',
   'market-intelligence.normalizeRawRecords',
