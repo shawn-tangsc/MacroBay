@@ -46,7 +46,7 @@ const CHART_WINDOW_DAYS = 30
  *  单位名 2026-11-22 起重排：不再画在图里，改由读数字与行名带出（`10.9 百分点`）。 */
 // 左 32：偏斜格是最右一格、紧挨仪表列，`10.4` 这种四字符标签在 left 8 时会画到框外压到仪表上
 // （ECharts 6 不认 containLabel，只能显式留窝；界面 2026-11-22 要求复核的就是这里）。
-const SKEW_GRID = { left: 32, right: 12, top: 12, bottom: 2, containLabel: true } as const
+const SKEW_GRID = { left: 32, right: 0, top: 12, bottom: 2, containLabel: true } as const
 
 /**
  * 恐惧贪婪的留白：左右下三项维持改造前那套，上 34 → 12（量程 `指数 0–100` 挪到行名后缀，图里不再有那行字）。
@@ -60,7 +60,7 @@ const SKEW_GRID = { left: 32, right: 12, top: 12, bottom: 2, containLabel: true 
  */
 // 右留白 16（界面 2026-11-24）：这张图右边没有刻度、只剩末位日期居中要约 15，28 那一截是白留的。
 // 右图（偏斜）的 32 不动——`10.4` 这种四字符标签加 8 间距就是 32，再收会裁字。
-const FEAR_GREED_GRID = { left: 32, right: 12, top: 12, bottom: 2, containLabel: true } as const
+const FEAR_GREED_GRID = { left: 32, right: 0, top: 12, bottom: 2, containLabel: true } as const
 
 function axisLabelFormatter(day: string): string {
   // 源日就是 `YYYY-MM-DD`：只印月-日，不换算时区、不带钟点。
@@ -270,7 +270,10 @@ function lineChartOption(input: {
         interval: (index: number) => dayLabelIndexes(window.days.length).has(index),
         /* 末点日期靠**左**对齐到自己的刻度（用户 2026-12-09：右图右边空一大块）：
            默认居中会让最后一天的字向右多出半个标签宽，`right` 就只能留 16/28 去接它——
-           那正是两张图右边对不齐的来源。靠左之后 `right` 收到 12，右缘与左边一样贴卡边。 */
+           那正是两张图右边对不齐的来源。靠左之后 `right` 收到 **0**——图位容器右缘本身就是
+           「卡边 − 12」（卡根 padding 给的），右侧的呼吸由那 12 负责，图内再留一层就是
+           用户说的「一层一层叠边距」。端点在真机上若偏挤，只许调曲线绘制层的内缩，
+           **不许把 right 加回来**。 */
         alignMaxLabel: 'right' as const,
         formatter: axisLabelFormatter
       },
