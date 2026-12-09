@@ -11,6 +11,7 @@ import { createWorkspacePageRegistry } from '@platform/workspace/registry/worksp
 import { createWorkspaceTabStore } from '@platform/workspace/runtime/workspaceTabStore'
 
 import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
+import { requestBypassEmbedDrawer } from '../bypass/bypassEmbedOwnership'
 import { platformText } from '../../i18n/platformText'
 import { createShellWorkspacePageRegistry } from '../navigation/workspacePageRegistry'
 import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'
@@ -26,7 +27,12 @@ import { WorkspacePageHost, workspaceTabElementIds } from './WorkspacePageHost'
 
 
 let root: Root | undefined
-afterEach(async () => { await act(async () => { root?.unmount() }); root = undefined; document.body.replaceChildren() })
+afterEach(async () => {
+  requestBypassEmbedDrawer(false)
+  await act(async () => { root?.unmount() })
+  root = undefined
+  document.body.replaceChildren()
+})
 
 const language = 'en-US' as const
 const labels = platformText[language].workspace
@@ -169,6 +175,26 @@ describe('WorkspacePageHost：每个实例一个 tabpanel，切换不重建', ()
     expect(host.panel(b)?.hidden).toBe(true)
     expect(host.panel(a)?.tabIndex).toBe(0)
     expect(host.panel(b)?.tabIndex).toBe(-1)
+  })
+
+  it('pauses even the active tab while the drawer covers the workspace', async () => {
+    const f = fixture()
+    const a = await f.open('assistants')
+    const host = await renderHost({
+      store: f.store,
+      renderPage: (tab) => <ActivationProbe id={tab.workspaceInstanceKey} />
+    })
+    const pausedOf = (key: string): string | null | undefined =>
+      host.panel(key)?.querySelector('[data-probe]')?.getAttribute('data-paused')
+
+    expect(pausedOf(a)).toBe('false')
+    await act(async () => { requestBypassEmbedDrawer(true) })
+    // 抽屉盖住整个工作区：活动页签也读不到「可见」，页面据此停持续工作
+    expect(pausedOf(a)).toBe('true')
+    expect(host.panel(a)?.querySelector('[data-probe]')).not.toBeNull()
+
+    await act(async () => { requestBypassEmbedDrawer(false) })
+    expect(pausedOf(a)).toBe('false')
   })
 
   it('tells the hidden tab it is paused, and both stay mounted across a switch', async () => {
