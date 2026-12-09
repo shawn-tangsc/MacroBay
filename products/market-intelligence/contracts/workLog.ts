@@ -41,10 +41,11 @@ export const workLogRuleTriggerStatuses = ['queued', 'skipped', 'recorded'] as c
 export type WorkLogRuleTriggerStatus = (typeof workLogRuleTriggerStatuses)[number]
 
 /**
- * AI 动作的四态。**「排队中」不进来**：那是运行表的状态，不是发生过的动作；
- * 一次动作要么开始了（`running`），要么根本没跑（`refused`）。
+ * AI 动作的五态。**「排队中」不进来**：那是运行表的状态，不是发生过的动作。
+ * `abandoned` = 开始过、没产出、但不是出错（运行被 `superseded` / `stale` / `cancelled` 收掉）——
+ * 没有它，殿按 `work_key` 折叠后会永久显示「进行中」，一条永远跑不完的假活。
  */
-export const workLogAiActionStatuses = ['running', 'succeeded', 'failed', 'refused'] as const
+export const workLogAiActionStatuses = ['running', 'succeeded', 'failed', 'refused', 'abandoned'] as const
 export type WorkLogAiActionStatus = (typeof workLogAiActionStatuses)[number]
 
 export type WorkLogStatus = WorkLogRuleTriggerStatus | WorkLogAiActionStatus

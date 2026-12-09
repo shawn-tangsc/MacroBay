@@ -41,7 +41,7 @@ export type WorkLogWritePoints = Readonly<{
   /** W2：运行 `queued → running`。 */
   runRunning: (runId: string, startedAt: string) => boolean
   /** W3：运行落到终态（成功那条走 `runSucceeded`，这里收失败/取消/过期/输出不合法）。 */
-  runFinished: (runId: string, status: 'failed', completedAt?: string, failureCode?: string, failureDetailCode?: string) => boolean
+  runFinished: (runId: string, status: 'failed' | 'abandoned', completedAt?: string, failureCode?: string, failureDetailCode?: string) => boolean
   /** W3：`commitSuccessfulAnalysis` 那一处。 */
   runSucceeded: (runId: string, completedAt: string) => boolean
   /** W3：请求被拒、根本没有运行行的那一处。 */
@@ -211,7 +211,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     })
   }
 
-  function runEvent(runId: string, event: Readonly<{ status: 'running' | 'succeeded' | 'failed'; occurredAt: string; recordedAt: string; extra?: Readonly<Record<string, unknown>> }>): boolean {
+  function runEvent(runId: string, event: Readonly<{ status: 'running' | 'succeeded' | 'failed' | 'abandoned'; occurredAt: string; recordedAt: string; extra?: Readonly<Record<string, unknown>> }>): boolean {
     const run = runFacts(runId)
     if (run === undefined) return false
     const actorKey = workLogActorForTrigger(run.triggerKey, run.moduleId)

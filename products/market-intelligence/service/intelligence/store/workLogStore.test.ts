@@ -388,3 +388,46 @@ describe('workLog.detail：整条 revision 链与正文过期', () => {
     expect(result.bodyRetentionDays).toBe(14)
   })
 })
+
+describe('第五档 abandoned：旧四档库必须重建且一条不少', () => {
+  const OLD_DDL = `CREATE TABLE mi_work_log (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE, work_key TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision >= 1),
+    schema_version INTEGER NOT NULL, payload_schema_version INTEGER NOT NULL,
+    occurred_at TEXT NOT NULL, recorded_at TEXT NOT NULL,
+    event_kind TEXT NOT NULL CHECK (event_kind IN ('rule-trigger','ai-action')),
+    status TEXT NOT NULL CHECK (
+      (event_kind = 'rule-trigger' AND status IN ('queued','skipped','recorded'))
+      OR (event_kind = 'ai-action' AND status IN ('running','succeeded','failed','refused'))),
+    actor_key TEXT NOT NULL, module_id TEXT, trigger_rule_id TEXT,
+    title_key TEXT NOT NULL,
+    title_params_json TEXT NOT NULL DEFAULT '{}',
+    detail_ref_json TEXT NOT NULL DEFAULT '{}',
+    payload_json TEXT NOT NULL DEFAULT '{}')`
+
+  function oldDatabase() {
+    const db = database()
+    db.exec(OLD_DDL)
+    for (const [index, status] of ['running', 'succeeded'].entries()) {
+      db.prepare(`insert into mi_work_log (id,work_key,revision,schema_version,payload_schema_version,occurred_at,recorded_at,event_kind,status,actor_key,title_key)
+        values (?,?,?,?,?,?,?,?,?,?,?)`).run(`run:${index}:1`, `run:${index}`, 1, 1, 1, '2026-12-09T05:00:00.000Z', '2026-12-09T05:00:00.000Z', 'ai-action', status, 'zodiac-rat', 'k')
+    }
+    return db
+  }
+
+  it('旧库打开即重建：行数一致、seq 保留、新档收 abandoned、旧档拒收', () => {
+    const db = oldDatabase()
+    const before = db.prepare('select seq, id from mi_work_log order by seq').all()
+    const store = createWorkLogStore(db)
+
+    const ddl = String((db.prepare("select sql from sqlite_master where type='table' and name='mi_work_log'").get() as Record<string, unknown>).sql)
+    expect(ddl).toContain("'abandoned'")
+    expect(db.prepare('select seq, id from mi_work_log order by seq').all()).toEqual(before)
+
+    store.appendWorkLog(aiAction({ workKey: 'run:new', status: 'abandoned' }))
+    expect(rows(db)).toHaveLength(3)
+    // 重建后 seq 续着走，不从 1 重来。
+    expect(Number(rows(db)[2]!.seq)).toBe(3)
+  })
+})

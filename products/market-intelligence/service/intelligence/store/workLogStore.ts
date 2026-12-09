@@ -15,7 +15,8 @@ import {
   type ZodiacActorKey
 } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
-import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
+import { createWorkLogReader } from './workLogReader'
+import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
 
 /**
  * 十二生肖殿的工作日志表：建表 + **唯一写者** `appendWorkLog`（设计 §2、§5、§7）。
@@ -46,6 +47,10 @@ const ACTOR_KEYS_SQL = sqlList(zodiacActorKeys)
  * 单独拿一份库的用例与装配都靠它）。两处都 `if not exists`，重复启动不重建、不加列。
  */
 export function createWorkLogSchema(database: DatabaseSync): void {
+  // S1 建过四档（没有 `abandoned`）的库：SQLite 改 CHECK 只能重建表。表还没发布，不 bump 版本。
+  // 判据只看 `sqlite_master.sql`：库里有 `abandoned` 说明已经是新档，不再重建。
+  const existing = database.prepare("select sql from sqlite_master where type='table' and name=?").get(workLogPolicy.table) as Record<string, unknown> | undefined
+  if (existing !== undefined && !String(existing.sql ?? '').includes("'abandoned'")) rebuildWorkLogTable(database)
   database.exec(`
     CREATE TABLE IF NOT EXISTS ${workLogPolicy.table} (
       seq                    INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -100,46 +105,6 @@ export type WorkLogStoreOptions = Readonly<{
 }>
 
 /** 正文保留天数：唯一出处是结论保留策略（14 天），这里只换算，不写死数字。 */
-export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetentionPolicy.keepMs / 86_400_000)
-
-export type WorkLogListItem = Readonly<{
-  seq: number
-  workKey: string
-  revision: number
-  actorKey: ZodiacActorKey
-  moduleId: string | null
-  eventKind: 'rule-trigger' | 'ai-action'
-  status: ReturnType<typeof workLogStatusesOf>[number]
-  titleKey: string
-  titleParams: Readonly<Record<string, unknown>>
-  occurredAt: string
-  recordedAt: string
-  /**
-   * 这一行指回的正文还在不在：`expired` = 本库能证明它被清理了；`unknown` = 指针指向**别的库**
-   * （日报期号、播报批 id），本库证不了——不许把「证不了」说成「没问题」。
-   */
-  bodyState: 'ok' | 'expired' | 'unknown'
-  detailRef: Readonly<Record<string, unknown>>
-}>
-
-export type WorkLogPage = Readonly<{
-  items: readonly WorkLogListItem[]
-  nextAfterSeq: number | null
-  nextBeforeSeq: number | null
-  oldestSeq: number | null
-  hasMore: boolean
-  cursorExpired: boolean
-}>
-
-export type WorkLogDetail = Readonly<{
-  workKey: string
-  items: readonly WorkLogListItem[]
-  /** 整条链的正文状态：本库能证明被清理＝`expired`；指向别的库＝`unknown`，**不许返回空**。 */
-  bodyState: 'ok' | 'expired' | 'unknown'
-  reasonCode?: 'body-retention-elapsed' | 'body-in-other-store'
-  bodyRetentionDays?: number
-}>
-
 export type WorkLogStore = Readonly<{
   /** **唯一写入口**：所有行都从这里进库（W1–W6 都不许自己拼 SQL）。 */
   appendWorkLog: (entry: WorkLogEntryInput) => WorkLogAppendedEntry
@@ -255,152 +220,53 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
     return appendedEntry(entry, { seq, id, payloadSchemaVersion: declaration.payloadSchemaVersion })
   }
 
-  function statusSummary(): readonly WorkLogActorStatus[] {
-    // 只看每条链的最新一行（按 work_key 取 max(seq) 折叠）：一条已经 succeeded 的工作，
-    // 它早先那行 running 不该还被算成「进行中」。
-    const rows = database.prepare(`
-      select actor_key,
-             max(occurred_at) as last_occurred_at,
-             sum(case when status = 'running' then 1 else 0 end) as running
-        from ${workLogPolicy.table}
-       where seq in (select max(seq) from ${workLogPolicy.table} group by work_key)
-       group by actor_key
-    `).all() as Record<string, unknown>[]
-    const byActor = new Map(rows.map((row) => [String(row.actor_key), row]))
-    return zodiacActorKeys.map((actorKey: ZodiacActorKey) => {
-      const row = byActor.get(actorKey)
-      if (row === undefined) return Object.freeze({ actorKey, lastOccurredAt: null, running: 0 })
-      return Object.freeze({
-        actorKey,
-        lastOccurredAt: row.last_occurred_at === null ? null : String(row.last_occurred_at),
-        running: Number(row.running ?? 0)
-      })
-    })
+  return Object.freeze({ appendWorkLog, ...createWorkLogReader(database) })
+}
+
+/**
+ * 旧四档 → 五档的重建：同事务建新表 → 全量搬行 → 删旧表 → 改名。
+ * 行数与 `seq` 一条不少（`AUTOINCREMENT` 续着走）；索引由调用方在改名之后重建。
+ */
+function rebuildWorkLogTable(database: DatabaseSync): void {
+  const own = !database.isTransaction
+  if (own) database.exec('begin immediate')
+  try {
+    database.exec(`CREATE TABLE ${workLogPolicy.table}_rebuild (
+      seq                    INTEGER PRIMARY KEY AUTOINCREMENT,
+      id                     TEXT    NOT NULL UNIQUE,
+      work_key               TEXT    NOT NULL,
+      revision               INTEGER NOT NULL CHECK (revision >= 1),
+      schema_version         INTEGER NOT NULL,
+      payload_schema_version INTEGER NOT NULL,
+      occurred_at            TEXT    NOT NULL,
+      recorded_at            TEXT    NOT NULL,
+      event_kind             TEXT    NOT NULL CHECK (event_kind IN (${EVENT_KINDS_SQL})),
+      status                 TEXT    NOT NULL CHECK (
+                               (event_kind = 'rule-trigger' AND status IN (${RULE_TRIGGER_STATUSES_SQL}))
+                            OR (event_kind = 'ai-action'    AND status IN (${AI_ACTION_STATUSES_SQL}))),
+      actor_key              TEXT    NOT NULL CHECK (actor_key IN (${ACTOR_KEYS_SQL})),
+      module_id              TEXT,
+      trigger_rule_id        TEXT,
+      title_key              TEXT    NOT NULL,
+      title_params_json      TEXT    NOT NULL DEFAULT '{}',
+      detail_ref_json        TEXT    NOT NULL DEFAULT '{}',
+      payload_json           TEXT    NOT NULL DEFAULT '{}'
+    )`)
+    database.exec(`INSERT INTO ${workLogPolicy.table}_rebuild
+      (seq,id,work_key,revision,schema_version,payload_schema_version,occurred_at,recorded_at,
+       event_kind,status,actor_key,module_id,trigger_rule_id,title_key,title_params_json,detail_ref_json,payload_json)
+      SELECT seq,id,work_key,revision,schema_version,payload_schema_version,occurred_at,recorded_at,
+             event_kind,status,actor_key,module_id,trigger_rule_id,title_key,title_params_json,detail_ref_json,payload_json
+        FROM ${workLogPolicy.table}`)
+    database.exec(`DROP TABLE ${workLogPolicy.table}`)
+    database.exec(`ALTER TABLE ${workLogPolicy.table}_rebuild RENAME TO ${workLogPolicy.table}`)
+    if (own) database.exec('commit')
+  } catch (error) {
+    if (own) {
+      try { database.exec('rollback') } catch { /* 保留原始失败 */ }
+    }
+    throw error
   }
-
-
-  const PAGE_DEFAULT_LIMIT = 50
-  const PAGE_MAX_LIMIT = 100
-
-  function bodyStateOf(detailRef: Readonly<Record<string, unknown>>): 'ok' | 'expired' | 'unknown' {
-    const runId = detailRef.runId
-    if (typeof runId === 'string' && runId !== '') {
-      return database.prepare('select 1 as present from mi_analysis_runs where id=?').get(runId) === undefined ? 'expired' : 'ok'
-    }
-    const summaryId = detailRef.summaryId
-    if (typeof summaryId === 'string' && summaryId !== '') {
-      return database.prepare('select 1 as present from mi_analysis_summaries where id=?').get(summaryId) === undefined ? 'expired' : 'ok'
-    }
-    // 指到别的库（日报期号、播报批 id）：本库既证不了「在」也证不了「清了」，答 unknown。
-    // 等那两个库给出「这一版还在不在」的读口，再升级成 ok/expired（Chief 2026-12-09）。
-    if (typeof detailRef.edition === 'string' || typeof detailRef.broadcast === 'string') return 'unknown'
-    return 'ok'
-  }
-
-  function itemOf(row: Record<string, unknown>): WorkLogListItem {
-    const detailRef = parseJson(row.detail_ref_json)
-    return Object.freeze({
-      seq: Number(row.seq),
-      workKey: String(row.work_key),
-      revision: Number(row.revision),
-      actorKey: String(row.actor_key) as ZodiacActorKey,
-      moduleId: row.module_id === null || row.module_id === undefined ? null : String(row.module_id),
-      eventKind: String(row.event_kind) as 'rule-trigger' | 'ai-action',
-      status: String(row.status) as WorkLogListItem['status'],
-      titleKey: String(row.title_key),
-      titleParams: parseJson(row.title_params_json),
-      occurredAt: String(row.occurred_at),
-      recordedAt: String(row.recorded_at),
-      bodyState: bodyStateOf(detailRef),
-      detailRef
-    })
-  }
-
-  /** 同一批里按 `work_key` 折叠：一条工作只留链内最大 `seq` 那一行（§2.2）。 */
-  function folded(rows: readonly Record<string, unknown>[]): WorkLogListItem[] {
-    const latest = new Map<string, Record<string, unknown>>()
-    for (const row of rows) {
-      const key = String(row.work_key)
-      const previous = latest.get(key)
-      if (previous === undefined || Number(row.seq) > Number(previous.seq)) latest.set(key, row)
-    }
-    return [...latest.values()].sort((left, right) => Number(left.seq) - Number(right.seq)).map(itemOf)
-  }
-
-  function list(input: Parameters<NonNullable<WorkLogStore['list']>>[0] = {}): WorkLogPage {
-    const afterSeq = input.afterSeq ?? null
-    const beforeSeq = input.beforeSeq ?? null
-    // 两个都给＝读者自己也不知道要哪一种方向：拒绝，不猜。
-    if (afterSeq !== null && beforeSeq !== null) throw new Error('work-log-cursor-conflict')
-    const limit = Math.max(1, Math.min(PAGE_MAX_LIMIT, Number.isSafeInteger(input.limit) ? Number(input.limit) : PAGE_DEFAULT_LIMIT))
-
-    const filters: string[] = []
-    const parameters: string[] = []
-    if (input.actorKeys !== undefined && input.actorKeys.length > 0) {
-      filters.push(`actor_key in (${input.actorKeys.map(() => '?').join(',')})`)
-      parameters.push(...input.actorKeys)
-    }
-    if (input.eventKinds !== undefined && input.eventKinds.length > 0) {
-      filters.push(`event_kind in (${input.eventKinds.map(() => '?').join(',')})`)
-      parameters.push(...input.eventKinds)
-    }
-    const where = filters.length === 0 ? '' : ` where ${filters.join(' and ')}`
-
-    const oldestRow = database.prepare(`select min(seq) as oldest from ${workLogPolicy.table}${where}`).get(...parameters) as Record<string, unknown> | undefined
-    const oldestSeq = oldestRow?.oldest === null || oldestRow?.oldest === undefined ? null : Number(oldestRow.oldest)
-
-    if (afterSeq !== null) {
-      // 游标比最老的还老：中间那一段已经被保留期删了。**不许**当成「没有新记录」。
-      const cursorExpired = oldestSeq !== null && afterSeq < oldestSeq - 1
-      const rows = database.prepare(`select * from ${workLogPolicy.table}${where === '' ? ' where' : `${where} and`} seq > ? order by seq asc limit ?`)
-        .all(...parameters, afterSeq, limit + 1) as Record<string, unknown>[]
-      const hasMore = rows.length > limit
-      const page = rows.slice(0, limit)
-      const items = folded(page)
-      return Object.freeze({
-        items,
-        nextAfterSeq: items.length === 0 ? afterSeq : items[items.length - 1]!.seq,
-        nextBeforeSeq: null,
-        oldestSeq,
-        hasMore,
-        cursorExpired
-      })
-    }
-
-    // 默认与向后翻：最近发生的在前。
-    const rows = (beforeSeq === null
-      ? database.prepare(`select * from ${workLogPolicy.table}${where} order by seq desc limit ?`).all(...parameters, limit + 1)
-      : database.prepare(`select * from ${workLogPolicy.table}${where === '' ? ' where' : `${where} and`} seq < ? order by seq desc limit ?`).all(...parameters, beforeSeq, limit + 1)) as Record<string, unknown>[]
-    const hasMore = rows.length > limit
-    const page = rows.slice(0, limit)
-    const items = folded(page)
-    return Object.freeze({
-      items,
-      nextAfterSeq: null,
-      nextBeforeSeq: items.length === 0 ? beforeSeq : items[0]!.seq,
-      oldestSeq,
-      hasMore,
-      cursorExpired: false
-    })
-  }
-
-  function detail(workKey: string): WorkLogDetail {
-    const rows = database.prepare(`select * from ${workLogPolicy.table} where work_key=? order by revision asc, seq asc`).all(workKey) as Record<string, unknown>[]
-    const items = rows.map(itemOf)
-    const latest = items[items.length - 1]
-    if (latest === undefined) {
-      return Object.freeze({ workKey, items, bodyState: 'ok' })
-    }
-    if (latest.bodyState === 'expired') {
-      return Object.freeze({ workKey, items, bodyState: 'expired', reasonCode: 'body-retention-elapsed', bodyRetentionDays: WORK_LOG_BODY_RETENTION_DAYS })
-    }
-    if (latest.bodyState === 'unknown') {
-      return Object.freeze({ workKey, items, bodyState: 'unknown', reasonCode: 'body-in-other-store' })
-    }
-    return Object.freeze({ workKey, items, bodyState: 'ok' })
-  }
-
-  return Object.freeze({ appendWorkLog, statusSummary, list, detail })
 }
 
 /** 行身份：`${work_key}:${revision}`（设计 §2 的 `id` 定义）。 */
@@ -467,16 +333,9 @@ function requireUtcInstant(value: string, field: string): void {
   }
 }
 
-function parseJson(raw: unknown): Readonly<Record<string, unknown>> {
-  if (typeof raw !== 'string' || raw === '') return Object.freeze({})
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return parsed !== null && typeof parsed === 'object' ? Object.freeze(parsed as Record<string, unknown>) : Object.freeze({})
-  } catch {
-    return Object.freeze({})
-  }
-}
-
 function jsonOf(value: Readonly<Record<string, unknown>> | undefined): string {
   return JSON.stringify(value ?? {})
 }
+
+export type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
+export { WORK_LOG_BODY_RETENTION_DAYS } from './workLogReader'

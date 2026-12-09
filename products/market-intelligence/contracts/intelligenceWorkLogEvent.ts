@@ -12,6 +12,25 @@
  */
 export const INTELLIGENCE_WORK_LOG_APPENDED_EVENT = 'intelligence.workLog.appended'
 
+/**
+ * 活动内存的唤醒：`intelligence.workLog.activity`。
+ *
+ * 载荷只有 `{ revision }`（hall §7.3）：活动条的内容只在进程内存里，收到再拉；
+ * 250ms 合并一次（在 `workLogActivity` 里合并，不在事件层）。拉不到显示「状态未知（读不到）」，
+ * **不许**把活动条画空——空等于说「现在没人干活」。
+ */
+export const INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT = 'intelligence.workLog.activity'
+
+export type WorkLogActivityPayload = Readonly<{ revision: number }>
+
+export function parseWorkLogActivity(raw: unknown): WorkLogActivityPayload | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined
+  const candidate = raw as Readonly<{ revision?: unknown }>
+  const revision = candidate.revision
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision <= 0) return undefined
+  return Object.freeze({ revision })
+}
+
 export type WorkLogAppendedPayload = Readonly<{
   /** 本批写入里最大的 `seq`。读方拿它和自己的游标比，决定要不要拉。 */
   maxSeq: number

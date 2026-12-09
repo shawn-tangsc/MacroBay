@@ -32,7 +32,8 @@ export const workLogText = {
       running: '进行中',
       succeeded: '已完成',
       failed: '失败',
-      refused: '已拒绝'
+      refused: '已拒绝',
+      abandoned: '已中止'
     }
   },
   'en-US': {
@@ -67,7 +68,8 @@ export const workLogText = {
       running: 'Running',
       succeeded: 'Succeeded',
       failed: 'Failed',
-      refused: 'Refused'
+      refused: 'Refused',
+      abandoned: 'Abandoned'
     }
   }
 } as const

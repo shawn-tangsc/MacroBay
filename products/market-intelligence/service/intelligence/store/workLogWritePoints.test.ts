@@ -169,6 +169,26 @@ describe('W6：启动补记与 W3 的交接', () => {
   })
 })
 
+describe('运行八态 → 日志五态的唯一映射', () => {
+  function statusOf(input: { id: string; status: 'failed' | 'invalid-output' | 'cancelled' | 'stale' | 'superseded' }): string {
+    const { database, repository } = seed()
+    insertRun(database, { id: input.id, status: 'running', triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state', startedAt: T0 })
+    expect(repository.updateRunStatus({ id: input.id, status: input.status, completedAt: T1, failureCode: 'x' })).toBe(true)
+    return String(workLogRows(database)[0]!.status)
+  }
+
+  it('failed / invalid-output → failed', () => {
+    expect(statusOf({ id: 'run-f', status: 'failed' })).toBe('failed')
+    expect(statusOf({ id: 'run-io', status: 'invalid-output' })).toBe('failed')
+  })
+
+  it('cancelled / stale / superseded → abandoned（开始过、没产出、不是出错）', () => {
+    expect(statusOf({ id: 'run-c', status: 'cancelled' })).toBe('abandoned')
+    expect(statusOf({ id: 'run-s', status: 'stale' })).toBe('abandoned')
+    expect(statusOf({ id: 'run-sp', status: 'superseded' })).toBe('abandoned')
+  })
+})
+
 describe('写点失败 → 整笔回滚', () => {
   it('日志写不进去时，账本那一行也不留', () => {
     const sqlite = createMarketAnalysisSqlite(':memory:')
