@@ -169,6 +169,14 @@ export function readMarketStateTick(
  * 借用相邻那根会把「二十分钟动了」说成「十五分钟动了」，而读者看到的会是一个正常数字。
  */
 export type MarketStateTickReaderDeps = Readonly<{
+  /**
+   * 上一拍每条腿**是否已经超阈**（2026-12-10 状态机，与区间突破同一套语义）。
+   * 必须持久（wiring 落在 `cross_asset_meta`）：只放内存，重启后第一拍会把「一直在超阈」误判成新命中。
+   */
+  readPreviousExceeded?: (input: Readonly<{
+    tickBucketStart: string
+    previousTickBucketStart: string
+  }>) => Readonly<Partial<Record<SharpMoveLeg, boolean>>> | Promise<Readonly<Partial<Record<SharpMoveLeg, boolean>>>>
   readStore: (input: Readonly<{ symbol: string; fromMs: number; toMs: number; asOfMs: number }>) => readonly ClosedBar[]
   readMacroSeries: (seriesId: string, fromMs: number, toMs: number) => readonly Readonly<{ atMs: number; value: number }>[]
   readIndexSource: (input: Readonly<{ asOf: string }>) => Promise<SharpMoveIndexSource> | SharpMoveIndexSource
@@ -177,6 +185,18 @@ export type MarketStateTickReaderDeps = Readonly<{
 export function createMarketStateTickReader(
   deps: MarketStateTickReaderDeps
 ): (input: Readonly<{ asOf: string }>) => Promise<MarketStateTickReading> {
+  /**
+   * 状态机（2026-12-10）：填「上一拍每条腿是否已超阈」。放在 async 这一层而不是下面那个纯组装函数里——
+   * 那里是同步的（多处调用），读持久状态是异步的。缺省不装就原样返回（老装配、回放不变）。
+   */
+  const withPreviousExceeded = async (reading: MarketStateTickReading): Promise<MarketStateTickReading> => {
+    if (deps.readPreviousExceeded === undefined) return reading
+    const previousExceeded = await deps.readPreviousExceeded({
+      tickBucketStart: reading.tickBucketStart,
+      previousTickBucketStart: reading.previousTickBucketStart ?? reading.tickBucketStart
+    })
+    return { ...reading, previousExceeded }
+  }
   return async ({ asOf }) => {
     const indexSource = await deps.readIndexSource({ asOf })
     const asOfMs = Date.parse(asOf)
@@ -186,7 +206,7 @@ export function createMarketStateTickReader(
         { asOf, tickBucketStart: asOf, previousTickBucketStart: null, indexSource },
         { readClosedBar: () => undefined, readMacroValue: () => undefined }
       )
-      return toMarketStateTickReading(unplaceable)
+      return withPreviousExceeded(toMarketStateTickReading(unplaceable))
     }
     // 拍桶：扫描的 tick 起点。抖动不进键、也不进比较。
     const tickBucketMs = Math.floor(asOfMs / analysisSchedulePolicy.tickIntervalMs) * analysisSchedulePolicy.tickIntervalMs
@@ -205,7 +225,7 @@ export function createMarketStateTickReader(
         seriesId, atMs - crossAssetPolicy.intervalMs, atMs
       ).find(point => point.atMs === atMs)?.value
     })
-    return toMarketStateTickReading(closes)
+    return withPreviousExceeded(toMarketStateTickReading(closes))
   }
 }
 

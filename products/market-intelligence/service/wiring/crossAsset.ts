@@ -41,6 +41,29 @@ const readingChangeTriggerKeys = Object.freeze([
   `signal.market-state.${readingChangeRuleIds.noMatch}`
 ])
 
+/** 两个状态机各一个键：同一份「是否仍在外面」的语义，但互不覆盖。 */
+const SHARP_MOVE_EXCEEDED_KEY = 'market-state.sharp-move.exceeded'
+
+/**
+ * 读状态机上一拍的状态：**只认「正好上一拍」**。
+ *
+ * 中间漏了一拍、或重启后桶对不上，都当「没有历史」（见到即新）——不拿几小时前的状态冒充上一拍，
+ * 否则重启后的第一次会永远不报。读坏了也当没有历史：宁可多报一次，不要让一条坏记录把状态机卡死。
+ */
+function readOutsideState(
+  raw: string | undefined,
+  previousTickBucketStart: string
+): Readonly<Partial<Record<string, boolean>>> {
+  if (raw === undefined) return {}
+  try {
+    const parsed = JSON.parse(raw) as { bucket?: string; outside?: Record<string, boolean> }
+    if (parsed.bucket !== previousTickBucketStart || parsed.outside === undefined) return {}
+    return parsed.outside
+  } catch {
+    return {}
+  }
+}
+
 /** 区间突破状态机的持久键：值是 `{ bucket, outside: { btc: true, … } }`。 */
 const RANGE_BREAK_OUTSIDE_KEY = 'market-state.range-break.outside'
 
@@ -163,7 +186,13 @@ export function wireCrossAsset(input: Readonly<{
     input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateSignals({
       readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
       readMacroSeries: (seriesId, fromMs, toMs) => input.intelligenceModule.macroMarket.store.series(seriesId, fromMs, toMs),
-      readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource
+      readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource,
+      // 急动的状态机：与区间突破同一套「上一拍是否已超阈」，但**各自的键**，互不覆盖。
+      readPreviousExceeded: ({ previousTickBucketStart }) =>
+        readOutsideState(crossAssetStore.readNote(SHARP_MOVE_EXCEEDED_KEY), previousTickBucketStart),
+      writeExceeded: ({ tickBucketStart, exceeded }) => {
+        crossAssetStore.note(SHARP_MOVE_EXCEEDED_KEY, JSON.stringify({ bucket: tickBucketStart, outside: exceeded }))
+      }
     }))
     // 区间突破：同一份 5 分钟存量与同一个 indexSource，但读法是「三个完整日的盘中高低」，
     // 日界/交易日/当日桶不进区间都在它自己的读取口里定。
@@ -177,18 +206,8 @@ export function wireCrossAsset(input: Readonly<{
        * 「有分析就卡」那天反复收到的那类通知。键里带拍桶：只有**正好上一拍**的记录才算数，
        * 中间漏了一拍就按「没有历史」处理（见到即新），不拿几小时前的状态冒充上一拍。
        */
-      readPreviousPassed: ({ previousTickBucketStart }) => {
-        const raw = crossAssetStore.readNote(RANGE_BREAK_OUTSIDE_KEY)
-        if (raw === undefined) return {}
-        try {
-          const parsed = JSON.parse(raw) as { bucket?: string; outside?: Record<string, boolean> }
-          if (parsed.bucket !== previousTickBucketStart || parsed.outside === undefined) return {}
-          return parsed.outside
-        } catch {
-          // 读坏当没有历史：宁可多报一次，也不要因为一条坏记录把状态机永久卡住。
-          return {}
-        }
-      },
+      readPreviousPassed: ({ previousTickBucketStart }) =>
+        readOutsideState(crossAssetStore.readNote(RANGE_BREAK_OUTSIDE_KEY), previousTickBucketStart),
       writeOutside: ({ tickBucketStart, outside }) => {
         crossAssetStore.note(RANGE_BREAK_OUTSIDE_KEY, JSON.stringify({ bucket: tickBucketStart, outside }))
       }

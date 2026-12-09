@@ -62,3 +62,51 @@ it('does not judge the index leg when the licensed index answers', async () => {
   const index = signals.find(entry => entry.signal.ruleId === 'sharp-move-nasdaq')
   expect(index?.signal.readiness).toBe('unavailable')
 })
+
+/**
+ * 急动的**状态机端到端**（2026-12-10，与区间突破同一套语义，各用各的键）。
+ *
+ * 用户「加上啊」：一次行情只报一次——只有「上一拍没超阈、这一拍超了」才唤起分析；一直在阈值外
+ * 照旧是 `passed` 状态（牌子照画），但不再报；必须回落到阈值内再超出去才算下一次。
+ */
+it('state machine: reports the first crossing only, not every tick while above the line', async () => {
+  const { attachMarketStateSignals: attach } = await import('./attachMarketStateSignals')
+  const notes = new Map<string, string>()
+  const KEY = 'market-state.sharp-move.exceeded'
+  const feed = { bars: [] as readonly ReturnType<typeof bar>[] }
+  const query = attach({
+    readClosedBars: input => feed.bars.filter(candidate =>
+      candidate.symbol === input.symbol && candidate.barEndMs >= input.fromMs && candidate.barEndMs <= input.toMs),
+    readMacroSeries: () => [],
+    readIndexSource: () => 'proxy',
+    readPreviousExceeded: ({ previousTickBucketStart }) => {
+      const raw = notes.get(KEY)
+      if (raw === undefined) return {}
+      try {
+        const parsed = JSON.parse(raw) as { bucket?: string; outside?: Record<string, boolean> }
+        return parsed.bucket === previousTickBucketStart && parsed.outside !== undefined ? parsed.outside : {}
+      } catch { return {} }
+    },
+    writeExceeded: ({ tickBucketStart, exceeded }) => {
+      notes.set(KEY, JSON.stringify({ bucket: tickBucketStart, outside: exceeded }))
+    }
+  })
+
+  const at = async (iso: string, previousClose: number, close: number): Promise<readonly string[]> => {
+    const currentMs = Date.parse(iso)
+    feed.bars = [
+      bar('BTCUSDT', currentMs - analysisSchedulePolicy.tickIntervalMs, previousClose),
+      bar('BTCUSDT', currentMs, close)
+    ]
+    const entries = await query.query({ asOf: iso })
+    return entries.map(entry => entry.signal.ruleId).filter(ruleId => ruleId === 'sharp-move-btc')
+  }
+
+  // ① 100 → 104：+4% 越过 BTC 相对线 1.5% → 首次命中
+  expect(await at('2026-11-28T12:00:00.000Z', 100, 104)).toEqual(['sharp-move-btc'])
+  // ② 仍然超阈（104 → 108）：不是「刚穿出去」，不报
+  expect(await at('2026-11-28T12:15:00.000Z', 104, 108)).toEqual([])
+  // ③ 回落到阈值内（108 → 108.2 只 +0.19%），再穿出去（108.2 → 112）→ 第二次命中
+  expect(await at('2026-11-28T12:30:00.000Z', 108, 108.2)).toEqual([])
+  expect(await at('2026-11-28T12:45:00.000Z', 108.2, 112)).toEqual(['sharp-move-btc'])
+})
