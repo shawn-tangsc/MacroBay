@@ -16,6 +16,7 @@
  * 投递**仍走频道唯一出口** `createChannelLateReplyDelivery().deliver`——这里只决定「投不投、投到哪」。
  */
 
+import type { ChannelDeliverySource } from '../../../ai/agent-platform/channels/ChannelDeliveryContracts'
 import type { InFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import type { createAskBot } from '../bypassEmbed/bypassEmbedAskBot'
 import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
@@ -99,7 +100,7 @@ export type AskBotDeliveryEvent = Readonly<{
   text: string
   turnId: string
   skipActiveDispatch?: boolean
-  source?: Readonly<{ sourceType: string; sourceId: string }>
+  source?: Readonly<{ sourceType: ChannelDeliverySource; sourceId: string }>
 }>
 
 export type AskBotAsyncSink = (event: AskBotDeliveryEvent) => Promise<unknown>
@@ -150,8 +151,8 @@ export async function deliverAskBotResult(input: {
   text: string
   /** 缺省成稿；状态栏与失败句由产品显式给，平台不猜。 */
   part?: AskBotDeliveryPart
-  /** 产品给的来源身份：原样进投递记录，不传就不带。 */
-  source?: Readonly<{ sourceType: string; sourceId: string }>
+  /** 产品给的来源身份：原样进投递记录，不传就不带。`sourceType` 只用投递契约那个闭集。 */
+  source?: Readonly<{ sourceType: ChannelDeliverySource; sourceId: string }>
   now?: number
   log?: (event: string, fields?: Record<string, unknown>) => void
 }): Promise<AskBotAsyncDeliveryResult> {
@@ -192,7 +193,7 @@ export async function deliverAskBotResult(input: {
     // 撤回标记，留一行带原因的日志，让下一次还有机会。
     const state = (outcome as { state?: unknown } | null)?.state
     if (state === 'skipped' || state === 'failed') {
-      delivered.delete(input.requestKey)
+      delivered.delete(deliveryKey)
       input.log?.('ask-bot-async-skipped', {
         reason: (outcome as { reason?: string }).reason ?? (outcome as { code?: string }).code ?? String(state),
         requestKey: input.requestKey,

@@ -34,11 +34,12 @@ function harness(options: {
     text: string
     requestKey: string
     part: string
-    source?: { sourceType: string; sourceId: string }
+    source?: { sourceType: 'inbound-reply' | 'task-result' | 'agent-notify' | 'notification'; sourceId: string }
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   derived?: (key: string) => number
 } = {}) {
   const records: Array<Record<string, unknown>> = []
+  const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
   const invoke = vi.fn(options.invoke ?? (async () => ({ ok: true as const, text: '戌狗的答复正文', usage: 321 })))
   let clock = 1_000_000
   const askBot = createAskBot({
@@ -49,10 +50,11 @@ function harness(options: {
     ...(options.deliverAsync === undefined ? {} : { deliverAsync: options.deliverAsync }),
     callerContext: () => (options.caller === undefined ? { sessionId: 'session-chief', dispatchId: 'd-1' } : options.caller),
     record: (entry) => { records.push(entry) },
+    log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
     now: () => clock,
     ...(options.derived === undefined ? {} : { derivedCount: options.derived })
   })
-  return { askBot, invoke, records, advance: (ms: number) => { clock += ms } }
+  return { askBot, invoke, records, logs, advance: (ms: number) => { clock += ms } }
 }
 
 describe('目标解析', () => {
@@ -127,8 +129,8 @@ describe('workflow 注册表', () => {
     resetAskBotWorkflowsForTest()
     const calls: Array<{ part: string; source?: { sourceType: string; sourceId: string } }> = []
     registerAskBotWorkflow('with-source', async (context) => {
-      await context.deliver('正文', 'deliverable', { sourceType: 'askbot-post', sourceId: 'judgement-17:draft' })
-      await context.deliver('—— 巳蛇', 'signature', { sourceType: 'askbot-post', sourceId: 'judgement-17:signature' })
+      await context.deliver('正文', 'deliverable', { sourceType: 'agent-notify', sourceId: 'judgement-17:draft' })
+      await context.deliver('—— 巳蛇', 'signature', { sourceType: 'agent-notify', sourceId: 'judgement-17:signature' })
       await context.deliver('裸投一段')
     })
     const h = harness({
@@ -137,11 +139,27 @@ describe('workflow 注册表', () => {
     const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'with-source', requestKey: 'r-src', callerBotId: 'c' })
     expect(outcome).toMatchObject({ ok: true, accepted: true })
     await vi.waitFor(() => expect(calls).toHaveLength(3))
-    expect(calls[0]).toEqual({ part: 'deliverable', source: { sourceType: 'askbot-post', sourceId: 'judgement-17:draft' } })
+    expect(calls[0]).toEqual({ part: 'deliverable', source: { sourceType: 'agent-notify', sourceId: 'judgement-17:draft' } })
     // 一条消息一个 sourceId：成稿与署名各自带自己的 id，谁也不覆盖谁。
-    expect(calls[1]).toEqual({ part: 'signature', source: { sourceType: 'askbot-post', sourceId: 'judgement-17:signature' } })
+    expect(calls[1]).toEqual({ part: 'signature', source: { sourceType: 'agent-notify', sourceId: 'judgement-17:signature' } })
     // 不传 source：一个字段都不带（现状不变，不许补默认值）。
     expect(calls[2]).toEqual({ part: 'deliverable' })
+  })
+
+  it('同一个 sourceId 被两个 part 用上 → 记 ask-bot-source-collision（证据，不拦投递）', async () => {
+    resetAskBotWorkflowsForTest()
+    const calls: string[] = []
+    registerAskBotWorkflow('collide', async (context) => {
+      // 错法：成稿与署名用同一个 id。投递层会认为第二条是同一条，于是署名静默不发。
+      await context.deliver('正文', 'deliverable', { sourceType: 'agent-notify', sourceId: 'r-collide' })
+      await context.deliver('—— 巳蛇', 'signature', { sourceType: 'agent-notify', sourceId: 'r-collide' })
+    })
+    const h = harness({ deliverAsync: async (input) => { calls.push(input.part); return { ok: true as const } } })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'collide', requestKey: 'r-collide', callerBotId: 'c' })
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    expect(h.logs.filter((entry) => entry.event === 'ask-bot-source-collision')).toHaveLength(1)
+    expect(h.logs.find((entry) => entry.event === 'ask-bot-source-collision')?.fields)
+      .toMatchObject({ requestKey: 'r-collide', sourceId: 'r-collide', firstPart: 'deliverable', part: 'signature' })
   })
 
   it('B3 拿不到频道上下文 → deliver 回 caller-context-missing，不猜频道', async () => {

@@ -12,6 +12,8 @@
  * 同步窗口 40 秒：频道首响应 60 秒，祖师爷拿到结果后还要写完那句回话；超过窗口返回「已派出，还在跑」，
  * 结果走异步直投（`askbot:<requestKey>:<part>`，各 part 各自幂等）。
  */
+import type { ChannelDeliverySource } from '../../../ai/agent-platform/channels/ChannelDeliveryContracts'
+
 export const ASK_BOT_SYNC_WINDOW_MS = 40_000
 /** 内层（目标那一轮）自己的上限：比同步窗口长，否则窗口一到就永远拿不到结果。 */
 export const ASK_BOT_INNER_TIMEOUT_MS = 300_000
@@ -22,6 +24,10 @@ export const ASK_BOT_IDEMPOTENCY_WINDOW_MS = 10 * 60_000
 export const ASK_BOT_TARGET_WINDOW_MS = 60_000
 export const ASK_BOT_TARGET_LIMIT = 3
 export const ASK_BOT_DERIVED_LIMIT = 3
+
+/** 来源类别只能取投递契约那个闭集（2026-12-10 Chief：不加 `workflow:*` 新档——
+ * 内容去重只对 `inbound-reply`/`agent-notify` 生效，新档等于拿新链换掉已有保证）。 */
+export type AskBotDeliverySourceType = ChannelDeliverySource
 
 export type AskBotFailureCode =
   | 'bot-not-found'
@@ -129,13 +135,15 @@ export type AskBotWorkflowContext = Readonly<{
    *
    * `source` 是可选的**来源身份**：一路原样写进投递记录的 `source_type` / `source_id`
    * （中间不丢、不改写），这样「某条判断发出去没有」能按它反查。不传就维持现状。
-   * **一条消息一个 `sourceId`**：它进投递认领的唯一键，成稿与署名必须各自带不同的 id，
-   * 否则第二条会被当成「同一条已经发过」而不发。
+   * **一条消息一个 `sourceId`**：它进投递认领的唯一键，成稿与署名必须各自带不同的 id
+   * （Chief 2026-12-10 定：成稿 `<requestKey>`、署名 `<requestKey>:signature`），
+   * 否则第二条会被当成「同一条已经发过」而不发。平台不改写这个值，只把「同一个 id 被两个 part 用了」
+   * 记成 `ask-bot-source-collision`（证据，不拦）。
    */
   deliver: (
     text: string,
     part?: string,
-    source?: Readonly<{ sourceType: string; sourceId: string }>
+    source?: Readonly<{ sourceType: AskBotDeliverySourceType; sourceId: string }>
   ) => Promise<{ ok: true } | { ok: false; code: string }>
   /**
    * 回报「这单没能出稿，原因在这里」：平台把原因送到**发起会话里的交办人**，让它再说一句失败。
@@ -182,7 +190,7 @@ export function createAskBot(deps: {
     requestKey: string
     part: string
     /** 产品给的来源身份，原样带到投递记录（不传就没有）。 */
-    source?: Readonly<{ sourceType: string; sourceId: string }>
+    source?: Readonly<{ sourceType: AskBotDeliverySourceType; sourceId: string }>
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   /** 把「这单没出稿」的原因送回交办人（频道侧提供；未注入 → 只记日志、返回 report-unavailable）。 */
   reportCallerFailure?: (input: {
@@ -269,6 +277,8 @@ export function createAskBot(deps: {
     const caller = deps.callerContext?.() ?? null
     /** 工作流成功投出去的段数：>0 表示读者已经收到了，这一轮该静默。 */
     let deliveredParts = 0
+    /** 这一单里 sourceId → 第一次用它的 part（只用来发现「一个 id 被两段用了」）。 */
+    const sourceUse = new Map<string, string>()
     const context: AskBotWorkflowContext = {
       requestKey: key,
       botName: resolution.name,
@@ -289,6 +299,17 @@ export function createAskBot(deps: {
           return { ok: false as const, code: 'caller-context-missing' }
         }
         // source 原样下传：裁剪、补前缀、换名都会让产品按它反查不到自己的那一条。
+        if (source !== undefined) {
+          // 只观察、不拦：同一个 sourceId 若被两个 part 用上，投递层会认为「同一条已经发过」，
+          // 第二条静默不发。这里留一行证据，真机上不用猜为什么少了署名。
+          const firstPart = sourceUse.get(source.sourceId)
+          if (firstPart === undefined) sourceUse.set(source.sourceId, part)
+          else if (firstPart !== part) {
+            deps.log?.('ask-bot-source-collision', {
+              requestKey: key, sourceId: source.sourceId, firstPart, part
+            })
+          }
+        }
         const delivered = await deps.deliverAsync({ text, requestKey: key, part, ...(source === undefined ? {} : { source }) })
         if (delivered.ok) deliveredParts += 1
         return delivered
