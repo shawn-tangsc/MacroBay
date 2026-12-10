@@ -13,7 +13,8 @@ import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '@platfor
 import {
   createCalendarReleaseValueLookup,
   searchPortFromPlatform,
-  type CalendarReleaseValueLookup
+  type CalendarReleaseValueLookup,
+  type ReleaseValueSearchPort
 } from './calendarReleaseValueLookup'
 
 /** 宿主能给的联网口子（与日报那条 `WebSearchProductHooks` 同形，不另立一套）。 */
@@ -27,17 +28,21 @@ export type ReleaseValueLookupSettingsView = Readonly<{
 }>
 
 /**
- * 组装这支取数。返回 `undefined` 表示「此刻没有可用手段」——**不是「网上没有」**，
- * 两者在审计里必须分开（一个该等开关打开，一个该等下一小时重试）。
+ * 检索口 + 「此刻能不能用」这两件一起给。**开关判断只写在这里一处**：值回补与时间补齐用的是同一份
+ * 联网设置，各写一套迟早一边放行一边拦住（用户 2026-12-10：时间补齐与值回补同一套 hooks）。
  */
-export function createReleaseValueLookupFromHooks(input: Readonly<{
+export type ReleaseSearchAccess = Readonly<{
+  searchWeb: ReleaseValueSearchPort
+  enabled: () => Promise<boolean>
+}>
+
+export function releaseSearchAccessFromHooks(input: Readonly<{
   hooks: ReleaseValueLookupHooks | undefined
   getSettingsView: () => Promise<ReleaseValueLookupSettingsView>
-  now?: () => string
-}>): CalendarReleaseValueLookup | undefined {
+}>): ReleaseSearchAccess | undefined {
   const searchWeb = input.hooks?.searchWeb
   if (searchWeb === undefined) return undefined
-  return createCalendarReleaseValueLookup({
+  return Object.freeze({
     searchWeb: searchPortFromPlatform(searchWeb),
     enabled: async () => {
       const view = await input.getSettingsView()
@@ -46,7 +51,24 @@ export function createReleaseValueLookupFromHooks(input: Readonly<{
       if (Boolean(view.settings.webSearchAuthorizedAt) === false) return false
       const ready = input.hooks?.isWebSearchProviderReady
       return ready === undefined ? true : ready()
-    },
+    }
+  })
+}
+
+/**
+ * 组装这支取数。返回 `undefined` 表示「此刻没有可用手段」——**不是「网上没有」**，
+ * 两者在审计里必须分开（一个该等开关打开，一个该等下一小时重试）。
+ */
+export function createReleaseValueLookupFromHooks(input: Readonly<{
+  hooks: ReleaseValueLookupHooks | undefined
+  getSettingsView: () => Promise<ReleaseValueLookupSettingsView>
+  now?: () => string
+}>): CalendarReleaseValueLookup | undefined {
+  const access = releaseSearchAccessFromHooks(input)
+  if (access === undefined) return undefined
+  return createCalendarReleaseValueLookup({
+    searchWeb: access.searchWeb,
+    enabled: access.enabled,
     ...(input.now === undefined ? {} : { now: input.now })
   })
 }

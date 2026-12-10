@@ -39,6 +39,7 @@ import type { CalendarReminderSettingsStore } from '../intelligence/macro-calend
 
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
 import { createReleaseValueLookupFromHooks } from '../intelligence/release-lookup/releaseValueLookupPort'
+import { wireWebMetadataAnalyst } from './calendarWebMetadata'
 import type { CalendarReleaseValueLookup } from '../intelligence/release-lookup/calendarReleaseValueLookup'
 import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
 
@@ -171,6 +172,8 @@ export function wireCalendarReadings(input: Readonly<{
   calendarBroadcasts: CalendarBroadcastReadout
   /** 日历侧到点用的检索口（Chief 2026-12-07）：`undefined` = 宿主没给 `searchWeb`，记 `no-means`。 */
   releaseValueLookup: CalendarReleaseValueLookup | undefined
+  /** 时间补齐的取证口（用户 2026-12-10 第③句）：没有检索口时它自己回 `no-means`，装配见 `calendarWebMetadata`。 */
+  webMetadataAnalyst: ReturnType<typeof wireWebMetadataAnalyst>
 }> {
   // **S2：月查询改读标准表**（`mi_calendar_releases` 视图）。对外仍是 `MarketCalendarPage`，
   // 上面的分析与日报因此不用改一行。旧观测那条路径保留给新鲜度与证据观察，读数据不再经过它。
@@ -433,11 +436,13 @@ export function wireCalendarReadings(input: Readonly<{
     hooks: getModulePlatformHooks(),
     getSettingsView: () => input.intelligenceModule.dailyBriefingAiSettings.getView()
   })
+  const webMetadataAnalyst = wireWebMetadataAnalyst(input.intelligenceModule)
 
   return Object.freeze({
     standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone,
     // 检索口交给后台作业装配（`createMacroCalendarJobsWiring`）：`undefined` 是「没有手段」，不是「没有内容」。
     releaseValueLookup,
+    webMetadataAnalyst,
     // 播报记录行的**只读**视图（分析线的时间轴读它）：`list`（已发布）＋`listAttempts`（全部尝试，复盘用）。
     // 读失败由调用方按错误态处理（读口会抛），不在这里吞成空数组。
     calendarBroadcasts: calendarBroadcastReadout(broadcastLog)

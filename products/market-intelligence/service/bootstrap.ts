@@ -316,7 +316,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // The analysis macro route reads the 0xRouter observations through the same public page
   // service the calendar page uses, so both routes share one admission and one projection.
   // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts；新鲜度只算一次。
-  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts, releaseValueLookup: webBackfillReleaseLookup } = wireCalendarReadings({
+  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts, releaseValueLookup: webBackfillReleaseLookup, webMetadataAnalyst } = wireCalendarReadings({
     database: macroCalendarBackend.storage.database,
     jobRuntime: deps.jobRuntime,
     calendarReminderSettings,
@@ -345,7 +345,11 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     jobRuntime: deps.jobRuntime, profiles: calendarProfiles, health: macroCalendarBackend.health,
     ...(deps.log === undefined ? {} : { log: deps.log }), database: macroCalendarBackend.storage.database,
     readActual: async (metricKey, periodKey) => (await readFredObservationForPeriod(metricKey, periodKey, fredObservations))?.value,
-    releaseValueLookup: webBackfillReleaseLookup
+    releaseValueLookup: webBackfillReleaseLookup,
+    // 时间补齐（用户 2026-12-10 第③句）：同一份检索口取证，写回覆盖层并同步渲染层那份内存视图。
+    webMetadataAnalyst,
+    releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrideStore,
+    releaseTimeOverrideCache: macroCalendarBackend.releaseTimeOverrides
   })
   const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
   const blsScheduleAndValuesScheduler = createBlsScheduleAndValuesScheduler({
