@@ -74,7 +74,16 @@ export function createProductIpcRegistry(): ProductIpcRegistry {
     seal(expectedMethods) {
       if (state !== 'booting') throw new Error('Product IPC registry is sealed.')
       if (expectedMethods && !hasSameMethods(methods, expectedMethods)) {
-        throw new Error('product-runtime-method-baseline-mismatch')
+        // 诊断（2026-12-10）：只报一个码名等于让下一个人从头猜。把缺失/多出的方法名一起带出来，
+        // 启动失败页的「技术详情」里能直接读到，日志里也能 grep。
+        const actualKeys = new Set(methods.map(({ productId, method }) => toHandlerKey(productId, method)))
+        const expectedKeys = new Set(expectedMethods.map(({ productId, method }) => toHandlerKey(productId, method)))
+        const missing = [...expectedKeys].filter((key) => !actualKeys.has(key))
+        const extra = [...actualKeys].filter((key) => !expectedKeys.has(key))
+        throw new Error(
+          `product-runtime-method-baseline-mismatch expected=${expectedKeys.size} actual=${actualKeys.size} `
+          + `missing=[${missing.join(', ')}] extra=[${extra.join(', ')}]`
+        )
       }
       state = 'active'
       return methods
