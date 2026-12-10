@@ -12,7 +12,8 @@ export const analysisNewsInterpretationResultText = {
       'analysis-initial-request-unavailable': { sentence: '分析服务正在启动，稍后再试', action: '稍后再试' },
       'analysis-initial-request-failed': { sentence: '这次没能排上分析', action: '再试一次' },
       'analysis-event-group-not-found': { sentence: '这条的内部状态对不上，刷新后再试', action: '刷新' },
-      'insufficient-facts:trigger-evidence-missing': { sentence: '这条新闻的引用建不出来，暂时没法解读它', action: '查看原因' },
+      // 读者话：不许出现「引用」「证据」「insufficient」这类内部词（用户 2026-12-11 截图）。
+      'insufficient-facts:trigger-evidence-missing': { sentence: '这条新闻的原文没取到，暂时没法解读它', action: '查看原因' },
       'insufficient-facts:market-facts-below-minimum': { sentence: '当前可用的市场读数不足两条，解读只能编，先不跑', action: '查看原因' },
       // 「没有判定」与「不够格」不是一个意思：前者只能等，后者本来就不该点。两件事不许共用兜底那一句。
       'no-judgment': { sentence: '这条还没有情绪判定，等判定写下来才能解读', action: null },
@@ -35,7 +36,7 @@ export const analysisNewsInterpretationResultText = {
       'analysis-initial-request-unavailable': { sentence: 'The analysis service is still starting; try again shortly', action: 'Try again shortly' },
       'analysis-initial-request-failed': { sentence: 'The analysis could not be queued this time', action: 'Try again' },
       'analysis-event-group-not-found': { sentence: 'This item is out of step internally; refresh and try again', action: 'Refresh' },
-      'insufficient-facts:trigger-evidence-missing': { sentence: 'The evidence reference for this news could not be built, so it cannot be read yet', action: 'See why' },
+      'insufficient-facts:trigger-evidence-missing': { sentence: 'The original article for this news could not be fetched, so it cannot be read yet', action: 'See why' },
       'insufficient-facts:market-facts-below-minimum': { sentence: 'Fewer than two market readings are available, so a reading would have to invent them; not running it', action: 'See why' },
       'no-judgment': { sentence: 'This item has no sentiment judgment yet; it can be read once one is written', action: null },
       'analysis-run-interrupted': { sentence: 'The interpretation was interrupted (the app closed or the runtime stopped); try again', action: 'Try again' },

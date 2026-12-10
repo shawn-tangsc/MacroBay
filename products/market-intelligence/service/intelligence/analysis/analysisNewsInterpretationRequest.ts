@@ -34,6 +34,12 @@ export type NewsInterpretationEndpointDependencies = PreparationDependencies & R
   hasModel: () => Promise<boolean>
   ensureGroup: (itemId: string) => Promise<EventGroup | undefined>
   enqueue: (input: EnqueueAnalysisRunInput) => Promise<EnqueueAnalysisRunOutcome>
+  /**
+   * 读者手动点解读时，正文缺失就**现场取一次正文**（用户 2026-12-11：正文 0 字直接报
+   * 「引用建不出来」，读者只能干看着）。取到就继续建证据；取不到才按「原文没取到」回。
+   * 没接这个口子的构建保持原行为（不取、直接回 insufficient-facts）。
+   */
+  ensureBody?: (itemId: string) => Promise<Readonly<{ state: 'available' }> | Readonly<{ state: 'failed'; code: string }>>
   now: () => string
 }>
 
@@ -93,8 +99,15 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
         evidenceScope: read.evidenceScope, evidenceFingerprint: read.evidenceFingerprint
       }
     }
-    // 指纹变了是「证据变了，应该重读」；算不出指纹是「这条新闻建不出可引用的证据」。
-    if (read.currentEvidenceFingerprint === null) {
+    // 指纹变了是「证据变了，应该重读」；算不出指纹时，**手动入口先现场取一次正文**再判——
+    // 正文 0 字的老帖（2026-12-01 那条）手动点一次就该能读，不该只回一句「建不出来」。
+    let missingFingerprint = read.currentEvidenceFingerprint === null
+    if (missingFingerprint && deps.ensureBody !== undefined) {
+      const fetched = await deps.ensureBody(itemId).catch(() => ({ state: 'failed' as const, code: 'body-fetch-failed' }))
+      // 取到了：按「证据变了」继续排运行，不再走拒绝分支（冻结那一步会按新正文重建证据）。
+      if (fetched.state === 'available') missingFingerprint = false
+    }
+    if (missingFingerprint) {
       return {
         state: 'insufficient-facts', itemId,
         details: {
