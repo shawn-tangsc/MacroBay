@@ -156,6 +156,16 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
   })
 })
 
+describe('派 ask_bot 时 goal 要写全（2026-12-10：出稿闸看不到 goal 就一律回「不能」）', () => {
+  it('要求带读者原话与素材，并写明「目标看不到你和读者的这段对话」', () => {
+    expect(instructions).toContain('goal 要写全')
+    expect(instructions).toContain('读者的原话（要写什么、给谁看、有什么限定）')
+    expect(instructions).toContain('原样贴进去')
+    expect(instructions).toContain('目标看不到你和读者的这段对话')
+    expect(instructions).toContain('只写「按刚才那段」它没有可写的对象')
+  })
+})
+
 describe('点名必须交给那只（2026-12-10 真机：读者让戌狗总结，祖师爷自己拿只读工具答了）', () => {
   it('点名 → 必须交给那只：一句答复走 delegate_work，留痕产出走 ask_bot + workflow', () => {
     expect(instructions).toContain('**读者点名了某只角色**')
