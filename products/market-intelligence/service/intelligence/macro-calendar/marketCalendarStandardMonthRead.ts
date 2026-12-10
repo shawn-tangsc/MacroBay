@@ -121,7 +121,9 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     countryCode: String(row.country_code), metricKey: String(row.metric_key),
     periodKey: String(row.period_key), firstScheduledDate: String(row.first_scheduled_date),
     scheduledDate: String(row.scheduled_date),
-    ...(row.scheduled_at === null ? {} : { scheduledAt: String(row.scheduled_at) }),
+    // 老库可能留着空串：读侧同样不把它当时刻（写入口已归一，这里是历史行的一道兜底）。
+    ...(typeof row.scheduled_at === 'string' && row.scheduled_at.trim() !== ''
+      ? { scheduledAt: row.scheduled_at.trim() } : {}),
     timePrecision: String(row.time_precision) === 'minute' ? 'minute' as const : 'date' as const,
     rowKind: String(row.row_kind) === 'estimate' ? 'estimate' as const : 'release' as const,
     // **这一期发布过几次**（合并后仍保留）：二读/三读不显示次数，读者就会把二读当初值。

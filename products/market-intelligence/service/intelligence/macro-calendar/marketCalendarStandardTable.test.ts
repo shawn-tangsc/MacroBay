@@ -359,3 +359,52 @@ describe('档随重写更新（不回填、也不固化旧档）', () => {
     expect(stored.importance_grade).toBe('high')
   })
 })
+
+
+/**
+ * **没有时刻的发布不许伪装成有时刻**（Chief 2026-12-10 报的真库缺陷）。
+ *
+ * 起因：同一指标同一天出现 5 行，其中若干 `scheduled_at` 是空串。空串会一路活到库里——
+ * 每个转手处只判 `=== null`，写入口也原样收；回填还因为 `''` 不以 `T00:00:00.000Z` 结尾
+ * 把它算成 `minute`。图表拿到 `Date.parse('') = NaN`，键与计数也被空行污染。
+ *
+ * 判据：**只要不是「日期 + 时刻」的可解析串，就落 `null` + `time_precision='date'`**
+ * （读者看到「时刻未公布」）；真时刻照写并规范成毫秒精度的 UTC 串；已有 13:30 的行
+ * 收到空串时不许把时刻抹掉。
+ */
+describe('scheduled_at 只收真时刻', () => {
+  const storedRow = (database: DatabaseSync): Record<string, unknown> => rows(database)[0]!
+  const cases = ['', '   ', '2026-12-10', 'null', 'undefined', 'not-an-instant', '2026-12-10T'] as const
+
+  it('空串/空白/纯日期/伪值一律落「时刻未公布」（null + date），不写空串', () => {
+    for (const bad of cases) {
+      const database = new DatabaseSync(':memory:')
+      ensureCalendarStandardTables(database)
+      upsertCalendarStandardRow(database, { ...base, scheduledAt: bad, timePrecision: 'minute' })
+      const stored = storedRow(database)
+      expect(stored['scheduled_at'], `不得把 ${JSON.stringify(bad)} 写进 scheduled_at`).toBeNull()
+      expect(stored['time_precision'], `${JSON.stringify(bad)} 不该被当成有时刻`).toBe('date')
+    }
+  })
+
+  it('真时刻照写，并规范成毫秒精度的 UTC 串', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    // 源偶尔给不带毫秒的写法：存进库的一律是规范形状，读侧不再各拼一套。
+    upsertCalendarStandardRow(database, { ...base, scheduledAt: '2026-11-06T13:30:00Z' })
+    const stored = storedRow(database)
+    expect(stored['scheduled_at']).toBe('2026-11-06T13:30:00.000Z')
+    expect(stored['time_precision']).toBe('minute')
+  })
+
+  it('已有的时刻不许被一次空串写入抹掉（coalesce 与 date 兜底同时成立）', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, base)
+    upsertCalendarStandardRow(database, { ...base, scheduledAt: '', timePrecision: 'minute',
+      observedAt: '2026-11-13T09:00:00.000Z' })
+    const stored = storedRow(database)
+    expect(stored['scheduled_at']).toBe('2026-11-06T13:30:00.000Z')
+    expect(stored['time_precision']).toBe('minute')
+  })
+})

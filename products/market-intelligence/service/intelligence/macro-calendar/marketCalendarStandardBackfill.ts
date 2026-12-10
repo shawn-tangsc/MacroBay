@@ -293,7 +293,8 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
       continue
     }
     const scheduledDate = String(row.scheduled_date ?? '')
-    const scheduledAt = row.scheduled_at === null ? undefined : String(row.scheduled_at)
+    // 空串不许带进标准表（2026-12-10 缺陷）：没有时刻在上游就是一个值，写入口另有归一。
+    const scheduledAt = typeof row.scheduled_at === 'string' && row.scheduled_at.trim() !== '' ? row.scheduled_at.trim() : undefined
     const sourceName = String(row.display_name ?? '')
     /**
      * **源自报期次优先**（PRD R38 §3.1）：源标题写了 `(Sep)` / `(Q3)` / `11月` 就用它，

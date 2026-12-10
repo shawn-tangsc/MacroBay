@@ -43,6 +43,25 @@ import { resolveSameSourceIdentityTarget, sourceLabelsForWrite } from './marketC
  */
 export { calendarStandardTablePolicy } from './marketCalendarStandardPolicy'
 
+/**
+ * **`scheduled_at` 只收「真时刻」**（2026-12-10 缺陷）：空串、空白、纯日期（`2026-12-10`）、
+ * `'null'` / `'undefined'` / 随手写的坏串，以前都会被**原样**写进库——每个转手处只判 `=== null`，
+ * 空串一路活下来；回填还因为 `''` 不以 `T00:00:00.000Z` 结尾把它算成 `minute`。读者与图表最后拿到
+ * `Date.parse('') = NaN`。
+ *
+ * 归一放在**唯一写入口**（各 parser、回填、离线脚本都走这里）：不是可解析的「日期+时刻」就当作
+ * **没有时刻**，落 `null` + `date`——读者看到的是「时刻未公布」，不是编出来的钟点；真时刻统一
+ * 规范成毫秒精度的 UTC 串。
+ */
+function normalCalendarScheduledAt(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined
+  const trimmed = value.trim()
+  // 只收「日期 + 时刻」：纯日期会被 `Date.parse` 当 00:00Z，那正是要防的「伪装成有日期的事件」。
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/u.test(trimmed)) return undefined
+  const parsed = Date.parse(trimmed)
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : undefined
+}
+
 export type CalendarUnmappedReason = typeof calendarStandardTablePolicy.unmappedReasons[number]
 
 /**
@@ -226,6 +245,9 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
    *
    * 顺序不能反：先断言会把这些行直接拒掉，而它们正是要收敛的形态。
    */
+  const scheduledAt = normalCalendarScheduledAt(row.scheduledAt)
+  // 没有真时刻就不许标成 `minute`：`date` 才是「时刻未公布」那一态（用户 2026-12-10 定）。
+  const timePrecision = scheduledAt === undefined ? 'date' as const : row.timePrecision
   const valuesJson = normalizeValuesJsonForWrite(row.valuesJson)
   /**
    * **数值列：只校验、不解析**（架构师方案 §2）。传进来的必须已经是合法形状；没传就按
@@ -376,7 +398,7 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
       parser_version = excluded.parser_version,
       observed_at = excluded.observed_at`)
     .run(countryCode, metricKey, periodKey, row.scheduledDate,
-      firstScheduledDate, row.scheduledAt ?? null, row.timePrecision,
+      firstScheduledDate, scheduledAt ?? null, timePrecision,
       row.rowKind ?? 'release',
       row.status ?? 'unknown',
       row.identityKind ?? 'code',
