@@ -19,7 +19,14 @@ export type AgentRolesText = {
   failurePrefix: string
   unknownSessionSize: string
   sessionSize: (bytes: number) => string
+  /** 兼容还没升级的主进程：只有一个数时，只能这么念。 */
   pending: (count: number) => string
+  /** 变了什么：三段固定说法，由主进程的 changes 决定。 */
+  pendingChange: Record<'instructions' | 'capabilities' | 'tools', string>
+  /** 一行明细：「祖师爷 · 人设有更新」。 */
+  pendingItem: (name: string, changes: readonly string[]) => string
+  /** 这一只不在下方角色列表里（祖师爷 / 小道童）：不标，读者会去下面找一只不存在的行。 */
+  notInList: string
   apply: string
   applying: string
   applyTitle: string
@@ -46,6 +53,13 @@ const zh: AgentRolesText = {
   unknownSessionSize: '会话大小未知',
   sessionSize: (bytes) => `历史会话 ${Math.max(1, Math.round(bytes / MB))} MB`,
   pending: (count) => `清单待应用 ${count} 项`,
+  pendingChange: {
+    instructions: '人设有更新',
+    capabilities: '能力有变化',
+    tools: '工具清单有变化'
+  },
+  pendingItem: (name, changes) => `${name} · ${changes.join('、')}`,
+  notInList: '不在下方列表',
   apply: '应用',
   applying: '应用中…',
   applyTitle: '应用角色清单',
@@ -85,6 +99,13 @@ const en: AgentRolesText = {
   unknownSessionSize: 'Session size unknown',
   sessionSize: (bytes) => `History ${Math.max(1, Math.round(bytes / MB))} MB`,
   pending: (count) => `${count} change${count === 1 ? '' : 's'} waiting to be applied`,
+  pendingChange: {
+    instructions: 'instructions updated',
+    capabilities: 'capabilities changed',
+    tools: 'tool list changed'
+  },
+  pendingItem: (name, changes) => `${name} · ${changes.join(', ')}`,
+  notInList: 'not in the list below',
   apply: 'Apply',
   applying: 'Applying…',
   applyTitle: 'Apply the role list',

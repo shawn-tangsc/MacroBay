@@ -38,6 +38,10 @@ export function AgentRolesSettingsPage(props: {
   const confirm = useConfirm()
   const bridge = props.client === undefined ? readAgentRolesBridge() : props.client
   const [state, setState] = useState<AgentRolesViewState>({ status: 'loading' })
+  /** 待应用：数组念明细（谁、变了什么），数字只用于兼容旧主进程。 */
+  const pending = state.status === 'ready' ? state.pending : 0
+  const pendingDetail = typeof pending === 'number' ? null : pending
+  const pendingCount = typeof pending === 'number' ? pending : pending.length
   const [busyRoleId, setBusyRoleId] = useState<string | null>(null)
   const [applying, setApplying] = useState(false)
   const [rowFailures, setRowFailures] = useState<Record<string, string>>({})
@@ -161,10 +165,29 @@ export function AgentRolesSettingsPage(props: {
       {state.status === 'ready' ? (
         <>
           <p className="agent-roles-intro">{text.intro}</p>
-          {state.pending > 0 ? (
+          {pendingCount > 0 ? (
             <div className="agent-roles-pending" data-agent-roles-pending>
-              <span>{text.pending(state.pending)}</span>
-              <Button type="link" size="small" disabled={applying} onClick={() => applyRoster(state.pending)}>
+              <ul className="agent-roles-pending-list">
+                {pendingDetail === null
+                  // 主进程还没给明细：只念个数，不假装知道是谁。
+                  ? <li>{text.pending(pendingCount)}</li>
+                  : pendingDetail.map((item) => {
+                    const inList = state.rows.some((row) => row.roleId === item.roleId)
+                    return (
+                      <li key={item.roleId} data-pending-role={item.roleId}>
+                        <span>
+                          {item.changes.length === 0
+                            ? item.name
+                            : text.pendingItem(item.name, item.changes.map((change) => text.pendingChange[change]))}
+                        </span>
+                        {inList ? null : (
+                          <span className="agent-roles-pending-note">{text.notInList}</span>
+                        )}
+                      </li>
+                    )
+                  })}
+              </ul>
+              <Button type="link" size="small" disabled={applying} onClick={() => applyRoster(pendingCount)}>
                 {applying ? text.applying : text.apply}
               </Button>
             </div>

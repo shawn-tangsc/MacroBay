@@ -128,6 +128,31 @@ describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
     expect(bridge.apply).toHaveBeenCalledTimes(1)
   })
 
+  it('names who changed and what, and marks roles that are not in the list below', async () => {
+    const bridge = bridgeOf({
+      list: vi.fn(async () => ({
+        rows,
+        pending: [
+          { roleId: 'role-3', name: '角色 3', changes: ['tools' as const] },
+          { roleId: 'channel-bot', name: '祖师爷', changes: ['instructions' as const] }
+        ]
+      }))
+    })
+    await render(bridge)
+
+    const block = document.querySelector('[data-agent-roles-pending]')
+    expect(block?.textContent).toContain('角色 3 · 工具清单有变化')
+    expect(block?.textContent).toContain('祖师爷 · 人设有更新')
+    // 祖师爷不在下面 13 行里：不标出来，读者会去列表里找一只不存在的行
+    expect(document.querySelector('[data-pending-role="channel-bot"]')?.textContent).toContain('不在下方列表')
+    expect(document.querySelector('[data-pending-role="role-3"]')?.textContent).not.toContain('不在下方列表')
+  })
+
+  it('renders nothing at the top when nothing is pending', async () => {
+    await render(bridgeOf({ list: vi.fn(async () => ({ rows, pending: [] })) }))
+    expect(document.querySelector('[data-agent-roles-pending]')).toBeNull()
+  })
+
   it('shows the in-flight-work reason as a precondition, not a failure', async () => {
     const bridge = bridgeOf({
       reset: vi.fn(async (roleId: string) => ({ roleId, failure: { kind: 'stop-works-failed', detail: '' } }))

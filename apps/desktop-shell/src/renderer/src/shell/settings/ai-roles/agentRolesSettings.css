@@ -64,3 +64,25 @@
   grid-column: 1 / -1;
   color: var(--danger);
 }
+
+/* 待应用明细：一行一只角色，说清「是谁、变了什么」；不在下方列表的要标出来。 */
+.agent-roles-pending-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.agent-roles-pending-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.agent-roles-pending-note {
+  color: var(--muted);
+}

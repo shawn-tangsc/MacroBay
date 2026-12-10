@@ -1,10 +1,27 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 /** 这一屏要的四条能力；`null` = 桥不在（按「能力未接通」渲染，不给假按钮）。 */
+/**
+ * 一条「待应用」明细：谁、变了什么。
+ *
+ * 为什么不是一个数字：今晚用户看到「清单待应用 1 项」时，下面 12 行里根本没有那一只
+ * （祖师爷不在这个列表里）——他既不知道是谁，也不知道变了什么，无处可查。
+ * 明细由主进程给（它才知道 diff），界面只负责念出来。
+ */
+export type AgentRolePendingChange = {
+  roleId: string
+  name: string
+  changes: readonly ('instructions' | 'capabilities' | 'tools')[]
+}
+
 export type AgentRolesBridge = {
   list: () => Promise<{
     rows: readonly { roleId: string; name: string; sessionBytes: number | undefined }[]
-    pending: number
+    /**
+     * 明细数组是目标形状；`number` 只为兼容还没升级的主进程（两边落地有先后），
+     * 主进程给数组后这里直接念明细。
+     */
+    pending: readonly AgentRolePendingChange[] | number
     failure?: { kind: string; detail: string }
   }>
   previewReset: (roleId: string) => Promise<
@@ -39,6 +56,6 @@ export type AgentRolesViewState =
   | { status: 'loading' }
   | { status: 'not-wired' }
   | { status: 'error' }
-  | { status: 'ready'; rows: readonly AgentRoleRow[]; pending: number }
+  | { status: 'ready'; rows: readonly AgentRoleRow[]; pending: readonly AgentRolePendingChange[] | number }
 
 export type AgentRolesLanguage = AppLanguage
