@@ -342,6 +342,24 @@ describe('newsSentimentStore across storage versions', () => {
     }
   })
 
+  it('migrates a v13 database and actually creates the extract_path column', () => {
+    // 2026-12-10 的真 bug：`extract_path` 的 addColumnIfMissing 写了，但 schemaVersion 没跟着 bump，
+    // 迁移分支永远不执行 → 列压根没建。这条守住「写了迁移就必须真的跑到」。
+    const file = join(tmpdir(), `mi-news-v13-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`)
+    seedLegacyDatabase(file, { version: 13, legacyDocument: false })
+    const store = createNewsSentimentSqliteStore(file)
+    store.upsertDocument({ itemId: 'item-a', sourceId: 'coindesk-rss', url: 'https://example.com/a', fetchedAt: '2026-12-10T00:00:00.000Z', bodyText: 'body', bodyChars: 4, state: 'available', extractPath: 'structured' })
+    expect(store.getDocument('item-a')?.extractPath).toBe('structured')
+    const check = new DatabaseSync(file)
+    try {
+      const columns = check.prepare('pragma table_info(news_document)').all() as { name: string }[]
+      expect(columns.map(column => column.name)).toContain('extract_path')
+      expect(check.prepare('pragma user_version').get()).toEqual({ user_version: newsSentimentStoragePolicy.schemaVersion })
+    } finally {
+      check.close()
+    }
+  })
+
   it('prefers a model judgment over a later rules row for the same item (历史双行)', () => {
     // 2026-12-07 事故：规则跑在模型之后并写第二行，界面按 scored_at 取到了规则那条。
     // 读取侧按「有 model 用 model，没有才 rules」取，不靠谁后写。
