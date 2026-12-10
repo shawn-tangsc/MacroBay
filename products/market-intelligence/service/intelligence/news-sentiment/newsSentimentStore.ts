@@ -49,7 +49,7 @@ export const newsSentimentStoragePolicy = Object.freeze({
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 12
+  schemaVersion: 13
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -479,6 +479,8 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   addColumnIfMissing(db, 'news_sentiment', 'audience_raw', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'fact_state', 'text')
   // v11：深读闸的结论与一句理由。旧行 NULL＝没记录。
+  // v13：待升级行补发布时间（时新窗要用；旧行 NULL＝不知道，不拿升级时刻冲当）。
+  addColumnIfMissing(db, 'news_sentiment_escalation', 'published_at', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'deep_read', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'deep_read_reason', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.

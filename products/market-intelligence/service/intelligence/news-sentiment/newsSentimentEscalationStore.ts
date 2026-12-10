@@ -16,6 +16,7 @@ export const CREATE_ESCALATION_TABLE_SQL = `
     item_id text primary key,
     story_key text,
     reason text not null,
+    published_at text,
     body_chars integer not null,
     body_state text not null,
     failure_code text,
@@ -30,6 +31,14 @@ export const CREATE_ESCALATION_TABLE_SQL = `
 export type NewsSentimentEscalation = Readonly<{
   itemId: string
   storyKey?: string
+  /**
+   * 这条新闻的**发布时间**（UTC ISO，用户 2026-12-10）。
+   *
+   * 为什么要单独一列：升级行原本只有 `created_at`（升级那一刻），
+   * 而时新窗判的是「这条新闻发布多久了」——拿升级时刻当发布时间，一周前的旧闻
+   * 今天首次评分就会被当成新鲜。拿不到就写 NULL，不猜、不拿 `created_at` 顶。
+   */
+  publishedAt?: string
   reason: string
   bodyChars: number
   bodyState: string
@@ -47,6 +56,8 @@ export function createEscalationStore(db: DatabaseSync) {
     record(input: Readonly<{
       itemId: string
       storyKey?: string
+      /** 发布时间；拿不到就不传（写 NULL）。 */
+      publishedAt?: string
       reason: 'body-missing'
       bodyChars: number
       bodyState: string
@@ -59,12 +70,13 @@ export function createEscalationStore(db: DatabaseSync) {
       if (existing === undefined) {
         db.prepare(`
           insert into news_sentiment_escalation (
-            item_id, story_key, reason, body_chars, body_state, failure_code, created_at, attempts, handled_at
-          ) values (?, ?, ?, ?, ?, ?, ?, 1, null)
+            item_id, story_key, reason, published_at, body_chars, body_state, failure_code, created_at, attempts, handled_at
+          ) values (?, ?, ?, ?, ?, ?, ?, ?, 1, null)
         `).run(
           input.itemId,
           input.storyKey ?? null,
           input.reason,
+          input.publishedAt ?? null,
           input.bodyChars,
           input.bodyState,
           input.failureCode ?? null,
@@ -75,9 +87,9 @@ export function createEscalationStore(db: DatabaseSync) {
       db.prepare(`
         update news_sentiment_escalation
         set attempts = attempts + 1, body_chars = ?, body_state = ?, failure_code = ?,
-            story_key = coalesce(?, story_key)
+            story_key = coalesce(?, story_key), published_at = coalesce(?, published_at)
         where item_id = ?
-      `).run(input.bodyChars, input.bodyState, input.failureCode ?? null, input.storyKey ?? null, input.itemId)
+      `).run(input.bodyChars, input.bodyState, input.failureCode ?? null, input.storyKey ?? null, input.publishedAt ?? null, input.itemId)
       return 'updated'
     },
 
@@ -94,6 +106,8 @@ export function createEscalationStore(db: DatabaseSync) {
       return rows.map((row) => ({
         itemId: String(row.item_id),
         ...(row.story_key == null ? {} : { storyKey: String(row.story_key) }),
+        // 旧行（v12）没这一列时的 NULL：读作「发布时间不知道」，不拿升级时刻充当。
+        ...(row.published_at == null ? {} : { publishedAt: String(row.published_at) }),
         reason: String(row.reason),
         bodyChars: Number(row.body_chars),
         bodyState: String(row.body_state),

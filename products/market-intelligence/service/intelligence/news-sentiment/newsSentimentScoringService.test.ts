@@ -1184,6 +1184,8 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       const pending = store.escalations.listPending(10)
       expect(pending).toHaveLength(1)
       expect(pending[0]).toMatchObject({ itemId: 'item-a', reason: 'body-missing', bodyState: 'failed', attempts: 1 })
+      // 发布时刻一起写进去：升级后的时新窗要用它，不许拿升级时刻顶。
+      expect(pending[0]?.publishedAt).toBe('2026-10-24T12:00:00.000Z')
       // 同一 item 再来一轮：仍是一行，attempts 加一，不新增、不重复入队。
       await service.scoreItems({})
       expect(store.escalations.count()).toBe(1)

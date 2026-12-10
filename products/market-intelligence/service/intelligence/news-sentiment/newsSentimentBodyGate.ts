@@ -18,7 +18,7 @@ export type NewsBodyGate =
 
 export function bodyGateFor(
   store: Pick<NewsSentimentStore, 'escalations'>,
-  item: Readonly<{ itemId: string; sourceId: string }>,
+  item: Readonly<{ itemId: string; sourceId: string; publishedAt?: string }>,
   document: NewsDocumentRecord | undefined,
   now: string
 ): NewsBodyGate {
@@ -29,6 +29,8 @@ export function bodyGateFor(
   store.escalations.record({
     itemId: item.itemId,
     reason: 'body-missing',
+    // 升级行必须带发布时间：时新窗用的是它，不是升级时刻。拿不到就不传（写 NULL）。
+    ...(item.publishedAt === undefined ? {} : { publishedAt: item.publishedAt }),
     bodyChars,
     bodyState,
     ...(document?.failureCode === undefined ? {} : { failureCode: document.failureCode }),
