@@ -134,6 +134,63 @@ describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
     expect(document.querySelectorAll('[data-agent-role]')).toHaveLength(15)
   })
 
+  it('warns about rebuilds in the batch confirm, and does not warn when only instructions change', async () => {
+    const rebuilding = bridgeOf({
+      list: vi.fn(async () => ({
+        rows,
+        pending: [
+          { roleId: 'role-1', name: '角色 1', changes: ['capabilities' as const] },
+          { roleId: 'role-2', name: '角色 2', changes: ['instructions' as const] }
+        ]
+      }))
+    })
+    await render(rebuilding)
+    await act(async () => { buttonByText('应用')?.click() })
+    await act(async () => { await Promise.resolve() })
+    expect(document.body.textContent).toContain('将更新 2 只角色，其中 1 只会重建会话（不可恢复）')
+    await act(async () => { dialogButtonByText('取消')?.click() })
+  })
+
+  it('does not warn about rebuilds when the batch only changes instructions', async () => {
+    await render(bridgeOf({
+      list: vi.fn(async () => ({
+        rows,
+        pending: [{ roleId: 'role-1', name: '角色 1', changes: ['instructions' as const] }]
+      }))
+    }))
+    await act(async () => { buttonByText('应用')?.click() })
+    await act(async () => { await Promise.resolve() })
+    expect(document.body.textContent).toContain('只改人设，不会重建会话')
+    expect(document.body.textContent).not.toContain('不可恢复')
+  })
+
+  it('keeps one line of fact on a row that was rebuilt, and none elsewhere', async () => {
+    const withRebuilt = [
+      { ...rows[0]!, rebuiltReason: 'capabilities' as const },
+      ...rows.slice(1)
+    ]
+    await render(bridgeOf({ list: vi.fn(async () => ({ rows: withRebuilt, pending: 0 })) }))
+    expect(document.querySelector('[data-row-rebuilt="role-1"]')?.textContent)
+      .toBe('上次因能力更新重建过，之前那段对话没有保留')
+    expect(document.querySelector('[data-row-rebuilt="role-2"]')).toBeNull()
+  })
+
+  it('says a platform role cannot be reset yet instead of "this row is gone"', async () => {
+    const bridge = bridgeOf({
+      reset: vi.fn(async (roleId: string) => ({ roleId, failure: { kind: 'unknown-role', detail: '' } }))
+    })
+    await render(bridge)
+    const row = document.querySelector<HTMLElement>('[data-agent-role="role-7"]')!
+    await act(async () => {
+      Array.from(row.querySelectorAll('button')).find((button) => button.textContent?.includes('重置'))?.click()
+    })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { dialogButtonByText('重置')?.click() })
+    await act(async () => { await Promise.resolve() })
+    expect(document.querySelector('[data-agent-role="role-7"]')?.textContent).toContain('这只角色暂时不支持重置')
+    expect(document.querySelector('[data-agent-role="role-7"]')?.textContent).not.toContain('这一行已经不在了')
+  })
+
   it('resets only the clicked role when confirmed', async () => {
     const bridge = bridgeOf()
     await render(bridge)

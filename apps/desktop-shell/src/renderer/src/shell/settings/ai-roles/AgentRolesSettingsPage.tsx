@@ -128,11 +128,19 @@ export function AgentRolesSettingsPage(props: {
     })()
   }
 
-  const applyRoster = (pending: number): void => {
+  const applyRoster = (count: number): void => {
     if (bridge === null) return
+    const rebuild = pendingDetail === null
+      ? null
+      : pendingDetail.filter((item) => item.changes.some((change) => change !== 'instructions')).length
     confirm({
       title: text.applyTitle,
-      description: text.applyBody,
+      // 只改人设的批不写「不可恢复」；只要有一只涉及重建就必须写。
+      description: rebuild === null
+        ? text.applyBody
+        : rebuild > 0
+          ? text.applyScopeWithRebuild(count, rebuild)
+          : text.applyScopeOnlyCopy(count),
       confirmLabel: text.apply,
       cancelLabel: text.cancel,
       tone: 'danger',
@@ -162,6 +170,9 @@ export function AgentRolesSettingsPage(props: {
       <span className="agent-role-size">
         {row.sessionBytes === undefined ? text.unknownSessionSize : text.sessionSize(row.sessionBytes)}
       </span>
+      {row.rebuiltReason !== undefined ? (
+        <span className="agent-role-rebuilt" data-row-rebuilt={row.roleId}>{text.rebuiltNotice}</span>
+      ) : null}
       {rowFailures[row.roleId] !== undefined ? (
         <span className="agent-role-failure" role="alert">{rowFailures[row.roleId]}</span>
       ) : null}

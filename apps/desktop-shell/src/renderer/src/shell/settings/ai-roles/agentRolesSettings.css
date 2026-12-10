@@ -94,3 +94,9 @@
   font-size: 11px;
   font-weight: 600;
 }
+
+/* 行内第二行：上次被重建过（没有旧对话可去，所以不给链接）。 */
+.agent-role-rebuilt {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}

@@ -34,6 +34,11 @@ export type AgentRolesText = {
   applying: string
   applyTitle: string
   applyBody: string
+  /** 批量确认给范围：涉及重建时必须写「不可恢复」，只改人设的批不写。 */
+  applyScopeWithRebuild: (count: number, rebuild: number) => string
+  applyScopeOnlyCopy: (count: number) => string
+  /** 角色行第二行：发生过重建才出现；没有旧对话可去，所以不给链接。 */
+  rebuiltNotice: string
   applyDone: (created: number, retired: number) => string
   empty: string
   retry: string
@@ -73,6 +78,9 @@ const zh: AgentRolesText = {
   applying: '应用中…',
   applyTitle: '应用角色清单',
   applyBody: '会建出缺的角色，并停用清单里已经没有的那些（连同它们的会话记录）。这一步不能撤回。',
+  applyScopeWithRebuild: (count, rebuild) => `将更新 ${count} 只角色，其中 ${rebuild} 只会重建会话（不可恢复）。`,
+  applyScopeOnlyCopy: (count) => `将更新 ${count} 只角色（只改人设，不会重建会话）。`,
+  rebuiltNotice: '上次因能力更新重建过，之前那段对话没有保留',
   applyDone: (created, retired) => `已应用：新建 ${created} 只，停用 ${retired} 只`,
   empty: '这一版还没有可重置的角色',
   retry: '重试',
@@ -81,7 +89,7 @@ const zh: AgentRolesText = {
     'dsh-unavailable': 'AI 引擎还没起来，先打开一次 AI 页再试',
     'shared-writing-missing': '角色的预置文件缺失，重建它之前无法执行',
     'auth-rejected': 'AI 引擎拒绝了这次请求（凭据无效）',
-    'unknown-role': '这一行已经不在了，刷新后再看',
+    'unknown-role': '这只角色暂时不支持重置',
     'bot-missing': '这一行对应的角色找不到了',
     'route-unreachable': '连不上 AI 引擎，稍后再试',
     'roster-unreadable': '花名册读不出来',
@@ -122,6 +130,10 @@ const en: AgentRolesText = {
   applying: 'Applying…',
   applyTitle: 'Apply the role list',
   applyBody: 'Creates the missing roles and stops the ones no longer in the list (their sessions go with them). This cannot be undone.',
+  applyScopeWithRebuild: (count, rebuild) =>
+    `Updates ${count} role${count === 1 ? '' : 's'}; ${rebuild} of them will have its conversation rebuilt (cannot be undone).`,
+  applyScopeOnlyCopy: (count) => `Updates ${count} role${count === 1 ? '' : 's'} (instructions only; no conversation is rebuilt).`,
+  rebuiltNotice: 'Rebuilt after a capability update; the previous conversation was not kept',
   applyDone: (created, retired) => `Applied: ${created} created, ${retired} stopped`,
   empty: 'No role can be reset in this version',
   retry: 'Retry',
@@ -130,7 +142,7 @@ const en: AgentRolesText = {
     'dsh-unavailable': 'The AI engine is not running yet; open the AI page once and retry',
     'shared-writing-missing': 'The role preset file is missing, so this cannot run until it is rebuilt',
     'auth-rejected': 'The AI engine refused this request (credentials rejected)',
-    'unknown-role': 'This row is gone; reload the list',
+    'unknown-role': 'This role cannot be reset yet',
     'bot-missing': 'The role behind this row could not be found',
     'route-unreachable': 'Cannot reach the AI engine; try again later',
     'roster-unreadable': 'The role list could not be read',

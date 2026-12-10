@@ -22,6 +22,8 @@ export type AgentRolesBridge = {
       sessionBytes: number | undefined
       /** 平台角色（祖师爷 / 小道童）单独一组：分组依据由主进程给，界面不手抄名单。 */
       group?: 'roster' | 'platform'
+      /** 这只上次是不是因为能力/工具变更被重建过；有值才在行内说一句事实。 */
+      rebuiltReason?: 'capabilities' | 'tools'
     }[]
     /**
      * 明细数组是目标形状；`number` 只为兼容还没升级的主进程（两边落地有先后），
@@ -66,6 +68,7 @@ export type AgentRoleRow = {
   name: string
   sessionBytes: number | undefined
   group?: 'roster' | 'platform'
+  rebuiltReason?: 'capabilities' | 'tools'
 }
 
 export type AgentRolesViewState =
