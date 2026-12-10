@@ -246,6 +246,32 @@ describe('同码同期闸门', () => {
    * 同一 `(国家, 码, 期次, 首发布日)` 本来就是主键，两源写进来落在**同一行**（值取并集），
    * 没有任何东西被停靠。
    */
+  /**
+   * **没带值的跨来源写入不算重复**（2026-12-10 回归）：旧源回放一条没有可用展示值的行时，
+   * 别家已经发布过的那一行不该把它停靠成 `duplicate`——它只是同一件事又被另一家看到，
+   * 照旧写到同一行（来源同权）。红证：去掉 `carriesAnyValue` → 这一条红（`written` 0、落 duplicate）。
+   */
+  it('⑧ 别家已发布、但这一笔没带值：不停靠，照旧写（来源同权）', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    dualWriteMeasureRows(database, { providerId: 'narwhal', parserVersion: 'v1',
+      observedAt: '2026-11-14T00:00:00.000Z', rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.NSA.YOY', periodKey: '2026-09', scheduledDate: '2026-10-15',
+        sourceEventId: 'narwhal-1', kind: 'indicator' as const, identityKind: 'code' as const,
+        status: 'published' as const, actual: '9.9'
+      }] as never })
+    const report = dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1',
+      observedAt: '2026-11-14T00:00:00.000Z', rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.NSA.YOY', periodKey: '2026-09', scheduledDate: '2026-10-15',
+        sourceEventId: 'oxr-replay-1', kind: 'indicator' as const, identityKind: 'code' as const,
+        status: 'scheduled' as const
+      }] as never })
+    expect(report.written).toBe(1)
+    expect(database.prepare('select count(*) n from mi_calendar_unmapped where reason = ?').get('duplicate'))
+      .toMatchObject({ n: 0 })
+    database.close()
+  })
+
   it('⑦ 别家还没发布：不判重复、也不停靠，两源落在同一行', () => {
     const database = new DatabaseSync(':memory:')
     ensureCalendarStandardTables(database)

@@ -60,6 +60,11 @@ function matches(candidate: PeriodRow, incoming: Readonly<{ actual?: string; pre
   })
 }
 
+/** 这一笔有没有带值（任一测度非空）：**没带值的不许按「重复」停靠**。 */
+function carriesAnyValue(input: Readonly<{ actual?: string; previous?: string; consensus?: string }>): boolean {
+  return [input.actual, input.previous, input.consensus].some((value) => value !== undefined && value.trim() !== '')
+}
+
 export function duplicatePeriodVerdict(
   database: DatabaseSync,
   input: Readonly<{
@@ -101,7 +106,14 @@ export function duplicatePeriodVerdict(
       and (value_state = 'present' or coalesce(values_json, '{}') like '%"actual"%')
     order by scheduled_date desc limit 1`)
     .get(claim[0], claim[1], claim[2], claim[3]) as PeriodRow | undefined
-  if (crossSource !== undefined && isPublished(crossSource) && matches(crossSource, input)) {
+  /**
+   * **跨来源这一形只认「带着同一份数重发」**：没带值的进来（旧源重放、只补历史的行）不能算重复——
+   * 它只是同一件事又被另一家看到，照旧写到同一行（来源同权）。真机反例：0xRouter 旧源回放一条
+   * 没有可用展示值的行，被这里当重复停靠，`written` 从 1 变成 0（`marketCalendarStandardBackfill`
+   * 的「来源同权」用例钉住的正是它）。
+   */
+  if (crossSource !== undefined && isPublished(crossSource) && carriesAnyValue(input)
+    && matches(crossSource, input)) {
     return Object.freeze({ kind: 'duplicate', duplicateOf: crossSource.first_scheduled_date })
   }
   return Object.freeze({ kind: 'fresh' })
