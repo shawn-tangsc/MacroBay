@@ -38,6 +38,9 @@ export type SquareHotTopicPreviousState = Readonly<{
   /** 已落库的三段解读（含代码前置的身份行）；没有就不出现。 */
   interpretation?: string
   interpretedAt?: string
+  postWorthy?: boolean
+  postReason?: string
+  deepReadAt?: string
 }>
 
 /** 规划结果里的一行：当前榜单这一行 + 要落库的状态。 */
@@ -58,6 +61,9 @@ export type SquareHotTopicLifecycleRow = Readonly<{
   classificationJson?: string
   interpretation?: string
   interpretedAt?: string
+  postWorthy?: boolean
+  postReason?: string
+  deepReadAt?: string
   /** 只在「重判」组出现：这一轮是哪条判据把它放回待判的。 */
   reclassifyReason?: SquareHotTopicReclassifyReason
 }>
@@ -144,6 +150,9 @@ export function planSquareHotTopicsLifecycle(input: {
       ...(previous.classificationJson === undefined ? {} : { classificationJson: previous.classificationJson }),
       ...(previous.interpretation === undefined ? {} : { interpretation: previous.interpretation }),
       ...(previous.interpretedAt === undefined ? {} : { interpretedAt: previous.interpretedAt }),
+      ...(previous.postWorthy === undefined ? {} : { postWorthy: previous.postWorthy }),
+      ...(previous.postReason === undefined ? {} : { postReason: previous.postReason }),
+      ...(previous.deepReadAt === undefined ? {} : { deepReadAt: previous.deepReadAt }),
       ...(reclassifyReason === undefined
         ? (previous.reasonCode === undefined ? {} : { reasonCode: previous.reasonCode })
         : { reasonCode: `reclassify:${reclassifyReason}`, reclassifyReason })

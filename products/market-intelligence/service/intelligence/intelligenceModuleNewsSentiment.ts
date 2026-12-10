@@ -7,6 +7,7 @@ import { newsBudgetLimits } from '../../contracts/newsBudgetLimits'
 import { budgetObservationNotice } from './analysis/analysisBudgetObservationNotice'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
 import { createNewsSentimentLocalAsk, type NewsSentimentLocalTextInvoke } from './news-sentiment/newsSentimentLocalAsk'
+import { runSquareHotTopicsDailySummary, runSquareHotTopicsPatrol } from './square-hot-topics/squareHotTopicsPatrolRun'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from './news-sentiment/newsSentimentStore'
 import { createNewsSentimentServices } from './news-sentiment/newsSentimentServices'
 import { readNewsSentimentAutoAnalysis } from './news-sentiment/newsSentimentAutoAnalysisReader'
@@ -190,13 +191,35 @@ export function createIntelligenceNewsSentiment(input: {
   const squareHotTopicsJob = input.jobRuntime === undefined ? undefined : createSquareHotTopicsJob({
     jobRuntime: input.jobRuntime,
     collect: () => squareHotTopicsCollector.collect(),
-    process: () => processSquareHotTopicsBatch({
-      store: squareHotTopicsStore,
-      askLocal,
-      askAgent,
-      now: () => new Date().toISOString(),
-      log: (level, message, fields) => hooks?.log?.(level, message, fields)
-    }).then(() => undefined),
+    process: async () => {
+      const log = (level: 'info' | 'warn', message: string, fields: Readonly<Record<string, unknown>>) =>
+        hooks?.log?.(level, message, fields)
+      // 第一段：本地分类/打分（封闭字段）。「为什么值得看」与三段解读不在这里逐条叫申猴——
+      // 交给下面的巡榜一轮一次调用；这里给一个 not-requested 口，避免逐话题烧云端。
+      const notRequested: SquareHotTopicsAskPort = async () => ({ ok: false, code: 'not-requested' })
+      await processSquareHotTopicsBatch({
+        store: squareHotTopicsStore,
+        askLocal,
+        askAgent: notRequested,
+        now: () => new Date().toISOString(),
+        log
+      })
+      // 第二段：巡榜（无变化且无值得深读 → 零调用，只落摘要；否则一轮一次申猴）。
+      await runSquareHotTopicsPatrol({
+        store: squareHotTopicsStore,
+        askAgent,
+        now: () => new Date().toISOString(),
+        log
+      })
+      // 第三段：每日三次综述（8/12/18，读者时区；按本地日期+时段去重、落库可读、不推送）。
+      await runSquareHotTopicsDailySummary({
+        store: squareHotTopicsStore,
+        askAgent,
+        now: () => new Date().toISOString(),
+        timeZone: hooks.getTimeZone(),
+        log
+      })
+    },
     isEnabled: async () => (await profileStore?.resolveProfile(SQUARE_HOT_TOPICS_SOURCE_ID))?.enabled === true,
     // 注册表状态与注册失败都要留痕：2026-12-06 那次一次没跑，日志里一个字都没有。
     log: (entry) => hooks?.log?.(entry.level, entry.message, entry.fields),

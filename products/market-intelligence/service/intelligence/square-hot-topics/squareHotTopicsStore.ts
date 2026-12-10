@@ -74,6 +74,10 @@ export type SquareHotTopicTopicState = Readonly<{
   classificationJson?: string
   interpretation?: string
   interpretedAt?: string
+  /** 巡榜判读：是否值得发帖（契约 deservesPosting 决定）、一句理由、深读完成时刻。 */
+  postWorthy?: boolean
+  postReason?: string
+  deepReadAt?: string
 }>
 
 /** 生命周期列（幂等迁移：旧库逐列 `add column`，已有列在 SQLite 里报 duplicate、忽略）。 */
@@ -92,7 +96,10 @@ const LIFECYCLE_COLUMNS = [
   ['slug', 'text'],
   ['classification_json', 'text'],
   ['interpretation_zh', 'text'],
-  ['interpreted_at', 'text']
+  ['interpreted_at', 'text'],
+  ['post_worthy', 'integer'],
+  ['post_reason', 'text'],
+  ['deep_read_at', 'text']
 ] as const
 
 const CREATE_TABLE_SQL = `
@@ -120,7 +127,28 @@ const CREATE_TABLE_SQL = `
     classification_json text,
     interpretation_zh text,
     interpreted_at text,
+    post_worthy integer,
+    post_reason text,
+    deep_read_at text,
     primary key (captured_at, rank)
+  );
+`
+
+const CREATE_PATROL_SQL = `
+  create table if not exists square_hot_patrol (
+    at text primary key,
+    change_json text not null,
+    agent_called integer not null,
+    interpretation_zh text,
+    created_at text not null
+  );
+`
+
+const CREATE_DAILY_SQL = `
+  create table if not exists square_hot_daily_summary (
+    slot_key text primary key,
+    summary_zh text not null,
+    created_at text not null
   );
 `
 
@@ -129,8 +157,9 @@ const INSERT_SQL = `
     captured_at, rank, topic_tag, topic_url, coin_symbol, coin_change, discussing_count, source_page,
     first_seen_at, last_seen_at, seen_count, discussing_first, rank_prev, discussing_prev,
     classify_state, importance, event_kind, interpreted_state, reason_code,
-    slug, classification_json, interpretation_zh, interpreted_at
-  ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    slug, classification_json, interpretation_zh, interpreted_at,
+    post_worthy, post_reason, deep_read_at
+  ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 export function createSquareHotTopicsStore(filePath: string) {
@@ -138,14 +167,19 @@ export function createSquareHotTopicsStore(filePath: string) {
   const db: DatabaseSync = openSqliteDatabase(filePath)
   db.exec(CREATE_TABLE_SQL)
   ensureLifecycleColumns(db)
+  db.exec(CREATE_PATROL_SQL)
+  db.exec(CREATE_DAILY_SQL)
 
   /** 当前这份榜单的逐话题状态；旧行（新列为 NULL）按「见过的第一版」归一。 */
+  /** 上一次抓取的话题 URL（`replaceCapture` 换榜前留存，供巡榜算「掉榜」）。 */
+  let previousTopicUrls: readonly string[] = []
   const listTopicStates = (): SquareHotTopicTopicState[] => {
     const rows = db.prepare(`
       select rank, topic_tag, topic_url, discussing_count, captured_at,
              first_seen_at, last_seen_at, seen_count, discussing_first, rank_prev, discussing_prev,
              classify_state, importance, event_kind, interpreted_state, reason_code,
-             slug, classification_json, interpretation_zh, interpreted_at
+             slug, classification_json, interpretation_zh, interpreted_at,
+             post_worthy, post_reason, deep_read_at
       from square_hot_topic order by rank asc
     `).all() as Array<Record<string, unknown>>
     return rows.flatMap((row) => {
@@ -176,7 +210,10 @@ export function createSquareHotTopicsStore(filePath: string) {
         ...(row.reason_code == null ? {} : { reasonCode: String(row.reason_code) }),
         ...(row.classification_json == null ? {} : { classificationJson: String(row.classification_json) }),
         ...(row.interpretation_zh == null ? {} : { interpretation: String(row.interpretation_zh) }),
-        ...(row.interpreted_at == null ? {} : { interpretedAt: String(row.interpreted_at) })
+        ...(row.interpreted_at == null ? {} : { interpretedAt: String(row.interpreted_at) }),
+        ...(row.post_worthy == null ? {} : { postWorthy: Number(row.post_worthy) === 1 }),
+        ...(row.post_reason == null ? {} : { postReason: String(row.post_reason) }),
+        ...(row.deep_read_at == null ? {} : { deepReadAt: String(row.deep_read_at) })
       }]
     })
   }
@@ -241,7 +278,9 @@ export function createSquareHotTopicsStore(filePath: string) {
      * **失败轮不要调它**：抓取失败时上一版原样留着，`last_seen_at` 不动，也不制造「掉榜」。
      */
     replaceCapture(capture: SquareHotTopicsCapture): void {
-      const plan = planSquareHotTopicsLifecycle({ previous: listTopicStates(), current: capture })
+      const previous = listTopicStates()
+      previousTopicUrls = previous.map((state) => state.topicUrl)
+      const plan = planSquareHotTopicsLifecycle({ previous, current: capture })
       const insert = db.prepare(INSERT_SQL)
       db.exec('begin immediate')
       try {
@@ -271,7 +310,10 @@ export function createSquareHotTopicsStore(filePath: string) {
             state.slug,
             state.classificationJson ?? null,
             state.interpretation ?? null,
-            state.interpretedAt ?? null
+            state.interpretedAt ?? null,
+            state.postWorthy == null ? null : state.postWorthy ? 1 : 0,
+            state.postReason ?? null,
+            state.deepReadAt ?? null
           )
         }
         db.exec('commit')
@@ -310,6 +352,89 @@ export function createSquareHotTopicsStore(filePath: string) {
         capture: { items, capturedAt, sourcePage: String(rows[0]?.source_page ?? '') },
         stale: isStale(capturedAt, now)
       }
+    },
+
+    /** 上一次抓取的话题 URL（换榜前留存）；巡榜用它算「掉榜」。 */
+    previousTopicUrls(): readonly string[] {
+      return previousTopicUrls
+    },
+
+    /** 巡榜判读写回：三段解读、是否值得发帖、一句理由、深读时刻。 */
+    applyPatrolResult(input: {
+      slug: string
+      interpretation?: string
+      postWorthy?: boolean
+      postReason?: string
+      deepReadAt?: string
+    }): void {
+      if (input.interpretation !== undefined) {
+        db.prepare(`
+          update square_hot_topic
+          set interpretation_zh = ?, interpreted_state = 'done', interpreted_at = ?
+          where slug = ?
+        `).run(input.interpretation, input.deepReadAt ?? new Date().toISOString(), input.slug)
+      }
+      if (input.postWorthy !== undefined || input.postReason !== undefined || input.deepReadAt !== undefined) {
+        db.prepare(`
+          update square_hot_topic
+          set post_worthy = coalesce(?, post_worthy), post_reason = coalesce(?, post_reason),
+              deep_read_at = coalesce(?, deep_read_at)
+          where slug = ?
+        `).run(
+          input.postWorthy === undefined ? null : input.postWorthy ? 1 : 0,
+          input.postReason ?? null,
+          input.deepReadAt ?? null,
+          input.slug
+        )
+      }
+    },
+
+    /** 每轮巡榜一行：时间、变化摘要、是否叫了申猴、判读正文。 */
+    writePatrolRound(input: { at: string; change: unknown; agentCalled: boolean; interpretation?: string }): void {
+      db.prepare(`
+        insert or replace into square_hot_patrol (at, change_json, agent_called, interpretation_zh, created_at)
+        values (?, ?, ?, ?, ?)
+      `).run(input.at, JSON.stringify(input.change), input.agentCalled ? 1 : 0, input.interpretation ?? null, input.at)
+    },
+
+    listPatrolRounds(limit = 20): readonly Readonly<{
+      at: string
+      changeJson: string
+      agentCalled: boolean
+      interpretation?: string
+      createdAt: string
+    }>[] {
+      return (db.prepare(`
+        select at, change_json, agent_called, interpretation_zh, created_at
+        from square_hot_patrol order by at desc limit ?
+      `).all(limit) as Array<Record<string, unknown>>).map((row) => ({
+        at: String(row.at),
+        changeJson: String(row.change_json),
+        agentCalled: Number(row.agent_called) === 1,
+        ...(row.interpretation_zh == null ? {} : { interpretation: String(row.interpretation_zh) }),
+        createdAt: String(row.created_at)
+      }))
+    },
+
+    /** 每日三次综述按「本地日期+时段」唯一，重复触发只覆盖不新增。 */
+    writeDailySummary(input: { slotKey: string; summary: string; at: string }): void {
+      db.prepare(`
+        insert or replace into square_hot_daily_summary (slot_key, summary_zh, created_at) values (?, ?, ?)
+      `).run(input.slotKey, input.summary, input.at)
+    },
+
+    hasDailySummary(slotKey: string): boolean {
+      return db.prepare('select 1 as present from square_hot_daily_summary where slot_key = ?').get(slotKey) !== undefined
+    },
+
+    listDailySummaries(limit = 30): readonly Readonly<{ slotKey: string; summary: string; createdAt: string }>[] {
+      return (db.prepare(`
+        select slot_key, summary_zh, created_at from square_hot_daily_summary order by slot_key desc limit ?
+      `).all(limit) as Array<Record<string, unknown>>).map((row) => ({
+        slotKey: String(row.slot_key),
+        summary: String(row.summary_zh),
+        createdAt: String(row.created_at)
+      }))
     }
   }
 }
