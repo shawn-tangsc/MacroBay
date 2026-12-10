@@ -104,7 +104,7 @@ export function snapsOpen(offset: number, width: number): boolean {
  *
  * 跟手 1:1 与吸附线（宽 ÷ 3）都按这个宽度算，所以它必须与样式里那条 `width` 同源。
  */
-export const ANALYSIS_DRAWER_SIZE = { minimum: 420, ratio: 0.5 } as const
+export const ANALYSIS_DRAWER_SIZE = { minimum: 420, ratio: 0.5, maximum: 860 } as const
 
 /**
  * 并排档的抽屉宽：`max(stage × ratio, minimum)`。**唯一出处**——实现与用例都调它，
@@ -115,8 +115,14 @@ export function sideDrawerWidth(stageWidth: number): number {
   return Math.max(stage * ANALYSIS_DRAWER_SIZE.ratio, ANALYSIS_DRAWER_SIZE.minimum)
 }
 
+/**
+ * 抽屉宽：单栏档**不是整幅**（用户 2026-12-11：抽屉不要那么大），
+ * 取 `min(max(stage × 0.5, 420), 860)`——右侧留出看板可见区域；860 是 Drawer 档最大那档。
+ * 整幅只在 748 以下由 `max(50%, 420)` 自然接近半屏，仍然 < 页宽。
+ */
 export function drawerWidthFor(input: Readonly<{ tier: 'side' | 'full'; stageWidth: number }>): number {
-  return input.tier === 'full' ? Math.max(input.stageWidth, 0) : sideDrawerWidth(input.stageWidth)
+  const width = sideDrawerWidth(input.stageWidth)
+  return input.tier === 'full' ? Math.min(width, ANALYSIS_DRAWER_SIZE.maximum) : width
 }
 
 /**

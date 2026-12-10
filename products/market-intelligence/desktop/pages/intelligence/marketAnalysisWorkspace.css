@@ -172,7 +172,8 @@
   .mi-analysis-dashboard-layout__panes { grid-template-columns: minmax(0, 1fr); }
   .mi-analysis-agent-workspace { display: none; }
   /* 窄屏时抽屉一次性铺满主区，避免在窄列里再挤出一层可读性问题。 */
-  .mi-agent-drawer { width: 100%; box-shadow: none; }
+  /* 用户 2026-12-11：抽屉不要整幅；与 TS 那侧同一条公式（半屏、上限 860）。 */
+  .mi-agent-drawer { width: min(max(50%, 420px), 860px); box-shadow: none; }
   .mi-analysis-conclusion-card { margin: 8px; padding: 12px; }
 }
 
@@ -210,7 +211,7 @@
 /* 并排档至少半屏（用户 2026-11-24 真机：固定 340 太窄）。窄于 420 就全宽——仍是覆盖，不是挤压。 */
 .mi-agent-drawer[data-tier='side'] { width: max(50%, var(--mi-analysis-drawer-width)); }
 /* 整幅档：盖住整幅，等于切视图（这一档看板不能读）。 */
-.mi-agent-drawer[data-tier='full'] { width: 100%; box-shadow: none; }
+.mi-agent-drawer[data-tier='full'] { width: min(max(50%, 420px), 860px); box-shadow: none; }
 .mi-agent-drawer[data-open='false'] { display: none; }
 /* 拖动中：抽屉要看得见、且**不加过渡**（跟手就是 1:1，加过渡就成延迟）。 */
 .mi-agent-drawer[data-drag='true'] { display: flex; }
