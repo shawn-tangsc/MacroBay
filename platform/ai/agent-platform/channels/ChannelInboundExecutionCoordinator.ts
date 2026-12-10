@@ -7,6 +7,7 @@ import type { ChannelInboundService } from './ChannelInboundService'
 import { ChannelDeliveryService } from './ChannelDeliveryService'
 import type { ChannelDispatchRunRepository } from './ChannelDispatchRunRepository'
 import { markChannelSession } from '../runtime/channelToolApproval'
+import { beginChannelTurn, endChannelTurn } from './currentChannelTurn'
 
 type Timer = ReturnType<typeof setInterval>
 
@@ -245,16 +246,24 @@ export class ChannelInboundExecutionCoordinator {
         agentId: binding.agentId,
         conversationHash: binding.conversationHash
       }) ?? null
-      const external = plan === null
-        ? undefined
-        : await this.deps.answerSource!.answer({
-          channelId: owner.channelId,
-          conversationKey: plan.conversationKey,
-          ...(plan.botName === undefined ? {} : { botName: plan.botName }),
-          execAllowed: plan.execAllowed,
-          text: modelText,
-          requestId: owner.dispatchId
-        })
+      let external: ChannelAnswerOutcome | undefined
+      if (plan !== null) {
+        // 在飞登记：`ask_bot` 这类「在一轮里再派一件」的工具要在被调用那一刻拿到 origin
+        // （哪条频道会话），否则结果晚了只能按 sessionId 反查，多聊天时必然歧义。
+        beginChannelTurn({ dispatchId: owner.dispatchId, conversationKey: plan.conversationKey, now: this.now().getTime() })
+        try {
+          external = await this.deps.answerSource!.answer({
+            channelId: owner.channelId,
+            conversationKey: plan.conversationKey,
+            ...(plan.botName === undefined ? {} : { botName: plan.botName }),
+            execAllowed: plan.execAllowed,
+            text: modelText,
+            requestId: owner.dispatchId
+          })
+        } finally {
+          endChannelTurn(owner.dispatchId)
+        }
+      }
       if (external !== undefined && !external.ok) {
         const reason = DS_BOT_FAILURE_REASON[external.kind]
         this.deps.runs?.fail(owner.dispatchId, 'failed', this.now(), {

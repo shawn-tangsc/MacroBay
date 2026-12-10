@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ChannelInboundExecutionCoordinator } from './ChannelInboundExecutionCoordinator'
 import { isChannelSession, resetChannelSessions } from '../runtime/channelToolApproval'
+import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns, inFlightChannelTurnCount, soleInFlightChannelTurn } from './currentChannelTurn'
 
 describe('ChannelInboundExecutionCoordinator', () => {
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
@@ -432,6 +433,7 @@ describe('ChannelInboundExecutionCoordinator · 回复某条推送', () => {
 })
 
 describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）', () => {
+  beforeEach(() => forgetInFlightChannelTurns())
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
 
   function setup(answer: (input: { conversationKey: string; text: string; requestId: string; botName?: string; execAllowed: boolean }) => Promise<unknown>, handles = true) {
@@ -533,5 +535,33 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
       seen.push(code!.code!)
     }
     expect(new Set(seen).size).toBe(7)
+  })
+
+  it('answer 期间恰好一个在飞回合（ask_bot 据此记住 origin），答完就销账', async () => {
+    const seen: unknown[] = []
+    const { coordinator } = setup(async () => {
+      seen.push(soleInFlightChannelTurn())
+      expect(inFlightChannelTurnCount()).toBe(1)
+      return { ok: true, text: '答' }
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    // 工具在**被调用那一刻**读到的就是这一条：哪条聊天、哪次派发。
+    expect(seen[0]).toMatchObject({ conversationKey: 'hash-a', dispatchId: 'dispatch-a' })
+    expect(soleInFlightChannelTurn()).toBeNull()
+  })
+
+  it('外接源失败也要销账——不许留一条永远「在飞」的回合', async () => {
+    const { coordinator } = setup(async () => ({ ok: false, kind: 'timeout', detail: 'stage' }))
+    await expect(coordinator.execute(claim)).resolves.toBe('failed')
+    expect(soleInFlightChannelTurn()).toBeNull()
+  })
+
+  it('两个聊天同时在飞 → 不给 origin（不猜哪一条）', async () => {
+    beginChannelTurn({ dispatchId: 'd1', conversationKey: 'k1', now: 0 })
+    beginChannelTurn({ dispatchId: 'd2', conversationKey: 'k2', now: 0 })
+    expect(soleInFlightChannelTurn()).toBeNull()
+    endChannelTurn('d1')
+    expect(soleInFlightChannelTurn()).toMatchObject({ conversationKey: 'k2', dispatchId: 'd2' })
+    endChannelTurn('d2')
   })
 })
