@@ -33,10 +33,13 @@
  *
  * v4（2026-12-10）：发帖角色改成两轮问答——Q1 只交正文（纯文本、无 markdown、无过程），
  * Q2 只交判断过程；技能与 instructions 同批落。
+ *
+ * v5（2026-12-10）：驳回句定成四步之一（选题不成立／数据撑不住／审稿没通过／不能发），
+ * 不写判据代号、不交半稿、不加「稍后再试」；技能与 instructions 同批落。
  */
-export const AGENT_ROLE_COPY_REVISION = 4
+export const AGENT_ROLE_COPY_REVISION = 5
 
-export const AGENT_ROLE_SEED_VERSION = 8
+export const AGENT_ROLE_SEED_VERSION = 9
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -65,8 +68,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '871aebcb',
-  previous: Object.freeze({ version: 7, digest: 'aacccfa0' })
+  digest: '3bbf842e',
+  previous: Object.freeze({ version: 8, digest: '871aebcb' })
 })
 
 export type AgentRole = Readonly<{

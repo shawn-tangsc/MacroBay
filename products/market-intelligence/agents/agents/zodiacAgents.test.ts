@@ -284,9 +284,16 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('Q1 只交正文')
     expect(write).toContain('Q2 只交判断过程')
     expect(write).toContain('纯文本，不带任何 markdown')
-    expect(write).toContain('这单不能出，缺的是 X')
-    expect(write).toContain('不许交半稿')
-    expect(write).toContain('署名由殿侧在成稿之后单独加')
+    // 用户 2026-12-10：驳回时 Q1 只写原因交回祖师爷（不投读者），四步之一；不写代号、不客套、不交半稿。
+    expect(write).toContain('驳回时 Q1 只写原因，不投读者')
+    expect(write).toContain('卡在哪一步＋为什么')
+    expect(write).toContain('选题不成立／数据撑不住／审稿没通过／不能发（合规或口径）')
+    expect(write).toContain('不写判据代号')
+    expect(write).toContain('不写「抱歉」「稍后再试」')
+    expect(write).toContain('不许交半稿、不许把过程当正文')
+    expect(write).toContain('驳回后不再答一遍过程')
+    expect(write).toContain('不自己往频道投任何东西')
+    expect(write).toContain('不自己写署名（署名由殿侧在成稿之后加）')
     expect(write).toContain('你那条必须自己干净、复制即发')
     // 回执统一六项（第六项身份），同一件事不许两个数：正反两条断言一起钉住。
     expect(write).toContain('六项必须齐')
@@ -376,8 +383,10 @@ describe('十二生肖智能体', () => {
     // 报告体那套标题不再教它写。
     expect(agent.instructions).not.toContain('判断前提、因果链')
     expect(agent.instructions).not.toContain(ANALYST_SHARED_WRITING_HEADING)
-    // 两轮问答那条也随 seed 一起进 instructions，老安装升级后才拿得到。
+    // 两轮问答那条也随 seed 一起进 instructions，老安装升级后才拿得到；驳回四步也在里面。
     expect(agent.instructions).toContain('两轮问答')
+    expect(agent.instructions).toContain('选题不成立')
+    expect(agent.instructions).toContain('不自己往频道投任何东西')
     // 保留读者自己的设置：模型与头像不动。
     expect(agent.model).toBe(seededAgent.model)
     expect(agent.configuration?.avatar).toBe(seededAgent.configuration?.avatar)
