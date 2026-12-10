@@ -30,6 +30,7 @@ import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
+import { formatShellInstant } from '../../../ui/time/shellTimeFormat'
 import { createBypassRosterIpcApi } from '../bypassEmbed/bypassEmbedRosterApi'
 import { registerBypassRosterIpc } from '../bypassEmbed/bypassEmbedRosterIpc'
 import { resolveSystemTimeZone } from '../../../ui/time/shellTimeFormat'
@@ -40,6 +41,7 @@ import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } f
 import type { DshInvocationPort } from '../dsh/dshInvocationPort'
 import { createBypassEmbedDshEndpoint, createBypassEmbedDshPort, createDshStarter, createLoopbackCookieSweepOnce, createSessionAuthCookieReader, registerBypassEmbedDshAccess } from './bypassEmbedDshPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
+import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 import { join } from 'node:path'
 
@@ -165,6 +167,9 @@ export function createBypassEmbedComposition(input: {
         fetchImpl: getPlatformFetch(),
         sessionExists: (botId) => sessionDirExists(dshHome, botId),
         sessionBytes: (botId) => sessionDirBytes(dshHome, botId),
+        // 快照比对用：MCP 工具名集合 + 重置改名用的本地时刻（统一格式化、分钟精度）。
+        toolCatalog: resolveProductMcpTools().map((tool) => tool.name),
+        nowLabel: () => formatShellInstant(new Date().toISOString(), { timeZone: compositionDeps?.getTimeZone() ?? resolveSystemTimeZone(), precision: 'minute' }),
         ...(chiefAvatarOf() === undefined ? {} : { chiefAvatar: chiefAvatarOf() }),
         log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
         warn: (event, fields) => getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})

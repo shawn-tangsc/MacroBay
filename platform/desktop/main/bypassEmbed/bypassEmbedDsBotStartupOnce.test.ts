@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
+import { computeSnapshot } from './bypassEmbedDsBotSnapshot'
+import { readRosterFile, writeRosterFile, writeRosterMap as writeRosterMapForTest } from './bypassEmbedDsBotState'
 import { buildRosterPlans } from './bypassEmbedDsBotRoster'
 import {
   previewRoleReset,
@@ -72,6 +74,25 @@ function seedCompleteRoster(input: { root: string; dshHome: string }): { bots: r
   }
   seedState(input.dshHome, bots)
   seedMap(input.root, map)
+  // 同时写快照：否则每次都被当成「首启」，判不出「没变」。
+  const roleInstructions: Record<string, string> = {}
+  for (const plan of rosterInput.plans) roleInstructions[plan.id] = plan.instructions
+  if (rosterInput.channelBot !== undefined) roleInstructions['channel-bot'] = rosterInput.channelBot.instructions
+  if (rosterInput.chiefInstructions !== undefined) roleInstructions['chief'] = rosterInput.chiefInstructions
+  const roleCapabilities: Record<string, string[]> = {}
+  for (const roleId of Object.keys(roleInstructions)) {
+    roleCapabilities[roleId] = roleId === 'channel-bot' ? ['ask-bot'] : []
+  }
+  const snapshot = computeSnapshot({ roleInstructions, roleCapabilities, toolCatalog: [] })
+  const existing = readRosterFile(input.root)
+  writeRosterFile(input.root, {
+    ...(existing ?? {}),
+    version: 1,
+    bots: map,
+    appliedInstructions: snapshot.instructions,
+    appliedCapabilities: snapshot.capabilities,
+    appliedToolCatalog: snapshot.toolCatalog
+  })
   return { bots: rosterInput.plans, map }
 }
 
@@ -92,6 +113,7 @@ function deps(input: { root: string; dshHome: string }, calls: Call[], events: s
     }) as unknown as typeof fetch,
     sessionExists: () => true,
     sessionBytes: () => 1024,
+    nowLabel: () => '2026-12-10 05:45 GMT+8',
     log: (event) => events.push(event),
     warn: (event) => events.push(event)
   }
@@ -125,7 +147,6 @@ describe('启动维护：只补缺，不重建（用户 2026-12-10）', () => {
     }
     delete state.bots[ratId]
     writeFileSync(join(ws.dshHome, 'bot', 'state.json'), JSON.stringify(state), 'utf8')
-    seedMap(ws.root, seeded.map)
 
     const calls: Call[] = []
     resetStartupGateForTest()
@@ -153,6 +174,74 @@ describe('启动维护：只补缺，不重建（用户 2026-12-10）', () => {
 })
 
 function eventsOf(): string[] { return [] }
+
+describe('启动自动应用（2026-12-10）：按改的东西决定要不要重置', () => {
+  /** 把快照改一处，模拟「代码里改了东西、上次应用的是旧的」。 */
+  const rewriteSnapshot = (root: string, patch: (snap: { instructions: Record<string, string>; capabilities: Record<string, string[]>; toolCatalog: string }) => void): void => {
+    const file = readRosterFile(root)!
+    const snap = {
+      instructions: { ...(file.appliedInstructions ?? {}) },
+      capabilities: { ...(file.appliedCapabilities ?? {}) },
+      toolCatalog: file.appliedToolCatalog ?? ''
+    }
+    patch(snap)
+    writeRosterFile(root, { ...file, appliedInstructions: snap.instructions, appliedCapabilities: snap.capabilities, appliedToolCatalog: snap.toolCatalog })
+  }
+
+  it('a 只改了一句人设 → 只写入，不重置（没有改名、没有新建）', async () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    rewriteSnapshot(ws.root, (snap) => { snap.instructions['zodiac-rat'] = 'old-hash' })
+    const calls: Call[] = []
+    const events: string[] = []
+    resetStartupGateForTest()
+    await runDsBotStartupOnce(deps(ws, calls, events))
+
+    expect(events).toContain('roster.auto-applied')
+    expect(events).not.toContain('roster.reset')
+    // 应用 = 更新人设；不许出现改名（update-bot 带 name）或新建会话。
+    expect(calls.filter((call) => call.endpoint === 'create-bot')).toEqual([])
+    expect(calls.filter((call) => call.endpoint === 'update-bot' && call.payload.name !== undefined)).toEqual([])
+    expect(calls.some((call) => call.endpoint === 'update-bot')).toBe(true)
+  })
+
+  it('b 工具清单变了 → 应用 + 重置那些角色，日志 before/after 不同', async () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    rewriteSnapshot(ws.root, (snap) => { snap.toolCatalog = 'old-catalog' })
+    const calls: Call[] = []
+    const events: string[] = []
+    resetStartupGateForTest()
+    await runDsBotStartupOnce({ ...deps(ws, calls, events), toolCatalog: ['tool-a'] })
+
+    expect(events).toContain('roster.auto-applied')
+    expect(events).toContain('roster.reset')
+    expect(calls.filter((call) => call.endpoint === 'create-bot').length).toBeGreaterThan(0)
+  })
+
+  it('c 什么都不改 → 一条 auto-applied / reset 都不出现', async () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    const calls: Call[] = []
+    const events: string[] = []
+    resetStartupGateForTest()
+    await runDsBotStartupOnce(deps(ws, calls, events))
+
+    expect(events).not.toContain('roster.auto-applied')
+    expect(events).not.toContain('roster.reset')
+    expect(calls).toEqual([])
+  })
+
+  it('孤儿写入会抹快照：writeRosterMap 必须保留快照字段', async () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    const before = readRosterFile(ws.root)!
+    writeRosterMapForTest(ws.root, { ...before.bots, 'zodiac-rat': 'session-moved' })
+    const after = readRosterFile(ws.root)!
+    expect(after.appliedInstructions).toEqual(before.appliedInstructions)
+    expect(after.appliedToolCatalog).toBe(before.appliedToolCatalog)
+  })
+})
 
 describe('手动「重置一个角色」= 改名 + 新建，一只都不删', () => {
   const NOW = '2026-12-10 05:45 GMT+8'

@@ -69,12 +69,15 @@ function bodyOf(source: string, name: string): string {
  * 用户 2026-12-10：每次重启不许再删/重建；重置是逐行手动动作，而且不删 bot（改名 + 新建）。
  */
 describe('接线源码守卫：启动只补缺，重置只手动且不删', () => {
-  it('启动路径不调重置、不调退役', () => {
+  it('启动路径的重置只能来自快照比对（不是无条件），启动也不调退役', () => {
     const body = bodyOf(startupSource, 'runDsBotStartupOnce')
     expect(body).not.toContain('resetProductBotSessions(')
     expect(body).not.toContain('retireRemovedRoleBots(')
-    // 补缺走的是 create-only：已存在的角色一个字节都不动。
+    // 补缺仍走 create-only：只建缺的那几只。
     expect(body).toContain("mode: 'create-only'")
+    // 自动应用/重置都挂在 diff 上：没有 diff 就一条都不许发。
+    expect(body).toContain('diff.resetRoles')
+    expect(body).toContain('diff.isClean')
   })
 
   it('重置只动一个角色：按 roleId 取那一只，改名 + 新建，不删', () => {

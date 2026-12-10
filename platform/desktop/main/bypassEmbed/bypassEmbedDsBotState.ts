@@ -34,9 +34,47 @@ export function readRosterMap(root: string): RosterMap {
   }
 }
 
-export function writeRosterMap(root: string, map: RosterMap): void {
+/**
+ * 整份文件（不只是 bots）：快照字段与**任何我们不认识的字段**都要原样留着。
+ *
+ * 2026-12-10：`writeRosterMap` 以前整份覆盖成 `{version, bots}`——加了快照之后，
+ * 任何一次 bot id 变更都会把快照抹掉，第二天又变成「首启」再重置一遍。
+ */
+export type RosterFile = {
+  version: 1
+  bots: RosterMap
+  /** 角色 id → 人设哈希（用来判「只改了一句话」）。 */
+  appliedInstructions?: Record<string, string>
+  /** 角色 id → 能力名数组（用来判「能力集合变了」）。 */
+  appliedCapabilities?: Record<string, string[]>
+  /** MCP 工具清单的整体指纹（用来判「加了工具」）。 */
+  appliedToolCatalog?: string
+  [key: string]: unknown
+}
+
+/** 读整份文件；读不到或形状不对就返回 null（由调用方决定「首启」还是报错）。 */
+export function readRosterFile(root: string): RosterFile | null {
+  try {
+    const parsed = JSON.parse(readFileSync(rosterMapPath(root), 'utf8')) as Partial<RosterFile>
+    if (parsed === null || typeof parsed !== 'object') return null
+    const bots = parsed.bots
+    if (bots === null || typeof bots !== 'object') return null
+    return { ...parsed, version: 1, bots: bots as RosterMap }
+  } catch {
+    return null
+  }
+}
+
+/** 写整份文件：**只覆盖我们认识的键，其余原样保留**。 */
+export function writeRosterFile(root: string, file: RosterFile): void {
   mkdirSync(root, { recursive: true })
-  writeFileSync(rosterMapPath(root), JSON.stringify({ version: 1, bots: map }, null, 2), 'utf8')
+  writeFileSync(rosterMapPath(root), JSON.stringify({ ...file, version: 1 }, null, 2), 'utf8')
+}
+
+export function writeRosterMap(root: string, map: RosterMap): void {
+  // 保留快照与未知字段：整份重置会让「下次启动该不该重置」永远判不出来。
+  const existing = readRosterFile(root)
+  writeRosterFile(root, { ...(existing ?? {}), version: 1, bots: map })
 }
 
 /** 读 bot 存档里已有的角色名字（幂等判断用）；读不到就当没有。 */

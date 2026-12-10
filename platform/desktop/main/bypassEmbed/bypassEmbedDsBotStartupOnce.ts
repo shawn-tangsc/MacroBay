@@ -23,6 +23,8 @@ import {
   isRosterEmpty,
   type RosterPendingItem
 } from './bypassEmbedDsBotRosterInspect'
+import { computeSnapshot, diffSnapshot, type RosterSnapshot, type SnapshotInput } from './bypassEmbedDsBotSnapshot'
+import { readRosterFile, writeRosterFile } from './bypassEmbedDsBotState'
 import { retireRemovedRoleBots } from './bypassEmbedDsBotRetiredRoles'
 import { createDshBotPost } from './bypassEmbedDsBotPost'
 import { coordinationDatabasePath, stopActiveWorksBeforeReset } from './bypassEmbedDsBotStopWorks'
@@ -45,6 +47,12 @@ export type DsBotStartupOnceDeps = {
    * `ask-bot-in-flight-unknown` 并照旧重置（既有行为），不假装查过了。
    */
   inFlightAskBot?: (botId: string) => boolean
+  /** 当前 MCP 工具名清单（用来判「工具表变了」）。不传就当这一项不参与比对。 */
+  toolCatalog?: readonly string[]
+  /** 角色 id → 挂在这只身上的能力名（不传就按「祖师爷有 ask-bot，其余没有」算）。 */
+  capabilitiesOf?: (roleId: string) => string[]
+  /** 重置时给旧 bot 改名用的本地时刻（统一格式化 + 读者时区）。不传就不做自动重置。 */
+  nowLabel?: () => string
   /** info 档：角色建没建。 */
   log: (event: string, fields?: Record<string, unknown>) => void
   /** warn 档：失败与停手。 */
@@ -97,38 +105,117 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
   doneThisProcess = true
   try {
     const rosterInput = rosterInputOf(deps)
-    const inspectInput = {
+    const snapshotInput = snapshotInputOf(deps, rosterInput)
+    const next = computeSnapshot(snapshotInput)
+    const file = readRosterFile(deps.root)
+    const prev = snapshotOf(file)
+
+    // 先补缺：某个角色不存在才建（这条与「自动应用」无关，任何时候都成立）。
+    const pendingCreates = inspectRosterPending({
       plans: rosterInput.plans,
       bots: rosterInput.existingBots ?? [],
       rosterMap: rosterInput.rosterMap ?? {}
+    }).filter((item) => item.kind === 'create')
+    if (pendingCreates.length > 0) {
+      const created = await ensureDsBotRoster({ ...rosterInput, mode: 'create-only', log: deps.log })
+      if (created.failure !== undefined) {
+        deps.warn('roster-failed', { kind: created.failure.kind, detail: created.failure.detail })
+      }
+      deps.log('roster.created-missing', { created: created.created.length })
     }
-    const firstRun = isRosterEmpty(inspectInput)
-    const pending = inspectRosterPending({ ...inspectInput })
-    if (!firstRun) {
-      const missing = pending.filter((item) => item.kind === 'create')
-      if (missing.length === 0) {
-        // 干净启动：建也不建、改也不改，只报「还有几项等人点」。
-        deps.log('roster.unchanged', { pending: pending.length })
-        return
+
+    // 首启（老安装 / 快照被写没了）：只写快照，绝不重置——那一刻我们并不知道「变了」。
+    if (prev === null) {
+      const bootstrapped = await ensureDsBotRoster({ ...rosterInput, log: deps.log })
+      if (bootstrapped.failure !== undefined) {
+        deps.warn('roster-failed', { kind: bootstrapped.failure.kind, detail: bootstrapped.failure.detail })
       }
-      const outcome = await ensureDsBotRoster({ ...rosterInput, mode: 'create-only', log: deps.log })
-      if (outcome.failure !== undefined) {
-        deps.warn('roster-failed', { kind: outcome.failure.kind, detail: outcome.failure.detail })
-      }
-      deps.log('roster.created-missing', {
-        created: outcome.created.length,
-        pending: pending.length - outcome.created.length
-      })
+      writeRosterFile(deps.root, { ...(file ?? {}), version: 1, bots: rosterInput.rosterMap ?? {}, ...toFileFields(next) })
+      deps.log('roster.snapshot-bootstrapped', { count: Object.keys(next.instructions).length })
       return
     }
-    const outcome = await ensureDsBotRoster({ ...rosterInput, log: deps.log })
-    if (outcome.failure !== undefined) {
-      deps.warn('roster-failed', { kind: outcome.failure.kind, detail: outcome.failure.detail })
+
+    const diff = diffSnapshot(prev, next)
+    if (diff.isClean) {
+      deps.log('roster.unchanged', { pending: 0 })
+      return
     }
-    deps.log('roster.auto-created', { created: outcome.created.length })
+
+    // 有变化：先应用（人设/头像/能力都走同一条 roster 路径，不另写一套 diff）。
+    const applied = await ensureDsBotRoster({ ...rosterInput, log: deps.log })
+    if (applied.failure !== undefined) {
+      deps.warn('roster-failed', { kind: applied.failure.kind, detail: applied.failure.detail })
+    }
+    const changedIds = [...new Set([...diff.instructionsChanged, ...diff.capabilitiesChanged, ...(diff.toolCatalogChanged ? Object.keys(next.instructions) : [])])]
+    deps.log('roster.auto-applied', { count: changedIds.length, ids: changedIds })
+
+    // 再按需重置：能力集合变、或工具清单变了才重置；只改人设不重置（下一轮就用新文本）。
+    if (diff.resetRoles.length > 0) {
+      const nowLabel = deps.nowLabel
+      if (nowLabel === undefined) {
+        deps.warn('roster.reset-skipped', { reason: 'no-clock', roles: diff.resetRoles })
+      } else {
+        for (const roleId of diff.resetRoles) {
+          const before = prev.capabilities[roleId] ?? []
+          const after = next.capabilities[roleId] ?? []
+          const result = await resetRoleSessionsNow(deps, roleId, nowLabel)
+          if (result.failure !== undefined) {
+            deps.warn('roster.reset-skipped', { roleId, reason: result.failure.kind })
+            continue
+          }
+          deps.log('roster.reset', {
+            roleId,
+            botId: result.createdBotId,
+            before: diff.toolCatalogChanged && before.length === after.length ? ['tool-catalog'] : before,
+            after: diff.toolCatalogChanged && before.length === after.length ? ['tool-catalog'] : after
+          })
+        }
+      }
+    }
+
+    writeRosterFile(deps.root, { ...(file ?? {}), version: 1, bots: rosterInput.rosterMap ?? {}, ...toFileFields(next) })
   } catch (error) {
     deps.warn('roster-threw', { message: error instanceof Error ? error.message : String(error) })
   }
+}
+
+/** 快照入参：人设取 plans（含祖师爷与 Chief 的那两份正文由 roster 自己管），能力按角色算。 */
+function snapshotInputOf(deps: DsBotStartupOnceDeps, rosterInput: ReturnType<typeof rosterInputOf>): SnapshotInput {
+  const roleInstructions: Record<string, string> = {}
+  for (const plan of rosterInput.plans) roleInstructions[plan.id] = plan.instructions
+  if (rosterInput.channelBot !== undefined) roleInstructions[CHANNEL_BOT_ROLE_ID] = rosterInput.channelBot.instructions
+  if (rosterInput.chiefInstructions !== undefined) roleInstructions[CHIEF_ROLE_ID] = rosterInput.chiefInstructions
+
+  const roleCapabilities: Record<string, string[]> = {}
+  for (const roleId of Object.keys(roleInstructions)) {
+    roleCapabilities[roleId] = deps.capabilitiesOf?.(roleId)
+      // 缺省：只有祖师爷挂了 ask-bot（那是 2026-12-10 定的唯一一条能力项）。
+      ?? (roleId === CHANNEL_BOT_ROLE_ID ? ['ask-bot'] : [])
+  }
+  return {
+    roleInstructions,
+    roleCapabilities,
+    toolCatalog: deps.toolCatalog ?? []
+  }
+}
+
+const CHIEF_ROLE_ID = 'chief'
+const CHANNEL_BOT_ROLE_ID = 'channel-bot'
+
+function toFileFields(snapshot: RosterSnapshot): Pick<import('./bypassEmbedDsBotState').RosterFile, 'appliedInstructions' | 'appliedCapabilities' | 'appliedToolCatalog'> {
+  return {
+    appliedInstructions: snapshot.instructions,
+    appliedCapabilities: snapshot.capabilities,
+    appliedToolCatalog: snapshot.toolCatalog
+  }
+}
+
+/** 文件里三份指纹齐了才算「有快照」；缺一份就当首启（不猜半份）。 */
+function snapshotOf(file: import('./bypassEmbedDsBotState').RosterFile | null): RosterSnapshot | null {
+  if (file === null) return null
+  const { appliedInstructions, appliedCapabilities, appliedToolCatalog } = file
+  if (appliedInstructions === undefined || appliedCapabilities === undefined || appliedToolCatalog === undefined) return null
+  return { instructions: appliedInstructions, capabilities: appliedCapabilities, toolCatalog: appliedToolCatalog }
 }
 
 export type ApplyRosterOutcome = {
