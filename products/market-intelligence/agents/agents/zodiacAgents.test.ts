@@ -213,7 +213,8 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('同一篇不超过 2 处')
     expect(write).toContain('推演句')
     expect(write).toContain('必须带推算条件')
-    expect(write).toContain('两种写法')
+    // 用户 2026-12-11：第一人称从两种写法变三种（多了「读者本人给的真实经历」）。
+    expect(write).toContain('三种写法')
     // 用户 2026-12-09：夸张只修饰情绪，不修饰事实；口语化问句必须落在具体对象上。
     expect(write).toContain('夸张只许修饰情绪')
     expect(write).toContain('把夸张词去掉，那句话还是不是事实')
@@ -270,6 +271,17 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('表情 3–6 个且不代替词')
     // 「用 emoji 冒充结构」全文件唯一（审稿对照里是「冒充分节」，不是这句）——删掉它必须红。
     expect(write).toContain('用 emoji 冒充结构')
+
+    // 用户 2026-12-11：真实可以晒、编的不能写——本人在场只许三种写法，读者给的数字必须标来源并原样引用。
+    expect(write).toContain('真实可以晒，编的不能写')
+    expect(write).toContain('本人在场：只许可核处境')
+    expect(write).toContain('这句里的数，用户给过吗')
+    expect(write).toContain('不许加码程度')
+    expect(write).toContain('读者本人给的数也算出处')
+    expect(write).toContain('标成**读者自填**（`reader_entered`）')
+    // R26 与 R119/R120 不许自相矛盾：旧文案「不用表情、不堆话题标签」必须已经改掉。
+    expect(write).toContain('表情不用来')
+    expect(write).not.toContain('R26 不用表情、不堆话题标签')
     // 用户 2026-12-10：正文里首次提标的也用 cashtag（X 会挂实时价）——$BTC／$NVDA，同一标的全文只带一次。
     expect(write).toContain('同一个标的全文只带一次')
     expect(write).toContain('不许 `$美联储`')
@@ -291,24 +303,22 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('查完写回执六项')
     // 用户 2026-12-10：派单改成两轮问答——Q1 的答案手机原样投出（只交正文、纯文本），Q2 只交判断过程。
     // 每条都断正文里唯一的那句（「不写署名」在 R118 里也有，所以断「署名由殿侧在成稿之后单独加」）。
-    expect(write).toContain('交付形状：两轮问答')
-    expect(write).toContain('Q1 只交正文')
-    expect(write).toContain('Q2 只交判断过程')
+    // b07fe0d75 把交付形状改成「一次问完」并删掉两轮说法，断言漏改 → HEAD 一直是红的；这里对齐现文案。
+    expect(write).toContain('交付形状：一次问完')
+    expect(write).toContain('这一次只做一件事')
     expect(write).toContain('纯文本，不带任何 markdown')
-    // 用户 2026-12-10：驳回时 Q1 只写原因交回祖师爷（不投读者），四步之一；不写代号、不客套、不交半稿。
-    expect(write).toContain('驳回时不写成稿')
-
-
+    // 用户 2026-12-10：出不了就回一行「不能：原因」交回祖师爷（不投读者）；不写代号、不客套、不交半稿。
+    expect(write).toContain('出不了就回一行')
     expect(write).toContain('不写判据代号')
     expect(write).toContain('不写「抱歉」「稍后再试」')
-    expect(write).toContain('不许交半稿、不许把过程当正文')
-    expect(write).toContain('驳回后不再答一遍过程')
+    expect(write).toContain('也不许交半稿')
+    expect(write).toContain('驳回的单不会再问这一轮')
     expect(write).toContain('不自己往频道投任何东西')
     expect(write).toContain('正文末尾没有任何署名')
     expect(write).toContain('自己再写一行署名')
-    // 用户 2026-12-10 收口闸版＋白名单：只有答「能」才继续；正文不加任何前缀/标记。
-    expect(write).toContain('出稿闸')
-    expect(write).toContain('只能回一个')
+    // 用户 2026-12-10 二次收口：交付形状改成「一次问完」——不再有「先答能、再等第二问」；正文不加任何前缀/标记。
+    expect(write).toContain('要么写正文，要么回一句「不能」')
+    expect(write).toContain('不要先答「能」再等第二问')
     expect(write).toContain('第一行就是正文本身')
     expect(write).toContain('你那条必须自己干净、复制即发')
     // 回执统一六项（第六项身份），同一件事不许两个数：正反两条断言一起钉住。
