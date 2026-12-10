@@ -23,6 +23,46 @@ describe('Telegram Release A contracts', () => {
     expect(stableTelegramAttachment({ kind: 'file', fileId: 'x', size: -1 })).toBeNull()
   })
 
+  it('群聊里「回复我发的消息」等于对我说话：不用 @ 也照常应答', () => {
+    // 用户 2026-12-10 真机：引用一条推送回「写一篇帖子」，没 @ 就被当成没人说话。
+    const replyToBot = normalizeTelegramUpdate({
+      update_id: 20,
+      message: {
+        message_id: 21,
+        chat: { id: -100, type: 'supergroup' },
+        from: { id: 4 },
+        text: '写一篇帖子',
+        reply_to_message: { message_id: 1037, text: '上一版稿子', from: { id: 99, username: 'RelayBot', is_bot: true } }
+      }
+    }, 'relaybot')
+    expect(replyToBot?.mentionedBot).toBe(true)
+    // 被引用那条是别人发的 → 不算对我说话（不许抢答）。
+    const replyToOther = normalizeTelegramUpdate({
+      update_id: 22,
+      message: {
+        message_id: 23,
+        chat: { id: -100, type: 'supergroup' },
+        from: { id: 4 },
+        text: '写一篇帖子',
+        reply_to_message: { message_id: 1038, text: '别人说的话', from: { id: 5, username: 'someone' } }
+      }
+    }, 'relaybot')
+    expect(replyToOther?.mentionedBot).toBe(false)
+    // 同一条里 @ 了别的角色 → 不抢答。
+    const replyToBotButMentionsOther = normalizeTelegramUpdate({
+      update_id: 24,
+      message: {
+        message_id: 25,
+        chat: { id: -100, type: 'supergroup' },
+        from: { id: 4 },
+        text: '@sheshe 写一篇帖子',
+        entities: [{ type: 'mention', offset: 0, length: 7 }],
+        reply_to_message: { message_id: 1039, text: '上一版稿子', from: { id: 99, username: 'relaybot', is_bot: true } }
+      }
+    }, 'relaybot')
+    expect(replyToBotButMentionsOther?.mentionedBot).toBe(false)
+  })
+
   it('uses UTF-16-safe 4096 unit segmentation', () => {
     const text = `${'x'.repeat(4095)}😀tail`
     const parts = splitTelegramText(text)

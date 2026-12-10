@@ -9,9 +9,18 @@ export function normalizeTelegramUpdate(update: TelegramUpdate, botUsername?: st
   const text = (message.text ?? message.caption)?.slice(0, 64 * 1024)
   const entities = message.entities ?? message.caption_entities ?? []
   // Group authorization relies on Telegram entity offsets, not unstructured text matching.
-  const mentionedBot = conversationKind === 'direct' || Boolean(botUsername && entities.some((entity) =>
-    entity.type === 'mention' && text?.slice(entity.offset, entity.offset + entity.length).toLowerCase() === `@${botUsername.toLowerCase()}`
-  ))
+  const mentioned = entities
+    .filter((entity) => entity.type === 'mention' && text !== undefined)
+    .map((entity) => text!.slice(entity.offset, entity.offset + entity.length).toLowerCase())
+  const ourMention = botUsername === undefined ? undefined : `@${botUsername.toLowerCase()}`
+  const mentionedBotByTag = ourMention !== undefined && mentioned.includes(ourMention)
+  // 回复**我这条推送**等于对我说话（用户 2026-12-10 真机：引用一条推送回「写一篇帖子」，
+  // 没有 @ 就被当成没人说话，读到他那边就是「发了没反应」）。
+  // 边界：被引用那条必须确实是本 bot 发的；同一条里 @ 了别的角色就不抢答。
+  const replyToOwnMessage = botUsername !== undefined
+    && message.reply_to_message?.from?.username?.toLowerCase() === botUsername.toLowerCase()
+  const mentionedOthers = ourMention !== undefined && mentioned.some((value) => value !== ourMention)
+  const mentionedBot = conversationKind === 'direct' || mentionedBotByTag || (replyToOwnMessage && !mentionedOthers)
   const photo = message.photo?.at(-1)
   const attachments = [
     photo ? stableTelegramAttachment({ kind: 'image', fileId: photo.file_id, mimeType: photo.mime_type, size: photo.file_size }) : null,

@@ -30,7 +30,13 @@ export type TelegramUpdate = {
 export type TelegramMessage = {
   message_id: number
   /** 这条消息是在回复哪一条（Telegram 原生字段）：我们靠它把提问接到发起那条推送的角色上。 */
-  reply_to_message?: { message_id?: number; text?: string; caption?: string }
+  reply_to_message?: {
+    message_id?: number
+    text?: string
+    caption?: string
+    /** 被引用那条是谁发的：用来判「他是在回我那条」——bot 自己发的也算对我说话。 */
+    from?: { id?: number | string; username?: string; is_bot?: boolean }
+  }
   chat: { id: number | string; type: 'private' | 'group' | 'supergroup' | 'channel' }
   from?: { id: number | string; first_name?: string; username?: string }
   text?: string
