@@ -8,6 +8,9 @@ import { calendarEventProfile, fearGreedProfile } from './analysisSessionProfile
  * 不再把整份日历塞进去。
  */
 const fact = (metric: string, asOf: string | null, value: unknown = '1') => ({ metric, value, unit: null, observedAt: asOf, ...(asOf === null ? {} : { asOf }) })
+/** `scheduled-at` 的 `value` 就是**发布时刻**（不是 colleted 时刻）：Q3 按它判待发布/已发布。 */
+const scheduleFact = (at: string, observedAt: string) =>
+  ({ metric: 'scheduled-at', value: at, unit: null, observedAt, asOf: observedAt })
 
 describe('盘口五问的读数切片', () => {
   it('gives the past-8-hours question only 8-hour readings', () => {
@@ -63,17 +66,33 @@ describe('盘口五问的读数切片', () => {
     expect(lines[0]).not.toContain(' 0%')
   })
 
-  it('keeps only events from the last 24 hours for Q3', () => {
-    const slices = sessionOpenSlicesOf({
+  /**
+   * 2026-12-11 真机：16:09Z 美国盘把 CPI / 初请 / EIA 写成「往后 8 小时待公布」，
+   * 而它们最晚 16:05Z 就公布完了。Q3 现在只认 `scheduled-at` **晚于本次 asOf** 的日程；
+   * 一条未来日程都没有时，一条日历读数都不给——否则它只能把过期的事写成待公布。
+   */
+  it('gives Q3 the calendar only when at least one release is still ahead', () => {
+    const upcoming = sessionOpenSlicesOf({
       asOf: '2026-12-06T08:42:00.000Z',
       facts: [
         fact('event-name', '2026-12-06T06:00:00.000Z', '非农'),
-        fact('event-name', '2026-12-01T06:00:00.000Z', '上周的旧发布'),
-        fact('event-name', null, '没有时间的')
+        scheduleFact('2026-12-06T09:30:00.000Z', '2026-12-06T08:00:00.000Z'),
+        scheduleFact('2026-12-06T01:30:00.000Z', '2026-12-06T00:00:00.000Z')
       ]
-    })
-    const expectation = slices.find(slice => slice.id === 'expectation')!
-    expect(expectation.facts.map(f => f.value)).toEqual(['非农'])
+    }).find(slice => slice.id === 'expectation')!
+    expect(upcoming.facts.map(f => f.metric)).toContain('scheduled-at')
+    expect(upcoming.facts.map(f => f.value)).toContain('非农')
+
+    // 全部已发布：一条都不给。
+    const stale = sessionOpenSlicesOf({
+      asOf: '2026-12-06T16:09:00.000Z',
+      facts: [
+        fact('event-name', '2026-12-06T13:30:00.000Z', 'CPI 月率'),
+        scheduleFact('2026-12-06T13:30:00.000Z', '2026-12-06T13:00:00.000Z'),
+        scheduleFact('2026-12-06T16:05:00.000Z', '2026-12-06T16:00:00.000Z')
+      ]
+    }).find(slice => slice.id === 'expectation')!
+    expect(stale.facts).toEqual([])
   })
 })
 

@@ -86,6 +86,26 @@ function withinLastDay(fact: Fact, nowIso: string): boolean {
   return now - then <= 24 * 60 * 60 * 1000
 }
 
+/**
+ * Q3 只认「还没发生」的日程（2026-12-11 真机：16:09Z 美国盘把 CPI / 初请 / EIA 写成
+ * 「往后 8 小时待公布」，而它们最晚 16:05Z 就公布完了）。
+ *
+ * 判据：`scheduled-at` 的值**晚于本次 asOf** 才算「往后」。一条未来日程都没有时，
+ * 这一问**一条日历读数都不给**——把 9 条已发布的日程平铺给它，它只能把过期的事写成待公布。
+ * 名字/时刻/重要性目前还是三列平铺、彼此没有绑定，所以这里只做整体取舍；
+ * 真正的按事件聚合在投影层（架构师那条线），聚合落地后这里换成按事件窗口过滤。
+ */
+function upcomingEventFacts(facts: readonly Fact[], asOfIso: string): readonly Fact[] {
+  const now = Date.parse(asOfIso)
+  if (!Number.isFinite(now)) return []
+  const hasUpcoming = facts.some(fact => {
+    if (fact.metric !== 'scheduled-at') return false
+    const at = typeof fact.value === 'string' ? Date.parse(fact.value) : NaN
+    return Number.isFinite(at) && at > now
+  })
+  return hasUpcoming ? facts.filter(fact => EVENT_METRICS.has(fact.metric)) : []
+}
+
 export function sessionOpenSlicesOf(input: Readonly<{
   facts: readonly Fact[]
   /** 本次运行的 asOf：Q3 的 24 小时窗与它对齐。 */
@@ -94,7 +114,7 @@ export function sessionOpenSlicesOf(input: Readonly<{
   return [
     { id: 'previous', facts: input.facts.filter(fact => Q1_METRICS.has(fact.metric)) },
     { id: 'judgement', facts: input.facts.filter(fact => Q2_METRICS.has(fact.metric)) },
-    { id: 'expectation', facts: input.facts.filter(fact => EVENT_METRICS.has(fact.metric) && withinLastDay(fact, input.asOf)) },
+    { id: 'expectation', facts: upcomingEventFacts(input.facts, input.asOf) },
     { id: 'plan', facts: [] },
     { id: 'chip', facts: [] }
   ]
