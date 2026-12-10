@@ -26,6 +26,8 @@ import { crossAssetPolicy } from './intelligence/cross-asset/crossAssetPolicy'
 import { installBriefMarketBackfill } from './intelligence/daily-briefing/dailyBriefMarketBackfill'
 import { sampleModeRecorderDirectory, sampleModeScenarioDirectory } from './sampleModeDirectories'
 import { createZodiacHallWriter } from './intelligence/macro-calendar/zodiacHallIndex'
+import { createOxDivisionMemberStore } from './intelligence/macro-calendar/oxDivisionMemberStore'
+import { createOxDivisionMemberFileStorage } from './intelligence/macro-calendar/oxDivisionMemberStorage'
 import { recordDragonHallEntry } from './intelligence/analysis/analysisDragonHallEntry'
 import { registerCrossAssetIpc } from './intelligence/cross-asset/registerCrossAssetIpc'
 
@@ -238,6 +240,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   // 殿写入（2026-12-09）：日历库句柄只在这里，建好写入口交给模块，分析线只拿函数。
   const hallWriter = createZodiacHallWriter(macroCalendarBackend.storage.database)
+  // 小弟实体（用户 2026-12-10）：名单落盘在数据目录，主进程一处持有；渲染层只经只读 IPC 看。
+  const oxDivisionMembers = createOxDivisionMemberStore(
+    createOxDivisionMemberFileStorage(join(getIntelligenceProductDataDir(), 'ox-division-members.json')))
   const macroEconomicCalendarQueryService = createMacroEconomicCalendarQueryService({ repository: macroCalendarBackend.repository })
   intelligenceModule.publicQueryService.setMacroEconomicCalendarQuery(macroEconomicCalendarQueryService)
   const policyPathRuntime = createPolicyPathRuntime({
@@ -542,7 +547,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   // 发帖台工作流注册：不注册，祖师爷带 workflow=post 的调用永远走不到受理路径。
   registerAskBotWorkflow('post', createPostWorkflow({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore }))
-  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead })
+  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, oxDivision: oxDivisionMembers })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and
   // the window each row draws comes from the same points.

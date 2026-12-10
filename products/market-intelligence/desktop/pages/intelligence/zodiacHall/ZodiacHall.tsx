@@ -59,6 +59,7 @@ export const HALL_TEXT_KEYS = Object.freeze({
   oxDivisionStatusAbandoned: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusAbandoned',
   oxDivisionStatusArchived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusArchived',
   oxDivisionArchived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionArchived',
+  oxDivisionMembersUnreadable: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionMembersUnreadable',
 })
 
 export type ZodiacHallProps = Readonly<{
@@ -80,6 +81,11 @@ export type ZodiacHallProps = Readonly<{
    * 现在还没有小弟实体：不传就是空组（组容器照常显示，等第一个小弟出现自动归位）。
    */
   divisionMembers?: readonly OxDivisionMember[]
+  /**
+   * 名单是怎么来的：`loading` 时不画（还没有结论）、`error` 时画「读取失败」——
+   * 不许把它画成「还没有小弟」（用户口径：「没有」与「拿不到」必须分开）。
+   */
+  divisionMembersState?: 'loading' | 'ready' | 'error'
 }>
 
 const STALL_MINUTES = 60_000
@@ -136,6 +142,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
    * 默认展开；组里当天空了就一行「今天没有动作」，不铺空态。
    */
   const split = splitHallRows(feed.items, props.divisionMembers ?? [])
+  const membersState = props.divisionMembersState ?? 'ready'
   const [divisionOpen, setDivisionOpen] = useState(true)
   /** 已归档的默认收起：组里还看得到，但不占「在用」的位置（判据④：折叠灰行，不是删）。 */
   const [archivedOpen, setArchivedOpen] = useState(false)
@@ -232,28 +239,32 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                 </li>
               ))}
             </ol>}
-          {split.division.members.length === 0
-            ? <p className="zodiac-hall__division-empty">{set(HALL_TEXT_KEYS.oxDivisionNoMembers)}</p>
-            : <ol className="zodiac-hall__members">
-              {split.division.members.map((member) => (
-                <li key={member.memberId} className="zodiac-hall__member" data-member={member.memberId} data-status={member.status}>
-                  <span className="zodiac-hall__member-name">{member.name}</span>
-                  <span className="zodiac-hall__member-duty">{member.duty}</span>
-                  <StatusPill tone={memberTone(member.status)} labelKey={memberStatusKey(member.status)} resolveText={set} />
-                  {member.lastActionAt === undefined ? null : (
-                    <span className="zodiac-hall__member-last">
-                      {set(HALL_TEXT_KEYS.oxDivisionLastAction)} · {props.timeOf(member.lastActionAt)}
-                      {member.lastActionKey === undefined ? '' : ` · ${set(member.lastActionKey, member.lastActionParams)}`}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>}
+          {membersState === 'error'
+            ? <p className="zodiac-hall__division-empty" data-members-state="unreadable">{set(HALL_TEXT_KEYS.oxDivisionMembersUnreadable)}</p>
+            : membersState === 'loading'
+              ? null
+              : split.division.members.length === 0
+                ? <p className="zodiac-hall__division-empty">{set(HALL_TEXT_KEYS.oxDivisionNoMembers)}</p>
+                : <ol className="zodiac-hall__members">
+                {split.division.members.map((member) => (
+                  <li key={member.memberId} className="zodiac-hall__member" data-member={member.memberId} data-status={member.status}>
+                    <span className="zodiac-hall__member-name">{member.name}</span>
+                    <span className="zodiac-hall__member-duty">{member.duty}</span>
+                    <StatusPill tone={memberTone(member.status)} labelKey={memberStatusKey(member.status)} resolveText={set} />
+                    {member.lastActionAt === undefined ? null : (
+                      <span className="zodiac-hall__member-last">
+                        {set(HALL_TEXT_KEYS.oxDivisionLastAction)} · {props.timeOf(member.lastActionAt)}
+                        {member.lastActionKey === undefined ? '' : ` · ${set(member.lastActionKey, member.lastActionParams)}`}
+                      </span>
+                    )}
+                  </li>
+                ))}
+                </ol>}
           {/*
             已归档区（用户 2026-12-10 判据④）：30 天没动作的小弟收进这个折叠区，灰行显示、**不删**。
             默认收起；没有归档的整块不渲染（不铺空态）。
           */}
-          {split.division.archivedMembers.length === 0 ? null : (
+          {membersState !== 'ready' || split.division.archivedMembers.length === 0 ? null : (
             <div className="zodiac-hall__division-archived" data-archived="ox">
               <CollapsibleGroup
                 maxBodyHeight={null}

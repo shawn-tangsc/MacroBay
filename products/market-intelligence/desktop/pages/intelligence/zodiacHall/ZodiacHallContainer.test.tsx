@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { WorkLogPage } from '../../../../service/intelligence/store/workLogStore'
 import { ZodiacHallContainer } from './ZodiacHallContainer'
 import { HALL_TEXT_KEYS } from './ZodiacHall'
+import { createOxDivisionMember } from '../../../../contracts/oxDivision'
+import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 
 /**
  * 容器：读者滚下去以后，新记录**不许把视口顶走**——只浮一条可点的提示；点它才回到最新。
@@ -79,5 +81,83 @@ describe('殿容器：滚动时不动视口', () => {
 
     await act(async () => { banner!.click() })
     expect(scroller.scrollTop).toBe(0)
+  })
+})
+
+/**
+ * 小弟名单的读口（Chief 2026-12-10 判据①②）：
+ * ① 主进程 2 个在用 + 1 个归档 → 渲染层组内 2 条 + 归档区 1 条（在 IPC/容器层过滤归档即红）；
+ * ② 读失败 → 「读取失败」，不是「还没有小弟」（合并即红）。
+ */
+describe('殿容器：小弟名单的只读读口', () => {
+  const realText = (key: string, params: Record<string, string | number> = {}): string =>
+    resolveProductTextKey('zh-CN', key).replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''))
+  const createdAt = '2026-12-10T00:00:00.000Z'
+  const live = (memberId: string, name: string) =>
+    createOxDivisionMember({ memberId, name, duty: '补时刻', createdAt, status: 'idle' })
+  const archived = createOxDivisionMember({ memberId: 'm-old', name: '归档的', duty: '补共识', createdAt,
+    status: 'archived', archivedAt: '2026-12-10T01:00:00.000Z' })
+
+  const basePorts = () => ({
+    list: async () => page([]),
+    subscribe: () => () => undefined,
+    subscribeActivity: () => () => undefined,
+    activity: async () => ({ revision: 1, items: [] }),
+    statusSummary: async () => []
+  })
+
+  it('① 2 个在用 + 1 个归档：都用得上——组内 2 条，归档区 1 条', async () => {
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(createElement(ZodiacHallContainer, {
+        ports: { ...basePorts(), divisionMembers: async () => [live('m-1', '甲'), live('m-2', '乙'), archived] },
+        resolveText: realText,
+        timeOf: () => '09:00'
+      }))
+    })
+    await flush()
+    const division = host.querySelector('[data-division="ox"]')!
+    const liveRows = [...division.querySelectorAll('.zodiac-hall__member')]
+      .filter((row) => !row.classList.contains('zodiac-hall__member--archived'))
+    expect(liveRows.map((row) => row.getAttribute('data-member'))).toEqual(['m-1', 'm-2'])
+    // 归档的那条没有被读口/容器过滤掉：它就在归档区里。
+    expect(division.querySelector('[data-archived="ox"] [data-member="m-old"]')).not.toBeNull()
+  })
+
+  it('② 读失败：写「读取失败」，不写「还没有小弟」', async () => {
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(createElement(ZodiacHallContainer, {
+        ports: { ...basePorts(), divisionMembers: async () => { throw new Error('ipc-unavailable') } },
+        resolveText: realText,
+        timeOf: () => '09:00'
+      }))
+    })
+    await flush()
+    const division = host.querySelector('[data-division="ox"]')!
+    expect(division.querySelector('[data-members-state="unreadable"]')?.textContent)
+      .toBe(realText(HALL_TEXT_KEYS.oxDivisionMembersUnreadable))
+    expect(division.textContent).not.toContain(realText(HALL_TEXT_KEYS.oxDivisionNoMembers))
+  })
+
+  it('真的一条都没有（读到了空名单）才写「还没有小弟」', async () => {
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(createElement(ZodiacHallContainer, {
+        ports: { ...basePorts(), divisionMembers: async () => [] },
+        resolveText: realText,
+        timeOf: () => '09:00'
+      }))
+    })
+    await flush()
+    const division = host.querySelector('[data-division="ox"]')!
+    expect(division.textContent).toContain(realText(HALL_TEXT_KEYS.oxDivisionNoMembers))
+    expect(division.querySelector('[data-members-state="unreadable"]')).toBeNull()
   })
 })

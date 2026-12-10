@@ -62,6 +62,7 @@ export const workLogText = {
       oxDivisionStatusArchived: '已归档',
       /** 已归档区（折叠，灰行；30 天无动作由存储那一侧标，不是删）。 */
       oxDivisionArchived: '已归档 · {count}',
+      oxDivisionMembersUnreadable: '小弟名单读取失败',
       /** 最近一次动作：存的是键 + 参数，句子在这里（可见文案零字面量）。 */
       oxDivisionLastDone: '这一趟完成',
       oxDivisionLastFailed: '失败，{minutes} 分钟后再试',
@@ -143,6 +144,7 @@ export const workLogText = {
       oxDivisionStatusAbandoned: 'Given up',
       oxDivisionStatusArchived: 'Archived',
       oxDivisionArchived: 'Archived · {count}',
+      oxDivisionMembersUnreadable: 'Could not read the assistant list',
       oxDivisionLastDone: 'Finished this run',
       oxDivisionLastFailed: 'Failed; retry in {minutes} min',
       oxDivisionLastTimeout: 'Timed out; retry in {minutes} min',
