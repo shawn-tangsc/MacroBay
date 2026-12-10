@@ -299,8 +299,13 @@ function mapFailure(code: string): CalendarInterpretationFailureCode {
 /**
  * 平台返回值的**正文提取**（唯一一处）：壳不再要求模型套 JSON（用户 2026-12-09），但不同供应商
  * 落回来的形状并不一样——纯文本、`{text}`、`{content}`、`{message:{content}}`、
- * `{choices:[{message:{content}}]}`、`{output_text}` 都见过。取不到就回空串（交给
+ * `{choices:[{message:{content}}]}`、`{output_text}`、`{answer}` 都见过。取不到就回空串（交给
  * `interpretationHasOutput` 判 invalid-output），**绝不在这里编一段正文**。
+ *
+ * `{answer}` 是 2026-12-11 真机：同一轮里两条 CPI 都答对了，正文在 `answer` 里，解析器不认这个键，
+ * 于是判成 `invalid-output` 重烧了一次调用。键名是模型的自由，不让清单追着它跑，所以再加一条
+ * 兜底：对象里**只有一个非空字符串值**时取它；两个以上就不取——那时「哪一串是正文」没有事实
+ * 依据，乱选等于替模型编一段。
  */
 export function interpretationOutputTextOf(value: unknown): string {
   const text = outputTextAt(value, 0)
@@ -312,7 +317,7 @@ function outputTextAt(value: unknown, depth: number): string | undefined {
   if (typeof value === 'string') return value
   if (value === null || typeof value !== 'object') return undefined
   const record = value as Record<string, unknown>
-  for (const key of ['text', 'content', 'output_text'] as const) {
+  for (const key of ['text', 'content', 'output_text', 'answer'] as const) {
     const candidate = record[key]
     if (typeof candidate === 'string') return candidate
     if (candidate !== undefined && typeof candidate === 'object') {
@@ -332,7 +337,9 @@ function outputTextAt(value: unknown, depth: number): string | undefined {
       if (nested !== undefined) return nested
     }
   }
-  return undefined
+  // 键名未知但只有一个非空字符串：它只能是正文本身（取不到仍是 undefined，不改判空口径）。
+  const strings = Object.values(record).filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
+  return strings.length === 1 ? strings[0] : undefined
 }
 
 /** 解析失败时的形状探针：类型/键/长度/前 200 字（截断，不含密钥——只写日志用）。 */

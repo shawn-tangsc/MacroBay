@@ -412,14 +412,21 @@ describe('取不到正文：一行日志说清形状', () => {
     } finally { spy.mockRestore() }
   })
 
-  it('正文提取认多种形状（纯文本/text/content/message/choices/output_text），取不到才回空串', () => {
+  it('正文提取认多种形状（纯文本/text/content/message/choices/output_text/answer），取不到才回空串', () => {
     expect(interpretationOutputTextOf('  正文  ')).toBe('正文')
     expect(interpretationOutputTextOf({ text: '正文' })).toBe('正文')
     expect(interpretationOutputTextOf({ content: '正文' })).toBe('正文')
     expect(interpretationOutputTextOf({ message: { content: '正文' } })).toBe('正文')
     expect(interpretationOutputTextOf({ choices: [{ message: { content: '正文' } }] })).toBe('正文')
     expect(interpretationOutputTextOf({ output_text: '正文' })).toBe('正文')
-    expect(interpretationOutputTextOf({ foo: 'bar' })).toBe('')
+    // 2026-12-11 真机：两条 CPI 答对了，正文在 answer 里，解析器不认这个键 → 判成 invalid-output。
+    expect(interpretationOutputTextOf({ answer: '正文' })).toBe('正文')
+    // 键名未知、但只有一个非空字符串：它只能是正文本身（数字、布尔等旁支不干扰）。
+    expect(interpretationOutputTextOf({ 未知键: '正文' })).toBe('正文')
+    expect(interpretationOutputTextOf({ 未知键: '正文', confidence: 0.8 })).toBe('正文')
+    // 两个以上字符串就不取：哪一串是正文没有事实依据，乱选等于替模型编一段。
+    expect(interpretationOutputTextOf({ a: '正文', b: '另一个' })).toBe('')
+    expect(interpretationOutputTextOf({ 未知键: '   ' })).toBe('')
     expect(interpretationOutputTextOf(null)).toBe('')
     // 探针：形状/键/长度/前 200 字（不落整段）。
     const probe = probeOutputShape({ content: 'x'.repeat(500), other: 1 })
