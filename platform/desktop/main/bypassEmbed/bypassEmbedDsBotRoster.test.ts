@@ -109,8 +109,9 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
   })
 
   it('生肖人设里不出现任何派活禁令（用户 2026-12-10：以后任何角色都可能派活）', () => {
-    // **全量预置**（含未启用的两只）：不只测默认启用清单，否则「11 只都干净」这句是假的。
-    const allIds = BYPASS_PRESETS.map((preset) => preset.id)
+    // **全量常驻预置**：小弟（seedOnStartup: false）不建常驻 bot，不在计划里；
+    // 其余（含未启用的两只）全测，否则「11 只都干净」这句是假的。
+    const allIds = BYPASS_PRESETS.filter((preset) => preset.seedOnStartup !== false).map((preset) => preset.id)
     const plans = buildRosterPlans({ sharedWriting: '共用写法段落', ids: allIds })
     expect(plans.map((plan) => plan.id)).toEqual([...allIds])
     for (const plan of plans) {

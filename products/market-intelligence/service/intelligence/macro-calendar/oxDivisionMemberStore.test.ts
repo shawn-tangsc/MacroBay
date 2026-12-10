@@ -28,6 +28,19 @@ function storage(initial: readonly OxDivisionMember[] = []) {
 
 const task = (key: string) => ({ taskKey: key, name: `小弟 ${key}`, duty: '补时刻' })
 
+describe('保留名让给固定角色（2026-12-11）', () => {
+  it('动态实例永远不会叫「铁角 / 弯角」——它们已是两个固定角色', () => {
+    const reserved = new Set(['铁角', '弯角'])
+    // 表头字一个都不能留：留一个字就能生成同名。
+    expect([...oxDivisionNameTable]).not.toContain('铁')
+    expect([...oxDivisionNameTable]).not.toContain('弯')
+    for (let index = 0; index < 200; index += 1) {
+      const name = oxDivisionMemberNameOf(`task-${index}`)
+      expect(reserved.has(name), `动态实例生成了保留名 ${name}`).toBe(false)
+    }
+  })
+})
+
 describe('小弟实体与生命周期', () => {
   it('⑤ 同一任务每拍都复用同一个小弟：不每拍新建一个', async () => {
     const store = createOxDivisionMemberStore(storage())

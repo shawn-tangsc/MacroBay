@@ -44,7 +44,8 @@ describe('预置声明的形状', () => {
       'chief',
       'zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
       'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig',
-      'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin'
+      'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin',
+      'ox-division-fetcher', 'ox-division-checker'
     ]))
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']) {
       expect(BYPASS_PRESETS.some((preset) => preset.id === retired)).toBe(false)
@@ -68,6 +69,16 @@ describe('预置声明的形状', () => {
       expect(preset.section, `${preset.id} 该归主人组`).toBe('巳蛇 · 审稿发帖')
       // 反向：写手的分组等于自己的 title 即红（那就是「各自一个顶层组」的错形态）。
       expect(preset.section, `${preset.id} 分组写成了自己的 title`).not.toBe(preset.name)
+    }
+  })
+
+  it('丑牛两个小弟：归「丑牛 · 日历播报」组、分类是固定枚举、不常驻', () => {
+    const ids = ['ox-division-fetcher', 'ox-division-checker']
+    for (const id of ids) {
+      const preset = BYPASS_PRESETS.find((candidate) => candidate.id === id)
+      expect(preset, `${id} 没进预置`).toBeDefined()
+      expect(preset!.section).toBe('丑牛 · 日历播报')
+      expect(preset!.seedOnStartup).toBe(false)
     }
   })
 

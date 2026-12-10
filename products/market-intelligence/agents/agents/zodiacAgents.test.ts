@@ -9,7 +9,7 @@ import { ANALYST_SHARED_WRITING_HEADING, renderAnalystSharedWritingBlock } from 
 import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import {
   AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, allAgentRoles,
-  RESERVED_ZODIAC_KEYS, WRITER_ID_BY_STYLE, writerRoles
+  RESERVED_ZODIAC_KEYS, WRITER_ID_BY_STYLE, deputyRoles, writerRoles
 } from '../../contracts/agentRoles'
 import { MODULE_ZODIAC } from '../../contracts/analysisDshRoles'
 import { marketIntelligenceAgents } from '../../contracts/productAgents'
@@ -394,7 +394,9 @@ describe('十二生肖智能体', () => {
   it('四个专职写手进角色表：真 bot、只挂一本写法、工具全 read、排在巳蛇之后', () => {
     // 用户 2026-12-11「十六就十六呀」：一帖一群的群成员必须是 bot，写法档位拉不进群。
     expect(writerRoles).toHaveLength(4)
-    expect(allAgentRoles).toHaveLength(agentRoles.length + 4)
+    // 12 生肖 + 4 写手 + 2 小弟（2026-12-11：丑牛取证/校验）
+    expect(allAgentRoles).toHaveLength(agentRoles.length + 4 + deputyRoles.length)
+    expect(deputyRoles).toHaveLength(2)
     const snake = agentRoles.find((role) => role.agentId === 'zodiac-snake')!
     for (const role of writerRoles) {
       expect(role.skillIds).toEqual(['publish-write-skill-v1'])
@@ -419,10 +421,17 @@ describe('十二生肖智能体', () => {
     // 少一个壳文件 tsc 全绿、启动时才炸。这里按同一规则还原路径并核对实体。
     const agentsDir = import.meta.dirname // 本文件就在 agents/agents 下，壳也在这里的子目录
     for (const role of allAgentRoles) {
+      // 三种目录：生肖 zodiac/、写手 writer/、小弟 deputy/（2026-12-11 加）。
       const key = role.agentId.startsWith('zodiac-')
         ? role.agentId.replace(/^zodiac-/u, '')
-        : role.agentId.replace(/^publish-writer-/u, '')
-      const dir = role.agentId.startsWith('zodiac-') ? 'zodiac' : 'writer'
+        : role.agentId.startsWith('publish-writer-')
+          ? role.agentId.replace(/^publish-writer-/u, '')
+          : role.agentId
+      const dir = role.agentId.startsWith('zodiac-')
+        ? 'zodiac'
+        : role.agentId.startsWith('publish-writer-')
+          ? 'writer'
+          : 'deputy'
       expect(existsSync(join(agentsDir, dir, `${key}.ts`)), `${role.agentId} 缺壳文件 ${dir}/${key}.ts`).toBe(true)
     }
   })
@@ -470,6 +479,12 @@ describe('十二生肖智能体', () => {
       expect(preset!.skillDirs).toEqual(role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, '')))
       // 取数工具也必须跟着这张表：旁路 bot 靠这段文字知道「自己能用工具读数据」。
       expect(preset!.tools).toEqual([...role.toolIds])
+      // 小弟（seedOnStartup: false）在预置里、但**不建常驻 bot**，所以不进名单；
+      // 反过来 2026-12-11：名单里出现小弟才是红（它们派单时按 id 现建现用）。
+      if (role.seedOnStartup === false) {
+        expect(ENABLED_ROSTER_IDS, `${role.agentId} 不该常驻`).not.toContain(role.agentId)
+        continue
+      }
       expect(ENABLED_ROSTER_IDS, role.agentId).toContain(role.agentId)
     }
     // 反过来：名单里除手写那三条外，每条都必须是这张表里的一行（手写第二份即红）。

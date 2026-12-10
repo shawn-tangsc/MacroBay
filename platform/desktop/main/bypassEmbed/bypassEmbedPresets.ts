@@ -43,6 +43,8 @@ export type BypassPresetSpec = {
    * **只从角色表派生**（= 模块显示名，如「子鼠 · 市场状态」），不在这里手写第二份。
    */
   section?: string
+  /** false = 不建常驻 bot（小弟）；缺省按 true。 */
+  seedOnStartup?: boolean
 }
 
 /**
@@ -100,6 +102,7 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
     personaPrefix: role.persona,
     // 分组名：写手/小弟取主人的模块名（生成物 `sectionName`），普通角色就是自己的 name。
     section: role.sectionName ?? role.name,
+    ...(role.seedOnStartup === undefined ? {} : { seedOnStartup: role.seedOnStartup }),
     skillDir: role.skillDir,
     skillDirs: role.skillDirs,
     tools: role.tools

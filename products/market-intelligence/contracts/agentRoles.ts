@@ -64,9 +64,9 @@
  *
  * v17（2026-12-11）：加 Q0.5 版面——由巳蛇自己定（快讯／深度／盘口），不合规两次按快讯。
  */
-export const AGENT_ROLE_COPY_REVISION = 18
+export const AGENT_ROLE_COPY_REVISION = 19
 
-export const AGENT_ROLE_SEED_VERSION = 22
+export const AGENT_ROLE_SEED_VERSION = 23
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -95,8 +95,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'e529a3b7',
-  previous: Object.freeze({ version: 21, digest: 'f021e6e3' })
+  digest: '173de156',
+  previous: Object.freeze({ version: 22, digest: 'e529a3b7' })
 })
 
 export type AgentRole = Readonly<{
@@ -124,6 +124,16 @@ export type AgentRole = Readonly<{
    * 不是按自己的 title——四个写手都该落在「巳蛇 · 审稿发帖」组里。
    */
   ownerAgentId?: string
+  /**
+   * 小弟的分类（固定枚举，跨所有小弟一套；用户 2026-12-11）：
+   * evidence 取证 / verify 校验 / fetch 取数 / digest 提炼。落库存 id，不存中文。
+   */
+  category?: 'evidence' | 'verify' | 'fetch' | 'digest'
+  /**
+   * 是否在启动时建常驻 bot。小弟为 `false`：不占常驻聊天席位，派单时按 id 现建现用
+   * （用户 2026-12-11 拍；平台侧的 `seedOnStartup` 读的就是这一列）。
+   */
+  seedOnStartup?: boolean
 }>
 
 /** 还没挂徽记键的三枚：角色已定，表里照建，徽记键等产生运行再挂。 */
@@ -333,7 +343,43 @@ export const WRITER_ID_BY_STYLE = Object.freeze({
 export type WriterStyle = keyof typeof WRITER_ID_BY_STYLE
 
 /** 表 = 十二生肖 ＋ 四个专职写手（注册表、摘要、预置都从这里生成，不各写一份）。 */
-export const allAgentRoles: readonly AgentRole[] = Object.freeze([...agentRoles, ...writerRoles])
+/**
+ * **丑牛的两个小弟**（用户 2026-12-11）：铁角 = 取证、弯角 = 校验。
+ *
+ * 与事业部里的 `oxDivisionMember` 实例**不是一层**：那些是任务产物（`ox-<hash>`，随任务出现、
+ * 会归档）；这里是两个**固定角色**，`agentId` 不随任务变。名字要从动态字表里让出来
+ * （「铁」「弯」已从 `oxDivisionNameTable` 移除），否则同一个「铁角」会有两个身份。
+ *
+ * `seedOnStartup: false`：不占常驻聊天席位，派单时按 id 现建现用；不写库。
+ */
+export const deputyRoles: readonly AgentRole[] = Object.freeze([
+  {
+    zodiacKey: 'deputy-ox-fetcher', emoji: '🦶', zh: '铁角', en: 'Tiejiao',
+    agentId: 'ox-division-fetcher', title: '铁角 · 取证',
+    description: '只读取证：读原文、抓原链接、检索标题；产出四态 found / not-found / no-public-page / no-means，不写库、不猜。',
+    skillIds: ['calendar-evidence-scout-skill-v1'],
+    toolIds: ['get_source_health', 'query_macro_calendar', 'get_evidence_excerpt', 'query_impact_timeline'],
+    order: '0801',
+    personaLine: '你只做取证：读原文、抓原链接、按标题检索；每条给四态之一（found / not-found / no-public-page / no-means），不写库、不猜。',
+    ownerAgentId: 'zodiac-ox',
+    category: 'evidence',
+    seedOnStartup: false
+  },
+  {
+    zodiacKey: 'deputy-ox-checker', emoji: '✅', zh: '弯角', en: 'Wanjiao',
+    agentId: 'ox-division-checker', title: '弯角 · 校验',
+    description: '按四项校验取证的结论（期次 / 测度 / 片段逐字含数 / URL 可解析且 https），只判 pass / reject / insufficient，不写库。',
+    skillIds: ['calendar-release-value-lookup-skill-v1'],
+    toolIds: ['get_evidence_excerpt', 'get_macro_market_snapshot', 'get_source_health'],
+    order: '0802',
+    personaLine: '你只做校验：按四项（期次 / 测度 / 片段逐字含数 / URL 可解析且 https）判 pass / reject / insufficient，不写库。',
+    ownerAgentId: 'zodiac-ox',
+    category: 'verify',
+    seedOnStartup: false
+  }
+] as const)
+
+export const allAgentRoles: readonly AgentRole[] = Object.freeze([...agentRoles, ...writerRoles, ...deputyRoles])
 
 /** 12 枚生肖的键（守卫用；顺序即侧栏顺序）。 */
 export const agentRoleKeys: readonly string[] = Object.freeze(agentRoles.map((role) => role.zodiacKey))

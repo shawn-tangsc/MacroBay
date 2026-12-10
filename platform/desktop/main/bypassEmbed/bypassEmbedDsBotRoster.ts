@@ -170,6 +170,8 @@ export function buildRosterPlans(input: {
   for (const id of ids) {
     const preset = BYPASS_PRESETS.find((candidate) => candidate.id === id)
     if (preset === undefined) continue
+    // 小弟（seedOnStartup: false）不建常驻 bot：派单时按 id 现建现用（用户 2026-12-11）。
+    if (preset.seedOnStartup === false) continue
     plans.push({
       id,
       name: preset.name,

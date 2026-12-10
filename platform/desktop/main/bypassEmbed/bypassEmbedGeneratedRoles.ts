@@ -26,6 +26,10 @@ export type GeneratedBypassRole = Readonly<{
    * 生成脚本一处派生；平台不按名字猜。
    */
   sectionName?: string
+  /** 小弟分类（固定枚举）；普通角色没有。 */
+  category?: 'evidence' | 'verify' | 'fetch' | 'digest'
+  /** false = 不建常驻 bot，派单时按 id 现建现用（小弟）。 */
+  seedOnStartup?: boolean
   /** 这一档允许用的只读工具（产品能力目录里的 id；MCP 那一侧只映射只读，写工具根本不会出现）。 */
   tools: readonly string[]
 }>
@@ -66,6 +70,13 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
       persona: role.persona,
       ...(typeof (role as { sectionName?: unknown }).sectionName === 'string'
         ? { sectionName: (role as { sectionName: string }).sectionName }
+        : {}),
+      ...((role as { category?: unknown }).category === 'evidence' || (role as { category?: unknown }).category === 'verify'
+        || (role as { category?: unknown }).category === 'fetch' || (role as { category?: unknown }).category === 'digest'
+        ? { category: (role as { category: 'evidence' | 'verify' | 'fetch' | 'digest' }).category }
+        : {}),
+      ...(typeof (role as { seedOnStartup?: unknown }).seedOnStartup === 'boolean'
+        ? { seedOnStartup: (role as { seedOnStartup: boolean }).seedOnStartup }
         : {}),
       tools: Object.freeze([...tools])
     }))
