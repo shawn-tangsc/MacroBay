@@ -2,7 +2,11 @@ import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
- * 巳蛇发帖台（§13.3，产品侧工作流）：**程序驱动多轮问、推频道、落库**。
+ * 巳蛇发帖台（§13.3，产品侧工作流）：**程序驱动多轮问、交付、落库**。
+ *
+ * **这一层不认识触发源**（用户 2026-12-10：工作流是标准件、触发源可插拔）：它只认三样输入——
+ * 素材/意图（`goal`）、发起会话（`caller`）、交付方式（`deliver`）；不认识频道、手机、`channelId`。
+ * 现在唯一的触发源是祖师爷，以后看板/手动/定时接上来，核心一行不改。
  *
  * 平台只给原语：`ask(text)` 问一句话拿正文、`deliver(text, key)` 把一段文本投给发起会话。
  * 问几轮、投几次、推不推、怎么落，全在这一层——平台不解释这些。
@@ -22,7 +26,7 @@ export type PostWorkflowContext = Readonly<{
   requestKey: string
   botName: string
   goal: string
-  /** 调用者上下文：缺任一项就拒，不许猜频道。 */
+  /** 发起会话的上下文：缺任一项就拒，不许猜「投给谁」。 */
   caller: Readonly<{ sessionId?: string; dispatchId?: string }>
   /**
    * 问一句。目标**被驳回**时不是给稿子，而是给一句「这单不能出，卡在 X」；
@@ -33,8 +37,8 @@ export type PostWorkflowContext = Readonly<{
   /** 投一条到发起会话；`key` 用来区分同一单里的多次投递的幂等。 */
   deliver: (text: string, key: string, source: Readonly<{ sourceType: string; sourceId: string }>) => Promise<void>
   /**
-   * 异常回报：发帖台**一条都不投**，把「哪一类 + 目标原话」交回平台，由祖师爷在频道里说。
-   * 台词归频道文案键，工作流不改写成读者文案。
+   * 异常回报：发帖台**一条都不投**，把「哪一类 + 目标原话」交回平台，由**触发源**去说。
+   * 台词归触发源的文案键，工作流不改写成读者文案。
    */
   report: (failure: Readonly<{ code: PostFailureCode; text?: string }>) => Promise<void>
 }>
@@ -54,8 +58,8 @@ export type PostWorkflowOutcome =
 export const POST_WORKFLOW_MAX_ASKS = 3
 
 /**
- * 投递来源标识（唯一常量，别散在调用点）：频道出口按它写入 `channel_delivery_attempts` 的
- * `source_type`，祖师爷才能按某条判断反查「这帖子发没发」。`source_id` 用这单的 `requestKey`。
+ * 投递来源标识（唯一常量，别散在调用点）：投递出口按它写入 `channel_delivery_attempts` 的
+ * `source_type`，事后才能按某条判断反查「这帖子发没发」。`source_id` 用这单的 `requestKey`。
  */
 export const POST_DELIVERY_SOURCE_TYPE = 'askbot-post'
 
@@ -89,7 +93,7 @@ export function createPostWorkflow(input: Readonly<{
   const handled = new Set<string>()
   return Object.freeze({
     async run(context: PostWorkflowContext): Promise<PostWorkflowOutcome> {
-      // 调用者上下文缺失：投不出频道，也不许猜。
+      // 调用者上下文缺失：投不回去，也不许猜。
       if (context.caller.sessionId === undefined || context.caller.dispatchId === undefined) {
         throw new Error('caller-context-missing')
       }
