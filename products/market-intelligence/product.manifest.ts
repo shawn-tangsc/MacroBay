@@ -6,6 +6,7 @@ import { newsArrivalNotificationEvents } from './contracts/newsArrivalNotificati
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { WORK_LOG_IPC_METHODS } from './contracts/workLogIpcMethods'
+import { OX_DIVISION_IPC_METHODS } from './contracts/oxDivisionIpc'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
 import {
   notificationEventBodyKey,
@@ -89,6 +90,8 @@ export const marketIntelligenceProductManifest = {
     ...Object.values(INTELLIGENCE_IPC_METHODS).map(method => ({ method })),
     // 十二生肖殿只读三件（list / detail / activity）：写口不进 IPC。
     ...Object.values(WORK_LOG_IPC_METHODS).map(method => ({ method })),
+    // 丑牛事业部成员名单只读一件：写口（建/改状态/归档）只在主进程，不进 IPC。
+    ...Object.values(OX_DIVISION_IPC_METHODS).map(method => ({ method })),
     { method: 'intelligence.crossAsset.acquire' },
     { method: 'intelligence.crossAsset.renew' },
     { method: 'intelligence.crossAsset.release' },
