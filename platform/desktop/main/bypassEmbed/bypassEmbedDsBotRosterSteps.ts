@@ -12,6 +12,7 @@
 import type { RosterOutcome } from './bypassEmbedDsBotRoster'
 import type { DeputyRenameTarget } from './bypassEmbedDsBotDeputyRename'
 import type { StaleSectionTarget } from './bypassEmbedDsBotSectionAlign'
+import type { SectionRow } from './bypassEmbedEmptySections'
 
 export type Post = (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>
 
@@ -66,4 +67,31 @@ export async function applySectionAlignment(input: Readonly<{
     }
   }
   return true
+}
+
+
+/** 空且非内置的分组：逐个删掉（`section-delete`）。 */
+export async function applyEmptySectionRemoval(input: Readonly<{
+  post: Post
+  targets: readonly SectionRow[]
+  outcome: RosterOutcome
+  log: Log
+}>): Promise<boolean> {
+  for (const section of input.targets) {
+    const response = await input.post('section-delete', { id: section.id })
+    if (response === null) return false
+    if (!classify(input.outcome, response, 'section-delete')) return false
+    input.outcome.created.push({ id: `section:${section.id}`, botId: section.id })
+    input.log?.('bypass.roster.empty-section-removed', { name: section.name, id: section.id })
+  }
+  return true
+}
+
+
+/** 从握手响应里取第一段 `name=value` 会话票据。 */
+export function firstCookie(response: Response): string | null {
+  const list = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : []
+  const raw = list[0] ?? response.headers.get('set-cookie') ?? ''
+  const pair = raw.split(';')[0]?.trim() ?? ''
+  return pair.includes('=') ? pair : null
 }

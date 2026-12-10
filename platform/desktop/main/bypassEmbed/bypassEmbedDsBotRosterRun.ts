@@ -1,17 +1,8 @@
 /**
  * Owner: platform/desktop/main/bypassEmbed。
  *
- * **执行层**：一次 roster 的实活——握手取会话票据 → 逐个 create-bot → 补图片头像 → Chief 的四件。
- * 从 `bypassEmbedDsBotRoster` 按职责拆出来（那个文件同时长到 543 行，第三次撞 500 行门禁）。
- *
- * 分工（别混）：
- *   Roster     计划与编排：名单、payload、单飞、结果类型
- *   RosterRun  执行：网络请求与每一步的失败分类
- *   Avatars    素材与「要不要写」的判断
- *   State      映射与存档读写
- *
- * 下一个「每轮要做的动作」加在 `runRosterOnce` 里，按顺序追加一段；**这个文件到 400 行就该再拆**
- * （按职责拆，不要靠压注释换行数——注释是给下一个人看的）。
+ * 执行层：握手 → create-bot → 头像 → Chief 四件 → 分组对齐 / 旧名改名 / 空组清理。
+ * 判据在各 Roster/Section* 模块；这里只发请求并分类失败。到 400 行就该再拆。
  */
 
 import { readFileSync } from 'node:fs'
@@ -28,9 +19,10 @@ import { setupChannelBot } from './bypassEmbedDsBotChannelBotSetup'
 import { CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
-import { staleSectionTargets } from './bypassEmbedDsBotSectionAlign'
+import { alignmentTargets } from './bypassEmbedDsBotSectionAlign'
 import { deputyRenameTargets } from './bypassEmbedDsBotDeputyRename'
-import { applyDeputyRenames, applySectionAlignment } from './bypassEmbedDsBotRosterSteps'
+import { applyDeputyRenames, applyEmptySectionRemoval, applySectionAlignment, firstCookie } from './bypassEmbedDsBotRosterSteps'
+import { BUILTIN_GROUP_NAMES } from './bypassEmbedBuiltInBots'
 
 function recordAvatarConclusion(
   outcome: RosterOutcome,
@@ -40,13 +32,6 @@ function recordAvatarConclusion(
 ): void {
   outcome.avatarConclusions = [...(outcome.avatarConclusions ?? []), { id, action: decision.action, reason: decision.reason }]
   log?.(`bypass.roster.avatar-${decision.action}`, { id, ...(decision.reason === undefined ? {} : { reason: decision.reason }) })
-}
-
-function firstCookie(response: Response): string | null {
-  const list = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : []
-  const raw = list[0] ?? response.headers.get('set-cookie') ?? ''
-  const pair = raw.split(';')[0]?.trim() ?? ''
-  return pair.includes('=') ? pair : null
 }
 
 /**
@@ -122,8 +107,12 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     staleInstructions.push({ id: plan.id, botId, instructions: plan.instructions })
   }
 
-  // 侧栏分组不对的（判据在 `bypassEmbedDsBotSectionAlign`；这里只负责发请求）。
-  const staleSections = staleSectionTargets({ plans: deps.plans, pending, map, existing })
+  // 分组对齐 + 空组清理的目标（判据在 `bypassEmbedDsBotSectionAlign`；这里只发请求）。
+  const { stale: staleSections, empty: emptySections } = alignmentTargets({
+    plans: deps.plans, pending, map, existing,
+    sections: deps.sections ?? [], builtinNames: BUILTIN_GROUP_NAMES
+  })
+
   const chief = (deps.existingBots ?? []).find((bot) => bot.name === 'Chief')
   const chiefNeedsInstructions = deps.chiefInstructions !== undefined
     && chief !== undefined
@@ -161,6 +150,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     pending.length > 0 ? 'create-roles' : null,
     staleInstructions.length > 0 ? 'refresh-instructions' : null,
     staleSections.length > 0 ? 'align-sections' : null,
+    emptySections.length > 0 ? 'cleanup-empty-sections' : null,
     renames.length > 0 ? 'rename-deputies' : null,
     hasAvatarUpgrade ? 'avatar-upgrade' : null,
     chiefNeedsInstructions ? 'chief-instructions' : null,
@@ -255,6 +245,9 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
 
   // 1.6) 对齐侧栏分组：只改 section（2026-12-11）。
   if (!(await applySectionAlignment({ post, targets: staleSections, outcome, log: deps.log }))) return outcome
+
+  // 1.7) 空且非内置的分组：删掉（只删确定无人引用的；内置 12 组白名单外不碰）。
+  if (!(await applyEmptySectionRemoval({ post, targets: emptySections, outcome, log: deps.log }))) return outcome
 
   // 2) 一条一条建
   for (const plan of pending) {

@@ -14,6 +14,7 @@
  */
 
 import type { DsBotRosterPlan } from './bypassEmbedDsBotRoster'
+import { emptySectionTargets, type SectionRow } from './bypassEmbedEmptySections'
 
 export type StaleSectionTarget = Readonly<{ id: string; botId: string; section: string; from?: string }>
 
@@ -36,4 +37,20 @@ export function staleSectionTargets(input: Readonly<{
     stale.push({ id: plan.id, botId, section: plan.section, ...(bot.section === undefined ? {} : { from: bot.section }) })
   }
   return stale
+}
+
+
+/** 一次算出两组待办：分组对齐目标 + 空且非内置的分组（执行层不再各写一遍）。 */
+export function alignmentTargets(input: Readonly<{
+  plans: readonly DsBotRosterPlan[]
+  pending: readonly DsBotRosterPlan[]
+  map: Readonly<Record<string, string>>
+  existing: ReadonlyArray<{ id: string; name: string; section?: string; sectionId?: string }>
+  sections: readonly SectionRow[]
+  builtinNames: readonly string[]
+}>): Readonly<{ stale: StaleSectionTarget[]; empty: SectionRow[] }> {
+  return {
+    stale: staleSectionTargets({ plans: input.plans, pending: input.pending, map: input.map, existing: input.existing }),
+    empty: emptySectionTargets({ sections: input.sections, botSectionIds: input.existing.map((bot) => bot.sectionId), builtinNames: input.builtinNames })
+  }
 }

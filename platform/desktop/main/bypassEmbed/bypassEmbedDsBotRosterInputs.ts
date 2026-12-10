@@ -74,6 +74,7 @@ export function readBotsForRoster(dshHome: string): Array<{
         ...(typeof bot.agentPreset === 'string' ? { agentPreset: bot.agentPreset } : {}),
         ...(typeof bot.permission === 'string' ? { permission: bot.permission } : {}),
         ...(bot.hidden === true ? { hidden: true } : {}),
+        ...(typeof bot.sectionId === 'string' ? { sectionId: bot.sectionId } : {}),
         ...(typeof bot.sectionId === 'string' && sectionNames.has(bot.sectionId)
           ? { section: sectionNames.get(bot.sectionId)! }
           : {}),
@@ -226,6 +227,7 @@ export function buildRosterRunInput(input: {
     plans: buildRosterPlans({ sharedWriting: input.sharedWriting }),
     existingNames: readBotNames(input.dshHome),
     existingBots: readBotsForRoster(input.dshHome),
+    sections: readSectionsForRoster(input.dshHome),
     rosterMap: readRosterMap(input.root),
     onRosterMap: (map) => writeRosterMap(input.root, map),
     chiefInstructions: buildChiefInstructions({ sharedWriting: input.sharedWriting }),
@@ -236,5 +238,22 @@ export function buildRosterRunInput(input: {
       ? { channelBot }
       : {}),
     ...(input.chiefAvatar === undefined ? {} : { chiefAvatar: input.chiefAvatar })
+  }
+}
+
+
+/** 侧栏分组（id + 名字）：清理空组用；读不到就当没有（不猜）。 */
+export function readSectionsForRoster(dshHome: string): Array<{ id: string; name: string }> {
+  try {
+    const parsed = JSON.parse(readFileSync(join(dshHome, 'bot', 'state.json'), 'utf8')) as {
+      sections?: Array<{ id?: unknown; name?: unknown }>
+    }
+    return (parsed.sections ?? []).flatMap((section) => (
+      typeof section.id === 'string' && typeof section.name === 'string' && section.name.trim() !== ''
+        ? [{ id: section.id, name: section.name }]
+        : []
+    ))
+  } catch {
+    return []
   }
 }

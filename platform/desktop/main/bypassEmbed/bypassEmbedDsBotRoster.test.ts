@@ -181,6 +181,34 @@ describe('建角色：成功路径', () => {
     expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length + avatarCount)
   })
 
+  it('空且非内置的分组 → 发一条 section-delete；内置组与非空组不动', async () => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = vi.fn(async (_input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      bodies.push(JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> })
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+    const plans = buildRosterPlans({ sharedWriting: '共用写法段落', ids: ['zodiac-rat'] })
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans,
+      existingNames: plans.map((plan) => plan.name),
+      existingBots: [{ id: 'session-rat', name: plans[0]!.name, instructions: plans[0]!.instructions, sectionId: 'sec-rat' }],
+      sections: [
+        { id: 'sec-rat', name: '子鼠 · 市场状态' },
+        { id: 'sec-empty-builtin', name: '丑牛 · 日历播报' },
+        { id: 'sec-empty-leftover', name: '白鳞 · 选题' }
+      ],
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(outcome.failure).toBeUndefined()
+    const deletes = bodies.filter((call) => call.endpoint === 'section-delete')
+    expect(deletes).toHaveLength(1)
+    expect(deletes[0]!.payload).toEqual({ id: 'sec-empty-leftover' })
+    expect(outcome.created.map((entry) => entry.id)).toContain('section:sec-empty-leftover')
+  })
+
   it('旧名 bot 按名字认领并改名（尾青 → 青尾），不新建第二只', async () => {
     const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
     const fetchImpl = vi.fn(async (_input: string | URL, init?: RequestInit) => {

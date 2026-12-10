@@ -40,6 +40,7 @@
 
 import { BYPASS_EMBED_PROBE_PREFIX } from './bypassEmbedMenu'
 import { BYPASS_PRESETS } from './bypassEmbedPresets'
+import { CHIEF_NAME, CHANNEL_BOT_NAME } from './bypassEmbedDsBotRoster'
 
 /** ds-bot 自己建的主 Bot 的默认名（`ds-bot/index.js`：`mainName: config.mainName ?? 'Chief'`）。 */
 const DS_BOT_MAIN_BOT_NAME = 'Chief'
@@ -55,7 +56,9 @@ const DS_BOT_MAIN_BOT_NAME = 'Chief'
  * 名字是用户可改的，这正是下面 fail-open 的原因。
  */
 export const BUILT_IN_BOT_NAMES: readonly string[] = [
-  ...new Set([DS_BOT_MAIN_BOT_NAME, ...BYPASS_PRESETS.map((preset) => preset.name)])
+  // 平台侧单独创建的常驻角色不在 `BYPASS_PRESETS` 里，必须补进来：
+  // 祖师爷（频道那只）2026-12-11 真机就漏了，菜单里「删除」是红的可点。
+  ...new Set([DS_BOT_MAIN_BOT_NAME, CHIEF_NAME, CHANNEL_BOT_NAME, ...BYPASS_PRESETS.map((preset) => preset.name)])
 ]
 
 /** 名字是否内置：**精确匹配**，不做前缀/模糊——「舆情分析师2」是用户自己建的，不许误伤。 */
@@ -75,6 +78,45 @@ export function menuBelongsToBuiltInBot(ariaLabel: string | null): boolean {
   return BUILT_IN_BOT_NAMES.some((name) => ariaLabel.startsWith(`${name} `))
 }
 
+/**
+ * **内置分组**白名单（用户 2026-12-11）：12 个模块组不许解散，其它分组一律可解散。
+ * 唯一来源：预置里 12 只生肖自己的模块名（section ?? name）。不按「像不像某个 bot」猜。
+ */
+export const BUILTIN_GROUP_NAMES: readonly string[] = [
+  ...new Set(BYPASS_PRESETS
+    .filter((preset) => preset.id.startsWith('zodiac-') && (preset.groupKind ?? 'owner') !== 'deputy' && preset.seedOnStartup !== false)
+    .map((preset) => preset.section ?? preset.name))
+]
+
+/** 这条菜单属于某个内置分组吗（分组菜单 aria-label 也是「{名字} 的操作」）。 */
+export function menuBelongsToBuiltInGroup(ariaLabel: string | null): boolean {
+  if (ariaLabel === null) return false
+  return BUILTIN_GROUP_NAMES.some((name) => ariaLabel.startsWith(`${name} `))
+}
+
+function menuActionOf(text: string | null): 'delete' | 'dissolve' | null {
+  const normalized = (text ?? '').trim().toLowerCase()
+  if (normalized === '删除' || normalized === 'delete') return 'delete'
+  if (normalized.includes('解散') || normalized.includes('dissolve')) return 'dissolve'
+  return null
+}
+
+/**
+ * 菜单里这一项该不该藏：角色「删除」只藏内置角色；分组「解散分组」只藏内置 12 组；
+ * 其它一律显示（含残留的「白鳞 · 选题」「丑牛 · 小弟」）。认不出动作 → 不藏。
+ */
+export function shouldHideMenuDangerItem(input: Readonly<{
+  menuLabel: string | null
+  itemClass: string | null
+  itemText: string | null
+}>): boolean {
+  if (!((input.itemClass ?? '').split(/\s+/u).includes('bt-danger'))) return false
+  const action = menuActionOf(input.itemText)
+  if (action === 'delete') return menuBelongsToBuiltInBot(input.menuLabel)
+  if (action === 'dissolve') return menuBelongsToBuiltInGroup(input.menuLabel)
+  return false
+}
+
 /** 两处入口的选择器：样式与探针共用这一份。 */
 export const BUILTIN_DELETE_SELECTORS = {
   /** ① 右键菜单里的删除项：只有它带 `bt-danger`。 */
@@ -88,14 +130,11 @@ export const BUILTIN_DELETE_SELECTORS = {
 } as const
 
 /**
- * ① 菜单那一路：纯 CSS，按 `aria-label` 前缀逐个名字写死。
- *
- * 用 CSS 而不是 JS 的理由：菜单每次打开都是新节点，JS 藏会闪一帧；CSS 上来就不显示。
- * 名字改了 → 前缀对不上 → 不隐藏（fail-open）。
+ * 菜单那一路改为 JS 按**菜单项文本**判（2026-12-11）：原 CSS 按 `aria-label` 前缀藏所有
+ * `.bt-danger`，而分组菜单的 aria-label 与角色菜单同形、分组名又恰好等于角色名，
+ * 于是「解散分组」被一起藏掉。CSS 读不到文本，判不了「删除」与「解散分组」。
  */
-export const BYPASS_EMBED_BUILTIN_DELETE_CSS = BUILT_IN_BOT_NAMES
-  .map((name) => `${BUILTIN_DELETE_SELECTORS.menu}[aria-label^="${name} "] ${BUILTIN_DELETE_SELECTORS.menuDelete} { display: none !important; }`)
-  .join('\n')
+export const BYPASS_EMBED_BUILTIN_DELETE_CSS = ''
 
 /**
  * ② 设置页那一路：读 `.bt-bs-name` 的文本，命中名单才藏删除行。
@@ -112,10 +151,32 @@ export function buildBuiltInDeleteGuardJs(): string {
   window.__bypassBuiltInGuard = true;
   const prefix = ${JSON.stringify(BYPASS_EMBED_PROBE_PREFIX)};
   const names = ${JSON.stringify(BUILT_IN_BOT_NAMES)};
+  const groups = ${JSON.stringify(BUILTIN_GROUP_NAMES)};
   const selectors = ${JSON.stringify(BUILTIN_DELETE_SELECTORS)};
   const hidden = new WeakSet();
   let logged = false;
+  const labelStartsWith = (label, name) => label !== null && label.indexOf(name + ' ') === 0;
+  // 菜单：角色「删除」只藏内置角色；分组「解散分组」只藏内置 12 个模块组；其它一律放。
+  const hideMenuItems = () => {
+    for (const menu of document.querySelectorAll('.bt-menu[role="menu"]')) {
+      const label = menu.getAttribute('aria-label');
+      for (const item of menu.querySelectorAll('button.bt-danger[role="menuitem"]')) {
+        const text = String(item.textContent === null ? '' : item.textContent).trim().toLowerCase();
+        const isDelete = text === '删除' || text === 'delete';
+        const isDissolve = text.indexOf('解散') !== -1 || text.indexOf('dissolve') !== -1;
+        if (!isDelete && !isDissolve) continue;
+        const hide = isDelete
+          ? names.some((name) => labelStartsWith(label, name))
+          : groups.some((name) => labelStartsWith(label, name));
+        if (!hide || hidden.has(item)) continue;
+        hidden.add(item);
+        item.style.display = 'none';
+        item.setAttribute('aria-hidden', 'true');
+      }
+    }
+  };
   const measure = () => {
+    hideMenuItems();
     const nameNode = document.querySelector(selectors.pageName);
     const deleteRow = document.querySelector(selectors.pageDelete);
     if (nameNode === null || deleteRow === null) return;

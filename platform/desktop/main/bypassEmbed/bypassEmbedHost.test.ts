@@ -169,7 +169,9 @@ describe('覆盖注入的接线', () => {
     expect(css).toContain('[class*="signedOutMenu"]')
     expect(css).toContain('.bt-side-top .bt-brand')
     expect(css).toContain('.bt-account-menu')
-    expect(css).toContain('button.bt-danger[role="menuitem"]')
+    // 2026-12-11：菜单那一路不再写 CSS（按 aria-label 前缀藏会误伤同名分组），
+    // 改由探针 JS 按菜单项文本判；CSS 里不许再出现「藏所有 bt-danger」的宽泛规则。
+    expect(css).not.toContain('button.bt-danger[role="menuitem"]')
     // 三段探针各管一套壳（旧菜单 / 团队壳 / 内置删除），缺一份就等于那套壳「命不中也不出声」；
     // +1 是白屏取证那一次 DOM 读取（只读，不改注入）。
     expect(view.webContents.executeJavaScript).toHaveBeenCalledTimes(4)

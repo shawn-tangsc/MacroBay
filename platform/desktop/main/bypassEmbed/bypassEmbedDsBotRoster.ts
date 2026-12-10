@@ -314,6 +314,8 @@ export type RosterDeps = {
     hidden?: boolean
     /** 当前所在侧栏分组名（读 state.json 的 sections 解出来的）；没有分组就是 undefined。 */
     section?: string
+    /** 当前所在分组的 id（清理空组用）。 */
+    sectionId?: string
   }>
   /** Chief 的人设文本；不传就不碰它。 */
   chiefInstructions?: string
@@ -330,6 +332,8 @@ export type RosterDeps = {
    * 它是**独立的一项待办**：缺失就必须跑，不能被「其它都齐了」的提前返回吃掉。
    */
   channelBot?: ChannelBotSpec
+  /** 侧栏分组（清理空且非内置的组用）；不传就不清理。 */
+  sections?: ReadonlyArray<{ id: string; name: string }>
   /** 重读一次 bot 存档（用于「create 报已存在」后按名字回查；不传就退回开跑时那份）。 */
   rereadBots?: () => ReadonlyArray<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string }>
   log?: (event: string, fields?: Record<string, unknown>) => void

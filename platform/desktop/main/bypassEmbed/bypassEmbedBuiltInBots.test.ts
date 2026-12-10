@@ -2,9 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-  BUILT_IN_BOT_NAMES, BUILTIN_DELETE_SELECTORS, BYPASS_EMBED_BUILTIN_DELETE_CSS,
+  BUILT_IN_BOT_NAMES, BUILTIN_DELETE_SELECTORS, BUILTIN_GROUP_NAMES, BYPASS_EMBED_BUILTIN_DELETE_CSS,
   BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS, buildBuiltInDeleteGuardJs, isBuiltInBotName,
-  menuBelongsToBuiltInBot
+  menuBelongsToBuiltInBot, shouldHideMenuDangerItem
 } from './bypassEmbedBuiltInBots'
 import { BYPASS_PRESETS } from './bypassEmbedPresets'
 
@@ -72,22 +72,34 @@ describe('右键菜单：按 aria-label 前缀认，带空格', () => {
   })
 })
 
-describe('右键菜单：CSS 只对内置角色的那一项生效', () => {
-  it('每个内置角色一条规则，前缀带空格', () => {
-    for (const name of BUILT_IN_BOT_NAMES) {
-      expect(BYPASS_EMBED_BUILTIN_DELETE_CSS)
-        .toContain(`${BUILTIN_DELETE_SELECTORS.menu}[aria-label^="${name} "] ${BUILTIN_DELETE_SELECTORS.menuDelete}`)
+describe('右键菜单：按菜单项文本判，角色删除与分组解散分开', () => {
+  const item = (menuLabel: string | null, text: string) => shouldHideMenuDangerItem({
+    menuLabel, itemClass: 'bt-danger', itemText: text
+  })
+
+  it('① 内置角色的「删除」→ 藏；自建角色 → 显示', () => {
+    expect(item('子鼠 · 市场状态 的操作', '删除')).toBe(true)
+    expect(item('祖师爷 的操作', '删除')).toBe(true)
+    expect(item('小道童一卦 的操作', '删除')).toBe(true)
+    expect(item('我自己的 Bot 的操作', '删除')).toBe(false)
+  })
+
+  it('② 内置 12 个模块组的「解散分组」→ 藏', () => {
+    for (const name of BUILTIN_GROUP_NAMES) {
+      expect(item(`${name} 的操作`, '解散分组')).toBe(true)
     }
   })
 
-  it('规则数与名单数一致（不多写一条「通用藏」，那会把用户 bot 也藏掉）', () => {
-    const rules = BYPASS_EMBED_BUILTIN_DELETE_CSS.split('\n').filter((line) => line.includes('display: none'))
-    expect(rules).toHaveLength(BUILT_IN_BOT_NAMES.length)
+  it('③ 非内置分组（残留的写手组/小弟组）→ 显示解散', () => {
+    for (const name of ['白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口', '丑牛 · 小弟', '申猴 · 小弟']) {
+      expect(item(`${name} 的操作`, '解散分组'), name).toBe(false)
+    }
   })
 
-  it('只藏删除项本身（bt-danger），不是整个菜单', () => {
-    expect(BYPASS_EMBED_BUILTIN_DELETE_CSS).toContain('button.bt-danger[role="menuitem"] {')
-    expect(BYPASS_EMBED_BUILTIN_DELETE_CSS).not.toMatch(/\}\s*\.bt-menu\[role="menu"\]\[aria-label\^="Chief " \]\s*\{/)
+  it('认不出动作 → 不藏（fail-open）；CSS 不再按 aria-label 前缀藏', () => {
+    expect(item('子鼠 · 市场状态 的操作', '置顶')).toBe(false)
+    expect(BYPASS_EMBED_BUILTIN_DELETE_CSS).toBe('')
+    expect(BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS).toContain('isDissolve')
   })
 })
 
