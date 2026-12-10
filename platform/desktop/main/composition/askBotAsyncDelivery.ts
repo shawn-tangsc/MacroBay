@@ -17,6 +17,7 @@
  */
 
 import type { InFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
+import type { createAskBot } from '../bypassEmbed/bypassEmbedAskBot'
 import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import type { LateReplyEvent } from '../bypassEmbed/bypassEmbedDsBotLateReply'
 
@@ -47,6 +48,26 @@ export function rememberAskBotOrigin(requestKey: string, now: number = Date.now(
   }
   origins.set(requestKey, { conversationKey: turn.conversationKey, dispatchId: turn.dispatchId, at: now })
   return turn
+}
+
+/**
+ * 接线用：把 ask 包一层，在**工具被调用的那一刻**记 origin。
+ *
+ * 为什么不是包 invoke：workflow 是「受理即返回」，工作流本身跑在收发那一轮之后——
+ * 到 invoke 时频道回合可能已经结束，那时取 origin 只能拿到 null，读者那单会被当成没 origin 丢掉。
+ * `requestKey` 在这里补齐：工具没传就自己生成，保证记住的键与后面 deliver 用的是同一个。
+ */
+export function withAskOrigin(askBot: ReturnType<typeof createAskBot>): ReturnType<typeof createAskBot> {
+  return {
+    ...askBot,
+    ask: (input) => {
+      const requestKey = input.requestKey === undefined || input.requestKey === ''
+        ? `ask:${String(Date.now())}:${Math.random().toString(36).slice(2, 10)}`
+        : input.requestKey
+      rememberAskBotOrigin(requestKey)
+      return askBot.ask({ ...input, requestKey })
+    }
+  }
 }
 
 /** 接线用：包一层 invoke，在**真正发任务的那一刻**把 origin 记下来（不晚于这一次工具调用）。 */
@@ -89,9 +110,18 @@ export function setAskBotAsyncDeliverySink(next: AskBotAsyncSink | null): void {
 
 export type AskBotAsyncDeliveryResult = 'delivered' | 'origin-null' | 'duplicate' | 'no-sink' | 'skipped'
 
+/**
+ * 一段正文的身份（2026-12-10）：成稿、署名、失败句是**三条**消息，各自幂等、各自可查。
+ * `latest` 查记录时要能分清最近那条是哪一类，所以 part 必须进 `source_id`（由 turnId 派生）。
+ */
+/** 已知的三类（产品还可以给别的 part，键空间按 `requestKey:part` 自动分开）。 */
+export type AskBotDeliveryPart = 'deliverable' | 'byline' | 'failure' | (string & {})
+
 export async function deliverAskBotResult(input: {
   requestKey: string
   text: string
+  /** 缺省成稿；状态栏与失败句由产品显式给，平台不猜。 */
+  part?: AskBotDeliveryPart
   now?: number
   log?: (event: string, fields?: Record<string, unknown>) => void
 }): Promise<AskBotAsyncDeliveryResult> {
@@ -100,13 +130,17 @@ export async function deliverAskBotResult(input: {
   const text = input.text.trim()
   if (text === '') return 'origin-null'
 
-  // 先判重复：同一次派活的第二份结果一条都不许再发（读者会看到两份不一样的稿）。
-  if (delivered.has(input.requestKey)) {
-    input.log?.('ask-bot-async-skipped', { reason: 'duplicate', requestKey: input.requestKey })
+  const part = input.part ?? 'deliverable'
+  // 幂等键带 part：同一个 requestKey 的成稿、署名、失败句是三条不同的消息，
+  // 但**同一个 part 只投一条**——同一次派活的第二份成稿不许再发（读者会看到两份不一样的稿）。
+  const deliveryKey = `${input.requestKey}:${part}`
+  if (delivered.has(deliveryKey)) {
+    input.log?.('ask-bot-async-skipped', { reason: 'duplicate', requestKey: input.requestKey, part })
     return 'duplicate'
   }
+  // **不删** origin：同一单的成稿、署名、失败句是三条消息，后面的 part 还要用它；
+  // 过期交给 `prune`（10 分钟窗）。
   const origin = origins.get(input.requestKey)
-  origins.delete(input.requestKey)
   if (origin === undefined) {
     input.log?.('ask-bot-async-skipped', { reason: 'origin-null', requestKey: input.requestKey })
     return 'origin-null'
@@ -116,9 +150,9 @@ export async function deliverAskBotResult(input: {
     input.log?.('ask-bot-async-skipped', { reason: 'no-sink', requestKey: input.requestKey })
     return 'no-sink'
   }
-  delivered.set(input.requestKey, at)
+  delivered.set(deliveryKey, at)
   try {
-    const outcome = await target({ conversationKey: origin.conversationKey, text, turnId: `askbot:${input.requestKey}` })
+    const outcome = await target({ conversationKey: origin.conversationKey, text, turnId: `askbot:${input.requestKey}:${part}` })
     // 出口那边也可能给出「跳过」（找不到会话等）。**不许把没发出去记成已发**：
     // 撤回标记，留一行带原因的日志，让下一次还有机会。
     const state = (outcome as { state?: unknown } | null)?.state
@@ -126,13 +160,14 @@ export async function deliverAskBotResult(input: {
       delivered.delete(input.requestKey)
       input.log?.('ask-bot-async-skipped', {
         reason: (outcome as { reason?: string }).reason ?? (outcome as { code?: string }).code ?? String(state),
-        requestKey: input.requestKey
+        requestKey: input.requestKey,
+        part
       })
       return 'skipped'
     }
   } catch (error) {
     // 投失败要能补：把「已直投」撤回，下一次同键还能再试；日志留原文。
-    delivered.delete(input.requestKey)
+    delivered.delete(deliveryKey)
     input.log?.('ask-bot-async-failed', {
       requestKey: input.requestKey,
       reason: error instanceof Error ? error.message : String(error)
@@ -141,6 +176,7 @@ export async function deliverAskBotResult(input: {
   }
   input.log?.('ask-bot-async-delivered', {
     requestKey: input.requestKey,
+    part,
     dispatchId: origin.dispatchId,
     conversationKeyLength: origin.conversationKey.length
   })

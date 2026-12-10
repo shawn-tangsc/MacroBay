@@ -35,7 +35,7 @@ import { createBypassRosterIpcApi } from '../bypassEmbed/bypassEmbedRosterApi'
 import { registerBypassRosterIpc } from '../bypassEmbed/bypassEmbedRosterIpc'
 import { resolveSystemTimeZone } from '../../../ui/time/shellTimeFormat'
 import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
-import { resolveProductMcpTools } from '../mcp/productMcpTools'
+import { resolveBypassTools } from '../mcp/bypassToolCatalog'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
 import { runDailySelfCheck } from '../dsh/dshSelfCheckBot'
 import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } from '../dsh/dshEnsureRunning'
@@ -114,7 +114,7 @@ export function createBypassEmbedComposition(input: {
   // 观潮的平台能力给 chief 用：工具清单从产品工具表长出来（这里不 import 任何产品）。
   // 起停跟子进程同生共死——它不点这一页就一个服务也没有。
   const mcp = createBypassMcpProvider({
-    resolveTools: () => resolveProductMcpTools(),
+    resolveTools: () => resolveBypassTools(),
     startServer: ({ tools, onEvent }) => startIntelligenceMcpServer({ tools, onEvent }),
     stopServer: () => stopIntelligenceMcpServer(),
     log: (line) => {

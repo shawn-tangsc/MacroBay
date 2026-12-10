@@ -18,6 +18,8 @@ import {
 } from '../../../ai/agent-platform/channels/channelLateReplyLookup'
 import { setLateReplySink } from '../bypassEmbed/bypassEmbedDsBotChat'
 import { askBotSinkFromDelivery, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
+import { findChannelDeliveryRecords } from '../../../ai/agent-platform/channels/channelDeliveryRecordLookup'
+import { setChannelDeliveryRecordQuery } from '../mcp/channelDeliveryRecordTools'
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
@@ -53,6 +55,11 @@ export function wireChannelLateReplies(input: {
     startFreshPart: startFreshPartViaBypass,
     log: (event, fields) => input.log?.(event, fields)
   })
+  // 投递记录的只读反查（祖师爷在手机上被问「发出去没有」时唯一能回答的来源）：
+  // 同一个库、只读查询、不返回正文；读不到与没有是两种结论，交给工具那一层分开说。
+  // 两处的 `PreparedDatabase` 是同一份库的形状（这里只用到 `prepare().all()`），类型各写一份是历史原因。
+  setChannelDeliveryRecordQuery((query) => findChannelDeliveryRecords(input.database as never, query))
+
   const delivery = createChannelLateReplyDelivery({
     findConversation: (conversationHash: string) => findChannelConversationByKeyHash(input.database, conversationHash),
     hasActiveDispatch: (conversationId: string) => hasActiveDispatchForConversation(input.database, conversationId),
