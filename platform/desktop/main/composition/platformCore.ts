@@ -8,6 +8,7 @@ import { redactText } from '../../../secrets/redaction/redactText'
 import { createAppLog, type AppLog } from '../../../observability/logging/appLog'
 import { createGuardedOpenExternal } from '../openExternalGuard'
 import { createStartupQuietWindow } from '../../../jobs/runtime/startupQuietWindow'
+import { startWorkResultFallback } from './bypassEmbedWorkFallback'
 
 let platformLogRef: AppLog | null = null
 
@@ -120,6 +121,13 @@ const openExternal = createGuardedOpenExternal({
   open: (url) => shell.openExternal(url)
 })
 
+/**
+ * 派活结果兜底（2026-12-10，开关 `MACROBAY_WORK_RESULT_FALLBACK`，默认 off）：
+ * 只读打开旁路自己的协调库，找「归档但父活还活着 / 结果行超 30 秒没被读」的单子，
+ * 按名字把结果补投给交办人的**当前**会话。库读不到就跳过本轮，不影响任何别的功能。
+ */
+const stopWorkResultFallback = startWorkResultFallback({ userDataPath, log: (event, fields) => { appLog.log('info', event, fields) } })
+
 /** 主窗持有者：建窗、窗口事件、两个取窗口函数（加载/挂载时机由它自己掌握）。 */
 const mainWindowHost = createMainWindowHost({
   createWindow: () => createMainWindow({ openExternal: (url) => { void openExternal.open(url, 'main-window') } }),
@@ -132,5 +140,5 @@ const taskIpcScheduleValidationOptions = createTaskIpcScheduleValidationOptions(
   timeZone: () => shellTimeZone.get()
 })
 
-  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, openExternal, startupQuietWindow, mainWindowHost, taskIpcScheduleValidationOptions, workspaceTestFixtures, appVersion }
+  return { platformDataDirectory, settingsStore, shellTimeZone, providerSecretVault, providerStore, appLog, rendererProcessLog, openExternal, startupQuietWindow, stopWorkResultFallback, mainWindowHost, taskIpcScheduleValidationOptions, workspaceTestFixtures, appVersion }
 }
