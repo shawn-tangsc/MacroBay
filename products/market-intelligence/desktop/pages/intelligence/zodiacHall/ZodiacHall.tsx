@@ -76,6 +76,8 @@ export type ZodiacHallProps = Readonly<{
   duty: Readonly<{ today: number; lastAt: string | null; failed: number }> | null
   detail: WorkLogDetail | null
   timeOf: (iso: string) => string
+  /** 卡片按哪天分组：默认取 occurredAt 的 UTC 日期串；外壳可传读者时区的日期格式。 */
+  dateOf?: (iso: string) => string
   resolveText: (key: string, params?: Record<string, string | number>) => string
   onRetry: () => void
   onLoadNewer: () => void
@@ -328,18 +330,48 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
             ? <StateView state="empty" reasonCode="not-yet" />
             : <StateView state="loading" />
       ) : split.outer.length === 0 ? null : (
-        <ol className="zodiac-hall__list">
-          {split.outer.map((item) => (
-            <li key={item.workKey} data-actor={item.actorKey}>
-              <button type="button" className="zodiac-hall__row" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
-                <span className="zodiac-hall__row-time">{props.timeOf(item.occurredAt)}</span>
-                <span className="zodiac-hall__row-title">{set(item.titleKey)}</span>
-                <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
-                {typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
-              </button>
-            </li>
-          ))}
-        </ol>
+        (() => {
+          const dateOf = props.dateOf ?? ((iso: string) => iso.slice(0, 10))
+          const groups: Array<{ day: string; items: Array<(typeof split.outer)[number]> }> = []
+          for (const item of split.outer) {
+            const day = dateOf(item.occurredAt)
+            const group = groups.find((entry) => entry.day === day)
+            if (group === undefined) groups.push({ day, items: [item] })
+            else group.items.push(item)
+          }
+          return groups.map((group) => (
+            <section key={group.day} className="zodiac-hall__day">
+              <p className="zodiac-hall__day-title">{group.day}</p>
+              <ol className="zodiac-hall__list">
+                {group.items.map((item) => {
+                  const role = agentRoles.find((entry) => entry.agentId === item.actorKey)
+                  const avatar = actorAvatarOf(item.actorKey)
+                  const records = typeof item.detailRef.records === 'number' ? item.detailRef.records : null
+                  const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
+                  return (
+                    <li key={item.workKey} data-actor={item.actorKey}>
+                      <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
+                        <span className="zodiac-hall__card-head">
+                          <span className="zodiac-hall__card-avatar" aria-hidden="true">{avatar === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={avatar} />}</span>
+                          <span className="zodiac-hall__card-who">{role?.title ?? item.actorKey}</span>
+                          <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
+                          <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
+                        </span>
+                        <span className="zodiac-hall__card-summary">{set(item.titleKey, item.titleParams as Record<string, string | number>)}</span>
+                        {records === null && !reconciled ? null : (
+                          <span className="zodiac-hall__card-foot">
+                            {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
+                            {reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          ))
+        })()
       )}
 
       {feed.status === 'error' ? (

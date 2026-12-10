@@ -371,3 +371,29 @@
   line-height: var(--line-body);
   white-space: pre-wrap;
 }
+
+/* 卡片化（v2 稿）：按日期分组，卡片 = 头像 + 干支·模块 + 时刻 + 右上药丸 + 两行摘要 + N 条记录。 */
+.zodiac-hall__day { margin: 0 0 14px; }
+.zodiac-hall__day-title { margin: 0 0 8px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.zodiac-hall__card {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  margin: 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  text-align: left;
+  min-height: 0;
+}
+.zodiac-hall__card:hover { background: var(--surface-strong); }
+.zodiac-hall__card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.zodiac-hall__card-avatar { width: 22px; height: 22px; flex: 0 0 22px; display: inline-flex; align-items: center; justify-content: center; }
+.zodiac-hall__card-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.zodiac-hall__card-time { flex: 0 0 auto; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.zodiac-hall__card-head > :last-child { margin-left: auto; }
+.zodiac-hall__card-summary {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  margin: 8px 0 0; font-size: 13px; line-height: 1.5; white-space: normal;
+}
+.zodiac-hall__card-foot { display: flex; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
