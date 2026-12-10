@@ -129,25 +129,30 @@ describe('两场会议两条线', () => {
     expect(document.body.textContent).toContain('盘口刚开')
   })
 
-  it('宽档图例真的渲染：两场的名字与快照里的日期，落在绘图区上方', async () => {
+  it('宽档图例是 SVG 上方的一行 HTML：两场的名字与快照里的日期', async () => {
     await chart({ following: followingWithGap })
-    const legend = document.body.querySelector('.mk-plot__legend')
-    expect(legend).not.toBeNull()
+    const topline = document.body.querySelector('.mk-plot__topline')
+    expect(topline).not.toBeNull()
+    // 「这张图是什么」整层移出 SVG：SVG 里只剩数据标签，不再有图例文本节点。
+    expect(document.body.querySelector('svg.mk-plot__svg')!.contains(topline)).toBe(false)
     // 名字来自文案键、日期来自这次快照的两场会议（不许写死）。
-    expect([...legend!.querySelectorAll('tspan')].map((span) => span.textContent))
+    expect([...topline!.querySelectorAll('.mk-plot__legend-item')].map((item) => item.textContent))
       .toEqual(['本场会议 · 11-21', '下一场会议 · 01-27'])
-    expect(legend!.getAttribute('x')).toBe(String(L))
-    expect(legend!.getAttribute('y')).toBe(String(T0 - 6))
-    expect(legend!.getAttribute('font-size')).toBe('11')
+    expect([...document.body.querySelectorAll('svg.mk-plot__svg text')]
+      .map((node) => node.textContent ?? '').filter((text) => text.includes('本场会议'))).toEqual([])
   })
 
-  it('宽档图注仍是两句版，窄档只写虚线那半句', async () => {
+  it('宽档图注是 SVG 下方一行 HTML，仍是两句版', async () => {
     await chart({ following: followingWithGap })
-    expect(document.body.querySelector('.mk-plot__series-note')?.textContent).toBe('实线＝本场会议，虚线＝下一场会议')
+    const caption = document.body.querySelector('.mk-plot__caption')
+    expect(caption).not.toBeNull()
+    expect(caption!.textContent).toBe('实线＝本场会议，虚线＝下一场会议')
+    expect(document.body.querySelector('svg.mk-plot__svg')!.contains(caption)).toBe(false)
   })
 
   it('会议日标签挪到竖线顶端，与底行日期轴不再同一 baseline', async () => {
     await chart({ following: followingWithGap })
+    const svgHeight = Number(document.body.querySelector('svg.mk-plot__svg')!.getAttribute('height'))
     const meetingLabels = [...document.body.querySelectorAll('.mk-plot__meeting-label')]
     expect(meetingLabels.length).toBeGreaterThan(0)
     for (const label of meetingLabels) {
@@ -160,18 +165,20 @@ describe('两场会议两条线', () => {
     expect(axisLabels.length).toBeGreaterThan(0)
     for (const label of axisLabels) {
       // 日期轴留在底行：两者的 y 分处 T0 两侧，包围盒不可能相交。
-      expect(Number(label.getAttribute('y'))).toBe(240 - B + 16)
+      expect(Number(label.getAttribute('y'))).toBe(svgHeight - B + 16)
       expect(Number(label.getAttribute('y'))).toBeGreaterThan(T0)
     }
   })
 
-  it('窄档只画下一场那条，图例退成图上一行小字', async () => {
+  it('窄档只画下一场那条：SVG 上方那行只剩虚线半句，也不出图注', async () => {
     await chart({ following: followingWithGap, width: 320 })
     expect(document.body.querySelectorAll('path.mk-plot__line').length).toBe(0)
     expect(document.body.querySelectorAll('path.mk-plot__line-following').length).toBeGreaterThan(0)
-    // 窄档不画本场线，那句「实线＝本场会议」就是错的：只留虚线那半句。
-    expect(document.body.querySelector('.mk-plot__legend')).toBeNull()
-    expect(document.body.querySelector('.mk-plot__series-note')?.textContent).toBe('虚线＝下一场会议')
+    // 窄档不画本场线，那句「实线＝本场会议」就是错的：只留虚线那半句；图注也不重复一遍。
+    expect(document.body.querySelector('.mk-plot__legend-item')).toBeNull()
+    expect(document.body.querySelector('.mk-plot__topline .mk-plot__series-note')?.textContent)
+      .toBe('虚线＝下一场会议')
+    expect(document.body.querySelector('.mk-plot__caption')).toBeNull()
     expect(document.body.textContent).not.toContain('实线＝本场会议')
   })
 })

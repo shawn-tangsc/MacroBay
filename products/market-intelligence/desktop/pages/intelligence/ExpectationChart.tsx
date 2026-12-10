@@ -6,7 +6,7 @@ import { formatShellCompactInstant, formatShellDay } from '@platform/ui/time/she
 import { expectationBp, type PolicyPathDistribution, type PolicyPathOutcome } from '../../../contracts/policyPath'
 import { pickReadoutWidth, placeReadout, READOUT_TIP_WIDTH } from './readoutPlacement'
 import {
-  B, computeExpectationGeometry, L, RM, T0
+  B, computeExpectationGeometry, EXPECTATION_NARROW_PX, L, RM, T0
 } from './expectationChartGeometry'
 
 /* 这些仍从本文件对外导出：用例与调用方一直从这里拿，搬家不改契约。 */
@@ -105,9 +105,25 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
   const [tipHeight, setTipHeight] = useState(0)
 
+  /**
+   * 图例 / 窄档小字 / 宽档图注是 **SVG 外面的一行 HTML**（界面设计 2026-12-10）：
+   * 它们一旦画在 SVG 里就占绘图区坐标，会议日标签落在任意 x 都会和图例撞（y 只差 2px）。
+   * 移出去之后它们跟盒子走，图高变化也不用改坐标——代价是绘图区让出这两行的高度。
+   */
+  const TOPLINE_ROW_PX = Math.ceil(11 * 1.5) + 6
+  const CAPTION_ROW_PX = Math.ceil(11 * 1.5) + 6
+  const narrow = Math.floor(width) < EXPECTATION_NARROW_PX
+  const hasFollowing = (following?.points.length ?? 0) > 0
+  const currentMeetingDate = meetingDates?.[0]
+  const followingMeetingDate = following?.meetingDate ?? meetingDates?.[1]
+  const showTopline = narrow
+    ? hasFollowing
+    : currentMeetingDate !== undefined || followingMeetingDate !== undefined
+  const showCaption = !narrow && hasFollowing
+  const chartHeight = Math.max(1, height - (showTopline ? TOPLINE_ROW_PX : 0) - (showCaption ? CAPTION_ROW_PX : 0))
   const geometry = useMemo(
-    () => computeExpectationGeometry({ points, following, meetingDates, events, height, width, timeZone }),
-    [points, following, meetingDates, events, height, width, timeZone]
+    () => computeExpectationGeometry({ points, following, meetingDates, events, height: chartHeight, width, timeZone }),
+    [points, following, meetingDates, events, chartHeight, width, timeZone]
   )
 
   // 只有「箱内有值」的位置可以被选中：命中按横向最近，不要求压在 2px 的线上。
@@ -155,8 +171,7 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
    * 宽档图例的两项：名字来自文案键，日期取当次快照里那两场会议的实际日期。
    * 窄档不画横排图例（只留图上一行小字）：本就没有本场线，列两场反而误导。
    */
-  const followingMeetingDate = following?.meetingDate ?? meetingDates?.[1]
-  const legendItems = geometry.narrow ? [] : [
+  const legendItems = narrow ? [] : [
     ...(meetingDates?.[0] === undefined
       ? []
       : [{ key: 'current', label: `${text.legendCurrent}${LEGEND_SEPARATOR}${shortMeetingDate(meetingDates[0])}` }]),
@@ -177,7 +192,8 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
       // 差出来的那几像素正好会让面板底部越过绘图区，被上层或裁切吃掉。
       stage: { width: stageSize.width, height: stageSize.height },
       tip: { width: tipWidth, height: tipHeight },
-      point: { x: point.x, y: point.y },
+      // SVG 上方那行 HTML 占掉了舞台顶部，点的 y 要换算到舞台坐标。
+      point: { x: point.x, y: point.y + (showTopline ? TOPLINE_ROW_PX : 0) },
       ...(selection.pointer ? { pointer: selection.pointer } : {})
     })
     return { left: rect.left, top: rect.top }
@@ -230,6 +246,14 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
     onPointerLeave={() => setSelection(null)}
     onKeyDown={onKeyDown}
   >
+      {/* 「这张图是什么」整层在 SVG 外面：图例（宽档）或小字（窄档）。SVG 里只留数据标签。 */}
+      {showTopline
+        ? <div className="mk-plot__topline">
+          {narrow
+            ? <span className="mk-plot__series-note">{text.seriesNoteNarrow}</span>
+            : legendItems.map((item) => <span key={item.key} className="mk-plot__legend-item">{item.label}</span>)}
+        </div>
+        : null}
       <svg className="mk-plot__svg" width={geometry.W} height={geometry.H}
         viewBox={`0 0 ${geometry.W} ${geometry.H}`} aria-hidden="true">
         <defs>
@@ -275,12 +299,6 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
             </text>
           </g>
         })}
-        {/* 宽档图例：两条线各是哪一场、哪一天。只放名字+日期，解释进图注。 */}
-        {legendItems.length === 0
-          ? null
-          : <text className="mk-plot__legend" x={L} y={T0 - 6} fontSize={11} fill="var(--muted)">
-            {legendItems.map((item, index) => <tspan key={item.key} dx={index === 0 ? 0 : 16}>{item.label}</tspan>)}
-          </text>}
         {geometry.meetingMarks.map((mark) => <g key={`meeting-${mark.date}`}>
           <line className="mk-plot__meeting-day" x1={mark.x} y1={T0} x2={mark.x} y2={geometry.H - B}
             stroke="var(--border)" strokeWidth={1} strokeDasharray="2 4" opacity={0.55} />
@@ -290,18 +308,6 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
             {mark.date.slice(5)}
           </text>
         </g>)}
-        {/* 窄档只画下一场：图例退成图上一行小字，且只写虚线那半句（本场线不画）。 */}
-        {geometry.narrow && geometry.hasFollowing
-          ? <text className="mk-plot__series-note" x={L} y={T0 - 4} fontSize={9} fill="var(--muted)">
-            {text.seriesNoteNarrow}
-          </text>
-          : null}
-        {/* 宽档图注：两句版落在图底部一行（顶栏已被图例占满，不能和它叠字）。 */}
-        {!geometry.narrow && geometry.hasFollowing
-          ? <text className="mk-plot__series-note" x={L} y={geometry.H - 4} fontSize={9} fill="var(--muted)">
-            {text.seriesNote}
-          </text>
-          : null}
         {/* <3 点不画线，只留当前值 + 一句「盘口刚开」：两点一根直线会被读成趋势。 */}
         {geometry.hasFollowing && !geometry.followingDrawn && followingLast !== undefined
           ? <text className="mk-plot__just-opened" x={geometry.xOfMs(Date.parse(followingLast.at))} y={geometry.Y(followingLast.bp) - 6}
@@ -323,6 +329,9 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
           <circle cx={selected.x} cy={selected.y} r={3.5} fill="var(--accent)" />
         </g> : null}
       </svg>
+
+      {/* 宽档图注：两句版在 SVG 下面一行，跟着盒子走（不再写 H-4 这种图内坐标）。 */}
+      {showCaption ? <div className="mk-plot__caption">{text.seriesNote}</div> : null}
 
     <div
       className="mk-tip"
