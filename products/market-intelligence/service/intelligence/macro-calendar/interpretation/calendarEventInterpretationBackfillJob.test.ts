@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import {
-  calendarEventInterpretationDefinition, registerCalendarEventInterpretationBackfill
+  calendarBackfillLogFields, calendarEventInterpretationDefinition,
+  registerCalendarEventInterpretationBackfill, type CalendarInterpretationBackfillLogLine
 } from './calendarEventInterpretationBackfillJob'
 
 /**
@@ -29,12 +30,12 @@ function event(over: Partial<MarketCalendarEvent> & Pick<MarketCalendarEvent, 'e
 
 function harness(rows: readonly MarketCalendarEvent[], overrides: Readonly<{
   read?: (input: { eventKey: string }) => { state: string }
-  blockedToday?: (input: { eventKey: string }) => boolean
+  blockedToday?: (input: { eventKey: string }) => { blocked: boolean; latestGeneratedAt?: string }
   backfill?: (input: { eventKey: string }, facts?: unknown) => Promise<{ state: string }>
   batchSize?: number
 }> = {}) {
   const backfilled: Array<{ eventKey: string; facts: unknown }> = []
-  const logs: Array<{ marker: string; candidates: number; generated: number; skipped: number; firstError?: string }> = []
+  const logs: CalendarInterpretationBackfillLogLine[] = []
   const monthsRead: string[] = []
   const schedules: unknown[] = []
   const job = registerCalendarEventInterpretationBackfill(
@@ -45,7 +46,7 @@ function harness(rows: readonly MarketCalendarEvent[], overrides: Readonly<{
       ...(overrides.batchSize === undefined ? {} : { batchSize: overrides.batchSize }),
       log: (line) => { logs.push(line) },
       interpretation: {
-        autoRetryBlockedToday: (input) => overrides.blockedToday?.(input) ?? false,
+        autoRetryBlock: (input) => overrides.blockedToday?.(input) ?? { blocked: false },
         read: (input) => (overrides.read?.(input) ?? { state: 'absent' }) as never,
         backfill: async (input, facts) => {
           backfilled.push({ eventKey: input.eventKey, facts })
@@ -87,7 +88,11 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     ], { read: (input) => ({ state: ready.has(input.eventKey) ? 'ready' : 'absent' }), batchSize: 3 })
     const report = await h.runOnce()
     expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.D.RELEASE.1'])
-    expect(report).toEqual({ candidates: 4, generated: 1, skipped: 3 })
+    expect(report).toEqual({
+      marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL',
+      candidates: 4, generated: 1, skipped: 3,
+      readyCount: 3, blockedTodayCount: 0, pendingCount: 1, erroredCount: 0
+    })
   })
 
   it('B 月度不再被 40 条藏住：第 45 条的新发布仍被选中（两个月都读）', async () => {
@@ -103,7 +108,7 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.CPI.SA.MOM.RELEASE.2026-M11'])
   })
 
-  it('C 每轮一行日志：candidates / generated / skipped；一轮最多 batchSize 条', async () => {
+  it('C 每轮一行日志：四个分桶都要有；一轮最多 batchSize 条', async () => {
     const h = harness([
       event({ eventNameKey: 'US.A', periodKey: '1' }),
       event({ eventNameKey: 'US.B', periodKey: '1' }),
@@ -111,8 +116,12 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     ], { batchSize: 2 })
     const report = await h.runOnce()
     expect(h.backfilled).toHaveLength(2)
-    expect(report).toEqual({ candidates: 3, generated: 2, skipped: 0 })
-    expect(h.logs).toEqual([{ marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL', candidates: 3, generated: 2, skipped: 0 }])
+    expect(report).toEqual({
+      marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL',
+      candidates: 3, generated: 2, skipped: 0,
+      readyCount: 0, blockedTodayCount: 0, pendingCount: 3, erroredCount: 0
+    })
+    expect(h.logs).toHaveLength(1)
   })
 
   it('定义本身没变：每 10 分钟一拍、只写本产品', () => {
@@ -163,13 +172,15 @@ describe('批次名额：今天已失败的行不许白吃名额', () => {
       event({ eventNameKey: 'US.D', periodKey: '1', scheduledAt: '2026-12-07T13:30:00.000Z' })
     ], {
       read: (input) => ({ state: 'failed' }),
-      blockedToday: (input) => failedToday.has(input.eventKey),
+      blockedToday: (input) => ({
+        blocked: failedToday.has(input.eventKey), latestGeneratedAt: '2026-12-10T19:59:42.371Z'
+      }),
       batchSize: 3
     })
     const report = await h.runOnce()
     // 三条已失败的不进批次（只算 skipped），名额留给 D。
     expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.D.RELEASE.1'])
-    expect(report).toEqual({ candidates: 4, generated: 1, skipped: 3 })
+    expect(report).toMatchObject({ candidates: 4, generated: 1, skipped: 3, readyCount: 0, blockedTodayCount: 3, pendingCount: 1 })
   })
 })
 
@@ -197,5 +208,66 @@ describe('候选排序：最近发布优先', () => {
     ], { batchSize: 1 })
     await h.runOnce()
     expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.A.RELEASE.2026-M11'])
+  })
+})
+
+/**
+ * 整轮一个都不处理（2026-12-11 真机）：`candidates:48, skipped:48`，没有 USAGE、没有
+ * NOT_ATTEMPTED、也没有 firstError——因为装配处只转发了三个字段，作业算出来的分桶与
+ * firstError 从没进过 app.log。四格分桶是下次一眼定性的唯一线索。
+ */
+describe('补生成：四格分桶，48 条候选不许被一格全吃', () => {
+  it('48 条里 1 条 ready + 4 条今天已失败 → 未试过的那条仍进批次，分桶四格都对得上', async () => {
+    const rows = [
+      event({ eventNameKey: 'US.READY_00', periodKey: '1' }),
+      ...Array.from({ length: 4 }, (_, index) => event({ eventNameKey: `US.BLOCKED_0${index}`, periodKey: '1' })),
+      ...Array.from({ length: 43 }, (_, index) => event({ eventNameKey: `US.UNTRIED_${String(index).padStart(2, '0')}`, periodKey: '1' }))
+    ]
+    const ready = new Set(['US.READY_00.RELEASE.1'])
+    const blocked = new Set(rows.slice(1, 5).map((row) => `${row.eventNameKey}.RELEASE.1`))
+    const h = harness(rows, {
+      read: (input) => ({ state: ready.has(input.eventKey) ? 'ready' : 'absent' }),
+      blockedToday: (input) => ({
+        blocked: blocked.has(input.eventKey), latestGeneratedAt: '2026-12-10T19:59:42.371Z'
+      }),
+      batchSize: 3
+    })
+    const report = await h.runOnce()
+    expect(report).toMatchObject({
+      candidates: 48, readyCount: 1, blockedTodayCount: 4, pendingCount: 43, erroredCount: 0, skipped: 5, generated: 3
+    })
+    // 名额没被吃掉：这一轮真的去试了三条没试过的。
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([
+      'US.UNTRIED_00.RELEASE.1', 'US.UNTRIED_01.RELEASE.1', 'US.UNTRIED_02.RELEASE.1'
+    ])
+    // 第一条被挡的是谁、那行什么时候写的——只记一个数就查不出「谁吃了名额」。
+    expect(h.logs[0]!.firstBlocked).toEqual({
+      eventKey: 'US.BLOCKED_00.RELEASE.1', generatedAt: '2026-12-10T19:59:42.371Z'
+    })
+  })
+
+  it('日志字段一处拼：四格分桶 + firstError + firstBlocked 一个不少，没有就不写空字段', async () => {
+    const full = calendarBackfillLogFields({
+      marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL',
+      candidates: 48, generated: 0, skipped: 48,
+      readyCount: 1, blockedTodayCount: 6, pendingCount: 41, erroredCount: 0,
+      firstError: 'US.CPI.NSA.YOY.RELEASE.2026-M11: TypeError: boom',
+      firstBlocked: { eventKey: 'US.CORE_CPI.SA.MOM.RELEASE.2026-M11', generatedAt: '2026-12-10T19:59:42.371Z' }
+    })
+    expect(Object.keys(full).sort()).toEqual([
+      'blockedTodayCount', 'candidates', 'erroredCount', 'firstBlocked', 'firstError',
+      'generated', 'pendingCount', 'readyCount', 'skipped'
+    ])
+    expect(full).toMatchObject({ readyCount: 1, blockedTodayCount: 6, pendingCount: 41, erroredCount: 0 })
+    expect(full.firstBlocked).toBe('US.CORE_CPI.SA.MOM.RELEASE.2026-M11@2026-12-10T19:59:42.371Z')
+
+    const clean = calendarBackfillLogFields({
+      marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL',
+      candidates: 3, generated: 3, skipped: 0,
+      readyCount: 0, blockedTodayCount: 0, pendingCount: 3, erroredCount: 0
+    })
+    expect(Object.keys(clean).sort()).toEqual([
+      'blockedTodayCount', 'candidates', 'erroredCount', 'generated', 'pendingCount', 'readyCount', 'skipped'
+    ])
   })
 })

@@ -1,8 +1,12 @@
+import { DatabaseSync } from 'node:sqlite'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MacroCalendarRepository } from './macroCalendarRepository'
 import type { MacroCalendarRevision } from './macroCalendarContracts'
 import { createMacroCalendarInterpretationService } from './macroCalendarEventInterpretationService'
+import { migrateMacroCalendarSchema } from './macroCalendarSchema'
+import { writeCalendarInterpretation } from './interpretation/calendarEventInterpretationStore'
 
 /**
  * 解读服务的档/值门控（产品 2026-11-25 成本护栏）。
@@ -91,5 +95,103 @@ describe('合并值优先于 revisions 的 lifecycle', () => {
     expect(await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.2026-11', locale: 'zh-CN' },
       { actual: '  ', consensus: '3.7%' })).toEqual({ state: 'absent' })
     expect(h.generate).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * revisions 里没有这一条时的生成（2026-12-10 真库：CPI 只有标准表已发布行、没有 revisions 行）。
+ * 有实际值 + 指标键就照常生成；缺一个就与原来一样 absent，不编。
+ */
+describe('revisions 没有这一条：用有效事件给出的事实生成', () => {
+  function bareService() {
+    const generate = vi.fn(async () => ({ state: 'ready' as const, text: 't', generatedAt: now, snapshotHash: 'h', evidenceScope: ['event'], cached: false }))
+    const repository = {
+      getEffectiveEventAsOf: () => undefined,
+      listEffectiveMonthAsOf: () => []
+    } as unknown as Pick<MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+    return {
+      generate,
+      service: createMacroCalendarInterpretationService({
+        repository, database: undefined as never, now: () => now, generator: { generate } as never
+      })
+    }
+  }
+
+  it('有实际值 + 指标键 → 生成；族与档从指标键判', async () => {
+    const h = bareService()
+    const result = await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', locale: 'zh-CN' }, {
+      actual: '3.7%', consensus: '3.7%', previous: '3.6%', metricKey: 'US.CPI.NSA.YOY',
+      title: 'CPI 年率', country: 'US', importance: 'high', periodKey: '2026-M11', scheduledDate: '2026-12-10'
+    })
+    expect(result.state).toBe('ready')
+    const input = (h.generate.mock.calls[0] as unknown as [unknown])[0] as { family: string; importance: string; values: unknown }
+    expect(input.family).toBe('CPI')
+    expect(input.importance).toBe('high')
+    expect(input.values).toMatchObject({ actual: '3.7%' })
+  })
+
+  it('没有实际值或没有指标键 → absent，一次模型调用都不发', async () => {
+    const h = bareService()
+    expect(await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', locale: 'zh-CN' },
+      { actual: ' ', metricKey: 'US.CPI.NSA.YOY' })).toEqual({ state: 'absent' })
+    expect(await h.service.backfill({ eventKey: 'X.RELEASE.2026-M11', locale: 'zh-CN' },
+      { actual: '3.7%' })).toEqual({ state: 'absent' })
+    expect(h.generate).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * 「这条自动路径还会不会再试」的判据（2026-12-11 真机）：作业拿它剔掉白吃名额的候选。
+ *
+ * 这条判据以前**一条用例都没有**——作业侧的用例把它整个 stub 掉了（`blockedToday` 返回布尔），
+ * 于是「没有行也被判成挡住」这种错法在真机上把 48 条候选全吃掉，用例却是绿的。
+ * 现在用真 SQLite 走存储读口：没有行＝没解读过＝该试。
+ */
+describe('autoRetryBlock：没有行不算挡住', () => {
+  function database(): DatabaseSync {
+    const db = new DatabaseSync(':memory:')
+    migrateMacroCalendarSchema(db as never, (sql) => db.exec(sql))
+    return db
+  }
+
+  function serviceOn(db: DatabaseSync) {
+    const repository = {
+      getEffectiveEventAsOf: () => undefined,
+      listEffectiveMonthAsOf: () => []
+    } as unknown as Pick<MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+    return createMacroCalendarInterpretationService({
+      repository, database: db, now: () => now, generator: { generate: vi.fn() } as never
+    })
+  }
+
+  function write(db: DatabaseSync, eventKey: string, state: 'ready' | 'failed', generatedAt: string): void {
+    writeCalendarInterpretation(db, {
+      eventKey, dataKey: 'data-key', locale: 'zh-CN', state, generatedAt,
+      snapshotHash: 's', evidenceScope: ['event']
+    })
+  }
+
+  it('库里没有这一条 → 不挡（没解读过就是该试）', () => {
+    const db = database()
+    const block = serviceOn(db).autoRetryBlock({ eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', locale: 'zh-CN' })
+    expect(block).toEqual({ blocked: false })
+  })
+
+  it('今天写下的失败行 → 挡住，并把那行的 generated_at 交出来（日志要知道是谁吃了名额）', () => {
+    const db = database()
+    write(db, 'US.CORE_CPI.SA.MOM.RELEASE.2026-M11', 'failed', now)
+    const block = serviceOn(db).autoRetryBlock({ eventKey: 'US.CORE_CPI.SA.MOM.RELEASE.2026-M11', locale: 'zh-CN' })
+    expect(block).toEqual({ blocked: true, latestGeneratedAt: now })
+  })
+
+  it('昨天的失败行、今天的 ready 行 → 都不挡', () => {
+    const db = database()
+    write(db, 'US.AHE.NSA.YOY.RELEASE.2026-M10', 'failed', '2026-11-12T14:00:00.000Z')
+    write(db, 'US.CORE_CPI.SA.LEVEL.RELEASE.2026-M11', 'ready', now)
+    const service = serviceOn(db)
+    expect(service.autoRetryBlock({ eventKey: 'US.AHE.NSA.YOY.RELEASE.2026-M10', locale: 'zh-CN' }))
+      .toEqual({ blocked: false })
+    expect(service.autoRetryBlock({ eventKey: 'US.CORE_CPI.SA.LEVEL.RELEASE.2026-M11', locale: 'zh-CN' }))
+      .toEqual({ blocked: false })
   })
 })

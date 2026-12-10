@@ -7,7 +7,9 @@ import { createCalendarInterpretationGenerator } from '../intelligence/macro-cal
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
   from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
-import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
+import {
+  calendarBackfillLogFields, registerCalendarEventInterpretationBackfill
+} from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 
 /**
  * 日历「事件解读」的装配：用哪份库、哪个模型实例、哪个读口。
@@ -80,11 +82,13 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
     registerCalendarEventInterpretationBackfill(deps.jobRuntime, {
       readEffectiveMonth: effectiveMonthReaderOf(deps.queryMonth),
       interpretation, now, readLocale: deps.readLocale,
-      // 每轮一行：`candidates / generated / skipped`。装了 log 不传，就是这次查半天的原因。
+      /**
+       * 每轮一行。**字段一个都不在这里挑**：以前这里只转发 `candidates/generated/skipped`，
+       * 作业算出来的 `firstError` 与分桶因此从没进过 `app.log`——2026-12-11 那轮
+       * `candidates:48, skipped:48` 只能靠猜。形状由 `calendarBackfillLogFields` 一处给。
+       */
       ...(deps.log === undefined ? {} : {
-        log: (line) => deps.log!('info', line.marker, {
-          candidates: line.candidates, generated: line.generated, skipped: line.skipped
-        })
+        log: (line) => deps.log!('info', line.marker, calendarBackfillLogFields(line))
       })
     })
   }

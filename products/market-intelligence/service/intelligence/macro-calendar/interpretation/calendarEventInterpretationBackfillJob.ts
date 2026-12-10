@@ -42,24 +42,58 @@ export type CalendarInterpretationBackfillDeps = Readonly<{
    * 只有 9 行 released，今天发布的 CPI 在那一张表里是 scheduled——于是永远进不了候选。
    */
   readEffectiveMonth: (input: Readonly<{ month: string; asOf: string; locale: 'zh-CN' | 'en-US' }>) => readonly MarketCalendarEvent[]
-  interpretation: Pick<MacroCalendarInterpretationService, 'read' | 'backfill' | 'autoRetryBlockedToday'>
+  interpretation: Pick<MacroCalendarInterpretationService, 'read' | 'backfill' | 'autoRetryBlock'>
   now?: () => string
   readLocale: () => Promise<'zh-CN' | 'en-US'>
   /** 一轮最多生成几条：给模型调用留余量，也让作业时长可控。 */
   batchSize?: number
   /**
-   * 每轮一行。`firstError` 是这一轮第一条被吞掉的异常（`eventKey: 名称: 消息前 120 字`）：
-   * 2026-12-10 真机就是三个候选在进模型前抛错、被 `catch` 静默吞掉，日志里只有
-   * `candidates:48, generated:0, skipped:3`——看起来在跑，其实什么都没干。
+   * 每轮一行。字段见 `CalendarInterpretationBackfillLogLine`：
+   * - `firstError` 是这一轮第一条被吞掉的异常（`eventKey: 名称: 消息前 120 字`）；
+   * - 四格分桶（`readyCount / blockedTodayCount / pendingCount / erroredCount`）是**查「整轮
+   *   一个都不处理」的唯一线索**：2026-12-11 真机出现 `candidates:48, skipped:48`，日志里没有
+   *   USAGE、没有 NOT_ATTEMPTED、也没有 firstError，只能靠分桶看出是哪一格把 48 条全吃了。
    */
-  log?: (line: Readonly<{ marker: string; generated: number; skipped: number; candidates: number; firstError?: string }>) => void
+  log?: (line: CalendarInterpretationBackfillLogLine) => void
 }>
+
+export type CalendarInterpretationBackfillLogLine = CalendarInterpretationBackfillReport & Readonly<{ marker: string }>
 
 export type CalendarInterpretationBackfillReport = Readonly<{
   candidates: number
   generated: number
   skipped: number
+  /** 已经有解读：不用再花调用（不占名额）。 */
+  readyCount: number
+  /** 今天已失败、自动路径不会再试：不占名额。 */
+  blockedTodayCount: number
+  /** 真该试的条数（这一轮从里面取前 `batchSize` 条）。 */
+  pendingCount: number
+  /** 读候选时就抛、连「该不该试」都判不出来的条数。 */
+  erroredCount: number
+  firstError?: string
+  /** 第一条被「今天已失败」挡住的候选，以及挡住它的那一行的写入时刻。 */
+  firstBlocked?: Readonly<{ eventKey: string; generatedAt?: string }>
 }>
+
+/**
+ * 日志字段**只在这里拼一次**（装配处直接转发）：2026-12-11 真机查不动的直接原因是
+ * `wiring/calendarInterpretation.ts` 只挑了 `candidates/generated/skipped` 三个字段，
+ * 作业算出来的 `firstError` 根本没进 `app.log`。白名单换个地方写就会再漏一次。
+ */
+export function calendarBackfillLogFields(line: CalendarInterpretationBackfillLogLine): Record<string, unknown> {
+  return {
+    candidates: line.candidates, generated: line.generated, skipped: line.skipped,
+    readyCount: line.readyCount, blockedTodayCount: line.blockedTodayCount,
+    pendingCount: line.pendingCount, erroredCount: line.erroredCount,
+    ...(line.firstError === undefined ? {} : { firstError: line.firstError }),
+    ...(line.firstBlocked === undefined ? {} : {
+      firstBlocked: line.firstBlocked.generatedAt === undefined
+        ? line.firstBlocked.eventKey
+        : `${line.firstBlocked.eventKey}@${line.firstBlocked.generatedAt}`
+    })
+  }
+}
 
 const defaultBatchSize = 3
 
@@ -86,6 +120,10 @@ export function registerCalendarEventInterpretationBackfill(
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 120)
       firstError = `${eventKey}: ${name}: ${message}`
     }
+    let readyCount = 0
+    let blockedTodayCount = 0
+    let erroredCount = 0
+    let firstBlocked: Readonly<{ eventKey: string; generatedAt?: string }> | undefined
     const pending: CalendarInterpretationCandidate[] = []
     for (const candidate of candidates) {
       try {
@@ -93,17 +131,30 @@ export function registerCalendarEventInterpretationBackfill(
         /**
          * **这一条不该进批次**的两类，算同一类（2026-12-11 真机）：
          * ① 已经有解读（`ready`）：不用再花调用；
-         * ② 今天已经失败过、自动路径不会再试（`autoRetryBlockedToday`）：以前它仍被排进前三名，
+         * ② 今天已经失败过、自动路径不会再试（`autoRetryBlock`）：以前它仍被排进前三名，
          *    生成器直接短接、`skipped+1`，**白吃一个 batchSize 名额**——20:00 那轮 3 格被吃掉 2 格，
          *    CPI 年率/月率永远轮不到。两类都不进 pending，名额让给真该试的。
+         *
+         * 两格分开数：只记一个 `skipped` 时，「skipped 正好等于 candidates」分不出是哪一格。
          */
-        if (deps.interpretation.read(input, candidate.facts).state === 'ready'
-          || deps.interpretation.autoRetryBlockedToday(input)) {
+        if (deps.interpretation.read(input, candidate.facts).state === 'ready') {
+          readyCount += 1
           skipped += 1
+          continue
+        }
+        const block = deps.interpretation.autoRetryBlock(input)
+        if (block.blocked) {
+          blockedTodayCount += 1
+          skipped += 1
+          firstBlocked ??= {
+            eventKey: candidate.eventKey,
+            ...(block.latestGeneratedAt === undefined ? {} : { generatedAt: block.latestGeneratedAt })
+          }
           continue
         }
         pending.push(candidate)
       } catch (error) {
+        erroredCount += 1
         skipped += 1
         // 读一条候选就抛：记下第一条（事件键 + 错误名 + 消息前 120 字），别只加一个数。
         noteError(candidate.eventKey, error)
@@ -121,9 +172,15 @@ export function registerCalendarEventInterpretationBackfill(
         noteError(candidate.eventKey, error)
       }
     }
-    deps.log?.({ marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL', generated, skipped, candidates: candidates.length,
-      ...(firstError === undefined ? {} : { firstError }) })
-    return { candidates: candidates.length, generated, skipped }
+    const report: CalendarInterpretationBackfillLogLine = {
+      marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL',
+      candidates: candidates.length, generated, skipped,
+      readyCount, blockedTodayCount, pendingCount: pending.length, erroredCount,
+      ...(firstError === undefined ? {} : { firstError }),
+      ...(firstBlocked === undefined ? {} : { firstBlocked })
+    }
+    deps.log?.(report)
+    return report
   }
 
   jobRuntime.registerHandler(CALENDAR_EVENT_INTERPRETATION_JOB_ID, async () => { await runOnce() })

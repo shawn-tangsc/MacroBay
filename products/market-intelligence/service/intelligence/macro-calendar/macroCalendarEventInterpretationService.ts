@@ -54,8 +54,19 @@ export type MacroCalendarInterpretationService = Readonly<{
    * **今天已经失败过、自动路径不会再试**（2026-12-11 真机）：这类候选不该再占批名额——
    * 20:00 那轮 `batchSize=3` 里有 2 格被「今天已失败」的 CORE_CPI 行吃掉，真正该试的
    * CPI 年率/月率永远轮不到。判据与生成器同一条（`retryOnLaterUtcDay`），只在这里复用。
+   *
+   * 返回**挡住它的那一行**，不只是一个布尔：作业要把「第一条被挡的是谁、那行什么时候写的」
+   * 记进每轮日志——只记一个数，下次再出现「skipped 正好等于 candidates」还是查不出来。
+   * **没有行不算挡住**：没解读过就是该试，这是 2026-12-11 那轮 48 条全被吃掉的反面。
    */
-  autoRetryBlockedToday: (input: MacroCalendarInterpretationInput) => boolean
+  autoRetryBlock: (input: MacroCalendarInterpretationInput) => CalendarInterpretationAutoRetryBlock
+}>
+
+/** 「这一条自动路径还会不会再试」的判定结果：挡住它的是哪一行。 */
+export type CalendarInterpretationAutoRetryBlock = Readonly<{
+  blocked: boolean
+  /** 挡住它的那一行的 `generated_at`；没有被挡就没有这个字段。 */
+  latestGeneratedAt?: string
 }>
 
 export type MacroCalendarInterpretationServiceDeps = Readonly<{
@@ -99,10 +110,13 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     return { revision: effective, dataKey }
   }
 
-  function autoRetryBlockedToday(input: MacroCalendarInterpretationInput): boolean {
+  function autoRetryBlock(input: MacroCalendarInterpretationInput): CalendarInterpretationAutoRetryBlock {
     const latest = readLatestCalendarInterpretation(deps.database, { eventKey: input.eventKey, locale: input.locale })
-    if (latest?.state !== 'failed') return false
-    return !retryOnLaterUtcDay(latest.generatedAt, deps.now())
+    // 没解读过（或只有 ready 行）＝ 该试。把这一类也判成「挡住」过一次吞掉全部 48 条候选。
+    if (latest?.state !== 'failed') return { blocked: false }
+    return retryOnLaterUtcDay(latest.generatedAt, deps.now())
+      ? { blocked: false }
+      : { blocked: true, latestGeneratedAt: latest.generatedAt }
   }
 
   function read(input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts): MacroCalendarInterpretationView {
@@ -220,7 +234,7 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
   }
 
   return {
-    autoRetryBlockedToday,
+    autoRetryBlock,
     read,
     request: (input) => generate(input, 'request'),
     backfill: (input, facts) => generate(input, 'auto', facts)
