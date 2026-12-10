@@ -135,8 +135,11 @@ export function EventSourceWritesBlocks({ rows, text, dateOnly = false }: Readon
   dateOnly?: boolean
 }>): React.ReactElement | null {
   const formatTime = useShellTimeFormat()
-  const formatShellDayOf = (instant: string): string => formatShellDay(instant, useShellTimeZone()) ?? instant
+  // 时区必须**无条件**在渲染顶层取：以前写在 dateOnly 分支调用的内联函数里（还串了一个 `??`），
+  // 事件从「有时刻」切成「日期型」时这个 hook 就不调用了——hook 数随数据变（2026-12-10 扫全仓查出）。
+  const timeZone = useShellTimeZone()
   if (rows.length === 0) return null
+  const formatShellDayOf = (instant: string): string => formatShellDay(instant, timeZone) ?? instant
   const providers = [...new Set(rows.map((row) => row.providerId))]
   const statusText = (status: string): string => {
     const key = STATUS_ALIAS[status] ?? status
