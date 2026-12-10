@@ -10,11 +10,11 @@ implementation details stay in the development docs.
 
 | Role | Responsibility |
 | --- | --- |
-| Channel responder | Takes your message in the channel, decides whether to answer itself or hand the job to a role; says "on it" once the job is accepted |
+| Channel responder | Takes your message in the channel, decides whether to answer itself or hand the job to a role |
 | Post writer | Turns the material into a finished post in its own style; never touches delivery or records |
 | Market roles | One each for market state, macro releases, flows, perpetual positioning, news — each judging in its own way |
-| Base layer | Ask one role a question and get the text back; deliver a block of text to the conversation that started the request; never judge what the text says |
-| Product side | One fixed routine, for example the post desk: ask for the draft → publish it → ask for the reasoning → write the record |
+| The layer that passes messages | Hands a question to a role and carries a block of text back to the conversation; never judges what the text says |
+| Routines | For example the post desk: ask for the draft → publish it → ask for the reasoning → write the record |
 
 ## The twelve market roles
 
