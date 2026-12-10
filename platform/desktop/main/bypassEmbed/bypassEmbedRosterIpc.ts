@@ -43,8 +43,13 @@ export type BypassRolesSnapshot = {
 
 export type BypassRolesPreview = {
   name: string
-  /** 确认框里要写给读者看的新名字；与真正写进去的那个逐字相同（同一处算）。 */
-  newName: string
+  /**
+   * **已废弃**：重置在 2026-12-10 改成「停活 → 删掉旧 bot → 同名新建」，
+   * 不再改名，所以没有「新名字」可预告。界面确认框请改成讲代价（会删除这只的会话），
+   * 不要再读这个字段——它随时会消失。
+   */
+  newName?: string
+  /** 会被一并删除的会话大小（确认框讲代价用）。 */
   sessionBytes: number | undefined
 }
 

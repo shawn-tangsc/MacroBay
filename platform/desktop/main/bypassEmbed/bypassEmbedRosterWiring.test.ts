@@ -80,15 +80,16 @@ describe('接线源码守卫：启动只补缺，重置只手动且不删', () =
     expect(body).toContain('diff.isClean')
   })
 
-  it('重置只动一个角色：按 roleId 取那一只，改名 + 新建，不删', () => {
+  it('重置只动一个角色：删旧 id → 同名新建；不产生带时刻的副本', () => {
     const body = bodyOf(startupSource, 'resetRoleSessionsNow')
     expect(body).toContain('roleId')
-    expect(body).toContain("poster.post('update-bot'")
+    // 用户 2026-12-10 改口：不删副本留着，是删掉重来。
+    expect(body).toContain("poster.post('delete-bot'")
     expect(body).toContain("poster.post('create-bot'")
-    // 不删 bot：历史靠「改名带走」留住。
-    expect(body).not.toContain("'delete-bot'")
-    // 也不许回头调「删 + 重建」那条老路。
-    expect(body).not.toContain('resetProductBotSessions(')
+    // 先删后建，顺序不许反：反了会短暂出现两只同名。
+    expect(body.indexOf("poster.post('delete-bot'")).toBeLessThan(body.indexOf("poster.post('create-bot'"))
+    // 也不许把名字改成「<名字> · <时刻>」——那正是列表里几十只副本的来源。
+    expect(body).not.toContain('resetRenameFor(')
   })
 
   it('每个进程只跑一次（有闸，且跳过时留日志）', () => {

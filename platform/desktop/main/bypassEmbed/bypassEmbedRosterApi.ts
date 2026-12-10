@@ -6,7 +6,6 @@ import {
   inspectRoster,
   listRosterRoles,
   previewRoleReset,
-  resetRenameFor,
   resetRoleSessionsNow,
   type DsBotStartupOnceDeps
 } from './bypassEmbedDsBotStartupOnce'
@@ -76,8 +75,8 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
       const deps = depsFor('')
       const preview = previewRoleReset(deps, roleId)
       if (preview === undefined) return { failure: { kind: 'unknown-role', detail: roleId } }
-      const taken = new Set(readBotsForRoster(input.dshHome).map((bot) => bot.name))
-      return { ...preview, newName: resetRenameFor(preview.name, label(), taken) }
+      // 2026-12-10 改口：重置是删掉重来，不再改名，没有 newName 可预告。
+      return { ...preview }
     },
     reset: async (roleId) => {
       if (input.sharedWriting === undefined) {

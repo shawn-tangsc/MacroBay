@@ -299,11 +299,11 @@ describe('手动「重置一个角色」= 改名 + 新建，一只都不删', ()
     )
 
     expect(outcome.failure).toBeUndefined()
-    // update-bot 会有两条：改名 + 补图片头像；这里只关心「改名发生了一次」。
-    expect(calls.filter((call) => call.endpoint === 'update-bot' && call.payload.name !== undefined)).toHaveLength(1)
+    expect(calls.filter((call) => call.endpoint === 'delete-bot')).toHaveLength(1)
+    expect(calls.filter((call) => call.endpoint === 'create-bot')).toHaveLength(1)
   })
 
-  it('只动这一只：旧的改名带时刻，新建一只原名，其余映射逐个不变', async () => {
+  it('只动这一只：删掉旧 id、同名新建一只，其余映射逐个不变', async () => {
     const ws = workspace()
     const seeded = seedCompleteRoster(ws)
     const oldRatId = seeded.map['zodiac-rat']!
@@ -311,12 +311,10 @@ describe('手动「重置一个角色」= 改名 + 新建，一只都不删', ()
     const events: string[] = []
     const outcome = await resetRoleSessionsNow(deps(ws, calls, events), 'zodiac-rat', () => NOW)
 
-    // 一条 delete 都不许有：历史要靠改名留住，不是删掉再归档。
-    expect(calls.some((call) => call.endpoint === 'delete-bot')).toBe(false)
-
-    const renames = calls.filter((call) => call.endpoint === 'update-bot' && call.payload.name !== undefined)
-    expect(renames).toHaveLength(1)
-    expect(renames[0]?.payload).toEqual({ id: oldRatId, name: `子鼠 · 市场状态 · ${NOW}` })
+    // 用户 2026-12-10 改口：不留副本 → 必须删掉旧 id，再同名新建。
+    const deletes = calls.filter((call) => call.endpoint === 'delete-bot')
+    expect(deletes).toHaveLength(1)
+    expect(deletes[0]?.payload).toEqual({ id: oldRatId })
 
     const creates = calls.filter((call) => call.endpoint === 'create-bot')
     expect(creates).toHaveLength(1)
@@ -325,8 +323,8 @@ describe('手动「重置一个角色」= 改名 + 新建，一只都不删', ()
       buildRosterPlans({ sharedWriting: SHARED }).find((plan) => plan.id === 'zodiac-rat')?.instructions
     )
 
-    expect(outcome.renamedTo).toBe(`子鼠 · 市场状态 · ${NOW}`)
-    expect(events).toContain('role-renamed')
+    expect(outcome.createdBotId).toBeTruthy()
+    expect(events).toContain('role-deleted')
     expect(events).toContain('role-created')
 
     // 其余 11 个角色的映射一个都不许变。
@@ -338,33 +336,15 @@ describe('手动「重置一个角色」= 改名 + 新建，一只都不删', ()
     expect(after.bots['zodiac-rat']).not.toBe(oldRatId)
   })
 
-  it('对这只一只 delete 都不发（历史靠改名留住，不是删了再归档）', async () => {
+  it('只删这个名字下的那一只，不删别的角色', async () => {
     const ws = workspace()
     const seeded = seedCompleteRoster(ws)
     const oldRatId = seeded.map['zodiac-rat']!
     const calls: Call[] = []
     await resetRoleSessionsNow(deps(ws, calls), 'zodiac-rat', () => NOW)
 
-    // 断在请求上：夹具里的假 fetch 不会真改 state.json，所以「读文件仍在」证明不了任何事
-    // （把 rename 换成 delete 时它照样绿）。真机上「旧那只能打开、历史还在」由用户验。
-    expect(calls.some((call) => call.endpoint === 'delete-bot')).toBe(false)
-    expect(calls.some((call) => call.endpoint === 'delete-bot' && call.payload.id === oldRatId)).toBe(false)
+    const deletedIds = calls.filter((call) => call.endpoint === 'delete-bot').map((call) => call.payload.id)
+    expect(deletedIds).toEqual([oldRatId])
   })
 
-  it('重名时追加序号，不覆盖已有名字', async () => {
-    const ws = workspace()
-    const seeded = seedCompleteRoster(ws)
-    // 事先存在一只同名的旧历史 bot。
-    const state = JSON.parse(String(readFileSync(join(ws.dshHome, 'bot', 'state.json'), 'utf8'))) as {
-      bots: Record<string, { id: string; name: string; instructions: string }>
-    }
-    state.bots['session-old-history'] = { id: 'session-old-history', name: `子鼠 · 市场状态 · ${NOW}`, instructions: 'x' }
-    writeFileSync(join(ws.dshHome, 'bot', 'state.json'), JSON.stringify(state), 'utf8')
-    const calls: Call[] = []
-    await resetRoleSessionsNow(deps(ws, calls), 'zodiac-rat', () => NOW)
-
-    const rename = calls.find((call) => call.endpoint === 'update-bot' && call.payload.name !== undefined)
-    expect(rename?.payload.name).toBe(`子鼠 · 市场状态 · ${NOW} (2)`)
-    expect(seeded.map['zodiac-rat']).toBeDefined()
-  })
 })
