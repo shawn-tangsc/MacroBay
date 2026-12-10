@@ -51,6 +51,15 @@ describe('预置声明的形状', () => {
     expect(BYPASS_PRESETS.find((preset) => preset.id === 'chief')?.name).toBe('市场解读')
   })
 
+  it('每个生肖的分组名 = 模块显示名（用户 2026-12-11：一个模块一个侧栏分组）', () => {
+    const zodiac = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-'))
+    expect(zodiac).toHaveLength(12)
+    for (const preset of zodiac) {
+      // 组名只有一处来源：角色表里的模块显示名（生成物里的 name）。
+      expect(preset.section, `${preset.id} 没有分组名`).toBe(preset.name)
+    }
+  })
+
   it('chief 的 prefix = 护栏 + 主理人职责段 + 共用写法（每一条都逐条包含）', () => {
     const claim = BYPASS_PRESETS.find((preset) => preset.id === 'chief')
     const persona = chiefPersona({

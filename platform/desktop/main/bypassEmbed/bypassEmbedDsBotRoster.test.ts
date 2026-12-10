@@ -142,11 +142,13 @@ describe('建角色：成功路径', () => {
         expect(init?.redirect).toBeUndefined()
         return handshakeOk()
       }
-      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string; instructions?: string } }
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string; instructions?: string; section?: string } }
       if (body.endpoint === 'update-bot') return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
       expect(body.endpoint).toBe('create-bot')
       expect(plans.map((plan) => plan.name)).toContain(body.payload.name)
       expect(body.payload.instructions ?? '').toContain(BYPASS_DATA_GUARD)
+      // 用户 2026-12-11：每个模块一个侧栏分组，组名 = 模块显示名（主人和小弟同组）。
+      expect(body.payload.section).toBe(body.payload.name)
       // 不再手动带 cookie：同源 cookie 由网络栈自动附上（这正是修 303 的关键）
       expect((init?.headers as Record<string, string>).cookie).toBeUndefined()
       return created(`session-${body.payload.name}`)
@@ -169,6 +171,37 @@ describe('建角色：成功路径', () => {
     expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length + avatarCount)
   })
 
+  it('已有角色分组不对 → 只发一条 update-bot(section)，别的一字不动', async () => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = vi.fn(async (_input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const parsed = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      bodies.push(parsed)
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans,
+      existingNames: plans.map((plan) => plan.name),
+      existingBots: plans.map((plan, index) => ({
+        id: `session-${index}`,
+        name: plan.name,
+        instructions: plan.instructions,
+        avatarImage: 'data:image/png;base64,ALREADY',
+        hidden: true,
+        // 旧的都还在同一个组里 → 只有第一只对不上，本笔只修正它。
+        section: index === 0 ? '旧分组' : plan.section
+      })),
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(outcome.failure).toBeUndefined()
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]!.endpoint).toBe('update-bot')
+    expect(bodies[0]!.payload).toEqual({ id: 'session-0', section: plans[0]!.section })
+    expect(outcome.created).toEqual([{ id: `${plans[0]!.id}:section`, botId: 'session-0' }])
+  })
+
   it('已有同名角色 → 一条请求都不发（幂等）', async () => {
     const fetchImpl = vi.fn() as unknown as typeof fetch
     const outcome = await ensureDsBotRoster({
@@ -183,7 +216,9 @@ describe('建角色：成功路径', () => {
         // 已经有图片头像 → 不会有升级动作
         avatarImage: 'data:image/png;base64,ALREADY',
         // 内置角色已隐藏 → 也没有隐藏动作（这条测的是「一条请求都不发」）
-        hidden: true
+        hidden: true,
+        // 分组已对齐 → 也不发 section 对齐请求
+        section: plan.section
       })),
       fetchImpl,
       sessionExists: () => true
@@ -571,7 +606,7 @@ describe('已有 bot 补图片头像：只替换我们自己写的那个图形',
       url: URL_WITH_TOKEN,
       plans,
       existingNames: ['子鼠'],
-      existingBots: [{ id: 'session-rat', name: '子鼠', instructions: plans[0]!.instructions, ...bot }],
+      existingBots: [{ id: 'session-rat', name: '子鼠', instructions: plans[0]!.instructions, section: plans[0]!.section, ...bot }],
       rosterMap: { 'zodiac-rat': 'session-rat' },
       fetchImpl,
       sessionExists: () => true
@@ -599,7 +634,7 @@ describe('已有 bot 补图片头像：只替换我们自己写的那个图形',
       url: URL_WITH_TOKEN,
       plans: [plan],
       existingNames: ['子鼠'],
-      existingBots: [{ id: 'session-rat', name: '子鼠', instructions: '旧人设，没有工具说明' }],
+      existingBots: [{ id: 'session-rat', name: '子鼠', instructions: '旧人设，没有工具说明', section: plan.section }],
       rosterMap: { 'zodiac-rat': 'session-rat' },
       fetchImpl,
       sessionExists: () => true

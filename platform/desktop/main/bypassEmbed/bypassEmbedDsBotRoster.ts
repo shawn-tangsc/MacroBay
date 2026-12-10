@@ -107,6 +107,8 @@ export type DsBotRosterPlan = {
   avatarImage?: string
   model: string
   instructions: string
+  /** 侧栏分组名；不传就不动它。 */
+  section?: string
 }
 
 /**
@@ -176,6 +178,7 @@ export function buildRosterPlans(input: {
       shape: 'kitty',
       ...((image) => (image === undefined ? {} : { avatarImage: image }))(readRosterAvatarImage(id)),
       model: BYPASS_DS_BOT_MODEL,
+      ...(preset.section === undefined ? {} : { section: preset.section }),
       instructions: buildRosterInstructions({
         persona: preset.personaPrefix,
         sharedWriting: input.sharedWriting,
@@ -287,6 +290,8 @@ export type RosterDeps = {
     permission?: string
     /** 侧栏隐藏：内置角色只隐藏不删除，已隐藏就一条请求都不发。 */
     hidden?: boolean
+    /** 当前所在侧栏分组名（读 state.json 的 sections 解出来的）；没有分组就是 undefined。 */
+    section?: string
   }>
   /** Chief 的人设文本；不传就不碰它。 */
   chiefInstructions?: string

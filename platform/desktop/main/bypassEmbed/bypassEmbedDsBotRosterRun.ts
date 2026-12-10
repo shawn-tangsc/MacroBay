@@ -28,6 +28,7 @@ import { setupChannelBot } from './bypassEmbedDsBotChannelBotSetup'
 import { CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
+import { staleSectionTargets } from './bypassEmbedDsBotSectionAlign'
 
 function recordAvatarConclusion(
   outcome: RosterOutcome,
@@ -61,7 +62,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   const existing = deps.existingBots ?? []
   // 同一轮里新建出来的 bot 也要能被「补头像」看到——2026-12-05 真机就是用了开跑时的旧名单，
   // 九个刚建好的角色查不到 → action='none' 且没有日志。
-  const liveBots: Array<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string }> = [...existing]
+  const liveBots: Array<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string; section?: string }> = [...existing]
   const mapBefore = Object.keys(map).length
   const pending = deps.plans.filter((plan) => {
     const knownId = map[plan.id]
@@ -105,6 +106,8 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     staleInstructions.push({ id: plan.id, botId, instructions: plan.instructions })
   }
 
+  // 侧栏分组不对的（判据在 `bypassEmbedDsBotSectionAlign`；这里只负责发请求）。
+  const staleSections = staleSectionTargets({ plans: deps.plans, pending, map, existing })
   const chief = (deps.existingBots ?? []).find((bot) => bot.name === 'Chief')
   const chiefNeedsInstructions = deps.chiefInstructions !== undefined
     && chief !== undefined
@@ -141,6 +144,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   const pendingActions = [
     pending.length > 0 ? 'create-roles' : null,
     staleInstructions.length > 0 ? 'refresh-instructions' : null,
+    staleSections.length > 0 ? 'align-sections' : null,
     hasAvatarUpgrade ? 'avatar-upgrade' : null,
     chiefNeedsInstructions ? 'chief-instructions' : null,
     chiefNeedsAvatar ? 'chief-avatar' : null,
@@ -229,6 +233,22 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     deps.log?.('bypass.roster.instructions-updated', { id: stale.id })
   }
 
+  // 1.6) 对齐已存在 Bot 的侧栏分组：只改 section，一个字都不碰其它字段。
+  for (const stale of staleSections) {
+    const response = await post('update-bot', { id: stale.botId, section: stale.section })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `update-bot status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `update-bot status ${response.status}` }
+      return outcome
+    }
+    outcome.created.push({ id: `${stale.id}:section`, botId: stale.botId })
+    deps.log?.('bypass.roster.section-aligned', { id: stale.id, section: stale.section })
+  }
+
   // 2) 一条一条建
   for (const plan of pending) {
     const response = await post('create-bot', {
@@ -237,7 +257,8 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
       color: plan.color,
       avatar: { shape: plan.shape },
       model: plan.model,
-      instructions: plan.instructions
+      instructions: plan.instructions,
+      ...(plan.section === undefined ? {} : { section: plan.section })
     })
     if (response === null) return outcome
     if (response.status === 401 || response.status === 403) {

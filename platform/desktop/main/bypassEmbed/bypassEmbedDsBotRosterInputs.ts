@@ -54,7 +54,15 @@ export function readBotsForRoster(dshHome: string): Array<{
         agentPreset?: unknown
         permission?: unknown
         hidden?: unknown
+        sectionId?: unknown
       }>
+      sections?: Array<{ id?: unknown; name?: unknown }>
+    }
+    const sectionNames = new Map<string, string>()
+    for (const section of parsed.sections ?? []) {
+      if (typeof section.id === 'string' && typeof section.name === 'string' && section.name.trim() !== '') {
+        sectionNames.set(section.id, section.name)
+      }
     }
     return Object.values(parsed.bots ?? {}).flatMap((bot) => {
       if (typeof bot.id !== 'string' || typeof bot.name !== 'string') return []
@@ -66,6 +74,9 @@ export function readBotsForRoster(dshHome: string): Array<{
         ...(typeof bot.agentPreset === 'string' ? { agentPreset: bot.agentPreset } : {}),
         ...(typeof bot.permission === 'string' ? { permission: bot.permission } : {}),
         ...(bot.hidden === true ? { hidden: true } : {}),
+        ...(typeof bot.sectionId === 'string' && sectionNames.has(bot.sectionId)
+          ? { section: sectionNames.get(bot.sectionId)! }
+          : {}),
         ...(typeof bot.model === 'string' && bot.model.length > 0 ? { model: bot.model } : {})
       }]
     })

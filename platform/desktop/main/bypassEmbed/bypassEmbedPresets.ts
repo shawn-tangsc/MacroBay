@@ -38,6 +38,11 @@ export type BypassPresetSpec = {
   skillDirs?: readonly string[]
   /** 这一档允许用的只读工具（十二生肖来自 12 行表；手写四条不列，保持原样）。 */
   tools?: readonly string[]
+  /**
+   * 侧栏分组名（用户 2026-12-11：每个模块一个分组，主人与小弟同组）。
+   * **只从角色表派生**（= 模块显示名，如「子鼠 · 市场状态」），不在这里手写第二份。
+   */
+  section?: string
 }
 
 /**
@@ -93,6 +98,8 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
     description: role.description,
     order: role.order,
     personaPrefix: role.persona,
+    // 分组名 = 模块显示名，来源只有角色表一处（`name`）。
+    section: role.name,
     skillDir: role.skillDir,
     skillDirs: role.skillDirs,
     tools: role.tools
