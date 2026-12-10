@@ -96,6 +96,7 @@ Windows x64 安装器可构建、可发布，未做真机安装验收（缺 Wind
 - [给还在学这个市场的人](./product/for-newcomers.zh-CN.md)
 - [舆情（新闻情绪）](./product/news-sentiment.zh-CN.md)
 - [分析智能体](./product/analyst-agent.zh-CN.md)
+- [多角色协作](./product/agent-team.zh-CN.md)
 - [架构](./platform/architecture.zh-CN.md)
 - [路线图](../ROADMAP.zh-CN.md)
 - [Git 工作流](./development/git-workflow.zh-CN.md)

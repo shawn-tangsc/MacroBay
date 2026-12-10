@@ -109,6 +109,7 @@ time. See [Status and limitations](reference/status-and-limitations.md).
 - [For newcomers](./product/for-newcomers.md)
 - [News sentiment](./product/news-sentiment.md)
 - [Analyst agent](./product/analyst-agent.md)
+- [How the agents work together](./product/agent-team.md)
 - [Architecture](./platform/architecture.md)
 - [Roadmap](../ROADMAP.md)
 - [Git workflow](./development/git-workflow.md)

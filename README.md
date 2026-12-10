@@ -200,6 +200,29 @@ Every analysis separates five things, or it is incomplete:
 A later revision is not folded back into an earlier answer. Reading the market at 09:00 and reading
 it at 21:00 should produce two different, defensible answers — not one answer silently rewritten.
 
+## When several agents work together
+
+An answer on the desk is not one model talking. A few roles share the work: one takes your message in the
+channel and decides who should handle it, one writes posts, several watch a slice of the market (price action,
+macro, flows, positioning, news), and a platform layer carries the result to your phone.
+
+A request normally goes like this:
+
+1. The channel says "on it" right away — it does not wait for the work to finish.
+2. The role that took the job writes in its own style; the platform publishes it, then adds a signature line.
+3. Done. No stream of progress messages in between.
+
+If something breaks, you get one line saying where it stopped, not silence. Only a request you made yourself
+gets that follow-up; work the system does in the background stays quiet.
+
+One boundary matters more than the rest: **the role that writes never handles delivery or records.** It writes;
+the platform delivers, and each role keeps its own work log. Each side has exactly one source of truth, so they
+cannot drift apart. The platform also does not read the text back to judge it — it only checks whether there is
+output and whether it arrived. "Could not read" never becomes "nothing there", and "handed off" never becomes
+"sent".
+
+See [How the agents work together](./docs/product/agent-team.md) for details.
+
 ## What it is not
 
 - **Not a signal service.** No buy or sell calls, no return promises, no "alpha" for sale.

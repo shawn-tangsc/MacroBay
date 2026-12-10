@@ -19,6 +19,12 @@ supported yet.
 
 ## Not usable in this release
 
+### The twelve roles
+
+Ten of the twelve roles are available. **Horse (review) and Pig (trading) are not enabled yet**: they appear
+in the hall's status strip, greyed out, and produce no work records and no automatic conclusions. See
+[How the agents work together](../product/agent-team.md) for the role map.
+
 ### Channel integrations
 
 All five adapters — Telegram, Slack, Discord, QQ and Lark — can be created and enabled, but **only one
