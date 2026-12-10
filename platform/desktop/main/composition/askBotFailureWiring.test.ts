@@ -52,12 +52,24 @@ describe('reportCallerFailure：让祖师爷在同一段会话里再说一句', 
     expect(deliver.mock.calls[0]?.[0]).toMatchObject({ requestKey: 'r-1', text: '失败了，卡在发送这一步。', part: 'failure' })
   })
 
+  it('f 每一单报上来就留一行失败码（真机 23:14 只有 part=failure、5 个字，查不出是哪一类）', async () => {
+    const { report, logs } = harness()
+    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
+    rememberAskBotOrigin('r-code')
+    await expect(report({ ...call, requestKey: 'r-code', code: 'draft-rejected' })).resolves.toEqual({ ok: true })
+    // 这一行必须在「问祖师爷」之前就落下：origin 缺失、端口失败、正文空的单同样要能查到码。
+    expect(logs[0]).toMatchObject({
+      event: 'ask-bot-failure-reported',
+      fields: { requestKey: 'r-code', code: 'draft-rejected', targetBotId: 'dog-bot' }
+    })
+  })
+
   it('c 没有 origin（内部批量动作）→ 一次都不问、一条都不投，记 origin-null', async () => {
     const { report, send, deliver, logs } = harness()
     await expect(report({ ...call, requestKey: 'batch-1' })).resolves.toEqual({ ok: false, code: 'origin-null' })
     expect(send).not.toHaveBeenCalled()
     expect(deliver).not.toHaveBeenCalled()
-    expect(logs[0]).toMatchObject({ event: 'ask-bot-failure-report-skipped', fields: { reason: 'origin-null' } })
+    expect(logs.find((entry) => entry.event === 'ask-bot-failure-report-skipped')).toMatchObject({ fields: { reason: 'origin-null' } })
   })
 
   it('d 祖师爷这一轮什么都没写 → 不投、不替它编，具名 empty-answer', async () => {

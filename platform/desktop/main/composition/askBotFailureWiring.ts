@@ -64,6 +64,14 @@ export function createAskBotFailureReporter(deps: {
   /** 已经回告过的单：同一单只问祖师爷一次（问那一轮也要花一次模型调用，重放会白烧）。 */
   const reported = new Set<string>()
   return async (input) => {
+    // 每一单报上来先落一行**码**（真机 2026-12-10 23:14：只看到 part=failure、5 个字，
+    // 「出稿闸驳回 / 超时 / 空答」在日志里长得一模一样，只能猜）。放在最前面：
+    // origin 缺失、端口失败、正文空的单同样要能查到是哪一类失败。
+    deps.log?.('ask-bot-failure-reported', {
+      requestKey: input.requestKey,
+      code: input.code,
+      targetBotId: input.targetBotId
+    })
     if (reported.has(input.requestKey)) {
       // 已经说过一次失败：手机那份已经在，不再叫它说第二遍（与投递层 duplicate 是两道不同的闸）。
       deps.log?.('ask-bot-failure-report-skipped', { requestKey: input.requestKey, reason: 'already-reported' })
