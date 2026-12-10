@@ -60,21 +60,13 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
       const triggerKey = signalTriggerKey(newsSentimentTriggerPolicy.moduleId, newsSentimentTriggerPolicy.ruleId)
       if (triggerKey === undefined) return []
       const signals: ModuleSignal[] = []
-      // **一天只放行 N 条**（2026-12-09 用户：频道额度撤掉，各模块自己的闸留着）。
-      // 按 UTC 日计、只在自动这条路上；被挡的条目仍在列表里，读者可手动按条解读（免闸）。
-      const dayOf = (value: string): string => value.slice(0, 10)
-      const today = dayOf(asOf)
-      let eligibleToday = 0
+      // **不设次数上限**（用户 2026-12-09：「为什么要加？我都说了要放开，我要观察问题」）。
+      // 早先按 UTC 日截到 10 条的那段已撤；开放的是量，不是判据——四道闸（档位、归并键、
+      // 时新、冷启动）一条不少，仍由 `newsSentimentSignalOf` 判。
+      // 想看清量就看账本与日志：每次入队照旧写一行，按天/小时/事件组都能数。
       for (const record of records) {
         const signal = newsSentimentSignalOf(record, { asOf, enabledAt })
         if (signal === undefined) continue
-        // 只数**今天发布**的那批：昨天的行不算进今天的额度。
-        if (dayOf(record.publishedAt ?? '') !== today) {
-          signals.push(signal)
-          continue
-        }
-        if (eligibleToday >= newsSentimentTriggerPolicy.dailyEligibleLimit) continue
-        eligibleToday += 1
         signals.push(signal)
       }
       // 判定窗口固定 24 小时：牌子说的是「现在怎么样」，不跟卡片页签走。

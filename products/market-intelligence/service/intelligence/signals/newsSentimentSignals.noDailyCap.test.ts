@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+
+import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
+
+/**
+ * 新闻线**不设每日次数上限**（用户 2026-12-09）：「为什么要加？我都说了要放开，我要观察问题。」
+ *
+ * 前一天按 UTC 日截到 10 条的那两处（`newsSentimentTriggerPolicy.dailyEligibleLimit` 与扫描循环里的
+ * `continue`）已经撤掉。这里留的是**反向守卫**：把上限加回去，下面第一条立刻红。
+ *
+ * 放开的是**量**，不是判据：另四条闸（档位、归并键、时新 3 小时、冷启动）一条不少，逐条钉在后面。
+ */
+const at = '2026-12-09T10:00:00.000Z'
+const enabledAt = '2026-12-01T00:00:00.000Z'
+
+function record(index: number, overrides: Readonly<Record<string, unknown>> = {}) {
+  return {
+    itemId: `item-${index}`,
+    sourceId: 'binance-square-news',
+    title: `标题 ${index}`,
+    publishedAt: '2026-12-09T09:00:00.000Z',
+    scoredAt: '2026-12-09T09:59:00.000Z',
+    polarity: 'bearish',
+    strength: 4,
+    storyKey: `story:2026-12-09:item-${index}`,
+    engine: 'model',
+    ...overrides
+  }
+}
+
+function queryWith(records: unknown[], enabled: string | undefined = enabledAt) {
+  return createNewsSentimentSignalQuery({
+    readRecent: () => records as never,
+    readBaseline: () => enabled
+  })
+}
+
+describe('新闻线不设每日次数上限（观察期拦量不拦判据）', () => {
+  it('lets all 40 strong stories through — putting a daily cap back must turn this red', async () => {
+    const records = Array.from({ length: 40 }, (_, index) => record(index))
+    const signals = await queryWith(records).query({ asOf: at })
+    expect(signals).toHaveLength(40)
+    // 40 条按故事去重后的键必须逐条都在：截断会先丢掉尾部那几条。
+    const keys = new Set(signals.map(entry => entry.signal.dedupeKey))
+    expect(keys.size).toBe(40)
+  })
+
+  it('still applies the strength threshold: a 3-tier story produces no signal', async () => {
+    const signals = await queryWith([record(1, { strength: 3 })]).query({ asOf: at })
+    expect(signals).toHaveLength(0)
+  })
+
+  it('still requires a story key: no key means no signal', async () => {
+    const signals = await queryWith([record(1, { storyKey: undefined })]).query({ asOf: at })
+    expect(signals).toHaveLength(0)
+  })
+
+  it('still applies the 3-hour freshness window', async () => {
+    const stale = record(1, { publishedAt: '2026-12-09T06:00:00.000Z' })
+    expect(await queryWith([stale]).query({ asOf: at })).toHaveLength(0)
+  })
+
+  it('still refuses everything published before automatic analysis was enabled', async () => {
+    const signals = await queryWith([record(1)], '2026-12-10T00:00:00.000Z').query({ asOf: at })
+    expect(signals).toHaveLength(0)
+  })
+})
