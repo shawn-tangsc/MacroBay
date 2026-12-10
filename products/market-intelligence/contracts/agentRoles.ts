@@ -46,10 +46,13 @@
  * v8（2026-12-10）：署名改由系统在正文末尾统一追加一行；写手一个字都不写（自己再加就是两行）。
  *
  * v9（2026-12-10）：退回首行信封——恢复「先问能不能出稿」，正文不加任何前缀或标记。
+ *
+ * v10（2026-12-10）：两边统一到信封版（代码 7e522943c）——首行 POST / REJECT:<code>，
+ * 技能与 instructions 同批改回。
  */
-export const AGENT_ROLE_COPY_REVISION = 9
+export const AGENT_ROLE_COPY_REVISION = 10
 
-export const AGENT_ROLE_SEED_VERSION = 13
+export const AGENT_ROLE_SEED_VERSION = 14
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -78,8 +81,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '939b6dfa',
-  previous: Object.freeze({ version: 12, digest: 'ca8d6f07' })
+  digest: '09ae9c10',
+  previous: Object.freeze({ version: 13, digest: '939b6dfa' })
 })
 
 export type AgentRole = Readonly<{
