@@ -337,7 +337,9 @@ export const agentRoleKeys: readonly string[] = Object.freeze(agentRoles.map((ro
  * 好过悄悄少一个智能体。
  */
 export function agentRoleOf(agentId: string): AgentRole {
-  const role = agentRoles.find((entry) => entry.agentId === agentId)
+  // 2026-12-11 启动崩：只查 agentRoles（12 生肖）会漏掉 writerRoles——
+  // 四个写手 `publish-writer-*` 就在同一张表里，seed 一建就抛 agent-role-unknown。
+  const role = allAgentRoles.find((entry) => entry.agentId === agentId)
   if (role === undefined) throw new Error(`agent-role-unknown: ${agentId}`)
   return role
 }
