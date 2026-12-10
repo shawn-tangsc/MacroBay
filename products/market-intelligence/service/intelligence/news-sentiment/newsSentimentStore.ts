@@ -63,6 +63,7 @@ const CREATE_TABLES_SQL = `
     body_chars integer not null,
     body_source text,
     body_attempts integer,
+    extract_path text,
     state text not null check (state in ('available','too-short','failed')),
     failure_code text
   );
@@ -184,13 +185,13 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     upsertDocument(document: NewsDocumentRecord): void {
       assertDocument(document)
       db.prepare(`
-        insert into news_document (item_id, source_id, url, fetched_at, body_text, body_chars, state, failure_code, body_source, body_attempts)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        insert into news_document (item_id, source_id, url, fetched_at, body_text, body_chars, state, failure_code, body_source, body_attempts, extract_path)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         on conflict(item_id) do update set
           source_id=excluded.source_id, url=excluded.url, fetched_at=excluded.fetched_at,
           body_text=excluded.body_text, body_chars=excluded.body_chars,
           state=excluded.state,
-          failure_code=excluded.failure_code, body_source=excluded.body_source, body_attempts=excluded.body_attempts
+          failure_code=excluded.failure_code, body_source=excluded.body_source, body_attempts=excluded.body_attempts, extract_path=excluded.extract_path
       `).run(
         document.itemId,
         document.sourceId,
@@ -201,7 +202,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         document.state,
         document.failureCode ?? null,
         document.bodySource ?? null,
-        document.bodyAttempts ?? null
+        document.bodyAttempts ?? null,
+        document.extractPath ?? null
       )
     },
 
@@ -465,6 +467,7 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   addColumnIfMissing(db, 'news_sentiment', 'scored_language', 'text')
   addColumnIfMissing(db, 'news_document', 'body_source', 'text')
   addColumnIfMissing(db, 'news_document', 'body_attempts', 'integer')
+  addColumnIfMissing(db, 'news_document', 'extract_path', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'reason_text', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'reason_state', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'title_translation_state', 'text')

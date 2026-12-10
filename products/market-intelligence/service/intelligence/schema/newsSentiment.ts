@@ -384,6 +384,11 @@ export type NewsDocumentRecord = {
   bodySource?: 'article' | 'search-result' | 'list-summary'
   /** 已经补过几次正文（2026-12-10：入库一次、评分前一次，两次都失败就不再碰）。旧行 NULL＝没记录。 */
   bodyAttempts?: number
+  /**
+   * 正文是怎么拿到的（2026-12-10）：`structured` = 走源自家的结构化接口（如广场帖的内容口），
+   * `generic` = 回落通用 HTML 抽取。旧行 NULL＝没记录（那时没分这两条路）。
+   */
+  extractPath?: 'structured' | 'generic'
 }
 
 /** 查询时的窗口与范围；scope=market 表示全市场。 */

@@ -73,6 +73,21 @@ describe('补正文的三条路', () => {
     expect(document?.failureCode).toContain('403')
   })
 
+  it('marks the structured path when the source has its own content endpoint', async () => {
+    // 广场帖：网页地址 → 自家内容口取 bodyTextOnly，这条算 structured。
+    const { service: enrich, store } = service({
+      items: [item({ sourceId: 'binance-square-news', url: 'https://www.binance.com/en/square/post/394508215661144' })]
+    })
+    await enrich.enrichItems({ itemIds: ['item-a'] })
+    expect(store.getDocument('item-a')?.extractPath).toBe('structured')
+  })
+
+  it('marks the generic path for a plain news page', async () => {
+    const { service: enrich, store } = service({})
+    await enrich.enrichItems({ itemIds: ['item-a'] })
+    expect(store.getDocument('item-a')?.extractPath).toBe('generic')
+  })
+
   it('searches at most once per run, even when several items need it', async () => {
     // 一次运行最多 1 次搜索（用户/Chief 2026-12-10）：第二条新闻不再搜，走列表摘要或失败。
     let searches = 0

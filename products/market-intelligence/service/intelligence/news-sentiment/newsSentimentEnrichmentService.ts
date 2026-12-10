@@ -107,6 +107,9 @@ export function createNewsSentimentEnrichmentService(deps: {
           continue
         }
 
+        // 抽取路径：走自家结构化接口（广场帖 / 公告的内容口，`fetchUrl !== url`）算 `structured`，
+        // 直接抓新闻网页再抽 HTML 算 `generic`。两条路都留着通用抽取做兜底，标记只为事后归因。
+        const extractPath: 'structured' | 'generic' = fetchUrl !== url ? 'structured' : 'generic'
         try {
           const response = await deps.fetchArticle(fetchUrl)
           if (response.status < 200 || response.status >= 300) {
@@ -137,7 +140,8 @@ export function createNewsSentimentEnrichmentService(deps: {
             bodyChars: extracted.chars,
             state: extracted.state,
             ...(extracted.chars === 0 ? { failureCode: 'empty-body' } : { bodySource: 'article' as const }),
-            bodyAttempts: attemptsOf(existingDocument) + 1
+            bodyAttempts: attemptsOf(existingDocument) + 1,
+            extractPath
           })
           // 计数按**可用性**分，不按状态名：`too-short` 带 50 字以上正文时算可用（偏短）。
           if (isNewsBodyUsable({ state: extracted.state, bodyText: extracted.text, bodyChars: extracted.chars })) available += 1
