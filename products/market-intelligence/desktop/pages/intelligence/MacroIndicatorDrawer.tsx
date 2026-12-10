@@ -352,7 +352,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                 {...(series.currentMeetingDate ? { meetingDates: [series.currentMeetingDate, ...(series.following ? [series.following.meetingDate] : [])] } : {})}
                 events={eventMarks} height={plotHeight} width={plotWidth}
                 latest={delta === undefined ? {} : { changeBp: delta }}
-                text={expectationChartText(text, policyText.shortOutcomes)} />
+                text={expectationChartText(text, policyText.shortOutcomes, locale)} />
               : points.length
                 // 有数据、只是还没量到格子：什么都不画，容器自己占位。别把它画成「没有数据」。
                 ? null

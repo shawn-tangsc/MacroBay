@@ -84,7 +84,7 @@ export function ExpectationPanel({ locale, policyText, policyReading, releaseEve
           {...(series.currentMeetingDate ? { meetingDates: [series.currentMeetingDate, ...(series.following ? [series.following.meetingDate] : [])] } : {})}
           events={series.eventMarks} height={plotHeight} width={plotWidth}
           latest={delta === undefined ? {} : { changeBp: delta }}
-          text={expectationChartText(text, policyText.shortOutcomes)} />
+          text={expectationChartText(text, policyText.shortOutcomes, locale)} />
         : series.points.length > 0 ? null
           : policyReading
             ? <StateView state="empty" reasonCode="nothing-in-window" />

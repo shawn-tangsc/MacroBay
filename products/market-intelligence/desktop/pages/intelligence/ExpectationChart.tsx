@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { helpTrigger } from '@platform/ui/components/popover'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellCompactInstant, formatShellDay } from '@platform/ui/time/shellTimeFormat'
 
@@ -64,10 +65,19 @@ export type ExpectationChartText = Readonly<{
   /** 图例只放名字+日期，解释进图注（界面设计 2026-12-10 签字）。 */
   legendCurrent: string
   legendFollowing: string
-  /** 宽档图注：两句版（实线＝本场、虚线＝下一场）。 */
+  /** 宽档 ⓘ 的第一句：实线＝本场、虚线＝下一场。 */
   seriesNote: string
   /** 窄档只说画着了的那条：窄档不画本场线，写成两句就是错的。 */
   seriesNoteNarrow: string
+  /**
+   * ⓘ 的第二句：两场之间没有点就是断开留空，不是缺数据。
+   *
+   * 可选：调用方给全（生产走 `expectationChartText`）；只缺这两句时图照样画，只是没有那颗 ⓘ，
+   * 不许为了它把图整个炸掉。
+   */
+  seriesGapNote?: string
+  /** 窄档的同一句（不提「两场」）。 */
+  seriesGapNoteNarrow?: string
   /** <3 点时只显示当前值 + 这一句，不画线。 */
   justOpened: string
   /** 源是通的、但这一场盘口刚开市：替代「无历史可比」。 */
@@ -106,12 +116,13 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
   const [tipHeight, setTipHeight] = useState(0)
 
   /**
-   * 图例 / 窄档小字 / 宽档图注是 **SVG 外面的一行 HTML**（界面设计 2026-12-10）：
-   * 它们一旦画在 SVG 里就占绘图区坐标，会议日标签落在任意 x 都会和图例撞（y 只差 2px）。
-   * 移出去之后它们跟盒子走，图高变化也不用改坐标——代价是绘图区让出这两行的高度。
+   * 图例 / 窄档小字是 **SVG 外面的一行 HTML**（界面设计 2026-12-10）：画在 SVG 里就占绘图区坐标，
+   * 会议日标签落在任意 x 都可能和图例撞（y 只差 2px）。说明句不进正文，收进行末端那颗 ⓘ
+   * （用户 2026-11-10：说明性文字一律进 ⓘ），所以下面不再有第二行。
+   *
+   * 行高按那颗 ⓘ 算：`IconButton sm` 是 22（尺寸是闭集），再留 6 与图分开。
    */
-  const TOPLINE_ROW_PX = Math.ceil(11 * 1.5) + 6
-  const CAPTION_ROW_PX = Math.ceil(11 * 1.5) + 6
+  const TOPLINE_ROW_PX = 22 + 6
   const narrow = Math.floor(width) < EXPECTATION_NARROW_PX
   const hasFollowing = (following?.points.length ?? 0) > 0
   const currentMeetingDate = meetingDates?.[0]
@@ -119,8 +130,7 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
   const showTopline = narrow
     ? hasFollowing
     : currentMeetingDate !== undefined || followingMeetingDate !== undefined
-  const showCaption = !narrow && hasFollowing
-  const chartHeight = Math.max(1, height - (showTopline ? TOPLINE_ROW_PX : 0) - (showCaption ? CAPTION_ROW_PX : 0))
+  const chartHeight = Math.max(1, height - (showTopline ? TOPLINE_ROW_PX : 0))
   const geometry = useMemo(
     () => computeExpectationGeometry({ points, following, meetingDates, events, height: chartHeight, width, timeZone }),
     [points, following, meetingDates, events, chartHeight, width, timeZone]
@@ -171,6 +181,8 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
    * 宽档图例的两项：名字来自文案键，日期取当次快照里那两场会议的实际日期。
    * 窄档不画横排图例（只留图上一行小字）：本就没有本场线，列两场反而误导。
    */
+  const helpLines = (narrow ? [text.seriesGapNoteNarrow] : [text.seriesNote, text.seriesGapNote])
+    .filter((line): line is string => line !== undefined)
   const legendItems = narrow ? [] : [
     ...(meetingDates?.[0] === undefined
       ? []
@@ -246,12 +258,17 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
     onPointerLeave={() => setSelection(null)}
     onKeyDown={onKeyDown}
   >
-      {/* 「这张图是什么」整层在 SVG 外面：图例（宽档）或小字（窄档）。SVG 里只留数据标签。 */}
+      {/* 「这张图是什么」整层在 SVG 外面：图例（宽档）或小字（窄档）。SVG 里只留数据标签。
+          说明句（哪条线是哪一场、留空不插值）不铺正文，收在行末那颗 ⓘ 里。 */}
       {showTopline
         ? <div className="mk-plot__topline">
           {narrow
             ? <span className="mk-plot__series-note">{text.seriesNoteNarrow}</span>
             : legendItems.map((item) => <span key={item.key} className="mk-plot__legend-item">{item.label}</span>)}
+          <span className="mk-plot__topline-action">
+            {/* 平台统一入口：读屏名是平台那句「查看说明」，浮层里放已经解析好的句子。 */}
+            {helpLines.length === 0 ? null : helpTrigger({ lines: helpLines })}
+          </span>
         </div>
         : null}
       <svg className="mk-plot__svg" width={geometry.W} height={geometry.H}
@@ -329,9 +346,6 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
           <circle cx={selected.x} cy={selected.y} r={3.5} fill="var(--accent)" />
         </g> : null}
       </svg>
-
-      {/* 宽档图注：两句版在 SVG 下面一行，跟着盒子走（不再写 H-4 这种图内坐标）。 */}
-      {showCaption ? <div className="mk-plot__caption">{text.seriesNote}</div> : null}
 
     <div
       className="mk-tip"

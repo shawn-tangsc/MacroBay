@@ -1,4 +1,4 @@
-import { formatShellDay } from '@platform/ui/time/shellTimeFormat'
+import { formatShellCompactInstant, formatShellDay, shellTimeFormatPolicy } from '@platform/ui/time/shellTimeFormat'
 
 import type { ExpectationEvent, ExpectationPoint } from './ExpectationChart'
 
@@ -23,7 +23,8 @@ const TIP_OFFSET = 10
 /** 窄档：只画下一场那条，图例改成图上一行小字（界面设计 2026-12-10 签字）。 */
 export const EXPECTATION_NARROW_PX = 360
 /** 圆点最小间距：密度超过它就并进前一个点，否则一串圆点糊成第二条线。 */
-export const EXPECTATION_DOT_GAP_PX = 6
+/** 关键点之间的最小间距：比这更近的两个点只留前一个。 */
+export const EXPECTATION_DOT_MIN_GAP_PX = 24
 
 
 export const EVENT_LABEL_MAX_WIDTH = 160
@@ -130,9 +131,14 @@ export function computeExpectationGeometry(input: Readonly<{
     const absoluteMax = axisPoints.reduce((most, point) => Math.max(most, Math.abs(point.bp)), 0)
     const min = axisPoints.reduce((least, point) => Math.min(least, point.bp), Number.POSITIVE_INFINITY)
     const positiveOnly = min >= 0
-    const span = Math.max(30, Math.ceil((absoluteMax * 1.25) / 10) * 10)
-    const HI = span
-    const LO = positiveOnly ? 0 : -span
+    /**
+     * **刻度必须是整档**（用户 2026-12-10「怎么改成这个了」：图上出现 +23、+8）：以前从 min/max
+     * 直接切四等分，25 的一半就是 12.5，舍入后印出 +23/+8 这种没有意义的刻度。
+     * 现在按 5/10/15/20/25/50 里第一个「档数不超过 4」的步长取整，并且 **0 一定在轴上**。
+     */
+    const step = [5, 10, 15, 20, 25, 50, 100].find((candidate) => (absoluteMax * 1.15) / candidate <= 4) ?? 100
+    const HI = Math.max(step, Math.ceil(absoluteMax / step) * step)
+    const LO = positiveOnly ? 0 : -Math.max(step, Math.ceil(Math.abs(min) / step) * step)
     const Y = (value: number): number => T0 + ((HI - value) / (HI - LO)) * (H - T0 - B)
 
     const bins = binExpectationPoints(points, plotW, domain)
@@ -205,21 +211,36 @@ export function computeExpectationGeometry(input: Readonly<{
     })
 
     // 圆点：最小间距抽样，密到间距以下就并进前一个点。
+    /**
+     * **折线为主，只给关键点打点**（用户 2026-12-10「点太密，看不出是曲线」）：68 个十分钟点上
+     * 每点一个圆点，读出来是一排等距的点而不是一条线。这里只标首、末与局部极值，且彼此至少隔 24px。
+     */
     const dotsOf = (values: readonly (number | null)[]): readonly Readonly<{ x: number; y: number }>[] => {
+      const present = values.flatMap((value, index) => (value === null ? [] : [{ index, value }]))
+      if (present.length === 0) return []
+      const key = new Set<number>([present[0]!.index, present[present.length - 1]!.index])
+      for (let position = 1; position < present.length - 1; position += 1) {
+        const before = present[position - 1]!.value
+        const here = present[position]!.value
+        const after = present[position + 1]!.value
+        if ((here - before) * (after - here) < 0) key.add(present[position]!.index)
+      }
       const dots: Array<Readonly<{ x: number; y: number }>> = []
       let lastX = Number.NEGATIVE_INFINITY
-      for (let index = 0; index < values.length; index += 1) {
-        const value = values[index]
-        if (value === null) continue
+      for (const index of [...key].sort((left, right) => left - right)) {
         const x = binX(index)
-        if (x - lastX < EXPECTATION_DOT_GAP_PX) continue
-        dots.push({ x, y: Y(value) })
+        if (x - lastX < EXPECTATION_DOT_MIN_GAP_PX) continue
+        dots.push({ x, y: Y(values[index]!) })
         lastX = x
       }
+      // 末点一定要在：它是最新读数，被间距规则挤掉就少了一个锚。
+      const tail = present[present.length - 1]!
+      if (dots.at(-1)?.x !== binX(tail.index)) dots.push({ x: binX(tail.index), y: Y(tail.value) })
       return dots
     }
 
-    const ticks = positiveOnly ? [0, HI / 4, HI / 2, HI * 0.75, HI] : [LO, LO / 2, 0, HI / 2, HI]
+    const ticks: number[] = []
+    for (let value = LO; value <= HI + 1e-9; value += step) ticks.push(Number(value.toFixed(6)))
 
     // Labels are placed right to left so the later ones keep their leader; 8px between labels, never
     // outside the plot. The same rule the prototype applies, with the measured width replaced by an
@@ -265,5 +286,23 @@ function axisDates(fromMs: number, toMs: number, plotWidth: number, timeZone: st
     const x = edge === 'start' ? L : edge === 'end' ? L + plotWidth : L + fraction * plotWidth
     out.push({ at, x, label, anchor: edge })
   }
-  return out
+  /**
+   * **至少两个标签**（用户 2026-12-10：横轴只有一个 `12-10`）：整段落在同一个自然日时，
+   * 按日期去重会把标签全并成一个，轴就成了「一个日期 + 一条空线」。这一天里两个端点改用时刻，
+   * 跨天的仍用 `MM-DD`——都比「只落一个」更诚实地说明了这段有多长。
+   */
+  if (out.length >= 2) return out
+  const timeLabel = (ms: number): string => {
+    const compact = formatShellCompactInstant(new Date(ms).toISOString(), { timeZone })
+    // `MM-DD HH:mm`（后接时区）里取那一段时刻；取最后一段会拿到时区名。
+    return compact.split(shellTimeFormatPolicy.dateTimeSeparator).find((part) => /^\d{1,2}:\d{2}$/.test(part)) ?? compact
+  }
+  // 首尾的日期不同就各自写日期；相同（同一天）就各写时刻。
+  const head = formatShellDay(new Date(fromMs).toISOString(), timeZone) ?? ''
+  const tail = formatShellDay(new Date(toMs).toISOString(), timeZone) ?? ''
+  const sameDay = head !== '' && head === tail
+  return [
+    { at: new Date(fromMs).toISOString(), x: L, label: sameDay ? timeLabel(fromMs) : (head.slice(5) || timeLabel(fromMs)), anchor: 'start' as const },
+    { at: new Date(toMs).toISOString(), x: L + plotWidth, label: sameDay ? timeLabel(toMs) : (tail.slice(5) || timeLabel(toMs)), anchor: 'end' as const }
+  ]
 }

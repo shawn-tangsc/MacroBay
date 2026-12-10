@@ -10,6 +10,7 @@ import {
 } from '../../../contracts/policyPath'
 import type { ExpectationChartText, ExpectationPoint } from './ExpectationChart'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
+import { expectationChartCopy } from './expectationChartCopy'
 
 /**
  * 期望曲线的输入：**只吃读数与事件**，与容器宽高无关。
@@ -53,8 +54,10 @@ export type ExpectationSeries = Readonly<{
  */
 export function expectationChartText(
   text: MacroIndicatorDrawerText,
-  shortOutcomes: Readonly<Record<PolicyPathOutcome, string>>
+  shortOutcomes: Readonly<Record<PolicyPathOutcome, string>>,
+  locale: 'zh-CN' | 'en-US'
 ): ExpectationChartText {
+  const copy = expectationChartCopy[locale]
   return {
     aria: text.chartAria,
     outcomes: shortOutcomes,
@@ -66,6 +69,8 @@ export function expectationChartText(
     legendFollowing: text.rateLegendFollowing,
     seriesNote: text.rateSeriesNote,
     seriesNoteNarrow: text.rateSeriesNoteNarrow,
+    seriesGapNote: copy.seriesGapNote,
+    seriesGapNoteNarrow: copy.seriesGapNoteNarrow,
     justOpened: text.rateJustOpened,
     notComparable: text.rateNotComparable
   }
