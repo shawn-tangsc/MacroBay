@@ -110,6 +110,8 @@ export type WorkLogStoreOptions = Readonly<{
 
 /** 正文保留天数：唯一出处是结论保留策略（14 天），这里只换算，不写死数字。 */
 export type WorkLogStore = Readonly<{
+  /** 跨库正文解析装配口（`WorkLogReaderWithBodyResolver` 那一份）：装配根拿到日历库后注入。 */
+  setInterpretationBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
   /** **唯一写入口**：所有行都从这里进库（W1–W6 都不许自己拼 SQL）。 */
   appendWorkLog: (entry: WorkLogEntryInput) => WorkLogAppendedEntry
   /**

@@ -59,6 +59,11 @@ export type WorkLogDetail = Readonly<{
 
 export type WorkLogReader = Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>
 
+/** 带跨库正文解析装配口的读口（装配根用它把日历库接进来）。 */
+export type WorkLogReaderWithBodyResolver = WorkLogReader & Readonly<{
+  setInterpretationBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
+}>
+
 function parseJson(raw: unknown): Readonly<Record<string, unknown>> {
   if (typeof raw !== 'string' || raw === '') return Object.freeze({})
   try {
@@ -69,7 +74,11 @@ function parseJson(raw: unknown): Readonly<Record<string, unknown>> {
   }
 }
 
-export function createWorkLogReader(database: DatabaseSync): WorkLogReader {
+export function createWorkLogReader(
+  database: DatabaseSync,
+  /** 跨库正文解析（用户 2026-12-11）：殿行在分析库、解读表在日历库。装配根注入，reader 不自己开库。 */
+  options?: Readonly<{ interpretationBody?: (detailRef: Readonly<Record<string, unknown>>) => string | undefined }>
+): WorkLogReaderWithBodyResolver {
   function statusSummary(): readonly WorkLogActorStatus[] {
     // 只看每条链的最新一行（按 work_key 取 max(seq) 折叠）：一条已经 succeeded 的工作，
     // 它早先那行 running 不该还被算成「进行中」。
@@ -206,6 +215,15 @@ export function createWorkLogReader(database: DatabaseSync): WorkLogReader {
    */
   function bodyOf(detailRef: Readonly<Record<string, unknown>>): Readonly<{ text: string }> | undefined {
     if (detailRef.table !== 'mi_macro_calendar_event_interpretation') return undefined
+    /**
+     * 跨库：殿行在分析库、解读表在日历库（2026-12-11 真机）。装配根注入的解析器优先；
+     * 它返回 undefined（行不在、库没接）就**不给 body 字段**，殿不画空白冒充「读到了」。
+     */
+    const injected = bodyResolver
+    if (injected !== undefined) {
+      const text = injected(detailRef)
+      return text === undefined || text.trim() === '' ? undefined : Object.freeze({ text })
+    }
     const eventKey = detailRef.interpretationEventKey
     const dataKey = detailRef.dataKey
     if (typeof eventKey !== 'string' || typeof dataKey !== 'string') return undefined
@@ -219,6 +237,8 @@ export function createWorkLogReader(database: DatabaseSync): WorkLogReader {
       return undefined
     }
   }
+
+  let bodyResolver = options?.interpretationBody
 
   function detail(workKey: string): WorkLogDetail {
     const rows = database.prepare(`select * from ${workLogPolicy.table} where work_key=? order by revision asc, seq asc`).all(workKey) as Record<string, unknown>[]
@@ -237,5 +257,11 @@ export function createWorkLogReader(database: DatabaseSync): WorkLogReader {
     return Object.freeze({ workKey, items, bodyState: 'ok', ...(body === undefined ? {} : { body }) })
   }
 
-  return Object.freeze({ statusSummary, list, detail })
+  return Object.freeze({
+    statusSummary, list, detail,
+    /** 装配根在拿到两个库之后调它（分析库的殿读口 + 日历库的解读表）。 */
+    setInterpretationBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined): void => {
+      bodyResolver = resolver
+    }
+  })
 }

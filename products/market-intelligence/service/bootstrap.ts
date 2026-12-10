@@ -1,4 +1,5 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import { interpretationBodyResolverOf } from './intelligence/store/workLogInterpretationBody'
 import type { JobRuntime } from '@platform/jobs'
 import { getNotificationRuntime } from '@platform/notifications'
 import type { EventBusRuntime } from '@platform/message-bus'
@@ -544,6 +545,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // The dashboard's 市场状态 block reads the collected macro series (synthetic dollar, gold) here.
   // Gold's 最新 cell additionally reads the live tick, which is reported beside the stored level and
   // is read by no window: the returns in this snapshot are computed from stored points alone.
+  // 殿行正文跨库读口（解读表在日历库、殿行在分析库）：解析器抽在独立模块里，这里只注入。
+  intelligenceModule.marketAnalysisRuntime.repository.workLogRead.setInterpretationBodyReader?.(
+    interpretationBodyResolverOf(macroCalendarBackend.storage.database))
   const macroMarketSnapshot = createMacroMarketSnapshotQuery({
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
