@@ -32,10 +32,35 @@ export const crossAssetMarketEventLinePolicy = Object.freeze({
   importance: 'high' as const
 })
 
+
+/**
+ * 只有日期的事件**不许画在时间轴上**（2026-12-10 用户报「CPI 落在 11:00」的根因）。
+ *
+ * 库里 `US.CORE_CPI.NSA.YOY` 在 12-10 有两行：一行 `scheduled_at = ''`、`time_precision = 'date'`
+ * （BLS 官方只给日期），另一行 0xrouter 的 13:30Z。上游把「只有日期」的表现成
+ * `<日期>T00:00:00.000Z`——一个**有限但错**的时刻，所以「NaN 才拒」的那道闸拦不住它，
+ * 它就被画在当天零点（北京 08:00）、并且因为还没发布而是虚线。
+ *
+ * 判据用来源自己的 `timePrecision`：`date` = 没有时刻，不参与时间轴。返回 true 表示已拒并记账。
+ */
+function rejectedForHavingNoInstant(event: Readonly<{ eventKey: string; title: string; scheduledAt: string; timePrecision?: string }>): boolean {
+  if (event.timePrecision !== 'date') return false
+  console.log(JSON.stringify({
+    marker: 'MI_CURVE_EVENT_NO_INSTANT',
+    eventKey: event.eventKey,
+    title: event.title,
+    scheduledAt: event.scheduledAt,
+    reason: 'date-only'
+  }))
+  return true
+}
+
 /** The provider's own name for the release, and where other surfaces can look it up again. */
 function readEvent(value: unknown): Readonly<{
   eventKey: string; title: string; countryCode: string | null; eventType: string
   importance: string; scheduledAt: string; providerActual?: unknown
+  /** `minute` = 有真实发布时刻；`date` = 只有日期（没有时刻）。 */
+  timePrecision?: string
   eventNameKey?: string
   officialEventKey?: string
 }> | undefined {
@@ -49,6 +74,7 @@ function readEvent(value: unknown): Readonly<{
     eventType: typeof record.eventType === 'string' ? record.eventType : '',
     importance: typeof record.importance === 'string' ? record.importance : '',
     scheduledAt: typeof record.scheduledAt === 'string' ? record.scheduledAt : '',
+    ...(typeof record.timePrecision === 'string' ? { timePrecision: record.timePrecision } : {}),
     ...(record.providerActual === undefined ? {} : { providerActual: record.providerActual }),
     ...(typeof record.eventNameKey === 'string' ? { eventNameKey: record.eventNameKey } : {}),
     ...(officialLink && typeof officialLink.officialEventKey === 'string' ? { officialEventKey: officialLink.officialEventKey } : {})
@@ -96,6 +122,7 @@ export function crossAssetMarketEventSources(values: readonly unknown[], officia
      * 同一分钟只留一条线。
      */
     if (event.eventNameKey === optionsExpiryEventNameKey) {
+      if (rejectedForHavingNoInstant(event)) continue
       if (event.officialEventKey !== undefined && official.has(event.officialEventKey)) continue
       const atMs = Date.parse(event.scheduledAt)
       if (!Number.isFinite(atMs)) continue
@@ -111,6 +138,7 @@ export function crossAssetMarketEventSources(values: readonly unknown[], officia
     if (event.countryCode !== crossAssetMarketEventLinePolicy.countryCode) continue
     if (event.importance !== crossAssetMarketEventLinePolicy.importance) continue
     if (event.officialEventKey !== undefined && official.has(event.officialEventKey)) continue
+    if (rejectedForHavingNoInstant(event)) continue
     const atMs = Date.parse(event.scheduledAt)
     /**
      * 没有时刻的事件**一律不画**，并留一行诊断（2026-12-10）。
