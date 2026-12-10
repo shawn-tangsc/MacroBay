@@ -131,8 +131,8 @@ describe('registerIntelligenceJobs', () => {
       registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
       enqueueDefinition
     } as unknown as JobRuntime
-    const scoreItems = vi.fn(async (_input: Record<string, unknown>) => ({
-      processed: 1, model: 0, rules: 1, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0, unscored: {}
+    const scoreItems = vi.fn(async (_input: { itemIds?: string[]; limit?: number; rebuild?: boolean; suppressArrivalNotices?: boolean }) => ({
+      processed: 1, model: 0, rules: 1, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0, unscored: {}, escalated: {}
     }))
     const enrichItems = vi.fn(async (_input: Record<string, unknown>) => ({ processed: 1, available: 1, tooShort: 0, failed: 0, skipped: 0 }))
     registerIntelligenceJobs(jobRuntime, {

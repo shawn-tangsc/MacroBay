@@ -209,6 +209,14 @@ export function registerIntelligenceJobs(
       await context.log({ level: 'warn', message: 'News sentiment service unavailable.' })
       return
     }
+    // **评分前再补一次正文**（用户 2026-12-10：尽量每条都有正文；每条总共两次机会，入库一次、这里一次）。
+    // 只补「还没有可用正文」的那几条，有上限，坏了不拖住这一轮；补不到就交给评分侧按缺正文处理。
+    if (!input.rebuild) {
+      const enriched = await deps.newsSentiment.enrichItems({ ...(input.itemIds === undefined ? {} : { itemIds: input.itemIds }), limit: 10 })
+      if (enriched.processed > 0) {
+        await context.log({ level: 'info', message: `Pre-score body top-up: ${enriched.available} available, ${enriched.tooShort} short, ${enriched.failed} failed.` })
+      }
+    }
     const result = await deps.newsSentiment.scoreItems({
       ...(input.rebuild ? { limit: 500 } : { itemIds: input.itemIds, limit: input.limit }),
       ...(input.rebuild ? { rebuild: true } : {}),
