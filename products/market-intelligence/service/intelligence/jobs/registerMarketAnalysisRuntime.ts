@@ -47,8 +47,8 @@ import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
-import { createSignalScanRunner } from '../signals/signalScanRunner'
-import { createRuntimeMarketStateNotifications } from '../signals/marketStateNotificationWiring'
+import type { SignalsQueuedNotice } from '../signals/signalScanRunner'
+import { createRuntimeSignalScanRunner } from '../signals/signalScanWiring'
 import { createSessionSlotChecks } from './analysisSessionSlotChecks'
 import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
 import { isMarketAnalysisEnabled, isMarketAnalysisModelSet, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '../application/marketAnalysisSettings'
@@ -153,6 +153,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   crossAssetQuery?: (input: { range: '1h' | '24h' | '7d'; asOf: string }) => unknown
   /** 殿写入：装配层传进来的写入口（写失败只记日志，不影响结论）。 */
   recordDragonHall?: AnalysisOrchestratorDeps['recordDragonHall']
+  /** 一批信号入队之后的回调（2026-12-10）：待升级表靠它把行标成已处理；缺省＝没人要，扫描照常。 */
+  onSignalsQueued?: (notice: SignalsQueuedNotice) => void
 }>): MarketAnalysisRuntime {
   const now = input.now ?? (() => new Date().toISOString())
   const timeZone = input.timeZone ?? (() => 'UTC')
@@ -471,18 +473,16 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       getRun: (id) => repository.getRun(id)
     })
   })
-  // 市场状态通知相位的那层薄皮在 `signals/marketStateNotificationWiring`（装配文件只许变短）。
-  const marketStateNotifications = createRuntimeMarketStateNotifications({
-    database: analysisSqlite.database,
-    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification }),
-    getCrossAssetQuery: () => crossAssetQuery
-  })
-  const runSignalScan = createSignalScanRunner({
+  // 扫描器与通知相位的装配在 `signals/signalScanWiring`（装配文件只许变短）。
+  const runSignalScan = createRuntimeSignalScanRunner({
     now,
     querySignals: query => input.publicQueryService.queryModuleSignals(query),
     requestAnalysis: request => requestSignalAnalysis(request),
     log: async input => { await jobLog?.(input) },
-    ...(marketStateNotifications === undefined ? {} : { marketStateNotifications })
+    database: analysisSqlite.database,
+    getCrossAssetQuery: () => crossAssetQuery,
+    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification }),
+    ...(input.onSignalsQueued === undefined ? {} : { onSignalsQueued: input.onSignalsQueued })
   })
 
   return {

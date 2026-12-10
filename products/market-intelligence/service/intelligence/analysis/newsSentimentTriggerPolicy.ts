@@ -72,6 +72,19 @@ export function newsSentimentEscalationDedupeKey(itemId: string): string {
   return `item:${itemId}`
 }
 
+/**
+ * 从去重键反解条目 id：`item:<itemId>`。
+ *
+ * 格式只有这一处知识——入队之后要靠它把待升级行标成已处理；两条各写一份 split，前缀一改就静默错。
+ * 不像这个键形（别的模块信号、故事键）就返回 `undefined`：调用方据此跳过，不猜。
+ */
+export function itemIdOfEscalationDedupeKey(dedupeKey: string): string | undefined {
+  const prefix = 'item:'
+  if (!dedupeKey.startsWith(prefix)) return undefined
+  const itemId = dedupeKey.slice(prefix.length)
+  return itemId.length === 0 ? undefined : itemId
+}
+
 export type NewsSentimentEscalationRow = Readonly<{
   itemId: string
   /** 升级那一行记下的发布时间。**缺了不许拿 `createdAt` 冒充**（Chief 2026-12-10）。 */

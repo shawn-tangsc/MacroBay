@@ -39,6 +39,7 @@ import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from './n
 import { setNewsSentimentAnalysisTrigger } from './news-sentiment/newsSentimentAutoAnalysisReader'
 import { createNewsSentimentSignalQuery, newsSentimentSignalOf, newsSentimentSignalWindow } from './signals/newsSentimentSignals'
 import { newsSentimentSignalReaders } from './signals/newsSentimentSignalReaders'
+import { newsSentimentEscalationHandoff } from './signals/newsSentimentEscalationHandoff'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
 import type { createIntelligencePipeline } from './application/intelligencePipeline'
@@ -430,6 +431,7 @@ export function createIntelligenceRuntimes(input: {
     // 模块闸读的那一份：按账本行的归并键取这条新闻的最新判定（不按组取）。
     latestNewsSentimentByStoryKey: (storyKey, asOf) => newsSentimentExposure.store?.getLatestSentimentByStoryKey(storyKey, asOf),
     ...(newsAnalysisBaseline === undefined ? {} : { newsAnalysisBaseline }),
+    onSignalsQueued: newsSentimentEscalationHandoff(() => newsSentimentExposure.store, () => new Date().toISOString()),
     ...(hooks?.submitNotification ? { submitNotification: hooks.submitNotification } : {}),
     // 冻结前联网取证（A 方案）：平台搜索口的透传。没接就没有这一步，接了才真出网。
     ...(hooks?.searchWeb === undefined ? {} : {

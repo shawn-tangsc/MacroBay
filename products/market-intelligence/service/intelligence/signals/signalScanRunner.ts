@@ -62,6 +62,19 @@ export type SignalScanRunnerDependencies = Readonly<{
   }>) => Promise<void>
   /** 通知相位（腿状态 + 换人）；缺省 = 这条相位不接（headless 与旧装配）。 */
   marketStateNotifications?: MarketStateNotificationDependencies
+  /**
+   * 一批信号**已经入队**之后的通知（用户 2026-12-10）：待升级表靠它把行标成已处理。
+   *
+   * 只在 `requestAnalysis` 返回之后调用，抛异常也不影响扫描——回调整体是记账，不是判据。
+   * 缺省 = 没人要这个通知（headless 与旧装配），扫描照常。
+   */
+  onSignalsQueued?: (notice: SignalsQueuedNotice) => void
+}>
+
+/** 一批信号交给分析入口之后的事实：交给谁、结果是什么。 */
+export type SignalsQueuedNotice = Readonly<{
+  signals: readonly SignalWithWindow[]
+  outcome: SignalAnalysisOutcome
 }>
 
 /**
@@ -135,6 +148,16 @@ export function createSignalScanRunner(deps: SignalScanRunnerDependencies) {
       try {
         const outcome = await deps.requestAnalysis({ signals: batch.signals, groupType: batch.groupType })
         if (outcome.state === 'queued') queued += 1
+        // 入队之后才记账：这是「一条升级只入队一次」的唯一时机（见 newsSentimentEscalationHandoff）。
+        try {
+          deps.onSignalsQueued?.({ signals: batch.signals, outcome })
+        } catch (error) {
+          await deps.log({
+            level: 'warn',
+            message: 'Market analysis signal scan: post-queue notification failed',
+            metadata: { moduleId: batch.moduleId, error: error instanceof Error ? error.message : String(error) }
+          })
+        }
       } catch (error) {
         // One batch failing must not take the others down, but it must not vanish either: a batch
         // that disappeared leaves `queued` short by one and nothing else, and the reader who later
