@@ -57,6 +57,14 @@ describe('channel_delivery_record 工具', () => {
     expect([...names].sort((left, right) => left.localeCompare(right))).toEqual(names)
   })
 
+  it('d2 ask_bot 由调用方注入后就在同一份清单里（合并后只有这一处注册）', () => {
+    setProductMcpToolSource(() => [])
+    const askBot = { name: 'ask_bot', description: 'x', inputSchema: { type: 'object', properties: {} }, call: async () => ({ content: [] }) }
+    const names = resolveBypassTools({}, [askBot as never]).map((entry) => entry.name)
+    expect(names).toContain('ask_bot')
+    expect(names).toContain(CHANNEL_DELIVERY_RECORD_TOOL_NAME)
+  })
+
   it('e 工具说明里写清了三态怎么读（模型据此才敢说「不知道到没到」）', () => {
     const description = tool().description ?? ''
     expect(description).toContain('unknown-after-send')
