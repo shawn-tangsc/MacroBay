@@ -24,7 +24,7 @@ export type PostWorkflowContext = Readonly<{
   caller: Readonly<{ sessionId?: string; dispatchId?: string }>
   ask: (text: string) => Promise<string>
   /** 投一条到发起会话；`key` 用来区分两次投递（成稿 / 署名）的幂等。 */
-  deliver: (text: string, key: string) => Promise<void>
+  deliver: (text: string, key: string, source: Readonly<{ sourceType: string; sourceId: string }>) => Promise<void>
 }>
 
 export type PostWorkflowOutcome =
@@ -33,6 +33,12 @@ export type PostWorkflowOutcome =
   | Readonly<{ status: 'duplicate' }>
 
 export const POST_WORKFLOW_MAX_ASKS = 3
+
+/**
+ * 投递来源标识（唯一常量，别散在调用点）：频道出口按它写入 `channel_delivery_attempts` 的
+ * `source_type`，祖师爷才能按某条判断反查「这帖子发没发」。`source_id` 用这单的 `requestKey`。
+ */
+export const POST_DELIVERY_SOURCE_TYPE = 'askbot-post'
 
 export function questionOne(goal: string): string {
   return [
@@ -44,6 +50,10 @@ export function questionOne(goal: string): string {
 }
 
 export const QUESTION_TWO = '另外，把这一稿的判断过程单独交我一份，不进正文；没有就回空。'
+
+function sourceOf(context: PostWorkflowContext): Readonly<{ sourceType: string; sourceId: string }> {
+  return Object.freeze({ sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
+}
 
 export function createPostWorkflow(input: Readonly<{ workLog: Pick<WorkLogStore, 'appendWorkLog'>; now?: () => number }>): Readonly<{
   run: (context: PostWorkflowContext) => Promise<PostWorkflowOutcome>
@@ -66,9 +76,9 @@ export function createPostWorkflow(input: Readonly<{ workLog: Pick<WorkLogStore,
       }
 
       // 1) 成稿：原样投，不追加、不裁剪。
-      await context.deliver(draft, `${context.requestKey}:post`)
+      await context.deliver(draft, `${context.requestKey}:post`, sourceOf(context))
       // 2) 署名：单独一条，只有一行；用当前角色名，不带「 · 时刻」。
-      await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, `${context.requestKey}:byline`)
+      await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, `${context.requestKey}:byline`, sourceOf(context))
 
       // 3) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
       let processText = (await context.ask(QUESTION_TWO)).trim()

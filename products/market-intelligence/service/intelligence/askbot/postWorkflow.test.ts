@@ -18,7 +18,7 @@ function seeded() {
 
 function context(answers: readonly string[], overrides: Record<string, unknown> = {}) {
   const asked: string[] = []
-  const delivered: Array<{ text: string; key: string }> = []
+  const delivered: Array<{ text: string; key: string; source: { sourceType: string; sourceId: string } }> = []
   let index = 0
   return {
     asked,
@@ -29,7 +29,7 @@ function context(answers: readonly string[], overrides: Record<string, unknown> 
       goal: '这条对持币的人意味着什么',
       caller: { sessionId: 'session-1', dispatchId: 'dispatch-1' },
       ask: async (text: string) => { asked.push(text); const answer = answers[Math.min(index, answers.length - 1)]; index += 1; return answer },
-      deliver: async (text: string, key: string) => { delivered.push({ text, key }) },
+      deliver: async (text: string, key: string, source: { sourceType: string; sourceId: string }) => { delivered.push({ text, key, source }) },
       ...overrides
     }
   }
@@ -48,9 +48,10 @@ describe('巳蛇发帖台', () => {
     expect(asked[0]).toContain('这条对持币的人意味着什么')
     expect(asked[0]).toContain('这是要发给读者的那一条')
     expect(asked[1]).toBe(QUESTION_TWO)
+    // 两次投递都带来源标识：频道出口据此写 attempt 行，祖师爷才能按这条判断反查发没发。
     expect(delivered).toEqual([
-      { text: '标题\n\n正文。', key: 'liuyao-post-1:post' },
-      { text: '—— 巳蛇', key: 'liuyao-post-1:byline' }
+      { text: '标题\n\n正文。', key: 'liuyao-post-1:post', source: { sourceType: 'askbot-post', sourceId: 'liuyao-post-1' } },
+      { text: '—— 巳蛇', key: 'liuyao-post-1:byline', source: { sourceType: 'askbot-post', sourceId: 'liuyao-post-1' } }
     ])
 
     const payload = JSON.parse(String((database.prepare('select payload_json from mi_work_log').get() as Record<string, unknown>).payload_json))
