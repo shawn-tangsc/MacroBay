@@ -11,9 +11,9 @@ MacroBay 的分析不是一个模型单独完成。几个角色分工，平台�
 | --- | --- |
 | 频道应答 | 接住你在频道里的话，判断该自己回还是交给某个角色；安排完先回你一句 |
 | 写帖角色 | 按自己的写法把素材写成成稿；不碰投递、不碰记录 |
-| 市场角色 | 各自守一块：行情状态、宏观发布、资金与流向、永续持仓、重点舆情……各按自己的 skill 出判断 |
-| 平台层 | 问某个角色一句话并拿回正文；把一段文本投到发起这次对话的会话；提供调用者上下文与工作流注册表 |
-| 产品层 | 一个具体工作流，例如「发帖台」：问成稿 → 投出去 → 问判断过程 → 落记录 |
+| 市场角色 | 各自守一块：行情状态、宏观发布、资金与流向、永续持仓、重点舆情……各按自己的方法出判断 |
+| 底座 | 把一句话问给某个角色并拿回正文；把一段文本投回这次对话；不判断正文写了什么 |
+| 产品侧 | 一套固定流程，例如「发帖台」：问成稿 → 投出去 → 问判断过程 → 落记录 |
 
 ## 十二只市场角色
 
@@ -21,9 +21,18 @@ MacroBay 的分析不是一个模型单独完成。几个角色分工，平台�
 
 | | | |
 | --- | --- | --- | --- |
-| <img src="../../assets/brand/agent-rat.jpg" alt="子鼠的徽记" width="64" height="64"><br>**子鼠 · 市场状态**<br>相对强弱与当下状态 | <img src="../../assets/brand/agent-ox.jpg" alt="丑牛的徽记" width="64" height="64"><br>**丑牛 · 日历播报**<br>发布日程与读数 | <img src="../../assets/brand/agent-tiger.jpg" alt="寅虎的徽记" width="64" height="64"><br>**寅虎 · 恐惧贪婪**<br>情绪换档与极端 | <img src="../../assets/brand/agent-rabbit.jpg" alt="卯兔的徽记" width="64" height="64"><br>**卯兔 · 每日简报**<br>一天一期 |
-| <img src="../../assets/brand/agent-dragon.jpg" alt="辰龙的徽记" width="64" height="64"><br>**辰龙 · 宏观发布**<br>一场发布意味着什么 | <img src="../../assets/brand/agent-snake.jpg" alt="巳蛇的徽记" width="64" height="64"><br>**巳蛇 · 审稿发帖**<br>写成稿、过审、落版 | <img src="../../assets/brand/agent-horse.jpg" alt="午马的徽记" width="64" height="64"><br>**午马 · 复盘**<br>尚未启用 | <img src="../../assets/brand/agent-goat.jpg" alt="未羊的徽记" width="64" height="64"><br>**未羊 · 资金面**<br>稳定币与 ETF 净流 |
-| <img src="../../assets/brand/agent-monkey.jpg" alt="申猴的徽记" width="64" height="64"><br>**申猴 · 重点舆情**<br>六源新闻的极性与强度 | <img src="../../assets/brand/agent-rooster.jpg" alt="酉鸡的徽记" width="64" height="64"><br>**酉鸡 · 定时盘口**<br>三个开盘各一次 | <img src="../../assets/brand/agent-dog.jpg" alt="戌狗的徽记" width="64" height="64"><br>**戌狗 · 永续持仓**<br>杠杆在加还是在去 | <img src="../../assets/brand/agent-pig.jpg" alt="亥猪的徽记" width="64" height="64"><br>**亥猪 · 看行情做交易**<br>尚未启用 |
+| <img src="../assets/agents/rat.png" alt="子鼠的徽记" width="64"><br>**子鼠 · 市场状态**<br>相对强弱与当下状态 | <img src="../assets/agents/ox.png" alt="丑牛的徽记" width="64"><br>**丑牛 · 日历播报**<br>发布日程与读数 | <img src="../assets/agents/tiger.png" alt="寅虎的徽记" width="64"><br>**寅虎 · 恐惧贪婪**<br>情绪换档与极端 | <img src="../assets/agents/rabbit.png" alt="卯兔的徽记" width="64"><br>**卯兔 · 每日简报**<br>一天一期 |
+| <img src="../assets/agents/dragon.png" alt="辰龙的徽记" width="64"><br>**辰龙 · 宏观发布**<br>一场发布意味着什么 | <img src="../assets/agents/snake.png" alt="巳蛇的徽记" width="64"><br>**巳蛇 · 审稿发帖**<br>写成稿、过审、落版 | <img src="../assets/agents/horse.png" alt="午马的徽记" width="64"><br>**午马 · 复盘**<br>尚未启用 | <img src="../assets/agents/goat.png" alt="未羊的徽记" width="64"><br>**未羊 · 资金面**<br>稳定币与 ETF 净流 |
+| <img src="../assets/agents/monkey.png" alt="申猴的徽记" width="64"><br>**申猴 · 重点舆情**<br>六源新闻的极性与强度 | <img src="../assets/agents/rooster.png" alt="酉鸡的徽记" width="64"><br>**酉鸡 · 定时盘口**<br>三个开盘各一次 | <img src="../assets/agents/dog.png" alt="戌狗的徽记" width="64"><br>**戌狗 · 永续持仓**<br>杠杆在加还是在去 | <img src="../assets/agents/pig.png" alt="亥猪的徽记" width="64"><br>**亥猪 · 看行情做交易**<br>尚未启用 |
+
+## 应用里和频道里的两位
+
+除了十二只市场角色，还有两位负责把你和它们接起来——一位在应用里，一位在手机上。分工不同，不是上下级。
+
+| | |
+| --- | --- |
+| <img src="../assets/agents/chief.png" alt="小道童的头像" width="64"><br>**小道童**<br>应用里接待你的那位：你把问题丢进来，它判断该谁来干、把活分派出去，再把结果交回给你 | <img src="../assets/agents/founder.png" alt="祖师爷的头像" width="64"><br>**祖师爷**<br>频道里应你的那位：在手机上接手你的话、安排角色去干活，也管起卦断卦 |
+
 
 ## 你看到的两种路径
 
@@ -34,14 +43,13 @@ MacroBay 的分析不是一个模型单独完成。几个角色分工，平台�
 
 只有你当面提的这一单才会回告；系统自己在后台批量做的事，不打扰读者。
 
-## 分工契约
+## 为什么这样分工
 
-- **平台不认识产品**：平台只提供「问一句话」「投一段文本」和调用者上下文，不解释某个工作流是什么意思；
-  工作流由产品注册，平台只按注册名转发，未注册的名字直接拒绝、不回落成默认路径。
-- **产品在自己的调用栈里写记录**：不经过平台回调产品。
-- **角色只写内容**：投递与记录都不归它。
-- **平台不判断模型写了什么**：不解析正文、不切分、不按内容裁剪；只有「空」与「没有响应」算没有输出。
-  正文好不好、是不是报告体，属于角色自己的写作规则，不靠宿主侧拦。
+- **传话的那一层不认识具体业务**：它只负责把一句话交给某个角色、把一段文本投回这次对话，
+  不解释每套流程是做什么的，也不替角色判断写得对不对。
+- **写内容的角色不碰投递和记录**：它只写；投递走通道，记录写进自己的账，两边各有一处事实来源，
+  不互相抄。
+- **只认「有没有」**：输出是空的、或者没有响应，才算没有交付；正文写得怎么样不在这一层判断。
 
 ## 两条可核查的边界
 
