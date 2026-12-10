@@ -65,6 +65,17 @@ export function channelSessionCount(): number {
   return channelSessions.size
 }
 
+/**
+ * 角色被重置（改名 + 新建）时清掉**旧那只**的登记（2026-12-10）。
+ *
+ * 重置会保留旧 bot 的 id 和会话（改名后留作历史），而它手上可能还有没停的活——那一轮之后
+ * 产出的文本仍会被当成迟到回复投到手机，读者会收到一份来自身份已经改成「历史副本」的角色。
+ * 所以重置方在改名成功后调一次，让旧会话不再往手机上投。
+ */
+export function forgetChannelConversationsForSession(sessionId: string): void {
+  channelSessions.delete(sessionId)
+}
+
 export function forgetAllChannelConversations(): void {
   channelSessions.clear()
 }

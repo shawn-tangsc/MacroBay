@@ -7,6 +7,7 @@ import {
   feedResumeQuery,
   createLateReplyWatcher,
   forgetAllChannelConversations,
+  forgetChannelConversationsForSession,
   lateReplyOf,
   noteChannelConversation,
   parseSseChunk
@@ -150,5 +151,30 @@ describe('feed 断档补回（2026-12-09：服务端每 6 秒轮换，我们睡 
   it('b 首连不带 after；没有 id 时不编一个', () => {
     expect(feedResumeQuery(null)).toBe('')
     expect(feedResumeQuery('')).toBe('')
+  })
+})
+
+describe('角色重置后旧会话不再投到手机（2026-12-10）', () => {
+  it('清掉那只的登记 → 它之后产出的文本一条都不回调，并留 skipped:no-session', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const deliver = vi.fn(async () => ({ state: 'delivered' }))
+    const watcher = createLateReplyWatcher({ deliver, log: (event, fields) => logs.push({ event, fields }) })
+    noteChannelConversation({ sessionId: 'session-rabbit', conversationKey: 'hash-1' })
+    // 重置：改名 + 新建。旧那只的会话 id 不变，必须由重置方清账。
+    forgetChannelConversationsForSession('session-rabbit')
+    await watcher.onFeedEvent({ type: 'message', data: { sessionId: 'session-rabbit', item: { kind: 'bot', seq: 30, text: '旧副本收尾' } } })
+    expect(deliver).not.toHaveBeenCalled()
+    expect(logs[0]).toMatchObject({ event: 'bypass.channel-late-reply-skipped', fields: { reason: 'no-session' } })
+  })
+
+  it('清一只不影响另一只（同一进程里其它角色的登记照旧）', async () => {
+    const deliver = vi.fn(async (_event: { conversationKey: string }) => ({ state: 'delivered' }))
+    const watcher = createLateReplyWatcher({ deliver })
+    noteChannelConversation({ sessionId: 'session-a', conversationKey: 'hash-a' })
+    noteChannelConversation({ sessionId: 'session-b', conversationKey: 'hash-b' })
+    forgetChannelConversationsForSession('session-a')
+    await watcher.onFeedEvent({ type: 'message', data: { sessionId: 'session-b', item: { kind: 'bot', seq: 31, text: '正常' } } })
+    expect(deliver).toHaveBeenCalledOnce()
+    expect(deliver.mock.calls[0]?.[0]).toMatchObject({ conversationKey: 'hash-b' })
   })
 })
