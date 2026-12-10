@@ -56,6 +56,41 @@ export function oxDivisionMemberIdOf(taskKey: string): string {
   return `ox-${createHash('sha256').update(taskKey).digest('hex').slice(0, 12)}`
 }
 
+/**
+ * **丑牛小弟的名字**（用户 2026-12-11 定的命名规范，见
+ * `docs-private/10-development/zodiac-hall-work-log-2026-12-09.md` §4.5）：
+ * 姓＝本相最醒目的特征（丑牛是「角」），名＝一个字，合计两个字；不许指向任何真人。
+ *
+ * 取名规则（确定性，不随机）：
+ * - 名从下面这张**固定单字表**里取，按 `sha256(taskKey)` 头两字节取模；
+ * - 撞了（同一时刻已有在用小弟弟位同名）就按表顺延取下一个字，直到不撞——顺序固定，可复现；
+ * - 表里只有单字，不带数字、分隔符或真人姓名，所以名字不可能被塞进任意串。
+ */
+export const oxDivisionNameTable = Object.freeze([
+  '铁', '弯', '铜', '石', '岩', '锋', '砺', '锐', '铮', '铄',
+  '垣', '斗', '量', '衡', '牧', '野', '耕', '拓', '岿', '奔',
+  '稳', '韧', '钝', '磐'
+] as const)
+
+/** 名字 = 姓 + 名：`角铁`、`角弯`……同一 `taskKey` 永远同一个名字。 */
+export function oxDivisionMemberNameOf(taskKey: string, taken: ReadonlySet<string> = new Set()): string {
+  const digest = createHash('sha256').update(taskKey).digest()
+  const start = ((digest[0] ?? 0) << 8 | (digest[1] ?? 0)) % oxDivisionNameTable.length
+  for (let step = 0; step < oxDivisionNameTable.length; step += 1) {
+    const name = `角${oxDivisionNameTable[(start + step) % oxDivisionNameTable.length]!}`
+    if (!taken.has(name)) return name
+  }
+  // 表就这么大：全部撞上了也要给两个字的名字，不加数字（数字不许进名字）。
+  return `角${oxDivisionNameTable[start]!}`
+}
+
+/** 在用小弟弟位占着的名字（已归档的不占位，名字可以回收）。 */
+function takenNamesOf(members: readonly OxDivisionMember[], exceptMemberId?: string): Set<string> {
+  return new Set(members
+    .filter((member) => member.status !== 'archived' && member.memberId !== exceptMemberId)
+    .map((member) => member.name))
+}
+
 function iso(ms: number): string {
   return new Date(ms).toISOString()
 }
@@ -104,8 +139,23 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
         lastActionParams: { minutes: String(oxDivisionLifecyclePolicy.retryIntervalMs / 60_000) }
       })
     })
-    members = next
-    if (reconciled) await storage.writeAll(Object.freeze([...next]))
+    /**
+     * **存量改名**（用户 2026-12-11）：旧成员的名字曾是任务键，不是名字。这里按同一派生规则
+     * 重算一遍——`memberId` 与 `taskKey` 一个字不动（否则会建出第二只小弟），已合规的不改，
+     * 所以重复跑 0 改动。次序固定按 memberId，撞名顺延可复现。
+     */
+    const renamed: OxDivisionMember[] = []
+    const taken = new Set<string>()
+    for (const member of [...next].sort((left, right) => left.memberId.localeCompare(right.memberId))) {
+      const name = oxDivisionMemberNameOf(member.taskKey ?? member.memberId, taken)
+      if (member.status !== 'archived') taken.add(name)
+      if (member.name === name) { renamed.push(member); continue }
+      reconciled = true
+      renamed.push(createOxDivisionMember({ ...member, name }))
+    }
+    const ordered = next.map((member) => renamed.find((entry) => entry.memberId === member.memberId) ?? member)
+    members = ordered
+    if (reconciled) await storage.writeAll(Object.freeze([...ordered]))
     return members
   }
 
@@ -124,8 +174,10 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
       const memberId = oxDivisionMemberIdOf(task.taskKey)
       const existing = current.find((member) => member.taskKey === task.taskKey)
         ?? current.find((member) => member.memberId === memberId)
+      const nameFor = (exceptMemberId?: string): string =>
+        oxDivisionMemberNameOf(task.taskKey, takenNamesOf(current, exceptMemberId))
       if (existing === undefined) {
-        const created = createOxDivisionMember({ memberId, name: task.name, duty: task.duty,
+        const created = createOxDivisionMember({ memberId, name: nameFor(), duty: task.duty,
           createdAt: iso(nowMs), status: 'idle', taskKey: task.taskKey, attempts: 0 })
         await persist([...current, created])
         return created
@@ -137,7 +189,8 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
       const revived = existing.status === 'archived' || existing.status === 'abandoned'
       const updated = createOxDivisionMember({
         ...existing,
-        name: task.name,
+        // 名字只由任务键派生（调用方传进来的 `name` 不再当名字用——那正是以前拿任务键当名字的原因）。
+        name: nameFor(existing.memberId),
         duty: task.duty,
         status: revived || existing.status === 'done' ? 'idle' : existing.status,
         attempts: existing.status === 'abandoned' ? 0 : existing.attempts,

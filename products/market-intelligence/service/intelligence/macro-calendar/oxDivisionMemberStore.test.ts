@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { oxDivisionLifecyclePolicy, type OxDivisionMember } from '../../../contracts/oxDivision'
-import { createOxDivisionMemberStore, oxDivisionMemberIdOf } from './oxDivisionMemberStore'
+import {
+  createOxDivisionMemberStore, oxDivisionMemberIdOf, oxDivisionMemberNameOf, oxDivisionNameTable
+} from './oxDivisionMemberStore'
 
 /**
  * 小弟实体的生命周期（Chief 2026-12-10 的五条判据里，①⑤②④ 在这一层）：
@@ -148,5 +150,70 @@ describe('启动收口：超时仍然 working 的成员', () => {
     const store = createOxDivisionMemberStore(disk)
     await expect(store.list()).resolves.toEqual([expect.objectContaining({ memberId: 'ox-fresh', status: 'working' })])
     expect(disk.rows()[0]).toMatchObject({ status: 'working' })
+  })
+})
+
+/**
+ * 小弟命名（用户 2026-12-11 定的规范）：姓＝角、名＝一个字、合计两字；由任务键确定性派生，
+ * 不随机、不指向真人；同一时刻在用的成员不许撞名。
+ */
+describe('小弟命名：角字辈两字，由任务键确定性派生', () => {
+  const task = (key: string) => ({ taskKey: key, name: key, duty: '补时刻' })
+
+  it('同一 taskKey 两次 ensureTask → 同名；不同 taskKey → 不同名', async () => {
+    const store = createOxDivisionMemberStore(storage())
+    const first = await store.ensureTask(task('release-time:US.CPI.NSA.YOY'), t0)
+    const again = await store.ensureTask(task('release-time:US.CPI.NSA.YOY'), t0 + hour)
+    expect(again.name).toBe(first.name)
+    const other = await store.ensureTask(task('consensus:US|US.CPI.SA.MOM|2026-10'), t0)
+    expect(other.name).not.toBe(first.name)
+  })
+
+  it('名字恒为两字、首字恒为角、名取自固定字表', async () => {
+    const store = createOxDivisionMemberStore(storage())
+    const members = await Promise.all([
+      store.ensureTask(task('a'), t0), store.ensureTask(task('b'), t0), store.ensureTask(task('c'), t0),
+      store.ensureTask(task('d'), t0), store.ensureTask(task('e'), t0)
+    ])
+    for (const member of members) {
+      expect([...member.name]).toHaveLength(2)
+      expect(member.name.startsWith('角')).toBe(true)
+      expect(oxDivisionNameTable).toContain([...member.name][1])
+      expect(member.name).not.toMatch(/[0-9|._-]/u)
+    }
+  })
+
+  it('撞名顺延：占着基础名时换下一个字，顺序固定可复现', () => {
+    const base = oxDivisionMemberNameOf('release-time:X')
+    const taken = new Set([base])
+    const next = oxDivisionMemberNameOf('release-time:X', taken)
+    expect(next).not.toBe(base)
+    expect([...next][0]).toBe('角')
+    // 同一组输入再算一次，结果一样（不随机）。
+    expect(oxDivisionMemberNameOf('release-time:X', taken)).toBe(next)
+  })
+
+  it('存量迁移：旧名字换成角字辈，id 与 taskKey 一字不动，再跑一次 0 改动', async () => {
+    const legacy = [
+      { memberId: 'ox-a', name: 'US.CORE_CPI.NSA.YOY', duty: '补release-time', status: 'idle',
+        groupKey: 'ox-division', leadAgentId: 'zodiac-ox', createdAt: '2026-12-10T00:00:00.000Z',
+        taskKey: 'US.CORE_CPI.NSA.YOY|补release-time', attempts: 1 },
+      { memberId: 'ox-b', name: 'US|US.CPI.SA.MOM|2026-10', duty: '补consensus', status: 'working',
+        groupKey: 'ox-division', leadAgentId: 'zodiac-ox', createdAt: '2026-12-10T00:00:00.000Z',
+        taskKey: 'US|US.CPI.SA.MOM|2026-10|补consensus', attempts: 1 }
+    ]
+    const disk = storage(legacy as never)
+    const first = await createOxDivisionMemberStore(disk).list()
+    expect(first.map((member) => member.memberId)).toEqual(['ox-a', 'ox-b'])
+    expect(first.map((member) => member.taskKey)).toEqual([
+      'US.CORE_CPI.NSA.YOY|补release-time', 'US|US.CPI.SA.MOM|2026-10|补consensus'
+    ])
+    for (const member of first) expect([...member.name]).toHaveLength(2)
+    expect(first[0]!.name).not.toBe(first[1]!.name)
+    const afterFirst = JSON.stringify(disk.rows())
+    // 再跑一次：名字已合规，不写盘、不改动。
+    const second = await createOxDivisionMemberStore(disk).list()
+    expect(second.map((member) => member.name)).toEqual(first.map((member) => member.name))
+    expect(JSON.stringify(disk.rows())).toBe(afterFirst)
   })
 })
