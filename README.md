@@ -208,8 +208,8 @@ macro, flows, positioning, news), and a platform layer carries the result to you
 
 A request normally goes like this:
 
-1. The channel says "on it" right away — it does not wait for the work to finish.
-2. The role that took the job writes in its own style; the platform publishes it, then adds a signature line.
+1. The role that took the job writes in its own style.
+2. The platform publishes the post, then adds a signature line.
 3. Done. No stream of progress messages in between.
 
 If something breaks, you get one line saying where it stopped, not silence. Only a request you made yourself

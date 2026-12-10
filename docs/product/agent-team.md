@@ -31,9 +31,8 @@ they still appear in the table, but produce no records and no automatic conclusi
 
 | Path | What you see |
 | --- | --- |
-| Normal | request → "on it" → the post → a signature line → done |
-| Failure | request → "on it" → "failed, stuck at X" → done |
-| Failed up front | request → "could not arrange it, stuck at X" → done (no "on it") |
+| Normal | request → the post → a signature line → done |
+| Failure | request → one line saying where it stopped → done |
 
 Only a request you made yourself gets that follow-up; work the system does in the background stays quiet.
 
