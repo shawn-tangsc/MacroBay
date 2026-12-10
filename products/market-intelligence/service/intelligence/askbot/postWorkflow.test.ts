@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
 import { createPublishBoardStore } from '../store/publishBoardStore'
-import { GATE_QUESTION, createPostWorkflow, QUESTION_TWO } from './postWorkflow'
+import { GATE_QUESTION, createPostWorkflow, gateQuestion, QUESTION_TWO } from './postWorkflow'
 
 /** 发帖台：出稿闸（白名单，只有「能」才继续）→ 纯散文成稿 → 署名并入同一条 → 过程落库。 */
 function seeded() {
@@ -41,7 +41,10 @@ describe('发帖台（封闭提问，白名单：只有「能」才继续）', (
     const { ctx, asked, delivered, reported } = context(['能', draft, '过程：先判选题。'])
     await workflow(ctx as never)
 
-    expect(asked[0]).toBe(GATE_QUESTION)
+    // 闸必须把「这一单要写什么」一起交代过去，否则目标只能答「不能」——2026-12-10 真机每单都被正确驳回。
+    expect(asked[0]).toBe(gateQuestion('这条对持币的人意味着什么'))
+    expect(asked[0]).toContain('这条对持币的人意味着什么')
+    expect(asked[0].endsWith(GATE_QUESTION)).toBe(true)
     expect(asked[1]).toContain('这是要发给读者的那一条')
     expect(asked[1].includes('POST')).toBe(false)
     expect(asked[2]).toBe(QUESTION_TWO)

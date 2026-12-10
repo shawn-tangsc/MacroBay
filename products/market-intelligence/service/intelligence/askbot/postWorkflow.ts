@@ -65,6 +65,20 @@ export const GATE_QUESTION = [
   '这一单能不能出稿？只能回一个「能」字，或回「不能」＋一句为什么，不要写成稿、不要交半稿。'
 ].join('\n')
 
+/**
+ * 出稿闸要把**这一单要写什么**一起交代过去（2026-12-10 真机）。
+ *
+ * 只问「能不能出稿」而不带素材，目标只能答「不能——没给要写的新闻条目，也没给可核的读数」，
+ * 于是每一单都被正确驳回：闸没错，是问法漏了上下文。
+ */
+export function gateQuestion(goal: string): string {
+  return [
+    '这一单要出的是一篇能直接发给读者的帖子。读者原话与素材如下：',
+    `「${goal}」`,
+    GATE_QUESTION
+  ].join('\n')
+}
+
 /** Q1：纯散文成稿，不加任何前缀、不带标记。 */
 export function questionOne(goal: string): string {
   return [
@@ -111,7 +125,7 @@ export function createPostWorkflow(input: Readonly<{
     // 与「驳回」分开（envelope-invalid）。原因原话进 detail，不改写。
     let gate: string
     try {
-      gate = (await context.ask(GATE_QUESTION)).trim()
+      gate = (await context.ask(gateQuestion(context.goal))).trim()
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       if (message.includes('timeout')) return report('timeout')
