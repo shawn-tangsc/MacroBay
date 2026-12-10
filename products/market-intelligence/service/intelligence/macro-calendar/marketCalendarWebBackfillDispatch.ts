@@ -73,6 +73,14 @@ function candidatesOf(database: DatabaseSync, nowMs: number): readonly WebBackfi
   const now = new Date(nowMs).toISOString()
   const from = new Date(nowMs - webBackfillScope.cutoffMs).toISOString()
   /**
+   * **扫描窗必须往后开一段**（2026-12-10 真机 CPI 查出）：以前上界就是「现在」，于是
+   * 「发布前 24 小时开始补共识」这条口径从来没生效过——有时间时刻的发布在发布前永远扫不进来，
+   * 等它进了窗（发布之后）共识窗口只剩收尾那 10 分钟，一拍没赶上就整期没有预期。
+   * 上界取共识的提前量（`consensusLeadMs`）：其余测度由 `webBackfillEligibility` 挡掉
+   * （实际值/前值在发布 + 延迟之前一律 not-due），这里只负责让它们有机会被看见。
+   */
+  const until = new Date(nowMs + webBackfillScope.consensusLeadMs).toISOString()
+  /**
    * **日期型行也要进来**（用户 2026-12-10 共识回补）：它们没有 `scheduled_at`，但共识的窗口
    * 锚在「当天 00:00Z」——以前这条 SQL 把它们整个过滤掉，于是会期日那类事件永远补不到预期。
    * 实际值/前值仍由判据挡掉（日期型没有时刻就没有超时）。
@@ -84,7 +92,7 @@ function candidatesOf(database: DatabaseSync, nowMs: number): readonly WebBackfi
       and row_kind = 'release'
     order by coalesce(scheduled_at, scheduled_date) asc`)
     // `between` 的上下界顺序不能反过来：以前写成 `<= ? and >= ?`，照抄成 between 会把两界倒置、一行都选不到。
-    .all(from, now, from.slice(0, 10), now.slice(0, 10)) as Record<string, unknown>[]
+    .all(from, until, from.slice(0, 10), until.slice(0, 10)) as Record<string, unknown>[]
   const out: WebBackfillRow[] = []
   for (const row of rows) {
     const countryCode = String(row.country_code)

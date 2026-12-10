@@ -50,6 +50,40 @@ const foundReply = (value = '3.1%'): WebBackfillAnalystReply => Object.freeze({
 const statusOf = (db: DatabaseSync): string => (db.prepare(
   `select status from mi_calendar_web_backfill where value_key = ? and measure = 'actual'`).get(valueKey) as { status: string }).status
 
+/**
+ * **共识要在发布前 24 小时就进队**（2026-12-10 真机 CPI 查出的结构性缺口）：
+ * 扫描窗以前只看到「现在」，有时间时刻的发布在发布前永远扫不进来，于是「发布前 24 小时起」这条
+ * 口径从来没生效过——等它进窗时共识只剩收尾那 10 分钟。
+ *
+ * 红证：把扫描上界改回 `now` → 这一条红（一行都不入队）。
+ */
+describe('共识回补的扫描窗', () => {
+  it('发布还有 20 小时：共识先进队（到点＝现在），实际值/前值仍被判据挡掉', async () => {
+    const db = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(db)
+    const futureRelease = '2026-12-11T05:00:00.000Z'
+    upsertCalendarStandardRow(db, {
+      countryCode: 'US', metricKey, periodKey: '2026-12', scheduledDate: futureRelease.slice(0, 10),
+      scheduledAt: futureRelease, timePrecision: 'minute', status: 'scheduled',
+      valuesJson: JSON.stringify({ previous: '2.7%' }),
+      sourceProviderId: 'macro-calendar-bls', sourceEventId: 'release-2026-12', parserVersion: 'test-v1',
+      observedAt: '2026-12-10T09:00:00.000Z', firstSeenAt: '2026-12-10T09:00:00.000Z',
+      eventType: 'economic-indicator'
+    })
+    const askAnalyst = vi.fn(async () => ({ kind: 'not-found' as const, reason: 'none' }))
+    // 「现在」＝发布前 20 小时：共识窗口（发布前 24 小时起）已经开了。
+    const outcome = await runWebBackfillTick(db, {
+      now: () => new Date(Date.parse(futureRelease) - 20 * 60 * 60_000), askAnalyst })
+    expect(outcome.enqueued).toBe(1)
+    const rows = db.prepare(`select measure, status from mi_calendar_web_backfill where value_key = ?`).all(`US|${metricKey}|2026-12`)
+    expect(rows).toMatchObject([{ measure: 'consensus' }])
+    // 只派一条：这一拍派出去的是共识那一条（分析师确实被调了一次）。
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    expect((askAnalyst.mock.calls[0] as unknown as [Record<string, unknown>])[0]).toMatchObject({ measure: 'consensus' })
+    db.close()
+  })
+})
+
 describe('日历 → 分析师 的调度', () => {
   it('① 到点后调一次分析师：参数带期次与缺的测度，拿到值后走写回', async () => {
     const db = database()
