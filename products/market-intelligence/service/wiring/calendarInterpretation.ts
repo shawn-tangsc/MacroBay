@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import type { MarketCalendarEvent, MarketCalendarPage } from '../../contracts/macro/marketCalendarQueryContracts'
+
 import { isMarketAnalysisModelSet } from '../intelligence/application/marketAnalysisSettings'
 import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
@@ -30,6 +32,12 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
   now?: () => string
   /** 用量计数落一行结构化日志（仓库里没有用量报告设施，报告按这个 marker 聚合）。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+  /**
+   * 月页那一份读口（与日历界面同一份，2026-12-10 事故）：补生成的候选必须从「有效事件」
+   * 里挑（已发布 + 合并后的实际值），不能读 revisions 的 lifecycle_state。
+   * 不传＝这一路没有有效读口，作业注册不了（宁可不跑，也不退回陈旧口径）。
+   */
+  queryMonth?: (input: unknown) => MarketCalendarPage
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
   jobRuntime?: Parameters<typeof registerCalendarEventInterpretationBackfill>[0]
   readLocale?: () => Promise<'zh-CN' | 'en-US'>
@@ -64,9 +72,10 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
     now
   })
   // 「实际值落库后自动生成一次」的自动那半：按轮扫已发布的高档行，一轮有上限。
-  if (deps.jobRuntime !== undefined && deps.readLocale !== undefined) {
+  if (deps.jobRuntime !== undefined && deps.readLocale !== undefined && deps.queryMonth !== undefined) {
     registerCalendarEventInterpretationBackfill(deps.jobRuntime, {
-      repository: deps.repository, interpretation, now, readLocale: deps.readLocale,
+      readEffectiveMonth: effectiveMonthReaderOf(deps.queryMonth),
+      interpretation, now, readLocale: deps.readLocale,
       // 每轮一行：`candidates / generated / skipped`。装了 log 不传，就是这次查半天的原因。
       ...(deps.log === undefined ? {} : {
         log: (line) => deps.log!('info', line.marker, {
@@ -76,6 +85,28 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
     })
   }
   return interpretation
+}
+
+/**
+ * 把月页读口的**分页**收成「这个月的有效事件」：翻完游标（页上限 100 条，10 月这种密月要翻几页），
+ * 读不到就返回空——作业据此不生成，不编候选。
+ */
+function effectiveMonthReaderOf(
+  queryMonth: (input: unknown) => MarketCalendarPage
+): (input: Readonly<{ month: string; asOf: string; locale: 'zh-CN' | 'en-US' }>) => readonly MarketCalendarEvent[] {
+  return (input) => {
+    const events: MarketCalendarEvent[] = []
+    let cursor: string | undefined
+    for (let page = 0; page < 20; page += 1) {
+      const result = queryMonth({ month: input.month, locale: input.locale === 'zh-CN' ? 'zh' : 'en',
+        asOf: input.asOf, ...(cursor === undefined ? {} : { cursor }) })
+      if (result.state !== 'available') return []
+      events.push(...result.events)
+      if (result.nextCursor === undefined) break
+      cursor = result.nextCursor
+    }
+    return events
+  }
 }
 
 /**

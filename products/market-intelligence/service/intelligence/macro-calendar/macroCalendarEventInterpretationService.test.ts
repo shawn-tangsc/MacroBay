@@ -67,3 +67,29 @@ describe('calendarEventInterpretationService: 没有实际值不生成', () => {
     expect((h.generate.mock.calls[0]![0] as unknown as { trigger: string }).trigger).toBe('auto')
   })
 })
+/**
+ * 有效事件读口合并进来的值（2026-12-10 事故）：revisions 里今天 CPI 是 `scheduled`、没有 actual，
+ * 合并后的值只在月页/详情那一份读口里。补生成把那一份 facts 交进来，就必须当「有实际值」生成，
+ * 而不是照 revisions 判成 absent。
+ */
+describe('合并值优先于 revisions 的 lifecycle', () => {
+  it('revisions 没有实际值 + 有效事件读口给了 actual：照常生成', async () => {
+    const h = service({ lifecycleState: 'scheduled', actual: undefined })
+    const facts = { actual: '3.7%', consensus: '3.7%', previous: '3.6%', scheduledDate: '2026-12-10' }
+    // 没有 facts 时仍然是「没有实际值不生成」（原口径不动）。
+    expect(await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.2026-11', locale: 'zh-CN' })).toEqual({ state: 'absent' })
+    expect(h.generate).not.toHaveBeenCalled()
+    const result = await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.2026-11', locale: 'zh-CN' }, facts)
+    expect(result.state).toBe('ready')
+    expect(h.generate).toHaveBeenCalledTimes(1)
+    const input = h.generate.mock.calls[0]![0] as unknown as { values: { actual?: string; consensus?: string } }
+    expect(input.values).toMatchObject({ actual: '3.7%', consensus: '3.7%' })
+  })
+
+  it('只有预期、合并值里也没有 actual：仍然不生成', async () => {
+    const h = service({ lifecycleState: 'scheduled', actual: undefined })
+    expect(await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.2026-11', locale: 'zh-CN' },
+      { actual: '  ', consensus: '3.7%' })).toEqual({ state: 'absent' })
+    expect(h.generate).not.toHaveBeenCalled()
+  })
+})

@@ -17,11 +17,27 @@ import { readCalendarInterpretation } from './interpretation/calendarEventInterp
  * 低档与未分级在服务侧直接 `not-applicable`，所以「低档也生成」在结构上做不到，
  * 不是靠渲染层记得不去调。
  */
+/**
+ * **有效事件里的值**（2026-12-10 事故）：`mi_macro_calendar_revisions` 的 `lifecycle_state`
+ * 只认计划行（真库 114 行 scheduled / 9 行 released），今天发布的 CPI 在那一张表里是
+ * `scheduled`，它的「已发布 + 实际值」是月页/详情在查询时合并进来的。
+ *
+ * 所以补生成除了 `eventKey` 还交一份**合并后的值**：有它就用它算 dataKey 与正文，
+ * 没有就退回 revisions 那一份（原有行为不变）。
+ */
+export type MacroCalendarInterpretationFacts = Readonly<{
+  actual: string
+  previous?: string
+  consensus?: string
+  scheduledDate?: string
+  scheduledAt?: string
+}>
+
 export type MacroCalendarInterpretationService = Readonly<{
-  read: (input: MacroCalendarInterpretationInput) => MacroCalendarInterpretationView
+  read: (input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts) => MacroCalendarInterpretationView
   request: (input: MacroCalendarInterpretationInput) => Promise<MacroCalendarInterpretationView>
   /** 后台补生成（高档）：失败不重试，口径与 `request` 的自动路径一致。 */
-  backfill: (input: MacroCalendarInterpretationInput) => Promise<MacroCalendarInterpretationView>
+  backfill: (input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts) => Promise<MacroCalendarInterpretationView>
 }>
 
 export type MacroCalendarInterpretationServiceDeps = Readonly<{
@@ -38,18 +54,34 @@ const historyMonthsDefault = 6
 const monthLimit = 40
 
 export function createMacroCalendarInterpretationService(deps: MacroCalendarInterpretationServiceDeps): MacroCalendarInterpretationService {
-  function resolve(input: MacroCalendarInterpretationInput): Readonly<{
+  /** revisions 那一份 + 有效事件读口合并进来的值：有合并值就用它（判据与正文都按它）。 */
+  function mergedRevision(revision: MacroCalendarRevision, facts?: MacroCalendarInterpretationFacts): MacroCalendarRevision {
+    if (facts === undefined || facts.actual.trim() === '') return revision
+    const value = (displayValue: string | undefined): MacroCalendarRevision['actual'] =>
+      displayValue === undefined || displayValue.trim() === '' ? undefined : { displayValue, numericValue: undefined }
+    return Object.freeze({
+      ...revision,
+      actual: value(facts.actual),
+      ...(facts.previous === undefined ? {} : { previous: value(facts.previous) }),
+      ...(facts.consensus === undefined ? {} : { consensus: value(facts.consensus) }),
+      ...(facts.scheduledDate === undefined ? {} : { scheduledDate: facts.scheduledDate }),
+      ...(facts.scheduledAt === undefined ? {} : { scheduledAt: facts.scheduledAt })
+    })
+  }
+
+  function resolve(input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts): Readonly<{
     revision: MacroCalendarRevision
     dataKey: string
   }> | undefined {
     const revision = deps.repository.getEffectiveEventAsOf({ eventKey: input.eventKey, asOf: deps.now() })
     if (revision === undefined) return undefined
-    const dataKey = calendarInterpretationDataKey(displayValues(revision))
-    return { revision, dataKey }
+    const effective = mergedRevision(revision, facts)
+    const dataKey = calendarInterpretationDataKey(displayValues(effective))
+    return { revision: effective, dataKey }
   }
 
-  function read(input: MacroCalendarInterpretationInput): MacroCalendarInterpretationView {
-    const resolved = resolve(input)
+  function read(input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts): MacroCalendarInterpretationView {
+    const resolved = resolve(input, facts)
     if (resolved === undefined) return { state: 'absent' }
     // 没有实际值就不该有解读：这一段没有「这次偏了多少」可讲，调模型只会写出一段「尚未公布」。
     // 读者提前打开看到的是缺值三态（详情其余部分照旧），不是一段模型文字。
@@ -65,8 +97,8 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     return { state: 'failed', failureCode: row.failureCode ?? 'provider-error' }
   }
 
-  async function generate(input: MacroCalendarInterpretationInput, trigger: 'auto' | 'request'): Promise<MacroCalendarInterpretationView> {
-    const resolved = resolve(input)
+  async function generate(input: MacroCalendarInterpretationInput, trigger: 'auto' | 'request', facts?: MacroCalendarInterpretationFacts): Promise<MacroCalendarInterpretationView> {
+    const resolved = resolve(input, facts)
     if (resolved === undefined) return { state: 'absent' }
     const revision = resolved.revision
     // 产品 2026-11-25 护栏一：**没有实际值不生成**。这里不落失败标记——还没到生成的时候。
@@ -137,7 +169,7 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
   return {
     read,
     request: (input) => generate(input, 'request'),
-    backfill: (input) => generate(input, 'auto')
+    backfill: (input, facts) => generate(input, 'auto', facts)
   }
 }
 
