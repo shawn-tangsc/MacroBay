@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -409,6 +409,32 @@ describe('十二生肖智能体', () => {
       molin: 'publish-writer-molin',
       jinlin: 'publish-writer-jinlin'
     })
+  })
+
+  it('写手 id 只在 WRITER_ID_BY_STYLE 与角色表里出现，别处写死即红（Q0.5 解析必须读那张表）', () => {
+    // 一处定义：技能、工作流、记录都不许各写一份 style→id。
+    const roots = ['products/market-intelligence', 'platform/desktop/main']
+    const allowedSuffixes = [
+      '/products/market-intelligence/contracts/agentRoles.ts',
+      '/agents/agents/zodiacAgents.test.ts'
+    ]
+    const root = join(import.meta.dirname, '..', '..', '..', '..')
+    const isAllowed = (path: string): boolean => allowedSuffixes.some((suffix) => path.endsWith(suffix))
+    const hits: string[] = []
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name)
+        if (entry.isDirectory()) { walk(path); continue }
+        if (!/\.tsx?$/u.test(entry.name) || path.endsWith('.test.ts') || path.endsWith('.test.tsx')) continue
+        if (isAllowed(path)) continue
+        const text = readFileSync(path, 'utf8')
+        for (const writerId of Object.values(WRITER_ID_BY_STYLE)) {
+          if (text.includes(writerId)) hits.push(`${path.replace(`${root}/`, '')}: ${writerId}`)
+        }
+      }
+    }
+    for (const sub of roots) walk(join(root, sub))
+    expect(hits, `写手 id 被写死在映射表之外（应改为读 WRITER_ID_BY_STYLE）：\n${hits.join('\n')}`).toEqual([])
   })
 
   it('shows up in the bypass roster: presets and id list both follow this table', () => {
