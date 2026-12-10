@@ -39,7 +39,7 @@ export const sessionOpenQuestions: readonly SessionOpenQuestion[] = Object.freez
 ])
 
 /** 一套问题：哪一档用哪一套（盘口＝五问，发布解读＝七问）。 */
-export type SessionOpenQuestionSet = Readonly<{ id: 'session-open' | 'calendar-event' | 'market-state' | 'capital' | 'capital-quiet' | 'fear-greed' | 'positioning'; questions: readonly SessionOpenQuestion[] }>
+export type SessionOpenQuestionSet = Readonly<{ id: 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'capital' | 'capital-quiet' | 'fear-greed' | 'positioning'; questions: readonly SessionOpenQuestion[] }>
 
 /**
  * 辰龙的七问（用户 2026-12-06 22:2x，按 v2 技能的问法）：
