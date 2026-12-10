@@ -127,6 +127,25 @@ describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
     expect(bridge.apply).toHaveBeenCalledTimes(1)
   })
 
+  it('shows the in-flight-work reason as a precondition, not a failure', async () => {
+    const bridge = bridgeOf({
+      reset: vi.fn(async (roleId: string) => ({ roleId, failure: { kind: 'stop-works-failed', detail: '' } }))
+    })
+    await render(bridge)
+    const row = document.querySelector<HTMLElement>('[data-agent-role="role-5"]')!
+    await act(async () => {
+      Array.from(row.querySelectorAll('button')).find((button) => button.textContent?.includes('重置'))?.click()
+    })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { dialogButtonByText('重置')?.click() })
+    await act(async () => { await Promise.resolve() })
+
+    const text = document.querySelector('[data-agent-role="role-5"]')?.textContent ?? ''
+    // 界面设计 2026-12-10 定的句子：有前置没满足，不是出错，也不给「再试一次」。
+    expect(text).toContain('这个角色手上还有一件在办，先等它回来再重置。')
+    expect(text).not.toContain('失败')
+  })
+
   it('keeps a failure on its own row and leaves the others alone', async () => {
     const bridge = bridgeOf({
       reset: vi.fn(async (roleId: string) => ({ roleId, failure: { kind: 'dsh-unavailable', detail: '' } }))

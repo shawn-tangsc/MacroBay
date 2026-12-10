@@ -62,6 +62,8 @@ const zh: AgentRolesText = {
     'bot-missing': '这一行对应的角色找不到了',
     'route-unreachable': '连不上 AI 引擎，稍后再试',
     'roster-unreadable': '花名册读不出来',
+    /** 重置前先停活那一步失败：不是故障，是有前置没满足（界面设计 2026-12-10 定的句子）。 */
+    'stop-works-failed': '这个角色手上还有一件在办，先等它回来再重置。',
     rename: '改名这一步失败了',
     create: '新建那一步失败了',
     avatar: '头像没写上去（角色本身已重置）'
@@ -97,6 +99,7 @@ const en: AgentRolesText = {
     'bot-missing': 'The role behind this row could not be found',
     'route-unreachable': 'Cannot reach the AI engine; try again later',
     'roster-unreadable': 'The role list could not be read',
+    'stop-works-failed': 'This role still has work in progress; wait for it to finish before resetting.',
     rename: 'The rename step failed',
     create: 'The create step failed',
     avatar: 'The avatar was not written (the role itself was reset)'
