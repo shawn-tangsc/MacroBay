@@ -42,10 +42,12 @@
  *
  * v7（2026-12-10）：驳回终态改走首行信封（POST / REJECT:<code>），只判 token 不读散文；
  * 技能与 instructions 同批落。
+ *
+ * v8（2026-12-10）：署名改由系统在正文末尾统一追加一行；写手一个字都不写（自己再加就是两行）。
  */
-export const AGENT_ROLE_COPY_REVISION = 7
+export const AGENT_ROLE_COPY_REVISION = 8
 
-export const AGENT_ROLE_SEED_VERSION = 11
+export const AGENT_ROLE_SEED_VERSION = 12
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -74,8 +76,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '48966b94',
-  previous: Object.freeze({ version: 10, digest: '61e338d9' })
+  digest: 'ca8d6f07',
+  previous: Object.freeze({ version: 11, digest: '48966b94' })
 })
 
 export type AgentRole = Readonly<{

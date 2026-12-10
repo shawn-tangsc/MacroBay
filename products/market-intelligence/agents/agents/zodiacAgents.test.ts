@@ -293,7 +293,8 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不许交半稿、不许把过程当正文')
     expect(write).toContain('驳回后不再答一遍过程')
     expect(write).toContain('不自己往频道投任何东西')
-    expect(write).toContain('不写署名行（署名由殿侧处理）')
+    expect(write).toContain('系统会在正文末尾统一追加')
+    expect(write).toContain('两行署名')
     // 用户 2026-12-10 第三案：驳回终态走首行信封（POST / REJECT:<code>），只判 token 不读散文。
     expect(write).toContain('首行信封')
     expect(write).toContain('REJECT:<code>')
