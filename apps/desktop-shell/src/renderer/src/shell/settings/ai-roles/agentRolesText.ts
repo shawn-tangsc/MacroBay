@@ -42,6 +42,15 @@ export type AgentRolesText = {
   applyDone: (created: number, retired: number) => string
   empty: string
   retry: string
+  /** 配置读不出来 / 还没建立：两句必须不同（「缺少」与「拿不到」两种状态）。 */
+  unavailableUnreadable: string
+  unavailableMissing: string
+  /** 读不出来时唯一的出路；手机那句也点名这颗按钮，逐字一致。 */
+  rebuildConfig: string
+  rebuilding: string
+  rebuildFailed: string
+  /** 对账期间重置不可点的可读原因（灰按钮必须有说明）。 */
+  reconcilingNote: string
   reload: string
   failures: Record<string, string>
 }
@@ -84,6 +93,12 @@ const zh: AgentRolesText = {
   applyDone: (created, retired) => `已应用：新建 ${created} 只，停用 ${retired} 只`,
   empty: '这一版还没有可重置的角色',
   retry: '重试',
+  unavailableUnreadable: '角色配置读不出来，所有角色都受影响。',
+  unavailableMissing: '角色配置还没有建立，所有角色都受影响。',
+  rebuildConfig: '重建角色配置',
+  rebuilding: '正在重建…',
+  rebuildFailed: '没能重建角色配置，请再点一次。',
+  reconcilingNote: '正在核对上次的重置，稍等',
   reload: '重新读取',
   failures: {
     'dsh-unavailable': 'AI 引擎还没起来，先打开一次 AI 页再试',
@@ -137,6 +152,12 @@ const en: AgentRolesText = {
   applyDone: (created, retired) => `Applied: ${created} created, ${retired} stopped`,
   empty: 'No role can be reset in this version',
   retry: 'Retry',
+  unavailableUnreadable: 'The role configuration cannot be read; all roles are affected.',
+  unavailableMissing: 'The role configuration has not been created yet; all roles are affected.',
+  rebuildConfig: 'Rebuild role configuration',
+  rebuilding: 'Rebuilding…',
+  rebuildFailed: 'The role configuration could not be rebuilt; try again.',
+  reconcilingNote: 'Checking the last reset; one moment',
   reload: 'Reload',
   failures: {
     'dsh-unavailable': 'The AI engine is not running yet; open the AI page once and retry',

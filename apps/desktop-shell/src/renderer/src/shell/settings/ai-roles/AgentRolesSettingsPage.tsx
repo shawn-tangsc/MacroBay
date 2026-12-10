@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { useConfirm } from '@platform/ui/components/confirm'
-import { LoadingState } from '@platform/ui/components/loading'
+import { LoadingSpinner, LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 
 import {
@@ -48,6 +48,8 @@ export function AgentRolesSettingsPage(props: {
   const platformRows = readyRows.filter((row) => row.group === 'platform')
   const [busyRoleId, setBusyRoleId] = useState<string | null>(null)
   const [applying, setApplying] = useState(false)
+  const [rebuilding, setRebuilding] = useState(false)
+  const [rebuildFailed, setRebuildFailed] = useState(false)
   const [rowFailures, setRowFailures] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -59,10 +61,22 @@ export function AgentRolesSettingsPage(props: {
     try {
       const snapshot = await bridge.list()
       if (snapshot.failure !== undefined) {
+        // 整份配置不可用：整屏一条状态，不画角色行（读不出来时我们不知道有哪几行）。
+        const kind = snapshot.failure.kind
+        if (kind === 'roster-unavailable' || kind === 'roster-missing') {
+          setState({ status: 'unavailable', reason: kind === 'roster-missing' ? 'missing' : (snapshot.failure.reason ?? 'unreadable') })
+          return
+        }
         setState({ status: 'error' })
         return
       }
-      setState({ status: 'ready', rows: snapshot.rows, pending: snapshot.pending })
+      setState({
+        status: 'ready',
+        rows: snapshot.rows,
+        pending: snapshot.pending,
+        // 恢复后、第一次对账完成前仍要禁用重置；不许「这次读成功」就放开。
+        reconciling: snapshot.reconciling === true
+      })
     } catch {
       setState({ status: 'error' })
     }
@@ -128,6 +142,26 @@ export function AgentRolesSettingsPage(props: {
     })()
   }
 
+  const rebuildConfiguration = (): void => {
+    if (bridge === null || rebuilding) return
+    setRebuilding(true)
+    setRebuildFailed(false)
+    void (async () => {
+      try {
+        const outcome = await bridge.rebuildConfig()
+        if (outcome.ok) {
+          await load()
+        } else {
+          setRebuildFailed(true)
+        }
+      } catch {
+        setRebuildFailed(true)
+      } finally {
+        setRebuilding(false)
+      }
+    })()
+  }
+
   const applyRoster = (count: number): void => {
     if (bridge === null) return
     const rebuild = pendingDetail === null
@@ -179,7 +213,10 @@ export function AgentRolesSettingsPage(props: {
       <Button
         type="link"
         size="small"
-        disabled={busyRoleId !== null}
+        disabled={busyRoleId !== null || (state.status === 'ready' && state.reconciling)}
+        {...(state.status === 'ready' && state.reconciling
+          ? { 'aria-describedby': 'agent-roles-reconciling' }
+          : {})}
         onClick={() => resetRole(row.roleId)}>
         {busyRoleId === row.roleId ? text.resetting : text.reset}
       </Button>
@@ -196,6 +233,36 @@ export function AgentRolesSettingsPage(props: {
 
       {state.status === 'loading' ? <LoadingState label={text.reload} /> : null}
       {state.status === 'not-wired' ? <StateView state="disabled" reasonCode="capability-not-wired" /> : null}
+      {state.status === 'unavailable' ? (
+        <div className="agent-roles-unavailable" data-agent-roles-unavailable={state.reason}>
+          {/* 两句话必须是两种状态：文件坏了 vs 还没建立。共用一句就再也分不清。 */}
+          <StateView
+            state="error"
+            reasonCode="unreadable"
+            productReason={{
+              key: 'airoles.unavailable',
+              resolve: () => (state.reason === 'missing' ? text.unavailableMissing : text.unavailableUnreadable)
+            }}
+            action={{ labelKey: 'ui.state.action.retry', onSelect: () => { void load() } }}
+          />
+          {/*
+            「重建角色配置」是这一状态唯一的出路。StateView 的动作名是闭集、没有这个键，
+            所以按规矩登记「组件表达不了」：动作槽给 retry（再读一次，真动作），出路按钮放在它下面，
+            名字逐字与手机那句一致。要在动作槽里放它，得先给 StateView 加一个动作键（契约变更）。
+          */}
+          <div className="agent-roles-rebuild-row">
+            <Button
+              disabled={rebuilding}
+              onClick={rebuildConfiguration}
+              data-agent-roles-rebuild>
+              {rebuilding
+                ? <><LoadingSpinner size="sm" /> {text.rebuilding}</>
+                : text.rebuildConfig}
+            </Button>
+            {rebuildFailed ? <span className="agent-role-failure" role="alert">{text.rebuildFailed}</span> : null}
+          </div>
+        </div>
+      ) : null}
       {state.status === 'error' ? (
         <StateView
           state="error"
@@ -232,6 +299,11 @@ export function AgentRolesSettingsPage(props: {
                 {applying ? text.applying : text.apply}
               </Button>
             </div>
+          ) : null}
+          {state.reconciling ? (
+            <p className="agent-roles-notice" role="status" id="agent-roles-reconciling">
+              {text.reconcilingNote}
+            </p>
           ) : null}
           {notice !== null ? <p className="agent-roles-notice" role="status">{notice}</p> : null}
           {state.rows.length === 0 ? <StateView state="empty" reasonCode="nothing-in-window" /> : null}

@@ -100,3 +100,12 @@
   grid-column: 1 / -1;
   color: var(--muted);
 }
+
+/* 配置读不出来 / 还没建立：整屏一条状态 + 唯一的出路按钮。 */
+.agent-roles-rebuild-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}

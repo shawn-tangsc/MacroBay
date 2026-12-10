@@ -30,7 +30,9 @@ export type AgentRolesBridge = {
      * 主进程给数组后这里直接念明细。
      */
     pending: readonly AgentRolePendingChange[] | number
-    failure?: { kind: string; detail: string }
+    /** 恢复后、第一次对账完成前为 true：重置要禁用，并给一句可读原因。 */
+    reconciling?: boolean
+    failure?: { kind: string; detail: string; reason?: 'missing' | 'unreadable' }
   }>
   previewReset: (roleId: string) => Promise<
     {
@@ -52,6 +54,13 @@ export type AgentRolesBridge = {
     created: number
     failure?: { kind: string; detail: string }
   }>
+  /**
+   * 用代码里的花名册清单**重写配置文件**：不删 bot、不删会话、不改人设。
+   * 这是「配置读不出来」那个状态下唯一的出路。
+   */
+  rebuildConfig: () => Promise<
+    { ok: true; roles: number; unknownRoles?: readonly string[] } | { ok: false; failure: { kind: string; detail: string } }
+  >
 }
 
 /**
@@ -75,6 +84,13 @@ export type AgentRolesViewState =
   | { status: 'loading' }
   | { status: 'not-wired' }
   | { status: 'error' }
-  | { status: 'ready'; rows: readonly AgentRoleRow[]; pending: readonly AgentRolePendingChange[] | number }
+  /** 配置读不出来 / 还没建立：整屏一条状态，DOM 里不许有角色行。 */
+  | { status: 'unavailable'; reason: 'missing' | 'unreadable' }
+  | {
+      status: 'ready'
+      rows: readonly AgentRoleRow[]
+      pending: readonly AgentRolePendingChange[] | number
+      reconciling: boolean
+    }
 
 export type AgentRolesLanguage = AppLanguage

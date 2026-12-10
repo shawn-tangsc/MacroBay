@@ -37,6 +37,7 @@ function bridgeOf(overrides: Partial<AgentRolesBridge> = {}): AgentRolesBridge {
     }),
     reset: vi.fn(async (roleId: string) => ({ roleId, renamedTo: `${roleId} · 2026-12-10 05:45 GMT+8`, createdBotId: 'new-bot' })),
     apply: vi.fn(async () => ({ retired: 0, created: 1 })),
+    rebuildConfig: vi.fn(async () => ({ ok: true as const, roles: 14 })),
     ...overrides
   }
 }
@@ -189,6 +190,81 @@ describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
     await act(async () => { await Promise.resolve() })
     expect(document.querySelector('[data-agent-role="role-7"]')?.textContent).toContain('这只角色暂时不支持重置')
     expect(document.querySelector('[data-agent-role="role-7"]')?.textContent).not.toContain('这一行已经不在了')
+  })
+
+  it('shows one full-screen state and no role rows when the configuration cannot be read', async () => {
+    const bridge = bridgeOf({
+      list: vi.fn(async () => ({
+        rows: [],
+        pending: 0,
+        failure: { kind: 'roster-unavailable', detail: 'parse' },
+        reconciling: true
+      }))
+    })
+    await render(bridge)
+
+    expect(document.querySelector('[data-agent-roles-unavailable="unreadable"]')).not.toBeNull()
+    // 读不出来时我们不知道有哪几行：DOM 里不许有任何角色行（哪怕灰的）
+    expect(document.querySelectorAll('[data-agent-role]')).toHaveLength(0)
+    expect(document.body.textContent).toContain('角色配置读不出来，所有角色都受影响')
+    // 唯一的出路：名字逐字
+    expect(buttonByText('重建角色配置')).toBeDefined()
+  })
+
+  it('uses a different sentence when the configuration has not been created yet', async () => {
+    const bridge = bridgeOf({
+      list: vi.fn(async () => ({ rows: [], pending: 0, failure: { kind: 'roster-missing', detail: '' } }))
+    })
+    await render(bridge)
+    expect(document.querySelector('[data-agent-roles-unavailable="missing"]')).not.toBeNull()
+    expect(document.body.textContent).toContain('角色配置还没有建立')
+    expect(document.body.textContent).not.toContain('角色配置读不出来')
+  })
+
+  it('rebuilds the configuration and comes back to the list, or says why it failed', async () => {
+    const calls: string[] = []
+    const list = vi.fn(async () => {
+      calls.push('list')
+      return calls.length === 1
+        ? { rows: [] as const, pending: 0, failure: { kind: 'roster-unavailable', detail: '' } }
+        : { rows, pending: 0 }
+    })
+    const bridge = bridgeOf({ list })
+    await render(bridge)
+
+    await act(async () => { buttonByText('重建角色配置')?.click() })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { await Promise.resolve() })
+
+    expect(bridge.rebuildConfig).toHaveBeenCalledTimes(1)
+    // 成功：整屏状态消失、列表回来
+    expect(document.querySelector('[data-agent-roles-unavailable]')).toBeNull()
+    expect(document.querySelectorAll('[data-agent-role]')).toHaveLength(13)
+  })
+
+  it('shows a named reason and stays clickable when the rebuild itself fails', async () => {
+    const bridge = bridgeOf({
+      list: vi.fn(async () => ({ rows: [], pending: 0, failure: { kind: 'roster-unavailable', detail: '' } })),
+      rebuildConfig: vi.fn(async () => ({ ok: false as const, failure: { kind: 'rebuild-io-error', detail: 'io' } }))
+    })
+    await render(bridge)
+    await act(async () => { buttonByText('重建角色配置')?.click() })
+    await act(async () => { await Promise.resolve() })
+
+    expect(document.body.textContent).toContain('没能重建角色配置，请再点一次')
+    const again = buttonByText('重建角色配置') as HTMLButtonElement | undefined
+    expect(again).toBeDefined()
+    expect(again?.disabled).toBe(false)
+  })
+
+  it('keeps reset disabled and explains why until reconciliation finishes', async () => {
+    await render(bridgeOf({ list: vi.fn(async () => ({ rows, pending: 0, reconciling: true })) }))
+    expect(document.querySelectorAll('[data-agent-role]')).toHaveLength(13)
+    const note = document.getElementById('agent-roles-reconciling')
+    expect(note?.textContent).toContain('正在核对上次的重置')
+    const reset = document.querySelector<HTMLButtonElement>('[data-agent-role="role-2"] button')!
+    expect(reset.disabled).toBe(true)
+    expect(reset.getAttribute('aria-describedby')).toBe('agent-roles-reconciling')
   })
 
   it('resets only the clicked role when confirmed', async () => {
