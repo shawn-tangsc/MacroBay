@@ -10,6 +10,7 @@ import { renderPublicationWritingBlock } from '../../contracts/publicationWritin
 import {
   AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, RESERVED_ZODIAC_KEYS
 } from '../../contracts/agentRoles'
+import { MODULE_ZODIAC } from '../../contracts/analysisDshRoles'
 import { marketIntelligenceAgents } from '../../contracts/productAgents'
 import { marketIntelligenceSkills } from '../../contracts/agentSkills'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../desktop/pages/intelligence/analysisPosterBadges'
@@ -56,7 +57,17 @@ describe('十二生肖智能体', () => {
         expect(badgeEmoji.has(role.zodiacKey), `${role.zodiacKey} 不该已经在徽记表里`).toBe(false)
         continue
       }
-      expect(badgeEmoji.get(role.zodiacKey), `${role.zodiacKey} 不在徽记表里`).toBe(role.emoji)
+      /**
+       * **徽记跟的是「这一档的作者」，不是「与模块同名的那个生肖」**（2026-12-10，69564d82a）：
+       * 日历发布解读从辰龙移交丑牛之后，`macro-calendar` 这个模块键的徽记是丑牛 🐂，
+       * 而角色表里 `macro-calendar` 那一条仍是辰龙 🐉——它是**生肖身份**，不随署名改。
+       * 所以这里按 `MODULE_ZODIAC` 解析作者：映射指到别家时，徽记必须等于**作者**的徽记。
+       * 红证：把 `macro-calendar` 的徽记改回 🐉 → 本用例红（徽记与作者对不上）。
+       */
+      const authorKey = MODULE_ZODIAC[role.zodiacKey] ?? role.zodiacKey
+      const author = agentRoles.find((candidate) => candidate.zodiacKey === authorKey)
+      expect(author, `${role.zodiacKey} 的作者不在角色表里`).toBeDefined()
+      expect(badgeEmoji.get(role.zodiacKey), `${role.zodiacKey} 不在徽记表里`).toBe(author!.emoji)
     }
   })
 
