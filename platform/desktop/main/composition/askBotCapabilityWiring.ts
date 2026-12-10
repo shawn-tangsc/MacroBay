@@ -8,6 +8,7 @@ import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
 import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { createAskBot, createAskBotTool } from '../bypassEmbed/bypassEmbedAskBot'
+import { recordAskBotRun } from './askBotRecordSink'
 import { mapDshInvocationToAskBot } from '../bypassEmbed/bypassEmbedAskBotInvoke'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
@@ -67,6 +68,8 @@ export async function provisionAskBotAfterReady(
         log: (event, fields) => log(event, fields)
       })
     },
+    // 记录端口（§12）：产品侧注册实现；未注册就 no-op + 具名日志，交付照发。
+    recordSink: async (entry) => { await recordAskBotRun(entry, log) },
     record: (entry) => {
       // 这一版没有落库目标：ds-bot 0.4.3 与我们的库里都没有 ai_token_usage 这张表
       // （grep `task_kind` / `ai_token_usage` 在两边都是 0 命中）。先落一条结构化日志，

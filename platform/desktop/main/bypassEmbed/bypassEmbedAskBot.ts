@@ -39,6 +39,9 @@ export const ASK_BOT_TARGET_LIMIT = 3
 /** 同一次触发（一个 requestKey）最多派生几单。 */
 export const ASK_BOT_DERIVED_LIMIT = 3
 
+/** 派活类型（必填、无默认）：只决定「要不要追问第二问拿过程」，不参与任何正文切分。 */
+export type AskBotKind = 'post' | 'lookup' | 'analysis'
+
 export type AskBotFailureCode =
   | 'bot-not-found'
   | 'bot-disabled'
@@ -50,6 +53,7 @@ export type AskBotFailureCode =
   | 'aborted'
   /** 配额：不是故障，是「我们这次主动不派」。 */
   | 'quota-exceeded'
+
 
 export type AskBotFailure = Readonly<{ code: AskBotFailureCode; text: string }>
 
@@ -114,6 +118,15 @@ export function resolveAskBotTarget(input: {
   return { ok: true, roleId: role.roleId, botId, name: role.name }
 }
 
+export type AskBotRecordSink = (entry: {
+  kind: 'post' | 'lookup' | 'analysis'
+  processText: string
+  deliverable: string
+  botName: string
+  requestKey: string
+  at: number
+}) => void | Promise<void>
+
 export type AskBotInvocationResult =
   | { ok: true; text: string; usage?: number | null }
   | { ok: false; code: 'timeout' | 'invoke-failed' | 'empty-answer' | 'aborted' }
@@ -152,12 +165,20 @@ export function createAskBot(deps: {
   deliverAsync?: (input: { text: string; requestKey: string; botName: string }) => Promise<void>
   syncWindowMs?: number
   record: (entry: AskBotAccounting) => void
+  /** 记录端口（§12）：未注入 → no-op + 一条具名日志，交付照发。 */
+  recordSink?: AskBotRecordSink | null
   now?: () => number
   /** 入站派发已派生几次（同一次触发）；不传就不限。 */
   derivedCount?: (requestKey: string) => number
   log?: (event: string, fields: Record<string, unknown>) => void
 }): {
-  ask: (input: { botName: string; goal: string; requestKey?: string; callerBotId: string }) => Promise<AskBotOutcome>
+  ask: (input: {
+    botName: string
+    goal: string
+    kind: AskBotKind
+    requestKey?: string
+    callerBotId: string
+  }) => Promise<AskBotOutcome>
 } {
   const now = deps.now ?? (() => Date.now())
   const targetHits: Buckets = new Map()
@@ -169,7 +190,13 @@ export function createAskBot(deps: {
     return (hits ?? []).filter((hit) => at - hit < windowMs)
   }
 
-  async function run(input: { botName: string; goal: string; requestKey?: string; callerBotId: string }): Promise<AskBotOutcome> {
+  async function run(input: {
+    botName: string
+    goal: string
+    kind: AskBotKind
+    requestKey?: string
+    callerBotId: string
+  }): Promise<AskBotOutcome> {
     const goal = input.goal.trim()
     if (goal.length > ASK_BOT_GOAL_LIMIT) {
       return { ok: false, failure: { code: 'goal-too-long', text: askBotFailureText('goal-too-long') } }
@@ -248,9 +275,23 @@ export function createAskBot(deps: {
     if (!invocation.ok) {
       return { ok: false, failure: { code: invocation.code, text: askBotFailureText(invocation.code) } }
     }
-    const text = invocation.text.trim()
-    if (text === '') return { ok: false, failure: { code: 'empty-answer', text: askBotFailureText('empty-answer') } }
-    return { ok: true, text }
+    let raw = invocation.text.trim()
+    if (raw === '') return { ok: false, failure: { code: 'empty-answer', text: askBotFailureText('empty-answer') } }
+    // 读者收到的就是问 1 的原文（不解析、不裁剪、不按标题猜边界）。
+    const deliverable = raw
+    // 问 2 与记录都不挡交付：交付先成立，记录是观测（失败只落日志、不撤回、不重派）。
+    if (input.kind === 'post') {
+      void askProcessText(deps, resolution.botId, goal, key)
+        .then((processText) => recordRun(deps, {
+          kind: input.kind, processText, deliverable, botName: resolution.name, requestKey: key, at
+        }))
+        .catch(() => undefined)
+    } else {
+      void recordRun(deps, {
+        kind: input.kind, processText: '', deliverable, botName: resolution.name, requestKey: key, at
+      })
+    }
+    return { ok: true, text: deliverable }
   }
 
   return {
@@ -295,28 +336,52 @@ export function createAskBotTool(askBot: ReturnType<typeof createAskBot>, caller
   return {
     name: 'ask_bot',
     description:
-      '让花名册里的另一个角色去做一件事，等它答完把正文交回来。目标按完整角色名指定。'
+      '让花名册里的另一个角色去做一件事，等它答完把**读者可见正文**交回来。目标按完整角色名指定。'
+      + '交付契约：返回的正文要么是能直接复制发布的成稿，要么是一句人话说清这单为什么不能出；'
+      + '不许交半成品、不许交过程笔记。派活时在 goal 里写明要哪种。'
       + '结果拿不到就照实回读者，不要猜；不要用 delegate_work 派活。',
     readOnly: false,
     inputSchema: {
       type: 'object',
       properties: {
         botName: { type: 'string', description: '完整角色名（例如「戌狗 · 永续持仓」），必须与花名册一致' },
-        goal: { type: 'string', description: `要它做的事；不超过 ${ASK_BOT_GOAL_LIMIT} 字` },
+        kind: {
+          type: 'string',
+          enum: ['post', 'lookup', 'analysis'],
+          description: 'post=要一稿交给读者的成品（会再追问一次判断过程，过程不进正文）；lookup/analysis=整段即答案'
+        },
+        goal: {
+          type: 'string',
+          description: `要它做的事；不超过 ${ASK_BOT_GOAL_LIMIT} 字。成稿类要写明「只回成稿本身：`
+            + '不写 skill 名、判据代号、过程小标题、分隔线；不能出稿时只回一句人话说明缺哪块」'
+        },
         requestKey: { type: 'string', description: '同一次触发用同一个键；10 分钟内重复只办一次' }
       },
-      required: ['botName', 'goal']
+      required: ['botName', 'goal', 'kind']
     },
     async call(raw: unknown) {
-      const input = (raw ?? {}) as { botName?: unknown; goal?: unknown; requestKey?: unknown }
+      const input = (raw ?? {}) as { botName?: unknown; goal?: unknown; requestKey?: unknown; kind?: unknown }
+      const kind = input.kind === 'post' || input.kind === 'lookup' || input.kind === 'analysis' ? input.kind : undefined
+      if (kind === undefined) {
+        return {
+          content: [{ type: 'text' as const, text: '这次没派出去：没有说明要哪一种交付。' }],
+          structuredContent: { failure: 'kind-missing' },
+          isError: true
+        }
+      }
       const outcome = await askBot.ask({
         botName: String(input.botName ?? ''),
         goal: String(input.goal ?? ''),
+        kind,
         callerBotId,
         ...(typeof input.requestKey === 'string' && input.requestKey !== '' ? { requestKey: input.requestKey } : {})
       })
       if (outcome.ok) {
-        return { content: [{ type: 'text' as const, text: outcome.text }], structuredContent: { text: outcome.text } }
+        return {
+          content: [{ type: 'text' as const, text: outcome.text }],
+          // `deliverable` = 读者可见正文（转发与直投都取这一份，不各自再看一遍 text）。
+          structuredContent: { text: outcome.text, deliverable: outcome.text }
+        }
       }
       return {
         content: [{ type: 'text' as const, text: outcome.failure.text }],
@@ -324,5 +389,49 @@ export function createAskBotTool(askBot: ReturnType<typeof createAskBot>, caller
         isError: true
       }
     }
+  }
+}
+
+/**
+ * 问 2：同一单再问一句「把判断过程单独交我一份，不进正文」。
+ * 空一次就再问一次（总轮数上限 3：问 1 + 问 2 + 一次追问）；仍空 → 返回空串（记录 absent）。
+ */
+async function askProcessText(
+  deps: Parameters<typeof createAskBot>[0],
+  botId: string,
+  goal: string,
+  key: string
+): Promise<string> {
+  const ask = async (requestKey: string): Promise<string> => {
+    const result = await deps.invoke({
+      botId,
+      goal: `${goal}\n\n另外把这一稿的判断过程单独交我一份，不进正文。只交过程，不要重复成稿。`,
+      requestKey,
+      timeoutMs: ASK_BOT_INNER_TIMEOUT_MS
+    }).catch(() => ({ ok: false as const, code: 'invoke-failed' as const }))
+    return result.ok ? result.text.trim() : ''
+  }
+  const first = await ask(`${key}:process`)
+  if (first !== '') return first
+  return ask(`${key}:process-2`)
+}
+
+/** 记录一条：未注入 → 明确 no-op 日志；抛错只记日志（交付已经发生，不撤回）。 */
+async function recordRun(
+  deps: Parameters<typeof createAskBot>[0],
+  entry: Parameters<AskBotRecordSink>[0]
+): Promise<void> {
+  const sink = deps.recordSink
+  if (sink === null || sink === undefined) {
+    deps.log?.('ask-bot-record-skipped', { reason: 'no-sink', requestKey: entry.requestKey, kind: entry.kind })
+    return
+  }
+  try {
+    await sink(entry)
+    deps.log?.('ask-bot-recorded', { requestKey: entry.requestKey, kind: entry.kind, processLength: entry.processText.length })
+  } catch (error) {
+    deps.log?.('ask-bot-record-failed', {
+      requestKey: entry.requestKey, kind: entry.kind, message: error instanceof Error ? error.message : String(error)
+    })
   }
 }

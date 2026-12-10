@@ -112,7 +112,7 @@ describe('整链：工具调用 → 40 秒窗口过期 → 异步直投', () => 
       syncWindowMs: 5,
       record: () => undefined
     })
-    const outcome = await askBot.ask({ botName: '戌狗', goal: '写一篇', requestKey: 'r-9', callerBotId: 'chief' })
+    const outcome = await askBot.ask({ botName: '戌狗', goal: '写一篇', kind: 'post', requestKey: 'r-9', callerBotId: 'chief' })
     expect(outcome).toMatchObject({ ok: true, pending: true })
     // 祖师爷那一轮已经结束（真实处境：结果 40 秒后才回来）
     endChannelTurn('dispatch-a')

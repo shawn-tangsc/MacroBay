@@ -101,7 +101,7 @@ describe('七个失败码各一句人话（营销定稿）', () => {
 describe('ask_bot 本体', () => {
   it('成功：把目标正文交回，并记一条 channel-reply 账（含 caller、目标、用量）', async () => {
     const h = harness()
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: '写一段持仓观察', callerBotId: 'session-chief' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: '查一个数', kind: 'lookup', callerBotId: 'session-chief' })
 
     expect(outcome).toEqual({ ok: true, text: '戌狗的答复正文' })
     expect(h.invoke).toHaveBeenCalledTimes(1)
@@ -117,24 +117,24 @@ describe('ask_bot 本体', () => {
 
   it('用量拿不到 → 记 absent（不写 0）', async () => {
     const h = harness({ invoke: async () => ({ ok: true as const, text: '正文' }) })
-    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'session-chief' })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post', callerBotId: 'session-chief' })
     expect(h.records[0]).toMatchObject({ usage: 'absent' })
   })
 
   it('超时 / 跑不起来 / 空回答 各回各的码', async () => {
     for (const code of ['timeout', 'invoke-failed', 'empty-answer'] as const) {
       const h = harness({ invoke: async () => ({ ok: false as const, code }) })
-      const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'session-chief' })
+      const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post', callerBotId: 'session-chief' })
       expect(outcome).toMatchObject({ ok: false, failure: { code } })
     }
     const empty = harness({ invoke: async () => ({ ok: true as const, text: '   ' }) })
-    await expect(empty.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'session-chief' }))
+    await expect(empty.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post', callerBotId: 'session-chief' }))
       .resolves.toMatchObject({ ok: false, failure: { code: 'empty-answer' } })
   })
 
   it('goal 超长 → goal-too-long，且一次 invoke 都不发', async () => {
     const h = harness()
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x'.repeat(ASK_BOT_GOAL_LIMIT + 1), callerBotId: 'c' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x'.repeat(ASK_BOT_GOAL_LIMIT + 1), kind: 'post', callerBotId: 'c' })
     expect(outcome).toMatchObject({ ok: false, failure: { code: 'goal-too-long' } })
     expect(h.invoke).not.toHaveBeenCalled()
   })
@@ -142,19 +142,19 @@ describe('ask_bot 本体', () => {
   it('同一目标窗口内超过上限 → 中性配额句，不再调用', async () => {
     const h = harness()
     for (let index = 0; index < ASK_BOT_TARGET_LIMIT; index += 1) {
-      await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: `g${index}`, callerBotId: 'c' })).resolves.toMatchObject({ ok: true })
+      await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: `g${index}`, kind: 'lookup', callerBotId: 'c' })).resolves.toMatchObject({ ok: true })
     }
-    const blocked = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'g-extra', callerBotId: 'c' })
+    const blocked = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'g-extra', kind: 'post', callerBotId: 'c' })
     expect(blocked).toMatchObject({ ok: false, failure: { code: 'quota-exceeded' } })
     expect(h.invoke).toHaveBeenCalledTimes(ASK_BOT_TARGET_LIMIT)
     // 窗口过去后恢复
     h.advance(61_000)
-    await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'g-later', callerBotId: 'c' })).resolves.toMatchObject({ ok: true })
+    await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'g-later', kind: 'post', callerBotId: 'c' })).resolves.toMatchObject({ ok: true })
   })
 
   it('同一次触发派生超过 N 次 → 中性配额句（不调 invoke）', async () => {
     const h = harness({ derived: () => 3 })
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'dispatch-1', callerBotId: 'c' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post', requestKey: 'dispatch-1', callerBotId: 'c' })
     expect(outcome).toMatchObject({ ok: false, failure: { code: 'quota-exceeded' } })
     expect(h.invoke).not.toHaveBeenCalled()
   })
@@ -169,8 +169,8 @@ describe('ask_bot 本体', () => {
       }
     })
 
-    const first = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-1', callerBotId: 'c' })
-    const second = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-1', callerBotId: 'c' })
+    const first = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'lookup', requestKey: 'r-1', callerBotId: 'c' })
+    const second = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'lookup', requestKey: 'r-1', callerBotId: 'c' })
     gate.release()
 
     await expect(first).resolves.toEqual({ ok: true, text: '只答一次' })
@@ -181,9 +181,9 @@ describe('ask_bot 本体', () => {
 
   it('幂等窗口过后同一 requestKey 可以再派（不是永久锁）', async () => {
     const h = harness()
-    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-2', callerBotId: 'c' })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'lookup', requestKey: 'r-2', callerBotId: 'c' })
     h.advance(11 * 60_000)
-    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-2', callerBotId: 'c' })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'lookup', requestKey: 'r-2', callerBotId: 'c' })
     expect(h.invoke).toHaveBeenCalledTimes(2)
   })
 })
@@ -213,7 +213,7 @@ describe('45 秒同步窗口与异步补投', () => {
       now: () => 1_000
     })
 
-    await expect(askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'c' }))
+    await expect(askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post', callerBotId: 'c' }))
       .resolves.toEqual({ ok: true, text: '同步结果' })
     expect(delivered).toEqual([])
   })
@@ -232,7 +232,7 @@ describe('45 秒同步窗口与异步补投', () => {
       now: () => 1_000
     })
 
-    const outcome = await askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-slow', callerBotId: 'c' })
+    const outcome = await askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post', requestKey: 'r-slow', callerBotId: 'c' })
     expect(outcome).toMatchObject({ ok: true, pending: true, requestKey: 'r-slow' })
     if (outcome.ok && 'pending' in outcome) expect(outcome.text).toContain('还在跑')
 
@@ -258,7 +258,7 @@ describe('45 秒同步窗口与异步补投', () => {
       now: () => 1_000
     })
 
-    await askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'c' })
+    await askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post', callerBotId: 'c' })
     expect(received).toBeDefined()
     expect(received?.aborted).toBe(false)
   })
@@ -270,13 +270,13 @@ describe('工具外壳与挂载', () => {
     const tool = createAskBotTool(h.askBot, 'session-chief')
     expect(tool.name).toBe('ask_bot')
     expect(tool.readOnly).toBe(false)
-    expect(tool.inputSchema).toMatchObject({ required: ['botName', 'goal'] })
+    expect(tool.inputSchema).toMatchObject({ required: ['botName', 'goal', 'kind'] })
   })
 
   it('失败时 isError=true 且正文是那一句人话（模型据此换角色/重试，不是拿到答案）', async () => {
     const h = harness({ invoke: async () => ({ ok: false as const, code: 'timeout' }) })
     const tool = createAskBotTool(h.askBot, 'session-chief')
-    const result = await tool.call({ botName: '戌狗 · 永续持仓', goal: 'x' })
+    const result = await tool.call({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post' })
     expect(result.isError).toBe(true)
     expect(result.content[0]?.text).toContain('没有拿到结果')
     expect(result.structuredContent).toEqual({ failure: 'timeout' })
@@ -285,7 +285,7 @@ describe('工具外壳与挂载', () => {
   it('成功不打 isError，正文原样交回', async () => {
     const h = harness()
     const tool = createAskBotTool(h.askBot, 'session-chief')
-    const result = await tool.call({ botName: '戌狗 · 永续持仓', goal: 'x' })
+    const result = await tool.call({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post' })
     expect(result.isError).toBeUndefined()
     expect(result.content[0]?.text).toBe('戌狗的答复正文')
   })
@@ -296,5 +296,107 @@ describe('工具外壳与挂载', () => {
     expect(source).toContain('startAskBotMcpServer(')
     const mount = source.indexOf('startAskBotMcpServer(')
     expect(source.slice(mount, mount + 300)).toContain('tools:')
+  })
+})
+
+describe('两问方案：程序问哪一句决定哪段是什么', () => {
+  it('post：问 1 的原文直接当交付正文；再问一口拿过程，记录里 processText 与正文分开', async () => {
+    const records: Array<{ processText: string; deliverable: string; requestKey: string }> = []
+    const calls: string[] = []
+    const askBot = createAskBot({
+      roles: () => roles,
+      rosterMap: () => rosterMap,
+      botExists,
+      invoke: async (input) => {
+        calls.push(input.requestKey)
+        return input.requestKey.endsWith(':process')
+          ? { ok: true as const, text: '这是判断过程（不进正文）' }
+          : { ok: true as const, text: '这是成稿正文' }
+      },
+      record: () => undefined,
+      recordSink: (entry) => { records.push({ processText: entry.processText, deliverable: entry.deliverable, requestKey: entry.requestKey }) },
+      now: () => 1_000
+    })
+
+    const outcome = await askBot.ask({ botName: '戌狗 · 永续持仓', goal: '写一段', kind: 'post', requestKey: 'r-post', callerBotId: 'c' })
+    expect(outcome).toEqual({ ok: true, text: '这是成稿正文' })
+    expect(calls).toEqual(['r-post', 'r-post:process'])
+    await vi.waitFor(() => expect(records).toHaveLength(1))
+    expect(records[0]).toEqual({ processText: '这是判断过程（不进正文）', deliverable: '这是成稿正文', requestKey: 'r-post' })
+  })
+
+  it('过程那问空一次 → 再问一次（总轮数 3）；仍空 → 记录 absent（不撤回交付）', async () => {
+    const records: Array<{ processText: string; deliverable: string }> = []
+    const calls: string[] = []
+    const askBot = createAskBot({
+      roles: () => roles,
+      rosterMap: () => rosterMap,
+      botExists,
+      invoke: async (input) => {
+        calls.push(input.requestKey)
+        return { ok: true as const, text: input.requestKey === 'r-empty' ? '成稿' : '   ' }
+      },
+      record: () => undefined,
+      recordSink: (entry) => { records.push({ processText: entry.processText, deliverable: entry.deliverable }) },
+      now: () => 1_000
+    })
+
+    const outcome = await askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'post', requestKey: 'r-empty', callerBotId: 'c' })
+    expect(outcome).toEqual({ ok: true, text: '成稿' })
+    await vi.waitFor(() => expect(records).toHaveLength(1))
+    expect(records[0]).toEqual({ processText: '', deliverable: '成稿' })
+    expect(calls).toEqual(['r-empty', 'r-empty:process', 'r-empty:process-2'])
+  })
+
+  it('lookup：只问一次，整段既是答案也是记录；不追问过程', async () => {
+    const records: Array<{ processText: string; deliverable: string }> = []
+    const calls: string[] = []
+    const askBot = createAskBot({
+      roles: () => roles,
+      rosterMap: () => rosterMap,
+      botExists,
+      invoke: async (input) => { calls.push(input.requestKey); return { ok: true as const, text: '读数 3.2%' } },
+      record: () => undefined,
+      recordSink: (entry) => { records.push({ processText: entry.processText, deliverable: entry.deliverable }) },
+      now: () => 1_000
+    })
+
+    await askBot.ask({ botName: '戌狗 · 永续持仓', goal: '查一下', kind: 'lookup', requestKey: 'r-lookup', callerBotId: 'c' })
+    expect(calls).toEqual(['r-lookup'])
+    await vi.waitFor(() => expect(records).toHaveLength(1))
+    expect(records[0]).toEqual({ processText: '', deliverable: '读数 3.2%' })
+  })
+
+  it('记录端口未注入 → no-op + 具名日志，交付照发', async () => {
+    const logs: Array<{ event: string }> = []
+    const askBot = createAskBot({
+      roles: () => roles,
+      rosterMap: () => rosterMap,
+      botExists,
+      invoke: async () => ({ ok: true as const, text: '成稿' }),
+      record: () => undefined,
+      log: (event) => { logs.push({ event }) },
+      now: () => 1_000
+    })
+
+    await expect(askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'lookup', callerBotId: 'c' }))
+      .resolves.toEqual({ ok: true, text: '成稿' })
+    await vi.waitFor(() => expect(logs.some((line) => line.event === 'ask-bot-record-skipped')).toBe(true))
+  })
+
+  it('记录实现抛错 → 交付不受影响（不撤回、不重派）', async () => {
+    const askBot = createAskBot({
+      roles: () => roles,
+      rosterMap: () => rosterMap,
+      botExists,
+      invoke: async () => ({ ok: true as const, text: '成稿' }),
+      record: () => undefined,
+      recordSink: () => { throw new Error('work log down') },
+      log: () => undefined,
+      now: () => 1_000
+    })
+
+    await expect(askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', kind: 'lookup', callerBotId: 'c' }))
+      .resolves.toEqual({ ok: true, text: '成稿' })
   })
 })
