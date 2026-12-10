@@ -540,7 +540,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 手动补采（读者按一下 → 进自动那条队列）：同一本库、同一个时钟口；不接就不注册这三个方法。
     calendarBackfill: { database: macroCalendarBackend.storage.database, now: () => new Date() }
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
-    { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), ...(deps.log === undefined ? {} : { log: deps.log }) }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log, pushUpcomingToPhone)
+    { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), readModel: () => intelligenceModule.marketAnalysisRuntime.getSettings(), ...(deps.log === undefined ? {} : { log: deps.log }) }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log, pushUpcomingToPhone)
   // The dashboard's 市场状态 block reads the collected macro series (synthetic dollar, gold) here.
   // Gold's 最新 cell additionally reads the live tick, which is reported beside the stored level and
   // is read by no window: the returns in this snapshot are computed from stored points alone.

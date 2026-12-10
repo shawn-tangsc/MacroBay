@@ -1,0 +1,102 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import { isMarketAnalysisModelSet } from '../intelligence/application/marketAnalysisSettings'
+import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
+import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
+  from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
+import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
+import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
+
+/**
+ * 日历「事件解读」的装配：用哪份库、哪个模型实例、哪个读口。
+ *
+ * 从 `calendarReadings.ts` 抽出来（2026-12-10）：那边已经 514 行，再往它身上加「显式模型」
+ * 就顶穿体积门禁。判据与文案都不在这里（`macroCalendarEventInterpretationService` 负责）。
+ */
+export function wireMacroCalendarEventInterpretation(deps: Readonly<{
+  repository: Pick<import('../intelligence/macro-calendar/macroCalendarRepository').MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+  database: DatabaseSync
+  /**
+   * 平台的结构化调用口（**带 providerId/modelId**）：这一层要能显式点名模型，
+   * 所以不收「生成器那一侧那个不带模型字段的窄签名」。
+   */
+  invoke: StructuredModelInvocationService['invoke']
+  /**
+   * **显式用读者配置的分析模型**（2026-12-10 事故）：以前不传 provider/model，平台按「第一家
+   * enabled 且就绪」隐式解析，而「就绪」只看端点通没通——鉴权 401 的那家也算就绪。
+   * 边界：读不到配置时回落到平台默认解析，并记 `MI_CALENDAR_INTERPRETATION_MODEL_FALLBACK`。
+   */
+  readModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }>>
+  now?: () => string
+  /** 用量计数落一行结构化日志（仓库里没有用量报告设施，报告按这个 marker 聚合）。 */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+  /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
+  jobRuntime?: Parameters<typeof registerCalendarEventInterpretationBackfill>[0]
+  readLocale?: () => Promise<'zh-CN' | 'en-US'>
+}>): MacroCalendarInterpretationService {
+  const now = deps.now ?? (() => new Date().toISOString())
+  /** 没试的那条一天只记一次（事件 × UTC 日 × 结果）：后台每 10 分钟重看同一批。 */
+  const interpretationNotAttemptedSeen = new Set<string>()
+  const interpretation = createMacroCalendarInterpretationService({
+    repository: deps.repository, database: deps.database,
+    generator: createCalendarInterpretationGenerator({
+      database: deps.database, now,
+      invoke: withAnalysisModel(deps.invoke, deps.readModel, deps.log),
+      /**
+       * **「用了模型」和「没试」分成两条 marker**（2026-12-10 真机）：同一天内已失败过的事件，
+       * 生成器直接返回缓存失败、一次模型都没调。以前照样记 `USAGE ... state: failed`，
+       * 运维看到「有失败、没有运行」，分不清是调度坏了还是本来就没试。
+       *
+       * 没试的那条按 **事件 × UTC 日** 去重：后台补生成每 10 分钟重看同一批，不去重就是一天上百行。
+       */
+      count: (line) => {
+        if (line.attempted) {
+          deps.log?.('info', 'MI_CALENDAR_INTERPRETATION_USAGE', { ...line })
+          return
+        }
+        const day = new Date().toISOString().slice(0, 10)
+        const key = `${line.eventKey}|${day}|${line.state}`
+        if (interpretationNotAttemptedSeen.has(key)) return
+        interpretationNotAttemptedSeen.add(key)
+        deps.log?.('info', 'MI_CALENDAR_INTERPRETATION_NOT_ATTEMPTED', { ...line, day })
+      }
+    }),
+    now
+  })
+  // 「实际值落库后自动生成一次」的自动那半：按轮扫已发布的高档行，一轮有上限。
+  if (deps.jobRuntime !== undefined && deps.readLocale !== undefined) {
+    registerCalendarEventInterpretationBackfill(deps.jobRuntime, {
+      repository: deps.repository, interpretation, now, readLocale: deps.readLocale
+    })
+  }
+  return interpretation
+}
+
+/**
+ * 把「读者配置的分析模型」贴到每一次调用上（**唯一一处**）。
+ *
+ * 为什么必须显式：平台默认解析取「第一家 enabled 且就绪的供应商」，而「就绪」只按端点通不通判，
+ * 鉴权被拒（401）的供应商也算就绪——日历解读就是这么落到一家调不通的供应商上，
+ * 而分析线（配置里写着 `deepseek:deepseek-flash`）同一天全部成功。
+ *
+ * 边界：`readModel` 没接、读失败、或还没选模型 → **回落到平台默认解析**，并留一条
+ * `MI_CALENDAR_INTERPRETATION_MODEL_FALLBACK`。回落是例外，必须看得见。
+ */
+export function withAnalysisModel(
+  invoke: StructuredModelInvocationService['invoke'],
+  readModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }>>,
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+): StructuredModelInvocationService['invoke'] {
+  return async (request) => {
+    const settings = await readModel?.().catch(() => undefined)
+    // 「有没有选模型」只用一处判据（与分析线同一个 `isMarketAnalysisModelSet`）。
+    const selected = settings?.providerId !== undefined && settings.modelId !== undefined
+      ? { providerId: settings.providerId, modelId: settings.modelId } : undefined
+    if (selected === undefined || !isMarketAnalysisModelSet(selected)) {
+      log?.('warn', 'MI_CALENDAR_INTERPRETATION_MODEL_FALLBACK', { reason: 'analysis-model-unset' })
+      return invoke(request)
+    }
+    // 显式点名：平台不再去猜「第一家就绪的供应商」。
+    return invoke({ ...request, providerId: selected.providerId, modelId: selected.modelId })
+  }
+}
