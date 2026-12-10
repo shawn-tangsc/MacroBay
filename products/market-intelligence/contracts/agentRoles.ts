@@ -49,10 +49,13 @@
  *
  * v10（2026-12-10）：两边统一到信封版（代码 7e522943c）——首行 POST / REJECT:<code>，
  * 技能与 instructions 同批改回。
+ *
+ * v11（2026-12-10）：收口到闸版，并把判据从黑名单改成白名单（只有答「能」才继续）；
+ * 技能与 instructions 同批落。
  */
-export const AGENT_ROLE_COPY_REVISION = 10
+export const AGENT_ROLE_COPY_REVISION = 11
 
-export const AGENT_ROLE_SEED_VERSION = 14
+export const AGENT_ROLE_SEED_VERSION = 15
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -81,8 +84,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '09ae9c10',
-  previous: Object.freeze({ version: 13, digest: '939b6dfa' })
+  digest: 'cc789855',
+  previous: Object.freeze({ version: 14, digest: '09ae9c10' })
 })
 
 export type AgentRole = Readonly<{

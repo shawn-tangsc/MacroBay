@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createWorkLogStore } from '../store/workLogStore'
 import { GATE_QUESTION, createPostWorkflow, QUESTION_TWO } from './postWorkflow'
 
-/** 发帖台：出稿闸（封闭提问）→ 纯散文成稿 → 署名并入同一条 → 过程落库。 */
+/** 发帖台：出稿闸（白名单，只有「能」才继续）→ 纯散文成稿 → 署名并入同一条 → 过程落库。 */
 function seeded() {
   const database = new DatabaseSync(':memory:')
   return { database, workLog: createWorkLogStore(database) }
@@ -33,7 +33,7 @@ function context(answers: readonly string[], overrides: Record<string, unknown> 
 
 const draft = '标题\n正文。'
 
-describe('发帖台（封闭提问，不用首行标记）', () => {
+describe('发帖台（封闭提问，白名单：只有「能」才继续）', () => {
   it('闸答「能」：走 Q1，一条消息（正文 + 末行署名），记录一行', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
@@ -54,24 +54,37 @@ describe('发帖台（封闭提问，不用首行标记）', () => {
     expect(JSON.parse(String(row.payload_json)).processText).toBe('过程：先判选题。')
   })
 
-  it('闸答「不能」：零投递、回报一次 draft-rejected（原话）、留一条 refused 记录', async () => {
+  it('闸答「不能」：零投递、零记录，回报 draft-rejected（原话）', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
-    const { ctx, delivered, reported } = context(['不能：选题不成立'])
+    const { ctx, asked, delivered, reported } = context(['不能：选题不成立'])
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
+    expect(asked).toHaveLength(1)
     expect(reported).toEqual([{ code: 'draft-rejected', detail: '不能：选题不成立' }])
-    const row = database.prepare('select status from mi_work_log').get() as Record<string, unknown>
-    expect(row.status).toBe('refused')
+    expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 0 })
   })
 
-  it('闸答乱写：按能出稿兜底，不报失败', async () => {
-    const { workLog } = seeded()
+  it('黑名单洞：答「不行／做不了／这单出不了／行吧」都不当稿子，零投递、零记录', async () => {
+    for (const answer of ['不行', '做不了', '这单出不了', '行吧']) {
+      const { database, workLog } = seeded()
+      const workflow = createPostWorkflow({ workLog, now: () => 0 })
+      const { ctx, delivered, reported } = context([answer])
+      await workflow(ctx as never)
+      expect(delivered, answer).toHaveLength(0)
+      expect(reported, answer).toEqual([{ code: 'draft-rejected', detail: answer }])
+      expect(database.prepare('select count(*) as c from mi_work_log').get(), answer).toEqual({ c: 0 })
+    }
+  })
+
+  it('闸答空：envelope-invalid，零投递、零记录', async () => {
+    const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
-    const { ctx, delivered, reported } = context(['行吧', draft, '过程'])
+    const { ctx, delivered, reported } = context([''])
     await workflow(ctx as never)
-    expect(reported).toHaveLength(0)
-    expect(delivered).toHaveLength(1)
+    expect(delivered).toHaveLength(0)
+    expect(reported).toEqual([{ code: 'envelope-invalid' }])
+    expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 0 })
   })
 
   it('署名用映射后的纯角色名：副本名带「 · 时刻」也只写「—— 巳蛇」', async () => {

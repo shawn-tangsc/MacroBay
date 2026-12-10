@@ -19,7 +19,7 @@ import type { WorkLogStore } from '../store/workLogStore'
  *
  * 边界：异常一条都不投，只 `reportFailure` 一次（五类）；Q1 空＝没有可发的输出；重放不重复。
  */
-export const POST_FAILURE_CODES = ['q1-empty', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
+export const POST_FAILURE_CODES = ['q1-empty', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected', 'envelope-invalid'] as const
 export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
 
 export type PostWorkflowOutcome =
@@ -36,8 +36,7 @@ export const POST_WORKFLOW_MAX_ASKS = 3
  * 做法；这里只问一个封闭问题，分类依据是「我们问的那句」和「它回的那一个词」，不读散文。
  */
 export const GATE_QUESTION = [
-  '这一单能不能出稿？能就只回一个「能」字；',
-  '不能就回「不能」，后面跟一句为什么，不要写成稿、不要交半稿。'
+  '这一单能不能出稿？只能回一个「能」字，或回「不能」＋一句为什么，不要写成稿、不要交半稿。'
 ].join('\n')
 
 /** Q1：纯散文成稿，不加任何前缀、不带标记。 */
@@ -78,8 +77,10 @@ export function createPostWorkflow(input: Readonly<{
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
     }
 
-    // 出稿闸：以「能」开头进 Q1；以「不能」开头按驳回；两边都不是按能出稿兜底（宁可出稿，
-    // 不做内容判断）。原因原话进 detail，不改写。
+    // 出稿闸：**白名单**——只有答「能」才继续；其余一律按驳回（不投、不问 Q2、不写记录）。
+    // 为什么不用黑名单：黑名单会把「不行／做不了／这单出不了」当成稿子继续往下写，
+    // 最后把失败说明发到读者手机上；白名单最坏是漏发一条。空答＝没有可发布的输出，
+    // 与「驳回」分开（envelope-invalid）。原因原话进 detail，不改写。
     let gate: string
     try {
       gate = (await context.ask(GATE_QUESTION)).trim()
@@ -91,18 +92,9 @@ export function createPostWorkflow(input: Readonly<{
       }
       throw error
     }
-    if (gate.startsWith('不能')) {
-      // 驳回：不投、不写成稿、不问 Q2；留一条 refused 记录（deliverable = 原因原文）。
-      try {
-        writeAskBotWorkLog(input.workLog, {
-          kind: 'post', status: 'refused', processText: null, deliverable: gate,
-          botName: context.botName, requestKey: context.requestKey, at: input.now?.() ?? Date.now()
-        })
-      } catch (error) {
-        console.warn('askbot-record-failed', { requestKey: context.requestKey, message: error instanceof Error ? error.message : String(error) })
-      }
-      return report('draft-rejected', gate)
-    }
+    // 白名单：不是「能」就不写稿。空答单独一码（没有可发布的输出），其余按驳回、原因原话交回。
+    if (gate === '') return report('envelope-invalid')
+    if (gate !== '能') return report('draft-rejected', gate)
 
     let draft: string
     try {
