@@ -337,6 +337,8 @@ export function createAskBot(deps: {
       },
       ask: async (text) => {
         const result = await invokeTarget(resolution.botId, text, `${key}:ask`)
+        // 真机：Q1 空答被记成 q1-empty，看不出是「模型没写」还是「这一轮根本没跑成」——留一行原因。
+        if (!result.ok) deps.log?.('ask-bot-ask-failed', { requestKey: key, code: result.code })
         return result.ok ? result.text : ''
       },
       deliver: async (text, part = 'deliverable', source) => {
@@ -348,8 +350,7 @@ export function createAskBot(deps: {
         }
         // source 原样下传：裁剪、补前缀、换名都会让产品按它反查不到自己的那一条。
         if (source !== undefined) {
-          // 只观察、不拦：同一个 sourceId 若被两个 part 用上，投递层会认为「同一条已经发过」，
-          // 第二条静默不发。这里留一行证据，真机上不用猜为什么少了署名。
+          // 只观察不拦：同一 sourceId 被两个 part 用上时，投递层会当「已发过」，第二条静默不发。
           const firstPart = sourceUse.get(source.sourceId)
           if (firstPart === undefined) sourceUse.set(source.sourceId, part)
           else if (firstPart !== part) {
@@ -388,8 +389,7 @@ export function createAskBot(deps: {
     if (impl !== undefined) {
       if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
         inFlightTargets.delete(resolution.botId)
-        // 这一行把两种完全不同的病一刀分开（架构师 2026-12-10 提）：那一刻到底有没有在飞的频道回合。
-        // 有 → caller 本来有值，是传递链丢了；没有 → 登记窗口没覆盖住这一轮（修法在登记的生存期）。
+        // 把两种病一刀分开（架构师 2026-12-10）：有 → 传递链丢了；没有 → 登记窗口没覆盖住这一轮。
         deps.log?.('ask-bot-caller-snapshot', {
           requestKey: key,
           hasSessionId: false,

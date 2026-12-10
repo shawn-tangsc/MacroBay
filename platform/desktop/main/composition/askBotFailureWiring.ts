@@ -33,7 +33,13 @@ const FAILURE_HINTS: Readonly<Record<string, string>> = Object.freeze({
   timeout: '它没在时限内答完',
   'invoke-failed': '它这次没跑起来',
   'empty-answer': '它跑完了但什么都没答出来',
-  aborted: '这一单被取消了'
+  aborted: '这一单被取消了',
+  // 产品侧发帖台自己的码（2026-12-10 真机：读者收到「问题清单是空的」这种自己组织的话）。
+  'draft-rejected': '目标把这一稿打回了，它说这一单现在还出不了稿',
+  'q1-empty': '它这一轮什么都没写出来（不是拒绝，是没有出字）',
+  'envelope-invalid': '它这一轮什么都没答出来',
+  'deliver-failed': '稿子写出来了但没发出去',
+  'target-unavailable': '那个角色这一刻没能应答'
 })
 
 export type AskBotFailureReportInput = Readonly<{
