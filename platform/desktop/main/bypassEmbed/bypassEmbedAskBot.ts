@@ -37,6 +37,7 @@ import {
 } from './bypassEmbedAskBotLimits'
 import { askBotFailureText, type AskBotFailure, type AskBotFailureCode } from './bypassEmbedAskBotFailureText'
 import { sameNameCandidates } from './bypassEmbedAskBotCandidates'
+import { makeAsk, makeAskOther, makeAskWithStatus, type AskBotAskStatus, type AskOtherGoal, type AskOtherResult, type AskOnceWithStatus } from './askBotCrossAsk'
 import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedAskBotTargets'
 import { createAskBotChain, traceAskBotCaller, traceAskBotDeliver } from './bypassEmbedAskBotChain'
 
@@ -86,6 +87,8 @@ export type AskBotWorkflowContext = Readonly<{
   caller: Readonly<{ botId: string; sessionId?: string; dispatchId?: string }>
   /** 让目标再说一句（同一个 bot、同一串行窗口）。 */
   ask: (text: string) => Promise<string>
+  askWithStatus: AskOnceWithStatus
+  askOther: (goal: AskOtherGoal) => Promise<AskOtherResult>
   /**
    * 投到发起这次调用的那条频道会话；`part` 默认 `deliverable`，产品要发署名就传别的 part。
    * 每条 part 各自幂等（turnId = `askbot:<requestKey>:<part>`）。
@@ -233,7 +236,7 @@ export function createAskBot(deps: {
     goal: string
     workflow?: string
     requestKey?: string
-  }): Promise<AskBotOutcome> {
+  }, depth = 0): Promise<AskBotOutcome> {
     const goal = input.goal.trim()
     if (goal.length > ASK_BOT_GOAL_LIMIT) {
       return { ok: false, failure: { code: 'goal-too-long', text: askBotFailureText('goal-too-long') } }
@@ -335,12 +338,9 @@ export function createAskBot(deps: {
         ...(caller?.sessionId === undefined ? {} : { sessionId: caller.sessionId }),
         ...(caller?.dispatchId === undefined ? {} : { dispatchId: caller.dispatchId })
       },
-      ask: async (text) => {
-        const result = await invokeTarget(resolution.botId, text, `${key}:ask`)
-        // 真机：Q1 空答被记成 q1-empty，看不出是「模型没写」还是「这一轮根本没跑成」——留一行原因。
-        if (!result.ok) deps.log?.('ask-bot-ask-failed', { requestKey: key, code: result.code })
-        return result.ok ? result.text : ''
-      },
+      ask: makeAsk((text) => invokeTarget(resolution.botId, text, `${key}:ask`), (code) => deps.log?.('ask-bot-ask-failed', { requestKey: key, code })),
+      askWithStatus: makeAskWithStatus((text) => invokeTarget(resolution.botId, text, `${key}:ask`)),
+      askOther: makeAskOther({ depth, run: (goal) => run(goal, depth + 1) }),
       deliver: async (text, part = 'deliverable', source) => {
         if (deps.deliverAsync === undefined) return { ok: false as const, code: 'deliver-unavailable' }
         if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
