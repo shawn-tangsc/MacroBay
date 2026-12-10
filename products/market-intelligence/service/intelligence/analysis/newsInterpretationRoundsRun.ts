@@ -3,7 +3,7 @@ import type { AgentFact, AnalysisConclusionDirection, EvidenceSnapshot } from '.
 import { newsAudienceTextOf } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { isMarketReading } from './analysisNewsReadingPredicate'
-import { selectNewsPromptFacts } from './newsPromptSlice'
+import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
   assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
@@ -101,7 +101,10 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     citableEvidenceRefIds: (input.snapshot.evidenceRefs ?? []).map(ref => ref.evidenceRefId),
     priceIsTheNews
   })
-  const marketFacts = slice.marketFacts
+  const marketFacts = selectNewsRelevantReadings(
+    slice.marketFacts,
+    `${triggerFact?.subjectLabel ?? ''} ${String(triggerFact?.value ?? '')} ${input.factSummary?.facts ?? ''}`
+  )
   const options = newsReadingOptions(marketFacts.map((fact, index) => ({
     evidenceRefId: fact.evidenceRefId!,
     label: readingLabel(fact, index)
@@ -130,11 +133,18 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     ...(input.eventTimeText === undefined ? {} : { eventTimeText: input.eventTimeText })
   })
 
-  /** 每问一次；失败即整条失败（一次都没答出来＝没有内容可发布，属形状而非内容判断）。 */
+  // 规则与读数清单**整条分析只出现一次**（用户 2026-12-11 截图：四问各带一份整段提示，token 翻四倍）。
+  const readingsBlock = options.length === 0
+    ? '本次没有与这条新闻直接相关的读数，不要为了凑数引用无关读数；回答里不要写编号。'
+    : ['本次可用的盘面读数如下（只用它们，别的数不要写）：', ...options.map(option => `${option.letter}. ${option.label}`)].join('\n')
+  /** 每问一次；第一条带规则与读数，之后只发问题本身（靠同一会话上下文承接）。 */
   const ask = async (question: string, index: number): Promise<string> => {
+    const messages = index === 0
+      ? [{ role: 'system' as const, content: systemMessage(input.language) }, userMessage(`${readingsBlock}\n\n${question}`)]
+      : [userMessage(question)]
     const answer = await input.invokeText({
       taskId: `${input.runId}:q${index + 1}`,
-      messages: [{ role: 'system', content: systemMessage(input.language) }, userMessage(question)],
+      messages,
       ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
       ...(input.signal === undefined ? {} : { abortSignal: input.signal })
     })

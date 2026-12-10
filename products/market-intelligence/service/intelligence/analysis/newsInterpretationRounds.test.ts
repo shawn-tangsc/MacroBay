@@ -26,9 +26,8 @@ describe('三轮题面', () => {
     expect(all).not.toContain('"what"')
     expect(all).not.toContain('JSON')
     expect(all).not.toContain('字段结构')
-    // 编号用 A/B，不用内部 evidence id。
-    expect(all).toContain('A.')
-    expect(all).toContain('B.')
+    // 读数清单不在这几段里重复（只在第一条消息出现一次）：这里不出现编号清单。
+    expect(questions.readings).toContain('上面列的读数')
     expect(all).not.toContain('ev-a')
   })
 })

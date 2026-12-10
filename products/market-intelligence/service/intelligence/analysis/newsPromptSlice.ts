@@ -169,3 +169,42 @@ export function logThinNewsPromptSlice(input: Readonly<{
     factsTotal: input.totalFacts
   }))
 }
+
+/**
+ * 按**这条新闻的主题**再收一次读数（用户 2026-12-11 截图：艺术品代币化的新闻，题面给了 FOMC/M2/
+ * BTC 未平仓，模型只能回一串「A–L 都不沾」，既没用又烧 token）。
+ *
+ * 判据只用能核对的事实：
+ * - 新闻里点名的资产（BTC / ETH / 稳定币 / 小币）→ 只留同主语的读数；
+ * - 新闻讲的是宏观（利率、通胀、央行）→ 只留 macro / cross-asset 域；
+ * - 新闻跟加密资产和宏观都不沾（如艺术品、体育）→ **一条都不给**，题面明说「没有相关读数」。
+ *
+ * 上限 8 条：够它引用，又不至于把上下文撑满。
+ */
+export function selectNewsRelevantReadings(
+  marketFacts: readonly AgentFact[],
+  newsText: string
+): readonly AgentFact[] {
+  const text = newsText.toLowerCase()
+  const mentionsBtc = /\bbtc\b|bitcoin|比特币/u.test(text)
+  const mentionsEth = /\beth\b|ethereum|以太/u.test(text)
+  const mentionsCrypto = mentionsBtc || mentionsEth || /加密|crypto|稳定币|stablecoin|山寨|altcoin|nft|defi/u.test(text)
+  const mentionsMacro = /利率|加息|降息|通胀|央行|美联储|fomc|cpi|gdp|非农|国债/u.test(text)
+  const subjectMatches = (fact: AgentFact): boolean => {
+    const subject = String(fact.subject ?? '').toLowerCase()
+    if (mentionsBtc && subject.includes('btc')) return true
+    if (mentionsEth && subject.includes('eth')) return true
+    return false
+  }
+  const kept = marketFacts.filter((fact) => {
+    if (mentionsBtc || mentionsEth) {
+      if (subjectMatches(fact)) return true
+      // 讲 BTC/ETH 的新闻里，资金面（ETF 流、资金费率）仍有解释力；宏观和别的币不要。
+      return fact.domain === 'capital' || fact.domain === 'funding'
+    }
+    if (mentionsMacro) return fact.domain === 'macro' || fact.domain === 'cross-asset'
+    if (mentionsCrypto) return fact.domain === 'capital' || fact.domain === 'funding'
+    return false
+  })
+  return kept.slice(0, 8)
+}

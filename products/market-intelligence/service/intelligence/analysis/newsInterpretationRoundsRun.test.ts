@@ -166,3 +166,47 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
     expect(outcome.audienceText?.endsWith('的')).toBe(false)
   })
 })
+
+describe('规则与读数只发一次（用户 2026-12-11 截图）', () => {
+  const artSnapshot = (): EvidenceSnapshot => ({
+    ...snapshot,
+    facts: [
+      { ...snapshot.facts[0]!, subjectLabel: '艺术品代币化团队在拍卖场上试水', value: 'neutral · strength 2/5｜艺术品代币化｜' },
+      ...snapshot.facts.slice(1)
+    ],
+    trigger: { ...(snapshot.trigger as object), factId: 'triggered-news:item-1' }
+  } as unknown as EvidenceSnapshot)
+
+  it('sends the rules and the readings list once, in the first message only', async () => {
+    const messages: Array<readonly { role: string; content: string }[]> = []
+    const invokeText = vi.fn(async (request: { messages: readonly { role: string; content: string }[] }) => {
+      messages.push(request.messages)
+      const question = request.messages.at(-1)!.content
+      const text = question.includes('发生了什么') ? '一件事。'
+        : question.includes('影响哪个资产') ? '影响现货。'
+          : question.includes('印证') ? 'A 印证' : question.includes('不成立') ? '若转负则不成立。' : '现货持有者'
+      return { ok: true as const, text }
+    })
+    await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN' })
+    const flat = messages.flat().map(message => message.content).join('\n')
+    expect(flat.match(/你是加密市场的新闻解读器/gu)).toHaveLength(1)
+    expect(flat.match(/本次可用的盘面读数如下/gu)).toHaveLength(1)
+    // 第一条之外的每条都只有一条消息（不再带系统提示）。
+    for (const turn of messages.slice(1)) expect(turn).toHaveLength(1)
+    // 后续问里不出现规则特征串。
+    for (const turn of messages.slice(1)) expect(turn[0]!.content).not.toContain('你是加密市场的新闻解读器')
+  })
+
+  it('gives no readings to a news item that has nothing to do with crypto or macro', async () => {
+    const sent: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { role: string; content: string }[] }) => {
+      sent.push(request.messages.map(message => message.content).join('\n'))
+      return { ok: true as const, text: ['1) 一件事。', '2) 影响拍卖。', '3) 都不沾', '4) 若流拍则不成立。', '5) 收藏家'].join('\n') }
+    })
+    await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot: artSnapshot(), invokeText, language: 'zh-CN' })
+    const first = sent[0]!
+    expect(first).toContain('本次没有与这条新闻直接相关的读数')
+    expect(first).not.toContain('etf-net-flow-usd')
+    expect(first).not.toContain('funding-rate-percent')
+  })
+})

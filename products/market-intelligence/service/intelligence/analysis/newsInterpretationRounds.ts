@@ -86,11 +86,9 @@ export function newsRoundQuestions(input: Readonly<{
           ]
         : [])
     ].join('\n'),
-    readings: [
-      '这次可用的盘面读数如下（只用它们，别的数不要写）：',
-      ...input.options.map(option => `${option.letter}. ${option.label}`),
-      '哪几条印证这条新闻、哪几条否证？逐条用「编号 + 印证/否证 + 一句为什么」回答；都不沾就说都不沾。'
-    ].join('\n'),
+    // 读数清单**只在第一条消息里出现一次**（用户 2026-12-11）：这里只说「用上面列的」，
+    // 不再重复贴一遍清单，免得多轮问答把同一份读数发四次。
+    readings: '用上面列的读数回答：哪几条印证这条新闻、哪几条否证？逐条用「编号 + 印证/否证 + 一句为什么」回答；都不沾就说都不沾。',
     // 只问影响：判定词（偏多/偏空/中性）不许写进这一段，它们是第 4 问的事。
     market: [
       '这条内容影响哪个资产或市场、通过什么传导、大概多快看得见？一句话。',
@@ -257,4 +255,30 @@ export function assembleNewsInterpretation(input: Readonly<{
     judgement,
     ...(input.sourceUrl === undefined ? {} : { sourceUrl: input.sourceUrl })
   }, input.language)
+}
+
+/**
+ * 四问合成**一条消息**（用户 2026-12-10：一次分析只调一次模型）。
+ *
+ * 为什么合并：每问一条消息 = 每问都重发一份系统提示与读数清单，而且还是同一会话的 4 轮历史；
+ * 一天几十次分析叠起来，token 按平方涨（238M/24h 的真实来源）。合并成一条后，一次分析只留一条
+ * 历史、一份系统提示、一份读数清单。
+ */
+export function newsCombinedQuestion(questions: NewsRoundQuestions): string {
+  return [
+    '一次回答下面五件事。按编号分段，每段只写答案本身，不要复述问题、不要加小标题：',
+    `1) ${questions.facts}`,
+    `2) ${questions.market}`,
+    `3) ${questions.readings}`,
+    `4) ${questions.invalidation}`,
+    `5) ${questions.audience}`
+  ].join('\n\n')
+}
+
+/** 按「1) 2) 3)…」切段；缺段就是空串（该项缺席、不判失败）。认不出编号就当整段是第 1 段。 */
+export function splitAnswerSections(answer: string, expected: number): readonly string[] {
+  const text = answer.replace(/```[a-zA-Z]*/gu, '').trim()
+  const parts = text.split(/^\s*(?:[1-9１-９]|[一二三四五六七八九])\s*[)）.．、:：]\s*/gmu).slice(1)
+  if (parts.length === 0) return [text, ...Array.from({ length: expected - 1 }, () => '')]
+  return Array.from({ length: expected }, (_, index) => (parts[index] ?? '').trim())
 }
