@@ -64,9 +64,9 @@
  *
  * v17（2026-12-11）：加 Q0.5 版面——由巳蛇自己定（快讯／深度／盘口），不合规两次按快讯。
  */
-export const AGENT_ROLE_COPY_REVISION = 19
+export const AGENT_ROLE_COPY_REVISION = 20
 
-export const AGENT_ROLE_SEED_VERSION = 23
+export const AGENT_ROLE_SEED_VERSION = 24
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -95,8 +95,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '173de156',
-  previous: Object.freeze({ version: 22, digest: 'e529a3b7' })
+  digest: '9f9461c5',
+  previous: Object.freeze({ version: 23, digest: '173de156' })
 })
 
 export type AgentRole = Readonly<{
@@ -356,7 +356,7 @@ export type WriterStyle = keyof typeof WRITER_ID_BY_STYLE
  * 会归档）；这里是两个**固定角色**，`agentId` 不随任务变。名字要从动态字表里让出来
  * （「铁」「弯」已从 `oxDivisionNameTable` 移除），否则同一个「铁角」会有两个身份。
  *
- * `seedOnStartup: false`：不占常驻聊天席位，派单时按 id 现建现用；不写库。
+ * 用户 2026-12-11 改口：小弟**常驻**（seedOnStartup: true），随启动建出、侧栏可见；不写库。
  */
 export const deputyRoles: readonly AgentRole[] = Object.freeze([
   {
@@ -370,7 +370,8 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     ownerAgentId: 'zodiac-ox',
     groupKind: 'deputy',
     category: 'evidence',
-    seedOnStartup: false
+    // 用户 2026-12-11：小弟要能在侧栏看见 → 一律常驻（不再是现建现用）。
+    seedOnStartup: true
   },
   {
     zodiacKey: 'deputy-ox-checker', emoji: '✅', zh: '弯角', en: 'Wanjiao',
@@ -383,7 +384,33 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     ownerAgentId: 'zodiac-ox',
     groupKind: 'deputy',
     category: 'verify',
-    seedOnStartup: false
+    seedOnStartup: true
+  },
+  {
+    zodiacKey: 'deputy-monkey-fetch', emoji: '🔎', zh: '尾青', en: 'Weiqing',
+    agentId: 'zodiac-monkey-fetch', title: '尾青 · 取数',
+    description: '取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。',
+    skillIds: ['news-sentiment-analysis-skill-v1'],
+    toolIds: ['get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health'],
+    order: '0901',
+    personaLine: '你只做取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库、不猜。',
+    ownerAgentId: 'zodiac-monkey',
+    groupKind: 'deputy',
+    category: 'fetch',
+    seedOnStartup: true
+  },
+  {
+    zodiacKey: 'deputy-monkey-digest', emoji: '🧪', zh: '尾墨', en: 'Weimo',
+    agentId: 'zodiac-monkey-digest', title: '尾墨 · 提炼',
+    description: '提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。',
+    skillIds: ['news-sentiment-analysis-skill-v1'],
+    toolIds: ['get_evidence_excerpt', 'query_news_sentiment', 'get_source_health'],
+    order: '0902',
+    personaLine: '你只做提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不写库。',
+    ownerAgentId: 'zodiac-monkey',
+    groupKind: 'deputy',
+    category: 'digest',
+    seedOnStartup: true
   }
 ] as const)
 

@@ -76,8 +76,8 @@ export const HAND_WRITTEN_ROSTER_IDS: readonly string[] = [
 
 /** 十二个生肖全部启用（用户 2026-12-05 追问「怎么只有三个」）；名单由预置派生，不再手写、不在这里筛。 */
 export const ENABLED_ZODIAC_IDS: readonly string[] = BYPASS_PRESETS
+  .filter((preset) => preset.id.startsWith('zodiac-') && preset.groupKind !== 'deputy')
   .map((preset) => preset.id)
-  .filter((id) => id.startsWith('zodiac-'))
 
 /**
  * 四个专职写手（用户 2026-12-11：一帖一群的群成员必须是 bot，写法档位拉不进群）。
@@ -89,10 +89,20 @@ export const ENABLED_WRITER_IDS: readonly string[] = BYPASS_PRESETS
   .map((preset) => preset.id)
   .filter((id) => id.startsWith('publish-writer-'))
 
+/**
+ * 小弟 id：`ox-division-*`（丑牛）与 `zodiac-monkey-*`（申猴）。
+ * 用户 2026-12-11：小弟要能在侧栏看见 → 常驻，进名单、随启动建。
+ * 名单仍由预置派生，不在这里手写第二份。
+ */
+export const ENABLED_DEPUTY_IDS: readonly string[] = BYPASS_PRESETS
+  .map((preset) => preset.id)
+  .filter((id) => id.startsWith('ox-division-') || id.startsWith('zodiac-monkey-'))
+
 export const ENABLED_ROSTER_IDS: readonly string[] = [
   ...HAND_WRITTEN_ROSTER_IDS,
   ...ENABLED_ZODIAC_IDS,
-  ...ENABLED_WRITER_IDS
+  ...ENABLED_WRITER_IDS,
+  ...ENABLED_DEPUTY_IDS
 ]
 
 /** 建 bot 需要的全部字段（payload 形状照它的 create-bot）。 */

@@ -1,3 +1,4 @@
+import { BYPASS_PRESETS } from './bypassEmbedPresets'
 import { EventEmitter } from 'node:events'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -115,8 +116,9 @@ describe('旁路进程：起之前写入内置智能体', () => {
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
     expect(patch).toContain('观潮内置智能体')
     expect(patch).toContain('default: chief')
-    // 预置条数跟着名单走：chief + 十二生肖（2026-12-10 三条内置角色退役），外加频道那条受限 preset。
-    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(13 + 1)
+    // 预置条数跟着名单走（不写死）：每个预置一条，外加频道那条受限 preset。
+    // 2026-12-11：名单已含 12 生肖 + 4 写手 + 4 小弟 + chief，条数会随小弟增减而变。
+    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(BYPASS_PRESETS.length + 1)
     // 注入值原样烘进去（不是手抄的固定文本）
     expect(patch).toContain(marker)
   })

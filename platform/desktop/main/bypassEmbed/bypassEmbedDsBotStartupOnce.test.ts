@@ -28,17 +28,24 @@ function workspace(): { root: string; dshHome: string } {
   return { root, dshHome }
 }
 
-function seedState(dshHome: string, bots: Array<{ id: string; name: string; instructions: string; avatarImage?: string }>): void {
+function seedState(
+  dshHome: string,
+  bots: Array<{ id: string; name: string; instructions: string; avatarImage?: string; sectionId?: string; permission?: string; hidden?: boolean }>,
+  sections: Array<{ id: string; name: string }> = []
+): void {
   const map: Record<string, unknown> = {}
   for (const bot of bots) {
     map[bot.id] = {
       id: bot.id,
       name: bot.name,
       instructions: bot.instructions,
-      ...(bot.avatarImage === undefined ? {} : { avatar: { image: bot.avatarImage } })
+      ...(bot.avatarImage === undefined ? {} : { avatar: { image: bot.avatarImage } }),
+      ...(bot.sectionId === undefined ? {} : { sectionId: bot.sectionId }),
+      ...(bot.permission === undefined ? {} : { permission: bot.permission }),
+      ...(bot.hidden === true ? { hidden: true } : {})
     }
   }
-  writeFileSync(join(dshHome, 'bot', 'state.json'), JSON.stringify({ bots: map }), 'utf8')
+  writeFileSync(join(dshHome, 'bot', 'state.json'), JSON.stringify({ bots: map, sections }), 'utf8')
 }
 
 function seedMap(root: string, map: Record<string, string>): void {
@@ -55,12 +62,32 @@ function seedCompleteRoster(input: { root: string; dshHome: string }): { bots: r
     fetchImpl: (async () => new Response('{}')) as unknown as typeof fetch,
     sessionExists: () => true
   })
-  const bots = rosterInput.plans.map((plan, index) => ({
-    id: `session-${plan.id}-${index}`,
-    name: plan.name,
-    instructions: plan.instructions,
-    ...(plan.avatarImage === undefined ? {} : { avatarImage: plan.avatarImage })
-  }))
+  // 分组也按当前计划写齐（2026-12-11）：否则「已建齐」的夹具在启动时会一直判「分组不对」。
+  // 组 id 必须**全局唯一**：按名字取 hex 前缀时，「丑牛 · 日历播报」与「丑牛 · 小弟」前两字相同 → 撞 id。
+  const sectionIds = new Map<string, string>()
+  const sectionIdOf = (name: string): string => {
+    const known = sectionIds.get(name)
+    if (known !== undefined) return known
+    const id = `sec-${sectionIds.size}`
+    sectionIds.set(name, id)
+    return id
+  }
+  const sections: Array<{ id: string; name: string }> = []
+  const bots: Array<{ id: string; name: string; instructions: string; avatarImage?: string; sectionId?: string; permission?: string; hidden?: boolean }> = rosterInput.plans.map((plan, index) => {
+    const section = plan.section
+    if (section !== undefined && !sections.some((entry) => entry.name === section)) {
+      sections.push({ id: sectionIdOf(section), name: section })
+    }
+    return {
+      id: `session-${plan.id}-${index}`,
+      name: plan.name,
+      instructions: plan.instructions,
+      ...(plan.avatarImage === undefined ? {} : { avatarImage: plan.avatarImage }),
+      ...(section === undefined ? {} : { sectionId: sectionIdOf(section) }),
+      // 内置角色一律隐藏（与 BUILT_IN_BOT_NAMES 一致）；不写就会被每轮补一次 set-flags。
+      hidden: true
+    }
+  })
   const map: Record<string, string> = {}
   rosterInput.plans.forEach((plan, index) => { map[plan.id] = bots[index]!.id })
   const channel = rosterInput.channelBot
@@ -69,10 +96,13 @@ function seedCompleteRoster(input: { root: string; dshHome: string }): { bots: r
       id: 'session-channel',
       name: channel.name,
       instructions: channel.instructions,
+      // 权限档也是 roster 的待办之一（2026-12-11：clean 路径现在会真的跑 roster，
+      // 夹具不带它就会看见一条 update-bot{permission:'read-only'}）。
+      permission: 'read-only',
       ...(channel.avatarImage === undefined ? {} : { avatarImage: channel.avatarImage })
     })
   }
-  seedState(input.dshHome, bots)
+  seedState(input.dshHome, bots, sections)
   seedMap(input.root, map)
   // 同时写快照：否则每次都被当成「首启」，判不出「没变」。
   const roleInstructions: Record<string, string> = {}
@@ -190,8 +220,13 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
 
   it('a 只改了一句人设 → 只写入，不重置（没有改名、没有新建）', async () => {
     const ws = workspace()
-    seedCompleteRoster(ws)
+    const seeded = seedCompleteRoster(ws)
     rewriteSnapshot(ws.root, (snap) => { snap.instructions['zodiac-rat'] = 'old-hash' })
+    // 快照说「上次应用的是旧的」= 代码里人设变了；那种情况下 bot 上那份也还是旧的。
+    const statePath = join(ws.dshHome, 'bot', 'state.json')
+    const state = JSON.parse(readFileSync(statePath, 'utf8')) as { bots: Record<string, { instructions?: string }> }
+    state.bots[seeded.map['zodiac-rat']!] = { ...(state.bots[seeded.map['zodiac-rat']!] ?? {}), instructions: '旧人设' }
+    writeFileSync(statePath, JSON.stringify(state), 'utf8')
     const calls: Call[] = []
     const events: string[] = []
     resetStartupGateForTest()
@@ -230,6 +265,32 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
     expect(events).not.toContain('roster.auto-applied')
     expect(events).not.toContain('roster.reset')
     expect(calls).toEqual([])
+  })
+
+  it('d0 快照没变也要对齐分组：四个写手的 section 不同 → 发 update-bot(section)', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    // 快照保持「已应用」状态（seedCompleteRoster 已写），只把一只写手的 section 写歪。
+    const statePath = join(ws.dshHome, 'bot', 'state.json')
+    const state = JSON.parse(readFileSync(statePath, 'utf8')) as {
+      bots: Record<string, { sectionId?: string }>
+      sections?: Array<{ id: string; name: string }>
+    }
+    state.sections = [...(state.sections ?? []), { id: 'sec-own', name: '白鳞 · 选题' }]
+    const bailinId = seeded.map['publish-writer-bailin']!
+    state.bots[bailinId] = { ...(state.bots[bailinId] ?? {}), sectionId: 'sec-own' }
+    writeFileSync(statePath, JSON.stringify(state), 'utf8')
+
+    const calls: Call[] = []
+    const events: string[] = []
+    resetStartupGateForTest()
+    await runDsBotStartupOnce(deps(ws, calls, events))
+
+    // 快照没变 → 仍然跑了 roster；分组不对 → 只发一条 update-bot 带 section。
+    const sectionUpdates = calls.filter((call) => call.endpoint === 'update-bot' && typeof call.payload.section === 'string')
+    expect(sectionUpdates).toHaveLength(1)
+    expect(sectionUpdates[0]?.payload).toMatchObject({ id: bailinId, section: '巳蛇 · 审稿发帖' })
+    expect(events).toContain('roster.unchanged')
   })
 
   it('d 重置换了 bot id → 快照写回不许把新 id 覆盖回启动时读到的旧 map', async () => {

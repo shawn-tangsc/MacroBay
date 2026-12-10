@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  ENABLED_ZODIAC_IDS,
   roleDivisionRule,
   ENABLED_ROSTER_IDS,
   LEGACY_AGENT_PRESET,
@@ -43,7 +44,9 @@ const plans = buildRosterPlans({ sharedWriting: '共用写法段落' })
 
 describe('角色清单：三条内置角色已退役，只剩十二个生肖', () => {
   it('十二个生肖全部进名单，顺序跟着 12 行表（鼠牛虎兔龙蛇马羊猴鸡狗猪）', () => {
-    const zodiac = ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))
+    // 小弟的 id 也是 zodiac- 开头（zodiac-monkey-fetch），所以这里按「12 生肖清单」断言，
+    // 不用前缀筛（2026-12-11）。
+    const zodiac = ENABLED_ZODIAC_IDS
     expect(zodiac).toEqual([
       'zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
       'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig'
@@ -59,7 +62,8 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(new Set(ENABLED_ROSTER_IDS)).toEqual(new Set([
       'zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
       'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig',
-      'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin'
+      'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin',
+      'ox-division-fetcher', 'ox-division-checker', 'zodiac-monkey-fetch', 'zodiac-monkey-digest'
     ]))
     expect(plans.map((plan) => plan.id)).toEqual(ENABLED_ROSTER_IDS)
     for (const plan of plans) {
@@ -173,7 +177,7 @@ describe('建角色：成功路径', () => {
     expect(calls[0]).toBe('GET http://127.0.0.1:5000/?token=tok')
     // 两类条目分开数：create 一轮 15 条；有素材的角色各再补一次 avatar
     const avatarCount = outcome.created.filter((entry) => entry.id.endsWith(':avatar')).length
-    expect(avatarCount).toBe(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-')).length)
+    expect(avatarCount).toBe(ENABLED_ZODIAC_IDS.length)
     expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length + avatarCount)
   })
 

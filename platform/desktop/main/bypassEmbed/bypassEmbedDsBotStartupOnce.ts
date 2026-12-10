@@ -142,7 +142,24 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
 
     const diff = diffSnapshot(prev, next)
     if (diff.isClean) {
-      deps.log('roster.unchanged', { pending: 0 })
+      /**
+       * 快照只覆盖**人设 / 能力 / 工具清单**；分组（section）、头像、instructions 过期这些
+       * 不在快照里，只有 roster 自己的待办清单判得出来。2026-12-11 真机：这里直接 return，
+       * 四个写手的 align-sections 永远等不到执行——日志只有一行 `roster.unchanged{pending:0}`。
+       * 所以「快照没变」只表示**不用重置**，不表示**没有别的事要做**：仍然跑一遍 roster，
+       * 它没事会自己记 `bypass.roster.noop`（在握手之前就返回，不花请求）。
+       */
+      // 上面「先补缺」这一步已经处理过缺失的角色（它们建的时候自带 section），
+      // 这一轮不再跑 ensure——否则同一个缺角色会被建两次（2026-12-11 实测）。下一轮再对齐。
+      if (pendingCreates.length === 0) {
+        const unchanged = await ensureDsBotRoster({ ...rosterInput, log: deps.log })
+        if (unchanged.failure !== undefined) {
+          deps.warn('roster-failed', { kind: unchanged.failure.kind, detail: unchanged.failure.detail })
+        }
+        deps.log('roster.unchanged', { pending: 0, acted: unchanged.created.length })
+      } else {
+        deps.log('roster.unchanged', { pending: 0, acted: 0, note: 'created-missing-first' })
+      }
       return
     }
 

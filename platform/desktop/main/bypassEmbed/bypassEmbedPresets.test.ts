@@ -45,7 +45,7 @@ describe('预置声明的形状', () => {
       'zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
       'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig',
       'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin',
-      'ox-division-fetcher', 'ox-division-checker'
+      'ox-division-fetcher', 'ox-division-checker', 'zodiac-monkey-fetch', 'zodiac-monkey-digest'
     ]))
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']) {
       expect(BYPASS_PRESETS.some((preset) => preset.id === retired)).toBe(false)
@@ -57,7 +57,8 @@ describe('预置声明的形状', () => {
   })
 
   it('分组名：生肖 = 自己的模块名；写手/小弟 = 主人的模块名（2026-12-11）', () => {
-    const zodiac = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-'))
+    // 小弟 id 也是 zodiac- 开头，这里必须按 groupKind 排除，否则「12 只」会数成 14。
+    const zodiac = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-') && preset.groupKind !== 'deputy')
     expect(zodiac).toHaveLength(12)
     for (const preset of zodiac) {
       expect(preset.section, `${preset.id} 没有分组名`).toBe(preset.name)
@@ -74,14 +75,19 @@ describe('预置声明的形状', () => {
     }
   })
 
-  it('丑牛两个小弟：归「丑牛 · 日历播报」组、分类是固定枚举、不常驻', () => {
-    const ids = ['ox-division-fetcher', 'ox-division-checker']
-    for (const id of ids) {
+  it('四只小弟：各自归主人的「 · 小弟」组、常驻（用户 2026-12-11：侧栏要看得见）', () => {
+    const expected: Array<[string, string]> = [
+      ['ox-division-fetcher', '丑牛 · 小弟'],
+      ['ox-division-checker', '丑牛 · 小弟'],
+      ['zodiac-monkey-fetch', '申猴 · 小弟'],
+      ['zodiac-monkey-digest', '申猴 · 小弟']
+    ]
+    for (const [id, section] of expected) {
       const preset = BYPASS_PRESETS.find((candidate) => candidate.id === id)
       expect(preset, `${id} 没进预置`).toBeDefined()
-      // 小弟自成一组（用户 2026-12-11）：<主人短名> · 小弟，不并进主人的模块组。
-      expect(preset!.section).toBe('丑牛 · 小弟')
-      expect(preset!.seedOnStartup).toBe(false)
+      expect(preset!.section, `${id} 分组`).toBe(section)
+      // 常驻：侧栏能看见（2026-12-11 改口，不再「现建现用」）。
+      expect(preset!.seedOnStartup, `${id} 应常驻`).toBe(true)
     }
   })
 

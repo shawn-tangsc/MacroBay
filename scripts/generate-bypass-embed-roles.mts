@@ -35,6 +35,7 @@ const roles = allAgentRoles.map((role) => ({
   tools: [...role.toolIds],
   // 小弟的分类与「不常驻」一起进生成物（平台按 id 派单时不建常驻 bot）。
   ...(role.category === undefined ? {} : { category: role.category }),
+  ...(role.groupKind === undefined ? {} : { groupKind: role.groupKind }),
   ...(role.seedOnStartup === undefined ? {} : { seedOnStartup: role.seedOnStartup }),
   persona: zodiacPresetPersona(role)
 }))

@@ -41,9 +41,13 @@ describe('分组形态与分类（用户 2026-12-11）', () => {
     }
     for (const role of deputyRoles) {
       expect(role.groupKind, `${role.agentId} 应是 deputy`).toBe('deputy')
-      expect(role.ownerAgentId, `${role.agentId} 缺主人`).toBe('zodiac-ox')
+      // 跟随谁：丑牛两只 → zodiac-ox；申猴两只 → zodiac-monkey。
+      const owner = role.agentId.startsWith('zodiac-monkey-') ? 'zodiac-monkey' : 'zodiac-ox'
+      expect(role.ownerAgentId, `${role.agentId} 归属不对`).toBe(owner)
       // 分类闭集：加第五档要走契约变更。
       expect(['evidence', 'verify', 'fetch', 'digest'], `${role.agentId} 分类不在闭集`).toContain(role.category)
+      // 常驻：侧栏能看见（2026-12-11）。
+      expect(role.seedOnStartup, `${role.agentId} 应常驻`).toBe(true)
     }
   })
 })
@@ -411,7 +415,7 @@ describe('十二生肖智能体', () => {
     expect(writerRoles).toHaveLength(4)
     // 12 生肖 + 4 写手 + 2 小弟（2026-12-11：丑牛取证/校验）
     expect(allAgentRoles).toHaveLength(agentRoles.length + 4 + deputyRoles.length)
-    expect(deputyRoles).toHaveLength(2)
+    expect(deputyRoles).toHaveLength(4)
     const snake = agentRoles.find((role) => role.agentId === 'zodiac-snake')!
     for (const role of writerRoles) {
       expect(role.skillIds).toEqual(['publish-write-skill-v1'])
@@ -437,16 +441,15 @@ describe('十二生肖智能体', () => {
     const agentsDir = import.meta.dirname // 本文件就在 agents/agents 下，壳也在这里的子目录
     for (const role of allAgentRoles) {
       // 三种目录：生肖 zodiac/、写手 writer/、小弟 deputy/（2026-12-11 加）。
-      const key = role.agentId.startsWith('zodiac-')
-        ? role.agentId.replace(/^zodiac-/u, '')
-        : role.agentId.startsWith('publish-writer-')
-          ? role.agentId.replace(/^publish-writer-/u, '')
-          : role.agentId
-      const dir = role.agentId.startsWith('zodiac-')
-        ? 'zodiac'
-        : role.agentId.startsWith('publish-writer-')
-          ? 'writer'
-          : 'deputy'
+      // 小弟用**完整 agentId** 当文件名：`zodiac-monkey-fetch` 也是 zodiac- 开头，不能按前缀剥。
+      const dir = role.groupKind === 'deputy'
+        ? 'deputy'
+        : role.agentId.startsWith('zodiac-')
+          ? 'zodiac'
+          : 'writer'
+      const key = dir === 'deputy'
+        ? role.agentId
+        : role.agentId.replace(/^zodiac-/u, '').replace(/^publish-writer-/u, '')
       expect(existsSync(join(agentsDir, dir, `${key}.ts`)), `${role.agentId} 缺壳文件 ${dir}/${key}.ts`).toBe(true)
     }
   })
@@ -484,7 +487,7 @@ describe('十二生肖智能体', () => {
   it('shows up in the bypass roster: presets and id list both follow this table', () => {
     // 「AI（直连）」那一栏显示的是旁路侧的 bot；预置与名单都由构建期脚本从这张表渲染，
     // 平台不手写第二份。缺一条生肖、或 name/order/skill 与表不一致，这条就红。
-    expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))).toHaveLength(12)
+    expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-') && !id.includes('monkey-fetch') && !id.includes('monkey-digest'))).toHaveLength(12)
     for (const role of allAgentRoles) {
       const preset = BYPASS_PRESETS.find((entry) => entry.id === role.agentId)
       expect(preset, `${role.agentId} 不在旁路预置里`).toBeDefined()
