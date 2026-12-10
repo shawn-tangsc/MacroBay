@@ -38,7 +38,7 @@ import {
 import { askBotFailureText, type AskBotFailure, type AskBotFailureCode } from './bypassEmbedAskBotFailureText'
 import { sameNameCandidates } from './bypassEmbedAskBotCandidates'
 import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedAskBotTargets'
-import { createAskBotChain } from './bypassEmbedAskBotChain'
+import { createAskBotChain, traceAskBotCaller, traceAskBotDeliver } from './bypassEmbedAskBotChain'
 
 export type { AskBotFailure, AskBotFailureCode }
 export { askBotFailureText }
@@ -320,6 +320,7 @@ export function createAskBot(deps: {
       targetName: resolution.name
     })
     const caller = deps.callerContext?.(key) ?? null
+    traceAskBotCaller(deps.log, { requestKey: key, caller, inFlightTurns: deps.inFlightTurnCount?.() ?? null })
     /** 工作流成功投出去的段数：>0 表示读者已经收到了，这一轮该静默。 */
     let deliveredParts = 0
     /** 这一单里 sourceId → 第一次用它的 part（只用来发现「一个 id 被两段用了」）。 */
@@ -342,6 +343,7 @@ export function createAskBot(deps: {
         if (deps.deliverAsync === undefined) return { ok: false as const, code: 'deliver-unavailable' }
         if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
           // 不许猜频道：产品要投，但我们不知道它从哪个对话来。
+          traceAskBotDeliver(deps.log, { requestKey: key, part, code: 'caller-context-missing' })
           return { ok: false as const, code: 'caller-context-missing' }
         }
         // source 原样下传：裁剪、补前缀、换名都会让产品按它反查不到自己的那一条。
@@ -357,6 +359,7 @@ export function createAskBot(deps: {
           }
         }
         const delivered = await deps.deliverAsync({ text, requestKey: key, part, ...(source === undefined ? {} : { source }) })
+        traceAskBotDeliver(deps.log, { requestKey: key, part, ...(delivered.ok ? {} : { code: delivered.code }) })
         if (delivered.ok) deliveredParts += 1
         return delivered
       },

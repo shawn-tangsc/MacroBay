@@ -40,3 +40,37 @@ export function createAskBotChain(): AskBotChain {
     snapshot: () => [...chain]
   }
 }
+
+/**
+ * `ask_bot` 的两处观测（2026-12-10 真机加的）：失败时只看到「拿不到来源」，
+ * 分不清是「调用当刻没有在飞的频道回合」还是「字段在传递里丢了」。只观察、不改行为。
+ */
+type TraceLog = (event: string, fields: Record<string, unknown>) => void
+
+export function traceAskBotCaller(
+  log: TraceLog | undefined,
+  input: {
+    requestKey: string
+    caller: Readonly<{ sessionId?: string; dispatchId?: string }> | null
+    inFlightTurns: number | null
+  }
+): void {
+  log?.('ask-bot-caller', {
+    requestKey: input.requestKey,
+    hasSession: input.caller?.sessionId !== undefined,
+    hasDispatch: input.caller?.dispatchId !== undefined,
+    inFlightTurns: input.inFlightTurns
+  })
+}
+
+export function traceAskBotDeliver(
+  log: TraceLog | undefined,
+  input: { requestKey: string; part: string; code?: string }
+): void {
+  log?.('ask-bot-deliver', {
+    requestKey: input.requestKey,
+    part: input.part,
+    ok: input.code === undefined,
+    ...(input.code === undefined ? {} : { code: input.code })
+  })
+}
