@@ -12,6 +12,7 @@ import { listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
 import { resolveRuntimeConfig } from '../application/sourceRuntimeConfig'
 import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
+import { createNewsBodyUrlFailuresStore } from './newsBodyUrlFailuresStore'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from './newsSentimentReadiness'
@@ -106,6 +107,8 @@ export function createNewsSentimentServices(
   const enrichment = createNewsSentimentEnrichmentService({
     pipeline,
     store,
+    // 坏链接按 URL 退避（2026-12-10）：装配处注入，不注入就等于不退避。
+    urlFailures: createNewsBodyUrlFailuresStore(join(dataDir, 'news-body-url-failures.sqlite')),
     // ② 按标题搜同一件事的其它报道（用户 2026-12-10 三条路的第二条）：
     // 用平台的搜索口（代理感知、供应商与授权由平台管），搜到取第一条链接、走与原文同一条抓取与抽取；
     // **一次运行最多 1 次**由补正文服务内部保证，这里只负责这一次调用。

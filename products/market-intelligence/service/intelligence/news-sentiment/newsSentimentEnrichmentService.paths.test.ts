@@ -73,6 +73,33 @@ describe('补正文的三条路', () => {
     expect(document?.failureCode).toContain('403')
   })
 
+  it('logs the per-source success line once per local day, even on a zero-item day', async () => {
+    // 用户 2026-12-10：每天一行、0 条也打；同一天再跑不再打。
+    const logged: string[] = []
+    const original = console.log
+    console.log = (...args: unknown[]) => { logged.push(String(args[0])) }
+    try {
+      const { service: enrich } = service({})
+      await enrich.enrichItems({ itemIds: ['item-a'] })
+      await enrich.enrichItems({ itemIds: ['item-a'] })
+      const lines = logged.filter(line => line.includes('mi.news-sentiment.body-success'))
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain('mi.news-sentiment.body-success')
+    } finally {
+      console.log = original
+    }
+    // 空库那天：0 条也要有一行。
+    const empty: string[] = []
+    console.log = (...args: unknown[]) => { empty.push(String(args[0])) }
+    try {
+      const { service: enrichEmpty } = service({ items: [] })
+      await enrichEmpty.enrichItems({})
+      expect(empty.filter(line => line.includes('mi.news-sentiment.body-success'))).toHaveLength(1)
+    } finally {
+      console.log = original
+    }
+  })
+
   it('marks the structured path when the source has its own content endpoint', async () => {
     // 广场帖：网页地址 → 自家内容口取 bodyTextOnly，这条算 structured。
     const { service: enrich, store } = service({

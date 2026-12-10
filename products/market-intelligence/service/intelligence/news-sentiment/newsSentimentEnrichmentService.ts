@@ -1,3 +1,4 @@
+import { bodySuccessLogLine, summarizeBodySuccess } from './newsBodySuccessReport'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {
@@ -50,6 +51,11 @@ export function createNewsSentimentEnrichmentService(deps: {
   }>
 }) {
   const bodySources = new Set<string>(NEWS_SENTIMENT_BODY_SOURCE_IDS)
+  /**
+   * 当天是否已经打过成功率统计（2026-12-10）。按**本地日**判，不按 UTC——读者看得见的是本地日期。
+   * 进程内记住即可：重启后当天会再打一行，属于「重跑一次」，不会造成误读。
+   */
+  let reportedForDay: string | undefined
 
   return {
     async enrichItems(input: { itemIds?: string[]; limit?: number }): Promise<NewsSentimentEnrichmentResult> {
@@ -184,6 +190,16 @@ export function createNewsSentimentEnrichmentService(deps: {
         }
       }
 
+      // 收尾：每天一行按源成功率（用户 2026-12-10）。**0 条也打**——零候选不等于没跑。
+      // 挂在补正文作业收尾而不是另起作业：一处改动就够，也不与既有的调度打架。
+      const localDay = new Date(deps.now()).toLocaleDateString('sv-SE')
+      if (reportedForDay !== localDay) {
+        reportedForDay = localDay
+        const todaysItems = items.filter(item => (item.publishedAt ?? '').slice(0, 10) === localDay)
+        const documents = todaysItems.map(item => deps.store.getDocument(item.itemId)).filter((doc): doc is NonNullable<typeof doc> => doc !== undefined)
+        const report = summarizeBodySuccess({ date: localDay, items: todaysItems, documents })
+        console.log(bodySuccessLogLine(report))
+      }
       return { processed, available, tooShort, failed, skipped }
     }
   }
