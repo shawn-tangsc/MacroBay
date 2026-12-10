@@ -46,17 +46,26 @@ describe('巳蛇发帖台（平台 API）', () => {
     expect(asked[0]).toBe(GATE_QUESTION)
     expect(asked[1]).toContain('这是要发给读者的那一条')
     expect(asked[2]).toBe(QUESTION_TWO)
-    // 守卫（用户 2026-12-10「署名是最没用的」）：只投一次、part 是 deliverable、正文逐字相等。
-    // 断形状不断词表：多投一条署名会红，往正文尾巴上贴「—— 角色名」也会红。
+    // 署名并入同一条：只投一次，part='deliverable'，sourceId 就是 requestKey；
+    // 正文末尾空一行后是「—— 角色名」，末行断言、不绑整段文案。
     expect(delivered).toHaveLength(1)
-    expect(delivered[0]).toEqual({
-      text: draft,
-      part: 'deliverable',
-      source: { sourceType: 'agent-notify', sourceId: 'liuyao-post-1' }
-    })
+    expect(delivered[0]!.part).toBe('deliverable')
+    expect(delivered[0]!.source).toEqual({ sourceType: 'agent-notify', sourceId: 'liuyao-post-1' })
+    expect(delivered[0]!.text.startsWith(draft)).toBe(true)
+    expect(delivered[0]!.text.split('\n').at(-1)).toBe('—— 巳蛇')
     const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(row.status).toBe('succeeded')
     expect(JSON.parse(String(row.payload_json)).processText).toBe('过程：先判选题。')
+  })
+
+  it('署名用映射后的纯角色名：带「 · 时刻」的副本名也只写「—— 巳蛇」', async () => {
+    const { workLog } = seeded()
+    const workflow = createPostWorkflow({ workLog, now: () => 0 })
+    const { ctx, delivered } = context(['能', '标题\n正文。', '过程'], { botName: '巳蛇 · 2026-12-10 05:42' })
+    await workflow(ctx as never)
+    const lastLine = delivered[0]!.text.split('\n').at(-1)
+    expect(lastLine).toBe('—— 巳蛇')
+    expect(lastLine).not.toContain(' · ')
   })
 
   it('异常四类：一条都不投，只回报一次', async () => {

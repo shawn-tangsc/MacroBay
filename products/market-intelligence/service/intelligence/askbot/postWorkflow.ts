@@ -1,6 +1,6 @@
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 
-import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
+import { currentRoleNameOf, writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
@@ -124,8 +124,11 @@ export function createPostWorkflow(input: Readonly<{
       return report('q1-empty')
     }
 
-    // 1) 成稿：原样投，不追加、不裁剪，**不署名**。
-    const posted = await context.deliver(draft, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
+    // 1) 成稿与署名同一条：正文 + 空行 + 末行「—— <角色当前名>」。
+    //    署名单独投是第二条气泡（只有六个字），手机上像没发完、读者还要复制两次；
+    //    并入同一条后读者只需删掉末一行。名字取映射后的纯角色名，后缀不在这里剥。
+    const deliverable = `${draft}\n\n—— ${currentRoleNameOf(context.botName)}`
+    const posted = await context.deliver(deliverable, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     if (!posted.ok) return report('deliver-failed', posted.code)
 
     // 2) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
