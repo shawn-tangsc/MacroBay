@@ -52,10 +52,12 @@
  *
  * v11（2026-12-10）：收口到闸版，并把判据从黑名单改成白名单（只有答「能」才继续）；
  * 技能与 instructions 同批落。
+ *
+ * v12（2026-12-10）：署名删掉——用户「署名是最没用的」；系统不再追加，正文末尾没有任何署名。
  */
-export const AGENT_ROLE_COPY_REVISION = 11
+export const AGENT_ROLE_COPY_REVISION = 12
 
-export const AGENT_ROLE_SEED_VERSION = 15
+export const AGENT_ROLE_SEED_VERSION = 16
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -84,8 +86,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'cc789855',
-  previous: Object.freeze({ version: 14, digest: '09ae9c10' })
+  digest: '5040329a',
+  previous: Object.freeze({ version: 15, digest: 'cc789855' })
 })
 
 export type AgentRole = Readonly<{

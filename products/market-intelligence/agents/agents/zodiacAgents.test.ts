@@ -293,8 +293,8 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不许交半稿、不许把过程当正文')
     expect(write).toContain('驳回后不再答一遍过程')
     expect(write).toContain('不自己往频道投任何东西')
-    expect(write).toContain('系统会在正文末尾统一追加')
-    expect(write).toContain('两行署名')
+    expect(write).toContain('正文末尾没有任何署名')
+    expect(write).toContain('自己再写一行署名')
     // 用户 2026-12-10 收口闸版＋白名单：只有答「能」才继续；正文不加任何前缀/标记。
     expect(write).toContain('出稿闸')
     expect(write).toContain('只能回一个')

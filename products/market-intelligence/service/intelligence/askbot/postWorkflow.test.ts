@@ -48,7 +48,8 @@ describe('发帖台（封闭提问，白名单：只有「能」才继续）', (
     expect(delivered).toHaveLength(1)
     expect(delivered[0]!.part).toBe('deliverable')
     expect(delivered[0]!.source).toEqual({ sourceType: 'agent-notify', sourceId: 'liuyao-post-1' })
-    expect(delivered[0]!.text.split('\n').at(-1)).toBe('—— 巳蛇')
+    // 守卫（用户 2026-12-10「署名是最没用的」）：投递内容**逐字等于成稿**，不含任何追加。
+    expect(delivered[0]!.text).toBe(draft)
     const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(row.status).toBe('succeeded')
     expect(JSON.parse(String(row.payload_json)).processText).toBe('过程：先判选题。')
@@ -87,14 +88,13 @@ describe('发帖台（封闭提问，白名单：只有「能」才继续）', (
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 0 })
   })
 
-  it('署名用映射后的纯角色名：副本名带「 · 时刻」也只写「—— 巳蛇」', async () => {
+  it('投递内容逐字等于成稿：没有署名、没有追加（改名副本也一样）', async () => {
     const { workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
     const { ctx, delivered } = context(['能', draft, '过程'], { botName: '巳蛇 · 2026-12-10 05:42' })
     await workflow(ctx as never)
-    const lastLine = delivered[0]!.text.split('\n').at(-1)
-    expect(lastLine).toBe('—— 巳蛇')
-    expect(lastLine).not.toContain(' · ')
+    expect(delivered[0]!.text).toBe(draft)
+    expect(delivered[0]!.text).not.toContain('——')
   })
 
   it('同一 requestKey 重放：不重复问、不重复投、不新增行', async () => {

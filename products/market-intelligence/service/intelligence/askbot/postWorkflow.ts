@@ -1,6 +1,6 @@
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 
-import { currentRoleNameOf, writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
+import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
@@ -13,7 +13,7 @@ import type { WorkLogStore } from '../store/workLogStore'
  * 1. **出稿闸 Q0**：封闭提问「能不能出稿」——以「能」开头进 Q1；以「不能」开头按驳回回报；
  *    两边都不是按「能出稿」兜底。分类只认「我们问的那句 + 它回的那个词」，**不解析正文**。
  * 2. **Q1 纯散文成稿**：不加任何前缀、不带标记；回来的正文原样投 `deliverable`。
- * 3. **署名并入同一条**：正文 + 空行 + 末行「—— <角色当前名>」；只投一次（读者只收一条消息）。
+ * 3. **正文末尾没有任何署名**（用户 2026-12-10「署名是最没用的」）：系统不追加，写手也不写。
  * 4. **Q2 追问过程**：原文写进记录；没拿到记 `processText: null`。
  * 5. **落库**：`work_key=askbot:<requestKey>`，一行；写失败不影响已投出去的稿。
  *
@@ -109,9 +109,8 @@ export function createPostWorkflow(input: Readonly<{
     }
     if (draft === '') return report('q1-empty')
 
-    // 成稿与署名同一条：正文 + 空行 + 末行「—— <角色当前名>」。只投一次。
-    const deliverable = `${draft}\n\n—— ${currentRoleNameOf(context.botName)}`
-    const posted = await context.deliver(deliverable, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
+    // 成稿**原样**投：不加署名、不加任何追加（用户 2026-12-10「署名是最没用的」）。
+    const posted = await context.deliver(draft, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     if (!posted.ok) return report('deliver-failed', posted.code)
 
     // 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
