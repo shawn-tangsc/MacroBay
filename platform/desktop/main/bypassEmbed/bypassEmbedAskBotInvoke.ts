@@ -23,18 +23,24 @@ export function mapDshInvocationToAskBot(result: DshInvocationResult): AskBotInv
     if (text === '') return { ok: false, code: 'empty-answer' }
     return { ok: true, text }
   }
-  if (outcome.state === 'timeout') return { ok: false, code: 'timeout' }
+  // 下面每一档都把**DSH 自己的码与原文**带回去：只进日志（ask-bot-invoke-failed），不印给读者。
+  if (outcome.state === 'timeout') return { ok: false, code: 'timeout', dshCode: outcome.code }
   if (outcome.state === 'failed') {
     const code = outcome.code
-    if (code === 'dsh-empty-output') return { ok: false, code: 'empty-answer' }
-    if (code === 'dsh-run-stopped') return { ok: false, code: 'aborted' }
+    const detail = outcome.detail === undefined ? {} : { detail: outcome.detail }
+    if (code === 'dsh-empty-output') return { ok: false, code: 'empty-answer', dshCode: code, ...detail }
+    if (code === 'dsh-run-stopped') return { ok: false, code: 'aborted', dshCode: code, ...detail }
     if (code === 'dsh-send-timeout' || code === 'dsh-read-timeout' || code === 'dsh-not-ready'
       || code === 'dsh-run-not-started') {
-      return { ok: false, code: 'timeout' }
+      return { ok: false, code: 'timeout', dshCode: code, ...detail }
     }
-    return { ok: false, code: 'invoke-failed' }
+    return { ok: false, code: 'invoke-failed', dshCode: code, ...detail }
   }
   // running / waiting-human 不该出现在终态返回里；真出现了就是「还没完」，按超时那一档交回，
   // 绝不当成成功（那会让读者拿到一句空话）。
-  return { ok: false, code: 'timeout' }
+  return {
+    ok: false,
+    code: 'timeout',
+    ...(outcome.state === 'unavailable' ? { dshCode: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) } : {})
+  }
 }

@@ -46,6 +46,18 @@ export type AskBotDeliverySourceType = ChannelDeliverySource
 
 export type AskBotRole = Readonly<{ roleId: string; name: string; enabled?: boolean }>
 
+/** 与本单请求名相同、或以「<名字> · 」开头的花名册条目：后者就是重置留下的历史副本。 */
+function sameNameCandidates(
+  requestedName: string,
+  bots: readonly Readonly<{ id: string; name: string }>[]
+): Array<{ id: string; name: string }> {
+  const name = requestedName.trim()
+  if (name === '') return []
+  return bots
+    .filter((bot) => bot.name === name || bot.name.startsWith(`${name} · `))
+    .map((bot) => ({ id: bot.id, name: bot.name }))
+}
+
 export type AskBotTargetResolution =
   | { ok: true; roleId: string; botId: string; name: string }
   | { ok: false; code: 'bot-not-found' | 'bot-disabled' | 'history-copy' }
@@ -72,7 +84,13 @@ export function resolveAskBotTarget(input: {
 
 export type AskBotInvocationResult =
   | { ok: true; text: string; usage?: number | null }
-  | { ok: false; code: 'timeout' | 'invoke-failed' | 'empty-answer' | 'aborted' }
+  | {
+    ok: false
+    code: 'timeout' | 'invoke-failed' | 'empty-answer' | 'aborted'
+    /** DSH 自己的失败码与说明：**只进日志**，不许截断成人话、不许印给读者。 */
+    dshCode?: string
+    detail?: string
+  }
 
 export type AskBotOutcome =
   | { ok: true; text: string }
@@ -176,6 +194,8 @@ export function createAskBot(deps: {
   roles: () => readonly AskBotRole[]
   rosterMap: () => Readonly<Record<string, string>>
   botExists: (botId: string) => boolean
+  /** 花名册里的全部 bot（含重置留下的历史副本）：只给 `ask-bot-resolved` 算「还有哪些同名的」。 */
+  rosterBots?: () => readonly Readonly<{ id: string; name: string }>[]
   invoke: (input: { botId: string; goal: string; requestKey: string; timeoutMs: number; signal?: AbortSignal }) => Promise<AskBotInvocationResult>
   /** 异步完成时把正文投回频道（唯一出口由频道层提供）；不传就不投。 */
   deliverAsync?: (input: {
@@ -260,8 +280,23 @@ export function createAskBot(deps: {
       botName: input.botName, roles: deps.roles(), rosterMap: deps.rosterMap(), botExists: deps.botExists
     })
     if (!resolution.ok) {
+      // 解析失败也要留一行：否则日志里只有 invoked 没有 resolved，等于断在半路（Chief 点名要的那条）。
+      deps.log?.('ask-bot-target-unresolved', {
+        requestKey: input.requestKey,
+        requestedName: input.botName,
+        code: resolution.code,
+        candidates: sameNameCandidates(input.botName, deps.rosterBots?.() ?? [])
+      })
       return { ok: false, failure: { code: resolution.code, text: askBotFailureText(resolution.code, { name: input.botName }) } }
     }
+    // 解析到哪个 id、还有哪些同名的（历史副本）：同名副本存在时要能看出**为什么选了这一个**。
+    deps.log?.('ask-bot-resolved', {
+      requestKey: input.requestKey,
+      requestedName: input.botName,
+      roleId: resolution.roleId,
+      targetBotId: resolution.botId,
+      candidates: sameNameCandidates(input.botName, deps.rosterBots?.() ?? [])
+    })
     const at = now()
     if (input.requestKey !== undefined && deps.derivedCount !== undefined
       && deps.derivedCount(input.requestKey) >= ASK_BOT_DERIVED_LIMIT) {
@@ -275,6 +310,12 @@ export function createAskBot(deps: {
     targetHits.set(resolution.botId, [...hits, at])
 
     const key = input.requestKey ?? `ask:${resolution.botId}:${String(at)}:${goal.slice(0, 24)}`
+    deps.log?.('ask-bot-invoked', {
+      requestKey: key,
+      workflow: input.workflow ?? null,
+      targetBotId: resolution.botId,
+      targetName: resolution.name
+    })
     const caller = deps.callerContext?.() ?? null
     /** 工作流成功投出去的段数：>0 表示读者已经收到了，这一轮该静默。 */
     let deliveredParts = 0
@@ -400,6 +441,13 @@ export function createAskBot(deps: {
         usage: invocation.ok ? (invocation.usage ?? 'absent') : 'absent'
       })
       if (!invocation.ok) {
+        deps.log?.('ask-bot-invoke-failed', {
+          requestKey: key,
+          targetBotId: resolution.botId,
+          code: invocation.code,
+          ...(invocation.dshCode === undefined ? {} : { dshCode: invocation.dshCode }),
+          message: invocation.detail ?? ''
+        })
         return { ok: false, failure: { code: invocation.code, text: askBotFailureText(invocation.code) } }
       }
       const text = invocation.text.trim()
@@ -435,62 +483,5 @@ export function createAskBot(deps: {
   }
 }
 
-/**
- * MCP 工具外壳：`ask_bot({ botName, goal, workflow, requestKey? })`。
- * `workflow` 的可选值**运行时**由注册表生成；平台代码里不写任何产品词。
- */
-export function createAskBotTool(
-  askBot: ReturnType<typeof createAskBot>,
-  callerBotId: string,
-  workflowNames: () => readonly string[]
-): {
-  name: 'ask_bot'
-  description: string
-  inputSchema: Record<string, unknown>
-  readOnly: false
-  call: (input: unknown) => Promise<{ content: Array<{ type: 'text'; text: string }>; structuredContent?: Record<string, unknown>; isError?: boolean }>
-} {
-  return {
-    name: 'ask_bot',
-    description:
-      '让花名册里的另一个角色去做一件事，等它答完把正文交回来。目标按完整角色名指定。'
-      + 'workflow 决定这件事怎么办（由工作流自己定义，平台只负责问与答）；'
-      + '可选值就是 inputSchema 里 enum 那一串，会随注册表变化（别凭记忆猜）；不认识的 workflow 会被拒绝，返回里会列出当前可选值。'
-      + '结果拿不到就照实回读者，不要猜；不要用 delegate_work 派活。',
-    readOnly: false,
-    get inputSchema() {
-      return {
-        type: 'object',
-        properties: {
-          botName: { type: 'string', description: '完整角色名（例如「戌狗 · 永续持仓」），必须与花名册一致' },
-          goal: { type: 'string', description: `要它做的事；不超过 ${ASK_BOT_GOAL_LIMIT} 字` },
-          workflow: { type: 'string', enum: [...workflowNames()], description: '用哪种办理方式（运行时由注册表给出）' },
-          requestKey: { type: 'string', description: '同一次触发用同一个键；10 分钟内重复只办一次' }
-        },
-        required: ['botName', 'goal', 'workflow']
-      }
-    },
-    async call(raw: unknown) {
-      const input = (raw ?? {}) as { botName?: unknown; goal?: unknown; workflow?: unknown; requestKey?: unknown }
-      const outcome = await askBot.ask({
-        botName: String(input.botName ?? ''),
-        goal: String(input.goal ?? ''),
-        workflow: String(input.workflow ?? ''),
-        callerBotId,
-        ...(typeof input.requestKey === 'string' && input.requestKey !== '' ? { requestKey: input.requestKey } : {})
-      })
-      if (outcome.ok) {
-        const silent = 'silent' in outcome && outcome.silent === true
-        return {
-          content: [{ type: 'text' as const, text: outcome.text }],
-          structuredContent: silent ? { silent: true } : { text: outcome.text, deliverable: outcome.text }
-        }
-      }
-      return {
-        content: [{ type: 'text' as const, text: outcome.failure.text }],
-        structuredContent: { failure: outcome.failure.code },
-        isError: true
-      }
-    }
-  }
-}
+// 工具外壳单独一层（体积门禁 500 行）；re-export 让调用方 import 不变。
+export { createAskBotTool } from './bypassEmbedAskBotTool'

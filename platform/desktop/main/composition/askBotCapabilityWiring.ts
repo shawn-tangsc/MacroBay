@@ -110,6 +110,8 @@ export async function provisionAskBotAfterReady(
     roles: () => readGeneratedBypassRoles().map((role) => ({ roleId: role.id, name: role.name })),
     rosterMap: () => (root === undefined ? {} : readRosterMap(root)),
     botExists: (botId) => bots.some((bot) => bot.id === botId),
+    // 只给 ask-bot-resolved 用：同名副本在不在、为什么选了这一个（真机靠这行不用猜）。
+    rosterBots: () => bots.map((bot) => ({ id: bot.id, name: bot.name })),
     invoke: async (input) => {
       const port = createDshInvocationPort({
         transport: createDshHttpTransport({

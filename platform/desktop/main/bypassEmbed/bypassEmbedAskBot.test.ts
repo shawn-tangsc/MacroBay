@@ -28,7 +28,8 @@ const botExists = (botId: string) => botId === 'session-dog-current' || botId ==
 
 function harness(options: {
   invoke?: (input: { botId: string; goal: string; requestKey: string; timeoutMs: number }) => Promise<
-    { ok: true; text: string; usage?: number | null } | { ok: false; code: 'timeout' | 'invoke-failed' | 'empty-answer' | 'aborted' }
+    { ok: true; text: string; usage?: number | null }
+    | { ok: false; code: 'timeout' | 'invoke-failed' | 'empty-answer' | 'aborted'; dshCode?: string; detail?: string }
   >
   caller?: { sessionId?: string; dispatchId?: string } | null
   deliverAsync?: (input: {
@@ -38,6 +39,7 @@ function harness(options: {
     source?: { sourceType: 'inbound-reply' | 'task-result' | 'agent-notify' | 'notification'; sourceId: string }
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   derived?: (key: string) => number
+  rosterBots?: () => readonly { id: string; name: string }[]
 } = {}) {
   const records: Array<Record<string, unknown>> = []
   const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
@@ -53,7 +55,8 @@ function harness(options: {
     record: (entry) => { records.push(entry) },
     log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
     now: () => clock,
-    ...(options.derived === undefined ? {} : { derivedCount: options.derived })
+    ...(options.derived === undefined ? {} : { derivedCount: options.derived }),
+    ...(options.rosterBots === undefined ? {} : { rosterBots: options.rosterBots })
   })
   return { askBot, invoke, records, logs, advance: (ms: number) => { clock += ms } }
 }
@@ -75,6 +78,78 @@ describe('目标解析', () => {
     expect(resolveAskBotTarget({
       botName: '戌狗 · 永续持仓', roles: [{ roleId: 'zodiac-dog', name: '戌狗 · 永续持仓', enabled: false }], rosterMap, botExists
     })).toEqual({ ok: false, code: 'bot-disabled' })
+  })
+})
+
+describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-12-10 真机）', () => {
+  it('ask-bot-resolved 带目标 id、请求名与同名副本，能看出为什么选了这一个', async () => {
+    resetAskBotWorkflowsForTest()
+    const h = harness({
+      rosterBots: () => [
+        { id: 'session-dog-current', name: '戌狗 · 永续持仓' },
+        { id: 'session-dog-copy', name: '戌狗 · 永续持仓 · 2026-12-10 12:47 GMT+8' }
+      ]
+    })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'c', requestKey: 'r-res' })
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-resolved',
+      fields: {
+        requestKey: 'r-res',
+        requestedName: '戌狗 · 永续持仓',
+        roleId: 'zodiac-dog',
+        targetBotId: 'session-dog-current',
+        candidates: [
+          { id: 'session-dog-current', name: '戌狗 · 永续持仓' },
+          { id: 'session-dog-copy', name: '戌狗 · 永续持仓 · 2026-12-10 12:47 GMT+8' }
+        ]
+      }
+    })
+  })
+
+  it('ask-bot-invoked 记 workflow 与目标；失败再记 ask-bot-invoke-failed，DSH 原文不截断', async () => {
+    resetAskBotWorkflowsForTest()
+    registerAskBotWorkflow('post', async (context) => { await context.ask('写'); return 'ok' })
+    const h = harness({
+      invoke: async () => ({
+        ok: false as const,
+        code: 'invoke-failed' as const,
+        dshCode: 'dsh-bot-not-found',
+        detail: 'bot session-71e00d1b not found: conversation does not exist'
+      })
+    })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'post', callerBotId: 'c', requestKey: 'r-inv' })
+    await vi.waitFor(() => expect(h.logs.some((entry) => entry.event === 'ask-bot-invoked')).toBe(true))
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-invoked',
+      fields: { requestKey: 'r-inv', workflow: 'post', targetBotId: 'session-dog-current', targetName: '戌狗 · 永续持仓' }
+    })
+  })
+
+  it('普通提问失败：ask-bot-invoke-failed 带 code / dshCode / 原文，读者拿到的仍是人话', async () => {
+    resetAskBotWorkflowsForTest()
+    const h = harness({
+      invoke: async () => ({
+        ok: false as const,
+        code: 'invoke-failed' as const,
+        dshCode: 'dsh-bot-not-found',
+        detail: 'bot session-71e00d1b not found: conversation does not exist'
+      })
+    })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'c', requestKey: 'r-fail' })
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-invoke-failed',
+      fields: {
+        requestKey: 'r-fail',
+        targetBotId: 'session-dog-current',
+        code: 'invoke-failed',
+        dshCode: 'dsh-bot-not-found',
+        message: 'bot session-71e00d1b not found: conversation does not exist'
+      }
+    })
+    if (outcome.ok) throw new Error('expected failure')
+    // 原文只进日志：读者/模型那句仍然是「它这次没跑起来，详情记在本地日志里」。
+    expect(outcome.failure.text).toBe('它这次没跑起来，详情记在本地日志里。')
+    expect(outcome.failure.text).not.toContain('session-')
   })
 })
 
