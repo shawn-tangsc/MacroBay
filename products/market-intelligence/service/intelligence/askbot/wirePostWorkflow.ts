@@ -1,0 +1,39 @@
+import { join } from 'node:path'
+
+import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+
+import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
+import type { WorkLogStore } from '../store/workLogStore'
+import { createPostWorkflow } from './postWorkflow'
+
+type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+
+/**
+ * 发帖台留痕库：帖子是业务记录，自己的库（设计 §5.34），不跟分析快照混库。
+ * 打不开就只关掉留痕——发帖照常，记录缺一行；错误进日志，不静默。
+ */
+export function createPublishBoardStoreIfAvailable(dataDir: string, log?: LogFn): PublishBoardStore | undefined {
+  try {
+    return createPublishBoardStore(openSqliteDatabase(join(dataDir, 'publish-board.sqlite')))
+  } catch (error) {
+    log?.('warn', 'publish-board-store-unavailable', {
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return undefined
+  }
+}
+
+/** 注册发帖工作流（`post`）：没有它，祖师爷带 `workflow=post` 的调用走不到受理路径。 */
+export function wirePostWorkflow(input: Readonly<{
+  register: (name: string, workflow: AskBotWorkflow) => void
+  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  dataDir: string
+  log?: LogFn
+}>): void {
+  const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
+  input.register('post', createPostWorkflow({
+    workLog: input.workLog,
+    ...(board === undefined ? {} : { board })
+  }))
+}

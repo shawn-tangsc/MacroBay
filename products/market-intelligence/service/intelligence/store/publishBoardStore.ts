@@ -5,6 +5,7 @@ import {
   toBoardState,
   type AppendVersionInput,
   type CreatePostInput,
+  type PublishAttemptResult,
   type PublishAttemptView,
   type PublishPostState,
   type PublishPostSummary,
@@ -113,6 +114,25 @@ export type PublishBoardStore = Readonly<{
   createPost: (input: CreatePostInput) => void
   /** 追加一版 + 它的证据（同一事务）。已存在 → 返回 `existing`，**不覆盖**。 */
   appendVersion: (input: AppendVersionInput) => 'written' | 'existing'
+  /**
+   * 一次投递尝试一行（只增不改）。同 `(post_id, version, channel_id, attempt_no)` 重复 → `existing`。
+   *
+   * 表里没有 `judgment` 列（按判断反查走 `version.judgment` 的 join），也没有
+   * `failure_message` / `source_links` 列；本笔不改 schema，这三个入参只作调用方对齐、不落库。
+   */
+  appendAttempt: (input: Readonly<{
+    postId: string
+    version: number
+    judgmentRef?: string
+    attemptedAt: number
+    channelId: string
+    result: PublishAttemptResult
+    failureCode?: string
+    failureMessage?: string
+    attemptNo: number
+    externalMessageId?: string
+    sourceLinks?: readonly string[]
+  }>) => 'written' | 'existing'
   listPosts: (input?: Readonly<{ limit?: number }>) => readonly PublishPostSummary[]
   getPost: (postId: string, version?: number) => PublishPostView | null
   recentAttempts: (limit?: number) => readonly PublishAttemptView[]
@@ -180,6 +200,19 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
         database.exec('rollback')
         throw error
       }
+    },
+
+    appendAttempt(input) {
+      const inserted = database.prepare(
+        `insert or ignore into publish_delivery_attempt
+           (post_id, version, channel_id, attempt_no, at, result, failure_code, external_message_id, sent_at)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        input.postId, input.version, input.channelId, input.attemptNo, input.attemptedAt,
+        input.result, input.failureCode ?? null, input.externalMessageId ?? null,
+        input.result === 'sent' ? input.attemptedAt : null
+      )
+      return Number(inserted.changes) > 0 ? 'written' : 'existing'
     },
 
     listPosts(input = {}) {

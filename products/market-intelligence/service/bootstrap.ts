@@ -94,7 +94,7 @@ import { registerMacroEconomicCalendarIpc } from './intelligence/macro-calendar/
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from './intelligence/macro-calendar/macroCalendarProviderProfileStore'
 import { createMacroCalendarWriteActions } from './intelligence/macro-calendar/macroCalendarWriteActions'
 import { registerAskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
-import { createPostWorkflow } from './intelligence/askbot/postWorkflow'
+import { wirePostWorkflow } from './intelligence/askbot/wirePostWorkflow'
 import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
 import { createMacroMarketSnapshotQuery } from './intelligence/macro-market/macroMarketSnapshotQuery'
 import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'
@@ -545,8 +545,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const macroMarketSnapshot = createMacroMarketSnapshotQuery({
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
-  // 发帖台工作流注册：不注册，祖师爷带 workflow=post 的调用永远走不到受理路径。
-  registerAskBotWorkflow('post', createPostWorkflow({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore }))
+  // 发帖台工作流 + 留痕库（publish-board.sqlite，设计 §5.34）。
+  wirePostWorkflow({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log })
   registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, oxDivision: oxDivisionMembers })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and

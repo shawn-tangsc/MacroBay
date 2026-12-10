@@ -1,4 +1,8 @@
+import { createHash } from 'node:crypto'
+
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
+
+import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
 import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
@@ -28,6 +32,28 @@ export type PostWorkflowOutcome =
   | Readonly<{ status: 'duplicate' }>
 
 export const POST_WORKFLOW_MAX_ASKS = 3
+
+/** 留痕写口（表已建，见 `publishBoardStore`）：投递成功后才调用，失败只记日志、不重投。 */
+export type PublishBoardRecorder = Readonly<{
+  createPost: (input: CreatePostInput) => void
+  appendVersion: (input: AppendVersionInput) => 'written' | 'existing'
+  appendAttempt: (input: Readonly<{
+    postId: string
+    version: number
+    judgmentRef?: string
+    attemptedAt: number
+    channelId: string
+    result: PublishAttemptResult
+    failureCode?: string
+    failureMessage?: string
+    attemptNo: number
+    externalMessageId?: string
+    sourceLinks?: readonly string[]
+  }>) => 'written' | 'existing'
+}>
+
+const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
+const titleOf = (draft: string): string => draft.split('\n').find((line) => line.trim() !== '')?.trim() ?? ''
 
 /**
  * 出稿闸：**封闭提问**，只认「能」/「不能」两个开头。
@@ -59,6 +85,8 @@ export const POST_DELIVERY_SOURCE_TYPE = 'agent-notify'
 
 export function createPostWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  /** 留痕写口；没注入就只记日志（发帖照常，记录缺一行）。 */
+  board?: PublishBoardRecorder
   now?: () => number
 }>): AskBotWorkflow {
   const handled = new Set<string>()
@@ -112,6 +140,41 @@ export function createPostWorkflow(input: Readonly<{
     // 成稿**原样**投：不加署名、不加任何追加（用户 2026-12-10「署名是最没用的」）。
     const posted = await context.deliver(draft, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     if (!posted.ok) return report('deliver-failed', posted.code)
+
+    // 留痕（设计 §5.34）：投递成功后才写——publish_post / version / attempt 各一行。
+    // 写失败**不影响已经投出去的稿**：只记日志，不重投、不撤回；outcome 记 `record:'absent'`。
+    // 同一 requestKey 重放：post 唯一键撞上就继续，版本与尝试各自幂等。
+    if (input.board !== undefined && context.caller.sessionId !== undefined) {
+      try {
+        const postId = context.requestKey
+        const version = 1
+        const at = input.now?.() ?? Date.now()
+        try {
+          input.board.createPost({ id: postId, state: 'published', originKind: 'reader', now: at })
+        } catch (error) {
+          if (!String(error).includes('UNIQUE constraint failed')) throw error
+        }
+        input.board.appendVersion({
+          postId,
+          version,
+          title: titleOf(draft),
+          bodyJson: JSON.stringify({ paragraphs: draft.split(/\n{2,}/u) }),
+          bodyText: draft,
+          contentHash: sha256Hex(draft),
+          origin: 'writer',
+          editor: 'writer',
+          now: at
+        })
+        input.board.appendAttempt({
+          postId, version, attemptedAt: at, channelId: context.caller.sessionId, result: 'sent', attemptNo: 1
+        })
+      } catch (error) {
+        console.warn(JSON.stringify({
+          marker: 'askbot-record-absent', requestKey: context.requestKey, status: 'delivered', record: 'absent',
+          message: error instanceof Error ? error.message : String(error)
+        }))
+      }
+    }
 
     // 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
     let processText = (await context.ask(QUESTION_TWO)).trim()

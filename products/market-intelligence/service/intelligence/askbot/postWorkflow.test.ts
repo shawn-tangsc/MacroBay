@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
+import { createPublishBoardStore } from '../store/publishBoardStore'
 import { GATE_QUESTION, createPostWorkflow, QUESTION_TWO } from './postWorkflow'
 
 /** 发帖台：出稿闸（白名单，只有「能」才继续）→ 纯散文成稿 → 署名并入同一条 → 过程落库。 */
@@ -105,5 +106,77 @@ describe('发帖台（封闭提问，白名单：只有「能」才继续）', (
     await workflow(second.ctx as never)
     expect(second.delivered).toHaveLength(0)
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 1 })
+  })
+})
+
+
+describe('留痕接线（真 store，不是 mock）', () => {
+  function seededBoard() {
+    const database = new DatabaseSync(':memory:')
+    return { database, board: createPublishBoardStore(database, () => 1_000) }
+  }
+
+  it('成稿投递成功 → 四行：work_log / post / version / attempt 都能读回', async () => {
+    const { database, workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const { ctx, delivered } = context(['能', draft, '过程：先判选题。'])
+    await workflow(ctx as never)
+
+    expect(delivered).toHaveLength(1)
+    const workRow = database.prepare('select status from mi_work_log').get() as Record<string, unknown>
+    const postRow = boardDb.prepare('select id, state, current_version from publish_post').get() as Record<string, unknown>
+    const versionRow = boardDb.prepare('select body_text, title from publish_post_version').get() as Record<string, unknown>
+    const attemptRows = boardDb.prepare('select result, attempt_no, channel_id from publish_delivery_attempt').all() as ReadonlyArray<Record<string, unknown>>
+    // 四行实际内容（写进用例，供真机对照）。
+    console.log('留痕四行', JSON.stringify({ workRow, postRow, versionRow, attemptRows }))
+
+    expect(workRow.status).toBe('succeeded')
+    expect(postRow).toMatchObject({ id: 'liuyao-post-1', state: 'published', current_version: 1 })
+    expect(versionRow).toMatchObject({ body_text: draft, title: '标题' })
+    expect(attemptRows).toEqual([{ result: 'sent', attempt_no: 1, channel_id: 'session-1' }])
+    // 读口能按 getPost 读回。
+    expect(board.getPost('liuyao-post-1')?.version.bodyText).toBe(draft)
+  })
+
+  it('同一 requestKey 重放：四张表都不新增行', async () => {
+    const { database, workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    await createPostWorkflow({ workLog, board, now: () => 1_000 })(context(['能', draft, '过程']).ctx as never)
+    // 新实例 = 跨进程重放（进程内 handled 只挡同一实例）。
+    const second = context(['能', draft, '过程'])
+    await createPostWorkflow({ workLog, board, now: () => 2_000 })(second.ctx as never)
+
+    expect(second.delivered).toHaveLength(1)
+    for (const table of ['mi_work_log']) {
+      expect(database.prepare(`select count(*) as c from ${table}`).get()).toEqual({ c: 1 })
+    }
+    for (const table of ['publish_post', 'publish_post_version', 'publish_delivery_attempt']) {
+      expect(boardDb.prepare(`select count(*) as c from ${table}`).get(), table).toEqual({ c: 1 })
+    }
+  })
+
+  it('写库抛错：仍返回 delivered、不改已投，日志记 record:absent', async () => {
+    const { database, workLog } = seeded()
+    const { board } = seededBoard()
+    const warns: string[] = []
+    const spy = (line: string) => { warns.push(line) }
+    const original = console.warn
+    console.warn = spy as never
+    try {
+      const failing = {
+        ...board,
+        appendVersion: () => { throw new Error('disk full') }
+      }
+      const workflow = createPostWorkflow({ workLog, board: failing, now: () => 1_000 })
+      const { ctx, delivered } = context(['能', draft, '过程'])
+      await workflow(ctx as never)
+      expect(delivered).toHaveLength(1)
+      expect(warns.join('\n')).toContain('"record":"absent"')
+      const workRow = database.prepare('select status from mi_work_log').get() as Record<string, unknown>
+      expect(workRow.status).toBe('succeeded')
+    } finally {
+      console.warn = original
+    }
   })
 })
