@@ -51,6 +51,7 @@ export function AnalysisDrawerTimeline({ timelineText, timeline, onOpenDetail, o
       timeline={timeline}
     />
     {/* 「已发布」列表之后：播报尝试的复盘区（失败尝试不进上面那一栏）。 */}
-    <BroadcastAttemptsSection attempts={timeline.state.broadcastAttempts} onOpenCalendar={onOpenCalendar} />
+    <BroadcastAttemptsSection attempts={timeline.state.broadcastAttempts} onOpenCalendar={onOpenCalendar}
+      onRefresh={() => { void timeline.load() }} />
   </section>
 }

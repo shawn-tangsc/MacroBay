@@ -62,6 +62,11 @@ export type BroadcastAttemptsGroupProps = Readonly<{
    * 写入口在主进程（与自动播报同一个 submit / recordBroadcast），这里只发起与显示结果。
    */
   onRetry?: (target: Readonly<{ scheduledAt: string; triggerMode: 'manual' | 'auto' }>) => Promise<CalendarBroadcastRetryOutcome>
+  /**
+   * 重试成功后就地回读一次（用户 2026-12-10）：让新尝试行马上出现，不用重开抽屉。
+   * 回读必须是「在旧数据之上刷新」（`refreshing`），不许把整块时间轴打回 loading。
+   */
+  onRefresh?: () => void
 }>
 
 /** 对象那一格：单条写名字；多条写「第一条 等 N 条」；没有对象名时只报条数（不编名字）。 */
@@ -133,6 +138,7 @@ export function BroadcastAttemptsGroup(props: BroadcastAttemptsGroupProps): Reac
         setRetryStates((current) => outcome.state === 'queued'
           ? { ...current, [batch.key]: 'retried' }
           : Object.fromEntries(Object.entries(current).filter(([key]) => key !== batch.key)))
+        if (outcome.state === 'queued') props.onRefresh?.()
       })
       .catch(() => {
         setRetryStates((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== batch.key)))

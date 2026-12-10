@@ -122,3 +122,31 @@ describe('小弟实体与生命周期', () => {
     expect(disk.rows()).toHaveLength(1)
   })
 })
+
+describe('启动收口：超时仍然 working 的成员', () => {
+  it('超过单次任务超时还挂着 working 的，按超时口径回待命并排一小时后重试（次数不加）', async () => {
+    const now = Date.now()
+    const stale = { memberId: 'ox-stale', name: '卡住的小弟', duty: '补时刻', status: 'working',
+      groupKey: 'ox-division', leadAgentId: 'zodiac-ox', createdAt: '2026-12-10T00:00:00.000Z',
+      taskKey: 'release-time:X', attempts: 2, lastActionAt: new Date(now - 2 * hour).toISOString() }
+    const disk = storage([stale as never])
+    const store = createOxDivisionMemberStore(disk)
+    const [reconciled] = await store.list()
+    expect(reconciled).toMatchObject({ memberId: 'ox-stale', status: 'idle', attempts: 2 })
+    expect(reconciled!.nextAttemptAt).toBeDefined()
+    expect(reconciled!.lastActionKey).toMatch(/oxDivisionLastTimeout$/u)
+    // 收口结果写回盘：重启后下一次读到的是收口后的状态。
+    expect(disk.rows()[0]).toMatchObject({ status: 'idle' })
+  })
+
+  it('刚领活、还没到超时的不动（别把正在跑的活收掉）', async () => {
+    const now = Date.now()
+    const fresh = { memberId: 'ox-fresh', name: '在跑的小弟', duty: '补时刻', status: 'working',
+      groupKey: 'ox-division', leadAgentId: 'zodiac-ox', createdAt: '2026-12-10T00:00:00.000Z',
+      taskKey: 'release-time:Y', attempts: 1, lastActionAt: new Date(now - 1_000).toISOString() }
+    const disk = storage([fresh as never])
+    const store = createOxDivisionMemberStore(disk)
+    await expect(store.list()).resolves.toEqual([expect.objectContaining({ memberId: 'ox-fresh', status: 'working' })])
+    expect(disk.rows()[0]).toMatchObject({ status: 'working' })
+  })
+})

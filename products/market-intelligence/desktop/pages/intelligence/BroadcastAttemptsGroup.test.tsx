@@ -236,3 +236,27 @@ describe('复盘区：失败行行尾的再试一次', () => {
     expect(items[1]!.textContent).toContain(text.delivered)
   })
 })
+
+/**
+ * D2（用户 2026-12-10）：重试成功后让时间轴就地回读，新尝试行不用重开抽屉。
+ * 回读只在**真发出去**时触发；被拒/抛错不回读（没有新行会出现，重拉只是白闪）。
+ */
+describe('复盘区：重试成功后就地回读', () => {
+  const failed = (): MarketAnalysisBroadcastAttempt => attempt({ id: 'f-1', triggerMode: 'auto', tier: '1h',
+    submitState: 'failed', failureCode: 'missed-window' })
+
+  it('回 queued → 回读一次；回 unavailable → 不回读', async () => {
+    const queued = vi.fn(async () => ({ state: 'queued' as const, attempt: 2 }))
+    const onRefresh = vi.fn()
+    const view = await renderGroup({ attempts: [failed()], onRetry: queued, onRefresh })
+    await act(async () => { view.querySelector<HTMLButtonElement>('[data-retry-slot] button')!.click() })
+    expect(onRefresh).toHaveBeenCalledTimes(1)
+
+    const refused = vi.fn(async () => ({ state: 'unavailable' as const, reasonCode: 'already-delivered' }))
+    const onRefresh2 = vi.fn()
+    act(() => root!.unmount())
+    const second = await renderGroup({ attempts: [failed()], onRetry: refused, onRefresh: onRefresh2 })
+    await act(async () => { second.querySelector<HTMLButtonElement>('[data-retry-slot] button')!.click() })
+    expect(onRefresh2).not.toHaveBeenCalled()
+  })
+})

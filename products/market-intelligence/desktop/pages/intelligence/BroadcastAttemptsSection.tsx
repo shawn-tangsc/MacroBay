@@ -23,6 +23,8 @@ export type BroadcastAttemptsSectionProps = Readonly<{
   attempts?: readonly MarketAnalysisBroadcastAttempt[]
   /** 交付成功那一行的唯一动作：与已发布那一行同一个行为。 */
   onOpenCalendar?: (month: string) => void
+  /** 重试成功后就地回读时间轴（在旧数据之上刷新，不闪 loading）。 */
+  onRefresh?: () => void
 }>
 
 export function BroadcastAttemptsSection(props: BroadcastAttemptsSectionProps): React.ReactElement {
@@ -53,6 +55,7 @@ export function BroadcastAttemptsSection(props: BroadcastAttemptsSectionProps): 
     formatClock={(instant) => formatShellClock(instant, { timeZone })}
     onOpenCalendar={props.onOpenCalendar}
     onRetry={(target) => calendarBroadcastRetryClient.retry(target)}
+    {...(props.onRefresh === undefined ? {} : { onRefresh: props.onRefresh })}
     resolveText={resolveText}
     text={text}
     timeZone={timeZone}

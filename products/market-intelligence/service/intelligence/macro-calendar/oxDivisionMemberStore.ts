@@ -78,11 +78,34 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
     return write
   }
 
-  /** 第一次用之前先把盘上的读进来；读失败就抛（读不到 ≠ 没有小弟）。 */
+  /**
+   * 第一次用之前先把盘上的读进来；读失败就抛（读不到 ≠ 没有小弟）。
+   *
+   * **顺带收口「超时仍然 working」的成员**（2026-12-10 真事故：一条小弟从 15:28 起一直显示
+   * 干活中，进程重启后没有任何人收它）。判据只有一条：`lastActionAt` 离现在超过单次任务超时
+   * 就算超时——按超时口径回待命、排到一小时后重试，次数不加（领活时已经加过）。
+   */
   async function loaded(): Promise<OxDivisionMember[]> {
     if (members !== undefined) return members
     const read = await storage.readAll()
-    members = read.filter((member) => isOxDivisionMember(member)).map((member) => Object.freeze({ ...member }))
+    const nowMs = Date.now()
+    let reconciled = false
+    const next = read.filter((member) => isOxDivisionMember(member)).map((member) => {
+      if (member.status !== 'working') return Object.freeze({ ...member })
+      const startedMs = Date.parse(member.lastActionAt ?? member.createdAt)
+      if (Number.isFinite(startedMs) && nowMs - startedMs < oxDivisionLifecyclePolicy.taskTimeoutMs) {
+        return Object.freeze({ ...member })
+      }
+      reconciled = true
+      return createOxDivisionMember({
+        ...member, status: 'idle', lastActionAt: iso(nowMs),
+        nextAttemptAt: iso(nowMs + oxDivisionLifecyclePolicy.retryIntervalMs),
+        lastActionKey: oxDivisionLastActionKeys.timeout,
+        lastActionParams: { minutes: String(oxDivisionLifecyclePolicy.retryIntervalMs / 60_000) }
+      })
+    })
+    members = next
+    if (reconciled) await storage.writeAll(Object.freeze([...next]))
     return members
   }
 
