@@ -342,6 +342,8 @@ export const IpcChannels = {
   bypassRolesPreviewReset: 'platform:bypass-roles-preview-reset',
   bypassRolesReset: 'platform:bypass-roles-reset',
   bypassRolesApply: 'platform:bypass-roles-apply',
+  /** 用代码里的清单重写角色配置文件：不删 bot、不删会话（2026-12-11 用户要求的出路）。 */
+  bypassRolesRebuildConfig: 'platform:bypass-roles-rebuild-config',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

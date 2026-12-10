@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+
 import { getPlatformLog } from '../composition/platformCore'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { formatShellInstant, resolveSystemTimeZone } from '../../../ui/time/shellTimeFormat'
@@ -9,11 +11,13 @@ import {
   resetRoleSessionsNow,
   type DsBotStartupOnceDeps
 } from './bypassEmbedDsBotStartupOnce'
-import type { BypassPendingItem, BypassRosterIpcApi } from './bypassEmbedRosterIpc'
+import type { BypassPendingItem, BypassRosterIpcApi, BypassRosterRebuildResult } from './bypassEmbedRosterIpc'
 import type { RosterPendingItem } from './bypassEmbedDsBotRosterInspect'
 import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotRoster'
-import { readRosterMap, sessionDirBytes, sessionDirExists } from './bypassEmbedDsBotRoster'
+import { readRosterMap, rosterMapPath, sessionDirBytes, sessionDirExists } from './bypassEmbedDsBotRoster'
+import { buildRosterPlans } from './bypassEmbedDsBotRoster'
+import { writeRosterMap } from './bypassEmbedDsBotState'
 
 /**
  * 花名册角色（设置 › AI 角色）的读/写实现：**只在这里拼 deps**，composition 只交输入。
@@ -35,13 +39,30 @@ export type BypassRosterApiInput = {
   ensureUrl: () => Promise<string | null>
 }
 
+/**
+ * 「配置读不出来」→ 恢复之后、第一次启动对账完成之前的窗口（2026-12-11 架构师/Chief 定）。
+ * 界面在这期间禁用「重置」，对账完成由启动链调 `markRosterReconciled()` 置 false——
+ * **不许靠读者刷新或再点「应用」来解除**。
+ */
+let reconciling = false
+
+export function markRosterReconciled(): void {
+  reconciling = false
+}
+
+/** 只给用例与诊断：当前是否处于「刚恢复、还没对账」的窗口。 */
+export function isRosterReconciling(): boolean {
+  return reconciling
+}
+
 export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRosterIpcApi {
   const depsFor = (url: string): DsBotStartupOnceDeps => ({
     url,
     dshHome: input.dshHome,
     root: input.root,
     sharedWriting: input.sharedWriting ?? '',
-    fetchImpl: getPlatformFetch(),
+    // 惰性取：读路径（list 那屏）根本不用网络，别让取 fetch 的失败把整屏打成「配置读不出来」。
+    fetchImpl: (request, init) => getPlatformFetch()(request, init),
     sessionExists: (botId) => sessionDirExists(input.dshHome, botId),
     sessionBytes: (botId) => sessionDirBytes(input.dshHome, botId),
     ...(input.chiefAvatar() === undefined ? {} : { chiefAvatar: input.chiefAvatar() }),
@@ -80,6 +101,19 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
     list: () => {
       // 平台角色单独算：它只读 bot 记录，读不到也不该拖垮整屏（生肖那半失败时它们照样要列出来）。
       const platform = platformRows()
+      // 文件在但读不出来 = 整份配置不可用（架构师 2026-12-11）：这不是「没有映射」，
+      // 也不能退化成「空名单」——那会让后面的删除类动作在没有可信名单的情况下照做。
+      const strict = strictRosterFileRead(input.root)
+      if (strict !== 'ok') {
+        reconciling = true
+        return {
+          rows: platform,
+          pending: [],
+          pendingCount: 0,
+          reconciling,
+          failure: { kind: 'roster-unavailable', detail: strict }
+        }
+      }
       try {
         const deps = depsFor('')
         const rows = [
@@ -87,13 +121,45 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
           ...platform
         ]
         const pending = pendingItems(inspectRoster(deps), rows.map((row) => row.roleId))
-        return { rows, pending, pendingCount: pending.length }
+        return { rows, pending, pendingCount: pending.length, reconciling }
       } catch (error) {
+        // 整份配置读不出来：这不是「某只角色状态不明」，是文件级不可用（架构师 2026-12-11）。
+        // 恢复之后进入「还没对账」的窗口，期间界面的「重置」不可点。
+        reconciling = true
         return {
           rows: platform,
           pending: [],
           pendingCount: 0,
-          failure: { kind: 'roster-unreadable', detail: error instanceof Error ? error.message : 'unknown' }
+          reconciling,
+          failure: { kind: 'roster-unavailable', detail: error instanceof Error ? error.message : 'unknown' }
+        }
+      }
+    },
+    /**
+     * 「重建角色配置」：用**代码里的清单**重写我们自己的 `dsbot-roster.json` 映射。
+     * 不删 bot、不删会话、不改人设——它只修「配置文件」这一层，是这个状态下唯一不引入删除的出路。
+     * 这就是判据「重建 = 零 delete」的实现面：这里没有任何 delete/网络调用，只有一次写文件。
+     */
+    rebuildConfig: async (): Promise<BypassRosterRebuildResult> => {
+      try {
+        const bots = readBotsForRoster(input.dshHome)
+        const map: Record<string, string> = {}
+        const plans = buildRosterPlans({ sharedWriting: input.sharedWriting ?? '' })
+        for (const plan of plans) {
+          const bot = bots.find((candidate) => candidate.name === plan.name)
+          if (bot !== undefined) map[plan.id] = bot.id
+        }
+        for (const [roleId, name] of [['channel-bot', CHANNEL_BOT_NAME], ['chief', CHIEF_NAME]] as const) {
+          const bot = bots.find((candidate) => candidate.name === name)
+          if (bot !== undefined) map[roleId] = bot.id
+        }
+        // 只写映射这一层：`writeRosterMap` 会保留快照与未知字段（不整份覆盖）。
+        writeRosterMap(input.root, map)
+        return { ok: true, roles: Object.keys(map).length }
+      } catch (error) {
+        return {
+          ok: false,
+          failure: { kind: 'rebuild-failed', detail: error instanceof Error ? error.message : 'unknown' }
         }
       }
     },
@@ -120,6 +186,23 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
       if (url === null) return { retired: 0, created: 0, pending: [], failure: { kind: 'dsh-unavailable', detail: '' } }
       return await applyRosterNow(depsFor(url))
     }
+  }
+}
+
+/**
+ * 严格读一次花名册文件：`missing`（没有这个文件，正常首启）/ `ok` / 错误原文（文件在但读不出来）。
+ * 为什么不用 `readRosterFile`：它对「文件不存在」与「文件坏」都回 null，这里必须分开——
+ * 前者是正常首启，后者是整份配置不可用。
+ */
+function strictRosterFileRead(root: string): 'ok' | 'missing' | string {
+  try {
+    const path = rosterMapPath(root)
+    if (!existsSync(path)) return 'missing'
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown
+    if (parsed === null || typeof parsed !== 'object') return 'not-an-object'
+    return 'ok'
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
   }
 }
 

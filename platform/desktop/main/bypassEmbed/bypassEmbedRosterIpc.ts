@@ -45,6 +45,11 @@ export type BypassRolesSnapshot = {
   pending: readonly BypassPendingItem[]
   /** 兼容旧界面：条数 == pending.length，新界面请用 pending 本身。 */
   pendingCount: number
+  /**
+   * 从「配置读不出来」恢复之后、第一次启动对账完成之前为 true（界面据此禁用「重置」）。
+   * 对账完成必须是**别人调 `markRosterReconciled()`** 置 false——不由界面刷新或再点应用来解除。
+   */
+  reconciling: boolean
   failure?: { kind: string; detail: string }
 }
 
@@ -60,8 +65,14 @@ export type BypassRolesPreview = {
   sessionBytes: number | undefined
 }
 
+export type BypassRosterRebuildResult =
+  | { ok: true; roles: number }
+  | { ok: false; failure: { kind: string; detail: string } }
+
 export type BypassRosterIpcApi = {
   list: () => BypassRolesSnapshot
+  /** 用代码里的清单重写配置文件：不删 bot、不删会话、不改人设（见 channels 注释）。 */
+  rebuildConfig: () => Promise<BypassRosterRebuildResult>
   previewReset: (roleId: string) => BypassRolesPreview | { failure: { kind: string; detail: string } }
   reset: (roleId: string) => Promise<RoleResetOutcome>
   apply: () => Promise<ApplyRosterOutcome>
@@ -83,4 +94,5 @@ export function registerBypassRosterIpc(
   ipcMain.handle(IpcChannels.bypassRolesReset, async (_event, payload: unknown) =>
     await api.reset(roleIdOf(payload)))
   ipcMain.handle(IpcChannels.bypassRolesApply, async () => await api.apply())
+  ipcMain.handle(IpcChannels.bypassRolesRebuildConfig, async () => await api.rebuildConfig())
 }
