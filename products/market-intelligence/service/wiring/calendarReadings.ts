@@ -33,6 +33,9 @@ import { registerCalendarEventInterpretationBackfill } from '../intelligence/mac
 import { createDayTypeSourceReader, registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
 import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
 import { calendarBroadcastReadout, createCalendarBroadcastLog, type CalendarBroadcastReadout } from '../intelligence/macro-calendar/calendarBroadcastLog'
+import {
+  retryCalendarBroadcastBatch, type CalendarBroadcastRetryResult, type CalendarBroadcastRetryTarget
+} from '../intelligence/macro-calendar/calendarBroadcastRetry'
 import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
 import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
   from '../intelligence/macro-calendar/calendarStandardWriteLayer'
@@ -173,6 +176,11 @@ export function wireCalendarReadings(input: Readonly<{
    * 两把口子一起交（`calendarBroadcastReadout`）——只给 `list` 时，失败了的那一场在殿上等于没发生过。写口仍归这条线。
    */
   calendarBroadcasts: CalendarBroadcastReadout
+  /**
+   * 复盘区「再试一次」（用户 2026-12-10）：按 `scheduledAt + triggerMode` 把那一批再发一次。
+   * 走的是**自动播报同一条写入口**（同一个 submit / recordBroadcast），不是第二条通道。
+   */
+  retryCalendarBroadcast: (target: CalendarBroadcastRetryTarget) => Promise<CalendarBroadcastRetryResult>
   /** 日历侧到点用的检索口（Chief 2026-12-07）：`undefined` = 宿主没给 `searchWeb`，记 `no-means`。 */
   releaseValueLookup: CalendarReleaseValueLookup | undefined
   /** 时间补齐的取证口（用户 2026-12-10 第③句）：没有检索口时它自己回 `no-means`，装配见 `calendarWebMetadata`。 */
@@ -406,6 +414,19 @@ export function wireCalendarReadings(input: Readonly<{
     // 每点一次都留一行（用户 2026-12-06：「原因还不认识」那次群里查不到任何痕迹）。
     log: (line) => input.log?.('info', 'MI_CALENDAR_MANUAL_PUSH', line)
   })
+  /**
+   * 复盘区「再试一次」：依赖就是上面作业那两份函数（`readEvents` / `submit` / `recordBroadcast`），
+   * 另加一个全部尝试的读口——没有第二条提交通道。
+   */
+  const retryCalendarBroadcast = (target: CalendarBroadcastRetryTarget): Promise<CalendarBroadcastRetryResult> =>
+    retryCalendarBroadcastBatch({
+      listAttempts: () => broadcastLog.listAttempts(),
+      readEvents: calendarReminder.readEvents,
+      submit: (request) => input.submitNotification(request),
+      recordBroadcast: (row) => broadcastLog.record(row),
+      now: () => new Date().toISOString(),
+      timeZone: () => input.timeZone()
+    }, target)
   // **数据一致性巡检**（用户 2026-11-19 定）：每天跑一次五项扫描，任一不为 0 就报出来。
   // 只读、零网络、不改数据；启动时的那一次盘点在 `syncOfficialStandardRowsAtStartup` 里。
   registerCalendarIntegrityJob(input.jobRuntime, {
@@ -454,7 +475,8 @@ export function wireCalendarReadings(input: Readonly<{
     webMetadataAnalyst,
     // 播报记录行的**只读**视图（分析线的时间轴读它）：`list`（已发布）＋`listAttempts`（全部尝试，复盘用）。
     // 读失败由调用方按错误态处理（读口会抛），不在这里吞成空数组。
-    calendarBroadcasts: calendarBroadcastReadout(broadcastLog)
+    calendarBroadcasts: calendarBroadcastReadout(broadcastLog),
+    retryCalendarBroadcast
   })
 }
 

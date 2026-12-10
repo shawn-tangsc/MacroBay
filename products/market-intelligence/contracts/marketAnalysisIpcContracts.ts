@@ -28,7 +28,12 @@ export const MARKET_ANALYSIS_IPC_METHODS = Object.freeze({
   /** 这个抽屉的两个动作现在能做什么：忙碌与否、有没有可推送的那一条。只读。 */
   getManualMacroState: 'marketAnalysis.getManualMacroState',
   /** 把最近一条宏观手动结论推到已启用通道；没有就用具名原因拒。 */
-  pushManualMacroConclusion: 'marketAnalysis.pushManualMacroConclusion'
+  pushManualMacroConclusion: 'marketAnalysis.pushManualMacroConclusion',
+  /**
+   * 殿里复盘区的「再试一次」（用户 2026-12-10）：按 `scheduledAt + triggerMode` 把那一批播报
+   * 再发一次。写口在日历线（与自动播报同一条 submit / recordBroadcast），这里只是一扇显式门。
+   */
+  retryCalendarBroadcast: 'marketAnalysis.retryCalendarBroadcast'
 } as const)
 
 export type MarketAnalysisIpcMethod = (typeof MARKET_ANALYSIS_IPC_METHODS)[keyof typeof MARKET_ANALYSIS_IPC_METHODS]

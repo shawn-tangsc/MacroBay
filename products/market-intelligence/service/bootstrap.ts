@@ -326,7 +326,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // The analysis macro route reads the 0xRouter observations through the same public page
   // service the calendar page uses, so both routes share one admission and one projection.
   // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts；新鲜度只算一次。
-  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts, releaseValueLookup: webBackfillReleaseLookup, webMetadataAnalyst } = wireCalendarReadings({
+  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts, releaseValueLookup: webBackfillReleaseLookup, webMetadataAnalyst, retryCalendarBroadcast } = wireCalendarReadings({
     database: macroCalendarBackend.storage.database,
     jobRuntime: deps.jobRuntime,
     calendarReminderSettings,
@@ -491,7 +491,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   }, {
     ...deps,
     timeZone: () => currentReaderTimeZone(),
-    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, readBriefings: (range: Readonly<{ from: string; to: string }>) => readBriefingTimeline(intelligenceModule.dailyBriefingTimelinePorts as never, range), readCalendarBroadcasts: createCalendarBroadcastReader(calendarBroadcasts),
+    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, readBriefings: (range: Readonly<{ from: string; to: string }>) => readBriefingTimeline(intelligenceModule.dailyBriefingTimelinePorts as never, range), readCalendarBroadcasts: createCalendarBroadcastReader(calendarBroadcasts), retryCalendarBroadcast,
     ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings

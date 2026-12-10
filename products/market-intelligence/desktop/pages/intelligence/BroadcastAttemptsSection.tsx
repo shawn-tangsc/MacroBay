@@ -2,6 +2,7 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import type { MarketAnalysisBroadcastAttempt, MarketAnalysisBroadcastTier } from '../../shared/ipc/marketAnalysisTimelineViews'
+import { calendarBroadcastRetryClient } from '../../shared/ipc/calendarBroadcastRetryClient'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { BroadcastAttemptsGroup, type BroadcastAttemptsText } from './BroadcastAttemptsGroup'
 
@@ -41,6 +42,9 @@ export function BroadcastAttemptsSection(props: BroadcastAttemptsSectionProps): 
     failed: resolveText(`${TEXT_ROOT}.failed`),
     objectMany: resolveText(`${TEXT_ROOT}.objectMany`),
     objectCountOnly: resolveText(`${TEXT_ROOT}.objectCountOnly`),
+    retry: resolveText(`${TEXT_ROOT}.retry`),
+    retrying: resolveText(`${TEXT_ROOT}.retrying`),
+    retried: resolveText(`${TEXT_ROOT}.retried`),
     tiers: Object.fromEntries(TIERS.map((tier) => [tier, resolveText(`${TEXT_ROOT}.tiers.${tier}`)])) as
       Readonly<Record<MarketAnalysisBroadcastTier, string>>
   }
@@ -48,6 +52,7 @@ export function BroadcastAttemptsSection(props: BroadcastAttemptsSectionProps): 
     attempts={props.attempts}
     formatClock={(instant) => formatShellClock(instant, { timeZone })}
     onOpenCalendar={props.onOpenCalendar}
+    onRetry={(target) => calendarBroadcastRetryClient.retry(target)}
     resolveText={resolveText}
     text={text}
     timeZone={timeZone}

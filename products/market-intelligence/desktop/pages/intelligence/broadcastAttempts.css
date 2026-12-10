@@ -37,7 +37,7 @@
  */
 .mi-broadcast-attempts__row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto minmax(56px, auto);
   align-items: baseline;
   gap: 6px;
   width: 100%;
@@ -88,4 +88,47 @@
 /* 只有「做了但失败」的失败码染红：整行不染、不加图标、不做药丸。 */
 .mi-broadcast-attempts__failure-code {
   color: var(--danger);
+}
+
+/*
+ * 失败行行尾的「再试一次」（界面设计 2026-12-10）：
+ * 动作位**定宽 56**，重试中换成 14px 旋转环 +「重试中」——动作位高度固定成一行 meta，
+ * 空闲行与重试行因此同高（量过：两态都是 40px，见 `BroadcastAttemptsGroup.test.tsx` 的等高守卫）。
+ * 段间 6（行内 gap）、动作前 8（`margin-left`）。
+ */
+.mi-broadcast-attempts__retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 56px;
+  height: var(--line-meta);
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  font-weight: 400;
+  line-height: var(--line-meta);
+  white-space: nowrap;
+}
+
+.mi-broadcast-attempts__retry .loading-spinner {
+  flex: none;
+  line-height: 1;
+}
+
+.mi-broadcast-attempts__retry .ant-btn.text-action {
+  padding: 0;
+  height: var(--line-meta);
+  color: var(--muted);
+  font-size: var(--font-meta);
+  font-weight: 400;
+  line-height: var(--line-meta);
+}
+
+.mi-broadcast-attempts__retry .ant-btn.text-action:not(:disabled):hover {
+  color: var(--text);
+}
+
+.mi-broadcast-attempts__retry-done {
+  color: var(--muted);
 }

@@ -22,6 +22,17 @@ import type { AnalysisSessionSlot } from '../analysis/analysisSchedulePolicy'
 import { isAnalysisManualModuleId, type AnalysisManualModuleId } from '../../../contracts/analysisRunTargets'
 import type { MarketAnalysisSettings } from '../application/marketAnalysisSettings'
 
+/** 重发目标只有两个字段：发布时刻（规范 ISO）与哪一路（手动/自动）。缺一个就整条拒绝。 */
+function retryTargetOf(payload: unknown): Readonly<{ scheduledAt: string; triggerMode: 'manual' | 'auto' }> | undefined {
+  if (payload === null || typeof payload !== 'object') return undefined
+  const raw = payload as Record<string, unknown>
+  const scheduledAt = raw.scheduledAt
+  const triggerMode = raw.triggerMode
+  if (typeof scheduledAt !== 'string' || !Number.isFinite(Date.parse(scheduledAt))) return undefined
+  if (triggerMode !== 'manual' && triggerMode !== 'auto') return undefined
+  return Object.freeze({ scheduledAt, triggerMode })
+}
+
 export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, repository: MarketAnalysisRepository,
   /** The two calendar month queries, so a selected event's context can be read on demand. */
   calendar: MacroCalendarEventContextQuerySources = {},
@@ -65,6 +76,12 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
         }>
       | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
     >
+    /**
+     * 复盘区「再试一次」：把某一批（发布时刻 + 手动/自动）再发一次。写口在日历线，
+     * 与自动播报同一个 submit / recordBroadcast——这里只转交，不另开通道。
+     */
+    retryCalendarBroadcast?: (target: Readonly<{ scheduledAt: string; triggerMode: 'manual' | 'auto' }>)
+      => Promise<unknown>
     getAnalysisSettings?: () => Promise<MarketAnalysisSettings>
     updateAnalysisSettings?: (patch: Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }>) => Promise<MarketAnalysisSettings>
   } = {}): void {
@@ -134,6 +151,17 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     const run = repository.records.latestAttempt({ analysisKind: 'market' })
     if (!run) return null
     return latestAttemptView(run, repository.getSnapshot(run.snapshotId)?.evidenceRefs.length ?? 0)
+  })
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.retryCalendarBroadcast, async (payload) => {
+    const retry = sessions.retryCalendarBroadcast
+    const target = retryTargetOf(payload)
+    if (retry === undefined) return { state: 'unavailable', reasonCode: 'host-hook-missing' }
+    if (target === undefined) return { state: 'unavailable', reasonCode: 'request-invalid' }
+    try {
+      return await retry(target)
+    } catch {
+      return { state: 'unavailable', reasonCode: 'submit-error' }
+    }
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSettings, async () => {
     if (!sessions.getAnalysisSettings) throw new Error('analysis-settings-unavailable')

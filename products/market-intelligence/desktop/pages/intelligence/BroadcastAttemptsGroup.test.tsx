@@ -159,3 +159,80 @@ describe('播报尝试复盘区', () => {
     expect((await renderGroup({})).childElementCount).toBe(0)
   })
 })
+
+/**
+ * 「再试一次」（用户 2026-12-10 签的形态）：失败行行尾才有；已交付行不给；重试中禁用；
+ * 点击只重排这一批；成功过变「已重试」不可点；旧行不改写。
+ */
+describe('复盘区：失败行行尾的再试一次', () => {
+  const failed = (over: Partial<MarketAnalysisBroadcastAttempt> = {}) => attempt({
+    id: 'f-1', occurredAt: '2026-12-04T12:33:00.000Z', triggerMode: 'auto', tier: '1h',
+    submitState: 'failed', failureCode: 'missed-window', ...over
+  })
+
+  it('① 已交付行不给入口；只有失败行有', async () => {
+    const view = await renderGroup({ attempts: [attempt(), failed()], onRetry: vi.fn() })
+    const slots = [...view.querySelectorAll('[data-retry-slot]')]
+    expect(slots).toHaveLength(1)
+    // 那一格属于失败那条（同批两行：一条成功一条失败）。
+    const items = [...view.querySelectorAll('.mi-broadcast-attempts__item')]
+    const withSlot = items.filter((item) => item.querySelector('[data-retry-slot]') !== null)
+    expect(withSlot.map((item) => item.textContent)).toHaveLength(1)
+    expect(withSlot[0]!.textContent).toContain('missed-window')
+  })
+
+  it('④ 点了只重排这一批：目标就是这一批的发布时刻与来源', async () => {
+    const other = '2026-12-04T15:00:00.000Z'
+    const onRetry = vi.fn(async () => ({ state: 'queued' as const, attempt: 2 }))
+    const view = await renderGroup({
+      attempts: [failed(), failed({ id: 'f-2', scheduledAt: other })],
+      onRetry
+    })
+    const buttons = [...view.querySelectorAll<HTMLButtonElement>('[data-retry-slot] button')]
+    expect(buttons).toHaveLength(2)
+    await act(async () => { buttons[0]!.click() })
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    expect((onRetry.mock.calls[0] as unknown as [unknown])[0]).toEqual({ scheduledAt: '2026-12-04T13:30:00.000Z', triggerMode: 'auto' })
+  })
+
+  it('② 重试中动作位换成「重试中」且不可再点；成功后变「已重试」也不可点', async () => {
+    let resolve: ((value: { state: 'queued'; attempt: number }) => void) | undefined
+    const onRetry = vi.fn(() => new Promise<{ state: 'queued'; attempt: number }>((done) => { resolve = done }))
+    const view = await renderGroup({ attempts: [failed()], onRetry })
+    await act(async () => { view.querySelector<HTMLButtonElement>('[data-retry-slot] button')!.click() })
+    let slot = view.querySelector('[data-retry-slot]')!
+    expect(slot.getAttribute('data-retry-state')).toBe('retrying')
+    expect(slot.textContent).toContain(text.retrying)
+    // 连点无效：按钮已经不在树上。
+    expect(slot.querySelector('button')).toBeNull()
+    await act(async () => { resolve?.({ state: 'queued', attempt: 2 }) })
+    slot = view.querySelector('[data-retry-slot]')!
+    expect(slot.getAttribute('data-retry-state')).toBe('retried')
+    expect(slot.textContent).toContain(text.retried)
+    expect(slot.querySelector('button')).toBeNull()
+  })
+
+  it('没重试成（被拒）就变回可点，不能画成「已重试」', async () => {
+    const onRetry = vi.fn(async () => ({ state: 'unavailable' as const, reasonCode: 'already-delivered' }))
+    const view = await renderGroup({ attempts: [failed()], onRetry })
+    await act(async () => { view.querySelector<HTMLButtonElement>('[data-retry-slot] button')!.click() })
+    const slot = view.querySelector('[data-retry-slot]')!
+    expect(slot.getAttribute('data-retry-state')).toBe('idle')
+    expect(slot.querySelector('button')).not.toBeNull()
+  })
+
+  it('旧行不改写：重试后新尝试行进来，两条都在（旧的还是失败码，新的才是交付）', async () => {
+    const onRetry = vi.fn(async () => ({ state: 'queued' as const, attempt: 2 }))
+    const first = await renderGroup({ attempts: [failed()], onRetry })
+    await act(async () => { first.querySelector<HTMLButtonElement>('[data-retry-slot] button')!.click() })
+    // 主进程把新尝试写进记录后，时间轴再读一次：同一批多一条 delivered。
+    const next = [failed(), attempt({ id: 'f-1:submitted#2', occurredAt: '2026-12-04T12:40:00.000Z',
+      triggerMode: 'auto', tier: '1h', submitState: 'delivered', failureCode: null })]
+    root!.unmount()
+    const reRendered = await renderGroup({ attempts: next, onRetry })
+    const items = [...reRendered.querySelectorAll('.mi-broadcast-attempts__item')]
+    expect(items).toHaveLength(2)
+    expect(items[0]!.textContent).toContain('missed-window')
+    expect(items[1]!.textContent).toContain(text.delivered)
+  })
+})

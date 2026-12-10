@@ -1,11 +1,15 @@
 import { useState } from 'react'
+import { Button } from 'antd'
 
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+import { LoadingSpinner } from '@platform/ui/components/loading'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 import { formatShellYearMonth } from '@platform/ui/time/shellTimeFormat'
 
 import type { MarketAnalysisBroadcastAttempt, MarketAnalysisBroadcastTier } from '../../shared/ipc/marketAnalysisTimelineViews'
-import { broadcastAttemptBatches, broadcastAttemptsHaveFailure, type BroadcastAttemptInBatch } from './broadcastAttemptsModel'
+import { broadcastAttemptBatches, broadcastAttemptsHaveFailure, type BroadcastAttemptBatch, type BroadcastAttemptInBatch } from './broadcastAttemptsModel'
+
+import type { CalendarBroadcastRetryOutcome } from '../../shared/ipc/calendarBroadcastRetryClient'
 
 import './broadcastAttempts.css'
 
@@ -36,6 +40,10 @@ export type BroadcastAttemptsText = Readonly<{
   objectMany: string
   objectCountOnly: string
   tiers: Readonly<Record<MarketAnalysisBroadcastTier, string>>
+  /** 失败行行尾的「再试一次」；重试中换成旋转环 + 这句话。 */
+  retry: string
+  retrying: string
+  retried: string
 }>
 
 export type BroadcastAttemptsGroupProps = Readonly<{
@@ -49,6 +57,11 @@ export type BroadcastAttemptsGroupProps = Readonly<{
   timeZone: string
   /** 交付成功那一行的唯一动作：与已发布那一栏同一个行为。 */
   onOpenCalendar?: (month: string) => void
+  /**
+   * 失败行行尾的「再试一次」：按批（`scheduledAt + triggerMode`）再发一次。
+   * 写入口在主进程（与自动播报同一个 submit / recordBroadcast），这里只发起与显示结果。
+   */
+  onRetry?: (target: Readonly<{ scheduledAt: string; triggerMode: 'manual' | 'auto' }>) => Promise<CalendarBroadcastRetryOutcome>
 }>
 
 /** 对象那一格：单条写名字；多条写「第一条 等 N 条」；没有对象名时只报条数（不编名字）。 */
@@ -95,6 +108,14 @@ export function BroadcastAttemptsGroup(props: BroadcastAttemptsGroupProps): Reac
    * 的那一刻重定默认态——读者自己收起过之后，同样的数据刷新不再把它弹开。
    */
   const [seenFailure, setSeenFailure] = useState(hasFailure)
+  /**
+   * 重试状态**按批**记（不是按行）：同一批的两条失败行点哪一条都是重排这一批，
+   * 结果出来后两条的动作位一致变「已重试」。
+   *
+   * 这个 state 必须在「一次都没试过就早退」**之前**声明：数据是异步到的，先空后满会改变
+   * 这次渲染的 hook 数量（React 直接报 rendered more hooks than during the previous render）。
+   */
+  const [retryStates, setRetryStates] = useState<Readonly<Record<string, 'retrying' | 'retried'>>>({})
   if (hasFailure !== seenFailure) {
     setSeenFailure(hasFailure)
     setOpen(hasFailure)
@@ -103,6 +124,20 @@ export function BroadcastAttemptsGroup(props: BroadcastAttemptsGroupProps): Reac
   if (attempts === undefined || attempts.length === 0) return null
   const batches = broadcastAttemptBatches(attempts)
   const openTemplate = resolveText('pages.intelligence.portal.analysisTimeline.openCalendarBroadcast')
+  const runRetry = (batch: BroadcastAttemptBatch): void => {
+    if (props.onRetry === undefined || retryStates[batch.key] !== undefined) return
+    setRetryStates((current) => ({ ...current, [batch.key]: 'retrying' }))
+    void props.onRetry({ scheduledAt: batch.scheduledAt, triggerMode: batch.triggerMode })
+      .then((outcome) => {
+        // 主进程说「已发出去」才变「已重试」；被拒/没成变回可点，读者还能再试。
+        setRetryStates((current) => outcome.state === 'queued'
+          ? { ...current, [batch.key]: 'retried' }
+          : Object.fromEntries(Object.entries(current).filter(([key]) => key !== batch.key)))
+      })
+      .catch(() => {
+        setRetryStates((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== batch.key)))
+      })
+  }
   return <div className="mi-broadcast-attempts">
     <CollapsibleGroup
       maxBodyHeight={null}
@@ -131,10 +166,24 @@ export function BroadcastAttemptsGroup(props: BroadcastAttemptsGroupProps): Reac
           {batch.attempts.map((attempt) => {
             const month = attempt.submitState === 'delivered' ? calendarMonthOf(attempt.scheduledAt, timeZone) : undefined
             const followed = month === undefined || onOpenCalendar === undefined
+            /**
+             * 失败行行尾的动作（界面设计 2026-12-10）：已交付行**不给**入口；
+             * 重试中换成旋转环 +「重试中」并禁用（防连点）；成功过的那一批写「已重试」。
+             */
+            const retryState = retryStates[batch.key]
+            const retrySlot = attempt.submitState !== 'failed' || props.onRetry === undefined ? null
+              : <span className="mi-broadcast-attempts__retry" data-retry-slot data-retry-state={retryState ?? 'idle'}>
+                {retryState === 'retried'
+                  ? <span className="mi-broadcast-attempts__retry-done">{text.retried}</span>
+                  : retryState === 'retrying'
+                    ? <><LoadingSpinner size="sm" /><span>{text.retrying}</span></>
+                    : <Button className="text-action" disabled={false} onClick={() => runRetry(batch)}
+                      size="small" type="text">{text.retry}</Button>}
+              </span>
             // 交付成功那一行 = 一个动作（去日历看那一场）：整行可点、补可访问名；失败行是纯文本。
             return <li className="mi-broadcast-attempts__item" key={attempt.id}>
               {followed
-                ? <div className="mi-broadcast-attempts__row">{attemptCells(attempt, text, formatClock)}</div>
+                ? <div className="mi-broadcast-attempts__row">{attemptCells(attempt, text, formatClock)}{retrySlot}</div>
                 : <button
                   aria-label={fillLabelParams(openTemplate, { time: formatClock(attempt.occurredAt) ?? '' })}
                   className="mi-broadcast-attempts__row mi-broadcast-attempts__row--action"

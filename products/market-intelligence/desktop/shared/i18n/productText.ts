@@ -380,6 +380,10 @@ mi: miText['zh-CN'],
              */
             broadcastAttempts: {
               title: '播报尝试 · {count} 次',
+              /** 失败行行尾的动作（用户 2026-12-10）：重排这一批。 */
+              retry: '再试一次',
+              retrying: '重试中',
+              retried: '已重试',
               allDeliveredMeta: '{count} 次全部交付',
               batchHeader: '{time} · {mode} · 试了 {attempts} 次，{delivered} 次交付',
               batchHeaderAllDelivered: '{time} · {mode} · {attempts} 次全部交付',
@@ -2770,6 +2774,9 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             openCalendarBroadcast: 'Open the calendar broadcast of {time}',
             broadcastAttempts: {
               title: 'Broadcast attempts · {count}',
+              retry: 'Try again',
+              retrying: 'Retrying',
+              retried: 'Retried',
               allDeliveredMeta: '{count} delivered',
               batchHeader: '{time} · {mode} · {attempts} attempts, {delivered} delivered',
               batchHeaderAllDelivered: '{time} · {mode} · all {attempts} delivered',
