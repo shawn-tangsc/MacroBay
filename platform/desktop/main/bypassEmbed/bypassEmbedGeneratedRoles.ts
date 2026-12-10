@@ -21,6 +21,11 @@ export type GeneratedBypassRole = Readonly<{
   /** 这个角色要挂的全部技能目录，按角色表里的顺序；缺省时等价于 [skillDir]。 */
   skillDirs: readonly string[]
   persona: string
+  /**
+   * 侧栏分组名：写手/小弟带**主人**的模块名，普通角色就是自己的 name。
+   * 生成脚本一处派生；平台不按名字猜。
+   */
+  sectionName?: string
   /** 这一档允许用的只读工具（产品能力目录里的 id；MCP 那一侧只映射只读，写工具根本不会出现）。 */
   tools: readonly string[]
 }>
@@ -59,6 +64,9 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
       order: role.order, skillDir: role.skillDir,
       skillDirs: Object.freeze(Array.isArray(dirs) && dirs.length > 0 ? [...dirs as string[]] : [role.skillDir]),
       persona: role.persona,
+      ...(typeof (role as { sectionName?: unknown }).sectionName === 'string'
+        ? { sectionName: (role as { sectionName: string }).sectionName }
+        : {}),
       tools: Object.freeze([...tools])
     }))
   }

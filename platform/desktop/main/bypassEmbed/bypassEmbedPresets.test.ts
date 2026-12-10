@@ -55,12 +55,19 @@ describe('预置声明的形状', () => {
     expect(BYPASS_PRESETS.find((preset) => preset.id === 'chief')?.name).toBe('市场解读')
   })
 
-  it('每个生肖的分组名 = 模块显示名（用户 2026-12-11：一个模块一个侧栏分组）', () => {
+  it('分组名：生肖 = 自己的模块名；写手/小弟 = 主人的模块名（2026-12-11）', () => {
     const zodiac = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-'))
     expect(zodiac).toHaveLength(12)
     for (const preset of zodiac) {
-      // 组名只有一处来源：角色表里的模块显示名（生成物里的 name）。
       expect(preset.section, `${preset.id} 没有分组名`).toBe(preset.name)
+    }
+    // 四个写手落在主人「巳蛇 · 审稿发帖」组里，不是各自成一个顶层组（用户 2026-12-11 截图）。
+    const writers = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('publish-writer-'))
+    expect(writers.length).toBeGreaterThan(0)
+    for (const preset of writers) {
+      expect(preset.section, `${preset.id} 该归主人组`).toBe('巳蛇 · 审稿发帖')
+      // 反向：写手的分组等于自己的 title 即红（那就是「各自一个顶层组」的错形态）。
+      expect(preset.section, `${preset.id} 分组写成了自己的 title`).not.toBe(preset.name)
     }
   })
 

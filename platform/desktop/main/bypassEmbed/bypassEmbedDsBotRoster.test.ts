@@ -152,8 +152,8 @@ describe('建角色：成功路径', () => {
       expect(body.endpoint).toBe('create-bot')
       expect(plans.map((plan) => plan.name)).toContain(body.payload.name)
       expect(body.payload.instructions ?? '').toContain(BYPASS_DATA_GUARD)
-      // 用户 2026-12-11：每个模块一个侧栏分组，组名 = 模块显示名（主人和小弟同组）。
-      expect(body.payload.section).toBe(body.payload.name)
+      // 用户 2026-12-11：每个模块一个侧栏分组；主人用自己的模块名，写手/小弟用**主人的**模块名。
+      expect(body.payload.section).toBe(plans.find((plan) => plan.name === body.payload.name)?.section)
       // 不再手动带 cookie：同源 cookie 由网络栈自动附上（这正是修 303 的关键）
       expect((init?.headers as Record<string, string>).cookie).toBeUndefined()
       return created(`session-${body.payload.name}`)

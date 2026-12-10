@@ -118,6 +118,12 @@ export type AgentRole = Readonly<{
    * 挂在同一个 `publish-write` 技能上，差异写在这里，**不开第二本技能**（避免两套规则）。
    */
   personaLine?: string
+  /**
+   * 小弟/写手归谁管（用户 2026-12-11）：填主人的 `agentId`。
+   * 侧栏分组按**主人的模块名**取（`sectionName` 由生成脚本从这一处派生），
+   * 不是按自己的 title——四个写手都该落在「巳蛇 · 审稿发帖」组里。
+   */
+  ownerAgentId?: string
 }>
 
 /** 还没挂徽记键的三枚：角色已定，表里照建，徽记键等产生运行再挂。 */
@@ -265,7 +271,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
 export const writerRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'writer-bailin', emoji: '🪶', zh: '白鳞', en: 'Bailin',
-    agentId: 'publish-writer-bailin', title: '白鳞 · 选题',
+    agentId: 'publish-writer-bailin', ownerAgentId: 'zodiac-snake', title: '白鳞 · 选题',
     description: '一次给 3 个观点候选，各一句、各标依据；不写正文，不替巳蛇选题。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -277,7 +283,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-qinglin', emoji: '⚡', zh: '青鳞', en: 'Qinglin',
-    agentId: 'publish-writer-qinglin', title: '青鳞 · 快讯',
+    agentId: 'publish-writer-qinglin', ownerAgentId: 'zodiac-snake', title: '青鳞 · 快讯',
     description: '快讯写法：一两句事实＋一句判断，数字带出处；不铺垫、不展开机制、不超短帖上限。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -289,7 +295,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-molin', emoji: '📖', zh: '墨鳞', en: 'Molin',
-    agentId: 'publish-writer-molin', title: '墨鳞 · 深度',
+    agentId: 'publish-writer-molin', ownerAgentId: 'zodiac-snake', title: '墨鳞 · 深度',
     description: '深度写法：从具体日期或名单进 → 讲机制与时间点 → 收在可核节点；不写报告分节。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -301,7 +307,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-jinlin', emoji: '🧮', zh: '金鳞', en: 'Jinlin',
-    agentId: 'publish-writer-jinlin', title: '金鳞 · 盘口',
+    agentId: 'publish-writer-jinlin', ownerAgentId: 'zodiac-snake', title: '金鳞 · 盘口',
     description: '盘口写法：数字打头、短句、先判断后原因、算成本与盈亏；不编仓位盈亏、不给仓位百分比。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [

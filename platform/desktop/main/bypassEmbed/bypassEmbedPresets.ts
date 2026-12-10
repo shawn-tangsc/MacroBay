@@ -98,8 +98,8 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
     description: role.description,
     order: role.order,
     personaPrefix: role.persona,
-    // 分组名 = 模块显示名，来源只有角色表一处（`name`）。
-    section: role.name,
+    // 分组名：写手/小弟取主人的模块名（生成物 `sectionName`），普通角色就是自己的 name。
+    section: role.sectionName ?? role.name,
     skillDir: role.skillDir,
     skillDirs: role.skillDirs,
     tools: role.tools
