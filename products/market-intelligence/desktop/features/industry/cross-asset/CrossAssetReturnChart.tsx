@@ -19,18 +19,13 @@ import { CrossAssetEventLabelBand } from './CrossAssetEventLabelBand'
 import { readCrossAssetChartFonts, readCrossAssetChartPalette } from './crossAssetChartTheme'
 import { crossingMarksOf, latestCrossingSentence as latestCrossingSentenceOf } from './crossAssetChartCrossings'
 import { linePercentInWindow, type Zoom } from './crossAssetChartWindow'
+import {
+  chartLinesHiddenBy, crossAssetChartLines, isCryptoLine, linesWithoutComparableData, pointsOfLine, type CrossAssetChartLineId, type LineId
+} from './crossAssetChartLines'
 
-/**
- * 图上能画的线。行 id 与线 id 在这五条上同名，是刻意的：一格关掉，那一行与那条线一起消失。
- *
- * **合成线的口径**：美元 / 黄金一行背后是主源 + 备用源两个格（`quotes:usd` + `quotes:usd-fallback`），
- * 只有两个格都关掉时这一行才进 `hideStatusRows`，也才把这条线交给 `hiddenLines`——主源关、
- * 备用源还开着时线照旧画，因为它读的仍是一份开着的格。
- */
-/** 五条图线的闭集**只有契约一份**：service 的 `sharpMoveLegs` 与这里都从 `crossAssetContractPolicy.chartLines` 派生。 */
-export const crossAssetChartLines = crossAssetContractPolicy.chartLines
-
-export type CrossAssetChartLineId = (typeof crossAssetChartLines)[number]
+/* 这些仍从本文件对外导出：调用方与用例一直从这里拿，搬家不改契约。 */
+export { chartLinesHiddenBy, crossAssetChartLines, linesWithoutComparableData } from './crossAssetChartLines'
+export type { CrossAssetChartLineId } from './crossAssetChartLines'
 
 /** 两段线各自的口径：币种三腿在主快照里，美元/黄金两条参照在宏观快照里。 */
 const CRYPTO_LINES = ['index', 'btc', 'eth'] as const satisfies readonly CrossAssetId[]
@@ -46,43 +41,6 @@ const MACRO_LINES = ['dxy', 'gold'] as const satisfies readonly CrossAssetMacroP
 export const CHART_MODULES = [LineChart, GridComponent, TooltipComponent, MarkLineComponent, MarkPointComponent, DataZoomComponent, SVGRenderer] as const
 
 echarts.use([...CHART_MODULES])
-
-/** 按「哪些行被关掉」给出去掉哪些线；行 id 与线 id 同名，映射只此一处。 */
-export function chartLinesHiddenBy(hiddenRows: readonly string[]): readonly CrossAssetChartLineId[] {
-  return crossAssetChartLines.filter((line) => hiddenRows.includes(line))
-}
-
-const isCryptoLine = (line: LineId): line is CrossAssetId => line === 'index' || line === 'btc' || line === 'eth'
-
-/** A line's points on the window grid: the crypto legs from their own curves, the dollar and gold from the macro ones. */
-function pointsOfLine(
-  curves: CrossAssetSnapshot['curves'], macroCurves: CrossAssetSnapshot['macroCurves'], line: LineId
-): readonly { at: string; returnPercent: number | null }[] {
-  return isCryptoLine(line) ? curves[line as CrossAssetId] ?? [] : macroCurves?.[line as CrossAssetMacroProxyId] ?? []
-}
-
-/**
- * 本段没有可比数据的线：这条线一个点都没有值，也没有仍在形成的尾巴。
- *
- * 说的是**数据**，不是渲染——线画不出来是结果，读者要的是「这一段的数据怎么了」。**读失败不在这里**：
- * 整条通道没读到、或某一格没启用/读不到时，线根本不进图例（调用点的 `hiddenLines` 与状态分支各管各的）。
- * 美元/黄金两条线只在真有曲线时才进图例，所以空数组不算「本段无数据」——那是这一腿压根没有数据。
- *
- * 图例后面那句话与图标题 ⓘ 里的原因都从这里来：一个判据，两处转述。
- */
-export function linesWithoutComparableData(input: Readonly<{
-  curves: CrossAssetSnapshot['curves']
-  macroCurves?: CrossAssetSnapshot['macroCurves']
-  forming?: CrossAssetSnapshot['forming']
-}>): readonly CrossAssetChartLineId[] {
-  return crossAssetChartLines.filter(line => {
-    const points = pointsOfLine(input.curves, input.macroCurves, line)
-    if (points.length === 0) return isCryptoLine(line)
-    if (points.some(point => point.returnPercent !== null)) return false
-    // 仍在形成的那一段也是画得出来的点：没有收盘值不等于这条线什么都没有。
-    return !isCryptoLine(line) || (input.forming?.[line]?.returnPercent ?? null) === null
-  })
-}
 
 /**
  * 量不到容器尺寸时（离屏首帧、用例环境，`clientWidth` 为 0）先按这个尺寸画一份，布局一出现就换成真值。
@@ -102,7 +60,6 @@ export function panWindowByWheel(zoom: Zoom, deltaX: number, width: number): Zoo
   return { start, end: start + span }
 }
 
-type LineId = CrossAssetId | CrossAssetMacroProxyId
 type Text = {
   chart: string; assets: Record<CrossAssetId, string>; macroAssets: Record<CrossAssetMacroProxyId, string>
   noData: string; forming: string
@@ -123,8 +80,22 @@ type Text = {
 /** 视窗：百分比（0–100）。ECharts 的 `dataZoom` 与「从哪一格画到哪一格」都用这套坐标。 */
 const FULL_ZOOM: Zoom = { start: 0, end: 100 }
 
-export function CrossAssetReturnChart({ curves, macroCurves, forming, events, eventsCollapsed, crossings, onSelectEvent, text, hiddenLines }: {
-  curves: CrossAssetSnapshot['curves']; macroCurves?: CrossAssetSnapshot['macroCurves']
+/** 数据缺席时给渲染层用的空曲线：读的是它，不是 `undefined.index`。 */
+const EMPTY_CURVES: CrossAssetSnapshot['curves'] = { index: [], btc: [], eth: [] }
+
+export function CrossAssetReturnChart({ curves: curvesProp, macroCurves, forming, events, eventsCollapsed, crossings, onSelectEvent, text, hiddenLines, dataState = 'ready' }: {
+  /**
+   * 这一窗的曲线。**可以缺席**：数据没到、或整段读失败时调用点可能拿不到它——那时组件不许去读
+   * `undefined.index`，而是按 `dataState` 走空态或什么都不画（真机 2026-12-10 的 `reading 'length'`）。
+   */
+  curves?: CrossAssetSnapshot['curves']; macroCurves?: CrossAssetSnapshot['macroCurves']
+  /**
+   * 数据这一刻是什么，只有三档：
+   * - `ready`：正常画；
+   * - `empty`：**确实没有**（这一窗就是空的），画空图框 + 每行「本段无数据」；
+   * - `unreadable`：**读不到**，这块什么都不画——错误文案与重试归调用点，不许在这里冒充「没有数据」。
+   */
+  dataState?: 'ready' | 'empty' | 'unreadable'
   /**
    * 读者在设置里关掉的格：这些线连同图例一起不画（不是画 0、不是灰掉）。
    * 与图内那颗「点图例隐藏」是两件事：那个是读者临时看图，这个是这一格根本不读。
@@ -172,6 +143,13 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   /** 缩放状态的最新值：ECharts 的 `datazoom` 回调闭包拿不到 React state 的新值。 */
   const zoomRef = useRef<Zoom>(FULL_ZOOM)
 
+  /**
+   * 数据的三态在这一个地方定：缺席 = 读不到（什么都不画，错误态归调用点）；调用点说 `empty`
+   * 才画空框。**不许**把缺席当成「确实没有」，那是两种事（用户 2026-11-01）。
+   */
+  const curves = curvesProp ?? EMPTY_CURVES
+  const showsFrame = curvesProp !== undefined || dataState === 'empty'
+  const dataReady = curvesProp !== undefined && dataState !== 'unreadable'
   /** Macro lines are drawn only when the wire carried them, and only when they have a curve at all. */
   const listed: readonly LineId[] = [...CRYPTO_LINES, ...MACRO_LINES.filter(proxy => (macroCurves?.[proxy]?.length ?? 0) > 0)]
     .filter(id => hiddenLines?.includes(id as CrossAssetChartLineId) !== true)
@@ -216,8 +194,16 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     clockOf: instant => formatTime(instant, 'minute')
   }), [crossings, text, crossingNameOf, formatTime])
 
-  // 页签不可见、或还没滚到附近（提前 300px）都不干活；判据在 `echarts.init` 之前生效。
-  const shouldDraw = !useChartVisibilityPause() && useNearViewport(plotRef)
+  /**
+   * 两个判据都**必须无条件调用**（真机 2026-12-10 崩溃）：以前写成
+   * `!useChartVisibilityPause() && useNearViewport(plotRef)`，页签一切走就短路掉第二个 hook，
+   * hooks 顺序当场变——React 报「change in the order of Hooks」，并在同一次渲染里读 undefined 崩。
+   * 判据合成放后面，hook 调用不许进任何条件分支。
+   */
+  const paused = useChartVisibilityPause()
+  const nearViewport = useNearViewport(plotRef)
+  // 页签不可见、或还没滚到附近（提前 300px）、或数据根本没到，都不干活；判据在 `echarts.init` 之前生效。
+  const shouldDraw = dataReady && !paused && nearViewport
   useEffect(() => {
     if (!shouldDraw) return undefined
     const element = hostRef.current
@@ -416,7 +402,10 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     })
   ].join('；')
 
-  return <div className="mi-cross-asset__chart">
+  // 读不到：这块不画任何东西（调用点有错误态与重试）；空态留给上面那套「本段无数据」的空框。
+  if (!showsFrame) return <></>
+
+  return <div className="mi-cross-asset__chart" data-chart-state={dataState}>
     <div className="mi-cross-asset__legend">{listed.map(id => (
       // 本段没有可比数据的那一条不是控件：这条线本来就没有画出来，点它没有任何可见结果，留着就是假控件
       // （界面设计 2026-11-16）。它只说这条线的数据怎么了——没有颜色点、不可点、没有按下态；
