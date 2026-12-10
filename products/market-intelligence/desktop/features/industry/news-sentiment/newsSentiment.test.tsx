@@ -1779,6 +1779,25 @@ describe('热点巡榜与每日综述挂进舆情抽屉', () => {
     expect(document.body.textContent).toContain('这一轮在争什么：资金流。')
   })
 
+  it('跨天的轮次带月日：昨天那一轮不会和今天看起来一样', async () => {
+    await mountDrawer({
+      patrol: {
+        rounds: [{
+          at: '2020-01-01T00:00:00.000Z',
+          change: { newTopics: [], dropped: [], surges: [] },
+          agentCalled: true,
+          interpretation: '很久以前那一轮。',
+          postWorthySnapshot: []
+        }],
+        dailySummaries: []
+      }
+    })
+    await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })
+    const shown = document.body.querySelector('.mi-hot-topics__round-time')?.textContent ?? ''
+    // 平台 formatShellClock 的口径：当天 HH:mm、跨天 MM-DD HH:mm。
+    expect(shown).toMatch(/01-01/)
+  })
+
   it('切到热点巡榜：四维筛选整行从 DOM 里消失（不是禁用）', async () => {
     await mountDrawer({ patrol: PATROL })
     await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })

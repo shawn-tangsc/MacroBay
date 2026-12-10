@@ -79,6 +79,11 @@ export type HotTopicsPatrolPanelProps = Readonly<{
   onRetry: () => void
   /** 时间格式化由宿主给（读者时区 + 统一格式化），面板不自己拼。 */
   formatTime: (iso: string) => string
+  /**
+   * 轮次行用的紧凑时刻：当天 `HH:mm`、跨天 `MM-DD HH:mm`（平台 `formatShellClock` 的口径）。
+   * 读口取的是最近若干轮、不按天过滤，只印 `HH:mm` 会让昨天的轮次和今天的看起来一样。
+   */
+  formatRoundTime: (iso: string) => string
   /** 读者时区里的今天 `YYYY-MM-DD`；读不到时传 null（综述只列历史，不假装有「今天三格」）。 */
   todayDayKey: string | null
   /**
@@ -170,19 +175,27 @@ function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }
   )
 }
 
-function PatrolView(props: { text: HotTopicsText; rounds: readonly HotTopicsPatrolRound[]; formatTime: (iso: string) => string }) {
-  const { text, rounds, formatTime } = props
+function PatrolView(props: {
+  text: HotTopicsText
+  rounds: readonly HotTopicsPatrolRound[]
+  formatRoundTime: (iso: string) => string
+}) {
+  const { text, rounds, formatRoundTime } = props
   if (rounds.length === 0) {
     // 空态归平台：还没有巡榜记录（不是「今天没跑」——读口取的是最近若干轮，不按天过滤）。
     // 用 `not-yet` 而不是 `never-ran`：后者的动作契约要求必须给「立即运行」，而这里读口只读、
     // 不能真触发一轮巡榜，给那颗按钮就是假控件。
     return <StateView state="empty" reasonCode="not-yet" />
   }
-  return <PatrolRounds text={text} rounds={rounds} formatTime={formatTime} />
+  return <PatrolRounds text={text} rounds={rounds} formatRoundTime={formatRoundTime} />
 }
 
-function PatrolRounds(props: { text: HotTopicsText; rounds: readonly HotTopicsPatrolRound[]; formatTime: (iso: string) => string }) {
-  const { text, rounds, formatTime } = props
+function PatrolRounds(props: {
+  text: HotTopicsText
+  rounds: readonly HotTopicsPatrolRound[]
+  formatRoundTime: (iso: string) => string
+}) {
+  const { text, rounds, formatRoundTime } = props
   // 始终有一轮展开：默认第一轮；点同一轮不收起（原型定案，不提供「全收起」）。
   const [expanded, setExpanded] = useState<string | undefined>(rounds[0]?.at)
   const expandedRound = rounds.find((round) => round.at === expanded) ?? rounds[0]
@@ -199,7 +212,7 @@ function PatrolRounds(props: { text: HotTopicsText; rounds: readonly HotTopicsPa
                 aria-expanded={open}
                 onClick={() => setExpanded(round.at)}
               >
-                <span className="mi-hot-topics__round-time">{formatTime(round.at)}</span>
+                <span className="mi-hot-topics__round-time">{formatRoundTime(round.at)}</span>
                 <span className="mi-hot-topics__round-summary">{roundSummary(round, text)}</span>
                 <span className="mi-hot-topics__round-flag">
                   {round.agentCalled ? text.agentCalled : text.agentNotCalled}
@@ -307,7 +320,7 @@ export function HotTopicsPatrolPanel(props: HotTopicsPatrolPanelProps): React.Re
       ]}
       panels={{
         sentiment: props.sentiment,
-        patrol: readPane ?? <PatrolView text={props.text} rounds={props.rounds} formatTime={props.formatTime} />,
+        patrol: readPane ?? <PatrolView text={props.text} rounds={props.rounds} formatRoundTime={props.formatRoundTime} />,
         daily: readPane ?? (
           <DailyView text={props.text} summaries={props.summaries} formatTime={props.formatTime} todayDayKey={props.todayDayKey} />
         )

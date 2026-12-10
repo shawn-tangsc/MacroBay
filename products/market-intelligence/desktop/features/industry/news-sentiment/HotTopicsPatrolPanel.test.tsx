@@ -42,6 +42,7 @@ const text: HotTopicsText = {
 }
 
 const formatTime = (iso: string): string => `FMT:${iso}`
+const formatRoundTime = (iso: string): string => `ROUND:${iso}`
 const TODAY = '2026-12-10'
 let root: Root | undefined
 let container: HTMLDivElement | undefined
@@ -94,6 +95,7 @@ function panel(
       failed={false}
       onRetry={vi.fn()}
       formatTime={formatTime}
+      formatRoundTime={formatRoundTime}
       todayDayKey={TODAY}
       initialTab={initialTab}
     />
@@ -203,6 +205,7 @@ describe('热点巡榜面板', () => {
       <StatefulPanel
         failed
         formatTime={formatTime}
+        formatRoundTime={formatRoundTime}
         loading={false}
         onRetry={vi.fn()}
         rounds={[]}
