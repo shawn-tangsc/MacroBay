@@ -10,15 +10,27 @@
  *
  * 只在内存：进程退出即清。清空之后工具拿不到 origin，是**如实返回 null**，不是编一个。
  */
-export type InFlightChannelTurn = Readonly<{ conversationKey: string; dispatchId: string; startedAt: number }>
+export type InFlightChannelTurn = Readonly<{
+  conversationKey: string
+  dispatchId: string
+  /**
+   * 发起这次调用的那只 bot 的会话 id（= 频道里答话的那只）。
+   * 2026-12-10 真机：`ask_bot` 只把 dispatchId 交出去，工作流那边却要「发起会话」的
+   * sessionId 才肯往下走，于是每一单都在 6 毫秒内回 caller-context-missing。
+   * 这一个字段就是那一刻**本来就有**、只是没登记的同一件事，不是猜出来的。
+   */
+  sessionId?: string
+  startedAt: number
+}>
 
-const inFlight = new Map<string, { conversationKey: string; startedAt: number }>()
+const inFlight = new Map<string, { conversationKey: string; sessionId?: string; startedAt: number }>()
 
 /** 派发开始问答案之前登记（dispatchId 是那次派发自己的 id，同一会话串行也各不相同）。 */
-export function beginChannelTurn(input: { dispatchId: string; conversationKey: string; now?: number }): void {
+export function beginChannelTurn(input: { dispatchId: string; conversationKey: string; sessionId?: string; now?: number }): void {
   if (input.dispatchId === '' || input.conversationKey === '') return
   inFlight.set(input.dispatchId, {
     conversationKey: input.conversationKey,
+    ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
     startedAt: input.now ?? Date.now()
   })
 }
@@ -37,7 +49,12 @@ export function soleInFlightChannelTurn(): InFlightChannelTurn | null {
   const entry = [...inFlight][0]
   if (entry === undefined) return null
   const [dispatchId, turn] = entry
-  return { conversationKey: turn.conversationKey, dispatchId, startedAt: turn.startedAt }
+  return {
+    conversationKey: turn.conversationKey,
+    dispatchId,
+    ...(turn.sessionId === undefined ? {} : { sessionId: turn.sessionId }),
+    startedAt: turn.startedAt
+  }
 }
 
 /** 诊断/用例用。 */

@@ -24,7 +24,7 @@ import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/cur
 /** 待补投的 origin 与「已直投」的记录都按 10 分钟过期（与 ask_bot 的幂等窗同长）。 */
 const WINDOW_MS = 10 * 60 * 1000
 
-type RememberedOrigin = Readonly<{ conversationKey: string; dispatchId: string; at: number }>
+type RememberedOrigin = Readonly<{ conversationKey: string; dispatchId: string; sessionId?: string; at: number }>
 
 const origins = new Map<string, RememberedOrigin>()
 const delivered = new Map<string, number>()
@@ -46,7 +46,12 @@ export function rememberAskBotOrigin(requestKey: string, now: number = Date.now(
     origins.delete(requestKey)
     return null
   }
-  origins.set(requestKey, { conversationKey: turn.conversationKey, dispatchId: turn.dispatchId, at: now })
+  origins.set(requestKey, {
+    conversationKey: turn.conversationKey,
+    dispatchId: turn.dispatchId,
+    ...(turn.sessionId === undefined ? {} : { sessionId: turn.sessionId }),
+    at: now
+  })
   return turn
 }
 
@@ -83,7 +88,14 @@ export function captureOriginAtInvoke<T extends { requestKey: string }, R>(
 /** 只读：这一单的 origin（失败回告要用它把祖师爷那句话投回去）；没有就是 null，不猜。 */
 export function askBotOriginFor(requestKey: string): InFlightChannelTurn | null {
   const origin = origins.get(requestKey)
-  return origin === undefined ? null : { conversationKey: origin.conversationKey, dispatchId: origin.dispatchId, startedAt: origin.at }
+  return origin === undefined
+    ? null
+    : {
+        conversationKey: origin.conversationKey,
+        dispatchId: origin.dispatchId,
+        ...(origin.sessionId === undefined ? {} : { sessionId: origin.sessionId }),
+        startedAt: origin.at
+      }
 }
 
 export function forgetAskBotOrigin(requestKey: string): void {

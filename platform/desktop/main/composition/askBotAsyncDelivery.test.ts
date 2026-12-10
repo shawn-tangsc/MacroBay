@@ -9,6 +9,7 @@ import {
   withAskOrigin,
   captureOriginAtInvoke,
   deliverAskBotResult,
+  askBotOriginFor,
   forgetAskBotAsyncState,
   rememberAskBotOrigin,
   setAskBotAsyncDeliverySink
@@ -29,6 +30,19 @@ import {
 beforeEach(() => {
   forgetAskBotAsyncState()
   forgetInFlightChannelTurns()
+})
+
+describe('origin 要带发起会话的 sessionId（2026-12-10 23:40 真机）', () => {
+  it('频道回合登记了 sessionId → origin 里就有；只交 dispatchId 时工作流每一单都回 caller-context-missing', () => {
+    beginChannelTurn({ dispatchId: 'dispatch-s', conversationKey: 'hash-s', sessionId: 'session-chief-1', now: 0 })
+    rememberAskBotOrigin('r-session')
+    // 工作流拿的就是这一份；缺 sessionId 时 postWorkflow 的入口闸会在第一个 ask 之前就 return。
+    expect(askBotOriginFor('r-session')).toMatchObject({
+      dispatchId: 'dispatch-s',
+      conversationKey: 'hash-s',
+      sessionId: 'session-chief-1'
+    })
+  })
 })
 
 describe('ask_bot 异步直投', () => {

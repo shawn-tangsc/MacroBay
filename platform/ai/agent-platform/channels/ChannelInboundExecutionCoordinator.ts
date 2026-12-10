@@ -269,7 +269,7 @@ export class ChannelInboundExecutionCoordinator {
       if (plan !== null) {
         // 在飞登记：`ask_bot` 这类「在一轮里再派一件」的工具要在被调用那一刻拿到 origin
         // （哪条频道会话），否则结果晚了只能按 sessionId 反查，多聊天时必然歧义。
-        beginChannelTurn({ dispatchId: owner.dispatchId, conversationKey: plan.conversationKey, now: this.now().getTime() })
+        beginChannelTurn({ dispatchId: owner.dispatchId, conversationKey: plan.conversationKey, sessionId: binding.sessionId, now: this.now().getTime() })
         try {
           external = await this.deps.answerSource!.answer({
             channelId: owner.channelId,

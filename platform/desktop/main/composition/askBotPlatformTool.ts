@@ -93,8 +93,18 @@ export function createAskBotPlatformTool(input: {
     // 拿不到就仍然返回 null（不猜频道），但不再「永远拿不到」。
     callerContext: (requestKey: string) => {
       const origin = askBotOriginFor(requestKey)
-      return origin === null ? null : { dispatchId: origin.dispatchId }
+      if (origin === null) return null
+      // 2026-12-10 真机（23:40）：只交 dispatchId，工作流那边要「发起会话」的 sessionId，
+      // 每一单都在 6 毫秒内回 caller-context-missing——而 origin 里本来就有它（频道登记时带上）。
+      return {
+        dispatchId: origin.dispatchId,
+        ...(origin.sessionId === undefined ? {} : { sessionId: origin.sessionId })
+      }
     },
+    // 原语的日志出口（2026-12-10 真机）：没接这一格时 createAskBot 里 deps.log 是 undefined，
+    // 于是 ask-bot-invoked / ask-bot-caller / ask-bot-deliver 一行都不落——构建产物里有、
+    // 日志里 0 次，正是「日志与代码不同源」的来源。
+    log: (event: string, fields: Record<string, unknown>) => input.log(event, fields),
     reportCallerFailure: createAskBotFailureReporter({ log: (event, fields) => input.log(event, fields) }),
     deliverAsync: async (delivery) => {
       const part = asAskBotDeliveryPart(delivery.part)
