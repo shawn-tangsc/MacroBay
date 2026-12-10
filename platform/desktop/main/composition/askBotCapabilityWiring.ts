@@ -6,7 +6,7 @@ import { provisionAskBotCapability } from '../bypassEmbed/bypassEmbedAskBotCapab
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
-import { CHIEF_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { createAskBot, createAskBotTool } from '../bypassEmbed/bypassEmbedAskBot'
 import { mapDshInvocationToAskBot } from '../bypassEmbed/bypassEmbedAskBotInvoke'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
@@ -32,7 +32,7 @@ export async function provisionAskBotAfterReady(
     return
   }
   const bots = home === undefined ? [] : readBotsForRoster(home)
-  const channelBotId = bots.find((bot) => bot.name === CHIEF_NAME)?.id
+  const channelBotId = bots.find((bot) => bot.name === CHANNEL_BOT_NAME)?.id
   const root = home === undefined ? undefined : dirname(home)
 
   // 工具本体：目标只认花名册里的角色；调用走 DSH 的调用端口（同会话串行、幂等、watchdog 都在那一层）。
