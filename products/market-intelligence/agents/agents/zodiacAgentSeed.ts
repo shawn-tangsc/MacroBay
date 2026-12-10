@@ -144,17 +144,24 @@ export function buildZodiacAgentSeed(
    */
   return {
     ...seed,
-    agents: (seed.agents ?? []).map((agent) => ({
+    agents: (seed.agents ?? []).map((agent) => {
+      // 专职写手的写法差异只加一句人设（不另开技能）；指纹按**最终文本**算，否则升级时会认不出来。
+      const instructions = role.personaLine === undefined
+        ? agent.instructions
+        : `${agent.instructions ?? ''}\n\n${role.personaLine}`
+      return {
       ...agent,
+      instructions,
       configuration: {
         ...agent.configuration,
         seededVersion: AGENT_ROLE_SEED_VERSION,
         seededSignature: agentRoleTableDigest(),
         // 我们这次写进去的 instructions 指纹：合并时靠它判断「读者有没有手改过」。
-        seededInstructionsHash: seededInstructionsHash(agent.instructions ?? ''),
+        seededInstructionsHash: seededInstructionsHash(instructions ?? ''),
         // 老记录（v3 及以前）没有指纹：给出上一版人设的开头，逐字对上才认领升级。
         seededLegacyPersonaPrefixes: [...legacyZodiacPersonaPrefixes(role)]
       }
-    }))
+      }
+    })
   }
 }

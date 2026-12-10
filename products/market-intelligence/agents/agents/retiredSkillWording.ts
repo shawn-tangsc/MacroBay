@@ -103,6 +103,13 @@ export const RETIRED_SKILL_WORDING: readonly RetiredSkillWording[] = Object.free
   },
   {
     file: 'publish-write',
+    oldText: '版面是写法档位，不是角色',
+    retiredAt: '2026-12-11',
+    replacedBy: '三套写法与四个专职写手（08）',
+    why: '白鳞／青鳞／墨鳞／金鳞已做成四个真 bot（一帖一群的群成员必须是 bot）；「档位不是角色」这句会把它们说回写法参数。'
+  },
+  {
+    file: 'publish-write',
     oldText: 'R1–R120',
     retiredAt: '2026-12-11',
     replacedBy: 'R1–R124',

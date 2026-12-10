@@ -64,9 +64,9 @@
  *
  * v17（2026-12-11）：加 Q0.5 版面——由巳蛇自己定（快讯／深度／盘口），不合规两次按快讯。
  */
-export const AGENT_ROLE_COPY_REVISION = 17
+export const AGENT_ROLE_COPY_REVISION = 18
 
-export const AGENT_ROLE_SEED_VERSION = 21
+export const AGENT_ROLE_SEED_VERSION = 22
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -74,7 +74,7 @@ export const AGENT_ROLE_SEED_VERSION = 21
  * 用纯 JS 的 FNV-1a，不引 `node:crypto`——这张表在渲染进程与主进程都会被 import，
  * 不能拖一个 node 内置模块进来。
  */
-export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): string {
+export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles): string {
   const material = [`copy:${AGENT_ROLE_COPY_REVISION}`, ...roles
     .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, ...role.toolIds].join('\u0001'))]
     .join('\u0002')
@@ -95,8 +95,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'f021e6e3',
-  previous: Object.freeze({ version: 20, digest: '7f5e1de6' })
+  digest: 'e529a3b7',
+  previous: Object.freeze({ version: 21, digest: 'f021e6e3' })
 })
 
 export type AgentRole = Readonly<{
@@ -113,6 +113,11 @@ export type AgentRole = Readonly<{
   toolIds: readonly string[]
   /** 侧栏排序键：同一产品内不重号。 */
   order: string
+  /**
+   * 只有**专职写手**用：写法差异的那一句（快讯／深度／盘口／选题）。
+   * 挂在同一个 `publish-write` 技能上，差异写在这里，**不开第二本技能**（避免两套规则）。
+   */
+  personaLine?: string
 }>
 
 /** 还没挂徽记键的三枚：角色已定，表里照建，徽记键等产生运行再挂。 */
@@ -249,6 +254,80 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     order: '1200'
   }
 ] as const)
+
+/**
+ * **四个专职写手**（用户 2026-12-11 拍「十六就十六呀，这算什么代价」）。
+ *
+ * 为什么是真 bot：一帖一群的群成员必须是 bot——「写法档位」拉不进群，正文就还是一个人分身。
+ * 边界：不占十二生肖的十二格、`order` 排在巳蛇（0600）之后；只挂 `publish-write` 一本；
+ * 工具全 `read`；帖子仍署巳蛇，写手只在记录里以 `style` 出现，**不记成独立作者**。
+ */
+export const writerRoles: readonly AgentRole[] = Object.freeze([
+  {
+    zodiacKey: 'writer-bailin', emoji: '🪶', zh: '白鳞', en: 'Bailin',
+    agentId: 'publish-writer-bailin', title: '白鳞 · 选题',
+    description: '一次给 3 个观点候选，各一句、各标依据；不写正文，不替巳蛇选题。',
+    skillIds: ['publish-write-skill-v1'],
+    toolIds: [
+      'get_latest_conclusion', 'get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item',
+      'get_market_analysis_context', 'get_source_health'
+    ],
+    order: '0601',
+    personaLine: '你只做一件事：给 3 个观点候选，每个一句、各标依据；正文不归你写。'
+  },
+  {
+    zodiacKey: 'writer-qinglin', emoji: '⚡', zh: '青鳞', en: 'Qinglin',
+    agentId: 'publish-writer-qinglin', title: '青鳞 · 快讯',
+    description: '快讯写法：一两句事实＋一句判断，数字带出处；不铺垫、不展开机制、不超短帖上限。',
+    skillIds: ['publish-write-skill-v1'],
+    toolIds: [
+      'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'query_news_sentiment',
+      'get_news_sentiment_item', 'get_source_health'
+    ],
+    order: '0602',
+    personaLine: '你用快讯写法：一两句事实＋一句判断，数字带出处；不铺垫、不展开机制，不超短帖上限。'
+  },
+  {
+    zodiacKey: 'writer-molin', emoji: '📖', zh: '墨鳞', en: 'Molin',
+    agentId: 'publish-writer-molin', title: '墨鳞 · 深度',
+    description: '深度写法：从具体日期或名单进 → 讲机制与时间点 → 收在可核节点；不写报告分节。',
+    skillIds: ['publish-write-skill-v1'],
+    toolIds: [
+      'get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'query_macro_calendar',
+      'query_impact_timeline', 'get_source_health'
+    ],
+    order: '0603',
+    personaLine: '你用深度写法：从具体日期或名单进入，讲机制与时间点，收在可核节点；不写分析报告的分节。'
+  },
+  {
+    zodiacKey: 'writer-jinlin', emoji: '🧮', zh: '金鳞', en: 'Jinlin',
+    agentId: 'publish-writer-jinlin', title: '金鳞 · 盘口',
+    description: '盘口写法：数字打头、短句、先判断后原因、算成本与盈亏；不编仓位盈亏、不给仓位百分比。',
+    skillIds: ['publish-write-skill-v1'],
+    toolIds: [
+      'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_open_interest_history',
+      'get_funding_rate_history', 'get_daily_pulse', 'get_source_health'
+    ],
+    order: '0604',
+    personaLine: '你用盘口写法：数字打头、短句、先判断后原因、讲机制落到日期；仓位与盈亏只能原样引用读者给的，不许编、不许给仓位百分比。'
+  }
+] as const)
+
+/**
+ * `style` → 写手 id 的**唯一映射**（一处定义；技能、工作流、记录都不许各写一份）。
+ *
+ * 白鳞不在表里：它对应「候选那一步」，不是 `style`；`styleDefaulted` 走默认时仍落青鳞。
+ */
+export const WRITER_ID_BY_STYLE = Object.freeze({
+  qinglin: 'publish-writer-qinglin',
+  molin: 'publish-writer-molin',
+  jinlin: 'publish-writer-jinlin'
+} as const)
+
+export type WriterStyle = keyof typeof WRITER_ID_BY_STYLE
+
+/** 表 = 十二生肖 ＋ 四个专职写手（注册表、摘要、预置都从这里生成，不各写一份）。 */
+export const allAgentRoles: readonly AgentRole[] = Object.freeze([...agentRoles, ...writerRoles])
 
 /** 12 枚生肖的键（守卫用；顺序即侧栏顺序）。 */
 export const agentRoleKeys: readonly string[] = Object.freeze(agentRoles.map((role) => role.zodiacKey))

@@ -8,7 +8,8 @@ import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbe
 import { ANALYST_SHARED_WRITING_HEADING, renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
 import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import {
-  AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, RESERVED_ZODIAC_KEYS
+  AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, allAgentRoles,
+  RESERVED_ZODIAC_KEYS, WRITER_ID_BY_STYLE, writerRoles
 } from '../../contracts/agentRoles'
 import { MODULE_ZODIAC } from '../../contracts/analysisDshRoles'
 import { marketIntelligenceAgents } from '../../contracts/productAgents'
@@ -276,7 +277,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不许连续三段都这样')
     expect(write).toContain('单独成行只是排版')
     // 用户 2026-12-11：三套版面是写法档位、不是角色；白鳞是一问答候选，不建人。
-    expect(write).toContain('版面是写法档位，不是角色')
+    // 用户 2026-12-11：四个写手做成真 bot（一帖一群的群成员必须是 bot），旧句「档位不是角色」已作废。
+    expect(write).toContain('三套写法与四个专职写手')
+    expect(write).toContain('白鳞 · 选题')
+    expect(write).toContain('WRITER_ID_BY_STYLE')
     expect(write).toContain('不铺垫、不展开机制')
     expect(write).toContain('350–450 字')
     expect(write).toContain('数字打头')
@@ -382,6 +386,29 @@ describe('十二生肖智能体', () => {
     expect(angle).toContain('说不出一条爆点就换下一条')
     expect(angle).toContain('自拟观点')
     expect(angle).toContain('不许冒用')
+  })
+
+  it('四个专职写手进角色表：真 bot、只挂一本写法、工具全 read、排在巳蛇之后', () => {
+    // 用户 2026-12-11「十六就十六呀」：一帖一群的群成员必须是 bot，写法档位拉不进群。
+    expect(writerRoles).toHaveLength(4)
+    expect(allAgentRoles).toHaveLength(agentRoles.length + 4)
+    const snake = agentRoles.find((role) => role.agentId === 'zodiac-snake')!
+    for (const role of writerRoles) {
+      expect(role.skillIds).toEqual(['publish-write-skill-v1'])
+      expect(role.order > snake.order, `${role.agentId} 应排在巳蛇之后`).toBe(true)
+      expect(role.personaLine, `${role.agentId} 缺写法那一句`).toBeTruthy()
+      // 写手不是生肖：不进十二格。
+      expect(agentRoles.some((entry) => entry.agentId === role.agentId)).toBe(false)
+      // 工具全 read：与发帖角色同一条守卫。
+      const kinds = new Map(intelligenceAgentCapabilities.map((entry) => [entry.id as string, entry.kind as string]))
+      for (const toolId of role.toolIds) expect(kinds.get(toolId), `${role.agentId}/${toolId}`).toBe('read')
+    }
+    // style → 写手 id 只有一处映射；白鳞不在里面（它对应候选那一步）。
+    expect(WRITER_ID_BY_STYLE).toEqual({
+      qinglin: 'publish-writer-qinglin',
+      molin: 'publish-writer-molin',
+      jinlin: 'publish-writer-jinlin'
+    })
   })
 
   it('shows up in the bypass roster: presets and id list both follow this table', () => {
