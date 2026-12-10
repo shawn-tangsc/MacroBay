@@ -110,6 +110,11 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
     const file = readRosterFile(deps.root)
     const prev = snapshotOf(file)
 
+    // 先自愈映射：外部删过 bot（或重置后映射没跟上）时，按当前名字把该角色指回真身。
+    // 不做这一步，`resolveAskBotTarget` 会直接 bot-not-found——角色明明在，却说找不到。
+    const healed = healRosterMap(rosterInput, deps)
+    if (healed > 0) deps.log('roster.map-healed', { count: healed })
+
     // 先补缺：某个角色不存在才建（这条与「自动应用」无关，任何时候都成立）。
     const pendingCreates = inspectRosterPending({
       plans: rosterInput.plans,
@@ -155,6 +160,16 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
       if (nowLabel === undefined) {
         deps.warn('roster.reset-skipped', { reason: 'no-clock', roles: diff.resetRoles })
       } else {
+        // 重置现在是**不可恢复**的（删旧建新）。先记一行「要删哪几只、各多大」，再去删。
+        const mapNow = rosterInput.rosterMap ?? {}
+        deps.log('roster.reset-plan', {
+          count: diff.resetRoles.length,
+          roles: diff.resetRoles.map((roleId) => ({
+            roleId,
+            botId: mapNow[roleId],
+            sessionBytes: deps.sessionBytes?.(mapNow[roleId] ?? '')
+          }))
+        })
         for (const roleId of diff.resetRoles) {
           const before = prev.capabilities[roleId] ?? []
           const after = next.capabilities[roleId] ?? []
@@ -187,6 +202,32 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
 function writeSnapshotFile(root: string, next: RosterSnapshot): void {
   const latest = readRosterFile(root)
   writeRosterFile(root, { bots: latest?.bots ?? {}, ...(latest ?? {}), version: 1, ...toFileFields(next) })
+}
+
+/**
+ * 映射自愈：**映射里的 id 已经不在了**，但同名的那只还在 → 把映射指回它。
+ *
+ * 现实里这是常态：重置换了 id 而映射没跟上、或者有人在外部直接删/建过 bot。
+ * 不自愈的话，角色明明在，`resolveAskBotTarget` 只按映射解析 → 一律 bot-not-found。
+ *
+ * 只改映射，不建、不删、不改任何人设；返回改动条数。
+ */
+function healRosterMap(rosterInput: ReturnType<typeof rosterInputOf>, deps: DsBotStartupOnceDeps): number {
+  const bots = rosterInput.existingBots ?? []
+  const map: Record<string, string> = { ...(rosterInput.rosterMap ?? {}) }
+  const alive = new Set(bots.map((bot) => bot.id))
+  let healed = 0
+  for (const plan of rosterInput.plans) {
+    const mapped = map[plan.id]
+    if (mapped !== undefined && alive.has(mapped)) continue
+    const byName = bots.find((bot) => bot.name === plan.name)
+    if (byName === undefined) continue
+    map[plan.id] = byName.id
+    healed += 1
+    deps.log('roster.map-healed-one', { roleId: plan.id, from: mapped, to: byName.id })
+  }
+  if (healed > 0) rosterInput.onRosterMap?.({ ...map })
+  return healed
 }
 
 /** 快照入参：人设取 plans（含祖师爷与 Chief 的那两份正文由 roster 自己管），能力按角色算。 */

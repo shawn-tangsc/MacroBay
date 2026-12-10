@@ -259,6 +259,45 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
   })
 })
 
+describe('映射自愈与不可恢复的自动重置（2026-12-10）', () => {
+  it('映射指向已删的 bot、但同名那只还在 → 指回去，不新建', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    // 模拟「外部删了 bot 又建了一只同名，映射还指着旧 id」。
+    const file = readRosterFile(ws.root)!
+    const moved = { ...file.bots, 'zodiac-rat': 'session-deleted-long-ago' }
+    writeRosterFile(ws.root, { ...file, bots: moved })
+    const calls: Call[] = []
+    const events: string[] = []
+    resetStartupGateForTest()
+    await runDsBotStartupOnce(deps(ws, calls, events))
+
+    expect(events).toContain('roster.map-healed')
+    const after = readRosterFile(ws.root)!
+    expect(after.bots['zodiac-rat']).toBe(seeded.map['zodiac-rat'])
+    // 自愈只改映射：不建、不删。
+    expect(calls.filter((call) => call.endpoint === 'create-bot')).toEqual([])
+    expect(calls.filter((call) => call.endpoint === 'delete-bot')).toEqual([])
+  })
+
+  it('自动重置前先记 roster.reset-plan（要删哪几只、各多大），日志在删除之前', async () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    const file = readRosterFile(ws.root)!
+    writeRosterFile(ws.root, { ...file, appliedToolCatalog: 'old-catalog' })
+    const calls: Call[] = []
+    const events: string[] = []
+    resetStartupGateForTest()
+    await runDsBotStartupOnce({ ...deps(ws, calls, events), toolCatalog: ['tool-a'] })
+
+    const plan = events.indexOf('roster.reset-plan')
+    const reset = events.indexOf('roster.reset')
+    expect(plan).toBeGreaterThan(-1)
+    expect(reset).toBeGreaterThan(plan)
+    expect(calls.filter((call) => call.endpoint === 'delete-bot').length).toBeGreaterThan(0)
+  })
+})
+
 describe('手动「重置一个角色」= 改名 + 新建，一只都不删', () => {
   const NOW = '2026-12-10 05:45 GMT+8'
 
