@@ -173,12 +173,12 @@ describe('ds-bot 出厂策略：bundle 声明只在包真的在时加', () => {
   it('包在 → 写进 bundles 与 dependencies；关掉时再撤掉', () => {
     const dir = tempHome()
     writeFileSync(join(dir, 'package.json'), manifest(['@deepseek-ai/dsh-base'], {}), 'utf8')
-    expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: true, packagePresent: true, version: '0.4.3' })).toBe('written')
+    expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: true, packagePresent: true, version: '0.4.9' })).toBe('written')
     const on = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dsh: { profile: { bundles: string[] } }; dependencies: Record<string, string>
     }
     expect(on.dsh.profile.bundles).toContain('ds-bot')
-    expect(on.dependencies['ds-bot']).toBe('0.4.3')
+    expect(on.dependencies['ds-bot']).toBe('0.4.9')
 
     expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: false, packagePresent: true })).toBe('written')
     const off = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {

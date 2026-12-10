@@ -12,7 +12,7 @@
  *  3. **只 stage、不打包、不改 electron-builder 配置**（配置在 electron-builder.yml，一处）。
  *
  * 用法：
- *   node scripts/release/stage-bypass-dsbot.mjs --dest build/bypass-dsh [--version 0.4.3]
+ *   node scripts/release/stage-bypass-dsbot.mjs --dest build/bypass-dsh [--version 0.4.9]
  *
  * 退出码：0 成功；1 结构不符（点名缺哪一条）。
  */
@@ -29,7 +29,7 @@ const readFlag = (name) => {
 }
 
 const dest = readFlag('dest')
-const version = readFlag('version') ?? '0.4.3'
+const version = readFlag('version') ?? '0.4.9'
 if (dest === undefined) {
   console.error('stage-bypass-dsbot: 缺 --dest <dir>')
   process.exit(1)

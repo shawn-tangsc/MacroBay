@@ -289,7 +289,7 @@ export function ensureDsBotBundleEntry(input: {
     const seeded = {
       name: 'dsh-profile-web',
       private: true,
-      dependencies: { [DS_BOT_PACKAGE]: input.version ?? '0.4.3' },
+      dependencies: { [DS_BOT_PACKAGE]: input.version ?? '0.4.9' },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', DS_BOT_PACKAGE] } }
     }
     try {
@@ -333,7 +333,7 @@ export function ensureDsBotBundleEntry(input: {
       ...(manifest.dsh as object),
       profile: { ...(dsh.profile ?? {}), bundles: has ? bundles : [...bundles, DS_BOT_PACKAGE] }
     },
-    dependencies: { ...dependencies, [DS_BOT_PACKAGE]: input.version ?? dependencies[DS_BOT_PACKAGE] ?? '0.4.3' }
+    dependencies: { ...dependencies, [DS_BOT_PACKAGE]: input.version ?? dependencies[DS_BOT_PACKAGE] ?? '0.4.9' }
   })
 }
 

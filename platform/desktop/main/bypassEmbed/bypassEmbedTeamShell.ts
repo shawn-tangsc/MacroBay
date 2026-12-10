@@ -10,7 +10,7 @@
  * 旧壳是 DSH 的 CSS Modules 哈希类名（`brandIdentity` / `signedOutMenu`），新壳是 ds-bot 手写的
  * 全局类名（`bt-*`）。**删掉任何一套，等于把开关的另一条路弄坏。**
  *
- * ## 它真实的 DOM（读 `ds-bot/client.js` 0.4.3 核出来的，不是猜的）
+ * ## 它真实的 DOM（读 `ds-bot/client.js` 核出来的，不是猜的；2026-12-11 升 0.4.9 后复核过下列选择器仍在）
  *
  * ```
  * <div class="bt-side">                                    ← 团队侧栏根（rail 时多一个 bt-rail）
