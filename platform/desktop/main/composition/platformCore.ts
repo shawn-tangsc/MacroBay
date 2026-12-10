@@ -122,7 +122,7 @@ const openExternal = createGuardedOpenExternal({
 })
 
 /**
- * 派活结果兜底（2026-12-10，开关 `MACROBAY_WORK_RESULT_FALLBACK`，默认 off）：
+ * 派活结果兜底（2026-12-10，开关 `MACROBAY_WORK_RESULT_FALLBACK`，**默认 on**，写 `off` 才关）：
  * 只读打开旁路自己的协调库，找「归档但父活还活着 / 结果行超 30 秒没被读」的单子，
  * 按名字把结果补投给交办人的**当前**会话。库读不到就跳过本轮，不影响任何别的功能。
  */

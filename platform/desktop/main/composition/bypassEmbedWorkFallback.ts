@@ -23,7 +23,8 @@ import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'
  *  2. 把「交办人是谁」按**名字**解析成当前 bot id（不用 work 里存的旧会话 id）；
  *  3. 每 5 秒扫一次（Chief 定的巡检节奏），账本落盘所以重启也不会重复注入。
  *
- * 开关：`MACROBAY_WORK_RESULT_FALLBACK=on`，默认 off；先只对戌狗（zodiac-dog）相关的单子打开。
+ * 开关：`MACROBAY_WORK_RESULT_FALLBACK`，**默认 on**（显式写 `off` 才关）；只对戌狗（zodiac-dog）
+ * 相关、且交办人是频道那只 bot（= 频道发起）的单子生效。
  * 库内容一律不进日志：日志只记 workId / callId / 目标 id / 长度 / 成败。
  */
 export const WORK_RESULT_FALLBACK_ENV = 'MACROBAY_WORK_RESULT_FALLBACK'

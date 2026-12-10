@@ -13,7 +13,7 @@
  *  - 读不到/被锁/表不存在 → 跳过本轮，记一条 `host-fallback-skipped { reason }`，不影响别的功能；
  *  - 只对**频道发起**的会话生效——判据是「交办人就是频道那只 bot」，不是 `im_origin_json`（见下）；
  *  - 幂等键 `host-fallback:${workId}:${callId}`，同一单只注入一次；失败每轮退避重试，6 次后放弃并记账；
- *  - 开关 `workResultFallback` 默认 off。
+ *  - 开关默认 **on**（2026-12-10 真机 #W21 之后改的）；显式写 off/0/false/no 才关。
  */
 export const WORK_RESULT_FALLBACK_SWITCH = 'workResultFallback'
 export const WORK_RESULT_FALLBACK_STALE_MS = 30_000
@@ -23,8 +23,17 @@ export const WORK_RESULT_FALLBACK_MAX_ATTEMPTS = 6
 
 export type WorkFallbackState = 'off' | 'on'
 
+const DISABLED_VALUES: ReadonlySet<string> = new Set(['off', '0', 'false', 'no'])
+
+/**
+ * 开关**默认 on**（2026-12-10 真机 #W21：戌狗在房间里答完了，结果没回到交办人，手机上一片空白）。
+ *
+ * 只有显式写 off/0/false/no 才关；没写、写空串、写别的都按打开处理。理由：漏配必须落到
+ * **能自证**的那一侧——打开有 `host-fallback-delivered { reason }` 一行说明补投了什么，
+ * 关着只有一行 disabled、什么都证明不了。这个开关是为了「证明坏了能停手」，不是为了默认静默。
+ */
 export function isWorkResultFallbackEnabled(value: string | undefined): boolean {
-  return value !== undefined && value.trim().toLowerCase() === 'on'
+  return !DISABLED_VALUES.has((value ?? '').trim().toLowerCase())
 }
 
 export type WorkFallbackCandidate = Readonly<{

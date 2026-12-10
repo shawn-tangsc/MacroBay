@@ -229,11 +229,15 @@ describe('派活结果宿主兜底：注入', () => {
     expect(h.logs[0]?.event).toBe('host-fallback-skipped')
   })
 
-  it('开关解析：只有 on 开', () => {
-    expect(isWorkResultFallbackEnabled(undefined)).toBe(false)
-    expect(isWorkResultFallbackEnabled('off')).toBe(false)
+  it('开关解析：默认开，只有显式 off/0/false/no 才关', () => {
+    expect(isWorkResultFallbackEnabled(undefined)).toBe(true)
     expect(isWorkResultFallbackEnabled('on')).toBe(true)
     expect(isWorkResultFallbackEnabled('ON')).toBe(true)
+    expect(isWorkResultFallbackEnabled('')).toBe(true)
+    expect(isWorkResultFallbackEnabled('off')).toBe(false)
+    expect(isWorkResultFallbackEnabled('0')).toBe(false)
+    expect(isWorkResultFallbackEnabled('FALSE')).toBe(false)
+    expect(isWorkResultFallbackEnabled('no')).toBe(false)
   })
 })
 
