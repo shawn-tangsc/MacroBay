@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useStateViewText } from '@platform/ui/components/state/stateViewText'
 
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 import { newsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 import type { NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentPatrolView } from '../../../../service/intelligence/news-sentiment/newsSentimentPatrolView'
 import type { NewsSentimentText } from './NewsSentimentCard'
 import { NewsSentimentCard } from './NewsSentimentCard'
 import { NewsSentimentDrawer } from './NewsSentimentDrawer'
+import { withTimeout } from './newsSentimentTimeout'
 import { useNewsSentiment } from './useNewsSentiment'
 
 import './newsSentiment.css'
@@ -58,6 +60,21 @@ export function NewsSentimentFeature(props: {
   const resolveStateText = useStateViewText()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [focusItemId, setFocusItemId] = useState<string>()
+  // 巡榜/综述是抽屉打开时读一次的只读数据：与新闻列表各读各的，一处失败不连累另一处。
+  const [patrol, setPatrol] = useState<NewsSentimentPatrolView>()
+  const [patrolLoading, setPatrolLoading] = useState(false)
+  const [patrolFailed, setPatrolFailed] = useState(false)
+  const readPatrol = useCallback((): void => {
+    setPatrolLoading(true)
+    setPatrolFailed(false)
+    void withTimeout(client.getPatrol())
+      .then((next) => { setPatrol(next); setPatrolFailed(false) })
+      .catch(() => { setPatrolFailed(true) })
+      .finally(() => { setPatrolLoading(false) })
+  }, [client])
+  useEffect(() => {
+    if (drawerOpen) readPatrol()
+  }, [drawerOpen, readPatrol])
 
   return (
     <>
@@ -84,7 +101,11 @@ export function NewsSentimentFeature(props: {
         onOpenSettings={props.onOpenSettings === undefined ? undefined : () => props.onOpenSettings!({ business: 'sentiment' })}
         onRefresh={state.refresh}
         onWindowChange={state.setWindow}
+        onPatrolRetry={readPatrol}
         open={drawerOpen}
+        patrol={patrol}
+        patrolFailed={patrolFailed}
+        patrolLoading={patrolLoading}
         text={props.text}
         view={state.view}
         window={state.window}

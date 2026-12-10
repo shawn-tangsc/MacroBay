@@ -273,6 +273,13 @@
 .mi-news-drawer .mi-news-sentiment__pill.is-bearish svg { color: var(--mi-news-negative); }
 
 /* 热点巡榜 / 每日综述（界面设计 2026-12-10 原型）：宽档左列表右详情、窄档手风琴。 */
+/* 抽屉三视图：页签吃满动作条以下的剩余高度，让列表/详情各自滚动，而不是整只抽屉滚。 */
+.mi-news-drawer > .tabs { flex: 1; min-height: 0; }
+/* 面板必须写成纵向 flex 才能把高度分给列表；`[hidden]` 要显式还原——作者样式里的 display
+   会盖掉 hidden 属性自带的 display:none，非活动页签就会顶在活动页签下面。 */
+.mi-news-drawer .tabs__panel { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+.mi-news-drawer .tabs__panel[hidden] { display: none; }
+
 .mi-hot-topics { display: flex; gap: 16px; align-items: flex-start; }
 .mi-hot-topics__list { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .mi-hot-topics__pane { width: 680px; max-width: 100%; flex: 0 0 auto; }

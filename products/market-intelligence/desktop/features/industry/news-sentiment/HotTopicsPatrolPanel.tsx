@@ -71,7 +71,12 @@ export type HotTopicsPatrolPanelProps = Readonly<{
   onRetry: () => void
   /** 时间格式化由宿主给（读者时区 + 统一格式化），面板不自己拼。 */
   formatTime: (iso: string) => string
-  defaultTab?: 'sentiment' | 'patrol' | 'daily'
+  /**
+   * 当前视图由宿主持有：抽屉要在切走「舆情」时把四维筛选整行不渲染（不是禁用），
+   * 那个决定必须和页签取值同源，所以面板不自己存一份。
+   */
+  value: 'sentiment' | 'patrol' | 'daily'
+  onChange: (tab: 'sentiment' | 'patrol' | 'daily') => void
 }>
 
 /** 失败码翻成人话；码不上屏。认不出就「其他原因」。 */
@@ -203,34 +208,39 @@ function DailyView(props: { text: HotTopicsText; summaries: readonly HotTopicsDa
   )
 }
 
+/** `productText` 的键是整条点分路径，短一截就是未知键、解析成空串（页签标签会空着）。 */
+const HOT_TOPICS_KEYS = 'pages.intelligence.portal.newsSentiment.hotTopics'
+
 export function HotTopicsPatrolPanel(props: HotTopicsPatrolPanelProps): React.ReactElement {
-  const [tab, setTab] = useState<'sentiment' | 'patrol' | 'daily'>(props.defaultTab ?? 'sentiment')
   const resolveProductText = useProductTextKey()
-  if (props.loading) return <LoadingState label={props.text.loading} />
-  if (props.failed) {
-    return (
-      <StateView
-        state="error"
-        reasonCode="unreadable"
-        action={{ labelKey: 'ui.state.action.retry', onSelect: props.onRetry }}
-      />
-    )
-  }
+  // 巡榜读口的状态只属于巡榜/综述两块内容：它读失败不许把一张正常的新闻列表变成错误页，
+  // 先读着的几百毫秒也不许把「舆情」那一块换成转圈。所以状态落在页签里面，不在组件顶上早退。
+  const readPane = props.loading
+    ? <LoadingState label={props.text.loading} />
+    : props.failed
+      ? (
+        <StateView
+          state="error"
+          reasonCode="unreadable"
+          action={{ labelKey: 'ui.state.action.retry', onSelect: props.onRetry }}
+        />
+      )
+      : undefined
   return (
     <Tabs
-      value={tab}
-      onChange={(key) => setTab(key as 'sentiment' | 'patrol' | 'daily')}
+      value={props.value}
+      onChange={(key) => props.onChange(key as 'sentiment' | 'patrol' | 'daily')}
       resolveText={resolveProductText}
-      ariaLabelKey="newsSentiment.hotTopics.tabsLabel"
+      ariaLabelKey={`${HOT_TOPICS_KEYS}.tabsLabel`}
       items={[
-        { value: 'sentiment', labelKey: 'newsSentiment.hotTopics.tabSentiment' },
-        { value: 'patrol', labelKey: 'newsSentiment.hotTopics.tabPatrol' },
-        { value: 'daily', labelKey: 'newsSentiment.hotTopics.tabDaily' }
+        { value: 'sentiment', labelKey: `${HOT_TOPICS_KEYS}.tabSentiment` },
+        { value: 'patrol', labelKey: `${HOT_TOPICS_KEYS}.tabPatrol` },
+        { value: 'daily', labelKey: `${HOT_TOPICS_KEYS}.tabDaily` }
       ]}
       panels={{
         sentiment: props.sentiment,
-        patrol: <PatrolView text={props.text} rounds={props.rounds} formatTime={props.formatTime} />,
-        daily: <DailyView text={props.text} summaries={props.summaries} />
+        patrol: readPane ?? <PatrolView text={props.text} rounds={props.rounds} formatTime={props.formatTime} />,
+        daily: readPane ?? <DailyView text={props.text} summaries={props.summaries} />
       }}
     />
   )

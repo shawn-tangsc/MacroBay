@@ -104,6 +104,10 @@ async function mountDrawer(overrides: Partial<Parameters<typeof NewsSentimentDra
       onRefresh={() => undefined}
       onWindowChange={() => undefined}
       open
+      patrol={{ rounds: [], dailySummaries: [] }}
+      patrolFailed={false}
+      patrolLoading={false}
+      onPatrolRetry={() => undefined}
       resolveStateText={(key) => key}
       text={text}
       view={VIEW}
@@ -1620,7 +1624,11 @@ describe('详情：正文单独成段、默认折叠（用户 2026-12-08 看图�
           onFilters={() => undefined}
           onRefresh={() => undefined}
           onWindowChange={() => undefined}
+          onPatrolRetry={() => undefined}
           open={open}
+          patrol={{ rounds: [], dailySummaries: [] }}
+          patrolFailed={false}
+          patrolLoading={false}
           resolveStateText={(key) => key}
           text={text}
           view={withReason()}
@@ -1740,5 +1748,82 @@ describe('受众标签：有就显示、没有不留空位（用户 2026-12-09�
     const line = container.querySelector('.mi-news-sentiment__driver-line')
     expect(line?.textContent).not.toContain('做ETH合约的短线交易者')
     expect(container.querySelector('.mi-news-sentiment__audience')).toBeNull()
+  })
+})
+
+describe('热点巡榜与每日综述挂进舆情抽屉', () => {
+  const PATROL = {
+    rounds: [
+      {
+        at: '2026-10-24T12:00:00.000Z',
+        change: { newTopics: ['a'], dropped: [], surges: [] },
+        agentCalled: true,
+        interpretation: '这一轮在争什么：资金流。',
+        postWorthySnapshot: []
+      }
+    ],
+    dailySummaries: [{ slotKey: '2026-10-24T08:00', summary: '今天热点集中在资金流。', createdAt: '2026-10-24T08:00:00.000Z' }]
+  }
+
+  function tabByName(root: ParentNode, label: string): HTMLElement {
+    const tab = [...root.querySelectorAll<HTMLElement>('[role="tab"]')]
+      .find((element) => element.textContent === label)
+    if (tab === undefined) throw new Error(`tab not found: ${label}`)
+    return tab
+  }
+
+  it('默认停舆情：四维筛选在，抽屉能切到热点巡榜', async () => {
+    await mountDrawer({ patrol: PATROL })
+    expect(document.body.querySelector('.mi-news-drawer__filters')).not.toBeNull()
+    await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })
+    expect(document.body.textContent).toContain('这一轮在争什么：资金流。')
+  })
+
+  it('切到热点巡榜：四维筛选整行从 DOM 里消失（不是禁用）', async () => {
+    await mountDrawer({ patrol: PATROL })
+    await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })
+    expect(document.body.querySelector('.mi-news-drawer__filters')).toBeNull()
+  })
+
+  it('切到每日综述：综述正文出现，四维筛选同样不渲染', async () => {
+    await mountDrawer({ patrol: PATROL })
+    await act(async () => { tabByName(document.body, text.hotTopics.tabDaily).click() })
+    expect(document.body.textContent).toContain('今天热点集中在资金流。')
+    expect(document.body.querySelector('.mi-news-drawer__filters')).toBeNull()
+  })
+
+  it('巡榜读失败：新闻列表照常，只有巡榜页签里是错误态', async () => {
+    await mountDrawer({ patrolFailed: true, patrol: undefined })
+    expect(document.body.querySelector('.mi-news-drawer__filters')).not.toBeNull()
+    expect(document.body.querySelectorAll('.mi-news-drawer__row').length).toBeGreaterThan(0)
+    expect(document.body.querySelector('.tabs__panel:not([hidden]) .state-view')).toBeNull()
+    await act(async () => { tabByName(document.body, text.hotTopics.tabPatrol).click() })
+    expect(document.body.querySelector('.tabs__panel:not([hidden]) .state-view')).not.toBeNull()
+  })
+})
+
+describe('NewsSentimentFeature 的巡榜读数', () => {
+  it('抽屉打开时读一次巡榜，切过去能看到那一轮', async () => {
+    const getPatrol = vi.fn(async () => ({
+      rounds: [{
+        at: '2026-10-24T12:00:00.000Z',
+        change: { newTopics: ['a'], dropped: [], surges: [] },
+        agentCalled: true,
+        interpretation: '这一轮在争什么：资金流。',
+        postWorthySnapshot: []
+      }],
+      dailySummaries: []
+    }))
+    const container = await mount(
+      <NewsSentimentFeature client={client({ getPatrol })} now={() => new Date('2026-10-24T13:00:00.000Z')} text={text} />
+    )
+    expect(getPatrol).not.toHaveBeenCalled()
+    await openList(container)
+    expect(getPatrol).toHaveBeenCalledTimes(1)
+    const tab = [...document.body.querySelectorAll<HTMLElement>('[role="tab"]')]
+      .find((element) => element.textContent === text.hotTopics.tabPatrol)
+    expect(tab).toBeDefined()
+    await act(async () => { tab?.click() })
+    expect(document.body.textContent).toContain('这一轮在争什么：资金流。')
   })
 })

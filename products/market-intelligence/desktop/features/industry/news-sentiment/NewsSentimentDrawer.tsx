@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Button, Select } from 'antd'
+import { Button } from 'antd'
 import { MoreVertical } from 'lucide-react'
 
 import { Drawer } from '@platform/ui/components/drawer'
@@ -11,7 +11,7 @@ import type { StateViewTextKey } from '@platform/ui/components/state/StateView'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import { NEWS_SENTIMENT_WINDOWS, type NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
+import type { NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
 import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
@@ -21,6 +21,7 @@ import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClien
 import type { NewsSentimentText } from './NewsSentimentCard'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import { confidenceCellLabel } from './newsSentimentDriverOrder'
+import { NewsSentimentDrawerFilters } from './NewsSentimentDrawerFilters'
 import { NewsSentimentDrawerList } from './NewsSentimentDrawerList'
 import { NewsSentimentStrength } from './NewsSentimentStrength'
 import { newsInterpretationMenuItem } from './newsSentimentInterpretationMenu'
@@ -31,7 +32,9 @@ import type { NewsSentimentFilters } from './useNewsSentiment'
 import { filterNewsSentimentRows } from './newsSentimentFilters'
 import { drawerSourceOptions } from './newsSentimentDrawerModel'
 import { useNewsSentimentItemDetail } from './useNewsSentimentItemDetail'
-import { withTimeout } from './newsSentimentTimeout'
+import type { NewsSentimentPatrolView } from '../../../../service/intelligence/news-sentiment/newsSentimentPatrolView'
+import { HotTopicsPatrolPanel } from './HotTopicsPatrolPanel'
+import { NewsSentimentDrawerToolbar } from './NewsSentimentDrawerToolbar'
 
 /**
  * 「展开全文」出不出现，看**真实溢出**，不看字数（界面设计 2026-12-08 复核）：
@@ -64,6 +67,14 @@ export function NewsSentimentDrawer(props: {
   onOpenSettings?: () => void
   onRefresh: () => void
   client: Pick<NewsSentimentClient, 'getItem' | 'rescore' | 'rebuild'>
+  /**
+   * 巡榜/综述的只读读数。缺省当作「还没读到」：面板在巡榜页签里显示读中，
+   * 「舆情」视图完全不受它影响（读失败也不许把新闻列表变成错误页）。
+   */
+  patrol?: NewsSentimentPatrolView
+  patrolLoading: boolean
+  patrolFailed: boolean
+  onPatrolRetry: () => void
   onSelectContext?: (item: import('../../../../service/intelligence/news-sentiment/newsSentimentQuery').NewsSentimentItemView) => void
   /** Resolves the platform `ui.state.*` keys StateView prints; supplied by the feature. */
   resolveStateText: (key: StateViewTextKey) => string
@@ -84,8 +95,8 @@ export function NewsSentimentDrawer(props: {
   const openContextMenu = (itemId: string, x: number, y: number): void => {
     setContextMenu({ itemId, x, y })
   }
-  const [actionBusy, setActionBusy] = useState<'rescore' | 'rebuild'>()
-  const [actionNotice, setActionNotice] = useState<string>()
+  // 三视图切换的取值由抽屉持有：切走「舆情」时四维筛选要整行不渲染，这个决定必须和页签同源。
+  const [activeView, setActiveView] = useState<'sentiment' | 'patrol' | 'daily'>('sentiment')
   const resolveProductText = useProductTextKey()
   // The platform drawer keeps its content mounted, so the reset has to happen on close. Without it a
   // reopened drawer shows the article the reader read last time, under a new row's selection.
@@ -95,6 +106,8 @@ export function NewsSentimentDrawer(props: {
     // 关抽屉必须把正文收回折叠：重开同一条时 activeId 没变，下面的复位 effect 不会跑，
     // 否则读者会看到「默认折叠」但实际停在展开（界面设计 2026-12-08 复核）。
     setBodyExpanded(false)
+    // 重开抽屉停回「舆情」：上一次看的是巡榜，不代表这次打开也想从巡榜开始。
+    setActiveView('sentiment')
   }, [])
   const handleClose = useCallback(() => {
     resetTransientState()
@@ -198,127 +211,31 @@ export function NewsSentimentDrawer(props: {
       titleKey="pages.intelligence.portal.newsSentiment.drawer.title"
     >
       <div className="mi-news-drawer">
-        <header className="mi-news-drawer__toolbar">
-          <Select
-            aria-label={text.drawer.filters.direction}
-            className="mi-news-drawer__time"
-            onChange={(value: NewsSentimentWindow) => props.onWindowChange(value)}
-            options={[
-              ...NEWS_SENTIMENT_WINDOWS.map((window) => ({ value: window, label: window })),
-              // The widest window is not "all history": the query returns at most 100 rows, and the
-              // label has to say so or the reader believes the list is complete.
-              { value: 'all', label: text.windowAll }
-            ]}
-            popupMatchSelectWidth={false}
-            size="small"
-            value={props.window}
-          />
-          <Button className="mi-news-drawer__action" onClick={props.onRefresh} size="small">{text.refresh}</Button>
-          {props.onOpenSettings === undefined ? null : (
-            <Button className="mi-news-drawer__action" onClick={props.onOpenSettings} size="small">{text.drawer.settings}</Button>
-          )}
-          <Button
-            className="mi-news-drawer__action"
-            disabled={Boolean(actionBusy)}
-            onClick={() => {
-              setActionBusy('rescore')
-              setActionNotice(undefined)
-              void withTimeout(props.client.rescore())
-                .then(() => setActionNotice(text.settingsModal.rescored))
-                .catch(() => setActionNotice(text.settingsModal.rescoreFailed))
-                .finally(() => setActionBusy(undefined))
-            }}
-            size="small"
-          >
-            {actionBusy === 'rescore' ? text.settingsModal.rescoring : text.settingsModal.rescore}
-          </Button>
-          <Button
-            className="mi-news-drawer__action"
-            disabled={Boolean(actionBusy)}
-            onClick={() => {
-              setActionBusy('rebuild')
-              setActionNotice(undefined)
-              if (typeof props.client.rebuild !== 'function') {
-                setActionBusy(undefined)
-                setActionNotice(text.settingsModal.rebuildFailed)
-                return
-              }
-              void withTimeout(props.client.rebuild())
-                .then((result) => setActionNotice(
-                  result.quarantinedCopy ? text.settingsModal.rebuiltWithCopy : text.settingsModal.rebuilt
-                ))
-                .catch(() => setActionNotice(text.settingsModal.rebuildFailed))
-                .finally(() => setActionBusy(undefined))
-            }}
-            size="small"
-          >
-            {actionBusy === 'rebuild' ? text.settingsModal.rebuilding : text.settingsModal.rebuild}
-          </Button>
-        </header>
-        {actionNotice ? <p className="mi-news-drawer__notice" role="status">{actionNotice}</p> : null}
-
-        <div className="mi-news-drawer__filters">
-          <label>
-            <span>{text.drawer.filters.direction}</span>
-            <Select
-              aria-label={text.drawer.filters.direction}
-              onChange={(value) => props.onFilters({ direction: value })}
-              options={[
-                { value: 'all', label: text.drawer.filters.all },
-                { value: 'bullish', label: text.labels.bullish },
-                { value: 'bearish', label: text.labels.bearish },
-                { value: 'neutral', label: text.labels.neutral },
-                { value: 'mixed', label: text.labels.mixed }
-              ]}
-              size="small"
-              value={props.filters.direction}
-            />
-          </label>
-          <label>
-            <span>{text.drawer.filters.source}</span>
-            <Select
-              aria-label={text.drawer.filters.source}
-              onChange={(value) => props.onFilters({ sourceId: value })}
-              options={sourceOptions}
-              size="small"
-              value={props.filters.sourceId}
-            />
-          </label>
-          <label>
-            <span>{text.neutralFilter.label}</span>
-            <Select
-              aria-label={text.neutralFilter.label}
-              onChange={(value: 'include' | 'exclude') => props.onFilters({ includeNeutral: value === 'include' })}
-              options={[
-                { value: 'include', label: text.neutralFilter.all },
-                { value: 'exclude', label: text.neutralFilter.exclude }
-              ]}
-              popupMatchSelectWidth={false}
-              size="small"
-              style={{ minWidth: 108 }}
-              value={props.filters.includeNeutral ? 'include' : 'exclude'}
-            />
-          </label>
-          <label>
-            <span>{text.drawer.filters.scope}</span>
-            <Select
-              aria-label={text.drawer.filters.scope}
-              onChange={(value) => props.onFilters({ scope: value })}
-              options={[
-                { value: 'market', label: text.drawer.scope.market },
-                { value: 'BTC', label: text.drawer.scope.BTC },
-                { value: 'ETH', label: text.drawer.scope.ETH }
-              ]}
-              size="small"
-              value={props.filters.scope}
-            />
-          </label>
-          {props.filters.direction !== 'all' || props.filters.sourceId !== 'all' || props.filters.scope !== 'market' ? (
-            <Button className="mi-news-drawer__action" onClick={() => props.onFilters({ direction: 'all', sourceId: 'all', scope: 'market', includeNeutral: true })} size="small">
-              {text.drawer.clearFilters}
-            </Button>
-          ) : null}
-        </div>
+        <NewsSentimentDrawerToolbar
+          client={props.client}
+          onOpenSettings={props.onOpenSettings}
+          onRefresh={props.onRefresh}
+          onWindowChange={props.onWindowChange}
+          text={text}
+          window={props.window}
+        />
+        <HotTopicsPatrolPanel
+          failed={props.patrolFailed}
+          formatTime={(iso) => formatTime(iso, 'minute')}
+          loading={props.patrolLoading}
+          onChange={setActiveView}
+          onRetry={props.onPatrolRetry}
+          rounds={props.patrol?.rounds ?? []}
+          sentiment={<>
+            {/* 四维筛选只对「舆情」视图生效；切走就整行不渲染，而不是禁用一排假控件。 */}
+            {activeView === 'sentiment' ? (
+              <NewsSentimentDrawerFilters
+                filters={props.filters}
+                onFilters={props.onFilters}
+                sourceOptions={sourceOptions}
+                text={text}
+              />
+            ) : null}
 
         <div className="mi-news-drawer__body">
           <NewsSentimentDrawerList
@@ -458,6 +375,11 @@ export function NewsSentimentDrawer(props: {
             ) : null}
           </aside>
         </div>
+          </>}
+          summaries={props.patrol?.dailySummaries ?? []}
+          text={text.hotTopics}
+          value={activeView}
+        />
         {/* The row menu is the platform ContextMenu: point anchoring, viewport clamping, Esc and
             outside-click, and the arrow/Home/End keyboard model all come from it. This file only
             says which row and which item. */}

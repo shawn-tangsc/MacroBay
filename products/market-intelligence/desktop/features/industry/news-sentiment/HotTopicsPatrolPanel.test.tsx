@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { act, type ReactElement } from 'react'
+import { act, useState, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   HotTopicsPatrolPanel,
   type HotTopicsDailySummary,
+  type HotTopicsPatrolPanelProps,
   type HotTopicsPatrolRound,
   type HotTopicsText
 } from './HotTopicsPatrolPanel'
@@ -68,9 +69,18 @@ function clickTab(index: number): void {
   act(() => { (tab as HTMLElement).click() })
 }
 
-function panel(rounds: readonly HotTopicsPatrolRound[], summaries: readonly HotTopicsDailySummary[] = [], defaultTab: 'sentiment' | 'patrol' | 'daily' = 'patrol'): ReactElement {
+type PatrolTab = 'sentiment' | 'patrol' | 'daily'
+
+/** 视图取值由宿主持有（抽屉要用它决定四维筛选渲不渲染），测试这边也照宿主的做法包一层。 */
+function StatefulPanel(props: Omit<HotTopicsPatrolPanelProps, 'value' | 'onChange'> & { initialTab?: PatrolTab }): ReactElement {
+  const { initialTab, ...rest } = props
+  const [tab, setTab] = useState<PatrolTab>(initialTab ?? 'sentiment')
+  return <HotTopicsPatrolPanel {...rest} onChange={setTab} value={tab} />
+}
+
+function panel(rounds: readonly HotTopicsPatrolRound[], summaries: readonly HotTopicsDailySummary[] = [], initialTab: PatrolTab = 'patrol'): ReactElement {
   return (
-    <HotTopicsPatrolPanel
+    <StatefulPanel
       text={text}
       sentiment={<p>SENTIMENT</p>}
       rounds={rounds}
@@ -79,7 +89,7 @@ function panel(rounds: readonly HotTopicsPatrolRound[], summaries: readonly HotT
       failed={false}
       onRetry={vi.fn()}
       formatTime={formatTime}
-      defaultTab={defaultTab}
+      initialTab={initialTab}
     />
   )
 }
@@ -149,6 +159,26 @@ describe('热点巡榜面板', () => {
     expect(second.textContent).toContain('还没有综述')
     act(() => secondRoot.unmount())
     second.remove()
+  })
+
+  it('巡榜读失败：错误态只出现在巡榜页签里，舆情那块内容不被替换', () => {
+    mount(
+      <StatefulPanel
+        failed
+        formatTime={formatTime}
+        loading={false}
+        onRetry={vi.fn()}
+        rounds={[]}
+        sentiment={<p>SENTIMENT</p>}
+        summaries={[]}
+        text={text}
+      />
+    )
+    expect(visible()).toContain('SENTIMENT')
+    // 非活动页签保持挂载（`hidden`），所以要看的是**当前可见那块**：舆情页签里不许有错误态。
+    expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view')).toBeNull()
+    clickTab(1)
+    expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view')).not.toBeNull()
   })
 
   it('默认停舆情；切到热点巡榜才显示巡榜内容', () => {
