@@ -48,6 +48,18 @@ export function noteChannelConversation(input: { sessionId: string; conversation
   known.add(input.conversationKey)
 }
 
+/**
+ * 给补投侧读的**只读视图**：这个会话服务过哪些聊天。
+ *
+ * 补投侧（宿主兜底）手上有 workId，但不知道这一单是从哪条频道请求派出去的；
+ * 它读完这个清单自己判：恰好 1 条才直接调频道出口投递，0 条或多条都不投。
+ * **不在里面做判断**：判断留在调用方那一处，这里只如实给清单（重启后为空）。
+ */
+export function conversationsForSession(sessionId: string): string[] {
+  const known = channelSessions.get(sessionId)
+  return known === undefined ? [] : [...known].sort()
+}
+
 /** 诊断/用例用：当前登记了几条。 */
 export function channelSessionCount(): number {
   return channelSessions.size

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   channelSessionCount,
+  conversationsForSession,
   feedReconnectDelayMs,
   feedResumeQuery,
   createLateReplyWatcher,
@@ -91,6 +92,17 @@ describe('只取 bot 侧最终文本', () => {
     expect(lateReplyOf({ sessionId: 's', item: { kind: 'bot', text: '   ', seq: 2 } })).toBeNull()
     expect(lateReplyOf({ sessionId: 's', item: { kind: 'tool', text: 'output', seq: 3 } })).toBeNull()
     expect(lateReplyOf({ sessionId: 's', item: { kind: 'bot', text: '成稿', seq: 4 } })).toEqual({ sessionId: 's', text: '成稿', seq: 4 })
+  })
+
+  it('conversationsForSession：恰好一个聊天时给一条，多个时全给（由调用方决定不投）', () => {
+    expect(conversationsForSession('session-rabbit')).toEqual([])
+    noteChannelConversation({ sessionId: 'session-rabbit', conversationKey: 'hash-1' })
+    expect(conversationsForSession('session-rabbit')).toEqual(['hash-1'])
+    noteChannelConversation({ sessionId: 'session-rabbit', conversationKey: 'hash-2' })
+    expect(conversationsForSession('session-rabbit')).toEqual(['hash-1', 'hash-2'])
+    // 重启后表为空：返回空清单，不编、不取「最近一个」。
+    forgetAllChannelConversations()
+    expect(conversationsForSession('session-rabbit')).toEqual([])
   })
 
   it('登记表只增不猜：计数可观测', () => {
