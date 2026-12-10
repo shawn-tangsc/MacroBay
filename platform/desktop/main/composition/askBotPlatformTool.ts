@@ -30,7 +30,7 @@ import { ensureDshReady, dshProcessAccess } from '../dsh/dshProcessAccess'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { asAskBotDeliveryPart, deliverAskBotResult, withAskOrigin } from './askBotAsyncDelivery'
+import { asAskBotDeliveryPart, askBotOriginFor, deliverAskBotResult, withAskOrigin } from './askBotAsyncDelivery'
 import { createAskBotFailureReporter } from './askBotFailureWiring'
 import { getAskBotUsageDatabase } from './askBotUsageDatabase'
 import { recordAskBotUsage } from './askBotUsage'
@@ -83,6 +83,14 @@ export function createAskBotPlatformTool(input: {
         ...(invocation.signal === undefined ? {} : { signal: invocation.signal })
       })
       return mapDshInvocationToAskBot(result)
+    },
+    // 2026-12-10 真机：`ask-bot-tool-enter` 进来了、参数也对，但立刻回 caller-context-missing——
+    // 工作流这条路需要「这次调用来自哪个会话」，而合并时这条线没接上，`caller` 永远是 null。
+    // 现在按 requestKey 现取：origin 在 ask 被调用那一刻已经记下（withAskOrigin），
+    // 拿不到就仍然返回 null（不猜频道），但不再「永远拿不到」。
+    callerContext: (requestKey: string) => {
+      const origin = askBotOriginFor(requestKey)
+      return origin === null ? null : { dispatchId: origin.dispatchId }
     },
     reportCallerFailure: createAskBotFailureReporter({ log: (event, fields) => input.log(event, fields) }),
     deliverAsync: async (delivery) => {

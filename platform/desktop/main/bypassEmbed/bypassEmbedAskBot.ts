@@ -181,7 +181,7 @@ export function createAskBot(deps: {
     detail?: string
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   /** 发起这次调用的会话上下文（频道回合）；拿不到就不许猜。 */
-  callerContext?: () => Readonly<{ sessionId?: string; dispatchId?: string }> | null
+  callerContext?: (requestKey: string) => Readonly<{ sessionId?: string; dispatchId?: string }> | null
   record?: (entry: AskBotAccounting) => void
   log?: (event: string, fields: Record<string, unknown>) => void
   now?: () => number
@@ -302,7 +302,7 @@ export function createAskBot(deps: {
      * 只看目标；A→A→A 会在第二次就停住。互不相干的两只各自被派不受影响。
      */
     // 防环（Chief 2026-12-10 定）：旧目标已在链里→cycle；链非空且这一跳不在任何频道回合里→第二跳。
-    const decision = chain.decide(resolution.botId, (deps.callerContext?.() ?? null) === null)
+    const decision = chain.decide(resolution.botId, (deps.callerContext?.(input.requestKey ?? '') ?? null) === null)
     if (decision !== null) {
       deps.log?.('ask-bot-dispatch-refused', {
         reason: decision, chain: chain.snapshot(), requestKey: input.requestKey, targetBotId: resolution.botId
@@ -317,7 +317,7 @@ export function createAskBot(deps: {
       targetBotId: resolution.botId,
       targetName: resolution.name
     })
-    const caller = deps.callerContext?.() ?? null
+    const caller = deps.callerContext?.(key) ?? null
     /** 工作流成功投出去的段数：>0 表示读者已经收到了，这一轮该静默。 */
     let deliveredParts = 0
     /** 这一单里 sourceId → 第一次用它的 part（只用来发现「一个 id 被两段用了」）。 */
