@@ -25,6 +25,7 @@ import {
 } from './bypassEmbedDsBotRosterInspect'
 import { retireRemovedRoleBots } from './bypassEmbedDsBotRetiredRoles'
 import { createDshBotPost } from './bypassEmbedDsBotPost'
+import { coordinationDatabasePath, stopActiveWorksBeforeReset } from './bypassEmbedDsBotStopWorks'
 
 export type DsBotStartupOnceDeps = {
   url: string
@@ -271,6 +272,23 @@ export async function resetRoleSessionsNow(
   const poster = await createDshBotPost({ url: rosterInput.url, fetchImpl: rosterInput.fetchImpl })
   if (!poster.ok) return { roleId, failure: { kind: poster.kind, detail: poster.detail } }
 
+  // ⓪ 先把以这只为目标的、未终态的活停干净：换会话之前带着在办的活，结果就会投进死地址。
+  //    停活失败 → 中止这次重置（宁可晚一次，也不留死地址）。
+  const stopped = await stopActiveWorksBeforeReset({
+    databasePath: coordinationDatabasePath(deps.dshHome),
+    botId: current.id,
+    roleId,
+    log: deps.log,
+    cancel: async (workId) => {
+      const response = await poster.post('cancel-work', { id: workId })
+      return response !== null && response.ok
+    }
+  })
+  if (!stopped.ok) {
+    deps.warn('role-reset-aborted', { roleId, step: 'stop-works', workId: stopped.failed.workId, detail: stopped.failed.detail })
+    return { roleId, failure: { kind: 'stop-works-failed', detail: stopped.failed.detail } }
+  }
+
   // ① 改名：重名时追加序号，绝不覆盖已有的名字。
   const renamedTo = resetRenameFor(current.name, nowLabel(), new Set(bots.map((bot) => bot.name)))
 
@@ -322,6 +340,6 @@ export async function resetRoleSessionsNow(
     }
   }
 
-  deps.log('role-reset', { roleId, renamedTo, botId: createdBotId })
+  deps.log('role-reset', { roleId, renamedTo, botId: createdBotId, cancelled: stopped.cancelled.length })
   return { roleId, renamedTo, createdBotId }
 }

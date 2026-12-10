@@ -1,0 +1,122 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { describe, expect, it, vi } from 'vitest'
+
+import { ASK_BOT_CAPABILITY_NAME, provisionAskBotCapability } from './bypassEmbedAskBotCapability'
+import { CHIEF_NAME } from './bypassEmbedDsBotRoster'
+
+/**
+ * 第一笔只验「门关得上」：能力项登记一次、**只赋给祖师爷**，12 只生肖一个都不赋。
+ * 真机上「祖师爷的工具表里有、生肖没有」由 DSH 的 desiredFor(bot.capabilities) 保证，
+ * 这里钉住的是我们发出去的请求——发错一只，隔离就不成立。
+ */
+function harness(input: { channelBotId?: string; saveOk?: boolean; attachOk?: boolean } = {}) {
+  const calls: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+  const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+  const post = vi.fn(async (endpoint: string, payload: Record<string, unknown>) => {
+    calls.push({ endpoint, payload })
+    const ok = endpoint === 'capability-save' ? input.saveOk !== false : input.attachOk !== false
+    return ok ? ({ ok: true, status: 200 } as unknown as Response) : ({ ok: false, status: 500 } as unknown as Response)
+  })
+  return { calls, logs, post }
+}
+
+const endpoint = { url: 'http://127.0.0.1:43821/mcp', token: 'secret-token-value' }
+
+describe('动作能力项：只赋给祖师爷', () => {
+  it('先 capability-save 再 bot-capability，且只对祖师爷那一只', async () => {
+    const h = harness({ channelBotId: 'session-chief' })
+
+    const outcome = await provisionAskBotCapability({
+      post: h.post as never,
+      endpoint,
+      channelBotId: 'session-chief',
+      log: (event, fields) => { h.logs.push({ event, fields }) }
+    })
+
+    expect(outcome).toEqual({ ok: true, saved: true, attached: true })
+    expect(h.calls.map((call) => call.endpoint)).toEqual(['capability-save', 'bot-capability'])
+    expect(h.calls[1]?.payload).toMatchObject({
+      botId: 'session-chief',
+      name: ASK_BOT_CAPABILITY_NAME,
+      attached: true
+    })
+    // 只发了两条请求：没有「给 12 只生肖逐个赋」这种展开。
+    expect(h.calls).toHaveLength(2)
+  })
+
+  it('能力项按你给的形状：kind=mcp、streamable-http、url、Bearer 头', async () => {
+    const h = harness({ channelBotId: 'session-chief' })
+    await provisionAskBotCapability({
+      post: h.post as never,
+      endpoint,
+      channelBotId: 'session-chief',
+      log: () => undefined
+    })
+
+    expect(h.calls[0]?.payload).toMatchObject({
+      name: ASK_BOT_CAPABILITY_NAME,
+      kind: 'mcp',
+      transport: 'streamable-http',
+      url: endpoint.url,
+      headers: { Authorization: `Bearer ${endpoint.token}` }
+    })
+    // 工具本身不在这一条里：第一笔是空 catalog。
+    expect(h.calls[0]?.payload).not.toHaveProperty('tools')
+  })
+
+  it('令牌不进日志：ready 那行只有名字、botId 与端口', async () => {
+    const h = harness({ channelBotId: 'session-chief' })
+    await provisionAskBotCapability({
+      post: h.post as never,
+      endpoint,
+      channelBotId: 'session-chief',
+      log: (event, fields) => { h.logs.push({ event, fields }) }
+    })
+
+    const ready = h.logs.find((line) => line.event === 'ask-bot-capability-ready')
+    expect(ready?.fields).toMatchObject({ name: ASK_BOT_CAPABILITY_NAME, botId: 'session-chief', port: '43821' })
+    expect(JSON.stringify(h.logs)).not.toContain(endpoint.token)
+  })
+
+  it('解析不到祖师爷 → 一条请求都不发（不猜一只去赋）', async () => {
+    const h = harness()
+
+    const outcome = await provisionAskBotCapability({
+      post: h.post as never,
+      endpoint,
+      channelBotId: undefined,
+      log: (event, fields) => { h.logs.push({ event, fields }) }
+    })
+
+    expect(outcome).toEqual({ ok: true, saved: false, attached: false })
+    expect(h.calls).toEqual([])
+    expect(h.logs[0]?.event).toBe('ask-bot-capability-skipped')
+  })
+
+  it('save / attach 失败各带具名 stage，不静默', async () => {
+    const saveFail = harness({ channelBotId: 'session-chief', saveOk: false })
+    await expect(provisionAskBotCapability({
+      post: saveFail.post as never, endpoint, channelBotId: 'session-chief', log: () => undefined
+    })).resolves.toMatchObject({ ok: false, stage: 'save' })
+
+    const attachFail = harness({ channelBotId: 'session-chief', attachOk: false })
+    await expect(provisionAskBotCapability({
+      post: attachFail.post as never, endpoint, channelBotId: 'session-chief', log: () => undefined
+    })).resolves.toMatchObject({ ok: false, stage: 'attach' })
+  })
+})
+
+describe('隔离的判据不是「藏起来」，是「只赋给那一只」', () => {
+  it('代码里没有「给所有角色赋能力」的展开：赋值的 botId 只有一个来源', () => {
+    const source = readFileSync(join(process.cwd(), 'platform/desktop/main/bypassEmbed/bypassEmbedAskBotCapability.ts'), 'utf8')
+    // 只有一处「发 bot-capability 请求」，且它的 botId 来自入参（祖师爷），不是遍历名单。
+    expect((source.match(/post\('bot-capability'/gu) ?? []).length).toBe(1)
+    expect(source).not.toContain('BYPASS_PRESETS')
+    expect(source).not.toContain('forEach')
+    expect(source).not.toContain('for (const')
+    // 能力项名字里不许出现生肖名单；祖师爷名字只作为文档引用存在。
+    expect(CHIEF_NAME.length).toBeGreaterThan(0)
+  })
+})

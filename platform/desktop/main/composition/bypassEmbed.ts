@@ -15,6 +15,7 @@ import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
 import { getPlatformLog } from './platformCore'
 import { productSkillsRootOf } from '../bypassEmbed/bypassEmbedProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
+import { dshProcessAccess } from '../dsh/dshProcessAccess'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
 import {
   createBypassEmbedCredentialSource,
@@ -27,6 +28,8 @@ import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
 import { readRosterMap, sessionDirBytes, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
+import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
+import { provisionAskBotAfterReady } from './askBotCapabilityWiring'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { createBypassRosterIpcApi } from '../bypassEmbed/bypassEmbedRosterApi'
 import { registerBypassRosterIpc } from '../bypassEmbed/bypassEmbedRosterIpc'
@@ -172,6 +175,9 @@ export function createBypassEmbedComposition(input: {
       })
       // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
       triggerSelfCheck()
+      // 动作 MCP 服务端 + 只赋给祖师爷的能力项（第一笔空 catalog：先证明隔离成立）。
+      void provisionAskBotAfterReady(url, (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}))
+        .catch(() => { getPlatformLog().log('warn', 'bypass-embed.ask-bot-capability-failed') })
     },
     onStartupNoticeFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })
