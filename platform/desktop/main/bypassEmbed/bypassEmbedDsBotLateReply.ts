@@ -7,15 +7,18 @@
  * 数据来源是 ds-bot 自己的实时流 `GET /api/bot/feed`（`feed.js:250`
  * `publish('message', { botId, sessionId, item })`）——**不自起第二个 DSH 连接、不轮询聊天记录**。
  *
- * ## 边界（四条，逐条可判）
+ * ## 边界（五条，逐条可判）
  *
  * ```
  * ① 只认「由频道发起的会话」：sessionId → conversationKey 的映射只由端口在成功应答时登记；
  *    在 DSH 界面里自己跑的会话没有登记 ⇒ 不回调（绝不猜一个聊天发过去）。
- * ② 同一 turn 只回调一次：turnId 用条目里的 `seq`（真返回里稳定的那个），本地先记一份；
+ * ② 一个会话服务**多个聊天**时（同一只 bot 只有一个会话），分不清这条正文属于谁 ⇒
+ *    一条都不投，落 `bypass.channel-late-reply-ambiguous`。投错的那个聊天会看到不属于
+ *    它的正文，而消息发出去撤不回来；跳过的代价是晚一点回，错投的代价是泄露。
+ * ③ 同一 turn 只回调一次：turnId 用条目里的 `seq`（真返回里稳定的那个），本地先记一份；
  *    渠道侧还有投递层去重兜底。
- * ③ 只取 bot 侧最终文本（`item.kind === 'bot'`），不发中间片段、不发工具输出。
- * ④ 回调抛错只落具名日志，不影响 dispatch 那条正常回复。
+ * ④ 只取 bot 侧最终文本（`item.kind === 'bot'`），不发中间片段、不发工具输出。
+ * ⑤ 回调抛错只落具名日志，不影响 dispatch 那条正常回复；没有登记也要留一条 skipped。
  * ```
  *
  * 频道侧入口是 `createChannelLateReplyDelivery(...).deliver`（`channelLateReply.ts`），
@@ -24,13 +27,25 @@
 
 export type LateReplyEvent = Readonly<{ conversationKey: string; text: string; turnId: string }>
 
-/** 频道会话登记表：sessionId（= bot id）→ conversationKey。只在内存，进程退出即清。 */
-const channelSessions = new Map<string, string>()
+/**
+ * 频道会话登记表：sessionId（= bot id）→ **它服务过的 conversationKey 集合**。只在内存，进程退出即清。
+ *
+ * 2026-12-10 改：一只 bot 只有一个会话，却要服务所有频道聊天，所以同一个 sessionId 会登记
+ * 多个 conversationKey。原来是 `Map<sessionId, string>`，后登记的**覆盖**前面的——后果不是
+ * 「投不到」，是**把 A 聊天的正文投到 B 聊天**（隐私级，发出去撤不回来）。
+ * 现在保留全部：恰好 1 条才投，多于 1 条一律不猜（见 watcher 的 ambiguous 分支）。
+ */
+const channelSessions = new Map<string, Set<string>>()
 
-/** 端口在**成功应答**时登记：这个会话是频道发起的那一个。 */
+/** 端口在**成功应答**时登记：这个会话是频道发起的那一个（可能不止一个聊天）。 */
 export function noteChannelConversation(input: { sessionId: string; conversationKey: string }): void {
   if (input.sessionId === '' || input.conversationKey === '') return
-  channelSessions.set(input.sessionId, input.conversationKey)
+  const known = channelSessions.get(input.sessionId)
+  if (known === undefined) {
+    channelSessions.set(input.sessionId, new Set([input.conversationKey]))
+    return
+  }
+  known.add(input.conversationKey)
 }
 
 /** 诊断/用例用：当前登记了几条。 */
@@ -70,12 +85,27 @@ export function createLateReplyWatcher(deps: {
       if (event.type !== 'message') return
       const parsed = lateReplyOf(event.data as { sessionId?: unknown; item?: unknown })
       if (parsed === null) return
-      const conversationKey = channelSessions.get(parsed.sessionId)
-      // ① 不是频道发起的会话 → 一条都不发（不猜聊天）。
-      if (conversationKey === undefined) return
       // seq 是稳定身份；没有 seq 的老形态用文本指纹兜底，绝不用随机数（否则同一轮会被当成两轮）。
       const turnId = parsed.seq >= 0 ? `seq:${parsed.seq}` : `text:${parsed.text.length}:${parsed.text.slice(0, 32)}`
-      // ② 源头先按 turn 去重：渠道侧还有投递层去重兜底。
+      const conversations = channelSessions.get(parsed.sessionId)
+      // ① 不是频道发起的会话（典型：进程重启后表是空的）→ 一条都不发。
+      // **不静默**：否则「重启后收不到」在事后和「根本没发生过」分不开。
+      if (conversations === undefined) {
+        deps.log?.('bypass.channel-late-reply-skipped', { reason: 'no-session', turnId })
+        return
+      }
+      // ② 这个会话服务过多个聊天 → 分不清正文属于谁。**宁可一条都不投**：
+      // 投错的那个聊天会看到不属于它的内容，而消息发出去撤不回来。
+      if (conversations.size !== 1) {
+        deps.log?.('bypass.channel-late-reply-ambiguous', {
+          sessionId: parsed.sessionId,
+          count: conversations.size,
+          turnId
+        })
+        return
+      }
+      const conversationKey = [...conversations][0] as string
+      // ③ 源头先按 turn 去重：渠道侧还有投递层去重兜底。
       if (deliveredTurns.has(`${parsed.sessionId}:${turnId}`)) return
       deliveredTurns.add(`${parsed.sessionId}:${turnId}`)
       try {

@@ -48,6 +48,30 @@ describe('迟到回复：只认频道发起的会话', () => {
     expect(deliver).not.toHaveBeenCalled()
   })
 
+  it('e 同一个 session 登记了两个聊天 → 不猜，一条都不投，落 ambiguous 日志', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const deliver = vi.fn(async () => ({ state: 'delivered' }))
+    const watcher = createLateReplyWatcher({ deliver, log: (event, fields) => logs.push({ event, fields }) })
+    noteChannelConversation({ sessionId: 'session-rabbit', conversationKey: 'hash-1' })
+    noteChannelConversation({ sessionId: 'session-rabbit', conversationKey: 'hash-2' })
+    await watcher.onFeedEvent(botItem(11, '写好了'))
+    // 隐私级：这条正文属于其中一个聊天，投错就撤不回来。
+    expect(deliver).not.toHaveBeenCalled()
+    const ambiguous = logs.find((entry) => entry.event === 'bypass.channel-late-reply-ambiguous')
+    expect(ambiguous?.fields).toMatchObject({ sessionId: 'session-rabbit', count: 2, turnId: 'seq:11' })
+  })
+
+  it('f 没登记过（重启后表是空的）→ 不投，但不是静默：落 skipped:no-session', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const deliver = vi.fn(async () => ({ state: 'delivered' }))
+    const watcher = createLateReplyWatcher({ deliver, log: (event, fields) => logs.push({ event, fields }) })
+    await watcher.onFeedEvent(botItem(12, '写好了'))
+    expect(deliver).not.toHaveBeenCalled()
+    expect(logs).toEqual([
+      { event: 'bypass.channel-late-reply-skipped', fields: { reason: 'no-session', turnId: 'seq:12' } }
+    ])
+  })
+
   it('d 回调抛错 → 不抛出，落一条具名日志', async () => {
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const watcher = createLateReplyWatcher({
