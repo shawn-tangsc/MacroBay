@@ -69,6 +69,7 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     // 丑牛补采（用户 2026-12-10）：详情里三行各自的手动补采 + 读它们的状态；写入仍在主进程队列里。
     // 注册了却不在封版清单里 → `seal()` 拒绝启动（今天 20:29 那版就是因此起不来）。
     { method: 'intelligence.macro.economicCalendar.readCalendarBackfillState' },
+    { method: 'intelligence.macro.economicCalendar.readCalendarBackfillDayState' },
     { method: 'intelligence.macro.economicCalendar.requestCalendarBackfill' },
     { method: 'intelligence.macro.economicCalendar.requestTodayBackfill' },
     // 手动触发丑牛播报（用户 2026-12-04）：与自动播报同源，只送手机。
