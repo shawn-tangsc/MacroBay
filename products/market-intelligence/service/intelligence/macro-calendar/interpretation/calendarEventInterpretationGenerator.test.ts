@@ -37,12 +37,14 @@ function echoEnvelope(request: { messages: readonly { role: string; content: str
   return `${envelope.event.title}：实际值 ${envelope.values.actual ?? '未给出'}，预期 ${envelope.values.consensus ?? '未给出'}，前值 ${envelope.values.previous ?? '未给出'}。下一期继续看同一分项的方向。`
 }
 
-function harness(invokeImpl: (request: { taskId: string; messages: readonly { role: string; content: string }[] }) => Promise<unknown>) {
+function harness(invokeImpl: (request: { taskId: string; messages: readonly { role: string; content: string }[] }) => Promise<unknown>,
+  count?: (line: { eventKey: string; family: string; importance: string; state: string; attempted: boolean }) => void) {
   let calls = 0
   const db = database()
   const generator = createCalendarInterpretationGenerator({
     database: db,
     now: () => now,
+    ...(count === undefined ? {} : { count }),
     invoke: async (request) => {
       calls += 1
       return await invokeImpl(request) as never
@@ -154,6 +156,32 @@ describe('calendarEventInterpretation: 失败与重试', () => {
     // 读者点重试：再试一次。
     expect(await h.generate({ trigger: 'request' })).toEqual({ state: 'failed', failureCode: 'timeout' })
     expect(calls).toBe(2)
+  })
+
+  /**
+   * **「没试」不许记成「又失败了一次」**（2026-12-10 真机）：PCE 那两条今天 00:01Z 真调过模型、
+   * 供应商 503 失败（`provider-error`）。之后每 10 分钟的后台补生成都会拿到这条缓存失败，
+   * 以前照样记一行 `state: failed`——运维看到「有失败、没有运行」，以为调度根本没跑。
+   * 现在用量行带 `attempted`：真调过 ≡ true，命中缓存 ≡ false。
+   */
+  it('用量行区分「真调过」与「命中缓存」：同日失败短接时 attempted=false 且没有新调用', async () => {
+    const usage: Array<{ eventKey: string; state: string; attempted: boolean }> = []
+    let calls = 0
+    const h = harness(async () => {
+      calls += 1
+      return { ok: false as const, errorCode: 'provider-error', trace: { taskId: 't', durationMs: 1 } }
+    }, (line) => usage.push(line))
+    await h.generate({ trigger: 'auto' })
+    expect(calls).toBe(1)
+    expect(usage.at(-1)).toMatchObject({ state: 'failed', attempted: true })
+    // 同一天再来一次：没有调用，账上记成「没试」。
+    await h.generate({ trigger: 'auto' })
+    expect(calls).toBe(1)
+    expect(usage.at(-1)).toMatchObject({ state: 'failed', attempted: false })
+    // 读者点重试：真的又调了一次。
+    await h.generate({ trigger: 'request' })
+    expect(calls).toBe(2)
+    expect(usage.at(-1)).toMatchObject({ state: 'failed', attempted: true })
   })
 
   it('输出引用了信封外的数字：**照发**，只记一行可查的标记（内容不拦稿）', async () => {

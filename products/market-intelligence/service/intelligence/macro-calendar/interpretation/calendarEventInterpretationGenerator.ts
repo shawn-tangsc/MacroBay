@@ -33,7 +33,15 @@ export type CalendarInterpretationGeneratorDeps = Readonly<{
    * 用量计数（产品 2026-11-25）：**按族 + 档**报一次，进了用量报告才好回答「高档是不是约 20 次/月」。
    * 计数不是节流：它只记，不拦。
    */
-  count?: (line: Readonly<{ eventKey: string; family: string; importance: string; state: CalendarInterpretationGenerationResult['state'] | 'skipped' }>) => void
+  /**
+   * 用量计数一行。**`attempted` 是这一行的关键**（2026-12-10 真机）：同一天内已经失败过的事件，
+   * 生成器会直接返回那条缓存失败（不再调模型），以前照样记一行 `state: failed`——运维看到
+   * 「有失败、没有运行」就以为调度坏了。真调过模型才是「用量」，没调过要能一眼分开。
+   */
+  count?: (line: Readonly<{ eventKey: string; family: string; importance: string
+    state: CalendarInterpretationGenerationResult['state'] | 'skipped'
+    /** 这一次真的调了模型；`false`＝命中缓存/同日失败短接，没有任何调用。 */
+    attempted: boolean }>) => void
 }>
 
 type CalendarInterpretationInvoke = (
@@ -76,22 +84,27 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     const pending = inFlight.get(flightKey)
     if (pending !== undefined) return pending
     const started = run(input)
-      .then((result) => {
-        deps.count?.({ eventKey: input.eventKey, family: input.family, importance: input.importance ?? 'ungraded', state: result.state })
-        return result
+      .then((outcome) => {
+        deps.count?.({ eventKey: input.eventKey, family: input.family, importance: input.importance ?? 'ungraded',
+          state: outcome.result.state, attempted: outcome.attempted })
+        return outcome.result
       })
       .finally(() => { inFlight.delete(flightKey) })
     inFlight.set(flightKey, started)
     return started
   }
 
-  async function run(input: CalendarInterpretationGeneration): Promise<CalendarInterpretationGenerationResult> {
-    if (calendarInterpretationTier(input.importance) === 'never') return { state: 'not-applicable' }
+  async function run(input: CalendarInterpretationGeneration): Promise<Readonly<{
+    result: CalendarInterpretationGenerationResult; attempted: boolean }>> {
+    if (calendarInterpretationTier(input.importance) === 'never') {
+      return { result: { state: 'not-applicable' }, attempted: false }
+    }
     const dataKey = calendarInterpretationDataKey(input.values)
     const key = { eventKey: input.eventKey, dataKey, locale: input.locale }
     const existing = readCalendarInterpretation(deps.database, key)
     if (existing?.state === 'ready' && existing.text !== undefined) {
-      return { state: 'ready', text: existing.text, generatedAt: existing.generatedAt, snapshotHash: existing.snapshotHash, evidenceScope: existing.evidenceScope, cached: true }
+      return { attempted: false, result: { state: 'ready', text: existing.text, generatedAt: existing.generatedAt,
+        snapshotHash: existing.snapshotHash, evidenceScope: existing.evidenceScope, cached: true } }
     }
     /**
      * 自动路径**一天最多重试一次**（Chief 2026-11-29）：从前这里一律不重试，一次供应商抖动
@@ -101,7 +114,8 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
      */
     if (existing?.state === 'failed' && existing.failureCode !== undefined && input.trigger === 'auto'
       && !retryOnLaterUtcDay(existing.generatedAt, deps.now())) {
-      return { state: 'failed', failureCode: existing.failureCode }
+      // 今天已经试过并失败：**没有调用**。账要记成「没试」，别记成又失败了一次。
+      return { attempted: false, result: { state: 'failed', failureCode: existing.failureCode } }
     }
     const frozen = input.buildEnvelope()
     const result = await deps.invoke({
@@ -118,8 +132,8 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
       const failureCode = mapFailure(result.errorCode)
       // **模型未就绪不落标记**：那是配置状态，不是这一次生成的结果。落成失败后，
       // 自动路径按「失败不重试」就再也不试了——配好模型的高档事件会永远没有解读。
-      if (failureCode === 'model-unavailable') return { state: 'failed', failureCode }
-      return fail(deps, key, frozen, failureCode)
+      if (failureCode === 'model-unavailable') return { attempted: true, result: { state: 'failed', failureCode } }
+      return { attempted: true, result: fail(deps, key, frozen, failureCode) }
     }
     const text = result.output.text
     /**
@@ -128,7 +142,7 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
      * 只有「没有输出」（空答案）才算失败；正文里的数找不到出处**照发**，只记一行可查的标记，
      * 读者看到的是模型原文。从前这里判 `fact-mismatch` 把整条丢掉，读者什么也看不到。
      */
-    if (!interpretationHasOutput(text)) return fail(deps, key, frozen, 'invalid-output')
+    if (!interpretationHasOutput(text)) return { attempted: true, result: fail(deps, key, frozen, 'invalid-output') }
     if (!interpretationTextFits(text)) {
       console.log(JSON.stringify({ marker: 'CALENDAR_INTERPRETATION_LENGTH_OUTSIDE_RANGE', eventKey: input.eventKey, chars: text.trim().length }))
     }
@@ -153,7 +167,9 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
       ...key, state: 'ready', text, modelRef: `${result.providerId}/${result.modelId}`,
       generatedAt, snapshotHash: frozen.snapshotHash, evidenceScope: frozen.evidenceScope
     })
-    return { state: 'ready', text, generatedAt, snapshotHash: frozen.snapshotHash, evidenceScope: frozen.evidenceScope, cached: false }
+    return { attempted: true,
+      result: { state: 'ready', text, generatedAt, snapshotHash: frozen.snapshotHash,
+        evidenceScope: frozen.evidenceScope, cached: false } }
   }
 
   function fail(
