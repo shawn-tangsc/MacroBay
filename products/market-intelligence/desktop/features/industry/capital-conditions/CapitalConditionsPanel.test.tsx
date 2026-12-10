@@ -85,12 +85,12 @@ describe('CapitalConditionsPanel', () => {
 
     expect(markup).toContain('class="mi-capital-conditions__header"')
     expect(markup).toContain(`aria-label="${text.title}"`)
-    expect(markup).toContain('class="mi-capital-conditions__observed-at"')
-    // 卡头一行横跨整卡：徽记 + 卡名在左格，观测时间在右槽；h2 只在卡头里出现一次。
+    // 卡头只放身份（用户 2026-12-10「那个时间不用了」）：观测时间彻底不显示。
+    expect(markup).not.toContain('class="mi-capital-conditions__observed-at"')
+    expect(markup).not.toContain('2026-08-18 07:00 GMT')
+    // 徽记 + 灯 + 卡名；h2 只在卡头里出现一次。
     expect(markup).toMatch(new RegExp(`<h2 data-card-title-with-zodiac="true">[\\s\\S]*<span class="mi-card-zodiac__card-name">${text.title}</span></h2>`))
-    expect(markup).toMatch(/<div class="mi-capital-conditions__header-slot">[\s\S]*<small class="mi-capital-conditions__observed-at">/)
     expect(markup.split('<h2').length - 1).toBe(1)
-    expect(markup).toContain('2026-08-18 07:00 GMT')
     expect(markup).toContain('mi-capital-conditions__stable-table')
     expect(markup).toContain(`<th scope="col">${text.asset}</th>`)
     expect(markup).toMatch(new RegExp(`<th scope="col">${text.totalSupply}`))
@@ -405,10 +405,12 @@ describe('CapitalConditionsPanel', () => {
     expect(pillLabel).toBe(text.signalInsufficient)
     expect(pillLabel).not.toMatch(/[\d$%]/)
     // 陈述不是控件：牌子本身不再是按钮，也没有可展开的读数；旁边的 ⓘ 才是控件（下一例断言）。
-    const header = markup.slice(markup.indexOf('mi-capital-conditions__header'), markup.indexOf('</header>', markup.indexOf('mi-capital-conditions__header')))
+    const header = markup.slice(markup.indexOf('mi-capital-conditions__header"'), markup.indexOf('</header>', markup.indexOf('mi-capital-conditions__header"')))
     expect(header).not.toContain('mi-capital-conditions__signal-statement')
-    // 牌子在卡头右槽里（陈述不是控件）：不另起一行、也不在正文重复一遍。
-    expect(header).toMatch(new RegExp(`<div class="mi-capital-conditions__header-slot">[\\s\\S]*<span class="status-pill`))
+    // 牌子不属于卡的身份：不在卡头，挂在右列第一行（陈述不是控件）。
+    expect(header).not.toContain('status-pill')
+    expect(header).not.toContain('mi-capital-conditions__signal')
+    expect(markup).toMatch(new RegExp(`<div class="mi-capital-conditions__flow-signal"><span class="status-pill`))
   })
 
   // 说明图标统一：IconButton(sm+plain) + Popover；读屏名 = 它解释的东西 + 「说明」；
@@ -428,7 +430,7 @@ describe('CapitalConditionsPanel', () => {
       text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason } }
     })))
 
-    const info = container.querySelector<HTMLButtonElement>('.mi-capital-conditions__header-slot button.icon-button')!
+    const info = container.querySelector<HTMLButtonElement>('.mi-capital-conditions__flow-signal button.icon-button')!
     await act(async () => { info.focus() })
     await vi.waitFor(() => expect(info.getAttribute('aria-expanded')).toBe('true'))
     const described = document.getElementById(info.getAttribute('aria-describedby')!)
@@ -444,7 +446,7 @@ describe('CapitalConditionsPanel', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason: 'window-not-consecutive' as const } } })))
 
-    const header = container.querySelector('.mi-capital-conditions__header-slot')!
+    const header = container.querySelector('.mi-capital-conditions__flow-signal')!
     const info = header.querySelector<HTMLButtonElement>('button.icon-button')!
     expect(info).not.toBeNull()
     // 读屏名逐字：不念「更多信息」，也不把整段说明当名字。
@@ -475,8 +477,10 @@ describe('CapitalConditionsPanel', () => {
     expect(header.querySelectorAll('button.icon-button').length).toBe(1)
   })
 
-  // 卡头右格（分区标题 + ⓘ + 窗口 + 日表入口）：一行 4px；标题让位，图标与入口不动。
-  it('keeps the flow title inside the card header, at the 4px gap the rule names', () => {
+  // 卡头只放身份，而且必须是一行（用户 2026-12-10「都挤在一起了」）：
+  // 直接子元素只有「左组 + 右槽」；分区标题、读数徽标、窗口、日表入口都不在卡头子树里，
+  // 它们是右列第一行的东西。卡头 `flex-wrap: nowrap`，空间不够只截卡名。
+  it('keeps the card header to one non-wrapping row of identity only', async () => {
     const sheet = readFileSync(
       resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'), 'utf8')
     const ruleBody = (selector: string): string => {
@@ -485,25 +489,42 @@ describe('CapitalConditionsPanel', () => {
       return body!
     }
 
-    const headerFlow = ruleBody('.mi-capital-conditions__header-flow')
-    // 注释里的禁止说明不算命中：只在规则体内查声明。
-    expect(headerFlow).toMatch(/gap:\s*4px/)
-    expect(headerFlow).not.toMatch(/justify-content:\s*space-between/)
-
-    // 卡头与正文同一套栅格：两格的列宽必须是**同一个值**，否则「和上面对齐」只是碰巧。
-    const template = /grid-template-columns:\s*([^;]+);/
-    expect(ruleBody('.mi-capital-conditions__header').match(template)?.[1])
-      .toBe(ruleBody('.mi-capital-conditions__content-row').match(template)?.[1])
-    // 卡头是 22 的**行高**（不是 min-height）：与子鼠卡 `.mi-cross-asset__header` 同值。
-    expect(ruleBody('.mi-capital-conditions__header')).toMatch(/height:\s*22px/)
-
-    // 文字让位：标题可缩到 0 并省略；图标固定不被挤压；入口也不被挤压、贴右缘。
-    const title = ruleBody('.mi-capital-conditions__header-flow h3')
-    expect(title).toMatch(/min-width:\s*0/)
-    expect(title).toMatch(/text-overflow:\s*ellipsis/)
-    expect(ruleBody('.mi-capital-conditions__header-flow .icon-button')).toMatch(/flex:\s*none/)
-    expect(ruleBody('.mi-capital-conditions__daily-button')).toMatch(/flex:\s*none/)
+    const headerRule = ruleBody('.mi-capital-conditions__header')
+    expect(headerRule).toMatch(/display:\s*flex/)
+    expect(headerRule).toMatch(/flex-wrap:\s*nowrap/)
+    expect(headerRule).toMatch(/height:\s*22px/)
+    expect(ruleBody('.mi-capital-conditions__header-slot')).toMatch(/margin-left:\s*auto/)
+    expect(ruleBody('.mi-capital-conditions__header-slot')).toMatch(/flex:\s*none/)
+    // 右列首行是数据区的头：标题可缩、入口贴右；它自己允许换行（只有卡头不许）。
+    expect(ruleBody('.mi-capital-conditions__flow-head')).toMatch(/flex-wrap:\s*wrap/)
+    expect(ruleBody('.mi-capital-conditions__flow-title h3')).toMatch(/text-overflow:\s*ellipsis/)
     expect(ruleBody('.mi-capital-conditions__daily-button')).toMatch(/margin-left:\s*auto/)
+
+    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    // 带读数徽标的状态最能暴露「徽标挤回卡头」：它必须出现在右列，不在卡头。
+    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, {
+      text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason: 'window-not-consecutive' as const } }
+    })))
+    const header = container.querySelector('.mi-capital-conditions__header')!
+    expect([...header.children].map((child) => child.className)).toEqual([
+      'mi-capital-conditions__header-lead',
+      'mi-capital-conditions__header-slot'
+    ])
+    // 卡头子树里不许有分区标题、读数徽标、窗口、日表入口。
+    expect(header.querySelector('h3')).toBeNull()
+    expect(header.querySelector('.mi-capital-conditions__signal')).toBeNull()
+    expect(header.querySelector('.status-pill')).toBeNull()
+    expect(header.querySelector('.mi-capital-conditions__chart-window')).toBeNull()
+    expect(header.querySelector('.mi-capital-conditions__daily-button')).toBeNull()
+    // 分区标题在右列第一行，出现且只出现一次；卡名是整卡唯一 h2。
+    const flowHead = container.querySelector('.mi-capital-conditions__flow-head')!
+    expect(flowHead.querySelector('h3')?.textContent).toBe(text.etfFlow)
+    expect(container.querySelectorAll('.mi-capital-conditions__flow-head h3')).toHaveLength(1)
+    expect(header.querySelector('h2')?.textContent).toContain(text.title)
+    expect(container.querySelectorAll('h2')).toHaveLength(1)
   })
 
   // 2026-12-09 真机：「这个图的底部怎么那么高」。
@@ -521,10 +542,10 @@ describe('CapitalConditionsPanel', () => {
       return body!
     }
 
-    // 三行一一对应：图例 auto / 图 minmax(108, 1fr) / 刻度 auto。
-    // 不许再写成 `auto auto minmax(...)`——那是「曲线行在第三格」的旧假设，图会被换成刻度行拉高。
+    // 四行一一对应：分区头 auto / 图例 auto / 图 minmax(108, 1fr) / 刻度 auto。
+    // 1fr 要是落回最后一行（刻度），日期会被顶到一行 108 高的顶端、下面留空。
     expect(ruleBody('.mi-capital-conditions__etf-flow'))
-      .toMatch(/grid-template-rows:\s*auto\s+minmax\(var\(--mi-dashboard-etf-flow-chart-height\),\s*1fr\)\s+auto/)
+      .toMatch(/grid-template-rows:\s*auto\s+auto\s+minmax\(var\(--mi-dashboard-etf-flow-chart-height\),\s*1fr\)\s+auto/)
     // 块贴满整列、底边不另加 margin/padding：块的底 = 内容区的底，日期之后没有可藏的空白。
     expect(ruleBody('.mi-capital-conditions__etf-flow')).toMatch(/align-self:\s*stretch/)
     expect(ruleBody('.mi-capital-conditions__etf-flow')).not.toMatch(/(margin|padding)-(bottom|block-end)/)
@@ -537,8 +558,9 @@ describe('CapitalConditionsPanel', () => {
     root = createRoot(container)
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: fullState() })))
     const flow = container.querySelector('[data-etf-flow="available"]')!
-    // 子元素与三行严格一一对应：多一个/少一个都说明模板要重排，这条会红。
+    // 子元素与四行严格一一对应：多一个/少一个都说明模板要重排，这条会红。
     expect([...flow.children].map((child) => child.className)).toEqual([
+      'mi-capital-conditions__flow-head',
       'mi-capital-conditions__chart-legend',
       'mi-capital-conditions__chart',
       'mi-capital-conditions__chart-ticks'

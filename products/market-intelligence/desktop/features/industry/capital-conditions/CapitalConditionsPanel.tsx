@@ -12,7 +12,6 @@ import { Popover, helpTrigger } from '@platform/ui/components/popover'
 import { LoadingState } from '@platform/ui/components/loading'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { STATE_VIEW_ACTION_KEYS, StateView, useStateViewText } from '@platform/ui/components/state'
-import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { CapitalFlowChart } from './CapitalFlowChart'
 import { CapitalFlowDialog } from './CapitalFlowDialog'
 import { CapitalFlowLegend } from './CapitalFlowLegend'
@@ -66,7 +65,6 @@ type Text = {
   /** 图例第四项，只在这个窗口里真有盘中柱时出现。 */
   /** 刻度上的短词（`11-28 盘中`）。 */
   liveShort: string
-  observedAt: string
   etfFlow: string
   chartWindow: string
   /** 窗口那句的说明：今天没读数时为什么图上没有今天（只进浮层，不进正文）。 */
@@ -161,7 +159,6 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
    */
   cellAvailability?: DashboardCapitalCellAvailability
 }>): React.ReactElement {
-  const formatTime = useShellTimeFormat()
   const dataText = useProductTextKey() as (key: string) => string
   // 「重启应用」这颗按钮的文字取平台闭集里那一句（与 `StateView` 的 needs-restart 同一个词），不另造。
   const restartLabel = useStateViewText()(STATE_VIEW_ACTION_KEYS.restart_app)
@@ -257,7 +254,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
   // 一句状态 + 一颗动作放在表头下面的第一行、跨全部数据列。换成一块 `StateView` 会把整张表拿掉，
   // 读者看到的是「这一块没做完」，不是「这次没读到」。
   if (state.state === 'unavailable') return <section className="mi-capital-conditions" data-state="unavailable" aria-label={text.title}>
-    <CapitalCardHeader text={text} tone="bad" flow={{ kind: 'skeleton' }} />
+    <CapitalCardHeader text={text} tone="bad" />
     <div className="mi-capital-conditions__content-row">
       <div className="mi-capital-conditions__summary">
         <StablecoinTable text={text} notice={noticeOf(state.reason, text, dataText, restartLabel, onRefresh)} />
@@ -279,8 +276,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
   const flow = flowViewOf(state, cellAvailability)
 
   return <section className="mi-capital-conditions" data-state={state.state} aria-label={text.title}>
-    <CapitalCardHeader text={text} tone={tone} observedAt={state.observedAt} chip={chip}
-      action={titleAction} flow={flow} onOpenDaily={() => setDailyOpen(true)} />
+    <CapitalCardHeader text={text} tone={tone} action={titleAction} />
     <div className="mi-capital-conditions__content-row">
       <div className="mi-capital-conditions__summary">
         {/* state-ternary: reviewed — 这一处只决定「要不要把采集时刻传给详情弹窗」，不决定任何内容画不画；
@@ -302,7 +298,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
         <EtfTable reading={state.etfReading} text={text} onRetry={onRefresh}
           {...(cellAvailability?.etf ? { cellOff: cellAvailability.etf } : {})} />
       </div>
-      <EtfFlowBody view={flow} text={text} />
+      <EtfFlowBody view={flow} text={text} chip={chip} onOpenDaily={() => setDailyOpen(true)} />
     </div>
     {flow.kind === 'available' ? <CapitalFlowDialog open={dailyOpen} onClose={() => setDailyOpen(false)} rows={flow.rows} text={text} resolveText={dataText} /> : null}
     {/* 面板级「重新采集失败」：提示条只报事、不带动作——上面那一行里的那颗就是同一个 `onRefresh`。 */}
@@ -311,40 +307,49 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
 }
 
 /**
- * 卡头一行横跨整卡（用户 2026-12-09：内容区边距要跟上面卡头对齐）：
- * 左格压左列（徽记 + 卡名 + 警告灯 + 右槽），右格压右列（分区标题 + ⓘ + 窗口说明 + 日表入口）。
- * 两格与 `__content-row` 用同一套 `grid-template-columns` 和同一个列距，所以两个左缘天然对得上，
- * 不靠调 margin。卡头 22 高（徽记 22 / IconButton sm 22 同一档）。
+ * 卡头只放**卡片身份**（用户 2026-12-10「都挤在一起了」+「那个时间不用了」）：
+ * 徽记 → 灯 → 卡名，右侧**只有动作**。观测时间彻底不显示了；`3 日净流…` 徽标与
+ * 「市场资金流」分区标题讲的是右列那份数据，下沉到右列首行（见 `FlowHead`）。
  *
- * 右槽里恒序是「观测时间 → 至多一颗徽标 → 一颗动作」；卡名先截断，槽是 `flex: none` 不动。
- * 本卡没有卡级 ⓘ（没有卡级说明文案），所以灯直接跟在卡名后 6px。
+ * 直接子元素**只有两组**：左组（徽记 + 灯 + 卡名）与右槽（动作）。`flex-wrap: nowrap`，
+ * 空间不够时只截卡名（共享类 `.mi-card-zodiac__card-name` 给），右槽不换行、不重叠。
+ * 高度 22（与子鼠卡 `.mi-cross-asset__header` 同值）。灯的位置由共享 `[data-card-head]` 的 order 给。
  */
-function CapitalCardHeader({ text, tone, observedAt, chip, action, flow, onOpenDaily }: Readonly<{
+function CapitalCardHeader({ text, tone, action }: Readonly<{
   text: Text
   tone: CardStatusLightTone
-  observedAt?: string
-  chip?: React.ReactNode
   action?: Readonly<{ label: string; run: () => void }>
-  flow?: CapitalFlowView
-  onOpenDaily?: () => void
 }>): React.ReactElement {
-  const formatTime = useShellTimeFormat()
   const resolveText = useProductTextKey()
-  const key = (name: string): string => `pages.intelligence.portal.dashboard.capitalConditions.${name}`
-  const showsChart = flow?.kind === 'available'
   return <header className="mi-capital-conditions__header">
     <div className="mi-capital-conditions__header-lead" data-card-head>
       <CardZodiacMark moduleId="capital" glyphOnly />
       <h2 data-card-title-with-zodiac><CardZodiacName moduleId="capital" /><span className="mi-card-zodiac__card-name">{text.title}</span></h2>
-      {/* 灯在徽记与卡名之间（用户 2026-12-09）；DOM 写在 h2 之后，靠 order 排第 2 位。 */}
+      {/* 灯在徽记与卡名之间；DOM 写在 h2 之后，靠共享 order 排第 2 位。 */}
       <span data-card-head-light><CardStatusLight tone={tone} ariaLabelKey={`ui.cardStatus.${tone}`} resolveText={resolveText} /></span>
-      <div className="mi-capital-conditions__header-slot">
-        {observedAt === undefined ? null : <small className="mi-capital-conditions__observed-at">{`${text.observedAt} ${formatTime(observedAt)}`}</small>}
-        {chip}
-        {action === undefined ? null : <button type="button" className="mi-capital-conditions__title-action" onClick={action.run}>{action.label}</button>}
-      </div>
     </div>
-    {flow === undefined ? null : <div className="mi-capital-conditions__header-flow">
+    <div className="mi-capital-conditions__header-slot">
+      {action === undefined ? null : <button type="button" className="mi-capital-conditions__title-action" onClick={action.run}>{action.label}</button>}
+    </div>
+  </header>
+}
+
+/**
+ * 右列第一行（用户 2026-12-10）：分区标题 + ⓘ + 窗口说明 + 读数徽标，日表入口贴右。
+ * 这一行讲的是**右列这份数据**，不属于卡的身份，所以不挂在卡头里。
+ * 四态都画（标题与 ⓘ 恒在）；窗口 / 徽标 / 日表入口只在有数据时画。
+ */
+function FlowHead({ text, view, chip, onOpenDaily }: Readonly<{
+  text: Text
+  view: CapitalFlowView
+  chip?: React.ReactNode
+  onOpenDaily?: () => void
+}>): React.ReactElement {
+  const resolveText = useProductTextKey()
+  const key = (name: string): string => `pages.intelligence.portal.dashboard.capitalConditions.${name}`
+  const showsChart = view.kind === 'available'
+  return <div className="mi-capital-conditions__flow-head">
+    <div className="mi-capital-conditions__flow-title">
       <h3>{text.etfFlow}</h3>
       {/* Everything the numbers cannot carry themselves lives here: what the series are and
           what each column covers. */}
@@ -358,45 +363,56 @@ function CapitalCardHeader({ text, tone, observedAt, chip, action, flow, onOpenD
           icon={Info} size="sm" resolveText={resolveText} variant="plain" />} />
       {/* 窗口说明只在右列真有数据时出现（Chief 2026-12-09 定）；ⓘ 四态都在。 */}
       {showsChart ? <span className="mi-capital-conditions__chart-window">{text.chartWindow}</span> : null}
-      {/* 窗口那句旁边的 ⓘ：读者看到「今天怎么没有」时，答案在这里，不进正文。
-          用平台 `helpTrigger`（读屏名归平台，与日历线那批同一个入口）。 */}
+      {/* 窗口那句旁边的 ⓘ：读者看到「今天怎么没有」时，答案在这里，不进正文。 */}
       {showsChart ? helpTrigger({ text: text.chartWindowHelp }) : null}
-      {showsChart && onOpenDaily !== undefined
-        ? <button type="button" className="mi-capital-conditions__daily-button"
-            aria-haspopup="dialog" onClick={onOpenDaily}>{text.expandDaily}</button>
-        : null}
-    </div>}
-  </header>
+    </div>
+    {chip === undefined ? null : <div className="mi-capital-conditions__flow-signal">{chip}</div>}
+    {showsChart && onOpenDaily !== undefined
+      ? <button type="button" className="mi-capital-conditions__daily-button"
+          aria-haspopup="dialog" onClick={onOpenDaily}>{text.expandDaily}</button>
+      : null}
+  </div>
 }
 
 /**
- * 右列正文：只有图例 / 图 / 一句状态词。标题与动作在卡头（见 `CapitalCardHeader`），
- * 这里不再有第二个标题——四个分支都只画正文，四态同一条规则。
+ * 右列正文：第一行是分区头（见 `FlowHead`），下面是图例 / 图 / 一句状态词。
+ * 标题不再出现第二次——四态都只由 `FlowHead` 渲染一次。
  */
-function EtfFlowBody({ view, text }: Readonly<{ view: CapitalFlowView; text: Text }>): React.ReactElement {
+function EtfFlowBody({ view, text, chip, onOpenDaily }: Readonly<{
+  view: CapitalFlowView
+  text: Text
+  chip?: React.ReactNode
+  onOpenDaily?: () => void
+}>): React.ReactElement {
   const resolveText = useProductTextKey()
   const inlineText = (key: string): string => resolveText(key)
+  const head = <FlowHead text={text} view={view} chip={chip} onOpenDaily={onOpenDaily} />
   if (view.kind === 'skeleton') return <section className="mi-capital-conditions__etf-flow" data-etf-flow="skeleton">
+    {head}
     <CapitalFlowLegend text={text} />
     <CapitalFlowChart rows={[]} text={text} />
   </section>
   // 行内状态词：这一块读不到（或这一格没启用）时只在这里说一句，不把整块换成状态面，
   // 也不在这里挂按钮——这张卡的动作在卡头右槽。
   if (view.kind === 'cell-off') return <section className="mi-capital-conditions__etf-flow" data-etf-flow="cell-off">
+    {head}
     <CellSourceWord availability={view.cellOff} />
   </section>
   if (view.kind === 'unreadable') return <section className="mi-capital-conditions__etf-flow" data-etf-flow="unavailable">
+    {head}
     <span className="mi-source-state" data-state="unreadable">
       <TriangleAlert aria-hidden="true" className="mi-source-state__icon" size={14} />
       <span>{inlineText('pages.intelligence.portal.data.temporarilyUnavailable')}</span>
     </span>
   </section>
   if (view.kind === 'not-yet') return <section className="mi-capital-conditions__etf-flow" data-etf-flow="not-yet">
+    {head}
     <p className="mi-capital-conditions__daily-not-yet">
       {view.availableDays === 0 ? text.flowNoDays : format(text.flowNotEnoughDays, { days: view.availableDays })}
     </p>
   </section>
   return <section className="mi-capital-conditions__etf-flow" data-etf-flow="available">
+    {head}
     <CapitalFlowLegend text={text} />
     <CapitalFlowChart rows={view.rows} text={text} />
   </section>

@@ -95,7 +95,7 @@ describe('the flow window label', () => {
       })
     })))
     // 窗口那句的 ⓘ 现在在卡头右格（分区标题旁），表头「总供给」那颗是另一个入口——两处各说各的事。
-    const helpButtons = [...container.querySelectorAll<HTMLButtonElement>('.mi-capital-conditions__header-flow button[aria-label="查看说明"]')]
+    const helpButtons = [...container.querySelectorAll<HTMLButtonElement>('.mi-capital-conditions__flow-title button[aria-label="查看说明"]')]
     const windowHelp = helpButtons.at(0)!
     expect(windowHelp).not.toBeUndefined()
     await act(async () => windowHelp.click())

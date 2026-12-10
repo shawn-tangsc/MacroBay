@@ -627,9 +627,10 @@ describe('crypto intelligence dashboard', () => {
     // 竖向 padding 撤掉：卡间距只在页面容器那一条给（`scroll > * + *`），wrapper 自己不再写一遍。
     expect(rowRule).not.toContain('padding: var(--mi-dashboard-band-block-padding) 0')
     expect(rowRule).toContain('padding: 0')
-    // 卡头与正文同一套列宽与列距（用户 2026-12-09：内容区边距跟上面卡头对齐）。
-    expect(headerRule).toContain('grid-template-columns: minmax(240px, var(--mi-dashboard-capital-summary-allocation)) minmax(0, var(--mi-dashboard-market-flow-allocation))')
-    expect(headerRule).toContain('column-gap: var(--mi-dashboard-capital-content-column-gap)')
+    // 卡头只放身份、一行不换（用户 2026-12-10「都挤在一起了」）；
+    // 内容区左缘 +12 由卡根 padding 给，卡头不再靠与正文同一套列宽对齐。
+    expect(headerRule).toContain('flex-wrap: nowrap')
+    expect(headerRule).toContain('height: 22px')
     expect(stableRule).toContain('width: 26%')
   })
 
@@ -662,14 +663,13 @@ describe('crypto intelligence dashboard', () => {
 
     expect(dashboardRootRule).toContain('--mi-dashboard-etf-flow')
     expect(etfRule).toContain('align-self: stretch')
-    // 图吃弹性行、刻度贴底：卡头搬走后右列只有三个子元素，1fr 必须在第二行（图），
-    // 落回第三行（刻度）就会把日期顶到一行 108 高的顶端、下面留空（2026-12-09 真机）。
-    expect(etfRule).toContain('grid-template-rows: auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr) auto')
+    // 四行对应四个子元素（分区头 / 图例 / 图 / 刻度）：1fr 必须在图那一行；落回刻度行，
+    // 日期会被顶到一行 108 高的顶端、下面留空（2026-12-09 真机）。
+    expect(etfRule).toContain('grid-template-rows: auto auto minmax(var(--mi-dashboard-etf-flow-chart-height), 1fr) auto')
     // 右缘不再多缩 20：卡根 padding 12 已经给出「卡边 − 12」，图/轴/日表入口落在同一条竖线。
     expect(etfRule).not.toContain('margin-right')
     expect(barsRule).toContain('min-height: var(--mi-dashboard-etf-flow-chart-height)')
     expect(barsRule).toContain('linear-gradient')
-    expect(stackStyles).toContain('.mi-capital-conditions__header { grid-template-columns: minmax(0, 1fr); }')
     expect(stackStyles).toContain('.mi-capital-conditions__content-row')
   })
 
@@ -798,7 +798,8 @@ describe('crypto intelligence dashboard', () => {
     expect([...contentRow.children].map((child) => child.className || child.tagName))
       .toEqual(['mi-capital-conditions__summary', 'mi-capital-conditions__etf-flow'])
     const headerRule = cssBlock(styles, '.mi-capital-conditions__header {')
-    expect(headerRule).toContain('display: grid')
+    expect(headerRule).toContain('display: flex')
+    expect(headerRule).toContain('flex-wrap: nowrap')
     expect(headerRule).toContain('min-width: 0')
   })
 

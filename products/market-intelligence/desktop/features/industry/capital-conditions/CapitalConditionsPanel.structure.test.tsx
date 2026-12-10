@@ -157,19 +157,24 @@ describe('the card header spans the card in every flow state', () => {
     ['有数据', render(readableState())]
   ]
 
-  it.each(states)('%s: one card header, one card title, one flow title, body has none', (_name, markup) => {
+  it.each(states)('%s: one card header, one card title, one flow title', (_name, markup) => {
     expect(markup).toContain('class="mi-capital-conditions__header"')
     expect(markup).toContain('class="mi-capital-conditions__header-lead"')
-    expect(markup).toContain('class="mi-capital-conditions__header-flow"')
+    expect(markup).toContain('class="mi-capital-conditions__header-slot"')
     // 卡头在卡体之前（DOM 顺序），并且是一整个 header 元素。
     expect(markup.indexOf('mi-capital-conditions__header"')).toBeLessThan(markup.indexOf('mi-capital-conditions__content-row'))
     const header = markup.slice(markup.indexOf('mi-capital-conditions__header"'), markup.indexOf('</header>'))
     expect(header).not.toBe('')
-    // 整卡唯一 h2（卡名）与唯一 h3（分区标题）；h3 只在卡头里。
+    // 整卡唯一 h2（卡名）与唯一 h3（分区标题）；h3 只在右列第一行，卡头里没有标题。
     expect(markup.match(/<h2\b/g) ?? []).toHaveLength(1)
     expect(markup.match(/<h3\b/g) ?? []).toHaveLength(1)
-    expect(header).toContain('<h3>')
-    const body = markup.slice(markup.indexOf('mi-capital-conditions__content-row'))
-    expect(body).not.toContain('<h3')
+    expect(header).not.toContain('<h3')
+    expect(header).not.toContain('mi-capital-conditions__flow-head')
+    // 卡头里没有读数徽标 / 窗口 / 日表入口：它们属于右列数据区。
+    expect(header).not.toContain('mi-capital-conditions__signal')
+    expect(header).not.toContain('mi-capital-conditions__chart-window')
+    expect(header).not.toContain('mi-capital-conditions__daily-button')
+    const flowHead = markup.slice(markup.indexOf('mi-capital-conditions__flow-head'), markup.indexOf('</div>', markup.indexOf('mi-capital-conditions__flow-head')))
+    expect(flowHead).toContain('<h3>')
   })
 })
