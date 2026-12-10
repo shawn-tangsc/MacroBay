@@ -49,7 +49,10 @@ export function buildFailurePrompt(input: { code: string; detail?: string }): st
   return [
     '【平台事件】你刚才安排的那一单没有出稿。',
     `原因类别：${input.code}（${hint}）。`,
-    '现在只做一件事：用一句人话告诉读者这一单没有出稿，以及原因（就把上面那句人话说给读者听）。',
+    ...(input.detail === undefined || input.detail.trim() === ''
+      ? []
+      : [`它给的理由（原话，别改写、别省略）：「${input.detail.trim()}」`]),
+    '现在只做一件事：用一句人话告诉读者这一单没有出稿，以及原因（就把上面那句人话，连同它给的理由一起说给读者听）。',
     '不要复述成稿、不要预告时间、不要再派任何活、不要给出原因类别的代号或英文码，也不要说「稍后再试」。'
   ].join('\n')
 }
