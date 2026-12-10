@@ -166,6 +166,38 @@ describe('手动「重置一个角色」= 改名 + 新建，一只都不删', ()
     expect(preview?.sessionBytes).toBe(1024)
   })
 
+  it('这只上有在飞的 ask_bot → 拒绝重置（一条请求都不发）', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    const calls: Call[] = []
+    const events: string[] = []
+    const outcome = await resetRoleSessionsNow(
+      { ...deps(ws, calls, events), inFlightAskBot: (botId) => botId === seeded.map['zodiac-rat'] },
+      'zodiac-rat',
+      () => NOW
+    )
+
+    expect(outcome.failure?.kind).toBe('ask-bot-in-flight')
+    // 不是 work，cancel-work 也停不掉它；改名/新建一条都不许发。
+    expect(calls).toEqual([])
+    expect(events).toContain('role-reset-aborted')
+  })
+
+  it('别的角色有在飞活不影响这一只', async () => {
+    const ws = workspace()
+    seedCompleteRoster(ws)
+    const calls: Call[] = []
+    const outcome = await resetRoleSessionsNow(
+      { ...deps(ws, calls), inFlightAskBot: () => false },
+      'zodiac-rat',
+      () => NOW
+    )
+
+    expect(outcome.failure).toBeUndefined()
+    // update-bot 会有两条：改名 + 补图片头像；这里只关心「改名发生了一次」。
+    expect(calls.filter((call) => call.endpoint === 'update-bot' && call.payload.name !== undefined)).toHaveLength(1)
+  })
+
   it('只动这一只：旧的改名带时刻，新建一只原名，其余映射逐个不变', async () => {
     const ws = workspace()
     const seeded = seedCompleteRoster(ws)

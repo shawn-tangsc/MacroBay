@@ -37,6 +37,14 @@ export type DsBotStartupOnceDeps = {
   chiefAvatar?: { dataUrl: string }
   /** 会话目录字节数（报告的「会归档多大」）；拿不到就不传。 */
   sessionBytes?: (botId: string) => number | undefined
+  /**
+   * 这只 bot 上有没有在飞的 `ask_bot` 调用（用户 2026-12-10：重置与在飞的 ask_bot 互斥）。
+   *
+   * `ask_bot` 不是 work，`cancel-work` 停不掉它；重置会把那一轮打断、结果丢失。
+   * 所以查询有就**拒绝重置**。今天 not 接线时传 undefined —— 那时记一条
+   * `ask-bot-in-flight-unknown` 并照旧重置（既有行为），不假装查过了。
+   */
+  inFlightAskBot?: (botId: string) => boolean
   /** info 档：角色建没建。 */
   log: (event: string, fields?: Record<string, unknown>) => void
   /** warn 档：失败与停手。 */
@@ -267,6 +275,14 @@ export async function resetRoleSessionsNow(
     ?? bots.find((candidate) => candidate.name === plan.name)
   if (current === undefined) {
     return { roleId, failure: { kind: 'bot-missing', detail: plan.name } }
+  }
+
+  // 在飞的 ask_bot 停不掉（它不是 work），有就不许重置：宁可这一个角色晚一次。
+  if (deps.inFlightAskBot === undefined) {
+    deps.warn('ask-bot-in-flight-unknown', { roleId, note: '没有在飞查询接口，本次按既有行为继续' })
+  } else if (deps.inFlightAskBot(current.id)) {
+    deps.warn('role-reset-aborted', { roleId, kind: 'ask-bot-in-flight' })
+    return { roleId, failure: { kind: 'ask-bot-in-flight', detail: plan.name } }
   }
 
   const poster = await createDshBotPost({ url: rosterInput.url, fetchImpl: rosterInput.fetchImpl })
