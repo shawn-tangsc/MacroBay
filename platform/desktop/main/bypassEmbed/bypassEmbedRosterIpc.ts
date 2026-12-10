@@ -18,6 +18,11 @@ export type BypassRoleRow = {
   name: string
   /** 历史会话大小；`undefined` = 拿不到（界面写「未知」，不许写 0）。 */
   sessionBytes: number | undefined
+  /**
+   * `product` = 12 生肖（产品角色）；`platform` = 祖师爷 / 小道童（平台角色）。
+   * 2026-12-10 用户：这两只以前被排除在这屏之外，他以为它们“不存在”。
+   */
+  kind: 'product' | 'platform'
 }
 
 /**

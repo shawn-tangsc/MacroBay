@@ -156,6 +156,17 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
   })
 })
 
+describe('点名必须交给那只（2026-12-10 真机：读者让戌狗总结，祖师爷自己拿只读工具答了）', () => {
+  it('点名 → 必须交给那只：一句答复走 delegate_work，留痕产出走 ask_bot + workflow', () => {
+    expect(instructions).toContain('**读者点名了某只角色**')
+    expect(instructions).toContain('**必须交给那只，不许自己代答**')
+    expect(instructions).toContain('只要一句答复 → 用 `delegate_work`')
+    expect(instructions).toContain('要一份要留痕的产出（写帖这类）→ 用 `mcp__macrobay__ask_bot` + workflow')
+    // 点名与没点名要分开写，否则模型又按「读数就自己答」处理点名的请求。
+    expect(instructions).toContain('读者没有点名、只是问读数 / 现状 / 解释 → 自己用只读工具答')
+  })
+})
+
 describe('派活判据是三问（2026-12-10 用户定义：别按「是不是写帖」判）', () => {
   it('要不要留痕 → ask_bot；问一句 → delegate_work；要个数 → 只读工具', () => {
     expect(instructions).toContain('先问自己三个问题')

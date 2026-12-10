@@ -12,6 +12,7 @@ import {
 import type { BypassPendingItem, BypassRosterIpcApi } from './bypassEmbedRosterIpc'
 import type { RosterPendingItem } from './bypassEmbedDsBotRosterInspect'
 import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
+import { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotRoster'
 import { readRosterMap, sessionDirBytes, sessionDirExists } from './bypassEmbedDsBotRoster'
 
 /**
@@ -48,6 +49,26 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
     warn: (event, fields) => getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})
   })
 
+  /**
+   * 平台角色（祖师爷 / 小道童）也列进这一屏（2026-12-10 用户：他们一直以为这两只“不存在”）。
+   * 只列**现在已经存在**的；名字取 bot 记录里的当前名，id 用平台固定的 roleId。
+   * 会话大小与生肖同一口径（`undefined` = 拿不到，界面写未知）。
+   */
+  const platformRows = (): Array<{ roleId: string; name: string; sessionBytes: number | undefined; kind: 'platform' }> => {
+    let bots: ReturnType<typeof readBotsForRoster>
+    try {
+      bots = readBotsForRoster(input.dshHome)
+    } catch {
+      return []
+    }
+    const pick = (roleId: string, name: string) => {
+      const bot = bots.find((candidate) => candidate.name === name)
+      if (bot === undefined) return null
+      return { roleId, name: bot.name, sessionBytes: sessionDirBytes(input.dshHome, bot.id), kind: 'platform' as const }
+    }
+    return [pick('channel-bot', CHANNEL_BOT_NAME), pick('chief', CHIEF_NAME)].filter((row) => row !== null)
+  }
+
   /** 改名标签：读者时区、精确到分钟、带 GMT±n（与界面同一份格式化）。 */
   const label = (): string =>
     formatShellInstant(new Date().toISOString(), {
@@ -57,14 +78,19 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
 
   return {
     list: () => {
+      // 平台角色单独算：它只读 bot 记录，读不到也不该拖垮整屏（生肖那半失败时它们照样要列出来）。
+      const platform = platformRows()
       try {
         const deps = depsFor('')
-        const rows = listRosterRoles(deps).map(({ roleId, name, sessionBytes }) => ({ roleId, name, sessionBytes }))
+        const rows = [
+          ...listRosterRoles(deps).map(({ roleId, name, sessionBytes }) => ({ roleId, name, sessionBytes, kind: 'product' as const })),
+          ...platform
+        ]
         const pending = pendingItems(inspectRoster(deps), rows.map((row) => row.roleId))
         return { rows, pending, pendingCount: pending.length }
       } catch (error) {
         return {
-          rows: [],
+          rows: platform,
           pending: [],
           pendingCount: 0,
           failure: { kind: 'roster-unreadable', detail: error instanceof Error ? error.message : 'unknown' }
