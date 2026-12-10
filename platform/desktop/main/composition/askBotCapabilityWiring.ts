@@ -13,7 +13,8 @@ import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { dshProcessAccess } from '../dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { captureOriginAtInvoke, deliverAskBotResult } from './askBotAsyncDelivery'
+import { deliverAskBotResult, withAskOrigin } from './askBotAsyncDelivery'
+import { createAskBotFailureReporter } from './askBotFailureWiring'
 
 /**
  * 动作能力项的接线（2026-12-10）：起动作 MCP 服务端（**这次带 ask_bot 工具**）→ 登记能力项 → 只赋给祖师爷。
@@ -40,9 +41,7 @@ export async function provisionAskBotAfterReady(
     roles: () => readGeneratedBypassRoles().map((role) => ({ roleId: role.id, name: role.name })),
     rosterMap: () => (root === undefined ? {} : readRosterMap(root)),
     botExists: (botId) => bots.some((bot) => bot.id === botId),
-    // **正当其时**：invoke 在祖师爷那一轮的工具调用里同步进来，此刻还在频道回合中，
-    // 所以 origin 能现取。过了这一刻（40 秒后结果才回来）就只剩 sessionId，反查会 ambiguous。
-    invoke: captureOriginAtInvoke(async (input) => {
+    invoke: async (input) => {
       const port = createDshInvocationPort({
         transport: createDshHttpTransport({
           // 这一轮已经 ready 拿到 url；端口每次现建，进程重启换端口也跟得上。
@@ -58,15 +57,21 @@ export async function provisionAskBotAfterReady(
         ...(input.signal === undefined ? {} : { signal: input.signal })
       })
       return mapDshInvocationToAskBot(result)
-    }),
-    // 40 秒窗口没拿到 → 这一单的投递权归这里：直投回 origin 那条聊天，只投一次。
+    },
+    // 读者当面那单没出稿：让祖师爷在同一段会话里再说一句失败（成稿路径永远不调它）。
+    reportCallerFailure: createAskBotFailureReporter({ log: (event, fields) => log(event, fields) }),
+    // 投递权归这里：直投回 origin 那条聊天。成稿/署名/失败句是三条不同事件，键按 `requestKey:part` 分开。
+    // `duplicate` 算成功——那一份已经在手机上了，不许让产品以为没投出去而重来一遍。
     deliverAsync: async (input) => {
       const result = await deliverAskBotResult({
         requestKey: input.requestKey,
         text: input.text,
+        part: input.part,
         log: (event, fields) => log(event, fields)
       })
-      return result === 'delivered' ? { ok: true as const } : { ok: false as const, code: result }
+      return result === 'delivered' || result === 'duplicate'
+        ? { ok: true as const }
+        : { ok: false as const, code: result }
     },
     record: (entry) => {
       // 这一版没有落库目标：ds-bot 0.4.3 与我们的库里都没有 ai_token_usage 这张表
@@ -83,9 +88,12 @@ export async function provisionAskBotAfterReady(
     }
   })
 
+  // **origin 在 ask 被调用的那一刻取**（workflow 是受理即返回，工作流跑在收发那一轮之后）。
+  const askWithOrigin = withAskOrigin(askBot)
+
   const endpoint = await startAskBotMcpServer({
     // 只有祖师爷拿得到这个工具：能力项只赋给它（callerBotId 就是它——令牌即身份）。
-    tools: channelBotId === undefined ? [] : [createAskBotTool(askBot, channelBotId, listAskBotWorkflowNames) as never]
+    tools: channelBotId === undefined ? [] : [createAskBotTool(askWithOrigin, channelBotId, listAskBotWorkflowNames) as never]
   })
 
   await provisionAskBotCapability({ post: poster.post, endpoint, channelBotId, log })

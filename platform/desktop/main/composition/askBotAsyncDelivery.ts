@@ -80,6 +80,12 @@ export function captureOriginAtInvoke<T extends { requestKey: string }, R>(
   }
 }
 
+/** 只读：这一单的 origin（失败回告要用它把祖师爷那句话投回去）；没有就是 null，不猜。 */
+export function askBotOriginFor(requestKey: string): InFlightChannelTurn | null {
+  const origin = origins.get(requestKey)
+  return origin === undefined ? null : { conversationKey: origin.conversationKey, dispatchId: origin.dispatchId, startedAt: origin.at }
+}
+
 export function forgetAskBotOrigin(requestKey: string): void {
   origins.delete(requestKey)
 }

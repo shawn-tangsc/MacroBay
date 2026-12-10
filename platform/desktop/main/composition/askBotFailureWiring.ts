@@ -1,0 +1,111 @@
+/**
+ * Owner: platform/desktop/main/composition。
+ *
+ * `reportCallerFailure` 的落地（2026-12-10）：读者当面那单没出稿时，让**祖师爷在同一段会话里**
+ * 再产出一条消息，说清卡在哪。
+ *
+ * ## 选的机制与理由（Chief 给的优先级 ①）
+ *
+ * 复用现有 invoke（频道那台 `sendToDsBot` 端口），以「平台事件」身份喂一条——
+ * **不新建「默认频道」路径，也不给投递层加任何兜底频道**：origin 是这次调用自己记下的那条聊天。
+ *
+ * ## 三条边界
+ *
+ * ```
+ * ① 这一轮不是用户提问：requestId = askbot-failure:<requestKey>（幂等键与读者提问分开），
+ *    提示词里写明「不要再派活、不要复述成稿」，防它把补救变成新的循环。
+ * ② 它写出来的字由这里**直接投**（part='failure'），不再走 feed 判路——
+ *    同一只 bot 服务多条聊天，走 feed 必然 ambiguous；这里 origin 是已知的。
+ * ③ 同 part 只投一条：重放记 duplicate（`askbot:<requestKey>:failure` 与成稿、署名各自幂等）。
+ * ```
+ */
+
+import { deliverAskBotResult, askBotOriginFor } from './askBotAsyncDelivery'
+import { sendPlatformEventToCaller } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
+
+/** 已知的工作流失败码 → 给模型看的一句人话（读者台词由它这句自然写成，不拼原话）。 */
+const FAILURE_HINTS: Readonly<Record<string, string>> = Object.freeze({
+  'workflow-unknown': '这个工作流没有注册',
+  'caller-context-missing': '拿不到发起会话的上下文',
+  'bot-not-found': '没找到要干活的那个角色',
+  'bot-disabled': '那个角色现在是关着的',
+  'goal-too-long': '这一单要它做的事太长',
+  timeout: '它没在时限内答完',
+  'invoke-failed': '它这次没跑起来',
+  'empty-answer': '它跑完了但什么都没答出来',
+  aborted: '这一单被取消了'
+})
+
+export type AskBotFailureReportInput = Readonly<{
+  requestKey: string
+  callerBotId: string
+  targetBotId: string
+  code: string
+  detail?: string
+}>
+
+/** 给模型的那一段：说清是什么、只回一句失败、不许复述成稿、不许再派活。 */
+export function buildFailurePrompt(input: { code: string; detail?: string }): string {
+  const hint = FAILURE_HINTS[input.code] ?? '这一单没有出稿'
+  return [
+    '【平台事件】你刚才安排的那一单没有出稿。',
+    `原因类别：${input.code}（${hint}）。`,
+    '现在只做一件事：用一句人话告诉读者「失败了，卡在什么」。',
+    '不要复述成稿、不要预告时间、不要再派任何活、不要给出原因类别的代号或英文码。'
+  ].join('\n')
+}
+
+export function createAskBotFailureReporter(deps: {
+  send?: typeof sendPlatformEventToCaller
+  deliver?: typeof deliverAskBotResult
+  log?: (event: string, fields?: Record<string, unknown>) => void
+}): (input: AskBotFailureReportInput) => Promise<{ ok: true } | { ok: false; code: string }> {
+  const send = deps.send ?? sendPlatformEventToCaller
+  const deliver = deps.deliver ?? deliverAskBotResult
+  /** 已经回告过的单：同一单只问祖师爷一次（问那一轮也要花一次模型调用，重放会白烧）。 */
+  const reported = new Set<string>()
+  return async (input) => {
+    if (reported.has(input.requestKey)) {
+      // 已经说过一次失败：手机那份已经在，不再叫它说第二遍（与投递层 duplicate 是两道不同的闸）。
+      deps.log?.('ask-bot-failure-report-skipped', { requestKey: input.requestKey, reason: 'already-reported' })
+      return { ok: true }
+    }
+    // 先确认这一单有 origin：没有就是「不在读者当面那单里」，一条都不投（不许猜频道）。
+    const origin = askBotOriginFor(input.requestKey)
+    if (origin === null) {
+      deps.log?.('ask-bot-failure-report-skipped', { requestKey: input.requestKey, reason: 'origin-null', code: input.code })
+      return { ok: false, code: 'origin-null' }
+    }
+    const reply = await send({
+      // 与读者提问分开的幂等键：这一轮是平台事件，不是用户那一句。
+      conversationKey: origin.conversationKey,
+      requestId: `askbot-failure:${input.requestKey}`,
+      text: buildFailurePrompt({ code: input.code, ...(input.detail === undefined ? {} : { detail: input.detail }) })
+    })
+    if (!reply.ok) {
+      deps.log?.('ask-bot-failure-report-skipped', {
+        requestKey: input.requestKey,
+        reason: reply.kind,
+        code: input.code
+      })
+      return { ok: false, code: reply.kind }
+    }
+    const text = reply.text.trim()
+    if (text === '') {
+      // 它这一轮什么都没写：不许替它编一句，也不许把「空」当成功。
+      deps.log?.('ask-bot-failure-report-skipped', { requestKey: input.requestKey, reason: 'empty-text', code: input.code })
+      return { ok: false, code: 'empty-answer' }
+    }
+    const delivered = await deliver({
+      requestKey: input.requestKey,
+      text,
+      part: 'failure',
+      ...(deps.log === undefined ? {} : { log: deps.log })
+    })
+    if (delivered === 'delivered' || delivered === 'duplicate') {
+      reported.add(input.requestKey)
+      return { ok: true }
+    }
+    return { ok: false, code: delivered }
+  }
+}

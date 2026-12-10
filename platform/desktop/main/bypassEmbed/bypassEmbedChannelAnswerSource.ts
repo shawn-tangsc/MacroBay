@@ -84,6 +84,22 @@ export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps): Chann
  * **plan 不许因为「未准入」返回 null**：那等于把本地 agent 当兜底。未准入由 `sendToDsBot`
  * 回 `not-allowed`（具名失败），读者看到的是原因，不是别人替他答的话。
  */
+/**
+ * 以「平台事件」身份给交办人（祖师爷）喂一条，并拿回它这一轮写的字（2026-12-10）。
+ *
+ * 唯一用途：读者当面那单没出稿时，让它**在同一段会话里**再说一句失败。
+ * 这一轮不是用户提问：requestId 用 `askbot-failure:<requestKey>`（幂等键也因此分开）；
+ * 它产出的文本**不再经过 feed 判路**，由调用方拿着 origin 直投（多聊天不会串）。
+ */
+export async function sendPlatformEventToCaller(input: {
+  conversationKey: string
+  text: string
+  requestId: string
+}): Promise<DsBotChatResult> {
+  if (source === null) return { ok: false, kind: 'child-not-running', detail: 'answer source not installed' }
+  return await source.sendToDsBot({ conversationKey: input.conversationKey, text: input.text, requestId: input.requestId })
+}
+
 export function createChannelAnswerSourceForChannels(input: {
   botName: string
   /** 具名日志出口：回落要留原因（unknown-agent / not-on-roster / no-agent）。 */
