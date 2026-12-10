@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { oxDivisionLifecyclePolicy, type OxDivisionMember } from '../../../contracts/oxDivision'
 import {
-  createOxDivisionMemberStore, oxDivisionMemberIdOf, oxDivisionMemberNameOf, oxDivisionNameTable
+  createOxDivisionMemberStore, oxDivisionMemberIdOf, oxDivisionMemberNameOf, oxDivisionNameTable,
+  oxDivisionReservedNames
 } from './oxDivisionMemberStore'
 
 /**
@@ -229,5 +230,44 @@ describe('小弟命名：角字辈两字，由任务键确定性派生', () => {
     const second = await createOxDivisionMemberStore(disk).list()
     expect(second.map((member) => member.name)).toEqual(first.map((member) => member.name))
     expect(JSON.stringify(disk.rows())).toBe(afterFirst)
+  })
+})
+
+/**
+ * 保留名（2026-12-11）：丑牛名下两个固定角色占着「铁角」「弯角」，动态实例不许同名。
+ * 存量里已有一条叫「铁角」的实例，迁移要给它换名，且 memberId/taskKey 不动、重复跑 0 改动。
+ */
+describe('保留名冲突：存量实例让名给固定角色', () => {
+  const legacy = {
+    memberId: 'ox-keep', name: '铁角', duty: '补official-source', status: 'idle',
+    groupKey: 'ox-division', leadAgentId: 'zodiac-ox', createdAt: '2026-12-10T00:00:00.000Z',
+    taskKey: 'official-source|US|US.MORTGAGE_RATE_15Y.NONE.RATE|2026-12-10|2026-12-10', attempts: 1
+  }
+
+  it('① 实例名＝保留名 → 迁移后不再冲突；② memberId/taskKey 不动；③ 再跑 0 改动', async () => {
+    expect(oxDivisionReservedNames.has('铁角')).toBe(true)
+    const disk = storage([legacy as never])
+    const first = await createOxDivisionMemberStore(disk).list()
+    expect(first).toHaveLength(1)
+    expect(first[0]!.name).not.toBe('铁角')
+    expect(oxDivisionReservedNames.has(first[0]!.name)).toBe(false)
+    expect(first[0]!.name.endsWith('角')).toBe(true)
+    expect(first[0]!.memberId).toBe('ox-keep')
+    expect(first[0]!.taskKey).toBe(legacy.taskKey)
+    const afterFirst = JSON.stringify(disk.rows())
+    const second = await createOxDivisionMemberStore(disk).list()
+    expect(second[0]!.name).toBe(first[0]!.name)
+    expect(JSON.stringify(disk.rows())).toBe(afterFirst)
+  })
+
+  it('④ 动态字表产出的名字与保留名交集恒空', async () => {
+    const reserved = [...oxDivisionReservedNames]
+    for (const char of oxDivisionNameTable) {
+      expect(reserved).not.toContain(`${char}角`)
+    }
+    // 新建的实例也不会撞保留名（撞名集合里先放了保留名）。
+    const store = createOxDivisionMemberStore(storage())
+    const member = await store.ensureTask({ taskKey: 'x', name: 'x', duty: 'y' }, t0)
+    expect(oxDivisionReservedNames.has(member.name)).toBe(false)
   })
 })

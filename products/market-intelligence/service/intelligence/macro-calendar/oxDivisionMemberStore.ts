@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 
+import { deputyRoles } from '../../../contracts/agentRoles'
 import {
   createOxDivisionMember, isOxDivisionMember, isOxDivisionMemberDispatchable, oxDivisionLastActionKeys,
-  oxDivisionLifecyclePolicy, type OxDivisionMember
+  oxDivisionLifecyclePolicy, OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember
 } from '../../../contracts/oxDivision'
 
 /**
@@ -75,6 +76,17 @@ export const oxDivisionNameTable = Object.freeze([
   '稳', '韧', '钝', '磐'
 ] as const)
 
+/**
+ * **保留名**（2026-12-11）：丑牛名下已注册的固定角色（`agentRoles.deputyRoles` 里跟随丑牛的那些）
+ * 占着的显示名——`铁角`（取证）、`弯角`（校验）。动态实例不许与它们同名，否则同一个「铁角」
+ * 会有两个身份。
+ *
+ * 只从注册角色表派生，不在这里另写一份名单：角色改名，这里跟着改。
+ */
+export const oxDivisionReservedNames: ReadonlySet<string> = new Set(
+  deputyRoles.filter((role) => role.ownerAgentId === OX_DIVISION_LEAD_AGENT_ID).map((role) => role.zh)
+)
+
 /** 名字 = 名单字 + 姓「角」：`铁角`、`弯角`……同一 `taskKey` 永远同一个名字。 */
 export function oxDivisionMemberNameOf(taskKey: string, taken: ReadonlySet<string> = new Set()): string {
   const digest = createHash('sha256').update(taskKey).digest()
@@ -89,9 +101,10 @@ export function oxDivisionMemberNameOf(taskKey: string, taken: ReadonlySet<strin
 
 /** 在用小弟弟位占着的名字（已归档的不占位，名字可以回收）。 */
 function takenNamesOf(members: readonly OxDivisionMember[], exceptMemberId?: string): Set<string> {
-  return new Set(members
+  // 保留名（固定角色的显示名）永远算占用：动态实例不许取名「铁角」「弯角」。
+  return new Set([...oxDivisionReservedNames, ...members
     .filter((member) => member.status !== 'archived' && member.memberId !== exceptMemberId)
-    .map((member) => member.name))
+    .map((member) => member.name)])
 }
 
 function iso(ms: number): string {
@@ -148,11 +161,27 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
      * 所以重复跑 0 改动。次序固定按 memberId，撞名顺延可复现。
      */
     const renamed: OxDivisionMember[] = []
-    const taken = new Set<string>()
+    // 保留名先占住：旧实例若叫「铁角」，迁移时按表顺延换下一个字。
+    const taken = new Set<string>(oxDivisionReservedNames)
+    /**
+     * **已合规的名字不动**（2026-12-11）：只有当名字是旧形状（任务键）、或与保留名冲突时才重算。
+     * 重算按 hash 会因字表长度变化把所有人一起改名——那是噪声，不是迁移要的东西。
+     * 合规 = 两个字、以「角」结尾、单字在字表里、且不是保留名。
+     */
+    const isConforming = (name: string): boolean => {
+      const chars = [...name]
+      return chars.length === 2 && chars[1] === '角'
+        && (oxDivisionNameTable as readonly string[]).includes(chars[0]!)
+        && !oxDivisionReservedNames.has(name)
+    }
     for (const member of [...next].sort((left, right) => left.memberId.localeCompare(right.memberId))) {
+      if (isConforming(member.name)) {
+        if (member.status !== 'archived') taken.add(member.name)
+        renamed.push(member)
+        continue
+      }
       const name = oxDivisionMemberNameOf(member.taskKey ?? member.memberId, taken)
       if (member.status !== 'archived') taken.add(name)
-      if (member.name === name) { renamed.push(member); continue }
       reconciled = true
       renamed.push(createOxDivisionMember({ ...member, name }))
     }
