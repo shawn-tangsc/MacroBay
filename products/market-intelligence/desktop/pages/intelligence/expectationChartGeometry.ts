@@ -23,6 +23,18 @@ const TIP_OFFSET = 10
 /** 窄档：只画下一场那条，图例改成图上一行小字（界面设计 2026-12-10 签字）。 */
 export const EXPECTATION_NARROW_PX = 360
 /** 圆点最小间距：密度超过它就并进前一个点，否则一串圆点糊成第二条线。 */
+/**
+ * **断点只认时间中断，不认箱空**（用户 2026-12-11「红条」）：箱宽 3px，十分钟一条读数，
+ * 隔箱有值、隔箱空白，按箱空判断就把一条连续曲线切成一排竖条。
+ *
+ * 判据：相邻两个读数的时刻差超过 `GAP_MULTIPLE × 采集节拍` 才算断。节拍取自采集作业的
+ * `intervalMs`（10 分钟，见 `policyPathRuntimePolicy.intervalMs`）；三倍节拍给一次排队的抖动留余量。
+ * 箱此后只用于降采样（每箱取最后一条），不再决定断点。
+ */
+export const EXPECTATION_CADENCE_MS = 10 * 60_000
+export const EXPECTATION_GAP_MULTIPLE = 3
+const EXPECTATION_GAP_MS = EXPECTATION_CADENCE_MS * EXPECTATION_GAP_MULTIPLE
+
 /** 关键点之间的最小间距：比这更近的两个点只留前一个。 */
 export const EXPECTATION_DOT_MIN_GAP_PX = 24
 
@@ -155,17 +167,43 @@ export function computeExpectationGeometry(input: Readonly<{
     const binWidth = plotW / bins.length
     const binX = (index: number): number => L + (index + 0.5) * binWidth
     // Consecutive non-empty bins form one segment; a gap breaks the line instead of bridging it.
-    const segments: number[][] = []
-    let current: number[] = []
-    for (let index = 0; index < bins.length; index += 1) {
-      if (bins[index] === null) {
-        if (current.length) segments.push(current)
-        current = []
-      } else {
-        current.push(index)
+    /**
+     * 每个箱属于哪个「连续段」：按**读数之间的时间差**切，超过阈值就是一次真实中断。
+     * `binWidth` 只是采样粒度，不参与这个判断。
+     */
+    const segmentStartsOf = (series: readonly ExpectationPoint[]): ReadonlySet<number> => {
+      const starts = new Set<number>()
+      let previousMs = Number.NaN
+      for (const item of series) {
+        const ms = Date.parse(item.at)
+        if (!Number.isFinite(ms)) continue
+        const fraction = spanMs > 0 ? (ms - firstMs) / spanMs : 0.5
+        const index = Math.min(bins.length - 1, Math.max(0, Math.floor(fraction * bins.length)))
+        if (Number.isFinite(previousMs) && ms - previousMs > EXPECTATION_GAP_MS) starts.add(index)
+        previousMs = ms
       }
+      return starts
     }
-    if (current.length) segments.push(current)
+    /**
+     * 一段 = 一串**有值的箱**，空箱直接跳过（那只是这一次没落在这 3px 里），
+     * 只有 `starts`（时间差超阈值的那一箱）才真的断开。这样十分钟一条的连续读数连成一条线。
+     */
+    const segmentsOfBins = (values: readonly (number | null)[], starts: ReadonlySet<number>): number[][] => {
+      const found: number[][] = []
+      let run: number[] = []
+      for (let index = 0; index < values.length; index += 1) {
+        if (values[index] === null) continue
+        if (starts.has(index) && run.length) {
+          found.push(run)
+          run = []
+        }
+        run.push(index)
+      }
+      if (run.length) found.push(run)
+      return found
+    }
+    const currentStarts = segmentStartsOf(points)
+    const segments: number[][] = segmentsOfBins(bins, currentStarts)
 
     const lineOf = (segment: readonly number[]): string => segment
       .map((index, position) => `${position === 0 ? 'M' : 'L'}${binX(index).toFixed(1)} ${Y(bins[index]!).toFixed(1)}`)
@@ -179,19 +217,7 @@ export function computeExpectationGeometry(input: Readonly<{
 
     // 下一场会议：同一根轴上的第二条线。**线型与点样式**是它与本场的唯一区别，不加第二种颜色。
     const followingBins = binExpectationPoints(followingPoints, plotW, domain)
-    const segmentsOf = (values: readonly (number | null)[]): number[][] => {
-      const found: number[][] = []
-      let run: number[] = []
-      for (let index = 0; index < values.length; index += 1) {
-        if (values[index] === null) {
-          if (run.length) found.push(run)
-          run = []
-        } else run.push(index)
-      }
-      if (run.length) found.push(run)
-      return found
-    }
-    const followingSegments = segmentsOf(followingBins)
+    const followingSegments = segmentsOfBins(followingBins, segmentStartsOf(followingPoints))
     const lineOfFollowing = (segment: readonly number[]): string => segment
       .map((index, position) => `${position === 0 ? 'M' : 'L'}${binX(index).toFixed(1)} ${Y(followingBins[index]!).toFixed(1)}`)
       .join(' ')

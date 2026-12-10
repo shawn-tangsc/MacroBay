@@ -222,3 +222,32 @@ describe('「无历史可比」不许顶替读不到', () => {
     expect(document.body.textContent).not.toContain('无历史可比')
   })
 })
+
+/**
+ * **断点只认时间中断**（用户 2026-12-11「红条」）：十分钟一条的连续读数被 3px 的箱切成了
+ * 「隔箱有值、隔箱空白」，画成一排竖条 + 一排断线。判据改成相邻读数的时间差超过 3 个节拍（30 分钟）。
+ */
+describe('断点由时间间隔决定，不是箱空', () => {
+  const every10 = (count: number, startIso: string): readonly ExpectationPoint[] => Array.from(
+    { length: count }, (_unused, index) => point(new Date(Date.parse(startIso) + index * 10 * 60_000).toISOString(), 16 + index * 0.1))
+
+  it('十分钟一条、连续一小时：一条线、零断点', async () => {
+    await mount(<ExpectationChart points={every10(7, '2026-12-10T10:00:00.000Z')} events={[]} height={240} width={700} text={text} />)
+    expect(document.body.querySelectorAll('path.mk-plot__line').length).toBe(1)
+  })
+
+  it('中间真空两小时：恰好一个断点，两段线', async () => {
+    const head = every10(4, '2026-12-10T10:00:00.000Z')
+    const tail = every10(4, '2026-12-10T12:00:00.000Z')
+    await mount(<ExpectationChart points={[...head, ...tail]} events={[]} height={240} width={700} text={text} />)
+    expect(document.body.querySelectorAll('path.mk-plot__line').length).toBe(2)
+  })
+
+  it('两场之间仍断开：两条线各自成段，不跨场连线', async () => {
+    await mount(<ExpectationChart points={every10(6, '2026-12-10T10:00:00.000Z')}
+      following={{ meetingDate: '2027-01-27', points: every10(6, '2026-12-10T14:00:00.000Z') }}
+      events={[]} height={240} width={700} text={text} />)
+    expect(document.body.querySelectorAll('path.mk-plot__line').length).toBe(1)
+    expect(document.body.querySelectorAll('path.mk-plot__line-following').length).toBe(1)
+  })
+})
