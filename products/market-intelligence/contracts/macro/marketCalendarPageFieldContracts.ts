@@ -127,6 +127,22 @@ export function isMarketCalendarWebBackfillAlternatesShape(value: unknown): valu
 }
 
 /** 给 `isMarketCalendarEvent` 用的一行判定（导出成函数只为让那一行改动尽可能短）。 */
+/**
+ * 运行时补录的官网页（Chief 2026-12-10）：必须有 https 地址、域名、核对时刻（规范瞬时）。
+ * 缺一样就当没有这一条——不给渲染层一个半截地址。
+ */
+export function officialSourceOverrideOk(value: Record<string, unknown>): boolean {
+  return !Object.hasOwn(value, 'officialSourceOverride') || (() => {
+    const override = value.officialSourceOverride
+    if (override === null || typeof override !== 'object' || Array.isArray(override)) return false
+    const record = override as Record<string, unknown>
+    return Object.getOwnPropertyNames(record).every((field) => field === 'url' || field === 'domain' || field === 'verifiedAt') &&
+      typeof record.url === 'string' && record.url.startsWith('https://') &&
+      typeof record.domain === 'string' && record.domain.trim() !== '' &&
+      typeof record.verifiedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(record.verifiedAt)
+  })()
+}
+
 export function webBackfillAlternatesFieldOk(value: Record<string, unknown>): boolean {
   return !Object.hasOwn(value, 'webBackfillAlternates') ||
     isMarketCalendarWebBackfillAlternatesShape(value.webBackfillAlternates)

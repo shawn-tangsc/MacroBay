@@ -104,6 +104,12 @@ export type StandardEventContext = Readonly<{
    */
   readWebConsensusAlternates?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string;
     effective?: string }>) => readonly Readonly<{ value: string; domain?: string; sourceUrl?: string; fetchedAt: string }>[] | undefined
+  /**
+   * **运行时补录的官网页**（Chief 2026-12-10）：码表在构建期，补录单独一层；这里只问一次，
+   * 读侧优先级「码表 > 这条 > pending」由 `officialSourceStateWithOverride` 一处判。
+   */
+  readOfficialSourceOverride?: (metricKey: string) =>
+    Readonly<{ url: string; domain: string; verifiedAt: string }> | undefined
   readManualReleaseTime?: (eventKey: string) =>
     Readonly<{ scheduledAt: string; scheduledDate: string
       /** 谁给的这一刻：手填 / 网上补录（缺省按手填）。 */
@@ -251,6 +257,11 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     ...((row.releaseCount ?? 1) > 1 ? { releaseCount: row.releaseCount } : {}),
     // 被合并进来的源标题：详情里原样显示（用户 2026-12-09「信息不丢」）。
     ...(context.sourceTitle === undefined ? {} : { sourceTitle: context.sourceTitle }),
+    // 官网页的运行时补录（有才带）：渲染层据此在码表「待核」时显示补录地址。
+    ...(() => {
+      const override = context.readOfficialSourceOverride?.(row.metricKey)
+      return override === undefined ? {} : { officialSourceOverride: override }
+    })(),
     ...((row.releaseDates ?? []).length > 1 ? { releaseDates: row.releaseDates! } : {})
   }
 }

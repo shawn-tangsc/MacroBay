@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { join } from 'node:path'
 
 import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications'
@@ -11,6 +12,7 @@ import { createStandardMonthPageReader } from '../intelligence/macro-calendar/ma
 import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { calendarValueKey } from '../intelligence/macro-calendar/macroCalendarManualValues'
 import { webBackfillAlternates } from '../intelligence/macro-calendar/marketCalendarWebBackfill'
+import { officialSourceOverrideFor } from './calendarOfficialSourceOverrides'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
@@ -158,6 +160,7 @@ export function wireCalendarReadings(input: Readonly<{
    */
   releaseTimeOverrides?: Readonly<{ get: (eventKey: string) =>
     Readonly<{ scheduledAt: string; scheduledDate: string }> | undefined }>
+
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
@@ -240,6 +243,12 @@ export function wireCalendarReadings(input: Readonly<{
     ...(input.releaseTimeOverrides === undefined ? {} : {
       readManualReleaseTime: (eventKey: string) => input.releaseTimeOverrides!.get(eventKey)
     }),
+    /**
+     * **官网页的运行时补录层**（Chief 2026-12-10）：码表 JSON 是构建期文件，运行时不写；
+     * 补录进这个独立文件，读侧按「码表 > 补录 > pending」取。建在这里而不是 bootstrap：
+     * 那个文件顶在体积基线上，只许变小。
+     */
+    readOfficialSourceOverride: officialSourceOverrideFor,
     /**
      * 共识的「另一个数」（Chief 2026-12-10 §2.4）：同一格上被拒的那几次抓取并列给读者看。
      * 读的是值回补那张审计表，键与写入口同一个（`calendarValueKey`）。

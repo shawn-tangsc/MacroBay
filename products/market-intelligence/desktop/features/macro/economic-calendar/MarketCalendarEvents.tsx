@@ -21,6 +21,7 @@ import { EventSourceWritesBlocks, fieldConflicts } from './EventSourceWritesBloc
 import { EventValueRevisions } from './EventValueRevisions'
 import { useEventSourceWrites } from './useEventSourceWrites'
 import { officialSourceStateFor } from '../../../../service/intelligence/macro-calendar/rendering/marketCalendarMappingRulesRead'
+import { officialSourceStateWithOverride } from '../../../../service/intelligence/macro-calendar/rendering/officialSourceResolve'
 import { releaseGroupOfMetricKey, releaseGroupPrimaryCode as releaseGroupPrimaryCodeOf }
   from '../../../../service/intelligence/macro-calendar/marketCalendarReleaseGroupAliases'
 
@@ -110,7 +111,8 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
   const eventReleaseGroup = releaseGroupOfMetricKey(event.eventNameKey)
   const releaseGroupPrimaryCode = eventReleaseGroup === undefined ? undefined : releaseGroupPrimaryCodeOf(eventReleaseGroup)
   const official = (() => {
-    const direct = officialSourceStateFor(officialMetricKey)
+    // 码表 > 运行时补录 > pending（Chief 2026-12-10）：补录这一行由读口带上来。
+    const direct = officialSourceStateWithOverride(officialMetricKey, event.officialSourceOverride)
     if (direct.kind !== 'none') return direct
     return releaseGroupPrimaryCode === undefined ? direct : officialSourceStateFor(releaseGroupPrimaryCode)
   })()

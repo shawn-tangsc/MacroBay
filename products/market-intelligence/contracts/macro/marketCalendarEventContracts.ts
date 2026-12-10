@@ -159,6 +159,11 @@ export type MarketCalendarEvent = Readonly<{
   webBackfill?: Readonly<Partial<Record<'actual' | 'previous' | 'consensus',
     Readonly<{ domain: string; sourceUrl: string; fetchedAt: string }>>>>
   /**
+   * **运行时补录的官网页**（Chief 2026-12-10，契约 §4）：码表是构建期文件，运行时不写；
+   * 补录单独一层。读侧优先级「码表 > 这条 > pending」，所以这里只带「补录的那一行」。
+   */
+  officialSourceOverride?: Readonly<{ url: string; domain: string; verifiedAt: string }>
+  /**
    * **同一格上另一个数**（Chief 2026-12-10 §2.4）：网上共识先到的那次是显示值，后来又抓到一个
    * 不同的数——不覆盖，也不丢，并列出来让读者自己看（最多 3 条，按抓取时间倒序）。
    * 只有「两源不一致」才有这个键；没有就不出现，不写空数组。
