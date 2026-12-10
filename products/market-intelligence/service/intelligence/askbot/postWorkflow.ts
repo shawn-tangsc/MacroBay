@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 
+import { WRITER_ID_BY_STYLE, agentRoleOf } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
 import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
@@ -29,7 +30,7 @@ export type PostWorkflowOutcome =
   | Readonly<{ status: 'duplicate' }>
 
 /** Q0 重问 1 ＋ Q0.5 版面重问 1 ＋ Q1–Q6 各 2 ＋ Q7 重问 1 ＋ Q8 1 ＝ 19（上限，成功一次通常 10 问）。 */
-export const POST_WORKFLOW_MAX_ASKS = 19
+export const POST_WORKFLOW_MAX_ASKS = 13
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
@@ -81,19 +82,47 @@ export type ReceiptFields = Readonly<Partial<Record<ReceiptLabel, string>>>
 /**
  * Q3–Q6 的问句：版面只说写法（青鳞不铺垫、墨鳞给字数、金鳞数字打头），不新开一问。
  */
-export function segmentQuestions(style?: PostStyle): Readonly<{
+const WRITER_MARKERS = ['事实', '观点', '预判', '钩子'] as const
+
+/** 派写手：**一次调用要四段**（分四次会被 ASK_BOT_TARGET_LIMIT=3/60s 挡掉第 4 次）。 */
+export function writerPrompt(goal: string, style: PostStyle): string {
+  return [
+    `这条帖子要写成四段。素材与意图：「${goal}」`,
+    `写法：${STYLE_GUIDE[style]}`,
+    '按下面四个标记行分段，每段只写那一段，不要标题、身份句、回执、过程或署名：',
+    '[[事实]]',
+    '（一句新闻＋关键数字，数字带出处与时点）',
+    '[[观点]]',
+    '（一句判断＋一句为什么）',
+    '[[预判]]',
+    '（倾向＋接下来看哪个可核的点；无传导就写值得盯哪个节点）',
+    '[[钩子]]',
+    '（一个二选一问题，落在读者身上；不喊单）'
+  ].join('\n')
+}
+
+/** 拆四段：标记行必须四个都在且每段非空，否则 `null`（走保底）。 */
+export function parseWriterSegments(text: string): Readonly<{
   fact: string
   opinion: string
   forecast: string
   hook: string
-}> {
-  const suffix = style === undefined ? '' : `\n（${STYLE_GUIDE[style]}）`
-  return Object.freeze({
-    fact: `${QUESTION_FACT}${suffix}`,
-    opinion: `${QUESTION_OPINION}${suffix}`,
-    forecast: `${QUESTION_FORECAST}${suffix}`,
-    hook: `${QUESTION_HOOK}${suffix}`
-  })
+}> | null {
+  const found: Partial<Record<(typeof WRITER_MARKERS)[number], string[]>> = {}
+  let current: (typeof WRITER_MARKERS)[number] | undefined
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    const match = /^\[\[(事实|观点|预判|钩子)\]\]$/u.exec(line)
+    if (match?.[1] !== undefined) {
+      current = match[1] as (typeof WRITER_MARKERS)[number]
+      found[current] = []
+      continue
+    }
+    if (current !== undefined) found[current]!.push(raw)
+  }
+  const parts = WRITER_MARKERS.map((marker) => (found[marker] ?? []).join('\n').trim())
+  if (parts.some((part) => part === '')) return null
+  return Object.freeze({ fact: parts[0]!, opinion: parts[1]!, forecast: parts[2]!, hook: parts[3]! })
 }
 
 /**
@@ -211,19 +240,27 @@ export function createPostWorkflow(input: Readonly<{
     const chosenStyle: PostStyle = style ?? 'qinglin'
     const styleReason = parseStyleAnswer(styleAnswer).reason
 
-    const questions = segmentQuestions(chosenStyle)
     const title = await segment(QUESTION_TITLE)
     if (title === undefined) return
     const identity = await segment(QUESTION_IDENTITY)
     if (identity === undefined) return
-    const fact = await segment(questions.fact)
-    if (fact === undefined) return
-    const opinion = await segment(questions.opinion)
-    if (opinion === undefined) return
-    const forecast = await segment(questions.forecast)
-    if (forecast === undefined) return
-    const hook = await segment(questions.hook)
-    if (hook === undefined) return
+
+    // Q3–Q6 按版面派给写手（一次要四段）；不回/超时/空/段数不对 → 保底问巳蛇本人，整单不失败。
+    const writerCandidate = WRITER_ID_BY_STYLE[chosenStyle]
+    const prompt = writerPrompt(context.goal, chosenStyle)
+    const delegated = await context.askOther({ botName: agentRoleOf(writerCandidate).title, goal: prompt })
+    let writerId: string | undefined = writerCandidate
+    let writerFallback: 0 | 1 = 0
+    let parts = delegated.ok && delegated.status === 'ok' ? parseWriterSegments(delegated.text) : null
+    if (parts === null) {
+      writerId = undefined
+      writerFallback = 1
+      const own = await ask(prompt)
+      if (own === undefined) return
+      parts = own.trim() === '' ? null : parseWriterSegments(own)
+      if (parts === null) { await report('incomplete'); return }
+    }
+    const { fact, opinion, forecast, hook } = parts
 
     // 拼接：标题／事实（身份句并入事实段末）／观点／预判／钩子；段位置直接算出来。
     const blocks = [
@@ -286,6 +323,8 @@ export function createPostWorkflow(input: Readonly<{
           }),
           personaSentencePos,
           personaText: fields['身份'] ?? identity,
+          ...(writerId === undefined ? {} : { writer: writerId }),
+          writerFallback,
           ...(fields['判断'] === undefined ? {} : { judgment: fields['判断'] }),
           ...(fields['爆点'] === undefined ? {} : { hookPoint: fields['爆点'] }),
           ...(fields['失效条件'] === undefined ? {} : { invalidation: fields['失效条件'] }),

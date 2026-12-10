@@ -63,10 +63,12 @@
  * v16（2026-12-11）：交付形状改成分段问答（Q0–Q8）——每问只交那一段、程序拼接。
  *
  * v17（2026-12-11）：加 Q0.5 版面——由巳蛇自己定（快讯／深度／盘口），不合规两次按快讯。
+ *
+ * v18（2026-12-11）：Q3–Q6 派给写手（青鳞/墨鳞/金鳞，一次四段）；写手不回走保底、整单不失败。
  */
-export const AGENT_ROLE_COPY_REVISION = 22
+export const AGENT_ROLE_COPY_REVISION = 23
 
-export const AGENT_ROLE_SEED_VERSION = 26
+export const AGENT_ROLE_SEED_VERSION = 27
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -95,8 +97,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '2861d631',
-  previous: Object.freeze({ version: 25, digest: 'dc0f5ec8' })
+  digest: '9f47027a',
+  previous: Object.freeze({ version: 26, digest: '2861d631' })
 })
 
 export type AgentRole = Readonly<{
