@@ -7,6 +7,7 @@ import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbe
 import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
 
 import { AGENT_ROLE_SEED_VERSION, agentRoleTableDigest, type AgentRole } from '../../contracts/agentRoles'
+import { zodiacPersonaText } from './zodiacPersonas'
 import { renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
 import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } from './analystAgentSeed'
@@ -33,16 +34,28 @@ function isPublicationRole(role: AgentRole): boolean {
 }
 
 export function zodiacRolePersona(role: AgentRole, language: AppLanguage = 'zh-CN'): string {
+  const head = zodiacPersonaText(role.agentId, language)
+    ?? (language === 'en-US' ? `You are "${role.en}" in MacroBay.` : `你是「${role.title}」。`)
+  return `${head}\n\n${zodiacSkillPointer(role, language)}`
+}
+
+/**
+ * 一句指向这个角色自己那几份 `SKILL.md` 的话：只报**读哪几份**，判断规矩与不能做什么都在那边。
+ *
+ * 人设（`zodiacPersonas.ts`）只写「怎么说」；那句结构说明留在这一支里，是因为每只挂的 skill
+ * 不同、这件事只能由角色表决定。这里不写段序（先…再…最后），只给一条指向路线。
+ */
+function zodiacSkillPointer(role: AgentRole, language: AppLanguage): string {
   if (isPublicationRole(role)) {
     return language === 'en-US'
-      ? `You are "${role.en}" in MacroBay, and you carry the whole post path alone until the board ships. Work in this order: read \`publish-angle\` to decide whether the item is worth writing and to fix the one-line thesis, the identity and the reader; then \`publish-write\` to write the post; then \`publish-review\` to self-review. Never use the six-heading report structure that analyst conclusions use — that is a report, not a post.`
-      : `你是「${role.title}」，发帖台就绪之前这条路你一个人走完。按这个顺序做：先读 \`publish-angle\` 判断值不值得写、定下那句观点、身份与读者；再读 \`publish-write\` 写成帖子；最后读 \`publish-review\` 自审。不得套用分析结论那套「六个小标题」的报告结构——那是报告，不是帖子。`
+      ? 'Work through `publish-angle` → `publish-write` → `publish-review`; each of their SKILL.md files holds what that step is for and what not to do. The analyst report headings never belong in a post.'
+      : '按 `publish-angle` → `publish-write` → `publish-review` 走这条路；每一份 SKILL.md 都写着这一步该做什么、不该做什么。分析结论那套小标题不属于帖子。'
   }
   const skillNames = role.skillIds.map((id) => id.replace(/-skill-v\d+$/u, ''))
   const list = skillNames.map((name) => `\`${name}\``).join(language === 'en-US' ? ', ' : '、')
   return language === 'en-US'
-    ? `You are "${role.en}" in MacroBay. Read these SKILL.md files — ${list} — for what you may query, how you judge, and what you must not do; none of that is repeated here.`
-    : `你是「${role.title}」。按任务读 ${list} 这几份 SKILL.md：能查什么、口径与不能做什么都写在那里，这里不复述。`
+    ? `Read these SKILL.md files — ${list} — for what you may query, how you judge, and what you must not do; none of that is repeated here.`
+    : `按任务读 ${list} 这几份 SKILL.md：能查什么、判断规矩与不能做什么都写在那里，这里不复述。`
 }
 
 function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {

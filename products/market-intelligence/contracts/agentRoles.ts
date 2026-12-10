@@ -54,10 +54,13 @@
  * 技能与 instructions 同批落。
  *
  * v12（2026-12-10）：署名删掉——用户「署名是最没用的」；系统不再追加，正文末尾没有任何署名。
+ *
+ * v13（2026-12-10）：12 只生肖接入 Chief 定稿的人设（背景、擅长、语气、忌），正文住在
+ * `agents/agents/zodiacPersonas.ts`；instructions 的第一句不再是「按顺序读三本」。
  */
-export const AGENT_ROLE_COPY_REVISION = 12
+export const AGENT_ROLE_COPY_REVISION = 13
 
-export const AGENT_ROLE_SEED_VERSION = 16
+export const AGENT_ROLE_SEED_VERSION = 17
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -86,8 +89,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '5040329a',
-  previous: Object.freeze({ version: 15, digest: 'cc789855' })
+  digest: '0140c8a7',
+  previous: Object.freeze({ version: 16, digest: '5040329a' })
 })
 
 export type AgentRole = Readonly<{
