@@ -27,3 +27,14 @@ export function interpretationBodyResolverOf(
     }
   }
 }
+
+/**
+ * 把跨库正文读口接到殿的读口上（一行调用，装配根用它）。
+ * 传进来的必须是**殿读的那个库**的读口（分析库）与**解读表所在的库**（日历库）。
+ */
+export function wireInterpretationBodyReader(
+  workLog: Readonly<{ setInterpretationBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void }>,
+  calendarDatabase: Pick<DatabaseSync, 'prepare'>
+): void {
+  workLog.setInterpretationBodyReader?.(interpretationBodyResolverOf(calendarDatabase))
+}
