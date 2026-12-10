@@ -1,0 +1,178 @@
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it } from 'vitest'
+
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import {
+  calendarBackfillStateOf, enqueueManualBackfill, enqueueTodayMissingBackfill, manualBackfillItemsOf,
+  requestCalendarBackfill
+} from './marketCalendarManualBackfill'
+import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
+
+/**
+ * **手动触发补采**（用户 2026-12-10；Chief 六条判据）。
+ *
+ * 这一层要钉的是「按一下 = 进自动那条队列」：
+ * ① 三项都缺 → 两张队列表各得到一行、到点＝现在；
+ * ② 已在队里再按一次 → 不插第二行（同一身份只有一行），只是把到点提回现在；
+ * ③ 次数用满 → 不入队、计数为 0（界面那个数字必须是真的派出去的条数）；
+ * ④ 读者手填过时刻 → 时间那一项**不给入口**（判据在读口这一侧，界面不自己判）；
+ * ⑤ 已有预期值时预期那颗仍可点（核对），写回侧只并列不覆盖由写入口自己保证；
+ * ⑥ 「补今天缺的」的数字 = 实际入队条数。
+ */
+const eventDate = '2026-12-10'
+const now = (): Date => new Date('2026-12-10T00:30:00.000Z')
+
+function openDatabase(): DatabaseSync {
+  const database = new DatabaseSync(':memory:')
+  ensureCalendarStandardTables(database)
+  const rows = [
+    { metricKey: 'US.FOMC.2026-12-09', periodKey: 'fomc-a', eventType: 'central-bank-activity' as const,
+      valuesJson: '{}' },
+    { metricKey: 'US.CPI.NSA.YOY', periodKey: '2026-11', eventType: 'economic-indicator' as const,
+      valuesJson: '{"consensus":"2.9","previous":"3.1"}' }
+  ]
+  for (const row of rows) {
+    upsertCalendarStandardRow(database, {
+      countryCode: 'US', metricKey: row.metricKey, periodKey: row.periodKey, scheduledDate: eventDate,
+      firstScheduledDate: eventDate, timePrecision: 'date', status: 'scheduled',
+      valuesJson: row.valuesJson, valueState: 'missing', identityKind: 'code',
+      sourceProviderId: 'macro-calendar-narwhal-central-bank-activities', sourceEventId: row.periodKey,
+      parserVersion: 'v1', observedAt: '2026-12-01T00:00:00.000Z', firstSeenAt: '2026-12-01T00:00:00.000Z',
+      eventType: row.eventType
+    })
+  }
+  return database
+}
+
+const identity = (metricKey: string, periodKey: string) => ({ countryCode: 'US', metricKey, periodKey })
+
+const queueCounts = (database: DatabaseSync) => Object.freeze({
+  metadata: (database.prepare('select count(*) n from mi_calendar_web_metadata').get() as { n: number }).n,
+  backfill: (database.prepare('select count(*) n from mi_calendar_web_backfill').get() as { n: number }).n
+})
+
+describe('手动触发补采：进的是自动那条队列', () => {
+  it('① 三项都缺 → 两张队列表各得到行，到点＝现在', () => {
+    const database = openDatabase()
+    const result = enqueueManualBackfill(database, { identity: identity('US.FOMC.2026-12-09', 'fomc-a'), now: now() })
+    // 这场是日期型央行活动：时刻缺、预期缺；官网码是会议码（不在待核表里）→ 两项。
+    expect(result.byItem).toMatchObject({ 'release-time': 1, consensus: 1 })
+    expect(queueCounts(database)).toMatchObject({ metadata: 1, backfill: 1 })
+    const metadata = database.prepare('select event_key, field, next_attempt_at from mi_calendar_web_metadata').get() as
+      { event_key: string, field: string, next_attempt_at: string }
+    expect(metadata).toMatchObject({ field: 'release-time', next_attempt_at: '2026-12-10T00:30:00.000Z' })
+    expect(metadata.event_key).toBe(`US|US.FOMC.2026-12-09|fomc-a|${eventDate}`)
+    const backfill = database.prepare(`select value_key, measure, next_attempt_at from mi_calendar_web_backfill`).get() as
+      { value_key: string, measure: string, next_attempt_at: string }
+    expect(backfill).toMatchObject({ measure: 'consensus', next_attempt_at: '2026-12-10T00:30:00.000Z' })
+    database.close()
+  })
+
+  it('② 已在队里再按一次：不插第二行，只把到点提回现在', () => {
+    const database = openDatabase()
+    const target = identity('US.FOMC.2026-12-09', 'fomc-a')
+    enqueueManualBackfill(database, { identity: target, now: now() })
+    // 作业把它排到一小时后，读者又按了一下。
+    database.prepare(`update mi_calendar_web_metadata set next_attempt_at = '2026-12-10T01:30:00.000Z'`).run()
+    const second = enqueueManualBackfill(database, { identity: target,
+      now: new Date('2026-12-10T00:40:00.000Z') })
+    expect(second.byItem).toMatchObject({ 'release-time': 1 })
+    expect(queueCounts(database)).toMatchObject({ metadata: 1, backfill: 1 })
+    expect((database.prepare('select next_attempt_at from mi_calendar_web_metadata where field = ?')
+      .get('release-time') as { next_attempt_at: string }).next_attempt_at).toBe('2026-12-10T00:40:00.000Z')
+    database.close()
+  })
+
+  it('③ 次数用满：不入队、计数为 0（数字是真的派出去的条数）', () => {
+    const database = openDatabase()
+    const target = identity('US.FOMC.2026-12-09', 'fomc-a')
+    enqueueManualBackfill(database, { identity: target, now: now() })
+    database.prepare(`update mi_calendar_web_metadata set attempts = 6 where field = 'release-time'`).run()
+    const again = enqueueManualBackfill(database, { identity: target, now: now(), items: ['release-time'] })
+    expect(again.enqueued).toBe(0)
+    expect(again.byItem['release-time']).toBeUndefined()
+    database.close()
+  })
+
+  it('④ 读者手填过时刻：时间那一项不给入口（判据在读口一侧）', () => {
+    const database = openDatabase()
+    const target = identity('US.FOMC.2026-12-09', 'fomc-a')
+    const eventKey = calendarEventKeyOfIdentity({ countryCode: 'US', metricKey: 'US.FOMC.2026-12-09',
+      periodKey: 'fomc-a', firstScheduledDate: eventDate })
+    const readReleaseTime = (key: string) => key === eventKey
+      ? { source: 'user-edited', scheduledAt: '2026-12-10T03:00:00.000Z' } : undefined
+    const state = calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime(), readReleaseTime })
+    expect(state.state).toBe('available')
+    const timeItem = state.state === 'available' ? state.items.find((entry) => entry.item === 'release-time') : undefined
+    expect(timeItem?.available).toBe(false)
+    // 手填也算「已有值」的只有那一刻；预期那一项不受影响。
+    const consensus = state.state === 'available' ? state.items.find((entry) => entry.item === 'consensus') : undefined
+    expect(consensus?.available).toBe(true)
+    // 不交读口时按「没填过」算：生产装配必须给（这一条钉住那个参数是必要的）。
+    const withoutReader = calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime() })
+    expect(withoutReader.state === 'available'
+      ? withoutReader.items.find((entry) => entry.item === 'release-time')?.available : undefined).toBe(true)
+    database.close()
+  })
+
+  it('⑤ 已有盘口/数据商预期：预期那颗仍可点（核对，不覆盖）', () => {
+    const database = openDatabase()
+    const facts = { countryCode: 'US', metricKey: 'US.CPI.NSA.YOY', eventDate, timePrecision: 'date' as const,
+      released: false, userEditedTime: false, consensusPresent: true }
+    expect(manualBackfillItemsOf(facts, now().getTime())).toContain('consensus')
+    // 已有预期值也还在自动窗口之外（这里判的是「该不该查」，不是「还缺不缺」）。
+    expect(manualBackfillItemsOf({ ...facts, consensusPresent: false }, now().getTime())).toContain('consensus')
+    database.close()
+  })
+
+  it('⑥ 「补今天缺的」的数字 = 实际入队条数（不缺的那条不算）', () => {
+    const database = openDatabase()
+    // 两条今天的事件：一条缺时刻+预期（日期型），一条已经有时刻、有预期、官网已核实 → 都不缺。
+    upsertCalendarStandardRow(database, {
+      countryCode: 'US', metricKey: 'US.GDP.REAL.QOQ', periodKey: '2026Q3', scheduledDate: eventDate,
+      firstScheduledDate: eventDate, timePrecision: 'minute', scheduledAt: `${eventDate}T13:30:00.000Z`,
+      status: 'scheduled', valuesJson: '{"consensus":"2.1"}', valueState: 'missing', identityKind: 'code',
+      sourceProviderId: 'macro-calendar-narwhal-central-bank-activities', sourceEventId: 'gdp',
+      parserVersion: 'v1', observedAt: '2026-12-01T00:00:00.000Z', firstSeenAt: '2026-12-01T00:00:00.000Z',
+      eventType: 'economic-indicator'
+    })
+    const result = enqueueTodayMissingBackfill(database, { now: now() })
+    /**
+     * 缺的是：FOMC（时刻 + 预期）与 CPI（只有日期、缺时刻）。GDP 那条有时刻、有预期 → 一项都不进
+     * （批量入口只收真正的缺口，有值的那天不会被算成「已派」）。
+     */
+    expect(result.enqueued).toBe(3)
+    expect(result.byItem).toMatchObject({ 'release-time': 2, consensus: 1 })
+    database.close()
+  })
+
+  it('三态：排队中 / 已补 · 域名 / 没查到（读的就是队列行，不另存一份）', () => {
+    const database = openDatabase()
+    const target = identity('US.FOMC.2026-12-09', 'fomc-a')
+    expect(calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime(), readReleaseTime: () => undefined })
+      .state === 'available').toBe(true)
+    requestCalendarBackfill(database, { identity: target, now: now(), items: ['release-time'] })
+    const queued = calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime() })
+    expect(queued.state === 'available' ? queued.items.find((entry) => entry.item === 'release-time')?.state : undefined)
+      .toBe('queued')
+    database.prepare(`update mi_calendar_web_metadata set status = 'found', last_domain = 'www.federalreserve.gov'
+      where field = 'release-time'`).run()
+    const done = calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime() })
+    expect(done.state === 'available' ? done.items.find((entry) => entry.item === 'release-time') : undefined)
+      .toMatchObject({ state: 'done', domain: 'www.federalreserve.gov' })
+    database.prepare(`update mi_calendar_web_metadata set status = 'unavailable', last_result = 'not-found'`).run()
+    const missed = calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime() })
+    expect(missed.state === 'available' ? missed.items.find((entry) => entry.item === 'release-time')?.state : undefined)
+      .toBe('missed')
+    database.close()
+  })
+
+  it('标准表里没有这一条：拒绝（不给假入口），也不入队', () => {
+    const database = openDatabase()
+    const state = calendarBackfillStateOf(database, { identity: identity('US.NOT.THERE', 'x'), nowMs: now().getTime() })
+    expect(state).toMatchObject({ state: 'unavailable', reasonCode: 'unknown-event' })
+    const result = requestCalendarBackfill(database, { identity: identity('US.NOT.THERE', 'x'), now: now() })
+    expect(result).toMatchObject({ state: 'unavailable', enqueued: 0 })
+    database.close()
+  })
+})

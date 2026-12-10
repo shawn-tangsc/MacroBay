@@ -23,6 +23,7 @@ import {
 import { macroEconomicCalendarCaveatPolicy } from '../macroEconomicCalendarCaveatPolicy'
 import { macroEconomicCalendarConsensusPolicy } from '../macroEconomicCalendarConsensusPolicy'
 import { sanitizePushUpcoming, type CalendarPushUpcomingView } from './calendarPushUpcomingReadback'
+import { createCalendarBackfillClientMethods, type CalendarBackfillClient } from './macroCalendarBackfillClient'
 
 export type { CalendarPushUpcomingView }
 
@@ -84,9 +85,11 @@ export type MacroEconomicCalendarClient = {
    * 返回三态：`empty`（窗口内没有，**不发空推送**）、`sent`（点名通道）、`failed`（具名原因码）。
    */
   pushUpcomingToPhone: () => Promise<CalendarPushUpcomingView>
-}
+} & CalendarBackfillClient
 
 export const macroEconomicCalendarClient: MacroEconomicCalendarClient = {
+  // 手动触发补采那三个方法（读者按一下 → 进自动那条队列）：独立模块，`invoke` 仍是上面那一处。
+  ...createCalendarBackfillClientMethods(invoke),
   async queryMonth(input) {
     if (!isMonthInput(input)) return monthUnavailable('query-input-invalid')
     return sanitizeMonth(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth, input), input)

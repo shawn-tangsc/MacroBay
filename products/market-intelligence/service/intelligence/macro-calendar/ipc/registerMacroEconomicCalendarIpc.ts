@@ -1,8 +1,13 @@
+import type { DatabaseSync } from 'node:sqlite'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import {
-  MACRO_ECONOMIC_CALENDAR_IPC_METHODS
+  MACRO_ECONOMIC_CALENDAR_IPC_METHODS, calendarBackfillItems, type CalendarBackfillIdentity,
+  type CalendarBackfillItem
 } from '../../../../contracts/macro/economicCalendarQueryContracts'
+import {
+  calendarBackfillStateOf, requestCalendarBackfill, requestTodayBackfill
+} from '../marketCalendarManualBackfill'
 import type { MacroCalendarInterpretationService } from '../macroCalendarEventInterpretationService'
 import type { MacroCalendarProviderSettingsService } from '../macroCalendarProviderSettingsService'
 import type { MarketCalendarPage } from '../../../../contracts/macro/marketCalendarQueryContracts'
@@ -73,6 +78,11 @@ export function registerMacroEconomicCalendarIpc(
     /** The reader's own consensus / actual numbers, wired the same way. */
     valueOverrides?: MacroCalendarValueOverrides
     valueOverrideStore?: MacroCalendarValueOverrideStore
+    /**
+     * **手动触发补采**（用户 2026-12-10）：读者按一下 = 把这一项放进自动那条队列。
+     * 不给数据库就不注册这三个方法——界面拿不到一个必然失败的入口。
+     */
+    calendarBackfill?: Readonly<{ database: DatabaseSync; now: () => Date }>
   },
   blsEmploymentRefresh?: BlsEmploymentMvpRefreshService,
   blsEmploymentSchedule?: BlsScheduleAndValuesSyncWorkflow,
@@ -397,6 +407,59 @@ export function registerMacroEconomicCalendarIpc(
     register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderSchedule, async (payload) => { try { return isProviderInput(payload) ? safeProviderSchedule(() => providerSettings.getProviderSchedule(payload.providerId), payload.providerId) : providerUnavailable() } catch { return providerUnavailable() } })
   }
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.testProviderConnection, async (payload) => actions.testProviderConnection(payload))
+  /**
+   * 手动补采三件（用户 2026-12-10）：**同一个队列、同一个写入口**，这里只是把到点提到「现在」。
+   * 入参只认身份三段（页面那个每批轮换的 eventKey 存不住队列身份）；形状不对就回不可用，
+   * 不拿一个「已派 0 条」冒充成功。
+   */
+  const backfill = connection?.calendarBackfill
+  if (backfill !== undefined) {
+    const identityOf = (payload: unknown): CalendarBackfillIdentity | undefined => {
+      const raw = (payload ?? {}) as { identity?: unknown }
+      const identity = raw.identity as Record<string, unknown> | undefined
+      if (identity === undefined || identity === null) return undefined
+      const { countryCode, metricKey, periodKey } = identity
+      if (typeof countryCode !== 'string' || countryCode === ''
+        || typeof metricKey !== 'string' || metricKey === ''
+        || typeof periodKey !== 'string' || periodKey === '') return undefined
+      if ([countryCode, metricKey, periodKey].some((part) => part.includes('|'))) return undefined
+      return Object.freeze({ countryCode, metricKey, periodKey })
+    }
+    const itemsOf = (payload: unknown): readonly CalendarBackfillItem[] | undefined => {
+      const raw = (payload ?? {}) as { items?: unknown }
+      if (!Array.isArray(raw.items)) return undefined
+      const items = raw.items.filter((item): item is CalendarBackfillItem =>
+        typeof item === 'string' && (calendarBackfillItems as readonly string[]).includes(item))
+      return items.length === 0 ? undefined : Object.freeze(items)
+    }
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestCalendarBackfill, async (payload) => {
+      const identity = identityOf(payload)
+      if (identity === undefined) return { state: 'unavailable', reasonCode: 'unknown-event', enqueued: 0 }
+      const items = itemsOf(payload)
+      try {
+        return requestCalendarBackfill(backfill.database, {
+          identity, now: backfill.now(), ...(items === undefined ? {} : { items }),
+          // 读者手填过时刻的行**不给时间那颗**：判据要读覆盖层，而它不在这一本库里。
+          ...(releaseTimeOverrides === undefined ? {} : {
+            readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
+      } catch { return { state: 'unavailable', reasonCode: 'read-failed', enqueued: 0 } }
+    })
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillState, async (payload) => {
+      const identity = identityOf(payload)
+      if (identity === undefined) return { state: 'unavailable', reasonCode: 'unknown-event' }
+      try {
+        return calendarBackfillStateOf(backfill.database, {
+          identity, nowMs: backfill.now().getTime(),
+          ...(releaseTimeOverrides === undefined ? {} : {
+            readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
+      } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }
+    })
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill, async () => {
+      try {
+        return requestTodayBackfill(backfill.database, { now: backfill.now() })
+      } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }
+    })
+  }
 }
 
 /** 解读入参只有两个字段：事件身份与界面语言；别的形状一律当作「没有请求」。 */

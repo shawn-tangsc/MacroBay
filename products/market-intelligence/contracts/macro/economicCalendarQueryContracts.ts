@@ -28,8 +28,57 @@ export const MACRO_ECONOMIC_CALENDAR_IPC_METHODS = {
   /** 读已生成的解读（只读；不触发生成）。 */
   readEventInterpretation: 'intelligence.macro.economicCalendar.readEventInterpretation',
   /** 生成 / 重试一次解读。档门控在服务侧：低档与未分级一律 `not-applicable`，不花模型调用。 */
-  requestEventInterpretation: 'intelligence.macro.economicCalendar.requestEventInterpretation'
+  requestEventInterpretation: 'intelligence.macro.economicCalendar.requestEventInterpretation',
+  /**
+   * 手动触发丑牛补采（用户 2026-12-10）：读者在详情里按一下，**进自动那条队列**、下一拍派出去。
+   * 与自动同一个写入口与同一套校验；这里只是把到点时刻提到「现在」。
+   */
+  requestCalendarBackfill: 'intelligence.macro.economicCalendar.requestCalendarBackfill',
+  /** 读那一行三个查询入口的现状（有没有入口、排队中/已补/没查到）：行尾三态只认它。 */
+  readCalendarBackfillState: 'intelligence.macro.economicCalendar.readCalendarBackfillState',
+  /** 日历页「丑牛事业部」标题行的「补今天缺的」：今天该补的一次性入队，回**实际入队条数**。 */
+  requestTodayBackfill: 'intelligence.macro.economicCalendar.requestTodayBackfill'
 } as const
+
+/**
+ * 手动补采的三项（键与队列一一对应）：发布时刻 / 市场预期 / 官网。
+ * 顺序就是详情里三行的顺序，界面按这个顺序排，不另写一份。
+ */
+export const calendarBackfillItems = ['release-time', 'consensus', 'official-source'] as const
+export type CalendarBackfillItem = typeof calendarBackfillItems[number]
+
+/** 身份三段：与值回补、覆盖层同一套（页面那个每批轮换的 eventKey 存不住一条覆盖）。 */
+export type CalendarBackfillIdentity = Readonly<{ countryCode: string; metricKey: string; periodKey: string }>
+
+/**
+ * 一项的现状。`available` 是**显示判据**（与入队判据同一处给出）：false 就不给那颗图标。
+ * `state` 是行尾那三态：`idle`（还没查过）/ `queued` / `done`（带域名）/ `missed`。
+ */
+export type CalendarBackfillItemState = Readonly<{
+  item: CalendarBackfillItem
+  available: boolean
+  state: 'idle' | 'queued' | 'done' | 'missed'
+  domain?: string
+  /** 已有盘口/数据商值时点预期那颗：结果句要说清「并列显示、不覆盖」。 */
+  consensusKept?: boolean
+}>
+
+export type CalendarBackfillStateResult =
+  | Readonly<{ state: 'available'; items: readonly CalendarBackfillItemState[] }>
+  /** 这一条在标准表里找不到行（日期型会期行之外的事件）：没有队列可进，如实说不。 */
+  | Readonly<{ state: 'unavailable'; reasonCode: 'unknown-event' | 'read-failed' }>
+
+export type RequestCalendarBackfillInput = Readonly<{
+  identity: CalendarBackfillIdentity
+  /** 不传＝现在该查的那几项全查（详情顶部「整条让丑牛查一遍」）。 */
+  items?: readonly CalendarBackfillItem[]
+}>
+
+export type RequestCalendarBackfillResult = CalendarBackfillStateResult & Readonly<{ enqueued: number }>
+
+export type RequestTodayBackfillResult =
+  | Readonly<{ state: 'queued'; enqueued: number }>
+  | Readonly<{ state: 'unavailable'; reasonCode: 'read-failed' }>
 
 /** 解读的四种读者可见状态：有正文 / 该档不生成 / 生成过但失败了 / 还没有（这一份数据没生成过）。 */
 export type MacroCalendarInterpretationView =
