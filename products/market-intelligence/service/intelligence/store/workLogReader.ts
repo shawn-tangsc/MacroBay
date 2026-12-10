@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type ZodiacActorKey } from '../../../contracts/workLog'
+import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type ZodiacActorKey } from '../../../contracts/workLog'
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 import type { WorkLogStore } from './workLogStore'
 
@@ -18,7 +18,7 @@ export type WorkLogListItem = Readonly<{
   revision: number
   actorKey: ZodiacActorKey
   moduleId: string | null
-  eventKind: 'rule-trigger' | 'ai-action'
+  eventKind: WorkLogEventKind
   status: ReturnType<typeof workLogStatusesOf>[number]
   titleKey: string
   titleParams: Readonly<Record<string, unknown>>
@@ -113,7 +113,7 @@ export function createWorkLogReader(database: DatabaseSync): WorkLogReader {
       revision: Number(row.revision),
       actorKey: String(row.actor_key) as ZodiacActorKey,
       moduleId: row.module_id === null || row.module_id === undefined ? null : String(row.module_id),
-      eventKind: String(row.event_kind) as 'rule-trigger' | 'ai-action',
+      eventKind: String(row.event_kind) as WorkLogEventKind,
       status: String(row.status) as WorkLogListItem['status'],
       titleKey: String(row.title_key),
       titleParams: parseJson(row.title_params_json),

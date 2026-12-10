@@ -9,6 +9,8 @@ import type { MacroCalendarScheduleHealthService } from './macroCalendarSchedule
 import { backfillExpiredReleaseValues } from './marketCalendarReleaseValueBackfill'
 import { runWebMetadataTick } from './marketCalendarWebMetadataTick'
 import { createZodiacHallWriter } from './zodiacHallIndex'
+import { createWorkLogWritePoints } from '../store/workLogWritePoints'
+import { createWorkLogStore } from '../store/workLogStore'
 import { runWebBackfillTick } from './marketCalendarWebBackfillDispatch'
 
 type MacroCalendarManualRunResult =
@@ -140,6 +142,12 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
    * 建在这里而不是每拍 new 一个：`createZodiacHall` 会缓存建表状态，每拍新建等于每拍查一次 schema。
    */
   const webMetadataHall = deps.webMetadata === undefined ? undefined : createZodiacHallWriter(deps.webMetadata.database)
+  /**
+   * 殿页面读的是工作日志（`mi_work_log`），与上面那张薄索引不是一张表：两处都要有这一行，
+   * 否则「殿上看得见」只对一半（索引里有、feed 里没有）。
+   */
+  const webMetadataWorkLog = deps.webMetadata === undefined ? undefined
+    : createWorkLogWritePoints({ database: deps.webMetadata.database, workLog: createWorkLogStore(deps.webMetadata.database) })
   deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.handlerId, async (payload, context) => {
     /**
      * **诊断一行，不改判定**：18 次失败每次只用 88–243ms，而真发一次请求要 321–1476ms——
@@ -203,6 +211,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
         const outcome = await runWebMetadataTick(deps.webMetadata.database, {
           now: () => new Date(), store: deps.webMetadata.store, askAnalyst: deps.webMetadata.askAnalyst,
           ...(webMetadataHall === undefined ? {} : { hall: webMetadataHall }),
+          ...(webMetadataWorkLog === undefined ? {} : { workLog: webMetadataWorkLog }),
           ...(deps.webMetadata.timeoutMs === undefined ? {} : { timeoutMs: deps.webMetadata.timeoutMs }),
           ...(deps.log === undefined ? {} : { log: deps.log })
         })

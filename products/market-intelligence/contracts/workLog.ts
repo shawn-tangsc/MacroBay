@@ -29,7 +29,13 @@ export const zodiacActorKeys = [
 
 export type ZodiacActorKey = (typeof zodiacActorKeys)[number]
 
-export const workLogEventKinds = ['rule-trigger', 'ai-action'] as const
+/**
+ * 事件类型（一处定义）：
+ * - `rule-trigger`：规则越线的结论；`ai-action`：一次 AI 动作；
+ * - `web-backfill`：丑牛上网取证（补共识 / 补时刻 / 补官网）——用户 2026-12-10 要求这三类动作
+ *   也要在殿上看得见；它只写「有结果的尝试」，`no-means` 与「这一拍没轮到」不写。
+ */
+export const workLogEventKinds = ['rule-trigger', 'ai-action', 'web-backfill'] as const
 export type WorkLogEventKind = (typeof workLogEventKinds)[number]
 
 /**
@@ -46,6 +52,11 @@ export type WorkLogRuleTriggerStatus = (typeof workLogRuleTriggerStatuses)[numbe
  * 没有它，殿按 `work_key` 折叠后会永久显示「进行中」，一条永远跑不完的假活。
  */
 export const workLogAiActionStatuses = ['running', 'succeeded', 'failed', 'refused', 'abandoned'] as const
+/**
+ * 上网取证只有两态（用户 2026-12-10）：做成了 / 做了没成。没有 `running`——一次取证是一口气完成的，
+ * 也没有 `refused`/`abandoned`（没手段与没轮到根本不写这一行）。
+ */
+export const workLogWebBackfillStatuses = ['succeeded', 'failed'] as const
 export type WorkLogAiActionStatus = (typeof workLogAiActionStatuses)[number]
 
 export type WorkLogStatus = WorkLogRuleTriggerStatus | WorkLogAiActionStatus
@@ -65,7 +76,8 @@ export function workLogStatusesOf(kind: WorkLogEventKind): readonly WorkLogStatu
 }
 
 /** §5 的六个写点：一行日志由哪一处产生。登记表按它声明每只会写哪几个。 */
-export const workLogWritePoints = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6'] as const
+/** 写点编号（一处定义）：W7＝上网取证（补共识/时刻/官网），与 W4/W5 同为跨库事后补记。 */
+export const workLogWritePoints = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7'] as const
 export type WorkLogWritePoint = (typeof workLogWritePoints)[number]
 
 /**
@@ -76,7 +88,11 @@ export const workLogFieldMissingStates = ['empty', 'unavailable', 'not-in-window
 export type WorkLogFieldMissingState = (typeof workLogFieldMissingStates)[number]
 
 /** `detail_ref_json` 允许指向的东西；只放指针，不复制读数。 */
-export const workLogDetailRefKinds = ['run', 'snapshot', 'summary', 'edition', 'broadcast', 'table-row'] as const
+export const workLogDetailRefKinds = [
+  'run', 'snapshot', 'summary', 'edition', 'broadcast', 'table-row',
+  /** 上网取证的明细指针（用户 2026-12-10）：指向值回补/元数据审计里那一条尝试。 */
+  'web-backfill'
+] as const
 export type WorkLogDetailRefKind = (typeof workLogDetailRefKinds)[number]
 
 export type WorkLogPayloadField = Readonly<{
@@ -155,6 +171,15 @@ export type WorkLogEntryInput =
   | (WorkLogEntryEnvelope & Readonly<{
     eventKind: 'ai-action'
     status: WorkLogAiActionStatus
+    triggerRuleId?: string | null
+  }>)
+  /**
+   * 上网取证（补共识 / 补时刻 / 补官网）：一次尝试一行，`succeeded` / `failed` 两态
+   * （没手段与没轮到的尝试根本不该走到这里）。明细在指针后面，正文不进日志。
+   */
+  | (WorkLogEntryEnvelope & Readonly<{
+    eventKind: 'web-backfill'
+    status: (typeof workLogWebBackfillStatuses)[number]
     triggerRuleId?: string | null
   }>)
 

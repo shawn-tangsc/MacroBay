@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
 import { recordWebBackfillHallEntry } from './webBackfillHallEntry'
 import type { ZodiacHallWriter } from './zodiacHallIndex'
+import type { WorkLogWritePoints } from '../store/workLogWritePoints'
 import {
   dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
   timeBackfillEligibility, webMetadataPolicy, writeWebBackfillReleaseTime, type WebMetadataField, type WebMetadataRow
@@ -108,6 +109,8 @@ export async function runWebMetadataTick(
     store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
     /** 殿上那一行：一次尝试一行，`no-means` 不写（用户 2026-12-10）。 */
     hall?: ZodiacHallWriter
+    /** 工作日志那一点（殿页面读的 feed）：与殿索引各记一行，两边都看得到。 */
+    workLog?: Pick<WorkLogWritePoints, 'webBackfillRecorded'>
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<WebMetadataTickOutcome> {
   ensureWebMetadataTable(database)
@@ -125,6 +128,8 @@ async function dispatchOne(
   input: Readonly<{ now: () => Date; askAnalyst: WebMetadataAnalyst; timeoutMs?: number
     store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
     hall?: ZodiacHallWriter
+    /** 工作日志那一点（殿页面读的 feed）：与殿索引各记一行，两边都看得到。 */
+    workLog?: Pick<WorkLogWritePoints, 'webBackfillRecorded'>
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<NonNullable<WebMetadataTickOutcome['dispatched']> | undefined> {
   const due = dueWebMetadata(database, nowMs).slice(0, webMetadataTickPolicy.maximumPerTick)
@@ -144,6 +149,8 @@ async function dispatchRow(
     store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
     /** 殿上那一行：一次尝试一行，`no-means` 不写（用户 2026-12-10）。 */
     hall?: ZodiacHallWriter
+    /** 工作日志那一点（殿页面读的 feed）：与殿索引各记一行，两边都看得到。 */
+    workLog?: Pick<WorkLogWritePoints, 'webBackfillRecorded'>
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<NonNullable<WebMetadataTickOutcome['dispatched']> | undefined> {
   const attemptedAt = new Date(nowMs).toISOString()
@@ -167,6 +174,13 @@ async function dispatchRow(
   const recordHall = (outcome: Parameters<typeof recordWebBackfillHallEntry>[0]['outcome']): void => {
     recordWebBackfillHallEntry({ writer: input.hall, action: 'release-time', objectKey: row.eventKey,
       attemptedAt, outcome, detailTable: webMetadataPolicy.table, detailId: row.eventKey })
+    // 殿页面读的是工作日志：同一件事两边都记一行（幂等按 work_key + occurredAt，重复补记不追加）。
+    input.workLog?.webBackfillRecorded({
+      action: 'release-time', objectKey: row.eventKey, occurredAt: attemptedAt,
+      state: outcome.state,
+      ...(outcome.state === 'failed' ? { reasonCode: outcome.reasonCode } : {}),
+      ...(outcome.state === 'done' && outcome.domain !== undefined ? { domain: outcome.domain } : {})
+    })
   }
 
   const controller = new AbortController()

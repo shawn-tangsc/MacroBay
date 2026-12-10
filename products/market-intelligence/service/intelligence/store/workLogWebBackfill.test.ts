@@ -1,0 +1,71 @@
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it } from 'vitest'
+
+import { createZodiacHall, createZodiacHallWriter } from '../macro-calendar/zodiacHallIndex'
+import { recordWebBackfillHallEntry } from '../macro-calendar/webBackfillHallEntry'
+import { createWorkLogWritePoints } from './workLogWritePoints'
+import { createWorkLogStore } from './workLogStore'
+
+/**
+ * **丑牛的上网取证进殿**（用户 2026-12-10：「它的动作都记录了吗、能被十二生肖殿获取显示吗」）。
+ *
+ * 殿页面读的是工作日志（与播报、分析运行同一条 feed），所以「补共识 / 补时刻 / 补官网」
+ * 也要各写一行，actor 是丑牛：一次尝试一行，同一次尝试重复补记不追加，重试另起一行。
+ * 事件类型单独一档 `web-backfill`，标题另有中英文案（挂在丑牛那份 titleKeys 下）。
+ */
+const openDatabase = (): DatabaseSync => {
+  const database = new DatabaseSync(':memory:')
+  createWorkLogStore(database)
+  return database
+}
+
+describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () => {
+  it('成功的补时刻：一行、丑牛、事件类型是 web-backfill、标题走它自己那一份文案', () => {
+    const database = openDatabase()
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    expect(write.webBackfillRecorded({ action: 'release-time', objectKey: 'US|US.FOMC.2026-12-09|x|y',
+      occurredAt: '2026-12-09T12:00:00.000Z', state: 'done', domain: 'www.federalreserve.gov' })).toBe(true)
+
+    const rows = database.prepare(`select actor_key, event_kind, status, title_key, work_key, occurred_at
+      from mi_work_log`).all() as Array<Record<string, unknown>>
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ actor_key: 'zodiac-ox', event_kind: 'web-backfill', status: 'succeeded',
+      title_key: 'pages.intelligence.portal.dashboard.workLog.title.ox.webBackfill',
+      work_key: 'web-backfill:release-time:US|US.FOMC.2026-12-09|x|y' })
+    database.close()
+  })
+
+  it('没补到：也有一行，状态是失败（不冒充成功）', () => {
+    const database = openDatabase()
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
+      occurredAt: '2026-12-09T12:30:00.000Z', state: 'failed', reasonCode: 'not-found' })
+    const row = database.prepare(`select status from mi_work_log`).get() as { status: string }
+    expect(row.status).toBe('failed')
+    database.close()
+  })
+
+  it('同一次尝试重复补记：只写一次；重试（另一个时刻）才多一行', () => {
+    const database = openDatabase()
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const entry = { action: 'release-time' as const, objectKey: 'k', occurredAt: '2026-12-09T12:00:00.000Z',
+      state: 'done' as const }
+    expect(write.webBackfillRecorded(entry)).toBe(true)
+    expect(write.webBackfillRecorded(entry), '同一次尝试补记两次只留一行').toBe(false)
+    expect(write.webBackfillRecorded({ ...entry, occurredAt: '2026-12-09T13:00:00.000Z' })).toBe(true)
+    const rows = database.prepare(`select revision from mi_work_log order by revision`).all() as Array<{ revision: number }>
+    expect(rows.map((row) => row.revision)).toEqual([1, 2])
+    database.close()
+  })
+
+  it('殿索引也能显示这一类：同一次尝试一行、重试另起一行', () => {
+    const database = openDatabase()
+    const index = createZodiacHall(database)
+    const writer = createZodiacHallWriter(database, () => undefined)
+    recordWebBackfillHallEntry({ writer, action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
+      attemptedAt: '2026-12-09T12:30:00.000Z', outcome: { state: 'failed', reasonCode: 'not-found' },
+      detailTable: 'mi_calendar_web_backfill', detailId: 'US|US.CPI.NSA.YOY|2026-11' })
+    expect(index.list({ kind: 'web-backfill' })).toHaveLength(1)
+    database.close()
+  })
+})

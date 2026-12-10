@@ -3,7 +3,7 @@ export const workLogText = {
   'zh-CN': {
     title: {
       rat: { ruleTrigger: '子鼠 · 市场状态 · 规则触发', aiAction: '子鼠 · 市场状态 · 动作' },
-      ox: { aiAction: '丑牛 · 日历播报 · 动作' },
+      ox: { aiAction: '丑牛 · 日历播报 · 动作', webBackfill: '丑牛 · 网上取证 · 动作' },
       tiger: { ruleTrigger: '寅虎 · 恐惧贪婪 · 规则触发', aiAction: '寅虎 · 恐惧贪婪 · 动作' },
       rabbit: { aiAction: '卯兔 · 每日简报 · 动作' },
       dragon: { aiAction: '辰龙 · 宏观发布 · 动作' },
@@ -75,7 +75,7 @@ export const workLogText = {
   'en-US': {
     title: {
       rat: { ruleTrigger: 'Rat · Market state · rule fired', aiAction: 'Rat · Market state · action' },
-      ox: { aiAction: 'Ox · Calendar broadcast · action' },
+      ox: { aiAction: 'Ox · Calendar broadcast · action', webBackfill: 'Ox · Web evidence · action' },
       tiger: { ruleTrigger: 'Tiger · Fear & greed · rule fired', aiAction: 'Tiger · Fear & greed · action' },
       rabbit: { aiAction: 'Rabbit · Daily briefing · action' },
       dragon: { aiAction: 'Dragon · Macro release · action' },

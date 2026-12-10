@@ -5,6 +5,7 @@ import {
   workLogAiActionStatuses,
   zodiacActorKeys,
   workLogEventKinds,
+  workLogWebBackfillStatuses,
   workLogPolicy,
   workLogRuleTriggerStatuses,
   workLogStatusesOf,
@@ -12,6 +13,7 @@ import {
   type WorkLogActorStatus,
   type WorkLogAppendedEntry,
   type WorkLogEntryInput,
+  type WorkLogEventKind,
   type ZodiacActorKey
 } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
@@ -36,6 +38,7 @@ function sqlList(values: readonly string[]): string {
 }
 
 const EVENT_KINDS_SQL = sqlList(workLogEventKinds)
+const WEB_BACKFILL_STATUSES_SQL = sqlList(workLogWebBackfillStatuses)
 const RULE_TRIGGER_STATUSES_SQL = sqlList(workLogRuleTriggerStatuses)
 const AI_ACTION_STATUSES_SQL = sqlList(workLogAiActionStatuses)
 const ACTOR_KEYS_SQL = sqlList(zodiacActorKeys)
@@ -64,7 +67,8 @@ export function createWorkLogSchema(database: DatabaseSync): void {
       event_kind             TEXT    NOT NULL CHECK (event_kind IN (${EVENT_KINDS_SQL})),
       status                 TEXT    NOT NULL CHECK (
                                (event_kind = 'rule-trigger' AND status IN (${RULE_TRIGGER_STATUSES_SQL}))
-                            OR (event_kind = 'ai-action'    AND status IN (${AI_ACTION_STATUSES_SQL}))),
+                            OR (event_kind = 'ai-action'    AND status IN (${AI_ACTION_STATUSES_SQL}))
+                            OR (event_kind = 'web-backfill' AND status IN (${WEB_BACKFILL_STATUSES_SQL}))),
       actor_key              TEXT    NOT NULL CHECK (actor_key IN (${ACTOR_KEYS_SQL})),
       module_id              TEXT,
       trigger_rule_id        TEXT,
@@ -123,7 +127,7 @@ export type WorkLogStore = Readonly<{
     beforeSeq?: number | null
     limit?: number
     actorKeys?: readonly ZodiacActorKey[]
-    eventKinds?: readonly ('rule-trigger' | 'ai-action')[]
+    eventKinds?: readonly WorkLogEventKind[]
   }>) => WorkLogPage
   /** 抽屉：整条 revision 链（设计 §8 / 架构师 `6d12b97` §8）。 */
   detail: (workKey: string) => WorkLogDetail
@@ -243,7 +247,8 @@ function rebuildWorkLogTable(database: DatabaseSync): void {
       event_kind             TEXT    NOT NULL CHECK (event_kind IN (${EVENT_KINDS_SQL})),
       status                 TEXT    NOT NULL CHECK (
                                (event_kind = 'rule-trigger' AND status IN (${RULE_TRIGGER_STATUSES_SQL}))
-                            OR (event_kind = 'ai-action'    AND status IN (${AI_ACTION_STATUSES_SQL}))),
+                            OR (event_kind = 'ai-action'    AND status IN (${AI_ACTION_STATUSES_SQL}))
+                            OR (event_kind = 'web-backfill' AND status IN (${WEB_BACKFILL_STATUSES_SQL}))),
       actor_key              TEXT    NOT NULL CHECK (actor_key IN (${ACTOR_KEYS_SQL})),
       module_id              TEXT,
       trigger_rule_id        TEXT,

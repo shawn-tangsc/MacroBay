@@ -93,11 +93,16 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
         }
       ]
     },
-    writePoints: ['W5'],
-    eventKinds: ['ai-action'],
-    titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.ox.aiAction'],
-    detailRef: ['broadcast'],
-    explicitlyExcluded: '不复制播报正文与对象名列表（明细表已有）；不把失败行改写成成功行——失败是发生过的事实。'
+    writePoints: ['W5', 'W7'],
+    eventKinds: ['ai-action', 'web-backfill'],
+    titleKeys: [
+      'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction',
+      // 上网取证（补共识 / 补时刻 / 补官网）：一次尝试一行，用户 2026-12-10 要求殿上看得见。
+      'pages.intelligence.portal.dashboard.workLog.title.ox.webBackfill'
+    ],
+    detailRef: ['broadcast', 'web-backfill'],
+    explicitlyExcluded: '不复制播报正文与对象名列表（明细表已有）；不把失败行改写成成功行——失败是发生过的事实；'
+      + '上网取证只记「哪条事件、补什么、成没成、从哪个域名」，不复制页面原文（那是审计证据，不在日志里再存一份）。'
   },
   {
     actorKey: 'zodiac-tiger',

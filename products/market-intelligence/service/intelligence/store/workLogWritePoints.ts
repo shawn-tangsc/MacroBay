@@ -63,6 +63,21 @@ export type WorkLogWritePoints = Readonly<{
   /** W5：日历播报落库之后补记一行（`broadcast:<批 id>`）。同上，跨库、事后补。 */
   broadcastSaved: (entry: Readonly<{ batchId: string; occurredAt: string; failureCode?: string }>) => boolean
   /**
+   * **W7：丑牛上网取证**（用户 2026-12-10）：补共识 / 补时刻 / 补官网，一次尝试一行。
+   * 与 W4/W5 同一种做法——跨库、事后补、业务成功即算成功，日志写失败只记具名日志、绝不回滚。
+   * 幂等键是（`work_key`, `occurred_at`）：同一次尝试重复补记不追加，重试换时刻就是新的一行
+   * （殿上因此看得到「试了 3 次」）。
+   */
+  webBackfillRecorded: (entry: Readonly<{
+    action: 'consensus' | 'release-time' | 'official-source'
+    objectKey: string
+    occurredAt: string
+    state: 'done' | 'failed'
+    /** 失败时的原因码；`done` 不带。 */
+    reasonCode?: string
+    domain?: string
+  }>) => boolean
+  /**
    * 启动对账：扫出「业务行在、殿上那一行不在」的，补一行。与 W6 共用同一个补记入口，
    * 幂等键仍是 `work_key:revision`——已经有的行不重复写。
    */
@@ -91,8 +106,9 @@ export function workLogActorForTrigger(triggerKey: string, moduleId?: string | n
 }
 
 /** 这只登记过哪一种事件的标题键（每只每种事件一个，见 `workLogActors.ts`）。 */
-function titleKeyOf(actorKey: ZodiacActorKey, eventKind: 'rule-trigger' | 'ai-action'): string | undefined {
-  const suffix = eventKind === 'rule-trigger' ? '.ruleTrigger' : '.aiAction'
+function titleKeyOf(actorKey: ZodiacActorKey,
+  eventKind: 'rule-trigger' | 'ai-action' | 'web-backfill'): string | undefined {
+  const suffix = eventKind === 'rule-trigger' ? '.ruleTrigger' : eventKind === 'ai-action' ? '.aiAction' : '.webBackfill'
   return workLogActorOf(actorKey).titleKeys.find((key) => key.endsWith(suffix))
 }
 
@@ -274,6 +290,46 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     }
   }
 
+
+  /**
+   * W7：上网取证那一行。**只写有结果的尝试**（`no-means` 与「这一拍没轮到」由调用方不调用，
+   * 这里再挡一次）；幂等按（work_key, occurredAt）判，不按 revision——同一拍补记两次只留一行。
+   */
+  function webBackfillRecorded(input: Parameters<WorkLogWritePoints['webBackfillRecorded']>[0]): boolean {
+    // 丑牛的角色键是 `calendarBroadcast`；`agentRoles` 里它对应的 actorKey 就是 `zodiac-ox`。
+    const actorKey = 'zodiac-ox' as const
+    if (actorKey === undefined) return false
+    const titleKey = titleKeyOf(actorKey, 'web-backfill')
+    if (titleKey === undefined) return false
+    const workKey = `web-backfill:${input.action}:${input.objectKey}`
+    const seen = database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? and occurred_at=? limit 1`)
+      .get(workKey, input.occurredAt) !== undefined
+    if (seen) return false
+    try {
+      workLog.appendWorkLog({
+        workKey,
+        revision: nextRevision(workKey),
+        actorKey,
+        occurredAt: input.occurredAt,
+        recordedAt: input.occurredAt,
+        detailRef: { action: input.action, objectKey: input.objectKey,
+          ...(input.reasonCode === undefined ? {} : { reasonCode: input.reasonCode }),
+          ...(input.domain === undefined ? {} : { domain: input.domain }) },
+        moduleId: 'market-intelligence',
+        payload: {},
+        eventKind: 'web-backfill',
+        status: input.state === 'done' ? 'succeeded' : 'failed',
+        titleKey,
+        triggerRuleId: null
+      })
+      return true
+    } catch (error) {
+      // 与 W4/W5 同一条：取证已经成功，日志写不进去只是日志的事。
+      console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey, message: error instanceof Error ? error.message : String(error) })
+      return false
+    }
+  }
+
   return Object.freeze({
     triggerDecided,
     runRunning: (runId, startedAt) => runEvent(runId, { status: 'running', occurredAt: startedAt, recordedAt: startedAt }),
@@ -310,6 +366,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       })
     },
     briefingSaved: (entry) => withActivity({ actorKey: 'zodiac-rabbit', workKey: `briefing:${entry.key}`, step: 'persisting' }, () => businessRow({ key: `briefing:${entry.key}`, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key } })),
+    webBackfillRecorded,
     broadcastSaved: (entry) => withActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
       key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
       detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
