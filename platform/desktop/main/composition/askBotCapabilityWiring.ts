@@ -7,8 +7,7 @@ import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
 import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
-import { createAskBot, createAskBotTool } from '../bypassEmbed/bypassEmbedAskBot'
-import { recordAskBotRun } from './askBotRecordSink'
+import { createAskBot, createAskBotTool, listAskBotWorkflowNames } from '../bypassEmbed/bypassEmbedAskBot'
 import { mapDshInvocationToAskBot } from '../bypassEmbed/bypassEmbedAskBotInvoke'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
@@ -62,14 +61,13 @@ export async function provisionAskBotAfterReady(
     }),
     // 40 秒窗口没拿到 → 这一单的投递权归这里：直投回 origin 那条聊天，只投一次。
     deliverAsync: async (input) => {
-      await deliverAskBotResult({
+      const result = await deliverAskBotResult({
         requestKey: input.requestKey,
         text: input.text,
         log: (event, fields) => log(event, fields)
       })
+      return result === 'delivered' ? { ok: true as const } : { ok: false as const, code: result }
     },
-    // 记录端口（§12）：产品侧注册实现；未注册就 no-op + 具名日志，交付照发。
-    recordSink: async (entry) => { await recordAskBotRun(entry, log) },
     record: (entry) => {
       // 这一版没有落库目标：ds-bot 0.4.3 与我们的库里都没有 ai_token_usage 这张表
       // （grep `task_kind` / `ai_token_usage` 在两边都是 0 命中）。先落一条结构化日志，
@@ -87,7 +85,7 @@ export async function provisionAskBotAfterReady(
 
   const endpoint = await startAskBotMcpServer({
     // 只有祖师爷拿得到这个工具：能力项只赋给它（callerBotId 就是它——令牌即身份）。
-    tools: channelBotId === undefined ? [] : [createAskBotTool(askBot, channelBotId) as never]
+    tools: channelBotId === undefined ? [] : [createAskBotTool(askBot, channelBotId, listAskBotWorkflowNames) as never]
   })
 
   await provisionAskBotCapability({ post: poster.post, endpoint, channelBotId, log })
