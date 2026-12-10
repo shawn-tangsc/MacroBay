@@ -116,7 +116,9 @@ export function legacyZodiacPersonaPrefixes(role: AgentRole): readonly string[] 
  */
 export function zodiacPresetPersona(role: AgentRole, language: AppLanguage = 'zh-CN'): string {
   const base = zodiacRolePersona(role, language)
-  return isPublicationRole(role) ? `${base}\n\n${renderPublicationWritingBlock()}` : base
+  const withWriting = isPublicationRole(role) ? `${base}\n\n${renderPublicationWritingBlock()}` : base
+  // 专职写手的写法差异只有这一句；产品侧与旁路侧共用它，不各写一份。
+  return role.personaLine === undefined ? withWriting : `${withWriting}\n\n${role.personaLine}`
 }
 
 export function buildZodiacAgentSeed(

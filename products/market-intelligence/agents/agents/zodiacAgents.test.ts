@@ -123,7 +123,10 @@ describe('十二生肖智能体', () => {
     // 既有四条：一个字段都不动（用户 2026-12-05：宏观事件分析师、舆情分析师暂时不要删）。
     expect(ids).toEqual(expect.arrayContaining(['crypto-market-analyst', 'macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']))
     // 2026-12-10 加：日历取证员（一次性任务）在四条内置助手与 12 生肖之外，单独一只。
-    expect(ids).toHaveLength(17)
+    // 手写的那几条（不在角色表里）＋ 全表：数字从来源算，不写死。
+    const handWritten = ids.filter((id) => !allAgentRoles.some((role) => role.agentId === id))
+    expect(handWritten).toHaveLength(5)
+    expect(ids).toHaveLength(handWritten.length + allAgentRoles.length)
     for (const role of agentRoles) {
       const registered = marketIntelligenceAgents.find((agent) => agent.id === role.agentId)
       expect(registered, role.agentId).toBeDefined()
@@ -133,12 +136,12 @@ describe('十二生肖智能体', () => {
       expect(registered!.seedOnStartup).toBe(true)
     }
     // 反过来：除既有四条之外，注册表里每条都必须是表里的一行（手写第二份即红）。
-    const tableIds = new Set(agentRoles.map((role) => role.agentId))
+    const tableIds = new Set(allAgentRoles.map((role) => role.agentId))
     for (const id of ids) {
       // 四个内置助手 + 日历取证员（2026-12-10，一次性任务）都是 12 行表之外的**已知**非生肖智能体。
       if (['crypto-market-analyst', 'macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor',
         'calendar-evidence-scout'].includes(id)) continue
-      expect(tableIds.has(id), `${id} 不在 12 行表里`).toBe(true)
+      expect(tableIds.has(id), `${id} 不在角色表里`).toBe(true)
     }
   })
 
@@ -411,15 +414,32 @@ describe('十二生肖智能体', () => {
     })
   })
 
+  it('每个角色的 seedModule 文件都存在（路径是字符串，tsc 抓不到缺文件）', () => {
+    // productAgents 里是 `./agents/agents/<zodiac|writer>/<key>` 这种字符串路径；
+    // 少一个壳文件 tsc 全绿、启动时才炸。这里按同一规则还原路径并核对实体。
+    const agentsDir = import.meta.dirname // 本文件就在 agents/agents 下，壳也在这里的子目录
+    for (const role of allAgentRoles) {
+      const key = role.agentId.startsWith('zodiac-')
+        ? role.agentId.replace(/^zodiac-/u, '')
+        : role.agentId.replace(/^publish-writer-/u, '')
+      const dir = role.agentId.startsWith('zodiac-') ? 'zodiac' : 'writer'
+      expect(existsSync(join(agentsDir, dir, `${key}.ts`)), `${role.agentId} 缺壳文件 ${dir}/${key}.ts`).toBe(true)
+    }
+  })
+
   it('写手 id 只在 WRITER_ID_BY_STYLE 与角色表里出现，别处写死即红（Q0.5 解析必须读那张表）', () => {
     // 一处定义：技能、工作流、记录都不许各写一份 style→id。
     const roots = ['products/market-intelligence', 'platform/desktop/main']
     const allowedSuffixes = [
       '/products/market-intelligence/contracts/agentRoles.ts',
-      '/agents/agents/zodiacAgents.test.ts'
+      '/agents/agents/zodiacAgents.test.ts',
+      // 每个写手一个薄壳文件，壳里必须点名自己那一行（与十二生肖同形）。
+      '/agents/agents/writer/'
     ]
     const root = join(import.meta.dirname, '..', '..', '..', '..')
-    const isAllowed = (path: string): boolean => allowedSuffixes.some((suffix) => path.endsWith(suffix))
+    // 壳文件是「目录下任意文件」，用 includes；其余是两个精确文件，用 endsWith。
+    const isAllowed = (path: string): boolean =>
+      path.includes('/agents/agents/writer/') || allowedSuffixes.some((suffix) => path.endsWith(suffix))
     const hits: string[] = []
     const walk = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -441,7 +461,7 @@ describe('十二生肖智能体', () => {
     // 「AI（直连）」那一栏显示的是旁路侧的 bot；预置与名单都由构建期脚本从这张表渲染，
     // 平台不手写第二份。缺一条生肖、或 name/order/skill 与表不一致，这条就红。
     expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))).toHaveLength(12)
-    for (const role of agentRoles) {
+    for (const role of allAgentRoles) {
       const preset = BYPASS_PRESETS.find((entry) => entry.id === role.agentId)
       expect(preset, `${role.agentId} 不在旁路预置里`).toBeDefined()
       expect(preset!.name).toBe(role.title)
@@ -454,10 +474,10 @@ describe('十二生肖智能体', () => {
     }
     // 反过来：名单里除手写那三条外，每条都必须是这张表里的一行（手写第二份即红）。
     const handWritten = new Set(['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'])
-    const tableIds = new Set(agentRoles.map((role) => role.agentId))
+    const tableIds = new Set(allAgentRoles.map((role) => role.agentId))
     for (const id of ENABLED_ROSTER_IDS) {
       if (handWritten.has(id)) continue
-      expect(tableIds.has(id), `${id} 不在 12 行表里`).toBe(true)
+      expect(tableIds.has(id), `${id} 不在角色表里`).toBe(true)
     }
   })
 
@@ -575,7 +595,7 @@ describe('十二生肖智能体', () => {
 
   it('does not hard-code any zodiac agent in the registry source (it must come from the table)', () => {
     const source = readFileSync(join(import.meta.dirname, '..', '..', 'contracts', 'productAgents.ts'), 'utf8')
-    expect(source).toContain('agentRoles.map')
+    expect(source).toContain('allAgentRoles.map')
     for (const role of agentRoles) expect(source, role.agentId).not.toContain(role.agentId)
   })
 })

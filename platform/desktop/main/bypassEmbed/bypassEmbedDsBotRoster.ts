@@ -79,9 +79,20 @@ export const ENABLED_ZODIAC_IDS: readonly string[] = BYPASS_PRESETS
   .map((preset) => preset.id)
   .filter((id) => id.startsWith('zodiac-'))
 
+/**
+ * 四个专职写手（用户 2026-12-11：一帖一群的群成员必须是 bot，写法档位拉不进群）。
+ *
+ * 它们**不是生肖**（不进十二格），所以不能靠 `zodiac-` 前缀筛进来；前缀是唯一判据，
+ * 写手 id 一律 `publish-writer-`——名单仍由预置派生，不在这里手写第二份。
+ */
+export const ENABLED_WRITER_IDS: readonly string[] = BYPASS_PRESETS
+  .map((preset) => preset.id)
+  .filter((id) => id.startsWith('publish-writer-'))
+
 export const ENABLED_ROSTER_IDS: readonly string[] = [
   ...HAND_WRITTEN_ROSTER_IDS,
-  ...ENABLED_ZODIAC_IDS
+  ...ENABLED_ZODIAC_IDS,
+  ...ENABLED_WRITER_IDS
 ]
 
 /** 建 bot 需要的全部字段（payload 形状照它的 create-bot）。 */

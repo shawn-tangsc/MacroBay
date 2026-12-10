@@ -1,6 +1,6 @@
 import type { ProductAgentRegistration } from '../../../platform/product-manifest'
 
-import { agentRoles } from './agentRoles'
+import { allAgentRoles } from './agentRoles'
 
 /**
  * 本产品的内置智能体声明（清单里的 `agents`）。
@@ -113,11 +113,14 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
    * 所以申猴（重点舆情）、辰龙（宏观发布）是**新增**入口，旧的两个不动——同一个能力因此有两个入口，
    * 这是用户拍板的现实，不是重复实现，别当 bug 删。
    */
-  ...agentRoles.map((role): ProductAgentRegistration => ({
+  ...allAgentRoles.map((role): ProductAgentRegistration => ({
     id: role.agentId,
     title: role.title,
     description: role.description,
-    seedModule: `./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`,
+    // 生肖的壳在 `zodiac/`，四个专职写手的壳在 `writer/`（名字一眼对得上，不用再算一遍）。
+    seedModule: role.agentId.startsWith('zodiac-')
+      ? `./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`
+      : `./agents/agents/writer/${role.agentId.replace(/^publish-writer-/u, '')}`,
     seedOnStartup: true,
     skillIds: [...role.skillIds],
     toolIds: [...role.toolIds],
