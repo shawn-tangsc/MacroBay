@@ -8,6 +8,9 @@ import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { createOxDivisionMember } from '../../../../contracts/oxDivision'
+import { oxDivisionLastActionKeys } from '../../../../service/intelligence/macro-calendar/oxDivisionMemberStore'
+
+const createdAt = '2026-12-10T00:00:00.000Z'
 import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
 
@@ -51,7 +54,8 @@ function render(feed: WorkLogFeedState, extra: Partial<Parameters<typeof ZodiacH
 
 describe('每个 hall 文案键中英都解析得出（A2 守卫）', () => {
   it('缺一条就会红——裸键已经坑过一次（整页空白）', () => {
-    for (const key of Object.values(HALL_TEXT_KEYS)) {
+    // 小弟的「最近一次动作」是存储那一侧给的键 + 参数（可见文案零字面量），一起守。
+    for (const key of [...Object.values(HALL_TEXT_KEYS), ...Object.values(oxDivisionLastActionKeys)]) {
       expect(resolveProductTextKey('zh-CN', key), `中文缺键：${key}`).not.toBe('')
       expect(resolveProductTextKey('en-US', key), `英文缺键：${key}`).not.toBe('')
     }
@@ -132,10 +136,10 @@ describe('丑牛事业部（用户 2026-12-10：丑牛的一切只在组里）',
   it('组长是丑牛；小弟条目有名字、职责、状态、最近动作，并按状态排序', () => {
     const view = render(idle({ items: [...ox, rabbit] }), {
       divisionMembers: [
-        createOxDivisionMember({ memberId: 'm-idle', name: '取证员甲', duty: '补共识', status: 'idle' }),
-        createOxDivisionMember({ memberId: 'm-working', name: '取证员乙', duty: '补时刻', status: 'working',
-          lastActionAt: '2026-12-10T09:00:00.000Z', lastActionSummary: '补到 19:00' }),
-        createOxDivisionMember({ memberId: 'm-done', name: '取证员丙', duty: '补官网', status: 'done',
+        createOxDivisionMember({ memberId: 'm-idle', name: '取证员甲', duty: '补共识', createdAt, status: 'idle' }),
+        createOxDivisionMember({ memberId: 'm-working', name: '取证员乙', duty: '补时刻', createdAt, status: 'working',
+          lastActionAt: '2026-12-10T09:00:00.000Z', lastActionKey: oxDivisionLastActionKeys.done }),
+        createOxDivisionMember({ memberId: 'm-done', name: '取证员丙', duty: '补官网', createdAt, status: 'done',
           lastActionAt: '2026-12-10T07:00:00.000Z' })
       ]
     })
@@ -152,11 +156,50 @@ describe('丑牛事业部（用户 2026-12-10：丑牛的一切只在组里）',
     expect(members[2]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusDone))
   })
 
+  it('④ 已归档的小弟收进「已归档」折叠区、灰行显示，不是删掉（改成删除即红）', () => {
+    const view = render(idle({ items: [rabbit] }), {
+      divisionMembers: [
+        createOxDivisionMember({ memberId: 'm-live', name: '在用的', duty: '补时刻', createdAt }),
+        createOxDivisionMember({ memberId: 'm-old', name: '归档的', duty: '补共识', createdAt,
+          status: 'archived', archivedAt: '2026-12-10T01:00:00.000Z',
+          lastActionAt: '2026-11-01T01:00:00.000Z' })
+      ]
+    })
+    const division = view.querySelector('[data-division="ox"]')!
+    // 在用的那条还在小弟列表里；归档的那条不在「在用」列表。
+    const liveMembers = [...division.querySelectorAll('.zodiac-hall__member')]
+      .filter((row) => !row.classList.contains('zodiac-hall__member--archived'))
+    expect(liveMembers.map((row) => row.getAttribute('data-member'))).toEqual(['m-live'])
+    // 归档区存在、标题走文案键、行是灰的（样式钩子），而且**还在 DOM 里**。
+    const archived = division.querySelector('[data-archived="ox"]')
+    expect(archived).not.toBeNull()
+    expect(archived!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionArchived, { count: 1 }).split(' · ')[0]!)
+    const row = archived!.querySelector('.zodiac-hall__member--archived')
+    expect(row).not.toBeNull()
+    expect(row!.getAttribute('data-member')).toBe('m-old')
+    expect(row!.textContent).toContain('归档的')
+    expect(row!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusArchived))
+    // 小组里没有归档条目时整块不渲染（不铺空态）。
+    const noArchive = render(idle({ items: [rabbit] }), { divisionMembers: [liveMembers.length ? createOxDivisionMember({ memberId: 'm-live', name: '在用的', duty: '补时刻', createdAt }) : createOxDivisionMember({ memberId: 'm-x', name: 'x', duty: 'y', createdAt })] })
+    expect(noArchive.querySelector('[data-archived="ox"]')).toBeNull()
+  })
+
   it('组里当天空了就写一行「今天没有动作」，没有小弟写「还没有小弟」', () => {
     const view = render(idle({ items: [rabbit] }))
     const division = view.querySelector('[data-division="ox"]')!
     expect(division.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionNoActions))
     expect(division.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionNoMembers))
+  })
+
+  it('已放弃的小弟有自己的状态词，不混成「待命」', () => {
+    const view = render(idle({ items: [rabbit] }), {
+      divisionMembers: [createOxDivisionMember({ memberId: 'm-gave-up', name: '放弃的', duty: '补共识', createdAt,
+        status: 'abandoned', attempts: 6, lastActionKey: oxDivisionLastActionKeys.gaveUp,
+        lastActionParams: { attempts: 6 }, lastActionAt: '2026-12-10T09:00:00.000Z' })]
+    })
+    const row = view.querySelector('[data-member="m-gave-up"]')!
+    expect(row.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusAbandoned))
+    expect(row.textContent).toContain(t(oxDivisionLastActionKeys.gaveUp, { attempts: 6 }))
   })
 
   it('组收起后外层仍不残留丑牛的行', () => {

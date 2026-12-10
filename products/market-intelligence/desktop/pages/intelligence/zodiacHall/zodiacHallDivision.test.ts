@@ -4,6 +4,8 @@ import { createOxDivisionMember, OX_DIVISION_GROUP_KEY, OX_DIVISION_LEAD_AGENT_I
 import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 import { splitHallRows } from './zodiacHallDivision'
 
+const createdAt = '2026-12-10T00:00:00.000Z'
+
 /**
  * 「丑牛事业部」的切分判据（用户 2026-12-10）：丑牛的一切只在组里，外层一条不留。
  *
@@ -34,7 +36,7 @@ describe('殿里的丑牛事业部切分', () => {
   })
 
   it('keeps a member whose group or lead is missing out of the division — no cross-group rows', () => {
-    const good = createOxDivisionMember({ memberId: 'm-1', name: '取证员甲', duty: '补共识' })
+    const good = createOxDivisionMember({ memberId: 'm-1', name: '取证员甲', duty: '补共识', createdAt })
     const wrongGroup = { ...good, memberId: 'm-2', groupKey: 'someone-else' as never }
     const wrongLead = { ...good, memberId: 'm-3', leadAgentId: 'zodiac-dragon' as never }
     const split = splitHallRows([], [good, wrongGroup, wrongLead])
@@ -43,17 +45,27 @@ describe('殿里的丑牛事业部切分', () => {
 
   it('sorts members working → idle → done, then by latest action, then by id', () => {
     const split = splitHallRows([], [
-      createOxDivisionMember({ memberId: 'm-idle', name: '待命的小弟', duty: '等活', status: 'idle' }),
-      createOxDivisionMember({ memberId: 'm-done', name: '干完的小弟', duty: '收工', status: 'done',
+      createOxDivisionMember({ memberId: 'm-idle', name: '待命的小弟', duty: '等活', createdAt, status: 'idle' }),
+      createOxDivisionMember({ memberId: 'm-done', name: '干完的小弟', duty: '收工', createdAt, status: 'done',
         lastActionAt: '2026-12-10T07:00:00.000Z' }),
-      createOxDivisionMember({ memberId: 'm-work-old', name: '在干的小弟甲', duty: '补时刻', status: 'working',
+      createOxDivisionMember({ memberId: 'm-work-old', name: '在干的小弟甲', duty: '补时刻', createdAt, status: 'working',
         lastActionAt: '2026-12-10T06:00:00.000Z' }),
-      createOxDivisionMember({ memberId: 'm-work-new', name: '在干的小弟乙', duty: '补官网', status: 'working',
+      createOxDivisionMember({ memberId: 'm-work-new', name: '在干的小弟乙', duty: '补官网', createdAt, status: 'working',
         lastActionAt: '2026-12-10T09:00:00.000Z' })
     ])
     expect(split.division.members.map((member) => member.memberId)).toEqual([
       'm-work-new', 'm-work-old', 'm-idle', 'm-done'
     ])
+  })
+
+  it('把已归档的小弟挪进 archivedMembers，仍在组里看得到（改成删除即红）', () => {
+    const active = createOxDivisionMember({ memberId: 'm-live', name: '在用的', duty: '补时刻', createdAt })
+    const archived = createOxDivisionMember({ memberId: 'm-old', name: '归档的', duty: '补共识', createdAt,
+      status: 'archived', archivedAt: '2026-12-10T01:00:00.000Z', lastActionAt: '2026-11-01T01:00:00.000Z' })
+    const split = splitHallRows([], [archived, active])
+    expect(split.division.members.map((member) => member.memberId)).toEqual(['m-live'])
+    // 不删：归档的那条仍在组里（有自己的区），读者点开「已归档」还看得到。
+    expect(split.division.archivedMembers.map((member) => member.memberId)).toEqual(['m-old'])
   })
 
   it('answers an empty division for no actions and no members — the container still exists', () => {
@@ -65,14 +77,16 @@ describe('殿里的丑牛事业部切分', () => {
   })
 
   it('fills group and lead on creation, and never lets the caller pick them', () => {
-    const member = createOxDivisionMember({ memberId: ' m-1 ', name: ' 取证员 ', duty: ' 补共识 ' })
+    const member = createOxDivisionMember({ memberId: ' m-1 ', name: ' 取证员 ', duty: ' 补共识 ', createdAt })
     expect(member).toMatchObject({
       memberId: 'm-1', name: '取证员', duty: '补共识', status: 'idle',
       groupKey: OX_DIVISION_GROUP_KEY, leadAgentId: OX_DIVISION_LEAD_AGENT_ID
     })
     // 没有身份/名字/职责的小弟归不了位：直接拒绝，不许写进外层当散账。
-    expect(() => createOxDivisionMember({ memberId: ' ', name: 'x', duty: 'y' })).toThrow('ox-division-member-invalid')
-    expect(() => createOxDivisionMember({ memberId: 'x', name: '', duty: 'y' })).toThrow('ox-division-member-invalid')
-    expect(() => createOxDivisionMember({ memberId: 'x', name: 'y', duty: ' ' })).toThrow('ox-division-member-invalid')
+    expect(() => createOxDivisionMember({ memberId: ' ', name: 'x', duty: 'y', createdAt })).toThrow('ox-division-member-invalid')
+    expect(() => createOxDivisionMember({ memberId: 'x', name: '', duty: 'y', createdAt })).toThrow('ox-division-member-invalid')
+    expect(() => createOxDivisionMember({ memberId: 'x', name: 'y', duty: ' ', createdAt })).toThrow('ox-division-member-invalid')
+    // 没建仓时刻的小弟同样不许进库：生命周期的 30 天归档要拿它当锚。
+    expect(() => createOxDivisionMember({ memberId: 'x', name: 'y', duty: 'z', createdAt: ' ' })).toThrow('ox-division-member-invalid')
   })
 })

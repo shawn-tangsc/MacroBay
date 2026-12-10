@@ -327,3 +327,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 已归档的小弟（判据④）：组里折叠灰行，看得到、不占「在用」的位置，也不删。 */
+.zodiac-hall__division-archived {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.zodiac-hall__member--archived {
+  opacity: 0.72;
+}
+
+.zodiac-hall__member--archived .zodiac-hall__member-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.zodiac-hall__member--archived .zodiac-hall__member-duty {
+  color: var(--muted);
+}

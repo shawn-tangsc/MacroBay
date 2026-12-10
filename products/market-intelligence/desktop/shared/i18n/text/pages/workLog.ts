@@ -58,6 +58,17 @@ export const workLogText = {
       oxDivisionStatusIdle: '待命',
       oxDivisionStatusWorking: '干活中',
       oxDivisionStatusDone: '已完成',
+      oxDivisionStatusAbandoned: '已放弃',
+      oxDivisionStatusArchived: '已归档',
+      /** 已归档区（折叠，灰行；30 天无动作由存储那一侧标，不是删）。 */
+      oxDivisionArchived: '已归档 · {count}',
+      /** 最近一次动作：存的是键 + 参数，句子在这里（可见文案零字面量）。 */
+      oxDivisionLastDone: '这一趟完成',
+      oxDivisionLastFailed: '失败，{minutes} 分钟后再试',
+      oxDivisionLastTimeout: '超时，{minutes} 分钟后再试',
+      oxDivisionLastGaveUp: '试了 {attempts} 次，已放弃',
+      oxDivisionLastArchived: '30 天没有动作，已归档',
+      oxDivisionLastRevived: '重新开始',
 
       activityUnreadable: '状态未知（读不到）'
     },
@@ -129,6 +140,15 @@ export const workLogText = {
       oxDivisionStatusIdle: 'Idle',
       oxDivisionStatusWorking: 'Working',
       oxDivisionStatusDone: 'Done',
+      oxDivisionStatusAbandoned: 'Given up',
+      oxDivisionStatusArchived: 'Archived',
+      oxDivisionArchived: 'Archived · {count}',
+      oxDivisionLastDone: 'Finished this run',
+      oxDivisionLastFailed: 'Failed; retry in {minutes} min',
+      oxDivisionLastTimeout: 'Timed out; retry in {minutes} min',
+      oxDivisionLastGaveUp: 'Gave up after {attempts} tries',
+      oxDivisionLastArchived: 'Archived after 30 days idle',
+      oxDivisionLastRevived: 'Restarted',
 
       activityUnreadable: 'Status unknown (unreadable)'
     },

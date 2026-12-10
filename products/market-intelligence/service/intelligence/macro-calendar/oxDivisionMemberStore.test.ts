@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+
+import { oxDivisionLifecyclePolicy, type OxDivisionMember } from '../../../contracts/oxDivision'
+import { createOxDivisionMemberStore, oxDivisionMemberIdOf } from './oxDivisionMemberStore'
+
+/**
+ * 小弟实体的生命周期（Chief 2026-12-10 的五条判据里，①⑤②④ 在这一层）：
+ * ① 并发上限：同时建 3 个任务 → 只有 2 个在跑，第 3 个排队；
+ * ⑤ 同一任务复用同一小弟（每拍新建即红）；
+ * ② 6 次上限：第 7 次不再派、标已放弃；
+ * ④ 30 天无动作 → 归档且还在（改成删除即红）。
+ * 60 秒超时在 runner 那一侧（`oxDivisionRunner.test.ts`）。
+ */
+const t0 = Date.parse('2026-12-10T00:00:00.000Z')
+const hour = 60 * 60 * 1_000
+const day = 24 * hour
+
+function storage(initial: readonly OxDivisionMember[] = []) {
+  let rows: readonly OxDivisionMember[] = initial
+  return {
+    readAll: async () => rows,
+    writeAll: async (next: readonly OxDivisionMember[]) => { rows = next },
+    rows: () => rows
+  }
+}
+
+const task = (key: string) => ({ taskKey: key, name: `小弟 ${key}`, duty: '补时刻' })
+
+describe('小弟实体与生命周期', () => {
+  it('⑤ 同一任务每拍都复用同一个小弟：不每拍新建一个', async () => {
+    const store = createOxDivisionMemberStore(storage())
+    const first = await store.ensureTask(task('release-time:US.CPI.2026-11'), t0)
+    const again = await store.ensureTask(task('release-time:US.CPI.2026-11'), t0 + hour)
+    expect(again.memberId).toBe(first.memberId)
+    expect(again.memberId).toBe(oxDivisionMemberIdOf('release-time:US.CPI.2026-11'))
+    await expect(store.list()).resolves.toHaveLength(1)
+    // 不同任务才建第二个。
+    await store.ensureTask(task('consensus:US.CPI.2026-11'), t0)
+    await expect(store.list()).resolves.toHaveLength(2)
+  })
+
+  it('① 全局同时最多 2 个在跑：第三条排队，前一条收手后它才被领走', async () => {
+    const store = createOxDivisionMemberStore(storage())
+    for (const key of ['a', 'b', 'c']) await store.ensureTask(task(key), t0)
+    const first = await store.claimDue(t0)
+    expect(first.map((member) => member.status)).toEqual(['working', 'working'])
+    const later = first.map((member) => member.memberId)
+    const queued = (await store.list()).filter((member) => !later.includes(member.memberId))
+    expect(queued).toHaveLength(1)
+    expect(queued[0]!.status).toBe('idle')
+
+    // 再有空闲容量前，第三条不会被派出去。
+    await expect(store.claimDue(t0 + 1_000)).resolves.toEqual([])
+
+    await store.settle({ memberId: first[0]!.memberId, outcome: 'done' }, t0 + 2_000)
+    const next = await store.claimDue(t0 + 3_000)
+    expect(next.map((member) => member.memberId)).toEqual([queued[0]!.memberId])
+  })
+
+  it('② 每条任务最多 6 次：第 6 次失败标已放弃，第 7 次不再派', async () => {
+    const store = createOxDivisionMemberStore(storage())
+    const member = await store.ensureTask(task('give-up'), t0)
+    let at = t0
+    for (let round = 1; round <= oxDivisionLifecyclePolicy.maximumAttempts; round += 1) {
+      const claimed = await store.claimDue(at)
+      expect(claimed).toHaveLength(1)
+      expect(claimed[0]!.attempts).toBe(round)
+      const settledAt = at + 1_000
+      const settled = await store.settle({ memberId: member.memberId, outcome: 'failed' }, settledAt)
+      // 下一轮就按「这次收手 + 1 小时」这个到期点去领。
+      at = settledAt + hour
+      if (round < oxDivisionLifecyclePolicy.maximumAttempts) {
+        expect(settled?.status).toBe('idle')
+        // 失败后按小时重排：下次最早就在「这次收手 + 1 小时」。
+        expect(settled?.nextAttemptAt).toBe(new Date(settledAt + hour).toISOString())
+      }
+    }
+    const last = (await store.list())[0]!
+    expect(last.status).toBe('abandoned')
+    expect(last.attempts).toBe(oxDivisionLifecyclePolicy.maximumAttempts)
+    expect(last.lastActionKey).toMatch(/oxDivisionLastGaveUp$/u)
+    // 第 7 次：不再派。
+    await expect(store.claimDue(at + 10 * hour)).resolves.toEqual([])
+  })
+
+  it('失败后按小时重排：不到一小时不派，过了才派', async () => {
+    const store = createOxDivisionMemberStore(storage())
+    const member = await store.ensureTask(task('retry'), t0)
+    await store.claimDue(t0)
+    await store.settle({ memberId: member.memberId, outcome: 'timeout' }, t0 + 60_000)
+    expect((await store.list())[0]!.nextAttemptAt).toBe(new Date(t0 + 60_000 + hour).toISOString())
+    await expect(store.claimDue(t0 + 60_000 + 30 * 60_000)).resolves.toEqual([])
+    await expect(store.claimDue(t0 + 60_000 + hour + 1)).resolves.toHaveLength(1)
+  })
+
+  it('④ 30 天没动作标归档：留在组里、可被重新派，但不是删除', async () => {
+    const store = createOxDivisionMemberStore(storage())
+    const member = await store.ensureTask(task('stale'), t0)
+    await store.claimDue(t0)
+    await store.settle({ memberId: member.memberId, outcome: 'done' }, t0 + 60_000)
+    await expect(store.archiveStale(t0 + 29 * day)).resolves.toBe(0)
+    await expect(store.archiveStale(t0 + 31 * day)).resolves.toBe(1)
+    const archived = (await store.list())
+    expect(archived).toHaveLength(1)
+    expect(archived[0]).toMatchObject({ memberId: member.memberId, status: 'archived' })
+    expect(archived[0]!.archivedAt).toBe(new Date(t0 + 31 * day).toISOString())
+    // 归档的不是「删了」：同一任务再派的时候它被叫醒，id 不变。
+    const revived = await store.ensureTask(task('stale'), t0 + 32 * day)
+    expect(revived).toMatchObject({ memberId: member.memberId, status: 'idle' })
+    expect(revived.archivedAt).toBeUndefined()
+  })
+
+  it('写穿：换一个 store 实例，同一份存储里读回来的小弟一模一样', async () => {
+    const disk = storage()
+    const store = createOxDivisionMemberStore(disk)
+    const member = await store.ensureTask(task('persist'), t0)
+    await store.claimDue(t0)
+    await store.settle({ memberId: member.memberId, outcome: 'done' }, t0 + 1_000)
+    const reloaded = await createOxDivisionMemberStore(disk).list()
+    expect(reloaded).toHaveLength(1)
+    expect(reloaded[0]).toMatchObject({ memberId: member.memberId, status: 'done', attempts: 1 })
+    expect(disk.rows()).toHaveLength(1)
+  })
+})

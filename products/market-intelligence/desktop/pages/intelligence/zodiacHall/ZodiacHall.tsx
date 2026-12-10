@@ -56,6 +56,9 @@ export const HALL_TEXT_KEYS = Object.freeze({
   oxDivisionStatusIdle: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusIdle',
   oxDivisionStatusWorking: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusWorking',
   oxDivisionStatusDone: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusDone',
+  oxDivisionStatusAbandoned: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusAbandoned',
+  oxDivisionStatusArchived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusArchived',
+  oxDivisionArchived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionArchived',
 })
 
 export type ZodiacHallProps = Readonly<{
@@ -112,13 +115,16 @@ function visibleFieldPairs(detail: WorkLogDetail, resolveText: ZodiacHallProps['
   return pairs
 }
 
+/** 五档都要有一句读者能看见的词（已放弃 / 已归档不是「待命」，混了就看不出来为什么不再派）。 */
 const memberStatusKey = (status: OxDivisionMemberStatus): string =>
   status === 'working' ? HALL_TEXT_KEYS.oxDivisionStatusWorking
     : status === 'done' ? HALL_TEXT_KEYS.oxDivisionStatusDone
-      : HALL_TEXT_KEYS.oxDivisionStatusIdle
+      : status === 'abandoned' ? HALL_TEXT_KEYS.oxDivisionStatusAbandoned
+        : status === 'archived' ? HALL_TEXT_KEYS.oxDivisionStatusArchived
+          : HALL_TEXT_KEYS.oxDivisionStatusIdle
 
-const memberTone = (status: OxDivisionMemberStatus): 'ok' | 'info' | 'muted' =>
-  status === 'working' ? 'info' : status === 'done' ? 'ok' : 'muted'
+const memberTone = (status: OxDivisionMemberStatus): 'ok' | 'info' | 'muted' | 'warn' =>
+  status === 'working' ? 'info' : status === 'done' ? 'ok' : status === 'abandoned' ? 'warn' : 'muted'
 
 export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const { feed, actors, activity, duty, detail, resolveText } = props
@@ -131,6 +137,8 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
    */
   const split = splitHallRows(feed.items, props.divisionMembers ?? [])
   const [divisionOpen, setDivisionOpen] = useState(true)
+  /** 已归档的默认收起：组里还看得到，但不占「在用」的位置（判据④：折叠灰行，不是删）。 */
+  const [archivedOpen, setArchivedOpen] = useState(false)
   const leadRole = agentRoles.find((entry) => entry.agentId === OX_DIVISION_LEAD_AGENT_ID)
 
   return (
@@ -235,12 +243,44 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   {member.lastActionAt === undefined ? null : (
                     <span className="zodiac-hall__member-last">
                       {set(HALL_TEXT_KEYS.oxDivisionLastAction)} · {props.timeOf(member.lastActionAt)}
-                      {member.lastActionSummary === undefined ? '' : ` · ${member.lastActionSummary}`}
+                      {member.lastActionKey === undefined ? '' : ` · ${set(member.lastActionKey, member.lastActionParams)}`}
                     </span>
                   )}
                 </li>
               ))}
             </ol>}
+          {/*
+            已归档区（用户 2026-12-10 判据④）：30 天没动作的小弟收进这个折叠区，灰行显示、**不删**。
+            默认收起；没有归档的整块不渲染（不铺空态）。
+          */}
+          {split.division.archivedMembers.length === 0 ? null : (
+            <div className="zodiac-hall__division-archived" data-archived="ox">
+              <CollapsibleGroup
+                maxBodyHeight={null}
+                metaText={set(HALL_TEXT_KEYS.records, { count: split.division.archivedMembers.length })}
+                onOpenChange={setArchivedOpen}
+                open={archivedOpen}
+                resolveText={set}
+                titleKey={HALL_TEXT_KEYS.oxDivisionArchived}
+              >
+                <ol className="zodiac-hall__members">
+                  {split.division.archivedMembers.map((member) => (
+                    <li key={member.memberId} className="zodiac-hall__member zodiac-hall__member--archived"
+                      data-member={member.memberId} data-status={member.status}>
+                      <span className="zodiac-hall__member-name">{member.name}</span>
+                      <span className="zodiac-hall__member-duty">{member.duty}</span>
+                      <StatusPill tone={memberTone(member.status)} labelKey={memberStatusKey(member.status)} resolveText={set} />
+                      {member.lastActionAt === undefined ? null : (
+                        <span className="zodiac-hall__member-last">
+                          {set(HALL_TEXT_KEYS.oxDivisionLastAction)} · {props.timeOf(member.lastActionAt)}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </CollapsibleGroup>
+            </div>
+          )}
         </CollapsibleGroup>
       </div>
 
