@@ -14,6 +14,7 @@ const en = productText['en-US'].pages.intelligence.portal.newsSentiment.autoAnal
  * 这里先编译不过——不写「记得回来补文案」，写让编译器提醒。
  */
 const policyReasons: Record<NewsSentimentSkipReason, true> = {
+  'deep-read-declined': true,
   'sentiment-below-strength': true,
   'sentiment-no-story-key': true,
   'sentiment-stale': true,

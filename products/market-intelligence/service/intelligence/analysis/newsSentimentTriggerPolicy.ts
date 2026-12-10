@@ -1,15 +1,19 @@
 import { isAlertWorthy, meetsTierThreshold, tierOf, type NewsSentimentTierThreshold } from '../../../contracts/newsSentimentTiers'
-import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import type { NewsSentimentDeepRead, NewsSentimentRecord } from '../schema/newsSentiment'
 
 /**
  * 重点舆情什么时候自动跑一次分析（用户 2026-11-27 定）。
  *
  * 这条线在「自动触发收缩」时被整段删掉过，所以现在是**重新接上**，不是修一个坏掉的判断：
- * 没有开关可以打开，判据必须从零写清楚。四个条件全过才跑：
+ * 没有开关可以打开，判据必须从零写清楚。下面是准入，全过才跑（**没有任何条数上限**）：
  *
- * 1. **只认高强度**——1–5 档里的第 4 档起（用户 2026-12-02 定：「AI 分析只分析高的」）。
+ * 0. **升级闸读本地小模型的判断**（用户 2026-12-09：「让本地模型做大部分判断，过滤什么时候
+ *    上升到申猴」）。模型说「不值得深读」就不上来；说「值得」就上来，此时**不再看强度**——
+ *    强度衡量的是对市场的冲击，值不值得再花一次申猴是另一件事。模型没答出来（`unanswered`）
+ *    或旧行没有这个字段时，回落到原来的强度判据：「没判」不是「判了不值得」。
+ * 1. **回落时的强度门槛**——1–5 档里的第 4 档起（用户 2026-12-02 定：「AI 分析只分析高的」）。
  *    5 档是可能改变趋势的冲击，4 档直接影响资金流或供需；3 档只影响整体风险偏好或一类资产，
- *    不再自动分析（卡片照显、读者可手动按条解读），1–2 档是噪声。
+ *    不再自动分析（卡片照显、读者可手动按条解读），1–2 档是噪声。只在这个回落分支上生效。
  * 2. **有归并键**——没有 `storyKey` 说明这条新闻挑不出实体，它既不能与别的条目归并，
  *    也就无法回答「同一件事只判一次」，跑出来的结论没人能对着第二条新闻复核。
  * 3. **时新**——发布 3 小时内（补跑窗口，用户 2026-12-02）。主路是判定落库即排，
@@ -18,8 +22,11 @@ import type { NewsSentimentRecord } from '../schema/newsSentiment'
  * 另加一道**冷启动闸**：不早于自动分析启用的时刻。否则打开那一刻，窗口内积压的旧闻会被
  * 整批跑一遍——那是几十次模型调用，而且每一条在当时都已经过期了。
  *
- * 三道闸都是**数据判据**，不是句式：输入是记录里的字段，输出是一个原因码。规则引擎已退役
+ * 四道闸都是**数据判据**，不是句式：输入是记录里的字段，输出是一个原因码。规则引擎已退役
  * （2026-12-07），读取侧只给模型判定，所以这里不再有「谁判的」这道闸。
+ *
+ * **不设每日条数上限**（用户 2026-12-09：「我都说了要放开，我要观察问题」）：量由内容决定，
+ * 不按到达顺序砍。被拒的新闻照常留在列表里，读者可以手动按条解读——那条路不经过这里。
  */
 
 export const newsSentimentTriggerPolicy = Object.freeze({
@@ -47,7 +54,9 @@ export const newsSentimentTriggerKey = `signal.${newsSentimentTriggerPolicy.modu
 
 /** 不过闸的原因。每一个都对应一条具体能改的事，不用一个泛码代替。 */
 export type NewsSentimentSkipReason =
-  /** 强度不够：1–2 档是噪声。 */
+  /** 本地小模型判过、明确说「不值得深读」（deep_read = no）。 */
+  | 'deep-read-declined'
+  /** 强度不够：1–2 档是噪声。只留给**没有 deep_read** 的历史行（与模型没判出来时）。 */
   | 'sentiment-below-strength'
   /** 挑不出实体：没有归并键，同一件事无法只判一次。 */
   | 'sentiment-no-story-key'
@@ -62,9 +71,16 @@ export type NewsSentimentTriggerDecision =
   | Readonly<{ decision: 'queued'; triggerKey: string; storyKey: string; reasonCode: 'sentiment-story-strong' }>
   | Readonly<{ decision: 'skipped'; reasonCode: NewsSentimentSkipReason }>
 
-/** 判定只要这四个字段：多要一个字段，调用方就得多读一遍库。 */
+/**
+ * 判定只要这几个字段：多要一个字段，调用方就得多读一遍库。
+ *
+ * `deepRead` 是升级闸的判据（用户 2026-12-09：「让本地模型做大部分判断，过滤什么时候上升到申猴」）；
+ * 它缺席的行（旧记录、或模型没答出来）走原来的强度判据。
+ */
 export type NewsSentimentTriggerInput = Readonly<
-  Pick<NewsSentimentRecord, 'engine' | 'strength' | 'storyKey' | 'publishedAt'>
+  Pick<NewsSentimentRecord, 'engine' | 'strength' | 'storyKey' | 'publishedAt'> & {
+    deepRead?: NewsSentimentDeepRead
+  }
 >
 
 const CANONICAL_UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
@@ -82,9 +98,14 @@ export function decideNewsSentimentTrigger(input: Readonly<{
   enabledAt: string | undefined
 }>): NewsSentimentTriggerDecision {
   const { record, asOf, enabledAt } = input
+  // 升级闸（用户 2026-12-09）：本地小模型说「不值得深读」就到此为止。
+  // `unanswered` 与缺失（旧行）都算「没判」——没判不是「判了不值得」，回落原来的强度判据，
+  // 不许当成 no 拒掉（否则模型偶尔答不出就静默少分析一条强新闻）。
+  if (record.deepRead === 'no') return { decision: 'skipped', reasonCode: 'deep-read-declined' }
+  const decidedByDeepRead = record.deepRead === 'yes'
   // 档位比较只走契约：`tierOf` 对非有限值给 low，所以这里不需要（也不许）另加 `strength == null`
   // 之类的分支——那正是「第二份边界」长出来的地方。
-  if (!meetsTierThreshold(tierOf(record.strength), newsSentimentTriggerPolicy.minimumTier)) {
+  if (!decidedByDeepRead && !meetsTierThreshold(tierOf(record.strength), newsSentimentTriggerPolicy.minimumTier)) {
     return { decision: 'skipped', reasonCode: 'sentiment-below-strength' }
   }
   // 只有空白也算没有键：写侧守卫拒绝 `story:` 开头但内容空白的键，这里与 `isAlertWorthy`

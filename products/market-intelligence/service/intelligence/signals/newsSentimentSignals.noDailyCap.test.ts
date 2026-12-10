@@ -45,6 +45,16 @@ describe('新闻线不设每日次数上限（观察期拦量不拦判据）', (
     expect(keys.size).toBe(40)
   })
 
+  it('lets all 40 deep_read=yes stories through — no cap, and strength is not consulted', async () => {
+    // 升级闸读本地模型：说得出「值得深读」就不再看强度（这里刻意把强度压到 1）。
+    const records = Array.from({ length: 40 }, (_, index) => record(index, { strength: 1, deepRead: 'yes' }))
+    expect(await queryWith(records).query({ asOf: at })).toHaveLength(40)
+  })
+
+  it('produces nothing for a story the local model declined', async () => {
+    expect(await queryWith([record(1, { deepRead: 'no' })]).query({ asOf: at })).toHaveLength(0)
+  })
+
   it('still applies the strength threshold: a 3-tier story produces no signal', async () => {
     const signals = await queryWith([record(1, { strength: 3 })]).query({ asOf: at })
     expect(signals).toHaveLength(0)

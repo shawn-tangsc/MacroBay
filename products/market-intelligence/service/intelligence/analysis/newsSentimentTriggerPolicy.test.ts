@@ -80,6 +80,36 @@ describe('decideNewsSentimentTrigger', () => {
 
 })
 
+describe('deep_read 升级闸（用户 2026-12-09）', () => {
+  it('lets the story through when the local model says it is worth a deep read, even at low strength', () => {
+    // 强度衡量的是「对市场冲击多大」，值不值得再花一次申猴是另一件事：模型说值得，就不再看强度。
+    expect(decide({ deepRead: 'yes', strength: 1 }).decision).toBe('queued')
+    expect(decide({ deepRead: 'yes', strength: 2 }).decision).toBe('queued')
+  })
+
+  it('refuses a story the local model declined, even at strength 5', () => {
+    expect(decide({ deepRead: 'no', strength: 5 })).toEqual({ decision: 'skipped', reasonCode: 'deep-read-declined' })
+  })
+
+  it('falls back to the strength gate when the model did not answer', () => {
+    // 「没判」不是「判了不值得」：答不出来不许静默少分析一条强新闻。
+    expect(decide({ deepRead: 'unanswered', strength: 5 }).decision).toBe('queued')
+    expect(decide({ deepRead: 'unanswered', strength: 2 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
+  })
+
+  it('keeps the four other gates when the model says worth it', () => {
+    expect(decide({ deepRead: 'yes', storyKey: undefined })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-no-story-key' })
+    expect(decide({ deepRead: 'yes', publishedAt: '2026-11-27T03:00:00.000Z' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-stale' })
+    // 冷启动：基线晚于发布时刻（07:45 才启用，这条 07:30 发的），仍在时新窗内，只有冷启动这一条挡得住。
+    expect(decide({ deepRead: 'yes' }, '2026-11-27T07:45:00.000Z')).toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
+    expect(decide({ deepRead: 'yes', publishedAt: '2026-11-27 07:30' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-invalid-time' })
+    // 没有启用时刻 = 还没打开：一条都不跑（`decide` 的默认参数会把它换成 enabledAt，所以这里直接调）。
+    expect(decideNewsSentimentTrigger({
+      record: { ...strong, deepRead: 'yes' }, asOf, enabledAt: undefined
+    }).decision).toBe('skipped')
+  })
+})
+
 describe('newsSentimentEligible', () => {
   it('never queues a mid-tier story: automatic analysis is for high strength only', () => {
     // 用户 2026-12-02：「AI 分析只分析高的」。强度 3 是中档，不自动跑；读者仍可手动按条解读。
