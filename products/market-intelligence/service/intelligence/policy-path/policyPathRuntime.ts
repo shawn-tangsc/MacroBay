@@ -24,11 +24,17 @@ export const policyPathRuntimePolicy = {
   /** The venue settles the day after the decision at 23:59 ET; allow a day of slack either side. */
   settlementSlackDays: 2,
   /**
-   * **跟两场，不是一场**（用户 2026-12-10「其实同时会有这一期的盘口和下一期的盘口」）：盘口上每场
-   * 会议是独立市场，下一场在这一场结束前就已经在交易。只跟「当前那一场」，换会那一刻才发现新市场，
-   * 序列就看起来「清零」；跟两场，下一场在被升为当前之前已经积累了读数，接缝两侧都有点。
+   * **所有已开市的单会议决议盘都采**（用户 2026-12-11「同时有多少盘口」）。
+   *
+   * 盘口上每场会议是独立市场，下一场在这一场结束前就已经在交易，真实同时在市的常常不止两场
+   * （2026-12-11 实测：1/3/4/6 月四场同时开着，共 20 桶）。这里按 14 个月的会议表逐场探测，
+   * 开市的都采、各记各的 `meeting_date`；没开市的跳过，不报错也不造数。
+   *
+   * 上限 8 场：一个滚动年度的会议数，再往前就超出了这张表能回答的范围。
+   * **不采**跨会组合盘（如 Oct–Jan 那种）与反对票数盘——它们不是「这一场会议的决议定价」，
+   * 混进来会让「本场期望」这条曲线读错对象。
    */
-  meetingsTracked: 2
+  meetingsTracked: 8
 } as const
 
 export type PolicyPathRunResult =
@@ -69,12 +75,25 @@ export function createPolicyPathRuntime(deps: {
     let failure: 'no-event' | 'no-reading' = 'no-event'
     for (const upcomingMeeting of upcoming.meetings) {
       const meetingDate = upcomingMeeting.scheduledDate
-      const slug = await discoverSlug(deps.fetch, meetingDate)
-      if (!slug) continue
+      // 已经发现过市场就直接用存下来的标识，只有它取不到读数时才重搜一次：
+      // 每拍对每场都做一次检索，八场就是八次白请求；而市场改标识时这一次重搜能自愈。
+      const stored = deps.repository.policyMarketLinks.read(meetingDate)?.slug
+      let slug = stored
+      let observation = slug === undefined ? undefined : await source.fetchMeeting({ slug, at })
+      if (observation === undefined) {
+        const discovered = await discoverSlug(deps.fetch, meetingDate)
+        if (discovered === undefined) {
+          if (slug !== undefined) failure = 'no-reading'
+          continue
+        }
+        slug = discovered
+        observation = await source.fetchMeeting({ slug, at })
+        if (observation === undefined) { failure = 'no-reading'; continue }
+      }
+      // 走到这里 slug 一定有值（上面两条路径要么赋值、要么 continue），类型收窄写出来备读。
+      if (slug === undefined) continue
       // The venue page the odds come from: stored so the number can be opened, not trusted.
       deps.repository.policyMarketLinks.record({ meetingDate, slug, detectedAt: at })
-      const observation = await source.fetchMeeting({ slug, at })
-      if (!observation) { failure = 'no-reading'; continue }
       deps.repository.policyObservations.append(meetingDate, observation)
       recorded.push({ meetingDate, at })
     }
