@@ -54,7 +54,7 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
    * 只列**现在已经存在**的；名字取 bot 记录里的当前名，id 用平台固定的 roleId。
    * 会话大小与生肖同一口径（`undefined` = 拿不到，界面写未知）。
    */
-  const platformRows = (): Array<{ roleId: string; name: string; sessionBytes: number | undefined; kind: 'platform' }> => {
+  const platformRows = (): Array<{ roleId: string; name: string; sessionBytes: number | undefined; group: 'platform' }> => {
     let bots: ReturnType<typeof readBotsForRoster>
     try {
       bots = readBotsForRoster(input.dshHome)
@@ -64,7 +64,7 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
     const pick = (roleId: string, name: string) => {
       const bot = bots.find((candidate) => candidate.name === name)
       if (bot === undefined) return null
-      return { roleId, name: bot.name, sessionBytes: sessionDirBytes(input.dshHome, bot.id), kind: 'platform' as const }
+      return { roleId, name: bot.name, sessionBytes: sessionDirBytes(input.dshHome, bot.id), group: 'platform' as const }
     }
     return [pick('channel-bot', CHANNEL_BOT_NAME), pick('chief', CHIEF_NAME)].filter((row) => row !== null)
   }
@@ -83,7 +83,7 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
       try {
         const deps = depsFor('')
         const rows = [
-          ...listRosterRoles(deps).map(({ roleId, name, sessionBytes }) => ({ roleId, name, sessionBytes, kind: 'product' as const })),
+          ...listRosterRoles(deps).map(({ roleId, name, sessionBytes }) => ({ roleId, name, sessionBytes, group: 'roster' as const })),
           ...platform
         ]
         const pending = pendingItems(inspectRoster(deps), rows.map((row) => row.roleId))

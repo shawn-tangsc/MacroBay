@@ -19,10 +19,12 @@ export type BypassRoleRow = {
   /** 历史会话大小；`undefined` = 拿不到（界面写「未知」，不许写 0）。 */
   sessionBytes: number | undefined
   /**
-   * `product` = 12 生肖（产品角色）；`platform` = 祖师爷 / 小道童（平台角色）。
+   * `roster` = 12 生肖（花名册计划里的角色）；`platform` = 祖师爷 / 小道童。
    * 2026-12-10 用户：这两只以前被排除在这屏之外，他以为它们“不存在”。
+   * **字段名与渲染层读的完全一致**（`agentRolesBridge.ts` 读的就是 `group`）——
+   * 名字漂移编译不报、用例也绿，界面只会表现为「分错组」，这是 12-07 那次教训的同形。
    */
-  kind: 'product' | 'platform'
+  group: 'roster' | 'platform'
 }
 
 /**

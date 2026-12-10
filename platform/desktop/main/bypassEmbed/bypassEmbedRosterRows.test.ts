@@ -36,12 +36,12 @@ function apiWith(bots: Array<{ id: string; name: string }>): ReturnType<typeof c
 }
 
 describe('角色行：平台角色也列出来', () => {
-  it('祖师爷与小道童各占一行，标 kind:platform；生肖仍是 kind:product', () => {
+  it('祖师爷与小道童各占一行，标 group:platform；生肖仍是 group:roster', () => {
     const rows = apiWith([
       { id: 'session-channel', name: '祖师爷' },
       { id: 'session-chief', name: '小道童一卦' }
     ]).list().rows
-    expect(rows.filter((row) => row.kind === 'platform').map((row) => [row.roleId, row.name]))
+    expect(rows.filter((row) => row.group === 'platform').map((row) => [row.roleId, row.name]))
       .toEqual([['channel-bot', '祖师爷'], ['chief', '小道童一卦']])
     // 生肖那半由 listRosterRoles 决定（这里没有 roster.json，它会给 failure）——
     // 关键是平台角色**不受它失败影响**，仍要列出来。
@@ -49,6 +49,6 @@ describe('角色行：平台角色也列出来', () => {
   })
 
   it('平台角色不存在时不硬凑一行（避免点进去是空的）', () => {
-    expect(apiWith([]).list().rows.filter((row) => row.kind === 'platform')).toEqual([])
+    expect(apiWith([]).list().rows.filter((row) => row.group === 'platform')).toEqual([])
   })
 })
