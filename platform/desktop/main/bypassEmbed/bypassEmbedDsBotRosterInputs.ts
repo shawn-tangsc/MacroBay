@@ -39,6 +39,8 @@ export function readBotsForRoster(dshHome: string): Array<{
   permission?: string
   /** 侧栏是否隐藏（用户把内置角色藏起来用的就是它）。 */
   hidden?: boolean
+  /** 这只 bot 现在用的模型（`preset/model` 或 `provider:model`）；账本按它记 provider/model。 */
+  model?: string
 }> {
   try {
     const parsed = JSON.parse(readFileSync(join(dshHome, 'bot', 'state.json'), 'utf8')) as {
@@ -47,6 +49,7 @@ export function readBotsForRoster(dshHome: string): Array<{
         name?: unknown
         instructions?: unknown
         avatar?: { image?: unknown }
+        model?: unknown
         agentPreset?: unknown
         permission?: unknown
         hidden?: unknown
@@ -61,7 +64,8 @@ export function readBotsForRoster(dshHome: string): Array<{
         ...(typeof bot.avatar?.image === 'string' ? { avatarImage: bot.avatar.image } : {}),
         ...(typeof bot.agentPreset === 'string' ? { agentPreset: bot.agentPreset } : {}),
         ...(typeof bot.permission === 'string' ? { permission: bot.permission } : {}),
-        ...(bot.hidden === true ? { hidden: true } : {})
+        ...(bot.hidden === true ? { hidden: true } : {}),
+        ...(typeof bot.model === 'string' && bot.model.length > 0 ? { model: bot.model } : {})
       }]
     })
   } catch {

@@ -114,6 +114,8 @@ export type AskBotOutcome =
 
 export type AskBotAccounting = Readonly<{
   taskKind: 'channel-reply'
+  /** 这一单的稳定键：账本的 `id` 用它 → 同一单重试写进来是 `duplicate`，不会多记一行。 */
+  requestKey: string
   callerBotId: string
   targetBotId: string
   goal: string
@@ -391,6 +393,7 @@ export function createAskBot(deps: {
       const invocation = raced.value
       deps.record?.({
         taskKind: 'channel-reply',
+        requestKey: key,
         callerBotId: input.callerBotId,
         targetBotId: resolution.botId,
         goal,

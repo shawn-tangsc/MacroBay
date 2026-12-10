@@ -8,6 +8,9 @@ import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
 import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { createAskBot, createAskBotTool, listAskBotWorkflowNames } from '../bypassEmbed/bypassEmbedAskBot'
+import { recordAiTokenUsage, type AiTokenUsageInput } from '../../../ai/agent-platform/repositories/aiTokenUsage'
+import { getAskBotUsageDatabase } from './askBotUsageDatabase'
+import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
 import { mapDshInvocationToAskBot } from '../bypassEmbed/bypassEmbedAskBotInvoke'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
@@ -22,6 +25,67 @@ import { createAskBotFailureReporter } from './askBotFailureWiring'
  * 单独成文件：`composition/bypassEmbed.ts` 已到体积门禁上限，而这段只做一次接线、不认识进程状态机。
  * 失败只留具名日志——这一笔是实验，不许拖住页面。
  */
+/** `preset/model` 或 `provider:model` → provider / model 两段；分不出来就都记 unknown，不猜。 */
+function splitBotModel(model: string | undefined): { providerId: string; modelId: string } {
+  if (model === undefined) return { providerId: 'unknown', modelId: 'unknown' }
+  const separator = model.includes(':') ? ':' : '/'
+  const index = model.indexOf(separator)
+  if (index <= 0 || index === model.length - 1) return { providerId: 'unknown', modelId: model }
+  return { providerId: model.slice(0, index), modelId: model.slice(index + 1) }
+}
+
+/**
+ * `ask_bot` 的一回合记账（`ai_token_usage`，迁移 0056）。
+ *
+ * **观测，不是前置条件**：写失败只留日志，工具照常把已经拿到的结果交回——
+ * 否则会为了记一行账把读者的结果丢掉。三态按原子性走：拿不到记 `absent`（带原因、token 全 NULL），
+ * 绝不记 0；DSH 的回合只给总 usage，不给 prompt/completion 的拆分，所以那两列留 NULL 不拆。
+ */
+export function recordAskBotUsage(input: {
+  database: AgentPlatformDatabase | undefined
+  bots: ReadonlyArray<{ id: string; model?: string }>
+  entry: {
+    taskKind: 'channel-reply'
+    requestKey: string
+    callerBotId: string
+    targetBotId: string
+    goal: string
+    at: number
+    usage: number | 'absent'
+  }
+  log: (event: string, fields?: Record<string, unknown>) => void
+}): void {
+  const { database, bots, entry, log } = input
+  if (database === undefined) {
+    log('ask-bot-usage-skipped', { requestKey: entry.requestKey, reason: 'no-database' })
+    return
+  }
+  const model = splitBotModel(bots.find((bot) => bot.id === entry.targetBotId)?.model)
+  const usage: AiTokenUsageInput['usage'] = entry.usage === 'absent'
+    ? { state: 'absent', reason: 'runtime-omits-usage' }
+    : { state: 'ok', reportedBy: 'dsbot-usage', totalTokens: entry.usage }
+  try {
+    const result = recordAiTokenUsage(database, {
+      id: entry.requestKey,
+      at: new Date(entry.at).toISOString(),
+      unit: 'agent-turn',
+      taskKind: entry.taskKind,
+      taskId: entry.requestKey,
+      traceId: entry.requestKey,
+      botId: entry.targetBotId,
+      providerId: model.providerId,
+      modelId: model.modelId,
+      usage
+    })
+    if (result.state === 'duplicate') log('ask-bot-usage-duplicate', { requestKey: entry.requestKey })
+  } catch (error) {
+    log('ask-bot-usage-failed', {
+      requestKey: entry.requestKey,
+      code: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
 export async function provisionAskBotAfterReady(
   url: string,
   log: (event: string, fields?: Record<string, unknown>) => void
@@ -80,19 +144,7 @@ export async function provisionAskBotAfterReady(
         ? { ok: true as const }
         : { ok: false as const, code: result }
     },
-    record: (entry) => {
-      // 这一版没有落库目标：ds-bot 0.4.3 与我们的库里都没有 ai_token_usage 这张表
-      // （grep `task_kind` / `ai_token_usage` 在两边都是 0 命中）。先落一条结构化日志，
-      // 表由存储线开出来后，把这一行换成一次 insert 即可（字段已经齐了）。
-      log('ask-bot-usage', {
-        taskKind: entry.taskKind,
-        callerBotId: entry.callerBotId,
-        targetBotId: entry.targetBotId,
-        goalLength: entry.goal.length,
-        at: entry.at,
-        usage: entry.usage
-      })
-    }
+    record: (entry) => recordAskBotUsage({ database: getAskBotUsageDatabase(), bots, entry, log })
   })
 
   // **origin 在 ask 被调用的那一刻取**（workflow 是受理即返回，工作流跑在收发那一轮之后）。

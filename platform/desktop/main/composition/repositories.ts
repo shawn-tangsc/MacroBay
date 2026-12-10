@@ -17,6 +17,7 @@ import {
   readAgentSessionEventLedgerSince
 } from '../../../ai/agent-platform/repositories/agentSessionEvents'
 import { createAgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
+import { setAskBotUsageDatabase } from './askBotUsageDatabase'
 import { createAssistantPlatformDatabase } from '../../../ai/assistant-platform/db/createAssistantPlatformDatabase'
 import { createAssistantPlatformRepositories } from '../../../ai/assistant-platform/repositories/createAssistantPlatformRepositories'
 import { createChannelSmokeRouter } from '../../../ai/agent-platform/channels/channelSmokeEnable'
@@ -57,6 +58,8 @@ const legacyAgentStorage = createJsonFileStorage<AgentStoreState>(
   createDefaultAgentPersistentState()
 )
 const agentDatabase = createAgentPlatformDatabase(join(userDataPath, 'platform', 'agents.sqlite'))
+// 这个库全仓只打开这一次；`ask_bot` 记账要用它（迁移 0056 的 ai_token_usage）。
+setAskBotUsageDatabase(agentDatabase)
 const assistantDatabase = createAssistantPlatformDatabase(join(userDataPath, 'platform', 'assistants.sqlite'))
 const agentRepositories = createAgentPlatformRepositories(agentDatabase, { bootId: processBootId })
 const assistantRepositories = createAssistantPlatformRepositories(assistantDatabase, { bootId: processBootId })
