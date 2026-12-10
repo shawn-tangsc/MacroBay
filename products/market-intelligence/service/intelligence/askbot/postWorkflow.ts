@@ -126,7 +126,7 @@ export function createPostWorkflow(input: Readonly<{
     if (!posted.ok) return report('deliver-failed', posted.code)
 
     // 2) 署名：单独一条 part，只有一行；用当前角色名，不带「 · 时刻」。
-    const signed = await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, 'signature', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: `${context.requestKey}:signature` })
+    const signed = await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, 'byline', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: `${context.requestKey}:signature` })
     if (!signed.ok) return report('deliver-failed', signed.code)
 
     // 3) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。

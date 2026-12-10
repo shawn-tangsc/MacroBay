@@ -51,6 +51,8 @@ describe('巳蛇发帖台（平台 API）', () => {
       { sourceType: 'agent-notify', sourceId: 'liuyao-post-1:signature' }
     ])
     expect(delivered[0]!.source!.sourceId).not.toBe(delivered[1]!.source!.sourceId)
+    // 署名 part 必须是平台认得的 `byline`（平台观察只在它上面算角色名时刻后缀）。
+    expect(delivered[1]!.part).toBe('byline')
     const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(row.status).toBe('succeeded')
     expect(JSON.parse(String(row.payload_json)).processText).toBe('过程：先判选题。')
@@ -93,7 +95,7 @@ describe('巳蛇发帖台（平台 API）', () => {
     const { ctx, delivered, reported } = context(['行吧', '标题\n正文。', '过程'])
     await workflow(ctx as never)
     expect(reported).toHaveLength(0)
-    expect(delivered.map((entry) => entry.part)).toEqual(['deliverable', 'signature'])
+    expect(delivered.map((entry) => entry.part)).toEqual(['deliverable', 'byline'])
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 1 })
   })
 
