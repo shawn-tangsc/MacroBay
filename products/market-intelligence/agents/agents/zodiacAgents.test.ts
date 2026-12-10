@@ -271,6 +271,18 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('表情 3–6 个且不代替词')
     // 「用 emoji 冒充结构」全文件唯一（审稿对照里是「冒充分节」，不是这句）——删掉它必须红。
     expect(write).toContain('用 emoji 冒充结构')
+    // 用户 2026-12-11「五段的骨头＋人写的肉」：开头从具体事与日期进、短判断可单独成段、长短句交替、收在可核节点。
+    expect(write).toContain('长短句交替')
+    expect(write).toContain('不许连续三段都这样')
+    expect(write).toContain('单独成行只是排版')
+    expect(write).toContain('审稿别把它数成第六段')
+    expect(write).toContain('不许升华、不许总结全文')
+    expect(write).toContain('标题与首句分工不同')
+    // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
+    expect(write).toContain('不引入任何禁词表')
+    expect(write).toContain('R1–R124')
+    // 旧句已改：一页检查单不再写「开头两句内给结果或冲突」。
+    expect(write).not.toContain('开头两句内给结果或冲突')
 
     // 用户 2026-12-11：真实可以晒、编的不能写——本人在场只许三种写法，读者给的数字必须标来源并原样引用。
     expect(write).toContain('真实可以晒，编的不能写')
@@ -288,7 +300,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('拿不准就不用 `$`')
     expect(write).toContain('标的用 `$CODE` 且全文只带一次')
     expect(write).toContain('末尾标签（可选）')
-    expect(write).toContain('R1–R120')
+    expect(write).toContain('R1–R124')
     // 一页检查单那半句也断上：不然删掉它用例照样绿（空转的验证）。
     expect(write).toContain('末尾若带 tag 是否 3–6 个且相关')
     expect(write).toContain('可机器一台都不存在')
