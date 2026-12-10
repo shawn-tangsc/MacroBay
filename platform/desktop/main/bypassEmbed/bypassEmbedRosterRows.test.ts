@@ -36,7 +36,7 @@ function apiWith(bots: Array<{ id: string; name: string }>): ReturnType<typeof c
 }
 
 describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
-  it('重建配置：零 delete、零网络，只重写我们自己的映射文件；未知字段保留', async () => {
+  it('坏文件也能重建：走 rebuildRosterConfig（原子写），写出来可解析、零 delete、零网络', async () => {
     const base = mkdtempSync(join(tmpdir(), 'roster-rebuild-'))
     const home = join(base, 'dsh-home')
     mkdirSync(join(home, 'bot'), { recursive: true })
@@ -46,8 +46,8 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
         'session-rat': { id: 'session-rat', name: '子鼠 · 市场状态', instructions: 'x' }
       }
     }))
-    // 文件里先放一个我们不认识的字段：重建后它必须还在（不整份覆盖）。
-    writeFileSync(join(base, 'dsbot-roster.json'), JSON.stringify({ version: 1, bots: {}, appliedToolCatalog: 'abc' }))
+    // 半截 JSON：读不出来。重建必须能从这份坏文件里爬出来，写出一份可解析的。
+    writeFileSync(join(base, 'dsbot-roster.json'), '{"version":1,"bots":{')
     cleanup.push(() => rmSync(base, { recursive: true, force: true }))
     const api = createBypassRosterIpcApi({
       dshHome: home, root: base, sharedWriting: '共用写法', chiefAvatar: () => undefined,
@@ -59,11 +59,12 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     if (!result.ok) throw new Error('expected ok')
     expect(result.roles).toBeGreaterThanOrEqual(2)
     const written = JSON.parse(readFileSync(join(base, 'dsbot-roster.json'), 'utf8')) as {
-      bots: Record<string, string>; appliedToolCatalog?: string
+      version: number; bots: Record<string, string>; appliedToolCatalog?: string
     }
     expect(written.bots['channel-bot']).toBe('session-channel')
     expect(written.bots['zodiac-rat']).toBe('session-rat')
-    expect(written.appliedToolCatalog).toBe('abc')
+    // 坏文件读不出来 → 写出的是一份干净配置（未知字段本来就不存在，不许假装保留）。
+    expect(written.version).toBe(1)
   })
 
   it('配置读不出来 → failure.kind=roster-unavailable 且 reconciling=true；恢复后要等对账完成才 false', () => {

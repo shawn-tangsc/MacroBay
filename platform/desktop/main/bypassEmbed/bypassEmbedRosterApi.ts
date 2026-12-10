@@ -17,7 +17,7 @@ import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotRoster'
 import { readRosterMap, rosterMapPath, sessionDirBytes, sessionDirExists } from './bypassEmbedDsBotRoster'
 import { buildRosterPlans } from './bypassEmbedDsBotRoster'
-import { writeRosterMap } from './bypassEmbedDsBotState'
+import { rebuildRosterConfig } from './bypassEmbedDsBotRosterRebuild'
 
 /**
  * 花名册角色（设置 › AI 角色）的读/写实现：**只在这里拼 deps**，composition 只交输入。
@@ -136,32 +136,35 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
       }
     },
     /**
-     * 「重建角色配置」：用**代码里的清单**重写我们自己的 `dsbot-roster.json` 映射。
-     * 不删 bot、不删会话、不改人设——它只修「配置文件」这一层，是这个状态下唯一不引入删除的出路。
-     * 这就是判据「重建 = 零 delete」的实现面：这里没有任何 delete/网络调用，只有一次写文件。
+     * 「重建角色配置」：唯一实现是 `rebuildRosterConfig`（原子写 temp+rename、幂等、零删除）。
+     * 这里只做两件事：按代码清单与当前 bot 组参数、把结果映射成界面要的形状。
      */
     rebuildConfig: async (): Promise<BypassRosterRebuildResult> => {
-      try {
-        const bots = readBotsForRoster(input.dshHome)
-        const map: Record<string, string> = {}
-        const plans = buildRosterPlans({ sharedWriting: input.sharedWriting ?? '' })
-        for (const plan of plans) {
-          const bot = bots.find((candidate) => candidate.name === plan.name)
-          if (bot !== undefined) map[plan.id] = bot.id
+      const bots = readBotsForRoster(input.dshHome)
+      // 清单 = 12 生肖 + 两只平台角色（祖师爷 / 小道童）：它们同属这份映射，重建时必须一起回填，
+      // 否则重建一次会把平台角色的映射弄丢，下一次派活就「找不到角色」。
+      const plans = [
+        ...buildRosterPlans({ sharedWriting: input.sharedWriting ?? '' }).map((plan) => ({ id: plan.id, name: plan.name })),
+        { id: 'channel-bot', name: CHANNEL_BOT_NAME },
+        { id: 'chief', name: CHIEF_NAME }
+      ]
+      const result = await rebuildRosterConfig({
+        root: input.root,
+        plans,
+        bots,
+        // 日志绝不能成为这条出路失败的原因（未装配平台日志时 getPlatformLog 会抛）。
+        log: (event, fields) => {
+          try {
+            getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})
+          } catch {
+            // 没有日志出口就不记，行为不变。
+          }
         }
-        for (const [roleId, name] of [['channel-bot', CHANNEL_BOT_NAME], ['chief', CHIEF_NAME]] as const) {
-          const bot = bots.find((candidate) => candidate.name === name)
-          if (bot !== undefined) map[roleId] = bot.id
-        }
-        // 只写映射这一层：`writeRosterMap` 会保留快照与未知字段（不整份覆盖）。
-        writeRosterMap(input.root, map)
-        return { ok: true, roles: Object.keys(map).length }
-      } catch (error) {
-        return {
-          ok: false,
-          failure: { kind: 'rebuild-failed', detail: error instanceof Error ? error.message : 'unknown' }
-        }
+      })
+      if (!result.ok) {
+        return { ok: false, failure: { kind: `rebuild-${result.failure.kind}`, detail: result.failure.detail } }
       }
+      return { ok: true, roles: result.roleCount, unknownRoles: result.unknownRoles.length }
     },
     previewReset: (roleId) => {
       const deps = depsFor('')

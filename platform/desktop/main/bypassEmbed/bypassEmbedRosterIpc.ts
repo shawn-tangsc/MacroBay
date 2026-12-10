@@ -66,7 +66,7 @@ export type BypassRolesPreview = {
 }
 
 export type BypassRosterRebuildResult =
-  | { ok: true; roles: number }
+  | { ok: true; roles: number; unknownRoles: number }
   | { ok: false; failure: { kind: string; detail: string } }
 
 export type BypassRosterIpcApi = {
