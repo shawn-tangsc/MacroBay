@@ -4,6 +4,8 @@ import { createChannelLateReplyDelivery } from '../../../ai/agent-platform/chann
 import { createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from '../bypassEmbed/bypassEmbedAskBot'
 import {
   askBotSinkFromDelivery,
+  inspectDeliveryText,
+  withAskOrigin,
   captureOriginAtInvoke,
   deliverAskBotResult,
   forgetAskBotAsyncState,
@@ -38,7 +40,7 @@ describe('ask_bot 异步直投', () => {
     const result = await deliverAskBotResult({ requestKey: 'r-1', text: '帖子正文' })
     expect(result).toBe('delivered')
     expect(sink).toHaveBeenCalledOnce()
-    expect(sink.mock.calls[0]?.[0]).toEqual({ conversationKey: 'hash-a', text: '帖子正文', turnId: 'askbot:r-1' })
+    expect(sink.mock.calls[0]?.[0]).toEqual({ conversationKey: 'hash-a', text: '帖子正文', turnId: 'askbot:r-1:deliverable' })
   })
 
   it('b 同一 requestKey 两次完成 → 只投一条，第二次是 duplicate', async () => {
@@ -96,34 +98,41 @@ describe('ask_bot 异步直投', () => {
   })
 })
 
-describe('整链：工具调用 → 40 秒窗口过期 → 异步直投', () => {
-  it('origin 在 invoke 那一刻记下；窗口过期后完成，只直投一条到那条聊天', async () => {
-    const sink = vi.fn(async (_event: { conversationKey: string; text: string; turnId: string }) => ({ status: 'delivered' }))
+describe('整链：workflow 派活 → 结果经频道出口直投', () => {
+  it('origin 在 invoke 那一刻记下；workflow 投出成稿时，落在那条聊天、键带 part', async () => {
+    const sink = vi.fn(async (_event: { conversationKey: string; text: string; turnId: string }) => ({ state: 'delivered' }))
     setAskBotAsyncDeliverySink(sink)
     beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
-    let release: (value: unknown) => void = () => undefined
-    const invoke = vi.fn(() => new Promise<unknown>((resolve) => { release = resolve }))
     const askBot = createAskBot({
       roles: () => [{ roleId: 'dog', name: '戌狗' }],
       rosterMap: () => ({ dog: 'bot-dog' }),
       botExists: () => true,
-      invoke: captureOriginAtInvoke(invoke) as never,
-      deliverAsync: async (input) => {
-        const result = await deliverAskBotResult({ requestKey: input.requestKey, text: input.text })
-        return result === 'delivered' ? { ok: true as const } : { ok: false as const, code: result }
+      // workflow 里先问一句、再投出去：这两步都要能在「祖师爷那一轮已经结束」之后跑通。
+      workflows: {
+        get: (name) => (name === 'plain'
+          ? async (context) => {
+            const text = await context.ask('写一篇')
+            await context.deliver(text)
+          }
+          : undefined),
+        names: () => ['plain']
       },
-      syncWindowMs: 5,
+      invoke: captureOriginAtInvoke(async () => ({ ok: true as const, text: '帖子正文' })),
+      callerContext: () => ({ sessionId: 'session-chief', dispatchId: 'dispatch-a' }),
+      deliverAsync: async (input) => {
+        const result = await deliverAskBotResult({ requestKey: input.requestKey, text: input.text, part: input.part })
+        return result === 'delivered' || result === 'duplicate' ? { ok: true } : { ok: false, code: result }
+      },
       record: () => undefined
     })
-    registerAskBotWorkflow('demo', async (context) => context.goal)
-    const outcome = await askBot.ask({ botName: '戌狗', goal: '写一篇', workflow: 'demo', requestKey: 'r-9', callerBotId: 'chief' })
-    expect(outcome).toMatchObject({ ok: true, pending: true })
-    // 祖师爷那一轮已经结束（真实处境：结果 40 秒后才回来）
+    const outcome = await withAskOrigin(askBot).ask({ botName: '戌狗', goal: '写一篇', workflow: 'plain', requestKey: 'r-9', callerBotId: 'chief' })
+    // 受理即返回：祖师爷拿到的只是「已经安排」，成稿由 workflow 自己投。
+    expect(outcome).toMatchObject({ ok: true, accepted: true })
+    // 祖师爷那一轮已经结束（真实处境：结果晚到）
     endChannelTurn('dispatch-a')
-    release({ ok: true, text: '帖子正文' })
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(sink).toHaveBeenCalledOnce()
-    expect(sink.mock.calls[0]?.[0]).toMatchObject({ conversationKey: 'hash-a', text: '帖子正文', turnId: 'askbot:r-9' })
+    expect(sink.mock.calls[0]?.[0]).toMatchObject({ conversationKey: 'hash-a', text: '帖子正文', turnId: 'askbot:r-9:deliverable' })
   })
 })
 
@@ -159,5 +168,89 @@ describe('直投与「有活跃派发就等」那道闸的关系', () => {
     rememberAskBotOrigin('r-11')
     await expect(deliverAskBotResult({ requestKey: 'r-11', text: '帖子正文' })).resolves.toBe('skipped')
     expect(delivered).not.toHaveBeenCalled()
+  })
+})
+
+describe('成稿 / 署名 / 失败句是三条消息（2026-12-10）', () => {
+  it('同一 requestKey 的成稿、署名、失败句各投一条，键各自带 part', async () => {
+    const seen: Array<{ turnId: string }> = []
+    setAskBotAsyncDeliverySink((event) => { seen.push(event); return Promise.resolve({ state: 'delivered' }) })
+    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
+    rememberAskBotOrigin('r-20')
+    expect(await deliverAskBotResult({ requestKey: 'r-20', text: '成稿' })).toBe('delivered')
+    expect(await deliverAskBotResult({ requestKey: 'r-20', text: '—— 巳蛇', part: 'byline' })).toBe('delivered')
+    expect(await deliverAskBotResult({ requestKey: 'r-20', text: '失败了，卡在发送', part: 'failure' })).toBe('delivered')
+    expect(seen.map((event) => event.turnId)).toEqual([
+      'askbot:r-20:deliverable',
+      'askbot:r-20:byline',
+      'askbot:r-20:failure'
+    ])
+    // 同一个 part 再来一次仍只投一条（失败句不许因为重试重复发）。
+    expect(await deliverAskBotResult({ requestKey: 'r-20', text: '失败了，卡在发送', part: 'failure' })).toBe('duplicate')
+    expect(seen).toHaveLength(3)
+  })
+})
+
+describe('没有 origin 的调用（内部批量发帖那种）', () => {
+  it('一条都不投，且不许猜「最近用过的那条聊天」', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const sink = vi.fn(async (_event: { conversationKey: string }) => ({ state: 'delivered' }))
+    setAskBotAsyncDeliverySink(sink)
+    // 先有一单读者当面的：它投出去了，聊天因此「最近出现过」。
+    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
+    rememberAskBotOrigin('reader-1')
+    await deliverAskBotResult({ requestKey: 'reader-1', text: '成稿' })
+    endChannelTurn('dispatch-a')
+    expect(sink).toHaveBeenCalledOnce()
+    // 再来一条内部批量动作：没有在飞回合 = 没有 origin。
+    const result = await deliverAskBotResult({
+      requestKey: 'batch-1',
+      text: '批量发帖的正文',
+      log: (event, fields) => logs.push({ event, fields })
+    })
+    expect(result).toBe('origin-null')
+    // 关键：仍然只有一条（不许因为刚才投过 hash-a 就把它当默认聊天）。
+    expect(sink).toHaveBeenCalledOnce()
+    expect(logs[0]).toMatchObject({ event: 'ask-bot-async-skipped', fields: { reason: 'origin-null' } })
+  })
+})
+
+describe('投出去之前只看一眼（不拦、不改）', () => {
+  it('成稿带 ** / ## / --- 会被记下来，但正文一个字节不改', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const seen: string[] = []
+    setAskBotAsyncDeliverySink((event) => { seen.push(event.text); return Promise.resolve({ state: 'delivered' }) })
+    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
+    rememberAskBotOrigin('r-md')
+    await deliverAskBotResult({
+      requestKey: 'r-md',
+      text: '**要点**\n---\n正文',
+      log: (event, fields) => logs.push({ event, fields })
+    })
+    // 原样投出去：判断只进日志，不许在这里裁剪。
+    expect(seen).toEqual(['**要点**\n---\n正文'])
+    const record = logs.find((entry) => entry.event === 'ask-bot-async-delivered')
+    expect(record?.fields).toMatchObject({ part: 'deliverable', markdown: true })
+  })
+
+  it('署名带「 · 2026-…」后缀 → 记 roleTimeSuffix（仍原样投）', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    setAskBotAsyncDeliverySink(() => Promise.resolve({ state: 'delivered' }))
+    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
+    rememberAskBotOrigin('r-by')
+    await deliverAskBotResult({
+      requestKey: 'r-by',
+      text: '—— 子鼠 · 市场状态 · 2026-12-10 05:45',
+      part: 'byline',
+      log: (event, fields) => logs.push({ event, fields })
+    })
+    const record = logs.find((entry) => entry.event === 'ask-bot-async-delivered')
+    expect(record?.fields).toMatchObject({ part: 'byline', roleTimeSuffix: true })
+  })
+
+  it('成稿正文里出现「 · 2026-…」不算署名问题（只在署名上判）', () => {
+    expect(inspectDeliveryText('deliverable', '2026-12-10 · 2026-12-10 的数据')).toMatchObject({ roleTimeSuffix: false })
+    expect(inspectDeliveryText('byline', '—— 子鼠 · 市场状态 · 2026-12-10 05:45')).toMatchObject({ roleTimeSuffix: true })
+    expect(inspectDeliveryText('byline', '—— 子鼠 · 市场状态')).toMatchObject({ roleTimeSuffix: false })
   })
 })

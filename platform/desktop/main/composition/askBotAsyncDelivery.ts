@@ -123,6 +123,21 @@ export type AskBotAsyncDeliveryResult = 'delivered' | 'origin-null' | 'duplicate
 /** 已知的三类（产品还可以给别的 part，键空间按 `requestKey:part` 自动分开）。 */
 export type AskBotDeliveryPart = 'deliverable' | 'byline' | 'failure' | (string & {})
 
+/**
+ * 投出去之前**只看一眼、不改一个字**（2026-12-10）：
+ * 手机按纯文本发，`**`/`##`/`---` 会原样露出；署名里若带「 · 20…」那是我们给旧副本留的后缀。
+ *
+ * 这条**只是观察**：结果照原样投出去。内容判断不许拦输出（12-09 那条红线），
+ * 要改就改派活话术与成稿契约；这里只负责让真机跑完后有据可查。
+ */
+export function inspectDeliveryText(part: string, text: string): { markdown: boolean; roleTimeSuffix: boolean } {
+  return {
+    markdown: /(\*\*|^#{1,6}\s|^---\s*$)/m.test(text),
+    // 「 · 2026-12-10 05:45」这类后缀：只在署名里看，成稿正文出现不算我们的问题。
+    roleTimeSuffix: part === 'byline' && / · \d{4}-\d{2}-\d{2}/.test(text)
+  }
+}
+
 export async function deliverAskBotResult(input: {
   requestKey: string
   text: string
@@ -184,7 +199,9 @@ export async function deliverAskBotResult(input: {
     requestKey: input.requestKey,
     part,
     dispatchId: origin.dispatchId,
-    conversationKeyLength: origin.conversationKey.length
+    conversationKeyLength: origin.conversationKey.length,
+    textLength: text.length,
+    ...inspectDeliveryText(part, text)
   })
   return 'delivered'
 }
