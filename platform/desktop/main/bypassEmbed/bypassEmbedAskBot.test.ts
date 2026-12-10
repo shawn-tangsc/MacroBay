@@ -15,6 +15,7 @@ import {
   createAskBotTool,
   registerAskBotWorkflow,
   resetAskBotWorkflowsForTest,
+  setAskBotWorkflowLog,
   resolveAskBotTarget
 } from './bypassEmbedAskBot'
 
@@ -90,6 +91,42 @@ describe('失败句', () => {
 })
 
 describe('workflow 注册表', () => {
+  it('注册那一刻留一行（日志晚注入也不丢）：ask-bot-workflow-registered { name }', async () => {
+    resetAskBotWorkflowsForTest()
+    registerAskBotWorkflow('post', async () => undefined)
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    setAskBotWorkflowLog((event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) })
+    expect(logs).toEqual([{ event: 'ask-bot-workflow-registered', fields: { name: 'post', names: ['post'] } }])
+    // 注入之后再注册：立刻打，不攒。
+    registerAskBotWorkflow('lookup', async () => undefined)
+    expect(logs.at(-1)).toEqual({ event: 'ask-bot-workflow-registered', fields: { name: 'lookup', names: ['lookup', 'post'] } })
+  })
+
+  it('未注册的键：日志带「传进来的键 + 当前可选值」，返回体也把可选值交回去', async () => {
+    resetAskBotWorkflowsForTest()
+    registerAskBotWorkflow('post', async () => undefined)
+    const h = harness()
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'publish', requestKey: 'r-w', callerBotId: 'c' })
+    expect(outcome).toMatchObject({ ok: false, failure: { code: 'workflow-unknown' } })
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-workflow-unknown',
+      fields: { requestKey: 'r-w', requested: 'publish', names: ['post'] }
+    })
+    if (outcome.ok) throw new Error('expected failure')
+    expect(outcome.failure.text).toContain('「publish」')
+    expect(outcome.failure.text).toContain('当前可选：post')
+  })
+
+  it('一个都没注册时：不把它当成「名字写错」，也不许退回老路', async () => {
+    resetAskBotWorkflowsForTest()
+    const h = harness()
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'post', callerBotId: 'c' })
+    if (outcome.ok) throw new Error('expected failure')
+    expect(outcome.failure.text).toContain('没有注册任何办理方式')
+    expect(outcome.failure.text).toContain('delegate_work')
+    expect(h.logs).toContainEqual({ event: 'ask-bot-workflow-unknown', fields: { requestKey: undefined, requested: 'post', names: [] } })
+  })
+
   it('B2 未注册 → workflow-unknown，一次 invoke 都不发（不回落）', async () => {
     resetAskBotWorkflowsForTest()
     const h = harness()

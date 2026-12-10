@@ -14,66 +14,35 @@
  */
 import type { ChannelDeliverySource } from '../../../ai/agent-platform/channels/ChannelDeliveryContracts'
 
-export const ASK_BOT_SYNC_WINDOW_MS = 40_000
-/** 内层（目标那一轮）自己的上限：比同步窗口长，否则窗口一到就永远拿不到结果。 */
-export const ASK_BOT_INNER_TIMEOUT_MS = 300_000
-export const CHANNEL_TURN_TIMEOUT_MS = 300_000
-export const CHANNEL_FIRST_RESPONSE_MS = 60_000
-export const ASK_BOT_GOAL_LIMIT = 4_000
-export const ASK_BOT_IDEMPOTENCY_WINDOW_MS = 10 * 60_000
-export const ASK_BOT_TARGET_WINDOW_MS = 60_000
-export const ASK_BOT_TARGET_LIMIT = 3
-export const ASK_BOT_DERIVED_LIMIT = 3
+// 数字常量与失败句表各占一层（文件体积门禁 500 行，抽的是职责不是行数）。
+export {
+  ASK_BOT_SYNC_WINDOW_MS,
+  ASK_BOT_INNER_TIMEOUT_MS,
+  CHANNEL_TURN_TIMEOUT_MS,
+  CHANNEL_FIRST_RESPONSE_MS,
+  ASK_BOT_GOAL_LIMIT,
+  ASK_BOT_IDEMPOTENCY_WINDOW_MS,
+  ASK_BOT_TARGET_WINDOW_MS,
+  ASK_BOT_TARGET_LIMIT,
+  ASK_BOT_DERIVED_LIMIT
+} from './bypassEmbedAskBotLimits'
+import {
+  ASK_BOT_DERIVED_LIMIT,
+  ASK_BOT_GOAL_LIMIT,
+  ASK_BOT_IDEMPOTENCY_WINDOW_MS,
+  ASK_BOT_SYNC_WINDOW_MS,
+  ASK_BOT_TARGET_LIMIT,
+  ASK_BOT_TARGET_WINDOW_MS,
+  ASK_BOT_INNER_TIMEOUT_MS
+} from './bypassEmbedAskBotLimits'
+import { askBotFailureText, type AskBotFailure, type AskBotFailureCode } from './bypassEmbedAskBotFailureText'
+
+export type { AskBotFailure, AskBotFailureCode }
+export { askBotFailureText }
 
 /** 来源类别只能取投递契约那个闭集（2026-12-10 Chief：不加 `workflow:*` 新档——
  * 内容去重只对 `inbound-reply`/`agent-notify` 生效，新档等于拿新链换掉已有保证）。 */
 export type AskBotDeliverySourceType = ChannelDeliverySource
-
-export type AskBotFailureCode =
-  | 'bot-not-found'
-  | 'bot-disabled'
-  | 'history-copy'
-  | 'goal-too-long'
-  | 'timeout'
-  | 'invoke-failed'
-  | 'empty-answer'
-  | 'aborted'
-  /** 配额：不是故障，是「我们这次主动不派」。 */
-  | 'quota-exceeded'
-  /** 未注册的工作流：拒绝，不回落。 */
-  | 'workflow-unknown'
-  /** 产品要投频道，但拿不到发起这次调用的会话上下文：不猜频道。 */
-  | 'caller-context-missing'
-
-export type AskBotFailure = Readonly<{ code: AskBotFailureCode; text: string }>
-
-/** 失败句（营销定稿的 7 句 + 三档中性句）。读者可见文案里不许出现内部 id / 端口 /「去设置」。 */
-export function askBotFailureText(code: AskBotFailureCode, input: { name?: string; limit?: number; count?: number } = {}): string {
-  switch (code) {
-    case 'bot-not-found':
-      return `没找到叫「${input.name ?? ''}」的角色。请用完整名字重说一次。`
-    case 'bot-disabled':
-      return '这个角色现在没有启用，不能派活。'
-    case 'history-copy':
-      return '这是一个历史副本，不是当前角色；请派给当前的那一个。'
-    case 'goal-too-long':
-      return `这一单要它做的事太长了（超过 ${String(input.limit ?? ASK_BOT_GOAL_LIMIT)} 字），拆短一点再派。`
-    case 'timeout':
-      return '它这次没在时限内答完，没有拿到结果。'
-    case 'invoke-failed':
-      return '它这次没跑起来，详情记在本地日志里。'
-    case 'empty-answer':
-      return '它跑完了，但这次什么都没答出来。'
-    case 'aborted':
-      return '这一单被取消了，没有结果。'
-    case 'quota-exceeded':
-      return `这一条已经派了 ${String(input.count ?? ASK_BOT_DERIVED_LIMIT)} 件事，先等它们回来。`
-    case 'workflow-unknown':
-      return '这次没派出去：没有这种办理方式。'
-    case 'caller-context-missing':
-      return '这次没能把结果发回来：找不到它来自哪个对话。'
-  }
-}
 
 export type AskBotRole = Readonly<{ roleId: string; name: string; enabled?: boolean }>
 
@@ -160,9 +129,30 @@ export type AskBotWorkflow = (context: AskBotWorkflowContext) => Promise<string 
 
 const workflows = new Map<string, AskBotWorkflow>()
 
+/**
+ * 注册表的日志出口（2026-12-10 真机：`workflow-unknown` 时全仓没有一行能证明注册过没有，只能猜）。
+ * 由接线在启动早期注入；没注入就不记，但注册本身照旧。
+ */
+let workflowLog: ((event: string, fields?: Record<string, unknown>) => void) | undefined
+
+/**
+ * 日志还没注入时先攒着：产品注册发生在启动早期，而装配（拿到 DSH 端口）在那之后——
+ * 直接丢掉的话，「注册那一刻」这一行在真机上永远看不到，等于没加。
+ */
+const pendingRegistrations: string[] = []
+
+export function setAskBotWorkflowLog(next: (event: string, fields?: Record<string, unknown>) => void): void {
+  workflowLog = next
+  for (const name of pendingRegistrations.splice(0)) {
+    workflowLog('ask-bot-workflow-registered', { name, names: listAskBotWorkflowNames() })
+  }
+}
+
 export function registerAskBotWorkflow(name: string, impl: AskBotWorkflow): void {
   if (name.trim() === '') throw new Error('ask-bot-workflow-name-required')
   workflows.set(name, impl)
+  if (workflowLog === undefined) pendingRegistrations.push(name)
+  else workflowLog('ask-bot-workflow-registered', { name, names: listAskBotWorkflowNames() })
 }
 
 export function getAskBotWorkflow(name: string): AskBotWorkflow | undefined {
@@ -177,6 +167,7 @@ export function listAskBotWorkflowNames(): string[] {
 /** 只给用例：清空注册表。 */
 export function resetAskBotWorkflowsForTest(): void {
   workflows.clear()
+  pendingRegistrations.length = 0
 }
 
 type Buckets = Map<string, number[]>
@@ -255,7 +246,15 @@ export function createAskBot(deps: {
     // 没给 workflow = 普通提问（问一句拿回正文）；给了就必须是注册过的，不回落。
     const impl = input.workflow === undefined ? undefined : registry.get(input.workflow)
     if (input.workflow !== undefined && impl === undefined) {
-      return { ok: false, failure: { code: 'workflow-unknown', text: askBotFailureText('workflow-unknown') } }
+      const names = registry.names()
+      deps.log?.('ask-bot-workflow-unknown', { requestKey: input.requestKey, requested: input.workflow, names })
+      return {
+        ok: false,
+        failure: {
+          code: 'workflow-unknown',
+          text: askBotFailureText('workflow-unknown', { requested: input.workflow, workflows: names })
+        }
+      }
     }
     const resolution = resolveAskBotTarget({
       botName: input.botName, roles: deps.roles(), rosterMap: deps.rosterMap(), botExists: deps.botExists
@@ -455,7 +454,8 @@ export function createAskBotTool(
     name: 'ask_bot',
     description:
       '让花名册里的另一个角色去做一件事，等它答完把正文交回来。目标按完整角色名指定。'
-      + 'workflow 决定这件事怎么办（由工作流自己定义，平台只负责问与答）；不认识的 workflow 会被拒绝。'
+      + 'workflow 决定这件事怎么办（由工作流自己定义，平台只负责问与答）；'
+      + '可选值就是 inputSchema 里 enum 那一串，会随注册表变化（别凭记忆猜）；不认识的 workflow 会被拒绝，返回里会列出当前可选值。'
       + '结果拿不到就照实回读者，不要猜；不要用 delegate_work 派活。',
     readOnly: false,
     get inputSchema() {

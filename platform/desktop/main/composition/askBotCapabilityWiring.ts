@@ -7,7 +7,7 @@ import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
 import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
-import { createAskBot, createAskBotTool, listAskBotWorkflowNames } from '../bypassEmbed/bypassEmbedAskBot'
+import { createAskBot, createAskBotTool, listAskBotWorkflowNames, setAskBotWorkflowLog } from '../bypassEmbed/bypassEmbedAskBot'
 import { recordAiTokenUsage, type AiTokenUsageInput } from '../../../ai/agent-platform/repositories/aiTokenUsage'
 import { getAskBotUsageDatabase } from './askBotUsageDatabase'
 import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
@@ -90,6 +90,9 @@ export async function provisionAskBotAfterReady(
   url: string,
   log: (event: string, fields?: Record<string, unknown>) => void
 ): Promise<void> {
+  // 注册表的日志出口：注册那一刻与这次装配都要留一行，否则真机上「到底注册没注册」只能靠猜
+  // （2026-12-10 真机：祖师爷报 workflow-unknown，日志里一行证据都没有）。
+  setAskBotWorkflowLog(log)
   const home = dshProcessAccess()?.dshHome
   const poster = await createDshBotPost({ url, fetchImpl: getPlatformFetch() })
   if (!poster.ok) {
@@ -149,6 +152,9 @@ export async function provisionAskBotAfterReady(
 
   // **origin 在 ask 被调用的那一刻取**（workflow 是受理即返回，工作流跑在收发那一轮之后）。
   const askWithOrigin = withAskOrigin(askBot)
+
+  // 空表也要打：([]) 与有名字是两种完全不同的结论，必须能一眼分开。
+  log('ask-bot-workflows', { names: listAskBotWorkflowNames() })
 
   const endpoint = await startAskBotMcpServer({
     // 只有祖师爷拿得到这个工具：能力项只赋给它（callerBotId 就是它——令牌即身份）。
