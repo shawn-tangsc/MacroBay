@@ -115,7 +115,7 @@ export function createAskBotPlatformTool(input: {
   const askWithOrigin = withAskOrigin(askBot)
 
   // 调用者身份传空：合并后没有 per-bot 令牌，记账会把它记成 null + identitySource:'mcp-shared'。
-  const tool = createAskBotTool(askWithOrigin, listAskBotWorkflowNames)
+  const tool = createAskBotTool(askWithOrigin, listAskBotWorkflowNames, input.log)
   // 2026-12-10 真机：客户端确实调到了 ask_bot（`mcp-tool-called name=ask_bot` 出现过两次），
   // 但 `ask-bot-invoked` / `ask-bot-target-unresolved` / `ask-bot-invoke-failed` 一条都没出——
   // 说明 handler 在写那三行之前就抛了错，模型只好自己编一句「找不到对话」。

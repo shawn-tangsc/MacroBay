@@ -12,7 +12,9 @@ import type { createAskBot } from './bypassEmbedAskBot'
 
 export function createAskBotTool(
   askBot: ReturnType<typeof createAskBot>,
-  workflowNames: () => readonly string[]
+  workflowNames: () => readonly string[],
+  /** 异常观测出口（2026-12-10 真机：`mcp-tool-called` 有、handler 内部日志一行没有，卡在抛错之前）。 */
+  log?: (event: string, fields?: Record<string, unknown>) => void
 ): {
   name: 'ask_bot'
   description: string
@@ -42,23 +44,42 @@ export function createAskBotTool(
     },
     async call(raw: unknown) {
       const input = (raw ?? {}) as { botName?: unknown; goal?: unknown; workflow?: unknown; requestKey?: unknown }
-      const outcome = await askBot.ask({
-        botName: String(input.botName ?? ''),
-        goal: String(input.goal ?? ''),
-        workflow: String(input.workflow ?? ''),
-        ...(typeof input.requestKey === 'string' && input.requestKey !== '' ? { requestKey: input.requestKey } : {})
-      })
-      if (outcome.ok) {
-        const silent = 'silent' in outcome && outcome.silent === true
-        return {
-          content: [{ type: 'text' as const, text: outcome.text }],
-          structuredContent: silent ? { silent: true } : { text: outcome.text, deliverable: outcome.text }
+      // ① 进 handler 第一行就记：只记键名，正文一个字都不进日志。
+      log?.('ask-bot-tool-enter', { tool: 'ask_bot', argKeys: Object.keys(input).sort() })
+      try {
+        const outcome = await askBot.ask({
+          botName: String(input.botName ?? ''),
+          goal: String(input.goal ?? ''),
+          workflow: String(input.workflow ?? ''),
+          ...(typeof input.requestKey === 'string' && input.requestKey !== '' ? { requestKey: input.requestKey } : {})
+        })
+        if (outcome.ok) {
+          const silent = 'silent' in outcome && outcome.silent === true
+          return {
+            content: [{ type: 'text' as const, text: outcome.text }],
+            structuredContent: silent ? { silent: true } : { text: outcome.text, deliverable: outcome.text }
+          }
         }
-      }
-      return {
-        content: [{ type: 'text' as const, text: outcome.failure.text }],
-        structuredContent: { failure: outcome.failure.code },
-        isError: true
+        // ③ 三个提前 return（未注册 workflow / 目标解析失败 / caller 缺上下文）都会走到这里：
+        //   一律留一行，否则日志里只有 enter、看不出它停在哪一档。
+        log?.('ask-bot-tool-outcome', { ok: false, code: outcome.failure.code })
+        return {
+          content: [{ type: 'text' as const, text: outcome.failure.text }],
+          structuredContent: { failure: outcome.failure.code },
+          isError: true
+        }
+      } catch (error) {
+        // ② 抛错只进日志（原文 + 栈头），返回给模型的是我们自己的失败句，绝不把异常原文当文案。
+        log?.('ask-bot-tool-failed', {
+          message: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? (error.stack ?? '').split('\n').slice(0, 8) : [],
+          argKeys: Object.keys(input).sort()
+        })
+        return {
+          content: [{ type: 'text' as const, text: '这次没派出去：工具这边出错了，详情记在本地日志里。' }],
+          structuredContent: { failure: 'tool-failed' },
+          isError: true
+        }
       }
     }
   }

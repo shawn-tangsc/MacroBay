@@ -263,6 +263,39 @@ describe('两级目标解析（2026-12-10 真机：映射指向的旧 id 已不�
   })
 })
 
+describe('工具外壳的异常观测（2026-12-10 真机：mcp-tool-called 有、handler 内一行日志都没有）', () => {
+  it('进 handler 第一行就记 enter，只记键名不记正文；失败分支留一行 outcome', async () => {
+    resetAskBotWorkflowsForTest()
+    const h = harness()
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const tool = createAskBotTool(h.askBot, () => ['post'], (event, fields) => { logs.push({ event, fields }) })
+    const result = await tool.call({ botName: '戌狗 · 永续持仓', goal: '正文不该进日志', workflow: 'nope', requestKey: 'r-x' })
+    expect(result.isError).toBe(true)
+    expect(logs[0]).toEqual({
+      event: 'ask-bot-tool-enter',
+      fields: { tool: 'ask_bot', argKeys: ['botName', 'goal', 'requestKey', 'workflow'] }
+    })
+    // 正文不进日志：整串日志里不许出现 goal 的内容。
+    expect(JSON.stringify(logs)).not.toContain('正文不该进日志')
+    expect(logs).toContainEqual({ event: 'ask-bot-tool-outcome', fields: { ok: false, code: 'workflow-unknown' } })
+  })
+
+  it('handler 内部抛错 → 记 message 与栈头，返回给我们自己的失败句（不把异常原文当文案）', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const broken = {
+      ask: async () => { throw new Error('boom: cannot read properties of undefined') }
+    } as unknown as ReturnType<typeof createAskBot>
+    const tool = createAskBotTool(broken, () => ['post'], (event, fields) => { logs.push({ event, fields }) })
+    const result = await tool.call({ botName: 'x', goal: 'y', workflow: 'post' })
+    expect(result.isError).toBe(true)
+    expect(result.content[0]?.text).toBe('这次没派出去：工具这边出错了，详情记在本地日志里。')
+    expect(result.content[0]?.text).not.toContain('boom')
+    const failed = logs.find((entry) => entry.event === 'ask-bot-tool-failed')
+    expect(failed?.fields).toMatchObject({ message: 'boom: cannot read properties of undefined' })
+    expect(Array.isArray((failed?.fields as { stack?: unknown })?.stack)).toBe(true)
+  })
+})
+
 describe('失败句', () => {
   it('每码一句、互不相同、不含内部信息；配额句中性', () => {
     const codes = ['bot-not-found', 'bot-disabled', 'goal-too-long', 'timeout', 'invoke-failed', 'empty-answer', 'aborted'] as const
