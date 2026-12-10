@@ -30,7 +30,12 @@ function harness(options: {
     { ok: true; text: string; usage?: number | null } | { ok: false; code: 'timeout' | 'invoke-failed' | 'empty-answer' | 'aborted' }
   >
   caller?: { sessionId?: string; dispatchId?: string } | null
-  deliverAsync?: (input: { text: string; requestKey: string; part: string }) => Promise<{ ok: true } | { ok: false; code: string }>
+  deliverAsync?: (input: {
+    text: string
+    requestKey: string
+    part: string
+    source?: { sourceType: string; sourceId: string }
+  }) => Promise<{ ok: true } | { ok: false; code: string }>
   derived?: (key: string) => number
 } = {}) {
   const records: Array<Record<string, unknown>> = []
@@ -116,6 +121,27 @@ describe('workflow 注册表', () => {
     if (outcome.ok !== true) throw new Error('expected ok')
     expect(outcome.text).toContain('已受理')
     expect(outcome.text).not.toContain('已经安排')
+  })
+
+  it('deliver 的 source 原样下传：不改写、不补前缀、不丢；不传就没有 source', async () => {
+    resetAskBotWorkflowsForTest()
+    const calls: Array<{ part: string; source?: { sourceType: string; sourceId: string } }> = []
+    registerAskBotWorkflow('with-source', async (context) => {
+      await context.deliver('正文', 'deliverable', { sourceType: 'askbot-post', sourceId: 'judgement-17:draft' })
+      await context.deliver('—— 巳蛇', 'signature', { sourceType: 'askbot-post', sourceId: 'judgement-17:signature' })
+      await context.deliver('裸投一段')
+    })
+    const h = harness({
+      deliverAsync: async (input) => { calls.push({ part: input.part, ...(input.source === undefined ? {} : { source: input.source }) }); return { ok: true as const } }
+    })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'with-source', requestKey: 'r-src', callerBotId: 'c' })
+    expect(outcome).toMatchObject({ ok: true, accepted: true })
+    await vi.waitFor(() => expect(calls).toHaveLength(3))
+    expect(calls[0]).toEqual({ part: 'deliverable', source: { sourceType: 'askbot-post', sourceId: 'judgement-17:draft' } })
+    // 一条消息一个 sourceId：成稿与署名各自带自己的 id，谁也不覆盖谁。
+    expect(calls[1]).toEqual({ part: 'signature', source: { sourceType: 'askbot-post', sourceId: 'judgement-17:signature' } })
+    // 不传 source：一个字段都不带（现状不变，不许补默认值）。
+    expect(calls[2]).toEqual({ part: 'deliverable' })
   })
 
   it('B3 拿不到频道上下文 → deliver 回 caller-context-missing，不猜频道', async () => {

@@ -19,7 +19,6 @@
 import type { InFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import type { createAskBot } from '../bypassEmbed/bypassEmbedAskBot'
 import { soleInFlightChannelTurn } from '../../../ai/agent-platform/channels/currentChannelTurn'
-import type { LateReplyEvent } from '../bypassEmbed/bypassEmbedDsBotLateReply'
 
 /** 待补投的 origin 与「已直投」的记录都按 10 分钟过期（与 ask_bot 的幂等窗同长）。 */
 const WINDOW_MS = 10 * 60 * 1000
@@ -90,7 +89,20 @@ export function forgetAskBotOrigin(requestKey: string): void {
   origins.delete(requestKey)
 }
 
-export type AskBotAsyncSink = (event: LateReplyEvent) => Promise<unknown>
+/**
+ * `ask_bot` 直投的那一条事件：feed 迟到回复的字段 + 可选的**来源身份**。
+ * `source` 原样带给投递那一层（写进 `channel_delivery_attempts.source_type/source_id`），
+ * 平台不补前缀、不改名、不删——产品要按它反查「某条判断发出去没有」。
+ */
+export type AskBotDeliveryEvent = Readonly<{
+  conversationKey: string
+  text: string
+  turnId: string
+  skipActiveDispatch?: boolean
+  source?: Readonly<{ sourceType: string; sourceId: string }>
+}>
+
+export type AskBotAsyncSink = (event: AskBotDeliveryEvent) => Promise<unknown>
 
 let sink: AskBotAsyncSink | null = null
 
@@ -99,12 +111,7 @@ let sink: AskBotAsyncSink | null = null
  * 旁路只能加在这一层——feed 那条迟到回复仍走原样调用，不许被带偏。
  */
 export function askBotSinkFromDelivery(delivery: {
-  deliver: (event: {
-    conversationKey: string
-    text: string
-    turnId: string
-    skipActiveDispatch?: boolean
-  }) => Promise<unknown>
+  deliver: (event: AskBotDeliveryEvent) => Promise<unknown>
 }): AskBotAsyncSink {
   return (event) => delivery.deliver({ ...event, skipActiveDispatch: true })
 }
@@ -143,6 +150,8 @@ export async function deliverAskBotResult(input: {
   text: string
   /** 缺省成稿；状态栏与失败句由产品显式给，平台不猜。 */
   part?: AskBotDeliveryPart
+  /** 产品给的来源身份：原样进投递记录，不传就不带。 */
+  source?: Readonly<{ sourceType: string; sourceId: string }>
   now?: number
   log?: (event: string, fields?: Record<string, unknown>) => void
 }): Promise<AskBotAsyncDeliveryResult> {
@@ -173,7 +182,12 @@ export async function deliverAskBotResult(input: {
   }
   delivered.set(deliveryKey, at)
   try {
-    const outcome = await target({ conversationKey: origin.conversationKey, text, turnId: `askbot:${input.requestKey}:${part}` })
+    const outcome = await target({
+      conversationKey: origin.conversationKey,
+      text,
+      turnId: `askbot:${input.requestKey}:${part}`,
+      ...(input.source === undefined ? {} : { source: input.source })
+    })
     // 出口那边也可能给出「跳过」（找不到会话等）。**不许把没发出去记成已发**：
     // 撤回标记，留一行带原因的日志，让下一次还有机会。
     const state = (outcome as { state?: unknown } | null)?.state

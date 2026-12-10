@@ -126,8 +126,17 @@ export type AskBotWorkflowContext = Readonly<{
   /**
    * 投到发起这次调用的那条频道会话；`part` 默认 `deliverable`，产品要发署名就传别的 part。
    * 每条 part 各自幂等（turnId = `askbot:<requestKey>:<part>`）。
+   *
+   * `source` 是可选的**来源身份**：一路原样写进投递记录的 `source_type` / `source_id`
+   * （中间不丢、不改写），这样「某条判断发出去没有」能按它反查。不传就维持现状。
+   * **一条消息一个 `sourceId`**：它进投递认领的唯一键，成稿与署名必须各自带不同的 id，
+   * 否则第二条会被当成「同一条已经发过」而不发。
    */
-  deliver: (text: string, part?: string) => Promise<{ ok: true } | { ok: false; code: string }>
+  deliver: (
+    text: string,
+    part?: string,
+    source?: Readonly<{ sourceType: string; sourceId: string }>
+  ) => Promise<{ ok: true } | { ok: false; code: string }>
   /**
    * 回报「这单没能出稿，原因在这里」：平台把原因送到**发起会话里的交办人**，让它再说一句失败。
    * 成功路径永远不调它。键是 `askbot:<requestKey>:failure`，与 `:deliverable` / 其它 part 分开，
@@ -168,7 +177,13 @@ export function createAskBot(deps: {
   botExists: (botId: string) => boolean
   invoke: (input: { botId: string; goal: string; requestKey: string; timeoutMs: number; signal?: AbortSignal }) => Promise<AskBotInvocationResult>
   /** 异步完成时把正文投回频道（唯一出口由频道层提供）；不传就不投。 */
-  deliverAsync?: (input: { text: string; requestKey: string; part: string }) => Promise<{ ok: true } | { ok: false; code: string }>
+  deliverAsync?: (input: {
+    text: string
+    requestKey: string
+    part: string
+    /** 产品给的来源身份，原样带到投递记录（不传就没有）。 */
+    source?: Readonly<{ sourceType: string; sourceId: string }>
+  }) => Promise<{ ok: true } | { ok: false; code: string }>
   /** 把「这单没出稿」的原因送回交办人（频道侧提供；未注入 → 只记日志、返回 report-unavailable）。 */
   reportCallerFailure?: (input: {
     requestKey: string
@@ -267,13 +282,14 @@ export function createAskBot(deps: {
         const result = await invokeTarget(resolution.botId, text, `${key}:ask`)
         return result.ok ? result.text : ''
       },
-      deliver: async (text, part = 'deliverable') => {
+      deliver: async (text, part = 'deliverable', source) => {
         if (deps.deliverAsync === undefined) return { ok: false as const, code: 'deliver-unavailable' }
         if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
           // 不许猜频道：产品要投，但我们不知道它从哪个对话来。
           return { ok: false as const, code: 'caller-context-missing' }
         }
-        const delivered = await deps.deliverAsync({ text, requestKey: key, part })
+        // source 原样下传：裁剪、补前缀、换名都会让产品按它反查不到自己的那一条。
+        const delivered = await deps.deliverAsync({ text, requestKey: key, part, ...(source === undefined ? {} : { source }) })
         if (delivered.ok) deliveredParts += 1
         return delivered
       },
