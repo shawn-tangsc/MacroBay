@@ -34,6 +34,7 @@ export const HALL_TEXT_KEYS = Object.freeze({
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
   recent: 'pages.intelligence.portal.dashboard.workLog.hall.recent',
   usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
+  ruleTrigger: 'pages.intelligence.portal.dashboard.workLog.hall.ruleTrigger',
   collapse: 'pages.intelligence.portal.dashboard.workLog.hall.collapse',
   expand: 'pages.intelligence.portal.dashboard.workLog.hall.expand',
   duty: 'pages.intelligence.portal.dashboard.workLog.hall.duty',
@@ -296,7 +297,8 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
               {split.division.items.map((item) => {
                 const role = agentRoles.find((entry) => entry.agentId === item.actorKey)
                 const avatar = actorAvatarOf(item.actorKey)
-                const records = typeof item.detailRef.records === 'number' ? item.detailRef.records : null
+                const records = item.recordCount ?? null
+                const ruleTrigger = item.ruleTrigger ?? null
                 const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
                 return (
                   <li key={item.workKey} data-actor={item.actorKey}>
@@ -308,9 +310,10 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                         <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
                       </span>
                       <span className="zodiac-hall__card-summary">{set(item.titleKey, item.titleParams as Record<string, string | number>)}</span>
-                      {records === null && !reconciled ? null : (
+                      {records === null && !reconciled && ruleTrigger === null ? null : (
                         <span className="zodiac-hall__card-foot">
                           {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
+                          {ruleTrigger === null ? null : set(HALL_TEXT_KEYS.ruleTrigger, { rule: ruleTrigger })}
                           {reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
                         </span>
                       )}
@@ -402,7 +405,8 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                 {group.items.map((item) => {
                   const role = agentRoles.find((entry) => entry.agentId === item.actorKey)
                   const avatar = actorAvatarOf(item.actorKey)
-                  const records = typeof item.detailRef.records === 'number' ? item.detailRef.records : null
+                  const records = item.recordCount ?? null
+                const ruleTrigger = item.ruleTrigger ?? null
                   const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
                   return (
                     <li key={item.workKey} data-actor={item.actorKey}>
@@ -414,9 +418,10 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
                         </span>
                         <span className="zodiac-hall__card-summary">{set(item.titleKey, item.titleParams as Record<string, string | number>)}</span>
-                        {records === null && !reconciled ? null : (
+                        {records === null && !reconciled && ruleTrigger === null ? null : (
                           <span className="zodiac-hall__card-foot">
                             {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
+                            {ruleTrigger === null ? null : set(HALL_TEXT_KEYS.ruleTrigger, { rule: ruleTrigger })}
                             {reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
                           </span>
                         )}

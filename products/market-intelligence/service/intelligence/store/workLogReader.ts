@@ -30,6 +30,10 @@ export type WorkLogListItem = Readonly<{
    */
   bodyState: 'ok' | 'expired' | 'unknown'
   detailRef: Readonly<Record<string, unknown>>
+  /** 这条工作有几条记录（来自 detailRef.records 的真数）；没有这个字段就不画，不拿 revision 冒充。 */
+  recordCount?: number
+  /** 有规则触发时的简短描述（detailRef.ruleTrigger → 行上的 trigger_rule_id）；没有就不画。 */
+  ruleTrigger?: string
 }>
 
 export type WorkLogPage = Readonly<{
@@ -123,6 +127,10 @@ export function createWorkLogReader(
 
   function itemOf(row: Record<string, unknown>): WorkLogListItem {
     const detailRef = parseJson(row.detail_ref_json)
+    const recordCount = typeof detailRef.records === 'number' ? detailRef.records : undefined
+    const ruleTrigger = typeof detailRef.ruleTrigger === 'string' && detailRef.ruleTrigger.trim() !== ''
+      ? detailRef.ruleTrigger
+      : (typeof row.trigger_rule_id === 'string' && row.trigger_rule_id.trim() !== '' ? row.trigger_rule_id : undefined)
     return Object.freeze({
       seq: Number(row.seq),
       workKey: String(row.work_key),
@@ -136,7 +144,9 @@ export function createWorkLogReader(
       occurredAt: String(row.occurred_at),
       recordedAt: String(row.recorded_at),
       bodyState: bodyStateOf(detailRef),
-      detailRef
+      detailRef,
+      ...(recordCount === undefined ? {} : { recordCount }),
+      ...(ruleTrigger === undefined ? {} : { ruleTrigger })
     })
   }
 

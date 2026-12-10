@@ -221,6 +221,18 @@ describe('丑牛事业部（用户 2026-12-10：丑牛的一切只在组里）',
   ]
   const rabbit = action('briefing:d', 'zodiac-rabbit', 1)
 
+  it('卡片第三行用 list 读口的 recordCount / ruleTrigger，不拿 revision 冒充条数', () => {
+    const withMeta = { ...action('run:meta', 'zodiac-rabbit', 9), recordCount: 3, ruleTrigger: '恐惧贪婪越线' }
+    const view = render(idle({ items: [withMeta] }))
+    const text = view.textContent ?? ''
+    expect(text).toContain('3 条记录')
+    expect(text).toContain('触发规则：恐惧贪婪越线')
+    expect(text).not.toContain('9 条记录')
+    // 没有字段就不画（不编数字）
+    const bare = render(idle({ items: [action('run:bare', 'zodiac-rabbit', 9)] }))
+    expect(bare.querySelector('.zodiac-hall__card-foot'), '没有字段却画了第三行').toBeNull()
+  })
+
   it('列表只有卡片形态：任何 .zodiac-hall__row 都必须带 card 类（旧平铺行再出现即红）', () => {
     const view = render(idle({ items: [...ox, rabbit] }))
     const rows = [...view.querySelectorAll('.zodiac-hall__row')]
