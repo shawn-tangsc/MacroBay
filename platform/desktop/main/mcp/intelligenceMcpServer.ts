@@ -35,7 +35,7 @@ let running: Running | null = null
 let starting: Promise<IntelligenceMcpEndpoint> | null = null
 
 export async function startIntelligenceMcpServer(input: {
-  tools: readonly McpServerTool[]
+  tools: readonly McpServerTool[] | (() => readonly McpServerTool[])
   serverInfo?: { name: string; version: string }
   /** 只观察「收到了哪种请求」（不含请求内容与令牌），调用方据此留具名日志。 */
   onEvent?: (event: McpHttpServerEvent) => void

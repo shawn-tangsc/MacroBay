@@ -27,7 +27,8 @@ export type BypassMcpProvider = {
 export type BypassMcpProviderDeps = {
   resolveTools: () => readonly McpServerTool[]
   startServer: (input: {
-    tools: readonly McpServerTool[]
+    /** 传函数：每次 tools/list 现取，产品后注册的工具也能看见（2026-12-10 真机 tools=1）。 */
+    tools: () => readonly McpServerTool[]
     onEvent: (event: McpHttpServerEvent) => void
   }) => Promise<IntelligenceMcpEndpoint>
   stopServer: () => Promise<void>
@@ -56,15 +57,18 @@ export function createBypassMcpProvider(deps: BypassMcpProviderDeps): BypassMcpP
         return null
       }
       try {
+        // 启动时看到的是快照（这行只用来对照：稍后 handshake 若变多，说明工具是后注册的）。
+        deps.log(`mcp-tools tools=${tools.length} names=${tools.map((tool) => tool.name).join(',')}`)
         const endpoint = await deps.startServer({
-          tools,
+          tools: () => deps.resolveTools(),
           onEvent: (event) => {
             if (event.kind === 'unauthorized') {
               deps.log('mcp-auth-rejected')
               return
             }
             if (event.kind === 'initialize') {
-              deps.log(`mcp-handshake tools=${tools.length}`)
+              // 名字一起打：34 变 1 时不用再猜少的是谁。
+              deps.log(`mcp-handshake tools=${deps.resolveTools().length} names=${deps.resolveTools().map((tool) => tool.name).join(',')}`)
               clearHandshakeTimer()
               if (listed) return
               handshakeTimer = setTimeout(() => {
@@ -76,7 +80,7 @@ export function createBypassMcpProvider(deps: BypassMcpProviderDeps): BypassMcpP
             }
             listed = true
             clearHandshakeTimer()
-            deps.log(`mcp-connected tools=${event.count}`)
+            deps.log(`mcp-connected tools=${event.count} names=${(event.names ?? []).join(',')}`)
           }
         })
         return { url: endpoint.url, token: endpoint.token }

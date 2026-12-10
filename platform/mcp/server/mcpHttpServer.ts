@@ -18,7 +18,12 @@ export const MCP_PROTOCOL_VERSION = '2025-06-18'
 
 export type McpHttpServerOptions = {
   serverInfo: McpServerInfo
-  tools: readonly McpServerTool[]
+  /**
+   * 工具清单。可以传函数：**每次 tools/list 重新求值**。
+   * 2026-12-10 真机：旁路子进程先起、产品工具后注册完，快照式清单会让 chief 永远只看到
+   * 先注册好的那一个（`mcp-handshake tools=1`，而产品本该 34 个）。
+   */
+  tools: readonly McpServerTool[] | (() => readonly McpServerTool[])
   /** 每次启动随机；只在内存里，不落库不落日志。 */
   token: string
   /** 测试用：固定端口。生产传 0（系统分配）。 */
@@ -87,7 +92,9 @@ function readBody(req: IncomingMessage, limitBytes = 1_000_000): Promise<string>
 }
 
 export async function createMcpHttpServer(options: McpHttpServerOptions): Promise<McpHttpServerHandle> {
-  const toolsByName = new Map(options.tools.map((tool) => [tool.name, tool]))
+  /** 每次现取：清单可能在后注册（产品工具晚于子进程启动）。 */
+  const currentTools = (): readonly McpServerTool[] =>
+    typeof options.tools === 'function' ? options.tools() : options.tools
 
   const handler = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = req.url ?? ''
@@ -147,12 +154,13 @@ export async function createMcpHttpServer(options: McpHttpServerOptions): Promis
         return
       }
       if (method === 'tools/list') {
-        options.onEvent?.({ kind: 'tools-listed', count: options.tools.length })
+        const tools = currentTools()
+        options.onEvent?.({ kind: 'tools-listed', count: tools.length, names: tools.map((tool) => tool.name) })
         json(res, 200, {
           jsonrpc: '2.0',
           id,
           result: {
-            tools: options.tools.map((tool) => ({
+            tools: tools.map((tool) => ({
               name: tool.name,
               description: tool.description,
               inputSchema: tool.inputSchema
@@ -164,7 +172,7 @@ export async function createMcpHttpServer(options: McpHttpServerOptions): Promis
       if (method === 'tools/call') {
         const params = (body.params ?? {}) as { name?: unknown; arguments?: unknown }
         const name = typeof params.name === 'string' ? params.name : ''
-        const tool = toolsByName.get(name)
+        const tool = currentTools().find((candidate) => candidate.name === name)
         if (tool === undefined) {
           json(res, 200, rpcError(id, -32602, `unknown-tool: ${name}`))
           return

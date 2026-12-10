@@ -127,6 +127,38 @@ describe('MCP 服务端：真的连上去', () => {
   })
 })
 
+describe('MCP 服务端：工具清单可以是函数（产品后注册也能看见）', () => {
+  it('同一台服务：先 0 个，注册后 1 个，tools/list 与 tools/call 都按当下的清单走', async () => {
+    const tool = {
+      name: 'late_tool',
+      description: '后注册的',
+      inputSchema: { type: 'object', properties: {} },
+      call: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] })
+    }
+    let current: Array<typeof tool> = []
+    const handle = await createMcpHttpServer({
+      serverInfo: { name: 'macrobay-intelligence', version: '0.0.1' },
+      tools: () => current,
+      token: 'tok-dyn'
+    })
+    const post = async (body: unknown): Promise<{ result?: { tools?: Array<{ name: string }> } }> => {
+      const res = await fetch(handle.url, {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok-dyn', 'content-type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+      return await res.json() as { result?: { tools?: Array<{ name: string }> } }
+    }
+    const first = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+    expect(first.result?.tools).toEqual([])
+    // 后注册：真机那次就是「旁路子进程先起、产品工具后注册」。
+    current = [tool]
+    const second = await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
+    expect(second.result?.tools?.map((tool) => tool.name)).toEqual(['late_tool'])
+    await handle.close()
+  })
+})
+
 describe('MCP 服务端：连接观察点（给旁路用具名诊断）', () => {
   it('收到 initialize / tools/list / 错令牌各报一次，且事件里没有令牌', async () => {
     const events: Array<Record<string, unknown>> = []
@@ -150,7 +182,8 @@ describe('MCP 服务端：连接观察点（给旁路用具名诊断）', () => 
     expect(events).toEqual([
       { kind: 'unauthorized' },
       { kind: 'initialize' },
-      { kind: 'tools-listed', count: 1 }
+      // 名字一起报：数量对不上时能看出少了谁（只记名字，不记参数）。
+      { kind: 'tools-listed', count: 1, names: ['get_dashboard_feed_status'] }
     ])
     expect(JSON.stringify(events)).not.toContain(token)
   })

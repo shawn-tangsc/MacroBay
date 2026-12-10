@@ -44,4 +44,5 @@ export type McpServerInfo = {
 export type McpHttpServerEvent =
   | { kind: 'unauthorized' }
   | { kind: 'initialize' }
-  | { kind: 'tools-listed'; count: number }
+  /** `names`：这次列出来的工具名（只记名字，不记参数）；排障时一眼看出少了谁。 */
+  | { kind: 'tools-listed'; count: number; names?: readonly string[] }

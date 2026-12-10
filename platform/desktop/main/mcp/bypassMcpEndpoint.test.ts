@@ -20,7 +20,7 @@ function make(options: {
   const logs: string[] = []
   let emit: ((event: McpHttpServerEvent) => void) | null = null
   const stopServer = vi.fn(async () => {})
-  const startServer = vi.fn(async (input: { tools: readonly McpServerTool[]; onEvent: (event: McpHttpServerEvent) => void }) => {
+  const startServer = vi.fn(async (input: { tools: () => readonly McpServerTool[]; onEvent: (event: McpHttpServerEvent) => void }) => {
     emit = input.onEvent
     if (options.start !== undefined) return options.start()
     return { url: 'http://127.0.0.1:53001/mcp', token: 'tok-1', port: 53001 }
@@ -57,7 +57,9 @@ describe('旁路的 MCP 服务：懒起 + 没有工具就不起空壳', () => {
   it('服务起不来 → 返回 null 并报具名原因（页面照常可用，只是没有工具）', async () => {
     const { provider, logs } = make({ start: async () => { throw new Error('EADDRINUSE') } })
     expect(await provider.start()).toBeNull()
-    expect(logs).toEqual(['mcp-server-failed: EADDRINUSE'])
+    // 起服务前先打一行「这次拿到几个工具、叫什么」，失败那行紧随其后。
+    expect(logs[0]).toBe('mcp-tools tools=1 names=get_dashboard_feed_status')
+    expect(logs.at(-1)).toBe('mcp-server-failed: EADDRINUSE')
   })
 })
 
@@ -73,9 +75,41 @@ describe('旁路的 MCP 服务：三种失败在日志里分得开', () => {
     const { provider, logs, emit } = make({})
     await provider.start()
     emit({ kind: 'initialize' })
-    emit({ kind: 'tools-listed', count: 1 })
-    expect(logs).toContain('mcp-handshake tools=1')
-    expect(logs).toContain('mcp-connected tools=1')
+    emit({ kind: 'tools-listed', count: 1, names: ['get_dashboard_feed_status'] })
+    expect(logs).toContain('mcp-handshake tools=1 names=get_dashboard_feed_status')
+    expect(logs).toContain('mcp-connected tools=1 names=get_dashboard_feed_status')
+  })
+
+  it('工具名跟着握手打出来（34 变 1 时不用猜少的是谁）', async () => {
+    const { provider, logs, emit } = make({})
+    await provider.start()
+    emit({ kind: 'initialize' })
+    emit({ kind: 'tools-listed', count: 2, names: ['ask_bot', 'channel_delivery_record'] })
+    expect(logs).toContain('mcp-handshake tools=1 names=get_dashboard_feed_status')
+    expect(logs).toContain('mcp-connected tools=2 names=ask_bot,channel_delivery_record')
+  })
+
+  it('清单后注册也能看见：握手与 tools/list 都取当下，不是启动快照', async () => {
+    let current: McpServerTool[] = []
+    let emitCurrent: ((event: McpHttpServerEvent) => void) | null = null
+    const startServer = vi.fn(async (input: { tools: () => readonly McpServerTool[]; onEvent: (event: McpHttpServerEvent) => void }) => {
+      emitCurrent = input.onEvent
+      return { url: 'http://127.0.0.1:53002/mcp', token: 'tok-2', port: 53002 }
+    })
+    const logs: string[] = []
+    const provider = createBypassMcpProvider({
+      resolveTools: () => current,
+      startServer,
+      stopServer: vi.fn(async () => {}),
+      log: (line) => logs.push(line)
+    })
+    current = [tool]
+    await provider.start()
+    // 产品工具晚注册：从 1 变成 2。
+    current = [tool, { ...tool, name: 'later' } as McpServerTool]
+    const emitLate: (event: McpHttpServerEvent) => void = emitCurrent!
+    emitLate({ kind: 'initialize' })
+    expect(logs).toContain('mcp-handshake tools=2 names=get_dashboard_feed_status,later')
   })
 
   it('握手窗口内没等到 tools/list → mcp-handshake-incomplete（不是「连上了」）', async () => {
