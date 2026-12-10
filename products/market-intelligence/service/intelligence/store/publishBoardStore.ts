@@ -35,6 +35,8 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
       updated_at       integer not null,
       origin_kind      text not null,
       origin_ref       text,
+      circle           text,
+      symbols_json     text,
       audience_text    text,
       draft_source     text not null default 'board',
       state            text not null,
@@ -148,10 +150,11 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
     createPost(input) {
       const at0 = at(input.now)
       database.prepare(
-        `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, audience_text, draft_source, state, current_version)
-         values (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+        `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, circle, symbols_json, audience_text, draft_source, state, current_version)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
       ).run(
-        input.id, at0, at0, input.originKind, input.originRef ?? null, input.audienceText ?? null,
+        input.id, at0, at0, input.originKind, input.originRef ?? null, input.circle ?? null,
+        input.symbols === undefined ? null : JSON.stringify(input.symbols), input.audienceText ?? null,
         input.draftSource ?? 'board', input.state ?? 'proposed'
       )
     },

@@ -87,6 +87,9 @@ export type CreatePostInput = Readonly<{
   state?: PublishPostState
   originKind: 'news' | 'hot-topic' | 'reader'
   originRef?: string
+  /** 入口快照：圈子与标的（触发源带了就用，没带巳蛇判一次后落这里，之后只读不重判）。 */
+  circle?: string
+  symbols?: readonly string[]
   audienceText?: string
   draftSource?: 'board' | 'chat-paste'
   now?: number

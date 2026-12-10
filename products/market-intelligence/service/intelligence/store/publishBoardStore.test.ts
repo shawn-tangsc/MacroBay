@@ -37,6 +37,17 @@ describe('发帖看板存储', () => {
     expect(store.listPosts()).toHaveLength(1)
   })
 
+  it('入口四样随帖子快照：圈子与标的触发源带了就落，之后只读', () => {
+    const { database, store } = seeded()
+    store.createPost({
+      id: 'post-1', originKind: 'news', originRef: 'item-1',
+      circle: 'crypto', symbols: ['SOL', 'USDC']
+    })
+    const row = database.prepare('select circle, symbols_json from publish_post where id = ?').get('post-1') as Record<string, unknown>
+    expect(row.circle).toBe('crypto')
+    expect(JSON.parse(String(row.symbols_json))).toEqual(['SOL', 'USDC'])
+  })
+
   it('一帖一行、一版一行：(post_id,version) 重复追加返回 existing，不覆盖', () => {
     const { database, store } = seeded()
     store.createPost({ id: 'post-1', originKind: 'news' })
