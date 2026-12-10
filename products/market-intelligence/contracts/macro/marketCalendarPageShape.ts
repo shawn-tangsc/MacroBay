@@ -24,6 +24,12 @@ import { isDayNotesStateForPage, isOptionsExpiryForPage, type MarketCalendarPage
  *   （应是当时正在改这条线文件所致），与这次洪水**无因果**；
  * - 真库副本上把 `12/01` 那个月页在 18:52:15 / 19:05 / 03:00 三个时刻重放，都合法 ⇒ 根因**待复现**，
  *   不许写成「热更半换模块」也不许写成「已修好」；下次复现看这条日志里的 `shapeFail`。
+ *
+ * **那场洪水其实是两件事，互不替代**（Chief 2026-12-10 定，别用一件的绿灯去关另一件）：
+ * - ① **12 次/秒的重复请求**：已修（`9b623d11e`，DashboardMacroRow 每帧现算 `nowIso` 当依赖，
+ *   一帧读两个月）。判据是**真机** `month-read-fallback` 每分钟 ≤1 条。
+ * - ② **那一页形状非法**：待复现（本文件服务的正是它）。判据是下次出现时日志带 `shapeFail` 名字，
+ *   按名字改，不放宽校验。
  */
 export type MarketCalendarPageShapeProblem =
   | 'state'
