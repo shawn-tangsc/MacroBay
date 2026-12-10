@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAskBotFailureReporter, buildFailurePrompt } from './askBotFailureWiring'
+import { askBotFailureText } from '../bypassEmbed/bypassEmbedAskBot'
 import { askBotSinkFromDelivery, deliverAskBotResult, forgetAskBotAsyncState, rememberAskBotOrigin, setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
 import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../ai/agent-platform/channels/currentChannelTurn'
 
@@ -104,5 +105,44 @@ describe('同 part 重放不重复投（真出口）', () => {
     expect(send).toHaveBeenCalledOnce()
     void askBotSinkFromDelivery
     void deliverAskBotResult
+  })
+})
+
+/**
+ * 读者可见文案的守卫（Chief 2026-12-10 定稿）：
+ * ① 不印原因码、不说「卡在」——读者话由 FAILURE_HINTS 出，模型只照说；
+ * ② 署名不带「 · 时刻」后缀这条**在平台侧不能守**：投递层不许看正文内容做判断（12-09 红线），
+ *    它必须守在建署名的那一处（产品工作流）。今天平台没有任何署名代码，所以这里不留假守卫。
+ */
+describe('读者可见文案里没有机器话（2026-12-10 定稿）', () => {
+  const codes = ['workflow-unknown', 'caller-context-missing', 'bot-not-found', 'bot-disabled', 'goal-too-long',
+    'timeout', 'invoke-failed', 'empty-answer', 'aborted']
+
+  it('每个码的人话原因都不含「卡在」，括号里没有英文码名', () => {
+    for (const code of codes) {
+      const prompt = buildFailurePrompt({ code })
+      const hintLine = prompt.split('\n').find((line) => line.startsWith('原因类别：'))
+      expect(hintLine, `码 ${code} 缺人话原因`).toBeDefined()
+      // 这一行先写码（给模型判类别用），人话在括号里；只查人话那一段。
+      const human = (hintLine ?? '').slice((hintLine ?? '').indexOf('（'))
+      expect(human, `码 ${code} 的人话里出现了「卡在」`).not.toContain('卡在')
+      expect(human, `码 ${code} 的人话里出现了英文码名`).not.toMatch(/[a-z]{3,}-[a-z]{3,}/)
+    }
+  })
+
+  it('给模型的那一段不教它说「卡在」，并要求不念代号、不说稍后再试', () => {
+    const prompt = buildFailurePrompt({ code: 'timeout' })
+    expect(prompt).not.toContain('卡在')
+    expect(prompt).toContain('这一单没有出稿')
+    expect(prompt).toContain('不要给出原因类别的代号')
+    expect(prompt).toContain('稍后再试')
+  })
+
+  it('工具返回句同样不印「卡在」，也不带英文码名', () => {
+    for (const code of [...codes, 'quota-exceeded', 'history-copy']) {
+      const text = askBotFailureText(code as never, { name: '戌狗' })
+      expect(text, `码 ${code} 的返回句里有「卡在」`).not.toContain('卡在')
+      expect(text, `码 ${code} 的返回句里带英文码名`).not.toMatch(/[a-z]{3,}-[a-z]{3,}/)
+    }
   })
 })

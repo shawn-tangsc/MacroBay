@@ -157,12 +157,14 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
 })
 
 describe('受理后的台词只在 instructions 里（2026-12-10 Chief：平台返回体不许长期硬写台词）', () => {
-  it('祖师爷知道「已受理」后只回一句「已经安排」，异常才说「安排失败，卡在 X」', () => {
+  it('祖师爷知道「已受理」后只回一句「已经安排」，异常说「这一单没有出稿：<人话原因>」', () => {
     expect(instructions).toContain('已受理')
     expect(instructions).toContain('只回一句「已经安排」')
     expect(instructions).toContain('不复述成稿、不追加内容')
-    expect(instructions).toContain('安排失败，卡在 X')
+    expect(instructions).toContain('这一单没有出稿：')
     expect(instructions).toContain('不许说成已经安排')
+    expect(instructions).toContain('不许念原因代号或英文码')
+    expect(instructions).not.toContain('卡在')
   })
 
   it('不再说「还不能自动发到手机」（直投已经接上，双向都会到读者手机）', () => {
