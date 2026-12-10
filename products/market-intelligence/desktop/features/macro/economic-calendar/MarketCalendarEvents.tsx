@@ -17,6 +17,11 @@ import { calendarDisplayDate, calendarDisplayTime } from './economicCalendarDayM
 import { MarketCalendarSourceStatus } from './MarketCalendarSourceStatus'
 import { MarketValueRows, type MarketValueWriteClient } from './MarketValueRows'
 import { CalendarReleaseTimeRow } from './CalendarReleaseTimeRow'
+import { CalendarBackfillQuery } from './CalendarBackfillQuery'
+import { CalendarBackfillAllAction } from './CalendarBackfillAllAction'
+import { useCalendarBackfill } from './useCalendarBackfill'
+import { macroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
+import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { EventSourceWritesBlocks, fieldConflicts } from './EventSourceWritesBlocks'
 import { EventValueRevisions } from './EventValueRevisions'
 import { useEventSourceWrites } from './useEventSourceWrites'
@@ -42,7 +47,7 @@ export function sourceLabel(text: { market: { source: string
  * 这一层不认识它的数据与文案类型——由调用方把整块节点交进来；事件详情是经济日历页与看板共用的
  * 同一份正文，所以不能在这里替某一页去取数。
  */
-export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient, onValueChanged, releaseTimeClient, onReleaseTimeChanged }: {
+export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient, onValueChanged, releaseTimeClient, onReleaseTimeChanged, backfillClient }: {
   event: MarketCalendarEvent; source?: MarketCalendarSource; text: EconomicCalendarText
   expiryBlock?: React.ReactNode
   /** 人工填值的写入口。不传＝这一面不提供编辑（没有身份或没接线的面不该出现假控件）。 */
@@ -57,11 +62,33 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
    */
   releaseTimeClient?: Pick<MacroEconomicCalendarClient, 'setReleaseTime' | 'clearReleaseTime'>
   onReleaseTimeChanged?: () => void
+  /**
+   * 手动触发补采（用户 2026-12-10）：不传就用模块级客户端（与铅笔那条路同款），
+   * 用例里传假客户端即可断言入队与三态。
+   */
+  backfillClient?: import('../../../shared/ipc/macroCalendarBackfillClient').CalendarBackfillClient
 }) {
   const timeZone = useShellTimeZone()
   const language = useShellLanguage()
   const timeZoneLabel = formatShellTimeZoneLabel(timeZone, language)
   const formatTime = useShellTimeFormat()
+  const resolveKey = useProductTextKey()
+  /**
+   * 手动补采的身份 = **值身份三段**（国家｜指标码｜期次）：队列与覆盖层都按它拼键。
+   * 三段不全（讲话、未登记指标、没有期次）就没有入口——没有身份就没有键，猜一个就是造第二个身份。
+   */
+  const backfillIdentity = event.countryCode !== null && event.eventNameKey !== undefined && event.periodKey !== undefined
+    ? { countryCode: event.countryCode, metricKey: event.eventNameKey, periodKey: event.periodKey }
+    : undefined
+  const backfill = useCalendarBackfill({
+    ...(backfillIdentity === undefined ? {} : { identity: backfillIdentity }),
+    ...(backfillClient === undefined ? {} : { client: backfillClient })
+  })
+  const backfillQueryOf = (item: 'release-time' | 'consensus' | 'official-source'): Readonly<{
+    view?: import('./useCalendarBackfill').CalendarBackfillItemView; onSelect: () => void }> => ({
+    ...(backfill.itemOf(item) === undefined ? {} : { view: backfill.itemOf(item)! }),
+    onSelect: () => { void backfill.request([item]) }
+  })
   const surprise = assessMarketCalendarSurprise(event.providerActual, event.consensus)
   // CalendarObservedDataTimePolicy: a paged read may advance a source past the observation the reader
   // selected, so the live source and the observation legitimately disagree. The observation is still
@@ -154,6 +181,13 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
   const explanation = calendarEventExplanation(event.eventNameKey, text.explanations)
   return <aside className="mi-economic-calendar__inspector mi-market-calendar__inspector" aria-live="polite">
     <p>{sourceLabel(text, event.source)} · {text.market.kinds[event.eventType]}</p><h2>{event.title}</h2>
+    {/* 详情顶部「整条让丑牛查一遍」：三项一起派，回「已派 N 项」；一项都不可查时整颗不出现。 */}
+    <CalendarBackfillAllAction
+      available={['release-time', 'consensus', 'official-source'].some((item) =>
+        backfill.itemOf(item as 'release-time' | 'consensus' | 'official-source')?.available === true)}
+      onRequest={() => backfill.request()}
+      text={text}
+    />
     <p><MarketCalendarSourceStatus source={shownSource} text={text} variant="full" /></p>
     <dl className="mi-economic-calendar__metadata">
       {/* 合并后同一期可能发过多次（GDP 二读/三读）：**每一次排期都列出来**，只写合并后的那一个，
@@ -171,6 +205,7 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
           </dd></div>
           : <CalendarReleaseTimeRow
             client={releaseTimeClient} eventKey={event.eventKey} text={text} timeZone={timeZone} timeZoneLabel={timeZoneLabel}
+            backfill={backfillQueryOf('release-time')}
             // 有实际值＝这条已经发布过，时刻是历史，不给铅笔（判据与官方正文同一处 `canEditReleaseTime`）。
             released={event.providerActual !== null} onChanged={async () => onReleaseTimeChanged()}
             value={{
@@ -226,6 +261,15 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
               title={`${official.agency} · ${official.basis}`}
               aria-label={`${official.agency} · ${official.url}`}>{`${official.agency} · ${official.url}`}</a>
             : official.kind === 'pending' ? text.details.contentOfficialPending : text.details.contentOfficialNoCode}
+          {/* 行尾那颗「让丑牛查官网」：只有码表待核才是缺口，判据由主进程给（available）。 */}
+          <CalendarBackfillQuery
+            ariaLabelKey="pages.intelligence.portal.calendar.details.backfill.queryOfficial"
+            item="official-source"
+            onSelect={() => { const query = backfillQueryOf('official-source'); query.onSelect() }}
+            resolveText={resolveKey}
+            text={text}
+            view={backfill.itemOf('official-source')}
+          />
         </dd></div>
         {/* 指标层级（用户 2026-11-17）：子项说清「属于谁」，母项列出「由哪些分项组成」。
             名字由服务端从层级表取；两样都拿不到时**整行不画**，不留空标签。 */}
@@ -239,6 +283,7 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
     {/* 三行值 + 其中两行的人工录入。预期差那一行仍在这里渲染：它读的必须是这一行现在显示的两个数，
         读者改完值之后不能还停在旧值上——所以由这一层把渲染交给它，公式仍在契约那一处。 */}
     {event.eventType === 'economic-indicator' ? <MarketValueRows event={event} text={text}
+      consensusBackfill={backfillQueryOf('consensus')}
       {...(valueClient === undefined ? {} : { client: valueClient })}
       {...(onValueChanged === undefined ? {} : { onValueChanged })}
       renderSurprise={(shown) => {

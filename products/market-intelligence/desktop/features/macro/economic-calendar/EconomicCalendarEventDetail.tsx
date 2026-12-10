@@ -17,6 +17,8 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { CalendarEventInterpretation } from './CalendarEventInterpretation'
 import { CalendarReleaseTimeRow } from './CalendarReleaseTimeRow'
+import { CalendarBackfillAllAction } from './CalendarBackfillAllAction'
+import { useCalendarBackfill } from './useCalendarBackfill'
 import { calendarEventOfficialExplanation } from './calendarEventExplanation'
 import type { EconomicCalendarText } from './economicCalendarText'
 import type { EconomicCalendarEventView } from './economicCalendarModel'
@@ -74,7 +76,7 @@ const fedFomcRefreshPresentationPolicy = {
  * 有同一颗铅笔、同一句来源说明（用户 2026-12-10）。两块正文各画一份必然一份能改、一份不能。
  */
 
-export function EconomicCalendarEventDetail({ event, officialConsensus, linkedConsensus, linkedConsensusFailure, now, onRefresh, onReleaseTimeChanged, releaseTimeClient, refreshState, text, blsUnavailableNotice, blsRefreshBlocked, blsRefreshBlockedCode, interpretationClient }: {
+export function EconomicCalendarEventDetail({ event, officialConsensus, linkedConsensus, linkedConsensusFailure, now, onRefresh, onReleaseTimeChanged, releaseTimeClient, refreshState, text, blsUnavailableNotice, blsRefreshBlocked, blsRefreshBlockedCode, interpretationClient, backfillClient }: {
   event: EconomicCalendarEventView
   /**
    * The official consensus, when the view carries one. The projection does not surface it today —
@@ -116,12 +118,22 @@ export function EconomicCalendarEventDetail({ event, officialConsensus, linkedCo
    * 详情其余部分不因为它缺席而少一行。
    */
   interpretationClient?: Pick<MacroEconomicCalendarClient, 'readEventInterpretation' | 'requestEventInterpretation'>
+  /**
+   * 手动触发补采（用户 2026-12-10）：不传就用模块级客户端。这一块正文只有「发布时间」一行，
+   * 所以这里只多一颗查询；「整条查一遍」在来源正文那边（三行都在那一块）。
+   */
+  backfillClient?: import('../../../shared/ipc/macroCalendarBackfillClient').CalendarBackfillClient
 }): ReactElement {
   const timeZone = useShellTimeZone()
   const timeZoneLabel = formatShellTimeZoneLabel(timeZone, useShellLanguage())
   const formatTime = useShellTimeFormat()
   // ⓘ 的读屏名与气泡都只收键：句子在这里解析，组件内零文案。
   const resolveKey = useProductTextKey()
+  /** 补采身份：官方读口的 `titleKey` 就是指标码（与标准表那一行同一个码），期次是国家+期次两段。 */
+  const backfill = useCalendarBackfill({
+    identity: { countryCode: event.countryCode, metricKey: event.titleKey, periodKey: event.periodKey },
+    ...(backfillClient === undefined ? {} : { client: backfillClient })
+  })
   const valueRows: { id: 'actual' | 'previous'; label: string }[] = [
     { id: 'actual', label: text.details.actual }, { id: 'previous', label: text.details.previous }
   ]
@@ -151,6 +163,13 @@ export function EconomicCalendarEventDetail({ event, officialConsensus, linkedCo
   return <aside className="mi-economic-calendar__inspector" aria-live="polite">
     {/* The drawer's own header already names the surface; the body starts with the event. */}
     <h2>{text.events[event.labelKey]}</h2>
+    {/* 详情顶部「整条让丑牛查一遍」：三项一起派，回「已派 N 项」；一项都不可查时整颗不出现。 */}
+    <CalendarBackfillAllAction
+      available={(['release-time', 'consensus', 'official-source'] as const)
+        .some((item) => backfill.itemOf(item)?.available === true)}
+      onRequest={() => backfill.request()}
+      text={text}
+    />
     <dl className="mi-economic-calendar__metadata">
       <Meta label={text.details.category} value={text.categories[event.category]} />
       <Meta label={text.details.period} value={period} />
@@ -159,6 +178,10 @@ export function EconomicCalendarEventDetail({ event, officialConsensus, linkedCo
       <CalendarReleaseTimeRow
         client={releaseTimeClient} eventKey={event.eventKey} onChanged={onReleaseTimeChanged}
         released={event.actual !== undefined} text={text} timeZone={timeZone} timeZoneLabel={timeZoneLabel}
+        backfill={{
+          ...(backfill.itemOf('release-time') === undefined ? {} : { view: backfill.itemOf('release-time')! }),
+          onSelect: () => { void backfill.request(['release-time']) }
+        }}
         value={{
           ...(event.scheduledAt === undefined ? {} : { scheduledAt: event.scheduledAt }),
           scheduledDate: event.scheduledDate,

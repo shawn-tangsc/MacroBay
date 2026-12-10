@@ -1854,6 +1854,22 @@ mi: miText['zh-CN'],
               /* 同一期发过多次时，详情里逐条列：序号是事实，阶段名（初值/终值）是推断，不写。 */
               releaseOrdinal: '第 {index} 次',
               editTime: { label: '发布时间（可编辑）', save: '保存', cancel: '取消', restore: '恢复官方/惯例', saved: '已保存你的时间。', rejected: '保存失败：时间或日期不合法。', ambiguous: '该时刻在本地时区出现两次（夏令时切换），请换一个时间。', hint: '编辑会保存你的日期与时间，并覆盖官方与惯例值。' },
+              /* 手动触发补采（用户 2026-12-10）：三行各一颗查询、详情顶部「整条查一遍」、日历页「补今天缺的」。 */
+              backfill: {
+                queryTime: '让丑牛查发布时间',
+                queryConsensus: '让丑牛查市场预期',
+                queryOfficial: '让丑牛查官网',
+                queryAll: '整条让丑牛查一遍',
+                queued: '排队中',
+                done: '已补 · {domain}',
+                doneWithoutDomain: '已补',
+                missed: '没查到',
+                consensusKept: '已排队 · 抓到后与现有值并列显示',
+                allResult: '已派 {count} 项',
+                todayAction: '补今天缺的',
+                todayResult: '已派 {count} 条',
+                todayEmpty: '今天没有缺的'
+              },
               /* 人工填值那一格（原型 12f5364）：保存/取消复用上面 `editTime.save` / `.cancel`，不另落两份。 */
               valueEdit: {
                 editAria: '编辑{field}',
@@ -4075,6 +4091,22 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               hierarchyChildren: 'Components: {names}', hierarchySeparator: ', ', scheduledDateOnly: 'Official time not published', timeNotPublished: releaseTimeWords['en-US'], timeNotPublishedReason: 'The official schedule does not publish a release time for this event, so no time is shown here. This is not a read failure on our side.', editedTime: 'Edited', webBackfillTime: 'found online', webBackfillTimeDomain: 'found online · {domain}',
               releaseOrdinal: 'Release {index}',
               editTime: { label: 'Release time (editable)', save: 'Save', cancel: 'Cancel', restore: 'Restore published/convention', saved: 'Your time has been saved.', rejected: 'Not saved: the time or date is not valid.', ambiguous: 'That instant occurs twice in this timezone (daylight saving). Pick another.', hint: 'An edit stores your date and time and overrides the published and convention values.' },
+              /* Manual backfill (user, 2026-12-10): one lookup per row, "check all three" at the top of the drawer, "fill today's gaps" on the calendar page. */
+              backfill: {
+                queryTime: 'Ask the ox to look up the release time',
+                queryConsensus: 'Ask the ox to look up the market expectation',
+                queryOfficial: 'Ask the ox to look up the official page',
+                queryAll: 'Ask the ox to check all three',
+                queued: 'Queued',
+                done: 'Found · {domain}',
+                doneWithoutDomain: 'Found',
+                missed: 'Not found',
+                consensusKept: 'Queued · shown alongside the existing value once found',
+                allResult: 'Queued {count}',
+                todayAction: 'Fill today’s gaps',
+                todayResult: 'Queued {count}',
+                todayEmpty: 'Nothing missing today'
+              },
               /* The manual-value cell (prototype 12f5364): save/cancel reuse `editTime.save` / `.cancel` above. */
               valueEdit: {
                 editAria: 'Edit {field}',

@@ -9,6 +9,8 @@ import type { MacroEconomicCalendarManualValueResult } from '../../../../contrac
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from './economicCalendarText'
+import { CalendarBackfillQuery } from './CalendarBackfillQuery'
+import type { CalendarBackfillItemView } from './useCalendarBackfill'
 
 /**
  * 「市场预期 / 公布值 / 前值」三行，以及其中两行的人工录入。
@@ -50,9 +52,14 @@ const identityOf = (event: MarketCalendarEvent): Readonly<{ countryCode: string;
   return { countryCode, metricKey: eventNameKey, periodKey }
 }
 
-export function MarketValueRows({ event, text, client, renderSurprise, onValueChanged }: {
+export function MarketValueRows({ event, text, client, renderSurprise, onValueChanged, consensusBackfill }: {
   event: MarketCalendarEvent
   text: EconomicCalendarText
+  /**
+   * 「市场预期」行尾那颗「让丑牛查」：已有盘口/数据商值时照样可点（核对），
+   * 排队那句会写清「抓到后与现有值并列显示、不覆盖」——由这一块统一给。
+   */
+  consensusBackfill?: Readonly<{ view?: CalendarBackfillItemView; onSelect: () => void }>
   client?: MarketValueWriteClient
   /**
    * 预期差那一行的渲染（含「多条预期互相矛盾」那套既有判断）：它读的必须是**这一行现在显示的**
@@ -246,6 +253,17 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
           </span>
         : <span className="mi-calendar-value">
             <strong>{value.displayValue ?? text.market.missingValue}</strong>
+            {/* 动作槽顺序 `[查询][编辑]`：查询在前、铅笔在后（界面设计 2026-12-10）。 */}
+            {field === 'consensus' && consensusBackfill !== undefined
+              ? <CalendarBackfillQuery
+                  ariaLabelKey="pages.intelligence.portal.calendar.details.backfill.queryConsensus"
+                  item="consensus"
+                  onSelect={() => consensusBackfill.onSelect()}
+                  resolveText={resolveKey}
+                  text={text}
+                  view={consensusBackfill.view}
+                />
+              : null}
             {/* 拼不出身份键时**不给铅笔**，但要说明为什么——默默不出现，读者会以为这个值本来就不让改。 */}
             {!editable && identity !== undefined && client !== undefined
               ? <span className="mi-market-value__unwritable" data-value-unwritable>{text.details.valueEdit.unavailable}</span>

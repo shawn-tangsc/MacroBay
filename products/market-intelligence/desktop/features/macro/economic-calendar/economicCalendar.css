@@ -422,3 +422,15 @@ button.mi-economic-calendar__tier-row:focus-visible { outline: 2px solid var(--m
   color: var(--text-secondary);
   font-size: 11px;
 }
+
+/* 手动触发补采（用户 2026-12-10）：行尾「查询」图标 + 三态文字。
+   图标不缩、值可省略——这一块 `flex: 0 0 auto`，压的是左边那截文字。 */
+.mi-calendar-backfill { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; margin-left: 4px; }
+.mi-calendar-backfill__state { color: var(--mi-economic-muted); font-size: var(--font-meta); white-space: nowrap; }
+/* 「没查到」用中性色，不用 warn：查证结果不是故障，别和「读取失败」同一种红黄。 */
+.mi-calendar-backfill__state[data-state='missed'] { color: var(--text-secondary); }
+.mi-calendar-backfill-all { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; }
+.mi-calendar-backfill-all .text-action { font-size: var(--font-meta); color: var(--mi-economic-muted); padding: 0; height: auto; }
+.mi-calendar-backfill-today { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.mi-calendar-backfill-today .text-action { font-size: var(--font-meta); color: var(--mi-economic-muted); padding: 0; height: auto; }
+.mi-calendar-backfill-today .mi-calendar-backfill__state[data-empty='true'] { color: var(--mi-economic-muted); }

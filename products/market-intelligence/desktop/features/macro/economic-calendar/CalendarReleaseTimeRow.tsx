@@ -8,6 +8,8 @@ import { helpTrigger } from '@platform/ui/components/popover'
 import type { MacroEconomicCalendarClient } from '../../../shared/ipc/macroEconomicCalendarClient'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { calendarDisplayDate } from './economicCalendarDayModel'
+import { CalendarBackfillQuery } from './CalendarBackfillQuery'
+import type { CalendarBackfillItemView } from './useCalendarBackfill'
 import type { EconomicCalendarText } from './economicCalendarText'
 import { formatEconomicCalendarTime, resolveReleaseTimeWrite, toWallClock } from './economicCalendarModel'
 
@@ -46,7 +48,7 @@ export function canEditReleaseTime(input: Readonly<{ eventKey?: string; released
   return input.eventKey !== undefined && input.eventKey.length > 0 && !input.released
 }
 
-export function CalendarReleaseTimeRow({ client, eventKey, value, released, onChanged, text, timeZone, timeZoneLabel }: {
+export function CalendarReleaseTimeRow({ client, eventKey, value, released, onChanged, text, timeZone, timeZoneLabel, backfill }: {
   client: Pick<MacroEconomicCalendarClient, 'setReleaseTime' | 'clearReleaseTime'>
   eventKey: string
   value: CalendarReleaseTimeValue
@@ -56,6 +58,11 @@ export function CalendarReleaseTimeRow({ client, eventKey, value, released, onCh
   text: EconomicCalendarText
   timeZone: string
   timeZoneLabel: string
+  /**
+   * 行尾那颗「让丑牛去查」（用户 2026-12-10）。**手填过时刻时主进程不给入口**（available=false），
+   * 这里照它的判断走，不自作主张再判一次——显示判据只有那一处。
+   */
+  backfill?: Readonly<{ view?: CalendarBackfillItemView; onSelect: () => void }>
 }): ReactElement {
   const [editing, setEditing] = useState(false)
   /** Wall-clock text in the display zone; the picker is naive and interprets no zone. */
@@ -112,6 +119,17 @@ export function CalendarReleaseTimeRow({ client, eventKey, value, released, onCh
     await onChanged()
   }
 
+  /** 动作槽顺序固定 `[查询][编辑]`（界面设计 2026-12-10）：查询在前，铅笔在后。 */
+  const queryButton = (): ReactElement | null => backfill === undefined ? null
+    : <CalendarBackfillQuery
+        ariaLabelKey="pages.intelligence.portal.calendar.details.backfill.queryTime"
+        item="release-time"
+        onSelect={() => backfill.onSelect()}
+        resolveText={resolveKey}
+        text={text}
+        view={backfill.view}
+      />
+
   return <div className="mi-economic-calendar__release-time" data-release-time-row={value.source}>
     <dt>{text.details.time}</dt>
     <dd>
@@ -129,6 +147,7 @@ export function CalendarReleaseTimeRow({ client, eventKey, value, released, onCh
         : editable
           ? <span className="mi-economic-calendar__release-time-value">
               {shown}
+              {queryButton()}
               <IconButton
                 ariaLabelKey="pages.intelligence.portal.calendar.details.editTime.label"
                 icon={Pencil}
@@ -141,6 +160,7 @@ export function CalendarReleaseTimeRow({ client, eventKey, value, released, onCh
               {value.source === 'convention-default'
                 ? <> {helpTrigger({ text: text.details.timeNotPublishedReason })}</>
                 : null}
+              {queryButton()}
             </span>}
       {editing
         ? <span className="mi-economic-calendar__release-time-actions">
