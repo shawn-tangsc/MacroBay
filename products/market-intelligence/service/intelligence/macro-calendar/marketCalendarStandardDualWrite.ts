@@ -8,6 +8,7 @@ import { nameForMetricKey } from './marketCalendarCodeNames'
 const EVENT_KINDS: readonly string[] = ['central-bank-activity', 'financial-event']
 import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
 import { resolveSameSourceIdentityTarget } from './marketCalendarSameIdentityWrite'
+import { duplicatePeriodVerdict } from './marketCalendarStandardDuplicateGuard'
 import { calendarStandardTablePolicy, findCalendarStandardRowBySource, hasActualValue, promoteCalendarStandardRowToCode,
   recordCalendarSourceId, recordCalendarUnmapped, upsertCalendarStandardRow,
   CalendarValueShapeError, type CalendarIdentityKind, type CalendarReleaseStatus,
@@ -147,63 +148,32 @@ export function dualWriteMeasureRows(
        * 事件码（`evt.*`）与源内身份不走这道闸：它们本来就不共享「期次」这个身份。
        */
       /**
-       * 只对**同一个来源**的那一形生效：跨来源写同一身份是「来源同权」，照旧各写各的。
-       *
-       * **不许要求「排期真的变了」**（Chief 2026-12-10）：改期那一路已经把已有行的
-       * `scheduled_date` 挪到了新日期，于是同一个来源再用另一个 `source_event_id` 报一次**同一天**，
-       * 就与已有行「同日」而漏掉了这道闸——真库那 179 组同期重复（如
-       * `US.CORE_CPI.NSA.YOY / 2026-10` 的 11-10 与 12-10 两条）就是这么插进来的。
-       * 下面的分支本来就靠**值**分辨「重复 / 改期 / 终值」，日期是否相同不该在这里又判一次。
+       * **同一 (国家, 码, 期次) 只许一行**：判据搬去 `duplicatePeriodVerdict`（这一处只做三件事：
+       * 停靠重复、把改期指向已有行、其余照写）。那里的注释解释「为什么跨来源同值也算重复」。
        */
-      const samePeriod = existing === undefined && !isSourceIdentity && !isEventCode
-        ? database.prepare(`select first_scheduled_date, scheduled_date, value_state, values_json
-            from ${calendarStandardTablePolicy.eventsTable}
-            where country_code = ? and metric_key = ? and period_key = ? and source_event_id <> ?
-              and source_provider_id = ?
-            order by scheduled_date desc limit 1`)
-          .get(toAlpha2Country(row.countryCode), row.metricKey, row.periodKey, row.sourceEventId,
-            input.providerId) as
-          { first_scheduled_date: string; scheduled_date: string; value_state: string | null
-            values_json: string } | undefined
-        : undefined
-      const samePeriodValues = readValuesJson(database, {
-        countryCode: toAlpha2Country(row.countryCode), metricKey: row.metricKey, periodKey: row.periodKey,
-        firstScheduledDate: samePeriod?.first_scheduled_date ?? row.scheduledDate
-      })
-      /**
-       * 「重复」与「终值/修订」必须分开：同一期真的会有第二次发布（密歇根初值/终值、二读 GDP），
-       * 那是**另一行**，值也不同；重复投递是**同一份数**换个 `source_event_id` 再发一次。
-       * 判据因此看值：这一笔带的每个测度都与已有行一致（或这一笔根本没带值）→ 重复；
-       * 只要有一个测度不同 → 是终值/修订，照常各成一行（既有设计）。
-       */
-      const duplicatesPublished = samePeriod !== undefined
-        && (samePeriod.value_state === 'present' || hasActualValue(String(samePeriod.values_json ?? '{}')))
-        && [row.actual, row.previous, row.consensus].every((incoming, index) => {
-          if (incoming === undefined || incoming.trim() === '') return true
-          const field = (['actual', 'previous', 'consensus'] as const)[index]!
-          return (samePeriodValues[field] ?? '').trim() === incoming.trim()
-        })
-      if (samePeriod !== undefined && !duplicatesPublished) {
-        // 还没发布或值不同：同一次发布改期 / 终值 → 不在这里判重复（改期走已有行，终值照常新增）。
-      } else if (samePeriod !== undefined) {
+      const verdict = existing === undefined && !isSourceIdentity && !isEventCode
+        ? duplicatePeriodVerdict(database, {
+            providerId: input.providerId, countryCode: toAlpha2Country(row.countryCode),
+            metricKey: row.metricKey, periodKey: row.periodKey, sourceEventId: row.sourceEventId,
+            scheduledDate: row.scheduledDate,
+            ...(row.actual === undefined ? {} : { actual: row.actual }),
+            ...(row.previous === undefined ? {} : { previous: row.previous }),
+            ...(row.consensus === undefined ? {} : { consensus: row.consensus })
+          })
+        : Object.freeze({ kind: 'fresh' as const })
+      if (verdict.kind === 'duplicate') {
         reasons.duplicate += 1
         recordCalendarUnmapped(database, {
           providerId: input.providerId, sourceKey: row.sourceEventId, detectedAt: input.observedAt,
           rawJson: JSON.stringify({
             metricKey: row.metricKey, periodKey: row.periodKey, countryCode: toAlpha2Country(row.countryCode),
-            scheduledDate: row.scheduledDate, duplicateOf: samePeriod.first_scheduled_date
+            scheduledDate: row.scheduledDate, duplicateOf: verdict.duplicateOf
           }),
           reason: 'duplicate'
         })
         continue
       }
-      /**
-       * **只有「这一期还没值」才算改期**（写到已有行、只挪显示日期）。
-       * 已经有值、而这一笔的值不同 → 那是终值/修订，必须各成一行，不能借着「改期」把值盖掉。
-       */
-      const rescheduledTo = samePeriod !== undefined && !duplicatesPublished
-        && samePeriod.value_state !== 'present' && !hasActualValue(String(samePeriod.values_json ?? '{}'))
-        ? samePeriod.first_scheduled_date : undefined
+      const rescheduledTo = verdict.kind === 'reschedule' ? verdict.rescheduledTo : undefined
       // 同身份同日的**另一份发布**：先数出来再写（值取并集、两个 id 都留痕）。
       if (existing === undefined) {
         const collision = database.prepare(`select source_event_id from ${calendarStandardTablePolicy.eventsTable}

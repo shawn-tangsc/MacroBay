@@ -211,6 +211,63 @@ describe('同码同期闸门', () => {
   })
 
   /**
+   * **跨来源同值也算重复**（2026-12-10 真库第二条真因）。
+   *
+   * `US.CPI.SA.MOM / 2026-10` 的两行不是同一个来源：BLS 那行早已发布 0.4%，0xrouter 拿了个新 id
+   * 又报一遍 0.4%。同一来源那条查询看不见别家的行，于是闸门对它完全失效——这一条钉住：
+   * 别家已发布、值一致 → 停靠 duplicate，不插第二行。
+   */
+  it('⑥ 别家已发布同一期、值一致：跨来源也判重复，停靠而不插行', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    dualWriteMeasureRows(database, { providerId: 'macro-calendar-bls', parserVersion: 'v1',
+      observedAt: '2026-11-30T00:00:00.000Z', rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-11-10',
+        scheduledAt: '2026-11-10T13:30:00.000Z', sourceEventId: 'US.CPI.RELEASE.2026-M10',
+        kind: 'indicator' as const, identityKind: 'code' as const, status: 'published' as const,
+        actual: '0.4%', previous: '0.4%'
+      }] as never })
+    dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'backfill-from-observations-v1',
+      observedAt: '2026-12-10T13:06:52.606Z', rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-12-10',
+        scheduledAt: '2026-12-10T13:30:00.000Z', sourceEventId: 'oct-late', kind: 'indicator' as const,
+        identityKind: 'code' as const, status: 'scheduled' as const, actual: '0.4%', previous: '0.4%'
+      }] as never })
+    expect(rows(database)).toHaveLength(1)
+    const parked = database.prepare(`select reason, raw_json from mi_calendar_unmapped where source_key = 'oct-late'`)
+      .all() as Array<{ reason: string; raw_json: string }>
+    expect(parked.map((row) => row.reason)).toEqual(['duplicate'])
+    expect(JSON.parse(parked[0]!.raw_json)).toMatchObject({ metricKey: 'US.CPI.SA.MOM', duplicateOf: '2026-11-10' })
+    database.close()
+  })
+
+  /**
+   * 反过来：别家**还没发布**（没有值）时不许判重复——两源都还没出数，谁都不是谁的重复。
+   * 同一 `(国家, 码, 期次, 首发布日)` 本来就是主键，两源写进来落在**同一行**（值取并集），
+   * 没有任何东西被停靠。
+   */
+  it('⑦ 别家还没发布：不判重复、也不停靠，两源落在同一行', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    dualWriteMeasureRows(database, { providerId: 'narwhal', parserVersion: 'v1',
+      observedAt: '2026-11-01T00:00:00.000Z', rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-11-10',
+        scheduledAt: '2026-11-10T13:30:00.000Z', sourceEventId: 'narwhal-oct',
+        kind: 'indicator' as const, identityKind: 'code' as const, status: 'scheduled' as const
+      }] as never })
+    dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1',
+      observedAt: '2026-11-05T00:00:00.000Z', rows: [{
+        countryCode: 'US', metricKey: 'US.CPI.SA.MOM', periodKey: '2026-10', scheduledDate: '2026-11-10',
+        scheduledAt: '2026-11-10T13:30:00.000Z', sourceEventId: 'oxr-oct',
+        kind: 'indicator' as const, identityKind: 'code' as const, status: 'scheduled' as const
+      }] as never })
+    expect(rows(database)).toHaveLength(1)
+    expect(database.prepare('select count(*) n from mi_calendar_unmapped where reason = ?').get('duplicate'))
+      .toMatchObject({ n: 0 })
+    database.close()
+  })
+
+  /**
    * 同一期的**第二次真实发布**（终值/修订，值不同）照常各成一行——既有设计。
    * 红证：把「值相同才判重复」放宽成「同期有行就判重复」→ 终值被吞掉，只剩一行。
    */
