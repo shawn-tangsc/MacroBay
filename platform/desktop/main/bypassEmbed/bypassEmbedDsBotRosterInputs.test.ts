@@ -158,9 +158,12 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
 
 describe('派活只有一个入口（2026-12-10 真机：workflow-unknown 之后它退回 delegate_work，读者收到一整段工作笔记）', () => {
   it('失败时也不许改用 delegate_work 重派同一件活，过程稿不转给读者', () => {
-    expect(instructions).toContain('只有一个入口')
+    expect(instructions).toContain('只有这一个入口')
+    expect(instructions).toContain('你可以用 `mcp__macrobay__ask_bot` 派活')
     expect(instructions).toContain('不许用 `delegate_work`')
-    expect(instructions).toContain('不许在 `ask_bot` 失败之后改用它重派同一件活')
+    // 工具名按 MCP 命名空间写全（`mcp__macrobay__ask_bot`）：写短名字它点不到（eef332871 的教训）。
+    expect(instructions).toContain('`mcp__macrobay__ask_bot`')
+    expect(instructions).toContain('失败之后改用它重派同一件活')
     expect(instructions).toContain('读者收到的是一整段工作笔记')
     expect(instructions).toContain('一律不转给读者')
   })

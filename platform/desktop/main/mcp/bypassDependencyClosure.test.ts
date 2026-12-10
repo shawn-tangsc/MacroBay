@@ -142,8 +142,11 @@ describe('新 agent 依赖闭包（删本地 agent 之前必须过这一关）',
   })
 
   it('删闭包内的文件会被拒，并指出是谁 import 了它', () => {
+    // 只钉「拒了」+「点名了导入方」：具体点名哪个文件随接线搬家而变（2026-12-10 把旁路 MCP
+    // 装配从 bypassEmbed.ts 抽到 bypassMcpToolsProvider.ts 之后，第一条命中就换了）。
+    // 钉死某个文件名会让这条守卫变成「文件放哪儿」的断言，而不是「删不得」的断言。
     expect(() => assertDeletable(['platform/ai/agent-platform/productTools/productAgentToolSchemas.ts']))
-      .toThrowError(/不许删：被新 agent 依赖[\s\S]*productMcpTools\.ts/u)
+      .toThrowError(/不许删：被新 agent 依赖[\s\S]*←\s*platform\/.*\.ts:/u)
   })
 
   it('按目录归并的清单（供人核对）', () => {

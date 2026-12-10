@@ -22,20 +22,18 @@ import {
   type BypassEmbedProviderSummary
 } from '../bypassEmbed/bypassEmbedCredential'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
-import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { installChannelAnswerSource } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
 import { readRosterMap, sessionDirBytes, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
-import { provisionAskBotAfterReady } from './askBotCapabilityWiring'
+import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { createBypassRosterIpcApi } from '../bypassEmbed/bypassEmbedRosterApi'
 import { registerBypassRosterIpc } from '../bypassEmbed/bypassEmbedRosterIpc'
 import { resolveSystemTimeZone } from '../../../ui/time/shellTimeFormat'
 import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
-import { resolveBypassTools } from '../mcp/bypassToolCatalog'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
 import { runDailySelfCheck } from '../dsh/dshSelfCheckBot'
 import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } from '../dsh/dshEnsureRunning'
@@ -111,15 +109,13 @@ export function createBypassEmbedComposition(input: {
     revealApiKey: input.revealApiKey
   })
 
-  // 观潮的平台能力给 chief 用：工具清单从产品工具表长出来（这里不 import 任何产品）。
+  // 观潮的平台能力给 chief 用：一台 MCP 服务，清单一处装配（见 bypassMcpToolsProvider）。
   // 起停跟子进程同生共死——它不点这一页就一个服务也没有。
-  const mcp = createBypassMcpProvider({
-    resolveTools: () => resolveBypassTools(),
+  const mcp = createBypassMcpToolsProvider({
+    log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
+    line: (line) => { getPlatformLog().log('warn', 'bypass-embed.mcp', { line }) },
     startServer: ({ tools, onEvent }) => startIntelligenceMcpServer({ tools, onEvent }),
-    stopServer: () => stopIntelligenceMcpServer(),
-    log: (line) => {
-      getPlatformLog().log('warn', 'bypass-embed.mcp', { line })
-    }
+    stopServer: () => stopIntelligenceMcpServer()
   })
 
   // 共用写法（构建期注入的那份）：预置智能体与「建角色」两处共用同一个来源，不在别处手抄。
@@ -175,9 +171,9 @@ export function createBypassEmbedComposition(input: {
       })
       // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
       triggerSelfCheck()
-      // 动作 MCP 服务端 + 只赋给祖师爷的能力项（第一笔空 catalog：先证明隔离成立）。
-      void provisionAskBotAfterReady(url, (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}))
-        .catch(() => { getPlatformLog().log('warn', 'bypass-embed.ask-bot-capability-failed') })
+      // 能力项那条路已撤：`ask_bot` 并进产品那台 MCP 服务（用户 2026-12-10 拍板）。
+      // 这里只留一行说明工具的落点，避免有人再去能力项或第二台上找。
+      getPlatformLog().log('info', 'bypass-embed.ask-bot-in-macrobay-mcp', { tool: 'ask_bot' })
     },
     onStartupNoticeFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })

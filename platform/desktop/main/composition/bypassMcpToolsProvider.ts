@@ -1,0 +1,40 @@
+/**
+ * Owner: platform/desktop/main/composition。
+ *
+ * 旁路**工具服务**的装配（2026-12-10 从 `bypassEmbed.ts` 抽出来）：一台 MCP 服务，
+ * 清单 = 产品只读工具 + 平台只读能力（投递记录）+ 平台动作工具（`ask_bot`）。
+ *
+ * 为什么抽：`bypassEmbed.ts` 已到 500 行门禁；这里是「起一台服务、给一份清单」的纯装配，
+ * 与子进程状态机无关。抽的是职责，不是行数。
+ *
+ * 为什么 `ask_bot` 在这份清单里：用户 2026-12-10 拍板并入同一台——能力项那条路在祖师爷身上
+ * 一直不生效（ds-bot 只在「原本零能力」时才 reconcile），代价是所有 bot 都能看见它，用户接受。
+ */
+
+import type { IntelligenceMcpEndpoint } from '../mcp/intelligenceMcpServer'
+import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
+import { createBypassMcpProvider, type BypassMcpProvider } from '../mcp/bypassMcpEndpoint'
+import { resolveBypassTools } from '../mcp/bypassToolCatalog'
+import { createAskBotPlatformTool } from './askBotPlatformTool'
+
+export function createBypassMcpToolsProvider(input: {
+  log: (event: string, fields?: Record<string, unknown>) => void
+  /** 旁路那条日志通道（每行一个字符串）。 */
+  line: (line: string) => void
+  startServer: (server: { tools: () => readonly McpServerTool[]; onEvent: (event: McpHttpServerEvent) => void }) => Promise<IntelligenceMcpEndpoint>
+  stopServer: () => Promise<void>
+}): BypassMcpProvider {
+  /** `ask_bot` 只建一次：它要 DSH 端口与频道投递，第一次列工具时才建。 */
+  let askBotToolCache: McpServerTool | null = null
+  const askBotTool = (): McpServerTool => {
+    if (askBotToolCache === null) askBotToolCache = createAskBotPlatformTool({ log: input.log })
+    return askBotToolCache
+  }
+  return createBypassMcpProvider({
+    // `ask_bot` 就是这份清单里的一把工具：同一台服务、一次握手、一份配置。
+    resolveTools: () => resolveBypassTools({}, [askBotTool()]),
+    startServer: ({ tools, onEvent }) => input.startServer({ tools, onEvent }),
+    stopServer: () => input.stopServer(),
+    log: input.line
+  })
+}

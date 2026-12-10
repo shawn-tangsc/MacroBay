@@ -74,12 +74,25 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(rabbit.instructions).not.toContain('`get_daily_pulse`')
   })
 
-  it('派活工具的名字写成模型真能点到的全名（mcp__ask-bot__ask_bot），不是业务短名', () => {
+  it('派活工具的名字写成模型真能点到的全名（mcp__macrobay__ask_bot），不是业务短名', () => {
     // 2026-12-10 真机：能力项挂的 MCP 工具在会话里叫 `mcp__<能力名>__<工具名>`，
     // 人设里只写 `ask_bot`，祖师爷就「找不到这种办理方式」，退回旧路把过程稿甩给读者。
     const instructions = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
-    expect(instructions).toContain('`mcp__ask-bot__ask_bot`')
+    expect(instructions).toContain('`mcp__macrobay__ask_bot`')
     expect(instructions).not.toContain('`ask_bot`')
+  })
+
+  it('生肖人设里不出现任何派活禁令（用户 2026-12-10：以后任何角色都可能派活）', () => {
+    for (const plan of buildRosterPlans({ sharedWriting: '共用写法段落' })) {
+      // 防的是我们又把「只有祖师爷能派」这条限制写回去。
+      expect(plan.instructions, `${plan.id} 出现了派活禁令`).not.toContain('不许调用')
+      expect(plan.instructions, `${plan.id} 出现了派活禁令`).not.toContain('禁止调用')
+      // 暂时也不给它们写用法：等真要用时那只再写。
+      expect(plan.instructions, `${plan.id} 提前写了派活用法`).not.toContain('mcp__macrobay__ask_bot')
+    }
+    // 祖师爷那边是肯定句：它自己要用这把工具。
+    const channel = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
+    expect(channel).toContain('你可以用 `mcp__macrobay__ask_bot` 派活')
   })
 
   it('人设文本 = 护栏 + 角色 instructions + 共用写法（三段都来自已有来源）', () => {

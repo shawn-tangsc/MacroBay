@@ -139,6 +139,8 @@ export function buildRosterInstructions(input: {
       '护栏那句话限制的是「界面上显示的数值」；**你自己用工具读到的读数就是这次的事实**，引用时带时点。',
       '工具报错或某一项读不到，就写「拿不到」并说清是哪一项、换哪个工具也不行；不许编，也不许拿旧值顶。'
     ].join('\n')
+  // 生肖人设里**不写**派活工具的禁令与用法（用户 2026-12-10：以后任何角色都可能派活，
+  // 「辰龙发现宏观好、申猴发现新闻好都可以 ask_bot」）。等真要用时再给那几只写，不提前铺。
   return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, toolParagraph, input.sharedWriting]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)

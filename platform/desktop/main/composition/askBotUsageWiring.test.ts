@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
 import { createAgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
-import { recordAskBotUsage } from './askBotCapabilityWiring'
+import { recordAskBotUsage } from './askBotUsage'
 
 /**
  * `ask_bot` 记账（迁移 0056 的写侧接线）。四条判据都是「账本不许说谎」的不同面：
