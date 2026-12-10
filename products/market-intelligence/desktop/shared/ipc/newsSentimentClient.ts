@@ -8,6 +8,7 @@ import type {
   NewsSentimentItemDetail,
   NewsSentimentView
 } from '../../../service/intelligence/news-sentiment/newsSentimentQuery'
+import type { NewsSentimentPatrolView } from '../../../service/intelligence/news-sentiment/newsSentimentPatrolView'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -39,6 +40,8 @@ export type NewsSentimentUnavailableView = NewsSentimentView & { unavailableReas
 export type NewsSentimentClient = Readonly<{
   query: (input: NewsSentimentQuery) => Promise<NewsSentimentUnavailableView>
   getItem: (input: { itemId: string; asOf: string }) => Promise<NewsSentimentItemDetail | undefined>
+  /** 热点巡榜/每日综述（只读）：IPC 只加这一个方法，既有方法形状不动。 */
+  getPatrol: () => Promise<NewsSentimentPatrolView>
   getSettings: () => Promise<NewsSentimentSettingsView>
   saveSettings: (patch: Partial<NewsSentimentSettings>) => Promise<NewsSentimentSettingsView>
   rescore: () => Promise<{ queued: boolean }>
@@ -77,6 +80,7 @@ export function createNewsSentimentClient(invoke: Invoke = platformInvoke): News
       }
     },
     getItem: (input) => call<NewsSentimentItemDetail | undefined>('intelligence.getNewsSentimentItem', input),
+    getPatrol: () => call<NewsSentimentPatrolView>('intelligence.getNewsSentimentPatrol'),
     getSettings: () => call<NewsSentimentSettingsView>('intelligence.getNewsSentimentSettings'),
     saveSettings: (patch) => call<NewsSentimentSettingsView>('intelligence.saveNewsSentimentSettings', patch),
     rescore: () => call<{ queued: boolean }>('intelligence.rescoreNewsSentiment'),

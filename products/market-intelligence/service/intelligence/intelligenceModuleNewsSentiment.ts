@@ -274,7 +274,32 @@ export function createIntelligenceNewsSentiment(input: {
     /** 源开关变化时由装配处调它：注册/注销那条 30 分钟定义。 */
     squareHotTopics: Object.freeze({
       sync: async () => { await squareHotTopicsJob?.sync() },
-      collect: () => squareHotTopicsCollector.collect()
+      collect: () => squareHotTopicsCollector.collect(),
+      /** 巡榜/综述只读视图（IPC 用）：change_json 在这里解析成数组，界面不再碰字符串。 */
+      readPatrol: () => ({
+        rounds: squareHotTopicsStore.listPatrolRounds().map((round) => {
+          let change: { newTopics: string[]; dropped: string[]; surges: string[] } = { newTopics: [], dropped: [], surges: [] }
+          try {
+            const parsed = JSON.parse(round.changeJson) as Partial<typeof change>
+            change = {
+              newTopics: Array.isArray(parsed.newTopics) ? parsed.newTopics : [],
+              dropped: Array.isArray(parsed.dropped) ? parsed.dropped : [],
+              surges: Array.isArray(parsed.surges) ? parsed.surges : []
+            }
+          } catch {
+            change = { newTopics: [], dropped: [], surges: [] }
+          }
+          return {
+            at: round.at,
+            change,
+            agentCalled: round.agentCalled,
+            ...(round.interpretation === undefined ? {} : { interpretation: round.interpretation }),
+            postWorthySnapshot: round.postWorthySnapshot,
+            ...(round.failureCode === undefined ? {} : { failureCode: round.failureCode })
+          }
+        }),
+        dailySummaries: squareHotTopicsStore.listDailySummaries()
+      })
     }),
     assembleNewsSentiment,
     newsSentimentFilePath,

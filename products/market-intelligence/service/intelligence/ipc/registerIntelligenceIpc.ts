@@ -251,6 +251,16 @@ export function registerIntelligenceIpc(
     return module.newsSentiment.query.query((payload ?? {}) as NewsSentimentQuery)
   })
 
+  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentimentPatrol, async () => {
+    // 这条读口只加不改：模块的装配返回带 readPatrol，但 IntelligenceModule 的公共形状不扩，
+    // 避免动到既有装配接口；缺失时明确报不可用。
+    const module = intelligenceModule as typeof intelligenceModule & {
+      squareHotTopics?: { readPatrol?: () => import('../news-sentiment/newsSentimentPatrolView').NewsSentimentPatrolView }
+    }
+    if (module.squareHotTopics?.readPatrol === undefined) throw new Error('Hot topics patrol is unavailable.')
+    return module.squareHotTopics.readPatrol()
+  })
+
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.getNewsSentimentItem, async (payload) => {
     const input = (payload ?? {}) as { itemId?: string; asOf?: string }
     if (!input.itemId?.trim() || !input.asOf?.trim()) throw new Error('itemId and asOf are required.')

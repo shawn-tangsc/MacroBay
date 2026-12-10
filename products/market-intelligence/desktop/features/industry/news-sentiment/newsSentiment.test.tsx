@@ -61,6 +61,7 @@ function client(overrides: Partial<NewsSentimentClient> = {}): NewsSentimentClie
     saveSettings: vi.fn(async () => SETTINGS),
     rescore: vi.fn(async () => ({ queued: true })),
     rebuild: vi.fn(async () => ({ queued: true })),
+    getPatrol: vi.fn(async () => ({ rounds: [], dailySummaries: [] })),
     ...overrides
   }
 }

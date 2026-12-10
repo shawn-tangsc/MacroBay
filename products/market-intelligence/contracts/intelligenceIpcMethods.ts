@@ -42,6 +42,7 @@ export const INTELLIGENCE_IPC_METHODS = Object.freeze({
   getWorkspaceTimeline: 'intelligence.getWorkspaceTimeline',
   getSentimentAggregates: 'intelligence.getSentimentAggregates',
   getNewsSentiment: 'intelligence.getNewsSentiment',
+  getNewsSentimentPatrol: 'intelligence.getNewsSentimentPatrol',
   getNewsSentimentItem: 'intelligence.getNewsSentimentItem',
   getNewsSentimentSettings: 'intelligence.getNewsSentimentSettings',
   rebuildNewsSentiment: 'intelligence.rebuildNewsSentiment',
