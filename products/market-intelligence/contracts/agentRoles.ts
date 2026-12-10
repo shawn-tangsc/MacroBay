@@ -57,10 +57,13 @@
  *
  * v13（2026-12-10）：12 只生肖接入 Chief 定稿的人设（背景、擅长、语气、忌），正文住在
  * `agents/agents/zodiacPersonas.ts`；instructions 的第一句不再是「按顺序读三本」。
+ *
+ * v14（2026-12-11）：人设按用户的正式设定重写——每段写清身高、性别、年龄、观内身份、过往背景、
+ * 最专业在哪、语气、怎么写、忌（寅虎由男改女）；「怎么写」那半句描述风格，允许写。上限 180 字。
  */
-export const AGENT_ROLE_COPY_REVISION = 13
+export const AGENT_ROLE_COPY_REVISION = 14
 
-export const AGENT_ROLE_SEED_VERSION = 17
+export const AGENT_ROLE_SEED_VERSION = 18
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -89,8 +92,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '0140c8a7',
-  previous: Object.freeze({ version: 16, digest: '5040329a' })
+  digest: '63346aac',
+  previous: Object.freeze({ version: 17, digest: '0140c8a7' })
 })
 
 export type AgentRole = Readonly<{
