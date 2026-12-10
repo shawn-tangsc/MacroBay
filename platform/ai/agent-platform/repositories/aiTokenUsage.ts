@@ -223,6 +223,121 @@ export function summarizeAiTokenUsage(
     failed: Number(row.failed) }
 }
 
+/**
+ * 聚合读口（Chief 2026-12-10）：按「一件工作 / 一只角色 / 一天」三个维度给同一份结构。
+ *
+ * 三条不许违反的口径：
+ * - **absent 与 failed 不算 0**：`totalTokens` 只累加 `ok` 行；一条 ok 都没有时它是 `null`，不是 0；
+ * - **三列拿不到就留 null**：prompt/completion/cached 只在**真有行报过**的时候给数，否则 null（不补零）；
+ * - **混态要显式**：既有 ok 又有 absent/failed（或 absent 与 failed 混在一起）→ `usageState='mixed'`，
+ *   不让调用方把「一半有数」当成「全有数」。
+ *
+ * 返回 `null` 表示**这个范围里一行记录都没有**——那是「没有这件事的记录」，与「usage 拿不到」是两件事。
+ */
+export type AiTokenUsageTotals = Readonly<{
+  calls: number
+  okCalls: number
+  absentCalls: number
+  failedCalls: number
+  /** 只累加 ok 行；没有 ok 行时是 null（不是 0）。 */
+  totalTokens: number | null
+  promptTokens: number | null
+  completionTokens: number | null
+  cacheReadTokens: number | null
+  usageState: 'ok' | 'absent' | 'failed' | 'mixed'
+}>
+
+type TotalsRow = {
+  calls: number
+  ok_calls: number
+  absent_calls: number
+  failed_calls: number
+  total: number | null
+  prompt: number | null
+  completion: number | null
+  cached: number | null
+  prompt_rows: number
+  completion_rows: number
+  cached_rows: number
+}
+
+function totals(rows: TotalsRow): AiTokenUsageTotals | null {
+  if (Number(rows.calls) === 0) return null
+  const okCalls = Number(rows.ok_calls)
+  const absentCalls = Number(rows.absent_calls)
+  const failedCalls = Number(rows.failed_calls)
+  const usageState: AiTokenUsageTotals['usageState'] =
+    okCalls === Number(rows.calls) ? 'ok'
+      : absentCalls === Number(rows.calls) ? 'absent'
+        : failedCalls === Number(rows.calls) ? 'failed'
+          : 'mixed'
+  return Object.freeze({
+    calls: Number(rows.calls),
+    okCalls,
+    absentCalls,
+    failedCalls,
+    totalTokens: okCalls === 0 ? null : Number(rows.total ?? 0),
+    promptTokens: Number(rows.prompt_rows) === 0 ? null : Number(rows.prompt ?? 0),
+    completionTokens: Number(rows.completion_rows) === 0 ? null : Number(rows.completion ?? 0),
+    cacheReadTokens: Number(rows.cached_rows) === 0 ? null : Number(rows.cached ?? 0),
+    usageState
+  })
+}
+
+const TOTALS_COLUMNS = `count(*) calls,
+  sum(case when usage_state = 'ok' then 1 else 0 end) ok_calls,
+  sum(case when usage_state = 'absent' then 1 else 0 end) absent_calls,
+  sum(case when usage_state = 'failed' then 1 else 0 end) failed_calls,
+  sum(case when usage_state = 'ok' then total_tokens else 0 end) total,
+  sum(case when usage_state = 'ok' then prompt_tokens end) prompt,
+  sum(case when usage_state = 'ok' then completion_tokens end) completion,
+  sum(case when usage_state = 'ok' then cached_tokens end) cached,
+  count(case when usage_state = 'ok' and prompt_tokens is not null then 1 end) prompt_rows,
+  count(case when usage_state = 'ok' and completion_tokens is not null then 1 end) completion_rows,
+  count(case when usage_state = 'ok' and cached_tokens is not null then 1 end) cached_rows`
+
+function totalsWhere(database: AgentPlatformDatabase, where: string, params: Array<string | number>) {
+  const row = database.connection.prepare(`select ${TOTALS_COLUMNS} from ${TABLE} where ${where}`)
+    .get(...params) as TotalsRow | undefined
+  return row === undefined ? null : totals(row)
+}
+
+/** 按一件工作聚合：`work_key` 命中即可（ask_bot 那类同时把 `work_key` 记成 `askbot:<requestKey>`）。 */
+export function summarizeAiTokenUsageByWork(
+  database: AgentPlatformDatabase,
+  query: Readonly<{ workKey: string }>
+): AiTokenUsageTotals | null {
+  return totalsWhere(database, 'work_key = ?', [query.workKey])
+}
+
+/** 按一只角色聚合（时间窗两端都含，UTC ISO）。 */
+export function summarizeAiTokenUsageByBot(
+  database: AgentPlatformDatabase,
+  query: Readonly<{ botId: string; from: string; to?: string }>
+): AiTokenUsageTotals | null {
+  const where = ['bot_id = ?', 'at >= ?']
+  const params: Array<string | number> = [query.botId, query.from]
+  if (query.to !== undefined) {
+    where.push('at <= ?')
+    params.push(query.to)
+  }
+  return totalsWhere(database, where.join(' and '), params)
+}
+
+/** 按 UTC 自然日聚合；`day` 形如 `2026-12-10`（日界按 UTC，不按读者时区——记账口径是 UTC）。 */
+export function summarizeAiTokenUsageByDay(
+  database: AgentPlatformDatabase,
+  query: Readonly<{ day: string }>
+): AiTokenUsageTotals | null {
+  // 形状对不代表是真实日期（2026-13-40 也过正则）：解析不出来就按「没有这一天」处理，不抛。
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(query.day)) return null
+  const start = `${query.day}T00:00:00.000Z`
+  const startMs = Date.parse(start)
+  if (Number.isNaN(startMs)) return null
+  const next = new Date(startMs + 24 * 60 * 60 * 1000).toISOString()
+  return totalsWhere(database, 'at >= ? and at < ?', [start, next])
+}
+
 /** 表在不在（读侧判据用：老库没跑过 0056 时，调用方要能说「没有账本」而不是「账是 0」）。 */
 export function aiTokenUsageTableExists(connection: DatabaseSync): boolean {
   return connection.prepare("select 1 as present from sqlite_master where type = 'table' and name = ?")

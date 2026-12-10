@@ -71,6 +71,8 @@ export function recordAskBotUsage(input: {
       unit: 'agent-turn',
       taskKind: entry.taskKind,
       taskId: entry.requestKey,
+      // 一件工作 = 这一单：按工作聚合读口（summarizeAiTokenUsageByWork）用 `askbot:<requestKey>` 关联。
+      workKey: `askbot:${entry.requestKey}`,
       traceId: entry.requestKey,
       botId: entry.targetBotId,
       providerId: model.providerId,

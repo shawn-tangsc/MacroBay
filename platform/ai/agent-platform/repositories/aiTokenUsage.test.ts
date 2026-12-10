@@ -11,6 +11,9 @@ import {
   listAiTokenUsage,
   recordAiTokenUsage,
   summarizeAiTokenUsage,
+  summarizeAiTokenUsageByBot,
+  summarizeAiTokenUsageByDay,
+  summarizeAiTokenUsageByWork,
   type AiTokenUsageInput
 } from './aiTokenUsage'
 
@@ -127,6 +130,95 @@ describe('ai_token_usage 写入口', () => {
       expect(aiTokenUsageTableExists(db.connection)).toBe(true)
       db.connection.exec('drop table ai_token_usage')
       expect(aiTokenUsageTableExists(db.connection)).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
+})
+
+describe('聚合读口：按工作 / 按角色 / 按 UTC 日', () => {
+  const reply = (overrides: Partial<AiTokenUsageInput> = {}): AiTokenUsageInput => usage({ taskKind: 'channel-reply', ...overrides })
+
+  it('一件工作跨两次调用求和；同一 workKey 的两行都算进来', () => {
+    const { db, dispose } = database()
+    try {
+      recordAiTokenUsage(db, reply({ id: 'a1', workKey: 'askbot:k1', at: '2026-12-10T01:00:00.000Z',
+        usage: { state: 'ok', reportedBy: 'dsbot-usage', totalTokens: 800 } }))
+      recordAiTokenUsage(db, reply({ id: 'a2', workKey: 'askbot:k1', at: '2026-12-10T01:05:00.000Z',
+        usage: { state: 'ok', reportedBy: 'dsbot-usage', totalTokens: 450 } }))
+      expect(summarizeAiTokenUsageByWork(db, { workKey: 'askbot:k1' })).toMatchObject({
+        calls: 2, okCalls: 2, totalTokens: 1_250, usageState: 'ok'
+      })
+      expect(summarizeAiTokenUsageByWork(db, { workKey: 'askbot:none' })).toBeNull()
+    } finally {
+      dispose()
+    }
+  })
+
+  it('拿不到（absent）不计入 totalTokens：单 absent 时是 null，不是 0', () => {
+    const { db, dispose } = database()
+    try {
+      recordAiTokenUsage(db, reply({ id: 'b1', workKey: 'askbot:k2',
+        usage: { state: 'absent', reason: 'runtime-omits-usage' } }))
+      expect(summarizeAiTokenUsageByWork(db, { workKey: 'askbot:k2' })).toMatchObject({
+        calls: 1, okCalls: 0, absentCalls: 1, totalTokens: null, promptTokens: null, usageState: 'absent'
+      })
+    } finally {
+      dispose()
+    }
+  })
+
+  it('混态给 mixed：ok + absent 一起时不把 absent 当 0，也不报成 ok', () => {
+    const { db, dispose } = database()
+    try {
+      recordAiTokenUsage(db, reply({ id: 'c1', workKey: 'askbot:k3',
+        usage: { state: 'ok', reportedBy: 'dsbot-usage', totalTokens: 700 } }))
+      recordAiTokenUsage(db, reply({ id: 'c2', workKey: 'askbot:k3',
+        usage: { state: 'absent', reason: 'runtime-omits-usage' } }))
+      expect(summarizeAiTokenUsageByWork(db, { workKey: 'askbot:k3' })).toMatchObject({
+        calls: 2, okCalls: 1, absentCalls: 1, totalTokens: 700, usageState: 'mixed'
+      })
+    } finally {
+      dispose()
+    }
+  })
+
+  it('prompt/completion/cached 没报过就留 null；报过才给数（不补零）', () => {
+    const { db, dispose } = database()
+    try {
+      // 只有 total：prompt/completion 都是 null。
+      recordAiTokenUsage(db, reply({ id: 'd1', botId: 'snake', usage: { state: 'ok', reportedBy: 'provider', totalTokens: 100 } }))
+      expect(summarizeAiTokenUsageByBot(db, { botId: 'snake', from: '2026-12-10T00:00:00.000Z' })).toMatchObject({
+        totalTokens: 100, promptTokens: null, completionTokens: null, cacheReadTokens: null
+      })
+      // 另一次报了拆分与缓存：三列都给数。
+      recordAiTokenUsage(db, reply({ id: 'd2', botId: 'snake', usage: {
+        state: 'ok', reportedBy: 'provider', totalTokens: 300, promptTokens: 250, completionTokens: 50, cachedTokens: 200
+      } }))
+      expect(summarizeAiTokenUsageByBot(db, { botId: 'snake', from: '2026-12-10T00:00:00.000Z' })).toMatchObject({
+        totalTokens: 400, promptTokens: 250, completionTokens: 50, cacheReadTokens: 200
+      })
+    } finally {
+      dispose()
+    }
+  })
+
+  it('按角色按时间窗：窗外的行不算；按 UTC 日：跨日的行不进当天', () => {
+    const { db, dispose } = database()
+    try {
+      recordAiTokenUsage(db, reply({ id: 'e1', botId: 'dog', at: '2026-12-10T00:10:00.000Z',
+        usage: { state: 'ok', reportedBy: 'dsbot-usage', totalTokens: 10 } }))
+      recordAiTokenUsage(db, reply({ id: 'e2', botId: 'dog', at: '2026-12-10T23:50:00.000Z',
+        usage: { state: 'ok', reportedBy: 'dsbot-usage', totalTokens: 20 } }))
+      recordAiTokenUsage(db, reply({ id: 'e3', botId: 'dog', at: '2026-12-11T00:10:00.000Z',
+        usage: { state: 'ok', reportedBy: 'dsbot-usage', totalTokens: 40 } }))
+
+      expect(summarizeAiTokenUsageByDay(db, { day: '2026-12-10' })).toMatchObject({ calls: 2, totalTokens: 30 })
+      expect(summarizeAiTokenUsageByDay(db, { day: '2026-12-11' })).toMatchObject({ calls: 1, totalTokens: 40 })
+      expect(summarizeAiTokenUsageByBot(db, {
+        botId: 'dog', from: '2026-12-10T01:00:00.000Z', to: '2026-12-10T23:59:59.999Z'
+      })).toMatchObject({ calls: 1, totalTokens: 20 })
+      expect(summarizeAiTokenUsageByDay(db, { day: '2026-13-40' })).toBeNull()
     } finally {
       dispose()
     }
