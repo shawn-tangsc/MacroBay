@@ -39,10 +39,13 @@
  *
  * v6（2026-12-10）：署名行取消——用户「署名是最没用的」；工作流不再投 byline，技能与
  * instructions 同批落。
+ *
+ * v7（2026-12-10）：驳回终态改走首行信封（POST / REJECT:<code>），只判 token 不读散文；
+ * 技能与 instructions 同批落。
  */
-export const AGENT_ROLE_COPY_REVISION = 6
+export const AGENT_ROLE_COPY_REVISION = 7
 
-export const AGENT_ROLE_SEED_VERSION = 10
+export const AGENT_ROLE_SEED_VERSION = 11
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -71,8 +74,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '61e338d9',
-  previous: Object.freeze({ version: 9, digest: '3bbf842e' })
+  digest: '48966b94',
+  previous: Object.freeze({ version: 10, digest: '61e338d9' })
 })
 
 export type AgentRole = Readonly<{

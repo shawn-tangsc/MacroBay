@@ -21,7 +21,7 @@ import type { WorkLogStore } from '../store/workLogStore'
  * 边界：异常一条都不投，只 `reportFailure` 一次（五类）；Q1 空＝没有可发的输出；Q2 空最多再问一次，
  * 仍空记 `processText: null`；同一 requestKey 重放不重复问/投/写。
  */
-export const POST_FAILURE_CODES = ['q1-empty', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
+export const POST_FAILURE_CODES = ['q1-empty', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected', 'envelope-invalid'] as const
 export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
 
 export type PostWorkflowOutcome =
@@ -34,16 +34,47 @@ export const POST_WORKFLOW_MAX_ASKS = 3
 export function questionOne(goal: string): string {
   return [
     `把这次要发的内容写出来：${goal}`,
-    '这是要发给读者的那一条——只写读者要看的正文，第一行就是正文本身。',
+    '第一行只写 POST 或 REJECT:<code>（code 取 no-angle／data-hollow／review-failed／not-publishable），空一行，之后才是正文；驳回时正文位置写一句原因，不要写稿。',
+    '这是要发给读者的那一条——POST 之后只写读者要看的正文。',
     '不要写你的分析过程、判断依据、工作笔记或任何内部分节标题，也不要署名。',
     '纯文本：不要星号、井号、分隔线或表格。'
   ].join('\n')
 }
 
-/** 出稿闸：**封闭提问**，只认「能」/「不能」两个开头。 */
-export const GATE_QUESTION = [
-  '这一单能不能出稿？能就只回一个「能」字；',
-  '不能就回「不能」，后面跟一句为什么，不要写成稿、不要交半稿。'
+/** 首行信封的闭集：POST 或 REJECT:<code>。 */
+export const REJECT_CODES = ['no-angle', 'data-hollow', 'review-failed', 'not-publishable'] as const
+export type RejectCode = (typeof REJECT_CODES)[number]
+
+export type PostEnvelope =
+  | Readonly<{ kind: 'post'; body: string }>
+  | Readonly<{ kind: 'reject'; code: RejectCode }>
+  | Readonly<{ kind: 'invalid' }>
+
+/**
+ * 只读**首行 token**（形状），不读散文：`POST` 后面是正文；`REJECT:<code>` 后面是原因。
+ * 不合规（首行不是这两个、或 code 不在闭集）→ `invalid`，由调用方向模型重问一次；
+ * 再不合规按「没有可发布的输出」处理——**不判内容好坏**（`envelope-invalid` 与「稿子不好」两回事）。
+ */
+export function parsePostEnvelope(answer: string): PostEnvelope {
+  const breakAt = answer.indexOf('\n')
+  const firstLine = (breakAt === -1 ? answer : answer.slice(0, breakAt)).trim()
+  const rest = breakAt === -1 ? '' : answer.slice(breakAt + 1)
+  if (firstLine === 'POST') {
+    // 去掉 token 行，以及它后面那一个空行；余下原样交出去（不 trim 正文内部）。
+    return { kind: 'post', body: rest.startsWith('\n') ? rest.slice(1) : rest }
+  }
+  if (firstLine.startsWith('REJECT:')) {
+    const code = firstLine.slice('REJECT:'.length).trim()
+    return (REJECT_CODES as readonly string[]).includes(code)
+      ? { kind: 'reject', code: code as RejectCode }
+      : { kind: 'invalid' }
+  }
+  return { kind: 'invalid' }
+}
+
+export const ENVELOPE_RETRY_QUESTION = [
+  '上一句的第一行不合规：第一行必须是 POST 或 REJECT:<code>（code 取 no-angle／data-hollow／review-failed／not-publishable），空一行之后才是正文。',
+  '请重答：第一行只写那个 token，空一行再写正文或原因。'
 ].join('\n')
 
 export const QUESTION_TWO = '另外，把这一稿的判断过程单独交我一份，不进正文；没有就回空。'
@@ -57,9 +88,9 @@ export const QUESTION_TWO = '另外，把这一稿的判断过程单独交我一
 export const POST_DELIVERY_SOURCE_TYPE = 'agent-notify'
 
 /**
- * **平台缺口 2**：`ask` 只返回字符串，无法表达「这单被驳回」与「这就是成稿」的差别。
- * 在平台给出结构化结果之前，驳回与成稿在程序里不可分——这里**不解析正文**（那会变成按句式猜结构），
- * 所以 `draft-rejected` 暂时不出现；缺口已报给平台。
+ * **驳回终态走「首行信封」**（Chief 2026-12-10 第三案）：不动平台的 ask 签名、不新开工具面，
+ * 让 Q1 的答案自带一行结构 token（POST / REJECT:<code>）。只判首行，不读散文；
+ * 信封不合规的错误码是 `envelope-invalid`，与「稿子写得不好」严格分开。
  */
 
 export function createPostWorkflow(input: Readonly<{
@@ -82,43 +113,36 @@ export function createPostWorkflow(input: Readonly<{
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
     }
 
-    // 出稿闸：问的是一个封闭问题，分类依据只有「我们问了什么」和「它回的那一个词」——
-    // 不读散文、不猜内容、不判断写得好不好。既不以「能」也不以「不能」开头按「能出稿」兜底。
-    let gate: string
-    try {
-      gate = (await context.ask(GATE_QUESTION)).trim()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('timeout')) return report('timeout')
-      if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) {
-        return report('target-unavailable', message)
-      }
-      throw error
-    }
-    if (gate.startsWith('不能')) {
-      // 驳回：那句原因原样回报；不投、不署名、不写成稿；留一条 refused 记录（reason 原文）。
+    async function askOnce(question: string): Promise<string | null> {
       try {
-        writeAskBotWorkLog(input.workLog, {
-          kind: 'post', status: 'refused', processText: null, deliverable: gate,
-          botName: context.botName, requestKey: context.requestKey, at: input.now?.() ?? Date.now()
-        })
+        return await context.ask(question)
       } catch (error) {
-        console.warn('askbot-record-failed', { requestKey: context.requestKey, message: error instanceof Error ? error.message : String(error) })
+        const message = error instanceof Error ? error.message : String(error)
+        if (message.includes('timeout')) { await report('timeout'); return null }
+        if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) {
+          await report('target-unavailable', message)
+          return null
+        }
+        throw error
       }
-      return report('draft-rejected', gate)
     }
 
-    let draft: string
-    try {
-      draft = (await context.ask(questionOne(context.goal))).trim()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('timeout')) return report('timeout')
-      if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) {
-        return report('target-unavailable', message)
-      }
-      throw error
+    // Q1 只问一次：答案的**首行是信封**（POST / REJECT:<code>）。只判首行 token——形状，不读散文，
+    // 也不猜「这句话像不像驳回」。信封不合规只回问一次，不许把它当稿子。
+    const answer = await askOnce(questionOne(context.goal))
+    if (answer === null) return
+    let envelope = parsePostEnvelope(answer)
+    if (envelope.kind === 'invalid') {
+      const retry = await askOnce(ENVELOPE_RETRY_QUESTION)
+      if (retry === null) return
+      envelope = parsePostEnvelope(retry)
     }
+    // 仍然不合规：没有可发布的输出，不发；这是形态问题，不判稿、不算内容不合格。
+    if (envelope.kind === 'invalid') return report('envelope-invalid')
+    // 驳回：不投、不问 Q2、不写记录；原因码原样回报。
+    if (envelope.kind === 'reject') return report('draft-rejected', envelope.code)
+
+    const draft = envelope.body.trim()
     if (draft === '') {
       // 没有输出可发：不投半稿。
       return report('q1-empty')
