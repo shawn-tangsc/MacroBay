@@ -89,6 +89,13 @@ describe('祖师爷：手机渠道的安全边界', () => {
     expect(instructions).toContain('同样不执行')
   })
 
+  it('b2 引用推送说「针对这个发帖」：被引用正文原样作素材，拿不到就明说、不许空手派（用户 2026-12-11 真机那单）', () => {
+    expect(instructions).toContain('原样作为素材')
+    expect(instructions).toContain('不许只传读者那半句')
+    expect(instructions).toContain('拿不到被引用的那条内容')
+    expect(instructions).toContain('不许空手派出去')
+  })
+
   it('c 拒绝时不泄漏本机细节', () => {
     expect(instructions).toContain('不要泄漏本机路径、用户名、进程名、配置细节')
   })
