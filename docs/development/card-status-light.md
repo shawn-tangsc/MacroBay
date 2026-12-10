@@ -48,12 +48,13 @@ already tuned to 12.27px):
 - **Red ripple:** 12 → about 18px, 1.8s, offset 0.4s from the breathing; neither plays under
   `prefers-reduced-motion`.
 
-**The colours are not copied from the reference's hex values**: the platform requires colours to come
-from the palette variables. Each reference tone is one hue at increasing whiteness, so the same relative
-steps are derived from `--success` / `--caution` / `--danger` / `--muted`; the light theme presses the
-whole ramp darker (a whitened ramp on white is only about 1.4:1).
+**Every colour comes from dedicated lamp tokens**: `platform/ui/tokens/tokens.css` carries two sets of
+`--csl-tone-<tone>-*` (core / hi / wash / mid / body / edge / deep / glow, four tones × eight steps).
+The dark set is the reference file's own neon values; the light set is the same hues pressed darker (a
+whitened ramp on white is only about 1.4:1). The component no longer derives anything from
+`--success`-style semantic colours — one source only.
 
-Measured (1x, real palette and this stylesheet, 140×140): dark body 8.0–9.6:1, light body 4.6–5.3:1.
+Measured (1x, real palette and this stylesheet, 140×140): dark body/edge 6.6–14.2:1, light body/edge 4.6–6.6:1.
 The clear core is a pale colour — high contrast on the dark card, near 1:1 on the light one, which is
 inherent to the reference's own construction.
 

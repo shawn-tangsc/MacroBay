@@ -131,19 +131,16 @@ function themeColor(theme: keyof typeof THEMES, name: string): Rgb {
   return rgb(token, `${theme} 的 --${name}`)
 }
 
-/** 球体主体色：深色主题 `oklab(core 70% + white)`；浅色主题 `srgb(core 70% + 最强墨色)`。比例从 CSS 读。 */
-function bodyShare(theme: keyof typeof THEMES): number {
-  const block =
-    theme === 'dark' ? ruleBlock(LIGHT_CSS, '.card-status-light') : ruleBlock(LIGHT_CSS, ":root[data-theme='light'] .card-status-light")
-  const match = /--csl-body:\s*color-mix\(in (?:oklab|srgb), var\(--csl-core\) (\d+)%/u.exec(block)
-  if (match === null) throw new Error(`${theme} 主题的主体色那一条 color-mix 不见了`)
-  return Number(match[1]) / 100
-}
-
+/**
+ * 球体主体色：直接读灯专用 token（`--csl-tone-<tone>-body`）。
+ * 组件里不再从语义色推导，这一份判据也就只认那一套来源。
+ */
 function body(theme: keyof typeof THEMES, tone: Tone): Rgb {
-  const base = themeColor(theme, TONE_TOKEN[tone])
-  const share = bodyShare(theme)
-  return theme === 'dark' ? oklabMix(base, [255, 255, 255], 1 - share) : mix(base, themeColor(theme, 'text-strong'), 1 - share)
+  const name = `csl-tone-${tone}-body`
+  const { tokenBlock } = THEMES[theme]
+  const token = declarations(tokenBlock).get(name)
+  if (token === undefined) throw new Error(`${theme} 主题里找不到灯 token --${name}`)
+  return rgb(token, `${theme} 的 --${name}`)
 }
 
 /** 灯背后可能出现的每一种底色：页面底色、卡面、以及页面顶部那层 5% 强调色罩。 */
@@ -216,7 +213,7 @@ describe('CardStatusLight：外圈光与呼吸', () => {
     expect(halo()).toContain('inset: -62%')
     expect(halo()).toContain('z-index: -1')
     for (const alpha of ['66%', '34%', '12%', '3%']) {
-      expect(halo()).toContain(`var(--csl-core) ${alpha}, transparent`)
+      expect(halo()).toContain(`var(--csl-glow) ${alpha}, transparent`)
     }
     expect(halo()).toContain('transparent 74%')
   })
@@ -282,14 +279,20 @@ describe('CardStatusLight：色值只从配色变量与 color-mix 推导', () =>
     expect(code()).not.toMatch(/\bhsla?\(/u)
   })
 
-  it('takes each tone colour from its own palette variable', () => {
-    expect(ruleBlock(LIGHT_CSS, '.card-status-light')).toContain('--csl-core: var(--muted)')
-    const tone = (name: string, variable: string): void => {
-      expect(ruleBlock(LIGHT_CSS, `.card-status-light--${name}`)).toContain(`--csl-core: var(--${variable})`)
+  it('takes every step of every tone from the lamp tokens, and derives nothing', () => {
+    const steps = ['ice', 'hi', 'wash', 'mid', 'body', 'edge', 'deep', 'glow'] as const
+    const tokenOf = { ice: 'core', hi: 'hi', wash: 'wash', mid: 'mid', body: 'body', edge: 'edge', deep: 'deep', glow: 'glow' }
+    for (const tone of TONES) {
+      const block = ruleBlock(LIGHT_CSS, `.card-status-light--${tone}`)
+      for (const step of steps) {
+        expect(block).toContain(`--csl-${step}: var(--csl-tone-${tone}-${tokenOf[step]})`)
+      }
     }
-    tone('ok', 'success')
-    tone('warn', 'caution')
-    tone('bad', 'danger')
-    tone('muted', 'muted')
+    // 组件里不许再出现从语义色推导的中间变量（两套来源早晚会漂）。
+    const withoutComments = LIGHT_CSS.replace(/\/\*[\s\S]*?\*\//gu, '')
+    for (const semantic of ['--success', '--caution', '--danger', '--muted']) {
+      expect(withoutComments).not.toContain(`var(${semantic})`)
+    }
+    expect(withoutComments).not.toContain('color-mix(in oklab')
   })
 })

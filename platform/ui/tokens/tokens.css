@@ -169,7 +169,51 @@
    */
   --layer-modal-top: 1150;
   --layer-agent-dock: 1180;
+  /*
+   * 卡片状态灯（`CardStatusLight`）的四档色阶。
+   * 每一档是同一个色相由白到深的一组：core（透亮核）/ hi（亮部）/ wash（洗色）/
+   * mid（中间色）/ body（主体）/ edge（边缘）/ deep（加深）/ glow（外圈光）。
+   * 深色主题的值取自用户 2026-12-09 给的参考文件（12.27px 的球，霓虹色）；
+   * 浅色主题是同一色相压深的一套，保证主体与边缘对白底 ≥4.5:1。
+   */
+  --csl-tone-ok-core: #f6fff2;
+  --csl-tone-ok-hi: #e2ffd6;
+  --csl-tone-ok-wash: rgba(176, 255, 164, 0.7);
+  --csl-tone-ok-mid: #b4ffaa;
+  --csl-tone-ok-body: #86f890;
+  --csl-tone-ok-edge: #62f274;
+  --csl-tone-ok-deep: #48ea5e;
+  --csl-tone-ok-glow: #6eff82;
+
+  --csl-tone-warn-core: #fffdf2;
+  --csl-tone-warn-hi: #fff6cc;
+  --csl-tone-warn-wash: rgba(255, 240, 170, 0.75);
+  --csl-tone-warn-mid: #fff1a8;
+  --csl-tone-warn-body: #ffea86;
+  --csl-tone-warn-edge: #ffe478;
+  --csl-tone-warn-deep: #ffdc62;
+  --csl-tone-warn-glow: #ffdc5a;
+
+  --csl-tone-bad-core: #fff6f3;
+  --csl-tone-bad-hi: #ffe0d8;
+  --csl-tone-bad-wash: rgba(255, 176, 160, 0.7);
+  --csl-tone-bad-mid: #ffb0a2;
+  --csl-tone-bad-body: #ff8a78;
+  --csl-tone-bad-edge: #ff7462;
+  --csl-tone-bad-deep: #ff6452;
+  --csl-tone-bad-glow: #ff7860;
+
+  /* 灰档参考里没有：同一套结构配中性灰，弱一档但不脏。 */
+  --csl-tone-muted-core: #fbfbfc;
+  --csl-tone-muted-hi: #e8e9ec;
+  --csl-tone-muted-wash: rgba(190, 196, 204, 0.7);
+  --csl-tone-muted-mid: #c9ced6;
+  --csl-tone-muted-body: #a9b0ba;
+  --csl-tone-muted-edge: #99a1ad;
+  --csl-tone-muted-deep: #8b939f;
+  --csl-tone-muted-glow: #aab2bd;
 }
+
 
 :root[data-theme="light"] {
   --text-secondary: #555f6d;
@@ -213,6 +257,42 @@
   --line-card-title: 1.4;
 
   --warning: var(--caution);
+  /* 卡片状态灯：同一色相压深的一套（白底上白化色阶只有约 1.4:1，立不住）。 */
+  --csl-tone-ok-core: #eaf5ee;
+  --csl-tone-ok-hi: #cfe8d9;
+  --csl-tone-ok-wash: rgba(47, 125, 79, 0.35);
+  --csl-tone-ok-mid: #7fb695;
+  --csl-tone-ok-body: #2f7d4f;
+  --csl-tone-ok-edge: #276b43;
+  --csl-tone-ok-deep: #215c39;
+  --csl-tone-ok-glow: #2f7d4f;
+
+  --csl-tone-warn-core: #f7efe2;
+  --csl-tone-warn-hi: #e8d5b6;
+  --csl-tone-warn-wash: rgba(162, 105, 26, 0.35);
+  --csl-tone-warn-mid: #c09055;
+  --csl-tone-warn-body: #8d5b16;
+  --csl-tone-warn-edge: #7d5013;
+  --csl-tone-warn-deep: #6f4711;
+  --csl-tone-warn-glow: #8d5b16;
+
+  --csl-tone-bad-core: #f9eceb;
+  --csl-tone-bad-hi: #f2cdc9;
+  --csl-tone-bad-wash: rgba(199, 50, 56, 0.3);
+  --csl-tone-bad-mid: #cc6a6d;
+  --csl-tone-bad-body: #a32d32;
+  --csl-tone-bad-edge: #96282d;
+  --csl-tone-bad-deep: #88242a;
+  --csl-tone-bad-glow: #a32d32;
+
+  --csl-tone-muted-core: #f2f3f4;
+  --csl-tone-muted-hi: #d9dce0;
+  --csl-tone-muted-wash: rgba(100, 108, 120, 0.35);
+  --csl-tone-muted-mid: #9aa0a9;
+  --csl-tone-muted-body: #5f6672;
+  --csl-tone-muted-edge: #565c67;
+  --csl-tone-muted-deep: #4d535d;
+  --csl-tone-muted-glow: #5f6672;
 }
 
 /*
@@ -229,4 +309,5 @@
     --motion-toast-in: 0ms;
     --motion-toast-out: 0ms;
   }
+
 }

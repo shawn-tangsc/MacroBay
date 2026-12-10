@@ -9,28 +9,27 @@
  *   叠在 `circle at 50% 48%`（中间色 → 主体 → 边缘 → deep）上；
  * - 外圈光晕在 `::before`：`inset: -62%`，0/26/46/62/74% 五段淡出；
  * - 参考里的 `.spec` / `.spec2` / `.caustic` 是 `display: none`——这一版**没有**镜面高光块、
- *   小反光点、底部亮斑，所以这里也不画（球边也不加描边：参考的球本来就没有硬边）。
+ *   小反光点、底部亮斑，球边也不加描边（参考的球本来就没有硬边）。
  *
- * 颜色**不照抄参考的十六进制值**（平台规范：颜色只从档位 token 推导，不新增颜色字面量）。
- * 参考每一档是一组「白化程度递增的同一色系」（core 近白 → body 主体 → deep 加深），
- * 这里用同一套相对关系从 `--success` / `--caution` / `--danger` / `--muted` 推出来。
+ * 颜色**全部来自灯专用 token**（`--csl-tone-<tone>-{core,hi,wash,mid,body,edge,deep,glow}`，
+ * 深浅两套都在 `platform/ui/tokens/tokens.css`）。深色那套是参考文件的霓虹值，浅色那套是
+ * 同一色相压深的一组。组件里不再从 `--success` 之类的语义色推导，只有这一套来源。
  *
- * 呼吸（用户定稿「微微的」一档）：只动 `::before` 的 opacity / scale，球体不动。
+ * 呼吸：只动 `::before` 的 opacity / scale，球体不动；灰档幅度减半。
  * 红档波纹：只有 `tone="bad"` 渲染，扩到约 18px。`prefers-reduced-motion` 不呼吸、不波纹。
  *
  * 位置与间距归调用点：这里只给 `inline-flex; flex: none`，组件不自带 margin。
  */
 .card-status-light {
-  /* 档位色：四档各一处（下面按档位改写）。 */
-  --csl-core: var(--muted);
-  /* 参考的五段色阶：透亮核 / 亮部 / 洗色 / 中间色 / 主体 / 边缘 / deep。 */
-  --csl-ice: color-mix(in oklab, var(--csl-core) 8%, white);
-  --csl-hi: color-mix(in oklab, var(--csl-core) 30%, white);
-  --csl-wash: color-mix(in srgb, var(--csl-core) 55%, transparent);
-  --csl-mid: color-mix(in oklab, var(--csl-core) 55%, white);
-  --csl-body: color-mix(in oklab, var(--csl-core) 70%, white);
-  --csl-edge: var(--csl-core);
-  --csl-deep: color-mix(in srgb, var(--csl-core) 88%, black);
+  /* 缺档兜底：没写 tone 类时按灰档渲染（与默认 tone 一致）。 */
+  --csl-ice: var(--csl-tone-muted-core);
+  --csl-hi: var(--csl-tone-muted-hi);
+  --csl-wash: var(--csl-tone-muted-wash);
+  --csl-mid: var(--csl-tone-muted-mid);
+  --csl-body: var(--csl-tone-muted-body);
+  --csl-edge: var(--csl-tone-muted-edge);
+  --csl-deep: var(--csl-tone-muted-deep);
+  --csl-glow: var(--csl-tone-muted-glow);
   /* 呼吸：只改辉光的强弱；灰档幅度减半。 */
   --csl-breathe-min: 0.5;
   position: relative;
@@ -59,8 +58,8 @@
 }
 
 /*
- * 外圈光晕：参考的 `inset: -62%` + 五段淡出（.66 / .34 / .12 / .03 / 0）。
- * 呼吸只叠在这一层上：3.2s 一呼一吸、明暗 0.5 ↔ 1、半径最多 ±2%。
+ * 外圈光晕：参考的 `inset: -62%` + 五段淡出（.66 / .34 / .12 / .03 / 0），
+ * 颜色取这一档的 glow token。呼吸只叠在这一层上：明暗 0.5 ↔ 1、半径最多 ±2%。
  */
 .card-status-light::before {
   content: '';
@@ -70,10 +69,10 @@
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--csl-core) 66%, transparent) 0%,
-    color-mix(in srgb, var(--csl-core) 34%, transparent) 26%,
-    color-mix(in srgb, var(--csl-core) 12%, transparent) 46%,
-    color-mix(in srgb, var(--csl-core) 3%, transparent) 62%,
+    color-mix(in srgb, var(--csl-glow) 66%, transparent) 0%,
+    color-mix(in srgb, var(--csl-glow) 34%, transparent) 26%,
+    color-mix(in srgb, var(--csl-glow) 12%, transparent) 46%,
+    color-mix(in srgb, var(--csl-glow) 3%, transparent) 62%,
     transparent 74%
   );
   pointer-events: none;
@@ -86,22 +85,48 @@
   to { opacity: 1; transform: scale(1.02); }
 }
 
-/* 浅色主题：白底上这组白化色阶立不住（主体对白 ≈1.4:1），压深一档——结构不动，只改色阶。 */
-:root[data-theme='light'] .card-status-light {
-  --csl-ice: color-mix(in oklab, var(--csl-core) 55%, white);
-  --csl-hi: color-mix(in oklab, var(--csl-core) 72%, white);
-  --csl-wash: color-mix(in srgb, var(--csl-core) 40%, transparent);
-  --csl-mid: color-mix(in oklab, var(--csl-core) 85%, white);
-  --csl-body: color-mix(in srgb, var(--csl-core) 70%, var(--text-strong));
-  --csl-edge: color-mix(in srgb, var(--csl-core) 85%, var(--text-strong));
-  --csl-deep: color-mix(in srgb, var(--csl-core) 92%, var(--text-strong));
+.card-status-light--ok {
+  --csl-ice: var(--csl-tone-ok-core);
+  --csl-hi: var(--csl-tone-ok-hi);
+  --csl-wash: var(--csl-tone-ok-wash);
+  --csl-mid: var(--csl-tone-ok-mid);
+  --csl-body: var(--csl-tone-ok-body);
+  --csl-edge: var(--csl-tone-ok-edge);
+  --csl-deep: var(--csl-tone-ok-deep);
+  --csl-glow: var(--csl-tone-ok-glow);
 }
 
-.card-status-light--ok { --csl-core: var(--success); }
-.card-status-light--warn { --csl-core: var(--caution); }
-.card-status-light--bad { --csl-core: var(--danger); }
+.card-status-light--warn {
+  --csl-ice: var(--csl-tone-warn-core);
+  --csl-hi: var(--csl-tone-warn-hi);
+  --csl-wash: var(--csl-tone-warn-wash);
+  --csl-mid: var(--csl-tone-warn-mid);
+  --csl-body: var(--csl-tone-warn-body);
+  --csl-edge: var(--csl-tone-warn-edge);
+  --csl-deep: var(--csl-tone-warn-deep);
+  --csl-glow: var(--csl-tone-warn-glow);
+}
+
+.card-status-light--bad {
+  --csl-ice: var(--csl-tone-bad-core);
+  --csl-hi: var(--csl-tone-bad-hi);
+  --csl-wash: var(--csl-tone-bad-wash);
+  --csl-mid: var(--csl-tone-bad-mid);
+  --csl-body: var(--csl-tone-bad-body);
+  --csl-edge: var(--csl-tone-bad-edge);
+  --csl-deep: var(--csl-tone-bad-deep);
+  --csl-glow: var(--csl-tone-bad-glow);
+}
+
 .card-status-light--muted {
-  --csl-core: var(--muted);
+  --csl-ice: var(--csl-tone-muted-core);
+  --csl-hi: var(--csl-tone-muted-hi);
+  --csl-wash: var(--csl-tone-muted-wash);
+  --csl-mid: var(--csl-tone-muted-mid);
+  --csl-body: var(--csl-tone-muted-body);
+  --csl-edge: var(--csl-tone-muted-edge);
+  --csl-deep: var(--csl-tone-muted-deep);
+  --csl-glow: var(--csl-tone-muted-glow);
   /* 灰档是「未接」，不该比正常档更抢眼：呼吸幅度减半。 */
   --csl-breathe-min: 0.72;
 }
