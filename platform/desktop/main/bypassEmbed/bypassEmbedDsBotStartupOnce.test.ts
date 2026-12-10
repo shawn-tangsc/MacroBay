@@ -232,6 +232,22 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
     expect(calls).toEqual([])
   })
 
+  it('d 重置换了 bot id → 快照写回不许把新 id 覆盖回启动时读到的旧 map', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    const oldRat = seeded.map['zodiac-rat']!
+    rewriteSnapshot(ws.root, (snap) => { snap.toolCatalog = 'old-catalog' })
+    resetStartupGateForTest()
+    await runDsBotStartupOnce({ ...deps(ws, [], []), toolCatalog: ['tool-a'] })
+
+    // 这一轮 resetRoleSessionsNow 给子鼠新建了 session-new-*，onRosterMap 已把新 id 写进文件；
+    // 快照那笔如果再写回 `rosterInput.rosterMap`（启动时读的旧 map），新 id 就丢了——
+    // 下一轮又按名字回查、再来一遍「变了」，正是「地址还指旧 id」那一类病的源头。
+    const file = readRosterFile(ws.root)!
+    expect(file.bots?.['zodiac-rat']).toMatch(/^session-new-/)
+    expect(file.bots?.['zodiac-rat']).not.toBe(oldRat)
+  })
+
   it('孤儿写入会抹快照：writeRosterMap 必须保留快照字段', async () => {
     const ws = workspace()
     seedCompleteRoster(ws)

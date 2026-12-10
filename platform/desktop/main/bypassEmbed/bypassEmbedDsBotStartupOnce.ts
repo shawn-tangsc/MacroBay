@@ -130,7 +130,7 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
       if (bootstrapped.failure !== undefined) {
         deps.warn('roster-failed', { kind: bootstrapped.failure.kind, detail: bootstrapped.failure.detail })
       }
-      writeRosterFile(deps.root, { ...(file ?? {}), version: 1, bots: rosterInput.rosterMap ?? {}, ...toFileFields(next) })
+      writeSnapshotFile(deps.root, next)
       deps.log('roster.snapshot-bootstrapped', { count: Object.keys(next.instructions).length })
       return
     }
@@ -173,10 +173,20 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
       }
     }
 
-    writeRosterFile(deps.root, { ...(file ?? {}), version: 1, bots: rosterInput.rosterMap ?? {}, ...toFileFields(next) })
+    writeSnapshotFile(deps.root, next)
   } catch (error) {
     deps.warn('roster-threw', { message: error instanceof Error ? error.message : String(error) })
   }
+}
+
+/**
+ * 写快照。**bots 一律以此刻磁盘上的为准**：这一轮 ensureDsBotRoster / 重置可能刚换了某个角色的
+ * bot id 并由 `onRosterMap` 落过盘；这里若写回启动时读到的 `rosterMap`，新 id 就被抹成旧的，
+ * 下一轮又按名字回查一遍——那正是「地址还指旧 id」这一类病的源头（2026-12-10 用例 d）。
+ */
+function writeSnapshotFile(root: string, next: RosterSnapshot): void {
+  const latest = readRosterFile(root)
+  writeRosterFile(root, { bots: latest?.bots ?? {}, ...(latest ?? {}), version: 1, ...toFileFields(next) })
 }
 
 /** 快照入参：人设取 plans（含祖师爷与 Chief 的那两份正文由 roster 自己管），能力按角色算。 */
