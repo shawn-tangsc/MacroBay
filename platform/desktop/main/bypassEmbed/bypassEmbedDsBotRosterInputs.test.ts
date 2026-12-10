@@ -156,16 +156,25 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
   })
 })
 
-describe('派活只有一个入口（2026-12-10 真机：workflow-unknown 之后它退回 delegate_work，读者收到一整段工作笔记）', () => {
-  it('失败时也不许改用 delegate_work 重派同一件活，过程稿不转给读者', () => {
-    expect(instructions).toContain('只有这一个入口')
-    expect(instructions).toContain('你可以用 `mcp__macrobay__ask_bot` 派活')
-    expect(instructions).toContain('不许用 `delegate_work`')
-    // 工具名按 MCP 命名空间写全（`mcp__macrobay__ask_bot`）：写短名字它点不到（eef332871 的教训）。
-    expect(instructions).toContain('`mcp__macrobay__ask_bot`')
-    expect(instructions).toContain('失败之后改用它重派同一件活')
-    expect(instructions).toContain('读者收到的是一整段工作笔记')
-    expect(instructions).toContain('一律不转给读者')
+describe('派活判据：这件事本身是不是一段工作（2026-12-10 用户口径）', () => {
+  it('三类处置各自写清：工作才派、读数与身份直接答、拿不准按直接答', () => {
+    expect(instructions).toContain('判据不是「问的是谁」')
+    expect(instructions).toContain('这件事本身是不是一段工作')
+    expect(instructions).toContain('写帖子、改稿、过审、出一篇分析')
+    expect(instructions).toContain('会被多轮追问、要落库留痕')
+    expect(instructions).toContain('问一个数、问现在什么情况、问某个角色是谁或几岁')
+    expect(instructions).toContain('用只读工具取一次直接答')
+    expect(instructions).toContain('拿不准时先按「直接答」处理')
+    // 今天这个错法要钉住：不许把普通问答也塞进派活。
+    expect(instructions).not.toContain('只用于「让某个角色去干它的本职活」')
+  })
+
+  it('今晚的止血口径：ask_bot 优先，失败可退回 delegate_work 并如实说明可能带过程笔记', () => {
+    expect(instructions).toContain('派活**优先用 `mcp__macrobay__ask_bot`**')
+    expect(instructions).toContain('可以改用 `delegate_work` 再派一次')
+    expect(instructions).toContain('可能带过程笔记')
+    // 失败不许升级成对整条线的断言。
+    expect(instructions).toContain('不许升级成「这条线整个不通」')
   })
 })
 

@@ -40,6 +40,7 @@ function harness(options: {
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   derived?: (key: string) => number
   rosterBots?: () => readonly { id: string; name: string }[]
+  exists?: (botId: string) => boolean
   syncWindowMs?: number
 } = {}) {
   const records: Array<Record<string, unknown>> = []
@@ -49,7 +50,7 @@ function harness(options: {
   const askBot = createAskBot({
     roles: () => roles,
     rosterMap: () => rosterMap,
-    botExists,
+    botExists: options.exists ?? botExists,
     invoke: invoke as never,
     ...(options.deliverAsync === undefined ? {} : { deliverAsync: options.deliverAsync }),
     callerContext: () => (options.caller === undefined ? { sessionId: 'session-chief', dispatchId: 'd-1' } : options.caller),
@@ -219,6 +220,46 @@ describe('在飞链（Chief 2026-12-10 定：登记挂到那一轮真的结束�
     expect(again).toMatchObject({ ok: false, failure: { code: 'chain-too-deep' } })
     expect(h.logs.some((entry) => entry.event === 'ask-bot-dispatch-refused')).toBe(true)
     h.release()
+  })
+})
+
+describe('两级目标解析（2026-12-10 真机：映射指向的旧 id 已不存在 → 被说成「找不到对话」）', () => {
+  it('旧 id 指向不存在的 bot → 按角色全名精确回查命中，并记 target-remapped', async () => {
+    resetAskBotWorkflowsForTest()
+    const h = harness({
+      exists: (botId) => botId === 'session-dog-new',
+      rosterBots: () => [
+        { id: 'session-dog-new', name: '戌狗 · 永续持仓' },
+        { id: 'session-dog-old-copy', name: '戌狗 · 永续持仓 · 2026-12-10 12:47 GMT+8' }
+      ]
+    })
+    // rosterMap 里还指着已经不存在的那只（session-dog-current 不在 rosterBots 里）。
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-remap' })
+    expect(outcome).toMatchObject({ ok: true })
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-target-remapped',
+      fields: { roleId: 'zodiac-dog', mappedId: 'session-dog-current', liveId: 'session-dog-new' }
+    })
+  })
+
+  it('按名也找不到 → bot-not-found，日志带当前 live bot 名字（不做模糊匹配）', async () => {
+    resetAskBotWorkflowsForTest()
+    const h = harness({
+      exists: () => false,
+      rosterBots: () => [{ id: 'session-rat', name: '子鼠 · 市场状态' }]
+    })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-miss' })
+    expect(outcome).toMatchObject({ ok: false, failure: { code: 'bot-not-found' } })
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-target-unresolved',
+      fields: {
+        requestKey: 'r-miss',
+        requestedName: '戌狗 · 永续持仓',
+        code: 'bot-not-found',
+        liveNames: ['子鼠 · 市场状态'],
+        candidates: []
+      }
+    })
   })
 })
 

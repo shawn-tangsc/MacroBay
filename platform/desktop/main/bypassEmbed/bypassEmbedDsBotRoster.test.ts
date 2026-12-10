@@ -94,9 +94,9 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
       // 暂时也不给它们写用法：等真要用时那只再写。
       expect(plan.instructions, `${plan.id} 提前写了派活用法`).not.toContain('mcp__macrobay__ask_bot')
     }
-    // 祖师爷那边是肯定句：它自己要用这把工具。
+    // 祖师爷那边是肯定句：它自己要用这把工具（措辞 2026-12-10 改为「派活优先用 …」）。
     const channel = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
-    expect(channel).toContain('你可以用 `mcp__macrobay__ask_bot` 派活')
+    expect(channel).toContain('派活**优先用 `mcp__macrobay__ask_bot`**')
   })
 
   it('人设文本 = 护栏 + 角色 instructions + 共用写法（三段都来自已有来源）', () => {

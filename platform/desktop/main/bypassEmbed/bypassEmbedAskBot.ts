@@ -37,6 +37,7 @@ import {
 } from './bypassEmbedAskBotLimits'
 import { askBotFailureText, type AskBotFailure, type AskBotFailureCode } from './bypassEmbedAskBotFailureText'
 import { sameNameCandidates } from './bypassEmbedAskBotCandidates'
+import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedAskBotTargets'
 import { createAskBotChain } from './bypassEmbedAskBotChain'
 
 export type { AskBotFailure, AskBotFailureCode }
@@ -46,31 +47,9 @@ export { askBotFailureText }
  * 内容去重只对 `inbound-reply`/`agent-notify` 生效，新档等于拿新链换掉已有保证）。 */
 export type AskBotDeliverySourceType = ChannelDeliverySource
 
-export type AskBotRole = Readonly<{ roleId: string; name: string; enabled?: boolean }>
-
-export type AskBotTargetResolution =
-  | { ok: true; roleId: string; botId: string; name: string }
-  | { ok: false; code: 'bot-not-found' | 'bot-disabled' | 'history-copy' }
-
-/** 目标解析：名字 → 角色表 → 花名册映射 → 当前 botId（不拿显示名去比 bot 列表）。 */
-export function resolveAskBotTarget(input: {
-  botName: string
-  roles: readonly AskBotRole[]
-  rosterMap: Readonly<Record<string, string>>
-  botExists: (botId: string) => boolean
-}): AskBotTargetResolution {
-  const requested = input.botName.trim()
-  if (requested === '') return { ok: false, code: 'bot-not-found' }
-  const role = input.roles.find((candidate) => candidate.name === requested)
-  if (role === undefined) {
-    const copyOf = input.roles.find((candidate) => requested.startsWith(`${candidate.name} · `))
-    return { ok: false, code: copyOf === undefined ? 'bot-not-found' : 'history-copy' }
-  }
-  if (role.enabled === false) return { ok: false, code: 'bot-disabled' }
-  const botId = input.rosterMap[role.roleId]
-  if (botId === undefined || botId === '' || !input.botExists(botId)) return { ok: false, code: 'bot-not-found' }
-  return { ok: true, roleId: role.roleId, botId, name: role.name }
-}
+export type { AskBotRole, AskBotTargetResolution } from './bypassEmbedAskBotTargets'
+export { resolveAskBotTarget } from './bypassEmbedAskBotTargets'
+import type { AskBotRole } from './bypassEmbedAskBotTargets'
 
 export type AskBotInvocationResult =
   | { ok: true; text: string; usage?: number | null }
@@ -271,7 +250,11 @@ export function createAskBot(deps: {
       }
     }
     const resolution = resolveAskBotTarget({
-      botName: input.botName, roles: deps.roles(), rosterMap: deps.rosterMap(), botExists: deps.botExists
+      botName: input.botName,
+      roles: deps.roles(),
+      rosterMap: deps.rosterMap(),
+      botExists: deps.botExists,
+      ...(deps.rosterBots === undefined ? {} : { bots: deps.rosterBots() })
     })
     if (!resolution.ok) {
       // 解析失败也要留一行：否则日志里只有 invoked 没有 resolved，等于断在半路（Chief 点名要的那条）。
@@ -279,9 +262,19 @@ export function createAskBot(deps: {
         requestKey: input.requestKey,
         requestedName: input.botName,
         code: resolution.code,
+        // 当前活着的 bot 名字（按名回查也找不到时才走到这里，日志要能直接看出「现在都有谁」）。
+        liveNames: (deps.rosterBots?.() ?? []).map((bot) => bot.name),
         candidates: sameNameCandidates(input.botName, deps.rosterBots?.() ?? [])
       })
       return { ok: false, failure: { code: resolution.code, text: askBotFailureText(resolution.code, { name: input.botName }) } }
+    }
+    if (resolution.remappedFrom !== undefined) {
+      // 映射里的旧 id 已经不在了，按名回查换到了这只；要能看出「谁换成了谁」。
+      deps.log?.('ask-bot-target-remapped', {
+        roleId: resolution.roleId,
+        mappedId: resolution.remappedFrom,
+        liveId: resolution.botId
+      })
     }
     // 解析到哪个 id、还有哪些同名的（历史副本）：同名副本存在时要能看出**为什么选了这一个**。
     deps.log?.('ask-bot-resolved', {
