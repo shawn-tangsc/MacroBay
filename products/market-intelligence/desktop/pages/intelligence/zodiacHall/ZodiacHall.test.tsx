@@ -141,6 +141,22 @@ describe('值班条：数字被替换成数值，拿不到写「—」', () => {
     expect(text).toMatch(/最近 09:00/)
   })
 
+  it('有数时按稿两行：左三数、右用量 + 收起；收起后 12 格不渲染、读屏也不念', () => {
+    const view = render(idle(), { duty: { today: 7, lastAt: '2026-12-11T01:00:00Z', failed: 2 }, usage: '41.2 万' })
+    expect(view.querySelectorAll('.zodiac-hall__dutybar')).toHaveLength(1)
+    expect(view.querySelector('.zodiac-hall__duty')?.textContent).toMatch(/今日 7 条/)
+    expect(view.querySelector('.zodiac-hall__usage')?.textContent).toContain('41.2 万')
+    const toggle = view.querySelector<HTMLButtonElement>('.zodiac-hall__collapse')!
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(view.querySelectorAll('.zodiac-hall__status')).toHaveLength(1)
+    act(() => toggle.click())
+    expect(view.querySelectorAll('.zodiac-hall__status')).toHaveLength(0)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle.textContent).toBe('展开')
+    act(() => toggle.click())
+    expect(view.querySelectorAll('.zodiac-hall__status')).toHaveLength(1)
+  })
+
   it('没有数据时整条值班条不显示（不拼「今日 — 条」这种半截字）', () => {
     const view = render(idle(), { duty: null })
     expect(view.textContent).not.toContain('祖师爷值班')

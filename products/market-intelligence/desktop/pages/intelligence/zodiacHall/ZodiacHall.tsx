@@ -33,6 +33,9 @@ export const HALL_TEXT_KEYS = Object.freeze({
   stalled: 'pages.intelligence.portal.dashboard.workLog.hall.stalled',
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
   recent: 'pages.intelligence.portal.dashboard.workLog.hall.recent',
+  usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
+  collapse: 'pages.intelligence.portal.dashboard.workLog.hall.collapse',
+  expand: 'pages.intelligence.portal.dashboard.workLog.hall.expand',
   duty: 'pages.intelligence.portal.dashboard.workLog.hall.duty',
   records: 'pages.intelligence.portal.dashboard.workLog.hall.records',
   reconciled: 'pages.intelligence.portal.dashboard.workLog.hall.reconciled',
@@ -76,6 +79,8 @@ export type ZodiacHallProps = Readonly<{
   duty: Readonly<{ today: number; lastAt: string | null; failed: number }> | null
   detail: WorkLogDetail | null
   timeOf: (iso: string) => string
+  /** 今日用量（已格式化，如「41.2 万」）；没数传 null → 显示「—」。 */
+  usage?: string | null
   /** 卡片按哪天分组：默认取 occurredAt 的 UTC 日期串；外壳可传读者时区的日期格式。 */
   dateOf?: (iso: string) => string
   resolveText: (key: string, params?: Record<string, string | number>) => string
@@ -171,6 +176,16 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const split = splitHallRows(ownedItems, props.divisionMembers ?? [])
   const membersState = props.divisionMembersState ?? 'ready'
   const [divisionOpen, setDivisionOpen] = useState(true)
+  /** 收起态存本地设置（不进 IPC、不写库）；只改 12 格是否渲染。 */
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return globalThis.localStorage?.getItem('zodiacHall.collapsed') === '1' } catch { return false }
+  })
+  const toggleCollapsed = (): void => {
+    setCollapsed((previous) => {
+      try { globalThis.localStorage?.setItem('zodiacHall.collapsed', previous ? '0' : '1') } catch { /* 本地设置拿不到只影响记忆 */ }
+      return !previous
+    })
+  }
   /** 已归档的默认收起：组里还看得到，但不占「在用」的位置（判据④：折叠灰行，不是删）。 */
   const [archivedOpen, setArchivedOpen] = useState(false)
   const leadRole = agentRoles.find((entry) => entry.agentId === OX_DIVISION_LEAD_AGENT_ID)
@@ -182,6 +197,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         <p className="zodiac-hall__subtitle">{set(HALL_TEXT_KEYS.subtitle)}</p>
       </header>
 
+      {collapsed ? null : (
       <div className="zodiac-hall__status" role="list">
         {actors.map((actor) => {
           const declaration = workLogActors.find((entry) => entry.actorKey === actor.actorKey)
@@ -212,16 +228,25 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
           )
         })}
       </div>
+      )}
 
-      {/* 值班条（v2 设计稿）：数字接不上就整条不显示——不拼「今日 — 条」这种半截字（用户 2026-12-11）。 */}
+      {/* 值班条（v2 稿：两行——左三数，右用量 + 收起）；数字接不上整条不显示，不拼半截字。 */}
       {duty === null ? null : (
-        <p className="zodiac-hall__duty">
-          {set(HALL_TEXT_KEYS.duty, {
-            today: duty.today,
-            last: duty.lastAt === null ? '—' : props.timeOf(duty.lastAt),
-            failed: duty.failed
-          })}
-        </p>
+        <section className="zodiac-hall__dutybar">
+          <p className="zodiac-hall__duty">
+            {set(HALL_TEXT_KEYS.duty, {
+              today: duty.today,
+              last: duty.lastAt === null ? '—' : props.timeOf(duty.lastAt),
+              failed: duty.failed
+            })}
+          </p>
+          <div className="zodiac-hall__duty-foot">
+            <span className="zodiac-hall__usage">{set(HALL_TEXT_KEYS.usage, { amount: props.usage ?? '—' })}</span>
+            <button type="button" className="zodiac-hall__collapse" aria-expanded={!collapsed} onClick={toggleCollapsed}>
+              {set(collapsed ? HALL_TEXT_KEYS.expand : HALL_TEXT_KEYS.collapse)}
+            </button>
+          </div>
+        </section>
       )}
 
       <div className="zodiac-hall__activity" role="list" aria-label={set(HALL_TEXT_KEYS.activityTitle)}>
