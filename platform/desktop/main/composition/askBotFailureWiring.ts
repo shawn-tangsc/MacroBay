@@ -38,7 +38,6 @@ const FAILURE_HINTS: Readonly<Record<string, string>> = Object.freeze({
 
 export type AskBotFailureReportInput = Readonly<{
   requestKey: string
-  callerBotId: string
   targetBotId: string
   code: string
   detail?: string

@@ -114,7 +114,7 @@ export function createAskBotPlatformTool(input: {
   const askWithOrigin = withAskOrigin(askBot)
 
   // 调用者身份传空：合并后没有 per-bot 令牌，记账会把它记成 null + identitySource:'mcp-shared'。
-  const tool = createAskBotTool(askWithOrigin, '', listAskBotWorkflowNames)
+  const tool = createAskBotTool(askWithOrigin, listAskBotWorkflowNames)
   // 一行说明它挂在哪台、叫什么：合并之后**没有第二台服务了**，别让人以为还有。
   input.log('ask-bot-transport', { via: 'macrobay-mcp', tool: 'ask_bot', capability: null })
   return tool as unknown as McpServerTool

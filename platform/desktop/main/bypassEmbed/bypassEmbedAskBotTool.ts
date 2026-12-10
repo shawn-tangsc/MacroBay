@@ -12,7 +12,6 @@ import type { createAskBot } from './bypassEmbedAskBot'
 
 export function createAskBotTool(
   askBot: ReturnType<typeof createAskBot>,
-  callerBotId: string,
   workflowNames: () => readonly string[]
 ): {
   name: 'ask_bot'
@@ -47,7 +46,6 @@ export function createAskBotTool(
         botName: String(input.botName ?? ''),
         goal: String(input.goal ?? ''),
         workflow: String(input.workflow ?? ''),
-        callerBotId,
         ...(typeof input.requestKey === 'string' && input.requestKey !== '' ? { requestKey: input.requestKey } : {})
       })
       if (outcome.ok) {

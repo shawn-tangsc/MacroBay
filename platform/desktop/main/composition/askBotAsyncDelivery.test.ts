@@ -128,7 +128,7 @@ describe('整链：workflow 派活 → 结果经频道出口直投', () => {
       },
       record: () => undefined
     })
-    const outcome = await withAskOrigin(askBot).ask({ botName: '戌狗', goal: '写一篇', workflow: 'plain', requestKey: 'r-9', callerBotId: 'chief' })
+    const outcome = await withAskOrigin(askBot).ask({ botName: '戌狗', goal: '写一篇', workflow: 'plain', requestKey: 'r-9' })
     // 受理即返回：祖师爷拿到的只是「已经安排」，成稿由 workflow 自己投。
     expect(outcome).toMatchObject({ ok: true, accepted: true })
     // 祖师爷那一轮已经结束（真实处境：结果晚到）

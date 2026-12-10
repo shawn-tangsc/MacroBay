@@ -37,6 +37,7 @@ import {
 } from './bypassEmbedAskBotLimits'
 import { askBotFailureText, type AskBotFailure, type AskBotFailureCode } from './bypassEmbedAskBotFailureText'
 import { sameNameCandidates } from './bypassEmbedAskBotCandidates'
+import { createAskBotChain } from './bypassEmbedAskBotChain'
 
 export type { AskBotFailure, AskBotFailureCode }
 export { askBotFailureText }
@@ -92,7 +93,6 @@ export type AskBotAccounting = Readonly<{
   taskKind: 'channel-reply'
   /** 这一单的稳定键：账本的 `id` 用它 → 同一单重试写进来是 `duplicate`，不会多记一行。 */
   requestKey: string
-  callerBotId: string
   targetBotId: string
   goal: string
   at: number
@@ -197,7 +197,6 @@ export function createAskBot(deps: {
   /** 把「这单没出稿」的原因送回交办人（频道侧提供；未注入 → 只记日志、返回 report-unavailable）。 */
   reportCallerFailure?: (input: {
     requestKey: string
-    callerBotId: string
     targetBotId: string
     code: string
     detail?: string
@@ -219,7 +218,6 @@ export function createAskBot(deps: {
     goal: string
     workflow?: string
     requestKey?: string
-    callerBotId: string
   }) => Promise<AskBotOutcome>
   /** 当前有在飞调用的目标 botId（重置互斥要查它）。 */
   inFlightTargets: () => string[]
@@ -236,9 +234,17 @@ export function createAskBot(deps: {
     return (hits ?? []).filter((hit) => at - hit < windowMs)
   }
 
+  // 防环：登记挂到那一轮真的结束（见 bypassEmbedAskBotChain 头注）。
+  const chain = createAskBotChain()
+
   async function invokeTarget(botId: string, text: string, requestKey: string, signal?: AbortSignal): Promise<AskBotInvocationResult> {
-    return deps.invoke({ botId, goal: text, requestKey, timeoutMs: ASK_BOT_INNER_TIMEOUT_MS, ...(signal === undefined ? {} : { signal }) })
-      .catch(() => ({ ok: false as const, code: 'invoke-failed' as const }))
+    chain.enter(botId)
+    try {
+      return await deps.invoke({ botId, goal: text, requestKey, timeoutMs: ASK_BOT_INNER_TIMEOUT_MS, ...(signal === undefined ? {} : { signal }) })
+        .catch(() => ({ ok: false as const, code: 'invoke-failed' as const }))
+    } finally {
+      chain.leave(botId)
+    }
   }
 
   async function run(input: {
@@ -246,7 +252,6 @@ export function createAskBot(deps: {
     goal: string
     workflow?: string
     requestKey?: string
-    callerBotId: string
   }): Promise<AskBotOutcome> {
     const goal = input.goal.trim()
     if (goal.length > ASK_BOT_GOAL_LIMIT) {
@@ -303,11 +308,11 @@ export function createAskBot(deps: {
      * 合并后任何 bot 都能派活，最直接的自环是「A 让 A 做事」——它不需要知道调用者是谁，
      * 只看目标；A→A→A 会在第二次就停住。互不相干的两只各自被派不受影响。
      */
-    if (inFlightTargets.has(resolution.botId)) {
+    // 防环（Chief 2026-12-10 定）：旧目标已在链里→cycle；链非空且这一跳不在任何频道回合里→第二跳。
+    const decision = chain.decide(resolution.botId, (deps.callerContext?.() ?? null) === null)
+    if (decision !== null) {
       deps.log?.('ask-bot-dispatch-refused', {
-        reason: 'target-busy',
-        requestKey: input.requestKey,
-        targetBotId: resolution.botId
+        reason: decision, chain: chain.snapshot(), requestKey: input.requestKey, targetBotId: resolution.botId
       })
       return { ok: false, failure: { code: 'chain-too-deep', text: askBotFailureText('chain-too-deep') } }
     }
@@ -329,7 +334,8 @@ export function createAskBot(deps: {
       botName: resolution.name,
       goal,
       caller: {
-        botId: input.callerBotId,
+        // 合并后**没有调用者身份**：这一格只能是空串，不许用常量假装知道是谁（2026-12-10 Chief）。
+        botId: '',
         ...(caller?.sessionId === undefined ? {} : { sessionId: caller.sessionId }),
         ...(caller?.dispatchId === undefined ? {} : { dispatchId: caller.dispatchId })
       },
@@ -371,7 +377,6 @@ export function createAskBot(deps: {
         }
         return deps.reportCallerFailure({
           requestKey: key,
-          callerBotId: input.callerBotId,
           targetBotId: resolution.botId,
           code: reason.code,
           ...(reason.detail === undefined ? {} : { detail: reason.detail })
@@ -437,7 +442,6 @@ export function createAskBot(deps: {
       deps.record?.({
         taskKind: 'channel-reply',
         requestKey: key,
-        callerBotId: input.callerBotId,
         targetBotId: resolution.botId,
         goal,
         at,

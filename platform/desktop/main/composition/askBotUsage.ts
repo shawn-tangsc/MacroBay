@@ -30,7 +30,6 @@ export function recordAskBotUsage(input: {
   entry: {
     taskKind: 'channel-reply'
     requestKey: string
-    callerBotId: string
     targetBotId: string
     goal: string
     at: number
@@ -41,11 +40,12 @@ export function recordAskBotUsage(input: {
   const { database, bots, entry, log } = input
   /**
    * 合并之后没有 per-bot 令牌，**调用者不可知**（2026-12-10 架构师提、Chief 定）：
-   * `callerBotId` 为空就是这种情况——记 null + identitySource:'mcp-shared'，
+   * `actor_key` 一律记 null，`identitySource` 记 `'mcp-shared'`。
+   * 入参里**根本没有**调用者这一格——不是传空、不是传常量：链上没有这个参数，后来者也就填不回去。
    * 绝不从 botName、时间或「最近一条派发」反推调用者（那是猜，猜错也查不出来）。
    */
-  const identitySource: 'mcp-shared' | 'peer-token' = entry.callerBotId.trim() === '' ? 'mcp-shared' : 'peer-token'
-  const actorKey = identitySource === 'mcp-shared' ? null : entry.callerBotId
+  const identitySource = 'mcp-shared' as const
+  const actorKey = null
   if (database === undefined) {
     log('ask-bot-usage-skipped', { requestKey: entry.requestKey, reason: 'no-database', identitySource })
     return

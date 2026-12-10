@@ -40,6 +40,7 @@ function harness(options: {
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   derived?: (key: string) => number
   rosterBots?: () => readonly { id: string; name: string }[]
+  syncWindowMs?: number
 } = {}) {
   const records: Array<Record<string, unknown>> = []
   const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
@@ -56,7 +57,8 @@ function harness(options: {
     log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
     now: () => clock,
     ...(options.derived === undefined ? {} : { derivedCount: options.derived }),
-    ...(options.rosterBots === undefined ? {} : { rosterBots: options.rosterBots })
+    ...(options.rosterBots === undefined ? {} : { rosterBots: options.rosterBots }),
+    ...(options.syncWindowMs === undefined ? {} : { syncWindowMs: options.syncWindowMs })
   })
   return { askBot, invoke, records, logs, advance: (ms: number) => { clock += ms } }
 }
@@ -90,7 +92,7 @@ describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-1
         { id: 'session-dog-copy', name: '戌狗 · 永续持仓 · 2026-12-10 12:47 GMT+8' }
       ]
     })
-    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'c', requestKey: 'r-res' })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-res' })
     expect(h.logs).toContainEqual({
       event: 'ask-bot-resolved',
       fields: {
@@ -117,7 +119,7 @@ describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-1
         detail: 'bot session-71e00d1b not found: conversation does not exist'
       })
     })
-    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'post', callerBotId: 'c', requestKey: 'r-inv' })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'post', requestKey: 'r-inv' })
     await vi.waitFor(() => expect(h.logs.some((entry) => entry.event === 'ask-bot-invoked')).toBe(true))
     expect(h.logs).toContainEqual({
       event: 'ask-bot-invoked',
@@ -135,7 +137,7 @@ describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-1
         detail: 'bot session-71e00d1b not found: conversation does not exist'
       })
     })
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'c', requestKey: 'r-fail' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-fail' })
     expect(h.logs).toContainEqual({
       event: 'ask-bot-invoke-failed',
       fields: {
@@ -153,37 +155,70 @@ describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-1
   })
 })
 
-describe('防循环（2026-12-10 Chief 定：同一只目标在飞就拒）', () => {
-  it('A 让同一只 A 再做一件事 → 第二单被拒，零 invoke（自环在第二跳停住）', async () => {
-    resetAskBotWorkflowsForTest()
-    let release: () => void = () => {}
-    registerAskBotWorkflow('slow', () => new Promise<void>((resolve) => { release = resolve }))
-    const h = harness()
-    const first = await h.askBot.ask({
-      botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-loop-1', callerBotId: 'c'
+describe('在飞链（Chief 2026-12-10 定：登记挂到那一轮真的结束，不跟 40 秒窗口走）', () => {
+  /** 一单卡在 invoke 上的夹具：第一次 invoke 返回一个手动控制的 promise。 */
+  function blockedHarness(options: { syncWindowMs?: number; caller?: { sessionId?: string; dispatchId?: string } | null } = {}) {
+    let release: (() => void) | null = null
+    const h = harness({
+      ...(options.syncWindowMs === undefined ? {} : { syncWindowMs: options.syncWindowMs }),
+      ...(options.caller === undefined ? {} : { caller: options.caller }),
+      invoke: () => new Promise((resolve) => { release = () => resolve({ ok: true as const, text: '答完了' }) })
     })
-    expect(first).toMatchObject({ ok: true, accepted: true })
-    const second = await h.askBot.ask({
-      botName: '戌狗 · 永续持仓', goal: 'y', workflow: 'slow', requestKey: 'r-loop-2', callerBotId: 'c'
-    })
+    return { ...h, release: () => { release?.() } }
+  }
+
+  it('① A→A 自派：目标已在链里 → cycle 拒绝，零 invoke', async () => {
+    const h = blockedHarness()
+    const first = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-1' })
+    await vi.waitFor(() => expect(h.invoke).toHaveBeenCalledTimes(1))
+    const second = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'y', requestKey: 'r-2' })
     expect(second).toMatchObject({ ok: false, failure: { code: 'chain-too-deep' } })
     expect(h.logs).toContainEqual({
       event: 'ask-bot-dispatch-refused',
-      fields: { reason: 'target-busy', requestKey: 'r-loop-2', targetBotId: 'session-dog-current' }
+      fields: { reason: 'cycle', chain: ['session-dog-current'], requestKey: 'r-2', targetBotId: 'session-dog-current' }
     })
-    release()
+    expect(h.invoke).toHaveBeenCalledTimes(1)
+    h.release()
+    await first
   })
 
-  it('两只不同的角色各自被派：互不影响（不许误杀）', async () => {
-    resetAskBotWorkflowsForTest()
-    let release: () => void = () => {}
-    registerAskBotWorkflow('slow', () => new Promise<void>((resolve) => { release = resolve }))
-    const h = harness()
-    const dog = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-a', callerBotId: 'c' })
-    const snake = await h.askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: 'y', workflow: 'slow', requestKey: 'r-b', callerBotId: 'c' })
-    expect(dog).toMatchObject({ ok: true, accepted: true })
-    expect(snake).toMatchObject({ ok: true, accepted: true })
-    release()
+  it('② A→B 之后嵌套再来一跳：不在频道回合里 → chain-too-deep（跨目标环挡得住）', async () => {
+    const h = blockedHarness({ caller: null })
+    const first = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-3' })
+    await vi.waitFor(() => expect(h.invoke).toHaveBeenCalledTimes(1))
+    const nested = await h.askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: 'y', requestKey: 'r-4' })
+    expect(nested).toMatchObject({ ok: false, failure: { code: 'chain-too-deep' } })
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-dispatch-refused',
+      fields: { reason: 'chain-too-deep', chain: ['session-dog-current'], requestKey: 'r-4', targetBotId: 'session-snake-current' }
+    })
+    h.release()
+    await first
+  })
+
+  it('③ 两只互不相干的角色各自被派（都带自己的频道回合）→ 都放行，不误杀', async () => {
+    const releases: Array<() => void> = []
+    const h = harness({
+      invoke: () => new Promise((resolve) => { releases.push(() => resolve({ ok: true as const, text: '答完了' })) })
+    })
+    const dog = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-5' })
+    await vi.waitFor(() => expect(h.invoke).toHaveBeenCalledTimes(1))
+    const snake = h.askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: 'y', requestKey: 'r-6' })
+    await vi.waitFor(() => expect(h.invoke).toHaveBeenCalledTimes(2))
+    for (const release of releases) release()
+    await Promise.all([dog, snake])
+  })
+
+  it('④ 40 秒窗口过去、目标仍在跑：同一只再派仍被拒（登记不跟窗口走）', async () => {
+    const h = blockedHarness({ syncWindowMs: 10 })
+    const first = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-7' })
+    // 同步窗口只有 10ms：这一单很快进入「已派出、还在跑」，但 invoke 还没结束。
+    const outcome = await first
+    expect(outcome).toMatchObject({ ok: true, pending: true })
+    const again = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'z', requestKey: 'r-8' })
+    expect(again).toMatchObject({ ok: false, failure: { code: 'chain-too-deep' } })
+    expect(h.logs.some((entry) => entry.event === 'ask-bot-dispatch-refused')).toBe(true)
+    h.release()
   })
 })
 
@@ -215,7 +250,7 @@ describe('workflow 注册表', () => {
     resetAskBotWorkflowsForTest()
     registerAskBotWorkflow('post', async () => undefined)
     const h = harness()
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'publish', requestKey: 'r-w', callerBotId: 'c' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'publish', requestKey: 'r-w' })
     expect(outcome).toMatchObject({ ok: false, failure: { code: 'workflow-unknown' } })
     expect(h.logs).toContainEqual({
       event: 'ask-bot-workflow-unknown',
@@ -229,7 +264,7 @@ describe('workflow 注册表', () => {
   it('一个都没注册时：不把它当成「名字写错」，也不许退回老路', async () => {
     resetAskBotWorkflowsForTest()
     const h = harness()
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'post', callerBotId: 'c' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'post' })
     if (outcome.ok) throw new Error('expected failure')
     expect(outcome.failure.text).toContain('没有注册任何办理方式')
     expect(outcome.failure.text).toContain('delegate_work')
@@ -239,7 +274,7 @@ describe('workflow 注册表', () => {
   it('B2 未注册 → workflow-unknown，一次 invoke 都不发（不回落）', async () => {
     resetAskBotWorkflowsForTest()
     const h = harness()
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'nope', callerBotId: 'c' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'nope' })
     expect(outcome).toMatchObject({ ok: false, failure: { code: 'workflow-unknown' } })
     expect(h.invoke).not.toHaveBeenCalled()
   })
@@ -253,7 +288,7 @@ describe('workflow 注册表', () => {
     const h = harness({
       invoke: async (input) => ({ ok: true as const, text: input.requestKey.endsWith(':ask') ? '追问的答复' : '第一问的答复' })
     })
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'demo', requestKey: 'r-1', callerBotId: 'c' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'demo', requestKey: 'r-1' })
     expect(outcome).toMatchObject({ ok: true, accepted: true })
     // 受理即返回：平台自己不调目标，工作流通过 context.ask 调一次 → 只一次 invoke。
     await vi.waitFor(() => expect(h.invoke).toHaveBeenCalledTimes(1))
@@ -264,7 +299,7 @@ describe('workflow 注册表', () => {
     resetAskBotWorkflowsForTest()
     registerAskBotWorkflow('quiet', async () => undefined)
     const h = harness()
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'quiet', requestKey: 'r-quiet', callerBotId: 'c' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'quiet', requestKey: 'r-quiet' })
     expect(outcome).toMatchObject({ ok: true, accepted: true })
     if (outcome.ok !== true) throw new Error('expected ok')
     expect(outcome.text).toContain('已受理')
@@ -282,7 +317,7 @@ describe('workflow 注册表', () => {
     const h = harness({
       deliverAsync: async (input) => { calls.push({ part: input.part, ...(input.source === undefined ? {} : { source: input.source }) }); return { ok: true as const } }
     })
-    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'with-source', requestKey: 'r-src', callerBotId: 'c' })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'with-source', requestKey: 'r-src' })
     expect(outcome).toMatchObject({ ok: true, accepted: true })
     await vi.waitFor(() => expect(calls).toHaveLength(3))
     expect(calls[0]).toEqual({ part: 'deliverable', source: { sourceType: 'agent-notify', sourceId: 'judgement-17:draft' } })
@@ -301,7 +336,7 @@ describe('workflow 注册表', () => {
       await context.deliver('这一单没有出稿：它没在时限内答完', 'failure', { sourceType: 'agent-notify', sourceId: 'r-collide' })
     })
     const h = harness({ deliverAsync: async (input) => { calls.push(input.part); return { ok: true as const } } })
-    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'collide', requestKey: 'r-collide', callerBotId: 'c' })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'collide', requestKey: 'r-collide' })
     await vi.waitFor(() => expect(calls).toHaveLength(2))
     expect(h.logs.filter((entry) => entry.event === 'ask-bot-source-collision')).toHaveLength(1)
     expect(h.logs.find((entry) => entry.event === 'ask-bot-source-collision')?.fields)
@@ -319,7 +354,7 @@ describe('workflow 注册表', () => {
       caller: null,
       deliverAsync: async (input) => { delivered.push(input.text); return { ok: true as const } }
     })
-    await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'needs-channel', callerBotId: 'c' }))
+    await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'needs-channel' }))
       .resolves.toMatchObject({ ok: false, failure: { code: 'caller-context-missing' } })
     expect(delivered).toEqual([])
   })
@@ -336,7 +371,7 @@ describe('workflow 注册表', () => {
       caller: { sessionId: 'session-chief', dispatchId: 'd-1' },
       deliverAsync: async (input) => { parts.push(input.part); return { ok: true as const } }
     })
-    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'deliver-twice', callerBotId: 'c' })
+    await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'deliver-twice' })
     await vi.waitFor(() => expect(parts).toEqual(['deliverable', 'failure']))
   })
 })
@@ -347,10 +382,10 @@ describe('配额 / 幂等 / 在飞目标', () => {
     registerAskBotWorkflow('echo', async (context) => context.goal)
     const h = harness()
     for (let index = 0; index < ASK_BOT_TARGET_LIMIT; index += 1) {
-      await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: `g${index}`, workflow: 'echo', callerBotId: 'c' }))
+      await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: `g${index}`, workflow: 'echo' }))
         .resolves.toMatchObject({ ok: true, accepted: true })
     }
-    await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'g-x', workflow: 'echo', callerBotId: 'c' }))
+    await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'g-x', workflow: 'echo' }))
       .resolves.toMatchObject({ ok: false, failure: { code: 'quota-exceeded' } })
   })
 
@@ -359,8 +394,8 @@ describe('配额 / 幂等 / 在飞目标', () => {
     const runs: string[] = []
     registerAskBotWorkflow('slow', async (context) => { runs.push(context.requestKey); return 'done' })
     const h = harness()
-    const first = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-2', callerBotId: 'c' })
-    const second = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-2', callerBotId: 'c' })
+    const first = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-2' })
+    const second = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-2' })
     expect(first).toMatchObject({ ok: true, accepted: true })
     expect(second).toEqual(first)
     await vi.waitFor(() => expect(runs).toHaveLength(1))
@@ -379,7 +414,7 @@ describe('同步窗口与工具外壳', () => {
     resetAskBotWorkflowsForTest()
     registerAskBotWorkflow('zz-demo', async (context) => context.goal)
     const h = harness()
-    const tool = createAskBotTool(h.askBot, 'session-chief', () => ['zz-demo'])
+    const tool = createAskBotTool(h.askBot, () => ['zz-demo'])
     expect(tool.readOnly).toBe(false)
     const schema = tool.inputSchema as { required?: string[]; properties?: Record<string, { enum?: string[] }> }
     expect(schema.required).toEqual(['botName', 'goal', 'workflow'])
