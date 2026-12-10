@@ -71,6 +71,26 @@ describe('占位符守卫：渲染结果里不许出现花括号占位（{count}
   })
 })
 
+describe('网格名字：每一格都渲染干支，不被状态挤掉', () => {
+  it('有状态药丸+时刻的格子也有名字，且名字与右槽是不同容器', () => {
+    const actors = [
+      { actorKey: 'zodiac-rat', lastOccurredAt: '2026-12-11T01:00:00Z', running: 0 },
+      { actorKey: 'zodiac-ox', lastOccurredAt: null, running: 0 },
+      { actorKey: 'zodiac-dragon', lastOccurredAt: null, running: 1 }
+    ] as never
+    const view = render(idle(), { actors })
+    const cells = [...view.querySelectorAll('.zodiac-hall__actor')]
+    expect(cells.length).toBeGreaterThan(0)
+    for (const cell of cells) {
+      const name = cell.querySelector('.zodiac-hall__actor-name')
+      const status = cell.querySelector('.zodiac-hall__actor-status')
+      expect(name?.textContent ?? '', '某格名字是空的').not.toBe('')
+      expect(status, '药丸应在独立的右槽容器里').not.toBeNull()
+      expect(name === status).toBe(false)
+    }
+  })
+})
+
 describe('值班条：数字被替换成数值，拿不到写「—」', () => {
   it('有三个数时渲染「今日 N 条 / 失败 N 条」，不是「一 条」', () => {
     const view = render(idle(), { duty: { today: 7, lastAt: '2026-12-11T01:00:00Z', failed: 2 } })
