@@ -338,6 +338,9 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('自己再写一行署名')
     // 用户 2026-12-10 二次收口：交付形状改成「一次问完」——不再有「先答能、再等第二问」；正文不加任何前缀/标记。
     expect(write).toContain('闸（只认「能」）')
+    // 用户 2026-12-11：版面由巳蛇自己定（Q0.5），两次不合规按快讯并记账。
+    expect(write).toContain('Q0.5 版面')
+    expect(write).toContain('style-defaulted')
     expect(write).toContain('程序按五段拼接')
     expect(write).toContain('你回的那一段就是读者看到的那一段')
     expect(write).toContain('你那条必须自己干净、复制即发')

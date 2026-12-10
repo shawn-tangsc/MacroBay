@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest'
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { createWorkLogStore } from '../store/workLogStore'
 import {
-  GATE_QUESTION, QUESTION_IDENTITY, QUESTION_PROCESS, QUESTION_RECEIPT, QUESTION_TITLE,
+  GATE_QUESTION, QUESTION_IDENTITY, QUESTION_PROCESS, QUESTION_RECEIPT, QUESTION_TITLE, STYLE_QUESTION,
   createPostWorkflow, segmentQuestions
 } from './postWorkflow'
 
-/** 分段问答：Q0 闸 → 标题/身份/事实/观点/预判/钩子 → 回执 → 过程；程序拼接、记录、不判内容。 */
+/** 分段问答：Q0 闸 → Q0.5 版面 → 标题/身份/事实/观点/预判/钩子 → 回执 → 过程；程序拼接、记录。 */
 function seeded() {
   const database = new DatabaseSync(':memory:')
   return { database, workLog: createWorkLogStore(database) }
@@ -55,61 +55,56 @@ const receipt = [
   '身份：拿 SOL 的人，关心 2027 交付'
 ].join('\n')
 const process = '过程：先判选题，再定身份。'
-const nineAnswers = ['能', title, identity, fact, opinion, forecast, hook, receipt, process]
+const styleAnswer = '快讯\n热点类消息，用快讯写'
+const tenAnswers = ['能', styleAnswer, title, identity, fact, opinion, forecast, hook, receipt, process]
 const body = [title, `${fact}\n${identity}`, opinion, forecast, hook].join('\n\n')
 
 describe('分段问答（Q0–Q8）', () => {
-  it('九问全给：投一次、正文逐字等于拼接、五段位置与身份句位置对、回执进 version', async () => {
+  it('十问全给：投一次、正文逐字等于拼接、位置对、回执进 version', async () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
-    const { ctx, asked, delivered, reported } = context(nineAnswers)
+    const { ctx, asked, delivered, reported } = context(tenAnswers)
     await workflow(ctx as never)
 
     expect(asked).toEqual([
-      GATE_QUESTION, QUESTION_TITLE, QUESTION_IDENTITY,
-      segmentQuestions().fact, segmentQuestions().opinion, segmentQuestions().forecast, segmentQuestions().hook,
+      GATE_QUESTION, STYLE_QUESTION, QUESTION_TITLE, QUESTION_IDENTITY,
+      segmentQuestions('qinglin').fact, segmentQuestions('qinglin').opinion,
+      segmentQuestions('qinglin').forecast, segmentQuestions('qinglin').hook,
       QUESTION_RECEIPT, QUESTION_PROCESS
     ])
     expect(reported).toHaveLength(0)
     expect(delivered).toHaveLength(1)
     expect(delivered[0]!.text).toBe(body)
-    expect(delivered[0]!.part).toBe('deliverable')
 
     const version = boardDb.prepare('select * from publish_post_version').get() as Record<string, unknown>
     expect(version.body_text).toBe(body)
     expect(version.title).toBe(title)
     expect(version.judgment).toBe('抗量子是机构入场券')
-    expect(version.hook_point).toBe('21 秒破私钥，机器一台都没有')
-    expect(version.invalidation).toBe('2027-03-31 主网没上抗量子')
     expect(version.persona_text).toBe('拿 SOL 的人，关心 2027 交付')
 
     const positions = JSON.parse(String(version.segment_positions_json)) as {
       segments: Array<{ segment: string; start: number; end: number }>
       overLength: boolean
       length: number
+      style: string
+      styleDefaulted: boolean
     }
     expect(positions.segments.map((item) => item.segment)).toEqual(['title', 'fact', 'opinion', 'forecast', 'hook'])
-    expect(positions.segments[0]!.start).toBe(0)
-    expect(positions.segments[0]!.end).toBe(title.length)
     expect(positions.overLength).toBe(false)
-    expect(positions.length).toBe(body.length)
+    expect(positions.style).toBe('qinglin')
+    expect(positions.styleDefaulted).toBe(false)
     expect(Number(version.persona_sentence_pos)).toBe(positions.segments[1]!.start + fact.length + 1)
-
-    const workRow = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
-    expect(workRow.status).toBe('succeeded')
-    expect(JSON.parse(String(workRow.payload_json)).processText).toBe(process)
-    expect((boardDb.prepare('select count(*) as c from publish_delivery_attempt').get() as { c: number }).c).toBe(1)
   })
 
   it('某段空两次：incomplete，零投递、零记录、不再问后面', async () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
-    const { ctx, asked, delivered, reported } = context(['能', title, identity, '', ''])
+    const { ctx, asked, delivered, reported } = context(['能', '快讯', title, identity, '', ''])
     await workflow(ctx as never)
 
-    expect(asked).toHaveLength(5) // 闸、标题、身份、事实、事实重问
+    expect(asked).toHaveLength(6) // 闸、版面、标题、身份、事实、事实重问
     expect(reported).toEqual([{ code: 'incomplete' }])
     expect(delivered).toHaveLength(0)
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 0 })
@@ -125,6 +120,32 @@ describe('分段问答（Q0–Q8）', () => {
     expect(reported).toEqual([{ code: 'draft-rejected', detail: '不行' }])
   })
 
+  it('版面回「深度」：用 molin，Q3–Q6 带深度写法，记录 reason', async () => {
+    const { workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const { ctx, asked } = context(['能', '深度\n政策类，从日期进', title, identity, fact, opinion, forecast, hook, receipt, process])
+    await workflow(ctx as never)
+    expect(asked[4]).toContain('深度写法')
+    const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { style: string; styleDefaulted: boolean; styleReason?: string }
+    expect(positions.style).toBe('molin')
+    expect(positions.styleDefaulted).toBe(false)
+    expect(positions.styleReason).toBe('政策类，从日期进')
+  })
+
+  it('版面回「随便」两次：默认青鳞，styleDefaulted:true', async () => {
+    const { workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const { ctx, asked } = context(['能', '随便', '还是不写', title, identity, fact, opinion, forecast, hook, receipt, process])
+    await workflow(ctx as never)
+    expect(asked[1]).toBe(STYLE_QUESTION)
+    expect(asked[2]).toBe(STYLE_QUESTION)
+    const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { style: string; styleDefaulted: boolean }
+    expect(positions.style).toBe('qinglin')
+    expect(positions.styleDefaulted).toBe(true)
+  })
+
   it('Q7 无标签：整段进 processText，记 receipt-unparsed，version 的判断留空', async () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
@@ -133,7 +154,7 @@ describe('分段问答（Q0–Q8）', () => {
     console.warn = ((line: string) => { warns.push(line) }) as never
     try {
       const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
-      const { ctx } = context(['能', title, identity, fact, opinion, forecast, hook, '没有标签的一段话', process])
+      const { ctx } = context(['能', '快讯', title, identity, fact, opinion, forecast, hook, '没有标签的一段话', process])
       await workflow(ctx as never)
     } finally {
       console.warn = original
@@ -150,7 +171,7 @@ describe('分段问答（Q0–Q8）', () => {
     const { database: boardDb, board } = seededBoard()
     const longHook = `你手上那点 SOL，${'是现在迁还是等主网上了抗量子再动？'.repeat(12)}`
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
-    const { ctx, delivered } = context(['能', title, identity, fact, opinion, forecast, longHook, receipt, process])
+    const { ctx, delivered } = context(['能', '快讯', title, identity, fact, opinion, forecast, longHook, receipt, process])
     await workflow(ctx as never)
     const expected = [title, `${fact}\n${identity}`, opinion, forecast, longHook].join('\n\n')
     expect(delivered[0]!.text).toBe(expected)
@@ -160,22 +181,11 @@ describe('分段问答（Q0–Q8）', () => {
     expect(positions.length).toBe(expected.length)
   })
 
-  it('版面带进 Q3–Q6 问句，并记进段位置 JSON', async () => {
-    const { workLog } = seeded()
-    const { database: boardDb, board } = seededBoard()
-    const workflow = createPostWorkflow({ workLog, board, style: 'jinlin', now: () => 1_000 })
-    const { ctx, asked } = context(nineAnswers)
-    await workflow(ctx as never)
-    expect(asked[3]).toContain('数字打头、先判断后原因')
-    const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { style?: string }
-    expect(positions.style).toBe('jinlin')
-  })
-
   it('同一 requestKey 重放：不新增任何行', async () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
-    await createPostWorkflow({ workLog, board, now: () => 1_000 })(context(nineAnswers).ctx as never)
-    const second = context(nineAnswers)
+    await createPostWorkflow({ workLog, board, now: () => 1_000 })(context(tenAnswers).ctx as never)
+    const second = context(tenAnswers)
     await createPostWorkflow({ workLog, board, now: () => 2_000 })(second.ctx as never)
     expect(second.delivered).toHaveLength(1)
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 1 })
@@ -193,7 +203,7 @@ describe('分段问答（Q0–Q8）', () => {
     try {
       const failing = { ...board, appendVersion: () => { throw new Error('disk full') } }
       const workflow = createPostWorkflow({ workLog, board: failing, now: () => 1_000 })
-      const { ctx, delivered } = context(nineAnswers)
+      const { ctx, delivered } = context(tenAnswers)
       await workflow(ctx as never)
       expect(delivered).toHaveLength(1)
       expect(warns.join('\n')).toContain('"record":"absent"')

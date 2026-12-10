@@ -61,10 +61,12 @@
  * v15（2026-12-10）：交付形状改成「一次问完」——不再先问「能不能出稿」再问第二遍。
  *
  * v16（2026-12-11）：交付形状改成分段问答（Q0–Q8）——每问只交那一段、程序拼接。
+ *
+ * v17（2026-12-11）：加 Q0.5 版面——由巳蛇自己定（快讯／深度／盘口），不合规两次按快讯。
  */
-export const AGENT_ROLE_COPY_REVISION = 16
+export const AGENT_ROLE_COPY_REVISION = 17
 
-export const AGENT_ROLE_SEED_VERSION = 20
+export const AGENT_ROLE_SEED_VERSION = 21
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -93,8 +95,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '7f5e1de6',
-  previous: Object.freeze({ version: 19, digest: '8679f3f1' })
+  digest: 'f021e6e3',
+  previous: Object.freeze({ version: 20, digest: '7f5e1de6' })
 })
 
 export type AgentRole = Readonly<{

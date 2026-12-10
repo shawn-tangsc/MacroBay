@@ -28,8 +28,8 @@ export type PostWorkflowOutcome =
   | Readonly<{ status: 'failed'; code: PostFailureCode }>
   | Readonly<{ status: 'duplicate' }>
 
-/** Q0 重问 1 ＋ Q1–Q6 各 2 ＋ Q7 重问 1 ＋ Q8 1 ＝ 17（上限，成功一次通常 9 问）。 */
-export const POST_WORKFLOW_MAX_ASKS = 17
+/** Q0 重问 1 ＋ Q0.5 版面重问 1 ＋ Q1–Q6 各 2 ＋ Q7 重问 1 ＋ Q8 1 ＝ 19（上限，成功一次通常 10 问）。 */
+export const POST_WORKFLOW_MAX_ASKS = 19
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
@@ -42,6 +42,21 @@ const STYLE_GUIDE: Readonly<Record<PostStyle, string>> = Object.freeze({
 })
 
 export const GATE_QUESTION = '这一单能不能出稿？只能回一个「能」字，或回「不能：原因」，不要写成稿、不要交半稿。'
+
+/** Q0.5：版面由巳蛇（主编）自己定，不用触发源给。第一行回写法词，第二行写一句为什么。 */
+export const STYLE_QUESTION = '这条用哪种写法？第一行只回一个词：快讯／深度／盘口；第二行写一句为什么。'
+
+const STYLE_BY_WORD: Readonly<Record<string, PostStyle>> = Object.freeze({ 快讯: 'qinglin', 深度: 'molin', 盘口: 'jinlin' })
+
+export function parseStyleAnswer(answer: string): Readonly<{ style?: PostStyle; reason?: string }> {
+  const lines = answer.split('\n')
+  const style = STYLE_BY_WORD[(lines[0] ?? '').trim()]
+  const reason = lines.slice(1).join('\n').trim()
+  return Object.freeze({
+    ...(style === undefined ? {} : { style }),
+    ...(reason === '' ? {} : { reason })
+  })
+}
 
 export const QUESTION_TITLE = '只写这篇帖子的标题一行：情绪冲击＋核心事件，≤20 个汉字；不要写正文、不要加引号或标签。'
 
@@ -127,8 +142,6 @@ export function createPostWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
   /** 留痕写口；没注入就只记日志（发帖照常，记录缺一行）。 */
   board?: PublishBoardRecorder
-  /** 版面（写法档位）；不传就是中性问法。 */
-  style?: PostStyle
   now?: () => number
 }>): AskBotWorkflow {
   const handled = new Set<string>()
@@ -185,7 +198,20 @@ export function createPostWorkflow(input: Readonly<{
     }
     if (gate !== '能') { await report('draft-rejected', gate); return }
 
-    const questions = segmentQuestions(input.style)
+    // Q0.5 版面：第一行写法词（快讯/深度/盘口），第二行原因；不合法回问一次，仍不合法按快讯并记账。
+    let styleAnswer = await ask(STYLE_QUESTION)
+    if (styleAnswer === undefined) return
+    let style = parseStyleAnswer(styleAnswer).style
+    if (style === undefined) {
+      styleAnswer = await ask(STYLE_QUESTION)
+      if (styleAnswer === undefined) return
+      style = parseStyleAnswer(styleAnswer).style
+    }
+    const styleDefaulted = style === undefined
+    const chosenStyle: PostStyle = style ?? 'qinglin'
+    const styleReason = parseStyleAnswer(styleAnswer).reason
+
+    const questions = segmentQuestions(chosenStyle)
     const title = await segment(QUESTION_TITLE)
     if (title === undefined) return
     const identity = await segment(QUESTION_IDENTITY)
@@ -254,9 +280,10 @@ export function createPostWorkflow(input: Readonly<{
           bodyJson: JSON.stringify({ paragraphs: blocks.map((block) => block.text) }),
           bodyText: body,
           contentHash: sha256Hex(body),
-          segmentPositionsJson: JSON.stringify(input.style === undefined
-            ? { segments, overLength, length: body.length }
-            : { segments, overLength, length: body.length, style: input.style }),
+          segmentPositionsJson: JSON.stringify({
+            segments, overLength, length: body.length, style: chosenStyle, styleDefaulted,
+            ...(styleReason === undefined ? {} : { styleReason })
+          }),
           personaSentencePos,
           personaText: fields['身份'] ?? identity,
           ...(fields['判断'] === undefined ? {} : { judgment: fields['判断'] }),
