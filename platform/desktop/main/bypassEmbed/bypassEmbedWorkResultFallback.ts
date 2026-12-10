@@ -17,6 +17,8 @@
  */
 export const WORK_RESULT_FALLBACK_SWITCH = 'workResultFallback'
 export const WORK_RESULT_FALLBACK_STALE_MS = 30_000
+/** 巡检节奏：30 秒（不是 5 秒）。补投晚 30 秒读者感知不到，但扫描次数从 1.7 万/天降到 2.8 千/天。 */
+export const WORK_RESULT_FALLBACK_SCAN_MS = 30_000
 export const WORK_RESULT_FALLBACK_MAX_ATTEMPTS = 6
 
 export type WorkFallbackState = 'off' | 'on'
@@ -125,6 +127,8 @@ export function fallbackIdempotencyKey(candidate: WorkFallbackCandidate): string
 export type FallbackInjection = Readonly<{
   /** 注入目标：交办人**当前**的 bot id（按名字现解析，不用旧 return_address）。 */
   toBotId: string
+  /** 实际写进去的会话 id（bot id = 会话 id 时与 toBotId 相同；分开记是为了核对）。 */
+  sessionId: string
   send: (text: string, requestId: string) => Promise<{ ok: true } | { ok: false; code: string }>
 }>
 
@@ -132,12 +136,21 @@ export function createWorkResultFallback(input: {
   enabled: boolean
   /** 只读打开检测库；读不到返回 null（记 skipped，不影响本轮其他功能）。 */
   openDatabase: () => FallbackDatabase | null
+  /**
+   * 关掉本轮那个只读连接。**每轮都要关**：这是别人正在写的 WAL 库，
+   * 每 30 秒留一个句柄不关，一夜就是几千个连接压在它身上（存储线 2026-12-10）。
+   */
+  closeDatabase?: (database: FallbackDatabase) => void
   /** 只对我们管的那个目标（戌狗）相关、且交办人是频道会话的单子补投。 */
   isTarget: (candidate: WorkFallbackCandidate) => boolean
   /** 每次扫的时候现算注入端口（交办人的当前 id + 发送函数）。 */
   resolveInjection: (candidate: WorkFallbackCandidate) => Promise<FallbackInjection | null> | FallbackInjection | null
-  /** 注入过没有（跨进程也要记得：调用方把账本落盘）。 */
-  ledger: Readonly<{ has: (key: string) => boolean; add: (key: string) => void }>
+  /**
+   * 注入过没有（跨进程也要记得：调用方把账本落盘）。
+   * `readable === false`（文件在、但解析失败）时**一条都不注入**——否则「读不到」会被当成
+   * 「第一次跑」，把每一条都重投一遍（存储线 2026-12-10 指出的那个病）。
+   */
+  ledger: Readonly<{ has: (key: string) => boolean; add: (key: string) => void; readable?: boolean }>
   log: (event: string, fields: Record<string, unknown>) => void
   now?: () => number
   /** 每个候选的失败计数（同一单最多试 6 次）。 */
@@ -149,6 +162,10 @@ export function createWorkResultFallback(input: {
   return {
     async scanOnce() {
       if (!input.enabled) return { injected: 0, failed: 0, skipped: 0 }
+      if (input.ledger.readable === false) {
+        input.log('host-fallback-ledger-unreadable', { reason: 'ledger-parse-failed' })
+        return { injected: 0, failed: 0, skipped: 0 }
+      }
       let database: FallbackDatabase | null
       try {
         database = input.openDatabase()
@@ -167,6 +184,13 @@ export function createWorkResultFallback(input: {
         // 表不存在 / 库被锁 / schema 变了：跳过本期兜底，其余功能不受影响。
         input.log('host-fallback-skipped', { reason: error instanceof Error ? error.message : String(error) })
         return { injected: 0, failed: 0, skipped: 0 }
+      } finally {
+        // 读失败也要关：连接是我们开的。
+        try {
+          input.closeDatabase?.(database)
+        } catch {
+          // 关不掉只影响这一个句柄，不影响本轮结论。
+        }
       }
 
       let injected = 0
@@ -216,6 +240,7 @@ export function createWorkResultFallback(input: {
             workId: candidate.workId,
             callId: candidate.callId,
             toBotId: injection.toBotId,
+            sessionId: injection.sessionId,
             resultLength: candidate.text.length,
             reason: candidate.reason,
             attempt: tried + 1

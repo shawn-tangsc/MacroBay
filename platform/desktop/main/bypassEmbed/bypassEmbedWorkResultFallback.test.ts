@@ -89,6 +89,7 @@ function runner(input: {
     isTarget: input.isTarget ?? (() => true),
     resolveInjection: () => ({
       toBotId: 'session-chief-current',
+      sessionId: 'session-chief-current',
       send: async (text, requestId) => {
         injected.push({ text, requestId })
         return input.sendOk === false ? { ok: false, code: 'dsh-send-failed' } : { ok: true }
@@ -232,5 +233,80 @@ describe('派活结果宿主兜底：注入', () => {
     expect(isWorkResultFallbackEnabled('off')).toBe(false)
     expect(isWorkResultFallbackEnabled('on')).toBe(true)
     expect(isWorkResultFallbackEnabled('ON')).toBe(true)
+  })
+})
+
+describe('兜底：存储线指出的三处（2026-12-10）', () => {
+  it('每轮都关掉只读连接：open 次数 == close 次数', async () => {
+    const database = fixture()
+    seedArchived(database)
+    const open = vi.fn(() => database as never)
+    const close = vi.fn()
+    const fallback = createWorkResultFallback({
+      enabled: true,
+      openDatabase: open,
+      closeDatabase: close,
+      isTarget: () => true,
+      resolveInjection: () => ({ toBotId: 'a', sessionId: 'a', send: async () => ({ ok: true }) }),
+      ledger: { has: () => false, add: () => undefined },
+      log: () => undefined,
+      now: () => NOW
+    })
+
+    await fallback.scanOnce()
+    await fallback.scanOnce()
+
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(close).toHaveBeenCalledTimes(2)
+  })
+
+  it('账本存在但解析失败 → 一条都不注入，记 ledger-unreadable（不许当成没投过）', async () => {
+    const database = fixture()
+    seedArchived(database)
+    const sent: string[] = []
+    const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
+    const fallback = createWorkResultFallback({
+      enabled: true,
+      openDatabase: () => database as never,
+      isTarget: () => true,
+      resolveInjection: () => ({ toBotId: 'a', sessionId: 'a', send: async (text) => { sent.push(text); return { ok: true } } }),
+      ledger: { has: () => false, add: () => undefined, readable: false },
+      log: (event, fields) => { logs.push({ event, fields }) },
+      now: () => NOW
+    })
+
+    await fallback.scanOnce()
+
+    expect(sent).toEqual([])
+    expect(logs.map((line) => line.event)).toEqual(['host-fallback-ledger-unreadable'])
+  })
+
+  it('host-fallback-delivered 带 sessionId（真机靠它判投到哪条会话）', async () => {
+    const database = fixture()
+    seedArchived(database)
+    const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
+    const fallback = createWorkResultFallback({
+      enabled: true,
+      openDatabase: () => database as never,
+      isTarget: () => true,
+      resolveInjection: () => ({
+        toBotId: 'session-chief-current',
+        sessionId: 'session-chief-current',
+        send: async () => ({ ok: true })
+      }),
+      ledger: { has: () => false, add: () => undefined },
+      log: (event, fields) => { logs.push({ event, fields }) },
+      now: () => NOW
+    })
+
+    await fallback.scanOnce()
+
+    const delivered = logs.find((line) => line.event === 'host-fallback-delivered')
+    expect(delivered?.fields).toMatchObject({
+      workId: 'work-parent-1',
+      callId: 'call-1',
+      sessionId: 'session-chief-current',
+      resultLength: delivered?.fields.resultLength
+    })
   })
 })

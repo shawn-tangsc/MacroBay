@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
@@ -8,6 +8,7 @@ import { CHIEF_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import {
   createWorkResultFallback,
   isWorkResultFallbackEnabled,
+  WORK_RESULT_FALLBACK_SCAN_MS,
   type WorkFallbackCandidate
 } from '../bypassEmbed/bypassEmbedWorkResultFallback'
 import { dshProcessAccess, ensureDshReady } from '../dsh/dshProcessAccess'
@@ -26,7 +27,6 @@ import { openSqliteDatabase } from '../../../storage/sqlite/openSqliteDatabase'
  * 库内容一律不进日志：日志只记 workId / callId / 目标 id / 长度 / 成败。
  */
 export const WORK_RESULT_FALLBACK_ENV = 'MACROBAY_WORK_RESULT_FALLBACK'
-const SCAN_INTERVAL_MS = 5_000
 const LEDGER_FILE = 'host-fallback-ledger.json'
 const TARGET_ROLE_KEY = 'zodiac-dog'
 
@@ -43,12 +43,16 @@ export function startWorkResultFallback(input: {
   const root = join(input.userDataPath, 'bypass-embed')
   const databasePath = join(root, 'dsh-home', 'bot', 'coordination.sqlite')
   const ledgerPath = join(root, LEDGER_FILE)
-  const ledgerKeys = readLedger(ledgerPath)
+  const ledger = readLedger(ledgerPath)
   const targetName = readGeneratedBypassRoles().find((role) => role.id === TARGET_ROLE_KEY)?.name
 
   const fallback = createWorkResultFallback({
     enabled: true,
     openDatabase: () => (existsSync(databasePath) ? (openSqliteDatabase(databasePath, { readOnly: true }) as never) : null),
+    // 这是别人正在写的库：每轮关掉，别让它攒句柄。
+    closeDatabase: (database) => {
+      ;(database as unknown as { close: () => void }).close()
+    },
     isTarget: (candidate) => {
       const home = dshProcessAccess()?.dshHome
       if (home === undefined || targetName === undefined) return false
@@ -58,11 +62,13 @@ export function startWorkResultFallback(input: {
     },
     resolveInjection: (candidate) => resolveInjection(candidate),
     ledger: {
-      has: (key) => ledgerKeys.has(key),
+      has: (key) => ledger.keys.has(key),
       add: (key) => {
-        ledgerKeys.add(key)
-        writeLedger(ledgerPath, ledgerKeys)
-      }
+        ledger.keys.add(key)
+        writeLedger(ledgerPath, ledger.keys)
+      },
+      // 文件在但读不懂 → 一条都不注入（否则「读不到」会被当成「没投过」全量重投）。
+      readable: ledger.readable
     },
     log: input.log
   })
@@ -73,7 +79,7 @@ export function startWorkResultFallback(input: {
     void fallback.scanOnce().catch((error: unknown) => {
       input.log('host-fallback-skipped', { reason: error instanceof Error ? error.message : String(error) })
     })
-  }, input.intervalMs ?? SCAN_INTERVAL_MS)
+  }, input.intervalMs ?? WORK_RESULT_FALLBACK_SCAN_MS)
   timer.unref?.()
 
   return () => {
@@ -85,6 +91,7 @@ export function startWorkResultFallback(input: {
 /** 交办人（祖师爷）当前的 bot id + 一条发给它的 `/api/bot send`。 */
 async function resolveInjection(candidate: WorkFallbackCandidate): Promise<{
   toBotId: string
+  sessionId: string
   send: (text: string, requestId: string) => Promise<{ ok: true } | { ok: false; code: string }>
 } | null> {
   const home = dshProcessAccess()?.dshHome
@@ -97,6 +104,7 @@ async function resolveInjection(candidate: WorkFallbackCandidate): Promise<{
   if (!poster.ok) return null
   return {
     toBotId: caller,
+    sessionId: caller,
     send: async (text, requestId) => {
       // 走旁路既有的唯一写入口（握手 + POST /api/bot），不另造通道。
       const response = await poster.post('send', {
@@ -115,20 +123,35 @@ function candidateLabel(candidate: WorkFallbackCandidate): string {
   return `#${candidate.workId} 的结果之前没有送到交办人（${candidate.reason}），现在补投一次；不需要再派活。`
 }
 
-function readLedger(path: string): Set<string> {
+/**
+ * 读账本：三种状态必须分开——不存在（第一次跑，可以空集）/ 可读 / 存在但读不懂。
+ * 「读不懂」当空集，就会把每一条都重投一遍，那是我们反复治过的那个病。
+ */
+function readLedger(path: string): { keys: Set<string>; readable: boolean } {
+  if (!existsSync(path)) return { keys: new Set(), readable: true }
   try {
     const parsed = JSON.parse(readFileSync(path, 'utf8')) as { keys?: unknown }
-    if (!Array.isArray(parsed.keys)) return new Set()
-    return new Set(parsed.keys.filter((key): key is string => typeof key === 'string'))
+    if (!Array.isArray(parsed.keys)) return { keys: new Set(), readable: false }
+    return { keys: new Set(parsed.keys.filter((key): key is string => typeof key === 'string')), readable: true }
   } catch {
-    return new Set()
+    return { keys: new Set(), readable: false }
   }
 }
 
+/** 原子写：先写临时文件再 rename，读回校验；写一半崩不会留下截断的 JSON。 */
 function writeLedger(path: string, keys: ReadonlySet<string>): void {
+  const temporary = `${path}.tmp`
   try {
-    writeFileSync(path, JSON.stringify({ keys: [...keys] }), 'utf8')
+    writeFileSync(temporary, JSON.stringify({ keys: [...keys] }), 'utf8')
+    renameSync(temporary, path)
+    const check = JSON.parse(readFileSync(path, 'utf8')) as { keys?: unknown }
+    if (!Array.isArray(check.keys)) throw new Error('ledger-readback-mismatch')
   } catch {
-    // 账本写不进去只会让「重启后可能重复补投一次」，不影响本次注入本身；下一轮再写。
+    // 账本写不进去只意味着「重启后可能重复补投一次」，不影响本次注入；下一轮再写。
+    try {
+      rmSync(temporary, { force: true })
+    } catch {
+      // 临时文件清不掉也不影响主流程。
+    }
   }
 }
