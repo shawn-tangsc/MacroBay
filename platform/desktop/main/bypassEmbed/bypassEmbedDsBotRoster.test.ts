@@ -74,12 +74,12 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(rabbit.instructions).not.toContain('`get_daily_pulse`')
   })
 
-  it('派活分工：工作流活点名 ask_bot + workflow=post，咨询转达点名 delegate_work', () => {
+  it('派活判据是三问：留痕走 ask_bot + workflow，问一句走 delegate_work', () => {
     // 2026-12-10 真机：能力项挂的 MCP 工具在会话里叫 `mcp__<能力名>__<工具名>`，
     // 人设里只写 `ask_bot`，祖师爷就「找不到这种办理方式」，退回旧路把过程稿甩给读者。
     const instructions = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
-    expect(instructions).toContain('`mcp__macrobay__ask_bot` + `workflow:post`')
-    expect(instructions).toContain('**只是问它一句、转达一句** → `delegate_work`')
+    expect(instructions).toContain('`mcp__macrobay__ask_bot` + 对应的 workflow')
+    expect(instructions).toContain('**只是问一句、拿个答案**')
   })
 
   it('生肖人设里不出现任何派活禁令（用户 2026-12-10：以后任何角色都可能派活）', () => {
@@ -96,7 +96,7 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     }
     // 祖师爷那边点名的是老路（2026-12-10 回退决定），不是 ask_bot 的用法。
     const channel = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
-    expect(channel).toContain('`mcp__macrobay__ask_bot` + `workflow:post`')
+    expect(channel).toContain('`mcp__macrobay__ask_bot` + 对应的 workflow')
   })
 
   it('人设文本 = 护栏 + 角色 instructions + 共用写法（三段都来自已有来源）', () => {

@@ -41,6 +41,7 @@ function harness(options: {
   derived?: (key: string) => number
   rosterBots?: () => readonly { id: string; name: string }[]
   exists?: (botId: string) => boolean
+  inFlightTurns?: () => number
   syncWindowMs?: number
 } = {}) {
   const records: Array<Record<string, unknown>> = []
@@ -59,7 +60,8 @@ function harness(options: {
     now: () => clock,
     ...(options.derived === undefined ? {} : { derivedCount: options.derived }),
     ...(options.rosterBots === undefined ? {} : { rosterBots: options.rosterBots }),
-    ...(options.syncWindowMs === undefined ? {} : { syncWindowMs: options.syncWindowMs })
+    ...(options.syncWindowMs === undefined ? {} : { syncWindowMs: options.syncWindowMs }),
+    ...(options.inFlightTurns === undefined ? {} : { inFlightTurnCount: options.inFlightTurns })
   })
   return { askBot, invoke, records, logs, advance: (ms: number) => { clock += ms } }
 }
@@ -259,6 +261,20 @@ describe('两级目标解析（2026-12-10 真机：映射指向的旧 id 已不�
         liveNames: ['子鼠 · 市场状态'],
         candidates: []
       }
+    })
+  })
+})
+
+describe('caller-context-missing 的诊断（架构师 2026-12-10：一刀分开两种病）', () => {
+  it('缺上下文时记 caller-snapshot：两个 false + 在飞回合数（有值=传递链丢了；0=登记没覆盖这一轮）', async () => {
+    resetAskBotWorkflowsForTest()
+    registerAskBotWorkflow('post', async () => undefined)
+    const h = harness({ caller: null, inFlightTurns: () => 0 })
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'post', requestKey: 'r-ctx' })
+    expect(outcome).toMatchObject({ ok: false, failure: { code: 'caller-context-missing' } })
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-caller-snapshot',
+      fields: { requestKey: 'r-ctx', hasSessionId: false, hasDispatchId: false, inFlightTurns: 0 }
     })
   })
 })

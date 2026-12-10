@@ -27,6 +27,7 @@ import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
 import { ensureDshReady, dshProcessAccess } from '../dsh/dshProcessAccess'
+import { inFlightChannelTurnCount } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { getPlatformFetch } from '../../../network/platformFetch'
@@ -63,6 +64,8 @@ export function createAskBotPlatformTool(input: {
     },
     botExists: (botId) => bots().some((bot) => bot.id === botId),
     rosterBots: () => bots().map((bot) => ({ id: bot.id, name: bot.name })),
+    // 只给 ask-bot-caller-snapshot 用：那一刀分开「没人等在飞」与「传递链丢了」。
+    inFlightTurnCount: () => inFlightChannelTurnCount(),
     invoke: async (invocation) => {
       // **端点调用当刻取**：合并之后 ask_bot 与产品工具同一台服务，它在子进程起来前就已经在，
       // 那时还没有 url；等到真的有人调这把工具，DSH 一定已经 ready。

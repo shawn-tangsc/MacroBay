@@ -182,6 +182,8 @@ export function createAskBot(deps: {
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   /** 发起这次调用的会话上下文（频道回合）；拿不到就不许猜。 */
   callerContext?: (requestKey: string) => Readonly<{ sessionId?: string; dispatchId?: string }> | null
+  /** 那一刻有多少在飞的频道回合（只给诊断日志用；不传就不记这个数）。 */
+  inFlightTurnCount?: () => number
   record?: (entry: AskBotAccounting) => void
   log?: (event: string, fields: Record<string, unknown>) => void
   now?: () => number
@@ -383,6 +385,14 @@ export function createAskBot(deps: {
     if (impl !== undefined) {
       if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
         inFlightTargets.delete(resolution.botId)
+        // 这一行把两种完全不同的病一刀分开（架构师 2026-12-10 提）：那一刻到底有没有在飞的频道回合。
+        // 有 → caller 本来有值，是传递链丢了；没有 → 登记窗口没覆盖住这一轮（修法在登记的生存期）。
+        deps.log?.('ask-bot-caller-snapshot', {
+          requestKey: key,
+          hasSessionId: false,
+          hasDispatchId: false,
+          inFlightTurns: deps.inFlightTurnCount?.() ?? null
+        })
         return { ok: false, failure: { code: 'caller-context-missing', text: askBotFailureText('caller-context-missing') } }
       }
       void Promise.resolve()

@@ -156,20 +156,19 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
   })
 })
 
-describe('派活分工（2026-12-10 最终口径）：流程活走 ask_bot，咨询转达走 delegate_work', () => {
-  it('两类写清：workflow=post 只给「让巳蛇写帖」；问一句、转达用 delegate_work', () => {
-    expect(instructions).toContain('`mcp__macrobay__ask_bot` + `workflow:post`')
-    expect(instructions).toContain('今天只有「让巳蛇写一篇帖子」')
-    expect(instructions).toContain('**只是问它一句、转达一句** → `delegate_work`')
-    expect(instructions).toContain('可能带工作笔记')
-    // 旧说法要清干净：delegate_work 不是「被冷落的老路」，ask_bot 也不是「暂不要用」。
-    expect(instructions).not.toContain('ask_bot` 暂时**不要在真机上用**')
+describe('派活判据是三问（2026-12-10 用户定义：别按「是不是写帖」判）', () => {
+  it('要不要留痕 → ask_bot；问一句 → delegate_work；要个数 → 只读工具', () => {
+    expect(instructions).toContain('先问自己三个问题')
+    expect(instructions).toContain('**这件事要不要留痕**')
+    expect(instructions).toContain('`mcp__macrobay__ask_bot` + 对应的 workflow')
+    expect(instructions).toContain('别把工作流名写死')
+    expect(instructions).toContain('**只是问一句、拿个答案**')
+    expect(instructions).toContain('**只是要一个数、一句现状**')
+    // 定义不许写小：不能出现「只有写帖才用 ask_bot」这种写法。
+    expect(instructions).not.toContain('今天只有「让巳蛇写一篇帖子」')
   })
 
-  it('读数/现状/身份自己答；拿不到就说拿不到，不许编理由', () => {
-    expect(instructions).toContain('问读数、问现状、问某个角色是谁或几岁')
-    expect(instructions).toContain('**用只读工具自己答**')
-    expect(instructions).toContain('不许派活')
+  it('读不到就说拿不到，不许编理由', () => {
     expect(instructions).toContain('不许自己编「找不到对话」「这条线整个不通」这类理由')
   })
 })
