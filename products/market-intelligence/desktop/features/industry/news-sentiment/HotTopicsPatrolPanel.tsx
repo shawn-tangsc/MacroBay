@@ -1,43 +1,51 @@
 import { useState } from 'react'
 import { Tabs } from '@platform/ui/components/tabs'
+import { fillLabelParams } from '@platform/ui/components/textKeyParams'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS } from '../../../../service/intelligence/square-hot-topics/squareHotTopicsPatrol'
 
 /**
- * 热点巡榜 / 每日综述面板（界面设计 2026-12-10 原型定稿）。
+ * 热点巡榜 / 每日综述面板（界面设计 2026-12-10 原型定稿，2026-12-11 五条必改复核后）。
  *
- * 入口收进舆情抽屉：标题栏右侧「舆情 / 热点巡榜 / 每日综述」，不新开页；默认停舆情。
- * 宽档左列表右详情；窄档（≤900）CSS 切换成手风琴：点某一轮原地展开、其余折叠，始终有一轮展开。
+ * 入口收进舆情抽屉：三视图同排切换，默认停舆情；宽档左列表右详情；
+ * 窄档（≤900）CSS 切换成手风琴：点某一轮原地展开、其余折叠，始终有一轮展开。
  * 判读与综述只有中文：英文界面下保持中文原文，不写「未翻译」、不假装有译文。
+ *
+ * 文案口径（界面设计 2026-12-11）：
+ * - 有内容时的行句（变化计数、理由）由文案表模板拼，JSX 只传数字/取值；
+ * - 空态一律走平台 StateView：巡榜空 = `empty · never-ran`、综述空 = `empty · not-yet`；
+ *   空态句子不再声称「今天还没跑过」——巡榜读的是最近若干轮，不按今天过滤。
+ * - 每日综述不是平铺列表：今天三格（08/12/18，缺格说「这个时段还没有综述」）＋更早的历史。
  */
 export type HotTopicsText = Readonly<{
   tabSentiment: string
   tabPatrol: string
   tabDaily: string
-  notRun: string
-  notRunHint: string
-  readFailed: string
   loading: string
   noChange: string
   changeTitle: string
   newTopics: string
   dropped: string
   surges: string
-  countUnit: string
+  roundSummary: string
+  changeLine: string
   interpretationTitle: string
   noInterpretation: string
   postWorthyTitle: string
   postWorthyEmpty: string
-  reason: string
+  postWorthyReason: string
   failurePrefix: string
   failureTimeout: string
   failureBudget: string
   failureUnavailable: string
   failureEmpty: string
   failureOther: string
-  dailyEmpty: string
+  dailyTodayTitle: string
+  dailySlotMissing: string
+  dailyHistoryTitle: string
   agentCalled: string
   agentNotCalled: string
 }>
@@ -71,6 +79,8 @@ export type HotTopicsPatrolPanelProps = Readonly<{
   onRetry: () => void
   /** 时间格式化由宿主给（读者时区 + 统一格式化），面板不自己拼。 */
   formatTime: (iso: string) => string
+  /** 读者时区里的今天 `YYYY-MM-DD`；读不到时传 null（综述只列历史，不假装有「今天三格」）。 */
+  todayDayKey: string | null
   /**
    * 当前视图由宿主持有：抽屉要在切走「舆情」时把四维筛选整行不渲染（不是禁用），
    * 那个决定必须和页签取值同源，所以面板不自己存一份。
@@ -89,6 +99,29 @@ export function hotTopicsFailureText(code: string | undefined, text: HotTopicsTe
   return text.failureOther
 }
 
+/** 变化计数的一行：标签与标点全在模板里，这里只把三个数字填进去。 */
+function changeLine(round: HotTopicsPatrolRound, text: HotTopicsText): string {
+  return fillLabelParams(text.changeLine, {
+    newTopics: text.newTopics,
+    newCount: String(round.change.newTopics.length),
+    dropped: text.dropped,
+    droppedCount: String(round.change.dropped.length),
+    surges: text.surges,
+    surgeCount: String(round.change.surges.length)
+  })
+}
+
+function roundSummary(round: HotTopicsPatrolRound, text: HotTopicsText): string {
+  return fillLabelParams(text.roundSummary, {
+    newTopics: text.newTopics,
+    newCount: String(round.change.newTopics.length),
+    dropped: text.dropped,
+    droppedCount: String(round.change.dropped.length),
+    surges: text.surges,
+    surgeCount: String(round.change.surges.length)
+  })
+}
+
 function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }) {
   const { round, text } = props
   const failure = hotTopicsFailureText(round.failureCode, text)
@@ -96,9 +129,7 @@ function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }
     <div className="mi-hot-topics__detail">
       <section className="mi-hot-topics__section">
         <h4>{text.changeTitle}</h4>
-        <p className="mi-hot-topics__change">
-          {text.newTopics}：{round.change.newTopics.length} · {text.dropped}：{round.change.dropped.length} · {text.surges}：{round.change.surges.length}
-        </p>
+        <p className="mi-hot-topics__change">{changeLine(round, text)}</p>
       </section>
       <section className="mi-hot-topics__section">
         {!round.agentCalled
@@ -125,7 +156,9 @@ function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }
                   {round.postWorthySnapshot.map((entry) => (
                     <li key={entry.slug}>
                       <span className="mi-hot-topics__topic">{entry.topicTag}</span>
-                      {entry.reason === undefined ? null : <span className="mi-hot-topics__reason">{text.reason}：{entry.reason}</span>}
+                      {entry.reason === undefined
+                        ? null
+                        : <span className="mi-hot-topics__reason">{fillLabelParams(text.postWorthyReason, { reason: entry.reason })}</span>}
                     </li>
                   ))}
                 </ul>
@@ -139,16 +172,19 @@ function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }
 
 function PatrolView(props: { text: HotTopicsText; rounds: readonly HotTopicsPatrolRound[]; formatTime: (iso: string) => string }) {
   const { text, rounds, formatTime } = props
+  if (rounds.length === 0) {
+    // 空态归平台：还没有巡榜记录（不是「今天没跑」——读口取的是最近若干轮，不按天过滤）。
+    // 用 `not-yet` 而不是 `never-ran`：后者的动作契约要求必须给「立即运行」，而这里读口只读、
+    // 不能真触发一轮巡榜，给那颗按钮就是假控件。
+    return <StateView state="empty" reasonCode="not-yet" />
+  }
+  return <PatrolRounds text={text} rounds={rounds} formatTime={formatTime} />
+}
+
+function PatrolRounds(props: { text: HotTopicsText; rounds: readonly HotTopicsPatrolRound[]; formatTime: (iso: string) => string }) {
+  const { text, rounds, formatTime } = props
   // 始终有一轮展开：默认第一轮；点同一轮不收起（原型定案，不提供「全收起」）。
   const [expanded, setExpanded] = useState<string | undefined>(rounds[0]?.at)
-  if (rounds.length === 0) {
-    return (
-      <div className="mi-hot-topics__empty">
-        <p className="mi-hot-topics__empty-title">{text.notRun}</p>
-        <p className="mi-hot-topics__muted">{text.notRunHint}</p>
-      </div>
-    )
-  }
   const expandedRound = rounds.find((round) => round.at === expanded) ?? rounds[0]
   return (
     <div className="mi-hot-topics">
@@ -164,9 +200,7 @@ function PatrolView(props: { text: HotTopicsText; rounds: readonly HotTopicsPatr
                 onClick={() => setExpanded(round.at)}
               >
                 <span className="mi-hot-topics__round-time">{formatTime(round.at)}</span>
-                <span className="mi-hot-topics__round-summary">
-                  {text.newTopics} {round.change.newTopics.length} · {text.dropped} {round.change.dropped.length} · {text.surges} {round.change.surges.length}
-                </span>
+                <span className="mi-hot-topics__round-summary">{roundSummary(round, text)}</span>
                 <span className="mi-hot-topics__round-flag">
                   {round.agentCalled ? text.agentCalled : text.agentNotCalled}
                 </span>
@@ -187,24 +221,58 @@ function PatrolView(props: { text: HotTopicsText; rounds: readonly HotTopicsPatr
   )
 }
 
-function DailyView(props: { text: HotTopicsText; summaries: readonly HotTopicsDailySummary[] }) {
-  const { text, summaries } = props
+function DailyView(props: {
+  text: HotTopicsText
+  summaries: readonly HotTopicsDailySummary[]
+  formatTime: (iso: string) => string
+  todayDayKey: string | null
+}): React.ReactElement {
+  const { text, summaries, formatTime, todayDayKey } = props
   if (summaries.length === 0) {
-    return (
-      <div className="mi-hot-topics__empty">
-        <p className="mi-hot-topics__empty-title">{text.dailyEmpty}</p>
-      </div>
-    )
+    return <StateView state="empty" reasonCode="not-yet" />
   }
+  const bySlotKey = new Map(summaries.map((summary) => [summary.slotKey, summary]))
+  // 时段标签取自服务端的时段枚举（数据），不是把存储键 `日期T时段` 印上屏。
+  const todaySlots = todayDayKey === null
+    ? []
+    : SQUARE_HOT_TOPICS_DAILY_SUMMARY_SLOTS.map((slot) => ({
+      slot,
+      summary: bySlotKey.get(`${todayDayKey}T${slot}`)
+    }))
+  const todayKeys = new Set(todaySlots.map(({ slot }) => `${todayDayKey}T${slot}`))
+  const history = summaries.filter((summary) => !todayKeys.has(summary.slotKey))
   return (
-    <ul className="mi-hot-topics__daily">
-      {summaries.map((summary) => (
-        <li key={summary.slotKey} className="mi-hot-topics__daily-item">
-          <h4>{summary.slotKey.replace('T', ' ')}</h4>
-          <p>{summary.summary}</p>
-        </li>
-      ))}
-    </ul>
+    <div className="mi-hot-topics__daily">
+      {todaySlots.length === 0 ? null : (
+        <section className="mi-hot-topics__daily-section">
+          <h4>{text.dailyTodayTitle}</h4>
+          <ul className="mi-hot-topics__daily-today">
+            {todaySlots.map(({ slot, summary }) => (
+              <li key={slot}>
+                <h5>{slot}</h5>
+                {summary === undefined
+                  ? <p className="mi-hot-topics__muted">{text.dailySlotMissing}</p>
+                  : <p className="mi-hot-topics__daily-summary">{summary.summary}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {history.length === 0 ? null : (
+        <section className="mi-hot-topics__daily-section">
+          <h4>{text.dailyHistoryTitle}</h4>
+          <ul className="mi-hot-topics__daily-history">
+            {history.map((summary) => (
+              <li key={summary.slotKey}>
+                {/* 历史行印的是这条综述的真实产生时刻（UTC 瞬时按读者时区格式化），不印存储键。 */}
+                <p className="mi-hot-topics__daily-time">{formatTime(summary.createdAt)}</p>
+                <p className="mi-hot-topics__daily-summary">{summary.summary}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   )
 }
 
@@ -240,7 +308,9 @@ export function HotTopicsPatrolPanel(props: HotTopicsPatrolPanelProps): React.Re
       panels={{
         sentiment: props.sentiment,
         patrol: readPane ?? <PatrolView text={props.text} rounds={props.rounds} formatTime={props.formatTime} />,
-        daily: readPane ?? <DailyView text={props.text} summaries={props.summaries} />
+        daily: readPane ?? (
+          <DailyView text={props.text} summaries={props.summaries} formatTime={props.formatTime} todayDayKey={props.todayDayKey} />
+        )
       }}
     />
   )

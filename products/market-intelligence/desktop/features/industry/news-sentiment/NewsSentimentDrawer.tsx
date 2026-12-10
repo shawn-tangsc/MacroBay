@@ -9,6 +9,8 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 import type { StateViewTextKey } from '@platform/ui/components/state/StateView'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { formatShellDay } from '@platform/ui/time/shellTimeFormat'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
 import type { NewsSentimentWindow } from '../../../../service/intelligence/schema/newsSentiment'
@@ -82,6 +84,9 @@ export function NewsSentimentDrawer(props: {
   const { text, view } = props
   const formatTime = useShellTimeFormat()
   const locale = useShellLanguage()
+  // 综述的「今天三格」认读者时区里的今天；日键只在平台时间层算一次。
+  const shellTimeZone = useShellTimeZone()
+  const todayDayKey = formatShellDay(new Date().toISOString(), shellTimeZone)
   const [selectedId, setSelectedId] = useState<string>()
   const [contextMenu, setContextMenu] = useState<{ itemId: string; x: number; y: number }>()
   // 正文默认折叠（用户 2026-12-08 看图误会：一大段英文正文铺在「结论」下面，像理由的一部分）。
@@ -226,6 +231,7 @@ export function NewsSentimentDrawer(props: {
           onChange={setActiveView}
           onRetry={props.onPatrolRetry}
           rounds={props.patrol?.rounds ?? []}
+          todayDayKey={todayDayKey}
           sentiment={<>
             {/* 四维筛选只对「舆情」视图生效；切走就整行不渲染，而不是禁用一排假控件。 */}
             {activeView === 'sentiment' ? (

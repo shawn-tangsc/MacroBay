@@ -15,33 +15,34 @@ const text: HotTopicsText = {
   tabSentiment: '舆情',
   tabPatrol: '热点巡榜',
   tabDaily: '每日综述',
-  notRun: '今天还没有跑过巡榜',
-  notRunHint: '每 30 分钟跑一轮',
-  readFailed: '读取失败',
   loading: '正在读取…',
   noChange: '这一轮榜单没有变化，没有叫申猴',
   changeTitle: '这一轮变化',
   newTopics: '新进榜',
   dropped: '掉榜',
   surges: '讨论数跃升',
-  countUnit: '条',
+  roundSummary: '{newTopics} {newCount} · {dropped} {droppedCount} · {surges} {surgeCount}',
+  changeLine: '{newTopics}：{newCount} · {dropped}：{droppedCount} · {surges}：{surgeCount}',
   interpretationTitle: '申猴判读',
   noInterpretation: '这一轮没有判读',
   postWorthyTitle: '这一轮标出的值得发帖',
   postWorthyEmpty: '这一轮没有值得发帖的话题',
-  reason: '理由',
+  postWorthyReason: '理由：{reason}',
   failurePrefix: '这一轮叫了申猴，但没读出判读结果：',
   failureTimeout: '模型服务超时',
   failureBudget: '额度用尽',
   failureUnavailable: '模型服务不可用',
   failureEmpty: '返回为空',
   failureOther: '其他原因',
-  dailyEmpty: '还没有综述',
+  dailyTodayTitle: '今天',
+  dailySlotMissing: '这个时段还没有综述',
+  dailyHistoryTitle: '更早的综述',
   agentCalled: '这一轮叫了申猴',
   agentNotCalled: '这一轮没叫申猴'
 }
 
-const formatTime = (): string => '08:00'
+const formatTime = (iso: string): string => `FMT:${iso}`
+const TODAY = '2026-12-10'
 let root: Root | undefined
 let container: HTMLDivElement | undefined
 
@@ -78,7 +79,11 @@ function StatefulPanel(props: Omit<HotTopicsPatrolPanelProps, 'value' | 'onChang
   return <HotTopicsPatrolPanel {...rest} onChange={setTab} value={tab} />
 }
 
-function panel(rounds: readonly HotTopicsPatrolRound[], summaries: readonly HotTopicsDailySummary[] = [], initialTab: PatrolTab = 'patrol'): ReactElement {
+function panel(
+  rounds: readonly HotTopicsPatrolRound[],
+  summaries: readonly HotTopicsDailySummary[] = [],
+  initialTab: PatrolTab = 'patrol'
+): ReactElement {
   return (
     <StatefulPanel
       text={text}
@@ -89,6 +94,7 @@ function panel(rounds: readonly HotTopicsPatrolRound[], summaries: readonly HotT
       failed={false}
       onRetry={vi.fn()}
       formatTime={formatTime}
+      todayDayKey={TODAY}
       initialTab={initialTab}
     />
   )
@@ -117,18 +123,32 @@ const failedRound: HotTopicsPatrolRound = {
   failureCode: 'model-timeout'
 }
 
+const yesterdayRound: HotTopicsPatrolRound = {
+  at: '2026-12-09T14:00:00.000Z',
+  change: { newTopics: ['a'], dropped: [], surges: [] },
+  agentCalled: true,
+  interpretation: '昨天那一轮。',
+  postWorthySnapshot: []
+}
+
 describe('热点巡榜面板', () => {
-  it('今天还没跑过：单独空态，不说「没有变化」', () => {
+  it('没有巡榜记录：空态走平台 StateView，不再声称「今天还没跑过」', () => {
     mount(panel([]))
-    expect(visible()).toContain('今天还没有跑过巡榜')
-    expect(visible()).toContain('每 30 分钟跑一轮')
-    expect(visible()).not.toContain('这一轮榜单没有变化')
+    expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view--empty')).not.toBeNull()
+    expect(visible()).not.toContain('今天还没有跑过')
+  })
+
+  it('昨天有记录、今天没跑：仍然列出轮次，空态不出现（两者能区分）', () => {
+    mount(panel([yesterdayRound]))
+    // 非活动页签（每日综述）也有空态，但它是 hidden 的；要断言的是当前巡榜这块可见区。
+    expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view--empty')).toBeNull()
+    expect(visible()).toContain('昨天那一轮。')
   })
 
   it('有变化轮次：变化计数、判读正文、按轮次快照的值得发帖与理由', () => {
     mount(panel([changeRound]))
     expect(visible()).toContain('这一轮变化')
-    expect(visible()).toContain('新进榜')
+    expect(visible()).toContain('新进榜：1 · 掉榜：1 · 讨论数跃升：1')
     expect(visible()).toContain('在争什么：大家在争')
     expect(visible()).toContain('#A')
     expect(visible()).toContain('理由：资金流方向明确')
@@ -148,17 +168,34 @@ describe('热点巡榜面板', () => {
     expect(visible()).not.toContain('model-timeout')
   })
 
-  it('每日综述：有内容列出来，没有就单独空态', () => {
-    mount(panel([], [{ slotKey: '2026-12-10T08:00', summary: '今天热点集中在资金流。', createdAt: 'x' }], 'daily'))
+  it('每日综述：今天三格（缺格写明）+ 更早的历史，历史行印格式化时刻而不是存储键', () => {
+    const summaries: HotTopicsDailySummary[] = [
+      { slotKey: '2026-12-10T08:00', summary: '今天热点集中在资金流。', createdAt: '2026-12-10T00:05:00.000Z' },
+      { slotKey: '2026-12-09T18:00', summary: '昨天傍晚热点。', createdAt: '2026-12-09T10:05:00.000Z' }
+    ]
+    mount(panel([], summaries, 'daily'))
+    expect(visible()).toContain('今天')
+    expect(visible()).toContain('08:00')
     expect(visible()).toContain('今天热点集中在资金流。')
-    act(() => root?.unmount())
-    const second = document.createElement('div')
-    document.body.append(second)
-    const secondRoot = createRoot(second)
-    act(() => secondRoot.render(panel([], [], 'daily')))
-    expect(second.textContent).toContain('还没有综述')
-    act(() => secondRoot.unmount())
-    second.remove()
+    expect((visible().match(/这个时段还没有综述/g) ?? [])).toHaveLength(2)
+    expect(visible()).toContain('更早的综述')
+    expect(visible()).toContain('昨天傍晚热点。')
+    expect(visible()).toContain('FMT:2026-12-09T10:05:00.000Z')
+    expect(visible()).not.toContain('2026-12-09T18:00')
+    expect(visible()).not.toContain('2026-12-10T08:00')
+  })
+
+  it('每日综述一条都没有：空态走平台 StateView', () => {
+    mount(panel([], [], 'daily'))
+    expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view--empty')).not.toBeNull()
+  })
+
+  it('默认停舆情；切到热点巡榜才显示巡榜内容', () => {
+    mount(panel([], [], 'sentiment'))
+    expect(visible()).toContain('SENTIMENT')
+    expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view--empty')).toBeNull()
+    clickTab(1)
+    expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view--empty')).not.toBeNull()
   })
 
   it('巡榜读失败：错误态只出现在巡榜页签里，舆情那块内容不被替换', () => {
@@ -172,6 +209,7 @@ describe('热点巡榜面板', () => {
         sentiment={<p>SENTIMENT</p>}
         summaries={[]}
         text={text}
+        todayDayKey={TODAY}
       />
     )
     expect(visible()).toContain('SENTIMENT')
@@ -179,12 +217,5 @@ describe('热点巡榜面板', () => {
     expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view')).toBeNull()
     clickTab(1)
     expect(container?.querySelector('.tabs__panel:not([hidden]) .state-view')).not.toBeNull()
-  })
-
-  it('默认停舆情；切到热点巡榜才显示巡榜内容', () => {
-    mount(panel([], [], 'sentiment'))
-    expect(visible()).toContain('SENTIMENT')
-    clickTab(1)
-    expect(visible()).toContain('今天还没有跑过巡榜')
   })
 })
