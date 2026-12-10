@@ -141,7 +141,7 @@ describe('十二生肖智能体', () => {
         expect(persona, role.agentId).toContain('不得套用')
         expect(persona, role.agentId).toContain('形态硬约束')
         // 两轮交付的形态也在旁路 persona 里（DS Bot 读的是这一份）。
-        expect(persona, role.agentId).toContain('REJECT:<code>')
+        expect(persona, role.agentId).toContain('只回一个「能」字')
       } else {
         expect(persona, role.agentId).not.toContain('不得套用')
         expect(persona, role.agentId).not.toContain('形态硬约束')
@@ -285,9 +285,9 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('Q2 只交判断过程')
     expect(write).toContain('纯文本，不带任何 markdown')
     // 用户 2026-12-10：驳回时 Q1 只写原因交回祖师爷（不投读者），四步之一；不写代号、不客套、不交半稿。
-    expect(write).toContain('驳回时 Q1 只写信封＋原因，不投读者')
-    expect(write).toContain('no-angle')
-    expect(write).toContain('data-hollow')
+    expect(write).toContain('驳回时不写成稿')
+
+
     expect(write).toContain('不写判据代号')
     expect(write).toContain('不写「抱歉」「稍后再试」')
     expect(write).toContain('不许交半稿、不许把过程当正文')
@@ -295,10 +295,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不自己往频道投任何东西')
     expect(write).toContain('系统会在正文末尾统一追加')
     expect(write).toContain('两行署名')
-    // 用户 2026-12-10 第三案：驳回终态走首行信封（POST / REJECT:<code>），只判 token 不读散文。
-    expect(write).toContain('首行信封')
-    expect(write).toContain('REJECT:<code>')
-    expect(write).toContain('no-angle')
+    // 用户 2026-12-10 退回信封：恢复「先问能不能出稿」，正文不加任何前缀/标记。
+    expect(write).toContain('出稿闸')
+    expect(write).toContain('这一单能不能出稿')
+    expect(write).toContain('正文不加任何前缀')
     expect(write).toContain('你那条必须自己干净、复制即发')
     // 回执统一六项（第六项身份），同一件事不许两个数：正反两条断言一起钉住。
     expect(write).toContain('六项必须齐')
@@ -390,7 +390,7 @@ describe('十二生肖智能体', () => {
     expect(agent.instructions).not.toContain(ANALYST_SHARED_WRITING_HEADING)
     // 两轮问答那条也随 seed 一起进 instructions，老安装升级后才拿得到；驳回四步也在里面。
     expect(agent.instructions).toContain('两轮问答')
-    expect(agent.instructions).toContain('not-publishable')
+    expect(agent.instructions).toContain('不能就回')
     expect(agent.instructions).toContain('不自己往频道投任何东西')
     // 保留读者自己的设置：模型与头像不动。
     expect(agent.model).toBe(seededAgent.model)

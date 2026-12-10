@@ -44,10 +44,12 @@
  * 技能与 instructions 同批落。
  *
  * v8（2026-12-10）：署名改由系统在正文末尾统一追加一行；写手一个字都不写（自己再加就是两行）。
+ *
+ * v9（2026-12-10）：退回首行信封——恢复「先问能不能出稿」，正文不加任何前缀或标记。
  */
-export const AGENT_ROLE_COPY_REVISION = 8
+export const AGENT_ROLE_COPY_REVISION = 9
 
-export const AGENT_ROLE_SEED_VERSION = 12
+export const AGENT_ROLE_SEED_VERSION = 13
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -76,8 +78,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'ca8d6f07',
-  previous: Object.freeze({ version: 11, digest: '48966b94' })
+  digest: '939b6dfa',
+  previous: Object.freeze({ version: 12, digest: 'ca8d6f07' })
 })
 
 export type AgentRole = Readonly<{
