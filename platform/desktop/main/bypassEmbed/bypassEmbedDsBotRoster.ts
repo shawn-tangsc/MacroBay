@@ -148,6 +148,8 @@ export function buildRosterInstructions(input: {
   persona: string
   sharedWriting: string
   tools?: readonly string[]
+  /** DSH 内置出网工具（裸名）：取证/取数那两档要出网时写一句说明。 */
+  builtinTools?: readonly ('web_fetch' | 'web_search')[]
   /** 署名规则：并进 persona 段，不新开段。 */
   division?: string
 }): string {
@@ -155,6 +157,10 @@ export function buildRosterInstructions(input: {
   // 名字要写成模型**真能点到的那个**：MCP 客户端把工具挂在 `mcp__<server>__<tool>` 下，
   // 只写业务 id（`get_daily_pulse`）模型得自己猜前缀——2026-12-05 真机就是「有工具也不用」。
   const qualified = (tool: string) => `mcp__${BYPASS_MCP_SERVER_NAME}__${tool}`
+  const builtin = input.builtinTools ?? []
+  const builtinParagraph = builtin.length === 0
+    ? ''
+    : `你也可以用这些内置工具出网取证：${builtin.map((name: string) => `\`${name}\``).join('、')}；只取原句与出处，取不到就写拿不到的原因，不许编。`
   const toolParagraph = tools.length === 0
     ? ''
     : [
@@ -164,7 +170,7 @@ export function buildRosterInstructions(input: {
     ].join('\n')
   // 生肖人设里**不写**派活工具的禁令与用法（用户 2026-12-10：以后任何角色都可能派活，
   // 「辰龙发现宏观好、申猴发现新闻好都可以 ask_bot」）。等真要用时再给那几只写，不提前铺。
-  return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, toolParagraph, input.sharedWriting]
+  return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, toolParagraph, builtinParagraph, input.sharedWriting]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .join('\n\n')
@@ -195,7 +201,8 @@ export function buildRosterPlans(input: {
         persona: preset.personaPrefix,
         sharedWriting: input.sharedWriting,
         division: roleDivisionRule({ description: preset.description }),
-        ...(preset.tools === undefined ? {} : { tools: preset.tools })
+        ...(preset.tools === undefined ? {} : { tools: preset.tools }),
+        ...(preset.builtinTools === undefined ? {} : { builtinTools: preset.builtinTools })
       })
     })
   }

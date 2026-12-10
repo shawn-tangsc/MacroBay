@@ -64,9 +64,9 @@
  *
  * v17（2026-12-11）：加 Q0.5 版面——由巳蛇自己定（快讯／深度／盘口），不合规两次按快讯。
  */
-export const AGENT_ROLE_COPY_REVISION = 20
+export const AGENT_ROLE_COPY_REVISION = 21
 
-export const AGENT_ROLE_SEED_VERSION = 24
+export const AGENT_ROLE_SEED_VERSION = 25
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -76,7 +76,7 @@ export const AGENT_ROLE_SEED_VERSION = 24
  */
 export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles): string {
   const material = [`copy:${AGENT_ROLE_COPY_REVISION}`, ...roles
-    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, ...role.toolIds].join('\u0001'))]
+    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, ...role.toolIds, ...(role.builtinTools ?? [])].join('\u0001'))]
     .join('\u0002')
   let hash = 0x811c9dc5
   for (let index = 0; index < material.length; index += 1) {
@@ -95,8 +95,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '9f9461c5',
-  previous: Object.freeze({ version: 23, digest: '173de156' })
+  digest: 'd82b0288',
+  previous: Object.freeze({ version: 24, digest: '9f9461c5' })
 })
 
 export type AgentRole = Readonly<{
@@ -129,6 +129,12 @@ export type AgentRole = Readonly<{
    * evidence 取证 / verify 校验 / fetch 取数 / digest 提炼。落库存 id，不存中文。
    */
   category?: 'evidence' | 'verify' | 'fetch' | 'digest'
+  /**
+   * DSH **内置工具**（不是产品 MCP 能力）：目前只有 `web_fetch` / `web_search`。
+   * 取证/取数这两档要出网，校验/提炼一个都不给（用户 2026-12-11 拍）。
+   * 与 `toolIds`（只读 MCP）分开：那一层映射到 `mcp__macrobay__*`，内置工具是裸名。
+   */
+  builtinTools?: readonly ('web_fetch' | 'web_search')[]
   /**
    * 是否在启动时建常驻 bot。小弟为 `false`：不占常驻聊天席位，派单时按 id 现建现用
    * （用户 2026-12-11 拍；平台侧的 `seedOnStartup` 读的就是这一列）。
@@ -365,6 +371,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     description: '只读取证：读原文、抓原链接、检索标题；产出四态 found / not-found / no-public-page / no-means，不写库、不猜。',
     skillIds: ['calendar-evidence-scout-skill-v1'],
     toolIds: ['get_source_health', 'query_macro_calendar', 'get_evidence_excerpt', 'query_impact_timeline'],
+    builtinTools: ['web_fetch', 'web_search'],
     order: '0801',
     personaLine: '你只做取证：读原文、抓原链接、按标题检索；每条给四态之一（found / not-found / no-public-page / no-means），不写库、不猜。',
     ownerAgentId: 'zodiac-ox',
@@ -392,6 +399,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     description: '取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。',
     skillIds: ['news-sentiment-analysis-skill-v1'],
     toolIds: ['get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health'],
+    builtinTools: ['web_fetch', 'web_search'],
     order: '0901',
     personaLine: '你只做取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库、不猜。',
     ownerAgentId: 'zodiac-monkey',

@@ -47,6 +47,8 @@ export type BypassPresetSpec = {
   seedOnStartup?: boolean
   /** owner | deputy：小弟的侧栏组自成一组；生肖/写手没有这一列（= owner）。 */
   groupKind?: 'owner' | 'deputy'
+  /** DSH 内置出网工具（裸名）。 */
+  builtinTools?: readonly ('web_fetch' | 'web_search')[]
 }
 
 /**
@@ -106,6 +108,7 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
     section: role.sectionName ?? role.name,
     ...(role.seedOnStartup === undefined ? {} : { seedOnStartup: role.seedOnStartup }),
     ...(role.groupKind === undefined ? {} : { groupKind: role.groupKind }),
+    ...(role.builtinTools === undefined ? {} : { builtinTools: role.builtinTools }),
     skillDir: role.skillDir,
     skillDirs: role.skillDirs,
     tools: role.tools

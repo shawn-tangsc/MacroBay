@@ -48,6 +48,12 @@ describe('分组形态与分类（用户 2026-12-11）', () => {
       expect(['evidence', 'verify', 'fetch', 'digest'], `${role.agentId} 分类不在闭集`).toContain(role.category)
       // 常驻：侧栏能看见（2026-12-11）。
       expect(role.seedOnStartup, `${role.agentId} 应常驻`).toBe(true)
+      // 出网：取证/取数要 web_fetch + web_search；校验/提炼一个外网都不给。
+      if (role.category === 'evidence' || role.category === 'fetch') {
+        expect([...(role.builtinTools ?? [])].sort(), `${role.agentId} 缺出网工具`).toEqual(['web_fetch', 'web_search'])
+      } else {
+        expect(role.builtinTools ?? [], `${role.agentId} 不该有出网工具`).toEqual([])
+      }
     }
   })
 })
