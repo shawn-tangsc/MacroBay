@@ -1,4 +1,5 @@
 import type { createDshBotPost } from './bypassEmbedDsBotPost'
+import { readBackCapability } from './bypassEmbedAskBotCapabilityReadback'
 
 /**
  * 把「动作 MCP 服务端」登记成 ds-bot 的能力项，并且**只赋给祖师爷**（2026-12-10 第一笔）。
@@ -75,6 +76,15 @@ export async function provisionAskBotCapability(input: {
     name: ASK_BOT_CAPABILITY_NAME,
     botId: input.channelBotId,
     port: new URL(input.endpoint.url).port
+  })
+  // 回读一次：**挂上了不等于用上了**（2026-12-10 真机：能力项写进去了，祖师爷的工具表里却没有 ask_bot）。
+  // 这一行把「库里有没有、bot 身上挂没挂、MCP 挂载到哪一步」一次说清，下次不用猜。
+  const verified = await readBackCapability(input.post, input.channelBotId, ASK_BOT_CAPABILITY_NAME)
+  input.log('ask-bot-capability-verified', {
+    botId: input.channelBotId,
+    attached: verified.attached,
+    mount: verified.mount,
+    ...(verified.error === undefined ? {} : { error: verified.error })
   })
   return { ok: true, saved: true, attached: true }
 }

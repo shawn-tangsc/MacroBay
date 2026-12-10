@@ -18,6 +18,7 @@ import { dshProcessAccess } from '../dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { asAskBotDeliveryPart, deliverAskBotResult, withAskOrigin } from './askBotAsyncDelivery'
 import { createAskBotFailureReporter } from './askBotFailureWiring'
+import { BYPASS_MCP_SERVER_NAME } from '../bypassEmbed/bypassEmbedMcp'
 
 /**
  * 动作能力项的接线（2026-12-10）：起动作 MCP 服务端（**这次带 ask_bot 工具**）→ 登记能力项 → 只赋给祖师爷。
@@ -162,9 +163,31 @@ export async function provisionAskBotAfterReady(
 
   const endpoint = await startAskBotMcpServer({
     // 只有祖师爷拿得到这个工具：能力项只赋给它（callerBotId 就是它——令牌即身份）。
-    tools: channelBotId === undefined ? [] : [createAskBotTool(askWithOrigin, channelBotId, listAskBotWorkflowNames) as never]
+    tools: channelBotId === undefined ? [] : [createAskBotTool(askWithOrigin, channelBotId, listAskBotWorkflowNames) as never],
+    // 这台服务端也要能自证：有没有被客户端握手、列出来的工具名里有没有 ask_bot
+    //（2026-12-10 真机：服务起来了、能力项也挂了，但祖师爷的工具表里没有 ask_bot，日志一行都没有）。
+    onEvent: (event) => {
+      if (event.kind === 'unauthorized') {
+        log('ask-bot-mcp-auth-rejected', {})
+        return
+      }
+      if (event.kind === 'initialize') {
+        log('ask-bot-mcp-handshake', { tools: 1, names: 'ask_bot' })
+        return
+      }
+      log('ask-bot-mcp-connected', { tools: event.count, names: (event.names ?? []).join(',') })
+    }
   })
 
+  // 这条路的两台服务别混：产品那台走 profile 配置（serverName=macrobay，34 个工具）；
+  // ask_bot 不走那里——它是按 bot 挂的能力项，只赋给祖师爷。这一行把两者一次说清。
+  log('ask-bot-transport', {
+    via: 'capability',
+    capability: 'ask-bot',
+    botId: channelBotId ?? null,
+    port: new URL(endpoint.url).port,
+    profileMcpServer: BYPASS_MCP_SERVER_NAME
+  })
   await provisionAskBotCapability({ post: poster.post, endpoint, channelBotId, log })
 }
 

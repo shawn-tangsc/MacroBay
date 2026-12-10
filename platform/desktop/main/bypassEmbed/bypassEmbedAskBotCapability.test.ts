@@ -17,7 +17,10 @@ function harness(input: { channelBotId?: string; saveOk?: boolean; attachOk?: bo
   const post = vi.fn(async (endpoint: string, payload: Record<string, unknown>) => {
     calls.push({ endpoint, payload })
     const ok = endpoint === 'capability-save' ? input.saveOk !== false : input.attachOk !== false
-    return ok ? ({ ok: true, status: 200 } as unknown as Response) : ({ ok: false, status: 500 } as unknown as Response)
+    if (!ok) return { ok: false, status: 500 } as unknown as Response
+    // `state` 的回读：这里给一份「挂上了、MCP 已 ready」的答案。
+    const state = endpoint === 'state' ? { state: { bots: [{ id: 'session-chief', capabilities: [ASK_BOT_CAPABILITY_NAME] }] } } : {}
+    return { ok: true, status: 200, json: async () => state } as unknown as Response
   })
   return { calls, logs, post }
 }
@@ -36,14 +39,21 @@ describe('动作能力项：只赋给祖师爷', () => {
     })
 
     expect(outcome).toEqual({ ok: true, saved: true, attached: true })
-    expect(h.calls.map((call) => call.endpoint)).toEqual(['capability-save', 'bot-capability'])
+    // 第三条是**只读回读**：挂上了不等于用上了（真机事实），这一条不改任何东西。
+    expect(h.calls.map((call) => call.endpoint)).toEqual(['capability-save', 'bot-capability', 'state'])
     expect(h.calls[1]?.payload).toMatchObject({
       botId: 'session-chief',
       name: ASK_BOT_CAPABILITY_NAME,
       attached: true
     })
-    // 只发了两条请求：没有「给 12 只生肖逐个赋」这种展开。
-    expect(h.calls).toHaveLength(2)
+    // 写请求只有两条（save + attach），没有「给 12 只生肖逐个赋」这种展开；第三条是只读回读。
+    expect(h.calls.filter((call) => call.endpoint !== 'state')).toHaveLength(2)
+    expect(h.calls.filter((call) => call.endpoint === 'bot-capability')).toHaveLength(1)
+    // 回读的结论也要在日志里：挂上了、挂载步骤、读不到要另说。
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-capability-verified',
+      fields: { botId: 'session-chief', attached: true, mount: 'missing' }
+    })
   })
 
   it('能力项按你给的形状：kind=mcp、streamable-http、url、Bearer 头', async () => {
