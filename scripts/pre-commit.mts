@@ -36,6 +36,12 @@ const BUDGET_MS = Number(process.env.PRE_COMMIT_BUDGET_MS ?? 58_000)
 const HOOK_SCRIPTS = dirname(fileURLToPath(import.meta.url))
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
 /**
+ * 技能正文（2026-12-11）：它不算代码（没有类型可查），但**有一条守卫必须对它生效**——
+ * 「旧口径 → 新规则」自检。原来「没有代码文件就跳过整个预检」的短路，正好让这条守卫在它唯一该跑的
+ * 场景（只改 SKILL.md）里从不运行：探针提交实测通过，才发现。
+ */
+const SKILL_FILE = /^products\/[^/]+\/agents\/skills\/[^/]+\/SKILL\.md$/
+/**
  * 按目录扫的守卫：四条组件守卫 + 五条**全仓**守卫。
  *
  * 全仓那五条是 2026-11-25 补的（一轮全量里 7 条红全出自它们）：它们不在任何一条线的定向目录里，
@@ -225,7 +231,12 @@ try {
 }
 
 const codeStaged = staged.filter((path) => CODE_FILE.test(path))
-if (codeStaged.length === 0) {
+const skillStaged = staged.filter((path) => SKILL_FILE.test(path))
+/**
+ * 只改了技能正文：仍有守卫要跑（旧口径自检），但**没有类型可查**，所以跑完守卫就收工。
+ */
+const onlySkillFiles = codeStaged.length === 0 && skillStaged.length > 0
+if (codeStaged.length === 0 && !onlySkillFiles) {
   // 纯文档/配置的提交没有类型可查，但**文档有自己的门禁**：这句话必须在跳过的同一行说出来，
   // 否则「要不要自己跑 docs:check」就只靠记性——2026-11-06 刚把它定成规矩，规矩不该依赖记忆。
   say(
@@ -237,9 +248,15 @@ if (codeStaged.length === 0) {
 }
 
 const owns = (path: string): boolean => codeStaged.includes(path)
+/** 归属判据要算上技能正文，否则「只改 SKILL.md」时那条红会被当成别人的。 */
+const blamed = [...codeStaged, ...skillStaged]
 const normalize = (path: string): string => path.replace(/^\.\//, '')
 
-say(`预检 ${codeStaged.length} 个代码文件（预算 ${Math.round(BUDGET_MS / 1000)}s）`)
+say(
+  onlySkillFiles
+    ? `预检 ${skillStaged.length} 个技能正文（只跑守卫，没有类型可查；预算 ${Math.round(BUDGET_MS / 1000)}s）`
+    : `预检 ${codeStaged.length} 个代码文件（预算 ${Math.round(BUDGET_MS / 1000)}s）`
+)
 
 /**
  * 第二条警示：**要提交的文件同时还有未暂存改动**（只警告、不拦截）。
@@ -345,7 +362,7 @@ if (guard.status !== 0) {
     .split('\n')
     .filter((line) => !/^\s*✓/.test(line))
     .join('\n')
-  const blamesStaged = codeStaged.some((path) => failureText.includes(path))
+  const blamesStaged = blamed.some((path) => failureText.includes(path))
   if (blamesStaged) {
     console.error('[pre-commit] ✗ 守卫有红，且命中了本次提交的文件：')
     /**
@@ -357,12 +374,18 @@ if (guard.status !== 0) {
      */
     const blameLines = guardOutput
       .split('\n')
-      .filter((line) => line.includes('FAIL') || line.includes('×') || codeStaged.some((path) => line.includes(path)))
+      .filter((line) => line.includes('FAIL') || line.includes('×') || blamed.some((path) => line.includes(path)))
     console.error(blameLines.slice(0, 20).join('\n'))
     console.error('[pre-commit] 紧急回滚可跳过：SKIP_PRE_COMMIT=1 git commit …')
     process.exit(1)
   }
   say('守卫有红，但都不在本次提交的文件里（别人的在途改动），本次不拦截。')
+}
+
+// 只改了技能正文：守卫（含旧口径自检）已经跑过，没有代码要类型检查，到此收工。
+if (onlySkillFiles) {
+  say('技能正文改动：守卫已跑，跳过类型检查与体积门禁。')
+  process.exit(0)
 }
 
 // ── 2. 查「将要提交的那棵树」，不查工作区 ────────────────────────────────────────────────
