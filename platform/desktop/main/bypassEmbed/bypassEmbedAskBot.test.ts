@@ -189,8 +189,8 @@ describe('ask_bot 本体', () => {
 })
 
 describe('超时对照', () => {
-  it('同步窗口 45 秒必须短于频道首响应 60 秒（否则先被判「没反应」）', () => {
-    expect(ASK_BOT_SYNC_WINDOW_MS).toBe(45_000)
+  it('同步窗口 40 秒必须短于频道首响应 60 秒（否则先被判「没反应」）', () => {
+    expect(ASK_BOT_SYNC_WINDOW_MS).toBe(40_000)
     expect(CHANNEL_FIRST_RESPONSE_MS).toBe(60_000)
     expect(ASK_BOT_SYNC_WINDOW_MS).toBeLessThan(CHANNEL_FIRST_RESPONSE_MS)
     expect(ASK_BOT_SYNC_WINDOW_MS).toBeLessThan(CHANNEL_TURN_TIMEOUT_MS)

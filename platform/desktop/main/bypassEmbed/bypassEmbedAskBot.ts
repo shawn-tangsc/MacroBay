@@ -19,7 +19,12 @@
  * 而活还在跑、还在花钱。所以 45 秒内同步返回结果；超过就返回「已派出，还在跑」+ requestKey，
  * 结果走异步补投，绝不让人干等。
  */
-export const ASK_BOT_SYNC_WINDOW_MS = 45_000
+/**
+ * 同步窗口（= 同步/异步的分界，不是读者的等待预算）：Chief 2026-12-10 定 40 秒。
+ * 频道首响应 60 秒从「发出去」算，祖师爷拿到结果后还要写完那句回话——45 秒只留 15 秒，
+ * 一篇帖子必踩线；40 秒留 20 秒。
+ */
+export const ASK_BOT_SYNC_WINDOW_MS = 40_000
 /** 内层（目标那一轮）自己的上限：比同步窗口长——否则 45 秒一到就永远拿不到结果。 */
 export const ASK_BOT_INNER_TIMEOUT_MS = 300_000
 /** 频道一次回合的上限：`bypassEmbedDsBotChat` 的 DEFAULT_TOTAL_MS；同步窗口必须短于它。 */

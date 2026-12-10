@@ -17,6 +17,7 @@ import {
   hasActiveDispatchForConversation
 } from '../../../ai/agent-platform/channels/channelLateReplyLookup'
 import { setLateReplySink } from '../bypassEmbed/bypassEmbedDsBotChat'
+import { setAskBotAsyncDeliverySink } from './askBotAsyncDelivery'
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
@@ -61,6 +62,8 @@ export function wireChannelLateReplies(input: {
   })
   // 旁路那边拿到这个 sink 后，feed 上「同一个频道会话又产出一轮 bot 文本」就能交到这里。
   setLateReplySink((event) => delivery.deliver(event))
+  // `ask_bot` 超过 40 秒那条异步结果也走同一个出口（直投 origin 那条聊天），不另开一份投递。
+  setAskBotAsyncDeliverySink((event) => delivery.deliver(event))
   return delivery
 }
 

@@ -13,6 +13,7 @@ import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { dshProcessAccess } from '../dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
+import { captureOriginAtInvoke, deliverAskBotResult } from './askBotAsyncDelivery'
 
 /**
  * 动作能力项的接线（2026-12-10）：起动作 MCP 服务端（**这次带 ask_bot 工具**）→ 登记能力项 → 只赋给祖师爷。
@@ -39,7 +40,9 @@ export async function provisionAskBotAfterReady(
     roles: () => readGeneratedBypassRoles().map((role) => ({ roleId: role.id, name: role.name })),
     rosterMap: () => (root === undefined ? {} : readRosterMap(root)),
     botExists: (botId) => bots.some((bot) => bot.id === botId),
-    invoke: async (input) => {
+    // **正当其时**：invoke 在祖师爷那一轮的工具调用里同步进来，此刻还在频道回合中，
+    // 所以 origin 能现取。过了这一刻（40 秒后结果才回来）就只剩 sessionId，反查会 ambiguous。
+    invoke: captureOriginAtInvoke(async (input) => {
       const port = createDshInvocationPort({
         transport: createDshHttpTransport({
           // 这一轮已经 ready 拿到 url；端口每次现建，进程重启换端口也跟得上。
@@ -55,6 +58,14 @@ export async function provisionAskBotAfterReady(
         ...(input.signal === undefined ? {} : { signal: input.signal })
       })
       return mapDshInvocationToAskBot(result)
+    }),
+    // 40 秒窗口没拿到 → 这一单的投递权归这里：直投回 origin 那条聊天，只投一次。
+    deliverAsync: async (input) => {
+      await deliverAskBotResult({
+        requestKey: input.requestKey,
+        text: input.text,
+        log: (event, fields) => log(event, fields)
+      })
     },
     record: (entry) => {
       // 这一版没有落库目标：ds-bot 0.4.3 与我们的库里都没有 ai_token_usage 这张表
