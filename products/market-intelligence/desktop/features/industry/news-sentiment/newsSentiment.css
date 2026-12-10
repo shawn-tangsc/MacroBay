@@ -271,3 +271,41 @@
 }
 .mi-news-drawer .mi-news-sentiment__pill.is-bullish svg { color: var(--mi-news-positive); }
 .mi-news-drawer .mi-news-sentiment__pill.is-bearish svg { color: var(--mi-news-negative); }
+
+/* 热点巡榜 / 每日综述（界面设计 2026-12-10 原型）：宽档左列表右详情、窄档手风琴。 */
+.mi-hot-topics { display: flex; gap: 16px; align-items: flex-start; }
+.mi-hot-topics__list { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.mi-hot-topics__pane { width: 680px; max-width: 100%; flex: 0 0 auto; }
+.mi-hot-topics__round-head {
+  display: flex; width: 100%; gap: 8px; padding: 6px 8px;
+  border: 0; background: transparent; text-align: left; cursor: pointer; color: inherit;
+  border-radius: 6px;
+}
+.mi-hot-topics__round-head:hover { background: var(--color-fill-quaternary, rgba(0, 0, 0, 0.04)); }
+.mi-hot-topics__round-head[aria-expanded='true'] { background: var(--color-fill-tertiary, rgba(0, 0, 0, 0.06)); }
+.mi-hot-topics__round-time { color: var(--color-text-secondary); font-size: var(--font-meta-size, 11px); flex: 0 0 auto; }
+.mi-hot-topics__round-summary { color: var(--color-text-secondary); font-size: var(--font-meta-size, 11px); flex: 1; min-width: 0; }
+.mi-hot-topics__round-flag { color: var(--color-text-tertiary); font-size: var(--font-meta-size, 11px); flex: 0 0 auto; }
+.mi-hot-topics__inline { display: none; }
+.mi-hot-topics__detail { padding: 8px 12px 12px; }
+.mi-hot-topics__section { margin-bottom: 10px; }
+.mi-hot-topics__section h4 { margin: 0 0 4px; font-size: var(--font-body-size, 13px); font-weight: 500; }
+.mi-hot-topics__interpretation { margin: 0; white-space: pre-wrap; max-width: 680px; line-height: 1.6; }
+.mi-hot-topics__change { margin: 0; color: var(--color-text-secondary); font-size: var(--font-meta-size, 11px); }
+.mi-hot-topics__muted { margin: 0; color: var(--color-text-tertiary); font-size: var(--font-meta-size, 11px); }
+.mi-hot-topics__failure { margin: 0; color: var(--color-text-secondary); }
+.mi-hot-topics__post-worthy { margin: 0; padding-left: 16px; }
+.mi-hot-topics__post-worthy li { margin-bottom: 4px; }
+.mi-hot-topics__topic { font-weight: 500; margin-right: 8px; }
+.mi-hot-topics__reason { color: var(--color-text-secondary); font-size: var(--font-meta-size, 11px); }
+.mi-hot-topics__empty { padding: 24px 12px; }
+.mi-hot-topics__empty-title { margin: 0 0 4px; font-weight: 500; }
+.mi-hot-topics__daily { margin: 0; padding: 0; list-style: none; }
+.mi-hot-topics__daily-item { padding: 10px 12px; border-bottom: 1px solid var(--color-border-secondary); }
+.mi-hot-topics__daily-item h4 { margin: 0 0 4px; font-size: var(--font-meta-size, 11px); color: var(--color-text-secondary); font-weight: 500; }
+.mi-hot-topics__daily-item p { margin: 0; white-space: pre-wrap; line-height: 1.6; }
+@media (max-width: 900px) {
+  .mi-hot-topics { display: block; }
+  .mi-hot-topics__pane { display: none; }
+  .mi-hot-topics__inline { display: block; }
+}
