@@ -36,22 +36,31 @@
 
 /* 状态条：一行十二个，可换行；每格 = 头像 22 + 干支名 + 尾巴 */
 .zodiac-hall__status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  align-items: center;
+  /* 用户 2026-12-11 / v2 设计稿：12 只按 3 列网格，每格一张小卡（头像 + 干支 + 右上状态）。 */
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 10px;
+  align-items: stretch;
 }
 
 .zodiac-hall__actor {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 92%, var(--text) 8%);
   font-size: var(--font-meta, 12px);
-  line-height: 1.45;
+  line-height: 1.35;
   white-space: nowrap;
 }
 
+.zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
+.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zodiac-hall__actor-status { display: inline-flex; align-items: center; gap: 4px; justify-self: end; white-space: nowrap; }
 .zodiac-hall__actor-avatar {
   width: 22px;
   height: 22px;
@@ -63,7 +72,10 @@
   line-height: 1;
 }
 
-.zodiac-hall__actor[data-enabled='false'] .zodiac-hall__actor-avatar {
+.zodiac-hall__actor[data-enabled='false'] .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
+.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zodiac-hall__actor-status { display: inline-flex; align-items: center; gap: 4px; justify-self: end; white-space: nowrap; }
+.zodiac-hall__actor-avatar {
   /* 未启用只去图片色：文字不许叠透明度（整格 opacity 会把干支名压到 2.x:1）。 */
   filter: grayscale(1);
 }

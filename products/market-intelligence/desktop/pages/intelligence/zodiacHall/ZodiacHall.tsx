@@ -13,6 +13,7 @@ import { workLogActors } from '../../../../contracts/workLogActors'
 import { agentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { splitHallRows } from './zodiacHallDivision'
+import { actorAvatarOf } from './avatars'
 import './zodiacHall.css'
 
 /**
@@ -177,26 +178,33 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
           const role = agentRoles.find((entry) => entry.agentId === actor.actorKey)
           return (
             <span key={actor.actorKey} className="zodiac-hall__actor" role="listitem" data-actor={actor.actorKey} data-enabled={enabled ? 'true' : 'false'}>
-              <span className="zodiac-hall__actor-avatar" aria-hidden="true">{role?.emoji ?? ''}</span>
-              <span className="zodiac-hall__actor-name">{role?.title ?? actor.actorKey}</span>
-              {enabled
-                ? <StatusPill tone={working ? 'info' : actor.lastOccurredAt === null ? 'muted' : 'ok'} labelKey={working ? statusKey('running') : actor.lastOccurredAt === null ? HALL_TEXT_KEYS.never : statusKey('succeeded')} resolveText={set} />
-                : <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />}
-              <span className="zodiac-hall__actor-time">{actor.lastOccurredAt === null ? '' : props.timeOf(actor.lastOccurredAt)}</span>
+              <span className="zodiac-hall__actor-avatar" aria-hidden="true">
+                {(() => {
+                  const src = actorAvatarOf(actor.actorKey)
+                  return src === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={src} />
+                })()}
+              </span>
+              {/* 用户 2026-12-11：只显示两字干支，不显示「子鼠 · 市场状态」；名字可缩、药丸在右槽，不许叠。 */}
+              <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? actor.actorKey}</span>
+              <span className="zodiac-hall__actor-status">
+                {enabled
+                  ? <StatusPill tone={working ? 'info' : actor.lastOccurredAt === null ? 'muted' : 'ok'} labelKey={working ? statusKey('running') : actor.lastOccurredAt === null ? HALL_TEXT_KEYS.never : statusKey('succeeded')} resolveText={set} />
+                  : <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />}
+                <span className="zodiac-hall__actor-time">{actor.lastOccurredAt === null ? '' : props.timeOf(actor.lastOccurredAt)}</span>
+              </span>
             </span>
           )
         })}
       </div>
 
-      {duty === null ? null : (
-        <p className="zodiac-hall__duty">
-          {set(HALL_TEXT_KEYS.duty, {
-            today: duty.today,
-            last: duty.lastAt === null ? set(HALL_TEXT_KEYS.never) : props.timeOf(duty.lastAt),
-            failed: duty.failed
-          })}
-        </p>
-      )}
+      {/* 值班条（v2 设计稿）：没数据也占一行，缺项写「—」不写 0。 */}
+      <p className="zodiac-hall__duty">
+        {set(HALL_TEXT_KEYS.duty, {
+          today: duty === null ? '—' : duty.today,
+          last: duty === null || duty.lastAt === null ? '—' : props.timeOf(duty.lastAt),
+          failed: duty === null ? '—' : duty.failed
+        })}
+      </p>
 
       <div className="zodiac-hall__activity" role="list" aria-label={set(HALL_TEXT_KEYS.activityTitle)}>
         {activity === null ? <p className="zodiac-hall__activity-empty">{set(HALL_TEXT_KEYS.activityUnreadable)}</p> : null}

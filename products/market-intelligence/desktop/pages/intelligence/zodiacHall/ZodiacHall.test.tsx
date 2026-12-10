@@ -61,6 +61,34 @@ describe('每个 hall 文案键中英都解析得出（A2 守卫）', () => {
   })
 })
 
+describe('占位符守卫：渲染结果里不许出现花括号占位（{count} 那类）', () => {
+  it('殿的空态/值班条/列表渲染结果里 0 处 {xxx}', () => {
+    // 真文案 + 真填参（render 的 resolveText 会按参数替换）。
+    for (const duty of [null, { today: 1, lastAt: null, failed: 0 }] as const) {
+      const view = render(idle(), { duty })
+      expect(view.textContent, `duty=${duty === null ? 'null' : 'set'}`).not.toMatch(/\{[a-zA-Z]+\}/)
+    }
+  })
+})
+
+describe('值班条：数字被替换成数值，拿不到写「—」', () => {
+  it('有三个数时渲染「今日 N 条 / 失败 N 条」，不是「一 条」', () => {
+    const view = render(idle(), { duty: { today: 7, lastAt: '2026-12-11T01:00:00Z', failed: 2 } })
+    const text = view.textContent ?? ''
+    expect(text).toMatch(/今日 7 条/)
+    expect(text).toMatch(/失败 2 条/)
+    expect(text).toMatch(/最近 09:00/)
+  })
+
+  it('没有数据时三个位置都是「—」，不写 0', () => {
+    const view = render(idle(), { duty: null })
+    const text = view.textContent ?? ''
+    const duty = text.slice(text.indexOf('祖师爷值班'))
+    expect(duty).toContain('—')
+    expect(duty).not.toMatch(/今日 0 条/)
+  })
+})
+
 describe('十二生肖殿视图（真文案）', () => {
   it('午马与亥猪是「未启用」，不是「没记录」', () => {
     const view = render(idle(), {
