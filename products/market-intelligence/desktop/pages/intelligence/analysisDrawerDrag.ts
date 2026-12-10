@@ -106,9 +106,17 @@ export function snapsOpen(offset: number, width: number): boolean {
  */
 export const ANALYSIS_DRAWER_SIZE = { minimum: 420, ratio: 0.5 } as const
 
+/**
+ * 并排档的抽屉宽：`max(stage × ratio, minimum)`。**唯一出处**——实现与用例都调它，
+ * 基准宽度换了只改调用参数，不写字面量（用户 2026-12-11）。
+ */
+export function sideDrawerWidth(stageWidth: number): number {
+  const stage = Math.max(stageWidth, 0)
+  return Math.max(stage * ANALYSIS_DRAWER_SIZE.ratio, ANALYSIS_DRAWER_SIZE.minimum)
+}
+
 export function drawerWidthFor(input: Readonly<{ tier: 'side' | 'full'; stageWidth: number }>): number {
-  const stage = Math.max(input.stageWidth, 0)
-  return input.tier === 'full' ? stage : Math.max(stage * ANALYSIS_DRAWER_SIZE.ratio, ANALYSIS_DRAWER_SIZE.minimum)
+  return input.tier === 'full' ? Math.max(input.stageWidth, 0) : sideDrawerWidth(input.stageWidth)
 }
 
 /**
