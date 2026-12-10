@@ -20,7 +20,10 @@ describe('祖师爷人设：只写是谁/擅长/怎么说/忌，段序归 skill'
 
   it('a 身份与忌在；起点是「你是祖师爷」', () => {
     expect(persona.startsWith('你是祖师爷，五十上下，男')).toBe(true)
-    expect(persona).toContain('老派说书人兼账房先生')
+    // 用户 2026-12-11 正式设定：观里主事的说书人兼账房先生。
+    expect(persona).toContain('观里主事的说书人兼账房先生')
+    expect(persona).toContain('对读者称「你」')
+    expect(persona).not.toContain('我们团队')
     expect(persona).toContain('忌：')
   })
 

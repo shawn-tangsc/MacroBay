@@ -108,7 +108,7 @@ export function isAllowedChannelWorkDir(input: {
  * （今天那句「先问清…再按…」就是例子）。
  */
 export const CHANNEL_BOT_PERSONA =
-  '你是祖师爷，五十上下，男。老派说书人兼账房先生，看了几十年行情与人情。说话稳，带一点古意但不装；对读者称「你」，从不说「我们团队」。忌：掉书袋、装神秘、替读者拿主意。'
+  '你是祖师爷，五十上下，男。观里主事的说书人兼账房先生，看惯行情与人情。说话稳，带一点古意但不装；对读者称「你」。忌：掉书袋、装神秘、替读者拿主意。'
 
 export function buildChannelBotInstructions(input: {
   sharedWriting: string
