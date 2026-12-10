@@ -22,6 +22,7 @@ import { dirname } from 'node:path'
 import type { McpServerTool } from '../../../mcp/server'
 import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
 import { createAskBot, createAskBotTool, listAskBotWorkflowNames, setAskBotWorkflowLog } from '../bypassEmbed/bypassEmbedAskBot'
+import { ASK_BOT_INNER_TIMEOUT_MS } from '../bypassEmbed/bypassEmbedAskBotLimits'
 import { mapDshInvocationToAskBot } from '../bypassEmbed/bypassEmbedAskBotInvoke'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
@@ -70,6 +71,10 @@ export function createAskBotPlatformTool(input: {
       // **端点调用当刻取**：合并之后 ask_bot 与产品工具同一台服务，它在子进程起来前就已经在，
       // 那时还没有 url；等到真的有人调这把工具，DSH 一定已经 ready。
       const port = createDshInvocationPort({
+        // watchdog 的「无进展」判据默认 120 秒；而 ask_bot 要的是一整篇成稿，它这一轮在
+        // 会话里落字之前，进度读数一直不变 → 长稿必被误判成卡死（2026-12-11 00:12 真机：
+        // 发起后 127 秒判 timeout，回来空串）。这里按 ask_bot 自己的总预算放宽。
+        idleProbeMs: ASK_BOT_INNER_TIMEOUT_MS,
         transport: createDshHttpTransport({
           resolveEndpoint: async () => {
             const url = await ensureDshReady()
