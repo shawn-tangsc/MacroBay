@@ -15,8 +15,12 @@ import {
 const now = '2026-12-10T03:00:00.000Z'
 
 function event(over: Partial<MarketCalendarEvent> & Pick<MarketCalendarEvent, 'eventNameKey' | 'periodKey'>): MarketCalendarEvent {
+  const periodKey = String(over.periodKey)
   return {
-    eventKey: `wire-${over.eventNameKey}-${over.periodKey}`,
+    // 标准行的键（读者那一侧用它）：夹具沿用「指标码.RELEASE.期次」形状，断言才不必全改；
+    // 「身份来自标准行、不是自己拼的」由下面那条 uuid 夹具单独钉住。
+    eventKey: `${String(over.eventNameKey)}.RELEASE.${/^\d{4}-\d{2}$/u.test(periodKey)
+      ? periodKey.replace(/^(\d{4})-(\d{2})$/u, '$1-M$2') : periodKey}`,
     title: over.eventNameKey,
     countryCode: 'US', countryName: '美国', eventType: 'economic-indicator',
     importance: 'high', releaseStatus: 'published',
@@ -269,5 +273,22 @@ describe('补生成：四格分桶，48 条候选不许被一格全吃', () => {
     expect(Object.keys(clean).sort()).toEqual([
       'blockedTodayCount', 'candidates', 'erroredCount', 'generated', 'pendingCount', 'readyCount', 'skipped'
     ])
+  })
+})
+
+/**
+ * 身份只留一种（2026-12-11）：解读的存储身份是最准表派生的 UUID（读者那一侧读得到的那个键），
+ * 作业**不许自己拼** `指标码.RELEASE.期次`——拼了写进去的解读按 UUID 一条都读不到。
+ */
+describe('存储身份：用标准行给的键，不自己拼', () => {
+  it('标准行的 eventKey 是 UUID 时，候选与写入都用它；期次仍留给 revisions 那侧查', async () => {
+    const uuid = '0f1e2d3c-4b5a-4968-8776-655443322110'
+    const h = harness([
+      event({ eventNameKey: 'US.CPI.NSA.YOY', periodKey: '2026-11', eventKey: uuid })
+    ])
+    await h.runOnce()
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([uuid])
+    expect((h.backfilled[0]!.facts as { metricKey?: string; periodKey?: string }))
+      .toMatchObject({ metricKey: 'US.CPI.NSA.YOY', periodKey: '2026-M11' })
   })
 })

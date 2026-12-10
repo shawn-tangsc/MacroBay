@@ -242,3 +242,47 @@ describe('onReady：只有出稿那一刻通知一次', () => {
     expect(onReady).not.toHaveBeenCalled()
   })
 })
+
+/**
+ * 身份只留一种（2026-12-11）：存储身份是读者那一侧的 UUID；revisions 形状的键只当内部查询用。
+ */
+describe('身份：存储按 UUID，revisions 那侧按老键查', () => {
+  it('带 facts 时，revisions 查询用「指标码.RELEASE.期次」，不用 UUID', () => {
+    const seen: string[] = []
+    const repository = {
+      getEffectiveEventAsOf: (input: { eventKey: string }) => { seen.push(input.eventKey); return undefined },
+      listEffectiveMonthAsOf: () => []
+    } as unknown as Pick<MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+    const database = new DatabaseSync(':memory:')
+    migrateMacroCalendarSchema(database as never, (sql) => database.exec(sql))
+    const service = createMacroCalendarInterpretationService({
+      repository, database, now: () => now, generator: { generate: vi.fn() } as never
+    })
+    service.read({ eventKey: 'uuid-abc', locale: 'zh-CN' }, {
+      actual: '3.7%', metricKey: 'US.CPI.NSA.YOY', periodKey: '2026-M11', importance: 'high'
+    })
+    expect(seen).toEqual(['US.CPI.NSA.YOY.RELEASE.2026-M11'])
+    database.close()
+  })
+
+  it('抽屉那条路径（只有 UUID、没有值）→ 读到这条事件最后出稿的正文', () => {
+    const database = new DatabaseSync(':memory:')
+    migrateMacroCalendarSchema(database as never, (sql) => database.exec(sql))
+    writeCalendarInterpretation(database, {
+      eventKey: 'uuid-abc', dataKey: 'k1', locale: 'zh-CN', state: 'ready',
+      text: '美国11月CPI同比为3.7%，与预期一致。', generatedAt: now, snapshotHash: 's', evidenceScope: ['event']
+    })
+    const repository = {
+      getEffectiveEventAsOf: () => undefined, listEffectiveMonthAsOf: () => []
+    } as unknown as Pick<MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+    const service = createMacroCalendarInterpretationService({
+      repository, database, now: () => now, generator: { generate: vi.fn() } as never
+    })
+    const view = service.read({ eventKey: 'uuid-abc', locale: 'zh-CN' })
+    expect(view.state).toBe('ready')
+    expect(view.state === 'ready' ? view.text : '').toContain('3.7%')
+    // 没有成品的事件仍然是 absent，不编一条。
+    expect(service.read({ eventKey: 'uuid-none', locale: 'zh-CN' })).toEqual({ state: 'absent' })
+    database.close()
+  })
+})

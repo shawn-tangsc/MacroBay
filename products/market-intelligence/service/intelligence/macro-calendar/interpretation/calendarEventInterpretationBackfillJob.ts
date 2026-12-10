@@ -237,7 +237,13 @@ function highTierCandidates(
       // 解读的身份是「指标码.期次」（与 revisions 的 eventKey 同一形状）；缺一个就不猜。
       if (event.eventNameKey === undefined || event.periodKey === undefined) continue
       const period = revisionPeriodKeyOf(event.periodKey)
-      const eventKey = `${event.eventNameKey}.RELEASE.${period}`
+      /**
+       * **存储身份＝读者那一侧的键**（2026-12-11）：标准行自己给的 `eventKey` 就是
+       * `calendarEventKeyOfIdentity` 派生的 UUID，抽屉/月格/当日列表都用它。以前这里拼
+       * `指标码.RELEASE.期次`，于是写进去的解读按 UUID 一条都读不到（11788f2f1 同一个坑）。
+       * 期次仍留在 facts 里，`revisions` 那侧的内部查询按它拼，两套键各管一件事。
+       */
+      const eventKey = event.eventKey
       const scheduledDate = event.scheduledAt.slice(0, 10)
       byKey.set(eventKey, Object.freeze({
         eventKey,

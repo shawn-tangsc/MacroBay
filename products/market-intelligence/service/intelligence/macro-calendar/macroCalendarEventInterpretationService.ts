@@ -104,11 +104,23 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     })
   }
 
+  /**
+   * revisions 那一侧的键（**只当内部查询用**，不再是存储身份）。
+   *
+   * 2026-12-11：解读的存储身份统一到读者那一侧的标准表 UUID（`calendarEventKeyOfIdentity`），
+   * 而修订行仍按 `指标码.RELEASE.期次` 存。两套键各管一件事：`input.eventKey` 是「这一条事件是谁」，
+   * 这个函数回答「它的修订行在 revisions 表里叫什么」。缺一个身份段就退回 `input.eventKey`。
+   */
+  function revisionLookupKeyOf(input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts): string {
+    if (facts?.metricKey === undefined || facts.periodKey === undefined) return input.eventKey
+    return `${facts.metricKey}.RELEASE.${facts.periodKey}`
+  }
+
   function resolve(input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts): Readonly<{
     revision: MacroCalendarRevision
     dataKey: string
   }> | undefined {
-    const stored = deps.repository.getEffectiveEventAsOf({ eventKey: input.eventKey, asOf: deps.now() })
+    const stored = deps.repository.getEffectiveEventAsOf({ eventKey: revisionLookupKeyOf(input, facts), asOf: deps.now() })
     const revision = stored === undefined ? synthesisedRevision(input.eventKey, facts) : mergedRevision(stored, facts)
     if (revision === undefined) return undefined
     const effective = revision
@@ -127,7 +139,16 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
 
   function read(input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts): MacroCalendarInterpretationView {
     const resolved = resolve(input, facts)
-    if (resolved === undefined) return { state: 'absent' }
+    /**
+     * **读者那一侧只有事件键**（2026-12-11）：抽屉拿 UUID 来问，手上没有这一期的值，算不出 `data_key`。
+     * 这时「这条事件最后出稿的那一段」就是它自己的解读——按身份读，不按指纹读。
+     * 只认已有的成品：失败态不在这里装成可重试（重试需要值，服务侧算不出来就不给按钮）。
+     */
+    if (resolved === undefined) {
+      const latest = readLatestCalendarInterpretation(deps.database, { eventKey: input.eventKey, locale: input.locale })
+      if (latest?.state !== 'ready' || latest.text === undefined) return { state: 'absent' }
+      return { state: 'ready', text: latest.text, generatedAt: latest.generatedAt, evidenceScope: latest.evidenceScope }
+    }
     // 没有实际值就不该有解读：这一段没有「这次偏了多少」可讲，调模型只会写出一段「尚未公布」。
     // 读者提前打开看到的是缺值三态（详情其余部分照旧），不是一段模型文字。
     if (!hasActual(resolved.revision)) return { state: 'absent' }
