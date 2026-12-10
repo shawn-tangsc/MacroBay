@@ -10,7 +10,7 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 import {
   calendarBackfillLogFields, registerCalendarEventInterpretationBackfill
 } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
-import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
+import { createWorkLogWritePoints, type WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 
 /**
@@ -42,6 +42,13 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    * 不传＝这一路没有有效读口，作业注册不了（宁可不跑，也不退回陈旧口径）。
    */
   queryMonth?: (input: unknown) => MarketCalendarPage
+  /**
+   * 殿那一行写进**哪个库**：殿读的是分析库（`marketAnalysisRuntime.repository.workLogRead`），
+   * 所以写点必须用分析库的 `workLogWrites`。2026-12-11 真机：这一路按日历库建写点，
+   * 于是「写进去了、殿上没有」——与身份键对不上是同一类错（写一处、读另一处）。
+   * 不传＝按本库建（只有测试/演示装配会这样）。
+   */
+  workLogWrites?: Pick<WorkLogWritePoints, 'interpretationRecorded'>
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
   jobRuntime?: Parameters<typeof registerCalendarEventInterpretationBackfill>[0]
   readLocale?: () => Promise<'zh-CN' | 'en-US'>
@@ -53,7 +60,7 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    * **殿的写点**（用户 2026-12-11）：解读出稿时写一行工作日志，殿上才看得到「丑牛解读了哪条发布」。
    * 与播报、取证同一张表、同一只丑牛；正文不进日志，只留指针。
    */
-  const interpretationWorkLog = createWorkLogWritePoints({
+  const interpretationWorkLog = deps.workLogWrites ?? createWorkLogWritePoints({
     database: deps.database, workLog: createWorkLogStore(deps.database)
   })
   const interpretation = createMacroCalendarInterpretationService({
