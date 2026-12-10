@@ -85,7 +85,7 @@ describe('newsSentimentEnrichmentService', () => {
 
     const result = await service.enrichItems({ itemIds: ['item-a'] })
     expect(result.failed).toBe(1)
-    expect(store.getDocument('item-a')).toMatchObject({ state: 'failed', failureCode: 'http-403' })
+    expect(store.getDocument('item-a')).toMatchObject({ state: 'failed', failureCode: 'fetch-failed:403' })
   })
 
   it('does not refetch a document extracted with the current version', async () => {

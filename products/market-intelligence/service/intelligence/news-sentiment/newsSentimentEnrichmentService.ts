@@ -84,12 +84,12 @@ export function createNewsSentimentEnrichmentService(deps: {
             ? (squarePostId ? binanceSquareContentDetailUrl(squarePostId) : undefined)
             : url
         if (!url) {
-          deps.store.upsertDocument(failedDocument(item, '', 'missing-url', deps.now()))
+          deps.store.upsertDocument(failedDocument(item, '', 'url-missing', deps.now()))
           failed += 1
           continue
         }
         if (!fetchUrl) {
-          deps.store.upsertDocument(failedDocument(item, url, 'missing-article-code', deps.now()))
+          deps.store.upsertDocument(failedDocument(item, url, 'fetch-failed:no-article-code', deps.now()))
           failed += 1
           continue
         }
@@ -97,7 +97,7 @@ export function createNewsSentimentEnrichmentService(deps: {
         try {
           const response = await deps.fetchArticle(fetchUrl)
           if (response.status < 200 || response.status >= 300) {
-            deps.store.upsertDocument(failedDocument(item, url, `http-${response.status}`, deps.now()))
+            deps.store.upsertDocument(failedDocument(item, url, `fetch-failed:${response.status}`, deps.now()))
             failed += 1
             continue
           }
@@ -107,6 +107,8 @@ export function createNewsSentimentEnrichmentService(deps: {
             const retry = await deps.fetchArticle(fetchUrl)
             if (retry.status >= 200 && retry.status < 300) extracted = extract(item.sourceId, retry.bodyText)
           }
+          // 页面抓到了但没有正文：与「抓取失败」是两个原因，但那仍是「抓过、太短」这一类，
+          // 所以保留 `state`（可供重建重抓），只把原因码写清楚。
           deps.store.upsertDocument({
             itemId,
             sourceId: item.sourceId,
@@ -114,13 +116,17 @@ export function createNewsSentimentEnrichmentService(deps: {
             fetchedAt: deps.now(),
             ...(extracted.text ? { bodyText: extracted.text } : {}),
             bodyChars: extracted.chars,
-            state: extracted.state
+            state: extracted.state,
+            ...(extracted.chars === 0 ? { failureCode: 'empty-body' } : {})
           })
           // 计数按**可用性**分，不按状态名：`too-short` 带 50 字以上正文时算可用（偏短）。
           if (isNewsBodyUsable({ state: extracted.state, bodyText: extracted.text, bodyChars: extracted.chars })) available += 1
           else tooShort += 1
-        } catch {
-          deps.store.upsertDocument(failedDocument(item, url, 'fetch-failed', deps.now()))
+        } catch (error) {
+          // 具名失败码（2026-12-10 用户：「小模型没有 webfetch，抓取归脚本」）：代理不通与普通抓取失败
+          // 必须分开，否则「网络没通」会被读成「这条页面没内容」。不抛、不阻塞其它条目。
+          const code = isProxyError(error) ? 'proxy-unavailable' : 'fetch-failed:threw'
+          deps.store.upsertDocument(failedDocument(item, url, code, deps.now()))
           failed += 1
         }
       }
@@ -148,6 +154,11 @@ function needsDocument(
   // Only a stored body is final. A short or failed fetch may have been a different response
   // variant, so the next pass tries again instead of keeping an empty excerpt forever.
   return !document || document.state !== 'available'
+}
+
+function isProxyError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /proxy|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|tunnel/iu.test(message)
 }
 
 function failedDocument(
