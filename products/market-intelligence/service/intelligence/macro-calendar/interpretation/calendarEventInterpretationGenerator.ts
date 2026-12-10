@@ -10,7 +10,8 @@ import {
 import {
   calendarInterpretationMessages, type CalendarInterpretationEnvelope, type CalendarInterpretationLocale
 } from './calendarEventInterpretationEnvelope'
-import { readCalendarInterpretation, writeCalendarInterpretation } from './calendarEventInterpretationStore'
+import { readCalendarInterpretation, readLatestCalendarInterpretation, writeCalendarInterpretation }
+  from './calendarEventInterpretationStore'
 
 /**
  * 生成一次解读（R36 技术方案 §4）。
@@ -41,7 +42,16 @@ export type CalendarInterpretationGeneratorDeps = Readonly<{
   count?: (line: Readonly<{ eventKey: string; family: string; importance: string
     state: CalendarInterpretationGenerationResult['state'] | 'skipped'
     /** 这一次真的调了模型；`false`＝命中缓存/同日失败短接，没有任何调用。 */
-    attempted: boolean }>) => void
+    attempted: boolean
+    /** 对读者说的失败档（闭集）；成功/不适用时没有这个键。 */
+    failureCode?: CalendarInterpretationFailureCode
+    /** **平台原始错误码**（`model-not-ready` / `provider-disabled` / `missing-api-key` / HTTP 类）：
+     *  `failureCode` 把前三档并成 `model-unavailable`，真因只剩这一个字段能说清。 */
+    upstreamCode?: string
+    /** 实际用的那一对，来自 `result.trace`（解析失败时没有）。 */
+    providerId?: string
+    modelId?: string
+    httpStatus?: number }>) => void
 }>
 
 type CalendarInterpretationInvoke = (
@@ -86,7 +96,7 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     const started = run(input)
       .then((outcome) => {
         deps.count?.({ eventKey: input.eventKey, family: input.family, importance: input.importance ?? 'ungraded',
-          state: outcome.result.state, attempted: outcome.attempted })
+          state: outcome.result.state, attempted: outcome.attempted, ...(outcome.evidence ?? {}) })
         return outcome.result
       })
       .finally(() => { inFlight.delete(flightKey) })
@@ -94,8 +104,10 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     return started
   }
 
+  type Evidence = Readonly<{ failureCode?: CalendarInterpretationFailureCode; upstreamCode?: string
+    providerId?: string; modelId?: string; httpStatus?: number }>
   async function run(input: CalendarInterpretationGeneration): Promise<Readonly<{
-    result: CalendarInterpretationGenerationResult; attempted: boolean }>> {
+    result: CalendarInterpretationGenerationResult; attempted: boolean; evidence?: Evidence }>> {
     if (calendarInterpretationTier(input.importance) === 'never') {
       return { result: { state: 'not-applicable' }, attempted: false }
     }
@@ -112,6 +124,22 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
      * 读者再也拿不到。判据是失败行 `generated_at` 的 UTC 日：同一天不再花调用，
      * 过了这一天才试一次；仍失败就把 generated_at 推到今天（`fail()` 就是这么做），当天不再试。
      */
+    /**
+     * **「同一天最多一次」按事件算，不按数据指纹算**（2026-12-10 真机）：指纹一变（值多了一位精度、
+     * 前值改了个写法）就查不到旧失败行，于是同一事件每 10 分钟真调一次——12:18–13:28 那十几批
+     * 就是这么来的。这一档只看「这条事件今天有没有失败过」，与 `data_key` 无关。
+     */
+    const latestFailedToday = (() => {
+      if (input.trigger !== 'auto') return undefined
+      const latest = readLatestCalendarInterpretation(deps.database, { eventKey: input.eventKey, locale: input.locale })
+      if (latest?.state !== 'failed') return undefined
+      const failureCode = latest.failureCode
+      if (failureCode === undefined) return undefined
+      return retryOnLaterUtcDay(latest.generatedAt, deps.now()) ? undefined : { failureCode }
+    })()
+    if (latestFailedToday !== undefined) {
+      return { attempted: false, result: { state: 'failed', failureCode: latestFailedToday.failureCode } }
+    }
     if (existing?.state === 'failed' && existing.failureCode !== undefined && input.trigger === 'auto'
       && !retryOnLaterUtcDay(existing.generatedAt, deps.now())) {
       // 今天已经试过并失败：**没有调用**。账要记成「没试」，别记成又失败了一次。
@@ -130,10 +158,28 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     })
     if (!result.ok) {
       const failureCode = mapFailure(result.errorCode)
-      // **模型未就绪不落标记**：那是配置状态，不是这一次生成的结果。落成失败后，
-      // 自动路径按「失败不重试」就再也不试了——配好模型的高档事件会永远没有解读。
-      if (failureCode === 'model-unavailable') return { attempted: true, result: { state: 'failed', failureCode } }
-      return { attempted: true, result: fail(deps, key, frozen, failureCode) }
+      /**
+       * **证据要跟着失败走**（2026-12-10）：平台的 `result` 里本来就有 `errorCode`、`trace.providerId/
+       * modelId`、`httpStatus`，但以前只留下一个 `'provider-error'`——现场只能看到「失败了」。
+       * 这一次真因就是这样丢的：`model-unavailable` 三档（没就绪 / 被停用 / 没凭据）并成一个词，
+       * 谁也没法判断是哪一档。
+       */
+      const evidence = Object.freeze({
+        failureCode,
+        upstreamCode: result.errorCode,
+        ...(result.trace?.providerId === undefined ? {} : { providerId: result.trace.providerId }),
+        ...(result.trace?.modelId === undefined ? {} : { modelId: result.trace.modelId }),
+        ...(result.httpStatus === undefined ? {} : { httpStatus: result.httpStatus })
+      })
+      /**
+       * **模型未就绪也要落一行**（2026-12-10 改口径）：以前这一档不写库，理由是「那是配置状态，
+       * 不该钉死一条解读」。代价是**没有去重的锚**——后台补生成每 10 分钟重看同一批，
+       * 每次都当成第一次，于是 12:18–13:28 那十几次真调用全是同一个「没就绪」。
+       * 现在落一行 `model-unavailable`：自动路径按「同一天最多一次」自然收口，
+       * 读者点重试照旧绕过这条规则；模型修好后下一次成功会把这一行覆盖成 `ready`。
+       */
+      return { attempted: true, evidence,
+        result: fail(deps, key, frozen, failureCode, modelRefOf(evidence)) }
     }
     const text = result.output.text
     /**
@@ -176,10 +222,13 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     _deps: CalendarInterpretationGeneratorDeps,
     key: Readonly<{ eventKey: string; dataKey: string; locale: CalendarInterpretationLocale }>,
     frozen: Readonly<{ snapshotHash: string; evidenceScope: readonly string[] }>,
-    failureCode: CalendarInterpretationFailureCode
+    failureCode: CalendarInterpretationFailureCode,
+    /** 失败也要留「谁失败的」：`provider/model` 与成功行同一列，查库就能看见。 */
+    modelRef?: string
   ): CalendarInterpretationGenerationResult {
     writeCalendarInterpretation(deps.database, {
       ...key, state: 'failed', failureCode, generatedAt: deps.now(),
+      ...(modelRef === undefined ? {} : { modelRef }),
       snapshotHash: frozen.snapshotHash, evidenceScope: frozen.evidenceScope
     })
     return { state: 'failed', failureCode }
@@ -192,6 +241,12 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
  * 自动路径的失败重试窗口：失败行不是**今天**（UTC）写的就允许再试一次。
  * 时间戳读不出来时返回 `true`：坏掉的时间戳不该把一条解读永久钉死。
  */
+/** `provider/model`：解析失败（没有 provider）时返回 `undefined`，不编一个名字。 */
+function modelRefOf(evidence: Readonly<{ providerId?: string; modelId?: string }>): string | undefined {
+  if (evidence.providerId === undefined) return undefined
+  return `${evidence.providerId}/${evidence.modelId ?? 'default'}`
+}
+
 function retryOnLaterUtcDay(failedAt: string, now: string): boolean {
   const day = failedAt.slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return true

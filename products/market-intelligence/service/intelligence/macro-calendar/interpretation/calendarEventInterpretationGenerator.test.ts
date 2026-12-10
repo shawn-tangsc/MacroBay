@@ -229,6 +229,69 @@ describe('calendarEventInterpretation: 失败与重试', () => {
     expect(await h.generate()).toEqual({ state: 'failed', failureCode: 'model-unavailable' })
   })
 })
+describe('calendarEventInterpretation: 模型没就绪不再每 10 分钟真调一次', () => {
+  /**
+   * 2026-12-10 真机：`model-unavailable` 那一档以前**不落库**（怕钉死一条解读），于是后台补生成
+   * 每 10 分钟重看同一批，每次都当成第一次——12:18–13:28 那十几次真调用全是同一个「没就绪」。
+   * 现在这一档也落一行失败：当天不再重复真调，读者点重试照旧绕过，模型修好后下一次成功会覆盖它。
+   */
+  it('第一次真调并落一行 model-unavailable；同一事件当天再来不调模型', async () => {
+    let calls = 0
+    const h = harness(async () => {
+      calls += 1
+      return { ok: false as const, errorCode: 'model-not-ready', trace: { taskId: 't', durationMs: 1 } }
+    })
+    expect(await h.generate({ trigger: 'auto' })).toEqual({ state: 'failed', failureCode: 'model-unavailable' })
+    expect(calls).toBe(1)
+    const row = readCalendarInterpretation(h.db, {
+      eventKey: facts.eventKey, dataKey: calendarInterpretationDataKey(values), locale: 'zh-CN' })
+    expect(row).toMatchObject({ state: 'failed', failureCode: 'model-unavailable' })
+    // 同一事件再补一次（后台每 10 分钟这一拍）：不调模型。
+    expect(await h.generate({ trigger: 'auto' })).toEqual({ state: 'failed', failureCode: 'model-unavailable' })
+    expect(calls).toBe(1)
+    // 读者点重试：仍然真调一次（配置刚修好时这条是出口）。
+    expect(await h.generate({ trigger: 'request' })).toEqual({ state: 'failed', failureCode: 'model-unavailable' })
+    expect(calls).toBe(2)
+  })
+
+  /**
+   * **数据指纹一变就不算「同一天」了吗**——不。指纹变了（值多一位精度、前值换了写法）就查不到
+   * 旧失败行，于是同一事件每 10 分钟真调一次；真机 12:18–13:28 那十几批正是指纹漂移。
+   * 收口按**事件 × UTC 日**：今天这条事件失败过，自动路径就不再真调。
+   */
+  it('数据指纹变了也不当天重复真调（按事件 × UTC 日收口）', async () => {
+    let calls = 0
+    const h = harness(async () => {
+      calls += 1
+      return { ok: false as const, errorCode: 'model-not-ready', trace: { taskId: 't', durationMs: 1 } }
+    })
+    await h.generate({ trigger: 'auto' })
+    expect(calls).toBe(1)
+    // 值多了一位精度 → data_key 变；旧失败行按指纹查不到，但「今天已失败」这条还在。
+    await h.generate({ trigger: 'auto', values: { actual: '3.20%', consensus: '3.1%', previous: '3.0%' },
+      buildEnvelope: () => buildCalendarInterpretationEnvelope({
+        event: { ...facts, actual: '3.20%' }, history: [] }) })
+    expect(calls).toBe(1)
+  })
+
+  it('失败也留证据：用量行带 upstreamCode 与 provider/model（拿到才有）', async () => {
+    const usage: Array<Record<string, unknown>> = []
+    const h = harness(async () => ({
+      ok: false as const, errorCode: 'http-401', httpStatus: 401,
+      trace: { taskId: 't', providerId: 'silicon', modelId: 'deepseek-ai/DeepSeek-V3.2', durationMs: 1 }
+    }), (line) => usage.push(line))
+    await h.generate({ trigger: 'auto' })
+    expect(usage.at(-1)).toMatchObject({
+      state: 'failed', attempted: true, failureCode: 'provider-error',
+      upstreamCode: 'http-401', providerId: 'silicon', modelId: 'deepseek-ai/DeepSeek-V3.2', httpStatus: 401
+    })
+    // 失败行也记下「谁失败的」：model_ref 与成功行同一列。
+    const row = readCalendarInterpretation(h.db, {
+      eventKey: facts.eventKey, dataKey: calendarInterpretationDataKey(values), locale: 'zh-CN' })
+    expect(row).toMatchObject({ state: 'failed', modelRef: 'silicon/deepseek-ai/DeepSeek-V3.2' })
+  })
+})
+
 describe('calendarEventInterpretation: 成本护栏（产品 2026-11-25）', () => {
   it('同一事件单飞：并发两次只调一次模型，两次都拿到同一段', async () => {
     let calls = 0
