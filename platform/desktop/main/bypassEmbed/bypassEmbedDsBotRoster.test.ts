@@ -13,7 +13,7 @@ import {
   buildRosterPlans,
   ensureDsBotRoster
 } from './bypassEmbedDsBotRoster'
-import { BYPASS_DATA_GUARD } from './bypassEmbedPresets'
+import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
 import { CHIEF_NAME, buildChannelBotInstructions, buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
 
 /**
@@ -83,7 +83,11 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
   })
 
   it('生肖人设里不出现任何派活禁令（用户 2026-12-10：以后任何角色都可能派活）', () => {
-    for (const plan of buildRosterPlans({ sharedWriting: '共用写法段落' })) {
+    // **全量预置**（含未启用的两只）：不只测默认启用清单，否则「11 只都干净」这句是假的。
+    const allIds = BYPASS_PRESETS.map((preset) => preset.id)
+    const plans = buildRosterPlans({ sharedWriting: '共用写法段落', ids: allIds })
+    expect(plans.map((plan) => plan.id)).toEqual([...allIds])
+    for (const plan of plans) {
       // 防的是我们又把「只有祖师爷能派」这条限制写回去。
       expect(plan.instructions, `${plan.id} 出现了派活禁令`).not.toContain('不许调用')
       expect(plan.instructions, `${plan.id} 出现了派活禁令`).not.toContain('禁止调用')
