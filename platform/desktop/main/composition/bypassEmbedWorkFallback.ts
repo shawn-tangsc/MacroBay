@@ -38,7 +38,12 @@ export function startWorkResultFallback(input: {
 }): () => void {
   const env = input.env ?? globalThis.process.env
   const enabled = isWorkResultFallbackEnabled(env[WORK_RESULT_FALLBACK_ENV])
-  if (!enabled) return () => undefined
+  if (!enabled) {
+    // **关着也要留一行**（2026-12-10 真机：#W18/#W19 在房间里完成、没回到交办人，
+    // 而日志里一行都没有——分不清「补投坏了」和「一开始就关着」）。启动时记一次，不重复。
+    input.log('host-fallback-disabled', { reason: 'env-off', env: WORK_RESULT_FALLBACK_ENV })
+    return () => undefined
+  }
 
   const root = join(input.userDataPath, 'bypass-embed')
   const databasePath = join(root, 'dsh-home', 'bot', 'coordination.sqlite')
