@@ -43,6 +43,7 @@ import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPrepa
 import { createRuntimeNewsItemReader } from '../store/pipelineSnapshotNewsItemReader'
 import { createNewsInterpretationGroupEnsurer } from './newsInterpretationGroupEnsurer'
 import { createNewsInterpretationEndpoints } from '../analysis/analysisNewsInterpretationRequest'
+import { ensureBodyOf, type NewsBodyEnrichment } from '../analysis/analysisNewsBodyEnsure'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
@@ -103,6 +104,7 @@ export type MarketAnalysisRuntime = Readonly<{
 }>
 
 export function registerMarketAnalysisRuntime(input: Readonly<{
+  newsBodyEnrichment?: NewsBodyEnrichment // 手动解读正文缺失时现场取正文；没装配＝老行为
   // 冻结前联网取证（A 方案）：平台搜索口的透传；没装配就不查。
   webEvidence?: Readonly<{ lookup: import('../analysis/analysisWebEvidence').WebEvidenceLookup; now: () => string; timeoutMs?: number }>
   jobRuntime: JobRuntime
@@ -158,9 +160,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
 }>): MarketAnalysisRuntime {
   const now = input.now ?? (() => new Date().toISOString())
   const timeZone = input.timeZone ?? (() => 'UTC')
-  // Wiring with no settings service (headless product probes and most tests) keeps the previous
-  // behaviour — enabled, following the platform default model — because there is no reader to ask.
-  // The product itself always passes the file-backed service, whose default is off.
+  // 没有 settingsService 的老行为不变（启用、跟随平台默认模型）；产品侧总是传文件版服务。
   const settingsService = input.settingsService ?? createMarketAnalysisSettingsService({
     store: createMarketAnalysisSettingsStore(
       createInMemoryMarketAnalysisSettingsStorage({ enabled: true, providerId: '', modelId: '', updatedAt: now() }),
@@ -168,7 +168,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ),
     now
   })
-  // 一个库一条连接：待跑表（日历发布分析）与账本同库，各开一条会在并发写时互撞。
   const analysisSqlite = createMarketAnalysisSqlite(`${input.dataDir}/market-analysis.sqlite`)
   const repository = createMarketAnalysisRepository({ storage: analysisSqlite })
   /**
@@ -287,8 +286,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     listEventGroups: () => repository.listEventGroups(),
     listTriggerLedger: eventGroupId => repository.listTriggerLedger(eventGroupId)
   })
-  // The tick's log line is the record a reader/operator can see for "no more retries today"; the
-  // job context that can write it only exists while the job runs.
+  // tick 的日志行只有作业在跑时才写得出，所以别指望事后补记。
   let jobLog: ((input: { level: 'info' | 'warn'; message: string; metadata?: Record<string, unknown> }) => Promise<void>) | undefined
   const slotTick = createAnalysisSlotTick({
     now,
@@ -420,6 +418,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ...(input.latestNewsSentiment ? { latestNewsSentiment: input.latestNewsSentiment } : {}),
     timeZone, now, isEnabled, hasModel: async () => isMarketAnalysisModelSet(await settingsService.getSettings()),
     ensureGroup: createNewsInterpretationGroupEnsurer({ repository, groups, resolveChange }),
+    ...(ensureBodyOf(input.newsBodyEnrichment) === undefined ? {} : { ensureBody: ensureBodyOf(input.newsBodyEnrichment)! }), // 正文缺失时先现场取一次
+
     enqueue: createAnalysisRunEnqueuer({ jobRuntime: input.jobRuntime, repository, now })
   })
 
