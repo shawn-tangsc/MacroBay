@@ -169,7 +169,7 @@ describe('小弟命名：角字辈两字，由任务键确定性派生', () => {
     expect(other.name).not.toBe(first.name)
   })
 
-  it('名字恒为两字、首字恒为角、名取自固定字表', async () => {
+  it('名字恒为两字、末字恒为角、名单字取自固定字表', async () => {
     const store = createOxDivisionMemberStore(storage())
     const members = await Promise.all([
       store.ensureTask(task('a'), t0), store.ensureTask(task('b'), t0), store.ensureTask(task('c'), t0),
@@ -177,8 +177,9 @@ describe('小弟命名：角字辈两字，由任务键确定性派生', () => {
     ])
     for (const member of members) {
       expect([...member.name]).toHaveLength(2)
-      expect(member.name.startsWith('角')).toBe(true)
-      expect(oxDivisionNameTable).toContain([...member.name][1])
+      // §4.5 的字序：单字在前、本相特征字「角」在后（铁角、弯角）。
+      expect(member.name.endsWith('角')).toBe(true)
+      expect(oxDivisionNameTable).toContain([...member.name][0])
       expect(member.name).not.toMatch(/[0-9|._-]/u)
     }
   })
@@ -188,7 +189,7 @@ describe('小弟命名：角字辈两字，由任务键确定性派生', () => {
     const taken = new Set([base])
     const next = oxDivisionMemberNameOf('release-time:X', taken)
     expect(next).not.toBe(base)
-    expect([...next][0]).toBe('角')
+    expect([...next][1]).toBe('角')
     // 同一组输入再算一次，结果一样（不随机）。
     expect(oxDivisionMemberNameOf('release-time:X', taken)).toBe(next)
   })

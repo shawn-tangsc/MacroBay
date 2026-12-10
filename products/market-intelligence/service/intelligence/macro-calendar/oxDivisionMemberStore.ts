@@ -62,7 +62,9 @@ export function oxDivisionMemberIdOf(taskKey: string): string {
  * 姓＝本相最醒目的特征（丑牛是「角」），名＝一个字，合计两个字；不许指向任何真人。
  *
  * 取名规则（确定性，不随机）：
- * - 名从下面这张**固定单字表**里取，按 `sha256(taskKey)` 头两字节取模；
+ * - **字序**：先取名那个单字，再拼本相特征字「角」——`铁角`、`弯角`（与 §4.5 的例子一致：
+ *   子鼠「银须」、辰龙「青云」，特征字都在第二个字）。2026-12-11 之前写成「角X」，已改。
+ * - 单字从下面这张**固定字表**里取，按 `sha256(taskKey)` 头两字节取模；
  * - 撞了（同一时刻已有在用小弟弟位同名）就按表顺延取下一个字，直到不撞——顺序固定，可复现；
  * - 表里只有单字，不带数字、分隔符或真人姓名，所以名字不可能被塞进任意串。
  */
@@ -72,16 +74,16 @@ export const oxDivisionNameTable = Object.freeze([
   '稳', '韧', '钝', '磐'
 ] as const)
 
-/** 名字 = 姓 + 名：`角铁`、`角弯`……同一 `taskKey` 永远同一个名字。 */
+/** 名字 = 名单字 + 姓「角」：`铁角`、`弯角`……同一 `taskKey` 永远同一个名字。 */
 export function oxDivisionMemberNameOf(taskKey: string, taken: ReadonlySet<string> = new Set()): string {
   const digest = createHash('sha256').update(taskKey).digest()
   const start = ((digest[0] ?? 0) << 8 | (digest[1] ?? 0)) % oxDivisionNameTable.length
   for (let step = 0; step < oxDivisionNameTable.length; step += 1) {
-    const name = `角${oxDivisionNameTable[(start + step) % oxDivisionNameTable.length]!}`
+    const name = `${oxDivisionNameTable[(start + step) % oxDivisionNameTable.length]!}角`
     if (!taken.has(name)) return name
   }
   // 表就这么大：全部撞上了也要给两个字的名字，不加数字（数字不许进名字）。
-  return `角${oxDivisionNameTable[start]!}`
+  return `${oxDivisionNameTable[start]!}角`
 }
 
 /** 在用小弟弟位占着的名字（已归档的不占位，名字可以回收）。 */
