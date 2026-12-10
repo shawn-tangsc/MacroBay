@@ -135,8 +135,8 @@ export type AskBotWorkflowContext = Readonly<{
    *
    * `source` 是可选的**来源身份**：一路原样写进投递记录的 `source_type` / `source_id`
    * （中间不丢、不改写），这样「某条判断发出去没有」能按它反查。不传就维持现状。
-   * **一条消息一个 `sourceId`**：它进投递认领的唯一键，成稿与署名必须各自带不同的 id
-   * （Chief 2026-12-10 定：成稿 `<requestKey>`、署名 `<requestKey>:signature`），
+   * **一条消息一个 `sourceId`**（Chief 2026-12-10 定：就是 `<requestKey>`；署名并进成稿，
+   * 不再单独投一条）。它进投递认领的唯一键，将来一条判断真要发多条消息时必须各自带不同的 id，
    * 否则第二条会被当成「同一条已经发过」而不发。平台不改写这个值，只把「同一个 id 被两个 part 用了」
    * 记成 `ask-bot-source-collision`（证据，不拦）。
    */

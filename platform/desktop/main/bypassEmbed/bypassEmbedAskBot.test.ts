@@ -130,7 +130,7 @@ describe('workflow 注册表', () => {
     const calls: Array<{ part: string; source?: { sourceType: string; sourceId: string } }> = []
     registerAskBotWorkflow('with-source', async (context) => {
       await context.deliver('正文', 'deliverable', { sourceType: 'agent-notify', sourceId: 'judgement-17:draft' })
-      await context.deliver('—— 巳蛇', 'signature', { sourceType: 'agent-notify', sourceId: 'judgement-17:signature' })
+      await context.deliver('这一单没有出稿：没找到角色', 'failure', { sourceType: 'agent-notify', sourceId: 'judgement-17:failure' })
       await context.deliver('裸投一段')
     })
     const h = harness({
@@ -140,8 +140,8 @@ describe('workflow 注册表', () => {
     expect(outcome).toMatchObject({ ok: true, accepted: true })
     await vi.waitFor(() => expect(calls).toHaveLength(3))
     expect(calls[0]).toEqual({ part: 'deliverable', source: { sourceType: 'agent-notify', sourceId: 'judgement-17:draft' } })
-    // 一条消息一个 sourceId：成稿与署名各自带自己的 id，谁也不覆盖谁。
-    expect(calls[1]).toEqual({ part: 'signature', source: { sourceType: 'agent-notify', sourceId: 'judgement-17:signature' } })
+    // 一条消息一个 sourceId：第二节那条消息带自己的 id，谁也不覆盖谁。
+    expect(calls[1]).toEqual({ part: 'failure', source: { sourceType: 'agent-notify', sourceId: 'judgement-17:failure' } })
     // 不传 source：一个字段都不带（现状不变，不许补默认值）。
     expect(calls[2]).toEqual({ part: 'deliverable' })
   })
@@ -152,14 +152,14 @@ describe('workflow 注册表', () => {
     registerAskBotWorkflow('collide', async (context) => {
       // 错法：成稿与署名用同一个 id。投递层会认为第二条是同一条，于是署名静默不发。
       await context.deliver('正文', 'deliverable', { sourceType: 'agent-notify', sourceId: 'r-collide' })
-      await context.deliver('—— 巳蛇', 'signature', { sourceType: 'agent-notify', sourceId: 'r-collide' })
+      await context.deliver('这一单没有出稿：它没在时限内答完', 'failure', { sourceType: 'agent-notify', sourceId: 'r-collide' })
     })
     const h = harness({ deliverAsync: async (input) => { calls.push(input.part); return { ok: true as const } } })
     await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'collide', requestKey: 'r-collide', callerBotId: 'c' })
     await vi.waitFor(() => expect(calls).toHaveLength(2))
     expect(h.logs.filter((entry) => entry.event === 'ask-bot-source-collision')).toHaveLength(1)
     expect(h.logs.find((entry) => entry.event === 'ask-bot-source-collision')?.fields)
-      .toMatchObject({ requestKey: 'r-collide', sourceId: 'r-collide', firstPart: 'deliverable', part: 'signature' })
+      .toMatchObject({ requestKey: 'r-collide', sourceId: 'r-collide', firstPart: 'deliverable', part: 'failure' })
   })
 
   it('B3 拿不到频道上下文 → deliver 回 caller-context-missing，不猜频道', async () => {
@@ -178,12 +178,12 @@ describe('workflow 注册表', () => {
     expect(delivered).toEqual([])
   })
 
-  it('有频道上下文 → deliver 走唯一出口，part 可选（署名用别的 part）', async () => {
+  it('有频道上下文 → deliver 走唯一出口，part 只有 deliverable / failure 两类', async () => {
     resetAskBotWorkflowsForTest()
     const parts: string[] = []
     registerAskBotWorkflow('deliver-twice', async (context) => {
       await context.deliver('成稿正文')
-      await context.deliver('—— 巳蛇 · 审稿发帖', 'byline')
+      await context.deliver('这一单没有出稿：它没在时限内答完', 'failure')
       return 'ok'
     })
     const h = harness({
@@ -191,7 +191,7 @@ describe('workflow 注册表', () => {
       deliverAsync: async (input) => { parts.push(input.part); return { ok: true as const } }
     })
     await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'deliver-twice', callerBotId: 'c' })
-    await vi.waitFor(() => expect(parts).toEqual(['deliverable', 'byline']))
+    await vi.waitFor(() => expect(parts).toEqual(['deliverable', 'failure']))
   })
 })
 
