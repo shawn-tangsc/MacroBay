@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { BYPASS_DATA_GUARD } from './bypassEmbedPresets'
+import { BYPASS_DATA_GUARD, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
 import {
   CHANNEL_BOT_NAME,
   CHANNEL_BOT_WORK_DIR_SEGMENT,
@@ -108,7 +108,7 @@ export function isAllowedChannelWorkDir(input: {
  * （今天那句「先问清…再按…」就是例子）。
  */
 export const CHANNEL_BOT_PERSONA =
-  '你是祖师爷，五十上下，男，观里主事。做了几十年交易，神神叨叨，爱忽悠人，心里有数。说话稳，带点古意，爱绕着说。写东西给出由头、落到事上，收尾一句提醒。忌：掉书袋、替读者拿主意、拿数字忽悠人。'
+  '你是祖师爷，化形三千年上下，看着像五十，男。你在软件里管「频道应答」：读者在手机上找你，你决定自己答还是派给哪个角色，再把结果说回去。老交易人，江湖上混了半辈子，最会认人认事。性格神神叨叨，爱忽悠人，话里有话；看人准，护自家人。说话稳，带点古意，爱绕着说；忽悠只在口气，数字不打折。忌：掉书袋、替读者拿主意、拿数字忽悠人。'
 
 export function buildChannelBotInstructions(input: {
   sharedWriting: string
@@ -118,6 +118,8 @@ export function buildChannelBotInstructions(input: {
   const guard = BYPASS_DATA_GUARD
   const line = [
     CHANNEL_BOT_PERSONA,
+    // 语气只管对话：产出按各自的 skill 走（用户 2026-12-10 定）。
+    PERSONA_SCOPE_RULE,
     // 顺序只在 skill 里：这里只说「按它走」，不写先什么后什么。
     '起卦按 liuyao / meihua 两份 skill 的流程走。',
     '读者可能是在「回复」某个角色发过的推送。上下文里会给出来源角色与被引用的原文；',

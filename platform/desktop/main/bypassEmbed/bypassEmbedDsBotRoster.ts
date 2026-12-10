@@ -60,7 +60,7 @@ export { readBotNames, readRosterMap, rosterMapPath, sessionDirBytes, sessionDir
 
 import { runRosterOnce } from './bypassEmbedDsBotRosterRun'
 
-import { BYPASS_DATA_GUARD, BYPASS_PRESETS, CHIEF_DISPATCH_RULES, CHIEF_PERSONA } from './bypassEmbedPresets'
+import { BYPASS_DATA_GUARD, BYPASS_PRESETS, CHIEF_DISPATCH_RULES, CHIEF_PERSONA, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
 import type { ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
 import { BYPASS_MCP_SERVER_NAME } from './bypassEmbedMcp'
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
@@ -211,6 +211,7 @@ export function buildChiefInstructions(_input: { sharedWriting: string }): strin
   return [
     BYPASS_DATA_GUARD,
     CHIEF_PERSONA,
+    PERSONA_SCOPE_RULE,
     CHIEF_DISPATCH_RULES,
     buildDelegationRule(),
     ...(preset.tools === undefined ? [] : [])

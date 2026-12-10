@@ -60,7 +60,7 @@ describe('预置声明的形状', () => {
     expect(persona.startsWith(BYPASS_DATA_GUARD)).toBe(true)
     // 2026-12-10：人设与调度口径分两段落地（Chief 定稿）——人设只说是什么样的人，
     // 派活/汇总/默认入口这些办事规则留在调度段，别混进人设。
-    expect(persona).toContain('你是小道童，少年相')
+    expect(persona).toContain('你是小道童，化形三百年上下')
     for (const keyword of ['delegate_work', '汇总成一份', '默认入口', '缺口三态']) {
       expect(persona).toContain(keyword)
     }

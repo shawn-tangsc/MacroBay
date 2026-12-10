@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { buildRosterPlans } from './bypassEmbedDsBotRoster'
 
 import { CHANNEL_BOT_PERSONA, buildChannelBotInstructions } from './bypassEmbedDsBotRosterInputs'
-import { BYPASS_DATA_GUARD } from './bypassEmbedPresets'
+import { BYPASS_DATA_GUARD, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
 
 /**
  * 祖师爷人设：手机渠道的安全边界 + 转达判断。
@@ -20,11 +20,11 @@ describe('祖师爷人设：只写是谁/擅长/怎么说/忌，段序归 skill'
   const persona = CHANNEL_BOT_PERSONA
 
   it('a 身份与忌在；起点是「你是祖师爷」', () => {
-    expect(persona.startsWith('你是祖师爷，五十上下，男')).toBe(true)
-    // 用户 2026-12-11（第三版）：观里主事、做了几十年交易、神神叨叨爱忽悠人。
-    expect(persona).toContain('观里主事')
-    expect(persona).toContain('做了几十年交易')
-    expect(persona).toContain('写东西给出由头、落到事上，收尾一句提醒')
+    expect(persona.startsWith('你是祖师爷，化形三千年上下')).toBe(true)
+    // 用户 2026-12-11（第五版）：化形神兽年龄 + 在软件里管「频道应答」。
+    expect(persona).toContain('化形三千年上下')
+    expect(persona).toContain('看着像五十')
+    expect(persona).toContain('老交易人，江湖上混了半辈子')
     expect(persona).toContain('忌：')
   })
 
@@ -37,8 +37,9 @@ describe('祖师爷人设：只写是谁/擅长/怎么说/忌，段序归 skill'
     expect(persona).not.toContain('先问清所问何事')
   })
 
-  it('c2 「爱忽悠人」只准在口气上：事实护栏排第一，忌里写明不拿数字忽悠人', () => {
+  it('c2 「爱忽悠」只准在口气上：事实护栏排第一，忌里写明不拿数字忽悠人', () => {
     expect(persona).toContain('爱忽悠人')
+    expect(persona).toContain('忽悠只在口气，数字不打折')
     // ① 的落点：忽悠不许对读数和事实打折——事实护栏必须仍排在整份 instructions 最前，
     // 而人设的「忌」把「拿数字忽悠人」写成禁令，两者指向同一侧。
     expect(persona).toContain('拿数字忽悠人')
@@ -54,8 +55,19 @@ describe('祖师爷人设：只写是谁/擅长/怎么说/忌，段序归 skill'
     }
   })
 
-  it('d 180 字以内（persona 一段，不含护栏；2026-12-11 从 130 提到 180）', () => {
-    expect(persona.length).toBeLessThanOrEqual(180)
+  it('d 220 字以内（persona 一段，不含护栏；2026-12-11 从 130→180→220）', () => {
+    expect(persona.length).toBeLessThanOrEqual(220)
+  })
+
+  it('d2 必须写清在软件里管哪一块，且模块名对得上（Chief：指不出来就红）', () => {
+    expect(persona).toContain('你在软件里管「频道应答」')
+    expect(persona).toContain('读者在手机上找你')
+  })
+
+  it('d3 语气只管对话：同一份 instructions 里有固定那句「人设不改组织与口径」', () => {
+    expect(instructions).toContain(PERSONA_SCOPE_RULE)
+    // 这句在 instructions 里、不在 persona 里（persona 不夹带 skill 类词）。
+    expect(persona).not.toContain('skill')
   })
 
   it('e 起卦流程仍指向 skill，但去掉先后词', () => {
