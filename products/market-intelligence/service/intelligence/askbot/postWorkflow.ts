@@ -22,14 +22,31 @@ export type PostWorkflowContext = Readonly<{
   goal: string
   /** 调用者上下文：缺任一项就拒，不许猜频道。 */
   caller: Readonly<{ sessionId?: string; dispatchId?: string }>
-  ask: (text: string) => Promise<string>
+  /**
+   * 问一句。目标**被驳回**时不是给稿子，而是给一句「这单不能出，卡在 X」；
+   * 程序不解析正文，所以这个类别必须由问话的结果显式带出来（`rejected: true`），
+   * 不许从文字里猜。
+   */
+  ask: (text: string) => Promise<string | Readonly<{ text: string; rejected: true }>>
   /** 投一条到发起会话；`key` 用来区分两次投递（成稿 / 署名）的幂等。 */
   deliver: (text: string, key: string, source: Readonly<{ sourceType: string; sourceId: string }>) => Promise<void>
+  /**
+   * 异常回报：发帖台**一条都不投**，把「哪一类 + 目标原话」交回平台，由祖师爷在频道里说。
+   * 台词归频道文案键，工作流不改写成读者文案。
+   */
+  report: (failure: Readonly<{ code: PostFailureCode; text?: string }>) => Promise<void>
 }>
+
+/**
+ * 异常路径的四类原因（各自一句人话）：读者侧只在这四种情况下收到「失败了，卡在 X」。
+ * Q2 空与记录写失败**不算异常**——成稿已经投出去了，读者不受影响。
+ */
+export const POST_FAILURE_CODES = ['q1-empty', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
+export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
 
 export type PostWorkflowOutcome =
   | Readonly<{ status: 'delivered'; record: 'written' | 'duplicate' | 'absent' }>
-  | Readonly<{ status: 'empty-answer' }>
+  | Readonly<{ status: 'failed'; code: PostFailureCode }>
   | Readonly<{ status: 'duplicate' }>
 
 export const POST_WORKFLOW_MAX_ASKS = 3
@@ -51,11 +68,20 @@ export function questionOne(goal: string): string {
 
 export const QUESTION_TWO = '另外，把这一稿的判断过程单独交我一份，不进正文；没有就回空。'
 
+function textOf(answer: string | Readonly<{ text: string }>): string {
+  return typeof answer === 'string' ? answer : answer.text
+}
+
 function sourceOf(context: PostWorkflowContext): Readonly<{ sourceType: string; sourceId: string }> {
   return Object.freeze({ sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
 }
 
-export function createPostWorkflow(input: Readonly<{ workLog: Pick<WorkLogStore, 'appendWorkLog'>; now?: () => number }>): Readonly<{
+export function createPostWorkflow(input: Readonly<{
+  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  /** 失败句解析器：键与两语由产品文案表提供，工作流不拼句子。 */
+  failureText?: (code: PostFailureCode) => string
+  now?: () => number
+}>): Readonly<{
   run: (context: PostWorkflowContext) => Promise<PostWorkflowOutcome>
 }> {
   const handled = new Set<string>()
@@ -69,23 +95,60 @@ export function createPostWorkflow(input: Readonly<{ workLog: Pick<WorkLogStore,
       if (handled.has(context.requestKey)) return Object.freeze({ status: 'duplicate' })
       handled.add(context.requestKey)
 
-      const draft = (await context.ask(questionOne(context.goal))).trim()
-      if (draft === '') {
-        // 没有输出可发：不投半稿，也不写一条假记录。
-        return Object.freeze({ status: 'empty-answer' })
+      async function reportFailure(code: PostFailureCode, text?: string): Promise<PostWorkflowOutcome> {
+        // 异常路径：发帖台不投任何东西（成稿与署名只属于成功路径），把原因交回平台。
+        try {
+          await context.report(text === undefined ? { code } : { code, text })
+        } catch {
+          // 回报失败也不能反向变成一次投递。
+        }
+        return Object.freeze({ status: 'failed', code })
       }
 
-      // 1) 成稿：原样投，不追加、不裁剪。
-      await context.deliver(draft, `${context.requestKey}:post`, sourceOf(context))
+      let answer: string | Readonly<{ text: string; rejected: true }>
+      try {
+        answer = await context.ask(questionOne(context.goal))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (message.includes('timeout')) return reportFailure('timeout')
+        if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) return reportFailure('target-unavailable')
+        throw error
+      }
+      // 驳回：Q1 那句就是原因，原样交回报；不投、不署名、不问 Q2、不写记录行。
+      if (typeof answer === 'object' && answer !== null && 'rejected' in answer && answer.rejected === true) {
+        // 驳回留痕：一条 refused 记录（payload 的 deliverable 就是 Q1 原因原文，processText 为 null），
+        // 但**不投、不署名、不问 Q2**——要不要通知读者由平台按「有没有读者在等」决定。
+        try {
+          writeAskBotWorkLog(input.workLog, {
+            kind: 'post', status: 'refused', processText: null, deliverable: answer.text,
+            botName: context.botName, requestKey: context.requestKey, at: input.now?.() ?? Date.now()
+          })
+        } catch (error) {
+          console.warn('askbot-record-failed', { requestKey: context.requestKey, message: error instanceof Error ? error.message : String(error) })
+        }
+        return reportFailure('draft-rejected', answer.text)
+      }
+      const draft = (typeof answer === 'string' ? answer : answer.text).trim()
+      if (draft === '') {
+        // 没有输出可发：不投半稿，回报「这单没拿到成稿」。
+        return reportFailure('q1-empty')
+      }
+
+      // 1) 成稿：原样投，不追加、不裁剪。投不出去才是异常。
+      try {
+        await context.deliver(draft, `${context.requestKey}:post`, sourceOf(context))
+      } catch {
+        return reportFailure('deliver-failed')
+      }
       // 2) 署名：单独一条，只有一行；用当前角色名，不带「 · 时刻」。
       await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, `${context.requestKey}:byline`, sourceOf(context))
 
       // 3) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
-      let processText = (await context.ask(QUESTION_TWO)).trim()
+      let processText = textOf(await context.ask(QUESTION_TWO)).trim()
       let asks = 2
       if (processText === '' && asks < POST_WORKFLOW_MAX_ASKS) {
         asks += 1
-        processText = (await context.ask(QUESTION_TWO)).trim()
+        processText = textOf(await context.ask(QUESTION_TWO)).trim()
       }
 
       // 4) 落库：交付不等记录——写失败只记日志，不撤回、不重派。

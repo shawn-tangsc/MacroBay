@@ -15,6 +15,8 @@ import type { WorkLogStore } from '../store/workLogStore'
  */
 export type AskBotRecord = Readonly<{
   kind: 'post' | 'lookup' | 'analysis'
+  /** 驳回是「有明确结论的拒绝」：闭集里对应 `refused`（日志五态没有 `rejected` 这个词）。 */
+  status?: 'succeeded' | 'refused'
   /** 第二问拿回来的判断过程；没拿到就是 null（不写空串冒充）。 */
   processText: string | null
   /** 第一问回来的正文，原样。 */
@@ -49,7 +51,7 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
       revision: 1,
       actorKey,
       eventKind: 'ai-action',
-      status: entry.deliverable.trim() === '' ? 'failed' : 'succeeded',
+      status: entry.status ?? (entry.deliverable.trim() === '' ? 'failed' : 'succeeded'),
       occurredAt: at,
       recordedAt: at,
       titleKey,

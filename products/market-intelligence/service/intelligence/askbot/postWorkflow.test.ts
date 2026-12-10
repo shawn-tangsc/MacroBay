@@ -16,13 +16,15 @@ function seeded() {
   return { database, workLog: createWorkLogStore(database) }
 }
 
-function context(answers: readonly string[], overrides: Record<string, unknown> = {}) {
+function context(answers: readonly (string | Readonly<{ text: string; rejected: true }>)[], overrides: Record<string, unknown> = {}) {
   const asked: string[] = []
   const delivered: Array<{ text: string; key: string; source: { sourceType: string; sourceId: string } }> = []
+  const reported: Array<{ code: string; text?: string }> = []
   let index = 0
   return {
     asked,
     delivered,
+    reported,
     ctx: {
       requestKey: 'liuyao-post-1',
       botName: '巳蛇 · 审稿发帖',
@@ -30,6 +32,7 @@ function context(answers: readonly string[], overrides: Record<string, unknown> 
       caller: { sessionId: 'session-1', dispatchId: 'dispatch-1' },
       ask: async (text: string) => { asked.push(text); const answer = answers[Math.min(index, answers.length - 1)]; index += 1; return answer },
       deliver: async (text: string, key: string, source: { sourceType: string; sourceId: string }) => { delivered.push({ text, key, source }) },
+      report: async (failure: { code: string; text?: string }) => { reported.push(failure) },
       ...overrides
     }
   }
@@ -71,14 +74,39 @@ describe('巳蛇发帖台', () => {
     expect(payload.processText).toBeNull()
   })
 
-  it('Q1 空：这单没有可发的输出，不投半稿、不落假记录', async () => {
+  it('五类异常：一条都不投，只回报一次（含 Q1 空）', async () => {
+    const cases: Array<[string, () => ReturnType<typeof context>, string]> = [
+      ['q1-empty', () => context(['   ']), 'q1-empty'],
+      ['target-unavailable', () => context(['x'], { ask: async () => { throw new Error('target-unavailable') } }), 'target-unavailable'],
+      ['timeout', () => context(['x'], { ask: async () => { throw new Error('timeout') } }), 'timeout'],
+      ['deliver-failed', () => context(['标题\n正文。'], { deliver: async () => { throw new Error('channel-down') } }), 'deliver-failed'],
+      ['draft-rejected', () => context([{ text: '这单不能出，审稿没通过', rejected: true }]), 'draft-rejected']
+    ]
+    for (const [name, make, expected] of cases) {
+      const { database, workLog } = seeded()
+      const workflow = createPostWorkflow({ workLog, now: () => 0 })
+      const { ctx, delivered, reported } = make()
+      const outcome = await workflow.run(ctx as never)
+      expect(outcome, name).toEqual({ status: 'failed', code: expected })
+      expect(delivered, `${name} 不许投任何东西`).toHaveLength(0)
+      expect(reported, name).toHaveLength(1)
+      expect(reported[0]!.code).toBe(expected)
+      // 驳回留痕一条（refused），其它异常不写行。
+      expect(database.prepare('select count(*) as c from mi_work_log').get(), `${name} 的记录行`).toEqual({ c: name === 'draft-rejected' ? 1 : 0 })
+    }
+  })
+
+  it('驳回：原文原样交回报、留一条 refused 记录，不投不署名', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
-    const { ctx, delivered } = context(['   '])
+    const { ctx, reported, delivered } = context([{ text: '这单不能出，数据撑不住', rejected: true }])
+    await workflow.run(ctx as never)
 
-    expect(await workflow.run(ctx as never)).toEqual({ status: 'empty-answer' })
+    expect(reported).toEqual([{ code: 'draft-rejected', text: '这单不能出，数据撑不住' }])
     expect(delivered).toHaveLength(0)
-    expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 0 })
+    const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    expect(row.status).toBe('refused')
+    expect(JSON.parse(String(row.payload_json))).toMatchObject({ deliverable: '这单不能出，数据撑不住', processText: null })
   })
 
   it('同一 requestKey 重放：不重复问、不重复投、不新增行', async () => {
