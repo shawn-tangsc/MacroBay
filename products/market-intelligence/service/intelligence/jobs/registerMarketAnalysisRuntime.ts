@@ -33,7 +33,7 @@ import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from 
 import { createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '../macro-calendar/marketCalendarAnalysisDueTable'
 import { listLatestSignalLedgerStates } from '../store/marketAnalysisSignalLedger'
-import { registerCalendarReleaseAnalysisScanHandler } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
+import { registerCalendarReleaseAnalysisScanFromRuntime } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
 import { calendarReleaseRunOutcome } from '../macro-calendar/calendarReleaseRunOutcome'
 import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
@@ -49,6 +49,7 @@ import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
 import type { SignalsQueuedNotice } from '../signals/signalScanRunner'
+import { itemIdOfEscalationDedupeKey } from '../analysis/newsSentimentTriggerPolicy'
 import { createRuntimeSignalScanRunner } from '../signals/signalScanWiring'
 import { createSessionSlotChecks } from './analysisSessionSlotChecks'
 import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
@@ -136,6 +137,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   latestNewsSentiment?: (itemId: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
   /** 按**归并键**取这条新闻的最新判定（模块闸与卡片共用同一个取法）。 */
   latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
+  /** 按条目取待升级行（升级规则要判时新与冷启动；那条链没有判定行可读）。 */
+  escalationByItemId?: (itemId: string) => import('../analysis/newsSentimentTriggerPolicy').NewsSentimentEscalationRow | undefined
   /**
    * 自动分析的冷启动基线：读者「什么时候打开的自动分析」。
    *
@@ -259,6 +262,13 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       attemptLedgerId, at, getRow: id => repository.getTriggerLedgerRow(id),
       byStoryKey: input.latestNewsSentimentByStoryKey
     }),
+    escalationForAttempt: (attemptLedgerId) => {
+      if (input.escalationByItemId === undefined) return undefined
+      const row = repository.getTriggerLedgerRow(attemptLedgerId)
+      if (row === undefined) return undefined
+      const itemId = itemIdOfEscalationDedupeKey(row.changeHash)
+      return itemId === undefined ? undefined : input.escalationByItemId(itemId)
+    },
     // 冷启动基线：没装配（生产者那一笔还没落）就没有基线，新闻闸把每一条判成「还没启用」
     // 并各记一行 skipped——可见、可查，而不是悄悄花掉事件线额度。
     ...(input.newsAnalysisBaseline === undefined ? {} : { newsAnalysisEnabledAt: () => input.newsAnalysisBaseline?.read() })
@@ -451,22 +461,12 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     idFactory: () => randomUUID(),
     isEnabled
   })
-  /**
-   * 日历发布分析的到点扫描（口径 §3.6）：一小时里每一分钟查一次待跑小表，
-   * 到点入队、过窗记 skipped。表开在账本同一个库文件（`market-analysis.sqlite`）上，写入方在
-   * 日历线那侧，表结构只在 `marketCalendarAnalysisDueTable` 里一份——两边各拼一套列名就会读空。
-   */
-  registerCalendarReleaseAnalysisScanHandler(input.jobRuntime, {
-    table: createMarketCalendarAnalysisDueTable(analysisSqlite.database),
-    enqueue: createCalendarReleaseAnalysisEnqueue({ requestAnalysis: requestSignalAnalysis }),
+  // 日历发布分析的到点扫描：表、入队、回问都收在 `macro-calendar` 那边（装配文件只许变短）。
+  registerCalendarReleaseAnalysisScanFromRuntime({
+    jobRuntime: input.jobRuntime,
+    database: analysisSqlite.database,
+    requestAnalysis: requestSignalAnalysis,
     now,
-    /**
-     * **回问「跑成没成」**（Chief 2026-11-29）：按入队同一个去重键查账本最近一行，再取那次运行的终态。
-     *
-     * 没有这一支，`queued` 就是「永远等」：跑成功的首份两小时后被记成 window-expired，复盘永远不入队。
-     * 查不到（还在排队、或账本已按保留期清掉）一律 `pending`——不许把「没有答案」当成成功。
-     */
-    // 判据抽在 `macro-calendar/calendarReleaseRunOutcome`：额度拒绝是终态，别把「没答案」当排队。
     readRunOutcome: ({ dedupeKey }) => calendarReleaseRunOutcome({
       dedupeKey,
       listLatest: (keys) => listLatestSignalLedgerStates(analysisSqlite, keys),

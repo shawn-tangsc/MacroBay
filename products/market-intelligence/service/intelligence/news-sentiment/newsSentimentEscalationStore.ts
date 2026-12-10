@@ -122,6 +122,27 @@ export function createEscalationStore(db: DatabaseSync) {
       db.prepare('update news_sentiment_escalation set handled_at = ? where item_id = ?').run(at, itemId)
     },
 
+    /**
+     * 按条目取一行（2026-12-11）：**闸门**要判时新与冷启动，而那条链上没有判定行可读——
+     * 唯一的判据输入就是这一行。已处理的条目也要能读到（闸门仍要能对一次迟到的入队给出原因码）。
+     */
+    get(itemId: string): NewsSentimentEscalation | undefined {
+      const row = db.prepare('select * from news_sentiment_escalation where item_id = ?')
+        .get(itemId) as Record<string, unknown> | undefined
+      if (row === undefined) return undefined
+      return {
+        itemId: String(row.item_id),
+        ...(row.story_key == null ? {} : { storyKey: String(row.story_key) }),
+        ...(row.published_at == null ? {} : { publishedAt: String(row.published_at) }),
+        reason: String(row.reason),
+        bodyChars: Number(row.body_chars),
+        bodyState: String(row.body_state),
+        ...(row.failure_code == null ? {} : { failureCode: String(row.failure_code) }),
+        createdAt: String(row.created_at),
+        attempts: Number(row.attempts)
+      }
+    },
+
     /** 只读的计数口：给诊断与「表为空时不产生任何入队」这类判据用。 */
     count(): number {
       const row = db.prepare('select count(*) as count from news_sentiment_escalation').get() as { count: number }

@@ -432,6 +432,7 @@ export function createIntelligenceRuntimes(input: {
     latestNewsSentiment: (itemId, asOf) => newsSentimentExposure.store?.getLatestSentiment(itemId, asOf),
     // 模块闸读的那一份：按账本行的归并键取这条新闻的最新判定（不按组取）。
     latestNewsSentimentByStoryKey: (storyKey, asOf) => newsSentimentExposure.store?.getLatestSentimentByStoryKey(storyKey, asOf),
+    escalationByItemId: itemId => newsSentimentExposure.store?.escalations.get(itemId),
     ...(newsAnalysisBaseline === undefined ? {} : { newsAnalysisBaseline }),
     onSignalsQueued: newsSentimentEscalationHandoff(() => newsSentimentExposure.store, () => new Date().toISOString()),
     ...(hooks?.submitNotification ? { submitNotification: hooks.submitNotification } : {}),
@@ -453,9 +454,8 @@ export function createIntelligenceRuntimes(input: {
   registerIntelligenceWorkLogWiring({ getRun: (runId) => marketAnalysisRuntime.repository.getRun(runId) })
   setNewsSentimentAnalysisRepository(marketAnalysisRuntime.repository)
   /**
-   * 事件驱动（2026-12-02 用户：「不该 15 分钟扫一遍，应该有一条高重要性的就分析一次」）。
-   *
-   * 判定落库那一刻，把这一条新闻说成信号直接交给同一个入口：一条一个组、一次运行。
+   * 事件驱动（2026-12-02 用户：「不该 15 分钟扫一遍，应该有一条高重要性的就分析一次」）：
+   * 判定落库那一刻，把这一条新闻说成信号直接交给同一个入口——一条一个组、一次运行。
    * 判据仍是 `decideNewsSentimentTrigger` 那一份（`newsSentimentSignalOf` 里只调它），
    * 去重按 story 键——同一条新闻再判一次是 `duplicate`，不会再排。
    * 15 分钟扫描保留，降级为「捞漏」（启动补捞、事件丢失兜底）。
@@ -463,7 +463,8 @@ export function createIntelligenceRuntimes(input: {
   const newsEventTriggers = newsSentimentEventTriggers({
     requestAnalysis: request => marketAnalysisRuntime.requestSignalAnalysis(request),
     enabledAt: () => newsAnalysisBaseline?.read(),
-    markEscalationHandled: (itemId, at) => newsSentimentExposure.store?.escalations.markHandled(itemId, at)
+    markEscalationHandled: (itemId, at) => newsSentimentExposure.store?.escalations.markHandled(itemId, at),
+    log: line => hooks?.log?.('info', String(line.marker), line)
   })
   setNewsSentimentAnalysisTrigger(newsEventTriggers.analysis)
   setNewsSentimentEscalationTrigger(newsEventTriggers.escalation)
@@ -471,7 +472,7 @@ export function createIntelligenceRuntimes(input: {
   publicQueryService.addModuleSignalProducer(createNewsSentimentSignalQuery({
     // 判定行与待升级行两个读口：同一张库、同一条「库打不开就抛」的规矩，抽在 readers 一处。
     ...newsSentimentSignalReaders(() => newsSentimentExposure.store),
-    /* 冷启动基线懒初始化：第一次扫描那一刻就是「什么时候打开的」，以后只读不改写。 */
+    /* 冷启动基线：第一次扫描那一刻就是「什么时候打开的」。 */
     readBaseline: () => newsAnalysisBaseline?.read() ?? newsAnalysisBaseline?.init(new Date().toISOString())
   }))
   const sourcesService = createIntelligenceSourcesService({

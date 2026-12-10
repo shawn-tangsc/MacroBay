@@ -44,6 +44,15 @@ export function bodyGateFor(
     ...(item.publishedAt === undefined ? {} : { publishedAt: item.publishedAt }),
     createdAt: now
   })
+  // 三步埋点的第一步：行确实写下来了（后面两步在触发入口与账本）。
+  logNewsSentimentScoring({
+    marker: 'mi.news-sentiment.escalation.row',
+    itemId: item.itemId,
+    sourceId: item.sourceId,
+    publishedAt: item.publishedAt,
+    bodyChars,
+    bodyState
+  })
   // 具名日志留着：复盘时要能一眼看出「这条判断没做，是因为正文压根不在」。
   logNewsSentimentScoring({
     marker: 'mi.news-sentiment.scoring.escalated',

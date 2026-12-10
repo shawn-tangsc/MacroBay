@@ -200,11 +200,17 @@ describe('decideNewsSentimentEscalation', () => {
     expect(newsSentimentEscalationTriggerKey).not.toBe(newsSentimentTriggerKey)
   })
 
-  it('crosses the module gate without a judgment row, and lands under its own ledger code', () => {
-    // 这条链上没有判定行（评分侧不写），照普通分支走会被判成「判定读不到」，整条链跑不起来。
+  it('judges the escalation row at the gate, so refusals land in the ledger too', () => {
+    // 这条链上没有判定行（评分侧不写），闸门要判时新就只能读升级行本身。
+    const fresh = { itemId: 'item-1', publishedAt: '2026-11-27T07:30:00.000Z', createdAt: '2026-11-27T07:40:00.000Z' }
     expect(analysisModuleGates['news-sentiment']({
-      triggerKey: newsSentimentEscalationTriggerKey, asOf, eventGroupId: 'group-1'
+      triggerKey: newsSentimentEscalationTriggerKey, asOf, eventGroupId: 'group-1', escalation: fresh, newsEnabledAt: enabledAt
     })).toEqual({ decision: 'queued' })
+    // 超窗：闸门给出具名码，账本行因此存在（不是「没走到」）。
+    expect(analysisModuleGates['news-sentiment']({
+      triggerKey: newsSentimentEscalationTriggerKey, asOf, eventGroupId: 'group-1',
+      escalation: { ...fresh, publishedAt: '2026-11-27T02:00:00.000Z' }, newsEnabledAt: enabledAt
+    })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-stale' })
     // 账本原因码：读者与复盘要能看出「这次不是模型说值得深读，而是我们没拿到正文」。
     expect(queuedReasonCodeOf({ moduleId: 'news-sentiment', ruleId: 'body-missing', severity: 'high' }))
       .toBe('escalated-body-missing')

@@ -3,7 +3,7 @@ import { moduleSignalPolicy, signalTriggerKey } from '../../../contracts/moduleS
 import { tierOf } from '../../../contracts/newsSentimentTiers'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { decideNewsSentimentEscalation, decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
+import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentEscalationDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**
@@ -86,9 +86,9 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
       // 第二条升级路径：正文缺失的条目（用户 2026-12-10「正文没抓到的，直接上升到申猴」）。
       // 这些条目在 `news_sentiment` 里**没有行**，所以它们从来不是上面那个循环的一部分。
       // 待升级表存在性由接线决定；没接（`readEscalations` 缺省）就等于这条腿不存在。
+      // 不在这里判时新/冷启动：判据在模块闸，拒绝也要落账本行（2026-12-11）。
       for (const row of deps.readEscalations?.(NEWS_SENTIMENT_ESCALATION_READ_LIMIT) ?? []) {
-        const escalation = newsSentimentEscalationSignalOf(row, { asOf, enabledAt })
-        if (escalation !== undefined) signals.push(escalation)
+        signals.push(newsSentimentEscalationSignalOf(row))
       }
       // 判定窗口固定 24 小时：牌子说的是「现在怎么样」，不跟卡片页签走。
       return withRuleWindow(signals, NEWS_SENTIMENT_WINDOW_BUCKETS)
@@ -135,16 +135,12 @@ export function newsSentimentSignalWindow(signal: ModuleSignal): readonly Signal
 /**
  * 一条待升级行 → 一条模块信号（正文缺失那条路，2026-12-10）。
  *
- * 与 `newsSentimentSignalOf` 共用同一份判定函数家族，但**判据不同源**：这里没有判定行可读，
- * 所以时新与冷启动由 `decideNewsSentimentEscalation` 按升级行自己的时间判，缺时间就放行并在
- * 账本写明（`time-unknown`）。去重按条目（`item:<itemId>`），不要求归并键——理由见策略文件。
+ * **这里不做判定**（2026-12-11 改）：早先生产者就把超窗的行丢掉，结果是「拒绝」连一条账本行都不落
+ * ——真库上是「4 行待升级、账本 0 条」，看不出到底走到了哪一步。现在生产者只把行变成信号；
+ * 时新与冷启动由模块闸按这一行判（`decideNewsSentimentEscalation`），拒绝也会落一行 skipped。
+ * 去重按条目（`item:<itemId>`），不要求归并键——理由见策略文件。
  */
-export function newsSentimentEscalationSignalOf(
-  row: NewsSentimentEscalationRow,
-  input: Readonly<{ asOf: string; enabledAt: string | undefined }>
-): ModuleSignal | undefined {
-  const verdict = decideNewsSentimentEscalation({ row, asOf: input.asOf, enabledAt: input.enabledAt })
-  if (verdict.decision !== 'queued') return undefined
+export function newsSentimentEscalationSignalOf(row: NewsSentimentEscalationRow): ModuleSignal {
   return {
     version: moduleSignalPolicy.version,
     moduleId: newsSentimentTriggerPolicy.moduleId,
@@ -155,7 +151,7 @@ export function newsSentimentEscalationSignalOf(
     observedAt: row.publishedAt ?? row.createdAt,
     cadence: { kind: 'intraday', bucketMs: NEWS_SENTIMENT_BUCKET_MS },
     values: {},
-    dedupeKey: verdict.dedupeKey,
+    dedupeKey: newsSentimentEscalationDedupeKey(row.itemId),
     readiness: 'available',
     triggerOwner: 'module-signal'
   }

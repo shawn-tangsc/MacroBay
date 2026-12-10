@@ -1,6 +1,10 @@
 import type { JobRuntime } from '@platform/jobs'
 
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from '../jobs/intelligenceJobIds'
+import type { SignalAnalysisService } from '../jobs/requestSignalAnalysis'
+import { createCalendarReleaseAnalysisEnqueue } from './marketCalendarReleaseAnalysisEnqueue'
+import { createMarketCalendarAnalysisDueTable } from './marketCalendarAnalysisDueTable'
+import type { DatabaseSync } from 'node:sqlite'
 import {
   decideDueAction, decideReviewAction, isMarketCalendarAnalysisBudgetSkipReason, marketCalendarAnalysisDuePolicy,
   type MarketCalendarAnalysisDueTable, type MarketCalendarAnalysisPhase, type MarketCalendarAnalysisTriggerBasis
@@ -269,5 +273,26 @@ export function registerCalendarReleaseAnalysisScanHandler(
       level: summary.skipped > 0 ? 'warn' : 'info',
       message: `Calendar release analysis scan: ${summary.enqueued} queued, ${summary.skipped} skipped, ${summary.waiting} waiting.`
     })
+  })
+}
+
+/**
+ * 装配用的薄入口：表、到点入队、「问跑成没成」一次接好（2026-12-11 抽离）。
+ *
+ * 抽出来的理由：装配文件贴着体积基线，只许变短。判据一条都不在这里——到点、过窗、复盘都在上面
+ * 那个扫描作业里；这里只把三个依赖搬过去。
+ */
+export function registerCalendarReleaseAnalysisScanFromRuntime(input: Readonly<{
+  jobRuntime: Pick<JobRuntime, 'registerHandler'>
+  database: DatabaseSync
+  requestAnalysis: SignalAnalysisService
+  now: () => string
+  readRunOutcome: NonNullable<Parameters<typeof registerCalendarReleaseAnalysisScanHandler>[1]['readRunOutcome']>
+}>): void {
+  registerCalendarReleaseAnalysisScanHandler(input.jobRuntime, {
+    table: createMarketCalendarAnalysisDueTable(input.database),
+    enqueue: createCalendarReleaseAnalysisEnqueue({ requestAnalysis: input.requestAnalysis }),
+    now: input.now,
+    readRunOutcome: input.readRunOutcome
   })
 }

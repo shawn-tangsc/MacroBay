@@ -6,6 +6,7 @@ let observationAnnounced = false
 import { countAnalysisRuns, lastAutoRunAt, type AnalysisRunCounts } from './analysisRunCounter'
 import { analysisSignificancePolicy, evaluateSignificance, type SignificanceDecision } from './analysisSignificancePolicy'
 import { moduleGateFor } from './analysisModuleGates'
+import type { NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 import { analysisRunLineOf, isGateEligible } from './analysisTriggerSourcePolicy'
 import { projectPreviousBaseline, type PreviousSignificanceBaseline } from './previousSignificanceBaseline'
@@ -145,6 +146,8 @@ export type SignificanceGateDependencies = Readonly<{
    * 必填时漏装配是启动就炸，而这条线今天还没有生产者。
    */
   newsSentimentForAttempt?: (attemptLedgerId: string, asOf: string) => NewsSentimentTriggerInput | 'missing' | undefined
+  /** 正文缺失升级行：按账本行的 `item:<itemId>` 取；只有升级规则会读。 */
+  escalationForAttempt?: (attemptLedgerId: string) => NewsSentimentEscalationRow | undefined
   /** 自动分析启用时刻（冷启动闸的基准）。 */
   newsAnalysisEnabledAt?: () => string | undefined
 }>
@@ -244,11 +247,15 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
         const newsSentiment = input.attemptLedgerId === undefined
           ? undefined
           : dependencies.newsSentimentForAttempt?.(input.attemptLedgerId, input.asOf)
+        const escalation = input.attemptLedgerId === undefined
+          ? undefined
+          : dependencies.escalationForAttempt?.(input.attemptLedgerId)
         const moduleVerdict = moduleGate({
           triggerKey: input.triggerKey,
           asOf: input.asOf,
           eventGroupId: input.eventGroupId,
           ...(newsSentiment === undefined ? {} : { newsSentiment }),
+          ...(escalation === undefined ? {} : { escalation }),
           ...(dependencies.newsAnalysisEnabledAt === undefined ? {} : { newsEnabledAt: dependencies.newsAnalysisEnabledAt() })
         })
         if (moduleVerdict.decision === 'skipped') {

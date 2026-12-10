@@ -67,14 +67,39 @@ describe('newsSentimentEventTriggers', () => {
     expect(markEscalationHandled).toHaveBeenCalledWith('item-9', '2026-12-11T04:42:00.000Z')
   })
 
-  it('does not mark a row handled when the capability is off or the row is stale', async () => {
+  it('still hands a stale row over — the gate refuses it and writes the ledger line', async () => {
+    // 2026-12-11：时新不再在生产者里判。提前丢掉的话，真库上连一条 skipped 账本行都不会有，
+    // 「被挡」与「没走到」就分不开。判据在模块闸，拒绝也落账本。
+    const stale = harness()
+    await stale.triggers.escalation({ ...triggerRow, publishedAt: '2026-12-11T00:00:00.000Z' })
+    expect(stale.requestAnalysis).toHaveBeenCalledTimes(1)
+    expect(stale.markEscalationHandled).toHaveBeenCalledWith('item-9', '2026-12-11T04:42:00.000Z')
+  })
+
+  it('does not mark a row handled when the capability is off', async () => {
     const disabled = harness({ state: 'disabled' })
     await disabled.triggers.escalation(triggerRow)
     expect(disabled.markEscalationHandled).not.toHaveBeenCalled()
+  })
 
-    const stale = harness()
-    await stale.triggers.escalation({ ...triggerRow, publishedAt: '2026-12-11T00:00:00.000Z' })
-    expect(stale.requestAnalysis).not.toHaveBeenCalled()
-    expect(stale.markEscalationHandled).not.toHaveBeenCalled()
+  it('keeps a named trace at the trigger and the verdict, and never swallows a failure', async () => {
+    const lines: Record<string, unknown>[] = []
+    const ok = newsSentimentEventTriggers({
+      requestAnalysis: vi.fn(async () => ({ state: 'queued' } as never)),
+      enabledAt: () => '2026-12-01T00:00:00.000Z',
+      log: line => lines.push(line as Record<string, unknown>)
+    })
+    await ok.escalation(triggerRow)
+    expect(lines.map(line => line.marker)).toEqual(['MI_NEWS_ESCALATION_TRIGGERED', 'MI_NEWS_ESCALATION_VERDICT'])
+    expect(lines[0]).toMatchObject({ itemId: 'item-9' })
+    expect(lines[1]).toMatchObject({ itemId: 'item-9', outcome: 'queued' })
+
+    const failing = newsSentimentEventTriggers({
+      requestAnalysis: vi.fn(async () => { throw new Error('job runtime down') }),
+      enabledAt: () => '2026-12-01T00:00:00.000Z',
+      log: line => lines.push(line as Record<string, unknown>)
+    })
+    await expect(failing.escalation(triggerRow)).resolves.toBeUndefined()
+    expect(lines.at(-1)).toMatchObject({ marker: 'MI_NEWS_ESCALATION_ENQUEUE_FAILED', itemId: 'item-9' })
   })
 })

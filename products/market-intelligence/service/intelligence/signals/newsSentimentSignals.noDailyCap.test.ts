@@ -103,9 +103,11 @@ describe('正文缺失升级（待升级表 → 信号）', () => {
     expect(signals[0]!.signal.dedupeKey).toBe('item:item-0')
   })
 
-  it('keeps the freshness window: a row published more than 3 hours ago is refused', async () => {
-    expect(await withEscalations([escalation(1, { publishedAt: '2026-12-09T05:00:00.000Z' })]).query({ asOf: at }))
-      .toHaveLength(0)
+  it('does not pre-judge freshness here — the module gate does, so a refusal still gets a ledger line', async () => {
+    // 2026-12-11：生产者提前丢掉超窗行，真库上就成了「4 行待升级、账本 0 条」。
+    const signals = await withEscalations([escalation(1, { publishedAt: '2026-12-09T05:00:00.000Z' })]).query({ asOf: at })
+    expect(signals).toHaveLength(1)
+    expect(signals[0]!.signal.ruleId).toBe('body-missing')
   })
 
   it('emits nothing when the table is empty, and the leg simply does not exist when it is not wired', async () => {

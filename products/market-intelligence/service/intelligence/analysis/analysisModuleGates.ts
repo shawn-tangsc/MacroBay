@@ -1,6 +1,6 @@
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { signalModuleOf } from './analysisTriggerSourcePolicy'
-import { decideNewsSentimentTrigger, newsSentimentEscalationTriggerKey, type NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
+import { decideNewsSentimentEscalation, decideNewsSentimentTrigger, newsSentimentEscalationTriggerKey, type NewsSentimentEscalationRow, type NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 
 /**
  * 模块闸：每个模块「该不该跑」的判断，按触发键分派（用户 2026-11-27 定）。
@@ -39,6 +39,11 @@ export type ModuleGateInput = Readonly<{
   newsSentiment?: NewsSentimentTriggerInput | 'missing'
   /** 自动分析启用时刻（冷启动闸的基准）；`undefined` 表示还没初始化，一律不跑。 */
   newsEnabledAt?: string
+  /**
+   * 正文缺失那条链的**升级行**（按账本行的 `item:<itemId>` 取）。只有升级规则会看它：
+   * 那条链上没有判定行，闸门要判时新与冷启动，唯一的输入就是这一行。
+   */
+  escalation?: NewsSentimentEscalationRow
 }>
 
 export type ModuleGateDecision =
@@ -77,7 +82,18 @@ export const analysisModuleGates = Object.freeze({
      * 判据已经在生产者那一层做完（时新、冷启动、按条目去重），闸门不再重判第二遍：这里只确认
      * 「这个键属于这条链」，其余交给预算与去重那两道。规则键只有一份来源（策略文件里的常量）。
      */
-    if (input.triggerKey === newsSentimentEscalationTriggerKey) return { decision: 'queued' }
+    if (input.triggerKey === newsSentimentEscalationTriggerKey) {
+      // 没有这一行就是装配错了（只有待升级表会投出这个键）——宁可炸，也不许把一条升级静默放掉。
+      if (input.escalation === undefined) throw new Error('analysis-news-escalation-unavailable')
+      const verdict = decideNewsSentimentEscalation({
+        row: input.escalation,
+        asOf: input.asOf,
+        enabledAt: input.newsEnabledAt
+      })
+      return verdict.decision === 'queued'
+        ? { decision: 'queued' }
+        : { decision: 'skipped', reasonCode: verdict.reasonCode }
+    }
     // 装配正常、账本行在，只是库里查不到这条判定：记一行可见的跳过，不让冻结作业失败。
     // 拒绝时 `analysisSignificanceGate` 会把这次尝试那一行翻成 skipped 并写上这个码，
     // 时间轴与卡片都读得到，额度也不再被白扣。
