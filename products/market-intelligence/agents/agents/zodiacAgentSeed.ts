@@ -7,7 +7,7 @@ import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbe
 import { seededInstructionsHash } from '@platform/ai/agent-platform/store/agentSeedInstructions'
 
 import { AGENT_ROLE_SEED_VERSION, agentRoleTableDigest, type AgentRole } from '../../contracts/agentRoles'
-import { zodiacPersonaText } from './zodiacPersonas'
+import { TONE_SCOPE_RULE, zodiacPersonaText } from './zodiacPersonas'
 import { renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
 import { renderPublicationWritingBlock } from '../../contracts/publicationWriting'
 import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } from './analystAgentSeed'
@@ -65,7 +65,8 @@ function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {
       description: role.description,
       instructions: [
         BYPASS_DATA_GUARD,
-        zodiacRolePersona(role, 'zh-CN')
+        zodiacRolePersona(role, 'zh-CN'),
+        TONE_SCOPE_RULE
       ].join('\n\n')
     },
     'en-US': {
@@ -73,7 +74,8 @@ function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {
       description: role.description,
       instructions: [
         BYPASS_DATA_GUARD,
-        zodiacRolePersona(role, 'en-US')
+        zodiacRolePersona(role, 'en-US'),
+        TONE_SCOPE_RULE
       ].join('\n\n')
     }
   }

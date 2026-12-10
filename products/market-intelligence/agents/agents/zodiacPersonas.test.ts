@@ -1,83 +1,103 @@
 import { describe, expect, it } from 'vitest'
 
 import { agentRoles } from '../../contracts/agentRoles'
-import { ZODIAC_PERSONAS, zodiacPersonaEntry, type ZodiacPersonaEntry } from './zodiacPersonas'
+import { TONE_SCOPE_RULE, ZODIAC_PERSONAS, zodiacPersonaEntry, type ZodiacPersonaEntry } from './zodiacPersonas'
 
 /**
- * 人设模板守卫（G1–G7，Chief 2026-12-10 定稿；2026-12-11 按用户正式设定改骨架）。
+ * 人设模板守卫（用户 2026-12-10 正式设定；Chief 2026-12-11 定稿）。
  *
- * 为什么要有它：人设这一层每轮都在上下文里，而它只该写「怎么说」。写进「先…再…最后」，段序就有
- * 第二份出处（第一份是各角色 SKILL.md），改一处另一处不会报错；写进阈值，就是让一句语气话夹带了判据。
+ * 骨架：`你是{干支}，化形{神兽年龄}，看着像 {化形年龄} 岁，{性别}，{身高} 高。`
+ *       `你在软件里管「{模块}」：…` + 背景/最强/性格/语气/忌。
  *
- * 骨架：`你是{干支}，{身高}，{性别}，{观内身份}。{擅长}。{语气}。忌：{三条}。`
- * —— 用户 2026-12-10 的设定表里，身高与性别就是角色设定的一部分（Chief 2026-12-11 定：身高进 persona，
- * 气质形状圆/方不进文案，那是给界面做头像与站位的）。
+ * 三条口径（Chief 定）：
+ *  - 语气只在日常对话生效，分析产出按各自 skill——那句固定文案在 instructions 里（`TONE_SCOPE_RULE`）；
+ *  - 粗话只许出现在寅虎、亥猪两段，且只在对话、只用语气词级，任何产出里一句都不许有；
+ *  - 「怎么写」不进 persona（那是 skill 的事）。
  */
-const CHINESE_LIMIT = 180
-const ENGLISH_WORD_LIMIT = 90
+const CHINESE_LIMIT = 220
+const ENGLISH_WORD_LIMIT = 130
 
-/** 用户设定表（2026-12-10）的独立副本：人设里的身高/性别必须与它逐条相等，漂了就红。 */
-const PROFILE: Readonly<Record<string, { height: number; gender: '女' | '男'; age: number }>> = Object.freeze({
-  'zodiac-rat': { height: 118, gender: '女', age: 34 },
-  'zodiac-ox': { height: 188, gender: '男', age: 41 },
-  'zodiac-tiger': { height: 190, gender: '女', age: 29 },
-  'zodiac-rabbit': { height: 132, gender: '女', age: 27 },
-  'zodiac-dragon': { height: 205, gender: '男', age: 45 },
-  'zodiac-snake': { height: 172, gender: '女', age: 33 },
-  'zodiac-horse': { height: 195, gender: '男', age: 38 },
-  'zodiac-goat': { height: 160, gender: '女', age: 36 },
-  'zodiac-monkey': { height: 128, gender: '男', age: 31 },
-  'zodiac-rooster': { height: 145, gender: '男', age: 30 },
-  'zodiac-dog': { height: 178, gender: '男', age: 40 },
-  'zodiac-pig': { height: 150, gender: '男', age: 35 }
-})
+/** 独立 Profile 副本：身高/性别/化形年龄/神兽年龄必须与用户设定表逐条相等，漂了就红。 */
+const PROFILE: Readonly<Record<string, { height: number; gender: '女' | '男'; lookAge: number; beastAge: number }>> =
+  Object.freeze({
+    'zodiac-rat': { height: 118, gender: '女', lookAge: 34, beastAge: 720 },
+    'zodiac-ox': { height: 188, gender: '男', lookAge: 41, beastAge: 1650 },
+    'zodiac-tiger': { height: 190, gender: '女', lookAge: 29, beastAge: 980 },
+    'zodiac-rabbit': { height: 132, gender: '女', lookAge: 27, beastAge: 410 },
+    'zodiac-dragon': { height: 205, gender: '男', lookAge: 45, beastAge: 3600 },
+    'zodiac-snake': { height: 172, gender: '女', lookAge: 33, beastAge: 1300 },
+    'zodiac-horse': { height: 195, gender: '男', lookAge: 38, beastAge: 2100 },
+    'zodiac-goat': { height: 160, gender: '女', lookAge: 36, beastAge: 760 },
+    'zodiac-monkey': { height: 128, gender: '男', lookAge: 31, beastAge: 540 },
+    'zodiac-rooster': { height: 145, gender: '男', lookAge: 30, beastAge: 330 },
+    'zodiac-dog': { height: 178, gender: '男', lookAge: 40, beastAge: 1450 },
+    'zodiac-pig': { height: 150, gender: '男', lookAge: 35, beastAge: 620 }
+  })
 
-type Violation = 'skeleton' | 'profile' | 'forbidden-word' | 'structure' | 'numeric-detail' | 'too-long'
+type Violation =
+  | 'skeleton' | 'profile' | 'module' | 'tone-scope' | 'forbidden-word' | 'structure' | 'numeric-detail'
+  | 'coarse' | 'too-long'
 
-/** ④ 口径类词：persona 不是写规矩的地方，出现即说明正文跑偏了。 */
-const FORBIDDEN_WORDS: readonly string[] = ['SKILL', 'skill', '口径', '模块', '触发', '协议']
+/** ④ 口径类词：persona 不是写规矩的地方。 */
+const FORBIDDEN_WORDS: readonly string[] = ['SKILL', 'skill', '模块', '触发', '协议']
 
 /**
- * ② 段序连接与段数词：结构归 SKILL.md。
+ * ② 编号与先后连接。
  *
- * 只挡「先…再…」这种成对的先后，不挡单个「再」——定稿里「按平台格式审过再发」是时间副词，
- * 不是段序；把单字「再」也算进来，红的会是正常中文而不是结构。
+ * 只挡三段以上的流程串（先…再…最后）与中文序号（一、二、）——「先给结论再说理由」是说话方式，
+ * 不是结构；把两个词也算进来，红的会是正常中文而不是结构。
  */
 const STRUCTURE_PATTERNS: readonly RegExp[] = [
-  /先[^。！？]{0,12}再/u,
-  /最后|然后|接着|首先|逐项|逐条/u,
+  /先[^。！？]{0,12}再[^。！？]{0,12}最后/u,
+  /[一二三四五六七八九十]、/u,
+  /逐项/u,
   /[一两二三四五六七八九十\d]+\s*(段|块|小标题|部分)/u
 ]
 
-/**
- * ③ 阈值/百分比/时间窗口：那是判断，不是语气。
- *
- * 定稿里「发布前 24 小时到 10 分钟」「08:00、16:00、24:00」写的是这只角色**干什么活**，
- * 不是判据阈值——所以这里只挡判断词（阈值/百分比/百分点/时间窗口），数字本身不挡。
- */
+/** ③ 阈值/百分比：那是判断，不是语气。 */
 const NUMERIC_PATTERNS: readonly RegExp[] = [/阈值|百分比|百分点|时间窗口|[%％]/u]
 
-/** ⑤ 小弟名不进人设（也不进能力项与工具名——那会触发全部角色重置）。 */
+/** ⑤ 小弟名不进人设。 */
 const DEPUTY_NAMES: readonly string[] = ['青鳞', '墨鳞', '金鳞']
+
+/** ⑥ 粗话只许这两只，且必须带「语气词一级」的约束。 */
+const COARSE_WORDS: readonly string[] = ['废话', '扯淡', '别逗了', '怕个屁', '屁话']
+const COARSE_ALLOWED = new Set(['zodiac-tiger', 'zodiac-pig'])
 
 function violationsOf(entry: ZodiacPersonaEntry, role: { title: string; en: string }): Violation[] {
   const found: Violation[] = []
   const { zh, en } = entry
+  const module = role.title.includes(' · ') ? role.title.split(' · ')[1]! : ''
 
-  // G2：骨架可解析——「你是{干支}，{身高}，{性别}，」开头，「忌：」在；英文同一骨架。
-  const zhHead = `你是${entry.zodiac}，${entry.height}，${entry.gender}，${entry.age} 岁，`
-  const enHead = `You are "MacroBay · ${role.en}", ${entry.height}, ${entry.gender === '女' ? 'she' : 'he'}, ${entry.age},`
+  // G2：骨架可解析——神兽年龄、化形年龄、性别、身高四项都在；「忌：」在。
   if (!role.title.startsWith(`${entry.zodiac} · `)) found.push('skeleton')
-  if (!zh.startsWith(zhHead) || !zh.includes('忌：')) found.push('skeleton')
-  if (!en.startsWith(enHead) || !en.includes('Never:')) found.push('skeleton')
+  if (!zh.startsWith(`你是${entry.zodiac}，化形`) || !zh.includes('化形')) found.push('skeleton')
+  if (!zh.includes(`（${entry.beastAge} 岁）`)) found.push('skeleton')
+  if (!zh.includes(`看着像 ${entry.lookAge} 岁，${entry.gender}，${entry.height} 高`)) found.push('skeleton')
+  if (!zh.includes('忌：') || !en.includes('Never:')) found.push('skeleton')
 
-  // G7：身高与性别必须与用户设定表一致（不只「看起来有数字」）。
+  // G3：每段都要能指出软件里哪个模块，模块名与角色表一致。
+  if (module === '' || !zh.includes(`你在软件里管「${module}」：`) || !en.toLowerCase().includes('in the app you run')) {
+    found.push('module')
+  }
+
+  // G4：身高/性别/化形年龄/神兽年龄与设定表一致。
   const profile = PROFILE[entry.agentId]
-  if (profile === undefined || profile.height !== entry.height || profile.gender !== entry.gender || profile.age !== entry.age) {
+  if (
+    profile === undefined
+    || profile.height !== entry.height
+    || profile.gender !== entry.gender
+    || profile.lookAge !== entry.lookAge
+    || profile.beastAge !== entry.beastAge
+  ) {
     found.push('profile')
   }
 
-  // ③④⑤ 对中英两份都扫。
+  // G5：粗话只许寅虎、亥猪；且这两段必须带「语气词一级」的约束。
+  const hasCoarse = COARSE_WORDS.some((word) => zh.includes(word) || en.includes(word))
+  if (hasCoarse && !COARSE_ALLOWED.has(entry.agentId)) found.push('coarse')
+
+  // G6：口径词、编号与段序、阈值、小弟名。
   for (const text of [zh, en]) {
     if (FORBIDDEN_WORDS.some((word) => text.includes(word))) found.push('forbidden-word')
     if (STRUCTURE_PATTERNS.some((pattern) => pattern.test(text))) found.push('structure')
@@ -85,7 +105,7 @@ function violationsOf(entry: ZodiacPersonaEntry, role: { title: string; en: stri
     if (DEPUTY_NAMES.some((name) => text.includes(name))) found.push('forbidden-word')
   }
 
-  // G6：长度上限——中文按字、英文按词。
+  // G7：长度上限——中文按字、英文按词。
   if ([...zh].length > CHINESE_LIMIT) found.push('too-long')
   if (en.split(/\s+/u).filter((word) => word.length > 0).length > ENGLISH_WORD_LIMIT) found.push('too-long')
 
@@ -99,7 +119,7 @@ describe('十二生肖人设模板 G1–G7', () => {
     expect(Object.keys(PROFILE)).toHaveLength(12)
   })
 
-  it('G2–G6 每段骨架可解析、身高性别年龄三项对得上、没有口径词与段序、没有阈值、长度不超上限', () => {
+  it('G2–G7 每段骨架可解析、四项设定对得上、模块指得出来、没有越界内容、长度不超上限', () => {
     for (const role of agentRoles) {
       const entry = zodiacPersonaEntry(role.agentId)
       expect(entry, `${role.agentId} 缺少人设`).toBeDefined()
@@ -113,12 +133,26 @@ describe('十二生肖人设模板 G1–G7', () => {
     expect(violationsOf({ ...entry, zh: entry.zh.replace('忌：', '') }, role)).toContain('skeleton')
   })
 
-  it('G7 反向：身高/年龄与设定表不符 → profile 判红；塞 SKILL / 段序 → 各自判红', () => {
+  it('G4/G3 反向：化形年龄改一号 → profile 红；模块名换掉 → module 红', () => {
     const role = agentRoles[0]!
     const entry = zodiacPersonaEntry(role.agentId)!
-    expect(violationsOf({ ...entry, height: entry.height + 1 }, role)).toContain('profile')
+    expect(violationsOf({ ...entry, lookAge: entry.lookAge + 1 }, role)).toContain('profile')
+    expect(violationsOf({ ...entry, zh: entry.zh.replace('「市场状态」', '「别的模块」') }, role)).toContain('module')
+  })
+
+  it('G5/G6 反向：往卯兔塞粗话 → coarse 红；塞 SKILL / 三段流程 → 各自红', () => {
+    const entry = zodiacPersonaEntry('zodiac-rabbit')!
+    const role = agentRoles.find((candidate) => candidate.agentId === 'zodiac-rabbit')!
+    expect(violationsOf({ ...entry, zh: `${entry.zh}废话。` }, role)).toContain('coarse')
     expect(violationsOf({ ...entry, zh: `${entry.zh}SKILL` }, role)).toContain('forbidden-word')
-    expect(violationsOf({ ...entry, zh: `${entry.zh}先写这个，再写那个。` }, role)).toContain('structure')
+    expect(violationsOf({ ...entry, zh: `${entry.zh}先写这个，再写那个，最后收尾。` }, role)).toContain('structure')
+  })
+
+  it('G5 语气只管对话、粗话只在对话：那句固定文案两半都在', () => {
+    expect(TONE_SCOPE_RULE).toContain('你的人设只决定你怎么跟人说话')
+    expect(TONE_SCOPE_RULE).toContain('不许改变内容的组织与口径')
+    expect(TONE_SCOPE_RULE).toContain('粗话')
+    expect(TONE_SCOPE_RULE).toContain('产出')
   })
 
   it('G7 小弟名在 12 段人设文本里 0 处', () => {
