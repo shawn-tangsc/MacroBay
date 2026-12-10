@@ -177,7 +177,10 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'news-sentiment', emoji: '🐵', zh: '申猴', en: 'Monkey',
     agentId: 'zodiac-monkey', title: '申猴 · 重点舆情',
-    description: '看六源新闻的极性与强度：强度 4–5 才自动解读，中低档只是背景。',
+    description: '看六源新闻的极性与强度，并负责两件工作：①重点舆情解读（触发式——本地模型判「值得深读」才接，'
+      + '出影响哪个市场、哪些读数印证、什么情况失效）；②定时巡热点（每 30 分钟一轮——看币安广场榜单的新进榜、'
+      + '掉榜、讨论数跃升，对本地模型判「值得深读」的话题出三段解读，把「值得发帖」的标出来供发帖线取用）。'
+      + '抓取不归它：抓取是脚本的活，它只做判读。',
     skillIds: ['news-sentiment-analysis-skill-v1'],
     toolIds: ['get_market_analysis_context', 'query_news_sentiment', 'get_news_sentiment_item', 'get_intelligence_timeline', 'get_evidence_excerpt', 'explain_figure'],
     order: '0900'
