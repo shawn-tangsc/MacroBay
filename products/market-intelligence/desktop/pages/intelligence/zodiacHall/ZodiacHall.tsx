@@ -140,7 +140,16 @@ const memberTone = (status: OxDivisionMemberStatus): 'ok' | 'info' | 'muted' | '
 export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const { feed, actors, activity, duty, detail, resolveText } = props
   const t = resolveText
-  const set = (key: string, params?: Record<string, string | number>): string => t(key, params)
+  /**
+   * 文案键 + 参数。**参数在这里自己替换一次**：上层的 `resolveText` 只做键解析、不认 `{count}`，
+   * 所以「{count} 条记录」曾原样印在界面上（2026-12-11 用户截图）。父层已经替换过也没有关系——
+   * 那时文案里没有花括号，这里是无操作。
+   */
+  const set = (key: string, params?: Record<string, string | number>): string => {
+    const raw = t(key, params)
+    if (params === undefined) return raw
+    return Object.entries(params).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), raw)
+  }
   const running = new Set((activity?.items ?? []).map((item) => item.workKey))
   /**
    * 「丑牛事业部」容器（用户 2026-12-10）：丑牛的动作与小弟都在这一组里，外层一条都不留。
