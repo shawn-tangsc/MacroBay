@@ -477,11 +477,30 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
   readLocale?: () => Promise<'zh-CN' | 'en-US'>
 }>): MacroCalendarInterpretationService {
   const now = deps.now ?? (() => new Date().toISOString())
+  /** 没试的那条一天只记一次（事件 × UTC 日 × 结果）：后台每 10 分钟重看同一批。 */
+  const interpretationNotAttemptedSeen = new Set<string>()
   const interpretation = createMacroCalendarInterpretationService({
     repository: deps.repository, database: deps.database,
     generator: createCalendarInterpretationGenerator({
       database: deps.database, now, invoke: deps.invoke,
-      count: (line) => deps.log?.('info', 'MI_CALENDAR_INTERPRETATION_USAGE', { ...line })
+      /**
+       * **「用了模型」和「没试」分成两条 marker**（2026-12-10 真机）：同一天内已失败过的事件，
+       * 生成器直接返回缓存失败、一次模型都没调。以前照样记 `USAGE ... state: failed`，
+       * 运维看到「有失败、没有运行」，分不清是调度坏了还是本来就没试。
+       *
+       * 没试的那条按 **事件 × UTC 日** 去重：后台补生成每 10 分钟重看同一批，不去重就是一天上百行。
+       */
+      count: (line) => {
+        if (line.attempted) {
+          deps.log?.('info', 'MI_CALENDAR_INTERPRETATION_USAGE', { ...line })
+          return
+        }
+        const day = new Date().toISOString().slice(0, 10)
+        const key = `${line.eventKey}|${day}|${line.state}`
+        if (interpretationNotAttemptedSeen.has(key)) return
+        interpretationNotAttemptedSeen.add(key)
+        deps.log?.('info', 'MI_CALENDAR_INTERPRETATION_NOT_ATTEMPTED', { ...line, day })
+      }
     }),
     now
   })
