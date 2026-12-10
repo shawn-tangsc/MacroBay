@@ -52,6 +52,85 @@ export const newsSentimentTriggerPolicy = Object.freeze({
 
 export const newsSentimentTriggerKey = `signal.${newsSentimentTriggerPolicy.moduleId}.${newsSentimentTriggerPolicy.ruleId}`
 
+/**
+ * 第二条升级路径的规则键：**正文缺失**（用户 2026-12-10：「正文没抓到的，直接上升到申猴」）。
+ *
+ * 为什么单独一个 ruleId 而不是复用 `strong-story`：这条链上没有判定行（评分侧故意不写），
+ * 也就没有 `deep_read`、没有极性强度。共用同一个键，账本会把「模型判值得深读」和「我们连正文
+ * 都没拿到」记成同一件事，读者与复盘都分不开。
+ */
+export const newsSentimentEscalationTriggerKey = `signal.${newsSentimentTriggerPolicy.moduleId}.body-missing`
+
+/**
+ * 升级路径的去重键：**按条目**（Chief 2026-12-10 拍 A）。
+ *
+ * 为什么不用 `storyKey`：正文缺失 → 不评分 → 模型没跑 → 没有实体 → 拼不出归并键。要求归并键就会
+ * 让这条链整个跑不起来；而同事件漏并的代价在实测里很小（一天 1 条量级，同一 item 才会重复升级）。
+ * `item:` 前缀让它与故事键不会撞。
+ */
+export function newsSentimentEscalationDedupeKey(itemId: string): string {
+  return `item:${itemId}`
+}
+
+export type NewsSentimentEscalationRow = Readonly<{
+  itemId: string
+  /** 升级那一行记下的发布时间。**缺了不许拿 `createdAt` 冒充**（Chief 2026-12-10）。 */
+  publishedAt?: string
+  /** 写那一行的时刻（= 抓不到正文的那一刻），只用来判冷启动。 */
+  createdAt: string
+}>
+
+export type NewsSentimentEscalationDecision =
+  | Readonly<{
+    decision: 'queued'
+    triggerKey: string
+    dedupeKey: string
+    reasonCode: 'escalated-body-missing'
+    /** `time-unknown`：这一行没有可读的发布时间，按既定口径放行，但账本要写明。 */
+    freshness: 'fresh' | 'time-unknown'
+  }>
+  | Readonly<{ decision: 'skipped'; reasonCode: 'sentiment-stale' | 'sentiment-before-enabled' }>
+
+/**
+ * 升级路径的判定：**时新与冷启动照旧**（Chief 2026-12-10：「不因为没正文就绕过时新」）。
+ *
+ * 三条口径写死在这里：
+ * 1. 有规范 UTC 的 `publishedAt`：发布超过 3 小时 → `sentiment-stale`，不许因为「正文缺失」放行；
+ * 2. `publishedAt` 读不出（字段没写、或不是规范 UTC）→ **放行**并标 `time-unknown`：
+ *    拿不到时间不许把一条真的该升级的条目永久锁死；但账本里必须看出「这次是按缺时间放行的」；
+ *    绝不拿 `createdAt` 冒充发布时间——那是「我们写这一行的时刻」，不是新闻发生的时刻。
+ * 3. 冷启动用 `createdAt` 判：自动分析还没启用时写下的升级行不补跑。
+ */
+export function decideNewsSentimentEscalation(input: Readonly<{
+  row: NewsSentimentEscalationRow
+  asOf: string
+  enabledAt: string | undefined
+}>): NewsSentimentEscalationDecision {
+  const { row, asOf, enabledAt } = input
+  const dedupeKey = newsSentimentEscalationDedupeKey(row.itemId)
+  if (enabledAt === undefined || !CANONICAL_UTC_MILLIS.test(enabledAt)) {
+    return { decision: 'skipped', reasonCode: 'sentiment-before-enabled' }
+  }
+  const createdAt = Date.parse(row.createdAt)
+  if (Number.isFinite(createdAt) && createdAt < Date.parse(enabledAt)) {
+    return { decision: 'skipped', reasonCode: 'sentiment-before-enabled' }
+  }
+  const published = row.publishedAt !== undefined && CANONICAL_UTC_MILLIS.test(row.publishedAt)
+    ? Date.parse(row.publishedAt)
+    : Number.NaN
+  if (!Number.isFinite(published)) {
+    return { decision: 'queued', triggerKey: newsSentimentEscalationTriggerKey, dedupeKey, reasonCode: 'escalated-body-missing', freshness: 'time-unknown' }
+  }
+  if (published < Date.parse(enabledAt)) return { decision: 'skipped', reasonCode: 'sentiment-before-enabled' }
+  const now = Date.parse(asOf)
+  if (!Number.isFinite(now)) return { decision: 'queued', triggerKey: newsSentimentEscalationTriggerKey, dedupeKey, reasonCode: 'escalated-body-missing', freshness: 'time-unknown' }
+  if (now - published > newsSentimentTriggerPolicy.freshnessWindowMs) {
+    return { decision: 'skipped', reasonCode: 'sentiment-stale' }
+  }
+  return { decision: 'queued', triggerKey: newsSentimentEscalationTriggerKey, dedupeKey, reasonCode: 'escalated-body-missing', freshness: 'fresh' }
+}
+
+
 /** 不过闸的原因。每一个都对应一条具体能改的事，不用一个泛码代替。 */
 export type NewsSentimentSkipReason =
   /** 本地小模型判过、明确说「不值得深读」（deep_read = no）。 */

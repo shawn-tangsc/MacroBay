@@ -38,6 +38,7 @@ import { setNewsSentimentAnalysisRepository } from './news-sentiment/newsSentime
 import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from './news-sentiment/newsAnalysisBaselineStore'
 import { setNewsSentimentAnalysisTrigger } from './news-sentiment/newsSentimentAutoAnalysisReader'
 import { createNewsSentimentSignalQuery, newsSentimentSignalOf, newsSentimentSignalWindow } from './signals/newsSentimentSignals'
+import { newsSentimentSignalReaders } from './signals/newsSentimentSignalReaders'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
 import type { createIntelligencePipeline } from './application/intelligencePipeline'
@@ -466,12 +467,8 @@ export function createIntelligenceRuntimes(input: {
   })
   /* 舆情这条腿：把「强到值得分析」的新闻喂进信号列表；闸不在这里，判据仍只有策略那一份。 */
   publicQueryService.addModuleSignalProducer(createNewsSentimentSignalQuery({
-    readRecent: (readInput) => {
-      const store = newsSentimentExposure.store
-      /* 库打不开就抛：挂载点把这条腿记成读取失败，不画成「市场很安静」。 */
-      if (store === undefined) throw new Error('news-sentiment-storage-unavailable')
-      return store.listLatestSentiment(readInput)
-    },
+    // 判定行与待升级行两个读口：同一张库、同一条「库打不开就抛」的规矩，抽在 readers 一处。
+    ...newsSentimentSignalReaders(() => newsSentimentExposure.store),
     /* 冷启动基线懒初始化：第一次扫描那一刻就是「什么时候打开的」，以后只读不改写。 */
     readBaseline: () => newsAnalysisBaseline?.read() ?? newsAnalysisBaseline?.init(new Date().toISOString())
   }))

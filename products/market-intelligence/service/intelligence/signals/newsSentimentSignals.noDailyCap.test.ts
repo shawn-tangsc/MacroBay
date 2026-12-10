@@ -75,3 +75,41 @@ describe('新闻线不设每日次数上限（观察期拦量不拦判据）', (
     expect(signals).toHaveLength(0)
   })
 })
+
+/**
+ * 第二条升级路径（用户 2026-12-10）：正文缺失的行在 `news_sentiment` 里**没有行**，
+ * 所以它们只能从待升级表来。这里钉三件事：全都入队、去重按条目、时新窗照旧。
+ */
+describe('正文缺失升级（待升级表 → 信号）', () => {
+  const escalation = (index: number, overrides: Readonly<Record<string, unknown>> = {}) => ({
+    itemId: `item-${index}`,
+    publishedAt: '2026-12-09T09:00:00.000Z',
+    createdAt: '2026-12-09T09:10:00.000Z',
+    ...overrides
+  })
+
+  const withEscalations = (rows: readonly unknown[]) => createNewsSentimentSignalQuery({
+    readRecent: () => [],
+    readBaseline: () => enabledAt,
+    readEscalations: () => rows as never
+  })
+
+  it('turns every pending row into one signal, keyed by item', async () => {
+    const rows = Array.from({ length: 40 }, (_, index) => escalation(index))
+    const signals = await withEscalations(rows).query({ asOf: at })
+    expect(signals).toHaveLength(40)
+    expect(signals[0]!.signal.ruleId).toBe('body-missing')
+    expect(new Set(signals.map(entry => entry.signal.dedupeKey)).size).toBe(40)
+    expect(signals[0]!.signal.dedupeKey).toBe('item:item-0')
+  })
+
+  it('keeps the freshness window: a row published more than 3 hours ago is refused', async () => {
+    expect(await withEscalations([escalation(1, { publishedAt: '2026-12-09T05:00:00.000Z' })]).query({ asOf: at }))
+      .toHaveLength(0)
+  })
+
+  it('emits nothing when the table is empty, and the leg simply does not exist when it is not wired', async () => {
+    expect(await withEscalations([]).query({ asOf: at })).toHaveLength(0)
+    expect(await queryWith([]).query({ asOf: at })).toHaveLength(0)
+  })
+})

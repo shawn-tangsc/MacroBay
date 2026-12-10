@@ -3,7 +3,7 @@ import { moduleSignalPolicy, signalTriggerKey } from '../../../contracts/moduleS
 import { tierOf } from '../../../contracts/newsSentimentTiers'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
-import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentTriggerPolicy } from '../analysis/newsSentimentTriggerPolicy'
+import { decideNewsSentimentEscalation, decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentTriggerPolicy, type NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**
@@ -28,6 +28,14 @@ export const NEWS_SENTIMENT_SCAN_LIMIT = 500
 /** 判定窗口：与触发判据的时新闸同一个数——读得比它宽，多读的都是注定要被丢掉的行。 */
 export const NEWS_SENTIMENT_SCAN_WINDOW_MS = newsSentimentTriggerPolicy.freshnessWindowMs
 
+/**
+ * 一次扫描最多读几条待升级行。
+ *
+ * 与判定行同一个口径：这是**读窗口的技术上限**，不是分析额度——放开额度不放开它。实测一天 1 条，
+ * 50 已经远大于真实量，超了也该先看是不是升级侧在反复写。
+ */
+export const NEWS_SENTIMENT_ESCALATION_READ_LIMIT = 50
+
 /** 信号按 15 分钟一桶（与盘口 tick 同一个粒度），窗口数由上面的毫秒数算出来，不写第二个 96。 */
 const NEWS_SENTIMENT_BUCKET_MS = 15 * 60 * 1_000
 const NEWS_SENTIMENT_WINDOW_BUCKETS = NEWS_SENTIMENT_SCAN_WINDOW_MS / NEWS_SENTIMENT_BUCKET_MS
@@ -44,6 +52,12 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
   readRecent: RecentNewsSentimentRead
   /** 自动分析启用时刻（冷启动闸的基准）；`undefined` 表示还没启用。 */
   readBaseline: () => string | undefined
+  /**
+   * 待升级表里还没处理的行（正文缺失 → 升申猴）。**缺省 = 这条腿不存在**（headless 与旧装配）。
+   *
+   * 读不到就让它抛，与 `readRecent` 同一条规矩：静默返回空会把「读失败」画成「没有待升级」。
+   */
+  readEscalations?: (limit: number) => readonly NewsSentimentEscalationRow[]
 }>): ModuleSignalQuery {
   return {
     async query({ asOf }) {
@@ -68,6 +82,13 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
         const signal = newsSentimentSignalOf(record, { asOf, enabledAt })
         if (signal === undefined) continue
         signals.push(signal)
+      }
+      // 第二条升级路径：正文缺失的条目（用户 2026-12-10「正文没抓到的，直接上升到申猴」）。
+      // 这些条目在 `news_sentiment` 里**没有行**，所以它们从来不是上面那个循环的一部分。
+      // 待升级表存在性由接线决定；没接（`readEscalations` 缺省）就等于这条腿不存在。
+      for (const row of deps.readEscalations?.(NEWS_SENTIMENT_ESCALATION_READ_LIMIT) ?? []) {
+        const escalation = newsSentimentEscalationSignalOf(row, { asOf, enabledAt })
+        if (escalation !== undefined) signals.push(escalation)
       }
       // 判定窗口固定 24 小时：牌子说的是「现在怎么样」，不跟卡片页签走。
       return withRuleWindow(signals, NEWS_SENTIMENT_WINDOW_BUCKETS)
@@ -109,4 +130,33 @@ export function newsSentimentSignalOf(
 /** 单条信号的窗口（事件驱动那条路只排一条，窗口仍按 24 小时算，与扫描同一份）。 */
 export function newsSentimentSignalWindow(signal: ModuleSignal): readonly SignalWithWindow[] {
   return withRuleWindow([signal], NEWS_SENTIMENT_WINDOW_BUCKETS)
+}
+
+/**
+ * 一条待升级行 → 一条模块信号（正文缺失那条路，2026-12-10）。
+ *
+ * 与 `newsSentimentSignalOf` 共用同一份判定函数家族，但**判据不同源**：这里没有判定行可读，
+ * 所以时新与冷启动由 `decideNewsSentimentEscalation` 按升级行自己的时间判，缺时间就放行并在
+ * 账本写明（`time-unknown`）。去重按条目（`item:<itemId>`），不要求归并键——理由见策略文件。
+ */
+export function newsSentimentEscalationSignalOf(
+  row: NewsSentimentEscalationRow,
+  input: Readonly<{ asOf: string; enabledAt: string | undefined }>
+): ModuleSignal | undefined {
+  const verdict = decideNewsSentimentEscalation({ row, asOf: input.asOf, enabledAt: input.enabledAt })
+  if (verdict.decision !== 'queued') return undefined
+  return {
+    version: moduleSignalPolicy.version,
+    moduleId: newsSentimentTriggerPolicy.moduleId,
+    ruleId: 'body-missing',
+    asset: null,
+    // 没有判定行就没有强度可读：这条的全部意义是「它该被深读，但我们没拿到正文」。
+    severity: 'high',
+    observedAt: row.publishedAt ?? row.createdAt,
+    cadence: { kind: 'intraday', bucketMs: NEWS_SENTIMENT_BUCKET_MS },
+    values: {},
+    dedupeKey: verdict.dedupeKey,
+    readiness: 'available',
+    triggerOwner: 'module-signal'
+  }
 }

@@ -99,7 +99,10 @@ const queuedRuleReasonCodes: readonly Readonly<{ moduleId: string; ruleIdPrefix:
   Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'sharp-move', code: 'market-state-sharp-move' }),
   Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'range-break', code: 'market-state-range-break' }),
   Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'reading-flip', code: 'market-state-reading-flip' }),
-  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'reading-no-match', code: 'market-state-no-match' })
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'reading-no-match', code: 'market-state-no-match' }),
+  // 新闻线第二条升级路径（正文缺失 → 升申猴，用户 2026-12-10）：读者与复盘要能一眼看出
+  // 「这次不是模型判值得深读，而是我们连正文都没拿到」。
+  Object.freeze({ moduleId: 'news-sentiment', ruleIdPrefix: 'body-missing', code: 'escalated-body-missing' })
 ])
 
 export const signalAnalysisPolicy = Object.freeze({

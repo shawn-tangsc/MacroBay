@@ -1,6 +1,6 @@
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { signalModuleOf } from './analysisTriggerSourcePolicy'
-import { decideNewsSentimentTrigger, type NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
+import { decideNewsSentimentTrigger, newsSentimentEscalationTriggerKey, type NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 
 /**
  * 模块闸：每个模块「该不该跑」的判断，按触发键分派（用户 2026-11-27 定）。
@@ -69,6 +69,15 @@ export const analysisModuleGates = Object.freeze({
    * 复制一份就是「同一件事两处描述」，改一边不改另一边不会报错。
    */
   'news-sentiment': (input: ModuleGateInput): ModuleGateDecision => {
+    /**
+     * 第二条升级路径（正文缺失，用户 2026-12-10）：这条链上**没有判定行**——评分侧故意不写——
+     * 所以 `newsSentiment` 必然是 `'missing'`。这里若照下面的分支走，会把每一条升级都判成
+     * 「判定读不到」，那条链就永远跑不起来。
+     *
+     * 判据已经在生产者那一层做完（时新、冷启动、按条目去重），闸门不再重判第二遍：这里只确认
+     * 「这个键属于这条链」，其余交给预算与去重那两道。规则键只有一份来源（策略文件里的常量）。
+     */
+    if (input.triggerKey === newsSentimentEscalationTriggerKey) return { decision: 'queued' }
     // 装配正常、账本行在，只是库里查不到这条判定：记一行可见的跳过，不让冻结作业失败。
     // 拒绝时 `analysisSignificanceGate` 会把这次尝试那一行翻成 skipped 并写上这个码，
     // 时间轴与卡片都读得到，额度也不再被白扣。

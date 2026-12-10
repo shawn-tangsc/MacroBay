@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
 import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
+import { analysisModuleGates } from './analysisModuleGates'
+import { queuedReasonCodeOf } from '../jobs/requestSignalAnalysis'
 import {
+  decideNewsSentimentEscalation,
   decideNewsSentimentTrigger,
   newsSentimentDedupeKey,
   newsSentimentEligible,
+  newsSentimentEscalationTriggerKey,
   newsSentimentTriggerKey,
+  type NewsSentimentEscalationRow,
   type NewsSentimentTriggerInput
 } from './newsSentimentTriggerPolicy'
 
@@ -140,5 +145,68 @@ describe('newsSentimentDedupeKey', () => {
     // 同一条新闻重新评分换了 itemId，归并键不变——去重键也不许变。
     expect(newsSentimentDedupeKey({ ...strong, publishedAt: '2026-11-27T07:31:00.000Z' })).toBe('story:2026-11-27:item-rss:guid:614afcd7')
     expect(newsSentimentDedupeKey({ ...strong, storyKey: undefined })).toBeUndefined()
+  })
+})
+
+/**
+ * 第二条升级路径（用户 2026-12-10：正文缺失直接升申猴）。
+ *
+ * 与上面那条链的关键区别：这里**没有判定行**（评分侧故意不写），所以既没有 `deep_read` 也没有
+ * 极性强度。去重按条目（Chief 拍 A），时新与冷启动照旧——不因为「没正文」就绕过时新。
+ */
+describe('decideNewsSentimentEscalation', () => {
+  const row = (overrides: Partial<NewsSentimentEscalationRow> = {}): NewsSentimentEscalationRow => ({
+    itemId: 'item-rss:guid:abc',
+    publishedAt: '2026-11-27T07:30:00.000Z',
+    createdAt: '2026-11-27T07:40:00.000Z',
+    ...overrides
+  })
+
+  it('queues a pending row whose story is still fresh, keyed by item', () => {
+    expect(decideNewsSentimentEscalation({ row: row(), asOf, enabledAt })).toEqual({
+      decision: 'queued',
+      triggerKey: 'signal.news-sentiment.body-missing',
+      dedupeKey: 'item:item-rss:guid:abc',
+      reasonCode: 'escalated-body-missing',
+      freshness: 'fresh'
+    })
+  })
+
+  it('refuses a row older than the freshness window — a missing body is not a reason to skip the window', () => {
+    expect(decideNewsSentimentEscalation({ row: row({ publishedAt: '2026-11-27T02:00:00.000Z' }), asOf, enabledAt }))
+      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-stale' })
+  })
+
+  it('lets a row with no readable publication time through, and says so', () => {
+    // 拿不到时间不许把一条真该升级的条目永久锁死；但也不许拿 createdAt 冒充发布日期。
+    expect(decideNewsSentimentEscalation({ row: row({ publishedAt: undefined }), asOf, enabledAt }))
+      .toMatchObject({ decision: 'queued', freshness: 'time-unknown' })
+    expect(decideNewsSentimentEscalation({ row: row({ publishedAt: '2026-11-27 07:30' }), asOf, enabledAt }))
+      .toMatchObject({ decision: 'queued', freshness: 'time-unknown' })
+  })
+
+  it('refuses rows written before automatic analysis was switched on', () => {
+    expect(decideNewsSentimentEscalation({
+      row: row({ publishedAt: '2026-11-27T07:30:00.000Z', createdAt: '2026-11-26T00:00:00.000Z' }), asOf, enabledAt
+    })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
+    expect(decideNewsSentimentEscalation({ row: row(), asOf, enabledAt: undefined }))
+      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
+  })
+
+  it('keeps the escalation rule on its own trigger key', () => {
+    expect(newsSentimentEscalationTriggerKey).toBe('signal.news-sentiment.body-missing')
+    expect(isSignalTriggerKey(newsSentimentEscalationTriggerKey)).toBe(true)
+    // 与深读那条链不同键：账本里「模型判值得深读」和「我们没拿到正文」必须是两件事。
+    expect(newsSentimentEscalationTriggerKey).not.toBe(newsSentimentTriggerKey)
+  })
+
+  it('crosses the module gate without a judgment row, and lands under its own ledger code', () => {
+    // 这条链上没有判定行（评分侧不写），照普通分支走会被判成「判定读不到」，整条链跑不起来。
+    expect(analysisModuleGates['news-sentiment']({
+      triggerKey: newsSentimentEscalationTriggerKey, asOf, eventGroupId: 'group-1'
+    })).toEqual({ decision: 'queued' })
+    // 账本原因码：读者与复盘要能看出「这次不是模型说值得深读，而是我们没拿到正文」。
+    expect(queuedReasonCodeOf({ moduleId: 'news-sentiment', ruleId: 'body-missing', severity: 'high' }))
+      .toBe('escalated-body-missing')
   })
 })
