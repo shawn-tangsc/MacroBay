@@ -52,6 +52,8 @@ export type TelegramNormalizedUpdate = {
   replyToProviderMessageId?: string
   /** 被引用那条的原文（Telegram 随回复一起给）；来源角色查不到时也靠它。 */
   replyToProviderText?: string
+  /** 被引用那条是不是本 bot 发的。 */
+  replyToFromBot?: boolean
   eventKey: string
   messageKey: string
   conversationKey: string

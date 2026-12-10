@@ -69,6 +69,16 @@ export type ChannelAnswerOutcome =
   | { ok: false; kind: ChannelAnswerFailureKind; detail?: string }
 
 /** 交给外接应答源时用的路由（由注入方按 `channelDsBotBinding` 决定，这里只执行）。 */
+/**
+ * 「这条回复为什么没解析到来源」（2026-12-10）：三件事必须分开，否则日志只会说「查不到」。
+ * - `push-record`：按推送记录查到了，归属到那个角色；
+ * - `not-recorded`：这一类消息我们**压根不记**上游 id（普通回答、成稿直投）——预期内；
+ * - `missing`：连被引用那条是谁发的都拿不到，判不了归属——这才是真缺口。
+ */
+export type ReplyLookup = 'push-record' | 'not-recorded' | 'missing'
+
+export type ReplyContextResult = Readonly<{ kind: 'resolved' | 'unresolved'; text: string; lookup: ReplyLookup }>
+
 export type ChannelAnswerPlan = Readonly<{
   conversationKey: string
   botName?: string
@@ -125,11 +135,13 @@ export class ChannelInboundExecutionCoordinator {
       channelId: string
       replyToProviderMessageId: string
       replyToProviderText?: string
-    }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string }> | { kind: 'resolved' | 'unresolved'; text: string }
+      /** 被引用那条是不是本 bot 发的：装配层据此分清「预期查不到」与「真缺口」。 */
+      replyToFromBot?: boolean
+    }) => Promise<ReplyContextResult> | ReplyContextResult
     /** 回复关联的审计：解析到 / 解析不到各一条，不许静默。 */
     onReplyTarget?: (event:
-      | { kind: 'resolved'; replyToProviderMessageId: string }
-      | { kind: 'unresolved'; replyToProviderMessageId: string }
+      | { kind: 'resolved'; replyToProviderMessageId: string; lookup: ReplyLookup }
+      | { kind: 'unresolved'; replyToProviderMessageId: string; lookup: ReplyLookup }
       /** 每次入站都会回调一条：没有 replyTo 也要说一声，否则「为什么没解析」永远查不出。 */
       | { kind: 'no-reply-to' }) => void
     /** 诊断出口（可选）：入站到投递之间每一处「不走了」都要留一行，不许静默。 */
@@ -238,10 +250,11 @@ export class ChannelInboundExecutionCoordinator {
         const context = await this.deps.replyContext({
           channelId: owner.channelId,
           replyToProviderMessageId: replyTo,
-          ...(payload.replyToProviderText === undefined ? {} : { replyToProviderText: payload.replyToProviderText })
+          ...(payload.replyToProviderText === undefined ? {} : { replyToProviderText: payload.replyToProviderText }),
+          ...(payload.replyToFromBot === undefined ? {} : { replyToFromBot: payload.replyToFromBot })
         })
         replyBlock = context.text
-        this.deps.onReplyTarget?.({ kind: context.kind, replyToProviderMessageId: replyTo })
+        this.deps.onReplyTarget?.({ kind: context.kind, replyToProviderMessageId: replyTo, lookup: context.lookup })
       }
       const modelText = replyBlock === undefined ? turn.text : `${turn.text}\n\n${replyBlock}`
 

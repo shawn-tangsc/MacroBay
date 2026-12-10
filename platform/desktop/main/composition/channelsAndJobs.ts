@@ -61,6 +61,7 @@ import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
 import { createChannelAnswerSourceForChannels } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
 import { wireChannelLateReplies } from './channelLateReplyWiring'
+import { replyLinkLogFields } from './channelInboundLog'
 import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 
 /**
@@ -237,13 +238,8 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
       agentNameOf: async (agentId) => (await agentStore.getState()).agents.find((agent) => agent.id === agentId)?.name,
       getLanguage: async () => (await settingsStore.get()).language
     }),
-    // 每次入站一行：是回复吗、解不解析得到来源。没有这一行时，「为什么没解析」只能靠猜。
-    onReplyTarget: (event) => log('info', 'channel.inbound-reply-link', {
-      hasReplyTo: event.kind !== 'no-reply-to',
-      resolved: event.kind === 'resolved',
-      ...(event.kind === 'no-reply-to' ? {} : { replyToProviderMessageId: event.replyToProviderMessageId }),
-      ...(event.kind === 'unresolved' ? { reason: 'source-not-found' } : {})
-    }),
+    // 每次入站一行：是回复吗、解不解析得到来源、查不到属于哪一种（字段在 channelInboundLog）。
+    onReplyTarget: (event) => log('info', 'channel.inbound-reply-link', replyLinkLogFields(event)),
     failureText: async (kind, reason) => channelFailureText({ kind, reason, language: (await settingsStore.get()).language })
   })
   const channelInboundExecutionRunner = new ChannelInboundExecutionRunner({

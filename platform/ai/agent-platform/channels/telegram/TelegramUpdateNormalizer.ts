@@ -33,6 +33,14 @@ export function normalizeTelegramUpdate(update: TelegramUpdate, botUsername?: st
     : undefined
   // 被引用那条的原文：**不知道来源角色也该知道他在回什么**（用户 2026-12-07 真机）。
   const replyToText = (message.reply_to_message?.text ?? message.reply_to_message?.caption)?.slice(0, 64 * 1024)
+  const quotedFrom = message.reply_to_message?.from
+  // 被引用者是「本 bot 自己」还是「别的（人或别的 bot）」：知道是别人就记 false，
+  // 完全拿不到作者才是 undefined（那才是判不了归属）。
+  const replyToFromBot = quotedFrom === undefined
+    ? undefined
+    : quotedFrom.is_bot === true && botUsername !== undefined
+      ? quotedFrom.username?.toLowerCase() === botUsername.toLowerCase()
+      : false
   const userLabel = (message.from?.first_name ?? message.from?.username ?? '').trim().slice(0, 128)
   return {
     eventKey: `telegram:update:${update.update_id}`,
@@ -45,6 +53,7 @@ export function normalizeTelegramUpdate(update: TelegramUpdate, botUsername?: st
     ...(text ? { text } : {}),
     ...(replyToProviderMessageId === undefined ? {} : { replyToProviderMessageId }),
     ...(replyToText === undefined || replyToText.trim().length === 0 ? {} : { replyToProviderText: replyToText }),
+    ...(replyToFromBot === undefined ? {} : { replyToFromBot }),
     ...(attachments.length ? { attachments } : {})
   }
 }

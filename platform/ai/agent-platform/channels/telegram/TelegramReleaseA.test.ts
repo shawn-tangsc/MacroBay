@@ -36,6 +36,8 @@ describe('Telegram Release A contracts', () => {
       }
     }, 'relaybot')
     expect(replyToBot?.mentionedBot).toBe(true)
+    // 同一条事实还要能告诉派发层「被引用的是我们自己发的」——三种「查不到」靠它分开。
+    expect(replyToBot?.replyToFromBot).toBe(true)
     // 被引用那条是别人发的 → 不算对我说话（不许抢答）。
     const replyToOther = normalizeTelegramUpdate({
       update_id: 22,
@@ -48,6 +50,7 @@ describe('Telegram Release A contracts', () => {
       }
     }, 'relaybot')
     expect(replyToOther?.mentionedBot).toBe(false)
+    expect(replyToOther?.replyToFromBot).toBe(false)
     // 同一条里 @ 了别的角色 → 不抢答。
     const replyToBotButMentionsOther = normalizeTelegramUpdate({
       update_id: 24,

@@ -199,6 +199,7 @@ export class TelegramPollingHost {
         // （2026-12-07 真机：Telegram 给了 reply_to_message，前端日志却是 hasReplyTo:false）。
         ...(fact.replyToProviderMessageId === undefined ? {} : { replyToProviderMessageId: fact.replyToProviderMessageId }),
         ...(fact.replyToProviderText === undefined ? {} : { replyToProviderText: fact.replyToProviderText }),
+        ...(fact.replyToFromBot === undefined ? {} : { replyToFromBot: fact.replyToFromBot }),
         ...(attachments ? { attachments } : {}),
         acknowledge: async () => {
           if (this.deps.signal.aborted || !this.deps.offsets.commitIfCurrent(this.deps.channelId, this.deps.generation, update.update_id + 1)) {

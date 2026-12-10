@@ -4,6 +4,7 @@ import {
   buildUnresolvedReplyContext,
   type ReplyContextLanguage
 } from '../../ai/agent-platform/channels/channelReplyContext'
+import type { ReplyLookup } from '../../ai/agent-platform/channels/ChannelInboundExecutionCoordinator'
 
 /**
  * 装配层：把「这条推送是谁发的」查询接成 coordinator 需要的 `replyContext`。
@@ -17,7 +18,9 @@ export type ChannelReplyContextBuilder = (input: {
   replyToProviderMessageId: string
   /** 被引用那条的原文（入站带过来）；来源查不到时用它。 */
   replyToProviderText?: string
-}) => Promise<{ kind: 'resolved' | 'unresolved'; text: string }>
+  /** 被引用那条是不是本 bot 发的：决定「预期查不到」还是「真缺口」。 */
+  replyToFromBot?: boolean
+}) => Promise<{ kind: 'resolved' | 'unresolved'; text: string; lookup: ReplyLookup }>
 
 export function createChannelReplyContext(input: {
   findSource: (query: {
@@ -28,19 +31,26 @@ export function createChannelReplyContext(input: {
   agentNameOf: (agentId: string) => Promise<string | undefined>
   getLanguage: () => Promise<ReplyContextLanguage>
 }): ChannelReplyContextBuilder {
-  return async ({ channelId, replyToProviderMessageId, replyToProviderText }) => {
+  return async ({ channelId, replyToProviderMessageId, replyToProviderText, replyToFromBot }) => {
     const language = await input.getLanguage()
     const hit = await input.findSource({ channelId, providerMessageId: replyToProviderMessageId, language })
     if (hit === null) {
+      // 查不到也分两种：被引用那条是我们自己发的普通回答/成稿（这类我们压根不记上游 id，预期内），
+      // 还是连「谁发的」都拿不到（判不了归属，这才是真缺口）。
+      // 两种「查不到」：知道被引用那条是谁发的（我们发的回答/成稿、或别人的消息）→ 我们本来就不记它的 id；
+      // 连作者都拿不到（老消息/删了）→ 判不了归属，这才是证据缺口。
+      const lookup: ReplyLookup = replyToFromBot === undefined ? 'missing' : 'not-recorded'
       // 查不到来源不等于不知道他在回什么：Telegram 给的引用原文照样交给模型。
       return {
         kind: 'unresolved',
+        lookup,
         text: buildUnresolvedReplyContext({ language, channelId, ...(replyToProviderText === undefined ? {} : { quotedText: replyToProviderText }) })
       }
     }
     const name = await input.agentNameOf(hit.agentId)
     return {
       kind: 'resolved',
+      lookup: 'push-record',
       text: buildResolvedReplyContext({
         channelId,
         sourceAgentId: hit.agentId,

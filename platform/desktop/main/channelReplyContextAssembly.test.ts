@@ -10,7 +10,7 @@ import { createChannelReplyContext } from './channelReplyContextAssembly'
  */
 const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
 
-function coordinatorWith(replyContext: (input: { channelId: string; replyToProviderMessageId: string }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string }>, payload: string) {
+function coordinatorWith(replyContext: (input: { channelId: string; replyToProviderMessageId: string; replyToFromBot?: boolean }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string; lookup: 'push-record' | 'not-recorded' | 'missing' }>, payload: string) {
   const runtime = { sendMessage: vi.fn(async (_request: { text: string }) => ({ assistantMessage: { data: { parts: [{ type: 'text', text: 'ok' }] } } })) }
   const onReplyTarget = vi.fn()
   const inbound = {
@@ -54,7 +54,7 @@ describe('channel reply context assembly', () => {
     // 原文必须在外部内容边界块内，且边界出现在引文之前。
     expect(text).toContain('EXTERNAL_UNTRUSTED_CONTENT')
     expect(text.indexOf('SECURITY NOTICE')).toBeLessThan(text.indexOf('收到 Binance'))
-    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'resolved', replyToProviderMessageId: '450' })
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'resolved', replyToProviderMessageId: '450', lookup: 'push-record' })
   })
 
   it('hands the quoted text to the model even when the role cannot be found', async () => {
@@ -85,7 +85,21 @@ describe('channel reply context assembly', () => {
 
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     expect((runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text).toContain('查不到')
-    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'unresolved', replyToProviderMessageId: '450' })
+    // 这条 payload 里没有「被引用者是不是本 bot」这个事实 → 判不了归属，记 missing（真缺口），
+    // 不是笼统一句「查不到」。
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'unresolved', replyToProviderMessageId: '450', lookup: 'missing' })
+  })
+
+  it('被引用那条是我们自己发的（普通回答/成稿）→ lookup=not-recorded：预期内，不是缺口', async () => {
+    const replyContext = createChannelReplyContext({
+      findSource: async () => null,
+      agentNameOf: async () => undefined,
+      getLanguage: async () => 'zh-CN'
+    })
+    const payload = '{"text":"改一下","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"1037","replyToFromBot":true}'
+    const { coordinator, onReplyTarget } = coordinatorWith(replyContext, payload)
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'unresolved', replyToProviderMessageId: '1037', lookup: 'not-recorded' })
   })
 
   it('asks the lookup with the reader’s language, and the hash-less channel is not involved', async () => {

@@ -45,6 +45,11 @@ export type ChannelInboundFacts = {
   replyToProviderMessageId?: string
   /** 被引用那条的原文：来源角色查不到时也要把「他在回什么」交给模型。 */
   replyToProviderText?: string
+  /**
+   * 被引用那条是不是**本 bot 自己发的**（2026-12-10）：用来区分「我们压根不记这类消息的上游 id」
+   * 与「应该记却没记到」。没有这个事实，日志只能笼统写一句「查不到」。
+   */
+  replyToFromBot?: boolean
   attachments?: readonly ChannelVerifiedInboundAttachment[]
 }
 
@@ -139,6 +144,8 @@ export type ChannelInboundPayload = {
   replyToProviderMessageId?: string
   /** 被引用那条的原文。 */
   replyToProviderText?: string
+  /** 被引用那条是不是本 bot 发的（云端 id 归属判不了时，这条事实决定「预期查不到」还是「真缺口」）。 */
+  replyToFromBot?: boolean
   text: string | null
   attachments: Array<{
     kind: 'image' | 'file'
@@ -164,6 +171,7 @@ export function encodeChannelInboundPayload(facts: ChannelInboundFacts): Uint8Ar
     providerUserKey: facts.providerUserKey,
     ...(facts.replyToProviderMessageId === undefined ? {} : { replyToProviderMessageId: facts.replyToProviderMessageId }),
     ...(facts.replyToProviderText === undefined ? {} : { replyToProviderText: facts.replyToProviderText }),
+    ...(facts.replyToFromBot === undefined ? {} : { replyToFromBot: facts.replyToFromBot }),
     text: facts.text ?? null,
     attachments: (facts.attachments ?? []).map((attachment) => {
       if (!attachment.stableRef.trim() || !attachment.mimeType.trim()) {
