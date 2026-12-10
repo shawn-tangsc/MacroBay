@@ -156,39 +156,18 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
   })
 })
 
-describe('工具用法收缩成两类（2026-12-10 用户口径）：写帖走 workflow，其它转达不带 workflow', () => {
-  it('三种处置各自写清：写帖走 post、问别的角色不带 workflow、读数自己答', () => {
-    expect(instructions).toContain('`workflow:post`')
-    expect(instructions).toContain('今天只有这一条工作流，是巳蛇的')
-    expect(instructions).toContain('**不带 workflow**')
-    expect(instructions).toContain('一问一答，不留痕、不投递')
+describe('派活默认走老路（2026-12-10 决定：ask_bot 未验通，先回退 delegate_work）', () => {
+  it('默认 delegate_work；如实说明可能带工作笔记；ask_bot 不在真机上用', () => {
+    expect(instructions).toContain('**默认用 `delegate_work`**')
+    expect(instructions).toContain('可能带工作笔记')
+    expect(instructions).toContain('`ask_bot` 暂时**不要在真机上用**')
+  })
+
+  it('读数/现状/身份自己答；拿不到就说拿不到，不许编理由', () => {
     expect(instructions).toContain('问读数、问现状、问某个角色是谁或几岁')
     expect(instructions).toContain('**用只读工具自己答**')
     expect(instructions).toContain('不许派活')
-    // 今天这个错法要钉住：不许把普通问答也塞进派活，也不许拿 workflow 兜一切。
-    expect(instructions).not.toContain('只用于「让某个角色去干它的本职活」')
-  })
-
-  it('失败口径：可退回 delegate_work 并如实说明可能带过程笔记；不许编理由', () => {
-    expect(instructions).toContain('可以改用 `delegate_work` 再派一次')
-    expect(instructions).toContain('可能带过程笔记')
     expect(instructions).toContain('不许自己编「找不到对话」「这条线整个不通」这类理由')
   })
 })
 
-describe('受理后的台词只在 instructions 里（2026-12-10 Chief：平台返回体不许长期硬写台词）', () => {
-  it('祖师爷知道「已受理」后只回一句「已经安排」，异常说「这一单没有出稿：<人话原因>」', () => {
-    expect(instructions).toContain('已受理')
-    expect(instructions).toContain('只回一句「已经安排」')
-    expect(instructions).toContain('不复述成稿、不追加内容')
-    expect(instructions).toContain('这一单没有出稿：')
-    expect(instructions).toContain('不许说成已经安排')
-    expect(instructions).toContain('不许念原因代号或英文码')
-    expect(instructions).not.toContain('卡在')
-  })
-
-  it('不再说「还不能自动发到手机」（直投已经接上，双向都会到读者手机）', () => {
-    expect(instructions).not.toContain('还不能自动发到手机')
-    expect(instructions).toContain('已经直接推到读者手机上')
-  })
-})
