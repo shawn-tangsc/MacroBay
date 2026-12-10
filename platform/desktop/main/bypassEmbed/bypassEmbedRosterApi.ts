@@ -10,7 +10,8 @@ import {
   resetRoleSessionsNow,
   type DsBotStartupOnceDeps
 } from './bypassEmbedDsBotStartupOnce'
-import type { BypassRosterIpcApi } from './bypassEmbedRosterIpc'
+import type { BypassPendingItem, BypassRosterIpcApi } from './bypassEmbedRosterIpc'
+import type { RosterPendingItem } from './bypassEmbedDsBotRosterInspect'
 import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
 import { readRosterMap, sessionDirBytes, sessionDirExists } from './bypassEmbedDsBotRoster'
 
@@ -59,14 +60,14 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
     list: () => {
       try {
         const deps = depsFor('')
-        return {
-          rows: listRosterRoles(deps).map(({ roleId, name, sessionBytes }) => ({ roleId, name, sessionBytes })),
-          pending: inspectRoster(deps).length
-        }
+        const rows = listRosterRoles(deps).map(({ roleId, name, sessionBytes }) => ({ roleId, name, sessionBytes }))
+        const pending = pendingItems(inspectRoster(deps), rows.map((row) => row.roleId))
+        return { rows, pending, pendingCount: pending.length }
       } catch (error) {
         return {
           rows: [],
-          pending: 0,
+          pending: [],
+          pendingCount: 0,
           failure: { kind: 'roster-unreadable', detail: error instanceof Error ? error.message : 'unknown' }
         }
       }
@@ -95,6 +96,45 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
       return await applyRosterNow(depsFor(url))
     }
   }
+}
+
+/** 检查项的 kind → 界面那一格说的话（'channel-bot' 就是祖师爷的人设/权限变了）。 */
+function changesOf(kind: RosterPendingItem['kind']): BypassPendingItem['changes'][number][] {
+  switch (kind) {
+    case 'instructions':
+    case 'channel-bot':
+      return ['instructions']
+    case 'avatar':
+      return ['avatar']
+    case 'create':
+      return ['create']
+    case 'retire':
+      return ['retire']
+  }
+}
+
+/**
+ * 待应用明细：同一角色多项合成一条，`listed` 说明它在不在下方那 12 行里。
+ * 今天检查项来自 `inspectRoster`（人设/头像/建/退役/祖师爷）；能力与工具清单的差异在启动时
+ * 已由快照比对自动应用，走到这里说明那次应用失败了——那一档由启动日志记，不在这里重复算。
+ */
+export function pendingItems(
+  items: readonly RosterPendingItem[],
+  listedRoleIds: readonly string[]
+): BypassPendingItem[] {
+  const listed = new Set(listedRoleIds)
+  const merged = new Map<string, { name: string; changes: Set<BypassPendingItem['changes'][number]> }>()
+  for (const item of items) {
+    const entry = merged.get(item.roleId) ?? { name: item.name, changes: new Set() }
+    for (const change of changesOf(item.kind)) entry.changes.add(change)
+    merged.set(item.roleId, entry)
+  }
+  return [...merged.entries()].map(([roleId, entry]) => ({
+    roleId,
+    name: entry.name,
+    changes: [...entry.changes],
+    listed: listed.has(roleId)
+  }))
 }
 
 /** 只给测试与调试：花名册映射当前指向（不暴露给渲染层）。 */

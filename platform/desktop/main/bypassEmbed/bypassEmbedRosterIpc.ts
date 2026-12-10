@@ -20,10 +20,24 @@ export type BypassRoleRow = {
   sessionBytes: number | undefined
 }
 
+/**
+ * 待应用的一条（2026-12-10 用户：不要只说「1 项」，要说清**是谁、变了什么**）。
+ * `listed: false` = 它不在下面那 12 行里（祖师爷 / 小道童），界面要标一句「不在下方列表」。
+ */
+export type BypassPendingItem = {
+  roleId: string
+  name: string
+  /** 变了什么；同一角色多项会合并成一条。 */
+  changes: readonly ('instructions' | 'avatar' | 'capabilities' | 'tools' | 'create' | 'retire')[]
+  listed: boolean
+}
+
 export type BypassRolesSnapshot = {
   rows: readonly BypassRoleRow[]
-  /** 与清单的差异条数；0 = 无需「应用」。 */
-  pending: number
+  /** 待应用明细；空数组 = 无需「应用」（界面整块不出现，不摆「0 项」）。 */
+  pending: readonly BypassPendingItem[]
+  /** 兼容旧界面：条数 == pending.length，新界面请用 pending 本身。 */
+  pendingCount: number
   failure?: { kind: string; detail: string }
 }
 
