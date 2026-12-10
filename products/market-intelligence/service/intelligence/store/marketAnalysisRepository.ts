@@ -97,6 +97,8 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     workLogWrites: workLogPoints,
     /** 殿的读口（只读三件）：IPC 只注册 list/detail 两个方法，写不出去。 */
     workLogRead: stores.workLog,
+    /** 写者本体：产品内部（`ask_bot` 记录落库）用，不进 IPC。 */
+    workLogStore: stores.workLog,
     analysisIo,
     records,
     retry,
