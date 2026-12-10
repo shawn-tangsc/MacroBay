@@ -14,7 +14,7 @@ import {
   ensureDsBotRoster
 } from './bypassEmbedDsBotRoster'
 import { BYPASS_DATA_GUARD } from './bypassEmbedPresets'
-import { CHIEF_NAME, buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
+import { CHIEF_NAME, buildChannelBotInstructions, buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
 
 /**
  * 这一笔的判据都在这里：走真路径、幂等、三种失败分开、**没有会话目录就不算成功**。
@@ -72,6 +72,14 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(rabbit.instructions).toContain('`mcp__macrobay__get_latest_conclusion`')
     // 短名不许单独出现（否则模型会去点一个不存在的工具）。
     expect(rabbit.instructions).not.toContain('`get_daily_pulse`')
+  })
+
+  it('派活工具的名字写成模型真能点到的全名（mcp__ask-bot__ask_bot），不是业务短名', () => {
+    // 2026-12-10 真机：能力项挂的 MCP 工具在会话里叫 `mcp__<能力名>__<工具名>`，
+    // 人设里只写 `ask_bot`，祖师爷就「找不到这种办理方式」，退回旧路把过程稿甩给读者。
+    const instructions = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
+    expect(instructions).toContain('`mcp__ask-bot__ask_bot`')
+    expect(instructions).not.toContain('`ask_bot`')
   })
 
   it('人设文本 = 护栏 + 角色 instructions + 共用写法（三段都来自已有来源）', () => {
