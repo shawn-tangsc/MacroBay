@@ -19,8 +19,8 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { AnalysisTimelineDrawer } from './AnalysisTimelineDrawer'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 import { LatestAnalysisConclusionCard } from './LatestAnalysisConclusionCard'
-import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
 import { AnalysisDrawerHeaderActions } from './AnalysisDrawerHeaderActions'
+import { AnalysisHallNode } from './AnalysisHallNode'
 import { AnalysisDashboardCalendarCard } from './AnalysisDashboardCalendarCard'
 import { AnalysisDashboardConclusionCard } from './AnalysisDashboardConclusionCard'
 import type { AnalysisSelectionState } from './useMarketAnalysisTimeline'
@@ -35,7 +35,6 @@ import { detailTriggerNow } from './analysisDetailTrigger'
 import type { CrossAssetEventLine } from '../../features/industry/cross-asset/crossAssetEventLines'
 import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from './selectedCalendarEvent'
 import './marketAnalysisWorkspace.css'
-
 /**
  * 布局契约（断点、抽屉边与宽度、两档类型名）抽到同目录 `marketAnalysisLayoutContract.ts`：
  * 主文件到了 500 行上限，而这些数与 JSX 不是一件事。**数只在那边写一份**，这里只取用与转出。
@@ -326,16 +325,22 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
    * **两个容器共用同一份节点**：窄档放进左抽屉，宽档放进右栏顶部（`conclusionHost` → 栏头挂点）。
    * 宽档把三颗动作画在块自己头上——那里没有抽屉标题行可挂；窄档的动作在抽屉标题行里。
    */
-  const embeddedTimelineNode = <AnalysisDrawerTimeline
-    onOpenDailyBriefing={onOpenDailyBriefing} onOpenCalendar={onOpenCalendar}
-    onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
-    onOpenFailures={() => setTimelineOpen(true)}
-    onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
-    showHeaderActions={!compact}
-    text={{ refreshAnalysis: text.analysisTimeline.refreshAnalysis, failureList: text.analysisDrawer.failureList, settings: text.analysisTimeline.settings, runTarget: text.analysisTimeline.runTarget }}
-    timeline={timeline}
-    timelineText={timelineText}
-  />
+  // 殿：抽屉与右栏共用同一份节点（见 AnalysisHallNode）。
+  const embeddedTimelineNode = (
+    <AnalysisHallNode
+      compact={compact}
+      onOpenFailures={() => setTimelineOpen(true)}
+      onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
+      resolveText={resolveWorkspaceText}
+      text={{
+        refreshAnalysis: text.analysisTimeline.refreshAnalysis,
+        failureList: text.analysisDrawer.failureList,
+        settings: text.analysisTimeline.settings,
+        runTarget: text.analysisTimeline.runTarget
+      }}
+      timeline={timeline}
+    />
+  )
 
   /** 「最新 AI 结论」那张卡：块在 `AnalysisDashboardConclusionCard`，这里只接线。 */
   const conclusionCardNode = <AnalysisDashboardConclusionCard

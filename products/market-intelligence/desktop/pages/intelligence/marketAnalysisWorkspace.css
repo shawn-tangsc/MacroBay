@@ -240,6 +240,9 @@
   display: flex; flex-direction: column; min-height: 0; flex: 1 1 0;
   overflow-y: auto; padding: 0 12px 4px;
 }
+/* 殿挂进抽屉/右栏的那一块：自己要有不透明底，否则下层内容透上来就是「字压字」。 */
+.mi-analysis-drawer__timeline[data-agent-hall] { background: var(--surface); }
+
 /* 内嵌变体：外层 pane 才是滚动容器，时间轴自己不再滚（否则一次滚轮跳两格）。 */
 .mi-analysis-drawer__timeline .mi-analysis-timeline { overflow: visible; padding: 0; }
 .mi-analysis-drawer__timeline .mi-analysis-timeline__workspace { display: block; min-height: 0; }

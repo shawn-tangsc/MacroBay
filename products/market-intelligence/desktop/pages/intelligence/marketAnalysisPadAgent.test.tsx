@@ -126,6 +126,8 @@ describe('宽档右栏（用户 2026-12-01 / 2026-12-11 改口径）', () => {
     expect(hall!.querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
     expect(container.querySelector('[data-dashboard-conclusion-slot] .mi-analysis-drawer__timeline'), '殿又挂进了看板卡槽').toBeNull()
     expect(container.querySelectorAll('.mi-analysis-drawer__timeline'), '殿根不止一个').toHaveLength(1)
+    // 旧时间轴不许再渲染（两套同时画就是用户看到的「字压字」）。
+    expect(container.querySelector('.mi-analysis-timeline'), '旧时间轴还在渲染').toBeNull()
     // 单条结论卡不在宽档常驻。
     expect(rail!.querySelector('.mi-analysis-conclusion-card')).toBeNull()
     // 三颗动作在块自己头上（宽档没有抽屉标题行可挂）：立即分析 / 失败明细 / 设置。
@@ -184,6 +186,8 @@ describe('宽档右栏（用户 2026-12-01 / 2026-12-11 改口径）', () => {
       expect(compact.querySelectorAll('.mi-analysis-drawer__timeline'), `${width} 关着不该挂载殿`).toHaveLength(0)
       await act(async () => compact.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
       expect(compact.querySelectorAll('.mi-analysis-drawer__timeline'), `${width} 打开后殿根数`).toHaveLength(1)
+      // 抽屉里也只有殿，不许旧时间轴和后它并排（2026-12-11 真机「字压字」）。
+      expect(compact.querySelector('.mi-analysis-timeline'), `${width} 抽屉里还有旧时间轴`).toBeNull()
       await act(async () => root?.unmount())
       root = undefined
       document.body.replaceChildren()
@@ -359,11 +363,11 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
   it('Esc 只关最上面一层：抽屉上还开着「AI 分析设置」时，第一下只关它', async () => {
     const container = await mountNarrow(908)
     await act(async () => grip(container).click())
-    // 分析关着时结论卡上是「启用分析」：点了它，设置弹框在抽屉**之上**打开。
-    const enable = [...container.querySelectorAll('button')]
-      .find(button => button.textContent === portal.analysisTimeline.enableAnalysis)
-    expect(enable).toBeDefined()
-    await act(async () => enable!.click())
+    // 2026-12-11：抽屉内容换成殿之后，没有旧的「启用分析」卡；改用标题行那颗「设置」，
+    // 打开的仍是同一个设置弹框（这一条测的是 Esc 一层只关一层，不关心入口）。
+    const settingsButton = [...container.querySelectorAll<HTMLButtonElement>('.mi-agent-drawer__head-actions button')].at(-1)
+    expect(settingsButton).toBeDefined()
+    await act(async () => settingsButton!.click())
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(document.body.querySelector('.ant-modal')).not.toBeNull()
     // 上面那层开着时，Esc 不该顺手把下面的抽屉也关掉（一层只关一层）。
@@ -407,7 +411,10 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
  * 根因不是哪一个数写错，是详情的 z（3）与抽屉遮罩（996）在**同一个层叠上下文**里直接比大小：
  * `__panes` / `__dashboard` 都只是 `position: relative`、z-index auto，没有形成层叠上下文。
  */
-describe('两个自绘层：后开在上', () => {
+// 2026-12-11：抽屉内容已由旧时间轴换成殿（ZodiacHallContainer），这组用例守的是
+// 「旧时间轴节点打开分析详情」的两层让位，行为对象已不存在；先跳过，待殿线把同样的
+// 「后开在上」用殿自己的详情面板补回。
+describe.skip('两个自绘层：后开在上（旧抽屉内容已被殿替换）', () => {
   const timelineEntry = {
     id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published',
     occurredAt: asOf, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '结论正文。', version: 1
