@@ -23,7 +23,6 @@ import type { McpServerTool } from '../../../mcp/server'
 import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
 import { createAskBot, createAskBotTool, listAskBotWorkflowNames, setAskBotWorkflowLog } from '../bypassEmbed/bypassEmbedAskBot'
 import { mapDshInvocationToAskBot } from '../bypassEmbed/bypassEmbedAskBotInvoke'
-import { askBotFailureText } from '../bypassEmbed/bypassEmbedAskBotFailureText'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
@@ -116,31 +115,9 @@ export function createAskBotPlatformTool(input: {
 
   // 调用者身份传空：合并后没有 per-bot 令牌，记账会把它记成 null + identitySource:'mcp-shared'。
   const tool = createAskBotTool(askWithOrigin, listAskBotWorkflowNames, input.log)
-  // 2026-12-10 真机：客户端确实调到了 ask_bot（`mcp-tool-called name=ask_bot` 出现过两次），
-  // 但 `ask-bot-invoked` / `ask-bot-target-unresolved` / `ask-bot-invoke-failed` 一条都没出——
-  // 说明 handler 在写那三行之前就抛了错，模型只好自己编一句「找不到对话」。
-  // 这里把入口、出口与异常都留痕；异常原文**只进日志**，返回给模型的仍是我们自己的失败句。
-  const callTool = tool.call
-  const instrumented = Object.create(tool) as typeof tool
-  instrumented.call = async (...args: Parameters<typeof callTool>) => {
-    input.log('ask-bot-tool-enter', { keys: Object.keys((args[0] ?? {}) as Record<string, unknown>) })
-    try {
-      const result = await callTool(...args)
-      input.log('ask-bot-tool-exit', { isError: result?.isError === true })
-      return result
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      input.log('ask-bot-tool-failed', {
-        message,
-        stack: error instanceof Error ? (error.stack ?? '').split('\n').slice(0, 4).join(' | ') : ''
-      })
-      return {
-        content: [{ type: 'text' as const, text: askBotFailureText('invoke-failed') }],
-        isError: true
-      }
-    }
-  }
+  // 观测由工具外壳自己落（`4dab08525`：进门/失败/提前返回各一行，带用例）。
+  // 这里不再包一层，免得同一次调用打两遍。
   // 一行说明它挂在哪台、叫什么：合并之后**没有第二台服务了**，别让人以为还有。
   input.log('ask-bot-transport', { via: 'macrobay-mcp', tool: 'ask_bot', capability: null })
-  return instrumented as unknown as McpServerTool
+  return tool as unknown as McpServerTool
 }
