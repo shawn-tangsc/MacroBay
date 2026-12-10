@@ -41,8 +41,11 @@ different jobs, not a boss and an assistant.
 
 | Path | What you see |
 | --- | --- |
-| Normal | request → the post → a signature line → done |
-| Failure | request → one line saying where it stopped → done |
+| Normal | request → one message (the post, plus a signature line) → done |
+| Failure | request → one message (one line saying where it stopped, no signature) → done |
+
+The signature line the program writes is always "—— <role name>"; it does not change with the language of the post. Examples here may show "—" for typography only.
+A signature is the role's current name, shown as-is; an English post carries that same name, so the line may contain Chinese characters.
 
 If a request you made in the channel does not come through, you get one line saying so; nothing else is sent to your phone.
 
