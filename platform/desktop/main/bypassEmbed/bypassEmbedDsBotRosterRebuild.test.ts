@@ -1,0 +1,75 @@
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { rebuildRosterConfig, serializeRosterFile } from './bypassEmbedDsBotRosterRebuild'
+import { readRosterFile, rosterMapPath } from './bypassEmbedDsBotState'
+
+const PLANS = [
+  { id: 'zodiac-rat', name: '子鼠 · 市场状态' },
+  { id: 'zodiac-monkey', name: '申猴 · 重点舆情' },
+  { id: 'channel-bot', name: '祖师爷' }
+]
+
+const root = (): string => mkdtempSync(join(tmpdir(), 'roster-rebuild-'))
+
+describe('重建角色配置：只重写文件，不删任何东西', () => {
+  it('a 半截 JSON → 可解析、内容与代码清单一致、零 delete 请求', async () => {
+    const dir = root()
+    writeFileSync(rosterMapPath(dir), '{"version":1,"bots":{"zodiac-rat":"sess-1"', 'utf8')
+    const calls: string[] = []
+    const result = await rebuildRosterConfig({
+      root: dir,
+      plans: PLANS,
+      bots: [
+        { id: 'sess-rat', name: '子鼠 · 市场状态' },
+        { id: 'sess-monkey', name: '申猴 · 重点舆情' }
+      ],
+      log: (event) => calls.push(event)
+    })
+
+    expect(result.ok).toBe(true)
+    const after = readRosterFile(dir)
+    expect(after).not.toBeNull()
+    expect(Object.keys(after!.bots).sort()).toEqual(['zodiac-monkey', 'zodiac-rat'])
+    expect(after!.bots['zodiac-rat']).toBe('sess-rat')
+    // 祖师爷当时没有 bot → 不猜 id，列进 unknownRoles，等下次「缺就补」。
+    expect(result.ok && result.unknownRoles).toEqual(['channel-bot'])
+    // 这块只写文件：没有任何投递/删改请求（用例里也没有网络桩，真发出去会抛）。
+    expect(calls).toContain('roster.rebuild-config')
+  })
+
+  it('b 连调两次逐字节相同', async () => {
+    const dir = root()
+    const input = { root: dir, plans: PLANS, bots: [{ id: 'sess-rat', name: '子鼠 · 市场状态' }] }
+    await rebuildRosterConfig(input)
+    const first = readFileSync(rosterMapPath(dir), 'utf8')
+    await rebuildRosterConfig(input)
+    const second = readFileSync(rosterMapPath(dir), 'utf8')
+    expect(second).toBe(first)
+  })
+
+  it('c 目录不可写 → 具名 unwritable，且留下的是原来那份坏的（不写半截）', async () => {
+    const dir = root()
+    const broken = '{"version":1,"bots":'
+    writeFileSync(rosterMapPath(dir), broken, 'utf8')
+    chmodSync(dir, 0o500)
+    try {
+      const result = await rebuildRosterConfig({ root: dir, plans: PLANS })
+      expect(result.ok).toBe(false)
+      expect(result.ok === false && result.failure.kind).toBe('unwritable')
+      expect(readFileSync(rosterMapPath(dir), 'utf8')).toBe(broken)
+    } finally {
+      chmodSync(dir, 0o700)
+    }
+  })
+
+  it('序列化稳定：键排序、结尾一个换行，两次调用逐字相同', () => {
+    const text = serializeRosterFile({ version: 1, bots: { b: '2', a: '1' } })
+    expect(text.endsWith('\n')).toBe(true)
+    expect(text.indexOf('"a"')).toBeLessThan(text.indexOf('"b"'))
+    expect(serializeRosterFile({ version: 1, bots: { b: '2', a: '1' } })).toBe(text)
+  })
+})
