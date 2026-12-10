@@ -6,6 +6,7 @@ import type { ZodiacHallWriter } from './zodiacHallIndex'
 import type { WorkLogWritePoints } from '../store/workLogWritePoints'
 import { oxDivisionMemberIdOf, type OxDivisionMemberStore } from './oxDivisionMemberStore'
 import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
+import type { CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
 import {
   dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
   timeBackfillEligibility, webMetadataPolicy, writeWebBackfillReleaseTime, type WebMetadataField, type WebMetadataRow
@@ -304,7 +305,11 @@ async function dispatchRow(
  * `补什么|事件键`——「补公布时刻」对哪一条事件。同一事件同一件事永远得同一个键，
  * 小弟 id 由它 sha256 派生，重启/重建存储后仍落回同一个小弟。
  */
-export function oxDivisionTaskKeyOf(input: Readonly<{ field: WebMetadataField; eventKey: string }>): string {
+export function oxDivisionTaskKeyOf(input: Readonly<{
+  /** 「补什么」：事件属性（时刻/官网）或读数测度（共识）。同一事件同一件事永远同一个键。 */
+  field: WebMetadataField | CalendarWebBackfillMeasure
+  eventKey: string
+}>): string {
   return `${input.field}|${input.eventKey}`
 }
 

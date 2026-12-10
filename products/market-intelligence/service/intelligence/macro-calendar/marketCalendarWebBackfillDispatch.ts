@@ -9,6 +9,7 @@ import {
   type WebBackfillRow, type WebBackfillWriteInput
 } from './marketCalendarWebBackfill'
 import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
 
 /**
  * **把待跑行真的交给分析师**（用户 2026-12-07 的整条链；Chief 2026-12-07 拆给日历侧的这一段）。
@@ -165,6 +166,8 @@ export function expireWebBackfill(database: DatabaseSync, nowMs: number): number
 export async function runWebBackfillTick(
   database: DatabaseSync,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
+    /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
+    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<WebBackfillTickOutcome> {
   ensureWebBackfillTables(database)
@@ -197,8 +200,22 @@ async function dispatchRow(
   row: WebBackfillRow,
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
+    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
+  /**
+   * **小弟先报到**（2026-12-10「派了等于没派」）：同一条任务复用同一个小弟（任务键＝`补什么|事件键`，
+   * 不带时间与次数），读者手动派的那几条入队时已经建好，这里 `ensureTask` 命中同一只；
+   * 调度器派的行也会因此出现在事业部里——它确实在干活，不该看不见。
+   */
+  // 事件键用**读数三段**（`valueKey`）：与手动派单那一侧同一拼法，重拍/重启都落回同一只小弟。
+  const taskKey = oxDivisionTaskKeyOf({ field: row.measure, eventKey: row.valueKey })
+  const member = input.members === undefined ? undefined
+    : await input.members.ensureTask({ taskKey, name: row.valueKey, duty: `补${row.measure}` }, nowMs)
+  const settleMember = async (outcome: 'done' | 'failed' | 'timeout'): Promise<void> => {
+    if (input.members === undefined || member === undefined) return
+    await input.members.settle({ memberId: member.memberId, outcome }, nowMs)
+  }
   const claimed = database.prepare(`update ${EVENTS} set status = 'running', attempts = attempts + 1,
       last_attempt_at = ? where value_key = ? and measure = ? and status = 'pending'`)
     .run(new Date(nowMs).toISOString(), row.valueKey, row.measure).changes
@@ -229,6 +246,7 @@ async function dispatchRow(
   if (reply === 'timeout') {
     retryLater(database, row, attemptedAt, 'source-error', undefined, elapsedMs)
     input.log?.('warn', 'macro-calendar.web-backfill.timeout', { measure: row.measure, elapsedMs })
+    await settleMember('timeout')
     return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'timeout' as const })
   }
   if (reply.kind === 'found') {
@@ -240,16 +258,19 @@ async function dispatchRow(
     const written = writeWebBackfillValue(database, write)
     if (written.ok) {
       input.log?.('info', 'macro-calendar.web-backfill.found', { measure: row.measure, elapsedMs })
+      await settleMember('done')
       return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'found' as const })
     }
     // 官方值这一轮到了 → 这条不必再找（再找也不能覆盖）。其余拒写按失败重试。
     if (written.reason === 'value-present') {
       database.prepare(`update ${EVENTS} set status = 'found', last_result = 'value-present' where value_key = ? and measure = ?`)
         .run(row.valueKey, row.measure)
+      await settleMember('done')
       return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const })
     }
     retryLater(database, row, attemptedAt, 'source-error', undefined, elapsedMs)
     input.log?.('warn', 'macro-calendar.web-backfill.write-rejected', { measure: row.measure, reason: written.reason })
+    await settleMember('failed')
     return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const })
   }
   if (reply.kind === 'no-means') {
@@ -260,11 +281,14 @@ async function dispatchRow(
       valueKey: row.valueKey, measure: row.measure, attemptedAt, result: 'no-means', elapsedMs
     })
     input.log?.('warn', 'macro-calendar.web-backfill.no-means', { measure: row.measure, reason: reply.reason })
+    // 没有检索手段：队列这一条停手（unavailable），小弟记一次失败——它确实跑了一趟没成。
+    await settleMember('failed')
     return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'no-means' as const })
   }
   const notFound = reply.kind === 'not-found'
   retryLater(database, row, attemptedAt, notFound ? 'not-found' : 'source-error', undefined, elapsedMs)
   input.log?.('info', 'macro-calendar.web-backfill.not-found', { measure: row.measure, elapsedMs })
+  await settleMember('failed')
   return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: notFound ? 'not-found' as const : 'failed' as const })
 }
 

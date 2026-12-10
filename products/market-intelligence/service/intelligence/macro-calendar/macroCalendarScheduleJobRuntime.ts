@@ -121,6 +121,8 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
   webBackfill?: Readonly<{
     database: DatabaseSync
     askAnalyst: import('./marketCalendarWebBackfillDispatch').WebBackfillAnalyst
+    /** 小弟实体：派前 ensure、跑完 settle（与时间补齐那一侧同一只）。 */
+    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     timeoutMs?: number
   }>
   /**
@@ -156,8 +158,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
    * 盖同一个文件（谁后写谁赢），所以由装配处把那一份交进来。队列只管「还缺什么、下次何时」。
    */
   const webMetadataMembers = deps.webMetadata?.members
-  /** 两条回补 tick 的「跑没跑」：跳过只记一次（边沿），空转每小时一行心跳（2026-12-10 真机）。 */
-  let tickSkipLogged = false
+  /** 两条取证 tick 的空转心跳（每小时一行）：证明「它在跑、只是没活可干」，与「没跑」分开。 */
   let lastIdleLoggedMs = 0
   deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.handlerId, async (payload, context) => {
     /**
@@ -192,22 +193,20 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
       await runReleaseValueBackfill(deps.releaseValues, context.signal, deps.log)
     }
     /**
-     * **网上回补**排在补值扫描之后、同一前提（这一轮采集没失败）：采集失败时去网上找值是白花
-     * 模型调用，而且会把「网络断了」当成「源没给」。一次 tick 只派一条，失败不拖累采集作业本身。
+     * **丑牛的两个网上取证 tick 不看采集是否成功**（Chief 2026-12-10 改口径）：它们是派小弟上网取证，
+     * 既不读采集结果、也不写「值」的终态，采集失败与它们无关。以前跟着值回补一起被
+     * `failures.length === 0` 挡着，真机后果是：采集连续失败 → tick 全跳过 → 读者点了「补今天缺的」，
+     * 队列到点一条都不动（`last_attempt_at` 不更新），看起来像「派了等于没派」。
+     * 采集失败那道门只留给**值回补（FRED）**——那条会把读失败写成「来源没给」的终态。
+     * 一次 tick 仍只派一条（`maximumPerTick`），失败不拖累采集作业本身。
      */
-    if ((deps.webBackfill !== undefined || deps.webMetadata !== undefined) && failures.length > 0) {
-      if (!tickSkipLogged) {
-        tickSkipLogged = true
-        deps.log?.('warn', 'macro-calendar.ticks.skipped', { reason: 'collection-failed',
-          failures: failures.length })
-      }
-    }
     let tickWorked = false
-    if (deps.webBackfill && failures.length === 0 && !context.signal.aborted) {
+    if (deps.webBackfill && !context.signal.aborted) {
       try {
         const outcome = await runWebBackfillTick(deps.webBackfill.database, {
           now: () => new Date(),
           askAnalyst: deps.webBackfill.askAnalyst,
+          ...(webMetadataMembers === undefined ? {} : { members: webMetadataMembers }),
           ...(deps.webBackfill.timeoutMs === undefined ? {} : { timeoutMs: deps.webBackfill.timeoutMs }),
           ...(deps.log === undefined ? {} : { log: deps.log })
         })
@@ -226,7 +225,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
         })
       }
     }
-    if (deps.webMetadata && failures.length === 0 && !context.signal.aborted) {
+    if (deps.webMetadata && !context.signal.aborted) {
       try {
         const outcome = await runWebMetadataTick(deps.webMetadata.database, {
           now: () => new Date(), store: deps.webMetadata.store, askAnalyst: deps.webMetadata.askAnalyst,
@@ -253,7 +252,6 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     if (failures.length === 0 && !tickWorked && (deps.webBackfill !== undefined || deps.webMetadata !== undefined)
       && Date.now() - lastIdleLoggedMs > 60 * 60 * 1_000) {
       lastIdleLoggedMs = Date.now()
-      tickSkipLogged = false
       deps.log?.('info', 'macro-calendar.ticks.idle', { webBackfill: deps.webBackfill !== undefined,
         webMetadata: deps.webMetadata !== undefined })
     }

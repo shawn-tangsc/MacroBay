@@ -5,6 +5,8 @@ import { createJobRunSqliteStore } from '@platform/jobs'
 
 import { macroCalendarTransportPolicy } from './macroCalendarPolicy'
 import { createMacroCalendarScheduleJobRuntime, macroCalendarScheduleJobPolicy } from './macroCalendarScheduleJobRuntime'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { enqueueWebMetadata } from './marketCalendarWebMetadata'
 
 describe('macroCalendarScheduleJobRuntime', () => {
   it('covers the full one-provider transport window plus its bounded completion observation margin', () => {
@@ -235,38 +237,100 @@ describe('macroCalendarScheduleJobRuntime', () => {
  * ① 采集失败 → 记一行 `ticks.skipped`（带 reason 与失败条数），且**只在由跑变不跑那一刻**记一次；
  * ② 心跳那一行不进这条用例（它一小时一次，靠时间，不靠这一拍）。
  */
-describe('macroCalendarScheduleJobRuntime: 回补 tick 的可见性', () => {
-  it('采集失败时记一行 ticks.skipped，连续失败不重复刷', async () => {
-    const handlers = new Map<string, (payload: unknown, context: {
-      jobRunId: string; signal: AbortSignal; log: (line: unknown) => Promise<void> }) => Promise<void>>()
-    const logged: Array<Record<string, unknown>> = []
-    const runtime = createMacroCalendarScheduleJobRuntime({
-      jobRuntime: {
-        registerHandler: (id: string, handler: never) => handlers.set(id, handler as never),
-        setSchedule: () => undefined, removeSchedule: () => undefined,
-        enqueueStartup: async () => ({ id: 'startup-run' }), enqueueDefinition: async () => ({ id: 'x' }),
-        getRun: () => undefined
-      } as never,
-      profiles: { list: async () => [{ providerId: 'macro-calendar-fed', enabled: true }] } as never,
-      health: { collectAndUpdateHealth: async ({ descriptorId }: { descriptorId: string }) => ({
-        providerId: 'macro-calendar-fed', descriptorId, state: 'updated', healthStatus: 'failed',
-        consecutiveFailures: 1
-      }) } as never,
-      // 采集已经失败，两条 tick 在碰库之前就被挡掉；这里仍要给真库，殿/工作日志写入器在装配时就建表。
-      webMetadata: { database: new DatabaseSync(':memory:'), store: {} as never,
-        askAnalyst: async () => ({ kind: 'not-found' as const }) },
-      log: (level, event, fields) => { logged.push({ level, event, ...(fields ?? {}) }) }
+describe('macroCalendarScheduleJobRuntime: 采集失败也不挡丑牛的取证 tick', () => {
+  /**
+   * 2026-12-10「派了等于没派」的真因：两个取证 tick（共识/官网、时间补齐）被值回补那道
+   * `failures.length === 0` 一起挡着。它们是派小弟上网取证，不读采集结果、也不写值的终态，
+   * 采集失败与它们无关。判据：采集失败 + 队列有条目到点 → 这一拍仍派它（`last_attempt_at` 前进），
+   * 而**值回补照旧不跑**（那道门留给 FRED：断网会被写成「来源没给」的终态）。
+   */
+  it('采集失败 + 取证队列到点 → 仍派；值回补仍不跑', async () => {
+    const database = openRuntimeDatabase()
+    const store = { get: async () => undefined, set: async () => undefined }
+    const runtime = createRuntimeWith(database, store, {
+      releaseValues: { database, readActual: async () => undefined }
     })
-    const handler = handlers.get(macroCalendarScheduleJobPolicy.handlerId)!
-    const context = { jobRunId: 'r1', signal: new AbortController().signal, log: async () => undefined }
-    await expect(handler({}, context)).rejects.toThrow('Macro calendar schedule run failed.')
-    await expect(handler({}, { ...context, jobRunId: 'r2' })).rejects.toThrow('Macro calendar schedule run failed.')
-    const skipped = logged.filter((line) => line.event === 'macro-calendar.ticks.skipped')
-    expect(skipped).toHaveLength(1)
-    expect(skipped[0]).toMatchObject({ level: 'warn', reason: 'collection-failed' })
+    const handler = runtime.handlers.get(macroCalendarScheduleJobPolicy.handlerId)!
+    const context = (id: string) => ({ jobRunId: id, signal: new AbortController().signal,
+      log: async () => undefined })
+    await expect(handler({}, context('r1'))).rejects.toThrow('Macro calendar schedule run failed.')
+    const row = database.prepare(`select status, last_attempt_at, last_result from mi_calendar_web_metadata`).get() as
+      { status: string; last_attempt_at: string | null; last_result: string | null }
+    // 派了：认领时写 running + last_attempt_at，结果按 not-found 回到 pending（一小时后再试）。
+    expect(row.last_attempt_at).not.toBeNull()
+    expect(row.status).toBe('pending')
+    expect(row.last_result).toBe('not-found')
+    // 值回补那道门**没被一起拆掉**：采集失败时它一行日志都不该有（跑过就一定会记这一行）。
+    expect(runtime.logged.filter((line) => line.event === 'macro-calendar.release-value-backfill')).toHaveLength(0)
+    expect(runtime.readActual).not.toHaveBeenCalled()
+    runtime.dispose()
+  })
+
+  it('同一拍仍只派一条：两条都到点，也只认领一条', async () => {
+    const database = openRuntimeDatabase()
+    enqueueWebMetadata(database, [{ eventKey: 'US|US.MORTGAGE_RATE_15Y|2026-12|2026-12-11',
+      field: 'release-time', metricKey: 'US.MORTGAGE_RATE_15Y', status: 'pending', attempts: 0,
+      nextAttemptAt: '2026-12-10T00:00:00.000Z', enqueuedAt: '2026-12-10T00:00:00.000Z' }])
+    const runtime = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
+    const handler = runtime.handlers.get(macroCalendarScheduleJobPolicy.handlerId)!
+    await expect(handler({}, { jobRunId: 'r1', signal: new AbortController().signal,
+      log: async () => undefined })).rejects.toThrow('Macro calendar schedule run failed.')
+    expect((database.prepare(`select count(*) n from mi_calendar_web_metadata where last_attempt_at is not null`).get() as
+      { n: number }).n).toBe(1)
     runtime.dispose()
   })
 })
+
+/**
+ * 采集失败的一轮：health 报 `failed`（→ `failures.length > 0`），这正是真机上那 6 条
+ * `collectSource failed-terminal` 的形状。
+ */
+function createRuntimeWith(
+  database: DatabaseSync,
+  store: { get: () => Promise<undefined>; set: () => Promise<undefined> },
+  extra: Readonly<{ releaseValues?: Readonly<{ database: DatabaseSync
+    readActual: (metricKey: string, periodKey: string) => Promise<string | undefined> }> }>
+) {
+  const handlers = new Map<string, (payload: unknown, context: {
+    jobRunId: string; signal: AbortSignal; log: (line: unknown) => Promise<void> }) => Promise<void>>()
+  const readActual = vi.fn(async (_metricKey: string, _periodKey: string) => undefined)
+  const logged: Array<Record<string, unknown>> = []
+  const runtime = createMacroCalendarScheduleJobRuntime({
+    jobRuntime: {
+      registerHandler: (id: string, handler: never) => handlers.set(id, handler as never),
+      setSchedule: () => undefined, removeSchedule: () => undefined,
+      enqueueStartup: async () => ({ id: 'startup-run' }), enqueueDefinition: async () => ({ id: 'x' }),
+      getRun: () => undefined
+    } as never,
+    profiles: { list: async () => [{ providerId: 'macro-calendar-fed', enabled: true }] } as never,
+    health: { collectAndUpdateHealth: async ({ descriptorId }: { descriptorId: string }) => ({
+      providerId: 'macro-calendar-fed', descriptorId, state: 'updated', healthStatus: 'failed',
+      consecutiveFailures: 1
+    }) } as never,
+    ...(extra.releaseValues === undefined ? {} : {
+      releaseValues: { database: extra.releaseValues.database, readActual } }),
+    webMetadata: { database, store: store as never, askAnalyst: async () => ({ kind: 'not-found' as const }) },
+    log: (level, event, fields) => { logged.push({ level, event, ...(fields ?? {}) }) }
+  })
+  return { handlers, readActual, logged, dispose: () => runtime.dispose() }
+}
+
+/** 一条今天到点的日期型事件 + 一条到点的取证队列行（`next_attempt_at` 在过去）。 */
+function openRuntimeDatabase(): DatabaseSync {
+  const database = new DatabaseSync(':memory:')
+  ensureCalendarStandardTables(database)
+  upsertCalendarStandardRow(database, {
+    countryCode: 'US', metricKey: 'US.MORTGAGE_RATE_15Y', periodKey: '2026-12', scheduledDate: '2026-12-11',
+    firstScheduledDate: '2026-12-11', timePrecision: 'date', status: 'scheduled', valuesJson: '{}',
+    valueState: 'missing', identityKind: 'code', sourceProviderId: 'macro-calendar-narwhal-economic-data',
+    sourceEventId: 'mortgage', parserVersion: 'v1', observedAt: '2026-12-10T00:00:00.000Z',
+    firstSeenAt: '2026-12-10T00:00:00.000Z', eventType: 'economic-indicator'
+  })
+  enqueueWebMetadata(database, [{ eventKey: 'US|US.MORTGAGE_RATE_15Y|2026-12|2026-12-11',
+    field: 'official-source', metricKey: 'US.MORTGAGE_RATE_15Y', status: 'pending', attempts: 0,
+    nextAttemptAt: '2026-12-10T00:00:00.000Z', enqueuedAt: '2026-12-10T00:00:00.000Z' }])
+  return database
+}
 
 function createHarness(
   enabledProviderIds: string[],

@@ -82,7 +82,9 @@ export function registerMacroEconomicCalendarIpc(
      * **手动触发补采**（用户 2026-12-10）：读者按一下 = 把这一项放进自动那条队列。
      * 不给数据库就不注册这三个方法——界面拿不到一个必然失败的入口。
      */
-    calendarBackfill?: Readonly<{ database: DatabaseSync; now: () => Date }>
+    calendarBackfill?: Readonly<{ database: DatabaseSync; now: () => Date
+      /** 小弟实体：派单当场建（事业部立刻看到这几条在干），跑完由 tick `settle`。 */
+      members?: Pick<import('../oxDivisionMemberStore').OxDivisionMemberStore, 'ensureTask'> }>
   },
   blsEmploymentRefresh?: BlsEmploymentMvpRefreshService,
   blsEmploymentSchedule?: BlsScheduleAndValuesSyncWorkflow,
@@ -439,6 +441,7 @@ export function registerMacroEconomicCalendarIpc(
       try {
         return requestCalendarBackfill(backfill.database, {
           identity, now: backfill.now(), ...(items === undefined ? {} : { items }),
+          ...(backfill.members === undefined ? {} : { members: backfill.members }),
           // 读者手填过时刻的行**不给时间那颗**：判据要读覆盖层，而它不在这一本库里。
           ...(releaseTimeOverrides === undefined ? {} : {
             readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
@@ -468,7 +471,8 @@ export function registerMacroEconomicCalendarIpc(
     })
     register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill, async () => {
       try {
-        return requestTodayBackfill(backfill.database, { now: backfill.now() })
+        return requestTodayBackfill(backfill.database, { now: backfill.now(),
+          ...(backfill.members === undefined ? {} : { members: backfill.members }) })
       } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }
     })
   }

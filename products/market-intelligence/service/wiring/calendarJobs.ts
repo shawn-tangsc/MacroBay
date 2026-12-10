@@ -73,7 +73,8 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     health: input.health,
     ...(input.log === undefined ? {} : { log: input.log }),
     releaseValues: { database: input.database, readActual: input.readActual },
-    webBackfill: { database: input.database, askAnalyst },
+    webBackfill: { database: input.database, askAnalyst,
+      ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }) },
     ...(input.webMetadataAnalyst === undefined || storeWithCache === undefined
       ? {} : { webMetadata: { database: input.database, askAnalyst: input.webMetadataAnalyst,
         store: storeWithCache,

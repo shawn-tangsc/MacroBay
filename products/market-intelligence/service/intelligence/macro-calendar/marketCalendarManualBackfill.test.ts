@@ -1,10 +1,10 @@
 import { DatabaseSync } from 'node:sqlite'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import {
   calendarBackfillDayStateOf, calendarBackfillStateOf, enqueueManualBackfill, enqueueTodayMissingBackfill,
-  manualBackfillItemsOf, requestCalendarBackfill
+  manualBackfillItemsOf, requestCalendarBackfill, requestTodayBackfill
 } from './marketCalendarManualBackfill'
 import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
 
@@ -146,12 +146,12 @@ describe('手动触发补采：进的是自动那条队列', () => {
     database.close()
   })
 
-  it('三态：排队中 / 已补 · 域名 / 没查到（读的就是队列行，不另存一份）', () => {
+  it('三态：排队中 / 已补 · 域名 / 没查到（读的就是队列行，不另存一份）', async () => {
     const database = openDatabase()
     const target = identity('US.FOMC.2026-12-09', 'fomc-a')
     expect(calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime(), readReleaseTime: () => undefined })
       .state === 'available').toBe(true)
-    requestCalendarBackfill(database, { identity: target, now: now(), items: ['release-time'] })
+    await requestCalendarBackfill(database, { identity: target, now: now(), items: ['release-time'] })
     const queued = calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime() })
     expect(queued.state === 'available' ? queued.items.find((entry) => entry.item === 'release-time')?.state : undefined)
       .toBe('queued')
@@ -186,11 +186,41 @@ describe('手动触发补采：进的是自动那条队列', () => {
     database.close()
   })
 
-  it('标准表里没有这一条：拒绝（不给假入口），也不入队', () => {
+  it('派单当场建小弟：任务键稳定（不带时间/次数），同一任务重拍落回同一只', async () => {
+    const database = openDatabase()
+    const ensureTask = vi.fn(async (task: { taskKey: string }) => ({ memberId: `m-${task.taskKey}`, taskKey: task.taskKey }))
+    const target = identity('US.FOMC.2026-12-09', 'fomc-a')
+    const first = await requestCalendarBackfill(database, { identity: target, now: now(),
+      members: { ensureTask } as never })
+    // 这一场两条（时刻 + 预期）→ 两个小弟；键＝`补什么|事件键`。
+    expect(first.enqueued).toBe(2)
+    expect(ensureTask).toHaveBeenCalledTimes(2)
+    const keys = ensureTask.mock.calls.map((call) => (call[0] as { taskKey: string }).taskKey)
+    expect(keys).toEqual(['release-time|US|US.FOMC.2026-12-09|fomc-a|2026-12-10',
+      'consensus|US|US.FOMC.2026-12-09|fomc-a'])
+    // 再按一次（队列已排到一小时后）：仍复用同一个键，不出现带时间的新键。
+    await requestCalendarBackfill(database, { identity: target, now: new Date('2026-12-10T00:40:00.000Z'),
+      members: { ensureTask } as never })
+    const again = ensureTask.mock.calls.slice(2).map((call) => (call[0] as { taskKey: string }).taskKey)
+    expect(again).toEqual(keys)
+    database.close()
+  })
+
+  it('接了小弟实体时，「补今天缺的」也逐条建（与单条同一个键）', async () => {
+    const database = openDatabase()
+    const ensureTask = vi.fn(async (task: { taskKey: string }) => ({ memberId: 'm', taskKey: task.taskKey }))
+    const result = await requestTodayBackfill(database, { now: now(), members: { ensureTask } as never })
+    if (result.state !== 'queued') throw new Error('今天该有可派的条目')
+    expect(result.enqueued).toBeGreaterThan(0)
+    expect(ensureTask).toHaveBeenCalledTimes(result.enqueued)
+    database.close()
+  })
+
+  it('标准表里没有这一条：拒绝（不给假入口），也不入队', async () => {
     const database = openDatabase()
     const state = calendarBackfillStateOf(database, { identity: identity('US.NOT.THERE', 'x'), nowMs: now().getTime() })
     expect(state).toMatchObject({ state: 'unavailable', reasonCode: 'unknown-event' })
-    const result = requestCalendarBackfill(database, { identity: identity('US.NOT.THERE', 'x'), now: now() })
+    const result = await requestCalendarBackfill(database, { identity: identity('US.NOT.THERE', 'x'), now: now() })
     expect(result).toMatchObject({ state: 'unavailable', enqueued: 0 })
     database.close()
   })

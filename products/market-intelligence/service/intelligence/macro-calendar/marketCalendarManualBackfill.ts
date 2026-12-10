@@ -11,6 +11,8 @@ import {
   enqueueWebMetadata, ensureWebMetadataTable, webMetadataPolicy, type WebMetadataField
 } from './marketCalendarWebMetadata'
 import { shouldBackfillOfficialSource } from './macroCalendarOfficialSourceOverrides'
+import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
+import type { OxDivisionMemberStore } from './oxDivisionMemberStore'
 import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
 import {
   calendarBackfillItems, type CalendarBackfillDayStateResult, type CalendarBackfillItem,
@@ -84,11 +86,20 @@ export function manualBackfillItemsOf(facts: ManualBackfillFacts, nowMs: number,
   return Object.freeze(items)
 }
 
+export type ManualBackfillQueuedEntry = Readonly<{
+  identity: ManualBackfillIdentityInput
+  item: ManualBackfillItem
+  /** 这一条的任务键（`oxDivisionTaskKeyOf`，不带时间与次数）：小弟 id 由它派生。 */
+  taskKey: string
+}>
+
 export type ManualBackfillEnqueueResult = Readonly<{
   /** 本次真正放进队列（或提到「现在」）的条数：**不是**「缺几条」。 */
   enqueued: number
   /** 按分项拆开：界面按这一项自己的状态给行尾文案。 */
   byItem: Readonly<Partial<Record<ManualBackfillItem, number>>>
+  /** 真正入队的那几条（顺序与 `byItem` 一致）：派单当场据此建小弟。 */
+  queued: readonly ManualBackfillQueuedEntry[]
 }>
 
 const EVENTS = calendarStandardTablePolicy.eventsTable
@@ -169,14 +180,16 @@ export function enqueueManualBackfill(
 ): ManualBackfillEnqueueResult {
   const nowMs = input.now.getTime()
   const row = rowOfIdentity(database, input.identity)
-  if (row === undefined) return Object.freeze({ enqueued: 0, byItem: {} })
+  if (row === undefined) return Object.freeze({ enqueued: 0, byItem: {}, queued: [] })
   const allowed = manualBackfillItemsOf(manualBackfillFactsOf(row, {
     userEditedTime: isUserEdited(input, row) }), nowMs,
   input.onlyMissing === true ? { onlyMissing: true } : undefined)
   const wanted = input.items === undefined ? allowed : allowed.filter((item) => input.items!.includes(item))
   const now = new Date(nowMs).toISOString()
   const byItem: Partial<Record<ManualBackfillItem, number>> = {}
+  const queued: ManualBackfillQueuedEntry[] = []
   let enqueued = 0
+  const queueEventKey = `${row.countryCode}|${row.metricKey}|${row.periodKey}|${row.firstScheduledDate}`
   for (const item of wanted) {
     const added = item === 'consensus'
       ? enqueueConsensus(database, row, now)
@@ -184,8 +197,17 @@ export function enqueueManualBackfill(
     if (added === 0) continue
     byItem[item] = added
     enqueued += added
+    /**
+     * 任务键＝`补什么|事件键`：共识的身份是读数三段（`国家|码|期次`，与值回补队列同一个），
+     * 时刻/官网的身份是事件四段（多一个首发布日）。**两侧必须同一个拼法**，否则派单建的小弟
+     * 与 tick 认领的小弟会变成两只（事业部里就出现幽灵条目）。
+     */
+    const identityKey = item === 'consensus'
+      ? `${row.countryCode}|${row.metricKey}|${row.periodKey}` : queueEventKey
+    queued.push(Object.freeze({ identity: input.identity, item,
+      taskKey: oxDivisionTaskKeyOf({ field: item, eventKey: identityKey }) }))
   }
-  return Object.freeze({ enqueued, byItem: Object.freeze(byItem) })
+  return Object.freeze({ enqueued, byItem: Object.freeze(byItem), queued: Object.freeze(queued) })
 }
 
 /** 事件属性队列（发布时刻 / 官网）：一行 `(事件, 字段)`。 */
@@ -252,18 +274,20 @@ export function enqueueTodayMissingBackfill(database: DatabaseSync, input: Reado
     where row_kind = 'release' and country_code in ('US','USA') and scheduled_date = ?
     order by coalesce(scheduled_at, scheduled_date) asc`).all(today) as Record<string, unknown>[]
   const byItem: Partial<Record<ManualBackfillItem, number>> = {}
+  const queued: ManualBackfillQueuedEntry[] = []
   let enqueued = 0
   for (const row of rows) {
     const result = enqueueManualBackfill(database, { now: input.now, onlyMissing: true,
       identity: { countryCode: String(row.country_code), metricKey: String(row.metric_key),
         periodKey: String(row.period_key) } })
     enqueued += result.enqueued
+    queued.push(...result.queued)
     for (const item of manualBackfillItems) {
       const count = result.byItem[item]
       if (count !== undefined) byItem[item] = (byItem[item] ?? 0) + count
     }
   }
-  return Object.freeze({ enqueued, byItem: Object.freeze(byItem) })
+  return Object.freeze({ enqueued, byItem: Object.freeze(byItem), queued: Object.freeze(queued) })
 }
 
 /**
@@ -351,23 +375,47 @@ function stateFor(database: DatabaseSync, identity: ManualBackfillIdentityInput,
 }
 
 /** 入队 + 立刻回一份三态：行尾先显示「排队中」，之后由读口轮询推进。 */
-export function requestCalendarBackfill(
+export async function requestCalendarBackfill(
   database: DatabaseSync,
   input: Readonly<{ identity: ManualBackfillIdentityInput; items?: readonly ManualBackfillItem[]; now: Date
-    readReleaseTime?: (eventKey: string) => Readonly<{ source?: string }> | undefined }>
-): RequestCalendarBackfillResult {
+    readReleaseTime?: (eventKey: string) => Readonly<{ source?: string }> | undefined
+    /** 小弟实体：派单当场建（读者按了就该在事业部看到它在干），跑完由 tick `settle`。 */
+    members?: Pick<OxDivisionMemberStore, 'ensureTask'> }>
+): Promise<RequestCalendarBackfillResult> {
   const result = enqueueManualBackfill(database, input)
+  await ensureMembersFor(result.queued, input.members, input.now)
   const state = calendarBackfillStateOf(database, { identity: input.identity, nowMs: input.now.getTime(),
     ...(input.readReleaseTime === undefined ? {} : { readReleaseTime: input.readReleaseTime }) })
   return Object.freeze({ ...state, enqueued: result.enqueued })
 }
 
 /** 「补今天缺的」：只回实际入队条数（界面那行数字就是它）。 */
-export function requestTodayBackfill(
-  database: DatabaseSync, input: Readonly<{ now: Date }>
-): RequestTodayBackfillResult {
-  return Object.freeze({ state: 'queued', enqueued: enqueueTodayMissingBackfill(database, input).enqueued })
+export async function requestTodayBackfill(
+  database: DatabaseSync, input: Readonly<{ now: Date
+    /** 同上：这一批当场建小弟，事业部立刻能看到有几条在干。 */
+    members?: Pick<OxDivisionMemberStore, 'ensureTask'> }>
+): Promise<RequestTodayBackfillResult> {
+  const result = enqueueTodayMissingBackfill(database, input)
+  await ensureMembersFor(result.queued, input.members, input.now)
+  return Object.freeze({ state: 'queued', enqueued: result.enqueued })
 }
+
+/**
+ * 派单当场建小弟：任务键**不带时间与次数**（`oxDivisionTaskKeyOf`），所以重拍/重启都落回同一个小弟。
+ * 没接实体（测试/演示装配）就什么也不做——队列照旧动，只是事业部看不到。
+ */
+async function ensureMembersFor(
+  queued: readonly ManualBackfillQueuedEntry[],
+  members: Pick<OxDivisionMemberStore, 'ensureTask'> | undefined,
+  now: Date
+): Promise<void> {
+  if (members === undefined) return
+  for (const entry of queued) {
+    await members.ensureTask({ taskKey: entry.taskKey, name: entry.identity.metricKey,
+      duty: `补${entry.item}` }, now.getTime())
+  }
+}
+
 
 /**
  * **一天里每一条事件的三个入口与现状**（「今天还有 N 条缺预期」那行 + 当天列表共用）。
