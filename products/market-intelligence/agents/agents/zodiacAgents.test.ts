@@ -110,7 +110,8 @@ describe('十二生肖智能体', () => {
     const ids = marketIntelligenceAgents.map((agent) => agent.id)
     // 既有四条：一个字段都不动（用户 2026-12-05：宏观事件分析师、舆情分析师暂时不要删）。
     expect(ids).toEqual(expect.arrayContaining(['crypto-market-analyst', 'macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']))
-    expect(ids).toHaveLength(16)
+    // 2026-12-10 加：日历取证员（一次性任务）在四条内置助手与 12 生肖之外，单独一只。
+    expect(ids).toHaveLength(17)
     for (const role of agentRoles) {
       const registered = marketIntelligenceAgents.find((agent) => agent.id === role.agentId)
       expect(registered, role.agentId).toBeDefined()
@@ -122,7 +123,9 @@ describe('十二生肖智能体', () => {
     // 反过来：除既有四条之外，注册表里每条都必须是表里的一行（手写第二份即红）。
     const tableIds = new Set(agentRoles.map((role) => role.agentId))
     for (const id of ids) {
-      if (['crypto-market-analyst', 'macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'].includes(id)) continue
+      // 四个内置助手 + 日历取证员（2026-12-10，一次性任务）都是 12 行表之外的**已知**非生肖智能体。
+      if (['crypto-market-analyst', 'macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor',
+        'calendar-evidence-scout'].includes(id)) continue
       expect(tableIds.has(id), `${id} 不在 12 行表里`).toBe(true)
     }
   })

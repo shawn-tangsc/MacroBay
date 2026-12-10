@@ -395,6 +395,8 @@ describe('market analysis data-access matrix', () => {
       'calendar-broadcast-skill-v1',
       // 2026-12-10 加：丑牛自己的发布解读（与辰龙那份分开，用户 2026-12 定）。
       'ox-macro-event-analysis-skill-v1',
+      // 2026-12-10 加：日历取证员（一次性任务）自己那份取证 skill，与发布解读分开。
+      'calendar-evidence-scout-skill-v1',
       'fear-greed-skill-v1',
       'daily-briefing-skill-v1',
       'funds-skill-v1',

@@ -33,6 +33,14 @@ export const DAILY_BRIEF_EDITOR_AGENT_ID = 'daily-brief-editor'
  */
 export const MACRO_EVENT_ANALYST_AGENT_ID = 'macro-event-analyst'
 
+/**
+ * 日历**取证员**（用户 2026-12-10）：一次一条、零上下文的一次性任务。
+ *
+ * 与「发布后解读」是两个不同的 profile：解读挂丑牛本体那份 `ox-macro-event-analysis`，
+ * 取证是这只单独的、只读、只回结构化结果的执行单元；两者不合并成一个 id。
+ */
+export const CALENDAR_EVIDENCE_SCOUT_AGENT_ID = 'calendar-evidence-scout'
+
 export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
   {
     id: 'crypto-market-analyst',
@@ -79,6 +87,18 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     seedOnStartup: true,
     skillIds: ['daily-brief-editor-skill-v1'],
     toolIds: [],
+    workflowIds: []
+  },
+  {
+    id: CALENDAR_EVIDENCE_SCOUT_AGENT_ID,
+    title: '日历取证员',
+    description: '一条事件一次取证：共识、公布时刻或官网地址；只读检索，不写库，只回结构化结果。',
+    seedModule: './agents/agents/calendarEvidenceScout',
+    // 一次性任务：不进启动名单、不占常驻聊天席位；派单时按 id 现建现用。
+    seedOnStartup: false,
+    skillIds: ['calendar-evidence-scout-skill-v1'],
+    // 只读：唯一登记过的检索工具。抓取走平台联网口，清单里没有任何写库/写文件能力。
+    toolIds: ['search_release_value'],
     workflowIds: []
   }
 ,

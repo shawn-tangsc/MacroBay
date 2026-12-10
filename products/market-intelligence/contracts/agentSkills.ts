@@ -81,6 +81,12 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/ox-macro-event-analysis'
   },
   {
+    id: 'calendar-evidence-scout-skill-v1',
+    title: '日历取证（一次性）',
+    description: '一条事件一次取证：共识值／公布时刻／官网地址；只读检索、不写库、只回结构化结果，不带历史。',
+    module: './agents/skills/calendar-evidence-scout'
+  },
+  {
     id: 'fear-greed-skill-v1',
     title: '恐惧贪婪（寅虎）',
     description: '看情绪换没换档、期权偏斜同不同意，按代码里的触发口径解释为什么跑。',
