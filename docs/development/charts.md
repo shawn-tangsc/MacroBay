@@ -123,3 +123,18 @@ are different states, and the copy says which one it is.
 
 A gap inside a series is a gap. Do not interpolate across it to make the line look continuous: the
 drawn line is a claim that the data existed in between.
+
+## Two order books on one axis (settled 2026-12-10)
+
+Before one meeting settles, the next meeting's order book is already trading. Both must be readable in one chart, by six rules:
+
+- **One axis, one scale**: both series share the x range and the y tiers, starting at 0.
+- **Form, not a second colour**: the current meeting is a 1.6px solid line with filled dots (r 2.4); the next meeting is the **same colour**, dashed `4 4`, 1.5px, opacity .75, with hollow dots. A second hue would collide with the card-head light's red/amber/green meanings.
+- **Three points minimum**: with fewer, no line is drawn — the current value plus one sentence. Two connected points are testimony for a trend that does not exist.
+- **Meeting days are structure**: each meeting day carries a 1px vertical dashed line (`--border` 55%) with an `MM-DD` label at the **top** of the stick (`y = T0 - 4`, centred); the date axis keeps the bottom row. **The two never share a row** — the meeting label's x comes from a real date and cannot be made to dodge sideways.
+- **Gaps are segmented, never interpolated**: each series breaks where it has no points, and the two are never bridged.
+- **Everything "what this chart is" lives outside the SVG**: the legend, the narrow variant's one-line note and the explanation render as an HTML row above the plot; SVG holds data labels only. The explanation lives in the ⓘ at the end of the legend row, **never in body text**.
+- **The gap sentence asserts no cause**: it says there is no reading there and leaves the reason open — the same rule as "cannot tell `nothing there` from `could not read`".
+- **Narrow (<360px) draws the next meeting only**: one line, the legend collapses to a one-line note, and the copy drops both "two meetings" and "unconnected" (with one line there is nothing to connect).
+
+**Signed by the interface design line, 2026-12-10**: `d94409175` (layout: legend outside the SVG, meeting-day label at `T0 - 4`, caption replaced by the ⓘ) and `593d862ca` (narrow copy: "没有读数的地方留空"). The legend row's 28px height (`IconButton sm` 22 + 6 gap) is accepted as the shortest legal form of that row.
