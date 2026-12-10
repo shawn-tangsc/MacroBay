@@ -3,163 +3,98 @@
  *
  * 类名归属：`card-status-light` 这个块只在这里定义，壳层与产品侧都不许单独写它的规则。
  *
- * 形态：**一颗发光玻璃球**（用户 2026-12-09 给的第二份参考 `glow_orb (1).html`：「用这个替换实时看」，
- * 说上一版「辉光没那么严重」）。结构照参考：外圈光晕在 `::before`、球体两层径向渐变（透亮核心 +
- * 主渐变七段）、玻璃亮边与受光/厚度/底部透光四条内阴影、左上镜面高光、底部透亮斑。
+ * 形态：**一颗发光球**。用户 2026-12-09 的第三份参考（`glow_orb.html`，已按灯的大小 12.27px 调好）
+ * 「给我替换到界面上」。结构照它 1:1：
+ * - 球体两层径向渐变：`ellipse 120% 110% at 34% 26%`（透亮核 → 亮部 → 洗色 → 透明）
+ *   叠在 `circle at 50% 48%`（中间色 → 主体 → 边缘 → deep）上；
+ * - 外圈光晕在 `::before`：`inset: -62%`，0/26/46/62/74% 五段淡出；
+ * - 参考里的 `.spec` / `.spec2` / `.caustic` 是 `display: none`——这一版**没有**镜面高光块、
+ *   小反光点、底部亮斑，所以这里也不画（球边也不加描边：参考的球本来就没有硬边）。
  *
- * 参考是 184px 的球，等比是 ×0.0652；但**以 12px 上的观感为准**（参考作者也这么要求），
- * 所以有一处没按比例：外圈光晕的 `inset` 从 −62% 放大到 −150%——按 −62% 缩下来光晕直径只有约 20px，
- * 落在 12px 的球上等于没有；判据要的是 34–38px。
+ * 颜色**不照抄参考的十六进制值**（平台规范：颜色只从档位 token 推导，不新增颜色字面量）。
+ * 参考每一档是一组「白化程度递增的同一色系」（core 近白 → body 主体 → deep 加深），
+ * 这里用同一套相对关系从 `--success` / `--caution` / `--danger` / `--muted` 推出来。
  *
- * 尺寸：**12px**（用户当天破一次尺寸档：8 → 12，§5 由界面设计同步）。光晕与波纹都画在盒子外面，不占布局。
- * 波纹：只有 `tone="bad"` 渲染，从球边扩到约 18px，`prefers-reduced-motion` 下不播。
- *
- * 外圈光收得很小（用户 2026-12-09 两次拍板：先「辉光降低」，再「辉光小一点」）：
- * `::before` -24% + 4px/9px 两层阴影，10px 内归零。球体的受光/厚度/底部透光是球感，不是辉光。
- *
- * 颜色只从档位 token 推导（`--success` / `--caution` / `--danger` / `--muted`）；
- * `white` / `black` 只作玻璃的物理端点（镜面最亮、厚度最暗），不是调色板颜色。
+ * 呼吸（用户定稿「微微的」一档）：只动 `::before` 的 opacity / scale，球体不动。
+ * 红档波纹：只有 `tone="bad"` 渲染，扩到约 18px。`prefers-reduced-motion` 不呼吸、不波纹。
  *
  * 位置与间距归调用点：这里只给 `inline-flex; flex: none`，组件不自带 margin。
  */
 .card-status-light {
   /* 档位色：四档各一处（下面按档位改写）。 */
   --csl-core: var(--muted);
-  /* 主体色：档位色留 90%（只混 10%）——12px 上不能再多，再多就发灰。 */
-  --csl-solid: color-mix(in srgb, var(--csl-core) 90%, var(--text-strong));
-  /* 参考文件的七段主渐变：白 → 透亮核 → 亮部 → 中间色 → 主体 → 边缘 → 加深。 */
-  --csl-ice: color-mix(in oklab, var(--csl-solid) 18%, white);
-  --csl-hi: color-mix(in oklab, var(--csl-solid) 72%, white);
-  --csl-mid: color-mix(in oklab, var(--csl-solid) 90%, white);
-  --csl-edge: color-mix(in srgb, var(--csl-solid) 97%, black);
-  --csl-deep: color-mix(in srgb, var(--csl-solid) 96%, black);
-  /* 玻璃亮边：深色卡面上是白边（参考的玻璃外壳）；浅色卡面另给一档深边，见下面的主题块。 */
-  /* 最外一圈：deep 档的不透明硬边——挡住球外那层光，球边不再糊。 */
-  --csl-glass-rim: var(--csl-deep);
-  /* 内侧第二圈：本色提亮（主体混白 30%）的细白边，28% 不透明，不许比球体本身亮。 */
-  --csl-inner-rim: color-mix(in srgb, color-mix(in srgb, var(--csl-solid) 70%, white) 28%, transparent);
-  /* 呼吸：只改辉光的强弱（和 ±8% 的轻微扩张），球体不参与。灰档幅度减半。 */
+  /* 参考的五段色阶：透亮核 / 亮部 / 洗色 / 中间色 / 主体 / 边缘 / deep。 */
+  --csl-ice: color-mix(in oklab, var(--csl-core) 8%, white);
+  --csl-hi: color-mix(in oklab, var(--csl-core) 30%, white);
+  --csl-wash: color-mix(in srgb, var(--csl-core) 55%, transparent);
+  --csl-mid: color-mix(in oklab, var(--csl-core) 55%, white);
+  --csl-body: color-mix(in oklab, var(--csl-core) 70%, white);
+  --csl-edge: var(--csl-core);
+  --csl-deep: color-mix(in srgb, var(--csl-core) 88%, black);
+  /* 呼吸：只改辉光的强弱；灰档幅度减半。 */
   --csl-breathe-min: 0.5;
   position: relative;
   isolation: isolate;
   display: inline-flex;
   flex: none;
-  width: 12px;
-  height: 12px;
+  /* 参考就是 12.27px（不是 12）：宽度按参考写，别取整。 */
+  width: 12.27px;
+  height: 12.27px;
   border-radius: 50%;
-  /*
-   * 四层，从下往上：主渐变（34%/28% 打光）→ 透亮核心（48%/46%）→ 小反光点（42%/20%）
-   * → 底部透亮斑（26%/7%）。背景层按 border-radius 裁在球内，不需要 overflow: hidden
-   * （那会连外圈光晕一起裁掉）。
-   */
   background:
     radial-gradient(
-      ellipse 48% 20% at 50% 93%,
-      color-mix(in srgb, white 62%, transparent) 0%,
-      color-mix(in srgb, white 20%, transparent) 48%,
-      transparent 74%
-    ),
-    radial-gradient(ellipse 7% 5% at 45% 22%, color-mix(in srgb, white 95%, transparent) 0%, transparent 100%),
-    radial-gradient(
-      circle 6px at 48% 46%,
-      color-mix(in srgb, white 16%, transparent) 0%,
-      color-mix(in srgb, white 8%, transparent) 30%,
-      transparent 54%
+      ellipse 120% 110% at 34% 26%,
+      var(--csl-ice) 0%,
+      var(--csl-hi) 18%,
+      var(--csl-wash) 38%,
+      transparent 64%
     ),
     radial-gradient(
-      circle 6px at 34% 28%,
-      var(--csl-hi) 0%,
-      var(--csl-hi) 14%,
-      var(--csl-hi) 45%,
-      var(--csl-mid) 65%,
-      var(--csl-solid) 82%,
-      var(--csl-edge) 96%,
+      circle at 50% 48%,
+      var(--csl-mid) 0%,
+      var(--csl-body) 42%,
+      var(--csl-edge) 78%,
       var(--csl-deep) 100%
     );
-  /*
-   * 玻璃感：1px 亮边（参考 2px→0.13px，12px 上按判据取 1px 最小可见）+ 弱白边（5px→0.3px）
-   * + 左上受光（14/16/22 → 0.9/1/1.4）+ 右下厚度暗边（−18/−22/30 → −1.2/−1.4/2）
-   * + 底部透光（0/−16/22 → 0/−1/1.4）+ 两层外发光（用户 2026-12-09 再收一档：4px/.42、9px/.16）。
-   */
-  box-shadow:
-    inset 0 0 0 1px var(--csl-glass-rim),
-    inset 0 0 0 2px var(--csl-inner-rim),
-    inset 0.9px 1px 1.4px color-mix(in srgb, white 42%, transparent),
-    inset -1.2px -1.4px 2px color-mix(in srgb, black 3%, transparent),
-    inset 0 -1px 1.4px color-mix(in srgb, white 28%, transparent),
-    0 0 3px 0 color-mix(in srgb, var(--csl-core) 76%, transparent),
-    0 0 6px 1px color-mix(in srgb, var(--csl-core) 28%, transparent);
-  vertical-align: middle;
 }
 
 /*
- * 外圈光晕：参考 `inset: -62%` + 五段淡出，用户两次拍板后收到 `-24%`、26/12/4/1%，
- * 到 70% 淡出——离球面 2px 约 25 灰阶、6px 基本没了、10px 归零。
+ * 外圈光晕：参考的 `inset: -62%` + 五段淡出（.66 / .34 / .12 / .03 / 0）。
+ * 呼吸只叠在这一层上：3.2s 一呼一吸、明暗 0.5 ↔ 1、半径最多 ±2%。
  */
 .card-status-light::before {
   content: '';
   position: absolute;
-  /* 呼吸层只在球边外 4px 内（球 12 + 两侧各 4 = 20px；放大到 1.06 时约 21px），不做大盒。 */
-  inset: -4px;
+  inset: -62%;
   z-index: -1;
   border-radius: 50%;
-  /* 只画球边之外的一段环：前半透明（这一圈被球体盖住，也不许透上来），球边外才开始发光。
-     盒子放大到 −110%，是为了让「呼吸」盖住整圈看得见的光，而不是只抖贴边那 1px。 */
   background: radial-gradient(
     circle,
-    transparent 0%,
-    transparent 42%,
-    color-mix(in srgb, var(--csl-core) 58%, transparent) 45%,
-    color-mix(in srgb, var(--csl-core) 22%, transparent) 70%,
-    color-mix(in srgb, var(--csl-core) 5%, transparent) 90%,
-    transparent 100%
+    color-mix(in srgb, var(--csl-core) 66%, transparent) 0%,
+    color-mix(in srgb, var(--csl-core) 34%, transparent) 26%,
+    color-mix(in srgb, var(--csl-core) 12%, transparent) 46%,
+    color-mix(in srgb, var(--csl-core) 3%, transparent) 62%,
+    transparent 74%
   );
   pointer-events: none;
-  animation: card-status-light-breathe 2.8s ease-in-out infinite alternate;
+  animation: card-status-light-breathe 3.2s ease-in-out infinite alternate;
 }
 
-/* 呼吸：最暗 0.55 → 最亮 1，半径最多 ±8%。只动 opacity / transform，不动 blur（会掉帧）。 */
+/* 只动 opacity / transform，不动 blur（会掉帧）；球体不参与。 */
 @keyframes card-status-light-breathe {
   from { opacity: var(--csl-breathe-min); transform: scale(1); }
-  to { opacity: 1; transform: scale(1.06); }
+  to { opacity: 1; transform: scale(1.02); }
 }
 
-/*
- * 左上玻璃镜面高光（参考 `.spec`）：17%/12%、30%×18%、−36°。
- * 参考里它没有被模糊——「小、亮、边缘清楚」，所以这里也不用 blur。
- */
-.card-status-light::after {
-  content: '';
-  position: absolute;
-  left: 17%;
-  top: 12%;
-  width: 17%;
-  height: 13%;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at 42% 38%,
-    color-mix(in srgb, white 70%, transparent) 0%,
-    color-mix(in srgb, white 70%, transparent) 46%,
-    color-mix(in srgb, white 40%, transparent) 70%,
-    transparent 100%
-  );
-  transform: rotate(-36deg);
-  pointer-events: none;
-}
-
-/*
- * 浅色主题：白底上「白核 + 白亮边」会把边界吃掉（实测主体 3.8–4.4:1、最外圈 2.4:1）。
- * 玻璃还是玻璃，但打光换一档：七段整体压深、亮边改成深色玻璃边——这样球在浅色卡面上立得住。
- */
+/* 浅色主题：白底上这组白化色阶立不住（主体对白 ≈1.4:1），压深一档——结构不动，只改色阶。 */
 :root[data-theme='light'] .card-status-light {
-  /* 白底上主体再压深一档：12px 的球体面积小，浅色下沉一点才立得住（实测 ≥4.5）。 */
-  --csl-solid: color-mix(in srgb, var(--csl-core) 72%, var(--text-strong));
-  --csl-ice: color-mix(in oklab, var(--csl-solid) 62%, white);
-  --csl-hi: color-mix(in oklab, var(--csl-solid) 78%, white);
-  --csl-mid: color-mix(in oklab, var(--csl-solid) 90%, white);
-  --csl-edge: color-mix(in srgb, var(--csl-solid) 97%, black);
-  --csl-deep: color-mix(in srgb, var(--csl-solid) 90%, black);
-  --csl-glass-rim: color-mix(in srgb, var(--csl-deep) 90%, transparent);
+  --csl-ice: color-mix(in oklab, var(--csl-core) 55%, white);
+  --csl-hi: color-mix(in oklab, var(--csl-core) 72%, white);
+  --csl-wash: color-mix(in srgb, var(--csl-core) 40%, transparent);
+  --csl-mid: color-mix(in oklab, var(--csl-core) 85%, white);
+  --csl-body: color-mix(in srgb, var(--csl-core) 70%, var(--text-strong));
+  --csl-edge: color-mix(in srgb, var(--csl-core) 85%, var(--text-strong));
+  --csl-deep: color-mix(in srgb, var(--csl-core) 92%, var(--text-strong));
 }
 
 .card-status-light--ok { --csl-core: var(--success); }
@@ -173,22 +108,21 @@
 
 /*
  * 读失败的波纹：调用点只在 `tone="bad"` 时渲染这颗节点，所以类名本身不按档位加。
- * 从球边（12px）扩到约 18px（scale 1.5），1.8s 一轮、无限循环，不接指针事件。
+ * 从球边扩到约 18px（scale 1.5）；与呼吸错 0.4s 相位，不叠成闪烁。
  */
 .card-status-light__ripple {
   position: absolute;
   inset: 0;
-  border: 1px solid var(--csl-solid);
+  border: 1px solid var(--csl-body);
   border-radius: 50%;
   opacity: 0;
-  /* 与呼吸（2.6s）错开 0.4s 相位，两个节奏不会叠成「闪烁」。 */
   animation: card-status-light-ripple 1.8s ease-out infinite;
   animation-delay: 0.4s;
   pointer-events: none;
 }
 
 @keyframes card-status-light-ripple {
-  0% { opacity: 0.6; transform: scale(1); }
+  0% { opacity: 0.8; transform: scale(1); }
   70% { opacity: 0.22; }
   100% { opacity: 0; transform: scale(1.5); }
 }
@@ -199,7 +133,7 @@
   outline-offset: 2px;
 }
 
-/* 动效去掉，信息不丢：那颗灯仍然是「读失败」，只是不再呼吸；球与光晕照旧。 */
+/* 动效去掉，信息不丢：那颗灯仍然是「读失败」，只是不再呼吸；静态光保留。 */
 @media (prefers-reduced-motion: reduce) {
   .card-status-light::before {
     animation: none;
