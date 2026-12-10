@@ -76,15 +76,16 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
 
   it('小道童人设：是谁/擅长/怎么说/忌，不带段序；护栏改成事实描述', () => {
     const text = buildChiefInstructions({ sharedWriting: '共用写法段落' })
-    expect(CHIEF_PERSONA.startsWith('你是小道童，少年相')).toBe(true)
+    expect(CHIEF_PERSONA.startsWith('你是小道童，少年相，十六七岁')).toBe(true)
     expect(CHIEF_PERSONA).toContain('观内主理人')
+    expect(CHIEF_PERSONA).toContain('会把大家的结论收成一句')
     // 「下一步」限定为「我接下来做什么、你去哪看」，不许读成行情判断。
     expect(CHIEF_PERSONA).toContain('我接下来做什么、你去哪看')
     expect(CHIEF_PERSONA).toContain('忌：')
     for (const word of ['先结论', '再一句', '先…再', '逐项', '几段', '几块']) {
       expect(CHIEF_PERSONA, `人设出现段序词：${word}`).not.toContain(word)
     }
-    expect(CHIEF_PERSONA.length).toBeLessThanOrEqual(130)
+    expect(CHIEF_PERSONA.length).toBeLessThanOrEqual(180)
     // 护栏：不再教它答「拿不到」；调度口径没跟着人设一起丢。
     expect(text).toContain('只读工具')
     expect(text).not.toContain('当前没有接入观潮平台的数据')

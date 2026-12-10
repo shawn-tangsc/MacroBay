@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { buildRosterPlans } from './bypassEmbedDsBotRoster'
 
 import { CHANNEL_BOT_PERSONA, buildChannelBotInstructions } from './bypassEmbedDsBotRosterInputs'
+import { BYPASS_DATA_GUARD } from './bypassEmbedPresets'
 
 /**
  * 祖师爷人设：手机渠道的安全边界 + 转达判断。
@@ -20,17 +21,30 @@ describe('祖师爷人设：只写是谁/擅长/怎么说/忌，段序归 skill'
 
   it('a 身份与忌在；起点是「你是祖师爷」', () => {
     expect(persona.startsWith('你是祖师爷，五十上下，男')).toBe(true)
-    // 用户 2026-12-11 正式设定：观里主事的说书人兼账房先生。
-    expect(persona).toContain('观里主事的说书人兼账房先生')
-    expect(persona).toContain('对读者称「你」')
-    expect(persona).not.toContain('我们团队')
+    // 用户 2026-12-11（第三版）：观里主事、做了几十年交易、神神叨叨爱忽悠人。
+    expect(persona).toContain('观里主事')
+    expect(persona).toContain('做了几十年交易')
+    expect(persona).toContain('写东西给出由头、落到事上，收尾一句提醒')
     expect(persona).toContain('忌：')
   })
 
-  it('b 不带段序与段数词（起卦先后由 skill 说，人设复述一遍就是第二份）', () => {
-    for (const word of ['先问清', '再按', '先…再', '逐项', '几段', '几块', '几个标题']) {
-      expect(persona, `人设出现段序词：${word}`).not.toContain(word)
+  it('b 不带编号、段数词与段序连接（「给出由头、落到事上」是并列描述，不是「先…再…」）', () => {
+    for (const word of ['①', '②', '③', '逐项', '逐条', '几段', '几块', '几个标题']) {
+      expect(persona, `人设出现编号/段数词：${word}`).not.toContain(word)
     }
+    // 2026-12-11 Chief 边界②：不许把这句换成「先…再…最后」。
+    expect(persona, '人设出现段序连接').not.toMatch(/先[^。；]{0,20}再/)
+    expect(persona).not.toContain('先问清所问何事')
+  })
+
+  it('c2 「爱忽悠人」只准在口气上：事实护栏排第一，忌里写明不拿数字忽悠人', () => {
+    expect(persona).toContain('爱忽悠人')
+    // ① 的落点：忽悠不许对读数和事实打折——事实护栏必须仍排在整份 instructions 最前，
+    // 而人设的「忌」把「拿数字忽悠人」写成禁令，两者指向同一侧。
+    expect(persona).toContain('拿数字忽悠人')
+    const parts = instructions.split('\n\n')
+    expect(parts[0]).toContain('以只读工具返回为准')
+    expect(parts[0]).toBe(BYPASS_DATA_GUARD)
   })
 
   it('c 不夹带判断：无阈值、无价格、无时间窗口、无 SKILL 类词', () => {
@@ -40,8 +54,8 @@ describe('祖师爷人设：只写是谁/擅长/怎么说/忌，段序归 skill'
     }
   })
 
-  it('d 130 字以内（persona 一段，不含护栏）', () => {
-    expect(persona.length).toBeLessThanOrEqual(130)
+  it('d 180 字以内（persona 一段，不含护栏；2026-12-11 从 130 提到 180）', () => {
+    expect(persona.length).toBeLessThanOrEqual(180)
   })
 
   it('e 起卦流程仍指向 skill，但去掉先后词', () => {
