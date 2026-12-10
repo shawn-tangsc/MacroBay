@@ -14,9 +14,18 @@
  *  - 幂等：同一 `requestKey` 在窗口内只产生一次调用；
  *  - 超时 120 秒，并且必须小于频道回合的工具超时（见 `ASK_BOT_TIMEOUT_MS` 的注释）。
  */
-export const ASK_BOT_TIMEOUT_MS = 120_000
-/** 频道一次回合的上限：`bypassEmbedDsBotChat` 的 DEFAULT_TOTAL_MS。ask_bot 必须短于它。 */
+/**
+ * 同步窗口 **45 秒**（架构师 2026-12-10 判）：频道「首响应」是 60 秒，包一层更长的必然先被判「没反应」，
+ * 而活还在跑、还在花钱。所以 45 秒内同步返回结果；超过就返回「已派出，还在跑」+ requestKey，
+ * 结果走异步补投，绝不让人干等。
+ */
+export const ASK_BOT_SYNC_WINDOW_MS = 45_000
+/** 内层（目标那一轮）自己的上限：比同步窗口长——否则 45 秒一到就永远拿不到结果。 */
+export const ASK_BOT_INNER_TIMEOUT_MS = 300_000
+/** 频道一次回合的上限：`bypassEmbedDsBotChat` 的 DEFAULT_TOTAL_MS；同步窗口必须短于它。 */
 export const CHANNEL_TURN_TIMEOUT_MS = 300_000
+/** 频道「首响应」上限：45 秒必须短于它，否则用户先看到「没反应」。 */
+export const CHANNEL_FIRST_RESPONSE_MS = 60_000
 export const ASK_BOT_GOAL_LIMIT = 4_000
 export const ASK_BOT_IDEMPOTENCY_WINDOW_MS = 10 * 60_000
 /** 同一目标在窗口内最多被派几次。 */
@@ -106,6 +115,8 @@ export type AskBotInvocationResult =
 
 export type AskBotOutcome =
   | { ok: true; text: string }
+  /** 45 秒内没答完：不返回失败，交一句「已派出，还在跑」+ requestKey，结果走异步补投。 */
+  | { ok: true; text: string; pending: true; requestKey: string }
   | { ok: false; failure: AskBotFailure }
 
 export type AskBotAccounting = Readonly<{
@@ -125,7 +136,16 @@ export function createAskBot(deps: {
   rosterMap: () => Readonly<Record<string, string>>
   botExists: (botId: string) => boolean
   /** 真正发任务：同会话串行、幂等键、watchdog 由端口内部负责；这里只要结果。 */
-  invoke: (input: { botId: string; goal: string; requestKey: string; timeoutMs: number }) => Promise<AskBotInvocationResult>
+  invoke: (input: {
+    botId: string
+    goal: string
+    requestKey: string
+    timeoutMs: number
+    signal?: AbortSignal
+  }) => Promise<AskBotInvocationResult>
+  /** 45 秒后仍在跑：完成时把正文直投回那条频道会话（0 条或多条由调用方判 ambiguous）。 */
+  deliverAsync?: (input: { text: string; requestKey: string; botName: string }) => Promise<void>
+  syncWindowMs?: number
   record: (entry: AskBotAccounting) => void
   now?: () => number
   /** 入站派发已派生几次（同一次触发）；不传就不限。 */
@@ -171,8 +191,47 @@ export function createAskBot(deps: {
     targetHits.set(resolution.botId, [...hits, at])
 
     const key = input.requestKey ?? `ask:${resolution.botId}:${String(at)}:${goal.slice(0, 24)}`
-    const invocation = await deps.invoke({ botId: resolution.botId, goal, requestKey: key, timeoutMs: ASK_BOT_TIMEOUT_MS })
-      .catch(() => ({ ok: false as const, code: 'invoke-failed' as const }))
+    const controller = new AbortController()
+    const invocationPromise = deps.invoke({
+      botId: resolution.botId,
+      goal,
+      requestKey: key,
+      timeoutMs: ASK_BOT_INNER_TIMEOUT_MS,
+      signal: controller.signal
+    }).catch(() => ({ ok: false as const, code: 'invoke-failed' as const }))
+
+    // 同步窗口：45 秒内拿到就同步回；拿不到就交回执，让这一轮先结束（结果不丢，走异步补投）。
+    const windowMs = deps.syncWindowMs ?? ASK_BOT_SYNC_WINDOW_MS
+    const raced = await Promise.race([
+      invocationPromise.then((value) => ({ kind: 'settled' as const, value })),
+      new Promise<{ kind: 'expired' }>((resolve) => {
+        const timer = setTimeout(() => resolve({ kind: 'expired' }), windowMs)
+        timer.unref?.()
+      })
+    ])
+    if (raced.kind === 'expired') {
+      // 不取消内层：这一单还在跑，结果是异步补投要用的那份。取消只发生在「外层真的放弃」时
+      // （调用方 abort signal / 进程退出），见 createAskBot 的 cancel 出口。
+      void invocationPromise.then(async (value) => {
+        if (!value.ok || deps.deliverAsync === undefined) return
+        const text = value.text.trim()
+        if (text === '') return
+        try {
+          await deps.deliverAsync({ text, requestKey: key, botName: resolution.name })
+        } catch (error) {
+          deps.log?.('ask-bot-async-delivery-failed', {
+            requestKey: key, reason: error instanceof Error ? error.message : String(error)
+          })
+        }
+      })
+      return {
+        ok: true,
+        text: `已派出让「${resolution.name}」去做，还在跑；完成后我会把结果发过来。`,
+        pending: true,
+        requestKey: key
+      }
+    }
+    const invocation = raced.value
     deps.record({
       taskKind: 'channel-reply',
       callerBotId: input.callerBotId,

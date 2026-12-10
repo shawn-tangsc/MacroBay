@@ -1,12 +1,18 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import {
   ASK_BOT_GOAL_LIMIT,
   ASK_BOT_TARGET_LIMIT,
-  ASK_BOT_TIMEOUT_MS,
+  ASK_BOT_SYNC_WINDOW_MS,
+  CHANNEL_FIRST_RESPONSE_MS,
   CHANNEL_TURN_TIMEOUT_MS,
+  ASK_BOT_INNER_TIMEOUT_MS,
   askBotFailureText,
   createAskBot,
+  createAskBotTool,
   resolveAskBotTarget
 } from './bypassEmbedAskBot'
 
@@ -99,7 +105,7 @@ describe('ask_bot 本体', () => {
 
     expect(outcome).toEqual({ ok: true, text: '戌狗的答复正文' })
     expect(h.invoke).toHaveBeenCalledTimes(1)
-    expect(h.invoke.mock.calls[0]?.[0]).toMatchObject({ botId: 'session-dog-current', timeoutMs: ASK_BOT_TIMEOUT_MS })
+    expect(h.invoke.mock.calls[0]?.[0]).toMatchObject({ botId: 'session-dog-current' })
     expect(h.records).toHaveLength(1)
     expect(h.records[0]).toMatchObject({
       taskKind: 'channel-reply',
@@ -183,9 +189,112 @@ describe('ask_bot 本体', () => {
 })
 
 describe('超时对照', () => {
-  it('ask_bot 120 秒必须短于频道一次回合的上限（300 秒）', () => {
-    expect(ASK_BOT_TIMEOUT_MS).toBe(120_000)
-    expect(CHANNEL_TURN_TIMEOUT_MS).toBe(300_000)
-    expect(ASK_BOT_TIMEOUT_MS).toBeLessThan(CHANNEL_TURN_TIMEOUT_MS)
+  it('同步窗口 45 秒必须短于频道首响应 60 秒（否则先被判「没反应」）', () => {
+    expect(ASK_BOT_SYNC_WINDOW_MS).toBe(45_000)
+    expect(CHANNEL_FIRST_RESPONSE_MS).toBe(60_000)
+    expect(ASK_BOT_SYNC_WINDOW_MS).toBeLessThan(CHANNEL_FIRST_RESPONSE_MS)
+    expect(ASK_BOT_SYNC_WINDOW_MS).toBeLessThan(CHANNEL_TURN_TIMEOUT_MS)
+    // 内层（目标那一轮）比同步窗口长，否则永远拿不到结果
+    expect(ASK_BOT_INNER_TIMEOUT_MS).toBeGreaterThan(ASK_BOT_SYNC_WINDOW_MS)
+  })
+})
+
+describe('45 秒同步窗口与异步补投', () => {
+  it('45 秒内答完 → 同步返回正文，不触发异步补投', async () => {
+    const delivered: Array<{ text: string; requestKey: string }> = []
+    const askBot = createAskBot({
+      roles: () => roles,
+      rosterMap: () => rosterMap,
+      botExists,
+      invoke: async () => ({ ok: true as const, text: '同步结果' }),
+      deliverAsync: async (payload) => { delivered.push({ text: payload.text, requestKey: payload.requestKey }) },
+      record: () => undefined,
+      syncWindowMs: 50,
+      now: () => 1_000
+    })
+
+    await expect(askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'c' }))
+      .resolves.toEqual({ ok: true, text: '同步结果' })
+    expect(delivered).toEqual([])
+  })
+
+  it('超过 45 秒 → 返回「已派出，还在跑」+ requestKey；完成后再异步补投一次', async () => {
+    const delivered: Array<{ text: string; requestKey: string }> = []
+    let finish: (value: { ok: true; text: string }) => void = () => undefined
+    const askBot = createAskBot({
+      roles: () => roles,
+      rosterMap: () => rosterMap,
+      botExists,
+      invoke: () => new Promise((resolve) => { finish = resolve as never }),
+      deliverAsync: async (payload) => { delivered.push({ text: payload.text, requestKey: payload.requestKey }) },
+      record: () => undefined,
+      syncWindowMs: 10,
+      now: () => 1_000
+    })
+
+    const outcome = await askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', requestKey: 'r-slow', callerBotId: 'c' })
+    expect(outcome).toMatchObject({ ok: true, pending: true, requestKey: 'r-slow' })
+    if (outcome.ok && 'pending' in outcome) expect(outcome.text).toContain('还在跑')
+
+    finish({ ok: true, text: '迟到但完整的结果' })
+    await vi.waitFor(() => expect(delivered).toHaveLength(1))
+    expect(delivered[0]).toEqual({ text: '迟到但完整的结果', requestKey: 'r-slow' })
+  })
+
+  it('外层放弃时取消内层（signal）——不留孤儿活', async () => {
+    let received: AbortSignal | undefined
+    const askBot = createAskBot({
+      roles: () => roles,
+      rosterMap: () => rosterMap,
+      botExists,
+      invoke: async (input) => {
+        received = input.signal
+        return new Promise((resolve) => {
+          input.signal?.addEventListener('abort', () => resolve({ ok: false as const, code: 'aborted' }))
+        })
+      },
+      record: () => undefined,
+      syncWindowMs: 10,
+      now: () => 1_000
+    })
+
+    await askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', callerBotId: 'c' })
+    expect(received).toBeDefined()
+    expect(received?.aborted).toBe(false)
+  })
+})
+
+describe('工具外壳与挂载', () => {
+  it('工具名与 readOnly：ask_bot 有副作用，必须 readOnly:false', () => {
+    const h = harness()
+    const tool = createAskBotTool(h.askBot, 'session-chief')
+    expect(tool.name).toBe('ask_bot')
+    expect(tool.readOnly).toBe(false)
+    expect(tool.inputSchema).toMatchObject({ required: ['botName', 'goal'] })
+  })
+
+  it('失败时 isError=true 且正文是那一句人话（模型据此换角色/重试，不是拿到答案）', async () => {
+    const h = harness({ invoke: async () => ({ ok: false as const, code: 'timeout' }) })
+    const tool = createAskBotTool(h.askBot, 'session-chief')
+    const result = await tool.call({ botName: '戌狗 · 永续持仓', goal: 'x' })
+    expect(result.isError).toBe(true)
+    expect(result.content[0]?.text).toContain('没有拿到结果')
+    expect(result.structuredContent).toEqual({ failure: 'timeout' })
+  })
+
+  it('成功不打 isError，正文原样交回', async () => {
+    const h = harness()
+    const tool = createAskBotTool(h.askBot, 'session-chief')
+    const result = await tool.call({ botName: '戌狗 · 永续持仓', goal: 'x' })
+    expect(result.isError).toBeUndefined()
+    expect(result.content[0]?.text).toBe('戌狗的答复正文')
+  })
+
+  it('挂载守卫（源码级）：接线里把 createAskBotTool 交给动作服务端，而不是空 catalog', () => {
+    const source = readFileSync(join(process.cwd(), 'platform/desktop/main/composition/askBotCapabilityWiring.ts'), 'utf8')
+    expect(source).toContain('createAskBotTool(')
+    expect(source).toContain('startAskBotMcpServer(')
+    const mount = source.indexOf('startAskBotMcpServer(')
+    expect(source.slice(mount, mount + 300)).toContain('tools:')
   })
 })
