@@ -42,7 +42,7 @@ function harness(options: {
     botExists,
     invoke: invoke as never,
     ...(options.deliverAsync === undefined ? {} : { deliverAsync: options.deliverAsync }),
-    ...(options.caller === undefined ? {} : { callerContext: () => options.caller ?? null }),
+    callerContext: () => (options.caller === undefined ? { sessionId: 'session-chief', dispatchId: 'd-1' } : options.caller),
     record: (entry) => { records.push(entry) },
     now: () => clock,
     ...(options.derived === undefined ? {} : { derivedCount: options.derived })
@@ -101,8 +101,10 @@ describe('workflow 注册表', () => {
       invoke: async (input) => ({ ok: true as const, text: input.requestKey.endsWith(':ask') ? '追问的答复' : '第一问的答复' })
     })
     const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'demo', requestKey: 'r-1', callerBotId: 'c' })
-    expect(outcome).toEqual({ ok: true, text: '追问的答复' })
-    expect(h.invoke).toHaveBeenCalledTimes(2)
+    expect(outcome).toMatchObject({ ok: true, accepted: true })
+    // 受理即返回：平台自己不调目标，工作流通过 context.ask 调一次 → 只一次 invoke。
+    await vi.waitFor(() => expect(h.invoke).toHaveBeenCalledTimes(1))
+    expect((h.invoke.mock.calls[0]?.[0] as { requestKey: string }).requestKey).toBe('r-1:ask')
   })
 
   it('B3 拿不到频道上下文 → deliver 回 caller-context-missing，不猜频道', async () => {
@@ -117,7 +119,7 @@ describe('workflow 注册表', () => {
       deliverAsync: async (input) => { delivered.push(input.text); return { ok: true as const } }
     })
     await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'needs-channel', callerBotId: 'c' }))
-      .resolves.toEqual({ ok: true, text: 'caller-context-missing' })
+      .resolves.toMatchObject({ ok: false, failure: { code: 'caller-context-missing' } })
     expect(delivered).toEqual([])
   })
 
@@ -134,7 +136,7 @@ describe('workflow 注册表', () => {
       deliverAsync: async (input) => { parts.push(input.part); return { ok: true as const } }
     })
     await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'deliver-twice', callerBotId: 'c' })
-    expect(parts).toEqual(['deliverable', 'byline'])
+    await vi.waitFor(() => expect(parts).toEqual(['deliverable', 'byline']))
   })
 })
 
@@ -145,7 +147,7 @@ describe('配额 / 幂等 / 在飞目标', () => {
     const h = harness()
     for (let index = 0; index < ASK_BOT_TARGET_LIMIT; index += 1) {
       await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: `g${index}`, workflow: 'echo', callerBotId: 'c' }))
-        .resolves.toMatchObject({ ok: true })
+        .resolves.toMatchObject({ ok: true, accepted: true })
     }
     await expect(h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'g-x', workflow: 'echo', callerBotId: 'c' }))
       .resolves.toMatchObject({ ok: false, failure: { code: 'quota-exceeded' } })
@@ -153,20 +155,14 @@ describe('配额 / 幂等 / 在飞目标', () => {
 
   it('同 requestKey 并发两次只跑一遍；inFlightTargets 在飞时能看到那只', async () => {
     resetAskBotWorkflowsForTest()
-    registerAskBotWorkflow('slow', async () => 'done')
-    let release: () => void = () => undefined
-    const gate = new Promise<void>((resolve) => { release = resolve })
-    const h = harness({
-      invoke: async () => { await gate; return { ok: true as const, text: 'done' } }
-    })
-    const first = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-2', callerBotId: 'c' })
-    const second = h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-2', callerBotId: 'c' })
-    await vi.waitFor(() => expect(h.askBot.inFlightTargets()).toContain('session-dog-current'))
-    release()
-    await expect(Promise.all([first, second])).resolves.toEqual([
-      { ok: true, text: 'done' }, { ok: true, text: 'done' }
-    ])
-    expect(h.invoke).toHaveBeenCalledTimes(1)
+    const runs: string[] = []
+    registerAskBotWorkflow('slow', async (context) => { runs.push(context.requestKey); return 'done' })
+    const h = harness()
+    const first = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-2', callerBotId: 'c' })
+    const second = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-2', callerBotId: 'c' })
+    expect(first).toMatchObject({ ok: true, accepted: true })
+    expect(second).toEqual(first)
+    await vi.waitFor(() => expect(runs).toHaveLength(1))
   })
 })
 

@@ -101,6 +101,8 @@ export type AskBotInvocationResult =
 
 export type AskBotOutcome =
   | { ok: true; text: string }
+  /** 受理即返回：读者会直接收到结果，这一轮只回一句「已经安排」，不复述、不追加。 */
+  | { ok: true; text: string; accepted: true }
   | { ok: true; text: string; pending: true; requestKey: string }
   | { ok: false; failure: AskBotFailure }
 
@@ -126,6 +128,13 @@ export type AskBotWorkflowContext = Readonly<{
    * 每条 part 各自幂等（turnId = `askbot:<requestKey>:<part>`）。
    */
   deliver: (text: string, part?: string) => Promise<{ ok: true } | { ok: false; code: string }>
+  /**
+   * 回报「这单没能出稿，原因在这里」：平台把原因送到**发起会话里的交办人**，让它再说一句失败。
+   * 成功路径永远不调它。键是 `askbot:<requestKey>:failure`，与 `:deliverable` / 其它 part 分开，
+   * 不会因为「已经回过一句已经安排」被吞掉或去重。
+   * `detail` 只给日志/排查，**不许直接当读者文案拼**（台词由文案键出）。
+   */
+  reportFailure: (reason: { code: string; detail?: string }) => Promise<{ ok: true } | { ok: false; code: string }>
 }>
 
 export type AskBotWorkflow = (context: AskBotWorkflowContext) => Promise<string | void>
@@ -160,6 +169,14 @@ export function createAskBot(deps: {
   invoke: (input: { botId: string; goal: string; requestKey: string; timeoutMs: number; signal?: AbortSignal }) => Promise<AskBotInvocationResult>
   /** 异步完成时把正文投回频道（唯一出口由频道层提供）；不传就不投。 */
   deliverAsync?: (input: { text: string; requestKey: string; part: string }) => Promise<{ ok: true } | { ok: false; code: string }>
+  /** 把「这单没出稿」的原因送回交办人（频道侧提供；未注入 → 只记日志、返回 report-unavailable）。 */
+  reportCallerFailure?: (input: {
+    requestKey: string
+    callerBotId: string
+    targetBotId: string
+    code: string
+    detail?: string
+  }) => Promise<{ ok: true } | { ok: false; code: string }>
   /** 发起这次调用的会话上下文（频道回合）；拿不到就不许猜。 */
   callerContext?: () => Readonly<{ sessionId?: string; dispatchId?: string }> | null
   record?: (entry: AskBotAccounting) => void
@@ -175,7 +192,7 @@ export function createAskBot(deps: {
   ask: (input: {
     botName: string
     goal: string
-    workflow: string
+    workflow?: string
     requestKey?: string
     callerBotId: string
   }) => Promise<AskBotOutcome>
@@ -202,7 +219,7 @@ export function createAskBot(deps: {
   async function run(input: {
     botName: string
     goal: string
-    workflow: string
+    workflow?: string
     requestKey?: string
     callerBotId: string
   }): Promise<AskBotOutcome> {
@@ -210,9 +227,9 @@ export function createAskBot(deps: {
     if (goal.length > ASK_BOT_GOAL_LIMIT) {
       return { ok: false, failure: { code: 'goal-too-long', text: askBotFailureText('goal-too-long') } }
     }
-    const impl = registry.get(input.workflow)
-    if (impl === undefined) {
-      // 未注册不回落：宁可拒绝，也不偷偷走一条产品没定义的路。
+    // 没给 workflow = 普通提问（问一句拿回正文）；给了就必须是注册过的，不回落。
+    const impl = input.workflow === undefined ? undefined : registry.get(input.workflow)
+    if (input.workflow !== undefined && impl === undefined) {
       return { ok: false, failure: { code: 'workflow-unknown', text: askBotFailureText('workflow-unknown') } }
     }
     const resolution = resolveAskBotTarget({
@@ -235,6 +252,8 @@ export function createAskBot(deps: {
 
     const key = input.requestKey ?? `ask:${resolution.botId}:${String(at)}:${goal.slice(0, 24)}`
     const caller = deps.callerContext?.() ?? null
+    /** 工作流成功投出去的段数：>0 表示读者已经收到了，这一轮该静默。 */
+    let deliveredParts = 0
     const context: AskBotWorkflowContext = {
       requestKey: key,
       botName: resolution.name,
@@ -254,13 +273,55 @@ export function createAskBot(deps: {
           // 不许猜频道：产品要投，但我们不知道它从哪个对话来。
           return { ok: false as const, code: 'caller-context-missing' }
         }
-        return deps.deliverAsync({ text, requestKey: key, part })
+        const delivered = await deps.deliverAsync({ text, requestKey: key, part })
+        if (delivered.ok) deliveredParts += 1
+        return delivered
+      },
+      reportFailure: async (reason) => {
+        // 「要不要告诉读者」由平台按「这次调用背后有没有读者在等」判，产品层不做这个判断。
+        if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
+          deps.log?.('ask-bot-quiet-outcome', { requestKey: key, code: reason.code, reason: 'no-caller' })
+          return { ok: true as const }
+        }
+        if (deps.reportCallerFailure === undefined) {
+          deps.log?.('ask-bot-failure-report-skipped', { requestKey: key, code: reason.code, reason: 'no-sink' })
+          return { ok: false as const, code: 'report-unavailable' }
+        }
+        return deps.reportCallerFailure({
+          requestKey: key,
+          callerBotId: input.callerBotId,
+          targetBotId: resolution.botId,
+          code: reason.code,
+          ...(reason.detail === undefined ? {} : { detail: reason.detail })
+        })
       }
     }
 
     inFlightTargets.add(resolution.botId)
+
+    // 有 workflow：受理即返回——不卡窗口。结果与失败都由工作流经 deliver 投出去。
+    if (impl !== undefined) {
+      if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
+        inFlightTargets.delete(resolution.botId)
+        return { ok: false, failure: { code: 'caller-context-missing', text: askBotFailureText('caller-context-missing') } }
+      }
+      void Promise.resolve()
+        .then(() => impl(context))
+        .catch((error: unknown) => {
+          deps.log?.('ask-bot-workflow-failed', {
+            requestKey: key, message: error instanceof Error ? error.message : String(error)
+          })
+        })
+        .finally(() => { inFlightTargets.delete(resolution.botId) })
+      return {
+        ok: true,
+        accepted: true,
+        text: '已受理：读者会直接收到这条结果。这一轮只回一句「已经安排」，不要复述成稿、不要追加内容。'
+      }
+    }
+
     try {
-      // 同步窗口：40 秒内答完就同步回；超时交回执，内层继续跑，完成时直投（各 part 各自幂等）。
+      // 普通提问（没有 workflow）：40 秒内答完就同步回；超时交回执，内层继续跑。
       const windowMs = deps.syncWindowMs ?? ASK_BOT_SYNC_WINDOW_MS
       const invocationPromise = invokeTarget(resolution.botId, goal, key)
       const raced = await Promise.race([
@@ -303,9 +364,7 @@ export function createAskBot(deps: {
       }
       const text = invocation.text.trim()
       if (text === '') return { ok: false, failure: { code: 'empty-answer', text: askBotFailureText('empty-answer') } }
-      const produced = await impl(context)
-      const delivered = typeof produced === 'string' && produced.trim() !== '' ? produced : text
-      return { ok: true, text: delivered }
+      return { ok: true, text }
     } catch (error) {
       deps.log?.('ask-bot-workflow-failed', { requestKey: key, message: error instanceof Error ? error.message : String(error) })
       return { ok: false, failure: { code: 'invoke-failed', text: askBotFailureText('invoke-failed') } }
@@ -380,9 +439,10 @@ export function createAskBotTool(
         ...(typeof input.requestKey === 'string' && input.requestKey !== '' ? { requestKey: input.requestKey } : {})
       })
       if (outcome.ok) {
+        const silent = 'silent' in outcome && outcome.silent === true
         return {
           content: [{ type: 'text' as const, text: outcome.text }],
-          structuredContent: { text: outcome.text, deliverable: outcome.text }
+          structuredContent: silent ? { silent: true } : { text: outcome.text, deliverable: outcome.text }
         }
       }
       return {
