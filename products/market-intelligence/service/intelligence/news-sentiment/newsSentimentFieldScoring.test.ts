@@ -25,6 +25,7 @@ import {
   parseAudienceAnswer,
   parseDeepReadAnswer,
   DEEP_READ_SYSTEM,
+  AUDIENCE_SYSTEM,
   parseStrengthAnswer,
   parseTitleAnswer,
   scoreWithFieldQuestions,
@@ -548,11 +549,29 @@ describe('强度标尺：两处必须同一份（2026-12-09 事故的守卫）',
     expect(NEWS_SENTIMENT_STRENGTH_SCALE.map((entry) => entry.level)).toEqual([1, 2, 3, 4, 5])
   })
 
-  it('三条判档规则写进提示词：介于两档取低、写 4/5 必须点出主流资产、每档一个真实例子', () => {
+  it('三条判档规则写进提示词：介于两档取低、写 4/5 必须点出主流资产、先做相邻档比对', () => {
     expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.between)
     expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
-    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.examples)
+    expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.adjacent)
     expect(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset).toContain('drop to 3')
+  })
+
+  it('五档各带一个真实标题例子，2 档不许缺（缺了它就永远给不出 2）', () => {
+    // 2026-12-10 实测：只有说明句时 78% 挤 3 档、2 档 0 条。
+    for (const level of [1, 2, 3, 4, 5]) {
+      const example = NEWS_SENTIMENT_STRENGTH_RULES.levelExamples.find((item) => item.level === level)
+      expect(example, `level ${level}`).toBeDefined()
+      expect(STRENGTH_SYSTEM, `level ${level}`).toContain(example!.title)
+    }
+    // 2 档的例子必须是「单个小币、主流资产不受影响」那种事，否则它还是没处落。
+    expect(NEWS_SENTIMENT_STRENGTH_RULES.levelExamples.find((item) => item.level === 2)!.title)
+      .toContain('Meme Token')
+  })
+
+  it('强度题面要求先做相邻档比对（写在题面里，不让模型把理由写进答案）', () => {
+    expect(STRENGTH_SYSTEM).toContain('not the level above and not the level below')
+    // 答案形状仍是一个整数：题面明确只回数字。
+    expect(STRENGTH_SYSTEM).toContain('reply with the digit only')
   })
 
   it('旧的按范围标尺不许再出现在提示词里（这次就是它把币圈新闻全判成 4）', () => {
@@ -746,6 +765,18 @@ describe('受众标签（开放文本）与结论句形状', () => {
     expect(result.audience).toBe('做ETH合约的短线交易者')
   })
 
+  it('受众题面：必须是现实存在的机构/职业/群体，不许自造「X 者」，说不出回「无」', () => {
+    // 2026-12-10 实测：它在造词（「港股做空主力」「日本通胀升温者」「亚洲夜盘」）。
+    expect(AUDIENCE_SYSTEM).toContain('现实存在的机构、职业或群体名称')
+    expect(AUDIENCE_SYSTEM).toContain('不许自造「X 者」')
+    expect(AUDIENCE_SYSTEM).toContain('所有投资者')
+    expect(AUDIENCE_SYSTEM).toContain('就回一个「无」')
+    // 回「无」= 没有标签，不许把一个「无」字落库上屏。
+    expect(parseAudienceAnswer('无')).toBeUndefined()
+    expect(parseAudienceAnswer('没有')).toBeUndefined()
+    expect(parseAudienceAnswer('拉美宏观基金')).toBe('拉美宏观基金')
+  })
+
   it('受众超 12 字 → 在「的」处切成完整短语，不切出半句', async () => {
     const { call } = mockCall({
       direction: ['neutral | | other'],
@@ -848,11 +879,16 @@ describe('受众标签（开放文本）与结论句形状', () => {
     expect(failed.ok && failed.audience).toBeUndefined()
   })
 
-  it('深读闸：题面把「值得深读 / 不值得深读」两类判据都写清（字面断言）', () => {
-    expect(DEEP_READ_SYSTEM).toContain('值得深读')
-    expect(DEEP_READ_SYSTEM).toContain('不值得深读')
-    expect(DEEP_READ_SYSTEM).toContain('影响面大')
+  it('深读闸题面：三条同时满足 + 不值得清单 + 自问一句（字面断言）', () => {
+    // 2026-12-10 实测升级率 39%：太松。收紧成三条同时满足，并给反例清单。
+    expect(DEEP_READ_SYSTEM).toContain('同时满足')
+    expect(DEEP_READ_SYSTEM).toContain('影响面涉及主流资产或一大群读者')
+    expect(DEEP_READ_SYSTEM).toContain('后果现在说不清')
+    expect(DEEP_READ_SYSTEM).toContain('必须看数据才能判断')
     expect(DEEP_READ_SYSTEM).toContain('科普')
+    expect(DEEP_READ_SYSTEM).toContain('例行公告')
+    expect(DEEP_READ_SYSTEM).toContain('纯观点表态')
+    expect(DEEP_READ_SYSTEM).toContain('读者会因为这条改变看法吗')
     expect(DEEP_READ_SYSTEM).toContain('30 字')
   })
 

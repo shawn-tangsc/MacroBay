@@ -17,7 +17,27 @@ import { NEWS_SENTIMENT_STRENGTH_SCALE } from './newsSentimentModel'
 export const NEWS_SENTIMENT_STRENGTH_RULES = Object.freeze({
   between: 'When a case sits between two levels, take the LOWER one.',
   highNeedsAsset: 'Writing 4 or 5 requires naming the affected mainstream asset (BTC/ETH or a major exchange); if you cannot name one, drop to 3.',
-  examples: 'Real examples from our feed (anchors only): 1 = "OKX to Perform Scheduled Maintenance on the RFQ System"; 2 = "A small DeFi token announces a rebrand"; 3 = "A bank completes a tokenised deposit pilot"; 4 = "A spot ETH ETF sees record outflows"; 5 = "A major jurisdiction bans crypto trading".',
+  /**
+   * 每档一个**真实标题**（今天真库里的条目）。
+   *
+   * 2026-12-10 实测：上一版只给了一串说明句，结果模型 78% 全挤在 3 档、
+   * 2 档一条都没有——它找不到「什么样的标题是 2 档」。所以每档给一个
+   * 能对号入座的真实标题；2 档用一条真实的小币标题（主流资产不受影响）。
+   */
+  levelExamples: Object.freeze([
+    { level: 1, title: 'Retail Sales Growth Hits 18-Month Low as Holiday Spending Rises' },
+    { level: 2, title: 'Solana Meme Token TWO Tops $1.91 Million Market Capitalization' },
+    { level: 3, title: 'Bausch Health Reportedly Pursues Hostile Vanda Bid at 64% Premium' },
+    { level: 4, title: "Bitcoin ETFs End Six-Week Outflow Streak as Fidelity's FBTC Outdraws BlackRock's" },
+    { level: 5, title: 'U.S. Seizes 127,271 Bitcoin, Now Valued at About $6.4 Billion' }
+  ]),
+  /**
+   * 让它自己先做一次相邻档比对，再给数字。
+   *
+   * 不要它把理由写进答案：这一问的答案形状是一个 1–5 的整数，
+   * 写成一句话反而是本地小模型最容易出错的形状。它只需要在心里对比。
+   */
+  adjacent: 'Before you answer, check why this is not the level above and not the level below. Then reply with the digit only.',
   /**
    * 反例（Chief 2026-12-09 实测：4 档占 22%，下面四条都被判成 4）。
    *
@@ -35,10 +55,13 @@ export const NEWS_SENTIMENT_STRENGTH_RULES = Object.freeze({
 export const STRENGTH_SYSTEM = [
   'You score one crypto-market article. Answer with ONLY one integer from 1 to 5.',
   'The scale is anchored on what the reader would have to do; copy these definitions verbatim:',
-  ...NEWS_SENTIMENT_STRENGTH_SCALE.map((entry) => `${entry.level} = ${entry.definition}`),
+  ...NEWS_SENTIMENT_STRENGTH_SCALE.map((entry) => {
+    const example = NEWS_SENTIMENT_STRENGTH_RULES.levelExamples.find((item) => item.level === entry.level)
+    return `${entry.level} = ${entry.definition}${example === undefined ? '' : ` Example headline: "${example.title}"`}`
+  }),
   NEWS_SENTIMENT_STRENGTH_RULES.between,
   NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset,
-  NEWS_SENTIMENT_STRENGTH_RULES.examples,
+  NEWS_SENTIMENT_STRENGTH_RULES.adjacent,
   NEWS_SENTIMENT_STRENGTH_RULES.antiExamples,
   NEWS_SENTIMENT_STRENGTH_RULES.mainstreamAnswer,
   'No words, no explanation.'
