@@ -60,7 +60,7 @@ describe('值班条：首挂取一次，列表增量时顺带刷新，读不到�
     await act(async () => {
       root!.render(createElement(ZodiacHallContainer, {
         ports, resolveText: dutyText, timeOf: () => '09:00',
-        dutyOf: async () => { calls += 1; return { state: 'available', duty: { today: 7, lastAt: null, failed: 2 } } }
+        dutyOf: async () => { calls += 1; return { state: 'available' as const, duty: { today: 7, lastAt: null, failed: 2 } } }
       }))
     })
     await flush()
@@ -75,7 +75,7 @@ describe('值班条：首挂取一次，列表增量时顺带刷新，读不到�
     await act(async () => {
       root!.render(createElement(ZodiacHallContainer, {
         ports, resolveText: dutyText, timeOf: () => '09:00',
-        dutyOf: async () => ({ state: 'unavailable', reasonCode: 'simulated' })
+        dutyOf: async () => ({ state: 'unavailable' as const, reasonCode: 'simulated' })
       }))
     })
     await flush()
