@@ -91,6 +91,8 @@ import { createUnifiedMacroCalendarProfileStore } from './intelligence/macro-cal
 import { registerMacroEconomicCalendarIpc } from './intelligence/macro-calendar/ipc/registerMacroEconomicCalendarIpc'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore } from './intelligence/macro-calendar/macroCalendarProviderProfileStore'
 import { createMacroCalendarWriteActions } from './intelligence/macro-calendar/macroCalendarWriteActions'
+import { registerAskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
+import { createPostWorkflow } from './intelligence/askbot/postWorkflow'
 import { registerMacroMarketIpc, registerDashboardFeedStatusIpc } from './intelligence/macro-market/ipc/registerMacroMarketIpc'
 import { createMacroMarketSnapshotQuery } from './intelligence/macro-market/macroMarketSnapshotQuery'
 import { registerMacroRatesIpc } from './intelligence/macro-rates/ipc/registerMacroRatesIpc'
@@ -302,7 +304,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 用 enqueueManual 而不是 enqueueDefinition：后者要在这里保留一份作业定义，那是第二个真相源。
     triggerCollection: async () => {
       try {
-        await deps.jobRuntime.enqueueManual('market-intelligence.refreshNarwhalCalendarTick.automatic')
+        // 启动自动补一轮：进启动静默窗。
+        await deps.jobRuntime.enqueueManual('market-intelligence.refreshNarwhalCalendarTick.automatic', { deferDuringStartupQuiet: true })
         return 'triggered' as const
       } catch { return 'failed' as const }
     },
@@ -537,6 +540,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const macroMarketSnapshot = createMacroMarketSnapshotQuery({
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
+  // 发帖台工作流注册：不注册，祖师爷带 workflow=post 的调用永远走不到受理路径。
+  registerAskBotWorkflow('post', createPostWorkflow({ workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore }))
   registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and
