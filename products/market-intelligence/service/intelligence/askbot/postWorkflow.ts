@@ -18,7 +18,7 @@ import type { WorkLogStore } from '../store/workLogStore'
  * 边界：异常一条都不投，只 `reportFailure` 一次（五类）；Q1 空＝没有可发的输出；Q2 空最多再问一次，
  * 仍空记 `processText: null`；同一 requestKey 重放不重复问/投/写。
  */
-export const POST_FAILURE_CODES = ['q1-empty', 'target-unavailable', 'timeout', 'deliver-failed'] as const
+export const POST_FAILURE_CODES = ['q1-empty', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
 export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
 
 export type PostWorkflowOutcome =
@@ -37,10 +37,17 @@ export function questionOne(goal: string): string {
   ].join('\n')
 }
 
+/** 出稿闸：**封闭提问**，只认「能」/「不能」两个开头。 */
+export const GATE_QUESTION = [
+  '这一单能不能出稿？能就只回一个「能」字；',
+  '不能就回「不能」，后面跟一句为什么，不要写成稿、不要交半稿。'
+].join('\n')
+
 export const QUESTION_TWO = '另外，把这一稿的判断过程单独交我一份，不进正文；没有就回空。'
 
 /**
- * **平台缺口 1**：`deliver(text, part)` 没有来源标识参数，频道出口写
+ * **平台缺口 1**：`deliver(text, part)` 没有来源标识参数（平台 §13 重切提交 55010b5ad；source 参数
+ * 另派）。频道出口写
  * `channel_delivery_attempts` 时拿不到 `source_type/source_id`，祖师爷按「某条判断」反查不到。
  * 常量先留在这里，等平台加参数再传；现在不传，也不另开通道。
  */
@@ -70,6 +77,32 @@ export function createPostWorkflow(input: Readonly<{
     async function report(code: PostFailureCode, detail?: string): Promise<void> {
       // 异常路径：发帖台不投任何东西（成稿与署名只属于成功路径），把原因交回平台。
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
+    }
+
+    // 出稿闸：问的是一个封闭问题，分类依据只有「我们问了什么」和「它回的那一个词」——
+    // 不读散文、不猜内容、不判断写得好不好。既不以「能」也不以「不能」开头按「能出稿」兜底。
+    let gate: string
+    try {
+      gate = (await context.ask(GATE_QUESTION)).trim()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      if (message.includes('timeout')) return report('timeout')
+      if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) {
+        return report('target-unavailable', message)
+      }
+      throw error
+    }
+    if (gate.startsWith('不能')) {
+      // 驳回：那句原因原样回报；不投、不署名、不写成稿；留一条 refused 记录（reason 原文）。
+      try {
+        writeAskBotWorkLog(input.workLog, {
+          kind: 'post', status: 'refused', processText: null, deliverable: gate,
+          botName: context.botName, requestKey: context.requestKey, at: input.now?.() ?? Date.now()
+        })
+      } catch (error) {
+        console.warn('askbot-record-failed', { requestKey: context.requestKey, message: error instanceof Error ? error.message : String(error) })
+      }
+      return report('draft-rejected', gate)
     }
 
     let draft: string
