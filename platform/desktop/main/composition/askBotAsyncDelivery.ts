@@ -147,11 +147,13 @@ export function asAskBotDeliveryPart(value: string): AskBotDeliveryPart | null {
  * 这条**只是观察**：结果照原样投出去。内容判断不许拦输出（12-09 那条红线），
  * 要改就改派活话术与成稿契约；这里只负责让真机跑完后有据可查。
  */
-export function inspectDeliveryText(text: string): { markdown: boolean } {
+export function inspectDeliveryText(text: string): { markdown: boolean; signatureLines: number } {
   return {
-    // 手机按纯文本发：成稿里带 ** / ## / --- 就会原样露出。署名已并进成稿，
-    // 「署名带不带时刻后缀」由产品在取名那一侧断，这里不再看（留着是死字段）。
-    markdown: /(\*\*|^#{1,6}\s|^---\s*$)/m.test(text)
+    // 手机按纯文本发：成稿里带 ** / ## / --- 就会原样露出。
+    markdown: /(\*\*|^#{1,6}\s|^---\s*$)/m.test(text),
+    // 署名现在由写帖那一侧拼进正文末尾（「—— <角色名>」）。写帖角色若自己也写一行，
+    // 读者会看到两行署名、破折号还不一定一样——真机上这条最像排版坏。只数、不改。
+    signatureLines: text.split('\n').filter((line) => /^—{1,2}\s*\S/u.test(line.trim())).length
   }
 }
 

@@ -234,9 +234,11 @@ describe('投出去之前只看一眼（不拦、不改）', () => {
     expect(record?.fields).toMatchObject({ part: 'deliverable', markdown: true })
   })
 
-  it('署名并进成稿后不再单判：只保留 markdown 这条观察', () => {
+  it('署名并进成稿后仍只看 markdown，另数署名行数（写帖角色自己再写一行时可查）', () => {
     expect(inspectDeliveryText('**要点**\n---\n正文')).toMatchObject({ markdown: true })
-    expect(inspectDeliveryText('正文\n\n—— 子鼠 · 市场状态 · 2026-12-10 05:45')).toEqual({ markdown: false })
+    expect(inspectDeliveryText('正文\n\n—— 子鼠')).toEqual({ markdown: false, signatureLines: 1 })
+    // 写帖角色自己又写了一行署名：真机上会看到两行，这里数得出来（只观察，不改正文）。
+    expect(inspectDeliveryText('正文\n\n—— 巳蛇\n\n—— 巳蛇')).toMatchObject({ signatureLines: 2 })
   })
 })
 
