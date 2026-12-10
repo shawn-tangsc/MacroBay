@@ -146,15 +146,21 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
       return { attempted: false, result: { state: 'failed', failureCode: existing.failureCode } }
     }
     const frozen = input.buildEnvelope()
+    /**
+     * 平台返回的形状探针（2026-12-11 真机）：三条 USAGE 全 `invalid-output`，正文取不到，
+     * 但现场没有任何「模型到底返回了什么」的线索。这里记下原始值的类型/键/长度/前 200 字，
+     * 只在解析为空的失败路径上打一行——目的是一次就能分出「返回空串」「JSON 里的正文不在
+     * `.text`」「解析器把整段吞了」三种。截断、不落密钥（调用方只把这几个字段写日志）。
+     */
+    let outputProbe: Readonly<{ kind: string; keys?: readonly string[]; length: number; preview: string }> | undefined
     const result = await deps.invoke({
       taskId: `market-intelligence.calendar-interpretation:${input.eventKey}:${dataKey.slice(0, 12)}` as string,
       messages: [...calendarInterpretationMessages(frozen.envelope, input.locale)].map((message) => ({ ...message })),
       // 纯文本优先；平台若仍按结构化返回 `{text}` 也认——壳不再要求模型套（用户 2026-12-09）。
-      parse: (value: unknown) => ({
-        text: typeof value === 'string'
-          ? value.trim()
-          : (typeof (value as Record<string, unknown> | null)?.text === 'string' ? String((value as Record<string, unknown>).text).trim() : '')
-      })
+      parse: (value: unknown) => {
+        outputProbe = probeOutputShape(value)
+        return { text: interpretationOutputTextOf(value) }
+      }
     })
     if (!result.ok) {
       const failureCode = mapFailure(result.errorCode)
@@ -188,7 +194,27 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
      * 只有「没有输出」（空答案）才算失败；正文里的数找不到出处**照发**，只记一行可查的标记，
      * 读者看到的是模型原文。从前这里判 `fact-mismatch` 把整条丢掉，读者什么也看不到。
      */
-    if (!interpretationHasOutput(text)) return { attempted: true, result: fail(deps, key, frozen, 'invalid-output') }
+    if (!interpretationHasOutput(text)) {
+      /**
+       * **invalid-output 必须可定性**（2026-12-11）：一行日志说清模型返回了什么形状、多长、开头
+       * 是什么——只截 200 字、不落密钥。没有这一行，「取不到正文」只能靠猜。
+       */
+      console.log(JSON.stringify({
+        marker: 'MI_CALENDAR_INTERPRETATION_EMPTY_OUTPUT',
+        eventKey: input.eventKey,
+        /**
+         * 这一档 `result.ok === true`（模型调用本身成功），所以平台没有 errorCode 可带；
+         * 供应商与模型从 trace 里补上——不然这条日志看不出是哪家、哪个模型返回了取不到的形状。
+         */
+        ...(result.trace?.providerId === undefined ? {} : { providerId: result.trace.providerId }),
+        ...(result.trace?.modelId === undefined ? {} : { modelId: result.trace.modelId }),
+        ...(outputProbe === undefined
+          ? { kind: 'no-output-returned' }
+          : { kind: outputProbe.kind, length: outputProbe.length, preview: outputProbe.preview,
+            ...(outputProbe.keys === undefined ? {} : { keys: outputProbe.keys }) })
+      }))
+      return { attempted: true, result: fail(deps, key, frozen, 'invalid-output') }
+    }
     if (!interpretationTextFits(text)) {
       console.log(JSON.stringify({ marker: 'CALENDAR_INTERPRETATION_LENGTH_OUTSIDE_RANGE', eventKey: input.eventKey, chars: text.trim().length }))
     }
@@ -261,4 +287,58 @@ function mapFailure(code: string): CalendarInterpretationFailureCode {
   return calendarInterpretationFailureCodes.includes(code as CalendarInterpretationFailureCode)
     ? code as CalendarInterpretationFailureCode
     : 'provider-error'
+}
+/**
+ * 平台返回值的**正文提取**（唯一一处）：壳不再要求模型套 JSON（用户 2026-12-09），但不同供应商
+ * 落回来的形状并不一样——纯文本、`{text}`、`{content}`、`{message:{content}}`、
+ * `{choices:[{message:{content}}]}`、`{output_text}` 都见过。取不到就回空串（交给
+ * `interpretationHasOutput` 判 invalid-output），**绝不在这里编一段正文**。
+ */
+export function interpretationOutputTextOf(value: unknown): string {
+  const text = outputTextAt(value, 0)
+  return text === undefined ? '' : text.trim()
+}
+
+function outputTextAt(value: unknown, depth: number): string | undefined {
+  if (depth > 4) return undefined
+  if (typeof value === 'string') return value
+  if (value === null || typeof value !== 'object') return undefined
+  const record = value as Record<string, unknown>
+  for (const key of ['text', 'content', 'output_text'] as const) {
+    const candidate = record[key]
+    if (typeof candidate === 'string') return candidate
+    if (candidate !== undefined && typeof candidate === 'object') {
+      const nested = outputTextAt(candidate, depth + 1)
+      if (nested !== undefined) return nested
+    }
+  }
+  const message = record.message
+  if (message !== undefined && typeof message === 'object') {
+    const nested = outputTextAt(message, depth + 1)
+    if (nested !== undefined) return nested
+  }
+  const choices = record.choices
+  if (Array.isArray(choices)) {
+    for (const choice of choices) {
+      const nested = outputTextAt(choice, depth + 1)
+      if (nested !== undefined) return nested
+    }
+  }
+  return undefined
+}
+
+/** 解析失败时的形状探针：类型/键/长度/前 200 字（截断，不含密钥——只写日志用）。 */
+export function probeOutputShape(value: unknown): Readonly<{ kind: string; keys?: readonly string[]; length: number; preview: string }> {
+  if (value === null) return Object.freeze({ kind: 'null', length: 0, preview: '' })
+  if (typeof value === 'string') {
+    return Object.freeze({ kind: 'string', length: value.length, preview: value.slice(0, 200) })
+  }
+  if (typeof value === 'object') {
+    const keys = Object.keys(value as Record<string, unknown>)
+    let serialised = ''
+    try { serialised = JSON.stringify(value) } catch { serialised = '' }
+    return Object.freeze({ kind: Array.isArray(value) ? 'array' : 'object', keys, length: serialised.length,
+      preview: serialised.slice(0, 200) })
+  }
+  return Object.freeze({ kind: typeof value, length: 0, preview: String(value).slice(0, 200) })
 }

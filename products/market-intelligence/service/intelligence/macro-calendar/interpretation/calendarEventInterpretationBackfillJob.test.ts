@@ -33,7 +33,7 @@ function harness(rows: readonly MarketCalendarEvent[], overrides: Readonly<{
   batchSize?: number
 }> = {}) {
   const backfilled: Array<{ eventKey: string; facts: unknown }> = []
-  const logs: Array<{ marker: string; candidates: number; generated: number; skipped: number }> = []
+  const logs: Array<{ marker: string; candidates: number; generated: number; skipped: number; firstError?: string }> = []
   const monthsRead: string[] = []
   const schedules: unknown[] = []
   const job = registerCalendarEventInterpretationBackfill(
@@ -67,14 +67,16 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
       event({ eventNameKey: 'US.SCHEDULED.SA.MOM', periodKey: '2026-11', releaseStatus: 'scheduled' })
     ])
     await h.runOnce()
-    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.CPI.NSA.YOY.2026-11', 'US.CPI.SA.MOM.2026-11'])
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([
+      'US.CPI.NSA.YOY.RELEASE.2026-M11', 'US.CPI.SA.MOM.RELEASE.2026-M11'
+    ])
     for (const entry of h.backfilled) {
-      expect(entry.facts).toMatchObject({ actual: '3.7%' })
+      expect(entry.facts).toMatchObject({ actual: '3.7%', metricKey: expect.any(String), periodKey: expect.stringContaining('M') })
     }
   })
 
   it('已经有解读的不再花调用（先过滤再截断：前三条 ready，第四条仍会被生成）', async () => {
-    const ready = new Set(['US.A.1', 'US.B.1', 'US.C.1'])
+    const ready = new Set(['US.A.RELEASE.1', 'US.B.RELEASE.1', 'US.C.RELEASE.1'])
     const h = harness([
       event({ eventNameKey: 'US.C', periodKey: '1', scheduledAt: '2026-12-09T13:30:00.000Z' }),
       event({ eventNameKey: 'US.B', periodKey: '1', scheduledAt: '2026-12-08T13:30:00.000Z' }),
@@ -82,7 +84,7 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
       event({ eventNameKey: 'US.D', periodKey: '1', scheduledAt: '2026-12-06T13:30:00.000Z' })
     ], { read: (input) => ({ state: ready.has(input.eventKey) ? 'ready' : 'absent' }), batchSize: 3 })
     const report = await h.runOnce()
-    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.D.1'])
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.D.RELEASE.1'])
     expect(report).toEqual({ candidates: 4, generated: 1, skipped: 3 })
   })
 
@@ -92,11 +94,11 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
       scheduledAt: '2026-11-01T13:30:00.000Z'
     }))
     rows.push(event({ eventNameKey: 'US.CPI.SA.MOM', periodKey: '2026-11' }))
-    const ready = new Set(rows.slice(0, 44).map((row) => `${row.eventNameKey}.${row.periodKey}`))
+    const ready = new Set(rows.slice(0, 44).map((row) => `${row.eventNameKey}.RELEASE.${row.periodKey!.replace('2026-11', '2026-M11')}`))
     const h = harness(rows, { read: (input) => ({ state: ready.has(input.eventKey) ? 'ready' : 'absent' }), batchSize: 3 })
     await h.runOnce()
     expect(h.monthsRead).toEqual(['2026-11', '2026-12'])
-    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.CPI.SA.MOM.2026-11'])
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.CPI.SA.MOM.RELEASE.2026-M11'])
   })
 
   it('C 每轮一行日志：candidates / generated / skipped；一轮最多 batchSize 条', async () => {
@@ -115,5 +117,63 @@ describe('calendarEventInterpretationBackfill: 只补有效事件里已发布、
     expect(calendarEventInterpretationDefinition()).toMatchObject({
       id: 'market-intelligence.calendar-event-interpretation', productId: 'market-intelligence'
     })
+  })
+})
+
+/**
+ * 异常不许被静默吞掉（2026-12-10 真机）：三个候选在进模型前抛错，日志只有
+ * `candidates:48, generated:0, skipped:3`，没有任何线索。现在第一条错误必须带 eventKey。
+ */
+describe('补生成：异常留证、且一条出错不拖累其它候选', () => {
+  it('一条候选抛错 → 日志 firstError 带事件键与错误消息；同轮其它候选照常生成', async () => {
+    const h = harness([
+      event({ eventNameKey: 'US.BAD.SA.MOM', periodKey: '2026-11', scheduledAt: '2026-12-09T13:30:00.000Z' }),
+      event({ eventNameKey: 'US.GOOD.SA.MOM', periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z' })
+    ], {
+      backfill: async (input) => {
+        if (input.eventKey.startsWith('US.BAD')) throw new TypeError('boom-envelope')
+        return { state: 'ready' }
+      }
+    })
+    const report = await h.runOnce()
+    expect(report).toMatchObject({ candidates: 2, generated: 1, skipped: 1 })
+    const line = h.logs[0]!
+    expect(line.firstError).toContain('US.BAD.SA.MOM.RELEASE.2026-M11')
+    expect(line.firstError).toContain('boom-envelope')
+    // 坏的那条没影响好的那条（最近发布优先：12-10 的 GOOD 排在 12-09 的 BAD 前面）。
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual([
+      'US.GOOD.SA.MOM.RELEASE.2026-M11', 'US.BAD.SA.MOM.RELEASE.2026-M11'
+    ])
+  })
+})
+
+/**
+ * 排序：最近发布优先（2026-12-11 改）。真库形状：11 月一堆已发布旧行 + 今天 12-10 的 CPI。
+ * 以前升序、每轮 3 条，CPI 要排 16 轮（约 2.6 小时）才轮到——读者今天想看的正是这几条。
+ */
+describe('候选排序：最近发布优先', () => {
+  it('48 个候选里，今天 CPI 的两条必须进这一轮的前 3 条', async () => {
+    const rows = Array.from({ length: 46 }, (_, index) => event({
+      eventNameKey: `US.OLD_${String(index).padStart(2, '0')}`, periodKey: '2026-10',
+      scheduledAt: '2026-11-02T13:30:00.000Z'
+    }))
+    rows.push(event({ eventNameKey: 'US.CPI.NSA.YOY', periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z' }))
+    rows.push(event({ eventNameKey: 'US.CPI.SA.MOM', periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z' }))
+    const h = harness(rows, { batchSize: 3 })
+    const report = await h.runOnce()
+    expect(report.candidates).toBe(48)
+    // 前 3 条 = 今天两条 CPI + 最近的一条旧行（12-10 同日按事件键定序）。
+    expect(h.backfilled.slice(0, 3).map((entry) => entry.eventKey)).toEqual([
+      'US.CPI.NSA.YOY.RELEASE.2026-M11', 'US.CPI.SA.MOM.RELEASE.2026-M11', 'US.OLD_00.RELEASE.2026-M10'
+    ])
+  })
+
+  it('同一发布日按事件键升序定序（稳定，不抖）', async () => {
+    const h = harness([
+      event({ eventNameKey: 'US.B', periodKey: '2026-11' }),
+      event({ eventNameKey: 'US.A', periodKey: '2026-11' })
+    ], { batchSize: 1 })
+    await h.runOnce()
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.A.RELEASE.2026-M11'])
   })
 })

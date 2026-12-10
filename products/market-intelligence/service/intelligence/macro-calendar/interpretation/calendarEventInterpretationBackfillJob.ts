@@ -47,7 +47,12 @@ export type CalendarInterpretationBackfillDeps = Readonly<{
   readLocale: () => Promise<'zh-CN' | 'en-US'>
   /** 一轮最多生成几条：给模型调用留余量，也让作业时长可控。 */
   batchSize?: number
-  log?: (line: Readonly<{ marker: string; generated: number; skipped: number; candidates: number }>) => void
+  /**
+   * 每轮一行。`firstError` 是这一轮第一条被吞掉的异常（`eventKey: 名称: 消息前 120 字`）：
+   * 2026-12-10 真机就是三个候选在进模型前抛错、被 `catch` 静默吞掉，日志里只有
+   * `candidates:48, generated:0, skipped:3`——看起来在跑，其实什么都没干。
+   */
+  log?: (line: Readonly<{ marker: string; generated: number; skipped: number; candidates: number; firstError?: string }>) => void
 }>
 
 export type CalendarInterpretationBackfillReport = Readonly<{
@@ -74,6 +79,13 @@ export function registerCalendarEventInterpretationBackfill(
      * 一旦前三条已经 `ready`，后面每条候选永远轮不到——2043 轮运行只产出 2 篇就是这个原因。
      * 现在把整月候选逐条读一遍，`ready` 的只计数、不再花调用；剩下的才按上限取前几条去生成。
      */
+    let firstError: string | undefined
+    const noteError = (eventKey: string, error: unknown): void => {
+      if (firstError !== undefined) return
+      const name = error instanceof Error ? error.name : typeof error
+      const message = (error instanceof Error ? error.message : String(error)).slice(0, 120)
+      firstError = `${eventKey}: ${name}: ${message}`
+    }
     const pending: CalendarInterpretationCandidate[] = []
     for (const candidate of candidates) {
       try {
@@ -82,8 +94,10 @@ export function registerCalendarEventInterpretationBackfill(
           continue
         }
         pending.push(candidate)
-      } catch {
+      } catch (error) {
         skipped += 1
+        // 读一条候选就抛：记下第一条（事件键 + 错误名 + 消息前 120 字），别只加一个数。
+        noteError(candidate.eventKey, error)
       }
     }
     for (const candidate of pending.slice(0, deps.batchSize ?? defaultBatchSize)) {
@@ -91,18 +105,31 @@ export function registerCalendarEventInterpretationBackfill(
         const result = await deps.interpretation.backfill({ eventKey: candidate.eventKey, locale }, candidate.facts)
         if (result.state === 'ready') generated += 1
         else skipped += 1
-      } catch {
+      } catch (error) {
         // 单条失败不拖垮整轮；它会在下一轮再看一次（失败标记由生成器落，`auto` 不重试模型调用）。
+        // 但**不许静默**：第一条错误必须进这一轮那行日志，否则「skipped:3」没有任何线索。
         skipped += 1
+        noteError(candidate.eventKey, error)
       }
     }
-    deps.log?.({ marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL', generated, skipped, candidates: candidates.length })
+    deps.log?.({ marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL', generated, skipped, candidates: candidates.length,
+      ...(firstError === undefined ? {} : { firstError }) })
     return { candidates: candidates.length, generated, skipped }
   }
 
   jobRuntime.registerHandler(CALENDAR_EVENT_INTERPRETATION_JOB_ID, async () => { await runOnce() })
   jobRuntime.setSchedule(calendarEventInterpretationDefinition() as never)
   return { runOnce }
+}
+
+/**
+ * 期次改成 revisions 的形状：标准事件写 `2026-10`，revisions 的 `event_key` 写 `2026-M10`。
+ * 事件身份要靠它拼（不一致就查不到那一条，2026-12-10 三个候选正是这样被跳过的）。
+ * 日频期次（`2026-12-05`）不是「年-月」，原样保留。
+ */
+function revisionPeriodKeyOf(periodKey: string): string {
+  const monthly = /^(\d{4})-(\d{2})$/u.exec(periodKey)
+  return monthly === null ? periodKey : `${monthly[1]}-M${monthly[2]}`
 }
 
 /** 一条候选：事件身份 + 有效事件读口给的合并值（正文与判据都按这一份）。 */
@@ -120,7 +147,8 @@ type CalendarInterpretationCandidate = Readonly<{
  * - `providerActual` 非空：只有预期没有实际值的不进候选（解读讲不了「这次偏了多少」）；
  * - `importance === 'high'`。
  *
- * 顺序不变；「新发布的再也轮不到」靠**先过滤再截断 + 扫满整月**解决，不靠改排序。
+ * **按发布日倒序**（最近优先，2026-12-11 改）：读者今天想看的正是刚发布的那几条；以前升序、
+ * 每轮 3 条，48 个候选要排 16 轮（约 2.6 小时）才轮到当天。同一发布日按事件键升序定序（稳定）。
  */
 function highTierCandidates(
   deps: CalendarInterpretationBackfillDeps,
@@ -142,7 +170,8 @@ function highTierCandidates(
       if (actual === undefined || actual.trim() === '') continue
       // 解读的身份是「指标码.期次」（与 revisions 的 eventKey 同一形状）；缺一个就不猜。
       if (event.eventNameKey === undefined || event.periodKey === undefined) continue
-      const eventKey = `${event.eventNameKey}.${event.periodKey}`
+      const period = revisionPeriodKeyOf(event.periodKey)
+      const eventKey = `${event.eventNameKey}.RELEASE.${period}`
       const scheduledDate = event.scheduledAt.slice(0, 10)
       byKey.set(eventKey, Object.freeze({
         eventKey,
@@ -152,10 +181,18 @@ function highTierCandidates(
           ...(event.providerPrevious?.displayValue === undefined
             ? {} : { previous: event.providerPrevious.displayValue }),
           ...(event.consensus?.displayValue === undefined ? {} : { consensus: event.consensus.displayValue }),
-          scheduledDate
+          scheduledDate,
+          // 没有 revisions 行时（真库里 CPI 就是），这五项让服务能拼出生成要的事实。
+          metricKey: event.eventNameKey,
+          title: event.title,
+          ...(event.countryCode === null ? {} : { country: event.countryCode }),
+          ...(event.importance === undefined ? {} : { importance: event.importance }),
+          periodKey: period,
+          sourceLabel: event.source
         })
       }))
     }
   }
-  return [...byKey.values()].sort((left, right) => left.scheduledDate.localeCompare(right.scheduledDate))
+  return [...byKey.values()].sort((left, right) =>
+    right.scheduledDate.localeCompare(left.scheduledDate) || left.eventKey.localeCompare(right.eventKey))
 }

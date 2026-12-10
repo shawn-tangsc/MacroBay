@@ -3,7 +3,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildCalendarInterpretationEnvelope } from './calendarEventInterpretationEnvelope'
-import { createCalendarInterpretationGenerator } from './calendarEventInterpretationGenerator'
+import {
+  createCalendarInterpretationGenerator, interpretationOutputTextOf, probeOutputShape
+} from './calendarEventInterpretationGenerator'
 import { calendarInterpretationDataKey } from './calendarEventInterpretationPolicy'
 import { readCalendarInterpretation } from './calendarEventInterpretationStore'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
@@ -377,4 +379,38 @@ describe('一次供应商抖动不该把解读永久钉死（Chief 2026-11-29）
     expect(harness.calls()).toBe(2)
   })
 })
+})
+
+/**
+ * invalid-output 必须可定性（2026-12-11 真机：三条 USAGE 全 invalid-output，正文取不到，
+ * 现场没有任何线索）。取不到正文时打一行，带 eventKey 与返回形状/长度/前 200 字。
+ */
+describe('取不到正文：一行日志说清形状', () => {
+  it('正文为空 → MI_CALENDAR_INTERPRETATION_EMPTY_OUTPUT 带 eventKey；库落 invalid-output', async () => {
+    const logged: string[] = []
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })
+    try {
+      const h = harness(ok('   '))
+      const result = await h.generate()
+      expect(result).toMatchObject({ state: 'failed', failureCode: 'invalid-output' })
+      const record = logged.find(line => line.includes('MI_CALENDAR_INTERPRETATION_EMPTY_OUTPUT')) ?? ''
+      expect(record).toContain(facts.eventKey)
+      expect(record).toContain('no-output-returned')
+    } finally { spy.mockRestore() }
+  })
+
+  it('正文提取认多种形状（纯文本/text/content/message/choices/output_text），取不到才回空串', () => {
+    expect(interpretationOutputTextOf('  正文  ')).toBe('正文')
+    expect(interpretationOutputTextOf({ text: '正文' })).toBe('正文')
+    expect(interpretationOutputTextOf({ content: '正文' })).toBe('正文')
+    expect(interpretationOutputTextOf({ message: { content: '正文' } })).toBe('正文')
+    expect(interpretationOutputTextOf({ choices: [{ message: { content: '正文' } }] })).toBe('正文')
+    expect(interpretationOutputTextOf({ output_text: '正文' })).toBe('正文')
+    expect(interpretationOutputTextOf({ foo: 'bar' })).toBe('')
+    expect(interpretationOutputTextOf(null)).toBe('')
+    // 探针：形状/键/长度/前 200 字（不落整段）。
+    const probe = probeOutputShape({ content: 'x'.repeat(500), other: 1 })
+    expect(probe).toMatchObject({ kind: 'object', keys: ['content', 'other'], length: expect.any(Number) })
+    expect(probe.preview.length).toBeLessThanOrEqual(200)
+  })
 })
