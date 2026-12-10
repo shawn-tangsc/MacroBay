@@ -72,7 +72,21 @@ const GUARDS = [
    *
    * 归属仍走下面同一套判据（失败行里有没有本次提交的文件）：HEAD 上已有的违规不会替别人背锅。
    */
-  'platform/product-registry/productBoundary.test.ts'
+  'platform/product-registry/productBoundary.test.ts',
+  /**
+   * **文档自检，不是内容判断**（2026-12-11，「旧口径 → 新规则」对照表）。
+   *
+   * 它只做两件事：① 三本 SKILL.md 正文里**不许再出现**已作废的旧句（整句匹配，表在
+   * `products/market-intelligence/agents/agents/retiredSkillWording.ts`）；
+   * ② 范围声明那一行必须等于当前最大 R 号。
+   *
+   * **它不是卡 AI 的输出**：不判稿子写得好不好、不扫渲染与投递、不做词表。它卡的是我们自己
+   * 的规则文档不打架——同类已经三次（表情/tag、交付形状、R122↔R91），靠人 grep 会漏。
+   *
+   * 成本实测（2026-12-11，机器有负载）：加入这条后整套守卫的**边际耗时 121–409ms**，
+   * 单跑该文件含 node 启动约 0.73–0.79s。低于 1 秒的门槛，所以进钩子而不是 docs:check。
+   */
+  'products/market-intelligence/agents/agents/retiredSkillWording.test.ts'
 ]
 
 const started = performance.now()
