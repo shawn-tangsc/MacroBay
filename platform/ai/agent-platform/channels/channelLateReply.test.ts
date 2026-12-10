@@ -134,6 +134,26 @@ describe('迟到回复：有活跃派发时不再直接丢弃', () => {
     expect(log.mock.calls.some(([name]) => name === 'channel.late-reply.dispatch-settled')).toBe(true)
   })
 
+  it('ask_bot 直投带旁路参数：有活跃派发也立刻发一次（不等、不丢，留一行 bypassed）', async () => {
+    const sleep = vi.fn(async () => undefined)
+    const { delivery, deliver, log } = harness({
+      active: true,
+      wait: { attempts: 3, intervalMs: 10, sleep }
+    })
+    await expect(delivery.deliver({ ...event, turnId: 'askbot:r-1', skipActiveDispatch: true }))
+      .resolves.toEqual({ state: 'delivered' })
+    expect(deliver).toHaveBeenCalledTimes(1)
+    // 没有等：祖师爷回合拖长时，这条不再被 skip:active-dispatch 吞掉。
+    expect(sleep).not.toHaveBeenCalled()
+    expect(log.mock.calls.some(([name]) => name === 'channel.late-reply.dispatch-gate-bypassed')).toBe(true)
+  })
+
+  it('旁路只对带参数的调用生效：feed 那条（没有参数）仍按旧规则等，到点活跃就 skipped', async () => {
+    const { delivery, deliver } = harness({ active: true, wait: { attempts: 1, intervalMs: 0, sleep: async () => undefined } })
+    await expect(delivery.deliver({ ...event, turnId: 'seq:847' })).resolves.toEqual({ state: 'skipped', reason: 'active-dispatch' })
+    expect(deliver).not.toHaveBeenCalled()
+  })
+
   it('到点仍然活跃才落 skipped:active-dispatch（有界，不会无限等）', async () => {
     const { delivery, deliver, log } = harness({
       active: true,

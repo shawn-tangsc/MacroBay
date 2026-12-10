@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createChannelLateReplyDelivery } from '../../../ai/agent-platform/channels/channelLateReply'
 import { createAskBot } from '../bypassEmbed/bypassEmbedAskBot'
 import {
+  askBotSinkFromDelivery,
   captureOriginAtInvoke,
   deliverAskBotResult,
   forgetAskBotAsyncState,
@@ -118,5 +120,40 @@ describe('整链：工具调用 → 40 秒窗口过期 → 异步直投', () => 
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(sink).toHaveBeenCalledOnce()
     expect(sink.mock.calls[0]?.[0]).toMatchObject({ conversationKey: 'hash-a', text: '帖子正文', turnId: 'askbot:r-9' })
+  })
+})
+
+describe('直投与「有活跃派发就等」那道闸的关系', () => {
+  const conversation = { channelId: 'channel-a', conversationId: 'conversation-a', agentId: 'agent-a' }
+
+  function realDelivery(active: boolean) {
+    const delivered = vi.fn(async (_input: unknown) => ({ status: 'delivered' as const, attemptId: 'attempt-1', errorCode: null }))
+    const sleeps: number[] = []
+    const delivery = createChannelLateReplyDelivery({
+      findConversation: () => conversation,
+      hasActiveDispatch: () => active,
+      deliver: delivered as never,
+      activeDispatchWait: { attempts: 2, intervalMs: 1, sleep: async (ms) => { sleeps.push(ms) } }
+    })
+    return { delivery, delivered, sleeps }
+  }
+
+  it('祖师爷回合仍在写（活跃派发）→ 直投照样发出去一次', async () => {
+    const { delivery, delivered, sleeps } = realDelivery(true)
+    setAskBotAsyncDeliverySink(askBotSinkFromDelivery(delivery))
+    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
+    rememberAskBotOrigin('r-10')
+    await expect(deliverAskBotResult({ requestKey: 'r-10', text: '帖子正文' })).resolves.toBe('delivered')
+    expect(delivered).toHaveBeenCalledOnce()
+    expect(sleeps).toEqual([])
+  })
+
+  it('对照：同样的活跃派发、不带旁路参数 → 跳过，且如实报 skipped（不许记成已发）', async () => {
+    const { delivery, delivered } = realDelivery(true)
+    setAskBotAsyncDeliverySink((event) => delivery.deliver(event))
+    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
+    rememberAskBotOrigin('r-11')
+    await expect(deliverAskBotResult({ requestKey: 'r-11', text: '帖子正文' })).resolves.toBe('skipped')
+    expect(delivered).not.toHaveBeenCalled()
   })
 })

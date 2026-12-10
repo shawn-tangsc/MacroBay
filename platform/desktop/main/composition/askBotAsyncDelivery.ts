@@ -67,12 +67,27 @@ export type AskBotAsyncSink = (event: LateReplyEvent) => Promise<unknown>
 
 let sink: AskBotAsyncSink | null = null
 
+/**
+ * 接线用：把频道那台投递机包成这里的 sink，并**带上旁路参数**。
+ * 旁路只能加在这一层——feed 那条迟到回复仍走原样调用，不许被带偏。
+ */
+export function askBotSinkFromDelivery(delivery: {
+  deliver: (event: {
+    conversationKey: string
+    text: string
+    turnId: string
+    skipActiveDispatch?: boolean
+  }) => Promise<unknown>
+}): AskBotAsyncSink {
+  return (event) => delivery.deliver({ ...event, skipActiveDispatch: true })
+}
+
 /** 频道装配阶段把「迟到回复投递」这个唯一出口交进来；没交就当没有落点，如实记 no-sink。 */
 export function setAskBotAsyncDeliverySink(next: AskBotAsyncSink | null): void {
   sink = next
 }
 
-export type AskBotAsyncDeliveryResult = 'delivered' | 'origin-null' | 'duplicate' | 'no-sink'
+export type AskBotAsyncDeliveryResult = 'delivered' | 'origin-null' | 'duplicate' | 'no-sink' | 'skipped'
 
 export async function deliverAskBotResult(input: {
   requestKey: string
@@ -103,7 +118,18 @@ export async function deliverAskBotResult(input: {
   }
   delivered.set(input.requestKey, at)
   try {
-    await target({ conversationKey: origin.conversationKey, text, turnId: `askbot:${input.requestKey}` })
+    const outcome = await target({ conversationKey: origin.conversationKey, text, turnId: `askbot:${input.requestKey}` })
+    // 出口那边也可能给出「跳过」（找不到会话等）。**不许把没发出去记成已发**：
+    // 撤回标记，留一行带原因的日志，让下一次还有机会。
+    const state = (outcome as { state?: unknown } | null)?.state
+    if (state === 'skipped' || state === 'failed') {
+      delivered.delete(input.requestKey)
+      input.log?.('ask-bot-async-skipped', {
+        reason: (outcome as { reason?: string }).reason ?? (outcome as { code?: string }).code ?? String(state),
+        requestKey: input.requestKey
+      })
+      return 'skipped'
+    }
   } catch (error) {
     // 投失败要能补：把「已直投」撤回，下一次同键还能再试；日志留原文。
     delivered.delete(input.requestKey)

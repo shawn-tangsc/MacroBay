@@ -24,6 +24,14 @@ export type ChannelLateReplyEvent = Readonly<{
   text: string
   /** 这一轮 bot 输出的身份：去重键由它派生，同一个 turn 重复上报只发一次。 */
   turnId: string
+  /**
+   * 旁路「有活跃派发就等一下」那道闸（**只给 ask_bot 的直投用**）。
+   *
+   * 那道闸是为 feed 事件防双发设计的：同一会话里派发还没落定时，那段文本属于派发自己那一轮。
+   * 但 `ask_bot` 的异步结果是**另一次派活**的产出，它有唯一键 `askbot:<requestKey>` 与自己的去重，
+   * 不依赖这道闸；让它等反而会出现「祖师爷回合拖长 → 结果被 skip:active-dispatch 丢掉」。
+   */
+  skipActiveDispatch?: boolean
 }>
 
 export type ChannelLateReplyOutcome =
@@ -80,7 +88,7 @@ export function createChannelLateReplyDelivery(deps: {
         deps.log?.('channel.late-reply.skipped', { reason: 'unknown-conversation', turnId: event.turnId })
         return { state: 'skipped', reason: 'unknown-conversation' }
       }
-      if (deps.hasActiveDispatch(conversation.conversationId)) {
+      if (event.skipActiveDispatch !== true && deps.hasActiveDispatch(conversation.conversationId)) {
         // 有界等待：派发落定就继续发（这不等于双发——那一轮的正文由它自己负责，
         // 这里等的是**子活后来多出来的那一段**）。到点还活跃才算真的跳过。
         const settled = await waitForActiveDispatchToSettle(deps, conversation.conversationId)
@@ -90,6 +98,13 @@ export function createChannelLateReplyDelivery(deps: {
           channelId: conversation.channelId
         })
         if (!settled) return { state: 'skipped', reason: 'active-dispatch' }
+      }
+      if (event.skipActiveDispatch === true && deps.hasActiveDispatch(conversation.conversationId)) {
+        // 旁路不是静默：谁跳过了这道闸、跳的时候还有没有活跃派发，都要留一行。
+        deps.log?.('channel.late-reply.dispatch-gate-bypassed', {
+          turnId: event.turnId,
+          channelId: conversation.channelId
+        })
       }
       const result = await deps.deliver({
         channelId: conversation.channelId,
