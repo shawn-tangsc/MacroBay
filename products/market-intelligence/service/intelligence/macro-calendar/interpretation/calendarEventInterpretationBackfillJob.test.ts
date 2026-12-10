@@ -33,14 +33,17 @@ function harness(rows: readonly MacroCalendarRevision[], overrides: Readonly<{
 }> = {}) {
   const backfilled: string[] = []
   const repository = {
-    listEffectiveMonthAsOf: () => [...rows]
+    listEffectiveMonthAsOf: (input: { limit: number }) => { limits.push(input.limit); return [...rows] }
   } as unknown as Pick<MacroCalendarRepository, 'listEffectiveMonthAsOf'>
+  const limits: number[] = []
+  const logs: Array<{ marker: string; candidates: number; generated: number; skipped: number }> = []
   const schedules: unknown[] = []
   const handlers = new Map<string, () => Promise<void>>()
   const job = registerCalendarEventInterpretationBackfill(
     { registerHandler: (id, handler) => { handlers.set(id, () => handler(undefined, undefined as never)) }, setSchedule: (definition) => { schedules.push(definition) } },
     {
       repository, now: () => now, readLocale: async () => 'zh-CN', ...(overrides.batchSize === undefined ? {} : { batchSize: overrides.batchSize }),
+      log: (line) => { logs.push(line) },
       interpretation: {
         read: (input) => (overrides.read?.(input) ?? { state: 'absent' }) as never,
         backfill: async (input) => {
@@ -50,7 +53,7 @@ function harness(rows: readonly MacroCalendarRevision[], overrides: Readonly<{
       }
     }
   )
-  return { runOnce: job.runOnce, backfilled, schedules, handlers }
+  return { runOnce: job.runOnce, backfilled, schedules, handlers, limits, logs }
 }
 
 describe('calendarEventInterpretationBackfill: 只补高档', () => {
@@ -102,5 +105,53 @@ describe('calendarEventInterpretationBackfill: 只补高档', () => {
     expect(definition.title['en-US']).not.toBe('')
     expect(definition.audience).toBe('internal')
     expect(definition.trigger).toEqual({ kind: 'interval', intervalMs: 600_000, anchor: 'lastComplete' })
+  })
+})
+/**
+ * 2026-12-10 真事故：2043 轮只产出 2 篇。
+ * A: 先 slice 再读 → 前三条一旦 ready，后面的候选永远轮不到。
+ * B: `limit: 40` 当筛子 → 当天新发布（第 41 条之后）永远不在候选里。
+ * C: 装配处没传 log → 每轮一条日志都没有，现场只剩「跑了 2043 次」。
+ */
+describe('calendarEventInterpretationBackfill: 不再空转（2026-12-10 真事故）', () => {
+  it('A 先过滤再截断：前三条都 ready，第四条未解读的仍会被生成', async () => {
+    const readys = new Set(['ready-1', 'ready-2', 'ready-3'])
+    const h = harness([
+      revision({ eventKey: 'ready-3', importanceGrade: 'high', scheduledDate: '2026-11-13' }),
+      revision({ eventKey: 'ready-2', importanceGrade: 'high', scheduledDate: '2026-11-12' }),
+      revision({ eventKey: 'ready-1', importanceGrade: 'high', scheduledDate: '2026-11-11' }),
+      revision({ eventKey: 'todo-1', importanceGrade: 'high', scheduledDate: '2026-11-10' })
+    ], {
+      read: (input) => ({ state: readys.has(input.eventKey) ? 'ready' : 'absent' }),
+      batchSize: 3
+    })
+    const report = await h.runOnce()
+    expect(h.backfilled).toEqual(['todo-1'])
+    expect(report).toEqual({ candidates: 4, generated: 1, skipped: 3 })
+  })
+
+  it('B 月度上限不再藏候选：扫到存储上限（200），第 45 条的新发布仍被选中', async () => {
+    const rows = Array.from({ length: 44 }, (_, index) => revision({
+      eventKey: `older-${String(index).padStart(2, '0')}`, importanceGrade: 'high',
+      scheduledDate: '2026-11-01'
+    }))
+    const ready = new Set(rows.map((row) => row.eventKey))
+    rows.push(revision({ eventKey: 'cpi-1210', importanceGrade: 'high', scheduledDate: '2026-12-10' }))
+    const h = harness(rows, {
+      read: (input) => ({ state: ready.has(input.eventKey) ? 'ready' : 'absent' }),
+      batchSize: 3
+    })
+    const report = await h.runOnce()
+    expect(h.limits.every((limit) => limit === 200)).toBe(true)
+    expect(h.backfilled).toEqual(['cpi-1210'])
+    expect(report.generated).toBe(1)
+  })
+
+  it('C 每轮打一行日志：candidates / generated / skipped', async () => {
+    const h = harness([revision({ eventKey: 'high-1', importanceGrade: 'high' })])
+    await h.runOnce()
+    expect(h.logs).toEqual([{
+      marker: 'MI_CALENDAR_INTERPRETATION_BACKFILL', candidates: 1, generated: 1, skipped: 0
+    }])
   })
 })

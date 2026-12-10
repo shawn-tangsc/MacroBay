@@ -66,7 +66,13 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
   // 「实际值落库后自动生成一次」的自动那半：按轮扫已发布的高档行，一轮有上限。
   if (deps.jobRuntime !== undefined && deps.readLocale !== undefined) {
     registerCalendarEventInterpretationBackfill(deps.jobRuntime, {
-      repository: deps.repository, interpretation, now, readLocale: deps.readLocale
+      repository: deps.repository, interpretation, now, readLocale: deps.readLocale,
+      // 每轮一行：`candidates / generated / skipped`。装了 log 不传，就是这次查半天的原因。
+      ...(deps.log === undefined ? {} : {
+        log: (line) => deps.log!('info', line.marker, {
+          candidates: line.candidates, generated: line.generated, skipped: line.skipped
+        })
+      })
     })
   }
   return interpretation
