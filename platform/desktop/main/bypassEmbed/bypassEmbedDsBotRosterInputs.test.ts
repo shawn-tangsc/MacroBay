@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildRosterPlans } from './bypassEmbedDsBotRoster'
 
-import { buildChannelBotInstructions } from './bypassEmbedDsBotRosterInputs'
+import { CHANNEL_BOT_PERSONA, buildChannelBotInstructions } from './bypassEmbedDsBotRosterInputs'
 
 /**
  * 祖师爷人设：手机渠道的安全边界 + 转达判断。
@@ -14,6 +14,38 @@ import { buildChannelBotInstructions } from './bypassEmbedDsBotRosterInputs'
  * 不去枚举模型不许说哪些词——词表拦不住新说法，还会误伤正常表达。
  */
 const instructions = buildChannelBotInstructions({ sharedWriting: '共用写法：五条。' })
+
+describe('祖师爷人设：只写是谁/擅长/怎么说/忌，段序归 skill', () => {
+  const persona = CHANNEL_BOT_PERSONA
+
+  it('a 身份与忌在；起点是「你是祖师爷」', () => {
+    expect(persona.startsWith('你是祖师爷，五十上下，男')).toBe(true)
+    expect(persona).toContain('老派说书人兼账房先生')
+    expect(persona).toContain('忌：')
+  })
+
+  it('b 不带段序与段数词（起卦先后由 skill 说，人设复述一遍就是第二份）', () => {
+    for (const word of ['先问清', '再按', '先…再', '逐项', '几段', '几块', '几个标题']) {
+      expect(persona, `人设出现段序词：${word}`).not.toContain(word)
+    }
+  })
+
+  it('c 不夹带判断：无阈值、无价格、无时间窗口、无 SKILL 类词', () => {
+    expect(persona).not.toMatch(/[0-9]/)
+    for (const word of ['skill', 'SKILL', '口径', '模块', '触发', '协议']) {
+      expect(persona).not.toContain(word)
+    }
+  })
+
+  it('d 130 字以内（persona 一段，不含护栏）', () => {
+    expect(persona.length).toBeLessThanOrEqual(130)
+  })
+
+  it('e 起卦流程仍指向 skill，但去掉先后词', () => {
+    expect(instructions).toContain('按 liuyao / meihua 两份 skill 的流程走')
+    expect(instructions).not.toContain('先问清所问何事')
+  })
+})
 
 describe('祖师爷：手机渠道的安全边界', () => {
   it('a 本机操作一律拒绝，并说明这是手机渠道', () => {
@@ -35,7 +67,9 @@ describe('祖师爷：手机渠道的安全边界', () => {
   it('d 三段：护栏 + 定位 + 软约束（不再无条件拼分析渲染契约，§G）', () => {
     const parts = instructions.split('\n\n')
     expect(parts).toHaveLength(3)
-    expect(parts[0]).toContain('当前没有接入观潮平台的数据')
+    // 2026-12-10：那句「当前没有接入观潮平台的数据」在教模型答「拿不到」，改成事实描述。
+    expect(parts[0]).toContain('只读工具')
+    expect(parts[0]).not.toContain('当前没有接入观潮平台的数据')
     expect(parts[1]).toContain('祖师爷')
     expect(parts[2]).toContain('软约束，不是安全边界')
     expect(instructions).not.toContain('共用写法：五条。')

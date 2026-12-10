@@ -60,7 +60,7 @@ export { readBotNames, readRosterMap, rosterMapPath, sessionDirBytes, sessionDir
 
 import { runRosterOnce } from './bypassEmbedDsBotRosterRun'
 
-import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
+import { BYPASS_DATA_GUARD, BYPASS_PRESETS, CHIEF_DISPATCH_RULES, CHIEF_PERSONA } from './bypassEmbedPresets'
 import type { ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
 import { BYPASS_MCP_SERVER_NAME } from './bypassEmbedMcp'
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
@@ -208,7 +208,13 @@ export function buildChiefInstructions(_input: { sharedWriting: string }): strin
   if (preset === undefined) return ''
   // **不带分析渲染契约**（用户 2026-12-09：「同样的，还有其他人也是」）：
   // 它只解释已有读数与结论，派活也只给素材/意图/交付物约束。
-  return [BYPASS_DATA_GUARD, `${preset.personaPrefix}${buildDelegationRule()}`, ...(preset.tools === undefined ? [] : [])]
+  return [
+    BYPASS_DATA_GUARD,
+    CHIEF_PERSONA,
+    CHIEF_DISPATCH_RULES,
+    buildDelegationRule(),
+    ...(preset.tools === undefined ? [] : [])
+  ]
     .filter((part) => part.trim().length > 0)
     .join('\n\n')
 }

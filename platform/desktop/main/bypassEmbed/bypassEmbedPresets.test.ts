@@ -58,9 +58,10 @@ describe('预置声明的形状', () => {
       sharedWritingBlock: SHARED
     })
     expect(persona.startsWith(BYPASS_DATA_GUARD)).toBe(true)
-    // 2026-12-05 口径改成：chief 是团队主 agent（主理人），不再是「市场解读」本人。
-    // 所以不再校验「逐字来自产品那份 instructions」，改为校验职责字样确实在。
-    for (const keyword of ['主 agent', '拆开', 'delegate_work', '汇总成一份', '默认入口', '缺口三态']) {
+    // 2026-12-10：人设与调度口径分两段落地（Chief 定稿）——人设只说是什么样的人，
+    // 派活/汇总/默认入口这些办事规则留在调度段，别混进人设。
+    expect(persona).toContain('你是小道童，少年相')
+    for (const keyword of ['delegate_work', '汇总成一份', '默认入口', '缺口三态']) {
       expect(persona).toContain(keyword)
     }
     // 共用写法：**整段逐字**必须在（不是只查关键词）——那份文本只有一个来源，

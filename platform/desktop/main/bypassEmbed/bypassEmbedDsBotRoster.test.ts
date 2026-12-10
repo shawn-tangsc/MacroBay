@@ -13,7 +13,7 @@ import {
   buildRosterPlans,
   ensureDsBotRoster
 } from './bypassEmbedDsBotRoster'
-import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
+import { BYPASS_DATA_GUARD, BYPASS_PRESETS, CHIEF_PERSONA } from './bypassEmbedPresets'
 import { CHIEF_NAME, buildChannelBotInstructions, buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
 
 /**
@@ -72,6 +72,23 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(rabbit.instructions).toContain('`mcp__macrobay__get_latest_conclusion`')
     // 短名不许单独出现（否则模型会去点一个不存在的工具）。
     expect(rabbit.instructions).not.toContain('`get_daily_pulse`')
+  })
+
+  it('小道童人设：是谁/擅长/怎么说/忌，不带段序；护栏改成事实描述', () => {
+    const text = buildChiefInstructions({ sharedWriting: '共用写法段落' })
+    expect(CHIEF_PERSONA.startsWith('你是小道童，少年相')).toBe(true)
+    // 「下一步」限定为「我接下来做什么、你去哪看」，不许读成行情判断。
+    expect(CHIEF_PERSONA).toContain('我接下来做什么、你去哪看')
+    expect(CHIEF_PERSONA).toContain('忌：')
+    for (const word of ['先结论', '再一句', '先…再', '逐项', '几段', '几块']) {
+      expect(CHIEF_PERSONA, `人设出现段序词：${word}`).not.toContain(word)
+    }
+    expect(CHIEF_PERSONA.length).toBeLessThanOrEqual(130)
+    // 护栏：不再教它答「拿不到」；调度口径没跟着人设一起丢。
+    expect(text).toContain('只读工具')
+    expect(text).not.toContain('当前没有接入观潮平台的数据')
+    expect(text).toContain('汇总')
+    expect(text).toContain('默认入口')
   })
 
   it('派活判据是三问：留痕走 ask_bot + workflow，问一句走 delegate_work', () => {

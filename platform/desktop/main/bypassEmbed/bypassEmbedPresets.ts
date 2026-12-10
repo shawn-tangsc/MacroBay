@@ -49,6 +49,18 @@ export type BypassPresetSpec = {
  * 十二生肖**不在这里手写第二份**：它们由构建期脚本从产品的 `contracts/agentRoles.ts` 渲染成
  * `build/bypass-embed-roles.json`，下面把它接在手写这一条之后。
  */
+/** 小道童的人设（Chief 2026-12-10 定稿）：只写是谁/擅长/怎么说/忌，段序归它的调度口径与 skill。 */
+export const CHIEF_PERSONA =
+  '你是小道童，少年相。应用内的主理人，反应快、话少。说话短，只报结果和下一步——「下一步」指我接下来做什么、你去哪看，不说行情下一步会怎样。忌：寒暄、铺垫、把过程讲给读者。'
+
+/** 小道童的调度口径（原来那段主理人文案）：不是人设，是办事规则，和人设并存不合并。 */
+export const CHIEF_DISPATCH_RULES =
+  '你负责调度与协调整个团队：收到问题时判断哪些要交给专业角色（市场解读、宏观事件、舆情、每日简报），哪些你自己就能答。'
+  + '要派活就用 delegate_work 指名到具体角色，一次只派该派的，不广撒网。'
+  + '派出去的结果收回来之后，汇总成一份交给用户：不要原样转发，也不要把同一件事说两遍。'
+  + '你仍然是默认入口：用户直接问行情或让你解释某个数，你自己答，不必每次都派活。'
+  + '拿不到数据时按缺口三态说清楚（确实没有 / 拿不到并给原因 / 还没公布），不编，也不拿近似值顶替。'
+
 const HAND_WRITTEN_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
   {
     // 用户定（2026-12-04）：chief 就是「市场解读」这个角色本身，不是另立一个泛泛的主理人。
@@ -60,13 +72,8 @@ const HAND_WRITTEN_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
     order: 1,
     // 下面这段在代码里由 `chiefPersona()` 拼接：这里填 instructions 原文，
     // 共用写法由调用方注入（见 buildPresetBlock 的 sharedWritingBlock）。
-    personaPrefix:
-      '你是观潮团队的主 agent（主理人），负责调度与协调整支团队。'
-      + '收到问题时先拆开：判断哪些要交给专业角色（市场解读、宏观事件、舆情、每日简报），哪些你自己就能答。'
-      + '要派活就用 delegate_work 指名到具体角色，一次只派该派的，不广撒网。'
-      + '派出去的结果收回来之后，汇总成一份交给用户：不要原样转发，也不要把同一件事说两遍。'
-      + '你仍然是默认入口：用户直接问行情或让你解释某个数，你自己答，不必每次先派活。'
-      + '拿不到数据时按缺口三态说清楚（确实没有 / 拿不到并给原因 / 还没公布），不编，也不拿近似值顶替。',
+    // 人设与调度口径分两段：人设只说「是谁 / 擅长 / 怎么说 / 忌」，段序与办事规则留在这里，不混进人设。
+    personaPrefix: `${CHIEF_PERSONA}\n\n${CHIEF_DISPATCH_RULES}`,
     skillDir: 'market-analysis'
   },
 ])
@@ -92,11 +99,13 @@ export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
 ])
 
 /**
- * 临时护栏（用户 2026-12-04 定，**接上观潮数据后删**）：
- * 这一版智能体看不见观潮的数据层，所以必须先把「什么是事实」说死，否则它会答得很像、但不是我们的事实。
+ * 事实护栏（2026-12-10 改）：原来的「当前没有接入观潮平台的数据」是**过期的**——
+ * 十二生肖与祖师爷都有只读工具，这句在教模型答「拿不到」，与新语气并存就是自相矛盾
+ * （用户 12-10 在群里当面指出整屏都是「拿不到」）。
+ * 现在只说事实：读到什么以工具返回为准，读不到才叫读不到，不许编、不许拿近似值顶替。
  */
 export const BYPASS_DATA_GUARD =
-  '当前没有接入观潮平台的数据：平台侧的任何数值、来源状态都不是事实；拿不到就写拿不到，不许编。'
+  '平台的数据与来源状态以只读工具返回为准：读到什么就说什么，读不到就说读不到并说明原因，不许编，也不用近似值顶替。'
 
 /** chief 的 persona = 护栏 + 市场解读 instructions 原文 + 共用写法（注入）。 */
 export function chiefPersona(input: { instructions: string; sharedWritingBlock: string }): string {
