@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
+import { recordWebBackfillHallEntry } from './webBackfillHallEntry'
+import type { ZodiacHallWriter } from './zodiacHallIndex'
 import {
   dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
   timeBackfillEligibility, webMetadataPolicy, writeWebBackfillReleaseTime, type WebMetadataField, type WebMetadataRow
@@ -104,6 +106,8 @@ export async function runWebMetadataTick(
   database: DatabaseSync,
   input: Readonly<{ now: () => Date; askAnalyst: WebMetadataAnalyst; timeoutMs?: number
     store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
+    /** 殿上那一行：一次尝试一行，`no-means` 不写（用户 2026-12-10）。 */
+    hall?: ZodiacHallWriter
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<WebMetadataTickOutcome> {
   ensureWebMetadataTable(database)
@@ -120,6 +124,7 @@ async function dispatchOne(
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebMetadataAnalyst; timeoutMs?: number
     store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
+    hall?: ZodiacHallWriter
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<NonNullable<WebMetadataTickOutcome['dispatched']> | undefined> {
   const due = dueWebMetadata(database, nowMs).slice(0, webMetadataTickPolicy.maximumPerTick)
@@ -137,6 +142,8 @@ async function dispatchRow(
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebMetadataAnalyst; timeoutMs?: number
     store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
+    /** 殿上那一行：一次尝试一行，`no-means` 不写（用户 2026-12-10）。 */
+    hall?: ZodiacHallWriter
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<NonNullable<WebMetadataTickOutcome['dispatched']> | undefined> {
   const attemptedAt = new Date(nowMs).toISOString()
@@ -151,6 +158,15 @@ async function dispatchRow(
     database.prepare(`update ${EVENTS} set status = 'unavailable', last_result = 'user-edited-present'
       where event_key = ? and field = ?`).run(row.eventKey, row.field)
     return Object.freeze({ eventKey: row.eventKey, result: 'user-edited-present' as const })
+  }
+
+  /**
+   * 殿上那一行（用户 2026-12-10 判据）：**一次尝试一行**；`no-means` 与「这一拍没轮到」不写。
+   * 写不进去不许拖垮取证——`recordWebBackfillHallEntry` 自己兜住。
+   */
+  const recordHall = (outcome: Parameters<typeof recordWebBackfillHallEntry>[0]['outcome']): void => {
+    recordWebBackfillHallEntry({ writer: input.hall, action: 'release-time', objectKey: row.eventKey,
+      attemptedAt, outcome, detailTable: webMetadataPolicy.table, detailId: row.eventKey })
   }
 
   const controller = new AbortController()
@@ -168,22 +184,38 @@ async function dispatchRow(
 
   if (reply === 'timeout') {
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'source-error' })
+    recordHall({ state: 'failed', reasonCode: 'timeout' })
     return Object.freeze({ eventKey: row.eventKey, result: 'timeout' as const })
   }
   if (reply.kind === 'no-means') {
     // 没有可用手段：不按小时重试，等开关/授权；记成 unavailable 而不是「查不到」。
+    // `no-means` 不落殿：那不是一次取证（用户 2026-12-10 判据⑤）。
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'no-means' })
     return Object.freeze({ eventKey: row.eventKey, result: 'no-means' as const })
   }
   if (reply.kind === 'failed') {
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'source-error' })
+    recordHall({ state: 'failed', reasonCode: 'source-error' })
     return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
   }
   if (reply.kind === 'not-found' || reply.kind === 'no-public-page') {
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: reply.kind })
+    recordHall({ state: 'failed', reasonCode: reply.kind })
     return Object.freeze({ eventKey: row.eventKey, result: reply.kind })
   }
 
+  /**
+   * **丑牛这一侧先校验，再落库**（Chief 2026-12-10 定稿架构）：任务只取证，写库只在这边一处。
+   * 四项不合格就退回重试，不许硬写：时刻是规范瞬时、日期与瞬时同一天、URL 可解析且 https、
+   * 片段非空（它是这一条的证据凭据，不是装饰）。
+   */
+  const invalid = validateTimeEvidence(reply)
+  if (invalid !== undefined) {
+    recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'source-error' })
+    input.log?.('warn', 'macro-calendar.web-metadata.evidence-rejected', { reason: invalid })
+    recordHall({ state: 'failed', reasonCode: 'rejected' })
+    return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
+  }
   const written = await writeWebBackfillReleaseTime(input.store, {
     eventKey: row.eventKey, scheduledAt: reply.scheduledAt, scheduledDate: reply.scheduledDate,
     ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }),
@@ -195,10 +227,14 @@ async function dispatchRow(
       result: written.reason === 'user-edited-present' ? 'no-means' : 'source-error' })
     return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
   }
+  /**
+   * 队列里**只留状态**（Chief 2026-12-10 判据⑤）：片段与网址是这一条的证据，写进覆盖层/日志，
+   * 不往「这一条派过几次」这种状态行里塞内容——否则队列会变成第二份明细，迟早跟真迹对不上。
+   */
   recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'found',
-    ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }),
-    sourceUrl: reply.sourceUrl, fetchedAt: reply.fetchedAt, snippet: reply.snippet })
+    ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }) })
   input.log?.('info', 'macro-calendar.web-metadata.time-found', { field: row.field })
+  recordHall({ state: 'done', ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }) })
   return Object.freeze({ eventKey: row.eventKey, result: 'found' as const })
 }
 
@@ -215,4 +251,23 @@ function domainOf(url: string): string | undefined {
     if (parsed.protocol !== 'https:') return undefined
     return parsed.hostname === '' ? undefined : parsed.hostname
   } catch { return undefined }
+}
+
+/**
+ * 找到时刻时的四项校验（不合格就不能写）：
+ * ① `scheduledAt` 是规范 UTC 瞬时；② 与 `scheduledDate` 同一天；③ URL 可解析且 https；
+ * ④ 片段非空（这条证据的凭据）。返回第一个不合格的原因，全部通过返回 `undefined`。
+ */
+export function validateTimeEvidence(reply: Readonly<{ scheduledAt: string; scheduledDate: string
+  sourceUrl: string; fetchedAt: string; snippet: string }>): 'invalid-instant' | 'date-disagrees' | 'invalid-url' | 'missing-snippet' | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(reply.scheduledAt) ||
+    !Number.isFinite(Date.parse(reply.scheduledAt))) return 'invalid-instant'
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(reply.scheduledDate) || !reply.scheduledAt.startsWith(`${reply.scheduledDate}T`)) {
+    return 'date-disagrees'
+  }
+  let parsed: URL
+  try { parsed = new URL(reply.sourceUrl) } catch { return 'invalid-url' }
+  if (parsed.protocol !== 'https:') return 'invalid-url'
+  if (reply.snippet.trim() === '') return 'missing-snippet'
+  return undefined
 }

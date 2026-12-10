@@ -17,8 +17,13 @@ export const zodiacHallPolicy = Object.freeze({
   states: Object.freeze(['done', 'failed', 'skipped', 'in-flight'] as const),
   /** 殿上认识的生肖（角色）id：写侧的闭集，`ratePath` 之外不许随便加。 */
   zodiacs: Object.freeze(['dragon', 'ox'] as const),
-  /** 工作类型：决定明细去读哪张表。 */
-  kinds: Object.freeze(['release-interpretation', 'broadcast'] as const)
+  /**
+   * 工作类型：决定明细去读哪张表。
+   *
+   * `web-backfill`（用户 2026-12-10）：丑牛上网补共识 / 补公布时刻 / 补官网——这三类动作以前只写在各
+   * 自的审计表里，殿上一行都没有，读者问「它的动作都记录了吗」时答不上来。
+   */
+  kinds: Object.freeze(['release-interpretation', 'broadcast', 'web-backfill'] as const)
 })
 
 export type ZodiacHallState = (typeof zodiacHallPolicy.states)[number]
@@ -68,6 +73,33 @@ export function createZodiacHall(database: DatabaseSync) {
   let ready = false
   const ensure = (): void => {
     if (ready) return
+    /**
+     * **老的殿表 CHECK 里没有新加的 kind**：`create table if not exists` 不会改已有的约束，
+     * 直接插会撞 check。所以按「空表新形状 → 搬数据 → 换名」原地重建一次（幂等：形状已对就不再动）。
+     * 行数很少（一殿几十行），重建成本可忽略；不删除任何行，重建前后对账行数。
+     */
+    const existing = database.prepare(`select sql from sqlite_master where type='table' and name=?`)
+      .get(zodiacHallPolicy.table) as { sql?: string } | undefined
+    const upToDate = existing?.sql !== undefined && zodiacHallPolicy.kinds.every((kind) => existing.sql!.includes(`'${kind}'`))
+    if (existing !== undefined && !upToDate) {
+      database.exec('begin immediate')
+      try {
+        const before = (database.prepare(`select count(*) as n from ${zodiacHallPolicy.table}`).get() as { n: number }).n
+        database.exec(`alter table ${zodiacHallPolicy.table} rename to ${zodiacHallPolicy.table}_old`)
+        database.exec(createSql)
+        database.exec(`insert into ${zodiacHallPolicy.table} (id, zodiac, kind, object_key, occurred_at, state,
+            reason_code, retry_of, detail_table, detail_id)
+          select id, zodiac, kind, object_key, occurred_at, state, reason_code, retry_of, detail_table, detail_id
+          from ${zodiacHallPolicy.table}_old`)
+        const after = (database.prepare(`select count(*) as n from ${zodiacHallPolicy.table}`).get() as { n: number }).n
+        if (Number(after) !== Number(before)) throw new Error('zodiac-hall:rebuild-count-mismatch')
+        database.exec(`drop table ${zodiacHallPolicy.table}_old`)
+        database.exec('commit')
+      } catch (error) {
+        database.exec('rollback')
+        throw error
+      }
+    }
     database.exec(createSql)
     ready = true
   }

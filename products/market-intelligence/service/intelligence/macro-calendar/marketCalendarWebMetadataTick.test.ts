@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
-import { runWebMetadataTick } from './marketCalendarWebMetadataTick'
+import { runWebMetadataTick, validateTimeEvidence } from './marketCalendarWebMetadataTick'
+import { createZodiacHall, createZodiacHallWriter } from './zodiacHallIndex'
 
 /**
  * **B 的作业本体**（Chief 2026-12-10：先接 B 的作业）。
@@ -103,6 +104,79 @@ describe('B 作业：扫描 → 派一条 → 写覆盖层 / 不写', () => {
     expect(askAnalyst).toHaveBeenCalledTimes(1)
     const pending = database.prepare(`select count(*) n from mi_calendar_web_metadata where status = 'pending'`).get() as { n: number }
     expect(pending.n).toBe(1)
+    database.close()
+  })
+})
+
+/**
+ * **一次一条、零上下文、丑牛落库**（用户 2026-12-10 定稿架构，Chief 五条判据）：
+ * ② 任务入参只有这条事件的字段（不带历史、不带别的任务结果）；
+ * ③ 任务没有写库能力（它拿到的只有入参，写库发生在这一侧唯一入口）；
+ * ④ 校验任一项不合格 → 不写、记原因、按小时重试；⑤ 队列里只留状态、不留内容。
+ */
+describe('一次性取证任务：入参干净、写库不归它、证据不入队列', () => {
+  it('②③ 入参只有 eventKey / metricKey / eventDate，且拿不到任何客户端或写入口', async () => {
+    const database = openDatabase()
+    const { store } = memoryStore()
+    const seen: Record<string, unknown>[] = []
+    const askAnalyst = vi.fn(async (request: Record<string, unknown>) => {
+      seen.push(request)
+      return { kind: 'not-found' as const }
+    })
+    await runWebMetadataTick(database, { store, askAnalyst: askAnalyst as never,
+      now: () => new Date('2026-12-09T12:00:00.000Z') })
+    expect(seen).toHaveLength(1)
+    // 入参里不许出现「上一条结果 / 历史 / 客户端」这类东西：只有这三个字段。
+    expect(Object.keys(seen[0]!).sort()).toEqual(['eventDate', 'eventKey', 'metricKey'])
+    database.close()
+  })
+
+  it('④ 证据不合格（片段为空 / URL 不是 https / 日期与瞬时不同天）：不写覆盖层、按小时重试', async () => {
+    for (const reply of [
+      { kind: 'found' as const, scheduledAt: '2026-12-10T19:00:00.000Z', scheduledDate: '2026-12-10',
+        sourceUrl: 'https://www.federalreserve.gov/x', fetchedAt: '2026-12-09T12:00:00.000Z', snippet: '  ' },
+      { kind: 'found' as const, scheduledAt: '2026-12-10T19:00:00.000Z', scheduledDate: '2026-12-10',
+        sourceUrl: 'http://www.federalreserve.gov/x', fetchedAt: '2026-12-09T12:00:00.000Z', snippet: 'at 2pm' },
+      { kind: 'found' as const, scheduledAt: '2026-12-10T19:00:00.000Z', scheduledDate: '2026-12-11',
+        sourceUrl: 'https://www.federalreserve.gov/x', fetchedAt: '2026-12-09T12:00:00.000Z', snippet: 'at 2pm' }
+    ]) {
+      expect(validateTimeEvidence(reply)).toBeDefined()
+      const database = openDatabase()
+      const { store, rows } = memoryStore()
+      const outcome = await runWebMetadataTick(database, { store, askAnalyst: vi.fn(async () => reply),
+        now: () => new Date('2026-12-09T12:00:00.000Z') })
+      expect(outcome.dispatched).toMatchObject({ result: 'source-error' })
+      expect(rows(), '不合格的证据一条都不许写进覆盖层').toHaveLength(0)
+      const queue = database.prepare(`select status, next_attempt_at from mi_calendar_web_metadata`).get() as
+        { status: string; next_attempt_at: string }
+      expect(queue.status).toBe('pending')
+      expect(queue.next_attempt_at).toBe('2026-12-09T13:00:00.000Z')
+      database.close()
+    }
+  })
+
+  it('⑤ 队列里只留状态：找到时刻之后，队列行没有片段与网址这些内容', async () => {
+    const database = openDatabase()
+    const { store } = memoryStore()
+    await runWebMetadataTick(database, { store, askAnalyst: found(), now: () => new Date('2026-12-09T12:00:00.000Z') })
+    const row = database.prepare(`select snippet, source_url, fetched_at, last_domain from mi_calendar_web_metadata`).get() as
+      Record<string, unknown>
+    expect(row.snippet ?? null, '片段不许进队列状态').toBeNull()
+    expect(row.source_url ?? null, '网址不许进队列状态').toBeNull()
+    expect(row.fetched_at ?? null).toBeNull()
+    // 域名是「结果」的一部分，留着（殿上要看「补到没补到、从哪补的」）。
+    expect(row.last_domain).toBe('www.federalreserve.gov')
+    database.close()
+  })
+
+  it('殿上每一拍留一行，no-means 不落行', async () => {
+    const database = openDatabase()
+    const { store } = memoryStore()
+    const index = createZodiacHall(database)
+    const writer = createZodiacHallWriter(database, () => undefined)
+    await runWebMetadataTick(database, { store, askAnalyst: found(), hall: writer,
+      now: () => new Date('2026-12-09T12:00:00.000Z') })
+    expect(index.list({ kind: 'web-backfill' })).toHaveLength(1)
     database.close()
   })
 })

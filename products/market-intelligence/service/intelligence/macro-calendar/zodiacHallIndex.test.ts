@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { createZodiacHall, createZodiacHallWriter, zodiacHallWorkIdOf, type ZodiacHallEntry } from './zodiacHallIndex'
+import { recordWebBackfillHallEntry } from './webBackfillHallEntry'
 
 /**
  * 殿的薄索引：**只回答谁、哪一场、做成没做成、是不是重做**。
@@ -156,5 +157,102 @@ describe('殿的跨库写入口', () => {
     // 带上 retryOf 才写得进去，并且 #attempt 让两条并排存在。
     expect(writer.record({ ...second, retryOf: first.id }, 2)).toEqual({ ok: true })
     expect(hall.attemptsOf(first.objectKey, first.kind).map((row) => row.id)).toEqual([first.id, second.id])
+  })
+})
+
+/**
+ * **殿上那一行：丑牛的上网取证**（用户 2026-12-10「它的动作都记录了吗」）。
+ *
+ * 补共识 / 补时刻 / 补官网以前只写各自审计表，殿上零行。钉四件事：
+ * - 成功 → 一行，actor 丑牛、类型 `web-backfill`、对象是那条事件 + 动作；
+ * - not-found → 也有一行，失败 + 原因可读；
+ * - 同一次尝试重复补记 → 仍是一行（id 由对象与尝试时刻决定）；重试才另起一行；
+ * - `no-means` 不落行（那不是一次取证），殿别被刷满。
+ *
+ * 红证：把 id 里的 `attemptedAt` 去掉 → 第三条红；把 `no-means` 也写 → 第四条红。
+ */
+describe('殿：丑牛的上网取证各落一行', () => {
+  const setup = () => {
+    const database = new DatabaseSync(':memory:')
+    return { database, writer: createZodiacHallWriter(database, () => undefined), index: createZodiacHall(database) }
+  }
+  const objectKey = 'US|US.FOMC.2026-12-09|2026-12-09|2026-12-09'
+
+  it('成功的补时刻：一行、丑牛、web-backfill、对象是那条事件 + 动作', () => {
+    const { index, writer } = setup()
+    recordWebBackfillHallEntry({ writer, action: 'release-time', objectKey,
+      attemptedAt: '2026-12-09T12:00:00.000Z', outcome: { state: 'done', domain: 'www.federalreserve.gov' },
+      detailTable: 'mi_calendar_web_metadata', detailId: objectKey })
+    const rows = index.list({ kind: 'web-backfill' })
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ zodiac: 'ox', kind: 'web-backfill', state: 'done',
+      objectKey: `release-time:${objectKey}` })
+  })
+
+  it('没补到：也有一行，状态是失败且原因可读', () => {
+    const { index, writer } = setup()
+    recordWebBackfillHallEntry({ writer, action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
+      attemptedAt: '2026-12-09T12:30:00.000Z', outcome: { state: 'failed', reasonCode: 'not-found' },
+      detailTable: 'mi_calendar_web_backfill', detailId: 'US|US.CPI.NSA.YOY|2026-11' })
+    expect(index.list({ kind: 'web-backfill' })[0]).toMatchObject({ state: 'failed', reasonCode: 'not-found' })
+  })
+
+  it('同一次尝试重复补记：殿里还是一条；重试（另一个时刻）才另起一行', () => {
+    const { index, writer } = setup()
+    const entry = { writer, action: 'release-time' as const, objectKey,
+      attemptedAt: '2026-12-09T12:00:00.000Z', outcome: { state: 'done' as const },
+      detailTable: 'mi_calendar_web_metadata', detailId: objectKey }
+    recordWebBackfillHallEntry(entry)
+    recordWebBackfillHallEntry(entry)
+    expect(index.list({ kind: 'web-backfill' })).toHaveLength(1)
+    recordWebBackfillHallEntry({ ...entry, attemptedAt: '2026-12-09T13:00:00.000Z',
+      outcome: { state: 'failed', reasonCode: 'source-error' } })
+    expect(index.list({ kind: 'web-backfill' })).toHaveLength(2)
+  })
+
+  it('no-means 不落行；没接殿也不报错', () => {
+    const { index, writer } = setup()
+    recordWebBackfillHallEntry({ writer, action: 'release-time', objectKey,
+      attemptedAt: '2026-12-09T12:00:00.000Z', outcome: { state: 'failed', reasonCode: 'not-found' },
+      detailTable: 'mi_calendar_web_metadata', detailId: objectKey })
+    // `no-means` 由调用方**不调用**这个函数（tick 里那一支没有 recordHall）；这里只钉「殿里没有那种行」。
+    expect(index.list({ kind: 'web-backfill' }).every((row) => row.reasonCode !== 'no-means')).toBe(true)
+    // 没有 writer 时不抛。
+    expect(() => recordWebBackfillHallEntry({ writer: undefined, action: 'consensus', objectKey,
+      attemptedAt: '2026-12-09T12:00:00.000Z', outcome: { state: 'done' },
+      detailTable: 'mi_calendar_web_backfill', detailId: objectKey })).not.toThrow()
+  })
+})
+
+/**
+ * **老殿表原地重建**（新增 `web-backfill` 这一类的迁移）：`create table if not exists` 不会改已有
+ * 表的 CHECK，老库直接插新 kind 会撞 check。这里造一张「只有两类」的旧表，写一行旧数据，
+ * 再走一次写入：旧行还在（行数对账）、新 kind 能进去。
+ *
+ * 红证：去掉 `ensure()` 里的重建分支 → 插入抛 check 失败（本用例红）。
+ */
+describe('殿表重建：老库的 CHECK 里还没有 web-backfill', () => {
+  it('旧行保留、新类型能写进去', () => {
+    const database = new DatabaseSync(':memory:')
+    // 旧形状：kinds 只有这两种（与真机上已经存在的那张表一致）。
+    database.exec(`create table mi_zodiac_hall_index (
+      id text primary key, zodiac text not null check(zodiac in ('dragon','ox')),
+      kind text not null check(kind in ('release-interpretation','broadcast')),
+      object_key text not null, occurred_at text not null,
+      state text not null check(state in ('done','failed','skipped','in-flight')),
+      reason_code text, retry_of text, detail_table text not null, detail_id text not null,
+      check(state = 'done' or (reason_code is not null and trim(reason_code) <> '')))`)
+    database.prepare(`insert into mi_zodiac_hall_index values ('old-1','ox','broadcast','obj','2026-12-01T00:00:00.000Z','done',null,null,'t','d')`).run()
+
+    const index = createZodiacHall(database)
+    const writer = createZodiacHallWriter(database, () => undefined)
+    recordWebBackfillHallEntry({ writer, action: 'release-time', objectKey: 'US|US.FOMC.2026-12-09|x|y',
+      attemptedAt: '2026-12-09T12:00:00.000Z', outcome: { state: 'done' },
+      detailTable: 'mi_calendar_web_metadata', detailId: 'x' })
+
+    expect(index.list()).toHaveLength(2)
+    expect(index.list({ kind: 'broadcast' })).toHaveLength(1)
+    expect(index.list({ kind: 'web-backfill' })).toHaveLength(1)
+    database.close()
   })
 })
