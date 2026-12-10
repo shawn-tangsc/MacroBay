@@ -40,13 +40,15 @@ function echoEnvelope(request: { messages: readonly { role: string; content: str
 }
 
 function harness(invokeImpl: (request: { taskId: string; messages: readonly { role: string; content: string }[] }) => Promise<unknown>,
-  count?: (line: { eventKey: string; family: string; importance: string; state: string; attempted: boolean }) => void) {
+  count?: (line: { eventKey: string; family: string; importance: string; state: string; attempted: boolean }) => void,
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void) {
   let calls = 0
   const db = database()
   const generator = createCalendarInterpretationGenerator({
     database: db,
     now: () => now,
     ...(count === undefined ? {} : { count }),
+    ...(log === undefined ? {} : { log }),
     invoke: async (request) => {
       calls += 1
       return await invokeImpl(request) as never
@@ -386,6 +388,17 @@ describe('一次供应商抖动不该把解读永久钉死（Chief 2026-11-29）
  * 现场没有任何线索）。取不到正文时打一行，带 eventKey 与返回形状/长度/前 200 字。
  */
 describe('取不到正文：一行日志说清形状', () => {
+  it('正文为空 → 走装配注入的日志口（app.log 那条路）打 EMPTY_OUTPUT，带 eventKey 与 provider/model', async () => {
+    const logged: Array<{ level: string; event: string; fields?: Record<string, unknown> }> = []
+    const h = harness(ok('   '), undefined, (level, event, fields) => { logged.push({ level, event, fields }) })
+    const result = await h.generate()
+    expect(result).toMatchObject({ state: 'failed', failureCode: 'invalid-output' })
+    const line = logged.find((entry) => entry.event === 'MI_CALENDAR_INTERPRETATION_EMPTY_OUTPUT')
+    expect(line).toBeDefined()
+    expect(line!.level).toBe('warn')
+    expect(line!.fields).toMatchObject({ eventKey: facts.eventKey, kind: 'no-output-returned', providerId: 'p', modelId: 'm' })
+  })
+
   it('正文为空 → MI_CALENDAR_INTERPRETATION_EMPTY_OUTPUT 带 eventKey；库落 invalid-output', async () => {
     const logged: string[] = []
     const spy = vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })

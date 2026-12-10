@@ -42,7 +42,7 @@ export type CalendarInterpretationBackfillDeps = Readonly<{
    * 只有 9 行 released，今天发布的 CPI 在那一张表里是 scheduled——于是永远进不了候选。
    */
   readEffectiveMonth: (input: Readonly<{ month: string; asOf: string; locale: 'zh-CN' | 'en-US' }>) => readonly MarketCalendarEvent[]
-  interpretation: Pick<MacroCalendarInterpretationService, 'read' | 'backfill'>
+  interpretation: Pick<MacroCalendarInterpretationService, 'read' | 'backfill' | 'autoRetryBlockedToday'>
   now?: () => string
   readLocale: () => Promise<'zh-CN' | 'en-US'>
   /** 一轮最多生成几条：给模型调用留余量，也让作业时长可控。 */
@@ -89,7 +89,16 @@ export function registerCalendarEventInterpretationBackfill(
     const pending: CalendarInterpretationCandidate[] = []
     for (const candidate of candidates) {
       try {
-        if (deps.interpretation.read({ eventKey: candidate.eventKey, locale }, candidate.facts).state === 'ready') {
+        const input = { eventKey: candidate.eventKey, locale }
+        /**
+         * **这一条不该进批次**的两类，算同一类（2026-12-11 真机）：
+         * ① 已经有解读（`ready`）：不用再花调用；
+         * ② 今天已经失败过、自动路径不会再试（`autoRetryBlockedToday`）：以前它仍被排进前三名，
+         *    生成器直接短接、`skipped+1`，**白吃一个 batchSize 名额**——20:00 那轮 3 格被吃掉 2 格，
+         *    CPI 年率/月率永远轮不到。两类都不进 pending，名额让给真该试的。
+         */
+        if (deps.interpretation.read(input, candidate.facts).state === 'ready'
+          || deps.interpretation.autoRetryBlockedToday(input)) {
           skipped += 1
           continue
         }

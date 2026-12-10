@@ -29,6 +29,7 @@ function event(over: Partial<MarketCalendarEvent> & Pick<MarketCalendarEvent, 'e
 
 function harness(rows: readonly MarketCalendarEvent[], overrides: Readonly<{
   read?: (input: { eventKey: string }) => { state: string }
+  blockedToday?: (input: { eventKey: string }) => boolean
   backfill?: (input: { eventKey: string }, facts?: unknown) => Promise<{ state: string }>
   batchSize?: number
 }> = {}) {
@@ -44,6 +45,7 @@ function harness(rows: readonly MarketCalendarEvent[], overrides: Readonly<{
       ...(overrides.batchSize === undefined ? {} : { batchSize: overrides.batchSize }),
       log: (line) => { logs.push(line) },
       interpretation: {
+        autoRetryBlockedToday: (input) => overrides.blockedToday?.(input) ?? false,
         read: (input) => (overrides.read?.(input) ?? { state: 'absent' }) as never,
         backfill: async (input, facts) => {
           backfilled.push({ eventKey: input.eventKey, facts })
@@ -151,6 +153,26 @@ describe('补生成：异常留证、且一条出错不拖累其它候选', () =
  * 排序：最近发布优先（2026-12-11 改）。真库形状：11 月一堆已发布旧行 + 今天 12-10 的 CPI。
  * 以前升序、每轮 3 条，CPI 要排 16 轮（约 2.6 小时）才轮到——读者今天想看的正是这几条。
  */
+describe('批次名额：今天已失败的行不许白吃名额', () => {
+  it('3 条今天已失败 + 1 条今天没试过 → 那条没试过的被选中', async () => {
+    const failedToday = new Set(['US.A.RELEASE.1', 'US.B.RELEASE.1', 'US.C.RELEASE.1'])
+    const h = harness([
+      event({ eventNameKey: 'US.A', periodKey: '1', scheduledAt: '2026-12-10T13:30:00.000Z' }),
+      event({ eventNameKey: 'US.B', periodKey: '1', scheduledAt: '2026-12-09T13:30:00.000Z' }),
+      event({ eventNameKey: 'US.C', periodKey: '1', scheduledAt: '2026-12-08T13:30:00.000Z' }),
+      event({ eventNameKey: 'US.D', periodKey: '1', scheduledAt: '2026-12-07T13:30:00.000Z' })
+    ], {
+      read: (input) => ({ state: 'failed' }),
+      blockedToday: (input) => failedToday.has(input.eventKey),
+      batchSize: 3
+    })
+    const report = await h.runOnce()
+    // 三条已失败的不进批次（只算 skipped），名额留给 D。
+    expect(h.backfilled.map((entry) => entry.eventKey)).toEqual(['US.D.RELEASE.1'])
+    expect(report).toEqual({ candidates: 4, generated: 1, skipped: 3 })
+  })
+})
+
 describe('候选排序：最近发布优先', () => {
   it('48 个候选里，今天 CPI 的两条必须进这一轮的前 3 条', async () => {
     const rows = Array.from({ length: 46 }, (_, index) => event({

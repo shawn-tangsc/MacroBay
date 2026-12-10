@@ -50,6 +50,10 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
     generator: createCalendarInterpretationGenerator({
       database: deps.database, now,
       invoke: withAnalysisModel(deps.invoke, deps.readModel, deps.log),
+      // 诊断走装配注入的日志出口（console.log 进不了 app.log，2026-12-11 真机）。
+      ...(deps.log === undefined ? {} : {
+        log: (level, event, fields) => deps.log!(level, event, fields)
+      }),
       /**
        * **「用了模型」和「没试」分成两条 marker**（2026-12-10 真机）：同一天内已失败过的事件，
        * 生成器直接返回缓存失败、一次模型都没调。以前照样记 `USAGE ... state: failed`，

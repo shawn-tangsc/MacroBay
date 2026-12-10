@@ -8,7 +8,8 @@ import type { MacroCalendarRevision } from './macroCalendarContracts'
 import { buildCalendarInterpretationEnvelope } from './interpretation/calendarEventInterpretationEnvelope'
 import type { createCalendarInterpretationGenerator } from './interpretation/calendarEventInterpretationGenerator'
 import { calendarInterpretationDataKey, calendarInterpretationTier } from './interpretation/calendarEventInterpretationPolicy'
-import { readCalendarInterpretation } from './interpretation/calendarEventInterpretationStore'
+import { retryOnLaterUtcDay } from './interpretation/calendarEventInterpretationGenerator'
+import { readCalendarInterpretation, readLatestCalendarInterpretation } from './interpretation/calendarEventInterpretationStore'
 
 /**
  * 解读的读写口（R36 #34 第二半）：**档门控在服务侧，界面只是发起方**。
@@ -31,6 +32,17 @@ export type MacroCalendarInterpretationFacts = Readonly<{
   consensus?: string
   scheduledDate?: string
   scheduledAt?: string
+  /**
+   * 下面这几项只在「revisions 里根本没有这条」时才用得上（2026-12-10 真库实况：CPI 这类
+   * 标准表已发布的行在 revisions 里一条都没有，只有计划行，且期次写成 `2026-M10` 而不是
+   * `2026-10`），所以生成没有 revisions 行也要能工作——但**只有拿到实际值才许生成**。
+   */
+  metricKey?: string
+  title?: string
+  country?: string
+  importance?: 'high' | 'medium' | 'low'
+  periodKey?: string
+  sourceLabel?: string
 }>
 
 export type MacroCalendarInterpretationService = Readonly<{
@@ -38,6 +50,12 @@ export type MacroCalendarInterpretationService = Readonly<{
   request: (input: MacroCalendarInterpretationInput) => Promise<MacroCalendarInterpretationView>
   /** 后台补生成（高档）：失败不重试，口径与 `request` 的自动路径一致。 */
   backfill: (input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts) => Promise<MacroCalendarInterpretationView>
+  /**
+   * **今天已经失败过、自动路径不会再试**（2026-12-11 真机）：这类候选不该再占批名额——
+   * 20:00 那轮 `batchSize=3` 里有 2 格被「今天已失败」的 CORE_CPI 行吃掉，真正该试的
+   * CPI 年率/月率永远轮不到。判据与生成器同一条（`retryOnLaterUtcDay`），只在这里复用。
+   */
+  autoRetryBlockedToday: (input: MacroCalendarInterpretationInput) => boolean
 }>
 
 export type MacroCalendarInterpretationServiceDeps = Readonly<{
@@ -73,11 +91,18 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     revision: MacroCalendarRevision
     dataKey: string
   }> | undefined {
-    const revision = deps.repository.getEffectiveEventAsOf({ eventKey: input.eventKey, asOf: deps.now() })
+    const stored = deps.repository.getEffectiveEventAsOf({ eventKey: input.eventKey, asOf: deps.now() })
+    const revision = stored === undefined ? synthesisedRevision(input.eventKey, facts) : mergedRevision(stored, facts)
     if (revision === undefined) return undefined
-    const effective = mergedRevision(revision, facts)
+    const effective = revision
     const dataKey = calendarInterpretationDataKey(displayValues(effective))
     return { revision: effective, dataKey }
+  }
+
+  function autoRetryBlockedToday(input: MacroCalendarInterpretationInput): boolean {
+    const latest = readLatestCalendarInterpretation(deps.database, { eventKey: input.eventKey, locale: input.locale })
+    if (latest?.state !== 'failed') return false
+    return !retryOnLaterUtcDay(latest.generatedAt, deps.now())
   }
 
   function read(input: MacroCalendarInterpretationInput, facts?: MacroCalendarInterpretationFacts): MacroCalendarInterpretationView {
@@ -138,6 +163,34 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     return { state: 'not-applicable' }
   }
 
+  /**
+   * 没有 revisions 行时，用有效事件读口给的字段拼一份**只读的**修订事实：生成要的族、档、
+   * 期次、日期、三个值与来源都在这里定。拿不到实际值或指标键就返回 undefined——那就不生成。
+   */
+  function synthesisedRevision(
+    eventKey: string,
+    facts?: MacroCalendarInterpretationFacts
+  ): MacroCalendarRevision | undefined {
+    if (facts === undefined || facts.metricKey === undefined) return undefined
+    if (facts.actual.trim() === '') return undefined
+    const value = (displayValue: string | undefined): MacroCalendarRevision['actual'] =>
+      displayValue === undefined || displayValue.trim() === '' ? undefined : { displayValue }
+    return Object.freeze({
+      revisionId: `from-effective:${eventKey}`, eventKey,
+      releaseGroupKey: facts.metricKey, eventFamily: facts.metricKey,
+      eventNameKey: facts.metricKey, countryCode: facts.country ?? 'US',
+      importanceGrade: facts.importance ?? 'high',
+      periodKey: facts.periodKey ?? '', lifecycleState: 'released' as const,
+      revisionKind: 'official-release', scheduledDate: (facts.scheduledDate ?? '').slice(0, 10),
+      detectedAt: deps.now(), recordedAt: deps.now(), providerId: facts.sourceLabel ?? 'unknown',
+      descriptorId: 'effective-event', sourceUrl: '', evidenceHash: '', evidenceRefs: [], snapshotHash: '',
+      parserVersion: 'effective-event', caveats: [],
+      actual: value(facts.actual),
+      ...(facts.previous === undefined ? {} : { previous: value(facts.previous) }),
+      ...(facts.consensus === undefined ? {} : { consensus: value(facts.consensus) })
+    } as MacroCalendarRevision)
+  }
+
   /** 往期：同一指标键、已发布、在本期之前，最近的几条（最多三条，按发布日倒序）。 */
   function historyOf(revision: MacroCalendarRevision): readonly Readonly<{ periodKey: string; actual?: string; previous?: string }>[] {
     const months = deps.historyMonths ?? historyMonthsDefault
@@ -167,6 +220,7 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
   }
 
   return {
+    autoRetryBlockedToday,
     read,
     request: (input) => generate(input, 'request'),
     backfill: (input, facts) => generate(input, 'auto', facts)

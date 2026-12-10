@@ -39,6 +39,12 @@ export type CalendarInterpretationGeneratorDeps = Readonly<{
    * 生成器会直接返回那条缓存失败（不再调模型），以前照样记一行 `state: failed`——运维看到
    * 「有失败、没有运行」就以为调度坏了。真调过模型才是「用量」，没调过要能一眼分开。
    */
+  /**
+   * 结构化日志出口（装配处注入）：`EMPTY_OUTPUT` 这类诊断必须进 `app.log`。
+   * 2026-12-11 真机：那行只走了 `console.log`，`app.log` 里一条都没有——所以改成走这个口，
+   * 没有注入时退回 `console.log`（用例仍能 spy 到）。
+   */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   count?: (line: Readonly<{ eventKey: string; family: string; importance: string
     state: CalendarInterpretationGenerationResult['state'] | 'skipped'
     /** 这一次真的调了模型；`false`＝命中缓存/同日失败短接，没有任何调用。 */
@@ -199,7 +205,7 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
        * **invalid-output 必须可定性**（2026-12-11）：一行日志说清模型返回了什么形状、多长、开头
        * 是什么——只截 200 字、不落密钥。没有这一行，「取不到正文」只能靠猜。
        */
-      console.log(JSON.stringify({
+      const emptyOutputLine = {
         marker: 'MI_CALENDAR_INTERPRETATION_EMPTY_OUTPUT',
         eventKey: input.eventKey,
         /**
@@ -212,7 +218,9 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
           ? { kind: 'no-output-returned' }
           : { kind: outputProbe.kind, length: outputProbe.length, preview: outputProbe.preview,
             ...(outputProbe.keys === undefined ? {} : { keys: outputProbe.keys }) })
-      }))
+      }
+      if (deps.log === undefined) console.log(JSON.stringify(emptyOutputLine))
+      else deps.log('warn', 'MI_CALENDAR_INTERPRETATION_EMPTY_OUTPUT', { ...emptyOutputLine })
       return { attempted: true, result: fail(deps, key, frozen, 'invalid-output') }
     }
     if (!interpretationTextFits(text)) {
@@ -273,7 +281,7 @@ function modelRefOf(evidence: Readonly<{ providerId?: string; modelId?: string }
   return `${evidence.providerId}/${evidence.modelId ?? 'default'}`
 }
 
-function retryOnLaterUtcDay(failedAt: string, now: string): boolean {
+export function retryOnLaterUtcDay(failedAt: string, now: string): boolean {
   const day = failedAt.slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return true
   return day !== now.slice(0, 10)
