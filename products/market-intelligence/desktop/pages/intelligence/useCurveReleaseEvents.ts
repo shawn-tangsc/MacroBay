@@ -1,3 +1,4 @@
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { useEffect, useRef, useState } from 'react'
 
@@ -44,6 +45,8 @@ export function useCurveReleaseEvents(input: Readonly<{
   const reader = useRef(input.readCalendarMonth)
   reader.current = input.readCalendarMonth
   const { enabled, asOf, locale, reading } = input
+  // 探针要按读者时区把 at 摊成人能看的时刻（正式渲染仍走统一格式化，不在这里另造一份）。
+  const timeZone = useShellTimeZone()
   const windowStart = reading?.probability?.series?.[0]?.at
   const windowEnd = reading?.probability?.series?.at(-1)?.at
   useEffect(() => {
@@ -85,11 +88,33 @@ export function useCurveReleaseEvents(input: Readonly<{
         }
         // 同一时刻同名的行只留一条：来源批次的重复不该在图上叠两圈。
         const unique = new Map(next.map((event) => [`${event.at}|${event.label}`, event]))
-        setEvents([...unique.values()].sort((left, right) => Date.parse(left.at) - Date.parse(right.at)))
+        const sorted = [...unique.values()].sort((left, right) => Date.parse(left.at) - Date.parse(right.at))
+        /**
+         * 一次性探针（2026-12-10，用户报「CPI 位置不对」时加的，可删）：把每张图上有事件的
+         * 那一刻的**原始 `at`**、换算后的本地时刻、标签与指标码打出来。
+         *
+         * 为什么要在这一层打：横坐标算法已被 4 条用例钉住（按时刻线性落位、窗外的返回 undefined），
+         * 所以「位置错」只可能错在**喂进去的 at**（或标签摆放）。这一行直接把 at 摊开，
+         * 下次抓日志就能分辨是哪一种，不用再推理。只在真的有事件时打一次，不刷屏。
+         */
+        if (sorted.length > 0) {
+          console.log(JSON.stringify({
+            marker: 'MI_CURVE_EVENT_AT',
+            windowEnd,
+            language: locale,
+            events: sorted.map(event => ({
+              at: event.at,
+              local: new Date(Date.parse(event.at)).toLocaleString(locale, { timeZone, hour12: false }),
+              label: event.label,
+              indicatorId: event.eventNameKey ?? null
+            }))
+          }))
+        }
+        setEvents(sorted)
       })
       .catch(() => { if (current) setEvents([]) })
     return () => { current = false }
-  }, [enabled, asOf, locale, windowEnd, windowStart])
+  }, [enabled, asOf, locale, windowEnd, windowStart, timeZone])
   return events
 }
 
