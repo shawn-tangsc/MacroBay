@@ -17,6 +17,11 @@ import { RETIRED_SKILL_WORDING } from './retiredSkillWording'
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
 
+/** 报错里用**提交路径**（钩子的归属判据按提交路径做 includes，用短名会认不出是谁的红）。 */
+function skillPath(file: string): string {
+  return `products/market-intelligence/agents/skills/${file}/SKILL.md`
+}
+
 function skillText(file: string): string {
   return readFileSync(join(SKILLS_DIR, file, 'SKILL.md'), 'utf8')
 }
@@ -46,7 +51,7 @@ describe('旧口径守卫', () => {
       // 报错要能让人一眼看懂：第几行、被谁取代、为什么。
       expect(
         line,
-        `${entry.file}/SKILL.md 第 ${line} 行这句已被 ${entry.replacedBy} 取代（${entry.retiredAt}）：`
+        `${skillPath(entry.file)} 第 ${line} 行这句已被 ${entry.replacedBy} 取代（${entry.retiredAt}）：`
         + `「${entry.oldText}」——${entry.why}`
       ).toBe(0)
     }
