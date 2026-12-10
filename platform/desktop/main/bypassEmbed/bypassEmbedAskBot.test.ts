@@ -111,6 +111,24 @@ describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-1
     })
   })
 
+  it('askOther 与 ask 共用目标配额：同一目标 60 秒第 4 次回 quota-exceeded', async () => {
+    resetAskBotWorkflowsForTest()
+    const seen: string[] = []
+    registerAskBotWorkflow('fanout', async (context) => {
+      for (let index = 0; index < 4; index += 1) {
+        const outcome = await context.askOther({ botName: '戌狗 · 永续持仓', goal: `第${index + 1}段` })
+        seen.push(outcome.ok ? `ok:${outcome.status}` : `fail:${outcome.code}`)
+      }
+    })
+    const h = harness()
+    // 外层目标是巳蛇，内层要戌狗：两只不同，配额只算目标那三只（巳蛇那次不吃戌狗的额度）。
+    await h.askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '派四段', workflow: 'fanout', requestKey: 'r-fanout' })
+    // 工作流是受理即返回的，等它跑完那四次调用。
+    for (let spin = 0; spin < 50 && seen.length < 4; spin += 1) await new Promise((resolve) => setTimeout(resolve, 2))
+    // 目标配额是 3 次/60 秒：前三次成功，第 4 次被同一道闸挡住——askOther 没有绕过它。
+    expect(seen).toEqual(['ok:ok', 'ok:ok', 'ok:ok', 'fail:quota-exceeded'])
+  })
+
   it('ask-bot-invoked 记 workflow 与目标；失败再记 ask-bot-invoke-failed，DSH 原文不截断', async () => {
     resetAskBotWorkflowsForTest()
     registerAskBotWorkflow('post', async (context) => { await context.ask('写'); return 'ok' })

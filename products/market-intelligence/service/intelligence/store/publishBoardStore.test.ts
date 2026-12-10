@@ -111,6 +111,56 @@ describe('发帖看板存储', () => {
     expect(store.getPost('post-1')!.version.personaText).toBe('我这种拿 SOL 的人')
   })
 
+  it('写手与保底两位：派给写手就记 writer，退回巳蛇就记 writer_fallback=1', () => {
+    const { store } = seeded()
+    store.createPost({ id: 'post-1', originKind: 'news' })
+    store.appendVersion({
+      postId: 'post-1', version: 1, ...draftWithNothingToItsName,
+      writer: 'publish-writer-qinglin', writerFallback: 0
+    })
+    store.appendVersion({
+      postId: 'post-1', version: 2, ...draftWithNothingToItsName, contentHash: 'hash-v2', writerFallback: 1
+    })
+    expect(store.getPost('post-1', 1)!.version).toMatchObject({ writer: 'publish-writer-qinglin', writerFallback: 0 })
+    // 退回时没有 writer（是巳蛇自己写的），只有 fallback 标记。
+    expect(store.getPost('post-1', 2)!.version).toMatchObject({ writerFallback: 1 })
+  })
+
+  it('旧库原地补两列：老表能开、老行读得出、不 drop 不重建', () => {
+    // 造一张「加列之前」的 version 表，插一行旧数据，再让 store 打开它。
+    const database = new DatabaseSync(':memory:')
+    database.exec(`
+      create table publish_post (
+        id text primary key, created_at integer not null, updated_at integer not null,
+        origin_kind text not null, origin_ref text, circle text, symbols_json text,
+        audience_text text, draft_source text not null default 'board', state text not null,
+        current_version integer not null default 1
+      );
+      create table publish_post_version (
+        post_id text not null, version integer not null, created_at integer not null,
+        title text not null, body_json text not null, body_text text not null, content_hash text not null,
+        segment_positions_json text, persona_sentence_pos integer, ai_flavor_hits_json text,
+        hook_point text, judgment text, opinion_source_json text, counter_evidence_json text,
+        invalidation text, persona_text text, persona_json text, origin text not null, editor text not null,
+        edited_at integer, sealed_at integer, superseded_by integer,
+        primary key (post_id, version)
+      );
+      insert into publish_post (id, created_at, updated_at, origin_kind, state, current_version)
+        values ('post-old', 1, 1, 'news', 'writing', 1);
+      insert into publish_post_version (post_id, version, created_at, title, body_json, body_text, content_hash, origin, editor)
+        values ('post-old', 1, 1, '旧标题', '{}', '旧正文', 'h0', 'writer', 'writer');
+    `)
+    const store = createPublishBoardStore(database, () => 1_000)
+    // 老行读得出，且两位按「不知道谁写的」处理：writer 空、fallback 0。
+    expect(store.getPost('post-old')!.version).toMatchObject({ title: '旧标题', writerFallback: 0 })
+    // 列真的加上了：新数据能写进去。
+    store.appendVersion({
+      postId: 'post-old', version: 2, ...draftWithNothingToItsName, contentHash: 'h2',
+      writer: 'publish-writer-molin'
+    })
+    expect(store.getPost('post-old', 2)!.version.writer).toBe('publish-writer-molin')
+  })
+
   it('尝试记录：recent 按时间倒序，byJudgment 反查同一条判断的几次尝试', () => {
     const { database, store } = seeded()
     store.createPost({ id: 'post-1', originKind: 'news' })

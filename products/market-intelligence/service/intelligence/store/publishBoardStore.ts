@@ -66,6 +66,8 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
       invalidation           text,
       persona_text           text,
       persona_json           text,
+      writer                 text,
+      writer_fallback        integer not null default 0,
       origin                 text not null,
       editor                 text not null,
       edited_at              integer,
@@ -110,6 +112,31 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
       check (result in (${ATTEMPT_RESULTS_SQL}))
     );
   `)
+  migrateVersionWriterColumns(database)
+}
+
+/**
+ * 旧库原地补两列（2026-12-11）：`writer` 与 `writer_fallback`。
+ *
+ * 纪律与全仓一致：**只加列、不 drop、不重建**；幂等（列已在就什么都不做）。
+ * 旧行读出时 `writer` 为空、`writer_fallback=0`——「不知道谁写的」与「巳蛇自己写的」在数据上同形，
+ * 所以**不回填**：回填只能靠猜。
+ */
+function migrateVersionWriterColumns(database: DatabaseSync): void {
+  const columns = database.prepare('pragma table_info(publish_post_version)').all() as ReadonlyArray<Record<string, unknown>>
+  const names = new Set(columns.map((column) => String(column.name)))
+  if (names.has('writer') && names.has('writer_fallback')) return
+  database.exec('begin immediate')
+  try {
+    if (!names.has('writer')) database.exec('alter table publish_post_version add column writer text')
+    if (!names.has('writer_fallback')) {
+      database.exec('alter table publish_post_version add column writer_fallback integer not null default 0')
+    }
+    database.exec('commit')
+  } catch (error) {
+    database.exec('rollback')
+    throw error
+  }
 }
 
 export type PublishBoardStore = Readonly<{
@@ -172,14 +199,15 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
              post_id, version, created_at, title, body_json, body_text, content_hash,
              segment_positions_json, persona_sentence_pos, ai_flavor_hits_json, hook_point, judgment,
              opinion_source_json, counter_evidence_json, invalidation, persona_text, persona_json,
-             origin, editor, edited_at
-           ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             writer, writer_fallback, origin, editor, edited_at
+           ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           input.postId, input.version, at0, input.title, input.bodyJson, input.bodyText, input.contentHash,
           input.segmentPositionsJson ?? null, input.personaSentencePos ?? null, input.aiFlavorHitsJson ?? '[]',
           input.hookPoint ?? null, input.judgment ?? null, input.opinionSourceJson ?? null,
           input.counterEvidenceJson ?? '[]', input.invalidation ?? null, input.personaText ?? null,
-          input.personaJson ?? null, input.origin, input.editor, at0
+          input.personaJson ?? null, input.writer ?? null, input.writerFallback ?? 0,
+          input.origin, input.editor, at0
         )
         const insertEvidence = database.prepare(
           `insert into publish_post_evidence (post_id, version, seq, kind, token_ref, ref_id, as_of, snapshot_id, snapshot_hash, scored_at, quote, reader_entered)
@@ -257,6 +285,8 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
           contentHash: String(row.content_hash),
           personaText: optionalString(row.persona_text),
           personaJson: optionalString(row.persona_json),
+          writer: optionalString(row.writer),
+          writerFallback: Number(row.writer_fallback ?? 0) === 1 ? 1 : 0,
           personaSentencePos: row.persona_sentence_pos === null ? undefined : Number(row.persona_sentence_pos),
           judgment: optionalString(row.judgment),
           hookPoint: optionalString(row.hook_point)

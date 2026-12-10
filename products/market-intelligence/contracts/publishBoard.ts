@@ -77,6 +77,10 @@ export type AppendVersionInput = Readonly<{
   invalidation?: string
   personaText?: string
   personaJson?: string
+  /** 实际写这一段的是哪个写手（`publish-writer-xxx`）；巳蛇自己写就留空。 */
+  writer?: string
+  /** 1＝写手没回/超时/分段失败，退回巳蛇写的。 */
+  writerFallback?: 0 | 1
   origin: 'writer' | 'republish' | 'reader-edit' | 'chat-paste'
   editor: 'writer' | 'reader'
   now?: number
@@ -125,6 +129,8 @@ export type PublishPostView = PublishPostSummary & Readonly<{
     personaText?: string
     personaJson?: string
     personaSentencePos?: number
+    writer?: string
+    writerFallback: 0 | 1
     judgment?: string
     hookPoint?: string
   }>
