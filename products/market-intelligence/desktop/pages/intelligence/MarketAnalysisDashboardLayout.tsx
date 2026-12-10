@@ -1,4 +1,9 @@
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
+import {
+  MARKET_ANALYSIS_COMPACT_MAX_WIDTH,
+  MARKET_ANALYSIS_DRAWER,
+  type MarketAnalysisDrawerTier
+} from './marketAnalysisLayoutContract'
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { MarketAnalysisReadableLocale } from '../../../contracts/marketAnalysisReadableText'
@@ -32,28 +37,14 @@ import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEv
 import './marketAnalysisWorkspace.css'
 
 /**
- * 单栏阈值：与 `marketAnalysisWorkspace.css` 里那条容器查询（`@container mi-analysis-dashboard
- * (max-width: 1303px)`）**同值**。容器就是布局根自己（`container: mi-analysis-dashboard`），
- * 所以这里量根元素的 inline-size 就等于量那条查询的量；用例盯着两边一致。
+ * 布局契约（断点、抽屉边与宽度、两档类型名）抽到同目录 `marketAnalysisLayoutContract.ts`：
+ * 主文件到了 500 行上限，而这些数与 JSX 不是一件事。**数只在那边写一份**，这里只取用与转出。
  */
-export const MARKET_ANALYSIS_COMPACT_MAX_WIDTH = 1303
-
-/**
- * 左抽屉（AI 分析与舆情）的形态：**一处配置，翻边只改这里**。
- *
- * 用户 2026-11-24 的触发方式还在改（「往左滚 / 按住往左拖」「从右边往左边弹」），落边随时可能翻。
- * 所以「靠哪一边」只在这一个字段里写死，样式按 `data-edge` 挂左/右两套；翻边改这一处，
- * 抽屉宽度与 900 的并排阈值同理——不在样式里散落。
- */
-export const MARKET_ANALYSIS_DRAWER = {
-  edge: 'right' as 'left' | 'right',
-  /** 并排档的**最小**宽：实际是 `max(50%, 420px)`（用户真机：固定 340 太窄）。 */
-  width: 420,
-  /** ≥ 这个容器宽：并排（抽屉**覆盖**右半，看板不重排）；更窄：整幅遮盖（等于切视图）。 */
-  sideMinWidth: 900
-} as const
-
-export type MarketAnalysisDrawerTier = 'side' | 'full'
+export {
+  MARKET_ANALYSIS_COMPACT_MAX_WIDTH,
+  MARKET_ANALYSIS_DRAWER,
+  type MarketAnalysisDrawerTier
+} from './marketAnalysisLayoutContract'
 
 export type MarketAnalysisDashboardInjection = Readonly<{
   conclusionSlot?: (node: HTMLDivElement | null) => void
@@ -154,8 +145,11 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     return () => observer.disconnect()
   }, [layoutNode])
   const compact = layoutWidth > 0 && layoutWidth <= MARKET_ANALYSIS_COMPACT_MAX_WIDTH
-  /** 并排档（覆盖右半、看板不重排、仍可读）还是整幅档（遮盖，等于切视图）。 */
-  const drawerTier: MarketAnalysisDrawerTier = layoutWidth >= MARKET_ANALYSIS_DRAWER.sideMinWidth ? 'side' : 'full'
+  /**
+   * 单栏档的抽屉**只有整幅**（用户 2026-12-11：并排覆盖档取消——宽档的殿已经在右栏，
+   * 单栏里再留一个「覆盖右半」的形态只会把看板压住）。`side` 分支保留在类型与组件里待翻案。
+   */
+  const drawerTier: MarketAnalysisDrawerTier = 'full'
   // 视图切换的键：与界面原来的「市场看板 / 数字货币解读 Agent」逐字一致，只是不再从已解析的句子回填。
   const resolveWorkspaceText = useProductTextKey()
   const [binding, setBinding] = useState<AnalysisWorkspaceBinding>()
@@ -221,7 +215,9 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const drawerWidth = drawerWidthFor({ tier: drawerTier, stageWidth: layoutNode?.getBoundingClientRect().width ?? 0 })
   const drawerDrag = useAnalysisDrawerDrag({
     edge: MARKET_ANALYSIS_DRAWER.edge,
-    enabled: compact,
+    // 并排覆盖档退休（2026-12-11）：单栏抽屉整幅，右缘没有可拖的余量。
+    // 判据与 hook 全部保留待翻案，只把开关关掉——指针交互不注册，抽屉只能点开、X/Esc/遮罩关。
+    enabled: false,
     // 并排档按 max(50%, 420) 算跟手与吸附线（908 的布局根 → 454，吸附线 151.33）；
     // 整幅档是页宽（748 → 250）。与样式里那条 `width` 同源。
     width: drawerWidth,
@@ -362,7 +358,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     className="mi-analysis-dashboard-layout"
     data-compact={compact || undefined}
     data-detail-layer={layerOrder.detailSlot}
-    onPointerDown={drawerDrag.onPointerDown}
     ref={setLayoutNode}
     /* 拖动期间：禁止选中文字、`touch-action: pan-y`（纵向仍可滚，横向归抽屉），
        也不让图的框选/双击吃到这一下。松手即撤，别把整页的手势都改掉。 */
@@ -373,8 +368,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
       data-edge={MARKET_ANALYSIS_DRAWER.edge}
       inert={compact && (chatSheetOpen || (analysisDrawerOpen && layerOrder.agentSlot === 'above'))}>
       <div className="mi-analysis-dashboard-layout__dashboard">
-        {/* 宽档右栏顶部（用户 2026-12-01）：直接是 AI 时间轴，不再是「最新 AI 结论」单卡。 */}
-        {conclusionHost && !compact ? createPortal(embeddedTimelineNode, conclusionHost) : null}
+        {/* 宽档的殿不再进看板卡槽（用户 2026-12-11）：同一个节点只挂一处——右栏（`hall`）。
+            卡槽里那个空挂点留给看板自己的结论卡，不再承载时间轴。 */}
         {/* The dashboard owns its layout; it renders the mount point and this
             layout only supplies the ref, so `children` gets the injected prop. The calendar's
             event-title vocabulary and the chart's click travel the same way: the page reads the
@@ -422,6 +417,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           if (open) setAnalysisDrawerOpen(false)
         }}
         railHeader={<div ref={policySlot} data-dashboard-policy-slot />}
+        {...(compact ? {} : { hall: embeddedTimelineNode })}
         text={text}
         timeline={timeline}
         selectionState={selectionState}
@@ -488,9 +484,11 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           openAnalysisDrawer: text.analysisWorkspace.openAnalysisDrawer,
           analysisDrawerTitle: text.analysisWorkspace.analysisDrawerTitle
         }}
+        draggable={false}
         tier={drawerTier}
         width={drawerWidth}>
-        {embeddedTimelineNode}
+        {/* 关着不挂载（用户 2026-12-11「关着不占位」）：殿只在打开时才进 DOM，关闭即 0 个殿根。 */}
+        {analysisDrawerOpen ? embeddedTimelineNode : null}
       </AnalysisDrawerSurface>
       : null}
   </div>

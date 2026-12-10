@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { CryptoIntelligenceDashboard } from './CryptoIntelligenceDashboard'
-import { ANALYSIS_DRAWER_DRAG, ANALYSIS_DRAWER_SIZE } from './analysisDrawerDrag'
+import { ANALYSIS_DRAWER_DRAG, ANALYSIS_DRAWER_SIZE, drawerWidthFor, sideDrawerWidth } from './analysisDrawerDrag'
 import { MARKET_ANALYSIS_COMPACT_MAX_WIDTH, MARKET_ANALYSIS_DRAWER, MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 
 /**
@@ -110,8 +110,8 @@ async function mountNarrow(width = 908, timelineItems: readonly unknown[] = [], 
   return mount(timelineItems, detailReadable)
 }
 
-describe('宽档右栏（用户 2026-12-01）', () => {
-  it('右栏顶部是 AI 时间轴，不再是「最新 AI 结论」单卡', async () => {
+describe('宽档右栏（用户 2026-12-01 / 2026-12-11 改口径）', () => {
+  it('殿在右栏（栏头之下），不在看板卡槽；任一宽度只有 1 个殿根', async () => {
     stubWidth(1680)
     const container = await mount([{
       id: 'mi-tl-wide', eventGroupId: 'mi-eg-wide', analysisRunId: 'mi-ar-wide', kind: 'analysis',
@@ -120,14 +120,16 @@ describe('宽档右栏（用户 2026-12-01）', () => {
     }])
     const rail = container.querySelector('.mi-analysis-agent-workspace')
     expect(rail, '宽档右栏没渲染').not.toBeNull()
-    // 栏头挂点里就是时间轴。
-    const slot = rail!.querySelector('[data-dashboard-policy-slot]')
-    expect(slot, '右栏顶部挂点不见了').not.toBeNull()
-    expect(slot!.querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
+    // 2026-12-11：同一个节点只挂一处——右栏的殿（`[data-agent-hall]`），不再走两次 portal 进看板卡槽。
+    const hall = rail!.querySelector('[data-agent-hall]')
+    expect(hall, '右栏没有殿').not.toBeNull()
+    expect(hall!.querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
+    expect(container.querySelector('[data-dashboard-conclusion-slot] .mi-analysis-drawer__timeline'), '殿又挂进了看板卡槽').toBeNull()
+    expect(container.querySelectorAll('.mi-analysis-drawer__timeline'), '殿根不止一个').toHaveLength(1)
     // 单条结论卡不在宽档常驻。
     expect(rail!.querySelector('.mi-analysis-conclusion-card')).toBeNull()
     // 三颗动作在块自己头上（宽档没有抽屉标题行可挂）：立即分析 / 失败明细 / 设置。
-    const actions = [...slot!.querySelectorAll('.mi-analysis-drawer__section-head button')]
+    const actions = [...hall!.querySelectorAll('.mi-analysis-drawer__section-head button')]
     expect(actions.map((button) => button.textContent?.trim() || button.getAttribute('aria-label')))
       .toEqual(['立即分析', '失败明细', '设置'])
     // 重点舆情仍在下面。
@@ -135,30 +137,49 @@ describe('宽档右栏（用户 2026-12-01）', () => {
   })
 
   // 用户 2026-12-01 真机「这里的不能滚动」：结构对、滚动链断在**两步 portal 的中间层**上。
-  // 看板先把结论挂点送进栏头、布局再把时间轴送进挂点，挂点没有尺寸语义 → 时间轴拿 auto 高度、
-  // 3 千多像素的内容把栏撑开，栏头 `overflow: hidden` 一裁，滚动条永远不出现。
-  it('栏头到时间轴中间只有看板挂点这一层，且样式把高度一路让下去', async () => {
+  // 2026-12-11 改成一层：殿直接挂在右栏里，中间不再有挂点。
+  it('三档殿根数：1694 恒 1；1303 / 1080 关着 0、打开 1', async () => {
+    stubWidth(1694)
+    const wide = await mount()
+    expect(wide.querySelectorAll('.mi-analysis-drawer__timeline'), '1694 宽档殿根数').toHaveLength(1)
+    await act(async () => root?.unmount())
+    root = undefined
+    document.body.replaceChildren()
+
+    for (const width of [1303, 1080]) {
+      const compact = await mountNarrow(width)
+      expect(compact.querySelectorAll('.mi-analysis-drawer__timeline'), `${width} 关着不该挂载殿`).toHaveLength(0)
+      await act(async () => compact.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+      expect(compact.querySelectorAll('.mi-analysis-drawer__timeline'), `${width} 打开后殿根数`).toHaveLength(1)
+      await act(async () => root?.unmount())
+      root = undefined
+      document.body.replaceChildren()
+    }
+  })
+
+  it('殿只隔一层就挂在栏里，样式把高度一路让下去且不透明', async () => {
     stubWidth(1680)
     const container = await mount([{
       id: 'mi-tl-chain', eventGroupId: 'mi-eg-chain', analysisRunId: 'mi-ar-chain', kind: 'analysis',
       status: 'published', occurredAt: asOf, summaryRef: 'mi-as-chain', safeTitle: '市场分析已生成',
       safeExcerpt: '结论正文。', version: 1
     }])
-    const slot = container.querySelector('[data-dashboard-policy-slot]')
-    expect(slot, '右栏顶部挂点不见了').not.toBeNull()
-    const timeline = slot!.querySelector('.mi-analysis-drawer__timeline')
-    expect(timeline, '栏头里没有时间轴').not.toBeNull()
-    // 链只有一条：栏头 > 看板挂点（中间层）> 时间轴。多包一层，栏头那条 flex 链就断在它那里。
-    expect(timeline!.parentElement?.hasAttribute('data-dashboard-conclusion-slot')).toBe(true)
-    expect(timeline!.parentElement?.parentElement).toBe(slot)
-    // 中间层在样式里必须把高度让下去。这条是棘轮：行为证据是探针量到的「能滚到底」，见提交说明。
+    const hall = container.querySelector('[data-agent-hall]')
+    expect(hall, '右栏没有殿').not.toBeNull()
+    const timeline = hall!.querySelector('.mi-analysis-drawer__timeline')
+    expect(timeline, '栏里没有时间轴').not.toBeNull()
+    // 链只有一条：殿容器 > 时间轴。中间再包一层，那条 flex 高度链就断在它那里。
+    expect(timeline!.parentElement).toBe(hall)
     const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
-    const rule = css.match(/\.mi-analysis-agent-workspace > \[data-dashboard-policy-slot\] > \[data-dashboard-conclusion-slot\] \{([^}]*)\}/)
-    expect(rule, '栏头到看板挂点的高度链规则不见了').not.toBeNull()
+    const rule = css.match(/\.mi-analysis-agent-workspace__hall \{([^}]*)\}/)
+    expect(rule, '殿容器的高度链规则不见了').not.toBeNull()
     expect(rule![1]).toMatch(/display:\s*flex/)
     expect(rule![1]).toMatch(/flex-direction:\s*column/)
     expect(rule![1]).toMatch(/min-height:\s*0/)
     expect(rule![1]).toMatch(/flex:\s*1 1 0/)
+    // 不透明底：下面就是看板列，透过去会串。
+    expect(rule![1]).toMatch(/background:\s*var\(--surface\)/)
+    expect(rule![1]).toMatch(/overflow:\s*auto/)
   })
 })
 
@@ -195,25 +216,19 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
   const scrim = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-analysis-drawer-scrim]')!
   const readCss = () => readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
 
-  it('960 档：抽屉**覆盖**在右缘，看板不重排（用户 2026-11-24 真机纠正）', async () => {
-    const container = await mountNarrow(908)
+  it('960 档：≤1303 属单栏，抽屉整幅（并排覆盖档已退休）', async () => {
+    const container = await mountNarrow(960)
     await act(async () => grip(container).click())
     expect(drawer(container).getAttribute('data-open')).toBe('true')
-    expect(drawer(container).getAttribute('data-tier')).toBe('side')
-    // 并排档也有遮罩（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）：看板 inert，点不进去、Tab 也进不去。
+    // 2026-12-11：960 ≤ 1303 是单栏，抽屉一律整幅——不再是「覆盖右半、看板不重排」。
+    expect(drawer(container).getAttribute('data-tier')).toBe('full')
+    expect(drawer(container).getAttribute('aria-modal')).toBe('true')
     expect(container.querySelector('[data-analysis-drawer-scrim]')).not.toBeNull()
     expect(panes(container).hasAttribute('inert')).toBe(true)
-    // 但**不写 `aria-modal`**：左侧图标栏没 inert、还点得动，写它就等于承诺「外面全不可达」。
-    // 并排档的边界由 `inert` 划——被遮罩盖住的那一层不可达（界面设计 2026-11-27）。
-    expect(drawer(container).hasAttribute('aria-modal')).toBe(false)
+    // 宽度由函数算：整幅 = 舞台宽，不写字面量。
+    expect(drawerWidthFor({ tier: 'full', stageWidth: 960 })).toBe(960)
     const css = readCss()
-    // 至少半屏（固定 340 太窄）；窄于 420 就全宽。仍是覆盖，不是挤压。
-    expect(css).toContain('--mi-analysis-drawer-width: 420px')
-    expect(css).toContain(".mi-agent-drawer[data-tier='side'] { width: max(50%, var(--mi-analysis-drawer-width)); }")
-    // **覆盖不是让位**：两条 margin 让位规则已经删掉，看板保持原宽度。
-    expect(css).not.toContain('margin-left: var(--mi-analysis-drawer-width)')
-    expect(css).not.toContain('margin-right: var(--mi-analysis-drawer-width)')
-    expect(css).toContain(".mi-agent-drawer[data-edge='right'] { right: 0; left: auto;")
+    expect(css).toContain(".mi-agent-drawer[data-tier='full'] { width: 100%; box-shadow: none; }")
   })
 
   it('800 档：整幅遮盖（等于切视图），看板 inert、圆钮不渲染', async () => {
@@ -338,8 +353,9 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(css).toContain(".mi-agent-drawer[data-edge='right'] { right: 0;")
     // 翻边只改常量：右缘那条规则的边框/阴影也按 data-edge 走，没有第二处写死。
     expect(css).toContain(".mi-agent-drawer[data-edge='right'] { right: 0; left: auto;")
-    // 并排阈值：容器 ≥900 才并排（908 是 960 窗口的内容宽）。
-    expect(MARKET_ANALYSIS_DRAWER.sideMinWidth).toBe(900)
+    // 2026-12-11：并排覆盖档退休，阈值与单栏断点同值（1303），不再另造第二个数。
+    expect(MARKET_ANALYSIS_DRAWER.sideMinWidth).toBe(MARKET_ANALYSIS_COMPACT_MAX_WIDTH)
+    expect(MARKET_ANALYSIS_DRAWER.sideMinWidth).toBe(1303)
     // 420 与 0.5 在 CSS 与 TS 各写一份，没有守卫就会漂：读样式断言两边相等。
     expect(ANALYSIS_DRAWER_SIZE.minimum).toBe(420)
     expect(ANALYSIS_DRAWER_SIZE.ratio).toBe(0.5)
@@ -374,12 +390,21 @@ describe('两个自绘层：后开在上', () => {
     for (let tick = 0; tick < 12 && !until(); tick += 1) { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }) }
   }
   const openDetailFromCard = async (container: HTMLElement) => {
+    // 2026-12-11：单栏关着不挂载殿（挂载 0），所以可点行只在抽屉打开时存在。
+    // 需要「先有详情」的用例：临时开抽屉拿到行、点开详情、再把抽屉关回去，恢复用例前提。
+    const drawerOpen = () => agentAside(container).getAttribute('data-open') === 'true'
+    const needOpen = !drawerOpen()
+    if (needOpen) await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
     const bodyOf = () => container.querySelector<HTMLElement>('.mi-analysis-timeline__entry[data-entry-status]')
     await settle(() => bodyOf() !== null)
     const body = bodyOf()
     expect(body, '内嵌时间轴的可点行没出现（列表还没读到）').not.toBeNull()
     await act(async () => body!.click())
     await settle(() => detailPanel(container) !== null)
+    if (needOpen) {
+      await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__head > .icon-button:last-of-type')!.click())
+      expect(drawerOpen(), '详情拿到后没把抽屉关回去').toBe(false)
+    }
   }
 
   it('先开抽屉、再开详情：详情在上，抽屉那层让到下面', async () => {
@@ -615,155 +640,39 @@ describe('宿主模态层与圆钮', () => {
 })
 
 /**
- * v4 拖动：右缘起拖条（0–24 全高，刨掉底部胶囊 40×40）＋ 界面其余地方（> 8px 且 ≥ 1.5 × 竖直）
- * ＋ 跟手 1:1 ＋ 吸附线 = 抽屉宽 ÷ 3（并排 151.33、整幅 250）。
+ * 拖拽（v4）在并排覆盖档退休后不可达（用户 2026-12-11）：单栏抽屉一律整幅，右缘没有可拖的余量。
+ * 所以手柄不再挂拖动热区、指针按下不跟手；跟手与吸附的判据仍留在 analysisDrawerDrag.ts，代码不删、留待翻案。
  *
- * 判据在 `analysisDrawerDrag.ts`（纯函数），这里钉的是「接上之后行为对不对」。
- * 舞台矩形用 908（960 窗口的内容宽）/ 748（800 窗口）两档；底部胶囊是 `position: fixed`，
- * 命中矩形按视口算：水平居中 40、距底 12。
+ * 原来 6 条拖拽用例守的是并排覆盖档（908 舞台、454 宽、151.33 吸附线）的数值契约——该形态已退休，
+ * 由下面两条接管：一、整幅档没有拖拽手柄、指针拖不动；二、宽度只由 drawerWidthFor / sideDrawerWidth 给。
  */
-describe('v4 拖动：起拖条、跟手与吸附', () => {
+describe('整幅档没有可拖的余量（并排覆盖档退休 2026-12-11）', () => {
   const drawerEl = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-analysis-drawer]')!
   const rootEl = (container: HTMLElement) => container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout')!
-
+  const pointer = (type: string, clientX: number, clientY: number) =>
+    Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clientX, clientY, pointerId: 1, button: 0 })
   function stubStage(width: number, height = 1440): void {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0, toJSON: () => ({})
     } as DOMRect)
   }
-  const pointer = (type: string, clientX: number, clientY: number) =>
-    Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clientX, clientY, pointerId: 1, button: 0 })
-  const press = async (container: HTMLElement, x: number, y: number) => {
-    await act(async () => { rootEl(container).dispatchEvent(pointer('pointerdown', x, y)) })
-  }
-  const moveTo = async (x: number, y: number) => {
-    await act(async () => { window.dispatchEvent(pointer('pointermove', x, y)) })
-  }
-  const release = async () => {
+
+  it('整幅档：不出现拖拽手柄，右缘按下一路左移也拉不开、不跟手', async () => {
+    stubStage(MARKET_ANALYSIS_COMPACT_MAX_WIDTH)
+    const container = await mountNarrow(MARKET_ANALYSIS_COMPACT_MAX_WIDTH)
+    expect(container.querySelector('[data-drag-handle]'), '整幅档还挂着拖拽手柄').toBeNull()
+    await act(async () => { rootEl(container).dispatchEvent(pointer('pointerdown', MARKET_ANALYSIS_COMPACT_MAX_WIDTH - 8, 400)) })
+    await act(async () => { window.dispatchEvent(pointer('pointermove', 600, 400)) })
     await act(async () => { window.dispatchEvent(pointer('pointerup', 0, 0)) })
-  }
-  /**
-   * 抽屉相对自己宽度的位移（%）：**100 = 完全在右缘外（合上）、0 = 完全进来（开着）**。
-   * 断这个数而不是断 transform 字符串——字符串在方向写反时照样「对」，2026-11-24 真机就是这么漏的。
-   */
-  const slidePercent = (container: HTMLElement) => {
-    const transform = drawerEl(container).style.transform
-    const percent = Number(/translateX\((-?[\d.]+)%\)/u.exec(transform)?.[1])
-    expect(Number.isFinite(percent), `transform 里没有百分比：${transform}`).toBe(true)
-    return percent
-  }
-
-  it('右缘起拖：左移 100 跟手 1:1，松手不到吸附线回弹', async () => {
-    stubStage(908)
-    const container = await mountNarrow(908)
-    expect(drawerEl(container).getAttribute('data-open')).toBe('false')
-    await press(container, 900, 400)   // 908 − 900 = 8 ≤ 24：起拖条
-    await moveTo(800, 400)             // 左移 100
-    expect(drawerEl(container).getAttribute('data-drag')).toBe('true')
-    // 跟手：拉出 100 → 还剩 354 / 454 在右缘外 → 从右滑进来、右边不再漏看板。
-    expect(slidePercent(container)).toBeCloseTo(((454 - 100) / 454) * 100, 2)
-    await release()
-    // 100 < 454 ÷ 3 = 151.33：回弹收起，带 160ms 过渡。
-    expect(drawerEl(container).getAttribute('data-open')).toBe('false')
-    expect(drawerEl(container).getAttribute('data-settling')).toBe('true')
+    expect(drawerEl(container).getAttribute('data-open'), '指针一拖就把抽屉拉开了').toBe('false')
+    expect(drawerEl(container).style.transform, '指针拖动被接上了（整幅档没有可拖的余量）').toBe('translateX(100%)')
   })
 
-  it('松手 152 吸附展开、151 回弹（并排档：454 ÷ 3 = 151.33）', async () => {
-    stubStage(908)
-    const open = await mountNarrow(908)
-    await press(open, 900, 400)
-    await moveTo(748, 400)             // 左移 152 ≥ 151.33
-    await release()
-    expect(drawerEl(open).getAttribute('data-open')).toBe('true')
-    await act(async () => root?.unmount())
-    root = undefined
-    document.body.replaceChildren()
-    const rebound = await mountNarrow(908)
-    await press(rebound, 900, 400)
-    await moveTo(749, 400)             // 左移 151 < 151.33
-    await release()
-    expect(drawerEl(rebound).getAttribute('data-open')).toBe('false')
-  })
-
-  it('整幅档的吸附线是页宽 ÷ 3：250 展开、249 回弹', async () => {
-    stubStage(748)
-    const open = await mountNarrow(748)
-    expect(drawerEl(open).getAttribute('data-tier')).toBe('full')
-    await press(open, 740, 400)        // 748 − 740 = 8 ≤ 24
-    await moveTo(490, 400)             // 左移 250 ≥ 249.33
-    await release()
-    expect(drawerEl(open).getAttribute('data-open')).toBe('true')
-    await act(async () => root?.unmount())
-    root = undefined
-    document.body.replaceChildren()
-    const rebound = await mountNarrow(748)
-    await press(rebound, 740, 400)
-    await moveTo(491, 400)             // 左移 249 < 249.33
-    await release()
-    expect(drawerEl(rebound).getAttribute('data-open')).toBe('false')
-  })
-
-  it('跟手位移夹在抽屉宽：拖 400 也只到 454（max(50%, 420)）', async () => {
-    stubStage(908)
-    const container = await mountNarrow(908)
-    await press(container, 900, 400)
-    await moveTo(600, 400)             // 左移 300
-    expect(slidePercent(container)).toBeCloseTo(((454 - 300) / 454) * 100, 2)
-    await moveTo(300, 400)             // 左移 600 → 夹到 454
-    expect(slidePercent(container)).toBe(0)
-  })
-
-  it('起拖条要左移 ≥ 4px：3px 不动', async () => {
-    stubStage(908)
-    const container = await mountNarrow(908)
-    await press(container, 900, 400)
-    await moveTo(897, 400)             // 左移 3
-    expect(drawerEl(container).getAttribute('data-drag')).toBeNull()
-    // 没起拖：抽屉仍在右缘外（100%），一点都没露出来。
-    expect(slidePercent(container)).toBe(100)
-  })
-
-  it('界面中部：横向 12 竖直 3 拉抽屉；横向 12 竖直 10 不拉、交给滚动', async () => {
-    stubStage(908)
-    const container = await mountNarrow(908)
-    await press(container, 500, 300)   // 界面中部，不是起拖条
-    await moveTo(488, 303)             // 12 > 8 且 12 ≥ 4.5
-    expect(drawerEl(container).getAttribute('data-drag')).toBe('true')
-    expect(slidePercent(container)).toBeCloseTo(((454 - 12) / 454) * 100, 2)
-    await release()
-    await act(async () => root?.unmount())
-    root = undefined
-    document.body.replaceChildren()
-    const vertical = await mountNarrow(908)
-    await press(vertical, 500, 300)
-    await moveTo(488, 310)             // 12 ≥ 15？不成立 → 不抢
-    expect(drawerEl(vertical).getAttribute('data-drag')).toBeNull()
-    expect(slidePercent(vertical)).toBe(100)
-  })
-
-  it('拖动期间禁止选中文字、touch-action 是 pan-y，松手即撤', async () => {
-    stubStage(908)
-    const container = await mountNarrow(908)
-    const root = rootEl(container)
-    expect(root.style.userSelect).toBe('')
-    await press(container, 900, 400)
-    await moveTo(800, 400)
-    expect(root.style.userSelect).toBe('none')
-    expect(root.style.touchAction).toBe('pan-y')
-    await release()
-    expect(root.style.userSelect).toBe('')
-    expect(root.style.touchAction).toBe('')
-  })
-
-  it('拖出后指针离开不收回：只有 X 与 Esc 能关', async () => {
-    stubStage(908)
-    const container = await mountNarrow(908)
-    await press(container, 900, 400)
-    await moveTo(700, 400)
-    await release()
-    expect(drawerEl(container).getAttribute('data-open')).toBe('true')
-    await act(async () => { rootEl(container).dispatchEvent(new Event('pointerleave', { bubbles: true })) })
-    expect(drawerEl(container).getAttribute('data-open')).toBe('true')
+  it('宽度只由函数给：整幅 = 舞台宽；并排分支留待翻案但不再可达', () => {
+    expect(drawerWidthFor({ tier: 'full', stageWidth: MARKET_ANALYSIS_COMPACT_MAX_WIDTH })).toBe(MARKET_ANALYSIS_COMPACT_MAX_WIDTH)
+    expect(drawerWidthFor({ tier: 'full', stageWidth: 960 })).toBe(960)
+    expect(sideDrawerWidth(MARKET_ANALYSIS_COMPACT_MAX_WIDTH))
+      .toBe(Math.max(MARKET_ANALYSIS_COMPACT_MAX_WIDTH * ANALYSIS_DRAWER_SIZE.ratio, ANALYSIS_DRAWER_SIZE.minimum))
   })
 })
 

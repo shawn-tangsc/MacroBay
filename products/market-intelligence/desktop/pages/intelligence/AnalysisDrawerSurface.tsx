@@ -23,7 +23,7 @@ import type { SideLayerSlot } from './sideLayerOrder'
  * - **聊天框开着时把手整块不渲染**：它 z 比聊天框遮罩高、又竖直居中，聊天框没铺满时会在上沿
  *   露半截，成为第二个入口（2026-11-24 复核 A）。比降 z 干净。
  */
-export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, headerActions, dragging, edge, gripRef, layerSlot, newsHostRef, offset, onClose, onOpen, open, resolveText, settling, text, tier, width }: Readonly<{
+export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, headerActions, draggable = false, dragging, edge, gripRef, layerSlot, newsHostRef, offset, onClose, onOpen, open, resolveText, settling, text, tier, width }: Readonly<{
   /** 底部聊天框开着：它是另一个面，把手这时不该在树上。 */
   chatSheetOpen: boolean
   /** 抽屉正文（两张卡由调用方构造）。 */
@@ -57,11 +57,17 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, heade
   tier: MarketAnalysisDrawerTier
   /** 抽屉宽（并排 454、整幅页宽）：位移百分比按它算。 */
   width: number
+  /**
+   * 边缘把手是否可拖。并排覆盖档退休后（2026-12-11）恒为 false：
+   * 把手只剩「点开」这一个作用，不再挂拖动热区（代码与判据保留待翻案）。
+   */
+  draggable?: boolean
 }>): React.ReactElement {
   return <>
     {/* 边缘把手：视觉 4px、命中 22×128，竖直居中。整幅档没有热区，只能点它。
         聊天框开着时**整块不渲染**（见上面的第三条约束）：它露在聊天框上沿之上，是第二个入口。 */}
     {chatSheetOpen ? null : <button aria-label={text.openAnalysisDrawer} className="mi-agent-drawer__grip"
+      data-drag-handle={draggable ? 'true' : undefined}
       data-edge={edge}
       data-layer={layerSlot}
       inert={open || chatSheetOpen}
@@ -73,9 +79,9 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, heade
     {open
       ? <div aria-hidden="true" className="mi-agent-drawer__scrim" data-analysis-drawer-scrim data-layer={layerSlot} onClick={onClose} />
       : null}
-    {/* `aria-modal` 只写整幅档：并排档的左侧图标栏没 `inert`、还点得动，写它就等于承诺「外面全不可达」。
-        并排档靠 `inert` 划界——被遮罩盖住的那一层不可达，就是它全部的边界（界面设计 2026-11-27）。 */}
-    <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={tier === 'full' ? 'true' : undefined}
+    {/* `aria-modal` 只在**打开且整幅**时报：关着的抽屉不该在可达树里，报了就等于承诺「外面全被盖住」；
+        并排档早已退休（2026-12-11），`tier === 'full'` 是单栏唯一形态。 */}
+    <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={open && tier === 'full' ? 'true' : undefined}
       className="mi-agent-drawer" data-edge={edge} data-layer={layerSlot}
       data-open={open}
       data-drag={dragging || settling ? 'true' : undefined}

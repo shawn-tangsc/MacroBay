@@ -41,6 +41,8 @@ type Props = {
   card?: ReactNode
   /** Rendered above the card: the dashboard's policy reading, portalled in by the page. */
   railHeader?: ReactNode
+  /** 宽档右栏的殿（十二生肖殿）：由布局交进来，挂在栏头之下——同一份节点，不再走两次 portal。 */
+  hall?: ReactNode
   /** The calendar event the reader selected, as the line the card itself rendered. */
   selectedContextLabel?: string
   /** Its key and month, needed to read the facts the system holds for it. */
@@ -92,7 +94,7 @@ const CLOSE_AGENT_KEY = 'pages.intelligence.portal.calendarCard.closeAgent'
  * When no timeline result is injected the column owns one itself, which keeps
  * the embedded workspace usable on its own.
  */
-export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, timeline: injectedTimeline, selectionState: injectedState, binding: injectedBinding, onBindingChange, card, railHeader, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth, onClearSelectedContext }: Props): React.ReactElement {
+export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenSettings, timeline: injectedTimeline, selectionState: injectedState, binding: injectedBinding, onBindingChange, card, railHeader, hall, floatingText, compact = false, suppressed = false, onSheetOpenChange, newsHost, sheetOpen, selectedContextLabel, selectedEventKey, selectedEventMonth, onClearSelectedContext }: Props): React.ReactElement {
   const t = text.analysisWorkspace
   const resolveProductText = useProductTextKey()
   const contextRenderers = useMemo(
@@ -170,6 +172,8 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
   return <aside ref={container} className="mi-analysis-agent-workspace" aria-label={t.title}>
     {/* The policy card keeps its own row; the calendar and the news share what is left in half. */}
     {railHeader}
+    {/* 宽档的殿：直接挂在这里（栏头之下、日历/舆情之上），整块吃剩余高度、不透明底。 */}
+    {hall === undefined ? null : <div className="mi-analysis-agent-workspace__hall" data-agent-hall>{hall}</div>}
 
     <div className="mi-analysis-agent-workspace__panes" ref={panes}>
     {/* 日历卡那一行搬走后这里只剩一块：不再有可拖的两块，也不留一条空带。
