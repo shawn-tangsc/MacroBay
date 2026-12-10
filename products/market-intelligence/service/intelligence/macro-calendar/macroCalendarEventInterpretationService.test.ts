@@ -286,3 +286,31 @@ describe('身份：存储按 UUID，revisions 那侧按老键查', () => {
     database.close()
   })
 })
+
+/**
+ * 两条路径共用一个写点（2026-12-11 真机：殿里比解读 ready 少 11 条）。
+ * `request`（读者手动请求/重试）与 `backfill`（补生成）都走 `generate()`，出稿都得写殿。
+ */
+describe('手动请求那条路径也写出稿通知', () => {
+  function wired() {
+    const onReady = vi.fn()
+    const repository = {
+      getEffectiveEventAsOf: () => revision(),
+      listEffectiveMonthAsOf: () => []
+    } as unknown as Pick<MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+    const service = createMacroCalendarInterpretationService({
+      repository, database: undefined as never, now: () => now, onReady,
+      generator: { generate: async () => ({
+        state: 'ready' as const, text: 't', generatedAt: now, snapshotHash: 'h', evidenceScope: ['event'], cached: false
+      }) } as never
+    })
+    return { onReady, service }
+  }
+
+  it('request 出稿 → 也会写殿（与补生成同一处）', async () => {
+    const h = wired()
+    await h.service.request({ eventKey: 'uuid-manual', locale: 'zh-CN' })
+    expect(h.onReady).toHaveBeenCalledTimes(1)
+    expect(h.onReady.mock.calls[0]![0]).toMatchObject({ eventKey: 'uuid-manual', locale: 'zh-CN' })
+  })
+})
