@@ -48,6 +48,13 @@ export type WorkLogDetail = Readonly<{
   bodyState: 'ok' | 'expired' | 'unknown'
   reasonCode?: 'body-retention-elapsed' | 'body-in-other-store'
   bodyRetentionDays?: number
+  /**
+   * 殿那一行的正文（用户 2026-12-11）：**日志里只存指针，正文从明细表读回来**。
+   * 现在只有「解读出稿」这一类指针（`detail_ref.table` + 事件键 + dataKey）——那一行要能展开看到
+   * 57/70 字那段解读，但不许把整段塞进 `mi_work_log`（复制就是第二份真相）。
+   * 读不到就不给这个字段（不是空串）：殿据此不画正文，而不是画一段空白。
+   */
+  body?: Readonly<{ text: string }>
 }>
 
 export type WorkLogReader = Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>
@@ -192,6 +199,27 @@ export function createWorkLogReader(database: DatabaseSync): WorkLogReader {
     })
   }
 
+  /**
+   * 指针 → 正文（唯一一处）。**只认登记过的表**：现在只有解读表，其它指针一律不解析——
+   * 认不出的表不猜、不拼，返回 `undefined`。
+   * 表不在这个库里（读不到）也返回 `undefined`：殿不画正文，绝不画一段空白冒充「读到了」。
+   */
+  function bodyOf(detailRef: Readonly<Record<string, unknown>>): Readonly<{ text: string }> | undefined {
+    if (detailRef.table !== 'mi_macro_calendar_event_interpretation') return undefined
+    const eventKey = detailRef.interpretationEventKey
+    const dataKey = detailRef.dataKey
+    if (typeof eventKey !== 'string' || typeof dataKey !== 'string') return undefined
+    try {
+      const row = database.prepare(
+        'select text from mi_macro_calendar_event_interpretation where event_key = ? and data_key = ? limit 1'
+      ).get(eventKey, dataKey) as { text: string | null } | undefined
+      if (typeof row?.text !== 'string' || row.text.trim() === '') return undefined
+      return Object.freeze({ text: row.text })
+    } catch {
+      return undefined
+    }
+  }
+
   function detail(workKey: string): WorkLogDetail {
     const rows = database.prepare(`select * from ${workLogPolicy.table} where work_key=? order by revision asc, seq asc`).all(workKey) as Record<string, unknown>[]
     const items = rows.map(itemOf)
@@ -205,7 +233,8 @@ export function createWorkLogReader(database: DatabaseSync): WorkLogReader {
     if (latest.bodyState === 'unknown') {
       return Object.freeze({ workKey, items, bodyState: 'unknown', reasonCode: 'body-in-other-store' })
     }
-    return Object.freeze({ workKey, items, bodyState: 'ok' })
+    const body = bodyOf(latest.detailRef)
+    return Object.freeze({ workKey, items, bodyState: 'ok', ...(body === undefined ? {} : { body }) })
   }
 
   return Object.freeze({ statusSummary, list, detail })

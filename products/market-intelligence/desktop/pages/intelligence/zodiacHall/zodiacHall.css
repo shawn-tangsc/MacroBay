@@ -347,3 +347,12 @@
 .zodiac-hall__member--archived .zodiac-hall__member-duty {
   color: var(--muted);
 }
+
+/* 殿那一行的正文（解读出稿）：日志里只有指针，正文按 detail 读口取回来 */
+.zodiac-hall__drawer-body {
+  margin: 0 0 8px;
+  font: var(--font-body);
+  color: var(--text-primary);
+  line-height: var(--line-body);
+  white-space: pre-wrap;
+}

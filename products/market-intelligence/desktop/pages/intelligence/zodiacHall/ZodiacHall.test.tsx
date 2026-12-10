@@ -10,7 +10,7 @@ import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { createOxDivisionMember, oxDivisionLastActionKeys } from '../../../../contracts/oxDivision'
 
 const createdAt = '2026-12-10T00:00:00.000Z'
-import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
+import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
 
 /**
@@ -209,5 +209,33 @@ describe('丑牛事业部（用户 2026-12-10：丑牛的一切只在组里）',
     expect(header!.getAttribute('aria-expanded')).toBe('false')
     const outer = [...view.querySelectorAll('.zodiac-hall__list li')]
     expect(outer.map((row) => row.getAttribute('data-actor'))).toEqual(['zodiac-rabbit'])
+  })
+})
+
+/**
+ * 殿那一行的正文（用户 2026-12-11）：解读出稿的行展开要能看到那段解读。
+ * 正文从明细表读回来（`detail.body`），日志里只有指针——所以这里只钉「给了就画、没给就不画」。
+ */
+describe('殿抽屉：解读那一行能读到正文', () => {
+  const item = (over: Partial<WorkLogListItem> = {}): WorkLogListItem => ({
+    seq: 1, workKey: 'interpretation:E.RELEASE.2026-M11', revision: 1, actorKey: 'zodiac-ox',
+    moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction', titleParams: {},
+    occurredAt: '2026-12-10T20:50:15.422Z', recordedAt: '2026-12-10T20:50:15.422Z',
+    bodyState: 'ok', detailRef: {}, ...over
+  } as WorkLogListItem)
+
+  const detailOf = (over: Partial<WorkLogDetail> = {}): WorkLogDetail => ({
+    workKey: 'interpretation:E.RELEASE.2026-M11', items: [item()], bodyState: 'ok', ...over
+  } as WorkLogDetail)
+
+  it('有正文 → 抽屉里画出来（57/70 字那段就是读者要看的）', () => {
+    const view = render(idle(), { detail: detailOf({ body: { text: '美国11月CPI季调后环比为-0.1%，与预期一致。' } }) })
+    expect(view.textContent).toContain('美国11月CPI季调后环比为-0.1%')
+  })
+
+  it('没有正文 → 不画空段落（读不到不是「没有」）', () => {
+    const view = render(idle(), { detail: detailOf() })
+    expect(view.querySelector('.zodiac-hall__drawer-body')).toBeNull()
   })
 })

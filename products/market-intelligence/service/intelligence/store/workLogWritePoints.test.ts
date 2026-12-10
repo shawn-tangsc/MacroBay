@@ -361,3 +361,40 @@ describe('W8：解读出稿写进工作日志（殿上能看到）', () => {
     database.close()
   })
 })
+
+/**
+ * 殿读口的正文（用户 2026-12-11）：日志里只有指针，正文从解读表读回来。
+ * 读到空 / 读不到就不给 body 字段——殿不画正文，也不画一段空白冒充「读到了」。
+ */
+describe('殿读口：解读那一行的正文从明细表读回来', () => {
+  function databaseWithInterpretation(): DatabaseSync {
+    const database = new DatabaseSync(':memory:')
+    createWorkLogStore(database)
+    database.exec(`create table if not exists mi_macro_calendar_event_interpretation (
+      event_key text not null, data_key text not null, locale text not null, state text not null,
+      text text, model_ref text, generated_at text not null, snapshot_hash text not null,
+      evidence_scope_json text not null, failure_code text, primary key (event_key, data_key, locale))`)
+    return database
+  }
+
+  it('出稿那一行展开能读到正文（与日志里存的是同一份，不复制）', () => {
+    const database = databaseWithInterpretation()
+    database.prepare(`insert into mi_macro_calendar_event_interpretation
+      values ('E.RELEASE.2026-M11','k1','zh-CN','ready',?,'deepseek/deepseek-flash','2026-12-10T20:50:15.422Z','h','[]',null)`)
+      .run('美国11月CPI季调后环比为-0.1%。')
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    write.interpretationRecorded({ eventKey: 'E.RELEASE.2026-M11', dataKey: 'k1', occurredAt: '2026-12-10T20:50:15.422Z' })
+    const detail = createWorkLogStore(database).detail('interpretation:E.RELEASE.2026-M11')
+    expect(detail.body).toEqual({ text: '美国11月CPI季调后环比为-0.1%。' })
+    database.close()
+  })
+
+  it('正文不在（行被清掉）→ 不给 body，不是空串', () => {
+    const database = databaseWithInterpretation()
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    write.interpretationRecorded({ eventKey: 'E.RELEASE.2026-M11', dataKey: 'k1', occurredAt: '2026-12-10T20:50:15.422Z' })
+    const detail = createWorkLogStore(database).detail('interpretation:E.RELEASE.2026-M11')
+    expect(detail).not.toHaveProperty('body')
+    database.close()
+  })
+})

@@ -347,6 +347,9 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
               </li>
             ))}
           </ol>
+          {detail.body === undefined ? null : (
+            <p className="zodiac-hall__drawer-body">{detail.body.text}</p>
+          )}
           <dl className="zodiac-hall__fields">
             {visibleFieldPairs(detail, set).map((pair) => (
               <div key={pair.label}>
