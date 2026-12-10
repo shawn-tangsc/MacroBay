@@ -12,6 +12,7 @@ import {
 } from '../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore'
 import type { WebMetadataAnalyst } from '../intelligence/macro-calendar/marketCalendarWebMetadataTick'
 import { createOxDivisionMemberStore } from '../intelligence/macro-calendar/oxDivisionMemberStore'
+import { calendarEventKeyOfIdentity } from '../intelligence/macro-calendar/marketCalendarStandardEventAdapter'
 
 /**
  * **装配那一步的判据**（Chief 2026-12-10）：注入点不为空 + 一条日期型事件真被派出去，覆盖层写上、
@@ -24,6 +25,10 @@ const metricKey = 'US.NONFARM.SA.CHANGE'
 const dayMs = 24 * 60 * 60 * 1_000
 const eventDate = new Date(Date.now() + 2 * dayMs).toISOString().slice(0, 10)
 const eventKey = `US|${metricKey}|2026-11|${eventDate}`
+/** 页面（月格/当日列表/详情）查覆盖层的键：身份四段派生，与手填那条写入口同一个。 */
+const readerEventKey = calendarEventKeyOfIdentity({
+  countryCode: 'US', metricKey, periodKey: '2026-11', firstScheduledDate: eventDate
+})
 
 function database(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
@@ -101,13 +106,13 @@ describe('日历后台作业装配：时间补齐', () => {
     expect(Object.keys(analyst.mock.calls[0]![0]).sort()).toEqual(['eventDate', 'eventKey', 'metricKey'])
 
     // ② 覆盖层写上，来源标 web-backfill 并带域名。
-    await expect(store.get(eventKey)).resolves.toMatchObject({
-      eventKey, scheduledAt: `${eventDate}T19:00:00.000Z`, scheduledDate: eventDate,
+    await expect(store.get(readerEventKey)).resolves.toMatchObject({
+      eventKey: readerEventKey, scheduledAt: `${eventDate}T19:00:00.000Z`, scheduledDate: eventDate,
       source: 'web-backfill', domain: 'www.bls.gov'
     })
 
     // ③ 渲染层读的那份内存视图同步生效（不 apply 的话就是「存上了、界面上看不到」）。
-    expect(cache.get(eventKey)).toMatchObject({ scheduledAt: `${eventDate}T19:00:00.000Z`, source: 'web-backfill' })
+    expect(cache.get(readerEventKey)).toMatchObject({ scheduledAt: `${eventDate}T19:00:00.000Z`, source: 'web-backfill' })
     // ④ 用的是**装配根交进来的那一个小弟实体**：这一拍派出去了，名单里就有它（装配处不给就一个都没有）。
     await expect(members.list()).resolves.toMatchObject([{ taskKey: `release-time|${eventKey}`, status: 'done' }])
     db.close()

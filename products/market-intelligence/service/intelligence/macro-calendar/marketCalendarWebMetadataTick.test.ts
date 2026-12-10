@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
-import { oxDivisionTaskKeyOf, runWebMetadataTick, validateTimeEvidence } from './marketCalendarWebMetadataTick'
+import { oxDivisionTaskKeyOf, runWebMetadataTick, storeEventKeyOf, validateTimeEvidence } from './marketCalendarWebMetadataTick'
+import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
 import { createOxDivisionMemberStore } from './oxDivisionMemberStore'
 import type { OxDivisionMember } from '../../../contracts/oxDivision'
 import { createZodiacHall, createZodiacHallWriter } from './zodiacHallIndex'
@@ -20,6 +21,10 @@ import { createWorkLogStore } from '../store/workLogStore'
  * ④ 一次只派一条：两行待跑，这一拍只调一次检索。
  */
 const eventDate = '2026-12-10'
+/** 页面（月格/当日列表/详情）查覆盖层用的键：身份四段派生，与写入口同一个。 */
+const readerEventKey = calendarEventKeyOfIdentity({
+  countryCode: 'US', metricKey: 'US.FOMC.2026-12-09', periodKey: 'fomc-a', firstScheduledDate: eventDate
+})
 
 function openDatabase(): DatabaseSync {
   const database = new DatabaseSync(':memory:')
@@ -65,6 +70,12 @@ describe('B 作业：扫描 → 派一条 → 写覆盖层 / 不写', () => {
     expect(rows()).toHaveLength(1)
     expect(rows()[0]).toMatchObject({ scheduledAt: '2026-12-10T19:00:00.000Z', scheduledDate: '2026-12-10',
       source: 'web-backfill', domain: 'www.federalreserve.gov' })
+    /**
+     * **写在页面读的那个键上**（判据①的后半句）：页面按身份派生 UUID 去查覆盖层，
+     * 作业以前写的是队列明文键——存上了、界面上永远看不到（真机补了时刻却没变化就是这个）。
+     */
+    expect(await store.get(readerEventKey)).toMatchObject({
+      scheduledAt: '2026-12-10T19:00:00.000Z', source: 'web-backfill', domain: 'www.federalreserve.gov' })
     const queue = database.prepare(`select status, last_result from mi_calendar_web_metadata`).all()
     expect(queue[0]).toMatchObject({ status: 'found', last_result: 'found' })
     database.close()
@@ -87,7 +98,8 @@ describe('B 作业：扫描 → 派一条 → 写覆盖层 / 不写', () => {
 
   it('③ 读者手填过：不去查、也不写（不覆盖手填）', async () => {
     const database = openDatabase()
-    const { store, rows } = memoryStore([{ eventKey: 'US|US.FOMC.2026-12-09|fomc-a|2026-12-10',
+    // 读者手填走的是页面那条写入口，键就是页面派生出来的 UUID（不是一个明文串）。
+    const { store, rows } = memoryStore([{ eventKey: readerEventKey,
       scheduledAt: '2026-12-10T03:00:00.000Z', scheduledDate: '2026-12-10',
       updatedAt: '2026-12-09T10:00:00.000Z' }])
     const askAnalyst = found()
@@ -95,7 +107,7 @@ describe('B 作业：扫描 → 派一条 → 写覆盖层 / 不写', () => {
       now: () => new Date('2026-12-09T12:00:00.000Z') })
     expect(askAnalyst).not.toHaveBeenCalled()
     expect(outcome.dispatched).toMatchObject({ result: 'user-edited-present' })
-    expect(await store.get('US|US.FOMC.2026-12-09|fomc-a|2026-12-10')).toMatchObject({
+    expect(await store.get(readerEventKey)).toMatchObject({
       scheduledAt: '2026-12-10T03:00:00.000Z', source: 'user-edited' })
     database.close()
   })

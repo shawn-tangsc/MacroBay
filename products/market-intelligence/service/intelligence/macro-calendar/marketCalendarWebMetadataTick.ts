@@ -5,6 +5,7 @@ import { recordWebBackfillHallEntry } from './webBackfillHallEntry'
 import type { ZodiacHallWriter } from './zodiacHallIndex'
 import type { WorkLogWritePoints } from '../store/workLogWritePoints'
 import { oxDivisionMemberIdOf, type OxDivisionMemberStore } from './oxDivisionMemberStore'
+import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
 import {
   dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
   timeBackfillEligibility, webMetadataPolicy, writeWebBackfillReleaseTime, type WebMetadataField, type WebMetadataRow
@@ -191,8 +192,14 @@ async function dispatchRow(
     .run(attemptedAt, row.eventKey, row.field).changes
   if (Number(claimed) !== 1) return undefined
 
+  /**
+   * 覆盖层的键**不是队列键**（`国家|码|期间|首发布日` 明文），而是页面读的那个 UUID：
+   * 读者手填与网上补录共用一个键，两端必须同一个派生（`calendarEventKeyOfIdentity`）。
+   * 以前这里拿队列键去写，页面按 UUID 去查——存上了、界面上永远看不到。
+   */
+  const storeEventKey = storeEventKeyOf(row.eventKey)
   // 已有读者手填：这一条不必去查（查到了也不能覆盖，白花一次联网）。
-  const existing = await input.store.get(row.eventKey)
+  const existing = await input.store.get(storeEventKey)
   if (existing !== undefined && (existing.source ?? 'user-edited') === 'user-edited') {
     database.prepare(`update ${EVENTS} set status = 'unavailable', last_result = 'user-edited-present'
       where event_key = ? and field = ?`).run(row.eventKey, row.field)
@@ -269,7 +276,7 @@ async function dispatchRow(
     return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
   }
   const written = await writeWebBackfillReleaseTime(input.store, {
-    eventKey: row.eventKey, scheduledAt: reply.scheduledAt, scheduledDate: reply.scheduledDate,
+    eventKey: storeEventKey, scheduledAt: reply.scheduledAt, scheduledDate: reply.scheduledDate,
     ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }),
     updatedAt: attemptedAt
   })
@@ -299,6 +306,18 @@ async function dispatchRow(
  */
 export function oxDivisionTaskKeyOf(input: Readonly<{ field: WebMetadataField; eventKey: string }>): string {
   return `${input.field}|${input.eventKey}`
+}
+
+/**
+ * 队列键（`国家|码|期次|首次排期`）→ 覆盖层的键（UUID）。四段不全时原样返回：
+ * 那种行不是扫描出来的（历史行），宁可按原样写，不改集群。
+ */
+export function storeEventKeyOf(queueEventKey: string): string {
+  const [countryCode, metricKey, periodKey, firstScheduledDate] = queueEventKey.split('|')
+  if (countryCode === undefined || metricKey === undefined || periodKey === undefined || firstScheduledDate === undefined) {
+    return queueEventKey
+  }
+  return calendarEventKeyOfIdentity({ countryCode, metricKey, periodKey, firstScheduledDate })
 }
 
 /** 事件键的最后一段就是事件自己的日历日（`国家|码|期次|首次排期`）。 */
