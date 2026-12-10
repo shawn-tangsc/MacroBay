@@ -134,6 +134,12 @@ export type AgentRole = Readonly<{
    * （用户 2026-12-11 拍；平台侧的 `seedOnStartup` 读的就是这一列）。
    */
   seedOnStartup?: boolean
+  /**
+   * 侧栏分组形态（用户 2026-12-11）：
+   * owner  = 跟主人同一组（写手 → 巳蛇 · 审稿发帖）；
+   * deputy = 小弟自成一组（groupId 显示为「<主人> · 小弟」，如「丑牛 · 小弟」「申猴 · 小弟」）。
+   */
+  groupKind?: 'owner' | 'deputy'
 }>
 
 /** 还没挂徽记键的三枚：角色已定，表里照建，徽记键等产生运行再挂。 */
@@ -281,7 +287,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
 export const writerRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'writer-bailin', emoji: '🪶', zh: '白鳞', en: 'Bailin',
-    agentId: 'publish-writer-bailin', ownerAgentId: 'zodiac-snake', title: '白鳞 · 选题',
+    agentId: 'publish-writer-bailin', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '白鳞 · 选题',
     description: '一次给 3 个观点候选，各一句、各标依据；不写正文，不替巳蛇选题。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -293,7 +299,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-qinglin', emoji: '⚡', zh: '青鳞', en: 'Qinglin',
-    agentId: 'publish-writer-qinglin', ownerAgentId: 'zodiac-snake', title: '青鳞 · 快讯',
+    agentId: 'publish-writer-qinglin', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '青鳞 · 快讯',
     description: '快讯写法：一两句事实＋一句判断，数字带出处；不铺垫、不展开机制、不超短帖上限。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -305,7 +311,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-molin', emoji: '📖', zh: '墨鳞', en: 'Molin',
-    agentId: 'publish-writer-molin', ownerAgentId: 'zodiac-snake', title: '墨鳞 · 深度',
+    agentId: 'publish-writer-molin', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '墨鳞 · 深度',
     description: '深度写法：从具体日期或名单进 → 讲机制与时间点 → 收在可核节点；不写报告分节。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -317,7 +323,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-jinlin', emoji: '🧮', zh: '金鳞', en: 'Jinlin',
-    agentId: 'publish-writer-jinlin', ownerAgentId: 'zodiac-snake', title: '金鳞 · 盘口',
+    agentId: 'publish-writer-jinlin', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '金鳞 · 盘口',
     description: '盘口写法：数字打头、短句、先判断后原因、算成本与盈亏；不编仓位盈亏、不给仓位百分比。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -362,6 +368,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     order: '0801',
     personaLine: '你只做取证：读原文、抓原链接、按标题检索；每条给四态之一（found / not-found / no-public-page / no-means），不写库、不猜。',
     ownerAgentId: 'zodiac-ox',
+    groupKind: 'deputy',
     category: 'evidence',
     seedOnStartup: false
   },
@@ -374,6 +381,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
     order: '0802',
     personaLine: '你只做校验：按四项（期次 / 测度 / 片段逐字含数 / URL 可解析且 https）判 pass / reject / insufficient，不写库。',
     ownerAgentId: 'zodiac-ox',
+    groupKind: 'deputy',
     category: 'verify',
     seedOnStartup: false
   }

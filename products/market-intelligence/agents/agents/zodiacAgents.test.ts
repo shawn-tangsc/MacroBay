@@ -33,6 +33,21 @@ import { createProductAgentSeed as createOxSeed } from './zodiac/ox'
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
 
+describe('分组形态与分类（用户 2026-12-11）', () => {
+  it('owner 跟主人同组、deputy 自成一组；分类是四值闭集', () => {
+    for (const role of writerRoles) {
+      expect(role.groupKind, `${role.agentId} 应是 owner`).toBe('owner')
+      expect(role.ownerAgentId, `${role.agentId} 缺主人`).toBe('zodiac-snake')
+    }
+    for (const role of deputyRoles) {
+      expect(role.groupKind, `${role.agentId} 应是 deputy`).toBe('deputy')
+      expect(role.ownerAgentId, `${role.agentId} 缺主人`).toBe('zodiac-ox')
+      // 分类闭集：加第五档要走契约变更。
+      expect(['evidence', 'verify', 'fetch', 'digest'], `${role.agentId} 分类不在闭集`).toContain(role.category)
+    }
+  })
+})
+
 describe('十二生肖智能体', () => {
   it('is exactly twelve rows, one per animal, with no duplicate key or emoji', () => {
     expect(agentRoles).toHaveLength(12)

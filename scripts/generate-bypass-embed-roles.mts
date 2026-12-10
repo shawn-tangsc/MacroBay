@@ -13,8 +13,15 @@ import { zodiacPresetPersona } from '../products/market-intelligence/agents/agen
 // 侧栏分组名：小弟/写手取**主人**的模块名（用户 2026-12-11），主人自己就是自己的 title。
 // 只在这里派生一次，平台侧不再按名字猜。
 const titleById = new Map(allAgentRoles.map((role) => [role.agentId, role.title]))
-const sectionNameOf = (role: (typeof allAgentRoles)[number]): string =>
-  role.ownerAgentId === undefined ? role.title : (titleById.get(role.ownerAgentId) ?? role.title)
+const sectionNameOf = (role: (typeof allAgentRoles)[number]): string => {
+  if (role.ownerAgentId === undefined) return role.title
+  const owner = titleById.get(role.ownerAgentId)
+  if (owner === undefined) return role.title
+  // 小弟自成一组：<主人短名> · 小弟（用户 2026-12-11 的写法：「丑牛 · 小弟」「申猴 · 小弟」）；
+  // 主人 title 是「丑牛 · 日历播报」，取第一个「 · 」前的短名，不叠成三段。
+  // 写手与主人同组，不加后缀。
+  return role.groupKind === 'deputy' ? `${owner.split(' · ')[0]} · 小弟` : owner
+}
 
 const roles = allAgentRoles.map((role) => ({
   id: role.agentId,

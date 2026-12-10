@@ -67,6 +67,8 @@ describe('预置声明的形状', () => {
     expect(writers.length).toBeGreaterThan(0)
     for (const preset of writers) {
       expect(preset.section, `${preset.id} 该归主人组`).toBe('巳蛇 · 审稿发帖')
+      // 写手与主人同组，**不带**「 · 小弟」后缀（那是 deputy 的组形态）。
+      expect(preset.section, `${preset.id} 写手不该自成小弟组`).not.toContain(' · 小弟')
       // 反向：写手的分组等于自己的 title 即红（那就是「各自一个顶层组」的错形态）。
       expect(preset.section, `${preset.id} 分组写成了自己的 title`).not.toBe(preset.name)
     }
@@ -77,7 +79,8 @@ describe('预置声明的形状', () => {
     for (const id of ids) {
       const preset = BYPASS_PRESETS.find((candidate) => candidate.id === id)
       expect(preset, `${id} 没进预置`).toBeDefined()
-      expect(preset!.section).toBe('丑牛 · 日历播报')
+      // 小弟自成一组（用户 2026-12-11）：<主人短名> · 小弟，不并进主人的模块组。
+      expect(preset!.section).toBe('丑牛 · 小弟')
       expect(preset!.seedOnStartup).toBe(false)
     }
   })
