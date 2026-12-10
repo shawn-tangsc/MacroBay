@@ -1,0 +1,141 @@
+/**
+ * 发帖看板的**状态与记录契约**（设计 §2.1、§5.34、§5.37）。
+ *
+ * 两条纪律，改这个文件之前先读：
+ * 1. **数据层 10 个值、界面只见七态**：数据层留 `ready`（已过审待发）与三种归档，界面一律经
+ *    `toBoardState()` 投影——**不许把原始值透到屏幕上**（用户 2026-12-10 拍）。
+ * 2. **`returned` 不是状态**（用户 2026-12-06）：退回是一次迁移，状态回 `writing`，
+ *    「退过几次、什么码」只记在审稿轮次。所以这个闭集里没有它，也不许加回来。
+ */
+
+/** 数据层状态（`publish_post.state`）。10 个，逐字对应库里的 CHECK。 */
+export const publishPostStates = [
+  'proposed', 'selected', 'writing', 'review', 'ready',
+  'published', 'postmortem', 'expired', 'rejected', 'discarded'
+] as const
+export type PublishPostState = (typeof publishPostStates)[number]
+
+/** 界面七态闭集：六态＋「不发」。任何读口对外只许出现这七个值。 */
+export const publishBoardStates = [
+  'candidate', 'selected', 'drafting', 'reviewable', 'published', 'retrospected', 'not-published'
+] as const
+export type PublishBoardState = (typeof publishBoardStates)[number]
+
+/**
+ * 唯一出口：数据层状态 → 界面七态。
+ *
+ * `review` 与 `ready` 都投成 `reviewable`（同一态的两段：待审／已过审待发），
+ * 页面靠行里的细节区分显示位置，而不是靠多一个态。
+ */
+export function toBoardState(state: PublishPostState): PublishBoardState {
+  switch (state) {
+    case 'proposed': return 'candidate'
+    case 'selected': return 'selected'
+    case 'writing': return 'drafting'
+    case 'review':
+    case 'ready': return 'reviewable'
+    case 'published': return 'published'
+    case 'postmortem': return 'retrospected'
+    case 'expired':
+    case 'rejected':
+    case 'discarded': return 'not-published'
+  }
+}
+
+/** 每条尝试的结果三态（没有回执永远说「结果不明」，不许写已发送）。 */
+export const publishAttemptResults = ['sent', 'failed', 'unconfirmed'] as const
+export type PublishAttemptResult = (typeof publishAttemptResults)[number]
+
+export type PublishEvidenceInput = Readonly<{
+  kind: 'fact' | 'quote'
+  /** 正文里那个 figure token 的 id（`fact` 必填）。 */
+  tokenRef?: string
+  refId: string
+  asOf?: number
+  snapshotId?: string
+  snapshotHash?: string
+  scoredAt?: number
+  quote?: string
+  readerEntered?: 0 | 1
+}>
+
+export type AppendVersionInput = Readonly<{
+  postId: string
+  version: number
+  title: string
+  bodyJson: string
+  bodyText: string
+  contentHash: string
+  evidence?: readonly PublishEvidenceInput[]
+  segmentPositionsJson?: string
+  personaSentencePos?: number
+  aiFlavorHitsJson?: string
+  hookPoint?: string
+  judgment?: string
+  opinionSourceJson?: string
+  counterEvidenceJson?: string
+  invalidation?: string
+  personaText?: string
+  personaJson?: string
+  origin: 'writer' | 'republish' | 'reader-edit' | 'chat-paste'
+  editor: 'writer' | 'reader'
+  now?: number
+}>
+
+export type CreatePostInput = Readonly<{
+  id: string
+  state?: PublishPostState
+  originKind: 'news' | 'hot-topic' | 'reader'
+  originRef?: string
+  audienceText?: string
+  draftSource?: 'board' | 'chat-paste'
+  now?: number
+}>
+
+export type PublishEvidenceView = Readonly<{
+  seq: number
+  kind: 'fact' | 'quote'
+  tokenRef?: string
+  refId: string
+  asOf?: number
+  snapshotHash?: string
+  quote?: string
+}>
+
+export type PublishPostSummary = Readonly<{
+  postId: string
+  state: PublishPostState
+  /** 界面七态（唯一出口的返回值，不许自己算）。 */
+  boardState: PublishBoardState
+  currentVersion: number
+  title?: string
+  originRef?: string
+}>
+
+export type PublishPostView = PublishPostSummary & Readonly<{
+  audienceText?: string
+  version: Readonly<{
+    version: number
+    title: string
+    bodyText: string
+    contentHash: string
+    personaText?: string
+    personaJson?: string
+    personaSentencePos?: number
+    judgment?: string
+    hookPoint?: string
+  }>
+  evidence: readonly PublishEvidenceView[]
+}>
+
+export type PublishAttemptView = Readonly<{
+  postId: string
+  version: number
+  channelId: string
+  attemptNo: number
+  result: PublishAttemptResult
+  failureCode?: string
+  externalMessageId?: string
+  sentAt?: number
+  at: number
+}>
