@@ -11,11 +11,11 @@ export const expectationChartCopy = {
      * 「拿不到」时不许把话说成没有）。空档既可能是两场接不上，也可能是那段没采到。
      */
     seriesGapNote: '中间没有读数的地方留空、不连线；空档可能是两场盘口接不上，也可能是那段没采到',
-    /** 窄档只画一条线，不提「两场」。 */
-    seriesGapNoteNarrow: '没有读数的地方留空、不连线'
+    /** 窄档只画一条线：不提「两场」，也不说「不连线」（会让读者去找第二条线）。 */
+    seriesGapNoteNarrow: '没有读数的地方留空'
   },
   'en-US': {
     seriesGapNote: 'Where there is no reading the gap stays empty and unconnected — it may be that the two markets do not join up, or that the stretch was not collected',
-    seriesGapNoteNarrow: 'Where there is no reading the gap stays empty and unconnected'
+    seriesGapNoteNarrow: 'Where there is no reading the gap stays empty'
   }
 } as const

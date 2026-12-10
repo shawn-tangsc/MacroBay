@@ -7,6 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { ExpectationChart, type ExpectationChartText, type ExpectationPoint } from './ExpectationChart'
+import { expectationChartCopy } from './expectationChartCopy'
 import { B, T0 } from './expectationChartGeometry'
 
 /**
@@ -30,7 +31,7 @@ const text: ExpectationChartText = {
   seriesNote: '实线＝本场会议，虚线＝下一场会议',
   seriesNoteNarrow: '虚线＝下一场会议',
   seriesGapNote: '中间没有读数的地方留空、不连线；空档可能是两场盘口接不上，也可能是那段没采到',
-  seriesGapNoteNarrow: '没有读数的地方留空、不连线',
+  seriesGapNoteNarrow: '没有读数的地方留空',
   justOpened: '盘口刚开',
   notComparable: '这一场盘口刚开市，还没有可比的历史'
 }
@@ -132,6 +133,13 @@ describe('期望图的图例与说明', () => {
     }
   })
 
+  it('窄档说明只说留空，不说「不连线」（窄档只有一条线）', () => {
+    // 界面设计 2026-12-10 复签的定稿：宽档两条线才说「不连线」，窄档只说留空。
+    expect(expectationChartCopy['zh-CN'].seriesGapNoteNarrow).toBe('没有读数的地方留空')
+    expect(expectationChartCopy['en-US'].seriesGapNoteNarrow).toBe('Where there is no reading the gap stays empty')
+    expect(expectationChartCopy['zh-CN'].seriesGapNote).toContain('不连线')
+  })
+
   it('窄档不出图例：小字只写虚线，ⓘ 只补留空那句', async () => {
     await chart(320)
     expect(document.body.querySelector('.mk-plot__legend-item')).toBeNull()
@@ -140,7 +148,9 @@ describe('期望图的图例与说明', () => {
     expect(document.body.textContent).not.toContain('实线＝本场会议')
     act(() => { helpButton().dispatchEvent(new MouseEvent('mouseover', { bubbles: true })) })
     await vi.waitFor(() => {
-      expect(visiblePopoverText()).toContain('没有读数的地方留空、不连线')
+      expect(visiblePopoverText()).toContain('没有读数的地方留空')
+      // 窄档只有一条线：说「不连线」会让读者去找第二条线（界面设计 2026-12-10 复签）。
+      expect(visiblePopoverText()).not.toContain('不连线')
     })
     expect(visiblePopoverText()).not.toContain('实线＝本场会议')
   })
