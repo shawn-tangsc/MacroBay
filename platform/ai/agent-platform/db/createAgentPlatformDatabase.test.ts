@@ -288,3 +288,62 @@ describe('0055 drops the session runtime identity columns', () => {
     }
   })
 })
+
+/**
+ * 0056 加的是纯新增表（AI 用量账）。判据不是「表建出来了」，而是
+ * **没有这张表的老库打开后，原有会话与消息一条不少，账表也补上**——迁移写坏会把整库带下去。
+ */
+describe('0056 adds the AI usage ledger to an existing database', () => {
+  it('keeps every existing row and creates the table on an old database', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-platform-usage-'))
+    const path = join(dir, 'agents.sqlite')
+    const LEDGER = 'ai_' + 'token_usage'
+    try {
+      const first = createAgentPlatformDatabase(path)
+      first.connection
+        .prepare(`insert into agent_workspaces (id, name, path, type, order_key, created_at, updated_at)
+           values (?, ?, ?, ?, ?, ?, ?)`)
+        .run('workspace-1', 'Workspace', '/tmp/workspace', 'user', 'workspace-1', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+      first.connection
+        .prepare(`insert into agent_sessions (id, agent_id, name, workspace_id, order_key, created_at, updated_at)
+           values (?, null, ?, ?, ?, ?, ?)`)
+        .run('session-1', 'Session', 'workspace-1', 'session-1', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+      first.connection
+        .prepare(`insert into agent_session_messages
+             (id, session_id, role, data_json, searchable_text, status, created_at, updated_at)
+           values (?, ?, 'user', '{"parts":[]}', ?, 'success', ?, ?)`)
+        .run('message-1', 'session-1', 'kept text', '2026-01-01T00:00:01.000Z', '2026-01-01T00:00:01.000Z')
+
+      // 造出升级前的形状：账表不存在、这条迁移记成未执行。
+      first.connection.exec(`drop table ${LEDGER};`)
+      first.connection.prepare('delete from agent_platform_migrations where id = ?').run('0056_ai_token_usage')
+      first.connection.close()
+
+      const upgraded = createAgentPlatformDatabase(path)
+      const tables = upgraded.connection
+        .prepare("select name from sqlite_master where type = 'table' and name = ?").all(LEDGER)
+      const sessions = upgraded.connection.prepare('select id, name from agent_sessions').all()
+      const messages = upgraded.connection.prepare('select id, searchable_text from agent_session_messages').all()
+      const applied = upgraded.connection
+        .prepare('select id from agent_platform_migrations where id = ?')
+        .get('0056_ai_token_usage') as { id?: string } | undefined
+      const indexes = (upgraded.connection
+        .prepare("select name from sqlite_master where type = 'index' and tbl_name = ?")
+        .all(LEDGER) as Array<{ name: string }>).map((row) => row.name).sort()
+      upgraded.connection.close()
+
+      expect(tables).toEqual([{ name: LEDGER }])
+      expect(sessions).toEqual([{ id: 'session-1', name: 'Session' }])
+      expect(messages).toEqual([{ id: 'message-1', searchable_text: 'kept text' }])
+      expect(applied?.id).toBe('0056_ai_token_usage')
+      // 主键自带一个自动索引，那不算我们建的；只认三条业务索引。
+      expect(indexes.filter((name) => name.startsWith('ix_'))).toEqual([
+        `ix_${LEDGER}_bot_day`,
+        `ix_${LEDGER}_day`,
+        `ix_${LEDGER}_task`
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
