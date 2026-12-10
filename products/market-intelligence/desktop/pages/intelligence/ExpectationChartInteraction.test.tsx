@@ -20,7 +20,12 @@ const text: ExpectationChartText = {
   expectation: '加权期望',
   vsYesterday: '较上一日',
   flat: '持平',
-  noHistory: '无历史可比'
+  noHistory: '无历史可比',
+  legendCurrent: '本场会议',
+  legendFollowing: '下一场会议',
+  seriesNote: '实线＝本场会议，虚线＝下一场会议',
+  justOpened: '盘口刚开',
+  notComparable: '这一场盘口刚开市，还没有可比的历史'
 }
 
 const early: ExpectationPoint = {

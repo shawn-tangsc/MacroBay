@@ -25,7 +25,7 @@ import { useUnmappedMonthObservations } from './useUnmappedMonthObservations'
 import { mergeCalendarDaySources } from '../../features/macro/economic-calendar/unmappedCalendarMerge'
 import { PolicyPathCard, PolicyPathUnavailable, type PolicyPathCardText } from './PolicyPathCard'
 import { policyPathMonth } from './policyPathMonth'
-import { useExpectationSeries } from './useExpectationSeries'
+import { comparisonTextOf, expectationChartText, useExpectationSeries } from './useExpectationSeries'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import {
   matchedRelevantConcept, POLICY_PATH_EVENT_RELEVANT_SERIES_IDS
@@ -295,14 +295,12 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   const { plotWidth, plotHeight, attachPlot, attachHero } = useDrawerPlotMeasure()
 
   // 序列与事件标注：与看板首页那张图**同一份**推导（`useExpectationSeries`），不各写一遍。
-  const { points, latestBp, delta, truncatedDays, eventMarks } = useExpectationSeries(policyReading, releaseEvents, text)
+  const series = useExpectationSeries(policyReading, releaseEvents, text)
+  const { points, latestBp, delta, truncatedDays, eventMarks } = series
   const policyMonth = policyReading ? policyPathMonth(policyReading.meetingDate, locale) : ''
-  // 三种变化句各有各的边界：没有基准说「无历史可比」，不是 +0.0bp；差 0 才说持平。
-  const deltaText = delta === undefined
-    ? text.rateNoHistory
-    : Math.abs(delta) < 0.05
-      ? text.rateFlat
-      : (delta > 0 ? text.rateDeltaUp : text.rateDeltaDown).replace('{value}', Math.abs(delta).toFixed(1))
+  // 三种变化句各有各的边界（判据在 `comparisonTextOf` 一处）：有基准按差值说；
+  // 没有基准且点数 < 3 说「刚开市」；有历史只是不够 24 小时就**不说**，别自相矛盾。
+  const deltaText = comparisonTextOf(series, text)
   // 挂到 body：抽屉是 1280 的右侧浮层，如果落在右栏或某个 overflow 容器里，会被祖先裁掉——
   // 表现正是「点了没反应」。portal 让它以视口为参照，和其它浮层同一层。
   // 平台 `Drawer` 的 modal 档：遮罩、锁焦点、点遮罩关闭、Esc、关闭后焦点回位都是它的能力，
@@ -340,7 +338,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           {latestBp === undefined
             ? <b className="mk-sec__v mk-sec__v--absent">{text.rateUnreadable}</b>
             : <b className="mk-sec__v">{latestBp.toFixed(1)}<i className="mk-sec__u">{text.rateUnit}</i></b>}
-          {latestBp === undefined
+          {latestBp === undefined || deltaText === undefined
             ? null
             : <span className="mk-sec__d" data-flat={delta === undefined || Math.abs(delta) < 0.05 ? 'true' : 'false'}>{deltaText}</span>}
           {truncatedDays === undefined ? null : <span className="mk-sec__note">{text.rateTruncated.replace('{days}', String(truncatedDays))}</span>}
@@ -350,16 +348,11 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           <div className="mk-plot" ref={attachPlot}>
             {/* 没量到尺寸（`plotWidth/plotHeight` 为 0）就不画图：占位保留，布局不跳，也不会画到格子外。 */}
             {points.length && plotWidth > 0 && plotHeight > 0
-              ? <ExpectationChart points={points} events={eventMarks} height={plotHeight} width={plotWidth}
+              ? <ExpectationChart points={points} {...(series.following ? { following: series.following } : {})}
+                {...(series.currentMeetingDate ? { meetingDates: [series.currentMeetingDate, ...(series.following ? [series.following.meetingDate] : [])] } : {})}
+                events={eventMarks} height={plotHeight} width={plotWidth}
                 latest={delta === undefined ? {} : { changeBp: delta }}
-                text={{
-                  aria: text.chartAria,
-                  outcomes: policyText.shortOutcomes,
-                  expectation: text.panelExpectation,
-                  vsYesterday: text.panelVsYesterday,
-                  flat: text.panelFlat,
-                  noHistory: text.rateNoHistory
-                }} />
+                text={expectationChartText(text, policyText.shortOutcomes)} />
               : points.length
                 // 有数据、只是还没量到格子：什么都不画，容器自己占位。别把它画成「没有数据」。
                 ? null

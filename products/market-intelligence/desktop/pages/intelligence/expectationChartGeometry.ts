@@ -1,0 +1,269 @@
+import { formatShellDay } from '@platform/ui/time/shellTimeFormat'
+
+import type { ExpectationEvent, ExpectationPoint } from './ExpectationChart'
+
+/**
+ * 期望曲线的**几何**：分箱、分段（空档断开不插值）、Y 轴定档、事件标注落位、日期轴、两条序列的点与会议日。
+ *
+ * 从 `ExpectationChart.tsx` 抽出来（那个文件顶到 500 行门禁，抽离而不是抬基线）：这里没有 React、
+ * 没有交互状态，只有「给定宽高与两条序列，算出画在哪」。渲染与交互仍留在组件里。
+ */
+export const L = 52
+export const RM = 12
+/**
+ * 绘图区在卡片里的左右内距：**只有这一份**。
+ * 卡片本身还给 12 内距（见 `cryptoDashboard.css` 的 `.mk-dash-expectation`），左边那份**不许再给一遍**——
+ * 用户 2026-11 反馈「图在卡片里两边有好多空」，就是 52 在容器与图里各出现了一次。
+ */
+export const EXPECTATION_PLOT_INSET = Object.freeze({ left: L, right: RM })
+export const T0 = 16
+export const B = 34
+/** 面板与光标之间的距离：横向留出的这段空隙，才是「不遮住那一点」的保证。 */
+const TIP_OFFSET = 10
+/** 窄档：只画下一场那条，图例改成图上一行小字（界面设计 2026-12-10 签字）。 */
+export const EXPECTATION_NARROW_PX = 360
+/** 圆点最小间距：密度超过它就并进前一个点，否则一串圆点糊成第二条线。 */
+export const EXPECTATION_DOT_GAP_PX = 6
+
+
+export const EVENT_LABEL_MAX_WIDTH = 160
+
+export function estimateEventLabelWidth(text: string): number {
+  let width = 0
+  for (const character of text) width += isWideCharacter(character) ? 9.5 : 5.2
+  return width
+}
+
+export function fitEventLabel(text: string, maxWidth = EVENT_LABEL_MAX_WIDTH): string {
+  if (estimateEventLabelWidth(text) <= maxWidth) return text
+  const ellipsis = '…'
+  const budget = maxWidth - estimateEventLabelWidth(ellipsis)
+  let trimmed = ''
+  let used = 0
+  for (const character of text) {
+    const next = isWideCharacter(character) ? 9.5 : 5.2
+    if (used + next > budget) break
+    trimmed += character
+    used += next
+  }
+  return `${trimmed}${ellipsis}`
+}
+
+function isWideCharacter(character: string): boolean {
+  const code = character.codePointAt(0) ?? 0
+  // CJK 统一表意文字、假名、全角标点/字母数字都在这些区段里。
+  return code >= 0x2e80
+}
+
+/** 一个事件标注：时刻、事件名（已本地化）、推动量（bp）、标注处曲线的高度（bp）。 */
+/**
+ * 分箱规则——**这是唯一一处定义，改图宽不会得到另一条曲线**：
+ *
+ * - 箱数 = `max(1, floor(绘图区像素宽 / 3))`，即每箱 3px。在 13 天半的窗口上，一箱约 2 小时；
+ *   现有 1662 条观测（中位间隔 10 分钟）大约是每箱 10–11 条。
+ * - 每箱取**箱内时刻最晚的一条**（as-of 语义：读者看到的是「那一刻市场的最新判断」），
+ *   **不取平均**——平均会把盘中抖动抹成一条并不存在的平滑线。
+ * - 箱内没有观测 → 留空（`null`），**不插值、不跨箱借用**。采集停过的地方必须看得出是停过。
+ *
+ * 返回的是每个箱的 bp 值，下标就是箱号；坐标由调用方按箱中心换算。
+ */
+
+export const EXPECTATION_BIN_PX = 3
+
+export function binExpectationPoints(
+  points: readonly ExpectationPoint[],
+  plotWidth: number,
+  /**
+   * 共享时间轴（两条序列时必给）：两条线必须落在同一根轴上，各按各自的起止铺满宽度就错了。
+   * 不给就是这一条序列自己的起止，与旧行为一致。
+   */
+  axis?: Readonly<{ fromMs: number; toMs: number }>
+): readonly (number | null)[] {
+  const width = Math.max(1, Math.floor(plotWidth))
+  const count = Math.max(1, Math.floor(width / EXPECTATION_BIN_PX))
+  const bins: (number | null)[] = Array.from({ length: count }, () => null)
+  const first = points[0]
+  const last = points[points.length - 1]
+  if (!first || !last) return bins
+  const fromMs = axis?.fromMs ?? Date.parse(first.at)
+  const toMs = axis?.toMs ?? Date.parse(last.at)
+  const spanMs = toMs - fromMs
+  for (const point of points) {
+    const at = Date.parse(point.at)
+    if (!Number.isFinite(at) || !Number.isFinite(point.bp)) continue
+    const fraction = spanMs > 0 ? (at - fromMs) / spanMs : 0.5
+    const index = Math.min(count - 1, Math.max(0, Math.floor(fraction * count)))
+    bins[index] = point.bp
+  }
+  return bins
+}
+
+/** 面板里的五档顺序：加息 25 / 加息 50+ / 不动 / 降息 25 / 降息 50+。 */
+
+export function computeExpectationGeometry(input: Readonly<{
+  points: readonly ExpectationPoint[]
+  following?: Readonly<{ meetingDate: string; points: readonly ExpectationPoint[] }>
+  meetingDates?: readonly string[]
+  events: readonly ExpectationEvent[]
+  height: number
+  width: number
+  timeZone: string
+}>) {
+  const { points, following, meetingDates, events, height, width, timeZone } = input
+    // 原样画收到的宽度：**不许**在这里给自己一个地板宽度。给了，图就比容器宽，
+    // 横向滚动条就是这么来的。容器窄到不可读是版式的事，不是 SVG 去撑开。
+    const W = Math.max(1, Math.floor(width))
+    const H = height
+    const plotW = Math.max(0, W - L - RM)
+    // 两条序列共用一根轴：横轴取两场的并集，纵轴也按两场一起定档，否则同一张图上两个刻度。
+    const followingPoints = following?.points ?? []
+    const axisPoints = followingPoints.length === 0 ? points : [...points, ...followingPoints]
+    const times = axisPoints.map((point) => Date.parse(point.at)).filter((ms) => Number.isFinite(ms))
+    const firstMs = times.length ? Math.min(...times) : Number.NaN
+    const lastMs = times.length ? Math.max(...times) : Number.NaN
+    const spanMs = Number.isFinite(firstMs) && Number.isFinite(lastMs) ? lastMs - firstMs : 0
+    const xOfMs = (ms: number): number => spanMs > 0 ? L + ((ms - firstMs) / spanMs) * plotW : L + plotW / 2
+    const domain = { fromMs: firstMs, toMs: lastMs }
+
+    // The axis is scaled from **every** observation, not from the binned sample: resizing the drawer
+    // must not change the vertical scale, or the same day would read differently at another width.
+    const absoluteMax = axisPoints.reduce((most, point) => Math.max(most, Math.abs(point.bp)), 0)
+    const min = axisPoints.reduce((least, point) => Math.min(least, point.bp), Number.POSITIVE_INFINITY)
+    const positiveOnly = min >= 0
+    const span = Math.max(30, Math.ceil((absoluteMax * 1.25) / 10) * 10)
+    const HI = span
+    const LO = positiveOnly ? 0 : -span
+    const Y = (value: number): number => T0 + ((HI - value) / (HI - LO)) * (H - T0 - B)
+
+    const bins = binExpectationPoints(points, plotW, domain)
+    // 箱号 → 该箱最后一条观测的下标。分箱只留了 bp，而面板要五档概率，所以这一遍必须做；
+    // 规则与 `binExpectationPoints` 完全一致（同一个起止时刻、同一个箱数）。
+    const binObservation: number[] = Array.from({ length: bins.length }, () => -1)
+    for (let index = 0; index < points.length; index += 1) {
+      const at = Date.parse(points[index]!.at)
+      if (!Number.isFinite(at) || !Number.isFinite(points[index]!.bp)) continue
+      const fraction = spanMs > 0 ? (at - firstMs) / spanMs : 0.5
+      binObservation[Math.min(bins.length - 1, Math.max(0, Math.floor(fraction * bins.length)))] = index
+    }
+
+    const binWidth = plotW / bins.length
+    const binX = (index: number): number => L + (index + 0.5) * binWidth
+    // Consecutive non-empty bins form one segment; a gap breaks the line instead of bridging it.
+    const segments: number[][] = []
+    let current: number[] = []
+    for (let index = 0; index < bins.length; index += 1) {
+      if (bins[index] === null) {
+        if (current.length) segments.push(current)
+        current = []
+      } else {
+        current.push(index)
+      }
+    }
+    if (current.length) segments.push(current)
+
+    const lineOf = (segment: readonly number[]): string => segment
+      .map((index, position) => `${position === 0 ? 'M' : 'L'}${binX(index).toFixed(1)} ${Y(bins[index]!).toFixed(1)}`)
+      .join(' ')
+    const areaPathOf = (segment: readonly number[]): string => {
+      const head = segment[0]!
+      const tail = segment[segment.length - 1]!
+      const body = segment.map((index) => `L${binX(index).toFixed(1)} ${Y(bins[index]!).toFixed(1)}`).join(' ')
+      return `M${binX(head).toFixed(1)} ${Y(0).toFixed(1)} ${body} L${binX(tail).toFixed(1)} ${Y(0).toFixed(1)} Z`
+    }
+
+    // 下一场会议：同一根轴上的第二条线。**线型与点样式**是它与本场的唯一区别，不加第二种颜色。
+    const followingBins = binExpectationPoints(followingPoints, plotW, domain)
+    const segmentsOf = (values: readonly (number | null)[]): number[][] => {
+      const found: number[][] = []
+      let run: number[] = []
+      for (let index = 0; index < values.length; index += 1) {
+        if (values[index] === null) {
+          if (run.length) found.push(run)
+          run = []
+        } else run.push(index)
+      }
+      if (run.length) found.push(run)
+      return found
+    }
+    const followingSegments = segmentsOf(followingBins)
+    const lineOfFollowing = (segment: readonly number[]): string => segment
+      .map((index, position) => `${position === 0 ? 'M' : 'L'}${binX(index).toFixed(1)} ${Y(followingBins[index]!).toFixed(1)}`)
+      .join(' ')
+
+    // ≥3 点才画线：两点连一根直线会被读成趋势，实际只是盘口刚开。
+    const narrow = W < EXPECTATION_NARROW_PX
+    const currentDrawn = !narrow && points.length >= 3
+    const followingDrawn = followingPoints.length >= 3
+
+    // 会议日竖线：落在轴内的才画——轴外画出来就是假刻度。
+    const meetingMarks = (meetingDates ?? []).flatMap((date) => {
+      const dayMs = Date.parse(`${date}T00:00:00.000Z`)
+      // 按那一天的中点在轴上落位，不受读者时区影响。
+      const mid = Number.isFinite(dayMs) ? dayMs + 12 * 3_600_000 : Number.NaN
+      if (!Number.isFinite(mid) || !Number.isFinite(firstMs) || mid < firstMs || mid > lastMs) return []
+      return [{ date, x: xOfMs(mid) }]
+    })
+
+    // 圆点：最小间距抽样，密到间距以下就并进前一个点。
+    const dotsOf = (values: readonly (number | null)[]): readonly Readonly<{ x: number; y: number }>[] => {
+      const dots: Array<Readonly<{ x: number; y: number }>> = []
+      let lastX = Number.NEGATIVE_INFINITY
+      for (let index = 0; index < values.length; index += 1) {
+        const value = values[index]
+        if (value === null) continue
+        const x = binX(index)
+        if (x - lastX < EXPECTATION_DOT_GAP_PX) continue
+        dots.push({ x, y: Y(value) })
+        lastX = x
+      }
+      return dots
+    }
+
+    const ticks = positiveOnly ? [0, HI / 4, HI / 2, HI * 0.75, HI] : [LO, LO / 2, 0, HI / 2, HI]
+
+    // Labels are placed right to left so the later ones keep their leader; 8px between labels, never
+    // outside the plot. The same rule the prototype applies, with the measured width replaced by an
+    // estimate (a 9.5px CJK glyph is about 5.2px wide on average at this size).
+    let limit = W - RM
+    const labels = [...events]
+      .filter((event) => Number.isFinite(Date.parse(event.at)))
+      .sort((left, right) => xOfMs(Date.parse(right.at)) - xOfMs(Date.parse(left.at)))
+      .map((event) => {
+        // 图上只放短名 + 推动量；完整标题不上图（正文不许长句）。
+        const label = fitEventLabel(`${event.changeBp >= 0 ? '↑ +' : '↓ −'}${Math.abs(event.changeBp).toFixed(1)}bp ${event.label}`)
+        const approxWidth = estimateEventLabelWidth(label)
+        const x = Math.max(L, Math.min(xOfMs(Date.parse(event.at)) - approxWidth / 2, limit - approxWidth))
+        limit = x - 8
+        return { label, x }
+      })
+
+    const dates = axisDates(firstMs, lastMs, plotW, timeZone)
+    return { W, H, plotW, xOfMs, Y, HI, LO, positiveOnly, bins, binObservation, binX, segments, lineOf, areaPathOf, ticks, labels, dates,
+      narrow, currentDrawn, followingDrawn, followingSegments, lineOfFollowing, meetingMarks, currentDots: dotsOf(bins), followingDots: dotsOf(followingBins), hasFollowing: followingPoints.length > 0 }
+}
+
+export type ExpectationGeometry = ReturnType<typeof computeExpectationGeometry>
+
+function axisDates(fromMs: number, toMs: number, plotWidth: number, timeZone: string): readonly Readonly<{ at: string; x: number; label: string; anchor: 'start' | 'middle' | 'end' }>[] {
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return []
+  const count = Math.max(2, Math.min(8, Math.floor(plotWidth / 96) + 1))
+  const out: Array<{ at: string; x: number; label: string; anchor: 'start' | 'middle' | 'end' }> = []
+  let previous = ''
+  for (let index = 0; index < count; index += 1) {
+    const fraction = index / (count - 1)
+    const ms = fromMs + (toMs - fromMs) * fraction
+    const at = new Date(ms).toISOString()
+    // `formatShellDay` is the same wall-clock split the rest of the product uses; only the year is
+    // dropped, because an axis spanning two weeks does not need it twice.
+    const day = formatShellDay(at, timeZone)
+    if (!day) continue
+    const label = day.slice(5)
+    if (label === previous) continue
+    previous = label
+    // 首尾两条贴住绘图区边线，用左/右对齐：居中会把首尾各切掉半个字（截图里那个「11-」）。
+    const edge = index === 0 ? 'start' as const : index === count - 1 ? 'end' as const : 'middle' as const
+    const x = edge === 'start' ? L : edge === 'end' ? L + plotWidth : L + fraction * plotWidth
+    out.push({ at, x, label, anchor: edge })
+  }
+  return out
+}

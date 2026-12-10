@@ -1,12 +1,14 @@
 import { useMemo } from 'react'
 
+import type { PolicyPathOutcome } from '../../../contracts/policyPath'
+
 import { metricConceptOf } from '../../../contracts/metricKeyConcept'
 
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import {
   expectationBp, expectationEventMoves, matchedRelevantConcept
 } from '../../../contracts/policyPath'
-import type { ExpectationPoint } from './ExpectationChart'
+import type { ExpectationChartText, ExpectationPoint } from './ExpectationChart'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**
@@ -20,8 +22,23 @@ export type ExpectationSeriesEvent = Readonly<{
   at: string; label: string; eventNameKey?: string; measureKeys?: readonly string[]; seriesId?: string
 }>
 
+/**
+ * 一条会议序列：`meetingDate` 是它自己的会议日期（不是「下次会议」）。
+ *
+ * 两场并行采集之后（`09179c8d2`），这一场还在交易时下一场已经有序列，所以图上两条线各有自己的
+ * 会议日期，图例按各自日期写，不许拿同一个日期顶两条。
+ */
+export type ExpectationMeetingSeries = Readonly<{
+  meetingDate: string
+  points: readonly ExpectationPoint[]
+}>
+
 export type ExpectationSeries = Readonly<{
   points: readonly ExpectationPoint[]
+  /** 当前定价会议的日期：图例与换会竖线都读它，CR 里不再另算一次。 */
+  currentMeetingDate?: string
+  /** 下一场会议自己的序列；缺席 = 源侧还没开这一场的市场，图上只有一条线。 */
+  following?: ExpectationMeetingSeries
   latestBp?: number
   /** 24 小时变化（bp）；`undefined` = 没有可比的历史，不是 0。 */
   delta?: number
@@ -29,6 +46,49 @@ export type ExpectationSeries = Readonly<{
   truncatedDays?: number
   eventMarks: ReturnType<typeof expectationEventMoves>
 }>
+
+/**
+ * 图自己的那套文案：抽屉与看板两处**共用这一份**——各写一遍，迟早有一处漏键（这次加两场图例就是）。
+ * 档位短名仍由政策卡那份词表给（`shortOutcomes`），这里不另写。
+ */
+export function expectationChartText(
+  text: MacroIndicatorDrawerText,
+  shortOutcomes: Readonly<Record<PolicyPathOutcome, string>>
+): ExpectationChartText {
+  return {
+    aria: text.chartAria,
+    outcomes: shortOutcomes,
+    expectation: text.panelExpectation,
+    vsYesterday: text.panelVsYesterday,
+    flat: text.panelFlat,
+    noHistory: text.rateNoHistory,
+    legendCurrent: text.rateLegendCurrent,
+    legendFollowing: text.rateLegendFollowing,
+    seriesNote: text.rateSeriesNote,
+    justOpened: text.rateJustOpened,
+    notComparable: text.rateNotComparable
+  }
+}
+
+/**
+ * 「较上一日」那一句。三种边界各说各的（界面设计 2026-12-10 签字）：
+ * - 有基准：按差值说涨/跌/持平；
+ * - 没有基准、但这一场点数 < 3：说「这一场盘口刚开市，还没有可比的历史」；
+ * - 没有基准、点数 ≥ 3：**什么都不说**——曲线自己已经把这段历史画出来了，
+ *   再说「无历史可比」是自相矛盾（而且读不到要走进错误态，不许拿这句话顶）。
+ */
+export function comparisonTextOf(
+  series: Readonly<{ points: readonly ExpectationPoint[]; delta?: number }>,
+  text: MacroIndicatorDrawerText
+): string | undefined {
+  const delta = series.delta
+  if (delta !== undefined) {
+    return Math.abs(delta) < 0.05
+      ? text.rateFlat
+      : (delta > 0 ? text.rateDeltaUp : text.rateDeltaDown).replace('{value}', Math.abs(delta).toFixed(1))
+  }
+  return series.points.length < 3 ? text.rateNotComparable : undefined
+}
 
 export function useExpectationSeries(
   policyReading: PolicyPathReading | undefined,
@@ -52,8 +112,19 @@ export function useExpectationSeries(
   const truncatedDays = policyReading?.probability?.seriesTruncated && points.length > 1
     ? Math.max(1, Math.ceil((Date.parse(points[points.length - 1]!.at) - Date.parse(points[0]!.at)) / 86_400_000))
     : undefined
+  const following = useMemo<ExpectationMeetingSeries | undefined>(() => {
+    const series = policyReading?.followingMeeting
+    if (!series) return undefined
+    const followingPoints = series.probability.series?.flatMap((point) => {
+      const bp = expectationBp(point.values)
+      return Number.isFinite(bp) ? [{ at: point.at, bp, values: point.values }] : []
+    }) ?? []
+    return followingPoints.length === 0 ? undefined : { meetingDate: series.meetingDate, points: followingPoints }
+  }, [policyReading])
   return {
     points,
+    ...(policyReading?.meetingDate === undefined ? {} : { currentMeetingDate: policyReading.meetingDate }),
+    ...(following === undefined ? {} : { following }),
     ...(points[points.length - 1]?.bp === undefined ? {} : { latestBp: points[points.length - 1]!.bp }),
     ...(policyReading?.probability?.expectationChange24hBp === undefined ? {} : { delta: policyReading.probability.expectationChange24hBp }),
     ...(truncatedDays === undefined ? {} : { truncatedDays }),

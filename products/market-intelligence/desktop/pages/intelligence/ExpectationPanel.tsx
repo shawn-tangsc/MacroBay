@@ -7,7 +7,7 @@ import { ExpectationChart } from './ExpectationChart'
 import { ExpectationMarketLink } from './ExpectationMarketLink'
 import type { PolicyPathCardText } from './PolicyPathCard'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
-import { useExpectationSeries, type ExpectationSeriesEvent } from './useExpectationSeries'
+import { comparisonTextOf, expectationChartText, useExpectationSeries, type ExpectationSeriesEvent } from './useExpectationSeries'
 
 /**
  * 看板首页左栏那张「利率数学期望」。
@@ -66,9 +66,7 @@ export function ExpectationPanel({ locale, policyText, policyReading, releaseEve
   const plotWidth = Math.max(0, size.width)
   const plotHeight = Math.max(0, size.height)
   const delta = series.delta
-  const deltaText = delta === undefined ? text.rateNoHistory
-    : Math.abs(delta) < 0.05 ? text.rateFlat
-      : (delta > 0 ? text.rateDeltaUp : text.rateDeltaDown).replace('{value}', Math.abs(delta).toFixed(1))
+  const deltaText = comparisonTextOf(series, text)
   return <section className="mk-dash-expectation" style={{ height }} aria-label={text.title}>
     <header className="mk-dash-expectation__head">
       <h2>{text.rateTitle}</h2>
@@ -77,21 +75,16 @@ export function ExpectationPanel({ locale, policyText, policyReading, releaseEve
       {series.latestBp === undefined
         ? <b className="mk-dash-expectation__absent">{text.rateUnreadable}</b>
         : <b className="mk-dash-expectation__value">{series.latestBp.toFixed(1)}<i>{text.rateUnit}</i></b>}
-      {series.latestBp === undefined ? null : <span>{deltaText}</span>}
+      {series.latestBp === undefined || deltaText === undefined ? null : <span>{deltaText}</span>}
     </header>
     <div className="mk-dash-expectation__plot" ref={attach}>
       {pending ? null
         : series.points.length > 0 && plotWidth > 0 && plotHeight > 0
-        ? <ExpectationChart points={series.points} events={series.eventMarks} height={plotHeight} width={plotWidth}
+        ? <ExpectationChart points={series.points} {...(series.following ? { following: series.following } : {})}
+          {...(series.currentMeetingDate ? { meetingDates: [series.currentMeetingDate, ...(series.following ? [series.following.meetingDate] : [])] } : {})}
+          events={series.eventMarks} height={plotHeight} width={plotWidth}
           latest={delta === undefined ? {} : { changeBp: delta }}
-          text={{
-            aria: text.chartAria,
-            outcomes: policyText.shortOutcomes,
-            expectation: text.panelExpectation,
-            vsYesterday: text.panelVsYesterday,
-            flat: text.panelFlat,
-            noHistory: text.rateNoHistory
-          }} />
+          text={expectationChartText(text, policyText.shortOutcomes)} />
         : series.points.length > 0 ? null
           : policyReading
             ? <StateView state="empty" reasonCode="nothing-in-window" />

@@ -1608,10 +1608,28 @@ describe('expectation curve inside the drawer', () => {
     expect(plot.querySelector('rect[fill="url(#mk-g-blue)"]')).toBeNull()
   })
 
-  it('says there is no history instead of printing +0.0bp', async () => {
+  it('says the market just opened instead of printing +0.0bp', async () => {
     const { expectationChange24hBp: _dropped, ...withoutChange } = withSeries.probability!
     await render({ ...withSeries, probability: withoutChange })
-    expect(document.body.querySelector('.mk-sec__d')?.textContent).toBe('无历史可比')
+    // 两点＝这一场盘口刚开市（界面设计 2026-12-10 签字的文案）；不是 +0.0bp，也不再是「无历史可比」。
+    expect(document.body.querySelector('.mk-sec__d')?.textContent).toBe('这一场盘口刚开市，还没有可比的历史')
+  })
+
+  it('says nothing about a comparison when the series already shows the history', async () => {
+    // 三点以上、只是够不到 24 小时：曲线自己就把这段历史画出来了，再写「无历史可比」是自相矛盾。
+    const { expectationChange24hBp: _dropped, ...withoutChange } = withSeries.probability!
+    await render({
+      ...withSeries,
+      probability: {
+        ...withoutChange,
+        series: [
+          { at: '2026-10-30T00:00:00.000Z', values: early },
+          { at: '2026-11-06T12:00:00.000Z', values: early },
+          { at: '2026-11-12T23:00:00.000Z', values: late }
+        ]
+      }
+    })
+    expect(document.body.querySelector('.mk-sec__d')).toBeNull()
   })
 
   it('turns an unreadable read into the error state with one retry action, and draws no curve', async () => {
