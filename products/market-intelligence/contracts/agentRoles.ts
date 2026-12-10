@@ -30,10 +30,13 @@
  * v3（2026-12-09）：写法规格从「共用写规则」收成**渲染契约**（方向闭集 / 缺口三态 / 六个小标题），
  * 分析方式改由各角色自己的 skill 写；盘口按「过去 8 小时 → 是谁在推 → 后面 8 小时 → 动作」定序；
  * 巳蛇（审稿发帖）技能与 instructions 同批落。这一版的能力变化就是这些。
+ *
+ * v4（2026-12-10）：发帖角色改成两轮问答——Q1 只交正文（纯文本、无 markdown、无过程），
+ * Q2 只交判断过程；技能与 instructions 同批落。
  */
-export const AGENT_ROLE_COPY_REVISION = 3
+export const AGENT_ROLE_COPY_REVISION = 4
 
-export const AGENT_ROLE_SEED_VERSION = 7
+export const AGENT_ROLE_SEED_VERSION = 8
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -62,8 +65,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'aacccfa0',
-  previous: Object.freeze({ version: 6, digest: 'b981130e' })
+  digest: '871aebcb',
+  previous: Object.freeze({ version: 7, digest: 'aacccfa0' })
 })
 
 export type AgentRole = Readonly<{
