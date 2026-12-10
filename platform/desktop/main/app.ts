@@ -647,7 +647,7 @@ export type DesktopAppBootstrapOptions = {
    * 各产品在 service/bootstrap 中注册 IPC 与 job handlers，platform 不包含产品域逻辑。
    */
   registerProductServices?: (deps: {
-    register: ReturnType<typeof createProductIpcRegistry>['register']
+    channelDispatchDuty?: import('@platform/ai/agent-platform/channels').ChannelDispatchRunRepository; register: ReturnType<typeof createProductIpcRegistry>['register']
     jobRuntime: JobRuntime
     eventBusRuntime: ReturnType<typeof getEventBusRuntime>
     getProviderState: () => Promise<ProviderState>
@@ -1053,7 +1053,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
 
   const productBootstrap = await runProductBootstrap({
       registerProductServices: taskAutomationSmokeProfile.enabled ? undefined : async () => options.registerProductServices?.({
-              register: productIpcRegistry.register,
+              channelDispatchDuty: new (await import('@platform/ai/agent-platform/channels')).ChannelDispatchRunRepository(agentDatabase), register: productIpcRegistry.register,
               jobRuntime,
               eventBusRuntime: getEventBusRuntime(),
               getProviderState: providerStore.getState,

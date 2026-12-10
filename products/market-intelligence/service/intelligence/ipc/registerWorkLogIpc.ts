@@ -19,6 +19,12 @@ export const WORK_LOG_LIST_METHOD = WORK_LOG_IPC_METHODS.list
 export const WORK_LOG_DETAIL_METHOD = WORK_LOG_IPC_METHODS.detail
 export const WORK_LOG_ACTIVITY_METHOD = WORK_LOG_IPC_METHODS.activity
 export const WORK_LOG_STATUS_SUMMARY_METHOD = WORK_LOG_IPC_METHODS.statusSummary
+export const CHANNEL_DISPATCH_DUTY_METHOD = WORK_LOG_IPC_METHODS.channelDispatchDuty
+
+/** 值班条读口端口：只读，注入平台 ChannelDispatchRunRepository。 */
+export type ChannelDispatchDutyPort = Readonly<{
+  summaryForDay(input: { timeZone: string; now?: Date }): Readonly<{ today: number; lastAt: string | null; failed: number }>
+}>
 
 export type WorkLogListIpcInput = Readonly<{
   afterSeq?: number | null
@@ -69,7 +75,7 @@ export function parseWorkLogListInput(payload: unknown): ParsedList {
   }
 }
 
-export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>): void {
+export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>, duty?: ChannelDispatchDutyPort): void {
   register(WORK_LOG_PRODUCT_ID, WORK_LOG_LIST_METHOD, async (payload) => {
     const parsed = parseWorkLogListInput(payload)
     if (parsed.state === 'conflict') return { state: 'rejected', reasonCode: 'cursor-conflict' }
@@ -110,4 +116,19 @@ export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<
       return { state: 'unavailable', reasonCode: 'activity-unavailable' }
     }
   })
+  // 值班条（只读 channel_dispatch_runs）：时区由渲染层按读者设置传进来；读不到回 unavailable，渲染层整条不显示。
+  if (duty !== undefined) {
+    register(WORK_LOG_PRODUCT_ID, CHANNEL_DISPATCH_DUTY_METHOD, async (payload) => {
+      const timeZone = typeof (payload as { timeZone?: unknown } | null)?.timeZone === 'string'
+        ? String((payload as { timeZone: string }).timeZone)
+        : ''
+      if (timeZone.trim() === '') return { state: 'unavailable', reasonCode: 'timezone-missing' }
+      try {
+        return { state: 'available', duty: duty.summaryForDay({ timeZone }) }
+      } catch {
+        return { state: 'unavailable', reasonCode: 'dispatch-runs-unavailable' }
+      }
+    })
+  }
+
 }

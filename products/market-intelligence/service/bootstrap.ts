@@ -124,7 +124,7 @@ const blsPythonRequestsBridge = createBlsPythonRequestsBridge({})
  * 那个端口只关心 `{ sessions }` 与 `SessionRef`，比契约更窄，窄的那一份各自留在自己的模块里。
  */
 export type ProductBootstrapDependencies = AnalysisSessionDependencies & ProductAgentPlatformDeps & {
-  register: ProductIpcRegistrar
+  channelDispatchDuty?: import('./intelligence/ipc/registerWorkLogIpc').ChannelDispatchDutyPort; register: ProductIpcRegistrar
   jobRuntime: JobRuntime
   eventBusRuntime: EventBusRuntime
   getProviderState?: () => Promise<ProviderState>
@@ -549,7 +549,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   // 发帖台工作流 + 留痕库（publish-board.sqlite，设计 §5.34）。
   wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log })
-  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database })
+  registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database, channelDispatchDuty: deps.channelDispatchDuty })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and
   // the window each row draws comes from the same points.

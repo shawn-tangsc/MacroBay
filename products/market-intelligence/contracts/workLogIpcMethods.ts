@@ -8,5 +8,7 @@ export const WORK_LOG_IPC_METHODS = Object.freeze({
   list: 'workLog.list',
   detail: 'workLog.detail',
   activity: 'workLog.activity',
-  statusSummary: 'workLog.statusSummary'
+  statusSummary: 'workLog.statusSummary',
+  /** 值班条：只读 channel_dispatch_runs 的三个数（与殿列表无关，不占行、不加 actor_key）。 */
+  channelDispatchDuty: 'intelligence.channelDispatchDuty'
 })

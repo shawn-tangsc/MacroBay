@@ -114,6 +114,21 @@ export class ChannelDispatchRunRepository {
     ).run(status, iso, iso, reason.code ?? null, sanitizeDetail(reason.detail), dispatchId)
   }
 
+  /**
+   * 值班条：今日 N 条 / 最近时刻 / 失败 N 条。「今日」按读者时区的自然日；
+   * `lastAt` 原样返回库里存的 UTC ISO，展示由调用方按读者时区格式化。
+   */
+  summaryForDay(input: { timeZone: string; now?: Date }): ChannelDispatchDuty {
+    const bounds = zonedDayBounds(input.now ?? new Date(), input.timeZone)
+    const row = this.database.connection.prepare(
+      `select count(*) as total, sum(case when status = 'failed' then 1 else 0 end) as failed
+         from channel_dispatch_runs where started_at >= ? and started_at < ?`
+    ).get(bounds.start, bounds.end) as { total: number | null; failed: number | null } | undefined
+    const last = this.database.connection.prepare('select max(started_at) as lastAt from channel_dispatch_runs')
+      .get() as { lastAt: string | null } | undefined
+    return { today: row?.total ?? 0, failed: row?.failed ?? 0, lastAt: last?.lastAt ?? null }
+  }
+
   getResult(dispatchId: string): ChannelDispatchResult | null {
     const row = this.database.connection.prepare(
       `select text_ciphertext, text_key_ref, text_key_revision, status
@@ -142,4 +157,35 @@ function sanitizeDetail(detail: string | undefined): string | null {
   if (typeof detail !== 'string') return null
   const cleaned = detail.replace(/\s+/g, ' ').trim()
   return cleaned ? cleaned.slice(0, 200) : null
+}
+
+
+/** 值班条三个数（只读；不写 mi_work_log、不占列表行、不加 actor_key）。 */
+export type ChannelDispatchDuty = Readonly<{ today: number; lastAt: string | null; failed: number }>
+
+/** 某时区「y-m-d 00:00」的 UTC 毫秒（跨夏令时先猜再按实际偏移校正一次）。 */
+function zonedLocalMidnightUtc(year: number, month: number, day: number, timeZone: string): number {
+  const guess = Date.UTC(year, month - 1, day)
+  const offsetAt = (utcMs: number): number => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(new Date(utcMs))
+    const value = (type: string): number => Number(parts.find((part) => part.type === type)?.value ?? '0')
+    return Date.UTC(value('year'), value('month') - 1, value('day'), value('hour'), value('minute'), value('second')) - utcMs
+  }
+  let start = guess - offsetAt(guess)
+  const corrected = guess - offsetAt(start)
+  return corrected === start ? start : corrected
+}
+
+/** 读者时区里「今天」的 UTC 区间 [start, end)。 */
+function zonedDayBounds(now: Date, timeZone: string): { start: string; end: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(now)
+  const value = (type: string): number => Number(parts.find((part) => part.type === type)?.value ?? '0')
+  return {
+    start: new Date(zonedLocalMidnightUtc(value('year'), value('month'), value('day'), timeZone)).toISOString(),
+    end: new Date(zonedLocalMidnightUtc(value('year'), value('month'), value('day') + 1, timeZone)).toISOString()
+  }
 }

@@ -42,6 +42,8 @@ export function registerMacroMarketIpc(
   /** 顺带登记同一产品的只读读口（放在这里是为了让 `bootstrap.ts` 不因新增一行越过体积基线）。 */
   readOnly: Readonly<{ feedStatus?: DashboardFeedStatusQuery; workLog?: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>
     oxDivision?: Pick<OxDivisionMemberStore, 'list'>
+    /** 值班条只读读口（平台 ChannelDispatchRunRepository）。 */
+    channelDispatchDuty?: import('../../ipc/registerWorkLogIpc').ChannelDispatchDutyPort
     /** 解读表所在的库（日历库）：殿行展开正文要跨库读。 */
     interpretationCalendarDatabase?: Parameters<typeof wireInterpretationBodyReader>[1] }> = {}
 ): void {
@@ -59,7 +61,7 @@ export function registerMacroMarketIpc(
     }
   })
   if (readOnly.feedStatus !== undefined) registerDashboardFeedStatusIpc(register, readOnly.feedStatus)
-  if (readOnly.workLog !== undefined) registerWorkLogIpc(register, readOnly.workLog)
+  if (readOnly.workLog !== undefined) registerWorkLogIpc(register, readOnly.workLog, readOnly.channelDispatchDuty)
   if (readOnly.workLog !== undefined && readOnly.interpretationCalendarDatabase !== undefined) {
     wireInterpretationBodyReader(
       readOnly.workLog as unknown as Parameters<typeof wireInterpretationBodyReader>[0],
