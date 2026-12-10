@@ -29,6 +29,8 @@ import { CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
 import { staleSectionTargets } from './bypassEmbedDsBotSectionAlign'
+import { deputyRenameTargets } from './bypassEmbedDsBotDeputyRename'
+import { applyDeputyRenames, applySectionAlignment } from './bypassEmbedDsBotRosterSteps'
 
 function recordAvatarConclusion(
   outcome: RosterOutcome,
@@ -83,6 +85,20 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     deps.onRosterMap?.({ ...map })
     deps.log?.('bypass.roster.map-healed', { added: Object.keys(map).length - mapBefore })
   }
+  // 旧名认领改名（判据在 `bypassEmbedDsBotDeputyRename`；这里只应用结果）。
+  const renames = deputyRenameTargets({ pending: [...pending], existing })
+  for (const rename of renames) {
+    pending.splice(pending.indexOf(rename.plan), 1)
+    map[rename.plan.id] = rename.botId
+    deps.onRosterMap?.({ ...map })
+    liveBots.push({ id: rename.botId, name: rename.plan.name })
+    for (const duplicate of rename.duplicates) {
+      deps.log?.('bypass.roster.rename-ambiguous', {
+        id: rename.plan.id, kept: rename.botId, ignored: duplicate.id, ignoredName: duplicate.name
+      })
+    }
+  }
+
   if (deps.existingBots === undefined) {
     // 接线漏传时 Chief 会被整段跳过（改名/人设/头像/清预设都不生效）。2026-12-05 真机就是这样，
     // 三条角色都建出来了、Chief 四件事一件没做——静默跳过是最难查的一种。
@@ -145,6 +161,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     pending.length > 0 ? 'create-roles' : null,
     staleInstructions.length > 0 ? 'refresh-instructions' : null,
     staleSections.length > 0 ? 'align-sections' : null,
+    renames.length > 0 ? 'rename-deputies' : null,
     hasAvatarUpgrade ? 'avatar-upgrade' : null,
     chiefNeedsInstructions ? 'chief-instructions' : null,
     chiefNeedsAvatar ? 'chief-avatar' : null,
@@ -217,6 +234,9 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     }
   }
 
+  // 1.4) 旧名 → 新名：只改 name（判据与请求在 `bypassEmbedDsBotRosterSteps`）。
+  if (!(await applyDeputyRenames({ post, renames, outcome, log: deps.log }))) return outcome
+
   // 1.5) 先对齐已有 Bot 的 instructions（只改这一段文本，别的一律不动）
   for (const stale of staleInstructions) {
     const response = await post('update-bot', { id: stale.botId, instructions: stale.instructions })
@@ -233,21 +253,8 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     deps.log?.('bypass.roster.instructions-updated', { id: stale.id })
   }
 
-  // 1.6) 对齐已存在 Bot 的侧栏分组：只改 section，一个字都不碰其它字段。
-  for (const stale of staleSections) {
-    const response = await post('update-bot', { id: stale.botId, section: stale.section })
-    if (response === null) return outcome
-    if (response.status === 401 || response.status === 403) {
-      outcome.failure = { kind: 'auth-rejected', detail: `update-bot status ${response.status}` }
-      return outcome
-    }
-    if (response.status !== 200) {
-      outcome.failure = { kind: 'route-unreachable', detail: `update-bot status ${response.status}` }
-      return outcome
-    }
-    outcome.created.push({ id: `${stale.id}:section`, botId: stale.botId })
-    deps.log?.('bypass.roster.section-aligned', { id: stale.id, section: stale.section })
-  }
+  // 1.6) 对齐侧栏分组：只改 section（2026-12-11）。
+  if (!(await applySectionAlignment({ post, targets: staleSections, outcome, log: deps.log }))) return outcome
 
   // 2) 一条一条建
   for (const plan of pending) {

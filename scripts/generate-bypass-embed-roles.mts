@@ -17,10 +17,9 @@ const sectionNameOf = (role: (typeof allAgentRoles)[number]): string => {
   if (role.ownerAgentId === undefined) return role.title
   const owner = titleById.get(role.ownerAgentId)
   if (owner === undefined) return role.title
-  // 小弟自成一组：<主人短名> · 小弟（用户 2026-12-11 的写法：「丑牛 · 小弟」「申猴 · 小弟」）；
-  // 主人 title 是「丑牛 · 日历播报」，取第一个「 · 」前的短名，不叠成三段。
-  // 写手与主人同组，不加后缀。
-  return role.groupKind === 'deputy' ? `${owner.split(' · ')[0]} · 小弟` : owner
+  // 用户 2026-12-11（第三次强调）：**小弟和主人同一个分组**，没有「 · 小弟」这种组。
+  // 写手与小弟都跟着主人走；主人自己没有主人，用自己的 title。
+  return owner
 }
 
 const roles = allAgentRoles.map((role) => ({
@@ -37,6 +36,7 @@ const roles = allAgentRoles.map((role) => ({
   ...(role.category === undefined ? {} : { category: role.category }),
   ...(role.groupKind === undefined ? {} : { groupKind: role.groupKind }),
   ...(role.builtinTools === undefined ? {} : { builtinTools: [...role.builtinTools] }),
+  ...(role.previousNames === undefined ? {} : { previousNames: [...role.previousNames] }),
   ...(role.seedOnStartup === undefined ? {} : { seedOnStartup: role.seedOnStartup }),
   persona: zodiacPresetPersona(role)
 }))

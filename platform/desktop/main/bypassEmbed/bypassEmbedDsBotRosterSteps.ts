@@ -1,0 +1,69 @@
+/**
+ * Owner: platform/desktop/main/bypassEmbed。
+ *
+ * roster 的**两个轻量对齐动作**（执行层到 500 行门禁，抽出来）：
+ *  - `applyDeputyRenames`：旧名 → 新名，只改 `name`；
+ *  - `applySectionAlignment`：只改 `section`。
+ *
+ * 两者共用同一条 `post`（由执行层注入）与同一套失败分类；任何一步鉴权/路由失败返回 `false`，
+ * 执行层据此整体停手（与其它步骤一致）。
+ */
+
+import type { RosterOutcome } from './bypassEmbedDsBotRoster'
+import type { DeputyRenameTarget } from './bypassEmbedDsBotDeputyRename'
+import type { StaleSectionTarget } from './bypassEmbedDsBotSectionAlign'
+
+export type Post = (endpoint: string, payload: Record<string, unknown>) => Promise<Response | null>
+
+type Log = ((event: string, fields?: Record<string, unknown>) => void) | undefined
+
+const classify = (outcome: RosterOutcome, response: Response, endpoint: string, failureKind?: string): boolean => {
+  if (response.status === 401 || response.status === 403) {
+    outcome.failure = { kind: 'auth-rejected', detail: `${endpoint} status ${response.status}` }
+    return false
+  }
+  if (response.status !== 200) {
+    outcome.failure = { kind: 'route-unreachable', detail: `${endpoint} status ${response.status}` }
+    return false
+  }
+  return true
+}
+
+export async function applyDeputyRenames(input: Readonly<{
+  post: Post
+  renames: readonly DeputyRenameTarget[]
+  outcome: RosterOutcome
+  log: Log
+}>): Promise<boolean> {
+  for (const rename of input.renames) {
+    const response = await input.post('update-bot', { id: rename.botId, name: rename.plan.name })
+    if (response === null) return false
+    if (!classify(input.outcome, response, 'update-bot')) return false
+    input.outcome.created.push({ id: `${rename.plan.id}:rename`, botId: rename.botId })
+    input.log?.('bypass.roster.renamed', {
+      id: rename.plan.id, botId: rename.botId, from: rename.from, to: rename.plan.name
+    })
+  }
+  return true
+}
+
+export async function applySectionAlignment(input: Readonly<{
+  post: Post
+  targets: readonly StaleSectionTarget[]
+  outcome: RosterOutcome
+  log: Log
+}>): Promise<boolean> {
+  for (const stale of input.targets) {
+    const response = await input.post('update-bot', { id: stale.botId, section: stale.section })
+    if (response === null) return false
+    if (!classify(input.outcome, response, 'update-bot')) return false
+    input.outcome.created.push({ id: `${stale.id}:section`, botId: stale.botId })
+    input.log?.('bypass.roster.section-aligned', { id: stale.id, section: stale.section })
+    // 用户 2026-12-11：不许有「 · 小弟」专用组。搬走之后空组可能残留——平台没有删组入口，
+    // 先记一行证据（不偷偷留着不报）；能删再加。
+    if (stale.from !== undefined && stale.from.endsWith(' · 小弟')) {
+      input.log?.('bypass.roster.deputy-group-empty', { id: stale.id, emptySection: stale.from, to: stale.section })
+    }
+  }
+  return true
+}

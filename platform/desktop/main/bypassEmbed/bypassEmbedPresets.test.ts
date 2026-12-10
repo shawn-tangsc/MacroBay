@@ -75,12 +75,12 @@ describe('预置声明的形状', () => {
     }
   })
 
-  it('四只小弟：各自归主人的「 · 小弟」组、常驻（用户 2026-12-11：侧栏要看得见）', () => {
+  it('四只小弟：和主人**同一个组**（用户 2026-12-11 第三次强调），常驻', () => {
     const expected: Array<[string, string]> = [
-      ['ox-division-fetcher', '丑牛 · 小弟'],
-      ['ox-division-checker', '丑牛 · 小弟'],
-      ['zodiac-monkey-fetch', '申猴 · 小弟'],
-      ['zodiac-monkey-digest', '申猴 · 小弟']
+      ['ox-division-fetcher', '丑牛 · 日历播报'],
+      ['ox-division-checker', '丑牛 · 日历播报'],
+      ['zodiac-monkey-fetch', '申猴 · 重点舆情'],
+      ['zodiac-monkey-digest', '申猴 · 重点舆情']
     ]
     for (const [id, section] of expected) {
       const preset = BYPASS_PRESETS.find((candidate) => candidate.id === id)
@@ -88,7 +88,15 @@ describe('预置声明的形状', () => {
       expect(preset!.section, `${id} 分组`).toBe(section)
       // 常驻：侧栏能看见（2026-12-11 改口，不再「现建现用」）。
       expect(preset!.seedOnStartup, `${id} 应常驻`).toBe(true)
+      // 相等断言：小弟的组 = 主人那只的组（不是「以主人开头」）。
+      const owner = BYPASS_PRESETS.find((candidate) => candidate.id === (id.startsWith('ox-') ? 'zodiac-ox' : 'zodiac-monkey'))
+      expect(preset!.section).toBe(owner!.section)
     }
+    // 生成物里不许出现任何「 · 小弟」结尾的组；组数 === 12 个模块组。
+    expect(BYPASS_PRESETS.filter((preset) => (preset.section ?? '').endsWith(' · 小弟'))).toEqual([])
+    const modules = new Set(BYPASS_PRESETS.filter((preset) => preset.seedOnStartup !== undefined || preset.id.startsWith('zodiac-'))
+      .map((preset) => preset.section).filter((section): section is string => section !== undefined))
+    expect(modules.size).toBe(12)
   })
 
   it('chief 的 prefix = 护栏 + 主理人职责段 + 共用写法（每一条都逐条包含）', () => {

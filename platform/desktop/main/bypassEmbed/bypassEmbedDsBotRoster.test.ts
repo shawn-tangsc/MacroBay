@@ -181,6 +181,37 @@ describe('建角色：成功路径', () => {
     expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length + avatarCount)
   })
 
+  it('旧名 bot 按名字认领并改名（尾青 → 青尾），不新建第二只', async () => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = vi.fn(async (_input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const parsed = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      bodies.push(parsed)
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+    const all = buildRosterPlans({ sharedWriting: '共用写法段落' })
+    const fetchPlan = all.find((plan) => plan.id === 'zodiac-monkey-fetch')!
+    const digestPlan = all.find((plan) => plan.id === 'zodiac-monkey-digest')!
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [fetchPlan, digestPlan],
+      existingNames: ['尾青', '墨尾 · 提炼'],
+      existingBots: [
+        { id: 'session-old-fetch', name: '尾青', instructions: fetchPlan.instructions, section: fetchPlan.section, hidden: true },
+        { id: 'session-digest', name: '墨尾 · 提炼', instructions: digestPlan.instructions, section: digestPlan.section, hidden: true }
+      ],
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(outcome.failure).toBeUndefined()
+    // 尾青 被认领并改名成 青尾；墨尾 名字已对，不该有动作。
+    const renames = bodies.filter((call) => call.endpoint === 'update-bot' && typeof call.payload.name === 'string')
+    expect(renames).toHaveLength(1)
+    expect(renames[0]!.payload).toEqual({ id: 'session-old-fetch', name: '青尾 · 取数' })
+    expect(bodies.some((call) => call.endpoint === 'create-bot')).toBe(false)
+    expect(outcome.created.map((entry) => entry.id)).toContain('zodiac-monkey-fetch:rename')
+  })
+
   it('已有角色分组不对 → 只发一条 update-bot(section)，别的一字不动', async () => {
     const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
     const fetchImpl = vi.fn(async (_input: string | URL, init?: RequestInit) => {

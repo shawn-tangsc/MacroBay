@@ -119,6 +119,8 @@ export type DsBotRosterPlan = {
   instructions: string
   /** 侧栏分组名；不传就不动它。 */
   section?: string
+  /** 改名前的旧显示名：认领时先按这些名字找，找到就改名（不改 id），找不到才新建。 */
+  previousNames?: readonly string[]
 }
 
 /**
@@ -197,6 +199,7 @@ export function buildRosterPlans(input: {
       ...((image) => (image === undefined ? {} : { avatarImage: image }))(readRosterAvatarImage(id)),
       model: BYPASS_DS_BOT_MODEL,
       ...(preset.section === undefined ? {} : { section: preset.section }),
+      ...(preset.previousNames === undefined ? {} : { previousNames: preset.previousNames }),
       instructions: buildRosterInstructions({
         persona: preset.personaPrefix,
         sharedWriting: input.sharedWriting,

@@ -118,8 +118,8 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     title: role.title,
     description: role.description,
     // 三种壳目录：生肖 `zodiac/`、专职写手 `writer/`、小弟 `deputy/`。
-    // **按角色类型判，不按 id 前缀**：小弟的 id 也是 `zodiac-` 开头（zodiac-monkey-fetch），
-    // 前缀会把它们指到 `zodiac/monkey-fetch`——2026-12-11 构建就红在这里。
+    // **按角色类型判，不按 id 前缀**：小弟的 id 也共用生肖前缀，前缀会把它们指到 `zodiac/*`——
+    // 2026-12-11 构建就红在这里（壳其实在 deputy/）。
     seedModule: role.groupKind === 'deputy'
       ? `./agents/agents/deputy/${role.agentId}`
       : role.agentId.startsWith('publish-writer-')

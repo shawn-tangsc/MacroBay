@@ -33,6 +33,24 @@ import { createProductAgentSeed as createOxSeed } from './zodiac/ox'
  */
 const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
 
+describe('小弟命名：名＋姓，姓随主人（用户 2026-12-11）', () => {
+  it('申猴=尾、丑牛=角、巳蛇=鳞；名字以姓开头即红', () => {
+    const surnameOf: Record<string, string> = { 'zodiac-monkey': '尾', 'zodiac-ox': '角', 'zodiac-snake': '鳞' }
+    for (const role of deputyRoles) {
+      const surname = surnameOf[role.ownerAgentId ?? '']
+      expect(surname, `${role.agentId} 的主人不在这条规则里`).toBeDefined()
+      const name = role.zh
+      expect(name.startsWith(surname!), `${role.agentId} 把姓写在前面了（应为 名＋姓）`).toBe(false)
+      expect(name.endsWith(surname!), `${role.agentId} 姓不在第二个字`).toBe(true)
+      // title = 名 ＋ · ＋ 职责
+      expect(role.title.startsWith(`${name} · `), `${role.agentId} title 与名字不一致`).toBe(true)
+    }
+    // 具体两只：青尾 / 墨尾（不是 尾青 / 尾墨）
+    const monkey = deputyRoles.filter((role) => role.ownerAgentId === 'zodiac-monkey')
+    expect(monkey.map((role) => role.zh).sort()).toEqual(['墨尾', '青尾'])
+  })
+})
+
 describe('分组形态与分类（用户 2026-12-11）', () => {
   it('owner 跟主人同组、deputy 自成一组；分类是四值闭集', () => {
     for (const role of writerRoles) {

@@ -15,7 +15,7 @@
 
 import type { DsBotRosterPlan } from './bypassEmbedDsBotRoster'
 
-export type StaleSectionTarget = Readonly<{ id: string; botId: string; section: string }>
+export type StaleSectionTarget = Readonly<{ id: string; botId: string; section: string; from?: string }>
 
 export function staleSectionTargets(input: Readonly<{
   plans: readonly DsBotRosterPlan[]
@@ -33,7 +33,7 @@ export function staleSectionTargets(input: Readonly<{
     const bot = input.existing.find((candidate) => candidate.id === botId)
     if (bot === undefined) continue
     if (bot.section === plan.section) continue
-    stale.push({ id: plan.id, botId, section: plan.section })
+    stale.push({ id: plan.id, botId, section: plan.section, ...(bot.section === undefined ? {} : { from: bot.section }) })
   }
   return stale
 }

@@ -45,10 +45,12 @@ export type BypassPresetSpec = {
   section?: string
   /** false = 不建常驻 bot（小弟）；缺省按 true。 */
   seedOnStartup?: boolean
-  /** owner | deputy：小弟的侧栏组自成一组；生肖/写手没有这一列（= owner）。 */
+  /** owner | deputy：只影响语义标记；**分组一律跟主人同一组**（用户 2026-12-11）。 */
   groupKind?: 'owner' | 'deputy'
   /** DSH 内置出网工具（裸名）。 */
   builtinTools?: readonly ('web_fetch' | 'web_search')[]
+  /** 改名前的旧显示名（认领迁移用）。 */
+  previousNames?: readonly string[]
 }
 
 /**
@@ -109,6 +111,7 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
     ...(role.seedOnStartup === undefined ? {} : { seedOnStartup: role.seedOnStartup }),
     ...(role.groupKind === undefined ? {} : { groupKind: role.groupKind }),
     ...(role.builtinTools === undefined ? {} : { builtinTools: role.builtinTools }),
+    ...(role.previousNames === undefined ? {} : { previousNames: role.previousNames }),
     skillDir: role.skillDir,
     skillDirs: role.skillDirs,
     tools: role.tools

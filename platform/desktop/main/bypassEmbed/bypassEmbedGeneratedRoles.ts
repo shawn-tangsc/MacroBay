@@ -34,6 +34,8 @@ export type GeneratedBypassRole = Readonly<{
   groupKind?: 'owner' | 'deputy'
   /** DSH 内置出网工具（裸名，不是 mcp__macrobay__）。 */
   builtinTools?: readonly ('web_fetch' | 'web_search')[]
+  /** 改名前的旧显示名（认领迁移用）。 */
+  previousNames?: readonly string[]
   /** 这一档允许用的只读工具（产品能力目录里的 id；MCP 那一侧只映射只读，写工具根本不会出现）。 */
   tools: readonly string[]
 }>
@@ -84,6 +86,9 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
         : {}),
       ...((role as { groupKind?: unknown }).groupKind === 'owner' || (role as { groupKind?: unknown }).groupKind === 'deputy'
         ? { groupKind: (role as { groupKind: 'owner' | 'deputy' }).groupKind }
+        : {}),
+      ...(Array.isArray((role as { previousNames?: unknown }).previousNames)
+        ? { previousNames: Object.freeze([...((role as { previousNames: string[] }).previousNames)]) }
         : {}),
       ...(Array.isArray((role as { builtinTools?: unknown }).builtinTools)
         ? { builtinTools: Object.freeze([...((role as { builtinTools: ('web_fetch' | 'web_search')[] }).builtinTools)]) }
