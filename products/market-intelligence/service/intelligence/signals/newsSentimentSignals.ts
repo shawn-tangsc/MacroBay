@@ -150,7 +150,10 @@ export function newsSentimentEscalationSignalOf(row: NewsSentimentEscalationRow)
     severity: 'high',
     observedAt: row.publishedAt ?? row.createdAt,
     cadence: { kind: 'intraday', bucketMs: NEWS_SENTIMENT_BUCKET_MS },
-    values: {},
+    // 账本的证据形状**只收数字**，而且要求至少一项（`isValues` 的空对象会被判 shape-mismatch，
+    // 真机就是这样被拒的）。这里放这条升级自己真实的数：正文多少字、升级过几次。
+    // itemId 与失败码不进 values——它们已经在账本的 `change_hash`（`item:<id>`）与待升级表里。
+    values: { bodyChars: row.bodyChars ?? 0, attempts: row.attempts ?? 1 },
     dedupeKey: newsSentimentEscalationDedupeKey(row.itemId),
     readiness: 'available',
     triggerOwner: 'module-signal'

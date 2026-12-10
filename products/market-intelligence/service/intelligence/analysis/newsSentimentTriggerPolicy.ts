@@ -91,6 +91,10 @@ export type NewsSentimentEscalationRow = Readonly<{
   publishedAt?: string
   /** 写那一行的时刻（= 抓不到正文的那一刻），只用来判冷启动。 */
   createdAt: string
+  /** 正文多少字（账本证据只收数字，这两项就是这条升级放进去的数）。 */
+  bodyChars?: number
+  /** 这条升级被写过几次。 */
+  attempts?: number
 }>
 
 export type NewsSentimentEscalationDecision =

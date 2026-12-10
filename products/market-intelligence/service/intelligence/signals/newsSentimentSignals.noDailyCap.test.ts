@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
+import { queuedSignalEvidence, signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
 
 /**
  * 新闻线**不设每日次数上限**（用户 2026-12-09）：「为什么要加？我都说了要放开，我要观察问题。」
@@ -85,6 +86,8 @@ describe('正文缺失升级（待升级表 → 信号）', () => {
     itemId: `item-${index}`,
     publishedAt: '2026-12-09T09:00:00.000Z',
     createdAt: '2026-12-09T09:10:00.000Z',
+    bodyChars: 0,
+    attempts: 1,
     ...overrides
   })
 
@@ -108,6 +111,14 @@ describe('正文缺失升级（待升级表 → 信号）', () => {
     const signals = await withEscalations([escalation(1, { publishedAt: '2026-12-09T05:00:00.000Z' })]).query({ asOf: at })
     expect(signals).toHaveLength(1)
     expect(signals[0]!.signal.ruleId).toBe('body-missing')
+  })
+
+  it('produces evidence the ledger actually accepts — an empty values object was rejected on the real machine', async () => {
+    // 真机 2026-12-11：`SignalLedgerError: signal-evidence-shape-mismatch`。根因是账本证据要求
+    // values **至少一项数字**（`isValues`），而升级信号当时给的是 `{}`。这条用例就是那道闸。
+    const signals = await withEscalations([escalation(1)]).query({ asOf: at })
+    expect(Object.keys(signals[0]!.signal.values)).toEqual(expect.arrayContaining(['bodyChars', 'attempts']))
+    expect(() => signalEvidenceJson('queued', queuedSignalEvidence(signals))).not.toThrow()
   })
 
   it('emits nothing when the table is empty, and the leg simply does not exist when it is not wired', async () => {

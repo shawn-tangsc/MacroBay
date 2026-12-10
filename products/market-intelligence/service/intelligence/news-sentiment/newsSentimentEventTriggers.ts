@@ -44,9 +44,17 @@ export function newsSentimentEventTriggers(input: Readonly<{
         outcome = await send(newsSentimentEscalationSignalOf(row))
       } catch (error) {
         // 排队失败不许静默：这条升级下一次评分还会重写它，但那就不是「一次工作排一次」了。
+        // 只给一个码不够——真机那次 `signal-evidence-shape-mismatch` 就是从码上猜出来的；
+        // 这里把**送出去的形状**一并写下（严重度、时刻、证据里那几项数字），一眼看得出差在哪。
         emit({
           marker: 'MI_NEWS_ESCALATION_ENQUEUE_FAILED', itemId: row.itemId,
-          error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+          error: error instanceof Error ? `${error.name}:${error.message}` : String(error),
+          signalShape: {
+            ruleId: 'body-missing',
+            severity: 'high',
+            observedAt: row.publishedAt ?? row.createdAt,
+            valueKeys: ['bodyChars', 'attempts']
+          }
         })
         return
       }
