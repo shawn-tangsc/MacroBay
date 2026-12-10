@@ -132,6 +132,8 @@ export class ChannelInboundExecutionCoordinator {
       | { kind: 'unresolved'; replyToProviderMessageId: string }
       /** 每次入站都会回调一条：没有 replyTo 也要说一声，否则「为什么没解析」永远查不出。 */
       | { kind: 'no-reply-to' }) => void
+    /** 诊断出口（可选）：入站到投递之间每一处「不走了」都要留一行，不许静默。 */
+    log?: (event: string, fields?: Record<string, unknown>) => void
     runs?: ChannelDispatchRunRepository
     /** 失败原因码闭集之一；界面据此说人话。`dispatch-failed-unknown` 是**兜底**，不是解释。 */
     failureText?: (kind: 'run-failed' | 'run-interrupted', reason?: DispatchFailureReason) => string | Promise<string>
@@ -177,7 +179,11 @@ export class ChannelInboundExecutionCoordinator {
 
   private async executeSerial(claim: ChannelExecutionClaim): Promise<'completed' | 'failed' | 'deferred'> {
     const admitted = this.deps.inbound.admitDispatch(claim, this.now())
-    if (!admitted) return 'deferred'
+    if (!admitted) {
+      // 静默 deferred 是查不出丢件的那一类：谁没被受理、为什么没被受理，必须有一行。
+      this.deps.log?.('channel.dispatch.deferred', { dispatchId: claim.dispatchId, reason: 'admit-null' })
+      return 'deferred'
+    }
     let owner = claim
     let renewalFailed = false
     const heartbeat = this.startHeartbeat(() => {
@@ -296,6 +302,15 @@ export class ChannelInboundExecutionCoordinator {
         })
       }
       if (renewalFailed) return 'deferred'
+      if (external !== undefined && external.ok && answerText.trim() === '') {
+        // 外部应答源成功但一个字的正文都没有：这是「读者什么都收不到」最常见的一种，
+        // 而且投递层会按空输出跳过（不报错）。在这里点名，别让它只剩一行 skipped。
+        this.deps.log?.('channel.inbound-empty-answer', {
+          dispatchId: owner.dispatchId,
+          source: 'dsbot',
+          replyToProviderMessageId: replyTo ?? null
+        })
+      }
       const status = await this.deliverFinal(owner, admitted.conversationId, binding.agentId, answerText)
       if (this.deps.runs && status === 'delivered') this.deps.runs.markResult(owner.dispatchId, 'delivered', this.now())
       if (renewalFailed || status === 'unknown-after-send') return 'deferred'

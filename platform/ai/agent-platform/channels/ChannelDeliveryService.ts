@@ -85,6 +85,13 @@ export class ChannelDeliveryService {
       }
     }
     if (!output) {
+      // 空输出是最容易变成「投了但没人知道为什么没到」的一种：跳过也要留痕。
+      this.deps.log?.('channel.delivery.skipped', {
+        channelId: request.channelId,
+        conversationId: request.conversationId,
+        source: request.source,
+        reason: 'delivery-empty-output'
+      })
       this.deps.repository.finishSkipped(attempt, 'delivery-empty-output', now)
       return { status: 'skipped', attemptId: attempt.id, errorCode: 'delivery-empty-output' }
     }

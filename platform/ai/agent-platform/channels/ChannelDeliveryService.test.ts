@@ -29,6 +29,21 @@ describe('ChannelDeliveryService', () => {
     expect(database.connection.prepare('select count(*) as count from channel_delivery_attempts').get()).toEqual({ count: 1 })
   })
 
+  it('空正文按跳过收，并且留一行带原因的日志（不报错、也不静默）', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const { service, transport } = harness(true, undefined, undefined, { log: (event, fields) => logs.push({ event, fields }) })
+    const result = await service.deliver({
+      channelId: 'channel-a', agentId: 'agent-a', conversationId: 'conversation-a',
+      source: 'inbound-reply', sourceId: 'dispatch-a', text: '   ', executionClaim: { dispatchId: 'dispatch-a' }
+    } as never)
+    expect(result).toMatchObject({ status: 'skipped', errorCode: 'delivery-empty-output' })
+    expect(transport.send).not.toHaveBeenCalled()
+    expect(logs).toContainEqual({
+      event: 'channel.delivery.skipped',
+      fields: { channelId: 'channel-a', conversationId: 'conversation-a', source: 'inbound-reply', reason: 'delivery-empty-output' }
+    })
+  })
+
   it('returns the upstream message id, not just our attempt id', async () => {
     // 推送行要靠它把「我们发出去的那条」与来源角色对上；只记尝试 id 的话永远查不准。
     const { service, transport } = harness()

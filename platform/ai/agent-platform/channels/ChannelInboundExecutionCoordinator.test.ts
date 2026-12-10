@@ -565,3 +565,73 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
     endChannelTurn('d2')
   })
 })
+
+describe('入站不因为「引用查不到」而丢（2026-12-10 真机）', () => {
+  const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
+
+  function build(input: { replyContext: () => Promise<{ kind: 'resolved' | 'unresolved'; text: string }>; answer: (payload: unknown) => Promise<unknown> }) {
+    const runtime = { sendMessage: vi.fn() }
+    // 与真实投递一致：空正文按 skipped 收（这正是「读者什么都收不到」的那条路）。
+    const delivery = { deliverStreamFinal: vi.fn(async (request: { text: string }) => ({ status: request.text.trim() === '' ? 'skipped' : 'delivered' })) }
+    const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), fail: vi.fn(), markResult: vi.fn() }
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const coordinator = new ChannelInboundExecutionCoordinator({
+      inbound: {
+        admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"在吗"}'), keyRef: 'ref', keyRevision: 1 })),
+        getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
+        finalizeDispatch: vi.fn(() => true),
+        renewDispatchLease: vi.fn((value) => value)
+      } as never,
+      delivery: delivery as never,
+      cipher: { decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext, encrypt: async () => ({ ciphertext: new Uint8Array([1]), keyRef: 'ref', keyRevision: 1 }) } as never,
+      runtime: runtime as never,
+      runs: runs as never,
+      failureText: (kind: string, reason?: string) => `说明：${reason ?? kind}`,
+      onReplyTarget: () => undefined,
+      log: (event, fields) => logs.push({ event, fields }),
+      replyContext: input.replyContext as never,
+      answerSource: {
+        plan: () => ({ conversationKey: 'hash-a', execAllowed: true }),
+        answer: input.answer as never
+      }
+    })
+    return { coordinator, runtime, delivery, runs, logs }
+  }
+
+  it('引用一条我们查不到的旧消息 → 照常问祖师爷、照常投，只留一行 unresolved 审计', async () => {
+    const answer = vi.fn(async () => ({ ok: true, text: '这是回答' }))
+    const { coordinator, delivery } = build({
+      // 装配层对「查不到来源」就是回 unresolved + 引用原文，不是抛错也不是空。
+      replyContext: async () => ({ kind: 'unresolved', text: '<引用原文>旧消息</引用原文>' }),
+      answer
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect(answer).toHaveBeenCalledOnce()
+    expect(delivery.deliverStreamFinal).toHaveBeenCalledWith(
+      expect.objectContaining({ text: '这是回答' }), ['这是回答']
+    )
+  })
+
+  it('祖师爷成功但一个字都没写 → 留一行 inbound-empty-answer（别只剩 skipped）', async () => {
+    const { coordinator, logs } = build({
+      replyContext: async () => ({ kind: 'unresolved', text: 'x' }),
+      answer: async () => ({ ok: true, text: '   ' })
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('failed')
+    expect(logs.some((entry) => entry.event === 'channel.inbound-empty-answer')).toBe(true)
+  })
+
+  it('没被受理（admit 返回 null）→ 也留一行 deferred，不再静默', async () => {
+    const runtime = { sendMessage: vi.fn() }
+    const logs: Array<{ event: string }> = []
+    const coordinator = new ChannelInboundExecutionCoordinator({
+      inbound: { admitDispatch: vi.fn(() => null), getConversationBinding: vi.fn(), finalizeDispatch: vi.fn(), renewDispatchLease: vi.fn() } as never,
+      delivery: { deliverStreamFinal: vi.fn() } as never,
+      cipher: { decrypt: async () => new Uint8Array(), encrypt: async () => ({ ciphertext: new Uint8Array([1]), keyRef: 'ref', keyRevision: 1 }) } as never,
+      runtime: runtime as never,
+      log: (event) => logs.push({ event })
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('deferred')
+    expect(logs).toContainEqual({ event: 'channel.dispatch.deferred' })
+  })
+})

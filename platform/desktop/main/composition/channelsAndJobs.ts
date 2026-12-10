@@ -226,6 +226,8 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     runs: channelDispatchRuns,
     // 频道应答源：走旁路的「祖师爷」（用户 2026-12-06：本地 agent 退役，不再回落）。
     answerSource: createChannelAnswerSourceForChannels({ botName: CHANNEL_BOT_NAME }),
+    // 入站到投递之间每一处「不走了」都留一行（deferred / 空正文 / 引用查不到），丢了能查。
+    log: (event, fields) => log('info', event, fields ?? {}),
     // 只带图、没有配文：气泡给读者一句「收到」，模型另拿「只有引用、没有画面」的约束。
     attachmentsOnlyTurn: async (attachments) => channelAttachmentOnlyTurn((await settingsStore.get()).language, attachments),
     // 手机「回复某条推送」：把来源角色 + 原文作为事实交给默认角色判断（用户 2026-12-06）。
