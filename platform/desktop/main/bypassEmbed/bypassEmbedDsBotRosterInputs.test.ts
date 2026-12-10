@@ -156,6 +156,16 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
   })
 })
 
+describe('派活只有一个入口（2026-12-10 真机：workflow-unknown 之后它退回 delegate_work，读者收到一整段工作笔记）', () => {
+  it('失败时也不许改用 delegate_work 重派同一件活，过程稿不转给读者', () => {
+    expect(instructions).toContain('只有一个入口')
+    expect(instructions).toContain('不许用 `delegate_work`')
+    expect(instructions).toContain('不许在 `ask_bot` 失败之后改用它重派同一件活')
+    expect(instructions).toContain('读者收到的是一整段工作笔记')
+    expect(instructions).toContain('一律不转给读者')
+  })
+})
+
 describe('受理后的台词只在 instructions 里（2026-12-10 Chief：平台返回体不许长期硬写台词）', () => {
   it('祖师爷知道「已受理」后只回一句「已经安排」，异常说「这一单没有出稿：<人话原因>」', () => {
     expect(instructions).toContain('已受理')
