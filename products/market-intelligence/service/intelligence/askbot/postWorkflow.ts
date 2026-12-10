@@ -8,22 +8,19 @@ import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
- * 巳蛇发帖台（§13.3，产品侧工作流）：**程序驱动多轮问、投频道、落库**。
+ * 巳蛇发帖台（§13.3，产品侧工作流）：**分段问答**——每问只要一小段，程序按五段拼接。
  *
- * 平台只给原语：`ask` 问一句话拿正文、`deliver(text, part?, source?)` 投一段文本、`reportFailure`
- * 把「这单没出成」的原因交回平台。问几轮、投几次、落不落库，全在这一层。
+ * 为什么分段（用户 2026-12-10 定）：一次让它写全篇，它就会写成报告，而且长回答会被执行层
+ * 120 秒上限掐断。分段还有白捡的好处：段边界天然存在，`segmentPositions` 不用解析正文。
  *
- * 流程：
- * 1. **出稿闸 Q0**：封闭提问「能不能出稿」——以「能」开头进 Q1；以「不能」开头按驳回回报；
- *    两边都不是按「能出稿」兜底。分类只认「我们问的那句 + 它回的那个词」，**不解析正文**。
- * 2. **Q1 纯散文成稿**：不加任何前缀、不带标记；回来的正文原样投 `deliverable`。
- * 3. **正文末尾没有任何署名**（用户 2026-12-10「署名是最没用的」）：系统不追加，写手也不写。
- * 4. **Q2 追问过程**：原文写进记录；没拿到记 `processText: null`。
- * 5. **落库**：`work_key=askbot:<requestKey>`，一行；写失败不影响已投出去的稿。
+ * 问序：Q0 闸 → Q1 标题 → Q2 身份句 → Q3 事实 → Q4 观点 → Q5 预判 → Q6 钩子 →
+ * Q7 回执六项（固定标签行）→ Q8 过程（可选）。
+ * 每段空 → 重问一次 → 仍空 → `incomplete`，整单停、零投递。只判形状，不判内容好坏。
  *
- * 边界：异常一条都不投，只 `reportFailure` 一次（五类）；Q1 空＝没有可发的输出；重放不重复。
+ * 边界：驳回零投递；超长照发不截断（记录 `overLength:true`）；写库失败只记日志、不重投；
+ * 同 `requestKey` 重放不新增；正文末尾没有任何署名（系统也不追加）。
  */
-export const POST_FAILURE_CODES = ['q1-empty', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected', 'envelope-invalid'] as const
+export const POST_FAILURE_CODES = ['incomplete', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
 export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
 
 export type PostWorkflowOutcome =
@@ -31,7 +28,79 @@ export type PostWorkflowOutcome =
   | Readonly<{ status: 'failed'; code: PostFailureCode }>
   | Readonly<{ status: 'duplicate' }>
 
-export const POST_WORKFLOW_MAX_ASKS = 3
+/** Q0 重问 1 ＋ Q1–Q6 各 2 ＋ Q7 重问 1 ＋ Q8 1 ＝ 17（上限，成功一次通常 9 问）。 */
+export const POST_WORKFLOW_MAX_ASKS = 17
+
+/** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
+export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
+export type PostStyle = (typeof POST_STYLES)[number]
+
+const STYLE_GUIDE: Readonly<Record<PostStyle, string>> = Object.freeze({
+  qinglin: '这一篇用快讯写法：不铺垫、不展开机制，短句为主。',
+  molin: '这一篇用深度写法：从具体日期或名单进，讲机制与时间点，全篇 350–450 字。',
+  jinlin: '这一篇用盘口写法：数字打头、先判断后原因，机制落到日期。'
+})
+
+export const GATE_QUESTION = '这一单能不能出稿？只能回一个「能」字，或回「不能：原因」，不要写成稿、不要交半稿。'
+
+export const QUESTION_TITLE = '只写这篇帖子的标题一行：情绪冲击＋核心事件，≤20 个汉字；不要写正文、不要加引号或标签。'
+
+export const QUESTION_IDENTITY = '只写一句第一人称处境：这条新闻的关心者中的一员，一句话，不写头衔、不写自我介绍。'
+
+const QUESTION_FACT = '只写事实段：一句新闻＋关键数字，每个数带出处与时点；不写观点。'
+
+const QUESTION_OPINION = '只写观点段：一句判断＋一句为什么，不写小标题。'
+
+const QUESTION_FORECAST = '只写预判段：倾向＋接下来看哪个可核的点；无传导就写值得盯哪个节点。'
+
+const QUESTION_HOOK = '只写钩子：一个二选一问题，落在读者身上（手上的币、要不要动）；不喊单。'
+
+export const QUESTION_RECEIPT = '交回执六项，每行一条，必须是这些开头的六行：爆点：／判断：／依据：／反证：／失效条件：／身份：。只进记录，不进正文。'
+
+export const QUESTION_PROCESS = '把判断过程单独交我一份，只进记录、不进正文；没有就回空。'
+
+export const RECEIPT_LABELS = ['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const
+export type ReceiptLabel = (typeof RECEIPT_LABELS)[number]
+export type ReceiptFields = Readonly<Partial<Record<ReceiptLabel, string>>>
+
+/**
+ * Q3–Q6 的问句：版面只说写法（青鳞不铺垫、墨鳞给字数、金鳞数字打头），不新开一问。
+ */
+export function segmentQuestions(style?: PostStyle): Readonly<{
+  fact: string
+  opinion: string
+  forecast: string
+  hook: string
+}> {
+  const suffix = style === undefined ? '' : `\n（${STYLE_GUIDE[style]}）`
+  return Object.freeze({
+    fact: `${QUESTION_FACT}${suffix}`,
+    opinion: `${QUESTION_OPINION}${suffix}`,
+    forecast: `${QUESTION_FORECAST}${suffix}`,
+    hook: `${QUESTION_HOOK}${suffix}`
+  })
+}
+
+/**
+ * 回执按**固定标签行**拆（`爆点：` 等）。没有这些标签 → `parsed:false`，调用方整段进 processText
+ * 并记 `receipt-unparsed`；**不猜**。
+ */
+export function parseReceipt(text: string): Readonly<{ fields: ReceiptFields; parsed: boolean }> {
+  const fields: Partial<Record<ReceiptLabel, string>> = {}
+  let current: ReceiptLabel | undefined
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    if (line === '') continue
+    const match = /^(爆点|判断|依据|反证|失效条件|身份)[：:]\s*(.*)$/u.exec(line)
+    if (match?.[1] !== undefined) {
+      current = match[1] as ReceiptLabel
+      fields[current] = match[2] ?? ''
+      continue
+    }
+    if (current !== undefined) fields[current] = `${fields[current] ?? ''}\n${line}`.trim()
+  }
+  return Object.freeze({ fields: Object.freeze(fields), parsed: Object.keys(fields).length > 0 })
+}
 
 /** 留痕写口（表已建，见 `publishBoardStore`）：投递成功后才调用，失败只记日志、不重投。 */
 export type PublishBoardRecorder = Readonly<{
@@ -53,49 +122,13 @@ export type PublishBoardRecorder = Readonly<{
 }>
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
-const titleOf = (draft: string): string => draft.split('\n').find((line) => line.trim() !== '')?.trim() ?? ''
-
-/**
- * 出稿闸：**封闭提问**，只认「能」/「不能」两个开头。
- *
- * 为什么不用「正文首行加标记」那套：那等于逼模型按我们的分类交结构化文本，用户已否过同类
- * 做法；这里只问一个封闭问题，分类依据是「我们问的那句」和「它回的那一个词」，不读散文。
- */
-/**
- * 一次问完（用户 2026-12-10 定）：不再先问「能不能出稿」再问第二遍。
- *
- * 原来的两问在真机上暴露两个问题：①把最容易的一步单独问一次，等于白烧一轮，还让对方
- * 只回一个字；②第二问（真的写稿）经常被执行层 120 秒上限掐断，回来空串。
- * 现在只问一次——能出就直接给正文，出不了就按约定形状回一句「不能：原因」。
- */
-export function postQuestion(goal: string): string {
-  return [
-    '这一单要出的是一篇能直接发给读者的帖子。读者原话与素材如下：',
-    `「${goal}」`,
-    '能出稿：直接把正文写出来——第一行就是正文本身，纯文本，',
-    '不要写你的分析过程、判断依据、工作笔记或任何内部分节标题，也不要署名。',
-    '出不了这一单：只回一行「不能：<一句原因>」，不要写别的。'
-  ].join('\n')
-}
-
-/** 否定的约定形状：首行以「不能」开头。只认这一种，不读散文。 */
-export function isRefusal(answer: string): boolean {
-  const first = answer.trim().split('\n')[0] ?? ''
-  return first.trimStart().startsWith('不能')
-}
-
-export const QUESTION_TWO = '另外，把这一稿的判断过程单独交我一份，不进正文；没有就回空。'
-
-/**
- * `deliver(text, part?, source?)` 已由平台接上（提交 e0b78384b，逐层原样下传）。
- * `source_type` 用平台闭集里的 `agent-notify`（不开新产品档，否则会绕开内容去重的既有保证）。
- */
-export const POST_DELIVERY_SOURCE_TYPE = 'agent-notify'
 
 export function createPostWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
   /** 留痕写口；没注入就只记日志（发帖照常，记录缺一行）。 */
   board?: PublishBoardRecorder
+  /** 版面（写法档位）；不传就是中性问法。 */
+  style?: PostStyle
   now?: () => number
 }>): AskBotWorkflow {
   const handled = new Set<string>()
@@ -114,30 +147,95 @@ export function createPostWorkflow(input: Readonly<{
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
     }
 
-    // 一次问完：能出给正文，出不了按约定回「不能：原因」。
-    let answer: string
-    try {
-      answer = (await context.ask(postQuestion(context.goal))).trim()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('timeout')) return report('timeout')
-      if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) {
-        return report('target-unavailable', message)
+    async function ask(question: string): Promise<string | undefined> {
+      try {
+        return await context.ask(question)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        if (message.includes('timeout')) { await report('timeout'); return undefined }
+        if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) {
+          await report('target-unavailable', message)
+          return undefined
+        }
+        throw error
       }
-      throw error
     }
-    if (answer === '') return report('q1-empty')
-    if (isRefusal(answer)) return report('draft-rejected', answer)
-    const draft = answer
 
+    /** 一段：空 → 重问一次 → 仍空 → incomplete（整单停）。已报告过失败的直接 undefined。 */
+    async function segment(question: string): Promise<string | undefined> {
+      const first = await ask(question)
+      if (first === undefined) return undefined
+      if (first.trim() !== '') return first.trim()
+      const second = await ask(question)
+      if (second === undefined) return undefined
+      if (second.trim() !== '') return second.trim()
+      await report('incomplete')
+      return undefined
+    }
+
+    // Q0 闸：白名单，只认「能」。空 → 重问一次 → 仍空 → incomplete；其它一律驳回（原因原话）。
+    let gateAnswer = await ask(GATE_QUESTION)
+    if (gateAnswer === undefined) return
+    let gate = gateAnswer.trim()
+    if (gate === '') {
+      gateAnswer = await ask(GATE_QUESTION)
+      if (gateAnswer === undefined) return
+      gate = gateAnswer.trim()
+      if (gate === '') { await report('incomplete'); return }
+    }
+    if (gate !== '能') { await report('draft-rejected', gate); return }
+
+    const questions = segmentQuestions(input.style)
+    const title = await segment(QUESTION_TITLE)
+    if (title === undefined) return
+    const identity = await segment(QUESTION_IDENTITY)
+    if (identity === undefined) return
+    const fact = await segment(questions.fact)
+    if (fact === undefined) return
+    const opinion = await segment(questions.opinion)
+    if (opinion === undefined) return
+    const forecast = await segment(questions.forecast)
+    if (forecast === undefined) return
+    const hook = await segment(questions.hook)
+    if (hook === undefined) return
+
+    // 拼接：标题／事实（身份句并入事实段末）／观点／预判／钩子；段位置直接算出来。
+    const blocks = [
+      { segment: 'title', text: title },
+      { segment: 'fact', text: `${fact}\n${identity}` },
+      { segment: 'opinion', text: opinion },
+      { segment: 'forecast', text: forecast },
+      { segment: 'hook', text: hook }
+    ] as const
+    const segments: Array<Readonly<{ segment: string; start: number; end: number }>> = []
+    let cursor = 0
+    for (const block of blocks) {
+      segments.push(Object.freeze({ segment: block.segment, start: cursor, end: cursor + block.text.length }))
+      cursor += block.text.length + 2
+    }
+    const body = blocks.map((block) => block.text).join('\n\n')
+    const personaSentencePos = segments[1]!.start + fact.length + 1
+    const overLength = body.length > 280
 
     // 成稿**原样**投：不加署名、不加任何追加（用户 2026-12-10「署名是最没用的」）。
-    const posted = await context.deliver(draft, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
-    if (!posted.ok) return report('deliver-failed', posted.code)
+    const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
+    if (!posted.ok) { await report('deliver-failed', posted.code); return }
+
+    // 回执与过程：只进记录，**任何一次失败都不影响已经投出去的稿**（不 report、不重投）。
+    const receiptAnswer = await safeAsk(context, QUESTION_RECEIPT, 2)
+    const processAnswer = await safeAsk(context, QUESTION_PROCESS, 1)
+    const receipt = receiptAnswer === undefined ? undefined : parseReceipt(receiptAnswer)
+    const receiptUnparsed = receiptAnswer !== undefined && receipt !== undefined && !receipt.parsed
+    if (receiptUnparsed) {
+      console.warn(JSON.stringify({ marker: 'receipt-unparsed', requestKey: context.requestKey }))
+    }
+    const processText = [
+      receiptUnparsed ? receiptAnswer!.trim() : '',
+      processAnswer?.trim() ?? ''
+    ].filter((part) => part !== '').join('\n\n')
 
     // 留痕（设计 §5.34）：投递成功后才写——publish_post / version / attempt 各一行。
     // 写失败**不影响已经投出去的稿**：只记日志，不重投、不撤回；outcome 记 `record:'absent'`。
-    // 同一 requestKey 重放：post 唯一键撞上就继续，版本与尝试各自幂等。
     if (input.board !== undefined && context.caller.sessionId !== undefined) {
       try {
         const postId = context.requestKey
@@ -148,13 +246,24 @@ export function createPostWorkflow(input: Readonly<{
         } catch (error) {
           if (!String(error).includes('UNIQUE constraint failed')) throw error
         }
+        const fields = receipt?.parsed === true ? receipt.fields : {}
         input.board.appendVersion({
           postId,
           version,
-          title: titleOf(draft),
-          bodyJson: JSON.stringify({ paragraphs: draft.split(/\n{2,}/u) }),
-          bodyText: draft,
-          contentHash: sha256Hex(draft),
+          title,
+          bodyJson: JSON.stringify({ paragraphs: blocks.map((block) => block.text) }),
+          bodyText: body,
+          contentHash: sha256Hex(body),
+          segmentPositionsJson: JSON.stringify(input.style === undefined
+            ? { segments, overLength, length: body.length }
+            : { segments, overLength, length: body.length, style: input.style }),
+          personaSentencePos,
+          personaText: fields['身份'] ?? identity,
+          ...(fields['判断'] === undefined ? {} : { judgment: fields['判断'] }),
+          ...(fields['爆点'] === undefined ? {} : { hookPoint: fields['爆点'] }),
+          ...(fields['失效条件'] === undefined ? {} : { invalidation: fields['失效条件'] }),
+          ...(fields['依据'] === undefined ? {} : { opinionSourceJson: JSON.stringify({ text: fields['依据'] }) }),
+          ...(fields['反证'] === undefined ? {} : { counterEvidenceJson: JSON.stringify({ text: fields['反证'] }) }),
           origin: 'writer',
           editor: 'writer',
           now: at
@@ -170,19 +279,11 @@ export function createPostWorkflow(input: Readonly<{
       }
     }
 
-    // 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
-    let processText = (await context.ask(QUESTION_TWO)).trim()
-    let asks = 2
-    if (processText === '' && asks < POST_WORKFLOW_MAX_ASKS) {
-      asks += 1
-      processText = (await context.ask(QUESTION_TWO)).trim()
-    }
-
-    // 落库：交付不等记录——写失败只记日志，不撤回、不重派。
+    // 工作日志：过程与「拆不出的回执」都只进记录。
     const record: AskBotRecord = {
       kind: 'post',
       processText: processText === '' ? null : processText,
-      deliverable: draft,
+      deliverable: body,
       botName: context.botName,
       requestKey: context.requestKey,
       at: input.now?.() ?? Date.now()
@@ -197,3 +298,23 @@ export function createPostWorkflow(input: Readonly<{
     }
   }
 }
+
+/** 记录用追问：失败/空都不影响投递，只回收文本（Q7 最多问两次、Q8 一次）。 */
+async function safeAsk(context: AskBotWorkflowContext, question: string, attempts: number): Promise<string | undefined> {
+  let last: string | undefined
+  for (let index = 0; index < attempts; index += 1) {
+    try {
+      last = await context.ask(question)
+    } catch {
+      return last
+    }
+    if (last.trim() !== '') return last
+  }
+  return last
+}
+
+/**
+ * `deliver(text, part?, source?)` 已由平台接上（提交 e0b78384b，逐层原样下传）。
+ * `source_type` 用平台闭集里的 `agent-notify`（不开新产品档，否则会绕开内容去重的既有保证）。
+ */
+export const POST_DELIVERY_SOURCE_TYPE = 'agent-notify'

@@ -152,7 +152,7 @@ describe('十二生肖智能体', () => {
         expect(persona, role.agentId).toContain('不得套用')
         expect(persona, role.agentId).toContain('形态硬约束')
         // 两轮交付的形态也在旁路 persona 里（DS Bot 读的是这一份）。
-        expect(persona, role.agentId).toContain('只能回一个「能」字')
+        expect(persona, role.agentId).toContain('每问只交那一段')
       } else {
         expect(persona, role.agentId).not.toContain('不得套用')
         expect(persona, role.agentId).not.toContain('形态硬约束')
@@ -243,7 +243,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不写「我起了一卦」「我这边收到一条」')
     expect(write).toContain('不是转发的频道')
     // 用户 2026-12-10「署名是最没用的」：正文不挂来源标注行；防冒充那一半（不许是频道 bot）仍在。
-    expect(write).toContain('不写署名行')
+    expect(write).toContain('正文末尾没有任何署名')
     expect(write).toContain('不许是频道 bot')
     expect(write).not.toContain('观潮 · 今日帖')
     expect(write).not.toContain('观潮编辑部')
@@ -323,23 +323,23 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('查完写回执六项')
     // 用户 2026-12-10：派单改成两轮问答——Q1 的答案手机原样投出（只交正文、纯文本），Q2 只交判断过程。
     // 每条都断正文里唯一的那句（「不写署名」在 R118 里也有，所以断「署名由殿侧在成稿之后单独加」）。
-    // b07fe0d75 把交付形状改成「一次问完」并删掉两轮说法，断言漏改 → HEAD 一直是红的；这里对齐现文案。
-    expect(write).toContain('交付形状：一次问完')
-    expect(write).toContain('这一次只做一件事')
-    expect(write).toContain('纯文本，不带任何 markdown')
+    // 用户 2026-12-11：交付形状改成分段问答（Q0–Q8），每问只交那一段、程序拼接。
+    expect(write).toContain('交付形状：分段问答')
+    expect(write).toContain('每段只答那一段')
+    expect(write).toContain('纯文本')
     // 用户 2026-12-10：出不了就回一行「不能：原因」交回祖师爷（不投读者）；不写代号、不客套、不交半稿。
-    expect(write).toContain('出不了就回一行')
+    expect(write).toContain('不能：原因')
     expect(write).toContain('不写判据代号')
     expect(write).toContain('不写「抱歉」「稍后再试」')
-    expect(write).toContain('也不许交半稿')
-    expect(write).toContain('驳回的单不会再问这一轮')
+    expect(write).toContain('不许交半稿')
+    expect(write).toContain('拆不出标签')
     expect(write).toContain('不自己往频道投任何东西')
     expect(write).toContain('正文末尾没有任何署名')
     expect(write).toContain('自己再写一行署名')
     // 用户 2026-12-10 二次收口：交付形状改成「一次问完」——不再有「先答能、再等第二问」；正文不加任何前缀/标记。
-    expect(write).toContain('要么写正文，要么回一句「不能」')
-    expect(write).toContain('不要先答「能」再等第二问')
-    expect(write).toContain('第一行就是正文本身')
+    expect(write).toContain('闸（只认「能」）')
+    expect(write).toContain('程序按五段拼接')
+    expect(write).toContain('你回的那一段就是读者看到的那一段')
     expect(write).toContain('你那条必须自己干净、复制即发')
     // 回执统一六项（第六项身份），同一件事不许两个数：正反两条断言一起钉住。
     expect(write).toContain('六项必须齐')
@@ -430,8 +430,8 @@ describe('十二生肖智能体', () => {
     expect(agent.instructions).not.toContain('判断前提、因果链')
     expect(agent.instructions).not.toContain(ANALYST_SHARED_WRITING_HEADING)
     // 两轮问答那条也随 seed 一起进 instructions，老安装升级后才拿得到；驳回四步也在里面。
-    expect(agent.instructions).toContain('两轮问答')
-    expect(agent.instructions).toContain('只能回一个')
+    expect(agent.instructions).toContain('分段问答')
+    expect(agent.instructions).toContain('每问只交那一段')
     expect(agent.instructions).toContain('不自己往频道投任何东西')
     // 保留读者自己的设置：模型与头像不动。
     expect(agent.model).toBe(seededAgent.model)

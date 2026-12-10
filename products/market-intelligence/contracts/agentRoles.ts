@@ -58,13 +58,13 @@
  * v13（2026-12-10）：12 只生肖接入 Chief 定稿的人设（背景、擅长、语气、忌），正文住在
  * `agents/agents/zodiacPersonas.ts`；instructions 的第一句不再是「按顺序读三本」。
  *
- * v15（2026-12-11）：人设换成化形神兽那一版——神兽年龄＋化形年龄＋身高＋性别＋观内身份、
- * 软件里管哪个模块、背景与最强、性格与语气；「怎么写」退出 persona（归各角色 skill）；
- * instructions 末尾加一句「语气只管对话，产出按 skill」。上限 220 字。
+ * v15（2026-12-10）：交付形状改成「一次问完」——不再先问「能不能出稿」再问第二遍。
+ *
+ * v16（2026-12-11）：交付形状改成分段问答（Q0–Q8）——每问只交那一段、程序拼接。
  */
-export const AGENT_ROLE_COPY_REVISION = 15
+export const AGENT_ROLE_COPY_REVISION = 16
 
-export const AGENT_ROLE_SEED_VERSION = 19
+export const AGENT_ROLE_SEED_VERSION = 20
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -93,8 +93,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): 
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '8679f3f1',
-  previous: Object.freeze({ version: 18, digest: '63346aac' })
+  digest: '7f5e1de6',
+  previous: Object.freeze({ version: 19, digest: '8679f3f1' })
 })
 
 export type AgentRole = Readonly<{
