@@ -22,6 +22,7 @@ import { intelligenceAgentCapabilities } from './service/intelligence/agent-capa
 import { toManifestRegistrations } from './service/intelligence/agent-capabilities/toManifestRegistrations'
 import { marketIntelligenceSkills } from './contracts/agentSkills'
 import { marketIntelligenceAgents } from './contracts/productAgents'
+import { marketIntelligenceServiceRoutes } from './productServiceRoutes'
 
 /**
  * How long the same rule's notifications stay one record: two hours.
@@ -81,137 +82,7 @@ export const marketIntelligenceProductManifest = {
   routes: [],
   navigation: [],
   settingsSections: [],
-  serviceRoutes: [
-    // 示例模式的控制面：读状态与开关。数据面不登记新方法——示例数据按既有读取接口回放。
-    { method: 'intelligence.demo.getState' },
-    { method: 'intelligence.demo.setActive' },
-    ...Object.values(MARKET_ANALYSIS_IPC_METHODS).map(method => ({ method })),
-    // 情报这一族与上面同形：方法名只在 contracts/intelligenceIpcMethods.ts 写一次，注册器与基线同源。
-    ...Object.values(INTELLIGENCE_IPC_METHODS).map(method => ({ method })),
-    // 十二生肖殿只读三件（list / detail / activity）：写口不进 IPC。
-    ...Object.values(WORK_LOG_IPC_METHODS).map(method => ({ method })),
-    // 丑牛事业部成员名单只读一件：写口（建/改状态/归档）只在主进程，不进 IPC。
-    ...Object.values(OX_DIVISION_IPC_METHODS).map(method => ({ method })),
-    { method: 'intelligence.crossAsset.acquire' },
-    { method: 'intelligence.crossAsset.renew' },
-    { method: 'intelligence.crossAsset.release' },
-    { method: 'intelligence.crossAsset.refresh' },
-    { method: 'intelligence.crossAsset.getSourceConfiguration' },
-    { method: 'intelligence.crossAsset.testInterface' },
-    { method: 'intelligence.crossAsset.cancelInterfaceTest' },
-    { method: 'intelligence.crossAsset.query' },
-    { method: marketCalendarPublicPolicy.methods.refresh },
-    { method: marketCalendarPublicPolicy.methods.query },
-    // 未映射观测的月读：只读、无副作用，只在日历渲染里用（用户 2026-11-16 定）。
-    { method: marketCalendarPublicPolicy.methods.queryUnmappedMonth },
-    { method: marketCalendarPublicPolicy.methods.queryEventSourceWrites },
-    // 数值修订审计：只读、渲染专用（详情并列行）。
-    { method: marketCalendarPublicPolicy.methods.queryValueRevisions },
-    // 事件清单：只读、渲染专用（核对「每个事件去哪看官方发布」）。
-    { method: marketCalendarPublicPolicy.methods.queryEvents },
-    // 映射规则表：只读、渲染专用。
-    { method: marketCalendarPublicPolicy.methods.queryMappingRules },
-    // 标准码表整表：只读、渲染专用（弹框「码表」页签，244 行一次下发）。
-    { method: marketCalendarPublicPolicy.methods.queryCodeTable },
-    // 事件清单：只读、渲染专用（弹框「事件」页签：一场事件一行，不参与映射）。
-    { method: marketCalendarPublicPolicy.methods.queryEventList },
-    { method: marketCalendarPublicPolicy.methods.getCollectionFreshness },
-    { method: marketCalendarPublicPolicy.methods.refreshNow },
-    { method: macroMarketSnapshotPublicPolicy.method },
-    { method: dashboardFeedStatusPublicPolicy.method },
-    { method: macroRatesSnapshotPublicPolicy.method },
-    // 口径查询（设计 144）：只读，agent 侧按需问"这个数从哪来"。
-    { method: provenanceMethods.explainFigure },
-    { method: 'intelligence.getEvidenceExcerpt' },
-    { method: 'intelligence.getSourceHealth' },
-    { method: 'intelligence.macro.economicCalendar.getEventDetail' },
-    { method: 'intelligence.macro.economicCalendar.getProviderHealth' },
-    { method: 'intelligence.macro.economicCalendar.getProviderPageState' },
-    { method: 'intelligence.macro.economicCalendar.getProviderSchedule' },
-    { method: 'intelligence.macro.economicCalendar.importManualBlsIcs' },
-    { method: 'intelligence.macro.economicCalendar.previewManualBlsIcs' },
-    { method: 'intelligence.macro.economicCalendar.queryMonth' },
-    // 手动触发丑牛播报（用户 2026-12-04）：与自动播报同源，只送手机。
-    { method: 'intelligence.macro.economicCalendar.pushUpcomingToPhone' },
-    // AI 解读（R36 #34 第二半）：抽屉里先读、没有才请后端生成一次；两条都是只读写库/带成本的
-    // 显式请求，必须在封版清单里，否则 `seal()` 拒绝启动。
-    { method: 'intelligence.macro.economicCalendar.readEventInterpretation' },
-    { method: 'intelligence.macro.economicCalendar.requestEventInterpretation' },
-    { method: 'intelligence.macro.policyPath.read' },
-    // 三张关键指标卡的读数（只读）：按指标身份取最新一次已发布的值。
-    { method: 'intelligence.macro.indicator.read' },
-    { method: 'intelligence.syncRuns.list' },
-    { method: 'intelligence.syncRuns.aggregates' },
-    // The reader's own release time: every registered product method must be in this sealed
-    // baseline, in the order main registers it.
-    { method: 'intelligence.macro.economicCalendar.setReleaseTime' },
-    { method: 'intelligence.macro.economicCalendar.clearReleaseTime' },
-    // 人工录入（用户 2026-11-28）：读者自己填的市场预期与公布值，写入与清除各一条。
-    { method: 'intelligence.macro.economicCalendar.setManualValue' },
-    { method: 'intelligence.macro.economicCalendar.clearManualValue' },
-    { method: 'intelligence.macro.economicCalendar.refreshBlsEmploymentRelease' },
-    { method: 'intelligence.macro.economicCalendar.refreshFedFomcDecision' },
-    { method: 'intelligence.macro.economicCalendar.syncBlsEmploymentSchedule' },
-    { method: 'intelligence.macro.economicCalendar.runProviderNow' },
-    { method: 'intelligence.macro.economicCalendar.saveProviderProfile' },
-    { method: 'intelligence.macro.economicCalendar.testProviderConnection' },
-    { method: 'intelligence.dashboardSourceConnection.test' },
-    { method: 'intelligence.queryImpactTimeline' },
-    { method: 'intelligence.queryFundingRateHistory' },
-    { method: 'intelligence.queryOpenInterestHistory' },
-    { method: 'intelligence.queryLongShortRatio' },
-    { method: 'intelligence.queryLiquidationMapReference' },
-    { method: 'intelligence.queryFootprintDensity' },
-    { method: 'intelligence.queryMarketDivergence' },
-    { method: 'intelligence.queryModuleSignalRead' },
-    { method: 'intelligence.queryCapitalConditionsSnapshot' },
-    { method: 'intelligence.queryFearGreedSnapshot' },
-    { method: 'intelligence.querySentimentOptionsCard' },
-    { method: 'intelligence.queryCockpitReadings' },
-    { method: 'intelligence.queryCockpitExtras' },
-    { method: 'intelligence.dailyBriefing.getToday' },
-    { method: 'intelligence.dailyBriefing.list' },
-    { method: 'intelligence.dailyBriefing.get' },
-    { method: 'intelligence.dailyBriefing.listAttempts' },
-    { method: 'intelligence.dailyBriefing.regenerate' },
-    { method: 'intelligence.dailyBriefing.publishToPhone' },
-    { method: 'intelligence.dailyBriefing.getProgress' },
-    { method: 'intelligence.dailyBriefing.getSettings' },
-    { method: 'intelligence.dailyBriefing.saveSettings' },
-    { method: 'intelligence.dailyBriefing.getStorageState' },
-    { method: 'intelligence.dailyBriefing.retryUpgrade' },
-    { method: 'intelligence.dailyBriefing.deletePeriod' },
-    // 期配置自己的四个方法：读、加、改、删。启动自检按这张清单比注册结果，缺一条就拒绝启动——
-    // 这次漏登记的症状是"应用起不来"，而只有用户会撞到，所以顺序也排在一起便于下次核对。
-    { method: 'intelligence.dailyBriefing.listPeriods' },
-    { method: 'intelligence.dailyBriefing.createPeriod' },
-    { method: 'intelligence.dailyBriefing.updatePeriod' },
-    { method: 'intelligence.dailyBriefing.removePeriod' },
-    { method: 'intelligence.queryRelatedEvents' },
-    { method: 'intelligence.querySentimentSeries' },
-    { method: 'intelligence.querySentimentSnapshot' },
-    { method: 'intelligenceSources.getHealth' },
-    { method: 'intelligenceSources.getPageState' },
-    { method: 'intelligenceSources.revealCredential' },
-    { method: 'intelligenceSources.setCalendarEnabled' },
-    { method: 'intelligenceSources.getSettingsView' },
-    { method: 'intelligenceSources.getAgentView' },
-    { method: 'intelligenceSources.getPanelView' },
-    { method: 'intelligenceSources.listDefinitions' },
-    { method: 'intelligenceSources.listProfiles' },
-    { method: 'intelligenceSources.replayWindow' },
-    { method: 'intelligenceSources.runNow' },
-    { method: 'intelligenceSources.saveProfile' },
-    { method: 'intelligenceSources.setEnabled' },
-    { method: 'intelligenceSources.testConnection' },
-    { method: 'intelligenceSources.testCredentials' },
-    { method: 'intelligenceTranslation.getModuleStatus' },
-    { method: 'intelligenceTranslation.getSettings' },
-    { method: 'intelligenceTranslation.getStatus' },
-    { method: 'intelligenceTranslation.queueMissing' },
-    { method: 'intelligenceTranslation.retryFailed' },
-    { method: 'intelligenceTranslation.saveSettings' }
-  ],
+  serviceRoutes: marketIntelligenceServiceRoutes,
   tools: [
     { id: 'get_market_analysis_context', title: '市场分析上下文', description: '读取带时间边界的市场分析事实。', module: './tools/market-analysis-context' },
     { id: 'get_macro_market_snapshot', title: '美元与黄金快照', description: '读取美元指数与黄金的最新水平及窗口变化。', module: './tools/macro-market-snapshot' },

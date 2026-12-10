@@ -441,7 +441,11 @@ describe('market-intelligence product bootstrap', () => {
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.runProviderNow,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderHealth,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderSchedule,
-      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.testProviderConnection
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.testProviderConnection,
+      // 丑牛补采三件（用户 2026-12-10）：注册顺序在末尾，manifest 同源。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestCalendarBackfill,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillState,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill
     ])
     expect(manifestMacroMethods).toEqual([
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail,
@@ -451,6 +455,10 @@ describe('market-intelligence product bootstrap', () => {
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth,
+      // 丑牛补采三件（用户 2026-12-10）：清单里紧跟月查询。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillState,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestCalendarBackfill,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill,
       // 手动触发丑牛播报（用户 2026-12-04）：与注册顺序同源，紧跟月查询。
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readEventInterpretation,
