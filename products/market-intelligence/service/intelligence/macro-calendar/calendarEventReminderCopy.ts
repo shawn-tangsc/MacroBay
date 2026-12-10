@@ -1,6 +1,9 @@
 import type { NotificationContentByLanguage } from '@platform/notifications/contracts/notificationContracts'
 
-import type { CalendarBroadcastCandidate } from './calendarReleaseBroadcast'
+import {
+  calendarBroadcastInterpretationMaxChars, type CalendarBroadcastCandidate,
+  type CalendarBroadcastInterpretationText
+} from './calendarReleaseBroadcast'
 
 /**
  * 丑牛播报的**徽记与名字，只此一处**（用户 2026-12-04）：自动播报与手动「未来 24 小时发到手机」
@@ -80,6 +83,7 @@ export function renderCalendarBroadcastSentence(input: Readonly<{
       title: item.title,
       ...(item.category === undefined ? {} : { category: item.category }),
       ...(item.official === undefined ? {} : { official: item.official }),
+      ...(item.interpretationText === undefined ? {} : { interpretationText: item.interpretationText }),
       language,
       timeZone: input.timeZone,
       /** 时刻与「还有多久」只在首行写一次（用户 2026-12-04）。 */
@@ -129,6 +133,8 @@ export function renderCalendarBroadcastEventLine(input: Readonly<{
   /** 给了就写「还有多久」；自动播报的时间只写在首行，所以那里不传。 */
   remainingMinutes?: number
   official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
+  /** 已出稿的解读正文（按语言各取各的）：单独一行拼在读数之后，超长按唯一上限截断。 */
+  interpretationText?: CalendarBroadcastInterpretationText
   language: 'zh-CN' | 'en-US'
   timeZone: string
   /** 整批播报时：这一行不写时刻（首行已经写过一次）。 */
@@ -144,7 +150,15 @@ export function renderCalendarBroadcastEventLine(input: Readonly<{
   if (kind !== undefined) parts.push(kind)
   const page = calendarBroadcastOfficialText(input.official, language)
   if (page !== undefined) parts.push(page)
-  return parts.join(' · ')
+  const line = parts.join(' · ')
+  /** 只取**这一种语言**的正文：另一种语言的正文不顶替，缺了就是这一段不出现。 */
+  const ownText = input.interpretationText?.[language]
+  if (ownText === undefined) return line
+  /** 解读另起一行（不并进读数那串）；超长留前 N 字 + `…`，N 只读一处常量。没有就不出现。 */
+  const clipped = ownText.length > calendarBroadcastInterpretationMaxChars
+    ? `${ownText.slice(0, calendarBroadcastInterpretationMaxChars)}…`
+    : ownText
+  return `${line}\n${language === 'zh-CN' ? '解读' : 'Interpretation'}：${clipped}`
 }
 
 /** 官网那一段的三种写法；没有官网来源时**不返回任何东西**（调用方不画这一段）。 */

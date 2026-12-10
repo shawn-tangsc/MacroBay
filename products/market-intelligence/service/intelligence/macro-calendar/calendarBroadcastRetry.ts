@@ -36,6 +36,8 @@ export type CalendarBroadcastRetryDeps = Readonly<{
   recordBroadcast: NonNullable<CalendarEventReminderDeps['recordBroadcast']>
   now: () => string
   timeZone: () => string
+  /** 按（事件键, 语言）取已出稿的解读正文：与自动播报同一个读口。 */
+  interpretationTextOf?: (eventKey: string, language: 'zh-CN' | 'en-US') => string | undefined
 }>
 
 export type CalendarBroadcastRetryUnavailableReason =
@@ -99,7 +101,7 @@ export async function retryCalendarBroadcastBatch(
     scheduledAt: target.scheduledAt,
     offsetMinutes,
     remainingMinutes: calendarBroadcastRemainingMinutes(scheduledMs, nowMs),
-    items: calendarBroadcastItemsOf(group),
+    items: calendarBroadcastItemsOf(group, deps.interpretationTextOf),
     dedupeKey: calendarBroadcastDedupeKey({ scheduledAt: target.scheduledAt, offsetMinutes,
       ...(latest.countryCode === undefined ? {} : { countryCode: latest.countryCode }) })
   })

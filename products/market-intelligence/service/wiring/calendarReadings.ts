@@ -9,6 +9,7 @@ import { eventTypeNameByCode, nameByMetricKey, nameForMetricKey, registeredSourc
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import { readReadyInterpretationText } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
 import type { WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { calendarValueKey } from '../intelligence/macro-calendar/macroCalendarManualValues'
 import { webBackfillAlternates } from '../intelligence/macro-calendar/marketCalendarWebBackfill'
@@ -396,6 +397,10 @@ export function wireCalendarReadings(input: Readonly<{
     database: input.database,
     isHolidaySourceEnabled: () => dayNotesSourceEnabled,
     recordBroadcast: (row) => broadcastLog.record(row),
+    /**
+     * 播报里带已出稿的解读（用户 2026-12-11）：按（事件键, 语言）各查一次，缺了那一段就不出现。
+     */
+    interpretationTextOf: (eventKey, language) => readReadyInterpretationText(input.database, { eventKey, locale: language }),
     // 单档错过补 `skipped` 行之前先问「这一批记过没有」（已发过的档位不再补「错过」）。
     hasBroadcastRecorded: (idPrefix) => broadcastLog.hasAnyFor(idPrefix),
     readOptionExpiryDayList: optionExpiryDayList })

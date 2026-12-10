@@ -107,6 +107,8 @@ export function registerCalendarEventReminder(input: Readonly<{
   recordBroadcast?: (row: CalendarBroadcastLogWrite) => void
   /** 这一批记过没有（`auto:<dedupeKey>` 前缀）：单档错过补行前先问，已发过的不再补「错过」。 */
   hasBroadcastRecorded?: (idPrefix: string) => boolean
+  /** 按（事件键, 语言）取已出稿的解读正文（用户 2026-12-11）：不传＝这一路没接，不带解读也不写占位。 */
+  interpretationTextOf?: (eventKey: string, language: 'zh-CN' | 'en-US') => string | undefined
 }>): CalendarEventReminderWiring {
   const now = input.now ?? (() => new Date().toISOString())
   const settings = input.settings
@@ -204,6 +206,7 @@ export function registerCalendarEventReminder(input: Readonly<{
     timeZone: input.timeZone,
     readDayTypeSources: createDayTypeSourceReader(input),
     ...(input.recordBroadcast === undefined ? {} : { recordBroadcast: input.recordBroadcast }),
+    ...(input.interpretationTextOf === undefined ? {} : { interpretationTextOf: input.interpretationTextOf }),
     log: (line) => {
       console.log(JSON.stringify({ marker: 'MI_CALENDAR_REMINDER', ...line }))
     }

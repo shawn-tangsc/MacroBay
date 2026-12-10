@@ -503,3 +503,36 @@ describe('日期类播报的端到端接线（Chief 12-04）', () => {
   })
 })
 })
+
+/**
+ * 解读进播报（用户 2026-12-11）：按语言各取各的正文；另一种语言的正文绝不许顶替。
+ */
+describe('播报正文带解读：按语言各取各的', () => {
+  const candidate = {
+    scheduledAt: '2026-12-10T13:30:00.000Z', offsetMinutes: 60 as const, remainingMinutes: 60,
+    dedupeKey: 'k',
+    items: [{
+      eventKey: 'uuid-cpi-yoy', title: 'CPI 年率',
+      interpretationText: { 'zh-CN': '美国11月CPI同比为3.7%。' } as const
+    }]
+  }
+
+  it('中文有正文 → 中文那版出现「解读：…」；英文没有 ready 行 → 不出现，也不拿中文顶替', () => {
+    const rendered = renderCalendarBroadcastSentence({ candidate, timeZone: 'Asia/Shanghai' })
+    expect(rendered['zh-CN']!.body).toContain('解读：美国11月CPI同比为3.7%。')
+    expect(rendered['en-US']!.body).not.toContain('美国11月CPI同比为3.7%。')
+    expect(rendered['en-US']!.body).not.toContain('Interpretation')
+  })
+
+  it('两语都有时各是各的（同一段不许同时填进两种语言）', () => {
+    const bilevel = {
+      ...candidate,
+      items: [{ eventKey: 'uuid-cpi-yoy', title: 'CPI 年率',
+        interpretationText: { 'zh-CN': '美国11月CPI同比为3.7%。', 'en-US': 'US CPI rose 3.7% y/y.' } }]
+    }
+    const rendered = renderCalendarBroadcastSentence({ candidate: bilevel, timeZone: 'Asia/Shanghai' })
+    expect(rendered['zh-CN']!.body).toContain('解读：美国11月CPI同比为3.7%。')
+    expect(rendered['en-US']!.body).toContain('Interpretation：US CPI rose 3.7% y/y.')
+    expect(rendered['en-US']!.body).not.toContain('美国11月CPI同比')
+  })
+})

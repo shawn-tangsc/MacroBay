@@ -60,6 +60,8 @@ export type CalendarEventReminderDeps = Readonly<{
   readSettings: () => CalendarReminderSettingsRead
   /** 未来窗口内的事件；**读不到时给 unavailable**，调用方不许把它当成「没有」。 */
   readEvents: () => CalendarReminderEventRead
+  /** 按（事件键, 语言）取已出稿的解读正文（用户 2026-12-11）：不传＝这一路没接，就不带解读，也不写占位。 */
+  interpretationTextOf?: (eventKey: string, language: 'zh-CN' | 'en-US') => string | undefined
   submit: (request: NotificationSubmitRequest) => Promise<unknown>
   now: () => string
   /** 读者设置时区；**只用于显示**，判断只认 UTC。 */
@@ -197,7 +199,8 @@ export function registerCalendarEventReminderJob(
     const selection = selectCalendarReleaseBroadcasts({
       events: eventsRead.events,
       settings,
-      now: deps.now()
+      now: deps.now(),
+      ...(deps.interpretationTextOf === undefined ? {} : { interpretationTextOf: deps.interpretationTextOf })
     })
     for (const [reason, count] of Object.entries(selection.skipped)) {
       if (count > 0) deps.log?.({ kind: 'skipped', reason: reason as CalendarReminderSkipReason, count })

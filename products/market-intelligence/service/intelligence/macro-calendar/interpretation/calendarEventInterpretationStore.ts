@@ -88,3 +88,23 @@ export function writeCalendarInterpretation(database: DatabaseSync, row: Calenda
   )
   return Number(result.changes) > 0
 }
+/**
+ * **按事件键取已出稿的正文**（用户 2026-12-11）：播报拼行用这一处，只认 `ready`。
+ *
+ * 存储身份是标准表事件的 UUID（`cfaada183`），所以播报事件拿自己的 `eventKey` 直接问，
+ * 不需要换算。取不到（没出稿 / 只有失败行 / 没有行）一律 `undefined`——调用方据此**不出现**
+ * 任何占位，绝不写「解读生成中」。
+ */
+export function readReadyInterpretationText(database: DatabaseSync, input: Readonly<{
+  eventKey: string; locale: CalendarInterpretationLocale
+}>): string | undefined {
+  try {
+    const row = database.prepare(
+      `select text from ${table} where event_key = ? and locale = ? and state = 'ready'
+         order by generated_at desc limit 1`
+    ).get(input.eventKey, input.locale) as { text: string | null } | undefined
+    return typeof row?.text === 'string' && row.text.trim() !== '' ? row.text : undefined
+  } catch {
+    return undefined
+  }
+}

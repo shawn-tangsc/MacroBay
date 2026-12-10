@@ -97,6 +97,8 @@ export function buildCalendarManualBroadcast(input: Readonly<{
   triggeredAt?: string
   /** 窗口内的日期类事实（同一天并成一行）：不传＝这一路没接，不是「没有」。 */
   dayTypes?: readonly CalendarManualDayType[]
+  /** 按（事件键, 语言）取已出稿的解读正文：与自动播报同一个读口。 */
+  interpretationTextOf?: (eventKey: string, language: 'zh-CN' | 'en-US') => string | undefined
 }>): CalendarManualBroadcast {
   const nowMs = Date.parse(input.now)
   if (!Number.isFinite(nowMs)) return { state: 'none', reason: 'nothing-in-window' }
@@ -159,8 +161,8 @@ export function buildCalendarManualBroadcast(input: Readonly<{
         eventKey: event.eventKey, title, scheduledAt: event.scheduledAt!,
         remainingMinutes: calendarBroadcastRemainingMinutes(scheduledMs, nowMs),
         line: {
-          'zh-CN': manualEventLine(event, 'zh-CN', input.timeZone),
-          'en-US': manualEventLine(event, 'en-US', input.timeZone)
+          'zh-CN': manualEventLine(event, 'zh-CN', input.timeZone, input.interpretationTextOf),
+          'en-US': manualEventLine(event, 'en-US', input.timeZone, input.interpretationTextOf)
         }
       }
     })), ...shownDayTypes]
@@ -230,14 +232,18 @@ export function buildCalendarManualBroadcast(input: Readonly<{
 function manualEventLine(
   event: CalendarBroadcastEvent,
   language: 'zh-CN' | 'en-US',
-  timeZone: string
+  timeZone: string,
+  interpretationTextOf?: (eventKey: string, language: 'zh-CN' | 'en-US') => string | undefined
 ): string {
+  const text = interpretationTextOf?.(event.eventKey, language)?.trim()
+  const interpretationText = text === undefined || text === '' ? undefined : { [language]: text }
   return renderCalendarBroadcastEventLine({
     scheduledAt: event.scheduledAt!,
     title: event.countryName === undefined
       ? displayNameOf(event) : `${displayNameOf(event)} · ${event.countryName}`,
     ...(event.category === undefined ? {} : { category: event.category }),
     ...(event.official === undefined ? {} : { official: event.official }),
+    ...(interpretationText === undefined ? {} : { interpretationText }),
     language,
     timeZone,
     omitInstant: true

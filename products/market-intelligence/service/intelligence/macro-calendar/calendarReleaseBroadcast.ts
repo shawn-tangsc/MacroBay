@@ -100,6 +100,11 @@ export type CalendarBroadcastItem = Readonly<{
   category?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'
   /** 官网三态：自动播报每一行也要带它（与手动播报共用同一个拼行函数）。 */
   official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
+  /**
+   * 这一条发布已出稿的解读正文，**按语言各取各的**（用户 2026-12-11）：某语言没有 ready 行就缺那一段，
+   * 另一语言照常出，绝不拿另一种语言的正文顶替，也不用空串冒充。
+   */
+  interpretationText?: CalendarBroadcastInterpretationText
 }>
 
 export type CalendarBroadcastCandidate = Readonly<{
@@ -200,9 +205,35 @@ export function broadcastOffsetsFor(
  *
  * 自动播报与「复盘区再试一次」共用它：两处各拼一遍，迟早一处带官网、一处不带。
  */
-export function calendarBroadcastItemsOf(group: readonly CalendarBroadcastEvent[]): readonly CalendarBroadcastItem[] {
+/**
+ * 播报里解读正文的长度上限（**唯一一处**）：超长留前 N 字 + `…`，自动与手动都读它。
+ */
+export const calendarBroadcastInterpretationMaxChars = 120 as const
+
+/** 播报里的解读正文：两种语言各自可有可无（缺了就是不出现这一段）。 */
+export type CalendarBroadcastInterpretationText = Readonly<{
+  'zh-CN'?: string
+  'en-US'?: string
+}>
+
+export type CalendarBroadcastLanguage = 'zh-CN' | 'en-US'
+
+export function calendarBroadcastItemsOf(
+  group: readonly CalendarBroadcastEvent[],
+  /** 按（事件键, 语言）取已出稿的正文；没注入或取不到就不带这一语言那一段。 */
+  interpretationTextOf?: (eventKey: string, language: CalendarBroadcastLanguage) => string | undefined
+): readonly CalendarBroadcastItem[] {
   const items: CalendarBroadcastItem[] = []
   const seen = new Set<string>()
+  /** 两语各查一次；空串不是正文（没出稿就是没有），不给这一段。 */
+  const readInterpretation = (eventKey: string): CalendarBroadcastInterpretationText | undefined => {
+    const zh = interpretationTextOf?.(eventKey, 'zh-CN')?.trim()
+    const en = interpretationTextOf?.(eventKey, 'en-US')?.trim()
+    const text: { 'zh-CN'?: string; 'en-US'?: string } = {}
+    if (zh !== undefined && zh !== '') text['zh-CN'] = zh
+    if (en !== undefined && en !== '') text['en-US'] = en
+    return text['zh-CN'] === undefined && text['en-US'] === undefined ? undefined : text
+  }
   for (const event of group) {
     if (seen.has(event.eventKey)) continue
     seen.add(event.eventKey)
@@ -211,7 +242,9 @@ export function calendarBroadcastItemsOf(group: readonly CalendarBroadcastEvent[
       title: event.countryName === undefined
         ? displayNameOf(event) : `${displayNameOf(event)} · ${event.countryName}`,
       ...(event.official === undefined ? {} : { official: event.official }),
-      ...(event.category === undefined ? {} : { category: event.category })
+      ...(event.category === undefined ? {} : { category: event.category }),
+      ...(readInterpretation(event.eventKey) === undefined
+        ? {} : { interpretationText: readInterpretation(event.eventKey)! })
     })
   }
   return items
@@ -221,6 +254,8 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
   events: readonly CalendarBroadcastEvent[]
   settings: Pick<CalendarReminderSettings, 'enabled'>
   now: string
+  /** 按（事件键, 语言）取已出稿的解读正文：到点自动播报与手动重发共用同一个读口。 */
+  interpretationTextOf?: (eventKey: string, language: CalendarBroadcastLanguage) => string | undefined
 }>): CalendarBroadcastSelection {
   const candidates: CalendarBroadcastCandidate[] = []
   const skipped: Partial<Record<CalendarBroadcastSkipReason, number>> = {}
@@ -262,7 +297,7 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
       : [CALENDAR_BROADCAST_SINGLE_OFFSET_MINUTES]
     const remainingMs = scheduledMs - nowMs
     // 同一批里同名对象只列一行（两个月的查询会各带回一次）——拼法只有 `calendarBroadcastItemsOf` 一处。
-    const items = calendarBroadcastItemsOf(group)
+    const items = calendarBroadcastItemsOf(group, input.interpretationTextOf)
     /** 单档只有一次机会：窗放宽到 15 分钟；四档四次机会，仍 5 分钟（放大到 15 会让相邻档重叠）。 */
     const singleSlot = offsets.length === 1
     const windowMs = singleSlot ? CALENDAR_BROADCAST_SINGLE_WINDOW_MS : CALENDAR_BROADCAST_WINDOW_MS
