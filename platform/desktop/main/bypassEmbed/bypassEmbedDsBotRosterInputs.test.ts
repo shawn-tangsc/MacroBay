@@ -156,11 +156,14 @@ describe('G3：成稿类问题「落点在读者、不在行情」（2026-12-10�
   })
 })
 
-describe('派活默认走老路（2026-12-10 决定：ask_bot 未验通，先回退 delegate_work）', () => {
-  it('默认 delegate_work；如实说明可能带工作笔记；ask_bot 不在真机上用', () => {
-    expect(instructions).toContain('**默认用 `delegate_work`**')
+describe('派活分工（2026-12-10 最终口径）：流程活走 ask_bot，咨询转达走 delegate_work', () => {
+  it('两类写清：workflow=post 只给「让巳蛇写帖」；问一句、转达用 delegate_work', () => {
+    expect(instructions).toContain('`mcp__macrobay__ask_bot` + `workflow:post`')
+    expect(instructions).toContain('今天只有「让巳蛇写一篇帖子」')
+    expect(instructions).toContain('**只是问它一句、转达一句** → `delegate_work`')
     expect(instructions).toContain('可能带工作笔记')
-    expect(instructions).toContain('`ask_bot` 暂时**不要在真机上用**')
+    // 旧说法要清干净：delegate_work 不是「被冷落的老路」，ask_bot 也不是「暂不要用」。
+    expect(instructions).not.toContain('ask_bot` 暂时**不要在真机上用**')
   })
 
   it('读数/现状/身份自己答；拿不到就说拿不到，不许编理由', () => {
