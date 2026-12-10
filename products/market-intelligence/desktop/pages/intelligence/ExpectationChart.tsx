@@ -45,6 +45,14 @@ export type ExpectationEvent = Readonly<{ at: string; label: string; changeBp: n
 
 const PANEL_ORDER: readonly PolicyPathOutcome[] = ['hike-25', 'hike-50-plus', 'no-change', 'cut-25', 'cut-50-plus']
 
+/** 图例里名字与日期之间的分隔：只有这一处，别在拼接处各写一个。 */
+const LEGEND_SEPARATOR = ' · '
+
+/** 会议日的 `MM-DD`：日期本身就是日历日，不按时刻换时区（换时区会让 12-09 变成 12-08）。 */
+function shortMeetingDate(value: string): string {
+  return value.length >= 10 ? value.slice(5, 10) : value
+}
+
 export type ExpectationChartText = Readonly<{
   aria: string
   /** 五档的短名，与政策卡同一套词（`policyText.shortOutcomes`）。 */
@@ -56,7 +64,10 @@ export type ExpectationChartText = Readonly<{
   /** 图例只放名字+日期，解释进图注（界面设计 2026-12-10 签字）。 */
   legendCurrent: string
   legendFollowing: string
+  /** 宽档图注：两句版（实线＝本场、虚线＝下一场）。 */
   seriesNote: string
+  /** 窄档只说画着了的那条：窄档不画本场线，写成两句就是错的。 */
+  seriesNoteNarrow: string
   /** <3 点时只显示当前值 + 这一句，不画线。 */
   justOpened: string
   /** 源是通的、但这一场盘口刚开市：替代「无历史可比」。 */
@@ -140,6 +151,19 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
 
   if (!points.length) return <div className="mk-plot__stage" />
   const followingLast = following?.points[following.points.length - 1]
+  /**
+   * 宽档图例的两项：名字来自文案键，日期取当次快照里那两场会议的实际日期。
+   * 窄档不画横排图例（只留图上一行小字）：本就没有本场线，列两场反而误导。
+   */
+  const followingMeetingDate = following?.meetingDate ?? meetingDates?.[1]
+  const legendItems = geometry.narrow ? [] : [
+    ...(meetingDates?.[0] === undefined
+      ? []
+      : [{ key: 'current', label: `${text.legendCurrent}${LEGEND_SEPARATOR}${shortMeetingDate(meetingDates[0])}` }]),
+    ...(followingMeetingDate === undefined
+      ? []
+      : [{ key: 'following', label: `${text.legendFollowing}${LEGEND_SEPARATOR}${shortMeetingDate(followingMeetingDate)}` }])
+  ]
 
   const selected = selection ? selectable.find((item) => item.index === selection.index) : undefined
   const panelPoint = selection ? points[geometry.binObservation[selection.index]!] : undefined
@@ -251,16 +275,30 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
             </text>
           </g>
         })}
+        {/* 宽档图例：两条线各是哪一场、哪一天。只放名字+日期，解释进图注。 */}
+        {legendItems.length === 0
+          ? null
+          : <text className="mk-plot__legend" x={L} y={T0 - 6} fontSize={11} fill="var(--muted)">
+            {legendItems.map((item, index) => <tspan key={item.key} dx={index === 0 ? 0 : 16}>{item.label}</tspan>)}
+          </text>}
         {geometry.meetingMarks.map((mark) => <g key={`meeting-${mark.date}`}>
           <line className="mk-plot__meeting-day" x1={mark.x} y1={T0} x2={mark.x} y2={geometry.H - B}
             stroke="var(--border)" strokeWidth={1} strokeDasharray="2 4" opacity={0.55} />
-          <text x={mark.x} y={geometry.H - B + 16} fontSize={9} fill="var(--muted)" textAnchor="middle">
+          {/* 标签在竖线顶端：底行整行留给日期轴，两者不会再抢同一 baseline。 */}
+          <text className="mk-plot__meeting-label" x={mark.x} y={T0 - 4} fontSize={9} fill="var(--muted)"
+            textAnchor="middle">
             {mark.date.slice(5)}
           </text>
         </g>)}
-        {/* 窄档只画下一场：图例退成图上一行小字（界面设计 2026-12-10）。 */}
+        {/* 窄档只画下一场：图例退成图上一行小字，且只写虚线那半句（本场线不画）。 */}
         {geometry.narrow && geometry.hasFollowing
           ? <text className="mk-plot__series-note" x={L} y={T0 - 4} fontSize={9} fill="var(--muted)">
+            {text.seriesNoteNarrow}
+          </text>
+          : null}
+        {/* 宽档图注：两句版落在图底部一行（顶栏已被图例占满，不能和它叠字）。 */}
+        {!geometry.narrow && geometry.hasFollowing
+          ? <text className="mk-plot__series-note" x={L} y={geometry.H - 4} fontSize={9} fill="var(--muted)">
             {text.seriesNote}
           </text>
           : null}
@@ -278,7 +316,7 @@ export function ExpectationChart({ points, following, meetingDates, events, heig
         })}
         {geometry.labels.map((label) => <text key={label.label} x={label.x.toFixed(1)} y={T0 + 10} fontSize={9.5}
           textAnchor="start" fill="var(--accent)">{label.label}</text>)}
-        {geometry.dates.map((date) => <text key={date.at} x={date.x.toFixed(1)} y={geometry.H - B + 16} fontSize={9}
+        {geometry.dates.map((date) => <text className="mk-plot__axis-date" key={date.at} x={date.x.toFixed(1)} y={geometry.H - B + 16} fontSize={9}
           fill="var(--muted)" textAnchor={date.anchor}>{date.label}</text>)}
         {selected ? <g className="mk-plot__cross">
           <line x1={selected.x} y1={T0} x2={selected.x} y2={geometry.H - B} stroke="var(--accent)" strokeWidth={1} opacity={0.45} />

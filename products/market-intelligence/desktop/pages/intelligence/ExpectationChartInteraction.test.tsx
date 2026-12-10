@@ -24,6 +24,7 @@ const text: ExpectationChartText = {
   legendCurrent: '本场会议',
   legendFollowing: '下一场会议',
   seriesNote: '实线＝本场会议，虚线＝下一场会议',
+  seriesNoteNarrow: '虚线＝下一场会议',
   justOpened: '盘口刚开',
   notComparable: '这一场盘口刚开市，还没有可比的历史'
 }

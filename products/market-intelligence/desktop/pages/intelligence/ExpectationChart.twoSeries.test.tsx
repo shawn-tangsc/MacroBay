@@ -7,6 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 import { ExpectationChart, type ExpectationChartText, type ExpectationPoint } from './ExpectationChart'
+import { B, L, T0 } from './expectationChartGeometry'
 import { ExpectationPanel } from './ExpectationPanel'
 import type { PolicyPathCardText } from './PolicyPathCard'
 
@@ -28,6 +29,7 @@ const text: ExpectationChartText = {
   legendCurrent: '本场会议',
   legendFollowing: '下一场会议',
   seriesNote: '实线＝本场会议，虚线＝下一场会议',
+  seriesNoteNarrow: '虚线＝下一场会议',
   justOpened: '盘口刚开',
   notComparable: '这一场盘口刚开市，还没有可比的历史'
 }
@@ -127,11 +129,50 @@ describe('两场会议两条线', () => {
     expect(document.body.textContent).toContain('盘口刚开')
   })
 
+  it('宽档图例真的渲染：两场的名字与快照里的日期，落在绘图区上方', async () => {
+    await chart({ following: followingWithGap })
+    const legend = document.body.querySelector('.mk-plot__legend')
+    expect(legend).not.toBeNull()
+    // 名字来自文案键、日期来自这次快照的两场会议（不许写死）。
+    expect([...legend!.querySelectorAll('tspan')].map((span) => span.textContent))
+      .toEqual(['本场会议 · 11-21', '下一场会议 · 01-27'])
+    expect(legend!.getAttribute('x')).toBe(String(L))
+    expect(legend!.getAttribute('y')).toBe(String(T0 - 6))
+    expect(legend!.getAttribute('font-size')).toBe('11')
+  })
+
+  it('宽档图注仍是两句版，窄档只写虚线那半句', async () => {
+    await chart({ following: followingWithGap })
+    expect(document.body.querySelector('.mk-plot__series-note')?.textContent).toBe('实线＝本场会议，虚线＝下一场会议')
+  })
+
+  it('会议日标签挪到竖线顶端，与底行日期轴不再同一 baseline', async () => {
+    await chart({ following: followingWithGap })
+    const meetingLabels = [...document.body.querySelectorAll('.mk-plot__meeting-label')]
+    expect(meetingLabels.length).toBeGreaterThan(0)
+    for (const label of meetingLabels) {
+      // 竖线顶端在 T0；标签压在它上面，底行只剩日期轴。
+      expect(Number(label.getAttribute('y'))).toBe(T0 - 4)
+      expect(label.getAttribute('text-anchor')).toBe('middle')
+      expect(Number(label.getAttribute('y'))).toBeLessThan(T0)
+    }
+    const axisLabels = [...document.body.querySelectorAll('.mk-plot__axis-date')]
+    expect(axisLabels.length).toBeGreaterThan(0)
+    for (const label of axisLabels) {
+      // 日期轴留在底行：两者的 y 分处 T0 两侧，包围盒不可能相交。
+      expect(Number(label.getAttribute('y'))).toBe(240 - B + 16)
+      expect(Number(label.getAttribute('y'))).toBeGreaterThan(T0)
+    }
+  })
+
   it('窄档只画下一场那条，图例退成图上一行小字', async () => {
     await chart({ following: followingWithGap, width: 320 })
     expect(document.body.querySelectorAll('path.mk-plot__line').length).toBe(0)
     expect(document.body.querySelectorAll('path.mk-plot__line-following').length).toBeGreaterThan(0)
-    expect(document.body.querySelector('.mk-plot__series-note')?.textContent).toBe('实线＝本场会议，虚线＝下一场会议')
+    // 窄档不画本场线，那句「实线＝本场会议」就是错的：只留虚线那半句。
+    expect(document.body.querySelector('.mk-plot__legend')).toBeNull()
+    expect(document.body.querySelector('.mk-plot__series-note')?.textContent).toBe('虚线＝下一场会议')
+    expect(document.body.textContent).not.toContain('实线＝本场会议')
   })
 })
 

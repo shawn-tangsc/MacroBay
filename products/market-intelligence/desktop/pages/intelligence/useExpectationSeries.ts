@@ -65,6 +65,7 @@ export function expectationChartText(
     legendCurrent: text.rateLegendCurrent,
     legendFollowing: text.rateLegendFollowing,
     seriesNote: text.rateSeriesNote,
+    seriesNoteNarrow: text.rateSeriesNoteNarrow,
     justOpened: text.rateJustOpened,
     notComparable: text.rateNotComparable
   }
