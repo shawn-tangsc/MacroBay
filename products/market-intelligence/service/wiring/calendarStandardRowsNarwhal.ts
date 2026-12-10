@@ -15,6 +15,7 @@ import { waitForStartupFirstFrame } from './startupFirstFrameGate'
 
 import type { MacroCalendarProviderProfileStore } from '../intelligence/macro-calendar/macroCalendarProviderProfileStore'
 import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import { requeueWebBackfillAbsences } from '../intelligence/macro-calendar/marketCalendarWebBackfillAbsence'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
 
 /**
@@ -151,6 +152,20 @@ export function startCalendarStandardRows(input: Readonly<{
       ...(input.log === undefined ? {} : { log: input.log }),
       ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
     })
+    /**
+     * **存量治愈**（2026-12-10）：把「没手段」写成 `unavailable` 的那些队列行重开成 `pending`，
+     * 否则 `searchWeb` 修好后它们也不会再被派。幂等：第二次跑改 0 行；次数用满的行一条不动。
+     */
+    try {
+      const requeued = requeueWebBackfillAbsences(input.database, { nowMs: Date.now() })
+      if (requeued.backfill > 0 || requeued.metadata > 0) {
+        input.log?.('info', 'macro-calendar.web-backfill-absence-requeued',
+          { backfill: requeued.backfill, metadata: requeued.metadata })
+      }
+    } catch (error) {
+      input.log?.('warn', 'macro-calendar.web-backfill-absence-requeue-failed',
+        { message: error instanceof Error ? error.message : 'unknown' })
+    }
     input.log?.('info', 'macro-calendar.startup-migrations-ran', { durationMs: Date.now() - startedAt })
     input.reportStartupInventory?.()
     // 启动**不**扫全表回刷（架构师 2026-11-25）；但对「最近一次落地那一族」对齐一次——

@@ -188,8 +188,13 @@ async function dispatchRow(
     await input.members.settle({ memberId: member.memberId, outcome }, nowMs)
   }
 
-  const claimed = database.prepare(`update ${EVENTS} set status = 'running', attempts = attempts + 1,
-      last_attempt_at = ? where event_key = ? and field = ? and status = 'pending'`)
+  /**
+   * 认领只改状态、**不加次数**（2026-12-10，与值回补那条一致）：真正调用分析师之后由
+   * `recordWebMetadataAttempt` 加一次。以前两处都加，一次尝试记成两次——「上限 6 次」
+   * 实际上第 3 次就停手了。
+   */
+  const claimed = database.prepare(`update ${EVENTS} set status = 'running', last_attempt_at = ?
+    where event_key = ? and field = ? and status = 'pending'`)
     .run(attemptedAt, row.eventKey, row.field).changes
   if (Number(claimed) !== 1) return undefined
 

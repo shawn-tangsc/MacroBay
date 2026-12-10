@@ -8,6 +8,7 @@ import { standardRowToMarketEvent } from './marketCalendarStandardEventAdapter'
 import { selectLandedReleases } from '../signals/macroEventLandedNotifier'
 import { withoutWebBackfillActuals } from './marketCalendarWebBackfill'
 import { runWebBackfillTick, type WebBackfillAnalyst, type WebBackfillAnalystReply } from './marketCalendarWebBackfillDispatch'
+import { ensureWebBackfillTables } from './marketCalendarWebBackfill'
 import { createWebBackfillAnalystFromLookup } from './marketCalendarWebBackfillLookup'
 import type { CalendarReleaseValueLookup } from '../release-lookup/calendarReleaseValueLookup'
 
@@ -222,8 +223,43 @@ describe('检索口 → 调度认的三种结论（有值 / 网上没有 / 没�
       lookup: async () => ({ state: 'unavailable' as const, reason: 'host-hook-missing' as const })
     })
     await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst: analyst })
+    // 口径改过（2026-12-10）：没手段留 pending（可重试），只把细分原因写进 last_result。
     expect(db.prepare(`select status, last_result from mi_calendar_web_backfill where measure = 'actual'`).get())
-      .toMatchObject({ status: 'unavailable', last_result: 'host-hook-missing' })
+      .toMatchObject({ status: 'pending', last_result: 'host-hook-missing' })
+    db.close()
+  })
+})
+
+describe('「没手段」是可重试态：不占次数、不停手', () => {
+  it('tick 遇 no-means：行留 pending、attempts 不变、last_result 写细分码', async () => {
+    const db = database()
+    const analyst = createWebBackfillAnalystFromLookup({
+      lookup: async () => ({ state: 'unavailable' as const, reason: 'provider-not-ready' as const })
+    })
+    // 队列表由 tick 的 ensure 建；这里先建一次，好在派单之前读 attempts。
+    ensureWebBackfillTables(db)
+    const before = db.prepare(`select attempts from mi_calendar_web_backfill where measure = 'actual'`).get() as
+      { attempts: number } | undefined
+    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst: analyst })
+    const row = db.prepare(`select status, attempts, last_result from mi_calendar_web_backfill
+      where measure = 'actual'`).get() as { status: string; attempts: number; last_result: string }
+    expect(row).toMatchObject({ status: 'pending', attempts: before?.attempts ?? 0,
+      last_result: 'provider-not-ready' })
+    db.close()
+  })
+
+  it('手段恢复后同一行会被再派（不必等新事件）', async () => {
+    const db = database()
+    const noMeans = createWebBackfillAnalystFromLookup({
+      lookup: async () => ({ state: 'unavailable' as const, reason: 'search-disabled' as const })
+    })
+    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst: noMeans })
+    // 一小时后到点：换成「手段可用」的分析师，这一行应真的被派出去。
+    const askAnalyst = vi.fn(async () => foundReply())
+    await runWebBackfillTick(db, { now: () => minutesAfter(71), askAnalyst })
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    expect(db.prepare(`select status from mi_calendar_web_backfill where measure = 'actual'`).get())
+      .toMatchObject({ status: 'found' })
     db.close()
   })
 })
@@ -279,18 +315,25 @@ describe('端到端：到点 → 调检索 → 写回 → 显示标记、不发�
     db.close()
   })
 
-  it('没有可用手段：记 no-means、不按小时重试，24 小时后收期', async () => {
+  /**
+   * **口径改过（2026-12-10）**：`no-means` 以前落 `unavailable` 当成终态，`searchWeb` 修好后
+   * 那些行再也不会被派（真库 6~8 条卡死，读者点了没反应）。现在它留 `pending`：
+   * 一小时一拍继续试，**不占次数**（一次请求都没发），直到手段恢复或 24 小时收期。
+   */
+  it('没有可用手段：留 pending、一小时后再试、不占次数，24 小时后收期', async () => {
     const db = database()
     const askAnalyst = createWebBackfillAnalystFromLookup({ lookup: undefined })
     const first = await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst })
     expect(first.dispatched).toMatchObject({ result: 'no-means' })
-    expect(statusOf(db)).toBe('unavailable')
+    expect(statusOf(db)).toBe('pending')
     const attempts = db.prepare(`select result from mi_calendar_web_backfill_attempt`).all() as { result: string }[]
     expect(attempts.map((row) => row.result)).toEqual(['no-means'])
-    // 一小时后**不再调**（没手段就别空转）
+    expect(db.prepare(`select attempts from mi_calendar_web_backfill where measure = 'actual'`).get())
+      .toMatchObject({ attempts: 0 })
+    // 一小时后**再试一次**（不再空转写死，但仍只一拍一条）。
     await runWebBackfillTick(db, { now: () => minutesAfter(71), askAnalyst })
-    expect((db.prepare(`select count(*) n from mi_calendar_web_backfill_attempt`).get() as { n: number }).n).toBe(1)
-    // 满 24 小时：收期
+    expect((db.prepare(`select count(*) n from mi_calendar_web_backfill_attempt`).get() as { n: number }).n).toBe(2)
+    // 满 24 小时：收期。
     await runWebBackfillTick(db, { now: () => minutesAfter(24 * 60 + 1), askAnalyst })
     expect(statusOf(db)).toBe('expired')
     db.close()

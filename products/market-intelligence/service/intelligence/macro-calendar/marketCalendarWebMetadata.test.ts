@@ -86,16 +86,23 @@ describe('B：时间补齐的判据与写回', () => {
     expect(await store.get('evt-us-fomc')).toBeUndefined()
   })
 
-  it('没有检索手段：记 no-means 并停手（不按小时重试），也不冒充「查不到」', () => {
+  /**
+   * **口径改过（2026-12-10）**：`no-means` 以前落 `unavailable` 当终态，`searchWeb` 修好后这些行
+   * 再也不会被派（真库卡死 6~8 条）。现在它留 `pending`、`attempts` 不加（没发请求不算尝试），
+   * 一小时后到点照常再试；细分原因写进 `last_result`。
+   */
+  it('没有检索手段：留 pending（可重试）、不占次数、原因写细分码，不冒充「查不到」', () => {
     const database = new DatabaseSync(':memory:')
     ensureWebMetadataTable(database)
     enqueueWebMetadata(database, [{ eventKey: 'evt-us-fomc', field: 'release-time', metricKey: 'US.FOMC.2026-12-09',
       status: 'pending', attempts: 0, nextAttemptAt: '2026-12-09T12:00:00.000Z', enqueuedAt: '2026-12-09T11:00:00.000Z' }])
     recordWebMetadataAttempt(database, { eventKey: 'evt-us-fomc', field: 'release-time',
-      attemptedAt: '2026-12-09T12:00:00.000Z', result: 'no-means' })
-    const row = database.prepare(`select status, last_result from mi_calendar_web_metadata`).get()
-    expect(row).toMatchObject({ status: 'unavailable', last_result: 'no-means' })
-    expect(dueWebMetadata(database, Date.parse('2026-12-09T13:00:00.000Z'))).toHaveLength(0)
+      attemptedAt: '2026-12-09T12:00:00.000Z', result: 'no-means', detail: 'provider-not-ready' })
+    expect(database.prepare(`select status, attempts, last_result, next_attempt_at from mi_calendar_web_metadata`).get())
+      .toMatchObject({ status: 'pending', attempts: 0, last_result: 'provider-not-ready',
+        next_attempt_at: '2026-12-09T13:00:00.000Z' })
+    // 一小时后到点：仍在可派集合里（不再像以前那样永远不可派）。
+    expect(dueWebMetadata(database, Date.parse('2026-12-09T13:00:00.000Z'))).toHaveLength(1)
   })
 })
 

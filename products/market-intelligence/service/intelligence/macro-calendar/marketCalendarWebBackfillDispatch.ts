@@ -216,8 +216,12 @@ async function dispatchRow(
     if (input.members === undefined || member === undefined) return
     await input.members.settle({ memberId: member.memberId, outcome }, nowMs)
   }
-  const claimed = database.prepare(`update ${EVENTS} set status = 'running', attempts = attempts + 1,
-      last_attempt_at = ? where value_key = ? and measure = ? and status = 'pending'`)
+  /**
+   * 认领只改状态、**不加次数**（2026-12-10）：`no-means` 那次一个请求都没发，不该算一次尝试。
+   * 真正调用过分析师的各条出口各自记 `attempts + 1`（找到/拒绝/没找到/超时）。
+   */
+  const claimed = database.prepare(`update ${EVENTS} set status = 'running', last_attempt_at = ?
+    where value_key = ? and measure = ? and status = 'pending'`)
     .run(new Date(nowMs).toISOString(), row.valueKey, row.measure).changes
   if (Number(claimed) !== 1) return undefined
   const identity = identityOf(row.valueKey)
@@ -263,7 +267,9 @@ async function dispatchRow(
     }
     // 官方值这一轮到了 → 这条不必再找（再找也不能覆盖）。其余拒写按失败重试。
     if (written.reason === 'value-present') {
-      database.prepare(`update ${EVENTS} set status = 'found', last_result = 'value-present' where value_key = ? and measure = ?`)
+      // 这一支也真调过一次分析师（只是写入口拒了）：记一次尝试，别再靠认领那一步。
+      database.prepare(`update ${EVENTS} set status = 'found', last_result = 'value-present',
+          attempts = attempts + 1 where value_key = ? and measure = ?`)
         .run(row.valueKey, row.measure)
       await settleMember('done')
       return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const })
@@ -279,8 +285,13 @@ async function dispatchRow(
      * `last_result` 写**细分原因**（`host-hook-missing` / `search-disabled` / `not-authorized` /
      * `provider-not-ready`），不再只有一个 `no-means`——2026-12-10 那次「永远 no-means」就是因为它。
      */
-    database.prepare(`update ${EVENTS} set status = 'unavailable', last_result = ?
-      where value_key = ? and measure = ?`).run(reply.reason ?? 'no-means', row.valueKey, row.measure)
+    /**
+     * **保持 `pending`、不加次数**（2026-12-10）：没发请求不算尝试；手段修好后这一行还能被派，
+     * 不再像以前那样写成 `unavailable` 从此死掉。
+     */
+    database.prepare(`update ${EVENTS} set status = 'pending', last_result = ?, next_attempt_at = ?
+      where value_key = ? and measure = ?`)
+      .run(reply.reason ?? 'no-means', nextWebBackfillAttemptAt(attemptedAt), row.valueKey, row.measure)
     recordWebBackfillAttempt(database, {
       valueKey: row.valueKey, measure: row.measure, attemptedAt, result: 'no-means', elapsedMs
     })
@@ -318,7 +329,9 @@ function retryLater(database: DatabaseSync, row: WebBackfillRow, attemptedAt: st
     })
     return
   }
-  database.prepare(`update ${EVENTS} set status = 'pending', last_result = ?, last_domain = ?, next_attempt_at = ?
+  // 这一拍**真的调过分析师**（找到 / 没找到 / 出错）：算一次尝试。
+  database.prepare(`update ${EVENTS} set status = 'pending', attempts = attempts + 1,
+      last_result = ?, last_domain = ?, next_attempt_at = ?
     where value_key = ? and measure = ?`)
     .run(result, domain ?? null, next, row.valueKey, row.measure)
   recordWebBackfillAttempt(database, {

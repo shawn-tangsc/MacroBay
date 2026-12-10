@@ -143,13 +143,23 @@ export function recordWebMetadataAttempt(database: DatabaseSync, input: Readonly
    */
   const current = (database.prepare(`select attempts from ${webMetadataPolicy.table}
     where event_key = ? and field = ?`).get(input.eventKey, input.field) as { attempts?: number } | undefined)?.attempts ?? 0
+  /**
+   * **「没手段」不占次数、也不落终态**（2026-12-10）：以前 `no-means` 直接写 `unavailable`，
+   * 手段修好后这些行再也不会被派（真库 6~8 条卡死）。现在它保持 `pending`、一小时后重试，
+   * `attempts` 不加——一次请求都没发，不算一次尝试。
+   */
+  if (input.result === 'no-means') {
+    const nextAttemptAt = new Date(Date.parse(input.attemptedAt) + webMetadataPolicy.retryIntervalMs).toISOString()
+    database.prepare(`update ${webMetadataPolicy.table} set status = 'pending', last_attempt_at = ?,
+        last_result = ?, next_attempt_at = ?
+      where event_key = ? and field = ?`)
+      .run(input.attemptedAt, input.detail ?? input.result, nextAttemptAt, input.eventKey, input.field)
+    return
+  }
   const triesAfterThis = Number(current) + 1
-  const exhausted = input.result !== 'found' && input.result !== 'no-means' &&
-    triesAfterThis >= webMetadataPolicy.maximumAttempts
-  const stops = input.result === 'found' ? 'found'
-    : input.result === 'no-means' ? 'unavailable'
-      : exhausted ? 'unavailable' : 'pending'
-  const nextAttemptAt = input.result === 'found' || input.result === 'no-means' || exhausted
+  const exhausted = triesAfterThis >= webMetadataPolicy.maximumAttempts
+  const stops = input.result === 'found' ? 'found' : exhausted ? 'unavailable' : 'pending'
+  const nextAttemptAt = input.result === 'found' || exhausted
     ? input.attemptedAt
     : new Date(Date.parse(input.attemptedAt) + webMetadataPolicy.retryIntervalMs).toISOString()
   database.prepare(`update ${webMetadataPolicy.table} set status = ?, attempts = attempts + 1,

@@ -216,6 +216,45 @@ describe('手动触发补采：进的是自动那条队列', () => {
     database.close()
   })
 
+  /**
+   * **「没手段」不是终态**（2026-12-10 真机）：`searchWeb` 修好后，早先被写成
+   * `unavailable / no-means` 的行既不入队也不计数，读者点「补今天缺的」看起来像没反应。
+   * 现在手动点一次就重开，并且**算进 N**（N 是真入队数）。
+   */
+  it('`no-means` 的 unavailable 行：手动点一次重开成 pending，并算进 N', async () => {
+    const database = openDatabase()
+    const target = identity('US.FOMC.2026-12-09', 'fomc-a')
+    await requestCalendarBackfill(database, { identity: target, now: now() })
+    // 造出旧口径的存量形状：unavailable + 细分码，attempts 1。
+    database.prepare(`update mi_calendar_web_metadata set status = 'unavailable', attempts = 1,
+        last_result = 'host-hook-missing', next_attempt_at = ?`).run('2026-12-09T00:00:00.000Z')
+    database.prepare(`update mi_calendar_web_backfill set status = 'unavailable', attempts = 1,
+        last_result = 'search-disabled', next_attempt_at = ?`).run('2026-12-09T00:00:00.000Z')
+    const reopened = await requestCalendarBackfill(database, { identity: target,
+      now: new Date('2026-12-10T00:40:00.000Z') })
+    expect(reopened.enqueued).toBe(2)
+    const metadata = database.prepare(`select status, attempts, next_attempt_at from mi_calendar_web_metadata`).get() as
+      { status: string; attempts: number; next_attempt_at: string }
+    expect(metadata).toMatchObject({ status: 'pending', attempts: 1, next_attempt_at: '2026-12-10T00:40:00.000Z' })
+    expect(database.prepare(`select status from mi_calendar_web_backfill`).get())
+      .toMatchObject({ status: 'pending' })
+    database.close()
+  })
+
+  it('次数用满（`attempts-exhausted`）：手动点也不重开', async () => {
+    const database = openDatabase()
+    const target = identity('US.FOMC.2026-12-09', 'fomc-a')
+    await requestCalendarBackfill(database, { identity: target, now: now() })
+    // 次数还剩（2/6）：这样「不重开」只可能来自 last_result 那道判据，不是次数用完挡住的。
+    database.prepare(`update mi_calendar_web_metadata set status = 'unavailable', attempts = 2,
+        last_result = 'attempts-exhausted'`).run()
+    const again = await requestCalendarBackfill(database, { identity: target, now: now(), items: ['release-time'] })
+    expect(again.enqueued).toBe(0)
+    expect(database.prepare(`select status from mi_calendar_web_metadata where field = 'release-time'`).get())
+      .toMatchObject({ status: 'unavailable' })
+    database.close()
+  })
+
   it('标准表里没有这一条：拒绝（不给假入口），也不入队', async () => {
     const database = openDatabase()
     const state = calendarBackfillStateOf(database, { identity: identity('US.NOT.THERE', 'x'), nowMs: now().getTime() })

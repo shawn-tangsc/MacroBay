@@ -12,6 +12,7 @@ import {
 } from './marketCalendarWebMetadata'
 import { shouldBackfillOfficialSource } from './macroCalendarOfficialSourceOverrides'
 import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
+import { isRetryableAbsence } from './marketCalendarWebBackfillAbsence'
 import type { OxDivisionMemberStore } from './oxDivisionMemberStore'
 import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
 import {
@@ -217,12 +218,18 @@ function enqueueMetadata(database: DatabaseSync, row: StandardRow, field: WebMet
   const maximum = field === 'release-time'
     ? releaseTimeBackfillDurations.maximumAttempts
     : officialSourceBackfillDurations.maximumAttempts
-  const existing = database.prepare(`select status, attempts from ${webMetadataPolicy.table}
-    where event_key = ? and field = ?`).get(eventKey, field) as { status: string; attempts: number } | undefined
+  const existing = database.prepare(`select status, attempts, last_result from ${webMetadataPolicy.table}
+    where event_key = ? and field = ?`).get(eventKey, field) as
+    { status: string; attempts: number; last_result: string | null } | undefined
   if (existing !== undefined) {
-    // `found` 已经有结果、`unavailable` 是「没手段/次数用满」：都不再派，也不假装刚派了一条。
-    if (existing.status === 'found' || existing.status === 'unavailable') return 0
+    /**
+     * **「没手段」那一档要能重开**（2026-12-10）：以前 `unavailable` 一律 return 0，于是手段修好后
+     * 这些行既不入队、也不计入「已派 N 条」，读者看着就像「点了没反应」。现在只有
+     * `found`（已有结果）与**真终态**（次数用满 / 读者手填过）才拦；没手段的重开并计数。
+     */
+    if (existing.status === 'found') return 0
     if (remainingAttempts(existing.attempts, maximum) === 0) return 0
+    if (existing.status === 'unavailable' && !isRetryableAbsence(existing.status, existing.last_result)) return 0
     // 已在队里：把到点提到现在（读者按了一下，就是「现在去查」），不插第二行。
     database.prepare(`update ${webMetadataPolicy.table} set status = 'pending', next_attempt_at = ?
       where event_key = ? and field = ?`).run(now, eventKey, field)
@@ -238,18 +245,19 @@ function enqueueMetadata(database: DatabaseSync, row: StandardRow, field: WebMet
 function enqueueConsensus(database: DatabaseSync, row: StandardRow, now: string): number {
   ensureWebBackfillTables(database)
   const valueKey = `${row.countryCode}|${row.metricKey}|${row.periodKey}`
-  const existing = database.prepare(`select status, attempts from ${BACKFILL}
-    where value_key = ? and measure = 'consensus'`).get(valueKey) as { status: string; attempts: number } | undefined
+  const existing = database.prepare(`select status, attempts, last_result from ${BACKFILL}
+    where value_key = ? and measure = 'consensus'`).get(valueKey) as
+    { status: string; attempts: number; last_result: string | null } | undefined
   if (existing !== undefined) {
     /**
      * 已有值（`found`）时读者仍可点，走的是「核对」那条：把行重新打开一次。
      * 抓到的数与原值不同会被写入口拒成 `value-present`，并落成**并列显示**的那一条
      * （`readWebConsensusAlternates` 读它）——值不会被替换。
+     *
+     * 「没手段」那一档（`unavailable` + 四档细分码）同样可重开：手段修好后它不该永远死着。
      */
-    if (existing.status === 'found' && remainingAttempts(existing.attempts, webBackfillScope.maximumAttempts) === 0) {
-      return 0
-    }
     if (remainingAttempts(existing.attempts, webBackfillScope.maximumAttempts) === 0) return 0
+    if (existing.status === 'unavailable' && !isRetryableAbsence(existing.status, existing.last_result)) return 0
     database.prepare(`update ${BACKFILL} set status = 'pending', next_attempt_at = ?
       where value_key = ? and measure = 'consensus'`).run(now, valueKey)
     return 1
