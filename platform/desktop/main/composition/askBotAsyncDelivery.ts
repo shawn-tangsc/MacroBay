@@ -135,6 +135,11 @@ export type AskBotAsyncDeliveryResult = 'delivered' | 'origin-null' | 'duplicate
  */
 export type AskBotDeliveryPart = 'deliverable' | 'failure'
 
+/** 闭集外的 part 一律拒（不猜、不并进 deliverable）：写错档会让去重键互相顶掉。 */
+export function asAskBotDeliveryPart(value: string): AskBotDeliveryPart | null {
+  return value === 'deliverable' || value === 'failure' ? value : null
+}
+
 /**
  * 投出去之前**只看一眼、不改一个字**（2026-12-10）：
  * 手机按纯文本发，`**`/`##`/`---` 会原样露出；署名里若带「 · 20…」那是我们给旧副本留的后缀。
@@ -154,8 +159,7 @@ export async function deliverAskBotResult(input: {
   requestKey: string
   text: string
   /** 缺省成稿；状态栏与失败句由产品显式给，平台不猜。 */
-  /** 已知两类见 `AskBotDeliveryPart`；产品将来多条消息时可给别的值，键空间自动分开。 */
-  part?: string
+  part?: AskBotDeliveryPart
   /** 产品给的来源身份：原样进投递记录，不传就不带。`sourceType` 只用投递契约那个闭集。 */
   source?: Readonly<{ sourceType: ChannelDeliverySource; sourceId: string }>
   now?: number

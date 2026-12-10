@@ -13,7 +13,7 @@ import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { dshProcessAccess } from '../dsh/dshProcessAccess'
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { deliverAskBotResult, withAskOrigin } from './askBotAsyncDelivery'
+import { asAskBotDeliveryPart, deliverAskBotResult, withAskOrigin } from './askBotAsyncDelivery'
 import { createAskBotFailureReporter } from './askBotFailureWiring'
 
 /**
@@ -63,10 +63,17 @@ export async function provisionAskBotAfterReady(
     // 投递权归这里：直投回 origin 那条聊天。成稿/署名/失败句是三条不同事件，键按 `requestKey:part` 分开。
     // `duplicate` 算成功——那一份已经在手机上了，不许让产品以为没投出去而重来一遍。
     deliverAsync: async (input) => {
+      const part = asAskBotDeliveryPart(input.part)
+      if (part === null) {
+        // 闭集外不猜：并进 deliverable 会让两条消息互相顶掉去重键。
+        log('ask-bot-part-not-allowed', { requestKey: input.requestKey, part: input.part })
+        return { ok: false as const, code: 'part-not-allowed' }
+      }
       const result = await deliverAskBotResult({
         requestKey: input.requestKey,
         text: input.text,
-        part: input.part,
+        part,
+        ...(input.source === undefined ? {} : { source: input.source }),
         log: (event, fields) => log(event, fields)
       })
       return result === 'delivered' || result === 'duplicate'

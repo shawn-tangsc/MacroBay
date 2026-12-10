@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createChannelLateReplyDelivery } from '../../../ai/agent-platform/channels/channelLateReply'
 import { createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from '../bypassEmbed/bypassEmbedAskBot'
 import {
+  asAskBotDeliveryPart,
   askBotSinkFromDelivery,
   inspectDeliveryText,
   withAskOrigin,
@@ -120,7 +121,9 @@ describe('整链：workflow 派活 → 结果经频道出口直投', () => {
       invoke: captureOriginAtInvoke(async () => ({ ok: true as const, text: '帖子正文' })),
       callerContext: () => ({ sessionId: 'session-chief', dispatchId: 'dispatch-a' }),
       deliverAsync: async (input) => {
-        const result = await deliverAskBotResult({ requestKey: input.requestKey, text: input.text, part: input.part })
+        const part = asAskBotDeliveryPart(input.part)
+        if (part === null) return { ok: false, code: 'part-not-allowed' }
+        const result = await deliverAskBotResult({ requestKey: input.requestKey, text: input.text, part })
         return result === 'delivered' || result === 'duplicate' ? { ok: true } : { ok: false, code: result }
       },
       record: () => undefined
@@ -234,5 +237,29 @@ describe('投出去之前只看一眼（不拦、不改）', () => {
   it('署名并进成稿后不再单判：只保留 markdown 这条观察', () => {
     expect(inspectDeliveryText('**要点**\n---\n正文')).toMatchObject({ markdown: true })
     expect(inspectDeliveryText('正文\n\n—— 子鼠 · 市场状态 · 2026-12-10 05:45')).toEqual({ markdown: false })
+  })
+})
+
+describe('part 是闭集：两种已知档，其余一律拒', () => {
+  it('deliverable / failure 通过；byline / signature 这种旧名字不再认', () => {
+    expect(asAskBotDeliveryPart('deliverable')).toBe('deliverable')
+    expect(asAskBotDeliveryPart('failure')).toBe('failure')
+    // 署名并进成稿后这两档不存在了；再传就是写错，不许静默并进 deliverable（会顶掉去重键）。
+    expect(asAskBotDeliveryPart('byline')).toBeNull()
+    expect(asAskBotDeliveryPart('signature')).toBeNull()
+    expect(asAskBotDeliveryPart('')).toBeNull()
+  })
+
+  it('产品给的 source 原样带到投递事件里（记录里 source_type/source_id 才有值）', async () => {
+    const seen: Array<{ source?: { sourceType: string; sourceId: string } }> = []
+    setAskBotAsyncDeliverySink((event) => { seen.push(event); return Promise.resolve({ state: 'delivered' }) })
+    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
+    rememberAskBotOrigin('r-src')
+    await deliverAskBotResult({
+      requestKey: 'r-src',
+      text: '成稿\n\n—— 巳蛇',
+      source: { sourceType: 'agent-notify', sourceId: 'r-src' }
+    })
+    expect(seen[0]?.source).toEqual({ sourceType: 'agent-notify', sourceId: 'r-src' })
   })
 })
