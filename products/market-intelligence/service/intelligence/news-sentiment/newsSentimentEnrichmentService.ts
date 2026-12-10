@@ -42,6 +42,12 @@ export function createNewsSentimentEnrichmentService(deps: {
    * 传进来的实现自己保证「一次运行最多 1 次搜索」；不传则该路缺席（老调用方行为不变）。
    */
   searchArticle?: (input: { title: string; sourceId: string }) => Promise<string | undefined>
+  /** 坏链接按 URL 退避（2026-12-10）：不传就是老行为（不退避），传了才按 URL 记失败次数。 */
+  urlFailures?: Readonly<{
+    shouldSkip: (url: string) => boolean
+    recordFailure: (url: string, code: string, at: string) => void
+    recordSuccess: (url: string) => void
+  }>
 }) {
   const bodySources = new Set<string>(NEWS_SENTIMENT_BODY_SOURCE_IDS)
 
@@ -110,6 +116,12 @@ export function createNewsSentimentEnrichmentService(deps: {
         // 抽取路径：走自家结构化接口（广场帖 / 公告的内容口，`fetchUrl !== url`）算 `structured`，
         // 直接抓新闻网页再抽 HTML 算 `generic`。两条路都留着通用抽取做兜底，标记只为事后归因。
         const extractPath: 'structured' | 'generic' = fetchUrl !== url ? 'structured' : 'generic'
+        if (deps.urlFailures?.shouldSkip(url)) {
+          // 这个地址最近连续失败 3 次以上：不再请求，记码走人（别每轮都撞同一个坏链接）。
+          deps.store.upsertDocument(failedDocument(item, url, 'url-backoff', deps.now(), attemptsOf(existingDocument) + 1))
+          failed += 1
+          continue
+        }
         try {
           const response = await deps.fetchArticle(fetchUrl)
           if (response.status < 200 || response.status >= 300) {
@@ -119,6 +131,7 @@ export function createNewsSentimentEnrichmentService(deps: {
             if (viaSearch !== undefined) { deps.store.upsertDocument(viaSearch); available += 1; continue }
             const viaSummary = summaryFallback(item, url, existingDocument, deps.now())
             if (viaSummary !== undefined) { deps.store.upsertDocument(viaSummary); tooShort += 1; continue }
+            deps.urlFailures?.recordFailure(url, `fetch-failed:${response.status}`, deps.now())
             deps.store.upsertDocument(failedDocument(item, url, `fetch-failed:${response.status}`, deps.now(), attemptsOf(existingDocument) + 1))
             failed += 1
             continue
@@ -143,6 +156,7 @@ export function createNewsSentimentEnrichmentService(deps: {
             bodyAttempts: attemptsOf(existingDocument) + 1,
             extractPath
           })
+          deps.urlFailures?.recordSuccess(url)
           // 计数按**可用性**分，不按状态名：`too-short` 带 50 字以上正文时算可用（偏短）。
           if (isNewsBodyUsable({ state: extracted.state, bodyText: extracted.text, bodyChars: extracted.chars })) available += 1
           else tooShort += 1
@@ -164,6 +178,7 @@ export function createNewsSentimentEnrichmentService(deps: {
             tooShort += 1
             continue
           }
+          deps.urlFailures?.recordFailure(url, code, deps.now())
           deps.store.upsertDocument(failedDocument(item, url, code, deps.now(), attemptsOf(existingDocument) + 1))
           failed += 1
         }
