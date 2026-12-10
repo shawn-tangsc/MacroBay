@@ -171,23 +171,21 @@ describe('直投与「有活跃派发就等」那道闸的关系', () => {
   })
 })
 
-describe('成稿 / 署名 / 失败句是三条消息（2026-12-10）', () => {
-  it('同一 requestKey 的成稿、署名、失败句各投一条，键各自带 part', async () => {
+describe('成稿与失败句是两条消息（署名已并进成稿）', () => {
+  it('同一 requestKey 的成稿、失败句各投一条，键各自带 part', async () => {
     const seen: Array<{ turnId: string }> = []
     setAskBotAsyncDeliverySink((event) => { seen.push(event); return Promise.resolve({ state: 'delivered' }) })
     beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
     rememberAskBotOrigin('r-20')
     expect(await deliverAskBotResult({ requestKey: 'r-20', text: '成稿' })).toBe('delivered')
-    expect(await deliverAskBotResult({ requestKey: 'r-20', text: '—— 巳蛇', part: 'byline' })).toBe('delivered')
     expect(await deliverAskBotResult({ requestKey: 'r-20', text: '失败了，卡在发送', part: 'failure' })).toBe('delivered')
     expect(seen.map((event) => event.turnId)).toEqual([
       'askbot:r-20:deliverable',
-      'askbot:r-20:byline',
       'askbot:r-20:failure'
     ])
     // 同一个 part 再来一次仍只投一条（失败句不许因为重试重复发）。
     expect(await deliverAskBotResult({ requestKey: 'r-20', text: '失败了，卡在发送', part: 'failure' })).toBe('duplicate')
-    expect(seen).toHaveLength(3)
+    expect(seen).toHaveLength(2)
   })
 })
 
@@ -233,24 +231,8 @@ describe('投出去之前只看一眼（不拦、不改）', () => {
     expect(record?.fields).toMatchObject({ part: 'deliverable', markdown: true })
   })
 
-  it('署名带「 · 2026-…」后缀 → 记 roleTimeSuffix（仍原样投）', async () => {
-    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    setAskBotAsyncDeliverySink(() => Promise.resolve({ state: 'delivered' }))
-    beginChannelTurn({ dispatchId: 'dispatch-a', conversationKey: 'hash-a', now: 0 })
-    rememberAskBotOrigin('r-by')
-    await deliverAskBotResult({
-      requestKey: 'r-by',
-      text: '—— 子鼠 · 市场状态 · 2026-12-10 05:45',
-      part: 'byline',
-      log: (event, fields) => logs.push({ event, fields })
-    })
-    const record = logs.find((entry) => entry.event === 'ask-bot-async-delivered')
-    expect(record?.fields).toMatchObject({ part: 'byline', roleTimeSuffix: true })
-  })
-
-  it('成稿正文里出现「 · 2026-…」不算署名问题（只在署名上判）', () => {
-    expect(inspectDeliveryText('deliverable', '2026-12-10 · 2026-12-10 的数据')).toMatchObject({ roleTimeSuffix: false })
-    expect(inspectDeliveryText('byline', '—— 子鼠 · 市场状态 · 2026-12-10 05:45')).toMatchObject({ roleTimeSuffix: true })
-    expect(inspectDeliveryText('byline', '—— 子鼠 · 市场状态')).toMatchObject({ roleTimeSuffix: false })
+  it('署名并进成稿后不再单判：只保留 markdown 这条观察', () => {
+    expect(inspectDeliveryText('**要点**\n---\n正文')).toMatchObject({ markdown: true })
+    expect(inspectDeliveryText('正文\n\n—— 子鼠 · 市场状态 · 2026-12-10 05:45')).toEqual({ markdown: false })
   })
 })

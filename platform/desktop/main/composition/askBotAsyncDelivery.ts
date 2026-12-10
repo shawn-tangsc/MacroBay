@@ -128,8 +128,12 @@ export type AskBotAsyncDeliveryResult = 'delivered' | 'origin-null' | 'duplicate
  * 一段正文的身份（2026-12-10）：成稿、署名、失败句是**三条**消息，各自幂等、各自可查。
  * `latest` 查记录时要能分清最近那条是哪一类，所以 part 必须进 `source_id`（由 turnId 派生）。
  */
-/** 已知的三类（产品还可以给别的 part，键空间按 `requestKey:part` 自动分开）。 */
-export type AskBotDeliveryPart = 'deliverable' | 'byline' | 'failure' | (string & {})
+/**
+ * 两类（Chief 2026-12-10 定稿）：署名并进成稿，**不再有单独的署名投递**。
+ * 已知的就这两类；`(string & {})` 留给将来（产品真要多发一条时按 `requestKey:part` 自动分开），
+ * 但它不再是一个「已知的署名档」——`byline` 已随署名并进成稿退场。
+ */
+export type AskBotDeliveryPart = 'deliverable' | 'failure'
 
 /**
  * 投出去之前**只看一眼、不改一个字**（2026-12-10）：
@@ -138,11 +142,11 @@ export type AskBotDeliveryPart = 'deliverable' | 'byline' | 'failure' | (string 
  * 这条**只是观察**：结果照原样投出去。内容判断不许拦输出（12-09 那条红线），
  * 要改就改派活话术与成稿契约；这里只负责让真机跑完后有据可查。
  */
-export function inspectDeliveryText(part: string, text: string): { markdown: boolean; roleTimeSuffix: boolean } {
+export function inspectDeliveryText(text: string): { markdown: boolean } {
   return {
-    markdown: /(\*\*|^#{1,6}\s|^---\s*$)/m.test(text),
-    // 「 · 2026-12-10 05:45」这类后缀：只在署名里看，成稿正文出现不算我们的问题。
-    roleTimeSuffix: part === 'byline' && / · \d{4}-\d{2}-\d{2}/.test(text)
+    // 手机按纯文本发：成稿里带 ** / ## / --- 就会原样露出。署名已并进成稿，
+    // 「署名带不带时刻后缀」由产品在取名那一侧断，这里不再看（留着是死字段）。
+    markdown: /(\*\*|^#{1,6}\s|^---\s*$)/m.test(text)
   }
 }
 
@@ -150,7 +154,8 @@ export async function deliverAskBotResult(input: {
   requestKey: string
   text: string
   /** 缺省成稿；状态栏与失败句由产品显式给，平台不猜。 */
-  part?: AskBotDeliveryPart
+  /** 已知两类见 `AskBotDeliveryPart`；产品将来多条消息时可给别的值，键空间自动分开。 */
+  part?: string
   /** 产品给的来源身份：原样进投递记录，不传就不带。`sourceType` 只用投递契约那个闭集。 */
   source?: Readonly<{ sourceType: ChannelDeliverySource; sourceId: string }>
   now?: number
@@ -216,7 +221,7 @@ export async function deliverAskBotResult(input: {
     dispatchId: origin.dispatchId,
     conversationKeyLength: origin.conversationKey.length,
     textLength: text.length,
-    ...inspectDeliveryText(part, text)
+    ...inspectDeliveryText(text)
   })
   return 'delivered'
 }
