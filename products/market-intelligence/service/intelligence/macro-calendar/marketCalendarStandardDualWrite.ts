@@ -147,18 +147,22 @@ export function dualWriteMeasureRows(
        * 事件码（`evt.*`）与源内身份不走这道闸：它们本来就不共享「期次」这个身份。
        */
       /**
-       * 只对**同一个来源**、**排期真的变了**的那一形生效：同一天换 id 重发是同城两条观测，
-       * 交给既有的审计去重（推进 `last_seen_at`）；跨来源写同一身份是「来源同权」，
-       * 也照旧各写各的。闸门只挡「换排期重发」这一种。
+       * 只对**同一个来源**的那一形生效：跨来源写同一身份是「来源同权」，照旧各写各的。
+       *
+       * **不许要求「排期真的变了」**（Chief 2026-12-10）：改期那一路已经把已有行的
+       * `scheduled_date` 挪到了新日期，于是同一个来源再用另一个 `source_event_id` 报一次**同一天**，
+       * 就与已有行「同日」而漏掉了这道闸——真库那 179 组同期重复（如
+       * `US.CORE_CPI.NSA.YOY / 2026-10` 的 11-10 与 12-10 两条）就是这么插进来的。
+       * 下面的分支本来就靠**值**分辨「重复 / 改期 / 终值」，日期是否相同不该在这里又判一次。
        */
       const samePeriod = existing === undefined && !isSourceIdentity && !isEventCode
         ? database.prepare(`select first_scheduled_date, scheduled_date, value_state, values_json
             from ${calendarStandardTablePolicy.eventsTable}
             where country_code = ? and metric_key = ? and period_key = ? and source_event_id <> ?
-              and source_provider_id = ? and scheduled_date <> ?
+              and source_provider_id = ?
             order by scheduled_date desc limit 1`)
           .get(toAlpha2Country(row.countryCode), row.metricKey, row.periodKey, row.sourceEventId,
-            input.providerId, row.scheduledDate) as
+            input.providerId) as
           { first_scheduled_date: string; scheduled_date: string; value_state: string | null
             values_json: string } | undefined
         : undefined

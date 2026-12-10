@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
-import { ensureCalendarStandardTables } from './marketCalendarStandardTable'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import { narwhalSourceEventIdForIdentity } from './marketCalendarMetricIdentity'
 import { mergedReasonOf } from './marketCalendarUnmappedGrouping'
 
@@ -243,6 +243,87 @@ describe('同码同期闸门', () => {
     // 合并判据：这一条没有标准行（hasStandardRow=false），但原因必须保持 duplicate
     expect(mergedReasonOf([{ sourceId: 'dec-reissue-2', scheduledDate: '2026-12-10', title: 'CPI', reason: 'duplicate', hasStandardRow: false }]))
       .toBe('duplicate')
+    database.close()
+  })
+})
+
+/**
+ * **改期之后再来一条同日的重发**（Chief 2026-12-10，真数据 `US.CORE_CPI.NSA.YOY / 2026-10`）：
+ *
+ * 真库那 179 组同期重复的来历是两步，不是一步：
+ * 1. 源先报 11-10 那一行；2. 源换 id 再报一次、排期改成 12-10 —— 这一期还没值，闸门按**改期**
+ *    把已有行的显示日期挪到 12-10（不新增行，这是对的）；
+ * 3. 源再换 id 报一次，日期仍是 12-10 —— 闸门原来要求「排期真的变了」（`scheduled_date <> ?`），
+ *    日期已经相等，于是**这一道闸没拦**，第二行带着新的 `first_scheduled_date` 插了进来。
+ *
+ * 修法不许新增第二套判据：把同一道闸的「日期必须不同」去掉，后面的值分支本来就分得清
+ * 重复 / 改期 / 终值。红证：把那句 `and scheduled_date <> ?` 加回去 → 第二条用例红
+ * （冒出第二行）；把闸门整个去掉 → 第一条用例红。
+ */
+
+/**
+ * **改期之后再来一条同日的重发**（Chief 2026-12-10，真数据 `US.CORE_CPI.NSA.YOY / 2026-10`）。
+ *
+ * 真库那 179 组同期重复的来历是两步：源先报 11-10；换 id 再报、排期改成 12-10（这一期还没值，
+ * 闸门按**改期**把显示日期挪过去，不新增行）；**再**换 id 报同一天——闸门原来要求「排期真的变了」，
+ * 日期已相等就漏了，第二行带着新的 `first_scheduled_date` 插了进来。
+ *
+ * 修法不新增第二套判据：把同一道闸的「日期必须不同」去掉，后面的值分支本来就分得清
+ * 重复 / 改期 / 终值。红证：加回 `and scheduled_date <> ?` → 第一条用例红（冒出第二行）。
+ */
+describe('同码同期闸门：改期之后同日重发也要拦住', () => {
+  /** 已有行的形状**直接写库**：首次排期 11-10、显示日期已被改期挪到 12-10（真库行 832 的形状）。 */
+  const seedMovedRow = (database: DatabaseSync, values: Readonly<Record<string, string>>) => {
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, {
+      countryCode: 'US', metricKey: 'US.CORE_CPI.NSA.YOY', periodKey: '2026-10',
+      scheduledDate: '2026-12-10', firstScheduledDate: '2026-11-10', scheduledAt: '2026-12-10T13:30:00.000Z',
+      timePrecision: 'minute', status: values.actual === undefined ? 'scheduled' : 'published',
+      valuesJson: JSON.stringify(values), valueState: values.actual === undefined ? 'missing' : 'present',
+      identityKind: 'code', sourceProviderId: '0xrouter', sourceEventId: '["214585",78721]',
+      parserVersion: 'v1', observedAt: '2026-11-10T13:31:00.000Z', firstSeenAt: '2026-11-10T13:31:00.000Z',
+      eventType: 'economic-indicator'
+    })
+  }
+  const rows = (database: DatabaseSync) => database.prepare(`select period_key, scheduled_date,
+      first_scheduled_date, values_json from mi_calendar_events where metric_key = 'US.CORE_CPI.NSA.YOY'
+      order by first_scheduled_date`).all() as Array<Record<string, unknown>>
+
+  it('已发布、行已被改期到 12-10，再换 id 报同日同值 → 仍一行、停靠 duplicate', () => {
+    const database = new DatabaseSync(':memory:')
+    seedMovedRow(database, { actual: '2.8%', previous: '2.6%', consensus: '2.9%' })
+    expect(rows(database)).toHaveLength(1)
+
+    dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1',
+      observedAt: '2026-12-09T18:47:52.709Z',
+      rows: [{
+        countryCode: 'US', metricKey: 'US.CORE_CPI.NSA.YOY', periodKey: '2026-10', scheduledDate: '2026-12-10',
+        scheduledAt: '2026-12-10T13:30:00.000Z', sourceEventId: '["215370",80525]', kind: 'indicator' as const,
+        identityKind: 'code' as const, status: 'published' as const,
+        actual: '2.8%', previous: '2.6%', consensus: '2.9%'
+      }] as never })
+
+    expect(rows(database)).toHaveLength(1)
+    const parked = database.prepare(`select reason, raw_json from mi_calendar_unmapped
+      where source_key = '["215370",80525]'`).all() as Array<{ reason: string; raw_json: string }>
+    expect(parked.map((row) => row.reason)).toEqual(['duplicate'])
+    expect(JSON.parse(parked[0]!.raw_json)).toMatchObject({ metricKey: 'US.CORE_CPI.NSA.YOY',
+      periodKey: '2026-10', duplicateOf: '2026-11-10' })
+    database.close()
+  })
+
+  it('还没发布时同日重发：并进已有行（不新增行）', () => {
+    const database = new DatabaseSync(':memory:')
+    seedMovedRow(database, { previous: '2.6%', consensus: '2.9%' })
+    dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'v1',
+      observedAt: '2026-12-09T18:47:52.709Z',
+      rows: [{
+        countryCode: 'US', metricKey: 'US.CORE_CPI.NSA.YOY', periodKey: '2026-10', scheduledDate: '2026-12-10',
+        scheduledAt: '2026-12-10T13:30:00.000Z', sourceEventId: '["215370",80525]', kind: 'indicator' as const,
+        identityKind: 'code' as const, status: 'scheduled' as const, previous: '2.6%', consensus: '2.9%'
+      }] as never })
+    expect(rows(database)).toHaveLength(1)
+    expect(rows(database)[0]).toMatchObject({ first_scheduled_date: '2026-11-10' })
     database.close()
   })
 })
