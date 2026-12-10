@@ -67,6 +67,31 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     expect(written.version).toBe(1)
   })
 
+  it('文件不存在分两种：有 bot → roster-missing；一个 bot 都没有 → 正常首启不报错', () => {
+    // a 有 bot、没有 roster 文件：映射丢了、角色还在 → 要给出路
+    const withBots = mkdtempSync(join(tmpdir(), 'roster-missing-a-'))
+    const homeA = join(withBots, 'dsh-home')
+    mkdirSync(join(homeA, 'bot'), { recursive: true })
+    writeFileSync(join(homeA, 'bot', 'state.json'), JSON.stringify({
+      bots: { 'session-channel': { id: 'session-channel', name: '祖师爷', instructions: 'x' } }
+    }))
+    cleanup.push(() => rmSync(withBots, { recursive: true, force: true }))
+    const apiA = createBypassRosterIpcApi({
+      dshHome: homeA, root: withBots, sharedWriting: '共用写法', chiefAvatar: () => undefined,
+      getTimeZone: () => 'Asia/Shanghai', ensureUrl: async () => null
+    })
+    expect(apiA.list().failure?.kind).toBe('roster-missing')
+
+    // b 全新目录：没有 bot、也没有文件 → 正常首启，不出错误态（重建按钮在这里没有意义）
+    const fresh = mkdtempSync(join(tmpdir(), 'roster-missing-b-'))
+    cleanup.push(() => rmSync(fresh, { recursive: true, force: true }))
+    const apiB = createBypassRosterIpcApi({
+      dshHome: join(fresh, 'dsh-home'), root: fresh, sharedWriting: '共用写法',
+      chiefAvatar: () => undefined, getTimeZone: () => 'Asia/Shanghai', ensureUrl: async () => null
+    })
+    expect(apiB.list().failure).toBeUndefined()
+  })
+
   it('配置读不出来 → failure.kind=roster-unavailable 且 reconciling=true；恢复后要等对账完成才 false', () => {
     const base = mkdtempSync(join(tmpdir(), 'roster-unavail-'))
     // 半截 JSON：读不出来

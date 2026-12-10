@@ -104,7 +104,20 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
       // 文件在但读不出来 = 整份配置不可用（架构师 2026-12-11）：这不是「没有映射」，
       // 也不能退化成「空名单」——那会让后面的删除类动作在没有可信名单的情况下照做。
       const strict = strictRosterFileRead(input.root)
-      if (strict !== 'ok') {
+      if (strict === 'missing') {
+        // 「文件不存在」要分两种（Chief 2026-12-11）：有 bot 才是「映射丢了、角色还在」（要出路）；
+        // 一个 bot 都没有是**正常首启**，出错误态只会让人困惑。
+        const hasBots = readBotsForRoster(input.dshHome).length > 0
+        if (hasBots) {
+          return {
+            rows: platform,
+            pending: [],
+            pendingCount: 0,
+            reconciling,
+            failure: { kind: 'roster-missing', detail: 'no-roster-file' }
+          }
+        }
+      } else if (strict !== 'ok') {
         reconciling = true
         return {
           rows: platform,
