@@ -1180,6 +1180,14 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       const result = await service.scoreItems({})
 
       expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
+      // 落了一行待升级记录（独立表），触发侧才有地方读——只打日志不算「升级」。
+      const pending = store.escalations.listPending(10)
+      expect(pending).toHaveLength(1)
+      expect(pending[0]).toMatchObject({ itemId: 'item-a', reason: 'body-missing', bodyState: 'failed', attempts: 1 })
+      // 同一 item 再来一轮：仍是一行，attempts 加一，不新增、不重复入队。
+      await service.scoreItems({})
+      expect(store.escalations.count()).toBe(1)
+      expect(store.escalations.listPending(10)[0]?.attempts).toBe(2)
       expect(result.escalated).toEqual({ 'body-missing': 1 })
       expect(result.unjudged ?? 0).toBe(0)
       expect(result.unscored['body-missing']).toBeUndefined()

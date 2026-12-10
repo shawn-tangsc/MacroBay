@@ -1,3 +1,4 @@
+import { CREATE_ESCALATION_TABLE_SQL, createEscalationStore } from './newsSentimentEscalationStore'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -155,6 +156,7 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     db.exec('begin immediate')
     try {
       db.exec(CREATE_TABLES_SQL)
+      db.exec(CREATE_ESCALATION_TABLE_SQL)
       upgradeLegacyShape(db)
       db.exec(`pragma user_version = ${newsSentimentStoragePolicy.schemaVersion}`)
       db.exec('commit')
@@ -166,10 +168,14 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     // Already current: creating if absent is the only thing left to do (a `:memory:` store and a
     // file touched by an earlier run both take this path).
     db.exec(CREATE_TABLES_SQL)
+    db.exec(CREATE_ESCALATION_TABLE_SQL)
   }
   db.exec(CREATE_INDEXES_SQL)
 
   return {
+    /** 待升级表（正文缺失 → 升级给申猴）：独立表、独立读写口，见 `newsSentimentEscalationStore`。 */
+    escalations: createEscalationStore(db),
+
     clearAll(): void {
       // `news_body_translation` 2026-12-06 退役：只停读写，重建也不清它的旧数据。
       db.exec('delete from news_sentiment; delete from news_document;')

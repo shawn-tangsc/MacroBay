@@ -80,7 +80,7 @@ const CONSECUTIVE_FAILURES_BEFORE_FALLBACK = 3
  */
 export function createNewsSentimentScoringService(deps: {
   pipeline: Pick<IntelligencePipeline, 'listItems'>
-  store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment'>
+  store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment' | 'escalations'>
   settingsStore: Pick<NewsSentimentSettingsStore, 'getSettings'>
   getProviderState?: () => Promise<ProviderState>
   getModelDefaults?: () => Promise<ModelDefaultsSettings>
@@ -289,9 +289,8 @@ export function createNewsSentimentScoringService(deps: {
           continue
         }
 
-        const document = deps.store.getDocument(item.itemId)
-        // 正文闸：可用直接用；不可用就升级给申猴（第三种状态，与 unscored 分开记）。
-        const gate = bodyGateFor(document, item.itemId, item.sourceId)
+        // 正文闸：可用直接用；不可用就升级给申猴（写一行待升级记录，见 bodyGate 模块）。
+        const gate = bodyGateFor(deps.store, item, deps.store.getDocument(item.itemId), deps.now())
         if (gate.kind === 'escalate') {
           escalated[gate.reason] = (escalated[gate.reason] ?? 0) + 1
           continue
