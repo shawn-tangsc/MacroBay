@@ -402,7 +402,7 @@ describe('ChannelInboundExecutionCoordinator · 回复某条推送', () => {
   it('puts the resolved source and its quoted text into the model input, and does not change the route', async () => {
     const { coordinator, runtime, onReplyTarget } = setup(
       '{"text":"这条怎么看？","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"450"}',
-      async () => ({ kind: 'resolved', text: '[回复上下文] 申猴 · 重点舆情 …', lookup: 'push-record' })
+      async () => ({ kind: 'resolved', text: '[回复上下文] 申猴 · 重点舆情 …', lookup: 'push-record', hasQuotedText: true })
     )
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     const sent = (runtime.sendMessage.mock.calls[0]?.[0] as { text: string; agentId: string } | undefined)
@@ -410,17 +410,17 @@ describe('ChannelInboundExecutionCoordinator · 回复某条推送', () => {
     expect(sent?.text).toContain('申猴 · 重点舆情')
     // 路由不变：仍交给通道绑定的 agent（怎么处理由它判断）。
     expect(sent?.agentId).toBe('agent-a')
-    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'resolved', replyToProviderMessageId: '450', lookup: 'push-record' })
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'resolved', replyToProviderMessageId: '450', lookup: 'push-record', hasQuotedText: true })
   })
 
   it('still answers when the source cannot be found, with an “unresolved” note in the input', async () => {
     const { coordinator, runtime, onReplyTarget } = setup(
       '{"text":"这条怎么看？","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"999"}',
-      async () => ({ kind: 'unresolved', text: '[回复上下文] 查不到来源…', lookup: 'not-recorded' })
+      async () => ({ kind: 'unresolved', text: '[回复上下文] 查不到来源…', lookup: 'not-recorded', hasQuotedText: true })
     )
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     expect((runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text).toContain('查不到来源')
-    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'unresolved', replyToProviderMessageId: '999', lookup: 'not-recorded' })
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'unresolved', replyToProviderMessageId: '999', lookup: 'not-recorded', hasQuotedText: true })
   })
 
   it('adds nothing for a plain message that replies to nothing', async () => {

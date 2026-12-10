@@ -20,7 +20,7 @@ export type ChannelReplyContextBuilder = (input: {
   replyToProviderText?: string
   /** 被引用那条是不是本 bot 发的：决定「预期查不到」还是「真缺口」。 */
   replyToFromBot?: boolean
-}) => Promise<{ kind: 'resolved' | 'unresolved'; text: string; lookup: ReplyLookup }>
+}) => Promise<{ kind: 'resolved' | 'unresolved'; text: string; lookup: ReplyLookup; hasQuotedText: boolean }>
 
 export function createChannelReplyContext(input: {
   findSource: (query: {
@@ -41,16 +41,20 @@ export function createChannelReplyContext(input: {
       // 连作者都拿不到（老消息/删了）→ 判不了归属，这才是证据缺口。
       const lookup: ReplyLookup = replyToFromBot === undefined ? 'missing' : 'not-recorded'
       // 查不到来源不等于不知道他在回什么：Telegram 给的引用原文照样交给模型。
+      const quoted = replyToProviderText?.trim() ?? ''
       return {
         kind: 'unresolved',
         lookup,
-        text: buildUnresolvedReplyContext({ language, channelId, ...(replyToProviderText === undefined ? {} : { quotedText: replyToProviderText }) })
+        // 「查不到来源」和「连引用原文都没有」是两件事：后者才是模型手里真的没有任何素材。
+        hasQuotedText: quoted.length > 0,
+        text: buildUnresolvedReplyContext({ language, channelId, ...(quoted.length === 0 ? {} : { quotedText: quoted }) })
       }
     }
     const name = await input.agentNameOf(hit.agentId)
     return {
       kind: 'resolved',
       lookup: 'push-record',
+      hasQuotedText: hit.text.trim().length > 0,
       text: buildResolvedReplyContext({
         channelId,
         sourceAgentId: hit.agentId,

@@ -11,17 +11,17 @@ import { replyLinkLogFields } from './channelInboundLog'
  */
 describe('channel.inbound-reply-link 的字段', () => {
   it('a 查到推送记录', () => {
-    expect(replyLinkLogFields({ kind: 'resolved', replyToProviderMessageId: '450', lookup: 'push-record' }))
-      .toEqual({ hasReplyTo: true, resolved: true, replyToProviderMessageId: '450', lookup: 'push-record' })
+    expect(replyLinkLogFields({ kind: 'resolved', replyToProviderMessageId: '450', lookup: 'push-record', hasQuotedText: true }))
+      .toEqual({ hasReplyTo: true, resolved: true, replyToProviderMessageId: '450', lookup: 'push-record', hasQuotedText: true })
   })
 
   it('b 预期内查不到：不是「缺件」，但仍然是 unresolved', () => {
-    expect(replyLinkLogFields({ kind: 'unresolved', replyToProviderMessageId: '1037', lookup: 'not-recorded' }))
-      .toEqual({ hasReplyTo: true, resolved: false, replyToProviderMessageId: '1037', lookup: 'not-recorded', reason: 'source-not-found' })
+    expect(replyLinkLogFields({ kind: 'unresolved', replyToProviderMessageId: '1037', lookup: 'not-recorded', hasQuotedText: false }))
+      .toEqual({ hasReplyTo: true, resolved: false, replyToProviderMessageId: '1037', lookup: 'not-recorded', hasQuotedText: false, reason: 'source-not-found' })
   })
 
   it('c 判不了归属（连作者都拿不到）→ missing，与 b 分开', () => {
-    expect(replyLinkLogFields({ kind: 'unresolved', replyToProviderMessageId: '1038', lookup: 'missing' }))
+    expect(replyLinkLogFields({ kind: 'unresolved', replyToProviderMessageId: '1038', lookup: 'missing', hasQuotedText: false }))
       .toMatchObject({ lookup: 'missing', reason: 'source-not-found' })
   })
 

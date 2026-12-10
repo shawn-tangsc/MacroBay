@@ -77,7 +77,13 @@ export type ChannelAnswerOutcome =
  */
 export type ReplyLookup = 'push-record' | 'not-recorded' | 'missing'
 
-export type ReplyContextResult = Readonly<{ kind: 'resolved' | 'unresolved'; text: string; lookup: ReplyLookup }>
+export type ReplyContextResult = Readonly<{
+  kind: 'resolved' | 'unresolved'
+  text: string
+  lookup: ReplyLookup
+  /** 这一轮模型输入里到底有没有被引用那条的正文：查不到来源时决定读者问的是不是「空引用」。 */
+  hasQuotedText?: boolean
+}>
 
 export type ChannelAnswerPlan = Readonly<{
   conversationKey: string
@@ -140,8 +146,8 @@ export class ChannelInboundExecutionCoordinator {
     }) => Promise<ReplyContextResult> | ReplyContextResult
     /** 回复关联的审计：解析到 / 解析不到各一条，不许静默。 */
     onReplyTarget?: (event:
-      | { kind: 'resolved'; replyToProviderMessageId: string; lookup: ReplyLookup }
-      | { kind: 'unresolved'; replyToProviderMessageId: string; lookup: ReplyLookup }
+      | { kind: 'resolved'; replyToProviderMessageId: string; lookup: ReplyLookup; hasQuotedText: boolean }
+      | { kind: 'unresolved'; replyToProviderMessageId: string; lookup: ReplyLookup; hasQuotedText: boolean }
       /** 每次入站都会回调一条：没有 replyTo 也要说一声，否则「为什么没解析」永远查不出。 */
       | { kind: 'no-reply-to' }) => void
     /** 诊断出口（可选）：入站到投递之间每一处「不走了」都要留一行，不许静默。 */
@@ -254,7 +260,12 @@ export class ChannelInboundExecutionCoordinator {
           ...(payload.replyToFromBot === undefined ? {} : { replyToFromBot: payload.replyToFromBot })
         })
         replyBlock = context.text
-        this.deps.onReplyTarget?.({ kind: context.kind, replyToProviderMessageId: replyTo, lookup: context.lookup })
+        this.deps.onReplyTarget?.({
+          kind: context.kind,
+          replyToProviderMessageId: replyTo,
+          lookup: context.lookup,
+          hasQuotedText: context.hasQuotedText === true
+        })
       }
       const modelText = replyBlock === undefined ? turn.text : `${turn.text}\n\n${replyBlock}`
 
