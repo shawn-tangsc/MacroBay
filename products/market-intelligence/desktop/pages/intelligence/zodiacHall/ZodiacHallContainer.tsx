@@ -6,6 +6,7 @@ import { useWorkLogFeed } from '../../../features/zodiac-hall/useWorkLogFeed'
 import type { WorkLogFeedPorts } from '../../../features/zodiac-hall/workLogFeed'
 import { createWorkLogFeedPorts, createWorkLogClient } from '../../../shared/ipc/workLogClient'
 import type { WorkLogActorStatus } from '../../../../contracts/workLog'
+import type { OxDivisionMember } from '../../../../contracts/oxDivision'
 import type { WorkLogActivitySnapshot } from '../../../../service/intelligence/store/workLogActivity'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
 import { ZodiacHall } from './ZodiacHall'
@@ -23,6 +24,8 @@ export type ZodiacHallContainerProps = Readonly<{
   /** 不传就用平台时钟格式（今天只给时间、跨天给日期+时间）。 */
   timeOf?: (iso: string) => string
   duty?: Readonly<{ today: number; lastAt: string | null; failed: number }> | null
+  /** 丑牛带的小弟（还没实体时是空组；分组与组长由创建入口自动带上）。 */
+  divisionMembers?: readonly OxDivisionMember[]
 }>
 
 function defaultPorts() {
@@ -91,6 +94,7 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
         onRetry={feed.retry}
         onLoadNewer={jumpToLatest}
         onLoadEarlier={() => undefined}
+        divisionMembers={props.divisionMembers ?? []}
         onOpen={open}
         onClose={() => setDetail(null)}
       />

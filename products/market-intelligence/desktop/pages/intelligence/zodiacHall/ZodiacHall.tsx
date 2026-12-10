@@ -1,6 +1,7 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import { X } from 'lucide-react'
 
+import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
@@ -10,6 +11,8 @@ import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelli
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { agentRoles } from '../../../../contracts/agentRoles'
+import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
+import { splitHallRows } from './zodiacHallDivision'
 import './zodiacHall.css'
 
 /**
@@ -45,6 +48,14 @@ export const HALL_TEXT_KEYS = Object.freeze({
   stepPersisting: 'pages.intelligence.portal.dashboard.workLog.hall.stepPersisting',
   stepNotifying: 'pages.intelligence.portal.dashboard.workLog.hall.stepNotifying',
   stepRecovering: 'pages.intelligence.portal.dashboard.workLog.hall.stepRecovering',
+  oxDivision: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivision',
+  oxDivisionLead: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLead',
+  oxDivisionNoActions: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionNoActions',
+  oxDivisionNoMembers: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionNoMembers',
+  oxDivisionLastAction: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastAction',
+  oxDivisionStatusIdle: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusIdle',
+  oxDivisionStatusWorking: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusWorking',
+  oxDivisionStatusDone: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionStatusDone',
 })
 
 export type ZodiacHallProps = Readonly<{
@@ -61,6 +72,11 @@ export type ZodiacHallProps = Readonly<{
   onLoadEarlier: () => void
   onOpen: (workKey: string) => void
   onClose: () => void
+  /**
+   * 丑牛带的小弟（分组与组长由 `createOxDivisionMember` 自动带上）。
+   * 现在还没有小弟实体：不传就是空组（组容器照常显示，等第一个小弟出现自动归位）。
+   */
+  divisionMembers?: readonly OxDivisionMember[]
 }>
 
 const STALL_MINUTES = 60_000
@@ -96,11 +112,26 @@ function visibleFieldPairs(detail: WorkLogDetail, resolveText: ZodiacHallProps['
   return pairs
 }
 
+const memberStatusKey = (status: OxDivisionMemberStatus): string =>
+  status === 'working' ? HALL_TEXT_KEYS.oxDivisionStatusWorking
+    : status === 'done' ? HALL_TEXT_KEYS.oxDivisionStatusDone
+      : HALL_TEXT_KEYS.oxDivisionStatusIdle
+
+const memberTone = (status: OxDivisionMemberStatus): 'ok' | 'info' | 'muted' =>
+  status === 'working' ? 'info' : status === 'done' ? 'ok' : 'muted'
+
 export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const { feed, actors, activity, duty, detail, resolveText } = props
   const t = resolveText
   const set = (key: string, params?: Record<string, string | number>): string => t(key, params)
   const running = new Set((activity?.items ?? []).map((item) => item.workKey))
+  /**
+   * 「丑牛事业部」容器（用户 2026-12-10）：丑牛的动作与小弟都在这一组里，外层一条都不留。
+   * 默认展开；组里当天空了就一行「今天没有动作」，不铺空态。
+   */
+  const split = splitHallRows(feed.items, props.divisionMembers ?? [])
+  const [divisionOpen, setDivisionOpen] = useState(true)
+  const leadRole = agentRoles.find((entry) => entry.agentId === OX_DIVISION_LEAD_AGENT_ID)
 
   return (
     <section className="zodiac-hall" aria-label={set(HALL_TEXT_KEYS.title)}>
@@ -161,6 +192,58 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         </div>
       ) : null}
 
+      {/*
+        「丑牛事业部」是**容器**：组长是丑牛，它的小弟按条目列在组内，丑牛的动作记录也挂在这里。
+        外层列表只放别的生肖——用户原话「不要乱七八糟的散落在外面」。
+      */}
+      <div className="zodiac-hall__division-wrap" data-division="ox">
+        <CollapsibleGroup
+          maxBodyHeight={null}
+          metaText={set(HALL_TEXT_KEYS.records, { count: split.division.items.length })}
+          onOpenChange={setDivisionOpen}
+          open={divisionOpen}
+          resolveText={set}
+          titleKey={HALL_TEXT_KEYS.oxDivision}
+        >
+          <div className="zodiac-hall__division-lead" data-role="lead">
+            <span className="zodiac-hall__division-lead-avatar" aria-hidden="true">{leadRole?.emoji ?? ''}</span>
+            <span className="zodiac-hall__division-lead-name">{leadRole?.title ?? OX_DIVISION_LEAD_AGENT_ID}</span>
+            <span className="zodiac-hall__division-lead-label">{set(HALL_TEXT_KEYS.oxDivisionLead)}</span>
+          </div>
+          {split.division.items.length === 0
+            ? <p className="zodiac-hall__division-empty">{set(HALL_TEXT_KEYS.oxDivisionNoActions)}</p>
+            : <ol className="zodiac-hall__division-actions">
+              {split.division.items.map((item) => (
+                <li key={item.workKey} data-actor={item.actorKey}>
+                  <button type="button" className="zodiac-hall__row" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
+                    <span className="zodiac-hall__row-time">{props.timeOf(item.occurredAt)}</span>
+                    <span className="zodiac-hall__row-title">{set(item.titleKey)}</span>
+                    <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
+                    {typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
+                  </button>
+                </li>
+              ))}
+            </ol>}
+          {split.division.members.length === 0
+            ? <p className="zodiac-hall__division-empty">{set(HALL_TEXT_KEYS.oxDivisionNoMembers)}</p>
+            : <ol className="zodiac-hall__members">
+              {split.division.members.map((member) => (
+                <li key={member.memberId} className="zodiac-hall__member" data-member={member.memberId} data-status={member.status}>
+                  <span className="zodiac-hall__member-name">{member.name}</span>
+                  <span className="zodiac-hall__member-duty">{member.duty}</span>
+                  <StatusPill tone={memberTone(member.status)} labelKey={memberStatusKey(member.status)} resolveText={set} />
+                  {member.lastActionAt === undefined ? null : (
+                    <span className="zodiac-hall__member-last">
+                      {set(HALL_TEXT_KEYS.oxDivisionLastAction)} · {props.timeOf(member.lastActionAt)}
+                      {member.lastActionSummary === undefined ? '' : ` · ${member.lastActionSummary}`}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>}
+        </CollapsibleGroup>
+      </div>
+
       {feed.items.length === 0 ? (
         feed.status === 'error'
           ? <StateView
@@ -171,10 +254,10 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
           : feed.status === 'ready'
             ? <StateView state="empty" reasonCode="not-yet" />
             : <StateView state="loading" />
-      ) : (
+      ) : split.outer.length === 0 ? null : (
         <ol className="zodiac-hall__list">
-          {feed.items.map((item) => (
-            <li key={item.workKey}>
+          {split.outer.map((item) => (
+            <li key={item.workKey} data-actor={item.actorKey}>
               <button type="button" className="zodiac-hall__row" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
                 <span className="zodiac-hall__row-time">{props.timeOf(item.occurredAt)}</span>
                 <span className="zodiac-hall__row-title">{set(item.titleKey)}</span>

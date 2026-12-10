@@ -245,3 +245,85 @@
   margin: 0;
   font-size: var(--font-body, 13px);
 }
+
+/*
+ * 「丑牛事业部」容器（用户 2026-12-10）：组长一行 + 小弟条目；丑牛的动作记录也在这块里。
+ * 字号取 --font-meta / --font-body 两档，颜色只走 token（不写死色值）。
+ */
+.zodiac-hall__division-wrap {
+  margin: 0 0 8px;
+}
+
+.zodiac-hall__division-lead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px 2px;
+}
+
+.zodiac-hall__division-lead-avatar {
+  font-size: var(--font-meta);
+}
+
+.zodiac-hall__division-lead-name {
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 500;
+  line-height: var(--line-body);
+}
+
+.zodiac-hall__division-lead-label {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.zodiac-hall__division-empty {
+  margin: 0;
+  padding: 4px 12px 8px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.zodiac-hall__division-actions,
+.zodiac-hall__members {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 小弟条目：名字 · 职责 · 状态 · 最近动作（时间右对齐，等宽数字）。 */
+.zodiac-hall__member {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.zodiac-hall__member-name {
+  color: var(--text);
+  font-size: var(--font-body);
+  font-weight: 500;
+  line-height: var(--line-body);
+}
+
+.zodiac-hall__member-duty {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+.zodiac-hall__member-last {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-meta);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

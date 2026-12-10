@@ -7,6 +7,8 @@ import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
+import { createOxDivisionMember } from '../../../../contracts/oxDivision'
+import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
 
 /**
@@ -96,5 +98,74 @@ describe('十二生肖殿视图（真文案）', () => {
 
   it('登记表里两只未启用且没有写点', () => {
     expect(workLogActors.filter((actor) => !actor.enabled).map((actor) => actor.actorKey)).toEqual(['zodiac-horse', 'zodiac-pig'])
+  })
+})
+
+
+describe('丑牛事业部（用户 2026-12-10：丑牛的一切只在组里）', () => {
+  const action = (workKey: string, actorKey: WorkLogListItem['actorKey'], seq: number) => ({
+    seq, workKey, revision: 1, actorKey, moduleId: null, eventKind: 'ai-action' as const,
+    status: 'succeeded' as const, titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction',
+    titleParams: {}, occurredAt: '2026-12-10T08:00:00.000Z', recordedAt: '2026-12-10T08:00:00.000Z',
+    bodyState: 'ok' as const, detailRef: {}
+  })
+  const ox = [
+    action('broadcast:a', 'zodiac-ox', 4),
+    action('run:b', 'zodiac-ox', 3),
+    action('web-backfill:c', 'zodiac-ox', 2)
+  ]
+  const rabbit = action('briefing:d', 'zodiac-rabbit', 1)
+
+  it('收进组内的三条丑牛动作一条都不留在外层，别的生肖只在外层', () => {
+    const view = render(idle({ items: [...ox, rabbit] }))
+    const division = view.querySelector('[data-division="ox"]')
+    expect(division).not.toBeNull()
+    expect(division!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivision))
+    const inner = [...division!.querySelectorAll('.zodiac-hall__division-actions li')]
+    expect(inner.map((row) => row.getAttribute('data-actor'))).toEqual(['zodiac-ox', 'zodiac-ox', 'zodiac-ox'])
+    const outer = [...view.querySelectorAll('.zodiac-hall__list li')]
+    expect(outer.map((row) => row.getAttribute('data-actor'))).toEqual(['zodiac-rabbit'])
+    // 同一行不许两处都出现。
+    expect(view.querySelectorAll('.zodiac-hall__row').length).toBe(4)
+  })
+
+  it('组长是丑牛；小弟条目有名字、职责、状态、最近动作，并按状态排序', () => {
+    const view = render(idle({ items: [...ox, rabbit] }), {
+      divisionMembers: [
+        createOxDivisionMember({ memberId: 'm-idle', name: '取证员甲', duty: '补共识', status: 'idle' }),
+        createOxDivisionMember({ memberId: 'm-working', name: '取证员乙', duty: '补时刻', status: 'working',
+          lastActionAt: '2026-12-10T09:00:00.000Z', lastActionSummary: '补到 19:00' }),
+        createOxDivisionMember({ memberId: 'm-done', name: '取证员丙', duty: '补官网', status: 'done',
+          lastActionAt: '2026-12-10T07:00:00.000Z' })
+      ]
+    })
+    const division = view.querySelector('[data-division="ox"]')!
+    expect(division.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionLead))
+    expect(division.textContent).toContain('丑牛')
+    const members = [...division.querySelectorAll('.zodiac-hall__member')]
+    expect(members.map((row) => row.getAttribute('data-member'))).toEqual(['m-working', 'm-idle', 'm-done'])
+    expect(members[0]!.textContent).toContain('取证员乙')
+    expect(members[0]!.textContent).toContain('补时刻')
+    expect(members[0]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusWorking))
+    expect(members[0]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionLastAction))
+    expect(members[1]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusIdle))
+    expect(members[2]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusDone))
+  })
+
+  it('组里当天空了就写一行「今天没有动作」，没有小弟写「还没有小弟」', () => {
+    const view = render(idle({ items: [rabbit] }))
+    const division = view.querySelector('[data-division="ox"]')!
+    expect(division.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionNoActions))
+    expect(division.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionNoMembers))
+  })
+
+  it('组收起后外层仍不残留丑牛的行', () => {
+    const view = render(idle({ items: [...ox, rabbit] }))
+    const header = view.querySelector('[data-division="ox"] .ant-collapse-header') as HTMLElement | null
+    expect(header).not.toBeNull()
+    act(() => header!.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(header!.getAttribute('aria-expanded')).toBe('false')
+    const outer = [...view.querySelectorAll('.zodiac-hall__list li')]
+    expect(outer.map((row) => row.getAttribute('data-actor'))).toEqual(['zodiac-rabbit'])
   })
 })

@@ -49,6 +49,15 @@ export const workLogText = {
       stepPersisting: '写入中',
       stepNotifying: '通知中',
       stepRecovering: '补记中',
+      /** 「丑牛事业部」：丑牛带的小弟都归这一组（用户 2026-12-10）。 */
+      oxDivision: '丑牛事业部',
+      oxDivisionLead: '组长',
+      oxDivisionNoActions: '今天没有动作',
+      oxDivisionNoMembers: '还没有小弟',
+      oxDivisionLastAction: '最近动作',
+      oxDivisionStatusIdle: '待命',
+      oxDivisionStatusWorking: '干活中',
+      oxDivisionStatusDone: '已完成',
 
       activityUnreadable: '状态未知（读不到）'
     },
@@ -112,6 +121,14 @@ export const workLogText = {
       stepPersisting: 'Saving',
       stepNotifying: 'Notifying',
       stepRecovering: 'Backfilling',
+      oxDivision: 'Ox division',
+      oxDivisionLead: 'Lead',
+      oxDivisionNoActions: 'No actions today',
+      oxDivisionNoMembers: 'No assistants yet',
+      oxDivisionLastAction: 'Last action',
+      oxDivisionStatusIdle: 'Idle',
+      oxDivisionStatusWorking: 'Working',
+      oxDivisionStatusDone: 'Done',
 
       activityUnreadable: 'Status unknown (unreadable)'
     },
