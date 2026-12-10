@@ -74,6 +74,12 @@ export type MacroCalendarInterpretationServiceDeps = Readonly<{
   database: DatabaseSync
   generator: ReturnType<typeof createCalendarInterpretationGenerator>
   now: () => string
+  /**
+   * **出稿的那一刻**（用户 2026-12-11）：解读从「没有」变成 `ready` 时通知一次，殿据此写一行。
+   * 正文不经过这里——调用方只拿到身份（事件键 + dataKey + 出稿时刻），正文留在解读表。
+   * 没接＝这一路不写殿（测试与演示装配），不是「写了但没人看」。
+   */
+  onReady?: (input: Readonly<{ eventKey: string; dataKey: string; generatedAt: string; locale: 'zh-CN' | 'en-US' }>) => void
   /** 往期读多少个月：够覆盖季度指标的三期即可（GDP 是季频）。 */
   historyMonths?: number
 }>
@@ -171,6 +177,12 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
       })
     })
     if (result.state === 'ready') {
+      /**
+       * 出稿=殿上那一条的来源（用户 2026-12-11）。跨库事后补：**业务已成功，日志写失败绝不回滚**，
+       * 所以这里不 await、不抛——写点自己吞错并留具名日志。
+       */
+      deps.onReady?.({ eventKey: input.eventKey, dataKey: resolved.dataKey,
+        generatedAt: result.generatedAt, locale: input.locale })
       return { state: 'ready', text: result.text, generatedAt: result.generatedAt, evidenceScope: result.evidenceScope }
     }
     if (result.state === 'failed') return { state: 'failed', failureCode: result.failureCode }

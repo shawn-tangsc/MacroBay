@@ -78,6 +78,19 @@ export type WorkLogWritePoints = Readonly<{
     domain?: string
   }>) => boolean
   /**
+   * **W8：发布解读出稿**（用户 2026-12-11）：解读从「没有」变成 `ready` 的那一刻写一行，
+   * 殿上因此看得到丑牛「解读了哪一条发布」。**正文不进日志**：只留指针（表 + 事件键 + dataKey），
+   * 文案在解读表里，复制过来就是第二份真相。
+   * 幂等键是（`work_key` 前缀 + `occurred_at`）：同一次出稿重复补记不追加，重试出新稿才另起一行。
+   */
+  interpretationRecorded: (entry: Readonly<{
+    /** 解读行的身份（与解读表 `event_key` 同一个键）。 */
+    eventKey: string
+    /** 这一份数据的指纹（解读表 `data_key`）：正文与这一份值一一对应。 */
+    dataKey: string
+    occurredAt: string
+  }>) => boolean
+  /**
    * 启动对账：扫出「业务行在、殿上那一行不在」的，补一行。与 W6 共用同一个补记入口，
    * 幂等键仍是 `work_key:revision`——已经有的行不重复写。
    */
@@ -330,6 +343,35 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     }
   }
 
+  function interpretationRecorded(input: Parameters<WorkLogWritePoints['interpretationRecorded']>[0]): boolean {
+    // 丑牛的角色键：与播报、取证同一只（`agentRoles` 里 `zodiac-ox`）。
+    const workKey = `interpretation:${input.eventKey}`
+    const seen = database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? and occurred_at=? limit 1`)
+      .get(workKey, input.occurredAt) !== undefined
+    if (seen) return false
+    try {
+      return appendAction({
+        actorKey: 'zodiac-ox' as const,
+        status: 'succeeded',
+        workKey,
+        occurredAt: input.occurredAt,
+        recordedAt: input.occurredAt,
+        detailRef: {
+          table: 'mi_macro_calendar_event_interpretation',
+          interpretationEventKey: input.eventKey,
+          dataKey: input.dataKey
+        },
+        moduleId: 'market-intelligence'
+      })
+    } catch (error) {
+      // 与 W4/W5 同一条：解读已经出稿，日志写不进去只是日志的事。
+      console.warn('MI_WORK_LOG_APPEND_FAILED', {
+        workKey, message: error instanceof Error ? error.message : String(error)
+      })
+      return false
+    }
+  }
+
   return Object.freeze({
     triggerDecided,
     runRunning: (runId, startedAt) => runEvent(runId, { status: 'running', occurredAt: startedAt, recordedAt: startedAt }),
@@ -367,6 +409,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     },
     briefingSaved: (entry) => withActivity({ actorKey: 'zodiac-rabbit', workKey: `briefing:${entry.key}`, step: 'persisting' }, () => businessRow({ key: `briefing:${entry.key}`, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key } })),
     webBackfillRecorded,
+    interpretationRecorded,
     broadcastSaved: (entry) => withActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
       key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
       detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },

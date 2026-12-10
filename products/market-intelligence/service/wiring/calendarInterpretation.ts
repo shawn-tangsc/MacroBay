@@ -10,6 +10,8 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 import {
   calendarBackfillLogFields, registerCalendarEventInterpretationBackfill
 } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
+import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
+import { createWorkLogStore } from '../intelligence/store/workLogStore'
 
 /**
  * 日历「事件解读」的装配：用哪份库、哪个模型实例、哪个读口。
@@ -47,8 +49,20 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
   const now = deps.now ?? (() => new Date().toISOString())
   /** 没试的那条一天只记一次（事件 × UTC 日 × 结果）：后台每 10 分钟重看同一批。 */
   const interpretationNotAttemptedSeen = new Set<string>()
+  /**
+   * **殿的写点**（用户 2026-12-11）：解读出稿时写一行工作日志，殿上才看得到「丑牛解读了哪条发布」。
+   * 与播报、取证同一张表、同一只丑牛；正文不进日志，只留指针。
+   */
+  const interpretationWorkLog = createWorkLogWritePoints({
+    database: deps.database, workLog: createWorkLogStore(deps.database)
+  })
   const interpretation = createMacroCalendarInterpretationService({
     repository: deps.repository, database: deps.database,
+    onReady: (entry) => {
+      interpretationWorkLog.interpretationRecorded({
+        eventKey: entry.eventKey, dataKey: entry.dataKey, occurredAt: entry.generatedAt
+      })
+    },
     generator: createCalendarInterpretationGenerator({
       database: deps.database, now,
       invoke: withAnalysisModel(deps.invoke, deps.readModel, deps.log),

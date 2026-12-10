@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -317,5 +317,47 @@ describe('状态条聚合：一条查询，折叠后仍 running 的才算进行�
     expect(rat).toEqual({ actorKey: 'zodiac-rat', lastOccurredAt: T2, running: 1 })
     const horse = summary.find((entry) => entry.actorKey === 'zodiac-horse')
     expect(horse).toEqual({ actorKey: 'zodiac-horse', lastOccurredAt: null, running: 0 })
+  })
+})
+
+/**
+ * W8：解读出稿进殿（用户 2026-12-11）。殿里丑牛今天只有播报行，读者在殿上看不到「解读了哪条发布」。
+ * 正文不进日志：只留（表 + 事件键 + dataKey）指针。
+ */
+describe('W8：解读出稿写进工作日志（殿上能看到）', () => {
+  it('出稿一行：丑牛、ai-action、成功、指针指向解读表，日志里没有正文', () => {
+    const database = new DatabaseSync(':memory:')
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    expect(write.interpretationRecorded({
+      eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', dataKey: 'abc123', occurredAt: '2026-12-10T20:50:15.422Z'
+    })).toBe(true)
+    const row = database.prepare(
+      'select actor_key, event_kind, status, title_key, work_key, detail_ref_json from mi_work_log'
+    ).get() as Record<string, string>
+    expect(row).toMatchObject({
+      actor_key: 'zodiac-ox', event_kind: 'ai-action', status: 'succeeded',
+      title_key: 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction',
+      work_key: 'interpretation:US.CPI.NSA.YOY.RELEASE.2026-M11'
+    })
+    expect(JSON.parse(row.detail_ref_json)).toEqual({
+      table: 'mi_macro_calendar_event_interpretation',
+      interpretationEventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11',
+      dataKey: 'abc123'
+    })
+    // 正文一个字都不在日志里（复制过来就是第二份真相）。
+    expect(row.detail_ref_json).not.toContain('美国')
+    database.close()
+  })
+
+  it('同一次出稿补记两次只留一行；重试出新稿才另起一行', () => {
+    const database = new DatabaseSync(':memory:')
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const entry = { eventKey: 'E.RELEASE.2026-M11', dataKey: 'k1', occurredAt: '2026-12-10T20:50:15.422Z' }
+    expect(write.interpretationRecorded(entry)).toBe(true)
+    expect(write.interpretationRecorded(entry)).toBe(false)
+    expect(write.interpretationRecorded({ ...entry, dataKey: 'k2', occurredAt: '2026-12-10T21:10:00.000Z' })).toBe(true)
+    const rows = database.prepare('select revision from mi_work_log order by revision').all() as Array<{ revision: number }>
+    expect(rows.map((row) => row.revision)).toEqual([1, 2])
+    database.close()
   })
 })

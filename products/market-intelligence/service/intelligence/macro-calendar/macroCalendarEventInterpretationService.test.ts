@@ -195,3 +195,50 @@ describe('autoRetryBlock：没有行不算挡住', () => {
       .toEqual({ blocked: false })
   })
 })
+
+/**
+ * 出稿通知（用户 2026-12-11）：殿那一行靠它写在出稿那一刻——不是失败时、也不是重试时。
+ */
+describe('onReady：只有出稿那一刻通知一次', () => {
+  function wired() {
+    const onReady = vi.fn()
+    const generate = vi.fn(async () => ({
+      state: 'ready' as const, text: 't', generatedAt: now, snapshotHash: 'h', evidenceScope: ['event'], cached: false
+    }))
+    const repository = {
+      getEffectiveEventAsOf: () => revision(),
+      listEffectiveMonthAsOf: () => []
+    } as unknown as Pick<MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+    return {
+      onReady,
+      service: createMacroCalendarInterpretationService({
+        repository, database: undefined as never, now: () => now,
+        generator: { generate } as never, onReady
+      })
+    }
+  }
+
+  it('出稿 → 通知一次，带事件键/dataKey/出稿时刻/语言', async () => {
+    const h = wired()
+    await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', locale: 'zh-CN' })
+    expect(h.onReady).toHaveBeenCalledTimes(1)
+    expect(h.onReady.mock.calls[0]![0]).toMatchObject({
+      eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', generatedAt: now, locale: 'zh-CN',
+      dataKey: expect.stringMatching(/^[0-9a-f]{64}$/u)
+    })
+  })
+
+  it('没实际值（absent）→ 一次都不通知', async () => {
+    const onReady = vi.fn()
+    const repository = {
+      getEffectiveEventAsOf: () => revision({ actual: undefined }),
+      listEffectiveMonthAsOf: () => []
+    } as unknown as Pick<MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+    const service = createMacroCalendarInterpretationService({
+      repository, database: undefined as never, now: () => now,
+      generator: { generate: vi.fn() } as never, onReady
+    })
+    expect(await service.backfill({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })).toEqual({ state: 'absent' })
+    expect(onReady).not.toHaveBeenCalled()
+  })
+})
