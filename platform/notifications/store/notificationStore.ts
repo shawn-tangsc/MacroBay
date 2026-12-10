@@ -1,4 +1,5 @@
 import type { NotificationCopyKey } from '../../i18n/notificationCopy'
+import { normalizePushExtra } from './notificationPushDeliveryFields'
 import {
   normalizeAppliedLevels,
   normalizeEdition,
@@ -18,6 +19,7 @@ import {
   type NotificationChannel,
   type NotificationContentByLanguage,
   type NotificationDeliveryState,
+  type PushChannelOutcome,
   type NotificationPriority,
   type NotificationPushBackoff,
   type NotificationRecord,
@@ -192,12 +194,13 @@ function normalizeDelivery(value: unknown): NotificationRecord['delivery'] {
     if (typeof at !== 'string' || at.length === 0) continue
     const reason = (raw as Record<string, unknown>).reason
     const messageId = (raw as Record<string, unknown>).messageId
-    delivery[surface] = {
+    const base: NotificationDeliveryState = {
       state,
       at,
       ...(typeof reason === 'string' && reason.length > 0 ? { reason } : {}),
       ...(typeof messageId === 'string' && messageId.length > 0 ? { messageId } : {})
     }
+    delivery[surface] = surface === 'push' ? { ...base, ...normalizePushExtra(raw as Record<string, unknown>) } : base
   }
   return delivery
 }

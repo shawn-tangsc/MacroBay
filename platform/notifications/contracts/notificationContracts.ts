@@ -105,6 +105,14 @@ export type PushChannelOutcome = {
   providerMessageId?: string
   /** 这条推送是哪个角色产出的（通知提交时带；不带就不写，绝不从标题推）。 */
   sourceAgentId?: string
+  /**
+   * **真正发出去的那段正文**（2026-12-11）：读者引用一条推送时，把它当素材交回给模型。
+   *
+   * 为什么不是读 `rendered` 现拼：`rendered` 是「这次提交打算说的」，而这里要的是
+   * 「对方那条消息里实际是什么」。两者在降级（纯文本 / 海报 caption）时并不相同。
+   * 只有**通道真的受理**时才有值；失败行不写——没发出去的正文不该被当素材。
+   */
+  renderedText?: string
   at: string
 }
 

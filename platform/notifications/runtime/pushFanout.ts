@@ -157,6 +157,10 @@ export async function attemptChannelPush(input: {
       ...(mapped.reason === undefined ? {} : { reason: mapped.reason }),
       ...(result.messageId === undefined ? {} : { attemptId: result.messageId }),
       ...(result.providerMessageId === undefined ? {} : { providerMessageId: result.providerMessageId }),
+      // 只有**通道真的受理**才留正文：没发出去的那段不能当引用素材（引用回复会把当作家的原话）。
+      ...(mapped.state === 'sent-accepted' && result.text !== undefined && result.text.length > 0
+        ? { renderedText: result.text }
+        : {}),
       ...(record.sourceAgentId === undefined ? {} : { sourceAgentId: record.sourceAgentId }),
       at
     })

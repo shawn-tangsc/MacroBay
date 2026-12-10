@@ -106,7 +106,11 @@ describe('channelPushPort', () => {
     const { push, requests } = harness({})
     const result = await push(RECORD, CONTENT)
 
-    expect(result).toEqual([{ channelId: 'channel-a', channelName: 'Telegram', result: { ok: true, messageId: 'attempt-1' } }])
+    // 受理成功时**连正文一起交回**：读者引用这条推送时，要的是对方那条消息里的原话。
+    // 失败那几支不带 `text`——没发出去的正文不能当素材，所以这里逐支断言，不用 toMatchObject。
+    expect(result).toEqual([
+      { channelId: 'channel-a', channelName: 'Telegram', result: { ok: true, messageId: 'attempt-1', text: formatPushText(CONTENT) } }
+    ])
     expect(requests).toHaveLength(1)
     expect(requests[0]).toMatchObject({
       channelId: 'channel-a',

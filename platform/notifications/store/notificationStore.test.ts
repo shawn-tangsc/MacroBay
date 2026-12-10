@@ -347,3 +347,96 @@ describe('notification store', () => {
     expect(withoutBody.bodyParams).toEqual({ taskName: 'second-body' })
   })
 })
+
+describe('逐通道投递结果必须读得回来（2026-12-11 引用回复找不回来源）', () => {
+  /**
+   * 真实事故：读者在手机上「引用回复」一条推送，模型手里只有「针对这个发帖」五个字。
+   * 查下来不是投递没写，而是**读盘时被归一化丢了**：`normalizeDelivery` 只重建
+   * `state/at/reason/messageId`，`channels[]`（里面才有 `providerMessageId`）每次启动都被抹掉。
+   *
+   * 所以这条按「`delivery.push` 的契约字段整体」判：写进去的每一项读回来都必须在。
+   */
+  const base = {
+    id: 'notification-push-1',
+    owner: 'product' as const,
+    sourceId: 'market-intelligence.analysis.conclusion',
+    eventTypeId: 'market-intelligence.analysis.conclusion',
+    rendered: { 'zh-CN': { title: '标题', body: '正文', reason: '理由' } },
+    channels: ['center', 'channel'],
+    state: 'unread' as const,
+    createdAt: '2026-12-10T21:44:00.000Z',
+    updatedAt: '2026-12-10T21:44:00.000Z',
+    occurrenceCount: 1,
+    severity: 'warning' as const,
+    priority: 'normal' as const
+  }
+
+  it('channels / providerMessageId / renderedText 与三个计数器，一次归一后都还在', () => {
+    const record = normalizeNotificationRecord({
+      ...base,
+      delivery: {
+        push: {
+          state: 'sent-accepted',
+          at: '2026-12-10T21:44:00.500Z',
+          messageId: 'attempt-1',
+          pushCount: 2,
+          highestSeverity: 'high',
+          lastPushedAt: '2026-12-10T21:44:00.500Z',
+          channels: [
+            {
+              channelId: 'channel-a',
+              channelName: 'test',
+              state: 'sent-accepted',
+              at: '2026-12-10T21:44:00.500Z',
+              attemptId: 'attempt-1',
+              providerMessageId: '1156',
+              renderedText: '寅虎 · 恐惧贪婪\n\n指数 62',
+              sourceAgentId: 'zodiac-tiger'
+            }
+          ]
+        }
+      }
+    })
+
+    const push = record?.delivery.push
+    expect(push?.channels).toHaveLength(1)
+    expect(push?.channels?.[0]).toMatchObject({
+      channelId: 'channel-a',
+      providerMessageId: '1156',
+      renderedText: '寅虎 · 恐惧贪婪\n\n指数 62',
+      sourceAgentId: 'zodiac-tiger'
+    })
+    expect(push?.pushCount).toBe(2)
+    expect(push?.highestSeverity).toBe('high')
+    expect(push?.lastPushedAt).toBe('2026-12-10T21:44:00.500Z')
+  })
+
+  it('认不出的那一行只丢那一行，其它通道照旧（一条坏行不许牵连整段）', () => {
+    const record = normalizeNotificationRecord({
+      ...base,
+      delivery: {
+        push: {
+          state: 'sent-accepted',
+          at: '2026-12-10T21:44:00.500Z',
+          channels: [
+            { channelId: 'channel-a', state: 'sent-accepted', at: '2026-12-10T21:44:00.500Z' },
+            { channelId: '', state: 'sent-accepted', at: '2026-12-10T21:44:00.500Z' },
+            { channelId: 'channel-c', state: 'not-a-state', at: '2026-12-10T21:44:00.500Z' },
+            { channelId: 'channel-d', state: 'failed', at: 'not-a-time' }
+          ]
+        }
+      }
+    })
+
+    expect(record?.delivery.push?.channels?.map((row) => row.channelId)).toEqual(['channel-a'])
+  })
+
+  it('老记录（没有 channels）仍按原样读回，不补空数组', () => {
+    const record = normalizeNotificationRecord({
+      ...base,
+      delivery: { push: { state: 'sent-accepted', at: '2026-12-05T00:00:00.000Z', messageId: 'a-1' } }
+    })
+    expect(record?.delivery.push?.channels).toBeUndefined()
+    expect(record?.delivery.push?.messageId).toBe('a-1')
+  })
+})
