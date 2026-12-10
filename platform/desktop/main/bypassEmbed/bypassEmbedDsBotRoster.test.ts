@@ -55,7 +55,12 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']) {
       expect(ENABLED_ROSTER_IDS).not.toContain(retired)
     }
-    expect(ENABLED_ROSTER_IDS).toHaveLength(12)
+    // 2026-12-11：名单除 12 生肖外还有巳蛇的四个写手——按集合断言，不写死条数。
+    expect(new Set(ENABLED_ROSTER_IDS)).toEqual(new Set([
+      'zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
+      'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig',
+      'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin'
+    ]))
     expect(plans.map((plan) => plan.id)).toEqual(ENABLED_ROSTER_IDS)
     for (const plan of plans) {
       expect(plan.model).toBe('deepseek-official/deepseek-flash')
@@ -421,7 +426,8 @@ describe('改名不会重复建（按 id 认人）', () => {
     // 头像升级与 instructions 对齐都不是「建角色」，分开数（这两档已有各自的用例）。
     const createdIds = outcome.created.map((entry) => entry.id)
       .filter((id) => !id.endsWith(':avatar') && !id.endsWith(':instructions'))
-    expect(createdIds).toEqual(ENABLED_ROSTER_IDS.filter((id) => id === 'daily-brief-editor' || id.startsWith('zodiac-')))
+    // 2026-12-11：名单 = 12 生肖 + 四个写手（退役三条已不在名单里）；按名单整体断言。
+    expect(createdIds).toEqual([...ENABLED_ROSTER_IDS])
     // 两类请求分开数：建角色走 create-bot，补头像走 update-bot
     expect(endpoints.filter((endpoint) => endpoint === 'create-bot')).toHaveLength(createdIds.length)
     expect(endpoints.every((endpoint) => endpoint === 'create-bot' || endpoint === 'update-bot')).toBe(true)

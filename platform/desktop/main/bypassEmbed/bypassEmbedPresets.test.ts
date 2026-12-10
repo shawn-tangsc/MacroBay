@@ -38,10 +38,14 @@ const SHARED = '一、先给结论再给依据。\n二、拿不到数据写拿�
 
 describe('预置声明的形状', () => {
   it('预置只剩 chief + 十二生肖（2026-12-10 三条内置角色退役）', () => {
-    // 手写只剩 chief；三条退役角色一个都不许再出现在预置里（否则已建出来的会按名单重建）。
-    expect(BYPASS_PRESETS.filter((preset) => !preset.id.startsWith('zodiac-')).map((preset) => preset.id)).toEqual(['chief'])
-    expect(BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-'))).toHaveLength(12)
-    expect(BYPASS_PRESETS).toHaveLength(13)
+    // 手写只剩 chief；十二生肖 + 巳蛇的四个写手来自角色表。**按集合断言，不按条数**——
+    // 条数会随写手增减而变（2026-12-11：4 个写手进来时 12/13 这两条就红了），集合才是契约。
+    expect(new Set(BYPASS_PRESETS.map((preset) => preset.id))).toEqual(new Set([
+      'chief',
+      'zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
+      'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig',
+      'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin'
+    ]))
     for (const retired of ['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']) {
       expect(BYPASS_PRESETS.some((preset) => preset.id === retired)).toBe(false)
     }
