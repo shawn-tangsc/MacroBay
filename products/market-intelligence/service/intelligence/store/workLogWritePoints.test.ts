@@ -224,7 +224,8 @@ describe('归属推导不回落', () => {
     expect(workLogActorForTrigger('signal.capital.window-shift')).toBe('zodiac-goat')
     expect(workLogActorForTrigger('signal.open-interest.window-gap')).toBe('zodiac-dog')
     expect(workLogActorForTrigger('schedule.asia.open')).toBe('zodiac-rooster')
-    expect(workLogActorForTrigger('signal.macro-calendar.release-initial')).toBe('zodiac-dragon')
+    // 日历发布解读的署名已从辰龙移交给丑牛（69564d82a）：映射表是唯一一处，这里跟着它走。
+    expect(workLogActorForTrigger('signal.macro-calendar.release-initial')).toBe('zodiac-ox')
     expect(workLogActorForTrigger('news.manual', 'news-sentiment')).toBe('zodiac-monkey')
     expect(workLogActorForTrigger('something.unregistered')).toBeUndefined()
   })

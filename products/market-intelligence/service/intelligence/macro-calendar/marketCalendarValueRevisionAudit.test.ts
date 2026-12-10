@@ -63,8 +63,13 @@ describe('来源审计', () => {
 
   /**
    * **同一格连采 10 轮只增 1 行**（用户 / Chief 2026-12-09：没有变化的采集不是一次修订）。
-   * 真库形态：同一格被两条源内身份（中英两条）轮流写同一个值，每轮回放都新增一行。
+   * 真库形态：同一格每轮回放同一个值，每轮都新增一行。
    * 红证：去掉「与上一条比」那段 → 10 轮变成 10 行。
+   *
+   * 口径变更（2026-12-10）：以前这里用两条源内身份（中英）轮着写，考的是同一件事；现在
+   * 「同一来源 + 同一(国家,码,期次) + 值一致」在更前一层就被判成 `duplicate` 停靠、根本走不到
+   * 合并路径（`marketCalendarStandardDualWrite.test.ts` ①②③），所以这里用同一个源内身份回放，
+   * 才仍然考得住这张表的去重与 `last_seen_at`。
    */
   it('同一格同值连采 10 轮：只增 1 行，最后看到的时间推进到第 10 轮', () => {
     const database = setup()
@@ -72,7 +77,7 @@ describe('来源审计', () => {
       dualWriteMeasureRows(database, { providerId: '0xrouter', parserVersion: 'backfill-from-observations-v1',
         observedAt: `2026-11-19T0${round}:00:00.000Z`,
         rows: [{ countryCode: 'US', metricKey: key.metricKey, periodKey: key.periodKey,
-          scheduledDate: key.firstScheduledDate, sourceEventId: `x-${round % 2 === 0 ? 'en' : 'zh'}`,
+          scheduledDate: key.firstScheduledDate, sourceEventId: 'x-en',
           actual: '1.0', status: 'published' as const }] })
     }
     expect(count(database, 'select count(*) n from mi_calendar_value_revisions')).toBe(1)
