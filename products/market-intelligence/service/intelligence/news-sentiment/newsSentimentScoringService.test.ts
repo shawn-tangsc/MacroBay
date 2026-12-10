@@ -61,6 +61,24 @@ function modelOutput() {
   }
 }
 
+/**
+ * 2026-12-10：没正文就不评分（直接升级给申猴）。测归并/重试/落库的用例
+ * 与正文无关，给它们补上可用正文，别让它们惄惄变成「被升级掉」。
+ */
+function seedBodies(store: ReturnType<typeof createNewsSentimentSqliteStore>, items: readonly { itemId: string }[]): void {
+  for (const candidate of items) {
+    store.upsertDocument({
+      itemId: candidate.itemId,
+      sourceId: 'coindesk-rss',
+      url: `https://www.coindesk.com/${candidate.itemId}`,
+      fetchedAt: '2026-10-24T12:05:00.000Z',
+      bodyText: BODY,
+      bodyChars: BODY.length,
+      state: 'available'
+    })
+  }
+}
+
 async function harness(options: {
   withModel: boolean
   items?: unknown[]
@@ -85,6 +103,21 @@ async function harness(options: {
     bodyChars: BODY.length,
     state: 'available'
   })
+  // 2026-12-10：没有正文就**不评分**（正文缺失直接升级给申猴）。这些用例测的是归并/重试/落库，
+  // 与正文无关——给每条待评的条目都补一份可用正文，别让它们悄悄变成「被升级掉」。
+  for (const candidate of (options.items ?? [item()]) as { itemId?: string; title?: string }[]) {
+    const itemId = candidate.itemId
+    if (itemId === undefined) continue
+    store.upsertDocument({
+      itemId,
+      sourceId: 'coindesk-rss',
+      url: `https://www.coindesk.com/${itemId}`,
+      fetchedAt: '2026-10-24T12:05:00.000Z',
+      bodyText: BODY,
+      bodyChars: BODY.length,
+      state: 'available'
+    })
+  }
   const { state, providerId, modelId } = readyProviders()
   const invoke = vi.fn(async () => ({
     ok: true as const,
@@ -417,6 +450,19 @@ describe('newsSentimentScoringService budget, retry and fallback', () => {
     // 标题命中 delisting 规则：这几条测的是「模型没给答案 → 规则兜底写行 + caveat」，
     // 而 2026-11-18 起「规则没命中」不再写判定（见 `newsSentimentRules`），所以夹具必须是真命中的。
     const items = ids.slice(0, count).map((id, index) => item({ itemId: `item-${id}`, title: `Binance Will Delist XYZ ${id}`, publishedAt: `2026-10-24T12:${String(index).padStart(2, '0')}:00.000Z` }))
+    // 2026-12-10：没有正文就不评分（直接升级给申猴）。这些用例测的是重试/失败降级，
+    // 给每条补一份可用正文，别让它们悄悄走成「被升级」。
+    for (const candidate of items as { itemId: string }[]) {
+      store.upsertDocument({
+        itemId: candidate.itemId,
+        sourceId: 'coindesk-rss',
+        url: `https://www.coindesk.com/${candidate.itemId}`,
+        fetchedAt: '2026-10-24T12:05:00.000Z',
+        bodyText: BODY,
+        bodyChars: BODY.length,
+        state: 'available'
+      })
+    }
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => items },
       store,
@@ -511,9 +557,11 @@ describe('unjudged items: no fake low, no starvation, and they come back', () =>
       throw new Error('provider down')
     }) as unknown as NewsSentimentInvoke
     const items = Array.from({ length: 24 }, (_, index) => quiet(index))
+    const store = createNewsSentimentSqliteStore(':memory:')
+    seedBodies(store, items)
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => items } as never,
-      store: createNewsSentimentSqliteStore(':memory:'),
+      store,
       settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
       getProviderState: async () => readyProviders().state,
       getModelDefaults: async () => {
@@ -550,6 +598,7 @@ describe('unjudged items: no fake low, no starvation, and they come back', () =>
       return { ok: true as const, output: modelOutput(), providerId: 'p', modelId: 'm', trace: { taskId: 't', durationMs: 1 } }
     }) as unknown as NewsSentimentInvoke
     const store = createNewsSentimentSqliteStore(':memory:')
+    seedBodies(store, [quiet(4)])
     const { state, providerId, modelId } = readyProviders()
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => [quiet(4)] } as never,
@@ -579,6 +628,7 @@ describe('unjudged items: no fake low, no starvation, and they come back', () =>
     }) as unknown as NewsSentimentInvoke
     const items = [quiet(1)]
     const store = createNewsSentimentSqliteStore(':memory:')
+    seedBodies(store, items)
     const { state, providerId, modelId } = readyProviders()
     const service = createNewsSentimentScoringService({
       pipeline: { listItems: () => items } as never,
@@ -958,17 +1008,29 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     answers?: Answers
     items?: unknown[]
     failCalls?: boolean
+    /** 正文不可用（下载失败）：验「直接升级给申猴」那条路。 */
+    bodyMissing?: boolean
   }) {
     const store = createNewsSentimentSqliteStore(':memory:')
-    store.upsertDocument({
-      itemId: 'item-a',
-      sourceId: 'coindesk-rss',
-      url: 'https://www.coindesk.com/x',
-      fetchedAt: '2026-10-24T12:05:00.000Z',
-      bodyText: BODY,
-      bodyChars: BODY.length,
-      state: 'available'
-    })
+    store.upsertDocument(options.bodyMissing === true
+      ? {
+          itemId: 'item-a',
+          sourceId: 'coindesk-rss',
+          url: 'https://www.coindesk.com/x',
+          fetchedAt: '2026-10-24T12:05:00.000Z',
+          bodyChars: 0,
+          state: 'failed' as const,
+          failureCode: 'fetch-failed:502'
+        }
+      : {
+          itemId: 'item-a',
+          sourceId: 'coindesk-rss',
+          url: 'https://www.coindesk.com/x',
+          fetchedAt: '2026-10-24T12:05:00.000Z',
+          bodyText: BODY,
+          bodyChars: BODY.length,
+          state: 'available' as const
+        })
     const { state, providerId, modelId } = readyProviders()
     const answers = options.answers ?? {}
     const asked: string[] = []
@@ -1109,6 +1171,26 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(record?.titleTranslationState).toBe('not-needed')
     expect(record?.reasonText).toBe('bearish: An exchange was drained and majors are selling off.')
     expect(record?.scoredLanguage).toBe('en-US')
+  })
+
+  it('正文不可用 → 不在本地评，记成 escalated:body-missing（不是 unscored）', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    try {
+      const { store, service, invokeText } = await fieldHarness({ language: 'zh-CN', bodyMissing: true })
+      const result = await service.scoreItems({})
+
+      expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeUndefined()
+      expect(result.escalated).toEqual({ 'body-missing': 1 })
+      expect(result.unjudged ?? 0).toBe(0)
+      expect(result.unscored['body-missing']).toBeUndefined()
+      expect(invokeText).not.toHaveBeenCalled()
+      const lines = info.mock.calls.map((entry) => String(entry[0]))
+      const escalated = lines.find((line) => line.includes('mi.news-sentiment.scoring.escalated'))
+      expect(escalated).toContain('"reason":"body-missing"')
+      expect(escalated).toContain('"itemId":"item-a"')
+    } finally {
+      info.mockRestore()
+    }
   })
 
   it('深读闸落库：是/否/答不出三态都进记录，答不出不判失败', async () => {

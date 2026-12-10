@@ -3,7 +3,7 @@ import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
-import { isNewsBodyUsable } from './newsDocumentExtractor'
+import { bodyGateFor } from './newsSentimentBodyGate'
 import {
   NEWS_SENTIMENT_CAVEATS,
   NEWS_SENTIMENT_SOURCE_IDS,
@@ -59,6 +59,8 @@ export type NewsSentimentScoringResult = Readonly<{
   unjudged: number
   /** 未评分原因计数（`model-unavailable` / `model-invalid-output` / `model-budget-exhausted` / `model-degraded` / `model-off`）。 */
   unscored: Readonly<Record<string, number>>
+  /** 「升级给申猴」的计数（正文没抓到就直接升级）：它不是评不了，是换有工具的那层去取正文。 */
+  escalated: Readonly<Record<string, number>>
   /** Model calls spent by this run, retries included — the same allowance the pass is capped by. */
   modelCalls: number
   /**
@@ -223,6 +225,8 @@ export function createNewsSentimentScoringService(deps: {
       let modelCalls = 0
       /** 未评分原因计数：`unscored:<原因>` 是这一轮的事实，不是静默跳过。 */
       const unscored: Record<string, number> = {}
+      /** 「升级给申猴」的计数：与 `unscored` 分开——它不是评不了，是该换有工具的那一层去取正文。 */
+      const escalated: Record<string, number> = {}
       const countUnscored = (reason: string): void => { unscored[reason] = (unscored[reason] ?? 0) + 1 }
       // 154 §7.1: three judgments in a row without a model answer means this run stops paying for one.
       let consecutiveModelFailures = 0
@@ -275,16 +279,6 @@ export function createNewsSentimentScoringService(deps: {
           failed += 1
           continue
         }
-        const document = deps.store.getDocument(item.itemId)
-        const hasBody = isNewsBodyUsable(document)
-        const body = hasBody ? document!.bodyText! : `${item.title}\n${item.summary ?? ''}`
-        const bodyCaveats = hasBody ? [] : [NEWS_SENTIMENT_CAVEATS.bodyLimited]
-
-        let judgment: NewsSentimentJudgment | undefined
-        let modelRefUsed: string | undefined
-        let promptVersion: string | undefined
-        const caveats: string[] = []
-
         // 评分**只认模型**（用户 2026-12-07：已经有模型打分了，不需要再加入规则）。
         // 模型不可用 / 调用失败 / 判不出来 → 这条没有评分：不写任何判定行（不写 rules 行），
         // 留下具名未评分状态，下一轮再试。界面按「未评分」显示，不推送手机。
@@ -294,6 +288,21 @@ export function createNewsSentimentScoringService(deps: {
           attemptedUnjudged.add(item.itemId)
           continue
         }
+
+        const document = deps.store.getDocument(item.itemId)
+        // 正文闸：可用直接用；不可用就升级给申猴（第三种状态，与 unscored 分开记）。
+        const gate = bodyGateFor(document, item.itemId, item.sourceId)
+        if (gate.kind === 'escalate') {
+          escalated[gate.reason] = (escalated[gate.reason] ?? 0) + 1
+          continue
+        }
+        const body = gate.body
+        const bodyCaveats: string[] = []
+
+        let judgment: NewsSentimentJudgment | undefined
+        let modelRefUsed: string | undefined
+        let promptVersion: string | undefined
+        const caveats: string[] = []
 
         const providerId = model.providerId
         const modelId = model.modelId
@@ -455,9 +464,10 @@ export function createNewsSentimentScoringService(deps: {
         unjudged,
         failed,
         modelCalls,
-        unscored
+        unscored,
+        escalated
       })
-      return { processed, model: modelCount, rules: 0, skipped, failed, unjudged, modelCalls, unscored }
+      return { processed, model: modelCount, rules: 0, skipped, failed, unjudged, modelCalls, unscored, escalated }
     }
   }
 }

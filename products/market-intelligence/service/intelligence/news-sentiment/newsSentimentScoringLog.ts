@@ -49,6 +49,11 @@ export function logNewsSentimentScoringRound(input: Readonly<{
   failed: number
   modelCalls: number
   unscored: Readonly<Record<string, number>>
+  /**
+   * 「升级给申猴」的计数（用户 2026-12-10：正文没抓到就直接升级，不在本地硬判）。
+   * 与 `unscored` **分开记**：它既不是评完了，也不是评不了，是「该换有工具的那一层去取正文」。
+   */
+  escalated?: Readonly<Record<string, number>>
 }>): void {
   logNewsSentimentScoring({ marker: 'mi.news-sentiment.scoring', ...input })
 }
