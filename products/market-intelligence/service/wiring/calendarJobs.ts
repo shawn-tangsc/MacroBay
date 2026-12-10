@@ -23,6 +23,13 @@ export type MacroCalendarJobsWiringInput = Readonly<{
   readActual: (metricKey: string, periodKey: string) => Promise<string | undefined>
   /** 日历侧的检索口（`createReleaseValueLookupFromHooks` 的产物）；`undefined` = 没有可用手段。 */
   releaseValueLookup?: CalendarReleaseValueLookup
+  /**
+   * **时间补齐的检索口**（用户 2026-12-10 第③句）：拿到官方页上的「几点公布」。
+   * 与值回补同一套 hooks 与开关；没接线就整条不跑（不静默失败，也不把每一行记成「查不到」）。
+   */
+  webMetadataAnalyst?: import('../intelligence/macro-calendar/marketCalendarWebMetadataTick').WebMetadataAnalyst
+  /** 发布时刻覆盖层（时间补齐写回它）。 */
+  releaseTimeOverrides?: import('../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore').MacroCalendarReleaseTimeOverrideStore
 }>
 
 export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInput): MacroCalendarScheduleJobRuntime {
@@ -36,6 +43,9 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     health: input.health,
     ...(input.log === undefined ? {} : { log: input.log }),
     releaseValues: { database: input.database, readActual: input.readActual },
-    webBackfill: { database: input.database, askAnalyst }
+    webBackfill: { database: input.database, askAnalyst },
+    ...(input.webMetadataAnalyst === undefined || input.releaseTimeOverrides === undefined
+      ? {} : { webMetadata: { database: input.database, askAnalyst: input.webMetadataAnalyst,
+        store: input.releaseTimeOverrides } })
   })
 }

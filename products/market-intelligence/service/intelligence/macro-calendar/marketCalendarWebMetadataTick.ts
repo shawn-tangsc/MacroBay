@@ -1,0 +1,218 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import type { MacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
+import {
+  dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
+  timeBackfillEligibility, webMetadataPolicy, writeWebBackfillReleaseTime, type WebMetadataField, type WebMetadataRow
+} from './marketCalendarWebMetadata'
+
+/**
+ * **时间补齐的作业本体**（Chief 2026-12-10：先接 B 的作业）。
+ *
+ * 复用同一张队列与同一条判据（`timeBackfillEligibility`），不另写扫描：
+ * 扫描 → 入队 → 每拍派**一条** → 调检索口 → 拿到时刻就写覆盖层（`source='web-backfill'`），
+ * 拿不到就记原因并按小时重排。四条与判据对齐：
+ * - 只扫 `time_precision='date'` 的事件（源已给时刻的由判据挡掉，不由扫描再筛一遍）；
+ * - 一次只派 `maximumPerTick` 条（与值回补同一个开关，调大就是并发轰炸）；
+ * - 失败按小时重试；`no-means` 不重试（等开关/授权，不空转）；放弃点见判据；
+ * - **查不到不写**：覆盖层里没有这一条，界面保持「会期（无公布时刻）」。
+ */
+export const webMetadataTickPolicy = Object.freeze({
+  maximumPerTick: 1,
+  timeoutMs: 60_000
+})
+
+export type WebMetadataAnalystRequest = Readonly<{
+  eventKey: string
+  metricKey: string
+  /** 事件自己的日历日（日期型：不随时区换算）。 */
+  eventDate: string
+}>
+
+export type WebMetadataAnalystReply =
+  | Readonly<{ kind: 'found'; scheduledAt: string; scheduledDate: string; sourceUrl: string
+    fetchedAt: string; snippet: string }>
+  | Readonly<{ kind: 'not-found' }>
+  | Readonly<{ kind: 'no-public-page' }>
+  | Readonly<{ kind: 'no-means'; reason: string }>
+  | Readonly<{ kind: 'failed'; failureCode?: string }>
+
+export type WebMetadataAnalyst = (request: WebMetadataAnalystRequest, signal: AbortSignal) => Promise<WebMetadataAnalystReply>
+
+export type WebMetadataTickOutcome = Readonly<{
+  enqueued: number
+  expired: number
+  dispatched?: Readonly<{ eventKey: string; result: 'found' | 'not-found' | 'no-public-page' | 'source-error' | 'no-means' | 'timeout' | 'user-edited-present' }>
+}>
+
+const EVENTS = webMetadataPolicy.table
+
+/**
+ * 候选：`time_precision='date'`、事件日落在「今天起往后 7 天」（再往前一天，容当天刚过）。
+ *
+ * 不入队的情形交给判据：它自己判窗口与是否已有时刻；这里只负责把行翻成它的输入。
+ */
+function candidatesOf(database: DatabaseSync, nowMs: number): readonly WebMetadataRow[] {
+  ensureWebMetadataTable(database)
+  const dayMs = 24 * 60 * 60 * 1_000
+  const today = new Date(Math.floor(nowMs / dayMs) * dayMs).toISOString().slice(0, 10)
+  const from = new Date(Date.parse(`${today}T00:00:00.000Z`) - dayMs).toISOString().slice(0, 10)
+  const to = new Date(Date.parse(`${today}T00:00:00.000Z`) + 7 * dayMs).toISOString().slice(0, 10)
+  const rows = database.prepare(`select country_code, metric_key, period_key, scheduled_date, source_event_id,
+      first_scheduled_date, identity_kind
+    from mi_calendar_events
+    where time_precision = 'date' and row_kind = 'release'
+      and scheduled_date between ? and ? and country_code = 'US'
+    order by scheduled_date asc`).all(from, to) as Record<string, unknown>[]
+  const out: WebMetadataRow[] = []
+  for (const row of rows) {
+    const metricKey = String(row.metric_key)
+    // 事件键与发布时刻覆盖层同一身份：`eventKeyForIdentity` 那一处派生（稳定、跨改期）。
+    const eventKey = `${String(row.country_code)}|${metricKey}|${String(row.period_key)}|${String(row.first_scheduled_date)}`
+    const verdict = timeBackfillEligibility({ timePrecision: 'date', eventDate: String(row.scheduled_date),
+      nowMs })
+    if (verdict.kind !== 'enqueue') continue
+    out.push(Object.freeze({
+      eventKey, field: 'release-time' as WebMetadataField, metricKey, status: 'pending' as const,
+      attempts: 0, nextAttemptAt: verdict.dueAt, enqueuedAt: new Date(nowMs).toISOString()
+    }))
+  }
+  return Object.freeze(out)
+}
+
+/** 放弃点已过的行标 `expired`：不再调用检索。返回条数，供日志。 */
+export function expireWebMetadata(database: DatabaseSync, nowMs: number): number {
+  ensureWebMetadataTable(database)
+  const due = dueWebMetadata(database, nowMs)
+  let expired = 0
+  for (const row of due) {
+    const eventDate = eventDateOf(row.eventKey)
+    const verdict = timeBackfillEligibility({ timePrecision: 'date', eventDate,
+      nowMs, enqueuedAtMs: Date.parse(row.enqueuedAt) })
+    if (verdict.kind !== 'skip' || verdict.reason !== 'expired') continue
+    const changes = database.prepare(`update ${EVENTS} set status = 'expired', last_result = 'expired'
+      where event_key = ? and field = ? and status = 'pending'`).run(row.eventKey, row.field).changes
+    expired += Number(changes)
+  }
+  return expired
+}
+
+/**
+ * **一个 tick**：扫描入队 → 收尾超期 → 派一条。与值回补同一个形状，作业侧调用方式一致。
+ */
+export async function runWebMetadataTick(
+  database: DatabaseSync,
+  input: Readonly<{ now: () => Date; askAnalyst: WebMetadataAnalyst; timeoutMs?: number
+    store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
+    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+): Promise<WebMetadataTickOutcome> {
+  ensureWebMetadataTable(database)
+  const nowMs = input.now().getTime()
+  const candidates = candidatesOf(database, nowMs)
+  const enqueued = candidates.length === 0 ? 0 : enqueueWebMetadata(database, candidates)
+  const expired = expireWebMetadata(database, nowMs)
+  const dispatched = await dispatchOne(database, nowMs, input)
+  return Object.freeze({ enqueued, expired, ...(dispatched === undefined ? {} : { dispatched }) })
+}
+
+async function dispatchOne(
+  database: DatabaseSync,
+  nowMs: number,
+  input: Readonly<{ now: () => Date; askAnalyst: WebMetadataAnalyst; timeoutMs?: number
+    store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
+    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+): Promise<NonNullable<WebMetadataTickOutcome['dispatched']> | undefined> {
+  const due = dueWebMetadata(database, nowMs).slice(0, webMetadataTickPolicy.maximumPerTick)
+  let first: NonNullable<WebMetadataTickOutcome['dispatched']> | undefined
+  for (const row of due) {
+    const outcome = await dispatchRow(database, row, nowMs, input)
+    if (outcome !== undefined && first === undefined) first = outcome
+  }
+  return first
+}
+
+async function dispatchRow(
+  database: DatabaseSync,
+  row: WebMetadataRow,
+  nowMs: number,
+  input: Readonly<{ now: () => Date; askAnalyst: WebMetadataAnalyst; timeoutMs?: number
+    store: Pick<MacroCalendarReleaseTimeOverrideStore, 'set' | 'get'>
+    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+): Promise<NonNullable<WebMetadataTickOutcome['dispatched']> | undefined> {
+  const attemptedAt = new Date(nowMs).toISOString()
+  const claimed = database.prepare(`update ${EVENTS} set status = 'running', attempts = attempts + 1,
+      last_attempt_at = ? where event_key = ? and field = ? and status = 'pending'`)
+    .run(attemptedAt, row.eventKey, row.field).changes
+  if (Number(claimed) !== 1) return undefined
+
+  // 已有读者手填：这一条不必去查（查到了也不能覆盖，白花一次联网）。
+  const existing = await input.store.get(row.eventKey)
+  if (existing !== undefined && (existing.source ?? 'user-edited') === 'user-edited') {
+    database.prepare(`update ${EVENTS} set status = 'unavailable', last_result = 'user-edited-present'
+      where event_key = ? and field = ?`).run(row.eventKey, row.field)
+    return Object.freeze({ eventKey: row.eventKey, result: 'user-edited-present' as const })
+  }
+
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<'timeout'>(resolve => {
+    timer = setTimeout(() => { controller.abort(); resolve('timeout') }, input.timeoutMs ?? webMetadataTickPolicy.timeoutMs)
+    timer.unref?.()
+  })
+  let reply: WebMetadataAnalystReply | 'timeout'
+  try {
+    reply = await Promise.race([input.askAnalyst({
+      eventKey: row.eventKey, metricKey: row.metricKey, eventDate: eventDateOf(row.eventKey)
+    }, controller.signal), timeout])
+  } catch { reply = { kind: 'failed' } } finally { if (timer !== undefined) clearTimeout(timer) }
+
+  if (reply === 'timeout') {
+    recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'source-error' })
+    return Object.freeze({ eventKey: row.eventKey, result: 'timeout' as const })
+  }
+  if (reply.kind === 'no-means') {
+    // 没有可用手段：不按小时重试，等开关/授权；记成 unavailable 而不是「查不到」。
+    recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'no-means' })
+    return Object.freeze({ eventKey: row.eventKey, result: 'no-means' as const })
+  }
+  if (reply.kind === 'failed') {
+    recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'source-error' })
+    return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
+  }
+  if (reply.kind === 'not-found' || reply.kind === 'no-public-page') {
+    recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: reply.kind })
+    return Object.freeze({ eventKey: row.eventKey, result: reply.kind })
+  }
+
+  const written = await writeWebBackfillReleaseTime(input.store, {
+    eventKey: row.eventKey, scheduledAt: reply.scheduledAt, scheduledDate: reply.scheduledDate,
+    ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }),
+    updatedAt: attemptedAt
+  })
+  if (!written.ok) {
+    // 读者这一刻刚好手填了：网上补录让位，记一行原因，不写。
+    recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt,
+      result: written.reason === 'user-edited-present' ? 'no-means' : 'source-error' })
+    return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
+  }
+  recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'found',
+    ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }),
+    sourceUrl: reply.sourceUrl, fetchedAt: reply.fetchedAt, snippet: reply.snippet })
+  input.log?.('info', 'macro-calendar.web-metadata.time-found', { field: row.field })
+  return Object.freeze({ eventKey: row.eventKey, result: 'found' as const })
+}
+
+/** 事件键的最后一段就是事件自己的日历日（`国家|码|期次|首次排期`）。 */
+function eventDateOf(eventKey: string): string {
+  const parts = eventKey.split('|')
+  return parts[3] ?? parts[2] ?? ''
+}
+
+/** 域名由 URL 派生（只存域名，契约 §3.3）；取不到就没有。 */
+function domainOf(url: string): string | undefined {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'https:') return undefined
+    return parsed.hostname === '' ? undefined : parsed.hostname
+  } catch { return undefined }
+}

@@ -7,6 +7,7 @@ import type { MacroCalendarProviderId } from './macroCalendarContracts'
 import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 import type { MacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
 import { backfillExpiredReleaseValues } from './marketCalendarReleaseValueBackfill'
+import { runWebMetadataTick } from './marketCalendarWebMetadataTick'
 import { runWebBackfillTick } from './marketCalendarWebBackfillDispatch'
 
 type MacroCalendarManualRunResult =
@@ -119,6 +120,16 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     askAnalyst: import('./marketCalendarWebBackfillDispatch').WebBackfillAnalyst
     timeoutMs?: number
   }>
+  /**
+   * **时间补齐的调度口**（用户 2026-12-10 第③句，Chief「先接 B 的作业」）：与值回补同一个 tick 形状，
+   * 只补日期型事件的公布时刻。没接线就整个不跑——不静默失败、也不把每一行记成「查不到」。
+   */
+  webMetadata?: Readonly<{
+    database: DatabaseSync
+    store: import('./macroCalendarReleaseTimeOverrideStore').MacroCalendarReleaseTimeOverrideStore
+    askAnalyst: import('./marketCalendarWebMetadataTick').WebMetadataAnalyst
+    timeoutMs?: number
+  }>
   /** 主进程日志出口（`console.warn` 进不了 `app.log`，今晚已经踩过一次）。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }): MacroCalendarScheduleJobRuntime {
@@ -177,6 +188,26 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
       } catch (error) {
         // 回补失败不是采集失败：采集已经成功，这一条下一轮还会再来。
         deps.log?.('warn', 'macro-calendar.web-backfill.tick-failed', {
+          failureCode: error instanceof Error ? error.message : 'threw'
+        })
+      }
+    }
+    if (deps.webMetadata && failures.length === 0 && !context.signal.aborted) {
+      try {
+        const outcome = await runWebMetadataTick(deps.webMetadata.database, {
+          now: () => new Date(), store: deps.webMetadata.store, askAnalyst: deps.webMetadata.askAnalyst,
+          ...(deps.webMetadata.timeoutMs === undefined ? {} : { timeoutMs: deps.webMetadata.timeoutMs }),
+          ...(deps.log === undefined ? {} : { log: deps.log })
+        })
+        if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {
+          deps.log?.('info', 'macro-calendar.web-metadata.tick', {
+            enqueued: outcome.enqueued, expired: outcome.expired,
+            ...(outcome.dispatched === undefined ? {} : { result: outcome.dispatched.result })
+          })
+        }
+      } catch (error) {
+        // 补时刻失败不是采集失败：采集已经成功，这一条下一轮还会再来。
+        deps.log?.('warn', 'macro-calendar.web-metadata.tick-failed', {
           failureCode: error instanceof Error ? error.message : 'threw'
         })
       }
