@@ -11,7 +11,7 @@
  *  - **只读**打开 `coordination.sqlite`（`mode=ro`），一行都不写；库内容不进日志；
  *  - 路径由调用方从旁路配置给，不硬编码；
  *  - 读不到/被锁/表不存在 → 跳过本轮，记一条 `host-fallback-skipped { reason }`，不影响别的功能；
- *  - 只对**频道发起**的会话生效（`works.im_origin_json` 非空）；
+ *  - 只对**频道发起**的会话生效——判据是「交办人就是频道那只 bot」，不是 `im_origin_json`（见下）；
  *  - 幂等键 `host-fallback:${workId}:${callId}`，同一单只注入一次；失败每轮退避重试，6 次后放弃并记账；
  *  - 开关 `workResultFallback` 默认 off。
  */
@@ -47,7 +47,7 @@ export type FallbackDatabase = Readonly<{
 
 const BASE_COLUMNS = `
   c.call_id as callId, c.parent_work_id as workId, c.caller_bot_id as callerBotId,
-  c.callee_bot_id as calleeBotId, w.session_id as sessionId, w.im_origin_json as imOrigin,
+  c.callee_bot_id as calleeBotId, w.session_id as sessionId,
   (select i.payload_json from inbox i
      where i.work_id = c.parent_work_id and i.kind = 'result' and i.call_id = c.call_id
      order by i.seq desc limit 1) as payloadJson`
@@ -66,8 +66,7 @@ export function readFallbackCandidates(
       select ${BASE_COLUMNS}
       from calls c join works w on w.work_id = c.parent_work_id
       where c.delivery_status = 'archived'
-        and w.status not in ('done', 'failed', 'stopped')
-        and w.im_origin_json is not null`)
+        and w.status not in ('done', 'failed', 'stopped')`)
     .all() as RawRow[]
   const unread = database
     .prepare(`
@@ -75,8 +74,7 @@ export function readFallbackCandidates(
       from inbox i join works w on w.work_id = i.work_id
         join calls c on c.call_id = i.call_id
       where i.kind = 'result' and i.read_at is null and i.created_at < ?
-        and w.active_delivery_key is null and w.status in ('idle', 'waiting', 'queued')
-        and w.im_origin_json is not null`)
+        and w.active_delivery_key is null and w.status in ('idle', 'waiting', 'queued')`)
     .all(input.now - staleMs) as RawRow[]
 
   return [
@@ -91,7 +89,6 @@ type RawRow = {
   callerBotId?: unknown
   calleeBotId?: unknown
   sessionId?: unknown
-  imOrigin?: unknown
   payloadJson?: unknown
 }
 
@@ -141,7 +138,10 @@ export function createWorkResultFallback(input: {
    * 每 30 秒留一个句柄不关，一夜就是几千个连接压在它身上（存储线 2026-12-10）。
    */
   closeDatabase?: (database: FallbackDatabase) => void
-  /** 只对我们管的那个目标（戌狗）相关、且交办人是频道会话的单子补投。 */
+  /**
+   * 只对我们管的那个目标（戌狗）相关、**且交办人是频道那只 bot** 的单子补投。
+   * 后者就是「频道发起」的判据：只有频道那只 bot 的会话会承载手机请求。
+   */
   isTarget: (candidate: WorkFallbackCandidate) => boolean
   /** 每次扫的时候现算注入端口（交办人的当前 id + 发送函数）。 */
   resolveInjection: (candidate: WorkFallbackCandidate) => Promise<FallbackInjection | null> | FallbackInjection | null

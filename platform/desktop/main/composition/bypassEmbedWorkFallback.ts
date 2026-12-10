@@ -56,9 +56,15 @@ export function startWorkResultFallback(input: {
     isTarget: (candidate) => {
       const home = dshProcessAccess()?.dshHome
       if (home === undefined || targetName === undefined) return false
-      const currentDog = readBotsForRoster(home).find((bot) => bot.name === targetName)?.id
-      // 只认「目标是我们那只戌狗」的单子；旧 id 一律不算（它代表的是已被换掉的会话）。
-      return currentDog !== undefined && candidate.calleeBotId === currentDog
+      const bots = readBotsForRoster(home)
+      const currentDog = bots.find((bot) => bot.name === targetName)?.id
+      const currentChannelBot = bots.find((bot) => bot.name === CHIEF_NAME)?.id
+      // 两个条件：目标是我们那只戌狗；交办人是频道那只 bot（= 「频道发起」的判据，
+      // 不用 im_origin_json——我们的频道不走 ds-bot 的 IM 层，那一栏是空的）。
+      return currentDog !== undefined
+        && currentChannelBot !== undefined
+        && candidate.calleeBotId === currentDog
+        && candidate.callerBotId === currentChannelBot
     },
     resolveInjection: (candidate) => resolveInjection(candidate),
     ledger: {

@@ -125,11 +125,12 @@ describe('派活结果宿主兜底：检测', () => {
     expect(readFallbackCandidates(database as never, { now: NOW })).toEqual([])
   })
 
-  it('不是频道会话（im_origin_json 为空）→ 不命中', () => {
+  it('不再按 im_origin_json 过滤（我们的频道不走它的 IM 层，那栏是空的）', () => {
     const database = fixture()
+    // 显式插入空 im_origin：仍然要命中——频道发起的判据是 caller 身份，不是这一栏
     seedArchived(database, { imOrigin: null })
 
-    expect(readFallbackCandidates(database as never, { now: NOW })).toEqual([])
+    expect(readFallbackCandidates(database as never, { now: NOW })).toHaveLength(1)
   })
 
   it('B 未归档、result 行超过 30 秒未读、父活空闲 → 命中 unread-result', () => {
