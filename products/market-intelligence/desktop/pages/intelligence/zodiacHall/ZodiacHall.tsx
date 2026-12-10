@@ -10,7 +10,7 @@ import type { WorkLogActorStatus } from '../../../../contracts/workLog'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogStore'
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
 import { workLogActors } from '../../../../contracts/workLogActors'
-import { agentRoles } from '../../../../contracts/agentRoles'
+import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { splitHallRows } from './zodiacHallDivision'
 import { actorAvatarOf } from './avatars'
@@ -32,7 +32,7 @@ export const HALL_TEXT_KEYS = Object.freeze({
   unreadable: 'pages.intelligence.portal.dashboard.workLog.hall.unreadable',
   stalled: 'pages.intelligence.portal.dashboard.workLog.hall.stalled',
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
-  never: 'pages.intelligence.portal.dashboard.workLog.hall.never',
+  recent: 'pages.intelligence.portal.dashboard.workLog.hall.recent',
   duty: 'pages.intelligence.portal.dashboard.workLog.hall.duty',
   records: 'pages.intelligence.portal.dashboard.workLog.hall.records',
   reconciled: 'pages.intelligence.portal.dashboard.workLog.hall.reconciled',
@@ -158,7 +158,17 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
    * 「丑牛事业部」容器（用户 2026-12-10）：丑牛的动作与小弟都在这一组里，外层一条都不留。
    * 默认展开；组里当天空了就一行「今天没有动作」，不铺空态。
    */
-  const split = splitHallRows(feed.items, props.divisionMembers ?? [])
+  /**
+   * 回报维度只认 12 只主人（用户 2026-12-11）：小弟（deputy）干的活记在主人名下，
+   * 不单独成卡、不进 12 格；小弟名只留在摘要自由文本、详情执行者一句里。
+   * 归并发生在渲染前一处：actorKey 是小弟的 → 换成它的 ownerAgentId。
+   */
+  const ownerOfActor = (actorKey: string): string => allAgentRoles.find((entry) => entry.agentId === actorKey)?.ownerAgentId ?? actorKey
+  const ownedItems = feed.items.map((item) => {
+    const owner = ownerOfActor(item.actorKey)
+    return owner === item.actorKey ? item : { ...item, actorKey: owner as typeof item.actorKey }
+  })
+  const split = splitHallRows(ownedItems, props.divisionMembers ?? [])
   const membersState = props.divisionMembersState ?? 'ready'
   const [divisionOpen, setDivisionOpen] = useState(true)
   /** 已归档的默认收起：组里还看得到，但不占「在用」的位置（判据④：折叠灰行，不是删）。 */
@@ -188,25 +198,31 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
               </span>
               {/* 用户 2026-12-11：只显示两字干支，不显示「子鼠 · 市场状态」；名字可缩、药丸在右槽，不许叠。 */}
               <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? actor.actorKey}</span>
+              {/* 用户 2026-12-11 三态闭集：进行中（黄）｜未启用（灰）｜有记录给时间（裸文字）；已启用但没记录 → 留空，没有第四种状态。 */}
               <span className="zodiac-hall__actor-status">
-                {enabled
-                  ? <StatusPill tone={working ? 'info' : actor.lastOccurredAt === null ? 'muted' : 'ok'} labelKey={working ? statusKey('running') : actor.lastOccurredAt === null ? HALL_TEXT_KEYS.never : statusKey('succeeded')} resolveText={set} />
-                  : <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />}
-                <span className="zodiac-hall__actor-time">{actor.lastOccurredAt === null ? '' : props.timeOf(actor.lastOccurredAt)}</span>
+                {!enabled
+                  ? <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />
+                  : working
+                    ? <StatusPill tone="warn" labelKey={statusKey('running')} resolveText={set} />
+                    : actor.lastOccurredAt === null
+                      ? null
+                      : <span className="zodiac-hall__actor-time">{set(HALL_TEXT_KEYS.recent, { time: props.timeOf(actor.lastOccurredAt) })}</span>}
               </span>
             </span>
           )
         })}
       </div>
 
-      {/* 值班条（v2 设计稿）：没数据也占一行，缺项写「—」不写 0。 */}
-      <p className="zodiac-hall__duty">
-        {set(HALL_TEXT_KEYS.duty, {
-          today: duty === null ? '—' : duty.today,
-          last: duty === null || duty.lastAt === null ? '—' : props.timeOf(duty.lastAt),
-          failed: duty === null ? '—' : duty.failed
-        })}
-      </p>
+      {/* 值班条（v2 设计稿）：数字接不上就整条不显示——不拼「今日 — 条」这种半截字（用户 2026-12-11）。 */}
+      {duty === null ? null : (
+        <p className="zodiac-hall__duty">
+          {set(HALL_TEXT_KEYS.duty, {
+            today: duty.today,
+            last: duty.lastAt === null ? '—' : props.timeOf(duty.lastAt),
+            failed: duty.failed
+          })}
+        </p>
+      )}
 
       <div className="zodiac-hall__activity" role="list" aria-label={set(HALL_TEXT_KEYS.activityTitle)}>
         {activity === null ? <p className="zodiac-hall__activity-empty">{set(HALL_TEXT_KEYS.activityUnreadable)}</p> : null}
@@ -252,16 +268,31 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
           {split.division.items.length === 0
             ? <p className="zodiac-hall__division-empty">{set(HALL_TEXT_KEYS.oxDivisionNoActions)}</p>
             : <ol className="zodiac-hall__division-actions">
-              {split.division.items.map((item) => (
-                <li key={item.workKey} data-actor={item.actorKey}>
-                  <button type="button" className="zodiac-hall__row" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
-                    <span className="zodiac-hall__row-time">{props.timeOf(item.occurredAt)}</span>
-                    <span className="zodiac-hall__row-title">{set(item.titleKey)}</span>
-                    <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
-                    {typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
-                  </button>
-                </li>
-              ))}
+              {split.division.items.map((item) => {
+                const role = agentRoles.find((entry) => entry.agentId === item.actorKey)
+                const avatar = actorAvatarOf(item.actorKey)
+                const records = typeof item.detailRef.records === 'number' ? item.detailRef.records : null
+                const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
+                return (
+                  <li key={item.workKey} data-actor={item.actorKey}>
+                    <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
+                      <span className="zodiac-hall__card-head">
+                        <span className="zodiac-hall__card-avatar" aria-hidden="true">{avatar === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={avatar} />}</span>
+                        <span className="zodiac-hall__card-who">{role?.title ?? item.actorKey}</span>
+                        <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
+                        <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
+                      </span>
+                      <span className="zodiac-hall__card-summary">{set(item.titleKey, item.titleParams as Record<string, string | number>)}</span>
+                      {records === null && !reconciled ? null : (
+                        <span className="zodiac-hall__card-foot">
+                          {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
+                          {reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
             </ol>}
           {membersState === 'error'
             ? <p className="zodiac-hall__division-empty" data-members-state="unreadable">{set(HALL_TEXT_KEYS.oxDivisionMembersUnreadable)}</p>

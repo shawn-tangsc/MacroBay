@@ -48,7 +48,7 @@
   /* 名字列必须有下限：右槽(药丸+时刻)是 max-content，1fr 会被压成 0 宽——真机 9 格名字消失就是这个。 */
   grid-template-columns: 22px minmax(2.6em, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border);
@@ -61,8 +61,8 @@
 
 .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
 .zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zodiac-hall__actor-status { display: inline-flex; align-items: center; gap: 4px; justify-self: end; white-space: nowrap; max-width: 62%; overflow: hidden; }
-.zodiac-hall__actor-time { overflow: hidden; text-overflow: ellipsis; }
+.zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; justify-self: end; white-space: nowrap; }
+.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .zodiac-hall__actor-avatar {
   width: 22px;
   height: 22px;
@@ -76,8 +76,8 @@
 
 .zodiac-hall__actor[data-enabled='false'] .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
 .zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zodiac-hall__actor-status { display: inline-flex; align-items: center; gap: 4px; justify-self: end; white-space: nowrap; max-width: 62%; overflow: hidden; }
-.zodiac-hall__actor-time { overflow: hidden; text-overflow: ellipsis; }
+.zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; justify-self: end; white-space: nowrap; }
+.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .zodiac-hall__actor-avatar {
   /* 未启用只去图片色：文字不许叠透明度（整格 opacity 会把干支名压到 2.x:1）。 */
   filter: grayscale(1);

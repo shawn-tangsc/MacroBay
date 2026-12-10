@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
@@ -71,6 +74,44 @@ describe('占位符守卫：渲染结果里不许出现花括号占位（{count}
   })
 })
 
+describe('12 格三态闭集：进行中 / 未启用 / 时间；没有「未记录」', () => {
+  it('渲染结果里不出现「未记录」；每格状态只允许四种形态（时间 / 进行中 / 未启用 / 空）', () => {
+    const actors = [
+      { actorKey: 'zodiac-rat', lastOccurredAt: '2026-12-11T01:00:00Z', running: 0 },
+      { actorKey: 'zodiac-ox', lastOccurredAt: null, running: 0 },
+      { actorKey: 'zodiac-tiger', lastOccurredAt: null, running: 1 },
+      { actorKey: 'zodiac-horse', lastOccurredAt: null, running: 0 }
+    ] as never
+    const view = render(idle(), { actors })
+    expect(view.textContent).not.toContain('未记录')
+    for (const cell of view.querySelectorAll('.zodiac-hall__actor')) {
+      const status = cell.querySelector('.zodiac-hall__actor-status')?.textContent?.trim() ?? ''
+      expect(status === '' || /^最近 \d{2}:\d{2}$/.test(status) || status === '进行中' || status === '未启用', `非法状态：${status}`).toBe(true)
+    }
+    // 状态不许省略：CSS 里不能再有把右槽裁掉的 max-width/ellipsis
+    const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHall.css'), 'utf8')
+    expect(css).not.toContain('max-width: 62%')
+  })
+})
+
+describe('回报维度只认 12 只主人：小弟记录以主人名义出现', () => {
+  it('actorKey 是小弟 → 卡片 data-actor 是主人，标题也是主人', () => {
+    const deputyItem = {
+      seq: 1, workKey: 'run:deputy', revision: 1,
+      actorKey: 'zodiac-monkey-fetch' as never, moduleId: null, eventKind: 'ai-action' as const,
+      status: 'succeeded' as const, titleKey: HALL_TEXT_KEYS.title, titleParams: {},
+      occurredAt: '2026-12-10T08:00:00.000Z', recordedAt: '2026-12-10T08:00:00.000Z',
+      bodyState: 'ok' as const, detailRef: {}
+    }
+    const view = render(idle({ items: [deputyItem] }))
+    const holder = view.querySelector('li[data-actor="zodiac-monkey"]')
+    expect(holder, '小弟记录没有归到主人名下').not.toBeNull()
+    const card = holder!.querySelector('.zodiac-hall__card')
+    expect(card?.textContent).toContain('申猴')
+    expect(card?.textContent).not.toContain('青尾')
+  })
+})
+
 describe('网格名字：每一格都渲染干支，不被状态挤掉', () => {
   it('有状态药丸+时刻的格子也有名字，且名字与右槽是不同容器', () => {
     const actors = [
@@ -100,12 +141,9 @@ describe('值班条：数字被替换成数值，拿不到写「—」', () => {
     expect(text).toMatch(/最近 09:00/)
   })
 
-  it('没有数据时三个位置都是「—」，不写 0', () => {
+  it('没有数据时整条值班条不显示（不拼「今日 — 条」这种半截字）', () => {
     const view = render(idle(), { duty: null })
-    const text = view.textContent ?? ''
-    const duty = text.slice(text.indexOf('祖师爷值班'))
-    expect(duty).toContain('—')
-    expect(duty).not.toMatch(/今日 0 条/)
+    expect(view.textContent).not.toContain('祖师爷值班')
   })
 })
 
@@ -116,7 +154,7 @@ describe('十二生肖殿视图（真文案）', () => {
     })
     const horse = view.querySelector('[data-actor="zodiac-horse"]')
     expect(horse?.textContent).toContain(t(HALL_TEXT_KEYS.disabled))
-    expect(horse?.textContent).not.toContain(t(HALL_TEXT_KEYS.never))
+    expect(horse?.textContent).not.toContain('未记录')
   })
 
   it('空态与错误态用平台既有句子（页面不写第二句）', () => {
@@ -166,6 +204,18 @@ describe('丑牛事业部（用户 2026-12-10：丑牛的一切只在组里）',
     action('web-backfill:c', 'zodiac-ox', 2)
   ]
   const rabbit = action('briefing:d', 'zodiac-rabbit', 1)
+
+  it('列表只有卡片形态：任何 .zodiac-hall__row 都必须带 card 类（旧平铺行再出现即红）', () => {
+    const view = render(idle({ items: [...ox, rabbit] }))
+    const rows = [...view.querySelectorAll('.zodiac-hall__row')]
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      expect(row.classList.contains('zodiac-hall__card'), '旧平铺行还在渲染').toBe(true)
+    }
+    // 外层是日期分组的卡片（这条记录属于 2026-12-10）。
+    expect(view.querySelectorAll('.zodiac-hall__day')).toHaveLength(1)
+    expect(view.querySelector('.zodiac-hall__day-title')?.textContent).toBe('2026-12-10')
+  })
 
   it('收进组内的三条丑牛动作一条都不留在外层，别的生肖只在外层', () => {
     const view = render(idle({ items: [...ox, rabbit] }))
