@@ -156,6 +156,9 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
    * 盖同一个文件（谁后写谁赢），所以由装配处把那一份交进来。队列只管「还缺什么、下次何时」。
    */
   const webMetadataMembers = deps.webMetadata?.members
+  /** 两条回补 tick 的「跑没跑」：跳过只记一次（边沿），空转每小时一行心跳（2026-12-10 真机）。 */
+  let tickSkipLogged = false
+  let lastIdleLoggedMs = 0
   deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.handlerId, async (payload, context) => {
     /**
      * **诊断一行，不改判定**：18 次失败每次只用 88–243ms，而真发一次请求要 321–1476ms——
@@ -192,6 +195,14 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
      * **网上回补**排在补值扫描之后、同一前提（这一轮采集没失败）：采集失败时去网上找值是白花
      * 模型调用，而且会把「网络断了」当成「源没给」。一次 tick 只派一条，失败不拖累采集作业本身。
      */
+    if ((deps.webBackfill !== undefined || deps.webMetadata !== undefined) && failures.length > 0) {
+      if (!tickSkipLogged) {
+        tickSkipLogged = true
+        deps.log?.('warn', 'macro-calendar.ticks.skipped', { reason: 'collection-failed',
+          failures: failures.length })
+      }
+    }
+    let tickWorked = false
     if (deps.webBackfill && failures.length === 0 && !context.signal.aborted) {
       try {
         const outcome = await runWebBackfillTick(deps.webBackfill.database, {
@@ -201,6 +212,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
           ...(deps.log === undefined ? {} : { log: deps.log })
         })
         if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {
+          tickWorked = true
           deps.log?.('info', 'macro-calendar.web-backfill.tick', {
             enqueued: outcome.enqueued, expired: outcome.expired,
             ...(outcome.dispatched === undefined ? {} : { measure: outcome.dispatched.measure,
@@ -225,6 +237,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
           ...(deps.log === undefined ? {} : { log: deps.log })
         })
         if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {
+          tickWorked = true
           deps.log?.('info', 'macro-calendar.web-metadata.tick', {
             enqueued: outcome.enqueued, expired: outcome.expired,
             ...(outcome.dispatched === undefined ? {} : { result: outcome.dispatched.result })
@@ -236,6 +249,13 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
           failureCode: error instanceof Error ? error.message : 'threw'
         })
       }
+    }
+    if (failures.length === 0 && !tickWorked && (deps.webBackfill !== undefined || deps.webMetadata !== undefined)
+      && Date.now() - lastIdleLoggedMs > 60 * 60 * 1_000) {
+      lastIdleLoggedMs = Date.now()
+      tickSkipLogged = false
+      deps.log?.('info', 'macro-calendar.ticks.idle', { webBackfill: deps.webBackfill !== undefined,
+        webMetadata: deps.webMetadata !== undefined })
     }
     if (failures.length > 0) throw new Error(`${safeJobFailureMessage} ${failures.join(', ')}`)
   })

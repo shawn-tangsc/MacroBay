@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 import { createJobRuntime } from '@platform/jobs'
 import { createJobRunSqliteStore } from '@platform/jobs'
@@ -225,6 +226,45 @@ describe('macroCalendarScheduleJobRuntime', () => {
     expect(runtime.setSchedule).not.toHaveBeenCalled()
     expect(runtime.enqueueDefinition).not.toHaveBeenCalled()
     expect(runtime.removeSchedule).toHaveBeenCalledWith(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+  })
+})
+
+/**
+ * **「没跑」和「跑了没事可做」必须分得开**（2026-12-10 真机：「取证一次都没跑」查了半天，
+ * 其实是采集一直在失败，两条回补 tick 被静默跳过）。这里钉住两件事：
+ * ① 采集失败 → 记一行 `ticks.skipped`（带 reason 与失败条数），且**只在由跑变不跑那一刻**记一次；
+ * ② 心跳那一行不进这条用例（它一小时一次，靠时间，不靠这一拍）。
+ */
+describe('macroCalendarScheduleJobRuntime: 回补 tick 的可见性', () => {
+  it('采集失败时记一行 ticks.skipped，连续失败不重复刷', async () => {
+    const handlers = new Map<string, (payload: unknown, context: {
+      jobRunId: string; signal: AbortSignal; log: (line: unknown) => Promise<void> }) => Promise<void>>()
+    const logged: Array<Record<string, unknown>> = []
+    const runtime = createMacroCalendarScheduleJobRuntime({
+      jobRuntime: {
+        registerHandler: (id: string, handler: never) => handlers.set(id, handler as never),
+        setSchedule: () => undefined, removeSchedule: () => undefined,
+        enqueueStartup: async () => ({ id: 'startup-run' }), enqueueDefinition: async () => ({ id: 'x' }),
+        getRun: () => undefined
+      } as never,
+      profiles: { list: async () => [{ providerId: 'macro-calendar-fed', enabled: true }] } as never,
+      health: { collectAndUpdateHealth: async ({ descriptorId }: { descriptorId: string }) => ({
+        providerId: 'macro-calendar-fed', descriptorId, state: 'updated', healthStatus: 'failed',
+        consecutiveFailures: 1
+      }) } as never,
+      // 采集已经失败，两条 tick 在碰库之前就被挡掉；这里仍要给真库，殿/工作日志写入器在装配时就建表。
+      webMetadata: { database: new DatabaseSync(':memory:'), store: {} as never,
+        askAnalyst: async () => ({ kind: 'not-found' as const }) },
+      log: (level, event, fields) => { logged.push({ level, event, ...(fields ?? {}) }) }
+    })
+    const handler = handlers.get(macroCalendarScheduleJobPolicy.handlerId)!
+    const context = { jobRunId: 'r1', signal: new AbortController().signal, log: async () => undefined }
+    await expect(handler({}, context)).rejects.toThrow('Macro calendar schedule run failed.')
+    await expect(handler({}, { ...context, jobRunId: 'r2' })).rejects.toThrow('Macro calendar schedule run failed.')
+    const skipped = logged.filter((line) => line.event === 'macro-calendar.ticks.skipped')
+    expect(skipped).toHaveLength(1)
+    expect(skipped[0]).toMatchObject({ level: 'warn', reason: 'collection-failed' })
+    runtime.dispose()
   })
 })
 
