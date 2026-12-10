@@ -1,4 +1,4 @@
-import type { NewsSentimentEntity, NewsSentimentEventKind, NewsSentimentJudgment, NewsSentimentModelFailureCode, NewsSentimentReasonState, NewsSentimentTitleTranslationState } from '../schema/newsSentiment'
+import type { NewsSentimentDeepRead, NewsSentimentEntity, NewsSentimentEventKind, NewsSentimentJudgment, NewsSentimentModelFailureCode, NewsSentimentReasonState, NewsSentimentTitleTranslationState } from '../schema/newsSentiment'
 import { isUsableChineseTitle } from './newsTitleLanguage'
 import { parseConclusionAnswer, parseDirectionAnswer, entitiesOf } from './newsSentimentDirectionParsers'
 import { parseFactsAnswer } from './newsSentimentFactsExtraction'
@@ -10,6 +10,7 @@ import {
   parseAudienceAnswerDetailed,
   audienceFollowUpMessages,
   audienceNeedsFollowUp,
+  parseDeepReadAnswer,
   parseMainstreamAnswer,
   parseStrengthAnswer,
   parseTitleAnswer,
@@ -116,6 +117,10 @@ export type FieldScoringResult =
     audienceKeptWhole?: string
     /** 追问结果：`not-needed` / `improved` / `still-unclear`（照用并记 warn）。 */
     audienceFollowUp: 'not-needed' | 'improved' | 'still-unclear'
+    /** 深读闸：这条值不值得升级给更深一层分析（用户 2026-12-10）。 */
+    deepRead: NewsSentimentDeepRead
+    /** 深读的一句理由（≤30 字）；空就不落。 */
+    deepReadReason?: string
     /** 一句结论（方向词开头 + 最关键事实）；问不到就缺席（记 `reasonState`）。 */
     reason?: string
     reasonState: FieldReasonState
@@ -161,7 +166,7 @@ export async function scoreWithFieldQuestions(input: {
   // 事实问两语都跑；中文界面再跑方向/强度/理由/中文标题 = 5 问，英文界面跳过标题问 = 4 问。
   const asksChineseTitle = input.language === 'zh-CN'
   const durations: number[] = []
-  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, mainstream: 0, strength: 0, reason: 0, title: 0, audience: 0 }
+  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, mainstream: 0, strength: 0, reason: 0, title: 0, audience: 0, deepread: 0 }
   const promptTokens: Record<string, number> = {}
   const truncated: Record<string, number> = {}
   // 每次调用记两件事：服务端报的真实 prompt_tokens（有就记）与本问因预算被截掉的正文字数。
@@ -179,10 +184,11 @@ export async function scoreWithFieldQuestions(input: {
   let strengthBody: number = FIELD_TOKEN_BUDGET.strengthBodyChars
   let reasonBody: number = FIELD_TOKEN_BUDGET.reasonBodyChars
   let audienceBody: number = FIELD_TOKEN_BUDGET.audienceBodyChars
+  let deepReadBody: number = FIELD_TOKEN_BUDGET.deepReadBodyChars
   let title = input.title
   const total = (): number =>
     estimated.facts + estimated.direction + estimated.mainstream + estimated.strength
-    + estimated.reason + estimated.title + estimated.audience
+    + estimated.reason + estimated.title + estimated.audience + estimated.deepread
   for (let guard = 0; guard < 120; guard += 1) {
     estimated.facts = fitMessages('facts', { ...input, title }, factsBody).estimated
     estimated.direction = fitMessages('direction', { ...input, title }, directionBody).estimated
@@ -191,6 +197,7 @@ export async function scoreWithFieldQuestions(input: {
     estimated.reason = fitMessages('reason', { ...input, title, directionLine }, reasonBody).estimated
     estimated.title = asksChineseTitle ? fitMessages('title', { ...input, title }, 0).estimated : 0
     estimated.audience = fitMessages('audience', { ...input, title, directionLine }, audienceBody).estimated
+    estimated.deepread = fitMessages('deepread', { ...input, title, directionLine }, deepReadBody).estimated
     if (total() <= FIELD_TOKEN_BUDGET.perItem) break
     if (strengthBody > 0) strengthBody = Math.max(0, strengthBody - 300)
     else if (reasonBody > 0) reasonBody = Math.max(0, reasonBody - 300)
@@ -354,6 +361,24 @@ export async function scoreWithFieldQuestions(input: {
     }
   }
 
+  // 第 8 问：深读闸（用户 2026-12-10：本地模型做大部分判断，由它决定哪条升级）。
+  // 答不出来就是 `unanswered`，不判失败、不当成 `no`。
+  let deepRead: NewsSentimentDeepRead = 'unanswered'
+  let deepReadReason: string | undefined
+  {
+    calls += 1
+    const built = fitMessages('deepread', { ...input, title, directionLine, mainstream, strength }, deepReadBody)
+    estimated.deepread = built.estimated
+    const result = await input.call('deepread', built.messages, maxTokens.deepread)
+    noteCall('deepread', result, built.truncatedChars)
+    durations.push(result.durationMs)
+    if (result.ok) {
+      const parsed = parseDeepReadAnswer(result.text)
+      deepRead = parsed.verdict
+      deepReadReason = parsed.reason
+    }
+  }
+
   return {
     ok: true,
     polarity: direction.polarity,
@@ -366,6 +391,8 @@ export async function scoreWithFieldQuestions(input: {
     audienceState,
     ...(audienceKeptWhole === undefined ? {} : { audienceKeptWhole }),
     audienceFollowUp,
+    deepRead,
+    ...(deepReadReason === undefined ? {} : { deepReadReason }),
     ...(reason === undefined ? {} : { reason }),
     reasonState,
     ...(titleZh === undefined ? {} : { titleZh }),

@@ -951,7 +951,7 @@ describe('未挂上的晚绑定不许静默', () => {
 })
 
 describe('newsSentimentScoringService 四问链路（invokeText）', () => {
-  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[] }
+  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[]; deepread?: string[] }
 
   async function fieldHarness(options: {
     language: 'zh-CN' | 'en-US'
@@ -975,7 +975,9 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
       const text = request.messages.map((message) => message.content).join('\n')
       // 受众问的题面（2026-12-09 改成「这群人叫什么」）：按题面里那句独有的话认，不用旧措辞。
-      const field = text.includes('这群人叫什么')
+      const field = text.includes('值得深读')
+        ? 'deepread'
+        : text.includes('这群人叫什么')
         ? 'audience'
         : text.includes('quotes:')
           ? 'facts'
@@ -996,6 +998,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         // 事实问的合法答案：引句必须复述正文里的一句（子串校验），这里取正文开头一段。
         facts: answers.facts ?? [`facts: 交易所被盗，主流资产承压。\nquotes: ${BODY.slice(0, 40)}`],
         audience: answers.audience ?? ['做 ETH 合约的短线交易者'],
+        deepread: answers.deepread ?? ['否'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
         strength: answers.strength ?? ['4'],
@@ -1038,9 +1041,9 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const result = await service.scoreItems({})
 
     // 中文界面 7 次：事实 / 方向 / 主流资产 / 强度 / 结论 / 标题 / 受众（每问只问一次）。
-    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 7 })
-    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'reason', 'title', 'audience'])
-    expect(invokeText).toHaveBeenCalledTimes(7)
+    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 8 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'reason', 'title', 'audience', 'deepread'])
+    expect(invokeText).toHaveBeenCalledTimes(8)
     // 语言只读一次（评分那一刻），不在每问里各读一遍。
     expect(getAppLanguage).toHaveBeenCalledTimes(1)
 
@@ -1098,14 +1101,33 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const result = await service.scoreItems({})
 
     // 英文界面整问跳过标题：事实 / 方向 / 主流资产 / 强度 / 结论 / 受众 = 6 次。
-    expect(result).toMatchObject({ processed: 1, modelCalls: 6 })
-    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'reason', 'audience'])
-    expect(invokeText).toHaveBeenCalledTimes(6)
+    expect(result).toMatchObject({ processed: 1, modelCalls: 7 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'reason', 'audience', 'deepread'])
+    expect(invokeText).toHaveBeenCalledTimes(7)
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
     expect(record?.titleZh).toBeUndefined()
     expect(record?.titleTranslationState).toBe('not-needed')
     expect(record?.reasonText).toBe('bearish: An exchange was drained and majors are selling off.')
     expect(record?.scoredLanguage).toBe('en-US')
+  })
+
+  it('深读闸落库：是/否/答不出三态都进记录，答不出不判失败', async () => {
+    const yes = await fieldHarness({ language: 'zh-CN', answers: { deepread: ['是：牵涉多方且后果不明朗'] } })
+    await yes.service.scoreItems({})
+    const yesRecord = yes.store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(yesRecord?.deepRead).toBe('yes')
+    expect(yesRecord?.deepReadReason).toBe('牵涉多方且后果不明朗')
+
+    const no = await fieldHarness({ language: 'zh-CN', answers: { deepread: ['否'] } })
+    await no.service.scoreItems({})
+    const noRecord = no.store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(noRecord?.deepRead).toBe('no')
+    expect(noRecord?.deepReadReason).toBeUndefined()
+
+    const unclear = await fieldHarness({ language: 'zh-CN', answers: { deepread: ['说不好'] } })
+    const unclearResult = await unclear.service.scoreItems({})
+    expect(unclearResult).toMatchObject({ processed: 1, unjudged: 0 })
+    expect(unclear.store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.deepRead).toBe('unanswered')
   })
 
   it('结论分隔符在落库前统一成「方向：事实」（模型写逗号或竖线都收）', async () => {

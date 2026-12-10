@@ -516,6 +516,40 @@ describe('newsSentimentStore v7：四问链路的记录', () => {
     }
   })
 
+  it('读上一版（v10）写的行：深读两列补空、不把 NULL 当成「判了不值得」', () => {
+    // 基础规范第 1 条：每次 bump 都要有一条「读上一版写的行」的回归。
+    const file = fileInTempDir()
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(V2_DOCUMENT_SQL)
+      db.exec(V2_SENTIMENT_SQL)
+      // v10 的库还没有 deep_read / deep_read_reason 两列——正是这次 bump 要补的那种行。
+      db.prepare(`insert into news_sentiment (
+        item_id, source_id, published_at, scored_at, polarity, strength, confidence,
+        symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json
+      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        'item-a', 'coindesk-rss', '2026-10-24T12:00:00.000Z', '2026-10-24T12:01:00.000Z',
+        'bearish', 4, 80, '["BTC"]', 'news.rule.v1', 'quote', 'model', 'p:m', 'news-polarity-v1', null, '[]'
+      )
+      db.exec('pragma user_version = 10')
+    } finally {
+      db.close()
+    }
+
+    const store = createNewsSentimentSqliteStore(file)
+    const record = store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')
+    // 旧行没问过这一问：读作「没记录」，不是 `no`、也不是 `unanswered`。
+    expect(record?.deepRead).toBeUndefined()
+    expect(record?.deepReadReason).toBeUndefined()
+    const check = new DatabaseSync(file)
+    try {
+      expect(check.prepare('pragma user_version').get()).toEqual({ user_version: newsSentimentStoragePolicy.schemaVersion })
+      expect(check.prepare('select count(*) as count from news_sentiment').get()).toEqual({ count: 1 })
+    } finally {
+      check.close()
+    }
+  })
+
   it('置信问不到 → 写进去读回来是「缺席」，不是 0 分', () => {
     const store = createNewsSentimentSqliteStore(':memory:')
     store.upsertSentiment(sentiment({

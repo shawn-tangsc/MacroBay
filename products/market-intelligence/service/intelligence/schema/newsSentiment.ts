@@ -252,6 +252,10 @@ export const NEWS_SENTIMENT_MODEL_FAILURE_CODES = [
 export type NewsSentimentModelFailureCode = (typeof NEWS_SENTIMENT_MODEL_FAILURE_CODES)[number]
 
 /** 判定理由的结局：问到了 `done`；问不到记 `failed:<码>`——理由失败不影响极性与强度落库。 */
+/** 深读闸的结论（用户 2026-12-10）：本地小模型先判「这条值不值得升级给更深一层的分析」。
+ * `unanswered`＝没答出来（不判失败），与 `no` 分开——「没判」不等于「判了不值得」。 */
+export type NewsSentimentDeepRead = 'yes' | 'no' | 'unanswered'
+
 export type NewsSentimentReasonState = 'done' | `failed:${NewsSentimentModelFailureCode}`
 
 /** 事实摘取的结局：失败时事实段缺席，下游回退读原文；不影响极性与强度落库。 */
@@ -301,6 +305,13 @@ export type NewsSentimentJudgment = {
    * 因此它**不能用来做统计或筛选**（分不了组）；将来要按受众筛选，只能改成闭集，那是产品决定。
    */
   audienceTag?: string
+  /**
+   * 深读闸的结论（v11，用户 2026-12-10）。它是「要不要升级给更深一层分析」的结论，
+   * 与重要性（新闻重量，输入）不是一回事。旧行 NULL＝没记录。
+   */
+  deepRead?: NewsSentimentDeepRead
+  /** 深读的一句理由（≤30 字，可空）；空就不落，不写占位符。 */
+  deepReadReason?: string
   /**
    * 受众那一问的**原话**（v10，未按 12 字处理）。`audienceTag` 是给读者看的短版，
    * 而 R67 要求「取那句原文」：截断版不能替代原文，所以原话单独留一份。

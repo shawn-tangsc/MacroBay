@@ -1,5 +1,6 @@
 import type {
   NewsDocumentRecord,
+  NewsSentimentDeepRead,
   NewsSentimentEntity,
   NewsSentimentRecord,
   NewsSentimentSymbol
@@ -74,6 +75,10 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     ...(row.audience_tag == null ? {} : { audienceTag: String(row.audience_tag) }),
     // v10 的受众原话：旧行 NULL＝原文没留存（只存过短版），读侧不拿短版冒充。
     ...(row.audience_raw == null ? {} : { audienceRaw: String(row.audience_raw) }),
+
+    // 深读闸（v11）：两列都可以缺席。`没记录`（NULL）不等于 `unanswered`（问了没答出）。
+    ...(row.deep_read == null ? {} : { deepRead: String(row.deep_read) as NewsSentimentDeepRead }),
+    ...(row.deep_read_reason == null ? {} : { deepReadReason: String(row.deep_read_reason) }),
     // v8 的事实段：旧行 NULL＝没有事实段（下游回退读原文），不编。
     ...(row.fact_text == null ? {} : { factText: String(row.fact_text) }),
     ...(row.fact_quotes_json == null

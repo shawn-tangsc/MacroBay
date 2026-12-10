@@ -12,7 +12,7 @@ import { STRENGTH_SYSTEM } from './newsSentimentStrengthPrompt'
  * 每问只调用一次（用户 2026-12-09「回问即引导」），所以这里没有任何「第二次更严格」的题面。
  */
 
-export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'strength' | 'reason' | 'title' | 'audience'
+export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'strength' | 'reason' | 'title' | 'audience' | 'deepread'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
 export type FieldScoringLanguage = AppLanguage
@@ -33,12 +33,14 @@ export const FIELD_TOKEN_BUDGET = Object.freeze({
   factsBodyChars: 4000,
   /** 受众问只看标题与开头几句。 */
   audienceBodyChars: 600,
+  /** 深读闸要看得出「后果不明朗、牵涉多方」，带前 1500 字。 */
+  deepReadBodyChars: 1500,
   directionBodyChars: 6000,
   /** 「是否影响主流资产」只判有无，看开头就够。 */
   mainstreamBodyChars: 1500,
   strengthBodyChars: 1500,
   reasonBodyChars: 1500,
-  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, strength: 32, reason: 80, title: 100, audience: 24 } as const)
+  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, strength: 32, reason: 80, title: 100, audience: 24, deepread: 80 } as const)
 })
 
 /**
@@ -124,6 +126,42 @@ function mainstreamAnswerText(answer: boolean | undefined): string {
   return answer === undefined ? 'unanswered' : answer ? '是' : '否'
 }
 
+/**
+ * 深读闸（用户 2026-12-10：让本地模型做大部分判断、决定哪条升级给更深一层分析）。
+ *
+ * 判据写在题面里（那是模型的活）；代码只认「是/否」与一句可选理由，不做词表。
+ */
+export const DEEP_READ_SYSTEM = [
+  '请判断：这条内容值得交给更深一层的分析去深读吗？只回答「是」或「否」。',
+  '否则就在同一句里用不超过 30 字说明为什么值得深读；不值得就只回一个「否」。',
+  '值得深读：影响面大、后果不明朗、需要看数据才能判断、牵涉多方且可核对的事。',
+  '不值得深读：科普、例行公告、纯观点表态、一眼能看懂的单一事实。'
+].join(' ')
+
+/**
+ * 解析深读答案：只看形状。首字是「是/yes」→ yes，「否/no」→ no，其余一律 unanswered（不判失败）。
+ * 理由就是第一个分隔符之后那句（可空），去引号与首尾空白，≤30 字截断。
+ */
+export function parseDeepReadAnswer(text: string): { verdict: 'yes' | 'no' | 'unanswered'; reason?: string } {
+  const cleaned = stripTemplateTokens(text).trim()
+  if (cleaned.length === 0) return { verdict: 'unanswered' }
+  const head = cleaned.slice(0, 4).toLowerCase()
+  const yes = /^(是|yes|y)?/u.test(head) || head.startsWith('是')
+  const no = /^(否|no|n)?/u.test(head) || head.startsWith('否')
+  const verdict: 'yes' | 'no' | 'unanswered' = yes ? 'yes' : no ? 'no' : 'unanswered'
+  if (verdict === 'unanswered') return { verdict }
+  // 理由：去掉开头那个「是/否」与它后面的分隔符，空就不落。
+  const rest = cleaned
+    .replace(/^(是|yes|y|否|no|n)/iu, '')
+    .replace(/^[\s:：,，、.。；;、|｜\-—]+/u, '')
+    .replace(/^["“”'‘’]+|["“”'‘’]+$/gu, '')
+    .trim()
+  return rest.length === 0 ? { verdict } : { verdict, reason: rest.slice(0, FIELD_DEEP_READ_REASON_MAX_CHARS) }
+}
+
+/** 深读理由最长字数（超了截断，不因此判无效）。 */
+export const FIELD_DEEP_READ_REASON_MAX_CHARS = 30
+
 type QuestionInput = Readonly<{
   title: string
   body: string
@@ -168,6 +206,15 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
       {
         role: 'user',
         content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nstrength: ${input.strength ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
+      }
+    ]
+  }
+  if (field === 'deepread') {
+    return [
+      { role: 'system', content: DEEP_READ_SYSTEM },
+      {
+        role: 'user',
+        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nmainstream: ${mainstreamAnswerText(input.mainstream)}\nstrength: ${input.strength ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
       }
     ]
   }

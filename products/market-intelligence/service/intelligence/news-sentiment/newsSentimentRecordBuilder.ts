@@ -62,6 +62,9 @@ export function buildNewsSentimentRecord(input: NewsSentimentRecordInput): NewsS
     ...(judgment.factNamesUnverified === undefined ? {} : { factNamesUnverified: judgment.factNamesUnverified }),
     ...(judgment.factState === undefined ? {} : { factState: judgment.factState }),
     ...(judgment.audienceTag === undefined ? {} : { audienceTag: judgment.audienceTag }),
+    // 深读闸与它的一句理由（v11）：与受众一样，必须在这一层抄进记录，否则又是「模型答了、库里没有」。
+    ...(judgment.deepRead === undefined ? {} : { deepRead: judgment.deepRead }),
+    ...(judgment.deepReadReason === undefined ? {} : { deepReadReason: judgment.deepReadReason }),
     ...(judgment.audienceRaw === undefined ? {} : { audienceRaw: judgment.audienceRaw }),
     engine: 'model',
     ...(modelRef ? { modelRef } : {}),
