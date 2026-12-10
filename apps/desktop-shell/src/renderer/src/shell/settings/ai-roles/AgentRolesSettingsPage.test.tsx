@@ -33,7 +33,7 @@ function bridgeOf(overrides: Partial<AgentRolesBridge> = {}): AgentRolesBridge {
     list: vi.fn(async () => ({ rows, pending: 0 })),
     previewReset: vi.fn(async (roleId: string) => {
       const row = rows.find((candidate) => candidate.roleId === roleId)!
-      return { name: row.name, newName: `${row.name} · 2026-12-10 05:45 GMT+8`, sessionBytes: row.sessionBytes }
+      return { name: row.name, sessionBytes: row.sessionBytes }
     }),
     reset: vi.fn(async (roleId: string) => ({ roleId, renamedTo: `${roleId} · 2026-12-10 05:45 GMT+8`, createdBotId: 'new-bot' })),
     apply: vi.fn(async () => ({ retired: 0, created: 1 })),
@@ -87,6 +87,9 @@ describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
     expect(items[0]?.textContent).toContain('角色 1')
     expect(items[0]?.textContent).toContain('会话大小未知')
     expect(items[12]?.textContent).toContain('角色 13')
+    // 顶部那句必须讲删除（2026-12-10 重置改成删旧建新，不可恢复）
+    expect(document.querySelector('.agent-roles-intro')?.textContent).toContain('删除')
+    expect(document.querySelector('.agent-roles-intro')?.textContent).not.toContain('不删除任何东西')
   })
 
   it('asks before resetting and sends nothing when cancelled', async () => {
@@ -94,10 +97,41 @@ describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
     await render(bridge)
     await act(async () => { buttonByText('重置')?.click() })
     await act(async () => { await Promise.resolve() })
-    expect(document.body.textContent).toContain('2026-12-10 05:45 GMT+8')
+    // 确认框讲的是删除、不可恢复；条数拿不到就写「条数未知」，不许写 0。
+    expect(document.body.textContent).toContain('将删除「角色 1」的会话（条数未知）')
+    expect(document.body.textContent).toContain('这一步不可恢复')
 
     await act(async () => { dialogButtonByText('取消')?.click() })
     expect(bridge.reset).not.toHaveBeenCalled()
+  })
+
+  it('shows the message count from the kernel when it is available', async () => {
+    const bridge = bridgeOf({
+      previewReset: vi.fn(async (roleId: string) => ({
+        name: '巳蛇 · 审稿发帖',
+        sessionBytes: 1024,
+        messageCount: 412
+      }))
+    })
+    await render(bridge)
+    await act(async () => { buttonByText('重置')?.click() })
+    await act(async () => { await Promise.resolve() })
+    expect(document.body.textContent).toContain('将删除「巳蛇 · 审稿发帖」的会话（共 412 条消息）')
+  })
+
+  it('lists platform roles (祖师爷 / 小道童) in their own group after the roster', async () => {
+    const withPlatform = [
+      ...rows,
+      { roleId: 'channel-bot', name: '祖师爷', sessionBytes: 2048, group: 'platform' as const },
+      { roleId: 'chief', name: '小道童一卦', sessionBytes: undefined, group: 'platform' as const }
+    ]
+    await render(bridgeOf({ list: vi.fn(async () => ({ rows: withPlatform, pending: 0 })) }))
+
+    expect(document.querySelector('.agent-roles-group-title')?.textContent).toBe('平台角色')
+    expect(document.querySelector('[data-agent-role="channel-bot"]')?.textContent).toContain('祖师爷')
+    expect(document.querySelector('[data-agent-role="chief"]')?.textContent).toContain('小道童一卦')
+    // 12 生肖那组仍然只有 13 条里的前 13 条；平台两只不混进去
+    expect(document.querySelectorAll('[data-agent-role]')).toHaveLength(15)
   })
 
   it('resets only the clicked role when confirmed', async () => {

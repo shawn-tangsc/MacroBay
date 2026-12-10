@@ -12,6 +12,7 @@ import {
 } from './agentRolesText'
 import {
   readAgentRolesBridge,
+  type AgentRoleRow,
   type AgentRolesBridge,
   type AgentRolesViewState
 } from './agentRolesBridge'
@@ -42,6 +43,9 @@ export function AgentRolesSettingsPage(props: {
   const pending = state.status === 'ready' ? state.pending : 0
   const pendingDetail = typeof pending === 'number' ? null : pending
   const pendingCount = typeof pending === 'number' ? pending : pending.length
+  const readyRows = state.status === 'ready' ? state.rows : []
+  const rosterRows = readyRows.filter((row) => row.group !== 'platform')
+  const platformRows = readyRows.filter((row) => row.group === 'platform')
   const [busyRoleId, setBusyRoleId] = useState<string | null>(null)
   const [applying, setApplying] = useState(false)
   const [rowFailures, setRowFailures] = useState<Record<string, string>>({})
@@ -76,7 +80,7 @@ export function AgentRolesSettingsPage(props: {
   const resetRole = (roleId: string): void => {
     if (bridge === null) return
     void (async () => {
-      let preview: { name: string; newName: string } | null = null
+      let preview: { name: string; messageCount?: number } | null = null
       try {
         const value = await bridge.previewReset(roleId)
         if (!('failure' in value)) preview = value
@@ -89,7 +93,12 @@ export function AgentRolesSettingsPage(props: {
       }
       confirm({
         title: text.resetTitle,
-        description: text.confirmBody.replace('{name}', preview.newName),
+        // 删除类确认框要给代价，不给「会改名」那种已经不成立的话。
+        description: text.confirmBody
+          .replace('{name}', preview.name)
+          .replace('{count}', preview.messageCount === undefined
+            ? text.unknownMessageCount
+            : text.messageCount(preview.messageCount)),
         confirmLabel: text.reset,
         cancelLabel: text.cancel,
         tone: 'default',
@@ -107,7 +116,7 @@ export function AgentRolesSettingsPage(props: {
               setRowFailures((current) => ({ ...current, [roleId]: agentRoleFailureText(text, kind) }))
               return
             }
-            setNotice(text.resetDone.replace('{name}', outcome.renamedTo ?? preview.newName))
+            setNotice(text.resetDone)
             await load()
           } catch {
             setRowFailures((current) => ({ ...current, [roleId]: text.failurePrefix }))
@@ -146,6 +155,27 @@ export function AgentRolesSettingsPage(props: {
       }
     })
   }
+
+  const renderRow = (row: AgentRoleRow): React.ReactElement => (
+    <li key={row.roleId} className="agent-role-row" data-agent-role={row.roleId}>
+      <span className="agent-role-name">{row.name}</span>
+      <span className="agent-role-size">
+        {row.sessionBytes === undefined ? text.unknownSessionSize : text.sessionSize(row.sessionBytes)}
+      </span>
+      {rowFailures[row.roleId] !== undefined ? (
+        <span className="agent-role-failure" role="alert">{rowFailures[row.roleId]}</span>
+      ) : null}
+      <Button
+        type="link"
+        size="small"
+        disabled={busyRoleId !== null}
+        onClick={() => resetRole(row.roleId)}>
+        {busyRoleId === row.roleId ? text.resetting : text.reset}
+      </Button>
+    </li>
+  )
+  const renderRows = (rows: readonly AgentRoleRow[]): React.ReactElement | null =>
+    rows.length === 0 ? null : <ul className="agent-roles-list">{rows.map(renderRow)}</ul>
 
   return (
     <section className="settings-detail-pane agent-roles-pane" data-agent-roles>
@@ -194,28 +224,14 @@ export function AgentRolesSettingsPage(props: {
           ) : null}
           {notice !== null ? <p className="agent-roles-notice" role="status">{notice}</p> : null}
           {state.rows.length === 0 ? <StateView state="empty" reasonCode="nothing-in-window" /> : null}
-          <ul className="agent-roles-list">
-            {state.rows.map((row) => (
-              <li key={row.roleId} className="agent-role-row" data-agent-role={row.roleId}>
-                <span className="agent-role-name">{row.name}</span>
-                <span className="agent-role-size">
-                  {row.sessionBytes === undefined
-                    ? text.unknownSessionSize
-                    : text.sessionSize(row.sessionBytes)}
-                </span>
-                {rowFailures[row.roleId] !== undefined ? (
-                  <span className="agent-role-failure" role="alert">{rowFailures[row.roleId]}</span>
-                ) : null}
-                <Button
-                  type="link"
-                  size="small"
-                  disabled={busyRoleId !== null}
-                  onClick={() => resetRole(row.roleId)}>
-                  {busyRoleId === row.roleId ? text.resetting : text.reset}
-                </Button>
-              </li>
-            ))}
-          </ul>
+          {renderRows(rosterRows)}
+          {platformRows.length > 0 ? (
+            <>
+              {/* 祖师爷 / 小道童不在 12 生肖那组里：单独标一组，否则读者以为它们不存在。 */}
+              <h3 className="agent-roles-group-title">{text.platformGroup}</h3>
+              {renderRows(platformRows)}
+            </>
+          ) : null}
         </>
       ) : null}
     </section>

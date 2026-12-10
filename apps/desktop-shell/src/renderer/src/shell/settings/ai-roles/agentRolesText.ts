@@ -14,6 +14,9 @@ export type AgentRolesText = {
   resetTitle: string
   /** `{name}` 会被替换成确认框里那个新名字（与真正写进去的逐字相同）。 */
   confirmBody: string
+  unknownMessageCount: string
+  messageCount: (count: number) => string
+  platformGroup: string
   cancel: string
   resetDone: string
   failurePrefix: string
@@ -42,13 +45,19 @@ const MB = 1024 * 1024
 
 const zh: AgentRolesText = {
   title: 'AI 角色',
-  intro: '重置会把当前角色改名为「名字 · 时刻」并新建一只空的；旧对话仍留在改名后的那只里，可以翻、可以分析。不删除任何东西。',
+  intro: '重置会删除这只角色的会话，并重新建一只空的；删除后不能恢复。',
   reset: '重置',
   resetting: '重置中…',
   resetTitle: '重置这个角色',
-  confirmBody: '会把当前角色改名为「{name}」并新建一只空的；旧对话仍可查看。',
+  /** `{name}` = 角色名，`{count}` = 会话里有多少条消息（拿不到时是「条数未知」，不许写 0）。 */
+  confirmBody: '将删除「{name}」的会话（{count}），并新建一只同名空会话。这一步不可恢复。',
+  /** 会话大小/条数拿不到时的说法：0 与未知不能混。 */
+  unknownMessageCount: '条数未知',
+  messageCount: (count: number) => `共 ${count} 条消息`,
+  /** 一组平台角色（祖师爷 / 小道童）：不在 12 生肖那组里，单独标出来。 */
+  platformGroup: '平台角色',
   cancel: '取消',
-  resetDone: '已重置；旧对话在「{name}」里',
+  resetDone: '已重置：这只角色的会话已删除，并重建了一只空的。',
   failurePrefix: '这次没完成',
   unknownSessionSize: '会话大小未知',
   sessionSize: (bytes) => `历史会话 ${Math.max(1, Math.round(bytes / MB))} MB`,
@@ -88,13 +97,16 @@ const zh: AgentRolesText = {
 
 const en: AgentRolesText = {
   title: 'AI roles',
-  intro: 'Resetting renames the current role to "name · time" and creates an empty one; the old conversation stays with the renamed role, so you can still read it. Nothing is deleted.',
+  intro: 'Resetting deletes this role\'s conversation and starts a new empty one. Deletion cannot be undone.',
   reset: 'Reset',
   resetting: 'Resetting…',
   resetTitle: 'Reset this role',
-  confirmBody: 'The current role will be renamed to "{name}" and a new empty one created; the old conversation stays readable.',
+  confirmBody: 'Deletes the conversation of "{name}" ({count}) and creates a new empty one with the same name. This cannot be undone.',
+  unknownMessageCount: 'message count unknown',
+  messageCount: (count: number) => `${count} message${count === 1 ? '' : 's'}`,
+  platformGroup: 'Platform roles',
   cancel: 'Cancel',
-  resetDone: 'Reset done; the old conversation is under "{name}"',
+  resetDone: 'Reset done: the conversation was deleted and an empty one was created.',
   failurePrefix: 'Not done',
   unknownSessionSize: 'Session size unknown',
   sessionSize: (bytes) => `History ${Math.max(1, Math.round(bytes / MB))} MB`,

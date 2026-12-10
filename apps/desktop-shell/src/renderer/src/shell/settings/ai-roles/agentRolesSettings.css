@@ -86,3 +86,11 @@
 .agent-roles-pending-note {
   color: var(--muted);
 }
+
+/* 平台角色（祖师爷 / 小道童）的分组标题：它们不在 12 生肖那组里。 */
+.agent-roles-group-title {
+  margin: 16px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}

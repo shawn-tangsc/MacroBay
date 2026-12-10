@@ -16,7 +16,13 @@ export type AgentRolePendingChange = {
 
 export type AgentRolesBridge = {
   list: () => Promise<{
-    rows: readonly { roleId: string; name: string; sessionBytes: number | undefined }[]
+    rows: readonly {
+      roleId: string
+      name: string
+      sessionBytes: number | undefined
+      /** 平台角色（祖师爷 / 小道童）单独一组：分组依据由主进程给，界面不手抄名单。 */
+      group?: 'roster' | 'platform'
+    }[]
     /**
      * 明细数组是目标形状；`number` 只为兼容还没升级的主进程（两边落地有先后），
      * 主进程给数组后这里直接念明细。
@@ -25,7 +31,12 @@ export type AgentRolesBridge = {
     failure?: { kind: string; detail: string }
   }>
   previewReset: (roleId: string) => Promise<
-    { name: string; newName: string; sessionBytes: number | undefined } | { failure: { kind: string; detail: string } }
+    {
+      name: string
+      sessionBytes: number | undefined
+      /** 会话里有多少条消息；拿不到就不给（界面写「条数未知」，不许写 0）。 */
+      messageCount?: number
+    } | { failure: { kind: string; detail: string } }
   >
   reset: (roleId: string) => Promise<{
     roleId: string
@@ -50,7 +61,12 @@ export function readAgentRolesBridge(): AgentRolesBridge | null {
   return bridge ?? null
 }
 
-export type AgentRoleRow = { roleId: string; name: string; sessionBytes: number | undefined }
+export type AgentRoleRow = {
+  roleId: string
+  name: string
+  sessionBytes: number | undefined
+  group?: 'roster' | 'platform'
+}
 
 export type AgentRolesViewState =
   | { status: 'loading' }
