@@ -357,7 +357,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 时间补齐（用户 2026-12-10 第③句）：同一份检索口取证，写回覆盖层并同步渲染层那份内存视图。
     webMetadataAnalyst,
     releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrideStore,
-    releaseTimeOverrideCache: macroCalendarBackend.releaseTimeOverrides
+    releaseTimeOverrideCache: macroCalendarBackend.releaseTimeOverrides,
+    // 小弟实体只建一份（上一处那个实例）：作业与只读 IPC 共用，两个缓存写同一个文件会互相盖掉。
+    divisionMembers: oxDivisionMembers
   })
   const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
   const blsScheduleAndValuesScheduler = createBlsScheduleAndValuesScheduler({

@@ -11,10 +11,6 @@ import { runWebMetadataTick } from './marketCalendarWebMetadataTick'
 import { createZodiacHallWriter } from './zodiacHallIndex'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
-import { createOxDivisionMemberStore } from './oxDivisionMemberStore'
-import { createOxDivisionMemberFileStorage } from './oxDivisionMemberFileStorage'
-import { getIntelligenceProductDataDir } from '../intelligenceModule'
-import { join } from 'node:path'
 import { runWebBackfillTick } from './marketCalendarWebBackfillDispatch'
 
 type MacroCalendarManualRunResult =
@@ -135,6 +131,8 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     database: DatabaseSync
     store: import('./macroCalendarReleaseTimeOverrideStore').MacroCalendarReleaseTimeOverrideStore
     askAnalyst: import('./marketCalendarWebMetadataTick').WebMetadataAnalyst
+    /** 小弟实体：**主进程那份**由装配根交进来（同一文件两个缓存会互相盖掉，见 `calendarJobs`）。 */
+    members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     timeoutMs?: number
   }>
   /** 主进程日志出口（`console.warn` 进不了 `app.log`，今晚已经踩过一次）。 */
@@ -154,11 +152,10 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     : createWorkLogWritePoints({ database: deps.webMetadata.database, workLog: createWorkLogStore(deps.webMetadata.database) })
   /**
    * **小弟实体**（Chief 2026-12-10 最后一处接线）：取证作业派单前 ensure/claim、跑完 settle。
-   * 落盘在数据目录（与其它小存储同款）；队列只管「还缺什么、下次何时」，状态以实体为准。
+   * **不在这一层建**：`bootstrap` 已经按同一个文件建了一份给只读 IPC，这里再建一份就是两个缓存
+   * 盖同一个文件（谁后写谁赢），所以由装配处把那一份交进来。队列只管「还缺什么、下次何时」。
    */
-  const webMetadataMembers = deps.webMetadata === undefined ? undefined
-    : createOxDivisionMemberStore(createOxDivisionMemberFileStorage(
-      join(getIntelligenceProductDataDir(), 'ox-division-members.json')))
+  const webMetadataMembers = deps.webMetadata?.members
   deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.handlerId, async (payload, context) => {
     /**
      * **诊断一行，不改判定**：18 次失败每次只用 88–243ms，而真发一次请求要 321–1476ms——

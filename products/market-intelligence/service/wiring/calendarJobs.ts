@@ -36,6 +36,14 @@ export type MacroCalendarJobsWiringInput = Readonly<{
    */
   releaseTimeOverrideCache?: Pick<import('../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore')
     .MacroCalendarReleaseTimeOverrideCache, 'apply'>
+  /**
+   * **小弟实体**（Chief 2026-12-10）：主进程只建一份，装配根（`bootstrap`）把同一个实例交进来。
+   *
+   * 以前这里自己按数据目录再建一份，与 `bootstrap` 那份**同一个文件、两个内存缓存**——
+   * 一边写另一边读不到，下一次写还会把对方刚落的成员盖掉；而且它要 `app.getPath('userData')`，
+   * 用例里没有 Electron 就直接抛（`calendarJobs.test.ts` 因此长期红）。
+   */
+  divisionMembers?: import('../intelligence/macro-calendar/oxDivisionMemberStore').OxDivisionMemberStore
 }>
 
 export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInput): MacroCalendarScheduleJobRuntime {
@@ -68,6 +76,7 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     webBackfill: { database: input.database, askAnalyst },
     ...(input.webMetadataAnalyst === undefined || storeWithCache === undefined
       ? {} : { webMetadata: { database: input.database, askAnalyst: input.webMetadataAnalyst,
-        store: storeWithCache } })
+        store: storeWithCache,
+        ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }) } })
   })
 }

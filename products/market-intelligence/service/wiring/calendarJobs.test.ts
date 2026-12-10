@@ -11,6 +11,7 @@ import {
   type MacroCalendarReleaseTimeOverride
 } from '../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore'
 import type { WebMetadataAnalyst } from '../intelligence/macro-calendar/marketCalendarWebMetadataTick'
+import { createOxDivisionMemberStore } from '../intelligence/macro-calendar/oxDivisionMemberStore'
 
 /**
  * **装配那一步的判据**（Chief 2026-12-10）：注入点不为空 + 一条日期型事件真被派出去，覆盖层写上、
@@ -35,6 +36,18 @@ function database(): DatabaseSync {
   return db
 }
 
+/**
+ * 小弟实体**由装配根交一份进来**（生产上是 `bootstrap` 那个实例）。这一层不许自己按数据目录再建：
+ * 那既要求 Electron 的 `app`（用例里没有），又会让同一文件有两个缓存互相盖掉。
+ */
+function memberStore() {
+  let rows: never[] = []
+  return createOxDivisionMemberStore({
+    readAll: async () => rows,
+    writeAll: async (next) => { rows = [...next] as never[] }
+  })
+}
+
 function overrideStorage() {
   let rows: MacroCalendarReleaseTimeOverride[] = []
   return {
@@ -54,6 +67,7 @@ describe('日历后台作业装配：时间补齐', () => {
       fetchedAt: new Date().toISOString(), snippet: 'scheduled to be released at 2:00 p.m. (ET)'
     }))
 
+    const members = memberStore()
     const handlers = new Map<string, (payload: unknown, context: JobContext) => Promise<void>>()
     const wiring = createMacroCalendarJobsWiring({
       jobRuntime: {
@@ -72,6 +86,7 @@ describe('日历后台作业装配：时间补齐', () => {
       database: db,
       readActual: async () => undefined,
       webMetadataAnalyst: analyst,
+      divisionMembers: members,
       releaseTimeOverrides: store,
       releaseTimeOverrideCache: cache
     })
@@ -93,6 +108,8 @@ describe('日历后台作业装配：时间补齐', () => {
 
     // ③ 渲染层读的那份内存视图同步生效（不 apply 的话就是「存上了、界面上看不到」）。
     expect(cache.get(eventKey)).toMatchObject({ scheduledAt: `${eventDate}T19:00:00.000Z`, source: 'web-backfill' })
+    // ④ 用的是**装配根交进来的那一个小弟实体**：这一拍派出去了，名单里就有它（装配处不给就一个都没有）。
+    await expect(members.list()).resolves.toMatchObject([{ taskKey: `release-time|${eventKey}`, status: 'done' }])
     db.close()
   })
 
