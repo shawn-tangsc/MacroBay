@@ -43,6 +43,20 @@ export function calendarBroadcastSlotOf(offsetMinutes: number): CalendarBroadcas
 }
 
 /**
+ * 档位名 → 提前分钟数（**唯一一处**；`calendarBroadcastSlotOf` 的反向）。
+ *
+ * 只给**能重发的那几档**答案：`manual`/`daytype`/`other` 没有「提前多少分钟」这层含义，
+ * 返回 `undefined`——重发入口据此说「这一档不支持重试」，不拿一个编出来的分钟数去凑。
+ */
+export function calendarBroadcastOffsetOf(slot: CalendarBroadcastTier): 1440 | 120 | 60 | 10 | undefined {
+  if (slot === '24h') return 1440
+  if (slot === '2h') return 120
+  if (slot === '1h') return 60
+  if (slot === '10min') return 10
+  return undefined
+}
+
+/**
  * 提交结果闭集（2026-12-09 用户：对象、发布时刻、档位、条数、提交结果）。
  *
  * `submitted` 取代原来的 `delivered`（老行里存的是旧名，读侧映射过来）；`partial` = 多通道里

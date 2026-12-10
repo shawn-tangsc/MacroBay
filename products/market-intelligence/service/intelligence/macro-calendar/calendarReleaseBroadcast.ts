@@ -194,6 +194,29 @@ export function broadcastOffsetsFor(
   return isCalendarBroadcastable(event) ? CALENDAR_BROADCAST_OFFSET_MINUTES : [CALENDAR_BROADCAST_SINGLE_OFFSET_MINUTES]
 }
 
+/**
+ * 一批事件 → 播报里的对象行（**唯一一处**）：同一批里同名对象只列一行，名字先过 `displayNameOf`
+ * （名表没认出来时适配器会退回码本身，而码不许上屏）。
+ *
+ * 自动播报与「复盘区再试一次」共用它：两处各拼一遍，迟早一处带官网、一处不带。
+ */
+export function calendarBroadcastItemsOf(group: readonly CalendarBroadcastEvent[]): readonly CalendarBroadcastItem[] {
+  const items: CalendarBroadcastItem[] = []
+  const seen = new Set<string>()
+  for (const event of group) {
+    if (seen.has(event.eventKey)) continue
+    seen.add(event.eventKey)
+    items.push({
+      eventKey: event.eventKey,
+      title: event.countryName === undefined
+        ? displayNameOf(event) : `${displayNameOf(event)} · ${event.countryName}`,
+      ...(event.official === undefined ? {} : { official: event.official }),
+      ...(event.category === undefined ? {} : { category: event.category })
+    })
+  }
+  return items
+}
+
 export function selectCalendarReleaseBroadcasts(input: Readonly<{
   events: readonly CalendarBroadcastEvent[]
   settings: Pick<CalendarReminderSettings, 'enabled'>
@@ -238,21 +261,8 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
       ? CALENDAR_BROADCAST_OFFSET_MINUTES
       : [CALENDAR_BROADCAST_SINGLE_OFFSET_MINUTES]
     const remainingMs = scheduledMs - nowMs
-    // 同一批里同名对象只列一行（两个月的查询会各带回一次）。
-    const items: CalendarBroadcastItem[] = []
-    const seen = new Set<string>()
-    for (const event of group) {
-      if (seen.has(event.eventKey)) continue
-      seen.add(event.eventKey)
-      items.push({
-        eventKey: event.eventKey,
-        // 名字先过 `displayNameOf`：名表没认出来时适配器会退回码本身，而码不许上屏。
-        title: event.countryName === undefined
-          ? displayNameOf(event) : `${displayNameOf(event)} · ${event.countryName}`,
-        ...(event.official === undefined ? {} : { official: event.official }),
-        ...(event.category === undefined ? {} : { category: event.category })
-      })
-    }
+    // 同一批里同名对象只列一行（两个月的查询会各带回一次）——拼法只有 `calendarBroadcastItemsOf` 一处。
+    const items = calendarBroadcastItemsOf(group)
     /** 单档只有一次机会：窗放宽到 15 分钟；四档四次机会，仍 5 分钟（放大到 15 会让相邻档重叠）。 */
     const singleSlot = offsets.length === 1
     const windowMs = singleSlot ? CALENDAR_BROADCAST_SINGLE_WINDOW_MS : CALENDAR_BROADCAST_WINDOW_MS
