@@ -97,6 +97,48 @@ describe('补正文的三条路', () => {
     }
   })
 
+  it('uses one UTC day key for both sides — no empty report from a timezone mismatch', async () => {
+    // 2026-12-11 的真 bug：本地日 vs UTC ISO 前 10 位跨零点必然对不上 → sources: []。
+    // 现在两边都走 utcDayKey，这条钉住「同一 UTC 日内的条目一定进分母」。
+    const lines: string[] = []
+    setNewsSentimentLogSink((_level, marker, fields) => {
+      if (marker === 'mi.news-sentiment.body-success') lines.push(JSON.stringify(fields))
+    })
+    try {
+      const { service: enrich } = service({})
+      await enrich.enrichItems({ itemIds: ['item-a'] })
+      expect(lines).toHaveLength(1)
+      const payload = JSON.parse(lines[0]!) as { date: string; sources: { sourceId: string; total: number }[] }
+      expect(payload.date).toBe('2026-12-10')
+      expect(payload.sources.length).toBeGreaterThan(0)
+      expect(payload.sources[0]!.total).toBeGreaterThanOrEqual(1)
+    } finally {
+      setNewsSentimentLogSink(undefined)
+    }
+  })
+
+  it('counts two items of the same UTC day, and ignores the previous UTC day', async () => {
+    const lines: string[] = []
+    setNewsSentimentLogSink((_level, marker, fields) => {
+      if (marker === 'mi.news-sentiment.body-success') lines.push(JSON.stringify(fields))
+    })
+    try {
+      const { service: enrich } = service({
+        items: [
+          item({ itemId: 'a', url: 'https://x.test/a', publishedAt: '2026-12-10T01:00:00.000Z' }),
+          item({ itemId: 'b', url: 'https://x.test/b', publishedAt: '2026-12-10T23:30:00.000Z' }),
+          // 前一 UTC 日：不进今天的分母。
+          item({ itemId: 'c', url: 'https://x.test/c', publishedAt: '2026-12-09T23:30:00.000Z' })
+        ]
+      })
+      await enrich.enrichItems({ itemIds: ['a', 'b', 'c'] })
+      const payload = JSON.parse(lines[0]!) as { sources: { total: number }[] }
+      expect(payload.sources[0]!.total).toBe(2)
+    } finally {
+      setNewsSentimentLogSink(undefined)
+    }
+  })
+
   it('marks the structured path when the source has its own content endpoint', async () => {
     // 广场帖：网页地址 → 自家内容口取 bodyTextOnly，这条算 structured。
     const { service: enrich, store } = service({

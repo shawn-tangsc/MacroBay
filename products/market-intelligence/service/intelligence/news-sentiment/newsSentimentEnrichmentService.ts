@@ -1,5 +1,5 @@
 import { logNewsSentimentScoring } from './newsSentimentScoringLog'
-import { summarizeBodySuccess } from './newsBodySuccessReport'
+import { summarizeBodySuccess, utcDayKey } from './newsBodySuccessReport'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {
@@ -193,12 +193,15 @@ export function createNewsSentimentEnrichmentService(deps: {
 
       // 收尾：每天一行按源成功率（用户 2026-12-10）。**0 条也打**——零候选不等于没跑。
       // 挂在补正文作业收尾而不是另起作业：一处改动就够，也不与既有的调度打架。
-      const localDay = new Date(deps.now()).toLocaleDateString('sv-SE')
-      if (reportedForDay !== localDay) {
-        reportedForDay = localDay
-        const todaysItems = items.filter(item => (item.publishedAt ?? '').slice(0, 10) === localDay)
+      // **统一按 UTC 日**（团队既有口径：读者看不见的记账用 UTC）。原来「今天」取本地日、
+      // 条目时间取 UTC ISO 前 10 位，跨零点必然对不上——2026-12-11 实测每行都是 sources: []。
+      // 日期键只在这一处算：`utcDayKey`。
+      const day = utcDayKey(deps.now())
+      if (day !== undefined && reportedForDay !== day) {
+        reportedForDay = day
+        const todaysItems = items.filter(item => utcDayKey(item.publishedAt) === day)
         const documents = todaysItems.map(item => deps.store.getDocument(item.itemId)).filter((doc): doc is NonNullable<typeof doc> => doc !== undefined)
-        const report = summarizeBodySuccess({ date: localDay, items: todaysItems, documents })
+        const report = summarizeBodySuccess({ date: day, items: todaysItems, documents })
         // 必须走平台日志口：裸 console 不进 `logs/app.log`（实测当天 0 命中），
         // 而这条统计的意义就是「能从日志回答问题」。
         logNewsSentimentScoring({

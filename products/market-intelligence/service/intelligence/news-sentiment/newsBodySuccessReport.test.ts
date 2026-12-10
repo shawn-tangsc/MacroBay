@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { NEWS_BODY_SUCCESS_TARGET, bodySuccessLogLine, summarizeBodySuccess } from './newsBodySuccessReport'
+import { NEWS_BODY_SUCCESS_TARGET, bodySuccessLogLine, summarizeBodySuccess, utcDayKey } from './newsBodySuccessReport'
 
 /**
  * 按源抓取成功率（用户 2026-12-10：目标 ≥95%，未达标要点名哪个源）。
@@ -53,6 +53,14 @@ describe('按源抓取成功率', () => {
     expect(line).toContain('mi.news-sentiment.body-success')
     expect(line).toContain('belowTarget=leaky-rss')
     expect(line).not.toContain('belowTarget=ok-rss')
+  })
+
+  it('computes one day key for both the report date and the item timestamps', () => {
+    // 跨零点：UTC 23:30 仍归当天，UTC 次日 00:10 归次日——两边用同一个函数，不靠本地时区。
+    expect(utcDayKey('2026-12-10T23:30:00.000Z')).toBe('2026-12-10')
+    expect(utcDayKey('2026-12-11T00:10:00.000Z')).toBe('2026-12-11')
+    expect(utcDayKey(undefined)).toBeUndefined()
+    expect(utcDayKey('not-a-time')).toBeUndefined()
   })
 
   it('does not call a source with no items a 0% source', () => {

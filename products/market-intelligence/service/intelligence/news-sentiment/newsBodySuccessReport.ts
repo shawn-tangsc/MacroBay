@@ -14,6 +14,23 @@ import type { NewsDocumentRecord } from '../schema/newsSentiment'
  */
 export const NEWS_BODY_SUCCESS_TARGET = 0.95
 
+/**
+ * 日期键（**唯一一处**）：UTC 日，`YYYY-MM-DD`。
+ *
+ * 为什么用 UTC 而不是本地日：这一行是「今天抓得怎么样」的记账，读者看不见，按团队口径
+ * （读者看不见的记账用 UTC、读者看得见的日期跟设置时区）用 UTC；更重要的是**同一个函数算两边**——
+ * 「今天」与条目的 `publishedAt` 都走它，才不会出现「本地日 vs UTC 日」跨零点必然对不上的假空
+ * （2026-12-11 实测每行 `sources: []`，就是这个错位）。
+ *
+ * 读不出时间返回 `undefined`（不猜、不拿当前时刻顶）。
+ */
+export function utcDayKey(iso: string | undefined): string | undefined {
+  if (iso === undefined || iso === '') return undefined
+  const parsed = Date.parse(iso)
+  if (!Number.isFinite(parsed)) return undefined
+  return new Date(parsed).toISOString().slice(0, 10)
+}
+
 export type SourceBodyStat = Readonly<{
   sourceId: string
   /** 今天进了多少条。 */
