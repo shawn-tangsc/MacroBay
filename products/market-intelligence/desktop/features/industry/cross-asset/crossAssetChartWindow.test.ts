@@ -39,4 +39,21 @@ describe('事件竖线的横坐标', () => {
     expect(linePercentInWindow({ atMs: Date.parse('2026-12-09T19:00:00.000Z'), firstMs: FIRST, lastMs: LAST, zoom: { start: 50, end: 100 } }))
       .toBeUndefined()
   })
+
+  /**
+   * 用户 2026-12-10 报「CPI 落在 06:55」的根因就在这一组：空串时刻解析成 `NaN`，而
+   * `NaN < 0` 与 `NaN > 100` 都是 false —— 窗口检查被绕过，`NaN` 被当成坐标返回，
+   * 画出来就是一条落在图中间、位置毫无意义的线。三个数都必须先判有限。
+   */
+  it('没有时刻的事件一律不画（NaN 不许绕过窗口检查）', () => {
+    expect(linePercentInWindow({ atMs: Number.NaN, firstMs: FIRST, lastMs: LAST, zoom: FULL_ZOOM })).toBeUndefined()
+    // 空串正是库里那批坏行的形状。
+    expect(linePercentInWindow({ atMs: Date.parse(''), firstMs: FIRST, lastMs: LAST, zoom: FULL_ZOOM })).toBeUndefined()
+  })
+
+  it('首格或末格读不出来时也不画', () => {
+    const at = Date.parse('2026-12-09T19:00:00.000Z')
+    expect(linePercentInWindow({ atMs: at, firstMs: Number.NaN, lastMs: LAST, zoom: FULL_ZOOM })).toBeUndefined()
+    expect(linePercentInWindow({ atMs: at, firstMs: FIRST, lastMs: Number.NaN, zoom: FULL_ZOOM })).toBeUndefined()
+  })
 })

@@ -112,7 +112,22 @@ export function crossAssetMarketEventSources(values: readonly unknown[], officia
     if (event.importance !== crossAssetMarketEventLinePolicy.importance) continue
     if (event.officialEventKey !== undefined && official.has(event.officialEventKey)) continue
     const atMs = Date.parse(event.scheduledAt)
-    if (!Number.isFinite(atMs)) continue
+    /**
+     * 没有时刻的事件**一律不画**，并留一行诊断（2026-12-10）。
+     *
+     * 库里确实有 `scheduled_at` 为空串的行（同一天既有正确的 13:30Z，也有空的）；这类行解析成
+     * `NaN`，以前靠窗口检查兜，而 NaN 比不过任何数、直接穿过去画在中间。现在这里先拦，
+     * 同时把那一条报出来——静默跳过会让「这天有几场发布」对不上账。
+     */
+    if (!Number.isFinite(atMs)) {
+      console.log(JSON.stringify({
+        marker: 'MI_CURVE_EVENT_NO_INSTANT',
+        eventKey: event.eventKey,
+        title: event.title,
+        scheduledAt: event.scheduledAt
+      }))
+      continue
+    }
     // 已注册的发布用**官方键**当身份（设计 145 §8 B 的命名映射），所以同一次发布从两条路线来时
     // 图上是一条线；映射缺失或歧义时带上 provider 自己的事件键——它不成身份，去重会退回按措辞。
     const releaseKey = providerReleaseKeyFor({ title: event.title, eventType: event.eventType,
