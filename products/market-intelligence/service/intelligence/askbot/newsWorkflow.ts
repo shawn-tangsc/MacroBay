@@ -58,9 +58,19 @@ export const NEWS_REVIEW_QUESTION = [
   '失效：<出现什么事件或数据，这个判断就不成立>'
 ].join('\n')
 
+/** 一次工作的结果：成功给三段产出，失败给具名码（装配层据此写 `monkey_news_work`）。 */
+export type NewsWorkflowRecord =
+  | Readonly<{ status: 'published'; fetchText: string; digestText: string; reviewText: string }>
+  | Readonly<{ status: 'failed'; failureCode: string }>
+
 export type NewsWorkflowDeps = Readonly<{
   /** 留痕：跳次与输入长度；不注入就只返回结果。 */
   log?: (event: string, fields?: Record<string, unknown>) => void
+  /**
+   * 落库钩子：一次工作一行。装配层写 `monkey_news_work`；不注入就只返回文本（测试与旧装配）。
+   * 失败时只给具名码、不给半份正文——「不写半份稿」在这里是**形状**，不是判断。
+   */
+  record?: (input: Readonly<{ requestKey: string; goal: string; result: NewsWorkflowRecord }>) => void
 }>
 
 /** 从一段「标签：值」文本里取若干标签的值；取不到给空串（缺席，不抛错）。 */
@@ -109,9 +119,11 @@ export function reviewGoalOf(草稿: string): string {
 export function createNewsWorkflow(deps: NewsWorkflowDeps = {}): AskBotWorkflow {
   const log = deps.log ?? ((): void => {})
 
+  const record = deps.record
   return async function run(context: AskBotWorkflowContext): Promise<string | void> {
     const fail = async (code: string, detail?: string): Promise<void> => {
       log('ask-bot-news-workflow-failed', { code, ...(detail === undefined ? {} : { detail }) })
+      if (record !== undefined) record({ requestKey: context.requestKey, goal: context.goal, result: { status: 'failed', failureCode: code } })
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
     }
 
@@ -145,6 +157,12 @@ export function createNewsWorkflow(deps: NewsWorkflowDeps = {}): AskBotWorkflow 
     log('ask-bot-news-workflow-hop', { hop: 'review', bot: context.botName, bytes: 定稿.length })
 
     // 交给发起方：草稿的事实 + 申猴的三段。身份行与推送由装配层拼。
+    if (record !== undefined) {
+      record({
+        requestKey: context.requestKey, goal: context.goal,
+        result: { status: 'published', fetchText: 原文包, digestText: 草稿, reviewText: 定稿 }
+      })
+    }
     return [草稿, 定稿].join('\n\n')
   }
 }
