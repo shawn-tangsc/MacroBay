@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmProvider } from '@platform/ui/components/confirm'
 
 import { AgentRolesSettingsPage } from './AgentRolesSettingsPage'
+import { agentRoleFailureText, agentRolesText } from './agentRolesText'
 import type { AgentRolesBridge } from './agentRolesBridge'
 
 let root: Root | undefined
@@ -162,5 +163,19 @@ describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
     expect(document.querySelector('[data-agent-role="role-2"]')?.textContent).toContain('AI 引擎还没起来')
     expect(document.querySelector('[data-agent-role="role-4"]')?.textContent).not.toContain('AI 引擎还没起来')
     expect(document.querySelectorAll('[data-agent-role]')).toHaveLength(13)
+  })
+})
+
+describe('重置失败码 → 读者那句话', () => {
+  it('maps both in-flight reasons to the same precondition sentence, and keeps unknown kinds generic', () => {
+    const zh = agentRolesText['zh-CN']
+    const sentence = '这个角色手上还有一件在办，先等它回来再重置。'
+    // 两个码是同一个前置的两种原因（work 没停 / ask_bot 在飞）：读者要做的动作一样，给他同一句话。
+    expect(agentRoleFailureText(zh, 'stop-works-failed')).toBe(sentence)
+    expect(agentRoleFailureText(zh, 'ask-bot-in-flight')).toBe(sentence)
+    // 认不出的码不冒充知道，回退到「这次没完成」；也不许把码名念给读者。
+    expect(agentRoleFailureText(zh, 'some-new-kind')).toBe(zh.failurePrefix)
+    expect(agentRoleFailureText(zh, undefined)).toBe(zh.failurePrefix)
+    expect(agentRoleFailureText(zh, 'some-new-kind')).not.toContain('some-new-kind')
   })
 })

@@ -64,6 +64,8 @@ const zh: AgentRolesText = {
     'roster-unreadable': '花名册读不出来',
     /** 重置前先停活那一步失败：不是故障，是有前置没满足（界面设计 2026-12-10 定的句子）。 */
     'stop-works-failed': '这个角色手上还有一件在办，先等它回来再重置。',
+    /** 同一个前置的另一种原因（在飞的 ask_bot）：读者要做的动作一样，所以同一句话，不给他分内部码。 */
+    'ask-bot-in-flight': '这个角色手上还有一件在办，先等它回来再重置。',
     rename: '改名这一步失败了',
     create: '新建那一步失败了',
     avatar: '头像没写上去（角色本身已重置）'
@@ -100,6 +102,7 @@ const en: AgentRolesText = {
     'route-unreachable': 'Cannot reach the AI engine; try again later',
     'roster-unreadable': 'The role list could not be read',
     'stop-works-failed': 'This role still has work in progress; wait for it to finish before resetting.',
+    'ask-bot-in-flight': 'This role still has work in progress; wait for it to finish before resetting.',
     rename: 'The rename step failed',
     create: 'The create step failed',
     avatar: 'The avatar was not written (the role itself was reset)'
