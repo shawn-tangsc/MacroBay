@@ -47,7 +47,7 @@ const runtimeWith = (input: { enabled?: boolean; scheduled?: string; facts?: { h
 describe('policy path runtime', () => {
   it('discovers the event by month and records one observation', async () => {
     const { runtime, appended } = runtimeWith({ scheduled: '2026-12-09' })
-    await expect(runtime.run()).resolves.toEqual({ state: 'recorded', meetingDate: '2026-12-09', at: '2026-11-25T13:10:00.000Z' })
+    await expect(runtime.run()).resolves.toEqual({ state: 'recorded', meetings: [{ meetingDate: '2026-12-09', at: '2026-11-25T13:10:00.000Z' }] })
     expect(appended).toEqual([{ meetingDate: '2026-12-09', at: '2026-11-25T13:10:00.000Z' }])
   })
 
@@ -126,5 +126,94 @@ describe('policy path runtime SEP collection', () => {
     })
     await runtime.run()
     expect(recordSep).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * **两场会议并行跟**（用户 2026-12-10「其实同时会有这一期的盘口和下一期的盘口」）：
+ * 盘口上每场会议是独立市场，下一场通常在这一场结束前就已经开市。只跟「当前那一场」的采集，
+ * 会在换会那一刻才发现新市场，序列看起来「清零」——图上就是一张几乎空白的图。
+ */
+describe('policy path runtime tracks the next two meetings', () => {
+  const searchBoth = JSON.stringify({
+    events: [
+      { title: 'Fed Decision in December?', slug: 'fed-decision-in-december', endDate: '2026-12-10T04:59:00Z' },
+      { title: 'Fed Decision in January?', slug: 'fed-decision-in-january', endDate: '2027-01-28T04:59:00Z' },
+      { title: 'Fed Decision in March?', slug: 'fed-decision-in-march', endDate: '2027-03-18T04:59:00Z' }
+    ]
+  })
+
+  const runtimeTracking = (input: { scheduled: readonly string[]; search?: string; now?: string }) => {
+    const appended: Array<{ meetingDate: string; at: string }> = []
+    const links: Array<{ meetingDate: string; slug: string }> = []
+    const runtime = createPolicyPathRuntime({
+      jobRuntime: { registerHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn() },
+      repository: {
+        listEffectiveMonthAsOf: () => input.scheduled.map(meeting),
+        policyObservations: { append: (meetingDate: string, observation: { at: string }) => { appended.push({ meetingDate, at: observation.at }) } },
+        policyMarketLinks: {
+          record: (value: { meetingDate: string; slug: string }) => { links.push({ meetingDate: value.meetingDate, slug: value.slug }) },
+          read: () => undefined
+        },
+        policyFacts: { read: () => undefined, recordSep: () => undefined, listProjectionMeetings: () => [] }
+      } as never,
+      fetch: async (url: string) => ({
+        ok: true, status: 200,
+        text: async () => url.includes('public-search') ? (input.search ?? searchBoth) : event
+      }),
+      isEnabled: async () => true,
+      now: () => input.now ?? '2026-11-25T13:10:00.000Z'
+    })
+    return { runtime, appended, links }
+  }
+
+  it('records one observation for each meeting the venue already prices, at the same instant', async () => {
+    const { runtime, appended, links } = runtimeTracking({ scheduled: ['2026-12-09', '2027-01-27'] })
+    await expect(runtime.run()).resolves.toEqual({
+      state: 'recorded',
+      meetings: [
+        { meetingDate: '2026-12-09', at: '2026-11-25T13:10:00.000Z' },
+        { meetingDate: '2027-01-27', at: '2026-11-25T13:10:00.000Z' }
+      ]
+    })
+    expect(appended.map((row) => row.meetingDate)).toEqual(['2026-12-09', '2027-01-27'])
+    // 两条映射各自记在自己的会议日期上，不互相覆盖。
+    expect(links).toEqual([
+      { meetingDate: '2026-12-09', slug: 'fed-decision-in-december' },
+      { meetingDate: '2027-01-27', slug: 'fed-decision-in-january' }
+    ])
+  })
+
+  it('carries the next-meeting series through the rollover instead of starting it at zero', async () => {
+    // 换会前一拍：两场都在采，1 月那条从 12-09 之前就开始了。
+    const before = runtimeTracking({ scheduled: ['2026-12-09', '2027-01-27'], now: '2026-12-09T18:00:00.000Z' })
+    await before.runtime.run()
+    // 换会那一拍：12-09 开过，日历自然只给后两场；1 月由「下一场」升为「当前」。
+    const after = runtimeTracking({ scheduled: ['2027-01-27', '2027-03-17'], now: '2026-12-10T04:00:00.000Z' })
+    await after.runtime.run()
+    expect(before.appended.map((row) => row.meetingDate)).toEqual(['2026-12-09', '2027-01-27'])
+    expect(after.appended.map((row) => row.meetingDate)).toEqual(['2027-01-27', '2027-03-17'])
+    // 接缝两侧同一场会议都有读数：不存在「零长度的接缝」。
+    expect(before.appended.filter((row) => row.meetingDate === '2027-01-27')).toHaveLength(1)
+    expect(after.appended.filter((row) => row.meetingDate === '2027-01-27')).toHaveLength(1)
+  })
+
+  it('records the meeting it can price and never invents the other one', async () => {
+    const onlyDecember = JSON.stringify({
+      events: [{ title: 'Fed Decision in December?', slug: 'fed-decision-in-december', endDate: '2026-12-10T04:59:00Z' }]
+    })
+    const { runtime, appended } = runtimeTracking({ scheduled: ['2026-12-09', '2027-01-27'], search: onlyDecember })
+    await expect(runtime.run()).resolves.toEqual({
+      state: 'recorded',
+      meetings: [{ meetingDate: '2026-12-09', at: '2026-11-25T13:10:00.000Z' }]
+    })
+    expect(appended.map((row) => row.meetingDate)).toEqual(['2026-12-09'])
+  })
+
+  it('skips with no-event only when neither meeting has a market', async () => {
+    const none = JSON.stringify({ events: [] })
+    const { runtime, appended } = runtimeTracking({ scheduled: ['2026-12-09', '2027-01-27'], search: none })
+    await expect(runtime.run()).resolves.toEqual({ state: 'skipped', reason: 'no-event' })
+    expect(appended).toEqual([])
   })
 })

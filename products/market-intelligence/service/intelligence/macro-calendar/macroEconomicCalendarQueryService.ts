@@ -17,6 +17,14 @@ export type MacroEconomicCalendarQueryService = {
    * scan months itself and would get a different answer than the calendar shows.
    */
   nextFomcMeeting: (input: unknown) => MacroEconomicCalendarNextFomcResult
+  /**
+   * 未来若干场 FOMC 会议（按会议时刻升序），`nextFomcMeeting` 就是它的第一条。
+   *
+   * **为什么要有它**（用户 2026-12-10「其实同时会有这一期的盘口和下一期的盘口」）：每场会议在
+   * 盘口上是**独立市场**，下一场通常在这一场结束前就已经开市。只问「下一场」的调用方（利率路径
+   * 采集）换会那一刻才发现新市场，于是序列看起来「清零」。这里一次给出多场，调用方并行跟。
+   */
+  upcomingFomcMeetings: (input: unknown) => MacroEconomicCalendarUpcomingFomcResult
 }
 
 export type MacroEconomicCalendarNextFomcResult =
@@ -29,6 +37,18 @@ export type MacroEconomicCalendarNextFomcResult =
     meeting: { eventKey: string; scheduledDate: string; scheduledAt?: string; releaseAt?: string }
   }
   | { state: 'unavailable'; failureCode: 'query-input-invalid' | 'calendar-query-unavailable' | 'meeting-not-found' }
+
+/** 一场会议的时刻口径与 `nextFomcMeeting` 完全相同：源给了用源的，没给用约定时刻（14:00 ET）。 */
+export type MacroEconomicCalendarFomcMeetingView = Readonly<{
+  eventKey: string
+  scheduledDate: string
+  scheduledAt?: string
+  releaseAt?: string
+}>
+
+export type MacroEconomicCalendarUpcomingFomcResult =
+  | { state: 'available'; meetings: readonly MacroEconomicCalendarFomcMeetingView[] }
+  | { state: 'unavailable'; failureCode: 'query-input-invalid' | 'calendar-query-unavailable' }
 
 export type MacroEconomicCalendarMonthResult =
   | { state: 'available'; asOf: string; events: readonly MacroEconomicCalendarEventView[] }
@@ -110,37 +130,25 @@ export function createMacroEconomicCalendarQueryService(deps: {
         return monthUnavailable('calendar-query-unavailable')
       }
     },
+    upcomingFomcMeetings(input) {
+      if (!isUpcomingFomcInput(input)) return { state: 'unavailable', failureCode: 'query-input-invalid' }
+      try {
+        const meetings = scanUpcomingFomcMeetings(deps.repository, input.asOf, input.limit ?? 1)
+        return meetings === undefined
+          ? { state: 'unavailable', failureCode: 'query-input-invalid' }
+          : { state: 'available', meetings }
+      } catch {
+        return { state: 'unavailable', failureCode: 'calendar-query-unavailable' }
+      }
+    },
     nextFomcMeeting(input) {
       if (!isNextFomcInput(input)) return { state: 'unavailable', failureCode: 'query-input-invalid' }
       try {
-        for (let offset = 0; offset <= macroEconomicCalendarQueryPolicy.nextFomcLookaheadMonths; offset += 1) {
-          const bounds = monthBounds(shiftMonth(input.asOf.slice(0, 7), offset))
-          if (!bounds) return { state: 'unavailable', failureCode: 'query-input-invalid' }
-          const meeting = deps.repository.listEffectiveMonthAsOf({ ...bounds, asOf: input.asOf, limit: macroEconomicCalendarQueryPolicy.monthResultLimit })
-            .filter((revision) => revision.eventFamily === 'fomc')
-            .map((revision) => ({
-              revision,
-              // 会议时刻：源给的就用源的，没给就用约定时刻（FOMC 14:00 ET）。两者都没有才退回日期比较。
-              releaseAt: revision.scheduledAt ?? conventionReleaseInstant('fomc', revision.scheduledDate)
-            }))
-            .filter(({ revision, releaseAt }) => releaseAt === undefined
-              ? revision.scheduledDate >= input.asOf.slice(0, 10)
-              : Date.parse(releaseAt) >= Date.parse(input.asOf))
-            .sort((left, right) => (left.releaseAt ?? left.revision.scheduledDate)
-              .localeCompare(right.releaseAt ?? right.revision.scheduledDate))[0]
-          if (meeting) {
-            return {
-              state: 'available',
-              meeting: {
-                eventKey: meeting.revision.eventKey,
-                scheduledDate: meeting.revision.scheduledDate,
-                ...(meeting.revision.scheduledAt ? { scheduledAt: meeting.revision.scheduledAt } : {}),
-                ...(meeting.releaseAt === undefined ? {} : { releaseAt: meeting.releaseAt })
-              }
-            }
-          }
-        }
-        return { state: 'unavailable', failureCode: 'meeting-not-found' }
+        // 一处实现：`nextFomcMeeting` 就是同一份扫描的第一条，两条读法不会各说一套。
+        const scanned = scanUpcomingFomcMeetings(deps.repository, input.asOf, 1)
+        if (scanned === undefined) return { state: 'unavailable', failureCode: 'query-input-invalid' }
+        const meeting = scanned[0]
+        return meeting ? { state: 'available', meeting } : { state: 'unavailable', failureCode: 'meeting-not-found' }
       } catch {
         return { state: 'unavailable', failureCode: 'calendar-query-unavailable' }
       }
@@ -288,6 +296,51 @@ function isDetailInput(value: unknown): value is { eventKey: string; asOf: strin
 
 function isNextFomcInput(value: unknown): value is { asOf: string } {
   return isObject(value) && isCanonicalUtcMillis(value.asOf)
+}
+
+/** 至多十二场：调用方问的是「接下来几场」，不是把十四个月的日历翻一遍。 */
+const upcomingFomcLimitCeiling = 12
+
+function isUpcomingFomcInput(value: unknown): value is { asOf: string; limit?: number } {
+  if (!isObject(value) || !isCanonicalUtcMillis(value.asOf)) return false
+  const limit = (value as { limit?: unknown }).limit
+  return limit === undefined ||
+    (Number.isSafeInteger(limit) && Number(limit) >= 1 && Number(limit) <= upcomingFomcLimitCeiling)
+}
+
+/**
+ * 未来若干场 FOMC 会议：逐月翻同一份月查询，按「会议时刻（源给或约定时刻，缺了才退回日期）」筛掉
+ * 已经开过的，按时刻升序去重后取前 `limit` 场。`undefined` = 月份边界算不出来（输入坏），不是「没有会」。
+ */
+function scanUpcomingFomcMeetings(
+  repository: Pick<MacroCalendarRepository, 'listEffectiveMonthAsOf'>,
+  asOf: string,
+  limit: number
+): readonly MacroEconomicCalendarFomcMeetingView[] | undefined {
+  const found = new Map<string, MacroEconomicCalendarFomcMeetingView>()
+  const dayFloor = asOf.slice(0, 10)
+  for (let offset = 0; offset <= macroEconomicCalendarQueryPolicy.nextFomcLookaheadMonths && found.size < limit; offset += 1) {
+    const bounds = monthBounds(shiftMonth(asOf.slice(0, 7), offset))
+    if (!bounds) return undefined
+    const rows = repository.listEffectiveMonthAsOf({ ...bounds, asOf, limit: macroEconomicCalendarQueryPolicy.monthResultLimit })
+      .filter((revision) => revision.eventFamily === 'fomc')
+    for (const revision of rows) {
+      const releaseAt = revision.scheduledAt ?? conventionReleaseInstant('fomc', revision.scheduledDate)
+      const eligible = releaseAt === undefined
+        ? revision.scheduledDate >= dayFloor
+        : Date.parse(releaseAt) >= Date.parse(asOf)
+      if (!eligible || found.has(revision.scheduledDate)) continue
+      found.set(revision.scheduledDate, {
+        eventKey: revision.eventKey,
+        scheduledDate: revision.scheduledDate,
+        ...(revision.scheduledAt ? { scheduledAt: revision.scheduledAt } : {}),
+        ...(releaseAt === undefined ? {} : { releaseAt })
+      })
+    }
+  }
+  return [...found.values()]
+    .sort((left, right) => (left.releaseAt ?? left.scheduledDate).localeCompare(right.releaseAt ?? right.scheduledDate))
+    .slice(0, limit)
 }
 
 function shiftMonth(month: string, offset: number): string {

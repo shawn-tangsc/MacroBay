@@ -12,11 +12,29 @@ const CUT_VALUES: PolicyPathObservation['values'] = {
   'no-change': 0.2, 'hike-25': 0.01, 'hike-50-plus': 0.01, 'cut-25': 0.77, 'cut-50-plus': 0.01
 }
 
+/** 假日历的一场会议：`nextAfter` 表示「已过会议日期后换到下一场」。 */
+const nextMeetingOf = (input: {
+  meeting?: { eventKey: string; scheduledDate: string } | null
+  nextAfter?: { eventKey: string; scheduledDate: string }
+  facts?: Record<string, unknown> | null
+}, query: unknown) => {
+  const meetingDate = typeof (input.facts as { meetingDate?: unknown } | null | undefined)?.meetingDate === 'string'
+    ? String((input.facts as { meetingDate: string }).meetingDate)
+    : ''
+  const queriedAt = String((query as { asOf?: string } | undefined)?.asOf ?? '').slice(0, 10)
+  if (input.nextAfter && meetingDate && queriedAt > meetingDate) return { state: 'available', meeting: input.nextAfter } as const
+  return input.meeting === null || input.meeting === undefined
+    ? { state: 'unavailable', failureCode: 'meeting-not-found' } as const
+    : { state: 'available', meeting: input.meeting } as const
+}
+
 const service = (input: {
   meeting?: { eventKey: string; scheduledDate: string } | null
   facts?: Record<string, unknown> | null
   /** The decision before `facts`; the settlement strip asks for the day before the meeting. */
   previousDecision?: Record<string, unknown> | null
+  /** 第二场会议（两场并行时才有）；不给就只有一场。 */
+  upcomingSecond?: { eventKey: string; scheduledDate: string }
   /** The meeting the calendar returns once the decided one is in the past. */
   nextAfter?: { eventKey: string; scheduledDate: string }
   series?: PolicyPathObservation[]
@@ -27,15 +45,16 @@ const service = (input: {
   readTargetRange?: () => { lowerPercent: number; upperPercent: number } | undefined
 }) => createPolicyPathQueryService({
   calendar: {
-    nextFomcMeeting: (query: unknown) => {
-      const meetingDate = typeof (input.facts as { meetingDate?: unknown } | null | undefined)?.meetingDate === 'string'
-        ? String((input.facts as { meetingDate: string }).meetingDate)
-        : ''
-      const queriedAt = String((query as { asOf?: string } | undefined)?.asOf ?? '').slice(0, 10)
-      if (input.nextAfter && meetingDate && queriedAt > meetingDate) return { state: 'available', meeting: input.nextAfter } as const
-      return input.meeting === null
-        ? { state: 'unavailable', failureCode: 'meeting-not-found' } as const
-        : { state: 'available', meeting: input.meeting! } as const
+    nextFomcMeeting: (query: unknown) => nextMeetingOf(input, query),
+    /**
+     * 两场并行：这一场照旧，第二场由用例显式给（`upcomingSecond`）。不给就只有一场——
+     * 真实仓库里「下一场还没开市」正是这种形状，读数不许因此报错，也不许补造。
+     */
+    upcomingFomcMeetings: (query: unknown) => {
+      const first = nextMeetingOf(input, query)
+      // 多场那个读法的失败码只有两个：这里没有「这一场没找到」这个概念，没有会就是空列表。
+      if (first.state !== 'available') return { state: 'unavailable' as const, failureCode: 'calendar-query-unavailable' as const }
+      return { state: 'available' as const, meetings: [first.meeting, ...(input.upcomingSecond ? [input.upcomingSecond] : [])] }
     }
   },
   facts: {
@@ -59,6 +78,38 @@ const service = (input: {
 })
 
 describe('policy path query service', () => {
+  /**
+   * **两条曲线**（用户 2026-12-10「其实同时会有这一期的盘口和下一期的盘口」）：这一场还在交易时，
+   * 下一场的市场已经在报价，读数要把它也带上，图才有第二条线；没有就是没有，不补造。
+   */
+  it('carries the next meeting as its own block, with its own series', () => {
+    const reading = service({
+      meeting: { eventKey: 'US.FOMC.2026-12-09', scheduledDate: '2026-12-09' },
+      upcomingSecond: { eventKey: 'US.FOMC.2027-01-27', scheduledDate: '2027-01-27' },
+      facts: null,
+      observations: {
+        '2026-12-09': [observation('2026-11-25T12:00:00.000Z', 0.76)],
+        '2027-01-27': [observation('2026-11-25T12:00:00.000Z', 0.30), observation('2026-11-25T13:00:00.000Z', 0.32)]
+      }
+    }).read({ asOf: '2026-11-25T13:10:00.000Z' })
+    expect(reading?.meetingDate).toBe('2026-12-09')
+    expect(reading?.followingMeeting?.meetingDate).toBe('2027-01-27')
+    expect(reading?.followingMeeting?.probability.series?.map((point) => point.at))
+      .toEqual(['2026-11-25T12:00:00.000Z', '2026-11-25T13:00:00.000Z'])
+    // 两场的概率各自算：下一场的领先档与这一场不同，不许共用一份。
+    expect(reading?.followingMeeting?.probability.value).not.toBe(reading?.probability?.value)
+  })
+
+  it('leaves the next meeting block out when that market has no readings yet', () => {
+    const reading = service({
+      meeting: { eventKey: 'US.FOMC.2026-12-09', scheduledDate: '2026-12-09' },
+      upcomingSecond: { eventKey: 'US.FOMC.2027-01-27', scheduledDate: '2027-01-27' },
+      facts: null,
+      observations: { '2026-12-09': [observation('2026-11-25T12:00:00.000Z', 0.76)] }
+    }).read({ asOf: '2026-11-25T13:10:00.000Z' })
+    expect(reading?.followingMeeting).toBeUndefined()
+  })
+
   it('joins the calendar date, the official facts and the odds', () => {
     const reading = service({
       meeting: { eventKey: 'US.FOMC.2026-12-09', scheduledDate: '2026-12-09' },

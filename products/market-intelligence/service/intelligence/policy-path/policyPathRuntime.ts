@@ -22,13 +22,20 @@ export const policyPathRuntimePolicy = {
   searchQuery: 'fed decision',
   titlePrefix: 'Fed Decision in ',
   /** The venue settles the day after the decision at 23:59 ET; allow a day of slack either side. */
-  settlementSlackDays: 2
+  settlementSlackDays: 2,
+  /**
+   * **跟两场，不是一场**（用户 2026-12-10「其实同时会有这一期的盘口和下一期的盘口」）：盘口上每场
+   * 会议是独立市场，下一场在这一场结束前就已经在交易。只跟「当前那一场」，换会那一刻才发现新市场，
+   * 序列就看起来「清零」；跟两场，下一场在被升为当前之前已经积累了读数，接缝两侧都有点。
+   */
+  meetingsTracked: 2
 } as const
 
 export type PolicyPathRunResult =
   | Readonly<{ state: 'disabled' }>
   | Readonly<{ state: 'skipped'; reason: 'no-meeting' | 'no-event' | 'no-reading' }>
-  | Readonly<{ state: 'recorded'; meetingDate: string; at: string }>
+  /** 这一拍真正写进去了哪几场（一场也可能：另一场的盘口还没开市）。 */
+  | Readonly<{ state: 'recorded'; meetings: readonly Readonly<{ meetingDate: string; at: string }>[] }>
 
 export type PolicyPathRuntime = Readonly<{
   run: (atMs?: number) => Promise<PolicyPathRunResult>
@@ -55,16 +62,23 @@ export function createPolicyPathRuntime(deps: {
   async function run(atMs?: number): Promise<PolicyPathRunResult> {
     if (!(await enabled())) return { state: 'disabled' }
     const at = atMs === undefined ? now() : new Date(atMs).toISOString()
-    const next = calendar.nextFomcMeeting({ asOf: at })
-    if (next.state !== 'available') return { state: 'skipped', reason: 'no-meeting' }
-    const meetingDate = next.meeting.scheduledDate
-    const slug = await discoverSlug(deps.fetch, meetingDate)
-    if (!slug) return { state: 'skipped', reason: 'no-event' }
-    // The venue page the odds come from: stored so the number can be opened, not trusted.
-    deps.repository.policyMarketLinks.record({ meetingDate, slug, detectedAt: at })
-    const observation = await source.fetchMeeting({ slug, at })
-    if (!observation) return { state: 'skipped', reason: 'no-reading' }
-    deps.repository.policyObservations.append(meetingDate, observation)
+    const upcoming = calendar.upcomingFomcMeetings({ asOf: at, limit: policyPathRuntimePolicy.meetingsTracked })
+    if (upcoming.state !== 'available' || upcoming.meetings.length === 0) return { state: 'skipped', reason: 'no-meeting' }
+    const recorded: Array<{ meetingDate: string; at: string }> = []
+    // 一场盘口还没开市只是「这一场没有」，不是整拍失败：另一场照采，也不替缺席那场造读数。
+    let failure: 'no-event' | 'no-reading' = 'no-event'
+    for (const upcomingMeeting of upcoming.meetings) {
+      const meetingDate = upcomingMeeting.scheduledDate
+      const slug = await discoverSlug(deps.fetch, meetingDate)
+      if (!slug) continue
+      // The venue page the odds come from: stored so the number can be opened, not trusted.
+      deps.repository.policyMarketLinks.record({ meetingDate, slug, detectedAt: at })
+      const observation = await source.fetchMeeting({ slug, at })
+      if (!observation) { failure = 'no-reading'; continue }
+      deps.repository.policyObservations.append(meetingDate, observation)
+      recorded.push({ meetingDate, at })
+    }
+    if (recorded.length === 0) return { state: 'skipped', reason: failure }
     // The projection materials belong to the most recent meeting that published them, not to the
     // next meeting: between meetings the published table is the September one, and reading it off
     // the next meeting's row would leave the card empty until that meeting happens.
@@ -77,7 +91,7 @@ export function createPolicyPathRuntime(deps: {
         deps.noteSep?.({ meetingDate: publishedSepMeeting, outcome: projection ? 'stored' : outcome })
       }
     }
-    return { state: 'recorded', meetingDate, at }
+    return { state: 'recorded', meetings: recorded }
   }
 
   /** A profile store that cannot answer is treated as "off", not as a broken job. */
