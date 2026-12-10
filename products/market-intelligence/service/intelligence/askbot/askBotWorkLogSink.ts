@@ -73,11 +73,6 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
   return 'written'
 }
 
-/** 当前角色名（署名用）：不带「 · 时刻」的副本名。 */
-export function currentRoleNameOf(botName: string): string {
-  return botName.trim().split(' · ')[0]?.trim() ?? botName.trim()
-}
-
 /** 目标 bot 名 → 生肖：先按角色表全名，再按「 · 」前的那一段（改名副本里常见）。 */
 export function actorKeyOfBotName(botName: string): ZodiacActorKey | undefined {
   const trimmed = botName.trim()

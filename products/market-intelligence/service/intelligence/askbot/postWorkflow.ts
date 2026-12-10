@@ -1,6 +1,6 @@
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 
-import { writeAskBotWorkLog, currentRoleNameOf, type AskBotRecord } from './askBotWorkLogSink'
+import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
@@ -11,9 +11,12 @@ import type { WorkLogStore } from '../store/workLogStore'
  *
  * 流程（问法决定哪段是成稿，不靠标记、不切分、不猜）：
  * 1. Q1 派活：素材 + 意图 + 「这是要发给读者的那条」→ 回来的正文原样 `deliver`（part `deliverable`）；
- * 2. 署名：另投一条，只有一行「—— <当前角色名>」（part `signature`，与成稿各自幂等）；
- * 3. Q2 追问：「把判断过程单独交我一份，不进正文」→ 原文写进记录；
- * 4. 落库：`work_key=askbot:<requestKey>`，一行；写失败不影响已经投出去的稿。
+ * 2. Q2 追问：「把判断过程单独交我一份，不进正文」→ 原文写进记录；
+ * 3. 落库：`work_key=askbot:<requestKey>`，一行；写失败不影响已经投出去的稿。
+ *
+ * **署名已取消**（用户 2026-12-10：「署名是最没用的」）：读者只关心说得对不对。
+ * 成稿一条投出去，不带任何附加行；「—— 角色名」曾经删过又被覆盖，这次由用例守住
+ * （投递次数＋内容逐字相等，不扫词表）。
  *
  * 边界：异常一条都不投，只 `reportFailure` 一次（五类）；Q1 空＝没有可发的输出；Q2 空最多再问一次，
  * 仍空记 `processText: null`；同一 requestKey 重放不重复问/投/写。
@@ -121,15 +124,11 @@ export function createPostWorkflow(input: Readonly<{
       return report('q1-empty')
     }
 
-    // 1) 成稿：原样投，不追加、不裁剪。
+    // 1) 成稿：原样投，不追加、不裁剪，**不署名**。
     const posted = await context.deliver(draft, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     if (!posted.ok) return report('deliver-failed', posted.code)
 
-    // 2) 署名：单独一条 part，只有一行；用当前角色名，不带「 · 时刻」。
-    const signed = await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, 'byline', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: `${context.requestKey}:signature` })
-    if (!signed.ok) return report('deliver-failed', signed.code)
-
-    // 3) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
+    // 2) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
     let processText = (await context.ask(QUESTION_TWO)).trim()
     let asks = 2
     if (processText === '' && asks < POST_WORKFLOW_MAX_ASKS) {
@@ -137,7 +136,7 @@ export function createPostWorkflow(input: Readonly<{
       processText = (await context.ask(QUESTION_TWO)).trim()
     }
 
-    // 4) 落库：交付不等记录——写失败只记日志，不撤回、不重派。
+    // 3) 落库：交付不等记录——写失败只记日志，不撤回、不重派。
     const record: AskBotRecord = {
       kind: 'post',
       processText: processText === '' ? null : processText,

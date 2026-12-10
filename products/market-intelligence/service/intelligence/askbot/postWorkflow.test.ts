@@ -6,7 +6,7 @@ import { createWorkLogStore } from '../store/workLogStore'
 import { GATE_QUESTION, createPostWorkflow, QUESTION_TWO } from './postWorkflow'
 
 /**
- * 巳蛇发帖台（§13.3，对齐平台 API）：成稿路径投 two parts + 记录一行；异常路径一条都不投、只回报。
+ * 巳蛇发帖台（§13.3，对齐平台 API）：成稿路径只投一次 + 记录一行；异常路径一条都不投、只回报。
  */
 function seeded() {
   const database = new DatabaseSync(':memory:')
@@ -36,23 +36,24 @@ function context(answers: readonly string[], overrides: Record<string, unknown> 
 }
 
 describe('巳蛇发帖台（平台 API）', () => {
-  it('成稿路径：投 deliverable + signature 两次，记录一行', async () => {
+  it('成稿路径：只投 deliverable 一次、内容逐字等于成稿，记录一行', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
-    const { ctx, asked, delivered } = context(['能', '标题\n正文。', '过程：先判选题。'])
+    const draft = '标题\n正文。'
+    const { ctx, asked, delivered } = context(['能', draft, '过程：先判选题。'])
     await workflow(ctx as never)
 
     expect(asked[0]).toBe(GATE_QUESTION)
     expect(asked[1]).toContain('这是要发给读者的那一条')
     expect(asked[2]).toBe(QUESTION_TWO)
-    // 两次投递各自一个 sourceId：成稿就是 requestKey（按判断反查只认它），署名加 :signature。
-    expect(delivered.map((entry) => entry.source)).toEqual([
-      { sourceType: 'agent-notify', sourceId: 'liuyao-post-1' },
-      { sourceType: 'agent-notify', sourceId: 'liuyao-post-1:signature' }
-    ])
-    expect(delivered[0]!.source!.sourceId).not.toBe(delivered[1]!.source!.sourceId)
-    // 署名 part 必须是平台认得的 `byline`（平台观察只在它上面算角色名时刻后缀）。
-    expect(delivered[1]!.part).toBe('byline')
+    // 守卫（用户 2026-12-10「署名是最没用的」）：只投一次、part 是 deliverable、正文逐字相等。
+    // 断形状不断词表：多投一条署名会红，往正文尾巴上贴「—— 角色名」也会红。
+    expect(delivered).toHaveLength(1)
+    expect(delivered[0]).toEqual({
+      text: draft,
+      part: 'deliverable',
+      source: { sourceType: 'agent-notify', sourceId: 'liuyao-post-1' }
+    })
     const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(row.status).toBe('succeeded')
     expect(JSON.parse(String(row.payload_json)).processText).toBe('过程：先判选题。')
@@ -95,7 +96,7 @@ describe('巳蛇发帖台（平台 API）', () => {
     const { ctx, delivered, reported } = context(['行吧', '标题\n正文。', '过程'])
     await workflow(ctx as never)
     expect(reported).toHaveLength(0)
-    expect(delivered.map((entry) => entry.part)).toEqual(['deliverable', 'byline'])
+    expect(delivered.map((entry) => entry.part)).toEqual(['deliverable'])
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 1 })
   })
 

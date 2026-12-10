@@ -293,7 +293,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不许交半稿、不许把过程当正文')
     expect(write).toContain('驳回后不再答一遍过程')
     expect(write).toContain('不自己往频道投任何东西')
-    expect(write).toContain('不自己写署名（署名由殿侧在成稿之后加）')
+    expect(write).toContain('不写署名行（用户 2026-12-10：署名是最没用的）')
     expect(write).toContain('你那条必须自己干净、复制即发')
     // 回执统一六项（第六项身份），同一件事不许两个数：正反两条断言一起钉住。
     expect(write).toContain('六项必须齐')
