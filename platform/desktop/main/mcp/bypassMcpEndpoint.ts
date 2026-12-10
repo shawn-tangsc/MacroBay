@@ -66,6 +66,10 @@ export function createBypassMcpProvider(deps: BypassMcpProviderDeps): BypassMcpP
               deps.log('mcp-auth-rejected')
               return
             }
+            if (event.kind === 'tool-called') {
+              deps.log(`mcp-tool-called name=${event.name}`)
+              return
+            }
             if (event.kind === 'initialize') {
               // 名字一起打：34 变 1 时不用再猜少的是谁。
               deps.log(`mcp-handshake tools=${deps.resolveTools().length} names=${deps.resolveTools().map((tool) => tool.name).join(',')}`)

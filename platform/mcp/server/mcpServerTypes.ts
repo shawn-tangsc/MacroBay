@@ -46,3 +46,5 @@ export type McpHttpServerEvent =
   | { kind: 'initialize' }
   /** `names`：这次列出来的工具名（只记名字，不记参数）；排障时一眼看出少了谁。 */
   | { kind: 'tools-listed'; count: number; names?: readonly string[] }
+  /** 客户端真的调了某把工具：这是「工具在它手里」的最直接证据（比工具表更硬）。 */
+  | { kind: 'tool-called'; name: string }

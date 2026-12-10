@@ -172,6 +172,7 @@ export async function createMcpHttpServer(options: McpHttpServerOptions): Promis
       if (method === 'tools/call') {
         const params = (body.params ?? {}) as { name?: unknown; arguments?: unknown }
         const name = typeof params.name === 'string' ? params.name : ''
+        options.onEvent?.({ kind: 'tool-called', name })
         const tool = currentTools().find((candidate) => candidate.name === name)
         if (tool === undefined) {
           json(res, 200, rpcError(id, -32602, `unknown-tool: ${name}`))

@@ -175,6 +175,11 @@ export async function provisionAskBotAfterReady(
         log('ask-bot-mcp-handshake', { tools: 1, names: 'ask_bot' })
         return
       }
+      if (event.kind === 'tool-called') {
+        // 客户端真的调了这把工具——比「工具表里有没有」更硬的证据。没有这一行，就是它没调。
+        log('ask-bot-mcp-call', { name: event.name })
+        return
+      }
       log('ask-bot-mcp-connected', { tools: event.count, names: (event.names ?? []).join(',') })
     }
   })

@@ -127,6 +127,30 @@ describe('MCP 服务端：真的连上去', () => {
   })
 })
 
+describe('MCP 服务端：工具被调用的那一行（比工具表更硬的证据）', () => {
+  it('tools/call 触发一次 tool-called，名字就是被调的那把', async () => {
+    const events: Array<Record<string, unknown>> = []
+    const handle = await createMcpHttpServer({
+      serverInfo: { name: 'probe', version: '0.0.1' },
+      tools: [{
+        name: 'ask_bot',
+        description: 'x',
+        inputSchema: { type: 'object', properties: {} },
+        call: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] })
+      }],
+      token: 'tok-call',
+      onEvent: (event) => { events.push(event as unknown as Record<string, unknown>) }
+    })
+    await fetch(handle.url, {
+      method: 'POST',
+      headers: { authorization: 'Bearer tok-call', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'ask_bot', arguments: {} } })
+    })
+    expect(events).toContainEqual({ kind: 'tool-called', name: 'ask_bot' })
+    await handle.close()
+  })
+})
+
 describe('MCP 服务端：工具清单可以是函数（产品后注册也能看见）', () => {
   it('同一台服务：先 0 个，注册后 1 个，tools/list 与 tools/call 都按当下的清单走', async () => {
     const tool = {
