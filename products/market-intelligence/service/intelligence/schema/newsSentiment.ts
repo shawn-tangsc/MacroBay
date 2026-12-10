@@ -376,6 +376,14 @@ export type NewsDocumentRecord = {
   bodyChars: number
   state: NewsDocumentState
   failureCode?: string
+  /**
+   * 这条正文是从哪条路找回来的（2026-12-10）：`article` 原文页、`search-result` 按标题搜到的其它报道、
+   * `list-summary` 采集列表里的摘要（不是全文）。下游据此知道「这次判断基于什么信息量」。
+   * 旧行 NULL＝没记录（那时只有原文一条路），读侧不把它当成 article。
+   */
+  bodySource?: 'article' | 'search-result' | 'list-summary'
+  /** 已经补过几次正文（2026-12-10：入库一次、评分前一次，两次都失败就不再碰）。旧行 NULL＝没记录。 */
+  bodyAttempts?: number
 }
 
 /** 查询时的窗口与范围；scope=market 表示全市场。 */

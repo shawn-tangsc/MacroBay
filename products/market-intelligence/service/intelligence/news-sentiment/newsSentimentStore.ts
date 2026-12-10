@@ -48,7 +48,7 @@ export const newsSentimentStoragePolicy = Object.freeze({
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 11
+  schemaVersion: 12
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -60,6 +60,8 @@ const CREATE_TABLES_SQL = `
     fetched_at text not null,
     body_text text,
     body_chars integer not null,
+    body_source text,
+    body_attempts integer,
     state text not null check (state in ('available','too-short','failed')),
     failure_code text
   );
@@ -176,13 +178,13 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     upsertDocument(document: NewsDocumentRecord): void {
       assertDocument(document)
       db.prepare(`
-        insert into news_document (item_id, source_id, url, fetched_at, body_text, body_chars, state, failure_code)
-        values (?, ?, ?, ?, ?, ?, ?, ?)
+        insert into news_document (item_id, source_id, url, fetched_at, body_text, body_chars, state, failure_code, body_source, body_attempts)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         on conflict(item_id) do update set
           source_id=excluded.source_id, url=excluded.url, fetched_at=excluded.fetched_at,
           body_text=excluded.body_text, body_chars=excluded.body_chars,
           state=excluded.state,
-          failure_code=excluded.failure_code
+          failure_code=excluded.failure_code, body_source=excluded.body_source, body_attempts=excluded.body_attempts
       `).run(
         document.itemId,
         document.sourceId,
@@ -191,7 +193,9 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         document.bodyText ?? null,
         document.bodyChars,
         document.state,
-        document.failureCode ?? null
+        document.failureCode ?? null,
+        document.bodySource ?? null,
+        document.bodyAttempts ?? null
       )
     },
 
@@ -453,6 +457,8 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   // v7：四问链路的记录列。`confidence_missing` 必须有默认值——老库里这一位的含义是「有置信」。
   addColumnIfMissing(db, 'news_sentiment', 'confidence_missing', 'integer not null default 0')
   addColumnIfMissing(db, 'news_sentiment', 'scored_language', 'text')
+  addColumnIfMissing(db, 'news_document', 'body_source', 'text')
+  addColumnIfMissing(db, 'news_document', 'body_attempts', 'integer')
   addColumnIfMissing(db, 'news_sentiment', 'reason_text', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'reason_state', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'title_translation_state', 'text')

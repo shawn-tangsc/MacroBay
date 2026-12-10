@@ -77,7 +77,8 @@ describe('newsSentimentEnrichmentService', () => {
   it('records an HTTP failure without throwing the batch', async () => {
     const store = createNewsSentimentSqliteStore(':memory:')
     const service = createNewsSentimentEnrichmentService({
-      pipeline: { listItems: () => [item({})] },
+      // 没有摘要可兜底：三条路都不通才会落 failed（有摘要时会退到 list-summary，见 paths 用例）。
+      pipeline: { listItems: () => [item({ summary: '' })] },
       store,
       fetchArticle: async () => ({ status: 403, bodyText: 'denied' }),
       now: () => '2026-10-24T13:00:00.000Z'

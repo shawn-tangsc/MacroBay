@@ -27,7 +27,9 @@ export function toDocument(row: Record<string, unknown>): NewsDocumentRecord {
     ...(row.body_text == null ? {} : { bodyText: String(row.body_text) }),
     bodyChars: Number(row.body_chars),
     state: String(row.state) as NewsDocumentRecord['state'],
-    ...(row.failure_code == null ? {} : { failureCode: String(row.failure_code) })
+    ...(row.failure_code == null ? {} : { failureCode: String(row.failure_code) }),
+    ...(row.body_source == null ? {} : { bodySource: String(row.body_source) as NewsDocumentRecord['bodySource'] }),
+    ...(row.body_attempts == null ? {} : { bodyAttempts: Number(row.body_attempts) })
   }
 }
 

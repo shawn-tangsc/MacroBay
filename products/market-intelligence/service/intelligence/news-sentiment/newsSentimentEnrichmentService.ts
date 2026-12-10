@@ -4,7 +4,7 @@ import {
   NEWS_SENTIMENT_BODY_SOURCE_IDS,
   type NewsDocumentRecord
 } from '../schema/newsSentiment'
-import { extractNewsBody, isNewsBodyUsable } from './newsDocumentExtractor'
+import { extractNewsBody, isNewsBodyUsable, NEWS_BODY_USABLE_MIN_CHARS } from './newsDocumentExtractor'
 import { binanceAnnouncementCodeFromUrl, binanceAnnouncementDetailUrl, extractBinanceAnnouncementBody } from './binanceAnnouncementBody'
 import {
   binanceSquareContentDetailUrl,
@@ -37,6 +37,11 @@ export function createNewsSentimentEnrichmentService(deps: {
   paceMs?: number
   /** Retry a short extraction once after this delay; throttled responses often come back empty. */
   retryShortAfterMs?: number
+  /**
+   * 按标题搜同一件事的其它报道（2026-12-10 三条路里的第二条）。
+   * 传进来的实现自己保证「一次运行最多 1 次搜索」；不传则该路缺席（老调用方行为不变）。
+   */
+  searchArticle?: (input: { title: string; sourceId: string }) => Promise<string | undefined>
 }) {
   const bodySources = new Set<string>(NEWS_SENTIMENT_BODY_SOURCE_IDS)
 
@@ -74,6 +79,12 @@ export function createNewsSentimentEnrichmentService(deps: {
         }
 
         processed += 1
+        const existingDocument = deps.store.getDocument(itemId)
+        // 补正文只给两次机会（入库一次、评分前一次，用户 2026-12-10）：试满就停，别每轮撞同一个坏链接。
+        if (attemptsOf(existingDocument) >= NEWS_BODY_MAX_ATTEMPTS) {
+          failed += 1
+          continue
+        }
         const url = item.url?.trim()
         const binanceCode = item.sourceId === 'binance-announcements' && url ? binanceAnnouncementCodeFromUrl(url) : undefined
         // 广场帖子：网页 `/square/post/<id>` 走正文口取 `bodyTextOnly`，不去解析那个对爬虫返回挑战页的网页。
@@ -97,7 +108,12 @@ export function createNewsSentimentEnrichmentService(deps: {
         try {
           const response = await deps.fetchArticle(fetchUrl)
           if (response.status < 200 || response.status >= 300) {
-            deps.store.upsertDocument(failedDocument(item, url, `fetch-failed:${response.status}`, deps.now()))
+            // 原文页打不开（403/500…）也走后两条路：搜索 → 列表摘要；都不行才落具名码。
+            const viaSearch = await searchFallback(deps, item)
+            if (viaSearch !== undefined) { deps.store.upsertDocument(viaSearch); available += 1; continue }
+            const viaSummary = summaryFallback(item, url, existingDocument, deps.now())
+            if (viaSummary !== undefined) { deps.store.upsertDocument(viaSummary); tooShort += 1; continue }
+            deps.store.upsertDocument(failedDocument(item, url, `fetch-failed:${response.status}`, deps.now(), attemptsOf(existingDocument) + 1))
             failed += 1
             continue
           }
@@ -117,7 +133,8 @@ export function createNewsSentimentEnrichmentService(deps: {
             ...(extracted.text ? { bodyText: extracted.text } : {}),
             bodyChars: extracted.chars,
             state: extracted.state,
-            ...(extracted.chars === 0 ? { failureCode: 'empty-body' } : {})
+            ...(extracted.chars === 0 ? { failureCode: 'empty-body' } : { bodySource: 'article' as const }),
+            bodyAttempts: attemptsOf(existingDocument) + 1
           })
           // 计数按**可用性**分，不按状态名：`too-short` 带 50 字以上正文时算可用（偏短）。
           if (isNewsBodyUsable({ state: extracted.state, bodyText: extracted.text, bodyChars: extracted.chars })) available += 1
@@ -126,7 +143,21 @@ export function createNewsSentimentEnrichmentService(deps: {
           // 具名失败码（2026-12-10 用户：「小模型没有 webfetch，抓取归脚本」）：代理不通与普通抓取失败
           // 必须分开，否则「网络没通」会被读成「这条页面没内容」。不抛、不阻塞其它条目。
           const code = isProxyError(error) ? 'proxy-unavailable' : 'fetch-failed:threw'
-          deps.store.upsertDocument(failedDocument(item, url, code, deps.now()))
+          // ② 按标题搜同一件事的其它报道（一次运行最多 1 次，由注入的实现保证）
+          const searched = await searchFallback(deps, item)
+          if (searched !== undefined) {
+            deps.store.upsertDocument(searched)
+            available += 1
+            continue
+          }
+          // ③ 列表摘要兜底：不是全文，但能当最小事实；记录里标来源，下游知道这次判断基于什么。
+          const summary = summaryFallback(item, url, existingDocument, deps.now())
+          if (summary !== undefined) {
+            deps.store.upsertDocument(summary)
+            tooShort += 1
+            continue
+          }
+          deps.store.upsertDocument(failedDocument(item, url, code, deps.now(), attemptsOf(existingDocument) + 1))
           failed += 1
         }
       }
@@ -165,7 +196,8 @@ function failedDocument(
   item: { itemId: string; sourceId: string },
   url: string,
   failureCode: string,
-  fetchedAt: string
+  fetchedAt: string,
+  bodyAttempts = 1
 ): NewsDocumentRecord {
   return {
     itemId: item.itemId,
@@ -174,6 +206,46 @@ function failedDocument(
     fetchedAt,
     bodyChars: 0,
     state: 'failed',
-    failureCode
+    failureCode,
+    bodyAttempts
+  }
+}
+
+/** 补正文只给两次机会（入库一次、评分前一次，用户 2026-12-10）；试满就停。 */
+const NEWS_BODY_MAX_ATTEMPTS = 2
+
+function attemptsOf(document: NewsDocumentRecord | undefined): number {
+  return document?.bodyAttempts ?? 0
+}
+
+/** ② 搜索兜底：搜到正文就当 `search-result` 落库；搜不到返回 undefined，交给第三路。 */
+async function searchFallback(
+  deps: { searchArticle?: (input: { title: string; sourceId: string }) => Promise<string | undefined>; now: () => string },
+  item: { itemId: string; sourceId: string; title?: string; url?: string }
+): Promise<NewsDocumentRecord | undefined> {
+  const title = item.title?.trim() ?? ''
+  if (deps.searchArticle === undefined || title.length === 0) return undefined
+  const body = await deps.searchArticle({ title, sourceId: item.sourceId })
+  const text = body?.trim() ?? ''
+  if (text.length < NEWS_BODY_USABLE_MIN_CHARS) return undefined
+  return {
+    itemId: item.itemId, sourceId: item.sourceId, url: item.url ?? '', fetchedAt: deps.now(),
+    bodyText: text, bodyChars: text.length, state: 'available', bodySource: 'search-result', bodyAttempts: 1
+  }
+}
+
+/** ③ 列表摘要：采集时拿到的摘要当最小事实，明确标「非全文」。 */
+function summaryFallback(
+  item: { itemId: string; sourceId: string; summary?: string; url?: string },
+  url: string,
+  existing: NewsDocumentRecord | undefined,
+  now: string
+): NewsDocumentRecord | undefined {
+  const summary = item.summary?.trim() ?? ''
+  if (summary.length === 0) return undefined
+  return {
+    itemId: item.itemId, sourceId: item.sourceId, url, fetchedAt: now,
+    bodyText: summary, bodyChars: summary.length, state: 'too-short',
+    bodySource: 'list-summary', bodyAttempts: attemptsOf(existing) + 1
   }
 }

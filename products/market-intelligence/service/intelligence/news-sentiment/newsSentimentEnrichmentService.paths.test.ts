@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+
+import { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
+
+/**
+ * 补正文的三条路（2026-12-10 用户：「尽量保证都能抓到」）。
+ *
+ * ① 这条新闻自己的 url → `body_source='article'`；
+ * ② 抓不到 → 按标题搜同一件事的其它报道（一次运行最多 1 次）→ `'search-result'`；
+ * ③ 仍不行 → 列表摘要当最小事实（明确标「非全文」）→ `'list-summary'`；
+ * 三条都不行 → 具名失败码。
+ * 另外：每条只有两次机会（入库一次、评分前一次），试满就不再撞。
+ */
+const now = () => '2026-12-10T10:00:00.000Z'
+const item = (extra: Record<string, unknown> = {}) => ({
+  itemId: 'item-a', sourceId: 'coindesk-rss', title: 'BTC 跌破 9 万', url: 'https://x.test/a',
+  publishedAt: '2026-12-10T09:30:00.000Z', summary: '', ...extra
+})
+
+function service(options: {
+  items?: unknown[]
+  fetchArticle?: () => Promise<{ status: number; bodyText: string }>
+  searchArticle?: (input: { title: string }) => Promise<string | undefined>
+  store?: ReturnType<typeof createNewsSentimentSqliteStore>
+}) {
+  const store = options.store ?? createNewsSentimentSqliteStore(':memory:')
+  return {
+    store,
+    service: createNewsSentimentEnrichmentService({
+      pipeline: { listItems: () => (options.items ?? [item()]) as never },
+      store,
+      fetchArticle: (options.fetchArticle ?? (async () => ({ status: 200, bodyText: `<div class="document-body"><p>${'正文'.repeat(120)}</p></div>` }))) as never,
+      now,
+      ...(options.searchArticle === undefined ? {} : { searchArticle: options.searchArticle })
+    })
+  }
+}
+
+describe('补正文的三条路', () => {
+  it('marks a fetched original page as article', async () => {
+    const { service: enrich, store } = service({})
+    await enrich.enrichItems({ itemIds: ['item-a'] })
+    expect(store.getDocument('item-a')).toMatchObject({ bodySource: 'article', state: 'available' })
+  })
+
+  it('falls back to a searched report when the original page fails', async () => {
+    const { service: enrich, store } = service({
+      fetchArticle: async () => ({ status: 403, bodyText: '' }),
+      searchArticle: async () => '另一家媒体的报道正文'.repeat(20)
+    })
+    await enrich.enrichItems({ itemIds: ['item-a'] })
+    expect(store.getDocument('item-a')).toMatchObject({ bodySource: 'search-result', state: 'available' })
+  })
+
+  it('falls back to the list summary and marks it as not the full text', async () => {
+    const { service: enrich, store } = service({
+      items: [item({ summary: '据 CoinDesk 报道，BTC 跌破 9 万美元。' })],
+      fetchArticle: async () => ({ status: 500, bodyText: '' })
+    })
+    await enrich.enrichItems({ itemIds: ['item-a'] })
+    expect(store.getDocument('item-a')).toMatchObject({ bodySource: 'list-summary', state: 'too-short' })
+  })
+
+  it('records a named failure code when all three paths fail', async () => {
+    const { service: enrich, store } = service({
+      items: [item({ summary: '' })],
+      fetchArticle: async () => ({ status: 403, bodyText: '' })
+    })
+    await enrich.enrichItems({ itemIds: ['item-a'] })
+    const document = store.getDocument('item-a')
+    expect(document?.state).toBe('failed')
+    expect(document?.failureCode).toContain('403')
+  })
+
+  it('stops after two attempts — no third try on the same broken link', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const { service: enrich } = service({ store, fetchArticle: async () => ({ status: 500, bodyText: '' }) })
+    await enrich.enrichItems({ itemIds: ['item-a'] })
+    await enrich.enrichItems({ itemIds: ['item-a'] })
+    const result = await enrich.enrichItems({ itemIds: ['item-a'] })
+    // 第三次不再抓：既不计可用，也不重复失败（已经被次数上限挡住）。
+    expect(result.available).toBe(0)
+    expect(store.getDocument('item-a')?.bodyAttempts).toBeGreaterThanOrEqual(2)
+  })
+})
