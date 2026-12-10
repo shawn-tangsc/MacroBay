@@ -4,6 +4,7 @@ import type { MacroCalendarReleaseTimeOverrideStore } from './macroCalendarRelea
 import { recordWebBackfillHallEntry } from './webBackfillHallEntry'
 import type { ZodiacHallWriter } from './zodiacHallIndex'
 import type { WorkLogWritePoints } from '../store/workLogWritePoints'
+import { oxDivisionMemberIdOf, type OxDivisionMemberStore } from './oxDivisionMemberStore'
 import {
   dueWebMetadata, ensureWebMetadataTable, enqueueWebMetadata, recordWebMetadataAttempt,
   timeBackfillEligibility, webMetadataPolicy, writeWebBackfillReleaseTime, type WebMetadataField, type WebMetadataRow
@@ -111,6 +112,12 @@ export async function runWebMetadataTick(
     hall?: ZodiacHallWriter
     /** 工作日志那一点（殿页面读的 feed）：与殿索引各记一行，两边都看得到。 */
     workLog?: Pick<WorkLogWritePoints, 'webBackfillRecorded'>
+    /**
+     * **小弟实体**（Chief 2026-12-10 最后一处接线）：派任务前 `ensureTask` 拿/建小弟、
+     * `claimDue` 判能不能跑（并发 2、6 次上限、按小时重排都由实体管），跑完 `settle`。
+     * 队列只管「还缺什么、下次何时」；**小弟状态以实体为准**，两边不各写一遍。
+     */
+    members?: OxDivisionMemberStore
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<WebMetadataTickOutcome> {
   ensureWebMetadataTable(database)
@@ -130,6 +137,8 @@ async function dispatchOne(
     hall?: ZodiacHallWriter
     /** 工作日志那一点（殿页面读的 feed）：与殿索引各记一行，两边都看得到。 */
     workLog?: Pick<WorkLogWritePoints, 'webBackfillRecorded'>
+    /** 小弟实体：派前 ensure/claim、跑完 settle（状态以它为准）。 */
+    members?: OxDivisionMemberStore
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<NonNullable<WebMetadataTickOutcome['dispatched']> | undefined> {
   const due = dueWebMetadata(database, nowMs).slice(0, webMetadataTickPolicy.maximumPerTick)
@@ -151,9 +160,32 @@ async function dispatchRow(
     hall?: ZodiacHallWriter
     /** 工作日志那一点（殿页面读的 feed）：与殿索引各记一行，两边都看得到。 */
     workLog?: Pick<WorkLogWritePoints, 'webBackfillRecorded'>
+    /** 小弟实体：派前 ensure/claim、跑完 settle（状态以它为准）。 */
+    members?: OxDivisionMemberStore
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
 ): Promise<NonNullable<WebMetadataTickOutcome['dispatched']> | undefined> {
   const attemptedAt = new Date(nowMs).toISOString()
+  /**
+   * **小弟这一拍先报到**（Chief 2026-12-10）：同一条任务复用同一个小弟（`ensureTask`），
+   * 能不能跑由 `claimDue` 判——并发 2、6 次上限、按小时重排都在实体那一处；
+   * 没抢到就这一拍不派（排队），不是报错。
+   */
+  const taskKey = oxDivisionTaskKeyOf({ field: row.field, eventKey: row.eventKey })
+  const member = input.members === undefined ? undefined
+    : await input.members.ensureTask({ taskKey, name: row.metricKey, duty: `补${row.field}` }, nowMs)
+  if (input.members !== undefined && member !== undefined) {
+    const claimable = await input.members.claimDue(nowMs)
+    if (!claimable.some((entry) => entry.memberId === member.memberId)) {
+      input.log?.('info', 'macro-calendar.web-metadata.member-queued', { face: oxDivisionMemberIdOf(taskKey) })
+      return undefined
+    }
+  }
+  /** 结局回实体（成功 / 失败 / 超时），次数与「已放弃」只在 `settle` 一处算。 */
+  const settleMember = async (outcome: 'done' | 'failed' | 'timeout'): Promise<void> => {
+    if (input.members === undefined || member === undefined) return
+    await input.members.settle({ memberId: member.memberId, outcome }, nowMs)
+  }
+
   const claimed = database.prepare(`update ${EVENTS} set status = 'running', attempts = attempts + 1,
       last_attempt_at = ? where event_key = ? and field = ? and status = 'pending'`)
     .run(attemptedAt, row.eventKey, row.field).changes
@@ -199,22 +231,27 @@ async function dispatchRow(
   if (reply === 'timeout') {
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'source-error' })
     recordHall({ state: 'failed', reasonCode: 'timeout' })
+    await settleMember('timeout')
     return Object.freeze({ eventKey: row.eventKey, result: 'timeout' as const })
   }
   if (reply.kind === 'no-means') {
     // 没有可用手段：不按小时重试，等开关/授权；记成 unavailable 而不是「查不到」。
     // `no-means` 不落殿：那不是一次取证（用户 2026-12-10 判据⑤）。
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'no-means' })
+    // 没有检索手段：队列停手（unavailable），实体记一次失败（它确实跑了一趟没成）。
+    await settleMember('failed')
     return Object.freeze({ eventKey: row.eventKey, result: 'no-means' as const })
   }
   if (reply.kind === 'failed') {
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'source-error' })
     recordHall({ state: 'failed', reasonCode: 'source-error' })
+    await settleMember('failed')
     return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
   }
   if (reply.kind === 'not-found' || reply.kind === 'no-public-page') {
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: reply.kind })
     recordHall({ state: 'failed', reasonCode: reply.kind })
+    await settleMember('failed')
     return Object.freeze({ eventKey: row.eventKey, result: reply.kind })
   }
 
@@ -228,6 +265,7 @@ async function dispatchRow(
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'source-error' })
     input.log?.('warn', 'macro-calendar.web-metadata.evidence-rejected', { reason: invalid })
     recordHall({ state: 'failed', reasonCode: 'rejected' })
+    await settleMember('failed')
     return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
   }
   const written = await writeWebBackfillReleaseTime(input.store, {
@@ -239,6 +277,7 @@ async function dispatchRow(
     // 读者这一刻刚好手填了：网上补录让位，记一行原因，不写。
     recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt,
       result: written.reason === 'user-edited-present' ? 'no-means' : 'source-error' })
+    await settleMember('failed')
     return Object.freeze({ eventKey: row.eventKey, result: 'source-error' as const })
   }
   /**
@@ -249,7 +288,17 @@ async function dispatchRow(
     ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }) })
   input.log?.('info', 'macro-calendar.web-metadata.time-found', { field: row.field })
   recordHall({ state: 'done', ...(domainOf(reply.sourceUrl) === undefined ? {} : { domain: domainOf(reply.sourceUrl)! }) })
+  await settleMember('done')
   return Object.freeze({ eventKey: row.eventKey, result: 'found' as const })
+}
+
+/**
+ * **任务键**（Chief 2026-12-10：与实体派生 id 的口径一致，别自己拼第二种）：
+ * `补什么|事件键`——「补公布时刻」对哪一条事件。同一事件同一件事永远得同一个键，
+ * 小弟 id 由它 sha256 派生，重启/重建存储后仍落回同一个小弟。
+ */
+export function oxDivisionTaskKeyOf(input: Readonly<{ field: WebMetadataField; eventKey: string }>): string {
+  return `${input.field}|${input.eventKey}`
 }
 
 /** 事件键的最后一段就是事件自己的日历日（`国家|码|期次|首次排期`）。 */

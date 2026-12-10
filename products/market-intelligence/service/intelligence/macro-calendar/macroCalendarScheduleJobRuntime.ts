@@ -11,6 +11,10 @@ import { runWebMetadataTick } from './marketCalendarWebMetadataTick'
 import { createZodiacHallWriter } from './zodiacHallIndex'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
+import { createOxDivisionMemberStore } from './oxDivisionMemberStore'
+import { createOxDivisionMemberFileStorage } from './oxDivisionMemberFileStorage'
+import { getIntelligenceProductDataDir } from '../intelligenceModule'
+import { join } from 'node:path'
 import { runWebBackfillTick } from './marketCalendarWebBackfillDispatch'
 
 type MacroCalendarManualRunResult =
@@ -148,6 +152,13 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
    */
   const webMetadataWorkLog = deps.webMetadata === undefined ? undefined
     : createWorkLogWritePoints({ database: deps.webMetadata.database, workLog: createWorkLogStore(deps.webMetadata.database) })
+  /**
+   * **小弟实体**（Chief 2026-12-10 最后一处接线）：取证作业派单前 ensure/claim、跑完 settle。
+   * 落盘在数据目录（与其它小存储同款）；队列只管「还缺什么、下次何时」，状态以实体为准。
+   */
+  const webMetadataMembers = deps.webMetadata === undefined ? undefined
+    : createOxDivisionMemberStore(createOxDivisionMemberFileStorage(
+      join(getIntelligenceProductDataDir(), 'ox-division-members.json')))
   deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.handlerId, async (payload, context) => {
     /**
      * **诊断一行，不改判定**：18 次失败每次只用 88–243ms，而真发一次请求要 321–1476ms——
@@ -212,6 +223,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
           now: () => new Date(), store: deps.webMetadata.store, askAnalyst: deps.webMetadata.askAnalyst,
           ...(webMetadataHall === undefined ? {} : { hall: webMetadataHall }),
           ...(webMetadataWorkLog === undefined ? {} : { workLog: webMetadataWorkLog }),
+          ...(webMetadataMembers === undefined ? {} : { members: webMetadataMembers }),
           ...(deps.webMetadata.timeoutMs === undefined ? {} : { timeoutMs: deps.webMetadata.timeoutMs }),
           ...(deps.log === undefined ? {} : { log: deps.log })
         })
