@@ -39,8 +39,15 @@ export function recordAskBotUsage(input: {
   log: (event: string, fields?: Record<string, unknown>) => void
 }): void {
   const { database, bots, entry, log } = input
+  /**
+   * 合并之后没有 per-bot 令牌，**调用者不可知**（2026-12-10 架构师提、Chief 定）：
+   * `callerBotId` 为空就是这种情况——记 null + identitySource:'mcp-shared'，
+   * 绝不从 botName、时间或「最近一条派发」反推调用者（那是猜，猜错也查不出来）。
+   */
+  const identitySource: 'mcp-shared' | 'peer-token' = entry.callerBotId.trim() === '' ? 'mcp-shared' : 'peer-token'
+  const actorKey = identitySource === 'mcp-shared' ? null : entry.callerBotId
   if (database === undefined) {
-    log('ask-bot-usage-skipped', { requestKey: entry.requestKey, reason: 'no-database' })
+    log('ask-bot-usage-skipped', { requestKey: entry.requestKey, reason: 'no-database', identitySource })
     return
   }
   const model = splitBotModel(bots.find((bot) => bot.id === entry.targetBotId)?.model)
@@ -58,14 +65,18 @@ export function recordAskBotUsage(input: {
       workKey: `askbot:${entry.requestKey}`,
       traceId: entry.requestKey,
       botId: entry.targetBotId,
+      // 「谁派的」这一列在合并后是空的：这是设计代价，不是 bug（见提交说明与台账）。
+      actorKey,
       providerId: model.providerId,
       modelId: model.modelId,
       usage
     })
-    if (result.state === 'duplicate') log('ask-bot-usage-duplicate', { requestKey: entry.requestKey })
+    if (result.state === 'duplicate') log('ask-bot-usage-duplicate', { requestKey: entry.requestKey, identitySource })
+    else log('ask-bot-usage-recorded', { requestKey: entry.requestKey, identitySource })
   } catch (error) {
     log('ask-bot-usage-failed', {
       requestKey: entry.requestKey,
+      identitySource,
       code: error instanceof Error ? error.message : String(error)
     })
   }

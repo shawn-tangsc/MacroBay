@@ -112,7 +112,9 @@ export function createAskBotPlatformTool(input: {
 
   // origin 的捕获点不动：仍然是 ask 被调用的那一刻（workflow 是受理即返回，跑在收发那一轮之后）。
   const askWithOrigin = withAskOrigin(askBot)
-  const tool = createAskBotTool(askWithOrigin, MACROBAY_MCP_CALLER, listAskBotWorkflowNames)
+
+  // 调用者身份传空：合并后没有 per-bot 令牌，记账会把它记成 null + identitySource:'mcp-shared'。
+  const tool = createAskBotTool(askWithOrigin, '', listAskBotWorkflowNames)
   // 一行说明它挂在哪台、叫什么：合并之后**没有第二台服务了**，别让人以为还有。
   input.log('ask-bot-transport', { via: 'macrobay-mcp', tool: 'ask_bot', capability: null })
   return tool as unknown as McpServerTool

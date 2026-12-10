@@ -36,6 +36,7 @@ import {
   ASK_BOT_INNER_TIMEOUT_MS
 } from './bypassEmbedAskBotLimits'
 import { askBotFailureText, type AskBotFailure, type AskBotFailureCode } from './bypassEmbedAskBotFailureText'
+import { sameNameCandidates } from './bypassEmbedAskBotCandidates'
 
 export type { AskBotFailure, AskBotFailureCode }
 export { askBotFailureText }
@@ -45,18 +46,6 @@ export { askBotFailureText }
 export type AskBotDeliverySourceType = ChannelDeliverySource
 
 export type AskBotRole = Readonly<{ roleId: string; name: string; enabled?: boolean }>
-
-/** 与本单请求名相同、或以「<名字> · 」开头的花名册条目：后者就是重置留下的历史副本。 */
-function sameNameCandidates(
-  requestedName: string,
-  bots: readonly Readonly<{ id: string; name: string }>[]
-): Array<{ id: string; name: string }> {
-  const name = requestedName.trim()
-  if (name === '') return []
-  return bots
-    .filter((bot) => bot.name === name || bot.name.startsWith(`${name} · `))
-    .map((bot) => ({ id: bot.id, name: bot.name }))
-}
 
 export type AskBotTargetResolution =
   | { ok: true; roleId: string; botId: string; name: string }
@@ -308,6 +297,20 @@ export function createAskBot(deps: {
       return { ok: false, failure: { code: 'quota-exceeded', text: askBotFailureText('quota-exceeded', { count: ASK_BOT_TARGET_LIMIT }) } }
     }
     targetHits.set(resolution.botId, [...hits, at])
+
+    /**
+     * 防循环第一层（2026-12-10 Chief 定）：**同一只目标已经有一单在飞，就拒**。
+     * 合并后任何 bot 都能派活，最直接的自环是「A 让 A 做事」——它不需要知道调用者是谁，
+     * 只看目标；A→A→A 会在第二次就停住。互不相干的两只各自被派不受影响。
+     */
+    if (inFlightTargets.has(resolution.botId)) {
+      deps.log?.('ask-bot-dispatch-refused', {
+        reason: 'target-busy',
+        requestKey: input.requestKey,
+        targetBotId: resolution.botId
+      })
+      return { ok: false, failure: { code: 'chain-too-deep', text: askBotFailureText('chain-too-deep') } }
+    }
 
     const key = input.requestKey ?? `ask:${resolution.botId}:${String(at)}:${goal.slice(0, 24)}`
     deps.log?.('ask-bot-invoked', {

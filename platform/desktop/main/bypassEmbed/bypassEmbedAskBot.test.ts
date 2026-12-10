@@ -153,6 +153,40 @@ describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-1
   })
 })
 
+describe('防循环（2026-12-10 Chief 定：同一只目标在飞就拒）', () => {
+  it('A 让同一只 A 再做一件事 → 第二单被拒，零 invoke（自环在第二跳停住）', async () => {
+    resetAskBotWorkflowsForTest()
+    let release: () => void = () => {}
+    registerAskBotWorkflow('slow', () => new Promise<void>((resolve) => { release = resolve }))
+    const h = harness()
+    const first = await h.askBot.ask({
+      botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-loop-1', callerBotId: 'c'
+    })
+    expect(first).toMatchObject({ ok: true, accepted: true })
+    const second = await h.askBot.ask({
+      botName: '戌狗 · 永续持仓', goal: 'y', workflow: 'slow', requestKey: 'r-loop-2', callerBotId: 'c'
+    })
+    expect(second).toMatchObject({ ok: false, failure: { code: 'chain-too-deep' } })
+    expect(h.logs).toContainEqual({
+      event: 'ask-bot-dispatch-refused',
+      fields: { reason: 'target-busy', requestKey: 'r-loop-2', targetBotId: 'session-dog-current' }
+    })
+    release()
+  })
+
+  it('两只不同的角色各自被派：互不影响（不许误杀）', async () => {
+    resetAskBotWorkflowsForTest()
+    let release: () => void = () => {}
+    registerAskBotWorkflow('slow', () => new Promise<void>((resolve) => { release = resolve }))
+    const h = harness()
+    const dog = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'slow', requestKey: 'r-a', callerBotId: 'c' })
+    const snake = await h.askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: 'y', workflow: 'slow', requestKey: 'r-b', callerBotId: 'c' })
+    expect(dog).toMatchObject({ ok: true, accepted: true })
+    expect(snake).toMatchObject({ ok: true, accepted: true })
+    release()
+  })
+})
+
 describe('失败句', () => {
   it('每码一句、互不相同、不含内部信息；配额句中性', () => {
     const codes = ['bot-not-found', 'bot-disabled', 'goal-too-long', 'timeout', 'invoke-failed', 'empty-answer', 'aborted'] as const
