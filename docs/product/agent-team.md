@@ -44,7 +44,7 @@ different jobs, not a boss and an assistant.
 | Normal | request → the post → a signature line → done |
 | Failure | request → one line saying where it stopped → done |
 
-Only a request you made yourself gets that follow-up; work the system does in the background stays quiet.
+If a request you made in the channel does not come through, you get one line saying so; nothing else is sent to your phone.
 
 ## Why the work is split this way
 
