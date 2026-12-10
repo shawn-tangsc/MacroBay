@@ -63,6 +63,12 @@ export const workLogText = {
       /** 已归档区（折叠，灰行；30 天无动作由存储那一侧标，不是删）。 */
       oxDivisionArchived: '已归档 · {count}',
       oxDivisionMembersUnreadable: '小弟名单读取失败',
+      oxDivisionLoading: '正在读取小弟…',
+      /** 情报页右列那块「丑牛事业部」的标题行与折叠。 */
+      oxDivisionWorkingCount: '{count} 个在干',
+      oxDivisionMore: '还有 {count} 个',
+      oxDivisionInfoLabel: '丑牛事业部说明',
+      oxDivisionInfoBody: '丑牛带的小弟在这里：补公布时刻、补市场预期、补官网。它们只在本组出现，失败每小时重试、最多 6 次，30 天没有动作就归档。',
       /** 最近一次动作：存的是键 + 参数，句子在这里（可见文案零字面量）。 */
       oxDivisionLastDone: '这一趟完成',
       oxDivisionLastFailed: '失败，{minutes} 分钟后再试',
@@ -145,6 +151,11 @@ export const workLogText = {
       oxDivisionStatusArchived: 'Archived',
       oxDivisionArchived: 'Archived · {count}',
       oxDivisionMembersUnreadable: 'Could not read the assistant list',
+      oxDivisionLoading: 'Loading assistants…',
+      oxDivisionWorkingCount: '{count} working',
+      oxDivisionMore: '{count} more',
+      oxDivisionInfoLabel: 'About the Ox division',
+      oxDivisionInfoBody: 'The assistants the Ox runs: release times, consensus, and official pages. They stay inside this division; a failure retries hourly up to 6 times, and 30 idle days archive them.',
       oxDivisionLastDone: 'Finished this run',
       oxDivisionLastFailed: 'Failed; retry in {minutes} min',
       oxDivisionLastTimeout: 'Timed out; retry in {minutes} min',

@@ -127,6 +127,37 @@ export function isOxDivisionMember(member: OxDivisionMember): boolean {
   return member.groupKey === OX_DIVISION_GROUP_KEY && member.leadAgentId === OX_DIVISION_LEAD_AGENT_ID
 }
 
+/**
+ * 最近一次动作的**文案键**（句子在 `text/pages/workLog.ts`，两语各一份）。
+ *
+ * 放在契约而不是存储模块：渲染层要用它解析句子，而存储模块依赖 `node:crypto`——
+ * 渲染层从那里取键，等于把 Node 内置模块拖进界面。
+ */
+export const oxDivisionLastActionKeys = Object.freeze({
+  done: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastDone',
+  failed: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastFailed',
+  timeout: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastTimeout',
+  gaveUp: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastGaveUp',
+  archived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastArchived',
+  revived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastRevived'
+})
+
+/** 组内顺序：干活中 → 待命 → 已完成 → 已放弃 → 已归档（只此一处）。 */
+export const oxDivisionStatusRank: Readonly<Record<OxDivisionMemberStatus, number>> = Object.freeze({
+  working: 0,
+  idle: 1,
+  done: 2,
+  abandoned: 3,
+  archived: 4
+})
+
+/** 同状态按最近动作倒序，再按 id 定序（稳定）：殿与情报页那块用同一份。 */
+export function compareOxDivisionMembers(left: OxDivisionMember, right: OxDivisionMember): number {
+  return oxDivisionStatusRank[left.status] - oxDivisionStatusRank[right.status]
+    || (right.lastActionAt ?? '').localeCompare(left.lastActionAt ?? '')
+    || left.memberId.localeCompare(right.memberId)
+}
+
 /** 这条小弟此刻能不能被派活（待命、没用满次数、到了重试时刻、没归档）。 */
 export function isOxDivisionMemberDispatchable(member: OxDivisionMember, nowMs: number): boolean {
   if (!isOxDivisionMember(member)) return false

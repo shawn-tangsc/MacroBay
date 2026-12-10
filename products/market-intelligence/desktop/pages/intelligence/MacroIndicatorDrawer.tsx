@@ -43,6 +43,7 @@ import { CalendarDayDetailLayers } from './CalendarDayDetailLayers'
 import { DayStatusRows } from './DayStatusRows'
 import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
+import { OxDivisionBlock } from './OxDivisionBlock'
 import { formatShellCompactInstant } from '@platform/ui/time/shellTimeFormat'
 import { nextMeasuredSize } from './macroIndicatorDrawerMeasure'
 import { IndicatorCards, type IndicatorCardGroup } from './IndicatorCards'
@@ -398,6 +399,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
       <div className="mk-col-r" ref={dayListRef}>
         {/* 块在上：同一份 calendarData 渲染出来的节点，抽屉不复制写法、也不再读一次。 */}
         {calendarBlock === undefined ? null : <div data-drawer-calendar-block>{calendarBlock}</div>}
+        {/* 「丑牛事业部」：日历卡正下方、同列同宽（用户 2026-12-10，Chief 定宿位）。 */}
+        <OxDivisionBlock locale={locale} backfillText={calendarText} />
         {releases.state === 'unavailable'
           ? <StateView state="error" reasonCode="unreadable"
             action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: releases.reload }} />

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 
 import {
-  createOxDivisionMember, isOxDivisionMember, isOxDivisionMemberDispatchable, oxDivisionLifecyclePolicy,
-  type OxDivisionMember
+  createOxDivisionMember, isOxDivisionMember, isOxDivisionMemberDispatchable, oxDivisionLastActionKeys,
+  oxDivisionLifecyclePolicy, type OxDivisionMember
 } from '../../../contracts/oxDivision'
 
 /**
@@ -26,16 +26,6 @@ export type OxDivisionMemberStorage = Readonly<{
   readAll: () => Promise<readonly OxDivisionMember[]>
   writeAll: (members: readonly OxDivisionMember[]) => Promise<void>
 }>
-
-/** 最近一次动作的文案键（句子在 `text/pages/workLog.ts`，两语各一份）。 */
-export const oxDivisionLastActionKeys = Object.freeze({
-  done: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastDone',
-  failed: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastFailed',
-  timeout: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastTimeout',
-  gaveUp: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastGaveUp',
-  archived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastArchived',
-  revived: 'pages.intelligence.portal.dashboard.workLog.hall.oxDivisionLastRevived'
-})
 
 export type OxDivisionTaskInput = Readonly<{
   /** 任务键（谁、对哪一条）：同一个键 = 同一件事。 */

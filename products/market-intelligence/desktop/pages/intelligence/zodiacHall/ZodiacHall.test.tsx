@@ -7,8 +7,7 @@ import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
-import { createOxDivisionMember } from '../../../../contracts/oxDivision'
-import { oxDivisionLastActionKeys } from '../../../../service/intelligence/macro-calendar/oxDivisionMemberStore'
+import { createOxDivisionMember, oxDivisionLastActionKeys } from '../../../../contracts/oxDivision'
 
 const createdAt = '2026-12-10T00:00:00.000Z'
 import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'

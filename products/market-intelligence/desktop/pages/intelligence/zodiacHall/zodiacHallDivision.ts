@@ -1,5 +1,5 @@
 import {
-  OX_DIVISION_LEAD_AGENT_ID, isOxDivisionMember, type OxDivisionMember, type OxDivisionMemberStatus
+  OX_DIVISION_LEAD_AGENT_ID, compareOxDivisionMembers, isOxDivisionMember, type OxDivisionMember
 } from '../../../../contracts/oxDivision'
 import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 
@@ -29,14 +29,6 @@ export type HallRowSplit = Readonly<{
   outer: readonly WorkLogListItem[]
 }>
 
-const statusRank: Readonly<Record<OxDivisionMemberStatus, number>> = Object.freeze({
-  working: 0,
-  idle: 1,
-  done: 2,
-  abandoned: 3,
-  archived: 4
-})
-
 export function splitHallRows(
   items: readonly WorkLogListItem[],
   members: readonly OxDivisionMember[]
@@ -49,9 +41,7 @@ export function splitHallRows(
   }
   // 别组成员的两个字段都不对：混进来就是「散落」，这一处过滤掉（判据②）。
   const mine = members.filter(isOxDivisionMember)
-  const ordered = [...mine].sort((left, right) => statusRank[left.status] - statusRank[right.status]
-    || (right.lastActionAt ?? '').localeCompare(left.lastActionAt ?? '')
-    || left.memberId.localeCompare(right.memberId))
+  const ordered = [...mine].sort(compareOxDivisionMembers)
   return Object.freeze({
     division: Object.freeze({
       leadAgentId: OX_DIVISION_LEAD_AGENT_ID,
