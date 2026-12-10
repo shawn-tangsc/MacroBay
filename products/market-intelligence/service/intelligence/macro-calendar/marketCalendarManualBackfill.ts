@@ -13,7 +13,8 @@ import {
 import { shouldBackfillOfficialSource } from './macroCalendarOfficialSourceOverrides'
 import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
 import {
-  calendarBackfillItems, type CalendarBackfillItem, type CalendarBackfillStateResult,
+  calendarBackfillItems, type CalendarBackfillDayStateResult, type CalendarBackfillItem,
+  type CalendarBackfillItemState, type CalendarBackfillStateResult,
   type RequestCalendarBackfillResult, type RequestTodayBackfillResult
 } from '../../../contracts/macro/economicCalendarQueryContracts'
 
@@ -324,7 +325,9 @@ export function calendarBackfillStateOf(
     item,
     available: allowed.includes(item),
     ...stateFor(database, input.identity, item, row.firstScheduledDate),
-    ...(item === 'consensus' && facts.consensusPresent ? { consensusKept: true } : {})
+    ...(item === 'consensus'
+      ? { consensusPresent: facts.consensusPresent, ...(facts.consensusPresent ? { consensusKept: true } : {}) }
+      : {})
   }))) })
 }
 
@@ -364,4 +367,34 @@ export function requestTodayBackfill(
   database: DatabaseSync, input: Readonly<{ now: Date }>
 ): RequestTodayBackfillResult {
   return Object.freeze({ state: 'queued', enqueued: enqueueTodayMissingBackfill(database, input).enqueued })
+}
+
+/**
+ * **一天里每一条事件的三个入口与现状**（「今天还有 N 条缺预期」那行 + 当天列表共用）。
+ *
+ * 为什么放在主进程：判据只有一处（`manualBackfillItemsOf`），界面拿到的就是**同一批**；
+ * 界面若自己再数一遍「谁缺预期」，两个数字迟早对不上，而这行存在的意义正是那个 N。
+ * 只列**还有入口**的那些项？不：全部三项都回，`available:false` 也在——补齐时读者能看到
+ * 「这一条为什么不给查」，界面也可以据此决定画不画那颗图标，不必自己判。
+ */
+export function calendarBackfillDayStateOf(
+  database: DatabaseSync,
+  input: Readonly<{ date: string; nowMs: number
+    readReleaseTime?: (eventKey: string) => Readonly<{ source?: string }> | undefined }>
+): CalendarBackfillDayStateResult {
+  const rows = database.prepare(`select country_code, metric_key, period_key from ${EVENTS}
+    where row_kind = 'release' and country_code in ('US','USA') and scheduled_date = ?
+    order by coalesce(scheduled_at, scheduled_date) asc`).all(input.date) as Record<string, unknown>[]
+  const events: Array<Readonly<{ countryCode: string; metricKey: string; periodKey: string
+    items: readonly CalendarBackfillItemState[] }>> = []
+  for (const row of rows) {
+    const identity = { countryCode: String(row.country_code), metricKey: String(row.metric_key),
+      periodKey: String(row.period_key) }
+    const state = calendarBackfillStateOf(database, { identity, nowMs: input.nowMs,
+      ...(input.readReleaseTime === undefined ? {} : { readReleaseTime: input.readReleaseTime }) })
+    // 标准表里查不到这一行（不可能：它就是按标准表选出来的）→ 跳过，不编一条空记录。
+    if (state.state !== 'available') continue
+    events.push(Object.freeze({ ...identity, items: state.items }))
+  }
+  return Object.freeze({ state: 'available', events: Object.freeze(events) })
 }

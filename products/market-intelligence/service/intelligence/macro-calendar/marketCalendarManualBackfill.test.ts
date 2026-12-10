@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import {
-  calendarBackfillStateOf, enqueueManualBackfill, enqueueTodayMissingBackfill, manualBackfillItemsOf,
-  requestCalendarBackfill
+  calendarBackfillDayStateOf, calendarBackfillStateOf, enqueueManualBackfill, enqueueTodayMissingBackfill,
+  manualBackfillItemsOf, requestCalendarBackfill
 } from './marketCalendarManualBackfill'
 import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
 
@@ -164,6 +164,25 @@ describe('手动触发补采：进的是自动那条队列', () => {
     const missed = calendarBackfillStateOf(database, { identity: target, nowMs: now().getTime() })
     expect(missed.state === 'available' ? missed.items.find((entry) => entry.item === 'release-time')?.state : undefined)
       .toBe('missed')
+    database.close()
+  })
+
+  it('按天取数：「缺预期」的那几条与那行的 N 同源（已有预期的不算）', () => {
+    const database = openDatabase()
+    // 两条都在 2026-12-10：FOMC 那条预期缺，CPI 那条 values_json 里有 consensus。
+    const day = calendarBackfillDayStateOf(database, { date: eventDate, nowMs: now().getTime(),
+      readReleaseTime: () => undefined })
+    expect(day.state).toBe('available')
+    const events = day.state === 'available' ? day.events : []
+    const consensusOf = (metricKey: string) => events.find((event) => event.metricKey === metricKey)
+      ?.items.find((item) => item.item === 'consensus')
+    // 缺预期：有入口、consensusPresent=false —— 那行的 N 与列表行尾按钮都只认这一条。
+    expect(consensusOf('US.FOMC.2026-12-09')).toMatchObject({ available: true, consensusPresent: false })
+    // 已有预期：仍可点（核对），但**不算缺口**（`consensusPresent=true`）。
+    expect(consensusOf('US.CPI.NSA.YOY')).toMatchObject({ available: true, consensusPresent: true })
+    const missing = events.filter((event) => event.items.some((entry) =>
+      entry.item === 'consensus' && entry.available && entry.consensusPresent !== true))
+    expect(missing.map((event) => event.metricKey)).toEqual(['US.FOMC.2026-12-09'])
     database.close()
   })
 

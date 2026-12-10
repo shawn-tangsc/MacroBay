@@ -1,7 +1,7 @@
 import {
   MACRO_ECONOMIC_CALENDAR_IPC_METHODS, calendarBackfillItems,
-  type CalendarBackfillIdentity, type CalendarBackfillItem, type CalendarBackfillItemState,
-  type CalendarBackfillStateResult, type RequestCalendarBackfillInput, type RequestCalendarBackfillResult,
+  type CalendarBackfillDayInput, type CalendarBackfillDayStateResult, type CalendarBackfillIdentity,
+  type CalendarBackfillItem, type CalendarBackfillItemState, type CalendarBackfillStateResult, type RequestCalendarBackfillInput, type RequestCalendarBackfillResult,
   type RequestTodayBackfillResult
 } from '../../../contracts/macro/economicCalendarQueryContracts'
 
@@ -20,6 +20,11 @@ export type CalendarBackfillClient = {
   readCalendarBackfillState: (input: Readonly<{ identity: CalendarBackfillIdentity }>) => Promise<CalendarBackfillStateResult>
   /** 「补今天缺的」：回实际入队条数（不是「今天缺几条」）。 */
   requestTodayBackfill: () => Promise<RequestTodayBackfillResult>
+  /**
+   * 一天里每一条事件的三个入口与现状：**「今天还有 N 条缺预期」那个 N 与点开后的列表都读它**，
+   * 两边同一批（判据在主进程 `manualBackfillItemsOf`）。
+   */
+  readCalendarBackfillDayState: (input: CalendarBackfillDayInput) => Promise<CalendarBackfillDayStateResult>
 }
 
 type Invoke = (method: string, payload: unknown) => Promise<unknown>
@@ -49,7 +54,9 @@ function itemStateOf(value: unknown): CalendarBackfillItemState | undefined {
     available: value.available === true,
     state,
     ...(typeof value.domain === 'string' && value.domain !== '' ? { domain: value.domain } : {}),
-    ...(value.consensusKept === true ? { consensusKept: true } : {})
+    ...(value.consensusKept === true ? { consensusKept: true } : {}),
+    ...(value.item === 'consensus' && typeof value.consensusPresent === 'boolean'
+      ? { consensusPresent: value.consensusPresent } : {})
   })
 }
 
@@ -82,6 +89,25 @@ export function createCalendarBackfillClientMethods(invoke: Invoke): CalendarBac
       if (!isCalendarBackfillIdentity(input?.identity)) return { state: 'unavailable', reasonCode: 'unknown-event' }
       return stateResultOf(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillState,
         { identity: input.identity }))
+    },
+    async readCalendarBackfillDayState(input) {
+      if (typeof input?.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+        return { state: 'unavailable', reasonCode: 'read-failed' }
+      }
+      const result = await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillDayState,
+        { date: input.date })
+      if (!isRecord(result) || result.state !== 'available' || !Array.isArray(result.events)) {
+        return { state: 'unavailable', reasonCode: 'read-failed' }
+      }
+      const events = result.events.filter(isRecord).flatMap((entry) => {
+        // 先取出 items 再收窄身份：`isCalendarBackfillIdentity` 收窄之后就不认别的字段了。
+        const rawItems: unknown = entry.items
+        if (!Array.isArray(rawItems) || !isCalendarBackfillIdentity(entry)) return []
+        const { countryCode, metricKey, periodKey } = entry
+        const items = rawItems.map(itemStateOf).filter((item): item is CalendarBackfillItemState => item !== undefined)
+        return [{ countryCode, metricKey, periodKey, items }]
+      })
+      return { state: 'available', events }
     },
     async requestTodayBackfill() {
       const result = await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill, {})

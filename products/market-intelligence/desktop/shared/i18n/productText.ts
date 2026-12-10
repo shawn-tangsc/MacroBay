@@ -1898,7 +1898,10 @@ mi: miText['zh-CN'],
                 allResult: '已派 {count} 项',
                 todayAction: '补今天缺的',
                 todayResult: '已派 {count} 条',
-                todayEmpty: '今天没有缺的'
+                todayEmpty: '今天没有缺的',
+                gapRow: '今天还有 {count} 条缺预期',
+                gapRowAction: '查',
+                gapRowAria: '今天还有 {count} 条缺预期，打开当日事件列表',
               },
               /* 人工填值那一格（原型 12f5364）：保存/取消复用上面 `editTime.save` / `.cancel`，不另落两份。 */
               valueEdit: {
@@ -4165,7 +4168,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 allResult: 'Queued {count}',
                 todayAction: 'Fill today’s gaps',
                 todayResult: 'Queued {count}',
-                todayEmpty: 'Nothing missing today'
+                todayEmpty: 'Nothing missing today',
+                gapRow: '{count} events today still have no consensus',
+                gapRowAction: 'Look up',
+                gapRowAria: '{count} events today still have no consensus; open the day list',
               },
               /* The manual-value cell (prototype 12f5364): save/cancel reuse `editTime.save` / `.cancel` above. */
               valueEdit: {

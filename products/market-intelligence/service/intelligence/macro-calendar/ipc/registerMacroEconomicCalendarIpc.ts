@@ -6,7 +6,7 @@ import {
   type CalendarBackfillItem
 } from '../../../../contracts/macro/economicCalendarQueryContracts'
 import {
-  calendarBackfillStateOf, requestCalendarBackfill, requestTodayBackfill
+  calendarBackfillDayStateOf, calendarBackfillStateOf, requestCalendarBackfill, requestTodayBackfill
 } from '../marketCalendarManualBackfill'
 import type { MacroCalendarInterpretationService } from '../macroCalendarEventInterpretationService'
 import type { MacroCalendarProviderSettingsService } from '../macroCalendarProviderSettingsService'
@@ -450,6 +450,18 @@ export function registerMacroEconomicCalendarIpc(
       try {
         return calendarBackfillStateOf(backfill.database, {
           identity, nowMs: backfill.now().getTime(),
+          ...(releaseTimeOverrides === undefined ? {} : {
+            readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
+      } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }
+    })
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readCalendarBackfillDayState, async (payload) => {
+      const raw = (payload ?? {}) as { date?: unknown }
+      // 只认 `YYYY-MM-DD`：界面那边可能递来一整天的时间串，收严在边界，不猜。
+      if (typeof raw.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date)) {
+        return { state: 'unavailable', reasonCode: 'read-failed' }
+      }
+      try {
+        return calendarBackfillDayStateOf(backfill.database, { date: raw.date, nowMs: backfill.now().getTime(),
           ...(releaseTimeOverrides === undefined ? {} : {
             readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
       } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }

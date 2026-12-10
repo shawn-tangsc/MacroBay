@@ -14,6 +14,9 @@ import type { MappingRulesText } from './MappingRulesDialog'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { CalendarDayEventList } from '../../features/macro/economic-calendar/CalendarDayEventList'
+import { useCalendarDayBackfillEntry } from '../../features/macro/economic-calendar/CalendarDayBackfillEntry'
+import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
+import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
 import type { CalendarDayItem } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { productText } from '../../shared/i18n/productText'
@@ -165,6 +168,9 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   const fallbackNow = useMemo(() => new Date().toISOString(), [])
   const nowInstant = now ?? fallbackNow
   const today = calendarDisplayDate(nowInstant, timeZone)
+  // N 与列表行尾那颗查询读同一份（取数、判据、渲染都在 CalendarDayBackfillEntry）。
+  const backfillEntry = useCalendarDayBackfillEntry({ date: today, text: calendarText,
+    resolveText: useProductTextKey(), onOpen: () => { selectDay(today); setDayTab('standard') } })
   // 月份、右列那一天、左缘的详情：都在 `useCalendarDrawerPosition` 里（含入口带定位与关抽屉清场）。
   const { month, releases, selectedDay, dayWasPicked, dayEvents, detailEvent, changeMonth, selectDay, selectEvent, refreshMonth, clear: clearPosition }
     = useCalendarDrawerPosition({
@@ -228,6 +234,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
     + group.items.length, 0), [dayGroupsList])
   /** tab 文案走抽屉自己的那张表（`mkDay.*`），不在这里拼字。 */
   const drawerCopy = (key: string): string => (text.mkDay as unknown as Readonly<Record<string, string>>)[key] ?? key
+
+
   const dayTabItems = useMemo(() => [
     { value: 'standard', labelKey: 'tabStandard', labelParams: { count: String(standardCount) } },
     // 读不到时**不带数字**：数量未知写 0 就是把「读不到」画成「没有」。
@@ -399,6 +407,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
       <div className="mk-col-r" ref={dayListRef}>
         {/* 块在上：同一份 calendarData 渲染出来的节点，抽屉不复制写法、也不再读一次。 */}
         {calendarBlock === undefined ? null : <div data-drawer-calendar-block>{calendarBlock}</div>}
+        {backfillEntry.row}
         {/* 「丑牛事业部」：日历卡正下方、同列同宽（用户 2026-12-10，Chief 定宿位）。 */}
         <OxDivisionBlock locale={locale} backfillText={calendarText} />
         {releases.state === 'unavailable'
@@ -425,6 +434,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                 {...(dayEvents.length === 0 && dayStatus.kind !== 'marker'
                   ? { emptyText: calendarText.unifiedDay.empty } : {})}
                 marketSources={[]}
+                trailingOf={backfillEntry.trailingOf}
                 missingValueLabel={text.mkDay.valueMissing} intervalRows={marketStructureRangesOnDay(selectedDay).map((id) => (text.mkDay.intervalRows as Record<string, string>)[id] ?? id)}
                 repeatCountLabel={text.mkDay.repeatCount}
                 sourceTabs={{

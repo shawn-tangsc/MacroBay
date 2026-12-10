@@ -37,7 +37,9 @@ export const MACRO_ECONOMIC_CALENDAR_IPC_METHODS = {
   /** 读那一行三个查询入口的现状（有没有入口、排队中/已补/没查到）：行尾三态只认它。 */
   readCalendarBackfillState: 'intelligence.macro.economicCalendar.readCalendarBackfillState',
   /** 日历页「丑牛事业部」标题行的「补今天缺的」：今天该补的一次性入队，回**实际入队条数**。 */
-  requestTodayBackfill: 'intelligence.macro.economicCalendar.requestTodayBackfill'
+  requestTodayBackfill: 'intelligence.macro.economicCalendar.requestTodayBackfill',
+  /** 「今天还有 N 条缺预期」那行的取数口（按天）：N 与点开后的列表共用同一份判据。 */
+  readCalendarBackfillDayState: 'intelligence.macro.economicCalendar.readCalendarBackfillDayState'
 } as const
 
 /**
@@ -61,7 +63,26 @@ export type CalendarBackfillItemState = Readonly<{
   domain?: string
   /** 已有盘口/数据商值时点预期那颗：结果句要说清「并列显示、不覆盖」。 */
   consensusKept?: boolean
+  /**
+   * 这一格**已经有值**吗（盘口/数据商/网上共识都算）：只有 `item === 'consensus'` 会带。
+   * 「缺预期」＝`available && consensusPresent === false`——那行的 N 与列表行尾按钮都按这一个
+   * 判据数，不许各判一次。
+   */
+  consensusPresent?: boolean
 }>
+
+/**
+ * **一天里每个事件的补采入口与现状**（2026-12-10「今天还有 N 条缺预期」那行用）：N 与点开后的
+ * 列表必须是**同一批**，所以两边都只认这一个读口——它在主进程里用同一处判据
+ * （`manualBackfillItemsOf`）算，界面不自己再数一遍。
+ */
+export type CalendarBackfillDayInput = Readonly<{ date: string }>
+
+export type CalendarBackfillDayStateResult =
+  | Readonly<{ state: 'available'; events: readonly Readonly<{
+      countryCode: string; metricKey: string; periodKey: string
+      items: readonly CalendarBackfillItemState[] }>[] }>
+  | Readonly<{ state: 'unavailable'; reasonCode: 'read-failed' }>
 
 export type CalendarBackfillStateResult =
   | Readonly<{ state: 'available'; items: readonly CalendarBackfillItemState[] }>
