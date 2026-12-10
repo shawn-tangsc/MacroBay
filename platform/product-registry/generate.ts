@@ -351,9 +351,32 @@ ${entries}
 `
 }
 
+/**
+ * 每个智能体的 `seedModule` 必须真的有壳文件。
+ *
+ * 2026-12-11 构建红：小弟 id 也是 `zodiac-` 开头，按前缀推目录推成 `zodiac/monkey-fetch`
+ * （壳在 `deputy/`），生成物里就写了一条不存在的 import。这条守卫在生成期就炸，
+ * 不等到打包。
+ */
+function assertSeedModulesExist(products: readonly DiscoveredProduct[]): void {
+  for (const product of products) {
+    for (const agent of product.manifest.agents) {
+      if (agent.seedModule === undefined || agent.seedModule === '') continue
+      const relative = agent.seedModule.replace(/^\.\//u, '')
+      const base = resolve(product.productDir, relative)
+      if (existsSync(`${base}.ts`) || existsSync(join(base, 'index.ts'))) continue
+      const id = (agent as { agentId?: string; id?: string }).agentId ?? (agent as { id?: string }).id ?? '(unknown)'
+      throw new ProductRegistryValidationError(
+        `seedModule 指向的壳文件不存在：${product.productId}/${id} → ${agent.seedModule}（应在 ${base}.ts）`
+      )
+    }
+  }
+}
+
 export async function generateProductRegistry(options: GenerateProductRegistryOptions): Promise<GeneratedProductRegistry> {
   const outputDir = options.outputDir ?? resolve(options.workspaceRoot, 'products/generated')
   const products = await discoverProductManifests(options.workspaceRoot)
+  assertSeedModulesExist(products)
   const registry = buildGeneratedProductRegistry(products)
 
   mkdirSync(outputDir, { recursive: true })

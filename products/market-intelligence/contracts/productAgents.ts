@@ -117,12 +117,14 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     id: role.agentId,
     title: role.title,
     description: role.description,
-    // 三种壳目录：生肖 `zodiac/`、专职写手 `writer/`、小弟 `deputy/`（名字一眼对得上，不用再算）。
-    seedModule: role.agentId.startsWith('zodiac-')
-      ? `./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`
+    // 三种壳目录：生肖 `zodiac/`、专职写手 `writer/`、小弟 `deputy/`。
+    // **按角色类型判，不按 id 前缀**：小弟的 id 也是 `zodiac-` 开头（zodiac-monkey-fetch），
+    // 前缀会把它们指到 `zodiac/monkey-fetch`——2026-12-11 构建就红在这里。
+    seedModule: role.groupKind === 'deputy'
+      ? `./agents/agents/deputy/${role.agentId}`
       : role.agentId.startsWith('publish-writer-')
         ? `./agents/agents/writer/${role.agentId.replace(/^publish-writer-/u, '')}`
-        : `./agents/agents/deputy/${role.agentId}`,
+        : `./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`,
     // 小弟不常驻（用户 2026-12-11）：表里写 false 的就不在启动时建 bot，派单时按 id 现建现用。
     seedOnStartup: role.seedOnStartup ?? true,
     skillIds: [...role.skillIds],
