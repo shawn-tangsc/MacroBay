@@ -9,7 +9,7 @@ import { buildZodiacAgentSeed } from '../zodiacAgentSeed'
  * 丑牛的小弟之一——这里只点名是哪一行；文案、工具、技能、顺序、写法句全部来自
  * `contracts/agentRoles.ts`（唯一真源）。与写手的壳同形，不另造一套。
  */
-export function createOxDivisionCheckerSeed(
+export function createProductAgentSeed(
   providers: SafeModelProvider[] = [],
   options: Readonly<{ language?: AppLanguage }> = {}
 ): AgentStoreSeed {
