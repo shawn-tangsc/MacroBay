@@ -22,6 +22,13 @@ export const FRESH_PART_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_WRITE'
 /** 实验对象：巳蛇那一只（角色键）。名字从构建期角色表取，不在这里手抄。 */
 export const FRESH_PART_EXPERIMENT_ROLE_KEY = 'zodiac-snake'
 
+/**
+ * 第二个实验对象：申猴（新闻分析）。**独立开关**，默认关：
+ * 打开它不会顺带打开巳蛇那条实验，反之亦然——两条实验可以各自回滚。
+ */
+export const FRESH_PART_NEWS_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_NEWS'
+export const FRESH_PART_NEWS_ROLE_KEY = 'zodiac-monkey'
+
 /** 投递成功之后等多久再换 part：给 bot 侧留收尾的时间。 */
 export const FRESH_PART_DELAY_MS = 5_000
 
@@ -32,10 +39,18 @@ export type FreshPartOutcome =
 export type FreshPartExperiment = Readonly<{
   /** 投递结果交进来：只有**真正投递成功**的那一次才排后续动作。 */
   noteDelivered: (delivery: ChannelLateReplyOutcome) => void
+  /**
+   * 「这一单真的结束了」的通用入口：由调用方在收尾点调用（新闻分析 = 推送/写回完成）。
+   * 与投递结果无关，但语义相同——排一次延时换 part，失败只记日志。
+   */
+  noteUnitFinished: () => void
 }>
 
-export function isFreshPartExperimentEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
-  const raw = env[FRESH_PART_EXPERIMENT_ENV]
+export function isFreshPartExperimentEnabled(
+  env: Readonly<Record<string, string | undefined>>,
+  envKey: string = FRESH_PART_EXPERIMENT_ENV
+): boolean {
+  const raw = env[envKey]
   if (raw === undefined) return false
   return ['1', 'true', 'yes', 'on'].includes(raw.trim().toLowerCase())
 }
@@ -54,34 +69,41 @@ export function createFreshPartExperiment(input: {
   const schedule =
     input.schedule ?? ((run: () => Promise<void> | void, ms: number) => setTimeout(() => { void run() }, ms) as unknown)
 
+  const scheduleFreshPart = () => {
+    if (!input.enabled) return
+    const botName = input.botName
+    if (botName === undefined || botName.trim().length === 0) return
+    schedule(async () => {
+      try {
+        const botId = await input.findBotId(botName)
+        if (botId === undefined || botId === '') {
+          // 名字对不上（改过名、还没建出来）：只记一条，不动任何人。
+          input.log('bypass-embed.fresh-part', { botName, ok: false, code: 'bot-not-found' })
+          return
+        }
+        const outcome = await input.startFreshPart(botId)
+        input.log('bypass-embed.fresh-part', outcome.ok
+          ? { botName, ok: true, sessionId: outcome.sessionId }
+          : { botName, ok: false, code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
+      } catch (error) {
+        // 实验绝不许把异常带回投递路径（这里是延时任务，本来也已经和投递分开了）。
+        input.log('bypass-embed.fresh-part', {
+          botName,
+          ok: false,
+          code: 'fresh-part-threw',
+          detail: error instanceof Error ? error.message : String(error)
+        })
+      }
+    }, delayMs)
+  }
+
   return {
     noteDelivered(delivery) {
-      if (!input.enabled) return
       if (delivery.state !== 'delivered') return
-      const botName = input.botName
-      if (botName === undefined || botName.trim().length === 0) return
-      schedule(async () => {
-        try {
-          const botId = await input.findBotId(botName)
-          if (botId === undefined || botId === '') {
-            // 名字对不上（改过名、还没建出来）：只记一条，不动任何人。
-            input.log('bypass-embed.fresh-part', { botName, ok: false, code: 'bot-not-found' })
-            return
-          }
-          const outcome = await input.startFreshPart(botId)
-          input.log('bypass-embed.fresh-part', outcome.ok
-            ? { botName, ok: true, sessionId: outcome.sessionId }
-            : { botName, ok: false, code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
-        } catch (error) {
-          // 实验绝不许把异常带回投递路径（这里是延时任务，本来也已经和投递分开了）。
-          input.log('bypass-embed.fresh-part', {
-            botName,
-            ok: false,
-            code: 'fresh-part-threw',
-            detail: error instanceof Error ? error.message : String(error)
-          })
-        }
-      }, delayMs)
+      scheduleFreshPart()
+    },
+    noteUnitFinished() {
+      scheduleFreshPart()
     }
   }
 }

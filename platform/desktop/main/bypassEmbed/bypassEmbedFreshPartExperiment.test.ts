@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   FRESH_PART_DELAY_MS,
   FRESH_PART_EXPERIMENT_ENV,
+  FRESH_PART_NEWS_EXPERIMENT_ENV,
   createFreshPartExperiment,
   isFreshPartExperimentEnabled
 } from './bypassEmbedFreshPartExperiment'
@@ -123,5 +124,51 @@ describe('换 part 实验（默认关）', () => {
     for (const value of ['1', 'true', 'TRUE', 'yes', 'on']) {
       expect(isFreshPartExperimentEnabled({ [FRESH_PART_EXPERIMENT_ENV]: value })).toBe(true)
     }
+  })
+
+  it('d 一单真正结束（noteUnitFinished）→ 与投递成功同一条路：延时一次、调一次', async () => {
+    const h = harness({ enabled: true, botName: '申猴 · 重点舆情', botId: 'session-monkey' })
+    h.experiment.noteUnitFinished()
+
+    expect(h.timers).toHaveLength(1)
+    expect(h.timers[0]?.delayMs).toBe(FRESH_PART_DELAY_MS)
+    expect(h.startFreshPart).not.toHaveBeenCalled()
+
+    await h.runAll()
+    expect(h.findBotId).toHaveBeenCalledWith('申猴 · 重点舆情')
+    expect(h.startFreshPart).toHaveBeenCalledWith('session-monkey')
+    expect(h.logs[0]).toEqual({
+      event: 'bypass-embed.fresh-part',
+      fields: { botName: '申猴 · 重点舆情', ok: true, sessionId: 'session-fresh-1' }
+    })
+  })
+
+  it('e 开关关着时 noteUnitFinished 一次都不调、也不排定时器', async () => {
+    const h = harness({ enabled: false, botName: '申猴 · 重点舆情' })
+    h.experiment.noteUnitFinished()
+    await h.runAll()
+
+    expect(h.timers).toEqual([])
+    expect(h.startFreshPart).not.toHaveBeenCalled()
+    expect(h.logs).toEqual([])
+  })
+
+  it('f 忙（dsh-part-busy）→ 只记一条、不重试；这一单的结果不受影响', async () => {
+    const h = harness({ enabled: true, botName: '申猴 · 重点舆情', outcome: { ok: false, code: 'dsh-part-busy' } })
+    h.experiment.noteUnitFinished()
+    await h.runAll()
+
+    expect(h.startFreshPart).toHaveBeenCalledTimes(1)
+    expect(h.timers).toEqual([])
+    expect(h.logs).toEqual([{
+      event: 'bypass-embed.fresh-part',
+      fields: { botName: '申猴 · 重点舆情', ok: false, code: 'dsh-part-busy' }
+    }])
+  })
+
+  it('g 新闻实验的开关是独立键：打开巳蛇那条不会连带打开申猴', () => {
+    expect(isFreshPartExperimentEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1' }, FRESH_PART_NEWS_EXPERIMENT_ENV)).toBe(false)
+    expect(isFreshPartExperimentEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: '1' }, FRESH_PART_NEWS_EXPERIMENT_ENV)).toBe(true)
+    expect(isFreshPartExperimentEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: '0' }, FRESH_PART_NEWS_EXPERIMENT_ENV)).toBe(false)
   })
 })

@@ -1,6 +1,10 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { createAnalysisConclusionNotifier } from '../analysis/analysisConclusionNotifier'
+import {
+  createAnalysisConclusionNotifier,
+  type AnalysisConclusionNotice,
+  type AnalysisConclusionPushOutcome
+} from '../analysis/analysisConclusionNotifier'
 import { pushDiagnosticToAnalysisLog } from '../analysis/analysisPushDiagnostics'
 import { createManualFailureNotice } from '../analysis/analysisManualFailureNotifier'
 
@@ -9,6 +13,7 @@ import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '../../../contracts/notification
 import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '../analysis/analysisFailureNotices'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { noteNewsAnalysisFinished } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsFreshPartWiring'
 
 /**
  * 「分析失败通知」这条链的另一半：**决策 → 一次提交**，以及"这次发布归到哪次运行"的覆盖查询。
@@ -64,31 +69,57 @@ export async function notifyAbandonedRelease(input: Readonly<{
  * 0′ 与三档共用一次提交入口：文案没落时构造返回 undefined——不发半句话，也不因为一次通知
  * 没发出去就把已完成的运行弄成失败。
  */
+export type AnalysisNoticeDeps = Readonly<{
+  logPushDiagnostic: typeof pushDiagnosticToAnalysisLog
+  notifyManualFailure: ReturnType<typeof createManualFailureNotice>
+  notifyAnalysisNotice: (input: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) => Promise<void>
+  notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<AnalysisConclusionPushOutcome | void>
+}>
+
 export function createAnalysisNoticeDeps(input: Readonly<{
   submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
   /** N12 结论推送要用：读者时区的日界，以及"这一条是什么时候发生的"。 */
   now?: () => string
   timeZone?: () => string
-}>) {
-  return {
+}>): AnalysisNoticeDeps {
+  const base = {
     // 推送留痕落 app.log（2026-12-08）：没登记产品日志时这一条自己退回 stdout，事实不丢。
     logPushDiagnostic: pushDiagnosticToAnalysisLog,
     notifyManualFailure: createManualFailureNotice({ submitNotification: input.submitNotification }),
     notifyAnalysisNotice: async ({ decision, occurredAt }: Readonly<{ decision: AnalysisFailureNoticeDecision; occurredAt: string }>) =>
-      deliverAnalysisFailureNotice({ decision, occurredAt, ...(input.submitNotification ? { submit: input.submitNotification } : {}) }),
-    // N12：只有信号唤起的那次会在成功写入后调它；没有提交入口时这一项不装——不发半句话。
-    ...(input.submitNotification !== undefined && input.now !== undefined && input.timeZone !== undefined
-      ? {
-          notifyAnalysisConclusion: createAnalysisConclusionNotifier({
-            submit: input.submitNotification as Parameters<typeof createAnalysisConclusionNotifier>[0]['submit'],
-            now: input.now,
-            timeZone: input.timeZone,
-            // 诊断出口接产品日志（2026-12-09）：不接的话 notifier 的跳过与失败只落到 stdout，
-            // app.log 里按 runId 一条都查不到——「没推也没留为什么」就是这么来的。
-            // notifier 的条目可能只有 `firstSentenceLength`（首句过长），它没有 stage：
-            // 统一补一个 `stage: 'notifier'` 再进产品日志，不丢那条事实。
-            log: (entry) => pushDiagnosticToAnalysisLog({ ...entry, stage: entry.stage ?? 'notifier' })
-          })
-        }
-      : {}),  }
+      deliverAnalysisFailureNotice({ decision, occurredAt, ...(input.submitNotification ? { submit: input.submitNotification } : {}) })
+  }
+  if (input.submitNotification === undefined || input.now === undefined || input.timeZone === undefined) return base
+  const notifier = createAnalysisConclusionNotifier({
+    submit: input.submitNotification as Parameters<typeof createAnalysisConclusionNotifier>[0]['submit'],
+    now: input.now,
+    timeZone: input.timeZone,
+    // 诊断出口接产品日志（2026-12-09）：不接的话 notifier 的跳过与失败只落到 stdout，
+    // app.log 里按 runId 一条都查不到——「没推也没留为什么」就是这么来的。
+    // notifier 的条目可能只有 `firstSentenceLength`（首句过长），它没有 stage：
+    // 统一补一个 `stage: 'notifier'` 再进产品日志，不丢那条事实。
+    log: (entry) => pushDiagnosticToAnalysisLog({ ...entry, stage: entry.stage ?? 'notifier' })
+  })
+  return {
+    ...base,
+    /**
+     * 新闻分析（自动与手动都带 `moduleId: 'news-sentiment'`）到这一句就算这一单收尾：
+     * 正文已写库、推送这一跳也结束了。**在 notifier 结算之后**才排换 part——running 期间不做任何事。
+     * 换 part 本身在平台侧的实验里，失败只记日志，绝不改变这次投递的结果。
+     */
+    notifyAnalysisConclusion: async (notice: AnalysisConclusionNotice) => {
+      try {
+        return await notifier(notice)
+      } finally {
+        if (isNewsConclusion(notice)) noteNewsAnalysisFinished()
+      }
+    }
+  }
+}
+
+/** 新闻线的两种触发键 + 模块身份；市场线/日历线不换申猴的 part。 */
+function isNewsConclusion(notice: Readonly<{ triggerKey: string; moduleId?: string | null }>): boolean {
+  return notice.moduleId === 'news-sentiment'
+    || notice.triggerKey.startsWith('news.')
+    || notice.triggerKey.startsWith('signal.news-sentiment')
 }

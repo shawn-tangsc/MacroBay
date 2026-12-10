@@ -17,6 +17,7 @@ import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { setDshProcessAccess } from '../dsh/dshProcessAccess'
 import { createDshInvocationPort, type DshInvocationPort } from '../dsh/dshInvocationPort'
 import type { DshEnsureOutcome, DshProcessState } from '../dsh/dshEnsureRunning'
+import { wireNewsFreshPartExperiment } from '../bypassEmbed/bypassEmbedNewsFreshPartWiring'
 
 /**
  * 地址解析：**等就绪**（冷启动窗口内不把 `starting` 当「起不来」），首次 ready 时点火端口自检。
@@ -123,6 +124,10 @@ export function registerBypassEmbedDshAccess(input: Readonly<{
   start: () => Promise<DshProcessState>
   dshHome: string
   fetchImpl: typeof fetch
+  /** 实验日志出口；不给就不接「新闻分析收尾换 part」那条实验（默认关，接了也不动）。 */
+  log?: (event: string, fields: Record<string, unknown>) => void
 }>): void {
   setDshProcessAccess({ start: input.start, dshHome: input.dshHome, fetchImpl: input.fetchImpl })
+  // 申猴那条实验只在这里装一次：一单新闻分析收尾后换一段干净会话（开关默认关）。
+  if (input.log !== undefined) wireNewsFreshPartExperiment({ log: input.log })
 }
