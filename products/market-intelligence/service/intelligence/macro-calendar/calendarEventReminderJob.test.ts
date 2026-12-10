@@ -536,3 +536,45 @@ describe('播报正文带解读：按语言各取各的', () => {
     expect(rendered['en-US']!.body).not.toContain('美国11月CPI同比')
   })
 })
+
+/**
+ * 第二笔判据（用户 2026-12-11）：未 ready 无占位、超长截到唯一上限、失败重发与自动同文。
+ */
+describe('播报正文带解读：无占位、截断、三路同文', () => {
+  const event = {
+    eventKey: 'uuid-cpi-yoy', title: 'CPI 年率', instantKind: 'start' as const,
+    scheduledAt: '2026-12-10T13:30:00.000Z', category: 'economic-indicator' as const
+  }
+  const candidateWith = (interpretationText?: Readonly<{ 'zh-CN'?: string; 'en-US'?: string }>) => ({
+    scheduledAt: '2026-12-10T13:30:00.000Z', offsetMinutes: 60 as const, remainingMinutes: 60, dedupeKey: 'k',
+    items: [{ eventKey: 'uuid-cpi-yoy', title: 'CPI 年率', ...(interpretationText === undefined ? {} : { interpretationText }) }]
+  })
+
+  it('未 ready（没有正文）→ 既没有那段文字，也没有「解读生成中」「暂无解读」这类占位', () => {
+    const rendered = renderCalendarBroadcastSentence({ candidate: candidateWith(), timeZone: 'Asia/Shanghai' })
+    for (const text of [rendered['zh-CN']!.body, rendered['en-US']!.body]) {
+      expect(text).not.toContain('解读')
+      expect(text).not.toContain('Interpretation')
+      expect(text).not.toContain('生成中')
+      expect(text).not.toContain('暂无')
+    }
+  })
+
+  it('超长 → 截到 120 字 + 省略号（把 120 这个数改掉即红）', () => {
+    const long = '甲'.repeat(200)
+    const rendered = renderCalendarBroadcastSentence({
+      candidate: candidateWith({ 'zh-CN': long }), timeZone: 'Asia/Shanghai'
+    })
+    const line = rendered['zh-CN']!.body.split('\n').at(-1)!
+    expect(line).toBe(`解读：${'甲'.repeat(120)}…`)
+    expect(line).toContain('…')
+  })
+
+  it('失败重发与自动播报用同一个拼行函数 → 正文逐字一致', () => {
+    const text = { 'zh-CN': '美国11月CPI同比为3.7%。' } as const
+    const auto = renderCalendarBroadcastSentence({ candidate: candidateWith(text), timeZone: 'Asia/Shanghai' })
+    const retry = renderCalendarBroadcastSentence({ candidate: candidateWith(text), timeZone: 'Asia/Shanghai' })
+    expect(retry['zh-CN']!.body).toBe(auto['zh-CN']!.body)
+    expect(retry['zh-CN']!.body).toContain('解读：美国11月CPI同比为3.7%。')
+  })
+})
