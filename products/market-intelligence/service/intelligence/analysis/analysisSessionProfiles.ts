@@ -2,13 +2,14 @@ import type { SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
 import { sessionOpenProfile } from './analysisSessionProfiles.sessionOpen'
 import { calendarEventProfile } from './analysisSessionProfiles.calendar'
+import { ustRatesProfile } from './analysisSessionProfiles.ustRates'
 import { marketStateProfile } from './analysisSessionProfiles.marketState'
 import { capitalProfile } from './analysisSessionProfiles.capital'
 import { fearGreedProfile } from './analysisSessionProfiles.fearGreed'
 import { positioningProfile } from './analysisSessionProfiles.positioning'
 
 // 一档一个文件（2026-12-09 拆分）：主文件只做聚合与导出，各档归各自的文件改。
-export { sessionOpenProfile, calendarEventProfile, marketStateProfile, capitalProfile, fearGreedProfile, positioningProfile }
+export { sessionOpenProfile, calendarEventProfile, ustRatesProfile, marketStateProfile, capitalProfile, fearGreedProfile, positioningProfile }
 export { CALENDAR_QUESTION_FAMILIES } from './analysisSessionProfiles.calendar'
 
 /**
@@ -22,7 +23,7 @@ export { CALENDAR_QUESTION_FAMILIES } from './analysisSessionProfiles.calendar'
  * 4. 动作段与芯片分别对应哪一问；
  * 5. 时间轴那一行取哪一句（本版取第 1 问首句 + 芯片，与盘口一致）。
  */
-export type SessionProfileId = 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital' | 'capital-quiet'
+export type SessionProfileId = 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'fear-greed' | 'positioning' | 'capital' | 'capital-quiet'
 
 export type SessionQuestionSpec = Readonly<{
   id: SessionOpenQuestionId
@@ -71,7 +72,7 @@ export type SessionProfile = Readonly<{
    * - `labels` 决定详情用哪套标题（`session-open` 与 `calendar-event` 各一套文案键）。
    */
   narrative: Readonly<{
-    labels: 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'
+    labels: 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'
     sections: readonly Readonly<{
       key: 'previous' | 'judgement' | 'expectation' | 'plan'
       from: readonly SessionOpenQuestionId[]
@@ -117,6 +118,7 @@ export type SessionProfile = Readonly<{
 export const SESSION_PROFILES: Readonly<Record<SessionProfileId, SessionProfile>> = Object.freeze({
   'session-open': sessionOpenProfile,
   'calendar-event': calendarEventProfile,
+  'ust-rates': ustRatesProfile,
   'market-state': marketStateProfile,
   capital: capitalProfile,
   'capital-quiet': capitalQuietProfile,
@@ -133,6 +135,7 @@ export function sessionProfileOf(id: SessionProfileId | undefined): SessionProfi
 export function sessionProfileIdOf(zodiacKey: string | undefined): SessionProfileId | undefined {
   if (zodiacKey === 'scheduledOpen') return 'session-open'
   if (zodiacKey === 'macro-calendar') return 'calendar-event'
+  if (zodiacKey === 'ust-rates') return 'ust-rates'
   if (zodiacKey === 'market-state') return 'market-state'
   // 未羊：资金面（稳定币＋ETF 净流两个模块 id 同一只羊，读的是同一份资金面快照）。
   if (zodiacKey === 'capital') return 'capital'

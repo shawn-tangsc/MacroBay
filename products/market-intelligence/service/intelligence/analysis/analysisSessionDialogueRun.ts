@@ -54,7 +54,7 @@ export type SessionDialogueResult =
 
 export type SessionDialogueDeps = Readonly<{
   /** 一次调用：返回**纯文本**（Q1–Q3 是人话，不能按 JSON 解析）。 */
-  invoke: (input: Readonly<{ callIndex: number; questionId: SessionOpenQuestionId; messages: ReturnType<typeof buildSessionOpenQuestionMessage> }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
+  invoke: (input: Readonly<{ callIndex: number; questionId: SessionOpenQuestionId; messages: readonly SessionDialogueMessage[] }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
   /** 用哪一套问题：盘口五问（默认）或辰龙的发布解读七问。 */
   questions?: SessionOpenQuestionSet
   /** 哪几问是骨架（失败＝整条失败）；不给就用两套问题共用的默认判据。 */
@@ -107,6 +107,9 @@ export type SessionDialogueDeps = Readonly<{
   /** 手动运行的「当前读数与门槛」对照（未越线、不是触发证据）：只进问阈值的两问。 */
   manualBrief?: readonly string[]
 }>
+
+/** 一次调用带的消息：问题本身是 user；触发背景另起一条 system（不混进正文素材）。 */
+export type SessionDialogueMessage = Readonly<{ role: 'user' | 'system'; content: string }>
 
 const gapText = '这次没拿到，先按缺口看。'
 
@@ -191,15 +194,17 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       deps.onGap?.({ questionId: question.id, reason: 'trigger-brief-missing' })
       continue
     }
-    const withBrief = (text: string): string => {
-      if (!asksThreshold) return text
-      const section = deps.triggerBrief !== undefined && deps.triggerBrief.length > 0
-        ? `## 触发证据（这次运行自己的账本记录；阈值与触发值只有这一个出处，不许重算、不许猜）\n${deps.triggerBrief.join('\n')}`
+    /**
+     * 触发依据只作 **system 背景**，不进问题正文（2026-12-10 真机：模型把 `change10yBp -9 /
+     * threshold10yBp 8` 原样抄进读者正文）。抬头写死两件事：不得照抄；正文用读者语言说。
+     */
+    const briefSection = !asksThreshold
+      ? ''
+      : deps.triggerBrief !== undefined && deps.triggerBrief.length > 0
+        ? `## 触发背景（给你判断用，**不得照抄进正文**）\n阈值与触发值只有这一个出处，不许重算、不许猜。正文里用读者语言说，例如「10 年期单日下行 9bp，超过 8bp 触发线」；不要出现字段名、原因码或账本原样。\n${deps.triggerBrief.join('\n')}`
         : deps.manualBrief !== undefined && deps.manualBrief.length > 0
           ? deps.manualBrief.join('\n')
           : ''
-      return section === '' ? text : `${text}\n\n${section}`
-    }
     const withReadings = (text: string): string => {
       if (slice?.lines === undefined || slice.lines.length === 0) return text
       const missingNames = (slice.missing ?? []).filter(name => name.trim() !== '')
@@ -208,8 +213,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
         : `\n\n## 这次**没给到**的读数（它们没读到，不是「市场没有」；正文要点名写出是哪几档）\n${missingNames.join('、')}`
       return `${text}\n\n## 这次可用的读数（只用这些）\n${slice.lines.join('\n')}${gapLine}`
     }
-    const messages = buildSessionOpenQuestionMessage({
-      question: { ...question, zh: withBrief(withReadings(question.zh)), en: withBrief(withReadings(question.en)) },
+    const askedMessages = buildSessionOpenQuestionMessage({
+      question: { ...question, zh: withReadings(question.zh), en: withReadings(question.en) },
       language: deps.language,
       // 只灌事实：前面几问的读数行。回灌原句会让模型照着学前几句的措辞（2026-12-08）。
       priorFacts,
@@ -217,6 +222,10 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       ...(directionBasis === undefined ? {} : { previousAnswers: [{ id: 'judgement' as const, text: directionBasis }] }),
       ...(deps.windowWords === undefined ? {} : { windowWords: deps.windowWords })
     })
+    // 背景用 system 消息与问题分开：模型不会顺手把它当正文素材抄。
+    const messages = briefSection === ''
+      ? askedMessages
+      : [{ role: 'system' as const, content: briefSection }, ...askedMessages]
     const promptBytes = messages.reduce((sum, message) => sum + [...message.content].length, 0)
     /**
      * 一次超时不判死：**同一问重试一次**（用户 19:2x 的硬要求）。

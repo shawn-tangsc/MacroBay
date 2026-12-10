@@ -146,7 +146,10 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
     const isSessionOpenRun = dshRole?.zodiacKey === 'scheduledOpen'
     /** 辰龙档（日历发布解读，含美债利率）：同一套多轮问答，问题与四段标题是发布解读那套。 */
     const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar'
-    const sessionProfileId = sessionProfileIdOf(dshRole?.zodiacKey)
+    // 曲线/路径触发没有「这场发布」：按触发键先认这一档（2026-12-10 真机）。
+    const sessionProfileId = (runRecord.triggerKey ?? '').startsWith('signal.ust-rates.')
+      ? ('ust-rates' as const)
+      : sessionProfileIdOf(dshRole?.zodiacKey)
     const isDialogueRun = sessionProfileId !== undefined
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),

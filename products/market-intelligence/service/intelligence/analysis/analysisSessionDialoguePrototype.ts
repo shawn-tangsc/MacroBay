@@ -216,6 +216,14 @@ export const calendarEventNarrativeSectionLabels = Object.freeze({
 })
 
 /**
+ * 曲线/利率路径触发那档（2026-12-10 真机）：这次没有「发布」，第一段标题是「这次变动」。
+ */
+export const ustRatesNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '这次变动', judgement: '关键变量', expectation: '传导与定价', plan: '情景与动作' }),
+  'en-US': Object.freeze({ previous: 'This move', judgement: 'Key variables', expectation: 'Transmission and pricing', plan: 'Scenarios and what to do' })
+})
+
+/**
  * 子鼠那档的四个标题（用户 2026-12-07 11:5x，共振视角）：**不沿用盘口那套**——
  * 子鼠讲的是「谁跟谁一起动」，写「过去 8 小时」既不是它的视野、也不是它的时间尺度。
  *
@@ -238,7 +246,7 @@ export const positioningNarrativeSectionLabels = Object.freeze({
 })
 
 /** 哪几档有自己的四段标题：其余沿用盘口那套（历史记录也照旧）。 */
-export type NamedNarrativeKind = 'capital' | 'calendar-event' | 'market-state' | 'positioning'
+export type NamedNarrativeKind = 'capital' | 'calendar-event' | 'ust-rates' | 'market-state' | 'positioning'
 
 export type SessionNarrativeParts = Readonly<{
   previous: string
