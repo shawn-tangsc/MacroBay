@@ -221,6 +221,21 @@ describe('AI 角色：逐角色重置（改名 + 新建，不删）', () => {
     expect(document.body.textContent).not.toContain('角色配置读不出来')
   })
 
+  it('offers exactly one exit in the broken-config state: the rebuild action itself', async () => {
+    await render(bridgeOf({
+      list: vi.fn(async () => ({ rows: [], pending: 0, failure: { kind: 'roster-unavailable', detail: '' } }))
+    }))
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.agent-roles-unavailable button'))
+    expect(buttons.map((button) => normalize(button.textContent))).toEqual(['重建角色配置'])
+  })
+
+  it('never shows the broken-config state for a normal first launch (no bots, nothing to rebuild)', async () => {
+    await render(bridgeOf({ list: vi.fn(async () => ({ rows: [], pending: 0 })) }))
+    expect(document.querySelector('[data-agent-roles-unavailable]')).toBeNull()
+    expect(document.body.textContent).not.toContain('角色配置读不出来')
+    expect(document.body.textContent).not.toContain('角色配置还没有建立')
+  })
+
   it('rebuilds the configuration and comes back to the list, or says why it failed', async () => {
     const calls: string[] = []
     const list = vi.fn(async () => {

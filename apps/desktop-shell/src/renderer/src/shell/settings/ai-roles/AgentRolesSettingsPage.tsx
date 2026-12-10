@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { useConfirm } from '@platform/ui/components/confirm'
-import { LoadingSpinner, LoadingState } from '@platform/ui/components/loading'
+import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 
 import {
@@ -236,31 +236,21 @@ export function AgentRolesSettingsPage(props: {
       {state.status === 'unavailable' ? (
         <div className="agent-roles-unavailable" data-agent-roles-unavailable={state.reason}>
           {/* 两句话必须是两种状态：文件坏了 vs 还没建立。共用一句就再也分不清。 */}
-          <StateView
-            state="error"
-            reasonCode="unreadable"
-            productReason={{
-              key: 'airoles.unavailable',
-              resolve: () => (state.reason === 'missing' ? text.unavailableMissing : text.unavailableUnreadable)
-            }}
-            action={{ labelKey: 'ui.state.action.retry', onSelect: () => { void load() } }}
-          />
-          {/*
-            「重建角色配置」是这一状态唯一的出路。StateView 的动作名是闭集、没有这个键，
-            所以按规矩登记「组件表达不了」：动作槽给 retry（再读一次，真动作），出路按钮放在它下面，
-            名字逐字与手机那句一致。要在动作槽里放它，得先给 StateView 加一个动作键（契约变更）。
-          */}
-          <div className="agent-roles-rebuild-row">
-            <Button
-              disabled={rebuilding}
-              onClick={rebuildConfiguration}
-              data-agent-roles-rebuild>
-              {rebuilding
-                ? <><LoadingSpinner size="sm" /> {text.rebuilding}</>
-                : text.rebuildConfig}
-            </Button>
-            {rebuildFailed ? <span className="agent-role-failure" role="alert">{text.rebuildFailed}</span> : null}
-          </div>
+          {rebuilding ? (
+            <StateView state="loading" />
+          ) : (
+            <StateView
+              state="error"
+              reasonCode="unreadable"
+              productReason={{
+                key: 'airoles.unavailable',
+                resolve: () => (state.reason === 'missing' ? text.unavailableMissing : text.unavailableUnreadable)
+              }}
+              // 这个状态下唯一的出路是重写配置文件；「重试」只是再读同一个坏文件。
+              action={{ labelKey: 'ui.state.action.rebuild-roster', onSelect: rebuildConfiguration }}
+            />
+          )}
+          {rebuildFailed ? <p className="agent-role-failure" role="alert">{text.rebuildFailed}</p> : null}
         </div>
       ) : null}
       {state.status === 'error' ? (

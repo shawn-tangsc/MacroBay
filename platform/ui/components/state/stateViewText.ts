@@ -37,7 +37,12 @@ export const STATE_VIEW_ACTION_KEYS = {
   widen_time_window: 'ui.state.action.widen-time-window',
   focus_form: 'ui.state.action.focus-form',
   back_to_list: 'ui.state.action.back-to-list',
-  run_now: 'ui.state.action.run-now'
+  run_now: 'ui.state.action.run-now',
+  /**
+   * 配置坏了时唯一的出路：按清单把配置文件重写回去（不删 bot、不删会话、不改人设）。
+   * 它不是「重试」——重试只是再读一遍同一个坏文件，读多少次都坏。
+   */
+  rebuild_roster: 'ui.state.action.rebuild-roster'
 } as const
 
 type StateViewCopy = Record<StateViewTextKey, string>
@@ -92,6 +97,7 @@ const ZH_CN: StateViewCopy = {
       'ui.state.action.focus-form': '填写表单',
       'ui.state.action.back-to-list': '回到列表',
       'ui.state.action.run-now': '现在跑一次',
+      'ui.state.action.rebuild-roster': '重建角色配置',
 }
 
 const EN_US: StateViewCopy = {
@@ -144,6 +150,7 @@ const EN_US: StateViewCopy = {
       'ui.state.action.focus-form': 'Fill in the form',
       'ui.state.action.back-to-list': 'Back to the list',
       'ui.state.action.run-now': 'Run it now',
+      'ui.state.action.rebuild-roster': 'Rebuild role configuration',
 }
 
 const COPY: Record<AppLanguage, StateViewCopy> = { 'zh-CN': ZH_CN, 'en-US': EN_US }

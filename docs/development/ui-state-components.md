@@ -82,7 +82,7 @@ needs one gets the code and the key in the same change, never the key on its own
 | `empty` | `target-missing` | required: back to the list — `back-to-list` | The target itself was deleted: this is "cannot reach it", not "nothing there". Never `target-disabled`, whose action is to enable. |
 | `empty` | `older-than-window` | required: view all — `widen-time-window` | There is data, but all of it falls outside this window — this is "looked, and it exists", not "nothing yet". |
 | `empty` | `nothing-in-window` | optional — `widen-time-window` or `open-settings` when the site has one | The window really has nothing in it — this is "looked, and there is none", which `not-yet` must never be used for. A month with no events can offer "open settings"; genuinely no news offers nothing. |
-| `error` | `unreadable` | required: retry — `retry` | The data could not be read — this is not "there is none". |
+| `error` | `unreadable` | required: retry — `retry`; or `rebuild-roster` when the file itself is broken | The data could not be read — this is not "there is none". `rebuild-roster` was added 2026-12-10 for the role configuration: retrying re-reads the same broken file, rewriting it from the code-defined roster is the only exit that does not delete anything. |
 | `error` | `unavailable` | required: check the source — `check-source` / `retry` / `refresh` | The source itself is unavailable; retrying blindly achieves nothing. |
 | `error` | `operation-failed` | required: retry — `retry` | A write (create, save, update, delete) did not go through — this is not a read failure. |
 | `error` | `needs-restart` | required: restart the app — `restart-app` | A local interface is missing; only a restart loads it. |
