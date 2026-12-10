@@ -1,9 +1,12 @@
 /**
  * **重要性**（新闻重量）的唯一定义——1–5，2026-12-09 用户纠正后重写。
  *
- * 用户的纠正（原话意思）：重要性是**这条新闻本身有多重、相关的人有多在意**，不能只用「对加密
- * 市场的影响」来衡量；它是**第一道闸**——先判「值不值得继续给申猴分析」，也决定「后续值不值得
- * 交给巳蛇这类角色去发帖」。市场影响是**另一个维度**，不参与这个分。
+ * 用户的纠正（原话意思）：重要性是**这条新闻本身有多重、相关的人多在意**，不能只用「对加密
+ * 市场的影响」来衡量。市场影响是**另一个维度**，不参与这个分。
+ *
+ * **它现在是一个记录字段，不是新闻线的准入闸**（2026-12-10 清理）：准入看本地小模型的
+ * `deep_read`，推送看 `deep_read` 与市场影响。重要性仍由热点线打分使用，并供下游生肖
+ * （巳蛇发帖等）读。
  *
  * 这就是为什么本文件里两个东西并列：`importance`（重量）与 `marketImpact`（市场影响）。
  * 过去把两者合成一个「强度 4 = 影响 BTC/ETH」，导致「某国重大政策」被判低、「小币暴涨」被判高，
@@ -41,28 +44,16 @@ export const NEWS_IMPORTANCE_CRITERIA: readonly string[] = Object.freeze([
 export const NEWS_IMPORTANCE_EXCLUSION = '不要用「是否影响 BTC/ETH 或主流资产」当这一问的依据——那是「市场影响」，是另一个维度，单独问。'
 
 /**
- * 两道闸的刻度。数值是**刻度不是随手定的**：
- * - `interpretAt = 3`：3 档是「一个板块/一家可辨认的机构出了事」，这事值得一个人工解读；
- *   1–2 档是科普与小项目常规消息，解读出来的东西没有读者会拿去用，白花钱。
- * - `pushAt = 4`：到 4 档才是「行业里多数人该知道」，配上市场影响为「是」才推手机——
- *   手机是打扰渠道，只给「够重 + 确实动了一个市场」的组合。
+ * 新闻线的**准入不再读这个分**（2026-12-10 清理）。
+ *
+ * 这里曾经有两道闸：`interpretAt = 3` 决定「值不值得给申猴深读」、`pushAt = 4` 决定「推不推手机」。
+ * 用户 2026-12-09/10 定的最终口径是：**值不值得深读由本地小模型的 `deep_read` 判断**，推送由
+ * `deep_read` 与市场影响共同决定。于是这两个阈值没有任何生产消费者——留着就是「同一件事两个分」，
+ * 下一个读到它的人会以为闸还在这里。两道闸与两个判定函数已删除。
+ *
+ * 保留的是标尺本身（`NEWS_IMPORTANCE_SCALE` / `NEWS_IMPORTANCE_CRITERIA` / `..._EXCLUSION`）：
+ * 热点线仍用它打分与判读；新闻线把它当**落库字段**，供下游生肖（巳蛇发帖等）读。
  */
-export const NEWS_IMPORTANCE_GATE = Object.freeze({
-  /** 重要性 ≥ 此值才值得给申猴做解读。 */
-  interpretAt: 3,
-  /** 重要性 ≥ 此值**且**市场影响为「是」才推手机。 */
-  pushAt: 4
-})
-
-/** 值不值得继续深解读：只认重要性，不看市场影响。 */
-export function deservesInterpretation(importance: NewsImportance | undefined): boolean {
-  return importance !== undefined && importance >= NEWS_IMPORTANCE_GATE.interpretAt
-}
-
-/** 该不该推手机：重要性够重**且**确实动了市场。 */
-export function deservesPhonePush(importance: NewsImportance | undefined, marketImpact: boolean | undefined): boolean {
-  return importance !== undefined && importance >= NEWS_IMPORTANCE_GATE.pushAt && marketImpact === true
-}
 
 /**
  * 后续十二生肖（巳蛇发帖等）读的也是**重要性**这个字段，不是市场影响——写在这里防以后再混：
