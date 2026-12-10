@@ -1,4 +1,5 @@
-import { bodySuccessLogLine, summarizeBodySuccess } from './newsBodySuccessReport'
+import { logNewsSentimentScoring } from './newsSentimentScoringLog'
+import { summarizeBodySuccess } from './newsBodySuccessReport'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {
@@ -198,7 +199,18 @@ export function createNewsSentimentEnrichmentService(deps: {
         const todaysItems = items.filter(item => (item.publishedAt ?? '').slice(0, 10) === localDay)
         const documents = todaysItems.map(item => deps.store.getDocument(item.itemId)).filter((doc): doc is NonNullable<typeof doc> => doc !== undefined)
         const report = summarizeBodySuccess({ date: localDay, items: todaysItems, documents })
-        console.log(bodySuccessLogLine(report))
+        // 必须走平台日志口：裸 console 不进 `logs/app.log`（实测当天 0 命中），
+        // 而这条统计的意义就是「能从日志回答问题」。
+        logNewsSentimentScoring({
+          marker: 'mi.news-sentiment.body-success',
+          date: report.date,
+          sources: report.sources.map(source => ({
+            sourceId: source.sourceId, total: source.total, usable: source.usable,
+            ...(source.rate === undefined ? {} : { rate: Number(source.rate.toFixed(3)) }),
+            failureCodes: source.failureCodes
+          })),
+          belowTarget: report.belowTarget
+        })
       }
       return { processed, available, tooShort, failed, skipped }
     }

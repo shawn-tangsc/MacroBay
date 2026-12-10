@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
+import { setNewsSentimentLogSink } from './newsSentimentScoringLog'
 
 /**
  * 补正文的三条路（2026-12-10 用户：「尽量保证都能抓到」）。
@@ -74,29 +75,25 @@ describe('补正文的三条路', () => {
   })
 
   it('logs the per-source success line once per local day, even on a zero-item day', async () => {
-    // 用户 2026-12-10：每天一行、0 条也打；同一天再跑不再打。
-    const logged: string[] = []
-    const original = console.log
-    console.log = (...args: unknown[]) => { logged.push(String(args[0])) }
+    // 用户 2026-12-10：每天一行、0 条也打；同一天再跑不再打。走平台日志口（sink），不是裸 console。
+    const lines: string[] = []
+    setNewsSentimentLogSink((_level, marker, fields) => { lines.push(`${marker} ${JSON.stringify(fields)}`) })
     try {
       const { service: enrich } = service({})
       await enrich.enrichItems({ itemIds: ['item-a'] })
       await enrich.enrichItems({ itemIds: ['item-a'] })
-      const lines = logged.filter(line => line.includes('mi.news-sentiment.body-success'))
-      expect(lines).toHaveLength(1)
-      expect(lines[0]).toContain('mi.news-sentiment.body-success')
+      expect(lines.filter(line => line.includes('mi.news-sentiment.body-success'))).toHaveLength(1)
     } finally {
-      console.log = original
+      setNewsSentimentLogSink(undefined)
     }
-    // 空库那天：0 条也要有一行。
     const empty: string[] = []
-    console.log = (...args: unknown[]) => { empty.push(String(args[0])) }
+    setNewsSentimentLogSink((_level, marker, fields) => { empty.push(`${marker} ${JSON.stringify(fields)}`) })
     try {
       const { service: enrichEmpty } = service({ items: [] })
       await enrichEmpty.enrichItems({})
       expect(empty.filter(line => line.includes('mi.news-sentiment.body-success'))).toHaveLength(1)
     } finally {
-      console.log = original
+      setNewsSentimentLogSink(undefined)
     }
   })
 
