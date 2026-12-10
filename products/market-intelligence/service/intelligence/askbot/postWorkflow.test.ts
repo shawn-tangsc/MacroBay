@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
 import { createPublishBoardStore } from '../store/publishBoardStore'
-import { GATE_QUESTION, createPostWorkflow, gateQuestion, QUESTION_TWO } from './postWorkflow'
+import { createPostWorkflow, isRefusal, postQuestion, QUESTION_TWO } from './postWorkflow'
 
-/** 发帖台：出稿闸（白名单，只有「能」才继续）→ 纯散文成稿 → 署名并入同一条 → 过程落库。 */
+/** 发帖台：一次问完（能出给正文、出不了回「不能：原因」）→ 投递 → 追问过程落库。 */
 function seeded() {
   const database = new DatabaseSync(':memory:')
   return { database, workLog: createWorkLogStore(database) }
@@ -35,19 +35,17 @@ function context(answers: readonly string[], overrides: Record<string, unknown> 
 const draft = '标题\n正文。'
 
 describe('发帖台（封闭提问，白名单：只有「能」才继续）', () => {
-  it('闸答「能」：走 Q1，一条消息（正文 + 末行署名），记录一行', async () => {
+  it('答正文：一条消息（正文原样），记录一行', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
-    const { ctx, asked, delivered, reported } = context(['能', draft, '过程：先判选题。'])
+    const { ctx, asked, delivered, reported } = context([draft, '过程：先判选题。'])
     await workflow(ctx as never)
 
-    // 闸必须把「这一单要写什么」一起交代过去，否则目标只能答「不能」——2026-12-10 真机每单都被正确驳回。
-    expect(asked[0]).toBe(gateQuestion('这条对持币的人意味着什么'))
+    // 一次问完：这一问必须把「要写什么」交代过去（2026-12-10 真机：不带素材时对方只能答不能）。
+    expect(asked[0]).toBe(postQuestion('这条对持币的人意味着什么'))
     expect(asked[0]).toContain('这条对持币的人意味着什么')
-    expect(asked[0].endsWith(GATE_QUESTION)).toBe(true)
-    expect(asked[1]).toContain('这是要发给读者的那一条')
-    expect(asked[1].includes('POST')).toBe(false)
-    expect(asked[2]).toBe(QUESTION_TWO)
+    expect(asked[0].includes('POST')).toBe(false)
+    expect(asked[1]).toBe(QUESTION_TWO)
     expect(reported).toHaveLength(0)
     expect(delivered).toHaveLength(1)
     expect(delivered[0]!.part).toBe('deliverable')
@@ -59,7 +57,7 @@ describe('发帖台（封闭提问，白名单：只有「能」才继续）', (
     expect(JSON.parse(String(row.payload_json)).processText).toBe('过程：先判选题。')
   })
 
-  it('闸答「不能」：零投递、零记录，回报 draft-rejected（原话）', async () => {
+  it('答「不能：原因」：零投递、零记录，回报 draft-rejected（原话）', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
     const { ctx, asked, delivered, reported } = context(['不能：选题不成立'])
@@ -70,32 +68,32 @@ describe('发帖台（封闭提问，白名单：只有「能」才继续）', (
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 0 })
   })
 
-  it('黑名单洞：答「不行／做不了／这单出不了／行吧」都不当稿子，零投递、零记录', async () => {
-    for (const answer of ['不行', '做不了', '这单出不了', '行吧']) {
-      const { database, workLog } = seeded()
-      const workflow = createPostWorkflow({ workLog, now: () => 0 })
-      const { ctx, delivered, reported } = context([answer])
-      await workflow(ctx as never)
-      expect(delivered, answer).toHaveLength(0)
-      expect(reported, answer).toEqual([{ code: 'draft-rejected', detail: answer }])
-      expect(database.prepare('select count(*) as c from mi_work_log').get(), answer).toEqual({ c: 0 })
-    }
+  it('只认首行「不能」：正文里提到「不能」不算拒绝', async () => {
+    const { workLog } = seeded()
+    const workflow = createPostWorkflow({ workLog, now: () => 0 })
+    const body = '这一版不能只看持仓。\n正文。'
+    const { ctx, delivered, reported } = context([body, '过程'])
+    await workflow(ctx as never)
+    expect(reported).toHaveLength(0)
+    expect(delivered[0]!.text).toBe(body)
+    expect(isRefusal('不能：选题不成立')).toBe(true)
+    expect(isRefusal(body)).toBe(false)
   })
 
-  it('闸答空：envelope-invalid，零投递、零记录', async () => {
+  it('答空：q1-empty，零投递、零记录', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
     const { ctx, delivered, reported } = context([''])
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
-    expect(reported).toEqual([{ code: 'envelope-invalid' }])
+    expect(reported).toEqual([{ code: 'q1-empty' }])
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 0 })
   })
 
   it('投递内容逐字等于成稿：没有署名、没有追加（改名副本也一样）', async () => {
     const { workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
-    const { ctx, delivered } = context(['能', draft, '过程'], { botName: '巳蛇 · 2026-12-10 05:42' })
+    const { ctx, delivered } = context([draft, '过程'], { botName: '巳蛇 · 2026-12-10 05:42' })
     await workflow(ctx as never)
     expect(delivered[0]!.text).toBe(draft)
     expect(delivered[0]!.text).not.toContain('——')
@@ -104,8 +102,8 @@ describe('发帖台（封闭提问，白名单：只有「能」才继续）', (
   it('同一 requestKey 重放：不重复问、不重复投、不新增行', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
-    await workflow(context(['能', draft, '过程']).ctx as never)
-    const second = context(['能', draft, '过程'])
+    await workflow(context([draft, '过程']).ctx as never)
+    const second = context([draft, '过程'])
     await workflow(second.ctx as never)
     expect(second.delivered).toHaveLength(0)
     expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 1 })
@@ -123,7 +121,7 @@ describe('留痕接线（真 store，不是 mock）', () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
-    const { ctx, delivered } = context(['能', draft, '过程：先判选题。'])
+    const { ctx, delivered } = context([draft, '过程：先判选题。'])
     await workflow(ctx as never)
 
     expect(delivered).toHaveLength(1)
@@ -145,9 +143,9 @@ describe('留痕接线（真 store，不是 mock）', () => {
   it('同一 requestKey 重放：四张表都不新增行', async () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
-    await createPostWorkflow({ workLog, board, now: () => 1_000 })(context(['能', draft, '过程']).ctx as never)
+    await createPostWorkflow({ workLog, board, now: () => 1_000 })(context([draft, '过程']).ctx as never)
     // 新实例 = 跨进程重放（进程内 handled 只挡同一实例）。
-    const second = context(['能', draft, '过程'])
+    const second = context([draft, '过程'])
     await createPostWorkflow({ workLog, board, now: () => 2_000 })(second.ctx as never)
 
     expect(second.delivered).toHaveLength(1)
@@ -172,7 +170,7 @@ describe('留痕接线（真 store，不是 mock）', () => {
         appendVersion: () => { throw new Error('disk full') }
       }
       const workflow = createPostWorkflow({ workLog, board: failing, now: () => 1_000 })
-      const { ctx, delivered } = context(['能', draft, '过程'])
+      const { ctx, delivered } = context([draft, '过程'])
       await workflow(ctx as never)
       expect(delivered).toHaveLength(1)
       expect(warns.join('\n')).toContain('"record":"absent"')

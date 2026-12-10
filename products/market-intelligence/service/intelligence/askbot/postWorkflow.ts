@@ -61,32 +61,27 @@ const titleOf = (draft: string): string => draft.split('\n').find((line) => line
  * 为什么不用「正文首行加标记」那套：那等于逼模型按我们的分类交结构化文本，用户已否过同类
  * 做法；这里只问一个封闭问题，分类依据是「我们问的那句」和「它回的那一个词」，不读散文。
  */
-export const GATE_QUESTION = [
-  '这一单能不能出稿？只能回一个「能」字，或回「不能」＋一句为什么，不要写成稿、不要交半稿。'
-].join('\n')
-
 /**
- * 出稿闸要把**这一单要写什么**一起交代过去（2026-12-10 真机）。
+ * 一次问完（用户 2026-12-10 定）：不再先问「能不能出稿」再问第二遍。
  *
- * 只问「能不能出稿」而不带素材，目标只能答「不能——没给要写的新闻条目，也没给可核的读数」，
- * 于是每一单都被正确驳回：闸没错，是问法漏了上下文。
+ * 原来的两问在真机上暴露两个问题：①把最容易的一步单独问一次，等于白烧一轮，还让对方
+ * 只回一个字；②第二问（真的写稿）经常被执行层 120 秒上限掐断，回来空串。
+ * 现在只问一次——能出就直接给正文，出不了就按约定形状回一句「不能：原因」。
  */
-export function gateQuestion(goal: string): string {
+export function postQuestion(goal: string): string {
   return [
     '这一单要出的是一篇能直接发给读者的帖子。读者原话与素材如下：',
     `「${goal}」`,
-    GATE_QUESTION
+    '能出稿：直接把正文写出来——第一行就是正文本身，纯文本，',
+    '不要写你的分析过程、判断依据、工作笔记或任何内部分节标题，也不要署名。',
+    '出不了这一单：只回一行「不能：<一句原因>」，不要写别的。'
   ].join('\n')
 }
 
-/** Q1：纯散文成稿，不加任何前缀、不带标记。 */
-export function questionOne(goal: string): string {
-  return [
-    `把这次要发的内容写出来：${goal}`,
-    '这是要发给读者的那一条——第一行就是正文本身。',
-    '不要写你的分析过程、判断依据、工作笔记或任何内部分节标题，也不要署名。',
-    '纯文本：不要星号、井号、分隔线或表格。'
-  ].join('\n')
+/** 否定的约定形状：首行以「不能」开头。只认这一种，不读散文。 */
+export function isRefusal(answer: string): boolean {
+  const first = answer.trim().split('\n')[0] ?? ''
+  return first.trimStart().startsWith('不能')
 }
 
 export const QUESTION_TWO = '另外，把这一稿的判断过程单独交我一份，不进正文；没有就回空。'
@@ -119,13 +114,10 @@ export function createPostWorkflow(input: Readonly<{
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
     }
 
-    // 出稿闸：**白名单**——只有答「能」才继续；其余一律按驳回（不投、不问 Q2、不写记录）。
-    // 为什么不用黑名单：黑名单会把「不行／做不了／这单出不了」当成稿子继续往下写，
-    // 最后把失败说明发到读者手机上；白名单最坏是漏发一条。空答＝没有可发布的输出，
-    // 与「驳回」分开（envelope-invalid）。原因原话进 detail，不改写。
-    let gate: string
+    // 一次问完：能出给正文，出不了按约定回「不能：原因」。
+    let answer: string
     try {
-      gate = (await context.ask(gateQuestion(context.goal))).trim()
+      answer = (await context.ask(postQuestion(context.goal))).trim()
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       if (message.includes('timeout')) return report('timeout')
@@ -134,22 +126,10 @@ export function createPostWorkflow(input: Readonly<{
       }
       throw error
     }
-    // 白名单：不是「能」就不写稿。空答单独一码（没有可发布的输出），其余按驳回、原因原话交回。
-    if (gate === '') return report('envelope-invalid')
-    if (gate !== '能') return report('draft-rejected', gate)
+    if (answer === '') return report('q1-empty')
+    if (isRefusal(answer)) return report('draft-rejected', answer)
+    const draft = answer
 
-    let draft: string
-    try {
-      draft = (await context.ask(questionOne(context.goal))).trim()
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      if (message.includes('timeout')) return report('timeout')
-      if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) {
-        return report('target-unavailable', message)
-      }
-      throw error
-    }
-    if (draft === '') return report('q1-empty')
 
     // 成稿**原样**投：不加署名、不加任何追加（用户 2026-12-10「署名是最没用的」）。
     const posted = await context.deliver(draft, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
