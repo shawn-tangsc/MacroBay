@@ -84,11 +84,6 @@ export function actorKeyOfBotName(botName: string): ZodiacActorKey | undefined {
   return asZodiacActorKey(byBase?.agentId)
 }
 
-/** 当前角色名（署名用）：不带「 · 时刻」的副本名。 */
-export function currentRoleNameOf(botName: string): string {
-  return botName.trim().split(' · ')[0]?.trim() ?? botName.trim()
-}
-
 function asZodiacActorKey(agentId: string | undefined): ZodiacActorKey | undefined {
   // 角色表的 agentId 就是这 12 个键；查一次闭集而不是直接断言，写错一个字母在这里就停。
   return agentId !== undefined && (zodiacActorKeys as readonly string[]).includes(agentId) ? agentId as ZodiacActorKey : undefined

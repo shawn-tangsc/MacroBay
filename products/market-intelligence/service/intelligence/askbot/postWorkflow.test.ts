@@ -6,10 +6,10 @@ import { createWorkLogStore } from '../store/workLogStore'
 import { createPostWorkflow, POST_WORKFLOW_MAX_ASKS, QUESTION_TWO } from './postWorkflow'
 
 /**
- * 巳蛇发帖台（§13.3）：程序驱动多轮问 —— Q1 拿成稿 → 投频道 → 署名一条 → Q2 追问过程 → 落库。
+ * 巳蛇发帖台（§13.3）：程序驱动多轮问 —— Q1 拿成稿 → 只投一条 → Q2 追问过程 → 落库。
  *
- * 守六件：问法决定哪段是成稿（不切分、不猜标记）、成稿逐字投、署名单独一条且不带时刻、
- * Q2 空最多再问一次后记 null、Q1 空不投半稿、同 requestKey 重放不重复投/不新增行。
+ * 守六件：问法决定哪段是成稿（不切分、不猜标记）、成稿逐字投且**只投一条**（不追加署名）、
+ * Q2 空最多再问一次后记 null、Q1 空不投半稿、驳回不投、同 requestKey 重放不重复投/不新增行。
  */
 function seeded() {
   const database = new DatabaseSync(':memory:')
@@ -39,7 +39,7 @@ function context(answers: readonly (string | Readonly<{ text: string; rejected: 
 }
 
 describe('巳蛇发帖台', () => {
-  it('Q1 成稿逐字投、署名单独一条（不带时刻）、过程进记录', async () => {
+  it('Q1 成稿逐字投且只投一条（不追加署名）、过程进记录', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
     const { ctx, asked, delivered } = context(['标题\n\n正文。', '过程：先判选题，再传导。'])
@@ -51,10 +51,10 @@ describe('巳蛇发帖台', () => {
     expect(asked[0]).toContain('这条对持币的人意味着什么')
     expect(asked[0]).toContain('这是要发给读者的那一条')
     expect(asked[1]).toBe(QUESTION_TWO)
-    // 两次投递都带来源标识：频道出口据此写 attempt 行，祖师爷才能按这条判断反查发没发。
+    // 用户 2026-12-10：「署名是最没用的」——成稿之外不再追加作者名/来源行，只投这一条。
+    // 投递带来源标识：频道出口据此写 attempt 行，祖师爷才能按这条判断反查发没发。
     expect(delivered).toEqual([
-      { text: '标题\n\n正文。', key: 'liuyao-post-1:post', source: { sourceType: 'askbot-post', sourceId: 'liuyao-post-1' } },
-      { text: '—— 巳蛇', key: 'liuyao-post-1:byline', source: { sourceType: 'askbot-post', sourceId: 'liuyao-post-1' } }
+      { text: '标题\n\n正文。', key: 'liuyao-post-1:post', source: { sourceType: 'askbot-post', sourceId: 'liuyao-post-1' } }
     ])
 
     const payload = JSON.parse(String((database.prepare('select payload_json from mi_work_log').get() as Record<string, unknown>).payload_json))
@@ -96,7 +96,7 @@ describe('巳蛇发帖台', () => {
     }
   })
 
-  it('驳回：原文原样交回报、留一条 refused 记录，不投不署名', async () => {
+  it('驳回：原文原样交回报、留一条 refused 记录，不投正文', async () => {
     const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 0 })
     const { ctx, reported, delivered } = context([{ text: '这单不能出，数据撑不住', rejected: true }])

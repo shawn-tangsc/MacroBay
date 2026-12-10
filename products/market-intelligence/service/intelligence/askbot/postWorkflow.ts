@@ -1,4 +1,4 @@
-import { writeAskBotWorkLog, currentRoleNameOf, type AskBotRecord } from './askBotWorkLogSink'
+import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
@@ -8,10 +8,12 @@ import type { WorkLogStore } from '../store/workLogStore'
  * 问几轮、投几次、推不推、怎么落，全在这一层——平台不解释这些。
  *
  * 流程（问法决定哪段是成稿，不靠标记、不切分、不猜）：
- * 1. Q1 派活：素材 + 意图 + 「这是要发给读者的那条」→ 回来的正文原样 `deliver`；
- * 2. 署名：成稿之后**另投一条**，内容只有一行「—— <当前角色名>」；成稿那条里不出现作者名；
- * 3. Q2 追问：「把判断过程单独交我一份，不进正文」→ 原文写进记录的 `processText`；
- * 4. 落库：`work_key=askbot:<requestKey>`，一行；写失败不影响已投出去的稿。
+ * 1. Q1 派活：素材 + 意图 + 「这是要发给读者的那条」→ 回来的正文原样 `deliver`（**只投这一条**）；
+ * 2. Q2 追问：「把判断过程单独交我一份，不进正文」→ 原文写进记录的 `processText`；
+ * 3. 落库：`work_key=askbot:<requestKey>`，一行；写失败不影响已投出去的稿。
+ *
+ * **不投署名**（用户 2026-12-10：「署名是最没用的」）：成稿之外不再追加任何作者名/来源行，
+ * 成稿正文里也不带作者名。读者看到的只有那一条正文。
  *
  * 边界：Q1 空 = 这单没有可发的输出（不投半稿）；Q2 空最多再追问一次，仍空记 `processText: null`；
  * 同一 requestKey 重放不新增行、不多投（本进程内一次 + 库唯一键两重）。
@@ -28,7 +30,7 @@ export type PostWorkflowContext = Readonly<{
    * 不许从文字里猜。
    */
   ask: (text: string) => Promise<string | Readonly<{ text: string; rejected: true }>>
-  /** 投一条到发起会话；`key` 用来区分两次投递（成稿 / 署名）的幂等。 */
+  /** 投一条到发起会话；`key` 用来区分同一单里的多次投递的幂等。 */
   deliver: (text: string, key: string, source: Readonly<{ sourceType: string; sourceId: string }>) => Promise<void>
   /**
    * 异常回报：发帖台**一条都不投**，把「哪一类 + 目标原话」交回平台，由祖师爷在频道里说。
@@ -96,7 +98,7 @@ export function createPostWorkflow(input: Readonly<{
       handled.add(context.requestKey)
 
       async function reportFailure(code: PostFailureCode, text?: string): Promise<PostWorkflowOutcome> {
-        // 异常路径：发帖台不投任何东西（成稿与署名只属于成功路径），把原因交回平台。
+        // 异常路径：发帖台不投任何东西（成稿只属于成功路径），把原因交回平台。
         try {
           await context.report(text === undefined ? { code } : { code, text })
         } catch {
@@ -114,10 +116,10 @@ export function createPostWorkflow(input: Readonly<{
         if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) return reportFailure('target-unavailable')
         throw error
       }
-      // 驳回：Q1 那句就是原因，原样交回报；不投、不署名、不问 Q2、不写记录行。
+      // 驳回：Q1 那句就是原因，原样交回报；不投、不问 Q2、不写记录行。
       if (typeof answer === 'object' && answer !== null && 'rejected' in answer && answer.rejected === true) {
         // 驳回留痕：一条 refused 记录（payload 的 deliverable 就是 Q1 原因原文，processText 为 null），
-        // 但**不投、不署名、不问 Q2**——要不要通知读者由平台按「有没有读者在等」决定。
+        // 但**不投、不问 Q2**——要不要通知读者由平台按「有没有读者在等」决定。
         try {
           writeAskBotWorkLog(input.workLog, {
             kind: 'post', status: 'refused', processText: null, deliverable: answer.text,
@@ -140,10 +142,7 @@ export function createPostWorkflow(input: Readonly<{
       } catch {
         return reportFailure('deliver-failed')
       }
-      // 2) 署名：单独一条，只有一行；用当前角色名，不带「 · 时刻」。
-      await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, `${context.requestKey}:byline`, sourceOf(context))
-
-      // 3) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
+      // 2) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
       let processText = textOf(await context.ask(QUESTION_TWO)).trim()
       let asks = 2
       if (processText === '' && asks < POST_WORKFLOW_MAX_ASKS) {
@@ -151,7 +150,7 @@ export function createPostWorkflow(input: Readonly<{
         processText = textOf(await context.ask(QUESTION_TWO)).trim()
       }
 
-      // 4) 落库：交付不等记录——写失败只记日志，不撤回、不重派。
+      // 3) 落库：交付不等记录——写失败只记日志，不撤回、不重派。
       const record: AskBotRecord = {
         kind: 'post',
         processText: processText === '' ? null : processText,

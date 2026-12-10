@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
-import { actorKeyOfBotName, currentRoleNameOf, writeAskBotWorkLog } from './askBotWorkLogSink'
+import { actorKeyOfBotName, writeAskBotWorkLog } from './askBotWorkLogSink'
 
 /**
  * `ask_bot` 记录写入（产品侧，§13.3）：过程与成稿**原样**进 `mi_work_log`，一行一次 ask。
@@ -66,8 +66,7 @@ describe('ask_bot 记录写入', () => {
     expect(warn).toHaveBeenCalledWith('askbot-record-actor-unmapped', expect.objectContaining({ botName: '不存在的角色 · 行当' }))
   })
 
-  it('改名副本能映射回角色；署名用当前名（不带时刻）', () => {
+  it('改名副本能映射回角色（「 · 时刻」前的角色名）', () => {
     expect(actorKeyOfBotName('巳蛇 · 05:42')).toBe('zodiac-snake')
-    expect(currentRoleNameOf('巳蛇 · 05:42')).toBe('巳蛇')
   })
 })
