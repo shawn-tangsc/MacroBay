@@ -1,3 +1,4 @@
+import { extractNewsBody } from './newsDocumentExtractor'
 import { join } from 'node:path'
 
 import type { IntelligenceModulePlatformHooks } from '../intelligenceModule'
@@ -105,6 +106,29 @@ export function createNewsSentimentServices(
   const enrichment = createNewsSentimentEnrichmentService({
     pipeline,
     store,
+    // ② 按标题搜同一件事的其它报道（用户 2026-12-10 三条路的第二条）：
+    // 用平台的搜索口（代理感知、供应商与授权由平台管），搜到取第一条链接、走与原文同一条抓取与抽取；
+    // **一次运行最多 1 次**由补正文服务内部保证，这里只负责这一次调用。
+    ...(hooks?.searchWeb === undefined
+      ? {}
+      : {
+          searchArticle: async ({ title }: { title: string }) => {
+            try {
+              const searched = await hooks.searchWeb!({ keywords: [title] })
+              const first = searched.results?.[0]?.url
+              if (first === undefined || !/^https?:\/\//iu.test(first)) return undefined
+              const response = await intelligenceHttpRequest(
+                { url: articleFetchUrl(first), method: 'GET', headers: articleFetchHeaders(first), cache: 'no-store', credentials: 'omit', timeoutMs: 15_000 },
+                { retryPolicy: { maxAttempts: 1 } }
+              )
+              if (response.status < 200 || response.status >= 300) return undefined
+              const extracted = extractNewsBody({ sourceId: 'search-result', html: response.bodyText })
+              return extracted.state === 'available' ? extracted.text : undefined
+            } catch {
+              return undefined
+            }
+          }
+        }),
     fetchArticle: async (url) => {
       const response = await intelligenceHttpRequest(
         {

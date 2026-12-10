@@ -73,6 +73,19 @@ describe('补正文的三条路', () => {
     expect(document?.failureCode).toContain('403')
   })
 
+  it('searches at most once per run, even when several items need it', async () => {
+    // 一次运行最多 1 次搜索（用户/Chief 2026-12-10）：第二条新闻不再搜，走列表摘要或失败。
+    let searches = 0
+    const items = [item({ itemId: 'a', url: 'https://x.test/a', summary: '' }), item({ itemId: 'b', url: 'https://x.test/b', summary: '' })]
+    const { service: enrich } = service({
+      items,
+      fetchArticle: async () => ({ status: 403, bodyText: '' }),
+      searchArticle: async () => { searches += 1; return undefined }
+    })
+    await enrich.enrichItems({ itemIds: ['a', 'b'] })
+    expect(searches).toBe(1)
+  })
+
   it('stops after two attempts — no third try on the same broken link', async () => {
     const store = createNewsSentimentSqliteStore(':memory:')
     const { service: enrich } = service({ store, fetchArticle: async () => ({ status: 500, bodyText: '' }) })

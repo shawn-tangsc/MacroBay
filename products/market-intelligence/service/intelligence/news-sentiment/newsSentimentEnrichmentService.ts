@@ -58,6 +58,8 @@ export function createNewsSentimentEnrichmentService(deps: {
             .slice(0, limit)
             .map((item) => item.itemId)
 
+      // 一次运行最多搜 1 次（用户/Chief 2026-12-10）：搜空了也要停，不许一条一条新闻各搜一次。
+      let searchedThisRun = false
       let processed = 0
       let available = 0
       let tooShort = 0
@@ -109,7 +111,8 @@ export function createNewsSentimentEnrichmentService(deps: {
           const response = await deps.fetchArticle(fetchUrl)
           if (response.status < 200 || response.status >= 300) {
             // 原文页打不开（403/500…）也走后两条路：搜索 → 列表摘要；都不行才落具名码。
-            const viaSearch = await searchFallback(deps, item)
+            const viaSearch = searchedThisRun ? undefined : await searchFallback(deps, item)
+            searchedThisRun = true
             if (viaSearch !== undefined) { deps.store.upsertDocument(viaSearch); available += 1; continue }
             const viaSummary = summaryFallback(item, url, existingDocument, deps.now())
             if (viaSummary !== undefined) { deps.store.upsertDocument(viaSummary); tooShort += 1; continue }
