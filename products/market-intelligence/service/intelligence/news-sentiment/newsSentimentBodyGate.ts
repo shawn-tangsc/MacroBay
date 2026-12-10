@@ -2,6 +2,7 @@ import type { NewsDocumentRecord } from '../schema/newsSentiment'
 import type { NewsSentimentStore } from './newsSentimentStore'
 import { isNewsBodyUsable } from './newsDocumentExtractor'
 import { logNewsSentimentScoring } from './newsSentimentScoringLog'
+import { triggerNewsSentimentEscalation } from './newsSentimentAutoAnalysisReader'
 
 /**
  * 评分前的正文闸（用户 2026-12-10）。
@@ -35,6 +36,13 @@ export function bodyGateFor(
     bodyState,
     ...(document?.failureCode === undefined ? {} : { failureCode: document.failureCode }),
     now
+  })
+  // 事件驱动：行写下来就排一次（扫描挂在盘口节拍上、且真机没在跑，只靠它会等到时新窗过期）。
+  // 不 await：评分这一轮不因排队失败而失败；失败由 trigger 自己落具名日志。
+  void triggerNewsSentimentEscalation({
+    itemId: item.itemId,
+    ...(item.publishedAt === undefined ? {} : { publishedAt: item.publishedAt }),
+    createdAt: now
   })
   // 具名日志留着：复盘时要能一眼看出「这条判断没做，是因为正文压根不在」。
   logNewsSentimentScoring({

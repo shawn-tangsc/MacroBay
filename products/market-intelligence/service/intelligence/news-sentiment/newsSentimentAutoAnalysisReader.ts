@@ -1,6 +1,6 @@
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
-import { newsSentimentTriggerKey } from '../analysis/newsSentimentTriggerPolicy'
+import { newsSentimentTriggerKey, type NewsSentimentEscalationRow } from '../analysis/newsSentimentTriggerPolicy'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 /** 退避行的账本键后缀（与 `requestSignalAnalysis` 写入时一致）。 */
@@ -77,6 +77,7 @@ export async function readNewsSentimentAutoAnalysis(
  * 没填上时**什么都不做**（扫描仍是兜底），不假装已排上。
  */
 let wiredTrigger: ((record: NewsSentimentRecord) => Promise<void>) | undefined
+let wiredEscalationTrigger: ((row: NewsSentimentEscalationRow) => Promise<void>) | undefined
 
 /**
  * 空窗期的待冲队列（2026-12-02 事故的修法）。
@@ -128,10 +129,45 @@ async function flushPendingNewsAnalysis(): Promise<void> {
   }
 }
 
+/**
+ * 正文缺失升级的**事件驱动**口（2026-12-11）。
+ *
+ * 为什么不能只靠扫描：扫描挂在盘口节拍上，真库里那个作业根本没在跑；而待升级行只在扫描时被读到，
+ * 于是「3 小时时新窗」还没走到，行就已经过期了。评分那一刻写下行就排一次，才追得上这个窗。
+ */
+export function setNewsSentimentEscalationTrigger(
+  trigger: (row: NewsSentimentEscalationRow) => Promise<void>
+): void {
+  wiredEscalationTrigger = trigger
+}
+
 /** 清掉口子与队列（只给用例用：同一进程里跑多组装配时避免互相串）。 */
 export function resetNewsSentimentAnalysisTrigger(): void {
   wiredTrigger = undefined
+  wiredEscalationTrigger = undefined
   pending.splice(0, pending.length)
+}
+
+/**
+ * 待升级行写下来那一刻调一次（事件驱动）。
+ *
+ * 排不上不许把评分这一轮判失败，也不许静默：留一条按 itemId 可查的具名诊断——那条升级下一次
+ * 扫描还能被读到，但时新窗可能已经过了，所以这条日志是它「本来该跑」的凭证。
+ */
+export async function triggerNewsSentimentEscalation(row: NewsSentimentEscalationRow): Promise<void> {
+  if (wiredEscalationTrigger === undefined) {
+    console.warn(JSON.stringify({ marker: 'MI_ANALYSIS_NEWS_ESCALATION_NOT_WIRED', itemId: row.itemId }))
+    return
+  }
+  try {
+    await wiredEscalationTrigger(row)
+  } catch (error) {
+    console.warn(JSON.stringify({
+      marker: 'MI_ANALYSIS_NEWS_ESCALATION_ENQUEUE_FAILED',
+      itemId: row.itemId,
+      error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+    }))
+  }
 }
 
 /**

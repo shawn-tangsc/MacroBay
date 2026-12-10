@@ -36,8 +36,9 @@ import {
 import { rebuildNewsSentimentStorage } from './news-sentiment/newsSentimentStoreRecovery'
 import { setNewsSentimentAnalysisRepository } from './news-sentiment/newsSentimentAutoAnalysisReader'
 import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from './news-sentiment/newsAnalysisBaselineStore'
-import { setNewsSentimentAnalysisTrigger } from './news-sentiment/newsSentimentAutoAnalysisReader'
-import { createNewsSentimentSignalQuery, newsSentimentSignalOf, newsSentimentSignalWindow } from './signals/newsSentimentSignals'
+import { setNewsSentimentAnalysisTrigger, setNewsSentimentEscalationTrigger } from './news-sentiment/newsSentimentAutoAnalysisReader'
+import { newsSentimentEventTriggers } from './news-sentiment/newsSentimentEventTriggers'
+import { createNewsSentimentSignalQuery } from './signals/newsSentimentSignals'
 import { newsSentimentSignalReaders } from './signals/newsSentimentSignalReaders'
 import { newsSentimentEscalationHandoff } from './signals/newsSentimentEscalationHandoff'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
@@ -459,15 +460,13 @@ export function createIntelligenceRuntimes(input: {
    * 去重按 story 键——同一条新闻再判一次是 `duplicate`，不会再排。
    * 15 分钟扫描保留，降级为「捞漏」（启动补捞、事件丢失兜底）。
    */
-  setNewsSentimentAnalysisTrigger(async (record) => {
-    const signal = newsSentimentSignalOf(record, {
-      asOf: record.scoredAt, enabledAt: newsAnalysisBaseline?.read()
-    })
-    if (signal === undefined) return
-    const [entry] = newsSentimentSignalWindow(signal)
-    if (entry === undefined) return
-    await marketAnalysisRuntime.requestSignalAnalysis({ signals: [entry], groupType: 'sentiment' })
+  const newsEventTriggers = newsSentimentEventTriggers({
+    requestAnalysis: request => marketAnalysisRuntime.requestSignalAnalysis(request),
+    enabledAt: () => newsAnalysisBaseline?.read(),
+    markEscalationHandled: (itemId, at) => newsSentimentExposure.store?.escalations.markHandled(itemId, at)
   })
+  setNewsSentimentAnalysisTrigger(newsEventTriggers.analysis)
+  setNewsSentimentEscalationTrigger(newsEventTriggers.escalation)
   /* 舆情这条腿：把「强到值得分析」的新闻喂进信号列表；闸不在这里，判据仍只有策略那一份。 */
   publicQueryService.addModuleSignalProducer(createNewsSentimentSignalQuery({
     // 判定行与待升级行两个读口：同一张库、同一条「库打不开就抛」的规矩，抽在 readers 一处。

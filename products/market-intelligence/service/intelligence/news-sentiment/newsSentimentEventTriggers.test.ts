@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
+import { newsSentimentEventTriggers } from './newsSentimentEventTriggers'
+
+/**
+ * 新闻线的两条事件驱动入口（2026-12-11 真库：待升级行 4 条一条没被处理）。
+ *
+ * 这里钉的都是「这条链会不会真的排出去」：
+ * - 判定那条按 scoredAt 判，`deep_read='yes'` 时即使强度只有 3 也要排；
+ * - 待升级那条按行自己的 createdAt 判，入队成功才标 handled；
+ * - 能力关着（`disabled`）时一条都不算排过，也不许标 handled。
+ */
+const record = (overrides: Partial<NewsSentimentRecord> = {}): NewsSentimentRecord => ({
+  itemId: 'item-1',
+  sourceId: 'binance-square-news',
+  publishedAt: '2026-12-11T04:40:00.000Z',
+  scoredAt: '2026-12-11T04:41:00.000Z',
+  polarity: 'bearish',
+  strength: 3,
+  confidence: 70,
+  symbols: ['BTC'],
+  reasonCode: 'r',
+  engine: 'model',
+  caveats: [],
+  storyKey: 'story:2026-12-11:item-1',
+  deepRead: 'yes',
+  ...overrides
+} as NewsSentimentRecord)
+
+const triggerRow = {
+  itemId: 'item-9',
+  publishedAt: '2026-12-11T04:40:00.000Z',
+  createdAt: '2026-12-11T04:41:00.000Z'
+}
+
+function harness(outcome: { state: string } = { state: 'queued' }) {
+  const requestAnalysis = vi.fn(async (_request: unknown) => outcome as never)
+  const markEscalationHandled = vi.fn()
+  const triggers = newsSentimentEventTriggers({
+    requestAnalysis,
+    enabledAt: () => '2026-12-01T00:00:00.000Z',
+    markEscalationHandled,
+    now: () => '2026-12-11T04:42:00.000Z'
+  })
+  return { triggers, requestAnalysis, markEscalationHandled }
+}
+
+describe('newsSentimentEventTriggers', () => {
+  it('queues a story the local model said is worth a deep read, at strength 3', async () => {
+    const { triggers, requestAnalysis } = harness()
+    await triggers.analysis(record())
+    expect(requestAnalysis).toHaveBeenCalledTimes(1)
+    expect(requestAnalysis.mock.calls[0]![0]).toMatchObject({ groupType: 'sentiment' })
+  })
+
+  it('refuses the same story when the model declined', async () => {
+    const { triggers, requestAnalysis } = harness()
+    await triggers.analysis(record({ deepRead: 'no' }))
+    expect(requestAnalysis).not.toHaveBeenCalled()
+  })
+
+  it('queues a pending escalation row and marks it handled once queued', async () => {
+    const { triggers, requestAnalysis, markEscalationHandled } = harness()
+    await triggers.escalation(triggerRow)
+    expect(requestAnalysis).toHaveBeenCalledTimes(1)
+    expect(markEscalationHandled).toHaveBeenCalledWith('item-9', '2026-12-11T04:42:00.000Z')
+  })
+
+  it('does not mark a row handled when the capability is off or the row is stale', async () => {
+    const disabled = harness({ state: 'disabled' })
+    await disabled.triggers.escalation(triggerRow)
+    expect(disabled.markEscalationHandled).not.toHaveBeenCalled()
+
+    const stale = harness()
+    await stale.triggers.escalation({ ...triggerRow, publishedAt: '2026-12-11T00:00:00.000Z' })
+    expect(stale.requestAnalysis).not.toHaveBeenCalled()
+    expect(stale.markEscalationHandled).not.toHaveBeenCalled()
+  })
+})

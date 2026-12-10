@@ -52,7 +52,7 @@ export function newsSentimentForAttempt(deps: Readonly<{
   at: string
   getRow: (id: string) => { changeHash: string } | undefined
   byStoryKey?: (storyKey: string, asOf: string) => NewsSentimentRecord | undefined
-}>): Readonly<Pick<NewsSentimentRecord, 'engine' | 'strength' | 'publishedAt' | 'storyKey'>> | 'missing' | undefined {
+}>): Readonly<Pick<NewsSentimentRecord, 'engine' | 'strength' | 'publishedAt' | 'storyKey' | 'deepRead'>> | 'missing' | undefined {
   if (deps.byStoryKey === undefined) return undefined
   const row = deps.getRow(deps.attemptLedgerId)
   if (row === undefined) return undefined
@@ -62,6 +62,9 @@ export function newsSentimentForAttempt(deps: Readonly<{
     engine: record.engine,
     strength: record.strength,
     publishedAt: record.publishedAt,
-    ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey })
+    ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey }),
+    // 升级闸的判据必须在投影里：少了它，闸门只能看见强度，把「模型说值得深读」的路全部退回强度判据
+    // （2026-12-11 真库：deep_read=yes、strength=3 的记录被判 sentiment-below-strength）。
+    ...(record.deepRead === undefined ? {} : { deepRead: record.deepRead })
   }
 }

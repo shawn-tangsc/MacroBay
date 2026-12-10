@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { latestNewsSentimentForFreeze } from './analysisAttemptVerdict'
+import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from './analysisAttemptVerdict'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 /**
@@ -45,5 +45,25 @@ describe('冻结取判定：没有账本行的手动路径', () => {
     expect(deps.latestNewsSentiment?.('item-1', '2026-12-07T02:33:00.000Z')).toBe(verdict)
     expect(byStoryKey).toHaveBeenCalledWith('story:2026-12-07:item-1', '2026-12-07T02:33:00.000Z')
     expect(fallback).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * 闸门读的那一份投影（2026-12-11 真库）：`deep_read=yes`、`strength=3` 的记录被写成
+ * `sentiment-below-strength`——因为投影只带了四个字段，`deepRead` 被丢掉，闸门只能看强度。
+ */
+describe('模块闸的投影：升级判据必须过桥', () => {
+  const row = (record: Partial<NewsSentimentRecord>) => newsSentimentForAttempt({
+    attemptLedgerId: 'mi-ledger-1',
+    at: '2026-12-11T04:45:00.000Z',
+    getRow: () => ({ changeHash: 'story:2026-12-11:item-1' }),
+    byStoryKey: () => ({ ...verdict, ...record }) as NewsSentimentRecord
+  })
+
+  it('carries deepRead through, so the gate can honour "worth a deep read"', () => {
+    expect(row({ strength: 3, deepRead: 'yes' })).toMatchObject({ strength: 3, deepRead: 'yes' })
+    expect(row({ deepRead: 'no' })).toMatchObject({ deepRead: 'no' })
+    // 缺字段时不许凭空造一个值：旧行该怎么回落由策略那层决定。
+    expect(row({})).not.toHaveProperty('deepRead')
   })
 })
