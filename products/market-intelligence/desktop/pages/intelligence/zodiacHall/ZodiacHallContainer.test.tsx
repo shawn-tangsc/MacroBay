@@ -45,6 +45,44 @@ async function flush(): Promise<void> {
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
 }
 
+describe('值班条：首挂取一次，列表增量时顺带刷新，读不到整条不显示', () => {
+  const dutyText = (key: string, params: Record<string, string | number> = {}): string => {
+    if (key === HALL_TEXT_KEYS.duty) return `祖师爷值班：今日 ${params.today} 条，最近 ${params.last}，失败 ${params.failed} 条`
+    return text(key, params)
+  }
+
+  it('有数 → 渲染三个数；无数据 → 整条不显示', async () => {
+    const ports = { list: async () => page([1]), subscribe: () => () => undefined, subscribeActivity: () => () => undefined, activity: async () => ({ revision: 1, items: [] }), statusSummary: async () => [] }
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    let calls = 0
+    await act(async () => {
+      root!.render(createElement(ZodiacHallContainer, {
+        ports, resolveText: dutyText, timeOf: () => '09:00',
+        dutyOf: async () => { calls += 1; return { state: 'available', duty: { today: 7, lastAt: null, failed: 2 } } }
+      }))
+    })
+    await flush()
+    expect(calls).toBe(1)
+    const bar = host.querySelector('.zodiac-hall__dutybar')
+    expect(bar, '有数时值班条必须出现').not.toBeNull()
+    expect(bar!.textContent).toContain('今日 7 条')
+    expect(bar!.textContent).toContain('失败 2 条')
+
+    act(() => root?.unmount()); host.remove(); root = undefined
+    host = document.createElement('div'); document.body.append(host); root = createRoot(host)
+    await act(async () => {
+      root!.render(createElement(ZodiacHallContainer, {
+        ports, resolveText: dutyText, timeOf: () => '09:00',
+        dutyOf: async () => ({ state: 'unavailable', reasonCode: 'simulated' })
+      }))
+    })
+    await flush()
+    expect(host.querySelector('.zodiac-hall__dutybar'), '读不到时不许画半截').toBeNull()
+  })
+})
+
 describe('殿容器：滚动时不动视口', () => {
   it('已在下面时来新记录：scrollTop 不变、浮「N 条新记录」；点它才回顶部', async () => {
     let handler: ((payload: unknown) => void) | undefined

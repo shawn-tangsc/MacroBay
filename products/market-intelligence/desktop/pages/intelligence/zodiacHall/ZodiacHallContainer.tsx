@@ -5,6 +5,7 @@ import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { useWorkLogFeed } from '../../../features/zodiac-hall/useWorkLogFeed'
 import type { WorkLogFeedPorts } from '../../../features/zodiac-hall/workLogFeed'
 import { createWorkLogFeedPorts, createWorkLogClient } from '../../../shared/ipc/workLogClient'
+import { createChannelDispatchDutyClient, type ChannelDispatchDutyResult } from '../../../shared/ipc/channelDispatchDutyClient'
 import { createOxDivisionClient } from '../../../shared/ipc/oxDivisionClient'
 import type { WorkLogActorStatus } from '../../../../contracts/workLog'
 import type { OxDivisionMember } from '../../../../contracts/oxDivision'
@@ -27,6 +28,8 @@ export type ZodiacHallContainerProps = Readonly<{
   /** 不传就用平台时钟格式（今天只给时间、跨天给日期+时间）。 */
   timeOf?: (iso: string) => string
   duty?: Readonly<{ today: number; lastAt: string | null; failed: number }> | null
+  /** 值班条读口（不传就用默认 IPC 客户端）；测试与嵌入方可注入。 */
+  dutyOf?: () => Promise<ChannelDispatchDutyResult>
   /**
    * 丑牛带的小弟（分组与组长由创建入口自动带上）。传了就直接用（夹具/嵌入方），
    * 不传就从只读 IPC 拉——**拉失败进「读取失败」态，不画成「还没有小弟」**。
@@ -36,9 +39,10 @@ export type ZodiacHallContainerProps = Readonly<{
 
 function defaultPorts() {
   const client = createWorkLogClient()
+  const dutyClient = createChannelDispatchDutyClient()
   const division = createOxDivisionClient()
   return { ...createWorkLogFeedPorts(client), statusSummary: client.statusSummary, detailOf: client.detail,
-    divisionMembers: division.members }
+    divisionMembers: division.members, dutyOf: dutyClient.summary }
 }
 
 export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactElement {
@@ -50,6 +54,9 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
   const [divisionMembers, setDivisionMembers] = useState<readonly OxDivisionMember[]>([])
   const [membersState, setMembersState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [activitySnapshot, setActivitySnapshot] = useState<WorkLogActivitySnapshot | null>(null)
+  /** 值班条三个数（只在首挂与列表增量时取，不轮询）。 */
+  const [duty, setDuty] = useState<Readonly<{ today: number; lastAt: string | null; failed: number }> | null>(null)
+  const lastSeqRef = useRef(0)
   const [detail, setDetail] = useState<WorkLogDetail | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
   const seenMaxSeq = useRef(0)
@@ -68,6 +75,25 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
       .catch(() => { if (alive) { setDivisionMembers([]); setMembersState('error') } })
     return () => { alive = false }
   }, [ports, props.divisionMembers])
+
+  // 值班条：首挂取一次；之后只在列表增量（seq 变大）时顺带刷新，不单独订阅、不轮询。
+  useEffect(() => {
+    if (props.duty !== undefined) return
+    const load = props.dutyOf ?? (ports as { dutyOf?: () => Promise<ChannelDispatchDutyResult> }).dutyOf
+    if (load === undefined) return
+    let alive = true
+    void load().then((result) => { if (alive && result.state === 'available') setDuty(result.duty) }).catch(() => undefined)
+    return () => { alive = false }
+  }, [ports, props.duty, props.dutyOf])
+  useEffect(() => {
+    if (props.duty !== undefined) return
+    const newest = feed.items[0]?.seq ?? 0
+    if (newest > 0 && lastSeqRef.current > 0 && newest > lastSeqRef.current) {
+      const load = props.dutyOf ?? (ports as { dutyOf?: () => Promise<ChannelDispatchDutyResult> }).dutyOf
+      void load?.().then((result) => { if (result.state === 'available') setDuty(result.duty) }).catch(() => undefined)
+    }
+    if (newest > lastSeqRef.current) lastSeqRef.current = newest
+  }, [feed.items, ports, props.duty, props.dutyOf])
 
   // 状态条与活动条：一次拉，活动事件到来时由 feed 里的快照带着更新。
   useEffect(() => {
@@ -111,7 +137,7 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
         feed={{ ...feed, pendingNewRecords: feed.unreadable ? feed.pendingNewRecords : newCount }}
         actors={actors}
         activity={activitySnapshot}
-        duty={props.duty ?? null}
+        duty={props.duty ?? duty}
         detail={detail}
         timeOf={timeOf}
         resolveText={props.resolveText}
