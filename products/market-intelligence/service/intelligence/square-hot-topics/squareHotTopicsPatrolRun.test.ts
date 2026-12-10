@@ -27,6 +27,11 @@ function answerWith(text: string): { ask: SquareHotTopicsAskPort; calls: ReturnT
   return { ask: calls as unknown as SquareHotTopicsAskPort, calls }
 }
 
+function failWith(code: string): { ask: SquareHotTopicsAskPort; calls: ReturnType<typeof vi.fn> } {
+  const calls = vi.fn(async () => ({ ok: false as const, code }))
+  return { ask: calls as unknown as SquareHotTopicsAskPort, calls }
+}
+
 describe('巡榜：无变化不叫申猴，有变化一轮只叫一次', () => {
   it('无变化且无值得深读 → 零调用、只落摘要', async () => {
     const store = createSquareHotTopicsStore(':memory:')
@@ -38,7 +43,7 @@ describe('巡榜：无变化不叫申猴，有变化一轮只叫一次', () => {
     expect(result).toMatchObject({ called: false, worthy: 0 })
     expect(calls).toHaveBeenCalledTimes(0)
     expect(store.listPatrolRounds()).toHaveLength(1)
-    expect(store.listPatrolRounds()[0]).toMatchObject({ agentCalled: false })
+    expect(store.listPatrolRounds()[0]).toMatchObject({ agentCalled: false, postWorthySnapshot: [] })
   })
 
   it('有值得深读 → 一轮一次调用，三段与发帖标记写回', async () => {
@@ -65,6 +70,24 @@ describe('巡榜：无变化不叫申猴，有变化一轮只叫一次', () => {
     expect(a.deepReadAt).toBe(NOW)
     const b = store.listTopicStates().find((state) => state.slug === 'B')!
     expect(b.postWorthy).not.toBe(true)
+    const round = store.listPatrolRounds()[0]!
+    expect(round.postWorthySnapshot).toHaveLength(1)
+    expect(round.postWorthySnapshot[0]).toMatchObject({ slug: 'A', reason: '资金流方向明确，读者关心。', importance: 4, marketImpact: true, rising: true })
+    expect(round.failureCode).toBeUndefined()
+  })
+
+  it('叫了申猴但没读出 → 落 failure_code，判读为空', async () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    store.replaceCapture(capture('2026-12-10T01:30:00.000Z', [{ rank: 3, tag: '#A', discussing: 100 }]))
+    store.replaceCapture(capture('2026-12-10T02:00:00.000Z', [{ rank: 1, tag: '#A', discussing: 220 }]))
+    store.applyTopicClassification({ slug: 'A', classification: { importance: 4, marketImpact: true }, interpretedState: 'none' })
+    const { ask } = failWith('model-timeout')
+    const result = await runSquareHotTopicsPatrol({ store, askAgent: ask, now: () => NOW })
+    expect(result.called).toBe(true)
+    const round = store.listPatrolRounds()[0]!
+    expect(round.failureCode).toBe('model-timeout')
+    expect(round.interpretation).toBeUndefined()
+    expect(round.postWorthySnapshot.map((entry) => entry.slug)).toContain('A')
   })
 })
 

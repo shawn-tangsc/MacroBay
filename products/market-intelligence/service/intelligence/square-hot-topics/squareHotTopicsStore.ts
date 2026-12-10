@@ -13,6 +13,7 @@ import {
   type SquareHotTopicClassifyState,
   type SquareHotTopicInterpretedState
 } from './squareHotTopicsLifecycle'
+import { createSquareHotTopicsPatrolStore } from './squareHotTopicsPatrolStore'
 
 /**
  * 热门话题的落库（用户 2026-12-06 定，30 分钟一次；2026-12-07 加热点线状态机）。
@@ -134,24 +135,6 @@ const CREATE_TABLE_SQL = `
   );
 `
 
-const CREATE_PATROL_SQL = `
-  create table if not exists square_hot_patrol (
-    at text primary key,
-    change_json text not null,
-    agent_called integer not null,
-    interpretation_zh text,
-    created_at text not null
-  );
-`
-
-const CREATE_DAILY_SQL = `
-  create table if not exists square_hot_daily_summary (
-    slot_key text primary key,
-    summary_zh text not null,
-    created_at text not null
-  );
-`
-
 const INSERT_SQL = `
   insert into square_hot_topic (
     captured_at, rank, topic_tag, topic_url, coin_symbol, coin_change, discussing_count, source_page,
@@ -167,8 +150,6 @@ export function createSquareHotTopicsStore(filePath: string) {
   const db: DatabaseSync = openSqliteDatabase(filePath)
   db.exec(CREATE_TABLE_SQL)
   ensureLifecycleColumns(db)
-  db.exec(CREATE_PATROL_SQL)
-  db.exec(CREATE_DAILY_SQL)
 
   /** 当前这份榜单的逐话题状态；旧行（新列为 NULL）按「见过的第一版」归一。 */
   /** 上一次抓取的话题 URL（`replaceCapture` 换榜前留存，供巡榜算「掉榜」）。 */
@@ -217,6 +198,8 @@ export function createSquareHotTopicsStore(filePath: string) {
       }]
     })
   }
+
+  const patrolStore = createSquareHotTopicsPatrolStore(db, () => previousTopicUrls)
 
   return {
     /**
@@ -354,88 +337,7 @@ export function createSquareHotTopicsStore(filePath: string) {
       }
     },
 
-    /** 上一次抓取的话题 URL（换榜前留存）；巡榜用它算「掉榜」。 */
-    previousTopicUrls(): readonly string[] {
-      return previousTopicUrls
-    },
-
-    /** 巡榜判读写回：三段解读、是否值得发帖、一句理由、深读时刻。 */
-    applyPatrolResult(input: {
-      slug: string
-      interpretation?: string
-      postWorthy?: boolean
-      postReason?: string
-      deepReadAt?: string
-    }): void {
-      if (input.interpretation !== undefined) {
-        db.prepare(`
-          update square_hot_topic
-          set interpretation_zh = ?, interpreted_state = 'done', interpreted_at = ?
-          where slug = ?
-        `).run(input.interpretation, input.deepReadAt ?? new Date().toISOString(), input.slug)
-      }
-      if (input.postWorthy !== undefined || input.postReason !== undefined || input.deepReadAt !== undefined) {
-        db.prepare(`
-          update square_hot_topic
-          set post_worthy = coalesce(?, post_worthy), post_reason = coalesce(?, post_reason),
-              deep_read_at = coalesce(?, deep_read_at)
-          where slug = ?
-        `).run(
-          input.postWorthy === undefined ? null : input.postWorthy ? 1 : 0,
-          input.postReason ?? null,
-          input.deepReadAt ?? null,
-          input.slug
-        )
-      }
-    },
-
-    /** 每轮巡榜一行：时间、变化摘要、是否叫了申猴、判读正文。 */
-    writePatrolRound(input: { at: string; change: unknown; agentCalled: boolean; interpretation?: string }): void {
-      db.prepare(`
-        insert or replace into square_hot_patrol (at, change_json, agent_called, interpretation_zh, created_at)
-        values (?, ?, ?, ?, ?)
-      `).run(input.at, JSON.stringify(input.change), input.agentCalled ? 1 : 0, input.interpretation ?? null, input.at)
-    },
-
-    listPatrolRounds(limit = 20): readonly Readonly<{
-      at: string
-      changeJson: string
-      agentCalled: boolean
-      interpretation?: string
-      createdAt: string
-    }>[] {
-      return (db.prepare(`
-        select at, change_json, agent_called, interpretation_zh, created_at
-        from square_hot_patrol order by at desc limit ?
-      `).all(limit) as Array<Record<string, unknown>>).map((row) => ({
-        at: String(row.at),
-        changeJson: String(row.change_json),
-        agentCalled: Number(row.agent_called) === 1,
-        ...(row.interpretation_zh == null ? {} : { interpretation: String(row.interpretation_zh) }),
-        createdAt: String(row.created_at)
-      }))
-    },
-
-    /** 每日三次综述按「本地日期+时段」唯一，重复触发只覆盖不新增。 */
-    writeDailySummary(input: { slotKey: string; summary: string; at: string }): void {
-      db.prepare(`
-        insert or replace into square_hot_daily_summary (slot_key, summary_zh, created_at) values (?, ?, ?)
-      `).run(input.slotKey, input.summary, input.at)
-    },
-
-    hasDailySummary(slotKey: string): boolean {
-      return db.prepare('select 1 as present from square_hot_daily_summary where slot_key = ?').get(slotKey) !== undefined
-    },
-
-    listDailySummaries(limit = 30): readonly Readonly<{ slotKey: string; summary: string; createdAt: string }>[] {
-      return (db.prepare(`
-        select slot_key, summary_zh, created_at from square_hot_daily_summary order by slot_key desc limit ?
-      `).all(limit) as Array<Record<string, unknown>>).map((row) => ({
-        slotKey: String(row.slot_key),
-        summary: String(row.summary_zh),
-        createdAt: String(row.created_at)
-      }))
-    }
+    ...patrolStore
   }
 }
 

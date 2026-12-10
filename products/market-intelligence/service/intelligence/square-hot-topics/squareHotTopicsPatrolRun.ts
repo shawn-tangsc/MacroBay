@@ -19,7 +19,21 @@ type PatrolStore = Readonly<{
     postReason?: string
     deepReadAt?: string
   }) => void
-  writePatrolRound: (input: { at: string; change: unknown; agentCalled: boolean; interpretation?: string }) => void
+  writePatrolRound: (input: {
+    at: string
+    change: unknown
+    agentCalled: boolean
+    interpretation?: string
+    postWorthySnapshot?: readonly Readonly<{
+      slug: string
+      topicTag: string
+      reason?: string
+      importance?: number
+      marketImpact?: boolean
+      rising?: boolean
+    }>[]
+    failureCode?: string
+  }) => void
   writeDailySummary: (input: { slotKey: string; summary: string; at: string }) => void
   hasDailySummary: (slotKey: string) => boolean
 }>
@@ -84,6 +98,37 @@ export function parsePatrolOutput(raw: string): readonly ParsedTopic[] {
   return parsed
 }
 
+/** 这一轮当时的「值得发帖」清单与判定依据（按轮次存，不拿今天的话题状态冒充历史）。 */
+function postWorthySnapshotOf(
+  states: readonly SquareHotTopicTopicState[],
+  reasonOf: (state: SquareHotTopicTopicState) => string | undefined
+): readonly Readonly<{
+  slug: string
+  topicTag: string
+  reason?: string
+  importance?: number
+  marketImpact?: boolean
+  rising?: boolean
+}>[] {
+  return states.filter((state) => deservesPostingOf(state)).map((state) => {
+    const reason = reasonOf(state)
+    let marketImpact = false
+    try {
+      marketImpact = (JSON.parse(state.classificationJson ?? '{}') as { marketImpact?: unknown }).marketImpact === true
+    } catch {
+      marketImpact = false
+    }
+    return {
+      slug: state.slug,
+      topicTag: state.topicTag,
+      ...(reason === undefined ? {} : { reason }),
+      ...(state.importance === undefined ? {} : { importance: state.importance }),
+      marketImpact,
+      rising: isRisingTopic(state)
+    }
+  })
+}
+
 export type SquareHotTopicsPatrolResult = Readonly<{
   change: ReturnType<typeof summarizeBoardChange>
   worthy: number
@@ -105,7 +150,12 @@ export async function runSquareHotTopicsPatrol(input: {
   const change = summarizeBoardChange(states, input.store.previousTopicUrls())
   const worthy = worthyTopics(states)
   if (!patrolNeeded(change, worthy)) {
-    input.store.writePatrolRound({ at, change, agentCalled: false })
+    input.store.writePatrolRound({
+      at,
+      change,
+      agentCalled: false,
+      postWorthySnapshot: postWorthySnapshotOf(states, (state) => state.postReason)
+    })
     input.log?.('info', 'Square hot topics patrol', {
       marker: 'mi.square-hot-topics.patrol', state: 'no-change', changed: false, worthy: worthy.length, called: false
     })
@@ -130,11 +180,17 @@ export async function runSquareHotTopicsPatrol(input: {
       })
     }
   }
+  const reasonByTag = new Map(parsed.map((entry) => [entry.tag, entry.reason]))
   input.store.writePatrolRound({
     at,
     change,
     agentCalled: true,
-    ...(result.ok ? { interpretation: result.text } : {})
+    ...(result.ok ? { interpretation: result.text } : {}),
+    postWorthySnapshot: postWorthySnapshotOf(states, (state) => {
+      const fromThisRound = reasonByTag.get(state.topicTag)
+      return fromThisRound === undefined ? state.postReason : fromThisRound
+    }),
+    ...(result.ok ? {} : { failureCode: result.code })
   })
   input.log?.(result.ok ? 'info' : 'warn', 'Square hot topics patrol', {
     marker: 'mi.square-hot-topics.patrol',
