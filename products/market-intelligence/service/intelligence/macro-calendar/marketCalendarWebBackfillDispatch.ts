@@ -274,9 +274,13 @@ async function dispatchRow(
     return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const })
   }
   if (reply.kind === 'no-means') {
-    // 没手段：这一次记清楚，**不排下一次**（`dueWebBackfill` 只取 pending）；24 小时收期时一并关掉。
-    database.prepare(`update ${EVENTS} set status = 'unavailable', last_result = 'no-means'
-      where value_key = ? and measure = ?`).run(row.valueKey, row.measure)
+    /**
+     * 没手段：这一次记清楚，**不排下一次**（`dueWebBackfill` 只取 pending）；24 小时收期时一并关掉。
+     * `last_result` 写**细分原因**（`host-hook-missing` / `search-disabled` / `not-authorized` /
+     * `provider-not-ready`），不再只有一个 `no-means`——2026-12-10 那次「永远 no-means」就是因为它。
+     */
+    database.prepare(`update ${EVENTS} set status = 'unavailable', last_result = ?
+      where value_key = ? and measure = ?`).run(reply.reason ?? 'no-means', row.valueKey, row.measure)
     recordWebBackfillAttempt(database, {
       valueKey: row.valueKey, measure: row.measure, attemptedAt, result: 'no-means', elapsedMs
     })

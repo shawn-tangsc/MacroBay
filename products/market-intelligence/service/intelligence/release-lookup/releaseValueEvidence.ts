@@ -57,8 +57,21 @@ export const releaseValueUnavailableReasons = [
   'fetched-at-invalid',
   'snippet-too-long',
   'conflicting-sources',
-  /** 联网检索没开 / 没授权 / 供应商没就绪：这不是「网上没有」，是这个能力此刻不能用。 */
+  /**
+   * 联网检索没开 / 没授权 / 供应商没就绪：这不是「网上没有」，是这个能力此刻不能用。
+   *
+   * 2026-12-10 起这四个具体档**分开记**（以前全折成 `not-enabled`，真机上「丑牛永远 no-means」
+   * 查了半天才定位到是装配没透传 `searchWeb`）：`last_result` 与日志里要能一眼看出是哪一档。
+   */
   'not-enabled',
+  /** 宿主没把平台的 `searchWeb` 透传进来（装配漏了一行）：产品侧最典型的接线错误。 */
+  'host-hook-missing',
+  /** 读者把联网检索关掉了。 */
+  'search-disabled',
+  /** 开着的，但读者还没点过那一次授权。 */
+  'not-authorized',
+  /** 开也授权了，但检索供应商这一刻没就绪。 */
+  'provider-not-ready',
   /** 检索这条路自己出错了（网络、供应商）。与「没找到」分开：一个该重试，一个该等有新内容。 */
   'search-error'
 ] as const

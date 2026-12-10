@@ -245,7 +245,9 @@ async function dispatchRow(
   if (reply.kind === 'no-means') {
     // 没有可用手段：不按小时重试，等开关/授权；记成 unavailable 而不是「查不到」。
     // `no-means` 不落殿：那不是一次取证（用户 2026-12-10 判据⑤）。
-    recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt, result: 'no-means' })
+    // `no-means` 也带细分原因（2026-12-10）：没接线 / 开关关 / 没授权 / 供应商没就绪，四档分开记。
+    recordWebMetadataAttempt(database, { eventKey: row.eventKey, field: row.field, attemptedAt,
+      result: 'no-means', detail: reply.reason })
     // 没有检索手段：队列停手（unavailable），实体记一次失败（它确实跑了一趟没成）。
     await settleMember('failed')
     return Object.freeze({ eventKey: row.eventKey, result: 'no-means' as const })

@@ -206,6 +206,25 @@ describe('检索口 → 调度认的三种结论（有值 / 网上没有 / 没�
     })
     expect(await notEnabled(request(), new AbortController().signal))
       .toMatchObject({ kind: 'no-means', reason: 'not-enabled' })
+    // 四档细分原因（2026-12-10）：都算「没手段」，但**理由原样带出去**，不许折成一个词。
+    for (const reason of ['host-hook-missing', 'search-disabled', 'not-authorized', 'provider-not-ready'] as const) {
+      const analyst = createWebBackfillAnalystFromLookup({
+        lookup: async () => ({ state: 'unavailable' as const, reason })
+      })
+      expect(await analyst(request(), new AbortController().signal), reason)
+        .toMatchObject({ kind: 'no-means', reason })
+    }
+  })
+
+  it('队列 `last_result` 写细分原因（不再是笼统的 no-means）', async () => {
+    const db = database()
+    const analyst = createWebBackfillAnalystFromLookup({
+      lookup: async () => ({ state: 'unavailable' as const, reason: 'host-hook-missing' as const })
+    })
+    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst: analyst })
+    expect(db.prepare(`select status, last_result from mi_calendar_web_backfill where measure = 'actual'`).get())
+      .toMatchObject({ status: 'unavailable', last_result: 'host-hook-missing' })
+    db.close()
   })
 })
 

@@ -198,6 +198,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     deleteAgentSessions: deps.deleteAgentSessions,
     updateAgent: deps.updateAgent,
     isWebSearchProviderReady: deps.isWebSearchProviderReady,
+    // 平台只读搜索透传（2026-12-10 真因：以前没转，丑牛取证永远 no-means）；deps 没给就不带这个键。
+    ...(deps.searchWeb === undefined ? {} : { searchWeb: deps.searchWeb }),
     // 通知运行时是平台单例，等用的时候再取：装配完成在注册产品服务之后。
     submitNotification: async (request) => getNotificationRuntime().submit(request),
     // 读者点「推送到手机」时走这条：平台只重投那一条已有记录，不新建、不改内容。
@@ -358,7 +360,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     webMetadataAnalyst,
     releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrideStore,
     releaseTimeOverrideCache: macroCalendarBackend.releaseTimeOverrides,
-    // 小弟实体只建一份（上一处那个实例）：作业与只读 IPC 共用，两个缓存写同一个文件会互相盖掉。
     divisionMembers: oxDivisionMembers
   })
   const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
@@ -537,7 +538,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   registerMacroEconomicCalendarIpc(auditedRegister, macroCalendarBackend.repository, macroCalendarBackend.manualBlsIcs, macroCalendarProviderSettings, {
     ...macroCalendarBackend,
-    // 手动补采（读者按一下 → 进自动那条队列）：同一本库、同一个时钟口；不接就不注册这三个方法。
     calendarBackfill: { database: macroCalendarBackend.storage.database, now: () => new Date(), members: oxDivisionMembers }
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
     { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), readModel: () => intelligenceModule.marketAnalysisRuntime.getSettings(), ...(deps.log === undefined ? {} : { log: deps.log }) }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log, pushUpcomingToPhone)

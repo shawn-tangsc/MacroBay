@@ -26,6 +26,7 @@ export function wireWebMetadataAnalyst(
   })
   return createWebMetadataAnalystFromSearch(access === undefined ? {} : {
     searchWeb: access.searchWeb,
-    enabled: access.enabled
+    enabled: access.enabled,
+    refusal: access.refusal
   })
 }

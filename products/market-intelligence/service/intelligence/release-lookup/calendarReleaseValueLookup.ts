@@ -44,6 +44,8 @@ export type CalendarReleaseValueLookupDeps = Readonly<{
   searchWeb?: ReleaseValueSearchPort
   /** 开关 + 授权 + 供应商就绪，由调用方合成一个判断；每个期望都重判（长跑里可能被关掉）。 */
   enabled?: () => Promise<boolean>
+  /** `enabled()` 为 false 时**具体是哪一档**（开关关 / 没授权 / 供应商没就绪 / 没接线）。 */
+  disabledReason?: () => Promise<ReleaseValueUnavailableReason | undefined>
   now?: () => string
 }>
 
@@ -128,7 +130,10 @@ export function createCalendarReleaseValueLookup(
 
   return async (expectation) => {
     if (deps.searchWeb === undefined) return unavailable('not-enabled')
-    if (deps.enabled !== undefined && !(await deps.enabled())) return unavailable('not-enabled')
+    if (deps.enabled !== undefined && !(await deps.enabled())) {
+      // 细分原因（2026-12-10）：以前四种处境全记 `not-enabled`，真机上分不清是没接线还是没授权。
+      return unavailable((await deps.disabledReason?.()) ?? 'not-enabled')
+    }
 
     const keyword = releaseValueSearchKeyword(expectation)
     let results: Readonly<{ title?: string; url: string; content: string }>[]

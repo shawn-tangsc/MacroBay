@@ -130,6 +130,11 @@ export function dueWebMetadata(database: DatabaseSync, nowMs: number): readonly 
 export function recordWebMetadataAttempt(database: DatabaseSync, input: Readonly<{
   eventKey: string; field: WebMetadataField; attemptedAt: string
   result: WebMetadataResult; domain?: string; sourceUrl?: string; snippet?: string; fetchedAt?: string
+  /**
+   * `last_result` 写成这一句（缺省＝`result`）：`no-means` 要把细分原因带进来
+   * （没接线 / 开关关 / 没授权 / 供应商没就绪），否则队列里只看得到一个笼统的 `no-means`。
+   */
+  detail?: string
 }>): void {
   ensureWebMetadataTable(database)
   /**
@@ -152,7 +157,8 @@ export function recordWebMetadataAttempt(database: DatabaseSync, input: Readonly
       source_url = coalesce(?, source_url), fetched_at = coalesce(?, fetched_at),
       snippet = coalesce(?, snippet), next_attempt_at = ?
     where event_key = ? and field = ?`)
-    .run(stops, input.attemptedAt, exhausted ? 'attempts-exhausted' : input.result, input.domain ?? null, input.sourceUrl ?? null,
+    .run(stops, input.attemptedAt, exhausted ? 'attempts-exhausted' : (input.detail ?? input.result),
+      input.domain ?? null, input.sourceUrl ?? null,
       input.fetchedAt ?? null, input.snippet ?? null, nextAttemptAt, input.eventKey, input.field)
 }
 

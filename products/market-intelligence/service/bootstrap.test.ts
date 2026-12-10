@@ -19,6 +19,7 @@ import { createProductIpcRegistry } from '@platform/desktop/ipc/productIpcRegist
 import { getBlsApiCompatibilityProbe, registerServices } from './bootstrap'
 import type { ProductBootstrapDependencies } from './bootstrap'
 import { getIntelligenceModule, resetIntelligenceModuleForTests } from './intelligence/intelligenceModule'
+import { getModulePlatformHooks } from './intelligence/intelligenceModuleEnvironment'
 import { marketIntelligenceProductManifest } from '../product.manifest'
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '../contracts/macro/economicCalendarQueryContracts'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../contracts/marketAnalysisIpcContracts'
@@ -111,6 +112,32 @@ describe('market-intelligence product bootstrap', () => {
       // 模块没有 dispose（历史上那行是可选的空调用）；清场用既有的测试重置入口。
       resetIntelligenceModuleForTests()
     }
+  })
+
+  /**
+   * **平台的只读检索必须透传进模块 hooks**（2026-12-10 真因）：以前只转了「供应商就绪」这一个判断，
+   * `searchWeb` 一次都没进来，`releaseSearchAccessFromHooks` 永远走「宿主没给口子」，
+   * 丑牛取证每一条都记 `no-means`、一个检索请求都没发（attempt.elapsed_ms 0~1ms）。
+   * 红证：去掉 bootstrap 里那一行 spread → 第一半红（`expect(hooks.searchWeb).toBe(searchWeb)`）。
+   */
+  it('passes the platform searchWeb into the module hooks, and leaves the key out when deps has none', () => {
+    resetTempDir()
+    const searchWeb = vi.fn(async () => ({ results: [] }))
+    bootServices({ register: vi.fn(), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
+      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
+      searchWeb, getTimeZone: () => 'Asia/Shanghai' })
+    try {
+      expect(getModulePlatformHooks()?.searchWeb).toBe(searchWeb)
+    } finally { resetIntelligenceModuleForTests() }
+
+    resetTempDir()
+    bootServices({ register: vi.fn(), jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
+      registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
+      getTimeZone: () => 'Asia/Shanghai' })
+    try {
+      // 没给就不带这个键（不要写 undefined 键）。
+      expect(getModulePlatformHooks() === undefined || !('searchWeb' in (getModulePlatformHooks()!))).toBe(true)
+    } finally { resetIntelligenceModuleForTests() }
   })
 
   it('hands the analysis timeline the calendar broadcast column, so a broadcast can reach the hall', async () => {

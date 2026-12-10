@@ -31,9 +31,21 @@ export type ReleaseValueLookupSettingsView = Readonly<{
  * 检索口 + 「此刻能不能用」这两件一起给。**开关判断只写在这里一处**：值回补与时间补齐用的是同一份
  * 联网设置，各写一套迟早一边放行一边拦住（用户 2026-12-10：时间补齐与值回补同一套 hooks）。
  */
+/** 「此刻不能发」的四档（写进队列 `last_result` 与日志）：不许再一律记 `no-means`。 */
+export const releaseSearchAbsenceReasons = [
+  'host-hook-missing', 'search-disabled', 'not-authorized', 'provider-not-ready'
+] as const
+export type ReleaseSearchAbsenceReason = typeof releaseSearchAbsenceReasons[number]
+
 export type ReleaseSearchAccess = Readonly<{
   searchWeb: ReleaseValueSearchPort
   enabled: () => Promise<boolean>
+  /**
+   * **现在为什么不能发**：`undefined`＝能发；否则是上面四档之一。
+   * 开关/授权/供应商都在请求那一刻现读（读者可能刚改），所以是函数不是值。
+   * `host-hook-missing` 在装配时就能定，那种情况本函数直接返回 `undefined`（见下）。
+   */
+  refusal: () => Promise<ReleaseSearchAbsenceReason | undefined>
 }>
 
 export function releaseSearchAccessFromHooks(input: Readonly<{
@@ -41,17 +53,21 @@ export function releaseSearchAccessFromHooks(input: Readonly<{
   getSettingsView: () => Promise<ReleaseValueLookupSettingsView>
 }>): ReleaseSearchAccess | undefined {
   const searchWeb = input.hooks?.searchWeb
+  // 宿主没给口子：装配层就能定性（`host-hook-missing`），不必等到请求那一刻。
   if (searchWeb === undefined) return undefined
+  const refusal = async (): Promise<ReleaseSearchAbsenceReason | undefined> => {
+    const view = await input.getSettingsView()
+    if (!view.settings.webSearchEnabled) return 'search-disabled'
+    // 授权是「读者点过那一次同意」；没有授权记录就是没有，不许默认放行。
+    if (Boolean(view.settings.webSearchAuthorizedAt) === false) return 'not-authorized'
+    const ready = input.hooks?.isWebSearchProviderReady
+    if (ready !== undefined && !(await ready())) return 'provider-not-ready'
+    return undefined
+  }
   return Object.freeze({
     searchWeb: searchPortFromPlatform(searchWeb),
-    enabled: async () => {
-      const view = await input.getSettingsView()
-      if (!view.settings.webSearchEnabled) return false
-      // 授权是「读者点过那一次同意」；没有授权记录就是没有，不许默认放行。
-      if (Boolean(view.settings.webSearchAuthorizedAt) === false) return false
-      const ready = input.hooks?.isWebSearchProviderReady
-      return ready === undefined ? true : ready()
-    }
+    enabled: async () => (await refusal()) === undefined,
+    refusal
   })
 }
 
@@ -65,10 +81,21 @@ export function createReleaseValueLookupFromHooks(input: Readonly<{
   now?: () => string
 }>): CalendarReleaseValueLookup | undefined {
   const access = releaseSearchAccessFromHooks(input)
-  if (access === undefined) return undefined
+  /**
+   * 宿主没给口子时**不再返回 `undefined`**（那会让调用方只能记一个笼统的 `no-means`）：
+   * 给一支「一调就答 `host-hook-missing`」的 lookup，理由原样进审计。
+   */
+  if (access === undefined) {
+    return createCalendarReleaseValueLookup({
+      searchWeb: async () => { throw new Error('release-search-host-hook-missing') },
+      enabled: async () => false,
+      disabledReason: async () => 'host-hook-missing'
+    })
+  }
   return createCalendarReleaseValueLookup({
     searchWeb: access.searchWeb,
     enabled: access.enabled,
+    disabledReason: access.refusal,
     ...(input.now === undefined ? {} : { now: input.now })
   })
 }

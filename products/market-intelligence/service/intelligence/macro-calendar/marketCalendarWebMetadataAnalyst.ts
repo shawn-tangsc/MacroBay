@@ -34,6 +34,8 @@ export type WebMetadataAnalystDeps = Readonly<{
   searchWeb?: ReleaseValueSearchPort
   /** 开关 / 授权 / 供应商就绪；每一拍重判（长跑里可能被关掉）。 */
   enabled?: () => Promise<boolean>
+  /** `enabled()` 为 false 时**具体是哪一档**（写进 `no-means` 的 reason，别再笼统一个词）。 */
+  refusal?: () => Promise<import('../release-lookup/releaseValueLookupPort').ReleaseSearchAbsenceReason | undefined>
   /** 检索词里的指标名：优先英文全名（官方页是英文），没有就用码。 */
   nameOf?: (metricKey: string) => string | undefined
   now?: () => string
@@ -150,7 +152,8 @@ export function createWebMetadataAnalystFromSearch(deps: WebMetadataAnalystDeps)
   return async (request) => {
     if (deps.searchWeb === undefined) return reply({ kind: 'no-means', reason: 'no-means' })
     if (deps.enabled !== undefined && !(await deps.enabled())) {
-      return reply({ kind: 'no-means', reason: 'not-enabled' })
+      // 细分原因（2026-12-10）：开关关 / 没授权 / 供应商没就绪，三者分开记。
+      return reply({ kind: 'no-means', reason: (await deps.refusal?.()) ?? 'not-enabled' })
     }
     let results: Readonly<{ url: string; content: string }>[]
     try {

@@ -22,9 +22,14 @@ export const webBackfillLookupPolicy: WebBackfillLookupPolicy = Object.freeze({
   metricNameOf: (metricKey) => nameForMetricKey(metricKey)?.enFull
 })
 
-/** 「没有可用手段」的那两种：宿主没给口子、或开关/授权/供应商不到位。 */
-const isNoMeans = (reason: ReleaseValueUnavailableReason): boolean =>
-  reason === 'not-enabled'
+/**
+ * 「没有可用手段」的那几档：宿主没给口子（`host-hook-missing`）、开关关、没授权、供应商没就绪。
+ * 四档**分开记**（2026-12-10）：以前全折成一个 `no-means`，真机上「丑牛永远 no-means」查不出原因。
+ */
+const noMeansReasons: readonly ReleaseValueUnavailableReason[] = [
+  'not-enabled', 'host-hook-missing', 'search-disabled', 'not-authorized', 'provider-not-ready'
+]
+const isNoMeans = (reason: ReleaseValueUnavailableReason): boolean => noMeansReasons.includes(reason)
 
 export function createWebBackfillAnalystFromLookup(input: Readonly<{
   lookup: CalendarReleaseValueLookup | undefined
