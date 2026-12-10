@@ -6,6 +6,9 @@ import {
   parseWebBackfillJson, type CalendarWebBackfillByMeasure, type CalendarWebBackfillMeasure
 } from './macroCalendarWebBackfillValues'
 import { calendarStandardTablePolicy, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import {
+  consensusBackfillDurations, nextConsensusAttemptAt, remainingAttempts, valueBackfillDurations
+} from './calendarTaskDurations'
 
 /**
  * **网上回补待跑表**（用户 2026-12-07）。
@@ -21,23 +24,26 @@ import { calendarStandardTablePolicy, upsertCalendarStandardRow } from './market
  *    以后放范围时能看出被挡了多少；自由文本进不了这一列。
  */
 
+/**
+ * 值/共识回补的**时间口径**：数值全部来自 `calendarTaskDurations`（唯一一处定义），
+ * 这里只给「本任务用哪一段」，不再写死任何一个数。
+ */
 export const webBackfillScope = Object.freeze({
   /** 只有美国进队（用户 2026-12-08）。 */
   countryCode: 'US',
   /** 经济指标首跳：发布 + 10 分钟。 */
-  indicatorDelayMs: 10 * 60 * 1_000,
+  indicatorDelayMs: valueBackfillDurations.indicatorStartAfterMs,
   /** 央行活动 / 金融事件首跳：发布 + 5 分钟。 */
-  eventDelayMs: 5 * 60 * 1_000,
+  eventDelayMs: valueBackfillDurations.eventStartAfterMs,
   /** 没找到就每小时再试。 */
-  retryIntervalMs: 60 * 60 * 1_000,
+  retryIntervalMs: valueBackfillDurations.intervalMs,
+  /** 最多 6 次尝试（Chief 2026-12-10）。 */
+  maximumAttempts: valueBackfillDurations.maximumAttempts,
   /** 超过 24 小时（从发布时刻算）放弃。 */
-  cutoffMs: 24 * 60 * 60 * 1_000,
-  /**
-   * **共识（预期）的窗口与上面三档不同**（用户 2026-12-10 拍板）：发布前 24 小时就开始找，
-   * 发布后 10 分钟停。预期是「发布之前要有」的东西，按「发布后再补」的窗口找它永远晚一步。
-   */
-  consensusLeadMs: 24 * 60 * 60 * 1_000,
-  consensusTailMs: 10 * 60 * 1_000
+  cutoffMs: valueBackfillDurations.deadlineAfterMs,
+  /** 共识的窗口：发布前 24 小时起、发布后 10 分钟止。 */
+  consensusLeadMs: consensusBackfillDurations.leadMs,
+  consensusTailMs: consensusBackfillDurations.tailAfterReleaseMs
 })
 
 /** 被挡的原因：**闭集**，只有这五个（写进 `last_result` / 审计，不用自由文本）。 */
@@ -193,8 +199,8 @@ export function dueWebBackfill(database: DatabaseSync, nowMs: number): readonly 
   // **列名到字段名的翻译只在这里**：直接 `as WebBackfillRow` 会拿到 snake_case 的键，
   // 上一版就是这么写的——调用方读 `row.valueKey` 得到 undefined，绑定 SQLite 参数当场抛错。
   return (database.prepare(`select value_key, event_key, release_at, measure, status, attempts, next_attempt_at
-    from ${EVENTS} where status = 'pending' and next_attempt_at <= ? and release_at >= ?
-    order by release_at asc, next_attempt_at asc`).all(now, cutoff) as Record<string, unknown>[]).map((row) =>
+    from ${EVENTS} where status = 'pending' and next_attempt_at <= ? and release_at >= ? and attempts < ?
+    order by release_at asc, next_attempt_at asc`).all(now, cutoff, webBackfillScope.maximumAttempts) as Record<string, unknown>[]).map((row) =>
     Object.freeze({
       valueKey: String(row.value_key), eventKey: String(row.event_key), releaseAt: String(row.release_at),
       measure: String(row.measure) as WebBackfillRow['measure'],

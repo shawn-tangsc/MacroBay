@@ -215,3 +215,28 @@ describe('一次取证：殿页面（工作日志）与薄索引各一行', () =
     database.close()
   })
 })
+
+/**
+ * **时间补齐也最多 6 次**（Chief 2026-12-10 时长表）：第 6 次失败之后不再排，
+ * 标 `unavailable` + `attempts-exhausted`。红证：去掉 `recordWebMetadataAttempt` 里那段次数判断
+ * → 队列还留在 pending（用例红）。
+ */
+describe('时间补齐：6 次用完就停', () => {
+  it('第 6 次失败之后：状态转 unavailable、原因是 attempts-exhausted、不再排时间', async () => {
+    const database = openDatabase()
+    const { store } = memoryStore()
+    const askAnalyst = vi.fn(async () => ({ kind: 'not-found' as const }))
+    // 表由第一拍建出来：先跑一拍（把两条候选入队、派掉一条），再连打到用满 6 次。
+    // 每拍把重试时间拨到当下——真实时钟下它们本来就是每小时一次，这里不睡。
+    for (let round = 0; round < 6; round += 1) {
+      await runWebMetadataTick(database, { store, askAnalyst, now: () => new Date('2026-12-09T12:00:00.000Z') })
+      database.prepare(`update mi_calendar_web_metadata set next_attempt_at = '2026-12-09T12:00:00.000Z'
+        where status = 'pending'`).run()
+    }
+    const row = database.prepare(`select status, last_result from mi_calendar_web_metadata`).get() as
+      { status: string; last_result: string }
+    expect(row).toMatchObject({ status: 'unavailable', last_result: 'attempts-exhausted' })
+    expect(askAnalyst).toHaveBeenCalledTimes(6)
+    database.close()
+  })
+})

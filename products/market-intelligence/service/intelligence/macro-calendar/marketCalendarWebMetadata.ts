@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
+import { releaseTimeBackfillDurations } from './calendarTaskDurations'
 
 /**
  * **事件属性的网上补齐队列表**（Chief 契约 §3/§6.2，用户 2026-12-10）。
@@ -19,11 +20,13 @@ import type { MacroCalendarReleaseTimeOverrideStore } from './macroCalendarRelea
 export const webMetadataPolicy = Object.freeze({
   table: 'mi_calendar_web_metadata',
   /** 入队提前量：太早查到也可能改期。 */
-  leadMs: 7 * 24 * 60 * 60 * 1_000,
+  leadMs: releaseTimeBackfillDurations.leadMs,
   /** 重试间隔（每小时）。 */
-  retryIntervalMs: 60 * 60 * 1_000,
+  retryIntervalMs: releaseTimeBackfillDurations.intervalMs,
+  /** 每次任务最多试几次（时长表：6 次）。 */
+  maximumAttempts: releaseTimeBackfillDurations.maximumAttempts,
   /** 入队后最多试多久。 */
-  giveUpAfterMs: 24 * 60 * 60 * 1_000
+  giveUpAfterMs: releaseTimeBackfillDurations.giveUpAfterEnqueueMs
 })
 
 export const webMetadataFields = ['release-time', 'official-source'] as const
@@ -129,8 +132,19 @@ export function recordWebMetadataAttempt(database: DatabaseSync, input: Readonly
   result: WebMetadataResult; domain?: string; sourceUrl?: string; snippet?: string; fetchedAt?: string
 }>): void {
   ensureWebMetadataTable(database)
-  const stops = input.result === 'found' ? 'found' : input.result === 'no-means' ? 'unavailable' : 'pending'
-  const nextAttemptAt = input.result === 'found' || input.result === 'no-means'
+  /**
+   * **次数用完即停**（Chief 2026-12-10 时长表）：`found` 收工、`no-means` 停手（不占次数），
+   * 其余失败按小时重排，但用满 `maximumAttempts` 之后不再排——标 `unavailable` + `attempts-exhausted`。
+   */
+  const current = (database.prepare(`select attempts from ${webMetadataPolicy.table}
+    where event_key = ? and field = ?`).get(input.eventKey, input.field) as { attempts?: number } | undefined)?.attempts ?? 0
+  const triesAfterThis = Number(current) + 1
+  const exhausted = input.result !== 'found' && input.result !== 'no-means' &&
+    triesAfterThis >= webMetadataPolicy.maximumAttempts
+  const stops = input.result === 'found' ? 'found'
+    : input.result === 'no-means' ? 'unavailable'
+      : exhausted ? 'unavailable' : 'pending'
+  const nextAttemptAt = input.result === 'found' || input.result === 'no-means' || exhausted
     ? input.attemptedAt
     : new Date(Date.parse(input.attemptedAt) + webMetadataPolicy.retryIntervalMs).toISOString()
   database.prepare(`update ${webMetadataPolicy.table} set status = ?, attempts = attempts + 1,
@@ -138,7 +152,7 @@ export function recordWebMetadataAttempt(database: DatabaseSync, input: Readonly
       source_url = coalesce(?, source_url), fetched_at = coalesce(?, fetched_at),
       snippet = coalesce(?, snippet), next_attempt_at = ?
     where event_key = ? and field = ?`)
-    .run(stops, input.attemptedAt, input.result, input.domain ?? null, input.sourceUrl ?? null,
+    .run(stops, input.attemptedAt, exhausted ? 'attempts-exhausted' : input.result, input.domain ?? null, input.sourceUrl ?? null,
       input.fetchedAt ?? null, input.snippet ?? null, nextAttemptAt, input.eventKey, input.field)
 }
 

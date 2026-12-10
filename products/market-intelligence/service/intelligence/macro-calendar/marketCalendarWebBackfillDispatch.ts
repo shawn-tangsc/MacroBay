@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { tierOfMetricKey } from './marketCalendarReleaseGroups'
+import { nextConsensusAttemptAt } from './calendarTaskDurations'
 import { parseWebBackfillJson, type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
 import {
   dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt,
@@ -138,7 +139,13 @@ export function expireWebBackfill(database: DatabaseSync, nowMs: number): number
   const cutoff = new Date(nowMs - webBackfillScope.cutoffMs).toISOString()
   const changes = database.prepare(`update ${EVENTS} set status = 'expired', last_result = 'expired'
     where status in ('pending', 'running', 'unavailable') and release_at < ?`).run(cutoff).changes
-  return Number(changes)
+  /**
+   * **次数用完就停**（Chief 2026-12-10 时长表）：上限 6 次写在 `calendarTaskDurations` 一处；
+   * 用满的行移到 `unavailable`，原因 `attempts-exhausted`——不再派、也不再按小时撞。
+   */
+  const exhausted = database.prepare(`update ${EVENTS} set status = 'unavailable', last_result = 'attempts-exhausted'
+    where status = 'pending' and attempts >= ?`).run(webBackfillScope.maximumAttempts).changes
+  return Number(changes) + Number(exhausted)
 }
 
 /**
@@ -256,9 +263,28 @@ async function dispatchRow(
 /** 失败/没找到：回到 `pending`，下一次 = 这次 + 1 小时（`attempts` 已在认领时加过，这里不再加）。 */
 function retryLater(database: DatabaseSync, row: WebBackfillRow, attemptedAt: string,
   result: 'not-found' | 'source-error', domain: string | undefined, elapsedMs: number): void {
+  /**
+   * 下一次尝试：**共识分段**（前 12 小时每 2 小时、之后每小时，发布后 10 分钟收尾），
+   * 其余测度每小时。分段口径只在 `nextConsensusAttemptAt` 一处。
+   */
+  const next = row.measure === 'consensus'
+    ? nextConsensusAttemptAt({ releaseAtMs: Date.parse(row.releaseAt), attemptedAtMs: Date.parse(attemptedAt),
+      // 认领时已经 +1，这里传「已尝试次数」用当前 attempts 推剩余次数。
+      attempts: row.attempts }) ?? null
+    : nextWebBackfillAttemptAt(attemptedAt)
+  if (next === null) {
+    // 收尾时刻已过：不再排，标 expired（原因闭集里的那一个）。
+    database.prepare(`update ${EVENTS} set status = 'expired', last_result = 'expired', last_attempt_at = ?
+      where value_key = ? and measure = ?`).run(attemptedAt, row.valueKey, row.measure)
+    recordWebBackfillAttempt(database, {
+      valueKey: row.valueKey, measure: row.measure, attemptedAt, result,
+      ...(domain === undefined ? {} : { domain }), elapsedMs
+    })
+    return
+  }
   database.prepare(`update ${EVENTS} set status = 'pending', last_result = ?, last_domain = ?, next_attempt_at = ?
     where value_key = ? and measure = ?`)
-    .run(result, domain ?? null, nextWebBackfillAttemptAt(attemptedAt), row.valueKey, row.measure)
+    .run(result, domain ?? null, next, row.valueKey, row.measure)
   recordWebBackfillAttempt(database, {
     valueKey: row.valueKey, measure: row.measure, attemptedAt, result,
     ...(domain === undefined ? {} : { domain }), elapsedMs

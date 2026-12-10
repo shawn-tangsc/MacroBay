@@ -2,9 +2,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import {
-  dueWebBackfill, enqueueWebBackfill, nextWebBackfillAttemptAt, recordWebBackfillAttempt,
+  dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt, recordWebBackfillAttempt,
   webBackfillEligibility, webBackfillScope, type WebBackfillRelease
 } from './marketCalendarWebBackfill'
+import { expireWebBackfill } from './marketCalendarWebBackfillDispatch'
 
 /**
  * **网上回补待跑表 + 三条判据**（用户 2026-12-07/08）。
@@ -192,5 +193,42 @@ describe('共识回补：窗口按测度分、逐测度判有没有值', () => {
     // 实际值那一路不变：日期型没有时刻就不进队。
     expect(webBackfillEligibility(release({ timePrecision: 'date' }), at('2026-12-09T12:00:00.000Z')))
       .toEqual({ kind: 'skip', reason: 'not-due' })
+  })
+})
+
+/**
+ * **次数用完就停**（Chief 2026-12-10 时长表）：值回补最多 6 次，用满的行不再派，
+ * 收尾时标 `unavailable` + `attempts-exhausted`。红证：把 `dueWebBackfill` 里那句
+ * `and attempts < ?` 去掉 → 第一条用例红（用满的行又被派出来）。
+ */
+describe('值回补：6 次用完就停', () => {
+  const enqueued = (database: DatabaseSync, attempts: number) => {
+    enqueueWebBackfill(database, [{ valueKey: 'US|US.CPI.NSA.YOY|2026-10', eventKey: 'e', releaseAt: '2026-12-09T13:30:00.000Z',
+      measure: 'actual', status: 'pending', attempts, nextAttemptAt: '2026-12-09T13:40:00.000Z' }])
+    // 入队语句把 attempts 写成 0（第一条永远从 0 开始）；这里直接把次数摆成要验的那一档。
+    database.prepare(`update mi_calendar_web_backfill set attempts = ?`).run(attempts)
+    return database
+  }
+
+  it('已经试满 6 次：不再派；收尾标 attempts-exhausted', async () => {
+    const database = new DatabaseSync(':memory:')
+    ensureWebBackfillTables(database)
+    enqueued(database, 6)
+    expect(dueWebBackfill(database, at('2026-12-09T15:00:00.000Z'))).toHaveLength(0)
+    // 还没到发布后 24 小时，但次数已满：仍要收成 unavailable，别让它在队里躺着。
+    const expired = expireWebBackfill(database, at('2026-12-09T15:00:00.000Z'))
+    expect(expired).toBe(1)
+    const row = database.prepare(`select status, last_result from mi_calendar_web_backfill`).get() as
+      { status: string; last_result: string }
+    expect(row).toMatchObject({ status: 'unavailable', last_result: 'attempts-exhausted' })
+    database.close()
+  })
+
+  it('还差一次（5 次）：照常派', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureWebBackfillTables(database)
+    enqueued(database, 5)
+    expect(dueWebBackfill(database, at('2026-12-09T15:00:00.000Z'))).toHaveLength(1)
+    database.close()
   })
 })

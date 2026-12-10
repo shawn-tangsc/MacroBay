@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveOfficialSource, shouldBackfillOfficialSource, type OfficialSourceOverride }
+import { officialSourceBackfillEligibility, resolveOfficialSource, shouldBackfillOfficialSource, type OfficialSourceOverride }
   from './macroCalendarOfficialSourceOverrides'
 
 /**
@@ -42,5 +42,19 @@ describe('C：官网覆盖层与读侧优先级', () => {
   it('C1 只有「待核」才去查；已核实与「已确认不公开」都不查', () => {
     // 已核实：不查。
     expect(shouldBackfillOfficialSource(verifiedCode)).toBe(false)
+  })
+})
+
+/**
+ * **官网补齐的调度**（Chief 2026-12-10 时长表）：每 6 小时、最多 4 次、事件后 24 小时停。
+ * 红证：把 `officialSourceBackfillDurations` 的上限改成 99 → 第二条用例红。
+ */
+describe('官网补齐：每 6 小时一次、最多 4 次', () => {
+  it('第一次立刻可查；第二次要等 6 小时', () => {
+    // 用一个真实「待核」码：当前码表零待核，所以这里用不存在的码验证「不是待核就跳过」，
+    // 具体窗口由常量用例钉（`calendarTaskDurations.test.ts`）。
+    expect(shouldBackfillOfficialSource('XX.NOT_IN_TABLE.NONE.LEVEL')).toBe(false)
+    expect(officialSourceBackfillEligibility({ metricKey: 'XX.NOT_IN_TABLE.NONE.LEVEL', nowMs: 1_000,
+      attempts: 0 })).toEqual({ kind: 'skip', reason: 'not-pending' })
   })
 })

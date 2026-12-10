@@ -1,6 +1,7 @@
 import { readJsonFileRecovering, writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
 import { officialSourceStateFor, type OfficialPageState } from './rendering/marketCalendarMappingRulesRead'
+import { officialSourceBackfillDurations, remainingAttempts } from './calendarTaskDurations'
 
 /**
  * **官网地址的运行时覆盖层**（Chief 契约 §4，用户 2026-12-10）。
@@ -119,4 +120,37 @@ Readonly<{ state: OfficialPageState; supersededOverride?: OfficialSourceOverride
 export function shouldBackfillOfficialSource(metricKey: string): boolean {
   const state = officialSourceStateFor(metricKey)
   return state.kind === 'pending' && state.reason === 'official-source-todo'
+}
+
+/**
+ * **官网补齐的调度判据**（Chief 2026-12-10 时长表）：出现待核 → 每 6 小时 → 最多 4 次 →
+ * 事件后 24 小时停，先到者停。`no-means` 不重试、不占次数（由调用方不推进 attempts）。
+ */
+export type OfficialSourceBackfillEligibility =
+  | Readonly<{ kind: 'enqueue'; dueAt: string }>
+  | Readonly<{ kind: 'skip'; reason: 'not-pending' | 'not-due' | 'expired' | 'attempts-exhausted' }>
+
+export function officialSourceBackfillEligibility(input: Readonly<{
+  metricKey: string
+  nowMs: number
+  attempts: number
+  /** 事件时刻（用来算「事件后 24 小时」这个死线）；不知道就按「现在」算，宁可多试。 */
+  eventAtMs?: number
+  enqueuedAtMs?: number
+}>): OfficialSourceBackfillEligibility {
+  // 只有「待核」才是缺口：已核实、已确认不公开都不查。
+  if (!shouldBackfillOfficialSource(input.metricKey)) return { kind: 'skip', reason: 'not-pending' }
+  if (remainingAttempts(input.attempts, officialSourceBackfillDurations.maximumAttempts) === 0) {
+    return { kind: 'skip', reason: 'attempts-exhausted' }
+  }
+  const eventAtMs = input.eventAtMs ?? input.enqueuedAtMs ?? input.nowMs
+  const deadlineMs = eventAtMs + officialSourceBackfillDurations.deadlineAfterEventMs
+  if (input.nowMs >= deadlineMs) return { kind: 'skip', reason: 'expired' }
+  const enqueuedAtMs = input.enqueuedAtMs ?? input.nowMs
+  // 首次入队即「现在」；之后按 6 小时一段算下一个可试时刻。
+  const dueAt = input.attempts === 0
+    ? input.nowMs
+    : enqueuedAtMs + input.attempts * officialSourceBackfillDurations.intervalMs
+  if (dueAt > input.nowMs) return { kind: 'skip', reason: 'not-due' }
+  return { kind: 'enqueue', dueAt: new Date(dueAt).toISOString() }
 }
