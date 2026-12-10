@@ -42,6 +42,9 @@ export async function provisionAskBotCapability(input: {
   endpoint: { url: string; token: string }
   channelBotId: string | undefined
   log: (event: string, fields?: Record<string, unknown>) => void
+  /** 等挂载就绪的节奏（用例传 0 让它立刻返回，不真的睡）。 */
+  mountWait?: { attempts: number; intervalMs: number }
+  sleep?: (ms: number) => Promise<void>
 }): Promise<AskBotProvisioningOutcome> {
   if (input.channelBotId === undefined || input.channelBotId === '') {
     input.log('ask-bot-capability-skipped', { reason: 'channel-bot-unresolved' })
@@ -61,11 +64,13 @@ export async function provisionAskBotCapability(input: {
     input.log('ask-bot-capability-failed', { stage: 'save', detail })
     return { ok: false, stage: 'save', detail }
   }
-  const attached = await input.post('bot-capability', {
+  /** 唯一一处「给这只 bot 挂能力」；重申（nudge）也走它，别在别处再发一次。 */
+  const attachOnce = () => input.post('bot-capability', {
     botId: input.channelBotId,
     name: ASK_BOT_CAPABILITY_NAME,
     attached: true
   })
+  const attached = await attachOnce()
   if (attached === null || !attached.ok) {
     const detail = attached === null ? 'bot-capability: no response' : `bot-capability ${attached.status}`
     input.log('ask-bot-capability-failed', { stage: 'attach', detail })
@@ -77,14 +82,44 @@ export async function provisionAskBotCapability(input: {
     botId: input.channelBotId,
     port: new URL(input.endpoint.url).port
   })
-  // 回读一次：**挂上了不等于用上了**（2026-12-10 真机：能力项写进去了，祖师爷的工具表里却没有 ask_bot）。
-  // 这一行把「库里有没有、bot 身上挂没挂、MCP 挂载到哪一步」一次说清，下次不用猜。
-  const verified = await readBackCapability(input.post, input.channelBotId, ASK_BOT_CAPABILITY_NAME)
+  // 回读：**挂上了不等于用上了**（2026-12-10 真机：能力项写进去了，祖师爷的工具表里却没有 ask_bot）。
+  // 先等它自己 reconcile（DSH 在 state 保存后异步挂载），到点还没就绪就**推一次**
+  // （重新 attach：指纹变化会再触发一轮 reconcile），再等到点；两次都不行就具名报出来，不假装成功。
+  const plan = input.mountWait ?? { attempts: 6, intervalMs: 500 }
+  const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms).unref?.() }))
+  let attempt = 0
+  let verified = await readBackCapability(input.post, input.channelBotId, ASK_BOT_CAPABILITY_NAME)
+  while (verified.mount !== 'ready' && attempt < plan.attempts) {
+    await sleep(plan.intervalMs)
+    attempt += 1
+    verified = await readBackCapability(input.post, input.channelBotId, ASK_BOT_CAPABILITY_NAME)
+  }
+  let nudged = false
+  if (verified.mount !== 'ready') {
+    nudged = true
+    await attachOnce()
+    attempt = 0
+    verified = await readBackCapability(input.post, input.channelBotId, ASK_BOT_CAPABILITY_NAME)
+    while (verified.mount !== 'ready' && attempt < plan.attempts) {
+      await sleep(plan.intervalMs)
+      attempt += 1
+      verified = await readBackCapability(input.post, input.channelBotId, ASK_BOT_CAPABILITY_NAME)
+    }
+  }
   input.log('ask-bot-capability-verified', {
     botId: input.channelBotId,
     attached: verified.attached,
     mount: verified.mount,
+    nudged,
     ...(verified.error === undefined ? {} : { error: verified.error })
   })
+  if (verified.mount !== 'ready') {
+    input.log('ask-bot-capability-mount-failed', {
+      botId: input.channelBotId,
+      mount: verified.mount,
+      nudged,
+      ...(verified.error === undefined ? {} : { error: verified.error })
+    })
+  }
   return { ok: true, saved: true, attached: true }
 }

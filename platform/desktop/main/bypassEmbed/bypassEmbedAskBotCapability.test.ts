@@ -11,15 +11,23 @@ import { CHIEF_NAME } from './bypassEmbedDsBotRoster'
  * 真机上「祖师爷的工具表里有、生肖没有」由 DSH 的 desiredFor(bot.capabilities) 保证，
  * 这里钉住的是我们发出去的请求——发错一只，隔离就不成立。
  */
-function harness(input: { channelBotId?: string; saveOk?: boolean; attachOk?: boolean } = {}) {
+function harness(input: { channelBotId?: string; saveOk?: boolean; attachOk?: boolean; mounts?: string[] } = {}) {
   const calls: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+  let mountIndex = 0
   const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
   const post = vi.fn(async (endpoint: string, payload: Record<string, unknown>) => {
     calls.push({ endpoint, payload })
     const ok = endpoint === 'capability-save' ? input.saveOk !== false : input.attachOk !== false
     if (!ok) return { ok: false, status: 500 } as unknown as Response
     // `state` 的回读：这里给一份「挂上了、MCP 已 ready」的答案。
-    const state = endpoint === 'state' ? { state: { bots: [{ id: 'session-chief', capabilities: [ASK_BOT_CAPABILITY_NAME] }] } } : {}
+    const mounts = input.mounts ?? ['ready']
+    const state = endpoint === 'state'
+      ? {
+        state: { bots: [{ id: 'session-chief', capabilities: [ASK_BOT_CAPABILITY_NAME] }] },
+        live: { capabilityStatuses: { 'session-chief': { [ASK_BOT_CAPABILITY_NAME]: { state: mounts[Math.min(mountIndex, mounts.length - 1)] } } } }
+      }
+      : {}
+    if (endpoint === 'state') mountIndex += 1
     return { ok: true, status: 200, json: async () => state } as unknown as Response
   })
   return { calls, logs, post }
@@ -35,7 +43,9 @@ describe('动作能力项：只赋给祖师爷', () => {
       post: h.post as never,
       endpoint,
       channelBotId: 'session-chief',
-      log: (event, fields) => { h.logs.push({ event, fields }) }
+      log: (event, fields) => { h.logs.push({ event, fields }) },
+      mountWait: { attempts: 0, intervalMs: 0 },
+      sleep: async () => {}
     })
 
     expect(outcome).toEqual({ ok: true, saved: true, attached: true })
@@ -52,7 +62,7 @@ describe('动作能力项：只赋给祖师爷', () => {
     // 回读的结论也要在日志里：挂上了、挂载步骤、读不到要另说。
     expect(h.logs).toContainEqual({
       event: 'ask-bot-capability-verified',
-      fields: { botId: 'session-chief', attached: true, mount: 'missing' }
+      fields: { botId: 'session-chief', attached: true, mount: 'ready', nudged: false }
     })
   })
 
@@ -62,7 +72,9 @@ describe('动作能力项：只赋给祖师爷', () => {
       post: h.post as never,
       endpoint,
       channelBotId: 'session-chief',
-      log: () => undefined
+      log: () => undefined,
+      mountWait: { attempts: 0, intervalMs: 0 },
+      sleep: async () => {}
     })
 
     expect(h.calls[0]?.payload).toMatchObject({
@@ -82,12 +94,45 @@ describe('动作能力项：只赋给祖师爷', () => {
       post: h.post as never,
       endpoint,
       channelBotId: 'session-chief',
-      log: (event, fields) => { h.logs.push({ event, fields }) }
+      log: (event, fields) => { h.logs.push({ event, fields }) },
+      mountWait: { attempts: 0, intervalMs: 0 },
+      sleep: async () => {}
     })
 
     const ready = h.logs.find((line) => line.event === 'ask-bot-capability-ready')
     expect(ready?.fields).toMatchObject({ name: ASK_BOT_CAPABILITY_NAME, botId: 'session-chief', port: '43821' })
     expect(JSON.stringify(h.logs)).not.toContain(endpoint.token)
+  })
+
+  it('挂载没就绪 → 推一次（重 attach）后再等；就绪了就把 nudged 记上', async () => {
+    const h = harness({ channelBotId: 'session-chief', mounts: ['connecting', 'connecting', 'ready'] })
+    await provisionAskBotCapability({
+      post: h.post as never,
+      endpoint,
+      channelBotId: 'session-chief',
+      log: (event, fields) => { h.logs.push({ event, fields }) },
+      mountWait: { attempts: 1, intervalMs: 0 },
+      sleep: async () => {}
+    })
+    const verified = h.logs.find((line) => line.event === 'ask-bot-capability-verified')
+    expect(verified?.fields).toMatchObject({ attached: true, mount: 'ready', nudged: true })
+    // 推一次 = 再发一次 attach；全文件仍只有一处 post('bot-capability') 调用点。
+    expect(h.calls.filter((call) => call.endpoint === 'bot-capability')).toHaveLength(2)
+  })
+
+  it('推过仍不就绪 → 另有具名 mount-failed（不假装挂好）', async () => {
+    const h = harness({ channelBotId: 'session-chief', mounts: ['error'] })
+    await provisionAskBotCapability({
+      post: h.post as never,
+      endpoint,
+      channelBotId: 'session-chief',
+      log: (event, fields) => { h.logs.push({ event, fields }) },
+      mountWait: { attempts: 1, intervalMs: 0 },
+      sleep: async () => {}
+    })
+    expect(h.logs.find((line) => line.event === 'ask-bot-capability-verified')?.fields)
+      .toMatchObject({ mount: 'error', nudged: true })
+    expect(h.logs.some((line) => line.event === 'ask-bot-capability-mount-failed')).toBe(true)
   })
 
   it('解析不到祖师爷 → 一条请求都不发（不猜一只去赋）', async () => {
