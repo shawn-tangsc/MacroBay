@@ -107,6 +107,17 @@ describe('workflow 注册表', () => {
     expect((h.invoke.mock.calls[0]?.[0] as { requestKey: string }).requestKey).toBe('r-1:ask')
   })
 
+  it('受理返回体只交事实与约束，不替祖师爷念那句台词（台词在 instructions）', async () => {
+    resetAskBotWorkflowsForTest()
+    registerAskBotWorkflow('quiet', async () => undefined)
+    const h = harness()
+    const outcome = await h.askBot.ask({ botName: '戌狗 · 永续持仓', goal: 'x', workflow: 'quiet', requestKey: 'r-quiet', callerBotId: 'c' })
+    expect(outcome).toMatchObject({ ok: true, accepted: true })
+    if (outcome.ok !== true) throw new Error('expected ok')
+    expect(outcome.text).toContain('已受理')
+    expect(outcome.text).not.toContain('已经安排')
+  })
+
   it('B3 拿不到频道上下文 → deliver 回 caller-context-missing，不猜频道', async () => {
     resetAskBotWorkflowsForTest()
     const delivered: string[] = []

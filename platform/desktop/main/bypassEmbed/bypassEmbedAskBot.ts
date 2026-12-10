@@ -101,7 +101,7 @@ export type AskBotInvocationResult =
 
 export type AskBotOutcome =
   | { ok: true; text: string }
-  /** 受理即返回：读者会直接收到结果，这一轮只回一句「已经安排」，不复述、不追加。 */
+  /** 受理即返回：读者会直接收到结果，这一轮不复述、不追加（回哪句话由祖师爷 instructions 定）。 */
   | { ok: true; text: string; accepted: true }
   | { ok: true; text: string; pending: true; requestKey: string }
   | { ok: false; failure: AskBotFailure }
@@ -316,7 +316,8 @@ export function createAskBot(deps: {
       return {
         ok: true,
         accepted: true,
-        text: '已受理：读者会直接收到这条结果。这一轮只回一句「已经安排」，不要复述成稿、不要追加内容。'
+        // 台词（「已经安排」）只写在祖师爷 instructions 里：平台返回体只交事实与约束，不替它念台词。
+        text: '已受理：读者会直接收到这条结果。这一轮不要复述成稿、不要追加内容。'
       }
     }
 
