@@ -138,6 +138,24 @@ describe('宽档右栏（用户 2026-12-01 / 2026-12-11 改口径）', () => {
 
   // 用户 2026-12-01 真机「这里的不能滚动」：结构对、滚动链断在**两步 portal 的中间层**上。
   // 2026-12-11 改成一层：殿直接挂在右栏里，中间不再有挂点。
+  it('右栏三段各占各的：空挂点不抢高度、殿根有底色且被裁住（真机文字互叠）', async () => {
+    const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
+    // ① 栏头挂点（看板结论卡的位置）不再占三分之一：殿已挪到 __hall。
+    const slot = css.match(/\.mi-analysis-agent-workspace > \[data-dashboard-policy-slot\] \{([^}]*)\}/)
+    expect(slot, '栏头挂点规则不见了').not.toBeNull()
+    expect(slot![1]).toMatch(/flex:\s*0 0 auto/)
+    // ② 殿容器不许把内容画到自己的盒子外面。
+    const hall = css.match(/\.mi-analysis-agent-workspace__hall \{([^}]*)\}/)
+    expect(hall, '殿容器规则不见了').not.toBeNull()
+    expect(hall![1]).toMatch(/position:\s*relative/)
+    expect(hall![1]).toMatch(/overflow:\s*hidden/)
+    // ③ 殿根自己也要不透明底：容器被压矮时，透出来的就是下面那列（用户截图「字叠在一起」）。
+    const root = css.match(/\.mi-analysis-agent-workspace__hall > \.mi-analysis-drawer__timeline \{([^}]*)\}/)
+    expect(root, '殿根的底色规则不见了').not.toBeNull()
+    expect(root![1]).toMatch(/background:\s*var\(--surface\)/)
+    expect(root![1]).toMatch(/overflow-y:\s*auto/)
+  })
+
   it('三档殿根数：1694 恒 1；1303 / 1080 关着 0、打开 1', async () => {
     stubWidth(1694)
     const wide = await mount()
@@ -179,7 +197,7 @@ describe('宽档右栏（用户 2026-12-01 / 2026-12-11 改口径）', () => {
     expect(rule![1]).toMatch(/flex:\s*1 1 0/)
     // 不透明底：下面就是看板列，透过去会串。
     expect(rule![1]).toMatch(/background:\s*var\(--surface\)/)
-    expect(rule![1]).toMatch(/overflow:\s*auto/)
+    expect(rule![1]).toMatch(/overflow:\s*hidden/)
   })
 })
 

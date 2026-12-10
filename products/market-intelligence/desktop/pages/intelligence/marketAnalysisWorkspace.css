@@ -26,7 +26,9 @@
 .mi-analysis-dashboard-layout__dashboard { min-width: 0; min-height: 0; overflow: hidden; }
 /* 宽档右栏的殿（2026-12-11）：直接挂在栏头之下，**不透明底**（下面就是看板列，透过去会串），
    并整块吃满剩余高度、自己滚——高度一路让下去，不再经过看板那两个 portal 挂点。 */
-.mi-analysis-agent-workspace__hall { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: auto; background: var(--surface); }
+.mi-analysis-agent-workspace__hall { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; background: var(--surface); }
+/* 殿根自己也要底色：hall 若被压矮，透出来的就是下面那列（真机 03:0x 截图「字叠在一起」）。 */
+.mi-analysis-agent-workspace__hall > .mi-analysis-drawer__timeline { background: var(--surface); overflow-y: auto; min-height: 0; }
 
 /* 最新 AI 结论卡片：主显示区顶部通栏，结论正文完整显示，不做预览截断。 */
 .mi-analysis-conclusion-card { display: grid; gap: 10px; margin: var(--mi-agent-gap); padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
@@ -457,7 +459,9 @@
  * 各自向下滚。栏头这一格给 `flex: 1 1 0` 与 `min-height: 0`，时间轴块在里面自己滚；
  * 舆情在 `__panes` 里同样是 `flex: 1`。窗口变矮时两块都还能滚，谁也不把谁挤没。
  */
-.mi-analysis-agent-workspace > [data-dashboard-policy-slot] { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; }
+/* 栏头挂点：它是看板结论卡的位置，不是殿的位置（2026-12-11 殿已挪到 `__hall`）。
+   以前这里 `flex: 1 1 0` 是给时间轴让高度用的；现在挂点空着还抢三分之一高度，把殿压成一条缝。 */
+.mi-analysis-agent-workspace > [data-dashboard-policy-slot] { flex: 0 0 auto; min-height: 0; overflow: hidden; display: flex; }
 /*
  * 栏头到时间轴之间还有**一格**：看板（`CryptoIntelligenceDashboard`）先把结论挂点送进栏头，
  * 布局再把时间轴送进挂点——两步 portal 各写一处、都不复制节点。挂点自己没有任何尺寸语义时，
