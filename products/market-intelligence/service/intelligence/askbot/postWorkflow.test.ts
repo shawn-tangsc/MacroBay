@@ -15,7 +15,7 @@ function seeded() {
 
 function context(answers: readonly string[], overrides: Record<string, unknown> = {}) {
   const asked: string[] = []
-  const delivered: Array<{ text: string; part?: string }> = []
+  const delivered: Array<{ text: string; part?: string; source?: { sourceType: string; sourceId: string } }> = []
   const reported: Array<{ code: string; detail?: string }> = []
   let index = 0
   return {
@@ -28,7 +28,7 @@ function context(answers: readonly string[], overrides: Record<string, unknown> 
       goal: '这条对持币的人意味着什么',
       caller: { botId: 'session-1', sessionId: 'session-1', dispatchId: 'dispatch-1' },
       ask: async (text: string) => { asked.push(text); const answer = answers[Math.min(index, answers.length - 1)]; index += 1; return answer },
-      deliver: async (text: string, part?: string) => { delivered.push({ text, part }); return { ok: true as const } },
+      deliver: async (text: string, part?: string, source?: { sourceType: string; sourceId: string }) => { delivered.push({ text, part, source }); return { ok: true as const } },
       reportFailure: async (reason: { code: string; detail?: string }) => { reported.push(reason); return { ok: true as const } },
       ...overrides
     }
@@ -45,10 +45,12 @@ describe('巳蛇发帖台（平台 API）', () => {
     expect(asked[0]).toBe(GATE_QUESTION)
     expect(asked[1]).toContain('这是要发给读者的那一条')
     expect(asked[2]).toBe(QUESTION_TWO)
-    expect(delivered).toEqual([
-      { text: '标题\n正文。', part: 'deliverable' },
-      { text: '—— 巳蛇', part: 'signature' }
+    // 两次投递各自一个 sourceId：成稿就是 requestKey（按判断反查只认它），署名加 :signature。
+    expect(delivered.map((entry) => entry.source)).toEqual([
+      { sourceType: 'agent-notify', sourceId: 'liuyao-post-1' },
+      { sourceType: 'agent-notify', sourceId: 'liuyao-post-1:signature' }
     ])
+    expect(delivered[0]!.source!.sourceId).not.toBe(delivered[1]!.source!.sourceId)
     const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(row.status).toBe('succeeded')
     expect(JSON.parse(String(row.payload_json)).processText).toBe('过程：先判选题。')

@@ -49,9 +49,9 @@ export const QUESTION_TWO = '另外，把这一稿的判断过程单独交我一
  * **平台缺口 1**：`deliver(text, part)` 没有来源标识参数（平台 §13 重切提交 55010b5ad；source 参数
  * 另派）。频道出口写
  * `channel_delivery_attempts` 时拿不到 `source_type/source_id`，祖师爷按「某条判断」反查不到。
- * 常量先留在这里，等平台加参数再传；现在不传，也不另开通道。
+ * 平台 `deliver(text, part?, source?)` 已接上（提交 e0b78384b，逐层原样下传），这里直接传。
  */
-export const POST_DELIVERY_SOURCE_TYPE = 'askbot-post'
+export const POST_DELIVERY_SOURCE_TYPE = 'agent-notify'
 
 /**
  * **平台缺口 2**：`ask` 只返回字符串，无法表达「这单被驳回」与「这就是成稿」的差别。
@@ -122,11 +122,11 @@ export function createPostWorkflow(input: Readonly<{
     }
 
     // 1) 成稿：原样投，不追加、不裁剪。
-    const posted = await context.deliver(draft, 'deliverable')
+    const posted = await context.deliver(draft, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     if (!posted.ok) return report('deliver-failed', posted.code)
 
     // 2) 署名：单独一条 part，只有一行；用当前角色名，不带「 · 时刻」。
-    const signed = await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, 'signature')
+    const signed = await context.deliver(`—— ${currentRoleNameOf(context.botName)}`, 'signature', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: `${context.requestKey}:signature` })
     if (!signed.ok) return report('deliver-failed', signed.code)
 
     // 3) 过程：最多再追问一次；仍空就是 absent（记 null，不写空串）。
