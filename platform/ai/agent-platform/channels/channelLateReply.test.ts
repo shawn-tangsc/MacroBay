@@ -21,7 +21,7 @@ function harness(options: {
   wait?: Readonly<{ attempts: number; intervalMs: number; sleep?: (ms: number) => Promise<void> }>
   results?: Array<{ status: 'delivered' | 'failed'; errorCode?: string | null; replayed?: boolean }>
 } = {}) {
-  const deliver = vi.fn(async () => {
+  const deliver = vi.fn(async (_input: { source?: string; sourceId?: string; text?: string }) => {
     const next = options.results?.shift()
     return {
       status: next?.status ?? 'delivered',
@@ -164,5 +164,50 @@ describe('迟到回复：有活跃派发时不再直接丢弃', () => {
     expect(deliver).not.toHaveBeenCalled()
     expect(log.mock.calls.some(([name, fields]) =>
       name === 'channel.late-reply.skipped' && (fields as { reason?: string } | undefined)?.reason === 'active-dispatch')).toBe(true)
+  })
+})
+
+describe('迟到回复：来源身份（2026-12-10）', () => {
+  it('给 source → 逐字写进投递请求（不改写、不补前缀）', async () => {
+    const { delivery, deliver } = harness()
+    await expect(delivery.deliver({ ...event, source: { sourceType: 'agent-notify', sourceId: 'r-1' } }))
+      .resolves.toEqual({ state: 'delivered' })
+    expect(deliver.mock.calls[0]?.[0]).toMatchObject({ source: 'agent-notify', sourceId: 'r-1' })
+  })
+
+  it('不给 source → 维持现状（agent-notify + 由 turnId 派生）', async () => {
+    const { delivery, deliver } = harness()
+    await delivery.deliver(event)
+    expect(deliver.mock.calls[0]?.[0]).toMatchObject({ source: 'agent-notify', sourceId: lateReplySourceId(event.turnId) })
+  })
+
+  it('成稿与署名各带自己的 sourceId → 两次投递各一条（不互相顶掉）', async () => {
+    const { delivery, deliver } = harness()
+    await delivery.deliver({ ...event, source: { sourceType: 'agent-notify', sourceId: 'r-1' } })
+    await delivery.deliver({
+      ...event,
+      turnId: 'askbot:r-1:signature',
+      source: { sourceType: 'agent-notify', sourceId: 'r-1:signature' }
+    })
+    expect(deliver).toHaveBeenCalledTimes(2)
+    expect(deliver.mock.calls.map((call) => call[0]?.sourceId)).toEqual(['r-1', 'r-1:signature'])
+  })
+
+  it('闭集外的 sourceType → 拒，一条都不投（不许绕过内容去重）', async () => {
+    const deliver = vi.fn(async (_input: { sourceId: string }) => ({ status: 'delivered', attemptId: 'attempt-1', errorCode: null }) as never)
+    const logs: string[] = []
+    const withLog = createChannelLateReplyDelivery({
+      findConversation: () => conversation,
+      hasActiveDispatch: () => false,
+      deliver: deliver as never,
+      log: (name) => logs.push(name),
+      activeDispatchWait: { attempts: 1, intervalMs: 0, sleep: async () => undefined }
+    })
+    await expect(withLog.deliver({
+      ...event,
+      source: { sourceType: 'askbot-post' as never, sourceId: 'r-1' }
+    })).resolves.toEqual({ state: 'failed', code: 'delivery-source-not-allowed' })
+    expect(deliver).not.toHaveBeenCalled()
+    expect(logs).toContain('channel.late-reply.failed')
   })
 })

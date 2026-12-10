@@ -32,6 +32,14 @@ export type ChannelLateReplyEvent = Readonly<{
    * 不依赖这道闸；让它等反而会出现「祖师爷回合拖长 → 结果被 skip:active-dispatch 丢掉」。
    */
   skipActiveDispatch?: boolean
+  /**
+   * 产品给的来源身份（2026-12-10）：原样写进 `channel_delivery_attempts.source_type/source_id`，
+   * 供「按这条判断反查发没发」用。**不传就维持现状**（`agent-notify` + 由 turnId 派生）。
+   *
+   * `sourceType` 只收闭集里的值：内容去重只对 `inbound-reply` / `agent-notify` 生效，
+   * 放一个产品自造的档进去等于把已有的去重绕过（Chief 2026-12-10 定：不开任意字符串）。
+   */
+  source?: Readonly<{ sourceType: string; sourceId: string }>
 }>
 
 export type ChannelLateReplyOutcome =
@@ -106,13 +114,25 @@ export function createChannelLateReplyDelivery(deps: {
           channelId: conversation.channelId
         })
       }
+      const source = event.source
+      // 这条路只产出「助手主动发」这一档：闭集外的值（含 inbound-reply 那种带派发所有权的）一律拒。
+      if (source !== undefined && source.sourceType !== 'agent-notify') {
+        // 闭集外的档一律拒：写进去就绕开了内容去重（那条只认 inbound-reply / agent-notify）。
+        deps.log?.('channel.late-reply.failed', {
+          turnId: event.turnId,
+          channelId: conversation.channelId,
+          code: 'delivery-source-not-allowed'
+        })
+        return { state: 'failed', code: 'delivery-source-not-allowed' }
+      }
       const result = await deps.deliver({
         channelId: conversation.channelId,
         agentId: conversation.agentId,
         conversationId: conversation.conversationId,
         // 出站文本只有一个发送函数；`agent-notify` 是「助手主动发」，与派发回复分开记。
         source: 'agent-notify',
-        sourceId: lateReplySourceId(event.turnId),
+        // 产品给了身份就原样用（一条消息一个 id）；没给仍按 turnId 派生。
+        sourceId: source?.sourceId ?? lateReplySourceId(event.turnId),
         text
       })
       if (result.replayed === true) {
