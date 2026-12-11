@@ -24,6 +24,7 @@ import type { AgentPlatformDatabase } from '../../../ai/agent-platform/db/create
 import { createAskBot, createAskBotTool, listAskBotWorkflowNames, setAskBotWorkflowLog } from '../bypassEmbed/bypassEmbedAskBot'
 import { ASK_BOT_INNER_TIMEOUT_MS } from '../bypassEmbed/bypassEmbedAskBotLimits'
 import { mapDshInvocationToAskBot } from '../bypassEmbed/bypassEmbedAskBotInvoke'
+import { limitMessageText } from './messageLimit'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
@@ -144,7 +145,7 @@ export function createAskBotPlatformTool(input: {
       const result = await port.invoke({
         botId: invocation.botId,
         idempotencyKey: invocation.requestKey,
-        text: invocation.goal,
+        text: limitMessageText(invocation.goal, input.log),
         timeoutMs: invocation.timeoutMs,
         ...(invocation.signal === undefined ? {} : { signal: invocation.signal })
       })
