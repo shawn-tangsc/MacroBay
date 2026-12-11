@@ -27,7 +27,7 @@ export const POST_STEP_LABELS: Readonly<Record<string, string>> = Object.freeze(
   'group-notice': '设群公告',
   Q0: '判断能不能出稿',
   '初判+版面': '判断能不能写',
-  '等定稿': '等群里交定稿',
+  'draft-fetch': '等群里交定稿',
   'Q0.5': '选版面',
   Q1: '起标题',
   Q2: '定身份',
