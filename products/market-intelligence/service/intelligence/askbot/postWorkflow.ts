@@ -158,6 +158,8 @@ export function parseReceipt(text: string): Readonly<{ fields: ReceiptFields; pa
 export type PublishBoardRecorder = Readonly<{
   createPost: (input: CreatePostInput) => void
   appendVersion: (input: AppendVersionInput) => 'written' | 'existing'
+  /** 读已落库的帖子（重放时看群是否已建过；真 store 的 getPost 结构兼容）。 */
+  getPost?: (postId: string, version?: number) => Readonly<{ groupName?: string; groupFallback?: 0 | 1 }> | null
   appendAttempt: (input: Readonly<{
     postId: string
     version: number
@@ -174,6 +176,29 @@ export type PublishBoardRecorder = Readonly<{
 }>
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
+
+/** 一帖一群的宿主：应用内主 Bot。 */
+export const GROUP_HOST_BOT = '小道童一卦'
+
+export function buildGroupRequestGoal(requestKey: string): string {
+  return [
+    `请建一个群聊：群名「一帖·${requestKey}」，把我（巳蛇）拉进去，你当管理员。`,
+    '建好后只回一行：GROUP:<群名>。不要解释、不要写别的。'
+  ].join('\n')
+}
+
+export function buildDissolveGoal(groupName: string): string {
+  return `请解散群聊「${groupName}」。解散后只回一行：DISSOLVE:<群名>。`
+}
+
+/** 回执**只认整行** `GROUP:<群名>`；写在句子里不算。 */
+export function parseGroupLine(text: string): string | undefined {
+  for (const raw of text.split('\n')) {
+    const match = /^GROUP:\s*(\S.*)$/u.exec(raw.trim())
+    if (match?.[1] !== undefined) return match[1].trim()
+  }
+  return undefined
+}
 
 /**
  * 每一问都带同一段上下文：goal 原文（含平台拼好的素材块）＋当前这一问。
@@ -256,6 +281,26 @@ export function createPostWorkflow(input: Readonly<{
       if (gate === '') { await report('incomplete'); return }
     }
     if (gate !== '能') { await report('draft-rejected', gate); return }
+
+    // 建群（一帖一群）：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿，不卡发帖。
+    // 同一 requestKey 只建一次：重放时先读已落库的 group_name。
+    let groupName: string | undefined = input.board?.getPost?.(context.requestKey)?.groupName
+    let groupFallback: 0 | 1 = 0
+    if (groupName === undefined) {
+      const begin = clock()
+      const groupGoal = buildGroupRequestGoal(context.requestKey)
+      const created = overBudget()
+        ? { ok: false as const, code: 'budget-exceeded' }
+        : await context.askOther({ botName: GROUP_HOST_BOT, goal: groupGoal })
+      const parsed = created.ok && created.status === 'ok' ? parseGroupLine(created.text) : undefined
+      log('ask-bot-post-step', {
+        requestKey: context.requestKey, step: 'group-create', chars: groupGoal.length,
+        outcome: parsed === undefined ? 'failed' : 'ok', ms: clock() - begin,
+        ...(created.ok ? {} : { code: created.code })
+      })
+      if (parsed === undefined) groupFallback = 1
+      else groupName = parsed
+    }
 
     // Q0.5 版面：第一行写法词（快讯/深度/盘口），第二行原因；不合法回问一次，仍不合法按快讯并记账。
     let styleAnswer = await ask('Q0.5', withContext(context.goal, STYLE_QUESTION))
@@ -345,7 +390,7 @@ export function createPostWorkflow(input: Readonly<{
         const version = 1
         const at = input.now?.() ?? Date.now()
         try {
-          input.board.createPost({ id: postId, state: 'published', originKind: 'reader', now: at })
+          input.board.createPost({ id: postId, state: 'published', originKind: 'reader', ...(groupName === undefined ? {} : { groupName }), groupFallback, now: at })
         } catch (error) {
           if (!String(error).includes('UNIQUE constraint failed')) throw error
         }
@@ -382,6 +427,25 @@ export function createPostWorkflow(input: Readonly<{
           marker: 'askbot-record-absent', requestKey: context.requestKey, status: 'delivered', record: 'absent',
           message: error instanceof Error ? error.message : String(error)
         }))
+      }
+    }
+
+    // 收尾：投递成功后请小道童解散群；失败只记日志，不影响帖子与投递结果。
+    if (groupName !== undefined) {
+      try {
+        const begin = clock()
+        const dissolveGoal = buildDissolveGoal(groupName)
+        const dissolved = await context.askOther({ botName: GROUP_HOST_BOT, goal: dissolveGoal })
+        log('ask-bot-post-step', {
+          requestKey: context.requestKey, step: 'group-dissolve', chars: dissolveGoal.length,
+          outcome: dissolved.ok ? 'ok' : 'failed', ms: clock() - begin,
+          ...(dissolved.ok ? {} : { code: dissolved.code })
+        })
+      } catch (error) {
+        log('ask-bot-post-step', {
+          requestKey: context.requestKey, step: 'group-dissolve', chars: 0, outcome: 'failed',
+          ms: clock() - startedAt, message: error instanceof Error ? error.message : String(error)
+        })
       }
     }
 
