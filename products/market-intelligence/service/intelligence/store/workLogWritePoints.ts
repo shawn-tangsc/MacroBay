@@ -15,6 +15,7 @@ import { dragonWorkLogContentOfRun } from './dragonWorkLogContent'
 import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
 import { marketStateRuleWorkLogContent } from './marketStateRuleWorkLogContent'
 import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
+import { newsWorkLogContentOfRun } from './workLogNewsContent'
 import { fearGreedWorkLogContentOfRun } from './fearGreedWorkLogContentOfRun'
 import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
 import {
@@ -136,8 +137,8 @@ type RunFacts = Readonly<{ id: string; triggerKey: string; moduleId: string | nu
 /** 启动对账写下的三种原因码：这几种结束是**补记**，不是当场发生。 */
 const RECONCILED_DETAIL_CODES: readonly string[] = ['runtime-stopped', 'run-stalled', 'restart-expired']
 
-export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSync; workLog: WorkLogStore }>): WorkLogWritePoints {
-  const { database, workLog } = input
+export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSync; workLog: WorkLogStore; newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined }>): WorkLogWritePoints {
+  const { database, workLog, newsJudgementOf } = input
 
   function runFacts(runId: string): RunFacts | undefined {
     const row = database.prepare('select id,trigger_key,module_id,started_at,queued_at from mi_analysis_runs where id=?').get(runId) as Record<string, unknown> | undefined
@@ -321,18 +322,17 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
      * 只有本线的运行会返回；别的运行返回 `undefined`，按通用推导走。读失败只留具名日志、不抛。
      */
     /**
-     * 资金面（未羊）：对象与摘要从**这次运行自己的快照**算，不继承触发行——两侧 `work_key` 不同
-     * （`run:<id>` 与 `trigger:<ledgerId>`），日频运行本来就没有触发行。算不出返回 `undefined`，
-     * 按通用推导走；读失败不抛、不造数。
+     * 资金面（未羊）：对象与摘要从这次运行自己的快照算，不继承触发行（两侧 work_key 不同）。
      */
     const content = dragonWorkLogContentOfRun(database, runId)
       ?? capitalWorkLogContentOfRun(database, runId)
-      // 永续持仓与资金费率（戌狗）：读数与结论只取本跑，读不到时不留具名占位（Chief 2026-12-11）。
-      ?? analysisWorkLogContentOfRun(database, runId)
+      ?? analysisWorkLogContentOfRun(database, runId)  // 永续持仓与资金费率（戌狗）：只取本跑，读不到不留占位
       // 盘口（酉鸡）：成功那行写四段正文前两段；取不到就不写 summary（产品裁决 2026-12-11）。
       ?? (event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey) ? sessionOpenRowContent(database, runId) : undefined)
       // 情绪研判（寅虎）：对象 = 指数 + 档位，摘要 = 读数/跨档/一句判断；读不到留空 + completeness（Chief 2026-12-11）。
       ?? fearGreedWorkLogContentOfRun(database, runId)
+      // 新闻（申猴）：运行 → itemId → 判定 → 殿行「对象 + 结果」；跨库取值由注入的读口给（Chief 2026-12-11）。
+      ?? newsWorkLogContentOfRun(database, runId, newsJudgementOf)
     return appendAction({
       actorKey,
       status: event.status,
