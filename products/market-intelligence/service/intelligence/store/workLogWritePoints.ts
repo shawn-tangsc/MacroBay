@@ -15,7 +15,9 @@ import { currentWorkLogActivity } from './workLogActivity'
 import { briefingWriteDecision, type WorkLogBriefingContent } from './workLogBriefingWrite'
 import { SESSION_OPEN_SUMMARY_MISSING, isSessionOpenTrigger, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
 import { WORK_LOG_OBJECT_UNAVAILABLE, workLogObjectOf, workLogSummaryOf } from './workLogFacts'
+import { dragonWorkLogContentOfRun } from './dragonWorkLogContent'
 import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
+import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
 
 /**
  * 六个写点（设计 §5）共用的那一点推导：**谁、哪条链、第几行**。
@@ -209,7 +211,10 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         detailRef: input.detailRef,
         moduleId: input.moduleId ?? null,
         ...(object === undefined ? {} : { titleParams: { object } }),
-        payload: { summary: workLogSummaryOf({ eventKind: 'ai-action', status: input.status, ...(input.triggerKey === undefined ? {} : { triggerKey: input.triggerKey }) }) }
+        // 运行状态不进摘要格（产品裁决 2026-12-11）：算不出摘要就没有这个字段。
+        ...(workLogSummaryOf({ eventKind: 'ai-action', status: input.status, ...(input.triggerKey === undefined ? {} : { triggerKey: input.triggerKey }) }) === undefined
+          ? {}
+          : { payload: { summary: workLogSummaryOf({ eventKind: 'ai-action', status: input.status, ...(input.triggerKey === undefined ? {} : { triggerKey: input.triggerKey }) }) } })
       }
     }
   }
@@ -266,6 +271,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     // 入参里的 object / summary 是调用方算好的（如舆情解读的 subjectLabel），一直没被用上，
     // 这就是殿上规则触发行全是 `{}` 的直接原因（2026-12-11 Chief）。
     const object = input.object ?? (typeof base.titleParams?.object === 'string' ? base.titleParams.object : undefined)
+    const summary = input.summary ?? workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId })
     workLog.appendWorkLog({
       ...base,
       revision: nextRevision(input.workKey),
@@ -274,8 +280,8 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       titleKey,
       triggerRuleId: input.triggerRuleId,
       ...(object === undefined ? {} : { titleParams: { object } }),
-      // 规则触发那一行的摘要要按「规则命中」写，不是「运行状态」；调用方给了就用它的。
-      payload: { summary: input.summary ?? workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId }) }
+      // 规则触发那一行的摘要按「规则命中」写；调用方给了就用它的。**算不出就不写这个字段。**
+      ...(summary === undefined ? {} : { payload: { summary } })
     })
     return true
   }
@@ -308,11 +314,20 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     const workKey = workKeyFor(runId)
     if (hasStatus(workKey, event.status)) return false
     /**
-     * 资金面（未羊）运行行：对象与摘要从**这次运行自己的快照**算，不继承触发行——两侧 `work_key`
-     * 不同（`run:<id>` 与 `trigger:<ledgerId>`），日频运行本来就没有触发行。算不出返回 `undefined`，
-     * 按通用推导走；读失败不抛、不造数（Chief 2026-12-11）。
+     * 运行那一侧才算得出的内容（辰龙：对象 = 这次快照里的主指标 + 读数，摘要 = 读数 + 政策含义）。
+     * 只有本线的运行会返回；别的运行返回 `undefined`，按通用推导走。读失败只留具名日志、不抛。
      */
-    const content = capitalWorkLogContentOfRun(database, runId)
+    /**
+     * 资金面（未羊）：对象与摘要从**这次运行自己的快照**算，不继承触发行——两侧 `work_key` 不同
+     * （`run:<id>` 与 `trigger:<ledgerId>`），日频运行本来就没有触发行。算不出返回 `undefined`，
+     * 按通用推导走；读失败不抛、不造数。
+     */
+    const content = dragonWorkLogContentOfRun(database, runId)
+      ?? capitalWorkLogContentOfRun(database, runId)
+      // 永续持仓与资金费率（戌狗）：读数与结论只取本跑，读不到时不留具名占位（Chief 2026-12-11）。
+      ?? analysisWorkLogContentOfRun(database, runId)
+      // 盘口（酉鸡）：成功那行写四段正文前两段；取不到就不写 summary（产品裁决 2026-12-11）。
+      ?? (event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey) ? sessionOpenContentOf(runId) : undefined)
     return appendAction({
       actorKey,
       status: event.status,
@@ -322,20 +337,26 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       detailRef: { runId, ...(event.extra ?? {}) },
       moduleId: run.moduleId,
       triggerKey: run.triggerKey,
-      /**
-       * 盘口（酉鸡）成功那行：殿上要读得出「这一盘发生了什么」，不是「运行状态 succeeded」。
-       * 摘要取这一跑最新摘要里的 `sessionNarrative` 前两段（过去 8 小时、是谁在推）；
-       * 取不到就写缺口句，**不抛、不编、不按措辞判对错**。
-       */
-      ...(content === undefined
-        ? (event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey)
-          ? { payload: { summary: sessionOpenSummaryOf(runId) ?? SESSION_OPEN_SUMMARY_MISSING } }
-          : {})
-        : content)
+      ...(content === undefined ? {} : content)
     })
   }
 
-  /** 这一跑最新那份摘要里的 `sessionNarrative`；读不到/解析不出都返回 undefined（由调用方写缺口句）。 */
+  /**
+   * 盘口成功行的内容：取到正文前两段就写 `payload.summary`；取不到就**不写这个字段**，
+   * 只留一行内部记录（`SESSION_OPEN_SUMMARY_MISSING` 是诊断码，不许上屏——产品裁决 2026-12-11）。
+   */
+  function sessionOpenContentOf(runId: string): WorkLogBriefingContent | undefined {
+    const summary = sessionOpenSummaryOf(runId)
+    if (summary !== undefined) return { payload: { summary } }
+    try {
+      console.warn(JSON.stringify({ marker: 'MI_WORKLOG_SUMMARY_MISSING', runId, reason: SESSION_OPEN_SUMMARY_MISSING }))
+    } catch {
+      /* 记不上也不影响这一笔 */
+    }
+    return undefined
+  }
+
+  /** 这一跑最新那份摘要里的 `sessionNarrative`；读不到/解析不出都返回 undefined。 */
   function sessionOpenSummaryOf(runId: string): string | undefined {
     const row = database.prepare(`select payload_json from ${'mi_analysis_summaries'} where analysis_run_id=? order by version desc limit 1`).get(runId) as { payload_json?: unknown } | undefined
     if (row === undefined || typeof row.payload_json !== 'string') return undefined

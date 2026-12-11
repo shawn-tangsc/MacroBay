@@ -45,22 +45,29 @@ export function workLogObjectOf(triggerKey: string | null | undefined): string |
   return name === undefined ? undefined : name.zh
 }
 
-/** 这一行到底是什么事：一行到两行的摘要。只搬运既有事实，不猜。 */
+/**
+ * 这一行的**读者摘要**：只有「发生了什么」才算摘要。
+ *
+ * 产品裁决（2026-12-11，架构师签）：`payload.summary` 有值就必须是读者能读的那一句；
+ * **运行状态一律不进这一格**——表里已有 `status` 列与失败码，殿上用状态牌表达。
+ * 「跑成没跑成」与「发生了什么」是两件事，不共用一个格子；拿不到摘要就**整个字段不写**
+ * （`undefined`），空着比写假信息好。
+ *
+ * 目前只有规则触发那一行自带一句可读事实（「规则命中：X」）；分析运行那一行的摘要由
+ * 各档自己的内容模块给（盘口走 `sessionOpenWorkLogContent`），给不出就不写。
+ */
 export function workLogSummaryOf(input: Readonly<{
   eventKind: 'ai-action' | 'rule-trigger'
   status: string
   triggerKey?: string | null
   reasonCode?: string | null
   failureCode?: string | null
-}>): string {
+}>): string | undefined {
+  if (input.eventKind === 'ai-action') return undefined
   const object = workLogObjectOf(input.triggerKey)
-  // 对象拿不到就不写摘要（用户 2026-12-11：占位不许当内容，缺就是缺，由 payload.completeness 记）。
-  if (object === undefined) return ''
-  const first = input.eventKind === 'rule-trigger' ? `规则命中：${object}` : `运行状态：${object}`
-  // 第二行把「状态 · 原因 · 失败码」串起来：截成两行时不能把失败码丢了（它是排障唯一线索）。
+  if (object === undefined) return undefined
   const parts = [`状态 ${input.status}`]
   if (input.reasonCode !== undefined && input.reasonCode !== null && input.reasonCode !== '') parts.push(`原因 ${input.reasonCode}`)
   if (input.failureCode !== undefined && input.failureCode !== null && input.failureCode !== '') parts.push(`失败码 ${input.failureCode}`)
-  // 摘要最多两行：超出的部分不再拼，避免读者在列表里读到一整段。
-  return `${first}；${parts.join(' · ')}`
+  return `规则命中：${object}；${parts.join(' · ')}`
 }
