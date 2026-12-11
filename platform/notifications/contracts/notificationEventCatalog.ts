@@ -107,8 +107,12 @@ export type NotificationEventDeclaration = {
    * 单独一套计数（2026-12-01：中心噪声把手机额度吃光，手机被折叠）。
    */
   channelDailyLimit?: number
+  /**
+   * 恢复事件清哪条报警（2026-12-11 遥信模型）：`{ eventTypeId, sameVar }`，写在声明里，
+   * 是「谁清谁」的唯一出处。装配期校验：目标必须存在，`sameVar` 必须在目标的去重键模板里。
+   */
+  clears?: { readonly eventTypeId: string; readonly sameVar: string }
   deprecated?: boolean
-
 }
 
 /** 声明 + 批准值 + 归属：界面与运行时读的是这一份（一处合并，别处只引用）。 */
@@ -258,6 +262,20 @@ export function createNotificationEventCatalog(input: {
       })
       entries.push(entry)
       byId.set(entry.id, entry)
+    }
+  }
+
+  // `clears` 的装配期校验：目标存在、且 sameVar 真的出现在目标的去重键模板里。
+  // 写错的映射比没有映射更糟——它会让一条恢复事件静默地什么也不清。
+  for (const entry of entries) {
+    if (entry.clears === undefined) continue
+    const target = byId.get(entry.clears.eventTypeId)
+    if (target === undefined) {
+      throw new Error(`notification-event-clears-unknown:${entry.id}:${entry.clears.eventTypeId}`)
+    }
+    const template = target.dedupeKeyTemplate ?? ''
+    if (!template.includes(`{${entry.clears.sameVar}}`)) {
+      throw new Error(`notification-event-clears-var-missing:${entry.id}:${entry.clears.sameVar}`)
     }
   }
 

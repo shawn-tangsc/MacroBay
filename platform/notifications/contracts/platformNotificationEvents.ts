@@ -131,6 +131,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requiresUserAction: false,
     requestedDisruptionLevels: [],
     dedupeKeyTemplate: 'credential-recovered:{providerId}:{day}',
+    // 恢复＝清掉同一供应商的「凭据失效」报警（不新建记录）。
+    clears: { eventTypeId: 'platform.provider.credential-invalid', sameVar: 'providerId' },
     dedupeUnit: 'occurrence'
   }),
   // P6a 通道连续失败、自动暂停推送：绝不发到通道本身（申请档位里没有 channel）。
@@ -148,6 +150,7 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requiresUserAction: false,
     requestedDisruptionLevels: [],
     dedupeKeyTemplate: 'push-resumed:{channelId}:{day}',
+    clears: { eventTypeId: 'platform.channel.push-suspended', sameVar: 'channelId' },
     dedupeUnit: 'occurrence'
   }),
   // P7 桌面通知没弹出来：只说观测到的事实，不猜为什么；不合并，随事件本身。
@@ -217,6 +220,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requiresUserAction: false,
     requestedDisruptionLevels: ['toast'],
     dedupeKeyTemplate: 'recovered:{episodeRunId}',
+    // 目标键里的对象变量是 {line}；恢复事件目前不带它，清不到时不会误清（见运行时报备）。
+    clears: { eventTypeId: 'platform.analysis.repeated-failure', sameVar: 'line' },
     dedupeUnit: 'occurrence',
     dailyLimit: 2
   })

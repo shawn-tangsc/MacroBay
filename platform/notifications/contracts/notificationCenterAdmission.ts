@@ -32,3 +32,13 @@ export function centerAdmissionOf(
   }
   return entry.category === 'failure' || entry.category === 'needs-action'
 }
+
+/** 目录版入口：运行时只需「这条事件算不算异常」，不用自己取条目再判。 */
+export function centerAdmissionFromCatalog(
+  catalog: { get: (id: string) => { id: string; category: NotificationCategory; criticalFact?: boolean; bodyKeyByVariant?: Readonly<Record<string, string>> } | undefined } | undefined,
+  eventTypeId: string,
+  variant?: string
+): boolean {
+  const entry = catalog?.get(eventTypeId)
+  return entry === undefined ? true : centerAdmissionOf(entry, variant)
+}

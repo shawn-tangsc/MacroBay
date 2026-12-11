@@ -49,7 +49,8 @@ import { createNotificationMutationQueue, currentMutationEpoch } from './notific
 import { createNotificationStoreCache } from './notificationStoreCache'
 import { decideSubmitQuota } from './notificationSubmitQuota'
 import { discardOverCap } from './notificationDailyCapDiscard'
-import { centerAdmissionOf } from '../contracts/notificationCenterAdmission'
+import { alarmVarsOf, applyAlarmClearRecords, prepareAlarmTransitions } from './notificationAlarmTransitions'
+import { centerAdmissionFromCatalog } from '../contracts/notificationCenterAdmission'
 import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
   normalizeRequestedChannels,
@@ -183,12 +184,6 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     return outcome
   }
 
-  /** 判据只有 `centerAdmissionOf` 一处：这里只是把目录条目取出来交给它。 */
-  function admissionOf(eventTypeId: string, variant: string | undefined): boolean {
-    const entry = deps.catalog?.get(eventTypeId)
-    return entry === undefined ? true : centerAdmissionOf(entry, variant)
-  }
-
   async function decideAndStoreSubmit(request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> {
     const state = await load()
     const settings = await deps.getSettings()
@@ -205,7 +200,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       diagnostics: deps.diagnostics,
       seenUnclaimedProducers,
       now,
-      isAnomaly: admissionOf(request.eventTypeId, request.bodyVariant)
+      isAnomaly: centerAdmissionFromCatalog(deps.catalog, request.eventTypeId, request.bodyVariant)
     })
     if (gate.action === 'delegated' && request.producerId !== undefined) {
       return {
@@ -328,10 +323,15 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
         recordId: record.id
       })
     }
-    await persistWithDiagnostics({ ...state, records: [record, ...state.records], dailyCounters })
+    const alarmVars = alarmVarsOf(request.dedupeVars)
+    const alarm = prepareAlarmTransitions({ records: state.records, record, vars: alarmVars, catalog: deps.catalog!, diagnostics: deps.diagnostics, now })
+    // 恢复事件与记录插入同一次落库：报警清位不等待投递结果。
+    const alarmRecords = applyAlarmClearRecords({ records: state.records, entry, vars: alarmVars, catalog: deps.catalog!, now })
+    await persistWithDiagnostics({ ...state, records: [record, ...alarmRecords], dailyCounters })
     notifyChanged()
+    const suppression = quota.pushSuppressionReason ?? alarm.suppression
     const delivered = await delivery.deliverNewRecord(record, settings, state.pushBackoff, request.signalSeverity, plan.quietHours,
-      quota.pushSuppressionReason === undefined ? undefined : { reason: quota.pushSuppressionReason, at: now })
+      suppression === undefined ? undefined : { reason: suppression, at: now })
     if (delivered.record !== record || delivered.pushBackoff !== state.pushBackoff) {
       const records = [delivered.record, ...state.records]
       await persistWithDiagnostics({ ...state, records, pushBackoff: delivered.pushBackoff, dailyCounters })
