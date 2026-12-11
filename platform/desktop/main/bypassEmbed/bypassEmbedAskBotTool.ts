@@ -28,7 +28,8 @@ export function createAskBotTool(
       '让花名册里的另一个角色去做一件事，等它答完把正文交回来。目标按完整角色名指定。'
       + 'workflow 决定这件事怎么办（由工作流自己定义，平台只负责问与答）；'
       + '可选值就是 inputSchema 里 enum 那一串，会随注册表变化（别凭记忆猜）；不认识的 workflow 会被拒绝，返回里会列出当前可选值。'
-      + '结果拿不到就照实回读者，不要猜；不要用 delegate_work 派活。',
+      + '结果拿不到就照实回读者，不要猜；群里角色之间交接用 `delegate_work` 把活派给下一位（填同群成员的完整名），'
+      + '`ask_bot` 只留给「工作流叫某个角色办它自己那一单」。',
     readOnly: false,
     get inputSchema() {
       return {
