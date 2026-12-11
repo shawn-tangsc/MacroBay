@@ -390,6 +390,9 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('最后一跳缺读数')
     expect(write).toContain('没取就写「缺读数」＝不合格')
     expect(write).toContain('传导判不清 → 问辰龙一次')
+    // 2026-12-11 用户补：宏观/政策/地缘默认先问辰龙（链条归对口角色，入口只定三态）；与「判不清才问」并存。
+    expect(write).toContain('宏观／政策／地缘类素材默认先问辰龙')
+    expect(write).toContain('链条归对口角色')
     expect(write).toContain('心情不是作者自选')
     expect(write).toContain('由读者该有的感受反推出来')
     expect(write).toContain('钩子就不会是「来了来了」')
