@@ -102,6 +102,20 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
  *
  * 不够格、或解不出去重键时返回 `undefined`——那是「不该排」，不是「读不到」。
  */
+/** 标题：优先中文译文（读者看到的就是它），没有就原文；都空就是「拿不到」。 */
+function labelOf(record: NewsSentimentRecord): string | undefined {
+  const title = (record.titleZh ?? record.title ?? '').trim()
+  return title.length === 0 ? undefined : title
+}
+
+/** 一句话概括：方向 · 强度 + 标题；标题拿不到就只写判断，不编内容。 */
+function summaryOf(record: NewsSentimentRecord): string | undefined {
+  const polarity = record.polarity === 'bullish' ? '偏多' : record.polarity === 'bearish' ? '偏空' : record.polarity === 'mixed' ? '混合' : '中性'
+  const label = labelOf(record)
+  const head = `${polarity} · 强度 ${record.strength}/5`
+  return label === undefined ? head : `${head} · ${label.slice(0, 60)}`
+}
+
 export function newsSentimentSignalOf(
   record: NewsSentimentRecord,
   input: Readonly<{ asOf: string; enabledAt: string | undefined }>
@@ -123,7 +137,11 @@ export function newsSentimentSignalOf(
     values: { strength: record.strength },
     dedupeKey,
     readiness: 'available',
-    triggerOwner: 'module-signal'
+    triggerOwner: 'module-signal',
+    // 殿上要能读出「在解读哪条新闻」（2026-12-11）：标题优先中文译文，没有就用原文；
+    // 概括写「方向 · 强度 + 标题」，给工作记录的两行摘要用（决策此刻还没有解读正文）。
+    ...(labelOf(record) === undefined ? {} : { subjectLabel: labelOf(record)! }),
+    ...(summaryOf(record) === undefined ? {} : { subjectSummary: summaryOf(record)! })
   }
 }
 

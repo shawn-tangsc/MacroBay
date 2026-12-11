@@ -42,6 +42,14 @@ export const moduleSignalEvidencePolicy = Object.freeze({
    * 的老行就会被读成「谁的腿都不是」，牌子上是一片「还没触发」。
    */
   optionalEntryKey: 'dedupeKey' as const,
+  /**
+   * 追加键：这一条信号在讲什么（新闻是那条新闻的标题）与一句概括。
+   *
+   * 为什么必须放在信号里带下来（Chief 2026-12-11）：殿上的工作记录只拿得到账本与信号，
+   * 写日志那一刻已经没有存储读口，事后猜不出是哪条新闻。老行没有这两个键——缺席的意思是
+   * 「写的时候还没带」，不是「这条没内容」；写点遇到缺席就不写 `titleParams`，标题回落老键。
+   */
+  optionalEntrySubjectKeys: Object.freeze(['subjectLabel', 'subjectSummary'] as const),
   optionalSkippedKey: 'dedupeKeys' as const,
   /** 一批最多记这么多成员键：与读数的条数上限同一个量级，防的是一行被写成一本账。 */
   /**
@@ -120,7 +128,9 @@ export function queuedSignalEvidence(inputs: readonly SignalWithWindow[]): Queue
       asset: input.signal.asset,
       // 写的时候现成就有，不从读侧重算：重算把 identity 的推导搬到第二个调用点，桶一旦和生产者
       // 不完全一致就静默错配（架构师 2026-11-28 的次选写法，明确不用）。
-      dedupeKey: input.signal.dedupeKey
+      dedupeKey: input.signal.dedupeKey,
+      ...(input.signal.subjectLabel === undefined ? {} : { subjectLabel: input.signal.subjectLabel }),
+      ...(input.signal.subjectSummary === undefined ? {} : { subjectSummary: input.signal.subjectSummary })
     }))
     .sort((left, right) =>
       moduleSignalEvidencePolicy.severityOrder[left.severity] - moduleSignalEvidencePolicy.severityOrder[right.severity] ||
@@ -272,9 +282,10 @@ function hasOptionalKey(value: Readonly<Record<string, unknown>>, key: string): 
 
 /** 必填键一个不能少、不能多；追加键要么没有，要么正好加这一个。 */
 function hasExactKeysWithOptional(value: Readonly<Record<string, unknown>>, required: readonly string[], optional: string): boolean {
+  const allowed = new Set<string>([...required, optional, ...moduleSignalEvidencePolicy.optionalEntrySubjectKeys])
   const actual = Object.keys(value)
-  const withOptional = Object.hasOwn(value, optional)
-  if (actual.length !== required.length + (withOptional ? 1 : 0)) return false
+  if (actual.some(key => !allowed.has(key))) return false
+  if (actual.length < required.length + (Object.hasOwn(value, optional) ? 1 : 0)) return false
   return required.every(key => Object.hasOwn(value, key))
 }
 

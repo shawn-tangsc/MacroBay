@@ -56,9 +56,12 @@ export function createSignalLedgerWrites(database: DatabaseSync, workLog: WorkLo
         // 会多一行——那是一次真实的状态变化。
         const decision = decisionOf(value.decision)
         if (decision !== undefined) {
+          const subject = subjectOfEvidence(value.evidence)
           workLog.triggerDecided({
             ledgerRowId, triggerKey: value.triggerKey, decision, reasonCode: value.reasonCode,
-            createdAt: value.createdAt, analysisRunId: value.analysisRunId
+            createdAt: value.createdAt, analysisRunId: value.analysisRunId,
+            ...(subject.object === undefined ? {} : { object: subject.object }),
+            ...(subject.summary === undefined ? {} : { summary: subject.summary })
           })
         }
         return ledgerRowId
@@ -79,6 +82,7 @@ export function createSignalLedgerWrites(database: DatabaseSync, workLog: WorkLo
     appendSignalTrigger(value: Readonly<{
       id: string; eventGroupId: string; triggerKey: string; changeHash: string
       reasonCode: string; evidence: SignalEvidence | null; createdAt: string
+      object?: string | null; summary?: string | null
     }>): Readonly<{ id: string; created: boolean; previous: Readonly<{ decision: string; reasonCode: string; analysisRunId?: string | null; values?: Readonly<Record<string, number>> }> | null }> {
       return withWorkLogTransaction(database, () => {
         const evidenceJson = signalEvidenceJson('queued', value.evidence)
@@ -86,9 +90,13 @@ export function createSignalLedgerWrites(database: DatabaseSync, workLog: WorkLo
           .run(value.id, 1, value.eventGroupId, value.triggerKey, value.changeHash, 'queued', value.reasonCode, null, null, value.createdAt, value.createdAt, evidenceJson)
         if (Number(inserted.changes) === 1) {
           // W1：这一次真的写了一行账本（不是重复），殿上同步追加。
+          // 对象与摘要从信号带上来（新闻就是那条新闻的标题），写点据此写 title_params_json / payload_json。
+          const subject = subjectOfEvidence(value.evidence)
           workLog.triggerDecided({
             ledgerRowId: value.id, triggerKey: value.triggerKey, decision: 'queued',
-            reasonCode: value.reasonCode, createdAt: value.createdAt
+            reasonCode: value.reasonCode, createdAt: value.createdAt,
+            ...(subject.object === undefined ? {} : { object: subject.object }),
+            ...(subject.summary === undefined ? {} : { summary: subject.summary })
           })
           return { id: value.id, created: true, previous: null }
         }
@@ -164,4 +172,14 @@ export function createSignalLedgerWrites(database: DatabaseSync, workLog: WorkLo
       })
     }
   }
+}
+
+/** 从这一批信号里取「在讲什么」：标题优先，摘要优先；都没有就交给写点回「对象未提供」。 */
+function subjectOfEvidence(evidence: unknown): Readonly<{ object?: string; summary?: string }> {
+  const signals = (evidence as { signals?: readonly { subjectLabel?: unknown; subjectSummary?: unknown }[] } | null | undefined)?.signals
+  if (!Array.isArray(signals) || signals.length === 0) return {}
+  const first = signals.find(signal => typeof signal.subjectLabel === 'string' && signal.subjectLabel.trim() !== '') ?? signals[0]!
+  const object = typeof first.subjectLabel === 'string' && first.subjectLabel.trim() !== '' ? first.subjectLabel.trim() : undefined
+  const summary = typeof first.subjectSummary === 'string' && first.subjectSummary.trim() !== '' ? first.subjectSummary.trim() : undefined
+  return { ...(object === undefined ? {} : { object }), ...(summary === undefined ? {} : { summary }) }
 }
