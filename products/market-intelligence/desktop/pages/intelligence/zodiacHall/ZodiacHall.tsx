@@ -15,7 +15,7 @@ import { zodiacActorKeys } from '../../../../contracts/workLog'
 import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
-import { broadcastSummaryLineOf, cardTitleOf } from './zodiacHallCardLines'
+import { broadcastSummaryLineOf, cardHeadAndSubjectOf } from './zodiacHallCardLines'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import { detailKindOf, registerZodiacHallDetailContent, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import './zodiacHall.css'
@@ -47,7 +47,7 @@ export const HALL_TEXT_KEYS = Object.freeze({
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
   usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
   filterOnly: 'pages.intelligence.portal.dashboard.workLog.hall.filterOnly',
-  noRecordContent: 'pages.intelligence.portal.dashboard.workLog.hall.noRecordContent',
+
   detailNoContent: 'pages.intelligence.portal.dashboard.workLog.hall.detailNoContent',
   bodyExpired: 'pages.intelligence.portal.dashboard.workLog.hall.bodyExpired',
   bodyUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnknown',
@@ -438,23 +438,24 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
                   /** 播报行的数据行（期次 · 发布日 · 摘要）；非播报行或没有摘要时 null。 */
                   const broadcastLine = broadcastSummaryLineOf(item)
-                  const cardTitle = cardTitleOf({
-                    // 没有参数的模板也要显示：「申猴 · 情报黑市 · 新闻分析」这种动作句本身就是信息（用户 2026-12-11）。
-                    titleText: set(item.titleKey, (item.titleParams ?? {}) as Record<string, string | number>),
-                    roleTitle: role?.title, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
+                  // 动作与句式的词表都在 i18n 一处；拼接在 zodiacHallCardLines（组件已到 500 行上限）。
+                  const { head: cardHead, subject: cardSubject } = cardHeadAndSubjectOf({
+                    actorKey: item.actorKey, roleTitle: role?.title ?? item.actorKey,
+                    titleParams: item.titleParams as Record<string, unknown> | undefined,
+                    resolve: set, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
                   })
                   return (
                     <li key={item.workKey} data-actor={item.actorKey}>
                       <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
                         <span className="zodiac-hall__card-head">
                           <span className="zodiac-hall__card-avatar" aria-hidden="true">{avatar === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={avatar} />}</span>
-                          <span className="zodiac-hall__card-who">{role?.title ?? item.actorKey}</span>
+                          <span className="zodiac-hall__card-who">{cardHead}</span>
                           <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
                           <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
                         </span>
-                        {cardTitle === ''
+                        {cardSubject === ''
                           ? null
-                          : <span className="zodiac-hall__card-title">{cardTitle}</span>}
+                          : <span className="zodiac-hall__card-title">{cardSubject}</span>}
                         {/*
                           第二行：播报行走**数据行**（期次 · 发布日 · 摘要，Chief 2026-12-11）——
                           缺摘要整行不渲染，摘要已经在这一行里，就不再画普通摘要行（否则同一句两遍）。

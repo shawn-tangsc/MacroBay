@@ -42,6 +42,18 @@ export const workLogText = {
     hall: {
       title: '十二生肖殿',
       subtitle: '谁、什么时候、干了什么、成没成',
+      action: {
+        rat: '行情研判', ox: '日程播报', tiger: '情绪研判', rabbit: '日报编制',
+        dragon: '宏观研判', snake: '发稿', horse: '复盘', goat: '资金研判',
+        monkey: '情报研判', rooster: '开盘播报', dog: '持仓研判', pig: '交易研判'
+      },
+      // 第二行 =「句式 + 对象」一句人话（用户 2026-12-11）：每只一条句式，句式里只有 {object} 一个占位。
+      subject: {
+        rat: '针对「{object}」进行行情研判', ox: '播报「{object}」', tiger: '针对「{object}」进行情绪研判',
+        rabbit: '编制「{object}」的日报', dragon: '针对「{object}」进行宏观研判', snake: '针对「{object}」发稿',
+        horse: '复盘「{object}」', goat: '针对「{object}」进行资金研判', monkey: '针对「{object}」进行情报研判',
+        rooster: '播报「{object}」开盘', dog: '针对「{object}」进行持仓研判', pig: '针对「{object}」进行交易研判'
+      },
       objectMissing: '对象未提供',
       retry: '重试',
       newRecords: '{count} 条新记录',
@@ -151,6 +163,17 @@ export const workLogText = {
     hall: {
       title: 'Zodiac hall',
       subtitle: 'Who did what, when, and whether it worked',
+      action: {
+        rat: 'Market read', ox: 'Calendar briefing', tiger: 'Sentiment read', rabbit: 'Briefing compiled',
+        dragon: 'Macro read', snake: 'Filing', horse: 'Review', goat: 'Liquidity read',
+        monkey: 'Intel read', rooster: 'Open briefing', dog: 'Position read', pig: 'Trade read'
+      },
+      subject: {
+        rat: 'For “{object}”, run the market read', ox: 'Calendar briefing on “{object}”', tiger: 'For “{object}”, run the sentiment read',
+        rabbit: 'Compile the briefing for “{object}”', dragon: 'For “{object}”, run the macro read', snake: 'File a post on “{object}”',
+        horse: 'Review “{object}”', goat: 'For “{object}”, run the liquidity read', monkey: 'For “{object}”, run the intel read',
+        rooster: 'Open briefing on “{object}”', dog: 'For “{object}”, run the position read', pig: 'For “{object}”, run the trade read'
+      },
       retry: 'Retry',
       newRecords: '{count} new records',
       unreadable: 'New records could not be fetched',

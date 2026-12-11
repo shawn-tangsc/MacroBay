@@ -14,6 +14,7 @@ import { createOxDivisionMember, oxDivisionLastActionKeys } from '../../../../co
 
 const createdAt = '2026-12-10T00:00:00.000Z'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
+import { workLogText } from '../../../shared/i18n/text/pages/workLog'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
 import { mergeWorkLogItems } from '../../../features/zodiac-hall/workLogFeed'
 
@@ -537,5 +538,57 @@ describe('殿列表顺序：跨日期与组内都是最新在上（用户 2026-1
     expect(earlier).toBeDefined()
     const cards = [...view.querySelectorAll('.zodiac-hall__card')]
     expect(cards.at(-1)!.compareDocumentPosition(earlier!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('卡片两行：第一行「干支 · 场所 · 动作」、第二行「句式 + 对象」（用户 2026-12-11）', () => {
+  const ACTORS = ['rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig'] as const
+
+  it('词表齐全：12 只 × 中英 各一条动作与一条句式，句式都带 {object}', () => {
+    for (const language of ['zh-CN', 'en-US'] as const) {
+      const text = workLogText[language] as { hall: { action: Record<string, string>, subject: Record<string, string> } }
+      for (const actor of ACTORS) {
+        expect(text.hall.action[actor], `${language} action.${actor}`).toBeTruthy()
+        expect(text.hall.subject[actor], `${language} subject.${actor}`).toContain('{object}')
+      }
+    }
+  })
+
+  it('第一行三段齐全（干支 · 场所 · 动作），第二行是句式 + 对象，不再有旧词', () => {
+    const item = {
+      seq: 1, workKey: 'trigger:mi-ledger-1', revision: 1, actorKey: 'zodiac-monkey',
+      moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction',
+      titleParams: { object: '股票 | 惠誉：美联储加息暂停未必利好股市' },
+      occurredAt: '2026-12-11T13:00:00.000Z', recordedAt: '2026-12-11T13:00:00.000Z',
+      bodyState: 'ok', detailRef: {}
+    } as WorkLogListItem
+    const view = render({
+      items: [item], cursor: 1, status: 'ready', unreadable: false,
+      pendingNewRecords: 0, cursorReset: false, activity: null
+    })
+    const head = view.querySelector('.zodiac-hall__card-who')?.textContent ?? ''
+    expect(head).toBe('申猴 · 情报黑市 · 情报研判')
+    const subject = view.querySelector('.zodiac-hall__card-title')?.textContent ?? ''
+    expect(subject).toBe('针对「股票 | 惠誉：美联储加息暂停未必利好股市」进行情报研判')
+    for (const old of ['写帖', '新闻分析', '分析一条新闻']) {
+      expect(view.textContent ?? '', old).not.toContain(old)
+    }
+  })
+
+  it('没有对象：第二行整行不渲染（不写空话）', () => {
+    const item = {
+      seq: 2, workKey: 'trigger:mi-ledger-2', revision: 1, actorKey: 'zodiac-monkey',
+      moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction', titleParams: {},
+      occurredAt: '2026-12-11T13:01:00.000Z', recordedAt: '2026-12-11T13:01:00.000Z',
+      bodyState: 'ok', detailRef: {}
+    } as WorkLogListItem
+    const view = render({
+      items: [item], cursor: 2, status: 'ready', unreadable: false,
+      pendingNewRecords: 0, cursorReset: false, activity: null
+    })
+    expect(view.querySelector('.zodiac-hall__card-title')).toBeNull()
+    expect((view.querySelector('.zodiac-hall__card-who')?.textContent ?? '')).toBe('申猴 · 情报黑市 · 情报研判')
   })
 })
