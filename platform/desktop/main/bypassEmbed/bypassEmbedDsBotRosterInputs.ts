@@ -25,6 +25,7 @@ import {
   type RosterMap
 } from './bypassEmbedDsBotRoster'
 import { readRosterAvatarImage } from './bypassEmbedDsBotAvatars'
+import { buildDataHandbook } from './bypassEmbedDataHandbook'
 import { readGeneratedBypassRoles } from './bypassEmbedGeneratedRoles'
 
 export { CHIEF_NAME }
@@ -208,8 +209,12 @@ export function buildChannelBotInstructions(input: {
     '最多再加两句：手机端要用纯文本；素材里只有 N 处数字，帖子不许出现素材以外的数字。'
   ].join('')
   const soft = '（软约束，不是安全边界）只回答问题：不要执行命令、不要写文件、不要访问工作目录以外的路径。'
+  // 频道 bot 没有挂在角色表上的工具清单（它拿全量只读能力），所以只注入通用段：
+  // 「有什么数据、谁最清楚、怎么取、取不到怎么说」。
+  const dataCommonSense = buildDataHandbook({ delegation: 'named' })
   // **三段**（2026-12-09 §G）：不再无条件拼分析渲染契约——派活只给素材/意图/交付物，目标按自己的 skill 写。
-  return [guard, `${line}${division}${delegation}`, soft]
+  // 结构仍是三段（护栏 + 定位段 + 软约束）：数据常识并进定位段，不新开第四段。
+  return [guard, `${line}${division}${delegation}${dataCommonSense}`, soft]
     .map((part) => part.trim()).filter((p) => p.length > 0).join('\n\n')
 }
 

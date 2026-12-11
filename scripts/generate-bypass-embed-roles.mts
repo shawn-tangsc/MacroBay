@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { allAgentRoles } from '../products/market-intelligence/contracts/agentRoles'
+import { intelligenceAgentCapabilities } from '../products/market-intelligence/service/intelligence/agent-capabilities/capabilityCatalog'
 import { zodiacPresetPersona } from '../products/market-intelligence/agents/agents/zodiacAgentSeed'
 
 // 侧栏分组名：小弟/写手取**主人**的模块名（用户 2026-12-11），主人自己就是自己的 title。
@@ -41,8 +42,31 @@ const roles = allAgentRoles.map((role) => ({
   persona: zodiacPresetPersona(role)
 }))
 
+/**
+ * 只读能力的一份**旁路可读**副本（2026-12-11「数据常识」）：
+ * 每个 bot 的 instructions 里要写「有什么数据、怎么取」，而平台不许 import 产品代码，
+ * 所以清单从能力目录在这里渲染一次。**只搬事实**（id / 标题 / 必填参数 / 顶层返回字段），
+ * 不在平台上手抄第二份；归属（谁最清楚）也不写死，运行时按角色表 toolIds 反查。
+ */
+const propertyKeys = (schema: unknown): string[] => {
+  const properties = (schema as { properties?: Record<string, unknown> } | undefined)?.properties
+  return properties === undefined ? [] : Object.keys(properties)
+}
+const requiredKeys = (schema: unknown): string[] => {
+  const required = (schema as { required?: unknown } | undefined)?.required
+  return Array.isArray(required) ? required.filter((value): value is string => typeof value === 'string') : []
+}
+const capabilities = intelligenceAgentCapabilities
+  .filter((capability) => capability.kind === 'read')
+  .map((capability) => ({
+    id: capability.id,
+    title: capability.title,
+    required: requiredKeys(capability.inputSchema),
+    outputs: propertyKeys(capability.outputSchema)
+  }))
+
 const outDir = join(process.cwd(), 'build')
 mkdirSync(outDir, { recursive: true })
 const target = join(outDir, 'bypass-embed-roles.json')
-writeFileSync(target, `${JSON.stringify({ roles }, null, 2)}\n`, 'utf8')
-console.log(`generate-bypass-embed-roles: ${target} (${roles.length} 个角色)`)
+writeFileSync(target, `${JSON.stringify({ roles, capabilities }, null, 2)}\n`, 'utf8')
+console.log(`generate-bypass-embed-roles: ${target} (${roles.length} 个角色, ${capabilities.length} 条只读能力)`)

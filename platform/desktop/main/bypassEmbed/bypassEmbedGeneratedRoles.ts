@@ -99,6 +99,52 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
   return Object.freeze(out)
 }
 
+/**
+ * 只读能力的事实副本（「数据常识」用，2026-12-11）：id / 双语标题 / 必填参数 / 顶层返回字段。
+ *
+ * 只搬事实、不搬归属：谁最清楚由运行时按角色表 `tools` 反查，平台不手抄第二份名单。
+ * 读不到就返回空数组——调用方据此**不注入**那段常识（宁可没有，也不写半份清单）。
+ */
+export type GeneratedReadCapability = Readonly<{
+  id: string
+  title: Readonly<{ 'zh-CN': string; 'en-US': string }>
+  required: readonly string[]
+  outputs: readonly string[]
+}>
+
+export function readGeneratedReadCapabilities(): readonly GeneratedReadCapability[] {
+  const fromEnv = globalThis.process.env.MACROBAY_BYPASS_EMBED_ROLES
+  const raw = fromEnv !== undefined && fromEnv.trim().length > 0
+    ? fromEnv
+    : readFileOrUndefined(join(globalThis.process.cwd(), 'build', 'bypass-embed-roles.json'))
+  if (raw === undefined) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return []
+  }
+  const list = (parsed as { capabilities?: unknown }).capabilities
+  if (!Array.isArray(list)) return []
+  const out: GeneratedReadCapability[] = []
+  for (const item of list) {
+    const capability = item as { id?: unknown; title?: Record<string, unknown>; required?: unknown; outputs?: unknown }
+    if (!text(capability.id)) return []
+    const zh = capability.title?.['zh-CN']
+    const en = capability.title?.['en-US']
+    if (!text(zh) || !text(en)) return []
+    if (!Array.isArray(capability.required) || !capability.required.every(text)) return []
+    if (!Array.isArray(capability.outputs) || !capability.outputs.every(text)) return []
+    out.push(Object.freeze({
+      id: capability.id,
+      title: Object.freeze({ 'zh-CN': zh, 'en-US': en }),
+      required: Object.freeze([...capability.required]),
+      outputs: Object.freeze([...capability.outputs])
+    }))
+  }
+  return Object.freeze(out)
+}
+
 function readFileOrUndefined(path: string): string | undefined {
   try {
     return readFileSync(path, 'utf8')

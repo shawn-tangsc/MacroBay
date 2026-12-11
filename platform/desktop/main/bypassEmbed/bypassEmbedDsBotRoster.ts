@@ -61,6 +61,7 @@ export { readBotNames, readRosterMap, rosterMapPath, sessionDirBytes, sessionDir
 import { runRosterOnce } from './bypassEmbedDsBotRosterRun'
 
 import { BYPASS_DATA_GUARD, BYPASS_PRESETS, CHIEF_DISPATCH_RULES, CHIEF_PERSONA, PERSONA_SCOPE_RULE } from './bypassEmbedPresets'
+import { buildDataCommonSense, buildDataHandbook } from './bypassEmbedDataHandbook'
 import type { ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
 import { BYPASS_MCP_SERVER_NAME } from './bypassEmbedMcp'
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
@@ -154,6 +155,8 @@ export function buildRosterInstructions(input: {
   builtinTools?: readonly ('web_fetch' | 'web_search')[]
   /** 署名规则：并进 persona 段，不新开段。 */
   division?: string
+  /** 「数据常识」整段（通用段 + 这只自己那段）；生成物读不到时是空串，不注入空壳。 */
+  dataCommonSense?: string
 }): string {
   const tools = input.tools ?? []
   // 名字要写成模型**真能点到的那个**：MCP 客户端把工具挂在 `mcp__<server>__<tool>` 下，
@@ -172,7 +175,7 @@ export function buildRosterInstructions(input: {
     ].join('\n')
   // 生肖人设里**不写**派活工具的禁令与用法（用户 2026-12-10：以后任何角色都可能派活，
   // 「辰龙发现宏观好、申猴发现新闻好都可以 ask_bot」）。等真要用时再给那几只写，不提前铺。
-  return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, toolParagraph, builtinParagraph, input.sharedWriting]
+  return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, toolParagraph, builtinParagraph, input.dataCommonSense ?? '', input.sharedWriting]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .join('\n\n')
@@ -205,7 +208,10 @@ export function buildRosterPlans(input: {
         sharedWriting: input.sharedWriting,
         division: roleDivisionRule({ description: preset.description }),
         ...(preset.tools === undefined ? {} : { tools: preset.tools }),
-        ...(preset.builtinTools === undefined ? {} : { builtinTools: preset.builtinTools })
+        ...(preset.builtinTools === undefined ? {} : { builtinTools: preset.builtinTools }),
+        // 数据常识从能力目录的生成物派生（不在这里手抄清单）；这只自己那段只列它 tools 里的能力。
+        // 生肖/写手/小弟这一档用 generic：不写派活工具名（用户 2026-12-10 的守卫）。
+        dataCommonSense: buildDataCommonSense(preset.tools ?? [], { delegation: 'generic' })
       })
     })
   }
@@ -251,6 +257,8 @@ export function buildChiefInstructions(_input: { sharedWriting: string }): strin
     PERSONA_SCOPE_RULE,
     CHIEF_DISPATCH_RULES,
     buildDelegationRule(),
+    // 小道童没有挂在角色表上的工具清单（它拿全量只读），所以只注入通用段 + 名册用法那一句。
+    buildDataHandbook({ delegation: 'named' }),
     ...(preset.tools === undefined ? [] : [])
   ]
     .filter((part) => part.trim().length > 0)
