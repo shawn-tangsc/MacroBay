@@ -16,6 +16,17 @@ import {
  */
 export const CALENDAR_EVIDENCE_GROUP_PREFIX = '取证·'
 
+/**
+ * 取证群的开群范围（用户 2026-12-12 定，Chief 转达）：
+ *
+ * - 读者手动派的那几条（详情行尾查询、顶部「补今天缺的」）**一任务一群**，不受这里影响；
+ * - 后台自动每 10 分钟一拍**默认不建群**：群里没有活人在交接，一小时六拍会把侧栏撑满。
+ *
+ * 要开就改这一处（false → true），不许散在各个分支里；改开之后还需要给那一拍注入建群口，
+ * 否则 `requestGroup` 不存在，只会落一行 `groups-not-available` 日志。
+ */
+export const calendarEvidenceGroupPolicy = Object.freeze({ groupsForScheduledBackfill: false })
+
 /** 请主 Bot 建群用的入口（与巳蛇同一个形状）。 */
 export type EvidenceGroupAskBot = (input: Readonly<{ goal: string }>) => Promise<AskOtherResult>
 

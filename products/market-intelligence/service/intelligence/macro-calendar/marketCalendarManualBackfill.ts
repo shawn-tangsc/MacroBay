@@ -7,7 +7,8 @@ import {
   enqueueWebBackfill, ensureWebBackfillTables, setWebBackfillGroupName, webBackfillScope, type WebBackfillRow
 } from './marketCalendarWebBackfill'
 import {
-  attachEvidenceGroup, type EvidenceGroupQueuedRow, type ManualBackfillLogFn, type ManualEvidenceGroupPort
+  attachEvidenceGroups, type EvidenceGroupQueuedRow, type EvidenceGroupTask,
+  type ManualBackfillLogFn, type ManualEvidenceGroupPort
 } from './calendarEvidenceGroupAttach'
 import { parseWebBackfillJson } from './macroCalendarWebBackfillValues'
 import {
@@ -95,6 +96,8 @@ export type ManualBackfillQueuedEntry = Readonly<{
   item: ManualBackfillItem
   /** 这一条的任务键（`oxDivisionTaskKeyOf`，不带时间与次数）：小弟 id 由它派生。 */
   taskKey: string
+  /** 这一行源给的显示名：一任务一群时，群名用它区分（拿不到就走时分兜底）。 */
+  eventName?: string
 }>
 
 export type ManualBackfillEnqueueResult = Readonly<{
@@ -212,7 +215,8 @@ export function enqueueManualBackfill(
     const identityKey = item === 'consensus'
       ? `${row.countryCode}|${row.metricKey}|${row.periodKey}` : queueEventKey
     queued.push(Object.freeze({ identity: input.identity, item,
-      taskKey: oxDivisionTaskKeyOf({ field: item, eventKey: identityKey }) }))
+      taskKey: oxDivisionTaskKeyOf({ field: item, eventKey: identityKey }),
+      ...(row.sourceLabel === undefined ? {} : { eventName: row.sourceLabel }) }))
   }
   return Object.freeze({ enqueued, byItem: Object.freeze(byItem), queued: Object.freeze(queued) })
 }
@@ -401,11 +405,9 @@ export async function requestCalendarBackfill(
 ): Promise<RequestCalendarBackfillResult> {
   const result = enqueueManualBackfill(database, input)
   await ensureMembersFor(result.queued, input.members, input.now)
-  const row = rowOfIdentity(database, input.identity)
-  await attachEvidenceGroup(database, groupRowsOf(result.queued), {
+  await attachEvidenceGroups(database, groupTasksOf(groupRowsOf(result.queued)), {
     ...(input.requestGroup === undefined ? {} : { requestGroup: input.requestGroup }),
     ...(input.log === undefined ? {} : { log: input.log }),
-    ...(row?.sourceLabel === undefined ? {} : { eventName: row.sourceLabel }),
     now: input.now
   })
   const state = calendarBackfillStateOf(database, { identity: input.identity, nowMs: input.now.getTime(),
@@ -424,7 +426,7 @@ export async function requestTodayBackfill(
 ): Promise<RequestTodayBackfillResult> {
   const result = enqueueTodayMissingBackfill(database, input)
   await ensureMembersFor(result.queued, input.members, input.now)
-  await attachEvidenceGroup(database, groupRowsOf(result.queued), {
+  await attachEvidenceGroups(database, groupTasksOf(groupRowsOf(result.queued)), {
     ...(input.requestGroup === undefined ? {} : { requestGroup: input.requestGroup }),
     ...(input.log === undefined ? {} : { log: input.log }),
     now: input.now
@@ -436,7 +438,14 @@ export async function requestTodayBackfill(
 function groupRowsOf(queued: readonly ManualBackfillQueuedEntry[]): readonly EvidenceGroupQueuedRow[] {
   return queued.map((entry) => Object.freeze({ item: entry.item,
     countryCode: entry.identity.countryCode, metricKey: entry.identity.metricKey,
-    periodKey: entry.identity.periodKey }))
+    periodKey: entry.identity.periodKey, ...(entry.eventName === undefined ? {} : { eventName: entry.eventName }) }))
+}
+
+/** 一任务一群：每一条值各一条任务（只查时刻/官网的那几条不建群，群里没人在等一个值）。 */
+function groupTasksOf(rows: readonly EvidenceGroupQueuedRow[]): readonly EvidenceGroupTask[] {
+  return rows.filter((row) => row.item === 'consensus').map((row) => Object.freeze({
+    valueKey: `${row.countryCode}|${row.metricKey}|${row.periodKey}`,
+    ...(row.eventName === undefined ? {} : { eventName: row.eventName }) }))
 }
 
 /**

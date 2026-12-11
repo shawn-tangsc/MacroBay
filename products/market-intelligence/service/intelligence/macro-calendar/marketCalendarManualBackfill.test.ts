@@ -325,11 +325,72 @@ describe('手动派单才建群', () => {
     database.close()
   })
 
-  it('「补今天缺的」一批也只建一个群（不许按行建）', async () => {
-    const database = openDatabase()
-    const requestGroup = vi.fn(async () => ({ state: 'created' as const, groupName: '取证·00:30' }))
-    await requestTodayBackfill(database, { now: now(), requestGroup })
-    expect(requestGroup).toHaveBeenCalledTimes(1)
+  it('「补今天缺的」一任务一群：3 条要补 → 3 次建群请求、3 行各带自己的群名', async () => {
+    const database = openDatabaseThreeEvents()
+    // 每次建群回一个带指标名的群名（真实那一侧由 calendarEvidenceGroup 按事件名生成）。
+    const requestGroup = vi.fn(async (input: Readonly<{ eventName?: string; nowMs: number }>) =>
+      ({ state: 'created' as const, groupName: `取证·${input.eventName ?? '00:30'}` }))
+    const result = await requestTodayBackfill(database, { now: now(), requestGroup })
+
+    expect(result).toMatchObject({ state: 'queued', enqueued: 3 })
+    expect(requestGroup, '一任务一群：三条要补就是三个群').toHaveBeenCalledTimes(3)
+    expect(requestGroup.mock.calls.map(([input]) => input.eventName).sort())
+      .toEqual(['美国 PPI 年率', '美国初请失业金人数', '美国核心 CPI 年率'])
+    const groups = database.prepare(`select value_key, group_name from mi_calendar_web_backfill
+      where measure = 'consensus'`).all() as Array<{ value_key: string; group_name: string }>
+    groups.sort((left, right) => left.value_key.localeCompare(right.value_key))
+    expect(groups).toHaveLength(3)
+    expect(groups).toEqual([
+      { value_key: 'US|US.CPI.NSA.YOY|2026-11', group_name: '取证·美国核心 CPI 年率' },
+      { value_key: 'US|US.JOBLESS_CLAIMS_INITIAL.SA.COUNT|2026-12', group_name: '取证·美国初请失业金人数' },
+      { value_key: 'US|US.PPI.NSA.YOY|2026-11', group_name: '取证·美国 PPI 年率' }
+    ])
+    database.close()
+  })
+
+  it('一批里某一条建群失败：只管那一条（不写群名、记原因），另外两条照常建成', async () => {
+    const database = openDatabaseThreeEvents()
+    const log = vi.fn()
+    const requestGroup = vi.fn(async (input: Readonly<{ eventName?: string; nowMs: number }>) =>
+      input.eventName === '美国 PPI 年率'
+        ? { state: 'unavailable' as const, reason: 'timeout' }
+        : { state: 'created' as const, groupName: `取证·${input.eventName}` })
+    const result = await requestTodayBackfill(database, { now: now(), requestGroup, log })
+
+    expect(result, '建群失败不许吞掉任何一条取证').toMatchObject({ state: 'queued', enqueued: 3 })
+    const groups = database.prepare(`select value_key, status, group_name from mi_calendar_web_backfill
+      where measure = 'consensus'`).all() as Array<{ value_key: string;
+        status: string; group_name: string | null }>
+    groups.sort((left, right) => left.value_key.localeCompare(right.value_key))
+    expect(groups.map((row) => [row.value_key, row.status, row.group_name])).toEqual([
+      ['US|US.CPI.NSA.YOY|2026-11', 'pending', '取证·美国核心 CPI 年率'],
+      ['US|US.JOBLESS_CLAIMS_INITIAL.SA.COUNT|2026-12', 'pending', '取证·美国初请失业金人数'],
+      ['US|US.PPI.NSA.YOY|2026-11', 'pending', null]
+    ])
+    expect(log).toHaveBeenCalledWith('warn', 'macro-calendar.evidence-group.unavailable',
+      expect.objectContaining({ reason: 'timeout', objectKey: 'US|US.PPI.NSA.YOY|2026-11' }))
     database.close()
   })
 })
+
+/** 三条都要补预期（一任务一群要能数到 3）：同一天、都有测试行、都没有 consensus。 */
+function openDatabaseThreeEvents(): DatabaseSync {
+  const database = new DatabaseSync(':memory:')
+  ensureCalendarStandardTables(database)
+  const rows = [
+    { metricKey: 'US.CPI.NSA.YOY', periodKey: '2026-11', title: '美国核心 CPI 年率' },
+    { metricKey: 'US.PPI.NSA.YOY', periodKey: '2026-11', title: '美国 PPI 年率' },
+    { metricKey: 'US.JOBLESS_CLAIMS_INITIAL.SA.COUNT', periodKey: '2026-12', title: '美国初请失业金人数' }
+  ]
+  for (const row of rows) {
+    upsertCalendarStandardRow(database, {
+      countryCode: 'US', metricKey: row.metricKey, periodKey: row.periodKey, scheduledDate: eventDate,
+      firstScheduledDate: eventDate, timePrecision: 'minute', scheduledAt: `${eventDate}T13:30:00.000Z`,
+      status: 'scheduled', valuesJson: '{"previous":"1.0"}', valueState: 'missing', identityKind: 'code',
+      sourceProviderId: 'macro-calendar-bls', sourceEventId: row.periodKey, sourceLabel: row.title,
+      parserVersion: 'v1', observedAt: '2026-12-01T00:00:00.000Z', firstSeenAt: '2026-12-01T00:00:00.000Z',
+      eventType: 'economic-indicator'
+    })
+  }
+  return database
+}

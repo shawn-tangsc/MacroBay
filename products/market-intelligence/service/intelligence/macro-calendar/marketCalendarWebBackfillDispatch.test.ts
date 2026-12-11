@@ -390,6 +390,23 @@ describe('手动派单建的群：只随手动那一行走', () => {
     db.close()
   })
 
+  it('自动每 10 分钟拍出去的：零次建群请求（开关默认关，`calendarEvidenceGroupPolicy` 一处）', async () => {
+    const db = database()
+    const requestGroup = vi.fn(async () => ({ state: 'created' as const, groupName: '取证·不该建' }))
+    const log = vi.fn()
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
+    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst: async () => foundReply(),
+      workLog, requestGroup, log })
+
+    expect(requestGroup, '自动拍不建群：群里没有活人在交接，一小时六拍会把侧栏撑满').not.toHaveBeenCalled()
+    expect(log.mock.calls.map((call) => call.slice(0, 2).join(':')))
+      .not.toContain('info:macro-calendar.evidence-group.created')
+    const row = db.prepare(`select group_name from mi_calendar_web_backfill
+      where value_key = ? and measure = 'actual'`).get(valueKey) as { group_name: string | null }
+    expect(row.group_name).toBeNull()
+    db.close()
+  })
+
   it('自动派的行（group_name 为 NULL）→ W7 那一行不带 groupName', async () => {
     const db = database()
     const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }

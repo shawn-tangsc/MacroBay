@@ -11,6 +11,8 @@ import {
 } from './marketCalendarWebBackfill'
 import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
 import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
+import { calendarEvidenceGroupPolicy } from './calendarEvidenceGroup'
+import { attachEvidenceGroups, type ManualEvidenceGroupPort } from './calendarEvidenceGroupAttach'
 
 /**
  * **把待跑行真的交给分析师**（用户 2026-12-07 的整条链；Chief 2026-12-07 拆给日历侧的这一段）。
@@ -219,6 +221,8 @@ export async function runWebBackfillTick(
     workLog?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
     /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
+    /** 建群口（旁路）。自动拍默认不建群：开关在 calendarEvidenceGroupPolicy 一处。 */
+    requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }
     & WebBackfillPushDeps>
 ): Promise<WebBackfillTickOutcome> {
@@ -257,6 +261,7 @@ async function dispatchOne(
   database: DatabaseSync,
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
+    requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
     & WebBackfillPushDeps
 ): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
@@ -264,10 +269,26 @@ async function dispatchOne(
   const due = dueWebBackfill(database, nowMs).slice(0, webBackfillDispatchPolicy.maximumPerTick)
   let first: NonNullable<WebBackfillTickOutcome['dispatched']> | undefined
   for (const row of due) {
+    /**
+     * 后台自动派单**默认不建群**（用户 2026-12-12：一小时六拍会把侧栏撑满，群里也没有活人交接）。
+     * 开关只在 `calendarEvidenceGroupPolicy.groupsForScheduledBackfill` 一处；开着但没接线只落一行日志，
+     * 不许因为「建不了群」把这一拍放掉。
+     */
+    let groupName = row.groupName
+    if (groupName === undefined && calendarEvidenceGroupPolicy.groupsForScheduledBackfill) {
+      if (input.requestGroup === undefined) {
+        input.log?.('warn', 'macro-calendar.evidence-group.groups-not-available', { objectKey: row.valueKey })
+      } else {
+        // 群在干活之前就建好（人进群时活还在跑），不是事后补一个空群。
+        const [created] = await attachEvidenceGroups(database, [{ valueKey: row.valueKey }],
+          { requestGroup: input.requestGroup, now: new Date(nowMs) })
+        if (created?.state === 'created') groupName = created.groupName
+      }
+    }
     const outcome = await dispatchRow(database, row, nowMs, input)
-    // 群名随这一条走（手动派的才有）：取件处一次带上，不必让 `dispatchRow` 的每个出口都抄一遍。
+    // 群名随这一条走（手动派的、或开关打开时自动建的）：取件处一次带上。
     if (outcome !== undefined && first === undefined) {
-      first = row.groupName === undefined ? outcome : Object.freeze({ ...outcome, groupName: row.groupName })
+      first = groupName === undefined ? outcome : Object.freeze({ ...outcome, groupName })
     }
   }
   return first
@@ -279,6 +300,7 @@ async function dispatchRow(
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
+    requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
     & WebBackfillPushDeps
 ): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
