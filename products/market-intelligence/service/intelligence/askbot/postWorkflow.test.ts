@@ -1087,3 +1087,28 @@ describe('失败也能看：殿上摘要末尾带「最后一轮：…」', () =
     expect(summary).toContain('最后一轮：青鳞 · 三处已改，等审')
   })
 })
+
+describe('brief 越界留证据：编辑把内部名写进 brief（2026-12-12 真机）', () => {
+  it('CHAT 里出现「申猴／据 ChainCatcher」→ 记 brief-overreach（不拦）', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
+      if (goal.includes('发出去了吗')) return { ok: true, text: 'CARD:ok\nWAIT\nCHAT:\n巳蛇 · 出处写申猴 · 重点舆情（据 ChainCatcher）', status: 'ok' }
+      return { ok: false, code: 'timeout' }
+    })
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(String(line)) }) as never
+    try {
+      await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    } finally {
+      console.warn = original
+    }
+    expect(warns.join('\n')).toContain('brief-overreach')
+  })
+})
