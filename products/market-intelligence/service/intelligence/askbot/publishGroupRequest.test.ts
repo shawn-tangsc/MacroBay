@@ -141,6 +141,19 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).toContain('没有「过」这个字，不许调用发布工具')
   })
 
+  it('星型交接：公告与开场都不许再让人「@ 下一位」（bot 的 @ 只显示、叫不醒人）', () => {
+    const kickoff = buildGroupKickoffRequestGoal({ groupName: 'g', requestKey: 'post-x-1', material: '正文：\n一段够长的原文，用来证明开场只放材料。' })
+    for (const text of [GROUP_NOTICE, kickoff]) {
+      expect(text).not.toContain('@ 下一位')
+      expect(text).not.toContain('@下一位')
+    }
+    // 角色只管交，点名归管理员。
+    expect(GROUP_NOTICE).toContain('已交：<交了什么>')
+    expect(GROUP_NOTICE).toContain('不要 @ 任何人')
+    expect(GROUP_NOTICE).toContain('叫下一位由管理员做')
+    expect(GROUP_NOTICE).toContain('点名只由管理员做')
+  })
+
   it('群公告：设公告请求带上公告全文（一处常量），回执只认 NOTICE: 行', () => {
     const goal = buildGroupNoticeRequestGoal('一帖·abc')
     expect(goal).toContain('本群只为这一单')

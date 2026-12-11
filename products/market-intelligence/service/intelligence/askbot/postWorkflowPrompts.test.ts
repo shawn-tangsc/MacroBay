@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import {
   GROUP_CONCLUSION_MAX_CHARS, normalizeReceiptLines, parseCardOk, parseChat, parseFetchedDraft,
-  parseGroupConclusion, parseGroupState, parsePassOk, parsePublishFailure, parsePublished
+  parseGroupConclusion, parseGroupState, parsePassOk, parsePublishFailure, parsePublished,
+  publishPollQuestion
 } from './postWorkflowPrompts'
 
 /**
@@ -80,5 +81,32 @@ describe('回执挤成一行（2026-12-12 真机：PASS:ok PUBLISHFAIL:… <结�
   it('结论不成对：不算有结论（记 conclusion-unpaired 由调用方做）', () => {
     expect(parseGroupConclusion('<结论>只开没关')).toBeUndefined()
     expect(parseCardOk('CARD:ok')).toBe(true)
+  })
+})
+
+describe('巡检问句＝派单式（2026-12-12 真机：bot 之间的 @ 只显示、叫不醒人）', () => {
+  const question = publishPollQuestion('发稿·x 09:30')
+
+  it('三步都在：列最近 10 条发言／判断下一步归谁／该动没动才 @', () => {
+    expect(question).toContain('你是管理员')
+    expect(question).toContain('最近 10 条发言')
+    expect(question).toContain('下一步归谁')
+    expect(question).toContain('现在就 @ 他（完整名）')
+    // 每轮只派一个人，@ 完整的名字。
+    expect(question).toContain('这一轮只能派一个人')
+    expect(question).toContain('完整名')
+  })
+
+  it('已经开口／正在写 → 不 @，回 WAIT；没人该动也不 @', () => {
+    expect(question).toContain('已经开口了 / 正在写 → 不要 @，回 WAIT')
+    expect(question).toContain('没人该动时')
+    expect(question).toContain('不要 @ 任何人')
+    // 为什么只能管理员 @：写清楚理由，不然角色又会自己互相点。
+    expect(question).toContain('bot 之间的 @ 只显示、叫不醒人')
+  })
+
+  it('角色只管交：问句里不许要求角色互相 @ 下一位', () => {
+    expect(question).not.toContain('@ 下一位')
+    expect(question).toContain('已交')
   })
 })
