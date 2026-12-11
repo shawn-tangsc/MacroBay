@@ -112,6 +112,7 @@ export function postHalfDoneSummary(input: Readonly<{
   delivery: Exclude<PostDeliveryState, 'sent'>
   deliveryReason?: string
   at: string
+  receivedAt?: string
 }>): Readonly<{ summary: string; summaryFallback?: string }> {
   const base = postSuccessSummary(undefined)
   const firstLine = base.summary.split('\n')[0] ?? ''
@@ -119,14 +120,15 @@ export function postHalfDoneSummary(input: Readonly<{
     postOk: true, delivery: input.delivery, boardNotified: true, at: input.at,
     ...(input.deliveryReason === undefined ? {} : { deliveryReason: input.deliveryReason })
   })
+  const summary = `${firstLine}\n${line}`
   return Object.freeze({
-    summary: `${firstLine}\n${line}`,
+    summary: input.receivedAt === undefined ? summary : withReceivedPrefix(summary, input.receivedAt),
     ...(base.summaryFallback === undefined ? {} : { summaryFallback: base.summaryFallback })
   })
 }
 
 /** 成功一单的第二行：两轴（成稿成功 · 手机已送达 · 殿已记），时刻取投递那一刻。 */
-export function postSuccessNoticeSummary(input: Readonly<{ at: string }>): Readonly<{
+export function postSuccessNoticeSummary(input: Readonly<{ at: string; receivedAt?: string }>): Readonly<{
   summary: string
   summaryFallback?: string
   boardNotified: 0 | 1
@@ -136,8 +138,9 @@ export function postSuccessNoticeSummary(input: Readonly<{ at: string }>): Reado
   const base = postSuccessSummary(undefined)
   const firstLine = base.summary.split('\n')[0] ?? ''
   const line = postNoticeLine({ postOk: true, delivery: 'sent', boardNotified: true, at: input.at })
+  const summary = `${firstLine}\n${line}`
   return Object.freeze({
-    summary: `${firstLine}\n${line}`,
+    summary: input.receivedAt === undefined ? summary : withReceivedPrefix(summary, input.receivedAt),
     ...(base.summaryFallback === undefined ? {} : { summaryFallback: base.summaryFallback }),
     boardNotified: 1 as const,
     deliveryStatus: 'sent' as const,
@@ -183,14 +186,15 @@ export function postFailureSummary(
   code: string,
   step: string,
   detail?: string,
-  options?: Readonly<{ groupName?: string; conclusion?: string }>
+  options?: Readonly<{ groupName?: string; conclusion?: string; receivedAt?: string }>
 ): string {
   if (code === 'draft-rejected') {
     const reason = detail?.trim() ?? ''
     const sentence = reason === '' ? '不能：哪条没过' : reason.startsWith('不能') ? reason : `不能：${reason}`
-    return `未交回 · ${sentence}`
+    return `${options?.receivedAt === undefined ? '' : `已收到 ${options.receivedAt} → `}未交回 · ${sentence}`
   }
-  const head = `没发出去：${postStepHumanOf(step)}。`
+  const prefix = options?.receivedAt === undefined ? '' : `已收到 ${options.receivedAt} → `
+  const head = `${prefix}没发出去：${postStepHumanOf(step)}。`
   const where = options?.groupName === undefined
     ? '不用你做什么。'
     : `稿子在「${options.groupName}」群里，可以进去取。`
@@ -211,6 +215,19 @@ export function postRunningSummary(groupName: string): string {
 /** 收到那一刻的那一行（rev1）：一派活殿上立刻有反应，别让人先等初判十几秒。 */
 export function postReceivedSummary(): string {
   return '已收到 · 判断中'
+}
+
+/**
+ * 终态摘要带「已收到 HH:MM → 」前缀（用户 2026-12-12）：rev1 到 rev2 只隔几秒，
+ * 折叠只显示最新版，所以把**最开始那个时刻**带进后面每一版——只留一个时刻，不堆三个。
+ * 成功摘要是两行（观点＋投递），前缀加在**最后一行**；失败摘要一行，加在整句前面。
+ */
+export function withReceivedPrefix(summary: string, receivedAt: string): string {
+  const lines = summary.split('\n')
+  const last = lines.length - 1
+  if (last < 0) return summary
+  lines[last] = `已收到 ${receivedAt} → ${lines[last]}`
+  return lines.join('\n')
 }
 
 /** 一行 `mi_work_log` 的载荷：对象、两行摘要、过程与成稿原样（不解析子字段）。 */

@@ -163,7 +163,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const revisions = database.prepare("select revision, status, payload_json from mi_work_log where work_key='askbot:liuyao-post-1' order by revision").all() as Array<Record<string, unknown>>
     expect(revisions.map((row) => row.revision)).toEqual([1, 2, 3])
     expect((JSON.parse(String(revisions[0]!.payload_json)) as { summary: string }).summary).toBe('已收到 · 判断中')
-    expect((JSON.parse(String(revisions[1]!.payload_json)) as { summary: string }).summary).toContain('正在写稿 · ')
+    expect((JSON.parse(String(revisions[1]!.payload_json)) as { summary: string }).summary).toMatch(/^已收到 \d{2}:\d{2} · 正在写稿 · /)
+    expect((JSON.parse(String(revisions[2]!.payload_json)) as { summary: string }).summary).toContain('已收到 08:00 → ')
     expect(revisions[2]!.status).toBe('succeeded')
     // 开跑就有一行 running；跑完同一条 workKey 换终态——殿上仍只有一行。
     expect(midStatus[0]).toBe('running')
@@ -258,7 +259,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(askedOther).toHaveLength(0)
     const row = database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
     expect(row.status).toBe('refused')
-    expect(JSON.parse(String(row.payload_json)).summary).toBe('未交回 · 不能：没有经济价值')
+    expect(JSON.parse(String(row.payload_json)).summary).toBe('已收到 08:00 → 未交回 · 不能：没有经济价值')
   })
 
   it('初判只回「能」没版面词：按快讯走并记 styleDefaulted', async () => {

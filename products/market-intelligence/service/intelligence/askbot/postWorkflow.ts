@@ -45,7 +45,8 @@ export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
 import {
   appendAskBotRecord, postFailureSentence, postFailureSummary, postHalfDoneSummary, postObjectOf,
-  postReceivedSummary, postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, type AskBotRecordInput
+  postReceivedSummary, postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, withReceivedPrefix,
+  type AskBotRecordInput
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
 import { createGroupDissolver } from './postWorkflowDissolve'
@@ -160,8 +161,7 @@ export function createPostWorkflow(input: Readonly<{
     /** 一帖一群：建成的群名。**失败路径也要解散**（2026-12-11 真机：建了群、超时失败，群挂着没散）。 */
     let groupNameForCleanup: string | undefined
     /** 开跑那行是否已写：失败/驳回时决定终态用 rev2 还是 rev1。 */
-    let runningWritten = false
-    let receivedWritten = false
+    let runningWritten = false, receivedWritten = false
 
     const totalBudgetMs = input.totalBudgetMs ?? POST_TOTAL_BUDGET_MS
     const questionTimeoutMs = input.questionTimeoutMs ?? POST_QUESTION_TIMEOUT_MS
@@ -204,8 +204,8 @@ export function createPostWorkflow(input: Readonly<{
         deliverable: '',
         processText: null,
         summary: postFailureSummary(code, lastStep, detail, {
-          ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }),
-          ...(groupNameForCleanup === undefined || groupConclusion === undefined ? {} : { conclusion: groupConclusion })
+          ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }), ...(groupNameForCleanup === undefined || groupConclusion === undefined ? {} : { conclusion: groupConclusion }),
+          receivedAt
         }),
         boardNotified: 1 as const, deliveryStatus: 'none' as const // 殿正在写即 1；这单没走到投递 → none
       })
@@ -305,6 +305,7 @@ export function createPostWorkflow(input: Readonly<{
 
     // 收到那一刻先落一行（rev1）：殿上立刻有反应，不用先等初判那十几秒。写不进去只 warn，不阻断。
     receivedWritten = true
+    const receivedAt = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
     writeRecord({ status: 'running', revision: 1, deliverable: '', processText: null, summary: postReceivedSummary() })
 
     // 初判（唯一保留的短问）：只看两件事；能就顺带定版面。
@@ -322,7 +323,7 @@ export function createPostWorkflow(input: Readonly<{
     const styleDefaulted = gate.styleDefaulted
     // 开跑就落一行 running（rev1）：殿上要能看到「正在写稿 · 群名」，不是干完才出现。
     runningWritten = true
-    writeRecord({ status: 'running', revision: 2, deliverable: '', processText: null, summary: postRunningSummary(plannedGroupName) })
+    writeRecord({ status: 'running', revision: 2, deliverable: '', processText: null, summary: `已收到 ${receivedAt} · ${postRunningSummary(plannedGroupName)}` })
 
     // 建群：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿（一帖一群的判据在 planGroupName）。
     let kickoffReply: Readonly<{ ok: boolean; text: string }> | undefined
@@ -440,7 +441,7 @@ export function createPostWorkflow(input: Readonly<{
        */
       const delivery = /no-channel|unconfigured|disabled/u.test(posted.code) ? 'no-channel' : 'failed'
       const at = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-      writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : receivedWritten ? 2 : 1, deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at })
+      writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : receivedWritten ? 2 : 1, deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at, receivedAt }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at })
       console.warn(JSON.stringify({ marker: 'post-half-done', requestKey: context.requestKey, missing: 'delivery', code: posted.code }))
       stopWatchdog()
       await context.reportFailure({ code: 'deliver-failed', detail: posted.code }) // 读者那边一句人话：稿在、没送到
@@ -486,7 +487,7 @@ export function createPostWorkflow(input: Readonly<{
       // 定稿由群里交回，工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。
       // 第二行是**两条轴**：流程（成稿成功）＋ 推送（已送达／无频道／未送达／结果不明）＋殿（已记／未记）。
       // 两栏一起写：殿已记（这一行写成即 1）＋手机已送达（sent），摘要第二行与字段同源。
-      ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) })
+      ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
     stopWatchdog()
   }
