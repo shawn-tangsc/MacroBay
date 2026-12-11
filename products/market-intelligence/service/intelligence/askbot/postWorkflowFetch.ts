@@ -3,7 +3,8 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 import { EMPTY_CARD_TRACES, cardTracesOf, parseCardTraces, type CardTraces } from './cardTraces'
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import {
-  DRAFT_POLL_WAIT_TOKEN, NUDGE_ATTEMPTS, draftPollQuestion, nudgeQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, reviewPassedIn,
+  DRAFT_POLL_WAIT_TOKEN, NUDGE_MARKER, NUDGE_MAX_TOTAL, NUDGE_MIN_GAP_MS, NUDGE_QUIET_ROUNDS, draftPollQuestion, nudgeQuestion,
+  parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, parseNudgeReply, reviewPassedIn,
   parseCardOk, parseChat, parsePassOk, parsePublishFailure, parsePublished, publishPollQuestion
 } from './postWorkflowPrompts'
 
@@ -26,6 +27,27 @@ export const DRAFT_POLL_INTERVAL_MS = 60_000
 export const DRAFT_POLL_MAX_ATTEMPTS = 12
 /** 「要改／不过／返工」是正常流程在推进，不占 12 次上限；但最多额外 6 次，仍要有上限。 */
 export const DRAFT_POLL_EXTRA_ATTEMPTS = 6
+
+/**
+ * 该不该催（2026-12-12 真机：催办在人家写 brief 时插进来，逼它再解释一遍）。
+ * 三条同时满足才催：连续两轮零新增、距离上次够久、同一个人没催过（对象去重见 `acceptNudgeTarget`）。
+ */
+export function shouldNudge(input: Readonly<{
+  quietRounds: number
+  /** 群里最后一条是催办本身（别再催第二次）。 */
+  nudgeEcho: boolean
+  nudges: number
+  now: number
+  lastNudgeAt: number
+}>): boolean {
+  return input.quietRounds >= NUDGE_QUIET_ROUNDS && !input.nudgeEcho &&
+    input.nudges < NUDGE_MAX_TOTAL && input.now - input.lastNudgeAt >= NUDGE_MIN_GAP_MS
+}
+
+/** 同一个对象最多催一次：宿主回的名字已经催过就不算一次新的。 */
+export function acceptNudgeTarget(nudgedTargets: readonly string[], target: string | undefined): boolean {
+  return target !== undefined && !nudgedTargets.includes(target)
+}
 /** 群里出现这些词＝在改稿（第 N 轮），不是卡住也不是没交稿。 */
 const REVISION_MARKERS = ['要改', '不过', '返工', '改完再交'] as const
 
@@ -100,6 +122,13 @@ export async function pollForDraft(input: Readonly<{
   let published = false
   let publishFailure: string | undefined
   let nudges = 0
+  /** 连续几轮没有任何 CHAT 新增：有人在动就清零（见 NUDGE_QUIET_ROUNDS）。 */
+  let quietRounds = 0
+  let lastNudgeAt = 0
+  /** 已经催过的人：同一个对象最多催一次。 */
+  const nudgedTargets: string[] = []
+  /** 群里最后一条发言（原话）：催办前交给宿主判断该催谁。 */
+  let lastChatLine: string | undefined
   let reviewPassed = input.initialText === undefined ? false : reviewPassedIn(input.initialText)
   const chat: Array<Readonly<{ round: number; at: number; lines: readonly string[] }>> = []
   let reviewPassedOk = input.initialText !== undefined && parsePassOk(input.initialText)
@@ -192,7 +221,7 @@ export async function pollForDraft(input: Readonly<{
       console.warn(JSON.stringify({ marker: 'brief-overreach', requestKey: input.requestKey ?? '', attempt: attempts }))
     }
     if (!cardOk) cardLines.push(...said)
-    if (said.length > 0) chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) }))
+    if (said.length > 0) { chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) })); lastChatLine = said.at(-1) }
     lastSpeaker = parseLastSpeaker(lastText) ?? lastSpeaker
     conclusion = parseGroupConclusion(lastText) ?? conclusion
     if (input.mode === 'publish') {
@@ -224,13 +253,32 @@ export async function pollForDraft(input: Readonly<{
       chars: lastText.length, ms, chatLines: said.length,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
-    if (NUDGE_ATTEMPTS.includes(attempts) && nudges < NUDGE_ATTEMPTS.length) {
-      // 不能干等：到点就点名催一次；催办是进展信号，**不占轮询上限**。
-      nudges += 1
-      const nudged = await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal: nudgeQuestion(input.groupName ?? '') }))
+    // 有新增发言＝有人在动：清零，**绝不在这时催**（真机 3:06 催到了正在写 brief 的巳蛇，白烧一轮）。
+    quietRounds = said.length > 0 ? 0 : quietRounds + 1
+    const nudgeEcho = (lastChatLine ?? '').includes(NUDGE_MARKER)
+    if (shouldNudge({ quietRounds, nudgeEcho, nudges, now: input.now(), lastNudgeAt })) {
+      const nudged = await input.withDeadline(input.askOther({
+        botName: GROUP_HOST_BOT,
+        goal: nudgeQuestion({
+          groupName: input.groupName ?? '',
+          ...(lastChatLine === undefined ? {} : { lastLine: lastChatLine }),
+          ...(nudgedTargets.length === 0 ? {} : { alreadyNudged: Object.freeze([...nudgedTargets]) })
+        })
+      }))
+      // 问过就算「催过一次」：不管它回 ok／skip，下一次都至少隔 3 分钟——否则问了被拒就成了每轮都问。
+      lastNudgeAt = input.now()
+      const reply = nudged.ok ? parseNudgeReply(nudged.text) : { nudged: false }
+      const accepted = reply.nudged && acceptNudgeTarget(nudgedTargets, reply.target)
+      const duplicate = reply.nudged && !accepted
+      // 只有「真催了一个新对象」才算一次：skip 与重复催都不占额度。
+      if (accepted && reply.target !== undefined) {
+        nudgedTargets.push(reply.target); nudges += 1; quietRounds = 0
+      }
       input.log?.('ask-bot-post-step', {
         requestKey: input.requestKey ?? '', step: 'draft-nudge', attempt: attempts,
-        outcome: nudged.ok ? 'ok' : 'failed', ...(nudged.ok ? {} : { code: nudged.code })
+        outcome: !nudged.ok ? 'failed' : duplicate ? 'duplicate' : reply.nudged ? 'ok' : 'skipped',
+        ...(reply.target === undefined ? {} : { target: reply.target }),
+        ...(nudged.ok ? {} : { code: nudged.code })
       })
     }
   }

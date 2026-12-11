@@ -8,7 +8,8 @@ import { createWorkLogStore } from '../store/workLogStore'
 import {
   GATE_STYLE_QUESTION, createPostWorkflow, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState
 } from './postWorkflow'
-import { draftPollQuestion } from './postWorkflowPrompts'
+import { draftPollQuestion, parseNudgeReply } from './postWorkflowPrompts'
+import { acceptNudgeTarget, shouldNudge } from './postWorkflowFetch'
 import {
   GROUP_NOTICE, buildGroupKickoffRequestGoal, buildGroupName, groupMemberNames, parseGroupReply
 } from './publishGroupRequest'
@@ -870,17 +871,20 @@ describe('催办：不能干等，也不能等不到就判死（2026-12-12）', 
       return { ok: false, code: 'timeout' }
     }
   }
-  const isNudge = (goal: string): boolean => goal.includes('在群里 @ 那个该动的人')
+  /** 新口径（12-12）：催办问句必带「没有新增发言」这一句；旧口径「该你动了」已废。 */
+  const isNudge = (goal: string): boolean => goal.includes('没有任何新增发言')
+  /** 真机时钟要够大：催办门槛含「距上次 ≥3 分钟」，假时钟 1000 会被判太近。 */
+  const clockNow = (): number => 1_700_000_000_000
 
-  it('第 3 次还是 WAIT：发出一次催办，并记 draft-nudge', async () => {
+  it('连续两轮零新增：发出一次催办，并记 draft-nudge', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
     const run = context(['能：快讯'], {}, scripted(['WAIT\nLAST: 青鳞 · 开始做了', 'WAIT', 'WAIT', postReply]))
-    await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: clockNow, quotaWaitMs: 1 })(run.ctx as never)
     expect(run.askedOther.filter((entry) => isNudge(entry.goal))).toHaveLength(1)
     const nudgeLog = run.logged.filter((item) => item.fields.step === 'draft-nudge')
     expect(nudgeLog).toHaveLength(1)
-    expect(nudgeLog[0]!.fields.attempt).toBe(3)
+    expect(nudgeLog[0]!.fields.attempt).toBe(2)
   })
 
   it('催办之后交稿：照样成功投递', async () => {
@@ -892,14 +896,16 @@ describe('催办：不能干等，也不能等不到就判死（2026-12-12）', 
     expect(run.delivered[0]!.text).toBe(postText)
   })
 
-  it('催了两次仍无进展：收口，失败句写「催了两次没人动」', async () => {
+  it('催过一次后不再贴着催：同一次运行里第二次催办至少差 3 分钟（假时钟不动 → 只有一次）', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
     const run = context(['能：快讯'], {}, scripted(['CARD:ok\nWAIT\nLAST: 青鳞 · 开始做了'], true))
-    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: clockNow, quotaWaitMs: 1 })(run.ctx as never)
     expect(run.delivered).toHaveLength(0)
-    expect(run.askedOther.filter((entry) => isNudge(entry.goal))).toHaveLength(2)
-    expect(run.reported[0]!.detail).toContain('催了两次没人动')
+    expect(run.askedOther.filter((entry) => isNudge(entry.goal))).toHaveLength(1)
+    // 十二轮都零新增也不再催：门槛是「≥3 分钟」不是「到第几次」。
+    expect(run.reported).toHaveLength(1)
+    expect(run.reported[0]!.detail).not.toContain('催了两次没人动')
   })
 })
 
@@ -1236,5 +1242,64 @@ describe('缺口收口：生产路径的群名落库 ＋ 阶段附注 step（202
     const detailRef = JSON.parse(String(last.detail_ref_json)) as { requestKey?: string; groupName?: string }
     expect(detailRef.requestKey).toBe('liuyao-post-1')
     expect(detailRef.groupName).toBe(done.newName)
+  })
+})
+
+describe('催办门槛与点名（2026-12-12 真机：催办在人家正干活时插进来，白烧一轮）', () => {
+  const runNudge = async (replies: string[], nudgeReply: string) => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let polled = 0
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('卡住了') && goal.includes('没有任何新增发言')) return { ok: true, text: nudgeReply, status: 'ok' }
+      if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
+      return { ok: false, code: 'timeout' }
+    })
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_700_000_000_000, quotaWaitMs: 1 })(run.ctx as never)
+    return run
+  }
+
+  it('上一轮有 CHAT 新增（有人在动）→ 一次都不催', async () => {
+    const run = await runNudge(['CARD:ok\nWAIT\nCHAT:\n巳蛇 · 正在写 brief，马上交'], 'NUDGE:ok 青鳞 · 快讯')
+    const nudgeGoals = run.askedOther.filter((entry) => entry.goal.includes('没有任何新增发言'))
+    expect(nudgeGoals).toHaveLength(0)
+  })
+
+  it('连续两轮零新增 → 只催一次；问句给最后一条、不许说「该你动了」、只点一个人', async () => {
+    const run = await runNudge(['CARD:ok\nWAIT'], 'NUDGE:ok 青鳞 · 快讯')
+    const nudgeGoals = run.askedOther.filter((entry) => entry.goal.includes('没有任何新增发言'))
+    expect(nudgeGoals).toHaveLength(1)
+    const goal = nudgeGoals[0]!.goal
+    expect(goal).toContain('连续两轮没有任何新增发言')
+    expect(goal).toContain('完整名')
+    // 只许在「禁止」那句里提到这件话，不许把它写进要发的内容。
+    expect(goal).not.toContain('并说明「该你动了」')
+    // 催办那条消息带固定开头，下次轮询看见就不再催。
+    expect(goal).toContain('【催办】')
+    const nudgeLogs = run.logged.filter((item) => item.fields.step === 'draft-nudge')
+    expect(nudgeLogs).toHaveLength(1)
+    expect(nudgeLogs[0]!.fields.outcome).toBe('ok')
+    expect(nudgeLogs[0]!.fields.target).toBe('青鳞 · 快讯')
+  })
+
+  it('门槛是三个与：零新增够了但离上次太近、或最后一条是催办本身、或超次数 → 都不催', () => {
+    const base = { quietRounds: 2, nudgeEcho: false, nudges: 0, now: 400_000, lastNudgeAt: 100_000 }
+    expect(shouldNudge(base)).toBe(true)
+    expect(shouldNudge({ ...base, quietRounds: 1 })).toBe(false)
+    expect(shouldNudge({ ...base, lastNudgeAt: base.now - 60_000 })).toBe(false)
+    expect(shouldNudge({ ...base, nudgeEcho: true })).toBe(false)
+    expect(shouldNudge({ ...base, nudges: 2 })).toBe(false)
+  })
+
+  it('同一个对象最多催一次：已催过的人再来一次不算；skip 也不算', () => {
+    expect(acceptNudgeTarget([], '青鳞 · 快讯')).toBe(true)
+    expect(acceptNudgeTarget(['青鳞 · 快讯'], '青鳞 · 快讯')).toBe(false)
+    expect(acceptNudgeTarget(['青鳞 · 快讯'], undefined)).toBe(false)
+    expect(parseNudgeReply('NUDGE:skip')).toEqual({ nudged: false })
+    expect(parseNudgeReply('NUDGE:ok 巳蛇 · 审稿发帖')).toEqual({ nudged: true, target: '巳蛇 · 审稿发帖' })
   })
 })

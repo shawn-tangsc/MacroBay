@@ -174,14 +174,55 @@ export function publishPollQuestion(groupName: string): string {
   ].join('\n')
 }
 
-/** 催办那一句（2026-12-12 用户：不能干等、也不能等不到就判死）。 */
-export const NUDGE_ATTEMPTS: readonly number[] = [3, 8]
-export function nudgeQuestion(groupName: string): string {
+/**
+ * 催办的门槛（2026-12-12 真机：3:06 巳蛇正在写 brief，催办插进来，逼它又解释一遍，白烧一轮）。
+ *
+ * 三条都要满足才允许催：
+ * 1. **连续两轮没有任何 `CHAT:` 新增**（有新增＝有人在动，绝不催）；
+ * 2. 距上次催办 **≥ 3 分钟**（两次催办不许贴在一起）；
+ * 3. 同一个对象**最多催一次**（对象由群宿主在回执里给，代码不猜人）。
+ */
+export const NUDGE_QUIET_ROUNDS = 2
+export const NUDGE_MIN_GAP_MS = 180_000
+export const NUDGE_MAX_TOTAL = 2
+
+/** 催办那条消息的固定开头：下次轮询看到它就说明「已经催过了」，不许再催。 */
+export const NUDGE_MARKER = '【催办】'
+
+/** 催办的回文：`NUDGE:ok <被催的人完整名>` ＝催了；`NUDGE:skip` ＝不该催（有人正干着／已经催过）。 */
+export function parseNudgeReply(text: string): Readonly<{ nudged: boolean; target?: string }> {
+  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => raw.startsWith('NUDGE:'))
+  if (line === undefined) return Object.freeze({ nudged: false })
+  const value = line.slice('NUDGE:'.length).trim()
+  if (value === '' || value.toLowerCase().startsWith('skip')) return Object.freeze({ nudged: false })
+  const target = value.replace(/^ok\s*/iu, '').trim()
+  return Object.freeze(target === '' ? { nudged: false } : { nudged: true, target })
+}
+
+/**
+ * 催办那一句（不能干等、也不能等不到就判死；但**不许在人家正干活时插进来**）。
+ *
+ * 交给群宿主三件事：最后一条发言说了什么、已经催过谁、只许发一句「点名＋要什么」。
+ * **不许说「该你动了」**——那句话会逼对方重新解释一遍（真机白烧一轮）。
+ */
+export function nudgeQuestion(input: Readonly<{
+  groupName: string
+  /** 群里最后一条发言（原话摘要），给宿主判断该催谁。 */
+  lastLine?: string
+  /** 已经催过的对象：同一个对象最多催一次。 */
+  alreadyNudged?: readonly string[]
+}>): string {
+  const nudged = input.alreadyNudged ?? []
   return [
-    `群里「${groupName}」这一单卡住了。请你在群里 @ 那个该动的人` +
-      '（按交接链判断：没人出候选就 @白鳞；有候选没选就 @巳蛇；选了没写就 @对应写手；写了没过就 @写手改；定稿了就让巳蛇自己发），',
-    '并说明「该你动了」。做完回一行 NUDGE:ok。'
-  ].join('\n')
+    `群里「${input.groupName}」这一单卡住了：连续两轮没有任何新增发言。`,
+    input.lastLine === undefined || input.lastLine === '' ? '群里还没人说过话。' : `最后一条是：${input.lastLine}`,
+    nudged.length === 0 ? '' : `已经催过：${nudged.join('、')}——同一个对象不许再催。`,
+    '请你按交接链判断**现在该谁交东西**，然后在群里 @ 他（必须用完整名），只发一句，格式：',
+    `${NUDGE_MARKER}@<完整名> 请交<下一件要的东西>（<一句依据，例如 brief 已在上面>）`,
+    '不许说「该你动了」；不要解释、不要复述过程、不要重复已交的东西。@ 只点一个人。',
+    '如果有人正干着（最后一条是「正在写」「马上交」），或该催的人你已经催过，就不要催，只回一行 NUDGE:skip。',
+    '催了就回一行：NUDGE:ok <你 @ 的那个人的完整名>。'
+  ].filter((line) => line !== '').join('\n')
 }
 
 /**
