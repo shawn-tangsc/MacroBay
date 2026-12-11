@@ -167,6 +167,7 @@ export function createBypassEmbedComposition(input: {
         fetchImpl: getPlatformFetch(),
         sessionExists: (botId) => sessionDirExists(dshHome, botId),
         sessionBytes: (botId) => sessionDirBytes(dshHome, botId),
+        ...(productSkills.skillsRoot === undefined ? {} : { skillsRoot: productSkills.skillsRoot }),
         // 快照比对用：MCP 工具名集合 + 重置改名用的本地时刻（统一格式化、分钟精度）。
         toolCatalog: resolveProductMcpTools().map((tool) => tool.name),
         nowLabel: () => formatShellInstant(new Date().toISOString(), { timeZone: compositionDeps?.getTimeZone() ?? resolveSystemTimeZone(), precision: 'minute' }),
@@ -305,8 +306,7 @@ export function createBypassEmbedComposition(input: {
     },
     fetchImpl: getPlatformFetch(),
     dshHome,
-    // 用户 2026-12-06 拍 A：明知工具限不住（Host 级注册，preset 限不住），接受这一点。
-    // **这不是证据，是决定**；真正的边界是频道准入 + 工作目录隔离。
+    // 用户 2026-12-06 拍 A：明知工具限不住（Host 级注册，preset 限不住）也接受——这是决定不是证据；边界是频道准入 + 工作目录隔离。
     restrictedTools: 'accepted-without-restriction'
   })
 

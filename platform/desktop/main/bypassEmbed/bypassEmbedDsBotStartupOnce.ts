@@ -37,6 +37,7 @@ export type DsBotStartupOnceDeps = {
   sharedWriting: string
   fetchImpl: typeof fetch
   sessionExists: (botId: string) => boolean
+  skillsRoot?: string
   chiefAvatar?: { dataUrl: string }
   /** 会话目录字节数（报告的「会归档多大」）；拿不到就不传。 */
   sessionBytes?: (botId: string) => number | undefined
@@ -76,6 +77,7 @@ function rosterInputOf(deps: DsBotStartupOnceDeps) {
     sharedWriting: deps.sharedWriting,
     fetchImpl: deps.fetchImpl,
     sessionExists: deps.sessionExists,
+    ...(deps.skillsRoot === undefined ? {} : { skillsRoot: deps.skillsRoot }),
     ...(deps.chiefAvatar === undefined ? {} : { chiefAvatar: deps.chiefAvatar })
   })
 }

@@ -57,6 +57,7 @@ export function readBotsForRoster(dshHome: string): Array<{
         hidden?: unknown
         sectionId?: unknown
         color?: unknown
+        capabilities?: unknown
       }>
       sections?: Array<{ id?: unknown; name?: unknown }>
     }
@@ -81,6 +82,9 @@ export function readBotsForRoster(dshHome: string): Array<{
           ? { section: sectionNames.get(bot.sectionId)! }
           : {}),
         ...(typeof bot.model === 'string' && bot.model.length > 0 ? { model: bot.model } : {}),
+        ...(Array.isArray(bot.capabilities)
+          ? { capabilities: bot.capabilities.filter((name): name is string => typeof name === 'string') }
+          : {}),
         // 颜色必须读出来：启动时的配色对齐按「现值与计划不同才改」判断，
         // 这里不读就等于每只都「读不到颜色」，对齐永远跳过（用户 2026-12-12 报小弟颜色没变）。
         ...(typeof bot.color === 'string' && bot.color.trim() !== '' ? { color: bot.color.trim() } : {})
@@ -230,6 +234,8 @@ export function buildRosterRunInput(input: {
   fetchImpl: typeof fetch
   sessionExists: (botId: string) => boolean
   chiefAvatar?: { dataUrl: string }
+  /** 观潮技能目录；传了才挂技能（不传就一条请求都不发）。 */
+  skillsRoot?: string
 }): Parameters<typeof ensureDsBotRoster>[0] {
   // 频道专用角色（祖师爷）：缺失就必须建——它是独立的一项待办，不许被「其它都齐了」的提前返回吃掉。
   const founderImage = readRosterAvatarImage('channel-bot')
@@ -244,6 +250,8 @@ export function buildRosterRunInput(input: {
   }
   return {
     url: input.url,
+    dshHome: input.dshHome,
+    ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot }),
     plans: buildRosterPlans({ sharedWriting: input.sharedWriting }),
     existingNames: readBotNames(input.dshHome),
     existingBots: readBotsForRoster(input.dshHome),

@@ -91,6 +91,27 @@ export function readBotNames(dshHome: string): string[] {
   }
 }
 
+/**
+ * 读共享能力库里已保存的技能（挂载幂等用：内容逐字相同就不重写）。
+ * 只读 `kind` 与 `content` 两个字段；读不到就当空库，让调用方照常写一次。
+ */
+export function readCapabilityLibrary(dshHome: string): Record<string, { kind: string; content?: string }> {
+  try {
+    const parsed = JSON.parse(readFileSync(join(dshHome, 'bot', 'state.json'), 'utf8')) as {
+      capabilities?: { items?: Record<string, { kind?: unknown; content?: unknown }> }
+    }
+    const items = parsed.capabilities?.items ?? {}
+    const out: Record<string, { kind: string; content?: string }> = {}
+    for (const [name, item] of Object.entries(items)) {
+      if (typeof item.kind !== 'string') continue
+      out[name] = { kind: item.kind, ...(typeof item.content === 'string' ? { content: item.content } : {}) }
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
 /** 这个 bot id 在会话库里有没有目录（`sessions/<workspace>/<id>/`）。 */
 export function sessionDirExists(dshHome: string, sessionId: string): boolean {
   const root = join(dshHome, 'sessions')

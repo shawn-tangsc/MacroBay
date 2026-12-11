@@ -120,6 +120,8 @@ export type DsBotRosterPlan = {
   instructions: string
   /** 侧栏分组名；不传就不动它。 */
   section?: string
+  /** 这个角色要挂的技能目录（来自角色表生成物，目录名就是共享能力名）；不挂就不写。 */
+  skillDirs?: readonly string[]
   /** 改名前的旧显示名：认领时先按这些名字找，找到就改名（不改 id），找不到才新建。 */
   previousNames?: readonly string[]
 }
@@ -204,6 +206,11 @@ export function buildRosterPlans(input: {
       model: BYPASS_DS_BOT_MODEL,
       ...(preset.section === undefined ? {} : { section: preset.section }),
       ...(preset.previousNames === undefined ? {} : { previousNames: preset.previousNames }),
+      // 技能挂载走共享能力（2026-12-12 真机：花名册 Bot 不用 preset，技能文件从没进过它的会话）。
+      // 目录名就是共享能力名；缺省时等价于 [skillDir]。
+      ...((dirs) => (dirs.length === 0 ? {} : { skillDirs: dirs }))(
+        preset.skillDirs ?? (preset.skillDir === undefined ? [] : [preset.skillDir])
+      ),
       instructions: buildRosterInstructions({
         persona: preset.personaPrefix,
         sharedWriting: input.sharedWriting,
@@ -275,6 +282,10 @@ export type RosterFailureKind =
   | 'avatar-too-large'
   /** 频道 bot 的工作目录建不出来（ds-bot 对不存在的目录直接抛错，create-bot 必被拒）。 */
   | 'workdir-create-failed'
+  /** 写共享技能能力被拒（2026-12-12 技能挂载）。 */
+  | 'capability-save-refused'
+  /** 把技能挂到 Bot 上被拒（2026-12-12 技能挂载）。 */
+  | 'capability-attach-refused'
 
 /**
  * 我们早期错误写进 Bot 的 agentPreset（ds-bot 不许 Bot 用 preset，设置页会报「这个预设无法启动」）。
@@ -296,6 +307,10 @@ export type RosterOutcome = {
 export type RosterDeps = {
   /** 带 token 的地址（`http://127.0.0.1:<port>/?token=…`）。 */
   url: string
+  /** 旁路 DSH 私有根：读当前能力库与 Bot 已挂能力（挂技能幂等用）。不传就不挂技能。 */
+  dshHome?: string
+  /** 观潮技能目录（SKILL.md 来源）；不存在就不挂。 */
+  skillsRoot?: string
   /**
    * `create-only`：**只建缺失的角色**，已存在的一个字节都不动（不同步指令/头像，不碰 Chief 与祖师爷）。
    * 用户 2026-12-10：启动只补缺，改配置与重建都要人点。缺省仍是 `full`（首次安装与手动应用走它）。
@@ -328,6 +343,8 @@ export type RosterDeps = {
     sectionId?: string
     /** 这只 bot 现在用的模型（`preset/model` 或 `provider:model`）；重置时继承它，别抹掉读者改过的。 */
     model?: string
+    /** 这只 bot 当前挂着的共享能力名（挂技能幂等用）。 */
+    capabilities?: readonly string[]
     /**
      * 这只 bot 现在的侧栏颜色（DS Bot 调色板名字，如 `violet`）。
      * 启动时的配色对齐按「现值 ≠ 计划值才 update-bot」判断——不读它，对齐就永远跳过

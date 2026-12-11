@@ -19,6 +19,7 @@ import { setupChannelBot } from './bypassEmbedDsBotChannelBotSetup'
 import { CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
+import { mountRosterSkills, skillMountNeeded } from './bypassEmbedSkillMounting'
 import { alignmentTargets } from './bypassEmbedDsBotSectionAlign'
 import { deputyRenameTargets } from './bypassEmbedDsBotDeputyRename'
 import { applyColorAlignment, applyDeputyRenames, applyEmptySectionRemoval, applySectionAlignment, colorTargetsOf, firstCookie } from './bypassEmbedDsBotRosterSteps'
@@ -47,9 +48,8 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   })
   const map: RosterMap = { ...(deps.rosterMap ?? {}) }
   const existing = deps.existingBots ?? []
-  // 同一轮里新建出来的 bot 也要能被「补头像」看到——2026-12-05 真机就是用了开跑时的旧名单，
-  // 九个刚建好的角色查不到 → action='none' 且没有日志。
-  const liveBots: Array<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string; section?: string }> = [...existing]
+  // 同一轮新建的 bot 也要能被「补头像」看到——2026-12-05 真机用了开跑时的旧名单，九个新角色查不到、无日志。
+  const liveBots: Array<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string; section?: string; capabilities?: readonly string[] }> = [...existing.map((bot) => ({ ...bot, capabilities: bot.capabilities ?? [] }))]
   const mapBefore = Object.keys(map).length
   const pending = deps.plans.filter((plan) => {
     const knownId = map[plan.id]
@@ -165,7 +165,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     channelBotInstructionsStale ? 'channel-bot-instructions' : null
   ].filter((action): action is string => action !== null)
 
-  if (pendingActions.length === 0) {
+  if (pendingActions.length === 0 && !skillMountNeeded({ plans: deps.plans, bots: liveBots, pendingPlans: pending, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map })) {
     deps.log?.('bypass.roster.noop', { reason: 'no-pending-actions' })
     // 权限档已是对的也要留一条「跳过」——否则「注册即仅可查看」在日志里看不出是否生效。
     if (channelBot !== undefined) {
@@ -275,8 +275,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
       outcome.failure = { kind: 'route-unreachable', detail: `create-bot status ${response.status}` }
       return outcome
     }
-    // 单条失败（例如「already exists」）**不许拖停后面的动作**：角色三条与 Chief 四步互不依赖，
-    // 2026-12-05 就是这里 return 导致 Chief 永远轮不到。只有鉴权/路由失败才整体停手（后面全用不了）。
+    // 单条失败（如「already exists」）不许拖停后面的动作：2026-12-05 这里 return，Chief 永远轮不到；只有鉴权/路由失败才整体停手。
 
     let body: { ok?: unknown; value?: { id?: unknown }; error?: { message?: unknown } }
     try {
@@ -314,6 +313,8 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     deps.log?.('bypass.roster.created', { id: plan.id, botId })
   }
 
+  // 技能挂载放建角色之后（新建的才拿得到 id）；只补缺、失败即停手。
+  if (!(await mountRosterSkills({ plans: deps.plans, bots: liveBots, skillsRoot: deps.skillsRoot, dshHome: deps.dshHome, rosterMap: map, post, log: deps.log, outcome }))) return outcome
 
   if (deps.mode === 'create-only') {
     // 启动路径到此为止：只补了缺的角色，别的一律不动（用户 2026-12-10）。
