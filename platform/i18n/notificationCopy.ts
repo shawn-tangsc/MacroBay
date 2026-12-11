@@ -34,6 +34,12 @@ export type NotificationCopyTable = {
   'notification.event.platform.notification.self-test.title': string
   'notification.event.platform.notification.self-test.body': string
   'notification.event.platform.notification.self-test.reason': string
+  'notification.event.platform.ai.model-call-failed.title': string,
+  'notification.event.platform.ai.model-call-failed.body': string,
+  'notification.event.platform.ai.model-call-failed.reason': string,
+  'notification.event.platform.interface.call-failed.title': string,
+  'notification.event.platform.interface.call-failed.body': string,
+  'notification.event.platform.interface.call-failed.reason': string,
   'notification.event.platform.job.failed-terminal.title': string
   'notification.event.platform.job.failed-terminal.body': string,
   'notification.event.platform.job.failed-terminal.reason': string
@@ -138,6 +144,12 @@ export const notificationCopy: Readonly<Record<NotificationCopyLanguage, Notific
     'notification.event.platform.notification.self-test.title': '通知链路自检',
     'notification.event.platform.notification.self-test.body': '这是你点「发送测试通知」触发的自检，不是真实提醒。',
     'notification.event.platform.notification.self-test.reason': '自检消息，仅用于确认手机这条链路通不通。',
+    'notification.event.platform.ai.model-call-failed.title': "AI 模型调用失败：{service?}",
+    'notification.event.platform.ai.model-call-failed.body': "调用没有成功；同一服务今天已经失败 {count?} 次。",
+    'notification.event.platform.ai.model-call-failed.reason': '模型服务没有返回可用结果，相关分析或生成可能会缺。',
+    'notification.event.platform.interface.call-failed.title': "接口调用失败：{endpoint?}",
+    'notification.event.platform.interface.call-failed.body': "这个外部接口没有成功返回；今天已经失败 {count?} 次。",
+    'notification.event.platform.interface.call-failed.reason': '外部接口不可用，依赖它的数据可能缺一段。',
     'notification.event.platform.job.failed-terminal.title': "任务失败：{taskName?}",
     'notification.event.platform.job.failed-terminal.body': "这一次没有跑完。",
     'notification.event.platform.job.failed-terminal.reason': '这个任务不会再自动重试。',
@@ -208,6 +220,12 @@ export const notificationCopy: Readonly<Record<NotificationCopyLanguage, Notific
     'notification.event.platform.notification.self-test.title': 'Notification link check',
     'notification.event.platform.notification.self-test.body': 'This is a self-check you triggered with "Send test notification" — not a real alert.',
     'notification.event.platform.notification.self-test.reason': 'Self-check only: it tells you whether the phone link works.',
+    'notification.event.platform.ai.model-call-failed.title': "AI model call failed: {service?}",
+    'notification.event.platform.ai.model-call-failed.body': "The call did not succeed; this service has failed {count?} times today.",
+    'notification.event.platform.ai.model-call-failed.reason': 'The model service returned nothing usable, so related analysis or generation may be missing.',
+    'notification.event.platform.interface.call-failed.title': "Interface call failed: {endpoint?}",
+    'notification.event.platform.interface.call-failed.body': "This external interface did not return successfully; it has failed {count?} times today.",
+    'notification.event.platform.interface.call-failed.reason': 'The external interface is unavailable, so data that depends on it may be missing.',
     'notification.event.platform.job.failed-terminal.title': "Task failed: {taskName?}",
     'notification.event.platform.job.failed-terminal.body': "This run did not finish.",
     'notification.event.platform.job.failed-terminal.reason': 'This task will not retry on its own.',

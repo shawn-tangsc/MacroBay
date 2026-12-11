@@ -196,7 +196,8 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       productIds: deps.productIds,
       diagnostics: deps.diagnostics,
       seenUnclaimedProducers,
-      now
+      now,
+      notificationClass: deps.catalog?.get(request.eventTypeId)?.notificationClass
     })
     if (gate.action === 'delegated' && request.producerId !== undefined) {
       return {

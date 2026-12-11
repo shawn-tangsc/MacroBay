@@ -83,6 +83,27 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     dedupeKeyTemplate: 'job-repeated:{jobKey}:{date}',
     dedupeUnit: 'occurrence'
   }),
+  // P5 AI 模型调用失败（用户 2026-12-11 要「我应该知道的信息」）：同一天同一服务一条、次数累加。
+  // 分类是 anomaly：这类事实必须进中心——读者要看到「今天模型调了 N 次都失败」，而不是手机收一条就没了。
+  declaration('platform.ai.model-call-failed', {
+    category: 'failure',
+    requiresUserAction: true,
+    notificationClass: 'anomaly',
+    requestedDisruptionLevels: ['desktop'],
+    dedupeKeyTemplate: 'model-call-failed:{service}:{date}',
+    dedupeUnit: 'condition',
+    conditionWindowMs: 86_400_000
+  }),
+  // P6 外部接口调用失败（HTTP / 第三方接口）：同一接口一天一条、次数累加。
+  declaration('platform.interface.call-failed', {
+    category: 'failure',
+    requiresUserAction: true,
+    notificationClass: 'anomaly',
+    requestedDisruptionLevels: ['desktop'],
+    dedupeKeyTemplate: 'interface-failed:{endpoint}:{date}',
+    dedupeUnit: 'condition',
+    conditionWindowMs: 86_400_000
+  }),
   // P3 分析额度用尽：同一天只发一次，不随每次被拒重复。
   declaration('platform.analysis.quota-exhausted', {
     category: 'needs-action',
@@ -209,6 +230,8 @@ export const PLATFORM_NOTIFICATION_APPROVALS: Readonly<Record<string, Notificati
   'platform.job.failed-terminal': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.job.repeated-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.analysis.quota-exhausted': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  'platform.ai.model-call-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
+  'platform.interface.call-failed': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.provider.credential-invalid': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.provider.credential-recovered': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'platform.channel.push-suspended': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },

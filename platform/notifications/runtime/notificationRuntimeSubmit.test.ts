@@ -62,6 +62,19 @@ const catalog = createNotificationEventCatalog({
           conditionWindowMs: 86_400_000,
         },
         {
+          // 常态事件：让渡只对这类成立（异常不许让渡，2026-12-11）。
+          id: 'platform.normal-delegated',
+          titleKey: 'notification.taskFailed.title',
+          bodyKey: 'notification.taskFailed.body',
+          reasonKey: 'notification.taskFailed.body',
+          requiresUserAction: false,
+          category: 'reminder',
+          notificationClass: 'normal',
+          requestedDisruptionLevels: ['desktop'],
+          dedupeKeyTemplate: 'normal-delegated:{date}',
+          dedupeUnit: 'occurrence'
+        },
+        {
           id: 'platform.done',
           titleKey: 'notification.test.title',
           reasonKey: 'notification.test.body',
@@ -234,8 +247,9 @@ describe('notification runtime submit', () => {
       producerOwnership: { 'market-intelligence.dailyBriefing': { productId: 'market-intelligence' } },
       productIds: ['market-intelligence']
     })
+    // 让渡只对**常态**事件成立：异常一律由平台自己记（下面那条 S10b 钉住）。
     await expect(
-      runtime.submit(request({ producerId: 'market-intelligence.dailyBriefing' }))
+      runtime.submit(request({ eventTypeId: 'platform.normal-delegated', producerId: 'market-intelligence.dailyBriefing' }))
     ).resolves.toMatchObject({
       kind: 'delegated',
       producerId: 'market-intelligence.dailyBriefing',
@@ -243,6 +257,19 @@ describe('notification runtime submit', () => {
     })
     expect(state().records).toHaveLength(0)
     expect(diagnostics).toEqual(['delegated'])
+  })
+
+  it('S10b: an anomaly event is never delegated, even when its handler is claimed by a product', async () => {
+    const { runtime, state, diagnostics } = createRuntime(undefined, {
+      producerOwnership: { 'market-intelligence.dailyBriefing': { productId: 'market-intelligence' } },
+      productIds: ['market-intelligence']
+    })
+    // `platform.failed` 默认分类是 anomaly：让渡等于平台不落库，而「产品会发」没有机制保证
+    // （2026-12-11：420 次 delegated、中心 0 条）。
+    const outcome = await runtime.submit(request({ producerId: 'market-intelligence.dailyBriefing' }))
+    expect(outcome.kind).toBe('accepted')
+    expect(state().records).toHaveLength(1)
+    expect(diagnostics).toEqual([])
   })
 
   it('S10: a product-prefixed unclaimed producer is sent by the platform and diagnosed once', async () => {

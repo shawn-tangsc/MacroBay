@@ -270,7 +270,9 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
       duplicate: input.duplicate,
       incoming,
       quietHours,
-      incrementCount: entry.dedupeUnit === 'condition'
+      // 计数：持续状况按窗口累加；**异常事件**也累加（2026-12-11）——
+      // 同一天反复发生要能说「一共 N 次」，否则「桌面通知被拒了 47 次」在中心里只有一条、没有次数。
+      incrementCount: entry.dedupeUnit === 'condition' || entry.notificationClass === 'anomaly'
     }
   }
 

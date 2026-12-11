@@ -54,6 +54,8 @@ export function decideNotificationSurfaces(input: {
    * **是否决位，不是许可位**：它不能把没批 `channel` 的事件推上手机——批准表永远是上限。
    */
   eventChannelEnabled?: boolean
+  /** 这条事件属于异常还是常态（声明上写的）：中心只收 `anomaly`。 */
+  notificationClass?: 'anomaly' | 'normal'
 }): NotificationSurfaceDecision {
   const selection = input.selection ?? {}
   const desktop =
@@ -70,7 +72,9 @@ export function decideNotificationSurfaces(input: {
     selection.channel !== false &&
     input.eventChannelEnabled !== false
   // center 与另外三档不同：它是**记录面**，只由批准表决定（没有开关、没有选择、没有免打扰）。
-  const center = input.approvedDisruptionLevels.includes('center')
+  // 中心只收**异常**（用户 2026-12-11）：批准表说「可以进中心」，分类说「该不该进」。
+  // 常态事件仍按批准去推手机，只是不在中心留条目——它的手机链路一字未动。
+  const center = input.approvedDisruptionLevels.includes('center') && input.notificationClass !== 'normal'
   return Object.freeze({ desktop, toast, channel, center })
 }
 
@@ -98,7 +102,8 @@ export function resolveSubmitSurfaces(input: {
       desktopSupported: input.desktopSupported,
       selection: resolution.selection,
       // 事件级开关：只读这一个键，缺省为开。日历那条走组选择，不受这里影响。
-      eventChannelEnabled: (input.settings.channelEvents ?? {})[input.entry.id]
+      eventChannelEnabled: (input.settings.channelEvents ?? {})[input.entry.id],
+      notificationClass: input.entry.notificationClass
     }),
     conflict: resolution.conflict
   }

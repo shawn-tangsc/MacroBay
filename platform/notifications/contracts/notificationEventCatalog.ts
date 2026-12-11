@@ -19,6 +19,8 @@ export type NotificationApprovedLevel = NotificationRequestedLevel | 'center'
 /** 类型标签的四值闭集（中文译法只认界面规范 §3：失败 / 要你处理 / 完成 / 提醒）。 */
 export type NotificationCategory = 'failure' | 'needs-action' | 'completed' | 'reminder'
 
+export type NotificationClass = 'anomaly' | 'normal'
+
 export type NotificationEventDeclaration = {
   /** 必须 `<productId>.` 前缀；id 的唯一出处是 `notification-event-ownership.md`。 */
   id: string
@@ -107,7 +109,19 @@ export type NotificationEventDeclaration = {
    * 单独一套计数（2026-12-01：中心噪声把手机额度吃光，手机被折叠）。
    */
   channelDailyLimit?: number
+  /**
+   * 这条事件属于**异常**还是**常态**（用户 2026-12-11 定：消息中心只收异常，常态直接推手机）。
+   *
+   * - `anomaly`：该被读者「看见并处理」的事实——任务终态失败、额度用尽、凭据失效、通道断线……
+   * - `normal`：正常产出——舆情提醒、新闻到达、行情变化、分析结论、日报完成、资金更新……
+   *
+   * **必须写在声明上，不由代码按事件名猜**；缺省按 `anomaly` 处理（fail-closed）：
+   * 漏写的代价是「多一条进中心」，而不是「异常悄悄消失」。缺省值也让这次改动不丢任何现有事实，
+   * 各产品把自己的常态事件显式标成 `normal` 之后，中心才真正只剩异常。
+   */
+  notificationClass?: NotificationClass
   deprecated?: boolean
+
 }
 
 /** 声明 + 批准值 + 归属：界面与运行时读的是这一份（一处合并，别处只引用）。 */
@@ -248,8 +262,16 @@ export function createNotificationEventCatalog(input: {
       if (declaration.criticalFact === true && !isNonActionableOccurrence(declaration)) {
         throw new Error(`notification-event-critical-fact-not-a-fact:${declaration.id}`)
       }
+      // 分类值是闭集，写错就拒收（写错等于把异常藏进中心之外，不能靠默认值兜）。
+      if (declaration.notificationClass !== undefined
+        && declaration.notificationClass !== 'anomaly'
+        && declaration.notificationClass !== 'normal') {
+        throw new Error(`notification-event-invalid-class:${declaration.id}:${String(declaration.notificationClass)}`)
+      }
       const entry: NotificationEventCatalogEntry = Object.freeze({
         ...declaration,
+        // 缺省＝anomaly（fail-closed）：没写这一条的产品事件继续进中心，不因这次改动丢掉任何事实。
+        notificationClass: declaration.notificationClass ?? 'anomaly',
         productId: source.productId,
         approvedDisruptionLevels: Object.freeze([...approvedDisruptionLevels]),
         approvedBypassQuietHours: approval?.approvedBypassQuietHours === true,

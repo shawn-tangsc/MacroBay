@@ -18,7 +18,7 @@ import {
 describe('platform notification event declarations', () => {
   it('every platform declaration has an approval of its own', () => {
     const ids = PLATFORM_NOTIFICATION_EVENTS.map((event) => event.id)
-    expect(ids).toHaveLength(14)
+    expect(ids).toHaveLength(16)
     for (const id of ids) {
       expect(id.startsWith('platform.'), id).toBe(true)
       // 遍历声明去查批准，不数字数：数字对不上时它不再证明任何事（架构师口径）。
