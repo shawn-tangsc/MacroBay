@@ -1,6 +1,7 @@
 import type { ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
 import { beginPostDispatch } from './bypassEmbedPostDispatchDedupe'
 import { postMaterialReuseNote, recallPostMaterial, rememberPostMaterial } from './bypassEmbedPostMaterialCache'
+import { safeTruncate } from './bypassEmbedSafeTruncate'
 
 /**
  * ask_bot 的成稿素材块（用户 2026-12-11，架构师方案）：
@@ -53,9 +54,10 @@ export function buildAskBotPostGoal(
   const fixed = `${header}\n正文：\n${questionBlock}\n`
   const bodyBudget = Math.max(0, limit - fixed.length - ASK_BOT_MATERIAL_TRUNCATED.length - 1)
   const text = material.text.trim()
-  const body = text.length <= bodyBudget
-    ? text
-    : `${text.slice(0, Math.max(0, bodyBudget))}\n${ASK_BOT_MATERIAL_TRUNCATED}`
+  // 切在安全处（不切半个转义、不切代理对）：宿主侧对超长单条消息的裁剪切在序列化之后，
+  // 我们在自己这一跳就别再制造一个「半截转义」的坏包（2026-12-12 真机 400）。
+  const cut = safeTruncate(text, bodyBudget)
+  const body = cut.truncated ? `${cut.text}\n${ASK_BOT_MATERIAL_TRUNCATED}` : text
   return `${header}\n正文：\n${body}\n${questionBlock}`
 }
 
