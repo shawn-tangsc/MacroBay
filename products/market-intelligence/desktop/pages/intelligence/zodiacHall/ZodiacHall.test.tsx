@@ -206,6 +206,8 @@ describe('回报维度只认 12 只主人：小弟记录以主人名义出现', 
       seq: 1, workKey: 'run:deputy', revision: 1,
       actorKey: 'zodiac-monkey-fetch' as never, moduleId: null, eventKind: 'ai-action' as const,
       status: 'succeeded' as const, titleKey: HALL_TEXT_KEYS.title, titleParams: {},
+      // 一行要有可汇报的内容才进列表（用户 2026-12-12）：夹具按真实行给一句摘要。
+      summary: '取回一条新闻原文与判定',
       occurredAt: '2026-12-10T08:00:00.000Z', recordedAt: '2026-12-10T08:00:00.000Z',
       bodyState: 'ok' as const, detailRef: {}
     }
@@ -222,7 +224,7 @@ describe('12 格可点筛选 + 内部标识不上屏 + 加载更早在最后', (
   const mk = (seq: number, actorKey: WorkLogListItem['actorKey'], occurredAt: string, extra: Record<string, unknown> = {}): WorkLogListItem => ({
     seq, workKey: `run:${String(seq)}`, revision: 1, actorKey, moduleId: null,
     eventKind: 'ai-action' as const, status: 'succeeded' as const, titleKey: HALL_TEXT_KEYS.title,
-    titleParams: {}, occurredAt, recordedAt: occurredAt, bodyState: 'ok' as const, detailRef: {}, ...extra
+    titleParams: {}, summary: '一条记录摘要', occurredAt, recordedAt: occurredAt, bodyState: 'ok' as const, detailRef: {}, ...extra
   }) as WorkLogListItem
   const actors = [
     { actorKey: 'zodiac-rat', lastOccurredAt: null, running: 0 },
@@ -505,6 +507,7 @@ describe('殿列表顺序：跨日期与组内都是最新在上（用户 2026-1
     seq: 1, workKey: 'run:x', revision: 1, actorKey: 'zodiac-monkey',
     moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
     titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction', titleParams: {},
+    summary: '一条记录摘要',
     occurredAt: '2026-12-11T11:46:00.000Z', recordedAt: '2026-12-11T11:46:00.000Z',
     bodyState: 'ok', detailRef: {}, ...over
   } as WorkLogListItem)
@@ -544,17 +547,18 @@ describe('殿列表顺序：跨日期与组内都是最新在上（用户 2026-1
 describe('卡片两行：第一行「干支 · 场所 · 动作」、第二行「句式 + 对象」（用户 2026-12-11）', () => {
   const ACTORS = ['rat', 'ox', 'tiger', 'rabbit', 'dragon', 'snake', 'horse', 'goat', 'monkey', 'rooster', 'dog', 'pig'] as const
 
-  it('词表齐全：12 只 × 中英 各一条动作与一条句式，句式都带 {object}', () => {
+  it('词表齐全：12 只 × 中英 各一条动作；第二行共用一条句式，带 {object}', () => {
     for (const language of ['zh-CN', 'en-US'] as const) {
-      const text = workLogText[language] as { hall: { action: Record<string, string>, subject: Record<string, string> } }
+      const text = workLogText[language] as { hall: { action: Record<string, string>, subject: string } }
       for (const actor of ACTORS) {
         expect(text.hall.action[actor], `${language} action.${actor}`).toBeTruthy()
-        expect(text.hall.subject[actor], `${language} subject.${actor}`).toContain('{object}')
       }
+      // 第二行只说对象（用户 2026-12-12）：十二只共用这一条，不许再按角色分叉成 12 句。
+      expect(text.hall.subject, `${language} subject`).toContain('{object}')
     }
   })
 
-  it('第一行三段齐全（干支 · 场所 · 动作），第二行是句式 + 对象，不再有旧词', () => {
+  it('第一行三段齐全（干支 · 场所 · 动作），第二行只有对象，不再重复动作词', () => {
     const item = {
       seq: 1, workKey: 'trigger:mi-ledger-1', revision: 1, actorKey: 'zodiac-monkey',
       moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
@@ -568,15 +572,16 @@ describe('卡片两行：第一行「干支 · 场所 · 动作」、第二行�
       pendingNewRecords: 0, cursorReset: false, activity: null
     })
     const head = view.querySelector('.zodiac-hall__card-who')?.textContent ?? ''
-    expect(head).toBe('申猴 · 情报黑市 · 情报研判')
+    expect(head).toBe('申猴 · 情报黑市 · 新闻分析')
     const subject = view.querySelector('.zodiac-hall__card-title')?.textContent ?? ''
-    expect(subject).toBe('针对「股票 | 惠誉：美联储加息暂停未必利好股市」进行情报研判')
-    for (const old of ['写帖', '新闻分析', '分析一条新闻']) {
+    // 第二行只放对象（用户 2026-12-12）：动作已经在头行，句子里不再说一遍。
+    expect(subject).toBe('「股票 | 惠誉：美联储加息暂停未必利好股市」')
+    for (const old of ['写帖', '进行情报研判', '规则触发']) {
       expect(view.textContent ?? '', old).not.toContain(old)
     }
   })
 
-  it('没有对象：第二行整行不渲染（不写空话）', () => {
+  it('没有对象：第二行整行不渲染；连摘要也没有时这一行不进列表', () => {
     const item = {
       seq: 2, workKey: 'trigger:mi-ledger-2', revision: 1, actorKey: 'zodiac-monkey',
       moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
@@ -588,7 +593,57 @@ describe('卡片两行：第一行「干支 · 场所 · 动作」、第二行�
       items: [item], cursor: 2, status: 'ready', unreadable: false,
       pendingNewRecords: 0, cursorReset: false, activity: null
     })
-    expect(view.querySelector('.zodiac-hall__card-title')).toBeNull()
-    expect((view.querySelector('.zodiac-hall__card-who')?.textContent ?? '')).toBe('申猴 · 情报黑市 · 情报研判')
+    // 纯空行（无对象、无摘要、无记录）：整行不出现，不给读者看「谁 · 动作 + 已完成」。
+    expect(view.querySelector('li[data-actor="zodiac-monkey"]')).toBeNull()
+  })
+})
+
+describe('殿列表：一行一个运行，只读动作 / 对象 / 结果（用户 2026-12-12）', () => {
+  const monkeyItem = (over: Record<string, unknown> = {}) => ({
+    seq: 10,
+    workKey: 'trigger:mi-ledger-news-1',
+    revision: 1,
+    actorKey: 'zodiac-monkey' as const,
+    moduleId: 'news-sentiment',
+    eventKind: 'ai-action' as const,
+    status: 'succeeded' as const,
+    titleKey: workLogText['zh-CN'].title.monkey.aiAction,
+    titleParams: { object: '参议院即将在停摆期限前数小时审议资金法案' },
+    occurredAt: '2026-12-11T15:29:20.000Z',
+    recordedAt: '2026-12-11T15:29:20.000Z',
+    bodyState: 'ok' as const,
+    detailRef: {},
+    summary: '中性 · 强度 3/5 · 政府资金延续至3月19日但未通过全面拨款法案',
+    ...over
+  })
+
+  it('三行各就各位：动作 / 「对象」 / 结果，且不再重复动作词', () => {
+    const view = render(idle({ items: [monkeyItem()] as never }))
+    const card = view.querySelector('li[data-actor="zodiac-monkey"] .zodiac-hall__card')
+    expect(card?.textContent).toContain('新闻分析')
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toBe('「参议院即将在停摆期限前数小时审议资金法案」')
+    expect(view.querySelector('.zodiac-hall__card-note')?.textContent).toContain('中性 · 强度 3/5 · 政府资金延续')
+    expect(card?.textContent).not.toContain('进行情报研判')
+    expect(card?.textContent).not.toContain('原文已清理')
+  })
+
+  it('有对象没有摘要：只画两行，不画空的摘要行', () => {
+    const view = render(idle({ items: [monkeyItem({ summary: undefined })] as never }))
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('参议院')
+    expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
+  })
+
+  it('既没对象也没摘要：这一行不进列表（只剩「谁 · 动作 + 已完成」就是空汇报）', () => {
+    const view = render(idle({ items: [monkeyItem({ titleParams: {}, summary: undefined })] as never }))
+    expect(view.querySelector('li[data-actor="zodiac-monkey"]')).toBeNull()
+  })
+
+  it('同一个 workKey 两行（running + succeeded）：只留 seq 最大的一条', () => {
+    const view = render(idle({
+      items: [monkeyItem({ seq: 9, status: 'running' as const, summary: '中性 · 强度 3/5 · 正在写' }), monkeyItem({ seq: 10 })] as never
+    }))
+    const rows = view.querySelectorAll('li[data-actor="zodiac-monkey"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.textContent).toContain('政府资金延续')
   })
 })

@@ -1,3 +1,4 @@
+import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import type { WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 
 /**
@@ -79,13 +80,15 @@ export function cardSubjectOf(input: Readonly<{
   return input.sentence === undefined ? bare : input.sentence(bare).trim()
 }
 
-/** 动作/句式词表的键前缀（对象表不是句子，不该进 `HALL_TEXT_KEYS`）。 */
+/** 动作词表的键前缀（对象表不是句子，不该进 `HALL_TEXT_KEYS`）。 */
 export const CARD_ACTION_KEY_PREFIX = 'pages.intelligence.portal.dashboard.workLog.hall.action'
-export const CARD_SUBJECT_KEY_PREFIX = 'pages.intelligence.portal.dashboard.workLog.hall.subject'
+/** 第二行只用这一条共享句式：`「{object}」`——十二只同一句，动作已经在头行（用户 2026-12-12）。 */
+export const CARD_SUBJECT_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.subject'
 
 /**
  * 一张卡的两行（用户 2026-12-11，抽出来只为让组件不再长）：
- * 第一行「干支 · 场所 · 动作」，第二行「句式 + 对象」（没有对象就空着，整行不渲染）。
+ * 第一行「干支 · 场所 · 动作」，第二行只有对象（没有对象整行不渲染）。
+ * 第二行不再重复动作词：头行已经写了「新闻分析」，再说「进行情报研判」就是同一句话两遍。
  * 词表缺项时按「不接」处理——绝不把键名当词上屏。
  */
 export function cardHeadAndSubjectOf(input: Readonly<{
@@ -97,7 +100,7 @@ export function cardHeadAndSubjectOf(input: Readonly<{
 }>): Readonly<{ head: string; subject: string }> {
   const suffix = input.actorKey.replace('zodiac-', '')
   const actionKey = `${CARD_ACTION_KEY_PREFIX}.${suffix}`
-  const subjectKey = `${CARD_SUBJECT_KEY_PREFIX}.${suffix}`
+  const subjectKey = CARD_SUBJECT_KEY
   const actionText = input.resolve(actionKey)
   const subjectText = input.resolve(subjectKey)
   return Object.freeze({
@@ -111,4 +114,54 @@ export function cardHeadAndSubjectOf(input: Readonly<{
         sentence: (object) => input.resolve(subjectKey, { object })
       })
   })
+}
+
+
+/**
+ * 同一次工作只留一行（用户 2026-12-12）：同一 `workKey` 取 `seq` 最大的一条。
+ *
+ * running 与 succeeded 各写一行时，后写的（seq 大）赢；这样列表不会把同一件事汇报两次。
+ * 进料侧已经按 revision 折叠过一层，这里是**渲染前再兜一层**——分叉那半没修好时也不至于重复。
+ */
+export function latestPerWorkKey<T extends Readonly<{ workKey: string; seq: number }>>(
+  items: readonly T[]
+): readonly T[] {
+  const latest = new Map<string, T>()
+  for (const item of items) {
+    const current = latest.get(item.workKey)
+    if (current === undefined || item.seq > current.seq) latest.set(item.workKey, item)
+  }
+  return items.filter((item) => latest.get(item.workKey) === item)
+}
+
+/**
+ * 这一行有没有可汇报的内容（用户 2026-12-12：「看不出在干嘛的一律删」）。
+ *
+ * 只要有对象、摘要、播报数据行、记录数或补记之一，就还有话说；一样都没有（只剩「谁 · 动作 + 已完成」）
+ * 就不进列表——详情里仍能查到这次运行。**不写「原文已清理」这类话充当内容**：那是把读不到当内容。
+ */
+export function isHallItemReportable(input: Readonly<{
+  item: Readonly<{
+    actorKey: string
+    titleParams: Readonly<Record<string, unknown>>
+    summary?: string
+    recordCount?: number
+    detailRef: Readonly<Record<string, unknown>>
+  }>
+  roleTitle?: string
+  resolve: (key: string, vars?: Record<string, string>) => string
+}>): boolean {
+  const { item } = input
+  const subject = cardHeadAndSubjectOf({
+    actorKey: item.actorKey,
+    roleTitle: input.roleTitle ?? item.actorKey,
+    titleParams: item.titleParams,
+    resolve: input.resolve,
+    unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
+  }).subject
+  if (subject !== '') return true
+  if ((item.summary ?? '').trim() !== '') return true
+  if (broadcastSummaryLineOf({ titleParams: item.titleParams, summary: item.summary }) !== null) return true
+  if (item.recordCount !== undefined) return true
+  return item.detailRef.reconciled === true
 }
