@@ -98,6 +98,12 @@ describe('一帖一群：请求与回执', () => {
     expect(missing).toEqual(['publish-writer-bailin'])
   })
 
+  it('编辑 brief 边界：只给「写什么」不给「怎么写」，四样之外不许规定', () => {
+    expect(GROUP_NOTICE).toContain('编辑只给「写什么」，不给「怎么写」')
+    expect(GROUP_NOTICE).toContain('观点一句／论证①②③（各带依据）／身份（谁在说、钱上关心什么）／版面')
+    expect(GROUP_NOTICE).toContain('brief 越界，等于编辑替写手犯规')
+  })
+
   it('候选格式：每个候选要 2–3 条论证，少于两条＝断言＝作废，不许凑数', () => {
     expect(GROUP_NOTICE).toContain('2–3 条论证')
     expect(GROUP_NOTICE).toContain('论证少于两条 = 断言 = 这个候选作废')

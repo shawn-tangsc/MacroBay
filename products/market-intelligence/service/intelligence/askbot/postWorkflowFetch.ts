@@ -138,6 +138,9 @@ export async function pollForDraft(input: Readonly<{
     if (said.length === 0 && lastText.includes('CHAT') && !lastText.includes('（无）')) {
       input.log?.('ask-bot-post-step', { requestKey: input.requestKey ?? '', step: 'chat-unparsed', attempt: attempts })
     }
+    if (said.some((line) => /申猴|重点舆情|你自己说了算|据 ChainCatcher/u.test(line))) {
+      console.warn(JSON.stringify({ marker: 'brief-overreach', requestKey: input.requestKey ?? '', attempt: attempts }))
+    }
     if (said.length > 0) chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) }))
     lastSpeaker = parseLastSpeaker(lastText) ?? lastSpeaker
     conclusion = parseGroupConclusion(lastText) ?? conclusion

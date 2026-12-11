@@ -338,6 +338,9 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('审稿别把它数成第六段')
     expect(write).toContain('不许升华、不许总结全文')
     expect(write).toContain('标题与首句分工不同')
+    // 2026-12-12 真机：巳蛇给青鳞的 brief 自己写了内部名和「你说了算」——写手只读 brief，不读规则。
+    expect(write).toContain('R133 编辑只给「写什么」，不给「怎么写」')
+    expect(write).toContain('brief 越界，等于编辑替写手犯规')
     // 2026-12-12：发布前必过的六问放技能最前面，与群公告同一份（同一字符串，别处只引用）。
     expect(write).toContain('发稿前必过的六问')
     expect(write).toContain('七条全过才允许调 publish_channel_post。')
@@ -345,15 +348,17 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('说「你自己说了算」算不合格')
     expect(write.indexOf('发稿前必过的六问')).toBeLessThan(write.indexOf('三条铁律'))
     // 2026-12-12 第一单真机四处不合格：出处带内部链、结尾推回读者、通稿腔开头、两段同义。
-    expect(write).toContain('内部转引链、角色名、栏目名一律删')
+    expect(write).toContain('正文不写任何出处')
+    expect(write).toContain('出处只进回执的「依据」项')
     expect(write).toContain('还是你自己说了算')
-    expect(write).toContain('「据 XX 报道」不能单独开场')
+    expect(write).toContain('整句都不许有')
     expect(write).toContain('同一层意思占了两段')
     expect(write).toContain('出处与角色名，R27')
+    expect(write).not.toContain('出处只留「媒体名＋日期」')
     expect(write).toContain('结尾有没有推回读者')
     // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
     expect(write).toContain('不引入任何禁词表')
-    expect(write).toContain('R1–R132')
+    expect(write).toContain('R1–R133')
     // 旧句已改：一页检查单不再写「开头两句内给结果或冲突」。
     expect(write).not.toContain('开头两句内给结果或冲突')
 
@@ -373,7 +378,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('拿不准就不用 `$`')
     expect(write).toContain('标的用 `$CODE` 且全文只带一次')
     expect(write).toContain('末尾标签（可选）')
-    expect(write).toContain('R1–R132')
+    expect(write).toContain('R1–R133')
     // 用户 2026-12-11：金融赛道唯一的价值是经济价值——读完要知道钱怎么办。
     // 别断「这对读者的钱意味着什么」：它在 R125、检查单、审稿对照里出现多次，断它必假绿。
     expect(write).toContain('金融赛道说到底就是提供经济价值')
