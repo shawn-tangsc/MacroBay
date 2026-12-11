@@ -450,15 +450,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                         {/*
                           第二行：只显示写侧给的**真摘要**（payload.summary）。运行状态、失败码不在这一格
                           （产品裁决 2026-12-11）：缺席 / 空串就整行不渲染，不留空槽。
-                          截断只交给 CSS 的两行 clamp，这里不判断内容。
+                          截断只交给 CSS 的两行 clamp，这里不判断内容；`pre-line` 保留写侧换行。
                         */}
                         {item.summary === undefined || item.summary.trim() === ''
                           ? null
-                          : <span className="zodiac-hall__card-summary">{item.summary}</span>}
-                        {/* 第二行：写侧给的那句摘要（payload_json.summary）。旧行没有就不画，不用占位冒充。 */}
-                        {item.summary === undefined || item.summary.trim() === '' ? null : (
-                          <span className="zodiac-hall__card-note">{item.summary.trim()}</span>
-                        )}
+                          : <span className="zodiac-hall__card-note">{item.summary.trim()}</span>}
                         {records === null && !reconciled && ruleTrigger === null ? null : (
                           <span className="zodiac-hall__card-foot">
                             {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}

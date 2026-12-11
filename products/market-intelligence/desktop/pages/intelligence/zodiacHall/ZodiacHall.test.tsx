@@ -124,6 +124,14 @@ describe('殿上行：对象写进标题、摘要占第二行（Chief 2026-12-11
     const view = render(idle({ items: [goatItem()] as never }))
     expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
   })
+
+  it('同一条摘要只画一次：两条线各加过一行，重复会读成两遍', () => {
+    const summary = '读数：稳定币总量 2.82 万亿'
+    const view = render(idle({ items: [goatItem({ summary })] as never }))
+    const card = view.querySelector('li[data-actor="zodiac-goat"] .zodiac-hall__card')
+    // split 后 2 段 = 恰好出现一次。
+    expect(card?.textContent?.split(summary).length ?? 0).toBe(2)
+  })
 })
 
 describe('回报维度只认 12 只主人：小弟记录以主人名义出现', () => {
@@ -226,13 +234,13 @@ describe('第二行摘要只认真摘要：有才画、缺席不留槽（界面 
   it('有摘要：标题一行 + 摘要一行，摘要原样上屏', () => {
     const view = render(idle({ items: [item({ summary: '过去 8 小时 BTC −1.2%。\n持仓减 1.8%，是去杠杆不是新空。' })] }))
     expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('盘口 · 16:00 开盘 · BTC/ETH')
-    expect(view.querySelector('.zodiac-hall__card-summary')?.textContent).toContain('过去 8 小时 BTC −1.2%。')
+    expect(view.querySelector('.zodiac-hall__card-note')?.textContent).toContain('过去 8 小时 BTC −1.2%。')
   })
 
   it('没有摘要：整行不渲染，不留空槽', () => {
     const view = render(idle({ items: [item()] }))
     expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('盘口 · 16:00 开盘 · BTC/ETH')
-    expect(view.querySelector('.zodiac-hall__card-summary')).toBeNull()
+    expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
   })
 })
 
