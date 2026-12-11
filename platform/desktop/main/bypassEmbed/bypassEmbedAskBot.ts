@@ -253,9 +253,10 @@ export function createAskBot(deps: {
     const baseGoal = preflight.baseGoal
     // 没给 workflow = 普通提问（问一句拿回正文）；给了就必须是注册过的，不回落。
     const impl = input.workflow === undefined ? undefined : registry.get(input.workflow)
-    const post = askBotPostGoalOrFailure({ workflow: input.workflow, baseGoal, limit: ASK_BOT_GOAL_LIMIT, target: input.botName, readMaterial: () => (deps.readChannelMaterial ?? currentChannelTurnMaterial)(), requestKey: input.requestKey, log: deps.log, failureText: askBotFailureText })
+    const post = askBotPostGoalOrFailure({ workflow: input.workflow, baseGoal, limit: ASK_BOT_GOAL_LIMIT, target: input.botName, readMaterial: () => (deps.readChannelMaterial ?? currentChannelTurnMaterial)(), requestKey: input.requestKey, log: deps.log, now: now(), failureText: askBotFailureText })
     if (post !== null && !post.ok) return { ok: false, failure: post.failure }
     const goal = post?.ok === true ? post.goal : baseGoal
+    const releasePost = post?.ok === true ? post.release : undefined
     const resolution = resolveAskBotTarget({
       botName: input.botName,
       roles: deps.roles(),
@@ -402,7 +403,7 @@ export function createAskBot(deps: {
             requestKey: key, message: error instanceof Error ? error.message : String(error)
           })
         })
-        .finally(() => { inFlightTargets.delete(resolution.botId) })
+        .finally(() => { inFlightTargets.delete(resolution.botId); releasePost?.() })
       return {
         ok: true,
         accepted: true,

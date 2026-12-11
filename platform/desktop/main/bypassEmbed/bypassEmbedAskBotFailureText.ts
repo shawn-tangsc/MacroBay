@@ -33,6 +33,8 @@ export type AskBotFailureCode =
   | 'chain-too-deep'
   /** 成稿类派活取不到被引用原文：不派，回读者一句可操作的话。 */
   | 'material-missing'
+  /** 同一条素材 + 同一句要求，窗口内已经派过：不派，避免两版稿。 */
+  | 'post-duplicate'
 
 export type AskBotFailure = Readonly<{ code: AskBotFailureCode; text: string }>
 
@@ -75,6 +77,8 @@ export function askBotFailureText(code: AskBotFailureCode, input: {
     }
     case 'caller-context-missing':
       return '这次没能把结果发回来：找不到它来自哪个对话。'
+    case 'post-duplicate':
+      return '这一单刚派出去过，同一条素材的结果会直接推到你手上；要是没等到回执，你说一声我再查。'
     case 'material-missing':
       return '这一条没有可用的原文，要我按哪条写？'
     case 'chain-too-deep':

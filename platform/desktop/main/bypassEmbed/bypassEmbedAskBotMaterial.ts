@@ -1,4 +1,5 @@
 import type { ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
+import { beginPostDispatch } from './bypassEmbedPostDispatchDedupe'
 
 /**
  * ask_bot 的成稿素材块（用户 2026-12-11，架构师方案）：
@@ -97,15 +98,24 @@ export function askBotPostGoalOrFailure(input: Readonly<{
   requestKey?: string | undefined
   target: string
   log?: ((event: string, fields: Record<string, unknown>) => void) | undefined
-  failureText: (code: 'material-missing') => string
-}>): Readonly<{ ok: true; goal: string } | { ok: false; failure: { code: 'material-missing'; text: string } }> | null {
+  now: number
+  failureText: (code: 'material-missing' | 'post-duplicate') => string
+}>): Readonly<{ ok: true; goal: string; release: () => void } | { ok: false; failure: { code: 'material-missing' | 'post-duplicate'; text: string } }> | null {
   if (input.workflow !== 'post') return null
+  const material = input.readMaterial()
   const prepared = prepareAskBotPostGoal({
-    baseGoal: input.baseGoal, limit: input.limit, material: input.readMaterial(), target: input.target,
+    baseGoal: input.baseGoal, limit: input.limit, material, target: input.target,
     ...(input.requestKey === undefined ? {} : { requestKey: input.requestKey }),
     ...(input.log === undefined ? {} : { log: input.log })
   })
-  return prepared.ok
-    ? prepared
-    : { ok: false, failure: { code: 'material-missing', text: input.failureText('material-missing') } }
+  if (!prepared.ok || material === null) {
+    return { ok: false, failure: { code: 'material-missing', text: input.failureText('material-missing') } }
+  }
+  // 去重：同素材 + 同要求，在飞或窗口内已受理过 → 不派，回固定话术（只比相同/不同，不看内容质量）。
+  const gate = beginPostDispatch({ text: material.text, ...(material.title === undefined ? {} : { title: material.title }), question: input.baseGoal, now: input.now })
+  if (!gate.ok) {
+    input.log?.('ask-bot-dedupe-hit', { keyHash: gate.keyHash, targetBotId: input.target, reason: gate.reason })
+    return { ok: false, failure: { code: 'post-duplicate', text: input.failureText('post-duplicate') } }
+  }
+  return { ok: true, goal: prepared.goal, release: gate.release }
 }
