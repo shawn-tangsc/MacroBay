@@ -27,6 +27,7 @@ import { mapDshInvocationToAskBot } from '../bypassEmbed/bypassEmbedAskBotInvoke
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { readRosterMap } from '../bypassEmbed/bypassEmbedDsBotState'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
+import { CHIEF_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { ensureDshReady, dshProcessAccess } from '../dsh/dshProcessAccess'
 import { inFlightChannelTurnCount } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
@@ -58,7 +59,18 @@ export function createAskBotPlatformTool(input: {
   }
 
   const askBot: ReturnType<typeof createAskBot> = createAskBot({
-    roles: () => readGeneratedBypassRoles().map((role) => ({ roleId: role.id, name: role.name })),
+    /**
+     * 可派目标 = 生成的角色表 ＋ **主 Bot**（2026-12-11 用户：要一帖一群，得让巳蛇喊得动小道童）。
+     *
+     * 主 Bot 是 DSH 自建的（`CHIEF_NAME`），不在 `bypass-embed-roles.json` 里，所以原来
+     * `resolveAskBotTarget` 按角色名找不到它、直接回 `bot-not-found`——通道在、目标解析不过。
+     * 这里把「活着的主 Bot」并进目标表：**只加它一个**，不把用户自建的 bot 都放进来。
+     */
+    roles: () => {
+      const generated = readGeneratedBypassRoles().map((role) => ({ roleId: role.id, name: role.name }))
+      const chief = bots().find((bot) => bot.name === CHIEF_NAME)
+      return chief === undefined ? generated : [...generated, { roleId: chief.id, name: chief.name }]
+    },
     rosterMap: () => {
       const base = root()
       return base === undefined ? {} : readRosterMap(base)

@@ -91,6 +91,8 @@ export type AskBotWorkflowContext = Readonly<{
   /** 让目标再说一句（同一个 bot、同一串行窗口）。 */
   ask: (text: string) => Promise<string>
   askWithStatus: AskOnceWithStatus
+  /** 工作流自己的留痕口（每问一步一行）；没注入就是空函数，不影响行为。 */
+  log: (event: string, fields: Record<string, unknown>) => void
   askOther: (goal: AskOtherGoal) => Promise<AskOtherResult>
   /**
    * 投到发起这次调用的那条频道会话；`part` 默认 `deliverable`，产品要发署名就传别的 part。
@@ -334,6 +336,7 @@ export function createAskBot(deps: {
       },
       ask: makeAsk((text) => invokeTarget(resolution.botId, text, `${key}:ask`), (code) => deps.log?.('ask-bot-ask-failed', { requestKey: key, code })),
       askWithStatus: makeAskWithStatus((text) => invokeTarget(resolution.botId, text, `${key}:ask`)),
+      log: (event, fields) => { deps.log?.(event, fields) },
       askOther: makeAskOther({ depth, run: (goal) => run(goal, depth + 1) }),
       deliver: async (text, part = 'deliverable', source) => {
         if (deps.deliverAsync === undefined) return { ok: false as const, code: 'deliver-unavailable' }

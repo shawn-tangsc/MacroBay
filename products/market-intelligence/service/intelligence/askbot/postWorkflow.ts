@@ -42,6 +42,14 @@ const STYLE_GUIDE: Readonly<Record<PostStyle, string>> = Object.freeze({
   jinlin: '这一篇用盘口写法：数字打头、先判断后原因，机制落到日期。'
 })
 
+/**
+ * 整单上限（2026-12-11 真机：15:45 那单卡了 20 多分钟，没失败没完成、库里也没帖）。
+ *
+ * 到点直接判 `timeout`、**零投递**、记一行，并回报一句人话——**不许无限挂着**。
+ * 单问仍有平台自己的超时；这个管的是「问了很多问，整体加起来太久」。
+ */
+export const POST_TOTAL_BUDGET_MS = 180_000
+
 export const GATE_QUESTION = '这一单能不能出稿？只能回一个「能」字，或回「不能：原因」，不要写成稿、不要交半稿。'
 
 /** Q0.5：版面由巳蛇（主编）自己定，不用触发源给。第一行回写法词，第二行写一句为什么。 */
@@ -197,26 +205,40 @@ export function createPostWorkflow(input: Readonly<{
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
     }
 
-    async function ask(question: string): Promise<string | undefined> {
-      try {
-        return await context.ask(question)
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        if (message.includes('timeout')) { await report('timeout'); return undefined }
-        if (message.includes('target-unavailable') || message.includes('not-found') || message.includes('unknown-bot')) {
-          await report('target-unavailable', message)
-          return undefined
-        }
-        throw error
+    const startedAt = input.now?.() ?? Date.now()
+    const clock = (): number => input.now?.() ?? Date.now()
+    /** 每问一行（2026-12-11：卡住时日志里一片空白，查不出停在哪一步）。成功、空、超时、失败都记。 */
+    /** 旧假上下文没有新端口时的退路：日志空转、问话退回 `ask`（终态按 ok/空处理）。 */
+    const log = context.log === undefined ? (): void => undefined : context.log
+    const askWithStatus = context.askWithStatus === undefined
+      ? async (text: string): Promise<Readonly<{ text: string; status: 'ok' | 'empty' | 'timeout' | 'failed' }>> =>
+        ({ text: await context.ask(text), status: 'ok' })
+      : context.askWithStatus
+    const logStep = (step: string, chars: number, outcome: string, ms: number): void => {
+      log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms })
+    }
+    const overBudget = (): boolean => clock() - startedAt > POST_TOTAL_BUDGET_MS
+
+    async function ask(step: string, question: string): Promise<string | undefined> {
+      if (overBudget()) {
+        log('ask-bot-post-step', { requestKey: context.requestKey, step, chars: question.length, outcome: 'budget-exceeded', ms: clock() - startedAt })
+        await report('timeout')
+        return undefined
       }
+      const begin = clock()
+      const result = await askWithStatus(question)
+      logStep(step, question.length, result.status, clock() - begin)
+      if (result.status === 'timeout') { await report('timeout'); return undefined }
+      if (result.status === 'failed') { await report('target-unavailable'); return undefined }
+      return result.text
     }
 
     /** 一段：空 → 重问一次 → 仍空 → incomplete（整单停）。已报告过失败的直接 undefined。 */
-    async function segment(question: string): Promise<string | undefined> {
-      const first = await ask(question)
+    async function segment(step: string, question: string): Promise<string | undefined> {
+      const first = await ask(step, question)
       if (first === undefined) return undefined
       if (first.trim() !== '') return first.trim()
-      const second = await ask(question)
+      const second = await ask(step, question)
       if (second === undefined) return undefined
       if (second.trim() !== '') return second.trim()
       await report('incomplete')
@@ -224,11 +246,11 @@ export function createPostWorkflow(input: Readonly<{
     }
 
     // Q0 闸：白名单，只认「能」。空 → 重问一次 → 仍空 → incomplete；其它一律驳回（原因原话）。
-    let gateAnswer = await ask(withContext(context.goal, GATE_QUESTION))
+    let gateAnswer = await ask('Q0', withContext(context.goal, GATE_QUESTION))
     if (gateAnswer === undefined) return
     let gate = gateAnswer.trim()
     if (gate === '') {
-      gateAnswer = await ask(withContext(context.goal, GATE_QUESTION))
+      gateAnswer = await ask('Q0', withContext(context.goal, GATE_QUESTION))
       if (gateAnswer === undefined) return
       gate = gateAnswer.trim()
       if (gate === '') { await report('incomplete'); return }
@@ -236,11 +258,11 @@ export function createPostWorkflow(input: Readonly<{
     if (gate !== '能') { await report('draft-rejected', gate); return }
 
     // Q0.5 版面：第一行写法词（快讯/深度/盘口），第二行原因；不合法回问一次，仍不合法按快讯并记账。
-    let styleAnswer = await ask(withContext(context.goal, STYLE_QUESTION))
+    let styleAnswer = await ask('Q0.5', withContext(context.goal, STYLE_QUESTION))
     if (styleAnswer === undefined) return
     let style = parseStyleAnswer(styleAnswer).style
     if (style === undefined) {
-      styleAnswer = await ask(withContext(context.goal, STYLE_QUESTION))
+      styleAnswer = await ask('Q0.5', withContext(context.goal, STYLE_QUESTION))
       if (styleAnswer === undefined) return
       style = parseStyleAnswer(styleAnswer).style
     }
@@ -248,22 +270,26 @@ export function createPostWorkflow(input: Readonly<{
     const chosenStyle: PostStyle = style ?? 'qinglin'
     const styleReason = parseStyleAnswer(styleAnswer).reason
 
-    const title = await segment(withContext(context.goal, QUESTION_TITLE))
+    const title = await segment('Q1', withContext(context.goal, QUESTION_TITLE))
     if (title === undefined) return
-    const identity = await segment(withContext(context.goal, QUESTION_IDENTITY))
+    const identity = await segment('Q2', withContext(context.goal, QUESTION_IDENTITY))
     if (identity === undefined) return
 
     // Q3–Q6 按版面派给写手（一次要四段）；不回/超时/空/段数不对 → 保底问巳蛇本人，整单不失败。
     const writerCandidate = WRITER_ID_BY_STYLE[chosenStyle]
     const prompt = writerPrompt(context.goal, chosenStyle)
-    const delegated = await context.askOther({ botName: agentRoleOf(writerCandidate).title, goal: prompt })
+    const writerBegin = clock()
+    const delegated = overBudget()
+      ? { ok: false as const, code: 'budget-exceeded' }
+      : await context.askOther({ botName: agentRoleOf(writerCandidate).title, goal: prompt })
+    logStep('Q3-Q6', prompt.length, delegated.ok ? delegated.status : `other:${delegated.code}`, clock() - writerBegin)
     let writerId: string | undefined = writerCandidate
     let writerFallback: 0 | 1 = 0
     let parts = delegated.ok && delegated.status === 'ok' ? parseWriterSegments(delegated.text) : null
     if (parts === null) {
       writerId = undefined
       writerFallback = 1
-      const own = await ask(prompt)
+      const own = await ask('Q3-Q6', prompt)
       if (own === undefined) return
       parts = own.trim() === '' ? null : parseWriterSegments(own)
       if (parts === null) { await report('incomplete'); return }
@@ -293,8 +319,14 @@ export function createPostWorkflow(input: Readonly<{
     if (!posted.ok) { await report('deliver-failed', posted.code); return }
 
     // 回执与过程：只进记录，**任何一次失败都不影响已经投出去的稿**（不 report、不重投）。
-    const receiptAnswer = await safeAsk(context, withContext(context.goal, QUESTION_RECEIPT), 2)
-    const processAnswer = await safeAsk(context, withContext(context.goal, QUESTION_PROCESS), 1)
+    const receiptBegin = clock()
+    const receiptAsk = withContext(context.goal, QUESTION_RECEIPT)
+    const receiptAnswer = await safeAsk(context, receiptAsk, 2)
+    logStep('Q7', receiptAsk.length, receiptAnswer === undefined ? 'failed' : receiptAnswer.trim() === '' ? 'empty' : 'ok', clock() - receiptBegin)
+    const processBegin = clock()
+    const processAsk = withContext(context.goal, QUESTION_PROCESS)
+    const processAnswer = await safeAsk(context, processAsk, 1)
+    logStep('Q8', processAsk.length, processAnswer === undefined ? 'failed' : processAnswer.trim() === '' ? 'empty' : 'ok', clock() - processBegin)
     const receipt = receiptAnswer === undefined ? undefined : parseReceipt(receiptAnswer)
     const receiptUnparsed = receiptAnswer !== undefined && receipt !== undefined && !receipt.parsed
     if (receiptUnparsed) {

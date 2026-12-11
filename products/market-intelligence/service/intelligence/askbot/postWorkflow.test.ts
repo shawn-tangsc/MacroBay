@@ -102,6 +102,42 @@ describe('分段问答（Q0–Q8）', () => {
     expect(JSON.parse(String(version.segment_positions_json)).style).toBe('qinglin')
   })
 
+  it('每问一行留痕：Q0/Q0.5/Q1/Q2/Q3-Q6/Q7/Q8 都有 step、chars、outcome、ms', async () => {
+    const { workLog } = seeded()
+    const logs: Array<{ event: string; fields: Record<string, unknown> }> = []
+    const { ctx } = context([...successAnswers, receipt, process], {
+      // 新端口：带终态的问话 + 工作流自己的日志出口（平台已补，旧假上下文靠兼容层）。
+      askWithStatus: async (text: string) => ({ text: text.includes(QUESTION_RECEIPT) ? receipt : text.includes(QUESTION_PROCESS) ? process : ['能', '快讯', title, identity][0] ?? '', status: 'ok' as const }),
+      log: (event: string, fields: Record<string, unknown>) => { logs.push({ event, fields }) }
+    })
+    const workflow = createPostWorkflow({ workLog, now: () => 1_000 })
+    await workflow(ctx as never)
+    const steps = logs.filter((line) => line.event === 'ask-bot-post-step').map((line) => String(line.fields.step))
+    for (const step of ['Q0', 'Q0.5', 'Q1', 'Q2', 'Q3-Q6', 'Q7', 'Q8']) {
+      expect(steps, `缺 ${step} 那一行`).toContain(step)
+    }
+    for (const line of logs.filter((entry) => entry.event === 'ask-bot-post-step')) {
+      expect(line.fields.requestKey).toBe('liuyao-post-1')
+      expect(String(line.fields.outcome).length).toBeGreaterThan(0)
+      expect(Number(line.fields.chars)).toBeGreaterThan(0)
+      expect(Number(line.fields.ms)).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('整单 180 秒上限：到点判 timeout、零投递，不许无限挂着', async () => {
+    const { workLog } = seeded()
+    let clock = 0
+    const { ctx, delivered, reported } = context(['能', '快讯', title, identity, receipt, process], {
+      // 每问一次就把钟推过 180 秒：第二问开始就超预算。
+      askWithStatus: async (text: string) => { clock += 200_000; return { text: text.includes(QUESTION_TITLE) ? title : '能', status: 'ok' as const } },
+      log: () => undefined
+    })
+    const workflow = createPostWorkflow({ workLog, now: () => clock })
+    await workflow(ctx as never)
+    expect(delivered).toHaveLength(0)
+    expect(reported.map((entry) => entry.code)).toContain('timeout')
+  })
+
   it('写手超时：保底问巳蛇，writer_fallback=1，仍 delivered', async () => {
     const { workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
