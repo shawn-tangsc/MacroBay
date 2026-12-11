@@ -88,6 +88,16 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const { database: boardDb, board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, asked, askedOther, delivered, reported, logged } = context(['能：快讯'])
+    // 中途快照：开场那一刻，殿上该已经有一行 running（不是干完才出现）。
+    const midStatus: string[] = []
+    const ctxAskOther = ctx.askOther
+    ctx.askOther = async (goal: { botName: string; goal: string }) => {
+      if (goal.goal.includes('发一条开场')) {
+        const mid = database.prepare("select status from mi_work_log where work_key='askbot:liuyao-post-1' order by seq desc limit 1").get() as { status?: string } | undefined
+        midStatus.push(mid?.status ?? 'none')
+      }
+      return ctxAskOther(goal)
+    }
     await workflow(ctx as never)
 
     // 工作流只问一次初判；等定稿是一次长调用 → 内容调用共 2 次。
@@ -139,7 +149,13 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
       expect(steps.has(step), step).toBe(true)
     }
 
-    const workRow = database.prepare('select title_params_json, payload_json from mi_work_log').get() as Record<string, unknown>
+    // 开跑就有一行 running；跑完同一条 workKey 换终态——殿上仍只有一行。
+    expect(midStatus[0]).toBe('running')
+    const folded = workLog.list().items.filter((item) => item.workKey === 'askbot:liuyao-post-1')
+    expect(folded).toHaveLength(1)
+    expect(folded[0]!.status).toBe('succeeded')
+
+    const workRow = database.prepare('select title_params_json, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
     expect((JSON.parse(String(workRow.title_params_json)) as { object: string }).object).toBe(`关于〈${title}〉的帖子`)
     const workPayload = JSON.parse(String(workRow.payload_json)) as { summary: string; deliverable: string }
     // 工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。
@@ -174,7 +190,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, reported } = context(['能：快讯'], { deliver: async () => ({ ok: false as const, code: 'channel-disabled' }) })
     await workflow(ctx as never)
-    const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    const row = database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
     // 帖子本身是成的（succeeded 不是 failed），手机那栏单独记未送达。
     expect(row.status).toBe('succeeded')
     const payload = JSON.parse(String(row.payload_json)) as { summary: string; deliveryStatus?: string }
@@ -183,7 +199,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(payload.summary).toContain('无可用频道')
     expect(payload.deliveryStatus).toBe('no-channel')
     expect(reported.map((entry) => entry.code)).toContain('deliver-failed')
-    expect(database.prepare('select count(*) as n from mi_work_log').get()).toMatchObject({ n: 1 })
+    expect(database.prepare('select count(distinct work_key) as n from mi_work_log').get()).toMatchObject({ n: 1 })
   })
 
   it('有通道但发送失败＝半成：手机未送达（原因），帖子那栏仍是成稿成功', async () => {
@@ -192,7 +208,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx } = context(['能：快讯'], { deliver: async () => ({ ok: false as const, code: 'send-failed' }) })
     await workflow(ctx as never)
-    const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    const row = database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
     expect(row.status).toBe('succeeded')
     const payload = JSON.parse(String(row.payload_json)) as { summary: string; deliveryStatus?: string }
     expect(payload.summary).toContain('手机未送达（send-failed）')
@@ -224,7 +240,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(delivered).toHaveLength(0)
     expect(reported).toEqual([{ code: 'draft-rejected', detail: '不能：没有经济价值' }])
     expect(askedOther).toHaveLength(0)
-    const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    const row = database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
     expect(row.status).toBe('refused')
     expect(JSON.parse(String(row.payload_json)).summary).toBe('未交回 · 不能：没有经济价值')
   })
@@ -309,7 +325,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     await createPostWorkflow({ workLog, board, now: () => 1_000 })(first.ctx as never)
     const second = context(['能：快讯'])
     await createPostWorkflow({ workLog, board, now: () => 2_000 })(second.ctx as never)
-    expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 1 })
+    // 一条运行链两版（running → 终态），不原地 UPDATE；重放不新增第三版。
+    expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 2 })
     for (const table of ['publish_post', 'publish_post_version', 'publish_delivery_attempt']) {
       expect(boardDb.prepare(`select count(*) as c from ${table}`).get(), table).toEqual({ c: 1 })
     }

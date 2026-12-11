@@ -16,7 +16,7 @@ import type { WorkLogStore } from '../store/workLogStore'
 export type AskBotRecord = Readonly<{
   kind: 'post' | 'lookup' | 'analysis'
   /** 驳回是「有明确结论的拒绝」：闭集里对应 `refused`（日志五态没有 `rejected` 这个词）。 */
-  status?: 'succeeded' | 'refused' | 'failed'
+  status?: 'running' | 'succeeded' | 'refused' | 'failed'
   /** 第二问拿回来的判断过程；没拿到就是 null（不写空串冒充）。 */
   processText: string | null
   /** 第一问回来的正文，原样。 */
@@ -24,6 +24,8 @@ export type AskBotRecord = Readonly<{
   botName: string
   requestKey: string
   at: number
+  /** 同一条运行链的版本：开跑写 1、终态写 2（**不原地 UPDATE**——只增不改，殿上按 workKey 折叠只显示一行）。 */
+  revision?: number
   /**
    * 殿上那一行的对象（Chief 2026-12-11：`title_params_json` 不许是空 `{}`）：
    * 「关于〈素材标题〉的帖子」，取不到标题就是降级说法。**前缀「写帖 · 」与模板不进库**。
@@ -69,7 +71,7 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
   try {
     workLog.appendWorkLog({
       workKey: `askbot:${entry.requestKey}`,
-      revision: 1,
+      revision: entry.revision ?? 1,
       actorKey,
       eventKind: 'ai-action',
       status: entry.status ?? (entry.deliverable.trim() === '' ? 'failed' : 'succeeded'),

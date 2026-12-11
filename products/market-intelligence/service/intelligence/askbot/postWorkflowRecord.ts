@@ -1,4 +1,5 @@
-import type { AskBotRecord } from './askBotWorkLogSink'
+import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
+import type { WorkLogStore } from '../store/workLogStore'
 import { postStepLabel } from './postWorkflowTimeouts'
 
 /**
@@ -164,9 +165,18 @@ export function postFailureSummary(
   return `失败 · 卡在「${postStepLabel(step)}」${where}`
 }
 
+/**
+ * 开跑那一行的摘要（殿上要能看见「正在写稿 · 群名」）——一条线只在干完才出现，
+ * 等于告诉用户这半小时它什么都没干（用户 2026-12-12）。
+ */
+export function postRunningSummary(groupName: string): string {
+  return `正在写稿 · ${groupName}`
+}
+
 /** 一行 `mi_work_log` 的载荷：对象、两行摘要、过程与成稿原样（不解析子字段）。 */
 export function postRecordOf(input: Readonly<{
-  status: 'succeeded' | 'refused' | 'failed'
+  status: 'running' | 'succeeded' | 'refused' | 'failed'
+  revision?: number
   deliverable: string
   processText: string | null
   summary: string
@@ -190,6 +200,7 @@ export function postRecordOf(input: Readonly<{
     botName: input.botName,
     requestKey: input.requestKey,
     at: input.at,
+    ...(input.revision === undefined ? {} : { revision: input.revision }),
     object: input.object,
     ...(input.objectFallback === undefined ? {} : { objectFallback: input.objectFallback }),
     summary: input.summary,
@@ -200,4 +211,43 @@ export function postRecordOf(input: Readonly<{
     ...(input.deliveryChannel === undefined ? {} : { deliveryChannel: input.deliveryChannel }),
     ...(input.deliveryAt === undefined ? {} : { deliveryAt: input.deliveryAt })
   })
+}
+
+/** 一行记录的入参（工作流组装、模块负责写与降级：写失败只记日志，不影响已投出去的稿）。 */
+export type AskBotRecordInput = Readonly<{
+  status: 'running' | 'succeeded' | 'refused' | 'failed'
+  revision: number
+  deliverable: string
+  processText: string | null
+  summary: string
+  summaryFallback?: string
+  boardNotified?: 0 | 1
+  deliveryStatus?: string
+  deliveryAt?: string
+}>
+
+export function appendAskBotRecord(input: Readonly<{
+  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  entry: AskBotRecordInput
+  botName: string
+  requestKey: string
+  at: number
+  object: string
+  objectFallback?: string
+}>): void {
+  try {
+    writeAskBotWorkLog(input.workLog, postRecordOf({
+      ...input.entry,
+      botName: input.botName,
+      requestKey: input.requestKey,
+      at: input.at,
+      object: input.object,
+      ...(input.objectFallback === undefined ? {} : { objectFallback: input.objectFallback })
+    }))
+  } catch (error) {
+    console.warn('askbot-record-failed', {
+      requestKey: input.requestKey,
+      message: error instanceof Error ? error.message : String(error)
+    })
+  }
 }

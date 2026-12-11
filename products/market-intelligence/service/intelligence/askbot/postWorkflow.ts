@@ -42,7 +42,10 @@ import {
 export { GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState, withContext }
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
-import { postFailureSummary, postHalfDoneSummary, postObjectOf, postRecordOf, postSuccessNoticeSummary } from './postWorkflowRecord'
+import {
+  appendAskBotRecord, postFailureSummary, postHalfDoneSummary, postObjectOf, postRunningSummary,
+  postSuccessNoticeSummary, type AskBotRecordInput
+} from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
@@ -134,35 +137,22 @@ export function createPostWorkflow(input: Readonly<{
      * 写一行 `mi_work_log`：失败也写（Chief 2026-12-11：殿上那格不许只有「打卡」没有内容）。
      * 写失败只记日志，**不影响已经投出去的稿**（不重投、不撤回）。
      */
-    function writeRecord(entry: Readonly<{
-      status: 'succeeded' | 'refused' | 'failed'
-      deliverable: string
-      processText: string | null
-      summary: string
-      summaryFallback?: string
-      boardNotified?: 0 | 1
-      deliveryStatus?: string
-      deliveryAt?: string
-    }>): void {
-      try {
-        writeAskBotWorkLog(input.workLog, postRecordOf({
-          ...entry,
-          botName: context.botName,
-          requestKey: context.requestKey,
-          at: input.now?.() ?? Date.now(),
-          object,
-          ...(objectFallback === undefined ? {} : { objectFallback })
-        }))
-      } catch (error) {
-        console.warn('askbot-record-failed', {
-          requestKey: context.requestKey,
-          message: error instanceof Error ? error.message : String(error)
-        })
-      }
+    function writeRecord(entry: AskBotRecordInput): void {
+      appendAskBotRecord({
+        workLog: input.workLog,
+        entry,
+        botName: context.botName,
+        requestKey: context.requestKey,
+        at: input.now?.() ?? Date.now(),
+        object,
+        ...(objectFallback === undefined ? {} : { objectFallback })
+      })
     }
 
     /** 一帖一群：建成的群名。**失败路径也要解散**（2026-12-11 真机：建了群、超时失败，群挂着没散）。 */
     let groupNameForCleanup: string | undefined
+    /** 开跑那行是否已写：失败/驳回时决定终态用 rev2 还是 rev1。 */
+    let runningWritten = false
     let groupDissolved = false
     const dissolveGroupQuietly = async (): Promise<void> => {
       const name = groupNameForCleanup
@@ -235,6 +225,7 @@ export function createPostWorkflow(input: Readonly<{
       // 失败也留一行（失败也必须有摘要）；摘要里带**稿在哪个群**——稿可能已在群里写完，人能进去取。
       writeRecord({
         status: code === 'draft-rejected' ? 'refused' : 'failed',
+        revision: runningWritten ? 2 : 1,
         deliverable: '',
         processText: null,
         summary: postFailureSummary(code, lastStep, detail, { ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }),
@@ -312,6 +303,12 @@ export function createPostWorkflow(input: Readonly<{
       return undefined
     }
 
+    // 群名只算一次（有中文标题＝写帖·标题前 12 字；否则 写帖·HH:MM）——建群、取稿、解散都用这一个。
+    const plannedGroupName = buildGroupName({
+      ...(materialTitle === undefined ? {} : { materialTitle }),
+      now: clock()
+    })
+
     // 初判（唯一保留的短问）：只看两件事；能就顺带定版面。
     let gateAnswer = await ask('初判+版面', withContext(context.goal, GATE_STYLE_QUESTION))
     if (gateAnswer === undefined) return
@@ -325,17 +322,21 @@ export function createPostWorkflow(input: Readonly<{
     if (!gate.allowed) { await report('draft-rejected', gate.reason ?? ''); return }
     const chosenStyle = gate.style
     const styleDefaulted = gate.styleDefaulted
+    // 开跑就落一行 running（rev1）：殿上要能看到「正在写稿 · 群名」，不是干完才出现。
+    runningWritten = true
+    writeRecord({
+      status: 'running',
+      revision: 1,
+      deliverable: '',
+      processText: null,
+      summary: postRunningSummary(plannedGroupName)
+    })
 
     // 建群（一帖一群）：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿，不卡发帖。
     // 同一 requestKey 只建一次：重放时先读已落库的 group_name。
     let kickoffReply: Readonly<{ ok: boolean; text: string }> | undefined
     let groupName: string | undefined = input.board?.getPost?.(context.requestKey)?.groupName
     groupNameForCleanup = groupName
-    // 群名只算一次（有中文标题＝写帖·标题前 12 字；否则 写帖·HH:MM）——建群、取稿、解散都用这一个。
-    const plannedGroupName = buildGroupName({
-      ...(materialTitle === undefined ? {} : { materialTitle }),
-      now: clock()
-    })
     let groupFallback: 0 | 1 = 0
     if (groupName === undefined) {
       const begin = clock()
@@ -440,7 +441,7 @@ export function createPostWorkflow(input: Readonly<{
        */
       const delivery = /no-channel|unconfigured|disabled/u.test(posted.code) ? 'no-channel' : 'failed'
       const at = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-      writeRecord({ status: 'succeeded', deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at })
+      writeRecord({ status: 'succeeded', revision: runningWritten ? 2 : 1, deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at })
       console.warn(JSON.stringify({ marker: 'post-half-done', requestKey: context.requestKey, missing: 'delivery', code: posted.code }))
       stopWatchdog()
       await context.reportFailure({ code: 'deliver-failed', detail: posted.code }) // 读者那边一句人话：稿在、没送到
@@ -480,6 +481,7 @@ export function createPostWorkflow(input: Readonly<{
     // 工作日志：过程与「拆不出的回执」都只进记录；对象＋两行摘要让殿上那格读得出「写了什么、发没发」。
     writeRecord({
       status: 'succeeded',
+      revision: runningWritten ? 2 : 1,
       processText: null,
       deliverable: body,
       // 定稿由群里交回，工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。
