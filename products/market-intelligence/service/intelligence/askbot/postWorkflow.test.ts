@@ -9,7 +9,7 @@ import {
   GATE_QUESTION, QUESTION_IDENTITY, QUESTION_PROCESS, QUESTION_RECEIPT, QUESTION_TITLE, STYLE_QUESTION,
   buildGroupRequestGoal, createPostWorkflow, parseWriterSegments, writerPrompt
 } from './postWorkflow'
-import { groupMemberNames, parseGroupReply } from './publishGroupRequest'
+import { GROUP_NOTICE, groupMemberNames, parseGroupReply } from './publishGroupRequest'
 
 /** 分段问答：闸 → 版面 → 建群 → 标题/身份 → 派写手（四段一次）→ 回执 → 过程 → 解散群。 */
 function seeded() {
@@ -45,6 +45,8 @@ type OtherReply = { ok: true; text: string; status: 'ok' | 'empty' } | { ok: fal
 
 function defaultOther(goal: string): OtherReply {
   if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+  if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+  if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
   if (goal.includes('请解散群聊')) return { ok: true, text: `DISSOLVE:${groupName}`, status: 'ok' }
   return { ok: true, text: writerText, status: 'ok' }
 }
@@ -105,15 +107,25 @@ describe('分段问答（Q0–Q8）', () => {
     expect(delivered).toHaveLength(1)
     expect(delivered[0]!.text).toBe(body)
 
-    // 三个跨 bot 调用：建群、派写手、解散。
-    expect(askedOther).toHaveLength(3)
+    // 五个跨 bot 调用：建群、设群公告、群内开场、派写手、解散。
+    expect(askedOther).toHaveLength(5)
     expect(askedOther[0]!.botName).toBe('小道童一卦')
     expect(askedOther[0]!.goal).toBe(buildGroupRequestGoal('liuyao-post-1', groupMemberNames().names))
     // 建群成员点名：宿主＋巳蛇＋四个写手（真机漏过小弟）。
     expect(askedOther[0]!.goal).toContain('群成员：小道童一卦、巳蛇 · 审稿发帖、白鳞 · 选题、青鳞 · 快讯、墨鳞 · 深度、金鳞 · 盘口')
-    expect(askedOther[1]!.botName).toBe('青鳞 · 快讯')
+    // 每个任务群都要有公告：设群公告那一步带上公告全文。
+    expect(askedOther[1]!.botName).toBe('小道童一卦')
+    expect(askedOther[1]!.goal).toContain(`群「${groupName}」`)
+    expect(askedOther[1]!.goal).toContain('本群只为这一单')
+    expect(askedOther[1]!.goal).toContain(GROUP_NOTICE)
+    // 群建完不能是空壳：宿主在群里发一条开场，素材与问题原样贴进去。
     expect(askedOther[2]!.botName).toBe('小道童一卦')
-    expect(askedOther[2]!.goal).toContain('DISSOLVE')
+    expect(askedOther[2]!.goal).toContain(`群「${groupName}」`)
+    expect(askedOther[2]!.goal).toContain('这单要写一篇帖子。')
+    expect(askedOther[2]!.goal).toContain('这条对持币的人意味着什么')
+    expect(askedOther[3]!.botName).toBe('青鳞 · 快讯')
+    expect(askedOther[4]!.botName).toBe('小道童一卦')
+    expect(askedOther[4]!.goal).toContain('DISSOLVE')
 
     const post = boardDb.prepare('select group_name, group_fallback from publish_post').get() as Record<string, unknown>
     expect(post.group_name).toBe(groupName)
@@ -180,6 +192,57 @@ describe('分段问答（Q0–Q8）', () => {
     const goals = askedOther.map((entry) => entry.goal)
     expect(goals.some((goal) => goal.includes('请建一个群聊'))).toBe(true)
     expect(goals.some((goal) => goal.includes('请解散群聊'))).toBe(true)
+  })
+
+  it('设公告失败：群照建、帖照发，只记 askbot-group-notice-failed', async () => {
+    const { workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(line) }) as never
+    try {
+      const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+      const { ctx, delivered, reported } = context([...successAnswers, receipt, process], {}, (goal) => {
+        if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+        if (goal.includes('群公告设为')) return { ok: false, code: 'timeout' }
+        if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+        if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
+        return { ok: true, text: writerText, status: 'ok' }
+      })
+      await workflow(ctx as never)
+      expect(reported).toHaveLength(0)
+      expect(delivered[0]!.text).toBe(body)
+      expect(warns.join('\n')).toContain('askbot-group-notice-failed')
+      const post = boardDb.prepare('select group_name from publish_post').get() as Record<string, unknown>
+      expect(post.group_name).toBe(groupName)
+    } finally {
+      console.warn = original
+    }
+  })
+
+  it('开场失败：群名照记、帖照发，只记 askbot-group-kickoff-failed', async () => {
+    const { workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(line) }) as never
+    try {
+      const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+      const { ctx, delivered, reported } = context([...successAnswers, receipt, process], {}, (goal) => {
+        if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+        if (goal.includes('发一条开场')) return { ok: false, code: 'timeout' }
+        if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
+        return { ok: true, text: writerText, status: 'ok' }
+      })
+      await workflow(ctx as never)
+      expect(reported).toHaveLength(0)
+      expect(delivered[0]!.text).toBe(body)
+      expect(warns.join('\n')).toContain('askbot-group-kickoff-failed')
+      const post = boardDb.prepare('select group_name from publish_post').get() as Record<string, unknown>
+      expect(post.group_name).toBe(groupName)
+    } finally {
+      console.warn = original
+    }
   })
 
   it('角色表缺一个写手：照常建群（成员少一个）、记 warn、帖照发', async () => {

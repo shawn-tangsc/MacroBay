@@ -11,6 +11,8 @@
  * **只认整行开头**：不扫整段、不做模糊匹配——写在句子里的一律不算，避免把解释当结果。
  */
 
+import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
+
 import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoles'
 
 export const GROUP_REPLY_PREFIX = 'GROUP:'
@@ -73,6 +75,124 @@ export function buildDissolveRequestGoal(groupName: string): string {
     `请解散群聊「${groupName}」，归档后不再用。`,
     `做完只回一行：${DISSOLVE_REPLY_PREFIX}${groupName}`
   ].join('\n')
+}
+
+/** 任务群公告：这一单的规矩写一次、全群生效（用户 2026-12-11「每个特殊任务的群都要有」）。 */
+export const GROUP_NOTICE = [
+  '本群只为这一单：把素材写成一篇能发的帖子。',
+  '· 素材与问题在开场那条里，只认它；',
+  '· 五段：标题／事实／观点／预判／钩子，可短不可缺；',
+  '· 观点必须答得出「读者该拿他的钱怎么办」；',
+  '· 不写免责、不写自述、不写分析分节；',
+  '· 发完即散。'
+].join('\n')
+
+export const NOTICE_REPLY_PREFIX = 'NOTICE:'
+
+export function buildGroupNoticeRequestGoal(groupName: string): string {
+  return [
+    `请把群「${groupName}」的群公告设为下面这段，原样照设、不要改写、不要补充：`,
+    GROUP_NOTICE,
+    `设完只回一行：${NOTICE_REPLY_PREFIX}ok`
+  ].join('\n')
+}
+
+/** 公告回执：有 `NOTICE:` 行就算设上了；没有只记 warn，不卡建群与发帖。 */
+export function parseNoticeReply(text: string): boolean {
+  return firstPrefixedLine(text, NOTICE_REPLY_PREFIX) !== null
+}
+
+/** 开场贴进群里的素材上限：超长截断并标明，不静默截。 */
+export const GROUP_KICKOFF_MATERIAL_MAX_CHARS = 600
+
+export const KICKOFF_REPLY_PREFIX = 'KICKOFF:'
+
+/**
+ * 建群后在群里发的那条开场（用户 2026-12-11：群建出来是空壳，一个字都没有）。
+ *
+ * 素材与问题**整段原样**贴过去：平台没有独立的「问题句」字段，从 goal 里拆问题就是拿句式猜结构；
+ * 开场只是让「谁在这单里、这单要做什么」可见，**十问仍不进群**（群会话投递口还没有）。
+ */
+export function buildGroupKickoffRequestGoal(input: Readonly<{ groupName: string; material: string }>): string {
+  const material = input.material.trim()
+  const clipped = material.length > GROUP_KICKOFF_MATERIAL_MAX_CHARS
+    ? `${material.slice(0, GROUP_KICKOFF_MATERIAL_MAX_CHARS)}\n[素材已截断]`
+    : material
+  return [
+    `请在群「${input.groupName}」里发一条开场，内容原样照发，不要改写：`,
+    '—— 开场 ——',
+    '这单要写一篇帖子。',
+    '素材与问题（原样）：',
+    clipped,
+    '请「巳蛇 · 审稿发帖」按分工开工，写手按版面配合。',
+    '—— 开场结束 ——',
+    `发完只在最后回一行：${KICKOFF_REPLY_PREFIX}ok`
+  ].join('\n')
+}
+
+/** 开场回执：有 `KICKOFF:` 行就算发出去了；没有不算（调用方只记 warn，不卡发帖）。 */
+export function parseKickoffReply(text: string): boolean {
+  return firstPrefixedLine(text, KICKOFF_REPLY_PREFIX) !== null
+}
+
+/**
+ * 两个「群建好之后」的请求共用这套依赖：公告、开场都是**非致命**的——
+ * 失败只记一行 warn 与一条 step 日志，不许影响建群、写稿与投递。
+ */
+export type GroupRequestRunner = Readonly<{
+  requestKey: string
+  overBudget: () => boolean
+  askOther: (goal: Readonly<{ botName: string; goal: string }>) => Promise<AskOtherResult>
+  withDeadline: (work: Promise<AskOtherResult>) => Promise<AskOtherResult>
+  logStep: (step: string, chars: number, outcome: string, ms: number) => void
+  now: () => number
+}>
+
+/** 发一条请求并判回执；失败记 warn，不抛。 */
+async function runGroupRequest(
+  input: GroupRequestRunner,
+  request: Readonly<{ step: string; goal: string; ok: (text: string) => boolean; failEvent: string }>
+): Promise<void> {
+  const begin = input.now()
+  try {
+    const replied = input.overBudget()
+      ? ({ ok: false, code: 'budget-exceeded' } as const)
+      : await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal: request.goal }))
+    const ok = replied.ok && replied.status === 'ok' && request.ok(replied.text)
+    input.logStep(request.step, request.goal.length, ok ? 'ok' : 'failed', input.now() - begin)
+    if (!ok) {
+      console.warn(request.failEvent, {
+        requestKey: input.requestKey,
+        ...(replied.ok ? {} : { code: replied.code })
+      })
+    }
+  } catch (error) {
+    input.logStep(request.step, request.goal.length, 'failed', input.now() - begin)
+    console.warn(request.failEvent, {
+      requestKey: input.requestKey,
+      message: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+/** 设群公告（失败只记 `askbot-group-notice-failed`）。 */
+export async function runGroupNotice(input: GroupRequestRunner & Readonly<{ groupName: string }>): Promise<void> {
+  await runGroupRequest(input, {
+    step: 'group-notice',
+    goal: buildGroupNoticeRequestGoal(input.groupName),
+    ok: parseNoticeReply,
+    failEvent: 'askbot-group-notice-failed'
+  })
+}
+
+/** 群内开场（失败只记 `askbot-group-kickoff-failed`）。 */
+export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ groupName: string; material: string }>): Promise<void> {
+  await runGroupRequest(input, {
+    step: 'group-kickoff',
+    goal: buildGroupKickoffRequestGoal({ groupName: input.groupName, material: input.material }),
+    ok: parseKickoffReply,
+    failEvent: 'askbot-group-kickoff-failed'
+  })
 }
 
 /**

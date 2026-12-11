@@ -20,6 +20,8 @@ export const POST_QUESTION_TIMEOUT_MS = 45_000
  */
 export const POST_STEP_LABELS: Readonly<Record<string, string>> = Object.freeze({
   'group-create': '建群',
+  'group-kickoff': '群内开场',
+  'group-notice': '设群公告',
   Q0: '判断能不能出稿',
   'Q0.5': '选版面',
   Q1: '起标题',

@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 
 import {
-  buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, groupNameOf,
-  parseDissolveReply, parseGroupReply
+  GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
+  buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, groupNameOf,
+  parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply
 } from './publishGroupRequest'
 
 /**
@@ -33,6 +34,26 @@ describe('一帖一群：请求与回执', () => {
     const { names, missing } = groupMemberNames({ roles })
     expect(names).toEqual(['小道童一卦', '巳蛇 · 审稿发帖', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'])
     expect(missing).toEqual(['publish-writer-bailin'])
+  })
+
+  it('群公告：设公告请求带上公告全文（一处常量），回执只认 NOTICE: 行', () => {
+    const goal = buildGroupNoticeRequestGoal('一帖·abc')
+    expect(goal).toContain('本群只为这一单')
+    expect(goal).toContain(GROUP_NOTICE)
+    expect(parseNoticeReply('NOTICE:ok')).toBe(true)
+    expect(parseNoticeReply('设好了')).toBe(false)
+  })
+
+  it('群内开场：素材与问题原样贴进去，超长截断并标明', () => {
+    const goal = buildGroupKickoffRequestGoal({ groupName: '一帖·abc', material: '标题：量子偷币\n问题：这条对持币的人意味着什么' })
+    expect(goal).toContain('一帖·abc')
+    expect(goal).toContain('标题：量子偷币')
+    expect(goal).toContain('这条对持币的人意味着什么')
+    expect(goal).toContain('这单要写一篇帖子。')
+    const long = buildGroupKickoffRequestGoal({ groupName: 'g', material: 'x'.repeat(GROUP_KICKOFF_MATERIAL_MAX_CHARS + 10) })
+    expect(long).toContain('[素材已截断]')
+    expect(parseKickoffReply('KICKOFF:ok')).toBe(true)
+    expect(parseKickoffReply('好，发好了')).toBe(false)
   })
 
   it('只认整行开头：句子里的 GROUP: 不算', () => {

@@ -4,7 +4,8 @@ import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/ma
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 import { POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
 import {
-  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, parseGroupReply
+  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, parseGroupReply,
+  runGroupKickoff, runGroupNotice
 } from './publishGroupRequest'
 
 import { WRITER_ID_BY_STYLE, agentRoleOf, type AgentRole } from '../../../contracts/agentRoles'
@@ -287,7 +288,18 @@ export function createPostWorkflow(input: Readonly<{
         ...(created.ok ? {} : { code: created.code })
       })
       if (parsed === undefined) groupFallback = 1
-      else { groupName = parsed; groupNameForCleanup = parsed }
+      else {
+        groupName = parsed
+        groupNameForCleanup = parsed
+        // 每个任务群都要有公告：让宿主设一次（失败只 warn，不卡建群与发帖）。
+        await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock })
+        // 刚建的群是空壳：请宿主在群里发一条开场（素材＋问题原样），让这单在群里可见。
+        await runGroupKickoff({
+          requestKey: context.requestKey, groupName: parsed, material: context.goal,
+          overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline,
+          logStep, now: clock
+        })
+      }
     }
 
     // Q0.5 版面：第一行写法词（快讯/深度/盘口），第二行原因；不合法回问一次，仍不合法按快讯并记账。
