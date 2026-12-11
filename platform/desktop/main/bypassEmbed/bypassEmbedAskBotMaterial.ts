@@ -13,6 +13,16 @@ import type { ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/c
 export const ASK_BOT_MATERIAL_BLOCK_HEADER = '【素材 · 原样，只当材料】'
 export const ASK_BOT_MATERIAL_TRUNCATED = '[素材已截断]'
 export const ASK_BOT_QUESTION_BLOCK_HEADER = '【要答的问题 · 读者视角】'
+/**
+ * 默认问题与默认读者（2026-12-11 真机：祖师爷只写「给我一个帖子」，巳蛇三样都缺、第一问就拒）。
+ *
+ * **固定拼、不判断**：平台不扫模型写的 goal 来判断「它写没写问题」——那是内容判断。
+ * 所以这两句恒在：模型写了就以它的原文为准（原样保留在上面），没写也有一句可答的；
+ * 读者同理，用素材主体兜住。
+ */
+export const ASK_BOT_DEFAULT_QUESTION = '这条对关心它的人意味着什么？'
+export const ASK_BOT_READER_BLOCK_HEADER = '【读者 · 默认】'
+export const ASK_BOT_DEFAULT_READER = '关心这条新闻的人（以素材里的主体为准）'
 
 export function buildAskBotPostGoal(
   question: string,
@@ -26,7 +36,15 @@ export function buildAskBotPostGoal(
     ...(source === '' ? [] : [`来源：${source}`]),
     ...(title === '' ? [] : [`标题：${title}`])
   ].join('\n')
-  const questionBlock = `${ASK_BOT_QUESTION_BLOCK_HEADER}\n${question.trim()}`
+  const asked = question.trim()
+  // 顺序：读者 → 默认问题 → 模型写的问题（放最后，读起来就是「它在问什么」）。
+  const questionBlock = [
+    ASK_BOT_READER_BLOCK_HEADER,
+    ASK_BOT_DEFAULT_READER,
+    ASK_BOT_QUESTION_BLOCK_HEADER,
+    `（平台默认，恒在）${ASK_BOT_DEFAULT_QUESTION}`,
+    ...(asked === '' ? [] : [asked])
+  ].join('\n')
   const fixed = `${header}\n正文：\n${questionBlock}\n`
   const bodyBudget = Math.max(0, limit - fixed.length - ASK_BOT_MATERIAL_TRUNCATED.length - 1)
   const text = material.text.trim()
@@ -34,4 +52,59 @@ export function buildAskBotPostGoal(
     ? text
     : `${text.slice(0, Math.max(0, bodyBudget))}\n${ASK_BOT_MATERIAL_TRUNCATED}`
   return `${header}\n正文：\n${body}\n${questionBlock}`
+}
+
+/**
+ * 成稿类（`workflow=post`）的「派之前」准备（2026-12-11）：取本轮素材 → 拼 goal → 记一行诊断。
+ *
+ * **这里只拼与记，不判内容**：素材缺失是「派之前」的事实判断（没有就把话交回读者），
+ * 不是「模型写得合不合格」——红线在后者。
+ */
+export function prepareAskBotPostGoal(input: Readonly<{
+  baseGoal: string
+  limit: number
+  material: ChannelTurnMaterial | null
+  requestKey?: string
+  target: string
+  log?: (event: string, fields: Record<string, unknown>) => void
+}>): Readonly<{ ok: true; goal: string } | { ok: false; reason: 'material-missing' }> {
+  const material = input.material
+  if (material === null || material.text.trim() === '') {
+    input.log?.('ask-bot-post-goal', { requestKey: input.requestKey, target: input.target, material: 'missing' })
+    return { ok: false, reason: 'material-missing' }
+  }
+  const goal = buildAskBotPostGoal(input.baseGoal, material, input.limit)
+  // 诊断一行：素材拼上没有、问题写没写、拼完多长、有没有截断——都不作判断。
+  input.log?.('ask-bot-post-goal', {
+    requestKey: input.requestKey,
+    target: input.target,
+    material: 'present',
+    materialChars: material.text.length,
+    questionChars: input.baseGoal.trim().length,
+    goalChars: goal.length,
+    truncated: goal.includes(ASK_BOT_MATERIAL_TRUNCATED)
+  })
+  return { ok: true, goal }
+}
+
+/** 成稿类的一步到位：不是 post 就回 null；是 post 就返回拼好的 goal 或「素材缺失」的失败体。 */
+export function askBotPostGoalOrFailure(input: Readonly<{
+  workflow: string | undefined
+  baseGoal: string
+  limit: number
+  material: ChannelTurnMaterial | null
+  requestKey?: string | undefined
+  target: string
+  log?: ((event: string, fields: Record<string, unknown>) => void) | undefined
+  failureText: (code: 'material-missing') => string
+}>): Readonly<{ ok: true; goal: string } | { ok: false; failure: { code: 'material-missing'; text: string } }> | null {
+  if (input.workflow !== 'post') return null
+  const prepared = prepareAskBotPostGoal({
+    baseGoal: input.baseGoal, limit: input.limit, material: input.material, target: input.target,
+    ...(input.requestKey === undefined ? {} : { requestKey: input.requestKey }),
+    ...(input.log === undefined ? {} : { log: input.log })
+  })
+  return prepared.ok
+    ? prepared
+    : { ok: false, failure: { code: 'material-missing', text: input.failureText('material-missing') } }
 }

@@ -39,8 +39,8 @@ import { askBotFailureText, type AskBotFailure, type AskBotFailureCode } from '.
 import { sameNameCandidates } from './bypassEmbedAskBotCandidates'
 import { makeAsk, makeAskOther, makeAskWithStatus, type AskBotAskStatus, type AskOtherGoal, type AskOtherResult, type AskOnceWithStatus } from './askBotCrossAsk'
 import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedAskBotTargets'
-import { createAskBotChain, traceAskBotCaller, traceAskBotDeliver } from './bypassEmbedAskBotChain'
-import { buildAskBotPostGoal } from './bypassEmbedAskBotMaterial'
+import { createAskBotChain, traceAskBotCaller, traceAskBotDeliver, traceAskBotRemapped, traceAskBotResolved, traceAskBotUnresolved, traceAskBotDispatchRefused } from './bypassEmbedAskBotChain'
+import { askBotPostGoalOrFailure } from './bypassEmbedAskBotMaterial'
 import { currentChannelTurnMaterial, type ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
 
 export type { AskBotFailure, AskBotFailureCode }
@@ -258,17 +258,13 @@ export function createAskBot(deps: {
         }
       }
     }
-    // 成稿类（workflow=post）：素材由平台拼；本轮没有可用的被引用原文就不派（不把编的压力推给巳蛇）。
-    // 这是“派之前”的判断，不扫 goal 内容（不撞“不卡模型输出”红线）。
-    let goal = baseGoal
-    if (input.workflow === 'post') {
-      const material = (deps.readChannelMaterial ?? currentChannelTurnMaterial)()
-      if (material === null || material.text.trim() === '') {
-        deps.log?.('ask-bot-material-missing', { requestKey: input.requestKey, target: input.botName })
-        return { ok: false, failure: { code: 'material-missing', text: askBotFailureText('material-missing') } }
-      }
-      goal = buildAskBotPostGoal(baseGoal, material, ASK_BOT_GOAL_LIMIT)
-    }
+    const post = askBotPostGoalOrFailure({
+      workflow: input.workflow, baseGoal, limit: ASK_BOT_GOAL_LIMIT, target: input.botName,
+      material: (deps.readChannelMaterial ?? currentChannelTurnMaterial)(), requestKey: input.requestKey,
+      log: deps.log, failureText: askBotFailureText
+    })
+    if (post !== null && !post.ok) return { ok: false, failure: post.failure }
+    const goal = post?.ok === true ? post.goal : baseGoal
     const resolution = resolveAskBotTarget({
       botName: input.botName,
       roles: deps.roles(),
@@ -278,27 +274,21 @@ export function createAskBot(deps: {
     })
     if (!resolution.ok) {
       // 解析失败也要留一行：否则日志里只有 invoked 没有 resolved，等于断在半路（Chief 点名要的那条）。
-      deps.log?.('ask-bot-target-unresolved', {
-        requestKey: input.requestKey,
+      traceAskBotUnresolved(deps.log, {
+        ...(input.requestKey === undefined ? {} : { requestKey: input.requestKey }),
         requestedName: input.botName,
         code: resolution.code,
-        // 当前活着的 bot 名字（按名回查也找不到时才走到这里，日志要能直接看出「现在都有谁」）。
         liveNames: (deps.rosterBots?.() ?? []).map((bot) => bot.name),
         candidates: sameNameCandidates(input.botName, deps.rosterBots?.() ?? [])
       })
       return { ok: false, failure: { code: resolution.code, text: askBotFailureText(resolution.code, { name: input.botName }) } }
     }
     if (resolution.remappedFrom !== undefined) {
-      // 映射里的旧 id 已经不在了，按名回查换到了这只；要能看出「谁换成了谁」。
-      deps.log?.('ask-bot-target-remapped', {
-        roleId: resolution.roleId,
-        mappedId: resolution.remappedFrom,
-        liveId: resolution.botId
-      })
+      traceAskBotRemapped(deps.log, { roleId: resolution.roleId, mappedId: resolution.remappedFrom, liveId: resolution.botId })
     }
     // 解析到哪个 id、还有哪些同名的（历史副本）：同名副本存在时要能看出**为什么选了这一个**。
-    deps.log?.('ask-bot-resolved', {
-      requestKey: input.requestKey,
+    traceAskBotResolved(deps.log, {
+      ...(input.requestKey === undefined ? {} : { requestKey: input.requestKey }),
       requestedName: input.botName,
       roleId: resolution.roleId,
       targetBotId: resolution.botId,
@@ -324,7 +314,7 @@ export function createAskBot(deps: {
     // 防环（Chief 2026-12-10 定）：旧目标已在链里→cycle；链非空且这一跳不在任何频道回合里→第二跳。
     const decision = chain.decide(resolution.botId, (deps.callerContext?.(input.requestKey ?? '') ?? null) === null)
     if (decision !== null) {
-      deps.log?.('ask-bot-dispatch-refused', {
+      traceAskBotDispatchRefused(deps.log, {
         reason: decision, chain: chain.snapshot(), requestKey: input.requestKey, targetBotId: resolution.botId
       })
       return { ok: false, failure: { code: 'chain-too-deep', text: askBotFailureText('chain-too-deep') } }

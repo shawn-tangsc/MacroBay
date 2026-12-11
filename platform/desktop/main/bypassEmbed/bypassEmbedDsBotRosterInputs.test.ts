@@ -183,12 +183,13 @@ describe('§G 守卫：派活不转述目标的写作规则', () => {
     expect(plan?.instructions).toContain(sharedLines[sharedLines.length - 1] ?? '')
   })
 
-  it('G3 派活模板两类都在（成稿类只三样 + 最多两句）', () => {
+  it('G3 派活模板两类都在；成稿类把「问题不可省」写成硬性、素材说明由平台拼（2026-12-11 真机：模型把问题省了）', () => {
     expect(instructions).toContain('分析类')
     expect(instructions).toContain('成稿类')
-    expect(instructions).toContain('写一篇帖子')
-    expect(instructions).toContain('要答的那一个问题')
-    expect(instructions).toContain('原样素材')
+    expect(instructions).toContain('素材由平台拼好原样带上，不改写')
+    expect(instructions).toContain('要答的问题必须是一句以读者为主语的问句')
+    expect(instructions).toContain('不许空着派出去')
+    expect(instructions).not.toContain('只给三样')
   })
 
   it('G4 六块/三件套/方向五档/第一行标题/开头两句/一稿一问/字数上限都不进派活文本', () => {
