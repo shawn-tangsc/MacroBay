@@ -15,6 +15,7 @@ import { dragonWorkLogContentOfRun } from './dragonWorkLogContent'
 import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
 import { marketStateRuleWorkLogContent } from './marketStateRuleWorkLogContent'
 import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
+import { fearGreedWorkLogContentOfRun } from './fearGreedWorkLogContentOfRun'
 import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
 import {
   hasWorkLogRow, sessionOpenRowContent, withWorkLogActivity, writeInterpretationRow, writeWebBackfillRow,
@@ -309,6 +310,8 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       ?? analysisWorkLogContentOfRun(database, runId)
       // 盘口（酉鸡）：成功那行写四段正文前两段；取不到就不写 summary（产品裁决 2026-12-11）。
       ?? (event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey) ? sessionOpenRowContent(database, runId) : undefined)
+      // 情绪研判（寅虎）：对象 = 指数 + 档位，摘要 = 读数/跨档/一句判断；读不到留空 + completeness（Chief 2026-12-11）。
+      ?? fearGreedWorkLogContentOfRun(database, runId)
     return appendAction({
       actorKey,
       status: event.status,
