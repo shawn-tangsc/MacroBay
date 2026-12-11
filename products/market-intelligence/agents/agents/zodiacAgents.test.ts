@@ -340,7 +340,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('标题与首句分工不同')
     // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
     expect(write).toContain('不引入任何禁词表')
-    expect(write).toContain('R1–R131')
+    expect(write).toContain('R1–R132')
     // 旧句已改：一页检查单不再写「开头两句内给结果或冲突」。
     expect(write).not.toContain('开头两句内给结果或冲突')
 
@@ -360,7 +360,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('拿不准就不用 `$`')
     expect(write).toContain('标的用 `$CODE` 且全文只带一次')
     expect(write).toContain('末尾标签（可选）')
-    expect(write).toContain('R1–R131')
+    expect(write).toContain('R1–R132')
     // 用户 2026-12-11：金融赛道唯一的价值是经济价值——读完要知道钱怎么办。
     // 别断「这对读者的钱意味着什么」：它在 R125、检查单、审稿对照里出现多次，断它必假绿。
     expect(write).toContain('金融赛道说到底就是提供经济价值')
@@ -386,6 +386,10 @@ describe('十二生肖智能体', () => {
     // 2026-12-11 用户给的第三组开头形态（带浏览数据）：钩子菜单从五种扩到八种。
     // 2026-12-11 合并成一处：只四样（公式／八形态／八类词表／三条硬规矩），判据一条不许砍。
     // 2026-12-11 用户给「让文章有起伏」的方法论：R131 落—断—收。
+    // 2026-12-11 R132 并入同一节：六步链条（六步的 1／3／6 就是落—断—收），不许写成两套。
+    expect(write).toContain('六步的 1／3／6 就是')
+    expect(write).toContain('下一段有没有接上上一段留下的问题')
+    expect(write).toContain('删掉某一段，这条线还在不在')
     expect(write).toContain('用同一件事上的反差把它打断')
     expect(write).toContain('「但是」本身不产生起伏')
     expect(write).toContain('把「断」那一句删掉')
