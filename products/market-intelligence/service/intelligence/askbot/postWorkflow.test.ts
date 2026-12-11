@@ -315,14 +315,14 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     }
   })
 
-  it('缺素材标题：对象降级「一条推送的帖子」并记原因', async () => {
+  it('缺素材标题：对象降级「写一条帖子」并记原因', async () => {
     const { database, workLog } = seeded()
     const { board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx } = context(['能：快讯'], { materialTitle: undefined })
     await workflow(ctx as never)
     const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as Record<string, unknown>
-    expect((JSON.parse(String(row.title_params_json)) as { object: string }).object).toBe('一条推送的帖子')
+    expect((JSON.parse(String(row.title_params_json)) as { object: string }).object).toBe('写一条帖子')
     expect(JSON.parse(String(row.payload_json)).objectFallback).toBe('material-title-missing')
   })
 

@@ -69,7 +69,7 @@ describe('ask_bot 记录写入', () => {
   it('对象是降级来的：原因一起存，不写字面空值', () => {
     const { database, workLog } = seeded()
     writeAskBotWorkLog(workLog, entry({
-      object: '一条推送的帖子',
+      object: '写一条帖子',
       objectFallback: 'material-title-missing',
       summary: '观点未交\n已交回',
       summaryFallback: 'judgment-missing',

@@ -8,7 +8,7 @@ import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
 import { freezeFailureReasonCodeOf } from '../analysis/analysisFreezeReasonCodes'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
 import { budgetObservationNotice } from '../analysis/analysisBudgetObservationNotice'
-import { isDailyMacroTriggerKey, isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
+import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
 import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
@@ -346,11 +346,6 @@ function assertRegisteredTriggerKey(triggerKey: string): void {
   // 舆情保留的那一半：读者按条解读，它只产 2–3 句话的解读，不是自动分析。
   if (triggerKey === 'news.manual') return
   if (isScheduledSlotTriggerKey(triggerKey)) return
-  // 每日兜底（用户 2026-12-08）：它自己的时点（22:15Z）、自己的一天一次去重，不是盘口开盘，
-  // 所以 `isScheduledSlotTriggerKey` 永远认不出它。2026-12-10 的真库就是这一行的代价：那一拍到点
-  // 起来后连续 9 次在这里被拒（`analysis-trigger-key-unregistered`），跨过 UTC 日界又回到
-  // 「今天不该跑」，于是这条兜底上线以来一条运行都没有产出，而失败只留在作业记录里。
-  if (isDailyMacroTriggerKey(triggerKey)) return
   // 模块信号这一笔还在：它自己写尝试行、自己入队。删信号那一笔把这一行也删掉。
   if (isSignalTriggerKey(triggerKey)) return
   throw new Error('analysis-trigger-key-unregistered')

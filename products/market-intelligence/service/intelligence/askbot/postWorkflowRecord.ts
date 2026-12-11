@@ -6,21 +6,50 @@ import { postStepLabel } from './postWorkflowTimeouts'
  *
  * 四条边界，都是被人踩过的：
  * 1. **对象取素材标题全文**：不预截断、不剥书名号——写入时截，点开看到的也是残句，读者会以为标题就长那样。
- *    取不到标题就写「一条推送的帖子」并留原因；**留空不等于确实没有**，空 `{}` 一律不合格。
+ *    取不到标题就写「写一条帖子」并留原因（用户 2026-12-11 改口径）；**留空不等于确实没有**，空 `{}` 一律不合格。
  * 2. **「写帖 · 」前缀与模板不进库**：库里只存主题，界面按 i18n 键拼一次，否则会变成「写帖 · 写帖 · …」。
  * 3. **摘要第一行是巳蛇自己给的判断**（Q7 回执那一行，程序原样存），**不许从正文里截首句**——
  *    取首句也是内容判断；拿不到就降级并记原因，不猜。
  * 4. **第二行是投递结果，写下那一刻就冻结**：禁止回读发布台（保留期清理后，「已交回」会变成「没交回」）。
  */
-export const POST_OBJECT_FALLBACK = '一条推送的帖子'
+export const POST_OBJECT_FALLBACK = '写一条帖子'
+
+/**
+ * 素材标题里**不许出现角色名/模块名**（用户 2026-12-11 真机）：
+ * `关于〈🐒 申猴 · 重点舆情〉的帖子` —— 括号里是模块名，读者看不出到底在写哪件事。
+ * 这类值当「没有标题」处理，往下走正文首句或最朴素的降级说法。
+ */
+const ROLE_OR_MODULE_NAME = /(申猴|子鼠|丑牛|寅虎|卯兔|辰龙|巳蛇|午马|未羊|酉鸡|戌狗|亥猪|祖师爷|小道童|重点舆情|情报黑市|新闻编辑部|行情观察台|事件监听台|情绪交易所|日报社|宏观研究所|复盘台|资金账房|开盘钟楼|合约赌坊|交易厅)/u
+
+/** 正文首句当标题：截到 40 字，句末带省略号（只在**没有标题**时用）。 */
+function firstSentenceOf(body: string): string {
+  const text = body.trim().replace(/\s+/gu, ' ')
+  if (text === '') return ''
+  const stop = text.search(/[。！？!?\n]/u)
+  const sentence = stop === -1 ? text : text.slice(0, stop)
+  const head = sentence.length > 40 ? `${sentence.slice(0, 40)}…` : sentence
+  return head.trim()
+}
 
 const POST_SUMMARY_OPINION_MISSING = '观点未交'
 
-/** 对象：`关于〈标题〉的帖子`；缺标题 → 降级说法＋原因（不许空串、不许 `{}`）。 */
-export function postObjectOf(materialTitle: string | undefined): Readonly<{ object: string; objectFallback?: string }> {
-  const title = materialTitle?.trim() ?? ''
-  if (title === '') return Object.freeze({ object: POST_OBJECT_FALLBACK, objectFallback: 'material-title-missing' })
-  return Object.freeze({ object: `关于〈${title}〉的帖子` })
+/**
+ * 对象三档（用户 2026-12-11）：① 有素材标题 → `关于〈标题〉的帖子`；
+ * ② 没标题但有正文 → `关于〈正文首句…〉的帖子`；③ 都没有 → `写一条帖子`（**不拼「关于」**）。
+ * 角色名/模块名一律当没有标题（见 `ROLE_OR_MODULE_NAME`），绝不拼成「关于〈申猴 · 重点舆情〉的帖子」。
+ */
+export function postObjectOf(input: string | undefined | Readonly<{ title?: string; body?: string }>): Readonly<{ object: string; objectFallback?: string }> {
+  const title = typeof input === 'string' || input === undefined
+    ? (input ?? '').trim()
+    : (input.title ?? '').trim()
+  const body = typeof input === 'object' && input !== null ? (input.body ?? '').trim() : ''
+  if (title !== '' && !ROLE_OR_MODULE_NAME.test(title)) return Object.freeze({ object: `关于〈${title}〉的帖子` })
+  const fromBody = firstSentenceOf(body)
+  if (fromBody !== '') return Object.freeze({ object: `关于〈${fromBody}〉的帖子`, objectFallback: title === '' ? 'material-title-missing' : 'material-title-is-role-name' })
+  return Object.freeze({
+    object: POST_OBJECT_FALLBACK,
+    objectFallback: title === '' ? 'material-title-missing' : 'material-title-is-role-name'
+  })
 }
 
 /**
