@@ -50,7 +50,7 @@ import {
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
 import { createGroupDissolver } from './postWorkflowDissolve'
-import { DRAFT_POLL_INTERVAL_MS, DRAFT_POLL_MAX_ATTEMPTS, pollForDraft } from './postWorkflowFetch'
+import { DRAFT_POLL_EXTRA_ATTEMPTS, DRAFT_POLL_INTERVAL_MS, DRAFT_POLL_MAX_ATTEMPTS, pollForDraft } from './postWorkflowFetch'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
@@ -291,8 +291,7 @@ export function createPostWorkflow(input: Readonly<{
       return undefined
     }
 
-    // 群名：同一 requestKey 重放复用已落库名字；不同 key 一律新建（撞名加时分与数字指纹）；
-    // 旧命名群（一帖·…）不复用——那是历史现场，不往里发公告／开场。判据只在 planGroupName 一处。
+    // 群名：同 key 复用、不同 key 新建、旧命名群（一帖·…）不复用；判据只在 planGroupName 一处。
     const storedGroupName = input.board?.getPost?.(context.requestKey)?.groupName
     const groupPlan = planGroupName({
       requestKey: context.requestKey, now: clock(),
@@ -308,7 +307,6 @@ export function createPostWorkflow(input: Readonly<{
     const receivedAt = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
     writeRecord({ status: 'running', revision: 1, deliverable: '', processText: null, summary: postReceivedSummary() })
 
-    // 初判（唯一保留的短问）：只看两件事；能就顺带定版面。
     let gateAnswer = await ask('初判+版面', withContext(context.goal, GATE_STYLE_QUESTION))
     if (gateAnswer === undefined) return
     if (gateAnswer.trim() === '') {
@@ -321,11 +319,9 @@ export function createPostWorkflow(input: Readonly<{
     if (!gate.allowed) { await report('draft-rejected', gate.reason ?? ''); return }
     const chosenStyle = gate.style
     const styleDefaulted = gate.styleDefaulted
-    // 开跑就落一行 running（rev1）：殿上要能看到「正在写稿 · 群名」，不是干完才出现。
     runningWritten = true
     writeRecord({ status: 'running', revision: 2, deliverable: '', processText: null, summary: `已收到 ${receivedAt} · ${postRunningSummary(plannedGroupName)}` })
 
-    // 建群：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿（一帖一群的判据在 planGroupName）。
     let kickoffReply: Readonly<{ ok: boolean; text: string }> | undefined
     let groupName: string | undefined = groupPlan.reuse ? groupPlan.name : undefined
     groupNameForCleanup = groupName
@@ -366,7 +362,6 @@ export function createPostWorkflow(input: Readonly<{
       }
     }
 
-    // 取稿＝轮询（真机：小道童不会等，开场回文只当「发出去了」；原因见 postWorkflowFetch）。
     lastStep = 'draft-fetch'
     if (kickoffReply === undefined) {
       lastStep = 'group-create'
@@ -391,11 +386,13 @@ export function createPostWorkflow(input: Readonly<{
       waitMs,
       intervalMs: pollIntervalMs,
       maxAttempts: pollMaxAttempts,
+      extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
       quotaWaitMs,
       overBudget,
       now: clock,
-      onPoll: ({ attempt, outcome, chars, ms }) => log('ask-bot-post-step', {
-        requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt
+      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker }) => log('ask-bot-post-step', {
+        requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt,
+        ...(lastSpeaker === undefined ? {} : { lastSpeaker })
       })
     })
     groupConclusion = fetched.conclusion ?? groupConclusion
@@ -415,8 +412,14 @@ export function createPostWorkflow(input: Readonly<{
         await report('draft-rejected', fetched.refusal, { keepGroup: true })
         return
       }
-      // 稿大概率已经写在群里了：**不解散群**，把群名写进失败摘要，人进去就能取。
-      await report('incomplete', postFailureSentence({ step: 'draft-fetch', ...(groupName === undefined ? {} : { groupName }) }), { keepGroup: true })
+
+      const quiet = !fetched.sawSpeaker
+      const revising = fetched.revisionRounds > 0
+      await report('incomplete', quiet
+        ? `群里没有动静，可能是 @ 没生效（${fetched.attempts} 次问下来一个角色都没发言）`
+        : revising
+          ? `还在改稿（第 ${fetched.revisionRounds} 轮），没等到定稿`
+          : postFailureSentence({ step: 'draft-fetch', ...(groupName === undefined ? {} : { groupName }) }), { keepGroup: true })
       return
     }
 
@@ -430,7 +433,6 @@ export function createPostWorkflow(input: Readonly<{
     ]
     const overLength = body.length > 280
 
-    // 成稿**原样**投：不加署名、不加任何追加（用户 2026-12-10「署名是最没用的」）。
     if (finished) return // watchdog 已判超时：零投递。
     lastStep = 'deliver'
     const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
@@ -448,7 +450,6 @@ export function createPostWorkflow(input: Readonly<{
       return
     }
 
-    // 留痕（设计 §5.34）：投递成功后才写；写失败只记日志、不重投。
     if (input.board !== undefined && context.caller.sessionId !== undefined) {
       writeDeliveredPost({
         board: input.board, requestKey: context.requestKey, channelId: context.caller.sessionId ?? '',
@@ -458,7 +459,6 @@ export function createPostWorkflow(input: Readonly<{
       })
     }
 
-    // 收尾：投递成功后请小道童解散群；失败只记日志，不影响帖子与投递结果。
     if (AUTO_DISSOLVE && groupName !== undefined) {
       try {
         const begin = clock()

@@ -697,7 +697,7 @@ describe('轮询取稿（2026-12-12 真机：小道童不会等）', () => {
     expect(polls.map((item) => item.fields.attempt)).toEqual([1, 2, 3])
   })
 
-  it('5 次都 WAIT：incomplete、零投递、群保留（不自动解散，人进去还能取）', async () => {
+  it('12 次都 WAIT：incomplete、零投递、群保留（不自动解散，人进去还能取）', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
     const run = context(['能：快讯'], {}, pollReply(['WAIT']))
@@ -705,8 +705,8 @@ describe('轮询取稿（2026-12-12 真机：小道童不会等）', () => {
 
     expect(run.delivered).toHaveLength(0)
     expect(run.reported.map((entry) => entry.code)).toEqual(['incomplete'])
-    // 两次 WAIT 之间隔 60 秒（生产值）；用例注入 1ms，但**次数上限不变**：正好问 5 次就停。
-    expect(run.askedOther.filter((entry) => entry.goal.includes('这一单写完了吗'))).toHaveLength(5)
+    // 两次 WAIT 之间隔 60 秒（生产值）；用例注入 1ms，但**次数上限不变**：正好问 12 次就停。
+    expect(run.askedOther.filter((entry) => entry.goal.includes('这一单写完了吗'))).toHaveLength(12)
     expect(run.askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(false)
     const polls = run.logged.filter((item) => item.fields.step === 'draft-poll')
     expect(polls.every((item) => item.fields.outcome === 'wait')).toBe(true)
@@ -722,5 +722,77 @@ describe('轮询取稿（2026-12-12 真机：小道童不会等）', () => {
     expect(run.askedOther.filter((entry) => entry.goal.includes('这一单写完了吗'))).toHaveLength(3)
     const polls = run.logged.filter((item) => item.fields.step === 'draft-poll')
     expect(polls.map((item) => item.fields.outcome)).toEqual(['wait', 'none', 'draft'])
+  })
+})
+
+describe('轮询上限与改稿续命（2026-12-12 真机：改稿还在跑，5 分钟就判死了）', () => {
+  const scripted = (replies: readonly string[]) => {
+    let polled = 0
+    return (goal: string): OtherReply => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('这一单写完了吗')) {
+        const text = replies[Math.min(polled, replies.length - 1)]!
+        polled += 1
+        return { ok: true, text, status: 'ok' }
+      }
+      return { ok: false, code: 'timeout' }
+    }
+  }
+
+  it('第 8 次才交稿：上限已经够到改稿走完，照样投递', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, scripted([
+      'WAIT\nLAST: 青鳞 · 写了个开头', 'WAIT', 'WAIT', 'WAIT', 'WAIT', 'WAIT', 'WAIT', postReply
+    ]))
+    await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.delivered).toHaveLength(1)
+    expect(run.askedOther.filter((entry) => entry.goal.includes('这一单写完了吗'))).toHaveLength(8)
+  })
+
+  it('中间两次「要改」不占 12 次上限：改完交稿照样成功', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    // 12 次 WAIT 已经用满，但两次「要改」不计数 → 第 14 次问才拿稿，仍然成功。
+    const waits: string[] = Array.from({ length: 10 }, () => 'WAIT')
+    const run = context(['能：快讯'], {}, scripted([
+      ...waits.slice(0, 4),
+      '还不行\nLAST: 巳蛇 · 不过，三处要改',
+      ...waits.slice(0, 4),
+      '还在改\nLAST: 巳蛇 · 改完再交',
+      ...waits.slice(0, 2),
+      postReply
+    ]))
+    await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.delivered).toHaveLength(1)
+    // 11 次普通（含取到稿那次）+ 2 次「要改」＝ 13 次问；「要改」那两次不占 12 次上限。
+    expect(run.askedOther.filter((entry) => entry.goal.includes('这一单写完了吗'))).toHaveLength(13)
+    const polls = run.logged.filter((item) => item.fields.step === 'draft-poll')
+    expect(polls[polls.length - 1]!.fields.outcome).toBe('draft')
+  })
+
+  it('改稿走不完：12 次后判 incomplete，失败句写「还在改稿（第 N 轮）」，不说没交稿', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, scripted(['WAIT\nLAST: 巳蛇 · 不过，三处要改']))
+    await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.delivered).toHaveLength(0)
+    expect(run.reported[0]!.detail).toContain('还在改稿（第 6 轮）')
+    // 12 次普通 + 最多 6 次续命 = 18 次封顶。
+    expect(run.askedOther.filter((entry) => entry.goal.includes('这一单写完了吗'))).toHaveLength(18)
+  })
+
+  it('群里一个角色都没发言：报「群里没有动静，可能是 @ 没生效」', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, scripted(['WAIT\nLAST: 无']))
+    await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.reported[0]!.detail).toContain('群里没有动静，可能是 @ 没生效')
+    // 最后一条是谁说的，进日志（下次能直接看出卡在谁那儿）。
+    const polls = run.logged.filter((item) => item.fields.step === 'draft-poll')
+    expect(polls).toHaveLength(12)
   })
 })

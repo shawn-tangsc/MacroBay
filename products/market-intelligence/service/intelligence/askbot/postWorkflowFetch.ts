@@ -1,7 +1,7 @@
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
-import { DRAFT_POLL_WAIT_TOKEN, draftPollQuestion, parseFetchedDraft, parseGroupConclusion } from './postWorkflowPrompts'
+import { DRAFT_POLL_WAIT_TOKEN, draftPollQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker } from './postWorkflowPrompts'
 
 /**
  * 轮询取稿（2026-12-12 真机：小道童**不会等**）。
@@ -19,7 +19,15 @@ import { DRAFT_POLL_WAIT_TOKEN, draftPollQuestion, parseFetchedDraft, parseGroup
  * 「驳回：」开头的结论是编辑的正常判断（refused），不是流程故障。
  */
 export const DRAFT_POLL_INTERVAL_MS = 60_000
-export const DRAFT_POLL_MAX_ATTEMPTS = 5
+export const DRAFT_POLL_MAX_ATTEMPTS = 12
+/** 「要改／不过／返工」是正常流程在推进，不占 12 次上限；但最多额外 6 次，仍要有上限。 */
+export const DRAFT_POLL_EXTRA_ATTEMPTS = 6
+/** 群里出现这些词＝在改稿（第 N 轮），不是卡住也不是没交稿。 */
+const REVISION_MARKERS = ['要改', '不过', '返工', '改完再交'] as const
+
+export function isRevisionRound(text: string): boolean {
+  return REVISION_MARKERS.some((marker) => text.includes(marker))
+}
 
 export type DraftPollOutcome = Readonly<{
   draft?: string
@@ -29,6 +37,12 @@ export type DraftPollOutcome = Readonly<{
   lastText: string
   /** 真问了几次（撞配额重问同一次不算新的一次）。 */
   attempts: number
+  /** 群里有没有任何一个角色说过话：一直都没有 → 是「群里没动静」，不是取稿坏了。 */
+  sawSpeaker: boolean
+  /** 轮询期间群里出现过几次「要改／不过／返工」：这是改稿在推进，不是卡住。 */
+  revisionRounds: number
+  /** 最后一条是谁说的、说了什么（20 字内）；没人说话就没有。 */
+  lastSpeaker?: string
 }>
 
 export async function pollForDraft(input: Readonly<{
@@ -40,14 +54,18 @@ export async function pollForDraft(input: Readonly<{
   waitMs: (ms: number) => Promise<void>
   intervalMs: number
   maxAttempts: number
+  /** 「要改／不过／返工」额外允许的次数（不占 maxAttempts）。 */
+  extraAttempts: number
   quotaWaitMs: number
   overBudget: () => boolean
   now: () => number
-  onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number }>) => void
+  onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string }>) => void
 }>): Promise<DraftPollOutcome> {
   let conclusion = input.initialText === undefined ? undefined : parseGroupConclusion(input.initialText)
   let lastText = ''
   let attempts = 0
+  let lastSpeaker: string | undefined
+  let revisionRounds = 0
 
   const finish = (draft?: string): DraftPollOutcome => {
     const refusal = conclusion !== undefined && conclusion.startsWith('驳回：')
@@ -58,18 +76,24 @@ export async function pollForDraft(input: Readonly<{
       ...(conclusion === undefined ? {} : { conclusion }),
       ...(refusal === '' ? {} : { refusal }),
       lastText,
-      attempts
+      attempts,
+      sawSpeaker: lastSpeaker !== undefined,
+      revisionRounds,
+      ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
   }
 
   // 没有群就没有可问的地方：直接按「没取到」返回（结论能带就带）。
   if (input.groupName === undefined) return finish()
 
-  for (let attempt = 1; attempt <= input.maxAttempts; attempt += 1) {
+  // 计次：普通轮询占 12 次上限；「要改／不过／返工」不占，但额外最多 6 次（总次数仍有硬顶）。
+  let counted = 0
+  let extra = 0
+  while (counted < input.maxAttempts) {
     if (input.overBudget()) break
     await input.waitMs(input.intervalMs)
     if (input.overBudget()) break
-    attempts = attempt
+    attempts += 1
     const begin = input.now()
     const goal = draftPollQuestion(input.groupName)
     let replied = await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
@@ -80,17 +104,31 @@ export async function pollForDraft(input: Readonly<{
     }
     const ms = input.now() - begin
     if (!replied.ok) {
-      input.onPoll({ attempt, outcome: 'none', chars: 0, ms })
+      counted += 1
+      input.onPoll({ attempt: attempts, outcome: 'none', chars: 0, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
       continue
     }
     lastText = replied.text
+    lastSpeaker = parseLastSpeaker(lastText) ?? lastSpeaker
     conclusion = parseGroupConclusion(lastText) ?? conclusion
     const draft = parseFetchedDraft(lastText)
     if (draft !== undefined) {
-      input.onPoll({ attempt, outcome: 'draft', chars: lastText.length, ms })
+      input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
       return finish(draft)
     }
-    input.onPoll({ attempt, outcome: lastText.trim().toUpperCase() === DRAFT_POLL_WAIT_TOKEN ? 'wait' : 'none', chars: lastText.length, ms })
+    // 改稿在推进：不占次数上限（最多额外 6 次；用完之后就按普通轮询计）。
+    if (isRevisionRound(lastText) && extra < input.extraAttempts) {
+      revisionRounds += 1
+      extra += 1
+    } else {
+      counted += 1
+    }
+    input.onPoll({
+      attempt: attempts,
+      outcome: lastText.trim().toUpperCase() === DRAFT_POLL_WAIT_TOKEN ? 'wait' : 'none',
+      chars: lastText.length, ms,
+      ...(lastSpeaker === undefined ? {} : { lastSpeaker })
+    })
   }
   return finish()
 }

@@ -88,8 +88,21 @@ export function draftPollQuestion(groupName: string): string {
     `群里「${groupName}」这一单写完了吗？`,
     `写完 → 回定稿整篇：第一行 ${FETCH_OPEN}，第二行起是标题＋整篇正文，最后一行 ${FETCH_CLOSE}，一个字都不要改；`,
     '另回一行 <结论>…</结论>（驳回写「驳回：原话理由」，终止写「终止：原因」，写完写「完成」），再回一行 STATE:（四态、竖线分隔）。',
-    `没写完 → 只回 ${DRAFT_POLL_WAIT_TOKEN}（不要解释、不要复述过程、不要回半个稿）。`
+    `没写完 → 只回 ${DRAFT_POLL_WAIT_TOKEN}（不要解释、不要复述过程、不要回半个稿）。`,
+    '再回一行 LAST: <群里最后一条是谁说的> · <他说了什么，20 字以内>；群里一个角色都没说过话就回 LAST: 无。'
   ].join('\n')
+}
+
+/**
+ * 群里最后一条是谁说的（2026-12-12：轮询全是 WAIT 时，要能分清「群里没动静」和「写了没交出来」）。
+ * 只认以 `LAST:` 开头的整行；`无`／空就是没有人说过话——**这两件事不许画成一样**。
+ */
+export function parseLastSpeaker(text: string): string | undefined {
+  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => raw.startsWith('LAST:'))
+  if (line === undefined) return undefined
+  const value = line.slice('LAST:'.length).trim()
+  if (value === '' || value === '无' || value === '-') return undefined
+  return value.slice(0, 40)
 }
 
 export type GroupStateStatus = 'pending' | 'doing' | 'done' | 'failed'
