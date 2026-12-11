@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
@@ -163,6 +165,17 @@ describe('一帖一群：请求与回执', () => {
     expect(parseNoticeReply('NOTICE:ok')).toBe(false)
     expect(parseNoticeReply('设好了')).toBe(false)
     expect(parseNoticeReply('NOTICE:fail:公告超长')).toBe(false)
+  })
+
+  it('规范文档写死公告硬约束（docs-private 不在时跳过）', () => {
+    // docs-private 不入库；别的机器没有这份文件时这条跳过，有就必须对得上。
+    const path = 'docs-private/10-development/ai-group-task-design-standard.md'
+    if (!existsSync(path)) return
+    const doc = readFileSync(path, 'utf8')
+    expect(doc).toContain('2000 字符')
+    expect(doc).toContain('1800 字符')
+    expect(doc).toContain('回读确认')
+    expect(doc).toContain('不许截断')
   })
 
   it('群内开场：只有四行（单号／标题／原文／问题），研判栏目与公告一律不进来', () => {
