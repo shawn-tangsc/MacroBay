@@ -991,3 +991,33 @@ describe('一问一答留痕（CHAT）：群里每条发言落进记录（2026-1
     expect(polls.map((item) => item.fields.chatLines)).toEqual([2, undefined, 2, 2])
   })
 })
+
+describe('重复交接留痕：同一人被 @ 两次、交了两遍（2026-12-12 真机 2:02 两次）', () => {
+  it('同一人连续两次交相同内容 → 记 duplicate-handoff（不拦发布）', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let polled = 0
+    const replies = [
+      'WAIT\nCHAT:\n青鳞 · 标题：加州要 72 小时淘汰「不安全加密协议」，不是在收币\n青鳞 · 标题：加州要 72 小时淘汰「不安全加密协议」，不是在收币',
+      'PUBLISHED:ok'
+    ]
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
+      if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
+      return { ok: false, code: 'timeout' }
+    })
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(String(line)) }) as never
+    try {
+      await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    } finally {
+      console.warn = original
+    }
+    expect(warns.join('\n')).toContain('duplicate-handoff')
+  })
+})

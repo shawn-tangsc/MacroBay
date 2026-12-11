@@ -138,6 +138,17 @@ export async function pollForDraft(input: Readonly<{
     if (said.length === 0 && lastText.includes('CHAT') && !lastText.includes('（无）')) {
       input.log?.('ask-bot-post-step', { requestKey: input.requestKey ?? '', step: 'chat-unparsed', attempt: attempts })
     }
+    // 同一人连续两次交相同内容（前 30 字相同）＝被 @ 了两次。只留证据，不拦。
+    let prevSpeaker: string | undefined
+    let prevHead: string | undefined
+    for (const line of said) {
+      const [who, ...rest] = line.split(' · ')
+      const head = rest.join(' · ').slice(0, 30)
+      if (who === prevSpeaker && head === prevHead) {
+        console.warn(JSON.stringify({ marker: 'duplicate-handoff', requestKey: input.requestKey ?? '', speaker: who, attempt: attempts }))
+      }
+      prevSpeaker = who; prevHead = head
+    }
     if (said.some((line) => /申猴|重点舆情|你自己说了算|据 ChainCatcher/u.test(line))) {
       console.warn(JSON.stringify({ marker: 'brief-overreach', requestKey: input.requestKey ?? '', attempt: attempts }))
     }

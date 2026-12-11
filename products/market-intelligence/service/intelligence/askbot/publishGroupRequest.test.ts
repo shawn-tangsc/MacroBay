@@ -98,6 +98,12 @@ describe('一帖一群：请求与回执', () => {
     expect(missing).toEqual(['publish-writer-bailin'])
   })
 
+  it('@ 的节制：同一条只 @ 一次、连续两条不许再点、被点的人只答一次', () => {
+    expect(GROUP_NOTICE).toContain('@ 同一个人只许一次')
+    expect(GROUP_NOTICE).toContain('不许在两条消息里连续 @ 同一个人')
+    expect(GROUP_NOTICE).toContain('被点的人只回答一次')
+  })
+
   it('编辑 brief 边界：只给「写什么」不给「怎么写」，四样之外不许规定', () => {
     expect(GROUP_NOTICE).toContain('编辑只给「写什么」，不给「怎么写」')
     expect(GROUP_NOTICE).toContain('观点一句／论证①②③（各带依据）／身份（谁在说、钱上关心什么）／版面')
