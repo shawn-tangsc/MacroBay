@@ -56,6 +56,7 @@ export function readBotsForRoster(dshHome: string): Array<{
         permission?: unknown
         hidden?: unknown
         sectionId?: unknown
+        color?: unknown
       }>
       sections?: Array<{ id?: unknown; name?: unknown }>
     }
@@ -79,7 +80,10 @@ export function readBotsForRoster(dshHome: string): Array<{
         ...(typeof bot.sectionId === 'string' && sectionNames.has(bot.sectionId)
           ? { section: sectionNames.get(bot.sectionId)! }
           : {}),
-        ...(typeof bot.model === 'string' && bot.model.length > 0 ? { model: bot.model } : {})
+        ...(typeof bot.model === 'string' && bot.model.length > 0 ? { model: bot.model } : {}),
+        // 颜色必须读出来：启动时的配色对齐按「现值与计划不同才改」判断，
+        // 这里不读就等于每只都「读不到颜色」，对齐永远跳过（用户 2026-12-12 报小弟颜色没变）。
+        ...(typeof bot.color === 'string' && bot.color.trim() !== '' ? { color: bot.color.trim() } : {})
       }]
     })
   } catch {

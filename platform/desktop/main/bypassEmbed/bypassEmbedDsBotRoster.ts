@@ -328,6 +328,12 @@ export type RosterDeps = {
     sectionId?: string
     /** 这只 bot 现在用的模型（`preset/model` 或 `provider:model`）；重置时继承它，别抹掉读者改过的。 */
     model?: string
+    /**
+     * 这只 bot 现在的侧栏颜色（DS Bot 调色板名字，如 `violet`）。
+     * 启动时的配色对齐按「现值 ≠ 计划值才 update-bot」判断——不读它，对齐就永远跳过
+     * （用户 2026-12-12 报小弟颜色没变，根因就是这里没读）。
+     */
+    color?: string
   }>
   /** Chief 的人设文本；不传就不碰它。 */
   chiefInstructions?: string
