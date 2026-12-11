@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { NEW_PART_OPENING, startNewPartForBots } from './bypassEmbedDsBotNewPart'
+import { NEW_PART_ON_STARTUP, NEW_PART_OPENING, newPartOnStartupEnabled, startNewPartForBots } from './bypassEmbedDsBotNewPart'
 
 function dshHomeWithBots(): string {
   const home = mkdtempSync(join(tmpdir(), 'dsh-newpart-'))
@@ -67,5 +67,14 @@ describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
     expect(result).toEqual({ started: 1, failed: 1 })
     expect(calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(2)
     expect(logs).toContain('new-part-failed')
+  })
+})
+
+describe('启动换段开关（用户 2026-12-12：先关掉才能测压缩）', () => {
+  it('默认关；env 可临时打开（测完把默认改回 true）', () => {
+    expect(NEW_PART_ON_STARTUP).toBe(false)
+    expect(newPartOnStartupEnabled({})).toBe(false)
+    expect(newPartOnStartupEnabled({ MACROBAY_NEW_PART_ON_STARTUP: '1' })).toBe(true)
+    expect(newPartOnStartupEnabled({ MACROBAY_NEW_PART_ON_STARTUP: '0' })).toBe(false)
   })
 })
