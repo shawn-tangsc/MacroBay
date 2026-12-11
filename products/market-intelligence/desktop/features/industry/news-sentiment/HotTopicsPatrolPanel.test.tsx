@@ -29,9 +29,11 @@ const text: HotTopicsText = {
   postWorthyEmpty: '这一轮没有值得发帖的话题',
   postWorthyReason: '理由：{reason}',
   failurePrefix: '这一轮叫了申猴，但没读出判读结果：',
+  degradedPrefix: '这一轮没判出来：',
   failureTimeout: '模型服务超时',
   failureBudget: '额度用尽',
   failureUnavailable: '模型服务不可用',
+  failureModelOff: '本地模型未启用',
   failureEmpty: '返回为空',
   failureOther: '其他原因',
   dailyTodayTitle: '今天',
@@ -162,6 +164,33 @@ describe('热点巡榜面板', () => {
     expect(visible()).toContain('这一轮榜单没有变化，没有叫申猴')
     expect(visible()).toContain('这一轮没叫申猴')
     expect(visible()).not.toContain('申猴判读')
+  })
+
+  it('本地分类模型不可用：说「这一轮没判出来」，不说「没有变化」，码不上屏', () => {
+    const degraded: HotTopicsPatrolRound = {
+      at: '2026-12-10T02:15:00.000Z',
+      change: { newTopics: [], dropped: [], surges: [] },
+      agentCalled: false,
+      postWorthySnapshot: [],
+      failureCode: 'model-unavailable'
+    }
+    mount(panel([degraded]))
+    expect(visible()).toContain('这一轮没判出来：模型服务不可用')
+    expect(visible()).not.toContain('这一轮榜单没有变化')
+    expect(visible()).not.toContain('model-unavailable')
+  })
+
+  it('本地模型被关掉：原因说成「未启用」，与「服务不可用」分开', () => {
+    const off: HotTopicsPatrolRound = {
+      at: '2026-12-10T02:15:00.000Z',
+      change: { newTopics: [], dropped: [], surges: [] },
+      agentCalled: false,
+      postWorthySnapshot: [],
+      failureCode: 'model-off'
+    }
+    mount(panel([off]))
+    expect(visible()).toContain('这一轮没判出来：本地模型未启用')
+    expect(visible()).not.toContain('model-off')
   })
 
   it('叫了申猴但没读出：失败码翻成人话，码不上屏', () => {

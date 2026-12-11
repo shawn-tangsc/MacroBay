@@ -144,20 +144,32 @@ export async function runSquareHotTopicsPatrol(input: {
   askAgent: SquareHotTopicsAskPort
   now: () => string
   log?: LogPort
+  /**
+   * 这一轮本地分类模型不可用（处理层收的失败码）。这时榜单的重要性字段全缺席，
+   * 判不出值得深读的话题——不能把「没判」写成「没变化」，落 failure_code 让读者看得见。
+   */
+  localModelFailure?: 'model-off' | 'model-unavailable'
 }): Promise<SquareHotTopicsPatrolResult> {
   const at = input.now()
   const states = input.store.listTopicStates()
   const change = summarizeBoardChange(states, input.store.previousTopicUrls())
   const worthy = worthyTopics(states)
   if (!patrolNeeded(change, worthy)) {
+    const degraded = input.localModelFailure
     input.store.writePatrolRound({
       at,
       change,
       agentCalled: false,
-      postWorthySnapshot: postWorthySnapshotOf(states, (state) => state.postReason)
+      postWorthySnapshot: postWorthySnapshotOf(states, (state) => state.postReason),
+      ...(degraded === undefined ? {} : { failureCode: degraded })
     })
-    input.log?.('info', 'Square hot topics patrol', {
-      marker: 'mi.square-hot-topics.patrol', state: 'no-change', changed: false, worthy: worthy.length, called: false
+    input.log?.(degraded === undefined ? 'info' : 'warn', 'Square hot topics patrol', {
+      marker: 'mi.square-hot-topics.patrol',
+      state: degraded === undefined ? 'no-change' : 'degraded',
+      changed: false,
+      worthy: worthy.length,
+      called: false,
+      ...(degraded === undefined ? {} : { code: degraded })
     })
     return { change, worthy: worthy.length, called: false }
   }

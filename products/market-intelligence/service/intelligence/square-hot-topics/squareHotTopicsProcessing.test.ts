@@ -227,6 +227,8 @@ describe('热点线：纯文本多问、代码拼装', () => {
     const summary = await processSquareHotTopicsBatch({ store, askLocal: local, askAgent: agent, now: NOW })
 
     expect(summary).toMatchObject({ pending: 3, classified: 3, failed: 0 })
+    // 巡榜要靠这个信号把「没判」和「没变化」分开，所以它必须从这一层带出去。
+    expect(summary.localFailure).toBe('model-unavailable')
     expect(summary.partial).toBe(3)
     const a = store.listTopicStates().find((state) => state.slug === 'a')!
     expect(a.eventKind).toBeUndefined()

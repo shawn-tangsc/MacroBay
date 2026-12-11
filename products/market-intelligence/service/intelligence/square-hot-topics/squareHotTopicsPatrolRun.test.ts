@@ -76,6 +76,34 @@ describe('巡榜：无变化不叫申猴，有变化一轮只叫一次', () => {
     expect(round.failureCode).toBeUndefined()
   })
 
+  it('本地分类模型不可用：这一轮没判，落 failure_code 而不是「没变化」', async () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    store.replaceCapture(capture('2026-12-10T01:30:00.000Z', [{ rank: 1, tag: '#A', discussing: 100 }]))
+    store.replaceCapture(capture('2026-12-10T02:00:00.000Z', [{ rank: 1, tag: '#A', discussing: 100 }]))
+    const { ask, calls } = answerWith('不该被调用')
+    const result = await runSquareHotTopicsPatrol({
+      store,
+      askAgent: ask,
+      now: () => NOW,
+      localModelFailure: 'model-unavailable'
+    })
+    expect(result.called).toBe(false)
+    expect(calls).toHaveBeenCalledTimes(0)
+    const round = store.listPatrolRounds()[0]!
+    expect(round.agentCalled).toBe(false)
+    expect(round.failureCode).toBe('model-unavailable')
+    expect(round.interpretation).toBeUndefined()
+  })
+
+  it('本地模型可用时不落 failure_code（同一轮无变化）', async () => {
+    const store = createSquareHotTopicsStore(':memory:')
+    store.replaceCapture(capture('2026-12-10T01:30:00.000Z', [{ rank: 1, tag: '#A', discussing: 100 }]))
+    store.replaceCapture(capture('2026-12-10T02:00:00.000Z', [{ rank: 1, tag: '#A', discussing: 100 }]))
+    const { ask } = answerWith('不该被调用')
+    await runSquareHotTopicsPatrol({ store, askAgent: ask, now: () => NOW })
+    expect(store.listPatrolRounds()[0]!.failureCode).toBeUndefined()
+  })
+
   it('叫了申猴但没读出 → 落 failure_code，判读为空', async () => {
     const store = createSquareHotTopicsStore(':memory:')
     store.replaceCapture(capture('2026-12-10T01:30:00.000Z', [{ rank: 3, tag: '#A', discussing: 100 }]))

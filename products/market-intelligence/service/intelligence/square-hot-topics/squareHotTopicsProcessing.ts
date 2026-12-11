@@ -47,6 +47,12 @@ export type SquareHotTopicsProcessingSummary = Readonly<{
   failed: number
   partial: number
   interpreted: number
+  /**
+   * 这一轮本地分类模型的状态：只要有一问因 `model-off` / `model-unavailable` 失败就带上它。
+   * 巡榜靠它把「没判出来」和「榜单没变化」分开——本地模型挂了，重要性全缺席，
+   * 看起来就是「没有值得深读的话题」，那正是昨晚静默 9 小时的样子。
+   */
+  localFailure?: 'model-off' | 'model-unavailable'
 }>
 
 type SquareHotTopicsQuestionModel = 'local' | 'agent'
@@ -150,13 +156,22 @@ export async function processSquareHotTopicsBatch(input: {
   }
 
   const threshold = input.threshold ?? SQUARE_HOT_TOPICS_IMPORTANCE_THRESHOLD
+  // 本地模型的失败码只在处理层看得到（逐问结果），所以在这里收一次给巡榜用；成功不覆盖已记录的失败。
+  let localFailure: 'model-off' | 'model-unavailable' | undefined
+  const askLocalTracked: SquareHotTopicsAskPort = async (messages) => {
+    const result = await input.askLocal(messages)
+    if (!result.ok && localFailure === undefined && (result.code === 'model-off' || result.code === 'model-unavailable')) {
+      localFailure = result.code
+    }
+    return result
+  }
   let classified = 0
   let failed = 0
   let partial = 0
   let interpreted = 0
 
   for (const topic of pending) {
-    const outcome = await classifyTopic({ topic, askLocal: input.askLocal, askAgent: input.askAgent, ...(input.log === undefined ? {} : { log: input.log }) })
+    const outcome = await classifyTopic({ topic, askLocal: askLocalTracked, askAgent: input.askAgent, ...(input.log === undefined ? {} : { log: input.log }) })
     if (outcome === undefined) {
       input.store.markTopicClassifyFailed([topic.slug], 'classify-failed:no-output')
       failed += 1
@@ -207,5 +222,5 @@ export async function processSquareHotTopicsBatch(input: {
   input.log?.('info', 'Square hot topics classify', {
     marker: 'mi.square-hot-topics.classify', pending: pending.length, classified, failed, partial, interpreted
   })
-  return { pending: pending.length, classified, failed, partial, interpreted }
+  return { pending: pending.length, classified, failed, partial, interpreted, ...(localFailure === undefined ? {} : { localFailure }) }
 }

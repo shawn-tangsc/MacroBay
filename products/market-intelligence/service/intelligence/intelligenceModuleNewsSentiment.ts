@@ -197,7 +197,7 @@ export function createIntelligenceNewsSentiment(input: {
       // 第一段：本地分类/打分（封闭字段）。「为什么值得看」与三段解读不在这里逐条叫申猴——
       // 交给下面的巡榜一轮一次调用；这里给一个 not-requested 口，避免逐话题烧云端。
       const notRequested: SquareHotTopicsAskPort = async () => ({ ok: false, code: 'not-requested' })
-      await processSquareHotTopicsBatch({
+      const processed = await processSquareHotTopicsBatch({
         store: squareHotTopicsStore,
         askLocal,
         askAgent: notRequested,
@@ -205,11 +205,13 @@ export function createIntelligenceNewsSentiment(input: {
         log
       })
       // 第二段：巡榜（无变化且无值得深读 → 零调用，只落摘要；否则一轮一次申猴）。
+      // 本地模型这一轮不可用时把码带过去：那一行的判读是「没判」，不是「没变化」。
       await runSquareHotTopicsPatrol({
         store: squareHotTopicsStore,
         askAgent,
         now: () => new Date().toISOString(),
-        log
+        log,
+        ...(processed.localFailure === undefined ? {} : { localModelFailure: processed.localFailure })
       })
       // 第三段：每日三次综述（8/12/18，读者时区；按本地日期+时段去重、落库可读、不推送）。
       await runSquareHotTopicsDailySummary({

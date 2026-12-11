@@ -38,9 +38,11 @@ export type HotTopicsText = Readonly<{
   postWorthyEmpty: string
   postWorthyReason: string
   failurePrefix: string
+  degradedPrefix: string
   failureTimeout: string
   failureBudget: string
   failureUnavailable: string
+  failureModelOff: string
   failureEmpty: string
   failureOther: string
   dailyTodayTitle: string
@@ -100,6 +102,8 @@ export function hotTopicsFailureText(code: string | undefined, text: HotTopicsTe
   if (code === 'model-timeout') return text.failureTimeout
   if (code === 'budget' || code === 'model-budget-exhausted' || code === 'budget-exhausted') return text.failureBudget
   if (code === 'model-unavailable') return text.failureUnavailable
+  // 本地模型被关掉是「没启用」，不是「服务挂了」：读者看到的原因必须说对。
+  if (code === 'model-off') return text.failureModelOff
   if (code === 'invalid-output' || code === 'hot-topic-no-output' || code === 'empty-output') return text.failureEmpty
   return text.failureOther
 }
@@ -130,6 +134,10 @@ function roundSummary(round: HotTopicsPatrolRound, text: HotTopicsText): string 
 function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }) {
   const { round, text } = props
   const failure = hotTopicsFailureText(round.failureCode, text)
+  // 失败码优先于「没变化」：本地模型不可用那一轮根本没判，说成「榜单没变化」是假话。
+  const failureLine = failure === undefined
+    ? undefined
+    : `${round.agentCalled ? text.failurePrefix : text.degradedPrefix}${failure}`
   return (
     <div className="mi-hot-topics__detail">
       <section className="mi-hot-topics__section">
@@ -137,10 +145,10 @@ function RoundDetail(props: { round: HotTopicsPatrolRound; text: HotTopicsText }
         <p className="mi-hot-topics__change">{changeLine(round, text)}</p>
       </section>
       <section className="mi-hot-topics__section">
-        {!round.agentCalled
-          ? <p className="mi-hot-topics__muted">{text.noChange}</p>
-          : failure !== undefined
-            ? <p className="mi-hot-topics__failure" role="status">{text.failurePrefix}{failure}</p>
+        {failureLine !== undefined
+          ? <p className="mi-hot-topics__failure" role="status">{failureLine}</p>
+          : !round.agentCalled
+            ? <p className="mi-hot-topics__muted">{text.noChange}</p>
             : (
               <>
                 <h4>{text.interpretationTitle}</h4>
