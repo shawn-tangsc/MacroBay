@@ -149,6 +149,31 @@ export function parseGroupConclusion(text: string): string | undefined {
   return inner === '' ? undefined : inner.slice(0, GROUP_CONCLUSION_MAX_CHARS)
 }
 
+/**
+ * 轮询「发出去了吗」（2026-12-12：巳蛇写完自己发，没人取稿）。
+ * 群里只有两种终态：**已发出**、**没发出去：原因**；都还没有就只回 WAIT。
+ */
+export function publishPollQuestion(groupName: string): string {
+  return [
+    `群里「${groupName}」这一单发出去了吗？`,
+    '已发出 → 回一行 PUBLISHED:ok；没发出去 → 回一行 PUBLISHFAIL:<原因>；',
+    '两种情况都另回一行 <结论>…</结论> 与 STATE:（四态、竖线分隔）。',
+    '还没到那一步 → 只回 WAIT，并另回一行 LAST: <最后一条是谁说的> · <说了什么，20 字以内>；没人说过话就回 LAST: 无。',
+    '不要回稿子全文、不要复述过程。'
+  ].join('\n')
+}
+
+export function parsePublished(text: string): boolean {
+  return /(^|\n)\s*PUBLISHED:ok/u.test(text)
+}
+
+export function parsePublishFailure(text: string): string | undefined {
+  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => raw.startsWith('PUBLISHFAIL:'))
+  if (line === undefined) return undefined
+  const reason = line.slice('PUBLISHFAIL:'.length).trim()
+  return reason === '' ? '没发出去' : reason
+}
+
 export const RECEIPT_LABELS = ['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const
 export type ReceiptLabel = (typeof RECEIPT_LABELS)[number]
 export type ReceiptFields = Readonly<Partial<Record<ReceiptLabel, string>>>

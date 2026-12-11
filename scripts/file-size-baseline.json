@@ -26,6 +26,7 @@
   "platform/secrets/channels/encryptedChannelCredentialVault.ts": 851,
   "products/market-intelligence/contracts/dailyBriefing.ts": 647,
   "products/market-intelligence/contracts/intelligenceQueryContracts.ts": 443,
+  "products/market-intelligence/contracts/macro/marketCalendarQueryContracts.ts": 522,
   "products/market-intelligence/contracts/marketAnalysisContracts.ts": 687,
   "products/market-intelligence/desktop/features/industry/positioning/PositioningPanel.tsx": 489,
   "products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490,
@@ -33,12 +34,15 @@
   "products/market-intelligence/desktop/shared/ipc/marketAnalysisTimelineClient.ts": 244,
   "products/market-intelligence/service/bootstrap.ts": 658,
   "products/market-intelligence/service/intelligence/agent-capabilities/readCapabilitySchemas.ts": 644,
+  "products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts": 595,
+  "products/market-intelligence/service/intelligence/analysis/analysisOutputValidator.ts": 505,
   "products/market-intelligence/service/intelligence/application/intelligencePipeline.ts": 1144,
   "products/market-intelligence/service/intelligence/application/intelligenceSourcesService.ts": 687,
   "products/market-intelligence/service/intelligence/application/intelligenceTranslationService.ts": 680,
   "products/market-intelligence/service/intelligence/application/intelligenceWorkspaceQueries.ts": 936,
   "products/market-intelligence/service/intelligence/application/intelligenceWorkspaceStatus.ts": 483,
   "products/market-intelligence/service/intelligence/application/sourceCatalog.ts": 32,
+  "products/market-intelligence/service/intelligence/askbot/postWorkflow.ts": 525,
   "products/market-intelligence/service/intelligence/daily-briefing/dailyBriefAgentTurn.ts": 502,
   "products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingDocument.ts": 613,
   "products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingService.ts": 465,
@@ -47,8 +51,5 @@
   "products/market-intelligence/service/intelligence/jobs/registerMarketAnalysisRuntime.ts": 671,
   "products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.ts": 481,
   "products/market-intelligence/service/intelligence/public-query/marketAnalysisContextQuery.ts": 301,
-  "products/market-intelligence/service/intelligence/public-query/publicQueryService.ts": 950,
-  "products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts": 595,
-  "products/market-intelligence/service/intelligence/analysis/analysisOutputValidator.ts": 505,
-  "products/market-intelligence/contracts/macro/marketCalendarQueryContracts.ts": 522
+  "products/market-intelligence/service/intelligence/public-query/publicQueryService.ts": 950
 }

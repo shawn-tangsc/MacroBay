@@ -241,7 +241,13 @@ export const KICKOFF_REPLY_PREFIX = 'KICKOFF:'
  * 素材与问题**整段原样**贴过去：平台没有独立的「问题句」字段，从 goal 里拆问题就是拿句式猜结构；
  * 开场现在写死分工与「整篇回传」要求——群里自己写，工作流只等定稿（2026-12-11 结构改）。
  */
-export function buildGroupKickoffRequestGoal(input: Readonly<{ groupName: string; material: string }>): string {
+export function buildGroupKickoffRequestGoal(input: Readonly<{
+  groupName: string
+  material: string
+  /** 这一单的发布凭据：只有它能发出去（2026-12-12）。 */
+  orderPass?: string
+  requestKey?: string
+}>): string {
   const material = input.material.trim()
   const clipped = material.length > GROUP_KICKOFF_MATERIAL_MAX_CHARS
     ? `${material.slice(0, GROUP_KICKOFF_MATERIAL_MAX_CHARS)}\n[素材已截断]`
@@ -258,6 +264,15 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{ groupName: string
     '· 不能 → 在群里说「不能：原因」，并 @小道童 一句「本单终止」，然后所有人停止，不许再有人发言；',
     '· 能（回 能：快讯／深度／盘口）→ 才 @白鳞 出候选，往下走。',
     '分工：白鳞出 3 个观点候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审并定稿。',
+    ...(input.orderPass === undefined
+      ? []
+      : [
+          `这一单的发布凭据（只给巳蛇用，别外传）：${input.orderPass}`,
+          `单号：${input.requestKey ?? ''}`,
+          '最后一步（只由巳蛇做）：审完定稿后，直接调 publish_channel_post 发出去'
+            + '（requestKey、orderPass、title、body 原样），发完在群里说一句「已发出」或「没发出去：<原因>」。',
+          '不要再等任何人来取稿——你自己发。'
+        ]),
     '交接链（每一步完成都要 @ 下一位）：',
     '白鳞交候选后 @巳蛇；巳蛇选中并定身份/版面后 @对应写手；',
     '写手交正文后 @巳蛇；巳蛇审完定稿后 @小道童 通知取稿。',
@@ -324,13 +339,16 @@ export async function runGroupNotice(input: GroupRequestRunner & Readonly<{ grou
 }
 
 /** 群内开场（失败只记 `askbot-group-kickoff-failed`）。 */
-export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ groupName: string; material: string }>): Promise<Readonly<{
+export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ groupName: string; material: string; orderPass?: string }>): Promise<Readonly<{
   ok: boolean
   text: string
   chars: number
   code?: string
 }>> {
-  const goal = buildGroupKickoffRequestGoal({ groupName: input.groupName, material: input.material })
+  const goal = buildGroupKickoffRequestGoal({
+    groupName: input.groupName, material: input.material,
+    ...(input.orderPass === undefined ? {} : { orderPass: input.orderPass }), requestKey: input.requestKey
+  })
   const begin = input.now()
   try {
     const replied = input.overBudget()

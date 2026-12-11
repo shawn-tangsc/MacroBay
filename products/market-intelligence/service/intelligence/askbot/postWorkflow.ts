@@ -50,6 +50,7 @@ import {
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
 import { createGroupDissolver } from './postWorkflowDissolve'
+import { openPublishOrder, publishedResultOf, revokePublishOrder } from '@platform/desktop/main/composition/publishChannelPostTool'
 import { DRAFT_POLL_EXTRA_ATTEMPTS, DRAFT_POLL_INTERVAL_MS, DRAFT_POLL_MAX_ATTEMPTS, pollForDraft } from './postWorkflowFetch'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
@@ -108,6 +109,8 @@ export function createPostWorkflow(input: Readonly<{
   pollMaxAttempts?: number
   /** 解散撞配额时等一个窗口再重试一次（生产 60 秒；用例注入小值）。 */
   quotaWaitMs?: number
+  /** 巳蛇自己发（2026-12-12）：开单拿凭据、等群里「已发出」、不补发。默认关，旧链路不变。 */
+  selfPublish?: boolean
   /** 用例注入一张缺角色的表（验证「缺一个写手也照常建群」）；生产不传，走角色表本身。 */
   roles?: readonly AgentRole[]
   /** 任务群登记（第 1 段）：建群成功那一刻写一行，供 10 分钟扫描；不注入就不登记。 */
@@ -300,6 +303,8 @@ export function createPostWorkflow(input: Readonly<{
       ...(input.board?.listGroupNames === undefined ? {} : { takenNames: input.board.listGroupNames() })
     })
     const plannedGroupName = groupPlan.name
+    const selfPublish = input.selfPublish === true
+    const publishOrder = selfPublish ? openPublishOrder(context.requestKey) : undefined
     if (groupPlan.legacySkipped) console.warn('askbot-group-legacy-skip', { requestKey: context.requestKey, groupName: storedGroupName })
 
     // 收到那一刻先落一行（rev1）：殿上立刻有反应，不用先等初判那十几秒。写不进去只 warn，不阻断。
@@ -350,6 +355,7 @@ export function createPostWorkflow(input: Readonly<{
         await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock })
         const kickoff = await runGroupKickoff({
           requestKey: context.requestKey, groupName: parsed, material: context.goal,
+          ...(publishOrder === undefined ? {} : { orderPass: publishOrder.orderPass }),
           overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline,
           logStep, now: clock
         })
@@ -386,6 +392,7 @@ export function createPostWorkflow(input: Readonly<{
       waitMs,
       intervalMs: pollIntervalMs,
       maxAttempts: pollMaxAttempts,
+      ...(selfPublish ? { mode: 'publish' as const } : {}),
       extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
       quotaWaitMs,
       overBudget,
@@ -396,6 +403,24 @@ export function createPostWorkflow(input: Readonly<{
       })
     })
     groupConclusion = fetched.conclusion ?? groupConclusion
+    if (fetched.publishFailure !== undefined) {
+      await report('incomplete', `群里没发出去：${fetched.publishFailure}`, { keepGroup: true })
+      return
+    }
+    if (selfPublish && fetched.published === true) {
+      const done = publishedResultOf(context.requestKey)
+      const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+      const ok = done?.status === 'sent'
+      writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at })
+      logCost()
+      stopWatchdog()
+      return
+    }
+    if (selfPublish && fetched.published !== true) {
+      revokePublishOrder(context.requestKey)
+      await report('incomplete', '群里还没说「已发出」——工作流不补发', { keepGroup: true })
+      return
+    }
     const groupState = parseGroupState(fetched.lastText)
     if (!groupState.parsed) {
       console.warn(JSON.stringify({ marker: 'state-unparsed', requestKey: context.requestKey }))

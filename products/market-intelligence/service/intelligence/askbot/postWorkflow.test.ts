@@ -796,3 +796,38 @@ describe('轮询上限与改稿续命（2026-12-12 真机：改稿还在跑，5 
     expect(polls).toHaveLength(12)
   })
 })
+
+describe('巳蛇自己发（2026-12-12 最小可用：看到已发出就不再重复投递）', () => {
+  const publishOther = (reply: string) => (goal: string): OtherReply => {
+    const matched = /群名「([^」]+)」/u.exec(goal)
+    if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+    if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+    if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+    if (goal.includes('发出去了吗')) return { ok: true, text: reply, status: 'ok' }
+    return { ok: false, code: 'timeout' }
+  }
+
+  it('看到 PUBLISHED:ok：工作流不投递，殿上记成稿成功', async () => {
+    const { database, workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, publishOther('PUBLISHED:ok\n<结论>完成</结论>\nSTATE: 白鳞=done'))
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+
+    // 关键：巳蛇自己发了，工作流**一次都不许再投**（否则双发）。
+    expect(run.delivered).toHaveLength(0)
+    const row = database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
+    expect(row.status).toBe('succeeded')
+    expect(JSON.parse(String(row.payload_json)).summary).toContain('巳蛇自发布')
+    // 开场把发布凭据给了巳蛇：没有它调不动发布工具。
+    expect(run.askedOther.some((entry) => entry.goal.includes('publish_channel_post'))).toBe(true)
+  })
+
+  it('群里说「没发出去：原因」：判 incomplete、零投递、不补发', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, publishOther('PUBLISHFAIL:channel-disabled'))
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.delivered).toHaveLength(0)
+    expect(run.reported[0]!.detail).toContain('群里没发出去：channel-disabled')
+  })
+})

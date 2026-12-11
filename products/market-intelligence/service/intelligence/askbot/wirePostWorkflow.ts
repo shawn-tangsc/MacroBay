@@ -6,6 +6,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostWorkflow } from './postWorkflow'
+import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -34,7 +35,24 @@ export function wirePostWorkflow(input: Readonly<{
   registerTaskGroup?: Parameters<typeof createPostWorkflow>[0]['registerTaskGroup']
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
+  // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）。
+  setPublishChannelPostRecordHook((record) => {
+    if (board === undefined) return
+    const title = (record.body.split('\n')[0] ?? '').trim()
+    board.createPost({ id: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
+    board.appendVersion({
+      postId: record.requestKey, version: 1, title,
+      bodyJson: JSON.stringify({ paragraphs: record.body.split(/\n{2,}/u) }),
+      bodyText: record.body, contentHash: record.requestKey + ':' + record.at,
+      origin: 'writer', editor: 'writer'
+    })
+    board.appendAttempt({
+      postId: record.requestKey, version: 1, attemptedAt: record.at,
+      channelId: 'channel:enabled-targets', result: record.status === 'sent' ? 'sent' : 'unconfirmed', attemptNo: 1
+    })
+  })
   input.register('post', createPostWorkflow({
+    selfPublish: true,
     workLog: input.workLog,
     ...(board === undefined ? {} : { board }),
     ...(input.registerTaskGroup === undefined ? {} : { registerTaskGroup: input.registerTaskGroup })

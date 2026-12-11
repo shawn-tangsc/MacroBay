@@ -16,6 +16,7 @@ import type { McpHttpServerEvent, McpServerTool } from '../../../mcp/server'
 import { createBypassMcpProvider, type BypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { resolveBypassTools } from '../mcp/bypassToolCatalog'
 import { createAskBotPlatformTool } from './askBotPlatformTool'
+import { createPublishChannelPostTool } from './publishChannelPostTool'
 
 export function createBypassMcpToolsProvider(input: {
   log: (event: string, fields?: Record<string, unknown>) => void
@@ -26,13 +27,16 @@ export function createBypassMcpToolsProvider(input: {
 }): BypassMcpProvider {
   /** `ask_bot` 只建一次：它要 DSH 端口与频道投递，第一次列工具时才建。 */
   let askBotToolCache: McpServerTool | null = null
+  /** 巳蛇自己发帖：同一台服务；权限在工具里按单次凭据判。 */
+  let publishToolCache: McpServerTool | null = null
+  const publishTool = (): McpServerTool => (publishToolCache ??= createPublishChannelPostTool())
   const askBotTool = (): McpServerTool => {
     if (askBotToolCache === null) askBotToolCache = createAskBotPlatformTool({ log: input.log })
     return askBotToolCache
   }
   return createBypassMcpProvider({
     // `ask_bot` 就是这份清单里的一把工具：同一台服务、一次握手、一份配置。
-    resolveTools: () => resolveBypassTools({}, [askBotTool()]),
+    resolveTools: () => resolveBypassTools({}, [askBotTool(), publishTool()]),
     startServer: ({ tools, onEvent }) => input.startServer({ tools, onEvent }),
     stopServer: () => input.stopServer(),
     log: input.line

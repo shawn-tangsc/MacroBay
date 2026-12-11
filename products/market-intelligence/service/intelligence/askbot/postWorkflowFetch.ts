@@ -1,7 +1,10 @@
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
-import { DRAFT_POLL_WAIT_TOKEN, draftPollQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker } from './postWorkflowPrompts'
+import {
+  DRAFT_POLL_WAIT_TOKEN, draftPollQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker,
+  parsePublishFailure, parsePublished, publishPollQuestion
+} from './postWorkflowPrompts'
 
 /**
  * 轮询取稿（2026-12-12 真机：小道童**不会等**）。
@@ -38,6 +41,8 @@ export type DraftPollOutcome = Readonly<{
   /** 真问了几次（撞配额重问同一次不算新的一次）。 */
   attempts: number
   /** 群里有没有任何一个角色说过话：一直都没有 → 是「群里没动静」，不是取稿坏了。 */
+  published?: boolean
+  publishFailure?: string
   sawSpeaker: boolean
   /** 轮询期间群里出现过几次「要改／不过／返工」：这是改稿在推进，不是卡住。 */
   revisionRounds: number
@@ -54,6 +59,8 @@ export async function pollForDraft(input: Readonly<{
   waitMs: (ms: number) => Promise<void>
   intervalMs: number
   maxAttempts: number
+  /** 'publish'＝等群里「已发出」（乙路自发布）；缺省按取稿。 */
+  mode?: 'draft' | 'publish'
   /** 「要改／不过／返工」额外允许的次数（不占 maxAttempts）。 */
   extraAttempts: number
   quotaWaitMs: number
@@ -95,7 +102,7 @@ export async function pollForDraft(input: Readonly<{
     if (input.overBudget()) break
     attempts += 1
     const begin = input.now()
-    const goal = draftPollQuestion(input.groupName)
+    const goal = input.mode === 'publish' ? publishPollQuestion(input.groupName) : draftPollQuestion(input.groupName)
     let replied = await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
     if (!replied.ok && replied.code === 'quota-exceeded') {
       // 撞配额＝限速，不是失败：等一个窗口再问同一次，不抬限额。
@@ -111,6 +118,17 @@ export async function pollForDraft(input: Readonly<{
     lastText = replied.text
     lastSpeaker = parseLastSpeaker(lastText) ?? lastSpeaker
     conclusion = parseGroupConclusion(lastText) ?? conclusion
+    if (input.mode === 'publish') {
+      if (parsePublished(lastText)) {
+        input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+        return Object.freeze({ ...finish(), published: true })
+      }
+      const failed = parsePublishFailure(lastText)
+      if (failed !== undefined) {
+        input.onPoll({ attempt: attempts, outcome: 'none', chars: lastText.length, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+        return Object.freeze({ ...finish(), publishFailure: failed })
+      }
+    }
     const draft = parseFetchedDraft(lastText)
     if (draft !== undefined) {
       input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
