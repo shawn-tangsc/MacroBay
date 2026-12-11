@@ -117,18 +117,20 @@ export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<
     }
   })
   // 值班条（只读 channel_dispatch_runs）：时区由渲染层按读者设置传进来；读不到回 unavailable，渲染层整条不显示。
-  if (duty !== undefined) {
-    register(WORK_LOG_PRODUCT_ID, CHANNEL_DISPATCH_DUTY_METHOD, async (payload) => {
-      const timeZone = typeof (payload as { timeZone?: unknown } | null)?.timeZone === 'string'
-        ? String((payload as { timeZone: string }).timeZone)
-        : ''
-      if (timeZone.trim() === '') return { state: 'unavailable', reasonCode: 'timezone-missing' }
-      try {
-        return { state: 'available', duty: duty.summaryForDay({ timeZone }) }
-      } catch {
-        return { state: 'unavailable', reasonCode: 'dispatch-runs-unavailable' }
-      }
-    })
-  }
+  // **方法无条件注册**（2026-12-11）：manifest 基线里有它，少注册一条就是
+  // `product-runtime-method-baseline-mismatch`（expected=167 actual=166）——启动即崩。
+  // 端口没注入时回 unavailable，渲染层按「整条不显示」处理，不画半截。
+  register(WORK_LOG_PRODUCT_ID, CHANNEL_DISPATCH_DUTY_METHOD, async (payload) => {
+    const timeZone = typeof (payload as { timeZone?: unknown } | null)?.timeZone === 'string'
+      ? String((payload as { timeZone: string }).timeZone)
+      : ''
+    if (timeZone.trim() === '') return { state: 'unavailable', reasonCode: 'timezone-missing' }
+    if (duty === undefined) return { state: 'unavailable', reasonCode: 'dispatch-runs-unavailable' }
+    try {
+      return { state: 'available', duty: duty.summaryForDay({ timeZone }) }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'dispatch-runs-unavailable' }
+    }
+  })
 
 }
