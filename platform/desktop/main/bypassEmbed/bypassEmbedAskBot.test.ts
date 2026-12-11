@@ -468,12 +468,13 @@ describe('workflow 注册表', () => {
     })
     const outcome = await h.askBot.ask({ botName: '戌狗 · 合约赌坊', goal: 'x', workflow: 'with-source', requestKey: 'r-src' })
     expect(outcome).toMatchObject({ ok: true, accepted: true })
-    await vi.waitFor(() => expect(calls).toHaveLength(3))
+    // 第三次又投同一个 part（deliverable）→ 按「同一单同一 part 只投一次」被挡下（用户 2026-12-12）。
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
     expect(calls[0]).toEqual({ part: 'deliverable', source: { sourceType: 'agent-notify', sourceId: 'judgement-17:draft' } })
     // 一条消息一个 sourceId：第二节那条消息带自己的 id，谁也不覆盖谁。
     expect(calls[1]).toEqual({ part: 'failure', source: { sourceType: 'agent-notify', sourceId: 'judgement-17:failure' } })
-    // 不传 source：一个字段都不带（现状不变，不许补默认值）。
-    expect(calls[2]).toEqual({ part: 'deliverable' })
+    // 重复的 deliverable 没有第二次出口——这就是「同一条结果只投一次」的守卫。
+    expect(calls.map((call) => call.part)).toEqual(['deliverable', 'failure'])
   })
 
   it('同一个 sourceId 被两个 part 用上 → 记 ask-bot-source-collision（证据，不拦投递）', async () => {

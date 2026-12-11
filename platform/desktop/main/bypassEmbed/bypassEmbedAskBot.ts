@@ -320,8 +320,8 @@ export function createAskBot(deps: {
     })
     const caller = deps.callerContext?.(key) ?? null
     traceAskBotCaller(deps.log, { requestKey: key, caller, inFlightTurns: deps.inFlightTurnCount?.() ?? null })
-    /** 工作流成功投出去的段数：>0 表示读者已经收到了，这一轮该静默。 */
-    let deliveredParts = 0
+    let deliveredParts = 0 // >0 表示读者已收到，这一轮该静默
+    const deliveredPartKeys = new Set<string>() // 同一单同 part 只投一次
     /** 这一单里 sourceId → 第一次用它的 part（只用来发现「一个 id 被两段用了」）。 */
     const sourceUse = new Map<string, string>()
     const context: AskBotWorkflowContext = {
@@ -345,14 +345,14 @@ export function createAskBot(deps: {
       }),
       deliver: async (text, part = 'deliverable', source) => {
         if (deps.deliverAsync === undefined) return { ok: false as const, code: 'deliver-unavailable' }
+        if (deliveredPartKeys.has(part)) { traceAskBotDeliver(deps.log, { requestKey: key, part, code: 'deliver-duplicate' }); return { ok: false as const, code: 'deliver-duplicate' } }
         if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
           // 不许猜频道：产品要投，但我们不知道它从哪个对话来。
           traceAskBotDeliver(deps.log, { requestKey: key, part, code: 'caller-context-missing' })
           return { ok: false as const, code: 'caller-context-missing' }
         }
-        // source 原样下传：裁剪、补前缀、换名都会让产品按它反查不到自己的那一条。
+        // source 原样下传；同一 sourceId 被两个 part 用上只记证据、不拦投递。
         if (source !== undefined) {
-          // 只观察不拦：同一 sourceId 被两个 part 用上时，投递层会当「已发过」，第二条静默不发。
           const firstPart = sourceUse.get(source.sourceId)
           if (firstPart === undefined) sourceUse.set(source.sourceId, part)
           else if (firstPart !== part) {
@@ -363,7 +363,7 @@ export function createAskBot(deps: {
         }
         const delivered = await deps.deliverAsync({ text, requestKey: key, part, ...(source === undefined ? {} : { source }) })
         traceAskBotDeliver(deps.log, { requestKey: key, part, ...(delivered.ok ? {} : { code: delivered.code }) })
-        if (delivered.ok) deliveredParts += 1
+        if (delivered.ok) { deliveredParts += 1; deliveredPartKeys.add(part) }
         return delivered
       },
       reportFailure: async (reason) => {
