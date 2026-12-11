@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './worklogFacts'
+import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
 import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type ZodiacActorKey } from '../../../contracts/workLog'
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 import type { WorkLogStore } from './workLogStore'
