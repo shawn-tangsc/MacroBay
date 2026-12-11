@@ -25,7 +25,7 @@ export type NewsSentimentInvokeText = StructuredModelInvocationService['invokeTe
  * `news-field-v1`，分不出某一天的分布是旧标尺还是新标尺跑出来的。以后每次动题面都 bump。
  * （`isCurrent` 不比这个值，所以 bump 不会把历史行变成待判。）
  */
-export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v2'
+export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v3'
 
 /** 整块 JSON 那一支的尝试次数（154 §7.1：一次调用 + 一次重试）。 */
 const MAX_ATTEMPTS_PER_ITEM = 2

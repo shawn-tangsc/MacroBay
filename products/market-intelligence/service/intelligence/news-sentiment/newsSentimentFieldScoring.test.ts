@@ -884,29 +884,21 @@ describe('受众标签（开放文本）与结论句形状', () => {
     expect(failed.ok && failed.audience).toBeUndefined()
   })
 
-  it('深读闸题面：四条同时满足 + 必须点名说不清的问题 + 不值得清单（字面断言）', () => {
-    // 2026-12-10 三条判据升级率 39%，2026-12-11 实测仍 57%（307/535）——几乎等于没过滤。
-    // 收紧成四条：把「涉及主流资产」改成「直接影响」，并要求它点名那个说不清的问题。
-    expect(DEEP_READ_SYSTEM).toContain('四条')
-    expect(DEEP_READ_SYSTEM).toContain('同时满足')
-    expect(DEEP_READ_SYSTEM).toContain('直接影响 BTC/ETH 的价格或资金流')
-    expect(DEEP_READ_SYSTEM).toContain('只是提到这些名词不算')
-    expect(DEEP_READ_SYSTEM).toContain('必须看数据才能定的具体问题')
-    expect(DEEP_READ_SYSTEM).toContain('点不出来就回「否」')
+  it('深读闸题面：默认否 + 必须答出影响谁/多大/改什么决定（字面断言）', () => {
+    // 2026-12-11 两次放水：三条判据 57%、四条判据 86%（7 条样本）。看真库的「是」，
+    // 理由全是「是否会导致…」「需进一步分析」——含糊被当成了理由。改成默认否 + 量级 + 具体决定。
+    expect(DEEP_READ_SYSTEM).toContain('默认答案是「否」')
+    expect(DEEP_READ_SYSTEM).toContain('影响谁：具体到 BTC/ETH 的价格或资金流')
+    expect(DEEP_READ_SYSTEM).toContain('影响多大：答得出量级')
+    expect(DEEP_READ_SYSTEM).toContain('答不出量级就回「否」')
+    expect(DEEP_READ_SYSTEM).toContain('会改变什么决定：答得出一个具体决定')
+    expect(DEEP_READ_SYSTEM).toContain('这类含糊说法**不算理由**')
     expect(DEEP_READ_SYSTEM).toContain('科普与入门')
-    expect(DEEP_READ_SYSTEM).toContain('例行公告与产品更新')
-    expect(DEEP_READ_SYSTEM).toContain('纯观点预测与名人表态')
     expect(DEEP_READ_SYSTEM).toContain('已经给出结论的通稿')
-    expect(DEEP_READ_SYSTEM).toContain('不需要任何数字验证')
-    expect(DEEP_READ_SYSTEM).toContain('30 字')
-    // 反向：不许退回「三条」或「涉及主流资产或一大群读者」这种放水口径。
+    expect(DEEP_READ_SYSTEM).toContain('必须带上第二句里的量级')
+    // 反向：不许退回「四条同时满足」或「涉及主流资产或一大群读者」的放水口径。
     expect(DEEP_READ_SYSTEM).not.toContain('影响面涉及主流资产或一大群读者')
-    // 2026-12-11 真库反例（当天被判成「是」的四条真实标题）：抽象描述不管用，得有能对号入座的例子。
-    expect(DEEP_READ_SYSTEM).toContain('Jim Cramer Says Market Negativity')
-    expect(DEEP_READ_SYSTEM).toContain('Richmond Fed President')
-    expect(DEEP_READ_SYSTEM).toContain('Anthropic to Join Russell Indexes')
-    expect(DEEP_READ_SYSTEM).toContain('Long-Delayed Farm Bill')
-    expect(DEEP_READ_SYSTEM).not.toContain('三条')
+    expect(DEEP_READ_SYSTEM).not.toContain('四条**同时满足**')
   })
 
   it('深读答案解析：是/否/中英都收；认不出就是 unanswered（不是 no）', () => {
