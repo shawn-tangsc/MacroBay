@@ -156,6 +156,11 @@ describe('来源展示名跟随语言', () => {
     expect(sourceDisplayNameFor('binance-square-news', 'en-US')).toBe('Binance Square news')
   })
 
+  it('中英两侧都不能互串：英文界面不许读中文短名', () => {
+    expect(sourceDisplayNameFor('binance-square-news', 'en-US')).toBe('Binance Square news')
+    expect(sourceDisplayNameFor('okx-latest-announcements', 'zh-CN')).toBe('OKX 公告')
+  })
+
   it('没有中文短名的源回落英文名，不回落成 id', () => {
     const withoutZh = listIntelligenceSourceDefinitions().find(
       (source) => (source.displayNameZh ?? '').length === 0 && source.visibility !== 'hidden'

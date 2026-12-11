@@ -433,8 +433,8 @@ it('推送来源写人话：`binance-square-news` 必须显示成展示名，绝
     })
     const notice = notifyAnalysisConclusion.mock.calls[0]![0] as { bodyByLanguage?: Record<string, string> }
     const push = notice.bodyByLanguage?.['zh-CN'] ?? ''
-    // 展示名来自注册表（`getIntelligenceSourceDefinition().displayName`）。
-    expect(push).toContain('Binance Square news')
+    // 展示名来自注册表；中文界面读中文短名（2026-12-11 用户截图：推送里不该是英文名）。
+    expect(push).toContain('币安广场')
     // 内部 id 一个字符都不许上屏。
     expect(push).not.toContain('binance-square-news')
   } finally {
@@ -480,7 +480,7 @@ it('推送正文就是五段模板：段 1 用事件时间，没写就不说（�
   // 没有事件时间：不许出现「未写明」这种话，也不许把发布时刻顶上；那一行只剩来源。
   expect(withoutEventTime).not.toContain('未写明')
   expect(withoutEventTime).not.toContain('未提供')
-  expect(withoutEventTime.split('\n')[1]).toBe('Binance Square news')
+  expect(withoutEventTime.split('\n')[1]).toBe('币安广场')
   expect(withoutEventTime).not.toContain('09-25')
   // 五段标题按口径顺序出现（段 1 在没有时间时整段不出现）。
   const order = ['发生了什么', '影响哪个市场', '我的判断'].map(title => withoutEventTime.indexOf(title))
