@@ -417,6 +417,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('身份句说「我是谁」，开头的心情说')
     // 2026-12-11：传导从两态扩成三态（有／推演型／无），并补「缺读数先确认没取」与「判不清问辰龙一次」。
     // 断言避开会重复的「推演型」「这一跳是推的」。
+    // 2026-12-11 用户：地缘/主权债/能源三类不许以「没直接提到币」拒稿，按推演型写链条。
+    expect(write).toContain('不许以「离币远」拒稿')
+    expect(write).toContain('影响不确定」也算合格')
+    expect(write).toContain('事件 → 中间变量 → 对币的影响')
     expect(write).toContain('最后一跳缺读数')
     expect(write).toContain('没取就写「缺读数」＝不合格')
     expect(write).toContain('传导判不清 → 问辰龙一次')
