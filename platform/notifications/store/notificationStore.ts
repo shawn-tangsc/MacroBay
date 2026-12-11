@@ -128,6 +128,8 @@ export function normalizeNotificationRecord(value: unknown): NotificationRecord 
         ? (candidate.safeMetadata as Record<string, unknown>)
         : undefined,
     occurrenceCount: typeof candidate.occurrenceCount === 'number' ? Math.max(1, candidate.occurrenceCount) : 1,
+    // 报警恢复时间（2026-12-12）：不抄就会在每次启动的归一化里丢掉「已恢复」。
+    ...(typeof candidate.clearedAt === 'string' ? { clearedAt: candidate.clearedAt } : {}),
     collapsedCount:
       typeof candidate.collapsedCount === 'number' && candidate.collapsedCount > 0
         ? Math.floor(candidate.collapsedCount)

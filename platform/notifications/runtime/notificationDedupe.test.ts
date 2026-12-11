@@ -12,7 +12,7 @@ import { findActiveDuplicate } from './notificationDedupe'
  */
 const request: NotificationRequest = {
   owner: 'platform',
-  sourceId: 'source',
+  sourceId: 'platform.job.failed-terminal',
   titleKey: 'notification.taskFailed.title',
   severity: 'warning',
   priority: 'normal',

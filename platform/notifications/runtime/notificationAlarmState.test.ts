@@ -74,6 +74,23 @@ function createHarness() {
   return { runtime, pushes, records: () => state.records }
 }
 
+describe('alarm identity includes the event type', () => {
+  it('treats two events sharing one dedupe key as two alarms, and clears only the named one', () => {
+    const base = {
+      id: 'a1', owner: 'platform', sourceId: 's', delivery: {}, titleKey: 't', severity: 'warning',
+      priority: 'low', channels: [], state: 'unread', actions: [], occurrenceCount: 1,
+      createdAt: '2026-12-11T20:00:00.000Z', updatedAt: '2026-12-11T20:00:00.000Z'
+    } as never
+    const failed = { ...(base as object), id: 'a1', eventTypeId: 'source-failed', dedupeKey: 'source:1' } as never
+    const stale = { ...(base as object), id: 'a2', eventTypeId: 'source-stale', dedupeKey: 'source:1' } as never
+    // 同一个 dedupeKey、两个事件：清「停更」不许把「连续失败」也标掉。
+    const cleared = clearAlarm([failed, stale], { eventTypeId: 'source-stale', dedupeKey: 'source:1', now: '2026-12-11T21:00:00.000Z' })
+    expect(cleared.effect).toBe('cleared')
+    expect((cleared.records[0] as { clearedAt?: string }).clearedAt).toBeUndefined()
+    expect((cleared.records[1] as { clearedAt?: string }).clearedAt).toBe('2026-12-11T21:00:00.000Z')
+  })
+})
+
 describe('alarm state, not a message stream', () => {
   it('keeps one alarm and pushes once for fifty repeats', async () => {
     const harness = createHarness()
@@ -93,7 +110,7 @@ describe('alarm state, not a message stream', () => {
       actions: [], dedupeKey: 'alarm:provider-x', occurrenceCount: 1,
       createdAt: '2026-12-11T20:00:00.000Z', updatedAt: '2026-12-11T20:00:00.000Z'
     } as never
-    const healed = clearAlarm([alarm], { dedupeKey: 'alarm:provider-x', now: '2026-12-11T20:00:30.000Z' })
+    const healed = clearAlarm([alarm], { eventTypeId: 'e', dedupeKey: 'alarm:provider-x', now: '2026-12-11T20:00:30.000Z' })
     expect(healed.effect).toBe('debounced')
     expect(healed.records).toHaveLength(0)
     expect(ALARM_DEBOUNCE_MS).toBe(60_000)
@@ -106,7 +123,7 @@ describe('alarm state, not a message stream', () => {
       actions: [], dedupeKey: 'alarm:provider-x', occurrenceCount: 1,
       createdAt: '2026-12-11T20:00:00.000Z', updatedAt: '2026-12-11T20:00:00.000Z'
     } as never
-    const cleared = clearAlarm([alarm], { dedupeKey: 'alarm:provider-x', now: '2026-12-11T21:00:00.000Z' })
+    const cleared = clearAlarm([alarm], { eventTypeId: 'e', dedupeKey: 'alarm:provider-x', now: '2026-12-11T21:00:00.000Z' })
     expect(cleared.effect).toBe('cleared')
     expect(cleared.records).toHaveLength(1)
     expect((cleared.records[0] as { clearedAt?: string }).clearedAt).toBe('2026-12-11T21:00:00.000Z')

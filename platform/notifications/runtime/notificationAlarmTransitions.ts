@@ -58,7 +58,7 @@ export function applyAlarmClear(input: {
 }): { records: NotificationRecord[]; effect: 'cleared' | 'debounced' | 'none' } {
   const dedupeKey = clearTargetOf(input)
   if (dedupeKey === null) return { records: [...input.records], effect: 'none' }
-  return clearAlarm(input.records, { dedupeKey, now: input.now })
+  return clearAlarm(input.records, { eventTypeId: input.entry!.clears!.eventTypeId, dedupeKey, now: input.now })
 }
 
 /** 抑制诊断：说清被哪条根源压住，便于排查「为什么这条没上手机」。 */

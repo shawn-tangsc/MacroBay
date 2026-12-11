@@ -13,6 +13,17 @@ import type { NotificationRecord } from '../contracts/notificationContracts'
 export const ALARM_DEBOUNCE_MS = 60_000
 
 /** 这条记录算不算「仍在发生的报警」：有记录、且没有 `clearedAt`。 */
+/**
+ * 报警身份＝`<eventTypeId>:<dedupeKey>`（2026-12-12，架构师指出的缺陷）。
+ *
+ * 只比 `dedupeKey` 不行：`sourceIssue` 给「连续失败」和「停更」产出的是**同一个键**，
+ * 于是从属报警会被当成重复吞掉；清位也可能清到另一条事件上。
+ * 身份只有这一处定义，`dedupeKey` 仍是键模板产出的东西。
+ */
+export function alarmIdentityOf(record: Pick<NotificationRecord, 'eventTypeId' | 'dedupeKey'>): string {
+  return `${record.eventTypeId}:${record.dedupeKey ?? ''}`
+}
+
 export function isActiveAlarm(record: NotificationRecord): boolean {
   return record.clearedAt === undefined
 }
@@ -23,9 +34,10 @@ export function isActiveAlarm(record: NotificationRecord): boolean {
  */
 export function clearAlarm(
   records: readonly NotificationRecord[],
-  input: { dedupeKey: string; now: string; debounceMs?: number }
+  input: { eventTypeId: string; dedupeKey: string; now: string; debounceMs?: number }
 ): { records: NotificationRecord[]; effect: 'cleared' | 'debounced' | 'none' } {
-  const index = records.findIndex((record) => record.dedupeKey === input.dedupeKey && record.clearedAt === undefined)
+  const identity = `${input.eventTypeId}:${input.dedupeKey}`
+  const index = records.findIndex((record) => alarmIdentityOf(record) === identity && record.clearedAt === undefined)
   if (index < 0) return { records: [...records], effect: 'none' }
   const alarm = records[index]!
   const age = Date.parse(input.now) - Date.parse(alarm.createdAt)

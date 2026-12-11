@@ -50,6 +50,7 @@ import { createNotificationStoreCache } from './notificationStoreCache'
 import { decideSubmitQuota } from './notificationSubmitQuota'
 import { discardOverCap } from './notificationDailyCapDiscard'
 import { alarmVarsOf, applyAlarmClearRecords, prepareAlarmTransitions } from './notificationAlarmTransitions'
+import { composeAlarmClearSurface } from './notificationAlarmClearSurface'
 import { centerAdmissionFromCatalog } from '../contracts/notificationCenterAdmission'
 import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
@@ -468,6 +469,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       }, 'self-test')
     },
 
+    ...composeAlarmClearSurface({ load, exclusive, persistWithDiagnostics, notifyChanged, catalog: deps.catalog ?? { get: () => undefined }, now: nowIso }),
     ...composeNotificationReadSurface({
       load,
       exclusive,

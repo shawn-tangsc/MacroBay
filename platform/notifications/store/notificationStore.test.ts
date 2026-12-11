@@ -58,6 +58,8 @@ describe('归一化：写进去的契约字段必须读得回来', () => {
   // `Required<NotificationRecord>`：契约加字段时**编译期**就逼着这里补上，夹具不会悄悄落后于契约。
   const FULL: Required<NotificationRecord> = {
     id: 'notification-edition-1',
+    // 2026-12-12 契约新增：报警恢复时间（没有它＝仍在发生）。
+    clearedAt: '2026-11-23T13:00:00.000Z',
     owner: 'product' as const,
     productId: 'market-intelligence',
     sourceId: 'market-intelligence.briefing.ready',

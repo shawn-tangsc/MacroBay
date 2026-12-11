@@ -210,35 +210,31 @@ describe('notification runtime submit', () => {
     expect(state().records[0]?.delivery.toast).toBeUndefined()
   })
 
-  it('T27: merges two event types under one key, keeping title/actions of the first and body of the latest', async () => {
+  it('T27: keeps two event types apart even when their key text is identical', async () => {
     const { runtime, state } = createRuntime()
     const first = await runtime.submit(
       request({ eventTypeId: 'platform.merge-a', dedupeVars: { builder: 'template', vars: { id: 'x' } } })
     )
     expect(first.kind).toBe('accepted')
 
+    // 2026-12-12：身份＝事件类型＋键。两条不同事件即使键字面相同，也不是同一条报警——
+    // 过去的跨事件合并会把从属报警吞掉（`sourceIssue` 的两个事件共用一眼相同的键）。
     const second = await runtime.submit(
       request({ eventTypeId: 'platform.merge-b', dedupeVars: { builder: 'template', vars: { id: 'x' } } })
     )
-    expect(second).toMatchObject({
-      kind: 'merged',
-      occurrenceCount: 1,
-      mergedEventTypes: ['platform.merge-a', 'platform.merge-b']
-    })
-    expect(state().records).toHaveLength(1)
-    const record = state().records[0]
-    expect(record.titleKey).toBe('notification.taskFailed.title')
-    expect(record.bodyKey).toBe('notification.test.body')
+    expect(second.kind).toBe('accepted')
+    expect(state().records).toHaveLength(2)
   })
 
-  it('T28: a later submission without a body keeps the existing body', async () => {
+  it('T28: a later submission of the same event keeps the existing body', async () => {
     const { runtime, state } = createRuntime()
     await runtime.submit(
       request({ eventTypeId: 'platform.merge-b', dedupeVars: { builder: 'template', vars: { id: 'y' } } })
     )
     await runtime.submit(
-      request({ eventTypeId: 'platform.merge-c', dedupeVars: { builder: 'template', vars: { id: 'y' } } })
+      request({ eventTypeId: 'platform.merge-b', dedupeVars: { builder: 'template', vars: { id: 'y' } } })
     )
+    expect(state().records).toHaveLength(1)
     expect(state().records[0].bodyKey).toBe('notification.test.body')
   })
 
