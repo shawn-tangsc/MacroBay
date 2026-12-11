@@ -1,0 +1,79 @@
+import { createHash } from 'node:crypto'
+
+import type { PublishBoardRecorder } from './postWorkflow'
+import type { ReceiptFields } from './postWorkflowPrompts'
+
+/**
+ * 投递成功后的三行留痕（`publish_post` / `publish_post_version` / `publish_delivery_attempt`）。
+ *
+ * 从 `postWorkflow.ts` 抽出来只为体积（那个文件到过 514 行、超 500 门禁）。
+ * 两条边界原样搬过来：**投递成功后才写**；写失败**不影响已经投出去的稿**——只记一行
+ * `askbot-record-absent` 日志，不重投、不撤回。
+ */
+export function writeDeliveredRows(input: Readonly<{
+  board: PublishBoardRecorder
+  requestKey: string
+  channelId: string
+  groupName?: string
+  groupFallback: 0 | 1
+  at: number
+  title: string
+  body: string
+  paragraphs: readonly string[]
+  segments: readonly Readonly<{ segment: string; start: number; end: number }>[]
+  overLength: boolean
+  style: string
+  styleDefaulted: boolean
+  personaSentencePos: number
+  personaText: string
+  writerId?: string
+  writerFallback: 0 | 1
+  receipt: ReceiptFields
+}>): void {
+  const fields = input.receipt
+  const at = input.at
+  const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
+  try {
+    try {
+      input.board.createPost({
+        id: input.requestKey, state: 'published', originKind: 'reader',
+        ...(input.groupName === undefined ? {} : { groupName: input.groupName }),
+        groupFallback: input.groupFallback, now: at
+      })
+    } catch (error) {
+      if (!String(error).includes('UNIQUE constraint failed')) throw error
+    }
+    input.board.appendVersion({
+      postId: input.requestKey,
+      version: 1,
+      title: input.title,
+      bodyJson: JSON.stringify({ paragraphs: input.paragraphs }),
+      bodyText: input.body,
+      contentHash: sha256Hex(input.body),
+      segmentPositionsJson: JSON.stringify({
+        segments: input.segments, overLength: input.overLength, length: input.body.length,
+        style: input.style, styleDefaulted: input.styleDefaulted
+      }),
+      personaSentencePos: input.personaSentencePos,
+      personaText: fields['身份'] ?? input.personaText,
+      ...(input.writerId === undefined ? {} : { writer: input.writerId }),
+      writerFallback: input.writerFallback,
+      ...(fields['判断'] === undefined ? {} : { judgment: fields['判断'] }),
+      ...(fields['爆点'] === undefined ? {} : { hookPoint: fields['爆点'] }),
+      ...(fields['失效条件'] === undefined ? {} : { invalidation: fields['失效条件'] }),
+      ...(fields['依据'] === undefined ? {} : { opinionSourceJson: JSON.stringify({ text: fields['依据'] }) }),
+      ...(fields['反证'] === undefined ? {} : { counterEvidenceJson: JSON.stringify({ text: fields['反证'] }) }),
+      origin: 'writer',
+      editor: 'writer',
+      now: at
+    })
+    input.board.appendAttempt({
+      postId: input.requestKey, version: 1, attemptedAt: at, channelId: input.channelId, result: 'sent', attemptNo: 1
+    })
+  } catch (error) {
+    console.warn(JSON.stringify({
+      marker: 'askbot-record-absent', requestKey: input.requestKey, status: 'delivered', record: 'absent',
+      message: error instanceof Error ? error.message : String(error)
+    }))
+  }
+}

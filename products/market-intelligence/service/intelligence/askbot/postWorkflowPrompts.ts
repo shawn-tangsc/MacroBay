@@ -1,8 +1,10 @@
 /**
- * 成稿工作流的**提示词与解析器**（2026-12-11 从 `postWorkflow.ts` 抽出来：主文件到 549 行、超 500 门禁）。
+ * 成稿工作流的**提示词与解析器**（纯函数：拼问句、按标记行拆段、按固定标签拆回执）。
  *
- * 这些都是纯函数：拼问句、按标记行拆段、按固定标签拆回执。它们与「流程怎么跑」不是一件事，
- * 抽出来之后主文件只留编排，解析器可以单独测。
+ * 2026-12-11 效率口径（用户：效率质量要平衡、还有成本）：
+ * - **五问不动**：初判＋版面 / 白鳞候选 / 选观点 / 写手六段 / 审稿＋核数＋回执；
+ * - **输入瘦身**：只有第一问带全文素材，后续各问带**一次生成、后续复用**的精简版；
+ * - 省时间只能省在「重复搬运」，不能省在「判断」上（多选一、真派写手、审稿核数一个都不砍）。
  */
 import type { PostStyle } from './postWorkflow'
 
@@ -15,51 +17,98 @@ export const STYLE_GUIDE: Readonly<Record<PostStyle, string>> = Object.freeze({
 
 const STYLE_BY_WORD: Readonly<Record<string, PostStyle>> = Object.freeze({ 快讯: 'qinglin', 深度: 'molin', 盘口: 'jinlin' })
 
-export function parseStyleAnswer(answer: string): Readonly<{ style?: PostStyle; reason?: string }> {
-  const lines = answer.split('\n')
-  const style = STYLE_BY_WORD[(lines[0] ?? '').trim()]
-  const reason = lines.slice(1).join('\n').trim()
+/**
+ * 初判＋版面合成一问（两个判断本来就是同一件事的两面）。
+ * 回执形状：`能：快讯／深度／盘口`，或 `不能：哪条没过＋原因`。
+ */
+export const GATE_STYLE_QUESTION = '这一单能不能写？能就只回一行「能：快讯」或「能：深度」或「能：盘口」（选一个）；不能就回「不能：哪条没过＋一句原因」。只看两件事：① 有没有一个让人想点开的点；② 这个点对目标读者有没有钱上的价值（读完他知道该拿钱怎么办）。不要写成稿。'
+
+/** 解析初判回执：**以「能」开头**才算过；版面词取不到按快讯并记 `styleDefaulted`。 */
+export function parseGateAndStyle(answer: string): Readonly<{
+  allowed: boolean
+  reason?: string
+  style: PostStyle
+  styleDefaulted: boolean
+}> {
+  const text = answer.trim()
+  const firstLine = (text.split('\n')[0] ?? '').trim()
+  const allowed = firstLine.startsWith('能')
+  const word = /快讯|深度|盘口/u.exec(text)?.[0]
+  const style = word === undefined ? undefined : STYLE_BY_WORD[word]
   return Object.freeze({
-    ...(style === undefined ? {} : { style }),
-    ...(reason === '' ? {} : { reason })
+    allowed,
+    ...(allowed ? {} : { reason: text }),
+    style: style ?? 'qinglin',
+    styleDefaulted: style === undefined
   })
 }
 
-export const RECEIPT_LABELS = ['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const
-export type ReceiptLabel = (typeof RECEIPT_LABELS)[number]
-export type ReceiptFields = Readonly<Partial<Record<ReceiptLabel, string>>>
+/** 白鳞：3 个候选（多选一是「不写报告」的关键，不许巳蛇自己憋一个就写）。 */
+export const CANDIDATES_QUESTION = '给这一单 3 个观点候选，只要候选、不要写稿。每个一行，格式「候选N：观点一句话｜依据（可核的事实或读数，带出处）｜按这个观点读者的钱该怎么办」。三个要不一样，不排序、不推荐。'
 
-const WRITER_MARKERS = ['事实', '观点', '预判', '钩子'] as const
-
-/** 派写手：**一次调用要四段**（分四次会被 ASK_BOT_TARGET_LIMIT=3/60s 挡掉第 4 次）。 */
-export function writerPrompt(goal: string, style: PostStyle): string {
+/** 巳蛇选一个并写卡：观点＋2–3 条论证＋顺序（全篇的承重墙）。 */
+export function pickQuestion(candidates: string): string {
   return [
-    `这条帖子要写成四段。素材与意图：「${goal}」`,
-    `写法：${STYLE_GUIDE[style]}`,
-    '按下面四个标记行分段，每段只写那一段，不要标题、身份句、回执、过程或署名：',
-    '[[事实]]',
-    '（一句新闻＋关键数字，数字带出处与时点）',
-    '[[观点]]',
-    '（一句判断＋一句为什么）',
-    '[[预判]]',
-    '（倾向＋接下来看哪个可核的点；无传导就写值得盯哪个节点）',
-    '[[钩子]]',
-    '（一个二选一问题，落在读者身上；不喊单）'
+    '从下面三个候选里挑一个，只写一张卡、不写正文：',
+    '观点：一句话',
+    '论证：2–3 条，每条一行',
+    '顺序：先说哪条、后说哪条（一行）',
+    '',
+    '候选：',
+    candidates.trim()
   ].join('\n')
 }
 
-/** 拆四段：标记行必须四个都在且每段非空，否则 `null`（走保底）。 */
-export function parseWriterSegments(text: string): Readonly<{
+/** 精简版上限（用户：后续各问带 ≤300 字，不再重贴全文）。 */
+export const SMALL_INPUT_MAX_CHARS = 300
+
+/**
+ * 后续各问带的**精简版**：一次生成、后续复用，**不许每问重新总结**（那会更慢、也更贵）。
+ * 平台今天只能给到「素材标题＋goal 原文」，所以这里做的是**截断**而不是总结——
+ * 拿不到结构化摘要就不假装总结。
+ */
+export function compactMaterial(input: Readonly<{ goal: string; materialTitle?: string }>): string {
+  const title = input.materialTitle?.trim() ?? ''
+  const body = input.goal.trim()
+  const budget = Math.max(0, SMALL_INPUT_MAX_CHARS - (title === '' ? 0 : title.length + 1))
+  const clipped = body.length > budget ? `${body.slice(0, budget)}…` : body
+  return title === '' ? clipped : `${title}\n${clipped}`
+}
+
+const WRITER_MARKERS = ['标题', '身份', '事实', '观点', '预判', '钩子'] as const
+export type WriterSegments = Readonly<{
+  title: string
+  identity: string
   fact: string
   opinion: string
   forecast: string
   hook: string
-}> | null {
+}>
+
+/** 派写手：**一次调用要六段**（标题与身份句也归写手，巳蛇不代笔）。 */
+export function writerPrompt(goal: string, style: PostStyle, card: string): string {
+  return [
+    `这条帖子按下面这张卡写。素材与意图：「${goal}」`,
+    `观点卡：${card.trim()}`,
+    `写法：${STYLE_GUIDE[style]}`,
+    '按下面六个标记行分段，每段只写那一段：',
+    '[[标题]]（情绪冲击＋核心事件，≤20 个汉字，不加引号或标签）',
+    '[[身份]]（一句第一人称处境：关心这条的人里的一员，不写头衔）',
+    '[[事实]]（一句新闻＋关键数字，数字带出处与时点）',
+    '[[观点]]（一句判断＋一句为什么）',
+    '[[预判]]（倾向＋接下来看哪个可核的点；无传导就写值得盯哪个节点）',
+    '[[钩子]]（一个二选一问题，落在读者身上；不喊单）',
+    '不要写回执、过程、署名或任何别的段。'
+  ].join('\n')
+}
+
+/** 拆六段：标记行必须六个都在且每段非空，否则 `null`（走保底）。 */
+export function parseWriterSegments(text: string): WriterSegments | null {
   const found: Partial<Record<(typeof WRITER_MARKERS)[number], string[]>> = {}
   let current: (typeof WRITER_MARKERS)[number] | undefined
   for (const raw of text.split('\n')) {
     const line = raw.trim()
-    const match = /^\[\[(事实|观点|预判|钩子)\]\]$/u.exec(line)
+    const match = /^\[\[(标题|身份|事实|观点|预判|钩子)\]\]$/u.exec(line)
     if (match?.[1] !== undefined) {
       current = match[1] as (typeof WRITER_MARKERS)[number]
       found[current] = []
@@ -69,13 +118,41 @@ export function parseWriterSegments(text: string): Readonly<{
   }
   const parts = WRITER_MARKERS.map((marker) => (found[marker] ?? []).join('\n').trim())
   if (parts.some((part) => part === '')) return null
-  return Object.freeze({ fact: parts[0]!, opinion: parts[1]!, forecast: parts[2]!, hook: parts[3]! })
+  return Object.freeze({
+    title: parts[0]!, identity: parts[1]!, fact: parts[2]!, opinion: parts[3]!, forecast: parts[4]!, hook: parts[5]!
+  })
 }
 
 /**
- * 回执按**固定标签行**拆（`爆点：` 等）。没有这些标签 → `parsed:false`，调用方整段进 processText
- * 并记 `receipt-unparsed`；**不猜**。
+ * 审稿＋数字校核＋回执，**一次问清**（过程并入这里，不再单问一次）。
+ * 第一行固定给结论，代码只认「结论：不发」这一种显式否决——其余一律照发（审稿是模型判断，不是代码卡）。
  */
+export function reviewQuestion(body: string): string {
+  return [
+    '这是这一单的成稿：',
+    body,
+    '',
+    '交三样，按顺序：',
+    '1. 第一行固定写「结论：可发」，或「结论：不发：原因」。按八条判据判（数据对不对、观点与事实有没有关、有没有废话、有没有起伏），只判不改写。',
+    '2. 数字校核清单：稿里每个数字与引语一条，格式「数字：X｜出处：Y｜时点：Z」，只报不改；查不到的写「查不到」。',
+    '3. 回执六项，固定标签行：爆点：／判断：／依据：／反证：／失效条件：／身份：'
+  ].join('\n')
+}
+
+/** 审稿结论：只把「结论：不发」当显式否决；没写结论不拦（不拿形状卡内容）。 */
+export function parseReviewVerdict(answer: string): Readonly<{ deliverable: boolean; reason?: string }> {
+  const firstLine = (answer.trim().split('\n')[0] ?? '').trim()
+  const match = /^结论[：:]\s*不发[：:]?\s*(.*)$/u.exec(firstLine)
+  if (match === null) return Object.freeze({ deliverable: true })
+  const reason = (match[1] ?? '').trim()
+  return Object.freeze({ deliverable: false, ...(reason === '' ? {} : { reason }) })
+}
+
+export const RECEIPT_LABELS = ['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const
+export type ReceiptLabel = (typeof RECEIPT_LABELS)[number]
+export type ReceiptFields = Readonly<Partial<Record<ReceiptLabel, string>>>
+
+/** 回执按固定标签行拆；没有标签 → `parsed:false`，调用方整段进 processText 并记 `receipt-unparsed`。 */
 export function parseReceipt(text: string): Readonly<{ fields: ReceiptFields; parsed: boolean }> {
   const fields: Partial<Record<ReceiptLabel, string>> = {}
   let current: ReceiptLabel | undefined
@@ -93,37 +170,10 @@ export function parseReceipt(text: string): Readonly<{ fields: ReceiptFields; pa
   return Object.freeze({ fields: Object.freeze(fields), parsed: Object.keys(fields).length > 0 })
 }
 
-// 问句常量也属于「提示词」，与解析器住在一起（主文件只留编排；这里 re-export 给调用方，import 路不变）。
+export const FULL_MATERIAL_LABEL = '——以上是这一单的全部材料。'
+export const COMPACT_MATERIAL_LABEL = '——以上是这一单的精简版（全文见第一问）。'
 
-/**
- * Q0 闸＝**初判**（用户 2026-12-11 定）：要判的是两件事——有没有爆点、对这个读者有没有钱上的价值。
- * 问句不写清这两条，它不知道该判什么；但**回答仍只认一个「能」字**（白名单判据不变，不读散文）。
- */
-export const GATE_QUESTION = '这一单能不能出稿？只看两件事：① 有没有一个让人想点开的点；② 这个点对目标读者有没有钱上的价值（读完他知道该拿钱怎么办）。两条都过就只回一个「能」字；否则回「不能：哪条没过＋一句原因」。不要写成稿。'
-
-/** Q0.5：版面由巳蛇（主编）自己定，不用触发源给。第一行回写法词，第二行写一句为什么。 */
-export const STYLE_QUESTION = '这条用哪种写法？第一行只回一个词：快讯／深度／盘口；第二行写一句为什么。'
-
-export const QUESTION_TITLE = '只写这篇帖子的标题一行：情绪冲击＋核心事件，≤20 个汉字；不要写正文、不要加引号或标签。'
-
-export const QUESTION_IDENTITY = '只写一句第一人称处境：这条新闻的关心者中的一员，一句话，不写头衔、不写自我介绍。'
-
-const QUESTION_FACT = '只写事实段：一句新闻＋关键数字，每个数带出处与时点；不写观点。'
-
-const QUESTION_OPINION = '只写观点段：一句判断＋一句为什么，不写小标题。'
-
-const QUESTION_FORECAST = '只写预判段：倾向＋接下来看哪个可核的点；无传导就写值得盯哪个节点。'
-
-const QUESTION_HOOK = '只写钩子：一个二选一问题，落在读者身上（手上的币、要不要动）；不喊单。'
-
-export const QUESTION_RECEIPT = '交回执六项，每行一条，必须是这些开头的六行：爆点：／判断：／依据：／反证：／失效条件：／身份：。只进记录，不进正文。'
-
-export const QUESTION_PROCESS = '把判断过程单独交我一份，只进记录、不进正文；没有就回空。'
-
-/**
- * 每一问都带同一段上下文：goal 原文（含平台拼好的素材块）＋当前这一问。
- * 多问分段之后每问都是孤立问题——不带上下文，模型不知道「这一单」是什么（真机 14:51 因此拒稿）。
- */
-export function withContext(goal: string, question: string): string {
-  return `${goal}\n\n——以上是这一单的全部材料。\n\n${question}`
+/** 一问一前缀：`<材料>\n\n<标签>\n\n<当前这一问>`。第一问传全文，后续传精简版。 */
+export function withContext(material: string, question: string, label: string = FULL_MATERIAL_LABEL): string {
+  return `${material}\n\n${label}\n\n${question}`
 }
