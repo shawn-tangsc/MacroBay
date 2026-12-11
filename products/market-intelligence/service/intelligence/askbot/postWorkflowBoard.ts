@@ -28,6 +28,8 @@ export function writeDeliveredRows(input: Readonly<{
   personaText: string
   writerId?: string
   writerFallback: 0 | 1
+  /** 群里每个角色的进度（STATE 行解析结果）；没给就不写这个键。 */
+  groupState?: readonly Readonly<{ name: string; status: string }>[]
   receipt: ReceiptFields
 }>): void {
   const fields = input.receipt
@@ -52,7 +54,8 @@ export function writeDeliveredRows(input: Readonly<{
       contentHash: sha256Hex(input.body),
       segmentPositionsJson: JSON.stringify({
         segments: input.segments, overLength: input.overLength, length: input.body.length,
-        style: input.style, styleDefaulted: input.styleDefaulted
+        style: input.style, styleDefaulted: input.styleDefaulted,
+        ...(input.groupState === undefined ? {} : { groupState: input.groupState })
       }),
       personaSentencePos: input.personaSentencePos,
       personaText: fields['身份'] ?? input.personaText,

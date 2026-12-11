@@ -44,24 +44,58 @@ export function parseGateAndStyle(answer: string): Readonly<{
 }
 
 /**
- * 等群里交定稿的那一问（唯一的长调用，300 秒）。
- * 只要**整篇**：第一行标题，空一行，正文；写不出来只回一行「没有稿」。
+ * 取稿那一问（唯一的长调用，300 秒）。取稿人是**小道童一卦**：它在群里、能读群聊；
+ * 向巳蛇要稿只会拿到它私聊里那份空档案（两份独立档案，2026-12-11 验过）。
+ *
+ * 定稿必须包在 `<稿>…</稿>` 里：这是**形状**判据——只有标记里的东西才叫稿；
+ * 过程复述、解释、「已完成」都过不了（不是靠读句子猜）。
  */
-export const FINAL_POST_QUESTION = [
-  '群里这一单写完没有？',
-  '写完了：把「标题＋正文整篇」原样回给我——第一行标题，空一行，下面正文；不要解释、不要加标记、不要再改一个字。',
-  '没写完或写不出来：只回一行「没有稿」。'
-].join('\n')
+export const FETCH_OPEN = '<稿>'
+export const FETCH_CLOSE = '</稿>'
+
+export function draftFetchQuestion(groupName: string): string {
+  return [
+    `把「${groupName}」这个群里，这一单的最终定稿原样回给我。`,
+    `格式：第一行写 ${FETCH_OPEN}，第二行起是标题＋整篇正文，最后一行写 ${FETCH_CLOSE}；稿子一个字都不要改。`,
+    '另外回一行机器可读进度（只列这单涉及的人，值只有 pending／doing／done／failed；一行、竖线分隔、拿不准写 pending、不许编）：',
+    'STATE: 白鳞=done|巳蛇=doing|墨鳞=doing|巳蛇审=pending',
+    '只要定稿，不要解释、不要复述过程。群里还没有定稿就只回「没有稿」。'
+  ].join('\n')
+}
+
+/** 拿回来的算不算稿：必须在 `<稿>` 标记里，且里面至少两行、不短于 60 字。 */
+export function parseFetchedDraft(text: string): string | undefined {
+  const open = text.indexOf(FETCH_OPEN)
+  const close = text.indexOf(FETCH_CLOSE)
+  if (open < 0 || close <= open) return undefined
+  const inner = text.slice(open + FETCH_OPEN.length, close).trim()
+  if (inner.length < 60) return undefined
+  const lines = inner.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+  return lines.length >= 2 ? inner : undefined
+}
+
+export type GroupStateStatus = 'pending' | 'doing' | 'done' | 'failed'
+export type GroupStateMember = Readonly<{ name: string; status: GroupStateStatus }>
+
+const GROUP_STATE_STATUSES: readonly GroupStateStatus[] = ['pending', 'doing', 'done', 'failed']
 
 /**
- * 「拿回来的算不算一篇稿」——只判**形状**，不判内容（内容由巳蛇在群里定）：
- * 至少两行（标题＋正文）且去空白后不短于 80 字。一句「已完成」「没有稿」都过不了。
+ * 群里每个角色的进度（用户 2026-12-11：谁在干什么、流转到哪一步，要同步到平台）。
+ * **只认以 STATE: 开头的整行**；值不在四态里的**归一成 pending**（不判失败）；解析不出就算没给。
+ * 边界：这只是给人看的进度，**不许拿它判这单能不能发**（发不发只看有没有稿）。
  */
-export function looksLikePost(text: string): boolean {
-  const trimmed = text.trim()
-  if (trimmed.length < 60) return false
-  const lines = trimmed.split('\n').map((line) => line.trim()).filter((line) => line !== '')
-  return lines.length >= 2
+export function parseGroupState(text: string): Readonly<{ members: readonly GroupStateMember[]; parsed: boolean }> {
+  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => raw.startsWith('STATE:'))
+  if (line === undefined) return Object.freeze({ members: Object.freeze([]), parsed: false })
+  const members: GroupStateMember[] = []
+  for (const part of line.slice('STATE:'.length).split('|')) {
+    const [rawName, rawStatus] = part.split('=')
+    const name = (rawName ?? '').trim()
+    if (name === '') continue
+    const status = (rawStatus ?? '').trim() as GroupStateStatus
+    members.push(Object.freeze({ name, status: GROUP_STATE_STATUSES.includes(status) ? status : 'pending' }))
+  }
+  return Object.freeze({ members: Object.freeze(members), parsed: members.length > 0 })
 }
 
 export const RECEIPT_LABELS = ['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const

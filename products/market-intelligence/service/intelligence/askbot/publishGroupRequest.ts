@@ -57,14 +57,36 @@ export function groupMemberNames(input?: Readonly<{
   return Object.freeze({ names: Object.freeze(names), missing: Object.freeze(missing) })
 }
 
-export function groupNameOf(requestKey: string): string {
-  return `一帖·${requestKey}`
+export const GROUP_NAME_PREFIX = '写帖·'
+export const GROUP_NAME_TITLE_MAX_CHARS = 12
+
+/** 标题里只留中文（去书名号、标点、英文括号内容）——群名里不许有编号或英文长串。 */
+function chineseTitleOf(title: string): string {
+  return (title.match(/[\u4e00-\u9fa5]+/gu) ?? []).join('')
+}
+
+/** 兜底用「标的＋时分」；拿不到标的就只写时分（群名里不出现 id）。 */
+function clockOf(now: number): string {
+  const date = new Date(now)
+  const hh = String(date.getHours()).padStart(2, '0')
+  const mm = String(date.getMinutes()).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
+/**
+ * 群名只写「这单在写什么」，全中文，**不许出现 requestKey、uuid、英文长串**（用户 2026-12-11）。
+ * 顺序：有中文标题 → `写帖·<标题中文前 12 字>`；否则 `写帖·<HH:MM>`。
+ * 建群时算一次、存进 `group_name`，解散时用存下的那个名字（不重算，避免两次不一致）。
+ */
+export function buildGroupName(input: Readonly<{ materialTitle?: string; now: number }>): string {
+  const zh = chineseTitleOf(input.materialTitle?.trim() ?? '').slice(0, GROUP_NAME_TITLE_MAX_CHARS)
+  return zh === '' ? `${GROUP_NAME_PREFIX}${clockOf(input.now)}` : `${GROUP_NAME_PREFIX}${zh}`
 }
 
 /** 请主 Bot 建群的那一句（目标按**角色全名**解析：小道童一卦；成员全部点名）。 */
-export function buildGroupRequestGoal(requestKey: string, members: readonly string[]): string {
+export function buildGroupRequestGoal(groupName: string, members: readonly string[]): string {
   return [
-    `请建一个群聊：群名「${groupNameOf(requestKey)}」，你当管理员，群成员：${members.join('、')}。`,
+    `请建一个群聊：群名「${groupName}」，你当管理员，群成员：${members.join('、')}。`,
     `建好后只回一行：${GROUP_REPLY_PREFIX}<群名>。不要解释、不要写别的。`
   ].join('\n')
 }

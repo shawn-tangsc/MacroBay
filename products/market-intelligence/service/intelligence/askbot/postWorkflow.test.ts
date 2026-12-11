@@ -6,10 +6,10 @@ import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { createWorkLogStore } from '../store/workLogStore'
 import {
-  FINAL_POST_QUESTION, GATE_STYLE_QUESTION, createPostWorkflow, looksLikePost, parseGateAndStyle
+  GATE_STYLE_QUESTION, createPostWorkflow, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState
 } from './postWorkflow'
 import {
-  GROUP_NOTICE, buildGroupKickoffRequestGoal, groupMemberNames, parseGroupReply
+  GROUP_NOTICE, buildGroupKickoffRequestGoal, buildGroupName, groupMemberNames, parseGroupReply
 } from './publishGroupRequest'
 
 /**
@@ -30,17 +30,18 @@ function seededBoard() {
 const title = '量子偷币 21 秒，机器一台都没有'
 const paragraph = '谷歌那份论文估计 21 秒能找回私钥，机器今天不存在。抗量子已经是机构入场券，拿 SOL 的人该先护住长期仓位。'
 const postText = `${title}\n\n${paragraph}`
-const groupName = '一帖·liuyao-post-1'
+const groupName = buildGroupName({ materialTitle: title, now: 1_000 })
+const postReply = '<稿>\n' + postText + '\n</稿>\nSTATE: 白鳞=done|巳蛇=done|墨鳞=done'
 
 type OtherReply = { ok: true; text: string; status: 'ok' | 'empty' } | { ok: false; code: string }
 
-const isFinalAsk = (goal: string): boolean => goal.includes('群里这一单写完没有')
+const isFinalAsk = (goal: string): boolean => goal.includes('最终定稿原样回给我')
 
 function defaultOther(goal: string): OtherReply {
   if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
   if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
   if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
-  if (isFinalAsk(goal)) return { ok: true, text: postText, status: 'ok' }
+  if (isFinalAsk(goal)) return { ok: true, text: postReply, status: 'ok' }
   if (goal.includes('请解散群聊')) return { ok: true, text: `DISSOLVE:${groupName}`, status: 'ok' }
   return { ok: false, code: 'timeout' }
 }
@@ -96,8 +97,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(contentCalls(asked, askedOther)).toBe(2)
     const finalAsk = askedOther.find((entry) => isFinalAsk(entry.goal))
     expect(finalAsk, '等定稿').toBeDefined()
-    expect(finalAsk!.botName).toBe('巳蛇 · 审稿发帖')
-    expect(finalAsk!.goal).toContain(FINAL_POST_QUESTION)
+    expect(finalAsk!.botName).toBe('小道童一卦')
+    expect(finalAsk!.goal).toContain(draftFetchQuestion(groupName))
 
     // 群里四问不再由工作流问：没有任何写手提示词、没有候选问题。
     for (const entry of askedOther) expect(entry.goal).not.toContain('[[标题]]')
@@ -118,9 +119,15 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(costLog, '成本日志').toBeDefined()
     expect(costLog!.fields.calls).toBe(2)
     expect(costLog!.fields.estimated).toBe(true)
+    const fetchLog = logged.find((item) => item.fields.step === 'draft-fetch')
+    expect(fetchLog!.fields.stateMembers).toBe(3)
+    const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { groupState: Array<{ name: string; status: string }> }
+    expect(positions.groupState).toEqual([
+      { name: '白鳞', status: 'done' }, { name: '巳蛇', status: 'done' }, { name: '墨鳞', status: 'done' }
+    ])
 
     const steps = new Set(logged.map((item) => item.fields.step))
-    for (const step of ['group-create', 'group-notice', 'group-kickoff', '初判+版面', '等定稿', 'group-dissolve']) {
+    for (const step of ['group-create', 'group-notice', 'group-kickoff', '初判+版面', 'draft-fetch', 'group-dissolve']) {
       expect(steps.has(step), step).toBe(true)
     }
 
@@ -288,16 +295,53 @@ describe('初判与定稿的形状判据', () => {
     expect(GATE_STYLE_QUESTION).toContain('不要回「能：推演型」')
   })
 
-  it('定稿形状：一句「没有稿」「已完成」都不算稿；标题＋正文才算', () => {
-    expect(looksLikePost('没有稿')).toBe(false)
-    expect(looksLikePost('已完成')).toBe(false)
-    expect(looksLikePost('写完了，你看看')).toBe(false)
-    expect(looksLikePost(postText)).toBe(true)
+  it('取稿形状：只有 <稿> 标记里的才算稿；过程复述、「没有稿」都不算', () => {
+    expect(parseFetchedDraft('没有稿')).toBeUndefined()
+    expect(parseFetchedDraft('完成了：白鳞给了三个候选，巳蛇选了第二个，墨鳞写了正文，巳蛇审了两遍。')).toBeUndefined()
+    expect(parseFetchedDraft('<稿>\n只有一行\n</稿>')).toBeUndefined()
+    expect(parseFetchedDraft(postReply)).toBe(postText)
   })
 
-  it('等定稿问句只认整篇：标题＋正文原样，写不出只回「没有稿」', () => {
-    expect(FINAL_POST_QUESTION).toContain('标题＋正文整篇')
-    expect(FINAL_POST_QUESTION).toContain('没有稿')
+  it('取稿问句：点名群名、要 <稿> 整篇、附 STATE 进度行，且不出现内部编号', () => {
+    const question = draftFetchQuestion(groupName)
+    expect(question).toContain(groupName)
+    expect(question).toContain('<稿>')
+    expect(question).toContain('STATE:')
+    expect(question).not.toContain('liuyao')
+  })
+})
+
+describe('群内进度（STATE）', () => {
+  it('四态以外的值归一成 pending；没有 STATE 行就是没给', () => {
+    const state = parseGroupState('STATE: 白鳞=done|巳蛇=working|墨鳞=doing')
+    expect(state.parsed).toBe(true)
+    expect(state.members).toEqual([
+      { name: '白鳞', status: 'done' }, { name: '巳蛇', status: 'pending' }, { name: '墨鳞', status: 'doing' }
+    ])
+    expect(parseGroupState('没有这一行').parsed).toBe(false)
+  })
+
+  it('没有 STATE 行也照常投递，只记一条 state-unparsed', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(line) }) as never
+    try {
+      const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+      const { ctx, delivered } = context(['能：快讯'], {}, (goal) => {
+        if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+        if (goal.includes('群公告设为') || goal.includes('发一条开场')) return { ok: true, text: 'OK', status: 'ok' }
+        if (isFinalAsk(goal)) return { ok: true, text: `<稿>\n${postText}\n</稿>`, status: 'ok' }
+        if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
+        return { ok: false, code: 'timeout' }
+      })
+      await workflow(ctx as never)
+      expect(delivered).toHaveLength(1)
+      expect(warns.join('\n')).toContain('state-unparsed')
+    } finally {
+      console.warn = original
+    }
   })
 })
 
@@ -307,10 +351,13 @@ describe('群回执与开场', () => {
     expect(parseGroupReply('我建好了，群名是 GROUP:一帖·abc')).toBeNull()
   })
 
-  it('建群请求带六位成员与群公告全文', () => {
+  it('建群请求带六位成员与群公告全文；群名可读、不含内部编号', () => {
     const names = groupMemberNames().names
     expect(names).toHaveLength(6)
     expect(GROUP_NOTICE).toContain('本群只为这一单')
+    expect(groupName.startsWith('写帖·')).toBe(true)
+    expect(groupName).toContain('量子偷币')
+    for (const fragment of ['liuyao', 'post', '-2026']) expect(groupName).not.toContain(fragment)
   })
 
   it('开场写死分工与回传要求：群里写完，整篇回传', () => {

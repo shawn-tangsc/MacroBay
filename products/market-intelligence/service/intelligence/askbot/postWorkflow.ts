@@ -4,8 +4,8 @@ import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/ma
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 import { POST_FINAL_POST_TIMEOUT_MS, POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
 import {
-  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, parseGroupReply,
-  runGroupKickoff, runGroupNotice
+  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupName, buildGroupRequestGoal, groupMemberNames,
+  parseGroupReply, runGroupKickoff, runGroupNotice
 } from './publishGroupRequest'
 
 import { type AgentRole } from '../../../contracts/agentRoles'
@@ -37,9 +37,9 @@ export const POST_WORKFLOW_MAX_ASKS = 13
 
 // 提示词与解析器搬到 postWorkflowPrompts（主文件只留编排）；这里再导出，调用方 import 不变。
 import {
-  FINAL_POST_QUESTION, GATE_STYLE_QUESTION, looksLikePost, parseGateAndStyle, withContext
+  GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState, withContext
 } from './postWorkflowPrompts'
-export { FINAL_POST_QUESTION, GATE_STYLE_QUESTION, looksLikePost, parseGateAndStyle, withContext }
+export { GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState, withContext }
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
 import { postFailureSummary, postObjectOf, postRecordOf, postSuccessSummary } from './postWorkflowRecord'
@@ -305,6 +305,11 @@ export function createPostWorkflow(input: Readonly<{
     // 同一 requestKey 只建一次：重放时先读已落库的 group_name。
     let groupName: string | undefined = input.board?.getPost?.(context.requestKey)?.groupName
     groupNameForCleanup = groupName
+    // 群名只算一次（有中文标题＝写帖·标题前 12 字；否则 写帖·HH:MM）——建群、取稿、解散都用这一个。
+    const plannedGroupName = buildGroupName({
+      ...(materialTitle === undefined ? {} : { materialTitle }),
+      now: clock()
+    })
     let groupFallback: 0 | 1 = 0
     if (groupName === undefined) {
       const begin = clock()
@@ -312,7 +317,7 @@ export function createPostWorkflow(input: Readonly<{
       for (const agentId of members.missing) {
         console.warn('askbot-group-member-unmapped', { requestKey: context.requestKey, agentId })
       }
-      const groupGoal = buildGroupRequestGoal(context.requestKey, members.names)
+      const groupGoal = buildGroupRequestGoal(plannedGroupName, members.names)
       const created = overBudget()
         ? { ok: false as const, code: 'budget-exceeded' }
         : await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: groupGoal }))
@@ -342,23 +347,33 @@ export function createPostWorkflow(input: Readonly<{
 
 
 
-    // 等群里交定稿：唯一的长调用（300 秒，平台内层上限），**不重问**（重问＝双倍成本）。
-    lastStep = '等定稿'
-    const finalGoal = withContext(context.goal, FINAL_POST_QUESTION)
+    // 取稿：唯一的长调用（300 秒，平台内层上限），**不重问**（重问＝双倍成本）。
+    // 取稿人是**小道童一卦**（在群里、能读群聊）；向巳蛇要只会拿到它私聊里那份空档案。
+    lastStep = 'draft-fetch'
+    const finalGoal = withContext(context.goal, draftFetchQuestion(groupName ?? plannedGroupName))
     const finalBegin = clock()
     const returned = overBudget()
       ? { ok: false as const, code: 'budget-exceeded' }
-      : await withFinalDeadline(context.askOther({ botName: context.botName, goal: finalGoal }))
+      : await withFinalDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: finalGoal }))
     cost.calls += 1
     cost.inputChars += finalGoal.length
     if (returned.ok) cost.outputChars += returned.text.length
-    logStep('等定稿', finalGoal.length, returned.ok ? returned.status : `other:${returned.code}`, clock() - finalBegin)
+    // 群里每个角色的进度（给人看的状态，不参与「这单能不能发」的判断）。
+    const groupState = parseGroupState(returned.ok && returned.status === 'ok' ? returned.text : '')
+    if (!groupState.parsed) {
+      console.warn(JSON.stringify({ marker: 'state-unparsed', requestKey: context.requestKey }))
+    }
+    log('ask-bot-post-step', {
+      requestKey: context.requestKey, step: 'draft-fetch', chars: finalGoal.length,
+      outcome: returned.ok ? returned.status : `other:${returned.code}`, ms: clock() - finalBegin,
+      stateMembers: groupState.members.length
+    })
     if (!returned.ok) {
       await report(returned.code === 'timeout' ? 'timeout' : 'target-unavailable')
       return
     }
-    const finalText = returned.status === 'ok' ? returned.text.trim() : ''
-    if (!looksLikePost(finalText)) {
+    const finalText = returned.status === 'ok' ? parseFetchedDraft(returned.text) : undefined
+    if (finalText === undefined) {
       await report('incomplete', '群里没交回一篇完整的稿')
       return
     }
@@ -398,6 +413,7 @@ export function createPostWorkflow(input: Readonly<{
         personaSentencePos: titleLine.length + 1,
         personaText: '',
         writerFallback: 0,
+        ...(groupState.parsed ? { groupState: groupState.members } : {}),
         receipt: {}
       })
     }

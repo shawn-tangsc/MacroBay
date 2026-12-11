@@ -4,7 +4,7 @@ import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 
 import {
   GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
-  buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, groupNameOf,
+  buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames,
   parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply
 } from './publishGroupRequest'
 
@@ -22,11 +22,30 @@ describe('一帖一群：请求与回执', () => {
       '小道童一卦', '巳蛇 · 新闻编辑部', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'
     ])
     expect(missing).toEqual([])
-    const goal = buildGroupRequestGoal('liuyao-post-1', names)
-    expect(groupNameOf('liuyao-post-1')).toBe('一帖·liuyao-post-1')
-    expect(goal).toContain('一帖·liuyao-post-1')
+    const groupName = buildGroupName({ materialTitle: '矿企抛售 75,941 枚 BTC', now: 1_000 })
+    const goal = buildGroupRequestGoal(groupName, names)
+    expect(goal).toContain(groupName)
     for (const name of names) expect(goal).toContain(name)
     expect(goal).toContain('GROUP:<群名>')
+  })
+
+  it('群名只写「这单在写什么」：中文标题取前 12 字，纯英文/无标题用时分兜底', () => {
+    const chinese = buildGroupName({ materialTitle: '矿企抛售 75,941 枚 BTC，价格跌了', now: Date.parse('2026-12-11T14:15:00Z') })
+    expect(chinese.startsWith('写帖·')).toBe(true)
+    expect(chinese).toContain('矿企抛售')
+    for (const fragment of ['liuyao', 'post', '-2026']) expect(chinese).not.toContain(fragment)
+    expect(chinese).toMatch(/^[\u4e00-\u9fa5A-Z0-9· ：]+$/u)
+
+    const english = buildGroupName({ materialTitle: 'MARA sells BTC', now: Date.parse('2026-12-11T14:15:00Z') })
+    expect(english).toMatch(/^写帖·\d{2}:\d{2}$/u)
+    expect(english).not.toContain('MARA')
+
+    const none = buildGroupName({ now: Date.parse('2026-12-11T14:15:00Z') })
+    expect(none).toMatch(/^写帖·\d{2}:\d{2}$/u)
+    expect(none.length).toBeLessThanOrEqual(20)
+
+    const long = buildGroupName({ materialTitle: '这是一个非常非常长的标题一二三四五六七八九十甲乙丙丁', now: 1_000 })
+    expect(long.length).toBeLessThanOrEqual(15)
   })
 
   it('角色表缺一个写手：其余成员照给、缺的记下来（不拦建群）', () => {
