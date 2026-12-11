@@ -54,7 +54,15 @@ const EMPTY: WorkLogFeedState = Object.freeze({
   activity: null
 })
 
-/** 按 `work_key` 就地替换（新行赢），整体按 `seq` 倒序——最近发生的在前。 */
+/**
+ * 按 `work_key` 就地替换（新行赢），整体**按发生时刻倒序**（同一时刻按 `seq` 倒序）——
+ * 最近发生的在前。
+ *
+ * 为什么不是按 `seq`：`seq` 是写入顺序，不是发生顺序。2026-12-11 真机就是这一条被打破的：
+ * 卯兔 20:00 那行是补记（写入晚，seq 更大），申猴 21:16 那批更早写进库——按 seq 排，20:00 会
+ * 插到 21:16 上面。读者要的是时间轴，所以以 `occurredAt` 为第一键；同一时刻再用 seq 定先后
+ * （补记与原始行同秒时，后写的那条在后）。
+ */
 export function mergeWorkLogItems(
   current: readonly WorkLogListItem[],
   incoming: readonly WorkLogListItem[]
@@ -62,7 +70,18 @@ export function mergeWorkLogItems(
   const byWorkKey = new Map<string, WorkLogListItem>()
   for (const item of current) byWorkKey.set(item.workKey, item)
   for (const item of incoming) byWorkKey.set(item.workKey, item)
-  return Object.freeze([...byWorkKey.values()].sort((left, right) => right.seq - left.seq))
+  return Object.freeze([...byWorkKey.values()].sort(compareByOccurrence))
+}
+
+/**
+ * 时间轴顺序：发生时刻倒序，同一时刻按 `seq` 倒序。
+ * 折叠在前、排序在后（`mergeWorkLogItems` 先按 workKey 合并再排），折叠不影响顺序。
+ */
+export function compareByOccurrence(left: WorkLogListItem, right: WorkLogListItem): number {
+  const leftAt = Date.parse(left.occurredAt)
+  const rightAt = Date.parse(right.occurredAt)
+  if (Number.isFinite(leftAt) && Number.isFinite(rightAt) && leftAt !== rightAt) return rightAt - leftAt
+  return right.seq - left.seq
 }
 
 /** 事件合并窗口（设计 §7.3.1）：窗口内只记 maxSeq，窗口结束才拉一次。 */

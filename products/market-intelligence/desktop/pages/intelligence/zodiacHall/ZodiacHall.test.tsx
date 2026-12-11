@@ -15,6 +15,7 @@ import { createOxDivisionMember, oxDivisionLastActionKeys } from '../../../../co
 const createdAt = '2026-12-10T00:00:00.000Z'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
+import { mergeWorkLogItems } from '../../../features/zodiac-hall/workLogFeed'
 
 /**
  * 殿页面（S4）的**视图**判据。文案一律走真 `productText`——上一版这里自造了一张假表，
@@ -234,7 +235,8 @@ describe('12 格可点筛选 + 内部标识不上屏 + 加载更早在最后', (
     ] }), { actors })
     const cells = () => [...view.querySelectorAll<HTMLButtonElement>('button.zodiac-hall__actor')]
     const cardActors = () => [...view.querySelectorAll('li[data-actor]')].map((li) => li.getAttribute('data-actor'))
-    expect(cardActors()).toEqual(['zodiac-rat', 'zodiac-ox'])
+    // 12-11 那条比 12-10 新 → 按发生时刻倒序，新的一天在前（2026-12-11 用户口径）。
+    expect(cardActors()).toEqual(['zodiac-ox', 'zodiac-rat'])
 
     act(() => cells()[0]!.click())
     expect(cells()[0]!.getAttribute('aria-pressed')).toBe('true')
@@ -243,7 +245,7 @@ describe('12 格可点筛选 + 内部标识不上屏 + 加载更早在最后', (
 
     act(() => cells()[0]!.click())
     expect(cells()[0]!.getAttribute('aria-pressed')).toBe('false')
-    expect(cardActors()).toEqual(['zodiac-rat', 'zodiac-ox'])
+    expect(cardActors()).toEqual(['zodiac-ox', 'zodiac-rat'])
 
     act(() => cells()[1]!.click())
     expect(cells()[1]!.getAttribute('aria-pressed')).toBe('true')
@@ -297,13 +299,13 @@ describe('第二行摘要只认真摘要：有才画、缺席不留槽（界面 
 
   it('有摘要：标题一行 + 摘要一行，摘要原样上屏', () => {
     const view = render(idle({ items: [item({ summary: '过去 8 小时 BTC −1.2%。\n持仓减 1.8%，是去杠杆不是新空。' })] }))
-    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('盘口 · 16:00 开盘 · BTC/ETH')
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('开盘钟楼 · 16:00 开盘 · BTC/ETH')
     expect(view.querySelector('.zodiac-hall__card-note')?.textContent).toContain('过去 8 小时 BTC −1.2%。')
   })
 
   it('没有摘要：整行不渲染，不留空槽', () => {
     const view = render(idle({ items: [item()] }))
-    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('盘口 · 16:00 开盘 · BTC/ETH')
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('开盘钟楼 · 16:00 开盘 · BTC/ETH')
     expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
   })
 })
@@ -486,5 +488,46 @@ describe('殿抽屉：解读那一行能读到正文', () => {
     const body = view.querySelector('.zodiac-hall__drawer-body')
     expect(body?.textContent).toContain('正文结构不认识')
     expect(view.textContent).not.toMatch(/\bexpired\b|\bunknown\b/)
+  })
+})
+
+describe('殿列表顺序：跨日期与组内都是最新在上（用户 2026-12-11）', () => {
+  const entry = (over: Partial<WorkLogListItem>): WorkLogListItem => ({
+    seq: 1, workKey: 'run:x', revision: 1, actorKey: 'zodiac-monkey',
+    moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction', titleParams: {},
+    occurredAt: '2026-12-11T11:46:00.000Z', recordedAt: '2026-12-11T11:46:00.000Z',
+    bodyState: 'ok', detailRef: {}, ...over
+  } as WorkLogListItem)
+
+  it('较新日期组在前、组内时间由新到旧、「加载更早」在最后', () => {
+    // 故意乱序喂进来：跨两天 + 同日三个时刻 + 同 workKey 两个 revision。
+    const items = [
+      entry({ seq: 1, workKey: 'run:old-day', occurredAt: '2026-12-09T06:03:00.000Z' }),
+      entry({ seq: 4, workKey: 'run:early', occurredAt: '2026-12-11T11:16:00.000Z' }),
+      entry({ seq: 5, workKey: 'run:late', occurredAt: '2026-12-11T11:46:00.000Z' }),
+      entry({ seq: 3, workKey: 'run:late', revision: 1, occurredAt: '2026-12-11T11:46:00.000Z' }),
+      entry({ seq: 6, workKey: 'run:mid', occurredAt: '2026-12-11T11:32:00.000Z' })
+    ]
+    // 折叠在进料侧做（同 workKey 只留最大 revision），顺序不许被折叠改变。
+    const folded = mergeWorkLogItems([], items)
+    expect(folded.filter((item) => item.workKey === 'run:late')).toHaveLength(1)
+    const view = render(
+      { items: folded, cursor: 6, status: 'ready', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null },
+      { timeOf: (iso: string) => iso.slice(11, 16) }
+    )
+    const days = [...view.querySelectorAll('.zodiac-hall__day-title')].map((node) => node.textContent)
+    // 日期分组：今天（12-11）在最上，越早越往下。
+    expect(days[0]).toContain('12-11')
+    expect(days[1]).toContain('12-09')
+    // 组内：11:46 → 11:32 → 11:16（同 workKey 两条只留最新 revision，且不打乱顺序）。
+    const firstDay = view.querySelectorAll('.zodiac-hall__day')[0]!
+    const times = [...firstDay.querySelectorAll('.zodiac-hall__card-time')].map((node) => node.textContent)
+    expect(times).toEqual(['11:46', '11:32', '11:16'])
+    // 「加载更早」在所有卡片之后。
+    const earlier = [...view.querySelectorAll('button')].find((node) => (node.textContent ?? '').includes('加载更早'))
+    expect(earlier).toBeDefined()
+    const cards = [...view.querySelectorAll('.zodiac-hall__card')]
+    expect(cards.at(-1)!.compareDocumentPosition(earlier!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

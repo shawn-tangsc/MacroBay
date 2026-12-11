@@ -9,6 +9,7 @@ import type { WorkLogActivitySnapshot } from '../../../../service/intelligence/s
 import type { WorkLogActorStatus } from '../../../../contracts/workLog'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogStore'
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
+import { compareByOccurrence } from '../../../features/zodiac-hall/workLogFeed'
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { zodiacActorKeys } from '../../../../contracts/workLog'
 import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
@@ -272,7 +273,12 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
     const owner = ownerOfActor(item.actorKey)
     return owner === item.actorKey ? item : { ...item, actorKey: owner as typeof item.actorKey }
   })
-  const ownedItems = selectedActor === null ? ownedItemsAll : ownedItemsAll.filter((item) => item.actorKey === selectedActor)
+  // 渲染顺序**在这里定死一次**：发生时刻倒序（同刻按 seq 倒序）。进料的顺序不作数——
+  // 2026-12-11 真机两次都是「列表没倒序」，一次是读口折叠后重排、一次是补记行 seq 与时刻不一致；
+  // 排序放在渲染前最后一步，折叠（同 workKey 只留最新 revision）已经在进料侧做完，不影响顺序。
+  const ownedItems = (selectedActor === null ? ownedItemsAll : ownedItemsAll.filter((item) => item.actorKey === selectedActor))
+    .slice()
+    .sort(compareByOccurrence)
 
   const membersState = props.divisionMembersState ?? 'ready'
   /** 收起态存本地设置（不进 IPC、不写库）；只改 12 格是否渲染。 */
