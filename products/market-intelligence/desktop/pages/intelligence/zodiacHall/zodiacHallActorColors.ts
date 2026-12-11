@@ -9,25 +9,30 @@ import { allAgentRoles } from '../../../../contracts/agentRoles'
 
 /** DS Bot 调色板 → 色值。来源：DS Bot 调色板；**此处是唯一出处**。 */
 export const ACTOR_RING_HEX: Readonly<Record<string, string>> = Object.freeze({
+  /**
+   * 全部取自 DS Bot 自己的 INKS 表（`client.js` 的 `var INKS`），**主色 = 表里第一个值**，
+   * 与侧栏 bot 标识里显示的是同一个色（用户 2026-12-12：殿里的颜色要和 DS Bot 里一致）。
+   * 改色要跟着 DS Bot 那张表一起改 —— 这里是唯一出处。
+   */
   deepseek: '#4d6bfe',
-  blue: '#3b82f6',
-  violet: '#8b5cf6',
-  orange: '#f97316',
-  green: '#22c55e',
-  magenta: '#d946ef',
+  charcoal: '#141416',
+  graphite: '#2d2d2d',
+  rose: '#ec2f6b',
+  sky: '#0aa8d6',
+  tangerine: '#ff6900',
+  cobalt: '#082dff',
+  black: '#000000',
+  brown: '#9a6b44',
+  red: '#ff3e51',
+  orange: '#ff6b1a',
+  yellow: '#ffb020',
+  green: '#10b981',
   cyan: '#06b6d4',
-  red: '#ef4444',
-  yellow: '#eab308',
-  brown: '#a16207',
-  gray: '#6b7280',
-  black: '#1f2937',
-  aurora: '#14b8a6',
-  charcoal: '#374151',
-  graphite: '#52525b',
-  rose: '#f43f5e',
-  sky: '#0ea5e9',
-  tangerine: '#fb923c',
-  cobalt: '#2563eb'
+  blue: '#2563eb',
+  violet: '#8b5cf6',
+  magenta: '#f43f85',
+  gray: '#8a8f98',
+  aurora: '#00b8d4'
 })
 
 /** 取不到颜色时的中性灰（不是「没有」——圈仍要画出来，只是不带身份色）。 */
