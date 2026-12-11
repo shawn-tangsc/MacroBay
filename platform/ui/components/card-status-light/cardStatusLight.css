@@ -76,7 +76,13 @@
     transparent 74%
   );
   pointer-events: none;
-  animation: card-status-light-breathe 3.2s ease-in-out infinite alternate;
+  /*
+   * **不再无限呼吸**（用户 12-11 定：空闲时屏幕上不该有还在转的东西）。
+   * 播三次就停在「亮着」的终态：状态是静态事实，明暗起伏不是信息。
+   * 真要让读者注意到「刚变成红」，由调用点触发一次强调，不靠常驻动效。
+   */
+  animation: card-status-light-breathe 3.2s ease-in-out 3 alternate;
+  animation-fill-mode: forwards;
 }
 
 /* 只动 opacity / transform，不动 blur（会掉帧）；球体不参与。 */
@@ -141,8 +147,10 @@
   border: 1px solid var(--csl-body);
   border-radius: 50%;
   opacity: 0;
-  animation: card-status-light-ripple 1.8s ease-out infinite;
+  /* 同上：波纹只播两轮就收（终态 opacity 0），不做常驻脉冲。 */
+  animation: card-status-light-ripple 1.8s ease-out 2;
   animation-delay: 0.4s;
+  animation-fill-mode: forwards;
   pointer-events: none;
 }
 

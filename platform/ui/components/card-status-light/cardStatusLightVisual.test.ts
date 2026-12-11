@@ -218,8 +218,13 @@ describe('CardStatusLight：外圈光与呼吸', () => {
     expect(halo()).toContain('transparent 74%')
   })
 
-  it('breathes the glow only: 3.2s alternate, opacity 0.5→1, scale within ±2%', () => {
-    expect(halo()).toMatch(/animation:\s*card-status-light-breathe 3\.2s ease-in-out infinite alternate/u)
+  it('breathes the glow only: 3.2s alternate ×3 then rests, opacity 0.5→1, scale within ±2%', () => {
+    /**
+     * **有限次**，不是 infinite（用户 12-11：空闲时屏幕上不该有还在转的东西）。
+     * 判据反过来也成立：谁把它改回 infinite，这条立刻红。
+     */
+    expect(halo()).toMatch(/animation:\s*card-status-light-breathe 3\.2s ease-in-out 3 alternate/u)
+    expect(halo()).toMatch(/animation-fill-mode:\s*forwards/u)
     expect(ruleBlock(LIGHT_CSS, '.card-status-light')).toContain('--csl-breathe-min: 0.5')
     const frames = /@keyframes card-status-light-breathe \{([\s\S]*?)\n\}/u.exec(LIGHT_CSS)?.[1] ?? ''
     expect(frames).toContain('opacity: var(--csl-breathe-min)')
@@ -249,9 +254,10 @@ describe('CardStatusLight：红档的波纹与「减少动态效果」', () => {
     return ''
   }
 
-  it('expands a 12px ring to about 18px over 1.8s, fading from .8 to 0', () => {
+  it('expands a 12px ring to about 18px over 1.8s ×2 then stops, fading from .8 to 0', () => {
     expect(rippleRule()).toContain('inset: 0')
-    expect(rippleRule()).toMatch(/animation:\s*card-status-light-ripple 1\.8s ease-out infinite/u)
+    expect(rippleRule()).toMatch(/animation:\s*card-status-light-ripple 1\.8s ease-out 2/u)
+    expect(rippleRule()).toMatch(/animation-fill-mode:\s*forwards/u)
     const end = /100%\s*\{[^}]*scale\(([\d.]+)\)/u.exec(LIGHT_CSS)?.[1]
     expect(end).toBeDefined()
     const diameter = 12.27 * Number(end)
