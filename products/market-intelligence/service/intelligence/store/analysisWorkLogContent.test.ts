@@ -15,7 +15,7 @@ describe('殿上戌狗那一行的内容', () => {
       readings: [{ metric: 'funding-rate-percent', value: -0.000422, subject: 'ETH' }],
       conclusion: { summary: '费率由正转负，空头开始向多头付费。', suggested: '等下一次结算确认再动' }
     })
-    expect(content.titleParams.object).toBe('ETH 费率 -0.000422%')
+    expect(content.titleParams.object).toBe('ETH 永续 · 费率 -0.000422%')
     expect(content.titleParams.object).not.toContain('0%')
     expect(content.payload.summary).toContain('负费率：空头付给多头')
     // 第二行只写「可去哪核对」——整条线的口径是不给建议。
@@ -27,10 +27,10 @@ describe('殿上戌狗那一行的内容', () => {
 
   it('真 0 才写 0：0.0000 与 0.002549 不会混成一句', () => {
     const zero = analysisWorkLogContent({ moduleId: 'funding-rate', readings: [{ metric: 'funding-rate-percent', value: 0, subject: 'BTC' }] })
-    expect(zero.titleParams.object).toBe('BTC 费率 0%')
+    expect(zero.titleParams.object).toBe('BTC 永续 · 费率 0%')
     expect(zero.payload.summary).toContain('两边都不付')
     const small = analysisWorkLogContent({ moduleId: 'funding-rate', readings: [{ metric: 'funding-rate-percent', value: 0.002549, subject: 'BTC' }] })
-    expect(small.titleParams.object).toBe('BTC 费率 +0.002549%')
+    expect(small.titleParams.object).toBe('BTC 永续 · 费率 +0.002549%')
   })
 
   it('持仓这一行：对象带名义额与 24 小时变化，摘要先答在加还是在减', () => {
@@ -42,7 +42,7 @@ describe('殿上戌狗那一行的内容', () => {
       ],
       conclusion: { summary: '价涨仓增，新多进场。', avoid: '不追第一根放量' }
     })
-    expect(content.titleParams.object).toBe('BTC 持仓 52.5 亿美元 +1.66%')
+    expect(content.titleParams.object).toBe('BTC 永续 · 持仓 52.5 亿美元 +1.66%')
     expect(content.payload.summary).toContain('24 小时持仓在加')
     expect(content.payload.summary).toContain('可去驾驶舱「持仓」段核对')
   })
@@ -54,7 +54,7 @@ describe('殿上戌狗那一行的内容', () => {
       triggerKey: 'signal.funding-rate.funding-sign-flip',
       readings: [{ metric: 'funding-rate-percent', value: 0.007514, subject: 'ETH' }]
     })
-    expect(flip.titleParams.object).toBe('ETH 费率反转 +0.007514%')
+    expect(flip.titleParams.object).toBe('ETH 永续 · 费率反转 +0.007514%')
     const liquidation = analysisWorkLogContent({
       moduleId: 'open-interest',
       triggerKey: 'signal.open-interest.oi-liquidation-proxy',
@@ -63,7 +63,7 @@ describe('殿上戌狗那一行的内容', () => {
         { metric: 'open-interest-notional-usd', value: 5_250_000_000, subject: 'BTC' }
       ]
     })
-    expect(liquidation.titleParams.object).toBe('BTC 强平嫌疑 -1.8%')
+    expect(liquidation.titleParams.object).toBe('BTC 永续 · 强平嫌疑 -1.8%')
   })
 
   it('小于 0.0001 的费率补到 6 位小数，不压成 0', () => {
@@ -71,7 +71,7 @@ describe('殿上戌狗那一行的内容', () => {
       moduleId: 'funding-rate',
       readings: [{ metric: 'funding-rate-percent', value: -0.0000422, subject: 'BTC' }]
     })
-    expect(tiny.titleParams.object).toBe('BTC 费率 -0.0000422%')
+    expect(tiny.titleParams.object).toBe('BTC 永续 · 费率 -0.0000422%')
     expect(tiny.titleParams.object).not.toContain(' 0%')
   })
 

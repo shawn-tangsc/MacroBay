@@ -53,7 +53,9 @@ function fundingContent(input: AnalysisWorkLogInput): AnalysisWorkLogContent {
   const asset = assetOf(latest.subject)
   // 事件词闭集（产品经理 2026-12-11）：反转是**事件名**，不是「费率」换个说法——少了它读者读不出「反了」。
   const flipped = (input.triggerKey ?? '').includes('funding-sign-flip')
-  const object = `${asset} ${flipped ? '费率反转' : '费率'} ${signedPercent(rate)}`
+  // 对象里必须带「永续」（产品经理 2026-12-11 更正）：模板外层是「合约赌坊 · {object}」「针对「{object}」…」，
+  // 没有「永续」，对象里不写就分不清永续与交割。
+  const object = `${asset} 永续 · ${flipped ? '费率反转' : '费率'} ${signedPercent(rate)}`
   const first = rate > 0 ? '正费率：多头付给空头' : rate < 0 ? '负费率：空头付给多头' : '费率为 0：两边都不付'
   return compose({ object, first, conclusion: input.conclusion, verifyAt: '驾驶舱「成本」段' })
 }
@@ -70,8 +72,8 @@ function openInterestContent(input: AnalysisWorkLogInput): AnalysisWorkLogConten
   // 强平嫌疑是事件名、持仓是读数：同一模块两种对象，按本次运行的规则键分辨。
   const liquidation = (input.triggerKey ?? '').includes('liquidation-proxy')
   const object = liquidation
-    ? `${asset} 强平嫌疑 ${change === undefined ? '' : signedPercent(Number(change.value))}`.trim()
-    : `${asset} 持仓 ${pieces.join(' ')}`.trim()
+    ? `${asset} 永续 · 强平嫌疑 ${change === undefined ? '' : signedPercent(Number(change.value))}`.trim()
+    : `${asset} 永续 · 持仓 ${pieces.join(' ')}`.trim()
   const changeValue = change === undefined ? undefined : Number(change.value)
   const first = changeValue === undefined || !Number.isFinite(changeValue)
     ? '24 小时变化这次没读到'
