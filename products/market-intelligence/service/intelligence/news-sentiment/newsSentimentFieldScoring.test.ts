@@ -555,6 +555,9 @@ describe('强度标尺：两处必须同一份（2026-12-09 事故的守卫）',
     expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.between)
     expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset)
     expect(STRENGTH_SYSTEM).toContain(NEWS_SENTIMENT_STRENGTH_RULES.adjacent)
+    // 2026-12-11 实测 94% 挤在 3 档：让它回答前先点名受影响的主流资产，点不出不许 4/5（只写题面，不做代码降档）。
+    expect(STRENGTH_SYSTEM).toContain('name in one phrase which mainstream asset is affected')
+    expect(STRENGTH_SYSTEM).toContain('4 and 5 are not allowed')
     expect(NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset).toContain('drop to 3')
   })
 
@@ -898,6 +901,11 @@ describe('受众标签（开放文本）与结论句形状', () => {
     expect(DEEP_READ_SYSTEM).toContain('30 字')
     // 反向：不许退回「三条」或「涉及主流资产或一大群读者」这种放水口径。
     expect(DEEP_READ_SYSTEM).not.toContain('影响面涉及主流资产或一大群读者')
+    // 2026-12-11 真库反例（当天被判成「是」的四条真实标题）：抽象描述不管用，得有能对号入座的例子。
+    expect(DEEP_READ_SYSTEM).toContain('Jim Cramer Says Market Negativity')
+    expect(DEEP_READ_SYSTEM).toContain('Richmond Fed President')
+    expect(DEEP_READ_SYSTEM).toContain('Anthropic to Join Russell Indexes')
+    expect(DEEP_READ_SYSTEM).toContain('Long-Delayed Farm Bill')
     expect(DEEP_READ_SYSTEM).not.toContain('三条')
   })
 

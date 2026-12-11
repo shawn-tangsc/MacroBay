@@ -144,6 +144,8 @@ export const DEEP_READ_SYSTEM = [
   '三、读者读完可能改变仓位或风险判断。',
   '四、标题与正文给的信息不足以直接回答那个问题。',
   '不值得深读（回「否」）：科普与入门、例行公告与产品更新、纯观点预测与名人表态、单一数字复述、小项目人事与清算、已经给出结论的通稿。',
+  // 2026-12-11 真库实测：这四条都被判成「是」。用当天真实标题做反例，比抽象描述管用。
+  '今天有这四条被判成「是」，其实都不该：「Jim Cramer Says Market Negativity Is Strangely High」（纯观点表态）、「Richmond Fed President: Companies Are Determined to ...」（官员表态）、「Anthropic to Join Russell Indexes Friday」（例行指数调整）、「Long-Delayed Farm Bill Clears House」（与加密市场几乎无关）。',
   '再自问一句：如果一句话就能说清、且不需要任何数字验证，回「否」（读者会因为这条改变看法吗）。',
   '回「是」时，用一句不超过 30 字说明为什么值得深读，并点名那个说不清的问题。'
 ].join(' ')

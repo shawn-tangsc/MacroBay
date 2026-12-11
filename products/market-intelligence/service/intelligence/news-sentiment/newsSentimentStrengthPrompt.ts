@@ -39,6 +39,12 @@ export const NEWS_SENTIMENT_STRENGTH_RULES = Object.freeze({
    */
   adjacent: 'Before you answer, check why this is not the level above and not the level below. Then reply with the digit only.',
   /**
+   * 2026-12-11 实测：94% 全挤在 3 档、4/5 只有 33 条——锚点没真正被用上。
+   * 让它回答前先点名那个受影响的主流资产；点不出就不允许 4/5。
+   * 只写进题面，**不做代码降档**（档位仍由模型定）。
+   */
+  nameAssetFirst: 'Before answering, name in one phrase which mainstream asset is affected (BTC/ETH, a major exchange, or a major custodian). If you cannot name one, 4 and 5 are not allowed.',
+  /**
    * 反例（Chief 2026-12-09 实测：4 档占 22%，下面四条都被判成 4）。
    *
    * 只写进题面，不做任何代码降档——档位仍由模型定。
@@ -60,6 +66,7 @@ export const STRENGTH_SYSTEM = [
     return `${entry.level} = ${entry.definition}${example === undefined ? '' : ` Example headline: "${example.title}"`}`
   }),
   NEWS_SENTIMENT_STRENGTH_RULES.between,
+  NEWS_SENTIMENT_STRENGTH_RULES.nameAssetFirst,
   NEWS_SENTIMENT_STRENGTH_RULES.highNeedsAsset,
   NEWS_SENTIMENT_STRENGTH_RULES.adjacent,
   NEWS_SENTIMENT_STRENGTH_RULES.antiExamples,
