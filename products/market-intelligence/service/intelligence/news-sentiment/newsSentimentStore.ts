@@ -1,4 +1,5 @@
 import { createSentimentAuxStores } from './newsSentimentAuxStores'
+import { deleteBefore } from './newsSentimentDocumentStore'
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -370,43 +371,6 @@ export function createNewsSentimentSqliteStore(filePath: string) {
   }
 }
 
-/**
- * `delete … limit` needs a SQLite build flag this runtime does not guarantee, so the keys are chosen
- * first and removed by primary rowid inside one transaction: a crash mid-pass leaves the rows, not a
- * half-deleted window.
- */
-function deleteBefore(
-  db: DatabaseSync,
-  table: 'news_document' | 'news_sentiment',
-  column: 'fetched_at' | 'scored_at',
-  cutoff: string,
-  limit: number
-): number {
-  if (limit <= 0) return 0
-  const keys = db
-    .prepare(`select rowid as row_id from ${table} where ${column} < ? limit ?`)
-    .all(cutoff, limit) as Array<{ row_id: number }>
-  if (keys.length === 0) return 0
-  const remove = db.prepare(`delete from ${table} where rowid = ?`)
-  db.exec('begin')
-  try {
-    for (const key of keys) remove.run(key.row_id)
-    db.exec('commit')
-  } catch (error) {
-    db.exec('rollback')
-    throw error
-  }
-  return keys.length
-}
-
-/**
- * 打开舆情库。**打不开不是「没有数据」**：原实现在这里删掉库文件再重建，一次文件锁、权限
- * 或损坏就把整库历史静默清空（0.4.2 存储审计 #1）。现在只报错，由上层把舆情降级为不可用。
- *
- * 只有认出「这文件已经不是一个 SQLite 库」时才先留一份 `.corrupt-*` 现场；留档失败同样拒绝
- * 继续——宁可这次打不开，也不拿一个空库顶替读者的历史。重建只走显式入口
- * `rebuildNewsSentiment`，这里绝不自动重建。
- */
 export function openNewsSentimentDatabase(
   filePath: string,
   open: (path: string) => DatabaseSync = openSqliteDatabase
@@ -484,6 +448,8 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   // v11：深读闸的结论与一句理由。旧行 NULL＝没记录。
   // v13：待升级行补发布时间（时新窗要用；旧行 NULL＝不知道，不拿升级时刻冲当）。
   addColumnIfMissing(db, 'news_sentiment_escalation', 'published_at', 'text')
+  // v14：模型暂停的原因（自己关了 vs 模型不可用）。旧行 NULL＝不知道。
+  addColumnIfMissing(db, 'news_sentiment_model_health', 'cause', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'deep_read', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'deep_read_reason', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.
