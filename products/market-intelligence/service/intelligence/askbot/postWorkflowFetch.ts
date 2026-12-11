@@ -3,9 +3,9 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 import { EMPTY_CARD_TRACES, cardTracesOf, parseCardTraces, type CardTraces } from './cardTraces'
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import {
-  DRAFT_POLL_WAIT_TOKEN, NUDGE_MARKER, NUDGE_MAX_TOTAL, NUDGE_MIN_GAP_MS, NUDGE_QUIET_ROUNDS, draftPollQuestion, nudgeQuestion,
+  CONCLUSION_CLOSE, CONCLUSION_OPEN, DRAFT_POLL_WAIT_TOKEN, NUDGE_MARKER, NUDGE_MAX_TOTAL, NUDGE_MIN_GAP_MS, NUDGE_QUIET_ROUNDS, draftPollQuestion, nudgeQuestion,
   parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, parseNudgeReply, reviewPassedIn,
-  parseCardOk, parseChat, parsePassOk, parsePublishFailure, parsePublished, publishPollQuestion
+  normalizeReceiptLines, parseCardOk, parseChat, parsePassOk, parsePublishFailure, parsePublished, publishPollQuestion
 } from './postWorkflowPrompts'
 
 /**
@@ -27,6 +27,11 @@ export const DRAFT_POLL_INTERVAL_MS = 60_000
 export const DRAFT_POLL_MAX_ATTEMPTS = 12
 /** 「要改／不过／返工」是正常流程在推进，不占 12 次上限；但最多额外 6 次，仍要有上限。 */
 export const DRAFT_POLL_EXTRA_ATTEMPTS = 6
+/**
+ * 凭据送出之后还要等几轮才允许判死（2026-12-12 真机：审过同一秒就试发，凭据晚一步到，
+ * 工作流已经判失败并通知用户）。**凭据刚送出的那一轮绝对不判死。**
+ */
+export const PUBLISH_PASS_GRACE_ROUNDS = 3
 
 /**
  * 该不该催（2026-12-12 真机：催办在人家写 brief 时插进来，逼它再解释一遍）。
@@ -132,6 +137,10 @@ export async function pollForDraft(input: Readonly<{
   let reviewPassed = input.initialText === undefined ? false : reviewPassedIn(input.initialText)
   const chat: Array<Readonly<{ round: number; at: number; lines: readonly string[] }>> = []
   let reviewPassedOk = input.initialText !== undefined && parsePassOk(input.initialText)
+  /** 凭据（orderPass）是在第几轮送进群的：判死要等它之后满 PUBLISH_PASS_GRACE_ROUNDS 轮。 */
+  let passIssuedRound: number | undefined = reviewPassedOk ? 0 : undefined
+  /** 缺单号时补发过没有：同一单只补一次。 */
+  let orderIdResent = false
   let cardOk = input.initialText !== undefined && parseCardOk(input.initialText)
   let cardMissing = false
   let cardTraces: CardTraces = EMPTY_CARD_TRACES
@@ -187,7 +196,15 @@ export async function pollForDraft(input: Readonly<{
       input.onPoll({ attempt: attempts, outcome: 'none', chars: 0, ms, chatLines: 0, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
       continue
     }
-    lastText = replied.text
+    // 回执必须一项一行；挤成一行也各取一次（真机 3:14 那行把 PUBLISHFAIL／结论／STATE／CHAT 全丢了）。
+    const receipt = normalizeReceiptLines(replied.text)
+    if (receipt.merged) {
+      console.warn(JSON.stringify({ marker: 'receipt-merged-lines', requestKey: input.requestKey ?? '', attempt: attempts }))
+    }
+    if (receipt.text.includes(CONCLUSION_OPEN) && !receipt.text.includes(CONCLUSION_CLOSE)) {
+      console.warn(JSON.stringify({ marker: 'conclusion-unpaired', requestKey: input.requestKey ?? '', attempt: attempts }))
+    }
+    lastText = receipt.text
     reviewPassed = reviewPassed || reviewPassedIn(lastText)
     if (!cardOk && parseCardOk(lastText)) {
       cardOk = true
@@ -199,7 +216,21 @@ export async function pollForDraft(input: Readonly<{
     }
     if (!reviewPassedOk && parsePassOk(lastText)) {
       reviewPassedOk = true
+      // 同一轮就把凭据送进群：不等下一轮（2026-12-12 真机凭据晚一步，它已经试发过一次）。
+      passIssuedRound = attempts
       await input.onReviewPassed?.()
+    }
+    if (input.mode === 'publish' && !orderIdResent && /no-order|缺单号|准确单号|请给我.{0,4}号/iu.test(lastText)) {
+      // 真机：开场没把单号传进群，它拿素材时刻去猜，连撞三次 no-order → 这里直接把单号送进去。
+      orderIdResent = true
+      const sent = await input.withDeadline(input.askOther({
+        botName: GROUP_HOST_BOT,
+        goal: `请把下面这句原样发到群里，只发这一句：【单号】${input.requestKey ?? ''}（就是这一单的号，调 publish_channel_post 时用它）`
+      }))
+      input.log?.('ask-bot-post-step', {
+        requestKey: input.requestKey ?? '', step: 'order-id-resent', attempt: attempts,
+        outcome: sent.ok ? 'ok' : 'failed', ...(sent.ok ? {} : { code: sent.code })
+      })
     }
     if (input.mode === 'publish' && attempts === 3 && !cardOk) { cardMissing = true; return finish() }
     const said = parseChat(lastText)
@@ -232,7 +263,14 @@ export async function pollForDraft(input: Readonly<{
       const failed = parsePublishFailure(lastText)
       if (failed !== undefined) {
         input.onPoll({ attempt: attempts, outcome: 'none', chars: lastText.length, ms, chatLines: said.length, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
-        return Object.freeze({ ...finish(), publishFailure: failed })
+        // 只有「缺凭据／缺单号」这类才是群内犯规；频道没配、发送失败仍然照实判失败。
+        const missingCredential = /invalid-input|no-order|orderPass|凭据|单号/iu.test(failed)
+        if (missingCredential) {
+          console.warn(JSON.stringify({ marker: 'publish-without-order', requestKey: input.requestKey ?? '', attempt: attempts, reason: failed }))
+        }
+        const withinGrace = passIssuedRound !== undefined && attempts - passIssuedRound < PUBLISH_PASS_GRACE_ROUNDS
+        // 凭据刚送出（或还没送到）／只是缺凭据：这一轮不判死，继续等它重发。
+        if (!missingCredential && !withinGrace) return Object.freeze({ ...finish(), publishFailure: failed })
       }
     }
     const draft = parseFetchedDraft(lastText)

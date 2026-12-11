@@ -387,7 +387,7 @@ export function createPostWorkflow(input: Readonly<{
       ...(selfPublish ? { mode: 'publish' as const } : {}),
       ...(selfPublish ? { onReviewPassed: async () => {
         publishOrder = openPublishOrder(context.requestKey)
-        const goal = `请把下面这句原样发到群里，只发这一句：发布凭据：${publishOrder.orderPass}（只给巳蛇用，别外传）`
+        const goal = `请把下面这句原样发到群里，只发这一句：发布凭据：${publishOrder.orderPass}（只给巳蛇用，别外传）｜单号：${context.requestKey}`
         const sent = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal }))
         cost.calls += 1
         log('ask-bot-post-step', { requestKey: context.requestKey, step: 'publish-pass-issued', outcome: sent.ok ? 'ok' : 'failed', ...(sent.ok ? {} : { code: sent.code }) })

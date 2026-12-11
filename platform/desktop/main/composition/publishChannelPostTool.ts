@@ -104,7 +104,9 @@ export function createPublishChannelPostTool(): McpServerTool {
       const requestKey = typeof value.requestKey === 'string' ? value.requestKey.trim() : ''
       const pass = typeof value.orderPass === 'string' ? value.orderPass.trim() : ''
       const body = typeof value.body === 'string' ? value.body.trim() : ''
-      if (requestKey === '' || pass === '' || body === '') return fail('invalid-input')
+      // 单号缺了要单独说清（真机：群里没把单号传过去，巳蛇拿素材时刻乱猜，连撞三次 no-order）。
+      if (requestKey === '') return fail('missing-request-key')
+      if (pass === '' || body === '') return fail('invalid-input')
       const current = ports
       if (current === null) return fail('not-configured')
       const order = orders.get(requestKey)

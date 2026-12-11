@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  GROUP_CONCLUSION_MAX_CHARS, parseChat, parseFetchedDraft, parseGroupConclusion, parseGroupState
+  GROUP_CONCLUSION_MAX_CHARS, normalizeReceiptLines, parseCardOk, parseChat, parseFetchedDraft,
+  parseGroupConclusion, parseGroupState, parsePassOk, parsePublishFailure, parsePublished
 } from './postWorkflowPrompts'
 
 /**
@@ -47,5 +48,37 @@ describe('群内回执解析', () => {
   it('STATE 仍是四态闭集，拿不准归一 pending（不受结论影响）', () => {
     const state = parseGroupState('STATE: 白鳞=done|巳蛇=乱写|墨鳞=pending')
     expect(state.members.map((entry) => entry.status)).toEqual(['done', 'pending', 'pending'])
+  })
+})
+
+describe('回执挤成一行（2026-12-12 真机：PASS:ok PUBLISHFAIL:… <结论>… STATE:… CHAT:… 全在一行）', () => {
+  const mergedLine = 'PASS:ok PUBLISHFAIL:publish_channel_post 回 invalid-input，本单开场未带一次性 orderPass <结论>定稿已过审，发布失败：缺本单 orderPass</结论> STATE: 白鳞=done|巳蛇=done|青鳞=done CHAT: 巳蛇 · 新闻编辑部 · 判过，七条都逐条过'
+
+  it('正确分行：各项都解析到', () => {
+    const text = [
+      'PASS:ok', 'PUBLISHFAIL:invalid-input', '<结论>定稿已过审，发布失败</结论>',
+      'STATE: 白鳞=done|巳蛇=done', 'CHAT:', '巳蛇 · 逐条过完了'
+    ].join('\n')
+    expect(parsePassOk(text)).toBe(true)
+    expect(parsePublishFailure(text)).toBe('invalid-input')
+    expect(parseGroupConclusion(text)).toBe('定稿已过审，发布失败')
+    expect(parseGroupState(text).members).toHaveLength(2)
+    expect(parseChat(text)).toEqual(['巳蛇 · 逐条过完了'])
+  })
+
+  it('挤成一行：仍然各项都取到，并标出 merged', () => {
+    const receipt = normalizeReceiptLines(mergedLine)
+    expect(receipt.merged).toBe(true)
+    expect(parsePassOk(receipt.text)).toBe(true)
+    expect(parsePublishFailure(receipt.text)).toContain('invalid-input')
+    expect(parseGroupConclusion(receipt.text)).toBe('定稿已过审，发布失败：缺本单 orderPass')
+    expect(parseGroupState(receipt.text).members.length).toBeGreaterThan(0)
+    expect(parseChat(receipt.text).length).toBeGreaterThan(0)
+    expect(parsePublished(receipt.text)).toBe(false)
+  })
+
+  it('结论不成对：不算有结论（记 conclusion-unpaired 由调用方做）', () => {
+    expect(parseGroupConclusion('<结论>只开没关')).toBeUndefined()
+    expect(parseCardOk('CARD:ok')).toBe(true)
   })
 })

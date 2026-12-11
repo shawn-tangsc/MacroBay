@@ -525,7 +525,8 @@ describe('群回执与开场', () => {
     expect(goal).toContain('素材（原样）：')
     expect(goal).toContain('问题：')
     // 凭据后置：开场里不再出现（只有 PASS:ok 之后才由工作流送进群）。
-    expect(goal).not.toContain('凭据：')
+    // 后置的意思是「不带真凭据」，不是「不许提这一行」：说明可以提，一次性令牌不许出现。
+    expect(goal).not.toMatch(/发布凭据：[0-9a-f]{8,}/u)
     // 常驻规矩全部在公告里，开场不再重复（用户 2026-12-12：开场 600 字一半是重复）。
     for (const absent of ['读者·默认', '纪律', '交接链', '群成员全名', '开场结束', '白鳞出 3 个观点候选', '读者视角']) {
       expect(goal).not.toContain(absent)
@@ -933,10 +934,11 @@ describe('审稿闸的证据：没「过」就发要留 warn（2026-12-12 真机
   }
 
   it('开场写死审稿闸：有「过」才允许调发布工具', () => {
-    const goal = buildGroupKickoffRequestGoal({ groupName: 'x', material: 'y' })
-    expect(goal).toContain('没有「过」这个字，不许调用发布工具')
+    const goal = buildGroupKickoffRequestGoal({ groupName: 'x', requestKey: 'liuyao-post-1', material: 'y' })
+    // 2026-12-12：闸从「没有过」扩成「没有过、或没收到凭据」——两样都不许调发布工具。
+    expect(goal).toContain('都不许调用发布工具')
     expect(goal).toContain('判「过」之后才允许调 publish_channel_post 发')
-    expect(GROUP_NOTICE).toContain('没有「过」这个字，不许调用发布工具')
+    expect(GROUP_NOTICE).toContain('没收到「发布凭据：…」那一行之前，不许调发布工具')
   })
 
   it('已发出但群里没出现过「过」：记 published-without-review，不改结果', async () => {
@@ -1039,7 +1041,7 @@ describe('结构保证：凭据后置＋开工卡（2026-12-12 最后两笔）',
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
       if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
-      if (goal.includes('发布凭据')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
       if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
       return { ok: false, code: 'timeout' }
@@ -1050,14 +1052,14 @@ describe('结构保证：凭据后置＋开工卡（2026-12-12 最后两笔）',
 
   it('没 PASS:ok：不开凭据、不送凭据进群，判 incomplete', async () => {
     const done = await run(['CARD:ok\nWAIT'])
-    expect(done.askedOther.some((entry) => entry.goal.includes('发布凭据'))).toBe(false)
-    expect(done.askedOther.some((entry) => entry.goal.includes('发布凭据'))).toBe(false)
+    const realPass = (goal: string): boolean => goal.includes('请把下面这句原样发到群里') && /发布凭据：[0-9a-f]{8,}/u.test(goal)
+    expect(done.askedOther.some((entry) => realPass(entry.goal))).toBe(false)
     expect(done.reported[0]!.code).toBe('incomplete')
   })
 
   it('有 PASS:ok 才开凭据并送进群，随后 PUBLISHED:ok → 记账成功、零投递', async () => {
     const done = await run(['CARD:ok\nWAIT', 'PASS:ok', 'PUBLISHED:ok'])
-    expect(done.askedOther.some((entry) => entry.goal.includes('发布凭据'))).toBe(true)
+    expect(done.askedOther.some((entry) => entry.goal.includes('请把下面这句原样发到群里'))).toBe(true)
     expect(done.delivered).toHaveLength(0)
     expect(done.reported).toHaveLength(0)
   })
@@ -1068,8 +1070,8 @@ describe('结构保证：凭据后置＋开工卡（2026-12-12 最后两笔）',
   })
 
   it('开场里没有发布凭据（后置了，不再提前发）', () => {
-    const goal = buildGroupKickoffRequestGoal({ groupName: '发稿·x 09:30', material: '标题：X' })
-    expect(goal).not.toContain('凭据：')
+    const goal = buildGroupKickoffRequestGoal({ groupName: '发稿·x 09:30', requestKey: 'liuyao-post-1', material: '标题：X' })
+    expect(goal).not.toMatch(/发布凭据：[0-9a-f]{8,}/u)
     expect(goal).not.toContain('publish_channel_post 发（requestKey')
   })
 })
@@ -1137,7 +1139,7 @@ describe('开工卡留痕进库：论证与心情（2026-12-12 用户问「情�
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
       if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
-      if (goal.includes('发布凭据')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
       if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
       return { ok: false, code: 'timeout' }
@@ -1210,7 +1212,7 @@ describe('缺口收口：生产路径的群名落库 ＋ 阶段附注 step（202
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
       if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
-      if (goal.includes('发布凭据')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
       if (goal.includes('发出去了吗')) { const text = pollReplies[Math.min(polled, pollReplies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
       return { ok: false, code: 'timeout' }
@@ -1301,5 +1303,59 @@ describe('催办门槛与点名（2026-12-12 真机：催办在人家正干活�
     expect(acceptNudgeTarget(['青鳞 · 快讯'], undefined)).toBe(false)
     expect(parseNudgeReply('NUDGE:skip')).toEqual({ nudged: false })
     expect(parseNudgeReply('NUDGE:ok 巳蛇 · 审稿发帖')).toEqual({ nudged: true, target: '巳蛇 · 审稿发帖' })
+  })
+})
+
+describe('单号必须传到群里（2026-12-12 真机：号被素材截断吃掉，巳蛇拿时刻乱猜三次 no-order）', () => {
+  it('开场第一行带单号，且单号在素材之前；长素材只截素材，单号还在', () => {
+    const long = '标题：' + '很长的素材'.repeat(200)
+    const goal = buildGroupKickoffRequestGoal({ groupName: '发稿·x 09:30', requestKey: 'liuyao-post-1', material: long })
+    expect(goal).toContain('单号：liuyao-post-1')
+    expect(goal.indexOf('单号：')).toBeLessThan(goal.indexOf('素材（原样）'))
+    expect(goal).toContain('[素材已截断]')
+  })
+
+  it('凭据行带同一个单号（送进群那句就是它）', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let polled = 0
+    const replies = ['CARD:ok\nWAIT', 'PASS:ok', 'PUBLISHED:ok']
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
+      return { ok: false, code: 'timeout' }
+    })
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_700_000_000_000, quotaWaitMs: 1 })(run.ctx as never)
+    const passGoal = run.askedOther.find((entry) => entry.goal.includes('请把下面这句原样发到群里'))
+    expect(passGoal?.goal).toContain('单号：liuyao-post-1')
+  })
+})
+
+describe('缺单号即时救法（2026-12-12 真机：号没传进群，连撞三次 no-order）', () => {
+  it('CHAT 里出现 no-order → 下一轮补发【单号】且只补一次；补发后 PUBLISHED:ok 照常成功', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let polled = 0
+    const replies = ['CARD:ok\nWAIT\nCHAT:\n巳蛇 · publish 回 no-order，请给我准确单号', 'CARD:ok\nWAIT\nCHAT:\n巳蛇 · 还是 no-order', 'PUBLISHED:ok']
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
+      return { ok: false, code: 'timeout' }
+    })
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_700_000_000_000, quotaWaitMs: 1 })(run.ctx as never)
+    const resend = run.askedOther.filter((entry) => entry.goal.includes('【单号】'))
+    expect(resend).toHaveLength(1)
+    expect(resend[0]!.goal).toContain('【单号】liuyao-post-1')
+    const logs = run.logged.filter((item) => item.fields.step === 'order-id-resent')
+    expect(logs).toHaveLength(1)
+    expect(run.reported).toHaveLength(0)
   })
 })

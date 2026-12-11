@@ -148,6 +148,7 @@ export function parseGroupConclusion(text: string): string | undefined {
   const open = text.indexOf(CONCLUSION_OPEN)
   if (open === -1) return undefined
   const close = text.indexOf(CONCLUSION_CLOSE, open + CONCLUSION_OPEN.length)
+  // **必须成对**：开了没关就是没交结论（调用方记 conclusion-unpaired），不许把后面半截当结论。
   if (close === -1) return undefined
   const inner = text.slice(open + CONCLUSION_OPEN.length, close).trim().replace(/\s+/gu, ' ')
   return inner === '' ? undefined : inner.slice(0, GROUP_CONCLUSION_MAX_CHARS)
@@ -160,6 +161,8 @@ export function parseGroupConclusion(text: string): string | undefined {
 export function publishPollQuestion(groupName: string): string {
   return [
     `群里「${groupName}」这一单发出去了吗？`,
+    '**每一项回执必须单独占一行**，行首就是该项前缀；不许把两项写在同一行、不许用逗号或空格连接；只回你要报的那几行，不要解释。',
+    '正确：每行一项。错误（真机原文，会被拆行但仍是坏格式）：`PASS:ok PUBLISHFAIL:… <结论>…</结论> STATE: … CHAT: …`',
     '审过了 → 回一行 PASS:ok（只有群里巳蛇说过「过」才有这一行）；已发出 → 回一行 PUBLISHED:ok；没发出去 → 回一行 PUBLISHFAIL:<原因>；',
     '开工卡交齐了 → 回一行 CARD:ok（素材／问题／受众／标的／传导／读数／观点／论证①②③／钱怎么办／身份／心情／版面）。',
     '另把卡里这几样原样贴出来（各占一行；没写的写「未写」，不许替它编）：',
@@ -167,6 +170,9 @@ export function publishPollQuestion(groupName: string): string {
     '读者心情：<读者读完该有的心情>',
     '笔者心情：<写的人此刻的心情>',
     '心情依据：<哪条后果把读者定位到这个心情>',
+    '审过那一轮，群里会出现「发布凭据：…（只给巳蛇用）」那一行——**没看到它之前，巳蛇不许调发布工具**；',
+    '它若没拿到凭据就试发了（publish 报无效输入／缺 orderPass），照实回 PUBLISHFAIL:<原因>，工作流只记 publish-without-order，不判死。',
+    `调用发布工具时 requestKey 必须用开场第一行的「单号：」那个值（凭据行也带同一个单号）；不许拿素材时刻、派发 id 去猜。`,
     '上面任一情况都另回一行 <结论>…</结论> 与 STATE:（四态、竖线分隔）。',
     '还没到那一步 → 只回 WAIT，并另回一行 LAST: <最后一条是谁说的> · <说了什么，20 字以内>；没人说过话就回 LAST: 无。',
     '再回一段 CHAT:（只列自上次轮询以来群里新增的发言，按顺序、每条一行「发言人 · 说了什么（≤50 字，摘要不是原文）」；没有新增就写 CHAT:（无））。',
@@ -243,6 +249,12 @@ export function parseChat(text: string): readonly string[] {
   const start = lines.findIndex((raw) => raw.trim().startsWith('CHAT'))
   if (start === -1) return []
   const collected: string[] = []
+  // 挤成一行时，`CHAT:` 后面同一行的内容也是一条（真机一整行把 CHAT 的发言写在了冒号后面）。
+  const inline = (lines[start] ?? '').trim().slice('CHAT:'.length).trim()
+  if (inline !== '' && inline !== '（无）' && inline !== '(无)' && inline.includes(' · ')) {
+    const [who, ...rest] = inline.split(' · ')
+    collected.push(`${who!.trim()} · ${rest.join(' · ').trim().slice(0, 50)}`)
+  }
   for (const raw of lines.slice(start + 1)) {
     const line = raw.trim()
     if (line === '' ) break
@@ -255,6 +267,31 @@ export function parseChat(text: string): readonly string[] {
 }
 
 /** 群里的审稿结论 `PASS:ok`（凭据后置的唯一开关：没它就不发凭据）。 */
+/**
+ * 回执前缀（按从左到右拆行用）。2026-12-12 真机：宿主把七八条回执挤成一行，
+ * 只有行首 `PASS:ok` 被认出，`PUBLISHFAIL:`／`<结论>`／`STATE:`／`CHAT:` 全丢。
+ */
+const RECEIPT_PREFIXES = ['PUBLISHFAIL:', 'PUBLISHED:ok', 'PASS:ok', 'CARD:ok', 'STATE:', 'CHAT:', 'LAST:', 'NUDGE:', 'NOTICE:', 'KICKOFF:', 'GROUP:'] as const
+
+/** 一行里挤了多个前缀 → 在每个前缀前断开；返回 `merged` 供调用方记 `receipt-merged-lines`。 */
+export function normalizeReceiptLines(text: string): Readonly<{ text: string; merged: boolean }> {
+  let merged = false
+  const lines = text.split('\n').map((raw) => {
+    let line = raw
+    for (const prefix of RECEIPT_PREFIXES) {
+      // 前缀出现在行中（不在行首）就断开：一整行里的每一项都必须能各自被认出来。
+      let at = line.indexOf(prefix)
+      while (at > 0) {
+        line = `${line.slice(0, at).trimEnd()}\n${line.slice(at)}`
+        merged = true
+        at = line.indexOf(prefix, at + prefix.length + 1)
+      }
+    }
+    return line
+  })
+  return Object.freeze({ text: lines.join('\n'), merged })
+}
+
 export function parsePassOk(text: string): boolean {
   return /(^|\n)\s*PASS:ok\s*$/mu.test(text)
 }
