@@ -1,7 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { agentRoles } from '../../../contracts/agentRoles'
-import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import {
   workLogPolicy,
   type WorkLogAiActionStatus,
@@ -9,15 +7,21 @@ import {
   type WorkLogStatus,
   type ZodiacActorKey
 } from '../../../contracts/workLog'
-import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from './workLogStore'
-import { currentWorkLogActivity } from './workLogActivity'
 import { briefingWriteDecision, type WorkLogBriefingContent } from './workLogBriefingWrite'
-import { SESSION_OPEN_SUMMARY_MISSING, isSessionOpenTrigger, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
-import { WORK_LOG_OBJECT_UNAVAILABLE, workLogObjectOf, workLogSummaryOf } from './workLogFacts'
+import { isSessionOpenTrigger } from './sessionOpenWorkLogContent'
+import { workLogObjectOf, workLogSummaryOf } from './workLogFacts'
 import { dragonWorkLogContentOfRun } from './dragonWorkLogContent'
 import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
 import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
+import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
+import {
+  hasWorkLogRow, sessionOpenRowContent, withWorkLogActivity, writeInterpretationRow, writeWebBackfillRow,
+  type AppendActionInput
+} from './workLogLateRows'
+
+/** 「谁」的推导与核对留在 `workLogActorResolution`：调用方还在按老路径取，这里只转出去。 */
+export { workLogActorForTrigger, workLogActorOfZodiacKey } from './workLogActorResolution'
 
 /**
  * 六个写点（设计 §5）共用的那一点推导：**谁、哪条链、第几行**。
@@ -125,27 +129,6 @@ export type WorkLogWritePoints = Readonly<{
 
 type RunFacts = Readonly<{ id: string; triggerKey: string; moduleId: string | null; startedAt: string | null; queuedAt: string }>
 
-/** 生肖键 → 契约里的 `agentId`；映射只认 `agentRoles` 一处。 */
-export function workLogActorOfZodiacKey(zodiacKey: string | undefined): ZodiacActorKey | undefined {
-  if (zodiacKey === undefined) return undefined
-  const role = agentRoles.find((candidate) => candidate.zodiacKey === zodiacKey)
-  if (role === undefined) return undefined
-  const actorKey = role.agentId
-  return actorKey.startsWith('zodiac-') ? actorKey as ZodiacActorKey : undefined
-}
-
-/** 一次运行归哪只生肖。解不出来就是解不出来，不回落。 */
-export function workLogActorForTrigger(triggerKey: string, moduleId?: string | null): ZodiacActorKey | undefined {
-  return workLogActorOfZodiacKey(dshAnalysisRoleForTrigger(triggerKey, moduleId)?.zodiacKey)
-}
-
-/** 这只登记过哪一种事件的标题键（每只每种事件一个，见 `workLogActors.ts`）。 */
-function titleKeyOf(actorKey: ZodiacActorKey,
-  eventKind: 'rule-trigger' | 'ai-action' | 'web-backfill'): string | undefined {
-  const suffix = eventKind === 'rule-trigger' ? '.ruleTrigger' : eventKind === 'ai-action' ? '.aiAction' : '.webBackfill'
-  return workLogActorOf(actorKey).titleKeys.find((key) => key.endsWith(suffix))
-}
-
 /** 启动对账写下的三种原因码：这几种结束是**补记**，不是当场发生。 */
 const RECONCILED_DETAIL_CODES: readonly string[] = ['runtime-stopped', 'run-stalled', 'restart-expired']
 
@@ -191,7 +174,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     status: string
     triggerKey?: string | null
   }>) {
-    const titleKey = titleKeyOf(input.actorKey, 'ai-action')
+    const titleKey = titleKeyOf(input.actorKey, '.aiAction')
     /**
      * 殿上要能读出「对象 + 摘要」（Chief 2026-12-11）：原来这里是 `payload: {}`，列表只能显示裸类型。
      * 对象从**这一行自己的触发键**推（市场状态直接读那 12 条读者名），推不出写「对象未提供」；
@@ -219,20 +202,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     }
   }
 
-  function appendAction(input: Readonly<{
-    actorKey: ZodiacActorKey
-    status: WorkLogAiActionStatus
-    workKey: string
-    occurredAt: string
-    recordedAt: string
-    detailRef: Readonly<Record<string, unknown>>
-    moduleId?: string | null
-    /** 这一行自己的触发键：殿上的「对象 + 摘要」靠它推（盘口要看出「16:00 开盘」）。 */
-    triggerKey?: string | null
-    /** 调用方自己算好的标题参数与 payload（例如日报的日期/窗口/期号）：给了就**整块替换**推导值。 */
-    titleParams?: Readonly<Record<string, string | number>>
-    payload?: Readonly<Record<string, unknown>>
-  }>): boolean {
+  function appendAction(input: AppendActionInput): boolean {
     const derived = baseOf({ ...input, status: input.status, triggerKey: input.triggerKey ?? null })
     const titleKey = derived.titleKey
     if (titleKey === undefined) return false
@@ -264,8 +234,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     object?: string
     summary?: string
   }>): boolean {
-    const suffix = '.ruleTrigger'
-    const titleKey = workLogActorOf(input.actorKey).titleKeys.find((key) => key.endsWith(suffix))
+    const titleKey = titleKeyOf(input.actorKey, '.ruleTrigger')
     if (titleKey === undefined) return false
     const { base } = baseOf({ ...input, triggerKey: input.triggerRuleId })
     // 入参里的 object / summary 是调用方算好的（如舆情解读的 subjectLabel），一直没被用上，
@@ -327,7 +296,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       // 永续持仓与资金费率（戌狗）：读数与结论只取本跑，读不到时不留具名占位（Chief 2026-12-11）。
       ?? analysisWorkLogContentOfRun(database, runId)
       // 盘口（酉鸡）：成功那行写四段正文前两段；取不到就不写 summary（产品裁决 2026-12-11）。
-      ?? (event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey) ? sessionOpenContentOf(runId) : undefined)
+      ?? (event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey) ? sessionOpenRowContent(database, runId) : undefined)
     return appendAction({
       actorKey,
       status: event.status,
@@ -339,55 +308,6 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       triggerKey: run.triggerKey,
       ...(content === undefined ? {} : content)
     })
-  }
-
-  /**
-   * 盘口成功行的内容：取到正文前两段就写 `payload.summary`；取不到就**不写这个字段**，
-   * 只留一行内部记录（`SESSION_OPEN_SUMMARY_MISSING` 是诊断码，不许上屏——产品裁决 2026-12-11）。
-   */
-  function sessionOpenContentOf(runId: string): WorkLogBriefingContent | undefined {
-    const summary = sessionOpenSummaryOf(runId)
-    if (summary !== undefined) return { payload: { summary } }
-    try {
-      console.warn(JSON.stringify({ marker: 'MI_WORKLOG_SUMMARY_MISSING', runId, reason: SESSION_OPEN_SUMMARY_MISSING }))
-    } catch {
-      /* 记不上也不影响这一笔 */
-    }
-    return undefined
-  }
-
-  /** 这一跑最新那份摘要里的 `sessionNarrative`；读不到/解析不出都返回 undefined。 */
-  function sessionOpenSummaryOf(runId: string): string | undefined {
-    const row = database.prepare(`select payload_json from ${'mi_analysis_summaries'} where analysis_run_id=? order by version desc limit 1`).get(runId) as { payload_json?: unknown } | undefined
-    if (row === undefined || typeof row.payload_json !== 'string') return undefined
-    try {
-      // 摘要行存的是**整份 AnalysisSummary**：叙述在 `payload.sessionNarrative`，
-      // 将来若把它提到顶层也照样认（两处都读，不猜）。
-      const record = JSON.parse(row.payload_json) as {
-        sessionNarrative?: Record<string, unknown>
-        payload?: { sessionNarrative?: Record<string, unknown> }
-      }
-      return sessionOpenWorkLogSummary(record.payload?.sessionNarrative ?? record.sessionNarrative)
-    } catch {
-      return undefined
-    }
-  }
-
-  /** 日报/播报的活动窗口：进入 → 写日志那一行 → 移除（「先写库、再 finish」）。 */
-  function withActivity<T>(target: Readonly<{ actorKey: ZodiacActorKey; workKey: string; step: 'persisting' | 'notifying' }>, run: () => T): T {
-    const activity = currentWorkLogActivity()
-    activity?.enter({ actorKey: target.actorKey, workKey: target.workKey, step: target.step })
-
-    try {
-      return run()
-    } finally {
-      activity?.finish(target.workKey)
-    }
-  }
-
-  /** 这条链在殿上有没有任何一行（跨库补记的幂等判据）。 */
-  function hasAnyRow(workKey: string): boolean {
-    return database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? limit 1`).get(workKey) !== undefined
   }
 
   /**
@@ -405,7 +325,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     appendRevision?: boolean
   }>): boolean {
     try {
-      if (entry.appendRevision !== true && hasAnyRow(entry.key)) return false
+      if (entry.appendRevision !== true && hasWorkLogRow(database, entry.key)) return false
       return appendAction({
         actorKey: entry.actorKey,
         status: entry.failureCode === undefined ? 'succeeded' : 'failed',
@@ -422,74 +342,6 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     }
   }
 
-
-  /**
-   * W7：上网取证那一行。**只写有结果的尝试**（`no-means` 与「这一拍没轮到」由调用方不调用，
-   * 这里再挡一次）；幂等按（work_key, occurredAt）判，不按 revision——同一拍补记两次只留一行。
-   */
-  function webBackfillRecorded(input: Parameters<WorkLogWritePoints['webBackfillRecorded']>[0]): boolean {
-    // 丑牛的角色键是 `calendarBroadcast`；`agentRoles` 里它对应的 actorKey 就是 `zodiac-ox`。
-    const actorKey = 'zodiac-ox' as const
-    if (actorKey === undefined) return false
-    const titleKey = titleKeyOf(actorKey, 'web-backfill')
-    if (titleKey === undefined) return false
-    const workKey = `web-backfill:${input.action}:${input.objectKey}`
-    const seen = database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? and occurred_at=? limit 1`)
-      .get(workKey, input.occurredAt) !== undefined
-    if (seen) return false
-    try {
-      workLog.appendWorkLog({
-        workKey,
-        revision: nextRevision(workKey),
-        actorKey,
-        occurredAt: input.occurredAt,
-        recordedAt: input.occurredAt,
-        detailRef: { action: input.action, objectKey: input.objectKey,
-          ...(input.reasonCode === undefined ? {} : { reasonCode: input.reasonCode }),
-          ...(input.domain === undefined ? {} : { domain: input.domain }) },
-        moduleId: 'market-intelligence',
-        payload: {},
-        eventKind: 'web-backfill',
-        status: input.state === 'done' ? 'succeeded' : 'failed',
-        titleKey,
-        triggerRuleId: null
-      })
-      return true
-    } catch (error) {
-      // 与 W4/W5 同一条：取证已经成功，日志写不进去只是日志的事。
-      console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey, message: error instanceof Error ? error.message : String(error) })
-      return false
-    }
-  }
-
-  function interpretationRecorded(input: Parameters<WorkLogWritePoints['interpretationRecorded']>[0]): boolean {
-    // 丑牛的角色键：与播报、取证同一只（`agentRoles` 里 `zodiac-ox`）。
-    const workKey = `interpretation:${input.eventKey}`
-    const seen = database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? and occurred_at=? limit 1`)
-      .get(workKey, input.occurredAt) !== undefined
-    if (seen) return false
-    try {
-      return appendAction({
-        actorKey: 'zodiac-ox' as const,
-        status: 'succeeded',
-        workKey,
-        occurredAt: input.occurredAt,
-        recordedAt: input.occurredAt,
-        detailRef: {
-          table: 'mi_macro_calendar_event_interpretation',
-          interpretationEventKey: input.eventKey,
-          dataKey: input.dataKey
-        },
-        moduleId: 'market-intelligence'
-      })
-    } catch (error) {
-      // 与 W4/W5 同一条：解读已经出稿，日志写不进去只是日志的事。
-      console.warn('MI_WORK_LOG_APPEND_FAILED', {
-        workKey, message: error instanceof Error ? error.message : String(error)
-      })
-      return false
-    }
-  }
 
   return Object.freeze({
     triggerDecided,
@@ -526,7 +378,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         moduleId: value.moduleId ?? null
       })
     },
-    briefingSaved: (entry) => withActivity({ actorKey: 'zodiac-rabbit', workKey: `briefing:${entry.key}`, step: 'persisting' }, () => {
+    briefingSaved: (entry) => withWorkLogActivity({ actorKey: 'zodiac-rabbit', workKey: `briefing:${entry.key}`, step: 'persisting' }, () => {
       const workKey = `briefing:${entry.key}`
       // 有内容就幂等跳过；只有打卡（旧写点）就补一条 revision，不原地改。
       const decision = briefingWriteDecision(database, workKey)
@@ -537,9 +389,9 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         ...(entry.content === undefined ? {} : { content: entry.content })
       })
     }),
-    webBackfillRecorded,
-    interpretationRecorded,
-    broadcastSaved: (entry) => withActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
+    webBackfillRecorded: (input) => writeWebBackfillRow({ database, workLog, nextRevision }, input),
+    interpretationRecorded: (input) => writeInterpretationRow({ database, nextRevision, appendAction }, input),
+    broadcastSaved: (entry) => withWorkLogActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
       key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
       detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
       ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }),
@@ -552,7 +404,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       let written = 0
       for (const entry of entries) {
         const workKey = `${kind === 'briefing' ? 'briefing' : 'broadcast'}:${entry.key}`
-        if (hasAnyRow(workKey)) continue
+        if (hasWorkLogRow(database, workKey)) continue
         const ok = kind === 'briefing'
           ? businessRow({ key: workKey, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key }, ...(entry.content === undefined ? {} : { content: entry.content }) })
           : businessRow({
