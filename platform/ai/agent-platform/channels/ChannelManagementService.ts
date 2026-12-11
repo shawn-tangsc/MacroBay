@@ -60,6 +60,12 @@ type ManagementDependencies = {
     stop: (channelId: string, ownerToken?: string) => void
   }
   now?: () => Date
+  /**
+   * 启动恢复的退避重试（测试注入）。生产不传 → 用 `CHANNEL_RESUME_RETRY_DELAYS_MS` 与真计时器。
+   * 为什么允许覆盖：重启时「代理还没就绪 → 自检失败 → 立刻放弃」正是 2026-12-11 的事故形状，
+   * 这条行为必须有确定性用例，而不是靠等真时钟。
+   */
+  resumeRetry?: { delaysMs: readonly number[]; wait: (ms: number) => Promise<void> }
 }
 
 type MutationInput = { id: unknown; actorId: unknown }
@@ -360,7 +366,10 @@ export class ChannelManagementService {
       readChannel: (id) => this.deps.repository.query.get(id),
       canEnableAdapter: (channel) => this.canEnableAdapter(channel.type as AgentChannelType),
       restart: (input) => this.restart(input), requestEnable: (input) => this.requestEnable(input),
-      disable: (input) => this.disable(input)
+      disable: (input) => this.disable(input),
+      // 测试注入：让「退避重试」在用例里是确定性的，不等真时钟。
+      ...(this.deps.resumeRetry === undefined ? {} : { wait: this.deps.resumeRetry.wait }),
+      ...(this.deps.resumeRetry === undefined ? {} : { retryDelaysMs: this.deps.resumeRetry.delaysMs })
     })
   }
 
