@@ -48,6 +48,8 @@ function harness(options: {
   exists?: (botId: string) => boolean
   inFlightTurns?: () => number
   syncWindowMs?: number
+  /** 撞配额等多久再重试（用例用小值，避免真等 60 秒）。 */
+  quotaWaitMs?: number
   /** 成稿类派活的素材（workflow=post 现在必须先有素材才派）。 */
   material?: { text: string; title?: string; sourceAgentName?: string; sentAt?: string; lookup: 'push-record' | 'not-recorded' | 'missing' } | null
 } = {}) {
@@ -71,6 +73,7 @@ function harness(options: {
     ...(options.derived === undefined ? {} : { derivedCount: options.derived }),
     ...(options.rosterBots === undefined ? {} : { rosterBots: options.rosterBots }),
     ...(options.syncWindowMs === undefined ? {} : { syncWindowMs: options.syncWindowMs }),
+    ...(options.quotaWaitMs === undefined ? {} : { quotaWaitMs: options.quotaWaitMs }),
     ...(options.inFlightTurns === undefined ? {} : { inFlightTurnCount: options.inFlightTurns })
   })
   return { askBot, invoke, records, logs, advance: (ms: number) => { clock += ms } }
@@ -131,7 +134,8 @@ describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-1
         seen.push(outcome.ok ? `ok:${outcome.status}` : `fail:${outcome.code}`)
       }
     })
-    const h = harness()
+    // 配额撞上时 askOther 会等一个窗口再重试一次；用例把等待压到 1ms，仍会被同一道闸拒。
+    const h = harness({ quotaWaitMs: 1 })
     // 外层目标是巳蛇，内层要戌狗：两只不同，配额只算目标那只（巳蛇那次不吃戌狗的额度）。
     await h.askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '派多段', workflow: 'fanout', requestKey: 'r-fanout' })
     // 工作流是受理即返回的，等它跑完这些调用。

@@ -190,6 +190,7 @@ export function createAskBot(deps: {
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   /** 发起这次调用的会话上下文（频道回合）；拿不到就不许猜。 */
   callerContext?: (requestKey: string) => Readonly<{ sessionId?: string; dispatchId?: string }> | null
+  quotaWaitMs?: number // 撞配额等一个窗口再重试的等待（用例注入小值；生产默认 60s）
   /** 本轮被引用推送的素材（生产默认读在飞回合登记；测试可注入）。 */
   readChannelMaterial?: () => ChannelTurnMaterial | null
   /** 那一刻有多少在飞的频道回合（只给诊断日志用；不传就不记这个数）。 */
@@ -337,7 +338,11 @@ export function createAskBot(deps: {
       ask: makeAsk((text) => invokeTarget(resolution.botId, text, `${key}:ask`), (code) => deps.log?.('ask-bot-ask-failed', { requestKey: key, code })),
       askWithStatus: makeAskWithStatus((text) => invokeTarget(resolution.botId, text, `${key}:ask`)),
       log: (event, fields) => { deps.log?.(event, fields) },
-      askOther: makeAskOther({ depth, run: (goal) => run(goal, depth + 1) }),
+      askOther: makeAskOther({
+        depth, run: (goal) => run(goal, depth + 1),
+        ...(deps.quotaWaitMs === undefined ? {} : { quotaWaitMs: deps.quotaWaitMs }),
+        onQuotaWait: (fields) => { deps.log?.('quota-wait', { requestKey: key, ...fields }) }
+      }),
       deliver: async (text, part = 'deliverable', source) => {
         if (deps.deliverAsync === undefined) return { ok: false as const, code: 'deliver-unavailable' }
         if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
@@ -382,7 +387,6 @@ export function createAskBot(deps: {
 
     inFlightTargets.add(resolution.botId)
 
-    // 有 workflow：受理即返回——不卡窗口。结果与失败都由工作流经 deliver 投出去。
     if (impl !== undefined) {
       if (caller?.sessionId === undefined && caller?.dispatchId === undefined) {
         inFlightTargets.delete(resolution.botId)
@@ -493,5 +497,4 @@ export function createAskBot(deps: {
   }
 }
 
-// 工具外壳单独一层（体积门禁 500 行）；re-export 让调用方 import 不变。
 export { createAskBotTool } from './bypassEmbedAskBotTool'

@@ -52,6 +52,48 @@ describe('ask_bot 跨 bot 与终态', () => {
     }
   })
 
+  it('撞配额先等一个窗口再重试一次：第二次成功 → ok，且记一行 quota-wait', async () => {
+    const waits: Array<{ waitMs: number; attempt: number; target: string }> = []
+    let calls = 0
+    const askOther = makeAskOther({
+      depth: 0,
+      quotaWaitMs: 1,
+      onQuotaWait: (fields) => waits.push({ ...fields }),
+      run: async () => {
+        calls += 1
+        return calls === 1
+          ? { ok: false as const, failure: { code: 'quota-exceeded' as const, text: '' } }
+          : { ok: true as const, text: '稿子' }
+      }
+    })
+    await expect(askOther({ botName: '小道童一卦', goal: '等稿' })).resolves.toEqual({ ok: true, text: '稿子', status: 'ok' })
+    // 只重试一次：一共两次调用。
+    expect(calls).toBe(2)
+    expect(waits).toEqual([{ waitMs: 1, attempt: 1, target: '小道童一卦' }])
+  })
+
+  it('配额两次都撞：如实回 quota-exceeded，不静默吞、也不无限重试', async () => {
+    let calls = 0
+    const askOther = makeAskOther({
+      depth: 0,
+      quotaWaitMs: 1,
+      run: async () => { calls += 1; return { ok: false as const, failure: { code: 'quota-exceeded' as const, text: '' } } }
+    })
+    await expect(askOther({ botName: '小道童一卦', goal: '等稿' })).resolves.toEqual({ ok: false, code: 'quota-exceeded' })
+    expect(calls).toBe(2)
+  })
+
+  it('非配额失败不等待、不重试（只有配额才等窗口）', async () => {
+    let calls = 0
+    const askOther = makeAskOther({
+      depth: 0,
+      quotaWaitMs: 1,
+      run: async () => { calls += 1; return { ok: false as const, failure: { code: 'timeout' as const, text: '' } } }
+    })
+    await expect(askOther({ botName: '小道童一卦', goal: '等稿' })).resolves.toEqual({ ok: false, code: 'timeout' })
+    expect(calls).toBe(1)
+  })
+
   it('旧 ask 外形不变：成功回文本、失败回空串并只回调一次原因', async () => {
     const codes: string[] = []
     const ok = makeAsk(async () => ({ ok: true as const, text: '正文' }), (code) => codes.push(code))

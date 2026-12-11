@@ -42,14 +42,33 @@ export function makeAskWithStatus(invoke: (text: string) => Promise<AskBotInvoca
   }
 }
 
+/**
+ * 限额默认等多久：**一个 60 秒窗口**。撞 `quota-exceeded` 不等于失败——先等一个窗口再试一次。
+ *
+ * 2026-12-11 真机：一单在 40 秒内对小道童调了 4 次（建群／公告／开场／取稿），第 4 次被配额拒，
+ * 稿子写完了却没资格去取。**限额不抬**（它防跑飞），改成等一个窗口重试一次。
+ */
+export const ASK_OTHER_QUOTA_WAIT_MS = 60_000
+
 /** 跨 bot 问话：`run` 是调用方传进来的「以更深一层再跑一单」，配额与超时仍由那一层管。 */
 export function makeAskOther(input: Readonly<{
   depth: number
   run: (goal: AskOtherGoal) => Promise<AskBotOutcome>
+  /** 撞配额等多久再重试（用例注入小值；生产用 `ASK_OTHER_QUOTA_WAIT_MS`）。 */
+  quotaWaitMs?: number
+  /** 等窗口时留一行（`quota-wait`：等多久、第几次）。 */
+  onQuotaWait?: (fields: Readonly<{ waitMs: number; attempt: number; target: string }>) => void
 }>): (goal: AskOtherGoal) => Promise<AskOtherResult> {
+  const waitMs = input.quotaWaitMs ?? ASK_OTHER_QUOTA_WAIT_MS
   return async (goal) => {
     if (input.depth >= 1) return { ok: false, code: 'nested-ask-bot' }
-    const nested = await input.run(goal)
+    let nested = await input.run(goal)
+    if (!nested.ok && nested.failure.code === 'quota-exceeded') {
+      // 只重试一次：等一个窗口，仍超就是真失败——不静默吞、也不无限重试。
+      input.onQuotaWait?.({ waitMs, attempt: 1, target: goal.botName })
+      await new Promise<void>((resolve) => { setTimeout(resolve, waitMs).unref?.() })
+      nested = await input.run(goal)
+    }
     if (!nested.ok) return { ok: false, code: nested.failure.code }
     return { ok: true, text: nested.text, status: nested.text.trim() === '' ? 'empty' : 'ok' }
   }
