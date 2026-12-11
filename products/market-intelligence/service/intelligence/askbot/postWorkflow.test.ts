@@ -102,6 +102,10 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
 
     // 群里四问不再由工作流问：没有任何写手提示词、没有候选问题。
     for (const entry of askedOther) expect(entry.goal).not.toContain('[[标题]]')
+    // 一个群名只算一次：建群与解散用的是同一个名字。
+    const createGoal = askedOther.find((entry) => entry.goal.includes('请建一个群聊'))!.goal
+    const dissolveGoal = askedOther.find((entry) => entry.goal.includes('请解散群聊'))!.goal
+    for (const goal of [createGoal, dissolveGoal]) expect(goal).toContain(groupName)
     expect(reported).toHaveLength(0)
     expect(delivered).toHaveLength(1)
     expect(delivered[0]!.text).toBe(postText)
