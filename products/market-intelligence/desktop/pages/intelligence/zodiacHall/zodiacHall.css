@@ -403,3 +403,8 @@
 .zodiac-hall__duty-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
 .zodiac-hall__collapse { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .zodiac-hall__collapse:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 12 格可点（用户 2026-12-11）：按钮化，选中态用既有强调色，不引入新数值。 */
+button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.zodiac-hall__actor--selected { border-color: var(--accent); }
+.zodiac-hall__filter-hint { margin: 8px 0 0; font-size: 12px; color: var(--text-secondary); }

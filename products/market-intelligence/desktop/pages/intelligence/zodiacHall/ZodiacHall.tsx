@@ -43,6 +43,7 @@ export const HALL_TEXT_KEYS = Object.freeze({
   stalled: 'pages.intelligence.portal.dashboard.workLog.hall.stalled',
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
   usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
+  filterOnly: 'pages.intelligence.portal.dashboard.workLog.hall.filterOnly',
   detailNoContent: 'pages.intelligence.portal.dashboard.workLog.hall.detailNoContent',
   bodyExpired: 'pages.intelligence.portal.dashboard.workLog.hall.bodyExpired',
   bodyUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnknown',
@@ -181,7 +182,7 @@ function ZodiacHallDetailShell(input: Readonly<{
     ? (detail.bodyState === 'expired' ? set(HALL_TEXT_KEYS.bodyExpired)
       : detail.bodyState === 'unknown' ? set(HALL_TEXT_KEYS.bodyUnknown)
         : set(HALL_TEXT_KEYS.bodyUnsupported))
-    : detail.body.text
+    : (isInternalIdentifier(detail.body.text) ? '' : detail.body.text)
   return (
     <aside className="zodiac-hall__drawer" aria-label={set(HALL_TEXT_KEYS.title)}>
       <div className="zodiac-hall__drawer-head">
@@ -225,6 +226,18 @@ for (const actorKey of zodiacActorKeys) {
   ))
 }
 
+/**
+ * 内部标识（work_key / 规则码之类）：读者拿它做不了任何事，列表与卡片正文一律不显示。
+ * 详情「出处」可以放 workKey（排障用），但正文/摘要里出现就藏掉。
+ */
+function isInternalIdentifier(text: string): boolean {
+  const value = text.trim()
+  return /^(broadcast|askbot|run|trigger|briefing):/u.test(value)
+    || /^signal\.[a-z0-9.-]+$/iu.test(value)
+    || /^[a-z0-9_-]+(\.[a-z0-9_-]+){2,}$/iu.test(value)
+    || value.includes('· #')
+}
+
 export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const { feed, actors, activity, duty, detail, resolveText } = props
   const t = resolveText
@@ -250,10 +263,13 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
    * 归并发生在渲染前一处：actorKey 是小弟的 → 换成它的 ownerAgentId。
    */
   const ownerOfActor = (actorKey: string): string => allAgentRoles.find((entry) => entry.agentId === actorKey)?.ownerAgentId ?? actorKey
-  const ownedItems = feed.items.map((item) => {
+  /** 12 格可点筛选：null=全部；点同一格取消、点另一格切换（用户 2026-12-11）。 */
+  const [selectedActor, setSelectedActor] = useState<string | null>(null)
+  const ownedItemsAll = feed.items.map((item) => {
     const owner = ownerOfActor(item.actorKey)
     return owner === item.actorKey ? item : { ...item, actorKey: owner as typeof item.actorKey }
   })
+  const ownedItems = selectedActor === null ? ownedItemsAll : ownedItemsAll.filter((item) => item.actorKey === selectedActor)
 
   const membersState = props.divisionMembersState ?? 'ready'
   /** 收起态存本地设置（不进 IPC、不写库）；只改 12 格是否渲染。 */
@@ -282,26 +298,34 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
           const working = actor.running > 0 || [...running].some((key) => key.startsWith(`run:${actor.actorKey}:`))
           const role = agentRoles.find((entry) => entry.agentId === actor.actorKey)
           return (
-            <span key={actor.actorKey} className="zodiac-hall__actor" role="listitem" data-actor={actor.actorKey} data-enabled={enabled ? 'true' : 'false'}>
-              <span className="zodiac-hall__actor-avatar" aria-hidden="true">
-                {(() => {
-                  const src = actorAvatarOf(actor.actorKey)
-                  return src === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={src} />
-                })()}
-              </span>
-              {/* 用户 2026-12-11：只显示两字干支，不显示「子鼠 · 市场状态」；名字可缩、药丸在右槽，不许叠。 */}
-              <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? actor.actorKey}</span>
-              {/* 用户 2026-12-11：状态单行不截断——今天只给 HH:MM，不是今天只给 MM-DD（不写「最近」，不塞日期+时间）。 */}
-              <span className="zodiac-hall__actor-status">
-                {!enabled
-                  ? <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />
-                  : working
-                    ? <StatusPill tone="warn" labelKey={statusKey('running')} resolveText={set} />
-                    : actor.lastOccurredAt === null
-                      ? null
-                      : <span className="zodiac-hall__actor-time">{actorStatusText(actor.lastOccurredAt, props.timeOf, dayOf)}</span>}
-              </span>
+            <button
+            key={actor.actorKey}
+            type="button"
+            className={`zodiac-hall__actor${selectedActor === actor.actorKey ? ' zodiac-hall__actor--selected' : ''}`}
+            data-actor={actor.actorKey}
+            data-enabled={enabled ? 'true' : 'false'}
+            role="listitem"
+            aria-pressed={selectedActor === actor.actorKey}
+            aria-label={role?.zh ?? role?.title ?? actor.actorKey}
+            onClick={() => setSelectedActor((previous) => previous === actor.actorKey ? null : actor.actorKey)}
+          >
+            <span className="zodiac-hall__actor-avatar" aria-hidden="true">
+              {(() => {
+                const src = actorAvatarOf(actor.actorKey)
+                return src === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={src} />
+              })()}
             </span>
+            <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? actor.actorKey}</span>
+            <span className="zodiac-hall__actor-status">
+              {!enabled
+                ? <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />
+                : working
+                  ? <StatusPill tone="warn" labelKey={statusKey('running')} resolveText={set} />
+                  : actor.lastOccurredAt === null
+                    ? null
+                    : <span className="zodiac-hall__actor-time">{actorStatusText(actor.lastOccurredAt, props.timeOf, dayOf)}</span>}
+            </span>
+            </button>
           )
         })}
       </div>
@@ -367,6 +391,10 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         </div>
       ) : null}
 
+      {selectedActor === null ? null : (
+        <p className="zodiac-hall__filter-hint">{set(HALL_TEXT_KEYS.filterOnly, { name: agentRoles.find((entry) => entry.agentId === selectedActor)?.zh ?? selectedActor })}</p>
+      )}
+      {detail === null ? null : <ZodiacHallDetailShell detail={detail} onClose={props.onClose} resolveText={set} timeOf={props.timeOf} />}
       {feed.items.length === 0 ? (
         feed.status === 'error'
           ? <StateView
@@ -395,7 +423,8 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   const role = agentRoles.find((entry) => entry.agentId === item.actorKey)
                   const avatar = actorAvatarOf(item.actorKey)
                   const records = item.recordCount ?? null
-                const ruleTrigger = item.ruleTrigger ?? null
+                const rawRuleTrigger = item.ruleTrigger ?? null
+                const ruleTrigger = rawRuleTrigger !== null && !isInternalIdentifier(rawRuleTrigger) ? rawRuleTrigger : null
                   const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
                   return (
                     <li key={item.workKey} data-actor={item.actorKey}>
@@ -431,7 +460,6 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         <button type="button" className="zodiac-hall__earlier" onClick={props.onLoadEarlier}>{set(HALL_TEXT_KEYS.loadEarlier)}</button>
       ) : null}
 
-      {detail === null ? null : <ZodiacHallDetailShell detail={detail} onClose={props.onClose} resolveText={set} timeOf={props.timeOf} />}
     </section>
   )
 }

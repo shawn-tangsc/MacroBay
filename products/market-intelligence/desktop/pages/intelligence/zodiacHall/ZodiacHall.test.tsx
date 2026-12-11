@@ -114,6 +114,60 @@ describe('回报维度只认 12 只主人：小弟记录以主人名义出现', 
   })
 })
 
+describe('12 格可点筛选 + 内部标识不上屏 + 加载更早在最后', () => {
+  const mk = (seq: number, actorKey: WorkLogListItem['actorKey'], occurredAt: string, extra: Record<string, unknown> = {}): WorkLogListItem => ({
+    seq, workKey: `run:${String(seq)}`, revision: 1, actorKey, moduleId: null,
+    eventKind: 'ai-action' as const, status: 'succeeded' as const, titleKey: HALL_TEXT_KEYS.title,
+    titleParams: {}, occurredAt, recordedAt: occurredAt, bodyState: 'ok' as const, detailRef: {}, ...extra
+  }) as WorkLogListItem
+  const actors = [
+    { actorKey: 'zodiac-rat', lastOccurredAt: null, running: 0 },
+    { actorKey: 'zodiac-ox', lastOccurredAt: null, running: 0 }
+  ] as never
+
+  it('点第 1 格只显示该角色、aria-pressed=true；再点恢复；换格切换且仍按日期分组', () => {
+    const view = render(idle({ items: [
+      mk(1, 'zodiac-rat', '2026-12-10T08:00:00.000Z'),
+      mk(2, 'zodiac-ox', '2026-12-11T08:00:00.000Z')
+    ] }), { actors })
+    const cells = () => [...view.querySelectorAll<HTMLButtonElement>('button.zodiac-hall__actor')]
+    const cardActors = () => [...view.querySelectorAll('li[data-actor]')].map((li) => li.getAttribute('data-actor'))
+    expect(cardActors()).toEqual(['zodiac-rat', 'zodiac-ox'])
+
+    act(() => cells()[0]!.click())
+    expect(cells()[0]!.getAttribute('aria-pressed')).toBe('true')
+    expect(cardActors()).toEqual(['zodiac-rat'])
+    expect(view.querySelectorAll('.zodiac-hall__day')).toHaveLength(1)
+
+    act(() => cells()[0]!.click())
+    expect(cells()[0]!.getAttribute('aria-pressed')).toBe('false')
+    expect(cardActors()).toEqual(['zodiac-rat', 'zodiac-ox'])
+
+    act(() => cells()[1]!.click())
+    expect(cells()[1]!.getAttribute('aria-pressed')).toBe('true')
+    expect(cardActors()).toEqual(['zodiac-ox'])
+  })
+
+  it('卡片不印内部标识；规则码不是人话就不显示那一行', () => {
+    const view = render(idle({ items: [
+      mk(3, 'zodiac-monkey', '2026-12-11T08:00:00.000Z', { ruleTrigger: 'signal.news-sentiment.strong-story' })
+    ] }), { actors })
+    expect(view.textContent).not.toMatch(/broadcast:|askbot:|signal\.|· #/)
+    expect(view.querySelector('.zodiac-hall__card-foot')).toBeNull()
+  })
+
+  it('「加载更早」是列表最后一个元素（后面没有卡片）', () => {
+    const view = render(idle({ items: [mk(4, 'zodiac-rat', '2026-12-10T08:00:00.000Z')] }), { actors })
+    const earlier = view.querySelector('.zodiac-hall__earlier')
+    expect(earlier).not.toBeNull()
+    let sibling = earlier!.parentElement!.lastElementChild
+    while (sibling !== null && sibling !== earlier) {
+      expect(sibling.classList.contains('zodiac-hall__card')).toBe(false)
+      sibling = sibling.previousElementSibling
+    }
+  })
+})
+
 describe('殿里没有「丑牛事业部」（设计稿没有这块，2026-12-11 用户指出）', () => {
   it('不渲染事业部分组；丑牛记录按日期卡片、以「丑牛」名义出现', () => {
     const ox = {
