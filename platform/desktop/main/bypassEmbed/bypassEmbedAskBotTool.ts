@@ -37,7 +37,11 @@ export function createAskBotTool(
           botName: { type: 'string', description: '完整角色名（例如「戌狗 · 永续持仓」），必须与花名册一致' },
           goal: { type: 'string', description: `要它做的事；不超过 ${ASK_BOT_GOAL_LIMIT} 字` },
           workflow: { type: 'string', enum: [...workflowNames()], description: '用哪种办理方式（运行时由注册表给出）' },
-          requestKey: { type: 'string', description: '同一次触发用同一个键；10 分钟内重复只办一次' }
+          requestKey: {
+            type: 'string',
+            description: '同一次触发用同一个键；10 分钟内重复只办一次。新单用 post-<英文短名>-<YYYYMMDD>；'
+              + '历史键（liuyao-post-…）照常能读写，不用迁移、不要改写旧键'
+          }
         },
         required: ['botName', 'goal', 'workflow']
       }

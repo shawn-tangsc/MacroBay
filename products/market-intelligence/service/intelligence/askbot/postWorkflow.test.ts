@@ -11,7 +11,7 @@ import {
 import { draftPollQuestion, parseNudgeReply } from './postWorkflowPrompts'
 import { acceptNudgeTarget, shouldNudge } from './postWorkflowFetch'
 import {
-  GROUP_NOTICE, buildGroupKickoffRequestGoal, buildGroupName, groupMemberNames, parseGroupReply
+  GROUP_NOTICE, buildGroupKickoffRequestGoal, buildGroupName, groupMemberNames, parseGroupReply, shortOrderId
 } from './publishGroupRequest'
 
 /**
@@ -1310,7 +1310,8 @@ describe('单号必须传到群里（2026-12-12 真机：号被素材截断吃�
   it('开场第一行带单号，且单号在素材之前；长素材只截素材，单号还在', () => {
     const long = '标题：' + '很长的素材'.repeat(200)
     const goal = buildGroupKickoffRequestGoal({ groupName: '发稿·x 09:30', requestKey: 'liuyao-post-1', material: long })
-    expect(goal).toContain('单号：liuyao-post-1')
+    // 给人看的是 4 位短号（2026-12-12），完整 requestKey 只留在日志与库里。
+    expect(goal).toMatch(/单号：#\w{4}/u)
     expect(goal.indexOf('单号：')).toBeLessThan(goal.indexOf('素材（原样）'))
     expect(goal).toContain('[素材已截断]')
   })
@@ -1353,7 +1354,7 @@ describe('缺单号即时救法（2026-12-12 真机：号没传进群，连撞�
     await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_700_000_000_000, quotaWaitMs: 1 })(run.ctx as never)
     const resend = run.askedOther.filter((entry) => entry.goal.includes('【单号】'))
     expect(resend).toHaveLength(1)
-    expect(resend[0]!.goal).toContain('【单号】liuyao-post-1')
+    expect(resend[0]!.goal).toMatch(/【单号】#\w{4}/u)
     const logs = run.logged.filter((item) => item.fields.step === 'order-id-resent')
     expect(logs).toHaveLength(1)
     expect(run.reported).toHaveLength(0)
@@ -1404,5 +1405,15 @@ describe('空答不等于群里没动静（2026-12-12 真机：两次轮询就�
     const run = await runBlind(['CARD:ok\nWAIT'], warns)
     expect(run.reported).toHaveLength(1)
     expect(run.reported[0]!.detail).toContain('群里没有动静')
+  })
+})
+
+describe('单号可读化（2026-12-12：人看 4 位短号，机器用完整 requestKey）', () => {
+  it('同一单永远同一个短号；形如 #XXXX（4 位大写，去 I／O）', () => {
+    const once = shortOrderId('liuyao-post-waller-supply-shocks-20261212')
+    const twice = shortOrderId('liuyao-post-waller-supply-shocks-20261212')
+    expect(once).toBe(twice)
+    expect(once).toMatch(/^#[0-9A-HJ-NP-Z]{4}$/u)
+    expect(shortOrderId('post-other-20261212')).not.toBe(once)
   })
 })

@@ -68,7 +68,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 24
 
-export const AGENT_ROLE_SEED_VERSION = 30
+export const AGENT_ROLE_SEED_VERSION = 31
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -78,7 +78,7 @@ export const AGENT_ROLE_SEED_VERSION = 30
  */
 export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles): string {
   const material = [`copy:${AGENT_ROLE_COPY_REVISION}`, ...roles
-    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, ...role.toolIds, ...(role.builtinTools ?? [])].join('\u0001'))]
+    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillIds.join('+'), role.order, role.personaLine ?? '', ...role.toolIds, ...(role.builtinTools ?? [])].join('\u0001'))]
     .join('\u0002')
   let hash = 0x811c9dc5
   for (let index = 0; index < material.length; index += 1) {
@@ -97,8 +97,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '9f37b416',
-  previous: Object.freeze({ version: 29, digest: 'f76d1a60' })
+  digest: '09ad8219',
+  previous: Object.freeze({ version: 30, digest: '9f37b416' })
 })
 
 export type AgentRole = Readonly<{
@@ -251,8 +251,10 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     ],
     order: '0600',
     // 用户 2026-12-11：巳蛇是编辑部主任，不是写手——它一拍板、写手落笔，代笔等于越位。
-    personaLine: '你是编辑部主任，不是写手：定观点、挑版面、定身份、审稿、拍板；判断依据是「这条对它的目标读者有没有价值、'
-      + '能不能成热帖」，不是某个固定领域；具体句子交给写手，代笔等于越位。'
+    personaLine: '你是编辑部主任。写手交了稿，你必须先审：判「过」或「不过：要改哪几处」。'
+      + '审不过（包括要改、拿不准、缺东西）就不许发，把要改的说清楚、让写手改；只有你说「过」之后，才可以调用发布工具发出去。'
+      + '你定观点、挑版面、定身份、审稿、拍板；判断依据是「这条对它的目标读者有没有价值、能不能成热帖」，不是某个固定领域；'
+      + '具体句子交给写手，代笔等于越位。'
   },
   {
     zodiacKey: 'dailyReview', emoji: '🐴', zh: '午马', en: 'Horse',

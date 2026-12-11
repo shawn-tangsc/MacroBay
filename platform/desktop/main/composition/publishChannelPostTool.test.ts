@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { createPublishChannelPostTool, openPublishOrder, setPublishChannelPostPorts } from './publishChannelPostTool'
+import {
+  createPublishChannelPostTool, openPublishOrder, registerShortOrderAlias, setPublishChannelPostPorts
+} from './publishChannelPostTool'
 
 /**
  * 2026-12-12 真机：开场没把单号传进群，巳蛇拿素材时刻、派发 id 去猜，连撞三次 no-order。
@@ -29,5 +31,27 @@ describe('publish_channel_post：缺单号与无凭据', () => {
     openPublishOrder('liuyao-post-1', 1_000)
     const text = await callTool({ requestKey: 'liuyao-post-1', orderPass: 'wrong-pass', body: '正文' })
     expect(JSON.parse(text)).toEqual({ ok: false, code: 'bad-order' })
+  })
+})
+
+describe('短号（2026-12-12：群里只给人看 #XXXX）', () => {
+  it('用短号调用能发成功，记录仍按完整 requestKey 存', async () => {
+    const sent: string[] = []
+    setPublishChannelPostPorts({
+      deliver: async (input: { requestKey: string }) => { sent.push(input.requestKey); return { status: 'sent' as const, at: 1_000 } }
+    } as never)
+    registerShortOrderAlias('#AAAA', 'post-waller-supply-shocks-20261212')
+    const order = openPublishOrder('post-waller-supply-shocks-20261212') // 凭据闸此刻仍在（A 那一刀未落）
+    const tool = createPublishChannelPostTool()
+    const result = await tool.call({ requestKey: '#AAAA', orderPass: order.orderPass, body: '正文' }) as { content: ReadonlyArray<{ text: string }> }
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({ ok: true, status: 'sent' })
+    // 投递与记录都按完整单号走（幂等键 `post:<完整号>:v1`）。
+    expect(sent).toEqual(['post-waller-supply-shocks-20261212'])
+  })
+
+  it('认不出的短号 → unknown-short-id（不冒充缺单号）', async () => {
+    const tool = createPublishChannelPostTool()
+    const result = await tool.call({ requestKey: '#ZZZZ', body: '正文' }) as { content: ReadonlyArray<{ text: string }> }
+    expect(JSON.parse(result.content[0]!.text)).toEqual({ ok: false, code: 'unknown-short-id' })
   })
 })

@@ -134,6 +134,23 @@ export function buildGroupName(input: Readonly<{
   return `${base}-${nameFingerprint(input.requestKey ?? '', 6)}`
 }
 
+/** 给人看的 4 位短号（`#7K3Q`）：从 requestKey 稳定派生，同一单永远同一个（2026-12-12 用户看不懂长串）。 */
+export function shortOrderId(requestKey: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < requestKey.length; index += 1) {
+    hash ^= requestKey.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  const alphabet = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ' // 去掉 I／O，避免看错
+  let rest = hash
+  let out = ''
+  for (let index = 0; index < 4; index += 1) {
+    out += alphabet[rest % alphabet.length]
+    rest = Math.floor(rest / alphabet.length)
+  }
+  return `#${out}`
+}
+
 /** requestKey 的十进制数字指纹（FNV-1a，取末 N 位、补零）：两位就够区分同分钟的两单。 */
 export function nameFingerprint(requestKey: string, digits: number): string {
   let hash = 0x811c9dc5
@@ -242,6 +259,7 @@ export const GROUP_NOTICE = [
   '· 正文不写任何出处：不写「据 XX」、媒体名、日期、链接；出处只进回执的「依据」项。',
   '· 候选格式（白鳞）：每个候选必须含 ① 一句观点；② 2–3 条论证，每条带依据（素材原文／读数／已发生事实），每条能回答「凭什么」；③ 读者的钱怎么办（能不能赚／风险在哪／要不要动／值多少，至少一个）。论证少于两条 = 断言 = 这个候选作废，不许交上来；交之前自己数一遍，凑不满就少交，不许凑数。论证必须分条编号写——①②③ 各占一行，各带自己的依据（素材原文／读数／已发生事实）；一整段连写的「依据：……」只算一条。没编号就是没分条，按「论证少于两条＝断言」处理。',
   '· 单号：开场第一行的「单号：」就是调发布工具要用的 requestKey——凭据行也带同一个单号；不许拿素材时刻、派发 id 去猜，拿不到就回「缺单号」等人补，不许试三次。',
+  '· 审不过不许发：写手交了稿，巳蛇必须先审；判「不过」（含要改、拿不准、缺东西）就不许发，把要改的说清楚让写手改；只有说过「过」才许调发布工具。',
   '· 审稿闸：收到写手正文后，巳蛇必须先审——判「过」或「不过：要改哪几处」；判「过」之后才允许调 publish_channel_post 发；审完在群里说一句审的结果，再说「已发出」。没有「过」这个字，不许调用发布工具。**没收到「发布凭据：…」那一行之前，不许调发布工具**：审过只说「过，等凭据」，不许试发（凭据由工作流在审过那一轮送进群）。',
   '· 审的对象（必须逐条看）：正文里没有任何出处（「据 XX」、媒体名、日期、链接都没有）；内部角色名、栏目名、转引链更不许出现；结尾给了判断（不许「你自己说了算」）；开头不是通稿腔；数字有出处与时点；五段齐；无免责无署名。',
   '· 每完成一步，必须在群里 @ 下一位接手的人，并一句话说明你交了什么东西。',
@@ -293,8 +311,8 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
   // 公告放常驻规矩，开场只放这一单的材料（2026-12-12 用户：开场 600 字一半是重复）。
   return [
     `请在群「${input.groupName}」里发一条开场，内容原样照发，不要改写：`,
-    `单号：${input.requestKey ?? '（缺）'}`,
-    '（这一行里的单号是发布工具要的那一个，后面不许用素材里的时间或派发号代替）',
+    `单号：${input.requestKey === undefined || input.requestKey === '' ? '（缺）' : shortOrderId(input.requestKey)}`,
+    '（这一行里的单号就是发布工具要的那个；工具认得这个短号。不许用素材里的时间或派发号代替）',
     `本单：${input.materialTitle?.trim() === undefined || input.materialTitle.trim() === '' ? '见素材' : input.materialTitle.trim()}`,
     '素材（原样）：',
     clipped,

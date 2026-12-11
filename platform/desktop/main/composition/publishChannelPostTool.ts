@@ -31,6 +31,22 @@ const results = new Map<string, PublishOrderRecord>()
 
 export function setPublishChannelPostPorts(next: typeof ports): void { ports = next }
 
+/** 短号 → 完整 requestKey（只在本进程内：开场生成短号时登记，工具调用时反查）。 */
+const shortAliases = new Map<string, string>()
+
+/** 登记一条短号别名：同一短号永远指向同一单（重放不覆盖成别的单）。 */
+export function registerShortOrderAlias(short: string, requestKey: string): void {
+  const key = short.startsWith('#') ? short : `#${short}`
+  if (!shortAliases.has(key)) shortAliases.set(key, requestKey)
+}
+
+/** 工具入口用：给短号或完整号，返回完整 requestKey；认不出就 undefined。 */
+export function resolveOrderId(value: string): string | undefined {
+  const trimmed = value.trim()
+  if (/^#[0-9A-Z]{4}$/u.test(trimmed)) return shortAliases.get(trimmed)
+  return trimmed === '' ? undefined : trimmed
+}
+
 /** 投递口的唯一实现：所有已启用通道各发一次；四值按「任何一条送到即 sent」聚合。 */
 export function createPublishChannelPorts(input: Readonly<{
   channels: { list: () => readonly Readonly<{ id: string; agentId: string; requestedEnabled: boolean }>[] }
@@ -101,11 +117,13 @@ export function createPublishChannelPostTool(): McpServerTool {
       const fail = (code: string) => ({ content: [{ type: 'text' as const, text: JSON.stringify({ ok: false, code }) }] })
       if (input === null || typeof input !== 'object') return fail('invalid-input')
       const value = input as Record<string, unknown>
-      const requestKey = typeof value.requestKey === 'string' ? value.requestKey.trim() : ''
+      const rawOrderId = typeof value.requestKey === 'string' ? value.requestKey.trim() : ''
+      // 群里给人看的是 4 位短号，机器要的是完整 requestKey：这里反查，语义不变（幂等仍按完整号）。
+      const requestKey = rawOrderId === '' ? '' : (resolveOrderId(rawOrderId) ?? '')
       const pass = typeof value.orderPass === 'string' ? value.orderPass.trim() : ''
       const body = typeof value.body === 'string' ? value.body.trim() : ''
       // 单号缺了要单独说清（真机：群里没把单号传过去，巳蛇拿素材时刻乱猜，连撞三次 no-order）。
-      if (requestKey === '') return fail('missing-request-key')
+      if (requestKey === '') return /[|[#]/u.test(rawOrderId) ? fail('unknown-short-id') : fail('missing-request-key')
       if (pass === '' || body === '') return fail('invalid-input')
       const current = ports
       if (current === null) return fail('not-configured')
