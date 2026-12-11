@@ -44,6 +44,33 @@ import { recordAskBotUsage } from './askBotUsage'
  */
 export const MACROBAY_MCP_CALLER = 'macrobay-mcp'
 
+/**
+ * 平台侧 ask_bot 的**产品可用入口**（用户 2026-12-11：丑牛要真建群，手里得有个能喊人的东西）。
+ *
+ * 为什么不是新协议：`ask_bot` 已经是一台服务、一份配额、一套防环；产品再要一条通道，
+ * 就会出现「两套 ask 语义」。这里只把同一个实例交出去——`askOther({botName, goal})`。
+ *
+ * 拿不到（工具还没被创建）时返回 null，调用方给具名失败，**不静默当一个空实现**。
+ */
+/** 产品能用的那一格：`ask({botName, goal})`，与工具走同一个实例、同一份配额与防环。 */
+export type PlatformAskBot = Pick<ReturnType<typeof createAskBot>, 'ask'>
+
+let platformAskBot: PlatformAskBot | null = null
+
+export function platformAskBotHandle(): PlatformAskBot | null {
+  return platformAskBot
+}
+
+/** 只给用例用：把入口复位，避免用例之间互相影响。 */
+export function resetPlatformAskBotForTest(): void {
+  platformAskBot = null
+}
+
+/** 只给用例用：装上/卸下入口（生产只有 createAskBotPlatformTool 会写它）。 */
+export function setPlatformAskBotForTest(handle: PlatformAskBot | null): void {
+  platformAskBot = handle
+}
+
 export function createAskBotPlatformTool(input: {
   log: (event: string, fields?: Record<string, unknown>) => void
   database?: () => AgentPlatformDatabase | null
@@ -157,5 +184,7 @@ export function createAskBotPlatformTool(input: {
   // 这里不再包一层，免得同一次调用打两遍。
   // 一行说明它挂在哪台、叫什么：合并之后**没有第二台服务了**，别让人以为还有。
   input.log('ask-bot-transport', { via: 'macrobay-mcp', tool: 'ask_bot', capability: null })
+  // 产品侧入口与工具**共用同一个实例**：同一份配额、同一套防环，不另开一套 ask 语义。
+  platformAskBot = { ask: askBot.ask }
   return tool as unknown as McpServerTool
 }

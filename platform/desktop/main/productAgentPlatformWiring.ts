@@ -16,6 +16,9 @@ import type {
   ProductAgentToolInvokeInput,
   ProductAgentToolInvokeResult
 } from '../../ai/agent-platform/productTools/productAgentToolSchemas'
+import type { AskBotOutcome } from './bypassEmbed/bypassEmbedAskBot'
+import { askBotFailureText } from './bypassEmbed/bypassEmbedAskBot'
+import { platformAskBotHandle } from './composition/askBotPlatformTool'
 import type { WebSearchResponse, WebSearchSearchKeywordsRequest } from '../../ai/web-search/contracts/webSearchContracts'
 import type { WebSearchService } from '../../ai/web-search/runtime/WebSearchService'
 
@@ -57,6 +60,14 @@ export type ProductAgentPlatformDeps = {
     input: ProductAgentToolInvokeInput
   ) => Promise<ProductAgentToolInvokeResult>
   invokeProductIpc?: (productId: string, method: string, payload?: unknown) => Promise<unknown>
+  /**
+   * 产品侧「喊另一只角色干一件事」的唯一入口（用户 2026-12-11）：与 `ask_bot` **同一个实例**、
+   * 同一份配额与防环，不新开一套协议。产品进程调用时没有频道回合，`depth` 为 0，
+   * 因此不会撞 `chain-too-deep`、也不占任何频道的回合配额。
+   *
+   * 拿不到实例（工具还没建）时回 `{ ok:false, code:'ask-bot-unavailable' }`，**不假装成功、不静默空实现**。
+   */
+  askOtherBot?: (goal: { botName: string; goal: string }) => Promise<AskBotOutcome>
 }
 
 /** 绑定这段契约需要的东西：只列**被用到的方法**，不把整个服务的接口搬过来。 */
@@ -101,6 +112,14 @@ export function composeProductAgentPlatformDeps(source: ProductAgentPlatformSour
     isWebSearchProviderReady: source.isAgentWebSearchProviderReady,
     searchWeb: (request) => webSearchService.searchKeywords(request),
     invokeProductAgentTool: (state, input) => source.productAgentToolRuntimeService.invokeTool(state, input),
-    invokeProductIpc: (productId, method, payload) => source.productIpcRegistry.invoke(productId, method, payload)
+    invokeProductIpc: (productId, method, payload) => source.productIpcRegistry.invoke(productId, method, payload),
+    askOtherBot: async (goal) => {
+      const handle = platformAskBotHandle()
+      // 工具还没被创建时**不静默**：给具名失败，让产品知道「这台还没起来」，而不是以为发成功了。
+      if (handle === null) {
+        return { ok: false, failure: { code: 'invoke-failed', text: askBotFailureText('invoke-failed') } }
+      }
+      return await handle.ask(goal)
+    }
   }
 }
