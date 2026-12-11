@@ -82,6 +82,7 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     // 深读闸（v11）：两列都可以缺席。`没记录`（NULL）不等于 `unanswered`（问了没答出）。
     ...(row.deep_read == null ? {} : { deepRead: String(row.deep_read) as NewsSentimentDeepRead }),
     ...(row.deep_read_reason == null ? {} : { deepReadReason: String(row.deep_read_reason) }),
+    ...(row.strength_reason == null ? {} : { strengthReason: String(row.strength_reason) }),
     // v8 的事实段：旧行 NULL＝没有事实段（下游回退读原文），不编。
     ...(row.fact_text == null ? {} : { factText: String(row.fact_text) }),
     ...(row.fact_quotes_json == null

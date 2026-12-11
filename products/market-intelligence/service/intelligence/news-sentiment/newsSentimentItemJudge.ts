@@ -240,6 +240,7 @@ export function createNewsSentimentItemJudge(deps: {
           // 深读闸（v11）：本地模型的「要不要升级」结论 + 一句理由。
           deepRead: scored.deepRead,
           ...(scored.deepReadReason === undefined ? {} : { deepReadReason: scored.deepReadReason }),
+          ...(scored.strengthReason === undefined ? {} : { strengthReason: scored.strengthReason }),
           // 受众标签（开放文本）：模型说什么就是什么，空就不落；原话另存一份（R67 要原文）。
           ...(scored.audience === undefined ? {} : { audienceTag: scored.audience }),
           ...(scored.audienceRaw === undefined ? {} : { audienceRaw: scored.audienceRaw }),

@@ -26,6 +26,8 @@ import {
   parseDeepReadAnswer,
   DEEP_READ_SYSTEM,
   AUDIENCE_SYSTEM,
+  STRENGTH_REASON_SYSTEM,
+  parseStrengthReasonAnswer,
   parseStrengthAnswer,
   parseTitleAnswer,
   scoreWithFieldQuestions,
@@ -45,7 +47,7 @@ const TITLE = 'Fed holds rates steady as inflation cools'
 const DEFAULT_FACTS = 'facts: 交易所被盗，主流资产承压。\nquotes: AAAAAAAAAAAAAAAAAAAA'
 
 function mockCall(answers: Record<string, string[]>) {
-  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], mainstream: [], strength: [], reason: [], title: [], audience: [], deepread: [] }
+  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], mainstream: [], strength: [], reason: [], title: [], audience: [], deepread: [], strengthreason: [] }
   // 一问一次（用户 2026-12-09「回问即引导」）：answers[field] 只取第一个值，
   // messages[field] 的长度就是这一问的实际调用次数——长度 2 就说明有人把重试加回来了。
   const call = vi.fn(async (field: string, sent: readonly FieldQuestionMessage[]) => {
@@ -134,7 +136,7 @@ describe('五问字段流（中文界面）', () => {
     expect(result.estimatedInputTokens.strength).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.reason).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.title).toBeGreaterThan(0)
-    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, strength: 32, reason: 80, title: 100, audience: 24, deepread: 80 })
+    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, strength: 32, reason: 80, title: 100, audience: 24, deepread: 80, strengthreason: 60 })
   })
 
   it('方向带一句解释但只要闭集词唯一就接受；实体空、事件类闭集外归 other', async () => {
@@ -905,6 +907,41 @@ describe('受众标签（开放文本）与结论句形状', () => {
     const long = parseDeepReadAnswer(`是：${'原因'.repeat(30)}`)
     expect(long.verdict).toBe('yes')
     expect(long.reason!.length).toBeLessThanOrEqual(30)
+  })
+
+  it('强度依据只对要推送的条目问：深读=是 且 影响主流资产 → 问一次；否则一次都不问', async () => {
+    const asked = await scoreWithFieldQuestions({ ...base, call: mockCall({
+      direction: ['bearish | BTC | exploit'], strength: ['3'], reason: ['理由'], title: ['译文'],
+      deepread: ['是：牵涉 ETF 资金面'], mainstream: ['是'],
+      strengthreason: ['影响 BTC 现货 ETF 资金面，未触及趋势']
+    }).call })
+    expect(asked.ok && asked.calls).toBe(9)
+    expect(asked.ok && asked.strengthReason).toBe('影响 BTC 现货 ETF 资金面')
+
+    // 不推送：深读答「否」→ 不问那一问（省一次调用）。
+    const declined = await scoreWithFieldQuestions({ ...base, call: mockCall({
+      direction: ['bearish | BTC | exploit'], strength: ['3'], reason: ['理由'], title: ['译文'],
+      deepread: ['否'], mainstream: ['是'], strengthreason: ['不该被问到']
+    }).call })
+    expect(declined.ok && declined.calls).toBe(8)
+    expect(declined.ok && declined.strengthReason).toBeUndefined()
+
+    // 也不推送：影响不了主流资产 → 同样不问。
+    const minor = await scoreWithFieldQuestions({ ...base, call: mockCall({
+      direction: ['neutral | | other'], strength: ['2'], reason: ['理由'], title: ['译文'],
+      deepread: ['是'], mainstream: ['否'], strengthreason: ['不该被问到']
+    }).call })
+    expect(minor.ok && minor.calls).toBe(8)
+    expect(minor.ok && minor.strengthReason).toBeUndefined()
+  })
+
+  it('强度依据题面：要一句 ≤20 字、点出受影响的那个东西', () => {
+    expect(STRENGTH_REASON_SYSTEM).toContain('20 个字')
+    expect(STRENGTH_REASON_SYSTEM).toContain('而不是更高或更低一档')
+    expect(STRENGTH_REASON_SYSTEM).toContain('BTC 现货 ETF 资金面')
+    // 空即缺席，不编一句。
+    expect(parseStrengthReasonAnswer('   ')).toBeUndefined()
+    expect(parseStrengthReasonAnswer('“影响 BTC 资金面”')).toBe('影响 BTC 资金面')
   })
 
   it('深读闸答「是」→ 结果带 yes + 理由；答不出 → unanswered 且判定照写', async () => {

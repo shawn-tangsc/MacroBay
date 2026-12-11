@@ -50,7 +50,7 @@ export const newsSentimentStoragePolicy = Object.freeze({
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 14
+  schemaVersion: 15
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -105,6 +105,7 @@ const CREATE_TABLES_SQL = `
     audience_raw text,
     deep_read text,
     deep_read_reason text,
+    strength_reason text,
     primary key (item_id, scored_at)
   );
   /*
@@ -234,8 +235,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
           entities_json, story_key, why_text, event_kind, title, source_trust, title_zh,
           confidence_missing, scored_language, reason_text, reason_state, title_translation_state,
           fact_text, fact_quotes_json, fact_quotes_unverified_json, fact_names_unverified_json, fact_state,
-          audience_tag, audience_raw, deep_read, deep_read_reason
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          audience_tag, audience_raw, deep_read, deep_read_reason, strength_reason
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
@@ -273,7 +274,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         record.audienceTag ?? null,
         record.audienceRaw ?? null,
         record.deepRead ?? null,
-        record.deepReadReason ?? null
+        record.deepReadReason ?? null,
+        record.strengthReason ?? null
       )
       return 'inserted'
     },
@@ -450,6 +452,8 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   addColumnIfMissing(db, 'news_sentiment_escalation', 'published_at', 'text')
   // v14：模型暂停的原因（自己关了 vs 模型不可用）。旧行 NULL＝不知道。
   addColumnIfMissing(db, 'news_sentiment_model_health', 'cause', 'text')
+  // v15：强度依据（只对要推送的条目问）。旧行 NULL＝没记录。
+  addColumnIfMissing(db, 'news_sentiment', 'strength_reason', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'deep_read', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'deep_read_reason', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.

@@ -1001,7 +1001,7 @@ describe('未挂上的晚绑定不许静默', () => {
 })
 
 describe('newsSentimentScoringService 四问链路（invokeText）', () => {
-  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[]; deepread?: string[] }
+  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[]; deepread?: string[]; strengthreason?: string[] }
 
   async function fieldHarness(options: {
     language: 'zh-CN' | 'en-US'
@@ -1037,7 +1037,10 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const invokeText = vi.fn(async (request: { taskId: string; messages: readonly { content: string }[] }) => {
       const text = request.messages.map((message) => message.content).join('\n')
       // 受众问的题面（2026-12-09 改成「这群人叫什么」）：按题面里那句独有的话认，不用旧措辞。
-      const field = text.includes('值得深读')
+      // 强度依据问（2026-12-11）的题面里也带 `strength:`，必须排在「理由」之前按它自己的题面认。
+      const field = text.includes('而不是更高或更低一档')
+        ? 'strengthreason'
+        : text.includes('值得深读')
         ? 'deepread'
         : text.includes('这群人叫什么')
         ? 'audience'
@@ -1061,6 +1064,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         facts: answers.facts ?? [`facts: 交易所被盗，主流资产承压。\nquotes: ${BODY.slice(0, 40)}`],
         audience: answers.audience ?? ['做 ETH 合约的短线交易者'],
         deepread: answers.deepread ?? ['否'],
+        strengthreason: answers.strengthreason ?? ['影响 BTC 现货 ETF 资金面'],
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
         strength: answers.strength ?? ['4'],
@@ -1171,6 +1175,17 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(record?.titleTranslationState).toBe('not-needed')
     expect(record?.reasonText).toBe('bearish: An exchange was drained and majors are selling off.')
     expect(record?.scoredLanguage).toBe('en-US')
+  })
+
+  it('强度依据落库：只对要推送的条目问，答了就落进 strength_reason', async () => {
+    const { store, service, invokeText } = await fieldHarness({
+      language: 'zh-CN',
+      answers: { deepread: ['是：牵涉 ETF 资金面'], strengthreason: ['影响 BTC 现货 ETF 资金面，未触及趋势'] }
+    })
+    await service.scoreItems({})
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record?.strengthReason).toBe('影响 BTC 现货 ETF 资金面')
+    expect(invokeText).toHaveBeenCalledTimes(9)
   })
 
   it('正文不可用 → 不在本地评，记成 escalated:body-missing（不是 unscored）', async () => {

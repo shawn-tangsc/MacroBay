@@ -65,6 +65,8 @@ export function buildNewsSentimentRecord(input: NewsSentimentRecordInput): NewsS
     // 深读闸与它的一句理由（v11）：与受众一样，必须在这一层抄进记录，否则又是「模型答了、库里没有」。
     ...(judgment.deepRead === undefined ? {} : { deepRead: judgment.deepRead }),
     ...(judgment.deepReadReason === undefined ? {} : { deepReadReason: judgment.deepReadReason }),
+    // 强度依据（v15）：与受众/深读一样，必须在这一层抄进记录。
+    ...(judgment.strengthReason === undefined ? {} : { strengthReason: judgment.strengthReason }),
     ...(judgment.audienceRaw === undefined ? {} : { audienceRaw: judgment.audienceRaw }),
     engine: 'model',
     ...(modelRef ? { modelRef } : {}),

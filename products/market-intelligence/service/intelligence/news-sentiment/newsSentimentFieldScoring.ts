@@ -11,6 +11,7 @@ import {
   audienceFollowUpMessages,
   audienceNeedsFollowUp,
   parseDeepReadAnswer,
+  parseStrengthReasonAnswer,
   parseMainstreamAnswer,
   parseStrengthAnswer,
   parseTitleAnswer,
@@ -121,6 +122,10 @@ export type FieldScoringResult =
     deepRead: NewsSentimentDeepRead
     /** 深读的一句理由（≤30 字）；空就不落。 */
     deepReadReason?: string
+    /**
+     * 强度依据（≤20 字）：只对要推送的条目问，拿不到就缺席。
+     */
+    strengthReason?: string
     /** 一句结论（方向词开头 + 最关键事实）；问不到就缺席（记 `reasonState`）。 */
     reason?: string
     reasonState: FieldReasonState
@@ -166,7 +171,7 @@ export async function scoreWithFieldQuestions(input: {
   // 事实问两语都跑；中文界面再跑方向/强度/理由/中文标题 = 5 问，英文界面跳过标题问 = 4 问。
   const asksChineseTitle = input.language === 'zh-CN'
   const durations: number[] = []
-  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, mainstream: 0, strength: 0, reason: 0, title: 0, audience: 0, deepread: 0 }
+  const estimated: Record<FieldQuestion, number> = { facts: 0, direction: 0, mainstream: 0, strength: 0, reason: 0, title: 0, audience: 0, deepread: 0, strengthreason: 0 }
   const promptTokens: Record<string, number> = {}
   const truncated: Record<string, number> = {}
   // 每次调用记两件事：服务端报的真实 prompt_tokens（有就记）与本问因预算被截掉的正文字数。
@@ -185,10 +190,11 @@ export async function scoreWithFieldQuestions(input: {
   let reasonBody: number = FIELD_TOKEN_BUDGET.reasonBodyChars
   let audienceBody: number = FIELD_TOKEN_BUDGET.audienceBodyChars
   let deepReadBody: number = FIELD_TOKEN_BUDGET.deepReadBodyChars
+  let strengthReasonBody: number = FIELD_TOKEN_BUDGET.strengthReasonBodyChars
   let title = input.title
   const total = (): number =>
     estimated.facts + estimated.direction + estimated.mainstream + estimated.strength
-    + estimated.reason + estimated.title + estimated.audience + estimated.deepread
+    + estimated.reason + estimated.title + estimated.audience + estimated.deepread + estimated.strengthreason
   for (let guard = 0; guard < 120; guard += 1) {
     estimated.facts = fitMessages('facts', { ...input, title }, factsBody).estimated
     estimated.direction = fitMessages('direction', { ...input, title }, directionBody).estimated
@@ -198,6 +204,7 @@ export async function scoreWithFieldQuestions(input: {
     estimated.title = asksChineseTitle ? fitMessages('title', { ...input, title }, 0).estimated : 0
     estimated.audience = fitMessages('audience', { ...input, title, directionLine }, audienceBody).estimated
     estimated.deepread = fitMessages('deepread', { ...input, title, directionLine }, deepReadBody).estimated
+    estimated.strengthreason = fitMessages('strengthreason', { ...input, title, directionLine }, strengthReasonBody).estimated
     if (total() <= FIELD_TOKEN_BUDGET.perItem) break
     if (strengthBody > 0) strengthBody = Math.max(0, strengthBody - 300)
     else if (reasonBody > 0) reasonBody = Math.max(0, reasonBody - 300)
@@ -379,6 +386,19 @@ export async function scoreWithFieldQuestions(input: {
     }
   }
 
+  // 第 9 问：强度依据（用户 2026-12-11）。**只对要推送的条目问**——
+  // 深读=yes 且 影响主流资产（mainstream 为真）；不推送的条目问了也没人看，白花一次调用。
+  let strengthReason: string | undefined
+  if (deepRead === 'yes' && mainstream === true) {
+    calls += 1
+    const built = fitMessages('strengthreason', { ...input, title, directionLine, mainstream, strength }, strengthReasonBody)
+    estimated.strengthreason = built.estimated
+    const result = await input.call('strengthreason', built.messages, maxTokens.strengthreason)
+    noteCall('strengthreason', result, built.truncatedChars)
+    durations.push(result.durationMs)
+    strengthReason = result.ok ? parseStrengthReasonAnswer(result.text) : undefined
+  }
+
   return {
     ok: true,
     polarity: direction.polarity,
@@ -393,6 +413,7 @@ export async function scoreWithFieldQuestions(input: {
     audienceFollowUp,
     deepRead,
     ...(deepReadReason === undefined ? {} : { deepReadReason }),
+    ...(strengthReason === undefined ? {} : { strengthReason }),
     ...(reason === undefined ? {} : { reason }),
     reasonState,
     ...(titleZh === undefined ? {} : { titleZh }),
