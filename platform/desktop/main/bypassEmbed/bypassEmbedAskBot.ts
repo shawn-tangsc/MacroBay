@@ -301,9 +301,8 @@ export function createAskBot(deps: {
     }
     targetHits.set(resolution.botId, [...hits, at])
 
-    // depth > 0 是工作流内部的一跳，按产品根调用判（06:58 #DWEL：回改同一只写手被误判 cycle）。
-    const rootCall = input.root === true || depth > 0
-    const decision = chain.decide(resolution.botId, isNestedHop(deps.callerContext?.(input.requestKey ?? '') ?? null, rootCall), depth)
+    // 防环：目标已在链里→cycle；链非空且这一跳不在任何频道回合里→第二跳（「产品根调用」见 isNestedHop）。
+    const decision = chain.decide(resolution.botId, isNestedHop(deps.callerContext?.(input.requestKey ?? '') ?? null, input.root), depth)
     if (decision !== null) {
       traceAskBotDispatchRefused(deps.log, {
         reason: decision, chain: chain.snapshot(), requestKey: input.requestKey, targetBotId: resolution.botId

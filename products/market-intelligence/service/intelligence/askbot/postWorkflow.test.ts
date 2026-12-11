@@ -98,8 +98,7 @@ const isGroupOp = (goal: string): boolean =>
 /** 逐棒派的每一棒（2026-12-12：工作流自己调，不再算「内容调用」）。 */
 const isBatonGoal = (goal: string): boolean =>
   goal.includes('请你先出候选') || goal.includes('白鳞交来三个候选') ||
-  goal.includes('请写整篇正文') || goal.includes('你是主编：审这一篇') || goal.includes('主编打了回来') ||
-  goal.includes('原样发到群')
+  goal.includes('请写整篇正文') || goal.includes('你是主编：审这一篇') || goal.includes('主编打了回来')
 const isFirstBaton = isBatonGoal
 
 const contentCalls = (asked: readonly string[], askedOther: readonly { goal: string }[]): number =>
@@ -139,10 +138,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(polls[0]!.goal).toContain('WAIT')
     expect(polls[0]!.goal).toContain(groupName)
     // 2026-12-12 真机 6:48：开场后管理员只 @ 不派活（群内 @ 不唤醒），第一棒改由工作流自己派。
-    // 4 棒真派 ＋ 4 次贴群（每棒产物原文进群）。
-    const firstBatons = askedOther.filter((entry) => isFirstBaton(entry.goal) && !entry.goal.includes('原样发到群'))
+    const firstBatons = askedOther.filter((entry) => isFirstBaton(entry.goal))
     expect(firstBatons).toHaveLength(4)
-    expect(askedOther.filter((entry) => entry.goal.includes('原样发到群'))).toHaveLength(4)
     expect(firstBatons[0]!.botName).toBe(FIRST_BATON_BOT)
     expect(firstBatons[0]!.goal).toContain('给三个观点候选')
     // 顺序：白鳞候选 → 巳蛇选 → 写手 → 巳蛇审（每一棒都真被叫醒）。
@@ -175,8 +172,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
 
     const costLog = logged.find((item) => item.event === 'ask-bot-post-cost')
     expect(costLog, '成本日志').toBeDefined()
-    // 初判 1 ＋ 逐棒派 4 ＋ 每棒贴群 4 ＋ 轮询取稿 1。
-    expect(costLog!.fields.calls).toBe(10)
+    // 初判 1 ＋ 逐棒派 4（白鳞候选／巳蛇选／写手写／巳蛇审）＋ 轮询取稿 1。
+    expect(costLog!.fields.calls).toBe(6)
     expect(costLog!.fields.estimated).toBe(true)
     const fetchLog = logged.find((item) => item.fields.step === 'draft-fetch')
     expect(fetchLog!.fields.stateMembers).toBe(3)
