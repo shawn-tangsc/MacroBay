@@ -1,0 +1,88 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import { describe, expect, it } from 'vitest'
+
+import { marketStateWorkLogContentOfRun } from './marketStateWorkLogContentOfRun'
+import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
+
+const T0 = '2026-12-11T05:00:00.000Z'
+const T1 = '2026-12-11T05:01:00.000Z'
+
+function seed(runInput: Readonly<{ id: string; moduleId: string | null; triggerKey: string }>): DatabaseSync {
+  const sqlite = createMarketAnalysisSqlite(':memory:')
+  createMarketAnalysisRepository({ storage: sqlite }) // 建仓储会跑迁移：表齐了才插得进夹具。
+  const database = sqlite.database
+  database.prepare(`insert into mi_analysis_event_groups
+    (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('g1', 1, 'open', 'market', 'm1', T0, T0, T1, '[]', 0, 0, 1, T0, T0)
+  database.prepare(`insert into mi_analysis_snapshots
+    (id,schema_version,event_group_id,as_of,data_cutoff,snapshot_hash,profile_id,facts_json,missing_domains_json,caveats_json,evidence_refs_json,source_health_json,created_at,policy_version)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('s1', 1, 'g1', T0, T0, 'h1', 'market-state', '{}', '[]', '[]', '[]', '{}', T0, '1')
+  database.prepare(`insert into mi_analysis_runs
+    (id,schema_version,analysis_kind,module_id,event_group_id,snapshot_id,snapshot_hash,analysis_phase,trigger_key,idempotency_key,status,attempt,policy_version,prompt_version,skill_version,output_schema_version,queued_at,started_at)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    runInput.id, 1, 'market', runInput.moduleId, 'g1', 's1', 'h1', 'initial', runInput.triggerKey,
+    `idem:${runInput.id}`, 'running', 1, '1', '1', '1', 1, T0, T0
+  )
+  return database
+}
+
+function insertSummary(database: DatabaseSync, runId: string, payload: Readonly<Record<string, unknown>>): void {
+  database.prepare(`insert into mi_analysis_summaries
+    (id,schema_version,analysis_kind,analysis_run_id,event_group_id,version,payload_json,evidence_refs_json,created_at,archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status)
+    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    `sum:${runId}`, 1, 'market', runId, 'g1', 1, JSON.stringify({ analysisRunId: runId, eventGroupId: 'g1', ...payload }),
+    '[]', T1, null, null, null, null, null
+  )
+}
+
+function narrativePayload(previous: string, judgement: string): Readonly<Record<string, unknown>> {
+  return { sessionNarrative: { kind: 'market-state', previous, judgement, expectation: '条件不变则延续', plan: '' } }
+}
+
+describe('子鼠那一行的运行级入口', () => {
+  it('本跑落下的四段人话给出对象与两行摘要（读到什么、一句判断）', () => {
+    const database = seed({ id: 'r1', moduleId: 'market-state', triggerKey: 'signal.market-state.range-break-btc' })
+    insertSummary(database, 'r1', narrativePayload('BTC 跌破近三日区间下沿，ETH 跟跌', '读到了但不像任何剧本'))
+    const content = marketStateWorkLogContentOfRun(database, 'r1')
+    expect(content?.titleParams.object).toBe('BTC 突破近三日区间')
+    const lines = String(content?.payload.summary).split('；')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain('BTC 跌破近三日区间下沿')
+    expect(lines[1]).toBe('读到了但不像任何剧本')
+  })
+
+  it('还没落摘要（running）返回 undefined：那一刻连读数都还没冻，不编「这次没读到」', () => {
+    const database = seed({ id: 'r2', moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move-eth' })
+    expect(marketStateWorkLogContentOfRun(database, 'r2')).toBeUndefined()
+  })
+
+  it('别的模块的运行返回 undefined：不在别人的记录上编内容', () => {
+    const database = seed({ id: 'r3', moduleId: 'fear-greed', triggerKey: 'signal.fear-greed.fear-greed-index-move' })
+    insertSummary(database, 'r3', narrativePayload('恐惧贪婪 62', '情绪在走高'))
+    expect(marketStateWorkLogContentOfRun(database, 'r3')).toBeUndefined()
+  })
+
+  it('触发键不是本线规则（手动重跑）时不写 object 键，摘要照给：不编一个对象出来', () => {
+    const database = seed({ id: 'r4', moduleId: 'market-state', triggerKey: 'manual.refresh' })
+    insertSummary(database, 'r4', narrativePayload('五条腿里三条在动', '弱同步，先看美元'))
+    const content = marketStateWorkLogContentOfRun(database, 'r4')
+    expect(content?.titleParams).toEqual({})
+    expect(content?.payload.summary).toBe('五条腿里三条在动；弱同步，先看美元')
+  })
+
+  it('没有四段人话时退到结构化结论：变化一行、结论一行', () => {
+    const database = seed({ id: 'r5', moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move-gold' })
+    insertSummary(database, 'r5', { conclusion: { change: '黄金 24 小时跌 0.8%', summary: '避险需求回落' } })
+    const content = marketStateWorkLogContentOfRun(database, 'r5')
+    expect(content?.titleParams.object).toBe('黄金急动')
+    expect(content?.payload.summary).toBe('变化：黄金 24 小时跌 0.8%；避险需求回落')
+  })
+
+  it('读库出错只返回 undefined，不抛：写日志不是分析的前置', () => {
+    const database = seed({ id: 'r6', moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move-btc' })
+    database.exec('drop table mi_analysis_summaries')
+    expect(marketStateWorkLogContentOfRun(database, 'r6')).toBeUndefined()
+  })
+})
