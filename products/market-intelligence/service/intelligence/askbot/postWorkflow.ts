@@ -210,7 +210,7 @@ export function createPostWorkflow(input: Readonly<{
           ...(lastChatLine === undefined ? {} : { lastChat: lastChatLine }), ...(groupNameForCleanup === undefined || groupConclusion === undefined ? {} : { conclusion: groupConclusion }),
           receivedAt
         }),
-        boardNotified: 1 as const, deliveryStatus: 'none' as const // 殿正在写即 1；这单没走到投递 → none
+        boardNotified: 1 as const, deliveryStatus: 'none' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) // 殿正在写即 1；这单没走到投递 → none
       })
       if (AUTO_DISSOLVE && options?.keepGroup !== true) await dissolver.dissolveQuietly(groupNameForCleanup)
       const verdict = groupNameForCleanup !== undefined && detail !== undefined
@@ -304,7 +304,7 @@ export function createPostWorkflow(input: Readonly<{
 
     receivedWritten = true
     const receivedAt = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-    writeRecord({ status: 'running', revision: 1, deliverable: '', processText: null, summary: postReceivedSummary() })
+    writeRecord({ status: 'running', revision: 1, deliverable: '', processText: null, summary: postReceivedSummary(), step: 'accepted' })
 
     let gateAnswer = await ask('初判+版面', withContext(context.goal, GATE_STYLE_QUESTION))
     if (gateAnswer === undefined) return
@@ -319,7 +319,7 @@ export function createPostWorkflow(input: Readonly<{
     const chosenStyle = gate.style
     const styleDefaulted = gate.styleDefaulted
     runningWritten = true
-    writeRecord({ status: 'running', revision: 2, deliverable: '', processText: null, summary: `已收到 ${receivedAt} · ${postRunningSummary(plannedGroupName)}` })
+    writeRecord({ status: 'running', revision: 2, deliverable: '', processText: null, summary: `已收到 ${receivedAt} · ${postRunningSummary(plannedGroupName)}`, step: 'working' })
 
     let kickoffReply: Readonly<{ ok: boolean; text: string }> | undefined
     let groupName: string | undefined = groupPlan.reuse ? groupPlan.name : undefined
@@ -343,9 +343,8 @@ export function createPostWorkflow(input: Readonly<{
       })
       if (parsed === undefined) groupFallback = 1
       else {
-        groupName = parsed
-        groupNameForCleanup = parsed
-        if (groupPlan.legacySkipped) input.board?.setGroupName?.(context.requestKey, parsed)
+        groupName = parsed; groupNameForCleanup = parsed
+        if (groupPlan.legacySkipped) input.board?.setGroupName?.(context.requestKey, parsed) // 换名写老 post 行（新单的行由发布工具建）
         await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock })
         const kickoff = await runGroupKickoff({
           requestKey: context.requestKey, groupName: parsed, material: context.goal,
@@ -410,6 +409,7 @@ export function createPostWorkflow(input: Readonly<{
       return
     }
     if (selfPublish && fetched.published === true) {
+      if (groupNameForCleanup !== undefined) input.board?.setGroupName?.(context.requestKey, groupNameForCleanup) // post 行建好后才补群名（建群那一刻是 UPDATE 0 行）
       const done = publishedResultOf(context.requestKey)
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
@@ -419,7 +419,7 @@ export function createPostWorkflow(input: Readonly<{
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
         groupReview: fetched.review, ...fetched.cardTraces
       })
-      writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at })
+      writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at, step: 'final' })
       logCost()
       stopWatchdog()
       return
@@ -474,7 +474,7 @@ export function createPostWorkflow(input: Readonly<{
        */
       const delivery = /no-channel|unconfigured|disabled/u.test(posted.code) ? 'no-channel' : 'failed'
       const at = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-      writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : receivedWritten ? 2 : 1, deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at, receivedAt }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at })
+      writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : receivedWritten ? 2 : 1, deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at, receivedAt }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at, step: 'final' })
       console.warn(JSON.stringify({ marker: 'post-half-done', requestKey: context.requestKey, missing: 'delivery', code: posted.code }))
       stopWatchdog()
       await context.reportFailure({ code: 'deliver-failed', detail: posted.code }) // 读者那边一句人话：稿在、没送到
@@ -511,7 +511,7 @@ export function createPostWorkflow(input: Readonly<{
 
     logCost()
     writeRecord({
-      status: 'succeeded',
+      status: 'succeeded', step: 'final',
       revision: runningWritten ? 3 : receivedWritten ? 2 : 1,
       processText: null,
       deliverable: body,

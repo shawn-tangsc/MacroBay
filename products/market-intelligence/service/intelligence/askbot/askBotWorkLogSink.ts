@@ -43,6 +43,10 @@ export type AskBotRecord = Readonly<{
   /** 殿这一栏：0/1 ＋ 没记上的原因（用户 2026-12-11：这两个状态要显式记，不许靠日志推断）。 */
   boardNotified?: 0 | 1
   boardReason?: string
+  /** 阶段附注：accepted／working／final（按「这行是干什么的」定，不按 revision 号）。 */
+  step?: 'accepted' | 'working' | 'final'
+  /** 本单建过的群名：失败行也进 `detailRef`，殿展开能查到稿在哪个群。 */
+  groupName?: string
   /** 手机这一栏：sent／failed／unconfirmed／no-channel／none（没投）。 */
   deliveryStatus?: string
   deliveryChannel?: string
@@ -79,7 +83,7 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
       recordedAt: at,
       titleKey,
       ...(entry.object === '' ? {} : { titleParams: { object: entry.object } }),
-      detailRef: { requestKey: entry.requestKey },
+      detailRef: { requestKey: entry.requestKey, ...(entry.groupName === undefined ? {} : { groupName: entry.groupName }) },
       payload: {
         kind: entry.kind,
         processText: entry.processText,
@@ -94,7 +98,8 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
         ...(entry.boardReason === undefined ? {} : { boardReason: entry.boardReason }),
         ...(entry.deliveryStatus === undefined ? {} : { deliveryStatus: entry.deliveryStatus }),
         ...(entry.deliveryChannel === undefined ? {} : { deliveryChannel: entry.deliveryChannel }),
-        ...(entry.deliveryAt === undefined ? {} : { deliveryAt: entry.deliveryAt })
+        ...(entry.deliveryAt === undefined ? {} : { deliveryAt: entry.deliveryAt }),
+        ...(entry.step === undefined ? {} : { step: entry.step })
       }
     })
   } catch (error) {

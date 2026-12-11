@@ -1187,3 +1187,54 @@ describe('开工卡留痕进库：论证与心情（2026-12-12 用户问「情�
     expect(traces.assertionOnly).toBe(true)
   })
 })
+
+describe('缺口收口：生产路径的群名落库 ＋ 阶段附注 step（2026-12-12）', () => {
+  const selfPublishRun = async (pollReplies: string[]) => {
+    const { database, workLog } = seeded()
+    const { board } = seededBoard()
+    // 生产上 post 行由发布工具建（这里先建好，等价于工具已经写过一次）。
+    board.createPost({ id: 'liuyao-post-1', state: 'published', originKind: 'reader', now: 1_000 })
+    board.appendVersion({
+      postId: 'liuyao-post-1', version: 1, title, bodyJson: '{}', bodyText: postText,
+      contentHash: 'liuyao-post-1:1', origin: 'writer', editor: 'writer'
+    })
+    let polled = 0
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('发布凭据')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
+      if (goal.includes('发出去了吗')) { const text = pollReplies[Math.min(polled, pollReplies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
+      return { ok: false, code: 'timeout' }
+    })
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    const created = run.askedOther.find((entry) => entry.goal.includes('请建一个群聊'))
+    const newName = created === undefined ? '' : /群名「([^」]+)」/u.exec(created.goal)![1]!
+    // status 是列，不在 payload 里：失败态从列读。
+    const rows = database.prepare("select status, payload_json, detail_ref_json from mi_work_log where work_key='askbot:liuyao-post-1' order by seq asc").all() as ReadonlyArray<Record<string, unknown>>
+    return { board, rows, newName }
+  }
+
+  it('自发布成功：post 行补上群名（不再 NULL），三行分别 accepted／working／final', async () => {
+    const done = await selfPublishRun(['CARD:ok\nWAIT', 'PASS:ok', 'PUBLISHED:ok'])
+    expect(done.newName.startsWith('发稿·')).toBe(true)
+    expect(done.board.getPost('liuyao-post-1')!.groupName).toBe(done.newName)
+    const steps = done.rows.map((row) => (JSON.parse(String(row.payload_json)) as { step?: string }).step)
+    expect(steps).toEqual(['accepted', 'working', 'final'])
+  })
+
+  it('失败也有群名：记录里带 groupName，detailRef 里也带（殿展开能查到稿在哪个群）', async () => {
+    const done = await selfPublishRun(['CARD:ok\nWAIT'])
+    const last = done.rows.at(-1)!
+    const payload = JSON.parse(String(last.payload_json)) as { step?: string; summary?: string }
+    expect(String(last.status)).toBe('failed')
+    expect(payload.step).toBe('final')
+    // 群名进 detailRef（指针），摘要里也要有一句人话「稿子在「<群名>」群里」。
+    expect(payload.summary).toContain(done.newName)
+    const detailRef = JSON.parse(String(last.detail_ref_json)) as { requestKey?: string; groupName?: string }
+    expect(detailRef.requestKey).toBe('liuyao-post-1')
+    expect(detailRef.groupName).toBe(done.newName)
+  })
+})

@@ -244,6 +244,10 @@ export function postRecordOf(input: Readonly<{
   deliveryStatus?: string
   deliveryChannel?: string
   deliveryAt?: string
+  /** 阶段附注：按「这行是干什么的」定（accepted → working → final），不按 revision 号。 */
+  step?: 'accepted' | 'working' | 'final'
+  /** 本单建过的群名：失败行也要能查到（不建 post 行、不新开表）。 */
+  groupName?: string
   object: string
   objectFallback?: string
   botName: string
@@ -267,7 +271,9 @@ export function postRecordOf(input: Readonly<{
     ...(input.boardReason === undefined ? {} : { boardReason: input.boardReason }),
     ...(input.deliveryStatus === undefined ? {} : { deliveryStatus: input.deliveryStatus }),
     ...(input.deliveryChannel === undefined ? {} : { deliveryChannel: input.deliveryChannel }),
-    ...(input.deliveryAt === undefined ? {} : { deliveryAt: input.deliveryAt })
+    ...(input.deliveryAt === undefined ? {} : { deliveryAt: input.deliveryAt }),
+    ...(input.step === undefined ? {} : { step: input.step }),
+    ...(input.groupName === undefined ? {} : { groupName: input.groupName })
   })
 }
 
@@ -282,6 +288,8 @@ export type AskBotRecordInput = Readonly<{
   boardNotified?: 0 | 1
   deliveryStatus?: string
   deliveryAt?: string
+  step?: 'accepted' | 'working' | 'final'
+  groupName?: string
 }>
 
 export function appendAskBotRecord(input: Readonly<{
