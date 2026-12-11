@@ -437,7 +437,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
                           <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
                         </span>
-                        <span className="zodiac-hall__card-summary">{(() => {
+                        <span className="zodiac-hall__card-title">{(() => {
                           const params = item.titleParams as Record<string, string | number>
                           // 标题 = 模板 + 对象；没有对象/内容就写「没有记录内容」，不印占位、不印裸类型。
                           const text = params === undefined || Object.keys(params).length === 0
@@ -447,6 +447,14 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                             ? set(HALL_TEXT_KEYS.noRecordContent)
                             : text
                         })()}</span>
+                        {/*
+                          第二行：只显示写侧给的**真摘要**（payload.summary）。运行状态、失败码不在这一格
+                          （产品裁决 2026-12-11）：缺席 / 空串就整行不渲染，不留空槽。
+                          截断只交给 CSS 的两行 clamp，这里不判断内容。
+                        */}
+                        {item.summary === undefined || item.summary.trim() === ''
+                          ? null
+                          : <span className="zodiac-hall__card-summary">{item.summary}</span>}
                         {records === null && !reconciled && ruleTrigger === null ? null : (
                           <span className="zodiac-hall__card-foot">
                             {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}

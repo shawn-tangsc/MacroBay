@@ -177,9 +177,32 @@ describe('缺内容时渲染层兜底：写「没有记录内容」，不印占�
       recordedAt: '2026-12-11T08:00:00.000Z', bodyState: 'ok' as const, detailRef: {}
     }
     const view = render(idle({ items: [item] }))
-    const summary = view.querySelector('.zodiac-hall__card-summary')?.textContent ?? ''
-    expect(summary).toContain('没有记录内容')
-    expect(summary).not.toContain('对象未提供')
+    const title = view.querySelector('.zodiac-hall__card-title')?.textContent ?? ''
+    expect(title).toContain('没有记录内容')
+    expect(title).not.toContain('对象未提供')
+  })
+})
+
+describe('第二行摘要只认真摘要：有才画、缺席不留槽（界面 2026-12-11 签）', () => {
+  const item = (extra: Record<string, unknown> = {}): WorkLogListItem => ({
+    seq: 1, workKey: 'run:rooster', revision: 1, actorKey: 'zodiac-rooster' as never, moduleId: null,
+    eventKind: 'ai-action' as const, status: 'succeeded' as const,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rooster.aiAction',
+    titleParams: { object: '16:00 开盘 · BTC/ETH' },
+    occurredAt: '2026-12-11T08:00:00.000Z', recordedAt: '2026-12-11T08:00:00.000Z',
+    bodyState: 'ok' as const, detailRef: {}, ...extra
+  }) as WorkLogListItem
+
+  it('有摘要：标题一行 + 摘要一行，摘要原样上屏', () => {
+    const view = render(idle({ items: [item({ summary: '过去 8 小时 BTC −1.2%。\n持仓减 1.8%，是去杠杆不是新空。' })] }))
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('盘口 · 16:00 开盘 · BTC/ETH')
+    expect(view.querySelector('.zodiac-hall__card-summary')?.textContent).toContain('过去 8 小时 BTC −1.2%。')
+  })
+
+  it('没有摘要：整行不渲染，不留空槽', () => {
+    const view = render(idle({ items: [item()] }))
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('盘口 · 16:00 开盘 · BTC/ETH')
+    expect(view.querySelector('.zodiac-hall__card-summary')).toBeNull()
   })
 })
 
