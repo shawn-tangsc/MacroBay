@@ -15,7 +15,7 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 import type { PostStyle } from './postWorkflow'
 import { FETCH_CLOSE, FETCH_OPEN, parseFetchedDraft } from './postWorkflowPrompts'
 import {
-  FIRST_BATON_BOT, GROUP_KICKOFF_MATERIAL_MAX_CHARS, shortOrderId
+  FIRST_BATON_BOT, GROUP_HOST_BOT, GROUP_KICKOFF_MATERIAL_MAX_CHARS, shortOrderId
 } from './publishGroupRequest'
 import { readKickoffOriginal } from './publishKickoffMaterial'
 
@@ -63,6 +63,49 @@ const STYLE_LABEL: Readonly<Record<PostStyle, string>> = Object.freeze({
 
 /** 一棒里带进下一棒的材料上限：够模型看懂，又不把单条撑大。 */
 export const BATON_CARRY_MAX_CHARS = 3000
+
+/** 贴群一段的上限：超了分条发，**不删改内容**（用户 2026-12-12：产物的原文必须进群）。 */
+export const BATON_PASTE_CHUNK_CHARS = 1800
+
+/**
+ * 把一棒产物原样贴进群（交管理员代发）。`ask_bot` 的答案只回到工作流和那个人手里，
+ * 群里默认看不到——所以每棒拿到回答后，工作流立刻让管理员贴原文。
+ */
+export function buildPasteGoal(input: Readonly<{
+  groupName: string
+  who: string
+  what: string
+  payload: string
+  next: string
+  part?: number
+  parts?: number
+}>): string {
+  const seq = input.parts !== undefined && input.parts > 1 ? `（第 ${input.part ?? 1}/${input.parts} 段）` : ''
+  return [
+    `请把下面这段原样发到群「${input.groupName}」里，只发这一段，不要总结、不要改写：`,
+    `已交：${input.who} 交的 ${input.what}${seq}`,
+    '---',
+    input.payload,
+    '---',
+    `请 ${input.next}`
+  ].join('\n')
+}
+
+/** 按段落上限切块（尽量在换行处切，切不动就按字符切）。 */
+export function chunkPayload(text: string): string[] {
+  if (text.length <= BATON_PASTE_CHUNK_CHARS) return [text]
+  const chunks: string[] = []
+  let rest = text
+  while (rest.length > BATON_PASTE_CHUNK_CHARS) {
+    const window = rest.slice(0, BATON_PASTE_CHUNK_CHARS)
+    const cut = Math.max(window.lastIndexOf('\n'), window.lastIndexOf('。'))
+    const at = cut > BATON_PASTE_CHUNK_CHARS / 2 ? cut + 1 : BATON_PASTE_CHUNK_CHARS
+    chunks.push(rest.slice(0, at))
+    rest = rest.slice(at)
+  }
+  if (rest !== '') chunks.push(rest)
+  return chunks
+}
 
 const clip = (text: string): string =>
   text.length <= BATON_CARRY_MAX_CHARS ? text : `${text.slice(0, BATON_CARRY_MAX_CHARS)}\n[已截断]`
@@ -135,6 +178,8 @@ export type BatonChainResult = Readonly<{
 
 type ChainInput = Readonly<{
   requestKey: string
+  /** 产物贴到哪个群（管理员代发）。 */
+  groupName: string
   style: PostStyle
   material: string
   materialTitle?: string
@@ -149,6 +194,24 @@ export async function runBatonChain(input: ChainInput): Promise<BatonChainResult
   let calls = 0
   let inputChars = 0
   let outputChars = 0
+  /** 每棒产物贴群：失败只记 warn，不拦链子。 */
+  const paste = async (who: string, what: string, payload: string, next: string): Promise<void> => {
+    if (payload.trim() === '') return
+    const chunks = chunkPayload(payload)
+    for (const [index, chunk] of chunks.entries()) {
+      const goal = buildPasteGoal({
+        groupName: input.groupName, who, what, payload: chunk, next, part: index + 1, parts: chunks.length
+      })
+      try {
+        const replied = await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
+        calls += 1
+        const ok = replied.ok && replied.status === 'ok'
+        input.logStep('baton-paste', goal.length, ok ? 'ok' : 'failed', 0)
+      } catch {
+        input.logStep('baton-paste', goal.length, 'failed', 0)
+      }
+    }
+  }
   const empty = (code: string, parts: Partial<BatonChainResult> = {}): BatonChainResult => Object.freeze({
     ok: false, candidates: '', choice: '', draft: '', review: '', drafts: 0,
     calls, inputChars, outputChars, code, ...parts
@@ -173,29 +236,35 @@ export async function runBatonChain(input: ChainInput): Promise<BatonChainResult
     ...(input.materialTitle === undefined ? {} : { materialTitle: input.materialTitle })
   }))
   if (candidates === undefined) return empty('candidates-missing')
+  await paste(FIRST_BATON_BOT, '三个候选', candidates, `${REVIEWER_BOT} 选一个、定身份、点版面`)
 
   // 2) 巳蛇选 1 个、定身份与版面
   const choice = await ask(REVIEWER_BOT, 'baton-pick', buildPickGoal(candidates))
   if (choice === undefined) return empty('pick-missing', { candidates })
+  await paste(REVIEWER_BOT, '选定的观点与身份', choice, `${WRITER_BOT_BY_STYLE[input.style]} 写正文`)
 
   // 3) 对应写手写整篇
   const writer = WRITER_BOT_BY_STYLE[input.style]
+  const draftOf = (text: string): string => parseFetchedDraft(text) ?? text
   const firstDraft = await ask(writer, 'baton-draft', buildWriteGoal({ choice, style: input.style, material: input.material }))
   if (firstDraft === undefined) return empty('draft-missing', { candidates, choice })
-  const draftOf = (text: string): string => parseFetchedDraft(text) ?? text
+  await paste(writer, '正文', draftOf(firstDraft), `${REVIEWER_BOT} 审`)
 
   // 4) 巳蛇审；不过就回写手改一次（最多两版）
   let draft = draftOf(firstDraft)
   let drafts = 1
   let review = await ask(REVIEWER_BOT, 'baton-review', buildReviewGoal(draft))
   if (review === undefined) return empty('review-missing', { candidates, choice, draft, drafts })
+  await paste(REVIEWER_BOT, '审稿结论', review, '按结论往下走')
   if (!reviewPassed(review)) {
     const revised = await ask(writer, 'baton-draft', buildReviseGoal({ draft, review }))
     if (revised === undefined) return empty('revise-missing', { candidates, choice, draft, review, drafts })
     drafts += 1
     draft = draftOf(revised)
+    await paste(writer, '改后的正文', draft, `${REVIEWER_BOT} 再审`)
     review = await ask(REVIEWER_BOT, 'baton-review', buildReviewGoal(draft))
     if (review === undefined) return empty('review-missing', { candidates, choice, draft, drafts })
+    await paste(REVIEWER_BOT, '审稿结论', review, '按结论往下走')
   }
   return Object.freeze({
     ok: reviewPassed(review), candidates, choice, draft, review,

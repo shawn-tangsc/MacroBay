@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   REVIEWER_BOT, WRITER_BOT_BY_STYLE, buildPickGoal, buildReviewGoal, buildWriteGoal, reviewPassed, runBatonChain
 } from './postBatonChain'
-import { FIRST_BATON_BOT } from './publishGroupRequest'
+import { FIRST_BATON_BOT, GROUP_HOST_BOT } from './publishGroupRequest'
 
 type Reply = { ok: true; text: string; status: 'ok' } | { ok: false; code: string }
 
@@ -15,7 +15,7 @@ function chain(replies: (goal: string, botName: string) => Reply) {
   return {
     calls,
     input: {
-      requestKey: 'post-x-20261212', style: 'molin' as const,
+      requestKey: 'post-x-20261212', groupName: '发稿·测试 09:30', style: 'molin' as const,
       material: '正文：\n一段够长的原文，用来证明每个棒都拿到材料。', materialTitle: '申猴 · 重点舆情',
       askOther: async (q: { botName: string; goal: string }): Promise<Reply> => { calls.push(q); return replies(q.goal, q.botName) },
       withDeadline: async (work: Promise<Reply>) => await work,
@@ -29,6 +29,7 @@ function chain(replies: (goal: string, botName: string) => Reply) {
 describe('逐棒真派（2026-12-12：群是显示器，不是发动机）', () => {
   it('① 按顺序走完：白鳞候选 → 巳蛇选 → 写手写 → 巳蛇审，每棒都有返回', async () => {
     const { input, calls } = chain((goal) => {
+      if (goal.includes('原样发到群')) return { ok: true, text: '好的', status: 'ok' }
       if (goal.includes('请你先出候选')) return { ok: true, text: '候选一：观点甲', status: 'ok' }
       if (goal.includes('白鳞交来三个候选')) return { ok: true, text: '选第一个，身份＝持币人', status: 'ok' }
       if (goal.includes('请写整篇正文')) return { ok: true, text: DRAFT('正文整篇'), status: 'ok' }
@@ -36,12 +37,20 @@ describe('逐棒真派（2026-12-12：群是显示器，不是发动机）', () 
     })
     const result = await runBatonChain(input as never)
     expect(result.ok).toBe(true)
-    expect(calls.map((entry) => entry.botName)).toEqual([
+    const batons = calls.filter((entry) => !entry.goal.includes('原样发到群'))
+    expect(batons.map((entry) => entry.botName)).toEqual([
       FIRST_BATON_BOT, REVIEWER_BOT, WRITER_BOT_BY_STYLE.molin, REVIEWER_BOT
     ])
+    // 每棒产物原样贴群（交管理员代发），产物全文在贴文里。
+    const pastes = calls.filter((entry) => entry.goal.includes('原样发到群'))
+    expect(pastes).toHaveLength(4)
+    expect(pastes[0]!.botName).toBe(GROUP_HOST_BOT)
+    expect(pastes[0]!.goal).toContain('候选一：观点甲')
+    expect(pastes[0]!.goal).toContain('三个候选')
+    expect(pastes[2]!.goal).toContain('正文整篇')
     expect(result.draft).toContain('正文整篇')
     expect(result.drafts).toBe(1)
-    expect(result.calls).toBe(4)
+    expect(result.calls).toBe(8)
   })
 
   it('② 白鳞不回（没返回）→ 立刻收口，不往下跳', async () => {
@@ -56,6 +65,7 @@ describe('逐棒真派（2026-12-12：群是显示器，不是发动机）', () 
     let drafts = 0
     const reviews: string[] = []
     const { input, calls } = chain((goal) => {
+      if (goal.includes('原样发到群')) return { ok: true, text: '好的', status: 'ok' }
       if (goal.includes('请你先出候选')) return { ok: true, text: '候选一', status: 'ok' }
       if (goal.includes('白鳞交来三个候选')) return { ok: true, text: '选第一个', status: 'ok' }
       if (goal.includes('主编打了回来') || goal.includes('请写整篇正文')) {
@@ -70,7 +80,7 @@ describe('逐棒真派（2026-12-12：群是显示器，不是发动机）', () 
     expect(result.ok).toBe(true)
     expect(result.drafts).toBe(2)
     expect(reviews).toEqual(['不过：第二段要落到钱怎么办', '过'])
-    expect(calls).toHaveLength(6)
+    expect(calls.filter((entry) => !entry.goal.includes('原样发到群'))).toHaveLength(6)
   })
 
   it('审了两次还不过 → 不算成功（交给工作流收口）', async () => {

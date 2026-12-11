@@ -383,7 +383,7 @@ export function createPostWorkflow(input: Readonly<{
     // 2026-12-12 真机：管理员在群里说「已交白鳞三个候选」，白鳞根本没交——群是显示器，不是发动机。
     // 所以开场之后每一棒都由工作流真调 askOther（逐棒派），群里的「已交」只给人看。
     const chain = await runBatonChain({
-      requestKey: context.requestKey, style: chosenStyle, material: context.goal,
+      requestKey: context.requestKey, groupName: groupName ?? '', style: chosenStyle, material: context.goal,
       ...(materialTitle === undefined ? {} : { materialTitle }),
       askOther: context.askOther, withDeadline: withAskOtherDeadline,
       overBudget, logStep, now: clock
