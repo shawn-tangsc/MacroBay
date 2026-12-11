@@ -338,7 +338,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('标题与首句分工不同')
     // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
     expect(write).toContain('不引入任何禁词表')
-    expect(write).toContain('R1–R126')
+    expect(write).toContain('R1–R127')
     // 旧句已改：一页检查单不再写「开头两句内给结果或冲突」。
     expect(write).not.toContain('开头两句内给结果或冲突')
 
@@ -358,7 +358,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('拿不准就不用 `$`')
     expect(write).toContain('标的用 `$CODE` 且全文只带一次')
     expect(write).toContain('末尾标签（可选）')
-    expect(write).toContain('R1–R126')
+    expect(write).toContain('R1–R127')
     // 用户 2026-12-11：金融赛道唯一的价值是经济价值——读完要知道钱怎么办。
     // 别断「这对读者的钱意味着什么」：它在 R125、检查单、审稿对照里出现多次，断它必假绿。
     expect(write).toContain('金融赛道说到底就是提供经济价值')
@@ -378,6 +378,13 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不许拿它当回避经济价值的出口')
     // 用户 2026-12-11 认可「经济价值」定义：四种形状至少占一种 + 四种不算。
     // 断唯一句：'四种形状至少占一种' 在 write 与 angle 各一次，单独断它会被别处满足。
+    // 用户 2026-12-11 给了「废话」的定义与检查法（R127）：逐句删掉试一下，删了不影响就删。
+    // 断唯一句：'删掉以后，读者对事情的理解' 与 '不许用代码做删除测试' 各出现两次（R127 正体＋审稿对照）。
+    expect(write).toContain('逐句删掉试一下')
+    expect(write).toContain('MARA 和 Riot 是矿企')
+    expect(write).toContain('把同一层意思说圆')
+    expect(write).toContain('冲突时以 R127 为准')
+    expect(write).toContain('逐句删一遍看有没有废话')
     expect(write).toContain('读者读完能做一个关于钱的决定')
     expect(write).toContain('不算经济价值的四种')
     expect(write).toContain('④ 用「可能」「也许」把话说虚')
