@@ -1,0 +1,71 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { NEW_PART_OPENING, startNewPartForBots } from './bypassEmbedDsBotNewPart'
+
+function dshHomeWithBots(): string {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-newpart-'))
+  mkdirSync(join(home, 'bot'), { recursive: true })
+  writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({
+    bots: {
+      'session-chief': { id: 'session-chief', name: '小道童一卦' },
+      'session-snake': { id: 'session-snake', name: '巳蛇 · 新闻编辑部' },
+      'session-other': { id: 'session-other', name: '子鼠 · 行情观察台' }
+    }
+  }), 'utf8')
+  return home
+}
+
+function fakeFetch(input: { failBot?: string } = {}): { calls: Array<{ endpoint?: string; botId?: string; sessionId?: string; text?: string }>; fetchImpl: typeof fetch } {
+  const calls: Array<{ endpoint?: string; botId?: string; sessionId?: string; text?: string }> = []
+  const fetchImpl = (async (url: string, init?: { method?: string; body?: string }) => {
+    if ((init?.method ?? 'GET') === 'GET') {
+      return new Response('ok', { status: 200, headers: { 'set-cookie': 'c=1; Path=/' } })
+    }
+    const body = JSON.parse(String(init?.body ?? '{}')) as { endpoint?: string; payload?: { botId?: string; sessionId?: string; text?: string } }
+    calls.push({ endpoint: body.endpoint, botId: body.payload?.botId, sessionId: body.payload?.sessionId, text: body.payload?.text })
+    if (body.endpoint === 'new-part' && input.failBot !== undefined && body.payload?.botId === input.failBot) {
+      return new Response('bad', { status: 500 })
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 })
+  }) as unknown as typeof fetch
+  return { calls, fetchImpl }
+}
+
+describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
+  it('① 每个目标 bot 各调一次 new-part（不在名单里的不调）', async () => {
+    const { calls, fetchImpl } = fakeFetch()
+    const result = await startNewPartForBots({
+      url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl,
+      botNames: ['小道童一卦', '巳蛇 · 新闻编辑部'], openingFor: '小道童一卦'
+    })
+    expect(calls.filter((call) => call.endpoint === 'new-part').map((call) => call.botId)).toEqual(['session-chief', 'session-snake'])
+    expect(result).toEqual({ started: 2, failed: 0 })
+  })
+
+  it('② 换段之后给管理员发一句新段开场', async () => {
+    const { calls, fetchImpl } = fakeFetch()
+    await startNewPartForBots({
+      url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl,
+      botNames: ['小道童一卦'], openingFor: '小道童一卦'
+    })
+    const send = calls.find((call) => call.endpoint === 'send')
+    expect(send?.sessionId).toBe('session-chief')
+    expect(send?.text).toBe(NEW_PART_OPENING)
+  })
+
+  it('③ 某个 bot 换段失败 → 只记 warn，其它照常、不抛', async () => {
+    const { calls, fetchImpl } = fakeFetch({ failBot: 'session-snake' })
+    const logs: string[] = []
+    const result = await startNewPartForBots({
+      url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl,
+      botNames: ['小道童一卦', '巳蛇 · 新闻编辑部'], log: (event) => { logs.push(event) }
+    })
+    expect(result).toEqual({ started: 1, failed: 1 })
+    expect(calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(2)
+    expect(logs).toContain('new-part-failed')
+  })
+})

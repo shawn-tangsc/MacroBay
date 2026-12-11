@@ -25,10 +25,12 @@ import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { installChannelAnswerSource } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
-import { readRosterMap, sessionDirBytes, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { CHIEF_NAME, readRosterMap, sessionDirBytes, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
 import { checkStaleWorkAfterChannelTurn, checkStaleWorkOnStartup } from './staleWorkWiring'
+import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
+import { startNewPartForBots } from '../bypassEmbed/bypassEmbedDsBotNewPart'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { formatShellInstant } from '../../../ui/time/shellTimeFormat'
@@ -141,8 +143,7 @@ export function createBypassEmbedComposition(input: {
     // 技能来源目录：打包后读 resourcesPath/skills/product、开发期读仓库路径；两处都没有记具名 warn，不许静默不挂
     // （2026-12-06：原来只读 cwd，装完一个技能都读不到）。
     ...productSkills,
-    // 共用写法：不由平台 import 产品代码（分层规矩），改由构建期脚本 `generate-analyst-shared-writing`
-    // 用产品那个唯一来源渲染成文件，这里读文件；文件不在就返回 undefined，预置整块不写并留具名日志。
+    // 共用写法由构建期脚本从产品唯一来源渲染成文件；文件不在就返回 undefined，预置整块不写并留具名日志。
     sharedWritingBlock: sharedWriting,
     onPresetsFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.presets', { reason })
@@ -288,10 +289,10 @@ export function createBypassEmbedComposition(input: {
     }).catch(() => undefined)
   }
 
-  // 取地址（三态）+ 首次 ready 点火自检：实现搬进 `bypassEmbedDshPort`，这里只接两个口。
+  // 取地址（三态）+ 首次 ready 点火：实现搬进 bypassEmbedDshPort，这里只接两个口。
   const ensureDshRunning = createBypassEmbedDshEndpoint({ ensureProcess: ensureRunning, onFirstReady: triggerSelfCheck })
 
-      // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞，不会起第二个进程）。
+      // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞）。
   // 安全闸默认关闭：受限工具集未实现（DSH 侧按会话给工具集未落），isRestrictedToolsEnforced 恒 false → 端口以 tools-unrestricted 拒绝。
   // 等适配器层落地受限工具集后，把这一行换成它的判断即可，其余不用动。
   installChannelAnswerSource({
