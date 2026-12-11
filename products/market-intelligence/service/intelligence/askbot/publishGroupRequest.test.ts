@@ -102,6 +102,9 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).toContain('2–3 条论证')
     expect(GROUP_NOTICE).toContain('论证少于两条 = 断言 = 这个候选作废')
     expect(GROUP_NOTICE).toContain('不许凑数')
+    // 真机：三条事实塞进一整段「依据：…」，看着像 2–3 条其实只算一条——必须分条编号。
+    expect(GROUP_NOTICE).toContain('①②③ 各占一行')
+    expect(GROUP_NOTICE).toContain('一整段连写的「依据：……」只算一条')
   })
 
   it('公告与技能同一份六问：六条全过才允许调发布工具', () => {
