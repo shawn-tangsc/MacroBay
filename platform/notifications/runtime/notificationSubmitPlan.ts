@@ -34,6 +34,8 @@ import { createNotificationId } from '../store/notificationStore'
 import { isInsideQuietHours, type QuietHoursDecision } from './quietHours'
 import { decideQuietHoursBypass } from './notificationBypassQualification'
 import { resolveSubmitSurfaces, type NotificationSurfaceDecision } from './notificationSurfaceDecision'
+import { centerAdmissionOf } from '../contracts/notificationCenterAdmission'
+import type { NotificationCategory } from '../contracts/notificationEventCatalog'
 import { applySurfaceNarrowing, effectiveLevels } from './notificationSurfaceLevels'
 import {
   crossProductPrefix,
@@ -208,7 +210,9 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
     entry,
     list: () => input.catalog.list(),
     settings: input.settings,
-    desktopSupported: input.desktopSupported
+    desktopSupported: input.desktopSupported,
+    // 变体参与分档（leg-status）：判据只有 `centerAdmissionOf` 一处，这里只负责把变体交过去。
+    ...(input.request.bodyVariant === undefined ? {} : { variant: input.request.bodyVariant })
   })
   // 免打扰**只算这一次**：手机这一档按它摘掉（验收 S6 / 用户测试单第 18 条「只进中心，
   // 不弹、不发手机」），同一个决定原样传给投递路由——两处各判会产出「一处放过、另一处筛掉」的假事实。
@@ -253,7 +257,9 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
   // 「批准表本身不写 center」，按次收窄是另一条能产生投递的路：失败、要读者动手、持续状况的事件
   // 只要提交时传一个不含 center 的收窄，就绕开了那条守卫，读者会丢一条该留在中心的事实。
   // 判据直接复用目录那一份（`isNonActionableOccurrence`），不在这里复制第二套条件。
-  if (!levels.includes('center') && !isNonActionableOccurrence(entry)) {
+  // 2026-12-11：常态事件按新口径**本来就不进中心**，所以「必须有中心」只在它允许进中心时才成立——
+  // 否则这条守卫会把「常态只推手机」整条拒掉（现场：提醒类事件全部变成 surface-not-approved）。
+  if (!levels.includes('center') && !isNonActionableOccurrence(entry) && centerAdmissionOf(entry, input.request.bodyVariant)) {
     return rejected(
       'surface-not-approved',
       `notification event "${entry.id}" requires a centre record and cannot be narrowed away`
@@ -272,7 +278,7 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
       quietHours,
       // 计数：持续状况按窗口累加；**异常事件**也累加（2026-12-11）——
       // 同一天反复发生要能说「一共 N 次」，否则「桌面通知被拒了 47 次」在中心里只有一条、没有次数。
-      incrementCount: entry.dedupeUnit === 'condition' || entry.notificationClass === 'anomaly'
+      incrementCount: entry.dedupeUnit === 'condition' || isAnomaly(entry, input.request.bodyVariant)
     }
   }
 
@@ -401,4 +407,9 @@ function createRecord(
     createdAt: now,
     updatedAt: now
   }
+}
+
+/** 「异常」= 进中心的那一类，判据同 `centerAdmissionOf`（一处定义，两处引用）。 */
+function isAnomaly(entry: { readonly id: string; readonly category: NotificationCategory }, variant?: string): boolean {
+  return centerAdmissionOf(entry, variant)
 }

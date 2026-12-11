@@ -37,8 +37,8 @@ const catalog = createNotificationEventCatalog({
 
       events: [
         { id: 'platform.plain', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'reminder', requestedDisruptionLevels: ['toast', 'channel'], dedupeKeyTemplate: 'plain:{id}', dedupeUnit: 'occurrence' },
-        { id: 'platform.grouped-a', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'reminder', requestedDisruptionLevels: ['toast', 'channel'], dedupeKeyTemplate: 'ga:{id}', dedupeUnit: 'occurrence' },
-        { id: 'platform.grouped-b', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'reminder', requestedDisruptionLevels: ['toast', 'channel'], dedupeKeyTemplate: 'gb:{id}', dedupeUnit: 'occurrence' }
+        { id: 'platform.grouped-a', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'failure', requestedDisruptionLevels: ['toast', 'channel'], dedupeKeyTemplate: 'ga:{id}', dedupeUnit: 'occurrence' },
+        { id: 'platform.grouped-b', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'failure', requestedDisruptionLevels: ['toast', 'channel'], dedupeKeyTemplate: 'gb:{id}', dedupeUnit: 'occurrence' }
       ]
     }
   ]
@@ -90,7 +90,8 @@ describe('resolving the third layer', () => {
           titleKey: 'notification.test.title',
           reasonKey: 'notification.test.body',
           requiresUserAction: false,
-          category: 'reminder',
+          // 要证「组冲突时只留中心」，所以它必须是**进中心**的那一类（2026-12-11 口径）。
+          category: 'failure',
           requestedDisruptionLevels: ['channel'],
           dedupeKeyTemplate: 'shrunk:{id}',
           dedupeUnit: 'occurrence'
@@ -123,8 +124,8 @@ describe('one group, one selection', () => {
       },
 
         events: [
-          { id: 'platform.grouped-a', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'reminder', requestedDisruptionLevels: ['toast', 'channel'], dedupeKeyTemplate: 'ga:{id}', dedupeUnit: 'occurrence' },
-          { id: 'platform.grouped-b', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'reminder', requestedDisruptionLevels: ['channel'], dedupeKeyTemplate: 'gb:{id}', dedupeUnit: 'occurrence' }
+          { id: 'platform.grouped-a', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'failure', requestedDisruptionLevels: ['toast', 'channel'], dedupeKeyTemplate: 'ga:{id}', dedupeUnit: 'occurrence' },
+          { id: 'platform.grouped-b', titleKey: 'notification.test.title', reasonKey: 'notification.test.body', requiresUserAction: false, category: 'failure', requestedDisruptionLevels: ['channel'], dedupeKeyTemplate: 'gb:{id}', dedupeUnit: 'occurrence' }
         ]
       }]
     })

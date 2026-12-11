@@ -48,6 +48,7 @@ import { pruneNotificationState } from './notificationRuntimePrune'
 import { createNotificationMutationQueue, currentMutationEpoch } from './notificationMutationQueue'
 import { createNotificationStoreCache } from './notificationStoreCache'
 import { decideSubmitQuota } from './notificationSubmitQuota'
+import { centerAdmissionOf } from '../contracts/notificationCenterAdmission'
 import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
   normalizeRequestedChannels,
@@ -181,6 +182,12 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     return outcome
   }
 
+  /** 判据只有 `centerAdmissionOf` 一处：这里只是把目录条目取出来交给它。 */
+  function admissionOf(eventTypeId: string, variant: string | undefined): boolean {
+    const entry = deps.catalog?.get(eventTypeId)
+    return entry === undefined ? true : centerAdmissionOf(entry, variant)
+  }
+
   async function decideAndStoreSubmit(request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> {
     const state = await load()
     const settings = await deps.getSettings()
@@ -197,7 +204,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       diagnostics: deps.diagnostics,
       seenUnclaimedProducers,
       now,
-      notificationClass: deps.catalog?.get(request.eventTypeId)?.notificationClass
+      isAnomaly: admissionOf(request.eventTypeId, request.bodyVariant)
     })
     if (gate.action === 'delegated' && request.producerId !== undefined) {
       return {

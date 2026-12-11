@@ -35,7 +35,9 @@ const centreAndChannel: NotificationEventDeclaration = {
   bodyKey: 'notification.test.body',
   reasonKey: 'notification.test.reason',
   requiresUserAction: false,
-  category: 'completed',
+  // 2026-12-11：`completed` 按新口径是**常态**、不进中心；这条用例要证的是「必须留在中心」那条路，
+  // 所以换成失败类——语义没变，判据仍是「批准含 center 就必须在中心」。
+  category: 'failure',
   requestedDisruptionLevels: ['channel'],
   dedupeKeyTemplate: 'centre:{triggerKey}:{cutoff}',
   dedupeUnit: 'occurrence'

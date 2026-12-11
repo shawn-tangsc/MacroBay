@@ -42,7 +42,7 @@ function harnessWith(catalogOverride?: ReturnType<typeof createNotificationEvent
         productId: 'platform',
         events: [{
           id: 'platform.narrow.probe', titleKey: 'notification.test.title', bodyKey: 'notification.test.body',
-          reasonKey: 'notification.test.body', requiresUserAction: false, category: 'reminder',
+          reasonKey: 'notification.test.body', requiresUserAction: false, category: 'failure',
           requestedDisruptionLevels: ['channel'], dedupeKeyTemplate: 'probe:{date}', dedupeUnit: 'occurrence'
         }],
         approval: { 'platform.narrow.probe': { approvedDisruptionLevels: ['center', 'toast', 'desktop', 'channel'], approvedBypassQuietHours: false } }
@@ -71,7 +71,7 @@ function harnessWithDiagnostics() {
         productId: 'platform',
         events: [{
           id: 'platform.narrow.probe', titleKey: 'notification.test.title', bodyKey: 'notification.test.body',
-          reasonKey: 'notification.test.body', requiresUserAction: false, category: 'reminder',
+          reasonKey: 'notification.test.body', requiresUserAction: false, category: 'failure',
           requestedDisruptionLevels: ['channel'], dedupeKeyTemplate: 'probe:{date}', dedupeUnit: 'occurrence'
         }],
         approval: { 'platform.narrow.probe': { approvedDisruptionLevels: ['center', 'toast', 'desktop', 'channel'], approvedBypassQuietHours: false } }
@@ -104,22 +104,21 @@ describe('narrowedDisruptionLevels', () => {
     expect(state().records[0].delivery.push).toBeUndefined()
   })
 
-  it('lets the centre be narrowed away like any other approved level', async () => {
-    // 新语义（2026-11-18）：center 是批准档之一，不是必达记录。只收窄到 channel = 只排手机，
-    // 本机不留条目（channels 空数组是合法的），记录照旧在。
+  it('refuses to narrow a centre-bearing anomaly down to a set without the centre', async () => {
+    // 2026-12-11 口径下 center 只对异常事件有意义，而异常事件必须留在中心：
+    // 收窄把 center 去掉就等于让一条该被看见的失败消失（2026-11-18 的守卫在这里才真正生效）。
     const { runtime, state } = harness()
-    await runtime.submit(request({ narrowedDisruptionLevels: ['channel'] }))
-    expect(state().records[0].appliedLevels).toEqual(['channel'])
-    expect(state().records[0].channels).toEqual([])
-    expect(state().records[0].delivery.push).toMatchObject({ state: expect.any(String) })
+    const outcome = await runtime.submit(request({ narrowedDisruptionLevels: ['channel'] }))
+    expect(outcome).toMatchObject({ kind: 'rejected', reason: 'surface-not-approved' })
+    expect(state().records).toHaveLength(0)
   })
 
-  it('narrows a centre-bearing approval down to desktop only', async () => {
-    // 批准 ['center','desktop']、收窄 ['desktop'] → 只剩 desktop（center 可被收窄）。
+  it('refuses the same narrowing when the approval only has the centre left', async () => {
+    // 批准 ['center','desktop']、收窄 ['desktop']：异常事件不允许只剩桌面——中心那一档不能收窄掉。
     const { runtime, state } = harness()
-    await runtime.submit(request({ narrowedDisruptionLevels: ['desktop'] }))
-    expect(state().records[0].appliedLevels).toEqual(['desktop'])
-    expect(state().records[0].channels).toEqual(['desktop'])
+    const outcome = await runtime.submit(request({ narrowedDisruptionLevels: ['desktop'] }))
+    expect(outcome).toMatchObject({ kind: 'rejected', reason: 'surface-not-approved' })
+    expect(state().records).toHaveLength(0)
   })
 
   it('refuses a narrowed level the approval table never approved, instead of silently intersecting', async () => {
@@ -131,7 +130,7 @@ describe('narrowedDisruptionLevels', () => {
         approval: { 'platform.narrow.synthetic': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false } },
         events: [{
           id: 'platform.narrow.synthetic', titleKey: 'notification.test.title', bodyKey: 'notification.test.body',
-          reasonKey: 'notification.test.body', requiresUserAction: false, category: 'reminder',
+          reasonKey: 'notification.test.body', requiresUserAction: false, category: 'failure',
           requestedDisruptionLevels: [], dedupeKeyTemplate: 'synthetic:{date}', dedupeUnit: 'occurrence'
         }]
       }]

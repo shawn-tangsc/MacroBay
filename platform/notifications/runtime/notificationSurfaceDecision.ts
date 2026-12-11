@@ -21,6 +21,7 @@
 import type { NotificationApprovedLevel, NotificationEventCatalogEntry } from '../contracts/notificationEventCatalog'
 import type { NotificationRuntimeSettings } from '../contracts/notificationContracts'
 import { resolveSurfaceSelection, type NotificationSurfaceSelection } from '../contracts/notificationSurfaceSelection'
+import { centerAdmissionOf } from '../contracts/notificationCenterAdmission'
 
 export type NotificationSurfaceDecision = Readonly<{
   desktop: boolean
@@ -54,8 +55,11 @@ export function decideNotificationSurfaces(input: {
    * **是否决位，不是许可位**：它不能把没批 `channel` 的事件推上手机——批准表永远是上限。
    */
   eventChannelEnabled?: boolean
-  /** 这条事件属于异常还是常态（声明上写的）：中心只收 `anomaly`。 */
-  notificationClass?: 'anomaly' | 'normal'
+  /**
+   * 这条通知算不算「异常」，由 `centerAdmissionOf` 一处判（缺省 true＝进中心）。
+   * 判定不在这里重复：拿到这里的是一个结论，不是一个事件 id。
+   */
+  entersCenter?: boolean
 }): NotificationSurfaceDecision {
   const selection = input.selection ?? {}
   const desktop =
@@ -72,9 +76,9 @@ export function decideNotificationSurfaces(input: {
     selection.channel !== false &&
     input.eventChannelEnabled !== false
   // center 与另外三档不同：它是**记录面**，只由批准表决定（没有开关、没有选择、没有免打扰）。
-  // 中心只收**异常**（用户 2026-12-11）：批准表说「可以进中心」，分类说「该不该进」。
+  // 中心只收**异常**（用户 2026-12-11）：批准表说「可以进中心」，判据说「该不该进」。
   // 常态事件仍按批准去推手机，只是不在中心留条目——它的手机链路一字未动。
-  const center = input.approvedDisruptionLevels.includes('center') && input.notificationClass !== 'normal'
+  const center = input.approvedDisruptionLevels.includes('center') && input.entersCenter !== false
   return Object.freeze({ desktop, toast, channel, center })
 }
 
@@ -89,6 +93,8 @@ export function resolveSubmitSurfaces(input: {
   list: () => readonly NotificationEventCatalogEntry[]
   settings: NotificationRuntimeSettings
   desktopSupported: boolean
+  /** 这次提交的正文变体（如 leg-status 的 `legFailed` / `legRecovered`）：按变体分档要用它。 */
+  variant?: string
 }): { surfaces: NotificationSurfaceDecision; conflict: boolean } {
   const resolution = resolveSurfaceSelection({
     entry: input.entry,
@@ -103,7 +109,7 @@ export function resolveSubmitSurfaces(input: {
       selection: resolution.selection,
       // 事件级开关：只读这一个键，缺省为开。日历那条走组选择，不受这里影响。
       eventChannelEnabled: (input.settings.channelEvents ?? {})[input.entry.id],
-      notificationClass: input.entry.notificationClass
+      entersCenter: centerAdmissionOf(input.entry, input.variant)
     }),
     conflict: resolution.conflict
   }

@@ -50,8 +50,6 @@ const catalog = createNotificationEventCatalog({
         },
         {
           id: 'platform.etf',
-          // 资金更新是**常态**：合并不累加次数是它的语义（异常才累加，2026-12-11）。
-          notificationClass: 'normal',
           titleKey: 'notification.taskFailed.title',
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,

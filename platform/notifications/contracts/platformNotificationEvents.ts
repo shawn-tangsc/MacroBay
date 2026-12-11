@@ -88,7 +88,6 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
   declaration('platform.ai.model-call-failed', {
     category: 'failure',
     requiresUserAction: true,
-    notificationClass: 'anomaly',
     requestedDisruptionLevels: ['desktop'],
     dedupeKeyTemplate: 'model-call-failed:{service}:{date}',
     dedupeUnit: 'condition',
@@ -98,7 +97,6 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
   declaration('platform.interface.call-failed', {
     category: 'failure',
     requiresUserAction: true,
-    notificationClass: 'anomaly',
     requestedDisruptionLevels: ['desktop'],
     dedupeKeyTemplate: 'interface-failed:{endpoint}:{date}',
     dedupeUnit: 'condition',
