@@ -227,14 +227,24 @@ export function createWorkLogReader(
   }
 
   /** 同一批里按 `work_key` 折叠：一条工作只留链内最大 `seq` 那一行（§2.2）。 */
-  function folded(rows: readonly Record<string, unknown>[]): WorkLogListItem[] {
+  /**
+   * 按 `work_key` 折叠（同一条链只留最大 seq），**方向按调用方的分页方向来**：
+   * 「最新在前」的分支折完必须仍是新→旧，否则 `order by seq desc` 被这一行原地翻成旧→新——
+   * 2026-12-11 真机就是同一天里 19:16 排在最上、19:46 垫底。增量（afterSeq）方向相反，
+   * 保持旧→新（游标从下往上追）。
+   */
+  function folded(
+    rows: readonly Record<string, unknown>[],
+    direction: 'asc' | 'desc'
+  ): WorkLogListItem[] {
     const latest = new Map<string, Record<string, unknown>>()
     for (const row of rows) {
       const key = String(row.work_key)
       const previous = latest.get(key)
       if (previous === undefined || Number(row.seq) > Number(previous.seq)) latest.set(key, row)
     }
-    return [...latest.values()].sort((left, right) => Number(left.seq) - Number(right.seq)).map(itemOf)
+    const ascending = [...latest.values()].sort((left, right) => Number(left.seq) - Number(right.seq))
+    return (direction === 'asc' ? ascending : ascending.reverse()).map(itemOf)
   }
 
   function list(input: Parameters<NonNullable<WorkLogStore['list']>>[0] = {}): WorkLogPage {
@@ -266,7 +276,8 @@ export function createWorkLogReader(
         .all(...parameters, afterSeq, limit + 1) as Record<string, unknown>[]
       const hasMore = rows.length > limit
       const page = rows.slice(0, limit)
-      const items = folded(page)
+      // 增量方向：旧→新，游标取本页最大 seq。
+      const items = folded(page, 'asc')
       return Object.freeze({
         items,
         nextAfterSeq: items.length === 0 ? afterSeq : items[items.length - 1]!.seq,
@@ -283,11 +294,12 @@ export function createWorkLogReader(
       : database.prepare(`select * from ${workLogPolicy.table}${where === '' ? ' where' : `${where} and`} seq < ? order by seq desc limit ?`).all(...parameters, beforeSeq, limit + 1)) as Record<string, unknown>[]
     const hasMore = rows.length > limit
     const page = rows.slice(0, limit)
-    const items = folded(page)
+    // 首屏与向后翻：最新在前；向后翻的游标取本页**最旧**那条（页尾），不是页首。
+    const items = folded(page, 'desc')
     return Object.freeze({
       items,
       nextAfterSeq: null,
-      nextBeforeSeq: items.length === 0 ? beforeSeq : items[0]!.seq,
+      nextBeforeSeq: items.length === 0 ? beforeSeq : items[items.length - 1]!.seq,
       oldestSeq,
       hasMore,
       cursorExpired: false

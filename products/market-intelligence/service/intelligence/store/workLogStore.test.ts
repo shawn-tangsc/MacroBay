@@ -304,6 +304,35 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     expect(() => store.list({ afterSeq: 0, beforeSeq: 5 })).toThrow(/work-log-cursor-conflict/)
   })
 
+  it('同一天里最新在最上：三条同日不同时刻，顺序必须是 19:46 → 19:16', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    const at = (hhmm: string): string => `2026-12-11T${hhmm}:00.000Z`
+    store.appendWorkLog(aiAction({ workKey: 'run:a', occurredAt: at('19:16'), recordedAt: at('19:16') }))
+    store.appendWorkLog(aiAction({ workKey: 'run:b', occurredAt: at('19:32'), recordedAt: at('19:32') }))
+    store.appendWorkLog(aiAction({ workKey: 'run:c', occurredAt: at('19:46'), recordedAt: at('19:46') }))
+    const items = store.list().items
+    expect(items.map((item) => item.workKey)).toEqual(['run:c', 'run:b', 'run:a'])
+    // 向后翻（加载更早）的方向同样是新→旧，游标取本页最旧那条。
+    const older = store.list({ beforeSeq: items[items.length - 1]!.seq })
+    expect(older.items).toEqual([])
+    expect(older.nextBeforeSeq).toBe(items[items.length - 1]!.seq)
+  })
+
+  it('增量（afterSeq）仍是旧→新：游标从下往上追', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    store.appendWorkLog(aiAction({ workKey: 'run:a' }))
+    store.appendWorkLog(aiAction({ workKey: 'run:b' }))
+    const first = store.list({ afterSeq: 0 })
+    expect(first.items.map((item) => item.workKey)).toEqual(['run:a', 'run:b'])
+    store.appendWorkLog(aiAction({ workKey: 'run:c' }))
+    const next = store.list({ afterSeq: first.nextAfterSeq ?? 0 })
+    expect(next.items.map((item) => item.workKey)).toEqual(['run:c'])
+  })
+
   it('默认页按最近在前，limit 默认 50、上限 100', () => {
     const { store } = seeded(120)
     expect(store.list().items).toHaveLength(50)
