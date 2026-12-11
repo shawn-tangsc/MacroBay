@@ -5,60 +5,66 @@ import { marketStateRuleNames } from '../signals/marketStateRuleNames'
 /**
  * 子鼠那一行的**运行级**入口（Chief 2026-12-11）：给写点层一行调用就能拿到本跑的对象与摘要。
  *
- * 只认 `module_id = 'market-state'` 的运行：别人的运行返回 `undefined`，本线不在别人的记录上编内容。
+ * 只认 `module_id = 'market-state'` 的运行，并且**把三种“没有内容”分开说**（架构师 2026-12-11）：
+ * 写点层拿到 `undefined` 只能猜，所以这里显式给 `kind`，由函数自己说清是哪一种，写点不再反推。
  *
- * 只有**本跑已经落了摘要**才返回内容：`running` 那一行还没有摘要，返回 `undefined` 是诚实的——
- * 那时连读数都还没冻，不写「这次没读到」这种假缺口。读库失败同样返回 `undefined`、不抛：
- * 记录是事后事实，不许把写日志变成分析的前置。
+ * ```
+ * { kind: 'content', titleParams, payload }  // 有内容；object 可能缺（推不出对象），summary 一定有
+ * { kind: 'not-applicable' }                 // 不是本线 / running 还没落摘要：不记缺口
+ * { kind: 'unreadable', reason }             // 读库或解析失败：不写 object，completeness 记「读不到」
+ * ```
  *
- * 两条内容边界：
+ * 内容边界两条：
  * 1. **对象**只来自触发键映射（`signal.market-state.<ruleId>` → 本线那 12 条读者名），
- *    推不出就不写 `object` 键，由写点层按三态记 completeness——这里不编「对象未提供」进库。
+ *    推不出就不写 `object` 键——这里不编「对象未提供」进库。
  * 2. **摘要**优先取本跑的四段人话（`previous` 发生了什么、`judgement` 一句判断），
- *    没有四段才退到结构化结论（`change` / `summary`）；最多两行，取不到就不写 `summary` 键。
+ *    没有四段才退到结构化结论（`change` / `summary`）；最多两行。不拿状态码或事件名拼句子。
  */
-export type MarketStateRunWorkLogContent = Readonly<{
-  titleParams: Readonly<Record<string, string>>
-  payload: Readonly<Record<string, unknown>>
-}>
+export type MarketStateRunWorkLogContent =
+  | Readonly<{ kind: 'content'; titleParams: Readonly<Record<string, string>>; payload: Readonly<Record<string, unknown>> }>
+  | Readonly<{ kind: 'not-applicable' }>
+  | Readonly<{ kind: 'unreadable'; reason: MarketStateRunWorkLogUnreadableReason }>
+
+export type MarketStateRunWorkLogUnreadableReason = 'read-failed' | 'summary-unparsable'
 
 const MODULE_ID = 'market-state'
 const TRIGGER_PREFIX = 'signal.market-state.'
 /** 殿上那格只放两行：第一行读到什么，第二行判断。再多就成了一段正文。 */
 const SUMMARY_MAX_LINES = 2
 
-export function marketStateWorkLogContentOfRun(
-  database: DatabaseSync,
-  runId: string
-): MarketStateRunWorkLogContent | undefined {
+export function marketStateWorkLogContentOfRun(database: DatabaseSync, runId: string): MarketStateRunWorkLogContent {
+  let run: Readonly<{ module_id?: string | null; trigger_key?: string | null }> | undefined
+  let summaryRow: Readonly<{ payload_json?: string | null }> | undefined
   try {
-    const run = database
+    run = database
       .prepare('select module_id, trigger_key from mi_analysis_runs where id = ?')
       .get(runId) as Readonly<{ module_id?: string | null; trigger_key?: string | null }> | undefined
-    if (run === undefined || run.module_id !== MODULE_ID) return undefined
-
-    const summaryRow = database
+    if (run === undefined || run.module_id !== MODULE_ID) return Object.freeze({ kind: 'not-applicable' })
+    summaryRow = database
       .prepare('select payload_json from mi_analysis_summaries where analysis_run_id = ? order by version desc, created_at desc limit 1')
       .get(runId) as Readonly<{ payload_json?: string | null }> | undefined
-    // running 那行还没有摘要：返回 undefined，由写点层记「不适用」，不在这里编一句话。
-    if (summaryRow === undefined) return undefined
-
-    const payload = parseSummary(summaryRow.payload_json)
-    if (payload === undefined) return undefined
-
-    const narrative = recordOf(payload.sessionNarrative)
-    const conclusion = recordOf(payload.conclusion)
-    const object = objectOf(run.trigger_key, narrative)
-    const summary = summaryOf(narrative, conclusion)
-    if (object === undefined && summary === undefined) return undefined
-
-    return Object.freeze({
-      titleParams: object === undefined ? Object.freeze({}) : Object.freeze({ object }),
-      payload: summary === undefined ? Object.freeze({}) : Object.freeze({ summary })
-    })
   } catch {
-    return undefined
+    // 读库失败不是「没有内容」：写点要能记成「读不到」，而不是悄悄记成不适用。
+    return Object.freeze({ kind: 'unreadable', reason: 'read-failed' })
   }
+  // running 那行还没有摘要：不适用，不在这里编一句话。
+  if (summaryRow === undefined) return Object.freeze({ kind: 'not-applicable' })
+
+  const payload = parseSummary(summaryRow.payload_json)
+  if (payload === undefined) return Object.freeze({ kind: 'unreadable', reason: 'summary-unparsable' })
+
+  const narrative = recordOf(payload.sessionNarrative)
+  const conclusion = recordOf(payload.conclusion)
+  const object = objectOf(run.trigger_key, narrative)
+  const summary = summaryOf(narrative, conclusion)
+  // 摘要是这一行的必需品：两段人话与结构化结论都读不出时，没有「内容」可言，按不适用记（没有就是没有）。
+  if (summary === undefined) return Object.freeze({ kind: 'not-applicable' })
+
+  return Object.freeze({
+    kind: 'content',
+    titleParams: object === undefined ? Object.freeze({}) : Object.freeze({ object }),
+    payload: Object.freeze({ summary })
+  })
 }
 
 /** 触发键 → 本线那 12 条读者名；不是本线的键或查不到名字就 `undefined`。 */
