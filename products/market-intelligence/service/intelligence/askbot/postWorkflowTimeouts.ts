@@ -17,6 +17,8 @@ export const POST_TOTAL_BUDGET_MS = 900_000
  * 平台那层的 `ASK_BOT_INNER_TIMEOUT_MS` 是 300 秒，等于没有；这是工作流自己的那道闸。
  */
 export const POST_QUESTION_TIMEOUT_MS = 45_000
+/** 建群那一步的单问上限：建群＋拉 6 人本来就慢（真机 40 秒才建成，被 45 秒闸判成失败）。 */
+export const POST_GROUP_CREATE_TIMEOUT_MS = 90_000
 
 /**
  * 步骤的**读者可读名**（真机：读者只收到「巳蛇没在时限内答完」，不知道卡在哪）。

@@ -10,6 +10,7 @@ import {
 } from './postWorkflow'
 import { draftPollQuestion, parseNudgeReply, publishPollQuestion } from './postWorkflowPrompts'
 import { acceptNudgeTarget, shouldNudge } from './postWorkflowFetch'
+import { GROUP_CREATE_TIMEOUT_MS } from './groupCreate'
 import {
   GROUP_NOTICE, buildGroupKickoffRequestGoal, buildGroupName, groupMemberNames, parseGroupReply, shortOrderId
 } from './publishGroupRequest'
@@ -1408,5 +1409,53 @@ describe('巡检与收口通知（2026-12-12：每次轮询＝一次巡检；退
     const endGoal = run.askedOther.find((entry) => entry.goal.includes('【本单结束】'))
     expect(endGoal).toBeDefined()
     expect(endGoal!.goal).toContain('不要再等凭据')
+  })
+})
+
+describe('建群慢：90 秒闸＋补问（2026-12-12 真机 group-create failed ms=40014，群其实建成了）', () => {
+  const runGroup = async (createReply: 'timeout' | string, probeReplies: readonly string[], warns: string[] = []) => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let created = false
+    let probed = 0
+    const run = context(['能：快讯'], {}, (goal) => {
+      if (goal.includes('请建一个群聊')) {
+        if (!created) { created = true; return createReply === 'timeout' ? { ok: false, code: 'timeout' } : { ok: true, text: createReply, status: 'ok' } }
+        return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      }
+      if (goal.includes('群建好了吗')) { const text = probeReplies[Math.min(probed, probeReplies.length - 1)]!; probed += 1; return { ok: true, text, status: 'ok' } }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('这一单写完了吗')) return { ok: true, text: 'WAIT', status: 'ok' }
+      return { ok: false, code: 'timeout' }
+    })
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(String(line)) }) as never
+    try {
+      await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_700_000_000_000, quotaWaitMs: 1 })(run.ctx as never)
+    } finally { console.warn = original }
+    return run
+  }
+
+  it('建群单问闸是 90 秒（不是 45）', () => {
+    expect(GROUP_CREATE_TIMEOUT_MS).toBe(90_000)
+  })
+
+  it('一次就回 GROUP：不补问', async () => {
+    const run = await runGroup('GROUP:发稿·x 09:30', ['NONE'])
+    expect(run.askedOther.filter((entry) => entry.goal.includes('群建好了吗'))).toHaveLength(0)
+  })
+
+  it('超时后补问回 GROUP：当成功继续，并记 group-late-receipt', async () => {
+    const warns: string[] = []
+    const run = await runGroup('timeout', ['GROUP:发稿·x 09:30'], warns)
+    expect(run.askedOther.filter((entry) => entry.goal.includes('群建好了吗'))).toHaveLength(1)
+    expect(warns.join('\n')).toContain('group-late-receipt')
+  })
+
+  it('补问回 NONE：建群失败、这单不继续', async () => {
+    const run = await runGroup('timeout', ['NONE'])
+    expect(run.askedOther.some((entry) => entry.goal.includes('群公告设为'))).toBe(false)
+    expect(run.reported[0]!.detail).toContain('群没建起来')
   })
 })

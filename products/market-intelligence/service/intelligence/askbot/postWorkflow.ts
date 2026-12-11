@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
-import { POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
+import { POST_GROUP_CREATE_TIMEOUT_MS, POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
+import { type GroupCreateOutcome, createGroupWithProbes } from './groupCreate'
 import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff, runGroupNotice
@@ -331,15 +332,16 @@ export function createPostWorkflow(input: Readonly<{
         console.warn('askbot-group-member-unmapped', { requestKey: context.requestKey, agentId })
       }
       const groupGoal = buildGroupRequestGoal(plannedGroupName, members.names)
-      const created = overBudget()
-        ? { ok: false as const, code: 'budget-exceeded' }
-        : await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: groupGoal }))
-      const parsed = created.ok && created.status === 'ok' ? parseGroupReply(created.text) ?? undefined : undefined
-      log('ask-bot-post-step', {
-        requestKey: context.requestKey, step: 'group-create', chars: groupGoal.length,
-        outcome: parsed === undefined ? 'failed' : 'ok', ms: clock() - begin,
-        ...(created.ok ? {} : { code: created.code })
-      })
+      const createdGroup = overBudget() // 建群慢：90 秒闸＋补问两次（真机 40 秒才建成，回执没赶上）
+        ? Object.freeze({ name: undefined, late: false, code: 'budget-exceeded' }) as GroupCreateOutcome
+        : await createGroupWithProbes({
+          hostName: GROUP_HOST_BOT, goal: groupGoal, askOther: context.askOther,
+          deadline: (work) => withQuestionDeadline(work, POST_GROUP_CREATE_TIMEOUT_MS),
+          overBudget, log, requestKey: context.requestKey
+        })
+      const parsed = createdGroup.name, createdCode = createdGroup.code
+      if (createdGroup.late && parsed !== undefined) console.warn(JSON.stringify({ marker: 'group-late-receipt', requestKey: context.requestKey, groupName: parsed }))
+      log('ask-bot-post-step', { requestKey: context.requestKey, step: 'group-create', chars: groupGoal.length, outcome: parsed === undefined ? 'failed' : 'ok', ms: clock() - begin, ...(createdCode === undefined ? {} : { code: createdCode }) })
       if (parsed === undefined) groupFallback = 1
       else {
         groupName = parsed; groupNameForCleanup = parsed
