@@ -101,6 +101,9 @@ describe('一帖一群：请求与回执', () => {
     const goal = buildGroupNoticeRequestGoal('一帖·abc')
     expect(goal).toContain('本群只为这一单')
     expect(goal).toContain(GROUP_NOTICE)
+    // 2026-12-12：公告也要写死「判不能＝本单终止」，否则群里没人知道该停。
+    expect(GROUP_NOTICE).toContain('巳蛇判「不能」＝本单终止')
+    expect(GROUP_NOTICE).toContain('其他人一律不再发言')
     expect(parseNoticeReply('NOTICE:ok')).toBe(true)
     expect(parseNoticeReply('设好了')).toBe(false)
   })
@@ -111,6 +114,16 @@ describe('一帖一群：请求与回执', () => {
     expect(goal).toContain('标题：量子偷币')
     expect(goal).toContain('这条对持币的人意味着什么')
     expect(goal).toContain('这一单要写一篇帖子发出去。')
+    // 2026-12-12 用户：巳蛇驳回就到此为止——开场写死「只由被 @ 的人说话」与「第一步只由巳蛇初判」。
+    // 断唯一句：三句各自只在开场里出现一次；删掉任何一句，「没人喊停」的缺陷就回来了。
+    expect(goal).toContain('只由被 @ 的人说话')
+    expect(goal).toContain('没被 @ 到的人不许发言')
+    expect(goal).toContain('第一步（只由巳蛇做）')
+    expect(goal).toContain('本单终止')
+    expect(goal).toContain('所有人停止')
+    // 群里结论要原样交回（手机通知带的就是它）；只用于「告诉用户发生了什么」，不参与发不发。
+    expect(goal).toContain('<结论>')
+    expect(goal).toContain('驳回：<巳蛇原话理由>')
     const long = buildGroupKickoffRequestGoal({ groupName: 'g', material: 'x'.repeat(GROUP_KICKOFF_MATERIAL_MAX_CHARS + 10) })
     expect(long).toContain('[素材已截断]')
     expect(parseKickoffReply('KICKOFF:ok')).toBe(true)

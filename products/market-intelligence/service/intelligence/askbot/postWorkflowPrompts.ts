@@ -98,6 +98,26 @@ export function parseGroupState(text: string): Readonly<{ members: readonly Grou
   return Object.freeze({ members: Object.freeze(members), parsed: members.length > 0 })
 }
 
+export const CONCLUSION_OPEN = '<结论>'
+export const CONCLUSION_CLOSE = '</结论>'
+/** 群里结论进通知的上限：手机那条要短，200 字以外不搬。 */
+export const GROUP_CONCLUSION_MAX_CHARS = 200
+
+/**
+ * 群里的最终结论（用户 2026-12-12：手机上只收到「没取到」，看不到「谁驳回、为什么」）。
+ *
+ * 只认 `<结论>…</结论>` 整块——驳回是「驳回：<巳蛇原话理由>」、终止是「终止：<原因>」、写完是「完成」。
+ * **只用来告诉用户发生了什么，不参与发不发的判断**：有没有稿仍只看 `<稿>`；这里拿不到就是 undefined。
+ */
+export function parseGroupConclusion(text: string): string | undefined {
+  const open = text.indexOf(CONCLUSION_OPEN)
+  if (open === -1) return undefined
+  const close = text.indexOf(CONCLUSION_CLOSE, open + CONCLUSION_OPEN.length)
+  if (close === -1) return undefined
+  const inner = text.slice(open + CONCLUSION_OPEN.length, close).trim().replace(/\s+/gu, ' ')
+  return inner === '' ? undefined : inner.slice(0, GROUP_CONCLUSION_MAX_CHARS)
+}
+
 export const RECEIPT_LABELS = ['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const
 export type ReceiptLabel = (typeof RECEIPT_LABELS)[number]
 export type ReceiptFields = Readonly<Partial<Record<ReceiptLabel, string>>>
