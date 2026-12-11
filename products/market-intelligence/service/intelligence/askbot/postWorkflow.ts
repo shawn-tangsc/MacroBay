@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
-import { POST_FINAL_POST_TIMEOUT_MS, POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
+import { POST_FINAL_POST_TIMEOUT_MS, POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, withQuestionDeadline } from './postWorkflowTimeouts'
 import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff, runGroupNotice
@@ -44,8 +44,8 @@ export { GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAn
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
 import {
-  appendAskBotRecord, postFailureSummary, postHalfDoneSummary, postObjectOf, postRunningSummary,
-  postSuccessNoticeSummary, type AskBotRecordInput
+  appendAskBotRecord, postFailureSentence, postFailureSummary, postHalfDoneSummary, postObjectOf,
+  postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, type AskBotRecordInput
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
 import { createGroupDissolver } from './postWorkflowDissolve'
@@ -178,7 +178,7 @@ export function createPostWorkflow(input: Readonly<{
         requestKey: context.requestKey, step: 'watchdog', chars: 0, outcome: 'budget-exceeded', ms: totalBudgetMs
       })
       // 走 report：失败也写记录、也解散群（不许留垃圾群）；读者文案点名卡在哪一步。
-      void report('timeout', `卡在「${postStepLabel(lastStep)}」这一步超时了（整单超过 ${Math.round(totalBudgetMs / 1000)} 秒）`)
+      void report('timeout', postFailureSentence({ step: 'watchdog', ...(plannedGroupName === '' ? {} : { groupName: plannedGroupName }) }))
     }, totalBudgetMs)
     watchdog.unref?.()
 
@@ -261,7 +261,7 @@ export function createPostWorkflow(input: Readonly<{
       lastStep = step
       if (overBudget()) {
         log('ask-bot-post-step', { requestKey: context.requestKey, step, chars: question.length, outcome: 'budget-exceeded', ms: clock() - startedAt })
-        await report('timeout', `卡在「${postStepLabel(step)}」这一步超时了`)
+        await report('timeout', postFailureSentence({ step, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
         return undefined
       }
       if (finished) return undefined
@@ -269,7 +269,7 @@ export function createPostWorkflow(input: Readonly<{
       const raced = await withQuestionDeadline(askWithStatus(question), questionTimeoutMs)
       if (!raced.ok) {
         logStep(step, question.length, 'timeout', clock() - begin)
-        await report('timeout', `卡在「${postStepLabel(step)}」这一步超时了`)
+        await report('timeout', postFailureSentence({ step, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
         return undefined
       }
       const result = raced.value
@@ -389,11 +389,12 @@ export function createPostWorkflow(input: Readonly<{
       stateMembers: groupState.members.length
     })
     if (kickoffReply === undefined) {
-      await report('incomplete', '群没建起来，这一单没写')
+      lastStep = 'group-create'
+      await report('incomplete', postFailureSentence({ step: 'group-create' }))
       return
     }
     if (!kickoffReply.ok) {
-      await report('timeout', '群里没把定稿交回来（超时或失败）')
+      await report('timeout', postFailureSentence({ step: 'draft-fetch', ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
       return
     }
     let finalText = parseFetchedDraft(kickoffText)
@@ -414,7 +415,7 @@ export function createPostWorkflow(input: Readonly<{
     }
     if (finalText === undefined) {
       // 稿大概率已经写在群里了：**不解散群**，把群名写进失败摘要，人进去就能取。
-      await report('incomplete', groupName === undefined ? '群里没交回一篇完整的稿' : `稿在群里：${groupName}（没取到整篇）`, { keepGroup: true })
+      await report('incomplete', postFailureSentence({ step: 'draft-fetch', ...(groupName === undefined ? {} : { groupName }) }), { keepGroup: true })
       return
     }
 

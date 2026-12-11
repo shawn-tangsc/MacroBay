@@ -1,6 +1,5 @@
 import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
-import { postStepLabel } from './postWorkflowTimeouts'
 
 /**
  * 殿上「写帖 · 关于〈…〉的帖子」与两行摘要的**唯一组装点**（2026-12-11 Chief 定，用户：殿上那格只有「打卡」没有内容）。
@@ -145,9 +144,38 @@ export function postSuccessNoticeSummary(input: Readonly<{ at: string }>): Reado
 }
 
 /**
+ * 失败句给读者看，不给工程师看（用户 2026-12-12：殿上那行「失败 · 卡在「等群里交定稿」」不是人话）。
+ *
+ * 三段式：**出了什么事（一句话，不用步骤名）＋ 群里结论（有就带上）＋ 要不要你动手**。
+ * 步骤名只活在日志里——读者不知道「等定稿」是谁在等、为什么要等。
+ */
+const STEP_HUMAN: Readonly<Record<string, string>> = Object.freeze({
+  'draft-fetch': '写稿那步没交稿',
+  'group-kickoff': '写稿那步没交稿',
+  'group-create': '群没建起来，这单没能开工',
+  'group-notice': '任务群没设起来，这单没能开工',
+  watchdog: '整单跑太久，停下来了',
+  deliver: '稿写好了，没发到手机',
+  '初判+版面': '判断那一步没走完',
+  Q0: '判断那一步没走完'
+})
+
+export function postStepHumanOf(step: string): string {
+  return STEP_HUMAN[step] ?? '这单没做成'
+}
+
+/** 「没发出去」那一句（不含群里结论）：出了什么事 ＋ 要不要你动手。 */
+export function postFailureSentence(input: Readonly<{ step: string; groupName?: string }>): string {
+  const where = input.groupName === undefined
+    ? '不用你做什么。'
+    : `稿子在「${input.groupName}」群里，可以进去取。`
+  return `没发出去：${postStepHumanOf(input.step)}。${where}`
+}
+
+/**
  * 没交回的两句（三句固定口径里的后两句，自媒体运营 2026-12-11 定）：
  * - 判了不出（Q0 答不能）→「未交回 · 不能：哪条没过」——**这是合格交付，不是出错**；
- * - 超时／失败 →「失败 · 卡在〈步骤中文名〉」——必须点名卡在哪一步，只写「失败」等于没写。
+ * - 超时／失败 → 三段式人话（上面那句），有群里结论就插在中间。
  */
 export function postFailureSummary(
   code: string,
@@ -160,11 +188,14 @@ export function postFailureSummary(
     const sentence = reason === '' ? '不能：哪条没过' : reason.startsWith('不能') ? reason : `不能：${reason}`
     return `未交回 · ${sentence}`
   }
-  // 稿子可能已经在群里写完、只是没取到：把群名写进摘要，人进去就能取。
-  const where = options?.groupName === undefined ? '' : ` · 稿在群里：${options.groupName}`
-  // 群里那份结论（谁驳回、为什么）也要在殿上看得见：用户 2026-12-12 手机上只收到「没取到」。
-  const verdict = options?.conclusion === undefined ? '' : ` · 群里结论：${options.conclusion}`
-  return `失败 · 卡在「${postStepLabel(step)}」${where}${verdict}`
+  const head = `没发出去：${postStepHumanOf(step)}。`
+  const where = options?.groupName === undefined
+    ? '不用你做什么。'
+    : `稿子在「${options.groupName}」群里，可以进去取。`
+  const conclusion = options?.conclusion?.trim() ?? ''
+  if (conclusion === '') return `${head}${where}`
+  const verdict = `群里结论：${conclusion}${/[。！？]$/u.test(conclusion) ? '' : '。'}`
+  return `${head}${verdict}${where}`
 }
 
 /**

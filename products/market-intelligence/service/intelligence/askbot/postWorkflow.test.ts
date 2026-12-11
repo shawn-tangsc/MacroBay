@@ -257,7 +257,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
   })
 
   it('建群失败：没有群就没有车间——零投递、记 incomplete', async () => {
-    const { workLog } = seeded()
+    const { database, workLog } = seeded()
     const { board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, delivered, reported } = context(['能：快讯'], {}, (goal) => {
@@ -267,6 +267,10 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
     expect(reported.map((entry) => entry.code)).toContain('incomplete')
+    const row = database.prepare('select payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
+    const summary = (JSON.parse(String(row.payload_json)) as { summary: string }).summary
+    expect(summary).toContain('没发出去：群没建起来')
+    expect(summary).toContain('不用你做什么')
   })
 
   it('公告失败：开场照发、稿照投，只记 warn', async () => {
@@ -554,7 +558,8 @@ describe('群里结论要进通知（2026-12-12：手机别只收到「没取到
     expect(run.reported).toHaveLength(1)
     expect(run.reported[0]!.code).toBe('incomplete')
     expect(run.reported[0]!.detail).toContain('群里结论：驳回：素材里没有 NVDA 的价格读数')
-    expect(run.reported[0]!.detail).toContain('稿在群里')
+    expect(run.reported[0]!.detail).toContain('稿子在「')
+    expect(run.reported[0]!.detail).toContain('可以进去取')
     const summary = JSON.parse(String((database.prepare('select payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>).payload_json)).summary as string
     expect(summary).toContain('群里结论：驳回：素材里没有 NVDA 的价格读数')
   })
