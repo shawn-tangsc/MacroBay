@@ -66,6 +66,8 @@ export function buildPolicyRow(): string[] {
     '  config:',
     '    updateCheck: false',
     '    telemetry: false',
+    // 换段检查线 = 可用窗口 × checkRatio（ds-bot parts.js / steward.js，默认 0.8 太靠后）。
+    '    checkRatio: 0.5',
     '    codeMode:',
     '      enabled: false'
   ]
