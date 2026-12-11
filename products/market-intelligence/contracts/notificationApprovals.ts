@@ -29,6 +29,7 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
   'market-intelligence.calendar.event-upcoming': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false, surfaceGroup: 'calendar-events' },
   // 发布解读出稿：与播报同一组（日历事件），同样不穿透免打扰。
   'market-intelligence.calendar.interpretation': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false, surfaceGroup: 'calendar-events' },
+  'market-intelligence.calendar.value-filled': { approvedDisruptionLevels: ['center', 'toast', 'channel'], approvedBypassQuietHours: false, surfaceGroup: 'calendar-events' },
   /**
    * 刷新失败（2026-11-11 用户「失败了，要通知」；同日产品经理签署）。
    *
