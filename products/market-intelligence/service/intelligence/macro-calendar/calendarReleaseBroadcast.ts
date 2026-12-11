@@ -62,6 +62,9 @@ export type CalendarBroadcastEvent = Readonly<{
   scheduledAt?: string
   /** 源/表给的档位；缺省＝未分级，只有 `importance` 判高时才播。 */
   importance?: CalendarReminderImportance
+  /** 期次（`2026-11`）与机构预期展示串：播报行要写「2026-11 期」「预期 3.7%」，各自一条事实。 */
+  periodKey?: string
+  consensus?: string
   /** 指标分级：1 一级、2 二级；没有指标码的央行活动与事件没有这个字段。 */
   tier?: 1 | 2
   /**
@@ -98,6 +101,12 @@ export type CalendarBroadcastItem = Readonly<{
   title: string
   /** 类型词（经济指标 / 央行活动 / 金融事件）：每行都要写，位置与手动播报一致。 */
   category?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'
+  /**
+   * 期次与机构预期（2026-12-11）：殿上那一行的 `{period}` 与摘要「预期 X · 待公布」只能从这里来，
+   * 不许按「现在」另取一次（取错期次的预期比留空更难发现）。
+   */
+  periodKey?: string
+  consensus?: string
   /** 官网三态：自动播报每一行也要带它（与手动播报共用同一个拼行函数）。 */
   official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
   /**
@@ -237,14 +246,19 @@ export function calendarBroadcastItemsOf(
   for (const event of group) {
     if (seen.has(event.eventKey)) continue
     seen.add(event.eventKey)
+    // 期次与机构预期随事件走：殿行只用这一份，不从别处另取。
     items.push({
       eventKey: event.eventKey,
+      ...(event.periodKey === undefined ? {} : { periodKey: event.periodKey }),
+      ...(event.consensus === undefined ? {} : { consensus: event.consensus }),
       title: event.countryName === undefined
         ? displayNameOf(event) : `${displayNameOf(event)} · ${event.countryName}`,
       ...(event.official === undefined ? {} : { official: event.official }),
       ...(event.category === undefined ? {} : { category: event.category }),
       ...(readInterpretation(event.eventKey) === undefined
-        ? {} : { interpretationText: readInterpretation(event.eventKey)! })
+        ? {} : { interpretationText: readInterpretation(event.eventKey)! }),
+      ...(event.periodKey === undefined ? {} : { periodKey: event.periodKey }),
+      ...(event.consensus === undefined ? {} : { consensus: event.consensus })
     })
   }
   return items

@@ -220,6 +220,7 @@ export function registerCalendarEventReminderJob(
         scheduledAt: missed.scheduledAt,
         ...(missed.countryCode === undefined ? {} : { countryCode: missed.countryCode }),
         items: missed.items.map((item) => item.title),
+        workLogFacts: workLogFactsOf(missed.items),
         summary: missed.items.map((item) => item.title).join(' · '),
         submit: { state: 'skipped', failureCode: 'missed-window' },
         submittedAt: deps.now()
@@ -232,6 +233,17 @@ export function registerCalendarEventReminderJob(
      * 一条播报的失败行。**殿上不显示它**（读口只取 `delivered`），但它必须留在记录里：
      * 否则「这一场没播」和「播了没发出去」只有 `app.log` 能分，页面上一律是「没有」。
      */
+    /**
+     * 这一批的期次与机构预期（2026-12-11）：殿上那一行要用，且只许来自**同一批的同一个对象**——
+     * 取不到就不带，绝不拿「最近一次能取到的预期」顶本期（期次错比留空更难发现）。
+     */
+    const factOf = (candidate: CalendarReminderCandidate): Readonly<{ periodKey?: string; consensus?: string }> => {
+      const first = candidate.items[0]
+      return first === undefined ? {} : {
+        ...(first.periodKey === undefined ? {} : { periodKey: first.periodKey }),
+        ...(first.consensus === undefined ? {} : { consensus: first.consensus })
+      }
+    }
     const recordFailed = (candidate: CalendarReminderCandidate, failureCode: string): void => {
       deps.recordBroadcast?.({
         id: `auto:${candidate.dedupeKey}`,
@@ -239,7 +251,9 @@ export function registerCalendarEventReminderJob(
         slot: calendarBroadcastSlotOf(candidate.offsetMinutes),
         scheduledAt: candidate.scheduledAt,
         ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
+        ...factOf(candidate),
         items: candidate.items.map((item) => item.title),
+        workLogFacts: workLogFactsOf(candidate.items),
         summary: broadcastSummary(candidate),
         submit: { state: 'failed', failureCode },
         submittedAt: deps.now()
@@ -264,7 +278,9 @@ export function registerCalendarEventReminderJob(
           slot: calendarBroadcastSlotOf(candidate.offsetMinutes),
           scheduledAt: candidate.scheduledAt,
           ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
+          ...factOf(candidate),
           items: candidate.items.map((item) => item.title),
+          workLogFacts: workLogFactsOf(candidate.items),
           summary: broadcastSummary(candidate),
           submit: { state: 'delivered' },
           submittedAt: deps.now()
@@ -293,6 +309,7 @@ export function registerCalendarEventReminderJob(
           slot: 'daytype',
           scheduledAt: candidate.scheduledAt,
           items: candidate.items.map((item) => item.title),
+          workLogFacts: workLogFactsOf(candidate.items),
           summary,
           submit,
           submittedAt: deps.now()
@@ -384,4 +401,21 @@ export function withUndelivered(
 ): Readonly<Partial<Record<CalendarReminderSkipReason, number>>> {
   if (undelivered.length === 0) return skipped
   return { ...skipped, 'not-delivered': (skipped['not-delivered'] ?? 0) + undelivered.length }
+}
+
+/**
+ * 殿行要的候选事实（用户 2026-12-11）：期次与**机构预期**只从这一批候选取。
+ * 期次不按发布日反推；机构预期取不到就不带（盘口概率不算机构预期）。
+ * 这两个值只进殿行参数，**不进播报日志表**。
+ */
+function workLogFactsOf(items: readonly { periodKey?: string; consensus?: string }[]): { periodKey?: string; consensus?: string } {
+  for (const item of items) {
+    if (item.periodKey !== undefined || item.consensus !== undefined) {
+      return Object.freeze({
+        ...(item.periodKey === undefined ? {} : { periodKey: item.periodKey }),
+        ...(item.consensus === undefined ? {} : { consensus: item.consensus })
+      })
+    }
+  }
+  return Object.freeze({})
 }

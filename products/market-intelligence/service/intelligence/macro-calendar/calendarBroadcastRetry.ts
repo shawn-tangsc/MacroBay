@@ -115,6 +115,7 @@ export async function retryCalendarBroadcastBatch(
       scheduledAt: candidate.scheduledAt,
       ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
       items: candidate.items.map((item) => item.title),
+      workLogFacts: workLogFactsOf(candidate.items),
       itemKeys: candidate.items.map((item) => item.eventKey),
       summary: candidate.items.map((item) => item.title).join(' · '),
       submit,
@@ -137,4 +138,21 @@ export async function retryCalendarBroadcastBatch(
     record({ state: 'failed', failureCode: 'submit-error' })
     return unavailable('submit-error')
   }
+}
+
+/**
+ * 殿行要的候选事实（用户 2026-12-11）：期次与**机构预期**只从这一批候选取。
+ * 期次不按发布日反推；机构预期取不到就不带（盘口概率不算机构预期）。
+ * 这两个值只进殿行参数，**不进播报日志表**。
+ */
+function workLogFactsOf(items: readonly { periodKey?: string; consensus?: string }[]): { periodKey?: string; consensus?: string } {
+  for (const item of items) {
+    if (item.periodKey !== undefined || item.consensus !== undefined) {
+      return Object.freeze({
+        ...(item.periodKey === undefined ? {} : { periodKey: item.periodKey }),
+        ...(item.consensus === undefined ? {} : { consensus: item.consensus })
+      })
+    }
+  }
+  return Object.freeze({})
 }

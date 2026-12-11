@@ -94,6 +94,12 @@ export type CalendarBroadcastLogWrite = Readonly<{
   /** 给人看的一行摘要（殿上那一行用）；**不是**结构化事实。 */
   summary: string
   /** 提交结果（闭集）：真发出去了 / 部分通道 / 没成 / 这一档不该发。没成必须带失败码。 */
+  /**
+   * 殿上那一行要的**候选事实**：期次与机构预期（用户 2026-12-11）。
+   * **不入库**（表里没有这两列，也不该有：播报日志是快照，期次/预期在改期或修订后会漂），
+   * 只在 `onRecorded` 的回调载荷里带给写点用一次。
+   */
+  workLogFacts?: Readonly<{ periodKey?: string; consensus?: string }>
   submit:
     /** `delivered` 是旧名，写侧照收并落成 `submitted`——换名字不该让现有调用点编译不过。 */
     | Readonly<{ state: 'submitted' | 'partial' | 'delivered' }>
@@ -109,6 +115,9 @@ export type CalendarBroadcastLogWrite = Readonly<{
   importanceTier?: CalendarBroadcastImportanceTier
   /** 对象的机读身份（`eventKey|periodKey`）；`items` 是给人看的名字，两者不互相顶替。 */
   itemKeys?: readonly string[]
+  /** 期次与机构预期（2026-12-11）：殿上那一行要用，取值只在播报那一刻。 */
+  periodKey?: string
+  consensus?: string
   /** 每通道的回执（通道名 + 回执 id + 时刻）；凭 `submittedAt` 分不出「发给谁了」。 */
   deliveryRefs?: readonly Readonly<{ channel: string; ref?: string; at?: string }>[]
   /** 0 条的两种事实：`null`/缺省 = 窗口内确实没有；有码 = 读不到。 */
@@ -191,6 +200,8 @@ export function createCalendarBroadcastLog(
     items: readonly string[]
     scheduledAt: string
     itemKeys?: readonly string[]
+    periodKey?: string
+    consensus?: string
   }>) => void
 ) {
   let ready = false
@@ -310,6 +321,9 @@ export function createCalendarBroadcastLog(
             batchId: row.id, submittedAt: row.submittedAt,
             items: row.items, scheduledAt: row.scheduledAt,
             ...(row.itemKeys === undefined ? {} : { itemKeys: row.itemKeys }),
+            ...(row.workLogFacts === undefined ? {} : { workLogFacts: row.workLogFacts }),
+            ...(row.periodKey === undefined ? {} : { periodKey: row.periodKey }),
+            ...(row.consensus === undefined ? {} : { consensus: row.consensus }),
             ...(row.submit.state === 'failed' ? { failureCode: row.submit.failureCode } : {})
           })
         } catch (error) {

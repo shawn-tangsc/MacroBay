@@ -44,7 +44,7 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
 import type { CalendarReminderSettingsStore } from '../intelligence/macro-calendar/calendarEventReminderSettingsStore'
 
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
-import { calendarBroadcastWorkLogContentOf } from '../intelligence/macro-calendar/calendarBroadcastWorkLogContent'
+import { calendarBroadcastWorkLogContentOfRecordedRow } from '../intelligence/macro-calendar/calendarBroadcastWorkLogContent'
 import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '../intelligence/release-lookup/releaseValueLookupPort'
 import { wireWebMetadataAnalyst } from './calendarWebMetadata'
 import type { CalendarReleaseValueLookup } from '../intelligence/release-lookup/calendarReleaseValueLookup'
@@ -357,16 +357,10 @@ export function wireCalendarReadings(input: Readonly<{
       .then((registered) => registered ? narwhalHolidaysJob.runtime.run({ backfillNames: true }) : undefined)
       .catch(() => undefined)
   })
-  /** 播报记录行（殿上那一栏）：写在日历库，分析线只读。 */
-  // 十二生肖殿 W5：播报先落日历库，再补殿上一行（跨库、事后补；日志失败不许影响播报）。
+  // W5：播报先落日历库，再补殿上一行（跨库事后补；写日志失败不许影响播报）。
   const workLogWrites = input.intelligenceModule.marketAnalysisRuntime.repository.workLogWrites
   const broadcastLog = createCalendarBroadcastLog(input.database, (row) => {
-    // 殿上那一行的内容（用户 2026-12-11）：对象/发布日从**这一批自己的记录行**取，摘要=发布前快照。
-    const content = calendarBroadcastWorkLogContentOf({
-      ...(row.itemKeys?.[0] === undefined ? {} : { eventKey: row.itemKeys[0] }),
-      ...(row.items[0] === undefined ? {} : { eventName: row.items[0] }),
-      scheduledAt: row.scheduledAt
-    })
+    const content = calendarBroadcastWorkLogContentOfRecordedRow(row) // 字段与拼法只在内容模块一处
     workLogWrites.broadcastSaved({ batchId: row.batchId, occurredAt: row.submittedAt,
       ...(row.failureCode === undefined ? {} : { failureCode: row.failureCode }),
       titleParams: content.titleParams, payload: content.payload })

@@ -115,3 +115,19 @@ function releaseDayDisplayOf(scheduledAt: string | undefined): string | undefine
   const iso = new Date(at).toISOString()
   return `${iso.slice(5, 7)}-${iso.slice(8, 10)} 发布`
 }
+
+/** 播报记录行 → 内容（装配处只留一行调用；字段名只在本文件写一次）。 */
+export function calendarBroadcastWorkLogContentOfRecordedRow(row: Readonly<{
+  items: readonly string[]
+  scheduledAt: string
+  itemKeys?: readonly string[]
+  workLogFacts?: Readonly<{ periodKey?: string; consensus?: string }>
+}>): CalendarBroadcastWorkLogContent {
+  return calendarBroadcastWorkLogContentOf({
+    ...(row.itemKeys?.[0] === undefined ? {} : { eventKey: row.itemKeys[0] }),
+    ...(row.items.length === 0 ? {} : { objects: row.items }),
+    ...(row.workLogFacts?.periodKey === undefined ? {} : { periodKey: row.workLogFacts.periodKey }),
+    ...(row.workLogFacts?.consensus === undefined ? {} : { consensus: row.workLogFacts.consensus }),
+    scheduledAt: row.scheduledAt
+  })
+}
