@@ -17,6 +17,7 @@ import { createBypassMcpProvider, type BypassMcpProvider } from '../mcp/bypassMc
 import { resolveBypassTools } from '../mcp/bypassToolCatalog'
 import { createAskBotPlatformTool } from './askBotPlatformTool'
 import { createPublishChannelPostTool } from './publishChannelPostTool'
+import { createUpdateWorkStatusTool } from './updateWorkStatusTool'
 
 export function createBypassMcpToolsProvider(input: {
   log: (event: string, fields?: Record<string, unknown>) => void
@@ -36,7 +37,7 @@ export function createBypassMcpToolsProvider(input: {
   }
   return createBypassMcpProvider({
     // `ask_bot` 就是这份清单里的一把工具：同一台服务、一次握手、一份配置。
-    resolveTools: () => resolveBypassTools({}, [askBotTool(), publishTool()]),
+    resolveTools: () => resolveBypassTools({}, [askBotTool(), publishTool(), createUpdateWorkStatusTool({ log: input.log })]),
     startServer: ({ tools, onEvent }) => input.startServer({ tools, onEvent }),
     stopServer: () => input.stopServer(),
     log: input.line

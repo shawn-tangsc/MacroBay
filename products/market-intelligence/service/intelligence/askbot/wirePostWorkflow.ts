@@ -7,6 +7,8 @@ import { createPublishBoardStore, type PublishBoardStore } from '../store/publis
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostWorkflow } from './postWorkflow'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
+import { setUpdateWorkStatusPort } from '@platform/desktop/main/composition/updateWorkStatusTool'
+import { writeAskBotWorkLog } from './askBotWorkLogSink'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -28,7 +30,7 @@ export function createPublishBoardStoreIfAvailable(dataDir: string, log?: LogFn)
 /** 注册发帖工作流（`post`）：没有它，祖师爷带 `workflow=post` 的调用走不到受理路径。 */
 export function wirePostWorkflow(input: Readonly<{
   register: (name: string, workflow: AskBotWorkflow) => void
-  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail'>
   dataDir: string
   log?: LogFn
   /** 任务群登记（第 1 段）：不注入就不登记。 */
@@ -51,6 +53,23 @@ export function wirePostWorkflow(input: Readonly<{
       postId: record.requestKey, version: 1, attemptedAt: record.at,
       channelId: 'channel:enabled-targets', result: record.status === 'sent' ? 'sent' : 'unconfirmed', attemptNo: 1
     })
+  })
+  // 祖师爷的「写终态」端口（2026-12-12 用户定：光会说不行，得能改状态）：
+  // 只许终态、必须带证据（工具侧校验）；同 workKey 同终态重复调用不新增行。
+  setUpdateWorkStatusPort((request) => {
+    if (!request.workKey.startsWith('askbot:')) return 'not-found'
+    const detail = input.workLog.detail(request.workKey)
+    const last = detail.items.at(-1)
+    if (last === undefined) return 'not-found'
+    if (last.status === request.status && last.summary === request.summary) return 'existing'
+    if (last.status !== 'running') return 'not-terminal'
+    const written = writeAskBotWorkLog(input.workLog, {
+      kind: 'post', status: request.status, processText: null, deliverable: '',
+      botName: '巳蛇 · 新闻编辑部', requestKey: request.workKey.slice('askbot:'.length),
+      at: Date.now(), revision: last.revision + 1, object: '工作记录', step: 'final',
+      summary: `${request.summary}（由祖师爷在巡检时改；证据：${request.evidenceRef}）`
+    })
+    return written === 'written' ? 'written' : written === 'duplicate' ? 'existing' : 'not-found'
   })
   input.register('post', createPostWorkflow({
     selfPublish: true,

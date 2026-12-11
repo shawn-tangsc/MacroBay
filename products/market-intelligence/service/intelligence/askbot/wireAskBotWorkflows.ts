@@ -15,7 +15,7 @@ type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<s
  */
 export function wireAskBotWorkflows(input: Readonly<{
   register: (name: string, workflow: AskBotWorkflow) => void
-  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail'>
   dataDir: string
   log?: LogFn
   /** 任务群登记（第 1 段）：给数据库就自己建注册表；也可直接注入 registerTaskGroup。 */
