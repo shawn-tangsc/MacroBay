@@ -14,7 +14,7 @@ import { draftPollQuestion, parseNudgeReply, publishPollQuestion } from './postW
 import { acceptNudgeTarget, shouldNudge } from './postWorkflowFetch'
 import { GROUP_CREATE_TIMEOUT_MS } from './groupCreate'
 import {
-  FIRST_BATON_BOT, GROUP_NOTICE, buildGroupKickoffRequestGoal, buildGroupName, groupMemberNames, parseGroupReply, shortOrderId
+  GROUP_NOTICE, buildGroupKickoffRequestGoal, buildGroupName, groupMemberNames, parseGroupReply, shortOrderId
 } from './publishGroupRequest'
 
 /**
@@ -48,11 +48,6 @@ function defaultOther(goal: string): OtherReply {
   if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
   if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
   if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
-  if (goal.includes('请你先出候选')) return { ok: true, text: '候选：一句观点＋论证①②', status: 'ok' }
-  if (goal.includes('白鳞交来三个候选')) return { ok: true, text: '选第二个：身份＝持币人，版面＝深度', status: 'ok' }
-  if (goal.includes('请写整篇正文')) return { ok: true, text: `<稿>\n${postText}\n</稿>`, status: 'ok' }
-  if (goal.includes('你是主编：审这一篇')) return { ok: true, text: '过', status: 'ok' }
-  if (goal.includes('主编打了回来')) return { ok: true, text: `<稿>\n${postText}\n</稿>`, status: 'ok' }
   if (isPoll(goal) || isFinalAsk(goal)) return { ok: true, text: postReply, status: 'ok' }
   if (goal.includes('请解散群聊')) return { ok: true, text: `DISSOLVE:${groupName}`, status: 'ok' }
   return { ok: false, code: 'timeout' }
@@ -78,11 +73,7 @@ function context(
       materialTitle: title,
       caller: { botId: 'session-1', sessionId: 'session-1', dispatchId: 'dispatch-1' },
       ask: async (text: string) => { asked.push(text); const answer = answers[Math.min(index, answers.length - 1)]; index += 1; return answer },
-      // 逐棒派那几问走默认回执：各测试的自定义 other 只关心群那几步。
-      askOther: async (goal: { botName: string; goal: string }) => {
-        askedOther.push(goal)
-        return isBatonGoal(goal.goal) ? defaultOther(goal.goal) : other(goal.goal)
-      },
+      askOther: async (goal: { botName: string; goal: string }) => { askedOther.push(goal); return other(goal.goal) },
       log: (event: string, fields: Record<string, unknown>) => { logged.push({ event, fields }) },
       deliver: async (text: string, part?: string, source?: { sourceType: string; sourceId: string }) => { delivered.push({ text, part, source }); return { ok: true as const } },
       reportFailure: async (reason: { code: string; detail?: string }) => { reported.push(reason); return { ok: true as const } },
@@ -95,14 +86,8 @@ const isGroupOp = (goal: string): boolean =>
   goal.includes('请建一个群聊') || goal.includes('群公告设为') ||
   goal.includes('发一条开场') || goal.includes('请解散群聊') || goal.includes('这一单写完了吗')
 
-/** 逐棒派的每一棒（2026-12-12：工作流自己调，不再算「内容调用」）。 */
-const isBatonGoal = (goal: string): boolean =>
-  goal.includes('请你先出候选') || goal.includes('白鳞交来三个候选') ||
-  goal.includes('请写整篇正文') || goal.includes('你是主编：审这一篇') || goal.includes('主编打了回来')
-const isFirstBaton = isBatonGoal
-
 const contentCalls = (asked: readonly string[], askedOther: readonly { goal: string }[]): number =>
-  asked.length + askedOther.filter((entry) => !isGroupOp(entry.goal) && !isFirstBaton(entry.goal)).length
+  asked.length + askedOther.filter((entry) => !isGroupOp(entry.goal)).length
 
 describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → 解散）', () => {
   it('正常一单：初判 1 次＋建群／公告／开场 3 次＋轮询取稿 1 次、整篇原样投、记录齐、不解散群', async () => {
@@ -137,15 +122,6 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(polls).toHaveLength(1)
     expect(polls[0]!.goal).toContain('WAIT')
     expect(polls[0]!.goal).toContain(groupName)
-    // 2026-12-12 真机 6:48：开场后管理员只 @ 不派活（群内 @ 不唤醒），第一棒改由工作流自己派。
-    const firstBatons = askedOther.filter((entry) => isFirstBaton(entry.goal))
-    expect(firstBatons).toHaveLength(4)
-    expect(firstBatons[0]!.botName).toBe(FIRST_BATON_BOT)
-    expect(firstBatons[0]!.goal).toContain('给三个观点候选')
-    // 顺序：白鳞候选 → 巳蛇选 → 写手 → 巳蛇审（每一棒都真被叫醒）。
-    expect(firstBatons[1]!.botName).toBe('巳蛇 · 新闻编辑部')
-    expect(firstBatons[2]!.botName).toContain('·')
-    expect(firstBatons[3]!.botName).toBe('巳蛇 · 新闻编辑部')
     const pollLog = logged.filter((item) => item.fields.step === 'draft-poll')
     expect(pollLog).toHaveLength(1)
     expect(pollLog[0]!.fields.outcome).toBe('draft')
@@ -172,8 +148,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
 
     const costLog = logged.find((item) => item.event === 'ask-bot-post-cost')
     expect(costLog, '成本日志').toBeDefined()
-    // 初判 1 ＋ 逐棒派 4（白鳞候选／巳蛇选／写手写／巳蛇审）＋ 轮询取稿 1。
-    expect(costLog!.fields.calls).toBe(6)
+    expect(costLog!.fields.calls).toBe(2)
     expect(costLog!.fields.estimated).toBe(true)
     const fetchLog = logged.find((item) => item.fields.step === 'draft-fetch')
     expect(fetchLog!.fields.stateMembers).toBe(3)
@@ -622,10 +597,11 @@ describe('群回执与开场', () => {
     // 只发不等稿：发完立刻回一行。
     expect(goal).toContain('KICKOFF:ok')
     expect(goal).toContain('不要在群里等稿')
-    // 2026-12-12 真机 6:48：管理员只 @ 不派活、群内 @ 也不唤醒——第一棒改由工作流自己派给白鳞。
-    expect(goal).toContain('工作流会在开场后直接派第一棒给「白鳞 · 选题」')
-    expect(goal).toContain('已交：开场，请 白鳞 · 选题 出三个候选')
-    expect(goal).toContain('不许再派初判')
+    // 2026-12-12 真机：开场发完就没人动——管理员必须当场用 delegate_work 派第一棒给巳蛇。
+    expect(goal).toContain('立刻用 delegate_work 把第一棒派出去')
+    expect(goal).toContain('「巳蛇 · 新闻编辑部」')
+    expect(goal).toContain('已交：开场，请初判')
+    expect(goal).toContain('不许把这一棒交给白鳞')
   })
 })
 

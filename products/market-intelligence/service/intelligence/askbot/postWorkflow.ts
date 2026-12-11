@@ -8,7 +8,6 @@ import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff, runGroupNotice
 } from './publishGroupRequest'
-import { runBatonChain } from './postBatonChain'
 
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
@@ -378,22 +377,6 @@ export function createPostWorkflow(input: Readonly<{
     })
     if (!kickoffReply.ok) {
       await report('timeout', postFailureSentence({ step: 'draft-fetch', ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
-      return
-    }
-    // 2026-12-12 真机：管理员在群里说「已交白鳞三个候选」，白鳞根本没交——群是显示器，不是发动机。
-    // 所以开场之后每一棒都由工作流真调 askOther（逐棒派），群里的「已交」只给人看。
-    const chain = await runBatonChain({
-      requestKey: context.requestKey, style: chosenStyle, material: context.goal,
-      ...(materialTitle === undefined ? {} : { materialTitle }),
-      askOther: context.askOther, withDeadline: withAskOtherDeadline,
-      overBudget, logStep, now: clock
-    })
-    cost.calls += chain.calls
-    cost.inputChars += chain.inputChars
-    cost.outputChars += chain.outputChars
-    if (!chain.ok) {
-      log('ask-bot-post-step', { requestKey: context.requestKey, step: 'baton-chain', outcome: 'failed', code: chain.code ?? 'failed' })
-      await report('incomplete', postFailureSentence({ step: 'draft-fetch' }))
       return
     }
     const fetched = await pollForDraft({

@@ -40,8 +40,6 @@ function rehearsal(createReplies: readonly string[], pollReplies: readonly strin
     askOther: async (input: { botName: string; goal: string }): Promise<Reply> => {
       askedOther.push({ goal: input.goal })
       const goal = input.goal
-      const baton = batonAnswer(goal)
-      if (baton !== undefined) return baton
       if (goal.includes('请建一个群聊')) {
         const reply = createReplies[Math.min(createStep, createReplies.length - 1)] ?? 'GROUP:发稿·演练 04:15'
         createStep += 1
@@ -76,17 +74,6 @@ function rehearsal(createReplies: readonly string[], pollReplies: readonly strin
 
 const CARD = 'CARD:ok\nWAIT\nCHAT:\n白鳞 · 交三个候选\n巳蛇 · 选第二条'
 
-
-/** 逐棒派那几问的回执（2026-12-12：工作流按 白鳞→巳蛇→写手→巳蛇 真调，群只负责展示）。 */
-function batonAnswer(goal: string): Reply | undefined {
-  if (goal.includes('请你先出候选')) return { ok: true, text: '候选一：一句观点＋论证①②', status: 'ok' }
-  if (goal.includes('白鳞交来三个候选')) return { ok: true, text: '选第一个：身份＝持币人，版面＝深度', status: 'ok' }
-  if (goal.includes('请写整篇正文')) return { ok: true, text: '<稿>\n正文一段，够长。\n</稿>', status: 'ok' }
-  if (goal.includes('你是主编：审这一篇')) return { ok: true, text: '过', status: 'ok' }
-  if (goal.includes('主编打了回来')) return { ok: true, text: '<稿>\n正文一段，够长。\n</稿>', status: 'ok' }
-  return undefined
-}
-
 describe('全链路演练：一单从初判到发出（全部 mock）', () => {
   it('场景1 干净一单：审过 → 已发出 → 记账成功、零投递', async () => {
     const r = rehearsal(['GROUP:发稿·演练 04:15'], [CARD, 'PASS:ok', 'PUBLISHED:ok'])
@@ -111,8 +98,6 @@ describe('全链路演练：一单从初判到发出（全部 mock）', () => {
       requestKey: 'post-rehearsal-none', botName: '巳蛇 · 审稿发帖', goal: 'q', materialTitle: title,
       caller: { botId: 's1', sessionId: 's1', dispatchId: 'd1' }, ask: async () => '能：快讯',
       askOther: async (input: { goal: string }): Promise<Reply> => {
-        const baton = batonAnswer(input.goal)
-        if (baton !== undefined) return baton
         if (input.goal.includes('请建一个群聊')) return { ok: false, code: 'timeout' }
         if (input.goal.includes('群建好了吗')) return { ok: true, text: 'NONE', status: 'ok' }
         return { ok: true, text: '好', status: 'ok' }
@@ -185,8 +170,6 @@ describe('演练补两条：@ 与配额', () => {
       requestKey: 'post-rehearsal-quota', botName: '巳蛇 · 审稿发帖', goal: 'q', materialTitle: title,
       caller: { botId: 's1', sessionId: 's1', dispatchId: 'd1' }, ask: async () => '能：快讯',
       askOther: async (input: { goal: string }): Promise<Reply> => {
-        const baton = batonAnswer(input.goal)
-        if (baton !== undefined) return baton
         if (input.goal.includes('请建一个群聊')) return { ok: true, text: 'GROUP:发稿·演练 04:15', status: 'ok' }
         if (input.goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
         if (input.goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }

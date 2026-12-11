@@ -95,7 +95,7 @@ describe('管理员是泵（2026-12-12 真机：只在开场派了一次，链�
     expect(question).toContain('已交：<上一棒交了什么>，请 <下一棒完整名> <要什么>')
     expect(question).toContain('一轮只派一个人')
     expect(question).toContain('同一个人 3 分钟内不重复派')
-    expect(question).toContain('开场后第一棒（白鳞 · 选题 出候选）已由工作流派过')
+    expect(question).toContain('开场后的第一派（巳蛇初判）已经做过')
     expect(question).toContain('**如果他已经动了／正在做** → 什么都不要做')
     // 旧口径（只有停 5 轮才 @ 一个人）必须消失。
     expect(question).not.toContain('现在 @ 最后该动的那个人')
