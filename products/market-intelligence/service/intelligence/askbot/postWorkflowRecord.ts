@@ -12,7 +12,7 @@ import type { WorkLogStore } from '../store/workLogStore'
  *    取首句也是内容判断；拿不到就降级并记原因，不猜。
  * 4. **第二行是投递结果，写下那一刻就冻结**：禁止回读发布台（保留期清理后，「已交回」会变成「没交回」）。
  */
-export const POST_OBJECT_FALLBACK = '写一条帖子'
+export const POST_OBJECT_FALLBACK = ''
 
 /**
  * 素材标题里**不许出现角色名/模块名**（用户 2026-12-11 真机）：
@@ -46,8 +46,10 @@ export function postObjectOf(input: string | undefined | Readonly<{ title?: stri
   if (title !== '' && !ROLE_OR_MODULE_NAME.test(title)) return Object.freeze({ object: `关于〈${title}〉的帖子` })
   const fromBody = firstSentenceOf(body)
   if (fromBody !== '') return Object.freeze({ object: `关于〈${fromBody}〉的帖子`, objectFallback: title === '' ? 'material-title-missing' : 'material-title-is-role-name' })
+  // 没有任何对象时不塞「写一条帖子」这种假对象（用户 2026-12-12：它是指令文本，不是对象）：
+  // 返回空串，显示层退化成中性词；「为什么没有」只在 payload 的原因码里，不给读者看。
   return Object.freeze({
-    object: POST_OBJECT_FALLBACK,
+    object: '',
     objectFallback: title === '' ? 'material-title-missing' : 'material-title-is-role-name'
   })
 }

@@ -27,22 +27,24 @@ describe('帖子的对象：三档回落，绝不出现角色名', () => {
     expect(result.objectFallback).toBe('material-title-is-role-name')
   })
 
-  it('③ 标题与正文都没有：写「写一条帖子」，不拼「关于」', () => {
-    expect(postObjectOf(undefined).object).toBe(POST_OBJECT_FALLBACK)
-    expect(postObjectOf({ title: '  ', body: '   ' }).object).toBe(POST_OBJECT_FALLBACK)
-    expect(POST_OBJECT_FALLBACK).not.toContain('关于')
+  it('③ 标题与正文都没有：不塞假对象（空串）——「写一条帖子」是指令文本，不是对象', () => {
+    expect(postObjectOf(undefined).object).toBe('')
+    expect(postObjectOf(undefined).objectFallback).toBe('material-title-missing')
+    expect(postObjectOf({ title: '  ', body: '   ' }).object).toBe('')
+    expect(POST_OBJECT_FALLBACK).toBe('')
   })
 
   it('全局：任何输入下拼出来的对象都不含角色名/模块名', () => {
     const samples: Array<string | undefined | { title?: string; body?: string }> = [
       '申猴', '重点舆情', '巳蛇 · 新闻编辑部', '🐒 申猴 · 重点舆情',
       { title: '申猴' }, { title: '情报黑市' }, { title: '申猴', body: '一条真新闻的正文。' },
-      { body: '没有标题时的正文首句。' }, undefined
+      { body: '没有标题时的正文首句。' }, { title: '  ', body: '有正文但标题是空白。' }
     ]
     for (const sample of samples) {
       const { object } = postObjectOf(sample)
       expect(object, JSON.stringify(sample)).not.toMatch(ROLE_OR_MODULE)
-      expect(object.trim().length).toBeGreaterThan(0)
+      // 没有可用对象时是空串（不塞假对象）；有对象才断言非空。
+      if (object !== '') expect(object.trim().length).toBeGreaterThan(0)
     }
   })
 })

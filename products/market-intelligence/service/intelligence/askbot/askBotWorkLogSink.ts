@@ -78,7 +78,7 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
       occurredAt: at,
       recordedAt: at,
       titleKey,
-      titleParams: { object: entry.object },
+      ...(entry.object === '' ? {} : { titleParams: { object: entry.object } }),
       detailRef: { requestKey: entry.requestKey },
       payload: {
         kind: entry.kind,
