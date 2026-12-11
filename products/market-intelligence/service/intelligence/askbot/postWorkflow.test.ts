@@ -353,6 +353,12 @@ describe('五问结构的解析器', () => {
     expect(rejected.reason).toBe('不能：没有经济价值')
   })
 
+  it('初判问句写明：不直接提到币 ≠ 无传导（地缘／主权债／能源按推演型）', () => {
+    expect(GATE_STYLE_QUESTION).toContain('不直接提到币 ≠ 没有传导')
+    expect(GATE_STYLE_QUESTION).toContain('事件 → 中间变量 → 币')
+    expect(GATE_STYLE_QUESTION).toContain('不许以「离币远」回不能')
+  })
+
   it('写手六段：缺一段就 null；四段标记不再算完整', () => {
     expect(parseWriterSegments(writerText)).toEqual({ title, identity, fact, opinion, forecast, hook })
     expect(parseWriterSegments('[[事实]]\n只有一段')).toBeNull()
