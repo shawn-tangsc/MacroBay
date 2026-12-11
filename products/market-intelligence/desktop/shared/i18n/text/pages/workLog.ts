@@ -2,11 +2,11 @@
 export const workLogText = {
   'zh-CN': {
     title: {
-      rat: { ruleTrigger: '行情观察台 · {object}', aiAction: '子鼠 · 行情观察台 · 动作' },
+      rat: { ruleTrigger: '行情观察台 · {object}', aiAction: '子鼠 · 行情观察台 · 行情观察' },
       // 播报单独一个带槽位的键：对象由播报那侧从这一批自己的事实给（`calendarBroadcastWorkLogContentOf`），
       // 与取证、解读区分开——那只都用 `aiAction`，否则殿上分不清「播报」与「解读」（Chief 2026-12-11）。
-      ox: { aiAction: '丑牛 · 事件监听台 · 动作', webBackfill: '丑牛 · 网上取证 · 动作', calendarBroadcast: '丑牛 · 日历播报 · {object}' },
-      tiger: { ruleTrigger: '寅虎 · 情绪交易所 · 规则触发', aiAction: '寅虎 · 情绪交易所 · 动作' },
+      ox: { aiAction: '丑牛 · 事件监听台 · 事件监听', webBackfill: '丑牛 · 网上取证', calendarBroadcast: '丑牛 · 日历播报 · {object}' },
+      tiger: { ruleTrigger: '寅虎 · 情绪交易所 · 情绪判断', aiAction: '寅虎 · 情绪交易所 · 情绪判断' },
       // 对象 = 「日期 + 窗口」这句话：值由 `briefingWorkLogContent` 按这一期自己的语言填，词只在这里。
       rabbit: {
         aiAction: '卯兔 · 日报社 · {editionDate} 版 · 要闻 {newsItems} / 事件 {macroItems}',
@@ -14,11 +14,11 @@ export const workLogText = {
       },
       // 对象由辰龙的内容模块给（「美债 10Y · 4.92%」/「利率路径 · 某档」），与酉鸡同形；「动作」不承载信息，去掉。
       dragon: { aiAction: '辰龙 · 宏观研究所 · {object}' },
-      snake: { aiAction: '巳蛇 · 新闻编辑部 · 动作' },
+      snake: { aiAction: '巳蛇 · 新闻编辑部 · 写帖' },
       // 对象由资金面的内容函数给（「稳定币 7 日净流 · -12.0 亿」），与子鼠/辰龙/酉鸡同形；
       // 「动作」本身不承载信息，去掉——否则对象写进去也插不进句子（Chief 2026-12-11）。
       goat: { ruleTrigger: '未羊 · 资金账房 · {object}', aiAction: '未羊 · 资金账房 · {object}' },
-      monkey: { ruleTrigger: '申猴 · 情报黑市 · 规则触发', aiAction: '申猴 · 情报黑市 · 动作' },
+      monkey: { ruleTrigger: '申猴 · 情报黑市 · 新闻分析', aiAction: '申猴 · 情报黑市 · 新闻分析' },
       rooster: { aiAction: '酉鸡 · 开盘钟楼 · {object}' },
       // 对象是「{品种} {事件词} {数值}」（产品经理 2026-12-11 定的唯一格式，前缀已有「合约赌坊」），模板只加这一次前缀。
       dog: { ruleTrigger: '合约赌坊 · {object}', aiAction: '合约赌坊 · {object}' }
@@ -118,17 +118,17 @@ export const workLogText = {
   },
   'en-US': {
     title: {
-      rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · action' },
-      ox: { aiAction: 'Ox · Calendar broadcast · action', webBackfill: 'Ox · Web evidence · action', calendarBroadcast: 'Ox · Calendar broadcast · {object}' },
-      tiger: { ruleTrigger: 'Tiger · Fear & greed · rule fired', aiAction: 'Tiger · Fear & greed · action' },
+      rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · market watch' },
+      ox: { aiAction: 'Ox · Calendar monitor · event watch', webBackfill: 'Ox · Web evidence', calendarBroadcast: 'Ox · Calendar broadcast · {object}' },
+      tiger: { ruleTrigger: 'Tiger · Fear & greed · sentiment check', aiAction: 'Tiger · Fear & greed · sentiment check' },
       rabbit: {
         aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}',
         object: '{date} edition · {hours}h window'
       },
       dragon: { aiAction: 'Dragon · Macro release · {object}' },
-      snake: { aiAction: 'Snake · Review & post · action' },
+      snake: { aiAction: 'Snake · Newsroom · draft post' },
       goat: { ruleTrigger: 'Goat · Capital flows · {object}', aiAction: 'Goat · Capital flows · {object}' },
-      monkey: { ruleTrigger: 'Monkey · Top stories · rule fired', aiAction: 'Monkey · Top stories · action' },
+      monkey: { ruleTrigger: 'Monkey · Top stories · news analysis', aiAction: 'Monkey · Top stories · news analysis' },
       rooster: { aiAction: 'Rooster · Session open · {object}' },
       dog: { ruleTrigger: 'Perpetual positioning · {object}', aiAction: 'Perpetual positioning · {object}' }
     },
