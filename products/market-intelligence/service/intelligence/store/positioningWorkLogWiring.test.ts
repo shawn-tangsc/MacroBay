@@ -71,7 +71,7 @@ describe('戌狗殿行的写侧：对象与摘要，不是空 {}', () => {
 
     const row = workLogRow(database)
     expect(row.actor_key).toBe('zodiac-dog')
-    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: 'BTC 费率反转 -0.021%' })
+    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: 'BTC 永续 · 费率反转 -0.021%' })
     const summary = String((JSON.parse(String(row.payload_json)) as { summary?: unknown }).summary)
     expect(summary).toContain('费率由正转负（+0.012% → -0.021%/8h）：空头付给多头')
     expect(String(row.title_params_json)).not.toBe('{}')
@@ -108,7 +108,7 @@ describe('戌狗殿行的写侧：对象与摘要，不是空 {}', () => {
 
     const row = workLogRow(database)
     expect(row.actor_key).toBe('zodiac-dog')
-    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: 'BTC 强平嫌疑 -1.8%' })
+    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: 'BTC 永续 · 强平嫌疑 -1.8%' })
     const summary = String((JSON.parse(String(row.payload_json)) as { summary?: unknown }).summary)
     expect(summary).toContain('15 分钟持仓 -1.8%，价格 -1.4%，量能 3.1 倍')
     expect(summary).toContain('推断值，非交易所强平')

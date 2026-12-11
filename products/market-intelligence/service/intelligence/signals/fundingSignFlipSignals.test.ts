@@ -129,7 +129,7 @@ describe('殿上那一行的对象与摘要（Chief 2026-12-11）', () => {
       [point('2026-11-26T16:00:00.000Z', 0.012), point('2026-11-27T00:00:00.000Z', -0.021)],
       [point('2026-11-26T16:00:00.000Z', 0.004), point('2026-11-27T00:00:00.000Z', 0.008)]
     ), asOf)
-    expect(labelled(signal!).subjectLabel, '标题里必须读到币种与符号').toBe('BTC 费率反转 -0.021%')
+    expect(labelled(signal!).subjectLabel, '标题里必须读到币种与符号').toBe('BTC 永续 · 费率反转 -0.021%')
     expect(labelled(signal!).subjectSummary!.split('\n')).toHaveLength(2)
     expect(labelled(signal!).subjectSummary).toContain('费率由正转负（+0.012% → -0.021%/8h）')
     // 负费率：空头付钱给多头。是读数的含义，不是给读者的方向命令。
@@ -142,7 +142,7 @@ describe('殿上那一行的对象与摘要（Chief 2026-12-11）', () => {
       [point('2026-11-26T16:00:00.000Z', -0.003), point('2026-11-27T00:00:00.000Z', 0.004321)],
       [point('2026-11-26T16:00:00.000Z', 0.004), point('2026-11-27T00:00:00.000Z', 0.008)]
     ), asOf)
-    expect(labelled(signal!).subjectLabel).toBe('BTC 费率反转 +0.004321%')
+    expect(labelled(signal!).subjectLabel).toBe('BTC 永续 · 费率反转 +0.004321%')
     expect(labelled(signal!).subjectSummary).toContain('由负转正')
   })
 
@@ -157,7 +157,7 @@ describe('殿上那一行的对象与摘要（Chief 2026-12-11）', () => {
 
   it('读不到就写没读到，不写 0', () => {
     const signals = fundingSignFlipSignalsFromHistory({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }, asOf)
-    expect(signals.map(signal => labelled(signal).subjectLabel)).toEqual(['BTC 费率 · 这次没读到', 'ETH 费率 · 这次没读到'])
+    expect(signals.map(signal => labelled(signal).subjectLabel)).toEqual(['BTC 永续 · 费率 · 这次没读到', 'ETH 永续 · 费率 · 这次没读到'])
     expect(signals.every(signal => !(labelled(signal).subjectSummary ?? '').includes('%'))).toBe(true)
   })
 

@@ -159,8 +159,8 @@ function build(input: Readonly<{
 function subjectLabelOf(rule: OpenInterestSignalRule, asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
   const name = asset.toUpperCase()
   const drop = ready ? finiteOf(values.dropPct) : undefined
-  if (drop === undefined) return `${name} 持仓 · 这次没读到`
-  return `${name} 强平嫌疑 ${percentOf(drop, 2)}`
+  if (drop === undefined) return `${name} 永续 · 持仓 · 这次没读到`
+  return `${name} 永续 · 强平嫌疑 ${percentOf(drop, 2)}`
 }
 
 /** 摘要 ≤2 行：先读数（持仓 / 价格 / 量能），再一句含义；强平是推断值，必须写明。 */
@@ -177,7 +177,7 @@ function subjectSummaryOf(rule: OpenInterestSignalRule, asset: 'btc' | 'eth', va
   const long = rule.direction === 'long'
   return [
     `${facts.join('，')}：${long ? '多头被动卖出' : '空头被动回补'}（推断值，非交易所强平）。`,
-    '可去持仓卡与合约驾驶舱核对同一条持仓名义额曲线。'
+    '可在持仓卡与合约驾驶舱核对同一条持仓名义额曲线。'
   ].join('\n')
 }
 

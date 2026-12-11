@@ -25,11 +25,11 @@ function render(key: string, language: 'zh-CN' | 'en-US', object: string): strin
  * 品种/事件/数值都不带模块名，所以模块名前缀只在模板里出现一次。
  */
 describe('戌狗那两行：殿上读得出对象', () => {
-  const object = 'BTC 费率反转 -0.021%'
+  const object = 'BTC 永续 · 费率反转 -0.021%'
 
   it('规则触发与动作两种键都带占位，填真对象后整句读得出来', () => {
-    expect(render(RULE_TRIGGER_KEY, 'zh-CN', object)).toBe('合约赌坊 · BTC 费率反转 -0.021%')
-    expect(render(AI_ACTION_KEY, 'zh-CN', 'ETH 持仓 21.8 亿美元 +2.9%')).toBe('合约赌坊 · ETH 持仓 21.8 亿美元 +2.9%')
+    expect(render(RULE_TRIGGER_KEY, 'zh-CN', object)).toBe('合约赌坊 · BTC 永续 · 费率反转 -0.021%')
+    expect(render(AI_ACTION_KEY, 'zh-CN', 'ETH 永续 · 持仓 21.8 亿美元 +2.9%')).toBe('合约赌坊 · ETH 永续 · 持仓 21.8 亿美元 +2.9%')
   })
 
   it('中英两种语言同一处占位，不各写一套', () => {

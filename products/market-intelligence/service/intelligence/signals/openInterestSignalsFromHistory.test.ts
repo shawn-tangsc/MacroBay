@@ -94,14 +94,14 @@ describe('殿上那一行的对象与摘要（Chief 2026-12-11）', () => {
       liquidationHints: [hint('btc', -1.8, { pricePct: -1.4 })]
     }), asOf)
     const signal = signals[0]!
-    expect(labelled(signal).subjectLabel).toBe('BTC 强平嫌疑 -1.8%')
+    expect(labelled(signal).subjectLabel).toBe('BTC 永续 · 强平嫌疑 -1.8%')
     const lines = labelled(signal).subjectSummary!.split('\n')
     expect(lines).toHaveLength(2)
     expect(lines[0]).toContain('15 分钟持仓 -1.8%')
     expect(lines[0]).toContain('价格 -1.4%')
     expect(lines[0]).toContain('量能 3.1 倍')
     expect(lines[0]).toContain('推断值，非交易所强平')
-    expect(lines[1]).toContain('可去持仓卡与合约驾驶舱核对')
+    expect(lines[1]).toContain('可在持仓卡与合约驾驶舱核对')
     // 只描述被动成交，不给读者命令。
     expect(lines[1]).not.toMatch(/建议|应该|减仓|加仓|开多|开空/)
   })
@@ -110,14 +110,14 @@ describe('殿上那一行的对象与摘要（Chief 2026-12-11）', () => {
     const signals = openInterestSignalsFromHistory(reading({
       liquidationHints: [hint('eth', -2.6, { direction: 'short' })]
     }), asOf)
-    expect(labelled(signals[0]!).subjectLabel).toBe('ETH 强平嫌疑 -2.6%')
+    expect(labelled(signals[0]!).subjectLabel).toBe('ETH 永续 · 强平嫌疑 -2.6%')
     expect(labelled(signals[0]!).subjectSummary).toContain('空头被动回补')
     expect(labelled(signals[0]!).subjectSummary).toContain('核对')
   })
 
   it('读不到就写没读到，不写 0 也不补一个百分比', () => {
     const signals = openInterestSignalsFromHistory({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }, asOf)
-    expect(signals.map(signal => labelled(signal).subjectLabel)).toEqual(['BTC 持仓 · 这次没读到', 'ETH 持仓 · 这次没读到'])
+    expect(signals.map(signal => labelled(signal).subjectLabel)).toEqual(['BTC 永续 · 持仓 · 这次没读到', 'ETH 永续 · 持仓 · 这次没读到'])
     expect(signals.every(signal => !(labelled(signal).subjectSummary ?? '').includes('%'))).toBe(true)
   })
 

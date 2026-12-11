@@ -105,7 +105,7 @@ function build(input: Readonly<{
 function subjectLabelOf(asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
   const name = asset.toUpperCase()
   const rate = ready ? finiteOf(values.ratePct) : undefined
-  return rate === undefined ? `${name} 费率 · 这次没读到` : `${name} 费率反转 ${percentOf(rate)}`
+  return rate === undefined ? `${name} 永续 · 费率 · 这次没读到` : `${name} 永续 · 费率反转 ${percentOf(rate)}`
 }
 
 /** 摘要 ≤2 行：先读数（本次 / 前一结算点），再一句持仓含义与下一拍看什么。 */
@@ -119,7 +119,7 @@ function subjectSummaryOf(asset: 'btc' | 'eth', values: Readonly<Record<string, 
   const payer = rate > 0 ? '多头付给空头' : '空头付给多头'
   return [
     `费率${turned}（${percentOf(previous)} → ${percentOf(rate)}/8h）：${payer}。`,
-    '可去持仓卡与合约驾驶舱核对同一条资金费率。'
+    '可在持仓卡与合约驾驶舱核对同一条资金费率。'
   ].join('\n')
 }
 
