@@ -2,7 +2,7 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 
 import { agentRoles, deputyRoles } from '../../../contracts/agentRoles'
 import {
-  buildGroupName, buildGroupRequestGoal, groupMemberNames, parseGroupReply
+  GROUP_NAME_TITLE_MAX_CHARS, buildGroupName, buildGroupRequestGoal, groupMemberNames, parseGroupReply
 } from '../askbot/publishGroupRequest'
 
 /**
@@ -46,10 +46,62 @@ export function evidenceGroupMembers(): Readonly<{ names: readonly string[]; mis
   })
 }
 
-/** 群名：`取证·<事件名里的中文前 12 字>`；拿不到中文标题就用时分兜底（不许出现 uuid 或英文长串）。 */
+/**
+ * 群名里的指标名（用户 2026-12-12 定，Chief 转达）：
+ *
+ * - **保留大写拉丁缩略词**（CPI / PPI / GDP / PCE / PMI / ADP / FOMC 这类 2–5 个大写字母）——
+ *   删掉它们会让同刻两条指标「中文恰好相同」时同名，人进群分不清是哪一条；
+ * - 去掉的仍是**长英文串、uuid、带连字符的 id、整串指标码**（`US.CPI.NSA.YOY` 不许整串进群名）。
+ *
+ * 与巳蛇「写帖·」那套的分工：`publishGroupRequest.chineseTitleOf` 一个字的改动都没有，
+ * 取证群自己的命名规则只在这里，两套不互相影响。
+ */
+export function evidenceGroupTitleOf(eventName: string | undefined): string {
+  const text = sanitizeEvidenceTitle(eventName ?? '')
+  return text === '' ? '' : truncateKeepingAbbreviation(text, GROUP_NAME_TITLE_MAX_CHARS)
+}
+
+/** uuid / 指标码 / 连字符 id / 英文长串 / 小写英文词 / 编号 / 标点一律去掉，只留中文与 2–5 位大写缩略词。 */
+function sanitizeEvidenceTitle(raw: string): string {
+  return raw
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu, ' ')
+    // 整串指标码（US.CPI.NSA.YOY）：点分大写码不留，`CPI` 这种单段缩略词不在此列。
+    .replace(/\b[A-Z]{2}(?:\.[A-Z0-9_]+){2,}\b/gu, ' ')
+    .replace(/\b[0-9A-Za-z]+(?:-[0-9A-Za-z]+){1,}\b/gu, ' ')
+    .replace(/\b[A-Za-z]{6,}\b/gu, ' ')
+    .replace(/\b[a-z]{2,}\b/gu, ' ')
+    .replace(/\b\d+\b/gu, ' ')
+    .replace(/[（）()【】「」《》\[\]{}<>·,，。、;；:：!！?？/\\|_=+*&^%$#@~`"']/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+}
+
+/**
+ * 截断到上限，**但先把缩略词保住**：切口落进缩略词就整词留；前面的中文按开头留（指标名从国家/品种开始）。
+ * 截完去掉首尾空格与「·」，不留在半个词上、不以分隔点结尾。
+ */
+function truncateKeepingAbbreviation(text: string, max: number): string {
+  if (text.length <= max) return trimSeparators(text)
+  const match = /\b[A-Z]{2,5}\b/u.exec(text)
+  if (match === null) return trimSeparators(text.slice(0, max))
+  const abbr = match[0]
+  const room = max - abbr.length - 1
+  if (room <= 0) return abbr
+  const before = text.slice(0, match.index).trim()
+  // 缩略词在最前面就只写缩略词（不补空格）；否则「中文开头段 + 空格 + 缩略词」。
+  return trimSeparators(before === '' ? abbr : `${before.slice(0, room).trim()} ${abbr}`)
+}
+
+function trimSeparators(text: string): string {
+  return text.replace(/^[·\s]+|[·\s]+$/gu, '')
+}
+
+/** 群名：`取证·<指标名>`；拿不到任何可用的名字就用时分兜底（不许出现 uuid 或英文长串）。 */
 export function evidenceGroupNameOf(eventName: string | undefined, nowMs: number): string {
-  return buildGroupName({ ...(eventName === undefined ? {} : { materialTitle: eventName }),
-    now: nowMs, namePrefix: CALENDAR_EVIDENCE_GROUP_PREFIX })
+  const title = evidenceGroupTitleOf(eventName)
+  return title === ''
+    ? buildGroupName({ now: nowMs, namePrefix: CALENDAR_EVIDENCE_GROUP_PREFIX })
+    : `${CALENDAR_EVIDENCE_GROUP_PREFIX}${title}`
 }
 
 /**
