@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   GROUP_CONCLUSION_MAX_CHARS, normalizeReceiptLines, parseCardOk, parseChat, parseFetchedDraft,
   parseGroupConclusion, parseGroupState, parsePassOk, parsePublishFailure, parsePublished,
-  STALLED_IDLE_ROUNDS, publishPollQuestion
+  publishPollQuestion
 } from './postWorkflowPrompts'
 
 /**
@@ -84,29 +84,26 @@ describe('回执挤成一行（2026-12-12 真机：PASS:ok PUBLISHFAIL:… <结�
   })
 })
 
-describe('巡检退成兜底（2026-12-12 用户定调：完成的 bot 自己用 delegate_work 推动）', () => {
-  it('正常推进：不点任何人，只读群回报', () => {
+describe('管理员是泵（2026-12-12 真机：只在开场派了一次，链子停住）', () => {
+  it('每轮巡检都用 delegate_work 派下一棒，不是 @、不是等', () => {
     const question = publishPollQuestion('发稿·x 09:30', 0)
-    expect(question).toContain('只读群、回报，不要推人')
-    expect(question).toContain('最近 10 条发言')
-    expect(question).toContain('下一步归谁')
-    expect(question).toContain('正常推进中：不要 @ 任何人')
-    expect(question).toContain('delegate_work')
-    // 正常推进时不许出现「现在就 @ 他」。
+    // 下一棒点名到具体角色：管理员派活时不用猜（2026-12-12：巳蛇答完就停，没人叫白鳞）。
+    expect(question).toContain('候选=白鳞 · 选题')
+    expect(question).toContain('写正文=青鳞／墨鳞／金鳞')
+    expect(question).toContain('如果下一棒的人还没动')
+    expect(question).toContain('用 delegate_work 把这一棒派给他')
+    expect(question).toContain('已交：<上一棒交了什么>，请 <下一棒完整名> <要什么>')
+    expect(question).toContain('一轮只派一个人')
+    expect(question).toContain('同一个人 3 分钟内不重复派')
+    expect(question).toContain('开场后的第一派（巳蛇初判）已经做过')
+    expect(question).toContain('**如果他已经动了／正在做** → 什么都不要做')
+    // 旧口径（只有停 5 轮才 @ 一个人）必须消失。
     expect(question).not.toContain('现在 @ 最后该动的那个人')
+    expect(question).not.toContain('正常推进中：不要 @ 任何人')
   })
 
-  it('链子停了（连续 5 轮没有新发言）才兜底点一个人', () => {
-    const idle = publishPollQuestion('发稿·x 09:30', STALLED_IDLE_ROUNDS)
-    expect(idle).toContain('已经连续 5 轮没有任何新发言')
-    expect(idle).toContain('现在 @ 最后该动的那个人')
-    expect(idle).toContain('这一轮只 @ 一个人')
-    // 差一轮就还不许点。
-    const almost = publishPollQuestion('发稿·x 09:30', STALLED_IDLE_ROUNDS - 1)
-    expect(almost).not.toContain('现在 @ 最后该动的那个人')
-  })
-
-  it('门限是 5 轮（60 秒一轮 ≈ 5 分钟）', () => {
-    expect(STALLED_IDLE_ROUNDS).toBe(5)
+  it('带轮次：第 N 轮巡检，方便判断「3 分钟内不重复派」', () => {
+    expect(publishPollQuestion('发稿·x 09:30', 0)).toContain('这是第 1 轮巡检')
+    expect(publishPollQuestion('发稿·x 09:30', 2)).toContain('这是第 3 轮巡检')
   })
 })

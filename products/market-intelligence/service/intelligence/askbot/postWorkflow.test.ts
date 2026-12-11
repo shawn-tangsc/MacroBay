@@ -1384,17 +1384,13 @@ describe('单号可读化（2026-12-12：人看 4 位短号，机器用完整 re
 })
 
 describe('巡检与收口通知（2026-12-12：每次轮询＝一次巡检；退出前告诉群）', () => {
-  it('巡检退成兜底：正常推进不点人，只有连续 5 轮没新发言才兜底点一个', () => {
+  it('管理员是泵：每轮巡检都用 delegate_work 派下一棒（真机：开场只派一次就停了）', () => {
     const fresh = publishPollQuestion('发稿·x 09:30', 0)
-    expect(fresh).toContain('只读群、回报，不要推人')
-    expect(fresh).toContain('最近 10 条')
-    expect(fresh).toContain('下一步归谁')
-    expect(fresh).toContain('正常推进中：不要 @ 任何人')
+    expect(fresh).toContain('如果下一棒的人还没动')
+    expect(fresh).toContain('用 delegate_work 把这一棒派给他')
+    expect(fresh).toContain('一轮只派一个人')
+    expect(fresh).toContain('同一个人 3 分钟内不重复派')
     expect(fresh).not.toContain('现在 @ 最后该动的那个人')
-    const stalled = publishPollQuestion('发稿·x 09:30', 5)
-    expect(stalled).toContain('已经连续 5 轮没有任何新发言')
-    expect(stalled).toContain('现在 @ 最后该动的那个人')
-    expect(stalled).toContain('这一轮只 @ 一个人')
   })
 
   it('工作流不再单独催办：整轮没有 draft-nudge 调用（@ 由巡检负责）', async () => {
