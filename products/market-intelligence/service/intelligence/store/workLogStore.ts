@@ -126,7 +126,11 @@ export type WorkLogStore = Readonly<{
    * **一条聚合查询**，不从 `list` 拼——某只的最近一条可能不在首页（`list` 的 limit ≤ 100）。
    * 十二只都返回：没有行的给 `null`，让界面说「未记录」，不并到「未启用」里。
    */
-  statusSummary: () => readonly WorkLogActorStatus[]
+  /**
+   * 状态条第 1 段：每只「最近时刻 / 在干几条 / 今天几件 / 最近一件（键+参数）」。
+   * `since` 是读者时区的当日零点（调用方给）；省略时退回 UTC 当日零点，读口不猜时区。
+   */
+  statusSummary: (input?: { since?: string }) => readonly WorkLogActorStatus[]
   /** 巡检读口（只读聚合）：按角色算「缺对象/摘要/证据」的条数，cutoff 之前的行只报历史总数。 */
   completeness: (input?: { cutoff?: string }) => import('./workLogReader').WorkLogCompletenessReport
   /**

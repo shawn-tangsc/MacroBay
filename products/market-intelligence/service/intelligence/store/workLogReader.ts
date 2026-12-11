@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
-import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type ZodiacActorKey } from '../../../contracts/workLog'
+import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type WorkLogStatus, type ZodiacActorKey } from '../../../contracts/workLog'
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 import type { WorkLogStore } from './workLogStore'
 
@@ -106,25 +106,61 @@ export function createWorkLogReader(
   /** 跨库正文解析（用户 2026-12-11）：殿行在分析库、解读表在日历库。装配根注入，reader 不自己开库。 */
   options?: Readonly<{ interpretationBody?: (detailRef: Readonly<Record<string, unknown>>) => string | undefined }>
 ): WorkLogReaderWithBodyResolver {
-  function statusSummary(): readonly WorkLogActorStatus[] {
-    // 只看每条链的最新一行（按 work_key 取 max(seq) 折叠）：一条已经 succeeded 的工作，
-    // 它早先那行 running 不该还被算成「进行中」。
+  /**
+   * 状态条的一格 = 每只四个数（第 1 段，Chief 2026-12-11）：最近时刻、在干几条、今天几件、最近一件。
+   *
+   * 两个口径写死在这里，别处不再各算一遍：
+   * 1. **只看每条链的最新一行**（`work_key` 取 `max(seq)` 折叠）——一条已经 succeeded 的工作，
+   *    它早先那行 running 不该还被算成「进行中」；
+   * 2. **「今天」由调用方给 `since`**（读者时区的当日零点）：读口不猜时区，缺省只退回 UTC 当日零点，
+   *    因为额度/保留期那类记账用 UTC，而「今天几件」是读者看得见的日期。
+   *
+   * 两次查询、同一个读口（折叠只算一次）：一条取聚合，一条取每只最近那一行原文（键 + 参数），
+   * 后者交给渲染层出句子——读口不拼人话。
+   */
+  function statusSummary(input: { since?: string } = {}): readonly WorkLogActorStatus[] {
+    const since = input.since ?? `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`
+    const folded = `seq in (select max(seq) from ${workLogPolicy.table} group by work_key)`
     const rows = database.prepare(`
       select actor_key,
              max(occurred_at) as last_occurred_at,
-             sum(case when status = 'running' then 1 else 0 end) as running
+             sum(case when status = 'running' then 1 else 0 end) as running,
+             sum(case when status = 'succeeded' and occurred_at >= ? then 1 else 0 end) as today_count
         from ${workLogPolicy.table}
-       where seq in (select max(seq) from ${workLogPolicy.table} group by work_key)
+       where ${folded}
        group by actor_key
-    `).all() as Record<string, unknown>[]
+    `).all(since) as Record<string, unknown>[]
     const byActor = new Map(rows.map((row) => [String(row.actor_key), row]))
+    // 每只最近一行（按 occurred_at，同刻取 seq 大者）：十二行要的「最近一件」就是它。
+    const latestRows = database.prepare(`
+      select actor_key, work_key, title_key, title_params_json, occurred_at, status, event_kind
+        from ${workLogPolicy.table}
+       where ${folded}
+       order by occurred_at asc, seq asc
+    `).all() as Record<string, unknown>[]
+    const latest = new Map<string, Record<string, unknown>>()
+    for (const row of latestRows) latest.set(String(row.actor_key), row)
     return zodiacActorKeys.map((actorKey: ZodiacActorKey) => {
       const row = byActor.get(actorKey)
-      if (row === undefined) return Object.freeze({ actorKey, lastOccurredAt: null, running: 0 })
+      const report = latest.get(actorKey)
+      const lastReport = report === undefined
+        ? null
+        : Object.freeze({
+          workKey: String(report.work_key),
+          titleKey: String(report.title_key),
+          titleParams: parseJson(report.title_params_json),
+          occurredAt: String(report.occurred_at),
+          status: String(report.status) as WorkLogStatus
+        })
+      if (row === undefined) {
+        return Object.freeze({ actorKey, lastOccurredAt: null, running: 0, todayCount: 0, lastReport })
+      }
       return Object.freeze({
         actorKey,
         lastOccurredAt: row.last_occurred_at === null ? null : String(row.last_occurred_at),
-        running: Number(row.running ?? 0)
+        running: Number(row.running ?? 0),
+        todayCount: Number(row.today_count ?? 0),
+        lastReport
       })
     })
   }

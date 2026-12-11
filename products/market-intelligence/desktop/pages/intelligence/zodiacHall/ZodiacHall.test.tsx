@@ -417,7 +417,10 @@ describe('值班条：数字被替换成数值，拿不到写「—」', () => {
 describe('十二生肖殿视图（真文案）', () => {
   it('午马与亥猪是「未启用」，不是「没记录」', () => {
     const view = render(idle(), {
-      actors: [{ actorKey: 'zodiac-horse', lastOccurredAt: null, running: 0 }, { actorKey: 'zodiac-pig', lastOccurredAt: null, running: 0 }]
+      actors: [
+        { actorKey: 'zodiac-horse', lastOccurredAt: null, running: 0, todayCount: 0, lastReport: null },
+        { actorKey: 'zodiac-pig', lastOccurredAt: null, running: 0, todayCount: 0, lastReport: null }
+      ]
     })
     const horse = view.querySelector('[data-actor="zodiac-horse"]')
     expect(horse?.textContent).toContain(t(HALL_TEXT_KEYS.disabled))

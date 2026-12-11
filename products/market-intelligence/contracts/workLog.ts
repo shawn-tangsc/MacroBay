@@ -69,6 +69,23 @@ export type WorkLogActorStatus = Readonly<{
   actorKey: ZodiacActorKey
   lastOccurredAt: string | null
   running: number
+  /**
+   * 今天产出几件（Chief 2026-12-11 第 1 段：十二行与「今天还没出东西」共用这一个数）。
+   * 口径：按 `work_key` 折叠后，状态 `succeeded` 且 `occurred_at >= since` 的条数。
+   * 失败/跳过不是产出，不计；`since` 由调用方给（读者的「今天」，默认 UTC 当日零点）。
+   */
+  todayCount: number
+  /**
+   * 最近一件的**标题级一句**：给键与参数，由渲染层按两语表出句子（读口不拼人话）。
+   * 一行为空（这只从没交过东西）时是 `null`，不是空对象也不编一句。
+   */
+  lastReport: Readonly<{
+    workKey: string
+    titleKey: string
+    titleParams: Readonly<Record<string, unknown>>
+    occurredAt: string
+    status: WorkLogStatus
+  }> | null
 }>
 
 export function workLogStatusesOf(kind: WorkLogEventKind): readonly WorkLogStatus[] {

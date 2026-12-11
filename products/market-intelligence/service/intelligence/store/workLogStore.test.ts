@@ -351,6 +351,28 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     expect(store.list({ afterSeq: 1 }).cursorExpired).toBe(false)
   })
 
+  it('状态条第 1 段：今天几件（折叠后 succeeded 计）+ 最近一件的键与参数', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    // 同一条链 running → succeeded：折叠后只算一件产出，running 必须归零。
+    store.appendWorkLog(aiAction({ workKey: 'run:a', status: 'running', revision: 1, occurredAt: '2026-12-11T01:00:00.000Z' }))
+    store.appendWorkLog(aiAction({ workKey: 'run:a', status: 'succeeded', revision: 2, occurredAt: '2026-12-11T01:05:00.000Z' }))
+    // 昨天那件不进今天的数。
+    store.appendWorkLog(aiAction({ workKey: 'run:b', status: 'succeeded', revision: 1, occurredAt: '2026-12-10T10:00:00.000Z' }))
+    const since = '2026-12-11T00:00:00.000Z'
+    const rat = store.statusSummary({ since }).find((entry) => entry.actorKey === 'zodiac-rat')!
+    expect(rat.todayCount).toBe(1)
+    expect(rat.running).toBe(0)
+    expect(rat.lastReport).toMatchObject({ workKey: 'run:a', occurredAt: '2026-12-11T01:05:00.000Z' })
+    // 「今天」是调用方给的：窗口往前挪，昨天那件也算进来。
+    const wide = store.statusSummary({ since: '2026-12-01T00:00:00.000Z' }).find((entry) => entry.actorKey === 'zodiac-rat')!
+    expect(wide.todayCount).toBe(2)
+    // 没有行的角色：件数 0、最近一件 null（不编一句）。
+    const ox = store.statusSummary({ since }).find((entry) => entry.actorKey === 'zodiac-ox')!
+    expect(ox).toMatchObject({ todayCount: 0, lastReport: null, running: 0, lastOccurredAt: null })
+  })
+
   it('同一条链只出现一次（按 work_key 折叠取最大 seq）', () => {
     const db = database()
     migrateAnalysisSchema(db, 7)
