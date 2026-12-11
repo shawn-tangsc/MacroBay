@@ -92,6 +92,15 @@ export function createPostWorkflow(input: Readonly<{
   totalBudgetMs?: number
   /** 用例注入一张缺角色的表（验证「缺一个写手也照常建群」）；生产不传，走角色表本身。 */
   roles?: readonly AgentRole[]
+  /** 任务群登记（第 1 段）：建群成功那一刻写一行，供 10 分钟扫描；不注入就不登记。 */
+  registerTaskGroup?: (input: Readonly<{
+    name: string
+    createdAt: string
+    members: readonly Readonly<{ name: string; deliverable: string }>[]
+    roomId?: string | null
+    deadlineAt?: string | null
+    log?: (event: string, fields?: Record<string, unknown>) => void
+  }>) => void
 }>): AskBotWorkflow {
   const handled = new Set<string>()
   return async function run(context: AskBotWorkflowContext): Promise<void> {
@@ -299,6 +308,9 @@ export function createPostWorkflow(input: Readonly<{
           overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline,
           logStep, now: clock
         })
+        // 第 1 段：建群成功即登记（幂等）；roomId 暂缺，member 的交付待结构化来源补。
+        input.registerTaskGroup?.({ name: parsed, createdAt: new Date(clock()).toISOString(),
+          members: members.names.map((name) => ({ name, deliverable: '' })), roomId: null })
       }
     }
 

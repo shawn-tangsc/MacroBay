@@ -1,6 +1,7 @@
 import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 
 import type { WorkLogStore } from '../store/workLogStore'
+import { createTaskGroupRegistry } from '../store/taskGroupRegistry'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { wirePostWorkflow } from './wirePostWorkflow'
 
@@ -17,12 +18,17 @@ export function wireAskBotWorkflows(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
   dataDir: string
   log?: LogFn
+  /** 任务群登记（第 1 段）：给数据库就自己建注册表；也可直接注入 registerTaskGroup。 */
+  registerTaskGroup?: Parameters<typeof wirePostWorkflow>[0]['registerTaskGroup']
+  database?: import('node:sqlite').DatabaseSync
 }>): void {
+  const registerTaskGroup = input.registerTaskGroup ?? (input.database === undefined ? undefined : createTaskGroupRegistry(input.database).register)
   wirePostWorkflow({
     register: input.register,
     workLog: input.workLog,
     dataDir: input.dataDir,
-    ...(input.log === undefined ? {} : { log: input.log })
+    ...(input.log === undefined ? {} : { log: input.log }),
+    ...(registerTaskGroup === undefined ? {} : { registerTaskGroup })
   })
   wireNewsWorkflow({
     register: input.register,

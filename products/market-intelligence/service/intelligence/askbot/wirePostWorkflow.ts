@@ -30,10 +30,13 @@ export function wirePostWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
   dataDir: string
   log?: LogFn
+  /** 任务群登记（第 1 段）：不注入就不登记。 */
+  registerTaskGroup?: Parameters<typeof createPostWorkflow>[0]['registerTaskGroup']
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
   input.register('post', createPostWorkflow({
     workLog: input.workLog,
-    ...(board === undefined ? {} : { board })
+    ...(board === undefined ? {} : { board }),
+    ...(input.registerTaskGroup === undefined ? {} : { registerTaskGroup: input.registerTaskGroup })
   }))
 }
