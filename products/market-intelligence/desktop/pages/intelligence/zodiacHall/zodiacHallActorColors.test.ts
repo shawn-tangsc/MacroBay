@@ -73,5 +73,9 @@ describe('殿头像外圈：每只一色，色值一处', () => {
     expect(ringRule).toContain('--actor-ring-saturate')
     // 尺寸不许在这里改大（圈靠 box-shadow，不挤文字）。
     expect(ringRule).not.toMatch(/width:\s*(2[3-9]|[3-9]\d)px/u)
+    // 用户 2026-12-12：外圈太粗 → 圈 1px（缝 2px 不动）。改成 2px 圈或更粗即红。
+    expect(ringRule).toMatch(/box-shadow:[\s\S]*0 0 0 2px var\(--surface/u)
+    expect(ringRule).toMatch(/box-shadow:[\s\S]*0 0 0 3px color-mix/u)
+    expect(ringRule, '外圈又变粗了').not.toMatch(/0 0 0 4px color-mix/u)
   })
 })
