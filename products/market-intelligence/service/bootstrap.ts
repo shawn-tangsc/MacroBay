@@ -360,7 +360,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     webMetadataAnalyst,
     releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrideStore,
     releaseTimeOverrideCache: macroCalendarBackend.releaseTimeOverrides,
-    divisionMembers: oxDivisionMembers
+    divisionMembers: oxDivisionMembers, hallDatabase: intelligenceModule.marketAnalysisRuntime.database
   })
   const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
   const blsScheduleAndValuesScheduler = createBlsScheduleAndValuesScheduler({

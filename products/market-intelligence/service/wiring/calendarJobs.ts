@@ -44,6 +44,11 @@ export type MacroCalendarJobsWiringInput = Readonly<{
    * 用例里没有 Electron 就直接抛（`calendarJobs.test.ts` 因此长期红）。
    */
   divisionMembers?: import('../intelligence/macro-calendar/oxDivisionMemberStore').OxDivisionMemberStore
+  /**
+   * 分析库句柄（殿行住那里）：只给「解读 vs 殿行」自检用，两个库在这里交汇；
+   * 日历库句柄由本文件已有的 `database` 提供。
+   */
+  hallDatabase?: DatabaseSync
 }>
 
 export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInput): MacroCalendarScheduleJobRuntime {
@@ -75,6 +80,8 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     releaseValues: { database: input.database, readActual: input.readActual },
     webBackfill: { database: input.database, askAnalyst,
       ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }) },
+    ...(input.hallDatabase === undefined ? {} : {
+      interpretationAudit: { calendarDatabase: input.database, hallDatabase: input.hallDatabase } }),
     ...(input.webMetadataAnalyst === undefined || storeWithCache === undefined
       ? {} : { webMetadata: { database: input.database, askAnalyst: input.webMetadataAnalyst,
         store: storeWithCache,

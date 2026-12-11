@@ -11,6 +11,7 @@ import { createZodiacHallWriter } from './zodiacHallIndex'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWebEvidenceTicks } from './macroCalendarWebEvidenceTicks'
+import { auditInterpretationHall } from './marketCalendarInterpretationHallAudit'
 
 type MacroCalendarManualRunResult =
   | { state: 'queued' }
@@ -144,6 +145,11 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     timeoutMs?: number
   }>
+  /**
+   * **「写对了但没人读」自检**（Chief 2026-12-11）：解读表在日历库、殿行在分析库。
+   * 两个句柄都由装配处注入（这里不按路径开库）；缺省＝没接线，跳过。
+   */
+  interpretationAudit?: Readonly<{ calendarDatabase: DatabaseSync; hallDatabase: DatabaseSync }>
   /** 主进程日志出口（`console.warn` 进不了 `app.log`，今晚已经踩过一次）。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }): MacroCalendarScheduleJobRuntime {
@@ -167,6 +173,8 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
   const webMetadataMembers = deps.webMetadata?.members
   /** 两条取证 tick 的空转心跳（每小时一行）：证明「它在跑、只是没活可干」，与「没跑」分开。 */
   let lastIdleLoggedMs = 0
+  /** 同一条拍子上跑「解读 vs 殿行」自检：每小时至多一次，不新开定时器。 */
+  let lastInterpretationAuditMs = 0
   /** 取证两拍：独立作业按 10 分钟节拍调用（采集那一轮只管采集与值回补）。 */
   const webEvidenceTicks = createWebEvidenceTicks({
     ...(deps.webBackfill === undefined ? {} : { webBackfill: deps.webBackfill }),
@@ -208,6 +216,19 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     // 等于用一次断网伪造「来源没给」。留下来给下一轮。
     if (deps.releaseValues && failures.length === 0) {
       await runReleaseValueBackfill(deps.releaseValues, context.signal, deps.log)
+    }
+    /**
+     * 「解读 ready 条数」与「殿里 interpretation:* 行数」不一致时记一行 `MI_WORK_LOG_MISMATCH`——
+     * 挂在既有的这条拍子上、每小时一次（不新开定时器）；只报告，不改数据、不做门禁。
+     */
+    if (deps.interpretationAudit !== undefined
+      && Date.now() - lastInterpretationAuditMs > 60 * 60 * 1_000) {
+      lastInterpretationAuditMs = Date.now()
+      auditInterpretationHall({
+        calendarDatabase: deps.interpretationAudit.calendarDatabase,
+        hallDatabase: deps.interpretationAudit.hallDatabase,
+        ...(deps.log === undefined ? {} : { log: deps.log })
+      })
     }
     if (failures.length > 0) throw new Error(`${safeJobFailureMessage} ${failures.join(', ')}`)
   })
