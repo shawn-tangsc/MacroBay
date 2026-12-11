@@ -168,6 +168,37 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(false)
   })
 
+  it('投递失败＝半成：帖子那栏仍「成稿成功」，手机那栏写未送达，不判 failed', async () => {
+    const { database, workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const { ctx, reported } = context(['能：快讯'], { deliver: async () => ({ ok: false as const, code: 'channel-disabled' }) })
+    await workflow(ctx as never)
+    const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    // 帖子本身是成的（succeeded 不是 failed），手机那栏单独记未送达。
+    expect(row.status).toBe('succeeded')
+    const payload = JSON.parse(String(row.payload_json)) as { summary: string; deliveryStatus?: string }
+    // 通道被关＝**无可用频道**（不是发送失败）：这是配置状态，文案照实写。
+    expect(payload.summary).toContain('成稿成功')
+    expect(payload.summary).toContain('无可用频道')
+    expect(payload.deliveryStatus).toBe('no-channel')
+    expect(reported.map((entry) => entry.code)).toContain('deliver-failed')
+    expect(database.prepare('select count(*) as n from mi_work_log').get()).toMatchObject({ n: 1 })
+  })
+
+  it('有通道但发送失败＝半成：手机未送达（原因），帖子那栏仍是成稿成功', async () => {
+    const { database, workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const { ctx } = context(['能：快讯'], { deliver: async () => ({ ok: false as const, code: 'send-failed' }) })
+    await workflow(ctx as never)
+    const row = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    expect(row.status).toBe('succeeded')
+    const payload = JSON.parse(String(row.payload_json)) as { summary: string; deliveryStatus?: string }
+    expect(payload.summary).toContain('手机未送达（send-failed）')
+    expect(payload.deliveryStatus).toBe('failed')
+  })
+
   it('等定稿超时：零投递、记 timeout、现在不解散群', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()

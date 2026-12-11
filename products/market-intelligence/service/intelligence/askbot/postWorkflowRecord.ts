@@ -71,6 +71,29 @@ export function postNoticeLine(input: Readonly<{
   return `成稿成功 · ${phone} · ${board}`
 }
 
+/**
+ * **半成**那一行（用户 2026-12-11 定：稿子成了就是成，手机没送到不改这个事实）。
+ *
+ * 用于「投递没成、但稿已经写出来」：帖子那一栏仍是「成稿成功」，手机那一栏照实写
+ * （未送达的码归到 `failed`／`no-channel`，无回执归 `unconfirmed`），殿那一栏是「已记」。
+ */
+export function postHalfDoneSummary(input: Readonly<{
+  delivery: Exclude<PostDeliveryState, 'sent'>
+  deliveryReason?: string
+  at: string
+}>): Readonly<{ summary: string; summaryFallback?: string }> {
+  const base = postSuccessSummary(undefined)
+  const firstLine = base.summary.split('\n')[0] ?? ''
+  const line = postNoticeLine({
+    postOk: true, delivery: input.delivery, boardNotified: true, at: input.at,
+    ...(input.deliveryReason === undefined ? {} : { deliveryReason: input.deliveryReason })
+  })
+  return Object.freeze({
+    summary: `${firstLine}\n${line}`,
+    ...(base.summaryFallback === undefined ? {} : { summaryFallback: base.summaryFallback })
+  })
+}
+
 /** 成功一单的第二行：两轴（成稿成功 · 手机已送达 · 殿已记），时刻取投递那一刻。 */
 export function postSuccessNoticeSummary(input: Readonly<{ at: string }>): Readonly<{
   summary: string
@@ -141,6 +164,11 @@ export function postRecordOf(input: Readonly<{
     object: input.object,
     ...(input.objectFallback === undefined ? {} : { objectFallback: input.objectFallback }),
     summary: input.summary,
-    ...(input.summaryFallback === undefined ? {} : { summaryFallback: input.summaryFallback })
+    ...(input.summaryFallback === undefined ? {} : { summaryFallback: input.summaryFallback }),
+    ...(input.boardNotified === undefined ? {} : { boardNotified: input.boardNotified }),
+    ...(input.boardReason === undefined ? {} : { boardReason: input.boardReason }),
+    ...(input.deliveryStatus === undefined ? {} : { deliveryStatus: input.deliveryStatus }),
+    ...(input.deliveryChannel === undefined ? {} : { deliveryChannel: input.deliveryChannel }),
+    ...(input.deliveryAt === undefined ? {} : { deliveryAt: input.deliveryAt })
   })
 }

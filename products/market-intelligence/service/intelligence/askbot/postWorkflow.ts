@@ -42,8 +42,8 @@ import {
 export { GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState, withContext }
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
-import { postFailureSummary, postObjectOf, postRecordOf, postSuccessNoticeSummary } from './postWorkflowRecord'
-import { writeDeliveredRows } from './postWorkflowBoard'
+import { postFailureSummary, postHalfDoneSummary, postObjectOf, postRecordOf, postSuccessNoticeSummary } from './postWorkflowRecord'
+import { writeDeliveredPost } from './postWorkflowBoard'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
@@ -433,29 +433,27 @@ export function createPostWorkflow(input: Readonly<{
     if (finished) return // watchdog 已判超时：零投递。
     lastStep = 'deliver'
     const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
-    if (!posted.ok) { await report('deliver-failed', posted.code); return }
+    if (!posted.ok) {
+      /**
+       * **半成**（用户 2026-12-11 定）：稿子成了就是成，手机没送到不改这个事实。
+       * 帖子那一栏照旧「成稿成功」，手机那一栏写清哪种没送到；不判 failed。
+       */
+      const delivery = /no-channel|unconfigured|disabled/u.test(posted.code) ? 'no-channel' : 'failed'
+      const at = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+      writeRecord({ status: 'succeeded', deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at })
+      console.warn(JSON.stringify({ marker: 'post-half-done', requestKey: context.requestKey, missing: 'delivery', code: posted.code }))
+      stopWatchdog()
+      await context.reportFailure({ code: 'deliver-failed', detail: posted.code }) // 读者那边一句人话：稿在、没送到
+      return
+    }
 
     // 留痕（设计 §5.34）：投递成功后才写；写失败只记日志、不重投。
     if (input.board !== undefined && context.caller.sessionId !== undefined) {
-      writeDeliveredRows({
-        board: input.board,
-        requestKey: context.requestKey,
-        channelId: context.caller.sessionId,
-        ...(groupName === undefined ? {} : { groupName }),
-        groupFallback,
-        at: input.now?.() ?? Date.now(),
-        title: titleLine,
-        body,
-        paragraphs,
-        segments,
-        overLength,
-        style: chosenStyle,
-        styleDefaulted,
-        personaSentencePos: titleLine.length + 1,
-        personaText: '',
-        writerFallback: 0,
-        ...(groupState.parsed ? { groupState: groupState.members } : {}),
-        receipt: {}
+      writeDeliveredPost({
+        board: input.board, requestKey: context.requestKey, channelId: context.caller.sessionId ?? '',
+        ...(groupName === undefined ? {} : { groupName }), groupFallback, at: input.now?.() ?? Date.now(),
+        title: titleLine, body, paragraphs, segments, overLength, style: chosenStyle, styleDefaulted,
+        ...(groupState.parsed ? { groupState: groupState.members } : {})
       })
     }
 

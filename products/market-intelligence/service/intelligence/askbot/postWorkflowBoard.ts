@@ -80,3 +80,46 @@ export function writeDeliveredRows(input: Readonly<{
     }))
   }
 }
+
+/**
+ * 成功一单的留痕入口（`postWorkflow` 只调这一行）：投递成功后才写、失败了不抛。
+ *
+ * 只是把那一坨参数从主文件搬过来——主文件在 500 行门禁上，参数搬运每加一次就要挤一次。
+ */
+export function writeDeliveredPost(input: Readonly<{
+  board: PublishBoardRecorder
+  requestKey: string
+  channelId: string
+  groupName?: string
+  groupFallback: 0 | 1
+  at: number
+  title: string
+  body: string
+  paragraphs: readonly string[]
+  segments: ReadonlyArray<Readonly<{ segment: string; start: number; end: number }>>
+  overLength: boolean
+  style: string
+  styleDefaulted: boolean
+  groupState?: ReadonlyArray<Readonly<{ name: string; status: string }>>
+}>): void {
+  writeDeliveredRows({
+    board: input.board,
+    requestKey: input.requestKey,
+    channelId: input.channelId,
+    ...(input.groupName === undefined ? {} : { groupName: input.groupName }),
+    groupFallback: input.groupFallback,
+    at: input.at,
+    title: input.title,
+    body: input.body,
+    paragraphs: input.paragraphs,
+    segments: input.segments,
+    overLength: input.overLength,
+    style: input.style,
+    styleDefaulted: input.styleDefaulted,
+    personaSentencePos: input.title.length + 1,
+    personaText: '',
+    writerFallback: 0,
+    ...(input.groupState === undefined ? {} : { groupState: input.groupState }),
+    receipt: {}
+  })
+}
