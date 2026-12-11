@@ -240,6 +240,17 @@ export const marketIntelligenceProductManifest = {
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),
+    notificationEvent('market-intelligence.calendar.interpretation', {
+      category: 'reminder',
+      // 一条：事件名 + 期次 + 解读首段（超长按播报同一上限截断）。没有正文就不发。
+      body: true,
+      requiresUserAction: false,
+      requestedDisruptionLevels: ['toast', 'channel'],
+      // 去重键＝事件键 + dataKey：同一份数据只推一次；重试出新稿是新键（新一条）。
+      dedupeKeyTemplate: 'calendar-interpretation:{eventKey}:{dataKey}',
+      dedupeUnit: 'occurrence',
+      requestedBypassQuietHours: false
+    }),
     notificationEvent('market-intelligence.source.consecutive-failed', {
       category: 'needs-action',
       body: true,

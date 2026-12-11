@@ -79,7 +79,15 @@ export type MacroCalendarInterpretationServiceDeps = Readonly<{
    * 正文不经过这里——调用方只拿到身份（事件键 + dataKey + 出稿时刻），正文留在解读表。
    * 没接＝这一路不写殿（测试与演示装配），不是「写了但没人看」。
    */
-  onReady?: (input: Readonly<{ eventKey: string; dataKey: string; generatedAt: string; locale: 'zh-CN' | 'en-US' }>) => void
+  onReady?: (input: Readonly<{
+    eventKey: string
+    dataKey: string
+    generatedAt: string
+    locale: 'zh-CN' | 'en-US'
+    /** 事件显示名与期次：推送正文要「事件名 + 期次」，只从这一份事实取。 */
+    title: string
+    periodKey?: string
+  }>) => void
   /** 往期读多少个月：够覆盖季度指标的三期即可（GDP 是季频）。 */
   historyMonths?: number
 }>
@@ -203,7 +211,9 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
        * 所以这里不 await、不抛——写点自己吞错并留具名日志。
        */
       deps.onReady?.({ eventKey: input.eventKey, dataKey: resolved.dataKey,
-        generatedAt: result.generatedAt, locale: input.locale })
+        generatedAt: result.generatedAt, locale: input.locale,
+        title: readableName(revision, input.locale),
+        ...(revision.periodKey === undefined || revision.periodKey === '' ? {} : { periodKey: revision.periodKey }) })
       return { state: 'ready', text: result.text, generatedAt: result.generatedAt, evidenceScope: result.evidenceScope }
     }
     if (result.state === 'failed') return { state: 'failed', failureCode: result.failureCode }

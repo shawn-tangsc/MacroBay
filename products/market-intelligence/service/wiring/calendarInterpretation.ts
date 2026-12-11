@@ -1,3 +1,4 @@
+import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MarketCalendarEvent, MarketCalendarPage } from '../../contracts/macro/marketCalendarQueryContracts'
@@ -12,6 +13,10 @@ import {
 } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { createWorkLogWritePoints, type WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
+import { readCalendarInterpretation } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
+import {
+  buildCalendarInterpretationRequest, renderCalendarInterpretationNotification
+} from '../intelligence/macro-calendar/calendarInterpretationPush'
 
 /**
  * 日历「事件解读」的装配：用哪份库、哪个模型实例、哪个读口。
@@ -49,6 +54,8 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    * 不传＝按本库建（只有测试/演示装配会这样）。
    */
   workLogWrites?: Pick<WorkLogWritePoints, 'interpretationRecorded'>
+  /** 解读出稿推手机；不传＝这一路不推（测试与演示装配）。 */
+  submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
   jobRuntime?: Parameters<typeof registerCalendarEventInterpretationBackfill>[0]
   readLocale?: () => Promise<'zh-CN' | 'en-US'>
@@ -69,6 +76,36 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
       interpretationWorkLog.interpretationRecorded({
         eventKey: entry.eventKey, dataKey: entry.dataKey, occurredAt: entry.generatedAt
       })
+      /**
+       * 解读出稿推手机（用户 2026-12-11）：与殿行同一时刻、同一判据（只认 ready）。
+       * **推送失败只记具名原因，绝不回滚**——解读已经 ready、殿行已经写了。
+       * 没有正文就不提交（不发「解读生成中」这类占位）。
+       */
+      if (deps.submitNotification !== undefined) {
+        const textOf = (locale: 'zh-CN' | 'en-US'): string | undefined => {
+          try {
+            const row = readCalendarInterpretation(deps.database, {
+              eventKey: entry.eventKey, dataKey: entry.dataKey, locale
+            })
+            return row?.state === 'ready' ? row.text : undefined
+          } catch { return undefined }
+        }
+        const content = renderCalendarInterpretationNotification({
+          eventName: entry.title,
+          ...(entry.periodKey === undefined ? {} : { periodKey: entry.periodKey }),
+          ...(textOf('zh-CN') === undefined ? {} : { 'zh-CN': textOf('zh-CN')! }),
+          ...(textOf('en-US') === undefined ? {} : { 'en-US': textOf('en-US')! })
+        })
+        if (content !== undefined) {
+          void Promise.resolve(deps.submitNotification(buildCalendarInterpretationRequest({
+            eventKey: entry.eventKey, dataKey: entry.dataKey, content, occurredAt: entry.generatedAt
+          }))).catch((error: unknown) => {
+            deps.log?.('warn', 'MI_CALENDAR_INTERPRETATION_PUSH_FAILED', {
+              eventKey: entry.eventKey, reason: error instanceof Error ? error.message : 'threw'
+            })
+          })
+        }
+      }
     },
     generator: createCalendarInterpretationGenerator({
       database: deps.database, now,

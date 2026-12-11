@@ -102,6 +102,8 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   signalTriggered: 'market-intelligence.signal.triggered',
   macroEventLanded: 'market-intelligence.macro.event-landed',
   calendarEventUpcoming: 'market-intelligence.calendar.event-upcoming',
+  /** 发布解读出稿（用户 2026-12-11）：手机上此前只有发布前播报，解读永远到不了读者。 */
+  calendarInterpretation: 'market-intelligence.calendar.interpretation',
   /** 市场日历（0xRouter 那条腿）一次刷新没成功。手动与自动同一条，读者要的是「这次没刷成」。 */
   calendarRefreshFailed: 'market-intelligence.calendar.refresh-failed',
   sentimentAlert: 'market-intelligence.sentiment.alert',
