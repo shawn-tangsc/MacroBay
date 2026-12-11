@@ -1,5 +1,6 @@
 import type { ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
 import { beginPostDispatch } from './bypassEmbedPostDispatchDedupe'
+import { postMaterialReuseNote, recallPostMaterial, rememberPostMaterial } from './bypassEmbedPostMaterialCache'
 
 /**
  * ask_bot 的成稿素材块（用户 2026-12-11，架构师方案）：
@@ -28,14 +29,17 @@ export const ASK_BOT_DEFAULT_READER = '关心这条新闻的人（以素材里�
 export function buildAskBotPostGoal(
   question: string,
   material: ChannelTurnMaterial,
-  limit: number
+  limit: number,
+  /** 沿用上一轮素材时的那一行（明确告诉目标不是本轮引用的）；本轮真引用时不给。 */
+  reusedNote?: string
 ): string {
   const source = [material.sourceAgentName, material.sentAt].filter((value): value is string => value !== undefined && value !== '').join(' · ')
   const title = material.title === undefined || material.title.trim() === '' ? '' : material.title.trim()
   const header = [
     ASK_BOT_MATERIAL_BLOCK_HEADER,
     ...(source === '' ? [] : [`来源：${source}`]),
-    ...(title === '' ? [] : [`标题：${title}`])
+    ...(title === '' ? [] : [`标题：${title}`]),
+    ...(reusedNote === undefined || reusedNote === '' ? [] : [reusedNote])
   ].join('\n')
   const asked = question.trim()
   // 顺序：读者 → 默认问题 → 模型写的问题（放最后，读起来就是「它在问什么」）。
@@ -67,6 +71,8 @@ export function prepareAskBotPostGoal(input: Readonly<{
   material: ChannelTurnMaterial | null
   requestKey?: string
   target: string
+  /** 沿用上一轮素材时的说明行（本轮真引用时不给）。 */
+  reusedNote?: string
   log?: (event: string, fields: Record<string, unknown>) => void
 }>): Readonly<{ ok: true; goal: string; materialTitle?: string } | { ok: false; reason: 'material-missing' }> {
   const material = input.material
@@ -74,7 +80,7 @@ export function prepareAskBotPostGoal(input: Readonly<{
     input.log?.('ask-bot-post-goal', { requestKey: input.requestKey, target: input.target, material: 'missing' })
     return { ok: false, reason: 'material-missing' }
   }
-  const goal = buildAskBotPostGoal(input.baseGoal, material, input.limit)
+  const goal = buildAskBotPostGoal(input.baseGoal, material, input.limit, input.reusedNote)
   // 诊断一行：素材拼上没有、问题写没写、拼完多长、有没有截断——都不作判断。
   input.log?.('ask-bot-post-goal', {
     requestKey: input.requestKey,
@@ -100,14 +106,31 @@ export function askBotPostGoalOrFailure(input: Readonly<{
   requestKey?: string | undefined
   target: string
   log?: ((event: string, fields: Record<string, unknown>) => void) | undefined
+  /** 同一会话里紧接重试时沿用上一轮素材；换会话/超 10 分钟都不沿用（`POST_MATERIAL_CACHE_TTL_MS`）。 */
+  conversationKey?: string | undefined
   now: number
   failureText: (code: 'material-missing' | 'post-duplicate') => string
 }>): Readonly<{ ok: true; goal: string; release: () => void; materialTitle?: string } | { ok: false; failure: { code: 'material-missing' | 'post-duplicate'; text: string } }> | null {
   if (input.workflow !== 'post') return null
-  const material = input.readMaterial()
+  const fresh = input.readMaterial()
+  let material: ChannelTurnMaterial | null = fresh
+  let reusedNote: string | undefined
+  const conversationKey = input.conversationKey ?? ''
+  if (fresh !== null && fresh.text.trim() !== '') {
+    // 本轮真引用了：用它，并刷新这个会话的「最近一次素材」。
+    rememberPostMaterial({ conversationKey, material: fresh, now: input.now })
+  } else if (conversationKey !== '') {
+    const hit = recallPostMaterial({ conversationKey, now: input.now })
+    if (hit !== undefined) {
+      material = hit.material
+      reusedNote = postMaterialReuseNote(hit.cachedAt)
+      input.log?.('ask-bot-post-material-reused', { requestKey: input.requestKey, target: input.target, cachedAt: hit.cachedAt })
+    }
+  }
   const prepared = prepareAskBotPostGoal({
     baseGoal: input.baseGoal, limit: input.limit, material, target: input.target,
     ...(input.requestKey === undefined ? {} : { requestKey: input.requestKey }),
+    ...(reusedNote === undefined ? {} : { reusedNote }),
     ...(input.log === undefined ? {} : { log: input.log })
   })
   if (!prepared.ok || material === null) {

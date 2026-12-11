@@ -42,7 +42,7 @@ import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedA
 import { createAskBotChain, traceAskBotCaller, traceAskBotDeliver, traceAskBotRemapped, traceAskBotResolved, traceAskBotUnresolved, traceAskBotDispatchRefused } from './bypassEmbedAskBotChain'
 import { askBotPostGoalOrFailure } from './bypassEmbedAskBotMaterial'
 import { guardAskBotGoal } from './bypassEmbedAskBotPreflight'
-import { currentChannelTurnMaterial, type ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
+import { currentChannelTurnMaterial, soleInFlightChannelTurn, type ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
 
 export type { AskBotFailure, AskBotFailureCode }
 export { askBotFailureText }
@@ -253,7 +253,8 @@ export function createAskBot(deps: {
     const baseGoal = preflight.baseGoal
     // 没给 workflow = 普通提问（问一句拿回正文）；给了就必须是注册过的，不回落。
     const impl = input.workflow === undefined ? undefined : registry.get(input.workflow)
-    const post = askBotPostGoalOrFailure({ workflow: input.workflow, baseGoal, limit: ASK_BOT_GOAL_LIMIT, target: input.botName, readMaterial: () => (deps.readChannelMaterial ?? currentChannelTurnMaterial)(), requestKey: input.requestKey, log: deps.log, now: now(), failureText: askBotFailureText })
+    // 会话键只认「恰好一个在飞回合」：不在频道回合里就没有键，也就不会沿用上一轮素材。
+    const post = askBotPostGoalOrFailure({ workflow: input.workflow, baseGoal, limit: ASK_BOT_GOAL_LIMIT, target: input.botName, readMaterial: () => (deps.readChannelMaterial ?? currentChannelTurnMaterial)(), conversationKey: soleInFlightChannelTurn()?.conversationKey, requestKey: input.requestKey, log: deps.log, now: now(), failureText: askBotFailureText })
     if (post !== null && !post.ok) return { ok: false, failure: post.failure }
     const goal = post?.ok === true ? post.goal : baseGoal
     const releasePost = post?.ok === true ? post.release : undefined
