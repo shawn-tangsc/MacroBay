@@ -272,8 +272,8 @@ describe('12 格可点筛选 + 内部标识不上屏 + 加载更早在最后', (
   })
 })
 
-describe('缺内容时渲染层兜底：写「没有记录内容」，不印占位', () => {
-  it('标题参数为空/占位 → 卡片摘要写「没有记录内容」', () => {
+describe('缺内容时不渲染标题行（用户 2026-12-11：不写「没有记录内容」这种空话）', () => {
+  it('标题参数占位 → 标题行整行不出现', () => {
     const item = {
       seq: 1, workKey: 'run:empty-summary', revision: 1, actorKey: 'zodiac-rat' as const, moduleId: null,
       eventKind: 'ai-action' as const, status: 'succeeded' as const, titleKey: HALL_TEXT_KEYS.duty,
@@ -281,9 +281,10 @@ describe('缺内容时渲染层兜底：写「没有记录内容」，不印占�
       recordedAt: '2026-12-11T08:00:00.000Z', bodyState: 'ok' as const, detailRef: {}
     }
     const view = render(idle({ items: [item] }))
-    const title = view.querySelector('.zodiac-hall__card-title')?.textContent ?? ''
-    expect(title).toContain('没有记录内容')
-    expect(title).not.toContain('对象未提供')
+    const titleNode = view.querySelector('.zodiac-hall__card-title')
+    expect(titleNode).toBeNull()
+    expect(view.textContent ?? '').not.toContain('没有记录内容')
+    expect(view.textContent ?? '').not.toContain('对象未提供')
   })
 })
 

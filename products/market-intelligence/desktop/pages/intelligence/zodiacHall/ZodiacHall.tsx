@@ -437,6 +437,17 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
                   /** 播报行的数据行（期次 · 发布日 · 摘要）；非播报行或没有摘要时 null。 */
                   const broadcastLine = broadcastSummaryLineOf(item)
+                  /**
+                   * 卡片标题 = 模板 + 对象。**没有对象/占位文本就不渲染这一行**（用户 2026-12-11：
+                   * 不许写「没有记录内容」这种空话，也不印裸类型）。
+                   */
+                  const cardTitle = (() => {
+                    const params = item.titleParams as Record<string, string | number>
+                    if (params === undefined || Object.keys(params).length === 0) return ''
+                    const text = set(item.titleKey, params).trim()
+                    if (text === '' || text.includes('对象未提供') || text.includes('本次无内容')) return ''
+                    return text
+                  })()
                   return (
                     <li key={item.workKey} data-actor={item.actorKey}>
                       <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
@@ -446,16 +457,9 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
                           <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
                         </span>
-                        <span className="zodiac-hall__card-title">{(() => {
-                          const params = item.titleParams as Record<string, string | number>
-                          // 标题 = 模板 + 对象；没有对象/内容就写「没有记录内容」，不印占位、不印裸类型。
-                          const text = params === undefined || Object.keys(params).length === 0
-                            ? ''
-                            : set(item.titleKey, params).trim()
-                          return text === '' || text.includes('对象未提供') || text.includes('本次无内容')
-                            ? set(HALL_TEXT_KEYS.noRecordContent)
-                            : text
-                        })()}</span>
+                        {cardTitle === ''
+                          ? null
+                          : <span className="zodiac-hall__card-title">{cardTitle}</span>}
                         {/*
                           第二行：播报行走**数据行**（期次 · 发布日 · 摘要，Chief 2026-12-11）——
                           缺摘要整行不渲染，摘要已经在这一行里，就不再画普通摘要行（否则同一句两遍）。
