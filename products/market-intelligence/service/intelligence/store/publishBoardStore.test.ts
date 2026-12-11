@@ -126,6 +126,19 @@ describe('发帖看板存储', () => {
     expect(store.getPost('post-1', 2)!.version).toMatchObject({ writerFallback: 1 })
   })
 
+  it('一帖一群两列：建成的群名与「没用群」的标记都能读出来', () => {
+    const { store } = seeded()
+    store.createPost({ id: 'post-1', originKind: 'news', groupName: '一帖·liuyao-post-1' })
+    store.appendVersion({ postId: 'post-1', version: 1, ...draftWithNothingToItsName })
+    store.createPost({ id: 'post-2', originKind: 'news', groupFallback: 1 })
+    expect(store.getPost('post-1')!.groupName).toBe('一帖·liuyao-post-1')
+    expect(store.getPost('post-1')!.groupFallback).toBe(0)
+    // 没建成群：只剩「没用群」标记，群名留空（不是空串）——列表行上读得到。
+    const fallbackRow = store.listPosts().find((row) => row.postId === 'post-2')!
+    expect(fallbackRow.groupName).toBeUndefined()
+    expect(fallbackRow.groupFallback).toBe(1)
+  })
+
   it('旧库原地补两列：老表能开、老行读得出、不 drop 不重建', () => {
     // 造一张「加列之前」的 version 表，插一行旧数据，再让 store 打开它。
     const database = new DatabaseSync(':memory:')

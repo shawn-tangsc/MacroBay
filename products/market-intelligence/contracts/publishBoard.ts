@@ -95,6 +95,9 @@ export type CreatePostInput = Readonly<{
   circle?: string
   symbols?: readonly string[]
   audienceText?: string
+  /** 一帖一群：建成的群名；没建成留空（帖子照发，`groupFallback=1`）。 */
+  groupName?: string
+  groupFallback?: 0 | 1
   draftSource?: 'board' | 'chat-paste'
   now?: number
 }>
@@ -111,6 +114,9 @@ export type PublishEvidenceView = Readonly<{
 
 export type PublishPostSummary = Readonly<{
   postId: string
+  /** 这一单建成的群名（没有就 undefined，不是空串）。 */
+  groupName?: string
+  groupFallback: 0 | 1
   state: PublishPostState
   /** 界面七态（唯一出口的返回值，不许自己算）。 */
   boardState: PublishBoardState

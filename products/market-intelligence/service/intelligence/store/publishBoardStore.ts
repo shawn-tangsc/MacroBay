@@ -38,6 +38,8 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
       circle           text,
       symbols_json     text,
       audience_text    text,
+      group_name       text,
+      group_fallback   integer not null default 0,
       draft_source     text not null default 'board',
       state            text not null,
       current_version  integer not null default 1,
@@ -113,6 +115,7 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
     );
   `)
   migrateVersionWriterColumns(database)
+  migratePostGroupColumns(database)
 }
 
 /**
@@ -122,6 +125,22 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
  * 旧行读出时 `writer` 为空、`writer_fallback=0`——「不知道谁写的」与「巳蛇自己写的」在数据上同形，
  * 所以**不回填**：回填只能靠猜。
  */
+/** 旧库原地补一帖一群两列（同上纪律：只加列、幂等、不回填）。 */
+function migratePostGroupColumns(database: DatabaseSync): void {
+  const names = new Set((database.prepare('pragma table_info(publish_post)').all() as ReadonlyArray<Record<string, unknown>>)
+    .map((column) => String(column.name)))
+  if (names.has('group_name') && names.has('group_fallback')) return
+  database.exec('begin immediate')
+  try {
+    if (!names.has('group_name')) database.exec('alter table publish_post add column group_name text')
+    if (!names.has('group_fallback')) database.exec('alter table publish_post add column group_fallback integer not null default 0')
+    database.exec('commit')
+  } catch (error) {
+    database.exec('rollback')
+    throw error
+  }
+}
+
 function migrateVersionWriterColumns(database: DatabaseSync): void {
   const columns = database.prepare('pragma table_info(publish_post_version)').all() as ReadonlyArray<Record<string, unknown>>
   const names = new Set(columns.map((column) => String(column.name)))
@@ -177,11 +196,12 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
     createPost(input) {
       const at0 = at(input.now)
       database.prepare(
-        `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, circle, symbols_json, audience_text, draft_source, state, current_version)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+        `insert into publish_post (id, created_at, updated_at, origin_kind, origin_ref, circle, symbols_json, audience_text, group_name, group_fallback, draft_source, state, current_version)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
       ).run(
         input.id, at0, at0, input.originKind, input.originRef ?? null, input.circle ?? null,
         input.symbols === undefined ? null : JSON.stringify(input.symbols), input.audienceText ?? null,
+        input.groupName ?? null, input.groupFallback ?? 0,
         input.draftSource ?? 'board', input.state ?? 'proposed'
       )
     },
@@ -249,7 +269,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
     listPosts(input = {}) {
       const limit = Math.max(1, Math.min(input.limit ?? 50, 200))
       const rows = database.prepare(
-        `select p.id, p.state, p.current_version, p.origin_ref, v.title
+        `select p.id, p.state, p.current_version, p.origin_ref, p.group_name, p.group_fallback, v.title
            from publish_post p
            left join publish_post_version v on v.post_id = p.id and v.version = p.current_version
           order by p.updated_at desc
@@ -260,7 +280,7 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
 
     getPost(postId, version) {
       const post = database.prepare(
-        'select id, state, current_version, origin_ref, audience_text from publish_post where id = ?'
+        'select id, state, current_version, origin_ref, audience_text, group_name, group_fallback from publish_post where id = ?'
       ).get(postId) as Record<string, unknown> | undefined
       if (post === undefined) return null
       const wanted = version ?? Number(post.current_version)
@@ -273,6 +293,8 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       ).all(postId, wanted) as ReadonlyArray<Record<string, unknown>>
       return Object.freeze({
         postId,
+        groupName: optionalString(post.group_name),
+        groupFallback: Number(post.group_fallback ?? 0) === 1 ? 1 : 0,
         state: post.state as PublishPostState,
         boardState: toBoardState(post.state as PublishPostState),
         currentVersion: Number(post.current_version),
@@ -330,6 +352,8 @@ function summaryOf(row: Record<string, unknown>): PublishPostSummary {
   const state = row.state as PublishPostState
   return Object.freeze({
     postId: String(row.id),
+    groupName: optionalString(row.group_name),
+    groupFallback: Number(row.group_fallback ?? 0) === 1 ? 1 : 0,
     state,
     boardState: toBoardState(state),
     currentVersion: Number(row.current_version),
