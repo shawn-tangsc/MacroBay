@@ -447,6 +447,44 @@ describe('任务链终态', () => {
   })
 })
 
+describe('任务链终态：过期与 refused', () => {
+  const seedConsensus = (db: DatabaseSync): void => {
+    ensureWebBackfillTables(db)
+    db.prepare(`insert into mi_calendar_web_backfill
+      (value_key, measure, event_key, release_at, status, attempts, next_attempt_at)
+      values (?,?,?,?,'pending',0,?)`)
+      // 比同事件的实际值那行早一分钟：`dueWebBackfill` 按 release_at 升序、一拍只派一条。
+      .run(valueKey, 'consensus', `${valueKey}|consensus`,
+        new Date(Date.parse(releaseAt) - 60_000).toISOString(), minutesAfter(11).toISOString())
+  }
+
+  it('次数用尽/过期 → 补一条 failed/final（任务链不许永远停在 working）', async () => {
+    const db = database()
+    seedConsensus(db)
+    const evidenceTask = vi.fn((_: unknown) => true)
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true), evidenceTask }
+    const outcome = await runWebBackfillTick(db, { now: () => minutesAfter(11),
+      askAnalyst: async () => ({ kind: 'not-found' as const, reason: 'no page' }), workLog })
+
+    // 共识的窗口在发布后 10 分钟收尾：这一拍之后就再也不派它了 → 任务到此为止。
+    expect(outcome.dispatched?.expired).toBe(true)
+    expect(evidenceTask).toHaveBeenCalledTimes(1)
+    expect(evidenceTask.mock.calls[0][0]).toMatchObject({ status: 'failed', step: 'final',
+      reasonCode: 'expired', objectKey: valueKey })
+    db.close()
+  })
+
+  it('本线不产生 refused：没手段/超时都不写终态，只留着重试', async () => {
+    const db = database()
+    const evidenceTask = vi.fn((_: unknown) => true)
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true), evidenceTask }
+    await runWebBackfillTick(db, { now: () => minutesAfter(11),
+      askAnalyst: async () => ({ kind: 'no-means' as const, reason: 'search-disabled' }), workLog })
+    expect(evidenceTask, 'no-means 不是终态：手段修好后还能再派').not.toHaveBeenCalled()
+    db.close()
+  })
+})
+
 describe('补到值之后：该不该推给读者', () => {
   const judgeSaysPush = async (): Promise<{ decision: 'push'; reason: string }> =>
     ({ decision: 'push' as const, reason: '一级指标、读者还没有预期、刚补到 3.1%' })

@@ -81,6 +81,8 @@ export type WebBackfillTickOutcome = Readonly<{
     groupName?: string
     /** 补到的那个值（只有 found 才有）：W7 的指针要能看出补的是多少。 */
     value?: string
+    /** 这一拍把它放进了「不再重试」的那一档（次数用尽/过期）：任务链据此收终态，不许永远停在 working。 */
+    expired?: boolean
   }>
 }>
 
@@ -256,18 +258,19 @@ export async function runWebBackfillTick(
     })
   }
   /**
-   * **任务链的终态**（Chief 2026-12-12）：补到了 = `succeeded`，写回被拒 = `failed`；
-   * 没找到/超时/没手段这一拍不算完（任务还在重试），**不写终态**——判死了就再也看不出它还在跑。
-   * 与上面那一行尝试记录并存：任务链看生命周期，W7 看每一次试了什么。
+   * **任务链的终态**（Chief 2026-12-12）：补到值 = `succeeded`；写回被拒 / 次数用尽 / 过期 = `failed`。
+   * 没找到、超时、没手段这一拍不算完（任务还在重试），**不写终态**——判死了就再也看不出它还在跑。
+   * **本线不产生 `refused`**（取证没有「平台拒绝」这一态）。与 W7 尝试行并存：一个看生命周期，一个看每次试了什么。
    */
   if (dispatched !== undefined && input.workLog?.evidenceTask !== undefined) {
     const finalStatus = dispatched.result === 'found' ? 'succeeded' as const
-      : dispatched.result === 'rejected' ? 'failed' as const : undefined
+      : dispatched.result === 'rejected' || dispatched.expired === true ? 'failed' as const : undefined
     if (finalStatus !== undefined) {
       input.workLog.evidenceTask({
         requestKey: oxDivisionTaskKeyOf({ field: dispatched.measure, eventKey: dispatched.valueKey }),
         status: finalStatus, step: 'final', occurredAt: new Date(nowMs).toISOString(),
-        objectKey: dispatched.valueKey
+        objectKey: dispatched.valueKey,
+        ...(dispatched.expired === true ? { reasonCode: 'expired' } : {})
       })
     }
   }
@@ -375,10 +378,11 @@ async function dispatchRow(
   const attemptedAt = new Date(nowMs).toISOString()
 
   if (reply === 'timeout') {
-    retryLater(database, row, attemptedAt, 'source-error', undefined, elapsedMs)
+    const expired = retryLater(database, row, attemptedAt, 'source-error', undefined, elapsedMs)
     input.log?.('warn', 'macro-calendar.web-backfill.timeout', { measure: row.measure, elapsedMs })
     await settleMember('timeout')
-    return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'timeout' as const })
+    return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'timeout' as const,
+      ...(expired ? { expired: true } : {}) })
   }
   if (reply.kind === 'found') {
     const write: WebBackfillWriteInput = {
@@ -406,10 +410,11 @@ async function dispatchRow(
       await settleMember('done')
       return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const })
     }
-    retryLater(database, row, attemptedAt, 'source-error', undefined, elapsedMs)
+    const expired = retryLater(database, row, attemptedAt, 'source-error', undefined, elapsedMs)
     input.log?.('warn', 'macro-calendar.web-backfill.write-rejected', { measure: row.measure, reason: written.reason })
     await settleMember('failed')
-    return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const })
+    return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const,
+      ...(expired ? { expired: true } : {}) })
   }
   if (reply.kind === 'no-means') {
     /**
@@ -433,15 +438,16 @@ async function dispatchRow(
     return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'no-means' as const })
   }
   const notFound = reply.kind === 'not-found'
-  retryLater(database, row, attemptedAt, notFound ? 'not-found' : 'source-error', undefined, elapsedMs)
+  const expired = retryLater(database, row, attemptedAt, notFound ? 'not-found' : 'source-error', undefined, elapsedMs)
   input.log?.('info', 'macro-calendar.web-backfill.not-found', { measure: row.measure, elapsedMs })
   await settleMember('failed')
-  return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: notFound ? 'not-found' as const : 'failed' as const })
+  return Object.freeze({ valueKey: row.valueKey, measure: row.measure,
+    result: notFound ? 'not-found' as const : 'failed' as const, ...(expired ? { expired: true } : {}) })
 }
 
 /** 失败/没找到：回到 `pending`，下一次 = 这次 + 1 小时（`attempts` 已在认领时加过，这里不再加）。 */
 function retryLater(database: DatabaseSync, row: WebBackfillRow, attemptedAt: string,
-  result: 'not-found' | 'source-error', domain: string | undefined, elapsedMs: number): void {
+  result: 'not-found' | 'source-error', domain: string | undefined, elapsedMs: number): boolean {
   /**
    * 下一次尝试：**共识分段**（前 12 小时每 2 小时、之后每小时，发布后 10 分钟收尾），
    * 其余测度每小时。分段口径只在 `nextConsensusAttemptAt` 一处。
@@ -459,7 +465,7 @@ function retryLater(database: DatabaseSync, row: WebBackfillRow, attemptedAt: st
       valueKey: row.valueKey, measure: row.measure, attemptedAt, result,
       ...(domain === undefined ? {} : { domain }), elapsedMs
     })
-    return
+    return true
   }
   // 这一拍**真的调过分析师**（找到 / 没找到 / 出错）：算一次尝试。
   database.prepare(`update ${EVENTS} set status = 'pending', attempts = attempts + 1,
@@ -470,6 +476,7 @@ function retryLater(database: DatabaseSync, row: WebBackfillRow, attemptedAt: st
     valueKey: row.valueKey, measure: row.measure, attemptedAt, result,
     ...(domain === undefined ? {} : { domain }), elapsedMs
   })
+  return false
 }
 
 function identityOf(valueKey: string): Readonly<{ country: string; metric: string; period: string }> {
