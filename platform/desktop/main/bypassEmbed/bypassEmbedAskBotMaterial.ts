@@ -68,7 +68,7 @@ export function prepareAskBotPostGoal(input: Readonly<{
   requestKey?: string
   target: string
   log?: (event: string, fields: Record<string, unknown>) => void
-}>): Readonly<{ ok: true; goal: string } | { ok: false; reason: 'material-missing' }> {
+}>): Readonly<{ ok: true; goal: string; materialTitle?: string } | { ok: false; reason: 'material-missing' }> {
   const material = input.material
   if (material === null || material.text.trim() === '') {
     input.log?.('ask-bot-post-goal', { requestKey: input.requestKey, target: input.target, material: 'missing' })
@@ -85,7 +85,9 @@ export function prepareAskBotPostGoal(input: Readonly<{
     goalChars: goal.length,
     truncated: goal.includes(ASK_BOT_MATERIAL_TRUNCATED)
   })
-  return { ok: true, goal }
+  // 标题一起交下去：**派活这一刻是唯一能把它带走的时机**（记录侧不会再有第二次机会）。
+  const title = material.title?.trim()
+  return { ok: true, goal, ...(title === undefined || title === '' ? {} : { materialTitle: title }) }
 }
 
 /** 成稿类的一步到位：不是 post 就回 null；是 post 就返回拼好的 goal 或「素材缺失」的失败体。 */
@@ -100,7 +102,7 @@ export function askBotPostGoalOrFailure(input: Readonly<{
   log?: ((event: string, fields: Record<string, unknown>) => void) | undefined
   now: number
   failureText: (code: 'material-missing' | 'post-duplicate') => string
-}>): Readonly<{ ok: true; goal: string; release: () => void } | { ok: false; failure: { code: 'material-missing' | 'post-duplicate'; text: string } }> | null {
+}>): Readonly<{ ok: true; goal: string; release: () => void; materialTitle?: string } | { ok: false; failure: { code: 'material-missing' | 'post-duplicate'; text: string } }> | null {
   if (input.workflow !== 'post') return null
   const material = input.readMaterial()
   const prepared = prepareAskBotPostGoal({
@@ -117,5 +119,8 @@ export function askBotPostGoalOrFailure(input: Readonly<{
     input.log?.('ask-bot-dedupe-hit', { keyHash: gate.keyHash, targetBotId: input.target, reason: gate.reason })
     return { ok: false, failure: { code: 'post-duplicate', text: input.failureText('post-duplicate') } }
   }
-  return { ok: true, goal: prepared.goal, release: gate.release }
+  return {
+    ok: true, goal: prepared.goal, release: gate.release,
+    ...(prepared.materialTitle === undefined ? {} : { materialTitle: prepared.materialTitle })
+  }
 }

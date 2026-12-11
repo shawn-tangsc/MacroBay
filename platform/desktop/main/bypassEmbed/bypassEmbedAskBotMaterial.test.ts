@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
+
 import { ASK_BOT_GOAL_LIMIT, createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from './bypassEmbedAskBot'
 import {
   ASK_BOT_DEFAULT_QUESTION, ASK_BOT_MATERIAL_BLOCK_HEADER, ASK_BOT_MATERIAL_TRUNCATED,
@@ -10,7 +12,7 @@ import {
  * 成稿类素材块（用户 2026-12-11，架构师方案）：素材由平台拼，模型只写问题。
  * 判据：有素材 → goal 含素材块与原文首句；无素材 → **不发生调用**（invoke/workflow 都为 0）。
  */
-const material = {
+const material: ChannelTurnMaterial = {
   text: '这条推送的正文第一句。第二句在这里。',
   title: '永续持仓更新',
   sourceAgentName: '戌狗 · 永续持仓',
@@ -40,7 +42,7 @@ describe('buildAskBotPostGoal', () => {
 })
 
 describe('ask_bot workflow=post', () => {
-  const deps = (readMaterial: () => typeof material | null) => {
+  const deps = (readMaterial: () => ChannelTurnMaterial | null) => {
     const invoke = vi.fn(async () => ({ ok: true as const, text: '不会走到这里' }))
     const askBot = createAskBot({
       roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 审稿发帖' }],
@@ -120,6 +122,29 @@ describe('ask_bot workflow=post', () => {
     })
     await withoutMaterial.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post' })
     expect(missingLogs.find((line) => line.event === 'ask-bot-post-goal')?.fields).toMatchObject({ material: 'missing' })
+  })
+
+  it('素材标题进上下文：materialTitle 等于原素材标题（记录侧靠它写「关于〈…〉的帖子」）', async () => {
+    let seen: string | undefined
+    registerAskBotWorkflow('post', async (context) => {
+      seen = (context as unknown as { materialTitle?: string }).materialTitle
+    })
+    const { askBot } = deps(() => material)
+    // 换个问句，避开与前面用例共用「同素材＋同要求」的去重键（那是另一条规矩）。
+    await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条对持币的人意味着什么（标题用例）？', workflow: 'post' })
+    expect(seen).toBe(material.title)
+  })
+
+  it('素材没有标题：materialTitle 不传（真没有不是拿不到），记录侧落降级句＋原因', async () => {
+    let seen: string | undefined = 'unset'
+    registerAskBotWorkflow('post', async (context) => {
+      seen = (context as unknown as { materialTitle?: string }).materialTitle
+    })
+    const { title: _omitTitle, ...withoutTitle } = material
+    void _omitTitle
+    const { askBot } = deps(() => withoutTitle)
+    await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条对持币的人意味着什么（无标题用例）？', workflow: 'post' })
+    expect(seen).toBeUndefined()
   })
 
   it('分析类（不带 workflow）不走素材、照旧 invoke', async () => {

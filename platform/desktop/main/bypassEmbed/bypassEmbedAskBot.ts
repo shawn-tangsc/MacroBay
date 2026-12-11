@@ -329,6 +329,7 @@ export function createAskBot(deps: {
       requestKey: key,
       botName: resolution.name,
       goal,
+      ...(post?.ok === true && post.materialTitle !== undefined ? { materialTitle: post.materialTitle } : {}),
       caller: {
         // 合并后**没有调用者身份**：这一格只能是空串，不许用常量假装知道是谁（2026-12-10 Chief）。
         botId: '',
