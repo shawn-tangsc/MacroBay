@@ -6,7 +6,8 @@ export const workLogText = {
       ox: { aiAction: '丑牛 · 日历播报 · 动作', webBackfill: '丑牛 · 网上取证 · 动作' },
       tiger: { ruleTrigger: '寅虎 · 恐惧贪婪 · 规则触发', aiAction: '寅虎 · 恐惧贪婪 · 动作' },
       rabbit: { aiAction: '卯兔 · 每日简报 · {editionDate} 版 · 要闻 {newsItems} / 事件 {macroItems}' },
-      dragon: { aiAction: '辰龙 · 宏观发布 · 动作' },
+      // 对象由辰龙的内容模块给（「美债 10Y · 4.92%」/「利率路径 · 某档」），与酉鸡同形；「动作」不承载信息，去掉。
+      dragon: { aiAction: '辰龙 · 宏观发布 · {object}' },
       snake: { aiAction: '巳蛇 · 审稿发帖 · 动作' },
       goat: { ruleTrigger: '未羊 · 资金面 · 规则触发', aiAction: '未羊 · 资金面 · 动作' },
       monkey: { ruleTrigger: '申猴 · 重点舆情 · 规则触发', aiAction: '申猴 · 重点舆情 · 动作' },
@@ -113,7 +114,7 @@ export const workLogText = {
       ox: { aiAction: 'Ox · Calendar broadcast · action', webBackfill: 'Ox · Web evidence · action' },
       tiger: { ruleTrigger: 'Tiger · Fear & greed · rule fired', aiAction: 'Tiger · Fear & greed · action' },
       rabbit: { aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}' },
-      dragon: { aiAction: 'Dragon · Macro release · action' },
+      dragon: { aiAction: 'Dragon · Macro release · {object}' },
       snake: { aiAction: 'Snake · Review & post · action' },
       goat: { ruleTrigger: 'Goat · Capital flows · rule fired', aiAction: 'Goat · Capital flows · action' },
       monkey: { ruleTrigger: 'Monkey · Top stories · rule fired', aiAction: 'Monkey · Top stories · action' },

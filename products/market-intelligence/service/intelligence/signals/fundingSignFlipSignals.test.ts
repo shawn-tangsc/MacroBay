@@ -129,13 +129,12 @@ describe('殿上那一行的对象与摘要（Chief 2026-12-11）', () => {
       [point('2026-11-26T16:00:00.000Z', 0.012), point('2026-11-27T00:00:00.000Z', -0.021)],
       [point('2026-11-26T16:00:00.000Z', 0.004), point('2026-11-27T00:00:00.000Z', 0.008)]
     ), asOf)
-    expect(labelled(signal!).subjectLabel, '标题里必须读到币种与符号').toBe('BTC 费率符号反转 -0.021%')
+    expect(labelled(signal!).subjectLabel, '标题里必须读到币种与符号').toBe('BTC 永续 · 费率反转 -0.021%')
     expect(labelled(signal!).subjectSummary!.split('\n')).toHaveLength(2)
-    expect(labelled(signal!).subjectSummary).toContain('费率 -0.021%')
-    expect(labelled(signal!).subjectSummary).toContain('前一结算点 +0.012%')
-    expect(labelled(signal!).subjectSummary).toContain('正转负')
-    // 负费率：空头付费。是读数的含义，不是给读者的方向命令。
-    expect(labelled(signal!).subjectSummary).toContain('空头开始付费')
+    expect(labelled(signal!).subjectSummary).toContain('费率由正转负（+0.012% → -0.021%/8h）')
+    // 负费率：空头付钱给多头。是读数的含义，不是给读者的方向命令。
+    expect(labelled(signal!).subjectSummary).toContain('空头付给多头')
+    expect(labelled(signal!).subjectSummary).toContain('核对')
   })
 
   it('小的费率保留原始精度，不许被写成 0', () => {
@@ -143,13 +142,22 @@ describe('殿上那一行的对象与摘要（Chief 2026-12-11）', () => {
       [point('2026-11-26T16:00:00.000Z', -0.003), point('2026-11-27T00:00:00.000Z', 0.004321)],
       [point('2026-11-26T16:00:00.000Z', 0.004), point('2026-11-27T00:00:00.000Z', 0.008)]
     ), asOf)
-    expect(labelled(signal!).subjectLabel).toBe('BTC 费率符号反转 +0.004321%')
-    expect(labelled(signal!).subjectSummary).toContain('负转正')
+    expect(labelled(signal!).subjectLabel).toBe('BTC 永续 · 费率反转 +0.004321%')
+    expect(labelled(signal!).subjectSummary).toContain('由负转正')
+  })
+
+  it('前一结算点是很小的非零值也不许印成 0', () => {
+    const [signal] = fundingSignFlipSignalsFromHistory(reading(
+      [point('2026-11-26T16:00:00.000Z', -0.0000004), point('2026-11-27T00:00:00.000Z', 0.005)],
+      [point('2026-11-26T16:00:00.000Z', 0.004), point('2026-11-27T00:00:00.000Z', 0.008)]
+    ), asOf)
+    // -0.0000004 是非零：6 位小数不够就继续加位，不许写成 0。
+    expect(labelled(signal!).subjectSummary).toContain('-0.0000004%')
   })
 
   it('读不到就写没读到，不写 0', () => {
     const signals = fundingSignFlipSignalsFromHistory({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' }, asOf)
-    expect(signals.map(signal => labelled(signal).subjectLabel)).toEqual(['BTC 费率读数这次没读到', 'ETH 费率读数这次没读到'])
+    expect(signals.map(signal => labelled(signal).subjectLabel)).toEqual(['BTC 永续 · 费率 · 这次没读到', 'ETH 永续 · 费率 · 这次没读到'])
     expect(signals.every(signal => !(labelled(signal).subjectSummary ?? '').includes('%'))).toBe(true)
   })
 
