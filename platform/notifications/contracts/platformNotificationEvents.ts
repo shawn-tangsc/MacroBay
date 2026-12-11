@@ -89,7 +89,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     category: 'failure',
     requiresUserAction: true,
     requestedDisruptionLevels: ['desktop'],
-    dedupeKeyTemplate: 'model-call-failed:{service}:{date}',
+    // 报警是状态：身份＝对象＋问题类型，不带日期。同一条链路持续失败只更新同一条报警。
+    dedupeKeyTemplate: 'model-call-failed:{service}',
     dedupeUnit: 'condition',
     conditionWindowMs: 86_400_000
   }),
@@ -98,7 +99,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     category: 'failure',
     requiresUserAction: true,
     requestedDisruptionLevels: ['desktop'],
-    dedupeKeyTemplate: 'interface-failed:{endpoint}:{date}',
+    // 同上：接口＋问题类型即身份。
+    dedupeKeyTemplate: 'interface-failed:{endpoint}',
     dedupeUnit: 'condition',
     conditionWindowMs: 86_400_000
   }),
@@ -107,6 +109,7 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     category: 'needs-action',
     requiresUserAction: false,
     requestedDisruptionLevels: ['toast'],
+    // 额度用尽是当日状态：按天一条，跨天是新状态（不是同一条一直挂着）。
     dedupeKeyTemplate: 'quota-exhausted:{date}',
     dedupeUnit: 'occurrence',
     // 两个闸门各有一个原因码，正文按「哪个闸门拒的」选变体：按线拒绝说线名，全局兜底不带线名
@@ -153,6 +156,7 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requiresUserAction: false,
     requestedDisruptionLevels: [],
     // 2026-12-11 用户要求：同一天同样的「桌面通知没弹出来」合并成一条带次数，不是一条一条堆。
+    // 对象是「这台机器的桌面投递」，一天内是同一条状态。
     dedupeKeyTemplate: 'desktop-blocked:{date}',
     dedupeUnit: 'occurrence',
   }),

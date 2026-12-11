@@ -258,6 +258,11 @@ export type NotificationRecord = {
    */
   sourceAgentId?: string
   occurrenceCount: number
+  /**
+   * 报警**恢复**的时间（2026-12-11 遥信模型）：没有这一项＝仍在发生。
+   * 中心读的是「当前仍在发生的报警 + 近期已恢复」，不是消息流水。
+   */
+  clearedAt?: string
   /** 熔断折叠掉的原文条数；只有聚合记录有。原文不落库，但这个事实必须留下。 */
   collapsedCount?: number
   createdAt: string

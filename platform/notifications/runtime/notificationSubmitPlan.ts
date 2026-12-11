@@ -278,7 +278,8 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
       quietHours,
       // 计数：持续状况按窗口累加；**异常事件**也累加（2026-12-11）——
       // 同一天反复发生要能说「一共 N 次」，否则「桌面通知被拒了 47 次」在中心里只有一条、没有次数。
-      incrementCount: entry.dedupeUnit === 'condition' || isAnomaly(entry, input.request.bodyVariant)
+      // 次数不再表达严重程度（2026-12-11 遥信模型：报警是状态，不是计数）。
+      incrementCount: entry.dedupeUnit === 'condition'
     }
   }
 

@@ -388,8 +388,9 @@ describe('P7: the desktop blocked event has a producer', () => {
     expect(blocked).toBeDefined()
     // 它自己只批了中心与提示：不会再产生一次桌面投递，不会自激。
     expect(blocked?.delivery.desktop).toBeUndefined()
+    // 2026-12-11：状态型报警不累加次数；同一天同一问题仍然只有一条。
     const stored = state.records.find((record) => record.eventTypeId === 'platform.desktop.blocked')
-    expect(stored?.occurrenceCount).toBe(2)
+    expect(stored?.occurrenceCount).toBe(1)
   })
 
   it('does not submit it when the desktop switch is simply off', async () => {

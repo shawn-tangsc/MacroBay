@@ -145,14 +145,15 @@ describe('centre admission is derived from category, in one function', () => {
     expect(centerAdmissionOf(entry, 'legRecovered')).toBe(false)
   })
 
-  it('folds repeated anomalies into one row that keeps its count', async () => {
+  it('keeps repeated anomalies as one alarm row, without a count', async () => {
     const harness = createHarness()
     for (let index = 0; index < 60; index += 1) {
       await harness.runtime.submit(request('market-intelligence.sample-failure', `f${index}`))
     }
     const page = await harness.runtime.list({ limit: 50 })
     expect(page.items).toHaveLength(1)
+    // 2026-12-11 遥信模型：报警是状态，重复不累加次数。
     const [record] = harness.records()
-    expect(record?.occurrenceCount ?? 0).toBeGreaterThan(1)
+    expect(record?.occurrenceCount).toBe(1)
   })
 })
