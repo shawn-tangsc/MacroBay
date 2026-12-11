@@ -58,3 +58,20 @@ describe('播报进殿：对象与摘要', () => {
     expect(content.payload.summary).toBe(`预期 3.7% · ${CALENDAR_BROADCAST_AWAITING}`)
   })
 })
+
+/**
+ * 一条播报可能包含多件事（非农、失业率、时薪常同刻发布）——只取第一条会让管理者以为当时只播了一件。
+ */
+describe('一条播报多件事', () => {
+  it('三条并列写出来；超过三条写「首条等 N 条」，仍是一条记录', () => {
+    const three = calendarBroadcastWorkLogContentOf({
+      eventKey: 'k', objects: ['非农就业', '失业率', '平均时薪'], periodKey: '2026-11', scheduledAt: '2026-12-10T13:30:00.000Z'
+    })
+    expect(three.titleParams.object).toBe('非农就业 + 失业率 + 平均时薪')
+    const many = calendarBroadcastWorkLogContentOf({
+      eventKey: 'k', objects: ['非农就业', '失业率', '平均时薪', 'U6'], periodKey: '2026-11'
+    })
+    expect(many.titleParams.object).toBe('非农就业 等 4 条')
+    expect(many.titleParams.period).toBe('2026-11 期')
+  })
+})

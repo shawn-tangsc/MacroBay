@@ -49,6 +49,11 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
   /** 标准表事件的稳定身份；空空如也就说明这一行定位不到事件。 */
   eventKey?: string
   eventName?: string
+  /**
+   * 这一批的**全部对象**（同一时刻可能同发几件事，例如非农 + 失业率 + 时薪）。
+   * 给了就用它；只取第一条会让管理者以为当时只播了一件事。
+   */
+  objects?: readonly string[]
   periodKey?: string
   /** 这一批的发布时刻（UTC ISO）。 */
   scheduledAt?: string
@@ -56,7 +61,7 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
   consensus?: string
 }>): CalendarBroadcastWorkLogContent {
   const located = typeof input.eventKey === 'string' && input.eventKey.trim() !== ''
-  const object = typeof input.eventName === 'string' && input.eventName.trim() !== '' ? input.eventName.trim() : undefined
+  const object = objectDisplayOf(input.objects, input.eventName)
   const period = periodDisplayOf(input.periodKey)
   const releasedOn = releaseDayDisplayOf(input.scheduledAt)
   const consensus = typeof input.consensus === 'string' && input.consensus.trim() !== ''
@@ -79,6 +84,19 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
         : `预期 ${consensus} · ${CALENDAR_BROADCAST_AWAITING}`
     })
   })
+}
+
+/**
+ * 对象：一条就用它的名字；多条按**发布顺序**并列，放不下写「首条等 N 条」。
+ * 不拆成多行——一条播报行就是一次播报。
+ */
+function objectDisplayOf(objects: readonly string[] | undefined, single: string | undefined): string | undefined {
+  const names = (objects ?? (single === undefined ? [] : [single]))
+    .map((name) => name.trim())
+    .filter((name) => name !== '')
+  if (names.length === 0) return undefined
+  if (names.length <= 3) return names.join(' + ')
+  return `${names[0]} 等 ${names.length} 条`
 }
 
 /** `2026-11` → `2026-11 期`；说不出来的期次不给这一项。 */
