@@ -300,6 +300,27 @@ describe('分段问答（Q0–Q8）', () => {
     expect(JSON.parse(String(rejected.payload_json)).summary).toBe('未发送 · 判断不能出稿')
   })
 
+  it('Q0 问句写清初判两条：爆点＋钱上的价值（断唯一句）', () => {
+    // 用户 2026-12-11：初判就是这一关；问句不写清这两条，它不知道该判什么。
+    expect(GATE_QUESTION).toContain('有没有一个让人想点开的点')
+    expect(GATE_QUESTION).toContain('钱上的价值')
+    // 判据不变：仍只认一个「能」字（不读散文）。
+    expect(GATE_QUESTION).toContain('只回一个「能」字')
+  })
+
+  it('初判说「不能：没有经济价值」：驳回、零投递、不建群，记录写 refused', async () => {
+    const { database, workLog } = seeded()
+    const workflow = createPostWorkflow({ workLog, now: () => 1_000 })
+    const { ctx, delivered, reported, askedOther } = context(['不能：没有经济价值'])
+    await workflow(ctx as never)
+    expect(delivered).toHaveLength(0)
+    expect(reported).toEqual([{ code: 'draft-rejected', detail: '不能：没有经济价值' }])
+    expect(askedOther).toHaveLength(0)
+    const row = database.prepare('select status, title_params_json from mi_work_log').get() as Record<string, unknown>
+    expect(row.status).toBe('refused')
+    expect((JSON.parse(String(row.title_params_json)) as { object: string }).object).toBe(`关于〈${title}〉的帖子`)
+  })
+
   it('标题空两次：incomplete，零投递', async () => {
     const { workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 1_000 })
