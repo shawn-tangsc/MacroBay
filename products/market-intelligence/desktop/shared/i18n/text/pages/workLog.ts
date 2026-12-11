@@ -3,7 +3,9 @@ export const workLogText = {
   'zh-CN': {
     title: {
       rat: { ruleTrigger: '市场状态 · {object}', aiAction: '子鼠 · 市场状态 · 动作' },
-      ox: { aiAction: '丑牛 · 日历播报 · 动作', webBackfill: '丑牛 · 网上取证 · 动作' },
+      // 播报单独一个带槽位的键：对象由播报那侧从这一批自己的事实给（`calendarBroadcastWorkLogContentOf`），
+      // 与取证、解读区分开——那只都用 `aiAction`，否则殿上分不清「播报」与「解读」（Chief 2026-12-11）。
+      ox: { aiAction: '丑牛 · 日历播报 · 动作', webBackfill: '丑牛 · 网上取证 · 动作', calendarBroadcast: '丑牛 · 日历播报 · {object}' },
       tiger: { ruleTrigger: '寅虎 · 恐惧贪婪 · 规则触发', aiAction: '寅虎 · 恐惧贪婪 · 动作' },
       // 对象 = 「日期 + 窗口」这句话：值由 `briefingWorkLogContent` 按这一期自己的语言填，词只在这里。
       rabbit: {
@@ -117,7 +119,7 @@ export const workLogText = {
   'en-US': {
     title: {
       rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · action' },
-      ox: { aiAction: 'Ox · Calendar broadcast · action', webBackfill: 'Ox · Web evidence · action' },
+      ox: { aiAction: 'Ox · Calendar broadcast · action', webBackfill: 'Ox · Web evidence · action', calendarBroadcast: 'Ox · Calendar broadcast · {object}' },
       tiger: { ruleTrigger: 'Tiger · Fear & greed · rule fired', aiAction: 'Tiger · Fear & greed · action' },
       rabbit: {
         aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}',

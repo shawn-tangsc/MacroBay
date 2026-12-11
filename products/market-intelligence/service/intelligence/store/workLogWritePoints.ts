@@ -173,8 +173,10 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     /** 这一行自己的状态与触发键：殿上的「对象 + 摘要」靠它们推导（Chief 2026-12-11）。 */
     status: string
     triggerKey?: string | null
+    /** 标题键的类别后缀；缺省 `.aiAction`（播报那一行传 `.calendarBroadcast`）。 */
+    titleKeySuffix?: string
   }>) {
-    const titleKey = titleKeyOf(input.actorKey, '.aiAction')
+    const titleKey = titleKeyOf(input.actorKey, input.titleKeySuffix ?? '.aiAction')
     /**
      * 殿上要能读出「对象 + 摘要」（Chief 2026-12-11）：原来这里是 `payload: {}`，列表只能显示裸类型。
      * 对象从**这一行自己的触发键**推（市场状态直接读那 12 条读者名），推不出写「对象未提供」；
@@ -203,7 +205,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
   }
 
   function appendAction(input: AppendActionInput): boolean {
-    const derived = baseOf({ ...input, status: input.status, triggerKey: input.triggerKey ?? null })
+    const derived = baseOf({ ...input, status: input.status, triggerKey: input.triggerKey ?? null, titleKeySuffix: input.titleKeySuffix })
     const titleKey = derived.titleKey
     if (titleKey === undefined) return false
     const base = {
@@ -323,6 +325,8 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     content?: WorkLogBriefingContent
     /** 已经写过也要再补一条 revision（只在「旧行内容为空」时用，见 `briefingSaved`）。 */
     appendRevision?: boolean
+    /** 标题键类别：播报那一行传 `.calendarBroadcast`，其余缺省。 */
+    titleKeySuffix?: string
   }>): boolean {
     try {
       if (entry.appendRevision !== true && hasWorkLogRow(database, entry.key)) return false
@@ -334,7 +338,8 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         recordedAt: entry.occurredAt,
         detailRef: entry.detailRef,
         ...(entry.content?.titleParams === undefined ? {} : { titleParams: entry.content.titleParams }),
-        ...(entry.content?.payload === undefined ? {} : { payload: entry.content.payload })
+        ...(entry.content?.payload === undefined ? {} : { payload: entry.content.payload }),
+        ...(entry.titleKeySuffix === undefined ? {} : { titleKeySuffix: entry.titleKeySuffix })
       })
     } catch (error) {
       console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey: entry.key, message: error instanceof Error ? error.message : String(error) })
@@ -395,6 +400,8 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
       detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
       ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }),
+      // 播报那一行用带 `{object}` 的标题（Chief 2026-12-11）；补记那一支没有对象，仍走 aiAction。
+      titleKeySuffix: '.calendarBroadcast',
       // 唯一的写路：内容也走 `businessRow` → `appendAction`，不新开写口。
       ...(entry.titleParams === undefined && entry.payload === undefined
         ? {} : { content: { ...(entry.titleParams === undefined ? {} : { titleParams: entry.titleParams }),

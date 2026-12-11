@@ -29,6 +29,11 @@ export type AppendActionInput = Readonly<{
   /** 调用方自己算好的标题参数与 payload（例如日报的日期/窗口/期号）：给了就**整块替换**推导值。 */
   titleParams?: Readonly<Record<string, string | number>>
   payload?: Readonly<Record<string, unknown>>
+  /**
+   * 用哪一类标题键（默认 `.aiAction`）。**只有播报那一行传 `.calendarBroadcast`**：
+   * 它带 `{object}` 槽位，殿上才读得出「播的是哪一场」；解读与取证仍用 aiAction。
+   */
+  titleKeySuffix?: string
 }>
 
 export type AppendAction = (input: AppendActionInput) => boolean

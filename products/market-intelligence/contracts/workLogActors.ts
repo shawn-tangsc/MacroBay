@@ -98,6 +98,9 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     eventKinds: ['ai-action', 'web-backfill'],
     titleKeys: [
       'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction',
+      // 播报那一行（W5）单独一个带槽位的键：对象 = 这一场发布（Chief 2026-12-11）。
+      // 取证与解读仍用上面的 aiAction——三行共用一个键，殿上就分不清「播报」与「解读」。
+      'pages.intelligence.portal.dashboard.workLog.title.ox.calendarBroadcast',
       // 上网取证（补共识 / 补时刻 / 补官网）：一次尝试一行，用户 2026-12-10 要求殿上看得见。
       'pages.intelligence.portal.dashboard.workLog.title.ox.webBackfill'
     ],
