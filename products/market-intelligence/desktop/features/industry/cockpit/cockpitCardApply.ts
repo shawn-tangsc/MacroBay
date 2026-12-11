@@ -9,6 +9,8 @@
  * 坐标与公式**逐字来自原型**（同 X0/X1/RAIL、同字号、同颜色类），所以只要喂同一批数，画出来就同一张图。
  * 颜色不在这里写十六进制：它们住在美术层的 `<style>` 里（`.ck-*`），这里只引类名。
  */
+import { shortClock } from './cockpitExtrasFormat'
+
 export type CockpitCardFlagKey = 'band' | 'price' | 'overhead'
 
 export type CockpitCardRender = Readonly<{
@@ -240,10 +242,8 @@ function drawOiCurve(root: HTMLElement, series: readonly number[] | null, labels
    * 时间刻度只标**首末两个**，格式 `12-08 20:49`（去掉年份与时区，时区在卡头写一次）。
    * 三个标签会互相压（用户 2026-12-09 真机：`2026-12-08 20:49 GMT+8` 叠成一团）。
    */
-  const short = (label: string): string => {
-    const match = label.match(/(\d{2})-(\d{2}).*?(\d{2}:\d{2})/)
-    return match === null ? label : `${match[1]}-${match[2]} ${match[3]}`
-  }
+  // 去年份与时区用共享的 `shortClock`：自己再写一份正则，就会把「2026-12」印成「26-12」。
+  const short = shortClock
   const timeMarks = labels === null || labels === undefined || labels.length < 2
     ? ''
     : `<text x="${x0.toFixed(1)}" y="${COCKPIT_CHART_LAYOUT.time.baseline}" class="ck-oi-time" data-cockpit-oi-time="1">${short(labels[0]!)}</text>`

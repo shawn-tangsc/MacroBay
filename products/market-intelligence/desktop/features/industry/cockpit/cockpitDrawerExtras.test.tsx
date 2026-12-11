@@ -345,6 +345,16 @@ describe('第 ⑨ 段 · 清算热力图', () => {
     }
   }
 
+  /** 用户 2026-12-11 真机：轴上印出 `26-12 21:30`——完整时刻被正则截成了「年-月」。 */
+  it('横轴时刻认完整时间戳：印 12-11 21:30，不印 26-12', async () => {
+    const host = await mount({ extras: readableHeatmap })
+    const ticks = [...host.querySelectorAll('[data-time-tick]')].map((node) => node.textContent ?? '')
+    for (const tick of ticks) {
+      expect(tick).toMatch(/^\d{2}-\d{2} \d{2}:\d{2}$/)
+      expect(tick, `年份被当成了月份：${tick}`).not.toMatch(/^26-12/)
+    }
+  })
+
   it('画成格子、三档都出现，图内标「估算 · 非交易所强平数据」', async () => {
     const host = await mount({ extras: heatmapExtras })
     const chart = host.querySelector('[data-cockpit-extras="liquidation-heatmap"]')

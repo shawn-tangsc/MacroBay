@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { CockpitExtraProps } from './cockpitExtraData'
 import type { CockpitDrawerText } from './cockpitText'
-import { usd } from './cockpitExtrasFormat'
+import { shortClock, usd } from './cockpitExtrasFormat'
 
 /**
  * ⑨ 清算热力图：价位 × 时间，颜色深＝该价位那一刻堆的待清算金额大。
@@ -241,7 +241,7 @@ function LiquidationHeatmap({ value, text, formatTime, quote }: Readonly<{
             <text key={`x-${columnIndex}`} x={pad.left + columnIndex * cellW + cellW / 2}
               y={height - 8} textAnchor="middle" className="mi-cockpit-drawer__heat-axis"
               data-time-tick={columnIndex}>
-              {formatTime(bucketAt[columnIndex]!, 'minute')}
+              {shortClock(formatTime(bucketAt[columnIndex]!, 'minute'))}
             </text>
           ))}
           <text x={width - pad.right} y={pad.top + 4} textAnchor="end"

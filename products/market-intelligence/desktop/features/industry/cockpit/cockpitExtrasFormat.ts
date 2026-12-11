@@ -33,6 +33,10 @@ export function stateLine<T>(state: CockpitExtraState<readonly T[]>, text: Cockp
  * 认不出形状就原样返回，不猜。
  */
 export function shortClock(formatted: string): string {
-  const match = formatted.match(/(\d{2})-(\d{2}).*?(\d{2}:\d{2})/)
-  return match === null ? formatted : `${match[1]}-${match[2]} ${match[3]}`
+  // 先认带年份的完整时刻（`2026-12-11 21:30 GMT+8`）：不加这一步，正则会把「2026-12」的前两位
+  // 当成月份，轴上印出 `26-12 21:30`（用户 2026-12-11 真机看到的正是这个）。
+  const full = formatted.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/)
+  if (full !== null) return `${full[2]}-${full[3]} ${full[4]}`
+  const short = formatted.match(/(\d{2})-(\d{2}).*?(\d{2}:\d{2})/)
+  return short === null ? formatted : `${short[1]}-${short[2]} ${short[3]}`
 }

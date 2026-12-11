@@ -1,5 +1,7 @@
 import { cockpitPriceRuler, cockpitRiskReading } from '../../../../contracts/cockpitRisk'
 import { footprintDensityPolicy } from '../../../../contracts/footprintDensity'
+import { cockpitCardPolicy } from './cockpitCardPolicy'
+import { cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from './cockpitDialMath'
 import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
 import type { LiquidationMapReferenceResult } from '../../../../contracts/liquidationMapReference'
 import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
@@ -93,21 +95,9 @@ export type CockpitCardInputs = Readonly<{
   quote?: Readonly<{ price: number }>
 }>
 
-/** 左/右小表 180° 面、中表 270° 弧：量程都写在这里一处。 */
-export const cockpitCardPolicy = Object.freeze({
-  /**
-   * 左表：持仓 24 小时变化的量程 ±1%（180° 面 → 90°/1%）。
-   * 这个数不是拍的：原型里 +0.45% 的针停在 40.50°，正是 0.45 × 90。
-   */
-  flowRangePct: 1,
-  /**
-   * 中表量程的**下限**（2026-12-10 改）：真正用的量程由 `cockpitRiskRange` 按当天两侧距离算，
-   * 至少 ±2%。写死 ±2% 时 −2.49% 会把绿针顶在端点，读起来像「多头绝对安全」——那是量程造成的假象。
-   */
-  riskRangePct: 2,
-  /** 「24 小时前」在 15 分钟序列里的位置：24 小时 = 96 格。 */
-  barsPerDay: 96
-})
+// 量程与角度各住在自己的模块里（本文件已到体积线）；这里只做转出，老调用点不用改。
+export { cockpitCardPolicy } from './cockpitCardPolicy'
+export { cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from './cockpitDialMath'
 
 /**
  * 从宿主那四份状态里取出卡面要的输入（2026-12-09）。
@@ -131,8 +121,14 @@ export function cockpitCardInputs(from: Readonly<{
   const change24hPct = from.positioning?.state === 'available'
     ? (asset === 'eth' ? from.positioning.changeEth?.h24Pct : from.positioning.changeBtc?.h24Pct)
     : undefined
+  /**
+   * 序列一律按时间**升序**（用户 2026-12-11：走势图左 21:30、右 21:15，时间反了）。
+   * 排序放在取输入这一处：曲线、x 轴首末时刻、「最新一点/最旧一点」都从这里出去，
+   * 谁都不许假定来源顺序——来源一换方向，卡面就会把最老的一点当现值。
+   */
   const positioningSeries = from.positioning?.state === 'available'
-    ? (asset === 'eth' ? from.positioning.eth : from.positioning.btc)
+    ? [...(asset === 'eth' ? from.positioning.eth : from.positioning.btc)]
+      .sort((left, right) => Date.parse(left.observedAt) - Date.parse(right.observedAt))
     : undefined
   const fundingSeries = from.funding?.state === 'available' || from.funding?.state === 'partial'
     ? (asset === 'eth' ? from.funding.eth : from.funding.btc)
@@ -219,8 +215,8 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
      */
     center: Object.freeze({
       ...(bothSides ? { downPct: risk!.distancePct!, upPct: risk!.overheadPct! } : {}),
-      downAngle: bothSides ? percentAngle(-Math.abs(risk!.distancePct!), riskRangePct, 135) : null,
-      upAngle: bothSides ? percentAngle(Math.abs(risk!.overheadPct!), riskRangePct, 135) : null,
+      downAngle: bothSides ? riskSideAngle(-Math.abs(risk!.distancePct!), riskRangePct) : null,
+      upAngle: bothSides ? riskSideAngle(Math.abs(risk!.overheadPct!), riskRangePct) : null,
       /** 这一次实际用的量程（两侧对称）：针与刻度都按它画，读者据此判断「顶到端点是真到端」。 */
       rangePct: riskRangePct,
       hasLiquidation: bothSides
@@ -257,33 +253,9 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
   })
 }
 
-/**
- * 中表量程（2026-12-10）：取两侧距离绝对值的最大值，向上取整到整数档，最小 ±2%、最大 ±20%。
- *
- * 用户看 −2.49% / +1.94% 时说「多头绝对安全、空头绝对危险」——因为旧量程写死 ±2%，
- * −2.49% 超出后被钳在端点。量程跟着数据走，针才落在弧内、方向才读得对；
- * 真的超过 20% 属于异常（清算档位离现价太远），仍按 20% 封顶并钳在端点。
- */
-export function cockpitRiskRange(downPct: number | undefined, upPct: number | undefined): number {
-  const peak = Math.max(Math.abs(downPct ?? 0), Math.abs(upPct ?? 0))
-  if (!Number.isFinite(peak) || peak <= cockpitCardPolicy.riskRangePct) return cockpitCardPolicy.riskRangePct
-  return Math.min(20, Math.ceil(peak))
-}
 
-/** 百分比 → 角度：`±range` 映射到 `±sweep`（默认 90°，即 180° 面）。 */
-export function percentAngle(percent: number | undefined, range: number, sweep = 90): number | null {
-  if (percent === undefined || !Number.isFinite(percent) || !(range > 0)) return null
-  return Math.max(-sweep, Math.min(sweep, (percent / range) * sweep))
-}
 
-/** 名义额在近 7 日区间里的位置 → 右表角度：最小 −90°、最大 +90°。 */
-export function levelAngle(value: number | undefined, levels: readonly number[]): number | null {
-  if (value === undefined || !Number.isFinite(value) || levels.length < 2) return null
-  const low = Math.min(...levels)
-  const high = Math.max(...levels)
-  if (!(high > low)) return null
-  return Math.max(-90, Math.min(90, ((value - low) / (high - low) * 2 - 1) * 90))
-}
+
 
 /**
  * 三条线画**宿主的整个 7 天窗口**（原型就是 168 个点）。曾截成末 60 点：卡面那张图的横轴

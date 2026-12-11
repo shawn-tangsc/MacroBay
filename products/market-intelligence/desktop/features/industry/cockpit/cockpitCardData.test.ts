@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { cockpitCardInputs, cockpitRiskRange, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
+import { cockpitCardInputs, cockpitRiskRange, riskSideAngle, cockpitCardView, levelAngle, percentAngle, cockpitCardPolicy, cockpitRenderFromView, significantPercent } from './cockpitCardData'
 import { staticCockpitRender } from './cockpitStaticRender'
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 import type { CockpitCardText } from './cockpitText'
@@ -127,6 +127,80 @@ describe('卡面读数', () => {
       ]
     })
     expect(view.funding.ratePercent8h).toBeCloseTo(-0.0021, 6)
+  })
+})
+
+/**
+ * ETH 卡面四处不自洽（用户 2026-12-11 报）。这组用例把「同一事实只有一个数」钉在 view 这一层：
+ * 中表两条百分比与价位尺三面旗必须由同一个 `risk` 推出，谁也不许另算一份。
+ */
+describe('同一事实一个数：中表百分比与价位尺旗位互相印证', () => {
+  // 用 ETH（档宽 20）：档位并带后下带上沿 1,441、上方墙 1,516，与真机那组同量级。
+  const viewOf = (price: number, bands: readonly Readonly<{ price: number; notionalUsd: number }>[]) => cockpitCardView({
+    asset: 'eth',
+    quote: { price },
+    liquidation: {
+      state: 'available', asOf: '2026-12-11T00:00:00.000Z', asset: 'eth',
+      lastPrice: price, rangeLow: 1_200, rangeHigh: 1_700, notionalUnit: 'usd', estimated: true, levels: bands
+    }
+  })
+
+  it('两处百分比由同一个 risk 推出：旗位反算的距离与读数一致', () => {
+    const view = viewOf(1_448, [{ price: 1_431, notionalUsd: 1e8 }, { price: 1_526, notionalUsd: 2e8 }])
+    const priceFlag = view.rail!.flags.find((flag) => flag.key === 'price')!
+    const bandFlag = view.rail!.flags.find((flag) => flag.key === 'band')!
+    const overheadFlag = view.rail!.flags.find((flag) => flag.key === 'overhead')!
+    const downFromFlags = Math.abs(((bandFlag.price - priceFlag.price) / priceFlag.price) * 100)
+    const upFromFlags = ((overheadFlag.price - priceFlag.price) / priceFlag.price) * 100
+    expect(view.center.downPct!).toBeCloseTo(downFromFlags, 2)
+    expect(view.center.upPct!).toBeCloseTo(upFromFlags, 2)
+  })
+
+  it('针向：距离 0 落在该侧红色端点，越远越靠中间（旧版正好反了）', () => {
+    // 两侧各占一半：负数＝下方（打多头）那一侧、正数＝上方那一侧；距离 0 落在该侧端点。
+    expect(riskSideAngle(-0.000001, 3)).toBeCloseTo(-135, 3)
+    expect(riskSideAngle(-3, 3)).toBeCloseTo(0, 6)
+    expect(riskSideAngle(0, 3)).toBeCloseTo(135, 6)
+    expect(riskSideAngle(3, 3)).toBeCloseTo(0, 6)
+    // 用户真机那组：−0.46% / +4.37%，量程 5 → 绿针在左侧靠端点、红针靠中间。
+    expect(riskSideAngle(-0.46, 5)).toBeCloseTo(-122.58, 1)
+    expect(riskSideAngle(4.37, 5)).toBeCloseTo(17.01, 1)
+  })
+
+  it('走势图横轴按时间升序：来源倒序也翻正，最新一点才是右表读数', () => {
+    const descending = [
+      { observedAt: '2026-12-11T21:30:00.000Z', notionalUsd: 3.82e9 },
+      { observedAt: '2026-12-11T21:15:00.000Z', notionalUsd: 3.7e9 }
+    ]
+    const inputs = cockpitCardInputs({
+      asset: 'btc',
+      positioning: {
+        state: 'available', window: '7d', btc: descending, eth: descending,
+        hints: [], hiddenHits: 0, signal: { state: 'hidden' }, onReload: () => undefined
+      }
+    })
+    const view = cockpitCardView(inputs)
+    expect(view.right.seriesAt![0]!).toBe('2026-12-11T21:15:00.000Z')
+    expect(view.right.seriesAt!.at(-1)!).toBe('2026-12-11T21:30:00.000Z')
+    expect(view.right.notionalUsd).toBe(3.82e9)
+  })
+})
+
+describe('多空比三条各取各的序列（不许两处引用同一份）', () => {
+  it('三条不同的序列 → 三个不同的数', () => {
+    const series = (base: number) => [{ observedAt: '2026-12-11T00:00:00.000Z', ratio: base }]
+    const view = cockpitCardView({
+      asset: 'btc',
+      ratio: {
+        state: 'available', asOf: '2026-12-11T00:00:00.000Z', asset: 'btc',
+        barMs: 3_600_000, windowMs: 604_800_000,
+        points: { topAccounts: series(2.81), allAccounts: series(1.82), topPositions: series(1.64) }
+      }
+    })
+    expect(view.ratios.topAccounts).toBe(2.81)
+    expect(view.ratios.allAccounts).toBe(1.82)
+    expect(view.ratios.topPositions).toBe(1.64)
+    expect(new Set([view.ratios.topAccounts, view.ratios.allAccounts, view.ratios.topPositions]).size).toBe(3)
   })
 })
 
