@@ -73,8 +73,6 @@ import {
 import {ProviderConnectionCheckDrawer} from './ProviderConnectionCheckDrawer'
 import {ProviderModelSyncDrawer} from './ProviderModelSyncDrawer'
 
-import {AgentPage} from './agents/AgentPage'
-import {AssistantPage} from './assistants/AssistantPage'
 import {resolveLiveText} from './liveText'
 import {useLiveNotice} from './useLiveNotice'
 

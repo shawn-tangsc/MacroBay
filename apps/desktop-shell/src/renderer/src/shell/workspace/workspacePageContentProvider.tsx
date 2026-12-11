@@ -6,8 +6,7 @@ import type { AppLanguage, AppSettings, AppSettingsPatch } from '@platform/setti
 import { LoadingState } from '@platform/ui/components/loading'
 import { productMenuEntries, productSettingsEntries } from '@products/generated/shellRegistry'
 import { platformText } from '../../i18n/platformText'
-import { AgentPage } from '../agents/AgentPage'
-import { AssistantPage } from '../assistants/AssistantPage'
+import { AgentPage, AssistantPage } from '../pages/lazyShellPages'
 import { isBuiltInSettingsPanelId } from '../navigation/builtInNavEntries'
 import {
   findProductMenuEntry,

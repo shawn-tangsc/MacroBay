@@ -230,6 +230,8 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
     const harness = createDetachedPageHarness()
     const view = await renderPageWindow(harness)
 
+    // 智能体页改成懒加载：等那一块落下来（加载期是 StateView.loading，不是占位壳）
+    await vi.waitFor(() => expect(view.querySelector('section.agent-page') ?? null).not.toBeNull(), { timeout: 5000 })
     // 真实正文：`AgentPage` 自己的根节点（占位壳只会给 data-page-body-status / data-page-missing）
     expect(view.querySelector('section.agent-page')).not.toBeNull()
     expect(view.querySelector('[data-page-body="agents"]')).not.toBeNull()
@@ -247,7 +249,7 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
   it('② one controlled increment after detach updates the page-window DOM without unmounting the body', async () => {
     const harness = createDetachedPageHarness()
     const view = await renderPageWindow(harness)
-    expect(view.textContent ?? '').toContain('Research session')
+    await vi.waitFor(() => expect(view.textContent ?? '').toContain('Research session'), { timeout: 5000 })
     expect(view.textContent ?? '').not.toContain('Realtime detached session')
 
     // 受控增量 ①：Main 推送新的 agent 状态（`agents.onStateChanged`）⇒ 页窗 DOM 就地更新
