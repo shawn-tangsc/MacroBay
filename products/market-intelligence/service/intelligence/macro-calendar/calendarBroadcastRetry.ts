@@ -115,6 +115,8 @@ export async function retryCalendarBroadcastBatch(
       scheduledAt: candidate.scheduledAt,
       ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
       items: candidate.items.map((item) => item.title),
+      // 殿上 object 只放指标名：国家是这一批的属性，不塞进对象格（用户 2026-12-11）。
+      objectNames: candidate.items.map((item) => item.objectName ?? item.title),
       workLogFacts: workLogFactsOf(candidate.items),
       itemKeys: candidate.items.map((item) => item.eventKey),
       summary: candidate.items.map((item) => item.title).join(' · '),

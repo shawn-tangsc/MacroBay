@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createWorkLogStore } from '../store/workLogStore'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
-import { createCalendarBroadcastLog } from './calendarBroadcastLog'
-import { calendarBroadcastWorkLogContentOf } from './calendarBroadcastWorkLogContent'
+import { wireCalendarBroadcastWorkLog } from './calendarBroadcastWorkLogWiring'
 
 /**
  * 播报行不许是空 `{}`（用户 2026-12-11，殿上只有打卡没有内容）。
@@ -34,34 +33,62 @@ describe('W5 播报行：对象与摘要落进 title_params/payload', () => {
   /**
    * **记录行的期次与预期要能到内容模块**（2026-12-11 补）：之前调用点只传事件名与发布时刻，
    * 于是 `period` 永远空、摘要永远是「机构预期未取到」。判据：有预期时摘要写得出「预期 X · 待公布」。
-   * 红证：把 `calendarReadings` 里那两行透传去掉 → 摘要退回「机构预期未取到」。
+   * 红证：把接线里那两行透传去掉 → 摘要退回「机构预期未取到」。
    */
   it('记录行带着期次与预期 → 摘要写「预期 X · 待公布」，期次单独一个参数', () => {
     const database = new DatabaseSync(':memory:')
     createWorkLogStore(database)
     const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
     const calendar = new DatabaseSync(':memory:')
-    const log = createCalendarBroadcastLog(calendar, (row) => {
-      const content = calendarBroadcastWorkLogContentOf({
-        ...(row.itemKeys?.[0] === undefined ? {} : { eventKey: row.itemKeys[0] }),
-        ...(row.items[0] === undefined ? {} : { eventName: row.items[0] }),
-        ...(row.periodKey === undefined ? {} : { periodKey: row.periodKey }),
-        ...(row.consensus === undefined ? {} : { consensus: row.consensus }),
-        scheduledAt: row.scheduledAt
-      })
-      write.broadcastSaved({ batchId: row.batchId, occurredAt: row.submittedAt,
-        titleParams: content.titleParams, payload: content.payload })
+    wireCalendarBroadcastWorkLog({ database: calendar, workLogWrites: write }).log.record({
+      id: 'auto:2', trigger: 'auto', slot: '10min', scheduledAt: '2026-12-10T13:30:00.000Z',
+      items: ['CPI 年率 · 美国'], objectNames: ['CPI 年率'], summary: 'CPI 年率 · 美国 · 10 分钟后',
+      submit: { state: 'delivered' }, submittedAt: '2026-12-10T13:20:00.000Z', itemKeys: ['event-1'],
+      workLogFacts: { periodKey: '2026-11', consensus: '3.7%' }
     })
-    log.record({ id: 'auto:2', trigger: 'auto', slot: '10min', scheduledAt: '2026-12-10T13:30:00.000Z',
-      items: ['CPI 年率 · 美国'], summary: 'CPI 年率 · 美国 · 10 分钟后', submit: { state: 'delivered' },
-      submittedAt: '2026-12-10T13:20:00.000Z', itemKeys: ['event-1'], periodKey: '2026-11',
-      consensus: '3.7%' })
     const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as
       { title_params_json: string; payload_json: string }
     expect(JSON.parse(row.title_params_json)).toMatchObject({
-      trigger: 'calendar-broadcast', object: 'CPI 年率 · 美国', period: '2026-11 期', releasedOn: '12-10 发布'
+      trigger: 'calendar-broadcast', object: 'CPI 年率', period: '2026-11 期', releasedOn: '12-10 发布'
     })
     expect(JSON.parse(row.payload_json)).toMatchObject({ summary: '预期 3.7% · 待公布' })
     database.close(); calendar.close()
+  })
+
+  /**
+   * **`object` 只放指标名**（用户 2026-12-11）：国家是这一批的属性，不进对象格。
+   * 判据：`items` 是带国家的展示名时，`object` 里仍不出现国家；多条超过 3 条写「首条 等 N 条」。
+   * 红证：把内容模块里的 `objectNames ?? items` 改回只用 `items` → 本用例红（对象里带「· 美国」）。
+   */
+  it('object 不带国家：≤3 条写「A + B」，超过写「首条 等 N 条」（N = 本批实际条数）', () => {
+    const database = new DatabaseSync(':memory:')
+    createWorkLogStore(database)
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const calendar = new DatabaseSync(':memory:')
+    const wired = wireCalendarBroadcastWorkLog({ database: calendar, workLogWrites: write })
+    const items = ['核心 PPI 年率', '核心 PPI 月率', 'PPI 年率', 'PPI 月率', '纽约联储制造业']
+    wired.log.record({
+      id: 'auto:3', trigger: 'auto', slot: '24h', scheduledAt: '2026-12-15T13:30:00.000Z',
+      items: items.map((name) => `${name} · 美国`), objectNames: items,
+      summary: '…', submit: { state: 'delivered' }, submittedAt: '2026-12-11T11:22:15.780Z'
+    })
+    const row = database.prepare('select title_params_json from mi_work_log').get() as { title_params_json: string }
+    const params = JSON.parse(row.title_params_json) as { object: string }
+    expect(params.object).toBe('核心 PPI 年率 等 5 条')
+    expect(params.object).not.toContain('美国')
+
+    // 三条以内并列，不写「等 N 条」。
+    const small = new DatabaseSync(':memory:')
+    createWorkLogStore(small)
+    const smallWrite = createWorkLogWritePoints({ database: small, workLog: createWorkLogStore(small) })
+    const smallCalendar = new DatabaseSync(':memory:')
+    wireCalendarBroadcastWorkLog({ database: smallCalendar, workLogWrites: smallWrite }).log.record({
+      id: 'auto:4', trigger: 'auto', slot: '24h', scheduledAt: '2026-12-15T13:30:00.000Z',
+      items: ['核心 PPI 年率 · 美国', '核心 PPI 月率 · 美国'], objectNames: ['核心 PPI 年率', '核心 PPI 月率'],
+      summary: '…', submit: { state: 'delivered' }, submittedAt: '2026-12-11T11:22:15.780Z'
+    })
+    const smallRow = small.prepare('select title_params_json from mi_work_log').get() as { title_params_json: string }
+    expect((JSON.parse(smallRow.title_params_json) as { object: string }).object).toBe('核心 PPI 年率 + 核心 PPI 月率')
+    database.close(); calendar.close(); small.close(); smallCalendar.close()
   })
 })

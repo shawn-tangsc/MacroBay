@@ -33,7 +33,7 @@ import { createMacroCalendarInterpretationService, type MacroCalendarInterpretat
 import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { createDayTypeSourceReader, registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
 import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
-import { calendarBroadcastReadout, createCalendarBroadcastLog, type CalendarBroadcastReadout } from '../intelligence/macro-calendar/calendarBroadcastLog'
+import { calendarBroadcastReadout, type CalendarBroadcastReadout } from '../intelligence/macro-calendar/calendarBroadcastLog'
 import {
   retryCalendarBroadcastBatch, type CalendarBroadcastRetryResult, type CalendarBroadcastRetryTarget
 } from '../intelligence/macro-calendar/calendarBroadcastRetry'
@@ -44,7 +44,7 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
 import type { CalendarReminderSettingsStore } from '../intelligence/macro-calendar/calendarEventReminderSettingsStore'
 
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
-import { calendarBroadcastWorkLogContentOfRecordedRow } from '../intelligence/macro-calendar/calendarBroadcastWorkLogContent'
+import { wireCalendarBroadcastWorkLog } from '../intelligence/macro-calendar/calendarBroadcastWorkLogWiring'
 import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '../intelligence/release-lookup/releaseValueLookupPort'
 import { wireWebMetadataAnalyst } from './calendarWebMetadata'
 import type { CalendarReleaseValueLookup } from '../intelligence/release-lookup/calendarReleaseValueLookup'
@@ -358,21 +358,14 @@ export function wireCalendarReadings(input: Readonly<{
       .catch(() => undefined)
   })
   // W5：播报先落日历库，再补殿上一行（跨库事后补；写日志失败不许影响播报）。
-  const workLogWrites = input.intelligenceModule.marketAnalysisRuntime.repository.workLogWrites
-  const broadcastLog = createCalendarBroadcastLog(input.database, (row) => {
-    const content = calendarBroadcastWorkLogContentOfRecordedRow(row) // 字段与拼法只在内容模块一处
-    workLogWrites.broadcastSaved({ batchId: row.batchId, occurredAt: row.submittedAt,
-      ...(row.failureCode === undefined ? {} : { failureCode: row.failureCode }),
-      titleParams: content.titleParams, payload: content.payload })
+  // 实时那一跳与启动对账在同一处装配：两处必须落在同一个 `work_key` 上（否则同一批两行）。
+  const { log: broadcastLog, backfill: backfillBroadcastWorkLog } = wireCalendarBroadcastWorkLog({
+    database: input.database,
+    workLogWrites: input.intelligenceModule.marketAnalysisRuntime.repository.workLogWrites
   })
   // W5 启动对账：日历库里已经有行、殿上还缺的补一次（幂等；失败不影响日历）。
   try {
-    // 窗口是显式参数（50 条），扫到边界会留 MI_WORK_LOG_BACKFILL_WINDOW_REACHED。
-    const recent = broadcastLog.list()
-    workLogWrites.backfillBusinessRows('broadcast', recent.map((row) => ({
-      key: row.id, occurredAt: row.submittedAt,
-      ...(row.failureCode === undefined ? {} : { failureCode: row.failureCode })
-    })), { limit: 50, scanned: recent.length, oldestAt: recent.at(-1)?.submittedAt ?? null })
+    backfillBroadcastWorkLog()
   } catch {
     // 补记是记录：读不到就下一次启动再补，不阻断日历装配。
   }

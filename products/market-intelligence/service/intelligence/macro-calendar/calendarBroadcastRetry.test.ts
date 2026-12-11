@@ -19,6 +19,8 @@ const nowIso = '2026-12-11T12:50:00.000Z' // 事件 40 分钟后：1h 那一档�
 
 function row(over: Partial<CalendarBroadcastLogRow> & Pick<CalendarBroadcastLogRow, 'id'>): CalendarBroadcastLogRow {
   return {
+    // 夹具里的 id 就是批身份（没有状态尾巴）；真库里 `batchId` 由记录模块从 id 剥出来。
+    batchId: over.id,
     trigger: 'auto', slot: '1h', scheduledAt, items: ['美国 非农就业'], itemCount: 1,
     summary: '美国 非农就业', submitState: 'failed', failureCode: 'missed-window',
     submittedAt: '2026-12-10T13:30:00.000Z', attempt: 1, ...over

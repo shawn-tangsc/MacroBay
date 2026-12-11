@@ -115,6 +115,12 @@ export type CalendarBroadcastLogWrite = Readonly<{
   importanceTier?: CalendarBroadcastImportanceTier
   /** 对象的机读身份（`eventKey|periodKey`）；`items` 是给人看的名字，两者不互相顶替。 */
   itemKeys?: readonly string[]
+  /**
+   * 每条的**纯指标名**（不带国家）：殿上那一行的 `object` 只放指标名（用户 2026-12-11）。
+   * 要**落到 `object_names_json`**：启动对账会重读这一行，纯名字只在内存里给一次的话，
+   * 补记出来的那一行又会把国家拼进 `object`。`items` 仍带国家（手机那行要「美国 非农就业」）。
+   */
+  objectNames?: readonly string[]
   /** 期次与机构预期（2026-12-11）：殿上那一行要用，取值只在播报那一刻。 */
   periodKey?: string
   consensus?: string
@@ -130,6 +136,12 @@ export type CalendarBroadcastLogWrite = Readonly<{
 
 export type CalendarBroadcastLogRow = Readonly<{
   id: string
+  /**
+   * 这一批的**批 id**（不含尝试状态后缀）：对账按它找「同一批」。
+   * 不许拿 `id` 当批 id——`id` 是「批 id + 提交状态」，拿它当批 id 会让同一批在殿上多出一行
+   * （2026-12-11 真库：同一批一条有参数、一条空 `{}`）。
+   */
+  batchId: string
   trigger: 'manual' | 'auto'
   slot: CalendarBroadcastTier
   scheduledAt: string
@@ -144,6 +156,8 @@ export type CalendarBroadcastLogRow = Readonly<{
   /** 以下六项为 null/缺省＝**没记**（老行），读侧不许补一个看起来像结论的值。 */
   importanceTier?: CalendarBroadcastImportanceTier
   itemKeys?: readonly string[]
+  /** 纯指标名（不带国家）：殿上 `object` 只认它；缺省＝老行没记，由内容模块退回 `items`。 */
+  objectNames?: readonly string[]
   deliveryRefs?: readonly Readonly<{ channel: string; ref?: string; at?: string }>[]
   gapCode?: CalendarBroadcastGapCode
   retryOf?: string
@@ -166,6 +180,8 @@ const createSql = `create table if not exists ${calendarBroadcastLogPolicy.table
   -- 以下六列为 2026-12-09 新增：全部**可空、无默认**——老行读出来是「没记」，不是编一个值。
   importance_tier text check(importance_tier is null or importance_tier in ('all','high','medium+')),
   item_keys_json text,
+  -- 纯指标名（不带国家，2026-12-11）：殿上 object 只认它；对账跨进程也要读得到，所以得落库。
+  object_names_json text,
   delivery_refs_json text,
   gap_code text check(gap_code is null or gap_code in ('calendar-unavailable','source-disabled')),
   retry_of_id text,
@@ -200,6 +216,8 @@ export function createCalendarBroadcastLog(
     items: readonly string[]
     scheduledAt: string
     itemKeys?: readonly string[]
+    /** 纯指标名（不带国家）：殿上 `object` 只从这里取；缺省时退回 `items`。 */
+    objectNames?: readonly string[]
     periodKey?: string
     consensus?: string
   }>) => void
@@ -226,6 +244,8 @@ export function createCalendarBroadcastLog(
     // 2026-12-09：档位、对象键、通道回执、0 条的两种事实、重发链。可空无默认，老行即「没记」。
     addColumn('importance_tier', 'importance_tier text')
     addColumn('item_keys_json', 'item_keys_json text')
+    // 2026-12-11：殿上 object 只放指标名——纯名字要能跨进程读到（启动对账会重读这一行）。
+    addColumn('object_names_json', 'object_names_json text')
     addColumn('delivery_refs_json', 'delivery_refs_json text')
     addColumn('gap_code', 'gap_code text')
     addColumn('retry_of_id', 'retry_of_id text')
@@ -245,6 +265,8 @@ export function createCalendarBroadcastLog(
             : 'submitted'
     return {
       id: String(raw.id),
+      // `id` 的尾巴是我们自己写的「提交状态（+ 第几次尝试）」；批身份只到尾巴之前。
+      batchId: String(raw.id).replace(/(?::(?:delivered|submitted|partial|failed|skipped)(?:#\d+)?)$/u, ''),
       trigger: String(raw.trigger) === 'manual' ? 'manual' as const : 'auto' as const,
       slot: tierOf(String(raw.slot)),
       scheduledAt: String(raw.scheduled_at),
@@ -260,6 +282,8 @@ export function createCalendarBroadcastLog(
       ...(raw.importance_tier === null || raw.importance_tier === undefined
         ? {} : { importanceTier: String(raw.importance_tier) as CalendarBroadcastImportanceTier }),
       ...(readJsonArray(raw.item_keys_json) === undefined ? {} : { itemKeys: readJsonArray(raw.item_keys_json)! as readonly string[] }),
+      // 老行没有这一列：缺省即「没记」，读侧不补名字、由内容模块退回 `items`。
+      ...(readJsonArray(raw.object_names_json) === undefined ? {} : { objectNames: readJsonArray(raw.object_names_json)! as readonly string[] }),
       ...(readJsonArray(raw.delivery_refs_json) === undefined
         ? {} : { deliveryRefs: readJsonArray(raw.delivery_refs_json)! as readonly Readonly<{ channel: string; ref?: string; at?: string }>[] }),
       ...(raw.gap_code === null || raw.gap_code === undefined ? {} : { gapCode: String(raw.gap_code) as CalendarBroadcastGapCode }),
@@ -273,8 +297,8 @@ export function createCalendarBroadcastLog(
     // 殿上那一栏只认真发出去的：`submitted` / `partial`（含老名字 `delivered`）；失败与「没该发」不冒充已发布。
     const where = state === 'delivered' ? "where submit_state in ('delivered','submitted','partial')" : ''
     const rows = database.prepare(`select id, trigger, slot, scheduled_at, country_code, item_count, objects,
-        summary, submit_state, failure_code, submitted_at, importance_tier, item_keys_json, delivery_refs_json,
-        gap_code, retry_of_id, attempt
+        summary, submit_state, failure_code, submitted_at, importance_tier, item_keys_json, object_names_json,
+        delivery_refs_json, gap_code, retry_of_id, attempt
       from ${calendarBroadcastLogPolicy.table} ${where}
       order by submitted_at desc, id desc limit ?`).all(limit) as unknown as
       ReadonlyArray<Record<string, unknown>>
@@ -302,14 +326,15 @@ export function createCalendarBroadcastLog(
       const id = `${row.id}:${row.submit.state}${attempt > 1 ? `#${attempt}` : ''}`
       const inserted = database.prepare(`insert or ignore into ${calendarBroadcastLogPolicy.table}
         (id, trigger, slot, scheduled_at, country_code, item_count, objects, summary, submit_state, failure_code,
-         submitted_at, importance_tier, item_keys_json, delivery_refs_json, gap_code, retry_of_id, attempt)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+         submitted_at, importance_tier, item_keys_json, object_names_json, delivery_refs_json, gap_code, retry_of_id, attempt)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         id, row.trigger, row.slot, row.scheduledAt, row.countryCode ?? null,
         row.items.length, row.items.join('\n'), row.summary,
         row.submit.state === 'delivered' ? 'submitted' : row.submit.state,
         'failureCode' in row.submit ? (row.submit.failureCode ?? null) : null, row.submittedAt,
         row.importanceTier ?? null,
         row.itemKeys === undefined ? null : JSON.stringify(row.itemKeys),
+        row.objectNames === undefined ? null : JSON.stringify(row.objectNames),
         row.deliveryRefs === undefined ? null : JSON.stringify(row.deliveryRefs),
         row.gapCode ?? null,
         row.retryOf ?? null,
@@ -321,6 +346,7 @@ export function createCalendarBroadcastLog(
             batchId: row.id, submittedAt: row.submittedAt,
             items: row.items, scheduledAt: row.scheduledAt,
             ...(row.itemKeys === undefined ? {} : { itemKeys: row.itemKeys }),
+            ...(row.objectNames === undefined ? {} : { objectNames: row.objectNames }),
             ...(row.workLogFacts === undefined ? {} : { workLogFacts: row.workLogFacts }),
             ...(row.periodKey === undefined ? {} : { periodKey: row.periodKey }),
             ...(row.consensus === undefined ? {} : { consensus: row.consensus }),

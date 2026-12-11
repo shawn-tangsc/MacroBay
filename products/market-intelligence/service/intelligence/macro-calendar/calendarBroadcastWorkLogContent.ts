@@ -10,6 +10,8 @@
  *    实际值与方向属于 W8 解读行；历史播报行不许回填。
  * 4. 三处「没有」不互相顶替：事件名取不到 → 不给 `object`（渲染侧落既有的 `objectMissing` 键）；
  *    整条定位不到 → `eventLocated: false`；有事件但这次没内容 → 摘要就是不出现。
+ * 5. **`object` 只放指标名**（用户 2026-12-11）：国家是这一批的属性（`countryCode`），不进这一格；
+ *    同刻多件事 ≤3 条写 `A + B + C`，超过写 `A 等 N 条`（N = 本批实际条数，不是截断后的条数）。
  */
 
 /** 这一行是哪一类动作（固定枚举值，渲染侧据此选标题键）。 */
@@ -52,6 +54,7 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
   /**
    * 这一批的**全部对象**（同一时刻可能同发几件事，例如非农 + 失业率 + 时薪）。
    * 给了就用它；只取第一条会让管理者以为当时只播了一件事。
+   * **必须是纯指标名**：调用方给带国家的展示名，殿上 `object` 就会把国家读成对象的一部分。
    */
   objects?: readonly string[]
   periodKey?: string
@@ -121,11 +124,15 @@ export function calendarBroadcastWorkLogContentOfRecordedRow(row: Readonly<{
   items: readonly string[]
   scheduledAt: string
   itemKeys?: readonly string[]
+  /** 纯指标名（不带国家）：殿上 `object` 只取它；没有这个字段的老调用点才退回 `items`。 */
+  objectNames?: readonly string[]
   workLogFacts?: Readonly<{ periodKey?: string; consensus?: string }>
 }>): CalendarBroadcastWorkLogContent {
+  // `items` 是给读者看的展示名（`名字 · 国家`），`object` 只要指标名——两栏各取各的，不互相顶替。
+  const objectNames = row.objectNames ?? row.items
   return calendarBroadcastWorkLogContentOf({
     ...(row.itemKeys?.[0] === undefined ? {} : { eventKey: row.itemKeys[0] }),
-    ...(row.items.length === 0 ? {} : { objects: row.items }),
+    ...(objectNames.length === 0 ? {} : { objects: objectNames }),
     ...(row.workLogFacts?.periodKey === undefined ? {} : { periodKey: row.workLogFacts.periodKey }),
     ...(row.workLogFacts?.consensus === undefined ? {} : { consensus: row.workLogFacts.consensus }),
     scheduledAt: row.scheduledAt

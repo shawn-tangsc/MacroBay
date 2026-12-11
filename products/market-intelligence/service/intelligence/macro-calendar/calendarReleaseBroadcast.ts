@@ -97,8 +97,13 @@ export type CalendarBroadcastEvent = Readonly<{
 
 export type CalendarBroadcastItem = Readonly<{
   eventKey: string
-  /** `名字 · 国家`（没有国家就只有名字）——与自动/手动共用同一个拼法。 */
+  /** `名字 · 国家`（没有国家就只有名字）——与自动/手动共用同一个拼法。手机那一行用它。 */
   title: string
+  /**
+   * **纯指标名**（不带国家）：殿上那一行的 `object` 只放它（用户 2026-12-11）。
+   * 与 `title` 分开存：国家是这一批的属性（`countryCode`），不是对象名的一部分。
+   */
+  objectName?: string
   /** 类型词（经济指标 / 央行活动 / 金融事件）：每行都要写，位置与手动播报一致。 */
   category?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'
   /**
@@ -249,6 +254,7 @@ export function calendarBroadcastItemsOf(
     // 期次与机构预期随事件走：殿行只用这一份，不从别处另取。
     items.push({
       eventKey: event.eventKey,
+      objectName: displayNameOf(event),
       ...(event.periodKey === undefined ? {} : { periodKey: event.periodKey }),
       ...(event.consensus === undefined ? {} : { consensus: event.consensus }),
       title: event.countryName === undefined

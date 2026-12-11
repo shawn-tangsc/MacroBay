@@ -220,6 +220,7 @@ export function registerCalendarEventReminderJob(
         scheduledAt: missed.scheduledAt,
         ...(missed.countryCode === undefined ? {} : { countryCode: missed.countryCode }),
         items: missed.items.map((item) => item.title),
+        objectNames: objectNamesOf(missed.items),
         workLogFacts: workLogFactsOf(missed.items),
         summary: missed.items.map((item) => item.title).join(' · '),
         submit: { state: 'skipped', failureCode: 'missed-window' },
@@ -253,6 +254,7 @@ export function registerCalendarEventReminderJob(
         ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
         ...factOf(candidate),
         items: candidate.items.map((item) => item.title),
+        objectNames: objectNamesOf(candidate.items),
         workLogFacts: workLogFactsOf(candidate.items),
         summary: broadcastSummary(candidate),
         submit: { state: 'failed', failureCode },
@@ -280,6 +282,7 @@ export function registerCalendarEventReminderJob(
           ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
           ...factOf(candidate),
           items: candidate.items.map((item) => item.title),
+          objectNames: objectNamesOf(candidate.items),
           workLogFacts: workLogFactsOf(candidate.items),
           summary: broadcastSummary(candidate),
           submit: { state: 'delivered' },
@@ -309,6 +312,7 @@ export function registerCalendarEventReminderJob(
           slot: 'daytype',
           scheduledAt: candidate.scheduledAt,
           items: candidate.items.map((item) => item.title),
+          objectNames: objectNamesOf(candidate.items),
           workLogFacts: workLogFactsOf(candidate.items),
           summary,
           submit,
@@ -408,6 +412,11 @@ export function withUndelivered(
  * 期次不按发布日反推；机构预期取不到就不带（盘口概率不算机构预期）。
  * 这两个值只进殿行参数，**不进播报日志表**。
  */
+/** 殿上 `object` 只放纯指标名：有 `objectName` 用它；没有（如日期类标签）就用 `title`——那本来不带国家。 */
+function objectNamesOf(items: readonly { objectName?: string; title: string }[]): readonly string[] {
+  return items.map((item) => item.objectName ?? item.title)
+}
+
 function workLogFactsOf(items: readonly { periodKey?: string; consensus?: string }[]): { periodKey?: string; consensus?: string } {
   for (const item of items) {
     if (item.periodKey !== undefined || item.consensus !== undefined) {
