@@ -48,7 +48,8 @@ export class ChannelDeliveryService {
      * 又有迟到的 bot 输出，也可能两个角色各发一次——只按正文判重，不按「谁发的」判。
      * 只作用于**回复类**来源（派发回复 / 助手主动发）；通知与任务结果是事件驱动，重复正文可能是两件事。
      */
-    const dedupeSource = request.source === 'inbound-reply' || request.source === 'agent-notify'
+    const dedupeSource = request.dedupeContent !== false
+      && (request.source === 'inbound-reply' || request.source === 'agent-notify')
     const dedupeKey = output.length === 0 || !dedupeSource ? null : contentFingerprint(request.channelId, request.conversationId, output)
     if (dedupeKey !== null) {
       const seenAt = this.seenContent.get(dedupeKey)

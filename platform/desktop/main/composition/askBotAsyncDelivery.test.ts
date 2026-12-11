@@ -55,7 +55,7 @@ describe('ask_bot 异步直投', () => {
     const result = await deliverAskBotResult({ requestKey: 'r-1', text: '帖子正文' })
     expect(result).toBe('delivered')
     expect(sink).toHaveBeenCalledOnce()
-    expect(sink.mock.calls[0]?.[0]).toEqual({ conversationKey: 'hash-a', text: '帖子正文', turnId: 'askbot:r-1:deliverable' })
+    expect(sink.mock.calls[0]?.[0]).toEqual({ conversationKey: 'hash-a', text: '帖子正文', turnId: 'askbot:r-1:deliverable', part: 'deliverable' })
   })
 
   it('b 同一 requestKey 两次完成 → 只投一条，第二次是 duplicate', async () => {
@@ -200,9 +200,11 @@ describe('成稿与失败句是两条消息（署名已并进成稿）', () => {
       'askbot:r-20:deliverable',
       'askbot:r-20:failure'
     ])
-    // 同一个 part 再来一次仍只投一条（失败句不许因为重试重复发）。
-    expect(await deliverAskBotResult({ requestKey: 'r-20', text: '失败了，卡在发送', part: 'failure' })).toBe('duplicate')
-    expect(seen).toHaveLength(2)
+    // 失败句是事件不是稿件：同一单连续两次失败、文案一样，也必须再发一条（2026-12-12 用户要求）。
+    expect(await deliverAskBotResult({ requestKey: 'r-20', text: '失败了，卡在发送', part: 'failure' })).toBe('delivered')
+    expect(seen).toHaveLength(3)
+    // 成稿仍是一条：同一 part 再来一次是 duplicate（不许两份稿）。
+    expect(await deliverAskBotResult({ requestKey: 'r-20', text: '成稿' })).toBe('duplicate')
   })
 })
 

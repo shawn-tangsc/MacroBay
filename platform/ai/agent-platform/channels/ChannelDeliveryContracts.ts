@@ -109,6 +109,12 @@ export type ChannelDeliveryRequest = {
   text: string
   executionClaim?: ChannelExecutionClaim
   retryUnknown?: boolean
+  /**
+   * 内容去重（同一段正文窗口内只发一次）。默认开。
+   * **失败/驳回通知必须关掉**（用户 2026-12-12）：同一单连续两次失败、文案一样，也必须两条都到——
+   * 「每次失败用户都要收到一次」是语义，不是文案技巧。
+   */
+  dedupeContent?: boolean
 }
 
 export type ChannelDeliveryResult = {

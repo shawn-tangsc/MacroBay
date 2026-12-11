@@ -72,6 +72,19 @@ describe('ChannelDeliveryService', () => {
     }))
   })
 
+  it('失败通知关掉内容去重：同一段正文连来两次，两条都发（2026-12-12）', async () => {
+    let clock = Date.parse('2026-07-18T00:00:00.000Z')
+    const { service, transport } = harness(true, undefined, undefined, { now: () => new Date(clock) })
+    const text = '这一单没有出稿。群里结论：终止：没人交稿。'
+    // 失败句每次一个来源身份（产线是 `...:failure@<时刻>`）；内容去重也关掉，两层都不许吞。
+    const first = await service.deliver({ ...baseRequest('f-1'), source: 'agent-notify', sourceId: 'askbot:r-1:failure@1', text, dedupeContent: false })
+    clock += 3_000
+    const second = await service.deliver({ ...baseRequest('f-2'), source: 'agent-notify', sourceId: 'askbot:r-1:failure@2', text, dedupeContent: false })
+    expect(first.status).toBe('delivered')
+    expect(second.status).toBe('delivered')
+    expect(transport.send).toHaveBeenCalledTimes(2)
+  })
+
   it('b) 正文不同 → 两条都发', async () => {
     let clock = Date.parse('2026-07-18T00:00:00.000Z')
     const { service, transport } = harness(true, undefined, undefined, { now: () => new Date(clock) })

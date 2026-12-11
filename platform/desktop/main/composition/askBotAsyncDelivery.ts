@@ -112,6 +112,8 @@ export type AskBotDeliveryEvent = Readonly<{
   text: string
   turnId: string
   skipActiveDispatch?: boolean
+  /** 这一投是成稿还是失败句：失败通知必须关内容去重（见 ChannelDeliveryRequest.dedupeContent）。 */
+  part?: AskBotDeliveryPart
   source?: Readonly<{ sourceType: ChannelDeliverySource; sourceId: string }>
 }>
 
@@ -126,7 +128,11 @@ let sink: AskBotAsyncSink | null = null
 export function askBotSinkFromDelivery(delivery: {
   deliver: (event: AskBotDeliveryEvent) => Promise<unknown>
 }): AskBotAsyncSink {
-  return (event) => delivery.deliver({ ...event, skipActiveDispatch: true })
+  return (event) => delivery.deliver({
+    ...event,
+    skipActiveDispatch: true,
+    ...(event.part === 'failure' ? { dedupeContent: false } : {})
+  })
 }
 
 /** 频道装配阶段把「迟到回复投递」这个唯一出口交进来；没交就当没有落点，如实记 no-sink。 */
@@ -188,7 +194,10 @@ export async function deliverAskBotResult(input: {
   // 幂等键带 part：同一个 requestKey 的成稿、署名、失败句是三条不同的消息，
   // 但**同一个 part 只投一条**——同一次派活的第二份成稿不许再发（读者会看到两份不一样的稿）。
   const deliveryKey = `${input.requestKey}:${part}`
-  if (delivered.has(deliveryKey)) {
+  // 失败句是**事件**不是稿件：同一单连续两次失败、文案一样，也必须两条都到（2026-12-12）。
+  // 所以它既不进 requestKey:part 的幂等，也不复用同一个 sourceId（投递层按 sourceId 幂等）。
+  const oncePerRequest = part !== 'failure'
+  if (oncePerRequest && delivered.has(deliveryKey)) {
     input.log?.('ask-bot-async-skipped', { reason: 'duplicate', requestKey: input.requestKey, part })
     return 'duplicate'
   }
@@ -204,13 +213,17 @@ export async function deliverAskBotResult(input: {
     input.log?.('ask-bot-async-skipped', { reason: 'no-sink', requestKey: input.requestKey })
     return 'no-sink'
   }
-  delivered.set(deliveryKey, at)
+  if (oncePerRequest) delivered.set(deliveryKey, at)
   try {
     const outcome = await target({
       conversationKey: origin.conversationKey,
       text,
       turnId: `askbot:${input.requestKey}:${part}`,
-      ...(input.source === undefined ? {} : { source: input.source })
+      part,
+      // 失败句每次一个来源身份：投递层按 sourceId 幂等，共用一个就会把第二次当重放。
+      ...(part === 'failure'
+        ? { source: { sourceType: 'agent-notify' as const, sourceId: `${input.requestKey}:failure@${at}` } }
+        : input.source === undefined ? {} : { source: input.source })
     })
     // 出口那边也可能给出「跳过」（找不到会话等）。**不许把没发出去记成已发**：
     // 撤回标记，留一行带原因的日志，让下一次还有机会。

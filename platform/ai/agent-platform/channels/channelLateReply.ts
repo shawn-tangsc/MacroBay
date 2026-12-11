@@ -32,6 +32,8 @@ export type ChannelLateReplyEvent = Readonly<{
    * 不依赖这道闸；让它等反而会出现「祖师爷回合拖长 → 结果被 skip:active-dispatch 丢掉」。
    */
   skipActiveDispatch?: boolean
+  /** 关掉内容去重（失败通知用；默认开）。 */
+  dedupeContent?: boolean
   /**
    * 产品给的来源身份（2026-12-10）：原样写进 `channel_delivery_attempts.source_type/source_id`，
    * 供「按这条判断反查发没发」用。**不传就维持现状**（`agent-notify` + 由 turnId 派生）。
@@ -66,6 +68,7 @@ export function createChannelLateReplyDelivery(deps: {
     source: 'agent-notify'
     sourceId: string
     text: string
+    dedupeContent?: boolean
   }) => Promise<ChannelDeliveryResult>
   log?: (event: string, fields?: Record<string, unknown>) => void
   /**
@@ -133,7 +136,8 @@ export function createChannelLateReplyDelivery(deps: {
         source: 'agent-notify',
         // 产品给了身份就原样用（一条消息一个 id）；没给仍按 turnId 派生。
         sourceId: source?.sourceId ?? lateReplySourceId(event.turnId),
-        text
+        text,
+        ...(event.dedupeContent === undefined ? {} : { dedupeContent: event.dedupeContent })
       })
       if (result.replayed === true) {
         deps.log?.('channel.late-reply.duplicate', { turnId: event.turnId, channelId: conversation.channelId })
