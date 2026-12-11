@@ -235,12 +235,13 @@ describe('频道用的只读 preset（架构师安全红线）', () => {
     expect(section).not.toContain('dsh-terminal')
   })
 
-  it('压缩阈值不写死：只挂 compaction-basic，阈值走默认 0.8（2026-12-12 对照实验先还原）', () => {
+  it('压缩阈值写进 profile 级：thresholdRatio 0.5／headroom 65536／maxTokens 131072', () => {
+    // 用户 2026-12-12：配置一律不动，压缩 0.5 留着（对 bot 会话不生效也无害，别再动它）。
     const block = buildPresetBlock({ sharedWritingBlock: '共用写法' })
     expect(block).toContain('- id: compaction-basic')
-    // 还原成默认：0.5 那组全删，阈值交回插件自己的 0.8。
-    for (const gone of ['thresholdRatio', 'headroomTokens', 'compactionRetries', 'maxTokens']) {
-      expect(block).not.toContain(gone)
-    }
+    expect(block).toContain('thresholdRatio: 0.5')
+    expect(block).toContain('headroomTokens: 65536')
+    expect(block).toContain('compactionRetries: 1')
+    expect(block).toContain('maxTokens: 131072')
   })
 })
