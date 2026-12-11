@@ -33,10 +33,11 @@ function validate(capabilityId: string, input: unknown) {
 
 describe('write capability catalog', () => {
   it('adds five write tools and one handoff to the read surface', () => {
-    expect(intelligenceAgentCapabilities).toHaveLength(39)
+    expect(intelligenceAgentCapabilities).toHaveLength(40)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(32)
+    // 33 = 32 + `get_agent_roster`（2026-12-11 只读名册；写面没有变）。
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(33)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
     expect(intelligenceAgentCapabilities.map((capability) => capability.id)).toEqual(
       expect.arrayContaining([...WRITE_CAPABILITY_IDS, HANDOFF_CAPABILITY_ID])

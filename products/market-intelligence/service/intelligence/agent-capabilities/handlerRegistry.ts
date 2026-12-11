@@ -47,6 +47,7 @@ import {
   handleGetNewsSentimentItem,
   type ReadHandlerDeps
 } from './readHandlers'
+import { handleGetAgentRoster } from './readRosterHandler'
 import { handleGetPolicyPath } from './readPolicyPathHandler'
 import { handleSearchReleaseValue } from './searchReleaseValueHandler'
 import {
@@ -116,6 +117,7 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_translation_status: read(handleGetTranslationStatus),
   get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
   get_dashboard_feed_status: read(handleGetDashboardFeedStatus),
+  get_agent_roster: read(handleGetAgentRoster),
   get_capital_conditions_snapshot: read(handleGetCapitalConditionsSnapshot),
   get_fear_greed_snapshot: read(handleGetFearGreedSnapshot),
   get_funding_rate_history: read(handleGetFundingRateHistory),

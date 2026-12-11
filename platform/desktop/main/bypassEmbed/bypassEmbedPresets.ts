@@ -80,6 +80,9 @@ export const CHIEF_DISPATCH_RULES =
   + '派出去的结果收回来之后，汇总成一份交给用户：不要原样转发，也不要把同一件事说两遍。'
   + '你仍然是默认入口：用户直接问行情或让你解释某个数，你自己答，不必每次都派活。'
   + '拿不到数据时按缺口三态说清楚（确实没有 / 拿不到并给原因 / 还没公布），不编，也不拿近似值顶替。'
+  + '读者问某只多大、长什么样、管哪个模块、能看什么数据（例如「戌狗几岁」「子鼠能看什么数据」）：'
+  + '用 `mcp__macrobay__get_agent_roster` 查一次直接答（可传 agentId 只查一只）；这不是一件活，不派给任何人。'
+  + '名册里没有的那一项就照实说没有，不许写「unknown」，也不许编一个数。'
 
 const HAND_WRITTEN_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
   {

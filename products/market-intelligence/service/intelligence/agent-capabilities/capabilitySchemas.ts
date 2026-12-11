@@ -282,3 +282,58 @@ export const policyPathOutputSchema = {
     caveats: { type: 'array', items: { type: 'string' } }
   }
 } as const
+
+/**
+ * 名册（2026-12-11）：`agentId` 可省，省了就整张表。
+ * 输出里每个角色的「能取什么数」只来自能力目录；目录里查不到的工具进 caveats，不写 unknown。
+ */
+export const agentRosterInputSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    agentId: { type: 'string' }
+  }
+} as const
+
+export const agentRosterOutputSchema = {
+  type: 'object',
+  required: ['state', 'agents'],
+  additionalProperties: false,
+  properties: {
+    state: { type: 'string', enum: ['available'] },
+    asOf: { type: 'string', format: 'date-time' },
+    agents: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['agentId', 'name', 'title', 'role', 'enabled', 'canGoOnline', 'data'],
+        additionalProperties: false,
+        properties: {
+          agentId: { type: 'string' },
+          name: { type: 'string' },
+          title: { type: 'string' },
+          role: { type: 'string' },
+          enabled: { type: 'boolean' },
+          canGoOnline: { type: 'boolean' },
+          moduleName: { type: 'string' },
+          beastAge: { type: 'number' },
+          formAge: { type: 'number' },
+          heightCm: { type: 'number' },
+          data: {
+            type: 'array',
+            items: {
+              type: 'object',
+              required: ['tool', 'label'],
+              additionalProperties: false,
+              properties: {
+                tool: { type: 'string' },
+                label: { type: 'string' }
+              }
+            }
+          }
+        }
+      }
+    },
+    caveats: { type: 'array', items: { type: 'string' } }
+  }
+} as const
