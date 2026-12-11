@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogPage } from '../../../../service/intelligence/store/workLogStore'
 import { ZodiacHallContainer } from './ZodiacHallContainer'
@@ -14,6 +14,8 @@ import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
  *
  * jsdom/happy-dom 没有真布局，`scrollTop` 是普通可写属性；这里断的正是「代码有没有去写它」。
  */
+beforeEach(() => { globalThis.localStorage?.clear() })
+
 let root: Root | undefined
 let host: HTMLDivElement | undefined
 
@@ -79,7 +81,7 @@ describe('值班条：首挂取一次，列表增量时顺带刷新，读不到�
       }))
     })
     await flush()
-    expect(host.querySelector('.zodiac-hall__dutybar'), '读不到时不许画半截').toBeNull()
+    expect(host.textContent, '读不到时给兜底句').toContain(HALL_TEXT_KEYS.dutyUnreadable)
   })
 })
 

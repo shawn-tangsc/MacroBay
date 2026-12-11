@@ -41,6 +41,8 @@ export const HALL_TEXT_KEYS = Object.freeze({
   stalled: 'pages.intelligence.portal.dashboard.workLog.hall.stalled',
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
   usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
+  dutyUnreadable: 'pages.intelligence.portal.dashboard.workLog.hall.dutyUnreadable',
+  collapsedSummary: 'pages.intelligence.portal.dashboard.workLog.hall.collapsedSummary',
   ruleTrigger: 'pages.intelligence.portal.dashboard.workLog.hall.ruleTrigger',
   collapse: 'pages.intelligence.portal.dashboard.workLog.hall.collapse',
   expand: 'pages.intelligence.portal.dashboard.workLog.hall.expand',
@@ -236,19 +238,37 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
       )}
 
       {/* 值班条（v2 稿：两行——左三数，右用量 + 收起）；数字接不上整条不显示，不拼半截字。 */}
-      {duty === null ? null : (
-        <section className="zodiac-hall__dutybar">
+      {collapsed ? (
+        // 收起态（v2 稿）：只留一行，三个数一个不少，没数写「—」；右边「展开」。
+        <section className="zodiac-hall__dutybar zodiac-hall__dutybar--collapsed">
           <p className="zodiac-hall__duty">
-            {set(HALL_TEXT_KEYS.duty, {
-              today: duty.today,
-              last: duty.lastAt === null ? '—' : props.timeOf(duty.lastAt),
-              failed: duty.failed
+            {set(HALL_TEXT_KEYS.collapsedSummary, {
+              today: duty === null ? '—' : duty.today,
+              running: actors.filter((actor) => actor.running > 0).length,
+              usage: props.usage ?? '—'
             })}
           </p>
+          <button type="button" className="zodiac-hall__collapse" aria-expanded={false} onClick={toggleCollapsed}>
+            {set(HALL_TEXT_KEYS.expand)}
+          </button>
+        </section>
+      ) : (
+        <section className="zodiac-hall__dutybar">
+          {/* ② duty 一行：读不到时不拼半截字，给兜底句 + 重试。 */}
+          <p className="zodiac-hall__duty">
+            {duty === null
+              ? <>{set(HALL_TEXT_KEYS.dutyUnreadable)}{' '}<button type="button" className="zodiac-hall__retry" onClick={props.onRetry}>{set(HALL_TEXT_KEYS.retry)}</button></>
+              : set(HALL_TEXT_KEYS.duty, {
+                today: duty.today,
+                last: duty.lastAt === null ? '—' : props.timeOf(duty.lastAt),
+                failed: duty.failed
+              })}
+          </p>
+          {/* ③ usage 一行：今日用量 + 右侧收起。 */}
           <div className="zodiac-hall__duty-foot">
             <span className="zodiac-hall__usage">{set(HALL_TEXT_KEYS.usage, { amount: props.usage ?? '—' })}</span>
-            <button type="button" className="zodiac-hall__collapse" aria-expanded={!collapsed} onClick={toggleCollapsed}>
-              {set(collapsed ? HALL_TEXT_KEYS.expand : HALL_TEXT_KEYS.collapse)}
+            <button type="button" className="zodiac-hall__collapse" aria-expanded={true} onClick={toggleCollapsed}>
+              {set(HALL_TEXT_KEYS.collapse)}
             </button>
           </div>
         </section>

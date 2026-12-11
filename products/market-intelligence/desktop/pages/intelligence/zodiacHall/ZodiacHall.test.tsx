@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
@@ -20,6 +20,8 @@ import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
  * 殿页面（S4）的**视图**判据。文案一律走真 `productText`——上一版这里自造了一张假表，
  * 于是「页面上一个字都没有」时用例照样绿（签字单 A2）。现在断言的是读者真会看到的那句话。
  */
+beforeEach(() => { globalThis.localStorage?.clear() })
+
 let root: Root | undefined
 let host: HTMLDivElement | undefined
 
@@ -197,15 +199,18 @@ describe('值班条：数字被替换成数值，拿不到写「—」', () => {
     expect(view.querySelectorAll('.zodiac-hall__status')).toHaveLength(1)
     act(() => toggle.click())
     expect(view.querySelectorAll('.zodiac-hall__status')).toHaveLength(0)
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(toggle.textContent).toBe('展开')
-    act(() => toggle.click())
+    const collapsedToggle = view.querySelector<HTMLButtonElement>('.zodiac-hall__collapse')!
+    expect(collapsedToggle.getAttribute('aria-expanded')).toBe('false')
+    expect(collapsedToggle.textContent).toBe('展开')
+    act(() => collapsedToggle.click())
     expect(view.querySelectorAll('.zodiac-hall__status')).toHaveLength(1)
   })
 
-  it('没有数据时整条值班条不显示（不拼「今日 — 条」这种半截字）', () => {
+  it('读不到时：兜底句「值班数据读不到」+ 重试，不拼半截字', () => {
     const view = render(idle(), { duty: null })
-    expect(view.textContent).not.toContain('祖师爷值班')
+    expect(view.textContent).toContain('值班数据读不到')
+    expect(view.textContent).not.toMatch(/今日 \d+ 条/)
+    expect([...view.querySelectorAll('button')].some((b) => b.textContent === '重试')).toBe(true)
   })
 })
 
