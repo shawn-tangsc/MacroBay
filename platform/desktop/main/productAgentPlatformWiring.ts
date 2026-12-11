@@ -65,7 +65,8 @@ export type ProductAgentPlatformDeps = {
    * 产品拿这一格就能直接用，不必再包一层。
    *
    * 产品进程调用时**没有频道回合**：入口把它标成根（`root: true`），所以不会因为「此刻有别的
-   * bot 一单在飞」被误判 `chain-too-deep`；也不进任何频道回合，不占频道回合配额。
+   * bot 一单在飞」被误判 `chain-too-deep`；也不进任何频道回合，不占频道回合配额。同步窗按
+   * `PRODUCT_ASK_SYNC_WINDOW_MS`（120 秒，长于建群 90 秒闸）等——产品没有频道可收迟到回执。
    * 目标配额（同一只 60 秒 3 次）照旧——那是实例的闸，产品入口不绕过。
    *
    * 拿不到实例（工具还没建）时回 `{ ok:false, code:'ask-bot-unavailable' }`，**不假装成功、不静默空实现**。

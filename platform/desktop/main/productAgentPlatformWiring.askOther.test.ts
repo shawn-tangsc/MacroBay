@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { ASK_BOT_TARGET_LIMIT, createAskBot } from './bypassEmbed/bypassEmbedAskBot'
 import type { AskBotInvocationResult } from './bypassEmbed/bypassEmbedAskBot'
-import { platformAskBotOf, resetPlatformAskBotForTest, setPlatformAskBotForTest } from './composition/askBotPlatformTool'
+import {
+  PRODUCT_ASK_SYNC_WINDOW_MS, platformAskBotOf, resetPlatformAskBotForTest, setPlatformAskBotForTest
+} from './composition/askBotPlatformTool'
 import { composeProductAgentPlatformDeps } from './productAgentPlatformWiring'
 
 /**
@@ -45,9 +47,9 @@ function realAskBot(options: {
   })
 }
 
-/** 生产接线同一个构造函数：标成根调用。 */
-function install(askBot: ReturnType<typeof createAskBot>) {
-  setPlatformAskBotForTest(platformAskBotOf(askBot))
+/** 生产接线同一个构造函数：标成根调用（同步窗默认 120 秒，用例可指定短窗）。 */
+function install(askBot: ReturnType<typeof createAskBot>, syncWindowMs?: number) {
+  setPlatformAskBotForTest(syncWindowMs === undefined ? platformAskBotOf(askBot) : platformAskBotOf(askBot, syncWindowMs))
   return composeProductAgentPlatformDeps({} as unknown as Parameters<typeof composeProductAgentPlatformDeps>[0])
 }
 
@@ -95,7 +97,7 @@ describe('产品侧 askOtherBot：同一实例、根调用、配额照旧', () =
     expect(calls).toHaveLength(ASK_BOT_TARGET_LIMIT)
   })
 
-  it('40 秒窗口内没答完（pending）：不把「已派出」那句当答案，回 status=timeout', async () => {
+  it('入口窗口内没答完（pending）：不把「已派出」那句当答案，回 status=timeout', async () => {
     const askBot = realAskBot({
       invoke: async () => {
         await new Promise((resolve) => setTimeout(resolve, 20))
@@ -103,9 +105,41 @@ describe('产品侧 askOtherBot：同一实例、根调用、配额照旧', () =
       },
       syncWindowMs: 1
     })
-    const deps = install(askBot)
+    const deps = install(askBot, 1)
     const result = await deps.askOtherBot!({ botName: '小道童一卦', goal: '请建群：取证·CPI 年率' })
     expect(result).toEqual({ ok: true, text: '', status: 'timeout' })
+  })
+
+  it('产品入口默认同步窗 120 秒，长于建群 90 秒闸（40 秒会把迟到回执丢掉）', async () => {
+    // 90 秒是 groupCreate 的单问闸（POST_GROUP_CREATE_TIMEOUT_MS）；平台这一侧必须比它长。
+    expect(PRODUCT_ASK_SYNC_WINDOW_MS).toBeGreaterThan(90_000)
+    const seen: Array<number | undefined> = []
+    // 生产里存进槽位的就是 platformAskBotOf 包过的那个入口；这里用假实例只为看见它传了什么。
+    const fake = {
+      ask: async (input: { syncWindowMs?: number }) => {
+        seen.push(input.syncWindowMs)
+        return { ok: true as const, text: 'GROUP:取证·CPI 年率' }
+      },
+      inFlightTargets: () => []
+    } as unknown as ReturnType<typeof createAskBot>
+    setPlatformAskBotForTest(platformAskBotOf(fake))
+    const deps = composeProductAgentPlatformDeps({} as unknown as Parameters<typeof composeProductAgentPlatformDeps>[0])
+    await deps.askOtherBot!({ botName: '小道童一卦', goal: '请建群：取证·CPI 年率' })
+    expect(seen).toEqual([PRODUCT_ASK_SYNC_WINDOW_MS])
+  })
+
+  it('调用方指定短窗时，窗口真的按它走（不是被实例默认值截断）', async () => {
+    // 实例自己的默认窗压到 1ms；入口给 80ms、目标 20ms 答完 → 必须拿到正文，而不是 pending。
+    const askBot = realAskBot({
+      invoke: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return { ok: true, text: 'GROUP:取证·CPI 年率' }
+      },
+      syncWindowMs: 1
+    })
+    const deps = install(askBot, 80)
+    await expect(deps.askOtherBot!({ botName: '小道童一卦', goal: '请建群：取证·CPI 年率' }))
+      .resolves.toEqual({ ok: true, text: 'GROUP:取证·CPI 年率', status: 'ok' })
   })
 
   it('此刻有别的 bot 一单在飞：产品发起的根调用放行，同形状的裸 ask 仍是 chain-too-deep', async () => {

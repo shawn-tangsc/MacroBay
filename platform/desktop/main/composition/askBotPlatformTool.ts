@@ -56,12 +56,22 @@ export const MACROBAY_MCP_CALLER = 'macrobay-mcp'
 export type PlatformAskBot = Pick<ReturnType<typeof createAskBot>, 'ask'>
 
 /**
- * 把实例包成产品入口。**只多做一件事**：把这次调用标成根（`root: true`）——
- * 产品进程没有频道回合，不标的话，只要此刻有别的 bot 一单在飞就会被防环误判成 `chain-too-deep`。
+ * 产品入口一次同步等多久：**120 秒**。产品进程没有频道可收回执，「40 秒后回 pending」等于把迟到回执丢掉；
+ * 建群那一步的单问闸本身是 90 秒（`groupCreate.ts`），这里必须比它长，让调用方自己的 deadline 先到先算。
+ */
+export const PRODUCT_ASK_SYNC_WINDOW_MS = 120_000
+
+/**
+ * 把实例包成产品入口。**只多做两件事**：把这次调用标成根（`root: true`）——产品进程没有频道回合，
+ * 不标的话只要此刻有别的 bot 一单在飞就会被防环误判成 `chain-too-deep`；把同步窗拉长到
+ * `PRODUCT_ASK_SYNC_WINDOW_MS`——建群比普通问答慢，40 秒就判 pending 会把迟到回执丢掉。
  * 配额与目标解析全部留在实例里，这里不加第二套判断。
  */
-export function platformAskBotOf(askBot: ReturnType<typeof createAskBot>): PlatformAskBot {
-  return { ask: (input) => askBot.ask({ ...input, root: true }) }
+export function platformAskBotOf(
+  askBot: ReturnType<typeof createAskBot>,
+  syncWindowMs: number = PRODUCT_ASK_SYNC_WINDOW_MS
+): PlatformAskBot {
+  return { ask: (input) => askBot.ask({ ...input, root: true, syncWindowMs }) }
 }
 
 let platformAskBot: PlatformAskBot | null = null

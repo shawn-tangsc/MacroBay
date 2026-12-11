@@ -123,10 +123,7 @@ export type AskBotWorkflow = (context: AskBotWorkflowContext) => Promise<string 
 
 const workflows = new Map<string, AskBotWorkflow>()
 
-/**
- * 注册表的日志出口（2026-12-10 真机：`workflow-unknown` 时全仓没有一行能证明注册过没有，只能猜）。
- * 由接线在启动早期注入；没注入就不记，但注册本身照旧。
- */
+/** 注册表的日志出口（2026-12-10 真机：`workflow-unknown` 时没有一行能证明注册过没有，只能猜）；启动早期注入，没注入就不记、注册照旧。 */
 let workflowLog: ((event: string, fields?: Record<string, unknown>) => void) | undefined
 
 /**
@@ -211,6 +208,7 @@ export function createAskBot(deps: {
     workflow?: string
     requestKey?: string
     root?: boolean // 产品入口标的根调用：没有频道回合，但防环不按嵌套判（见 isNestedHop）
+    syncWindowMs?: number // 这一次同步等多久（产品建群要跨过 90 秒闸；不传用实例默认 40 秒）
   }) => Promise<AskBotOutcome>
   /** 当前有在飞调用的目标 botId（重置互斥要查它）。 */
   inFlightTargets: () => string[]
@@ -246,6 +244,7 @@ export function createAskBot(deps: {
     workflow?: string
     requestKey?: string
     root?: boolean
+    syncWindowMs?: number
   }, depth = 0): Promise<AskBotOutcome> {
     const preflight = guardAskBotGoal({
       goal: input.goal, workflow: input.workflow, requestKey: input.requestKey,
@@ -417,7 +416,7 @@ export function createAskBot(deps: {
 
     try {
       // 普通提问（没有 workflow）：40 秒内答完就同步回；超时交回执，内层继续跑。
-      const windowMs = deps.syncWindowMs ?? ASK_BOT_SYNC_WINDOW_MS
+      const windowMs = input.syncWindowMs ?? deps.syncWindowMs ?? ASK_BOT_SYNC_WINDOW_MS
       const invocationPromise = invokeTarget(resolution.botId, goal, key)
       const raced = await Promise.race([
         invocationPromise.then((value) => ({ kind: 'settled' as const, value })),
