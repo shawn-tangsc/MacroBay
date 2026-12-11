@@ -17,7 +17,7 @@ import { decideChannelQuota } from './notificationBreaker'
  * 记录照常进中心——读者看得见，只是没被手机打扰。
  */
 export type SubmitQuotaDecision =
-  | { kind: 'fold'; records: NotificationRecord[]; aggregate: NotificationRecord; counters: NotificationStoreState['dailyCounters'] }
+  | { kind: 'fold'; counters: NotificationStoreState['dailyCounters']; used: number }
   | {
     kind: 'write'
     counters: NotificationStoreState['dailyCounters']
@@ -44,7 +44,7 @@ export function decideSubmitQuota(input: {
       now: input.now
     })
     return cap.fold
-      ? { kind: 'fold', records: cap.records, aggregate: cap.aggregate, counters: cap.counters }
+      ? { kind: 'fold', counters: cap.counters, used: cap.used }
       : { kind: 'write', counters: cap.counters }
   }
 

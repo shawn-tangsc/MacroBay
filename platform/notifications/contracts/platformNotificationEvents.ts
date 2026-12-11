@@ -152,7 +152,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     category: 'reminder',
     requiresUserAction: false,
     requestedDisruptionLevels: [],
-    dedupeKeyTemplate: 'desktop-blocked:{recordId}',
+    // 2026-12-11 用户要求：同一天同样的「桌面通知没弹出来」合并成一条带次数，不是一条一条堆。
+    dedupeKeyTemplate: 'desktop-blocked:{date}',
     dedupeUnit: 'occurrence',
   }),
   // P8 频道连不上（2026-11-04 用户拍板新增，需求 v2.17 §11）：**自动重连失败之后**提交一次，

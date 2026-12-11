@@ -165,7 +165,8 @@ export type NotificationSubmitOutcome =
       /** **只有真发生了严重度升级**才带：那一次确实又推了手机；普通合并不带（旧投递是历史）。 */
       delivery?: NotificationSubmitDelivery
     }
-  | { kind: 'collapsed'; aggregateRecordId: string; collapsedCount: number }
+  /** 当日写入上限：原文丢弃、不落空壳记录；`collapsedCount` 是这次被丢时时该 owner 的当日第几条。 */
+  | { kind: 'collapsed'; collapsedCount: number }
   /** 让渡给了产品：平台不落库、不投递，只记一条 `delegated` 诊断（契约 §14）。 */
   | { kind: 'delegated'; eventTypeId: string; producerId: string; ownerProductId: string }
   | NotificationSubmitRejection

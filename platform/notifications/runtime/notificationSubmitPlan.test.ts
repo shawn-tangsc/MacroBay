@@ -65,7 +65,7 @@ const catalog = createNotificationEventCatalog({
         {
           id: 'platform.variant',
           titleKey: 'notification.test.title',
-          bodyKeyByVariant: { failed: 'notification.test.body', 'data-only': 'notification.aggregate.title' },
+          bodyKeyByVariant: { failed: 'notification.test.body', 'data-only': 'notification.test.body' },
           reasonKey: 'notification.test.body',
           requiresUserAction: false,
     category: 'failure',

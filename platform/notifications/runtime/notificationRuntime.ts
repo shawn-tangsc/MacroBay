@@ -48,6 +48,7 @@ import { pruneNotificationState } from './notificationRuntimePrune'
 import { createNotificationMutationQueue, currentMutationEpoch } from './notificationMutationQueue'
 import { createNotificationStoreCache } from './notificationStoreCache'
 import { decideSubmitQuota } from './notificationSubmitQuota'
+import { discardOverCap } from './notificationDailyCapDiscard'
 import { centerAdmissionOf } from '../contracts/notificationCenterAdmission'
 import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
@@ -311,13 +312,9 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     const dailyCounters = quota.counters
     // 折叠第二层：超过当日上限后原文不落库，只留下「今天还出过几条」（T2/T10）。
     if (quota.kind === 'fold') {
-      await persistWithDiagnostics({ ...state, records: quota.records, dailyCounters })
-      notifyChanged()
-      return {
-        kind: 'collapsed',
-        aggregateRecordId: quota.aggregate.id,
-        collapsedCount: quota.aggregate.collapsedCount ?? 1
-      }
+      await discardOverCap({ eventTypeId: request.eventTypeId, used: quota.used, now,
+        persistCounters: () => persistWithDiagnostics({ ...state, dailyCounters }), notifyChanged, diagnostics: deps.diagnostics })
+      return { kind: 'collapsed', collapsedCount: quota.used }
     }
 
     const record = plan.record
@@ -351,7 +348,8 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
         await submitEvent({
           eventTypeId: 'platform.desktop.blocked',
           producerId: 'platform',
-          dedupeVars: { builder: 'template', vars: { recordId: record.id } },
+          // 键按天：同一天多次被系统拒，合并成一条带次数（2026-12-11 用户要求），不再一条一条堆。
+          dedupeVars: { builder: 'template', vars: { date: now.slice(0, 10) } },
           rendered: blockedCopy,
           actions: [],
           occurredAt: now

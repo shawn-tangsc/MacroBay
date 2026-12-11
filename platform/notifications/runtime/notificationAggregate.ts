@@ -17,63 +17,7 @@ import {
 } from './notificationBreaker'
 import type { NotificationDailyCounters } from '../store/notificationStore'
 
-const NOTIFICATION_AGGREGATE_TITLE = 'notification-aggregate'
-const NOTIFICATION_AGGREGATE_TITLE_KEY = 'notification.aggregate.title' as const
 
-function aggregateDedupeKey(ownerId: string, now: string): string {
-  return `${NOTIFICATION_AGGREGATE_TITLE}|${ownerId}|${utcDayOf(now)}`
-}
-
-export function foldIntoAggregate(
-  records: readonly NotificationRecord[],
-  request: NotificationRequest,
-  ownerId: string,
-  now: string
-): { records: NotificationRecord[]; aggregate: NotificationRecord } {
-  const dedupeKey = aggregateDedupeKey(ownerId, now)
-  const existing = records.find((record) => record.dedupeKey === dedupeKey)
-  if (existing) {
-    const aggregate: NotificationRecord = {
-      ...existing,
-      collapsedCount: (existing.collapsedCount ?? 0) + 1,
-      occurrenceCount: existing.occurrenceCount + 1,
-      updatedAt: now
-    }
-    return {
-      records: records.map((record) => (record.id === aggregate.id ? aggregate : record)),
-      aggregate
-    }
-  }
-
-  const aggregate: NotificationRecord = {
-    id: createNotificationId(),
-    owner: request.owner,
-    productId: request.productId,
-    sourceId: NOTIFICATION_AGGREGATE_TITLE,
-    eventTypeId: 'legacy.aggregate',
-    delivery: {},
-    titleKey: NOTIFICATION_AGGREGATE_TITLE_KEY,
-    severity: 'warning',
-    priority: 'low',
-    channels: ['center'],
-    state: 'unread',
-    actions: [],
-    dedupeKey,
-    safeMetadata: { aggregate: true },
-    occurrenceCount: 1,
-    collapsedCount: 1,
-    createdAt: now,
-    updatedAt: now
-  }
-  return { records: [aggregate, ...records], aggregate }
-}
-
-/**
- * 今天（UTC 自然日）这个事件已经落了几条、最近一条什么时候。
- *
- * 从**记录本身**数，不另存计数器：一份配额只允许有一个账本，记录就是那个账本。
- * 用 UTC 日而不是读者的「今天」——否则改一下时区就能多拿额度。
- */
 export function countSameEventToday(
   records: readonly NotificationRecord[],
   eventTypeId: string,
@@ -150,7 +94,7 @@ export function decideDailyCap(input: {
   counters: NotificationDailyCounters
   now: string
 }):
-  | { fold: true; records: NotificationRecord[]; aggregate: NotificationRecord; counters: NotificationDailyCounters }
+  | { fold: true; counters: NotificationDailyCounters; used: number }
   | { fold: false; counters: NotificationDailyCounters } {
   const breaker = decideNotificationBreaker({
     counters: input.counters,
@@ -158,7 +102,8 @@ export function decideDailyCap(input: {
     now: input.now
   })
   const counters = pruneNotificationDailyCounters(breaker.counters, input.now)
+  // 2026-12-11：上限触发**不再写空壳聚合行**——丢弃原文、只保留计数（按 owner × UTC 日）。
+  // 读者看不出「同类通知较多」发生了什么，它也不可点；条数由异常事件的 occurrenceCount 与这里计数承载。
   if (breaker.action !== 'fold') return { fold: false, counters }
-  const folded = foldIntoAggregate(input.records, input.request, input.ownerId, input.now)
-  return { fold: true, records: folded.records, aggregate: folded.aggregate, counters }
+  return { fold: true, counters, used: breaker.used }
 }

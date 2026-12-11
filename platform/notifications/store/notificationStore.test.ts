@@ -312,7 +312,7 @@ describe('notification store', () => {
       eventTypeId: 'market-intelligence.signal.interpreted',
       titleKey: 'notification.test.title',
       titleParams: { taskName: 'second-title' },
-      bodyKey: 'notification.aggregate.title',
+      bodyKey: 'notification.test.body',
       bodyParams: { taskName: 'second-body' },
       severity: 'critical',
       priority: 'urgent',
@@ -325,7 +325,7 @@ describe('notification store', () => {
     expect(merged.titleKey).toBe('notification.taskFailed.title')
     expect(merged.titleParams).toEqual({ taskName: 'first-title' })
     expect(merged.actions.map((action) => action.id)).toEqual(['first-action'])
-    expect(merged.bodyKey).toBe('notification.aggregate.title')
+    expect(merged.bodyKey).toBe('notification.test.body')
     expect(merged.occurrenceCount).toBe(1)
     expect(merged.mergedEventTypes).toEqual([
       'market-intelligence.signal.triggered',
@@ -343,7 +343,7 @@ describe('notification store', () => {
       requestedChannels: ['center'],
       dedupeKey: 'module-signal:OI:rule:BTC:2026-11-02'
     }, '2026-11-02T12:05:00.000Z')
-    expect(withoutBody.bodyKey).toBe('notification.aggregate.title')
+    expect(withoutBody.bodyKey).toBe('notification.test.body')
     expect(withoutBody.bodyParams).toEqual({ taskName: 'second-body' })
   })
 })

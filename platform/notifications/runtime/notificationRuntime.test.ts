@@ -309,7 +309,7 @@ describe('test notifications do not spend the daily cap', () => {
     for (let index = 0; index < 60; index += 1) {
       await runtime.submitSelfTest(selfTestRequest(index))
     }
-    // 真实提交仍然是「原文落库」，没有被折叠成「今日另有 N 条」。
+    // 真实提交仍然是「原文落库」：上限触发只丢原文 + 计数，从不写空壳行。
     const outcome = await runtime.submit(request('real'))
     expect(outcome.kind).toBe('accepted')
     if (outcome.kind !== 'accepted') return
@@ -350,7 +350,8 @@ const catalogWithBlocked = createNotificationEventCatalog({
           requiresUserAction: false,
     category: 'failure',
           requestedDisruptionLevels: [],
-          dedupeKeyTemplate: 'desktop-blocked:{recordId}',
+          // 按天合并：同一天多次被拒只留一条带次数的记录（2026-12-11）。
+          dedupeKeyTemplate: 'desktop-blocked:{date}',
           dedupeUnit: 'occurrence'
         }
       ]
@@ -378,11 +379,17 @@ describe('P7: the desktop blocked event has a producer', () => {
 
     await runtime.submit(request('desktop-blocked'))
 
+    // 同一天第二次被拒：合并进同一条，次数累加（2026-12-11：47 条一条一条堆是读者明确要删的废话）。
+    await runtime.submit(request('desktop-blocked-2'))
     const page = await runtime.list({ limit: 50 })
-    const blocked = page.items.find((item) => item.eventTypeId === 'platform.desktop.blocked')
+    const blockedItems = page.items.filter((item) => item.eventTypeId === 'platform.desktop.blocked')
+    expect(blockedItems).toHaveLength(1)
+    const blocked = blockedItems[0]
     expect(blocked).toBeDefined()
     // 它自己只批了中心与提示：不会再产生一次桌面投递，不会自激。
     expect(blocked?.delivery.desktop).toBeUndefined()
+    const stored = state.records.find((record) => record.eventTypeId === 'platform.desktop.blocked')
+    expect(stored?.occurrenceCount).toBe(2)
   })
 
   it('does not submit it when the desktop switch is simply off', async () => {

@@ -104,9 +104,9 @@ describe('a submit that succeeds without delivering leaves a named line', () => 
     expect(line?.count).toBe(second.occurrenceCount)
   })
 
-  it('names the aggregate record when the daily cap folds the write', async () => {
+  it('records the count when the daily cap discards the write, without a shell record', async () => {
     const harness = createHarness()
-    let collapsed: { aggregateRecordId: string; collapsedCount: number } | undefined
+    let collapsed: { collapsedCount: number } | undefined
     for (let index = 0; index < 60; index += 1) {
       const outcome = await harness.runtime.submit(request('sample-product.noise', `n${index}`))
       if (outcome.kind === 'collapsed') {
@@ -117,11 +117,13 @@ describe('a submit that succeeds without delivering leaves a named line', () => 
     expect(collapsed).toBeDefined()
     if (collapsed === undefined) return
     const line = harness.diagnostics.find((entry) => entry.code === 'submit-collapsed')
+    // 2026-12-11：上限触发只丢原文 + 记计数，不再产生「同类通知较多」空壳行。
     expect(line).toMatchObject({
       code: 'submit-collapsed',
       eventTypeId: 'sample-product.noise',
-      recordId: collapsed.aggregateRecordId,
-      reason: 'daily-cap-folded'
+      count: collapsed.collapsedCount,
+      reason: 'daily-cap-discarded'
     })
+    expect(line?.recordId).toBeUndefined()
   })
 })

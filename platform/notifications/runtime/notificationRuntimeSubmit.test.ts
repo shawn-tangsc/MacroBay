@@ -98,7 +98,7 @@ const catalog = createNotificationEventCatalog({
         {
           id: 'platform.merge-b',
           titleKey: 'notification.test.title',
-          bodyKey: 'notification.aggregate.title',
+          bodyKey: 'notification.test.body',
           reasonKey: 'notification.test.body',
           requiresUserAction: false,
     category: 'failure',
@@ -228,7 +228,7 @@ describe('notification runtime submit', () => {
     expect(state().records).toHaveLength(1)
     const record = state().records[0]
     expect(record.titleKey).toBe('notification.taskFailed.title')
-    expect(record.bodyKey).toBe('notification.aggregate.title')
+    expect(record.bodyKey).toBe('notification.test.body')
   })
 
   it('T28: a later submission without a body keeps the existing body', async () => {
@@ -239,7 +239,7 @@ describe('notification runtime submit', () => {
     await runtime.submit(
       request({ eventTypeId: 'platform.merge-c', dedupeVars: { builder: 'template', vars: { id: 'y' } } })
     )
-    expect(state().records[0].bodyKey).toBe('notification.aggregate.title')
+    expect(state().records[0].bodyKey).toBe('notification.test.body')
   })
 
   it('S10: a claimed producer is delegated to its product, with one diagnostic', async () => {

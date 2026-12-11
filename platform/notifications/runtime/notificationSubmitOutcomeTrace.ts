@@ -46,9 +46,8 @@ export function traceSubmitNotDelivered(
       code: 'submit-collapsed',
       level: 'info',
       eventTypeId: input.eventTypeId,
-      recordId: outcome.aggregateRecordId,
       count: outcome.collapsedCount,
-      reason: 'daily-cap-folded',
+      reason: 'daily-cap-discarded',
       at: input.at
     })
   }
