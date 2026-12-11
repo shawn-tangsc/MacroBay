@@ -355,9 +355,11 @@ describe('初判与定稿的形状判据', () => {
     expect(rejected.reason).toBe('不能：没有经济价值')
   })
 
-  it('初判问句：不直接提到币 ≠ 无传导；推演型不是版面，回「能：深度」', () => {
-    expect(GATE_STYLE_QUESTION).toContain('不直接提到币 ≠ 没有传导')
-    expect(GATE_STYLE_QUESTION).toContain('事件 → 中间变量 → 币')
+  it('初判问句：判的是这篇的目标读者（不预设币圈）；标的也不默认是币', () => {
+    expect(GATE_STYLE_QUESTION).toContain('对这篇的目标读者')
+    expect(GATE_STYLE_QUESTION).toContain('不预设是币圈')
+    expect(GATE_STYLE_QUESTION).toContain('不直接提到这个标的 ≠ 没有传导')
+    expect(GATE_STYLE_QUESTION).toContain('事件 → 中间变量 → 该标的')
     expect(GATE_STYLE_QUESTION).toContain('版面选「深度」')
     expect(GATE_STYLE_QUESTION).toContain('不要回「能：推演型」')
   })
