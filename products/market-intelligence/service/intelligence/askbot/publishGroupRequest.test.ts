@@ -158,6 +158,25 @@ describe('一帖一群：请求与回执', () => {
     expect(kickoff).not.toContain('交接链')
   })
 
+  it('角色自决：缺数据／缺判断自己提，管理员负责拉人、兜底、收口', () => {
+    // 用户 2026-12-12：工作流只管大方向，环节内缺什么由角色自己提。
+    expect(GROUP_NOTICE).toContain('请把 <完整名> 拉进来')
+    expect(GROUP_NOTICE).toContain('管理员负责把人拉进群')
+    expect(GROUP_NOTICE).toContain('不用等工作流安排')
+    expect(GROUP_NOTICE).toContain('也不要自己编')
+    // 例子必须是角色表里的完整名（缩写/自造名叫不醒人，今天已经错过一次）。
+    expect(GROUP_NOTICE).toContain('子鼠 · 行情观察台')
+    expect(GROUP_NOTICE).toContain('辰龙 · 宏观研究所')
+    for (const name of ['子鼠', '辰龙', '未羊', '戌狗']) {
+      expect(GROUP_NOTICE).toContain(name)
+    }
+    // 管理员职责只三件：拉人／停太久点名／收口。
+    expect(GROUP_NOTICE).toContain('群管理员（小道童一卦）只做三件')
+    expect(GROUP_NOTICE).toContain('链子停太久时点名兜底')
+    expect(GROUP_NOTICE).toContain('收口')
+    expect(GROUP_NOTICE).toContain('不替谁做决定')
+  })
+
   it('群公告：设公告请求带上公告全文（一处常量），回执只认 NOTICE: 行', () => {
     const goal = buildGroupNoticeRequestGoal('一帖·abc')
     expect(goal).toContain('本群只为这一单')
