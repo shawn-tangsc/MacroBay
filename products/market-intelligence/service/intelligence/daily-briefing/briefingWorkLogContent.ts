@@ -1,6 +1,7 @@
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { briefingEditionPeriod } from '../../../contracts/dailyBriefing'
 import { dailyBriefingGenerationPolicy } from '../../../contracts/dailyBriefing/policies'
+import { dailyBriefingText } from '../../../desktop/shared/i18n/text/pages/dailyBriefing'
 
 /**
  * 十二生肖殿 W4：一次日报生成落库后，殿上那一行要显示的**对象与摘要**（Chief 2026-12-11）。
@@ -24,6 +25,10 @@ export type BriefingWorkLogContent = Readonly<{
   detailRef: Readonly<Record<string, string | number>>
   payload: Readonly<{ summary: Readonly<Record<string, number>> }>
 }>
+
+function fillObject(template: string, date: string, hours: number): string {
+  return template.split('{date}').join(date).split('{hours}').join(String(hours))
+}
 
 /** 六块叙事（键取自正文契约；`limits` 是页面级附录，不算第七块）。 */
 const BLOCK_KEYS = ['news', 'macro', 'data', 'conclusion', 'basis', 'next'] as const
@@ -50,6 +55,9 @@ export function briefingWorkLogContent(document: DailyBriefingDocument): Briefin
   return Object.freeze({
     // 标题模板用 `editionDate`；其余两件按契约存参数（殿上要拼窗口/期号时不用再读库）。
     titleParams: Object.freeze({
+      // 殿的公共读口认的键是 `object`：值按这一期自己的语言拼（英文期次不许出中文），
+      // 但词只在文案表里（`workLogText.title.rabbit.object`），代码里不写「版」「小时窗口」。
+      object: fillObject(dailyBriefingText[edition.locale].workLogObject, edition.date, windowHours),
       editionDate: edition.date,
       windowHours,
       periodId: period.periodId,

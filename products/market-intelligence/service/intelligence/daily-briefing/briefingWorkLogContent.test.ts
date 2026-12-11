@@ -66,11 +66,13 @@ describe('殿上那一行的对象与摘要（W4）', () => {
   it('标题参数：日期 + 窗口 + 期号 + 两个条数，一个句子都没有', () => {
     const content = briefingWorkLogContent(document({ periodId: 'period_18ce', windowHours: 24 }))
     expect(content.titleParams).toEqual({
+      object: '2026-12-11 版 · 24 小时窗口',
       editionDate: '2026-12-11', windowHours: 24, periodId: 'period_18ce', newsItems: 4, macroItems: 2
     })
-    // 参数里不许出现中文句子（标题模板在文案表，存句子换语言就不变）。
-    for (const value of Object.values(content.titleParams)) {
-      if (typeof value === 'string') expect(value).not.toMatch(/[\u4e00-\u9fa5]/u)
+    // 除 `object` 外（它的词来自文案表、按这一期语言拼），参数里不许出现中文句子：
+    // 「日期/期号/条数」这些是数据，混进中文就成了第二份文案。
+    for (const [key, value] of Object.entries(content.titleParams)) {
+      if (key !== 'object' && typeof value === 'string') expect(value).not.toMatch(/[\u4e00-\u9fa5]/u)
     }
   })
 
@@ -98,6 +100,15 @@ describe('殿上那一行的对象与摘要（W4）', () => {
     expect(content.payload.summary.readingsDisabled).toBe(1)
     expect(content.payload.summary.fundsRowsWithValue).toBe(1)
     expect(content.payload.summary.blocksWithContent).toBe(6)
+  })
+
+  it('英文期次的对象是英文，不许出中文（同一份代码，两种语言）', () => {
+    const en = briefingWorkLogContent({
+      ...document({ periodId: 'default', windowHours: 24 }),
+      edition: { ...document({ periodId: 'default', windowHours: 24 }).edition, locale: 'en-US' }
+    })
+    expect(String(en.titleParams.object)).toBe('2026-12-11 edition · 24h window')
+    expect(String(en.titleParams.object)).not.toMatch(/[\u4e00-\u9fa5]/u)
   })
 
   it('老版次没有 periodId / windowHours：走既有回退（default / 生成策略默认 24），不写 undefined', () => {
