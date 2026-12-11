@@ -92,7 +92,8 @@ export function askBotPostGoalOrFailure(input: Readonly<{
   workflow: string | undefined
   baseGoal: string
   limit: number
-  material: ChannelTurnMaterial | null
+  /** **只在 post 时才会被调用**：非成稿类不该去读素材（那会让无关的派活也碰频道回合状态）。 */
+  readMaterial: () => ChannelTurnMaterial | null
   requestKey?: string | undefined
   target: string
   log?: ((event: string, fields: Record<string, unknown>) => void) | undefined
@@ -100,7 +101,7 @@ export function askBotPostGoalOrFailure(input: Readonly<{
 }>): Readonly<{ ok: true; goal: string } | { ok: false; failure: { code: 'material-missing'; text: string } }> | null {
   if (input.workflow !== 'post') return null
   const prepared = prepareAskBotPostGoal({
-    baseGoal: input.baseGoal, limit: input.limit, material: input.material, target: input.target,
+    baseGoal: input.baseGoal, limit: input.limit, material: input.readMaterial(), target: input.target,
     ...(input.requestKey === undefined ? {} : { requestKey: input.requestKey }),
     ...(input.log === undefined ? {} : { log: input.log })
   })

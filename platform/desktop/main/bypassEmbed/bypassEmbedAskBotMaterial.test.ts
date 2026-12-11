@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ASK_BOT_GOAL_LIMIT, createAskBot, registerAskBotWorkflow, resetAskBotWorkflowsForTest } from './bypassEmbedAskBot'
 import {
-  ASK_BOT_MATERIAL_BLOCK_HEADER, ASK_BOT_MATERIAL_TRUNCATED, ASK_BOT_QUESTION_BLOCK_HEADER,
-  buildAskBotPostGoal
+  ASK_BOT_DEFAULT_QUESTION, ASK_BOT_MATERIAL_BLOCK_HEADER, ASK_BOT_MATERIAL_TRUNCATED,
+  ASK_BOT_QUESTION_BLOCK_HEADER, ASK_BOT_READER_BLOCK_HEADER, buildAskBotPostGoal
 } from './bypassEmbedAskBotMaterial'
 
 /**
@@ -75,6 +75,51 @@ describe('ask_bot workflow=post', () => {
     expect(seen).toContain(ASK_BOT_MATERIAL_BLOCK_HEADER)
     expect(seen).toContain('这条推送的正文第一句。')
     expect(seen).toContain(ASK_BOT_QUESTION_BLOCK_HEADER)
+  })
+
+  it('默认问题与默认读者恒在：模型只写「给我个帖子」也有可答的问题', async () => {
+    let seen = ''
+    registerAskBotWorkflow('post', async (context) => { seen = context.goal })
+    const { askBot } = deps(() => material)
+    await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post' })
+    // 真机 06:51 那单就是这形状：只写「给我一个帖子」，三样都缺、第一问就拒。
+    expect(seen).toContain(ASK_BOT_DEFAULT_QUESTION)
+    expect(seen).toContain(ASK_BOT_READER_BLOCK_HEADER)
+    expect(seen).toContain('给我个帖子')
+  })
+
+  it('诊断日志：material present/missing、questionChars、goalChars 三样都能查到', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    registerAskBotWorkflow('post', async () => 'ok')
+    const withMaterial = createAskBot({
+      roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 审稿发帖' }],
+      rosterMap: () => ({ 'zodiac-snake': 'session-snake' }),
+      botExists: () => true,
+      invoke: vi.fn(async () => ({ ok: true as const, text: 'x' })) as never,
+      callerContext: () => ({ sessionId: 's-chief', dispatchId: 'd-1' }),
+      readChannelMaterial: () => material,
+      log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
+      now: () => 1_000_000
+    })
+    await withMaterial.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条对持币的人意味着什么？', workflow: 'post' })
+    const present = logs.find((line) => line.event === 'ask-bot-post-goal')
+    expect(present?.fields).toMatchObject({ material: 'present' })
+    expect(Number(present?.fields?.questionChars)).toBeGreaterThan(0)
+    expect(Number(present?.fields?.goalChars)).toBeGreaterThan(Number(present?.fields?.questionChars))
+
+    const missingLogs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const withoutMaterial = createAskBot({
+      roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 审稿发帖' }],
+      rosterMap: () => ({ 'zodiac-snake': 'session-snake' }),
+      botExists: () => true,
+      invoke: vi.fn(async () => ({ ok: true as const, text: 'x' })) as never,
+      callerContext: () => ({ sessionId: 's-chief', dispatchId: 'd-1' }),
+      readChannelMaterial: () => null,
+      log: (event, fields) => { missingLogs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
+      now: () => 1_000_000
+    })
+    await withoutMaterial.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post' })
+    expect(missingLogs.find((line) => line.event === 'ask-bot-post-goal')?.fields).toMatchObject({ material: 'missing' })
   })
 
   it('分析类（不带 workflow）不走素材、照旧 invoke', async () => {

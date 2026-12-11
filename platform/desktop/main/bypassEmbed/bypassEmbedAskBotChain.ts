@@ -74,3 +74,47 @@ export function traceAskBotDeliver(
     ...(input.code === undefined ? {} : { code: input.code })
   })
 }
+
+/**
+ * 目标解析的三行日志（2026-12-11 从 `bypassEmbedAskBot` 搬过来：主文件已顶到 500 行上限）。
+ *
+ * 只负责拼字段与落日志，判断仍在调用方；三行分开的理由见各自注释（解析失败要能看出「现在都有谁」、
+ * 同名副本要能看出「为什么选这一个」、映射失效要能看出「谁换成了谁」）。
+ */
+export function traceAskBotUnresolved(log: TraceLog | undefined, input: Readonly<{
+  requestKey?: string
+  requestedName: string
+  code: string
+  liveNames: readonly string[]
+  candidates: readonly Record<string, unknown>[]
+}>): void {
+  log?.('ask-bot-target-unresolved', { ...input })
+}
+
+export function traceAskBotRemapped(log: TraceLog | undefined, input: Readonly<{
+  roleId: string
+  mappedId: string
+  liveId: string
+}>): void {
+  log?.('ask-bot-target-remapped', { ...input })
+}
+
+export function traceAskBotResolved(log: TraceLog | undefined, input: Readonly<{
+  requestKey?: string
+  requestedName: string
+  roleId: string
+  targetBotId: string
+  candidates: readonly Record<string, unknown>[]
+}>): void {
+  log?.('ask-bot-resolved', { ...input })
+}
+
+/** 防环拒绝的那一行（载荷多、主文件顶线，所以放这里；判断仍由调用方做）。 */
+export function traceAskBotDispatchRefused(log: TraceLog | undefined, input: Readonly<{
+  reason: string
+  chain: readonly unknown[]
+  requestKey?: string
+  targetBotId: string
+}>): void {
+  log?.('ask-bot-dispatch-refused', { ...input })
+}
