@@ -556,12 +556,28 @@ describe('群里结论要进通知（2026-12-12：手机别只收到「没取到
 
     expect(run.delivered).toHaveLength(0)
     expect(run.reported).toHaveLength(1)
+    // 群里「驳回：」是编辑的正常结论 → refused，不是 failed。
+    expect(run.reported[0]!.code).toBe('draft-rejected')
+    expect(run.reported[0]!.detail).toContain('素材里没有 NVDA 的价格读数')
+    const row = database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
+    expect(row.status).toBe('refused')
+    expect((JSON.parse(String(row.payload_json)) as { summary: string }).summary).toContain('素材里没有 NVDA 的价格读数')
+  })
+
+  it('结论是「终止：」：仍是 failed，不伪装成编辑驳回', async () => {
+    const { database, workLog } = seeded()
+    const { board } = seededBoard()
+    const terminate = (goal: string): OtherReply => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      return { ok: true, text: '<结论>终止：群里没定下谁来写</结论>\n没有稿', status: 'ok' }
+    }
+    const run = context(['能：快讯'], {}, terminate)
+    await createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
     expect(run.reported[0]!.code).toBe('incomplete')
-    expect(run.reported[0]!.detail).toContain('群里结论：驳回：素材里没有 NVDA 的价格读数')
-    expect(run.reported[0]!.detail).toContain('稿子在「')
-    expect(run.reported[0]!.detail).toContain('可以进去取')
-    const summary = JSON.parse(String((database.prepare('select payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>).payload_json)).summary as string
-    expect(summary).toContain('群里结论：驳回：素材里没有 NVDA 的价格读数')
+    const row = database.prepare('select status from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
+    expect(row.status).toBe('failed')
   })
 
   it('结论没交：通知里写「结论未交」，照样报没出稿', async () => {

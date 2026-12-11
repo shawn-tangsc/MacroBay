@@ -12,6 +12,7 @@ import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
+import { fetchDraftWithRetry } from './postWorkflowFetch'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
@@ -80,7 +81,6 @@ export type PublishBoardRecorder = Readonly<{
 }>
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
-
 
 // 一帖一群的请求与回执只有一处实现（publishGroupRequest）；这里 re-export，调用方 import 不变。
 export { GROUP_HOST_BOT, buildGroupRequestGoal } from './publishGroupRequest'
@@ -195,7 +195,6 @@ export function createPostWorkflow(input: Readonly<{
       const raced = await withQuestionDeadline(work, questionTimeoutMs)
       return raced.ok ? raced.value : { ok: false, code: 'timeout' }
     }
-
 
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
       stopWatchdog()
@@ -397,23 +396,25 @@ export function createPostWorkflow(input: Readonly<{
       await report('timeout', postFailureSentence({ step: 'draft-fetch', ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
       return
     }
-    let finalText = parseFetchedDraft(kickoffText)
-    if (finalText === undefined && groupName !== undefined) {
-      // 兜底：没取到不等于没有——**等一个窗口再问一次群里**（最多一次），仍没有才判 incomplete。
-      await waitMs(quotaWaitMs)
-      const refetched = await withFinalDeadline(context.askOther({
-        botName: GROUP_HOST_BOT, goal: draftFetchQuestion(groupName)
-      }))
-      if (refetched.ok) {
-        kickoffReply = refetched
-        finalText = parseFetchedDraft(refetched.text)
-        log('ask-bot-post-step', {
-          requestKey: context.requestKey, step: 'draft-fetch-retry', chars: refetched.text.length,
-          outcome: finalText === undefined ? 'incomplete' : 'ok', ms: 0
-        })
-      }
-    }
+    const fetched = await fetchDraftWithRetry({
+      initialText: kickoffText,
+      ...(groupName === undefined ? {} : { groupName }),
+      askOther: context.askOther,
+      withDeadline: withFinalDeadline,
+      waitMs,
+      quotaWaitMs,
+      onRetry: ({ chars, outcome }) => log('ask-bot-post-step', {
+        requestKey: context.requestKey, step: 'draft-fetch-retry', chars, outcome, ms: 0
+      })
+    })
+    groupConclusion = fetched.conclusion ?? groupConclusion
+    const finalText = fetched.draft
     if (finalText === undefined) {
+      // 「驳回：」是编辑的正常结论（refused）；「终止：」或没有结论仍是流程故障（failed）。
+      if (fetched.refusal !== undefined) {
+        await report('draft-rejected', fetched.refusal, { keepGroup: true })
+        return
+      }
       // 稿大概率已经写在群里了：**不解散群**，把群名写进失败摘要，人进去就能取。
       await report('incomplete', postFailureSentence({ step: 'draft-fetch', ...(groupName === undefined ? {} : { groupName }) }), { keepGroup: true })
       return
