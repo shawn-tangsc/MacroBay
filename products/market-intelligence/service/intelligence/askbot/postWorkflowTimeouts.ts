@@ -27,6 +27,7 @@ export const POST_STEP_LABELS: Readonly<Record<string, string>> = Object.freeze(
   'Q3-Q6': '写正文四段',
   Q7: '交回执',
   Q8: '交过程',
+  deliver: '发送到频道',
   'group-dissolve': '解散群',
   watchdog: '整单跑太久'
 })

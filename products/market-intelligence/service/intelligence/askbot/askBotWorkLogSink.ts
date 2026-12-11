@@ -16,7 +16,7 @@ import type { WorkLogStore } from '../store/workLogStore'
 export type AskBotRecord = Readonly<{
   kind: 'post' | 'lookup' | 'analysis'
   /** 驳回是「有明确结论的拒绝」：闭集里对应 `refused`（日志五态没有 `rejected` 这个词）。 */
-  status?: 'succeeded' | 'refused'
+  status?: 'succeeded' | 'refused' | 'failed'
   /** 第二问拿回来的判断过程；没拿到就是 null（不写空串冒充）。 */
   processText: string | null
   /** 第一问回来的正文，原样。 */
@@ -24,6 +24,20 @@ export type AskBotRecord = Readonly<{
   botName: string
   requestKey: string
   at: number
+  /**
+   * 殿上那一行的对象（Chief 2026-12-11：`title_params_json` 不许是空 `{}`）：
+   * 「关于〈素材标题〉的帖子」，取不到标题就是降级说法。**前缀「写帖 · 」与模板不进库**。
+   */
+  object: string
+  /** 对象是降级来的原因（如缺素材标题）；正常没有这个字段。 */
+  objectFallback?: string
+  /**
+   * 两行摘要：第一行巳蛇自己给的判断（原样存，不从正文截），第二行投递结果（写下即冻结）。
+   * 见 `postWorkflowRecord.ts` 的组装规则。
+   */
+  summary: string
+  /** 摘要降级的原因（如回执里没交判断）；正常没有这个字段。 */
+  summaryFallback?: string
 }>
 
 export type AskBotRecordOutcome = 'written' | 'duplicate' | 'unmapped' | 'disabled'
@@ -55,6 +69,7 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
       occurredAt: at,
       recordedAt: at,
       titleKey,
+      titleParams: { object: entry.object },
       detailRef: { requestKey: entry.requestKey },
       payload: {
         kind: entry.kind,
@@ -62,7 +77,10 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
         deliverable: entry.deliverable,
         botName: entry.botName,
         requestKey: entry.requestKey,
-        at: entry.at
+        at: entry.at,
+        summary: entry.summary,
+        ...(entry.objectFallback === undefined ? {} : { objectFallback: entry.objectFallback }),
+        ...(entry.summaryFallback === undefined ? {} : { summaryFallback: entry.summaryFallback })
       }
     })
   } catch (error) {

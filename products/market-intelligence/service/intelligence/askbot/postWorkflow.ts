@@ -7,7 +7,7 @@ import { POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQues
 import { WRITER_ID_BY_STYLE, agentRoleOf } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
-import { writeAskBotWorkLog, type AskBotRecord } from './askBotWorkLogSink'
+import { writeAskBotWorkLog } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
@@ -36,37 +36,20 @@ export const POST_WORKFLOW_MAX_ASKS = 13
 
 // 提示词与解析器搬到 postWorkflowPrompts（主文件只留编排）；这里再导出，调用方 import 不变。
 import {
-  RECEIPT_LABELS, parseReceipt, parseStyleAnswer, parseWriterSegments, writerPrompt
+  GATE_QUESTION, QUESTION_IDENTITY, QUESTION_PROCESS, QUESTION_RECEIPT, QUESTION_TITLE, RECEIPT_LABELS,
+  STYLE_QUESTION, parseReceipt, parseStyleAnswer, parseWriterSegments, withContext, writerPrompt
 } from './postWorkflowPrompts'
-export { RECEIPT_LABELS, parseReceipt, parseStyleAnswer, parseWriterSegments, writerPrompt }
+export {
+  GATE_QUESTION, QUESTION_IDENTITY, QUESTION_PROCESS, QUESTION_RECEIPT, QUESTION_TITLE,
+  RECEIPT_LABELS, STYLE_QUESTION, parseReceipt, parseStyleAnswer, parseWriterSegments, withContext, writerPrompt
+}
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
+
+import { postFailureSummary, postObjectOf, postRecordOf, postSuccessSummary } from './postWorkflowRecord'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
 export type PostStyle = (typeof POST_STYLES)[number]
-
-
-export const GATE_QUESTION = '这一单能不能出稿？只能回一个「能」字，或回「不能：原因」，不要写成稿、不要交半稿。'
-
-/** Q0.5：版面由巳蛇（主编）自己定，不用触发源给。第一行回写法词，第二行写一句为什么。 */
-export const STYLE_QUESTION = '这条用哪种写法？第一行只回一个词：快讯／深度／盘口；第二行写一句为什么。'
-
-
-export const QUESTION_TITLE = '只写这篇帖子的标题一行：情绪冲击＋核心事件，≤20 个汉字；不要写正文、不要加引号或标签。'
-
-export const QUESTION_IDENTITY = '只写一句第一人称处境：这条新闻的关心者中的一员，一句话，不写头衔、不写自我介绍。'
-
-const QUESTION_FACT = '只写事实段：一句新闻＋关键数字，每个数带出处与时点；不写观点。'
-
-const QUESTION_OPINION = '只写观点段：一句判断＋一句为什么，不写小标题。'
-
-const QUESTION_FORECAST = '只写预判段：倾向＋接下来看哪个可核的点；无传导就写值得盯哪个节点。'
-
-const QUESTION_HOOK = '只写钩子：一个二选一问题，落在读者身上（手上的币、要不要动）；不喊单。'
-
-export const QUESTION_RECEIPT = '交回执六项，每行一条，必须是这些开头的六行：爆点：／判断：／依据：／反证：／失效条件：／身份：。只进记录，不进正文。'
-
-export const QUESTION_PROCESS = '把判断过程单独交我一份，只进记录、不进正文；没有就回空。'
 
 
 /** 留痕写口（表已建，见 `publishBoardStore`）：投递成功后才调用，失败只记日志、不重投。 */
@@ -115,14 +98,6 @@ export function parseGroupLine(text: string): string | undefined {
   return undefined
 }
 
-/**
- * 每一问都带同一段上下文：goal 原文（含平台拼好的素材块）＋当前这一问。
- * 多问分段之后每问都是孤立问题——不带上下文，模型不知道「这一单」是什么（真机 14:51 因此拒稿）。
- */
-export function withContext(goal: string, question: string): string {
-  return `${goal}\n\n——以上是这一单的全部材料。\n\n${question}`
-}
-
 export function createPostWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
   /** 留痕写口；没注入就只记日志（发帖照常，记录缺一行）。 */
@@ -142,6 +117,43 @@ export function createPostWorkflow(input: Readonly<{
     // 进程内重放（DSH 重试）先挡一次：不重复投、不重复问。
     if (handled.has(context.requestKey)) return
     handled.add(context.requestKey)
+
+    /**
+     * 素材标题：平台那笔落地后由上下文带下来（`materialTitle`）；**不从 goal 文本里抠**——
+     * 那行是拼给人读的，不是字段。本地按可选读，缺了就降级并留原因（不许空、不许 `{}`）。
+     */
+    const materialTitle = (context as AskBotWorkflowContext & Readonly<{ materialTitle?: string }>).materialTitle
+    const { object, objectFallback } = postObjectOf(materialTitle)
+    /** 失败摘要要点名卡在哪一步：每问前更新，失败时取最后一个。 */
+    let lastStep = 'Q0'
+
+    /**
+     * 写一行 `mi_work_log`：失败也写（Chief 2026-12-11：殿上那格不许只有「打卡」没有内容）。
+     * 写失败只记日志，**不影响已经投出去的稿**（不重投、不撤回）。
+     */
+    function writeRecord(entry: Readonly<{
+      status: 'succeeded' | 'refused' | 'failed'
+      deliverable: string
+      processText: string | null
+      summary: string
+      summaryFallback?: string
+    }>): void {
+      try {
+        writeAskBotWorkLog(input.workLog, postRecordOf({
+          ...entry,
+          botName: context.botName,
+          requestKey: context.requestKey,
+          at: input.now?.() ?? Date.now(),
+          object,
+          ...(objectFallback === undefined ? {} : { objectFallback })
+        }))
+      } catch (error) {
+        console.warn('askbot-record-failed', {
+          requestKey: context.requestKey,
+          message: error instanceof Error ? error.message : String(error)
+        })
+      }
+    }
 
     /** 一帖一群：建成的群名。**失败路径也要解散**（2026-12-11 真机：建了群、超时失败，群挂着没散）。 */
     let groupNameForCleanup: string | undefined
@@ -182,7 +194,8 @@ export function createPostWorkflow(input: Readonly<{
       context.log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'watchdog', chars: 0, outcome: 'budget-exceeded', ms: totalBudgetMs
       })
-      void context.reportFailure({ code: 'timeout', detail: '整单超过 180 秒还没跑完，已停在这里，没有发出去' })
+      // 走 report：失败也写记录、也解散群（不许留垃圾群）；读者文案点名卡在哪一步。
+      void report('timeout', `卡在「${postStepLabel(lastStep)}」这一步超时了（整单超过 ${Math.round(totalBudgetMs / 1000)} 秒）`)
     }, totalBudgetMs)
     watchdog.unref?.()
 
@@ -195,6 +208,13 @@ export function createPostWorkflow(input: Readonly<{
     async function report(code: PostFailureCode, detail?: string): Promise<void> {
       // 异常路径：发帖台不投任何东西（成稿只属于成功路径），把原因交回平台。
       stopWatchdog()
+      // 失败也留一行记录（失败也必须有摘要）；先写库再收尾，解散再慢也不耽误这一行。
+      writeRecord({
+        status: code === 'draft-rejected' ? 'refused' : 'failed',
+        deliverable: '',
+        processText: null,
+        summary: postFailureSummary(code, lastStep)
+      })
       // 失败也要收尾：建过群就解散（失败只记日志，不影响已经判定的失败）。
       await dissolveGroupQuietly()
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
@@ -215,6 +235,7 @@ export function createPostWorkflow(input: Readonly<{
     const overBudget = (): boolean => clock() - startedAt > POST_TOTAL_BUDGET_MS
 
     async function ask(step: string, question: string): Promise<string | undefined> {
+      lastStep = step
       if (overBudget()) {
         log('ask-bot-post-step', { requestKey: context.requestKey, step, chars: question.length, outcome: 'budget-exceeded', ms: clock() - startedAt })
         await report('timeout', `卡在「${postStepLabel(step)}」这一步超时了`)
@@ -299,6 +320,7 @@ export function createPostWorkflow(input: Readonly<{
     if (identity === undefined) return
 
     // Q3–Q6 按版面派给写手（一次要四段）；不回/超时/空/段数不对 → 保底问巳蛇本人，整单不失败。
+    lastStep = 'Q3-Q6'
     const writerCandidate = WRITER_ID_BY_STYLE[chosenStyle]
     const prompt = writerPrompt(context.goal, chosenStyle)
     const writerBegin = clock()
@@ -339,6 +361,7 @@ export function createPostWorkflow(input: Readonly<{
 
     // 成稿**原样**投：不加署名、不加任何追加（用户 2026-12-10「署名是最没用的」）。
     if (finished) return // watchdog 已判超时：零投递（不许超时之后还把稿发出去）。
+    lastStep = 'deliver'
     const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     if (!posted.ok) { await report('deliver-failed', posted.code); return }
 
@@ -360,6 +383,8 @@ export function createPostWorkflow(input: Readonly<{
       receiptUnparsed ? receiptAnswer!.trim() : '',
       processAnswer?.trim() ?? ''
     ].filter((part) => part !== '').join('\n\n')
+    /** 回执六项（拆不出就是空对象）：记录与摘要共用同一份，不各拆一遍。 */
+    const receiptFields = receipt?.parsed === true ? receipt.fields : {}
 
     // 留痕（设计 §5.34）：投递成功后才写——publish_post / version / attempt 各一行。
     // 写失败**不影响已经投出去的稿**：只记日志，不重投、不撤回；outcome 记 `record:'absent'`。
@@ -373,7 +398,7 @@ export function createPostWorkflow(input: Readonly<{
         } catch (error) {
           if (!String(error).includes('UNIQUE constraint failed')) throw error
         }
-        const fields = receipt?.parsed === true ? receipt.fields : {}
+        const fields = receiptFields
         input.board.appendVersion({
           postId,
           version,
@@ -428,23 +453,13 @@ export function createPostWorkflow(input: Readonly<{
       }
     }
 
-    // 工作日志：过程与「拆不出的回执」都只进记录。
-    const record: AskBotRecord = {
-      kind: 'post',
+    // 工作日志：过程与「拆不出的回执」都只进记录；对象＋两行摘要让殿上那格读得出「写了什么、发没发」。
+    writeRecord({
+      status: 'succeeded',
       processText: processText === '' ? null : processText,
       deliverable: body,
-      botName: context.botName,
-      requestKey: context.requestKey,
-      at: input.now?.() ?? Date.now()
-    }
-    try {
-      writeAskBotWorkLog(input.workLog, record)
-    } catch (error) {
-      console.warn('askbot-record-failed', {
-        requestKey: context.requestKey,
-        message: error instanceof Error ? error.message : String(error)
-      })
-    }
+      ...postSuccessSummary(receiptFields['判断'])
+    })
     stopWatchdog()
   }
 }

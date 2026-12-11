@@ -21,6 +21,9 @@ function rows(database: DatabaseSync): readonly Record<string, unknown>[] {
   return database.prepare('select * from mi_work_log order by seq').all() as Record<string, unknown>[]
 }
 
+const object = '关于〈量子偷币 21 秒，机器一台都没有〉的帖子'
+const summary = '抗量子是机构入场券\n已发送'
+
 const entry = (overrides: Partial<Parameters<typeof writeAskBotWorkLog>[1]> = {}) => ({
   kind: 'post' as const,
   processText: 'publish-angle 先判\n传导判断（C1–C6）',
@@ -28,6 +31,8 @@ const entry = (overrides: Partial<Parameters<typeof writeAskBotWorkLog>[1]> = {}
   botName: '巳蛇 · 审稿发帖',
   requestKey: 'liuyao-post-1',
   at: Date.parse('2026-12-10T05:00:00.000Z'),
+  object,
+  summary,
   ...overrides
 })
 
@@ -43,6 +48,36 @@ describe('ask_bot 记录写入', () => {
     const payload = JSON.parse(String(row!.payload_json))
     expect(payload.processText).toBe('publish-angle 先判\n传导判断（C1–C6）')
     expect(payload.deliverable).toBe('标题\n\n正文第一段。')
+  })
+
+  it('殿上那格读得出「写帖 · 关于…」：对象进 title_params，两行摘要进 payload，且都不是空 {}', () => {
+    const { database, workLog } = seeded()
+    writeAskBotWorkLog(workLog, entry())
+
+    const [row] = rows(database)
+    // 空 `{}` 是这次的病根（用户 2026-12-11 截图：殿上只有「打卡」没有内容）。
+    expect(row!.title_params_json).not.toBe('{}')
+    const params = JSON.parse(String(row!.title_params_json)) as { object: string }
+    expect(params.object).toBe(object)
+    // 前缀「写帖 · 」由界面拼，库里存了就会变成「写帖 · 写帖 · …」。
+    expect(params.object).not.toContain('写帖')
+    const payload = JSON.parse(String(row!.payload_json)) as { summary: string }
+    expect(payload.summary).toBe(summary)
+    expect(payload.summary.split('\n')).toHaveLength(2)
+  })
+
+  it('对象是降级来的：原因一起存，不写字面空值', () => {
+    const { database, workLog } = seeded()
+    writeAskBotWorkLog(workLog, entry({
+      object: '一条推送的帖子',
+      objectFallback: 'material-title-missing',
+      summary: '观点未交\n已发送',
+      summaryFallback: 'judgment-missing',
+      status: 'failed'
+    }))
+    const payload = JSON.parse(String(rows(database)[0]!.payload_json)) as Record<string, unknown>
+    expect(payload.objectFallback).toBe('material-title-missing')
+    expect(payload.summaryFallback).toBe('judgment-missing')
   })
 
   it('同一 requestKey 重复到达返回 duplicate，只落一行', () => {

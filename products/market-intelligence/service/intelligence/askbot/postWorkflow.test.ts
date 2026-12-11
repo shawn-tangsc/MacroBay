@@ -64,6 +64,7 @@ function context(
       requestKey: 'liuyao-post-1',
       botName: '巳蛇 · 审稿发帖',
       goal: '这条对持币的人意味着什么',
+      materialTitle: '量子偷币 21 秒，机器一台都没有',
       caller: { botId: 'session-1', sessionId: 'session-1', dispatchId: 'dispatch-1' },
       ask: async (text: string) => { asked.push(text); const answer = answers[Math.min(index, answers.length - 1)]; index += 1; return answer },
       askOther: async (goal: { botName: string; goal: string }) => { askedOther.push(goal); return other(goal.goal) },
@@ -122,10 +123,20 @@ describe('分段问答（Q0–Q8）', () => {
     const steps = new Set(logged.map((item) => item.fields.step))
     expect(steps.has('group-create')).toBe(true)
     expect(steps.has('group-dissolve')).toBe(true)
+
+    // 殿上那格：对象＝「关于〈素材标题〉的帖子」，摘要两行（判断＋已发送），都不是空 {}。
+    const workRow = database.prepare('select title_params_json, payload_json from mi_work_log').get() as Record<string, unknown>
+    const params = JSON.parse(String(workRow.title_params_json)) as { object: string }
+    expect(params.object).toBe(`关于〈${title}〉的帖子`)
+    // 前缀「写帖 · 」由界面拼；库里存了会变成「写帖 · 写帖 · …」。
+    expect(params.object).not.toContain('写帖')
+    const workPayload = JSON.parse(String(workRow.payload_json)) as { summary: string; processText: string }
+    expect(workPayload.summary).toBe('抗量子是机构入场券\n已发送')
+    expect(workPayload.summary.split('\n')).toHaveLength(2)
   })
 
   it('单问挂住：45 秒闸到点回 timeout，并说清卡在哪一步', async () => {
-    const { workLog } = seeded()
+    const { database, workLog } = seeded()
     const { ctx, delivered, reported, logged } = context(['能'], {
       // Q0 正常回、Q0.5 永不返回——真机 16:12 那单就是这个形状。
       askWithStatus: async (text: string) => (text.includes(GATE_QUESTION)
@@ -139,6 +150,10 @@ describe('分段问答（Q0–Q8）', () => {
     // 读者要看得懂停在哪：detail 带步骤中文名，日志里也有一行 timeout。
     expect(reported.find((entry) => entry.code === 'timeout')!.detail).toContain('选版面')
     expect(logged.some((line) => line.fields.step === 'Q0.5' && line.fields.outcome === 'timeout')).toBe(true)
+    // 失败也留一行：殿上不能空白（失败也必须有摘要）。
+    const failed = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    expect(failed.status).toBe('failed')
+    expect(JSON.parse(String(failed.payload_json)).summary).toBe('未发送 · 卡在「选版面」')
   })
 
   it('失败路径也解散群：建过群就散（失败只记日志）', async () => {
@@ -265,18 +280,24 @@ describe('分段问答（Q0–Q8）', () => {
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
     expect(reported).toEqual([{ code: 'incomplete' }])
-    expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 0 })
+    const failed = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    expect(failed.status).toBe('failed')
+    expect(JSON.parse(String(failed.payload_json)).summary).toBe('未发送 · 卡在「写正文四段」')
     expect(boardDb.prepare('select count(*) as c from publish_post').get()).toEqual({ c: 0 })
   })
 
   it('闸回「不行」：驳回，零投递，不建群', async () => {
-    const { workLog } = seeded()
+    const { database, workLog } = seeded()
     const workflow = createPostWorkflow({ workLog, now: () => 1_000 })
     const { ctx, delivered, reported, askedOther } = context(['不行'])
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
     expect(reported).toEqual([{ code: 'draft-rejected', detail: '不行' }])
     expect(askedOther).toHaveLength(0)
+    // 驳回是有结论的拒绝：留一行 refused，摘要不说「卡在」。
+    const rejected = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
+    expect(rejected.status).toBe('refused')
+    expect(JSON.parse(String(rejected.payload_json)).summary).toBe('未发送 · 判断不能出稿')
   })
 
   it('标题空两次：incomplete，零投递', async () => {
@@ -286,6 +307,17 @@ describe('分段问答（Q0–Q8）', () => {
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
     expect(reported).toEqual([{ code: 'incomplete' }])
+  })
+
+  it('缺素材标题：对象降级「一条推送的帖子」并记原因，不写空值', async () => {
+    const { database, workLog } = seeded()
+    const workflow = createPostWorkflow({ workLog, now: () => 1_000 })
+    const { ctx } = context([...successAnswers, receipt, process], { materialTitle: undefined })
+    await workflow(ctx as never)
+    const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as Record<string, unknown>
+    const params = JSON.parse(String(row.title_params_json)) as { object: string }
+    expect(params.object).toBe('一条推送的帖子')
+    expect(JSON.parse(String(row.payload_json)).objectFallback).toBe('material-title-missing')
   })
 
   it('版面回「深度」：派给墨鳞，深度写法在 prompt 里', async () => {

@@ -92,3 +92,34 @@ export function parseReceipt(text: string): Readonly<{ fields: ReceiptFields; pa
   }
   return Object.freeze({ fields: Object.freeze(fields), parsed: Object.keys(fields).length > 0 })
 }
+
+// 问句常量也属于「提示词」，与解析器住在一起（主文件只留编排；这里 re-export 给调用方，import 路不变）。
+
+export const GATE_QUESTION = '这一单能不能出稿？只能回一个「能」字，或回「不能：原因」，不要写成稿、不要交半稿。'
+
+/** Q0.5：版面由巳蛇（主编）自己定，不用触发源给。第一行回写法词，第二行写一句为什么。 */
+export const STYLE_QUESTION = '这条用哪种写法？第一行只回一个词：快讯／深度／盘口；第二行写一句为什么。'
+
+export const QUESTION_TITLE = '只写这篇帖子的标题一行：情绪冲击＋核心事件，≤20 个汉字；不要写正文、不要加引号或标签。'
+
+export const QUESTION_IDENTITY = '只写一句第一人称处境：这条新闻的关心者中的一员，一句话，不写头衔、不写自我介绍。'
+
+const QUESTION_FACT = '只写事实段：一句新闻＋关键数字，每个数带出处与时点；不写观点。'
+
+const QUESTION_OPINION = '只写观点段：一句判断＋一句为什么，不写小标题。'
+
+const QUESTION_FORECAST = '只写预判段：倾向＋接下来看哪个可核的点；无传导就写值得盯哪个节点。'
+
+const QUESTION_HOOK = '只写钩子：一个二选一问题，落在读者身上（手上的币、要不要动）；不喊单。'
+
+export const QUESTION_RECEIPT = '交回执六项，每行一条，必须是这些开头的六行：爆点：／判断：／依据：／反证：／失效条件：／身份：。只进记录，不进正文。'
+
+export const QUESTION_PROCESS = '把判断过程单独交我一份，只进记录、不进正文；没有就回空。'
+
+/**
+ * 每一问都带同一段上下文：goal 原文（含平台拼好的素材块）＋当前这一问。
+ * 多问分段之后每问都是孤立问题——不带上下文，模型不知道「这一单」是什么（真机 14:51 因此拒稿）。
+ */
+export function withContext(goal: string, question: string): string {
+  return `${goal}\n\n——以上是这一单的全部材料。\n\n${question}`
+}
