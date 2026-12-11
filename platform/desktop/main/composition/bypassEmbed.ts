@@ -30,7 +30,7 @@ import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
 import { checkStaleWorkAfterChannelTurn, checkStaleWorkOnStartup } from './staleWorkWiring'
 import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRoles'
-import { startNewPartForBots } from '../bypassEmbed/bypassEmbedDsBotNewPart'
+import { newPartOnStartupEnabled, startNewPartForBots } from '../bypassEmbed/bypassEmbedDsBotNewPart'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { formatShellInstant } from '../../../ui/time/shellTimeFormat'
@@ -178,16 +178,16 @@ export function createBypassEmbedComposition(input: {
       // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
       triggerSelfCheck()
       checkStaleWorkOnStartup((event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}))
-      // 能力项那条路已撤：`ask_bot` 并进产品那台 MCP 服务（用户 2026-12-10 拍板）。
-      // 这里只留一行说明工具的落点，避免有人再去能力项或第二台上找。
+      // 启动换段：开关默认关（先关掉才能测压缩）；打开见 bypassEmbedDsBotNewPart。
+      if (newPartOnStartupEnabled()) void startNewPartForBots({ url, dshHome, fetchImpl: getPlatformFetch(), botNames: [CHIEF_NAME, ...readGeneratedBypassRoles().map((role) => role.name)], openingFor: CHIEF_NAME, log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
+      // 能力项那条路已撤：ask_bot 并进产品那台 MCP 服务；这里只留一行说明工具落点。
       getPlatformLog().log('info', 'bypass-embed.ask-bot-in-macrobay-mcp', { tool: 'ask_bot' })
     },
     onStartupNoticeFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })
     },
     dsBotEnabled: dsBotPresetEnabled(globalThis.process.env),
-    // 安装包里的落点在 Resources 下；**开发期**没有那层，用仓库里 stage 出来的同一份
-    // （`pnpm stage:bypass-dsbot` 的产物）。两条路径指向的包结构一致，只是根不同。
+    // 安装包落点在 Resources 下；开发期用仓库里 stage 出来的同一份（结构一致，只是根不同）。
     dsBotBundleRoot: input.isPackaged
       ? dsBotBundlePath(input.resourcesPath)
       : join(globalThis.process.cwd(), 'build', 'bypass-dsh', 'ds-bot', 'node_modules', 'ds-bot'),

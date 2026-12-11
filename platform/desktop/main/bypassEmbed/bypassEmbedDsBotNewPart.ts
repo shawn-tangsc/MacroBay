@@ -7,6 +7,17 @@
  */
 import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
 
+/**
+ * 启动换段开关（2026-12-12 用户定：先关掉才能测压缩——启动就换段，历史永远是空的）。
+ * 默认 false；测试时用 env `MACROBAY_NEW_PART_ON_STARTUP=1` 打开，测完把默认改回 true。
+ * 同一个开关以后也管「每单换段」，不另开一个。
+ */
+export const NEW_PART_ON_STARTUP = false
+
+export function newPartOnStartupEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return NEW_PART_ON_STARTUP || env.MACROBAY_NEW_PART_ON_STARTUP === '1'
+}
+
 export const NEW_PART_OPENING = '【新的一天】上一段已经收起来了；有活我会带单号和材料给你。'
 
 export async function startNewPartForBots(input: Readonly<{
