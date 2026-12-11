@@ -11,6 +11,7 @@ import {
   type MacroCalendarReleaseTimeOverride
 } from '../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore'
 import type { WebMetadataAnalyst } from '../intelligence/macro-calendar/marketCalendarWebMetadataTick'
+import { macroCalendarScheduleJobPolicy } from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
 import { createOxDivisionMemberStore } from '../intelligence/macro-calendar/oxDivisionMemberStore'
 import { calendarEventKeyOfIdentity } from '../intelligence/macro-calendar/marketCalendarStandardEventAdapter'
 
@@ -97,7 +98,9 @@ describe('日历后台作业装配：时间补齐', () => {
     })
     expect(wiring).toBeDefined()
 
-    const handler = handlers.get('market-intelligence.refreshMacroCalendar')
+    // 取证两拍已从采集作业抽到独立作业（10 分钟节拍）：这里要调的是**证据拍**那个 handler，
+    // 采集 handler 已经不再跑它们了（抽出来后本用例没跟上，红过一阵）。
+    const handler = handlers.get(macroCalendarScheduleJobPolicy.webEvidenceHandlerId)
     expect(handler).toBeTypeOf('function')
     await handler!({}, { jobRunId: 'run-1', signal: new AbortController().signal } as JobContext)
 
@@ -138,7 +141,7 @@ describe('日历后台作业装配：时间补齐', () => {
       database: db,
       readActual: async () => undefined
     })
-    await handlers.get('market-intelligence.refreshMacroCalendar')!({},
+    await handlers.get(macroCalendarScheduleJobPolicy.webEvidenceHandlerId)!({},
       { jobRunId: 'run-2', signal: new AbortController().signal } as JobContext)
     // 队列表连建都没建：没接线时整条不跑，不是「试过、没查到」。
     const table = db.prepare("select name from sqlite_master where type = 'table' and name = 'mi_calendar_web_metadata'").get()
