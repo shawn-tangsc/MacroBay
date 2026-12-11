@@ -22,7 +22,7 @@ import { readGeneratedBypassRoles } from './bypassEmbedGeneratedRoles'
  *  - **失败不静默**：写不进去返回具名原因，页面不为它起不来。
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export type BypassPresetSpec = {
@@ -219,6 +219,14 @@ export function buildPresetBlock(input: {
   lines.push('        plugins:')
   lines.push(...restrictedToolLines())
 
+  // 压缩阈值（2026-12-12 用户定：默认 0.8 太靠后，631KB 在压之前把请求体撑坏）。
+  // 挂在 profile 级：dsh-base 在同一个 profile 里挂 compaction-basic，所有会话共享这份配置。
+  lines.push('- id: compaction-basic')
+  lines.push('  config:')
+  lines.push('    thresholdRatio: 0.5')
+  lines.push('    headroomTokens: 65536')
+  lines.push('    compactionRetries: 1')
+  lines.push('    maxTokens: 131072')
   lines.push(PRESET_BLOCK_END)
   return `${lines.join('\n')}\n`
 }
@@ -231,6 +239,12 @@ export type PresetWriteResult = 'written' | 'rewritten' | 'already' | `skipped: 
  * @param skillsRoot 观潮 skills 目录（开发期由生成物给出，打包后由 resourcesPath 给出）。不存在就不挂技能行：
  *   宁可角色没有技能，也不要写一条指向不存在目录的 row（那会让它在启动时报错）。
  */
+/** 第一次改写前留一份原文件（只留一份 .bak-original；已有就不覆盖）。 */
+function backupProfileOnce(file: string): void {
+  const backup = `${file}.bak-original`
+  if (existsSync(file) && !existsSync(backup)) copyFileSync(file, backup)
+}
+
 export function ensureAgentPresets(input: {
   dshHome: string
   /** 共用写法（唯一来源在 products 的 analystSharedWriting.ts，由调用方渲染后传入）。 */
@@ -269,6 +283,7 @@ export function ensureAgentPresets(input: {
     const next = `${existing.slice(0, beginAt)}${block}${existing.slice(endAt + PRESET_BLOCK_END.length).replace(/^\n+/u, '')}`
     if (next === existing) return 'already'
     try {
+      backupProfileOnce(file)
       writeFileSync(file, next, 'utf8')
     } catch (error) {
       return `failed: write ${error instanceof Error ? error.message : String(error)}`

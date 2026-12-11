@@ -234,4 +234,13 @@ describe('频道用的只读 preset（架构师安全红线）', () => {
     expect(section).not.toContain('dsh-tool-bash')
     expect(section).not.toContain('dsh-terminal')
   })
+
+  it('压缩阈值写进 profile 级：thresholdRatio 0.5／headroom 65536／maxTokens 131072', () => {
+    const block = buildPresetBlock({ sharedWritingBlock: '共用写法' })
+    expect(block).toContain("- id: compaction-basic")
+    expect(block).toContain('thresholdRatio: 0.5')
+    expect(block).toContain('headroomTokens: 65536')
+    expect(block).toContain('compactionRetries: 1')
+    expect(block).toContain('maxTokens: 131072')
+  })
 })
