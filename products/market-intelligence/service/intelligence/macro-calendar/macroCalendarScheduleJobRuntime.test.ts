@@ -8,6 +8,14 @@ import { createMacroCalendarScheduleJobRuntime, macroCalendarScheduleJobPolicy }
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import { enqueueWebMetadata } from './marketCalendarWebMetadata'
 
+/** 这些用例靠「到点 / 未过期」判断，写死日期会随时间腐烂：用相对现在的时间。 */
+function dayFromNow(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+}
+function hourAgo(): string {
+  return new Date(Date.now() - 3_600_000).toISOString()
+}
+
 describe('macroCalendarScheduleJobRuntime', () => {
   it('covers the full one-provider transport window plus its bounded completion observation margin', () => {
     const oneProviderTransportWindowMs = macroCalendarTransportPolicy.requestTimeoutMs * macroCalendarTransportPolicy.maxAttempts
@@ -250,10 +258,13 @@ describe('macroCalendarScheduleJobRuntime: 采集失败也不挡丑牛的取证 
     const runtime = createRuntimeWith(database, store, {
       releaseValues: { database, readActual: async () => undefined }
     })
-    const handler = runtime.handlers.get(macroCalendarScheduleJobPolicy.handlerId)!
     const context = (id: string) => ({ jobRunId: id, signal: new AbortController().signal,
       log: async () => undefined })
-    await expect(handler({}, context('r1'))).rejects.toThrow('Macro calendar schedule run failed.')
+    // 采集那一轮（6 小时作业）：采集失败 → 抛错，且**值回补不跑**。
+    await expect(runtime.handlers.get(macroCalendarScheduleJobPolicy.handlerId)!({}, context('r1')))
+      .rejects.toThrow('Macro calendar schedule run failed.')
+    // 取证那一轮（独立 10 分钟作业）：采集成败与它无关，照派。
+    await runtime.handlers.get(macroCalendarScheduleJobPolicy.webEvidenceHandlerId)!({}, context('r1'))
     const row = database.prepare(`select status, last_attempt_at, last_result from mi_calendar_web_metadata`).get() as
       { status: string; last_attempt_at: string | null; last_result: string | null }
     // 派了：认领时写 running + last_attempt_at，结果按 not-found 回到 pending（一小时后再试）。
@@ -270,14 +281,34 @@ describe('macroCalendarScheduleJobRuntime: 采集失败也不挡丑牛的取证 
     const database = openRuntimeDatabase()
     enqueueWebMetadata(database, [{ eventKey: 'US|US.MORTGAGE_RATE_15Y|2026-12|2026-12-11',
       field: 'release-time', metricKey: 'US.MORTGAGE_RATE_15Y', status: 'pending', attempts: 0,
-      nextAttemptAt: '2026-12-10T00:00:00.000Z', enqueuedAt: '2026-12-10T00:00:00.000Z' }])
+      nextAttemptAt: hourAgo(), enqueuedAt: hourAgo() }])
     const runtime = createRuntimeWith(database, { get: async () => undefined, set: async () => undefined }, {})
-    const handler = runtime.handlers.get(macroCalendarScheduleJobPolicy.handlerId)!
-    await expect(handler({}, { jobRunId: 'r1', signal: new AbortController().signal,
-      log: async () => undefined })).rejects.toThrow('Macro calendar schedule run failed.')
+    const handler = runtime.handlers.get(macroCalendarScheduleJobPolicy.webEvidenceHandlerId)!
+    await handler({}, { jobRunId: 'r1', signal: new AbortController().signal, log: async () => undefined })
     expect((database.prepare(`select count(*) n from mi_calendar_web_metadata where last_attempt_at is not null`).get() as
       { n: number }).n).toBe(1)
     runtime.dispose()
+  })
+})
+
+describe('macroCalendarScheduleJobRuntime: 取证独立一拍（10 分钟）', () => {
+  it('取证有自己的定义与 10 分钟节拍，采集那一轮不再跑它', async () => {
+    expect(macroCalendarScheduleJobPolicy.webEvidenceIntervalMs).toBe(10 * 60 * 1_000)
+    expect(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId)
+      .not.toBe(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+  })
+
+  it('初始化时两个定义都排期，关闭时两个都撤', async () => {
+    const runtime = createHarness(['macro-calendar-fed'])
+    await runtime.service.initialize()
+    expect(runtime.setSchedule).toHaveBeenCalledWith(expect.objectContaining({
+      id: macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId,
+      handlerId: macroCalendarScheduleJobPolicy.webEvidenceHandlerId,
+      trigger: { kind: 'interval', intervalMs: 10 * 60 * 1_000, anchor: 'lastComplete' }
+    }))
+    runtime.service.dispose()
+    expect(runtime.removeSchedule).toHaveBeenCalledWith(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+    expect(runtime.removeSchedule).toHaveBeenCalledWith(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId)
   })
 })
 
@@ -320,15 +351,15 @@ function openRuntimeDatabase(): DatabaseSync {
   const database = new DatabaseSync(':memory:')
   ensureCalendarStandardTables(database)
   upsertCalendarStandardRow(database, {
-    countryCode: 'US', metricKey: 'US.MORTGAGE_RATE_15Y', periodKey: '2026-12', scheduledDate: '2026-12-11',
-    firstScheduledDate: '2026-12-11', timePrecision: 'date', status: 'scheduled', valuesJson: '{}',
+    countryCode: 'US', metricKey: 'US.MORTGAGE_RATE_15Y', periodKey: '2026-12', scheduledDate: dayFromNow(3),
+    firstScheduledDate: dayFromNow(3), timePrecision: 'date', status: 'scheduled', valuesJson: '{}',
     valueState: 'missing', identityKind: 'code', sourceProviderId: 'macro-calendar-narwhal-economic-data',
-    sourceEventId: 'mortgage', parserVersion: 'v1', observedAt: '2026-12-10T00:00:00.000Z',
-    firstSeenAt: '2026-12-10T00:00:00.000Z', eventType: 'economic-indicator'
+    sourceEventId: 'mortgage', parserVersion: 'v1', observedAt: hourAgo(),
+    firstSeenAt: hourAgo(), eventType: 'economic-indicator'
   })
   enqueueWebMetadata(database, [{ eventKey: 'US|US.MORTGAGE_RATE_15Y|2026-12|2026-12-11',
     field: 'official-source', metricKey: 'US.MORTGAGE_RATE_15Y', status: 'pending', attempts: 0,
-    nextAttemptAt: '2026-12-10T00:00:00.000Z', enqueuedAt: '2026-12-10T00:00:00.000Z' }])
+    nextAttemptAt: hourAgo(), enqueuedAt: hourAgo() }])
   return database
 }
 

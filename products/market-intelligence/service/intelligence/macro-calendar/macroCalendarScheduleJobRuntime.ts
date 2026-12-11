@@ -7,11 +7,10 @@ import type { MacroCalendarProviderId } from './macroCalendarContracts'
 import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 import type { MacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
 import { backfillExpiredReleaseValues } from './marketCalendarReleaseValueBackfill'
-import { runWebMetadataTick } from './marketCalendarWebMetadataTick'
 import { createZodiacHallWriter } from './zodiacHallIndex'
 import { createWorkLogWritePoints } from '../store/workLogWritePoints'
 import { createWorkLogStore } from '../store/workLogStore'
-import { runWebBackfillTick } from './marketCalendarWebBackfillDispatch'
+import { createWebEvidenceTicks } from './macroCalendarWebEvidenceTicks'
 
 type MacroCalendarManualRunResult =
   | { state: 'queued' }
@@ -38,6 +37,14 @@ export const macroCalendarScheduleJobPolicy = {
     'macro-calendar-bea': 'macro-calendar-bea-schedule'
   },
   scheduleIntervalMs: 6 * 60 * 60 * 1_000,
+  /**
+   * **丑牛的网上取证单独一拍**（Chief 2026-12-11）：共识/官网补录与时间补齐原先挂在上面那轮
+   * 6 小时作业里、一拍只派一条，于是「重试时长表」（共识前 12h 每 2h、之后每 1h；时刻每小时）
+   * 根本走不到。取证不读采集结果、也不写值的终态，所以它有自己的定义与节拍。
+   */
+  webEvidenceHandlerId: 'market-intelligence.refreshMacroCalendar.webEvidence',
+  webEvidenceIntervalDefinitionId: 'market-intelligence.refreshMacroCalendar.webEvidence.schedule',
+  webEvidenceIntervalMs: 10 * 60 * 1_000,
   jobDefinitionTimeoutMs: 2 * 60 * 1_000,
   manualCompletionObservationMarginMs: macroCalendarManualCompletionObservationMarginMs,
   manualCompletionBudgetMs: macroCalendarManualCompletionBudgetMs,
@@ -160,6 +167,16 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
   const webMetadataMembers = deps.webMetadata?.members
   /** 两条取证 tick 的空转心跳（每小时一行）：证明「它在跑、只是没活可干」，与「没跑」分开。 */
   let lastIdleLoggedMs = 0
+  /** 取证两拍：独立作业按 10 分钟节拍调用（采集那一轮只管采集与值回补）。 */
+  const webEvidenceTicks = createWebEvidenceTicks({
+    ...(deps.webBackfill === undefined ? {} : { webBackfill: deps.webBackfill }),
+    ...(deps.webMetadata === undefined ? {} : { webMetadata: deps.webMetadata }),
+    ...(webMetadataHall === undefined ? {} : { hall: webMetadataHall }),
+    ...(webMetadataWorkLog === undefined ? {} : { workLog: webMetadataWorkLog }),
+    ...(webMetadataMembers === undefined ? {} : { members: webMetadataMembers }),
+    ...(deps.log === undefined ? {} : { log: deps.log })
+  })
+
   deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.handlerId, async (payload, context) => {
     /**
      * **诊断一行，不改判定**：18 次失败每次只用 88–243ms，而真发一次请求要 321–1476ms——
@@ -192,71 +209,11 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     if (deps.releaseValues && failures.length === 0) {
       await runReleaseValueBackfill(deps.releaseValues, context.signal, deps.log)
     }
-    /**
-     * **丑牛的两个网上取证 tick 不看采集是否成功**（Chief 2026-12-10 改口径）：它们是派小弟上网取证，
-     * 既不读采集结果、也不写「值」的终态，采集失败与它们无关。以前跟着值回补一起被
-     * `failures.length === 0` 挡着，真机后果是：采集连续失败 → tick 全跳过 → 读者点了「补今天缺的」，
-     * 队列到点一条都不动（`last_attempt_at` 不更新），看起来像「派了等于没派」。
-     * 采集失败那道门只留给**值回补（FRED）**——那条会把读失败写成「来源没给」的终态。
-     * 一次 tick 仍只派一条（`maximumPerTick`），失败不拖累采集作业本身。
-     */
-    let tickWorked = false
-    if (deps.webBackfill && !context.signal.aborted) {
-      try {
-        const outcome = await runWebBackfillTick(deps.webBackfill.database, {
-          now: () => new Date(),
-          askAnalyst: deps.webBackfill.askAnalyst,
-          ...(webMetadataMembers === undefined ? {} : { members: webMetadataMembers }),
-          ...(deps.webBackfill.timeoutMs === undefined ? {} : { timeoutMs: deps.webBackfill.timeoutMs }),
-          ...(deps.log === undefined ? {} : { log: deps.log })
-        })
-        if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {
-          tickWorked = true
-          deps.log?.('info', 'macro-calendar.web-backfill.tick', {
-            enqueued: outcome.enqueued, expired: outcome.expired,
-            ...(outcome.dispatched === undefined ? {} : { measure: outcome.dispatched.measure,
-              result: outcome.dispatched.result })
-          })
-        }
-      } catch (error) {
-        // 回补失败不是采集失败：采集已经成功，这一条下一轮还会再来。
-        deps.log?.('warn', 'macro-calendar.web-backfill.tick-failed', {
-          failureCode: error instanceof Error ? error.message : 'threw'
-        })
-      }
-    }
-    if (deps.webMetadata && !context.signal.aborted) {
-      try {
-        const outcome = await runWebMetadataTick(deps.webMetadata.database, {
-          now: () => new Date(), store: deps.webMetadata.store, askAnalyst: deps.webMetadata.askAnalyst,
-          ...(webMetadataHall === undefined ? {} : { hall: webMetadataHall }),
-          ...(webMetadataWorkLog === undefined ? {} : { workLog: webMetadataWorkLog }),
-          ...(webMetadataMembers === undefined ? {} : { members: webMetadataMembers }),
-          ...(deps.webMetadata.timeoutMs === undefined ? {} : { timeoutMs: deps.webMetadata.timeoutMs }),
-          ...(deps.log === undefined ? {} : { log: deps.log })
-        })
-        if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {
-          tickWorked = true
-          deps.log?.('info', 'macro-calendar.web-metadata.tick', {
-            enqueued: outcome.enqueued, expired: outcome.expired,
-            ...(outcome.dispatched === undefined ? {} : { result: outcome.dispatched.result })
-          })
-        }
-      } catch (error) {
-        // 补时刻失败不是采集失败：采集已经成功，这一条下一轮还会再来。
-        deps.log?.('warn', 'macro-calendar.web-metadata.tick-failed', {
-          failureCode: error instanceof Error ? error.message : 'threw'
-        })
-      }
-    }
-    if (failures.length === 0 && !tickWorked && (deps.webBackfill !== undefined || deps.webMetadata !== undefined)
-      && Date.now() - lastIdleLoggedMs > 60 * 60 * 1_000) {
-      lastIdleLoggedMs = Date.now()
-      deps.log?.('info', 'macro-calendar.ticks.idle', { webBackfill: deps.webBackfill !== undefined,
-        webMetadata: deps.webMetadata !== undefined })
-    }
     if (failures.length > 0) throw new Error(`${safeJobFailureMessage} ${failures.join(', ')}`)
   })
+
+  deps.jobRuntime.registerHandler(macroCalendarScheduleJobPolicy.webEvidenceHandlerId,
+    async (_payload, context) => { await webEvidenceTicks.run(context.signal) })
 
   return {
     async initialize() {
@@ -269,9 +226,12 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
       }
       if (!descriptors?.length) {
         deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+        deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId)
         return
       }
       deps.jobRuntime.setSchedule(intervalDefinition())
+      // 取证是独立一拍（10 分钟），与采集那一轮无关；关掉日历时两个定义都要撤。
+      deps.jobRuntime.setSchedule(webEvidenceIntervalDefinition())
       try {
         const run = await deps.jobRuntime.enqueueDefinition(startupDefinition())
         if (!validateJobRun(run, { definitionId: macroCalendarScheduleJobPolicy.intervalDefinitionId, triggerKind: 'startup' })) return
@@ -293,6 +253,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     dispose() {
       disposed = true
       deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.intervalDefinitionId)
+      deps.jobRuntime.removeSchedule(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId)
     }
   }
 }
@@ -332,6 +293,12 @@ function intervalDefinition() {
   }, {})
 }
 
+function webEvidenceIntervalDefinition() {
+  return definition(macroCalendarScheduleJobPolicy.webEvidenceIntervalDefinitionId, {
+    kind: 'interval', intervalMs: macroCalendarScheduleJobPolicy.webEvidenceIntervalMs, anchor: 'lastComplete'
+  }, {}, macroCalendarScheduleJobPolicy.webEvidenceHandlerId)
+}
+
 function manualDefinition(providerId: MacroCalendarProviderId) {
   return definition(manualDefinitionId(providerId), { kind: 'manual' }, { providerId })
 }
@@ -343,18 +310,20 @@ function manualDefinitionId(providerId: MacroCalendarProviderId): string {
 function definition(
   id: string,
   trigger: { kind: 'startup' } | { kind: 'manual' } | { kind: 'interval'; intervalMs: number; anchor: 'lastComplete' },
-  payload: object
+  payload: object,
+  /** 取证那一拍有自己的 handler 与并发键：两个定义落到同一个 handler 会按 payload 分不清。 */
+  handlerId: string = macroCalendarScheduleJobPolicy.handlerId
 ) {
   return {
     id,
     owner: 'product' as const,
     productId: 'market-intelligence',
-    handlerId: macroCalendarScheduleJobPolicy.handlerId,
+    handlerId,
     title: 'Refresh macro calendar schedules',
     audience: 'user' as const,
     trigger,
     payload,
-    concurrencyKey: macroCalendarScheduleJobPolicy.handlerId,
+    concurrencyKey: handlerId,
     timeoutMs: macroCalendarScheduleJobPolicy.jobDefinitionTimeoutMs,
     retryPolicy: macroCalendarScheduleJobPolicy.jobRetryPolicy
   }
