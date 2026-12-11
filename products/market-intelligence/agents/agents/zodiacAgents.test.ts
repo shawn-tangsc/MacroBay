@@ -400,7 +400,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('先看这篇是什么心情')
     expect(write).toContain('句末可加「啊／呢／吧」')
     expect(write).toContain('不许先挑一个语气词再往上套')
-    expect(write).not.toContain('惊讶 →「卧槽」')
+    // 用户 2026-12-11 改口：旧表的好词并进新表（不是整表替换），所以那条禁止旧表出现的反向断言删掉。
+    expect(write).toContain('这也行')
+    expect(write).toContain('别动、现在别追、来不及了')
+    expect(write).toContain('这算什么、谁批的')
     expect(write).toContain('链条归对口角色')
     expect(write).toContain('心情不是作者自选')
     expect(write).toContain('由读者该有的感受反推出来')
