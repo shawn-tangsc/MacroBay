@@ -97,6 +97,37 @@ function trimSeparators(text: string): string {
   return text.replace(/^[·\s]+|[·\s]+$/gu, '')
 }
 
+/**
+ * 取证群公告（Chief 2026-12-12 拍 A，≤300 字）：只放四样——这单是谁、谁交给谁、干完就停、
+ * 值写进哪里。**技能里已有的内容一个字都不写**（重复就是每轮白烧 token），不写名单、不写「你自己说了算」。
+ *
+ * 为什么随建群请求一起给：取证群里没人干活，为一句公告单开一轮问答等于给没有读者的确认加一层契约。
+ */
+export const EVIDENCE_GROUP_NOTICE_MAX_CHARS = 300
+
+export function evidenceGroupNoticeOf(input: Readonly<{
+  eventName?: string
+  periodKey?: string
+  members: readonly string[]
+}>): string {
+  const subject = evidenceGroupTitleOf(input.eventName)
+  const who = subject === '' ? '这一条取证' : subject
+  const period = (input.periodKey ?? '').trim()
+  // 成员表第一格是丑牛本人，其余是它名下的取证小弟（名字都从角色表取，不写字面量）。
+  const owner = input.members[0] ?? '丑牛'
+  const helpers = input.members.slice(1).join('、')
+  const notice = [
+    `这单：${who}${period === '' ? '' : ` · ${period} 期`}。`,
+    `交给谁：${owner} → ${helpers === '' ? '取证小弟' : helpers}。`,
+    '干完就停：不追问、不改标的。',
+    `结果写进十二生肖殿的${owner}名下，群里不用回话。`
+  ].join('\n')
+  // 上限按**字符**量（中英都算一个），超了就截断到最后一个完整句子，绝不让它撑破群公告。
+  return notice.length <= EVIDENCE_GROUP_NOTICE_MAX_CHARS
+    ? notice
+    : `${notice.slice(0, EVIDENCE_GROUP_NOTICE_MAX_CHARS - 1).replace(/[，、。；\s]+$/u, '')}…`
+}
+
 /** 群名：`取证·<指标名>`；拿不到任何可用的名字就用时分兜底（不许出现 uuid 或英文长串）。 */
 export function evidenceGroupNameOf(eventName: string | undefined, nowMs: number): string {
   const title = evidenceGroupTitleOf(eventName)
@@ -112,6 +143,8 @@ export function evidenceGroupNameOf(eventName: string | undefined, nowMs: number
 export async function requestEvidenceGroup(input: Readonly<{
   askBot?: EvidenceGroupAskBot
   eventName?: string
+  /** 这一条的期次（`2026-11` 这种）：公告里要写清「这单是谁」，群名里不带期次。 */
+  periodKey?: string
   nowMs: number
   timeoutMs?: number
   /** 用例注入一张缺角色的表。 */
@@ -136,7 +169,13 @@ export async function requestEvidenceGroup(input: Readonly<{
   try {
     outcome = await createGroupWithProbes({
     hostName: GROUP_HOST_BOT,
-    goal: buildGroupRequestGoal(groupName, members.names),
+    /**
+     * **公告随同一次建群请求交代**（Chief 2026-12-12 拍 A）：取证群是给人事后进去看的档案，
+     * 不是给人干活的场子——所以公告塞进同一个 goal，**不单开一轮问答、不新增 `NOTICE:ok` 回执**。
+     */
+    goal: `${buildGroupRequestGoal(groupName, members.names)}\n\n群公告（请原样设为群公告）：\n${
+      evidenceGroupNoticeOf({ ...(input.eventName === undefined ? {} : { eventName: input.eventName }),
+        ...(input.periodKey === undefined ? {} : { periodKey: input.periodKey }), members: members.names })}`,
     // 平台入口要 `{botName, goal}`，回 `AskOtherResult`（`ok:true` 还要带 `status`）。
     // 只有 `text`、没有 `ok` 的回执按成功处理（老入口就是这种形状，不许被当成失败）。
     askOther: async (goal) => {
@@ -185,7 +224,9 @@ export async function requestEvidenceGroup(input: Readonly<{
 
 /** 丑牛与它的小弟名（读口用；名字只从角色表取）。 */
 export function evidenceGroupMemberTitles(): readonly string[] {
-  const ox = agentRoles.find((role) => role.zodiacKey === 'zodiac-ox')
+  // 丑牛认的是 **agentId**（它的 zodiacKey 是功能键，两者不是一回事）：按 zodiacKey 找会落空，
+  // 公告里「交给谁」就会写成小弟自己交给自己。
+  const ox = agentRoles.find((role) => role.agentId === 'zodiac-ox')
   const helpers = deputyRoles.filter((role) => role.ownerAgentId === 'zodiac-ox').map((role) => role.title)
   return Object.freeze([...(ox === undefined ? [] : [ox.title]), ...helpers])
 }

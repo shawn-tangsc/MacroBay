@@ -444,6 +444,7 @@ function groupTasksOf(rows: readonly EvidenceGroupQueuedRow[]): readonly Evidenc
   return rows.filter((row) => row.item === 'consensus').map((row) => Object.freeze({
     requestKey: row.taskKey,
     valueKey: `${row.countryCode}|${row.metricKey}|${row.periodKey}`,
+    periodKey: row.periodKey,
     ...(row.eventName === undefined ? {} : { eventName: row.eventName }) }))
 }
 

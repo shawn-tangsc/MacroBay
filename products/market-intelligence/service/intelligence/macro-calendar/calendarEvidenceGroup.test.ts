@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import {
-  CALENDAR_EVIDENCE_GROUP_PREFIX, evidenceGroupMembers, evidenceGroupNameOf, requestEvidenceGroup
+  CALENDAR_EVIDENCE_GROUP_PREFIX, EVIDENCE_GROUP_NOTICE_MAX_CHARS, evidenceGroupMembers,
+  evidenceGroupNameOf, requestEvidenceGroup
 } from './calendarEvidenceGroup'
 import { GROUP_NAME_TITLE_MAX_CHARS } from '../askbot/publishGroupRequest'
 
@@ -42,6 +43,31 @@ describe('取证建群：请求与回执', () => {
     const askBot = vi.fn(async () => ({ text: '还没好' })) as never
     expect((await requestEvidenceGroup({ askBot, nowMs: 0 })).state).toBe('unavailable')
     expect(askBot).toHaveBeenCalledTimes(3)
+  })
+
+  it('公告随同一次建群请求给出：≤300 字、四样齐全、不加 NOTICE 回执', async () => {
+    const goals: string[] = []
+    const askBot = (async (request: Readonly<{ goal: string }>) => {
+      goals.push(request.goal)
+      return { ok: true as const, text: 'GROUP:取证·美国核心 CPI 年率', status: 'ok' as const }
+    }) as never
+    await requestEvidenceGroup({ askBot, eventName: '美国核心 CPI 年率', periodKey: '2026-11',
+      nowMs: Date.parse('2026-12-12T01:00:00.000Z') })
+
+    expect(goals, '公告塞进建群那一句，不单开一轮问答').toHaveLength(1)
+    const [goal] = goals
+    expect(goal).toContain('群公告')
+    expect(goal).toContain('美国核心 CPI 年率')
+    expect(goal).toContain('2026-11 期')
+    // 谁交给谁、干完就停、写到殿里：四样里另外三样（名字从角色表取，用例不钉具体名字）。
+    expect(goal).toMatch(/交给谁：[^\n]+ → [^\n]+。/u)
+    expect(goal).toContain('干完就停')
+    expect(goal).toContain('十二生肖殿')
+    // 公告本体不超过 300 字（按字符量，不按字节）。
+    const notice = goal.slice(goal.indexOf('群公告'))
+    expect(notice.length).toBeLessThanOrEqual(EVIDENCE_GROUP_NOTICE_MAX_CHARS + '群公告（请原样设为群公告）：\n'.length)
+    // 不新增回执形状：goal 里不出现 NOTICE 这类旧契约行。
+    expect(goal).not.toContain('NOTICE:')
   })
 
   it('没有 askBot → not-requested（装配没接线不算失败，也不建群）', async () => {

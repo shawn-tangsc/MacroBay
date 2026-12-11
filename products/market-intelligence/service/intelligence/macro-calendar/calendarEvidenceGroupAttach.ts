@@ -21,7 +21,7 @@ import { GROUP_HOST_BOT } from '../askbot/publishGroupRequest'
 
 /** 「请主 Bot 建群」的入口。三态与 `GROUP:` 回执解析在 `calendarEvidenceGroup` 那一处（协议不另造）。 */
 export type ManualEvidenceGroupPort =
-  (input: Readonly<{ eventName?: string; nowMs: number }>) => Promise<EvidenceGroupRequest>
+  (input: Readonly<{ eventName?: string; periodKey?: string; nowMs: number }>) => Promise<EvidenceGroupRequest>
 
 /** 日志口：与后台作业同一个形状（没接就静默——本来也只有旁路会写）。 */
 export type ManualBackfillLogFn = (level: 'info' | 'warn', event: string, fields?: Record<string, unknown>) => void
@@ -39,7 +39,8 @@ export type EvidenceGroupQueuedRow = Readonly<{
 }>
 
 /** 一条任务要建的一个群：值是它自己那一行的身份，名字是它自己那条事件的显示名。 */
-export type EvidenceGroupTask = Readonly<{ requestKey: string; valueKey: string; eventName?: string }>
+export type EvidenceGroupTask =
+  Readonly<{ requestKey: string; valueKey: string; eventName?: string; periodKey?: string }>
 
 
 /**
@@ -58,6 +59,7 @@ export function evidenceGroupPortFromAskBot(
     const reply = await requestEvidenceGroup({
       askBot: (request) => askOtherBot({ botName: GROUP_HOST_BOT, goal: request.goal }),
       ...(input.eventName === undefined ? {} : { eventName: input.eventName }),
+      ...(input.periodKey === undefined ? {} : { periodKey: input.periodKey }),
       nowMs: input.nowMs
     })
     return reply
@@ -103,7 +105,9 @@ export async function attachEvidenceGroups(
       continue
     }
     const outcome = await input.requestGroup({
-      ...(task.eventName === undefined ? {} : { eventName: task.eventName }), nowMs: input.now.getTime() })
+      ...(task.eventName === undefined ? {} : { eventName: task.eventName }),
+      ...(task.periodKey === undefined ? {} : { periodKey: task.periodKey }),
+      nowMs: input.now.getTime() })
     results.push(outcome)
     if (outcome.state === 'created') {
       setWebBackfillGroupName(database, { valueKey: task.valueKey, measure: 'consensus', groupName: outcome.groupName })
