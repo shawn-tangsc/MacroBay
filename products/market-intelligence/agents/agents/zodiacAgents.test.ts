@@ -393,6 +393,9 @@ describe('十二生肖智能体', () => {
     // 2026-12-11 用户补：宏观/政策/地缘默认先问辰龙（链条归对口角色，入口只定三态）；与「判不清才问」并存。
     expect(write).toContain('宏观／政策／地缘类素材默认先问辰龙')
     // 用户 2026-12-11 给了完整的「心情→语气词」六类表（整表替换旧示例表）；旧表不许残留。
+    // 2026-12-11 补两条边界：圈内梗低频、深度版少用（防止词表被用过头）。
+    expect(write).toContain('圈内梗低频')
+    expect(write).toContain('深度版只在关键处放一个')
     expect(write).toContain('家人们谁懂啊')
     expect(write).toContain('先看这篇是什么心情')
     expect(write).toContain('句末可加「啊／呢／吧」')
