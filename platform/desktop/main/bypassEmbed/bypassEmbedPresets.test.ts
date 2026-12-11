@@ -77,8 +77,8 @@ describe('预置声明的形状', () => {
 
   it('四只小弟：和主人**同一个组**（用户 2026-12-11 第三次强调），常驻', () => {
     const expected: Array<[string, string]> = [
-      ['ox-division-fetcher', '丑牛 · 日历播报'],
-      ['ox-division-checker', '丑牛 · 日历播报'],
+      ['ox-division-fetcher', '丑牛 · 宏观事件监听'],
+      ['ox-division-checker', '丑牛 · 宏观事件监听'],
       ['zodiac-monkey-fetch', '申猴 · 重点舆情'],
       ['zodiac-monkey-digest', '申猴 · 重点舆情']
     ]

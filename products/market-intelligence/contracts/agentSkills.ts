@@ -70,7 +70,7 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
   },
   {
     id: 'calendar-broadcast-skill-v1',
-    title: '日历播报（丑牛）',
+    title: '宏观事件监听（丑牛）',
     description: '只播名字、时刻、还有多久；同一发布时刻合成一条，不解读、不代发。',
     module: './agents/skills/calendar-broadcast'
   },

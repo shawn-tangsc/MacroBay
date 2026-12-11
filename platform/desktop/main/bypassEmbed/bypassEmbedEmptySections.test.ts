@@ -6,7 +6,7 @@ import { emptySectionTargets } from './bypassEmbedEmptySections'
  * 清理空组（用户 2026-12-11）：只删「没有 bot 引用 + 非内置」的组。
  * 成对断言：该删的删、不该删的绝不动。
  */
-const builtin = ['子鼠 · 市场状态', '丑牛 · 日历播报']
+const builtin = ['子鼠 · 市场状态', '丑牛 · 宏观事件监听']
 
 describe('空且非内置的分组才删', () => {
   it('残留组（无 bot 引用、不在内置名单）→ 删', () => {
@@ -25,7 +25,7 @@ describe('空且非内置的分组才删', () => {
     const targets = emptySectionTargets({
       sections: [
         { id: 's1', name: '子鼠 · 市场状态' },
-        { id: 's2', name: '丑牛 · 日历播报' }
+        { id: 's2', name: '丑牛 · 宏观事件监听' }
       ],
       botSectionIds: [],
       builtinNames: builtin

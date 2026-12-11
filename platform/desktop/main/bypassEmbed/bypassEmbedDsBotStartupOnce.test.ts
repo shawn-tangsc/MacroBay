@@ -63,7 +63,7 @@ function seedCompleteRoster(input: { root: string; dshHome: string }): { bots: r
     sessionExists: () => true
   })
   // 分组也按当前计划写齐（2026-12-11）：否则「已建齐」的夹具在启动时会一直判「分组不对」。
-  // 组 id 必须**全局唯一**：按名字取 hex 前缀时，「丑牛 · 日历播报」与「丑牛 · 小弟」前两字相同 → 撞 id。
+  // 组 id 必须**全局唯一**：按名字取 hex 前缀时，「丑牛 · 宏观事件监听」与「丑牛 · 小弟」前两字相同 → 撞 id。
   const sectionIds = new Map<string, string>()
   const sectionIdOf = (name: string): string => {
     const known = sectionIds.get(name)

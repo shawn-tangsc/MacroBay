@@ -196,7 +196,7 @@ describe('建角色：成功路径', () => {
       existingBots: [{ id: 'session-rat', name: plans[0]!.name, instructions: plans[0]!.instructions, sectionId: 'sec-rat' }],
       sections: [
         { id: 'sec-rat', name: '子鼠 · 市场状态' },
-        { id: 'sec-empty-builtin', name: '丑牛 · 日历播报' },
+        { id: 'sec-empty-builtin', name: '丑牛 · 宏观事件监听' },
         { id: 'sec-empty-leftover', name: '白鳞 · 选题' }
       ],
       fetchImpl,

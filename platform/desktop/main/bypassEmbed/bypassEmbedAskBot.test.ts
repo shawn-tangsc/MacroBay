@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   ASK_BOT_GOAL_LIMIT,
@@ -18,6 +18,9 @@ import {
   setAskBotWorkflowLog,
   resolveAskBotTarget
 } from './bypassEmbedAskBot'
+import { resetPostDispatchDedupeForTest } from './bypassEmbedPostDispatchDedupe'
+
+afterEach(() => { resetPostDispatchDedupeForTest() })
 
 const roles = [
   { roleId: 'zodiac-dog', name: '戌狗 · 永续持仓' },

@@ -46,7 +46,7 @@ describe('播报那一行的标题键', () => {
     expect(params.object).toBe('美国11月CPI')
 
     expect(renderTitle('zh-CN', workLogText['zh-CN'].title.ox.calendarBroadcast, params))
-      .toBe('丑牛 · 日历播报 · 美国11月CPI')
+      .toBe('丑牛 · 宏观事件监听 · 美国11月CPI')
     // 英文模板同一套槽位（值来自这一批自己的事实，这里不换语种）。
     expect(renderTitle('en-US', workLogText['en-US'].title.ox.calendarBroadcast, params))
       .toBe('Ox · Calendar broadcast · 美国11月CPI')
