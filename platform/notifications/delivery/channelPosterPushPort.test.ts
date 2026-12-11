@@ -121,7 +121,7 @@ describe('channelPosterPushPort', () => {
    */
   it('carries the caption the record was submitted with, verbatim', async () => {
     const { push, deliverImage } = harness()
-    const caption = '子鼠 · 市场状态\n今天三条：美元走弱、黄金站稳、纳指回补缺口'
+    const caption = '子鼠 · 行情观察台\n今天三条：美元走弱、黄金站稳、纳指回补缺口'
 
     await push({ ...RECORD, editionPosterCaption: caption })
 

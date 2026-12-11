@@ -28,7 +28,7 @@ const entry = (overrides: Partial<Parameters<typeof writeAskBotWorkLog>[1]> = {}
   kind: 'post' as const,
   processText: 'publish-angle 先判\n传导判断（C1–C6）',
   deliverable: '标题\n\n正文第一段。',
-  botName: '巳蛇 · 审稿发帖',
+  botName: '巳蛇 · 新闻编辑部',
   requestKey: 'liuyao-post-1',
   at: Date.parse('2026-12-10T05:00:00.000Z'),
   object,

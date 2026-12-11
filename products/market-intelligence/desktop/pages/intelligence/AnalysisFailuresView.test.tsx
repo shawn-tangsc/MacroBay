@@ -43,7 +43,7 @@ async function render(
     failed: overrides.failed ?? false, loading: overrides.loading ?? false,
     formatTime: (iso: string) => iso.slice(11, 16),
     renderDays: () => [createElement('div', { 'data-run-days': 'true', key: 'run-days' })],
-    moduleNameOf: (moduleId: string | null) => moduleId === 'market-state' ? '🐭 子鼠 · 市场状态' : '未知来源',
+    moduleNameOf: (moduleId: string | null) => moduleId === 'market-state' ? '🐭 子鼠 · 行情观察台' : '未知来源',
     onRetry: vi.fn(),
     refusals,
     resolveText: (key: string) => (key.endsWith('requestRefusals.badge') ? text.requestRefusals.badge : ''),
@@ -61,7 +61,7 @@ describe('失败页合并「请求被拒」', () => {
     const host = await render([refusal()])
     const row = host.querySelector('[data-refusal="analysis-event-group-not-found"]')
     expect(row).not.toBeNull()
-    expect(row!.textContent).toContain('🐭 子鼠 · 市场状态')
+    expect(row!.textContent).toContain('🐭 子鼠 · 行情观察台')
     expect(row!.textContent).toContain(text.requestRefusals.rows['analysis-event-group-not-found'])
     expect(row!.textContent).toContain('09:40')
   })

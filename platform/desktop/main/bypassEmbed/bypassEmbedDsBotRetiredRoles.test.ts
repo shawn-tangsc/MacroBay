@@ -14,7 +14,7 @@ const harness = (input: { responses?: (call: Call) => Response } = {}) => {
       { id: 'session-macro', name: '宏观事件分析师' },
       { id: 'session-news', name: '舆情分析师' },
       { id: 'session-brief', name: '每日简报编辑' },
-      { id: 'session-rat', name: '子鼠 · 市场状态' }
+      { id: 'session-rat', name: '子鼠 · 行情观察台' }
     ],
     rosterMap: {
       'macro-event-analyst': 'session-macro',
@@ -55,7 +55,7 @@ describe('退役角色：删 bot、留代码', () => {
     // 第二次的入参：映射里已经没有退役键，bot 列表里也没有那三只。
     const after = {
       ...deps,
-      bots: [{ id: 'session-rat', name: '子鼠 · 市场状态' }],
+      bots: [{ id: 'session-rat', name: '子鼠 · 行情观察台' }],
       rosterMap: { 'zodiac-rat': 'session-rat' }
     }
     const outcome = await retireRemovedRoleBots(after)

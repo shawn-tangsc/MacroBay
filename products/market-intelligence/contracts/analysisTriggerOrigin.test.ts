@@ -63,7 +63,7 @@ describe('triggerOriginOf', () => {
   })
 
   it('shows the panel "run now" as the open it is', () => {
-    // 用户 2026-12-06：面板上点「立即分析」= 手动触发盘口 → 酉鸡 · 定时盘口，不写「读者重跑」。
+    // 用户 2026-12-06：面板上点「立即分析」= 手动触发盘口 → 酉鸡 · 开盘钟楼，不写「读者重跑」。
     expect(triggerOriginOf({ triggerKey: 'manual.refresh' }))
       .toEqual({ kind: 'manual', category: 'scheduledOpen', detail: 'manual-refresh' })
     expect(triggerOriginOf({ triggerKey: 'manual.initial' }))

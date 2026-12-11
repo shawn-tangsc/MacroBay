@@ -41,14 +41,14 @@ describe('channel reply context assembly', () => {
         text: '收到 Binance 一条看空比特币的条目。',
         sentAt: '2026-12-06 18:43'
       }),
-      agentNameOf: async () => '申猴 · 重点舆情',
+      agentNameOf: async () => '申猴 · 情报黑市',
       getLanguage: async () => 'zh-CN'
     })
     const { coordinator, runtime, onReplyTarget } = coordinatorWith(replyContext, payloadWithReply)
 
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     const text = (runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text
-    expect(text).toContain('申猴 · 重点舆情')
+    expect(text).toContain('申猴 · 情报黑市')
     expect(text).toContain('2026-12-06 18:43')
     expect(text).toContain('收到 Binance 一条看空比特币的条目。')
     // 原文必须在外部内容边界块内，且边界出现在引文之前。
@@ -121,12 +121,12 @@ describe('被引用正文要在「问答案之前」落到在飞记录（2026-12
     const replyContext = createChannelReplyContext({
       findSource: async () => ({
         agentId: 'zodiac-dog',
-        text: '戌狗 · 永续持仓 刚刚触发：费率符号…\n\n费率 0.012%，持仓量 12,300 BTC',
-        title: '戌狗 · 永续持仓 刚刚触发：费率符号…',
+        text: '戌狗 · 合约赌坊 刚刚触发：费率符号…\n\n费率 0.012%，持仓量 12,300 BTC',
+        title: '戌狗 · 合约赌坊 刚刚触发：费率符号…',
         body: '费率 0.012%，持仓量 12,300 BTC',
         sentAt: '2026-12-11 06:15'
       }),
-      agentNameOf: async () => '戌狗 · 永续持仓',
+      agentNameOf: async () => '戌狗 · 合约赌坊',
       getLanguage: async () => 'zh-CN'
     })
     let seen: unknown = null
@@ -153,10 +153,10 @@ describe('被引用正文要在「问答案之前」落到在飞记录（2026-12
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     expect(seen).toMatchObject({
       // 素材块要「标题 + 正文」：正文只给正文，不拿标题行冒充。
-      title: '戌狗 · 永续持仓 刚刚触发：费率符号…',
+      title: '戌狗 · 合约赌坊 刚刚触发：费率符号…',
       text: '费率 0.012%，持仓量 12,300 BTC',
       sourceAgentId: 'zodiac-dog',
-      sourceAgentName: '戌狗 · 永续持仓',
+      sourceAgentName: '戌狗 · 合约赌坊',
       sentAt: '2026-12-11 06:15',
       lookup: 'push-record'
     })

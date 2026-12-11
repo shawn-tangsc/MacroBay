@@ -63,7 +63,7 @@ function seedCompleteRoster(input: { root: string; dshHome: string }): { bots: r
     sessionExists: () => true
   })
   // 分组也按当前计划写齐（2026-12-11）：否则「已建齐」的夹具在启动时会一直判「分组不对」。
-  // 组 id 必须**全局唯一**：按名字取 hex 前缀时，「丑牛 · 宏观事件监听」与「丑牛 · 小弟」前两字相同 → 撞 id。
+  // 组 id 必须**全局唯一**：按名字取 hex 前缀时，「丑牛 · 事件监听台」与「丑牛 · 小弟」前两字相同 → 撞 id。
   const sectionIds = new Map<string, string>()
   const sectionIdOf = (name: string): string => {
     const known = sectionIds.get(name)
@@ -184,7 +184,7 @@ describe('启动维护：只补缺，不重建（用户 2026-12-10）', () => {
 
     const creates = calls.filter((call) => call.endpoint === 'create-bot')
     expect(creates).toHaveLength(1)
-    expect(creates[0]?.payload.name).toBe('子鼠 · 市场状态')
+    expect(creates[0]?.payload.name).toBe('子鼠 · 行情观察台')
     expect(calls.some((call) => call.endpoint === 'delete-bot')).toBe(false)
     expect(calls.some((call) => call.endpoint === 'update-bot')).toBe(false)
   })
@@ -289,7 +289,7 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
     // 快照没变 → 仍然跑了 roster；分组不对 → 只发一条 update-bot 带 section。
     const sectionUpdates = calls.filter((call) => call.endpoint === 'update-bot' && typeof call.payload.section === 'string')
     expect(sectionUpdates).toHaveLength(1)
-    expect(sectionUpdates[0]?.payload).toMatchObject({ id: bailinId, section: '巳蛇 · 审稿发帖' })
+    expect(sectionUpdates[0]?.payload).toMatchObject({ id: bailinId, section: '巳蛇 · 新闻编辑部' })
     expect(events).toContain('roster.unchanged')
   })
 
@@ -367,7 +367,7 @@ describe('手动「重置一个角色」= 改名 + 新建，一只都不删', ()
     seedCompleteRoster(ws)
     const preview = previewRoleReset(deps(ws, []), 'zodiac-rat')
 
-    expect(preview?.name).toBe('子鼠 · 市场状态')
+    expect(preview?.name).toBe('子鼠 · 行情观察台')
     expect(preview?.sessionBytes).toBe(1024)
   })
 
@@ -418,7 +418,7 @@ describe('手动「重置一个角色」= 改名 + 新建，一只都不删', ()
 
     const creates = calls.filter((call) => call.endpoint === 'create-bot')
     expect(creates).toHaveLength(1)
-    expect(creates[0]?.payload.name).toBe('子鼠 · 市场状态')
+    expect(creates[0]?.payload.name).toBe('子鼠 · 行情观察台')
     expect(creates[0]?.payload.instructions).toBe(
       buildRosterPlans({ sharedWriting: SHARED }).find((plan) => plan.id === 'zodiac-rat')?.instructions
     )

@@ -100,7 +100,7 @@ describe('the trigger origin line', () => {
     const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
     expect(trigger).not.toBeNull()
     // 定时盘口没有触发证据：第三段如实写「这次没记录触发依据」，不编一条判据。
-    expect(trigger.textContent).toBe('触发来源：酉鸡 · 定时盘口 · 亚洲盘开盘 · 这次没记录触发依据')
+    expect(trigger.textContent).toBe('触发来源：酉鸡 · 开盘钟楼 · 亚洲盘开盘 · 这次没记录触发依据')
     const head = host.querySelector('header.mi-analysis-conclusion__head')!
     const body = host.querySelector('.mi-analysis-conclusion__body')!
     expect(head.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -531,7 +531,7 @@ describe('the trigger basis line names the reading a reader acts on', () => {
   } as const
 
   it('renders the open interest drop and the volume multiple, not just the rule name', () => {
-    // 运行行带 `moduleId`（2026-12-05 那批新增行都带）→ 分类念「戌狗 · 永续持仓」；
+    // 运行行带 `moduleId`（2026-12-05 那批新增行都带）→ 分类念「戌狗 · 合约赌坊」；
     // 缺 moduleId 的老行落「来源未知」，但依据那半句照样得念全。
     const base = detail({}, 'signal.open-interest.oi-liquidation-proxy', realRow)
     render({ ...base, run: { ...base.run, moduleId: 'open-interest' } } as MarketAnalysisTimelineDetail)

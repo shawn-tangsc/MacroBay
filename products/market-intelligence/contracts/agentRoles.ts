@@ -66,7 +66,7 @@
  *
  * v18（2026-12-11）：Q3–Q6 派给写手（青鳞/墨鳞/金鳞，一次四段）；写手不回走保底、整单不失败。
  */
-export const AGENT_ROLE_COPY_REVISION = 23
+export const AGENT_ROLE_COPY_REVISION = 24
 
 export const AGENT_ROLE_SEED_VERSION = 29
 
@@ -97,7 +97,7 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '8d8250e3',
+  digest: 'f76d1a60',
   previous: Object.freeze({ version: 28, digest: '5345850a' })
 })
 
@@ -134,7 +134,7 @@ export type AgentRole = Readonly<{
   /**
    * 小弟/写手归谁管（用户 2026-12-11）：填主人的 `agentId`。
    * 侧栏分组按**主人的模块名**取（`sectionName` 由生成脚本从这一处派生），
-   * 不是按自己的 title——四个写手都该落在「巳蛇 · 审稿发帖」组里。
+   * 不是按自己的 title——四个写手都该落在「巳蛇 · 新闻编辑部」组里。
    */
   ownerAgentId?: string
   /**
@@ -160,7 +160,7 @@ export type AgentRole = Readonly<{
   seedOnStartup?: boolean
   /**
    * 侧栏分组形态（用户 2026-12-11）：
-   * owner  = 跟主人同一组（写手 → 巳蛇 · 审稿发帖）；
+   * owner  = 跟主人同一组（写手 → 巳蛇 · 新闻编辑部）；
    * deputy = 小弟自成一组（groupId 显示为「<主人> · 小弟」，如「丑牛 · 小弟」「申猴 · 小弟」）。
    */
   groupKind?: 'owner' | 'deputy'
@@ -176,8 +176,8 @@ export const RESERVED_ZODIAC_KEYS: Readonly<Record<string, readonly [string, str
 export const agentRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'market-state', emoji: '🐭', zh: '子鼠', en: 'Rat',
-    agentId: 'zodiac-rat', title: '子鼠 · 市场状态',
-    beastAge: 720, formAge: 34, heightCm: 118, moduleName: '市场状态',
+    agentId: 'zodiac-rat', title: '子鼠 · 行情观察台',
+    beastAge: 720, formAge: 34, heightCm: 118, moduleName: '行情观察台',
     description: '看 BTC/ETH 与跨资产的相对强弱和当下状态；读数带出处与时点，判不出就说不判。',
     skillIds: ['market-state-skill-v1'],
     toolIds: [
@@ -189,8 +189,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'calendarBroadcast', emoji: '🐂', zh: '丑牛', en: 'Ox',
-    agentId: 'zodiac-ox', title: '丑牛 · 宏观事件监听',
-    beastAge: 1650, formAge: 41, heightCm: 188, moduleName: '宏观事件监听',
+    agentId: 'zodiac-ox', title: '丑牛 · 事件监听台',
+    beastAge: 1650, formAge: 41, heightCm: 188, moduleName: '事件监听台',
     description: '读日历上每场发布的名字、时刻与剩余时间；发布到点后，用自己那份 skill 讲这一场的偏离与含义。',
     // 两本：播报（只播三样）+ 它自己的发布解读（不与他人共用同一份文本，用户 2026-12 定）。
     skillIds: ['calendar-broadcast-skill-v1', 'ox-macro-event-analysis-skill-v1'],
@@ -203,8 +203,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'fear-greed', emoji: '🐯', zh: '寅虎', en: 'Tiger',
-    agentId: 'zodiac-tiger', title: '寅虎 · 恐惧贪婪',
-    beastAge: 980, formAge: 29, heightCm: 190, moduleName: '恐惧贪婪',
+    agentId: 'zodiac-tiger', title: '寅虎 · 情绪交易所',
+    beastAge: 980, formAge: 29, heightCm: 190, moduleName: '情绪交易所',
     description: '看恐惧贪婪指数与期权偏斜：情绪换档或走极端时说明它对持仓的含义。',
     skillIds: ['fear-greed-skill-v1'],
     toolIds: ['get_fear_greed_snapshot', 'get_sentiment_options_card', 'get_daily_pulse', 'get_latest_conclusion', 'get_evidence_excerpt'],
@@ -212,8 +212,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'dailyBriefing', emoji: '🐰', zh: '卯兔', en: 'Rabbit',
-    agentId: 'zodiac-rabbit', title: '卯兔 · 每日简报',
-    beastAge: 410, formAge: 27, heightCm: 132, moduleName: '每日简报',
+    agentId: 'zodiac-rabbit', title: '卯兔 · 日报社',
+    beastAge: 410, formAge: 27, heightCm: 132, moduleName: '日报社',
     description: '读当天六行读数与已发布结论，说明日报里那几块在讲什么、缺哪块。',
     skillIds: ['daily-briefing-skill-v1'],
     toolIds: ['get_daily_pulse', 'get_latest_conclusion', 'query_macro_calendar', 'get_intelligence_timeline', 'get_source_health'],
@@ -221,8 +221,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'macro-calendar', emoji: '🐉', zh: '辰龙', en: 'Dragon',
-    agentId: 'zodiac-dragon', title: '辰龙 · 宏观发布',
-    beastAge: 3600, formAge: 45, heightCm: 205, moduleName: '宏观发布',
+    agentId: 'zodiac-dragon', title: '辰龙 · 宏观研究所',
+    beastAge: 3600, formAge: 45, heightCm: 205, moduleName: '宏观研究所',
     description: '按一场发布的实际值、预期与前值判超没超预期，含美债利率与政策路径。',
     skillIds: ['macro-event-analysis-skill-v1'],
     toolIds: [
@@ -233,8 +233,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'publishReview', emoji: '🐍', zh: '巳蛇', en: 'Snake',
-    agentId: 'zodiac-snake', title: '巳蛇 · 审稿发帖',
-    beastAge: 1300, formAge: 33, heightCm: 172, moduleName: '审稿发帖',
+    agentId: 'zodiac-snake', title: '巳蛇 · 新闻编辑部',
+    beastAge: 1300, formAge: 33, heightCm: 172, moduleName: '新闻编辑部',
     description: '编辑部主任：定观点、挑版面、定身份、审稿、拍板；具体句子交给写手，不代笔。',
     skillIds: ['publish-angle-skill-v1', 'publish-write-skill-v1', 'publish-review-skill-v1'],
     toolIds: [
@@ -248,8 +248,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'dailyReview', emoji: '🐴', zh: '午马', en: 'Horse',
-    agentId: 'zodiac-horse', title: '午马 · 复盘',
-    beastAge: 2100, formAge: 38, heightCm: 195, moduleName: '复盘', enabled: false,
+    agentId: 'zodiac-horse', title: '午马 · 复盘台',
+    beastAge: 2100, formAge: 38, heightCm: 195, moduleName: '复盘台', enabled: false,
     description: '同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，不重写首屏结论。',
     skillIds: ['daily-review-skill-v1'],
     toolIds: [
@@ -261,8 +261,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'capital', emoji: '🐐', zh: '未羊', en: 'Goat',
-    agentId: 'zodiac-goat', title: '未羊 · 资金面',
-    beastAge: 760, formAge: 36, heightCm: 160, moduleName: '资金面',
+    agentId: 'zodiac-goat', title: '未羊 · 资金账房',
+    beastAge: 760, formAge: 36, heightCm: 160, moduleName: '资金账房',
     description: '看稳定币总量与净流、链上池子与 BTC/ETH 现货 ETF 净流：钱在进还是在出。',
     skillIds: ['funds-skill-v1'],
     toolIds: ['get_capital_conditions_snapshot', 'get_daily_pulse', 'get_market_analysis_context', 'get_source_health', 'get_evidence_excerpt'],
@@ -270,8 +270,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'news-sentiment', emoji: '🐵', zh: '申猴', en: 'Monkey',
-    agentId: 'zodiac-monkey', title: '申猴 · 重点舆情',
-    beastAge: 540, formAge: 31, heightCm: 128, moduleName: '重点舆情',
+    agentId: 'zodiac-monkey', title: '申猴 · 情报黑市',
+    beastAge: 540, formAge: 31, heightCm: 128, moduleName: '情报黑市',
     description: '看六源新闻的极性与强度，并负责两件工作：①重点舆情解读（触发式——本地模型判「值得深读」才接，'
       + '出影响哪个市场、哪些读数印证、什么情况失效）；②定时巡热点（每 30 分钟一轮——看币安广场榜单的新进榜、'
       + '掉榜、讨论数跃升，对本地模型判「值得深读」的话题出三段解读，把「值得发帖」的标出来供发帖线取用）。'
@@ -282,8 +282,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'scheduledOpen', emoji: '🐔', zh: '酉鸡', en: 'Rooster',
-    agentId: 'zodiac-rooster', title: '酉鸡 · 定时盘口',
-    beastAge: 330, formAge: 30, heightCm: 145, moduleName: '定时盘口',
+    agentId: 'zodiac-rooster', title: '酉鸡 · 开盘钟楼',
+    beastAge: 330, formAge: 30, heightCm: 145, moduleName: '开盘钟楼',
     description: '三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不追涨跌。',
     skillIds: ['session-open-skill-v1'],
     toolIds: [
@@ -294,8 +294,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'open-interest', emoji: '🐶', zh: '戌狗', en: 'Dog',
-    agentId: 'zodiac-dog', title: '戌狗 · 永续持仓',
-    beastAge: 1450, formAge: 40, heightCm: 178, moduleName: '永续持仓',
+    agentId: 'zodiac-dog', title: '戌狗 · 合约赌坊',
+    beastAge: 1450, formAge: 40, heightCm: 178, moduleName: '合约赌坊',
     description: '看永续持仓量与资金费率：杠杆在加还是在去、谁在付费。',
     skillIds: ['positioning-skill-v1'],
     toolIds: ['get_open_interest_history', 'get_funding_rate_history', 'get_daily_pulse', 'get_market_analysis_context', 'get_source_health'],
@@ -303,8 +303,8 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'marketTrading', emoji: '🐷', zh: '亥猪', en: 'Pig',
-    agentId: 'zodiac-pig', title: '亥猪 · 看行情做交易',
-    beastAge: 620, formAge: 35, heightCm: 150, moduleName: '看行情做交易', enabled: false,
+    agentId: 'zodiac-pig', title: '亥猪 · 交易厅',
+    beastAge: 620, formAge: 35, heightCm: 150, moduleName: '交易厅', enabled: false,
     description: '盘中只给持仓含义与动作（不追／减半／分批／等确认），不给点位，动作挂读数。',
     skillIds: ['market-trading-skill-v1'],
     toolIds: [

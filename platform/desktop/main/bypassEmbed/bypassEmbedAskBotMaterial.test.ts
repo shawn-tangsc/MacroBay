@@ -15,7 +15,7 @@ import {
 const material: ChannelTurnMaterial = {
   text: '这条推送的正文第一句。第二句在这里。',
   title: '永续持仓更新',
-  sourceAgentName: '戌狗 · 永续持仓',
+  sourceAgentName: '戌狗 · 合约赌坊',
   sentAt: '2026-12-11T06:00:00.000Z',
   lookup: 'push-record' as const
 }
@@ -45,7 +45,7 @@ describe('ask_bot workflow=post', () => {
   const deps = (readMaterial: () => ChannelTurnMaterial | null) => {
     const invoke = vi.fn(async () => ({ ok: true as const, text: '不会走到这里' }))
     const askBot = createAskBot({
-      roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 审稿发帖' }],
+      roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 新闻编辑部' }],
       rosterMap: () => ({ 'zodiac-snake': 'session-snake' }),
       botExists: () => true,
       invoke: invoke as never,
@@ -61,7 +61,7 @@ describe('ask_bot workflow=post', () => {
     const impl = vi.fn(async () => '不该被调用')
     registerAskBotWorkflow('post', impl)
     const { askBot, invoke } = deps(() => null)
-    const outcome = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post' })
+    const outcome = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '给我个帖子', workflow: 'post' })
     expect(outcome).toMatchObject({ ok: false, failure: { code: 'material-missing' } })
     expect((outcome as { failure: { text: string } }).failure.text).toBe('这一条没有可用的原文，要我按哪条写？')
     expect(impl).not.toHaveBeenCalled()
@@ -72,7 +72,7 @@ describe('ask_bot workflow=post', () => {
     let seen = ''
     registerAskBotWorkflow('post', async (context) => { seen = context.goal })
     const { askBot } = deps(() => material)
-    const outcome = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条对持币的人意味着什么？', workflow: 'post' })
+    const outcome = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '这条对持币的人意味着什么？', workflow: 'post' })
     expect(outcome.ok).toBe(true)
     expect(seen).toContain(ASK_BOT_MATERIAL_BLOCK_HEADER)
     expect(seen).toContain('这条推送的正文第一句。')
@@ -83,7 +83,7 @@ describe('ask_bot workflow=post', () => {
     let seen = ''
     registerAskBotWorkflow('post', async (context) => { seen = context.goal })
     const { askBot } = deps(() => material)
-    await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post' })
+    await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '给我个帖子', workflow: 'post' })
     // 真机 06:51 那单就是这形状：只写「给我一个帖子」，三样都缺、第一问就拒。
     expect(seen).toContain(ASK_BOT_DEFAULT_QUESTION)
     expect(seen).toContain(ASK_BOT_READER_BLOCK_HEADER)
@@ -94,7 +94,7 @@ describe('ask_bot workflow=post', () => {
     const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     registerAskBotWorkflow('post', async () => 'ok')
     const withMaterial = createAskBot({
-      roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 审稿发帖' }],
+      roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 新闻编辑部' }],
       rosterMap: () => ({ 'zodiac-snake': 'session-snake' }),
       botExists: () => true,
       invoke: vi.fn(async () => ({ ok: true as const, text: 'x' })) as never,
@@ -103,7 +103,7 @@ describe('ask_bot workflow=post', () => {
       log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
       now: () => 1_000_000
     })
-    await withMaterial.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条对持币的人意味着什么？', workflow: 'post' })
+    await withMaterial.ask({ botName: '巳蛇 · 新闻编辑部', goal: '这条对持币的人意味着什么？', workflow: 'post' })
     const present = logs.find((line) => line.event === 'ask-bot-post-goal')
     expect(present?.fields).toMatchObject({ material: 'present' })
     expect(Number(present?.fields?.questionChars)).toBeGreaterThan(0)
@@ -111,7 +111,7 @@ describe('ask_bot workflow=post', () => {
 
     const missingLogs: Array<{ event: string; fields?: Record<string, unknown> }> = []
     const withoutMaterial = createAskBot({
-      roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 审稿发帖' }],
+      roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 新闻编辑部' }],
       rosterMap: () => ({ 'zodiac-snake': 'session-snake' }),
       botExists: () => true,
       invoke: vi.fn(async () => ({ ok: true as const, text: 'x' })) as never,
@@ -120,7 +120,7 @@ describe('ask_bot workflow=post', () => {
       log: (event, fields) => { missingLogs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
       now: () => 1_000_000
     })
-    await withoutMaterial.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post' })
+    await withoutMaterial.ask({ botName: '巳蛇 · 新闻编辑部', goal: '给我个帖子', workflow: 'post' })
     expect(missingLogs.find((line) => line.event === 'ask-bot-post-goal')?.fields).toMatchObject({ material: 'missing' })
   })
 
@@ -131,7 +131,7 @@ describe('ask_bot workflow=post', () => {
     })
     const { askBot } = deps(() => material)
     // 换个问句，避开与前面用例共用「同素材＋同要求」的去重键（那是另一条规矩）。
-    await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条对持币的人意味着什么（标题用例）？', workflow: 'post' })
+    await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '这条对持币的人意味着什么（标题用例）？', workflow: 'post' })
     expect(seen).toBe(material.title)
   })
 
@@ -143,13 +143,13 @@ describe('ask_bot workflow=post', () => {
     const { title: _omitTitle, ...withoutTitle } = material
     void _omitTitle
     const { askBot } = deps(() => withoutTitle)
-    await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条对持币的人意味着什么（无标题用例）？', workflow: 'post' })
+    await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '这条对持币的人意味着什么（无标题用例）？', workflow: 'post' })
     expect(seen).toBeUndefined()
   })
 
   it('分析类（不带 workflow）不走素材、照旧 invoke', async () => {
     const { askBot, invoke } = deps(() => null)
-    const outcome = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条怎么回事？' })
+    const outcome = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '这条怎么回事？' })
     expect(outcome.ok).toBe(true)
     expect(invoke).toHaveBeenCalledTimes(1)
   })

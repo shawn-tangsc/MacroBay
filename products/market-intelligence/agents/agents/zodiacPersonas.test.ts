@@ -137,7 +137,7 @@ describe('十二生肖人设模板 G1–G7', () => {
     const role = agentRoles[0]!
     const entry = zodiacPersonaEntry(role.agentId)!
     expect(violationsOf({ ...entry, lookAge: entry.lookAge + 1 }, role)).toContain('profile')
-    expect(violationsOf({ ...entry, zh: entry.zh.replace('「市场状态」', '「别的模块」') }, role)).toContain('module')
+    expect(violationsOf({ ...entry, zh: entry.zh.replace('「行情观察台」', '「别的模块」') }, role)).toContain('module')
   })
 
   it('G5/G6 反向：往卯兔塞粗话 → coarse 红；塞 SKILL / 三段流程 → 各自红', () => {

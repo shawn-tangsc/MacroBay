@@ -21,7 +21,7 @@ function harness(input: { enabled?: boolean; env?: Record<string, string | undef
   const experiment = wireNewsFreshPartExperiment({
     ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
     ...(input.env === undefined ? {} : { env: input.env }),
-    botName: '申猴 · 重点舆情',
+    botName: '申猴 · 情报黑市',
     findBotId,
     startFreshPart,
     log: (event, fields) => { logs.push({ event, fields }) },
@@ -65,12 +65,12 @@ describe('申猴：一单结束换干净 part（默认关）', () => {
     expect(h.startFreshPart).not.toHaveBeenCalled()
     await h.runAll()
 
-    expect(h.findBotId).toHaveBeenCalledWith('申猴 · 重点舆情')
+    expect(h.findBotId).toHaveBeenCalledWith('申猴 · 情报黑市')
     expect(h.startFreshPart).toHaveBeenCalledTimes(1)
     expect(h.startFreshPart).toHaveBeenCalledWith('session-monkey')
     expect(h.logs).toEqual([{
       event: 'bypass-embed.fresh-part',
-      fields: { botName: '申猴 · 重点舆情', ok: true, sessionId: 'session-fresh-monkey' }
+      fields: { botName: '申猴 · 情报黑市', ok: true, sessionId: 'session-fresh-monkey' }
     }])
   })
 
@@ -96,7 +96,7 @@ describe('申猴：一单结束换干净 part（默认关）', () => {
     expect(h.timers).toEqual([])
     expect(h.logs).toEqual([{
       event: 'bypass-embed.fresh-part',
-      fields: { botName: '申猴 · 重点舆情', ok: false, code: 'dsh-part-busy' }
+      fields: { botName: '申猴 · 情报黑市', ok: false, code: 'dsh-part-busy' }
     }])
   })
 })

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { capitalWorkLogContentOfRun, parseFacts } from './capitalWorkLogContentOfRun'
 
 /**
- * 殿上「未羊 · 资金面」运行行的内容（Chief 2026-12-11）。
+ * 殿上「未羊 · 资金账房」运行行的内容（Chief 2026-12-11）。
  *
  * 守四件事：资金面的运行拿得到对象与摘要；别的模块拿不到（`undefined`，不替别人编内容）；
  * 快照读不到不造数；一条记录一个指标。

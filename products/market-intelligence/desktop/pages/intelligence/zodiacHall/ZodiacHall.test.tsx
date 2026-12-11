@@ -107,7 +107,7 @@ describe('殿上行：对象写进标题、摘要占第二行（Chief 2026-12-11
     bodyState: 'ok' as const, detailRef: {}, ...extra
   })
 
-  it('对象插进标题：卡面读得出「未羊 · 资金面 · 稳定币 7 日净流 · -12.0 亿」', () => {
+  it('对象插进标题：卡面读得出「未羊 · 资金账房 · 稳定币 7 日净流 · -12.0 亿」', () => {
     const view = render(idle({ items: [goatItem()] as never }))
     const card = view.querySelector('li[data-actor="zodiac-goat"] .zodiac-hall__card')
     expect(card?.textContent).toContain('稳定币 7 日净流 · -12.0 亿')

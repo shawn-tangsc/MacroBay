@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { capitalWorkLogContent, type CapitalWorkLogFact } from './capitalWorkLogContent'
 
 /**
- * 殿上「未羊 · 资金面」那一行的内容：一条记录一个指标，两行摘要。
+ * 殿上「未羊 · 资金账房」那一行的内容：一条记录一个指标，两行摘要。
  *
  * 判据是**读者能读出来的东西**：对象里是指标 + 数值（符号表方向），摘要里是总量与松紧；
  * 指标跟着触发键走（架构师 2026-12-11），金额用中文量级（产品经理 2026-12-11 签的措辞）。

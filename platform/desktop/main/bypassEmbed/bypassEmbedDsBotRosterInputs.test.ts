@@ -135,12 +135,12 @@ describe('署名规则：本职自己发 / 其它交回（2026-12-09）', () => 
     const text = build({
       sharedWriting: '共用写法',
       roles: [
-        { id: 'zodiac-snake', name: '巳蛇 · 审稿发帖', description: '审稿发帖', skillDir: 'post-review' },
-        { id: 'zodiac-monkey', name: '申猴 · 重点舆情', description: '重点舆情', skillDir: 'sentiment' }
+        { id: 'zodiac-snake', name: '巳蛇 · 新闻编辑部', description: '审稿发帖', skillDir: 'post-review' },
+        { id: 'zodiac-monkey', name: '申猴 · 情报黑市', description: '重点舆情', skillDir: 'sentiment' }
       ]
     })
-    expect(text).toContain('巳蛇 · 审稿发帖')
-    expect(text).toContain('申猴 · 重点舆情')
+    expect(text).toContain('巳蛇 · 新闻编辑部')
+    expect(text).toContain('申猴 · 情报黑市')
   })
 })
 

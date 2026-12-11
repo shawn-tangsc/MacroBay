@@ -19,7 +19,7 @@ describe('一帖一群：请求与回执', () => {
     const { names, missing } = groupMemberNames()
     // 用户 2026-12-11 真机：群成员只有小道童＋巳蛇，四个小弟一个没拉。
     expect(names).toEqual([
-      '小道童一卦', '巳蛇 · 审稿发帖', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'
+      '小道童一卦', '巳蛇 · 新闻编辑部', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'
     ])
     expect(missing).toEqual([])
     const goal = buildGroupRequestGoal('liuyao-post-1', names)
@@ -32,7 +32,7 @@ describe('一帖一群：请求与回执', () => {
   it('角色表缺一个写手：其余成员照给、缺的记下来（不拦建群）', () => {
     const roles = [...agentRoles, ...writerRoles].filter((role) => role.agentId !== 'publish-writer-bailin')
     const { names, missing } = groupMemberNames({ roles })
-    expect(names).toEqual(['小道童一卦', '巳蛇 · 审稿发帖', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'])
+    expect(names).toEqual(['小道童一卦', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'])
     expect(missing).toEqual(['publish-writer-bailin'])
   })
 

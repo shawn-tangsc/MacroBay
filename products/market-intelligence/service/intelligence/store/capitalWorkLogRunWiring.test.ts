@@ -8,7 +8,7 @@ import { createWorkLogStore } from './workLogStore'
 import { createWorkLogWritePoints } from './workLogWritePoints'
 
 /**
- * 殿上「未羊 · 资金面」**运行行**那两格（Chief 2026-12-11）。
+ * 殿上「未羊 · 资金账房」**运行行**那两格（Chief 2026-12-11）。
  *
  * 用户每天看到的正是运行行（`ai-action`），规则触发行一年十几次；只接规则行这格仍然是打卡。
  * 运行行没有触发行可继承（`run:<id>` 与 `trigger:<ledgerId>` 是两个键），只能从**这次运行

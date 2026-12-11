@@ -14,11 +14,11 @@ import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisR
 const text: AnalysisRunTargetText = {
   aria: '选择这次分析跑哪一档',
   options: {
-    'market-state': '子鼠 · 市场状态',
-    'fear-greed': '寅虎 · 恐惧贪婪',
-    capital: '未羊 · 资金面',
-    'open-interest': '戌狗 · 永续持仓',
-    scheduledOpen: '酉鸡 · 定时盘口'
+    'market-state': '子鼠 · 行情观察台',
+    'fear-greed': '寅虎 · 情绪交易所',
+    capital: '未羊 · 资金账房',
+    'open-interest': '戌狗 · 合约赌坊',
+    scheduledOpen: '酉鸡 · 开盘钟楼'
   }
 }
 
@@ -79,11 +79,11 @@ describe('立即分析的链路下拉', () => {
     const { action } = await mount()
     await open(action)
     expect(items().map(item => item.textContent)).toEqual([
-      '🐭 子鼠 · 市场状态',
-      '🐯 寅虎 · 恐惧贪婪',
-      '🐐 未羊 · 资金面',
-      '🐶 戌狗 · 永续持仓',
-      '🐔 酉鸡 · 定时盘口'
+      '🐭 子鼠 · 行情观察台',
+      '🐯 寅虎 · 情绪交易所',
+      '🐐 未羊 · 资金账房',
+      '🐶 戌狗 · 合约赌坊',
+      '🐔 酉鸡 · 开盘钟楼'
     ])
     // 辰龙要绑一场具体发布、申猴按新闻条目触发：都不能空跑，不许出现在下拉里。
     expect(document.body.textContent).not.toContain('辰龙')

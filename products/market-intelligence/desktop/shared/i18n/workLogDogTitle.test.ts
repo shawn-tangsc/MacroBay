@@ -21,15 +21,15 @@ function render(key: string, language: 'zh-CN' | 'en-US', object: string): strin
 
 /**
  * 「对象写进库里、模板里没有占位，殿上还是裸类型」——戌狗那行 2026-12-11 之前一直是
- * 「戌狗 · 永续持仓 · 规则触发」。对象的唯一格式是「{品种} {事件词} {数值}」，
+ * 「戌狗 · 合约赌坊 · 规则触发」（2026-12-11 用户把模块改名为「合约赌坊」）。对象的唯一格式是「{品种} {事件词} {数值}」，
  * 品种/事件/数值都不带模块名，所以模块名前缀只在模板里出现一次。
  */
 describe('戌狗那两行：殿上读得出对象', () => {
   const object = 'BTC 费率反转 -0.021%'
 
   it('规则触发与动作两种键都带占位，填真对象后整句读得出来', () => {
-    expect(render(RULE_TRIGGER_KEY, 'zh-CN', object)).toBe('永续持仓 · BTC 费率反转 -0.021%')
-    expect(render(AI_ACTION_KEY, 'zh-CN', 'ETH 持仓 21.8 亿美元 +2.9%')).toBe('永续持仓 · ETH 持仓 21.8 亿美元 +2.9%')
+    expect(render(RULE_TRIGGER_KEY, 'zh-CN', object)).toBe('合约赌坊 · BTC 费率反转 -0.021%')
+    expect(render(AI_ACTION_KEY, 'zh-CN', 'ETH 持仓 21.8 亿美元 +2.9%')).toBe('合约赌坊 · ETH 持仓 21.8 亿美元 +2.9%')
   })
 
   it('中英两种语言同一处占位，不各写一套', () => {

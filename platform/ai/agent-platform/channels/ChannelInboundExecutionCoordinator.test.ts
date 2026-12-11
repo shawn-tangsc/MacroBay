@@ -402,12 +402,12 @@ describe('ChannelInboundExecutionCoordinator · 回复某条推送', () => {
   it('puts the resolved source and its quoted text into the model input, and does not change the route', async () => {
     const { coordinator, runtime, onReplyTarget } = setup(
       '{"text":"这条怎么看？","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"450"}',
-      async () => ({ kind: 'resolved', text: '[回复上下文] 申猴 · 重点舆情 …', lookup: 'push-record', hasQuotedText: true })
+      async () => ({ kind: 'resolved', text: '[回复上下文] 申猴 · 情报黑市 …', lookup: 'push-record', hasQuotedText: true })
     )
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     const sent = (runtime.sendMessage.mock.calls[0]?.[0] as { text: string; agentId: string } | undefined)
     expect(sent?.text).toContain('这条怎么看？')
-    expect(sent?.text).toContain('申猴 · 重点舆情')
+    expect(sent?.text).toContain('申猴 · 情报黑市')
     // 路由不变：仍交给通道绑定的 agent（怎么处理由它判断）。
     expect(sent?.agentId).toBe('agent-a')
     expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'resolved', replyToProviderMessageId: '450', lookup: 'push-record', hasQuotedText: true })

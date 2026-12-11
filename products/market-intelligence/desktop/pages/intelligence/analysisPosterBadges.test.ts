@@ -72,7 +72,7 @@ describe('analysis poster badges', () => {
     expect(analysisPosterBadgeNameOf(noAnimal, resolve)).toBe('读者重跑')
     expect(analysisPosterBadgeNameOf(noAnimal, resolve)).not.toContain('·')
     // 有头像的档照旧「干支名 · 来源名」。
-    expect(analysisPosterBadgeNameOf(analysisPosterBadgeForRun({ moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move' }), resolve)).toBe('子鼠 · 市场状态')
+    expect(analysisPosterBadgeNameOf(analysisPosterBadgeForRun({ moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move' }), resolve)).toBe('子鼠 · 行情观察台')
   })
 
   it('has no dead key: every badge in the table can be produced by a run that really exists', () => {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { marketStateRuleWorkLogContent } from './marketStateRuleWorkLogContent'
 
 /**
- * 殿上「子鼠 · 市场状态」规则触发行（Chief 2026-12-11）：对象要有币种 + 这一次的读数，
+ * 殿上「子鼠 · 行情观察台」规则触发行（Chief 2026-12-11）：对象要有币种 + 这一次的读数，
  * 摘要要有真实数字、且不许出现机器状态码。
  *
  * 夹具的 `evidence_json` 抄的是真账本行的形状（`values.close/rangeHigh/rangeLow/excessPercent`、

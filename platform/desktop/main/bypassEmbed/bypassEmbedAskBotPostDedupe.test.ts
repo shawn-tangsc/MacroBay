@@ -13,7 +13,7 @@ function harness(materialOf: () => typeof material) {
   const impl = vi.fn(async () => 'ok')
   registerAskBotWorkflow('post', impl)
   const askBot = createAskBot({
-    roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 审稿发帖' }],
+    roles: () => [{ roleId: 'zodiac-snake', name: '巳蛇 · 新闻编辑部' }],
     rosterMap: () => ({ 'zodiac-snake': 'session-snake' }),
     botExists: () => true,
     invoke: vi.fn(async () => ({ ok: true as const, text: '答' })) as never,
@@ -33,8 +33,8 @@ afterEach(() => {
 describe('ask_bot workflow=post 去重', () => {
   it('同素材 + 同要求连续两次 → 只派一次，第二次回去重话术', async () => {
     const { askBot, impl } = harness(() => material)
-    const first = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post', requestKey: 'r1' })
-    const second = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post', requestKey: 'r2' })
+    const first = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '给我个帖子', workflow: 'post', requestKey: 'r1' })
+    const second = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '给我个帖子', workflow: 'post', requestKey: 'r2' })
     expect(first.ok).toBe(true)
     expect(second).toMatchObject({ ok: false, failure: { code: 'post-duplicate' } })
     expect((second as { failure: { text: string } }).failure.text).toContain('这一单刚派出去过')
@@ -43,8 +43,8 @@ describe('ask_bot workflow=post 去重', () => {
 
   it('同一素材、不同要求 → 两次都派', async () => {
     const { askBot, impl } = harness(() => material)
-    const first = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post', requestKey: 'r3' })
-    const second = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条对持币的人意味着什么', workflow: 'post', requestKey: 'r4' })
+    const first = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '给我个帖子', workflow: 'post', requestKey: 'r3' })
+    const second = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '这条对持币的人意味着什么', workflow: 'post', requestKey: 'r4' })
     expect(first.ok).toBe(true)
     expect(second.ok).toBe(true)
     await vi.waitFor(() => expect(impl).toHaveBeenCalledTimes(2))
@@ -53,8 +53,8 @@ describe('ask_bot workflow=post 去重', () => {
   it('同一句要求、不同素材 → 两次都派', async () => {
     let n = 0
     const { askBot, impl } = harness(() => ({ ...material, text: `素材 ${String(++n)}` }))
-    const first = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post', requestKey: 'r5' })
-    const second = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '给我个帖子', workflow: 'post', requestKey: 'r6' })
+    const first = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '给我个帖子', workflow: 'post', requestKey: 'r5' })
+    const second = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '给我个帖子', workflow: 'post', requestKey: 'r6' })
     expect(first.ok).toBe(true)
     expect(second.ok).toBe(true)
     await vi.waitFor(() => expect(impl).toHaveBeenCalledTimes(2))
@@ -65,7 +65,7 @@ describe('ask_bot workflow=post 去重', () => {
     const invoke = vi.fn().mockResolvedValue({ ok: true, text: '答' })
     void invoke
     expect(ASK_BOT_GOAL_LIMIT).toBeGreaterThan(0)
-    const first = await askBot.ask({ botName: '巳蛇 · 审稿发帖', goal: '这条怎么回事？' })
+    const first = await askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '这条怎么回事？' })
     expect(first.ok).toBe(true)
   })
 })

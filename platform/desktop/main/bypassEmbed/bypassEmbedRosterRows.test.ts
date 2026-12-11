@@ -43,7 +43,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     writeFileSync(join(home, 'bot', 'state.json'), JSON.stringify({
       bots: {
         'session-channel': { id: 'session-channel', name: '祖师爷', instructions: 'x' },
-        'session-rat': { id: 'session-rat', name: '子鼠 · 市场状态', instructions: 'x' }
+        'session-rat': { id: 'session-rat', name: '子鼠 · 行情观察台', instructions: 'x' }
       }
     }))
     // 半截 JSON：读不出来。重建必须能从这份坏文件里爬出来，写出一份可解析的。

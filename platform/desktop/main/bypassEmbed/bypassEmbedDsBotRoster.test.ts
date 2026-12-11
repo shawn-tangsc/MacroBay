@@ -195,8 +195,8 @@ describe('建角色：成功路径', () => {
       existingNames: plans.map((plan) => plan.name),
       existingBots: [{ id: 'session-rat', name: plans[0]!.name, instructions: plans[0]!.instructions, sectionId: 'sec-rat' }],
       sections: [
-        { id: 'sec-rat', name: '子鼠 · 市场状态' },
-        { id: 'sec-empty-builtin', name: '丑牛 · 宏观事件监听' },
+        { id: 'sec-rat', name: '子鼠 · 行情观察台' },
+        { id: 'sec-empty-builtin', name: '丑牛 · 事件监听台' },
         { id: 'sec-empty-leftover', name: '白鳞 · 选题' }
       ],
       fetchImpl,
@@ -616,8 +616,8 @@ describe('失败隔离：单条失败不许拖停后面的动作', () => {
       if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
       const parsed = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string } }
       endpoints.push(`${parsed.endpoint}:${parsed.payload.name ?? ''}`)
-      if (parsed.endpoint === 'create-bot' && parsed.payload.name === '子鼠 · 市场状态') {
-        return new Response(JSON.stringify({ ok: false, error: { message: 'A Bot named 子鼠 · 市场状态 already exists' } }), { status: 200 })
+      if (parsed.endpoint === 'create-bot' && parsed.payload.name === '子鼠 · 行情观察台') {
+        return new Response(JSON.stringify({ ok: false, error: { message: 'A Bot named 子鼠 · 行情观察台 already exists' } }), { status: 200 })
       }
       if (parsed.endpoint === 'create-bot') return created('session-ok')
       return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
@@ -941,10 +941,10 @@ describe('每个生肖的 instructions：本职自己发、其它交回祖师爷
 
   it('本职描述来自角色表：改 description，文本跟着变', () => {
     // 直接用派生函数验「描述进文本」，不依赖某一条具体角色的字面。
-    expect(roleDivisionRule({ description: '审稿发帖' })).toContain('审稿发帖')
+    expect(roleDivisionRule({ description: '新闻编辑部' })).toContain('新闻编辑部')
     const snake = buildRosterPlans({ sharedWriting: 'x' }).find((plan) => plan.id === 'zodiac-snake')
     expect(snake).toBeDefined()
-    expect(snake?.instructions).toContain('审稿发帖')
+    expect(snake?.instructions).toContain('新闻编辑部')
   })
 
   it('生肖的 instructions 由四段拼成（护栏 + 定位/署名 + 工具 + 共用写法）', () => {

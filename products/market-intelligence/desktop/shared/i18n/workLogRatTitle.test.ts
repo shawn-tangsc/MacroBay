@@ -20,12 +20,12 @@ function render(language: 'zh-CN' | 'en-US', object: string): string {
 
 /**
  * 「对象写进库里、模板里没有占位，殿上还是裸类型」——这是 2026-12-11 那一行的真病：
- * 写侧补了 `titleParams.object`，模板仍是「子鼠 · 市场状态 · 规则触发」，多出来的参数没人印。
+ * 写侧补了 `titleParams.object`，模板仍是「子鼠 · 行情观察台 · 规则触发」，多出来的参数没人印。
  */
 describe('子鼠规则触发那一行：殿上读得出对象', () => {
   it('标题模板带 {object}，填真对象后整句读得出来', () => {
     expect(templateOf('zh-CN')).toContain('{object}')
-    expect(render('zh-CN', 'BTC 突破近三日区间')).toBe('市场状态 · BTC 突破近三日区间')
+    expect(render('zh-CN', 'BTC 突破近三日区间')).toBe('行情观察台 · BTC 突破近三日区间')
     expect(templateOf('en-US')).toContain('{object}')
     expect(render('en-US', 'BTC broke its 3-day range')).toBe('Market state · BTC broke its 3-day range')
   })

@@ -13,7 +13,7 @@ function registry(): ReturnType<typeof createTaskGroupRegistry> {
 }
 
 const members = [
-  { name: '巳蛇 · 审稿发帖', deliverable: '成稿' },
+  { name: '巳蛇 · 新闻编辑部', deliverable: '成稿' },
   { name: '白鳞 · 选题', deliverable: '选题' }
 ]
 

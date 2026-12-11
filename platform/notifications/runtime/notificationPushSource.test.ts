@@ -26,7 +26,7 @@ function record(patch: Partial<NotificationRecord> = {}): NotificationRecord {
         }]
       }
     },
-    rendered: { 'zh-CN': { title: '申猴 · 重点舆情', body: '收到一条看空 BTC 的条目。', reason: '' } },
+    rendered: { 'zh-CN': { title: '申猴 · 情报黑市', body: '收到一条看空 BTC 的条目。', reason: '' } },
     severity: 'info',
     priority: 'normal',
     channels: ['center'],
@@ -47,8 +47,8 @@ describe('findPushSourceAgent', () => {
     })).toEqual({
       agentId: 'news-sentiment-analyst',
       // 合并文本给「引用原文」用；标题与正文另外各给一份，平台拼素材块时不再拆。
-      text: '申猴 · 重点舆情\n收到一条看空 BTC 的条目。',
-      title: '申猴 · 重点舆情',
+      text: '申猴 · 情报黑市\n收到一条看空 BTC 的条目。',
+      title: '申猴 · 情报黑市',
       body: '收到一条看空 BTC 的条目。',
       sentAt: '2026-12-06T10:44:00.000Z'
     })
@@ -70,7 +70,7 @@ describe('findPushSourceAgent', () => {
   it('prefers the requested language and falls back to the other one', () => {
     const bilingual = record({
       rendered: {
-        'zh-CN': { title: '申猴 · 重点舆情', body: '中文正文', reason: '' },
+        'zh-CN': { title: '申猴 · 情报黑市', body: '中文正文', reason: '' },
         'en-US': { title: 'Monkey · Sentiment', body: 'English body', reason: '' }
       }
     })

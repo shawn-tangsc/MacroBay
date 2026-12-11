@@ -9,12 +9,12 @@ import { pendingItems } from './bypassEmbedRosterApi'
 describe('待应用明细', () => {
   it('同一角色的多项合成一条；祖师爷不在 12 行里 → listed:false', () => {
     const items = pendingItems([
-      { kind: 'instructions', roleId: 'zodiac-dragon', name: '辰龙 · 宏观发布' },
-      { kind: 'avatar', roleId: 'zodiac-dragon', name: '辰龙 · 宏观发布' },
+      { kind: 'instructions', roleId: 'zodiac-dragon', name: '辰龙 · 宏观研究所' },
+      { kind: 'avatar', roleId: 'zodiac-dragon', name: '辰龙 · 宏观研究所' },
       { kind: 'channel-bot', roleId: 'channel-bot', name: '祖师爷' }
     ], ['zodiac-rat', 'zodiac-dragon'])
     expect(items).toEqual([
-      { roleId: 'zodiac-dragon', name: '辰龙 · 宏观发布', changes: ['instructions', 'avatar'], listed: true },
+      { roleId: 'zodiac-dragon', name: '辰龙 · 宏观研究所', changes: ['instructions', 'avatar'], listed: true },
       { roleId: 'channel-bot', name: '祖师爷', changes: ['instructions'], listed: false }
     ])
   })

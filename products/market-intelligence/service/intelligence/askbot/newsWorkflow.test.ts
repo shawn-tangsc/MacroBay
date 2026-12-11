@@ -50,7 +50,7 @@ function contextOf(input: Readonly<{
   const failures: string[] = []
   const context = {
     requestKey: 'req-1',
-    botName: '申猴 · 重点舆情',
+    botName: '申猴 · 情报黑市',
     goal: 'itemId: item-binance-square-news:1\nurl: https://example.com/a\ntitle: 贝莱德 ETF 申报把量子计算风险列为威胁',
     caller: { botId: 'zodiac-monkey' },
     ask: async (text: string) => {

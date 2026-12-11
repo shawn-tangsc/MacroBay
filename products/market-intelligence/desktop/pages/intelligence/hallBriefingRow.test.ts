@@ -38,7 +38,7 @@ describe('失败句子先说「谁写的」', () => {
   const text = { failureReasons: { 'analysis-missing-evidence': '对不上' } }
 
   it('names the zodiac bot that wrote the version, taken from the role table', () => {
-    expect(failureSentenceOf(failed('zodiac-rooster'), text, resolve)).toBe('🐔 酉鸡 · 定时盘口 这一版：对不上')
+    expect(failureSentenceOf(failed('zodiac-rooster'), text, resolve)).toBe('🐔 酉鸡 · 开盘钟楼 这一版：对不上')
   })
 
   it('says it was not recorded when the run carries no author, instead of inventing one', () => {
@@ -53,17 +53,17 @@ describe('失败句子先说「谁写的」', () => {
    * 不写就成了「这次没记录是谁写的」，读者看不出自己点的是哪一档。
    */
   it('names the chain the reader picked even when the author column is empty', () => {
-    expect(failureSentenceOf(failed(null, 'fear-greed'), text, resolve)).toBe('🐯 寅虎 · 恐惧贪婪 这一版：对不上')
-    expect(failureSentenceOf(failed(null, 'market-state'), text, resolve)).toBe('🐭 子鼠 · 市场状态 这一版：对不上')
+    expect(failureSentenceOf(failed(null, 'fear-greed'), text, resolve)).toBe('🐯 寅虎 · 情绪交易所 这一版：对不上')
+    expect(failureSentenceOf(failed(null, 'market-state'), text, resolve)).toBe('🐭 子鼠 · 行情观察台 这一版：对不上')
     // 美债那一档的落款仍是辰龙（宏观发布含美债，2026-12-03 定的对应关系）。
-    expect(failureSentenceOf(failed(undefined, 'ust-rates'), text, resolve)).toBe('🐉 辰龙 · 宏观发布 这一版：对不上')
+    expect(failureSentenceOf(failed(undefined, 'ust-rates'), text, resolve)).toBe('🐉 辰龙 · 宏观研究所 这一版：对不上')
     // 认不出的模块 id 不猜：仍说「没记录」。
     expect(failureSentenceOf(failed(null, 'no-such-module'), text, resolve)).toBe('这次没记录是谁写的：对不上')
   })
 })
 
 /**
- * 背景新闻只属于**新闻驱动**的运行（用户 2026-12-07 16:1x：酉鸡 · 定时盘口那行下面挂着
+ * 背景新闻只属于**新闻驱动**的运行（用户 2026-12-07 16:1x：酉鸡 · 开盘钟楼那行下面挂着
  * 「背景新闻：Qantas…」）。盘口运行被挂进消息面组时，那条标题属于组、不属于这次运行。
  */
 describe('背景新闻只属于新闻触发的运行', () => {

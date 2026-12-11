@@ -52,13 +52,13 @@ describe('内置名单：精确匹配，不做前缀', () => {
   })
 
   it('前后空格不影响判据（它渲染出来可能带空白）', () => {
-    expect(isBuiltInBotName('  子鼠 · 市场状态 ')).toBe(true)
+    expect(isBuiltInBotName('  子鼠 · 行情观察台 ')).toBe(true)
   })
 })
 
 describe('右键菜单：按 aria-label 前缀认，带空格', () => {
   it('内置角色的菜单认得出来', () => {
-    expect(menuBelongsToBuiltInBot('子鼠 · 市场状态 的操作')).toBe(true)
+    expect(menuBelongsToBuiltInBot('子鼠 · 行情观察台 的操作')).toBe(true)
     expect(menuBelongsToBuiltInBot('Chief 的操作')).toBe(true)
   })
 
@@ -78,7 +78,7 @@ describe('右键菜单：按菜单项文本判，角色删除与分组解散分�
   })
 
   it('① 内置角色的「删除」→ 藏；自建角色 → 显示', () => {
-    expect(item('子鼠 · 市场状态 的操作', '删除')).toBe(true)
+    expect(item('子鼠 · 行情观察台 的操作', '删除')).toBe(true)
     expect(item('祖师爷 的操作', '删除')).toBe(true)
     expect(item('小道童一卦 的操作', '删除')).toBe(true)
     expect(item('我自己的 Bot 的操作', '删除')).toBe(false)
@@ -97,7 +97,7 @@ describe('右键菜单：按菜单项文本判，角色删除与分组解散分�
   })
 
   it('认不出动作 → 不藏（fail-open）；CSS 不再按 aria-label 前缀藏', () => {
-    expect(item('子鼠 · 市场状态 的操作', '置顶')).toBe(false)
+    expect(item('子鼠 · 行情观察台 的操作', '置顶')).toBe(false)
     expect(BYPASS_EMBED_BUILTIN_DELETE_CSS).toBe('')
     expect(BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS).toContain('isDissolve')
   })
@@ -106,7 +106,7 @@ describe('右键菜单：按菜单项文本判，角色删除与分组解散分�
 describe('设置页：读名字再决定，认不出就放', () => {
   it('内置角色 → 删除行被藏，并记一条 page-builtin=yes', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    settingsPage('子鼠 · 市场状态')
+    settingsPage('子鼠 · 行情观察台')
     runGuard()
     expect(deleteRow().style.display).toBe('none')
     expect(warn.mock.calls.map((call) => String(call[0]))).toContain('[bypass-embed] builtin-delete page-builtin=yes')

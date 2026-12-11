@@ -24,39 +24,39 @@ const bot = (id: string, name: string, instructions: string, extra: Record<strin
 describe('清单 vs 花名册：只算不写', () => {
   it('完全一致 → 没有待应用项', () => {
     const items = inspectRosterPending({
-      plans: [plan('zodiac-rat', '子鼠 · 市场状态')],
-      bots: [bot('session-rat', '子鼠 · 市场状态', '子鼠 · 市场状态 的人设')],
+      plans: [plan('zodiac-rat', '子鼠 · 行情观察台')],
+      bots: [bot('session-rat', '子鼠 · 行情观察台', '子鼠 · 行情观察台 的人设')],
       rosterMap: { 'zodiac-rat': 'session-rat' }
     })
     expect(items).toEqual([])
   })
 
   it('缺角色 → create', () => {
-    const items = inspectRosterPending({ plans: [plan('zodiac-rat', '子鼠 · 市场状态')], bots: [], rosterMap: {} })
-    expect(items).toEqual([{ kind: 'create', roleId: 'zodiac-rat', name: '子鼠 · 市场状态' }])
+    const items = inspectRosterPending({ plans: [plan('zodiac-rat', '子鼠 · 行情观察台')], bots: [], rosterMap: {} })
+    expect(items).toEqual([{ kind: 'create', roleId: 'zodiac-rat', name: '子鼠 · 行情观察台' }])
   })
 
   it('人设不一致 → instructions（这是「待应用」，不是自动同步）', () => {
     const items = inspectRosterPending({
-      plans: [plan('zodiac-rat', '子鼠 · 市场状态')],
-      bots: [bot('session-rat', '子鼠 · 市场状态', '旧的')],
+      plans: [plan('zodiac-rat', '子鼠 · 行情观察台')],
+      bots: [bot('session-rat', '子鼠 · 行情观察台', '旧的')],
       rosterMap: { 'zodiac-rat': 'session-rat' }
     })
     expect(items.map((item) => item.kind)).toEqual(['instructions'])
   })
 
   it('有图头像没补 → avatar；用户改过的（已有图）不算', () => {
-    const planWithImage = plan('zodiac-rat', '子鼠 · 市场状态', 'data:image/jpeg;base64,AAA')
+    const planWithImage = plan('zodiac-rat', '子鼠 · 行情观察台', 'data:image/jpeg;base64,AAA')
     const missing = inspectRosterPending({
       plans: [planWithImage],
-      bots: [bot('session-rat', '子鼠 · 市场状态', '子鼠 · 市场状态 的人设')],
+      bots: [bot('session-rat', '子鼠 · 行情观察台', '子鼠 · 行情观察台 的人设')],
       rosterMap: { 'zodiac-rat': 'session-rat' }
     })
     expect(missing.map((item) => item.kind)).toEqual(['avatar'])
 
     const userOwn = inspectRosterPending({
       plans: [planWithImage],
-      bots: [bot('session-rat', '子鼠 · 市场状态', '子鼠 · 市场状态 的人设', { avatarImage: 'data:image/png;base64,USER' })],
+      bots: [bot('session-rat', '子鼠 · 行情观察台', '子鼠 · 行情观察台 的人设', { avatarImage: 'data:image/png;base64,USER' })],
       rosterMap: { 'zodiac-rat': 'session-rat' }
     })
     expect(userOwn).toEqual([])
@@ -92,12 +92,12 @@ describe('清单 vs 花名册：只算不写', () => {
 
 describe('首次安装的判据（唯一允许自动建的一次）', () => {
   it('映射为空且一个角色都没建过 → 首次', () => {
-    expect(isRosterEmpty({ plans: [plan('zodiac-rat', '子鼠 · 市场状态')], bots: [], rosterMap: {} })).toBe(true)
+    expect(isRosterEmpty({ plans: [plan('zodiac-rat', '子鼠 · 行情观察台')], bots: [], rosterMap: {} })).toBe(true)
   })
 
   it('映射有记录 → 不是首次（哪怕 bot 被手工删了，也只补缺）', () => {
     expect(isRosterEmpty({
-      plans: [plan('zodiac-rat', '子鼠 · 市场状态')],
+      plans: [plan('zodiac-rat', '子鼠 · 行情观察台')],
       bots: [],
       rosterMap: { 'zodiac-rat': 'session-gone' }
     })).toBe(false)
@@ -105,8 +105,8 @@ describe('首次安装的判据（唯一允许自动建的一次）', () => {
 
   it('已有同名角色 → 不是首次', () => {
     expect(isRosterEmpty({
-      plans: [plan('zodiac-rat', '子鼠 · 市场状态')],
-      bots: [bot('session-rat', '子鼠 · 市场状态', 'x')],
+      plans: [plan('zodiac-rat', '子鼠 · 行情观察台')],
+      bots: [bot('session-rat', '子鼠 · 行情观察台', 'x')],
       rosterMap: {}
     })).toBe(false)
   })

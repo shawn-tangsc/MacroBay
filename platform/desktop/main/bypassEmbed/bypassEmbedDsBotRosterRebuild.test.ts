@@ -8,8 +8,8 @@ import { rebuildRosterConfig, serializeRosterFile } from './bypassEmbedDsBotRost
 import { readRosterFile, rosterMapPath } from './bypassEmbedDsBotState'
 
 const PLANS = [
-  { id: 'zodiac-rat', name: '子鼠 · 市场状态' },
-  { id: 'zodiac-monkey', name: '申猴 · 重点舆情' },
+  { id: 'zodiac-rat', name: '子鼠 · 行情观察台' },
+  { id: 'zodiac-monkey', name: '申猴 · 情报黑市' },
   { id: 'channel-bot', name: '祖师爷' }
 ]
 
@@ -24,8 +24,8 @@ describe('重建角色配置：只重写文件，不删任何东西', () => {
       root: dir,
       plans: PLANS,
       bots: [
-        { id: 'sess-rat', name: '子鼠 · 市场状态' },
-        { id: 'sess-monkey', name: '申猴 · 重点舆情' }
+        { id: 'sess-rat', name: '子鼠 · 行情观察台' },
+        { id: 'sess-monkey', name: '申猴 · 情报黑市' }
       ],
       log: (event) => calls.push(event)
     })
@@ -43,7 +43,7 @@ describe('重建角色配置：只重写文件，不删任何东西', () => {
 
   it('b 连调两次逐字节相同', async () => {
     const dir = root()
-    const input = { root: dir, plans: PLANS, bots: [{ id: 'sess-rat', name: '子鼠 · 市场状态' }] }
+    const input = { root: dir, plans: PLANS, bots: [{ id: 'sess-rat', name: '子鼠 · 行情观察台' }] }
     await rebuildRosterConfig(input)
     const first = readFileSync(rosterMapPath(dir), 'utf8')
     await rebuildRosterConfig(input)

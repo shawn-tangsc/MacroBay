@@ -63,11 +63,11 @@ describe('预置声明的形状', () => {
     for (const preset of zodiac) {
       expect(preset.section, `${preset.id} 没有分组名`).toBe(preset.name)
     }
-    // 四个写手落在主人「巳蛇 · 审稿发帖」组里，不是各自成一个顶层组（用户 2026-12-11 截图）。
+    // 四个写手落在主人「巳蛇 · 新闻编辑部」组里，不是各自成一个顶层组（用户 2026-12-11 截图）。
     const writers = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('publish-writer-'))
     expect(writers.length).toBeGreaterThan(0)
     for (const preset of writers) {
-      expect(preset.section, `${preset.id} 该归主人组`).toBe('巳蛇 · 审稿发帖')
+      expect(preset.section, `${preset.id} 该归主人组`).toBe('巳蛇 · 新闻编辑部')
       // 写手与主人同组，**不带**「 · 小弟」后缀（那是 deputy 的组形态）。
       expect(preset.section, `${preset.id} 写手不该自成小弟组`).not.toContain(' · 小弟')
       // 反向：写手的分组等于自己的 title 即红（那就是「各自一个顶层组」的错形态）。
@@ -77,10 +77,10 @@ describe('预置声明的形状', () => {
 
   it('四只小弟：和主人**同一个组**（用户 2026-12-11 第三次强调），常驻', () => {
     const expected: Array<[string, string]> = [
-      ['ox-division-fetcher', '丑牛 · 宏观事件监听'],
-      ['ox-division-checker', '丑牛 · 宏观事件监听'],
-      ['zodiac-monkey-fetch', '申猴 · 重点舆情'],
-      ['zodiac-monkey-digest', '申猴 · 重点舆情']
+      ['ox-division-fetcher', '丑牛 · 事件监听台'],
+      ['ox-division-checker', '丑牛 · 事件监听台'],
+      ['zodiac-monkey-fetch', '申猴 · 情报黑市'],
+      ['zodiac-monkey-digest', '申猴 · 情报黑市']
     ]
     for (const [id, section] of expected) {
       const preset = BYPASS_PRESETS.find((candidate) => candidate.id === id)

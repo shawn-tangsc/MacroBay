@@ -34,19 +34,19 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
   },
   {
     id: 'market-state-skill-v1',
-    title: '市场状态（子鼠）',
+    title: '行情观察台（子鼠）',
     description: '读跨资产五条腿与相对强弱，用四态表达读数状态；不做预测点位，不越界到其它模块。',
     module: './agents/skills/market-state'
   },
   {
     id: 'daily-review-skill-v1',
-    title: '复盘',
+    title: '复盘台',
     description: '同一场发布的第二次运行：只写跟首份比哪些读数变了、哪些没变，比不了的带理由码，不重写首屏结论。',
     module: './agents/skills/daily-review'
   },
   {
     id: 'market-trading-skill-v1',
-    title: '看行情做交易',
+    title: '交易厅',
     description: '盘中只给持仓含义与动作（不追／减半／分批／等确认），不给点位；动作挂在读数上、带失效条件。',
     module: './agents/skills/market-trading'
   },
@@ -64,13 +64,13 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
   },
   {
     id: 'publish-review-skill-v1',
-    title: '审稿发帖',
+    title: '新闻编辑部',
     description: '发出去前过一道：数字有出处、时刻统一、无内部码与 HTML、判断带条件，再按渠道给成稿。',
     module: './agents/skills/publish-review'
   },
   {
     id: 'calendar-broadcast-skill-v1',
-    title: '宏观事件监听（丑牛）',
+    title: '事件监听台（丑牛）',
     description: '只播名字、时刻、还有多久；同一发布时刻合成一条，不解读、不代发。',
     module: './agents/skills/calendar-broadcast'
   },
@@ -88,31 +88,31 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
   },
   {
     id: 'fear-greed-skill-v1',
-    title: '恐惧贪婪（寅虎）',
+    title: '情绪交易所（寅虎）',
     description: '看情绪换没换档、期权偏斜同不同意，按代码里的触发口径解释为什么跑。',
     module: './agents/skills/fear-greed'
   },
   {
     id: 'daily-briefing-skill-v1',
-    title: '每日简报（卯兔）',
+    title: '日报社（卯兔）',
     description: '读当天六行读数与已发布结论讲人话；读不到日报正文、不生成不重生成。',
     module: './agents/skills/daily-briefing'
   },
   {
     id: 'funds-skill-v1',
-    title: '资金面（未羊）',
+    title: '资金账房（未羊）',
     description: '稳定币存量与净流、链上池子、ETF 每日净流（T+1）：钱在进还是在出。',
     module: './agents/skills/funds'
   },
   {
     id: 'positioning-skill-v1',
-    title: '永续持仓（戌狗）',
+    title: '合约赌坊（戌狗）',
     description: '持仓量（15 分钟桶）与资金费率的符号反转：杠杆在加还是在去、谁在付费。',
     module: './agents/skills/positioning'
   },
   {
     id: 'session-open-skill-v1',
-    title: '定时盘口（酉鸡）',
+    title: '开盘钟楼（酉鸡）',
     description: '三个开盘到点各看一次：过去 8 小时怎么走、是谁在推、后面 8 小时盯什么、动作；不等信号、不给点位。',
     module: './agents/skills/session-open'
   },

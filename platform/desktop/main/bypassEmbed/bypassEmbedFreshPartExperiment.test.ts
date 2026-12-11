@@ -26,7 +26,7 @@ function harness(input: {
   })
   const experiment = createFreshPartExperiment({
     enabled: input.enabled,
-    botName: 'botName' in input ? input.botName : '巳蛇 · 审稿发帖',
+    botName: 'botName' in input ? input.botName : '巳蛇 · 新闻编辑部',
     findBotId,
     startFreshPart,
     log: (event, fields) => { logs.push({ event, fields }) },
@@ -73,11 +73,11 @@ describe('换 part 实验（默认关）', () => {
     expect(h.startFreshPart).not.toHaveBeenCalled()
 
     await h.runAll()
-    expect(h.findBotId).toHaveBeenCalledWith('巳蛇 · 审稿发帖')
+    expect(h.findBotId).toHaveBeenCalledWith('巳蛇 · 新闻编辑部')
     expect(h.startFreshPart).toHaveBeenCalledTimes(1)
     expect(h.startFreshPart).toHaveBeenCalledWith('session-snake')
     expect(h.logs).toEqual([
-      { event: 'bypass-embed.fresh-part', fields: { botName: '巳蛇 · 审稿发帖', ok: true, sessionId: 'session-fresh-1' } }
+      { event: 'bypass-embed.fresh-part', fields: { botName: '巳蛇 · 新闻编辑部', ok: true, sessionId: 'session-fresh-1' } }
     ])
   })
 
@@ -87,7 +87,7 @@ describe('换 part 实验（默认关）', () => {
     await h.runAll()
 
     expect(h.startFreshPart).toHaveBeenCalledTimes(1)
-    expect(h.logs[0]?.fields).toEqual({ botName: '巳蛇 · 审稿发帖', ok: false, code: 'dsh-part-busy' })
+    expect(h.logs[0]?.fields).toEqual({ botName: '巳蛇 · 新闻编辑部', ok: false, code: 'dsh-part-busy' })
   })
 
   it('打开会抛异常的传输层也只记一条 fresh-part-threw', async () => {
@@ -127,7 +127,7 @@ describe('换 part 实验（默认关）', () => {
   })
 
   it('d 一单真正结束（noteUnitFinished）→ 与投递成功同一条路：延时一次、调一次', async () => {
-    const h = harness({ enabled: true, botName: '申猴 · 重点舆情', botId: 'session-monkey' })
+    const h = harness({ enabled: true, botName: '申猴 · 情报黑市', botId: 'session-monkey' })
     h.experiment.noteUnitFinished()
 
     expect(h.timers).toHaveLength(1)
@@ -135,16 +135,16 @@ describe('换 part 实验（默认关）', () => {
     expect(h.startFreshPart).not.toHaveBeenCalled()
 
     await h.runAll()
-    expect(h.findBotId).toHaveBeenCalledWith('申猴 · 重点舆情')
+    expect(h.findBotId).toHaveBeenCalledWith('申猴 · 情报黑市')
     expect(h.startFreshPart).toHaveBeenCalledWith('session-monkey')
     expect(h.logs[0]).toEqual({
       event: 'bypass-embed.fresh-part',
-      fields: { botName: '申猴 · 重点舆情', ok: true, sessionId: 'session-fresh-1' }
+      fields: { botName: '申猴 · 情报黑市', ok: true, sessionId: 'session-fresh-1' }
     })
   })
 
   it('e 开关关着时 noteUnitFinished 一次都不调、也不排定时器', async () => {
-    const h = harness({ enabled: false, botName: '申猴 · 重点舆情' })
+    const h = harness({ enabled: false, botName: '申猴 · 情报黑市' })
     h.experiment.noteUnitFinished()
     await h.runAll()
 
@@ -154,7 +154,7 @@ describe('换 part 实验（默认关）', () => {
   })
 
   it('f 忙（dsh-part-busy）→ 只记一条、不重试；这一单的结果不受影响', async () => {
-    const h = harness({ enabled: true, botName: '申猴 · 重点舆情', outcome: { ok: false, code: 'dsh-part-busy' } })
+    const h = harness({ enabled: true, botName: '申猴 · 情报黑市', outcome: { ok: false, code: 'dsh-part-busy' } })
     h.experiment.noteUnitFinished()
     await h.runAll()
 
@@ -162,7 +162,7 @@ describe('换 part 实验（默认关）', () => {
     expect(h.timers).toEqual([])
     expect(h.logs).toEqual([{
       event: 'bypass-embed.fresh-part',
-      fields: { botName: '申猴 · 重点舆情', ok: false, code: 'dsh-part-busy' }
+      fields: { botName: '申猴 · 情报黑市', ok: false, code: 'dsh-part-busy' }
     }])
   })
 
