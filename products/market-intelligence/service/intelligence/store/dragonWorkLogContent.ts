@@ -106,34 +106,38 @@ function conclusionLine(conclusion: DragonWorkLogConclusion): string | undefined
   return undefined
 }
 
-/** 摘要最多两行：读数一行，结论一行（没有结论就只留读数那一行）。 */
-function compose(object: string, readLine: string, conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
+/**
+ * 摘要最多两行：第一行**变动**（读数本身已经在标题对象里，不在摘要里重写一遍——同一事实一行只出现
+ * 一次），第二行这行自己的结论（政策含义与资产影响都在结论里）。
+ */
+function compose(object: string, changeLine: string, conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
   const line = conclusionLine(conclusion)
   return Object.freeze({
     titleParams: Object.freeze({ object }),
-    payload: Object.freeze({ summary: line === undefined ? readLine : `${readLine}\n${line}` })
+    payload: Object.freeze({ summary: line === undefined ? changeLine : `${changeLine}\n${line}` })
   })
 }
 
-/** 曲线/利率路径这一路：对象取主指标 + 读数，第一行读数带当日变动。 */
+/** 曲线这一路：对象取主指标 + 读数；摘要第一行只给当日变动。 */
 function ratesContent(facts: readonly DragonWorkLogFact[], conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
   const arm = rateArms.find((candidate) => numberOf(facts, candidate.metric) !== undefined)
   if (arm === undefined) return NO_READING
   const value = numberOf(facts, arm.metric) as number
   const level = arm.unit === 'percent' ? percentText(value) : `${Math.round(value)}bp`
   const change = numberOf(facts, `${arm.metric}-change-1d`)
-  const changeText = change === undefined ? '' : arm.unit === 'percent' ? `，单日 ${signedText(change, 'bp')}` : ''
-  return compose(`${arm.name} · ${level}`, `读数：${arm.name} ${level}${changeText}`, conclusion)
+  // 变动缺席时退到读数本身（标题里已有对象名，这里只补一个数，不重写对象全称）。
+  const changeLine = change !== undefined && arm.unit === 'percent' ? `单日 ${signedText(change, 'bp')}` : level
+  return compose(`${arm.name} · ${level}`, changeLine, conclusion)
 }
 
-/** 利率路径这一路：对象是下次会议的定价概率，第一行带上 24 小时的变动。 */
+/** 利率路径这一路：对象是下次会议的定价概率，摘要第一行只给 24 小时的变动。 */
 function policyPathContent(facts: readonly DragonWorkLogFact[], conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
   const probability = numberOf(facts, MARKET_ANALYSIS_POLICY_PATH_METRICS.impliedProbability)
   if (probability === undefined) return NO_READING
   const level = percentText(probability)
   const change = numberOf(facts, MARKET_ANALYSIS_POLICY_PATH_METRICS.probabilityChange24h)
-  const changeText = change === undefined ? '' : `，较 24 小时前 ${signedText(change, 'pp')}`
-  return compose(`利率路径 · ${level}`, `读数：下次会议定价概率 ${level}${changeText}`, conclusion)
+  const changeLine = change === undefined ? level : `较 24 小时前 ${signedText(change, 'pp')}`
+  return compose(`利率路径 · ${level}`, changeLine, conclusion)
 }
 
 /**

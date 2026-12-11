@@ -35,8 +35,10 @@ describe('殿上辰龙那一行：对象 + 摘要', () => {
     expect(content?.titleParams.object).toBe('美债 10Y · 4.32%')
     const lines = content!.payload.summary!.split('\n')
     expect(lines).toHaveLength(2)
-    expect(lines[0]).toContain('4.32%')
-    expect(lines[0]).toContain('−9bp')
+    // 标题已经是「美债 10Y · 4.32%」，摘要第一行只给变动，不把对象重写一遍。
+    expect(lines[0]).toBe('单日 −9bp')
+    expect(content!.payload.summary).not.toContain('美债 10Y')
+    expect(content!.payload.summary).not.toContain('4.32%')
     expect(lines[1]).toBe(VERDICT)
   })
 
@@ -85,7 +87,7 @@ describe('殿上辰龙那一行：对象 + 摘要', () => {
     expect(content?.payload.completeness).toBe('no-reading')
   })
 
-  it('没有结论时只留读数那一行，不写占位句', () => {
+  it('没有结论时只留变动那一行，不写占位句', () => {
     const content = dragonWorkLogContentOf({
       triggerKey: 'signal.ust-rates.curve-shift',
       facts: RATES,
@@ -93,7 +95,7 @@ describe('殿上辰龙那一行：对象 + 摘要', () => {
     })
     const lines = content!.payload.summary!.split('\n')
     expect(lines).toHaveLength(1)
-    expect(lines[0]).toContain('美债 10Y 4.32%')
+    expect(lines[0]).toBe('单日 −9bp')
     expect(content!.payload.completeness).toBeUndefined()
     expect(JSON.stringify(content)).not.toContain('结论未提供')
   })
