@@ -344,6 +344,13 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('把研判换个说法发出去，等于没写')
     expect(write).toContain('说「你自己说了算」算不合格')
     expect(write.indexOf('发稿前必过的六问')).toBeLessThan(write.indexOf('三条铁律'))
+    // 2026-12-12 第一单真机四处不合格：出处带内部链、结尾推回读者、通稿腔开头、两段同义。
+    expect(write).toContain('内部转引链、角色名、栏目名一律删')
+    expect(write).toContain('还是你自己说了算')
+    expect(write).toContain('「据 XX 报道」不能单独开场')
+    expect(write).toContain('同一层意思占了两段')
+    expect(write).toContain('出处与角色名，R27')
+    expect(write).toContain('结尾有没有推回读者')
     // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
     expect(write).toContain('不引入任何禁词表')
     expect(write).toContain('R1–R132')
