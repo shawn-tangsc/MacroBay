@@ -51,6 +51,7 @@ import { decideSubmitQuota } from './notificationSubmitQuota'
 import { discardOverCap } from './notificationDailyCapDiscard'
 import { alarmVarsOf, applyAlarmClearRecords, prepareAlarmTransitions } from './notificationAlarmTransitions'
 import { composeAlarmClearSurface } from './notificationAlarmClearSurface'
+import { applyCopyGate } from './notificationCopyGate'
 import { centerAdmissionFromCatalog } from '../contracts/notificationCenterAdmission'
 import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
@@ -76,7 +77,6 @@ import {
   resumeIndex,
   unreadStateOf
 } from './notificationRuntimeQuery'
-
 // 文件存储搬到自己的模块（运行时越过 500 行后抽出）；消费方仍从这里取，导入面不变。
 import type { NotificationStorage } from './notificationJsonStorage'
 export { createNotificationJsonStorage, type NotificationStorage } from './notificationJsonStorage'
@@ -133,7 +133,7 @@ export type NotificationRuntimeDependencies = {
 }
 
 export function createNotificationRuntime(deps: NotificationRuntimeDependencies) {
-  /** 唯一的「现在」：不可注入的时钟等于不可测的熔断，跨零点会长出一条自己变红的用例。 */
+  /** 唯一的「现在」：不可注入的时钟等于不可测的熔断。 */
   const nowIso = (): string => deps.clock.now().toISOString()
   /** 进程内单调递增的变更版本：订阅方用它丢掉重复/乱序事件，重启后从 1 重新开始即可。 */
   let version = 0
@@ -313,7 +313,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       return { kind: 'collapsed', collapsedCount: quota.used }
     }
 
-    const record = plan.record
+    const record = applyCopyGate({ record: plan.record, copy: deps.copy, language: (await deps.getLanguage?.()) ?? 'zh-CN', diagnostics: deps.diagnostics, now })
     // 同组两条的存量选择对不上：三面已按「都关」处理，这里补一行诊断——
     // 「都关」看起来跟读者自己关掉一模一样，不记就没人知道少了什么（契约 §5.5）。
     if (plan.surfaceConflict) {
