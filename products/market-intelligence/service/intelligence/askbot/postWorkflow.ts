@@ -140,6 +140,9 @@ export function createPostWorkflow(input: Readonly<{
       processText: string | null
       summary: string
       summaryFallback?: string
+      boardNotified?: 0 | 1
+      deliveryStatus?: string
+      deliveryAt?: string
     }>): void {
       try {
         writeAskBotWorkLog(input.workLog, postRecordOf({
@@ -221,23 +224,21 @@ export function createPostWorkflow(input: Readonly<{
       return raced.ok ? raced.value : { ok: false, code: 'timeout' }
     }
 
-    /** 跨 bot 问话的单问闸：超时就当 `timeout` 码，调用方照旧按 `ok/code` 判断。 */
     const withAskOtherDeadline = async (work: Promise<AskOtherResult>): Promise<AskOtherResult> => {
       const raced = await withQuestionDeadline(work, questionTimeoutMs)
       return raced.ok ? raced.value : { ok: false, code: 'timeout' }
     }
 
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
-      // 异常路径：发帖台不投任何东西（成稿只属于成功路径），把原因交回平台。
       stopWatchdog()
       logCost()
-      // 失败也留一行记录（失败也必须有摘要）；先写库再收尾，解散再慢也不耽误这一行。
-      // 摘要把**稿在哪个群**写进去：稿子可能已经在群里写完，人能进去取。
+      // 失败也留一行（失败也必须有摘要）；摘要里带**稿在哪个群**——稿可能已在群里写完，人能进去取。
       writeRecord({
         status: code === 'draft-rejected' ? 'refused' : 'failed',
         deliverable: '',
         processText: null,
-        summary: postFailureSummary(code, lastStep, detail, { ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
+        summary: postFailureSummary(code, lastStep, detail, { ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }),
+        boardNotified: 1 as const, deliveryStatus: 'none' as const // 殿正在写即 1；这单没走到投递 → none
       })
       // 失败也要收尾：建过群就解散（失败只记日志，不影响已经判定的失败）。
       // **例外**：稿子还在群里、人要去取的时候不许解散——解散了人就找不到了。
@@ -485,9 +486,8 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       // 定稿由群里交回，工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。
       // 第二行是**两条轴**：流程（成稿成功）＋ 推送（已送达／无频道／未送达／结果不明）＋殿（已记／未记）。
-      ...postSuccessNoticeSummary({
-        at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-      })
+      // 两栏一起写：殿已记（这一行写成即 1）＋手机已送达（sent），摘要第二行与字段同源。
+      ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) })
     })
     stopWatchdog()
   }

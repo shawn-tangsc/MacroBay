@@ -38,6 +38,13 @@ export type AskBotRecord = Readonly<{
   summary: string
   /** 摘要降级的原因（如回执里没交判断）；正常没有这个字段。 */
   summaryFallback?: string
+  /** 殿这一栏：0/1 ＋ 没记上的原因（用户 2026-12-11：这两个状态要显式记，不许靠日志推断）。 */
+  boardNotified?: 0 | 1
+  boardReason?: string
+  /** 手机这一栏：sent／failed／unconfirmed／no-channel／none（没投）。 */
+  deliveryStatus?: string
+  deliveryChannel?: string
+  deliveryAt?: string
 }>
 
 export type AskBotRecordOutcome = 'written' | 'duplicate' | 'unmapped' | 'disabled'
@@ -80,7 +87,12 @@ export function writeAskBotWorkLog(workLog: Pick<WorkLogStore, 'appendWorkLog'>,
         at: entry.at,
         summary: entry.summary,
         ...(entry.objectFallback === undefined ? {} : { objectFallback: entry.objectFallback }),
-        ...(entry.summaryFallback === undefined ? {} : { summaryFallback: entry.summaryFallback })
+        ...(entry.summaryFallback === undefined ? {} : { summaryFallback: entry.summaryFallback }),
+        ...(entry.boardNotified === undefined ? {} : { boardNotified: entry.boardNotified }),
+        ...(entry.boardReason === undefined ? {} : { boardReason: entry.boardReason }),
+        ...(entry.deliveryStatus === undefined ? {} : { deliveryStatus: entry.deliveryStatus }),
+        ...(entry.deliveryChannel === undefined ? {} : { deliveryChannel: entry.deliveryChannel }),
+        ...(entry.deliveryAt === undefined ? {} : { deliveryAt: entry.deliveryAt })
       }
     })
   } catch (error) {

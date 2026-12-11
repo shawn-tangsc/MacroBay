@@ -72,13 +72,22 @@ export function postNoticeLine(input: Readonly<{
 }
 
 /** 成功一单的第二行：两轴（成稿成功 · 手机已送达 · 殿已记），时刻取投递那一刻。 */
-export function postSuccessNoticeSummary(input: Readonly<{ at: string }>): Readonly<{ summary: string; summaryFallback?: string }> {
+export function postSuccessNoticeSummary(input: Readonly<{ at: string }>): Readonly<{
+  summary: string
+  summaryFallback?: string
+  boardNotified: 0 | 1
+  deliveryStatus: 'sent'
+  deliveryAt: string
+}> {
   const base = postSuccessSummary(undefined)
   const firstLine = base.summary.split('\n')[0] ?? ''
   const line = postNoticeLine({ postOk: true, delivery: 'sent', boardNotified: true, at: input.at })
   return Object.freeze({
     summary: `${firstLine}\n${line}`,
-    ...(base.summaryFallback === undefined ? {} : { summaryFallback: base.summaryFallback })
+    ...(base.summaryFallback === undefined ? {} : { summaryFallback: base.summaryFallback }),
+    boardNotified: 1 as const,
+    deliveryStatus: 'sent' as const,
+    deliveryAt: input.at
   })
 }
 
@@ -110,6 +119,11 @@ export function postRecordOf(input: Readonly<{
   processText: string | null
   summary: string
   summaryFallback?: string
+  boardNotified?: 0 | 1
+  boardReason?: string
+  deliveryStatus?: string
+  deliveryChannel?: string
+  deliveryAt?: string
   object: string
   objectFallback?: string
   botName: string
