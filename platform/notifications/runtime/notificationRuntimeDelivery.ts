@@ -115,10 +115,6 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
         language: resolvedLanguage
       })
     }
-    // 「共 N 次」只在真的合并过时解析：单条记录不出现这句，否则读者会以为还有一条他没看到的。
-    const occurrenceLabel = record.occurrenceCount > 1
-      ? resolve('notification.occurrenceCount', { count: String(record.occurrenceCount) })
-      : null
     return {
       // 整条降级：标题没有可用句子时，正文也不许留半句。
       title: title ?? fallback,
@@ -126,7 +122,6 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
       reason: title === null ? '' : (reason ?? ''),
       // 动作**不跟着文案走**：它是一条结构事实（点开去哪），文案缺了也不许把入口一起吞掉。
       actionLabels: resolveActionLabels(record, resolvedLanguage),
-      ...(occurrenceLabel === null ? {} : { occurrenceLabel }),
       ...(record.deeplink === undefined ? {} : { deeplink: record.deeplink })
     }
 

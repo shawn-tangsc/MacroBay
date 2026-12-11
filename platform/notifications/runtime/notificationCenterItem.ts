@@ -54,7 +54,6 @@ export function toNotificationCenterItem(
     body: content.body,
     ...(content.reason.length === 0 ? {} : { reason: content.reason }),
     actions: labelled,
-    ...(content.occurrenceLabel === undefined ? {} : { occurrenceLabel: content.occurrenceLabel }),
     ...(deliveryHint === undefined ? {} : { deliveryHint }),
     ...(poster === undefined ? {} : { poster }),
     ...(category === undefined ? {} : { category })

@@ -29,7 +29,6 @@ export type NotificationDeliveryContent = {
    */
   actionLabels: Readonly<Record<string, string>>
   /** 只在合并过时给：单条记录的「共 1 次」是噪音，也是读者没见过的第二个东西。 */
-  occurrenceLabel?: string
   deeplink?: NotificationDeeplink
 }
 
