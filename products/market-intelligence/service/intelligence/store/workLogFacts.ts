@@ -54,8 +54,9 @@ export function workLogSummaryOf(input: Readonly<{
   failureCode?: string | null
 }>): string {
   const object = workLogObjectOf(input.triggerKey)
-  const subject = object === undefined ? WORK_LOG_OBJECT_UNAVAILABLE : object
-  const first = input.eventKind === 'rule-trigger' ? `规则命中：${subject}` : `运行状态：${subject}`
+  // 对象拿不到就不写摘要（用户 2026-12-11：占位不许当内容，缺就是缺，由 payload.completeness 记）。
+  if (object === undefined) return ''
+  const first = input.eventKind === 'rule-trigger' ? `规则命中：${object}` : `运行状态：${object}`
   // 第二行把「状态 · 原因 · 失败码」串起来：截成两行时不能把失败码丢了（它是排障唯一线索）。
   const parts = [`状态 ${input.status}`]
   if (input.reasonCode !== undefined && input.reasonCode !== null && input.reasonCode !== '') parts.push(`原因 ${input.reasonCode}`)

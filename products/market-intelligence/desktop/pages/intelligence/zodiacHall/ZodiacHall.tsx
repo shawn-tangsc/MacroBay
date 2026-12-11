@@ -44,6 +44,7 @@ export const HALL_TEXT_KEYS = Object.freeze({
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
   usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
   filterOnly: 'pages.intelligence.portal.dashboard.workLog.hall.filterOnly',
+  noRecordContent: 'pages.intelligence.portal.dashboard.workLog.hall.noRecordContent',
   detailNoContent: 'pages.intelligence.portal.dashboard.workLog.hall.detailNoContent',
   bodyExpired: 'pages.intelligence.portal.dashboard.workLog.hall.bodyExpired',
   bodyUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnknown',
@@ -438,10 +439,13 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                         </span>
                         <span className="zodiac-hall__card-summary">{(() => {
                           const params = item.titleParams as Record<string, string | number>
-                          // 标题 = 模板 + 对象；写侧没带对象时给中性词，不许把「规则触发」这类裸类型顶上去。
-                          return params === undefined || Object.keys(params).length === 0
-                            ? set(HALL_TEXT_KEYS.objectMissing)
-                            : set(item.titleKey, params)
+                          // 标题 = 模板 + 对象；没有对象/内容就写「没有记录内容」，不印占位、不印裸类型。
+                          const text = params === undefined || Object.keys(params).length === 0
+                            ? ''
+                            : set(item.titleKey, params).trim()
+                          return text === '' || text.includes('对象未提供') || text.includes('本次无内容')
+                            ? set(HALL_TEXT_KEYS.noRecordContent)
+                            : text
                         })()}</span>
                         {records === null && !reconciled && ruleTrigger === null ? null : (
                           <span className="zodiac-hall__card-foot">

@@ -18,6 +18,7 @@ import {
 } from '../../../contracts/workLog'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import { createWorkLogReader } from './workLogReader'
+import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
 import type { WorkLogDetail, WorkLogListItem, WorkLogPage } from './workLogReader'
 
 /**
@@ -193,6 +194,31 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
 
   function appendWorkLog(entry: WorkLogEntryInput): WorkLogAppendedEntry {
     validateWrite(entry)
+    // 占位不进库（用户 2026-12-11）：summary/titleParams 里出现固定占位或空串时，删掉该字段、
+    // 记进 payload.completeness，由渲染层兜底说「没有记录内容」——不拿系统拼句冒充内容。
+    const missing: Array<'object' | 'summary' | 'evidence'> = []
+    let titleParams = entry.titleParams
+    let payload = entry.payload
+    const objectValue = titleParams?.object
+    if (typeof objectValue === 'string' && (objectValue.trim() === '' || objectValue === WORK_LOG_OBJECT_UNAVAILABLE)) {
+      const { object: _dropped, ...rest } = titleParams as Record<string, unknown>
+      titleParams = Object.freeze(rest) as typeof entry.titleParams
+      missing.push('object')
+    }
+    const summaryValue = payload?.summary
+    if (summaryValue !== undefined) {
+      const text = typeof summaryValue === 'string' ? summaryValue : ''
+      if (text.trim() === '' || text.includes(WORK_LOG_OBJECT_UNAVAILABLE) || text.includes(WORK_LOG_SUMMARY_UNAVAILABLE)) {
+        const { summary: _dropped, ...rest } = payload as Record<string, unknown>
+        payload = Object.freeze(rest)
+        missing.push('summary')
+      }
+    }
+    if ((entry.detailRef === undefined || Object.keys(entry.detailRef).length === 0) && !missing.includes('evidence')) missing.push('evidence')
+    if (missing.length > 0) {
+      payload = Object.freeze({ ...(payload ?? {}), completeness: Object.freeze([...missing]) })
+    }
+    const normalized: WorkLogEntryInput = { ...entry, ...(titleParams === undefined ? {} : { titleParams }), ...(payload === undefined ? {} : { payload }) }
     const declaration = workLogActorOf(entry.actorKey)
     const id = workLogRowId(entry)
 
@@ -211,7 +237,7 @@ export function createWorkLogStore(database: DatabaseSync, options: WorkLogStore
         declaration.payloadSchemaVersion,
         entry.occurredAt, entry.recordedAt, entry.eventKind, entry.status, entry.actorKey,
         entry.moduleId ?? null, entry.triggerRuleId ?? null, entry.titleKey,
-        jsonOf(entry.titleParams), jsonOf(entry.detailRef), jsonOf(entry.payload)
+        jsonOf(normalized.titleParams), jsonOf(normalized.detailRef), jsonOf(normalized.payload)
       )
       seq = Number(result.lastInsertRowid)
       if (ownTransaction) database.exec('commit')

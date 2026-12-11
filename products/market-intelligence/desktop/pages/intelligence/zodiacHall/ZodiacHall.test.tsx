@@ -168,6 +168,21 @@ describe('12 格可点筛选 + 内部标识不上屏 + 加载更早在最后', (
   })
 })
 
+describe('缺内容时渲染层兜底：写「没有记录内容」，不印占位', () => {
+  it('标题参数为空/占位 → 卡片摘要写「没有记录内容」', () => {
+    const item = {
+      seq: 1, workKey: 'run:empty-summary', revision: 1, actorKey: 'zodiac-rat' as const, moduleId: null,
+      eventKind: 'ai-action' as const, status: 'succeeded' as const, titleKey: HALL_TEXT_KEYS.duty,
+      titleParams: { today: '对象未提供' }, occurredAt: '2026-12-11T08:00:00.000Z',
+      recordedAt: '2026-12-11T08:00:00.000Z', bodyState: 'ok' as const, detailRef: {}
+    }
+    const view = render(idle({ items: [item] }))
+    const summary = view.querySelector('.zodiac-hall__card-summary')?.textContent ?? ''
+    expect(summary).toContain('没有记录内容')
+    expect(summary).not.toContain('对象未提供')
+  })
+})
+
 describe('殿里没有「丑牛事业部」（设计稿没有这块，2026-12-11 用户指出）', () => {
   it('不渲染事业部分组；丑牛记录按日期卡片、以「丑牛」名义出现', () => {
     const ox = {

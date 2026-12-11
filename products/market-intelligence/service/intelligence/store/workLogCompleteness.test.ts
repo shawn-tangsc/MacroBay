@@ -70,6 +70,25 @@ describe('workLog.completeness（只读巡检）', () => {
     expect(report.historical).toBe(1)
   })
 
+  it('占位不许进库：summary 含「对象未提供」→ 不写 summary，改记 completeness', () => {
+    const database = new DatabaseSync(':memory:')
+    migrateAnalysisSchema(database, 8)
+    const log = createWorkLogStore(database)
+    log.appendWorkLog({
+      ...base, workKey: 'run:placeholder-write', occurredAt: '2026-12-11T12:00:00.000Z',
+      titleParams: { object: WORK_LOG_OBJECT_UNAVAILABLE },
+      payload: { summary: `运行状态：${WORK_LOG_OBJECT_UNAVAILABLE}；状态 failed` },
+      detailRef: {}
+    })
+    const row = database.prepare('select title_params_json, payload_json from mi_work_log where work_key=?').get('run:placeholder-write') as { title_params_json: string; payload_json: string }
+    const payload = JSON.parse(row.payload_json) as Record<string, unknown>
+    const titleParams = JSON.parse(row.title_params_json) as Record<string, unknown>
+    expect(payload.summary).toBeUndefined()
+    expect(payload.completeness).toEqual(expect.arrayContaining(['object', 'summary', 'evidence']))
+    expect(titleParams.object).toBeUndefined()
+    expect(row.payload_json).not.toContain('对象未提供')
+  })
+
   it('IPC 方法名已进常量表（manifest 由 Object.values 同源派生）', () => {
     expect(WORK_LOG_IPC_METHODS.completeness).toBe('workLog.completeness')
   })
