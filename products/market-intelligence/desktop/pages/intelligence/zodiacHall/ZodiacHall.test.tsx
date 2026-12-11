@@ -280,8 +280,17 @@ describe('殿抽屉：解读那一行能读到正文', () => {
     expect(view.textContent).toContain('美国11月CPI季调后环比为-0.1%')
   })
 
-  it('没有正文 → 不画空段落（读不到不是「没有」）', () => {
+  it('内容槽按类型分派：没注册的类型只显示空态，不硬套别的字段', () => {
+    const unregistered = { ...detailOf(), items: [{ ...detailOf().items[0]!, actorKey: 'test-unregistered' }] } as never
+    const view = render(idle(), { detail: unregistered })
+    expect(view.textContent).toContain('这类任务还没有详情内容')
+    expect(view.querySelector('.zodiac-hall__fields')).toBeNull()
+  })
+
+  it('没有正文 → 写一句人话（不印状态码、不画空段落）', () => {
     const view = render(idle(), { detail: detailOf() })
-    expect(view.querySelector('.zodiac-hall__drawer-body')).toBeNull()
+    const body = view.querySelector('.zodiac-hall__drawer-body')
+    expect(body?.textContent).toContain('正文结构不认识')
+    expect(view.textContent).not.toMatch(/\bexpired\b|\bunknown\b/)
   })
 })

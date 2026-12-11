@@ -10,9 +10,11 @@ import type { WorkLogActorStatus } from '../../../../contracts/workLog'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogStore'
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
 import { workLogActors } from '../../../../contracts/workLogActors'
+import { zodiacActorKeys } from '../../../../contracts/workLog'
 import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
+import { detailKindOf, registerZodiacHallDetailContent, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import './zodiacHall.css'
 
 /**
@@ -41,6 +43,10 @@ export const HALL_TEXT_KEYS = Object.freeze({
   stalled: 'pages.intelligence.portal.dashboard.workLog.hall.stalled',
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
   usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
+  detailNoContent: 'pages.intelligence.portal.dashboard.workLog.hall.detailNoContent',
+  bodyExpired: 'pages.intelligence.portal.dashboard.workLog.hall.bodyExpired',
+  bodyUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnknown',
+  bodyUnsupported: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnsupported',
   dutyUnreadable: 'pages.intelligence.portal.dashboard.workLog.hall.dutyUnreadable',
   collapsedSummary: 'pages.intelligence.portal.dashboard.workLog.hall.collapsedSummary',
   ruleTrigger: 'pages.intelligence.portal.dashboard.workLog.hall.ruleTrigger',
@@ -154,6 +160,70 @@ const memberStatusKey = (status: OxDivisionMemberStatus): string =>
 
 const memberTone = (status: OxDivisionMemberStatus): 'ok' | 'info' | 'muted' | 'warn' =>
   status === 'working' ? 'info' : status === 'done' ? 'ok' : status === 'abandoned' ? 'warn' : 'muted'
+
+/**
+ * 详情外壳（用户 2026-12-11）：一套壳共用——身份头（干支 · 模块 / 药丸 / 时刻）→ 状态链 → 正文 →
+ * **内容槽** → 出处。壳里不出现任何具体模块的字段名；内容槽按 detailKindOf 分派，缺注册就空态。
+ */
+function ZodiacHallDetailShell(input: Readonly<{
+  detail: WorkLogDetail
+  resolveText: ZodiacHallProps['resolveText']
+  timeOf: (iso: string) => string
+  onClose: () => void
+}>): ReactElement {
+  const set = input.resolveText
+  const detail = input.detail
+  const kind = detailKindOf(detail)
+  const content = resolveZodiacHallDetailContent(kind)
+  const latest = detail.items[detail.items.length - 1]
+  const role = agentRoles.find((entry) => entry.agentId === detail.items[0]?.actorKey)
+  const bodySentence = detail.body === undefined
+    ? (detail.bodyState === 'expired' ? set(HALL_TEXT_KEYS.bodyExpired)
+      : detail.bodyState === 'unknown' ? set(HALL_TEXT_KEYS.bodyUnknown)
+        : set(HALL_TEXT_KEYS.bodyUnsupported))
+    : detail.body.text
+  return (
+    <aside className="zodiac-hall__drawer" aria-label={set(HALL_TEXT_KEYS.title)}>
+      <div className="zodiac-hall__drawer-head">
+        <span>{role?.title ?? detail.items[0]?.actorKey ?? detail.workKey}</span>
+        {latest === undefined ? null : <StatusPill labelKey={statusKey(latest.status)} resolveText={set} tone={toneOf(latest.status)} />}
+        <span>{latest === undefined ? '' : input.timeOf(latest.occurredAt)}</span>
+        <IconButton ariaLabelKey={HALL_TEXT_KEYS.close} resolveText={set} icon={X} size="sm" onSelect={input.onClose} />
+      </div>
+      <ol className="zodiac-hall__versions">
+        {[...detail.items].reverse().map((item) => (
+          <li key={item.seq}>
+            <StatusPill labelKey={statusKey(item.status)} resolveText={set} tone={toneOf(item.status)} />
+            <span>{input.timeOf(item.occurredAt)}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="zodiac-hall__drawer-body">{bodySentence}</p>
+      {content === undefined
+        ? <p className="zodiac-hall__fields-empty">{set(HALL_TEXT_KEYS.detailNoContent)}</p>
+        : content(detail, set)}
+      <p className="zodiac-hall__drawer-source">{detail.workKey}{latest === undefined ? '' : ` · #${String(latest.seq)}`}</p>
+    </aside>
+  )
+}
+
+/**
+ * 默认的「记录内容」实现：mi_work_log 的 `payload.fields`（visible + 两语可解析）。
+ * 按 12 个 actorKey 各自注册同一份实现——它读的是 workLogActors 里的字段定义，不在壳里硬编任何模块字段。
+ * 其它任务类型各自注册自己的渲染器；没有注册就显示空态。
+ */
+for (const actorKey of zodiacActorKeys) {
+  registerZodiacHallDetailContent(actorKey, (detail, resolveText) => (
+    <dl className="zodiac-hall__fields">
+      {visibleFieldPairs(detail, resolveText).map((pair) => (
+        <div key={pair.label}>
+          <dt>{pair.label}</dt>
+          <dd>{pair.value}</dd>
+        </div>
+      ))}
+    </dl>
+  ))
+}
 
 export function ZodiacHall(props: ZodiacHallProps): ReactElement {
   const { feed, actors, activity, duty, detail, resolveText } = props
@@ -361,34 +431,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         <button type="button" className="zodiac-hall__earlier" onClick={props.onLoadEarlier}>{set(HALL_TEXT_KEYS.loadEarlier)}</button>
       ) : null}
 
-      {detail === null ? null : (
-        <aside className="zodiac-hall__drawer" aria-label={set(HALL_TEXT_KEYS.title)}>
-          <div className="zodiac-hall__drawer-head">
-            <span>{detail.workKey}</span>
-            <IconButton ariaLabelKey={HALL_TEXT_KEYS.close} resolveText={set} icon={X} size="sm" onSelect={props.onClose} />
-          </div>
-          {detail.bodyState !== 'ok' ? <p className="zodiac-hall__drawer-body-state">{detail.bodyState}</p> : null}
-          <ol className="zodiac-hall__versions">
-            {[...detail.items].reverse().map((item) => (
-              <li key={item.seq}>
-                <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
-                <span>{props.timeOf(item.occurredAt)}</span>
-              </li>
-            ))}
-          </ol>
-          {detail.body === undefined ? null : (
-            <p className="zodiac-hall__drawer-body">{detail.body.text}</p>
-          )}
-          <dl className="zodiac-hall__fields">
-            {visibleFieldPairs(detail, set).map((pair) => (
-              <div key={pair.label}>
-                <dt>{pair.label}</dt>
-                <dd>{pair.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </aside>
-      )}
+      {detail === null ? null : <ZodiacHallDetailShell detail={detail} onClose={props.onClose} resolveText={set} timeOf={props.timeOf} />}
     </section>
   )
 }
