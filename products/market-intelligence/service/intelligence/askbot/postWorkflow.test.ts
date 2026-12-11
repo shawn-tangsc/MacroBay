@@ -40,7 +40,7 @@ const isFinalAsk = (goal: string): boolean => goal.includes('最终定稿原样�
 function defaultOther(goal: string): OtherReply {
   if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
   if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
-  if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+  if (goal.includes('发一条开场')) return { ok: true, text: postReply, status: 'ok' }
   if (isFinalAsk(goal)) return { ok: true, text: postReply, status: 'ok' }
   if (goal.includes('请解散群聊')) return { ok: true, text: `DISSOLVE:${groupName}`, status: 'ok' }
   return { ok: false, code: 'timeout' }
@@ -83,7 +83,7 @@ const contentCalls = (asked: readonly string[], askedOther: readonly { goal: str
   asked.length + askedOther.filter((entry) => !isGroupOp(entry.goal)).length
 
 describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → 解散）', () => {
-  it('正常一单：2 次内容调用（初判＋等定稿）、整篇原样投、记录齐、解散群', async () => {
+  it('正常一单：初判 1 次＋开场并等稿 1 次（对小道童共 3 次）、整篇原样投、记录齐、解散群', async () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
@@ -94,11 +94,14 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(asked).toHaveLength(1)
     expect(asked[0]).toContain(GATE_STYLE_QUESTION)
     expect(asked[0]).toContain('有没有一个让人想点开的点')
-    expect(contentCalls(asked, askedOther)).toBe(2)
-    const finalAsk = askedOther.find((entry) => isFinalAsk(entry.goal))
-    expect(finalAsk, '等定稿').toBeDefined()
-    expect(finalAsk!.botName).toBe('小道童一卦')
-    expect(finalAsk!.goal).toContain(draftFetchQuestion(groupName))
+    // 内容调用：初判 1 次 ＋ 群内 1 次（开场并等稿，同一次调用里等稿）；对小道童共 3 次（建群／公告／开场并等稿）。
+    expect(asked).toHaveLength(1)
+    expect(contentCalls(asked, askedOther)).toBe(1)
+    // 开场与取稿合成一次：开场那次调用里就要了 <稿> 与 STATE，不再有单独的取稿问。
+    const kickoffGoal = askedOther.find((entry) => entry.goal.includes('发一条开场'))!.goal
+    expect(kickoffGoal).toContain('<稿>')
+    expect(kickoffGoal).toContain('STATE:')
+    expect(askedOther.filter((entry) => entry.goal.includes('这个群里，这一单的最终定稿原样回给我'))).toHaveLength(0)
 
     // 群里四问不再由工作流问：没有任何写手提示词、没有候选问题。
     for (const entry of askedOther) expect(entry.goal).not.toContain('[[标题]]')
@@ -166,8 +169,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, finalTimeoutMs: 20 })
     const { ctx, delivered, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
       if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-      if (goal.includes('群公告设为') || goal.includes('发一条开场')) return { ok: true, text: 'OK', status: 'ok' }
-      if (isFinalAsk(goal)) return new Promise<never>(() => {}) as never
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return new Promise<never>(() => {}) as never
       if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
       return { ok: false, code: 'timeout' }
     })
@@ -201,22 +204,20 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(positions.styleDefaulted).toBe(true)
   })
 
-  it('建群失败：group_fallback=1，仍等定稿并投递', async () => {
+  it('建群失败：没有群就没有车间——零投递、记 incomplete', async () => {
     const { workLog } = seeded()
-    const { database: boardDb, board } = seededBoard()
+    const { board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
-    const { ctx, delivered } = context(['能：快讯'], {}, (goal) => {
+    const { ctx, delivered, reported } = context(['能：快讯'], {}, (goal) => {
       if (goal.includes('请建一个群聊')) return { ok: true, text: '好的，我建了一个群', status: 'ok' }
       return defaultOther(goal)
     })
     await workflow(ctx as never)
-    expect(delivered[0]!.text).toBe(postText)
-    const post = boardDb.prepare('select group_name, group_fallback from publish_post').get() as Record<string, unknown>
-    expect(post.group_name).toBeNull()
-    expect(post.group_fallback).toBe(1)
+    expect(delivered).toHaveLength(0)
+    expect(reported.map((entry) => entry.code)).toContain('incomplete')
   })
 
-  it('公告失败／开场失败：群照建、帖照发，只记 warn', async () => {
+  it('公告失败：开场照发、稿照投，只记 warn', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
     const warns: string[] = []
@@ -226,17 +227,53 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
       const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
       const { ctx, delivered, reported } = context(['能：快讯'], {}, (goal) => {
         if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-        if (goal.includes('群公告设为') || goal.includes('发一条开场')) return { ok: false, code: 'timeout' }
+        if (goal.includes('群公告设为')) return { ok: false, code: 'timeout' }
         return defaultOther(goal)
       })
       await workflow(ctx as never)
       expect(reported).toHaveLength(0)
       expect(delivered[0]!.text).toBe(postText)
       expect(warns.join('\n')).toContain('askbot-group-notice-failed')
-      expect(warns.join('\n')).toContain('askbot-group-kickoff-failed')
     } finally {
       console.warn = original
     }
+  })
+
+  it('开场失败（没拿到稿）：零投递、记 timeout、仍解散群', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const { ctx, delivered, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
+      if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: false, code: 'failed' }
+      if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
+      return { ok: false, code: 'timeout' }
+    })
+    await workflow(ctx as never)
+    expect(delivered).toHaveLength(0)
+    expect(reported.map((entry) => entry.code)).toContain('timeout')
+    expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(true)
+  })
+
+  it('解散撞配额：等一个窗口重试一次，不静默放弃', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let dissolveCalls = 0
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const { ctx, delivered, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
+      if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+      if (goal.includes('群公告设为') || goal.includes('发一条开场')) return defaultOther(goal)
+      if (goal.includes('请解散群聊')) {
+        dissolveCalls += 1
+        return dissolveCalls === 1 ? { ok: false, code: 'quota-exceeded' } : { ok: true, text: 'DISSOLVE:x', status: 'ok' }
+      }
+      return { ok: false, code: 'timeout' }
+    })
+    await workflow(ctx as never)
+    expect(delivered[0]!.text).toBe(postText)
+    expect(reported).toHaveLength(0)
+    expect(askedOther.filter((entry) => entry.goal.includes('请解散群聊'))).toHaveLength(2)
   })
 
   it('重放：不重复建群、不新增行', async () => {
@@ -335,8 +372,8 @@ describe('群内进度（STATE）', () => {
       const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
       const { ctx, delivered } = context(['能：快讯'], {}, (goal) => {
         if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-        if (goal.includes('群公告设为') || goal.includes('发一条开场')) return { ok: true, text: 'OK', status: 'ok' }
-        if (isFinalAsk(goal)) return { ok: true, text: `<稿>\n${postText}\n</稿>`, status: 'ok' }
+        if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+        if (goal.includes('发一条开场')) return { ok: true, text: `<稿>\n${postText}\n</稿>`, status: 'ok' }
         if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
         return { ok: false, code: 'timeout' }
       })
@@ -371,6 +408,6 @@ describe('群回执与开场', () => {
     expect(goal).toContain('白鳞出 3 个观点候选')
     expect(goal).toContain('交接链（每一步完成都要 @ 下一位）')
     expect(goal).toContain('不准停在原地等人来问')
-    expect(goal).toContain('把「标题＋正文整篇」作为你的回答原样回给我')
+    expect(goal).toContain('把最终定稿原样回给我')
   })
 })

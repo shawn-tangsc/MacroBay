@@ -88,6 +88,8 @@ export function createPostWorkflow(input: Readonly<{
   totalBudgetMs?: number
   /** 等定稿那一问的闸（生产 300 秒；用例注入小值）。 */
   finalTimeoutMs?: number
+  /** 解散撞配额时等一个窗口再重试一次（生产 60 秒；用例注入小值）。 */
+  quotaWaitMs?: number
   /** 用例注入一张缺角色的表（验证「缺一个写手也照常建群」）；生产不传，走角色表本身。 */
   roles?: readonly AgentRole[]
   /** 任务群登记（第 1 段）：建群成功那一刻写一行，供 10 分钟扫描；不注入就不登记。 */
@@ -175,6 +177,7 @@ export function createPostWorkflow(input: Readonly<{
     const totalBudgetMs = input.totalBudgetMs ?? POST_TOTAL_BUDGET_MS
     const questionTimeoutMs = input.questionTimeoutMs ?? POST_QUESTION_TIMEOUT_MS
     const finalTimeoutMs = input.finalTimeoutMs ?? POST_FINAL_POST_TIMEOUT_MS
+    const quotaWaitMs = input.quotaWaitMs ?? 60_000
     /** 整单 watchdog：**到点无论卡在哪一步**都判超时；成功/失败时清掉，不许泄漏。 */
     let finished = false
     let watchdog: ReturnType<typeof setTimeout> | undefined
@@ -192,6 +195,17 @@ export function createPostWorkflow(input: Readonly<{
       void report('timeout', `卡在「${postStepLabel(lastStep)}」这一步超时了（整单超过 ${Math.round(totalBudgetMs / 1000)} 秒）`)
     }, totalBudgetMs)
     watchdog.unref?.()
+
+    /** 撞配额不抬限额：等一个窗口（默认 60 秒）再重试一次；仍失败只记日志。 */
+    const waitMs = (ms: number): Promise<void> => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
+    const dissolveWithQuotaRetry = async (goal: string): Promise<{ ok: boolean; code?: string }> => {
+      let result = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal }))
+      if (!result.ok && result.code === 'quota-exceeded') {
+        await waitMs(quotaWaitMs)
+        result = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal }))
+      }
+      return result
+    }
 
     /** 等定稿的长调用闸：300 秒（平台内层上限就是 300，别超）。 */
     const withFinalDeadline = async (work: Promise<AskOtherResult>): Promise<AskOtherResult> => {
@@ -303,6 +317,7 @@ export function createPostWorkflow(input: Readonly<{
 
     // 建群（一帖一群）：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿，不卡发帖。
     // 同一 requestKey 只建一次：重放时先读已落库的 group_name。
+    let kickoffReply: Readonly<{ ok: boolean; text: string }> | undefined
     let groupName: string | undefined = input.board?.getPost?.(context.requestKey)?.groupName
     groupNameForCleanup = groupName
     // 群名只算一次（有中文标题＝写帖·标题前 12 字；否则 写帖·HH:MM）——建群、取稿、解散都用这一个。
@@ -333,12 +348,16 @@ export function createPostWorkflow(input: Readonly<{
         groupNameForCleanup = parsed
         // 每个任务群都要有公告：让宿主设一次（失败只 warn，不卡建群与发帖）。
         await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock })
-        // 刚建的群是空壳：请宿主在群里发一条开场（素材＋问题原样），让这单在群里可见。
-        await runGroupKickoff({
+        // 开场与取稿合成**一次**调用（对小道童只调 3 次：建群→公告→开场并等稿，正好在配额内）。
+        const kickoff = await runGroupKickoff({
           requestKey: context.requestKey, groupName: parsed, material: context.goal,
-          overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline,
+          overBudget, askOther: context.askOther, withDeadline: withFinalDeadline,
           logStep, now: clock
         })
+        kickoffReply = kickoff
+        cost.calls += 1
+        cost.inputChars += kickoff.chars
+        if (kickoff.ok) cost.outputChars += kickoff.text.length
         // 第 1 段：建群成功即登记（幂等）；roomId 暂缺，member 的交付待结构化来源补。
         input.registerTaskGroup?.({ name: parsed, createdAt: new Date(clock()).toISOString(),
           members: members.names.map((name) => ({ name, deliverable: '' })), roomId: null })
@@ -347,32 +366,27 @@ export function createPostWorkflow(input: Readonly<{
 
 
 
-    // 取稿：唯一的长调用（300 秒，平台内层上限），**不重问**（重问＝双倍成本）。
-    // 取稿人是**小道童一卦**（在群里、能读群聊）；向巳蛇要只会拿到它私聊里那份空档案。
+    // 取稿不再单独调用：开场那一次已经带着「等写完、回 <稿> 与 STATE」的要求。
     lastStep = 'draft-fetch'
-    const finalGoal = withContext(context.goal, draftFetchQuestion(groupName ?? plannedGroupName))
-    const finalBegin = clock()
-    const returned = overBudget()
-      ? { ok: false as const, code: 'budget-exceeded' }
-      : await withFinalDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: finalGoal }))
-    cost.calls += 1
-    cost.inputChars += finalGoal.length
-    if (returned.ok) cost.outputChars += returned.text.length
-    // 群里每个角色的进度（给人看的状态，不参与「这单能不能发」的判断）。
-    const groupState = parseGroupState(returned.ok && returned.status === 'ok' ? returned.text : '')
+    const kickoffText = kickoffReply?.ok === true ? kickoffReply.text : ''
+    const groupState = parseGroupState(kickoffText)
     if (!groupState.parsed) {
       console.warn(JSON.stringify({ marker: 'state-unparsed', requestKey: context.requestKey }))
     }
     log('ask-bot-post-step', {
-      requestKey: context.requestKey, step: 'draft-fetch', chars: finalGoal.length,
-      outcome: returned.ok ? returned.status : `other:${returned.code}`, ms: clock() - finalBegin,
+      requestKey: context.requestKey, step: 'draft-fetch', chars: kickoffText.length,
+      outcome: kickoffText === '' ? 'failed' : 'ok', ms: 0,
       stateMembers: groupState.members.length
     })
-    if (!returned.ok) {
-      await report(returned.code === 'timeout' ? 'timeout' : 'target-unavailable')
+    if (kickoffReply === undefined) {
+      await report('incomplete', '群没建起来，这一单没写')
       return
     }
-    const finalText = returned.status === 'ok' ? parseFetchedDraft(returned.text) : undefined
+    if (!kickoffReply.ok) {
+      await report('timeout', '群里没把定稿交回来（超时或失败）')
+      return
+    }
+    const finalText = parseFetchedDraft(kickoffText)
     if (finalText === undefined) {
       await report('incomplete', '群里没交回一篇完整的稿')
       return
@@ -423,7 +437,7 @@ export function createPostWorkflow(input: Readonly<{
       try {
         const begin = clock()
         const dissolveGoal = buildDissolveRequestGoal(groupName)
-        const dissolved = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: dissolveGoal }))
+        const dissolved = await dissolveWithQuotaRetry(dissolveGoal)
         log('ask-bot-post-step', {
           requestKey: context.requestKey, step: 'group-dissolve', chars: dissolveGoal.length,
           outcome: dissolved.ok ? 'ok' : 'failed', ms: clock() - begin,

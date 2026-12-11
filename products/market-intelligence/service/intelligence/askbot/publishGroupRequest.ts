@@ -153,9 +153,12 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{ groupName: string
     '白鳞交候选后 @巳蛇；巳蛇选中并定身份/版面后 @对应写手；',
     '写手交正文后 @巳蛇；巳蛇审完定稿后 @小道童 通知取稿。',
     '不准停在原地等人来问。',
-    '写完后，把「标题＋正文整篇」作为你的回答原样回给我，不要多说别的。',
     '—— 开场结束 ——',
-    `发完只在最后回一行：${KICKOFF_REPLY_PREFIX}ok`
+    '发完开场先在群里等：等群里各角色按分工写完、巳蛇审完定稿。',
+    '把最终定稿原样回给我：第一行写 <稿>，第二行起是标题＋整篇正文，最后一行写 </稿>；稿子一个字都不要改。',
+    '另回一行机器可读进度（只列这单涉及的人，值只有 pending／doing／done／failed；一行、竖线分隔、拿不准写 pending、不许编）：',
+    'STATE: 白鳞=done|巳蛇=doing|墨鳞=doing|巳蛇审=pending',
+    '群里还没写完就继续等，别回半篇；等不到定稿只回「没有稿」。'
   ].join('\n')
 }
 
@@ -215,13 +218,35 @@ export async function runGroupNotice(input: GroupRequestRunner & Readonly<{ grou
 }
 
 /** 群内开场（失败只记 `askbot-group-kickoff-failed`）。 */
-export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ groupName: string; material: string }>): Promise<void> {
-  await runGroupRequest(input, {
-    step: 'group-kickoff',
-    goal: buildGroupKickoffRequestGoal({ groupName: input.groupName, material: input.material }),
-    ok: parseKickoffReply,
-    failEvent: 'askbot-group-kickoff-failed'
-  })
+export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ groupName: string; material: string }>): Promise<Readonly<{
+  ok: boolean
+  text: string
+  chars: number
+  code?: string
+}>> {
+  const goal = buildGroupKickoffRequestGoal({ groupName: input.groupName, material: input.material })
+  const begin = input.now()
+  try {
+    const replied = input.overBudget()
+      ? ({ ok: false as const, code: 'budget-exceeded' } as const)
+      : await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
+    const ok = replied.ok && replied.status === 'ok'
+    input.logStep('group-kickoff', goal.length, ok ? 'ok' : 'failed', input.now() - begin)
+    if (!ok) {
+      console.warn('askbot-group-kickoff-failed', {
+        requestKey: input.requestKey,
+        ...(replied.ok ? {} : { code: replied.code })
+      })
+    }
+    return Object.freeze({ ok, text: ok ? replied.text : '', chars: goal.length, ...(replied.ok ? {} : { code: replied.code }) })
+  } catch (error) {
+    input.logStep('group-kickoff', goal.length, 'failed', input.now() - begin)
+    console.warn('askbot-group-kickoff-failed', {
+      requestKey: input.requestKey,
+      message: error instanceof Error ? error.message : String(error)
+    })
+    return Object.freeze({ ok: false, text: '', chars: goal.length, code: 'failed' })
+  }
 }
 
 /**
