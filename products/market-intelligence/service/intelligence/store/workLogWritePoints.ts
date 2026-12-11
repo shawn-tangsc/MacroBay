@@ -12,6 +12,7 @@ import {
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from './workLogStore'
 import { currentWorkLogActivity } from './workLogActivity'
+import { WORK_LOG_OBJECT_UNAVAILABLE, workLogObjectOf, workLogSummaryOf } from './workLogFacts'
 
 /**
  * 六个写点（设计 §5）共用的那一点推导：**谁、哪条链、第几行**。
@@ -38,6 +39,10 @@ export type WorkLogWritePoints = Readonly<{
     createdAt: string
     moduleId?: string | null
     analysisRunId?: string | null
+    /** 这条记录在讲什么（新闻就是那条新闻的标题）：信号带上来时原样写进 `title_params_json`。 */
+    object?: string
+    /** 一句概括：写进 `payload_json.summary`。缺省时按规则命中拼一句，绝不写空。 */
+    summary?: string
   }>) => boolean
   /** W2：运行 `queued → running`。 */
   runRunning: (runId: string, startedAt: string) => boolean
@@ -166,9 +171,30 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     recordedAt: string
     detailRef: Readonly<Record<string, unknown>>
     moduleId?: string | null
+    /** 这一行自己的状态与触发键：殿上的「对象 + 摘要」靠它们推导（Chief 2026-12-11）。 */
+    status: string
+    triggerKey?: string | null
   }>) {
     const titleKey = titleKeyOf(input.actorKey, 'ai-action')
-    return { titleKey, base: { workKey: input.workKey, actorKey: input.actorKey, occurredAt: input.occurredAt, recordedAt: input.recordedAt, detailRef: input.detailRef, moduleId: input.moduleId ?? null, payload: {} } }
+    /**
+     * 殿上要能读出「对象 + 摘要」（Chief 2026-12-11）：原来这里是 `payload: {}`，列表只能显示裸类型。
+     * 对象从**这一行自己的触发键**推（市场状态直接读那 12 条读者名），推不出写「对象未提供」；
+     * 摘要由事件种类 + 状态 + 原因拼一句到两句，绝不写空。
+     */
+    const object = workLogObjectOf(input.triggerKey) ?? WORK_LOG_OBJECT_UNAVAILABLE
+    return {
+      titleKey,
+      base: {
+        workKey: input.workKey,
+        actorKey: input.actorKey,
+        occurredAt: input.occurredAt,
+        recordedAt: input.recordedAt,
+        detailRef: input.detailRef,
+        moduleId: input.moduleId ?? null,
+        titleParams: { object },
+        payload: { summary: workLogSummaryOf({ eventKind: 'ai-action', status: input.status, ...(input.triggerKey === undefined ? {} : { triggerKey: input.triggerKey }) }) }
+      }
+    }
   }
 
   function appendAction(input: Readonly<{
@@ -179,8 +205,10 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     recordedAt: string
     detailRef: Readonly<Record<string, unknown>>
     moduleId?: string | null
+    /** 这一行自己的触发键：殿上的「对象 + 摘要」靠它推（盘口要看出「16:00 开盘」）。 */
+    triggerKey?: string | null
   }>): boolean {
-    const { titleKey, base } = baseOf(input)
+    const { titleKey, base } = baseOf({ ...input, status: input.status, triggerKey: input.triggerKey ?? null })
     if (titleKey === undefined) return false
     workLog.appendWorkLog({
       ...base,
@@ -202,23 +230,22 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     detailRef: Readonly<Record<string, unknown>>
     triggerRuleId: string
     moduleId?: string | null
+    object?: string
+    summary?: string
   }>): boolean {
     const suffix = '.ruleTrigger'
     const titleKey = workLogActorOf(input.actorKey).titleKeys.find((key) => key.endsWith(suffix))
     if (titleKey === undefined) return false
+    const { base } = baseOf({ ...input, triggerKey: input.triggerRuleId })
     workLog.appendWorkLog({
-      workKey: input.workKey,
+      ...base,
       revision: nextRevision(input.workKey),
-      actorKey: input.actorKey,
-      occurredAt: input.occurredAt,
-      recordedAt: input.recordedAt,
-      detailRef: input.detailRef,
-      moduleId: input.moduleId ?? null,
-      payload: {},
       eventKind: 'rule-trigger',
       status: input.status,
       titleKey,
-      triggerRuleId: input.triggerRuleId
+      triggerRuleId: input.triggerRuleId,
+      // 规则触发那一行的摘要要按「规则命中」写，不是「运行状态」。
+      payload: { summary: workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId }) }
     })
     return true
   }
@@ -237,7 +264,9 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       recordedAt: value.createdAt,
       detailRef: { ledgerId: value.ledgerRowId, reasonCode: value.reasonCode, ...(value.analysisRunId ? { runId: value.analysisRunId } : {}) },
       triggerRuleId: value.triggerKey,
-      moduleId: value.moduleId ?? null
+      moduleId: value.moduleId ?? null,
+      ...(value.object === undefined ? {} : { object: value.object }),
+      ...(value.summary === undefined ? {} : { summary: value.summary })
     })
   }
 
@@ -255,7 +284,8 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       occurredAt: event.occurredAt,
       recordedAt: event.recordedAt,
       detailRef: { runId, ...(event.extra ?? {}) },
-      moduleId: run.moduleId
+      moduleId: run.moduleId,
+      triggerKey: run.triggerKey
     })
   }
 
