@@ -140,3 +140,46 @@ describe('statedMeasureValue', () => {
     expect(statedMeasureValue('前值 3.1%', 'actual')).toBeUndefined()
   })
 })
+
+/**
+ * 「搜不到」要能说清是哪一档（用户 2026-12-11）：26 条 consensus 全是 not-found，
+ * 但 `not-found` 这一个词分不出是「没搜到」「搜到了但没有那个数」「数被判据否掉」。
+ */
+describe('not-found 三档解释', () => {
+  function logged(results: readonly Readonly<{ url: string; content: string }>[]) {
+    const lines: Array<Record<string, unknown>> = []
+    const service = createCalendarReleaseValueLookup({
+      searchWeb: async () => ({ results }), now,
+      log: (line) => { lines.push(line as unknown as Record<string, unknown>) }
+    })
+    return { service, lines }
+  }
+
+  it('检索一条都没回 → no-results（要改的是检索词）', async () => {
+    const { service, lines } = logged([])
+    expect((await service(expectation)).state).toBe('unavailable')
+    expect(lines[0]).toMatchObject({ marker: 'macro-calendar.web-backfill.search-explain', stage: 'no-results', results: 0, top: [] })
+  })
+
+  it('有结果但没有那个测度的数 → results-without-value（要改的是抽取）', async () => {
+    const { service, lines } = logged([
+      { url: 'https://example.com/a', content: '这是关于核心 PCE 的一篇评论，没有具体数值。' },
+      { url: 'https://example.com/b', content: '另一篇评论，同样没有数。' }
+    ])
+    await service(expectation)
+    expect(lines[0]).toMatchObject({ stage: 'results-without-value', results: 2 })
+    expect((lines[0] as { top: string[] }).top).toHaveLength(2)
+    expect(lines[0]).not.toHaveProperty('rejected')
+  })
+
+  it('有数但被判据否掉 → value-rejected-by-rule，并带上是哪条判据', async () => {
+    const { service, lines } = logged([{
+      url: 'https://www.bea.gov/news/2026/core-pce-october',
+      // 期内写了 3.3%，但期次写成 2026-09：期次不符，交给校验判掉。
+      content: '美国 2026-09 核心 PCE 年率 公布值 3.3%。'
+    }])
+    await service(expectation)
+    expect(lines[0]).toMatchObject({ stage: 'value-rejected-by-rule', results: 1 })
+    expect((lines[0] as { rejected: string[] }).rejected.length).toBeGreaterThan(0)
+  })
+})

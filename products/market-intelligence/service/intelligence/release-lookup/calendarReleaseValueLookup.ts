@@ -47,6 +47,19 @@ export type CalendarReleaseValueLookupDeps = Readonly<{
   /** `enabled()` 为 false 时**具体是哪一档**（开关关 / 没授权 / 供应商没就绪 / 没接线）。 */
   disabledReason?: () => Promise<ReleaseValueUnavailableReason | undefined>
   now?: () => string
+  /**
+   * 一次检索的可查痕迹（用户 2026-12-11）：`not-found` 以前只有一个词，分不清是
+   * 「没搜到」「搜到了但没有那个数」「数被判据否掉」。只记计数与摘要，不落全文。
+   */
+  log?: (line: Readonly<{
+    marker: string
+    measure: ReleaseValueMeasure
+    stage: 'no-results' | 'results-without-value' | 'value-rejected-by-rule'
+    results: number
+    top: readonly string[]
+    /** `value-rejected-by-rule` 时那些被判掉的具体原因（闭集里挑，去重后前三）。 */
+    rejected?: readonly string[]
+  }>) => void
 }>
 
 export type CalendarReleaseValueLookup = (
@@ -119,6 +132,16 @@ function excerptAround(content: string, value: string): string {
   return normalized.slice(start, start + releaseValueSnippetLimit).trim()
 }
 
+/** 检索结果前三条的摘要：有标题用标题，没有就退回域名（只用于日志，不上屏）。 */
+function titleOrHost(result: Readonly<{ title?: string; url: string; content: string }>): string {
+  if (typeof result.title === 'string' && result.title.trim() !== '') return result.title.trim().slice(0, 80)
+  try {
+    return new URL(result.url).host
+  } catch {
+    return result.url.slice(0, 80)
+  }
+}
+
 function isOfficialHost(domain: string): boolean {
   return /(?:^|\.)(?:gov|gov\.[a-z]{2}|europa\.eu|imf\.org|oecd\.org|bls\.gov)$/u.test(domain)
 }
@@ -147,6 +170,8 @@ export function createCalendarReleaseValueLookup(
 
     const fetchedAt = now()
     const evidence: ReleaseValueEvidence[] = []
+    /** 记下每一条被否掉的判据名：`value-rejected-by-rule` 要能说清是「期次不符」还是「片段没数」。 */
+    const rejected: string[] = []
     for (const result of results) {
       const content = typeof result.content === 'string' ? result.content : ''
       const value = statedMeasureValue(content, expectation.measure)
@@ -161,9 +186,26 @@ export function createCalendarReleaseValueLookup(
         metricKey: expectation.metricKey
       }, expectation)
       if (validation.ok) evidence.push(validation.evidence)
+      else rejected.push(validation.reason)
     }
 
-    if (evidence.length === 0) return unavailable('not-found')
+    if (evidence.length === 0) {
+      /**
+       * 三档分开记（用户 2026-12-11）：`not-found` 这个词本身说不出该改什么——
+       * `no-results` 要改检索词，`results-without-value` 要放宽抽取，`value-rejected-by-rule`
+       * 要看是哪条判据把真值挡了。只记条数与前三条的域名/标题，不落正文。
+       */
+      const stage = results.length === 0
+        ? 'no-results' as const
+        : rejected.length === 0 ? 'results-without-value' as const : 'value-rejected-by-rule' as const
+      deps.log?.({
+        marker: 'macro-calendar.web-backfill.search-explain',
+        measure: expectation.measure, stage, results: results.length,
+        top: results.slice(0, 3).map((result) => titleOrHost(result)),
+        ...(rejected.length === 0 ? {} : { rejected: [...new Set(rejected)].slice(0, 3) })
+      })
+      return unavailable('not-found')
+    }
     // 两个来源两个数：不替读者选，报冲突。
     const distinct = [...new Set(evidence.map((entry) => entry.value))]
     if (distinct.length > 1) return unavailable('conflicting-sources')

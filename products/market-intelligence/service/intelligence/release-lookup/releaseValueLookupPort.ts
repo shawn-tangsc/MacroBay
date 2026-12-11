@@ -79,6 +79,8 @@ export function createReleaseValueLookupFromHooks(input: Readonly<{
   hooks: ReleaseValueLookupHooks | undefined
   getSettingsView: () => Promise<ReleaseValueLookupSettingsView>
   now?: () => string
+  /** 一次检索的可查痕迹（三档原因）：装配处把产品日志口接进来。 */
+  log?: Parameters<typeof createCalendarReleaseValueLookup>[0]['log']
 }>): CalendarReleaseValueLookup | undefined {
   const access = releaseSearchAccessFromHooks(input)
   /**
@@ -96,7 +98,8 @@ export function createReleaseValueLookupFromHooks(input: Readonly<{
     searchWeb: access.searchWeb,
     enabled: access.enabled,
     disabledReason: access.refusal,
-    ...(input.now === undefined ? {} : { now: input.now })
+    ...(input.now === undefined ? {} : { now: input.now }),
+    ...(input.log === undefined ? {} : { log: input.log })
   })
 }
 

@@ -469,7 +469,17 @@ export function wireCalendarReadings(input: Readonly<{
    */
   const releaseValueLookup = createReleaseValueLookupFromHooks({
     hooks: getModulePlatformHooks(),
-    getSettingsView: () => input.intelligenceModule.dailyBriefingAiSettings.getView()
+    getSettingsView: () => input.intelligenceModule.dailyBriefingAiSettings.getView(),
+    /**
+     * 「搜不到」要能说清是哪一档（用户 2026-12-11）：没搜到 / 搜到但没有那个数 / 数被判据否掉。
+     * 走产品日志口（`console.log` 进不了 app.log）。
+     */
+    ...(input.log === undefined ? {} : {
+      log: (line) => input.log!('info', line.marker, {
+        measure: line.measure, stage: line.stage, results: line.results, top: line.top,
+        ...(line.rejected === undefined ? {} : { rejected: line.rejected })
+      })
+    })
   })
   const webMetadataAnalyst = wireWebMetadataAnalyst(input.intelligenceModule)
 
