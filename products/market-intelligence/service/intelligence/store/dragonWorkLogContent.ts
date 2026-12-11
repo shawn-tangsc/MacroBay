@@ -1,0 +1,225 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
+import { MARKET_ANALYSIS_POLICY_PATH_METRICS } from '../../../contracts/marketAnalysisContracts'
+import { MACRO_RATES_FACT_METRICS } from '../public-query/macroRatesFactProjection'
+
+/**
+ * 殿上「辰龙 · 宏观发布」那一行的**对象**与**摘要**（Chief 2026-12-11）。
+ *
+ * 库里原来是 `title_params_json = {}` / `payload_json = {}`：殿上那一格只剩一个状态点，
+ * 读者读不出「这次辰龙看的是什么、看出什么」。这里补的是**这一行自己的内容**：
+ *
+ * - `title_params_json.object`：一个指标 + 这次读数（如「美债 10Y · 4.32%」）；
+ * - `payload_json.summary`：≤2 行——第一行读数（含当日变动），第二行这行结论（政策含义与资产影响
+ *   都在结论里）。
+ *
+ * 三条边界：
+ * 1. **一条记录一个指标**：只挑这次运行最主要的那一个，不把几档读数拼成一串；
+ * 2. **只用这次运行自己快照里的读数**：读数缺席就写「读数未取到」，不造数、不拿别的快照凑；
+ * 3. **不给读者讲内部话**：不出现触发字段名（`change10yBp` 那类账本字段）、不出现「规则未记录」
+ *    这类原因码——对象与摘要都是读者语言。
+ *
+ * 读数与结论都来自**这条运行自己的**快照与摘要，所以内容与它跑出来的正文对得上；非辰龙的触发键
+ * 返回 `undefined`，这只不在别人的记录上编内容。
+ */
+export type DragonWorkLogFact = Readonly<{
+  metric: string
+  value: string | number | null
+  unit?: string | null
+}>
+
+export type DragonWorkLogConclusion = Readonly<{
+  /** 结论那一句（机制 → 资产影响）。 */
+  summary?: string
+  /** 宏观侧那一句；没有 `summary` 时用它兜底（它也是结论的一部分，不是转载）。 */
+  macro?: string | null
+}>
+
+export type DragonWorkLogContent = Readonly<{
+  titleParams: Readonly<{ object: string }>
+  payload: Readonly<{ summary: string }>
+}>
+
+/** 读数拿不到时的固定说法：读者一眼看出是「没取到」，不是「没有这次运行」。 */
+const READING_UNAVAILABLE = '读数未取到'
+
+/** 结论拿不到时的固定说法：具名占位，绝不写空串。 */
+const CONCLUSION_UNAVAILABLE = '结论未提供：这次只有读数，没有可抄的结论'
+
+/**
+ * 美债这四档读数的读者名，顺序就是选择的优先级：先 10 年期（这条线的主指标），
+ * 再 2 年期、实际利率、盈亏平衡通胀，最后是 10Y−2Y 利差。指标键从契约里取，不在这里另抄一份。
+ */
+const rateArms = Object.freeze([
+  { metric: MACRO_RATES_FACT_METRICS.us10y, name: '美债 10Y', unit: 'percent' as const },
+  { metric: MACRO_RATES_FACT_METRICS.us2y, name: '美债 2Y', unit: 'percent' as const },
+  { metric: MACRO_RATES_FACT_METRICS.realRate, name: '美债 10Y 实际利率', unit: 'percent' as const },
+  { metric: MACRO_RATES_FACT_METRICS.breakevenInflation, name: '美债 10Y 盈亏平衡通胀', unit: 'percent' as const },
+  { metric: MACRO_RATES_FACT_METRICS.termSpread10y2y, name: '10Y−2Y 利差', unit: 'bp' as const }
+])
+
+/** 这个触发键是不是辰龙的（与写点挑 actor 用同一份映射，不另写一套规则）。 */
+function isDragonRun(triggerKey: string, moduleId: string | null | undefined): boolean {
+  return dshAnalysisRoleForTrigger(triggerKey, moduleId)?.agentId === 'zodiac-dragon'
+}
+
+function numberOf(facts: readonly DragonWorkLogFact[], metric: string): number | undefined {
+  const fact = facts.find((entry) => entry.metric === metric)
+  if (fact === undefined) return undefined
+  if (typeof fact.value === 'number' && Number.isFinite(fact.value)) return fact.value
+  if (typeof fact.value === 'string' && fact.value.trim() !== '') {
+    const parsed = Number(fact.value)
+    return Number.isFinite(parsed) ? parsed : undefined
+  }
+  return undefined
+}
+
+/** 百分数一句话：最多两位小数，整数不带 `.00`。 */
+function percentText(value: number): string {
+  const rounded = Math.round(value * 100) / 100
+  return `${Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2)}%`
+}
+
+/** bp / pp 一句话：保留符号（读者要看方向），负号统一 U+2212。 */
+function signedText(value: number, unit: 'bp' | 'pp'): string {
+  const rounded = Math.round(value * 10) / 10
+  const sign = rounded < 0 ? '−' : '+'
+  const size = Number.isInteger(Math.abs(rounded)) ? String(Math.abs(rounded)) : Math.abs(rounded).toFixed(1)
+  return `${sign}${size}${unit}`
+}
+
+function conclusionLine(conclusion: DragonWorkLogConclusion): string {
+  const summary = typeof conclusion.summary === 'string' ? conclusion.summary.trim() : ''
+  if (summary !== '') return summary.replace(/\s*\n+\s*/gu, ' ')
+  const macro = typeof conclusion.macro === 'string' ? conclusion.macro.trim() : ''
+  if (macro !== '') return macro.replace(/\s*\n+\s*/gu, ' ')
+  return CONCLUSION_UNAVAILABLE
+}
+
+/** 曲线/利率路径这一路：对象取主指标 + 读数，第一行读数带当日变动。 */
+function ratesContent(facts: readonly DragonWorkLogFact[], conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
+  const arm = rateArms.find((candidate) => numberOf(facts, candidate.metric) !== undefined)
+  if (arm === undefined) {
+    return Object.freeze({
+      titleParams: Object.freeze({ object: `美债 10Y · ${READING_UNAVAILABLE}` }),
+      payload: Object.freeze({ summary: `读数：美债 10Y ${READING_UNAVAILABLE}（这次运行的快照里没有美债读数）\n${conclusionLine(conclusion)}` })
+    })
+  }
+  const value = numberOf(facts, arm.metric) as number
+  const level = arm.unit === 'percent' ? percentText(value) : `${Math.round(value)}bp`
+  const change = numberOf(facts, `${arm.metric}-change-1d`)
+  const changeText = change === undefined ? '' : arm.unit === 'percent' ? `，单日 ${signedText(change, 'bp')}` : ''
+  return Object.freeze({
+    titleParams: Object.freeze({ object: `${arm.name} · ${level}` }),
+    payload: Object.freeze({ summary: `读数：${arm.name} ${level}${changeText}\n${conclusionLine(conclusion)}` })
+  })
+}
+
+/** 利率路径这一路：对象是下次会议的定价概率，第一行带上 24 小时的变动。 */
+function policyPathContent(facts: readonly DragonWorkLogFact[], conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
+  const probability = numberOf(facts, MARKET_ANALYSIS_POLICY_PATH_METRICS.impliedProbability)
+  if (probability === undefined) {
+    return Object.freeze({
+      titleParams: Object.freeze({ object: `利率路径 · ${READING_UNAVAILABLE}` }),
+      payload: Object.freeze({ summary: `读数：利率路径 ${READING_UNAVAILABLE}（这次运行的快照里没有会议定价）\n${conclusionLine(conclusion)}` })
+    })
+  }
+  const level = percentText(probability)
+  const change = numberOf(facts, MARKET_ANALYSIS_POLICY_PATH_METRICS.probabilityChange24h)
+  const changeText = change === undefined ? '' : `，较 24 小时前 ${signedText(change, 'pp')}`
+  return Object.freeze({
+    titleParams: Object.freeze({ object: `利率路径 · ${level}` }),
+    payload: Object.freeze({ summary: `读数：下次会议定价概率 ${level}${changeText}\n${conclusionLine(conclusion)}` })
+  })
+}
+
+/**
+ * 辰龙一次运行在殿上的内容。不是辰龙的触发键返回 `undefined`（调用方按别的线走）。
+ *
+ * 摘要固定两行：第一行读数（缺读数就写明缺）、第二行结论（缺结论就写具名占位）——
+ * 永远不是空串，也永远不是 `{}`。
+ */
+export function dragonWorkLogContentOf(input: Readonly<{
+  triggerKey: string
+  moduleId?: string | null
+  facts: readonly DragonWorkLogFact[]
+  conclusion: DragonWorkLogConclusion
+}>): DragonWorkLogContent | undefined {
+  if (!isDragonRun(input.triggerKey, input.moduleId)) return undefined
+  return input.triggerKey.endsWith('.policy-path-repricing')
+    ? policyPathContent(input.facts, input.conclusion)
+    : ratesContent(input.facts, input.conclusion)
+}
+
+/** 摘要行只认 JSON，不认字符串字段类型；解不出就当「没有结论」，不编。 */
+function conclusionOf(payloadJson: unknown): DragonWorkLogConclusion {
+  if (typeof payloadJson !== 'string') return {}
+  try {
+    const payload = JSON.parse(payloadJson) as Record<string, unknown>
+    const conclusion = payload.conclusion
+    const summary = conclusion !== null && typeof conclusion === 'object'
+      ? (conclusion as Record<string, unknown>).summary
+      : undefined
+    const macro = conclusion !== null && typeof conclusion === 'object'
+      ? (conclusion as Record<string, unknown>).macro
+      : undefined
+    const narrative = payload.sessionNarrative
+    const expectation = narrative !== null && typeof narrative === 'object'
+      ? (narrative as Record<string, unknown>).expectation
+      : undefined
+    return {
+      ...(typeof summary === 'string' ? { summary } : {}),
+      // 四段式的「接下来」也是这行自己的结论面：只在没有 `conclusion` 主句时兜底。
+      ...(typeof macro === 'string' ? { macro } : typeof expectation === 'string' ? { macro: expectation } : {})
+    }
+  } catch {
+    return {}
+  }
+}
+
+function factsOf(factsJson: unknown): readonly DragonWorkLogFact[] {
+  if (typeof factsJson !== 'string') return []
+  try {
+    const parsed = JSON.parse(factsJson)
+    if (!Array.isArray(parsed)) return []
+    return parsed.flatMap((entry) => {
+      if (entry === null || typeof entry !== 'object') return []
+      const fact = entry as Record<string, unknown>
+      if (typeof fact.metric !== 'string') return []
+      const value = typeof fact.value === 'number' || typeof fact.value === 'string' ? fact.value : null
+      return [{ metric: fact.metric, value, ...(typeof fact.unit === 'string' ? { unit: fact.unit } : {}) }]
+    })
+  } catch {
+    return []
+  }
+}
+
+/**
+ * 写点侧唯一的一行调用口（W3 `runEvent`，成功那一行）：从**这条运行自己的**运行行、快照与摘要
+ * 读回内容。非辰龙返回 `undefined`，调用方按通用推导走；读失败只留具名日志、不抛——日志是记录，
+ * 不是业务的前置。
+ */
+export function dragonWorkLogContentOfRun(database: DatabaseSync, runId: string): DragonWorkLogContent | undefined {
+  try {
+    const run = database.prepare('select trigger_key, module_id, snapshot_id from mi_analysis_runs where id=?')
+      .get(runId) as Record<string, unknown> | undefined
+    if (run === undefined) return undefined
+    const triggerKey = String(run.trigger_key)
+    const moduleId = run.module_id === null || run.module_id === undefined ? null : String(run.module_id)
+    if (!isDragonRun(triggerKey, moduleId)) return undefined
+    const snapshot = database.prepare('select facts_json from mi_analysis_snapshots where id=?')
+      .get(String(run.snapshot_id)) as Record<string, unknown> | undefined
+    const summary = database.prepare('select payload_json from mi_analysis_summaries where analysis_run_id=? order by version desc limit 1')
+      .get(runId) as Record<string, unknown> | undefined
+    return dragonWorkLogContentOf({
+      triggerKey,
+      moduleId,
+      facts: factsOf(snapshot?.facts_json),
+      conclusion: conclusionOf(summary?.payload_json)
+    })
+  } catch (error) {
+    console.warn('MI_WORK_LOG_DRAGON_CONTENT_FAILED', { runId, message: error instanceof Error ? error.message : String(error) })
+    return undefined
+  }
+}
