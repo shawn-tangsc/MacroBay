@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
 
 import type { PanelId } from '../../../service/intelligence/application/providerRegistry'
 import type { IntelligenceDataChangedPayload } from '../../../contracts/intelligenceDataChangedEvent'
@@ -26,11 +27,35 @@ export function useDataChangeRevision(input: Readonly<{
   const [revision, setRevision] = useState(0)
   const bump = useCallback(() => { setRevision(current => current + 1) }, [])
   const { panel, subscribe } = input
+  /**
+   * **看不见就不重读**（2026-12-12 用户报「打开 AI 页很卡」）。
+   *
+   * 这个订阅是**事件驱动**的，之前不看页签是否激活：把情报页切到后台（页签 hidden），
+   * 每次采集写库照样 bump → 整块面板重读 IPC 并重渲染（含图表 setOption），
+   * 于是「打开 AI 页仍在烧 19% CPU」。
+   *
+   * 现在：不可见时只记「错过了」，不 setState；重新可见时补一次（等价于那期间的一条）。
+   * 恢复可见不会清 state、不会丢读数——只是把重读合并成一次。
+   */
+  const paused = usePageVisibilityPaused()
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
+  const missedRef = useRef(false)
 
   useEffect(() => subscribeIntelligenceDataChanged((payload: IntelligenceDataChangedPayload) => {
     if (!payload.panels.includes(panel)) return
+    if (pausedRef.current) {
+      missedRef.current = true
+      return
+    }
     setRevision(current => current + 1)
   }, subscribe), [panel, subscribe])
+
+  useEffect(() => {
+    if (paused || !missedRef.current) return
+    missedRef.current = false
+    setRevision(current => current + 1)
+  }, [paused])
 
   useVisibleInterval(dataChangeFallbackIntervalMs, bump)
 
