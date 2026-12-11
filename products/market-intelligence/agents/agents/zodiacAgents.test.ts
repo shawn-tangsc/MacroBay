@@ -389,10 +389,11 @@ describe('十二生肖智能体', () => {
     // 2026-12-11 R132 并入同一节：六步链条（六步的 1／3／6 就是落—断—收），不许写成两套。
     // 2026-12-11 用户补 R132 第 0 步：观点与 2–3 条论证必须在写文前定死。
     // 2026-12-11 五问落地（2669c86a7）：技能与代码逐字对齐，旧十问文案清零。
-    expect(write).toContain('初判＋版面')
-    expect(write).toContain('白鳞候选')
-    expect(write).toContain('写手六段')
-    expect(write).toContain('审稿＋核数＋回执')
+    // 2026-12-11 交付形状整段换成「群内协作五步」：五问是旧形态，不许与它并存。
+    expect(write).toContain('群里写完')
+    expect(write).toContain('不是 `<稿>` 里的内容＝没取到')
+    expect(write).toContain('只进记录与日志，不许用来判能不能发')
+    expect(write).toContain('群名全中文')
     expect(write).toContain('不新增 per-step 模型参数')
     expect(write).not.toContain('Q0 闸')
     expect(write).not.toContain('Q0.5')
@@ -477,15 +478,15 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-10：派单改成两轮问答——Q1 的答案手机原样投出（只交正文、纯文本），Q2 只交判断过程。
     // 每条都断正文里唯一的那句（「不写署名」在 R118 里也有，所以断「署名由殿侧在成稿之后单独加」）。
     // 用户 2026-12-11：交付形状改成分段问答（Q0–Q8），每问只交那一段、程序拼接。
-    expect(write).toContain('交付形状：五问')
-    expect(write).toContain('每问只交那一段')
+    expect(write).toContain('交付形状：群内协作（五步）')
+    expect(write).toContain('不再逐问')
     expect(write).toContain('纯文本')
     // 用户 2026-12-10／12-11：出不了就回一行「不能：哪条没过＋一句原因」交回祖师爷（不投读者）；不写代号、不客套、不交半稿。
     expect(write).toContain('不能：哪条没过＋一句原因')
     expect(write).toContain('不写判据代号')
     expect(write).toContain('不写「抱歉」「稍后再试」')
     expect(write).toContain('不许交半稿')
-    expect(write).toContain('拆不出标签')
+    expect(write).toContain('零投递')
     expect(write).toContain('不自己往频道投任何东西')
     expect(write).toContain('正文末尾没有任何署名')
     expect(write).toContain('自己再写一行署名')
@@ -494,8 +495,8 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-11：版面由巳蛇自己定（Q0.5），两次不合规按快讯并记账。
     expect(write).toContain('两次不合法按快讯')
     expect(write).toContain('style-defaulted')
-    expect(write).toContain('程序按五段拼接')
-    expect(write).toContain('程序按五段拼接后原样投出')
+    expect(write).toContain('群里写完')
+    expect(write).toContain('工作流不再逐问')
     expect(write).toContain('你那条必须自己干净、复制即发')
     // 回执统一六项（第六项身份），同一件事不许两个数：正反两条断言一起钉住。
     expect(write).toContain('六项必须齐')
