@@ -138,9 +138,9 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).not.toContain('已交：')
     expect(kickoff).not.toContain('交接链')
     // 开场那一问自带派第一棒：发起人只认管理员（发完开场就站住是 2026-12-12 真机停链的原因）。
-    expect(kickoff).toContain('立刻用 delegate_work 把第一棒派出去')
-    expect(kickoff).toContain('已交：开场，请初判')
-    expect(kickoff).toContain('不许把这一棒交给白鳞')
+    expect(kickoff).toContain('工作流会在开场后直接派第一棒给「白鳞 · 选题」')
+    expect(kickoff).toContain('已交：开场，请 白鳞 · 选题 出三个候选')
+    expect(kickoff).toContain('不许再派初判')
   })
 
   it('角色自决：缺数据／缺判断自己提（只留这一句，例子与管理员职责归 persona）', () => {
