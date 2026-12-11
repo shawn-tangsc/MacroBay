@@ -380,6 +380,11 @@ describe('十二生肖智能体', () => {
     // 断唯一句：'四种形状至少占一种' 在 write 与 angle 各一次，单独断它会被别处满足。
     // 用户 2026-12-11 给了「废话」的定义与检查法（R127）：逐句删掉试一下，删了不影响就删。
     // 断唯一句：'删掉以后，读者对事情的理解' 与 '不许用代码做删除测试' 各出现两次（R127 正体＋审稿对照）。
+    // 用户 2026-12-11 给了「开头第一句」的方法论：钩子＋核心事件，五种菜单挑一种（R121 段内）。
+    expect(write).toContain('钩子后面必须同句带核心事件')
+    expect(write).toContain('同一批推送里连续两篇')
+    expect(write).toContain('是不是只剩「复盘及后续操作计划」')
+    expect(write).toContain('不许把这套写成代码校验')
     expect(write).toContain('逐句删掉试一下')
     expect(write).toContain('MARA 和 Riot 是矿企')
     expect(write).toContain('把同一层意思说圆')
