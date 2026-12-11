@@ -547,6 +547,9 @@ describe('十二生肖智能体', () => {
     expect(angle).toContain('事实帖不是回避经济价值的出口')
     expect(angle).toContain('空＝这条候选不成立')
     expect(angle).toContain('不许凑满三个')
+    expect(angle).toContain('2–3 条论证')
+    expect(angle).toContain('论证少于两条 = 断言 = 这个候选作废')
+    expect(angle).toContain('不许凑数')
     expect(angle).toContain('B6 先答钱，再谈选哪条')
     // 2026-12-12 同口径：读数取该标的这一头，问辰龙也问这个标的。
     expect(angle).toContain('该标的这一头')

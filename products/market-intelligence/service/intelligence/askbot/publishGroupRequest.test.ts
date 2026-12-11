@@ -98,6 +98,12 @@ describe('一帖一群：请求与回执', () => {
     expect(missing).toEqual(['publish-writer-bailin'])
   })
 
+  it('候选格式：每个候选要 2–3 条论证，少于两条＝断言＝作废，不许凑数', () => {
+    expect(GROUP_NOTICE).toContain('2–3 条论证')
+    expect(GROUP_NOTICE).toContain('论证少于两条 = 断言 = 这个候选作废')
+    expect(GROUP_NOTICE).toContain('不许凑数')
+  })
+
   it('公告与技能同一份六问：六条全过才允许调发布工具', () => {
     expect(GROUP_NOTICE).toContain(PUBLISH_GATES)
     expect(PUBLISH_GATES).toContain('说「你自己说了算」算不合格')
