@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
+import { useElementInViewport } from '../../../features/zodiac-hall/useElementInViewport'
 import { useWorkLogFeed } from '../../../features/zodiac-hall/useWorkLogFeed'
 import type { WorkLogFeedPorts } from '../../../features/zodiac-hall/workLogFeed'
 import { createWorkLogFeedPorts, createWorkLogClient } from '../../../shared/ipc/workLogClient'
@@ -49,7 +50,10 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
   const ports = useMemo(() => props.ports ?? defaultPorts(), [props.ports])
   const timeZone = useShellTimeZone()
   const timeOf = props.timeOf ?? ((iso: string) => formatShellClock(iso, { timeZone }) ?? '')
-  const feed = useWorkLogFeed({ ports })
+  /** 滚动容器就是这一屏的「在不在画面上」：右栏被折起或滚出时停订阅（页签在前台也一样）。 */
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const inViewport = useElementInViewport(listRef)
+  const feed = useWorkLogFeed({ ports, visible: inViewport })
   const [actors, setActors] = useState<readonly WorkLogActorStatus[]>([])
   const [divisionMembers, setDivisionMembers] = useState<readonly OxDivisionMember[]>([])
   const [membersState, setMembersState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -58,7 +62,6 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
   const [duty, setDuty] = useState<Readonly<{ today: number; lastAt: string | null; failed: number }> | null>(null)
   const lastSeqRef = useRef(0)
   const [detail, setDetail] = useState<WorkLogDetail | null>(null)
-  const listRef = useRef<HTMLDivElement | null>(null)
   const seenMaxSeq = useRef(0)
   const [newCount, setNewCount] = useState(0)
 
