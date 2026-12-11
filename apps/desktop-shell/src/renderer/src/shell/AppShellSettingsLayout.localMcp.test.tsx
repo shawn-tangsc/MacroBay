@@ -11,7 +11,7 @@
  */
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createDefaultAppSettings } from '@platform/settings/schema/appSettings'
 import { ConfirmProvider } from '@platform/ui/components/confirm'
@@ -78,6 +78,8 @@ describe('主窗口设置：本机 MCP 面板的派发', () => {
       )
     })
     await settle()
+    // 设置子屏改成懒加载：等那一块真正落下来（加载期间是 StateView.loading，不是空白）。
+    await vi.waitFor(() => expect(container?.querySelector('.local-mcp-pane') ?? null).not.toBeNull())
 
     // 派发接上了：正文不是空白，而是那一屏自己的根（页面组件自带的类名）。
     expect(container.querySelector('.local-mcp-pane')).not.toBeNull()

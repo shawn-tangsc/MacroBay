@@ -17,7 +17,7 @@ import { resolve } from 'node:path'
 
 import { act, createElement, useMemo } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AgentEntity } from '@platform/ai/agent-platform/schemas/agentSchemas'
 import type { AgentSessionEntity } from '@platform/ai/agent-platform/schemas/sessionSchemas'
@@ -337,10 +337,10 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
     await settle(20)
 
     expect(container.querySelector('[data-page-body="settings"]')).not.toBeNull()
-    // 真实设置导航（键值来自 shell 同一投影）+ 真实的 web-search 面板正文
+    // 真实设置导航（键值来自 shell 同一投影）+ 真实的 web-search 面板正文（懒加载，等它落下来）
     expect(container.querySelector('.settings-nav')).not.toBeNull()
     expect(container.querySelector('[data-page-body-panel="web-search"]')).not.toBeNull()
-    expect(container.querySelector('.web-search-settings')).not.toBeNull()
+    await vi.waitFor(() => expect(container?.querySelector('.web-search-settings') ?? null).not.toBeNull())
     expect(container.querySelector('[data-page-panel="host-only"]')).toBeNull()
     expect(harness.state.settings.agent).toBeDefined()
   })
@@ -365,7 +365,7 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
     await settle(20)
 
     expect(container.querySelector('[data-page-body-panel="local-mcp"]')).not.toBeNull()
-    expect(container.querySelector('.local-mcp-pane')).not.toBeNull()
+    await vi.waitFor(() => expect(container?.querySelector('.local-mcp-pane') ?? null).not.toBeNull())
   })
 
   it('keeps the detached page provider and the shell on one dispatch table (source guard)', () => {

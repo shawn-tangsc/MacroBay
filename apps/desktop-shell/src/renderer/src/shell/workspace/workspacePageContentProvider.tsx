@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@platform/product-registry/types'
@@ -18,14 +18,17 @@ import {
   PINNED_MODEL_IDS_STORAGE_KEY, parsePinnedModelIds, serializePinnedModelIds, togglePinnedModelId
 } from '../modelPins'
 import { BypassEmbedPage } from '../bypass/BypassEmbedPage'
-import { AssistantLibrarySettingsPage } from '../settings/assistants/AssistantLibrarySettingsPage'
-import { AgentRolesSettingsPage } from '../settings/ai-roles/AgentRolesSettingsPage'
-import { NotificationSettingsScreen } from '../settings/NotificationSettingsScreen'
-import { StorageCacheSettingsPage } from '../settings/storage-cache/StorageCacheSettingsPage'
-import { TaskAutomationSettingsPage } from '../settings/task-automation/TaskAutomationSettingsPage'
-import { ChannelSettingsPage } from '../settings/channels/ChannelSettingsPage'
-import { WebSearchSettingsPage } from '../settings/web-search/WebSearchSettingsPage'
-import { LocalMcpSettingsPage } from '../settings/local-mcp/LocalMcpSettingsPage'
+import {
+  LazyAgentRolesSettingsPage,
+  LazyAssistantLibrarySettingsPage,
+  LazyChannelSettingsPage,
+  LazyLocalMcpSettingsPage,
+  LazyNotificationSettingsScreen,
+  LazyStorageCacheSettingsPage,
+  LazyTaskAutomationSettingsPage,
+  LazyWebSearchSettingsPage,
+  SettingsPaneFallback
+} from '../settings/lazySettingsPages'
 import { createBuiltInPageAdapters, type BuiltInPageMounts } from './builtInPageAdapters'
 import { ProductContributionHost } from './ProductContributionHost'
 
@@ -233,19 +236,19 @@ function DetachedSettingsBody({ language, settingsPanelEntries }: {
         />
       ) : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'ai-roles' ? (
-        <AgentRolesSettingsPage language={language} />
+        <Suspense fallback={<SettingsPaneFallback />}><LazyAgentRolesSettingsPage language={language} /></Suspense>
       ) : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'assistant-library'
-        ? <AssistantLibrarySettingsPage language={language} onManageAssistants={() => undefined} /> : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'web-search' ? <WebSearchSettingsPage language={language} /> : null}
+        ? <Suspense fallback={<SettingsPaneFallback />}><LazyAssistantLibrarySettingsPage language={language} onManageAssistants={() => undefined} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'web-search' ? <Suspense fallback={<SettingsPaneFallback />}><LazyWebSearchSettingsPage language={language} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'local-mcp' ? (
-        <LocalMcpSettingsPage language={language} title={text.settings.localMcp} />
+        <Suspense fallback={<SettingsPaneFallback />}><LazyLocalMcpSettingsPage language={language} title={text.settings.localMcp} /></Suspense>
       ) : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'storage-cache' ? <StorageCacheSettingsPage language={language} /> : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'task-automation' ? <TaskAutomationSettingsPage language={language} /> : null}
-      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'channels' ? <ChannelSettingsPage language={language} /> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'storage-cache' ? <Suspense fallback={<SettingsPaneFallback />}><LazyStorageCacheSettingsPage language={language} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'task-automation' ? <Suspense fallback={<SettingsPaneFallback />}><LazyTaskAutomationSettingsPage language={language} /></Suspense> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'channels' ? <Suspense fallback={<SettingsPaneFallback />}><LazyChannelSettingsPage language={language} /></Suspense> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'notifications' ? (
-        <NotificationSettingsScreen title={text.settings.notifications} notice={null} language={language} />
+        <Suspense fallback={<SettingsPaneFallback />}><LazyNotificationSettingsScreen title={text.settings.notifications} notice={null} language={language} /></Suspense>
       ) : null}
       {HOST_ONLY_SETTINGS_PANELS.includes(panelKey) ? (
         // 明确边界：正文由主窗 shell 持有，页窗不复制、不伪造；文案复用既有成对 i18n 安全壳键
