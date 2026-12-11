@@ -18,7 +18,8 @@ import { marketStateRuleNames } from '../signals/marketStateRuleNames'
  * 1. **对象**只来自触发键映射（`signal.market-state.<ruleId>` → 本线那 12 条读者名），
  *    推不出就不写 `object` 键——这里不编「对象未提供」进库。
  * 2. **摘要**优先取本跑的四段人话（`previous` 发生了什么、`judgement` 一句判断），
- *    没有四段才退到结构化结论（`change` / `summary`）；最多两行。不拿状态码或事件名拼句子。
+ *    没有四段才退到结构化结论（`change` / `summary`）；每段取首句、每行限长，最多两行。
+ *    不拿状态码或事件名拼句子。
  */
 export type MarketStateRunWorkLogContent =
   | Readonly<{ kind: 'content'; titleParams: Readonly<Record<string, string>>; payload: Readonly<Record<string, unknown>> }>
@@ -31,6 +32,8 @@ const MODULE_ID = 'market-state'
 const TRIGGER_PREFIX = 'signal.market-state.'
 /** 殿上那格只放两行：第一行读到什么，第二行判断。再多就成了一段正文。 */
 const SUMMARY_MAX_LINES = 2
+/** 每行上限：一句读完，不把一段正文塞进一格（真库的 previous 是多段全文）。 */
+const SUMMARY_LINE_MAX_CHARS = 60
 
 export function marketStateWorkLogContentOfRun(database: DatabaseSync, runId: string): MarketStateRunWorkLogContent {
   let run: Readonly<{ module_id?: string | null; trigger_key?: string | null }> | undefined
@@ -82,24 +85,40 @@ function nameOfTriggerKey(triggerKey: string | null | undefined): string | undef
   return marketStateRuleNames[triggerKey.slice(TRIGGER_PREFIX.length)]?.zh
 }
 
-/** 第一行读到什么、第二行判断一句；没有四段才退到结构化结论。 */
+/**
+ * 第一行读到什么、第二行判断一句；没有四段才退到结构化结论。
+ *
+ * 真库第一版数据教了一次（2026-12-11）：`previous` 不是一句话，是**整段多段正文**（含空行），
+ * 原样拼进来会得到一大段，殿上那格放不下。所以每段只取**首句**并限长，两行封顶。
+ */
 function summaryOf(
   narrative: Readonly<Record<string, unknown>> | undefined,
   conclusion: Readonly<Record<string, unknown>> | undefined
 ): string | undefined {
   const lines: string[] = []
-  const previous = textOf(narrative?.previous)
-  const judgement = textOf(narrative?.judgement)
+  const previous = firstSentence(textOf(narrative?.previous))
+  const judgement = firstSentence(textOf(narrative?.judgement))
   if (previous !== undefined) lines.push(previous)
   if (judgement !== undefined) lines.push(judgement)
   if (lines.length === 0) {
-    const change = textOf(conclusion?.change)
-    const verdict = textOf(conclusion?.summary)
+    const change = firstSentence(textOf(conclusion?.change))
+    const verdict = firstSentence(textOf(conclusion?.summary))
     if (change !== undefined) lines.push(`变化：${change}`)
     if (verdict !== undefined) lines.push(verdict)
   }
   const unique = [...new Set(lines)]
   return unique.length === 0 ? undefined : unique.slice(0, SUMMARY_MAX_LINES).join('；')
+}
+
+/** 一段正文 → 它的首句（到句号/问号/叹号或第一个空行为止），超过上限截断并留省略号。 */
+function firstSentence(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined
+  const flat = text.replace(/\s+/g, ' ').trim()
+  if (flat === '') return undefined
+  const ended = flat.search(/[。！？!?]/)
+  const sentence = ended >= 0 ? flat.slice(0, ended) : flat
+  const trimmed = sentence.trim()
+  return trimmed.length > SUMMARY_LINE_MAX_CHARS ? `${trimmed.slice(0, SUMMARY_LINE_MAX_CHARS)}…` : trimmed
 }
 
 function parseSummary(raw: string | null | undefined): Readonly<Record<string, unknown>> | undefined {

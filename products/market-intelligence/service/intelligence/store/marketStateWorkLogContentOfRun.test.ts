@@ -44,15 +44,21 @@ function narrativePayload(previous: string, judgement: string): Readonly<Record<
 describe('子鼠那一行的运行级入口：三态显式，不让写点猜', () => {
   it('本跑落下的四段人话给出对象与两行摘要（读到什么、一句判断）', () => {
     const database = seed({ id: 'r1', moduleId: 'market-state', triggerKey: 'signal.market-state.range-break-btc' })
-    insertSummary(database, 'r1', narrativePayload('BTC 跌破近三日区间下沿，ETH 跟跌', '读到了但不像任何剧本'))
+    // 真库形态：previous 是整段多段正文（含空行），不是一句话。
+    insertSummary(database, 'r1', narrativePayload(
+      '币的短端在回落，但两小时收益已经转为正，美元短端也转负，股指却继续破位。\n\nBTC 15 分钟 -0.213%、2 小时 +0.039%，ETH 15 分钟 -0.173%、2 小时 +0.554%。',
+      '算不上共振：币在最近这一段同向回升，美元则与币反号，但币内两条腿差得远。\n\nBTC 8 小时仍是负收益。'
+    ))
     const content = marketStateWorkLogContentOfRun(database, 'r1')
     expect(content.kind).toBe('content')
     if (content.kind !== 'content') throw new Error('expected content')
     expect(content.titleParams.object).toBe('BTC 突破近三日区间')
-    const lines = String(content.payload.summary).split('；')
+    const summary = String(content.payload.summary)
+    expect(summary).not.toContain('\n')
+    const lines = summary.split('；')
     expect(lines).toHaveLength(2)
-    expect(lines[0]).toContain('BTC 跌破近三日区间下沿')
-    expect(lines[1]).toBe('读到了但不像任何剧本')
+    expect(lines[0]).toBe('币的短端在回落，但两小时收益已经转为正，美元短端也转负，股指却继续破位')
+    expect(lines[1]).toBe('算不上共振：币在最近这一段同向回升，美元则与币反号，但币内两条腿差得远')
   })
 
   it('还没落摘要（running）是 not-applicable：那一刻连读数都还没冻，不记假缺口', () => {
@@ -74,6 +80,17 @@ describe('子鼠那一行的运行级入口：三态显式，不让写点猜', (
     if (content.kind !== 'content') throw new Error('expected content')
     expect(content.titleParams).toEqual({})
     expect(content.payload.summary).toBe('五条腿里三条在动，美元 -0.4%；弱同步，先看美元')
+  })
+
+  it('首句过长时截断并留省略号：一行读得完，不把一段正文塞进一格', () => {
+    const database = seed({ id: 'r9', moduleId: 'market-state', triggerKey: 'signal.market-state.range-break-btc' })
+    const long = '美元重新上行、黄金继续下跌、币在短端一正一负，压制仍在，只是币还没跟着再跌一档，而且美元与股指的同向关系这一拍又换了一种组合'
+    insertSummary(database, 'r9', narrativePayload(long, '先看美元'))
+    const content = marketStateWorkLogContentOfRun(database, 'r9')
+    if (content.kind !== 'content') throw new Error('expected content')
+    const first = String(content.payload.summary).split('；')[0]!
+    expect(first.endsWith('…')).toBe(true)
+    expect(first.length).toBeLessThanOrEqual(61)
   })
 
   it('没有四段人话时退到结构化结论：变化一行、结论一行', () => {
