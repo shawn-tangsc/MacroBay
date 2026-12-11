@@ -554,6 +554,14 @@ describe('十二生肖智能体', () => {
     expect(angle).toContain('事实帖不是回避经济价值的出口')
     expect(angle).toContain('空＝这条候选不成立')
     expect(angle).toContain('不许凑满三个')
+    // 2026-12-12 真机：候选把三条事实塞进一整段「依据：…」，看着像满足 2–3 条，其实只算一条。
+    expect(angle).toContain('①②③ 各占一行')
+    expect(angle).toContain('一整段连写的「依据：……」只算一条')
+    expect(write).toContain('①②③ 各占一行')
+    expect(write).toContain('一整段连写的「依据：……」只算一条')
+    // 点版面的例外：无传导事实帖可以用快讯；要写链条必须深度。
+    expect(write).toContain('无传导、只讲')
+    expect(write).toContain('必须深度')
     expect(angle).toContain('2–3 条论证')
     expect(angle).toContain('论证少于两条 = 断言 = 这个候选作废')
     expect(angle).toContain('不许凑数')
