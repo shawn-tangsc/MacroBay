@@ -338,7 +338,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('标题与首句分工不同')
     // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
     expect(write).toContain('不引入任何禁词表')
-    expect(write).toContain('R1–R124')
+    expect(write).toContain('R1–R125')
     // 旧句已改：一页检查单不再写「开头两句内给结果或冲突」。
     expect(write).not.toContain('开头两句内给结果或冲突')
 
@@ -358,7 +358,14 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('拿不准就不用 `$`')
     expect(write).toContain('标的用 `$CODE` 且全文只带一次')
     expect(write).toContain('末尾标签（可选）')
-    expect(write).toContain('R1–R124')
+    expect(write).toContain('R1–R125')
+    // 用户 2026-12-11：金融赛道唯一的价值是经济价值——读完要知道钱怎么办。
+    // 别断「这对读者的钱意味着什么」：它在 R125、检查单、审稿对照里出现多次，断它必假绿。
+    expect(write).toContain('金融赛道说到底就是提供经济价值')
+    expect(write).toContain('那我该拿我的钱怎么办')
+    expect(write).toContain('内容没有经济价值、标题再狠也是废话')
+    expect(write).toContain('不喊单、不给仓位百分比')
+    expect(write).toContain('有没有经济价值，R125')
     // 一页检查单那半句也断上：不然删掉它用例照样绿（空转的验证）。
     expect(write).toContain('末尾若带 tag 是否 3–6 个且相关')
     expect(write).toContain('可机器一台都不存在')
