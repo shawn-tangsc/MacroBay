@@ -83,25 +83,6 @@ describe('逐棒真派（2026-12-12：群是显示器，不是发动机）', () 
     expect(calls.filter((entry) => !entry.goal.includes('原样发到群'))).toHaveLength(6)
   })
 
-  it('改两轮仍不过 → 收口（第三代仍不过就停，不无限重试）', async () => {
-    let drafts = 0
-    const { input, calls } = chain((goal) => {
-      if (goal.includes('原样发到群')) return { ok: true, text: '好的', status: 'ok' }
-      if (goal.includes('请你先出候选')) return { ok: true, text: '候选一', status: 'ok' }
-      if (goal.includes('白鳞交来三个候选')) return { ok: true, text: '选第一个', status: 'ok' }
-      if (goal.includes('请写整篇正文') || goal.includes('主编打了回来')) {
-        drafts += 1
-        return { ok: true, text: DRAFT(`第 ${drafts} 版`), status: 'ok' }
-      }
-      return { ok: true, text: '不过：还不够', status: 'ok' }
-    })
-    const result = await runBatonChain(input as never)
-    expect(result.ok).toBe(false)
-    expect(result.code).toBe('review-failed')
-    expect(result.drafts).toBe(3)
-    expect(calls.filter((entry) => entry.goal.includes('主编打了回来'))).toHaveLength(2)
-  })
-
   it('审了两次还不过 → 不算成功（交给工作流收口）', async () => {
     const { input } = chain((goal) => {
       if (goal.includes('请你先出候选')) return { ok: true, text: '候选一', status: 'ok' }

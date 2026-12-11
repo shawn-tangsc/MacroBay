@@ -67,9 +67,6 @@ export const BATON_CARRY_MAX_CHARS = 3000
 /** 贴群一段的上限：超了分条发，**不删改内容**（用户 2026-12-12：产物的原文必须进群）。 */
 export const BATON_PASTE_CHUNK_CHARS = 1800
 
-/** 退回写手改稿最多几轮（改两轮仍不过就收口）。 */
-export const MAX_REVISIONS = 2
-
 /**
  * 把一棒产物原样贴进群（交管理员代发）。`ask_bot` 的答案只回到工作流和那个人手里，
  * 群里默认看不到——所以每棒拿到回答后，工作流立刻让管理员贴原文。
@@ -253,13 +250,13 @@ export async function runBatonChain(input: ChainInput): Promise<BatonChainResult
   if (firstDraft === undefined) return empty('draft-missing', { candidates, choice })
   await paste(writer, '正文', draftOf(firstDraft), `${REVIEWER_BOT} 审`)
 
-  // 4) 巳蛇审；不过就把「要改哪几处」原样退回同一位写手改，最多改两轮（第三版仍不过就收口）。
+  // 4) 巳蛇审；不过就回写手改一次（最多两版）
   let draft = draftOf(firstDraft)
   let drafts = 1
   let review = await ask(REVIEWER_BOT, 'baton-review', buildReviewGoal(draft))
   if (review === undefined) return empty('review-missing', { candidates, choice, draft, drafts })
   await paste(REVIEWER_BOT, '审稿结论', review, '按结论往下走')
-  while (!reviewPassed(review) && drafts - 1 < MAX_REVISIONS) {
+  if (!reviewPassed(review)) {
     const revised = await ask(writer, 'baton-draft', buildReviseGoal({ draft, review }))
     if (revised === undefined) return empty('revise-missing', { candidates, choice, draft, review, drafts })
     drafts += 1
