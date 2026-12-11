@@ -253,6 +253,8 @@ describe('十二生肖智能体', () => {
     // 红线：技能里不许出现真人姓名或账号名。
     expect(write).not.toContain('老潘')
     expect(write).not.toContain('@pwt2011')
+    expect(write).not.toContain('熬鹰')
+    expect(write).not.toContain('马斯克')
     // 用户 2026-12-09：五年后的风险不许写成「这波抛压」——时间尺度不许压缩。
     expect(write).toContain('时间尺度不许压缩')
     expect(write).toContain('五年后的风险不许写成')
@@ -381,6 +383,10 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-11 给了「废话」的定义与检查法（R127）：逐句删掉试一下，删了不影响就删。
     // 断唯一句：'删掉以后，读者对事情的理解' 与 '不许用代码做删除测试' 各出现两次（R127 正体＋审稿对照）。
     // 用户 2026-12-11 给了「开头第一句」的方法论：钩子＋核心事件，五种菜单挑一种（R121 段内）。
+    // 2026-12-11 用户给的第三组开头形态（带浏览数据）：钩子菜单从五种扩到八种。
+    expect(write).toContain('只有标签没有事件')
+    expect(write).toContain('对着读者说话，比喊给市场听有用')
+    expect(write).toContain('事件里的人物')
     expect(write).toContain('钩子后面必须同句带核心事件')
     // 用户 2026-12-11：开头要听得出写的人此刻的心情；先定心情再选钩子，词自然出来。
     expect(write).toContain('能不能听出一个人的情绪')
