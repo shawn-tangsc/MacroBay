@@ -151,11 +151,15 @@ export type AskBotAsyncDeliveryResult = 'delivered' | 'origin-null' | 'duplicate
  * 已知的就这两类；`(string & {})` 留给将来（产品真要多发一条时按 `requestKey:part` 自动分开），
  * 但它不再是一个「已知的署名档」——`byline` 已随署名并进成稿退场。
  */
-export type AskBotDeliveryPart = 'deliverable' | 'failure'
+/**
+ * 投给读者的三种 part（用户 2026-12-12 加 `progress`）：
+ * 成稿 / 进度 / 结论性失败。进度与失败分开，既不会被投递去重吞掉，也看得出先后。
+ */
+export type AskBotDeliveryPart = 'deliverable' | 'failure' | 'progress'
 
 /** 闭集外的 part 一律拒（不猜、不并进 deliverable）：写错档会让去重键互相顶掉。 */
 export function asAskBotDeliveryPart(value: string): AskBotDeliveryPart | null {
-  return value === 'deliverable' || value === 'failure' ? value : null
+  return value === 'deliverable' || value === 'failure' || value === 'progress' ? value : null
 }
 
 /**

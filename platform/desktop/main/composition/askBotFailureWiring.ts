@@ -47,6 +47,16 @@ export type AskBotFailureReportInput = Readonly<{
   targetBotId: string
   code: string
   detail?: string
+  /**
+   * 这一单**还在跑**（用户 2026-12-12 真机：群里还在执行，祖师爷却已下结论「没出稿」）。
+   * 只有确定终止的三件事（60 秒没人接单 / 12 轮无进度 / 成员明确回 failed）才允许发结论；
+   * 仍在跑时报上来的是**进度**，不是失败。
+   */
+  stillRunning?: boolean
+  /** 最近一步（人话，如「青鳞在写正文」）；读不到就写「状态未知」。 */
+  lastStep?: string
+  /** 从派活到现在等了多久（毫秒）；读不到就不说时长。 */
+  waitedMs?: number
 }>
 
 /** 给模型的那一段：说清是什么、只回一句失败、不许复述成稿、不许再派活。 */
@@ -60,6 +70,23 @@ export function buildFailurePrompt(input: { code: string; detail?: string }): st
       : [`它给的理由（原话，别改写、别省略）：「${input.detail.trim()}」`]),
     '现在只做一件事：用一句人话告诉读者这一单没有出稿，以及原因（就把上面那句人话，连同它给的理由一起说给读者听）。',
     '不要复述成稿、不要预告时间、不要再派任何活、不要给出原因类别的代号或英文码，也不要说「稍后再试」。'
+  ].join('\n')
+}
+
+/**
+ * 仍在跑时发给祖师爷的那一段：只让它说一句进度，**不许下结论、不许说没出稿**。
+ * 读不到群状态就写「状态未知，仍在跑」——状态未知不是失败（同「没工具≠不允许」那条口径）。
+ */
+export function buildProgressPrompt(input: { lastStep?: string; waitedMs?: number; detail?: string }): string {
+  const step = input.lastStep?.trim() ?? ''
+  const stepText = step === '' ? '状态未知，仍在跑' : `最近一步：${step}`
+  const minutes = input.waitedMs === undefined ? '' : `已 ${Math.max(1, Math.round(input.waitedMs / 60_000))} 分钟`
+  return [
+    '【平台事件】你刚才安排的那一单**还在跑**，没有失败。',
+    [stepText, minutes].filter((part) => part !== '').join(' · '),
+    ...(input.detail === undefined || input.detail.trim() === '' ? [] : [`已知情况：「${input.detail.trim()}」`]),
+    '现在只做一件事：用一句人话说它还在跑、谁在干什么、大概等多久；',
+    '不许说「没有出稿」「失败了」「稍后再试」，不许下结论，不许再派活。'
   ].join('\n')
 }
 
@@ -79,7 +106,8 @@ export function createAskBotFailureReporter(deps: {
     deps.log?.('ask-bot-failure-reported', {
       requestKey: input.requestKey,
       code: input.code,
-      targetBotId: input.targetBotId
+      targetBotId: input.targetBotId,
+      ...(input.stillRunning === true ? { stillRunning: true } : {})
     })
     if (reported.has(input.requestKey)) {
       // 已经说过一次失败：手机那份已经在，不再叫它说第二遍（与投递层 duplicate 是两道不同的闸）。
@@ -92,11 +120,22 @@ export function createAskBotFailureReporter(deps: {
       deps.log?.('ask-bot-failure-report-skipped', { requestKey: input.requestKey, reason: 'origin-null', code: input.code })
       return { ok: false, code: 'origin-null' }
     }
+    // 仍在跑 → 只报进度，不许下结论（用户 2026-12-12：群里还在执行，它却说没出稿）。
+    const progress = input.stillRunning === true
     const reply = await send({
-      // 与读者提问分开的幂等键：这一轮是平台事件，不是用户那一句。
+      // 与读者提问分开的幂等键：这一轮是平台事件，不是用户那一句；进度与失败再分开一次，
+      // 否则「先进度、后结论」会被同一个幂等键吞掉。
       conversationKey: origin.conversationKey,
-      requestId: `askbot-failure:${input.requestKey}`,
-      text: buildFailurePrompt({ code: input.code, ...(input.detail === undefined ? {} : { detail: input.detail }) })
+      requestId: progress
+        ? `askbot-progress:${input.requestKey}`
+        : `askbot-failure:${input.requestKey}`,
+      text: progress
+        ? buildProgressPrompt({
+          ...(input.lastStep === undefined ? {} : { lastStep: input.lastStep }),
+          ...(input.waitedMs === undefined ? {} : { waitedMs: input.waitedMs }),
+          ...(input.detail === undefined ? {} : { detail: input.detail })
+        })
+        : buildFailurePrompt({ code: input.code, ...(input.detail === undefined ? {} : { detail: input.detail }) })
     })
     if (!reply.ok) {
       deps.log?.('ask-bot-failure-report-skipped', {
@@ -115,7 +154,8 @@ export function createAskBotFailureReporter(deps: {
     const delivered = await deliver({
       requestKey: input.requestKey,
       text,
-      part: 'failure',
+      // 进度与结论是两个 part：既不会被投递去重吞掉，也都记在日志里看得出先后。
+      part: progress ? 'progress' : 'failure',
       ...(deps.log === undefined ? {} : { log: deps.log })
     })
     if (delivered === 'delivered' || delivered === 'duplicate') {
