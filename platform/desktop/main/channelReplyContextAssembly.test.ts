@@ -113,3 +113,46 @@ describe('channel reply context assembly', () => {
     expect(findSource).toHaveBeenCalledWith({ channelId: 'channel-a', providerMessageId: '450', language: 'en-US' })
   })
 })
+
+describe('被引用正文要在「问答案之前」落到在飞记录（2026-12-11）', () => {
+  it('解析到推送记录 → ask_bot 在被调用那一刻能读到 { text, sourceAgentId, sentAt, lookup }', async () => {
+    const { currentChannelTurnMaterial, forgetInFlightChannelTurns } = await import('../../ai/agent-platform/channels/currentChannelTurn')
+    forgetInFlightChannelTurns()
+    const replyContext = createChannelReplyContext({
+      findSource: async () => ({ agentId: 'zodiac-dog', text: '戌狗 · 永续持仓 刚刚触发：费率符号…', sentAt: '2026-12-11 06:15' }),
+      agentNameOf: async () => '戌狗 · 永续持仓',
+      getLanguage: async () => 'zh-CN'
+    })
+    let seen: unknown = null
+    const runtime = { sendMessage: vi.fn() }
+    const coordinator = new ChannelInboundExecutionCoordinator({
+      inbound: {
+        admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(payloadWithReply), keyRef: 'ref', keyRevision: 1 })),
+        getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
+        finalizeDispatch: vi.fn(() => true),
+        renewDispatchLease: vi.fn((value) => value),
+        dispatchConversationId: vi.fn(() => 'conversation-a')
+      } as never,
+      delivery: { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) } as never,
+      cipher: { decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext } as never,
+      runtime: runtime as never,
+      replyContext,
+      onReplyTarget: () => undefined,
+      answerSource: {
+        plan: () => ({ conversationKey: 'hash-a', execAllowed: true }),
+        // 这一句就是 ask_bot 被调用的时刻：它读到的是在飞记录里的素材。
+        answer: async () => { seen = currentChannelTurnMaterial(); return { ok: true, text: '成稿' } }
+      }
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect(seen).toMatchObject({
+      text: '戌狗 · 永续持仓 刚刚触发：费率符号…',
+      sourceAgentId: 'zodiac-dog',
+      sourceAgentName: '戌狗 · 永续持仓',
+      sentAt: '2026-12-11 06:15',
+      lookup: 'push-record'
+    })
+    // 答完就销账：下一轮不会读到上一轮的素材。
+    expect(currentChannelTurnMaterial()).toBeNull()
+  })
+})

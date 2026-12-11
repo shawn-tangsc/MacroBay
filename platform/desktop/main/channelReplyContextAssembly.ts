@@ -5,6 +5,7 @@ import {
   type ReplyContextLanguage
 } from '../../ai/agent-platform/channels/channelReplyContext'
 import type { ReplyLookup } from '../../ai/agent-platform/channels/ChannelInboundExecutionCoordinator'
+import type { ChannelTurnMaterial } from '../../ai/agent-platform/channels/currentChannelTurn'
 
 /**
  * 装配层：把「这条推送是谁发的」查询接成 coordinator 需要的 `replyContext`。
@@ -20,7 +21,7 @@ export type ChannelReplyContextBuilder = (input: {
   replyToProviderText?: string
   /** 被引用那条是不是本 bot 发的：决定「预期查不到」还是「真缺口」。 */
   replyToFromBot?: boolean
-}) => Promise<{ kind: 'resolved' | 'unresolved'; text: string; lookup: ReplyLookup; hasQuotedText: boolean }>
+}) => Promise<{ kind: 'resolved' | 'unresolved'; text: string; lookup: ReplyLookup; hasQuotedText: boolean; material?: ChannelTurnMaterial }>
 
 export function createChannelReplyContext(input: {
   findSource: (query: {
@@ -47,6 +48,7 @@ export function createChannelReplyContext(input: {
         lookup,
         // 「查不到来源」和「连引用原文都没有」是两件事：后者才是模型手里真的没有任何素材。
         hasQuotedText: quoted.length > 0,
+        ...(quoted.length === 0 ? {} : { material: { text: quoted, lookup } as ChannelTurnMaterial }),
         text: buildUnresolvedReplyContext({ language, channelId, ...(quoted.length === 0 ? {} : { quotedText: quoted }) })
       }
     }
@@ -55,6 +57,15 @@ export function createChannelReplyContext(input: {
       kind: 'resolved',
       lookup: 'push-record',
       hasQuotedText: hit.text.trim().length > 0,
+      ...(hit.text.trim().length === 0 ? {} : {
+        material: {
+          text: hit.text,
+          sourceAgentId: hit.agentId,
+          ...(name === undefined ? {} : { sourceAgentName: name }),
+          ...(hit.sentAt === undefined ? {} : { sentAt: hit.sentAt }),
+          lookup: 'push-record' as const
+        }
+      }),
       text: buildResolvedReplyContext({
         channelId,
         sourceAgentId: hit.agentId,

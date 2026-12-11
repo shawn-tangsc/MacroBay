@@ -7,7 +7,7 @@ import type { ChannelInboundService } from './ChannelInboundService'
 import { ChannelDeliveryService } from './ChannelDeliveryService'
 import type { ChannelDispatchRunRepository } from './ChannelDispatchRunRepository'
 import { markChannelSession } from '../runtime/channelToolApproval'
-import { beginChannelTurn, endChannelTurn } from './currentChannelTurn'
+import { attachChannelTurnMaterial, beginChannelTurn, endChannelTurn, type ChannelTurnMaterial } from './currentChannelTurn'
 
 type Timer = ReturnType<typeof setInterval>
 
@@ -83,6 +83,11 @@ export type ReplyContextResult = Readonly<{
   lookup: ReplyLookup
   /** 这一轮模型输入里到底有没有被引用那条的正文：查不到来源时决定读者问的是不是「空引用」。 */
   hasQuotedText?: boolean
+  /**
+   * 这段被引用原文本身（2026-12-11）：派活时要当素材交给下游角色。
+   * 数据只在这一轮出现过一次，所以要在问答案之前登记到在飞记录上，`ask_bot` 才取得到。
+   */
+  material?: ChannelTurnMaterial
 }>
 
 export type ChannelAnswerPlan = Readonly<{
@@ -249,6 +254,8 @@ export class ChannelInboundExecutionCoordinator {
       // 「他在回哪条推送」只作为事实进模型输入，不决定谁答、也不决定答不答。
       const replyTo = payload.replyToProviderMessageId
       let replyBlock: string | undefined
+      /** 这一轮读者引用的是哪条推送的内容（下面登记到在飞记录，ask_bot 取它拼素材）。 */
+      let replyMaterial: ChannelTurnMaterial | undefined
       if (replyTo === undefined) {
         // 入站诊断：这一条**不是**回复，或 Telegram 没给 reply_to——两种都记一条，便于下次对账。
         this.deps.onReplyTarget?.({ kind: 'no-reply-to' })
@@ -259,6 +266,7 @@ export class ChannelInboundExecutionCoordinator {
           ...(payload.replyToProviderText === undefined ? {} : { replyToProviderText: payload.replyToProviderText }),
           ...(payload.replyToFromBot === undefined ? {} : { replyToFromBot: payload.replyToFromBot })
         })
+        replyMaterial = context.material
         replyBlock = context.text
         this.deps.onReplyTarget?.({
           kind: context.kind,
@@ -281,6 +289,9 @@ export class ChannelInboundExecutionCoordinator {
         // 在飞登记：`ask_bot` 这类「在一轮里再派一件」的工具要在被调用那一刻拿到 origin
         // （哪条频道会话），否则结果晚了只能按 sessionId 反查，多聊天时必然歧义。
         beginChannelTurn({ dispatchId: owner.dispatchId, conversationKey: plan.conversationKey, sessionId: binding.sessionId, now: this.now().getTime() })
+        // 素材必须在**问答案之前**落到在飞记录上（`ask_bot` 是在那一轮里被调用的，读的就是这份登记）；
+        // 顺序不能反：先 begin 再 attach，反了会因「没有这一条在飞记录」被静默丢掉。
+        if (replyMaterial !== undefined) attachChannelTurnMaterial(owner.dispatchId, replyMaterial)
         try {
           external = await this.deps.answerSource!.answer({
             channelId: owner.channelId,
