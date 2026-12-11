@@ -1,5 +1,6 @@
 import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { isNewsBodyUsable } from './newsDocumentExtractor'
+import { modelUnavailableView } from './newsSentimentModelHealthStore'
 import { aggregateSentimentSignals } from '../application/sentimentScoring'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { SentimentSignalInput } from '../schema/intelligenceSentiment'
@@ -118,6 +119,13 @@ export type NewsSentimentView = {
    * 「为什么空」，不参与任何判定。
    */
   unjudgedCause?: 'model-off' | 'model-unavailable'
+  /**
+   * 打分模型**连续不可用**的轮数与起点（2026-12-11：静默 9 小时那次）。
+   *
+   * 值来自持久状态表（评分侧每轮写、这里只读），**不在组件里再算一遍**；
+   * 只在轮数达到 3（`NEWS_MODEL_UNAVAILABLE_ALERT_ROUNDS`）时给，卡片的可见文案由界面签字后接。
+   */
+  modelUnavailable?: { rounds: number; since?: string }
 }
 
 export type NewsSentimentItemDetail = NewsSentimentItemView & {
@@ -131,7 +139,7 @@ export type NewsSentimentItemDetail = NewsSentimentItemView & {
  */
 
 export function createNewsSentimentQuery(deps: {
-  store: Pick<NewsSentimentStore, 'listLatestSentiment' | 'getLatestSentiment' | 'getDocument'>
+  store: Pick<NewsSentimentStore, 'listLatestSentiment' | 'getLatestSentiment' | 'getDocument' | 'modelHealth'>
   pipeline: Pick<IntelligencePipeline, 'listItems'>
   /** Optional: a source status that cannot be read must not fail the news read itself. */
   readSourceReadiness?: (asOf: string) => Promise<NewsSentimentSourceReadiness>
@@ -193,6 +201,7 @@ export function createNewsSentimentQuery(deps: {
         // says "5 minutes ago" while the other says "3 hours".
         const latestKnownItemAt = deps.store.listLatestSentiment({ from: EPOCH_ISO, to: asOf, limit: 1 })[0]?.publishedAt
 
+        const modelUnavailable = modelUnavailableView(deps.store.modelHealth.read())
         if (visible.length === 0) {
           // An empty window still has to say whether anything ever arrived: without this the card
           // cannot tell "quiet period" from "the feed stopped hours ago".
@@ -211,6 +220,7 @@ export function createNewsSentimentQuery(deps: {
             caveats: [NEWS_SENTIMENT_CAVEATS.emptyWindow],
             ...(readiness ? { readiness } : {}),
             ...(latestKnownItemAt ? { latestKnownItemAt } : {}),
+            ...(modelUnavailable === undefined ? {} : { modelUnavailable }),
             ...(unjudgedInWindow > 0 ? { unjudgedInWindow } : {}),
             ...(judging === 'model-off' || judging === 'model-unavailable' ? { unjudgedCause: judging } : {})
           }
@@ -235,6 +245,7 @@ export function createNewsSentimentQuery(deps: {
           asOf,
           generatedAt,
           window,
+          ...(modelUnavailable === undefined ? {} : { modelUnavailable }),
           ...(aggregate ? { summary: {
             label: aggregate.label,
             score: aggregate.score,

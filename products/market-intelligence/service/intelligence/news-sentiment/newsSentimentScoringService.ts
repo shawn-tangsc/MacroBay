@@ -86,7 +86,7 @@ const CONSECUTIVE_FAILURES_BEFORE_FALLBACK = 3
  */
 export function createNewsSentimentScoringService(deps: {
   pipeline: Pick<IntelligencePipeline, 'listItems'>
-  store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment' | 'escalations'>
+  store: Pick<NewsSentimentStore, 'getLatestSentiment' | 'getDocument' | 'upsertSentiment' | 'listLatestSentiment' | 'escalations' | 'modelHealth'>
   settingsStore: Pick<NewsSentimentSettingsStore, 'getSettings'>
   getProviderState?: () => Promise<ProviderState>
   getModelDefaults?: () => Promise<ModelDefaultsSettings>
@@ -445,6 +445,8 @@ export function createNewsSentimentScoringService(deps: {
       // `rules` 只为旧调用方保留，恒 0（规则引擎已退役）；未评分原因在 `unscored` 里。
       modelHealth.observe({ scored: modelCount, candidates: candidates.length, unscored, now: deps.now() })
       const health = modelHealth.snapshot()
+      // 落库：查询侧要读它来出「打分模型暂时不可用」那行，组件里不许再算一遍。
+      deps.store.modelHealth.write({ ...health, now: deps.now() })
       logNewsSentimentScoringRound({
         channel: deps.invokeText === undefined ? 'json' : 'field',
         language,

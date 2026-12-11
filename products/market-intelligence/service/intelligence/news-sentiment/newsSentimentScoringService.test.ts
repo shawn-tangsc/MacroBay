@@ -1353,12 +1353,17 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     expect(third.consecutiveUnavailableRounds).toBe(3)
     expect(third.unavailableSince).toBe('2026-10-24T13:00:00.000Z')
 
+    // 落库：查询侧要读它来出「打分模型暂时不可用」那行，不许在组件里再算一遍。
+    expect(store.modelHealth.read()).toMatchObject({ consecutiveUnavailableRounds: 3 })
+
     // 恢复：真评出来一条 → 清零，状态自己消失（没有按钮可点）。
     ready = true
     const recovered = await service.scoreItems({})
     expect(recovered.model).toBeGreaterThan(0)
     expect(recovered.consecutiveUnavailableRounds).toBe(0)
     expect(recovered.unavailableSince).toBeUndefined()
+    // 恢复后持久状态也清零：列表那句自己消失。
+    expect(store.modelHealth.read()?.consecutiveUnavailableRounds).toBe(0)
   })
 
   it('每轮结局有结构化日志；拼不出归并键写 story-key-missing:<原因>', async () => {
