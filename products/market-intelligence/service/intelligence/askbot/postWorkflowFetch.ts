@@ -1,5 +1,6 @@
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 
+import { EMPTY_CARD_TRACES, cardTracesOf, parseCardTraces, type CardTraces } from './cardTraces'
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import {
   DRAFT_POLL_WAIT_TOKEN, NUDGE_ATTEMPTS, draftPollQuestion, nudgeQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, reviewPassedIn,
@@ -50,6 +51,8 @@ export type DraftPollOutcome = Readonly<{
   cardOk: boolean
   /** 交卡之前群里的发言（＝开工卡的原文来源）。 */
   cardLines: readonly string[]
+  /** 开工卡里的论证 ①②③ 与心情（`CARD:ok` 之后从回文里取；卡里没写就是 null，不替它补）。 */
+  cardTraces: Readonly<{ arguments: CardTraces['arguments']; assertionOnly: boolean; emotion: CardTraces['emotion'] }>
   /** 审稿结论：有没有 PASS:ok、群里的结论原文。 */
   review: Readonly<{ passed: boolean; conclusion?: string }>
   /** 第 3 次轮询仍没交卡 → 收口用。 */
@@ -102,6 +105,7 @@ export async function pollForDraft(input: Readonly<{
   let reviewPassedOk = input.initialText !== undefined && parsePassOk(input.initialText)
   let cardOk = input.initialText !== undefined && parseCardOk(input.initialText)
   let cardMissing = false
+  let cardTraces: CardTraces = EMPTY_CARD_TRACES
   const cardLines: string[] = []
 
   const finish = (draft?: string): DraftPollOutcome => {
@@ -119,6 +123,7 @@ export async function pollForDraft(input: Readonly<{
       reviewPassedOk,
       cardOk,
       cardLines: Object.freeze(cardLines),
+      cardTraces: cardTracesOf(cardTraces),
       review: Object.freeze({ passed: reviewPassedOk, ...(conclusion === undefined ? {} : { conclusion }) }),
       cardMissing,
       chat,
@@ -155,7 +160,14 @@ export async function pollForDraft(input: Readonly<{
     }
     lastText = replied.text
     reviewPassed = reviewPassed || reviewPassedIn(lastText)
-    if (!cardOk && parseCardOk(lastText)) cardOk = true
+    if (!cardOk && parseCardOk(lastText)) {
+      cardOk = true
+      // 论证与心情只在人话里：按固定形状取出来（只判形状，不评价内容）；没写就存 null。
+      cardTraces = parseCardTraces(lastText)
+      if (cardTraces.arguments === null && cardTraces.emotion === null) {
+        console.warn(JSON.stringify({ marker: 'card-incomplete', requestKey: input.requestKey ?? '', attempt: attempts }))
+      }
+    }
     if (!reviewPassedOk && parsePassOk(lastText)) {
       reviewPassedOk = true
       await input.onReviewPassed?.()

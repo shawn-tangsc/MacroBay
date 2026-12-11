@@ -417,7 +417,7 @@ export function createPostWorkflow(input: Readonly<{
       input.board?.setVersionTraces?.(context.requestKey, 1, {
         ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
-        groupReview: fetched.review
+        groupReview: fetched.review, ...fetched.cardTraces
       })
       writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at })
       logCost()

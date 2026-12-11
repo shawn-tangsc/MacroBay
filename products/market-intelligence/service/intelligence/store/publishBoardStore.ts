@@ -188,6 +188,8 @@ export type PublishBoardStore = Readonly<{
   setGroupName: (postId: string, groupName: string, nowMs?: number) => void
   /** 把留痕三段（群内发言／开工卡／审稿结论）补进这一版的 segment_positions。 */
   setVersionTraces: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void
+  /** 读回这一版的留痕（含 `groupCard`／`groupChat`／`groupReview`／`arguments`／`emotion`）；没有这一版 → null。 */
+  getVersionTraces: (postId: string, version?: number) => Readonly<Record<string, unknown>> | null
   getPost: (postId: string, version?: number) => PublishPostView | null
   recentAttempts: (limit?: number) => readonly PublishAttemptView[]
   attemptsByJudgment: (judgmentRef: string) => readonly PublishAttemptView[]
@@ -305,6 +307,20 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       for (const [key, value] of Object.entries(traces)) positions[key] = value
       database.prepare('update publish_post_version set segment_positions_json = ? where post_id = ? and version = ?')
         .run(JSON.stringify(positions), postId, version)
+    },
+
+    getVersionTraces(postId, version) {
+      // 不传版本就读当前版：留痕是给「这一版为什么写成这样」查的，默认看最新那版。
+      const wanted = version ?? Number((database.prepare('select current_version from publish_post where id = ?')
+        .get(postId) as Record<string, unknown> | undefined)?.current_version ?? 0)
+      if (!Number.isFinite(wanted) || wanted <= 0) return null
+      const row = database.prepare('select segment_positions_json from publish_post_version where post_id = ? and version = ?')
+        .get(postId, wanted) as Record<string, unknown> | undefined
+      if (row === undefined) return null
+      try {
+        const parsed = JSON.parse(String(row.segment_positions_json ?? '{}')) as unknown
+        return Object.freeze(typeof parsed === 'object' && parsed !== null ? parsed as Record<string, unknown> : {})
+      } catch { return Object.freeze({}) }
     },
 
     getPost(postId, version) {

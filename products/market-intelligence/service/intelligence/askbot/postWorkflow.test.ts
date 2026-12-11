@@ -1112,3 +1112,78 @@ describe('brief 越界留证据：编辑把内部名写进 brief（2026-12-12 �
     expect(warns.join('\n')).toContain('brief-overreach')
   })
 })
+
+describe('开工卡留痕进库：论证与心情（2026-12-12 用户问「情绪／论证怎么留痕」）', () => {
+  /** 跑一单自发布，只换「交卡那一条回文」；返回板子与 warn 记录。 */
+  const publishRun = async (cardReply: string) => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    // 自发布路径的版本行由发布工具写；这里先建好，好让 setVersionTraces 有落点。
+    board.createPost({ id: 'liuyao-post-1', state: 'published', originKind: 'reader', now: 1_000 })
+    board.appendVersion({
+      postId: 'liuyao-post-1', version: 1, title, bodyJson: '{}', bodyText: postText,
+      contentHash: 'liuyao-post-1:1', origin: 'writer', editor: 'writer'
+    })
+    const replies = [`${cardReply}\nWAIT`, 'PASS:ok', 'PUBLISHED:ok']
+    let polled = 0
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('发布凭据')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
+      if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
+      return { ok: false, code: 'timeout' }
+    })
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(String(line)) }) as never
+    try {
+      await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    } finally {
+      console.warn = original
+    }
+    return { board, warns }
+  }
+
+  type Traces = Readonly<{
+    arguments?: ReadonlyArray<Readonly<{ n: number; text: string; basis: string; ref: string }>> | null
+    assertionOnly?: boolean
+    emotion?: Readonly<{ reader: string; author: string; because: string }> | null
+  }>
+
+  it('卡里有论证与心情 → 按结构落进这一版的 segment_positions，读口能读回来', async () => {
+    const { board } = await publishRun([
+      'CARD:ok',
+      '论证①：这条只淘汰不安全协议，与收币无关｜依据：素材原文：加州议会提案第 3 条',
+      '论证②：他的持仓早不在这批协议里｜依据：读数：该协议 TVL 1.2 亿美元',
+      '读者心情：松一口气但觉得被标题骗了',
+      '笔者心情：同上，有点恼火',
+      '心情依据：币不会因此被动，标题却让他以为要出事'
+    ].join('\n'))
+    const traces = board.getVersionTraces('liuyao-post-1') as Traces
+    expect(traces.arguments).toHaveLength(2)
+    expect(traces.arguments?.[0]).toEqual({
+      n: 1, text: '这条只淘汰不安全协议，与收币无关', basis: '素材原文', ref: '加州议会提案第 3 条'
+    })
+    expect(traces.assertionOnly).toBe(false)
+    expect(traces.emotion?.reader).toBe('松一口气但觉得被标题骗了')
+    expect(traces.emotion?.because).toBe('币不会因此被动，标题却让他以为要出事')
+  })
+
+  it('卡里这两项一个字没写 → 存 null 并记 card-incomplete（不替它补）', async () => {
+    const { board, warns } = await publishRun('CARD:ok')
+    const traces = board.getVersionTraces('liuyao-post-1') as Traces
+    expect(traces.arguments).toBeNull()
+    expect(traces.emotion).toBeNull()
+    expect(warns.join('\n')).toContain('card-incomplete')
+  })
+
+  it('论证只有一条 → 照实存一条并标 assertionOnly（＝断言）', async () => {
+    const { board } = await publishRun('CARD:ok\n论证①：这条对持仓人没有影响｜依据：事实：24 小时价格未变')
+    const traces = board.getVersionTraces('liuyao-post-1') as Traces
+    expect(traces.arguments).toHaveLength(1)
+    expect(traces.assertionOnly).toBe(true)
+  })
+})
