@@ -73,6 +73,14 @@ export type AttachEvidenceGroupInput = Readonly<{
  * 没接入口 → 空数组（`not-requested` 的语义：装配处没接线不算失败，也不建群）。
  * 这一单一条值都没派（只查时刻/官网）→ 也不建群：群里没人在等一个值。
  */
+/** 这一行已经落库的群名（重放复用它；没有就返回 undefined）。 */
+function existingGroupNameOf(database: DatabaseSync, valueKey: string): string | undefined {
+  const row = database.prepare(`select group_name from mi_calendar_web_backfill
+    where value_key = ? and measure = 'consensus'`).get(valueKey) as { group_name: string | null } | undefined
+  const name = (row?.group_name ?? '').trim()
+  return name === '' ? undefined : name
+}
+
 export async function attachEvidenceGroups(
   database: DatabaseSync,
   tasks: readonly EvidenceGroupTask[],
@@ -81,6 +89,16 @@ export async function attachEvidenceGroups(
   if (input.requestGroup === undefined) return Object.freeze([])
   const results: EvidenceGroupRequest[] = []
   for (const task of tasks) {
+    /**
+     * **重放不新建群**（标准 §2 P1：群名落库那一刻定死，之后不重算）：这一行已经有群名就复用，
+     * 不再请主 Bot 建第二个。同一任务连按两次只该有一个群；名字按库里那个，不按新算的。
+     */
+    const existing = existingGroupNameOf(database, task.valueKey)
+    if (existing !== undefined) {
+      input.log?.('info', 'macro-calendar.evidence-group.reused', {
+        groupName: existing, objectKey: task.valueKey })
+      continue
+    }
     const outcome = await input.requestGroup({
       ...(task.eventName === undefined ? {} : { eventName: task.eventName }), nowMs: input.now.getTime() })
     results.push(outcome)

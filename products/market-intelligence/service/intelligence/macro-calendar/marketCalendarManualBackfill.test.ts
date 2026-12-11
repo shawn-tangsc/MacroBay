@@ -404,6 +404,28 @@ describe('平台入口接进来的建群口', () => {
     database.close()
   })
 
+  it('重放同一条：不新建第二个群，群名按库里那一串（标准 §2 P1）', async () => {
+    const database = openDatabase()
+    const cpi = identity('US.CPI.NSA.YOY', '2026-11')
+    const requestGroup = vi.fn(async (_input: Readonly<{ eventName?: string; nowMs: number }>) => {
+      // 第一次按下去是 00:30 的群；若重算会变成另一个名字（时分不同），这里故意回一个带时分差的名字。
+      return { state: 'created' as const, groupName: '取证·美国核心 CPI 年率' }
+    })
+    await requestCalendarBackfill(database, { identity: cpi, now: now(), requestGroup, items: ['consensus'] })
+    const first = database.prepare(`select group_name from mi_calendar_web_backfill
+      where value_key = 'US|US.CPI.NSA.YOY|2026-11'`).get() as { group_name: string }
+
+    // 读者再按一次（同一任务重放）：到点提回现在，但**不许再建群**、群名不许变。
+    const again = await requestCalendarBackfill(database, {
+      identity: cpi, now: new Date('2026-12-10T09:00:00.000Z'), requestGroup, items: ['consensus'] })
+    expect(again.enqueued).toBe(1)
+    expect(requestGroup, '重放不新建群').toHaveBeenCalledTimes(1)
+    const second = database.prepare(`select group_name from mi_calendar_web_backfill
+      where value_key = 'US|US.CPI.NSA.YOY|2026-11'`).get() as { group_name: string }
+    expect(second.group_name).toBe(first.group_name)
+    database.close()
+  })
+
   it('② 平台回 quota-exceeded / ask-bot-unavailable → 三行都不带群名、取证全在、没有一条判失败', async () => {
     for (const code of ['quota-exceeded', 'ask-bot-unavailable']) {
       const database = openDatabaseThreeEvents()
