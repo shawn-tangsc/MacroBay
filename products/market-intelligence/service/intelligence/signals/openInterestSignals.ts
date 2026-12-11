@@ -159,8 +159,8 @@ function build(input: Readonly<{
 function subjectLabelOf(rule: OpenInterestSignalRule, asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
   const name = asset.toUpperCase()
   const drop = ready ? finiteOf(values.dropPct) : undefined
-  if (drop === undefined) return `${name} 永续 · 持仓 · 这次没读到`
-  return `${name} 永续 · 强平嫌疑 ${percentOf(drop, 2)}`
+  if (drop === undefined) return `${name} 持仓 · 这次没读到`
+  return `${name} 强平嫌疑 ${percentOf(drop, 2)}`
 }
 
 /** 摘要 ≤2 行：先读数（持仓 / 价格 / 量能），再一句含义；强平是推断值，必须写明。 */
