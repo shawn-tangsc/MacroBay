@@ -167,6 +167,14 @@ export type PublishBoardRecorder = Readonly<{
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
 
+/**
+ * 每一问都带同一段上下文：goal 原文（含平台拼好的素材块）＋当前这一问。
+ * 多问分段之后每问都是孤立问题——不带上下文，模型不知道「这一单」是什么（真机 14:51 因此拒稿）。
+ */
+export function withContext(goal: string, question: string): string {
+  return `${goal}\n\n——以上是这一单的全部材料。\n\n${question}`
+}
+
 export function createPostWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
   /** 留痕写口；没注入就只记日志（发帖照常，记录缺一行）。 */
@@ -216,11 +224,11 @@ export function createPostWorkflow(input: Readonly<{
     }
 
     // Q0 闸：白名单，只认「能」。空 → 重问一次 → 仍空 → incomplete；其它一律驳回（原因原话）。
-    let gateAnswer = await ask(GATE_QUESTION)
+    let gateAnswer = await ask(withContext(context.goal, GATE_QUESTION))
     if (gateAnswer === undefined) return
     let gate = gateAnswer.trim()
     if (gate === '') {
-      gateAnswer = await ask(GATE_QUESTION)
+      gateAnswer = await ask(withContext(context.goal, GATE_QUESTION))
       if (gateAnswer === undefined) return
       gate = gateAnswer.trim()
       if (gate === '') { await report('incomplete'); return }
@@ -228,11 +236,11 @@ export function createPostWorkflow(input: Readonly<{
     if (gate !== '能') { await report('draft-rejected', gate); return }
 
     // Q0.5 版面：第一行写法词（快讯/深度/盘口），第二行原因；不合法回问一次，仍不合法按快讯并记账。
-    let styleAnswer = await ask(STYLE_QUESTION)
+    let styleAnswer = await ask(withContext(context.goal, STYLE_QUESTION))
     if (styleAnswer === undefined) return
     let style = parseStyleAnswer(styleAnswer).style
     if (style === undefined) {
-      styleAnswer = await ask(STYLE_QUESTION)
+      styleAnswer = await ask(withContext(context.goal, STYLE_QUESTION))
       if (styleAnswer === undefined) return
       style = parseStyleAnswer(styleAnswer).style
     }
@@ -240,9 +248,9 @@ export function createPostWorkflow(input: Readonly<{
     const chosenStyle: PostStyle = style ?? 'qinglin'
     const styleReason = parseStyleAnswer(styleAnswer).reason
 
-    const title = await segment(QUESTION_TITLE)
+    const title = await segment(withContext(context.goal, QUESTION_TITLE))
     if (title === undefined) return
-    const identity = await segment(QUESTION_IDENTITY)
+    const identity = await segment(withContext(context.goal, QUESTION_IDENTITY))
     if (identity === undefined) return
 
     // Q3–Q6 按版面派给写手（一次要四段）；不回/超时/空/段数不对 → 保底问巳蛇本人，整单不失败。
@@ -285,8 +293,8 @@ export function createPostWorkflow(input: Readonly<{
     if (!posted.ok) { await report('deliver-failed', posted.code); return }
 
     // 回执与过程：只进记录，**任何一次失败都不影响已经投出去的稿**（不 report、不重投）。
-    const receiptAnswer = await safeAsk(context, QUESTION_RECEIPT, 2)
-    const processAnswer = await safeAsk(context, QUESTION_PROCESS, 1)
+    const receiptAnswer = await safeAsk(context, withContext(context.goal, QUESTION_RECEIPT), 2)
+    const processAnswer = await safeAsk(context, withContext(context.goal, QUESTION_PROCESS), 1)
     const receipt = receiptAnswer === undefined ? undefined : parseReceipt(receiptAnswer)
     const receiptUnparsed = receiptAnswer !== undefined && receipt !== undefined && !receipt.parsed
     if (receiptUnparsed) {

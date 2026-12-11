@@ -75,7 +75,18 @@ describe('分段问答（Q0–Q8）', () => {
     const { ctx, asked, askedOther, delivered, reported } = context([...successAnswers, receipt, process])
     await workflow(ctx as never)
 
-    expect(asked).toEqual([GATE_QUESTION, STYLE_QUESTION, QUESTION_TITLE, QUESTION_IDENTITY, QUESTION_RECEIPT, QUESTION_PROCESS])
+    // 每一问都带同一段上下文（goal 原文＋素材），不许再是孤立问题。
+    expect(asked).toHaveLength(6)
+    for (const question of asked) {
+      expect(question.startsWith('这条对持币的人意味着什么')).toBe(true)
+      expect(question).toContain('——以上是这一单的全部材料。')
+    }
+    expect(asked[0]).toContain(GATE_QUESTION)
+    expect(asked[1]).toContain(STYLE_QUESTION)
+    expect(asked[2]).toContain(QUESTION_TITLE)
+    expect(asked[3]).toContain(QUESTION_IDENTITY)
+    expect(asked[4]).toContain(QUESTION_RECEIPT)
+    expect(asked[5]).toContain(QUESTION_PROCESS)
     expect(askedOther).toHaveLength(1)
     expect(askedOther[0]!.botName).toBe('青鳞 · 快讯')
     expect(askedOther[0]!.goal).toContain('[[事实]]')
@@ -171,8 +182,8 @@ describe('分段问答（Q0–Q8）', () => {
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
     const { ctx, asked } = context(['能', '随便', '还是不写', title, identity, receipt, process])
     await workflow(ctx as never)
-    expect(asked[1]).toBe(STYLE_QUESTION)
-    expect(asked[2]).toBe(STYLE_QUESTION)
+    expect(asked[1]).toContain(STYLE_QUESTION)
+    expect(asked[2]).toContain(STYLE_QUESTION)
     const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { style: string; styleDefaulted: boolean }
     expect(positions.style).toBe('qinglin')
     expect(positions.styleDefaulted).toBe(true)
