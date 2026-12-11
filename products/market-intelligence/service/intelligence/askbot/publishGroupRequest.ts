@@ -26,17 +26,13 @@ export const GROUP_HOST_BOT = '小道童一卦'
  * 名字一律从角色表取，不写字面量；缺谁只记下来、**照常建群**（一个名字解析不出不该拖垮这一单）。
  *
  * 注意四个写手在 `writerRoles`（不占十二生肖十二格），不在 `agentRoles` 里——两处都要查。
+ * 写手 id 也不许在这里抄一份：名单从 `writerRoles` 推导（写手 id 只在角色表定义一次，守卫 95a5f32c0）。
  */
-const GROUP_MEMBER_AGENT_IDS = [
-  'zodiac-snake',
-  'publish-writer-bailin',
-  'publish-writer-qinglin',
-  'publish-writer-molin',
-  'publish-writer-jinlin'
-] as const
-
 /** 全表：十二生肖 ＋ 四个写手（与 `agentRoles` 的注释同一件事）。 */
 export const allAgentRoles: readonly AgentRole[] = Object.freeze([...agentRoles, ...writerRoles])
+
+/** 巳蛇在牌位表里的键（不是写手 id，写手 id 一个都不在这里出现）。 */
+const SNAKE_ZODIAC_KEY = 'publishReview'
 
 export function groupMemberNames(input?: Readonly<{
   hostName?: string
@@ -46,10 +42,14 @@ export function groupMemberNames(input?: Readonly<{
   const names: string[] = [input?.hostName ?? GROUP_HOST_BOT]
   const missing: string[] = []
   const roles = input?.roles ?? allAgentRoles
-  for (const agentId of GROUP_MEMBER_AGENT_IDS) {
-    const role = roles.find((entry) => entry.agentId === agentId)
+  const snake = roles.find((entry) => entry.zodiacKey === SNAKE_ZODIAC_KEY)
+  if (snake === undefined) missing.push(SNAKE_ZODIAC_KEY)
+  else names.push(snake.title)
+  // 四个写手从表里逐个认领：谁缺了就记下来，其余照给。
+  for (const writer of writerRoles) {
+    const role = roles.find((entry) => entry.agentId === writer.agentId)
     if (role === undefined) {
-      missing.push(agentId)
+      missing.push(writer.agentId)
       continue
     }
     names.push(role.title)
