@@ -40,7 +40,7 @@ export function registerMacroMarketIpc(
   register: ProductIpcRegistrar,
   query: MacroMarketSnapshotIpcQuery,
   /** 顺带登记同一产品的只读读口（放在这里是为了让 `bootstrap.ts` 不因新增一行越过体积基线）。 */
-  readOnly: Readonly<{ feedStatus?: DashboardFeedStatusQuery; workLog?: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>
+  readOnly: Readonly<{ feedStatus?: DashboardFeedStatusQuery; workLog?: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
     oxDivision?: Pick<OxDivisionMemberStore, 'list'>
     /** 值班条只读读口（平台 ChannelDispatchRunRepository）。 */
     channelDispatchDuty?: import('../../ipc/registerWorkLogIpc').ChannelDispatchDutyPort
