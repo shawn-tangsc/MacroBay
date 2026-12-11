@@ -9,12 +9,13 @@ import { readBotsForRoster } from './bypassEmbedDsBotRosterInputs'
 
 /**
  * 启动换段开关（2026-12-12 用户定：先关掉才能测压缩——启动就换段，历史永远是空的）。
- * 默认 false；测试时用 env `MACROBAY_NEW_PART_ON_STARTUP=1` 打开，测完把默认改回 true。
- * 同一个开关以后也管「每单换段」，不另开一个。
+ * 默认 true（2026-12-12 真机：关掉后卡在坏会话里连续失败 6 次，先救出来；要测压缩再用 env 关掉）。
+ * `MACROBAY_NEW_PART_ON_STARTUP=0` 可临时关，测完改回 true。同一个开关以后也管「每单换段」。
  */
-export const NEW_PART_ON_STARTUP = false
+export const NEW_PART_ON_STARTUP = true
 
 export function newPartOnStartupEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  if (env.MACROBAY_NEW_PART_ON_STARTUP === '0') return false
   return NEW_PART_ON_STARTUP || env.MACROBAY_NEW_PART_ON_STARTUP === '1'
 }
 

@@ -71,10 +71,10 @@ describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
 })
 
 describe('启动换段开关（用户 2026-12-12：先关掉才能测压缩）', () => {
-  it('默认关；env 可临时打开（测完把默认改回 true）', () => {
-    expect(NEW_PART_ON_STARTUP).toBe(false)
-    expect(newPartOnStartupEnabled({})).toBe(false)
-    expect(newPartOnStartupEnabled({ MACROBAY_NEW_PART_ON_STARTUP: '1' })).toBe(true)
+  it('默认开（真机卡死后救回来）；env=0 可临时关掉测压缩', () => {
+    expect(NEW_PART_ON_STARTUP).toBe(true)
+    expect(newPartOnStartupEnabled({})).toBe(true)
     expect(newPartOnStartupEnabled({ MACROBAY_NEW_PART_ON_STARTUP: '0' })).toBe(false)
+    expect(newPartOnStartupEnabled({ MACROBAY_NEW_PART_ON_STARTUP: '1' })).toBe(true)
   })
 })
