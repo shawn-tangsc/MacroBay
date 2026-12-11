@@ -426,6 +426,28 @@ describe('平台入口接进来的建群口', () => {
     database.close()
   })
 
+  it('③ 迟到回执（补问才拿到 GROUP:）→ 队列行照样写群名', async () => {
+    const database = openDatabase()
+    const cpi = identity('US.CPI.NSA.YOY', '2026-11')
+    let asked = 0
+    // 首问只有一句客气话、没有 GROUP:；补问才回整行 —— 与 `groupCreate` 的真机形状一致。
+    const askOtherBot = async (_goal: Readonly<{ botName: string; goal: string }>) => {
+      asked += 1
+      return asked === 1
+        ? { ok: true as const, text: '好的，我去建。', status: 'ok' as const }
+        : { ok: true as const, text: 'GROUP:取证·美国核心 CPI 年率', status: 'ok' as const }
+    }
+    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(), items: ['consensus'],
+      requestGroup: evidenceGroupPortFromAskBot(askOtherBot) })
+
+    expect(result.enqueued).toBe(1)
+    expect(asked, '首问 + 一次补问').toBe(2)
+    const row = database.prepare(`select group_name from mi_calendar_web_backfill
+      where value_key = 'US|US.CPI.NSA.YOY|2026-11'`).get() as { group_name: string }
+    expect(row.group_name, '迟到回执也是回执：群名照样落这一行').toBe('取证·美国核心 CPI 年率')
+    database.close()
+  })
+
   it('② 平台回 quota-exceeded / ask-bot-unavailable → 三行都不带群名、取证全在、没有一条判失败', async () => {
     for (const code of ['quota-exceeded', 'ask-bot-unavailable']) {
       const database = openDatabaseThreeEvents()
