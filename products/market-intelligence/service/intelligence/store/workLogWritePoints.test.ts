@@ -116,6 +116,24 @@ describe('W2/W3：运行生命周期两行，链身份不变', () => {
     expect(JSON.parse(String(rows[1]!.detail_ref_json)).failureCode).toBe('analysis-model-timeout')
   })
 
+  /**
+   * 用户 2026-12-11 真库查证：盘口那格 `title_params_json` 与 `payload_json` 全是 `{}`，
+   * 殿上只显示裸类型。判据：盘口一次运行写进去的那行，必须带着「16:00 开盘 · BTC/ETH」与一句摘要。
+   */
+  it('盘口运行写进去的那行带对象与摘要，不再是空 {}', () => {
+    const { database, repository } = seed()
+    insertRun(database, { id: 'run-slot', status: 'queued', triggerKey: 'schedule.europe.open', moduleId: null })
+
+    expect(repository.claimRun('run-slot', T0)).toBe(true)
+
+    const row = workLogRows(database)[0]!
+    expect(row.actor_key).toBe('zodiac-rooster')
+    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: '16:00 开盘 · BTC/ETH' })
+    const summary = String(JSON.parse(String(row.payload_json)).summary ?? '')
+    expect(summary).toContain('16:00 开盘 · BTC/ETH')
+    expect(summary.length).toBeGreaterThan(0)
+  })
+
   it('规则触发引起的运行与触发行共用 trigger:<账本行 id>', () => {
     const { database, repository } = seed()
     insertRun(database, { id: 'run-2', status: 'queued', triggerKey: 'signal.capital.window-shift', moduleId: 'capital' })

@@ -264,6 +264,8 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       recordedAt: value.createdAt,
       detailRef: { ledgerId: value.ledgerRowId, reasonCode: value.reasonCode, ...(value.analysisRunId ? { runId: value.analysisRunId } : {}) },
       triggerRuleId: value.triggerKey,
+      ...(value.object === undefined ? {} : { object: value.object }),
+      ...(value.summary === undefined ? {} : { summary: value.summary }),
       moduleId: value.moduleId ?? null,
       ...(value.object === undefined ? {} : { object: value.object }),
       ...(value.summary === undefined ? {} : { summary: value.summary })
