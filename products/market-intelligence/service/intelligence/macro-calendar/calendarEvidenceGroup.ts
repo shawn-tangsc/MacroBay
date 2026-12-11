@@ -79,6 +79,14 @@ export async function requestEvidenceGroup(input: Readonly<{
       new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), timeoutMs); timer.unref?.() })
     ])
     if (reply === 'timeout') return Object.freeze({ state: 'unavailable', reason: 'timeout' })
+    /**
+     * 平台入口没答成：**原因照原样带出来**（`quota-exceeded` / `chain-too-deep` / `invoke-failed` /
+     * `ask-bot-unavailable`），殿行与日志据此能说清是哪一条，不许都写成「回执解析不出」。
+     */
+
+    if (typeof reply === 'object' && reply !== null && 'ok' in reply && reply.ok === false) {
+      return Object.freeze({ state: 'unavailable', reason: String(reply.code) })
+    }
     const text = typeof reply === 'object' && reply !== null && 'text' in reply ? String(reply.text) : ''
     const parsed = parseGroupReply(text)
     return parsed === null

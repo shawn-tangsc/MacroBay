@@ -7,6 +7,7 @@ import {
   manualBackfillItemsOf, requestCalendarBackfill, requestTodayBackfill
 } from './marketCalendarManualBackfill'
 import { calendarEventKeyOfIdentity } from './marketCalendarStandardEventAdapter'
+import { evidenceGroupPortFromAskBot } from './calendarEvidenceGroupAttach'
 
 /**
  * **手动触发补采**（用户 2026-12-10；Chief 六条判据）。
@@ -370,6 +371,56 @@ describe('手动派单才建群', () => {
     expect(log).toHaveBeenCalledWith('warn', 'macro-calendar.evidence-group.unavailable',
       expect.objectContaining({ reason: 'timeout', objectKey: 'US|US.PPI.NSA.YOY|2026-11' }))
     database.close()
+  })
+})
+
+
+/**
+ * **平台入口接进来的形状**（Chief 2026-12-12，照 `a9045e6c7`）：产品侧只接
+ * `askOtherBot({ botName, goal })`，目标固定是主 Bot；这一层把三态和 `GROUP:` 解析仍交给
+ * `calendarEvidenceGroup` 一处。**建群失败一律旁路**：不许把已经入队的取证判成失败。
+ */
+describe('平台入口接进来的建群口', () => {
+  it('① 注入这个形状且回执有 GROUP: → 三条任务三次请求，三行各带自己的群名', async () => {
+    const database = openDatabaseThreeEvents()
+    const asked: Array<Readonly<{ botName: string; goal: string }>> = []
+    const groupNameOf = (goal: string): string => /群名「([^」]+)」/.exec(goal)?.[1] ?? ''
+    const requestGroup = evidenceGroupPortFromAskBot(async (goal) => {
+      asked.push(goal)
+      // 回执只认整行 GROUP:<群名>：把这一单自己要的群名回给调用方（真实那一侧由主 Bot 建群后回同一串）。
+      return { ok: true as const, text: `好的，已建群。\nGROUP:${groupNameOf(goal.goal)}`, status: 'ok' as const }
+    })
+    const result = await requestTodayBackfill(database, { now: now(), requestGroup })
+
+    expect(result).toMatchObject({ state: 'queued', enqueued: 3 })
+    expect(asked, '三条要补 = 三次建群请求').toHaveLength(3)
+    expect(new Set(asked.map((goal) => goal.botName)), '目标只许是主 Bot，不写字面量').toEqual(new Set(['小道童一卦']))
+    const planned = asked.map((goal) => groupNameOf(goal.goal))
+    expect(new Set(planned).size, '三条任务的群名必须能区分').toBe(3)
+    expect(planned.every((name) => name.startsWith('取证·'))).toBe(true)
+    const groups = database.prepare(`select group_name from mi_calendar_web_backfill
+      where measure = 'consensus'`).all() as Array<{ group_name: string }>
+    expect(new Set(groups.map((row) => row.group_name)), '每行的群名就是它自己那一单的').toEqual(new Set(planned))
+    database.close()
+  })
+
+  it('② 平台回 quota-exceeded / ask-bot-unavailable → 三行都不带群名、取证全在、没有一条判失败', async () => {
+    for (const code of ['quota-exceeded', 'ask-bot-unavailable']) {
+      const database = openDatabaseThreeEvents()
+      const log = vi.fn()
+      const requestGroup = evidenceGroupPortFromAskBot(async () => ({ ok: false as const, code }))
+      const result = await requestTodayBackfill(database, { now: now(), requestGroup, log })
+
+      expect(result, `${code}：一条取证都不许丢`).toMatchObject({ state: 'queued', enqueued: 3 })
+      const rows = database.prepare(`select status, group_name from mi_calendar_web_backfill
+        where measure = 'consensus'`).all() as Array<{ status: string; group_name: string | null }>
+      expect(rows.map((row) => [row.status, row.group_name]), `${code}：全是排队中、都没有群名`)
+        .toEqual([['pending', null], ['pending', null], ['pending', null]])
+      // 每一条各留一行原因（一任务一群，失败也按条记），原因就是平台给的那个码。
+      expect(log.mock.calls.filter(([, event, fields]) => event === 'macro-calendar.evidence-group.unavailable'
+        && (fields as { reason?: string }).reason === code)).toHaveLength(3)
+      database.close()
+    }
   })
 })
 

@@ -1,7 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { setWebBackfillGroupName } from './marketCalendarWebBackfill'
-import type { EvidenceGroupRequest } from './calendarEvidenceGroup'
+import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
+import { requestEvidenceGroup, type EvidenceGroupRequest } from './calendarEvidenceGroup'
+import { GROUP_HOST_BOT } from '../askbot/publishGroupRequest'
 
 /**
  * **读者手动派单才建群，且一任务一群**（用户 2026-12-12：群是一任务一群，不是一批一群）。
@@ -35,6 +37,29 @@ export type EvidenceGroupQueuedRow = Readonly<{
 
 /** 一条任务要建的一个群：值是它自己那一行的身份，名字是它自己那条事件的显示名。 */
 export type EvidenceGroupTask = Readonly<{ valueKey: string; eventName?: string }>
+
+
+/**
+ * 平台那一侧的产品入口 → 这里的三态（Chief 2026-12-12 定，照 `a9045e6c7` 给的形状接，不许另造）：
+ *
+ * `askOtherBot({ botName, goal })` 的目标是**主 Bot**（`GROUP_HOST_BOT`「小道童一卦」，不写字面量）；
+ * `GROUP:` 回执解析、群名约束、成员推导仍在 `calendarEvidenceGroup` 一处，这里只做一层包装。
+ *
+ * 平台拿不到实例时回 `{ ok: false, code: 'ask-bot-unavailable' }`——这里原样落到三态的 `reason`，
+ * 由调用方按旁路记日志，取证照常（不把「建不了群」当失败）。
+ */
+export function evidenceGroupPortFromAskBot(
+  askOtherBot: (goal: Readonly<{ botName: string; goal: string }>) => Promise<AskOtherResult>
+): ManualEvidenceGroupPort {
+  return async (input) => {
+    const reply = await requestEvidenceGroup({
+      askBot: (request) => askOtherBot({ botName: GROUP_HOST_BOT, goal: request.goal }),
+      ...(input.eventName === undefined ? {} : { eventName: input.eventName }),
+      nowMs: input.nowMs
+    })
+    return reply
+  }
+}
 
 export type AttachEvidenceGroupInput = Readonly<{
   requestGroup?: ManualEvidenceGroupPort

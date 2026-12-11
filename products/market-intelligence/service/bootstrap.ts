@@ -30,7 +30,7 @@ import { createOxDivisionMemberStore } from './intelligence/macro-calendar/oxDiv
 import { createOxDivisionMemberFileStorage } from './intelligence/macro-calendar/oxDivisionMemberStorage'
 import { recordDragonHallEntry } from './intelligence/analysis/analysisDragonHallEntry'
 import { registerCrossAssetIpc } from './intelligence/cross-asset/registerCrossAssetIpc'
-
+import { evidenceGroupPortFromAskBot } from './intelligence/macro-calendar/calendarEvidenceGroupAttach'
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
 import { registerIntelligenceIpc } from './intelligence/ipc/registerIntelligenceIpc'
 import { createNotificationTestWiring } from './intelligence/ipc/notificationTestWiring'
@@ -538,7 +538,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   registerMacroEconomicCalendarIpc(auditedRegister, macroCalendarBackend.repository, macroCalendarBackend.manualBlsIcs, macroCalendarProviderSettings, {
     ...macroCalendarBackend,
-    calendarBackfill: { database: macroCalendarBackend.storage.database, now: () => new Date(), members: oxDivisionMembers, ...(deps.log === undefined ? {} : { log: deps.log }) }
+    calendarBackfill: { database: macroCalendarBackend.storage.database, now: () => new Date(), members: oxDivisionMembers, ...(deps.log === undefined ? {} : { log: deps.log }), ...(deps.askOtherBot === undefined ? {} : { requestGroup: evidenceGroupPortFromAskBot(deps.askOtherBot) }) }
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
     { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), readModel: () => intelligenceModule.marketAnalysisRuntime.getSettings(), queryMonth: standardCalendarReader.queryMonth, ...(deps.log === undefined ? {} : { log: deps.log }), workLogWrites: intelligenceModule.marketAnalysisRuntime.repository.workLogWrites, submitNotification: (request) => getNotificationRuntime().submit(request) }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log, pushUpcomingToPhone)
   // The dashboard's 市场状态 block reads the collected macro series (synthetic dollar, gold) here.
