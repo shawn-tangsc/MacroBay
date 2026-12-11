@@ -10,7 +10,8 @@ import type {
   NotificationDiagnosticsSink,
   NotificationRuntimeSettings
 } from '@platform/notifications/contracts/notificationContracts'
-import { configureNotificationRuntime } from '@platform/notifications/ipc/registerNotificationIpc'
+import { configureNotificationRuntime, getNotificationRuntime } from '@platform/notifications/ipc/registerNotificationIpc'
+import { configureFailureReporter } from '@platform/notifications/producers/failureReportingPort'
 import type { PosterChannelCapability } from '@platform/notifications/runtime/notificationPosterEvidence'
 import { createChannelPushPort, type ChannelPushPortDeps } from '@platform/notifications/delivery/channelPushPort'
 import { createChannelPosterPushPort, type ChannelPosterPushPortDeps } from '@platform/notifications/delivery/channelPosterPushPort'
@@ -196,6 +197,11 @@ export function composeNotificationRuntimeForApp(ports: AppNotificationCompositi
       resolvePoster: posterSource.resolve,
       deliverImage: posterSource.deliverImage
     })
+  // 低频异常出口：模型调用失败与接口调用失败的报送口接到同一个运行时提交上（一天一条、次数累加）。
+  // 放在装配层而不是各低层 import，避免 network / ai 反过来依赖通知层。
+  configureFailureReporter((request) => {
+    void getNotificationRuntime().submit(request).catch(() => undefined)
+  })
   composeNotificationRuntime({
     getSettings: ports.getSettings,
     timeZone: ports.timeZone,
