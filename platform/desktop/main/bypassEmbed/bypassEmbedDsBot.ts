@@ -66,6 +66,10 @@ export function buildPolicyRow(): string[] {
     '  config:',
     '    updateCheck: false',
     '    telemetry: false',
+    // 换段的检查线 = 可用窗口 × checkRatio（ds-bot parts.js / steward.js，默认 0.8）。
+    // 2026-12-12 真机：默认 0.8 太靠后，338 条挤在同一段，请求体 616KB 被上游切在 \u 转义中间 → JSON 坏。
+    // 0.5 与压缩同一节拍：先就地压 checkpoint，停下来才换新段。
+    '    checkRatio: 0.5',
     '    codeMode:',
     '      enabled: false'
   ]
