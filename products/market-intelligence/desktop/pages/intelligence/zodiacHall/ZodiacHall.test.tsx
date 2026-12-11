@@ -129,6 +129,10 @@ describe('殿里没有「丑牛事业部」（设计稿没有这块，2026-12-11
     expect(card, '丑牛记录没有按主人出现在卡片里').not.toBeNull()
     expect(card!.textContent).toContain('丑牛')
     expect(card!.textContent).not.toMatch(/actual|consensus|待命/)
+    // 小弟/实例名不出现在列表与 12 格（用户口径：只看 12 只主人）。
+    for (const name of ['青尾', '墨尾', '铁角', '弯角', '牧角', '野角']) {
+      expect(view.textContent, `${name} 不该出现在殿列表`).not.toContain(name)
+    }
   })
 })
 
