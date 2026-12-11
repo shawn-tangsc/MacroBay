@@ -419,6 +419,11 @@ describe('十二生肖智能体', () => {
     // 断言避开会重复的「推演型」「这一跳是推的」。
     // 2026-12-11 用户：地缘/主权债/能源三类不许以「没直接提到币」拒稿，按推演型写链条。
     expect(write).toContain('不许以「离币远」拒稿')
+    // 2026-12-11 三类素材的读数口径与默认版面（舆情/AI分析核出的真库事实）。
+    expect(write).toContain('美元只读 `dxy-synthetic`')
+    expect(write).toContain('不许把它的旧值当今天')
+    expect(write).toContain('版面选「深度」')
+    expect(write).toContain('不加第四个状态值')
     expect(write).toContain('影响不确定」也算合格')
     expect(write).toContain('事件 → 中间变量 → 对币的影响')
     expect(write).toContain('最后一跳缺读数')
