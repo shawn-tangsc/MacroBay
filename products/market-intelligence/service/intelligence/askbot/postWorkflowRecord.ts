@@ -153,7 +153,7 @@ export function postFailureSummary(
   code: string,
   step: string,
   detail?: string,
-  options?: Readonly<{ groupName?: string }>
+  options?: Readonly<{ groupName?: string; conclusion?: string }>
 ): string {
   if (code === 'draft-rejected') {
     const reason = detail?.trim() ?? ''
@@ -162,7 +162,9 @@ export function postFailureSummary(
   }
   // 稿子可能已经在群里写完、只是没取到：把群名写进摘要，人进去就能取。
   const where = options?.groupName === undefined ? '' : ` · 稿在群里：${options.groupName}`
-  return `失败 · 卡在「${postStepLabel(step)}」${where}`
+  // 群里那份结论（谁驳回、为什么）也要在殿上看得见：用户 2026-12-12 手机上只收到「没取到」。
+  const verdict = options?.conclusion === undefined ? '' : ` · 群里结论：${options.conclusion}`
+  return `失败 · 卡在「${postStepLabel(step)}」${where}${verdict}`
 }
 
 /**

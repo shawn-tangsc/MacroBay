@@ -4,8 +4,8 @@ import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/ma
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 import { POST_FINAL_POST_TIMEOUT_MS, POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
 import {
-  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupName, buildGroupRequestGoal, groupMemberNames,
-  parseGroupReply, runGroupKickoff, runGroupNotice
+  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, parseGroupReply, planGroupName,
+  runGroupKickoff, runGroupNotice
 } from './publishGroupRequest'
 
 import { type AgentRole } from '../../../contracts/agentRoles'
@@ -37,7 +37,8 @@ export const POST_WORKFLOW_MAX_ASKS = 13
 
 // 提示词与解析器搬到 postWorkflowPrompts（主文件只留编排）；这里再导出，调用方 import 不变。
 import {
-  GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState, withContext
+  GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupConclusion,
+  parseGroupState, withContext
 } from './postWorkflowPrompts'
 export { GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState, withContext }
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
@@ -47,11 +48,11 @@ import {
   postSuccessNoticeSummary, type AskBotRecordInput
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
+import { createGroupDissolver } from './postWorkflowDissolve'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
 export type PostStyle = (typeof POST_STYLES)[number]
-
 
 /** 留痕写口（表已建，见 `publishBoardStore`）：投递成功后才调用，失败只记日志、不重投。 */
 export type PublishBoardRecorder = Readonly<{
@@ -59,6 +60,10 @@ export type PublishBoardRecorder = Readonly<{
   appendVersion: (input: AppendVersionInput) => 'written' | 'existing'
   /** 读已落库的帖子（重放时看群是否已建过；真 store 的 getPost 结构兼容）。 */
   getPost?: (postId: string, version?: number) => Readonly<{ groupName?: string; groupFallback?: 0 | 1 }> | null
+  /** 库里所有群名：判重名用（同题材两单不许同名）。 */
+  listGroupNames?: () => readonly string[]
+  /** 本单换群名：重放遇到旧命名群（一帖·…）时另建新群，旧群一个字节不动。 */
+  setGroupName?: (postId: string, groupName: string) => void
   appendAttempt: (input: Readonly<{
     postId: string
     version: number
@@ -75,7 +80,6 @@ export type PublishBoardRecorder = Readonly<{
 }>
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
-
 
 
 // 一帖一群的请求与回执只有一处实现（publishGroupRequest）；这里 re-export，调用方 import 不变。
@@ -132,6 +136,8 @@ export function createPostWorkflow(input: Readonly<{
     const { object, objectFallback } = postObjectOf(materialTitle)
     /** 失败摘要要点名卡在哪一步：每问前更新，失败时取最后一个。 */
     let lastStep = 'Q0'
+    /** 群里那份结论（驳回／终止／完成），拿到就进失败摘要与手机那条；**不参与发不发**。 */
+    let groupConclusion: string | undefined
 
     /**
      * 写一行 `mi_work_log`：失败也写（Chief 2026-12-11：殿上那格不许只有「打卡」没有内容）。
@@ -153,27 +159,6 @@ export function createPostWorkflow(input: Readonly<{
     let groupNameForCleanup: string | undefined
     /** 开跑那行是否已写：失败/驳回时决定终态用 rev2 还是 rev1。 */
     let runningWritten = false
-    let groupDissolved = false
-    const dissolveGroupQuietly = async (): Promise<void> => {
-      const name = groupNameForCleanup
-      if (name === undefined || groupDissolved) return
-      groupDissolved = true
-      try {
-        const dissolved = await withAskOtherDeadline(
-          context.askOther({ botName: GROUP_HOST_BOT, goal: buildDissolveRequestGoal(name) })
-        )
-        log('ask-bot-post-step', {
-          requestKey: context.requestKey, step: 'group-dissolve', chars: 0,
-          outcome: dissolved.ok ? 'ok' : 'failed', ms: 0,
-          ...(dissolved.ok ? {} : { code: dissolved.code })
-        })
-      } catch (error) {
-        console.warn('askbot-group-dissolve-failed', {
-          requestKey: context.requestKey,
-          message: error instanceof Error ? error.message : String(error)
-        })
-      }
-    }
 
     const totalBudgetMs = input.totalBudgetMs ?? POST_TOTAL_BUDGET_MS
     const questionTimeoutMs = input.questionTimeoutMs ?? POST_QUESTION_TIMEOUT_MS
@@ -199,14 +184,6 @@ export function createPostWorkflow(input: Readonly<{
 
     /** 撞配额不抬限额：等一个窗口（默认 60 秒）再重试一次；仍失败只记日志。 */
     const waitMs = (ms: number): Promise<void> => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
-    const dissolveWithQuotaRetry = async (goal: string): Promise<{ ok: boolean; code?: string }> => {
-      let result = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal }))
-      if (!result.ok && result.code === 'quota-exceeded') {
-        await waitMs(quotaWaitMs)
-        result = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal }))
-      }
-      return result
-    }
 
     /** 等定稿的长调用闸：300 秒（平台内层上限就是 300，别超）。 */
     const withFinalDeadline = async (work: Promise<AskOtherResult>): Promise<AskOtherResult> => {
@@ -219,6 +196,7 @@ export function createPostWorkflow(input: Readonly<{
       return raced.ok ? raced.value : { ok: false, code: 'timeout' }
     }
 
+
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
       stopWatchdog()
       logCost()
@@ -228,13 +206,20 @@ export function createPostWorkflow(input: Readonly<{
         revision: runningWritten ? 2 : 1,
         deliverable: '',
         processText: null,
-        summary: postFailureSummary(code, lastStep, detail, { ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }),
+        summary: postFailureSummary(code, lastStep, detail, {
+          ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }),
+          ...(groupNameForCleanup === undefined || groupConclusion === undefined ? {} : { conclusion: groupConclusion })
+        }),
         boardNotified: 1 as const, deliveryStatus: 'none' as const // 殿正在写即 1；这单没走到投递 → none
       })
       // 失败也要收尾：建过群就解散（失败只记日志，不影响已经判定的失败）。
       // **例外**：稿子还在群里、人要去取的时候不许解散——解散了人就找不到了。
-      if (AUTO_DISSOLVE && options?.keepGroup !== true) await dissolveGroupQuietly()
-      await context.reportFailure(detail === undefined ? { code } : { code, detail })
+      if (AUTO_DISSOLVE && options?.keepGroup !== true) await dissolver.dissolveQuietly(groupNameForCleanup)
+      // 手机那条也要把群里的结论带上（用户 2026-12-12：只收到「没取到」，看不到「谁驳回、为什么」）。
+      const verdict = groupNameForCleanup !== undefined && detail !== undefined
+        ? `群里结论：${groupConclusion ?? '结论未交'} · ${detail}`
+        : detail
+      await context.reportFailure(verdict === undefined ? { code } : { code, detail: verdict })
     }
 
     const startedAt = input.now?.() ?? Date.now()
@@ -257,6 +242,12 @@ export function createPostWorkflow(input: Readonly<{
     /** 每问一行（2026-12-11：卡住时日志里一片空白，查不出停在哪一步）。成功、空、超时、失败都记。 */
     /** 旧假上下文没有新端口时的退路：日志空转、问话退回 `ask`（终态按 ok/空处理）。 */
     const log = context.log === undefined ? (): void => undefined : context.log
+
+    // 解散群：默认关（AUTO_DISSOLVE=false），代码保留；实现搬到 postWorkflowDissolve（主文件顶到 500 行）。
+    const dissolver = createGroupDissolver({
+      requestKey: context.requestKey, askOther: context.askOther,
+      withDeadline: withAskOtherDeadline, waitMs, quotaWaitMs, log
+    })
     const askWithStatus = context.askWithStatus === undefined
       ? async (text: string): Promise<Readonly<{ text: string; status: 'ok' | 'empty' | 'timeout' | 'failed' }>> =>
         ({ text: await context.ask(text), status: 'ok' })
@@ -303,11 +294,17 @@ export function createPostWorkflow(input: Readonly<{
       return undefined
     }
 
-    // 群名只算一次（有中文标题＝写帖·标题前 12 字；否则 写帖·HH:MM）——建群、取稿、解散都用这一个。
-    const plannedGroupName = buildGroupName({
+    // 群名：同一 requestKey 重放复用已落库名字；不同 key 一律新建（撞名加时分与数字指纹）；
+    // 旧命名群（一帖·…）不复用——那是历史现场，不往里发公告／开场。判据只在 planGroupName 一处。
+    const storedGroupName = input.board?.getPost?.(context.requestKey)?.groupName
+    const groupPlan = planGroupName({
+      requestKey: context.requestKey, now: clock(),
       ...(materialTitle === undefined ? {} : { materialTitle }),
-      now: clock()
+      ...(storedGroupName === undefined ? {} : { storedName: storedGroupName }),
+      ...(input.board?.listGroupNames === undefined ? {} : { takenNames: input.board.listGroupNames() })
     })
+    const plannedGroupName = groupPlan.name
+    if (groupPlan.legacySkipped) console.warn('askbot-group-legacy-skip', { requestKey: context.requestKey, groupName: storedGroupName })
 
     // 初判（唯一保留的短问）：只看两件事；能就顺带定版面。
     let gateAnswer = await ask('初判+版面', withContext(context.goal, GATE_STYLE_QUESTION))
@@ -335,7 +332,7 @@ export function createPostWorkflow(input: Readonly<{
     // 建群（一帖一群）：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿，不卡发帖。
     // 同一 requestKey 只建一次：重放时先读已落库的 group_name。
     let kickoffReply: Readonly<{ ok: boolean; text: string }> | undefined
-    let groupName: string | undefined = input.board?.getPost?.(context.requestKey)?.groupName
+    let groupName: string | undefined = groupPlan.reuse ? groupPlan.name : undefined
     groupNameForCleanup = groupName
     let groupFallback: 0 | 1 = 0
     if (groupName === undefined) {
@@ -358,6 +355,8 @@ export function createPostWorkflow(input: Readonly<{
       else {
         groupName = parsed
         groupNameForCleanup = parsed
+        // 旧命名群不复用：这一单换到新群名（旧群一个字节不动）。
+        if (groupPlan.legacySkipped) input.board?.setGroupName?.(context.requestKey, parsed)
         // 每个任务群都要有公告：让宿主设一次（失败只 warn，不卡建群与发帖）。
         await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock })
         // 开场与取稿合成**一次**调用（对小道童只调 3 次：建群→公告→开场并等稿，正好在配额内）。
@@ -376,11 +375,10 @@ export function createPostWorkflow(input: Readonly<{
       }
     }
 
-
-
     // 取稿不再单独调用：开场那一次已经带着「等写完、回 <稿> 与 STATE」的要求。
     lastStep = 'draft-fetch'
     const kickoffText = kickoffReply?.ok === true ? kickoffReply.text : ''
+    groupConclusion = kickoffText === '' ? undefined : parseGroupConclusion(kickoffText)
     const groupState = parseGroupState(kickoffText)
     if (!groupState.parsed) {
       console.warn(JSON.stringify({ marker: 'state-unparsed', requestKey: context.requestKey }))
@@ -416,7 +414,7 @@ export function createPostWorkflow(input: Readonly<{
     }
     if (finalText === undefined) {
       // 稿大概率已经写在群里了：**不解散群**，把群名写进失败摘要，人进去就能取。
-      await report('incomplete', groupName === undefined ? '群里没交回一篇完整的稿' : `稿在群里（${groupName}），没取到`, { keepGroup: true })
+      await report('incomplete', groupName === undefined ? '群里没交回一篇完整的稿' : `稿在群里：${groupName}（没取到整篇）`, { keepGroup: true })
       return
     }
 
@@ -463,7 +461,7 @@ export function createPostWorkflow(input: Readonly<{
       try {
         const begin = clock()
         const dissolveGoal = buildDissolveRequestGoal(groupName)
-        const dissolved = await dissolveWithQuotaRetry(dissolveGoal)
+        const dissolved = await dissolver.dissolveWithQuotaRetry(dissolveGoal)
         log('ask-bot-post-step', {
           requestKey: context.requestKey, step: 'group-dissolve', chars: dissolveGoal.length,
           outcome: dissolved.ok ? 'ok' : 'failed', ms: clock() - begin,

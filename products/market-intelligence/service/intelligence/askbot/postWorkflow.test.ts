@@ -456,3 +456,136 @@ describe('群回执与开场', () => {
     expect(goal).toContain('把最终定稿原样回给我')
   })
 })
+
+/** 建群回什么就用什么名字：两个不同单子拿到不同群名时，回执也必须跟着变。 */
+const echoGroupName = (goal: string): OtherReply => {
+  const matched = /群名「([^」]+)」/u.exec(goal)
+  if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+  if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+  if (goal.includes('发一条开场') || isFinalAsk(goal)) return { ok: true, text: postReply, status: 'ok' }
+  if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
+  return { ok: false, code: 'timeout' }
+}
+
+const groupOpsOf = (goals: readonly { goal: string }[], marker: string): string[] =>
+  goals.filter((entry) => entry.goal.includes(marker)).map((entry) => entry.goal)
+
+describe('一帖一群：一个单号一个群，不碰别人的群、不碰旧群（2026-12-12）', () => {
+  it('两个不同 requestKey、同标题、同一分钟：建两个群、群名不同，各自只在自己群里开场', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const first = context(['能：快讯'], { requestKey: 'liuyao-post-a' }, echoGroupName)
+    await createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })(first.ctx as never)
+    const second = context(['能：快讯'], { requestKey: 'liuyao-post-b' }, echoGroupName)
+    await createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })(second.ctx as never)
+
+    const created = [...groupOpsOf(first.askedOther, '请建一个群聊'), ...groupOpsOf(second.askedOther, '请建一个群聊')]
+    expect(created).toHaveLength(2)
+    const firstName = /群名「([^」]+)」/u.exec(created[0]!)![1]
+    const secondName = /群名「([^」]+)」/u.exec(created[1]!)![1]
+    expect(secondName).not.toBe(firstName)
+    expect(secondName.startsWith(firstName)).toBe(true)
+    // 名字带时分；撞了加数字指纹（两位数字，不是英文长串、不是 requestKey 原文）。
+    expect(firstName).toMatch(/\d{2}:\d{2}$/u)
+    expect(secondName).toMatch(/-\d{2}$/u)
+    for (const name of [firstName, secondName]) expect(name).not.toContain('liuyao')
+    // 公告与开场各只发自己的群：两条公告、两条开场，且分别点名各自的群。
+    const notices = [...groupOpsOf(first.askedOther, '群公告设为'), ...groupOpsOf(second.askedOther, '群公告设为')]
+    const kickoffs = [...groupOpsOf(first.askedOther, '发一条开场'), ...groupOpsOf(second.askedOther, '发一条开场')]
+    expect(notices).toHaveLength(2)
+    expect(kickoffs).toHaveLength(2)
+    expect(notices[0]).toContain(firstName)
+    expect(notices[1]).toContain(secondName)
+    // 各自的群：第二条开场点名第二个群（第二个名字以第一个为前缀，所以只断「点名了谁」）。
+    expect(kickoffs[0]).toContain(`群「${firstName}」`)
+    expect(kickoffs[1]).toContain(`群「${secondName}」`)
+    expect([...board.listGroupNames()].sort()).toEqual([firstName, secondName].sort())
+  })
+
+  it('同一 requestKey 重放：只建一个群、名字不变，不再发公告与开场', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const first = context(['能：快讯'], {}, echoGroupName)
+    await createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })(first.ctx as never)
+    const second = context(['能：快讯'], {}, echoGroupName)
+    await createPostWorkflow({ workLog, board, now: () => 2_000, quotaWaitMs: 1 })(second.ctx as never)
+    expect(groupOpsOf(first.askedOther, '请建一个群聊')).toHaveLength(1)
+    expect(groupOpsOf(second.askedOther, '请建一个群聊')).toHaveLength(0)
+    expect(groupOpsOf(second.askedOther, '群公告设为')).toHaveLength(0)
+    expect(groupOpsOf(second.askedOther, '发一条开场')).toHaveLength(0)
+  })
+
+  it('旧命名群（一帖·…）不复用：不往里发公告与开场，另建新群并记下新名字', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    board.createPost({ id: 'liuyao-post-1', originKind: 'news', groupName: '一帖·liuyao-post-old', now: 500 })
+    board.appendVersion({
+      postId: 'liuyao-post-1', version: 1, title: '旧稿', bodyJson: '{}', bodyText: '旧稿正文',
+      contentHash: 'hash-old', origin: 'writer', editor: 'writer'
+    })
+    const run = context(['能：快讯'], {}, echoGroupName)
+    await createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+
+    // 老群一个字不碰：没有任何请求点名「一帖·…」。
+    expect(run.askedOther.some((entry) => entry.goal.includes('一帖·'))).toBe(false)
+    const created = groupOpsOf(run.askedOther, '请建一个群聊')
+    expect(created).toHaveLength(1)
+    const newName = /群名「([^」]+)」/u.exec(created[0]!)![1]
+    expect(newName.startsWith('写帖·')).toBe(true)
+    // 记录跟着换到新群（旧群不进任何新请求）。
+    expect(board.getPost('liuyao-post-1')!.groupName).toBe(newName)
+  })
+})
+
+describe('群里结论要进通知（2026-12-12：手机别只收到「没取到」）', () => {
+  it('驳回：手机那条带「群里结论：驳回：…」，殿上摘要也带', async () => {
+    const { database, workLog } = seeded()
+    const { board } = seededBoard()
+    const rejectWithVerdict = (goal: string): OtherReply => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      return { ok: true, text: '<结论>驳回：素材里没有 NVDA 的价格读数，链到币没有一环</结论>\n没有稿', status: 'ok' }
+    }
+    const run = context(['能：快讯'], {}, rejectWithVerdict)
+    await createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+
+    expect(run.delivered).toHaveLength(0)
+    expect(run.reported).toHaveLength(1)
+    expect(run.reported[0]!.code).toBe('incomplete')
+    expect(run.reported[0]!.detail).toContain('群里结论：驳回：素材里没有 NVDA 的价格读数')
+    expect(run.reported[0]!.detail).toContain('稿在群里')
+    const summary = JSON.parse(String((database.prepare('select payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>).payload_json)).summary as string
+    expect(summary).toContain('群里结论：驳回：素材里没有 NVDA 的价格读数')
+  })
+
+  it('结论没交：通知里写「结论未交」，照样报没出稿', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const silent = (goal: string): OtherReply => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      return { ok: true, text: '没有稿', status: 'ok' }
+    }
+    const run = context(['能：快讯'], {}, silent)
+    await createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.reported[0]!.detail).toContain('群里结论：结论未交')
+  })
+
+  it('成功一单：正文就是稿子，不带结论块', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const withVerdict = (goal: string): OtherReply => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      return { ok: true, text: `<结论>完成</结论>\n${postReply}`, status: 'ok' }
+    }
+    const run = context(['能：快讯'], {}, withVerdict)
+    await createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.delivered).toHaveLength(1)
+    expect(run.delivered[0]!.text).toBe(postText)
+    expect(run.delivered[0]!.text).not.toContain('结论')
+  })
+})
