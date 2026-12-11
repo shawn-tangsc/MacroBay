@@ -122,8 +122,11 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
       // 防的是我们又把「只有祖师爷能派」这条限制写回去。
       expect(plan.instructions, `${plan.id} 出现了派活禁令`).not.toContain('不许调用')
       expect(plan.instructions, `${plan.id} 出现了派活禁令`).not.toContain('禁止调用')
-      // 暂时也不给它们写用法：等真要用时那只再写。
-      expect(plan.instructions, `${plan.id} 提前写了派活用法`).not.toContain('mcp__macrobay__ask_bot')
+      // 2026-12-12 用户定调「完成的 bot 自己推动」：派活用法必须写进常识——
+      // 只写「交给那一块最清楚的角色」，工具在手它们也不会用（@ 空动作那次就是这么错的）。
+      expect(plan.instructions, `${plan.id} 没写派活用法`).toContain('delegate_work')
+      // 留痕产出那条路（ask_bot + workflow）仍不写进角色：那是工作流/祖师爷的事。
+      expect(plan.instructions, `${plan.id} 写了 ask_bot 用法`).not.toContain('mcp__macrobay__ask_bot')
     }
     // 祖师爷那边点名的是老路（2026-12-10 回退决定），不是 ask_bot 的用法。
     const channel = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })

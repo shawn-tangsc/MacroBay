@@ -141,17 +141,21 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).toContain('没有「过」这个字，不许调用发布工具')
   })
 
-  it('星型交接：公告与开场都不许再让人「@ 下一位」（bot 的 @ 只显示、叫不醒人）', () => {
+  it('交接＝delegate_work 真派活 ＋ 群里 @ 给人看；不许只有显示作用', () => {
     const kickoff = buildGroupKickoffRequestGoal({ groupName: 'g', requestKey: 'post-x-1', material: '正文：\n一段够长的原文，用来证明开场只放材料。' })
     for (const text of [GROUP_NOTICE, kickoff]) {
       expect(text).not.toContain('@ 下一位')
       expect(text).not.toContain('@下一位')
     }
-    // 角色只管交，点名归管理员。
+    // 两条一起：只 @ 不派活＝没交接；只派活不 @ ＝别人看不见。
+    expect(GROUP_NOTICE).toContain('用 delegate_work 把活派给下一位')
+    expect(GROUP_NOTICE).toContain('只 @ 不派活＝没交接')
+    expect(GROUP_NOTICE).toContain('只派活不 @')
+    expect(GROUP_NOTICE).toContain('两样都要')
     expect(GROUP_NOTICE).toContain('已交：<交了什么>')
-    expect(GROUP_NOTICE).toContain('不要 @ 任何人')
-    expect(GROUP_NOTICE).toContain('叫下一位由管理员做')
-    expect(GROUP_NOTICE).toContain('点名只由管理员做')
+    // 交接链写回公告（不是开场）。
+    expect(GROUP_NOTICE).toContain('交接链（干完的人自己派下一个）')
+    expect(kickoff).not.toContain('交接链')
   })
 
   it('群公告：设公告请求带上公告全文（一处常量），回执只认 NOTICE: 行', () => {

@@ -498,9 +498,10 @@ describe('群回执与开场', () => {
     expect(names).toHaveLength(6)
     expect(GROUP_NOTICE).toContain('本群只为这一单')
     // 群里只有 @ 才会把人叫起来：公告与开场都必须写死交接。
-    // 星型交接（2026-12-12 真机：bot 之间的 @ 只显示、叫不醒人）：角色只说「已交」，点名归管理员。
+    // 交接＝delegate_work 真派活 ＋ 群里 @ 给人看（2026-12-12 用户定调：完成的 bot 自己推动）。
+    expect(GROUP_NOTICE).toContain('用 delegate_work 把活派给下一位')
+    expect(GROUP_NOTICE).toContain('只 @ 不派活＝没交接')
     expect(GROUP_NOTICE).toContain('已交：<交了什么>')
-    expect(GROUP_NOTICE).toContain('叫下一位由管理员做')
     expect(groupName.startsWith('发稿·')).toBe(true)
     // 旧前缀「写帖·」不许再出现在新群名里（2026-12-12 用户改叫「发稿」）。
     expect(groupName).not.toContain('写帖·')
@@ -1374,18 +1375,17 @@ describe('单号可读化（2026-12-12：人看 4 位短号，机器用完整 re
 })
 
 describe('巡检与收口通知（2026-12-12：每次轮询＝一次巡检；退出前告诉群）', () => {
-  it('轮询问句＝派单式巡检：列最近 10 条、判断归谁、该动没动才 @、同一对象 3 分钟一次', () => {
-    const goal = publishPollQuestion('发稿·x 09:30')
-    expect(goal).toContain('现在巡检一次')
-    expect(goal).toContain('最近 10 条')
-    expect(goal).toContain('下一步归谁')
-    expect(goal).toContain('现在就 @ 他')
-    expect(goal).toContain('不许说「该你动了」')
-    expect(goal).toContain('没人该动时**不要 @ 任何人**')
-    // 每轮只能派一个人；同一对象 3 分钟一次；已经开口的不催。
-    expect(goal).toContain('这一轮只能派一个人')
-    expect(goal).toContain('3 分钟一次')
-    expect(goal).toContain('已经开口了 / 正在写 → 不要 @')
+  it('巡检退成兜底：正常推进不点人，只有连续 5 轮没新发言才兜底点一个', () => {
+    const fresh = publishPollQuestion('发稿·x 09:30', 0)
+    expect(fresh).toContain('只读群、回报，不要推人')
+    expect(fresh).toContain('最近 10 条')
+    expect(fresh).toContain('下一步归谁')
+    expect(fresh).toContain('正常推进中：不要 @ 任何人')
+    expect(fresh).not.toContain('现在 @ 最后该动的那个人')
+    const stalled = publishPollQuestion('发稿·x 09:30', 5)
+    expect(stalled).toContain('已经连续 5 轮没有任何新发言')
+    expect(stalled).toContain('现在 @ 最后该动的那个人')
+    expect(stalled).toContain('这一轮只 @ 一个人')
   })
 
   it('工作流不再单独催办：整轮没有 draft-nudge 调用（@ 由巡检负责）', async () => {

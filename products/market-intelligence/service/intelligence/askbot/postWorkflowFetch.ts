@@ -172,6 +172,8 @@ export async function pollForDraft(input: Readonly<{
   let stalled = 0
   /** 期间出现过任何群里发言（含本次之前的）：出现过就不许说「群里没动静」。 */
   let sawChat = false
+  /** 连续「读得到、但没有新发言」的轮数：只有它到 5 轮（≈5 分钟）才允许管理员兜底点名。 */
+  let idleRounds = 0
   /** 总轮数硬顶（防止「空答不计次」把循环变成无限）。 */
   let rounds = 0
   let counted = 0
@@ -185,7 +187,7 @@ export async function pollForDraft(input: Readonly<{
     if (input.overBudget()) break
     attempts += 1
     const begin = input.now()
-    const goal = input.mode === 'publish' ? publishPollQuestion(input.groupName) : draftPollQuestion(input.groupName)
+    const goal = input.mode === 'publish' ? publishPollQuestion(input.groupName, idleRounds) : draftPollQuestion(input.groupName)
     let replied = await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
     if (!replied.ok && replied.code === 'quota-exceeded') {
       // 撞配额＝限速，不是失败：等一个窗口再问同一次，不抬限额。
@@ -256,8 +258,11 @@ export async function pollForDraft(input: Readonly<{
     if (!cardOk) cardLines.push(...said)
     if (said.length > 0) {
       sawChat = true
+      idleRounds = 0
       chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) }))
       lastChatLine = said.at(-1)
+    } else {
+      idleRounds += 1
     }
     // 群里有发言、宿主却说「暂无其他回应」→ 读群失准，只留证据，不判死。
     if (said.length > 0 && /暂无(其他)?回应|没有(其他)?回应|还没人说话/u.test(lastText)) {
