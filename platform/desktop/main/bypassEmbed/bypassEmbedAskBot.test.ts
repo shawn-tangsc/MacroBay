@@ -121,22 +121,26 @@ describe('取证：名字解析到谁、发给谁、DSH 为什么失败（2026-1
     })
   })
 
-  it('askOther 与 ask 共用目标配额：同一目标 60 秒第 4 次回 quota-exceeded', async () => {
+  it('askOther 与 ask 共用目标配额：同一目标到 60 秒上限就回 quota-exceeded', async () => {
     resetAskBotWorkflowsForTest()
     const seen: string[] = []
+    const total = ASK_BOT_TARGET_LIMIT
     registerAskBotWorkflow('fanout', async (context) => {
-      for (let index = 0; index < 4; index += 1) {
+      for (let index = 0; index < total; index += 1) {
         const outcome = await context.askOther({ botName: '戌狗 · 合约赌坊', goal: `第${index + 1}段` })
         seen.push(outcome.ok ? `ok:${outcome.status}` : `fail:${outcome.code}`)
       }
     })
     const h = harness()
-    // 外层目标是巳蛇，内层要戌狗：两只不同，配额只算目标那三只（巳蛇那次不吃戌狗的额度）。
-    await h.askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '派四段', workflow: 'fanout', requestKey: 'r-fanout' })
-    // 工作流是受理即返回的，等它跑完那四次调用。
-    for (let spin = 0; spin < 50 && seen.length < 4; spin += 1) await new Promise((resolve) => setTimeout(resolve, 2))
-    // 目标配额是 3 次/60 秒：前三次成功，第 4 次被同一道闸挡住——askOther 没有绕过它。
-    expect(seen).toEqual(['ok:ok', 'ok:ok', 'ok:ok', 'fail:quota-exceeded'])
+    // 外层目标是巳蛇，内层要戌狗：两只不同，配额只算目标那只（巳蛇那次不吃戌狗的额度）。
+    await h.askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '派多段', workflow: 'fanout', requestKey: 'r-fanout' })
+    // 工作流是受理即返回的，等它跑完这些调用。
+    for (let spin = 0; spin < 200 && seen.length < total; spin += 1) await new Promise((resolve) => setTimeout(resolve, 2))
+    // 上限内 askOther 全部放行；配额用满后，**同一个实例上的 ask 入口**立刻被同一道闸挡住——
+    // 两份入口共用一份桶（上限由常量给，不写死次数）。
+    expect(seen).toEqual(Array.from({ length: ASK_BOT_TARGET_LIMIT }, () => 'ok:ok'))
+    await expect(h.askBot.ask({ botName: '戌狗 · 合约赌坊', goal: '额度用满后再来一段' }))
+      .resolves.toMatchObject({ ok: false, failure: { code: 'quota-exceeded' } })
   })
 
   it('ask-bot-invoked 记 workflow 与目标；失败再记 ask-bot-invoke-failed，DSH 原文不截断', async () => {

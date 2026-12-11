@@ -15,5 +15,13 @@ export const CHANNEL_FIRST_RESPONSE_MS = 60_000
 export const ASK_BOT_GOAL_LIMIT = 4_000
 export const ASK_BOT_IDEMPOTENCY_WINDOW_MS = 10 * 60_000
 export const ASK_BOT_TARGET_WINDOW_MS = 60_000
-export const ASK_BOT_TARGET_LIMIT = 3
+/**
+ * 同一目标 60 秒内的派活上限（2026-12-12 用户定「一任务一群」后由 3 放宽到 12）。
+ *
+ * 放宽的理由不是图方便：一次手动「补今天缺的」可能有 9~10 条，每条各要一次建群请求；
+ * 3 会让第 4 条起全部 `quota-exceeded`，「一任务一群」就成了空话。
+ * 12 仍能挡住跑飞（正常一天也就手动触发几次），不放成无限。
+ * **只改这个数**：窗口（`ASK_BOT_TARGET_WINDOW_MS`）、防环与频道回合配额一个都不动。
+ */
+export const ASK_BOT_TARGET_LIMIT = 12
 export const ASK_BOT_DERIVED_LIMIT = 3

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createAskBot } from './bypassEmbed/bypassEmbedAskBot'
+import { ASK_BOT_TARGET_LIMIT, createAskBot } from './bypassEmbed/bypassEmbedAskBot'
 import type { AskBotInvocationResult } from './bypassEmbed/bypassEmbedAskBot'
 import { platformAskBotOf, resetPlatformAskBotForTest, setPlatformAskBotForTest } from './composition/askBotPlatformTool'
 import { composeProductAgentPlatformDeps } from './productAgentPlatformWiring'
@@ -84,14 +84,15 @@ describe('产品侧 askOtherBot：同一实例、根调用、配额照旧', () =
     })
     const deps = install(askBot)
     const outcomes = []
-    for (let index = 0; index < 4; index += 1) {
+    const total = ASK_BOT_TARGET_LIMIT + 1
+    for (let index = 0; index < total; index += 1) {
       outcomes.push(await deps.askOtherBot!({ botName: '小道童一卦', goal: `建群 ${index + 1}` }))
     }
-    // 前三次放行：产品进程没有频道回合，不撞 chain-too-deep、也不被当成嵌套；
-    // 第四次撞的是**目标配额**（同一只 60 秒 3 次）——说明用的是实例那一份闸，没有另开桶。
-    expect(outcomes.slice(0, 3).every((outcome) => outcome.ok)).toBe(true)
-    expect(outcomes[3]).toEqual({ ok: false, code: 'quota-exceeded' })
-    expect(calls).toHaveLength(3)
+    // 上限内全部放行：产品进程没有频道回合，不撞 chain-too-deep、也不被当成嵌套；
+    // 第 total 次撞的是**目标配额**（同一只 60 秒 ASK_BOT_TARGET_LIMIT 次）——用的是实例那一份闸，没有另开桶。
+    expect(outcomes.slice(0, ASK_BOT_TARGET_LIMIT).every((outcome) => outcome.ok)).toBe(true)
+    expect(outcomes[ASK_BOT_TARGET_LIMIT]).toEqual({ ok: false, code: 'quota-exceeded' })
+    expect(calls).toHaveLength(ASK_BOT_TARGET_LIMIT)
   })
 
   it('40 秒窗口内没答完（pending）：不把「已派出」那句当答案，回 status=timeout', async () => {
