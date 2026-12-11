@@ -48,6 +48,10 @@ export type DraftPollOutcome = Readonly<{
   reviewPassedOk: boolean
   /** 开工卡交齐（CARD:ok）。 */
   cardOk: boolean
+  /** 交卡之前群里的发言（＝开工卡的原文来源）。 */
+  cardLines: readonly string[]
+  /** 审稿结论：有没有 PASS:ok、群里的结论原文。 */
+  review: Readonly<{ passed: boolean; conclusion?: string }>
   /** 第 3 次轮询仍没交卡 → 收口用。 */
   cardMissing: boolean
   /** 群里的逐条发言（每轮 CHAT 段按顺序累积；只用于留痕，不参与判断）。 */
@@ -98,6 +102,7 @@ export async function pollForDraft(input: Readonly<{
   let reviewPassedOk = input.initialText !== undefined && parsePassOk(input.initialText)
   let cardOk = input.initialText !== undefined && parseCardOk(input.initialText)
   let cardMissing = false
+  const cardLines: string[] = []
 
   const finish = (draft?: string): DraftPollOutcome => {
     const refusal = conclusion !== undefined && conclusion.startsWith('驳回：')
@@ -113,6 +118,8 @@ export async function pollForDraft(input: Readonly<{
       reviewPassed,
       reviewPassedOk,
       cardOk,
+      cardLines: Object.freeze(cardLines),
+      review: Object.freeze({ passed: reviewPassedOk, ...(conclusion === undefined ? {} : { conclusion }) }),
       cardMissing,
       chat,
       sawSpeaker: lastSpeaker !== undefined,
@@ -172,6 +179,7 @@ export async function pollForDraft(input: Readonly<{
     if (said.some((line) => /申猴|重点舆情|你自己说了算|据 ChainCatcher/u.test(line))) {
       console.warn(JSON.stringify({ marker: 'brief-overreach', requestKey: input.requestKey ?? '', attempt: attempts }))
     }
+    if (!cardOk) cardLines.push(...said)
     if (said.length > 0) chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) }))
     lastSpeaker = parseLastSpeaker(lastText) ?? lastSpeaker
     conclusion = parseGroupConclusion(lastText) ?? conclusion

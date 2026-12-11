@@ -35,7 +35,6 @@ export type PostWorkflowOutcome =
 /** Q0 重问 1 ＋ Q0.5 版面重问 1 ＋ Q1–Q6 各 2 ＋ Q7 重问 1 ＋ Q8 1 ＝ 19（上限，成功一次通常 10 问）。 */
 export const POST_WORKFLOW_MAX_ASKS = 13
 
-// 提示词与解析器搬到 postWorkflowPrompts（主文件只留编排）；这里再导出，调用方 import 不变。
 import {
   GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupConclusion,
   parseGroupState, withContext
@@ -69,8 +68,8 @@ export type PublishBoardRecorder = Readonly<{
   listGroupNames?: () => readonly string[]
   /** 本单换群名：重放遇到旧命名群（一帖·…）时另建新群，旧群一个字节不动。 */
   setGroupName?: (postId: string, groupName: string) => void
-  /** 把群里逐条发言补进这一版（工具先写三表，这里后补留痕）。 */
-  setVersionGroupChat?: (postId: string, version: number, groupChat: readonly unknown[]) => void
+  /** 把留痕三段补进这一版（工具先写三表，这里后补）。 */
+  setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void
   appendAttempt: (input: Readonly<{
     postId: string
     version: number
@@ -415,7 +414,11 @@ export function createPostWorkflow(input: Readonly<{
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
-      if (fetched.chat.length > 0) input.board?.setVersionGroupChat?.(context.requestKey, 1, fetched.chat)
+      input.board?.setVersionTraces?.(context.requestKey, 1, {
+        ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
+        ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
+        groupReview: fetched.review
+      })
       writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at })
       logCost()
       stopWatchdog()
