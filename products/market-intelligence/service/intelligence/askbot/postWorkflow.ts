@@ -17,13 +17,8 @@ import type { WorkLogStore } from '../store/workLogStore'
 
 /**
  * 巳蛇发帖台（§13.3，产品侧工作流）：**初判 → 建群＋公告＋开场 → 等群里交定稿 → 投递 → 解散**。
- *
- * 2026-12-11 结构改（用户「一步到位」）：真机证明群里能自己写完（候选→选→写→审改→定稿，约 4 分钟），
- * 所以工作流不再在私聊里问五问——那四问（候选／选观点／写手六段／审稿核数）在群里自然发生，
- * 工作流只负责：判能不能写、把群开起来、等定稿、投出去、收尾。
- *
- * 边界：驳回零投递；超长照发不截断（记录 `overLength:true`）；写库失败只记日志、不重投；
- * 同 `requestKey` 重放不新增；正文末尾没有任何署名（系统也不追加）。
+ * 2026-12-11 结构改：群里能自己写完（候选→选→写→审改→定稿约 4 分钟），工作流只判能不能写、把群开起来、等定稿、投出去、收尾。
+ * 边界：驳回零投递；超长照发不截断；写库失败只记日志、不重投；同 requestKey 重放不新增；正文无署名。
  */
 export const POST_FAILURE_CODES = ['incomplete', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
 export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
@@ -410,6 +405,10 @@ export function createPostWorkflow(input: Readonly<{
       return
     }
     if (selfPublish && fetched.published === true) {
+      // 手机第一行必须是群里那篇的第一行（2026-12-12 真机：标题丢了）。拿得到群里的稿就逐字比一次。
+      const published = publishedResultOf(context.requestKey)
+      const groupTitle = fetched.draft === undefined ? undefined : (fetched.draft.split('\n')[0] ?? '').trim()
+      if (published !== undefined && groupTitle !== undefined && groupTitle !== published.title) console.warn(JSON.stringify({ marker: 'title-mismatch', requestKey: context.requestKey }))
       if (groupNameForCleanup !== undefined) input.board?.setGroupName?.(context.requestKey, groupNameForCleanup) // post 行建好后才补群名（建群那一刻是 UPDATE 0 行）
       const done = publishedResultOf(context.requestKey)
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })

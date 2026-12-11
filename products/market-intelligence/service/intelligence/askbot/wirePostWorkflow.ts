@@ -38,7 +38,8 @@ export function wirePostWorkflow(input: Readonly<{
   // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）。
   setPublishChannelPostRecordHook((record) => {
     if (board === undefined) return
-    const title = (record.body.split('\n')[0] ?? '').trim()
+    // 标题与正文分列存（2026-12-12 真机：标题在投递时丢了，记录里也要能分开查）。
+    const title = record.title
     board.createPost({ id: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
     board.appendVersion({
       postId: record.requestKey, version: 1, title,
