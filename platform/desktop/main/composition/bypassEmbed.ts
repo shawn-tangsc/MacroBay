@@ -28,6 +28,7 @@ import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
 import { readRosterMap, sessionDirBytes, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { createDshBotPost } from '../bypassEmbed/bypassEmbedDsBotPost'
+import { checkStaleWorkAfterChannelTurn, checkStaleWorkOnStartup } from './staleWorkWiring'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
 import { formatShellInstant } from '../../../ui/time/shellTimeFormat'
@@ -111,8 +112,7 @@ export function createBypassEmbedComposition(input: {
     revealApiKey: input.revealApiKey
   })
 
-  // 观潮的平台能力给 chief 用：一台 MCP 服务，清单一处装配（见 bypassMcpToolsProvider）。
-  // 起停跟子进程同生共死——它不点这一页就一个服务也没有。
+  // 观潮的平台能力给 chief 用：一台 MCP 服务，清单一处装配；起停跟子进程同生共死（不点这一页就没有服务）。
   const mcp = createBypassMcpToolsProvider({
     log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
     line: (line) => { getPlatformLog().log('warn', 'bypass-embed.mcp', { line }) },
@@ -138,9 +138,8 @@ export function createBypassEmbedComposition(input: {
       const network = await input.getNetworkSettings()
   return { decision, bypassRules: network.proxyBypassRules }
     },
-    // 技能的来源目录：打包后读 `resourcesPath/skills/product`（由 electron-builder 的 extraResources
-    // 拷进去），开发期读仓库路径。两处都没有时记一条具名 warn，**不许静默不挂**——
-    // 2026-12-06 用户问「新用户装上是不是默认有技能」时才发现：原来只读 cwd，装完一个技能都读不到。
+    // 技能来源目录：打包后读 resourcesPath/skills/product、开发期读仓库路径；两处都没有记具名 warn，不许静默不挂
+    // （2026-12-06：原来只读 cwd，装完一个技能都读不到）。
     ...productSkills,
     // 共用写法：不由平台 import 产品代码（分层规矩），改由构建期脚本 `generate-analyst-shared-writing`
     // 用产品那个唯一来源渲染成文件，这里读文件；文件不在就返回 undefined，预置整块不写并留具名日志。
@@ -177,6 +176,7 @@ export function createBypassEmbedComposition(input: {
       })
       // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
       triggerSelfCheck()
+      checkStaleWorkOnStartup((event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}))
       // 能力项那条路已撤：`ask_bot` 并进产品那台 MCP 服务（用户 2026-12-10 拍板）。
       // 这里只留一行说明工具的落点，避免有人再去能力项或第二台上找。
       getPlatformLog().log('info', 'bypass-embed.ask-bot-in-macrobay-mcp', { tool: 'ask_bot' })
@@ -184,7 +184,6 @@ export function createBypassEmbedComposition(input: {
     onStartupNoticeFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })
     },
-    // 团队形态默认关：只有显式打开才写 ds-bot 的出厂配置与花名册（见 bypassEmbedDsBot 注释）。
     dsBotEnabled: dsBotPresetEnabled(globalThis.process.env),
     // 安装包里的落点在 Resources 下；**开发期**没有那层，用仓库里 stage 出来的同一份
     // （`pnpm stage:bypass-dsbot` 的产物）。两条路径指向的包结构一致，只是根不同。
@@ -293,10 +292,10 @@ export function createBypassEmbedComposition(input: {
   const ensureDshRunning = createBypassEmbedDshEndpoint({ ensureProcess: ensureRunning, onFirstReady: triggerSelfCheck })
 
       // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞，不会起第二个进程）。
-  // **安全闸默认关闭**：受限工具集还没有实现（DSH 侧按会话给工具集这件事未落），
-  // 所以 isRestrictedToolsEnforced 先恒为 false → 端口会以 tools-unrestricted 拒绝。
+  // 安全闸默认关闭：受限工具集未实现（DSH 侧按会话给工具集未落），isRestrictedToolsEnforced 恒 false → 端口以 tools-unrestricted 拒绝。
   // 等适配器层落地受限工具集后，把这一行换成它的判断即可，其余不用动。
   installChannelAnswerSource({
+    afterTurn: () => checkStaleWorkAfterChannelTurn((event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})),
     ensureChild: async () => {
       // 与日报共用同一个「按需拉起」：起过的直接复用，不在这里另起一份状态机。
       const outcome = await ensureRunning()

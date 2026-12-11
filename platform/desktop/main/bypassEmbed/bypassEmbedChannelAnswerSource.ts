@@ -63,7 +63,7 @@ export function getChannelAnswerSource(): ChannelAnswerSource | null {
   return source
 }
 
-export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps): ChannelAnswerSource {
+export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps & { afterTurn?: () => void }): ChannelAnswerSource {
   const chat = createDsBotChat({
     ensureChild: deps.ensureChild,
     readBots: async () => readBotsForRoster(deps.dshHome),
@@ -74,7 +74,14 @@ export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps): Chann
     ...(deps.restrictedTools === undefined ? {} : { restrictedTools: deps.restrictedTools }),
     ...(deps.log === undefined ? {} : { log: deps.log })
   })
-  source = { sendToDsBot: chat.sendToDsBot }
+  source = {
+    sendToDsBot: async (input) => {
+      const result = await chat.sendToDsBot(input)
+      // 频道回合后顺手看一眼死账（≥1 小时一次；没有就什么都不发）。失败不影响这次应答。
+      try { deps.afterTurn?.() } catch { /* 叫醒失败不是事实，下一次还有人说话 */ }
+      return result
+    }
+  }
   return source
 }
 

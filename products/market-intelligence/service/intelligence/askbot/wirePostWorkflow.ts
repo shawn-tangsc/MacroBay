@@ -8,6 +8,8 @@ import type { WorkLogStore } from '../store/workLogStore'
 import { createPostWorkflow } from './postWorkflow'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/composition/updateWorkStatusTool'
+import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
+import { findStaleWorkRows, staleWorkGoalOf } from './staleWorkSweep'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
@@ -30,7 +32,7 @@ export function createPublishBoardStoreIfAvailable(dataDir: string, log?: LogFn)
 /** 注册发帖工作流（`post`）：没有它，祖师爷带 `workflow=post` 的调用走不到受理路径。 */
 export function wirePostWorkflow(input: Readonly<{
   register: (name: string, workflow: AskBotWorkflow) => void
-  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail'>
+  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list'>
   dataDir: string
   log?: LogFn
   /** 任务群登记（第 1 段）：不注入就不登记。 */
@@ -53,6 +55,11 @@ export function wirePostWorkflow(input: Readonly<{
       postId: record.requestKey, version: 1, attemptedAt: record.at,
       channelId: 'channel:enabled-targets', result: record.status === 'sent' ? 'sent' : 'unconfirmed', attemptNo: 1
     })
+  })
+  // 死账触发点的只读那一半（产品读账；没有死账就返回 count 0，调用方不会叫模型）。
+  setStaleWorkReader(() => {
+    const rows = findStaleWorkRows({ workLog: input.workLog, ...(board === undefined ? {} : { board }), now: Date.now() })
+    return { count: rows.length, goal: staleWorkGoalOf(rows) }
   })
   // 祖师爷的「写终态」端口（2026-12-12 用户定：光会说不行，得能改状态）：
   // 只许终态、必须带证据（工具侧校验）；同 workKey 同终态重复调用不新增行。
