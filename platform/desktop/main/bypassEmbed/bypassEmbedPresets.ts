@@ -219,14 +219,9 @@ export function buildPresetBlock(input: {
   lines.push('        plugins:')
   lines.push(...restrictedToolLines())
 
-  // 压缩阈值（2026-12-12 用户定：默认 0.8 太靠后，631KB 在压之前把请求体撑坏）。
-  // 挂在 profile 级：dsh-base 在同一个 profile 里挂 compaction-basic，所有会话共享这份配置。
+  // 压缩阈值回默认（2026-12-12 用户对照实验：先把 0.5 那组还原，别让变量混在一起）。
+  // 只挂插件、不写 config：阈值走 compaction-basic 自己的默认（0.8）。
   lines.push('- id: compaction-basic')
-  lines.push('  config:')
-  lines.push('    thresholdRatio: 0.5')
-  lines.push('    headroomTokens: 65536')
-  lines.push('    compactionRetries: 1')
-  lines.push('    maxTokens: 131072')
   lines.push(PRESET_BLOCK_END)
   return `${lines.join('\n')}\n`
 }

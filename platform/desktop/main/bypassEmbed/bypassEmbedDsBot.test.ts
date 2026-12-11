@@ -50,11 +50,10 @@ describe('ds-bot 出厂策略：「整块替换」的坑（谁只写一个键就
     expect(block).toMatch(/- id: bot\n {2}config:/)
   })
 
-  it('分段的检查线由我们定：checkRatio 0.5（ds-bot 默认 0.8 太靠后）', () => {
-    // 2026-12-12 真机：338 条未分段 → 请求体 616KB 被上游切在 \u 转义中间 → JSON 坏。
+  it('换段检查线不写死：走 ds-bot 默认 0.8（2026-12-12 对照实验先还原）', () => {
     // ds-bot 的换段检查线 = 可用窗口 × checkRatio（parts.js / steward.js），默认 0.8。
     const block = buildPolicyBlock()
-    expect(block).toContain('checkRatio: 0.5')
+    expect(block).not.toContain('checkRatio')
   })
 })
 
