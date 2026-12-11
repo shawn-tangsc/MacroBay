@@ -22,6 +22,8 @@ export type AnalysisWorkLogReading = Readonly<{
 
 export type AnalysisWorkLogInput = Readonly<{
   moduleId?: string | null
+  /** 本次运行的触发键：靠它分辨「费率反转 / 费率」「强平嫌疑 / 持仓」这两对事件词。 */
+  triggerKey?: string | null
   /** 运行结论里的那两句；没有就不拼。 */
   conclusion?: Readonly<{ summary?: string | null; suggested?: string | null; avoid?: string | null }>
   readings: readonly AnalysisWorkLogReading[]
@@ -49,9 +51,11 @@ function fundingContent(input: AnalysisWorkLogInput): AnalysisWorkLogContent {
   const rate = Number(latest.value)
   if (!Number.isFinite(rate)) return unavailable('这次没有读到资金费率读数。')
   const asset = assetOf(latest.subject)
-  const object = `${asset} 永续 · 费率 ${signedPercent(rate)}`
+  // 事件词闭集（产品经理 2026-12-11）：反转是**事件名**，不是「费率」换个说法——少了它读者读不出「反了」。
+  const flipped = (input.triggerKey ?? '').includes('funding-sign-flip')
+  const object = `${asset} ${flipped ? '费率反转' : '费率'} ${signedPercent(rate)}`
   const first = rate > 0 ? '正费率：多头付给空头' : rate < 0 ? '负费率：空头付给多头' : '费率为 0：两边都不付'
-  return compose({ object, first, conclusion: input.conclusion })
+  return compose({ object, first, conclusion: input.conclusion, verifyAt: '驾驶舱「成本」段' })
 }
 
 /** 持仓：对象是「币种 永续 · 持仓 X 亿美元（±x.x%）」；摘要先答在加还是在减。 */
@@ -61,14 +65,18 @@ function openInterestContent(input: AnalysisWorkLogInput): AnalysisWorkLogConten
   if (notional === undefined && change === undefined) return unavailable('这次没有读到持仓读数。')
   const asset = assetOf((notional ?? change)?.subject)
   const pieces: string[] = []
-  if (notional !== undefined && Number.isFinite(Number(notional.value))) pieces.push(`持仓 ${hundredMillion(Number(notional.value))}`)
+  if (notional !== undefined && Number.isFinite(Number(notional.value))) pieces.push(hundredMillion(Number(notional.value)))
   if (change !== undefined && Number.isFinite(Number(change.value))) pieces.push(`${signedPercent(Number(change.value))}`)
-  const object = `${asset} 永续 · ${pieces.join(' ')}`.trim()
+  // 强平嫌疑是事件名、持仓是读数：同一模块两种对象，按本次运行的规则键分辨。
+  const liquidation = (input.triggerKey ?? '').includes('liquidation-proxy')
+  const object = liquidation
+    ? `${asset} 强平嫌疑 ${change === undefined ? '' : signedPercent(Number(change.value))}`.trim()
+    : `${asset} 持仓 ${pieces.join(' ')}`.trim()
   const changeValue = change === undefined ? undefined : Number(change.value)
   const first = changeValue === undefined || !Number.isFinite(changeValue)
     ? '24 小时变化这次没读到'
     : changeValue > 0 ? '24 小时持仓在加' : changeValue < 0 ? '24 小时持仓在减' : '24 小时持仓基本没变'
-  return compose({ object, first, conclusion: input.conclusion })
+  return compose({ object, first, conclusion: input.conclusion, verifyAt: '驾驶舱「持仓」段' })
 }
 
 /** 摘要最多两行：第一行读数结论，第二行结论句或动作；都取不到就写「本次无内容」。 */
@@ -76,23 +84,18 @@ function compose(input: Readonly<{
   object: string
   first: string
   conclusion?: AnalysisWorkLogInput['conclusion']
+  /** 读者自己核对的入口（产品经理 2026-12-11：第二行只写「可去哪核对」，不写建议）。 */
+  verifyAt?: string
 }>): AnalysisWorkLogContent {
   const lines = [input.first]
-  // 第二行优先给**动作**（Chief 的原话：持仓含义、能做的动作）；没有动作才退回结论句。
-  const second = actionOf(input.conclusion)
-    ?? sentenceOf(input.conclusion?.summary)
+  const second = input.verifyAt === undefined
+    ? sentenceOf(input.conclusion?.summary)
+    : `可去${input.verifyAt}核对`
   if (second !== undefined) lines.push(second)
   return Object.freeze({
     titleParams: Object.freeze({ object: input.object }),
     payload: Object.freeze({ summary: lines.slice(0, 2).join('；') })
   })
-}
-
-function actionOf(conclusion: AnalysisWorkLogInput['conclusion']): string | undefined {
-  const suggested = sentenceOf(conclusion?.suggested)
-  if (suggested !== undefined) return `建议：${suggested}`
-  const avoid = sentenceOf(conclusion?.avoid)
-  return avoid === undefined ? undefined : `避免：${avoid}`
 }
 
 function unavailable(summary: string): AnalysisWorkLogContent {
