@@ -951,6 +951,35 @@ describe('the timeline pages eight nodes at a time', () => {
     await act(async () => viewer.callback([{ isIntersecting: true } as IntersectionObserverEntry], viewer as never))
     expect(rows(container)).toHaveLength(16)
   })
+
+  it('pulls only once per frame even when the sentinel keeps reporting it is visible', async () => {
+    /* 真机 2026-12-10「有分析就卡」：哨兵还在视口里时每次命中都会再拉一页，一帧内连中几次就连翻
+       几页、连着渲染（日志里 `Maximum update depth exceeded`）。闸门在 `useTimelinePull` 里：
+       命中即关、下一帧再开。这条用例断的就是「同一帧里第二次命中不再多拉一页」。 */
+    const viewers: { callback: IntersectionObserverCallback; target?: Element }[] = []
+    class Watching {
+      constructor(callback: IntersectionObserverCallback) { viewers.push({ callback }) }
+      observe(target: Element): void { viewers[viewers.length - 1]!.target = target }
+      disconnect(): void {}
+      unobserve(): void {}
+      takeRecords(): IntersectionObserverEntry[] { return [] }
+    }
+    vi.stubGlobal('IntersectionObserver', Watching)
+    const invoke = vi.fn(async (_product: string, method: string) => method === 'marketAnalysis.listTimeline'
+      ? { schemaVersion: 1, items: Array.from({ length: 40 }, (_, index) => entryAt(index)), nextCursor: null }
+      : { itemId: 'item-1', queued: true })
+    const container = await renderList(invoke)
+
+    expect(rows(container)).toHaveLength(8)
+    const viewer = viewers[viewers.length - 1]!
+    await act(async () => {
+      // 同一帧里连续三次命中：只该拉一页（8 → 16），不是 8 → 32。
+      for (let index = 0; index < 3; index += 1) {
+        viewer.callback([{ isIntersecting: true } as IntersectionObserverEntry], viewer as never)
+      }
+    })
+    expect(rows(container)).toHaveLength(16)
+  })
 })
 
 describe('analysis request refusals', () => {

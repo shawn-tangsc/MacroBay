@@ -14,7 +14,8 @@ import { formatShellTimeOfDay } from '@platform/ui/time/shellTimeFormat'
 import { withDaySeparators } from './analysisTimelineDays'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
-import { analysisTimelinePaging, analysisTimelinePagingPolicy } from './analysisTimelinePaging'
+import { analysisTimelinePaging } from './analysisTimelinePaging'
+import { useTimelinePull } from './useTimelinePull'
 import { groupCaptionFor, timelineSpansGroups } from './analysisTimelineGrouping'
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { conclusionSummaryText, conclusionWithoutDirection, readConclusionDirection } from './analysisConclusionBlocks'
@@ -244,56 +245,13 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
     // 失败明细一挂载就要读失败列（它只有这一页，没有页签可切）。
     if (failedPage) timeline.ensureFailedRuns()
   }, [failedPage])
-  // The pull is a scroll, not a click: the sentinel at the end of the list is watched, and reading
-  // the latest state through a ref keeps one observer alive across the pulls it triggers.
-  const pullTarget = useRef<HTMLDivElement>(null)
-  const revealMoreRef = useRef(revealMore)
-  revealMoreRef.current = revealMore
-  /**
-   * 一次一拉（2026-12-10「有分析就卡」）。
-   *
-   * 哨兵还在视口里时，`revealMore` 每次都会 `setPagesSuccess(+1)`；连着一帧内命中多次就会
-   * 连翻好几页、连着渲染——`Maximum update depth exceeded` 那条日志正是这么打出来的。
-   * 这里把「同帧只拉一次」写进 ref：命中后立即关闸，下一帧再开。**不靠减少分析触发来降 CPU**
-   * （那是把症状让给用户），修的是这里的重复触发本身。
-   */
-  const pullInFlight = useRef(false)
-  /** 频率诊断：一秒钟内被触发超过这个数，就把调用栈打一次（只打一次），供定位自激循环。 */
-  const pullBurst = useRef({ windowStart: 0, count: 0, reported: false })
-  const reportPullBurst = (): void => {
-    const now = Date.now()
-    const burst = pullBurst.current
-    if (now - burst.windowStart > 1_000) { burst.windowStart = now; burst.count = 0; burst.reported = false }
-    burst.count += 1
-    if (burst.count <= 20 || burst.reported) return
-    burst.reported = true
-    console.log(JSON.stringify({
-      marker: 'MI_TIMELINE_PULL_BURST', pullsInWindow: burst.count,
-      stack: new Error('timeline-pull-burst').stack?.split('\n').slice(1, 12).join(' | ')
-    }))
-  }
-  const requestPull = (): void => {
-    if (pullInFlight.current) return
-    // 上一次「加载更多」还没回来就不再要下一页：等它回来自然会把哨兵推下去。
-    if (timeline.state.loading) return
-    pullInFlight.current = true
-    reportPullBurst()
-    revealMoreRef.current()
-    // 下一帧再开闸：同一帧里的多次命中只算一次。（用 `window.setTimeout` 而不是全局 rAF：
-    // 树上有守卫禁止无本地绑定的 `typeof requestAnimationFrame` 引用。）
-    window.setTimeout(() => { pullInFlight.current = false }, 0)
-  }
-  useEffect(() => {
-    const target = pullTarget.current
-    // The button below is the same action for a keyboard: without an observer (or without a sentinel)
-    // nothing is lost, it is simply pressed instead of reached.
-    if (!target || typeof IntersectionObserver !== 'function') return undefined
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) requestPull()
-    }, { rootMargin: `0px 0px ${analysisTimelinePagingPolicy.loadAheadPx}px 0px` })
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [canPull])
+  // 滚动加载：哨兵进入视口就再拉一页。同帧只拉一次的闸门与突发诊断都在 `useTimelinePull` 里
+  // （真机 2026-12-10「有分析就卡」那次的修法），这里只接线。
+  const { pullTarget, requestPull } = useTimelinePull({
+    canPull,
+    loading: timeline.state.loading,
+    revealMore
+  })
 
   /** 一行时间轴节点：两个页签共用这一份，行为与样式一字不改。 */
   const renderEntry = (entry: MarketAnalysisTimelineEntry): React.ReactElement => {
