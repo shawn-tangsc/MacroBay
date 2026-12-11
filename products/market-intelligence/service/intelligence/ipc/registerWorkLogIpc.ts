@@ -20,6 +20,7 @@ export const WORK_LOG_DETAIL_METHOD = WORK_LOG_IPC_METHODS.detail
 export const WORK_LOG_ACTIVITY_METHOD = WORK_LOG_IPC_METHODS.activity
 export const WORK_LOG_STATUS_SUMMARY_METHOD = WORK_LOG_IPC_METHODS.statusSummary
 export const CHANNEL_DISPATCH_DUTY_METHOD = WORK_LOG_IPC_METHODS.channelDispatchDuty
+export const WORK_LOG_COMPLETENESS_METHOD = WORK_LOG_IPC_METHODS.completeness
 
 /** 值班条读口端口：只读，注入平台 ChannelDispatchRunRepository。 */
 export type ChannelDispatchDutyPort = Readonly<{
@@ -75,7 +76,7 @@ export function parseWorkLogListInput(payload: unknown): ParsedList {
   }
 }
 
-export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>, duty?: ChannelDispatchDutyPort): void {
+export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>, duty?: ChannelDispatchDutyPort): void {
   register(WORK_LOG_PRODUCT_ID, WORK_LOG_LIST_METHOD, async (payload) => {
     const parsed = parseWorkLogListInput(payload)
     if (parsed.state === 'conflict') return { state: 'rejected', reasonCode: 'cursor-conflict' }
@@ -116,6 +117,16 @@ export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<
       return { state: 'unavailable', reasonCode: 'activity-unavailable' }
     }
   })
+  // 巡检（只读）：读者问「今天谁没记全」时现查；只报事实，不评价。
+  register(WORK_LOG_PRODUCT_ID, WORK_LOG_COMPLETENESS_METHOD, async (payload) => {
+    const cutoff = typeof (payload as { cutoff?: unknown } | null)?.cutoff === 'string' ? String((payload as { cutoff: string }).cutoff) : undefined
+    try {
+      return { state: 'available', report: workLog.completeness(cutoff === undefined ? {} : { cutoff }) }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'completeness-unavailable' }
+    }
+  })
+
   // 值班条（只读 channel_dispatch_runs）：时区由渲染层按读者设置传进来；读不到回 unavailable，渲染层整条不显示。
   // **方法无条件注册**（2026-12-11）：manifest 基线里有它，少注册一条就是
   // `product-runtime-method-baseline-mismatch`（expected=167 actual=166）——启动即崩。

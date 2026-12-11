@@ -120,6 +120,8 @@ export type WorkLogStore = Readonly<{
    * 十二只都返回：没有行的给 `null`，让界面说「未记录」，不并到「未启用」里。
    */
   statusSummary: () => readonly WorkLogActorStatus[]
+  /** 巡检读口（只读聚合）：按角色算「缺对象/摘要/证据」的条数，cutoff 之前的行只报历史总数。 */
+  completeness: (input?: { cutoff?: string }) => import('./workLogReader').WorkLogCompletenessReport
   /**
    * 殿列表（设计 §6.1）。`afterSeq` 向前追、`beforeSeq` 向后翻，**两个都给就是非法请求**，
    * 抛错不猜；`limit` 上限 100、默认 50。`items` 已按 `work_key` 折叠（同一条链只留最大 seq）。

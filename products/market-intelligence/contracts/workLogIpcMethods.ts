@@ -10,5 +10,7 @@ export const WORK_LOG_IPC_METHODS = Object.freeze({
   activity: 'workLog.activity',
   statusSummary: 'workLog.statusSummary',
   /** 值班条：只读 channel_dispatch_runs 的三个数（与殿列表无关，不占行、不加 actor_key）。 */
-  channelDispatchDuty: 'intelligence.channelDispatchDuty'
+  channelDispatchDuty: 'intelligence.channelDispatchDuty',
+  /** 巡检（只读）：按角色算「缺对象/摘要/证据」的条数。 */
+  completeness: 'workLog.completeness'
 })

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './worklogFacts'
 import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type ZodiacActorKey } from '../../../contracts/workLog'
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 import type { WorkLogStore } from './workLogStore'
@@ -34,6 +35,11 @@ export type WorkLogListItem = Readonly<{
   recordCount?: number
   /** 有规则触发时的简短描述（detailRef.ruleTrigger → 行上的 trigger_rule_id）；没有就不画。 */
   ruleTrigger?: string
+  /**
+   * 写侧给这一行的一句话摘要（`payload_json.summary`，Chief 2026-12-11）：殿上第二行显示。
+   * 旧行没有（`{}`）就不给这个字段——不拿「本次无内容」冒充已经写过。
+   */
+  summary?: string
 }>
 
 export type WorkLogPage = Readonly<{
@@ -61,7 +67,24 @@ export type WorkLogDetail = Readonly<{
   body?: Readonly<{ text: string }>
 }>
 
-export type WorkLogReader = Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary'>
+export type WorkLogCompletenessMiss = 'object' | 'summary' | 'evidence'
+
+/** 巡检读口（用户 2026-12-11）：只报事实——哪只、几条不全、缺哪个字段、抽样 workKey。 */
+export type WorkLogCompletenessActor = Readonly<{
+  actorKey: ZodiacActorKey
+  total: number
+  incomplete: number
+  missing: Readonly<Record<WorkLogCompletenessMiss, number>>
+  samples: readonly string[]
+}>
+
+export type WorkLogCompletenessReport = Readonly<{
+  cutoff: string
+  historical: number
+  byActor: readonly WorkLogCompletenessActor[]
+}>
+
+export type WorkLogReader = Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>
 
 /** 带跨库正文解析装配口的读口（装配根用它把日历库接进来）。 */
 export type WorkLogReaderWithBodyResolver = WorkLogReader & Readonly<{
@@ -107,6 +130,55 @@ export function createWorkLogReader(
   }
 
 
+  /**
+   * 「记录不全」巡检（只读聚合，不判内容好坏）：按角色数「缺对象 / 缺摘要 / 缺证据」的条数。
+   * 判据全从行自身算：对象来自 `title_params.object`、摘要来自 `payload.summary`，
+   * 等于固定占位或空 → 缺；`detail_ref` 为空 → 缺证据。cutoff 之前的行属历史，不进判定，只报总数。
+   */
+  function completeness(input: { cutoff?: string } = {}): WorkLogCompletenessReport {
+    const cutoff = input.cutoff ?? '2026-12-11T09:00:48.000Z'
+    const rows = database.prepare(`
+      select actor_key, work_key, occurred_at, title_params_json, payload_json, detail_ref_json
+        from ${workLogPolicy.table}
+       where seq in (select max(seq) from ${workLogPolicy.table} group by work_key)
+    `).all() as Record<string, unknown>[]
+    const byActor = new Map<string, { total: number; incomplete: number; missing: Record<WorkLogCompletenessMiss, number>; samples: string[] }>()
+    let historical = 0
+    for (const row of rows) {
+      const actorKey = String(row.actor_key)
+      const occurredAt = String(row.occurred_at)
+      if (occurredAt < cutoff) { historical += 1; continue }
+      const entry = byActor.get(actorKey) ?? { total: 0, incomplete: 0, missing: { object: 0, summary: 0, evidence: 0 }, samples: [] }
+      entry.total += 1
+      const titleParams = parseJson(row.title_params_json)
+      const payload = parseJson(row.payload_json)
+      const detailRef = parseJson(row.detail_ref_json)
+      const objectText = typeof titleParams.object === 'string' ? titleParams.object.trim() : ''
+      const summaryText = typeof payload.summary === 'string' ? payload.summary.trim() : ''
+      const missing: WorkLogCompletenessMiss[] = []
+      if (objectText === '' || objectText === WORK_LOG_OBJECT_UNAVAILABLE) missing.push('object')
+      if (summaryText === '' || summaryText === WORK_LOG_SUMMARY_UNAVAILABLE) missing.push('summary')
+      if (Object.keys(detailRef).length === 0) missing.push('evidence')
+      if (missing.length > 0) {
+        entry.incomplete += 1
+        for (const field of missing) entry.missing[field] += 1
+        if (entry.samples.length < 3) entry.samples.push(String(row.work_key))
+      }
+      byActor.set(actorKey, entry)
+    }
+    return Object.freeze({
+      cutoff,
+      historical,
+      byActor: Object.freeze([...byActor.entries()].map(([actorKey, value]) => Object.freeze({
+        actorKey: actorKey as ZodiacActorKey,
+        total: value.total,
+        incomplete: value.incomplete,
+        missing: Object.freeze({ ...value.missing }),
+        samples: Object.freeze([...value.samples])
+      })))
+    })
+  }
+
   const PAGE_DEFAULT_LIMIT = 50
   const PAGE_MAX_LIMIT = 100
 
@@ -127,6 +199,9 @@ export function createWorkLogReader(
 
   function itemOf(row: Record<string, unknown>): WorkLogListItem {
     const detailRef = parseJson(row.detail_ref_json)
+    // 摘要：写侧写在 `payload_json.summary`；空串与旧行的 `{}` 一样当作「没有」。
+    const payload = parseJson(row.payload_json)
+    const summary = typeof payload.summary === 'string' && payload.summary.trim() !== '' ? payload.summary : undefined
     const recordCount = typeof detailRef.records === 'number' ? detailRef.records : undefined
     const ruleTrigger = typeof detailRef.ruleTrigger === 'string' && detailRef.ruleTrigger.trim() !== ''
       ? detailRef.ruleTrigger
@@ -146,7 +221,8 @@ export function createWorkLogReader(
       bodyState: bodyStateOf(detailRef),
       detailRef,
       ...(recordCount === undefined ? {} : { recordCount }),
-      ...(ruleTrigger === undefined ? {} : { ruleTrigger })
+      ...(ruleTrigger === undefined ? {} : { ruleTrigger }),
+      ...(summary === undefined ? {} : { summary })
     })
   }
 
@@ -268,7 +344,7 @@ export function createWorkLogReader(
   }
 
   return Object.freeze({
-    statusSummary, list, detail,
+    statusSummary, completeness, list, detail,
     /** 装配根在拿到两个库之后调它（分析库的殿读口 + 日历库的解读表）。 */
     setInterpretationBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined): void => {
       bodyResolver = resolver
