@@ -158,15 +158,17 @@ describe('宽档右栏（用户 2026-12-01 / 2026-12-11 改口径）', () => {
     expect(root![1]).toMatch(/overflow-y:\s*auto/)
   })
 
-  it('≤1303 抽屉不整幅：宽 = min(max(stage×0.5, 420), 860)，且小于页宽', async () => {
+  it('≤1303 抽屉不整幅：宽 = min(max(stage×0.55, 520), 900)，且小于页宽', async () => {
     for (const width of [748, 960, 1303]) {
       const drawerWidth = drawerWidthFor({ tier: 'full', stageWidth: width })
-      expect(drawerWidth).toBe(Math.min(Math.max(width * 0.5, 420), 860))
+      expect(drawerWidth).toBe(Math.min(Math.max(width * 0.55, 520), 900))
       expect(drawerWidth, `${width} 宽下抽屉等于整幅了`).toBeLessThan(width)
     }
-    // 1303 恰好 651.5（<1303）；748 → 420（<748）；上限 860 在 1720 才可能触发（但 >1303 走右栏）。
-    expect(drawerWidthFor({ tier: 'full', stageWidth: 1303 })).toBe(651.5)
-    expect(drawerWidthFor({ tier: 'full', stageWidth: 1720 })).toBe(860)
+    // 1303 → 716.65；748 → 520；上限 900 在 1720 才触发（但 >1303 走右栏）。
+    expect(drawerWidthFor({ tier: 'full', stageWidth: 1303 })).toBeCloseTo(716.65, 2)
+    expect(drawerWidthFor({ tier: 'full', stageWidth: 1720 })).toBe(900)
+    expect(drawerWidthFor({ tier: 'full', stageWidth: 748 })).toBe(520)
+    expect(drawerWidthFor({ tier: 'full', stageWidth: 960 })).toBe(528)
     const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
     // 该红：改回 100% 即红。
     expect(css).not.toContain(".mi-agent-drawer[data-tier='full'] { width: 100%")
@@ -263,9 +265,9 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(container.querySelector('[data-analysis-drawer-scrim]')).not.toBeNull()
     expect(panes(container).hasAttribute('inert')).toBe(true)
     // 宽度由函数算：半屏、上限 860，**不是整幅**（用户 2026-12-11）。
-    expect(drawerWidthFor({ tier: 'full', stageWidth: 960 })).toBe(480)
+    expect(drawerWidthFor({ tier: 'full', stageWidth: 960 })).toBe(528)
     const css = readCss()
-    expect(css).toContain(".mi-agent-drawer[data-tier='full'] { width: min(max(50%, 420px), 860px); box-shadow: none; }")
+    expect(css).toContain(".mi-agent-drawer[data-tier='full'] { width: min(max(55%, 520px), 900px); box-shadow: none; }")
   })
 
   it('800 档：整幅遮盖（等于切视图），看板 inert、圆钮不渲染', async () => {
@@ -279,7 +281,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // 整幅档盖住整幅、图标栏也 inert：这一档才报 `aria-modal`。
     expect(drawer(container).getAttribute('aria-modal')).toBe('true')
     expect(container.querySelector('.mi-analysis-chat')).toBeNull()
-    expect(readCss()).toContain(".mi-agent-drawer[data-tier='full'] { width: min(max(50%, 420px), 860px); box-shadow: none; }")
+    expect(readCss()).toContain(".mi-agent-drawer[data-tier='full'] { width: min(max(55%, 520px), 900px); box-shadow: none; }")
   })
 
   it('打开抽屉时焦点落到关闭键，把手开着时 inert', async () => {
@@ -345,7 +347,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // 几何判据在样式里：抽屉 `width:100%` 盖满整幅，遮罩 z 比它低（层根 − 2 对 层根）。
     // happy-dom 不算几何，所以这里钉结构：两者都在、抽屉整幅、遮罩更低。
     const css = readCss()
-    expect(css).toContain(".mi-agent-drawer[data-tier='full'] { width: min(max(50%, 420px), 860px); box-shadow: none; }")
+    expect(css).toContain(".mi-agent-drawer[data-tier='full'] { width: min(max(55%, 520px), 900px); box-shadow: none; }")
     expect(css).toMatch(/\.mi-agent-drawer__scrim \{[^}]*z-index: calc\(var\(--mi-layer-base, 994\) \+ var\(--mi-layer-slot\) \* 2\)/u)
     const container = await mountNarrow(748)
     await act(async () => grip(container).click())
@@ -393,10 +395,10 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // 2026-12-11：并排覆盖档退休，阈值与单栏断点同值（1303），不再另造第二个数。
     expect(MARKET_ANALYSIS_DRAWER.sideMinWidth).toBe(MARKET_ANALYSIS_COMPACT_MAX_WIDTH)
     expect(MARKET_ANALYSIS_DRAWER.sideMinWidth).toBe(1303)
-    // 420 与 0.5 在 CSS 与 TS 各写一份，没有守卫就会漂：读样式断言两边相等。
-    expect(ANALYSIS_DRAWER_SIZE.minimum).toBe(420)
-    expect(ANALYSIS_DRAWER_SIZE.ratio).toBe(0.5)
-    expect(css).toContain('--mi-analysis-drawer-width: 420px')
+    // 520 与 0.55 在 CSS 与 TS 各写一份，没有守卫就会漂：读样式断言两边相等。
+    expect(ANALYSIS_DRAWER_SIZE.minimum).toBe(520)
+    expect(ANALYSIS_DRAWER_SIZE.ratio).toBe(0.55)
+    expect(css).toContain('--mi-analysis-drawer-width: 520px')
     expect(css).toContain('width: max(50%, var(--mi-analysis-drawer-width))')
     const container = await mountNarrow(908)
     expect(drawer(container).getAttribute('data-edge')).toBe('right')
@@ -708,10 +710,10 @@ describe('整幅档没有可拖的余量（并排覆盖档退休 2026-12-11）',
     expect(drawerEl(container).style.transform, '指针拖动被接上了（整幅档没有可拖的余量）').toBe('translateX(100%)')
   })
 
-  it('宽度只由函数给：单栏档 = min(max(stage×0.5,420),860)，不是舞台宽', () => {
+  it('宽度只由函数给：单栏档 = min(max(stage×0.55,520),900)，不是舞台宽', () => {
     expect(drawerWidthFor({ tier: 'full', stageWidth: MARKET_ANALYSIS_COMPACT_MAX_WIDTH }))
-      .toBe(Math.min(Math.max(MARKET_ANALYSIS_COMPACT_MAX_WIDTH * 0.5, 420), 860))
-    expect(drawerWidthFor({ tier: 'full', stageWidth: 960 })).toBe(480)
+      .toBe(Math.min(Math.max(MARKET_ANALYSIS_COMPACT_MAX_WIDTH * 0.55, 520), 900))
+    expect(drawerWidthFor({ tier: 'full', stageWidth: 960 })).toBe(528)
     expect(sideDrawerWidth(MARKET_ANALYSIS_COMPACT_MAX_WIDTH))
       .toBe(Math.max(MARKET_ANALYSIS_COMPACT_MAX_WIDTH * ANALYSIS_DRAWER_SIZE.ratio, ANALYSIS_DRAWER_SIZE.minimum))
   })

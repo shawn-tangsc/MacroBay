@@ -173,7 +173,7 @@
   .mi-analysis-agent-workspace { display: none; }
   /* 窄屏时抽屉一次性铺满主区，避免在窄列里再挤出一层可读性问题。 */
   /* 用户 2026-12-11：抽屉不要整幅；与 TS 那侧同一条公式（半屏、上限 860）。 */
-  .mi-agent-drawer { width: min(max(50%, 420px), 860px); box-shadow: none; }
+  .mi-agent-drawer { width: min(max(55%, 520px), 900px); box-shadow: none; }
   .mi-analysis-conclusion-card { margin: 8px; padding: 12px; }
 }
 
@@ -192,7 +192,7 @@
  * 槽位由 `data-layer`（抽屉）/ `data-detail-layer`（详情，挂在布局根上）给，规则里不再出现
  * 第二个数字；新加一层挑一个槽，不必猜自己该写几。
  */
-.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 420px; --mi-layer-base: 994; }
+.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 520px; --mi-layer-base: 994; }
 /* 这一屏所有自绘层的定位参照：整条落在页内容区的左缘（不是视口左缘，那是外壳侧栏）。
    **两档都要**：分析详情挂在布局根上（和 `__panes` 做兄弟，不能进 inert 那一层），它按这里定位；
    宽档只多这一个定位上下文，其它绝对定位的层仍只在窄档渲染，逐像素不变。 */
@@ -211,7 +211,7 @@
 /* 并排档至少半屏（用户 2026-11-24 真机：固定 340 太窄）。窄于 420 就全宽——仍是覆盖，不是挤压。 */
 .mi-agent-drawer[data-tier='side'] { width: max(50%, var(--mi-analysis-drawer-width)); }
 /* 整幅档：盖住整幅，等于切视图（这一档看板不能读）。 */
-.mi-agent-drawer[data-tier='full'] { width: min(max(50%, 420px), 860px); box-shadow: none; }
+.mi-agent-drawer[data-tier='full'] { width: min(max(55%, 520px), 900px); box-shadow: none; }
 .mi-agent-drawer[data-open='false'] { display: none; }
 /* 拖动中：抽屉要看得见、且**不加过渡**（跟手就是 1:1，加过渡就成延迟）。 */
 .mi-agent-drawer[data-drag='true'] { display: flex; }

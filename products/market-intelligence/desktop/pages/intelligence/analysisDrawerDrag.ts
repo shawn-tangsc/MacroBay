@@ -104,7 +104,7 @@ export function snapsOpen(offset: number, width: number): boolean {
  *
  * 跟手 1:1 与吸附线（宽 ÷ 3）都按这个宽度算，所以它必须与样式里那条 `width` 同源。
  */
-export const ANALYSIS_DRAWER_SIZE = { minimum: 420, ratio: 0.5, maximum: 860 } as const
+export const ANALYSIS_DRAWER_SIZE = { minimum: 520, ratio: 0.55, maximum: 900 } as const
 
 /**
  * 并排档的抽屉宽：`max(stage × ratio, minimum)`。**唯一出处**——实现与用例都调它，
