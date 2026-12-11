@@ -16,7 +16,9 @@ import { MACRO_RATES_FACT_METRICS } from '../public-query/macroRatesFactProjecti
  *
  * 三条边界：
  * 1. **一条记录一个指标**：只挑这次运行最主要的那一个，不把几档读数拼成一串；
- * 2. **只用这次运行自己快照里的读数**：读数缺席就写「读数未取到」，不造数、不拿别的快照凑；
+ * 2. **只用这次运行自己快照里的读数**：读数缺席就整块留空、只写 `payload.completeness = 'no-reading'`，
+ *    不造数、不拿别的快照凑，也**不写具名占位串**（架构师 2026-12-11 定：只留空的作者里看不出区别，
+ *    正是 completeness 的用处）；
  * 3. **不给读者讲内部话**：不出现触发字段名（`change10yBp` 那类账本字段）、不出现「规则未记录」
  *    这类原因码——对象与摘要都是读者语言。
  *
@@ -37,15 +39,21 @@ export type DragonWorkLogConclusion = Readonly<{
 }>
 
 export type DragonWorkLogContent = Readonly<{
-  titleParams: Readonly<{ object: string }>
-  payload: Readonly<{ summary: string }>
+  /** 有读数才有对象；读不到就整块留空（不写占位串）。 */
+  titleParams: Readonly<{ object?: string }>
+  /**
+   * 摘要：读数（＋当日变动）一行、这行自己的结论一行，最多两行。
+   * 读数读不到时两样都不写，只写 `completeness = 'no-reading'`——按架构师 2026-12-11 的口径：
+   * **库里不许出现任何具名占位**，只留空的作者里看不出区别，正是 completeness 的用处。
+   */
+  payload: Readonly<{ summary?: string; completeness?: 'no-reading' }>
 }>
 
-/** 读数拿不到时的固定说法：读者一眼看出是「没取到」，不是「没有这次运行」。 */
-const READING_UNAVAILABLE = '读数未取到'
-
-/** 结论拿不到时的固定说法：具名占位，绝不写空串。 */
-const CONCLUSION_UNAVAILABLE = '结论未提供：这次只有读数，没有可抄的结论'
+/** 读不到读数时唯一的写法：对象与摘要都不写，用 completeness 说明原因。 */
+const NO_READING: DragonWorkLogContent = Object.freeze({
+  titleParams: Object.freeze({}),
+  payload: Object.freeze({ completeness: 'no-reading' as const })
+})
 
 /**
  * 美债这四档读数的读者名，顺序就是选择的优先级：先 10 年期（这条线的主指标），
@@ -89,56 +97,50 @@ function signedText(value: number, unit: 'bp' | 'pp'): string {
   return `${sign}${size}${unit}`
 }
 
-function conclusionLine(conclusion: DragonWorkLogConclusion): string {
+/** 这行自己的结论一句；没有就返回 undefined——缺结论不写占位串。 */
+function conclusionLine(conclusion: DragonWorkLogConclusion): string | undefined {
   const summary = typeof conclusion.summary === 'string' ? conclusion.summary.trim() : ''
   if (summary !== '') return summary.replace(/\s*\n+\s*/gu, ' ')
   const macro = typeof conclusion.macro === 'string' ? conclusion.macro.trim() : ''
   if (macro !== '') return macro.replace(/\s*\n+\s*/gu, ' ')
-  return CONCLUSION_UNAVAILABLE
+  return undefined
+}
+
+/** 摘要最多两行：读数一行，结论一行（没有结论就只留读数那一行）。 */
+function compose(object: string, readLine: string, conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
+  const line = conclusionLine(conclusion)
+  return Object.freeze({
+    titleParams: Object.freeze({ object }),
+    payload: Object.freeze({ summary: line === undefined ? readLine : `${readLine}\n${line}` })
+  })
 }
 
 /** 曲线/利率路径这一路：对象取主指标 + 读数，第一行读数带当日变动。 */
 function ratesContent(facts: readonly DragonWorkLogFact[], conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
   const arm = rateArms.find((candidate) => numberOf(facts, candidate.metric) !== undefined)
-  if (arm === undefined) {
-    return Object.freeze({
-      titleParams: Object.freeze({ object: `美债 10Y · ${READING_UNAVAILABLE}` }),
-      payload: Object.freeze({ summary: `读数：美债 10Y ${READING_UNAVAILABLE}（这次运行的快照里没有美债读数）\n${conclusionLine(conclusion)}` })
-    })
-  }
+  if (arm === undefined) return NO_READING
   const value = numberOf(facts, arm.metric) as number
   const level = arm.unit === 'percent' ? percentText(value) : `${Math.round(value)}bp`
   const change = numberOf(facts, `${arm.metric}-change-1d`)
   const changeText = change === undefined ? '' : arm.unit === 'percent' ? `，单日 ${signedText(change, 'bp')}` : ''
-  return Object.freeze({
-    titleParams: Object.freeze({ object: `${arm.name} · ${level}` }),
-    payload: Object.freeze({ summary: `读数：${arm.name} ${level}${changeText}\n${conclusionLine(conclusion)}` })
-  })
+  return compose(`${arm.name} · ${level}`, `读数：${arm.name} ${level}${changeText}`, conclusion)
 }
 
 /** 利率路径这一路：对象是下次会议的定价概率，第一行带上 24 小时的变动。 */
 function policyPathContent(facts: readonly DragonWorkLogFact[], conclusion: DragonWorkLogConclusion): DragonWorkLogContent {
   const probability = numberOf(facts, MARKET_ANALYSIS_POLICY_PATH_METRICS.impliedProbability)
-  if (probability === undefined) {
-    return Object.freeze({
-      titleParams: Object.freeze({ object: `利率路径 · ${READING_UNAVAILABLE}` }),
-      payload: Object.freeze({ summary: `读数：利率路径 ${READING_UNAVAILABLE}（这次运行的快照里没有会议定价）\n${conclusionLine(conclusion)}` })
-    })
-  }
+  if (probability === undefined) return NO_READING
   const level = percentText(probability)
   const change = numberOf(facts, MARKET_ANALYSIS_POLICY_PATH_METRICS.probabilityChange24h)
   const changeText = change === undefined ? '' : `，较 24 小时前 ${signedText(change, 'pp')}`
-  return Object.freeze({
-    titleParams: Object.freeze({ object: `利率路径 · ${level}` }),
-    payload: Object.freeze({ summary: `读数：下次会议定价概率 ${level}${changeText}\n${conclusionLine(conclusion)}` })
-  })
+  return compose(`利率路径 · ${level}`, `读数：下次会议定价概率 ${level}${changeText}`, conclusion)
 }
 
 /**
  * 辰龙一次运行在殿上的内容。不是辰龙的触发键返回 `undefined`（调用方按别的线走）。
  *
- * 摘要固定两行：第一行读数（缺读数就写明缺）、第二行结论（缺结论就写具名占位）——
- * 永远不是空串，也永远不是 `{}`。
+ * 摘要最多两行：第一行读数，第二行结论；读数读不到就整块留空、只写 `completeness = 'no-reading'`，
+ * 不写任何具名占位串（架构师 2026-12-11 定）。
  */
 export function dragonWorkLogContentOf(input: Readonly<{
   triggerKey: string

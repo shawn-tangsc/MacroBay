@@ -8,10 +8,11 @@ import { dragonWorkLogContentOf, dragonWorkLogContentOfRun } from './dragonWorkL
 /**
  * 殿上辰龙那一行的**对象与摘要**（Chief 2026-12-11：`title_params_json` / `payload_json` 不能是 `{}`）。
  *
- * 守三件能反向变红的事：
+ * 守四件能反向变红的事：
  * 1. 曲线触发的运行，对象是「美债 10Y · 读数」，不是「对象未提供」；
- * 2. 摘要永远一句读数 + 一句这行的结论，最多两行，缺结论时写具名占位而不是空；
- * 3. 非辰龙的触发键不在这只手上编内容（返回 undefined，由写点按别的线走）。
+ * 2. 摘要最多两行：一句读数 + 一句这行的结论；没有结论就只留读数那一行；
+ * 3. 读数读不到 → 对象与摘要都不写，只写 `completeness = 'no-reading'`，**不许出现具名占位串**；
+ * 4. 非辰龙的触发键不在这只手上编内容（返回 undefined，由写点按别的线走）。
  */
 const RATES = [
   { metric: 'us-10y-yield', value: 4.32, unit: 'percent' },
@@ -32,7 +33,7 @@ describe('殿上辰龙那一行：对象 + 摘要', () => {
       conclusion: { summary: VERDICT }
     })
     expect(content?.titleParams.object).toBe('美债 10Y · 4.32%')
-    const lines = content!.payload.summary.split('\n')
+    const lines = content!.payload.summary!.split('\n')
     expect(lines).toHaveLength(2)
     expect(lines[0]).toContain('4.32%')
     expect(lines[0]).toContain('−9bp')
@@ -48,15 +49,19 @@ describe('殿上辰龙那一行：对象 + 摘要', () => {
     expect(content?.titleParams.object).toBe('美债 2Y · 4.78%')
   })
 
-  it('整组美债读数都缺席：写明是「读数未取到」，不写「对象未提供」也不造数', () => {
+  it('整组美债读数都缺席：对象与摘要都留空，只留 completeness，不写任何占位串', () => {
     const content = dragonWorkLogContentOf({
       triggerKey: 'signal.ust-rates.curve-shift',
       facts: [],
       conclusion: { summary: VERDICT }
     })
-    expect(content?.titleParams.object).toBe('美债 10Y · 读数未取到')
-    expect(content?.payload.summary).toContain('读数未取到')
-    expect(content?.payload.summary).not.toContain('对象未提供')
+    expect(content?.titleParams.object).toBeUndefined()
+    expect(content?.payload.summary).toBeUndefined()
+    expect(content?.payload.completeness).toBe('no-reading')
+    const stored = JSON.stringify(content)
+    for (const placeholder of ['读数未取到', '对象未提供', '结论未提供']) {
+      expect(stored).not.toContain(placeholder)
+    }
   })
 
   it('利率路径触发：对象是会议概率，摘要仍是一句读数 + 一句结论', () => {
@@ -66,17 +71,31 @@ describe('殿上辰龙那一行：对象 + 摘要', () => {
       conclusion: { summary: VERDICT }
     })
     expect(content?.titleParams.object).toBe('利率路径 · 72%')
-    expect(content?.payload.summary.split('\n')).toHaveLength(2)
+    expect(content?.payload.summary?.split('\n')).toHaveLength(2)
   })
 
-  it('没有结论时写具名占位，不写空串、不写 {}', () => {
+  it('利率路径读数也缺席时，同样只留 completeness', () => {
+    const content = dragonWorkLogContentOf({
+      triggerKey: 'signal.ust-rates.policy-path-repricing',
+      facts: [],
+      conclusion: { summary: VERDICT }
+    })
+    expect(content?.titleParams.object).toBeUndefined()
+    expect(content?.payload.summary).toBeUndefined()
+    expect(content?.payload.completeness).toBe('no-reading')
+  })
+
+  it('没有结论时只留读数那一行，不写占位句', () => {
     const content = dragonWorkLogContentOf({
       triggerKey: 'signal.ust-rates.curve-shift',
       facts: RATES,
       conclusion: {}
     })
-    expect(content?.payload.summary.split('\n')[1]).toContain('结论')
-    expect(content?.payload.summary.trim()).not.toBe('')
+    const lines = content!.payload.summary!.split('\n')
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('美债 10Y 4.32%')
+    expect(content!.payload.completeness).toBeUndefined()
+    expect(JSON.stringify(content)).not.toContain('结论未提供')
   })
 
   it('摘要里不出现触发器的内部字段名（那是给模型判断用的账本，不是读者话）', () => {
@@ -151,7 +170,7 @@ describe('写点调用口：从这条运行自己的库读回内容', () => {
     const content = dragonWorkLogContentOfRun(database, 'run-curve')
     expect(content?.titleParams.object).toBe('美债 10Y · 4.32%')
     expect(content?.payload.summary).toContain('长端下行压住美元指数')
-    expect(content?.payload.summary.split('\n')).toHaveLength(2)
+    expect(content?.payload.summary?.split('\n')).toHaveLength(2)
     database.close()
   })
 
