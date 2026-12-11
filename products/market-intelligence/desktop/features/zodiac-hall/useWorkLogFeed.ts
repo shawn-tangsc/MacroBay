@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { usePageVisibilityPaused } from '@platform/ui/shell/PageActivationContext'
 
 import { createWorkLogFeed, type WorkLogFeedPorts, type WorkLogFeedState } from './workLogFeed'
 
@@ -7,12 +8,18 @@ import { createWorkLogFeed, type WorkLogFeedPorts, type WorkLogFeedState } from 
  * 端口（读口 + 事件订阅）由调用方给——渲染层不认识 IPC，S4 的页面装配再把真端口接进来。
  */
 export function useWorkLogFeed(input: Readonly<{ ports: WorkLogFeedPorts; limit?: number }>): WorkLogFeedState & Readonly<{ retry: () => void }> {
+  /**
+   * **看不见就不订阅**（12-11 用户报卡）：殿挂在情报页时，哪怕抽屉关着、页签被遮住，
+   * 它原来也一直订阅并「每条事件拉一次」。不可见期间停订阅，重新可见时再 start 并补一次。
+   */
+  const paused = usePageVisibilityPaused()
   const [state, setState] = useState<WorkLogFeedState>({
     items: [], cursor: null, status: 'idle', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null
   })
   const feedRef = useRef<ReturnType<typeof createWorkLogFeed> | undefined>(undefined)
 
   useEffect(() => {
+    if (paused) return undefined
     const feed = createWorkLogFeed({ ports: input.ports, limit: input.limit, onChange: setState })
     feedRef.current = feed
     void feed.start()
@@ -20,7 +27,7 @@ export function useWorkLogFeed(input: Readonly<{ ports: WorkLogFeedPorts; limit?
       feed.stop()
       feedRef.current = undefined
     }
-  }, [input.ports, input.limit])
+  }, [input.ports, input.limit, paused])
 
   return { ...state, retry: () => { void feedRef.current?.retry() } }
 }

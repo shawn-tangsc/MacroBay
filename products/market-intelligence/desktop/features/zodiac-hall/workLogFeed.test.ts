@@ -4,6 +4,13 @@ import type { WorkLogListItem, WorkLogPage } from '../../../service/intelligence
 import { createWorkLogFeed, mergeWorkLogItems } from './workLogFeed'
 
 /**
+ * 用例把合并窗口收成「同步执行」：这些用例断的是拉取/合并/游标语义，不是时序。
+ * 窗口本身的契约（250ms、尾事件必达、stop 清定时器）由 workLogFeedCoalesce.test.ts 单独钉。
+ */
+const immediateWindow = { schedule: (run: () => void) => { run(); return undefined }, cancel: () => undefined }
+
+
+/**
  * 殿的增量时序（设计 §7.2）。这里守的是四条能反向变红的行为：
  * 1. 事件只拿来「叫醒」——`maxSeq` 不大于游标就不拉；
  * 2. 同一时刻只有一个拉取在飞，期间的事件合并成一次补拉；
@@ -58,7 +65,7 @@ function harness(responses: Array<() => Promise<WorkLogPage>>) {
 describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
   it('挂载先取首页（afterSeq 0），游标记 nextAfterSeq', async () => {
     const { ports, calls } = harness([async () => page([item(3, 'run:a'), item(2, 'run:b')])])
-    const feed = createWorkLogFeed({ ports })
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
 
     expect(calls).toEqual([{ afterSeq: 0, limit: 50 }])
@@ -71,7 +78,7 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
       async () => page([item(3, 'run:a')]),
       async () => page([item(4, 'run:c')])
     ])
-    const feed = createWorkLogFeed({ ports })
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
 
     emit({ maxSeq: 3 })
@@ -92,13 +99,15 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
       () => slow.promise,
       async () => page([item(5, 'run:c')])
     ])
-    const feed = createWorkLogFeed({ ports })
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
 
     emit({ maxSeq: 4 })
     emit({ maxSeq: 5 })
     emit({ maxSeq: 6 })
-    expect(feed.getState().pendingNewRecords).toBe(2)
+    // 窗口化后语义发生变化：事件在窗口内一律计为「还没拉回来的新记录」，
+    // 所以 3 条事件都在等，浮条说 3 条（以前第一条立刻拉走，只剩 2）。
+    expect(feed.getState().pendingNewRecords).toBe(3)
 
     slow.resolve(page([item(4, 'run:b')]))
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -121,7 +130,7 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
       async () => page([], { cursorExpired: true }),
       async () => page([item(20, 'run:z')], { nextAfterSeq: 20 })
     ])
-    const feed = createWorkLogFeed({ ports })
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
 
     emit({ maxSeq: 10 })
@@ -140,7 +149,7 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
       () => failing.promise,
       async () => page([item(4, 'run:b')])
     ])
-    const feed = createWorkLogFeed({ ports })
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
 
     emit({ maxSeq: 9 })
@@ -158,7 +167,7 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
 
   it('畸形的叫醒载荷整条丢掉，不去全量重读', async () => {
     const { ports, calls, emit } = harness([async () => page([item(3, 'run:a')])])
-    const feed = createWorkLogFeed({ ports })
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
     emit({ maxSeq: 0 })
     emit({ maxSeq: 'x' })

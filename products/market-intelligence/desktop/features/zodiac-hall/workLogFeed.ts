@@ -65,19 +65,33 @@ export function mergeWorkLogItems(
   return Object.freeze([...byWorkKey.values()].sort((left, right) => right.seq - left.seq))
 }
 
+/** 事件合并窗口（设计 §7.3.1）：窗口内只记 maxSeq，窗口结束才拉一次。 */
+export const WORK_LOG_FEED_COALESCE_MS = 250
+
 export function createWorkLogFeed(input: Readonly<{
   ports: WorkLogFeedPorts
   onChange?: (state: WorkLogFeedState) => void
   limit?: number
+  /** 合并窗口；测试传 0 或自定义调度器，生产用默认 250ms。 */
+  coalesceMs?: number
+  /** 定时器注入（只给用例用：让窗口可以被显式推进，不必等真实时间）。 */
+  schedule?: (run: () => void, ms: number) => unknown
+  cancel?: (handle: unknown) => void
 }>): WorkLogFeed {
   const { ports } = input
   const limit = input.limit ?? 50
+  const coalesceMs = input.coalesceMs ?? WORK_LOG_FEED_COALESCE_MS
+  const schedule = input.schedule ?? ((run: () => void, ms: number) => setTimeout(run, ms))
+  const cancel = input.cancel ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>))
   let state: WorkLogFeedState = EMPTY
   let unsubscribe: (() => void) | undefined
   let unsubscribeActivity: (() => void) | undefined
   let inFlight = false
   let queued = false
   let maxEventSeq = 0
+  let windowHandle: unknown
+  let windowOpen = false
+  let windowCount = 0
 
   function setState(next: WorkLogFeedState): void {
     state = next
@@ -140,14 +154,29 @@ export function createWorkLogFeed(input: Readonly<{
     void pullActivity()
   }
 
+  /**
+   * 事件只「叫醒」：窗口内进来的事件只推进 maxSeq 与计数，窗口结束才拉一次。
+   * 这样一串工作记录（分析 running→succeeded、推送、采集）只换一次读口、一次渲染。
+   */
   function onEvent(raw: unknown): void {
     const payload: WorkLogAppendedPayload | undefined = parseWorkLogAppended(raw)
     if (payload === undefined) return
     if (state.cursor !== null && payload.maxSeq <= state.cursor) return
     maxEventSeq = Math.max(maxEventSeq, payload.maxSeq)
+    windowCount += 1
+    if (windowOpen) return
+    windowOpen = true
+    windowHandle = schedule(closeWindow, coalesceMs)
+  }
+
+  /** 窗口结束：一次 setState（浮条计数）+ 一次拉取；在飞则只记排队。 */
+  function closeWindow(): void {
+    windowOpen = false
+    const seen = windowCount
+    windowCount = 0
+    if (seen > 0) setState({ ...state, pendingNewRecords: state.pendingNewRecords + seen })
     if (inFlight) {
       queued = true
-      setState({ ...state, pendingNewRecords: state.pendingNewRecords + 1 })
       return
     }
     void pull(false)
@@ -167,6 +196,12 @@ export function createWorkLogFeed(input: Readonly<{
       unsubscribe = undefined
       unsubscribeActivity?.()
       unsubscribeActivity = undefined
+      // 停订阅必须把窗口也停掉：否则停了之后还会补拉一次。
+      if (windowOpen) {
+        cancel(windowHandle)
+        windowOpen = false
+        windowCount = 0
+      }
     },
     async retry() {
       if (inFlight) return

@@ -11,6 +11,12 @@ import { createWorkLogFeed } from './workLogFeed'
  */
 const CONTEXT = '2026-12-09T05:00:00.000Z'
 
+/** 这些用例断的是端口形状与游标语义，不是时序 —— 窗口收成同步执行。 */
+const immediateWindow = {
+  schedule: (run: () => void) => { run(); return undefined },
+  cancel: () => undefined
+} satisfies Pick<Parameters<typeof createWorkLogFeed>[0], 'schedule' | 'cancel'>
+
 function page(seqs: readonly number[], cursorExpired = false): WorkLogPage {
   return {
     items: seqs.map((seq) => ({
@@ -56,7 +62,7 @@ function fakeHost(overrides: Readonly<{
 
 function feedOf(host: ReturnType<typeof fakeHost>) {
   const client = createWorkLogClient(host.invoke)
-  return createWorkLogFeed({ ports: createWorkLogFeedPorts(client, host.onEvent) })
+  return createWorkLogFeed({ ports: createWorkLogFeedPorts(client, host.onEvent), ...immediateWindow })
 }
 
 describe('殿的渲染层端口：真 IPC 形状（假宿主）', () => {

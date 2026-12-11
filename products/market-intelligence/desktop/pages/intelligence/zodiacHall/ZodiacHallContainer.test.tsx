@@ -111,6 +111,9 @@ describe('殿容器：滚动时不动视口', () => {
     scroller.scrollTop = 120
 
     await act(async () => { handler?.({ maxSeq: 6 }) })
+    // 事件先进 250ms 合并窗口（设计 §7.3.1）：窗口关了才会去拉、才会计数。
+    // 这里等过窗口再断言，断的是"浮条会不会出现"，不是窗口有多快。
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)) })
     await flush()
 
     expect(scroller.scrollTop).toBe(120)
