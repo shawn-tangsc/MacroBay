@@ -517,7 +517,7 @@ describe('群回执与开场', () => {
 
   it('开场只放这一单：四样＋素材，常驻规矩一句都不许重复', () => {
     const goal = buildGroupKickoffRequestGoal({
-      groupName: '写帖·abc 09:30', material: '标题：X', materialTitle: '申猴 · 重点舆情', orderPass: 'p-1'
+      groupName: '发稿·abc 09:30', material: '标题：X', materialTitle: '申猴 · 重点舆情', orderPass: 'p-1'
     })
     // 四样：标题、素材、问题、凭据。
     expect(goal).toContain('本单：申猴 · 重点舆情')

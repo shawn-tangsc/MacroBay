@@ -97,10 +97,10 @@ function clockOf(now: number): string {
 
 /**
  * 群名只写「这单在写什么」，全中文，**不许出现 requestKey、uuid、英文长串**（用户 2026-12-11）。
- * 顺序：有中文标题 → `写帖·<标题中文前 12 字> <HH:MM>`；否则 `写帖·<HH:MM>`。
+ * 顺序：有中文标题 → `发稿·<标题中文前 12 字> <HH:MM>`；否则 `发稿·<HH:MM>`。
  *
  * **时分是必须的**（2026-12-12 用户发现「一帖一群」破了）：只按标题命名时，同题材的两单会得到
- * 同一个群名（两条都叫「写帖·申猴重点舆情」），看起来像「还在旧群里干活」。带上时分，同一天两单
+ * 同一个群名（两条都叫「发稿·申猴重点舆情」），看起来像「还在旧群里干活」。带上时分，同一天两单
  * 就分得开；**同一分钟、同一标题**再撞时，追加 requestKey 的两位数字指纹（不是末两位——末两位常常
  * 是同一天同一批都是一样的日期，区分不开）。
  *
@@ -109,19 +109,19 @@ function clockOf(now: number): string {
 export function buildGroupName(input: Readonly<{
   materialTitle?: string
   now: number
-  /** 群名前缀（巳蛇「写帖·」是默认；丑牛取证群用「取证·」）。 */
+  /** 群名前缀（巳蛇「发稿·」是默认；丑牛取证群用「取证·」）。 */
   namePrefix?: string
   /** 撞名时算数字指纹用；不传就只按标题＋时分。 */
   requestKey?: string
   /** 这个候选名有没有被别的单占了（占了就加数字后缀）。 */
   isTaken?: (candidate: string) => boolean
-  /** 带不带时分（默认：`写帖·` 任务群带，别的群名不带）。 */
+  /** 带不带时分（默认：`发稿·` 任务群带，别的群名不带）。 */
   withClock?: boolean
 }>): string {
   const prefix = input.namePrefix ?? GROUP_NAME_PREFIX
   const zh = chineseTitleOf(input.materialTitle?.trim() ?? '').slice(0, GROUP_NAME_TITLE_MAX_CHARS)
   const clock = clockOf(input.now)
-  // 时分只加在任务群（写帖·）上：取证群的名字是日历线的口径，不归这条线顺手改。
+  // 时分只加在任务群（发稿·）上：取证群的名字是日历线的口径，不归这条线顺手改。
   const withClock = input.withClock ?? prefix === GROUP_NAME_PREFIX
   const base = zh === ''
     ? `${prefix}${clock}`

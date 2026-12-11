@@ -39,16 +39,16 @@ describe('发帖看板存储', () => {
 
   it('群名可查可改：别的单占用的名字查得到，重放换新群名改得动（旧群一个字不碰）', () => {
     const { database, store } = seeded()
-    store.createPost({ id: 'post-a', originKind: 'news', originRef: 'item-a', groupName: '写帖·申猴重点舆情 00:24', now: 1_000 })
+    store.createPost({ id: 'post-a', originKind: 'news', originRef: 'item-a', groupName: '发稿·申猴重点舆情 00:24', now: 1_000 })
     store.createPost({ id: 'post-b', originKind: 'news', originRef: 'item-b', now: 1_000 })
     store.appendVersion({ postId: 'post-b', version: 1, ...draftWithNothingToItsName })
-    expect(store.listGroupNames()).toEqual(['写帖·申猴重点舆情 00:24'])
+    expect(store.listGroupNames()).toEqual(['发稿·申猴重点舆情 00:24'])
     const kept = database.prepare('select group_name from publish_post where id = ?').get('post-a') as Record<string, unknown>
-    expect(String(kept.group_name)).toBe('写帖·申猴重点舆情 00:24')
+    expect(String(kept.group_name)).toBe('发稿·申猴重点舆情 00:24')
 
-    store.setGroupName('post-b', '写帖·申猴重点舆情 00:24-07', 2_000)
-    expect(store.getPost('post-b')!.groupName).toBe('写帖·申猴重点舆情 00:24-07')
-    expect([...store.listGroupNames()].sort()).toEqual(['写帖·申猴重点舆情 00:24', '写帖·申猴重点舆情 00:24-07'])
+    store.setGroupName('post-b', '发稿·申猴重点舆情 00:24-07', 2_000)
+    expect(store.getPost('post-b')!.groupName).toBe('发稿·申猴重点舆情 00:24-07')
+    expect([...store.listGroupNames()].sort()).toEqual(['发稿·申猴重点舆情 00:24', '发稿·申猴重点舆情 00:24-07'])
     const row = database.prepare('select updated_at from publish_post where id = ?').get('post-b') as Record<string, unknown>
     expect(Number(row.updated_at)).toBe(2_000)
   })

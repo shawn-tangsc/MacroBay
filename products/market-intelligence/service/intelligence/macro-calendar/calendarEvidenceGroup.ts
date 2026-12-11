@@ -53,7 +53,7 @@ export function evidenceGroupMembers(): Readonly<{ names: readonly string[]; mis
  *   删掉它们会让同刻两条指标「中文恰好相同」时同名，人进群分不清是哪一条；
  * - 去掉的仍是**长英文串、uuid、带连字符的 id、整串指标码**（`US.CPI.NSA.YOY` 不许整串进群名）。
  *
- * 与巳蛇「写帖·」那套的分工：`publishGroupRequest.chineseTitleOf` 一个字的改动都没有，
+ * 与巳蛇「发稿·」那套的分工：`publishGroupRequest.chineseTitleOf` 一个字的改动都没有，
  * 取证群自己的命名规则只在这里，两套不互相影响。
  */
 export function evidenceGroupTitleOf(eventName: string | undefined): string {
