@@ -13,13 +13,15 @@ import { getIntelligenceSourceDefinition } from './sourceCatalog'
 /**
  * 来源两条事件（情报 v3.7 §三）：`consecutive-failed` 与 `stale`。
  *
- * 两件事共用**平台注册的**去重键 `sourceIssue(sourceId)`（契约 §7.1）：这里只给参数
- * `{ builder: 'sourceIssue', sourceId }`，键由平台展开——不许自己拼，拼法与归一只有一处。
- * 「每个来源 24 小时一条、窗口内点掉旧记录也不新建」由声明里的 `dedupeUnit: 'condition'`
- * + `conditionWindowMs` 判，运行时的事，这里不计数、不判窗口（双份窗口一定会漂）。
+ * **两条是两条报警**（2026-12-12 报警即状态）：身份＝事件类型 + 键，manifest 里各有一条键模板
+ * （`source-consecutive-failed:{sourceId}` / `source-stale:{sourceId}`）。旧写法两条共用平台的
+ * `sourceIssue(sourceId)` 构建器，一个键要表达两个问题；现在从键这一层就不再合并。
  *
- * 判定顺序写死：连续失败优先于陈旧。同一来源同时满足两条时，"要配密钥" 比 "很久没数据"
- * 更具体；两条共用同一个键，先提交的那条决定标题与投递（契约 §16.3 合并不重推）。
+ * 同一来源同时满足两条时**两条都提交**：列表两条（各自能清），推送只留失败那条——抑制由平台的
+ * 级联表按「根源 active」压从属上送，产品不自己判（同一条规则只许有一个执行者）。
+ *
+ * 窗口不在这里判：`dedupeUnit: 'condition'` 且**不设 `conditionWindowMs`**——报警是状态，
+ * 设了窗口会在 24 小时后另开一条。
  */
 export const SOURCE_ISSUE_FAILURE_THRESHOLD = 3
 
@@ -135,24 +137,31 @@ export type SourceIssueSnapshot = {
  *  - 其余按来源自己的新鲜度窗口判陈旧，窗口取 `adapterConfig.freshnessWindowMs`，
  *    缺省跟 `sourceCoverageAsOf` 同一个 6 小时默认值（同一件事只有一个判据）。
  */
-export function decideSourceIssue(input: SourceIssueSnapshot, defaultFreshnessMs: number): SourceIssueKind | null {
+export function decideSourceIssues(input: SourceIssueSnapshot, defaultFreshnessMs: number): readonly SourceIssueKind[] {
   // 已被判定为「取不到」的源（目前只有 BLS 官方日历）不发这两条事件：它不是「连续失败」，也不是
   // 「这段时间没新数据」——每天再报一次「陈旧」，等于把停任务的收益又还回去。判定与取证见
   // `macro-calendar/bls-schedule-catch-up/blsOfficialCalendarAvailability.ts`。
-  if (getSource(input.sourceId)?.unavailable !== undefined) return null
-  if (input.consecutiveFailures >= SOURCE_ISSUE_FAILURE_THRESHOLD) return 'consecutive-failed'
+  if (getSource(input.sourceId)?.unavailable !== undefined) return []
+  const kinds: SourceIssueKind[] = []
+  if (input.consecutiveFailures >= SOURCE_ISSUE_FAILURE_THRESHOLD) kinds.push('consecutive-failed')
   // 陈旧看的是「最后一次真的带来新条目」；没有这个数才退回「最后一次采集成功」（旧来源没有检查点）。
   const lastEvidenceAt = input.lastNewItemAt ?? input.lastSuccessAt
-  if (lastEvidenceAt === undefined) return null
-  return isSourceStaleAsOf({
+  if (lastEvidenceAt !== undefined && isSourceStaleAsOf({
     sourceId: input.sourceId,
     adapterConfig: input.adapterConfig as Record<string, unknown> | undefined,
     lastSuccessAt: lastEvidenceAt,
     asOf: input.now,
     defaultFreshnessMs
-  })
-    ? 'stale'
-    : null
+  })) kinds.push('stale')
+  return kinds
+}
+
+/**
+ * 单条版（仍是对外契约）：返回优先级最高的那一条，只在「只想知道该报哪一类」的旧调用点用。
+ * **提交走 `decideSourceIssues`**：两条同时成立时报警列表要有两条，推送由平台级联压住从属那条。
+ */
+export function decideSourceIssue(input: SourceIssueSnapshot, defaultFreshnessMs: number): SourceIssueKind | null {
+  return decideSourceIssues(input, defaultFreshnessMs)[0] ?? null
 }
 
 export type SourceIssueNotifier = (input: SourceIssueSnapshot) => Promise<unknown>
@@ -233,41 +242,44 @@ export function sourceNoticeDeeplink(sourceId: string) {
 }
 
 export function createSourceIssueNotifier(deps: SourceIssueNotifierDeps) {
-  return async function notifySourceIssue(input: SourceIssueSnapshot): Promise<NotificationSubmitOutcome | null> {
+  return async function notifySourceIssue(input: SourceIssueSnapshot): Promise<readonly NotificationSubmitOutcome[] | null> {
     const weekend = isWeekendIn(deps.timeZone(), input.now)
     const windowMs = silenceWindowFor(input.sourceId, input.now, deps.timeZone())
-    const kind = decideSourceIssue(input, windowMs)
-    if (kind === null) return null
-
-    // 诊断：这次为什么判成陈旧、当时各源各静默多久。误报时能一眼分开「周末低产」与「真异常」。
-    if (kind === 'stale' && deps.log) {
-      const lastNewItemAt = input.lastNewItemAt ?? input.lastSuccessAt
-      deps.log('info', 'intelligence.source.silence', {
-        sourceId: input.sourceId,
-        silentHours: lastNewItemAt === undefined
-          ? null
-          : Math.round((Date.parse(input.now) - Date.parse(lastNewItemAt)) / 3_600_000 * 10) / 10,
-        weekend,
-        windowHours: windowMs / 3_600_000,
-        ...(deps.silenceHours === undefined ? {} : { sources: deps.silenceHours() })
-      })
-    }
+    const kinds = decideSourceIssues(input, windowMs)
+    if (kinds.length === 0) return null
 
     const definition = getIntelligenceSourceDefinition(input.sourceId)
     const sourceName = deps.resolveSourceName?.(input.sourceId) ?? definition?.displayName ?? input.sourceId
     const failures = String(input.consecutiveFailures)
-    const eventTypeId = SOURCE_ISSUE_EVENT_IDS[kind]
-
-    return deps.submit({
-      eventTypeId,
-      producerId: SOURCE_COLLECTION_PRODUCER_ID,
-      dedupeVars: { builder: 'sourceIssue', sourceId: input.sourceId },
-      titleParams: { sourceName, failures },
-      bodyParams: { sourceName, failures },
-      reasonParams: { sourceName, failures },
-      actions: sourceNoticeActions(input.sourceId),
-      deeplink: sourceNoticeDeeplink(input.sourceId),
-      occurredAt: input.now
-    })
+    const outcomes: NotificationSubmitOutcome[] = []
+    /** 先失败、后陈旧：级联抑制按「已有 active 的根源报警」判，从属先提交就压不住。 */
+    for (const kind of kinds) {
+      // 诊断：这次为什么判成陈旧、当时各源各静默多久。误报时能一眼分开「周末低产」与「真异常」。
+      if (kind === 'stale' && deps.log) {
+        const lastNewItemAt = input.lastNewItemAt ?? input.lastSuccessAt
+        deps.log('info', 'intelligence.source.silence', {
+          sourceId: input.sourceId,
+          silentHours: lastNewItemAt === undefined
+            ? null
+            : Math.round((Date.parse(input.now) - Date.parse(lastNewItemAt)) / 3_600_000 * 10) / 10,
+          weekend,
+          windowHours: windowMs / 3_600_000,
+          ...(deps.silenceHours === undefined ? {} : { sources: deps.silenceHours() })
+        })
+      }
+      outcomes.push(await deps.submit({
+        eventTypeId: SOURCE_ISSUE_EVENT_IDS[kind],
+        producerId: SOURCE_COLLECTION_PRODUCER_ID,
+        // 身份＝事件类型 + 键（键模板在 manifest 里各一条）；变量只给源 id，不拼字符串。
+        dedupeVars: { builder: 'template', vars: { sourceId: input.sourceId } },
+        titleParams: { sourceName, failures },
+        bodyParams: { sourceName, failures },
+        reasonParams: { sourceName, failures },
+        actions: sourceNoticeActions(input.sourceId),
+        deeplink: sourceNoticeDeeplink(input.sourceId),
+        occurredAt: input.now
+      }))
+    }
+    return outcomes
   }
 }

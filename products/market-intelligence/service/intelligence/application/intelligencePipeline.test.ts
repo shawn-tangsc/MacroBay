@@ -382,6 +382,41 @@ describe('intelligencePipeline', () => {
     expect(pipeline.listItems()).toHaveLength(2)
   })
 
+  it('clears the stale alarm only when a collection really brings a new item', async () => {
+    const profileStore = createSourceProfileStore(createInMemoryProfileStorage())
+    const cleared: Array<{ eventTypeId: string; dedupeVars: Record<string, string> }> = []
+    const pipeline = createIntelligencePipeline({
+      profileStore,
+      clearAlarmByIdentity: async (input) => {
+        cleared.push({ eventTypeId: input.eventTypeId, dedupeVars: { ...input.dedupeVars } })
+      }
+    })
+    const fixture = loadFixture('rss-sample.xml')
+
+    const clearsOf = (suffix: string) => cleared.filter((entry) => entry.eventTypeId.endsWith(suffix))
+
+    // 第一次采集：成功（连败那条不再成立）且两条新条目（lastPublishedAt 前进）→ 两条报警都清。
+    await pipeline.collectSource({ sourceId: 'coindesk-rss', runId: 'run-1', fixtureText: fixture })
+    expect(clearsOf('.source.consecutive-failed')).toEqual([{
+      eventTypeId: 'market-intelligence.source.consecutive-failed',
+      dedupeVars: { sourceId: 'coindesk-rss' }
+    }])
+    expect(clearsOf('.source.stale')).toEqual([{
+      eventTypeId: 'market-intelligence.source.stale',
+      dedupeVars: { sourceId: 'coindesk-rss' }
+    }])
+
+    // 第二次仍是同一份内容：全部被去重挡掉、没有新条目 → 停更那条**不清**，读者的旧报警继续开着；
+    // 连续失败那条照清（这一次采集是成功的）。
+    const duplicate = await pipeline.collectSource({ sourceId: 'coindesk-rss', runId: 'run-2', fixtureText: fixture })
+    expect(duplicate.counts.appended).toBe(0)
+    expect(clearsOf('.source.stale')).toHaveLength(1)
+    expect(clearsOf('.source.consecutive-failed')).toHaveLength(2)
+    // `lastPublishedAt` 也不能因为这一轮没带来新条目被抹掉（否则停更判据退回 lastSuccessAt）。
+    expect(pipeline.listRuntimeStates().find((state) => state.resourceId === 'coindesk-rss')?.checkpoint)
+      .toMatchObject({ lastPublishedAt: expect.any(String) })
+  })
+
   it('keeps concurrent Alternative and Binance collection normalize queues independent through public projection', async () => {
     const alternative = getIntelligenceSourceDefinition('alternative-fear-greed')!
     const spot = getIntelligenceSourceDefinition('binance-spot-market')!

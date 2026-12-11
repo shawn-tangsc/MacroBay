@@ -51,9 +51,11 @@ export function createIntelligenceStores(input: {
   timeZone: () => string
   eventBusRuntime?: EventBusRuntime
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
+  /** 平台报警清位：停更恢复时由采集链路调（见 `createIntelligencePipeline` 的同名依赖）。 */
+  clearAlarmByIdentity?: (input: Readonly<{ eventTypeId: string; dedupeVars: Readonly<Record<string, string>> }>) => Promise<unknown>
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }) {
-  const { dataDir, getAppLanguage, timeZone, eventBusRuntime, submitNotification, log } = input
+  const { dataDir, getAppLanguage, timeZone, eventBusRuntime, submitNotification, clearAlarmByIdentity, log } = input
   const profileStore = createSourceProfileStore(
     createProfileJsonStorage(join(dataDir, 'intelligence-source-profiles.json'))
   )
@@ -174,6 +176,7 @@ export function createIntelligenceStores(input: {
     runtimeStateHistoryStorage,
     eventPublisher,
     ...(sourceIssues.notifier === undefined ? {} : { sourceIssueNotifier: sourceIssues.notifier }),
+    ...(clearAlarmByIdentity === undefined ? {} : { clearAlarmByIdentity }),
     onMetricWindow: createFredRatesHistorySink({ store: macroMarketStore })
   })
   sourceIssues.bindRuntimeStates(() => pipeline.listRuntimeStates())

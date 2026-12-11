@@ -156,3 +156,16 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   capitalFlowEtfUpdated: 'market-intelligence.capital-flow.etf-updated',
   capitalFlowStablecoinUpdated: 'market-intelligence.capital-flow.stablecoin-updated'
 })
+
+/**
+ * 来源两条报警的**根源—从属**（2026-12-12 报警即状态）：连续失败压「停更」的上送，
+ * 报警列表两条都留。只压手机/桌面，不压记录；根源清掉后从属自动恢复上送。
+ *
+ * `sameVar` 必须与两条事件的去重键模板里的变量同名——身份是 `sourceId`，不是显示名。
+ * 装配期注册一次（重复登记按第一次生效）。
+ */
+export const SOURCE_ALARM_CASCADE_PAIRS = Object.freeze([{
+  rootEventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceConsecutiveFailed,
+  childEventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sourceStale,
+  sameVar: 'sourceId'
+}] as const)

@@ -136,3 +136,29 @@ export function evaluateSourceStaleness(input: Readonly<{
   }
   return reasons
 }
+
+/**
+ * 采集成功会整份换掉 checkpoint，但 `lastPublishedAt` 的语义是「最后一次真的带来新条目」：
+ * 这一轮没有新条目（去重挡掉、空批）时必须保留上一次的值，否则停更判据会退回 `lastSuccessAt`。
+ */
+export function preserveLastPublishedAt(
+  next: Record<string, unknown> | undefined,
+  previous: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined {
+  const prev = typeof previous?.lastPublishedAt === 'string' ? previous.lastPublishedAt : undefined
+  const cur = typeof next?.lastPublishedAt === 'string' ? next.lastPublishedAt : undefined
+  const kept = cur === undefined || (prev !== undefined && prev.localeCompare(cur) > 0) ? prev : cur
+  if (kept === undefined) return next
+  return { ...(next ?? {}), lastPublishedAt: kept }
+}
+
+/** `lastPublishedAt` 前进了 = 这一轮真的带来新条目（停更报警在这一刻清位）。 */
+export function lastPublishedAtAdvanced(
+  previous: Record<string, unknown> | undefined,
+  next: Record<string, unknown> | undefined
+): boolean {
+  const prev = typeof previous?.lastPublishedAt === 'string' ? previous.lastPublishedAt : undefined
+  const cur = typeof next?.lastPublishedAt === 'string' ? next.lastPublishedAt : undefined
+  if (cur === undefined) return false
+  return prev === undefined || cur.localeCompare(prev) > 0
+}

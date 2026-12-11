@@ -267,7 +267,15 @@ export const marketIntelligenceProductManifest = {
       body: true,
       requiresUserAction: true,
       requestedDisruptionLevels: ['desktop'],
-      dedupeKeyBuilder: 'sourceIssue',
+      /**
+       * 报警即状态（用户 2026-12-11 / 产品口径 2026-12-12）：身份＝**事件类型 + 键**，两条来源事件
+       * 各用各的键。旧写法两条共用平台的 `sourceIssue(sourceId)` 构建器，一个键要表达两个问题；
+       * 现在退化成两个模板，从键这一层就不再合并。
+       *
+       * 窗口仍是平台要求的 24 小时（`condition` 必须带正整数窗口）：报警跨窗口还开着时
+       * 由平台的「active 报警吸收同身份提交」处理，产品不重复判——那一层还没落，见提交说明的已知缺口。
+       */
+      dedupeKeyTemplate: 'source-consecutive-failed:{sourceId}',
       dedupeUnit: 'condition',
       conditionWindowMs: 86_400_000,
       requestedBypassQuietHours: false
@@ -277,7 +285,8 @@ export const marketIntelligenceProductManifest = {
       body: true,
       requiresUserAction: true,
       requestedDisruptionLevels: ['desktop'],
-      dedupeKeyBuilder: 'sourceIssue',
+      /** 与 `consecutive-failed` 各自的键；恢复不靠事件、由采集链路在「真的带来新条目」时清位。 */
+      dedupeKeyTemplate: 'source-stale:{sourceId}',
       dedupeUnit: 'condition',
       conditionWindowMs: 86_400_000,
       requestedBypassQuietHours: false

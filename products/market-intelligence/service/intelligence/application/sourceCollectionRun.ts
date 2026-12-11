@@ -124,12 +124,18 @@ export async function collectSourceOnce(
         })
 
     let appended = 0
+    /** 真的写进库的那几条：`lastPublishedAt` 只从它们算（去重挡掉的旧条目不算「新条目」）。 */
+    const newInputs: typeof rawInputs = []
     for (const rawInput of rawInputs) {
-      if (deps.appendRawRecord(rawInput)) appended += 1
+      if (deps.appendRawRecord(rawInput)) {
+        appended += 1
+        newInputs.push(rawInput)
+      }
     }
 
     const checkpoint = buildSourceCollectionCheckpoint({
       rawInputs,
+      newInputs,
       parserVersion: adapter.parserVersion,
       appended
     })

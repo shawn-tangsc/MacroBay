@@ -113,6 +113,14 @@ export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
   updateAgent?: (agentId: string, patch: import('@platform/ai/agent-platform/schemas/agentSchemas').UpdateAgentDto) => Promise<unknown>
   /** 平台通知运行时的提交入口（契约 §3.2）；未注入时来源事件不发通知，采集照常。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
+  /**
+   * 平台报警清位（`clearAlarmByIdentity`）。停更报警没有恢复事件，恢复的表现是「又出新条目」：
+   * 采集链路只在检查点 `lastPublishedAt` 前进时调它，未注入时不清（用例与样例模式）。
+   */
+  clearAlarmByIdentity?: (input: Readonly<{
+    eventTypeId: string
+    dedupeVars: Readonly<Record<string, string>>
+  }>) => Promise<unknown>
   /** 平台「把一条已有记录再推一次手机」的入口（契约 §16.3.4）；只给读者点击的发布按钮用。 */
   redeliverPush?: import('./daily-briefing/dailyBriefingPublishToPhone').BriefingRedeliver
   /**

@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises'
 import type { JobRuntime, ManagedWorkerRuntime } from '@platform/jobs'
 import { createManagedWorkerRuntime } from '@platform/jobs'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+import { registerAlarmCascadePairs } from '@platform/notifications/runtime/notificationAlarmCascade'
+import { SOURCE_ALARM_CASCADE_PAIRS } from '../../contracts/notificationEventKeys'
 import type { DailyBriefingLocale } from '../../contracts/dailyBriefing'
 import { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import { firstReboundSingletonHook } from './intelligenceModuleHooks'
@@ -215,6 +217,8 @@ export function getIntelligenceModule(
   }
   if (!platformHooks) throw new Error('intelligence-module-hooks-required')
   setModulePlatformHooks(platformHooks)
+  // 来源两条报警的根源—从属：装配期登记一次（平台只认自己命名的对，产品事件对由产品注册）。
+  registerAlarmCascadePairs(SOURCE_ALARM_CASCADE_PAIRS)
 
   {
     // 局部入参已在上面的 `if (!platformHooks) throw` 之后收窄；状态里那份给 `shellTimeZone` 等只读口用。
@@ -226,6 +230,7 @@ export function getIntelligenceModule(
       getAppLanguage,
       timeZone: shellTimeZone,
       ...(hooks?.eventBusRuntime === undefined ? {} : { eventBusRuntime: hooks.eventBusRuntime }), ...(hooks?.submitNotification === undefined ? {} : { submitNotification: hooks.submitNotification }),
+      ...(hooks?.clearAlarmByIdentity === undefined ? {} : { clearAlarmByIdentity: hooks.clearAlarmByIdentity }),
       ...(hooks?.log === undefined ? {} : { log: hooks.log })
     })
     /* 名字在这里解构出来：下文近百处引用一个字没改。 */
