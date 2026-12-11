@@ -265,6 +265,23 @@ describe('分段问答（Q0–Q8）', () => {
     }
   })
 
+  it('正常路径：四段由写手写，巳蛇不代笔（它那几问里没有写手提示词，fallback=0）', async () => {
+    const { workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const { ctx, asked, askedOther, delivered } = context([...successAnswers, receipt, process])
+    await workflow(ctx as never)
+    // 写手真被派了，且只有一次（一次要四段）；群那几步的 askOther 不掺进来。
+    const writerCalls = askedOther.filter((entry) => entry.goal.includes('[[事实]]'))
+    expect(writerCalls).toHaveLength(1)
+    // 巳蛇自己那几问里，不许出现写手提示词（出现＝它在代笔）。
+    expect(asked.some((question) => question.includes('[[事实]]'))).toBe(false)
+    const version = boardDb.prepare('select writer, writer_fallback from publish_post_version').get() as Record<string, unknown>
+    expect(version.writer).toBe('publish-writer-qinglin')
+    expect(version.writer_fallback).toBe(0)
+    expect(delivered).toHaveLength(1)
+  })
+
   it('建群失败（没有 GROUP: 整行）：group_fallback=1，帖照发', async () => {
     const { workLog } = seeded()
     const { database: boardDb, board } = seededBoard()

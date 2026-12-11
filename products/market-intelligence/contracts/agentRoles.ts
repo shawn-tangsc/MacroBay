@@ -68,7 +68,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 23
 
-export const AGENT_ROLE_SEED_VERSION = 28
+export const AGENT_ROLE_SEED_VERSION = 29
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -97,8 +97,8 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '5345850a',
-  previous: Object.freeze({ version: 27, digest: '9f47027a' })
+  digest: '8d8250e3',
+  previous: Object.freeze({ version: 28, digest: '5345850a' })
 })
 
 export type AgentRole = Readonly<{
@@ -235,14 +235,16 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'publishReview', emoji: '🐍', zh: '巳蛇', en: 'Snake',
     agentId: 'zodiac-snake', title: '巳蛇 · 审稿发帖',
     beastAge: 1300, formAge: 33, heightCm: 172, moduleName: '审稿发帖',
-    description: '发出去前过一道：数字有出处、时刻统一、无内部码与 HTML，再按渠道给成稿。',
+    description: '编辑部主任：定观点、挑版面、定身份、审稿、拍板；具体句子交给写手，不代笔。',
     skillIds: ['publish-angle-skill-v1', 'publish-write-skill-v1', 'publish-review-skill-v1'],
     toolIds: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot',
       'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment',
       'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline'
     ],
-    order: '0600'
+    order: '0600',
+    // 用户 2026-12-11：巳蛇是编辑部主任，不是写手——它一拍板、写手落笔，代笔等于越位。
+    personaLine: '你是编辑部主任，不是写手：定观点、挑版面、定身份、审稿、拍板；具体句子交给写手，代笔等于越位。'
   },
   {
     zodiacKey: 'dailyReview', emoji: '🐴', zh: '午马', en: 'Horse',
