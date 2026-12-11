@@ -87,3 +87,43 @@ describe('the price the hit carried', () => {
     expect(legacy[0]!.values).not.toHaveProperty('priceChangePct')
   })
 })
+
+describe('殿上那一行的对象与摘要（Chief 2026-12-11）', () => {
+  it('对象 = 币种 + 哪一边 + 跌幅，摘要两行且写明推断值', () => {
+    const signals = openInterestSignalsFromHistory(reading({
+      liquidationHints: [hint('btc', -1.8, { pricePct: -1.4 })]
+    }), asOf)
+    const signal = signals[0]!
+    expect(labelled(signal).subjectLabel).toBe('BTC 多头强平嫌疑 -1.8%')
+    const lines = labelled(signal).subjectSummary!.split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain('15 分钟持仓 -1.8%')
+    expect(lines[0]).toContain('价格 -1.4%')
+    expect(lines[0]).toContain('量能 3.1 倍')
+    expect(lines[1]).toContain('推断值，非交易所强平')
+    // 只描述被动成交，不给读者命令。
+    expect(lines[1]).not.toMatch(/建议|应该|减仓|加仓|开多|开空/)
+  })
+
+  it('空头规则说空头回补，方向不按跌幅符号猜', () => {
+    const signals = openInterestSignalsFromHistory(reading({
+      liquidationHints: [hint('eth', -2.6, { direction: 'short' })]
+    }), asOf)
+    expect(labelled(signals[0]!).subjectLabel).toBe('ETH 空头强平嫌疑 -2.6%')
+    expect(labelled(signals[0]!).subjectSummary).toContain('空头被动回补')
+  })
+
+  it('读不到就写没读到，不写 0 也不补一个百分比', () => {
+    const signals = openInterestSignalsFromHistory({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' }, asOf)
+    expect(signals.map(signal => labelled(signal).subjectLabel)).toEqual(['BTC 持仓读数这次没读到', 'ETH 持仓读数这次没读到'])
+    expect(signals.every(signal => !(labelled(signal).subjectSummary ?? '').includes('%'))).toBe(true)
+  })
+
+
+/**
+ * 运行时事实断言：`subjectLabel`/`subjectSummary` 的契约字段由写点那一笔一起落地
+ * （工作区在途），这里先不把用例绑在那份类型上，等契约入库后自动对齐。
+ */
+const labelled = (signal: unknown): { subjectLabel?: string; subjectSummary?: string } =>
+  signal as { subjectLabel?: string; subjectSummary?: string }
+})

@@ -91,6 +91,45 @@ function build(input: Readonly<{
     values: Object.freeze({ ...input.values }),
     dedupeKey,
     readiness: input.ready ? 'available' as const : 'unavailable' as const,
-    triggerOwner: fundingSignFlipRule.triggerOwner
+    triggerOwner: fundingSignFlipRule.triggerOwner,
+    subjectLabel: subjectLabelOf(input.asset, input.values, input.ready),
+    subjectSummary: subjectSummaryOf(input.asset, input.values, input.ready)
   })
+}
+
+/**
+ * 殿上那一行读什么（Chief 2026-12-11）：币种 + 规则 + 本次费率，**符号必须留着**。
+ *
+ * 读不到就写「没读到」，不写数值、也不写 0：一个 0 会把「没看」冒充成「看到了零」。
+ */
+function subjectLabelOf(asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
+  const name = asset.toUpperCase()
+  const rate = ready ? finiteOf(values.ratePct) : undefined
+  return rate === undefined ? `${name} 费率读数这次没读到` : `${name} 费率符号反转 ${percentOf(rate)}`
+}
+
+/** 摘要 ≤2 行：先读数（本次 / 前一结算点），再一句持仓含义与下一拍看什么。 */
+function subjectSummaryOf(asset: 'btc' | 'eth', values: Readonly<Record<string, number>>, ready: boolean): string {
+  const name = asset.toUpperCase()
+  const rate = ready ? finiteOf(values.ratePct) : undefined
+  const previous = ready ? finiteOf(values.previousRatePct) : undefined
+  if (rate === undefined) return `这一次没有读到 ${name} 的结算点序列，没有据此判断费率是否翻转。`
+  if (previous === undefined) return `读数：费率 ${percentOf(rate)}；前一结算点没有读到，方向对比这一格缺。`
+  const turned = rate > 0 ? '负转正' : '正转负'
+  const payer = rate > 0 ? '多头开始付费（正费率）' : '空头开始付费（负费率）'
+  return [
+    `读数：费率 ${percentOf(rate)}，前一结算点 ${percentOf(previous)}（${turned}）。`,
+    `含义：${payer}；下一拍看下一个结算点是否延续为${rate > 0 ? '正' : '负'}。`
+  ].join('\n')
+}
+
+function finiteOf(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+/** 百分数：保留到 0.000001%，符号必须在——0.000004% 不许写成 0%。 */
+function percentOf(value: number): string {
+  const sign = value < 0 ? '-' : '+'
+  const text = Math.abs(value).toFixed(6).replace(/0+$/, '').replace(/\.$/, '')
+  return `${sign}${text}%`
 }
