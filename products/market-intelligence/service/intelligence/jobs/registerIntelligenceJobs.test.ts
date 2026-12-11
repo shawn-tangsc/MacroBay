@@ -132,7 +132,9 @@ describe('registerIntelligenceJobs', () => {
       enqueueDefinition
     } as unknown as JobRuntime
     const scoreItems = vi.fn(async (_input: { itemIds?: string[]; limit?: number; rebuild?: boolean; suppressArrivalNotices?: boolean }) => ({
-      processed: 1, model: 0, rules: 1, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0, unscored: {}, escalated: {}
+      // 健康计数是评分返回形状的一部分（2026-12-11）：mock 补齐，不去改被测类型迁就用例。
+      processed: 1, model: 0, rules: 1, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0,
+      unscored: {}, escalated: {}, consecutiveUnavailableRounds: 0
     }))
     const enrichItems = vi.fn(async (_input: Record<string, unknown>) => ({ processed: 1, available: 1, tooShort: 0, failed: 0, skipped: 0 }))
     registerIntelligenceJobs(jobRuntime, {
