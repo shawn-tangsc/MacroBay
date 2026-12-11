@@ -272,6 +272,51 @@ describe('W4/W5：跨库事后补记（业务成功即成功，日志失败不�
     expect(rows[0]!.status).toBe('succeeded')
   })
 
+  it('d. 日报那一行带内容：标题只存参数、摘要存计数（2026-12-11 之前是空 {}）', () => {
+    const { database } = seed()
+    const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const content = {
+      titleParams: { editionDate: '2026-12-11', windowHours: 24, periodId: 'default', newsItems: 4, macroItems: 2 },
+      payload: { summary: { newsItems: 4, macroItems: 2, blocksWithContent: 6, readingsUnavailable: 0, readingsDisabled: 0, fundsRowsWithValue: 3 } }
+    }
+    expect(points.briefingSaved({ key: '2026-12-11:default:zh-CN', occurredAt: T0, content })).toBe(true)
+    const row = workLogRows(database)[0]!
+    const params = JSON.parse(String(row.title_params_json)) as Record<string, unknown>
+    expect(params).toMatchObject({ editionDate: '2026-12-11', windowHours: 24, periodId: 'default' })
+    // 标题参数里不许出现句子（句子在殿上的文案表）。
+    expect(String(params.editionDate)).not.toMatch(/[\u4e00-\u9fa5]/u)
+    expect(JSON.parse(String(row.payload_json)).summary).toMatchObject({ newsItems: 4, macroItems: 2, blocksWithContent: 6 })
+  })
+
+  it('e. 旧行只有打卡（`{}`）：补一条 revision，不原地改旧行', () => {
+    const { database } = seed()
+    const store = createWorkLogStore(database)
+    const points = createWorkLogWritePoints({ database, workLog: store })
+    const key = 'briefing:2026-12-11:default:zh-CN'
+    // 模拟 2026-12-11 之前的写点：有行、内容为空。
+    store.appendWorkLog({
+      workKey: key, revision: 1, actorKey: 'zodiac-rabbit',
+      occurredAt: T0, recordedAt: T0,
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rabbit.aiAction',
+      eventKind: 'ai-action', status: 'succeeded', triggerRuleId: null
+    })
+    expect(workLogRows(database)).toHaveLength(1)
+
+    const written = points.briefingSaved({ key: '2026-12-11:default:zh-CN', occurredAt: T0, content: {
+      titleParams: { editionDate: '2026-12-11', windowHours: 24, periodId: 'default', newsItems: 4, macroItems: 2 },
+      payload: { summary: { newsItems: 4, macroItems: 2, blocksWithContent: 6, readingsUnavailable: 0, readingsDisabled: 0, fundsRowsWithValue: 3 } }
+    } })
+    expect(written).toBe(true)
+    const rows = workLogRows(database)
+    expect(rows).toHaveLength(2)
+    // 旧行留着（当时确实只写了打卡）；新行是补上的内容。
+    expect(String(rows[0]!.title_params_json)).toBe('{}')
+    expect(JSON.parse(String(rows[1]!.title_params_json)).editionDate).toBe('2026-12-11')
+    // 已经有内容的行再写一次：幂等，不追加。
+    expect(points.briefingSaved({ key: '2026-12-11:default:zh-CN', occurredAt: T0, content: { titleParams: { editionDate: '2026-12-11' } } })).toBe(false)
+    expect(workLogRows(database)).toHaveLength(2)
+  })
+
   it('b. 连续两次启动不重复补：第二次补记 0 行', () => {
     const { database } = seed()
     const points = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
@@ -414,5 +459,77 @@ describe('殿读口：解读那一行的正文从明细表读回来', () => {
     const detail = createWorkLogStore(database).detail('interpretation:E.RELEASE.2026-M11')
     expect(detail).not.toHaveProperty('body')
     database.close()
+  })
+})
+
+describe('盘口（酉鸡）成功那行写的是四段正文的前两段，不是「运行状态」（酉鸡 2026-12-11）', () => {
+  it('writes the session narrative as the summary, and the slot as the object', () => {
+    const { database, repository } = seed()
+    // 快照的 JSON 列在 seed 里是占位 `{}`；提交摘要要按真实形状（数组）读。
+    database.prepare(`update mi_analysis_snapshots set facts_json='[]', missing_domains_json='[]', caveats_json='[]', evidence_refs_json='[]', source_health_json='{}' where id='s1'`).run()
+    insertRun(database, { id: 'run-slot-ok', status: 'queued', triggerKey: 'schedule.europe.open', moduleId: null })
+    expect(repository.claimRun('run-slot-ok', T0)).toBe(true)
+    repository.commitSuccessfulAnalysis({
+      runId: 'run-slot-ok',
+      summary: {
+        id: 'sum-1', schemaVersion: 1, analysisKind: 'market', analysisRunId: 'run-slot-ok',
+        eventGroupId: 'g1', version: 1, createdAt: T1, proseLanguage: 'zh-CN',
+        knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [],
+        counterEvidence: [], scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [],
+        evidenceRefs: [], divergences: [],
+        payload: {
+          conclusion: { direction: 'bearish', summary: '去杠杆。', change: '持仓在减。', causalChain: '价格跌。', conditions: [], macro: null, evidenceStrength: 'medium', dataGaps: [] },
+          sessionNarrative: {
+            previous: '过去 8 小时 BTC −1.2%，ETH −0.8%。',
+            judgement: '持仓减 1.8%，是去杠杆，不是新空进场。'
+          }
+        }
+      } as never,
+      predictions: []
+    })
+
+    const row = workLogRows(database).at(-1)!
+    const summary = String(JSON.parse(String(row.payload_json)).summary)
+    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: '16:00 开盘 · BTC/ETH' })
+    expect(summary).toContain('过去 8 小时 BTC −1.2%')
+    expect(summary).toContain('去杠杆')
+    // 读者读的是「这一盘发生了什么」，不是内部状态词。
+    expect(summary).not.toContain('运行状态')
+    expect(summary).not.toContain('succeeded')
+  })
+})
+
+describe('殿上那行要读得出在解读哪条新闻（Chief 2026-12-11）', () => {
+  it('writes the signal title as the object and the summary line — never an empty object', () => {
+    const { database, repository } = seed()
+    repository.appendTriggerLedger({
+      id: 'ledger-news', eventGroupId: 'g1', triggerKey: 'signal.news-sentiment.strong-story', changeHash: 'c1',
+      decision: 'queued', reasonCode: 'news-sentiment-strong-story', snapshotHash: null, analysisRunId: null,
+      createdAt: T0,
+      evidence: {
+        signalCount: 1,
+        signals: [{
+          severity: 'high', observedAt: T0,
+          window: { unit: 'buckets', amount: 1, bucketMs: 3_600_000, upperBoundMs: 3_600_000 },
+          values: { strength: 4 }, moduleId: 'news-sentiment', ruleId: 'strong-story', asset: null,
+          subjectLabel: '某交易所把 5 万枚 BTC 转入新钱包',
+          subjectSummary: '偏空 · 强度 4/5：这笔转账被读成抛压'
+        }]
+      } as never
+    })
+    const row = workLogRows(database)[0]!
+    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: '某交易所把 5 万枚 BTC 转入新钱包' })
+    expect(String(JSON.parse(String(row.payload_json)).summary)).toContain('偏空 · 强度 4/5')
+  })
+
+  it('推不出对象时不写 titleParams（占位词是可见字面量，不冒充对象），摘要照写', () => {
+    const { database, repository } = seed()
+    repository.appendTriggerLedger({
+      id: 'ledger-2', eventGroupId: 'g1', triggerKey: 'signal.market-state.sharp-move', changeHash: 'c2',
+      decision: 'queued', reasonCode: 'market-state-sharp-move', snapshotHash: null, analysisRunId: null, createdAt: T0
+    })
+    const row = workLogRows(database)[0]!
+    expect(JSON.parse(String(row.title_params_json))).toEqual({ object: '对象未提供' })
+    expect(String(JSON.parse(String(row.payload_json)).summary).length).toBeGreaterThan(0)
   })
 })

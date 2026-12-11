@@ -12,6 +12,8 @@ import {
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from './workLogStore'
 import { currentWorkLogActivity } from './workLogActivity'
+import { briefingWriteDecision, type WorkLogBriefingContent } from './workLogBriefingWrite'
+import { SESSION_OPEN_SUMMARY_MISSING, isSessionOpenTrigger, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
 import { WORK_LOG_OBJECT_UNAVAILABLE, workLogObjectOf, workLogSummaryOf } from './workLogFacts'
 
 /**
@@ -64,7 +66,7 @@ export type WorkLogWritePoints = Readonly<{
    * W4：日报落库之后补记一行（`briefing:<期号>`）。**跨库**（日报在自己的 sqlite 文件里），
    * 所以只能事后补：业务写成功即算成功，日志写失败只记一条具名日志，绝不回滚业务。
    */
-  briefingSaved: (entry: Readonly<{ key: string; occurredAt: string }>) => boolean
+  briefingSaved: (entry: Readonly<{ key: string; occurredAt: string; content?: WorkLogBriefingContent }>) => boolean
   /** W5：日历播报落库之后补记一行（`broadcast:<批 id>`）。同上，跨库、事后补。 */
   broadcastSaved: (entry: Readonly<{ batchId: string; occurredAt: string; failureCode?: string }>) => boolean
   /**
@@ -101,7 +103,7 @@ export type WorkLogWritePoints = Readonly<{
    */
   backfillBusinessRows: (
     kind: 'briefing' | 'broadcast',
-    entries: readonly Readonly<{ key: string; occurredAt: string; failureCode?: string }>[],
+    entries: readonly Readonly<{ key: string; occurredAt: string; failureCode?: string; content?: WorkLogBriefingContent }>[],
     /** 这次扫的窗口：扫到边界（`scanned >= limit`）必须留一条具名日志，不许静默。 */
     window?: Readonly<{ limit: number; scanned: number; oldestAt?: string | null }>
   ) => number
@@ -181,7 +183,10 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
      * 对象从**这一行自己的触发键**推（市场状态直接读那 12 条读者名），推不出写「对象未提供」；
      * 摘要由事件种类 + 状态 + 原因拼一句到两句，绝不写空。
      */
-    const object = workLogObjectOf(input.triggerKey) ?? WORK_LOG_OBJECT_UNAVAILABLE
+    const objectValue = workLogObjectOf(input.triggerKey)
+    // 推不出对象就**不写 titleParams**，让标题回落老键——`对象未提供` 是可见字面量，
+    // 不能塞进主语（零字面量），也不能冒充对象（2026-12-11 Chief）。
+    const object = objectValue === undefined ? undefined : objectValue
     return {
       titleKey,
       base: {
@@ -191,7 +196,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         recordedAt: input.recordedAt,
         detailRef: input.detailRef,
         moduleId: input.moduleId ?? null,
-        titleParams: { object },
+        ...(object === undefined ? {} : { titleParams: { object } }),
         payload: { summary: workLogSummaryOf({ eventKind: 'ai-action', status: input.status, ...(input.triggerKey === undefined ? {} : { triggerKey: input.triggerKey }) }) }
       }
     }
@@ -207,11 +212,22 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     moduleId?: string | null
     /** 这一行自己的触发键：殿上的「对象 + 摘要」靠它推（盘口要看出「16:00 开盘」）。 */
     triggerKey?: string | null
+    /** 调用方自己算好的标题参数与 payload（例如日报的日期/窗口/期号）：给了就**整块替换**推导值。 */
+    titleParams?: Readonly<Record<string, string | number>>
+    payload?: Readonly<Record<string, unknown>>
   }>): boolean {
-    const { titleKey, base } = baseOf({ ...input, status: input.status, triggerKey: input.triggerKey ?? null })
+    const derived = baseOf({ ...input, status: input.status, triggerKey: input.triggerKey ?? null })
+    const titleKey = derived.titleKey
     if (titleKey === undefined) return false
+    const base = {
+      ...derived.base,
+      ...(input.titleParams === undefined ? {} : { titleParams: input.titleParams }),
+      ...(input.payload === undefined ? {} : { payload: input.payload })
+    }
     workLog.appendWorkLog({
       ...base,
+      ...(input.content?.titleParams === undefined ? {} : { titleParams: input.content.titleParams }),
+      ...(input.content?.payload === undefined ? {} : { payload: input.content.payload }),
       revision: nextRevision(input.workKey),
       eventKind: 'ai-action',
       status: input.status,
@@ -237,6 +253,9 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     const titleKey = workLogActorOf(input.actorKey).titleKeys.find((key) => key.endsWith(suffix))
     if (titleKey === undefined) return false
     const { base } = baseOf({ ...input, triggerKey: input.triggerRuleId })
+    // 入参里的 object / summary 是调用方算好的（如舆情解读的 subjectLabel），一直没被用上，
+    // 这就是殿上规则触发行全是 `{}` 的直接原因（2026-12-11 Chief）。
+    const object = input.object ?? (typeof base.titleParams?.object === 'string' ? base.titleParams.object : undefined)
     workLog.appendWorkLog({
       ...base,
       revision: nextRevision(input.workKey),
@@ -244,8 +263,9 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       status: input.status,
       titleKey,
       triggerRuleId: input.triggerRuleId,
-      // 规则触发那一行的摘要要按「规则命中」写，不是「运行状态」。
-      payload: { summary: workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId }) }
+      ...(object === undefined ? {} : { titleParams: { object } }),
+      // 规则触发那一行的摘要要按「规则命中」写，不是「运行状态」；调用方给了就用它的。
+      payload: { summary: input.summary ?? workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId }) }
     })
     return true
   }
@@ -264,8 +284,6 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       recordedAt: value.createdAt,
       detailRef: { ledgerId: value.ledgerRowId, reasonCode: value.reasonCode, ...(value.analysisRunId ? { runId: value.analysisRunId } : {}) },
       triggerRuleId: value.triggerKey,
-      ...(value.object === undefined ? {} : { object: value.object }),
-      ...(value.summary === undefined ? {} : { summary: value.summary }),
       moduleId: value.moduleId ?? null,
       ...(value.object === undefined ? {} : { object: value.object }),
       ...(value.summary === undefined ? {} : { summary: value.summary })
@@ -287,8 +305,33 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
       recordedAt: event.recordedAt,
       detailRef: { runId, ...(event.extra ?? {}) },
       moduleId: run.moduleId,
-      triggerKey: run.triggerKey
+      triggerKey: run.triggerKey,
+      /**
+       * 盘口（酉鸡）成功那行：殿上要读得出「这一盘发生了什么」，不是「运行状态 succeeded」。
+       * 摘要取这一跑最新摘要里的 `sessionNarrative` 前两段（过去 8 小时、是谁在推）；
+       * 取不到就写缺口句，**不抛、不编、不按措辞判对错**。
+       */
+      ...(event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey)
+        ? { content: { payload: { summary: sessionOpenSummaryOf(runId) ?? SESSION_OPEN_SUMMARY_MISSING } } }
+        : {})
     })
+  }
+
+  /** 这一跑最新那份摘要里的 `sessionNarrative`；读不到/解析不出都返回 undefined（由调用方写缺口句）。 */
+  function sessionOpenSummaryOf(runId: string): string | undefined {
+    const row = database.prepare(`select payload_json from ${'mi_analysis_summaries'} where analysis_run_id=? order by version desc limit 1`).get(runId) as { payload_json?: unknown } | undefined
+    if (row === undefined || typeof row.payload_json !== 'string') return undefined
+    try {
+      // 摘要行存的是**整份 AnalysisSummary**：叙述在 `payload.sessionNarrative`，
+      // 将来若把它提到顶层也照样认（两处都读，不猜）。
+      const record = JSON.parse(row.payload_json) as {
+        sessionNarrative?: Record<string, unknown>
+        payload?: { sessionNarrative?: Record<string, unknown> }
+      }
+      return sessionOpenWorkLogSummary(record.payload?.sessionNarrative ?? record.sessionNarrative)
+    } catch {
+      return undefined
+    }
   }
 
   /** 日报/播报的活动窗口：进入 → 写日志那一行 → 移除（「先写库、再 finish」）。 */
@@ -318,16 +361,21 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     occurredAt: string
     detailRef: Readonly<Record<string, unknown>>
     failureCode?: string
+    content?: WorkLogBriefingContent
+    /** 已经写过也要再补一条 revision（只在「旧行内容为空」时用，见 `briefingSaved`）。 */
+    appendRevision?: boolean
   }>): boolean {
     try {
-      if (hasAnyRow(entry.key)) return false
+      if (entry.appendRevision !== true && hasAnyRow(entry.key)) return false
       return appendAction({
         actorKey: entry.actorKey,
         status: entry.failureCode === undefined ? 'succeeded' : 'failed',
         workKey: entry.key,
         occurredAt: entry.occurredAt,
         recordedAt: entry.occurredAt,
-        detailRef: entry.detailRef
+        detailRef: entry.detailRef,
+        ...(entry.content?.titleParams === undefined ? {} : { titleParams: entry.content.titleParams }),
+        ...(entry.content?.payload === undefined ? {} : { payload: entry.content.payload })
       })
     } catch (error) {
       console.warn('MI_WORK_LOG_APPEND_FAILED', { workKey: entry.key, message: error instanceof Error ? error.message : String(error) })
@@ -439,7 +487,17 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         moduleId: value.moduleId ?? null
       })
     },
-    briefingSaved: (entry) => withActivity({ actorKey: 'zodiac-rabbit', workKey: `briefing:${entry.key}`, step: 'persisting' }, () => businessRow({ key: `briefing:${entry.key}`, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key } })),
+    briefingSaved: (entry) => withActivity({ actorKey: 'zodiac-rabbit', workKey: `briefing:${entry.key}`, step: 'persisting' }, () => {
+      const workKey = `briefing:${entry.key}`
+      // 有内容就幂等跳过；只有打卡（旧写点）就补一条 revision，不原地改。
+      const decision = briefingWriteDecision(database, workKey)
+      if (decision === 'skip') return false
+      return businessRow({
+        key: workKey, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key },
+        ...(decision === 'repair' ? { appendRevision: true } : {}),
+        ...(entry.content === undefined ? {} : { content: entry.content })
+      })
+    }),
     webBackfillRecorded,
     interpretationRecorded,
     broadcastSaved: (entry) => withActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
@@ -453,7 +511,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
         const workKey = `${kind === 'briefing' ? 'briefing' : 'broadcast'}:${entry.key}`
         if (hasAnyRow(workKey)) continue
         const ok = kind === 'briefing'
-          ? businessRow({ key: workKey, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key } })
+          ? businessRow({ key: workKey, actorKey: 'zodiac-rabbit', occurredAt: entry.occurredAt, detailRef: { edition: entry.key }, ...(entry.content === undefined ? {} : { content: entry.content }) })
           : businessRow({
             key: workKey, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
             detailRef: { broadcast: entry.key, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
