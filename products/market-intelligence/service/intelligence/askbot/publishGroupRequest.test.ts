@@ -108,6 +108,12 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).toContain('2–3 条论证')
     expect(GROUP_NOTICE).toContain('论证少于两条 = 断言 = 这个候选作废')
     expect(GROUP_NOTICE).toContain('不许凑数')
+    // 口径反转：帖子不是新闻稿——正文不写任何出处；出处只进回执。
+    expect(GROUP_NOTICE).toContain('正文不写任何出处')
+    expect(GROUP_NOTICE).toContain('出处只进回执的「依据」项')
+    // 编辑只给「写什么」，不给「怎么写」。
+    expect(GROUP_NOTICE).toContain('编辑只给「写什么」，不给「怎么写」')
+    expect(GROUP_NOTICE).toContain('观点一句／论证①②③（各带依据）／身份（谁在说、钱上关心什么）／版面')
     // 真机：三条事实塞进一整段「依据：…」，看着像 2–3 条其实只算一条——必须分条编号。
     expect(GROUP_NOTICE).toContain('①②③ 各占一行')
     expect(GROUP_NOTICE).toContain('一整段连写的「依据：……」只算一条')
