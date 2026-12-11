@@ -393,7 +393,11 @@ export function createPostWorkflow(input: Readonly<{
     cost.outputChars += chain.outputChars
     if (!chain.ok) {
       log('ask-bot-post-step', { requestKey: context.requestKey, step: 'baton-chain', outcome: 'failed', code: chain.code ?? 'failed' })
-      await report('incomplete', postFailureSentence({ step: 'draft-fetch' }))
+      // 改了两轮仍不过：摘要里写清是被谁打回的哪一条，不许只说「没写出来」。
+      const reason = chain.review.split('\n')[0]?.trim() ?? ''
+      await report('incomplete', chain.code === 'review-failed'
+        ? `改了两轮仍不过：${reason === '' ? '巳蛇没给原因' : reason}`
+        : postFailureSentence({ step: 'draft-fetch' }))
       return
     }
     const fetched = await pollForDraft({
