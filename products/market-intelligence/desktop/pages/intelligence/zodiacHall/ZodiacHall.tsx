@@ -24,6 +24,15 @@ import './zodiacHall.css'
  *
  * 可见文案全部走 `resolveText(key, params)`；这里没有一个读者能看见的字面量。
  */
+/**
+ * 12 格状态文字（用户 2026-12-11）：今天 → HH:MM；不是今天 → MM-DD。
+ * **不写「最近」**、不把日期和时间都塞进格子（放不下、会截断）。
+ */
+export function actorStatusText(iso: string, timeOf: (iso: string) => string, dayOf: (iso: string) => string): string {
+  const day = dayOf(iso)
+  return day === dayOf(new Date().toISOString()) ? timeOf(iso) : day.slice(5)
+}
+
 export const HALL_TEXT_KEYS = Object.freeze({
   title: 'pages.intelligence.portal.dashboard.workLog.hall.title',
   subtitle: 'pages.intelligence.portal.dashboard.workLog.hall.subtitle',
@@ -32,7 +41,6 @@ export const HALL_TEXT_KEYS = Object.freeze({
   unreadable: 'pages.intelligence.portal.dashboard.workLog.hall.unreadable',
   stalled: 'pages.intelligence.portal.dashboard.workLog.hall.stalled',
   disabled: 'pages.intelligence.portal.dashboard.workLog.hall.disabled',
-  recent: 'pages.intelligence.portal.dashboard.workLog.hall.recent',
   usage: 'pages.intelligence.portal.dashboard.workLog.hall.usage',
   ruleTrigger: 'pages.intelligence.portal.dashboard.workLog.hall.ruleTrigger',
   collapse: 'pages.intelligence.portal.dashboard.workLog.hall.collapse',
@@ -159,6 +167,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
     if (params === undefined) return raw
     return Object.entries(params).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), raw)
   }
+  const dayOf = props.dateOf ?? ((iso: string) => iso.slice(0, 10))
   const running = new Set((activity?.items ?? []).map((item) => item.workKey))
   /**
    * 「丑牛事业部」容器（用户 2026-12-10）：丑牛的动作与小弟都在这一组里，外层一条都不留。
@@ -215,7 +224,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
               </span>
               {/* 用户 2026-12-11：只显示两字干支，不显示「子鼠 · 市场状态」；名字可缩、药丸在右槽，不许叠。 */}
               <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? actor.actorKey}</span>
-              {/* 用户 2026-12-11 三态闭集：进行中（黄）｜未启用（灰）｜有记录给时间（裸文字）；已启用但没记录 → 留空，没有第四种状态。 */}
+              {/* 用户 2026-12-11：状态单行不截断——今天只给 HH:MM，不是今天只给 MM-DD（不写「最近」，不塞日期+时间）。 */}
               <span className="zodiac-hall__actor-status">
                 {!enabled
                   ? <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />
@@ -223,7 +232,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                     ? <StatusPill tone="warn" labelKey={statusKey('running')} resolveText={set} />
                     : actor.lastOccurredAt === null
                       ? null
-                      : <span className="zodiac-hall__actor-time">{set(HALL_TEXT_KEYS.recent, { time: props.timeOf(actor.lastOccurredAt) })}</span>}
+                      : <span className="zodiac-hall__actor-time">{actorStatusText(actor.lastOccurredAt, props.timeOf, dayOf)}</span>}
               </span>
             </span>
           )

@@ -86,7 +86,7 @@ describe('12 格三态闭集：进行中 / 未启用 / 时间；没有「未记�
     expect(view.textContent).not.toContain('未记录')
     for (const cell of view.querySelectorAll('.zodiac-hall__actor')) {
       const status = cell.querySelector('.zodiac-hall__actor-status')?.textContent?.trim() ?? ''
-      expect(status === '' || /^最近 \d{2}:\d{2}$/.test(status) || status === '进行中' || status === '未启用', `非法状态：${status}`).toBe(true)
+      expect(status === '' || /^\d{2}:\d{2}$/.test(status) || /^\d{2}-\d{2}$/.test(status) || status === '进行中' || status === '未启用', `非法状态：${status}`).toBe(true)
     }
     // 状态不许省略：CSS 里不能再有把右槽裁掉的 max-width/ellipsis
     const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHall.css'), 'utf8')
@@ -109,6 +109,34 @@ describe('回报维度只认 12 只主人：小弟记录以主人名义出现', 
     const card = holder!.querySelector('.zodiac-hall__card')
     expect(card?.textContent).toContain('申猴')
     expect(card?.textContent).not.toContain('青尾')
+  })
+})
+
+describe('12 格状态文字：今天 HH:MM、非今天 MM-DD，不写「最近」', () => {
+  it('今天 → HH:MM；不是今天 → MM-DD；渲染结果里没有「最近」', () => {
+    const nowIso = new Date().toISOString()
+    const oldIso = '2026-12-09T13:33:00.000Z'
+    const view = render(idle(), {
+      actors: [
+        { actorKey: 'zodiac-rat', lastOccurredAt: nowIso, running: 0 },
+        { actorKey: 'zodiac-tiger', lastOccurredAt: oldIso, running: 0 },
+        { actorKey: 'zodiac-ox', lastOccurredAt: null, running: 0 }
+      ] as never,
+      timeOf: (iso: string) => iso === nowIso ? '07:54' : '12-09 21:33',
+      dateOf: (iso: string) => iso.slice(0, 10)
+    })
+    const rat = view.querySelector('[data-actor="zodiac-rat"] .zodiac-hall__actor-status')?.textContent?.trim()
+    const tiger = view.querySelector('[data-actor="zodiac-tiger"] .zodiac-hall__actor-status')?.textContent?.trim()
+    const ox = view.querySelector('[data-actor="zodiac-ox"] .zodiac-hall__actor-status')?.textContent?.trim()
+    expect(rat).toBe('07:54')
+    expect(tiger).toBe('12-09')
+    expect(ox).toBe('')
+    expect(view.textContent).not.toContain('最近')
+    // 单行、不省略
+    const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHall.css'), 'utf8')
+    expect(css).toContain('.zodiac-hall__actor-status { display: inline-flex')
+    expect(css).toContain('white-space: nowrap; }')
+    expect(css).not.toContain('max-width: 62%')
   })
 })
 
