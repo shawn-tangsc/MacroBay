@@ -39,7 +39,7 @@ import { askBotFailureText, type AskBotFailure, type AskBotFailureCode } from '.
 import { sameNameCandidates } from './bypassEmbedAskBotCandidates'
 import { makeAsk, makeAskOther, makeAskWithStatus, type AskBotAskStatus, type AskOtherGoal, type AskOtherResult, type AskOnceWithStatus } from './askBotCrossAsk'
 import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedAskBotTargets'
-import { createAskBotChain, traceAskBotCaller, traceAskBotDeliver, traceAskBotRemapped, traceAskBotResolved, traceAskBotUnresolved, traceAskBotDispatchRefused } from './bypassEmbedAskBotChain'
+import { createAskBotChain, isNestedHop, traceAskBotCaller, traceAskBotDeliver, traceAskBotRemapped, traceAskBotResolved, traceAskBotUnresolved, traceAskBotDispatchRefused } from './bypassEmbedAskBotChain'
 import { askBotPostGoalOrFailure } from './bypassEmbedAskBotMaterial'
 import { guardAskBotGoal } from './bypassEmbedAskBotPreflight'
 import { currentChannelTurnMaterial, soleInFlightChannelTurn, type ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
@@ -209,6 +209,7 @@ export function createAskBot(deps: {
     goal: string
     workflow?: string
     requestKey?: string
+    root?: boolean // 产品入口标的根调用：没有频道回合，但防环不按嵌套判（见 isNestedHop）
   }) => Promise<AskBotOutcome>
   /** 当前有在飞调用的目标 botId（重置互斥要查它）。 */
   inFlightTargets: () => string[]
@@ -243,6 +244,7 @@ export function createAskBot(deps: {
     goal: string
     workflow?: string
     requestKey?: string
+    root?: boolean
   }, depth = 0): Promise<AskBotOutcome> {
     const preflight = guardAskBotGoal({
       goal: input.goal, workflow: input.workflow, requestKey: input.requestKey,
@@ -299,13 +301,8 @@ export function createAskBot(deps: {
     }
     targetHits.set(resolution.botId, [...hits, at])
 
-    /**
-     * 防循环第一层（2026-12-10 Chief 定）：**同一只目标已经有一单在飞，就拒**。
-     * 合并后任何 bot 都能派活，最直接的自环是「A 让 A 做事」——它不需要知道调用者是谁，
-     * 只看目标；A→A→A 会在第二次就停住。互不相干的两只各自被派不受影响。
-     */
-    // 防环（Chief 2026-12-10 定）：旧目标已在链里→cycle；链非空且这一跳不在任何频道回合里→第二跳。
-    const decision = chain.decide(resolution.botId, (deps.callerContext?.(input.requestKey ?? '') ?? null) === null, depth)
+    // 防环：目标已在链里→cycle；链非空且这一跳不在任何频道回合里→第二跳（「产品根调用」见 isNestedHop）。
+    const decision = chain.decide(resolution.botId, isNestedHop(deps.callerContext?.(input.requestKey ?? '') ?? null, input.root), depth)
     if (decision !== null) {
       traceAskBotDispatchRefused(deps.log, {
         reason: decision, chain: chain.snapshot(), requestKey: input.requestKey, targetBotId: resolution.botId

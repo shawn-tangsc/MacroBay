@@ -27,6 +27,17 @@ export type AskBotChain = Readonly<{
   snapshot: () => string[]
 }>
 
+/**
+ * 这一跳算不算「嵌套」（`decide` 的第二个入参）。判据只有一条：**没有频道回合就是嵌套**。
+ *
+ * 唯一的例外是 `root`：**产品进程发起的调用**（读者点了一下，经 `askOtherBot` 进来）同样没有频道
+ * 回合，但它是独立的一单，不是套娃。不认这个根，只要此刻有别的 bot 一单在飞，跨目标防环就会把它
+ * 误判成 `chain-too-deep`。`root` 只由平台的产品入口置位；`ask_bot` 工具与工作流都不传它。
+ */
+export function isNestedHop(caller: unknown, root: boolean | undefined): boolean {
+  return caller === null && root !== true
+}
+
 export function createAskBotChain(): AskBotChain {
   const chain = new Set<string>()
   return {

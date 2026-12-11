@@ -55,6 +55,15 @@ export const MACROBAY_MCP_CALLER = 'macrobay-mcp'
 /** 产品能用的那一格：`ask({botName, goal})`，与工具走同一个实例、同一份配额与防环。 */
 export type PlatformAskBot = Pick<ReturnType<typeof createAskBot>, 'ask'>
 
+/**
+ * 把实例包成产品入口。**只多做一件事**：把这次调用标成根（`root: true`）——
+ * 产品进程没有频道回合，不标的话，只要此刻有别的 bot 一单在飞就会被防环误判成 `chain-too-deep`。
+ * 配额与目标解析全部留在实例里，这里不加第二套判断。
+ */
+export function platformAskBotOf(askBot: ReturnType<typeof createAskBot>): PlatformAskBot {
+  return { ask: (input) => askBot.ask({ ...input, root: true }) }
+}
+
 let platformAskBot: PlatformAskBot | null = null
 
 export function platformAskBotHandle(): PlatformAskBot | null {
@@ -185,6 +194,6 @@ export function createAskBotPlatformTool(input: {
   // 一行说明它挂在哪台、叫什么：合并之后**没有第二台服务了**，别让人以为还有。
   input.log('ask-bot-transport', { via: 'macrobay-mcp', tool: 'ask_bot', capability: null })
   // 产品侧入口与工具**共用同一个实例**：同一份配额、同一套防环，不另开一套 ask 语义。
-  platformAskBot = { ask: askBot.ask }
+  platformAskBot = platformAskBotOf(askBot)
   return tool as unknown as McpServerTool
 }
