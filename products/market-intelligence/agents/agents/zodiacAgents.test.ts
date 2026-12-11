@@ -385,7 +385,9 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-11：开头要听得出写的人此刻的心情；先定心情再选钩子，词自然出来。
     expect(write).toContain('能不能听出一个人的情绪')
     expect(write).toContain('身份句说「我是谁」，开头的心情说')
-    expect(write).toContain('先定心情，再选钩子')
+    expect(write).toContain('心情不是作者自选')
+    expect(write).toContain('由读者该有的感受反推出来')
+    expect(write).toContain('钩子就不会是「来了来了」')
     expect(write).toContain('不许先套「卧槽」再找情绪')
     expect(write).toContain('词和心情对不对得上')
     expect(write).toContain('同一批推送里连续两篇')
