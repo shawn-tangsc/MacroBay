@@ -49,7 +49,7 @@ describe('一帖一群：请求与回执', () => {
     expect(goal).toContain('一帖·abc')
     expect(goal).toContain('标题：量子偷币')
     expect(goal).toContain('这条对持币的人意味着什么')
-    expect(goal).toContain('这单要写一篇帖子。')
+    expect(goal).toContain('这一单要写一篇帖子发出去。')
     const long = buildGroupKickoffRequestGoal({ groupName: 'g', material: 'x'.repeat(GROUP_KICKOFF_MATERIAL_MAX_CHARS + 10) })
     expect(long).toContain('[素材已截断]')
     expect(parseKickoffReply('KICKOFF:ok')).toBe(true)

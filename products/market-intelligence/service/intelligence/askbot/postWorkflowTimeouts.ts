@@ -5,8 +5,11 @@
  * 规矩——单问挂住、整单挂住，各有一条真实事故在后面对应。
  */
 
-/** 整单上限：15:45 那单卡了 20 多分钟，没失败没完成、库里也没帖。 */
-export const POST_TOTAL_BUDGET_MS = 180_000
+/** 整单上限：等定稿那一步最长 300 秒，整单留 340 秒收尾。 */
+export const POST_TOTAL_BUDGET_MS = 340_000
+
+/** 等群里交定稿：一次长调用，300 秒（平台内层上限就是 300，别超）。 */
+export const POST_FINAL_POST_TIMEOUT_MS = 300_000
 
 /**
  * 单问上限：2026-12-11 真机 Q0.5 一问挂了 5 分钟，整单预算**没触发**（它只在每问返回后才检查）。
@@ -23,6 +26,8 @@ export const POST_STEP_LABELS: Readonly<Record<string, string>> = Object.freeze(
   'group-kickoff': '群内开场',
   'group-notice': '设群公告',
   Q0: '判断能不能出稿',
+  '初判+版面': '判断能不能写',
+  '等定稿': '等群里交定稿',
   'Q0.5': '选版面',
   Q1: '起标题',
   Q2: '定身份',

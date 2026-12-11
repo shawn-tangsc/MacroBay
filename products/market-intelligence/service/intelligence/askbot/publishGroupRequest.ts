@@ -111,7 +111,7 @@ export const KICKOFF_REPLY_PREFIX = 'KICKOFF:'
  * 建群后在群里发的那条开场（用户 2026-12-11：群建出来是空壳，一个字都没有）。
  *
  * 素材与问题**整段原样**贴过去：平台没有独立的「问题句」字段，从 goal 里拆问题就是拿句式猜结构；
- * 开场只是让「谁在这单里、这单要做什么」可见，**十问仍不进群**（群会话投递口还没有）。
+ * 开场现在写死分工与「整篇回传」要求——群里自己写，工作流只等定稿（2026-12-11 结构改）。
  */
 export function buildGroupKickoffRequestGoal(input: Readonly<{ groupName: string; material: string }>): string {
   const material = input.material.trim()
@@ -121,10 +121,12 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{ groupName: string
   return [
     `请在群「${input.groupName}」里发一条开场，内容原样照发，不要改写：`,
     '—— 开场 ——',
-    '这单要写一篇帖子。',
-    '素材与问题（原样）：',
+    '这一单要写一篇帖子发出去。',
+    '素材（原样）：',
     clipped,
-    '请「巳蛇 · 审稿发帖」按分工开工，写手按版面配合。',
+    '要答的问题：见素材最后的提问；没有就按「这条对关心它的人意味着什么」。',
+    '分工：白鳞出 3 个观点候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审并定稿。',
+    '写完后，把「标题＋正文整篇」作为你的回答原样回给我，不要多说别的。',
     '—— 开场结束 ——',
     `发完只在最后回一行：${KICKOFF_REPLY_PREFIX}ok`
   ].join('\n')
