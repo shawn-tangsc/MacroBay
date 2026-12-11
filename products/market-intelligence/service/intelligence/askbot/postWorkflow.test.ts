@@ -502,31 +502,33 @@ describe('群回执与开场', () => {
     for (const fragment of ['liuyao', 'post', '-2026']) expect(groupName).not.toContain(fragment)
   })
 
-  it('开场与公告写死完整名：@ 缩写叫不醒人；交接链不再有「@小道童取稿」', () => {
-    const goal = buildGroupKickoffRequestGoal({
-      groupName: '写帖·abc 09:30', material: '标题：X', orderPass: 'p-1', requestKey: 'k-1'
-    })
-    // 六个成员全名清单 + 「缩写叫不醒」那句（2026-12-12 用户：它 @ 了「小道童」，叫不醒）。
+  it('常驻规矩全在公告：完整名清单、叫不醒、自己调工具发都在公告里', () => {
     for (const name of ['小道童一卦', '巳蛇 · 审稿发帖', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口']) {
-      expect(goal).toContain(name)
+      expect(GROUP_NOTICE).toContain(name)
     }
-    expect(goal).toContain('叫不醒')
-    expect(goal).toContain('等于没交接')
-    // 巳蛇定稿后自己发：不再有「@小道童 取稿」这一步。
-    expect(goal).not.toContain('@小道童 通知取稿')
-    expect(goal).toContain('巳蛇定稿 → 自己调 publish_channel_post 发')
     expect(GROUP_NOTICE).toContain('叫不醒')
+    expect(GROUP_NOTICE).toContain('等于没交接')
+    expect(GROUP_NOTICE).toContain('只由被 @ 的人说话')
+    expect(GROUP_NOTICE).toContain('自己调 publish_channel_post 发')
+    expect(GROUP_NOTICE).not.toContain('@小道童 通知取稿')
   })
 
-  it('开场只发不等稿：真机证明小道童不会等，发完立刻回 KICKOFF:ok', () => {
-    const goal = buildGroupKickoffRequestGoal({ groupName: '写帖·abc 09:30', material: '标题：X' })
-    expect(goal).toContain('白鳞出 3 个观点候选')
-    expect(goal).toContain('交接链（每一步完成都要 @ 下一位，用完整名）')
-    expect(goal).toContain('不准停在原地等人来问')
-    // 不再要它等稿、也不要在开场这一次里回稿（2026-12-12 真机：它发完就答 11 个字）。
+  it('开场只放这一单：四样＋素材，常驻规矩一句都不许重复', () => {
+    const goal = buildGroupKickoffRequestGoal({
+      groupName: '写帖·abc 09:30', material: '标题：X', materialTitle: '申猴 · 重点舆情', orderPass: 'p-1'
+    })
+    // 四样：标题、素材、问题、凭据。
+    expect(goal).toContain('本单：申猴 · 重点舆情')
+    expect(goal).toContain('素材（原样）：')
+    expect(goal).toContain('问题：')
+    expect(goal).toContain('凭据：p-1')
+    // 常驻规矩全部在公告里，开场不再重复（用户 2026-12-12：开场 600 字一半是重复）。
+    for (const absent of ['读者·默认', '纪律', '交接链', '群成员全名', '开场结束', '白鳞出 3 个观点候选', '读者视角']) {
+      expect(goal).not.toContain(absent)
+    }
+    // 只发不等稿：发完立刻回一行。
     expect(goal).toContain('KICKOFF:ok')
     expect(goal).toContain('不要在群里等稿')
-    expect(goal).not.toContain('把最终定稿原样回给我')
   })
 })
 

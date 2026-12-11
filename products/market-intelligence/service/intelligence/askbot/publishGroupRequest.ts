@@ -207,12 +207,13 @@ export function buildDissolveRequestGoal(groupName: string): string {
 export const GROUP_NOTICE = [
   '本群只为这一单：把素材写成一篇能发的帖子。',
   '· 素材与问题在开场那条里，只认它；',
-  '· 五段：标题／事实／观点／预判／钩子，可短不可缺；',
-  '· 观点必须答得出「读者该拿他的钱怎么办」；',
-  '· 不写免责、不写自述、不写分析分节；',
+  '· 只由被 @ 的人说话：没被 @ 到的人不许发言，不许「我先看一眼」「我也驳回」这类旁白。',
+  '· 第一步（只由巳蛇做）：判这单能不能写。不能 → 说「不能：原因」并 @小道童一卦 一句「本单终止」，所有人停止；能（能：快讯／深度／盘口）→ 才 @白鳞 出候选。',
+  '· 分工与交接链：白鳞出 3 个观点候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审并定稿 → 巳蛇自己调 publish_channel_post 发 → 群里说「已发出」或「没发出去：原因」。每完成一步都要 @ 下一位，并一句话说明交了什么。',
   '· 每完成一步，必须在群里 @ 下一位接手的人，并一句话说明你交了什么东西。',
-  '· 巳蛇判「不能」＝本单终止；除小道童一卦确认一句，其他人一律不再发言。',
+  '· 五段：标题／事实／观点／预判／钩子，可短不可缺；观点必须答得出「读者该拿他的钱怎么办」；不写免责、不写自述、不写分析分节。',
   '· @ 人必须用完整名：小道童一卦、巳蛇 · 审稿发帖、白鳞 · 选题、青鳞 · 快讯、墨鳞 · 深度、金鳞 · 盘口；写「小道童」「巳蛇」「青鳞」这种缩写叫不醒人，等于没交接。',
+  '· 巳蛇判「不能」＝本单终止；除小道童一卦确认一句，其他人一律不再发言。',
   '· 发完即散。'
 ].join('\n')
 
@@ -245,42 +246,23 @@ export const KICKOFF_REPLY_PREFIX = 'KICKOFF:'
 export function buildGroupKickoffRequestGoal(input: Readonly<{
   groupName: string
   material: string
+  /** 这一单的标题（只进开场，不当判据）。 */
+  materialTitle?: string
   /** 这一单的发布凭据：只有它能发出去（2026-12-12）。 */
   orderPass?: string
-  requestKey?: string
 }>): string {
   const material = input.material.trim()
   const clipped = material.length > GROUP_KICKOFF_MATERIAL_MAX_CHARS
     ? `${material.slice(0, GROUP_KICKOFF_MATERIAL_MAX_CHARS)}\n[素材已截断]`
     : material
+  // 公告放常驻规矩，开场只放这一单的材料（2026-12-12 用户：开场 600 字一半是重复）。
   return [
     `请在群「${input.groupName}」里发一条开场，内容原样照发，不要改写：`,
-    '—— 开场 ——',
-    '这一单要写一篇帖子发出去。',
+    `本单：${input.materialTitle?.trim() === undefined || input.materialTitle.trim() === '' ? '见素材' : input.materialTitle.trim()}`,
     '素材（原样）：',
     clipped,
-    '要答的问题：见素材最后的提问；没有就按「这条对关心它的人意味着什么」。',
-    '纪律：只由被 @ 的人说话——没被 @ 到的人不许发言，不许「我先看一眼」「我也驳回」这类旁白。',
-    '第一步（只由巳蛇做）：判这单能不能写。',
-    '· 不能 → 在群里说「不能：原因」，并 @小道童 一句「本单终止」，然后所有人停止，不许再有人发言；',
-    '· 能（回 能：快讯／深度／盘口）→ 才 @白鳞 出候选，往下走。',
-    '分工：白鳞出 3 个观点候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审并定稿。',
-    ...(input.orderPass === undefined
-      ? []
-      : [
-          `这一单的发布凭据（只给巳蛇用，别外传）：${input.orderPass}`,
-          `单号：${input.requestKey ?? ''}`,
-          '最后一步（只由巳蛇做）：审完定稿后，直接调 publish_channel_post 发出去'
-            + '（requestKey、orderPass、title、body 原样），发完在群里说一句「已发出」或「没发出去：<原因>」。',
-          '不要再等任何人来取稿——你自己发。'
-        ]),
-    '群成员全名（@ 人必须用完整名，缩写叫不醒人：写「小道童」「巳蛇」「青鳞」等于没交接）：',
-    '小道童一卦、巳蛇 · 审稿发帖、白鳞 · 选题、青鳞 · 快讯、墨鳞 · 深度、金鳞 · 盘口。',
-    '交接链（每一步完成都要 @ 下一位，用完整名）：',
-    '白鳞交候选后 @巳蛇 · 审稿发帖；巳蛇选中并定身份/版面后 @对应写手；',
-    '写手交正文后 @巳蛇 · 审稿发帖；巳蛇定稿 → 自己调 publish_channel_post 发 → 群里说「已发出」。',
-    '不准停在原地等人来问。',
-    '—— 开场结束 ——',
+    '问题：这条对关心它的人意味着什么？',
+    ...(input.orderPass === undefined ? [] : [`凭据：${input.orderPass}（只给巳蛇用，别外传）`]),
     // 2026-12-12 真机：小道童不会「等」——发完开场就回一句「好的」。所以开场只负责发，取稿交给轮询。
     '发完开场立刻只回一行 KICKOFF:ok——不要在群里等稿、不要等我再问，也不要回报稿子。'
   ].join('\n')
@@ -350,7 +332,7 @@ export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ gro
 }>> {
   const goal = buildGroupKickoffRequestGoal({
     groupName: input.groupName, material: input.material,
-    ...(input.orderPass === undefined ? {} : { orderPass: input.orderPass }), requestKey: input.requestKey
+    ...(input.orderPass === undefined ? {} : { orderPass: input.orderPass })
   })
   const begin = input.now()
   try {

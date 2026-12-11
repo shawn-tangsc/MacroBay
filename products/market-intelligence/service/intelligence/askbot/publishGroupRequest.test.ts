@@ -113,14 +113,15 @@ describe('一帖一群：请求与回执', () => {
     expect(goal).toContain('一帖·abc')
     expect(goal).toContain('标题：量子偷币')
     expect(goal).toContain('这条对持币的人意味着什么')
-    expect(goal).toContain('这一单要写一篇帖子发出去。')
-    // 2026-12-12 用户：巳蛇驳回就到此为止——开场写死「只由被 @ 的人说话」与「第一步只由巳蛇初判」。
-    // 断唯一句：三句各自只在开场里出现一次；删掉任何一句，「没人喊停」的缺陷就回来了。
-    expect(goal).toContain('只由被 @ 的人说话')
-    expect(goal).toContain('没被 @ 到的人不许发言')
-    expect(goal).toContain('第一步（只由巳蛇做）')
-    expect(goal).toContain('本单终止')
-    expect(goal).toContain('所有人停止')
+    expect(goal).toContain('本单：')
+    // 2026-12-12：常驻规矩（纪律／初判／交接／全名）搬进公告，开场只放这一单材料，不再重复。
+    for (const absent of ['只由被 @ 的人说话', '第一步（只由巳蛇做）', '本单终止', '所有人停止', '交接链']) {
+      expect(goal).not.toContain(absent)
+    }
+    // 公告里必须有那几条（同一批规矩的落点）。
+    expect(GROUP_NOTICE).toContain('只由被 @ 的人说话')
+    expect(GROUP_NOTICE).toContain('本单终止')
+    expect(GROUP_NOTICE).toContain('自己调 publish_channel_post 发')
     // 2026-12-12 真机：小道童不会等——开场只发，立刻回 KICKOFF:ok；稿与结论交给轮询那一问。
     expect(goal).toContain('KICKOFF:ok')
     expect(goal).toContain('不要在群里等稿')

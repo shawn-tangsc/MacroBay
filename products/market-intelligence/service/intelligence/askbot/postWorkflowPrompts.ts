@@ -168,7 +168,7 @@ export const NUDGE_ATTEMPTS: readonly number[] = [3, 8]
 export function nudgeQuestion(groupName: string): string {
   return [
     `群里「${groupName}」这一单卡住了。请你在群里 @ 那个该动的人` +
-      '（按交接链判断：没人出候选就 @白鳞；有候选没选就 @巳蛇；选了没写就 @对应写手；写了没过就 @写手改；定稿了就 @你自己取稿），',
+      '（按交接链判断：没人出候选就 @白鳞；有候选没选就 @巳蛇；选了没写就 @对应写手；写了没过就 @写手改；定稿了就让巳蛇自己发），',
     '并说明「该你动了」。做完回一行 NUDGE:ok。'
   ].join('\n')
 }

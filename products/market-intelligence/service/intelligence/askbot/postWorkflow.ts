@@ -308,7 +308,6 @@ export function createPostWorkflow(input: Readonly<{
     const publishOrder = selfPublish ? openPublishOrder(context.requestKey) : undefined
     if (groupPlan.legacySkipped) console.warn('askbot-group-legacy-skip', { requestKey: context.requestKey, groupName: storedGroupName })
 
-    // 收到那一刻先落一行（rev1）：殿上立刻有反应，不用先等初判那十几秒。写不进去只 warn，不阻断。
     receivedWritten = true
     const receivedAt = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
     writeRecord({ status: 'running', revision: 1, deliverable: '', processText: null, summary: postReceivedSummary() })
@@ -356,6 +355,7 @@ export function createPostWorkflow(input: Readonly<{
         await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock })
         const kickoff = await runGroupKickoff({
           requestKey: context.requestKey, groupName: parsed, material: context.goal,
+          ...(materialTitle === undefined ? {} : { materialTitle }),
           ...(publishOrder === undefined ? {} : { orderPass: publishOrder.orderPass }),
           overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline,
           logStep, now: clock
