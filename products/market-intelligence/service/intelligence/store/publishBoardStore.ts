@@ -182,6 +182,10 @@ export type PublishBoardStore = Readonly<{
     sourceLinks?: readonly string[]
   }>) => 'written' | 'existing'
   listPosts: (input?: Readonly<{ limit?: number }>) => readonly PublishPostSummary[]
+  /** 所有已落库的群名（一帖一群判重名用：同题材两单不许同名）。 */
+  listGroupNames: () => readonly string[]
+  /** 本单换群名（重放遇到旧命名群 `一帖·…` 时另建新群，旧群一个字节不动）。 */
+  setGroupName: (postId: string, groupName: string, nowMs?: number) => void
   getPost: (postId: string, version?: number) => PublishPostView | null
   recentAttempts: (limit?: number) => readonly PublishAttemptView[]
   attemptsByJudgment: (judgmentRef: string) => readonly PublishAttemptView[]
@@ -276,6 +280,18 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
           limit ?`
       ).all(limit) as ReadonlyArray<Record<string, unknown>>
       return rows.map((row) => summaryOf(row))
+    },
+
+    listGroupNames() {
+      const rows = database.prepare(
+        'select group_name from publish_post where group_name is not null and group_name <> \'\''
+      ).all() as ReadonlyArray<Record<string, unknown>>
+      return rows.map((row) => String(row.group_name))
+    },
+
+    setGroupName(postId, groupName, nowMs) {
+      database.prepare('update publish_post set group_name = ?, updated_at = ? where id = ?')
+        .run(groupName, at(nowMs), postId)
     },
 
     getPost(postId, version) {

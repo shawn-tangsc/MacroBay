@@ -4,8 +4,8 @@ import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 
 import {
   GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
-  buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames,
-  parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply
+  buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
+  parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, planGroupName
 } from './publishGroupRequest'
 
 /**
@@ -29,12 +29,14 @@ describe('一帖一群：请求与回执', () => {
     expect(goal).toContain('GROUP:<群名>')
   })
 
-  it('群名只写「这单在写什么」：中文标题取前 12 字，纯英文/无标题用时分兜底', () => {
+  it('群名只写「这单在写什么」：中文标题取前 12 字＋时分，纯英文/无标题用时分兜底', () => {
     const chinese = buildGroupName({ materialTitle: '矿企抛售 75,941 枚 BTC，价格跌了', now: Date.parse('2026-12-11T14:15:00Z') })
     expect(chinese.startsWith('写帖·')).toBe(true)
     expect(chinese).toContain('矿企抛售')
     for (const fragment of ['liuyao', 'post', '-2026']) expect(chinese).not.toContain(fragment)
-    expect(chinese).toMatch(/^[\u4e00-\u9fa5A-Z0-9· ：]+$/u)
+    // 时分是这一单的身份：同题材两单不许同名（2026-12-12 用户发现「一帖一群」破了）。
+    expect(chinese).toMatch(/\d{2}:\d{2}$/u)
+    expect(chinese).toMatch(/^[\u4e00-\u9fa5A-Z0-9· ：:]+$/u)
 
     const english = buildGroupName({ materialTitle: 'MARA sells BTC', now: Date.parse('2026-12-11T14:15:00Z') })
     expect(english).toMatch(/^写帖·\d{2}:\d{2}$/u)
@@ -42,10 +44,50 @@ describe('一帖一群：请求与回执', () => {
 
     const none = buildGroupName({ now: Date.parse('2026-12-11T14:15:00Z') })
     expect(none).toMatch(/^写帖·\d{2}:\d{2}$/u)
-    expect(none.length).toBeLessThanOrEqual(20)
+
+    // 时分只加在「写帖·」任务群上：取证群的名字是日历线的口径，不归这条线顺手改。
+    expect(buildGroupName({ materialTitle: 'CPI 年率', now: Date.parse('2026-12-11T14:15:00Z'), namePrefix: '取证·' }))
+      .toBe('取证·年率')
 
     const long = buildGroupName({ materialTitle: '这是一个非常非常长的标题一二三四五六七八九十甲乙丙丁', now: 1_000 })
-    expect(long.length).toBeLessThanOrEqual(15)
+    // 标题 12 字＋前缀 3 字＋时分 6 字＝21，不许再涨（长标题不许挤掉时分）。
+    expect(long.length).toBeLessThanOrEqual(21)
+  })
+
+  it('同一分钟同一标题的两单：名字不同（撞了就加 requestKey 的两位数字指纹）', () => {
+    const now = Date.parse('2026-12-11T14:15:00Z')
+    const first = buildGroupName({ materialTitle: '申猴 · 重点舆情', now, requestKey: 'liuyao-post-a' })
+    const taken = new Set([first])
+    const second = buildGroupName({ materialTitle: '申猴 · 重点舆情', now, requestKey: 'liuyao-post-b', isTaken: (name) => taken.has(name) })
+    expect(second).not.toBe(first)
+    expect(second.startsWith(first)).toBe(true)
+    expect(second).toMatch(/-\d{2}$/u)
+    // 指纹是 requestKey 决定的，不是随机数：同一个 key 复算得到同一个后缀。
+    const again = buildGroupName({ materialTitle: '申猴 · 重点舆情', now, requestKey: 'liuyao-post-b', isTaken: (name) => taken.has(name) })
+    expect(again).toBe(second)
+  })
+
+  it('一帖一群的复用判据：同 key 复用；不同 key 新建；旧命名群不复用', () => {
+    const now = Date.parse('2026-12-11T14:15:00Z')
+    // ① 同一 requestKey 重放：复用已落库的那个名字，不重算。
+    const replay = planGroupName({ requestKey: 'k-1', materialTitle: '申猴 · 重点舆情', now, storedName: '写帖·申猴重点舆情 00:24' })
+    expect(replay).toEqual({ name: '写帖·申猴重点舆情 00:24', reuse: true, legacySkipped: false })
+    // ② 不同 requestKey：必须新建；库里的名字都算占用，撞了加后缀，绝不复用别人的群。
+    const fresh = planGroupName({
+      requestKey: 'k-2', materialTitle: '申猴 · 重点舆情', now,
+      takenNames: ['写帖·申猴重点舆情 00:24']
+    })
+    expect(fresh.reuse).toBe(false)
+    expect(fresh.name).not.toBe('写帖·申猴重点舆情 00:24')
+    // ③ 旧命名群（一帖·…）：不复用、也不拿它当这一单的群名。
+    expect(isLegacyGroupName('一帖·liuyao-post-miner-selli...')).toBe(true)
+    expect(isLegacyGroupName('写帖·申猴重点舆情 00:24')).toBe(false)
+    const legacy = planGroupName({
+      requestKey: 'k-3', materialTitle: '申猴 · 重点舆情', now,
+      storedName: '一帖·liuyao-post-miner-selli...'
+    })
+    expect(legacy).toEqual({ name: expect.stringContaining('写帖·'), reuse: false, legacySkipped: true })
+    expect(legacy.name).not.toContain('一帖·')
   })
 
   it('角色表缺一个写手：其余成员照给、缺的记下来（不拦建群）', () => {

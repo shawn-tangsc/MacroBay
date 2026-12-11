@@ -97,7 +97,13 @@ function clockOf(now: number): string {
 
 /**
  * 群名只写「这单在写什么」，全中文，**不许出现 requestKey、uuid、英文长串**（用户 2026-12-11）。
- * 顺序：有中文标题 → `写帖·<标题中文前 12 字>`；否则 `写帖·<HH:MM>`。
+ * 顺序：有中文标题 → `写帖·<标题中文前 12 字> <HH:MM>`；否则 `写帖·<HH:MM>`。
+ *
+ * **时分是必须的**（2026-12-12 用户发现「一帖一群」破了）：只按标题命名时，同题材的两单会得到
+ * 同一个群名（两条都叫「写帖·申猴重点舆情」），看起来像「还在旧群里干活」。带上时分，同一天两单
+ * 就分得开；**同一分钟、同一标题**再撞时，追加 requestKey 的两位数字指纹（不是末两位——末两位常常
+ * 是同一天同一批都是一样的日期，区分不开）。
+ *
  * 建群时算一次、存进 `group_name`，解散时用存下的那个名字（不重算，避免两次不一致）。
  */
 export function buildGroupName(input: Readonly<{
@@ -105,10 +111,80 @@ export function buildGroupName(input: Readonly<{
   now: number
   /** 群名前缀（巳蛇「写帖·」是默认；丑牛取证群用「取证·」）。 */
   namePrefix?: string
+  /** 撞名时算数字指纹用；不传就只按标题＋时分。 */
+  requestKey?: string
+  /** 这个候选名有没有被别的单占了（占了就加数字后缀）。 */
+  isTaken?: (candidate: string) => boolean
+  /** 带不带时分（默认：`写帖·` 任务群带，别的群名不带）。 */
+  withClock?: boolean
 }>): string {
   const prefix = input.namePrefix ?? GROUP_NAME_PREFIX
   const zh = chineseTitleOf(input.materialTitle?.trim() ?? '').slice(0, GROUP_NAME_TITLE_MAX_CHARS)
-  return zh === '' ? `${prefix}${clockOf(input.now)}` : `${prefix}${zh}`
+  const clock = clockOf(input.now)
+  // 时分只加在任务群（写帖·）上：取证群的名字是日历线的口径，不归这条线顺手改。
+  const withClock = input.withClock ?? prefix === GROUP_NAME_PREFIX
+  const base = zh === ''
+    ? `${prefix}${clock}`
+    : withClock ? `${prefix}${zh} ${clock}` : `${prefix}${zh}`
+  if (input.isTaken === undefined || !input.isTaken(base)) return base
+  for (const digits of [2, 3, 4] as const) {
+    const candidate = `${base}-${nameFingerprint(input.requestKey ?? '', digits)}`
+    if (!input.isTaken(candidate)) return candidate
+  }
+  return `${base}-${nameFingerprint(input.requestKey ?? '', 6)}`
+}
+
+/** requestKey 的十进制数字指纹（FNV-1a，取末 N 位、补零）：两位就够区分同分钟的两单。 */
+export function nameFingerprint(requestKey: string, digits: number): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < requestKey.length; index += 1) {
+    hash ^= requestKey.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return String(hash % 10 ** digits).padStart(digits, '0')
+}
+
+/** 改命名之前建的群（`一帖·…`）：历史现场，**不再往里发任何东西**（不改公告、不补开场、不解散）。 */
+export const LEGACY_GROUP_NAME_PREFIX = '一帖·'
+
+export function isLegacyGroupName(groupName: string): boolean {
+  return groupName.trim().startsWith(LEGACY_GROUP_NAME_PREFIX)
+}
+
+/**
+ * 这一单该用哪个群名、是复用还是新建（一帖一群的**唯一**判据，调用方不要自己再判一遍）。
+ *
+ * - **同一 requestKey 重放**：复用已落库的 `group_name`（名字不改）；
+ * - **不同 requestKey**：一律新建——绝不复用别的单的群，名字撞了就按 `buildGroupName` 加后缀；
+ * - **旧命名的群**（`一帖·…`）**不复用**：那是历史现场，不往里发公告／开场／解散；这一单另建新群。
+ */
+export function planGroupName(input: Readonly<{
+  requestKey: string
+  materialTitle?: string
+  now: number
+  namePrefix?: string
+  /** 本单已落库的群名（同一 requestKey 重放时才有）。 */
+  storedName?: string
+  /** 库里所有已占用的群名（别的单的名字）。 */
+  takenNames?: readonly string[]
+}>): Readonly<{ name: string; reuse: boolean; legacySkipped: boolean }> {
+  const stored = (input.storedName ?? '').trim()
+  const legacySkipped = stored !== '' && isLegacyGroupName(stored)
+  if (stored !== '' && !legacySkipped) return { name: stored, reuse: true, legacySkipped: false }
+  const taken = new Set(input.takenNames ?? [])
+  // 旧群名也算「已占用」：这一单要的是新名字，不能和老现场同名，否则人分不清哪个还活着。
+  if (legacySkipped) taken.add(stored)
+  return {
+    name: buildGroupName({
+      ...(input.materialTitle === undefined ? {} : { materialTitle: input.materialTitle }),
+      now: input.now,
+      requestKey: input.requestKey,
+      isTaken: (candidate) => taken.has(candidate),
+      ...(input.namePrefix === undefined ? {} : { namePrefix: input.namePrefix })
+    }),
+    reuse: false,
+    legacySkipped
+  }
 }
 
 /** 请主 Bot 建群的那一句（目标按**角色全名**解析：小道童一卦；成员全部点名）。 */
