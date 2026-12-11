@@ -57,6 +57,13 @@ export function createWebEvidenceTicks(deps: WebEvidenceTickDeps): {
           askAnalyst: deps.webBackfill.askAnalyst,
           ...(deps.members === undefined ? {} : { members: deps.members }),
           ...(deps.webBackfill.timeoutMs === undefined ? {} : { timeoutMs: deps.webBackfill.timeoutMs }),
+          /**
+           * **殿行（W7）必须真的传下去**（2026-12-12 真机抓到的缺口）：这一拍此前只把 `workLog`
+           * 传给「时间补齐」那一支，值回补这一支一次都没写殿——殿里永远只有那 2 行老行，
+           * 而日志里每 10 分钟都在派单（18:09 `actual` not-found、18:19 `previous` not-found）。
+           * 一次尝试一行是已定口径，缺的就是这一行转发。
+           */
+          ...(deps.workLog === undefined ? {} : { workLog: deps.workLog }),
           // 「该不该推」三件套原样转给派单那一层：这一拍只管节拍，不在这里判断。
           ...(deps.webBackfill.judgeValueFilled === undefined ? {} : { judgeValueFilled: deps.webBackfill.judgeValueFilled }),
           ...(deps.webBackfill.submitNotification === undefined ? {} : { submitNotification: deps.webBackfill.submitNotification }),
