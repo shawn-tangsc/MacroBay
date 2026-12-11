@@ -311,4 +311,17 @@ describe('生产者：读卡片那份快照，窗口按规则打包', () => {
     expect(capitalRuleWindowDays('stablecoin-flow-7d')).toBe(7)
     expect(capitalRuleWindowDays('not-a-rule')).toBeUndefined()
   })
+
+  it('每条信号在产生时就带殿上那一行的对象与摘要（写日志时不猜）', () => {
+    // Chief 2026-12-11：殿上那格原来是空 {}。对象要跟规则窗口走，摘要是两行读数。
+    const signals = buildCapitalStablecoinSignals(snapshotFrom(ALL_THREE), AS_OF)
+    // `ModuleSignal` 是按 moduleId 的联合：subject 只挂在带它的那一支上，读之前按形状取。
+    const subject = (ruleId: string): { subjectLabel?: string; subjectSummary?: string } | undefined =>
+      signals.find((signal) => signal.ruleId === ruleId) as { subjectLabel?: string; subjectSummary?: string } | undefined
+    expect(subject('stablecoin-daily-arrival')?.subjectLabel).toMatch(/^稳定币 1 日净流 · /)
+    expect(subject('stablecoin-daily-arrival')?.subjectSummary).toContain('读数：稳定币总量')
+    expect(subject('stablecoin-flow-7d')?.subjectLabel).toMatch(/^稳定币 7 日净流 · /)
+    // 5 日累计那条讲 5 日，不是所有规则统一写 7 日。
+    expect(subject('stablecoin-direction-flip')?.subjectLabel).toMatch(/^稳定币 5 日累计 · /)
+  })
 })

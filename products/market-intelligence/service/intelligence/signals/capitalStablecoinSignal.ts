@@ -1,3 +1,4 @@
+import { capitalWorkLogContent } from '../store/capitalWorkLogContent'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import type { ModuleSignal, SignalCadence, SignalSeverity } from '../../../contracts/moduleSignal'
 import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy } from '../../../contracts/moduleSignal'
@@ -117,12 +118,19 @@ export function buildCapitalStablecoinSignals(
     if (rule.ruleId === 'stablecoin-daily-arrival') continue
     const hit = hits.find((candidate) => candidate.ruleId === rule.ruleId)
     if (hit !== undefined) {
+      const subjectMetric = subjectMetricOf(rule.ruleId)
       const signal = buildSignal({
         rule,
         observedAt,
         severity: stablecoinTriggerPolicy.severity,
         readiness: 'available',
-        values: availableValues(rule, hit)
+        values: availableValues(rule, hit),
+        subjectFacts: subjectMetric === undefined
+          ? undefined
+          : [
+            { metric: 'current-usd', value: hit.readings.currentUsd },
+            { metric: subjectMetric, value: hit.readings.netFlowUsd ?? null }
+          ]
       })
       if (signal) signals.push(signal)
       continue
@@ -234,7 +242,15 @@ function arrivalSignal(
       revisedBeforeDays: drift.changedBeforeDays
     })
   }
-  return buildSignal({ rule, observedAt, severity: stablecoinTriggerPolicy.severity, readiness: 'available', values })
+  return buildSignal({
+    rule, observedAt, severity: stablecoinTriggerPolicy.severity, readiness: 'available', values,
+    // 摘要要能说「7 日」与松紧：到货这一条手上就有 1 日与 7 日，一起给。
+    subjectFacts: [
+      { metric: 'current-usd', value: core.currentUsd },
+      { metric: 'change-1d-usd', value: netFlowUsd ?? null },
+      { metric: 'change-7d-usd', value: core.change7dUsd ?? null }
+    ]
+  })
 }
 
 function hitsFor(result: Extract<CapitalConditionsSnapshotResult, { state: 'available' }>, rows: readonly StablecoinSeriesRow[]): readonly StablecoinTriggerHit[] {
@@ -319,12 +335,22 @@ function thresholdsFor(
   return undefined
 }
 
+/** 一条规则讲哪个窗口的读数：对象由它决定（架构师 2026-12-11：对象要跟触发键走）。 */
+function subjectMetricOf(ruleId: CapitalSignalRuleId): string | undefined {
+  if (ruleId === 'stablecoin-daily-arrival' || ruleId === 'stablecoin-daily-jump') return 'change-1d-usd'
+  if (ruleId === 'stablecoin-flow-7d') return 'change-7d-usd'
+  if (ruleId === 'stablecoin-direction-flip') return 'stablecoin-5d-usd'
+  return undefined
+}
+
 function buildSignal(input: Readonly<{
   rule: CapitalStablecoinRule
   observedAt: string
   severity: SignalSeverity
   readiness: 'available' | 'unavailable'
   values: Readonly<Record<string, number>>
+  /** 殿上那一行的「对象 + 摘要」用的读数；没有读数（unavailable）就不带 subject。 */
+  subjectFacts?: readonly Readonly<{ metric: string; value: number | null }>[]
 }>): ModuleSignal | undefined {
   const dedupeKey = buildSignalDedupeKey({
     moduleId: capitalStablecoinSignalPolicy.moduleId,
@@ -335,6 +361,9 @@ function buildSignal(input: Readonly<{
     cadence: capitalStablecoinSignalPolicy.cadence
   })
   if (dedupeKey === undefined) return undefined
+  const subject = input.subjectFacts === undefined
+    ? undefined
+    : capitalWorkLogContent({ triggerKey: `signal.${capitalStablecoinSignalPolicy.moduleId}.${input.rule.ruleId}`, facts: input.subjectFacts })
   const signal = Object.freeze({
     version: moduleSignalPolicy.version,
     moduleId: capitalStablecoinSignalPolicy.moduleId,
@@ -346,7 +375,10 @@ function buildSignal(input: Readonly<{
     values: input.values,
     dedupeKey,
     readiness: input.readiness,
-    triggerOwner: 'module-signal'
+    triggerOwner: 'module-signal',
+    // 殿上那一行（Chief 2026-12-11）：信号在产生时就带上「对象 + 摘要」，
+    // 到写工作记录那一刻已经没有存储读口，事后猜不出来。
+    ...(subject === undefined ? {} : { subjectLabel: subject.titleParams.object, subjectSummary: subject.payload.summary })
   }) satisfies ModuleSignal
   // 出门前过一遍契约检查：拼错一个形状，牌子会空着，而没有任何地方会红。
   return isModuleSignal(signal) ? signal : undefined
