@@ -38,10 +38,32 @@ export function groupMemberNames(input?: Readonly<{
   hostName?: string
   /** 用例注入一张缺角色的表；生产不传，走角色表本身。 */
   roles?: readonly AgentRole[]
+  /**
+   * 谁的群（默认巳蛇那套不变）：传 `zodiac-ox` 就是丑牛的取证群。
+   * 成员一律**从角色表按 zodiacKey 认领名字**，这里不许出现任何动物名/字面量。
+   */
+  ownerZodiacKey?: string
+  /** 按角色 id 认领主人（丑牛的 `agentId` 是 `zodiac-ox`，它的 `zodiacKey` 是功能键，两者不是一回事）。 */
+  ownerAgentId?: string
+  /** 主人名下的下属（小弟）角色 id；名字同样从角色表取，缺谁只记下、照常建群。 */
+  helperAgentIds?: readonly string[]
 }>): Readonly<{ names: readonly string[]; missing: readonly string[] }> {
   const names: string[] = [input?.hostName ?? GROUP_HOST_BOT]
   const missing: string[] = []
   const roles = input?.roles ?? allAgentRoles
+  if (input?.ownerZodiacKey !== undefined || input?.ownerAgentId !== undefined) {
+    const owner = input.ownerAgentId === undefined
+      ? roles.find((entry) => entry.zodiacKey === input.ownerZodiacKey)
+      : roles.find((entry) => entry.agentId === input.ownerAgentId)
+    if (owner === undefined) missing.push(input.ownerAgentId ?? input.ownerZodiacKey ?? '')
+    else names.push(owner.title)
+    for (const helperId of input.helperAgentIds ?? []) {
+      const helper = roles.find((entry) => entry.agentId === helperId)
+      if (helper === undefined) { missing.push(helperId); continue }
+      names.push(helper.title)
+    }
+    return Object.freeze({ names: Object.freeze(names), missing: Object.freeze(missing) })
+  }
   const snake = roles.find((entry) => entry.zodiacKey === SNAKE_ZODIAC_KEY)
   if (snake === undefined) missing.push(SNAKE_ZODIAC_KEY)
   else names.push(snake.title)
@@ -78,9 +100,15 @@ function clockOf(now: number): string {
  * 顺序：有中文标题 → `写帖·<标题中文前 12 字>`；否则 `写帖·<HH:MM>`。
  * 建群时算一次、存进 `group_name`，解散时用存下的那个名字（不重算，避免两次不一致）。
  */
-export function buildGroupName(input: Readonly<{ materialTitle?: string; now: number }>): string {
+export function buildGroupName(input: Readonly<{
+  materialTitle?: string
+  now: number
+  /** 群名前缀（巳蛇「写帖·」是默认；丑牛取证群用「取证·」）。 */
+  namePrefix?: string
+}>): string {
+  const prefix = input.namePrefix ?? GROUP_NAME_PREFIX
   const zh = chineseTitleOf(input.materialTitle?.trim() ?? '').slice(0, GROUP_NAME_TITLE_MAX_CHARS)
-  return zh === '' ? `${GROUP_NAME_PREFIX}${clockOf(input.now)}` : `${GROUP_NAME_PREFIX}${zh}`
+  return zh === '' ? `${prefix}${clockOf(input.now)}` : `${prefix}${zh}`
 }
 
 /** 请主 Bot 建群的那一句（目标按**角色全名**解析：小道童一卦；成员全部点名）。 */

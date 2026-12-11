@@ -170,6 +170,24 @@ export function ensureWebBackfillTables(database: DatabaseSync): void {
   if (!columns.some((column) => column.name === 'source_url')) {
     database.exec(`alter table ${ATTEMPTS} add column source_url text`)
   }
+  /**
+   * **这一条是谁手动派出来的、值在哪个群**（用户 2026-12-11：一件事一个群）。
+   * 只有读者手动派的那条写它；自动每 10 分钟一拍**一律 NULL**（否则侧栏一小时积六个群）。
+   * 幂等 ADD COLUMN，可空——老行没有这个值就是「不是手动派的」。
+   */
+  const eventColumns = database.prepare(`select name from pragma_table_info('${EVENTS}')`).all() as Array<{ name: string }>
+  if (!eventColumns.some((column) => column.name === 'group_name')) {
+    database.exec(`alter table ${EVENTS} add column group_name text`)
+  }
+}
+
+/** 把群名写到这一条任务上（手动派单才写；失败只记日志，不影响取证）。 */
+export function setWebBackfillGroupName(database: DatabaseSync, input: Readonly<{
+  valueKey: string; measure: string; groupName: string
+}>): void {
+  ensureWebBackfillTables(database)
+  database.prepare(`update ${EVENTS} set group_name = ? where value_key = ? and measure = ?`)
+    .run(input.groupName, input.valueKey, input.measure)
 }
 
 /**
