@@ -29,7 +29,7 @@ function openDatabase(): DatabaseSync {
     { metricKey: 'US.FOMC.2026-12-09', periodKey: 'fomc-a', eventType: 'central-bank-activity' as const,
       valuesJson: '{}' },
     { metricKey: 'US.CPI.NSA.YOY', periodKey: '2026-11', eventType: 'economic-indicator' as const,
-      valuesJson: '{"consensus":"2.9","previous":"3.1"}' }
+      valuesJson: '{"consensus":"2.9","previous":"3.1"}', sourceLabel: '美国核心 CPI 年率' }
   ]
   for (const row of rows) {
     upsertCalendarStandardRow(database, {
@@ -38,6 +38,7 @@ function openDatabase(): DatabaseSync {
       valuesJson: row.valuesJson, valueState: 'missing', identityKind: 'code',
       sourceProviderId: 'macro-calendar-narwhal-central-bank-activities', sourceEventId: row.periodKey,
       parserVersion: 'v1', observedAt: '2026-12-01T00:00:00.000Z', firstSeenAt: '2026-12-01T00:00:00.000Z',
+      ...('sourceLabel' in row ? { sourceLabel: row.sourceLabel } : {}),
       eventType: row.eventType
     })
   }
@@ -261,6 +262,74 @@ describe('手动触发补采：进的是自动那条队列', () => {
     expect(state).toMatchObject({ state: 'unavailable', reasonCode: 'unknown-event' })
     const result = await requestCalendarBackfill(database, { identity: identity('US.NOT.THERE', 'x'), now: now() })
     expect(result).toMatchObject({ state: 'unavailable', enqueued: 0 })
+    database.close()
+  })
+})
+
+/**
+ * **一件事一个群**（用户 2026-12-11）：只有读者手动派的那一条建群，群名写进这一条任务；
+ * 建群失败只是「群未建·原因」，**一次已经入队的取证照常跑**。自动那一拍根本不带这个口。
+ */
+describe('手动派单才建群', () => {
+  const cpi = identity('US.CPI.NSA.YOY', '2026-11')
+
+  it('手动派一条 → 只请一次建群，群名写到这一条共识行上，名字用源标题', async () => {
+    const database = openDatabase()
+    const requestGroup = vi.fn(async (_: Readonly<{ eventName?: string; nowMs: number }>) =>
+      ({ state: 'created' as const, groupName: '取证·美国核心 CPI 年率' }))
+    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(),
+      requestGroup, items: ['consensus'] })
+
+    expect(result.enqueued).toBe(1)
+    expect(requestGroup).toHaveBeenCalledTimes(1)
+    expect(requestGroup.mock.calls[0][0]).toMatchObject({ eventName: '美国核心 CPI 年率' })
+    const row = database.prepare(`select group_name from mi_calendar_web_backfill
+      where value_key = 'US|US.CPI.NSA.YOY|2026-11' and measure = 'consensus'`).get() as { group_name: string }
+    expect(row.group_name).toBe('取证·美国核心 CPI 年率')
+    database.close()
+  })
+
+  it('回执解析不出/超时 → 不写群名、只记一行原因，取证照常排队（不入队才算失败）', async () => {
+    const database = openDatabase()
+    const log = vi.fn()
+    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(), log,
+      requestGroup: async () => ({ state: 'unavailable' as const, reason: 'group-reply-missing' }),
+      items: ['consensus'] })
+
+    expect(result.enqueued, '群没建成，取证仍要在队里').toBe(1)
+    const row = database.prepare(`select status, group_name from mi_calendar_web_backfill
+      where value_key = 'US|US.CPI.NSA.YOY|2026-11' and measure = 'consensus'`).get() as
+      { status: string; group_name: string | null }
+    expect(row).toMatchObject({ status: 'pending', group_name: null })
+    expect(log).toHaveBeenCalledWith('warn', 'macro-calendar.evidence-group.unavailable',
+      expect.objectContaining({ reason: 'group-reply-missing' }))
+    database.close()
+  })
+
+  it('只查时刻/官网（这一单没有值）→ 不建群：群里没人在等一个值', async () => {
+    const database = openDatabase()
+    const requestGroup = vi.fn(async () => ({ state: 'created' as const, groupName: '取证·不该出现' }))
+    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(),
+      requestGroup, items: ['release-time'] })
+    expect(result.enqueued).toBe(1)
+    expect(requestGroup).not.toHaveBeenCalled()
+    database.close()
+  })
+
+  it('没接建群口 → 队列照旧（不建群不是失败）', async () => {
+    const database = openDatabase()
+    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(), items: ['consensus'] })
+    expect(result.enqueued).toBe(1)
+    const row = database.prepare(`select group_name from mi_calendar_web_backfill`).get() as { group_name: string | null }
+    expect(row.group_name).toBeNull()
+    database.close()
+  })
+
+  it('「补今天缺的」一批也只建一个群（不许按行建）', async () => {
+    const database = openDatabase()
+    const requestGroup = vi.fn(async () => ({ state: 'created' as const, groupName: '取证·00:30' }))
+    await requestTodayBackfill(database, { now: now(), requestGroup })
+    expect(requestGroup).toHaveBeenCalledTimes(1)
     database.close()
   })
 })

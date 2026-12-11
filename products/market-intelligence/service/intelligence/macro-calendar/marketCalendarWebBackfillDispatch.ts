@@ -71,6 +71,11 @@ export type WebBackfillTickOutcome = Readonly<{
      * 「判断过」与「没看」因此能分开。
      */
     push?: import('./marketCalendarWebBackfillPush').CalendarValueFilledPushOutcome
+    /**
+     * 这一条手动派时建的群（没有就是自动派的：殿上那行不写「值在群里」）。
+     * 从队列行带出来，**与 push 是两个独立的轴**：群名是「人在群里等」，push 是「读者收到了没有」。
+     */
+    groupName?: string
   }>
 }>
 
@@ -234,7 +239,9 @@ export async function runWebBackfillTick(
       state: dispatched.result === 'found' ? 'done' : 'failed',
       ...(dispatched.result === 'found' ? {} : { reasonCode: dispatched.result }),
       // 判断结论（推 / 跳过 / 判断不可用 / 被哪条硬闸挡）随这一行走，殿上因此看得到「它判断过」。
-      ...(dispatched.push === undefined ? {} : { push: dispatched.push })
+      ...(dispatched.push === undefined ? {} : { push: dispatched.push }),
+      // 手动派的那一条失败时，殿上要写「值在群里：<群名>」——群名在队列行上，不在日志里复制一份。
+      ...(dispatched.groupName === undefined ? {} : { groupName: dispatched.groupName })
     })
   }
   /**
@@ -258,7 +265,10 @@ async function dispatchOne(
   let first: NonNullable<WebBackfillTickOutcome['dispatched']> | undefined
   for (const row of due) {
     const outcome = await dispatchRow(database, row, nowMs, input)
-    if (outcome !== undefined && first === undefined) first = outcome
+    // 群名随这一条走（手动派的才有）：取件处一次带上，不必让 `dispatchRow` 的每个出口都抄一遍。
+    if (outcome !== undefined && first === undefined) {
+      first = row.groupName === undefined ? outcome : Object.freeze({ ...outcome, groupName: row.groupName })
+    }
   }
   return first
 }

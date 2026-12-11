@@ -4,8 +4,11 @@ import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
 import { tierOfMetricKey } from './marketCalendarReleaseGroups'
 import { officialSourceBackfillDurations, releaseTimeBackfillDurations, remainingAttempts } from './calendarTaskDurations'
 import {
-  enqueueWebBackfill, ensureWebBackfillTables, webBackfillScope, type WebBackfillRow
+  enqueueWebBackfill, ensureWebBackfillTables, setWebBackfillGroupName, webBackfillScope, type WebBackfillRow
 } from './marketCalendarWebBackfill'
+import {
+  attachEvidenceGroup, type EvidenceGroupQueuedRow, type ManualBackfillLogFn, type ManualEvidenceGroupPort
+} from './calendarEvidenceGroupAttach'
 import { parseWebBackfillJson } from './macroCalendarWebBackfillValues'
 import {
   enqueueWebMetadata, ensureWebMetadataTable, webMetadataPolicy, type WebMetadataField
@@ -110,6 +113,8 @@ type StandardRow = Readonly<{
   countryCode: string; metricKey: string; periodKey: string; firstScheduledDate: string
   scheduledDate: string; scheduledAt?: string; timePrecision: 'minute' | 'date'
   eventType: 'economic-indicator' | 'central-bank-activity' | 'financial-event' | 'unknown'
+  /** 源给的显示名（群名用：读者在侧栏看到的是这一串，不是 `US.CPI.NSA.YOY`）。 */
+  sourceLabel?: string
   valuesJson?: string
   webBackfillJson?: string
 }>
@@ -118,7 +123,7 @@ type StandardRow = Readonly<{
 function rowOfIdentity(database: DatabaseSync, identity: Readonly<{ countryCode: string; metricKey: string
   periodKey: string }>): StandardRow | undefined {
   const row = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date, scheduled_date,
-      scheduled_at, time_precision, event_type, values_json, web_backfill_json
+      scheduled_at, time_precision, event_type, source_label, values_json, web_backfill_json
     from ${EVENTS}
     where country_code = ? and metric_key = ? and period_key = ?
     order by scheduled_date desc limit 1`)
@@ -131,6 +136,7 @@ function rowOfIdentity(database: DatabaseSync, identity: Readonly<{ countryCode:
     scheduledDate: String(row.scheduled_date),
     ...(row.scheduled_at === null || row.scheduled_at === undefined ? {} : { scheduledAt: String(row.scheduled_at) }),
     timePrecision: String(row.time_precision) === 'minute' ? 'minute' as const : 'date' as const,
+    ...(row.source_label === null || row.source_label === undefined ? {} : { sourceLabel: String(row.source_label) }),
     eventType: eventType === 'economic-indicator' || eventType === 'central-bank-activity'
       || eventType === 'financial-event' ? eventType : 'unknown',
     ...(typeof row.values_json === 'string' ? { valuesJson: row.values_json } : {}),
@@ -388,10 +394,20 @@ export async function requestCalendarBackfill(
   input: Readonly<{ identity: ManualBackfillIdentityInput; items?: readonly ManualBackfillItem[]; now: Date
     readReleaseTime?: (eventKey: string) => Readonly<{ source?: string }> | undefined
     /** 小弟实体：派单当场建（读者按了就该在事业部看到它在干），跑完由 tick `settle`。 */
-    members?: Pick<OxDivisionMemberStore, 'ensureTask'> }>
+    members?: Pick<OxDivisionMemberStore, 'ensureTask'>
+    /** 手动派单才建的群（旁路：建群失败不影响取证）。 */
+    requestGroup?: ManualEvidenceGroupPort
+    log?: ManualBackfillLogFn }>
 ): Promise<RequestCalendarBackfillResult> {
   const result = enqueueManualBackfill(database, input)
   await ensureMembersFor(result.queued, input.members, input.now)
+  const row = rowOfIdentity(database, input.identity)
+  await attachEvidenceGroup(database, groupRowsOf(result.queued), {
+    ...(input.requestGroup === undefined ? {} : { requestGroup: input.requestGroup }),
+    ...(input.log === undefined ? {} : { log: input.log }),
+    ...(row?.sourceLabel === undefined ? {} : { eventName: row.sourceLabel }),
+    now: input.now
+  })
   const state = calendarBackfillStateOf(database, { identity: input.identity, nowMs: input.now.getTime(),
     ...(input.readReleaseTime === undefined ? {} : { readReleaseTime: input.readReleaseTime }) })
   return Object.freeze({ ...state, enqueued: result.enqueued })
@@ -401,11 +417,26 @@ export async function requestCalendarBackfill(
 export async function requestTodayBackfill(
   database: DatabaseSync, input: Readonly<{ now: Date
     /** 同上：这一批当场建小弟，事业部立刻能看到有几条在干。 */
-    members?: Pick<OxDivisionMemberStore, 'ensureTask'> }>
+    members?: Pick<OxDivisionMemberStore, 'ensureTask'>
+    /** 整批只建一个群（读者按的是「补今天缺的」，不是按行）；没有单一事件名，群名走时分兜底。 */
+    requestGroup?: ManualEvidenceGroupPort
+    log?: ManualBackfillLogFn }>
 ): Promise<RequestTodayBackfillResult> {
   const result = enqueueTodayMissingBackfill(database, input)
   await ensureMembersFor(result.queued, input.members, input.now)
+  await attachEvidenceGroup(database, groupRowsOf(result.queued), {
+    ...(input.requestGroup === undefined ? {} : { requestGroup: input.requestGroup }),
+    ...(input.log === undefined ? {} : { log: input.log }),
+    now: input.now
+  })
   return Object.freeze({ state: 'queued', enqueued: result.enqueued })
+}
+
+/** 建群只看「派了什么、哪条事件」：从入队条目里取这三段，不把整个条目搬过去。 */
+function groupRowsOf(queued: readonly ManualBackfillQueuedEntry[]): readonly EvidenceGroupQueuedRow[] {
+  return queued.map((entry) => Object.freeze({ item: entry.item,
+    countryCode: entry.identity.countryCode, metricKey: entry.identity.metricKey,
+    periodKey: entry.identity.periodKey }))
 }
 
 /**

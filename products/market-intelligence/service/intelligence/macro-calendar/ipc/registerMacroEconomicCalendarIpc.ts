@@ -84,7 +84,10 @@ export function registerMacroEconomicCalendarIpc(
      */
     calendarBackfill?: Readonly<{ database: DatabaseSync; now: () => Date
       /** 小弟实体：派单当场建（事业部立刻看到这几条在干），跑完由 tick `settle`。 */
-      members?: Pick<import('../oxDivisionMemberStore').OxDivisionMemberStore, 'ensureTask'> }>
+      members?: Pick<import('../oxDivisionMemberStore').OxDivisionMemberStore, 'ensureTask'>
+      /** 手动派单才建的群（旁路；没接＝不建群，队列照旧）。 */
+      requestGroup?: import('../calendarEvidenceGroupAttach').ManualEvidenceGroupPort
+      log?: import('../calendarEvidenceGroupAttach').ManualBackfillLogFn }>
   },
   blsEmploymentRefresh?: BlsEmploymentMvpRefreshService,
   blsEmploymentSchedule?: BlsScheduleAndValuesSyncWorkflow,
@@ -442,6 +445,8 @@ export function registerMacroEconomicCalendarIpc(
         return requestCalendarBackfill(backfill.database, {
           identity, now: backfill.now(), ...(items === undefined ? {} : { items }),
           ...(backfill.members === undefined ? {} : { members: backfill.members }),
+          ...(backfill.requestGroup === undefined ? {} : { requestGroup: backfill.requestGroup }),
+          ...(backfill.log === undefined ? {} : { log: backfill.log }),
           // 读者手填过时刻的行**不给时间那颗**：判据要读覆盖层，而它不在这一本库里。
           ...(releaseTimeOverrides === undefined ? {} : {
             readReleaseTime: (eventKey: string) => releaseTimeOverrides.get(eventKey) }) })
@@ -472,7 +477,9 @@ export function registerMacroEconomicCalendarIpc(
     register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestTodayBackfill, async () => {
       try {
         return requestTodayBackfill(backfill.database, { now: backfill.now(),
-          ...(backfill.members === undefined ? {} : { members: backfill.members }) })
+          ...(backfill.members === undefined ? {} : { members: backfill.members }),
+          ...(backfill.requestGroup === undefined ? {} : { requestGroup: backfill.requestGroup }),
+          ...(backfill.log === undefined ? {} : { log: backfill.log }) })
       } catch { return { state: 'unavailable', reasonCode: 'read-failed' } }
     })
   }

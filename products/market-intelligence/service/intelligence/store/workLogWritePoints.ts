@@ -103,6 +103,8 @@ export type WorkLogWritePoints = Readonly<{
     /** 失败时的原因码；`done` 不带。 */
     reasonCode?: string
     domain?: string
+    /** 推送结论（skip / judge-unavailable 也带）与手动派单建的群名（后者只进失败那行的摘要）。 */
+    push?: Readonly<{ state: string; decision?: string; reason: string }>; groupName?: string
   }>) => boolean
   /**
    * **W8：发布解读出稿**（用户 2026-12-11）：解读从「没有」变成 `ready` 的那一刻写一行，

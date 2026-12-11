@@ -140,6 +140,11 @@ export type WebBackfillRow = Readonly<{
   status: 'pending' | 'running' | 'found' | 'unavailable' | 'expired'
   attempts: number
   nextAttemptAt: string
+  /**
+   * 读者手动派的那一条落在哪个群（用户 2026-12-11：一件事一个群）。
+   * 自动每 10 分钟一拍**没有这个键**——`group_name` 保持 NULL，殿上也不会写「值在群里」。
+   */
+  groupName?: string
 }>
 
 const EVENTS = 'mi_calendar_web_backfill'
@@ -170,6 +175,24 @@ export function ensureWebBackfillTables(database: DatabaseSync): void {
   if (!columns.some((column) => column.name === 'source_url')) {
     database.exec(`alter table ${ATTEMPTS} add column source_url text`)
   }
+  /**
+   * **这一条是谁手动派出来的、值在哪个群**（用户 2026-12-11：一件事一个群）。
+   * 只有读者手动派的那条写它；自动每 10 分钟一拍**一律 NULL**（否则侧栏一小时积六个群）。
+   * 幂等 ADD COLUMN，可空——老行没有这个值就是「不是手动派的」。
+   */
+  const eventColumns = database.prepare(`select name from pragma_table_info('${EVENTS}')`).all() as Array<{ name: string }>
+  if (!eventColumns.some((column) => column.name === 'group_name')) {
+    database.exec(`alter table ${EVENTS} add column group_name text`)
+  }
+}
+
+/** 把群名写到这一条任务上（手动派单才写；失败只记日志，不影响取证）。 */
+export function setWebBackfillGroupName(database: DatabaseSync, input: Readonly<{
+  valueKey: string; measure: string; groupName: string
+}>): void {
+  ensureWebBackfillTables(database)
+  database.prepare(`update ${EVENTS} set group_name = ? where value_key = ? and measure = ?`)
+    .run(input.groupName, input.valueKey, input.measure)
 }
 
 /**
@@ -198,14 +221,15 @@ export function dueWebBackfill(database: DatabaseSync, nowMs: number): readonly 
   const cutoff = new Date(nowMs - webBackfillScope.cutoffMs).toISOString()
   // **列名到字段名的翻译只在这里**：直接 `as WebBackfillRow` 会拿到 snake_case 的键，
   // 上一版就是这么写的——调用方读 `row.valueKey` 得到 undefined，绑定 SQLite 参数当场抛错。
-  return (database.prepare(`select value_key, event_key, release_at, measure, status, attempts, next_attempt_at
+  return (database.prepare(`select value_key, event_key, release_at, measure, status, attempts, next_attempt_at, group_name
     from ${EVENTS} where status = 'pending' and next_attempt_at <= ? and release_at >= ? and attempts < ?
     order by release_at asc, next_attempt_at asc`).all(now, cutoff, webBackfillScope.maximumAttempts) as Record<string, unknown>[]).map((row) =>
     Object.freeze({
       valueKey: String(row.value_key), eventKey: String(row.event_key), releaseAt: String(row.release_at),
       measure: String(row.measure) as WebBackfillRow['measure'],
       status: String(row.status) as WebBackfillRow['status'],
-      attempts: Number(row.attempts), nextAttemptAt: String(row.next_attempt_at)
+      attempts: Number(row.attempts), nextAttemptAt: String(row.next_attempt_at),
+      ...(row.group_name === null || row.group_name === undefined ? {} : { groupName: String(row.group_name) })
     }))
 }
 

@@ -58,6 +58,33 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
     database.close()
   })
 
+  it('手动派单失败：摘要写「值在群里：<群名>」，原因码闭集与 detailRef 契约都不动', () => {
+    const database = openDatabase()
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
+      occurredAt: '2026-12-11T01:00:00.000Z', state: 'failed', reasonCode: 'not-found',
+      groupName: '取证·CPI 年率' })
+    const row = database.prepare(`select payload_json, detail_ref_json from mi_work_log`).get() as
+      { payload_json: string; detail_ref_json: string }
+    // 群名只走摘要这一处自由文本（架构师定）：原因码仍是闭集原值，detailRef 仍只指队列那一行。
+    expect(JSON.parse(row.payload_json)).toEqual({ summary: '值在群里：取证·CPI 年率' })
+    expect(JSON.parse(row.detail_ref_json)).toEqual({ action: 'consensus',
+      objectKey: 'US|US.CPI.NSA.YOY|2026-11', reasonCode: 'not-found' })
+    database.close()
+  })
+
+  it('补到值那一行仍只写推送结论：群名不掺进成功行（两条轴不合一个布尔）', () => {
+    const database = openDatabase()
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
+      occurredAt: '2026-12-11T01:00:00.000Z', state: 'done', domain: 'bea.gov',
+      groupName: '取证·CPI 年率',
+      push: { state: 'submitted', reason: '一级指标、读者没有预期、刚补到 3.7%' } })
+    const row = database.prepare(`select payload_json from mi_work_log`).get() as { payload_json: string }
+    expect(JSON.parse(row.payload_json)).toEqual({ summary: '已推手机 · 一级指标、读者没有预期、刚补到 3.7%' })
+    database.close()
+  })
+
   it('殿索引也能显示这一类：同一次尝试一行、重试另起一行', () => {
     const database = openDatabase()
     const index = createZodiacHall(database)

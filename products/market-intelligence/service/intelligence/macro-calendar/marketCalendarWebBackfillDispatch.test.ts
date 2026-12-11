@@ -365,6 +365,43 @@ describe('写回闸门仍然有效', () => {
  * ④ 硬闸挡下（本小时已满 3 条）→ **连模型都不问**、不提交，殿行写明是哪条闸；
  * ⑤ 同事件同测度同值不重复推：去重键按「测度=值」指纹，值变了才是新一条。
  */
+/**
+ * **群名与推送是两条独立的轴**（架构师 2026-12-11）：手动派的那一条失败时殿上要写
+ * 「值在群里：<群名>」；自动每 10 分钟一拍不建群，殿行里就不该出现这个键。
+ */
+describe('手动派单建的群：只随手动那一行走', () => {
+  const seedWithGroup = (db: DatabaseSync): void => {
+    ensureWebBackfillTables(db)
+    db.prepare(`insert into mi_calendar_web_backfill
+      (value_key, measure, event_key, release_at, status, attempts, next_attempt_at, group_name)
+      values (?,?,?,?,'pending',0,?,?)`)
+      .run(valueKey, 'actual', `${valueKey}|actual`, releaseAt, minutesAfter(11).toISOString(), '取证·CPI 年率')
+  }
+
+  it('队列行带群名 → W7 那一行收到 groupName（失败摘要据此写「值在群里」）', async () => {
+    const db = database()
+    seedWithGroup(db)
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
+    await runWebBackfillTick(db, { now: () => minutesAfter(11),
+      askAnalyst: async () => ({ kind: 'not-found' as const, reason: 'no page' }), workLog })
+    expect(workLog.webBackfillRecorded).toHaveBeenCalledTimes(1)
+    expect(workLog.webBackfillRecorded.mock.calls[0][0]).toMatchObject({
+      state: 'failed', reasonCode: 'not-found', groupName: '取证·CPI 年率' })
+    db.close()
+  })
+
+  it('自动派的行（group_name 为 NULL）→ W7 那一行不带 groupName', async () => {
+    const db = database()
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
+    await runWebBackfillTick(db, { now: () => minutesAfter(11),
+      askAnalyst: async () => ({ kind: 'not-found' as const, reason: 'no page' }), workLog })
+    const entry = workLog.webBackfillRecorded.mock.calls[0][0] as Record<string, unknown>
+    expect(entry).toMatchObject({ state: 'failed', reasonCode: 'not-found' })
+    expect('groupName' in entry, '自动派的行不许凭空带群名').toBe(false)
+    db.close()
+  })
+})
+
 describe('补到值之后：该不该推给读者', () => {
   const judgeSaysPush = async (): Promise<{ decision: 'push'; reason: string }> =>
     ({ decision: 'push' as const, reason: '一级指标、读者还没有预期、刚补到 3.1%' })

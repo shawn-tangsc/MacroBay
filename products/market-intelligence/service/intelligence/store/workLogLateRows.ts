@@ -104,6 +104,12 @@ export type WebBackfillInput = Readonly<{
    * 也照样随行走——不写这一格，殿上就分不出「它判断过」和「它没看」。
    */
   push?: Readonly<{ state: string; decision?: string; reason: string }>
+  /**
+   * 手动派单时建的群名（没有＝自动派的）。
+   * 架构师 2026-12-11 定：群名走两条已有路——队列列 + 这行摘要的自由文本；
+   * **不扩 `reasonCode` 闭集、不改 `detailRef` 契约**（`detailRef` 已指向队列行，展开就能读到群名）。
+   */
+  groupName?: string
 }>
 
 /**
@@ -122,6 +128,21 @@ export function webBackfillPushSummaryOf(push: NonNullable<WebBackfillInput['pus
 }
 
 /**
+ * W7 那一行的摘要：**两条独立的轴，不合成一个 success 布尔**（架构师 2026-12-11）。
+ *
+ * - 失败：写「值在群里：<群名>」——读者手按出来的那一单，人可能正在群里等结果；
+ * - 补到值：写判断结论（已推手机 / 判断跳过 / 判断不可用 / 被哪条硬闸挡）。
+ *
+ * 两样同时出现的场合不存在（push 只在写成功那支才有），真出现了就按顺序并列，不丢任何一条。
+ */
+export function webBackfillSummaryOf(input: WebBackfillInput): string {
+  const parts: string[] = []
+  if (input.push !== undefined) parts.push(webBackfillPushSummaryOf(input.push))
+  if (input.state === 'failed' && input.groupName !== undefined) parts.push(`值在群里：${input.groupName}`)
+  return parts.join(' · ')
+}
+
+/**
  * W7：上网取证那一行。**只写有结果的尝试**（`no-means` 与「这一拍没轮到」由调用方不调用，
  * 这里再挡一次）；幂等按（work_key, occurredAt）判，不按 revision——同一拍补记两次只留一行。
  */
@@ -134,6 +155,7 @@ export function writeWebBackfillRow(
   const titleKey = titleKeyOf(actorKey, '.webBackfill')
   if (titleKey === undefined) return false
   const workKey = `web-backfill:${input.action}:${input.objectKey}`
+  const summary = webBackfillSummaryOf(input)
   const seen = deps.database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? and occurred_at=? limit 1`)
     .get(workKey, input.occurredAt) !== undefined
   if (seen) return false
@@ -150,7 +172,7 @@ export function writeWebBackfillRow(
         ...(input.push === undefined ? {} : { push: { state: input.push.state,
           ...(input.push.decision === undefined ? {} : { decision: input.push.decision }) } }) },
       moduleId: 'market-intelligence',
-      payload: input.push === undefined ? {} : { summary: webBackfillPushSummaryOf(input.push) },
+      payload: summary === '' ? {} : { summary },
       eventKind: 'web-backfill',
       status: input.state === 'done' ? 'succeeded' : 'failed',
       titleKey,
