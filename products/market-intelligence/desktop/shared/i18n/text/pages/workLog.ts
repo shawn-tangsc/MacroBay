@@ -5,15 +5,21 @@ export const workLogText = {
       rat: { ruleTrigger: '市场状态 · {object}', aiAction: '子鼠 · 市场状态 · 动作' },
       ox: { aiAction: '丑牛 · 日历播报 · 动作', webBackfill: '丑牛 · 网上取证 · 动作' },
       tiger: { ruleTrigger: '寅虎 · 恐惧贪婪 · 规则触发', aiAction: '寅虎 · 恐惧贪婪 · 动作' },
-      rabbit: { aiAction: '卯兔 · 每日简报 · {editionDate} 版 · 要闻 {newsItems} / 事件 {macroItems}' },
+      // 对象 = 「日期 + 窗口」这句话：值由 `briefingWorkLogContent` 按这一期自己的语言填，词只在这里。
+      rabbit: {
+        aiAction: '卯兔 · 每日简报 · {editionDate} 版 · 要闻 {newsItems} / 事件 {macroItems}',
+        object: '{date} 版 · {hours} 小时窗口'
+      },
       // 对象由辰龙的内容模块给（「美债 10Y · 4.92%」/「利率路径 · 某档」），与酉鸡同形；「动作」不承载信息，去掉。
       dragon: { aiAction: '辰龙 · 宏观发布 · {object}' },
       snake: { aiAction: '巳蛇 · 审稿发帖 · 动作' },
-      goat: { ruleTrigger: '未羊 · 资金面 · 规则触发', aiAction: '未羊 · 资金面 · 动作' },
+      // 对象由资金面的内容函数给（「稳定币 7 日净流 · -12.0 亿」），与子鼠/辰龙/酉鸡同形；
+      // 「动作」本身不承载信息，去掉——否则对象写进去也插不进句子（Chief 2026-12-11）。
+      goat: { ruleTrigger: '未羊 · 资金面 · {object}', aiAction: '未羊 · 资金面 · {object}' },
       monkey: { ruleTrigger: '申猴 · 重点舆情 · 规则触发', aiAction: '申猴 · 重点舆情 · 动作' },
       rooster: { aiAction: '酉鸡 · 盘口 · {object}' },
-      // 对象自带「{品种} 永续 · {事件词} {数值}」（产品经理 2026-12-11 定的唯一格式），模板只放 {object}，不再叠一次「永续持仓」/「戌狗」。
-      dog: { ruleTrigger: '{object}', aiAction: '{object}' }
+      // 对象是「{品种} {事件词} {数值}」（产品经理 2026-12-11 定的唯一格式，前缀已有「永续持仓」），模板只加这一次前缀。
+      dog: { ruleTrigger: '永续持仓 · {object}', aiAction: '永续持仓 · {object}' }
     },
     field: {
       rat: { band: '档位', readsState: '读数状态' },
@@ -113,13 +119,16 @@ export const workLogText = {
       rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · action' },
       ox: { aiAction: 'Ox · Calendar broadcast · action', webBackfill: 'Ox · Web evidence · action' },
       tiger: { ruleTrigger: 'Tiger · Fear & greed · rule fired', aiAction: 'Tiger · Fear & greed · action' },
-      rabbit: { aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}' },
+      rabbit: {
+        aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}',
+        object: '{date} edition · {hours}h window'
+      },
       dragon: { aiAction: 'Dragon · Macro release · {object}' },
       snake: { aiAction: 'Snake · Review & post · action' },
-      goat: { ruleTrigger: 'Goat · Capital flows · rule fired', aiAction: 'Goat · Capital flows · action' },
+      goat: { ruleTrigger: 'Goat · Capital flows · {object}', aiAction: 'Goat · Capital flows · {object}' },
       monkey: { ruleTrigger: 'Monkey · Top stories · rule fired', aiAction: 'Monkey · Top stories · action' },
       rooster: { aiAction: 'Rooster · Session open · {object}' },
-      dog: { ruleTrigger: '{object}', aiAction: '{object}' }
+      dog: { ruleTrigger: 'Perpetual positioning · {object}', aiAction: 'Perpetual positioning · {object}' }
     },
     field: {
       rat: { band: 'Band', readsState: 'Reading state' },

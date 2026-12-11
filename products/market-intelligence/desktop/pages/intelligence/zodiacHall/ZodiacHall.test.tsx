@@ -96,6 +96,36 @@ describe('12 格三态闭集：进行中 / 未启用 / 时间；没有「未记�
   })
 })
 
+describe('殿上行：对象写进标题、摘要占第二行（Chief 2026-12-11）', () => {
+  const goatItem = (extra: Record<string, unknown> = {}) => ({
+    seq: 1, workKey: 'run:goat', revision: 1,
+    actorKey: 'zodiac-goat' as never, moduleId: null, eventKind: 'ai-action' as const,
+    status: 'succeeded' as const,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.goat.aiAction',
+    titleParams: { object: '稳定币 7 日净流 · -12.0 亿' },
+    occurredAt: '2026-12-11T08:00:00.000Z', recordedAt: '2026-12-11T08:00:00.000Z',
+    bodyState: 'ok' as const, detailRef: {}, ...extra
+  })
+
+  it('对象插进标题：卡面读得出「未羊 · 资金面 · 稳定币 7 日净流 · -12.0 亿」', () => {
+    const view = render(idle({ items: [goatItem()] as never }))
+    const card = view.querySelector('li[data-actor="zodiac-goat"] .zodiac-hall__card')
+    expect(card?.textContent).toContain('稳定币 7 日净流 · -12.0 亿')
+  })
+
+  it('摘要占第二行：payload 里的那句话上屏', () => {
+    const view = render(idle({ items: [goatItem({ summary: '读数：稳定币总量 2.82 万亿，7 日 -12.0 亿\n资金面：在收紧（池子在缩）' })] as never }))
+    const note = view.querySelector('.zodiac-hall__card-note')
+    expect(note?.textContent).toContain('读数：稳定币总量 2.82 万亿')
+    expect(note?.textContent).toContain('资金面：在收紧（池子在缩）')
+  })
+
+  it('旧行没有摘要：不画占位、不留空行', () => {
+    const view = render(idle({ items: [goatItem()] as never }))
+    expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
+  })
+})
+
 describe('回报维度只认 12 只主人：小弟记录以主人名义出现', () => {
   it('actorKey 是小弟 → 卡片 data-actor 是主人，标题也是主人', () => {
     const deputyItem = {

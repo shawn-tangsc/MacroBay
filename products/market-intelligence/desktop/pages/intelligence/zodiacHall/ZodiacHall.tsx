@@ -455,6 +455,10 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                         {item.summary === undefined || item.summary.trim() === ''
                           ? null
                           : <span className="zodiac-hall__card-summary">{item.summary}</span>}
+                        {/* 第二行：写侧给的那句摘要（payload_json.summary）。旧行没有就不画，不用占位冒充。 */}
+                        {item.summary === undefined || item.summary.trim() === '' ? null : (
+                          <span className="zodiac-hall__card-note">{item.summary.trim()}</span>
+                        )}
                         {records === null && !reconciled && ruleTrigger === null ? null : (
                           <span className="zodiac-hall__card-foot">
                             {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
