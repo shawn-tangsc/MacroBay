@@ -80,7 +80,39 @@ const measureWordOf = (measure: ReleaseValueMeasure): string => measureWords[mea
  */
 export function releaseValueSearchKeyword(expectation: ReleaseValueExpectation): string {
   const name = expectation.metricName?.trim() || expectation.metricKey
-  return `${expectation.country} ${name} ${expectation.period} ${expectation.releaseDate} ${measureWordOf(expectation.measure)}`
+  /**
+   * 期次用**两种写法**一起给（用户 2026-12-11）：只写 `2026-11` 时，英文站点返回的全是
+   * 「该指标历史/汇总页」，页面上不写这一期，于是被 `period-mismatch` 全拒
+   * （真机 evidence：5 条结果、rejected 只有 period-mismatch）。
+   * `November 2026` 是那种页面自己会写的写法；`release` 把「发布」这类页拉进来，
+   * 测度词点明要的是哪一栏（consensus / actual / previous）。**判据不因此放松**。
+   */
+  const englishPeriod = englishMonthYearOf(expectation.period)
+  return [expectation.country, name, expectation.period, ...(englishPeriod === undefined ? [] : [englishPeriod]),
+    expectation.releaseDate, 'release', measureWordOf(expectation.measure)].join(' ')
+}
+
+/** `2026-11` → `November 2026`（说不出来的期次就不给这一项，不猜）。 */
+export function englishMonthYearOf(period: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})$/u.exec(period)
+  if (match === null) return undefined
+  const month = monthNames[Number(match[2]) - 1]
+  return month === undefined ? undefined : `${month[0]!.toUpperCase()}${month.slice(1)} ${match[1]}`
+}
+
+/**
+ * **排序，不是判据**（用户 2026-12-11 B）：标题或摘要里点名了该期次的结果排前面。
+ * 期次仍由 `period-mismatch` 判——这里只是让「点到期次的那一页」先被试，绝不把没说期次的页当可用。
+ */
+export function prioritizeByStatedPeriod<T extends Readonly<{ title?: string; url: string; content: string }>>(
+  results: readonly T[], period: string
+): readonly T[] {
+  const english = englishMonthYearOf(period) ?? ''
+  const states = (result: T): boolean => {
+    const text = `${result.title ?? ''} ${result.content}`
+    return text.includes(period) || (english !== '' && text.includes(english))
+  }
+  return [...results.filter(states), ...results.filter((result) => !states(result))]
 }
 
 const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'] as const
@@ -162,7 +194,8 @@ export function createCalendarReleaseValueLookup(
     let results: Readonly<{ title?: string; url: string; content: string }>[]
     try {
       const response = await deps.searchWeb({ keywords: [keyword] })
-      results = [...(response.results ?? [])]
+      // 点名了期次的页先试（排序，不是放宽判据）。
+      results = [...prioritizeByStatedPeriod(response.results ?? [], expectation.period)]
     } catch {
       // 检索自己出错与「网上没有」分开：一个该重试，一个该等有新内容。
       return unavailable('search-error')

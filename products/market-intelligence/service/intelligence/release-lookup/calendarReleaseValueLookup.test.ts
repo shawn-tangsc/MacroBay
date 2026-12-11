@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   createCalendarReleaseValueLookup,
   periodStatedIn,
-  releaseValueSearchKeyword,
+  englishMonthYearOf, prioritizeByStatedPeriod, releaseValueSearchKeyword,
   statedMeasureValue
 } from './calendarReleaseValueLookup'
 import type { ReleaseValueExpectation } from './releaseValueEvidence'
@@ -55,12 +55,25 @@ describe('calendarReleaseValueLookup', () => {
     expect(result.evidence.snippet.length).toBeLessThanOrEqual(280)
   })
 
-  it('builds one deterministic query from the metric, period, date and measure', () => {
+  it('检索词带两种期次写法 + release + 测度词（2026-12-11：只写 ISO 期次时命中全是历史页）', () => {
     expect(releaseValueSearchKeyword(expectation))
-      .toBe('US 核心 PCE 年率 2026-10 2026-11-25 actual')
+      .toBe('US 核心 PCE 年率 2026-10 October 2026 2026-11-25 release actual')
     // 没有指标名时退回指标码：不猜、不空。
     expect(releaseValueSearchKeyword({ ...expectation, metricName: undefined }))
-      .toBe('US US.CORE_PCE.SA.YOY 2026-10 2026-11-25 actual')
+      .toBe('US US.CORE_PCE.SA.YOY 2026-10 October 2026 2026-11-25 release actual')
+    expect(englishMonthYearOf('2026-11')).toBe('November 2026')
+    expect(englishMonthYearOf('not-a-period')).toBeUndefined()
+  })
+
+  it('排序：标题或摘要点名该期次的结果排前面（不是放宽判据）', () => {
+    const ordered = prioritizeByStatedPeriod([
+      { url: 'https://example.com/hist', content: '历史汇总页，没有期次' },
+      { url: 'https://example.com/period', content: '美国 2026-10 核心 PCE 年率 3.3%' },
+      { url: 'https://example.com/en', content: 'Core PCE October 2026: 3.3%' }
+    ], '2026-10')
+    expect(ordered.map((r) => r.url)).toEqual([
+      'https://example.com/period', 'https://example.com/en', 'https://example.com/hist'
+    ])
   })
 
   it('answers unavailable — never a zero — when nothing on the page states the value', async () => {
