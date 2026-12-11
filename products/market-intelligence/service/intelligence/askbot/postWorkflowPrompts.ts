@@ -91,6 +91,8 @@ export function draftPollQuestion(groupName: string): string {
     `群里「${groupName}」这一单写完了吗？`,
     `写完 → 回定稿整篇：第一行 ${FETCH_OPEN}，第二行起是标题＋整篇正文，最后一行 ${FETCH_CLOSE}，一个字都不要改；`,
     '另回一行 <结论>…</结论>（驳回写「驳回：原话理由」，终止写「终止：原因」，写完写「完成」），再回一行 STATE:（四态、竖线分隔）。',
+    '先读群：把群里最近 10 条发言按时间顺序列出来（每条一行 `SPEAKER · HH:MM · 原文前 50 字`），再判断有没有稿。',
+    '有人交了东西（候选、正文、审的结果）就是进展，必须写进 CHAT:，不许回「暂无其他回应」。',
     `没写完 → 只回 ${DRAFT_POLL_WAIT_TOKEN}（不要解释、不要复述过程、不要回半个稿）。`,
     '再回一段 CHAT:（只列自上次轮询以来群里新增的发言，按顺序、每条一行「发言人 · 说了什么（≤50 字，摘要不是原文）」；没有新增就写 CHAT:（无））。',
     '再回一行 LAST: <群里最后一条是谁说的> · <他说了什么，20 字以内>；群里一个角色都没说过话就回 LAST: 无。'
@@ -161,6 +163,8 @@ export function parseGroupConclusion(text: string): string | undefined {
 export function publishPollQuestion(groupName: string): string {
   return [
     `群里「${groupName}」这一单发出去了吗？`,
+    '先读群：把群里最近 10 条发言按时间顺序列出来（每条一行 `SPEAKER · HH:MM · 原文前 50 字`），再据此判断——不许不看就说「暂无其他回应」。',
+    '有人说了「交候选」「交正文」「已收到」「已发」这类，就是**进展**，必须照实写进 CHAT:，不许回「暂无其他回应」。',
     '**每一项回执必须单独占一行**，行首就是该项前缀；不许把两项写在同一行、不许用逗号或空格连接；只回你要报的那几行，不要解释。',
     '正确：每行一项。错误（真机原文，会被拆行但仍是坏格式）：`PASS:ok PUBLISHFAIL:… <结论>…</结论> STATE: … CHAT: …`',
     '审过了 → 回一行 PASS:ok（只有群里巳蛇说过「过」才有这一行）；已发出 → 回一行 PUBLISHED:ok；没发出去 → 回一行 PUBLISHFAIL:<原因>；',

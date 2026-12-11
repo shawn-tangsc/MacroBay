@@ -113,7 +113,7 @@ export async function pollForDraft(input: Readonly<{
   quotaWaitMs: number
   overBudget: () => boolean
   now: () => number
-  onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string; chatLines: number }>) => void
+  onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string; chatLines: number; recentLines?: number }>) => void
   /** 看到 PASS:ok 时回调一次：工作流此时才开凭据并把它送进群。 */
   onReviewPassed?: () => Promise<void>
   /** 催办留痕（draft-nudge：第几次、成没成）。 */
@@ -165,7 +165,7 @@ export async function pollForDraft(input: Readonly<{
       review: Object.freeze({ passed: reviewPassedOk, ...(conclusion === undefined ? {} : { conclusion }) }),
       cardMissing,
       chat,
-      sawSpeaker: lastSpeaker !== undefined,
+      sawSpeaker: lastSpeaker !== undefined || sawChat,
       revisionRounds,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
@@ -175,9 +175,18 @@ export async function pollForDraft(input: Readonly<{
   if (input.groupName === undefined) return finish()
 
   // 计次：普通轮询占 12 次上限；「要改／不过／返工」不占，但额外最多 6 次（总次数仍有硬顶）。
+  /** 「没进展」计数：**只统计宿主明确回 WAIT 且这一轮零发言**；空答、超时、读不到都不算。 */
+  let stalled = 0
+  /** 期间出现过任何群里发言（含本次之前的）：出现过就不许说「群里没动静」。 */
+  let sawChat = false
+  /** 总轮数硬顶（防止「空答不计次」把循环变成无限）。 */
+  let rounds = 0
   let counted = 0
+  /** 宿主一次都没答的轮数（只用于日志与「它到底读没读」的判断，不参与收口）. */
+  let reservedNoReply = 0
   let extra = 0
-  while (counted < input.maxAttempts) {
+  while (stalled < input.maxAttempts && rounds < input.maxAttempts * 4) {
+    rounds += 1
     if (input.overBudget()) break
     await input.waitMs(input.intervalMs)
     if (input.overBudget()) break
@@ -192,7 +201,8 @@ export async function pollForDraft(input: Readonly<{
     }
     const ms = input.now() - begin
     if (!replied.ok) {
-      counted += 1
+      // **读不到 ≠ 群里没动静**：空答/超时只记日志，继续下一轮（否则两轮就把一单判死，2026-12-12 真机）。
+      reservedNoReply += 1
       input.onPoll({ attempt: attempts, outcome: 'none', chars: 0, ms, chatLines: 0, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
       continue
     }
@@ -232,7 +242,7 @@ export async function pollForDraft(input: Readonly<{
         outcome: sent.ok ? 'ok' : 'failed', ...(sent.ok ? {} : { code: sent.code })
       })
     }
-    if (input.mode === 'publish' && attempts === 3 && !cardOk) { cardMissing = true; return finish() }
+    if (input.mode === 'publish' && !cardOk && !sawChat && stalled >= 3) { cardMissing = true; return finish() }
     const said = parseChat(lastText)
     if (said.length === 0 && lastText.includes('CHAT') && !lastText.includes('（无）')) {
       input.log?.('ask-bot-post-step', { requestKey: input.requestKey ?? '', step: 'chat-unparsed', attempt: attempts })
@@ -252,7 +262,15 @@ export async function pollForDraft(input: Readonly<{
       console.warn(JSON.stringify({ marker: 'brief-overreach', requestKey: input.requestKey ?? '', attempt: attempts }))
     }
     if (!cardOk) cardLines.push(...said)
-    if (said.length > 0) { chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) })); lastChatLine = said.at(-1) }
+    if (said.length > 0) {
+      sawChat = true
+      chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) }))
+      lastChatLine = said.at(-1)
+    }
+    // 群里有发言、宿主却说「暂无其他回应」→ 读群失准，只留证据，不判死。
+    if (said.length > 0 && /暂无(其他)?回应|没有(其他)?回应|还没人说话/u.test(lastText)) {
+      console.warn(JSON.stringify({ marker: 'host-blind', requestKey: input.requestKey ?? '', attempt: attempts, chatLines: said.length }))
+    }
     lastSpeaker = parseLastSpeaker(lastText) ?? lastSpeaker
     conclusion = parseGroupConclusion(lastText) ?? conclusion
     if (input.mode === 'publish') {
@@ -279,16 +297,19 @@ export async function pollForDraft(input: Readonly<{
       return finish(draft)
     }
     // 改稿在推进：不占次数上限（最多额外 6 次；用完之后就按普通轮询计）。
+    const explicitWait = lastText.trim().toUpperCase().startsWith(DRAFT_POLL_WAIT_TOKEN) && said.length === 0
     if (isRevisionRound(lastText) && extra < input.extraAttempts) {
       revisionRounds += 1
       extra += 1
-    } else {
-      counted += 1
+    } else if (explicitWait) {
+      // 只有「明确 WAIT + 这一轮一条发言都没有」才算一次无进展；其余一律只继续轮询。
+      stalled += 1
+      counted = stalled
     }
     input.onPoll({
       attempt: attempts,
       outcome: lastText.trim().toUpperCase() === DRAFT_POLL_WAIT_TOKEN ? 'wait' : 'none',
-      chars: lastText.length, ms, chatLines: said.length,
+      chars: lastText.length, ms, chatLines: said.length, recentLines: said.length,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
     // 有新增发言＝有人在动：清零，**绝不在这时催**（真机 3:06 催到了正在写 brief 的巳蛇，白烧一轮）。

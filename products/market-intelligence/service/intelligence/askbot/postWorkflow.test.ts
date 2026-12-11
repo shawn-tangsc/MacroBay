@@ -1359,3 +1359,50 @@ describe('缺单号即时救法（2026-12-12 真机：号没传进群，连撞�
     expect(run.reported).toHaveLength(0)
   })
 })
+
+describe('空答不等于群里没动静（2026-12-12 真机：两次轮询就判死，群里其实有候选）', () => {
+  const runBlind = async (replies: string[], warnsInto: string[]) => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let polled = 0
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
+      return { ok: false, code: 'timeout' }
+    })
+    const original = console.warn
+    console.warn = ((line: string) => { warnsInto.push(String(line)) }) as never
+    try {
+      await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_700_000_000_000, quotaWaitMs: 1 })(run.ctx as never)
+    } finally {
+      console.warn = original
+    }
+    return run
+  }
+
+  it('两次空答 → 继续轮询、不收口；后面 PUBLISHED:ok 照样成功', async () => {
+    const warns: string[] = []
+    const run = await runBlind(['', '', 'PUBLISHED:ok'], warns)
+    const polls = run.askedOther.filter((entry) => entry.goal.includes('发出去了吗'))
+    expect(polls.length).toBeGreaterThanOrEqual(3)
+    expect(run.reported).toHaveLength(0)
+  })
+
+  it('群里有发言但宿主回「暂无其他回应」→ 记 host-blind（warn），且不说「群里没有动静」', async () => {
+    const warns: string[] = []
+    const run = await runBlind(['CARD:ok\nWAIT\nCHAT:\n白鳞 · 交三个候选\n暂无其他回应'], warns)
+    expect(warns.join('\n')).toContain('host-blind')
+    if (run.reported.length > 0) expect(run.reported[0]!.detail).not.toContain('群里没有动静')
+  })
+
+  it('连续 12 次「明确 WAIT + 零发言」才收口，失败句才是「群里没有动静」', async () => {
+    const warns: string[] = []
+    const run = await runBlind(['CARD:ok\nWAIT'], warns)
+    expect(run.reported).toHaveLength(1)
+    expect(run.reported[0]!.detail).toContain('群里没有动静')
+  })
+})

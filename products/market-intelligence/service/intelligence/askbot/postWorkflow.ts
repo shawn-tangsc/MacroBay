@@ -396,9 +396,9 @@ export function createPostWorkflow(input: Readonly<{
       quotaWaitMs,
       overBudget,
       now: clock,
-      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines }) => log('ask-bot-post-step', {
+      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt,
-        ...(chatLines > 0 ? { chatLines } : {}),
+        ...(chatLines > 0 ? { chatLines } : {}), ...(recentLines === undefined ? {} : { recentLines }),
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })
       })
     })
