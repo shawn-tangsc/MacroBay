@@ -238,24 +238,23 @@ describe('派 ask_bot 时 goal 要写全（2026-12-10：出稿闸看不到 goal 
 })
 
 describe('点名必须交给那只（2026-12-10 真机：读者让戌狗总结，祖师爷自己拿只读工具答了）', () => {
-  it('点名 → 必须交给那只：一句答复与留痕产出都走 delegate_work；工作流内多轮才用 ask_bot', () => {
+  it('点名 → 必须交给那只：帖子走 post，一句答复走 delegate_work', () => {
     expect(instructions).toContain('**读者点名了某只角色**')
     expect(instructions).toContain('**必须交给那只，不许自己代答**')
-    expect(instructions).toContain('只要一句答复 → 用 `delegate_work`')
-    expect(instructions).toContain('要一份要留痕的产出（写帖这类）→ 也走 `delegate_work`')
-    expect(instructions).toContain('只有需要工作流内多轮办理')
-    expect(instructions).toContain('`mcp__macrobay__ask_bot` + 对应的 workflow')
+    expect(instructions).toContain('要帖子 → 还是走 `post`')
+    expect(instructions).toContain('只是问一句 → 用 `delegate_work` 交给被点名的那只')
     // 点名与没点名要分开写，否则模型又按「读数就自己答」处理点名的请求。
     expect(instructions).toContain('读者没有点名、只是问读数 / 现状 / 解释 → 自己用只读工具答')
   })
 })
 
-describe('派活判据是三问（2026-12-10 用户定义：别按「是不是写帖」判）', () => {
-  it('要不要留痕 → delegate_work（多轮才 ask_bot）；问一句 → delegate_work；要个数 → 只读工具', () => {
-    expect(instructions).toContain('先问自己三个问题')
-    expect(instructions).toContain('**这件事要不要留痕**')
-    expect(instructions).toContain('`mcp__macrobay__ask_bot` + 对应的 workflow')
-    expect(instructions).toContain('别把工作流名写死')
+describe('派活判据：按意图分三类（2026-12-12 用户：同一件事换措辞结果必须一样）', () => {
+  it('要帖子 → post；问一句 → delegate_work；要个数 → 只读工具', () => {
+    expect(instructions).toContain('**要帖子只有一条路，按意图判、不按措辞判**')
+    expect(instructions).toContain('「给我个帖子」「生成稿子」「写一条」「出个稿」都一样')
+    expect(instructions).toContain('`mcp__macrobay__ask_bot` + workflow `post`')
+    expect(instructions).toContain('**只有读者明说「先别发／贴给我看看／给我草稿」**')
+    expect(instructions).toContain('**默认走 `post`**')
     expect(instructions).toContain('**只是问一句、拿个答案**')
     expect(instructions).toContain('**只是要一个数、一句现状**')
     // 定义不许写小：不能出现「只有写帖才用 ask_bot」这种写法。
