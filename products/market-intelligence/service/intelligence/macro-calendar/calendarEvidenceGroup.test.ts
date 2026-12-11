@@ -17,6 +17,33 @@ describe('取证建群：请求与回执', () => {
     expect(askBot).toHaveBeenCalledTimes(1)
   })
 
+  /**
+   * **建群一律走 `groupCreate.ts` 那一处**（Chief 2026-12-12 接口口径）：90 秒单问闸 + 补问两次。
+   * 真机教训：40 秒后回执被 45 秒闸判成失败，群其实建成了。
+   */
+  it('首问没回 GROUP → 补问拿到 GROUP: 认成功，并标迟到回执', async () => {
+    const askBot = vi.fn()
+      .mockResolvedValueOnce({ text: '好的，正在建群' })
+      .mockResolvedValueOnce({ text: 'GROUP:取证·CPI 年率' }) as never
+    const result = await requestEvidenceGroup({ askBot, eventName: 'CPI 年率', nowMs: 0 })
+    expect(result).toEqual({ state: 'created', groupName: '取证·CPI 年率', lateReceipt: true })
+    expect(askBot).toHaveBeenCalledTimes(2)
+  })
+
+  it('补问回 NONE → 群未建，原因 group-create-refused；取证照常', async () => {
+    const askBot = vi.fn()
+      .mockResolvedValueOnce({ text: '正在处理' })
+      .mockResolvedValueOnce({ text: 'NONE' }) as never
+    expect(await requestEvidenceGroup({ askBot, nowMs: 0 }))
+      .toMatchObject({ state: 'unavailable', reason: 'group-create-refused' })
+  })
+
+  it('补问最多两次：三问都没回执就停，不再多问', async () => {
+    const askBot = vi.fn(async () => ({ text: '还没好' })) as never
+    expect((await requestEvidenceGroup({ askBot, nowMs: 0 })).state).toBe('unavailable')
+    expect(askBot).toHaveBeenCalledTimes(3)
+  })
+
   it('没有 askBot → not-requested（装配没接线不算失败，也不建群）', async () => {
     expect(await requestEvidenceGroup({ nowMs: 0 })).toEqual({ state: 'not-requested' })
   })

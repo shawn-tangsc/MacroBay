@@ -2,8 +2,9 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 
 import { agentRoles, deputyRoles } from '../../../contracts/agentRoles'
 import {
-  GROUP_NAME_TITLE_MAX_CHARS, buildGroupName, buildGroupRequestGoal, groupMemberNames, parseGroupReply
+  GROUP_HOST_BOT, GROUP_NAME_TITLE_MAX_CHARS, buildGroupName, buildGroupRequestGoal, groupMemberNames
 } from '../askbot/publishGroupRequest'
+import { GROUP_CREATE_TIMEOUT_MS, createGroupWithProbes } from '../askbot/groupCreate'
 
 /**
  * **一件事一个群**在日历取证线上的落点（用户 2026-12-11）：只给读者**手动派**的那一条建群。
@@ -123,32 +124,63 @@ export async function requestEvidenceGroup(input: Readonly<{
     ...(input.roles === undefined ? {} : { roles: input.roles })
   })
   const groupName = evidenceGroupNameOf(input.eventName, input.nowMs)
-  const timeoutMs = input.timeoutMs ?? 30_000
-  let timer: ReturnType<typeof setTimeout> | undefined
+  /**
+   * **建群一律走 `askbot/groupCreate.ts` 那一处 canonical 行为**（Chief 2026-12-12 接口口径）：
+   * 90 秒单问闸（建群＋拉人本来就慢，45 秒闸会把「其实建成了」判成失败，真机撞过一次）、
+   * 超时补问最多两次、补问回 `GROUP:` 认成功并记迟到回执、回 `NONE` 才失败。
+   * 这里只把结果翻成日历线的三态，**不另写一套建群行为**。
+   */
+  const timeoutMs = input.timeoutMs ?? GROUP_CREATE_TIMEOUT_MS
+  const askBot = input.askBot
+  let outcome: Awaited<ReturnType<typeof createGroupWithProbes>>
   try {
-    const reply = await Promise.race([
-      input.askBot({ goal: buildGroupRequestGoal(groupName, members.names) }),
-      new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), timeoutMs); timer.unref?.() })
-    ])
-    if (reply === 'timeout') return Object.freeze({ state: 'unavailable', reason: 'timeout' })
-    /**
-     * 平台入口没答成：**原因照原样带出来**（`quota-exceeded` / `chain-too-deep` / `invoke-failed` /
-     * `ask-bot-unavailable`），殿行与日志据此能说清是哪一条，不许都写成「回执解析不出」。
-     */
-
-    if (typeof reply === 'object' && reply !== null && 'ok' in reply && reply.ok === false) {
-      return Object.freeze({ state: 'unavailable', reason: String(reply.code) })
-    }
-    const text = typeof reply === 'object' && reply !== null && 'text' in reply ? String(reply.text) : ''
-    const parsed = parseGroupReply(text)
-    return parsed === null
-      ? Object.freeze({ state: 'unavailable', reason: 'group-reply-missing' })
-      : Object.freeze({ state: 'created', groupName: parsed })
+    outcome = await createGroupWithProbes({
+    hostName: GROUP_HOST_BOT,
+    goal: buildGroupRequestGoal(groupName, members.names),
+    // 平台入口要 `{botName, goal}`，回 `AskOtherResult`（`ok:true` 还要带 `status`）。
+    // 只有 `text`、没有 `ok` 的回执按成功处理（老入口就是这种形状，不许被当成失败）。
+    askOther: async (goal) => {
+      const reply = await askBot({ goal: goal.goal }) as
+        Readonly<{ ok?: boolean; text?: string; code?: string; status?: 'ok' | 'empty' | 'timeout' | 'failed' }>
+      return reply.ok === false
+        ? { ok: false as const, code: reply.code ?? 'ask-bot-failed' }
+        : { ok: true as const, text: reply.text ?? '', status: reply.status ?? 'ok' }
+    },
+    deadline: async (work) => {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const raced = await Promise.race([
+        work.then((value) => ({ ok: true as const, value })),
+        new Promise<{ ok: false }>((resolve) => {
+          timer = setTimeout(() => resolve({ ok: false }), timeoutMs)
+          timer.unref?.()
+        })
+      ])
+      if (timer !== undefined) clearTimeout(timer)
+      return raced
+    },
+    // 日历线这一路没有预算闸（一次点击最多三问），恒 false；不新造一个装样子的预算。
+    overBudget: () => false,
+    // 迟到回执由调用方按 `lateReceipt` 记；步骤日志不进 console。
+    log: () => undefined,
+    requestKey: `calendar-evidence:${groupName}`
+    })
   } catch (error) {
-    return Object.freeze({ state: 'unavailable', reason: error instanceof Error ? error.message.slice(0, 80) : 'threw' })
-  } finally {
-    if (timer !== undefined) clearTimeout(timer)
+    // 入口自己抛错：原因带出来，取证照常跑（建群失败不是取证失败）。
+    return Object.freeze({
+      state: 'unavailable', reason: error instanceof Error ? error.message.slice(0, 80) : 'threw'
+    })
   }
+  if (outcome.name !== undefined) {
+    return Object.freeze({
+      state: 'created', groupName: outcome.name,
+      ...(outcome.late ? { lateReceipt: true as const } : {})
+    })
+  }
+  // `NONE`（主 Bot 明确说没建成）与「三问都没回执」都算失败，但原因分开记。
+  return Object.freeze({
+    state: 'unavailable',
+    reason: outcome.code === undefined || outcome.code === 'NONE' ? 'group-create-refused' : outcome.code
+  })
 }
 
 /** 丑牛与它的小弟名（读口用；名字只从角色表取）。 */
