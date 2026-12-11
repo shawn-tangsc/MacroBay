@@ -119,7 +119,13 @@ describe('被引用正文要在「问答案之前」落到在飞记录（2026-12
     const { currentChannelTurnMaterial, forgetInFlightChannelTurns } = await import('../../ai/agent-platform/channels/currentChannelTurn')
     forgetInFlightChannelTurns()
     const replyContext = createChannelReplyContext({
-      findSource: async () => ({ agentId: 'zodiac-dog', text: '戌狗 · 永续持仓 刚刚触发：费率符号…', sentAt: '2026-12-11 06:15' }),
+      findSource: async () => ({
+        agentId: 'zodiac-dog',
+        text: '戌狗 · 永续持仓 刚刚触发：费率符号…\n\n费率 0.012%，持仓量 12,300 BTC',
+        title: '戌狗 · 永续持仓 刚刚触发：费率符号…',
+        body: '费率 0.012%，持仓量 12,300 BTC',
+        sentAt: '2026-12-11 06:15'
+      }),
       agentNameOf: async () => '戌狗 · 永续持仓',
       getLanguage: async () => 'zh-CN'
     })
@@ -146,7 +152,9 @@ describe('被引用正文要在「问答案之前」落到在飞记录（2026-12
     })
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
     expect(seen).toMatchObject({
-      text: '戌狗 · 永续持仓 刚刚触发：费率符号…',
+      // 素材块要「标题 + 正文」：正文只给正文，不拿标题行冒充。
+      title: '戌狗 · 永续持仓 刚刚触发：费率符号…',
+      text: '费率 0.012%，持仓量 12,300 BTC',
       sourceAgentId: 'zodiac-dog',
       sourceAgentName: '戌狗 · 永续持仓',
       sentAt: '2026-12-11 06:15',

@@ -59,7 +59,9 @@ export function createChannelReplyContext(input: {
       hasQuotedText: hit.text.trim().length > 0,
       ...(hit.text.trim().length === 0 ? {} : {
         material: {
-          text: hit.text,
+          // 素材块要「标题 + 正文」：有标题就给，没标题只给正文（不拿正文首行冒充标题）。
+          text: hit.body ?? hit.text,
+          ...(hit.title === undefined ? {} : { title: hit.title }),
           sourceAgentId: hit.agentId,
           ...(name === undefined ? {} : { sourceAgentName: name }),
           ...(hit.sentAt === undefined ? {} : { sentAt: hit.sentAt }),

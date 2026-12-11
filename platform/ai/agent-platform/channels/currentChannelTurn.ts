@@ -18,7 +18,10 @@
  * `text` 是**当时那条推送的正文**（来源查到时取推送记录的渲染文本，查不到时取 Telegram 给的引用原文）。
  */
 export type ChannelTurnMaterial = Readonly<{
+  /** 被引用那条的正文（来源查到时是推送正文；查不到时是 Telegram 给的引用原文）。 */
   text: string
+  /** 被引用那条的标题（只有「来源查得到且记录里带标题」才有；查不到就不给，不猜）。 */
+  title?: string
   /** 来源角色（查得到才有）；查不到也不影响当素材用。 */
   sourceAgentId?: string
   sourceAgentName?: string

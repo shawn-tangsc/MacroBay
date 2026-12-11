@@ -18,6 +18,12 @@ export type PushSourceHit = Readonly<{
   agentId: string
   /** 这条推送的正文（给目标角色看的引用原文；渲染成包装由调用方做）。 */
   text: string
+  /**
+   * 标题与正文**分开**再给一份（2026-12-11）：平台拼素材块时要「标题 + 正文」，
+   * 只有合并后的 text 就得让调用方去拆，而拆标题是猜。取不到就都不给。
+   */
+  title?: string
+  body?: string
   /** 那条推送发出去的时刻（回复上下文里要写「于 <时刻>」）。 */
   sentAt?: string
 }>
@@ -36,9 +42,14 @@ export function findPushSourceAgent(input: {
     if (hit === undefined) continue
     const agentId = record.sourceAgentId ?? hit.sourceAgentId
     if (agentId === undefined || agentId.trim().length === 0) return null
+    const copy = record.rendered?.[input.language ?? 'zh-CN']
+      const title = copy?.title?.trim()
+      const body = copy?.body?.trim()
     return {
       agentId,
       text: renderedText(record, input.language ?? 'zh-CN'),
+      ...(title === undefined || title.length === 0 ? {} : { title }),
+      ...(body === undefined || body.length === 0 ? {} : { body }),
       ...(hit.at === undefined ? {} : { sentAt: hit.at })
     }
   }

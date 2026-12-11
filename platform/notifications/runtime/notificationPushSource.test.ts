@@ -46,7 +46,10 @@ describe('findPushSourceAgent', () => {
       records: [record()], channelId: 'channel-a', providerMessageId: '450'
     })).toEqual({
       agentId: 'news-sentiment-analyst',
+      // 合并文本给「引用原文」用；标题与正文另外各给一份，平台拼素材块时不再拆。
       text: '申猴 · 重点舆情\n收到一条看空 BTC 的条目。',
+      title: '申猴 · 重点舆情',
+      body: '收到一条看空 BTC 的条目。',
       sentAt: '2026-12-06T10:44:00.000Z'
     })
   })
