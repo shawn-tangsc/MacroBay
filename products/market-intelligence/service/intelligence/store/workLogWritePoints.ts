@@ -165,6 +165,25 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     return database.prepare(`select 1 as present from ${workLogPolicy.table} where work_key=? and status=? limit 1`).get(workKey, status) !== undefined
   }
 
+  /**
+   * 同一 `work_key` 上早期行写下的对象（例如 queued 那一行）——终态行自己推不出对象时继承它。
+   * 只继承 object 这一个字段，别的都不复制：终态不能因为「推不出」就变成空壳
+   * （用户 2026-12-11：申猴的 queued 行有对象、succeeded 行是 {}，殿上就什么都看不到）。
+   */
+  function inheritedObjectOf(workKey: string): string | undefined {
+    const row = database.prepare(`select title_params_json from ${workLogPolicy.table}
+      where work_key = ? and title_params_json like '%"object"%' order by seq asc limit 1`)
+      .get(workKey) as Record<string, unknown> | undefined
+    const raw = row?.title_params_json
+    if (typeof raw !== 'string') return undefined
+    try {
+      const parsed = JSON.parse(raw) as { object?: unknown }
+      return typeof parsed.object === 'string' && parsed.object.trim() !== '' ? parsed.object.trim() : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   function baseOf(input: Readonly<{
     actorKey: ZodiacActorKey
     workKey: string
@@ -184,7 +203,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
      * 对象从**这一行自己的触发键**推（市场状态直接读那 12 条读者名），推不出写「对象未提供」；
      * 摘要由事件种类 + 状态 + 原因拼一句到两句，绝不写空。
      */
-    const objectValue = workLogObjectOf(input.triggerKey)
+    const objectValue = workLogObjectOf(input.triggerKey) ?? inheritedObjectOf(input.workKey)
     // 推不出对象就**不写 titleParams**，让标题回落老键——`对象未提供` 是可见字面量，
     // 不能塞进主语（零字面量），也不能冒充对象（2026-12-11 Chief）。
     const object = objectValue === undefined ? undefined : objectValue
