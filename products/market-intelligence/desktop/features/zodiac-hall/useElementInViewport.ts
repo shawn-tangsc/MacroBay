@@ -12,7 +12,9 @@ import { useEffect, useState, type RefObject } from 'react'
  */
 export function useElementInViewport(
   ref: RefObject<Element | null>,
-  rootMargin = '200px'
+  rootMargin = '200px',
+  /** 跳变去抖：在边界附近来回滚 10px 不该引发一次 stop + 一次 start。 */
+  settleMs = 250
 ): boolean {
   const [inView, setInView] = useState(true)
 
@@ -22,15 +24,21 @@ export function useElementInViewport(
       setInView(true)
       return undefined
     }
+    let timer: ReturnType<typeof setTimeout> | undefined
     const observer = new IntersectionObserver(
       (entries) => {
-        // 只要有交集就算「在」：滚出去就停、滚回来再开。
-        setInView(entries.some((entry) => entry.isIntersecting))
+        const next = entries.some((entry) => entry.isIntersecting)
+        // 去抖：边界附近来回滚不翻状态；只认「稳住了一段」的跳变。
+        if (timer !== undefined) clearTimeout(timer)
+        timer = setTimeout(() => { setInView(next) }, settleMs)
       },
       { rootMargin }
     )
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => {
+      if (timer !== undefined) clearTimeout(timer)
+      observer.disconnect()
+    }
   }, [ref, rootMargin])
 
   return inView

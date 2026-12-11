@@ -189,7 +189,8 @@ export function createWorkLogFeed(input: Readonly<{
       unsubscribe = ports.subscribe(onEvent)
       unsubscribeActivity?.()
       unsubscribeActivity = ports.subscribeActivity?.(onActivityEvent)
-      await Promise.all([pull(true), pullActivity()])
+      // 恢复可见时也要「补差」而不是整表重载：游标在就拉增量，只有首挂/失效才从 0 起。
+      await Promise.all([pull(state.cursor === null), pullActivity()])
     },
     stop() {
       unsubscribe?.()
