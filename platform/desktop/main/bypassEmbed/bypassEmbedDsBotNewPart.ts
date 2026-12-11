@@ -26,8 +26,8 @@ export async function startNewPartForBots(input: Readonly<{
   dshHome: string
   fetchImpl: typeof fetch
   botNames: readonly string[]
-  /** 换段后只给这一只发开场（不发就只是换段）。 */
-  openingFor?: string
+  /** 换段后给这几只发开场（不发就只是换段）。 */
+  openingFor?: string | readonly string[]
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>): Promise<Readonly<{ started: number; failed: number }>> {
   let cookies: string | null = null
@@ -70,7 +70,8 @@ export async function startNewPartForBots(input: Readonly<{
     }
     started += 1
     input.log?.('new-part-started', { name: bot.name })
-    if (input.openingFor === undefined || bot.name !== input.openingFor) continue
+    const openingTargets = input.openingFor === undefined ? [] : typeof input.openingFor === 'string' ? [input.openingFor] : input.openingFor
+    if (!openingTargets.includes(bot.name)) continue
     // 开场只是打个招呼；失败不影响换段，也不影响启动。
     const sent = await post('send', { sessionId: bot.id, text: NEW_PART_OPENING, requestId: `new-part-opening:${bot.id}:${Date.now()}` })
     if (sent === null || sent.status !== 200) input.log?.('new-part-opening-failed', { name: bot.name })

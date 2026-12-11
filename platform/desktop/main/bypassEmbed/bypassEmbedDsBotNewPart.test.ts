@@ -13,7 +13,8 @@ function dshHomeWithBots(): string {
     bots: {
       'session-chief': { id: 'session-chief', name: '小道童一卦' },
       'session-snake': { id: 'session-snake', name: '巳蛇 · 新闻编辑部' },
-      'session-other': { id: 'session-other', name: '子鼠 · 行情观察台' }
+      'session-other': { id: 'session-other', name: '子鼠 · 行情观察台' },
+      'session-channel': { id: 'session-channel', name: '祖师爷' }
     }
   }), 'utf8')
   return home
@@ -40,7 +41,7 @@ describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
     const { calls, fetchImpl } = fakeFetch()
     const result = await startNewPartForBots({
       url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl,
-      botNames: ['小道童一卦', '巳蛇 · 新闻编辑部'], openingFor: '小道童一卦'
+      botNames: ['小道童一卦', '巳蛇 · 新闻编辑部'], openingFor: ['小道童一卦']
     })
     expect(calls.filter((call) => call.endpoint === 'new-part').map((call) => call.botId)).toEqual(['session-chief', 'session-snake'])
     expect(result).toEqual({ started: 2, failed: 0 })
@@ -50,11 +51,11 @@ describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
     const { calls, fetchImpl } = fakeFetch()
     await startNewPartForBots({
       url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl,
-      botNames: ['小道童一卦'], openingFor: '小道童一卦'
+      botNames: ['小道童一卦', '祖师爷'], openingFor: ['小道童一卦', '祖师爷']
     })
-    const send = calls.find((call) => call.endpoint === 'send')
-    expect(send?.sessionId).toBe('session-chief')
-    expect(send?.text).toBe(NEW_PART_OPENING)
+    const sends = calls.filter((call) => call.endpoint === 'send')
+    expect(sends.map((call) => call.sessionId)).toEqual(['session-chief'])
+    expect(sends[0]?.text).toBe(NEW_PART_OPENING)
   })
 
   it('③ 某个 bot 换段失败 → 只记 warn，其它照常、不抛', async () => {
@@ -76,5 +77,18 @@ describe('启动换段开关（用户 2026-12-12：先关掉才能测压缩）',
     expect(newPartOnStartupEnabled({})).toBe(true)
     expect(newPartOnStartupEnabled({ MACROBAY_NEW_PART_ON_STARTUP: '0' })).toBe(false)
     expect(newPartOnStartupEnabled({ MACROBAY_NEW_PART_ON_STARTUP: '1' })).toBe(true)
+  })
+})
+
+describe('祖师爷也默认启动换段（2026-12-12 用户定）', () => {
+  it('启动时祖师爷被换一次段、也收到新段开场', async () => {
+    const { calls, fetchImpl } = fakeFetch()
+    const result = await startNewPartForBots({
+      url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl,
+      botNames: ['小道童一卦', '祖师爷'], openingFor: ['小道童一卦', '祖师爷']
+    })
+    expect(result).toEqual({ started: 2, failed: 0 })
+    expect(calls.filter((call) => call.endpoint === 'new-part').map((call) => call.botId)).toEqual(['session-chief', 'session-channel'])
+    expect(calls.filter((call) => call.endpoint === 'send').map((call) => call.sessionId)).toEqual(['session-chief', 'session-channel'])
   })
 })
