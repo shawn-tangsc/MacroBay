@@ -151,6 +151,32 @@ describe('W2/W3：运行生命周期两行，链身份不变', () => {
     expect(rows[1]!.actor_key).toBe('zodiac-goat')
   })
 
+  it('链身份只认「账本行自己写着这个运行号」：同组后来那行没有引用它，就不许被吸附过去', () => {
+    // 2026-12-12 真库实测（副本）：`mi_analysis_trigger_ledger` 1243 行里 decision=queued 而
+    // `analysis_run_id` 为空的只有 8 行，全部是 11-27..12-01 的 `schedule.*` 会话行，此后一条都没有
+    // ——「入队即跑、回填在后」这个假设被否掉了。可变的是**判定口径**：`workKeyFor` 若从
+    // 「按 running 号反查」退化成「取同组最新一行」，往后的运行行就会被吸到别的账本行上，
+    // 同一次运行在殿上分成两条。这条用例钉住「链接才是判据」。
+    const { database, repository } = seed()
+    insertRun(database, { id: 'run-4', status: 'queued', triggerKey: 'signal.capital.window-shift', moduleId: 'capital' })
+    repository.appendTriggerLedger({
+      id: 'ledger-early', eventGroupId: 'g1', triggerKey: 'signal.capital.window-shift', changeHash: 'c-early',
+      decision: 'queued', reasonCode: 'capital-window-shift', snapshotHash: 'h1', analysisRunId: 'run-4', createdAt: T0
+    })
+    // 同组后来又来一条账本行（另一件事，没有运行）。
+    repository.appendTriggerLedger({
+      id: 'ledger-later', eventGroupId: 'g1', triggerKey: 'signal.capital.window-shift', changeHash: 'c-later',
+      decision: 'skipped', reasonCode: 'day-budget-exhausted', snapshotHash: null, analysisRunId: null, createdAt: T1
+    })
+
+    expect(repository.claimRun('run-4', T2)).toBe(true)
+    expect(workLogRows(database).map((row) => [row.work_key, row.status])).toEqual([
+      ['trigger:ledger-early', 'queued'],
+      ['trigger:ledger-later', 'skipped'],
+      ['trigger:ledger-early', 'running']
+    ])
+  })
+
   it('没有运行行的拒绝：落一行 refused，链身份是这次拒绝', () => {
     const { database, repository } = seed()
     repository.appendRequestRefusal({
