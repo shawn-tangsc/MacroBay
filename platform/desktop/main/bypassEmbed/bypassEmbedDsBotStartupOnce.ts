@@ -28,6 +28,7 @@ import { readRosterFile, writeRosterFile } from './bypassEmbedDsBotState'
 import { retireRemovedRoleBots } from './bypassEmbedDsBotRetiredRoles'
 import { createDshBotPost } from './bypassEmbedDsBotPost'
 import { coordinationDatabasePath, stopActiveWorksBeforeReset } from './bypassEmbedDsBotStopWorks'
+import { createBotPayloadOf } from './bypassEmbedDsBotCreatePayload'
 
 export type DsBotStartupOnceDeps = {
   url: string
@@ -455,15 +456,14 @@ export async function resetRoleSessionsNow(
   }
   deps.log('role-deleted', { roleId, botId: current.id })
 
-  // ② 用原名新建一只空的：payload 与 roster 建角色逐字同源。
-  const created = await poster.post('create-bot', {
-    name: plan.name,
-    role: plan.role,
-    color: plan.color,
-    avatar: { shape: plan.shape },
-    model: plan.model,
-    instructions: plan.instructions
+  // ② 用原名新建一只空的：payload 与 roster 建角色同源，但**继承这只角色现在的配置**
+  //    （模型、人设、图片头像）：重置清的是会话，不是读者做过的设置（用户 2026-12-12）。
+  const inherited = createBotPayloadOf(plan, {
+    ...(current.model === undefined ? {} : { model: current.model }),
+    instructions: current.instructions,
+    ...(current.avatarImage === undefined ? {} : { avatarImage: current.avatarImage })
   })
+  const created = await poster.post('create-bot', inherited.payload)
   if (created === null) return { roleId, failure: { kind: 'route-unreachable', detail: 'create-bot: no response' } }
   if (created.status === 401 || created.status === 403) {
     return { roleId, failure: { kind: 'auth-rejected', detail: `create-bot ${created.status}` } }
@@ -486,8 +486,8 @@ export async function resetRoleSessionsNow(
   deps.log('role-created', { roleId, botId: createdBotId, name: plan.name })
 
   // ③ 图片头像：与 roster 的补图口径一致（有图才写，写不上不影响「已经重置」）。
-  if (plan.avatarImage !== undefined && plan.avatarImage !== '') {
-    const avatar = await poster.post('update-bot', { id: createdBotId, avatar: { image: plan.avatarImage } })
+  if (inherited.avatarImage !== undefined) {
+    const avatar = await poster.post('update-bot', { id: createdBotId, avatar: { image: inherited.avatarImage } })
     if (avatar === null || avatar.status !== 200) {
       deps.warn('role-avatar-failed', { roleId, botId: createdBotId, status: avatar?.status ?? 'none' })
     }

@@ -30,7 +30,7 @@ function workspace(): { root: string; dshHome: string } {
 
 function seedState(
   dshHome: string,
-  bots: Array<{ id: string; name: string; instructions: string; avatarImage?: string; sectionId?: string; permission?: string; hidden?: boolean }>,
+  bots: Array<{ id: string; name: string; instructions: string; avatarImage?: string; sectionId?: string; permission?: string; hidden?: boolean; model?: string }>,
   sections: Array<{ id: string; name: string }> = []
 ): void {
   const map: Record<string, unknown> = {}
@@ -42,7 +42,8 @@ function seedState(
       ...(bot.avatarImage === undefined ? {} : { avatar: { image: bot.avatarImage } }),
       ...(bot.sectionId === undefined ? {} : { sectionId: bot.sectionId }),
       ...(bot.permission === undefined ? {} : { permission: bot.permission }),
-      ...(bot.hidden === true ? { hidden: true } : {})
+      ...(bot.hidden === true ? { hidden: true } : {}),
+      ...(bot.model === undefined ? {} : { model: bot.model })
     }
   }
   writeFileSync(join(dshHome, 'bot', 'state.json'), JSON.stringify({ bots: map, sections }), 'utf8')
@@ -401,6 +402,27 @@ describe('手动「重置一个角色」= 改名 + 新建，一只都不删', ()
     expect(outcome.failure).toBeUndefined()
     expect(calls.filter((call) => call.endpoint === 'delete-bot')).toHaveLength(1)
     expect(calls.filter((call) => call.endpoint === 'create-bot')).toHaveLength(1)
+  })
+
+  it('重置继承读者改过的模型：新那一只沿用旧的 model，不被预置覆盖', async () => {
+    const ws = workspace()
+    const seeded = seedCompleteRoster(ws)
+    const statePath = join(ws.dshHome, 'bot', 'state.json')
+    const state = JSON.parse(String(readFileSync(statePath, 'utf8'))) as {
+      bots: Record<string, { model?: string }>
+    }
+    const oldRatId = seeded.map['zodiac-rat']!
+    state.bots[oldRatId] = { ...state.bots[oldRatId], model: 'reader-picked/model-x' }
+    writeFileSync(statePath, JSON.stringify(state), 'utf8')
+
+    const calls: Call[] = []
+    const outcome = await resetRoleSessionsNow(deps(ws, calls), 'zodiac-rat', () => NOW)
+    expect(outcome.failure).toBeUndefined()
+
+    const creates = calls.filter((call) => call.endpoint === 'create-bot')
+    expect(creates).toHaveLength(1)
+    // 用户 2026-12-12：重置清的是会话，不是配置 —— 读者设过的模型必须跟到新那一只。
+    expect(creates[0]?.payload.model).toBe('reader-picked/model-x')
   })
 
   it('只动这一只：删掉旧 id、同名新建一只，其余映射逐个不变', async () => {

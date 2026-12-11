@@ -326,6 +326,8 @@ export type RosterDeps = {
     section?: string
     /** 当前所在分组的 id（清理空组用）。 */
     sectionId?: string
+    /** 这只 bot 现在用的模型（`preset/model` 或 `provider:model`）；重置时继承它，别抹掉读者改过的。 */
+    model?: string
   }>
   /** Chief 的人设文本；不传就不碰它。 */
   chiefInstructions?: string
