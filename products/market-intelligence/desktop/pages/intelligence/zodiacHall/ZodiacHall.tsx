@@ -439,7 +439,8 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   /** 播报行的数据行（期次 · 发布日 · 摘要）；非播报行或没有摘要时 null。 */
                   const broadcastLine = broadcastSummaryLineOf(item)
                   const cardTitle = cardTitleOf({
-                    titleText: item.titleParams === undefined || Object.keys(item.titleParams).length === 0 ? '' : set(item.titleKey, item.titleParams as Record<string, string | number>),
+                    // 没有参数的模板也要显示：「申猴 · 情报黑市 · 新闻分析」这种动作句本身就是信息（用户 2026-12-11）。
+                    titleText: set(item.titleKey, (item.titleParams ?? {}) as Record<string, string | number>),
                     roleTitle: role?.title, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
                   })
                   return (
