@@ -559,7 +559,10 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         // 结论推送的具名留痕：缺省落到 console 的 MI_* marker（与本文件其它诊断同一形态）。
         logPushDiagnostic: deps.logPushDiagnostic ?? defaultPushDiagnostic
     }))
-    if (!persisted) return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.storageFailed)
+    if (!persisted.ok) {
+      // 真实原因进库：下一步查「为什么存盘失败」不必再靠猜（2026-12-11 那 12 条连异常都没有）。
+      return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.storageFailed, persisted.detail)
+    }
     // 日志那一行已经写进去了：推送这一步发生在 persist 里面，所以「通知中」只在这里报一次，
     // 紧接着按「先写库、再 finish」把它从活动条移除。
     beatRun(runRecord.id, 'notifying')
