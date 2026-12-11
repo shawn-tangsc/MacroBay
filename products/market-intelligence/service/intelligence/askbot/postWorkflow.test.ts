@@ -927,8 +927,8 @@ describe('审稿闸的证据：没「过」就发要留 warn（2026-12-12 真机
 
   it('开场写死审稿闸：有「过」才允许调发布工具', () => {
     const goal = buildGroupKickoffRequestGoal({ groupName: 'x', material: 'y' })
-    expect(goal).toContain('群里说出「过」才能调发布工具')
-    expect(goal).toContain('没有「过」不许发')
+    expect(goal).toContain('没有「过」这个字，不许调用发布工具')
+    expect(goal).toContain('判「过」之后才允许调 publish_channel_post 发')
     expect(GROUP_NOTICE).toContain('没有「过」这个字，不许调用发布工具')
   })
 
