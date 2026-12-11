@@ -1067,3 +1067,23 @@ describe('结构保证：凭据后置＋开工卡（2026-12-12 最后两笔）',
     expect(goal).not.toContain('publish_channel_post 发（requestKey')
   })
 })
+
+describe('失败也能看：殿上摘要末尾带「最后一轮：…」', () => {
+  it('轮询里有过发言、最后失败 → 摘要带最后那条', async () => {
+    const { database, workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
+      if (goal.includes('发出去了吗')) return { ok: true, text: 'CARD:ok\nWAIT\nCHAT:\n青鳞 · 三处已改，等审', status: 'ok' }
+      return { ok: false, code: 'timeout' }
+    })
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    const row = database.prepare('select payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
+    const summary = (JSON.parse(String(row.payload_json)) as { summary: string }).summary
+    expect(summary).toContain('最后一轮：青鳞 · 三处已改，等审')
+  })
+})

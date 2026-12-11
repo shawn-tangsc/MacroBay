@@ -186,7 +186,7 @@ export function postFailureSummary(
   code: string,
   step: string,
   detail?: string,
-  options?: Readonly<{ groupName?: string; conclusion?: string; receivedAt?: string }>
+  options?: Readonly<{ groupName?: string; conclusion?: string; receivedAt?: string; lastChat?: string }>
 ): string {
   if (code === 'draft-rejected') {
     const reason = detail?.trim() ?? ''
@@ -198,10 +198,11 @@ export function postFailureSummary(
   const where = options?.groupName === undefined
     ? '不用你做什么。'
     : `稿子在「${options.groupName}」群里，可以进去取。`
+  const lastChat = options?.lastChat?.trim() === undefined || options.lastChat.trim() === '' ? '' : `最后一轮：${options.lastChat.trim()}。`
   const conclusion = options?.conclusion?.trim() ?? ''
-  if (conclusion === '') return `${head}${where}`
-  const verdict = `群里结论：${conclusion}${/[。！？]$/u.test(conclusion) ? '' : '。'}`
-  return `${head}${verdict}${where}`
+  if (conclusion === '' && lastChat === '') return `${head}${where}`
+  const verdict = conclusion === '' ? '' : `群里结论：${conclusion}${/[。！？]$/u.test(conclusion) ? '' : '。'}`
+  return `${head}${verdict}${lastChat}${where}`
 }
 
 /**

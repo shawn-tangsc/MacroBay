@@ -88,7 +88,6 @@ export type PublishBoardRecorder = Readonly<{
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
 
-// 一帖一群的请求与回执只有一处实现（publishGroupRequest）；这里 re-export，调用方 import 不变。
 export { GROUP_HOST_BOT, buildGroupRequestGoal } from './publishGroupRequest'
 
 /**
@@ -130,11 +129,9 @@ export function createPostWorkflow(input: Readonly<{
   const handled = new Set<string>()
   return async function run(context: AskBotWorkflowContext): Promise<void> {
     if (context.caller.sessionId === undefined || context.caller.dispatchId === undefined) {
-      // 平台已在入口按 origin 拒过没有来源的调用；到这里仍缺会话/派发就不许猜频道。
       await context.reportFailure({ code: 'caller-context-missing' })
       return
     }
-    // 进程内重放（DSH 重试）先挡一次：不重复投、不重复问。
     if (handled.has(context.requestKey)) return
     handled.add(context.requestKey)
 
@@ -148,6 +145,7 @@ export function createPostWorkflow(input: Readonly<{
     let lastStep = 'Q0'
     /** 群里那份结论（驳回／终止／完成），拿到就进失败摘要与手机那条；**不参与发不发**。 */
     let groupConclusion: string | undefined
+    let lastChatLine: string | undefined
 
     /**
      * 写一行 `mi_work_log`：失败也写（Chief 2026-12-11：殿上那格不许只有「打卡」没有内容）。
@@ -209,7 +207,8 @@ export function createPostWorkflow(input: Readonly<{
         deliverable: '',
         processText: null,
         summary: postFailureSummary(code, lastStep, detail, {
-          ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }), ...(groupNameForCleanup === undefined || groupConclusion === undefined ? {} : { conclusion: groupConclusion }),
+          ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }),
+          ...(lastChatLine === undefined ? {} : { lastChat: lastChatLine }), ...(groupNameForCleanup === undefined || groupConclusion === undefined ? {} : { conclusion: groupConclusion }),
           receivedAt
         }),
         boardNotified: 1 as const, deliveryStatus: 'none' as const // 殿正在写即 1；这单没走到投递 → none
@@ -406,6 +405,7 @@ export function createPostWorkflow(input: Readonly<{
       })
     })
     groupConclusion = fetched.conclusion ?? groupConclusion
+    lastChatLine = fetched.chat.at(-1)?.lines.at(-1) ?? lastChatLine
     if (fetched.publishFailure !== undefined) {
       await report('incomplete', `群里没发出去：${fetched.publishFailure}`, { keepGroup: true })
       return
