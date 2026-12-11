@@ -392,6 +392,12 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('传导判不清 → 问辰龙一次')
     // 2026-12-11 用户补：宏观/政策/地缘默认先问辰龙（链条归对口角色，入口只定三态）；与「判不清才问」并存。
     expect(write).toContain('宏观／政策／地缘类素材默认先问辰龙')
+    // 用户 2026-12-11 给了完整的「心情→语气词」六类表（整表替换旧示例表）；旧表不许残留。
+    expect(write).toContain('家人们谁懂啊')
+    expect(write).toContain('先看这篇是什么心情')
+    expect(write).toContain('句末可加「啊／呢／吧」')
+    expect(write).toContain('不许先挑一个语气词再往上套')
+    expect(write).not.toContain('惊讶 →「卧槽」')
     expect(write).toContain('链条归对口角色')
     expect(write).toContain('心情不是作者自选')
     expect(write).toContain('由读者该有的感受反推出来')
