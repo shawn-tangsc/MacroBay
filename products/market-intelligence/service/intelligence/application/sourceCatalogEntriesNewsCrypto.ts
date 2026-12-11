@@ -14,6 +14,7 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
   source({
     sourceId: 'binance-announcements',
     displayName: 'Binance Announcements',
+    displayNameZh: '币安公告',
     sourceGroup: 'exchange-announcement',
     adapterType: 'html-page-poller',
     category: 'exchange-announcement',
@@ -57,6 +58,7 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
   source({
     sourceId: 'binance-square-news',
     displayName: 'Binance Square news',
+    displayNameZh: '币安广场',
     sourceGroup: 'mainstream-news',
     adapterType: 'rest-api-poller',
     category: 'mainstream-news',
@@ -83,6 +85,7 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
   source({
     sourceId: 'okx-latest-announcements',
     displayName: 'OKX Latest Announcements',
+    displayNameZh: 'OKX 公告',
     sourceGroup: 'exchange-announcement',
     adapterType: 'html-page-poller',
     category: 'exchange-announcement',

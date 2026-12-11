@@ -120,6 +120,8 @@ export function sourceRequiresCredential(authMode: IntelligenceAuthMode): boolea
 }
 
 export type IntelligenceSourceDefinition = {
+  /** 中文界面的短名（注册表一处定义）；缺就回落 `displayName`，不回落成 id。 */
+  displayNameZh?: string
   sourceId: string
   displayName: string
   sourceGroup: IntelligenceSourceGroup

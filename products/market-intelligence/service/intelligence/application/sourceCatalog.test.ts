@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath, listIntelligenceSourceDefinitions } from './sourceCatalog'
+import { sourceDisplayNameFor } from './sourceDisplayNames'
 import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
 import { zeroXRouterSourcePolicy } from './zeroXRouterSourcePolicy'
@@ -141,5 +142,31 @@ describe('sourceCatalog metadata', () => {
       expect(definition?.applicabilityMode).toBeTruthy()
       expect(definition?.focusMarkets.length).toBeGreaterThan(0)
     }
+  })
+})
+
+
+/**
+ * 来源展示名跟语言走（2026-12-11）：中文界面读中文短名，缺就回落英文名，
+ * **绝不回落成内部 id**——读者看到 `binance-square-news` 这种 slug 是不合法的。
+ */
+describe('来源展示名跟随语言', () => {
+  it('中文界面用中文短名，英文界面用英文名', () => {
+    expect(sourceDisplayNameFor('binance-square-news', 'zh-CN')).toBe('币安广场')
+    expect(sourceDisplayNameFor('binance-square-news', 'en-US')).toBe('Binance Square news')
+  })
+
+  it('没有中文短名的源回落英文名，不回落成 id', () => {
+    const withoutZh = listIntelligenceSourceDefinitions().find(
+      (source) => (source.displayNameZh ?? '').length === 0 && source.visibility !== 'hidden'
+    )
+    expect(withoutZh).toBeDefined()
+    expect(sourceDisplayNameFor(withoutZh!.sourceId, 'zh-CN')).toBe(withoutZh!.displayName)
+    expect(sourceDisplayNameFor(withoutZh!.sourceId, 'zh-CN')).not.toBe(withoutZh!.sourceId)
+  })
+
+  it('未登记的源、空 id 都返回空（让模板自己不画那一行）', () => {
+    expect(sourceDisplayNameFor(undefined, 'zh-CN')).toBeUndefined()
+    expect(sourceDisplayNameFor('no-such-source', 'zh-CN')).toBeUndefined()
   })
 })
