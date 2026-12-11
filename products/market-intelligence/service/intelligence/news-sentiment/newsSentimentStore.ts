@@ -292,6 +292,27 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     },
 
     /**
+     * 按条目取**最新那条模型判定**，没有上界（殿行用，2026-12-11）。
+     *
+     * 为什么不复用 `getLatestSentiment(itemId, asOf)`：那个口要一个 `asOf`，而殿行是在运行
+     * 结束那一刻写的，手里没有「这条新闻的判定时刻」——让写点自己造一个 `asOf` 就是第二份
+     * 真相（拿发布时刻会读空，拿当前时刻是猜）。这里取 `scored_at` 最新，语义就是「这条新闻
+     * 现在显示的那份判定」，与列表页一致。
+     *
+     * `engine = 'model'`：规则兜底行是历史脏数据，优先级低于模型判定（2026-12-07 事故）。
+     */
+    getNewestSentiment(itemId: string): NewsSentimentRecord | undefined {
+      const row = db
+        .prepare(`
+          select * from news_sentiment
+          where item_id = ? and engine = 'model'
+          order by scored_at desc limit 1
+        `)
+        .get(itemId) as Record<string, unknown> | undefined
+      return row ? toSentiment(row) : undefined
+    },
+
+    /**
      * 按**归并键**取一条新闻的最新判定（2026-11-27，模块闸与卡片共用）。
      *
      * 为什么不能拿窗口读去过滤：闸门每判一条就要读一次，`listLatestSentiment` 一次最多 500 行、
