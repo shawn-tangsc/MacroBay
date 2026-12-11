@@ -4,7 +4,7 @@ import { EMPTY_CARD_TRACES, cardTracesOf, parseCardTraces, type CardTraces } fro
 import { GROUP_HOST_BOT, shortOrderId } from './publishGroupRequest'
 import {
   CONCLUSION_CLOSE, CONCLUSION_OPEN, DRAFT_POLL_WAIT_TOKEN, NUDGE_MARKER, NUDGE_MAX_TOTAL, NUDGE_MIN_GAP_MS, NUDGE_QUIET_ROUNDS, draftPollQuestion, nudgeQuestion,
-  parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, parseNudgeReply, reviewPassedIn,
+  findUnverifiedHandovers, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, parseNudgeReply, reviewPassedIn,
   normalizeReceiptLines, parseCardOk, parseChat, parsePassOk, parsePublishFailure, parsePublished, publishPollQuestion
 } from './postWorkflowPrompts'
 
@@ -260,6 +260,11 @@ export async function pollForDraft(input: Readonly<{
       sawChat = true
       idleRounds = 0
       chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) }))
+      const unverified = findUnverifiedHandovers(said)
+      if (unverified.length > 0) {
+        // 管理员编进度比不推进更糟：说「已交」却不带原文引用，只留证据、不拦。
+        input.log?.('ask-bot-post-step', { requestKey: input.requestKey ?? '', step: 'unverified-handover', attempt: attempts, lines: unverified.length })
+      }
       lastChatLine = said.at(-1)
     } else {
       idleRounds += 1

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  GROUP_CONCLUSION_MAX_CHARS, normalizeReceiptLines, parseCardOk, parseChat, parseFetchedDraft,
+  GROUP_CONCLUSION_MAX_CHARS, findUnverifiedHandovers, normalizeReceiptLines, parseCardOk, parseChat, parseFetchedDraft,
   parseGroupConclusion, parseGroupState, parsePassOk, parsePublishFailure, parsePublished,
   publishPollQuestion
 } from './postWorkflowPrompts'
@@ -100,6 +100,16 @@ describe('管理员是泵（2026-12-12 真机：只在开场派了一次，链�
     // 旧口径（只有停 5 轮才 @ 一个人）必须消失。
     expect(question).not.toContain('现在 @ 最后该动的那个人')
     expect(question).not.toContain('正常推进中：不要 @ 任何人')
+  })
+
+  it('说「已交」必须带首句引用：没引用那一行记 unverified-handover（2026-12-12 管理员编进度）', () => {
+    const question = publishPollQuestion('发稿·x 09:30', 0)
+    expect(question).toContain('没有「…」引用就不许说已交')
+    expect(question).toContain('不许替它总结')
+    // 有引用 = 有交付；没有引用 = 只是说了一句顺利的话。
+    expect(findUnverifiedHandovers(['已交：白鳞三个候选'])).toHaveLength(1)
+    expect(findUnverifiedHandovers(['已交：白鳞 的 候选，首句「这一期没有方向」，请 巳蛇 选'])).toHaveLength(0)
+    expect(findUnverifiedHandovers(['收到，待命', '开始写正文'])).toHaveLength(0)
   })
 
   it('带轮次：第 N 轮巡检，方便判断「3 分钟内不重复派」', () => {

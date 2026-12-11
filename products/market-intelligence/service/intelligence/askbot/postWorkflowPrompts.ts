@@ -103,6 +103,14 @@ export function draftPollQuestion(groupName: string): string {
  * 群里最后一条是谁说的（2026-12-12：轮询全是 WAIT 时，要能分清「群里没动静」和「写了没交出来」）。
  * 只认以 `LAST:` 开头的整行；`无`／空就是没有人说过话——**这两件事不许画成一样**。
  */
+/**
+ * 「已交」必须带产物引用：`已交：<谁> 的 <什么>，首句「…」`。
+ * 没有「…」引用的那一行 = 只是说了一句顺利的话，记 `unverified-handover`（warn，不拦链子）。
+ */
+export function findUnverifiedHandovers(lines: readonly string[]): string[] {
+  return lines.filter((line) => line.includes('已交') && !/「[^」]{2,}」/u.test(line))
+}
+
 export function parseLastSpeaker(text: string): string | undefined {
   const line = text.split('\n').map((raw) => raw.trim()).find((raw) => raw.startsWith('LAST:'))
   if (line === undefined) return undefined
@@ -176,6 +184,8 @@ export function publishPollQuestion(groupName: string, idleRounds = 0): string {
     '4. **如果他已经动了／正在做** → 什么都不要做，只回报；',
     '5. 一轮只派一个人；同一个人 3 分钟内不重复派；初判在开场之前已经问过、开场后第一棒（白鳞 · 选题 出候选）已由工作流派过——这两件都不要重派。',
     '为什么由你派：bot 之间的 @ 只显示、叫不醒人；能叫醒人的是 delegate_work。',
+    '说「已交」必须带被交东西的原文引用：`已交：<谁> 的 <什么东西>，首句「<原文前 20 字>」，请 <谁> <做什么>`；没有「…」引用就不许说已交。',
+    '被你转述的东西在群里找不到原文 → 直接说「没看到<谁>的<什么>」，不许替它总结、不许报已交。',
     '先读群：把群里最近 10 条发言按时间顺序列出来（每条一行 `SPEAKER · HH:MM · 原文前 50 字`），再据此判断——不许不看就说「暂无其他回应」。',
     '有人说了「交候选」「交正文」「已收到」「已发」这类，就是**进展**，必须照实写进 CHAT:，不许回「暂无其他回应」。',
     '**每一项回执必须单独占一行**，行首就是该项前缀；不许把两项写在同一行、不许用逗号或空格连接；只回你要报的那几行，不要解释。',
