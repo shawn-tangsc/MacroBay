@@ -54,6 +54,9 @@ export function logNewsSentimentScoringRound(input: Readonly<{
    * 与 `unscored` **分开记**：它既不是评完了，也不是评不了，是「该换有工具的那一层去取正文」。
    */
   escalated?: Readonly<Record<string, number>>
+  /** 连续失败轮数与首次失败时刻：「静默 9 小时」那次就是没有这两个数。 */
+  consecutiveUnavailableRounds?: number
+  unavailableSince?: string
 }>): void {
   logNewsSentimentScoring({ marker: 'mi.news-sentiment.scoring', ...input })
 }

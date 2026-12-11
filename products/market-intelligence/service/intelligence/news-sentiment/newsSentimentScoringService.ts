@@ -4,6 +4,8 @@ import type { ModelDefaultsSettings } from '@platform/settings/schema/appSetting
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import { bodyGateFor } from './newsSentimentBodyGate'
+import { createModelHealthTracker } from './newsSentimentModelHealth'
+import type { NewsSentimentNotificationPort } from './newsSentimentNotificationPort'
 import {
   NEWS_SENTIMENT_CAVEATS,
   NEWS_SENTIMENT_SOURCE_IDS,
@@ -34,8 +36,6 @@ export { newsPushLedgerPolicy } from './newsPushLedgerStore'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type {
-  NotificationSubmitOutcome,
-  NotificationSubmitRequest
 } from '@platform/notifications/contracts/notificationContracts'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { NewsSentimentTierThreshold } from '../../../contracts/newsSentimentTiers'
@@ -61,6 +61,12 @@ export type NewsSentimentScoringResult = Readonly<{
   unscored: Readonly<Record<string, number>>
   /** 「升级给申猴」的计数（正文没抓到就直接升级）：它不是评不了，是换有工具的那层去取正文。 */
   escalated: Readonly<Record<string, number>>
+  /**
+   * 连续多少轮「一条都没评且原因全是模型不可用」，以及这一轮序列的起点。
+   * 单轮只能看到「这一轮没评」；「连续 3 轮」才是偶发与持续的分界（2026-12-11）。
+   */
+  consecutiveUnavailableRounds: number
+  unavailableSince?: string
   /** Model calls spent by this run, retries included — the same allowance the pass is capped by. */
   modelCalls: number
   /**
@@ -91,27 +97,12 @@ export function createNewsSentimentScoringService(deps: {
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   now: () => string
   maxPerRun?: number
-  /**
-   * 平台的通知提交入口（尺寸一致的两条出口共用它）：阈值推送与「新抓到的舆情」桌面提醒。
-   * 给了它，每条判断落库之后各自过自己的闸；没给就一条都不推（默认关）。
-   *
-   * 它**不影响评分**：通知那边抖一下不该让这一轮评分算失败，所以异常在出口里吞掉。
-   */
-  notificationDelivery?: {
-    ledgerPath: string
-    submit: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
-    /** 读者设的强度门槛存在这个文件里（与账本同目录）；缺省「中」。 */
-    thresholdFilePath?: string
-    /** 读者时区（设置里那个）：桌面通知正文里的时刻按它写。 */
-    timeZone?: () => string
-  }
+  /** 平台通知口（阈值推送 + 桌面提醒共用）：见 `newsSentimentNotificationPort`。 */
+  notificationDelivery?: NewsSentimentNotificationPort
 }) {
-  /**
-   * 判定点。`eventTypeId` 必须出现在 `submit(...)` 的实参里：生产者门禁认的是「提交那一刻的
-   * 实参」，藏在别的函数的载荷里会被记成无法判定，等于给「已经接好了」发假证书。
-   */
-  // 门槛是推送判定的输入，闸门本身是纯函数、不读设置：读在这里做一次，把值传进去。
-  // 没给路径（测试里的轻量装配）就不落盘，判定按缺省「中」——不临时造一个文件出来当存储。
+  // 门槛是推送判定的输入，闸门是纯函数：读在这里做一次。没给路径就不落盘，按缺省「中」。
+  const modelHealth = createModelHealthTracker()
+
   const pushThresholdStore = deps.notificationDelivery?.thresholdFilePath
     ? createNewsPushThresholdStore(deps.notificationDelivery.thresholdFilePath)
     : undefined
@@ -452,6 +443,8 @@ export function createNewsSentimentScoringService(deps: {
       // R39：新闻解读只有读者手动触发。评分这一步不再产出分析触发的候选；
       // R40 的到达通知与它的判据（`arrivalIds` / `earlier === undefined`）不受影响。
       // `rules` 只为旧调用方保留，恒 0（规则引擎已退役）；未评分原因在 `unscored` 里。
+      modelHealth.observe({ scored: modelCount, candidates: candidates.length, unscored, now: deps.now() })
+      const health = modelHealth.snapshot()
       logNewsSentimentScoringRound({
         channel: deps.invokeText === undefined ? 'json' : 'field',
         language,
@@ -464,9 +457,14 @@ export function createNewsSentimentScoringService(deps: {
         failed,
         modelCalls,
         unscored,
-        escalated
+        escalated,
+        // 连续失败轮数与首次失败时刻：判「偶发还是持续」只能靠这两个数。
+        ...health
       })
-      return { processed, model: modelCount, rules: 0, skipped, failed, unjudged, modelCalls, unscored, escalated }
+      return {
+        processed, model: modelCount, rules: 0, skipped, failed, unjudged, modelCalls, unscored, escalated,
+        ...health
+      }
     }
   }
 }

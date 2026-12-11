@@ -1316,6 +1316,51 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     }
   })
 
+  it('模型连续不可用：轮数与首次失败时刻都记下来，恢复后清零（2026-12-11 静默 9 小时的缺口）', async () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    seedBodies(store, [item()])
+    let ready = false
+    const defaults = readyProviders()
+    const service = createNewsSentimentScoringService({
+      pipeline: { listItems: () => [item()] },
+      store,
+      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
+      getProviderState: async () => ready ? defaults.state : createDefaultProviderState(),
+      getModelDefaults: async () => ({
+        assistantModelId: '',
+        agentModelId: '',
+        fastModelId: `${defaults.providerId}:${defaults.modelId}`,
+        translationModelId: '',
+        imageModelId: ''
+      }),
+      invoke: vi.fn(async () => ({
+        ok: true as const,
+        output: modelOutput(),
+        providerId: defaults.providerId,
+        modelId: defaults.modelId,
+        trace: { taskId: 't', durationMs: 1 }
+      })) as unknown as NewsSentimentInvoke,
+      now: () => '2026-10-24T13:00:00.000Z'
+    })
+
+    const first = await service.scoreItems({})
+    expect(first.model).toBe(0)
+    expect(first.consecutiveUnavailableRounds).toBe(1)
+    expect(first.unavailableSince).toBe('2026-10-24T13:00:00.000Z')
+    await service.scoreItems({})
+    const third = await service.scoreItems({})
+    // 连续三轮全不可用：轮数累加、起点仍是第一次那一刻（不是最近一次）。
+    expect(third.consecutiveUnavailableRounds).toBe(3)
+    expect(third.unavailableSince).toBe('2026-10-24T13:00:00.000Z')
+
+    // 恢复：真评出来一条 → 清零，状态自己消失（没有按钮可点）。
+    ready = true
+    const recovered = await service.scoreItems({})
+    expect(recovered.model).toBeGreaterThan(0)
+    expect(recovered.consecutiveUnavailableRounds).toBe(0)
+    expect(recovered.unavailableSince).toBeUndefined()
+  })
+
   it('每轮结局有结构化日志；拼不出归并键写 story-key-missing:<原因>', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
     try {
