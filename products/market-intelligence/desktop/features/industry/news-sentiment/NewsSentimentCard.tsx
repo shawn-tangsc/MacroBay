@@ -226,6 +226,15 @@ export function NewsSentimentCard(props: {
         </div>
       ) : (
         <>
+          {props.view?.modelUnavailable !== undefined && hasRows ? (
+            // 卡片顶上一行：模型暂停时「没有新判定」有个原因（页面 2026-12-11 签字）。
+            // 自己关的与坏了必须两句话；不带按钮（读者没东西可点）、不带时刻（噪声）。
+            <p className="mi-news-sentiment__scoring-paused" data-news-sentiment-scoring-paused role="status">
+              {props.view.modelUnavailable.cause === 'model-off'
+                ? text.scoringPaused.off
+                : text.scoringPaused.unavailable}
+            </p>
+          ) : null}
           {failed && hasRows ? (
             // A refresh that failed keeps what the reader already had; replacing it with an error
             // panel would throw away a reading that is still true, only older.

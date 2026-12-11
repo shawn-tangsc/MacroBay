@@ -107,6 +107,12 @@
 .mi-news-sentiment__title { white-space: normal; overflow: visible; text-overflow: clip; font-size: 11px; line-height: 1.45; color: var(--text, #e7efe5); }
 .mi-news-sentiment__drivers small { color: var(--muted, #93a196); font-size: 9.5px; white-space: normal; }
 /* The age badge sits under the list and reads as a note, not a warning: the rows are real, just old. */
+.mi-news-sentiment__scoring-paused {
+  /* 打分模型暂停（页面 2026-12-11 签字）：与「读失败」同一族——一行、11px、次要色、无图标无按钮。
+     位置在读失败之前：先说「你看到的是旧数」，再说「没有新判定」。 */
+  margin: 4px 0 6px;
+  color: var(--muted, #93a196); font-size: 11px; line-height: 1.5;
+}
 .mi-news-sentiment__stale-read,
 .mi-news-drawer__stale-read {
   display: flex; align-items: baseline; gap: 6px; margin: 4px 0 6px;

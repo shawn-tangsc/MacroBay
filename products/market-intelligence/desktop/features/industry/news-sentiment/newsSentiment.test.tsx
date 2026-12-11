@@ -1718,6 +1718,35 @@ describe('退避挡下之后：详情给出动作与手动入口', () => {
   })
 })
 
+describe('打分模型暂停（页面 2026-12-11 签字）', () => {
+  const paused = (cause: 'model-off' | 'model-unavailable') => ({ ...VIEW, modelUnavailable: { rounds: 3, cause } })
+  const mountCard = async (view: NewsSentimentView) => mount(<NewsSentimentCard failed={false} loading={false}
+    onIncludeNeutralChange={() => undefined} onRefresh={() => undefined}
+    onSelectItem={() => undefined} onWidenWindow={() => undefined}
+    text={text} view={view} />)
+
+  it('不可用：一行中性说明，不带按钮、不带时刻', async () => {
+    const container = await mountCard(paused('model-unavailable'))
+    const line = container.querySelector('[data-news-sentiment-scoring-paused]')
+    expect(line?.textContent).toBe(text.scoringPaused.unavailable)
+    expect(line?.querySelector('button')).toBeNull()
+    // 不带时刻：读者看了一个具体时间也没事可做。
+    expect(line?.textContent).not.toMatch(/\d/)
+  })
+
+  it('自己关掉的不能读成「暂时不可用」——两句话分开', async () => {
+    const container = await mountCard(paused('model-off'))
+    const line = container.querySelector('[data-news-sentiment-scoring-paused]')
+    expect(line?.textContent).toBe(text.scoringPaused.off)
+    expect(line?.textContent).not.toBe(text.scoringPaused.unavailable)
+  })
+
+  it('恢复后（视图不给这个字段）这一行消失', async () => {
+    const container = await mountCard(VIEW)
+    expect(container.querySelector('[data-news-sentiment-scoring-paused]')).toBeNull()
+  })
+})
+
 describe('受众标签：有就显示、没有不留空位（用户 2026-12-09）', () => {
   const withAudience = (audienceTag?: string): NewsSentimentView => ({
     ...VIEW,

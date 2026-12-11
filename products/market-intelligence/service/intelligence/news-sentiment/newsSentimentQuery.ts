@@ -125,7 +125,8 @@ export type NewsSentimentView = {
    * 值来自持久状态表（评分侧每轮写、这里只读），**不在组件里再算一遍**；
    * 只在轮数达到 3（`NEWS_MODEL_UNAVAILABLE_ALERT_ROUNDS`）时给，卡片的可见文案由界面签字后接。
    */
-  modelUnavailable?: { rounds: number; since?: string }
+  /** 打分模型连续暂停（≥3 轮）：两句按 cause 选，卡片不许自己算。 */
+  modelUnavailable?: { rounds: number; since?: string; cause?: 'model-off' | 'model-unavailable' }
 }
 
 export type NewsSentimentItemDetail = NewsSentimentItemView & {

@@ -472,6 +472,11 @@ mi: miText['zh-CN'],
             loading: '正在读取舆情…',
             unavailable: '舆情暂时不可用。',
             staleRead: '这次刷新没读出来，下面是上一次的读数。',
+            // 打分模型暂停（页面 2026-12-11 签字）：自己关的与坏了必须两句话，且都不带按钮、不带时刻。
+            scoringPaused: {
+              unavailable: '打分模型暂时不可用，判定暂停',
+              off: '打分模型已关闭，判定暂停'
+            },
             retry: '重试',
             refresh: '刷新',
             labels: { bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '分歧' },
@@ -2861,6 +2866,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             loading: 'Loading news sentiment…',
             unavailable: 'News sentiment is unavailable.',
             staleRead: 'The refresh failed; the readings below are from the last successful read.',
+            scoringPaused: {
+              unavailable: 'Scoring paused — model unavailable',
+              off: 'Scoring paused — model is turned off'
+            },
             retry: 'Retry',
             refresh: 'Refresh',
             labels: { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', mixed: 'Mixed' },

@@ -14,6 +14,7 @@ export const CREATE_MODEL_HEALTH_TABLE_SQL = `
     id integer primary key check (id = 1),
     unavailable_rounds integer not null default 0,
     unavailable_since text,
+    cause text,
     updated_at text not null
   );
 `
@@ -28,32 +29,41 @@ export const NEWS_MODEL_UNAVAILABLE_ALERT_ROUNDS = 3
  */
 export function modelUnavailableView(
   health: ModelHealthRow | undefined
-): { rounds: number; since?: string } | undefined {
+): { rounds: number; since?: string; cause?: 'model-off' | 'model-unavailable' } | undefined {
   if (health === undefined) return undefined
   if (health.consecutiveUnavailableRounds < NEWS_MODEL_UNAVAILABLE_ALERT_ROUNDS) return undefined
   return {
     rounds: health.consecutiveUnavailableRounds,
-    ...(health.unavailableSince === undefined ? {} : { since: health.unavailableSince })
+    ...(health.unavailableSince === undefined ? {} : { since: health.unavailableSince }),
+    ...(health.cause === undefined ? {} : { cause: health.cause })
   }
 }
 
 export type ModelHealthRow = Readonly<{
   consecutiveUnavailableRounds: number
   unavailableSince?: string
+  /** 最近一轮全停的原因：自己关了 vs 模型不可用（两句话）。旧行没这列＝不知道。 */
+  cause?: 'model-off' | 'model-unavailable'
 }>
 
 export function createModelHealthStore(db: DatabaseSync) {
   return {
     /** 每轮结束写一次（成功轮写 0 并清掉起点）。 */
-    write(input: Readonly<{ consecutiveUnavailableRounds: number; unavailableSince?: string; now: string }>): void {
+    write(input: Readonly<{
+      consecutiveUnavailableRounds: number
+      unavailableSince?: string
+      cause?: 'model-off' | 'model-unavailable'
+      now: string
+    }>): void {
       db.prepare(`
-        insert into news_sentiment_model_health (id, unavailable_rounds, unavailable_since, updated_at)
-        values (1, ?, ?, ?)
+        insert into news_sentiment_model_health (id, unavailable_rounds, unavailable_since, cause, updated_at)
+        values (1, ?, ?, ?, ?)
         on conflict(id) do update set
           unavailable_rounds = excluded.unavailable_rounds,
           unavailable_since = excluded.unavailable_since,
+          cause = excluded.cause,
           updated_at = excluded.updated_at
-      `).run(input.consecutiveUnavailableRounds, input.unavailableSince ?? null, input.now)
+      `).run(input.consecutiveUnavailableRounds, input.unavailableSince ?? null, input.cause ?? null, input.now)
     },
 
     /** 读不到就是「没有这一行」：返回 `undefined`，不假装是 0 轮（那会把未知说成健康）。 */
@@ -64,7 +74,8 @@ export function createModelHealthStore(db: DatabaseSync) {
       if (row === undefined) return undefined
       return {
         consecutiveUnavailableRounds: Number(row.unavailable_rounds),
-        ...(row.unavailable_since == null ? {} : { unavailableSince: String(row.unavailable_since) })
+        ...(row.unavailable_since == null ? {} : { unavailableSince: String(row.unavailable_since) }),
+        ...(row.cause == null ? {} : { cause: String(row.cause) as 'model-off' | 'model-unavailable' })
       }
     }
   }
