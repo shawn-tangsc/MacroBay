@@ -47,15 +47,25 @@ export function parseGateAndStyle(answer: string): Readonly<{
 export const CANDIDATES_QUESTION = '给这一单 3 个观点候选，只要候选、不要写稿。每个一行，格式「候选N：观点一句话｜依据（可核的事实或读数，带出处）｜按这个观点读者的钱该怎么办」。三个要不一样，不排序、不推荐。'
 
 /** 巳蛇选一个并写卡：观点＋2–3 条论证＋顺序（全篇的承重墙）。 */
+/**
+ * 选观点那一问（2026-12-11 真机：418 字的一问 45 秒没回来）。
+ *
+ * 压短的两条：① **候选只给编号＋一句**（每个候选取首句、截到 90 字，不带依据与 moneyAnswer 全文）；
+ * ② 指令压成三行。判据不变——仍要求交「观点／论证／顺序」这张卡，只是不再把长候选整段贴进去。
+ */
 export function pickQuestion(candidates: string): string {
+  const brief = candidates
+    .split(/\r?\n/u)
+    .map((line) => line.trim().replace(/^[-*•]\s*|^\d+[.、)]\s*/u, ''))
+    .filter((line) => line !== '' && !/^(观点|论证|顺序|候选|依据|moneyAnswer|为什么)[:：]/u.test(line))
+    .slice(0, 3)
+    .map((line, index) => `${String(index + 1)}. ${line.length > 90 ? `${line.slice(0, 90)}…` : line}`)
   return [
     '从下面三个候选里挑一个，只写一张卡、不写正文：',
     '观点：一句话',
     '论证：2–3 条，每条一行',
-    '顺序：先说哪条、后说哪条（一行）',
-    '',
-    '候选：',
-    candidates.trim()
+    '顺序：先说哪条（一行）',
+    ...brief
   ].join('\n')
 }
 

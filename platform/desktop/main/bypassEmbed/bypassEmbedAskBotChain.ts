@@ -22,7 +22,7 @@ export type AskBotChain = Readonly<{
   /**
    * 这一跳该不该拒。`nested` = 此刻没有任何频道回合在飞（嵌套调用的特征），由调用方判定。
    */
-  decide: (targetBotId: string, nested: boolean) => AskBotChainDecision
+  decide: (targetBotId: string, nested: boolean, depth?: number) => AskBotChainDecision
   /** 当前链（日志用；顺序即进入顺序）。 */
   snapshot: () => string[]
 }>
@@ -32,9 +32,21 @@ export function createAskBotChain(): AskBotChain {
   return {
     enter: (botId) => { chain.add(botId) },
     leave: (botId) => { chain.delete(botId) },
-    decide: (targetBotId, nested) => {
+    decide: (targetBotId, nested, depth = 0) => {
       if (chain.size === 0) return null
       if (chain.has(targetBotId)) return 'cycle'
+      /**
+       * 嵌套调用（`askOther`）**允许一跳**：链里此刻只有「发起这条工作流的那只」（size === 1）时放行。
+       *
+       * 2026-12-11 真机：一帖一群的建群／公告／开场都在同一条工作流里调 `askOther`，
+       * 轮到解散时链里已有两只 → 被判 `chain-too-deep`，**解散从来没成功过、群一直残留**。
+       * 深度仍由 `askOther` 自己的 depth 闸管（只许一层），这里只放行「父 → 子」这一跳。
+       */
+      /**
+       * 只放行**由 `askOther` 发起的第一跳**（`depth === 1`，且链里只有父那一只）。
+       * 顶层第二次独立派活（`depth === 0`，没有频道回合）仍拒——那是跨目标环的典型形状。
+       */
+      if (nested && depth >= 1 && chain.size === 1) return null
       return nested ? 'chain-too-deep' : null
     },
     snapshot: () => [...chain]

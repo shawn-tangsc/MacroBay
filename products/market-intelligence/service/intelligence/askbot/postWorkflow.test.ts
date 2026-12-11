@@ -160,6 +160,16 @@ describe('五问成稿（初判＋版面 → 候选 → 选观点 → 写手六�
     expect(workPayload.deliverable).toBe(body)
   })
 
+  it('选观点那一问压短：长候选只留编号＋首句，整问 ≤ 400 字（428 字那问 45 秒没回来的修法）', () => {
+    // 用一份「真长」的候选：三行、每行 200 字，模拟真机 418 字那一问。
+    const long = [1, 2, 3].map((index) => `候选${String(index)}：${'很长的候选正文'.repeat(25)}｜依据：CoinDesk｜moneyAnswer：拿币的人该等`).join('\n')
+    const question = pickQuestion(long)
+    // 每行截到 90 字＋省略号，整问压在 400 字内；依据/moneyAnswer 这类标签行不再整段贴。
+    expect(question.length).toBeLessThanOrEqual(400)
+    expect(question.split('\n').filter((line) => /^\d\. /u.test(line))).toHaveLength(3)
+    expect(question).not.toContain('moneyAnswer：拿币的人该等')
+  })
+
   it('输入瘦身：第一问带全文，后续只带精简版（≤300 字，只生成一次）', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()

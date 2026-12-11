@@ -35,6 +35,8 @@ function harness(options: {
     | { ok: false; code: 'timeout' | 'invoke-failed' | 'empty-answer' | 'aborted'; dshCode?: string; detail?: string }
   >
   caller?: { sessionId?: string; dispatchId?: string } | null
+  /** 按 requestKey 给 caller：真机上外层有频道回合、嵌套调用没有。 */
+  callerFor?: (key: string) => { sessionId?: string; dispatchId?: string } | null
   deliverAsync?: (input: {
     text: string
     requestKey: string
@@ -59,7 +61,9 @@ function harness(options: {
     botExists: options.exists ?? botExists,
     invoke: invoke as never,
     ...(options.deliverAsync === undefined ? {} : { deliverAsync: options.deliverAsync }),
-    callerContext: () => (options.caller === undefined ? { sessionId: 'session-chief', dispatchId: 'd-1' } : options.caller),
+    callerContext: (key) => (options.callerFor !== undefined
+      ? options.callerFor(key)
+      : options.caller === undefined ? { sessionId: 'session-chief', dispatchId: 'd-1' } : options.caller),
     readChannelMaterial: () => (options.material === undefined ? { text: '被引用的推送正文', lookup: 'push-record' as const } : options.material),
     record: (entry) => { records.push(entry) },
     log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
@@ -221,6 +225,29 @@ describe('在飞链（Chief 2026-12-10 定：登记挂到那一轮真的结束�
     })
     h.release()
     await first
+  })
+
+  it('④ 前一次调用还在飞时再调同一个宿主（建群→解散）：不许判 chain-too-deep', async () => {
+    resetAskBotWorkflowsForTest()
+    const codes: string[] = []
+    registerAskBotWorkflow('groupflow', async (context) => {
+      // 第一跳故意不等（模拟「超时放弃、底层 invoke 还在飞」，链里占着这一只）。
+      // 第一跳派给**另一只**（真机上就是白鳞／小道童这类），它占着链，解散的目标是别人。
+      void context.askOther({ botName: '巳蛇 · 新闻编辑部', goal: '请建一个群聊：一帖·x' })
+      const second = await context.askOther({ botName: '戌狗 · 合约赌坊', goal: '请解散群聊：一帖·x' })
+      codes.push(second.ok ? 'ok' : second.code)
+    })
+    const h = harness({
+      // 建群那一跳永不返回，链里就一直有它；解散那一跳正常返回。
+      invoke: async ({ goal }) => goal.includes('群公告') || goal.includes('一个群聊')
+        ? new Promise(() => {})
+        : { ok: true as const, text: 'ok' },
+      callerFor: (key) => (key.startsWith('r-groupflow') ? { sessionId: 'session-chief', dispatchId: 'd-1' } : null)
+    })
+    await h.askBot.ask({ botName: '巳蛇 · 新闻编辑部', goal: '跑一单', workflow: 'groupflow', requestKey: 'r-groupflow' })
+    await vi.waitFor(() => expect(codes).toHaveLength(1), { timeout: 2_000 })
+    // 真机 21:53：建群/公告/开场都在同一条链里，轮到解散被判 chain-too-deep，群一直残留。
+    expect(codes).toEqual(['ok'])
   })
 
   it('③ 两只互不相干的角色各自被派（都带自己的频道回合）→ 都放行，不误杀', async () => {
