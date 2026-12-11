@@ -19,7 +19,7 @@ export type WebEvidenceTickDeps = Readonly<{
     database: DatabaseSync
     askAnalyst: Parameters<typeof runWebBackfillTick>[1]['askAnalyst']
     timeoutMs?: number
-  }>
+  }> & import('./marketCalendarWebBackfillDispatch').WebBackfillPushDeps
   webMetadata?: Readonly<{
     database: DatabaseSync
     store: Parameters<typeof runWebMetadataTick>[1]['store']
@@ -57,6 +57,10 @@ export function createWebEvidenceTicks(deps: WebEvidenceTickDeps): {
           askAnalyst: deps.webBackfill.askAnalyst,
           ...(deps.members === undefined ? {} : { members: deps.members }),
           ...(deps.webBackfill.timeoutMs === undefined ? {} : { timeoutMs: deps.webBackfill.timeoutMs }),
+          // 「该不该推」三件套原样转给派单那一层：这一拍只管节拍，不在这里判断。
+          ...(deps.webBackfill.judgeValueFilled === undefined ? {} : { judgeValueFilled: deps.webBackfill.judgeValueFilled }),
+          ...(deps.webBackfill.submitNotification === undefined ? {} : { submitNotification: deps.webBackfill.submitNotification }),
+          ...(deps.webBackfill.pushGate === undefined ? {} : { pushGate: deps.webBackfill.pushGate }),
           ...(deps.log === undefined ? {} : { log: deps.log })
         })
         if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {

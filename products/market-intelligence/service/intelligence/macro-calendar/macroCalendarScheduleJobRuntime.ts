@@ -132,7 +132,7 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     /** 小弟实体：派前 ensure、跑完 settle（与时间补齐那一侧同一只）。 */
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     timeoutMs?: number
-  }>
+  }> & import('./marketCalendarWebBackfillDispatch').WebBackfillPushDeps
   /**
    * **时间补齐的调度口**（用户 2026-12-10 第③句，Chief「先接 B 的作业」）：与值回补同一个 tick 形状，
    * 只补日期型事件的公布时刻。没接线就整个不跑——不静默失败、也不把每一行记成「查不到」。

@@ -99,7 +99,27 @@ export type WebBackfillInput = Readonly<{
   /** 失败时的原因码；`done` 不带。 */
   reasonCode?: string
   domain?: string
+  /**
+   * 补到值之后「该不该推给读者」的结论（用户 2026-12-11）：`skip` 与 `judge-unavailable`
+   * 也照样随行走——不写这一格，殿上就分不出「它判断过」和「它没看」。
+   */
+  push?: Readonly<{ state: string; decision?: string; reason: string }>
 }>
+
+/**
+ * 判断结论那一句（殿行摘要）：**先说结果、再说理由**。
+ *
+ * 理由原文来自模型（`reason`），这里一个字都不改写——它是事后核对的凭据；
+ * 只有「结果」那半截是按固定状态词翻的，因为那是机读的（`state`）。
+ */
+export function webBackfillPushSummaryOf(push: NonNullable<WebBackfillInput['push']>): string {
+  const head = push.state === 'submitted' ? '已推手机'
+    : push.state === 'skip' ? '判断跳过'
+      : push.state === 'push-failed' ? '推送失败'
+        : push.state.startsWith('push-blocked:') ? `未推（硬闸 ${push.state.slice('push-blocked:'.length)}）`
+          : '判断不可用 · 未推'
+  return `${head} · ${push.reason}`
+}
 
 /**
  * W7：上网取证那一行。**只写有结果的尝试**（`no-means` 与「这一拍没轮到」由调用方不调用，
@@ -126,9 +146,11 @@ export function writeWebBackfillRow(
       recordedAt: input.occurredAt,
       detailRef: { action: input.action, objectKey: input.objectKey,
         ...(input.reasonCode === undefined ? {} : { reasonCode: input.reasonCode }),
-        ...(input.domain === undefined ? {} : { domain: input.domain }) },
+        ...(input.domain === undefined ? {} : { domain: input.domain }),
+        ...(input.push === undefined ? {} : { push: { state: input.push.state,
+          ...(input.push.decision === undefined ? {} : { decision: input.push.decision }) } }) },
       moduleId: 'market-intelligence',
-      payload: {},
+      payload: input.push === undefined ? {} : { summary: webBackfillPushSummaryOf(input.push) },
       eventKind: 'web-backfill',
       status: input.state === 'done' ? 'succeeded' : 'failed',
       titleKey,

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { type WebBackfillPushDeps, pushAfterFound } from './marketCalendarWebBackfillPush'
 import { tierOfMetricKey } from './marketCalendarReleaseGroups'
 import { nextConsensusAttemptAt } from './calendarTaskDurations'
 import { parseWebBackfillJson, type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
@@ -55,12 +56,22 @@ export type WebBackfillAnalystReply =
 export type WebBackfillAnalyst = (request: WebBackfillAnalystRequest, signal: AbortSignal) =>
   Promise<WebBackfillAnalystReply>
 
+/** 「该不该推」那一支的接线与结论都在 `marketCalendarWebBackfillPush.ts`（本文件贴 500 行线）。 */
+export type { WebBackfillPushDeps } from './marketCalendarWebBackfillPush'
+
 export type WebBackfillTickOutcome = Readonly<{
   enqueued: number
   expired: number
   /** 这一 tick 派出去的那一条（没有可派的就没有这个键）。 */
   dispatched?: Readonly<{ valueKey: string; measure: CalendarWebBackfillMeasure
-    result: 'found' | 'not-found' | 'failed' | 'rejected' | 'timeout' | 'no-means' }>
+    result: 'found' | 'not-found' | 'failed' | 'rejected' | 'timeout' | 'no-means'
+    /**
+     * 补到值之后「该不该推给读者」的结论（用户 2026-12-11：由丑牛自己判断）。
+     * `skip` / `judge-unavailable` / 被硬闸挡下也在这里带出来——殿上那一行要用它，
+     * 「判断过」与「没看」因此能分开。
+     */
+    push?: import('./marketCalendarWebBackfillPush').CalendarValueFilledPushOutcome
+  }>
 }>
 
 const EVENTS = 'mi_calendar_web_backfill'
@@ -203,7 +214,8 @@ export async function runWebBackfillTick(
     workLog?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
     /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
-    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }
+    & WebBackfillPushDeps>
 ): Promise<WebBackfillTickOutcome> {
   ensureWebBackfillTables(database)
   const nowMs = input.now().getTime()
@@ -220,7 +232,9 @@ export async function runWebBackfillTick(
     input.workLog.webBackfillRecorded({
       action, objectKey: dispatched.valueKey, occurredAt: new Date(nowMs).toISOString(),
       state: dispatched.result === 'found' ? 'done' : 'failed',
-      ...(dispatched.result === 'found' ? {} : { reasonCode: dispatched.result })
+      ...(dispatched.result === 'found' ? {} : { reasonCode: dispatched.result }),
+      // 判断结论（推 / 跳过 / 判断不可用 / 被哪条硬闸挡）随这一行走，殿上因此看得到「它判断过」。
+      ...(dispatched.push === undefined ? {} : { push: dispatched.push })
     })
   }
   /**
@@ -237,6 +251,7 @@ async function dispatchOne(
   nowMs: number,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+    & WebBackfillPushDeps
 ): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
   // 上限是**策略常量**（默认 1）：这是「一次只放一条」的唯一开关，调大就是并发轰炸。
   const due = dueWebBackfill(database, nowMs).slice(0, webBackfillDispatchPolicy.maximumPerTick)
@@ -255,6 +270,7 @@ async function dispatchRow(
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+    & WebBackfillPushDeps
 ): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
   /**
    * **小弟先报到**（2026-12-10「派了等于没派」）：同一条任务复用同一个小弟（任务键＝`补什么|事件键`，
@@ -315,8 +331,12 @@ async function dispatchRow(
     const written = writeWebBackfillValue(database, write)
     if (written.ok) {
       input.log?.('info', 'macro-calendar.web-backfill.found', { measure: row.measure, elapsedMs })
+      const push = await pushAfterFound(input, {
+        row, identity: identityOf(row.valueKey), value: reply.value,
+        sourceUrl: reply.sourceUrl, attemptedAt, nowMs
+      })
       await settleMember('done')
-      return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'found' as const })
+      return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'found' as const, push })
     }
     // 官方值这一轮到了 → 这条不必再找（再找也不能覆盖）。其余拒写按失败重试。
     if (written.reason === 'value-present') {

@@ -1,11 +1,18 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
+import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+
 import { createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntime }
   from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWebBackfillAnalystFromLookup }
   from '../intelligence/macro-calendar/marketCalendarWebBackfillLookup'
+import { createCalendarValueFilledJudge } from '../intelligence/macro-calendar/calendarValueFilledJudge'
+import type { WebBackfillPushDeps }
+  from '../intelligence/macro-calendar/marketCalendarWebBackfillDispatch'
+import { withAnalysisModel } from './calendarInterpretation'
 import type { CalendarReleaseValueLookup }
   from '../intelligence/release-lookup/calendarReleaseValueLookup'
 
@@ -53,7 +60,53 @@ export type MacroCalendarJobsWiringInput = Readonly<{
    * 日历库句柄由本文件已有的 `database` 提供。
    */
   hallDatabase?: DatabaseSync
+  /**
+   * **补到值之后「该不该推给读者」的接线**（用户 2026-12-11：由丑牛自己判断）。
+   *
+   * 三样都在这里接，缺一样就退化成「不推」（`judge-unavailable`），不是「默认推」：
+   * - 判断：读者配置的那个分析模型，问一次短问（与解读同一条模型解析，不另开一套）；
+   * - 提交：只送手机的那条口；
+   * - 本小时已推几条：**从平台的推送记录取**（那是唯一出处，产品侧不另记一份计数）。
+   */
+  valueFilledPush?: Readonly<{
+    invoke: StructuredModelInvocationService['invoke']
+    readModel?: () => Promise<Readonly<{ providerId?: string; modelId?: string }>>
+    submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
+    /** 平台最近若干条通知（只读）：判「本小时已推几条」用它，接口形状按需要取两个字段。 */
+    recentNotifications?: () => Promise<readonly Readonly<{ eventTypeId?: string; createdAt: string }>[]>
+  }>
 }>
+
+/**
+ * 「该不该推」那一问的接线：判断、提交、硬闸事实三样一起给（缺的就不给，等于不推）。
+ *
+ * 每小时上限只在这里算：**事实从平台记录数**，不在产品侧维护第二份计数——
+ * 两份计数一旦不同步，「为什么这条被挡」就说不清。同值与免打扰由平台的去重键与免打扰档判。
+ */
+function valueFilledPushOf(
+  input: MacroCalendarJobsWiringInput['valueFilledPush'],
+  log: MacroCalendarJobsWiringInput['log']
+): WebBackfillPushDeps {
+  if (input === undefined) return {}
+  const judge = createCalendarValueFilledJudge({
+    invoke: withAnalysisModel(input.invoke, input.readModel, log),
+    ...(log === undefined ? {} : { log })
+  })
+  return Object.freeze({
+    judgeValueFilled: judge,
+    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification }),
+    ...(input.recentNotifications === undefined ? {} : {
+      pushGate: async () => {
+        const recent = await input.recentNotifications!().catch(() => [] as const)
+        const cutoff = Date.now() - 3_600_000
+        const pushesThisHour = recent.filter((item) => item.eventTypeId === 'market-intelligence.calendar.value-filled'
+          && Date.parse(item.createdAt) > cutoff).length
+        // 同值重复由平台的去重键判（请求里就带着 `事件键 + 测度=值`）；免打扰由平台投递档判。
+        return { quietHours: false, pushesThisHour, duplicate: false }
+      }
+    })
+  })
+}
 
 export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInput): MacroCalendarScheduleJobRuntime {
   /**
@@ -91,7 +144,8 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     ...(workLogWritesOf() === undefined ? {} : { workLogWrites: workLogWritesOf()! }),
     releaseValues: { database: input.database, readActual: input.readActual },
     webBackfill: { database: input.database, askAnalyst,
-      ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }) },
+      ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }),
+      ...valueFilledPushOf(input.valueFilledPush, input.log) },
     ...(input.hallDatabase === undefined ? {} : {
       interpretationAudit: { calendarDatabase: input.database, hallDatabase: input.hallDatabase } }),
     ...(input.webMetadataAnalyst === undefined || storeWithCache === undefined

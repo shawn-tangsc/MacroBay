@@ -1,3 +1,4 @@
+import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { NotificationContentByLanguage, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 /**
@@ -136,5 +137,54 @@ export function buildCalendarValueFilledRequest(input: Readonly<{
     rendered: input.content,
     actions: [],
     narrowedDisruptionLevels: ['channel']
+  }
+}
+
+/**
+ * **判断口：只问一次**（用户 2026-12-11 定「由丑牛自己判断」）。
+ *
+ * 三个「不推」都归到这里，调用方一律记 `judge-unavailable`：
+ * - 平台调用失败 / 超时 / 被取消；
+ * - 输出解析不出 `decision`+`reason`（只认形状，理由写得好不好不在这里判）；
+ * - 调用抛错（含没接模型）。
+ *
+ * 为什么不在这里看理由内容：内容好不好是模型的事，拿词表卡它就是
+ * 「用规则限制 AI 输出」（AGENTS.md 2026-12-09 那条红线）。
+ */
+export function createCalendarValueFilledJudge(input: Readonly<{
+  invoke: StructuredModelInvocationService['invoke']
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+  timeoutMs?: number
+}>): (facts: CalendarValueFilledFacts) => Promise<CalendarValueFilledJudgement | undefined> {
+  return async (facts) => {
+    try {
+      const result = await input.invoke({
+        taskId: `market-intelligence.calendar-value-filled-judge:${facts.metricKey}:${facts.periodKey}:${facts.measure}`,
+        messages: [{ role: 'user', content: calendarValueFilledJudgePrompt(facts) }],
+        timeoutMs: input.timeoutMs ?? calendarValueFilledJudgePolicy.timeoutMs,
+        // 平台会先解一层 JSON；这里原样回成文本，再走同一个「只认形状」的解析器。
+        // 模型把它包成 `{"answer":"{…}"}` 时也照认（解析器取第一对花括号）。
+        parse: (value: unknown) => ({ text: JSON.stringify(value) })
+      })
+      if (!result.ok) {
+        input.log?.('warn', 'MI_CALENDAR_VALUE_FILLED_JUDGE_UNAVAILABLE', {
+          metricKey: facts.metricKey, measure: facts.measure, upstreamCode: result.errorCode
+        })
+        return undefined
+      }
+      const judgement = parseCalendarValueFilledJudgement(result.output.text)
+      if (judgement === undefined) {
+        input.log?.('warn', 'MI_CALENDAR_VALUE_FILLED_JUDGE_UNPARSED', {
+          metricKey: facts.metricKey, measure: facts.measure
+        })
+      }
+      return judgement
+    } catch (error) {
+      input.log?.('warn', 'MI_CALENDAR_VALUE_FILLED_JUDGE_THREW', {
+        metricKey: facts.metricKey, measure: facts.measure,
+        reason: error instanceof Error ? error.message : 'threw'
+      })
+      return undefined
+    }
   }
 }
