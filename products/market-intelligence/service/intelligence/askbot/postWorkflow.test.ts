@@ -2,12 +2,14 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
+import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 import { createPublishBoardStore } from '../store/publishBoardStore'
 import { createWorkLogStore } from '../store/workLogStore'
 import {
   GATE_QUESTION, QUESTION_IDENTITY, QUESTION_PROCESS, QUESTION_RECEIPT, QUESTION_TITLE, STYLE_QUESTION,
-  buildGroupRequestGoal, createPostWorkflow, parseGroupLine, parseWriterSegments, writerPrompt
+  buildGroupRequestGoal, createPostWorkflow, parseWriterSegments, writerPrompt
 } from './postWorkflow'
+import { groupMemberNames, parseGroupReply } from './publishGroupRequest'
 
 /** 分段问答：闸 → 版面 → 建群 → 标题/身份 → 派写手（四段一次）→ 回执 → 过程 → 解散群。 */
 function seeded() {
@@ -106,7 +108,9 @@ describe('分段问答（Q0–Q8）', () => {
     // 三个跨 bot 调用：建群、派写手、解散。
     expect(askedOther).toHaveLength(3)
     expect(askedOther[0]!.botName).toBe('小道童一卦')
-    expect(askedOther[0]!.goal).toBe(buildGroupRequestGoal('liuyao-post-1'))
+    expect(askedOther[0]!.goal).toBe(buildGroupRequestGoal('liuyao-post-1', groupMemberNames().names))
+    // 建群成员点名：宿主＋巳蛇＋四个写手（真机漏过小弟）。
+    expect(askedOther[0]!.goal).toContain('群成员：小道童一卦、巳蛇 · 审稿发帖、白鳞 · 选题、青鳞 · 快讯、墨鳞 · 深度、金鳞 · 盘口')
     expect(askedOther[1]!.botName).toBe('青鳞 · 快讯')
     expect(askedOther[2]!.botName).toBe('小道童一卦')
     expect(askedOther[2]!.goal).toContain('DISSOLVE')
@@ -176,6 +180,26 @@ describe('分段问答（Q0–Q8）', () => {
     const goals = askedOther.map((entry) => entry.goal)
     expect(goals.some((goal) => goal.includes('请建一个群聊'))).toBe(true)
     expect(goals.some((goal) => goal.includes('请解散群聊'))).toBe(true)
+  })
+
+  it('角色表缺一个写手：照常建群（成员少一个）、记 warn、帖照发', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(line) }) as never
+    try {
+      const roles = [...agentRoles, ...writerRoles].filter((role) => role.agentId !== 'publish-writer-bailin')
+      const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, roles })
+      const { ctx, askedOther, delivered } = context([...successAnswers, receipt, process])
+      await workflow(ctx as never)
+      expect(delivered[0]!.text).toBe(body)
+      expect(askedOther[0]!.goal).toContain('青鳞 · 快讯')
+      expect(askedOther[0]!.goal).not.toContain('白鳞 · 选题')
+      expect(warns.join('\n')).toContain('askbot-group-member-unmapped')
+    } finally {
+      console.warn = original
+    }
   })
 
   it('建群失败（没有 GROUP: 整行）：group_fallback=1，帖照发', async () => {
@@ -422,8 +446,8 @@ describe('分段问答（Q0–Q8）', () => {
 
 describe('群回执与写手段解析', () => {
   it('GROUP: 只认整行；写在句子里不算', () => {
-    expect(parseGroupLine('好的\nGROUP:一帖·abc')).toBe('一帖·abc')
-    expect(parseGroupLine('我建好了，群名是 GROUP:一帖·abc')).toBeUndefined()
+    expect(parseGroupReply('好的\nGROUP:一帖·abc')).toBe('一帖·abc')
+    expect(parseGroupReply('我建好了，群名是 GROUP:一帖·abc')).toBeNull()
   })
 
   it('四个标记齐全才拆得出来；缺一段就 null', () => {

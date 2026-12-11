@@ -3,8 +3,11 @@ import { createHash } from 'node:crypto'
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 import { POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
+import {
+  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, parseGroupReply
+} from './publishGroupRequest'
 
-import { WRITER_ID_BY_STYLE, agentRoleOf } from '../../../contracts/agentRoles'
+import { WRITER_ID_BY_STYLE, agentRoleOf, type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
@@ -75,28 +78,8 @@ export type PublishBoardRecorder = Readonly<{
 
 const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
 
-/** 一帖一群的宿主：应用内主 Bot。 */
-export const GROUP_HOST_BOT = '小道童一卦'
-
-export function buildGroupRequestGoal(requestKey: string): string {
-  return [
-    `请建一个群聊：群名「一帖·${requestKey}」，把我（巳蛇）拉进去，你当管理员。`,
-    '建好后只回一行：GROUP:<群名>。不要解释、不要写别的。'
-  ].join('\n')
-}
-
-export function buildDissolveGoal(groupName: string): string {
-  return `请解散群聊「${groupName}」。解散后只回一行：DISSOLVE:<群名>。`
-}
-
-/** 回执**只认整行** `GROUP:<群名>`；写在句子里不算。 */
-export function parseGroupLine(text: string): string | undefined {
-  for (const raw of text.split('\n')) {
-    const match = /^GROUP:\s*(\S.*)$/u.exec(raw.trim())
-    if (match?.[1] !== undefined) return match[1].trim()
-  }
-  return undefined
-}
+// 一帖一群的请求与回执只有一处实现（publishGroupRequest）；这里 re-export，调用方 import 不变。
+export { GROUP_HOST_BOT, buildGroupRequestGoal } from './publishGroupRequest'
 
 export function createPostWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
@@ -106,6 +89,8 @@ export function createPostWorkflow(input: Readonly<{
   /** 用例注入小值用；生产走上面的常量。 */
   questionTimeoutMs?: number
   totalBudgetMs?: number
+  /** 用例注入一张缺角色的表（验证「缺一个写手也照常建群」）；生产不传，走角色表本身。 */
+  roles?: readonly AgentRole[]
 }>): AskBotWorkflow {
   const handled = new Set<string>()
   return async function run(context: AskBotWorkflowContext): Promise<void> {
@@ -164,7 +149,7 @@ export function createPostWorkflow(input: Readonly<{
       groupDissolved = true
       try {
         const dissolved = await withAskOtherDeadline(
-          context.askOther({ botName: GROUP_HOST_BOT, goal: buildDissolveGoal(name) })
+          context.askOther({ botName: GROUP_HOST_BOT, goal: buildDissolveRequestGoal(name) })
         )
         log('ask-bot-post-step', {
           requestKey: context.requestKey, step: 'group-dissolve', chars: 0,
@@ -287,11 +272,15 @@ export function createPostWorkflow(input: Readonly<{
     let groupFallback: 0 | 1 = 0
     if (groupName === undefined) {
       const begin = clock()
-      const groupGoal = buildGroupRequestGoal(context.requestKey)
+      const members = groupMemberNames(input.roles === undefined ? {} : { roles: input.roles })
+      for (const agentId of members.missing) {
+        console.warn('askbot-group-member-unmapped', { requestKey: context.requestKey, agentId })
+      }
+      const groupGoal = buildGroupRequestGoal(context.requestKey, members.names)
       const created = overBudget()
         ? { ok: false as const, code: 'budget-exceeded' }
         : await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: groupGoal }))
-      const parsed = created.ok && created.status === 'ok' ? parseGroupLine(created.text) : undefined
+      const parsed = created.ok && created.status === 'ok' ? parseGroupReply(created.text) ?? undefined : undefined
       log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'group-create', chars: groupGoal.length,
         outcome: parsed === undefined ? 'failed' : 'ok', ms: clock() - begin,
@@ -438,7 +427,7 @@ export function createPostWorkflow(input: Readonly<{
     if (groupName !== undefined) {
       try {
         const begin = clock()
-        const dissolveGoal = buildDissolveGoal(groupName)
+        const dissolveGoal = buildDissolveRequestGoal(groupName)
         const dissolved = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: dissolveGoal }))
         log('ask-bot-post-step', {
           requestKey: context.requestKey, step: 'group-dissolve', chars: dissolveGoal.length,

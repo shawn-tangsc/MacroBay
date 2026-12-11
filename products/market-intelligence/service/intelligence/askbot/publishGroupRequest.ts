@@ -11,26 +11,66 @@
  * **只认整行开头**：不扫整段、不做模糊匹配——写在句子里的一律不算，避免把解释当结果。
  */
 
+import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoles'
+
 export const GROUP_REPLY_PREFIX = 'GROUP:'
 export const DISSOLVE_REPLY_PREFIX = 'DISSOLVE:'
+
+/** 建群的宿主：应用内主 Bot（不是团队里那个小道童）。 */
+export const GROUP_HOST_BOT = '小道童一卦'
+
+/**
+ * 群成员：**宿主＋巳蛇＋四个写手**（用户 2026-12-11：建群只拉了两个人，漏了小弟）。
+ * 名字一律从角色表取，不写字面量；缺谁只记下来、**照常建群**（一个名字解析不出不该拖垮这一单）。
+ *
+ * 注意四个写手在 `writerRoles`（不占十二生肖十二格），不在 `agentRoles` 里——两处都要查。
+ */
+const GROUP_MEMBER_AGENT_IDS = [
+  'zodiac-snake',
+  'publish-writer-bailin',
+  'publish-writer-qinglin',
+  'publish-writer-molin',
+  'publish-writer-jinlin'
+] as const
+
+/** 全表：十二生肖 ＋ 四个写手（与 `agentRoles` 的注释同一件事）。 */
+export const allAgentRoles: readonly AgentRole[] = Object.freeze([...agentRoles, ...writerRoles])
+
+export function groupMemberNames(input?: Readonly<{
+  hostName?: string
+  /** 用例注入一张缺角色的表；生产不传，走角色表本身。 */
+  roles?: readonly AgentRole[]
+}>): Readonly<{ names: readonly string[]; missing: readonly string[] }> {
+  const names: string[] = [input?.hostName ?? GROUP_HOST_BOT]
+  const missing: string[] = []
+  const roles = input?.roles ?? allAgentRoles
+  for (const agentId of GROUP_MEMBER_AGENT_IDS) {
+    const role = roles.find((entry) => entry.agentId === agentId)
+    if (role === undefined) {
+      missing.push(agentId)
+      continue
+    }
+    names.push(role.title)
+  }
+  return Object.freeze({ names: Object.freeze(names), missing: Object.freeze(missing) })
+}
 
 export function groupNameOf(requestKey: string): string {
   return `一帖·${requestKey}`
 }
 
-/** 请主 Bot 建群的那一句（目标按**角色全名**解析：小道童一卦）。 */
-export function buildGroupRequestGoal(requestKey: string): string {
+/** 请主 Bot 建群的那一句（目标按**角色全名**解析：小道童一卦；成员全部点名）。 */
+export function buildGroupRequestGoal(requestKey: string, members: readonly string[]): string {
   return [
-    `建一个群，群名「${groupNameOf(requestKey)}」。`,
-    '群成员：你自己、以及「巳蛇 · 审稿发帖」。',
-    `建完只在最后回一行：${GROUP_REPLY_PREFIX}<群名>；不要解释、不要写别的行。`
+    `请建一个群聊：群名「${groupNameOf(requestKey)}」，你当管理员，群成员：${members.join('、')}。`,
+    `建好后只回一行：${GROUP_REPLY_PREFIX}<群名>。不要解释、不要写别的。`
   ].join('\n')
 }
 
 /** 发完解散的那一句（失败只记日志，不影响帖子已发的事实）。 */
 export function buildDissolveRequestGoal(groupName: string): string {
   return [
-    `把群「${groupName}」归档并解散。`,
+    `请解散群聊「${groupName}」，归档后不再用。`,
     `做完只回一行：${DISSOLVE_REPLY_PREFIX}${groupName}`
   ].join('\n')
 }
