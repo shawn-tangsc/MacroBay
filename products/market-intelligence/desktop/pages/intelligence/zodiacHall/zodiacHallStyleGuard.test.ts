@@ -60,10 +60,16 @@ describe('12 格照 v2：没有格框、字号/字重按稿', () => {
     return css.slice(start, css.indexOf('}', start))
   }
 
-  it('.actor 没有边框 / 背景 / 圆角 / 内距，行高 22（用户截图：格子被加了框）', () => {
+  it('.actor 必须复位按钮 UA 样式：appearance/background 为 none、border/padding 为 0，行高 22', () => {
     const rule = ruleOf('.zodiac-hall__actor')
+    expect(rule).toMatch(/appearance:\s*none/u)
+    expect(rule).toMatch(/background:\s*none/u)
+    expect(rule).toMatch(/border:\s*0/u)
+    expect(rule).toMatch(/padding:\s*0/u)
     expect(rule).toContain('height: 22px')
-    expect(rule).not.toMatch(/(^|\s)(border|background|border-radius|padding):/u)
+    // 不许出现任何真实底色/边框/圆角（v2 里格子没有框）
+    expect(rule).not.toMatch(/background:\s*(var|#|rgb)/u)
+    expect(rule).not.toMatch(/border(-width|-radius)?:\s*[1-9]/u)
   })
 
   it('名字 12 / 500；时刻 11 且次级色；收起是正文次级色不是强调色', () => {
