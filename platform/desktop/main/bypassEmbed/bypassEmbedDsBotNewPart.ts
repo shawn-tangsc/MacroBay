@@ -25,8 +25,9 @@ export async function startNewPartForBots(input: Readonly<{
   url: string
   dshHome: string
   fetchImpl: typeof fetch
-  botNames: readonly string[]
-  /** 换段后给这几只发开场（不发就只是换段）。 */
+  /** 不给就是花名册全量（用户 2026-12-12：名单从花名册取，不手写）。 */
+  botNames?: readonly string[]
+  /** 换段后给这几只发开场；不给＝所有换段目标都发。 */
   openingFor?: string | readonly string[]
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>): Promise<Readonly<{ started: number; failed: number }>> {
@@ -60,8 +61,8 @@ export async function startNewPartForBots(input: Readonly<{
   const bots = readBotsForRoster(input.dshHome)
   let started = 0
   let failed = 0
-  for (const bot of bots) {
-    if (!input.botNames.includes(bot.name)) continue
+  const targets = input.botNames === undefined ? bots : bots.filter((bot) => input.botNames!.includes(bot.name))
+  for (const bot of targets) {
     const response = await post('new-part', { botId: bot.id, manual: true })
     if (response === null || response.status !== 200) {
       failed += 1
@@ -70,8 +71,8 @@ export async function startNewPartForBots(input: Readonly<{
     }
     started += 1
     input.log?.('new-part-started', { name: bot.name })
-    const openingTargets = input.openingFor === undefined ? [] : typeof input.openingFor === 'string' ? [input.openingFor] : input.openingFor
-    if (!openingTargets.includes(bot.name)) continue
+    const openingTargets = input.openingFor === undefined ? null : typeof input.openingFor === 'string' ? [input.openingFor] : input.openingFor
+    if (openingTargets !== null && !openingTargets.includes(bot.name)) continue
     // 开场只是打个招呼；失败不影响换段，也不影响启动。
     const sent = await post('send', { sessionId: bot.id, text: NEW_PART_OPENING, requestId: `new-part-opening:${bot.id}:${Date.now()}` })
     if (sent === null || sent.status !== 200) input.log?.('new-part-opening-failed', { name: bot.name })

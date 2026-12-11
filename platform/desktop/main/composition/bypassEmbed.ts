@@ -179,7 +179,7 @@ export function createBypassEmbedComposition(input: {
       triggerSelfCheck()
       checkStaleWorkOnStartup((event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}))
       // 启动换段：开关默认关（先关掉才能测压缩）；打开见 bypassEmbedDsBotNewPart。
-      if (newPartOnStartupEnabled()) void startNewPartForBots({ url, dshHome, fetchImpl: getPlatformFetch(), botNames: [CHIEF_NAME, CHANNEL_BOT_NAME, ...readGeneratedBypassRoles().map((role) => role.name)], openingFor: [CHIEF_NAME, CHANNEL_BOT_NAME], log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
+      if (newPartOnStartupEnabled()) void startNewPartForBots({ url, dshHome, fetchImpl: getPlatformFetch(),  log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) })
       // 能力项那条路已撤：ask_bot 并进产品那台 MCP 服务；这里只留一行说明工具落点。
       getPlatformLog().log('info', 'bypass-embed.ask-bot-in-macrobay-mcp', { tool: 'ask_bot' })
     },

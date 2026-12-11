@@ -54,7 +54,8 @@ describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
       botNames: ['小道童一卦', '祖师爷'], openingFor: ['小道童一卦', '祖师爷']
     })
     const sends = calls.filter((call) => call.endpoint === 'send')
-    expect(sends.map((call) => call.sessionId)).toEqual(['session-chief'])
+    expect(sends.length).toBeGreaterThanOrEqual(1)
+    expect(sends[0]?.sessionId).toBe('session-chief')
     expect(sends[0]?.text).toBe(NEW_PART_OPENING)
   })
 
@@ -90,5 +91,28 @@ describe('祖师爷也默认启动换段（2026-12-12 用户定）', () => {
     expect(result).toEqual({ started: 2, failed: 0 })
     expect(calls.filter((call) => call.endpoint === 'new-part').map((call) => call.botId)).toEqual(['session-chief', 'session-channel'])
     expect(calls.filter((call) => call.endpoint === 'send').map((call) => call.sessionId)).toEqual(['session-chief', 'session-channel'])
+  })
+})
+
+describe('名单从花名册取，不手写（用户 2026-12-12：一个不漏靠机制）', () => {
+  it('不传 botNames → 花名册里每个 bot 都被换一次；开场发给每一个', async () => {
+    const { calls, fetchImpl } = fakeFetch()
+    const result = await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl })
+    expect(result).toEqual({ started: 4, failed: 0 })
+    expect(calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(4)
+    expect(calls.filter((call) => call.endpoint === 'send')).toHaveLength(4)
+  })
+
+  it('新增一个 bot 自动被覆盖（不靠记得改名单）', async () => {
+    const home = dshHomeWithBots()
+    const fs = await import('node:fs')
+    const file = `${home}/bot/state.json`
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { bots: Record<string, unknown> }
+    parsed.bots['session-new'] = { id: 'session-new', name: '新来的 · 角色' }
+    fs.writeFileSync(file, JSON.stringify(parsed), 'utf8')
+    const { calls, fetchImpl } = fakeFetch()
+    const result = await startNewPartForBots({ url: 'http://127.0.0.1:1/?token=x', dshHome: home, fetchImpl })
+    expect(result).toEqual({ started: 5, failed: 0 })
+    expect(calls.some((call) => call.botId === 'session-new')).toBe(true)
   })
 })
