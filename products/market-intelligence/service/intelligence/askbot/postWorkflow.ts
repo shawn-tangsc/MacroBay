@@ -188,7 +188,6 @@ export function createPostWorkflow(input: Readonly<{
       context.log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'watchdog', chars: 0, outcome: 'budget-exceeded', ms: totalBudgetMs
       })
-      // 走 report：失败也写记录、也解散群（不许留垃圾群）；读者文案点名卡在哪一步。
       void report('timeout', postFailureSentence({ step: 'watchdog', ...(plannedGroupName === '' ? {} : { groupName: plannedGroupName }) }))
     }, totalBudgetMs)
     watchdog.unref?.()
@@ -204,7 +203,6 @@ export function createPostWorkflow(input: Readonly<{
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
       stopWatchdog()
       logCost()
-      // 失败也留一行（失败也必须有摘要）；摘要里带**稿在哪个群**——稿可能已在群里写完，人能进去取。
       writeRecord({
         status: code === 'draft-rejected' ? 'refused' : 'failed',
         revision: runningWritten ? 3 : receivedWritten ? 2 : 1,
@@ -216,10 +214,7 @@ export function createPostWorkflow(input: Readonly<{
         }),
         boardNotified: 1 as const, deliveryStatus: 'none' as const // 殿正在写即 1；这单没走到投递 → none
       })
-      // 失败也要收尾：建过群就解散（失败只记日志，不影响已经判定的失败）。
-      // **例外**：稿子还在群里、人要去取的时候不许解散——解散了人就找不到了。
       if (AUTO_DISSOLVE && options?.keepGroup !== true) await dissolver.dissolveQuietly(groupNameForCleanup)
-      // 手机那条也要把群里的结论带上（用户 2026-12-12：只收到「没取到」，看不到「谁驳回、为什么」）。
       const verdict = groupNameForCleanup !== undefined && detail !== undefined
         ? `群里结论：${groupConclusion ?? '结论未交'} · ${detail}`
         : detail
@@ -247,7 +242,6 @@ export function createPostWorkflow(input: Readonly<{
     /** 旧假上下文没有新端口时的退路：日志空转、问话退回 `ask`（终态按 ok/空处理）。 */
     const log = context.log === undefined ? (): void => undefined : context.log
 
-    // 解散群：默认关（AUTO_DISSOLVE=false），代码保留；实现搬到 postWorkflowDissolve（主文件顶到 500 行）。
     const dissolver = createGroupDissolver({
       requestKey: context.requestKey, askOther: context.askOther,
       withDeadline: withAskOtherDeadline, waitMs, quotaWaitMs, log
@@ -307,7 +301,7 @@ export function createPostWorkflow(input: Readonly<{
     })
     const plannedGroupName = groupPlan.name
     const selfPublish = input.selfPublish === true
-    const publishOrder = selfPublish ? openPublishOrder(context.requestKey) : undefined
+    let publishOrder: Readonly<{ orderPass: string }> | undefined
     if (groupPlan.legacySkipped) console.warn('askbot-group-legacy-skip', { requestKey: context.requestKey, groupName: storedGroupName })
 
     receivedWritten = true
@@ -358,7 +352,6 @@ export function createPostWorkflow(input: Readonly<{
         const kickoff = await runGroupKickoff({
           requestKey: context.requestKey, groupName: parsed, material: context.goal,
           ...(materialTitle === undefined ? {} : { materialTitle }),
-          ...(publishOrder === undefined ? {} : { orderPass: publishOrder.orderPass }),
           overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline,
           logStep, now: clock
         })
@@ -395,6 +388,13 @@ export function createPostWorkflow(input: Readonly<{
       intervalMs: pollIntervalMs,
       maxAttempts: pollMaxAttempts,
       ...(selfPublish ? { mode: 'publish' as const } : {}),
+      ...(selfPublish ? { onReviewPassed: async () => {
+        publishOrder = openPublishOrder(context.requestKey)
+        const goal = `请把下面这句原样发到群里，只发这一句：发布凭据：${publishOrder.orderPass}（只给巳蛇用，别外传）`
+        const sent = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal }))
+        cost.calls += 1
+        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'publish-pass-issued', outcome: sent.ok ? 'ok' : 'failed', ...(sent.ok ? {} : { code: sent.code }) })
+      } } : {}),
       extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
       quotaWaitMs,
       overBudget,
@@ -423,7 +423,7 @@ export function createPostWorkflow(input: Readonly<{
     }
     if (selfPublish && fetched.published !== true) {
       revokePublishOrder(context.requestKey)
-      await report('incomplete', selfPublishMissingText(fetched), { keepGroup: true })
+      await report('incomplete', fetched.cardMissing ? '开工卡没交齐（素材／问题／受众／标的／传导／读数／观点／论证／钱／身份／心情／版面）' : selfPublishMissingText(fetched), { keepGroup: true })
       return
     }
     const groupState = parseGroupState(fetched.lastText)

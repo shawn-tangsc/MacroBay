@@ -517,13 +517,14 @@ describe('群回执与开场', () => {
 
   it('开场只放这一单：四样＋素材，常驻规矩一句都不许重复', () => {
     const goal = buildGroupKickoffRequestGoal({
-      groupName: '发稿·abc 09:30', material: '标题：X', materialTitle: '申猴 · 重点舆情', orderPass: 'p-1'
+      groupName: '发稿·abc 09:30', material: '标题：X', materialTitle: '申猴 · 重点舆情'
     })
     // 四样：标题、素材、问题、凭据。
     expect(goal).toContain('本单：申猴 · 重点舆情')
     expect(goal).toContain('素材（原样）：')
     expect(goal).toContain('问题：')
-    expect(goal).toContain('凭据：p-1')
+    // 凭据后置：开场里不再出现（只有 PASS:ok 之后才由工作流送进群）。
+    expect(goal).not.toContain('凭据：')
     // 常驻规矩全部在公告里，开场不再重复（用户 2026-12-12：开场 600 字一半是重复）。
     for (const absent of ['读者·默认', '纪律', '交接链', '群成员全名', '开场结束', '白鳞出 3 个观点候选', '读者视角']) {
       expect(goal).not.toContain(absent)
@@ -894,7 +895,7 @@ describe('催办：不能干等，也不能等不到就判死（2026-12-12）', 
   it('催了两次仍无进展：收口，失败句写「催了两次没人动」', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
-    const run = context(['能：快讯'], {}, scripted(['WAIT\nLAST: 青鳞 · 开始做了'], true))
+    const run = context(['能：快讯'], {}, scripted(['CARD:ok\nWAIT\nLAST: 青鳞 · 开始做了'], true))
     await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
     expect(run.delivered).toHaveLength(0)
     expect(run.askedOther.filter((entry) => isNudge(entry.goal))).toHaveLength(2)
@@ -954,7 +955,7 @@ describe('一问一答留痕（CHAT）：群里每条发言落进记录（2026-1
       contentHash: 'h', origin: 'writer', editor: 'writer'
     })
     const replies = [
-      'WAIT\nCHAT:\n白鳞 · 三个候选已交\n巳蛇 · 选第二条',
+      'CARD:ok\nWAIT\nCHAT:\n白鳞 · 三个候选已交\n巳蛇 · 选第二条',
       'WAIT\nCHAT:（无）',
       'WAIT\nCHAT:\n青鳞 · 五段已交\n巳蛇 · 不过，三处要改',
       'PUBLISHED:ok\nCHAT:\n青鳞 · 三处已改\n巳蛇 · 过，已发出'
@@ -1019,5 +1020,50 @@ describe('重复交接留痕：同一人被 @ 两次、交了两遍（2026-12-12
       console.warn = original
     }
     expect(warns.join('\n')).toContain('duplicate-handoff')
+  })
+})
+
+describe('结构保证：凭据后置＋开工卡（2026-12-12 最后两笔）', () => {
+  const run = async (replies: string[]) => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let polled = 0
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('发布凭据')) return { ok: true, text: '好', status: 'ok' }
+      if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
+      if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
+      return { ok: false, code: 'timeout' }
+    })
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    return run
+  }
+
+  it('没 PASS:ok：不开凭据、不送凭据进群，判 incomplete', async () => {
+    const done = await run(['CARD:ok\nWAIT'])
+    expect(done.askedOther.some((entry) => entry.goal.includes('发布凭据'))).toBe(false)
+    expect(done.askedOther.some((entry) => entry.goal.includes('发布凭据'))).toBe(false)
+    expect(done.reported[0]!.code).toBe('incomplete')
+  })
+
+  it('有 PASS:ok 才开凭据并送进群，随后 PUBLISHED:ok → 记账成功、零投递', async () => {
+    const done = await run(['CARD:ok\nWAIT', 'PASS:ok', 'PUBLISHED:ok'])
+    expect(done.askedOther.some((entry) => entry.goal.includes('发布凭据'))).toBe(true)
+    expect(done.delivered).toHaveLength(0)
+    expect(done.reported).toHaveLength(0)
+  })
+
+  it('开工卡到第 3 次还没交：收口，失败句写「开工卡没交齐」', async () => {
+    const done = await run(['WAIT'])
+    expect(done.reported[0]!.detail).toContain('开工卡没交齐')
+  })
+
+  it('开场里没有发布凭据（后置了，不再提前发）', () => {
+    const goal = buildGroupKickoffRequestGoal({ groupName: '发稿·x 09:30', material: '标题：X' })
+    expect(goal).not.toContain('凭据：')
+    expect(goal).not.toContain('publish_channel_post 发（requestKey')
   })
 })

@@ -157,7 +157,8 @@ export function parseGroupConclusion(text: string): string | undefined {
 export function publishPollQuestion(groupName: string): string {
   return [
     `群里「${groupName}」这一单发出去了吗？`,
-    '已发出 → 回一行 PUBLISHED:ok；没发出去 → 回一行 PUBLISHFAIL:<原因>；',
+    '审过了 → 回一行 PASS:ok（只有群里巳蛇说过「过」才有这一行）；已发出 → 回一行 PUBLISHED:ok；没发出去 → 回一行 PUBLISHFAIL:<原因>；',
+    '开工卡交齐了 → 回一行 CARD:ok（素材／问题／受众／标的／传导／读数／观点／论证①②③／钱怎么办／身份／心情／版面）。',
     '两种情况都另回一行 <结论>…</结论> 与 STATE:（四态、竖线分隔）。',
     '还没到那一步 → 只回 WAIT，并另回一行 LAST: <最后一条是谁说的> · <说了什么，20 字以内>；没人说过话就回 LAST: 无。',
     '再回一段 CHAT:（只列自上次轮询以来群里新增的发言，按顺序、每条一行「发言人 · 说了什么（≤50 字，摘要不是原文）」；没有新增就写 CHAT:（无））。',
@@ -202,6 +203,16 @@ export function parseChat(text: string): readonly string[] {
     collected.push(line.split(' · ')[0]!.trim() + ' · ' + line.split(' · ').slice(1).join(' · ').trim().slice(0, 50))
   }
   return collected
+}
+
+/** 群里的审稿结论 `PASS:ok`（凭据后置的唯一开关：没它就不发凭据）。 */
+export function parsePassOk(text: string): boolean {
+  return /(^|\n)\s*PASS:ok\s*$/mu.test(text)
+}
+
+/** 开工卡交齐 `CARD:ok`（卡不齐不许开写）。 */
+export function parseCardOk(text: string): boolean {
+  return /(^|\n)\s*CARD:ok\s*$/mu.test(text)
 }
 
 export function parsePublished(text: string): boolean {

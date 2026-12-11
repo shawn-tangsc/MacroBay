@@ -108,7 +108,9 @@ export function createPublishChannelPostTool(): McpServerTool {
       const current = ports
       if (current === null) return fail('not-configured')
       const order = orders.get(requestKey)
-      if (order === undefined || order.pass !== pass) return fail('bad-order')
+      // 凭据后置：审稿没过就不会开单，这里直接拒（不是「令牌错了」）。
+      if (order === undefined) return fail('no-order')
+      if (order.pass !== pass) return fail('bad-order')
       if (order.state === 'published') return fail('already-published')
       if (Date.now() - order.createdAt > PUBLISH_ORDER_TTL_MS) { orders.delete(requestKey); return fail('order-expired') }
       order.state = 'published'

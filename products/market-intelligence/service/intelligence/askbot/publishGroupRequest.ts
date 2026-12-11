@@ -276,8 +276,6 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
   material: string
   /** 这一单的标题（只进开场，不当判据）。 */
   materialTitle?: string
-  /** 这一单的发布凭据：只有它能发出去（2026-12-12）。 */
-  orderPass?: string
 }>): string {
   const material = input.material.trim()
   const clipped = material.length > GROUP_KICKOFF_MATERIAL_MAX_CHARS
@@ -292,8 +290,8 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
     '问题：这条对关心它的人意味着什么？',
     '· ' + BRIEF_BOUNDARY,
     '@ 人：一条消息里同一个人只 @ 一次；上一条 @ 还没被回应，不许再点；被点的人只答一次。',
+    '第一件事：先交开工卡（素材／问题／受众／标的／传导／读数／观点／论证①②③／钱怎么办／身份／心情／版面），交齐回 CARD:ok；卡不齐不许 @ 写手。',
     '发之前：收到写手正文后，巳蛇必须先审——判「过」或「不过：要改哪几处」；判「过」之后才允许调 publish_channel_post 发；审完在群里说一句审的结果，再说「已发出」。没有「过」这个字，不许调用发布工具。',
-    ...(input.orderPass === undefined ? [] : [`凭据：${input.orderPass}（只给巳蛇用，别外传）`]),
     // 2026-12-12 真机：小道童不会「等」——发完开场就回一句「好的」。所以开场只负责发，取稿交给轮询。
     '发完开场立刻只回一行 KICKOFF:ok——不要在群里等稿、不要等我再问，也不要回报稿子。'
   ].join('\n')

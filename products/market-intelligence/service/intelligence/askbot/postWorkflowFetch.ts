@@ -3,7 +3,7 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import {
   DRAFT_POLL_WAIT_TOKEN, NUDGE_ATTEMPTS, draftPollQuestion, nudgeQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, reviewPassedIn,
-  parseChat, parsePublishFailure, parsePublished, publishPollQuestion
+  parseCardOk, parseChat, parsePassOk, parsePublishFailure, parsePublished, publishPollQuestion
 } from './postWorkflowPrompts'
 
 /**
@@ -44,6 +44,12 @@ export type DraftPollOutcome = Readonly<{
   published?: boolean
   /** 轮询期间群里出现过「过」没有（审稿闸证据；只用于留痕，不拦结果）。 */
   reviewPassed: boolean
+  /** 审稿通过（PASS:ok）——凭据后置的开关。 */
+  reviewPassedOk: boolean
+  /** 开工卡交齐（CARD:ok）。 */
+  cardOk: boolean
+  /** 第 3 次轮询仍没交卡 → 收口用。 */
+  cardMissing: boolean
   /** 群里的逐条发言（每轮 CHAT 段按顺序累积；只用于留痕，不参与判断）。 */
   chat: readonly Readonly<{ round: number; at: number; lines: readonly string[] }>[]
   /** 催了几次（最多 2 次；催办不占轮询上限）。 */
@@ -74,6 +80,8 @@ export async function pollForDraft(input: Readonly<{
   overBudget: () => boolean
   now: () => number
   onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string; chatLines: number }>) => void
+  /** 看到 PASS:ok 时回调一次：工作流此时才开凭据并把它送进群。 */
+  onReviewPassed?: () => Promise<void>
   /** 催办留痕（draft-nudge：第几次、成没成）。 */
   log?: (event: string, fields: Record<string, unknown>) => void
 }>): Promise<DraftPollOutcome> {
@@ -87,6 +95,9 @@ export async function pollForDraft(input: Readonly<{
   let nudges = 0
   let reviewPassed = input.initialText === undefined ? false : reviewPassedIn(input.initialText)
   const chat: Array<Readonly<{ round: number; at: number; lines: readonly string[] }>> = []
+  let reviewPassedOk = input.initialText !== undefined && parsePassOk(input.initialText)
+  let cardOk = input.initialText !== undefined && parseCardOk(input.initialText)
+  let cardMissing = false
 
   const finish = (draft?: string): DraftPollOutcome => {
     const refusal = conclusion !== undefined && conclusion.startsWith('驳回：')
@@ -100,6 +111,9 @@ export async function pollForDraft(input: Readonly<{
       attempts,
       nudges,
       reviewPassed,
+      reviewPassedOk,
+      cardOk,
+      cardMissing,
       chat,
       sawSpeaker: lastSpeaker !== undefined,
       revisionRounds,
@@ -134,6 +148,12 @@ export async function pollForDraft(input: Readonly<{
     }
     lastText = replied.text
     reviewPassed = reviewPassed || reviewPassedIn(lastText)
+    if (!cardOk && parseCardOk(lastText)) cardOk = true
+    if (!reviewPassedOk && parsePassOk(lastText)) {
+      reviewPassedOk = true
+      await input.onReviewPassed?.()
+    }
+    if (input.mode === 'publish' && attempts === 3 && !cardOk) { cardMissing = true; return finish() }
     const said = parseChat(lastText)
     if (said.length === 0 && lastText.includes('CHAT') && !lastText.includes('（无）')) {
       input.log?.('ask-bot-post-step', { requestKey: input.requestKey ?? '', step: 'chat-unparsed', attempt: attempts })
