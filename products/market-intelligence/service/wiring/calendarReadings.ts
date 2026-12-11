@@ -44,7 +44,7 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
 import type { CalendarReminderSettingsStore } from '../intelligence/macro-calendar/calendarEventReminderSettingsStore'
 
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
-import { createReleaseValueLookupFromHooks } from '../intelligence/release-lookup/releaseValueLookupPort'
+import { createReleaseValueLookupFromHooks, releaseValueSearchExplainLog } from '../intelligence/release-lookup/releaseValueLookupPort'
 import { wireWebMetadataAnalyst } from './calendarWebMetadata'
 import type { CalendarReleaseValueLookup } from '../intelligence/release-lookup/calendarReleaseValueLookup'
 import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
@@ -470,16 +470,8 @@ export function wireCalendarReadings(input: Readonly<{
   const releaseValueLookup = createReleaseValueLookupFromHooks({
     hooks: getModulePlatformHooks(),
     getSettingsView: () => input.intelligenceModule.dailyBriefingAiSettings.getView(),
-    /**
-     * 「搜不到」要能说清是哪一档（用户 2026-12-11）：没搜到 / 搜到但没有那个数 / 数被判据否掉。
-     * 走产品日志口（`console.log` 进不了 app.log）。
-     */
-    ...(input.log === undefined ? {} : {
-      log: (line) => input.log!('info', line.marker, {
-        measure: line.measure, stage: line.stage, results: line.results, top: line.top,
-        ...(line.rejected === undefined ? {} : { rejected: line.rejected })
-      })
-    })
+    // 「搜不到」三档解释的日志转发（字段只在 releaseValueSearchExplainLog 一处拼）。
+    ...(input.log === undefined ? {} : { log: releaseValueSearchExplainLog(input.log) })
   })
   const webMetadataAnalyst = wireWebMetadataAnalyst(input.intelligenceModule)
 

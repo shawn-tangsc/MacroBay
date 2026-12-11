@@ -136,3 +136,18 @@ export const releaseValueLookupTool = Object.freeze({
    */
   timeoutMs: 10_000
 } as const)
+
+/**
+ * 「搜不到」那一行日志的装配（用户 2026-12-11）：把三档解释收成一行、走产品日志口。
+ *
+ * 抽成函数只为两件事：装配处（`wiring/calendarReadings.ts`）只留一行调用，
+ * 字段名也只写在这里一处（否则换个地方转发又会漏字段）。
+ */
+export function releaseValueSearchExplainLog(
+  log: (level: 'info' | 'warn' | 'error', event: string, fields: Record<string, unknown>) => void
+): NonNullable<Parameters<typeof createCalendarReleaseValueLookup>[0]['log']> {
+  return (line) => log('info', line.marker, {
+    measure: line.measure, stage: line.stage, results: line.results, top: line.top,
+    ...(line.rejected === undefined ? {} : { rejected: line.rejected })
+  })
+}
