@@ -334,6 +334,29 @@ describe('workLog.list：游标、折叠与非法请求', () => {
     expect(page.items[0]!.status).toBe('succeeded')
   })
 
+  /**
+   * 殿上第二行摘要（Chief 2026-12-11）：写侧写在 `payload_json.summary`，读口要原样带出来；
+   * 旧行 `{}` 就是没有，不给 `summary: ''` 这种假字段。
+   */
+  it('摘要从 payload_json.summary 带出来；旧行没有就不给这个字段', () => {
+    const db = database()
+    migrateAnalysisSchema(db, 7)
+    const store = createWorkLogStore(db)
+    store.appendWorkLog(aiAction({
+      workKey: 'run:run-slot',
+      actorKey: 'zodiac-rooster',
+      titleKey: 'pages.intelligence.portal.dashboard.workLog.title.rooster.aiAction',
+      payload: { summary: '过去 8 小时 BTC −1.2%。\n持仓减 1.8%，是去杠杆不是新空。' }
+    }))
+    store.appendWorkLog(aiAction({ workKey: 'run:run-old', payload: {} }))
+
+    const items = store.list().items
+    const withSummary = items.find((item) => item.workKey === 'run:run-slot')
+    const without = items.find((item) => item.workKey === 'run:run-old')
+    expect(withSummary?.summary).toBe('过去 8 小时 BTC −1.2%。\n持仓减 1.8%，是去杠杆不是新空。')
+    expect(without?.summary).toBeUndefined()
+  })
+
   it('afterSeq 只回比游标新的行，nextAfterSeq 是本批最大 seq', () => {
     const { store } = seeded(3)
     const page = store.list({ afterSeq: 1 })
