@@ -12,13 +12,13 @@ import {
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
+import { publishFactOf } from './postPublishFact'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
- * 巳蛇发帖台（§13.3，产品侧工作流）：**初判 → 建群＋公告＋开场 → 等群里交定稿 → 投递 → 解散**。
- * 2026-12-11 结构改：群里能自己写完（候选→选→写→审改→定稿约 4 分钟），工作流只判能不能写、把群开起来、等定稿、投出去、收尾。
- * 边界：驳回零投递；超长照发不截断；写库失败只记日志、不重投；同 requestKey 重放不新增；正文无署名。
+ * 巳蛇发帖台（§13.3）：初判 → 建群＋公告＋开场 → 等群里交定稿 → 投递 → 解散。
+ * 群里能自己写完（约 4 分钟），工作流只判能不能写、建群、等定稿、投出去、收尾；驳回零投递，超长照发，重放不新增，正文无署名。
  */
 export const POST_FAILURE_CODES = ['incomplete', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
 export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
@@ -28,7 +28,7 @@ export type PostWorkflowOutcome =
   | Readonly<{ status: 'failed'; code: PostFailureCode }>
   | Readonly<{ status: 'duplicate' }>
 
-/** Q0 重问 1 ＋ Q0.5 版面重问 1 ＋ Q1–Q6 各 2 ＋ Q7 重问 1 ＋ Q8 1 ＝ 19（上限，成功一次通常 10 问）。 */
+/** Q0 重问 1＋Q0.5 1＋Q1–Q6 各 2＋Q7 1＋Q8 1＝19（上限，成功一次通常 10 问）。 */
 export const POST_WORKFLOW_MAX_ASKS = 13
 
 import {
@@ -58,8 +58,10 @@ export type PostStyle = (typeof POST_STYLES)[number]
 export type PublishBoardRecorder = Readonly<{
   createPost: (input: CreatePostInput) => void
   appendVersion: (input: AppendVersionInput) => 'written' | 'existing'
-  /** 读已落库的帖子（重放时看群是否已建过；真 store 的 getPost 结构兼容）。 */
+  /** 读已落库的帖子（重放看群建过没；也用于「以账为准」）；真 store 结构兼容。 */
   getPost?: (postId: string, version?: number) => Readonly<{ groupName?: string; groupFallback?: 0 | 1 }> | null
+  /** 投递尝试（以账为准：有 sent 就算发成了）；真 store 才有。 */
+  recentAttempts?: (limit?: number) => readonly Readonly<{ postId: string; result: string }>[]
   /** 库里所有群名：判重名用（同题材两单不许同名）。 */
   listGroupNames?: () => readonly string[]
   /** 本单换群名：重放遇到旧命名群（一帖·…）时另建新群，旧群一个字节不动。 */
@@ -86,10 +88,8 @@ const sha256Hex = (text: string): string => createHash('sha256').update(text).di
 export { GROUP_HOST_BOT, buildGroupRequestGoal } from './publishGroupRequest'
 
 /**
- * 自动解散群的总开关（用户 2026-12-11 定：**暂时都留着，后面有用**）。
- *
- * 解散的代码保留、只是默认不调用——要开回来改这一个常量。群名照常记进 `group_name`，
- * 「稿在哪个群」始终看得出。
+ * 自动解散群的总开关（用户 2026-12-11 定：暂时都留着，后面有用）。
+ * 代码保留、默认不调用；要开回来改这一个常量。群名照常记进 group_name。
  */
 export const AUTO_DISSOLVE = false
 
@@ -130,10 +130,8 @@ export function createPostWorkflow(input: Readonly<{
     if (handled.has(context.requestKey)) return
     handled.add(context.requestKey)
 
-    /**
-     * 素材标题：平台那笔落地后由上下文带下来（`materialTitle`）；**不从 goal 文本里抠**——
-     * 那行是拼给人读的，不是字段。本地按可选读，缺了就降级并留原因（不许空、不许 `{}`）。
-     */
+    // 素材标题由上下文带下来（materialTitle）；不从 goal 文本里抠（那行是拼给人读的，不是字段）。
+
     const materialTitle = (context as AskBotWorkflowContext & Readonly<{ materialTitle?: string }>).materialTitle
     const { object, objectFallback } = postObjectOf(materialTitle)
     /** 失败摘要要点名卡在哪一步：每问前更新，失败时取最后一个。 */
@@ -142,10 +140,8 @@ export function createPostWorkflow(input: Readonly<{
     let groupConclusion: string | undefined
     let lastChatLine: string | undefined
 
-    /**
-     * 写一行 `mi_work_log`：失败也写（Chief 2026-12-11：殿上那格不许只有「打卡」没有内容）。
-     * 写失败只记日志，**不影响已经投出去的稿**（不重投、不撤回）。
-     */
+    // 写一行 mi_work_log：失败也写；写失败只记日志，不影响已经投出去的稿（不重投、不撤回）。
+
     function writeRecord(entry: AskBotRecordInput): void {
       appendAskBotRecord({
         workLog: input.workLog,
@@ -195,6 +191,15 @@ export function createPostWorkflow(input: Readonly<{
     }
 
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
+      // 账本优先（2026-12-12 真机：稿已到手机，群里没喊 PUBLISHED:ok 就报了「没出稿」）。
+      const fact = publishFactOf(input.board, context.requestKey)
+      if (fact === 'sent') {
+        stopWatchdog(); logCost()
+        writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: '成稿成功（账本已记：已发出） · 手机已送达', boardNotified: 1 as const, deliveryStatus: 'sent' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
+        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'ledger-override', chars: 0, outcome: 'sent', ms: 0 })
+        return
+      }
+      if (fact === 'draft') detail = `${detail === undefined ? '' : `${detail}；`}稿在群里，没发出去`
       stopWatchdog()
       logCost()
       writeRecord({
@@ -220,10 +225,8 @@ export function createPostWorkflow(input: Readonly<{
 
     const startedAt = input.now?.() ?? Date.now()
     const clock = (): number => input.now?.() ?? Date.now()
-    /**
-     * 成本计数（用户 2026-12-11：先量出真实数字再谈省）：内容调用次数与输入/输出字符。
-     * 平台没给 token 数，所以只记字符并标 `estimated:true`——**不编 token**。群操作另计，不算内容调用。
-     */
+    // 成本计数：只记字符并标 estimated:true，不编 token；群操作另计，不算内容调用。
+
     const cost = { calls: 0, inputChars: 0, outputChars: 0, retries: 0 }
     let costLogged = false
     const logCost = (): void => {
@@ -405,10 +408,6 @@ export function createPostWorkflow(input: Readonly<{
       return
     }
     if (selfPublish && fetched.published === true) {
-      // 手机第一行必须是群里那篇的第一行（2026-12-12 真机：标题丢了）。拿得到群里的稿就逐字比一次。
-      const published = publishedResultOf(context.requestKey)
-      const groupTitle = fetched.draft === undefined ? undefined : (fetched.draft.split('\n')[0] ?? '').trim()
-      if (published !== undefined && groupTitle !== undefined && groupTitle !== published.title) console.warn(JSON.stringify({ marker: 'title-mismatch', requestKey: context.requestKey }))
       if (groupNameForCleanup !== undefined) input.board?.setGroupName?.(context.requestKey, groupNameForCleanup) // post 行建好后才补群名（建群那一刻是 UPDATE 0 行）
       const done = publishedResultOf(context.requestKey)
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -467,10 +466,8 @@ export function createPostWorkflow(input: Readonly<{
     lastStep = 'deliver'
     const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     if (!posted.ok) {
-      /**
-       * **半成**（用户 2026-12-11 定）：稿子成了就是成，手机没送到不改这个事实。
-       * 帖子那一栏照旧「成稿成功」，手机那一栏写清哪种没送到；不判 failed。
-       */
+      // 半成：稿成了就是成，手机没送到不改这个事实；帖子栏照旧「成稿成功」，手机栏写清哪种没送到。
+
       const delivery = /no-channel|unconfigured|disabled/u.test(posted.code) ? 'no-channel' : 'failed'
       const at = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : receivedWritten ? 2 : 1, deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at, receivedAt }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at, step: 'final' })
