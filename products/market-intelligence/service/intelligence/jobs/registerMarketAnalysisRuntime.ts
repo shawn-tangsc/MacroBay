@@ -125,20 +125,16 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   settingsService?: MarketAnalysisSettingsService
   /** 读者当前语言；分析正文按它在提交时决定用哪种语言书写。 */
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
-  /**
-   * 重点舆情读取器（`newsSentiment.query`）。缺省时该域不可用，快照记一条
-   * `news-sentiment-unavailable`，而不是把「没有舆情」当成「没有新闻」。
-   */
+  /** 重点舆情读取器；缺省时该域记 `news-sentiment-unavailable`，不把「没有舆情」当「没有新闻」。 */
   newsSentimentQuery?: import('../analysis/analysisNewsSentimentEvidence').AnalysisNewsSentimentQuery
-  /**
-   * 触发判定用的**单条**情绪判定读取器：新闻的重要性由它给出（见 `analysisItemSeverity`）。
-   * 缺省时新闻条目拿不到判定，严重度停在 medium——不冒充重要，也不触发分析。
-   */
+  /** 触发判定用的单条情绪判定读取器（见 `analysisItemSeverity`）；缺省时严重度停在 medium，不冒充重要。 */
   latestNewsSentiment?: (itemId: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
   /** 按**归并键**取这条新闻的最新判定（模块闸与卡片共用同一个取法）。 */
   latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
   /** 按条目取待升级行（升级规则要判时新与冷启动；那条链没有判定行可读）。 */
   escalationByItemId?: (itemId: string) => import('../analysis/newsSentimentTriggerPolicy').NewsSentimentEscalationRow | undefined
+  /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
   /**
    * 自动分析的冷启动基线：读者「什么时候打开的自动分析」。
    *
@@ -172,7 +168,11 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now
   })
   const analysisSqlite = createMarketAnalysisSqlite(`${input.dataDir}/market-analysis.sqlite`)
-  const repository = createMarketAnalysisRepository({ storage: analysisSqlite })
+  // 殿行判定读口在评分库；缺省＝不写内容（不报错、不写空话）。
+  const repository = createMarketAnalysisRepository({
+    storage: analysisSqlite,
+    ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf })
+  })
   /**
    * 资金面工作记录（用户 2026-12-09）：与殿同一个库，一行一次工作。
    * 写失败只留日志——台账不改分析结果（`createCapitalWorkWriter` 内部已包 try）。

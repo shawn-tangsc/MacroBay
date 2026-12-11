@@ -24,6 +24,7 @@ import { setAnalysisDiagnosticLog } from './analysis/analysisDiagnosticLog'
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from './application/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from './application/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from './analysis/analysisWebEvidenceLookup'
+import { createWorkLogNewsJudgement } from './news-sentiment/workLogNewsJudgementInjection'
 import { registerMarketAnalysisRuntime } from './jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from './analysis/modelNetworkReadiness'
 import { registerIntelligenceJobs } from './jobs/registerIntelligenceJobs'
@@ -404,8 +405,12 @@ export function createIntelligenceRuntimes(input: {
   }
   // 拒绝事实要落进 app.log：在装配处登记一次，拒绝路径现读（见 analysisDiagnosticLog 的理由）。
   setAnalysisDiagnosticLog(hooks?.log)
+  // 殿行的「结果」在评分库，写点只有分析库句柄：读口在这里构造、把值递进去（见 workLogNewsJudgementInjection）。
+  const newsJudgementOf = createWorkLogNewsJudgement({ storeOf: () => newsSentimentExposure.store, ...(hooks?.log === undefined ? {} : { log: hooks.log }) })
   const marketAnalysisRuntime = registerMarketAnalysisRuntime({
     jobRuntime,
+    // 殿行的「对象 + 结果」：运行 → 摘要里的 itemId → 这里注入的判定读口。
+    newsJudgementOf,
     ...(newsSentimentExposure.enrichment === undefined ? {} : { newsBodyEnrichment: { enrichItems: newsSentimentExposure.enrichment.enrichItems } }), // 正文缺失时现场取
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
     // 开盘时刻按设置的读者时区换算（唯一提供者）。
@@ -453,13 +458,8 @@ export function createIntelligenceRuntimes(input: {
   // 殿的两处实时接线（写者叫醒 + 进程内活动）：搬在 `workLogWiring` 一处。
   registerIntelligenceWorkLogWiring({ getRun: (runId) => marketAnalysisRuntime.repository.getRun(runId) })
   setNewsSentimentAnalysisRepository(marketAnalysisRuntime.repository)
-  /**
-   * 事件驱动（2026-12-02 用户：「不该 15 分钟扫一遍，应该有一条高重要性的就分析一次」）：
-   * 判定落库那一刻，把这一条新闻说成信号直接交给同一个入口——一条一个组、一次运行。
-   * 判据仍是 `decideNewsSentimentTrigger` 那一份（`newsSentimentSignalOf` 里只调它），
-   * 去重按 story 键——同一条新闻再判一次是 `duplicate`，不会再排。
-   * 15 分钟扫描保留，降级为「捞漏」（启动补捞、事件丢失兜底）。
-   */
+  // 事件驱动（用户 2026-12-02）：判定落库即把这条新闻说成信号交给同一入口；15 分钟扫描降级为捞漏。
+  // 判据仍是 decideNewsSentimentTrigger 那一份，去重按 story 键。
   const newsEventTriggers = newsSentimentEventTriggers({
     requestAnalysis: request => marketAnalysisRuntime.requestSignalAnalysis(request),
     enabledAt: () => newsAnalysisBaseline?.read(),

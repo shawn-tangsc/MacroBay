@@ -69,6 +69,11 @@ type Row = StoredRow
 type RepositoryInput = ({ filePath: string; storage?: never } | { storage: MarketAnalysisSqlite; filePath?: never }) & Readonly<{
   /** 殿的实时叫醒：写者提交之后发一次 `{ maxSeq }`（由装配根接平台 IPC）。 */
   onWorkLogAppended?: (payload: { maxSeq: number }) => void
+  /**
+   * 殿行要的「新闻判定」读取口（Chief 2026-12-11）：
+   * runId 在本库、判定在评分库，写点拿不到新闻库，所以由装配处注入；不注入＝殿行只有标题没有结果。
+   */
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
 }>
 
 export function createMarketAnalysisRepository(input: RepositoryInput): MarketAnalysisRepository {
@@ -78,17 +83,26 @@ export function createMarketAnalysisRepository(input: RepositoryInput): MarketAn
     // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
     // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
     const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION, input.onWorkLogAppended)
-    return createRepository(sqlite, owned, stores)
+    return createRepository(sqlite, owned, stores, input.newsJudgementOf)
   } catch (error) {
     if (owned) sqlite.close()
     throw error
   }
 }
 
-function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: MarketAnalysisRepositoryStores) {
+function createRepository(
+  sqlite: MarketAnalysisSqlite,
+  owned: boolean,
+  stores: MarketAnalysisRepositoryStores,
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+) {
   const { analysisIo, records, retry } = stores
   // 六个写点共用的推导（谁 / 哪条链 / 第几行）。W1 在 `signalLedgerStore` 里用同一个实例。
-  const workLogPoints = createWorkLogWritePoints({ database: sqlite.database, workLog: stores.workLog })
+  const workLogPoints = createWorkLogWritePoints({
+    database: sqlite.database,
+    workLog: stores.workLog,
+    ...(newsJudgementOf === undefined ? {} : { newsJudgementOf })
+  })
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
 
   return {
