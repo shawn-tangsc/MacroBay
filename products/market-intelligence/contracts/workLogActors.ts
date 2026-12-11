@@ -1,3 +1,4 @@
+import { rabbitActorDeclaration } from './workLogActorsRabbit'
 import type { WorkLogActorDeclaration, ZodiacActorKey } from './workLog'
 
 /**
@@ -158,37 +159,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     detailRef: ['run', 'snapshot'],
     explicitlyExcluded: '不复制读数原值（FearGreedWork 头注：只记读数集里没有的东西）；不把「缺一路」写成「那一路看空」。'
   },
-  {
-    actorKey: 'zodiac-rabbit',
-    enabled: true,
-    payloadSchemaVersion: 1,
-    payload: {
-      fields: [
-        {
-          name: 'edition',
-          records: '日报期号，一份日报的身份；没生成就没有这一次工作',
-          whenMissing: 'not-applicable',
-          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rabbit.edition'],
-        },
-        {
-          name: 'readingsRef',
-          records: '六行读数的引用，逐行 { row, readingRef }；不复制数值',
-          whenMissing: 'unavailable'
-        },
-        {
-          name: 'missingBlocks',
-          records: '缺了哪几块，每块带原因码；「确实没有」与「拿不到」用不同码',
-          whenMissing: 'empty',
-          visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.field.rabbit.missingBlocks'],
-        }
-      ]
-    },
-    writePoints: ['W4'],
-    eventKinds: ['ai-action'],
-    titleKeys: ['pages.intelligence.portal.dashboard.workLog.title.rabbit.aiAction'],
-    detailRef: ['edition'],
-    explicitlyExcluded: '不复制日报正文（正文在日报库，复制就是第二份真相）；不把「缺块」写成「这一块没有内容」。'
-  },
+  rabbitActorDeclaration,
   {
     actorKey: 'zodiac-dragon',
     enabled: true,

@@ -2,7 +2,7 @@
 export const workLogText = {
   'zh-CN': {
     title: {
-      rat: { ruleTrigger: '子鼠 · 市场状态 · 规则触发', aiAction: '子鼠 · 市场状态 · 动作' },
+      rat: { ruleTrigger: '市场状态 · {object}', aiAction: '子鼠 · 市场状态 · 动作' },
       ox: { aiAction: '丑牛 · 日历播报 · 动作', webBackfill: '丑牛 · 网上取证 · 动作' },
       tiger: { ruleTrigger: '寅虎 · 恐惧贪婪 · 规则触发', aiAction: '寅虎 · 恐惧贪婪 · 动作' },
       rabbit: { aiAction: '卯兔 · 每日简报 · {editionDate} 版 · 要闻 {newsItems} / 事件 {macroItems}' },
@@ -11,7 +11,8 @@ export const workLogText = {
       goat: { ruleTrigger: '未羊 · 资金面 · 规则触发', aiAction: '未羊 · 资金面 · 动作' },
       monkey: { ruleTrigger: '申猴 · 重点舆情 · 规则触发', aiAction: '申猴 · 重点舆情 · 动作' },
       rooster: { aiAction: '酉鸡 · 盘口 · {object}' },
-      dog: { ruleTrigger: '戌狗 · 永续持仓 · 规则触发', aiAction: '戌狗 · 永续持仓 · 动作' }
+      // 对象自带「{品种} 永续 · {事件词} {数值}」（产品经理 2026-12-11 定的唯一格式），模板只放 {object}，不再叠一次「永续持仓」/「戌狗」。
+      dog: { ruleTrigger: '{object}', aiAction: '{object}' }
     },
     field: {
       rat: { band: '档位', readsState: '读数状态' },
@@ -108,7 +109,7 @@ export const workLogText = {
   },
   'en-US': {
     title: {
-      rat: { ruleTrigger: 'Rat · Market state · rule fired', aiAction: 'Rat · Market state · action' },
+      rat: { ruleTrigger: 'Market state · {object}', aiAction: 'Rat · Market state · action' },
       ox: { aiAction: 'Ox · Calendar broadcast · action', webBackfill: 'Ox · Web evidence · action' },
       tiger: { ruleTrigger: 'Tiger · Fear & greed · rule fired', aiAction: 'Tiger · Fear & greed · action' },
       rabbit: { aiAction: 'Rabbit · Daily briefing · {editionDate} · news {newsItems} / events {macroItems}' },
@@ -117,7 +118,7 @@ export const workLogText = {
       goat: { ruleTrigger: 'Goat · Capital flows · rule fired', aiAction: 'Goat · Capital flows · action' },
       monkey: { ruleTrigger: 'Monkey · Top stories · rule fired', aiAction: 'Monkey · Top stories · action' },
       rooster: { aiAction: 'Rooster · Session open · {object}' },
-      dog: { ruleTrigger: 'Dog · Perpetual positioning · rule fired', aiAction: 'Dog · Perpetual positioning · action' }
+      dog: { ruleTrigger: '{object}', aiAction: '{object}' }
     },
     field: {
       rat: { band: 'Band', readsState: 'Reading state' },

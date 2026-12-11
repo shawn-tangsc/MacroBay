@@ -3,6 +3,7 @@ import { configureBriefingPosterRead } from '@platform/ai/agent-platform/channel
 import type { DailyBriefingStore } from './dailyBriefingService'
 import type { DailyBriefingStore as _Store, DailyBriefingStoredEdition } from './dailyBriefingServiceContracts'
 import type { WorkLogWritePoints } from '../store/workLogWritePoints'
+import { briefingWorkLogContent } from './briefingWorkLogContent'
 import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { OffscreenCaptureOutcome } from '@platform/desktop/main/window/offscreenCaptureWindow'
 import { createDailyBriefingSqliteStore } from './dailyBriefingStore'
@@ -81,7 +82,9 @@ export function createBriefingPosterRuntimeWithWorkLog(input: Readonly<{
     onEditionSaved: (edition: DailyBriefingStoredEdition) => {
       workLogWrites.briefingSaved({
         key: `${edition.date}:${edition.periodId ?? 'single'}:${edition.locale}`,
-        occurredAt: edition.generatedAt
+        occurredAt: edition.generatedAt,
+        // 殿上那行的对象与摘要：从**这一版文档**算出来（不手写、不复制正文）。
+        content: briefingWorkLogContent(edition.document)
       })
     }
   })
@@ -98,7 +101,9 @@ export function createBriefingPosterRuntimeWithWorkLog(input: Readonly<{
       // 窗口是显式参数（3 天 × 两语），扫到边界会留 MI_WORK_LOG_BACKFILL_WINDOW_REACHED。
       workLogWrites.backfillBusinessRows('briefing', editions.map((row) => ({
         key: `${row.date}:${row.periodId ?? 'single'}:${row.locale}`,
-        occurredAt: row.generatedAt
+        occurredAt: row.generatedAt,
+        // 补记也要带内容：否则补出来的还是「只有打卡」，殿上那格永远空白。
+        content: briefingWorkLogContent(row.document)
       })), { limit: BRIEFING_BACKFILL_DAYS * 2, scanned: editions.length, oldestAt: editions.at(-1)?.generatedAt ?? null })
     } catch {
       // 补记是记录：读不到就下一次启动再补，不阻断日报装配。
