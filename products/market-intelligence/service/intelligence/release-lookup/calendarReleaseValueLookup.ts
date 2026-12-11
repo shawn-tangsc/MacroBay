@@ -66,6 +66,35 @@ export type CalendarReleaseValueLookup = (
   expectation: ReleaseValueExpectation
 ) => Promise<ReleaseValueLookupResult>
 
+/**
+ * **同一指标的年率 / 月率 / 水平**（用户 2026-12-11）：真机证据是「要 CORE_CPI.NSA.YOY，回来的
+ * 标题写着 October 2026、但讲的是月率 0.4%」——期次对上了，测度没对上。
+ * 从指标码的最后一段读出来（`US.CORE_CPI.NSA.YOY` → 年率），不按标题猜。
+ */
+export type ReleaseValueQualifier = 'yoy' | 'mom' | 'level' | 'other'
+
+export function releaseValueQualifierOf(metricKey: string): ReleaseValueQualifier {
+  const tail = metricKey.split('.').at(-1)?.toUpperCase() ?? ''
+  if (tail === 'YOY' || tail === 'ANNUAL') return 'yoy'
+  if (tail === 'MOM' || tail === 'MOM_DIFF') return 'mom'
+  if (tail === 'LEVEL' || tail === 'INDEX') return 'level'
+  return 'other'
+}
+
+/** 检索词里的口径说法（英文检索才命中官方/媒体页）：与原文判据各用一份，但都在本文件里定义。 */
+const qualifierSearchWords: Readonly<Record<ReleaseValueQualifier, readonly string[]>> = Object.freeze({
+  yoy: ['year-over-year', 'YoY', 'annual'],
+  mom: ['month-over-month', 'MoM', 'monthly'],
+  level: ['index', 'level'],
+  other: []
+})
+
+/** 原文里能说明「这是年率」/「这是月率」的说法（判据用；不收数字，只认措辞）。 */
+const qualifierStatedWords: Readonly<Record<'yoy' | 'mom', readonly string[]>> = Object.freeze({
+  yoy: ['year-over-year', 'year over year', 'yoy', 'annual', '同比', '年率'],
+  mom: ['month-over-month', 'month over month', 'mom', 'monthly', '环比', '月率']
+})
+
 /** 测度词：检索词与原文读法共用一份，改一处两处都变。 */
 const measureWords: Readonly<Record<ReleaseValueMeasure, readonly string[]>> = Object.freeze({
   actual: ['actual', '实际值', '实际', '公布值', '公布'],
@@ -89,7 +118,8 @@ export function releaseValueSearchKeyword(expectation: ReleaseValueExpectation):
    */
   const englishPeriod = englishMonthYearOf(expectation.period)
   return [expectation.country, name, expectation.period, ...(englishPeriod === undefined ? [] : [englishPeriod]),
-    expectation.releaseDate, 'release', measureWordOf(expectation.measure)].join(' ')
+    expectation.releaseDate, 'release', measureWordOf(expectation.measure),
+    ...qualifierSearchWords[releaseValueQualifierOf(expectation.metricKey)]].join(' ')
 }
 
 /** `2026-11` → `November 2026`（说不出来的期次就不给这一项，不猜）。 */
@@ -156,6 +186,19 @@ export function statedMeasureValue(content: string, measure: ReleaseValueMeasure
   return found?.[1]?.trim()
 }
 
+/**
+ * 片段是否只说了**另一种口径**：要年率时出现月率措辞、而通篇没有年率措辞 → 这个数属于月率。
+ * 反过来同理。两个口径都说到（同一页两段）→ 不在这里拒，交给期次/片段判据。
+ */
+function statesOtherQualifier(content: string, metricKey: string): boolean {
+  const wanted = releaseValueQualifierOf(metricKey)
+  if (wanted !== 'yoy' && wanted !== 'mom') return false
+  const other = wanted === 'yoy' ? 'mom' : 'yoy'
+  const text = content.toLowerCase()
+  const has = (words: readonly string[]): boolean => words.some((word) => text.includes(word))
+  return has(qualifierStatedWords[other]) && !has(qualifierStatedWords[wanted])
+}
+
 function excerptAround(content: string, value: string): string {
   const normalized = content.replace(/\s+/gu, ' ').trim()
   const at = normalized.indexOf(value)
@@ -208,6 +251,11 @@ export function createCalendarReleaseValueLookup(
     for (const result of results) {
       const content = typeof result.content === 'string' ? result.content : ''
       const value = statedMeasureValue(content, expectation.measure)
+      /**
+       * **测度对齐，不是猜数**（用户 2026-12-11）：要年率、片段只说月率时，那个数是另一件事，
+       * 取它就是把月率写成年率。只在「片段明确说了另一种口径、且没说到要的这一种」时拒。
+       */
+      if (value !== undefined && statesOtherQualifier(content, expectation.metricKey)) continue
       if (value === undefined) continue
       const validation = validateReleaseValueEvidence({
         value,

@@ -57,10 +57,10 @@ describe('calendarReleaseValueLookup', () => {
 
   it('检索词带两种期次写法 + release + 测度词（2026-12-11：只写 ISO 期次时命中全是历史页）', () => {
     expect(releaseValueSearchKeyword(expectation))
-      .toBe('US 核心 PCE 年率 2026-10 October 2026 2026-11-25 release actual')
+      .toBe('US 核心 PCE 年率 2026-10 October 2026 2026-11-25 release actual year-over-year YoY annual')
     // 没有指标名时退回指标码：不猜、不空。
     expect(releaseValueSearchKeyword({ ...expectation, metricName: undefined }))
-      .toBe('US US.CORE_PCE.SA.YOY 2026-10 October 2026 2026-11-25 release actual')
+      .toBe('US US.CORE_PCE.SA.YOY 2026-10 October 2026 2026-11-25 release actual year-over-year YoY annual')
     expect(englishMonthYearOf('2026-11')).toBe('November 2026')
     expect(englishMonthYearOf('not-a-period')).toBeUndefined()
   })
@@ -194,5 +194,44 @@ describe('not-found 三档解释', () => {
     await service(expectation)
     expect(lines[0]).toMatchObject({ stage: 'value-rejected-by-rule', results: 1 })
     expect((lines[0] as { rejected: string[] }).rejected.length).toBeGreaterThan(0)
+  })
+})
+
+/**
+ * 测度对齐（用户 2026-12-11）：要年率、回来的页面标题写着 October 2026 却讲月率 0.4%。
+ * 期次对了、测度不对——这类数取它就是把月率写成年率。
+ */
+describe('年率与月率不许混用', () => {
+  const yoyExpectation = { ...expectation, metricKey: 'US.CORE_CPI.NSA.YOY' }
+
+  function lookupWith(results: readonly Readonly<{ url: string; content: string }>[]) {
+    return createCalendarReleaseValueLookup({ searchWeb: async () => ({ results }), now })
+  }
+
+  it('只有月率的页面 → 不落值（判 unavailable，不许把 0.4% 当年率）', async () => {
+    const result = await lookupWith([{
+      url: 'https://example.com/cpi-oct-2026',
+      // 片段里带着测度词（actual: 0.4%）与期次，只有「月率」这一种口径——不按测度对齐就会把它当年率。
+      content: '2026-10 US CPI actual: 0.4%, month-over-month. No yearly rate was published.'
+    }])(yoyExpectation)
+    expect(result.state).toBe('unavailable')
+  })
+
+  it('同一页同时写月率与年率 → 取年率那个数', async () => {
+    const result = await lookupWith([{
+      url: 'https://www.bls.gov/cpi/oct-2026',
+      content: '美国 2026-10 核心 CPI：同比 3.3%（year-over-year），环比 0.3%（month-over-month），实际值 3.3%。'
+    }])(yoyExpectation)
+    expect(result.state).toBe('found')
+    if (result.state === 'found') expect(result.evidence.value).toBe('3.3%')
+  })
+
+  it('检索词里带年率/月率的英文说法（把口径词去掉即红）', () => {
+    const yoy = releaseValueSearchKeyword(yoyExpectation)
+    expect(yoy).toContain('year-over-year')
+    expect(yoy).toContain('YoY')
+    const mom = releaseValueSearchKeyword({ ...expectation, metricKey: 'US.CORE_CPI.SA.MOM' })
+    expect(mom).toContain('month-over-month')
+    expect(mom).not.toContain('year-over-year')
   })
 })
