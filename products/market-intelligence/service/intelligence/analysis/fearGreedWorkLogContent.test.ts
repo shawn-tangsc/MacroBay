@@ -41,10 +41,11 @@ describe('fearGreedWorkLogContent', () => {
     expect(String(falling.payload.summary)).toContain('情绪在走低')
   })
 
-  it('指数读不到：对象不空白，摘要写「这次没读到」', () => {
+  it('指数读不到：对象只能写「对象未提供」，原因进摘要——不把「没读到」当对象', () => {
     const content = fearGreedWorkLogContent([fact('fear-greed-band', 'greed')])
-    expect(content.titleParams.object).toBe('恐惧贪婪指数 · 这次没读到')
-    expect(String(content.payload.summary)).toContain('这次没有读到')
+    expect(content.titleParams.object).toBe('对象未提供')
+    expect(content.titleParams.object).not.toContain('没读到')
+    expect(String(content.payload.summary)).toContain('本次没读到恐惧贪婪指数')
     expect(String(content.payload.summary)).not.toBe('')
   })
 
@@ -58,5 +59,33 @@ describe('fearGreedWorkLogContent', () => {
   it('档位事实缺席时对象写「档位未给」，不拿指数猜档位词', () => {
     const content = fearGreedWorkLogContent([fact('fear-greed-index', 62)])
     expect(content.titleParams.object).toBe('恐惧贪婪 62 · 档位未给')
+  })
+})
+
+describe('一句判断：只原样取本次结论的首句', () => {
+  const facts = [
+    fact('fear-greed-index', 62),
+    fact('fear-greed-band', 'greed'),
+    fact('fear-greed-previous-band', 'fear'),
+    fact('fear-greed-change-points', 9)
+  ]
+
+  it('有判断时第二行是「判断：<原句>」，不再用走向句冒充', () => {
+    const content = fearGreedWorkLogContent(facts, '情绪已从恐惧转到贪婪，但资金面没有跟上。若资金费率转正，这条判断作废。')
+    const lines = String(content.payload.summary).split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toBe('判断：情绪已从恐惧转到贪婪，但资金面没有跟上。若资金费率转正，这条判断作废。')
+    expect(String(content.payload.summary)).not.toContain('走向：')
+  })
+
+  it('没有判断时只报事实，不拼判断句', () => {
+    const content = fearGreedWorkLogContent(facts)
+    expect(String(content.payload.summary)).toContain('走向：情绪在走高')
+    expect(String(content.payload.summary)).not.toContain('判断：')
+  })
+
+  it('判断是空白串时不写这一段', () => {
+    const content = fearGreedWorkLogContent(facts, '   ')
+    expect(String(content.payload.summary)).not.toContain('判断：')
   })
 })

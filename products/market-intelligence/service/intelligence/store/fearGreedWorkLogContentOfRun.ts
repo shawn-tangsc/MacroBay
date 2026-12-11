@@ -17,6 +17,17 @@ export type FearGreedRunWorkLogContent = Readonly<{
   payload: Readonly<Record<string, unknown>>
 }>
 
+/** 结论段的首句：到第一个句号（英文到第一个「. 」），再长只截断显示，不改写。 */
+function firstSentence(text: string): string | undefined {
+  const trimmed = text.trim()
+  if (trimmed === '') return undefined
+  const zh = trimmed.indexOf('。')
+  const en = trimmed.indexOf('. ')
+  const cut = [zh === -1 ? -1 : zh + 1, en === -1 ? -1 : en + 1].filter((index) => index > 0)
+  const sentence = cut.length === 0 ? trimmed : trimmed.slice(0, Math.min(...cut))
+  return sentence.length > 120 ? `${sentence.slice(0, 120)}…` : sentence
+}
+
 export function fearGreedWorkLogContentOfRun(
   database: DatabaseSync,
   runId: string
@@ -26,14 +37,20 @@ export function fearGreedWorkLogContentOfRun(
     if (run?.module_id !== 'fear-greed') return undefined
     const row = database.prepare('select payload_json from mi_analysis_summaries where analysis_run_id = ? order by version desc limit 1').get(runId) as { payload_json?: string | null } | undefined
     if (row?.payload_json === undefined || row.payload_json === null) return undefined
-    const summary = JSON.parse(String(row.payload_json)) as { facts?: unknown }
+    const summary = JSON.parse(String(row.payload_json)) as {
+      facts?: unknown
+      sessionNarrative?: { expectation?: unknown }
+    }
     const facts: FearGreedWorkLogFact[] = (Array.isArray(summary.facts) ? summary.facts : []).flatMap((entry) => {
       if (entry === null || typeof entry !== 'object') return []
       const fact = entry as Record<string, unknown>
       if (typeof fact.metric !== 'string') return []
       return [{ metric: fact.metric, value: typeof fact.value === 'number' || typeof fact.value === 'string' ? fact.value : null }]
     })
-    return fearGreedWorkLogContent(facts)
+    // 「一句判断」只从本次结论里原样取首句（产品与架构师 2026-12-11 定）：取不到就不写，不拿规则拼。
+    const expectation = summary.sessionNarrative?.expectation
+    const judgement = typeof expectation === 'string' ? firstSentence(expectation) : undefined
+    return fearGreedWorkLogContent(facts, judgement)
   } catch {
     return undefined
   }

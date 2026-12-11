@@ -28,11 +28,11 @@ function seed(runInput: Readonly<{ id: string; moduleId: string | null }>): Data
   return database
 }
 
-function insertSummary(database: DatabaseSync, runId: string, facts: readonly Record<string, unknown>[]): void {
+function insertSummary(database: DatabaseSync, runId: string, facts: readonly Record<string, unknown>[], expectation?: string): void {
   database.prepare(`insert into mi_analysis_summaries
     (id,schema_version,analysis_kind,analysis_run_id,event_group_id,version,payload_json,evidence_refs_json,created_at,archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status)
     values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    `sum:${runId}`, 1, 'market', runId, 'g1', 1, JSON.stringify({ analysisRunId: runId, eventGroupId: 'g1', facts }),
+    `sum:${runId}`, 1, 'market', runId, 'g1', 1, JSON.stringify({ analysisRunId: runId, eventGroupId: 'g1', facts, ...(expectation === undefined ? {} : { sessionNarrative: { expectation } }) }),
     '[]', T1, null, null, null, null, null
   )
 }
@@ -69,5 +69,21 @@ describe('寅虎那一行的运行级入口', () => {
     const database = seed({ id: 'r4', moduleId: 'fear-greed' })
     database.exec('drop table mi_analysis_summaries')
     expect(fearGreedWorkLogContentOfRun(database, 'r4')).toBeUndefined()
+  })
+})
+describe('一句判断从本次结论取首句', () => {
+  const facts = [
+    { metric: 'fear-greed-index', value: 62 },
+    { metric: 'fear-greed-band', value: 'greed' },
+    { metric: 'fear-greed-previous-band', value: 'fear' },
+    { metric: 'fear-greed-change-points', value: 9 }
+  ]
+
+  it('第二行是结论首句原样，后面那半句不搬进来', () => {
+    const database = seed({ id: 'r5', moduleId: 'fear-greed' })
+    insertSummary(database, 'r5', facts, '情绪已转到贪婪，但资金面没有跟上。若费率转正，这条判断作废。')
+    const content = fearGreedWorkLogContentOfRun(database, 'r5')
+    expect(String(content?.payload.summary)).toContain('判断：情绪已转到贪婪，但资金面没有跟上。')
+    expect(String(content?.payload.summary)).not.toContain('若费率转正')
   })
 })
