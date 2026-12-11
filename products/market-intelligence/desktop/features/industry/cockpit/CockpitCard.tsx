@@ -12,6 +12,7 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
 import type { CockpitCardText } from './cockpitText'
 import { renderCockpitCard, type CockpitCardRender } from './cockpitCardApply'
+import { cockpitTracePayload } from './cockpitTrace'
 
 import artworkRaw from './assets/perp-cockpit-v13-artwork.svg?raw'
 // 位图用 `?inline` 拿 data URI：构建后不再依赖相对路径，且 RGBA 原样保留（不许转 JPEG）。
@@ -117,7 +118,9 @@ export function CockpitCard(props: CockpitCardProps): React.JSX.Element {
   // 直接停掉。**要恢复必须先证明不闪**（同一台机器上连续采集无闪帧），否则不要再加回来。
 
   return (
-    <div className="mi-cockpit-card" role="group" aria-label={props.text.title}>
+    <div className="mi-cockpit-card" role="group" aria-label={props.text.title}
+      // 每个上屏数值的取数出处（字段 + 算式 + 时点）：排障与验收用，读者不可见。
+      data-cockpit-trace={cockpitTracePayload(render.obsAsOf)}>
       {/* 美术层：`__html` 是模块级常量对象，React 只在首次挂载时写一次（重渲染不会重设）。 */}
       {/*
         * 卡头是**真 DOM**（用户 2026-12-09 两次指出：头像与标题跟别的卡对不上）。

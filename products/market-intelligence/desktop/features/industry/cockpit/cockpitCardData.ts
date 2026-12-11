@@ -172,6 +172,7 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
    * （它只描述「采集那一刻」，与现价差过几小时；2026-12-09 用户看到卡面 49,214 对子鼠 50,649.9）。
    * 行情没读到就没有现价：OBS 少一段、中表与本尺写未接，不拿旧价冒充实时价。
    */
+  // 现价：源给什么显示什么（用户 2026-12-11：源值一律视为正确，不判区间、不改写）。
   const price = inputs.quote?.price
   const risk = inputs.liquidation === undefined ? undefined : cockpitRiskReading({
     asset: inputs.asset,
@@ -190,10 +191,17 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
     ...(risk?.overheadPrice === undefined ? {} : { overheadPrice: risk.overheadPrice })
   })
 
-  const bothSides = risk?.distancePct !== undefined && risk?.overheadPct !== undefined
+  /**
+   * 两条距离是**我们自己算的派生值**（分母现价、分子带近侧边）：正确性由公式与用例保证，
+   * 不在运行时按「看起来不合理」丢弃源值（用户 2026-12-11 更正：源值一律视为正确）。
+   */
+  const safeDistancePct = risk?.distancePct
+  const safeOverheadPct = risk?.overheadPct
+  const bothSides = safeDistancePct !== undefined && safeOverheadPct !== undefined
   // 量程按当天的数据自适应：写死 ±2% 时 −2.49% 会被钳在端点（用户 2026-12-10：像「绝对安全」）。
-  const riskRangePct = cockpitRiskRange(risk?.distancePct, risk?.overheadPct)
+  const riskRangePct = cockpitRiskRange(safeDistancePct, safeOverheadPct)
   const levels = notional.map((point) => point.notionalUsd)
+  const safeSeries = notional
   const ratioLatest = (series: 'topPositions' | 'topAccounts' | 'allAccounts'): number | undefined =>
     inputs.ratio?.points[series].at(-1)?.ratio
 
@@ -214,9 +222,9 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
      * 「上方 +x% 下方未接」这种半截数不显示，要显示就两边都有。
      */
     center: Object.freeze({
-      ...(bothSides ? { downPct: risk!.distancePct!, upPct: risk!.overheadPct! } : {}),
-      downAngle: bothSides ? riskSideAngle(-Math.abs(risk!.distancePct!), riskRangePct) : null,
-      upAngle: bothSides ? riskSideAngle(Math.abs(risk!.overheadPct!), riskRangePct) : null,
+      ...(bothSides ? { downPct: safeDistancePct!, upPct: safeOverheadPct! } : {}),
+      downAngle: bothSides ? riskSideAngle(-Math.abs(safeDistancePct!), riskRangePct) : null,
+      upAngle: bothSides ? riskSideAngle(Math.abs(safeOverheadPct!), riskRangePct) : null,
       /** 这一次实际用的量程（两侧对称）：针与刻度都按它画，读者据此判断「顶到端点是真到端」。 */
       rangePct: riskRangePct,
       hasLiquidation: bothSides
@@ -228,9 +236,9 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
       // 持仓名义额的 **24 小时变化**（ΔOI）：判断「增还是减」要它，只有存量读不出方向。
       ...(seriesChange24hPct === undefined ? {} : { change24hPct: seriesChange24hPct }),
       // 卡面曲线用**持仓名义额**（用户三次要求：不要多空比三条线）。
-      ...(levels.length === 0 ? {} : {
-        series: sampleSeries(levels, 120),
-        seriesAt: sampleTimes(notional, 120)
+      ...(safeSeries.length === 0 ? {} : {
+        series: sampleSeries(safeSeries.map((point) => point.notionalUsd), 120),
+        seriesAt: sampleTimes(safeSeries, 120)
       })
     }),
     funding: Object.freeze({ ratePercent8h: inputs.fundingSeries?.at(-1)?.ratePercent ?? null }),
@@ -339,6 +347,7 @@ export function cockpitRenderFromView(
       ...(text.ratioTopPositions === undefined ? {} : { legendTopPositions: text.ratioTopPositions })
     } as never,
     obs: obsParts.length === 0 ? notConnected : obsParts.join(' · '),
+    ...(view.obs.asOf === undefined ? {} : { obsAsOf: view.obs.asOf }),
     // 费率按**有效数字**印：4 位小数会把 −0.0042% 压成 0.0000%（2026-12-09 真机）。
     /*
      * `ratePercent` **已经是百分数**：同一份数据页面那边用 `formatRate(v) = v.toFixed(4) + '%'`（不乘 100），

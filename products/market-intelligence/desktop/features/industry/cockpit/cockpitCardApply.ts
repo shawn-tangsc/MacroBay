@@ -15,6 +15,8 @@ export type CockpitCardFlagKey = 'band' | 'price' | 'overhead'
 
 export type CockpitCardRender = Readonly<{
   obs: string
+  /** 读数时刻：写进 `data-cockpit-trace` 的时点（用户 2026-12-11 的可解释口径）。 */
+  obsAsOf?: string
   fund: string
   fundNegative: boolean
   lv1: string

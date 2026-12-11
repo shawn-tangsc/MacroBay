@@ -402,6 +402,24 @@ describe('卡面绘图区：持仓走势图（曲线 / 时间刻度 / 图名）�
   })
 
   /**
+   * 可解释（用户 2026-12-11）：每个上屏数值都要能回答「取哪个字段、什么算式、什么时点」。
+   * 卡面根节点带一份 `data-cockpit-trace`：读者看不到，排障与验收用得上；没有它这个数不许上屏。
+   */
+  it('卡面带取数出处：字段 + 算式 + 时点', async () => {
+    const host = await mount({ positioning })
+    const card = host.querySelector('.mi-cockpit-card')!
+    const raw = card.getAttribute('data-cockpit-trace')
+    expect(raw, '卡面没有 data-cockpit-trace').not.toBeNull()
+    const trace = JSON.parse(raw!) as { asOf?: string; values: Record<string, { field: string; formula: string }> }
+    expect(trace.asOf, '追溯里没有时点').toBeTruthy()
+    for (const slot of ['obsPrice', 'mv1', 'mv2', 'rv1', 'fundVal', 'ratios', 'rail', 'oiCurve']) {
+      expect(trace.values[slot], `${slot} 没有出处`).toBeTruthy()
+      expect(trace.values[slot]!.field.length).toBeGreaterThan(0)
+      expect(trace.values[slot]!.formula.length).toBeGreaterThan(0)
+    }
+  })
+
+  /**
    * 卡面现价＝行情快照那份（用户 2026-12-09：卡面 49,214 是清算快照的价，上面子鼠卡是实时的 50,649.9）。
    * 走真实挂载路径，两份价**故意给成不一致**：谁赢由断言说。
    */

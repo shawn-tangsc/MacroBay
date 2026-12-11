@@ -204,6 +204,54 @@ describe('多空比三条各取各的序列（不许两处引用同一份）', (
   })
 })
 
+/**
+ * 用户 2026-12-11 更正口径：**数据源来的数一律视为正确**——费率、持仓名义额、多空比、现价、清算档位
+ * 原样透传，不设区间、不判越界、不改写、不显示「异常」。只对我们自己算出来的派生量负责。
+ */
+describe('源值原样透传：不设区间、不拦截、不改写', () => {
+  const view = cockpitCardView({
+    asset: 'btc',
+    quote: { price: 900_000 },                       // 极端现价：照传
+    change24hPct: 42,
+    notionalSeries: [{ observedAt: '2026-12-11T00:00:00.000Z', notionalUsd: 99e9 }], // 极端名义额：照传
+    fundingSeries: [{ observedAt: '2026-12-11T00:00:00.000Z', ratePercent: 0.9, paymentDirection: 'long-pays-short' as never }],
+    ratio: {
+      state: 'available', asOf: '2026-12-11T00:00:00.000Z', asset: 'btc', barMs: 3_600_000, windowMs: 604_800_000,
+      points: {
+        topAccounts: [{ observedAt: '2026-12-11T00:00:00.000Z', ratio: 9.5 }],
+        allAccounts: [{ observedAt: '2026-12-11T00:00:00.000Z', ratio: 0.05 }],
+        topPositions: [{ observedAt: '2026-12-11T00:00:00.000Z', ratio: 9.5 }]
+      }
+    }
+  })
+
+  it('现价 / 持仓名义额 / 费率 / 多空比都按源值显示，一个都不改', () => {
+    expect(view.obs.price).toBe(900_000)
+    expect(view.right.notionalUsd).toBe(99e9)
+    expect(view.funding.ratePercent8h).toBe(0.9)
+    expect(view.ratios.topAccounts).toBe(9.5)
+    expect(view.ratios.allAccounts).toBe(0.05)
+    expect(view.ratios.topPositions).toBe(9.5)
+  })
+})
+
+describe('派生量正确性（这些是我们自己算的，必须对）', () => {
+  it('距离 = (现价 − 下带上沿)/现价 ×100、上方 = (墙 − 现价)/现价 ×100', () => {
+    const view = cockpitCardView({
+      asset: 'eth',
+      quote: { price: 1_448 },
+      liquidation: {
+        state: 'available', asOf: '2026-12-11T00:00:00.000Z', asset: 'eth',
+        lastPrice: 1_448, rangeLow: 1_200, rangeHigh: 1_700, notionalUnit: 'usd', estimated: true,
+        levels: [{ price: 1_431, notionalUsd: 1e8 }, { price: 1_526, notionalUsd: 2e8 }]
+      }
+    })
+    // 并带后下带上沿 1,441、上方墙 1,516（档宽 20）。
+    expect(view.center.downPct).toBeCloseTo(((1_448 - 1_441) / 1_448) * 100, 6)
+    expect(view.center.upPct).toBeCloseTo(((1_516 - 1_448) / 1_448) * 100, 6)
+  })
+})
+
 describe('中表量程按数据自适应（2026-12-10）', () => {
   it('最大距离 2.49% → 量程 3%；0.8% → 回落到下限 2%', () => {
     expect(cockpitRiskRange(2.49, 1.94)).toBe(3)
