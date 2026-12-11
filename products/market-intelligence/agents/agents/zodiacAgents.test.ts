@@ -382,6 +382,12 @@ describe('十二生肖智能体', () => {
     // 断唯一句：'删掉以后，读者对事情的理解' 与 '不许用代码做删除测试' 各出现两次（R127 正体＋审稿对照）。
     // 用户 2026-12-11 给了「开头第一句」的方法论：钩子＋核心事件，五种菜单挑一种（R121 段内）。
     expect(write).toContain('钩子后面必须同句带核心事件')
+    // 用户 2026-12-11：开头要听得出写的人此刻的心情；先定心情再选钩子，词自然出来。
+    expect(write).toContain('能不能听出一个人的情绪')
+    expect(write).toContain('身份句说「我是谁」，开头的心情说')
+    expect(write).toContain('先定心情，再选钩子')
+    expect(write).toContain('不许先套「卧槽」再找情绪')
+    expect(write).toContain('词和心情对不对得上')
     expect(write).toContain('同一批推送里连续两篇')
     expect(write).toContain('是不是只剩「复盘及后续操作计划」')
     expect(write).toContain('不许把这套写成代码校验')
