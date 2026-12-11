@@ -517,19 +517,21 @@ describe('群回执与开场', () => {
     expect(GROUP_NOTICE).not.toContain('@小道童 通知取稿')
   })
 
-  it('开场只放这一单：四样＋素材，常驻规矩一句都不许重复', () => {
+  it('开场只放这一单：单号／标题／原文／问题四行，常驻规矩一句都不许重复', () => {
     const goal = buildGroupKickoffRequestGoal({
-      groupName: '发稿·abc 09:30', material: '标题：X', materialTitle: '申猴 · 重点舆情'
+      groupName: '发稿·abc 09:30', requestKey: 'liuyao-post-1',
+      material: '正文：\n一段够长的原文，用来证明开场里放的是原文正文而不是整篇研判。', materialTitle: '申猴 · 重点舆情'
     })
-    // 四样：标题、素材、问题、凭据。
-    expect(goal).toContain('本单：申猴 · 重点舆情')
-    expect(goal).toContain('素材（原样）：')
-    expect(goal).toContain('问题：')
-    // 凭据后置：开场里不再出现（只有 PASS:ok 之后才由工作流送进群）。
-    // 后置的意思是「不带真凭据」，不是「不许提这一行」：说明可以提，一次性令牌不许出现。
+    const lines = goal.split('\n')
+    // 四行：单号、标题、原文、问题（指令那行不会被贴进群）。
+    expect(lines[1]).toMatch(/^单号：/u)
+    expect(lines[2]).toBe('标题：申猴 · 重点舆情')
+    expect(lines[3]).toMatch(/^原文：一段够长的原文/u)
+    expect(lines[4]).toMatch(/^问题：/u)
+    // 凭据后置：开场里不带一次性令牌。
     expect(goal).not.toMatch(/发布凭据：[0-9a-f]{8,}/u)
     // 常驻规矩全部在公告里，开场不再重复（用户 2026-12-12：开场 600 字一半是重复）。
-    for (const absent of ['读者·默认', '纪律', '交接链', '群成员全名', '开场结束', '白鳞出 3 个观点候选', '读者视角']) {
+    for (const absent of ['读者·默认', '纪律', '交接链', '群成员全名', '开场结束', '白鳞出 3 个观点候选', '读者视角', '编辑只给']) {
       expect(goal).not.toContain(absent)
     }
     // 只发不等稿：发完立刻回一行。
@@ -915,13 +917,13 @@ describe('审稿闸的证据：没「过」就发要留 warn（2026-12-12 真机
     return { warns, run }
   }
 
-  it('开场写死审稿闸：有「过」才允许调发布工具', () => {
-    const goal = buildGroupKickoffRequestGoal({ groupName: 'x', requestKey: 'liuyao-post-1', material: 'y' })
-    // 2026-12-12（A）：闸只剩「没有过就不许发」这一条规矩。
-    expect(goal).toContain('不许调用发布工具')
-    expect(goal).toContain('判「过」之后才允许调 publish_channel_post 发')
-    // 2026-12-12（A）：凭据拆掉，闸只剩「审不过不许发」这一条规矩。
+  it('审稿闸写死在公告里：有「过」才允许调发布工具（开场不重复它）', () => {
+    const goal = buildGroupKickoffRequestGoal({ groupName: 'x', requestKey: 'liuyao-post-1', material: '正文：\n一段够长的原文，用来证明开场只放材料。' })
+    // 2026-12-12（A）：闸只剩「没有过就不许发」这一条规矩；它属常驻规矩 → 公告里说，开场不说。
+    expect(GROUP_NOTICE).toContain('不许调用发布工具')
+    expect(GROUP_NOTICE).toContain('判「过」之后才允许调 publish_channel_post 发')
     expect(GROUP_NOTICE).toContain('审不过不许发')
+    expect(goal).not.toContain('不许调用发布工具')
   })
 
   it('已发出但群里没出现过「过」：记 published-without-review，不改结果', async () => {
@@ -1280,8 +1282,9 @@ describe('单号必须传到群里（2026-12-12 真机：号被素材截断吃�
     const goal = buildGroupKickoffRequestGoal({ groupName: '发稿·x 09:30', requestKey: 'liuyao-post-1', material: long })
     // 给人看的是 4 位短号（2026-12-12），完整 requestKey 只留在日志与库里。
     expect(goal).toMatch(/单号：#\w{4}/u)
-    expect(goal.indexOf('单号：')).toBeLessThan(goal.indexOf('素材（原样）'))
-    expect(goal).toContain('[素材已截断]')
+    // 单号永远在原文之前（真机：号被素材吃掉，巳蛇拿时刻乱猜三次）。
+    expect(goal.indexOf('单号：')).toBeLessThan(goal.indexOf('原文：'))
+    expect(goal.split('\n').some((line) => line === '[素材已截断]')).toBe(true)
   })
 
 })

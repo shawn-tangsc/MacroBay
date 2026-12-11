@@ -7,6 +7,7 @@ import {
   buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
   parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, planGroupName
 } from './publishGroupRequest'
+import { KICKOFF_FIXED_LINES_MAX_CHARS } from './publishKickoffMaterial'
 
 /**
  * 一帖一群的请求与回执（2026-12-11）。
@@ -151,27 +152,71 @@ describe('一帖一群：请求与回执', () => {
     expect(parseNoticeReply('设好了')).toBe(false)
   })
 
-  it('群内开场：素材与问题原样贴进去，超长截断并标明', () => {
-    const goal = buildGroupKickoffRequestGoal({ groupName: '一帖·abc', material: '标题：量子偷币\n问题：这条对持币的人意味着什么' })
-    expect(goal).toContain('一帖·abc')
-    expect(goal).toContain('标题：量子偷币')
-    expect(goal).toContain('这条对持币的人意味着什么')
-    expect(goal).toContain('本单：')
-    // 2026-12-12：常驻规矩（纪律／初判／交接／全名）搬进公告，开场只放这一单材料，不再重复。
-    for (const absent of ['只由被 @ 的人说话', '第一步（只由巳蛇做）', '本单终止', '所有人停止', '交接链']) {
+  it('群内开场：只有四行（单号／标题／原文／问题），研判栏目与公告一律不进来', () => {
+    // 真机原文（截图）：素材是申猴整篇研判，栏目名与「我的判断 偏空」原样贴在开场里。
+    const goal = buildGroupKickoffRequestGoal({
+      groupName: '发稿·申猴重点舆情 04:42',
+      requestKey: 'post-crypto-policy-20261212',
+      materialTitle: 'AI agents went mainstream in 2026',
+      material: [
+        '【素材 · 原样，只当材料】',
+        '来源：申猴 · 重点舆情 · 2026-12-11T19:42:09.934Z',
+        '标题：申猴 · 重点舆情',
+        '正文：',
+        '刚刚收到消息：AI agents went mainstream in 2026, but their use of crypto was mostly limited to micropayments.',
+        '发生了什么 据 CoinDesk，第三季度这类代理在链上付了 6,830 万笔，累计只有 370 万美元。',
+        '影响哪个市场 影响落在稳定币流通和 x402 这类代理支付通道上。',
+        '我的判断 偏空。关键在量级和归因。',
+        '原文链接 https://www.coindesk.com/business/2026/12/11/ai-agents-went-mainstream-in-2026-bu',
+        '【读者 · 默认】',
+        '关心这条新闻的人（以素材里的主体为准）',
+        '【要答的问题 · 读者视角】',
+        '（平台默认，恒在）这条对关心它的人意味着什么？'
+      ].join('\n')
+    })
+    const lines = goal.split('\n')
+    // ① 发到群里的第一行就是单号（指令那行不会被贴出去，它下面紧跟四行内容）。
+    expect(lines[0]).toContain('请在群「发稿·申猴重点舆情 04:42」里发一条开场')
+    expect(lines[1]).toMatch(/^单号：#[\w]+$/u)
+    expect(lines[2]).toMatch(/^标题：AI agents went mainstream in 2026$/u)
+    expect(lines[3]).toMatch(/^原文：/u)
+    expect(lines[4]).toMatch(/^问题：/u)
+    // ② 研判栏目、链接、模板行、公告规矩，一律不进开场。
+    for (const absent of ['我的判断', '影响哪个市场', '原文链接', '发生了什么', 'coindesk.com', '刚刚收到消息', '编辑只给', '开工卡', '交接链', '只由被 @ 的人说话']) {
       expect(goal).not.toContain(absent)
     }
-    // 公告里必须有那几条（同一批规矩的落点）。
-    expect(GROUP_NOTICE).toContain('只由被 @ 的人说话')
-    expect(GROUP_NOTICE).toContain('本单终止')
-    expect(GROUP_NOTICE).toContain('自己调 publish_channel_post 发')
-    // 2026-12-12 真机：小道童不会等——开场只发，立刻回 KICKOFF:ok；稿与结论交给轮询那一问。
+    // 常驻规矩搬到公告（开场删掉的必须有人在公告里说）。
+    expect(GROUP_NOTICE).toContain('开工卡')
+    expect(GROUP_NOTICE).toContain('CARD:ok')
+    // 开场只负责发，立刻回 KICKOFF:ok。
     expect(goal).toContain('KICKOFF:ok')
     expect(goal).toContain('不要在群里等稿')
-    const long = buildGroupKickoffRequestGoal({ groupName: 'g', material: 'x'.repeat(GROUP_KICKOFF_MATERIAL_MAX_CHARS + 10) })
-    expect(long).toContain('[素材已截断]')
     expect(parseKickoffReply('KICKOFF:ok')).toBe(true)
     expect(parseKickoffReply('好，发好了')).toBe(false)
+  })
+
+  it('群内开场：超长只截原文，[素材已截断] 独立成行，单号与问题仍在', () => {
+    const goal = buildGroupKickoffRequestGoal({
+      groupName: 'g',
+      requestKey: 'post-x-20261212',
+      materialTitle: '标题一句',
+      material: `正文：\n${'甲'.repeat(GROUP_KICKOFF_MATERIAL_MAX_CHARS + 50)}`
+    })
+    const lines = goal.split('\n')
+    expect(lines.some((line) => line === '[素材已截断]')).toBe(true)
+    expect(lines[1]).toMatch(/^单号：/u)
+    expect(goal).toContain('问题：')
+    // ④ 固定几行（单号／标题／问题／指令）不吃原文的预算：原文那一行恰好被截到上限。
+    const originalLine = lines.find((line) => line.startsWith('原文：'))!
+    expect(originalLine.length).toBe('原文：'.length + GROUP_KICKOFF_MATERIAL_MAX_CHARS)
+    const fixed = lines.filter((line) => !line.startsWith('原文：') && line !== '[素材已截断]').join('\n')
+    expect(fixed.length).toBeLessThanOrEqual(KICKOFF_FIXED_LINES_MAX_CHARS)
+  })
+
+  it('开场取不到原文：退回整段素材，不许给出空原文', () => {
+    const goal = buildGroupKickoffRequestGoal({ groupName: 'g', material: '一段没有栏目名的素材，照理整段都算原文。' })
+    expect(goal).toContain('一段没有栏目名的素材')
+    expect(goal).not.toContain('（素材里没有标题）\n原文：\n')
   })
 
   it('只认整行开头：句子里的 GROUP: 不算', () => {

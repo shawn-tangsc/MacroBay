@@ -14,6 +14,9 @@
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 
 import { agentRoles, writerRoles, type AgentRole } from '../../../contracts/agentRoles'
+import {
+  ASK_BOT_DEFAULT_QUESTION, ASK_BOT_MATERIAL_TRUNCATED, readKickoffOriginal
+} from './publishKickoffMaterial'
 
 export const GROUP_REPLY_PREFIX = 'GROUP:'
 export const DISSOLVE_REPLY_PREFIX = 'DISSOLVE:'
@@ -252,6 +255,7 @@ export const GROUP_NOTICE = [
   '本群只为这一单：把素材写成一篇能发的帖子。',
   PUBLISH_GATES,
   '· 素材与问题在开场那条里，只认它；',
+  '· 开工卡：初判之后先交卡（素材／问题／受众／标的／传导／读数／观点／论证①②③／钱怎么办／身份／心情／版面），交齐回 CARD:ok；卡不齐不许 @ 写手。卡里论证按「论证①：<一句论证>｜依据：<素材原文|读数|事实>：<出处>」各占一行写；心情按「读者心情：…／笔者心情：…／心情依据：…」三行写（写不出就写「未写」，不许凑）。',
   '· 只由被 @ 的人说话：没被 @ 到的人不许发言，不许「我先看一眼」「我也驳回」这类旁白。',
   '· 第一步（只由巳蛇做）：判这单能不能写。不能 → 说「不能：原因」并 @小道童一卦 一句「本单终止」，所有人停止；能（能：快讯／深度／盘口）→ 才 @白鳞 出候选。',
   '· 分工与交接链：白鳞出观点候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审并定稿 → 巳蛇自己调 publish_channel_post 发 → 群里说「已发出」或「没发出去：原因」。每完成一步都要 @ 下一位，并一句话说明交了什么。',
@@ -293,8 +297,10 @@ export const KICKOFF_REPLY_PREFIX = 'KICKOFF:'
 /**
  * 建群后在群里发的那条开场（用户 2026-12-11：群建出来是空壳，一个字都没有）。
  *
- * 素材与问题**整段原样**贴过去：平台没有独立的「问题句」字段，从 goal 里拆问题就是拿句式猜结构；
- * 开场现在写死分工与「整篇回传」要求——群里自己写，工作流只等定稿（2026-12-11 结构改）。
+ * **开场只有四行：单号／标题／原文／问题**（2026-12-12 真机：开场把素材、申猴的研判、公告规矩
+ * 糊成一段，写手一进场就看见「我的判断 偏空」，只能顺着抄）。
+ * 所以：素材只取**原文正文**（研判那几段与链接不进来）、公告内容不拼进来、分工不写在这里，
+ * 超长只截「原文」并让 `[素材已截断]` 独立成行——单号／标题／问题永远在截断之外。
  */
 export function buildGroupKickoffRequestGoal(input: Readonly<{
   groupName: string
@@ -304,25 +310,21 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
   /** 这一单的标题（只进开场，不当判据）。 */
   materialTitle?: string
 }>): string {
-  const material = input.material.trim()
-  const clipped = material.length > GROUP_KICKOFF_MATERIAL_MAX_CHARS
-    ? `${material.slice(0, GROUP_KICKOFF_MATERIAL_MAX_CHARS)}\n[素材已截断]`
-    : material
-  // 公告放常驻规矩，开场只放这一单的材料（2026-12-12 用户：开场 600 字一半是重复）。
+  const parsed = readKickoffOriginal({
+    goal: input.material,
+    ...(input.materialTitle === undefined ? {} : { materialTitle: input.materialTitle }),
+    maxChars: GROUP_KICKOFF_MATERIAL_MAX_CHARS
+  })
+  const orderId = input.requestKey === undefined || input.requestKey === '' ? '（缺）' : shortOrderId(input.requestKey)
+  // 公告放常驻规矩（纪律／初判／交接／开工卡／审稿），开场只放这一单的四行材料。
   return [
-    `请在群「${input.groupName}」里发一条开场，内容原样照发，不要改写：`,
-    `单号：${input.requestKey === undefined || input.requestKey === '' ? '（缺）' : shortOrderId(input.requestKey)}`,
-    '（这一行里的单号就是发布工具要的那个；工具认得这个短号。不许用素材里的时间或派发号代替）',
-    `本单：${input.materialTitle?.trim() === undefined || input.materialTitle.trim() === '' ? '见素材' : input.materialTitle.trim()}`,
-    '素材（原样）：',
-    clipped,
-    '问题：这条对关心它的人意味着什么？',
-    '· ' + BRIEF_BOUNDARY,
-    '@ 人：一条消息里同一个人只 @ 一次；上一条 @ 还没被回应，不许再点；被点的人只答一次。',
-    '第一件事：先交开工卡（素材／问题／受众／标的／传导／读数／观点／论证①②③／钱怎么办／身份／心情／版面），交齐回 CARD:ok；卡不齐不许 @ 写手。卡里论证按「论证①：<一句论证>｜依据：<素材原文|读数|事实>：<出处>」各占一行写，心情按「读者心情：…／笔者心情：…／心情依据：…」三行写（这两项要能查，写不出就写「未写」，不许凑）。',
-    '发之前：收到写手正文后，巳蛇必须先审——判「过」或「不过：要改哪几处」；判「过」之后才允许调 publish_channel_post 发；审完在群里说一句审的结果，再说「已发出」。没有「过」这个字，不许调用发布工具；拿不准、缺东西也说「不过：要改哪几处」。',
-    // 2026-12-12 真机：小道童不会「等」——发完开场就回一句「好的」。所以开场只负责发，取稿交给轮询。
-    '发完开场立刻只回一行 KICKOFF:ok——不要在群里等稿、不要等我再问，也不要回报稿子。'
+    `请在群「${input.groupName}」里发一条开场。只发下面这四行，一字不改；不许加任何说明、不许贴公告、不许 @ 人：`,
+    `单号：${orderId}`,
+    `标题：${parsed.title}`,
+    `原文：${parsed.original}${parsed.truncated ? `\n${ASK_BOT_MATERIAL_TRUNCATED}` : ''}`,
+    `问题：${ASK_BOT_DEFAULT_QUESTION}`,
+    // 2026-12-12 真机：小道童不会「等」——发完开场就回一句「好的」。所以开场只负责发，取稿交给巡检。
+    '发完只回一行 KICKOFF:ok——不要在群里等稿、不要等我再问，也不要回报稿子。'
   ].join('\n')
 }
 
