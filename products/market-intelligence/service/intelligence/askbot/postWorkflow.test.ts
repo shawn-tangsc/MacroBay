@@ -359,6 +359,8 @@ describe('群回执与开场', () => {
     const names = groupMemberNames().names
     expect(names).toHaveLength(6)
     expect(GROUP_NOTICE).toContain('本群只为这一单')
+    // 群里只有 @ 才会把人叫起来：公告与开场都必须写死交接。
+    expect(GROUP_NOTICE).toContain('每完成一步，必须在群里 @ 下一位接手的人')
     expect(groupName.startsWith('写帖·')).toBe(true)
     expect(groupName).toContain('量子偷币')
     for (const fragment of ['liuyao', 'post', '-2026']) expect(groupName).not.toContain(fragment)
@@ -367,6 +369,8 @@ describe('群回执与开场', () => {
   it('开场写死分工与回传要求：群里写完，整篇回传', () => {
     const goal = buildGroupKickoffRequestGoal({ groupName: '一帖·abc', material: '标题：X' })
     expect(goal).toContain('白鳞出 3 个观点候选')
+    expect(goal).toContain('交接链（每一步完成都要 @ 下一位）')
+    expect(goal).toContain('不准停在原地等人来问')
     expect(goal).toContain('把「标题＋正文整篇」作为你的回答原样回给我')
   })
 })
