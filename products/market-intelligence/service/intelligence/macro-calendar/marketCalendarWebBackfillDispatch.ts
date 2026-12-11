@@ -199,6 +199,8 @@ export function webBackfillQueueSnapshot(
 export async function runWebBackfillTick(
   database: DatabaseSync,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
+    /** 殿读的那个库的写点；给了就一次尝试写一行（与时间补齐同一口径）。 */
+    workLog?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
     /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
@@ -209,6 +211,18 @@ export async function runWebBackfillTick(
   const enqueued = candidates.length === 0 ? 0 : enqueueWebBackfill(database, candidates)
   const expired = expireWebBackfill(database, nowMs)
   const dispatched = await dispatchOne(database, nowMs, input)
+  /**
+   * **一次尝试一行**（用户 2026-12-10 口径；2026-12-11 补上）：共识/公布值/前值这三类此前根本没写殿，
+   * 殿里只有时间补齐那 2 行。重试是新的 `attemptedAt`，所以幂等键（work_key + occurredAt）不会把两次并成一行。
+   */
+  if (dispatched !== undefined && input.workLog !== undefined) {
+    const action = dispatched.measure === 'consensus' ? 'consensus' as const : 'official-source' as const
+    input.workLog.webBackfillRecorded({
+      action, objectKey: dispatched.valueKey, occurredAt: new Date(nowMs).toISOString(),
+      state: dispatched.result === 'found' ? 'done' : 'failed',
+      ...(dispatched.result === 'found' ? {} : { reasonCode: dispatched.result })
+    })
+  }
   /**
    * 每拍一行队列自检（不改派单行为）：下一次「为什么一条没派」不用再靠人肉比对队列。
    */

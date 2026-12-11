@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRuntime }
   from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
+import { createWorkLogStore } from '../intelligence/store/workLogStore'
+import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWebBackfillAnalystFromLookup }
   from '../intelligence/macro-calendar/marketCalendarWebBackfillLookup'
 import type { CalendarReleaseValueLookup }
@@ -28,6 +30,8 @@ export type MacroCalendarJobsWiringInput = Readonly<{
    * 与值回补同一套 hooks 与开关；没接线就整条不跑（不静默失败，也不把每一行记成「查不到」）。
    */
   webMetadataAnalyst?: import('../intelligence/macro-calendar/marketCalendarWebMetadataTick').WebMetadataAnalyst
+  /** 殿读的那个库（分析库）：W7 取证行写它——按日历库自建会让殿一行都读不到。 */
+  workLogWrites?: Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['workLogWrites']
   /** 发布时刻覆盖层的**存储**（时间补齐写回它）。 */
   releaseTimeOverrides?: import('../intelligence/macro-calendar/macroCalendarReleaseTimeOverrideStore').MacroCalendarReleaseTimeOverrideStore
   /**
@@ -52,6 +56,13 @@ export type MacroCalendarJobsWiringInput = Readonly<{
 }>
 
 export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInput): MacroCalendarScheduleJobRuntime {
+  /**
+   * 殿读的那个库的写点（2026-12-11）：优先用装配处直接给的；没给就用 `hallDatabase` 自己建一份
+   * （同一个库、同一个 DatabaseSync，不新增 bootstrap 行）。**绝不用 `input.database`（日历库）**。
+   */
+  const workLogWritesOf = (): Parameters<typeof createMacroCalendarScheduleJobRuntime>[0]['workLogWrites'] =>
+    input.workLogWrites ?? (input.hallDatabase === undefined ? undefined
+      : createWorkLogWritePoints({ database: input.hallDatabase, workLog: createWorkLogStore(input.hallDatabase) }))
   const askAnalyst = createWebBackfillAnalystFromLookup({
     lookup: input.releaseValueLookup,
     ...(input.log === undefined ? {} : { onUnavailable: ({ reason }) => input.log?.('warn', 'macro-calendar.web-backfill.lookup-unavailable', { reason }) })
@@ -77,6 +88,7 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     profiles: input.profiles,
     health: input.health,
     ...(input.log === undefined ? {} : { log: input.log }),
+    ...(workLogWritesOf() === undefined ? {} : { workLogWrites: workLogWritesOf()! }),
     releaseValues: { database: input.database, readActual: input.readActual },
     webBackfill: { database: input.database, askAnalyst,
       ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }) },

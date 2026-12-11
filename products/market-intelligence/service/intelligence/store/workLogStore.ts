@@ -51,10 +51,16 @@ const ACTOR_KEYS_SQL = sqlList(zodiacActorKeys)
  * 单独拿一份库的用例与装配都靠它）。两处都 `if not exists`，重复启动不重建、不加列。
  */
 export function createWorkLogSchema(database: DatabaseSync): void {
-  // S1 建过四档（没有 `abandoned`）的库：SQLite 改 CHECK 只能重建表。表还没发布，不 bump 版本。
-  // 判据只看 `sqlite_master.sql`：库里有 `abandoned` 说明已经是新档，不再重建。
+  /**
+   * 旧表重建（SQLite 改 CHECK 只能重建）。判据只看 `sqlite_master.sql`，两条都要**同时**在：
+   * 1. S1 建过四档（没有 `abandoned`）；
+   * 2. **没有 `web-backfill`**（2026-12-11 真机：分析库那张表有 `abandoned`、却没有 web-backfill，
+   *    于是 W7 的每一笔都撞 `CHECK constraint failed`——殿里取证行永远是 0，日志只有
+   *    `MI_WORK_LOG_APPEND_FAILED`）。漏了这条判据 = 老库永远写不进新事件类。
+   */
   const existing = database.prepare("select sql from sqlite_master where type='table' and name=?").get(workLogPolicy.table) as Record<string, unknown> | undefined
-  if (existing !== undefined && !String(existing.sql ?? '').includes("'abandoned'")) rebuildWorkLogTable(database)
+  const sql = String(existing?.sql ?? '')
+  if (existing !== undefined && (!sql.includes("'abandoned'") || !sql.includes("'web-backfill'"))) rebuildWorkLogTable(database)
   database.exec(`
     CREATE TABLE IF NOT EXISTS ${workLogPolicy.table} (
       seq                    INTEGER PRIMARY KEY AUTOINCREMENT,

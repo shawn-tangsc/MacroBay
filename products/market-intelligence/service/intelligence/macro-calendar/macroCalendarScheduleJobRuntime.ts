@@ -137,6 +137,8 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
    * **时间补齐的调度口**（用户 2026-12-10 第③句，Chief「先接 B 的作业」）：与值回补同一个 tick 形状，
    * 只补日期型事件的公布时刻。没接线就整个不跑——不静默失败、也不把每一行记成「查不到」。
    */
+  /** 殿读的那个库的写点（W7 取证 / 时间补齐的行都写它）。 */
+  workLogWrites?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
   webMetadata?: Readonly<{
     database: DatabaseSync
     store: import('./macroCalendarReleaseTimeOverrideStore').MacroCalendarReleaseTimeOverrideStore
@@ -163,8 +165,12 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
    * 殿页面读的是工作日志（`mi_work_log`），与上面那张薄索引不是一张表：两处都要有这一行，
    * 否则「殿上看得见」只对一半（索引里有、feed 里没有）。
    */
-  const webMetadataWorkLog = deps.webMetadata === undefined ? undefined
-    : createWorkLogWritePoints({ database: deps.webMetadata.database, workLog: createWorkLogStore(deps.webMetadata.database) })
+  /**
+   * W7/W8 都要写**殿读的那个库**（分析库）。2026-12-11 真机：这里按日历库自建，殿里一行都读不到
+   * （与 W8 同一个错）。装配处把 `marketAnalysisRuntime...workLogWrites` 交进来；没交才退回自建。
+   */
+  const webMetadataWorkLog = deps.workLogWrites ?? (deps.webMetadata === undefined ? undefined
+    : createWorkLogWritePoints({ database: deps.webMetadata.database, workLog: createWorkLogStore(deps.webMetadata.database) }))
   /**
    * **小弟实体**（Chief 2026-12-10 最后一处接线）：取证作业派单前 ensure/claim、跑完 settle。
    * **不在这一层建**：`bootstrap` 已经按同一个文件建了一份给只读 IPC，这里再建一份就是两个缓存
