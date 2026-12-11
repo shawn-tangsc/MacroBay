@@ -125,11 +125,14 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).toContain('一整段连写的「依据：……」只算一条')
   })
 
-  it('公告与技能同一份六问：六条全过才允许调发布工具', () => {
+  it('公告与技能同一份七问：七条全过才允许调发布工具', () => {
     expect(GROUP_NOTICE).toContain(PUBLISH_GATES)
     expect(PUBLISH_GATES).toContain('说「你自己说了算」算不合格')
     expect(PUBLISH_GATES).toContain('七条全过才允许调 publish_channel_post。')
     expect(PUBLISH_GATES).toContain('这篇是「帖子」还是「研判」')
+    // 口径反转：正文一个字出处都不许有——第 2、6 条必须覆盖媒体名／日期／链接，不然七问漏口径。
+    expect(PUBLISH_GATES).toContain('正文里没有任何出处（媒体名／日期／链接）')
+    expect(PUBLISH_GATES).toContain('正文里有没有出处、内部角色名、栏目名、转引链')
     expect(GROUP_NOTICE).toContain('审稿闸')
     expect(GROUP_NOTICE).toContain('没有「过」这个字，不许调用发布工具')
   })
