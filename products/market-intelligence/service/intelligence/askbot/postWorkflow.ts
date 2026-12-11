@@ -208,7 +208,7 @@ export function createPostWorkflow(input: Readonly<{
         status: code === 'draft-rejected' ? 'refused' : 'failed',
         deliverable: '',
         processText: null,
-        summary: postFailureSummary(code, lastStep)
+        summary: postFailureSummary(code, lastStep, detail)
       })
       // 失败也要收尾：建过群就解散（失败只记日志，不影响已经判定的失败）。
       await dissolveGroupQuietly()

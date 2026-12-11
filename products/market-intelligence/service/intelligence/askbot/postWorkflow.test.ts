@@ -384,7 +384,7 @@ describe('分段问答（Q0–Q8）', () => {
     // 驳回是有结论的拒绝：留一行 refused，摘要不说「卡在」。
     const rejected = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(rejected.status).toBe('refused')
-    expect(JSON.parse(String(rejected.payload_json)).summary).toBe('未交回 · 不能：哪条没过')
+    expect(JSON.parse(String(rejected.payload_json)).summary).toBe('未交回 · 不能：不行')
   })
 
   it('Q0 问句写清初判两条：爆点＋钱上的价值（断唯一句）', () => {
