@@ -356,7 +356,9 @@ describe('五问结构的解析器', () => {
   it('初判问句写明：不直接提到币 ≠ 无传导（地缘／主权债／能源按推演型）', () => {
     expect(GATE_STYLE_QUESTION).toContain('不直接提到币 ≠ 没有传导')
     expect(GATE_STYLE_QUESTION).toContain('事件 → 中间变量 → 币')
-    expect(GATE_STYLE_QUESTION).toContain('不许以「离币远」回不能')
+    // 版面只有三个词：推演型说的是写法，不是版面——必须回「能：深度」，否则会被默认成快讯。
+    expect(GATE_STYLE_QUESTION).toContain('版面选「深度」')
+    expect(GATE_STYLE_QUESTION).toContain('不要回「能：推演型」')
   })
 
   it('写手六段：缺一段就 null；四段标记不再算完整', () => {
