@@ -38,6 +38,8 @@ export type BypassPresetSpec = {
   skillDirs?: readonly string[]
   /** 这一档允许用的只读工具（十二生肖来自 12 行表；手写四条不列，保持原样）。 */
   tools?: readonly string[]
+  /** 侧栏颜色（来自角色表生成物，用户 2026-12-11）；缺省回落 violet。 */
+  color?: string
   /**
    * 侧栏分组名（用户 2026-12-11：每个模块一个分组，主人与小弟同组）。
    * **只从角色表派生**（= 模块显示名，如「子鼠 · 市场状态」），不在这里手写第二份。
@@ -117,7 +119,8 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
     ...(role.previousNames === undefined ? {} : { previousNames: role.previousNames }),
     skillDir: role.skillDir,
     skillDirs: role.skillDirs,
-    tools: role.tools
+    tools: role.tools,
+    ...(role.color === undefined ? {} : { color: role.color })
   }))
 )
 

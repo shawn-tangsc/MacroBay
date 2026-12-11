@@ -38,6 +38,8 @@ export type GeneratedBypassRole = Readonly<{
   previousNames?: readonly string[]
   /** 这一档允许用的只读工具（产品能力目录里的 id；MCP 那一侧只映射只读，写工具根本不会出现）。 */
   tools: readonly string[]
+  /** 侧栏颜色（平台调色板里的名字）；缺省由建 bot 那侧回落 `violet`。 */
+  color?: string
 }>
 
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
@@ -92,6 +94,9 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
         : {}),
       ...(Array.isArray((role as { builtinTools?: unknown }).builtinTools)
         ? { builtinTools: Object.freeze([...((role as { builtinTools: ('web_fetch' | 'web_search')[] }).builtinTools)]) }
+        : {}),
+      ...(typeof (role as { color?: unknown }).color === 'string' && ((role as { color: string }).color).trim() !== ''
+        ? { color: (role as { color: string }).color.trim() }
         : {}),
       tools: Object.freeze([...tools])
     }))

@@ -21,7 +21,7 @@ import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, 
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
 import { alignmentTargets } from './bypassEmbedDsBotSectionAlign'
 import { deputyRenameTargets } from './bypassEmbedDsBotDeputyRename'
-import { applyDeputyRenames, applyEmptySectionRemoval, applySectionAlignment, firstCookie } from './bypassEmbedDsBotRosterSteps'
+import { applyColorAlignment, applyDeputyRenames, applyEmptySectionRemoval, applySectionAlignment, colorTargetsOf, firstCookie } from './bypassEmbedDsBotRosterSteps'
 import { BUILTIN_GROUP_NAMES } from './bypassEmbedBuiltInBots'
 
 function recordAvatarConclusion(
@@ -106,6 +106,9 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     if ((bot.instructions ?? '').trim() === plan.instructions.trim()) continue
     staleInstructions.push({ id: plan.id, botId, instructions: plan.instructions })
   }
+
+  // 侧栏颜色对齐（用户 2026-12-11）：老 bot 也要按新配色改色。
+  const staleColors = colorTargetsOf({ plans: deps.plans, pending, map, existing })
 
   // 分组对齐 + 空组清理的目标（判据在 `bypassEmbedDsBotSectionAlign`；这里只发请求）。
   const { stale: staleSections, empty: emptySections } = alignmentTargets({
@@ -242,6 +245,9 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     outcome.created.push({ id: `${stale.id}:instructions`, botId: stale.botId })
     deps.log?.('bypass.roster.instructions-updated', { id: stale.id })
   }
+
+  // 1.55) 对齐侧栏颜色（只改 color；老 bot 也生效）。
+  if (!(await applyColorAlignment({ post, targets: staleColors, outcome, log: deps.log }))) return outcome
 
   // 1.6) 对齐侧栏分组：只改 section（2026-12-11）。
   if (!(await applySectionAlignment({ post, targets: staleSections, outcome, log: deps.log }))) return outcome

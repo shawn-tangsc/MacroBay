@@ -197,7 +197,8 @@ export function buildRosterPlans(input: {
       id,
       name: preset.name,
       role: preset.description,
-      color: 'violet',
+      // 颜色来自角色表生成物（用户 2026-12-11）；没配才回落 violet。
+      color: preset.color ?? 'violet',
       shape: 'kitty',
       ...((image) => (image === undefined ? {} : { avatarImage: image }))(readRosterAvatarImage(id)),
       model: BYPASS_DS_BOT_MODEL,

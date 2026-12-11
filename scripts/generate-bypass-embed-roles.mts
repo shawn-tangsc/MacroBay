@@ -39,6 +39,8 @@ const roles = allAgentRoles.map((role) => ({
   ...(role.builtinTools === undefined ? {} : { builtinTools: [...role.builtinTools] }),
   ...(role.previousNames === undefined ? {} : { previousNames: [...role.previousNames] }),
   ...(role.seedOnStartup === undefined ? {} : { seedOnStartup: role.seedOnStartup }),
+  // 侧栏颜色也是角色表的一部分（用户 2026-12-11）：一处派生，平台不手写第二份。
+  ...(role.color === undefined ? {} : { color: role.color }),
   persona: zodiacPresetPersona(role)
 }))
 

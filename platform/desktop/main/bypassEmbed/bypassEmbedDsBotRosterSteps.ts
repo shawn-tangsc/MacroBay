@@ -95,3 +95,47 @@ export function firstCookie(response: Response): string | null {
   const pair = raw.split(';')[0]?.trim() ?? ''
   return pair.includes('=') ? pair : null
 }
+
+/**
+ * 侧栏颜色对齐（用户 2026-12-11）：老 bot 已经建好，只有新建带颜色不够——
+ * 启动时按计划里的 color 逐只 update-bot，只改这一段。
+ */
+export async function applyColorAlignment(input: Readonly<{
+  post: Post
+  targets: readonly Readonly<{ id: string; botId: string; color: string }>[]
+  outcome: RosterOutcome
+  log: Log
+}>): Promise<boolean> {
+  for (const stale of input.targets) {
+    const response = await input.post('update-bot', { id: stale.botId, color: stale.color })
+    if (response === null) return false
+    if (!classify(input.outcome, response, 'update-bot')) return false
+    input.outcome.created.push({ id: `${stale.id}:color`, botId: stale.botId })
+    input.log?.('bypass.roster.color-updated', { id: stale.id, color: stale.color })
+  }
+  return true
+}
+
+/** 哪些已有 bot 的颜色与计划不一致（老 bot 改色用；判据只看「当前颜色 ≠ 计划颜色」）。 */
+export function colorTargetsOf(input: Readonly<{
+  plans: readonly Readonly<{ id: string; name: string; color: string }>[]
+  pending: readonly Readonly<{ id: string }>[]
+  map: Readonly<Record<string, string | undefined>>
+  existing: readonly Readonly<{ id: string; name: string; color?: unknown }>[]
+}>): Array<{ id: string; botId: string; color: string }> {
+  const targets: Array<{ id: string; botId: string; color: string }> = []
+  const pendingIds = new Set(input.pending.map((entry) => entry.id))
+  for (const plan of input.plans) {
+    if (pendingIds.has(plan.id)) continue
+    const botId = input.map[plan.id] ?? input.existing.find((bot) => bot.name === plan.name)?.id
+    if (botId === undefined) continue
+    const bot = input.existing.find((candidate) => candidate.id === botId)
+    if (bot === undefined) continue
+    const current = typeof bot.color === 'string' ? bot.color.trim() : ''
+    // 读不到颜色（字段缺席）就不动它——「读不到」不等于「没设」，不为它猜一个值写回去。
+    if (current === '') continue
+    if (current === plan.color) continue
+    targets.push({ id: plan.id, botId, color: plan.color })
+  }
+  return targets
+}
