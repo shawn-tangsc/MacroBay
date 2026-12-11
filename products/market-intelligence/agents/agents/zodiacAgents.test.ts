@@ -385,6 +385,11 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-11：开头要听得出写的人此刻的心情；先定心情再选钩子，词自然出来。
     expect(write).toContain('能不能听出一个人的情绪')
     expect(write).toContain('身份句说「我是谁」，开头的心情说')
+    // 2026-12-11：传导从两态扩成三态（有／推演型／无），并补「缺读数先确认没取」与「判不清问辰龙一次」。
+    // 断言避开会重复的「推演型」「这一跳是推的」。
+    expect(write).toContain('最后一跳缺读数')
+    expect(write).toContain('没取就写「缺读数」＝不合格')
+    expect(write).toContain('传导判不清 → 问辰龙一次')
     expect(write).toContain('心情不是作者自选')
     expect(write).toContain('由读者该有的感受反推出来')
     expect(write).toContain('钩子就不会是「来了来了」')
