@@ -165,6 +165,7 @@ export function createPostWorkflow(input: Readonly<{
 
     /** 一帖一群：建成的群名。**失败路径也要解散**（2026-12-11 真机：建了群、超时失败，群挂着没散）。 */
     let groupNameForCleanup: string | undefined
+    let noticeFailure: string | undefined // 公告没设上：失败通知里必须写出来（2026-12-12 真机：空公告跑了一整晚）
     /** 开跑那行是否已写：失败/驳回时决定终态用 rev2 还是 rev1。 */
     let runningWritten = false, receivedWritten = false
 
@@ -214,9 +215,11 @@ export function createPostWorkflow(input: Readonly<{
         boardNotified: 1 as const, deliveryStatus: 'none' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) // 殿正在写即 1；这单没走到投递 → none
       })
       if (groupNameForCleanup !== undefined) void await context.askOther({ botName: GROUP_HOST_BOT, goal: endNoticeGoal(groupNameForCleanup, detail ?? code) }).catch(() => undefined); if (AUTO_DISSOLVE && options?.keepGroup !== true) await dissolver.dissolveQuietly(groupNameForCleanup) // 退出前先告诉群「本单结束」
-      const verdict = groupNameForCleanup !== undefined && detail !== undefined
-        ? `群里结论：${groupConclusion ?? '结论未交'} · ${detail}`
-        : detail
+      const failureDetail = detail === undefined || noticeFailure === undefined
+        ? detail : `${detail}（群公告没设上：${noticeFailure}）`
+      const verdict = groupNameForCleanup !== undefined && failureDetail !== undefined
+        ? `群里结论：${groupConclusion ?? '结论未交'} · ${failureDetail}`
+        : failureDetail
       await context.reportFailure(verdict === undefined ? { code } : { code, detail: verdict })
     }
 
@@ -346,7 +349,7 @@ export function createPostWorkflow(input: Readonly<{
       else {
         groupName = parsed; groupNameForCleanup = parsed
         if (groupPlan.legacySkipped) input.board?.setGroupName?.(context.requestKey, parsed) // 换名写老 post 行（新单的行由发布工具建）
-        await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock })
+        const notice = await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock }); if (!notice.ok) noticeFailure = notice.reason ?? 'not-acknowledged'
         const kickoff = await runGroupKickoff({
           requestKey: context.requestKey, groupName: parsed, material: context.goal,
           ...(materialTitle === undefined ? {} : { materialTitle }),

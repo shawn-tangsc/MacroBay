@@ -205,6 +205,25 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(false)
   })
 
+  it('公告没设上：失败通知里必须写「群公告没设上」，不许静默（真机：2594 字被拒还回 ok）', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const { ctx, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
+      if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:fail:公告超长', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('这一单写完了吗') || goal.includes('最终定稿原样回给我')) return { ok: true, text: '没有稿', status: 'ok' }
+      if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
+      return { ok: false, code: 'timeout' }
+    })
+    await workflow(ctx as never)
+    expect(reported.length).toBeGreaterThan(0)
+    expect(reported[0]?.detail ?? '').toContain('群公告没设上')
+    // 群里也留一句：不许整组人在一份空公告上按记忆跑。
+    expect(askedOther.some((entry) => entry.goal.includes('【公告没设上】'))).toBe(true)
+  })
+
   it('投递失败＝半成：帖子那栏仍「成稿成功」，手机那栏写未送达，不判 failed', async () => {
     const { database, workLog } = seeded()
     const { board } = seededBoard()
