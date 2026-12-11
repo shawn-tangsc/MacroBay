@@ -436,6 +436,9 @@ describe('十二生肖智能体', () => {
     expect(angle).toContain('空＝这条候选不成立')
     expect(angle).toContain('不许凑满三个')
     expect(angle).toContain('B6 先答钱，再谈选哪条')
+    // 2026-12-11：钱那一句由巳蛇在「取到」时补，不向角色追问（追问会破「取用上限两次」）。
+    expect(angle).toContain('取到就写钱的那一句')
+    expect(angle).toContain('不许为了这一句再向角色追问')
     // 入口四样 + 个股那一面：下游只读，不许自己再判。
     expect(angle).toContain('routedRole')
     expect(angle).toContain('priceRelevance')
