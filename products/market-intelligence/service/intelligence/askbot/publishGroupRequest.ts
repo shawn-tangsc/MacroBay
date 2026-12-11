@@ -205,6 +205,12 @@ export function buildDissolveRequestGoal(groupName: string): string {
   ].join('\n')
 }
 
+/**
+ * 群任务的通用设计规范（一任务一群、凭据后置、产出者自交付、编排只记账、回执只认整行、
+ * 状态两轴、降级必须可达）：`docs-private/10-development/ai-group-task-design-standard.md`。
+ * **规范只在那一份**——这里只是本线的实现示例，别在代码里再抄一份。
+ */
+
 /** 任务群公告：这一单的规矩写一次、全群生效（用户 2026-12-11「每个特殊任务的群都要有」）。 */
 /**
  * 发布前必过的七问（用户 2026-12-12；Chief 定：公告与技能最前面各放同一份，别处只引用）。
