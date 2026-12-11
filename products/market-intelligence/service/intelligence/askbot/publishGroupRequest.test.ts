@@ -130,6 +130,9 @@ describe('一帖一群：请求与回执', () => {
     expect(PUBLISH_GATES).toContain('说「你自己说了算」算不合格')
     expect(PUBLISH_GATES).toContain('七条全过才允许调 publish_channel_post。')
     expect(PUBLISH_GATES).toContain('这篇是「帖子」还是「研判」')
+    // 七问第 2、6 条覆盖「正文零出处」（2026-12-12 对齐）。
+    expect(PUBLISH_GATES).toContain('正文里没有任何出处（媒体名／日期／链接）')
+    expect(PUBLISH_GATES).toContain('6. 正文里有没有出处、内部角色名、栏目名、转引链？有就删。')
     // 口径反转：正文一个字出处都不许有——第 2、6 条必须覆盖媒体名／日期／链接，不然七问漏口径。
     expect(PUBLISH_GATES).toContain('正文里没有任何出处（媒体名／日期／链接）')
     expect(PUBLISH_GATES).toContain('正文里有没有出处、内部角色名、栏目名、转引链')

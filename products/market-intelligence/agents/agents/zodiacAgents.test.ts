@@ -342,11 +342,15 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('R133 编辑只给「写什么」，不给「怎么写」')
     expect(write).toContain('brief 越界，等于编辑替写手犯规')
     // 2026-12-12：发布前必过的六问放技能最前面，与群公告同一份（同一字符串，别处只引用）。
-    expect(write).toContain('发稿前必过的六问')
+    expect(write).toContain('发稿前必过的七问')
     expect(write).toContain('七条全过才允许调 publish_channel_post。')
+    // 2026-12-12 口径对齐：七问第 2、6 条必须覆盖「正文零出处」。
+    expect(write).toContain('发稿前必过的七问')
+    expect(write).toContain('且不是「据 XX 报道」通稿腔、正文里没有任何出处（媒体名／日期／链接）？')
+    expect(write).toContain('6. 正文里有没有出处、内部角色名、栏目名、转引链？有就删。')
     expect(write).toContain('把研判换个说法发出去，等于没写')
     expect(write).toContain('说「你自己说了算」算不合格')
-    expect(write.indexOf('发稿前必过的六问')).toBeLessThan(write.indexOf('三条铁律'))
+    expect(write.indexOf('发稿前必过的七问')).toBeLessThan(write.indexOf('三条铁律'))
     // 2026-12-12 第一单真机四处不合格：出处带内部链、结尾推回读者、通稿腔开头、两段同义。
     expect(write).toContain('正文不写任何出处')
     expect(write).toContain('出处只进回执的「依据」项')
