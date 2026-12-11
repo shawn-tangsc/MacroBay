@@ -7,9 +7,10 @@ import {
   enqueueWebBackfill, ensureWebBackfillTables, setWebBackfillGroupName, webBackfillScope, type WebBackfillRow
 } from './marketCalendarWebBackfill'
 import {
-  attachEvidenceGroups, type EvidenceGroupQueuedRow, type EvidenceGroupTask,
+  recordEvidenceTaskSteps, type EvidenceGroupQueuedRow, type EvidenceGroupTask,
   type ManualBackfillLogFn, type ManualEvidenceGroupPort
 } from './calendarEvidenceGroupAttach'
+import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
 import { parseWebBackfillJson } from './macroCalendarWebBackfillValues'
 import {
   enqueueWebMetadata, ensureWebMetadataTable, webMetadataPolicy, type WebMetadataField
@@ -401,15 +402,13 @@ export async function requestCalendarBackfill(
     members?: Pick<OxDivisionMemberStore, 'ensureTask'>
     /** 手动派单才建的群（旁路：建群失败不影响取证）。 */
     requestGroup?: ManualEvidenceGroupPort
+    /** 任务链（`calendar-evidence:<requestKey>`）：accepted → working（带群名）→ 终态。 */
+    evidenceTask?: EvidenceTaskRecorder
     log?: ManualBackfillLogFn }>
 ): Promise<RequestCalendarBackfillResult> {
   const result = enqueueManualBackfill(database, input)
   await ensureMembersFor(result.queued, input.members, input.now)
-  await attachEvidenceGroups(database, groupTasksOf(groupRowsOf(result.queued)), {
-    ...(input.requestGroup === undefined ? {} : { requestGroup: input.requestGroup }),
-    ...(input.log === undefined ? {} : { log: input.log }),
-    now: input.now
-  })
+  await recordEvidenceTaskSteps(database, groupTasksOf(groupRowsOf(result.queued)), input)
   const state = calendarBackfillStateOf(database, { identity: input.identity, nowMs: input.now.getTime(),
     ...(input.readReleaseTime === undefined ? {} : { readReleaseTime: input.readReleaseTime }) })
   return Object.freeze({ ...state, enqueued: result.enqueued })
@@ -420,23 +419,22 @@ export async function requestTodayBackfill(
   database: DatabaseSync, input: Readonly<{ now: Date
     /** 同上：这一批当场建小弟，事业部立刻能看到有几条在干。 */
     members?: Pick<OxDivisionMemberStore, 'ensureTask'>
-    /** 整批只建一个群（读者按的是「补今天缺的」，不是按行）；没有单一事件名，群名走时分兜底。 */
+    /** 每条值各建一个群（一任务一群）；群名按那一条事件的显示名。 */
     requestGroup?: ManualEvidenceGroupPort
+    /** 任务链：每条值一行 accepted → working（带群名）。 */
+    evidenceTask?: EvidenceTaskRecorder
     log?: ManualBackfillLogFn }>
 ): Promise<RequestTodayBackfillResult> {
   const result = enqueueTodayMissingBackfill(database, input)
   await ensureMembersFor(result.queued, input.members, input.now)
-  await attachEvidenceGroups(database, groupTasksOf(groupRowsOf(result.queued)), {
-    ...(input.requestGroup === undefined ? {} : { requestGroup: input.requestGroup }),
-    ...(input.log === undefined ? {} : { log: input.log }),
-    now: input.now
-  })
+  await recordEvidenceTaskSteps(database, groupTasksOf(groupRowsOf(result.queued)), input)
   return Object.freeze({ state: 'queued', enqueued: result.enqueued })
 }
 
+
 /** 建群只看「派了什么、哪条事件」：从入队条目里取这三段，不把整个条目搬过去。 */
 function groupRowsOf(queued: readonly ManualBackfillQueuedEntry[]): readonly EvidenceGroupQueuedRow[] {
-  return queued.map((entry) => Object.freeze({ item: entry.item,
+  return queued.map((entry) => Object.freeze({ item: entry.item, taskKey: entry.taskKey,
     countryCode: entry.identity.countryCode, metricKey: entry.identity.metricKey,
     periodKey: entry.identity.periodKey, ...(entry.eventName === undefined ? {} : { eventName: entry.eventName }) }))
 }
@@ -444,6 +442,7 @@ function groupRowsOf(queued: readonly ManualBackfillQueuedEntry[]): readonly Evi
 /** 一任务一群：每一条值各一条任务（只查时刻/官网的那几条不建群，群里没人在等一个值）。 */
 function groupTasksOf(rows: readonly EvidenceGroupQueuedRow[]): readonly EvidenceGroupTask[] {
   return rows.filter((row) => row.item === 'consensus').map((row) => Object.freeze({
+    requestKey: row.taskKey,
     valueKey: `${row.countryCode}|${row.metricKey}|${row.periodKey}`,
     ...(row.eventName === undefined ? {} : { eventName: row.eventName }) }))
 }

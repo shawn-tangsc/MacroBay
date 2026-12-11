@@ -446,6 +446,35 @@ describe('平台入口接进来的建群口', () => {
   })
 })
 
+
+/**
+ * **任务链**（Chief 2026-12-12）：一次手动派单 → 每条值两行（accepted → working），
+ * 建群成功的那几条 working 带群名；与 W7 尝试行并存，不合成一条。
+ */
+describe('手动派单的任务链', () => {
+  it('一批 3 条：3 次 accepted、3 次 working，成群的带群名', async () => {
+    const database = openDatabaseThreeEvents()
+    const calls: Array<Readonly<{ requestKey: string; status: string; step: string; groupName?: string }>> = []
+    const evidenceTask = (input: Readonly<{ requestKey: string; status: string; step: string
+      groupName?: string }>): boolean => { calls.push(input); return true }
+    const requestGroup = vi.fn(async (input: Readonly<{ eventName?: string; nowMs: number }>) =>
+      ({ state: 'created' as const, groupName: `取证·${input.eventName ?? '00:30'}` }))
+    await requestTodayBackfill(database, { now: now(), requestGroup, evidenceTask })
+
+    expect(calls.filter((call) => call.step === 'accepted')).toHaveLength(3)
+    const working = calls.filter((call) => call.step === 'working')
+    expect(working).toHaveLength(3)
+    expect(working.every((call) => call.status === 'running')).toBe(true)
+    expect(working.every((call) => call.groupName !== undefined)).toBe(true)
+    // 任务身份与小弟/尝试行同一拼法：`consensus|<国家>|<码>|<期次>`。
+    expect(new Set(calls.map((call) => call.requestKey)))
+      .toEqual(new Set(['consensus|US|US.CPI.NSA.YOY|2026-11',
+        'consensus|US|US.JOBLESS_CLAIMS_INITIAL.SA.COUNT|2026-12',
+        'consensus|US|US.PPI.NSA.YOY|2026-11']))
+    database.close()
+  })
+})
+
 /** 三条都要补预期（一任务一群要能数到 3）：同一天、都有测试行、都没有 consensus。 */
 function openDatabaseThreeEvents(): DatabaseSync {
   const database = new DatabaseSync(':memory:')

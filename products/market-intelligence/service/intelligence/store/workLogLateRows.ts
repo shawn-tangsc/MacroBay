@@ -110,6 +110,9 @@ export type WebBackfillInput = Readonly<{
    * **不扩 `reasonCode` 闭集、不改 `detailRef` 契约**（`detailRef` 已指向队列行，展开就能读到群名）。
    */
   groupName?: string
+  /** 补的是哪一项（`consensus` / `actual` / `previous`）与补到的值：只进指针，供殿里展开。 */
+  measure?: string
+  value?: string
 }>
 
 /**
@@ -169,6 +172,8 @@ export function writeWebBackfillRow(
       detailRef: { action: input.action, objectKey: input.objectKey,
         ...(input.reasonCode === undefined ? {} : { reasonCode: input.reasonCode }),
         ...(input.domain === undefined ? {} : { domain: input.domain }),
+        ...(input.measure === undefined ? {} : { measure: input.measure }),
+        ...(input.value === undefined ? {} : { value: input.value }),
         ...(input.push === undefined ? {} : { push: { state: input.push.state,
           ...(input.push.decision === undefined ? {} : { decision: input.push.decision }) } }) },
       moduleId: 'market-intelligence',

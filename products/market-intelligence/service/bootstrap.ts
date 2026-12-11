@@ -9,7 +9,7 @@ import type { ProductServiceDisposerRegistrar } from '@platform/product-registry
 import type { SecretVault } from '@platform/secrets/secretVaultTypes'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
-
+import { createEvidenceTaskRecorder } from './intelligence/store/calendarEvidenceTaskRecord'
 import { app } from 'electron'
 import { createPlatformWebSocketFactory } from '@platform/network/platformWebSocket'
 import type { ModelDefaultsSettings, NetworkSettings } from '@platform/settings/schema/appSettings'
@@ -538,7 +538,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   registerMacroEconomicCalendarIpc(auditedRegister, macroCalendarBackend.repository, macroCalendarBackend.manualBlsIcs, macroCalendarProviderSettings, {
     ...macroCalendarBackend,
-    calendarBackfill: { database: macroCalendarBackend.storage.database, now: () => new Date(), members: oxDivisionMembers, ...(deps.log === undefined ? {} : { log: deps.log }), ...(deps.askOtherBot === undefined ? {} : { requestGroup: evidenceGroupPortFromAskBot(deps.askOtherBot) }) }
+    calendarBackfill: { database: macroCalendarBackend.storage.database, now: () => new Date(), members: oxDivisionMembers, evidenceTask: createEvidenceTaskRecorder({ database: intelligenceModule.marketAnalysisRuntime.database, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore }), ...(deps.log === undefined ? {} : { log: deps.log }), ...(deps.askOtherBot === undefined ? {} : { requestGroup: evidenceGroupPortFromAskBot(deps.askOtherBot) }) }
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
     { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), readModel: () => intelligenceModule.marketAnalysisRuntime.getSettings(), queryMonth: standardCalendarReader.queryMonth, ...(deps.log === undefined ? {} : { log: deps.log }), workLogWrites: intelligenceModule.marketAnalysisRuntime.repository.workLogWrites, submitNotification: (request) => getNotificationRuntime().submit(request) }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log, pushUpcomingToPhone)
   // The dashboard's 市场状态 block reads the collected macro series (synthetic dollar, gold) here.

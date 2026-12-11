@@ -419,6 +419,34 @@ describe('手动派单建的群：只随手动那一行走', () => {
   })
 })
 
+/**
+ * **任务链终态**（Chief 2026-12-12）：补到了才写 `succeeded/final`；没找到这一拍不算完，不得判死。
+ * 与 W7 的尝试行并存：任务链看生命周期，尝试行看每一次。
+ */
+describe('任务链终态', () => {
+  it('补到值 → 写一条 succeeded/final，任务键与手动派单同一拼法', async () => {
+    const db = database()
+    const evidenceTask = vi.fn((_: unknown) => true)
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true), evidenceTask }
+    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst: async () => foundReply(), workLog })
+    expect(evidenceTask).toHaveBeenCalledTimes(1)
+    expect(evidenceTask.mock.calls[0][0]).toMatchObject({
+      requestKey: `actual|US|${metricKey}|2026-11`, status: 'succeeded', step: 'final',
+      objectKey: valueKey })
+    db.close()
+  })
+
+  it('这一拍没找到 → 不写终态（它还在重试，判死就再也看不出还在跑）', async () => {
+    const db = database()
+    const evidenceTask = vi.fn((_: unknown) => true)
+    const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true), evidenceTask }
+    await runWebBackfillTick(db, { now: () => minutesAfter(11),
+      askAnalyst: async () => ({ kind: 'not-found' as const, reason: 'no page' }), workLog })
+    expect(evidenceTask).not.toHaveBeenCalled()
+    db.close()
+  })
+})
+
 describe('补到值之后：该不该推给读者', () => {
   const judgeSaysPush = async (): Promise<{ decision: 'push'; reason: string }> =>
     ({ decision: 'push' as const, reason: '一级指标、读者还没有预期、刚补到 3.1%' })

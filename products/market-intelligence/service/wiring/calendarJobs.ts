@@ -7,6 +7,7 @@ import { createMacroCalendarScheduleJobRuntime, type MacroCalendarScheduleJobRun
   from '../intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
 import { createWorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
+import { createEvidenceTaskRecorder } from '../intelligence/store/calendarEvidenceTaskRecord'
 import { createWebBackfillAnalystFromLookup }
   from '../intelligence/macro-calendar/marketCalendarWebBackfillLookup'
 import { createCalendarValueFilledJudge } from '../intelligence/macro-calendar/calendarValueFilledJudge'
@@ -141,7 +142,14 @@ export function createMacroCalendarJobsWiring(input: MacroCalendarJobsWiringInpu
     profiles: input.profiles,
     health: input.health,
     ...(input.log === undefined ? {} : { log: input.log }),
-    ...(workLogWritesOf() === undefined ? {} : { workLogWrites: workLogWritesOf()! }),
+    ...(workLogWritesOf() === undefined ? {} : { workLogWrites: {
+      ...workLogWritesOf()!,
+      // 任务链写口（`calendar-evidence:<requestKey>`）：与 W7 尝试行并存，挂同一个殿库句柄上。
+      ...(input.hallDatabase === undefined ? {} : {
+        evidenceTask: createEvidenceTaskRecorder({ database: input.hallDatabase,
+          workLog: createWorkLogStore(input.hallDatabase) })
+      })
+    } }),
     releaseValues: { database: input.database, readActual: input.readActual },
     webBackfill: { database: input.database, askAnalyst,
       ...(input.divisionMembers === undefined ? {} : { members: input.divisionMembers }),

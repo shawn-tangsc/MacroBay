@@ -73,6 +73,19 @@ describe('W7：丑牛上网取证写进工作日志（殿上能看到）', () =>
     database.close()
   })
 
+  it('指针里补的是哪一项、多少：measure/value/domain 都进 detailRef（殿里展开能看出）', () => {
+    const database = openDatabase()
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    write.webBackfillRecorded({ action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11',
+      occurredAt: '2026-12-12T01:00:00.000Z', state: 'done', domain: 'bea.gov',
+      measure: 'consensus', value: '3.7%' })
+    const row = database.prepare(`select detail_ref_json from mi_work_log`).get() as { detail_ref_json: string }
+    expect(JSON.parse(row.detail_ref_json)).toMatchObject({
+      action: 'consensus', objectKey: 'US|US.CPI.NSA.YOY|2026-11', domain: 'bea.gov',
+      measure: 'consensus', value: '3.7%' })
+    database.close()
+  })
+
   it('补到值那一行仍只写推送结论：群名不掺进成功行（两条轴不合一个布尔）', () => {
     const database = openDatabase()
     const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })

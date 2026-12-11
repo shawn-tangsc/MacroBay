@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { setWebBackfillGroupName } from './marketCalendarWebBackfill'
+import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 import { requestEvidenceGroup, type EvidenceGroupRequest } from './calendarEvidenceGroup'
 import { GROUP_HOST_BOT } from '../askbot/publishGroupRequest'
@@ -31,12 +32,14 @@ export type EvidenceGroupQueuedRow = Readonly<{
   countryCode: string
   metricKey: string
   periodKey: string
+  /** 这一条的任务身份（`oxDivisionTaskKeyOf`）：任务链也用它，重放落回同一串。 */
+  taskKey: string
   /** 那一行源给的显示名（群名用它，读者在侧栏看到的是这一串）。 */
   eventName?: string
 }>
 
 /** 一条任务要建的一个群：值是它自己那一行的身份，名字是它自己那条事件的显示名。 */
-export type EvidenceGroupTask = Readonly<{ valueKey: string; eventName?: string }>
+export type EvidenceGroupTask = Readonly<{ requestKey: string; valueKey: string; eventName?: string }>
 
 
 /**
@@ -113,4 +116,29 @@ export async function attachEvidenceGroups(
       reason: outcome.state === 'unavailable' ? outcome.reason : 'not-requested', objectKey: task.valueKey })
   }
   return Object.freeze(results)
+}
+
+/**
+ * 建群 + 任务链的**同一步**（Chief 2026-12-12）：先记 `accepted`（读者按下了、已经在队里），
+ * 再按条建群，每条之后记 `working`（有群名就带上；没建成只是缺这一格，不改状态）。
+ * 两步都在入队成功之后——入队没成的那条根本不进任务链。
+ */
+export async function recordEvidenceTaskSteps(
+  database: DatabaseSync,
+  tasks: readonly EvidenceGroupTask[],
+  input: AttachEvidenceGroupInput & Readonly<{ evidenceTask?: EvidenceTaskRecorder }>
+): Promise<void> {
+  if (tasks.length === 0) return
+  const occurredAt = input.now.toISOString()
+  for (const task of tasks) {
+    input.evidenceTask?.({ requestKey: task.requestKey, status: 'running', step: 'accepted',
+      occurredAt, objectKey: task.valueKey })
+  }
+  const outcomes = await attachEvidenceGroups(database, tasks, input)
+  for (const [index, task] of tasks.entries()) {
+    const created = outcomes[index]
+    input.evidenceTask?.({ requestKey: task.requestKey, status: 'running', step: 'working', occurredAt,
+      objectKey: task.valueKey,
+      ...(created !== undefined && created.state === 'created' ? { groupName: created.groupName } : {}) })
+  }
 }

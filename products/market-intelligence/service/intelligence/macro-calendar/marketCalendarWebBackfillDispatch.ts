@@ -13,6 +13,7 @@ import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
 import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
 import { calendarEvidenceGroupPolicy } from './calendarEvidenceGroup'
 import { attachEvidenceGroups, type ManualEvidenceGroupPort } from './calendarEvidenceGroupAttach'
+import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
 
 /**
  * **把待跑行真的交给分析师**（用户 2026-12-07 的整条链；Chief 2026-12-07 拆给日历侧的这一段）。
@@ -78,6 +79,8 @@ export type WebBackfillTickOutcome = Readonly<{
      * 从队列行带出来，**与 push 是两个独立的轴**：群名是「人在群里等」，push 是「读者收到了没有」。
      */
     groupName?: string
+    /** 补到的那个值（只有 found 才有）：W7 的指针要能看出补的是多少。 */
+    value?: string
   }>
 }>
 
@@ -219,6 +222,7 @@ export async function runWebBackfillTick(
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
     /** 殿读的那个库的写点；给了就一次尝试写一行（与时间补齐同一口径）。 */
     workLog?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
+      & Readonly<{ evidenceTask?: EvidenceTaskRecorder }>
     /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     /** 建群口（旁路）。自动拍默认不建群：开关在 calendarEvidenceGroupPolicy 一处。 */
@@ -245,9 +249,29 @@ export async function runWebBackfillTick(
       // 判断结论（推 / 跳过 / 判断不可用 / 被哪条硬闸挡）随这一行走，殿上因此看得到「它判断过」。
       ...(dispatched.push === undefined ? {} : { push: dispatched.push }),
       // 手动派的那一条失败时，殿上要写「值在群里：<群名>」——群名在队列行上，不在日志里复制一份。
-      ...(dispatched.groupName === undefined ? {} : { groupName: dispatched.groupName })
+      ...(dispatched.groupName === undefined ? {} : { groupName: dispatched.groupName }),
+      // 指针里补的是哪一项、多少：殿里展开就能看出，不用再去翻队列表。
+      ...{ measure: dispatched.measure },
+      ...(dispatched.value === undefined ? {} : { value: dispatched.value })
     })
   }
+  /**
+   * **任务链的终态**（Chief 2026-12-12）：补到了 = `succeeded`，写回被拒 = `failed`；
+   * 没找到/超时/没手段这一拍不算完（任务还在重试），**不写终态**——判死了就再也看不出它还在跑。
+   * 与上面那一行尝试记录并存：任务链看生命周期，W7 看每一次试了什么。
+   */
+  if (dispatched !== undefined && input.workLog?.evidenceTask !== undefined) {
+    const finalStatus = dispatched.result === 'found' ? 'succeeded' as const
+      : dispatched.result === 'rejected' ? 'failed' as const : undefined
+    if (finalStatus !== undefined) {
+      input.workLog.evidenceTask({
+        requestKey: oxDivisionTaskKeyOf({ field: dispatched.measure, eventKey: dispatched.valueKey }),
+        status: finalStatus, step: 'final', occurredAt: new Date(nowMs).toISOString(),
+        objectKey: dispatched.valueKey
+      })
+    }
+  }
+
   /**
    * 每拍一行队列自检（不改派单行为）：下一次「为什么一条没派」不用再靠人肉比对队列。
    */
@@ -280,7 +304,9 @@ async function dispatchOne(
         input.log?.('warn', 'macro-calendar.evidence-group.groups-not-available', { objectKey: row.valueKey })
       } else {
         // 群在干活之前就建好（人进群时活还在跑），不是事后补一个空群。
-        const [created] = await attachEvidenceGroups(database, [{ valueKey: row.valueKey }],
+        // 任务身份与手动派单两侧同一拼法（`taskKey`），重放/重启落回同一条任务链。
+        const requestKey = oxDivisionTaskKeyOf({ field: row.measure, eventKey: row.valueKey })
+        const [created] = await attachEvidenceGroups(database, [{ requestKey, valueKey: row.valueKey }],
           { requestGroup: input.requestGroup, now: new Date(nowMs) })
         if (created?.state === 'created') groupName = created.groupName
       }
@@ -368,7 +394,8 @@ async function dispatchRow(
         sourceUrl: reply.sourceUrl, attemptedAt, nowMs
       })
       await settleMember('done')
-      return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'found' as const, push })
+      return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'found' as const, push,
+        value: reply.value })
     }
     // 官方值这一轮到了 → 这条不必再找（再找也不能覆盖）。其余拒写按失败重试。
     if (written.reason === 'value-present') {
