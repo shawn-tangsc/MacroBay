@@ -11,7 +11,7 @@ import type {
   ProviderState,
   SafeModelProvider
 } from './modelProviderTypes'
-import { SecretVaultError, type SecretOwnerScope, type SecretVault } from '../../secrets/secretVaultTypes'
+import { SecretVaultError, type SecretVault } from '../../secrets/secretVaultTypes'
 import {
   createSystemProviderPresets,
   isSystemProviderId as isPresetSystemProviderId
@@ -38,6 +38,19 @@ import {
 import { inferModelCapabilities, isNonChatModelId, resolveModelCapabilities } from './modelCapabilityInference'
 import { applyModelSyncPlan, isProviderPresetModel, type ModelSyncPlan } from './providerModelSync'
 import { diffRemovedEndpointProtocols } from './providerEndpointMerge'
+import { logProviderSave, readStorageRevision, type ProviderStoreOptions } from './providerStateRefresh'
+import {
+  ProviderCurrentFormatPolicy,
+  ProviderGenerationCutoverPolicy,
+  ProviderOrphanJournalOverCapacityPolicy,
+  ProviderOrphanJournalPolicy,
+  ProviderReadinessPolicy,
+  ProviderRendererSafeViewPolicy,
+  ProviderSecretCiphertextPresencePolicy,
+  ProviderSecretMetadataPolicy,
+  ProviderSecretRotationPolicy,
+  ProviderVaultUnavailablePolicy
+} from './providerStorePolicies'
 
 export type ProviderStorageWriteOptions = {
   /** PLAT-78：与状态同一次写入的元数据（SQLite 实现会在**同一个事务**里落库）。 */
@@ -49,7 +62,18 @@ export type ProviderStorage = {
   write: (state: PersistedProviderState, options?: ProviderStorageWriteOptions) => Promise<void>
   /** PLAT-78：读取持久化元数据（如预设版本号）；没有实现 ⇒ 视为"无版本记录"。 */
   readMeta?: (key: string) => Promise<unknown>
+  /**
+   * 「库被本进程之外的写入方改过没有」的判定（用户 2026-12-11：改了模型就不该重启）。
+   *
+   * 返回值变化 ⇒ 内存里那份作废，下一次读取重读存储。SQLite 实现用 `pragma data_version`：
+   * 它只反映**其它连接**的提交，本进程自己的写入不触发，所以常规保存不会多读一次。
+   *
+   * 不实现 ⇒ 保持原状（只认本进程的写入），不会因为"判定不了"而反复重读。
+   */
+  revision?: () => Promise<string>
 }
+
+export type { ProviderStoreLog, ProviderStoreOptions } from './providerStateRefresh'
 
 /** PLAT-78：预设版本号在 `model_provider_meta` 里的键。 */
 export const ProviderPresetVersionMetaKey = 'preset_version'
@@ -67,75 +91,11 @@ export class ProviderSecretError extends Error {
   }
 }
 
-export const ProviderSecretMetadataPolicy = {
-  owner: {
-    ownerType: 'platform',
-    ownerId: 'ai-providers',
-    namespace: 'api-key'
-  } satisfies SecretOwnerScope,
-  migrationState: 'vault-backed',
-  storageVersion: 1
-} as const
-
-export const ProviderSecretRotationPolicy = {
-  generationPrefix: 'generation-',
-  firstGeneration: 1
-} as const
-
-export const ProviderGenerationCutoverPolicy = {
-  owner: 'platform/ai/providers',
-  mutation: 'single-store-queue',
-  failure: 'keep-last-committed-metadata'
-} as const
-
-export const ProviderOrphanJournalPolicy = {
-  owner: 'platform/ai/providers',
-  source: 'provider metadata secretOrphans',
-  field: 'secretOrphans',
-  maxEntries: 32,
-  failure: 'reject-secret-changing-mutation-and-retain-records',
-  testBoundary: 'providerStore orphan recovery and capacity tests'
-} as const
-
-export const ProviderOrphanJournalOverCapacityPolicy = {
-  owner: 'platform/ai/providers',
-  source: 'historical owner-scoped provider secret orphan journal',
-  default: 'attempt one fixed cleanup batch before allowing secret-changing mutations',
-  failure: 'provider-secret-orphan-journal-full',
-  testBoundary: 'providerStore historical orphan recovery tests'
-} as const
-
-export const ProviderVaultUnavailablePolicy = {
-  errorCode: 'provider-secret-vault-unavailable'
-} as const
-
-export const ProviderSecretCiphertextPresencePolicy = {
-  owner: 'platform/ai/providers',
-  source: 'vault.exists for each persisted provider ref',
-  failure: 'mark-only-that-provider-unavailable-without-decrypting-or-validating',
-  testBoundary: 'providerStore ciphertext presence listing tests'
-} as const
-
-export const ProviderCurrentFormatPolicy = {
-  owner: 'platform/ai/providers',
-  source: 'persisted provider metadata load',
-  default: 'ignore plaintext apiKey fields and retain only vault-backed metadata',
-  failure: 'unconfigured without vault access',
-  testBoundary: 'providerStore legacy fixture no-vault-I/O tests',
-  retainsVaultMetadata(provider: Pick<ModelProvider, 'apiKeyRef'>): boolean {
-    return Boolean(provider.apiKeyRef)
-  }
-} as const
-
-export const ProviderRendererSafeViewPolicy = {
-  withheldFields: ['apiKey', 'apiKeyRef', 'apiKeyAvailability', 'apiKeyMigrationState', 'apiKeyStorageVersion']
-} as const
-
-export const ProviderReadinessPolicy = {
-  isReady(input: { enabled: boolean; baseUrl: string; hasVaultBackedKey: boolean }): boolean {
-    return Boolean(input.enabled && input.baseUrl.trim() && input.hasVaultBackedKey)
-  }
-} as const
+/**
+ * 策略常量（凭据命名空间、孤儿日志容量、就绪判据…）拆到 `providerStorePolicies.ts`：纯声明，
+ * 与这里的实现无关。在这里重新导出，调用方的引用路径不变。
+ */
+export * from './providerStorePolicies'
 
 export const ProviderSecretPreviewPolicy = {
   isSafePreview(value: string): boolean {
@@ -573,8 +533,15 @@ export function setDefaultChatModel(state: ProviderState, providerId: string, mo
   })
 }
 
-export function createProviderStore(storage?: ProviderStorage, vault?: SecretVault): ProviderStore {
+export function createProviderStore(
+  storage?: ProviderStorage,
+  vault?: SecretVault,
+  options: ProviderStoreOptions = {}
+): ProviderStore {
+  const log = options.log
   let state: ProviderState | null = null
+  /** 上一次读进内存时存储的 revision；`undefined` = 这份存储没有能力判定（保持只认本进程写入）。 */
+  let stateRevision: string | undefined
   let secretOrphans: ProviderSecretOrphan[] = []
   let orphanJournalOverCapacity = false
   let mutationQueue = Promise.resolve()
@@ -598,12 +565,21 @@ export function createProviderStore(storage?: ProviderStorage, vault?: SecretVau
   }
 
   async function load(): Promise<ProviderState> {
-    if (state) return state
+    if (state) {
+      const revision = await readStorageRevision(storage)
+      if (revision === undefined || revision === stateRevision) return state
+      // 库被本进程之外的写入方改了（手改库、另一个连接）：内存那份作废，下面按存储重读。
+      state = null
+      loading = null
+      log?.('provider.store.reload', { reason: 'storage-changed' })
+    }
     if (!loading) loading = loadInitial().catch((error) => {
       loading = null
       throw error
     })
-    return loading
+    const loaded = await loading
+    stateRevision = (await readStorageRevision(storage)) ?? stateRevision
+    return loaded
   }
 
   async function loadInitial(): Promise<ProviderState> {
@@ -644,8 +620,11 @@ export function createProviderStore(storage?: ProviderStorage, vault?: SecretVau
   }
 
   async function save(nextState: ProviderState): Promise<ProviderState> {
+    const previous = state
     await writeMetadata(nextState)
     state = nextState
+    stateRevision = (await readStorageRevision(storage)) ?? stateRevision
+    logProviderSave(log, previous, nextState)
     return nextState
   }
 

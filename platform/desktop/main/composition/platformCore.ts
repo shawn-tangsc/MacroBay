@@ -100,7 +100,9 @@ const providerSecretVault = createElectronSecretVault({
 // 代码不再读取、不删除、不改名 —— 原样留在磁盘上作为用户的备份（用户按需自行清理）。
 const providerStore = createProviderStore(
   createProviderSqliteStorage({ path: join(userDataPath, 'platform', 'model-providers.sqlite') }),
-  providerSecretVault
+  providerSecretVault,
+  // 配置变更与内存重读各一行（用户 2026-12-11）：能看出改了哪家、地址是哪个 host，密钥不进日志。
+  { log: (event, fields) => appLog.log('info', event, fields === undefined ? {} : { ...fields }) }
 )
 appLog.log('info', 'app.start', { version: appVersion, platform })
 if (writableTempDirectory.redirected) {
