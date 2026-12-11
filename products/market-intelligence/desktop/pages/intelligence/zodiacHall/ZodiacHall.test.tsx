@@ -112,6 +112,24 @@ describe('回报维度只认 12 只主人：小弟记录以主人名义出现', 
   })
 })
 
+describe('殿里没有「丑牛事业部」（设计稿没有这块，2026-12-11 用户指出）', () => {
+  it('不渲染事业部分组；丑牛记录按日期卡片、以「丑牛」名义出现', () => {
+    const ox = {
+      seq: 3, workKey: 'run:ox', revision: 1, actorKey: 'zodiac-ox' as const, moduleId: null,
+      eventKind: 'ai-action' as const, status: 'succeeded' as const, titleKey: HALL_TEXT_KEYS.title,
+      titleParams: {}, occurredAt: '2026-12-10T08:00:00.000Z', recordedAt: '2026-12-10T08:00:00.000Z',
+      bodyState: 'ok' as const, detailRef: {}, recordCount: 1
+    }
+    const view = render(idle({ items: [ox] }))
+    expect(view.textContent).not.toContain('丑牛事业部')
+    expect(view.querySelector('[data-division="ox"]')).toBeNull()
+    const card = view.querySelector('li[data-actor="zodiac-ox"] .zodiac-hall__card')
+    expect(card, '丑牛记录没有按主人出现在卡片里').not.toBeNull()
+    expect(card!.textContent).toContain('丑牛')
+    expect(card!.textContent).not.toMatch(/actual|consensus|待命/)
+  })
+})
+
 describe('12 格状态文字：今天 HH:MM、非今天 MM-DD，不写「最近」', () => {
   it('今天 → HH:MM；不是今天 → MM-DD；渲染结果里没有「最近」', () => {
     const nowIso = new Date().toISOString()
@@ -235,141 +253,6 @@ describe('十二生肖殿视图（真文案）', () => {
 })
 
 
-describe('丑牛事业部（用户 2026-12-10：丑牛的一切只在组里）', () => {
-  const action = (workKey: string, actorKey: WorkLogListItem['actorKey'], seq: number) => ({
-    seq, workKey, revision: 1, actorKey, moduleId: null, eventKind: 'ai-action' as const,
-    status: 'succeeded' as const, titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction',
-    titleParams: {}, occurredAt: '2026-12-10T08:00:00.000Z', recordedAt: '2026-12-10T08:00:00.000Z',
-    bodyState: 'ok' as const, detailRef: {}
-  })
-  const ox = [
-    action('broadcast:a', 'zodiac-ox', 4),
-    action('run:b', 'zodiac-ox', 3),
-    action('web-backfill:c', 'zodiac-ox', 2)
-  ]
-  const rabbit = action('briefing:d', 'zodiac-rabbit', 1)
-
-  it('卡片第三行用 list 读口的 recordCount / ruleTrigger，不拿 revision 冒充条数', () => {
-    const withMeta = { ...action('run:meta', 'zodiac-rabbit', 9), recordCount: 3, ruleTrigger: '恐惧贪婪越线' }
-    const view = render(idle({ items: [withMeta] }))
-    const text = view.textContent ?? ''
-    expect(text).toContain('3 条记录')
-    expect(text).toContain('触发规则：恐惧贪婪越线')
-    expect(text).not.toContain('9 条记录')
-    // 没有字段就不画（不编数字）
-    const bare = render(idle({ items: [action('run:bare', 'zodiac-rabbit', 9)] }))
-    expect(bare.querySelector('.zodiac-hall__card-foot'), '没有字段却画了第三行').toBeNull()
-  })
-
-  it('列表只有卡片形态：任何 .zodiac-hall__row 都必须带 card 类（旧平铺行再出现即红）', () => {
-    const view = render(idle({ items: [...ox, rabbit] }))
-    const rows = [...view.querySelectorAll('.zodiac-hall__row')]
-    expect(rows.length).toBeGreaterThan(0)
-    for (const row of rows) {
-      expect(row.classList.contains('zodiac-hall__card'), '旧平铺行还在渲染').toBe(true)
-    }
-    // 外层是日期分组的卡片（这条记录属于 2026-12-10）。
-    expect(view.querySelectorAll('.zodiac-hall__day')).toHaveLength(1)
-    expect(view.querySelector('.zodiac-hall__day-title')?.textContent).toBe('2026-12-10')
-  })
-
-  it('收进组内的三条丑牛动作一条都不留在外层，别的生肖只在外层', () => {
-    const view = render(idle({ items: [...ox, rabbit] }))
-    const division = view.querySelector('[data-division="ox"]')
-    expect(division).not.toBeNull()
-    expect(division!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivision))
-    const inner = [...division!.querySelectorAll('.zodiac-hall__division-actions li')]
-    expect(inner.map((row) => row.getAttribute('data-actor'))).toEqual(['zodiac-ox', 'zodiac-ox', 'zodiac-ox'])
-    const outer = [...view.querySelectorAll('.zodiac-hall__list li')]
-    expect(outer.map((row) => row.getAttribute('data-actor'))).toEqual(['zodiac-rabbit'])
-    // 同一行不许两处都出现。
-    expect(view.querySelectorAll('.zodiac-hall__row').length).toBe(4)
-  })
-
-  it('组长是丑牛；小弟条目有名字、职责、状态、最近动作，并按状态排序', () => {
-    const view = render(idle({ items: [...ox, rabbit] }), {
-      divisionMembers: [
-        createOxDivisionMember({ memberId: 'm-idle', name: '取证员甲', duty: '补共识', createdAt, status: 'idle' }),
-        createOxDivisionMember({ memberId: 'm-working', name: '取证员乙', duty: '补时刻', createdAt, status: 'working',
-          lastActionAt: '2026-12-10T09:00:00.000Z', lastActionKey: oxDivisionLastActionKeys.done }),
-        createOxDivisionMember({ memberId: 'm-done', name: '取证员丙', duty: '补官网', createdAt, status: 'done',
-          lastActionAt: '2026-12-10T07:00:00.000Z' })
-      ]
-    })
-    const division = view.querySelector('[data-division="ox"]')!
-    expect(division.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionLead))
-    expect(division.textContent).toContain('丑牛')
-    const members = [...division.querySelectorAll('.zodiac-hall__member')]
-    expect(members.map((row) => row.getAttribute('data-member'))).toEqual(['m-working', 'm-idle', 'm-done'])
-    expect(members[0]!.textContent).toContain('取证员乙')
-    expect(members[0]!.textContent).toContain('补时刻')
-    expect(members[0]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusWorking))
-    expect(members[0]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionLastAction))
-    expect(members[1]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusIdle))
-    expect(members[2]!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusDone))
-  })
-
-  it('④ 已归档的小弟收进「已归档」折叠区、灰行显示，不是删掉（改成删除即红）', () => {
-    const view = render(idle({ items: [rabbit] }), {
-      divisionMembers: [
-        createOxDivisionMember({ memberId: 'm-live', name: '在用的', duty: '补时刻', createdAt }),
-        createOxDivisionMember({ memberId: 'm-old', name: '归档的', duty: '补共识', createdAt,
-          status: 'archived', archivedAt: '2026-12-10T01:00:00.000Z',
-          lastActionAt: '2026-11-01T01:00:00.000Z' })
-      ]
-    })
-    const division = view.querySelector('[data-division="ox"]')!
-    // 在用的那条还在小弟列表里；归档的那条不在「在用」列表。
-    const liveMembers = [...division.querySelectorAll('.zodiac-hall__member')]
-      .filter((row) => !row.classList.contains('zodiac-hall__member--archived'))
-    expect(liveMembers.map((row) => row.getAttribute('data-member'))).toEqual(['m-live'])
-    // 归档区存在、标题走文案键、行是灰的（样式钩子），而且**还在 DOM 里**。
-    const archived = division.querySelector('[data-archived="ox"]')
-    expect(archived).not.toBeNull()
-    expect(archived!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionArchived, { count: 1 }).split(' · ')[0]!)
-    const row = archived!.querySelector('.zodiac-hall__member--archived')
-    expect(row).not.toBeNull()
-    expect(row!.getAttribute('data-member')).toBe('m-old')
-    expect(row!.textContent).toContain('归档的')
-    expect(row!.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusArchived))
-    // 小组里没有归档条目时整块不渲染（不铺空态）。
-    const noArchive = render(idle({ items: [rabbit] }), { divisionMembers: [liveMembers.length ? createOxDivisionMember({ memberId: 'm-live', name: '在用的', duty: '补时刻', createdAt }) : createOxDivisionMember({ memberId: 'm-x', name: 'x', duty: 'y', createdAt })] })
-    expect(noArchive.querySelector('[data-archived="ox"]')).toBeNull()
-  })
-
-  it('组里当天空了就写一行「今天没有动作」，没有小弟写「还没有小弟」', () => {
-    const view = render(idle({ items: [rabbit] }))
-    const division = view.querySelector('[data-division="ox"]')!
-    expect(division.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionNoActions))
-    expect(division.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionNoMembers))
-  })
-
-  it('已放弃的小弟有自己的状态词，不混成「待命」', () => {
-    const view = render(idle({ items: [rabbit] }), {
-      divisionMembers: [createOxDivisionMember({ memberId: 'm-gave-up', name: '放弃的', duty: '补共识', createdAt,
-        status: 'abandoned', attempts: 6, lastActionKey: oxDivisionLastActionKeys.gaveUp,
-        lastActionParams: { attempts: 6 }, lastActionAt: '2026-12-10T09:00:00.000Z' })]
-    })
-    const row = view.querySelector('[data-member="m-gave-up"]')!
-    expect(row.textContent).toContain(t(HALL_TEXT_KEYS.oxDivisionStatusAbandoned))
-    expect(row.textContent).toContain(t(oxDivisionLastActionKeys.gaveUp, { attempts: 6 }))
-  })
-
-  it('组收起后外层仍不残留丑牛的行', () => {
-    const view = render(idle({ items: [...ox, rabbit] }))
-    const header = view.querySelector('[data-division="ox"] .ant-collapse-header') as HTMLElement | null
-    expect(header).not.toBeNull()
-    act(() => header!.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    expect(header!.getAttribute('aria-expanded')).toBe('false')
-    const outer = [...view.querySelectorAll('.zodiac-hall__list li')]
-    expect(outer.map((row) => row.getAttribute('data-actor'))).toEqual(['zodiac-rabbit'])
-  })
-})
-
-/**
- * 殿那一行的正文（用户 2026-12-11）：解读出稿的行展开要能看到那段解读。
- * 正文从明细表读回来（`detail.body`），日志里只有指针——所以这里只钉「给了就画、没给就不画」。
- */
 describe('殿抽屉：解读那一行能读到正文', () => {
   const item = (over: Partial<WorkLogListItem> = {}): WorkLogListItem => ({
     seq: 1, workKey: 'interpretation:E.RELEASE.2026-M11', revision: 1, actorKey: 'zodiac-ox',

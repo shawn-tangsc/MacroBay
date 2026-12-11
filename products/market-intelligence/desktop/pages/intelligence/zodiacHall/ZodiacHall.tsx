@@ -12,7 +12,6 @@ import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
-import { splitHallRows } from './zodiacHallDivision'
 import { actorAvatarOf } from './avatars'
 import './zodiacHall.css'
 
@@ -183,9 +182,8 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
     const owner = ownerOfActor(item.actorKey)
     return owner === item.actorKey ? item : { ...item, actorKey: owner as typeof item.actorKey }
   })
-  const split = splitHallRows(ownedItems, props.divisionMembers ?? [])
+
   const membersState = props.divisionMembersState ?? 'ready'
-  const [divisionOpen, setDivisionOpen] = useState(true)
   /** 收起态存本地设置（不进 IPC、不写库）；只改 12 格是否渲染。 */
   const [collapsed, setCollapsed] = useState(() => {
     try { return globalThis.localStorage?.getItem('zodiacHall.collapsed') === '1' } catch { return false }
@@ -196,9 +194,6 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
       return !previous
     })
   }
-  /** 已归档的默认收起：组里还看得到，但不占「在用」的位置（判据④：折叠灰行，不是删）。 */
-  const [archivedOpen, setArchivedOpen] = useState(false)
-  const leadRole = agentRoles.find((entry) => entry.agentId === OX_DIVISION_LEAD_AGENT_ID)
 
   return (
     <section className="zodiac-hall" aria-label={set(HALL_TEXT_KEYS.title)}>
@@ -282,111 +277,6 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
         </div>
       ) : null}
 
-      {/*
-        「丑牛事业部」是**容器**：组长是丑牛，它的小弟按条目列在组内，丑牛的动作记录也挂在这里。
-        外层列表只放别的生肖——用户原话「不要乱七八糟的散落在外面」。
-      */}
-      <div className="zodiac-hall__division-wrap" data-division="ox">
-        <CollapsibleGroup
-          maxBodyHeight={null}
-          metaText={set(HALL_TEXT_KEYS.records, { count: split.division.items.length })}
-          onOpenChange={setDivisionOpen}
-          open={divisionOpen}
-          resolveText={set}
-          titleKey={HALL_TEXT_KEYS.oxDivision}
-        >
-          <div className="zodiac-hall__division-lead" data-role="lead">
-            <span className="zodiac-hall__division-lead-avatar" aria-hidden="true">{leadRole?.emoji ?? ''}</span>
-            <span className="zodiac-hall__division-lead-name">{leadRole?.title ?? OX_DIVISION_LEAD_AGENT_ID}</span>
-            <span className="zodiac-hall__division-lead-label">{set(HALL_TEXT_KEYS.oxDivisionLead)}</span>
-          </div>
-          {split.division.items.length === 0
-            ? <p className="zodiac-hall__division-empty">{set(HALL_TEXT_KEYS.oxDivisionNoActions)}</p>
-            : <ol className="zodiac-hall__division-actions">
-              {split.division.items.map((item) => {
-                const role = agentRoles.find((entry) => entry.agentId === item.actorKey)
-                const avatar = actorAvatarOf(item.actorKey)
-                const records = item.recordCount ?? null
-                const ruleTrigger = item.ruleTrigger ?? null
-                const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
-                return (
-                  <li key={item.workKey} data-actor={item.actorKey}>
-                    <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
-                      <span className="zodiac-hall__card-head">
-                        <span className="zodiac-hall__card-avatar" aria-hidden="true">{avatar === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={avatar} />}</span>
-                        <span className="zodiac-hall__card-who">{role?.title ?? item.actorKey}</span>
-                        <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
-                        <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
-                      </span>
-                      <span className="zodiac-hall__card-summary">{set(item.titleKey, item.titleParams as Record<string, string | number>)}</span>
-                      {records === null && !reconciled && ruleTrigger === null ? null : (
-                        <span className="zodiac-hall__card-foot">
-                          {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
-                          {ruleTrigger === null ? null : set(HALL_TEXT_KEYS.ruleTrigger, { rule: ruleTrigger })}
-                          {reconciled ? <span className="zodiac-hall__row-reconciled">{set(HALL_TEXT_KEYS.reconciled)}</span> : null}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>}
-          {membersState === 'error'
-            ? <p className="zodiac-hall__division-empty" data-members-state="unreadable">{set(HALL_TEXT_KEYS.oxDivisionMembersUnreadable)}</p>
-            : membersState === 'loading'
-              ? null
-              : split.division.members.length === 0
-                ? <p className="zodiac-hall__division-empty">{set(HALL_TEXT_KEYS.oxDivisionNoMembers)}</p>
-                : <ol className="zodiac-hall__members">
-                {split.division.members.map((member) => (
-                  <li key={member.memberId} className="zodiac-hall__member" data-member={member.memberId} data-status={member.status}>
-                    <span className="zodiac-hall__member-name">{member.name}</span>
-                    <span className="zodiac-hall__member-duty">{member.duty}</span>
-                    <StatusPill tone={memberTone(member.status)} labelKey={memberStatusKey(member.status)} resolveText={set} />
-                    {member.lastActionAt === undefined ? null : (
-                      <span className="zodiac-hall__member-last">
-                        {set(HALL_TEXT_KEYS.oxDivisionLastAction)} · {props.timeOf(member.lastActionAt)}
-                        {member.lastActionKey === undefined ? '' : ` · ${set(member.lastActionKey, member.lastActionParams)}`}
-                      </span>
-                    )}
-                  </li>
-                ))}
-                </ol>}
-          {/*
-            已归档区（用户 2026-12-10 判据④）：30 天没动作的小弟收进这个折叠区，灰行显示、**不删**。
-            默认收起；没有归档的整块不渲染（不铺空态）。
-          */}
-          {membersState !== 'ready' || split.division.archivedMembers.length === 0 ? null : (
-            <div className="zodiac-hall__division-archived" data-archived="ox">
-              <CollapsibleGroup
-                maxBodyHeight={null}
-                metaText={set(HALL_TEXT_KEYS.records, { count: split.division.archivedMembers.length })}
-                onOpenChange={setArchivedOpen}
-                open={archivedOpen}
-                resolveText={set}
-                titleKey={HALL_TEXT_KEYS.oxDivisionArchived}
-              >
-                <ol className="zodiac-hall__members">
-                  {split.division.archivedMembers.map((member) => (
-                    <li key={member.memberId} className="zodiac-hall__member zodiac-hall__member--archived"
-                      data-member={member.memberId} data-status={member.status}>
-                      <span className="zodiac-hall__member-name">{member.name}</span>
-                      <span className="zodiac-hall__member-duty">{member.duty}</span>
-                      <StatusPill tone={memberTone(member.status)} labelKey={memberStatusKey(member.status)} resolveText={set} />
-                      {member.lastActionAt === undefined ? null : (
-                        <span className="zodiac-hall__member-last">
-                          {set(HALL_TEXT_KEYS.oxDivisionLastAction)} · {props.timeOf(member.lastActionAt)}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </CollapsibleGroup>
-            </div>
-          )}
-        </CollapsibleGroup>
-      </div>
-
       {feed.items.length === 0 ? (
         feed.status === 'error'
           ? <StateView
@@ -397,11 +287,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
           : feed.status === 'ready'
             ? <StateView state="empty" reasonCode="not-yet" />
             : <StateView state="loading" />
-      ) : split.outer.length === 0 ? null : (
+      ) : ownedItems.length === 0 ? null : (
         (() => {
           const dateOf = props.dateOf ?? ((iso: string) => iso.slice(0, 10))
-          const groups: Array<{ day: string; items: Array<(typeof split.outer)[number]> }> = []
-          for (const item of split.outer) {
+          const groups: Array<{ day: string; items: Array<(typeof ownedItems)[number]> }> = []
+          for (const item of ownedItems) {
             const day = dateOf(item.occurredAt)
             const group = groups.find((entry) => entry.day === day)
             if (group === undefined) groups.push({ day, items: [item] })
