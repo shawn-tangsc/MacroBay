@@ -31,6 +31,8 @@ export type AskBotFailureCode =
   | 'caller-context-missing'
   /** 同一串派活里再派一层：拒绝（防 A→B→C 的环把额度烧光）。 */
   | 'chain-too-deep'
+  /** 成稿类派活取不到被引用原文：不派，回读者一句可操作的话。 */
+  | 'material-missing'
 
 export type AskBotFailure = Readonly<{ code: AskBotFailureCode; text: string }>
 
@@ -73,6 +75,8 @@ export function askBotFailureText(code: AskBotFailureCode, input: {
     }
     case 'caller-context-missing':
       return '这次没能把结果发回来：找不到它来自哪个对话。'
+    case 'material-missing':
+      return '这一条没有可用的原文，要我按哪条写？'
     case 'chain-too-deep':
       // 给模型看：说清为什么不能往下派，别让它换一种说法再试。
       return '这一单没有派出去：它就在一次派活的处理中，不能再往下派一层。直接自己答，或把结果交回交办者。'

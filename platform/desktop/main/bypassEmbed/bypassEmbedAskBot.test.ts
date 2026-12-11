@@ -43,6 +43,8 @@ function harness(options: {
   exists?: (botId: string) => boolean
   inFlightTurns?: () => number
   syncWindowMs?: number
+  /** 成稿类派活的素材（workflow=post 现在必须先有素材才派）。 */
+  material?: { text: string; title?: string; sourceAgentName?: string; sentAt?: string; lookup: 'push-record' | 'not-recorded' | 'missing' } | null
 } = {}) {
   const records: Array<Record<string, unknown>> = []
   const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
@@ -55,6 +57,7 @@ function harness(options: {
     invoke: invoke as never,
     ...(options.deliverAsync === undefined ? {} : { deliverAsync: options.deliverAsync }),
     callerContext: () => (options.caller === undefined ? { sessionId: 'session-chief', dispatchId: 'd-1' } : options.caller),
+    readChannelMaterial: () => (options.material === undefined ? { text: '被引用的推送正文', lookup: 'push-record' as const } : options.material),
     record: (entry) => { records.push(entry) },
     log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) },
     now: () => clock,

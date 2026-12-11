@@ -40,6 +40,8 @@ import { sameNameCandidates } from './bypassEmbedAskBotCandidates'
 import { makeAsk, makeAskOther, makeAskWithStatus, type AskBotAskStatus, type AskOtherGoal, type AskOtherResult, type AskOnceWithStatus } from './askBotCrossAsk'
 import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedAskBotTargets'
 import { createAskBotChain, traceAskBotCaller, traceAskBotDeliver } from './bypassEmbedAskBotChain'
+import { buildAskBotPostGoal } from './bypassEmbedAskBotMaterial'
+import { currentChannelTurnMaterial, type ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
 
 export type { AskBotFailure, AskBotFailureCode }
 export { askBotFailureText }
@@ -185,6 +187,8 @@ export function createAskBot(deps: {
   }) => Promise<{ ok: true } | { ok: false; code: string }>
   /** 发起这次调用的会话上下文（频道回合）；拿不到就不许猜。 */
   callerContext?: (requestKey: string) => Readonly<{ sessionId?: string; dispatchId?: string }> | null
+  /** 本轮被引用推送的素材（生产默认读在飞回合登记；测试可注入）。 */
+  readChannelMaterial?: () => ChannelTurnMaterial | null
   /** 那一刻有多少在飞的频道回合（只给诊断日志用；不传就不记这个数）。 */
   inFlightTurnCount?: () => number
   record?: (entry: AskBotAccounting) => void
@@ -237,8 +241,8 @@ export function createAskBot(deps: {
     workflow?: string
     requestKey?: string
   }, depth = 0): Promise<AskBotOutcome> {
-    const goal = input.goal.trim()
-    if (goal.length > ASK_BOT_GOAL_LIMIT) {
+    const baseGoal = input.goal.trim()
+    if (baseGoal.length > ASK_BOT_GOAL_LIMIT) {
       return { ok: false, failure: { code: 'goal-too-long', text: askBotFailureText('goal-too-long') } }
     }
     // 没给 workflow = 普通提问（问一句拿回正文）；给了就必须是注册过的，不回落。
@@ -253,6 +257,17 @@ export function createAskBot(deps: {
           text: askBotFailureText('workflow-unknown', { requested: input.workflow, workflows: names })
         }
       }
+    }
+    // 成稿类（workflow=post）：素材由平台拼；本轮没有可用的被引用原文就不派（不把编的压力推给巳蛇）。
+    // 这是“派之前”的判断，不扫 goal 内容（不撞“不卡模型输出”红线）。
+    let goal = baseGoal
+    if (input.workflow === 'post') {
+      const material = (deps.readChannelMaterial ?? currentChannelTurnMaterial)()
+      if (material === null || material.text.trim() === '') {
+        deps.log?.('ask-bot-material-missing', { requestKey: input.requestKey, target: input.botName })
+        return { ok: false, failure: { code: 'material-missing', text: askBotFailureText('material-missing') } }
+      }
+      goal = buildAskBotPostGoal(baseGoal, material, ASK_BOT_GOAL_LIMIT)
     }
     const resolution = resolveAskBotTarget({
       botName: input.botName,
