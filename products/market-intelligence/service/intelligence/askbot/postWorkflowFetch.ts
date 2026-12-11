@@ -2,7 +2,7 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import {
-  DRAFT_POLL_WAIT_TOKEN, NUDGE_ATTEMPTS, draftPollQuestion, nudgeQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker,
+  DRAFT_POLL_WAIT_TOKEN, NUDGE_ATTEMPTS, draftPollQuestion, nudgeQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, reviewPassedIn,
   parsePublishFailure, parsePublished, publishPollQuestion
 } from './postWorkflowPrompts'
 
@@ -42,6 +42,8 @@ export type DraftPollOutcome = Readonly<{
   attempts: number
   /** 群里有没有任何一个角色说过话：一直都没有 → 是「群里没动静」，不是取稿坏了。 */
   published?: boolean
+  /** 轮询期间群里出现过「过」没有（审稿闸证据；只用于留痕，不拦结果）。 */
+  reviewPassed: boolean
   /** 催了几次（最多 2 次；催办不占轮询上限）。 */
   nudges: number
   publishFailure?: string
@@ -81,6 +83,7 @@ export async function pollForDraft(input: Readonly<{
   let published = false
   let publishFailure: string | undefined
   let nudges = 0
+  let reviewPassed = input.initialText === undefined ? false : reviewPassedIn(input.initialText)
 
   const finish = (draft?: string): DraftPollOutcome => {
     const refusal = conclusion !== undefined && conclusion.startsWith('驳回：')
@@ -93,6 +96,7 @@ export async function pollForDraft(input: Readonly<{
       lastText,
       attempts,
       nudges,
+      reviewPassed,
       sawSpeaker: lastSpeaker !== undefined,
       revisionRounds,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
@@ -125,6 +129,7 @@ export async function pollForDraft(input: Readonly<{
       continue
     }
     lastText = replied.text
+    reviewPassed = reviewPassed || reviewPassedIn(lastText)
     lastSpeaker = parseLastSpeaker(lastText) ?? lastSpeaker
     conclusion = parseGroupConclusion(lastText) ?? conclusion
     if (input.mode === 'publish') {

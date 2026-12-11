@@ -497,7 +497,9 @@ describe('群回执与开场', () => {
     expect(GROUP_NOTICE).toContain('本群只为这一单')
     // 群里只有 @ 才会把人叫起来：公告与开场都必须写死交接。
     expect(GROUP_NOTICE).toContain('每完成一步，必须在群里 @ 下一位接手的人')
-    expect(groupName.startsWith('写帖·')).toBe(true)
+    expect(groupName.startsWith('发稿·')).toBe(true)
+    // 旧前缀「写帖·」不许再出现在新群名里（2026-12-12 用户改叫「发稿」）。
+    expect(groupName).not.toContain('写帖·')
     expect(groupName).toContain('量子偷币')
     for (const fragment of ['liuyao', 'post', '-2026']) expect(groupName).not.toContain(fragment)
   })
@@ -607,7 +609,7 @@ describe('一帖一群：一个单号一个群，不碰别人的群、不碰旧�
     const created = groupOpsOf(run.askedOther, '请建一个群聊')
     expect(created).toHaveLength(1)
     const newName = /群名「([^」]+)」/u.exec(created[0]!)![1]
-    expect(newName.startsWith('写帖·')).toBe(true)
+    expect(newName.startsWith('发稿·')).toBe(true)
     // 记录跟着换到新群（旧群不进任何新请求）。
     expect(board.getPost('liuyao-post-1')!.groupName).toBe(newName)
   })
@@ -897,5 +899,46 @@ describe('催办：不能干等，也不能等不到就判死（2026-12-12）', 
     expect(run.delivered).toHaveLength(0)
     expect(run.askedOther.filter((entry) => isNudge(entry.goal))).toHaveLength(2)
     expect(run.reported[0]!.detail).toContain('催了两次没人动')
+  })
+})
+
+describe('审稿闸的证据：没「过」就发要留 warn（2026-12-12 真机没审直发）', () => {
+  const runWith = async (reply: string) => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('发出去了吗')) return { ok: true, text: reply, status: 'ok' }
+      return { ok: false, code: 'timeout' }
+    })
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(String(line)) }) as never
+    try {
+      await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    } finally {
+      console.warn = original
+    }
+    return { warns, run }
+  }
+
+  it('开场写死审稿闸：有「过」才允许调发布工具', () => {
+    const goal = buildGroupKickoffRequestGoal({ groupName: 'x', material: 'y' })
+    expect(goal).toContain('群里说出「过」才能调发布工具')
+    expect(goal).toContain('没有「过」不许发')
+    expect(GROUP_NOTICE).toContain('没有「过」这个字，不许调用发布工具')
+  })
+
+  it('已发出但群里没出现过「过」：记 published-without-review，不改结果', async () => {
+    const { warns } = await runWith('PUBLISHED:ok')
+    expect(warns.join('\n')).toContain('published-without-review')
+  })
+
+  it('发之前群里说过「过」：不记这条 warn', async () => {
+    const { warns } = await runWith('审：过\nPUBLISHED:ok')
+    expect(warns.join('\n')).not.toContain('published-without-review')
   })
 })

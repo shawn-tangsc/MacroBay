@@ -173,6 +173,14 @@ export function nudgeQuestion(groupName: string): string {
   ].join('\n')
 }
 
+/**
+ * 群里出现过「过」没有（审稿闸的证据，2026-12-12 真机：巳蛇没审就直发）。
+ * 只认整行「过」或「审：过」——「不过」「过一会儿」都不算，避免把否定当通过。
+ */
+export function reviewPassedIn(text: string): boolean {
+  return /(^|\n)\s*(审[:：])?\s*过\s*$/mu.test(text)
+}
+
 export function parsePublished(text: string): boolean {
   return /(^|\n)\s*PUBLISHED:ok/u.test(text)
 }

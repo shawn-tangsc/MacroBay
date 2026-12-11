@@ -338,6 +338,12 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('审稿别把它数成第六段')
     expect(write).toContain('不许升华、不许总结全文')
     expect(write).toContain('标题与首句分工不同')
+    // 2026-12-12：发布前必过的六问放技能最前面，与群公告同一份（同一字符串，别处只引用）。
+    expect(write).toContain('发稿前必过的六问')
+    expect(write).toContain('七条全过才允许调 publish_channel_post。')
+    expect(write).toContain('把研判换个说法发出去，等于没写')
+    expect(write).toContain('说「你自己说了算」算不合格')
+    expect(write.indexOf('发稿前必过的六问')).toBeLessThan(write.indexOf('三条铁律'))
     // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
     expect(write).toContain('不引入任何禁词表')
     expect(write).toContain('R1–R132')

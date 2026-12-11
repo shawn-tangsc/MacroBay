@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 
 import {
-  GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
+  GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
   buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
   parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, planGroupName
 } from './publishGroupRequest'
@@ -31,7 +31,7 @@ describe('一帖一群：请求与回执', () => {
 
   it('群名只写「这单在写什么」：中文标题取前 12 字＋时分，纯英文/无标题用时分兜底', () => {
     const chinese = buildGroupName({ materialTitle: '矿企抛售 75,941 枚 BTC，价格跌了', now: Date.parse('2026-12-11T14:15:00Z') })
-    expect(chinese.startsWith('写帖·')).toBe(true)
+    expect(chinese.startsWith('发稿·')).toBe(true)
     expect(chinese).toContain('矿企抛售')
     for (const fragment of ['liuyao', 'post', '-2026']) expect(chinese).not.toContain(fragment)
     // 时分是这一单的身份：同题材两单不许同名（2026-12-12 用户发现「一帖一群」破了）。
@@ -39,13 +39,13 @@ describe('一帖一群：请求与回执', () => {
     expect(chinese).toMatch(/^[\u4e00-\u9fa5A-Z0-9· ：:]+$/u)
 
     const english = buildGroupName({ materialTitle: 'MARA sells BTC', now: Date.parse('2026-12-11T14:15:00Z') })
-    expect(english).toMatch(/^写帖·\d{2}:\d{2}$/u)
+    expect(english).toMatch(/^发稿·\d{2}:\d{2}$/u)
     expect(english).not.toContain('MARA')
 
     const none = buildGroupName({ now: Date.parse('2026-12-11T14:15:00Z') })
-    expect(none).toMatch(/^写帖·\d{2}:\d{2}$/u)
+    expect(none).toMatch(/^发稿·\d{2}:\d{2}$/u)
 
-    // 时分只加在「写帖·」任务群上：取证群的名字是日历线的口径，不归这条线顺手改。
+    // 时分只加在「发稿·」任务群上：取证群的名字是日历线的口径，不归这条线顺手改。
     expect(buildGroupName({ materialTitle: 'CPI 年率', now: Date.parse('2026-12-11T14:15:00Z'), namePrefix: '取证·' }))
       .toBe('取证·年率')
 
@@ -70,23 +70,24 @@ describe('一帖一群：请求与回执', () => {
   it('一帖一群的复用判据：同 key 复用；不同 key 新建；旧命名群不复用', () => {
     const now = Date.parse('2026-12-11T14:15:00Z')
     // ① 同一 requestKey 重放：复用已落库的那个名字，不重算。
-    const replay = planGroupName({ requestKey: 'k-1', materialTitle: '申猴 · 重点舆情', now, storedName: '写帖·申猴重点舆情 00:24' })
-    expect(replay).toEqual({ name: '写帖·申猴重点舆情 00:24', reuse: true, legacySkipped: false })
+    const replay = planGroupName({ requestKey: 'k-1', materialTitle: '申猴 · 重点舆情', now, storedName: '发稿·申猴重点舆情 00:24' })
+    expect(replay).toEqual({ name: '发稿·申猴重点舆情 00:24', reuse: true, legacySkipped: false })
     // ② 不同 requestKey：必须新建；库里的名字都算占用，撞了加后缀，绝不复用别人的群。
     const fresh = planGroupName({
       requestKey: 'k-2', materialTitle: '申猴 · 重点舆情', now,
-      takenNames: ['写帖·申猴重点舆情 00:24']
+      takenNames: ['发稿·申猴重点舆情 00:24']
     })
     expect(fresh.reuse).toBe(false)
-    expect(fresh.name).not.toBe('写帖·申猴重点舆情 00:24')
+    expect(fresh.name).not.toBe('发稿·申猴重点舆情 00:24')
     // ③ 旧命名群（一帖·…）：不复用、也不拿它当这一单的群名。
     expect(isLegacyGroupName('一帖·liuyao-post-miner-selli...')).toBe(true)
-    expect(isLegacyGroupName('写帖·申猴重点舆情 00:24')).toBe(false)
+    expect(isLegacyGroupName('写帖·申猴重点舆情 00:24')).toBe(true)
+    expect(isLegacyGroupName('发稿·申猴重点舆情 00:24')).toBe(false)
     const legacy = planGroupName({
       requestKey: 'k-3', materialTitle: '申猴 · 重点舆情', now,
       storedName: '一帖·liuyao-post-miner-selli...'
     })
-    expect(legacy).toEqual({ name: expect.stringContaining('写帖·'), reuse: false, legacySkipped: true })
+    expect(legacy).toEqual({ name: expect.stringContaining('发稿·'), reuse: false, legacySkipped: true })
     expect(legacy.name).not.toContain('一帖·')
   })
 
@@ -95,6 +96,15 @@ describe('一帖一群：请求与回执', () => {
     const { names, missing } = groupMemberNames({ roles })
     expect(names).toEqual(['小道童一卦', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'])
     expect(missing).toEqual(['publish-writer-bailin'])
+  })
+
+  it('公告与技能同一份六问：六条全过才允许调发布工具', () => {
+    expect(GROUP_NOTICE).toContain(PUBLISH_GATES)
+    expect(PUBLISH_GATES).toContain('说「你自己说了算」算不合格')
+    expect(PUBLISH_GATES).toContain('七条全过才允许调 publish_channel_post。')
+    expect(PUBLISH_GATES).toContain('这篇是「帖子」还是「研判」')
+    expect(GROUP_NOTICE).toContain('审稿闸')
+    expect(GROUP_NOTICE).toContain('没有「过」这个字，不许调用发布工具')
   })
 
   it('群公告：设公告请求带上公告全文（一处常量），回执只认 NOTICE: 行', () => {

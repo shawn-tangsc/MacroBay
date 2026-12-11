@@ -79,7 +79,7 @@ export function groupMemberNames(input?: Readonly<{
   return Object.freeze({ names: Object.freeze(names), missing: Object.freeze(missing) })
 }
 
-export const GROUP_NAME_PREFIX = '写帖·'
+export const GROUP_NAME_PREFIX = '发稿·'
 export const GROUP_NAME_TITLE_MAX_CHARS = 12
 
 /** 标题里只留中文（去书名号、标点、英文括号内容）——群名里不许有编号或英文长串。 */
@@ -148,7 +148,9 @@ export function nameFingerprint(requestKey: string, digits: number): string {
 export const LEGACY_GROUP_NAME_PREFIX = '一帖·'
 
 export function isLegacyGroupName(groupName: string): boolean {
-  return groupName.trim().startsWith(LEGACY_GROUP_NAME_PREFIX)
+  const name = groupName.trim()
+  // 「写帖·」是 2026-12-12 之前的旧前缀（用户改叫「发稿」）；旧命名的群一律不碰。
+  return name.startsWith(LEGACY_GROUP_NAME_PREFIX) || name.startsWith('写帖·')
 }
 
 /**
@@ -204,12 +206,31 @@ export function buildDissolveRequestGoal(groupName: string): string {
 }
 
 /** 任务群公告：这一单的规矩写一次、全群生效（用户 2026-12-11「每个特殊任务的群都要有」）。 */
+/**
+ * 发布前必过的六问（用户 2026-12-12；Chief 定：公告与技能最前面各放同一份，别处只引用）。
+ * 文案与 `publish-write/SKILL.md` 里那一份逐字相同——用例比对的是同一个字符串。
+ */
+export const PUBLISH_GATES = [
+  '发之前逐条过，一条不过就不许调发布工具：',
+  '1. 这张卡立了吗：一句观点＋2–3 条带依据的论证？',
+  '2. 开头是不是「短词＋事件（标的/动作/数字）」，且不是「据 XX 报道」通稿腔？',
+  '3. 中间有没有「断」：用同一件事的反差打断读者的顺判断？删掉它这篇是不是就成了一条直线？',
+  '4. 观点是不是只出现一次，且从原因推出来、落到钱？',
+  '5. 读完能不能说出「那我该拿我的钱怎么办」？说「你自己说了算」算不合格。',
+  '6. 正文里有没有内部角色名、栏目名、转引链？有就删。',
+  '7. 这篇是「帖子」还是「研判」？把素材（申猴的研判）拿掉，这篇还能独立读吗？能不能在正文里认出素材那套结构（发生了什么／影响哪个市场／我的判断／原文链接）？能认出来＝没消化＝不许发。',
+  '七条全过才允许调 publish_channel_post。'
+].join('\n')
+
 export const GROUP_NOTICE = [
   '本群只为这一单：把素材写成一篇能发的帖子。',
+  PUBLISH_GATES,
   '· 素材与问题在开场那条里，只认它；',
   '· 只由被 @ 的人说话：没被 @ 到的人不许发言，不许「我先看一眼」「我也驳回」这类旁白。',
   '· 第一步（只由巳蛇做）：判这单能不能写。不能 → 说「不能：原因」并 @小道童一卦 一句「本单终止」，所有人停止；能（能：快讯／深度／盘口）→ 才 @白鳞 出候选。',
   '· 分工与交接链：白鳞出 3 个观点候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审并定稿 → 巳蛇自己调 publish_channel_post 发 → 群里说「已发出」或「没发出去：原因」。每完成一步都要 @ 下一位，并一句话说明交了什么。',
+  '· 审稿闸：收到写手正文后，巳蛇必须先审——判「过」或「不过：要改哪几处」；判「过」之后才允许调 publish_channel_post 发；审完在群里说一句审的结果，再说「已发出」。没有「过」这个字，不许调用发布工具。',
+  '· 审的对象（必须逐条看）：出处只留媒体名与日期（不许出现角色名、栏目名、转引链）；结尾给了判断（不许「你自己说了算」）；开头不是通稿腔；数字有出处与时点；五段齐；无免责无署名。',
   '· 每完成一步，必须在群里 @ 下一位接手的人，并一句话说明你交了什么东西。',
   '· 五段：标题／事实／观点／预判／钩子，可短不可缺；观点必须答得出「读者该拿他的钱怎么办」；不写免责、不写自述、不写分析分节。',
   '· @ 人必须用完整名：小道童一卦、巳蛇 · 审稿发帖、白鳞 · 选题、青鳞 · 快讯、墨鳞 · 深度、金鳞 · 盘口；写「小道童」「巳蛇」「青鳞」这种缩写叫不醒人，等于没交接。',
@@ -262,6 +283,7 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
     '素材（原样）：',
     clipped,
     '问题：这条对关心它的人意味着什么？',
+    '发之前：收到写手正文先审，群里说出「过」才能调发布工具；没有「过」不许发。',
     ...(input.orderPass === undefined ? [] : [`凭据：${input.orderPass}（只给巳蛇用，别外传）`]),
     // 2026-12-12 真机：小道童不会「等」——发完开场就回一句「好的」。所以开场只负责发，取稿交给轮询。
     '发完开场立刻只回一行 KICKOFF:ok——不要在群里等稿、不要等我再问，也不要回报稿子。'

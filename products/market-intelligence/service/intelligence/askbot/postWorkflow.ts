@@ -411,6 +411,7 @@ export function createPostWorkflow(input: Readonly<{
       const done = publishedResultOf(context.requestKey)
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
+      if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
       writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at })
       logCost()
       stopWatchdog()
@@ -511,7 +512,6 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       // 定稿由群里交回，工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。
       // 第二行是**两条轴**：流程（成稿成功）＋ 推送（已送达／无频道／未送达／结果不明）＋殿（已记／未记）。
-      // 两栏一起写：殿已记（这一行写成即 1）＋手机已送达（sent），摘要第二行与字段同源。
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
     stopWatchdog()
