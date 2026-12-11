@@ -208,6 +208,11 @@ export function postRunningSummary(groupName: string): string {
   return `正在写稿 · ${groupName}`
 }
 
+/** 收到那一刻的那一行（rev1）：一派活殿上立刻有反应，别让人先等初判十几秒。 */
+export function postReceivedSummary(): string {
+  return '已收到 · 判断中'
+}
+
 /** 一行 `mi_work_log` 的载荷：对象、两行摘要、过程与成稿原样（不解析子字段）。 */
 export function postRecordOf(input: Readonly<{
   status: 'running' | 'succeeded' | 'refused' | 'failed'

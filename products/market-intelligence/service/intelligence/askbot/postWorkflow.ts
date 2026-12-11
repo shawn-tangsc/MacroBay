@@ -45,7 +45,7 @@ export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
 import {
   appendAskBotRecord, postFailureSentence, postFailureSummary, postHalfDoneSummary, postObjectOf,
-  postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, type AskBotRecordInput
+  postReceivedSummary, postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, type AskBotRecordInput
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
 import { createGroupDissolver } from './postWorkflowDissolve'
@@ -161,6 +161,7 @@ export function createPostWorkflow(input: Readonly<{
     let groupNameForCleanup: string | undefined
     /** 开跑那行是否已写：失败/驳回时决定终态用 rev2 还是 rev1。 */
     let runningWritten = false
+    let receivedWritten = false
 
     const totalBudgetMs = input.totalBudgetMs ?? POST_TOTAL_BUDGET_MS
     const questionTimeoutMs = input.questionTimeoutMs ?? POST_QUESTION_TIMEOUT_MS
@@ -199,7 +200,7 @@ export function createPostWorkflow(input: Readonly<{
       // 失败也留一行（失败也必须有摘要）；摘要里带**稿在哪个群**——稿可能已在群里写完，人能进去取。
       writeRecord({
         status: code === 'draft-rejected' ? 'refused' : 'failed',
-        revision: runningWritten ? 2 : 1,
+        revision: runningWritten ? 3 : receivedWritten ? 2 : 1,
         deliverable: '',
         processText: null,
         summary: postFailureSummary(code, lastStep, detail, {
@@ -302,6 +303,10 @@ export function createPostWorkflow(input: Readonly<{
     const plannedGroupName = groupPlan.name
     if (groupPlan.legacySkipped) console.warn('askbot-group-legacy-skip', { requestKey: context.requestKey, groupName: storedGroupName })
 
+    // 收到那一刻先落一行（rev1）：殿上立刻有反应，不用先等初判那十几秒。写不进去只 warn，不阻断。
+    receivedWritten = true
+    writeRecord({ status: 'running', revision: 1, deliverable: '', processText: null, summary: postReceivedSummary() })
+
     // 初判（唯一保留的短问）：只看两件事；能就顺带定版面。
     let gateAnswer = await ask('初判+版面', withContext(context.goal, GATE_STYLE_QUESTION))
     if (gateAnswer === undefined) return
@@ -317,13 +322,7 @@ export function createPostWorkflow(input: Readonly<{
     const styleDefaulted = gate.styleDefaulted
     // 开跑就落一行 running（rev1）：殿上要能看到「正在写稿 · 群名」，不是干完才出现。
     runningWritten = true
-    writeRecord({
-      status: 'running',
-      revision: 1,
-      deliverable: '',
-      processText: null,
-      summary: postRunningSummary(plannedGroupName)
-    })
+    writeRecord({ status: 'running', revision: 2, deliverable: '', processText: null, summary: postRunningSummary(plannedGroupName) })
 
     // 建群：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿（一帖一群的判据在 planGroupName）。
     let kickoffReply: Readonly<{ ok: boolean; text: string }> | undefined
@@ -441,7 +440,7 @@ export function createPostWorkflow(input: Readonly<{
        */
       const delivery = /no-channel|unconfigured|disabled/u.test(posted.code) ? 'no-channel' : 'failed'
       const at = new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-      writeRecord({ status: 'succeeded', revision: runningWritten ? 2 : 1, deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at })
+      writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : receivedWritten ? 2 : 1, deliverable: body, processText: null, ...postHalfDoneSummary({ delivery, deliveryReason: posted.code, at }), boardNotified: 1, deliveryStatus: delivery, deliveryAt: at })
       console.warn(JSON.stringify({ marker: 'post-half-done', requestKey: context.requestKey, missing: 'delivery', code: posted.code }))
       stopWatchdog()
       await context.reportFailure({ code: 'deliver-failed', detail: posted.code }) // 读者那边一句人话：稿在、没送到
@@ -481,7 +480,7 @@ export function createPostWorkflow(input: Readonly<{
     // 工作日志：过程与「拆不出的回执」都只进记录；对象＋两行摘要让殿上那格读得出「写了什么、发没发」。
     writeRecord({
       status: 'succeeded',
-      revision: runningWritten ? 2 : 1,
+      revision: runningWritten ? 3 : receivedWritten ? 2 : 1,
       processText: null,
       deliverable: body,
       // 定稿由群里交回，工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。

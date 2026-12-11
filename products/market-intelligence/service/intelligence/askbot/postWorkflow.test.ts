@@ -159,6 +159,12 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
       expect(steps.has(step), step).toBe(true)
     }
 
+    // 三版：① 已收到 · 判断中 ② 正在写稿 · 群名 ③ 终态；殿上按 workKey 折叠仍一行。
+    const revisions = database.prepare("select revision, status, payload_json from mi_work_log where work_key='askbot:liuyao-post-1' order by revision").all() as Array<Record<string, unknown>>
+    expect(revisions.map((row) => row.revision)).toEqual([1, 2, 3])
+    expect((JSON.parse(String(revisions[0]!.payload_json)) as { summary: string }).summary).toBe('已收到 · 判断中')
+    expect((JSON.parse(String(revisions[1]!.payload_json)) as { summary: string }).summary).toContain('正在写稿 · ')
+    expect(revisions[2]!.status).toBe('succeeded')
     // 开跑就有一行 running；跑完同一条 workKey 换终态——殿上仍只有一行。
     expect(midStatus[0]).toBe('running')
     const folded = workLog.list().items.filter((item) => item.workKey === 'askbot:liuyao-post-1')
@@ -332,6 +338,24 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(askedOther.filter((entry) => entry.goal.includes('请解散群聊'))).toHaveLength(0)
   })
 
+  it('「已收到」那行写不进去：只 warn，流程照走、稿照发', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    let calls = 0
+    const flaky = {
+      ...workLog,
+      appendWorkLog: (entry: Parameters<typeof workLog.appendWorkLog>[0]) => {
+        calls += 1
+        if (calls === 1) throw new Error('disk full')
+        return workLog.appendWorkLog(entry)
+      }
+    }
+    const workflow = createPostWorkflow({ workLog: flaky, board, now: () => 1_000, quotaWaitMs: 1, pollIntervalMs: 1 })
+    const { ctx, delivered } = context(['能：快讯'])
+    await workflow(ctx as never)
+    expect(delivered[0]!.text).toBe(postText)
+  })
+
   it('重放：不重复建群、不新增行', async () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
@@ -340,7 +364,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const second = context(['能：快讯'])
     await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 2_000 })(second.ctx as never)
     // 一条运行链两版（running → 终态），不原地 UPDATE；重放不新增第三版。
-    expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 2 })
+    // 一条运行链三版（已收到 → 正在写稿 → 终态），不原地 UPDATE；重放不新增第四版。
+    expect(database.prepare('select count(*) as c from mi_work_log').get()).toEqual({ c: 3 })
     for (const table of ['publish_post', 'publish_post_version', 'publish_delivery_attempt']) {
       expect(boardDb.prepare(`select count(*) as c from ${table}`).get(), table).toEqual({ c: 1 })
     }
