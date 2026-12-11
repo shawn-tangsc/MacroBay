@@ -2,7 +2,7 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import {
-  DRAFT_POLL_WAIT_TOKEN, draftPollQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker,
+  DRAFT_POLL_WAIT_TOKEN, NUDGE_ATTEMPTS, draftPollQuestion, nudgeQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker,
   parsePublishFailure, parsePublished, publishPollQuestion
 } from './postWorkflowPrompts'
 
@@ -42,6 +42,8 @@ export type DraftPollOutcome = Readonly<{
   attempts: number
   /** 群里有没有任何一个角色说过话：一直都没有 → 是「群里没动静」，不是取稿坏了。 */
   published?: boolean
+  /** 催了几次（最多 2 次；催办不占轮询上限）。 */
+  nudges: number
   publishFailure?: string
   sawSpeaker: boolean
   /** 轮询期间群里出现过几次「要改／不过／返工」：这是改稿在推进，不是卡住。 */
@@ -53,6 +55,7 @@ export type DraftPollOutcome = Readonly<{
 export async function pollForDraft(input: Readonly<{
   /** 开场那次的回文（通常只有 KICKOFF:ok；如果它顺手带了结论也认）。 */
   initialText?: string
+  requestKey?: string
   groupName?: string
   askOther: (goal: Readonly<{ botName: string; goal: string }>) => Promise<AskOtherResult>
   withDeadline: (work: Promise<AskOtherResult>) => Promise<AskOtherResult>
@@ -67,12 +70,17 @@ export async function pollForDraft(input: Readonly<{
   overBudget: () => boolean
   now: () => number
   onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string }>) => void
+  /** 催办留痕（draft-nudge：第几次、成没成）。 */
+  log?: (event: string, fields: Record<string, unknown>) => void
 }>): Promise<DraftPollOutcome> {
   let conclusion = input.initialText === undefined ? undefined : parseGroupConclusion(input.initialText)
   let lastText = ''
   let attempts = 0
   let lastSpeaker: string | undefined
   let revisionRounds = 0
+  let published = false
+  let publishFailure: string | undefined
+  let nudges = 0
 
   const finish = (draft?: string): DraftPollOutcome => {
     const refusal = conclusion !== undefined && conclusion.startsWith('驳回：')
@@ -84,6 +92,7 @@ export async function pollForDraft(input: Readonly<{
       ...(refusal === '' ? {} : { refusal }),
       lastText,
       attempts,
+      nudges,
       sawSpeaker: lastSpeaker !== undefined,
       revisionRounds,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
@@ -147,6 +156,23 @@ export async function pollForDraft(input: Readonly<{
       chars: lastText.length, ms,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
+    if (NUDGE_ATTEMPTS.includes(attempts) && nudges < NUDGE_ATTEMPTS.length) {
+      // 不能干等：到点就点名催一次；催办是进展信号，**不占轮询上限**。
+      nudges += 1
+      const nudged = await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal: nudgeQuestion(input.groupName ?? '') }))
+      input.log?.('ask-bot-post-step', {
+        requestKey: input.requestKey ?? '', step: 'draft-nudge', attempt: attempts,
+        outcome: nudged.ok ? 'ok' : 'failed', ...(nudged.ok ? {} : { code: nudged.code })
+      })
+    }
   }
   return finish()
+}
+
+/** 自发布没等到「已发出」时给读者的一句（主文件只留一行）。 */
+export function selfPublishMissingText(fetched: DraftPollOutcome): string {
+  if (!fetched.sawSpeaker) return `群里没有动静，可能是 @ 没生效（${fetched.attempts} 次问下来一个角色都没发言）`
+  if (fetched.revisionRounds > 0) return `还在改稿（第 ${fetched.revisionRounds} 轮），没等到定稿`
+  if (fetched.nudges >= 2) return '催了两次没人动，群里还是没动静'
+  return '群里还没说「已发出」——工作流不补发'
 }

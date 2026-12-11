@@ -502,10 +502,26 @@ describe('群回执与开场', () => {
     for (const fragment of ['liuyao', 'post', '-2026']) expect(groupName).not.toContain(fragment)
   })
 
+  it('开场与公告写死完整名：@ 缩写叫不醒人；交接链不再有「@小道童取稿」', () => {
+    const goal = buildGroupKickoffRequestGoal({
+      groupName: '写帖·abc 09:30', material: '标题：X', orderPass: 'p-1', requestKey: 'k-1'
+    })
+    // 六个成员全名清单 + 「缩写叫不醒」那句（2026-12-12 用户：它 @ 了「小道童」，叫不醒）。
+    for (const name of ['小道童一卦', '巳蛇 · 审稿发帖', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口']) {
+      expect(goal).toContain(name)
+    }
+    expect(goal).toContain('叫不醒')
+    expect(goal).toContain('等于没交接')
+    // 巳蛇定稿后自己发：不再有「@小道童 取稿」这一步。
+    expect(goal).not.toContain('@小道童 通知取稿')
+    expect(goal).toContain('巳蛇定稿 → 自己调 publish_channel_post 发')
+    expect(GROUP_NOTICE).toContain('叫不醒')
+  })
+
   it('开场只发不等稿：真机证明小道童不会等，发完立刻回 KICKOFF:ok', () => {
     const goal = buildGroupKickoffRequestGoal({ groupName: '写帖·abc 09:30', material: '标题：X' })
     expect(goal).toContain('白鳞出 3 个观点候选')
-    expect(goal).toContain('交接链（每一步完成都要 @ 下一位）')
+    expect(goal).toContain('交接链（每一步完成都要 @ 下一位，用完整名）')
     expect(goal).toContain('不准停在原地等人来问')
     // 不再要它等稿、也不要在开场这一次里回稿（2026-12-12 真机：它发完就答 11 个字）。
     expect(goal).toContain('KICKOFF:ok')
@@ -829,5 +845,55 @@ describe('巳蛇自己发（2026-12-12 最小可用：看到已发出就不再�
     await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
     expect(run.delivered).toHaveLength(0)
     expect(run.reported[0]!.detail).toContain('群里没发出去：channel-disabled')
+  })
+})
+
+describe('催办：不能干等，也不能等不到就判死（2026-12-12）', () => {
+  const scripted = (replies: readonly string[], publish = false) => {
+    let polled = 0
+    return (goal: string): OtherReply => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
+      if (goal.includes(publish ? '发出去了吗' : '这一单写完了吗')) {
+        const text = replies[Math.min(polled, replies.length - 1)]!
+        polled += 1
+        return { ok: true, text, status: 'ok' }
+      }
+      return { ok: false, code: 'timeout' }
+    }
+  }
+  const isNudge = (goal: string): boolean => goal.includes('在群里 @ 那个该动的人')
+
+  it('第 3 次还是 WAIT：发出一次催办，并记 draft-nudge', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, scripted(['WAIT\nLAST: 青鳞 · 开始做了', 'WAIT', 'WAIT', postReply]))
+    await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.askedOther.filter((entry) => isNudge(entry.goal))).toHaveLength(1)
+    const nudgeLog = run.logged.filter((item) => item.fields.step === 'draft-nudge')
+    expect(nudgeLog).toHaveLength(1)
+    expect(nudgeLog[0]!.fields.attempt).toBe(3)
+  })
+
+  it('催办之后交稿：照样成功投递', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, scripted(['WAIT', 'WAIT', 'WAIT', 'WAIT', postReply]))
+    await createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.delivered).toHaveLength(1)
+    expect(run.delivered[0]!.text).toBe(postText)
+  })
+
+  it('催了两次仍无进展：收口，失败句写「催了两次没人动」', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const run = context(['能：快讯'], {}, scripted(['WAIT\nLAST: 青鳞 · 开始做了'], true))
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+    expect(run.delivered).toHaveLength(0)
+    expect(run.askedOther.filter((entry) => isNudge(entry.goal))).toHaveLength(2)
+    expect(run.reported[0]!.detail).toContain('催了两次没人动')
   })
 })

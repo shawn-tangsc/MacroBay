@@ -51,7 +51,9 @@ import {
 import { writeDeliveredPost } from './postWorkflowBoard'
 import { createGroupDissolver } from './postWorkflowDissolve'
 import { openPublishOrder, publishedResultOf, revokePublishOrder } from '@platform/desktop/main/composition/publishChannelPostTool'
-import { DRAFT_POLL_EXTRA_ATTEMPTS, DRAFT_POLL_INTERVAL_MS, DRAFT_POLL_MAX_ATTEMPTS, pollForDraft } from './postWorkflowFetch'
+import {
+  DRAFT_POLL_EXTRA_ATTEMPTS, DRAFT_POLL_INTERVAL_MS, DRAFT_POLL_MAX_ATTEMPTS, pollForDraft, selfPublishMissingText
+} from './postWorkflowFetch'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
@@ -294,7 +296,6 @@ export function createPostWorkflow(input: Readonly<{
       return undefined
     }
 
-    // 群名：同 key 复用、不同 key 新建、旧命名群（一帖·…）不复用；判据只在 planGroupName 一处。
     const storedGroupName = input.board?.getPost?.(context.requestKey)?.groupName
     const groupPlan = planGroupName({
       requestKey: context.requestKey, now: clock(),
@@ -387,9 +388,8 @@ export function createPostWorkflow(input: Readonly<{
     const fetched = await pollForDraft({
       initialText: kickoffText,
       ...(groupName === undefined ? {} : { groupName }),
-      askOther: context.askOther,
-      withDeadline: withAskOtherDeadline,
-      waitMs,
+      requestKey: context.requestKey, askOther: context.askOther,
+      withDeadline: withAskOtherDeadline, log, waitMs,
       intervalMs: pollIntervalMs,
       maxAttempts: pollMaxAttempts,
       ...(selfPublish ? { mode: 'publish' as const } : {}),
@@ -418,7 +418,7 @@ export function createPostWorkflow(input: Readonly<{
     }
     if (selfPublish && fetched.published !== true) {
       revokePublishOrder(context.requestKey)
-      await report('incomplete', '群里还没说「已发出」——工作流不补发', { keepGroup: true })
+      await report('incomplete', selfPublishMissingText(fetched), { keepGroup: true })
       return
     }
     const groupState = parseGroupState(fetched.lastText)
