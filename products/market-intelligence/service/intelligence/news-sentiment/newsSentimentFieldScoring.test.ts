@@ -881,17 +881,24 @@ describe('受众标签（开放文本）与结论句形状', () => {
     expect(failed.ok && failed.audience).toBeUndefined()
   })
 
-  it('深读闸题面：三条同时满足 + 不值得清单 + 自问一句（字面断言）', () => {
-    // 2026-12-10 实测升级率 39%：太松。收紧成三条同时满足，并给反例清单。
+  it('深读闸题面：四条同时满足 + 必须点名说不清的问题 + 不值得清单（字面断言）', () => {
+    // 2026-12-10 三条判据升级率 39%，2026-12-11 实测仍 57%（307/535）——几乎等于没过滤。
+    // 收紧成四条：把「涉及主流资产」改成「直接影响」，并要求它点名那个说不清的问题。
+    expect(DEEP_READ_SYSTEM).toContain('四条')
     expect(DEEP_READ_SYSTEM).toContain('同时满足')
-    expect(DEEP_READ_SYSTEM).toContain('影响面涉及主流资产或一大群读者')
-    expect(DEEP_READ_SYSTEM).toContain('后果现在说不清')
-    expect(DEEP_READ_SYSTEM).toContain('必须看数据才能判断')
-    expect(DEEP_READ_SYSTEM).toContain('科普')
-    expect(DEEP_READ_SYSTEM).toContain('例行公告')
-    expect(DEEP_READ_SYSTEM).toContain('纯观点表态')
-    expect(DEEP_READ_SYSTEM).toContain('读者会因为这条改变看法吗')
+    expect(DEEP_READ_SYSTEM).toContain('直接影响 BTC/ETH 的价格或资金流')
+    expect(DEEP_READ_SYSTEM).toContain('只是提到这些名词不算')
+    expect(DEEP_READ_SYSTEM).toContain('必须看数据才能定的具体问题')
+    expect(DEEP_READ_SYSTEM).toContain('点不出来就回「否」')
+    expect(DEEP_READ_SYSTEM).toContain('科普与入门')
+    expect(DEEP_READ_SYSTEM).toContain('例行公告与产品更新')
+    expect(DEEP_READ_SYSTEM).toContain('纯观点预测与名人表态')
+    expect(DEEP_READ_SYSTEM).toContain('已经给出结论的通稿')
+    expect(DEEP_READ_SYSTEM).toContain('不需要任何数字验证')
     expect(DEEP_READ_SYSTEM).toContain('30 字')
+    // 反向：不许退回「三条」或「涉及主流资产或一大群读者」这种放水口径。
+    expect(DEEP_READ_SYSTEM).not.toContain('影响面涉及主流资产或一大群读者')
+    expect(DEEP_READ_SYSTEM).not.toContain('三条')
   })
 
   it('深读答案解析：是/否/中英都收；认不出就是 unanswered（不是 no）', () => {
