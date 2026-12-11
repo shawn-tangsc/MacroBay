@@ -134,6 +134,70 @@ describe('殿上行：对象写进标题、摘要占第二行（Chief 2026-12-11
   })
 })
 
+describe('播报行第三行：期次 · 发布日 · 摘要（Chief 2026-12-11）', () => {
+  const fullParams = {
+    trigger: 'calendar-broadcast', object: 'CPI 年率 · 美国', period: '2026-11 期', releasedOn: '12-10 发布'
+  }
+  const oxItem = (titleParams: Record<string, unknown> = fullParams, extra: Record<string, unknown> = {}) => ({
+    seq: 2, workKey: 'broadcast:2026-12-10T13:30:00.000Z:manual', revision: 1,
+    actorKey: 'zodiac-ox' as const, moduleId: 'macro-calendar', eventKind: 'ai-action' as const,
+    status: 'succeeded' as const,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction',
+    titleParams, occurredAt: '2026-12-10T13:30:00.000Z', recordedAt: '2026-12-10T13:30:00.000Z',
+    bodyState: 'ok' as const, detailRef: {}, summary: '预期 3.7% · 待公布', ...extra
+  })
+  const lineOf = (view: HTMLElement): string | null => view.querySelector('.zodiac-hall__card-broadcast')?.textContent ?? null
+
+  it('三槽一条数据行；摘要已经在这一行里，不再画普通摘要行', () => {
+    const view = render(idle({ items: [oxItem()] as never }))
+    expect(lineOf(view)).toBe('2026-11 期 · 12-10 发布 · 预期 3.7% · 待公布')
+    expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
+  })
+
+  it('缺期次：只印发布日与摘要，不留空的「·」', () => {
+    const view = render(idle({ items: [oxItem({ trigger: 'calendar-broadcast', object: 'CPI 年率 · 美国', releasedOn: '12-10 发布' })] as never }))
+    expect(lineOf(view)).toBe('12-10 发布 · 预期 3.7% · 待公布')
+  })
+
+  it('缺发布日：期次与摘要照印', () => {
+    const view = render(idle({ items: [oxItem({ trigger: 'calendar-broadcast', object: 'CPI 年率 · 美国', period: '2026-11 期' })] as never }))
+    expect(lineOf(view)).toBe('2026-11 期 · 预期 3.7% · 待公布')
+  })
+
+  it('缺摘要：整行不渲染，期次与发布日不单独成行，也不退回普通摘要行', () => {
+    const view = render(idle({ items: [oxItem(fullParams, { summary: undefined })] as never }))
+    expect(lineOf(view)).toBeNull()
+    expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
+  })
+
+  it('普通行（没有期次/发布日）不走这条数据行', () => {
+    const view = render(idle({ items: [oxItem({ trigger: 'calendar-broadcast', object: 'CPI 年率 · 美国' })] as never }))
+    expect(lineOf(view)).toBeNull()
+    expect(view.querySelector('.zodiac-hall__card-note')?.textContent).toBe('预期 3.7% · 待公布')
+  })
+
+  it('计算值：11px 单行；三槽与缺槽两种行高相等（差 0）', () => {
+    const style = document.createElement('style')
+    style.textContent = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/zodiacHall/zodiacHall.css'), 'utf8')
+    document.head.append(style)
+    try {
+      const view = render(idle({ items: [
+        oxItem(),
+        oxItem({ trigger: 'calendar-broadcast', object: 'CPI 年率 · 美国', releasedOn: '12-10 发布' },
+          { seq: 3, workKey: 'broadcast:2026-12-10T13:30:00.000Z:retry' })
+      ] as never }))
+      const lines = [...view.querySelectorAll('.zodiac-hall__card-broadcast')]
+      expect(lines).toHaveLength(2)
+      const [full, partial] = lines.map((node) => getComputedStyle(node))
+      expect(full?.fontSize).toBe('11px')
+      expect(full?.whiteSpace).toBe('nowrap')
+      // 行高是这一行的计算值：槽位缺不缺都不变（差 0），也不折成两行。
+      expect(full?.lineHeight).not.toBe('')
+      expect(full?.lineHeight).toBe(partial?.lineHeight)
+    } finally { style.remove() }
+  })
+})
+
 describe('回报维度只认 12 只主人：小弟记录以主人名义出现', () => {
   it('actorKey 是小弟 → 卡片 data-actor 是主人，标题也是主人', () => {
     const deputyItem = {

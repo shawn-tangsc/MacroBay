@@ -14,6 +14,7 @@ import { zodiacActorKeys } from '../../../../contracts/workLog'
 import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
+import { broadcastSummaryLineOf } from './zodiacHallCardLines'
 import { detailKindOf, registerZodiacHallDetailContent, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import './zodiacHall.css'
 
@@ -428,6 +429,8 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                 const rawRuleTrigger = item.ruleTrigger ?? null
                 const ruleTrigger = rawRuleTrigger !== null && !isInternalIdentifier(rawRuleTrigger) ? rawRuleTrigger : null
                   const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
+                  /** 播报行的数据行（期次 · 发布日 · 摘要）；非播报行或没有摘要时 null。 */
+                  const broadcastLine = broadcastSummaryLineOf(item)
                   return (
                     <li key={item.workKey} data-actor={item.actorKey}>
                       <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
@@ -448,13 +451,16 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                             : text
                         })()}</span>
                         {/*
-                          第二行：只显示写侧给的**真摘要**（payload.summary）。运行状态、失败码不在这一格
-                          （产品裁决 2026-12-11）：缺席 / 空串就整行不渲染，不留空槽。
-                          截断只交给 CSS 的两行 clamp，这里不判断内容；`pre-line` 保留写侧换行。
+                          第二行：播报行走**数据行**（期次 · 发布日 · 摘要，Chief 2026-12-11）——
+                          缺摘要整行不渲染，摘要已经在这一行里，就不再画普通摘要行（否则同一句两遍）。
+                          其余行只显示写侧给的**真摘要**（payload.summary）：缺席 / 空串整行不渲染，
+                          不留空槽；截断交给 CSS 的两行 clamp，`pre-line` 保留写侧换行。
                         */}
-                        {item.summary === undefined || item.summary.trim() === ''
-                          ? null
-                          : <span className="zodiac-hall__card-note">{item.summary.trim()}</span>}
+                        {broadcastLine !== null
+                          ? <span className="zodiac-hall__card-broadcast">{broadcastLine}</span>
+                          : item.summary === undefined || item.summary.trim() === ''
+                            ? null
+                            : <span className="zodiac-hall__card-note">{item.summary.trim()}</span>}
                         {records === null && !reconciled && ruleTrigger === null ? null : (
                           <span className="zodiac-hall__card-foot">
                             {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
