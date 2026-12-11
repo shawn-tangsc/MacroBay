@@ -26,18 +26,17 @@ describe('殿头像外圈：每只一色，色值一处', () => {
     }
   })
 
-  it('② 同一分组内颜色两两不同', () => {
-    const byGroup = new Map<string, string[]>()
+  it('② 写手/小弟与主人同色；12 生肖之间两两不同（用户 2026-12-12）', () => {
+    const byId = new Map(allAgentRoles.map((role) => [role.agentId, role]))
     for (const role of allAgentRoles) {
-      if (role.color === undefined) continue
-      const group = role.ownerAgentId ?? role.agentId
-      const list = byGroup.get(group) ?? []
-      list.push(role.color)
-      byGroup.set(group, list)
+      if (role.ownerAgentId === undefined) continue
+      const owner = byId.get(role.ownerAgentId)
+      expect(role.color, `${role.agentId} 应与主人 ${role.ownerAgentId} 同色`).toBe(owner?.color)
     }
-    for (const [group, colors] of byGroup) {
-      expect(new Set(colors).size, `${group} 组内颜色重复：${colors.join(',')}`).toBe(colors.length)
-    }
+    const zodiac = allAgentRoles.filter((role) => role.ownerAgentId === undefined && role.beastAge !== undefined)
+    const colors = zodiac.map((role) => role.color)
+    expect(colors).toHaveLength(12)
+    expect(new Set(colors).size, `12 生肖颜色重复：${colors.join(',')}`).toBe(12)
   })
 
   it('③ 色值只出现在 zodiacHallActorColors.ts（别处再写同组 hex 即红）', () => {

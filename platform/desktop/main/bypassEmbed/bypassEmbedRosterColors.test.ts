@@ -27,20 +27,26 @@ describe('侧栏颜色：一处派生、同组不重复、只在调色板里', (
     }
   })
 
-  it('同一分组内颜色两两不同', () => {
-    const byGroup = new Map<string, Array<{ id: string; color: string }>>()
+  it('写手/小弟的颜色必须等于主人的颜色（用户 2026-12-12 改口径）', () => {
+    const byId = new Map(BYPASS_PRESETS.map((preset) => [preset.id, preset]))
+    const owners = new Map(readGeneratedBypassRoles().map((role) => [role.id, role]))
     for (const preset of BYPASS_PRESETS) {
-      const color = (preset.color ?? '').trim()
-      if (color === '') continue
-      const group = preset.section ?? preset.name
-      const list = byGroup.get(group) ?? []
-      list.push({ id: preset.id, color })
-      byGroup.set(group, list)
+      const generated = owners.get(preset.id)
+      const ownerId = (generated as { ownerAgentId?: string } | undefined)?.ownerAgentId
+      if (ownerId === undefined) continue
+      const owner = byId.get(ownerId)
+      if (owner?.color === undefined) continue
+      expect(preset.color, `${preset.id} 应与主人 ${ownerId} 同色`).toBe(owner.color)
     }
-    for (const [group, members] of byGroup) {
-      const colors = members.map((entry) => entry.color)
-      expect(new Set(colors).size, `${group} 内颜色重复：${colors.join(',')}`).toBe(colors.length)
-    }
+  })
+
+  it('12 生肖之间颜色两两不同（写手/小弟跟主人，同色是要的）', () => {
+    const zodiacColors = BYPASS_PRESETS
+      .filter((preset) => /^zodiac-(rat|ox|tiger|rabbit|dragon|snake|horse|goat|monkey|rooster|dog|pig)$/u.test(preset.id))
+      .map((preset) => (preset.color ?? '').trim())
+      .filter((color) => color !== '')
+    expect(zodiacColors).toHaveLength(12)
+    expect(new Set(zodiacColors).size, `12 生肖颜色重复：${zodiacColors.join(',')}`).toBe(12)
   })
 
   it('所有用到的颜色都在平台调色板里', () => {

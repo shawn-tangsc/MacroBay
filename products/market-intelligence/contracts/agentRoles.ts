@@ -165,8 +165,8 @@ export type AgentRole = Readonly<{
    */
   groupKind?: 'owner' | 'deputy'
   /**
-   * 侧栏颜色（用户 2026-12-11）：同一分组内两两不同（主人与它的小弟/写手各一色），
-   * 名字必须来自平台调色板；缺省时建 bot 那侧回落 `violet`。
+   * 侧栏颜色（用户 2026-12-12 改口径）：**写手/小弟与主人同色**，靠头像色环与名字区分；
+   * 12 生肖之间仍两两不同。名字必须来自平台调色板；缺省时建 bot 那侧回落 `violet`。
    */
   color?: string
 }>
@@ -335,7 +335,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
 export const writerRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'writer-bailin', emoji: '🪶', zh: '白鳞', en: 'Bailin',
-    agentId: 'publish-writer-bailin', color: 'aurora', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '白鳞 · 选题',
+    agentId: 'publish-writer-bailin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '白鳞 · 选题',
     description: '一次给 3 个观点候选，各一句、各标依据；不写正文，不替巳蛇选题。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -347,7 +347,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-qinglin', emoji: '⚡', zh: '青鳞', en: 'Qinglin',
-    agentId: 'publish-writer-qinglin', color: 'cyan', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '青鳞 · 快讯',
+    agentId: 'publish-writer-qinglin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '青鳞 · 快讯',
     description: '快讯写法：一两句事实＋一句判断，数字带出处；不铺垫、不展开机制、不超短帖上限。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -359,7 +359,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-molin', emoji: '📖', zh: '墨鳞', en: 'Molin',
-    agentId: 'publish-writer-molin', color: 'charcoal', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '墨鳞 · 深度',
+    agentId: 'publish-writer-molin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '墨鳞 · 深度',
     description: '深度写法：从具体日期或名单进 → 讲机制与时间点 → 收在可核节点；不写报告分节。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -371,7 +371,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-jinlin', emoji: '🧮', zh: '金鳞', en: 'Jinlin',
-    agentId: 'publish-writer-jinlin', color: 'yellow', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '金鳞 · 盘口',
+    agentId: 'publish-writer-jinlin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '金鳞 · 盘口',
     description: '盘口写法：数字打头、短句、先判断后原因、算成本与盈亏；不编仓位盈亏、不给仓位百分比。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [
@@ -409,7 +409,7 @@ export type WriterStyle = keyof typeof WRITER_ID_BY_STYLE
 export const deputyRoles: readonly AgentRole[] = Object.freeze([
   {
     zodiacKey: 'deputy-ox-fetcher', emoji: '🦶', zh: '铁角', en: 'Tiejiao',
-    agentId: 'ox-division-fetcher', color: 'aurora', title: '铁角 · 取证',
+    agentId: 'ox-division-fetcher', color: 'orange', title: '铁角 · 取证',
     description: '只读取证：读原文、抓原链接、检索标题；产出四态 found / not-found / no-public-page / no-means，不写库、不猜。',
     skillIds: ['calendar-evidence-scout-skill-v1'],
     toolIds: ['get_source_health', 'query_macro_calendar', 'get_evidence_excerpt', 'query_impact_timeline'],
@@ -424,7 +424,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'deputy-ox-checker', emoji: '✅', zh: '弯角', en: 'Wanjiao',
-    agentId: 'ox-division-checker', color: 'black', title: '弯角 · 校验',
+    agentId: 'ox-division-checker', color: 'orange', title: '弯角 · 校验',
     description: '按四项校验取证的结论（期次 / 测度 / 片段逐字含数 / URL 可解析且 https），只判 pass / reject / insufficient，不写库。',
     skillIds: ['calendar-release-value-lookup-skill-v1'],
     toolIds: ['get_evidence_excerpt', 'get_macro_market_snapshot', 'get_source_health'],
@@ -437,7 +437,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'deputy-monkey-fetch', emoji: '🔎', zh: '青尾', en: 'Qingwei',
-    agentId: 'zodiac-monkey-fetch', color: 'green', title: '青尾 · 取数',
+    agentId: 'zodiac-monkey-fetch', color: 'violet', title: '青尾 · 取数',
     description: '取数：读库正文、抓原链接、按标题检索一次；交原文包（摘录 + 逐字引句 + 可用读数 + 拿不到的具名码），不写库。',
     skillIds: ['news-sentiment-analysis-skill-v1'],
     toolIds: ['get_evidence_excerpt', 'query_news_sentiment', 'get_news_sentiment_item', 'get_source_health'],
@@ -452,7 +452,7 @@ export const deputyRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'deputy-monkey-digest', emoji: '🧪', zh: '墨尾', en: 'Mowei',
-    agentId: 'zodiac-monkey-digest', color: 'graphite', title: '墨尾 · 提炼',
+    agentId: 'zodiac-monkey-digest', color: 'violet', title: '墨尾 · 提炼',
     description: '提炼：读原文包出草稿（事实 ≤120 字 + 引句、方向/强度/重要性/市场影响/受众、一句结论、值不值得深读），不给外网、不写库。',
     skillIds: ['news-sentiment-analysis-skill-v1'],
     toolIds: ['get_evidence_excerpt', 'query_news_sentiment', 'get_source_health'],
