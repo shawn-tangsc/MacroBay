@@ -63,14 +63,28 @@ function harness(responses: Array<() => Promise<WorkLogPage>>) {
 }
 
 describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
-  it('挂载先取首页（afterSeq 0），游标记 nextAfterSeq', async () => {
+  it('挂载取**最新一页**（不带 afterSeq），游标记最新 seq（2026-12-11：首屏不再取最老页）', async () => {
     const { ports, calls } = harness([async () => page([item(3, 'run:a'), item(2, 'run:b')])])
     const feed = createWorkLogFeed({ ports, ...immediateWindow })
     await feed.start()
 
-    expect(calls).toEqual([{ afterSeq: 0, limit: 50 }])
+    expect(calls).toEqual([{ limit: 50 }])
     expect(feed.getState().cursor).toBe(3)
     expect(feed.getState().items.map((entry) => entry.workKey)).toEqual(['run:a', 'run:b'])
+  })
+
+  it('首屏第一条必须是最新那条，且能同时看到多个 actor（2026-12-11：之前取的是最老一页，几乎全丑牛）', async () => {
+    const latestRat = { ...item(9, 'run:rat-latest'), occurredAt: '2026-12-11T08:15:00.000Z' }
+    const monkey = { ...item(8, 'run:monkey'), actorKey: 'zodiac-monkey' as const, occurredAt: '2026-12-11T08:00:00.000Z' }
+    const ox = { ...item(7, 'run:ox-old'), actorKey: 'zodiac-ox' as const, occurredAt: '2026-12-08T15:01:00.000Z' }
+    const { ports, calls } = harness([async () => page([latestRat, monkey, ox])])
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
+    await feed.start()
+    // 首屏不带 afterSeq = 走读口「最新在前」的默认分支
+    expect(calls).toEqual([{ limit: 50 }])
+    expect(feed.getState().items[0]!.seq).toBe(9)
+    expect(new Set(feed.getState().items.map((entry) => entry.actorKey)).size).toBeGreaterThan(1)
+    expect(feed.getState().cursor).toBe(9)
   })
 
   it('maxSeq 不大于游标不拉；大于才拉一次，且用游标做 afterSeq', async () => {
@@ -136,8 +150,8 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
     emit({ maxSeq: 10 })
     await new Promise((resolve) => setTimeout(resolve, 0))
 
-    // 增量那一拉说游标失效 → 从 0 整表重载，并让界面提示「记录已清理」。
-    expect(calls.map((call) => call.afterSeq)).toEqual([0, 3, 0])
+    // 增量那一拉说游标失效 → 重新取最新一页（不带 afterSeq），并让界面提示「记录已清理」。
+    expect(calls.map((call) => call.afterSeq)).toEqual([undefined, 3, undefined])
     expect(feed.getState().cursorReset).toBe(true)
     expect(feed.getState().items.map((entry) => entry.workKey)).toEqual(['run:z'])
   })

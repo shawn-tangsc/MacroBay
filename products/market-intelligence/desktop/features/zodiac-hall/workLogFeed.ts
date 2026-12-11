@@ -106,9 +106,11 @@ export function createWorkLogFeed(input: Readonly<{
     inFlight = true
     setState({ ...state, status: 'loading', unreadable: false })
     try {
-      // 首次与整表重载都从 0 起；增量从游标起。
-      const afterSeq = reset || state.cursor === null ? 0 : state.cursor
-      const page = await ports.list({ afterSeq, limit })
+      // 首次/重载取**最新一页**（默认分支：seq 倒序）；只有增量才带 afterSeq。
+      // 2026-12-11 真机：之前首次也用 afterSeq:0，拿到的是**最老的 50 行**（当时几乎全是丑牛），
+      // 于是首屏看起来「只有丑牛」。
+      const firstPage = reset || state.cursor === null
+      const page = firstPage ? await ports.list({ limit }) : await ports.list({ afterSeq: state.cursor!, limit })
       if (page.cursorExpired && !reset) {
         // 中间那段已经被保留期删了：整表重载，并让界面说一句「记录已清理」。
         inFlight = false
@@ -119,7 +121,7 @@ export function createWorkLogFeed(input: Readonly<{
       const items = reset ? page.items : mergeWorkLogItems(state.items, page.items)
       setState({
         items,
-        cursor: page.nextAfterSeq ?? afterSeq,
+        cursor: firstPage ? (page.items[0]?.seq ?? null) : (page.nextAfterSeq ?? state.cursor),
         status: 'ready',
         unreadable: false,
         pendingNewRecords: 0,

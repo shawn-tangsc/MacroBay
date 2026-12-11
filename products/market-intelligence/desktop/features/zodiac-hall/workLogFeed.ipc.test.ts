@@ -66,18 +66,18 @@ function feedOf(host: ReturnType<typeof fakeHost>) {
 }
 
 describe('殿的渲染层端口：真 IPC 形状（假宿主）', () => {
-  it('a. 挂载取首页：list({afterSeq:0})，条目录入', async () => {
+  it('a. 挂载取最新一页：list({limit})，条目录入', async () => {
     const host = fakeHost()
     const feed = feedOf(host)
     await feed.start()
-    expect(host.calls[0]).toEqual({ method: 'workLog.list', payload: { afterSeq: 0, limit: 50 } })
+    expect(host.calls[0]).toEqual({ method: 'workLog.list', payload: { limit: 50 } })
     expect(feed.getState().items.map((item) => item.seq)).toEqual([3])
     expect(feed.getState().cursor).toBe(3)
   })
 
   it('b. 收到 appended 且 maxSeq > 游标：按游标拉增量', async () => {
     const host = fakeHost({
-      list: (payload) => Promise.resolve({ state: 'available', page: page(payload?.afterSeq === 0 ? [3] : [4]) })
+      list: (payload) => Promise.resolve({ state: 'available', page: page(payload?.afterSeq === undefined ? [3] : [4]) })
     })
     const feed = feedOf(host)
     await feed.start()
