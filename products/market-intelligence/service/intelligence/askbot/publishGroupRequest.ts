@@ -335,6 +335,11 @@ export function parseKickoffReply(text: string): boolean {
  * 两个「群建好之后」的请求共用这套依赖：公告、开场都是**非致命**的——
  * 失败只记一行 warn 与一条 step 日志，不许影响建群、写稿与投递。
  */
+/** 本单结束时发进群里的那一句（群会一直等一个永远不会来的东西，真机里就是这样）。 */
+export function endNoticeGoal(groupName: string, reason: string): string {
+  return `请把下面这句原样发到群里，只发这一句：【本单结束】工作流已判结束（原因：${reason}）。不要再等凭据，也不要再写。`
+}
+
 export type GroupRequestRunner = Readonly<{
   requestKey: string
   overBudget: () => boolean

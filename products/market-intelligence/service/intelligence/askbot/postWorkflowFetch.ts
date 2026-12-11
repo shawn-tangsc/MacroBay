@@ -127,11 +127,6 @@ export async function pollForDraft(input: Readonly<{
   let published = false
   let publishFailure: string | undefined
   let nudges = 0
-  /** 连续几轮没有任何 CHAT 新增：有人在动就清零（见 NUDGE_QUIET_ROUNDS）。 */
-  let quietRounds = 0
-  let lastNudgeAt = 0
-  /** 已经催过的人：同一个对象最多催一次。 */
-  const nudgedTargets: string[] = []
   /** 群里最后一条发言（原话）：催办前交给宿主判断该催谁。 */
   let lastChatLine: string | undefined
   let reviewPassed = input.initialText === undefined ? false : reviewPassedIn(input.initialText)
@@ -312,34 +307,6 @@ export async function pollForDraft(input: Readonly<{
       chars: lastText.length, ms, chatLines: said.length, recentLines: said.length,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
-    // 有新增发言＝有人在动：清零，**绝不在这时催**（真机 3:06 催到了正在写 brief 的巳蛇，白烧一轮）。
-    quietRounds = said.length > 0 ? 0 : quietRounds + 1
-    const nudgeEcho = (lastChatLine ?? '').includes(NUDGE_MARKER)
-    if (shouldNudge({ quietRounds, nudgeEcho, nudges, now: input.now(), lastNudgeAt })) {
-      const nudged = await input.withDeadline(input.askOther({
-        botName: GROUP_HOST_BOT,
-        goal: nudgeQuestion({
-          groupName: input.groupName ?? '',
-          ...(lastChatLine === undefined ? {} : { lastLine: lastChatLine }),
-          ...(nudgedTargets.length === 0 ? {} : { alreadyNudged: Object.freeze([...nudgedTargets]) })
-        })
-      }))
-      // 问过就算「催过一次」：不管它回 ok／skip，下一次都至少隔 3 分钟——否则问了被拒就成了每轮都问。
-      lastNudgeAt = input.now()
-      const reply = nudged.ok ? parseNudgeReply(nudged.text) : { nudged: false }
-      const accepted = reply.nudged && acceptNudgeTarget(nudgedTargets, reply.target)
-      const duplicate = reply.nudged && !accepted
-      // 只有「真催了一个新对象」才算一次：skip 与重复催都不占额度。
-      if (accepted && reply.target !== undefined) {
-        nudgedTargets.push(reply.target); nudges += 1; quietRounds = 0
-      }
-      input.log?.('ask-bot-post-step', {
-        requestKey: input.requestKey ?? '', step: 'draft-nudge', attempt: attempts,
-        outcome: !nudged.ok ? 'failed' : duplicate ? 'duplicate' : reply.nudged ? 'ok' : 'skipped',
-        ...(reply.target === undefined ? {} : { target: reply.target }),
-        ...(nudged.ok ? {} : { code: nudged.code })
-      })
-    }
   }
   return finish()
 }

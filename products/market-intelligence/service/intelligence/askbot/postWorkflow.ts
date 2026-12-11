@@ -4,7 +4,7 @@ import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/ma
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 import { POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
 import {
-  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, parseGroupReply, planGroupName,
+  GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff, runGroupNotice
 } from './publishGroupRequest'
 
@@ -212,7 +212,7 @@ export function createPostWorkflow(input: Readonly<{
         }),
         boardNotified: 1 as const, deliveryStatus: 'none' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) // 殿正在写即 1；这单没走到投递 → none
       })
-      if (AUTO_DISSOLVE && options?.keepGroup !== true) await dissolver.dissolveQuietly(groupNameForCleanup)
+      if (groupNameForCleanup !== undefined) void await context.askOther({ botName: GROUP_HOST_BOT, goal: endNoticeGoal(groupNameForCleanup, detail ?? code) }).catch(() => undefined); if (AUTO_DISSOLVE && options?.keepGroup !== true) await dissolver.dissolveQuietly(groupNameForCleanup) // 退出前先告诉群「本单结束」
       const verdict = groupNameForCleanup !== undefined && detail !== undefined
         ? `群里结论：${groupConclusion ?? '结论未交'} · ${detail}`
         : detail
