@@ -73,7 +73,12 @@ describe('workLogActors 登记', () => {
 
   it('W1–W5 各自至少有一只启用中的生肖在用（W6 是补记，不归某一只，判据在 S2）', () => {
     const declared = new Set(enabledWorkLogActors.flatMap((actor) => actor.writePoints))
-    expect([...declared].sort()).toEqual(['W1', 'W2', 'W3', 'W4', 'W5'])
+    // 守的是「每个写点都有人用」，不是「写点总数恰好是 5」：W7（丑牛上网取证，用户 2026-12-10）
+    // 落地后，原来的整体相等把一份正确的登记判红了。
+    for (const point of ['W1', 'W2', 'W3', 'W4', 'W5'] as const) {
+      expect(declared, `${point} 没有生肖在用`).toContain(point)
+    }
+    expect(declared, 'W6 是补记，不归某一只').not.toContain('W6')
   })
 
   it('每个标题键在中英两侧文案表里都解析得出，并覆盖它声明的每种事件', () => {
