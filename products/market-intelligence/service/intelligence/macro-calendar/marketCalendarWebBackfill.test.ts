@@ -5,7 +5,7 @@ import {
   dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt, recordWebBackfillAttempt,
   webBackfillEligibility, webBackfillScope, type WebBackfillRelease
 } from './marketCalendarWebBackfill'
-import { expireWebBackfill } from './marketCalendarWebBackfillDispatch'
+import { expireWebBackfill, webBackfillQueueSnapshot } from './marketCalendarWebBackfillDispatch'
 
 /**
  * **网上回补待跑表 + 三条判据**（用户 2026-12-07/08）。
@@ -229,6 +229,39 @@ describe('值回补：6 次用完就停', () => {
     ensureWebBackfillTables(database)
     enqueued(database, 5)
     expect(dueWebBackfill(database, at('2026-12-09T15:00:00.000Z'))).toHaveLength(1)
+    database.close()
+  })
+})
+
+/**
+ * 队列自检五桶（用户 2026-12-11）：造五类各一条，五个数各自对得上，且四档相加等于 pending。
+ * 不改派单行为——它只是把「这些行活在哪一档」写成一行日志。
+ */
+describe('队列自检：五桶各一条', () => {
+  const now = at('2026-12-09T15:00:00.000Z')
+  const at24hAgo = '2026-12-08T14:00:00.000Z'
+  const future = '2026-12-09T16:00:00.000Z'
+  const past = '2026-12-09T14:00:00.000Z'
+
+  it('dueNow / notYet / exhausted / outOfWindow 各一条，四档相加＝pending', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureWebBackfillTables(database)
+    const seed = (valueKey: string, row: { releaseAt: string; nextAttemptAt: string; attempts: number }) => {
+      enqueueWebBackfill(database, [{ valueKey, eventKey: 'e', releaseAt: row.releaseAt,
+        measure: 'actual', status: 'pending', attempts: 0, nextAttemptAt: row.nextAttemptAt }])
+      database.prepare(`update mi_calendar_web_backfill set attempts = ? where value_key = ?`)
+        .run(row.attempts, valueKey)
+    }
+    seed('US|DUE|1', { releaseAt: '2026-12-09T13:30:00.000Z', nextAttemptAt: past, attempts: 1 })
+    seed('US|NOTYET|1', { releaseAt: '2026-12-09T13:30:00.000Z', nextAttemptAt: future, attempts: 1 })
+    seed('US|EXHAUSTED|1', { releaseAt: '2026-12-09T13:30:00.000Z', nextAttemptAt: past, attempts: 6 })
+    seed('US|OUT|1', { releaseAt: at24hAgo, nextAttemptAt: past, attempts: 1 })
+    seed('US|ALSOOUT|1', { releaseAt: at24hAgo, nextAttemptAt: future, attempts: 6 })
+
+    const snapshot = webBackfillQueueSnapshot(database, now)
+    // 优先级：次数用满最先算（ALSOOUT 那条 attempts=6，算 exhausted 不算 outOfWindow）。
+    expect(snapshot).toEqual({ pending: 5, dueNow: 1, notYet: 1, exhausted: 2, outOfWindow: 1 })
+    expect(snapshot.dueNow + snapshot.notYet + snapshot.exhausted + snapshot.outOfWindow).toBe(snapshot.pending)
     database.close()
   })
 })

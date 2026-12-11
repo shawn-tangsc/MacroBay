@@ -163,6 +163,39 @@ export function expireWebBackfill(database: DatabaseSync, nowMs: number): number
  * 派一条的实现顺序很关键：先 `update ... status='running'` 并检查 `changes=1` 才算拿到这一条，
  * 两个 tick 同时跑时只有一个能派出去（并发上限 1 不是靠排队，是靠这条原子改状态）。
  */
+/**
+ * 队列自检（用户 2026-12-11 A）：五个数一眼说清「队列里那些行活在哪一档」。
+ *
+ * 判据只在这里写一次，四档互斥且**按优先级**归类，和值加起来正好等于 `pending`：
+ * 1. `exhausted`：次数用满（不再派）；
+ * 2. `outOfWindow`：`release_at` 已出窗口（不再派）；
+ * 3. `notYet`：还没到 `next_attempt_at`；
+ * 4. `dueNow`：此刻该派（与派单 SQL 同一组条件）。
+ */
+export function webBackfillQueueSnapshot(
+  database: DatabaseSync, nowMs: number
+): Readonly<{ pending: number; dueNow: number; notYet: number; exhausted: number; outOfWindow: number }> {
+  ensureWebBackfillTables(database)
+  const now = new Date(nowMs).toISOString()
+  const cutoff = new Date(nowMs - webBackfillScope.cutoffMs).toISOString()
+  const count = (where: string, ...params: Array<string | number>): number =>
+    Number((database.prepare(`select count(*) as n from ${EVENTS} where status = 'pending' and ${where}`)
+      .get(...params) as { n: number }).n)
+  // 互斥：用 `not (...)` 把前面几档排除掉，四档相加＝pending。
+  const exhaustedWhere = 'attempts >= ?'
+  const outOfWindowWhere = 'release_at < ? and not (' + exhaustedWhere + ')'
+  const notYetWhere = 'next_attempt_at > ? and not (' + exhaustedWhere + ') and not (release_at < ?)'
+  const dueNowWhere = 'next_attempt_at <= ? and attempts < ? and release_at >= ?'
+  return Object.freeze({
+    pending: Number((database.prepare(`select count(*) as n from ${EVENTS} where status = 'pending'`)
+      .get() as { n: number }).n),
+    dueNow: count(dueNowWhere, now, webBackfillScope.maximumAttempts, cutoff),
+    notYet: count(notYetWhere, now, webBackfillScope.maximumAttempts, cutoff),
+    exhausted: count(exhaustedWhere, webBackfillScope.maximumAttempts),
+    outOfWindow: count(outOfWindowWhere, cutoff, webBackfillScope.maximumAttempts)
+  })
+}
+
 export async function runWebBackfillTick(
   database: DatabaseSync,
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
@@ -176,6 +209,12 @@ export async function runWebBackfillTick(
   const enqueued = candidates.length === 0 ? 0 : enqueueWebBackfill(database, candidates)
   const expired = expireWebBackfill(database, nowMs)
   const dispatched = await dispatchOne(database, nowMs, input)
+  /**
+   * 每拍一行队列自检（不改派单行为）：下一次「为什么一条没派」不用再靠人肉比对队列。
+   */
+  input.log?.('info', 'macro-calendar.web-backfill.queue', {
+    ...webBackfillQueueSnapshot(database, nowMs), dispatched: dispatched === undefined ? 0 : 1
+  })
   return Object.freeze({ enqueued, expired, ...(dispatched === undefined ? {} : { dispatched }) })
 }
 
