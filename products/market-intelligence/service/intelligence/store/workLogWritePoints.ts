@@ -68,7 +68,18 @@ export type WorkLogWritePoints = Readonly<{
    */
   briefingSaved: (entry: Readonly<{ key: string; occurredAt: string; content?: WorkLogBriefingContent }>) => boolean
   /** W5：日历播报落库之后补记一行（`broadcast:<批 id>`）。同上，跨库、事后补。 */
-  broadcastSaved: (entry: Readonly<{ batchId: string; occurredAt: string; failureCode?: string }>) => boolean
+  broadcastSaved: (entry: Readonly<{
+    batchId: string
+    occurredAt: string
+    failureCode?: string
+    /**
+     * 殿上那一行的「对象 + 期次 + 发布日」（用户 2026-12-11：只有打卡没有内容）。
+     * 由播报那侧从**这一批自己的事实**生成（`calendarBroadcastWorkLogContentOf`）；不给就落推导值。
+     */
+    titleParams?: Readonly<Record<string, string | number>>
+    /** 这一行自己的记录结构；播报是**发布前快照**，只放 summary。 */
+    payload?: Readonly<Record<string, unknown>>
+  }>) => boolean
   /**
    * **W7：丑牛上网取证**（用户 2026-12-10）：补共识 / 补时刻 / 补官网，一次尝试一行。
    * 与 W4/W5 同一种做法——跨库、事后补、业务成功即算成功，日志写失败只记具名日志、绝不回滚。
@@ -501,7 +512,11 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     broadcastSaved: (entry) => withActivity({ actorKey: 'zodiac-ox', workKey: `broadcast:${entry.batchId}`, step: 'notifying' }, () => businessRow({
       key: `broadcast:${entry.batchId}`, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
       detailRef: { broadcast: entry.batchId, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
-      ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode })
+      ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }),
+      // 唯一的写路：内容也走 `businessRow` → `appendAction`，不新开写口。
+      ...(entry.titleParams === undefined && entry.payload === undefined
+        ? {} : { content: { ...(entry.titleParams === undefined ? {} : { titleParams: entry.titleParams }),
+          ...(entry.payload === undefined ? {} : { payload: entry.payload }) } })
     })),
     backfillBusinessRows: (kind, entries, window) => {
       let written = 0

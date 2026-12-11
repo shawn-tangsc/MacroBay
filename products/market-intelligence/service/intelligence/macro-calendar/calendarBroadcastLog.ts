@@ -185,7 +185,13 @@ export function createCalendarBroadcastLog(
    * W5 的落点：这一批的尝试真的写进日历库之后叫一次（跨库，事后补记；业务成功即成功）。
    * 只在**真的插进一行**时叫——`insert or ignore` 撞上重复的那次不算新的状态变化。
    */
-  onRecorded?: (row: Readonly<{ batchId: string; submittedAt: string; failureCode?: string }>) => void
+  onRecorded?: (row: Readonly<{
+    batchId: string; submittedAt: string; failureCode?: string
+    /** 这一批自己的事实：殿上那一行的对象名与发布时刻从这里取，不按「现在」重算。 */
+    items: readonly string[]
+    scheduledAt: string
+    itemKeys?: readonly string[]
+  }>) => void
 ) {
   let ready = false
 
@@ -302,6 +308,8 @@ export function createCalendarBroadcastLog(
         try {
           onRecorded?.({
             batchId: row.id, submittedAt: row.submittedAt,
+            items: row.items, scheduledAt: row.scheduledAt,
+            ...(row.itemKeys === undefined ? {} : { itemKeys: row.itemKeys }),
             ...(row.submit.state === 'failed' ? { failureCode: row.submit.failureCode } : {})
           })
         } catch (error) {

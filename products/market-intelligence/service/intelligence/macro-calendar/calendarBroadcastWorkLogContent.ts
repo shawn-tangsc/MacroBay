@@ -24,8 +24,11 @@ export type CalendarBroadcastWorkLogContent = Readonly<{
     period?: string
     /** `12-10 发布`；发布日与被播报的期次是两个事实。 */
     releasedOn?: string
-    /** 事件整条定位不到（身份解不出）：与「事件名未提供」是两件事。 */
-    eventLocated?: false
+    /**
+     * 事件整条定位不到（身份解不出）：与「事件名未提供」是两件事。
+     * 存的是**情况码**（渲染侧据此选那句文案），不是布尔——参数只放字符串与数字。
+     */
+    situation?: 'event-not-located'
   }>
   payload: Readonly<{
     /** 发布前快照：`预期 3.7% · 待公布`；预期取不到就是 `机构预期未取到`。 */
@@ -64,7 +67,7 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
       ...(object === undefined ? {} : { object }),
       ...(period === undefined ? {} : { period }),
       ...(releasedOn === undefined ? {} : { releasedOn }),
-      ...(located ? {} : { eventLocated: false as const })
+      ...(located ? {} : { situation: 'event-not-located' as const })
     }),
     payload: Object.freeze({
       /**

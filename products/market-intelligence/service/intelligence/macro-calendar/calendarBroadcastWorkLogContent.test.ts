@@ -46,10 +46,10 @@ describe('播报进殿：对象与摘要', () => {
     const noName = calendarBroadcastWorkLogContentOf({ ...base, eventName: undefined })
     expect(noName.titleParams).not.toHaveProperty('object')
     // 有事件、只是名字取不到：不是「定位不到」。
-    expect(noName.titleParams).not.toHaveProperty('eventLocated')
+    expect(noName.titleParams).not.toHaveProperty('situation')
 
     const notLocated = calendarBroadcastWorkLogContentOf({ ...base, eventKey: '' })
-    expect(notLocated.titleParams.eventLocated).toBe(false)
+    expect(notLocated.titleParams.situation).toBe('event-not-located')
   })
 
   it('一条记录一个事件：只产出这一批的那一个对象，摘要只讲这一条', () => {
