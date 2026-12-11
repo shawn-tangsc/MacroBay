@@ -34,12 +34,18 @@ export function newsItemIdOfRun(database: DatabaseSync, runId: string): string |
   }
 }
 
-/** 新闻这一支：运行 → itemId → 判定 → 殿行两段。任一步缺就 `undefined`。 */
+/**
+ * 新闻这一支：运行 → itemId → 判定 → 殿行两段。任一步缺就 `undefined`。
+ *
+ * 返回的是**写点认的那两个字段名**（`titleParams.object` / `payload.summary`），不是契约里的
+ * `{object, summary}`：`appendAction` 只认前两个键，形状不对它不会报错而是**静默丢掉**内容
+ * （2026-12-12 实测：注入读口后 `succeeded` 行仍是 `{}`）。契约只负责「怎么拼」，改名这一跳留在这里。
+ */
 export function newsWorkLogContentOfRun(
   database: DatabaseSync,
   runId: string,
   judgementOf: ((itemId: string) => NewsWorkLogJudgement | undefined) | undefined
-): NewsWorkLogContent | undefined {
+): Readonly<{ titleParams: Readonly<Record<string, string>>; payload: Readonly<Record<string, unknown>> }> | undefined {
   if (judgementOf === undefined) return undefined
   const itemId = newsItemIdOfRun(database, runId)
   if (itemId === undefined) return undefined
@@ -49,5 +55,7 @@ export function newsWorkLogContentOfRun(
   } catch {
     return undefined
   }
-  return newsWorkLogContentOf(itemId, judgement)
+  const content: NewsWorkLogContent | undefined = newsWorkLogContentOf(itemId, judgement)
+  if (content === undefined) return undefined
+  return { titleParams: { object: content.object }, payload: { summary: content.summary } }
 }
