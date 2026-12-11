@@ -226,8 +226,6 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     }
     workLog.appendWorkLog({
       ...base,
-      ...(input.content?.titleParams === undefined ? {} : { titleParams: input.content.titleParams }),
-      ...(input.content?.payload === undefined ? {} : { payload: input.content.payload }),
       revision: nextRevision(input.workKey),
       eventKind: 'ai-action',
       status: input.status,
@@ -312,7 +310,7 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
        * 取不到就写缺口句，**不抛、不编、不按措辞判对错**。
        */
       ...(event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey)
-        ? { content: { payload: { summary: sessionOpenSummaryOf(runId) ?? SESSION_OPEN_SUMMARY_MISSING } } }
+        ? { payload: { summary: sessionOpenSummaryOf(runId) ?? SESSION_OPEN_SUMMARY_MISSING } }
         : {})
     })
   }
