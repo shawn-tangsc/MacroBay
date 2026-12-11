@@ -244,54 +244,55 @@ export const PUBLISH_GATES = [
   '4. 观点是不是只出现一次，且从原因推出来、落到钱？',
   '5. 读完能不能说出「那我该拿我的钱怎么办」？说「你自己说了算」算不合格。',
   '6. 正文里有没有出处、内部角色名、栏目名、转引链？有就删。',
-  '7. 这篇是「帖子」还是「研判」？把素材（申猴的研判）拿掉，这篇还能独立读吗？能不能在正文里认出素材那套结构（发生了什么／影响哪个市场／我的判断／原文链接）？能认出来＝没消化＝不许发。',
+  '7. 这篇是「帖子」还是「研判」？拿掉素材（申猴研判）还能独立读吗？能认出素材结构＝没消化＝不许发。',
   '七条全过才允许调 publish_channel_post。'
 ].join('\n')
 
 /** 编辑给写手的 brief 边界（2026-12-12 真机：brief 自己写进了内部名和「你说了算」）。 */
 export const BRIEF_BOUNDARY = '编辑只给「写什么」，不给「怎么写」：brief 只许包含观点一句／论证①②③（各带依据）／身份（谁在说、钱上关心什么）／版面；不许规定出处怎么写、开头怎么写、结尾怎么写、句式、字数、标题怎么写；brief 里不许出现内部角色名与栏目名、结尾句、「你自己说了算」这类话；brief 越界，等于编辑替写手犯规。'
 
+/**
+ * DSH 群公告的硬上限（`ROOM_NOTICE_MAX`，ds-bot 常量）＝2000 字符；
+ * 我们自己的软上限留 200 字余量＝1800。**超软上限直接抛错**，不许截断、不许静默
+ * （2026-12-12 真机：2594 字的公告被拒，管理员却回了 ok，整条链在一份空公告上跑）。
+ */
+export const GROUP_NOTICE_HARD_LIMIT = 2000
+export const GROUP_NOTICE_SOFT_LIMIT = 1800
+/** 回读确认只比对公告第一句的前 12 个字（设上了就一定读得到）。 */
+export const GROUP_NOTICE_FIRST_LINE = '本群只做这一单'
+
 export const GROUP_NOTICE = [
-  '本群只为这一单：把素材写成一篇能发的帖子。',
-  PUBLISH_GATES,
-  '· 素材与问题在开场那条里，只认它；',
-  '· 开工卡：初判之后先交卡（素材／问题／受众／标的／传导／读数／观点／论证①②③／钱怎么办／身份／心情／版面），交齐回 CARD:ok；卡不齐不许 @ 写手。卡里论证按「论证①：<一句论证>｜依据：<素材原文|读数|事实>：<出处>」各占一行写；心情按「读者心情：…／笔者心情：…／心情依据：…」三行写（写不出就写「未写」，不许凑）。',
-  '· 只由被 @ 的人说话：没被 @ 到的人不许发言，不许「我先看一眼」「我也驳回」这类旁白。',
-  '· 第一步（只由巳蛇做）：判这单能不能写。不能 → 说「不能：原因」＋一句「本单终止」，所有人停止；能 → 说一句「能：快讯／深度／盘口」，然后用 delegate_work 把活派给白鳞（见下一条）。',
-  '· 交接链（干完的人自己派下一个）：白鳞出观点候选 → 派给巳蛇选观点；巳蛇选一个并定身份、点版面 → 派给对应写手写正文；写手交正文 → 派回巳蛇审；巳蛇审过并改完 → 自己调 publish_channel_post 发 → 群里说「已发出」或「没发出去：原因」。',
-  '· ' + BRIEF_BOUNDARY,
-  '· 正文不写任何出处：不写「据 XX」、媒体名、日期、链接；出处只进回执的「依据」项。',
-  '· 候选格式（白鳞）：每个候选必须含 ① 一句观点；② 2–3 条论证，每条带依据（素材原文／读数／已发生事实），每条能回答「凭什么」；③ 读者的钱怎么办（能不能赚／风险在哪／要不要动／值多少，至少一个）。论证少于两条 = 断言 = 这个候选作废，不许交上来；交之前自己数一遍，凑不满就少交，不许凑数。论证必须分条编号写——①②③ 各占一行，各带自己的依据（素材原文／读数／已发生事实）；一整段连写的「依据：……」只算一条。没编号就是没分条，按「论证少于两条＝断言」处理。',
-  '· 单号：开场第一行的「单号：」就是调发布工具要用的 requestKey——凭据行也带同一个单号；不许拿素材时刻、派发 id 去猜，拿不到就回「缺单号」等人补，不许试三次。',
-  '· 审不过不许发：写手交了稿，巳蛇必须先审；判「不过」（含要改、拿不准、缺东西）就不许发，把要改的说清楚让写手改；只有说过「过」才许调发布工具。',
-  '· 审稿闸：收到写手正文后，巳蛇必须先审——判「过」或「不过：要改哪几处」；判「过」之后才允许调 publish_channel_post 发；审完在群里说一句审的结果，再说「已发出」。没有「过」这个字，不许调用发布工具。**审不过（含要改、拿不准、缺东西）就不许发**：把要改的说清楚让写手改；只有说过「过」才许调发布工具。',
-  '· 审的对象（必须逐条看）：正文里没有任何出处（「据 XX」、媒体名、日期、链接都没有）；内部角色名、栏目名、转引链更不许出现；结尾给了判断（不许「你自己说了算」）；开头不是通稿腔；数字有出处与时点；五段齐；无免责无署名。',
-  // 用户 2026-12-12：工作流只管大方向，环节内缺什么由角色自己提（不安排、不代编）。
-  '· 缺数据或缺判断：**自己在群里提**，不用等工作流安排，也不要自己编——说一句「请把 <完整名> 拉进来——我要 <数据／判断>」；管理员负责把人拉进群，拉进来之后你自己 @ 他（完整名）说清要什么。例：缺币这一头的读数 → 请拉「子鼠 · 行情观察台」；传导链判不清 → 请拉「辰龙 · 宏观研究所」；资金面／ETF → 「未羊 · 资金账房」；持仓与资金费率 → 「戌狗 · 合约赌坊」「亥猪 · 交易厅」。',
-  '· 群管理员（小道童一卦）只做三件：按请求把人拉进群、链子停太久时点名兜底、收口。不替谁做决定，也不替谁写。',
-  '· 干完自己那步：用 delegate_work 把活派给下一位（填他的完整名，把要交的东西一起给他），'
-  + '同时在本群 @ 他的完整名＋一句「已交：<交了什么>」。**只 @ 不派活＝没交接；只派活不 @ ＝别人看不见。两样都要。**'
-  + '（bot 之间的 @ 只显示、叫不醒人，真正把人叫起来的是 delegate_work；派出去的结果回到你这里，记得在群里说「已交」。）',
-  '· @ 的节制：@ 同一个人只许一次；不许在两条消息里连续 @ 同一个人（上一条的 @ 还没被回应，不许再点）；被点的人只回答一次，收到重复 @ 也不重复交稿；链子正常推进时谁也不用点人。',
-  '· 五段：标题／事实／观点／预判／钩子，可短不可缺；观点必须答得出「读者该拿他的钱怎么办」；不写免责、不写自述、不写分析分节。',
-  '· @ 人必须用完整名：小道童一卦、巳蛇 · 审稿发帖、白鳞 · 选题、青鳞 · 快讯、墨鳞 · 深度、金鳞 · 盘口；派活与 @ 都用完整名，写「小道童」「巳蛇」「青鳞」这种缩写对方收不到；链子停了由管理员点名兜底（见巡检那条）。',
-  '· 巳蛇判「不能」＝本单终止；除小道童一卦确认一句，其他人一律不再发言。',
-  '· 发完即散。'
+  '本群只做这一单，材料见开场（单号／标题／原文／问题）。',
+  '分工：白鳞出三个候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审 → 巳蛇自己发。',
+  '写法按各自挂的技能，不要照抄素材里的「影响哪个市场／我的判断」结构。',
+  '干完自己那步就停，等下一棒叫你；缺数据或缺判断就在群里说「请把 <完整名> 拉进来」。'
 ].join('\n')
 
 export const NOTICE_REPLY_PREFIX = 'NOTICE:'
 
-export function buildGroupNoticeRequestGoal(groupName: string): string {
+export function buildGroupNoticeRequestGoal(groupName: string, notice: string = GROUP_NOTICE): string {
+  // **超软上限直接抛错**：截断或静默会让群里跑在一份缺规则/空公告上（真机 2026-12-12）。
+  if (notice.length > GROUP_NOTICE_SOFT_LIMIT) {
+    throw new Error(`group-notice-too-long: ${notice.length} chars > ${GROUP_NOTICE_SOFT_LIMIT}`)
+  }
   return [
-    `请把群「${groupName}」的群公告设为下面这段，原样照设、不要改写、不要补充：`,
-    GROUP_NOTICE,
-    `设完只回一行：${NOTICE_REPLY_PREFIX}ok`
+    `请把群「${groupName}」的群公告设为下面这段，原样照设、不要改写、不要补充（群公告上限 ${GROUP_NOTICE_SOFT_LIMIT} 字内）：`,
+    notice,
+    `设完用 read_group_chat 读回本群公告，确认第一句「${GROUP_NOTICE_FIRST_LINE}」读得到；`,
+    `读得到只回一行：${NOTICE_REPLY_PREFIX}ok ${GROUP_NOTICE_FIRST_LINE}；`,
+    `设不上或读不回来，只回一行：${NOTICE_REPLY_PREFIX}fail:<原因>，不许回 ok。`
   ].join('\n')
 }
 
 /** 公告回执：有 `NOTICE:` 行就算设上了；没有只记 warn，不卡建群与发帖。 */
-export function parseNoticeReply(text: string): boolean {
-  return firstPrefixedLine(text, NOTICE_REPLY_PREFIX) !== null
+export function parseNoticeReply(text: string, expectedEcho: string = GROUP_NOTICE_FIRST_LINE): boolean {
+  // 只认 `NOTICE:ok <公告第一句>`：`fail:<原因>` 算失败；回了 ok 但读不回公告第一句，也算没设上
+  // （2026-12-12 真机：公告超长被拒、管理员却回了 ok，整条链在一份空公告上跑）。
+  const reply = firstPrefixedLine(text, NOTICE_REPLY_PREFIX)
+  if (reply === null) return false
+  const body = reply.trim()
+  if (!body.toLowerCase().startsWith('ok')) return false
+  return body.includes(expectedEcho)
 }
 
 /** 开场贴进群里的素材上限：超长截断并标明，不静默截。 */
@@ -323,13 +324,18 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
   const orderId = input.requestKey === undefined || input.requestKey === '' ? '（缺）' : shortOrderId(input.requestKey)
   // 公告放常驻规矩（纪律／初判／交接／开工卡／审稿），开场只放这一单的四行材料。
   return [
-    `请在群「${input.groupName}」里发一条开场。只发下面这四行，一字不改；不许加任何说明、不许贴公告、不许 @ 人：`,
+    `请在群「${input.groupName}」里发一条开场。开场正文只发下面这四行，一字不改；不许加任何说明、不许贴公告：`,
     `单号：${orderId}`,
     `标题：${parsed.title}`,
     `原文：${parsed.original}${parsed.truncated ? `\n${ASK_BOT_MATERIAL_TRUNCATED}` : ''}`,
     `问题：${ASK_BOT_DEFAULT_QUESTION}`,
-    // 2026-12-12 真机：小道童不会「等」——发完开场就回一句「好的」。所以开场只负责发，取稿交给巡检。
-    '发完只回一行 KICKOFF:ok——不要在群里等稿、不要等我再问，也不要回报稿子。'
+    // 2026-12-12 真机：发完开场就结束了，谁也没被叫起来——第一棒必须由管理员当场派出去。
+    '发完开场之后，你（管理员）立刻用 delegate_work 把第一棒派出去：',
+    '· 目标用完整名「巳蛇 · 新闻编辑部」；要它做的事：「这一单先做初判：值不值得写、写哪种版面（快讯／深度／盘口）」。',
+    '· 派完在群里另发一条，@「巳蛇 · 新闻编辑部」说一句：已交：开场，请初判。',
+    '· 不许把这一棒交给白鳞，也不许自己替巳蛇初判。',
+    // 2026-12-12 真机：小道童不会「等」——发完开场就回一句「好的」。所以开场只负责发＋派第一棒，取稿交给巡检。
+    '最后只回一行 KICKOFF:ok——不要在群里等稿、不要等我再问，也不要回报稿子。'
   ].join('\n')
 }
 
@@ -383,14 +389,43 @@ async function runGroupRequest(
   }
 }
 
-/** 设群公告（失败只记 `askbot-group-notice-failed`）。 */
-export async function runGroupNotice(input: GroupRequestRunner & Readonly<{ groupName: string }>): Promise<void> {
-  await runGroupRequest(input, {
-    step: 'group-notice',
-    goal: buildGroupNoticeRequestGoal(input.groupName),
-    ok: parseNoticeReply,
-    failEvent: 'askbot-group-notice-failed'
-  })
+/** 从回执里取「为什么没设上」：`NOTICE:fail:<原因>` 优先，否则记未确认。 */
+function noticeFailureReason(text: string): string {
+  const fail = /NOTICE:fail:?\s*(.*)$/mu.exec(text)
+  const reason = fail?.[1]?.trim() ?? ''
+  return reason === '' ? 'not-acknowledged' : reason
+}
+
+/**
+ * 设群公告：成功必须回读确认过（`parseNoticeReply` 要求回执带公告第一句），
+ * 失败要具名（`notice-failed`）并在群里说一句——**不许静默**（2026-12-12 真机：空公告跑了一整晚）。
+ */
+export async function runGroupNotice(
+  input: GroupRequestRunner & Readonly<{ groupName: string }>
+): Promise<Readonly<{ ok: boolean; reason?: string }>> {
+  const goal = buildGroupNoticeRequestGoal(input.groupName)
+  const begin = input.now()
+  const fail = async (reason: string): Promise<Readonly<{ ok: false; reason: string }>> => {
+    console.warn('askbot-group-notice-failed', { requestKey: input.requestKey, reason })
+    console.warn(JSON.stringify({ marker: 'notice-failed', requestKey: input.requestKey, reason }))
+    await input.askOther({
+      botName: GROUP_HOST_BOT,
+      goal: `请在群里发一句：【公告没设上】${reason}——本群规则缺失，先别按记忆里的规矩跑。`
+    }).catch(() => undefined)
+    return Object.freeze({ ok: false as const, reason })
+  }
+  try {
+    const replied = input.overBudget()
+      ? ({ ok: false as const, code: 'budget-exceeded' as const })
+      : await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
+    const ok = replied.ok && replied.status === 'ok' && parseNoticeReply(replied.text)
+    input.logStep('group-notice', goal.length, ok ? 'ok' : 'failed', input.now() - begin)
+    if (ok) return Object.freeze({ ok: true as const })
+    return await fail(replied.ok ? noticeFailureReason(replied.text) : replied.code)
+  } catch (error) {
+    input.logStep('group-notice', goal.length, 'failed', input.now() - begin)
+    return await fail(error instanceof Error ? error.message : String(error))
+  }
 }
 
 /** 群内开场（失败只记 `askbot-group-kickoff-failed`）。 */

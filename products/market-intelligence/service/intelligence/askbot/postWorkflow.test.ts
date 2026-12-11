@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
@@ -44,7 +46,7 @@ const isPoll = (goal: string): boolean => goal.includes('这一单写完了吗')
 
 function defaultOther(goal: string): OtherReply {
   if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-  if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+  if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
   if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
   if (isPoll(goal) || isFinalAsk(goal)) return { ok: true, text: postReply, status: 'ok' }
   if (goal.includes('请解散群聊')) return { ok: true, text: `DISSOLVE:${groupName}`, status: 'ok' }
@@ -240,7 +242,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, questionTimeoutMs: 20 })
     const { ctx, delivered, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
       if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return new Promise<never>(() => {}) as never
       if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
       return { ok: false, code: 'timeout' }
@@ -320,7 +322,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, delivered, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
       if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: false, code: 'failed' }
       if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
       return { ok: false, code: 'timeout' }
@@ -471,7 +473,7 @@ describe('群内进度（STATE）', () => {
       const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
       const { ctx, delivered } = context(['能：快讯'], {}, (goal) => {
         if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-        if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+        if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
         if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
         // 没有 STATE 行：稿照样投，只记一条 state-unparsed。
         if (goal.includes('这一单写完了吗')) return { ok: true, text: `<稿>\n${postText}\n</稿>`, status: 'ok' }
@@ -496,12 +498,10 @@ describe('群回执与开场', () => {
   it('建群请求带六位成员与群公告全文；群名可读、不含内部编号', () => {
     const names = groupMemberNames().names
     expect(names).toHaveLength(6)
-    expect(GROUP_NOTICE).toContain('本群只为这一单')
-    // 群里只有 @ 才会把人叫起来：公告与开场都必须写死交接。
-    // 交接＝delegate_work 真派活 ＋ 群里 @ 给人看（2026-12-12 用户定调：完成的 bot 自己推动）。
-    expect(GROUP_NOTICE).toContain('用 delegate_work 把活派给下一位')
-    expect(GROUP_NOTICE).toContain('只 @ 不派活＝没交接')
-    expect(GROUP_NOTICE).toContain('已交：<交了什么>')
+    expect(GROUP_NOTICE).toContain('本群只做这一单')
+    // 公告只留三样（用户 2026-12-12：技能里有的不再抄）。
+    expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
+    expect(GROUP_NOTICE).toContain('干完自己那步就停')
     expect(groupName.startsWith('发稿·')).toBe(true)
     // 旧前缀「写帖·」不许再出现在新群名里（2026-12-12 用户改叫「发稿」）。
     expect(groupName).not.toContain('写帖·')
@@ -509,14 +509,16 @@ describe('群回执与开场', () => {
     for (const fragment of ['liuyao', 'post', '-2026']) expect(groupName).not.toContain(fragment)
   })
 
-  it('常驻规矩全在公告：完整名清单、叫不醒、自己调工具发都在公告里', () => {
-    for (const name of ['小道童一卦', '巳蛇 · 审稿发帖', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口']) {
-      expect(GROUP_NOTICE).toContain(name)
+  it('公告只留技能里没有的：这单是谁、谁交给谁、干完就停（≤300 字）', () => {
+    expect(GROUP_NOTICE).toContain('本群只做这一单')
+    expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
+    expect(GROUP_NOTICE).toContain('干完自己那步就停')
+    expect(GROUP_NOTICE).toContain('请把 <完整名> 拉进来')
+    expect(GROUP_NOTICE.length).toBeLessThanOrEqual(300)
+    // 技能/persona 里已有的，公告不再抄（成员完整名清单也在 persona 里）。
+    for (const absent of ['小道童一卦：', '白鳞 · 选题', '七条全过', '开工卡', '审稿闸']) {
+      expect(GROUP_NOTICE).not.toContain(absent)
     }
-    expect(GROUP_NOTICE).toContain('叫不醒')
-    expect(GROUP_NOTICE).toContain('叫不醒人')
-    expect(GROUP_NOTICE).toContain('只由被 @ 的人说话')
-    expect(GROUP_NOTICE).toContain('自己调 publish_channel_post 发')
     expect(GROUP_NOTICE).not.toContain('@小道童 通知取稿')
   })
 
@@ -540,6 +542,11 @@ describe('群回执与开场', () => {
     // 只发不等稿：发完立刻回一行。
     expect(goal).toContain('KICKOFF:ok')
     expect(goal).toContain('不要在群里等稿')
+    // 2026-12-12 真机：开场发完就没人动——管理员必须当场用 delegate_work 派第一棒给巳蛇。
+    expect(goal).toContain('立刻用 delegate_work 把第一棒派出去')
+    expect(goal).toContain('「巳蛇 · 新闻编辑部」')
+    expect(goal).toContain('已交：开场，请初判')
+    expect(goal).toContain('不许把这一棒交给白鳞')
   })
 })
 
@@ -547,7 +554,7 @@ describe('群回执与开场', () => {
 const echoGroupName = (goal: string): OtherReply => {
   const matched = /群名「([^」]+)」/u.exec(goal)
   if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-  if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+  if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
   if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
   if (isPoll(goal) || isFinalAsk(goal)) return { ok: true, text: postReply, status: 'ok' }
   if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
@@ -631,7 +638,7 @@ describe('群里结论要进通知（2026-12-12：手机别只收到「没取到
     const rejectWithVerdict = (goal: string): OtherReply => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       return { ok: true, text: '<结论>驳回：素材里没有 NVDA 的价格读数，链到币没有一环</结论>\n没有稿', status: 'ok' }
     }
     const run = context(['能：快讯'], {}, rejectWithVerdict)
@@ -653,7 +660,7 @@ describe('群里结论要进通知（2026-12-12：手机别只收到「没取到
     const terminate = (goal: string): OtherReply => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       return { ok: true, text: '<结论>终止：群里没定下谁来写</结论>\n没有稿', status: 'ok' }
     }
     const run = context(['能：快讯'], {}, terminate)
@@ -669,7 +676,7 @@ describe('群里结论要进通知（2026-12-12：手机别只收到「没取到
     const silent = (goal: string): OtherReply => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       return { ok: true, text: '没有稿', status: 'ok' }
     }
     const run = context(['能：快讯'], {}, silent)
@@ -683,7 +690,7 @@ describe('群里结论要进通知（2026-12-12：手机别只收到「没取到
     const withVerdict = (goal: string): OtherReply => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       return { ok: true, text: `<结论>完成</结论>\n${postReply}`, status: 'ok' }
     }
     const run = context(['能：快讯'], {}, withVerdict)
@@ -701,7 +708,7 @@ describe('轮询取稿（2026-12-12 真机：小道童不会等）', () => {
     return (goal: string): OtherReply => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('这一单写完了吗')) {
         const text = replies[Math.min(polled, replies.length - 1)]!
@@ -760,7 +767,7 @@ describe('轮询上限与改稿续命（2026-12-12 真机：改稿还在跑，5 
     return (goal: string): OtherReply => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('这一单写完了吗')) {
         const text = replies[Math.min(polled, replies.length - 1)]!
@@ -830,7 +837,7 @@ describe('巳蛇自己发（2026-12-12 最小可用：看到已发出就不再�
   const publishOther = (reply: string) => (goal: string): OtherReply => {
     const matched = /群名「([^」]+)」/u.exec(goal)
     if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-    if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+    if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
     if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
     if (goal.includes('发出去了吗')) return { ok: true, text: reply, status: 'ok' }
     return { ok: false, code: 'timeout' }
@@ -847,8 +854,8 @@ describe('巳蛇自己发（2026-12-12 最小可用：看到已发出就不再�
     const row = database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
     expect(row.status).toBe('succeeded')
     expect(JSON.parse(String(row.payload_json)).summary).toContain('巳蛇自发布')
-    // 开场把发布凭据给了巳蛇：没有它调不动发布工具。
-    expect(run.askedOther.some((entry) => entry.goal.includes('publish_channel_post'))).toBe(true)
+    // 开场已发出去（发布规则在技能里，不在开场/公告里重复）。
+    expect(run.askedOther.some((entry) => entry.goal.includes('发一条开场'))).toBe(true)
   })
 
   it('群里说「没发出去：原因」：只记账、不中途判死（A：收口只看整单超时）', async () => {
@@ -869,7 +876,7 @@ describe('催办：不能干等，也不能等不到就判死（2026-12-12）', 
     return (goal: string): OtherReply => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
       if (goal.includes(publish ? '发出去了吗' : '这一单写完了吗')) {
@@ -904,7 +911,7 @@ describe('审稿闸的证据：没「过」就发要留 warn（2026-12-12 真机
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('发出去了吗')) return { ok: true, text: reply, status: 'ok' }
       return { ok: false, code: 'timeout' }
@@ -920,13 +927,15 @@ describe('审稿闸的证据：没「过」就发要留 warn（2026-12-12 真机
     return { warns, run }
   }
 
-  it('审稿闸写死在公告里：有「过」才允许调发布工具（开场不重复它）', () => {
+  it('审稿闸写在技能里：公告/开场都不再抄，规则仍在（公告只留三样）', () => {
     const goal = buildGroupKickoffRequestGoal({ groupName: 'x', requestKey: 'liuyao-post-1', material: '正文：\n一段够长的原文，用来证明开场只放材料。' })
-    // 2026-12-12（A）：闸只剩「没有过就不许发」这一条规矩；它属常驻规矩 → 公告里说，开场不说。
-    expect(GROUP_NOTICE).toContain('不许调用发布工具')
-    expect(GROUP_NOTICE).toContain('判「过」之后才允许调 publish_channel_post 发')
-    expect(GROUP_NOTICE).toContain('审不过不许发')
+    expect(GROUP_NOTICE).not.toContain('不许调用发布工具')
+    expect(GROUP_NOTICE).not.toContain('审稿闸')
     expect(goal).not.toContain('不许调用发布工具')
+    // 规则实体在技能里（用户 2026-12-12：技能挂上后公告不再重复）。
+    const review = readFileSync('products/market-intelligence/agents/skills/publish-review/SKILL.md', 'utf8')
+    expect(review).toContain('再给过或退')
+    expect(review).toContain('不合格')
   })
 
   it('已发出但群里没出现过「过」：记 published-without-review，不改结果', async () => {
@@ -960,7 +969,7 @@ describe('一问一答留痕（CHAT）：群里每条发言落进记录（2026-1
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
       if (goal.includes('发出去了吗')) {
@@ -1001,7 +1010,7 @@ describe('重复交接留痕：同一人被 @ 两次、交了两遍（2026-12-12
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
       if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
@@ -1027,7 +1036,7 @@ describe('结构保证：凭据后置＋开工卡（2026-12-12 最后两笔）',
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
@@ -1072,7 +1081,7 @@ describe('失败也能看：殿上摘要末尾带「最后一轮：…」', () =
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
       if (goal.includes('发出去了吗')) return { ok: true, text: 'CARD:ok\nWAIT\nCHAT:\n青鳞 · 三处已改，等审', status: 'ok' }
@@ -1092,7 +1101,7 @@ describe('brief 越界留证据：编辑把内部名写进 brief（2026-12-12 �
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
       if (goal.includes('发出去了吗')) return { ok: true, text: 'CARD:ok\nWAIT\nCHAT:\n巳蛇 · 出处写申猴 · 重点舆情（据 ChainCatcher）', status: 'ok' }
@@ -1126,7 +1135,7 @@ describe('开工卡留痕进库：论证与心情（2026-12-12 用户问「情�
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
@@ -1199,7 +1208,7 @@ describe('缺口收口：生产路径的群名落库 ＋ 阶段附注 step（202
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
       if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
@@ -1244,7 +1253,7 @@ describe('催办门槛与点名（2026-12-12 真机：催办在人家正干活�
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('卡住了') && goal.includes('没有任何新增发言')) return { ok: true, text: nudgeReply, status: 'ok' }
       if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
@@ -1301,7 +1310,7 @@ describe('缺单号即时救法（2026-12-12 真机：号没传进群，连撞�
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
       if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
@@ -1325,7 +1334,7 @@ describe('空答不等于群里没动静（2026-12-12 真机：两次轮询就�
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
       if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
@@ -1394,7 +1403,7 @@ describe('巡检与收口通知（2026-12-12：每次轮询＝一次巡检；退
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('这一单写完了吗')) return { ok: true, text: 'WAIT', status: 'ok' }
       return { ok: false, code: 'timeout' }
@@ -1409,7 +1418,7 @@ describe('巡检与收口通知（2026-12-12：每次轮询＝一次巡检；退
     const run = context(['能：快讯'], {}, (goal) => {
       const matched = /群名「([^」]+)」/u.exec(goal)
       if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('这一单写完了吗')) return { ok: true, text: 'CARD:ok\nWAIT', status: 'ok' }
       return { ok: true, text: '好', status: 'ok' }
@@ -1430,10 +1439,10 @@ describe('建群慢：90 秒闸＋补问（2026-12-12 真机 group-create failed
     const run = context(['能：快讯'], {}, (goal) => {
       if (goal.includes('请建一个群聊')) {
         if (!created) { created = true; return createReply === 'timeout' ? { ok: false, code: 'timeout' } : { ok: true, text: createReply, status: 'ok' } }
-        return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+        return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       }
       if (goal.includes('群建好了吗')) { const text = probeReplies[Math.min(probed, probeReplies.length - 1)]!; probed += 1; return { ok: true, text, status: 'ok' } }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('这一单写完了吗')) return { ok: true, text: 'WAIT', status: 'ok' }
       return { ok: false, code: 'timeout' }

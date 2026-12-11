@@ -46,7 +46,7 @@ function rehearsal(createReplies: readonly string[], pollReplies: readonly strin
         return { ok: true, text: reply, status: 'ok' }
       }
       if (goal.includes('群建好了吗')) return { ok: true, text: 'GROUP:发稿·演练 04:15', status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('这一单写完了吗') || goal.includes('发出去了吗') || goal.includes('巡检一次')) {
         const reply = pollReplies[Math.min(pollStep, pollReplies.length - 1)] ?? 'WAIT'
@@ -171,7 +171,7 @@ describe('演练补两条：@ 与配额', () => {
       caller: { botId: 's1', sessionId: 's1', dispatchId: 'd1' }, ask: async () => '能：快讯',
       askOther: async (input: { goal: string }): Promise<Reply> => {
         if (input.goal.includes('请建一个群聊')) return { ok: true, text: 'GROUP:发稿·演练 04:15', status: 'ok' }
-        if (input.goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+        if (input.goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok 本群只做这一单', status: 'ok' }
         if (input.goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
         if (input.goal.includes('发出去了吗')) {
           polls += 1
@@ -193,9 +193,14 @@ describe('演练补两条：@ 与配额', () => {
     expect(polls).toBeGreaterThanOrEqual(3)
   })
 
-  it('场景12 @ 必须完整名（缩写叫不醒）：公告里六个完整名都在', () => {
-    for (const name of ['小道童一卦', '巳蛇 · 审稿发帖', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口']) {
-      expect(GROUP_NOTICE).toContain(name)
+  it('场景12 公告只留三样（≤300 字）：完整名清单与写法细则归 persona/技能', () => {
+    // 用户 2026-12-12：技能挂上后，公告再写七问/五段/开工卡/名单就是重复烧 token。
+    expect(GROUP_NOTICE.length).toBeLessThanOrEqual(300)
+    expect(GROUP_NOTICE).toContain('本群只做这一单')
+    expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
+    expect(GROUP_NOTICE).toContain('干完自己那步就停')
+    for (const name of ['小道童一卦', '巳蛇 · 新闻编辑部', '白鳞 · 选题']) {
+      expect(GROUP_NOTICE).not.toContain(name)
     }
   })
 })

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 
 import {
-  GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
+  GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, GROUP_NOTICE_HARD_LIMIT, GROUP_NOTICE_SOFT_LIMIT, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
   buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
   parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, planGroupName
 } from './publishGroupRequest'
@@ -99,35 +99,17 @@ describe('一帖一群：请求与回执', () => {
     expect(missing).toEqual(['publish-writer-bailin'])
   })
 
-  it('@ 的节制：同一条只 @ 一次、连续两条不许再点、被点的人只答一次', () => {
-    expect(GROUP_NOTICE).toContain('@ 同一个人只许一次')
-    expect(GROUP_NOTICE).toContain('不许在两条消息里连续 @ 同一个人')
-    expect(GROUP_NOTICE).toContain('被点的人只回答一次')
+  it('技能里已有的不再抄进公告（七问／五段／开工卡／brief／审稿／@ 规则）', () => {
+    // 用户 2026-12-12：技能挂上之后，公告再写一遍就是重复烧 token。
+    for (const absent of ['七条全过', '五段：', '开工卡', '编辑只给', 'brief', '候选格式', '审稿闸', '@ 同一个人', '正文不写任何出处', 'CARD:ok']) {
+      expect(GROUP_NOTICE, `公告里不该再有：${absent}`).not.toContain(absent)
+    }
+    // 规矩本身还在：七问仍在常量里（技能侧用它），只是不进公告。
+    expect(PUBLISH_GATES).toContain('七条全过才允许调 publish_channel_post。')
   })
 
-  it('编辑 brief 边界：只给「写什么」不给「怎么写」，四样之外不许规定', () => {
-    expect(GROUP_NOTICE).toContain('编辑只给「写什么」，不给「怎么写」')
-    expect(GROUP_NOTICE).toContain('观点一句／论证①②③（各带依据）／身份（谁在说、钱上关心什么）／版面')
-    expect(GROUP_NOTICE).toContain('brief 越界，等于编辑替写手犯规')
-  })
-
-  it('候选格式：每个候选要 2–3 条论证，少于两条＝断言＝作废，不许凑数', () => {
-    expect(GROUP_NOTICE).toContain('2–3 条论证')
-    expect(GROUP_NOTICE).toContain('论证少于两条 = 断言 = 这个候选作废')
-    expect(GROUP_NOTICE).toContain('不许凑数')
-    // 口径反转：帖子不是新闻稿——正文不写任何出处；出处只进回执。
-    expect(GROUP_NOTICE).toContain('正文不写任何出处')
-    expect(GROUP_NOTICE).toContain('出处只进回执的「依据」项')
-    // 编辑只给「写什么」，不给「怎么写」。
-    expect(GROUP_NOTICE).toContain('编辑只给「写什么」，不给「怎么写」')
-    expect(GROUP_NOTICE).toContain('观点一句／论证①②③（各带依据）／身份（谁在说、钱上关心什么）／版面')
-    // 真机：三条事实塞进一整段「依据：…」，看着像 2–3 条其实只算一条——必须分条编号。
-    expect(GROUP_NOTICE).toContain('①②③ 各占一行')
-    expect(GROUP_NOTICE).toContain('一整段连写的「依据：……」只算一条')
-  })
-
-  it('公告与技能同一份七问：七条全过才允许调发布工具', () => {
-    expect(GROUP_NOTICE).toContain(PUBLISH_GATES)
+  it('七问只在技能侧：公告不再抄，常量本身七条齐全', () => {
+    expect(GROUP_NOTICE).not.toContain(PUBLISH_GATES)
     expect(PUBLISH_GATES).toContain('说「你自己说了算」算不合格')
     expect(PUBLISH_GATES).toContain('七条全过才允许调 publish_channel_post。')
     expect(PUBLISH_GATES).toContain('这篇是「帖子」还是「研判」')
@@ -137,8 +119,8 @@ describe('一帖一群：请求与回执', () => {
     // 口径反转：正文一个字出处都不许有——第 2、6 条必须覆盖媒体名／日期／链接，不然七问漏口径。
     expect(PUBLISH_GATES).toContain('正文里没有任何出处（媒体名／日期／链接）')
     expect(PUBLISH_GATES).toContain('正文里有没有出处、内部角色名、栏目名、转引链')
-    expect(GROUP_NOTICE).toContain('审稿闸')
-    expect(GROUP_NOTICE).toContain('没有「过」这个字，不许调用发布工具')
+    expect(GROUP_NOTICE).not.toContain('审稿闸')
+    expect(GROUP_NOTICE).not.toContain('没有「过」这个字，不许调用发布工具')
   })
 
   it('交接＝delegate_work 真派活 ＋ 群里 @ 给人看；不许只有显示作用', () => {
@@ -147,45 +129,40 @@ describe('一帖一群：请求与回执', () => {
       expect(text).not.toContain('@ 下一位')
       expect(text).not.toContain('@下一位')
     }
-    // 两条一起：只 @ 不派活＝没交接；只派活不 @ ＝别人看不见。
-    expect(GROUP_NOTICE).toContain('用 delegate_work 把活派给下一位')
-    expect(GROUP_NOTICE).toContain('只 @ 不派活＝没交接')
-    expect(GROUP_NOTICE).toContain('只派活不 @')
-    expect(GROUP_NOTICE).toContain('两样都要')
-    expect(GROUP_NOTICE).toContain('已交：<交了什么>')
-    // 交接链写回公告（不是开场）。
-    expect(GROUP_NOTICE).toContain('交接链（干完的人自己派下一个）')
+    // 公告只留交接链本身（谁交给谁），派活工具与 @ 写法归技能/persona。
+    expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
+    expect(GROUP_NOTICE).toContain('干完自己那步就停')
+    expect(GROUP_NOTICE).not.toContain('delegate_work')
+    expect(GROUP_NOTICE).not.toContain('已交：')
     expect(kickoff).not.toContain('交接链')
+    // 开场那一问自带派第一棒：发起人只认管理员（发完开场就站住是 2026-12-12 真机停链的原因）。
+    expect(kickoff).toContain('立刻用 delegate_work 把第一棒派出去')
+    expect(kickoff).toContain('已交：开场，请初判')
+    expect(kickoff).toContain('不许把这一棒交给白鳞')
   })
 
-  it('角色自决：缺数据／缺判断自己提，管理员负责拉人、兜底、收口', () => {
+  it('角色自决：缺数据／缺判断自己提（只留这一句，例子与管理员职责归 persona）', () => {
     // 用户 2026-12-12：工作流只管大方向，环节内缺什么由角色自己提。
     expect(GROUP_NOTICE).toContain('请把 <完整名> 拉进来')
-    expect(GROUP_NOTICE).toContain('管理员负责把人拉进群')
-    expect(GROUP_NOTICE).toContain('不用等工作流安排')
-    expect(GROUP_NOTICE).toContain('也不要自己编')
-    // 例子必须是角色表里的完整名（缩写/自造名叫不醒人，今天已经错过一次）。
-    expect(GROUP_NOTICE).toContain('子鼠 · 行情观察台')
-    expect(GROUP_NOTICE).toContain('辰龙 · 宏观研究所')
-    for (const name of ['子鼠', '辰龙', '未羊', '戌狗']) {
-      expect(GROUP_NOTICE).toContain(name)
-    }
-    // 管理员职责只三件：拉人／停太久点名／收口。
-    expect(GROUP_NOTICE).toContain('群管理员（小道童一卦）只做三件')
-    expect(GROUP_NOTICE).toContain('链子停太久时点名兜底')
-    expect(GROUP_NOTICE).toContain('收口')
-    expect(GROUP_NOTICE).toContain('不替谁做决定')
+    expect(GROUP_NOTICE).toContain('缺数据或缺判断')
+    expect(GROUP_NOTICE).not.toContain('管理员负责把人拉进群')
+    expect(GROUP_NOTICE).not.toContain('子鼠 · 行情观察台')
   })
 
-  it('群公告：设公告请求带上公告全文（一处常量），回执只认 NOTICE: 行', () => {
+  it('群公告：一处常量；超软上限直接抛错；回执必须带回读第一句', () => {
     const goal = buildGroupNoticeRequestGoal('一帖·abc')
-    expect(goal).toContain('本群只为这一单')
+    expect(goal).toContain('本群只做这一单')
     expect(goal).toContain(GROUP_NOTICE)
-    // 2026-12-12：公告也要写死「判不能＝本单终止」，否则群里没人知道该停。
-    expect(GROUP_NOTICE).toContain('巳蛇判「不能」＝本单终止')
-    expect(GROUP_NOTICE).toContain('其他人一律不再发言')
-    expect(parseNoticeReply('NOTICE:ok')).toBe(true)
+    // 硬上限 2000（DSH）、我们的软上限 1800；超了抛错，不许截断、不许静默。
+    expect(GROUP_NOTICE_HARD_LIMIT).toBe(2000)
+    expect(GROUP_NOTICE_SOFT_LIMIT).toBe(1800)
+    expect(GROUP_NOTICE.length).toBeLessThanOrEqual(300)
+    expect(() => buildGroupNoticeRequestGoal('g', 'x'.repeat(1801))).toThrow(/group-notice-too-long/u)
+    // 回执：ok 必须带回读到的公告第一句；fail 一律算失败。
+    expect(parseNoticeReply('NOTICE:ok 本群只做这一单')).toBe(true)
+    expect(parseNoticeReply('NOTICE:ok')).toBe(false)
     expect(parseNoticeReply('设好了')).toBe(false)
+    expect(parseNoticeReply('NOTICE:fail:公告超长')).toBe(false)
   })
 
   it('群内开场：只有四行（单号／标题／原文／问题），研判栏目与公告一律不进来', () => {
@@ -221,9 +198,9 @@ describe('一帖一群：请求与回执', () => {
     for (const absent of ['我的判断', '影响哪个市场', '原文链接', '发生了什么', 'coindesk.com', '刚刚收到消息', '编辑只给', '开工卡', '交接链', '只由被 @ 的人说话']) {
       expect(goal).not.toContain(absent)
     }
-    // 常驻规矩搬到公告（开场删掉的必须有人在公告里说）。
-    expect(GROUP_NOTICE).toContain('开工卡')
-    expect(GROUP_NOTICE).toContain('CARD:ok')
+    // 常驻规矩已归技能/persona：开场与公告都不再抄。
+    expect(GROUP_NOTICE).not.toContain('开工卡')
+    expect(GROUP_NOTICE).not.toContain('CARD:ok')
     // 开场只负责发，立刻回 KICKOFF:ok。
     expect(goal).toContain('KICKOFF:ok')
     expect(goal).toContain('不要在群里等稿')
