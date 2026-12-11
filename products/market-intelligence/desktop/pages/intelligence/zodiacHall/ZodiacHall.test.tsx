@@ -300,13 +300,17 @@ describe('第二行摘要只认真摘要：有才画、缺席不留槽（界面 
 
   it('有摘要：标题一行 + 摘要一行，摘要原样上屏', () => {
     const view = render(idle({ items: [item({ summary: '过去 8 小时 BTC −1.2%。\n持仓减 1.8%，是去杠杆不是新空。' })] }))
-    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('开盘钟楼 · 16:00 开盘 · BTC/ETH')
+    // 卡片头已写「酉鸡 · 开盘钟楼」，标题行只留动作与对象（用户 2026-12-11：名字不许重复两遍）。
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('16:00 开盘 · BTC/ETH')
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).not.toContain('开盘钟楼')
     expect(view.querySelector('.zodiac-hall__card-note')?.textContent).toContain('过去 8 小时 BTC −1.2%。')
   })
 
   it('没有摘要：整行不渲染，不留空槽', () => {
     const view = render(idle({ items: [item()] }))
-    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('开盘钟楼 · 16:00 开盘 · BTC/ETH')
+    // 卡片头已写「酉鸡 · 开盘钟楼」，标题行只留动作与对象（用户 2026-12-11：名字不许重复两遍）。
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).toContain('16:00 开盘 · BTC/ETH')
+    expect(view.querySelector('.zodiac-hall__card-title')?.textContent).not.toContain('开盘钟楼')
     expect(view.querySelector('.zodiac-hall__card-note')).toBeNull()
   })
 })

@@ -15,7 +15,8 @@ import { zodiacActorKeys } from '../../../../contracts/workLog'
 import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
-import { broadcastSummaryLineOf } from './zodiacHallCardLines'
+import { broadcastSummaryLineOf, cardTitleOf } from './zodiacHallCardLines'
+import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import { detailKindOf, registerZodiacHallDetailContent, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import './zodiacHall.css'
 
@@ -437,17 +438,10 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   const reconciled = typeof item.detailRef.reconciled === 'boolean' && item.detailRef.reconciled
                   /** 播报行的数据行（期次 · 发布日 · 摘要）；非播报行或没有摘要时 null。 */
                   const broadcastLine = broadcastSummaryLineOf(item)
-                  /**
-                   * 卡片标题 = 模板 + 对象。**没有对象/占位文本就不渲染这一行**（用户 2026-12-11：
-                   * 不许写「没有记录内容」这种空话，也不印裸类型）。
-                   */
-                  const cardTitle = (() => {
-                    const params = item.titleParams as Record<string, string | number>
-                    if (params === undefined || Object.keys(params).length === 0) return ''
-                    const text = set(item.titleKey, params).trim()
-                    if (text === '' || text.includes('对象未提供') || text.includes('本次无内容')) return ''
-                    return text
-                  })()
+                  const cardTitle = cardTitleOf({
+                    titleText: item.titleParams === undefined || Object.keys(item.titleParams).length === 0 ? '' : set(item.titleKey, item.titleParams as Record<string, string | number>),
+                    roleTitle: role?.title, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
+                  })
                   return (
                     <li key={item.workKey} data-actor={item.actorKey}>
                       <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>

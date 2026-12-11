@@ -21,3 +21,22 @@ export function broadcastSummaryLineOf(item: ZodiacHallCardSource): string | nul
   if (period === '' && releasedOn === '') return null
   return [period, releasedOn, summary].filter((part) => part !== '').join(' · ')
 }
+
+/**
+ * 卡片标题行（Chief 2026-12-11）：标题键解析出来的是「干支 · 场所 · 动作〈对象〉」，
+ * 而卡片头已经写了「干支 · 场所」，所以这里把重复的前缀剪掉，标题行只留动作与对象。
+ * 无对象/占位文本一律返回空串——**不渲染这一行**，也不写「没有记录内容」这种空话。
+ */
+export function cardTitleOf(input: Readonly<{
+  titleText: string
+  roleTitle?: string
+  unavailable: readonly string[]
+}>): string {
+  const text = input.titleText.trim()
+  if (text === '') return ''
+  if (input.unavailable.some((token) => text.includes(token))) return ''
+  const who = (input.roleTitle ?? '').trim()
+  if (who === '') return text
+  const prefix = `${who} · `
+  return text.startsWith(prefix) ? text.slice(prefix.length).trim() : text
+}
