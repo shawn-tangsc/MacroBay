@@ -55,3 +55,24 @@ describe('channel reply context', () => {
     expect(block.indexOf('SECURITY NOTICE')).toBeLessThan(block.indexOf('Sentix'))
   })
 })
+
+describe('引用推送再提要求：必须把被引用正文当素材转交（2026-12-11 真机）', () => {
+  it('解析成功时，回复上下文里明确要求「把这段内容一起转交」，中英各一句', () => {
+    const zh = buildResolvedReplyContext({
+      channelId: 'channel-a', sourceAgentId: 'zodiac-dog', sourceAgentName: '戌狗', quotedText: '费率符号那一条', language: 'zh-CN'
+    })
+    // 真机断点：模型只把读者那五个字（「给我个帖子」）转交出去，被引用正文没跟过去。
+    expect(zh).toContain('作为素材一起转交')
+    expect(zh).toContain('素材来自读者引用的那条推送')
+    const en = buildResolvedReplyContext({
+      channelId: 'channel-a', sourceAgentId: 'zodiac-dog', sourceAgentName: 'Zodiac Dog', quotedText: 'the fee-rate item', language: 'en-US'
+    })
+    expect(en).toContain('pass the quoted content below along as the material')
+  })
+
+  it('查不到来源但原文在：同样要求当素材转交（否则派活还是只有一句要求）', () => {
+    const unresolved = buildUnresolvedReplyContext({ language: 'zh-CN', channelId: 'channel-a', quotedText: '引用来的正文' })
+    expect(unresolved).toContain('作为素材一起转交')
+    expect(unresolved).toContain('引用来的正文')
+  })
+})
