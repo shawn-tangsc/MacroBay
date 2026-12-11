@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
+import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
+import { POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
 
 import { WRITER_ID_BY_STYLE, agentRoleOf } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
@@ -32,40 +34,23 @@ export type PostWorkflowOutcome =
 /** Q0 重问 1 ＋ Q0.5 版面重问 1 ＋ Q1–Q6 各 2 ＋ Q7 重问 1 ＋ Q8 1 ＝ 19（上限，成功一次通常 10 问）。 */
 export const POST_WORKFLOW_MAX_ASKS = 13
 
+// 提示词与解析器搬到 postWorkflowPrompts（主文件只留编排）；这里再导出，调用方 import 不变。
+import {
+  RECEIPT_LABELS, parseReceipt, parseStyleAnswer, parseWriterSegments, writerPrompt
+} from './postWorkflowPrompts'
+export { RECEIPT_LABELS, parseReceipt, parseStyleAnswer, parseWriterSegments, writerPrompt }
+export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
+
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
 export type PostStyle = (typeof POST_STYLES)[number]
 
-const STYLE_GUIDE: Readonly<Record<PostStyle, string>> = Object.freeze({
-  qinglin: '这一篇用快讯写法：不铺垫、不展开机制，短句为主。',
-  molin: '这一篇用深度写法：从具体日期或名单进，讲机制与时间点，全篇 350–450 字。',
-  jinlin: '这一篇用盘口写法：数字打头、先判断后原因，机制落到日期。'
-})
-
-/**
- * 整单上限（2026-12-11 真机：15:45 那单卡了 20 多分钟，没失败没完成、库里也没帖）。
- *
- * 到点直接判 `timeout`、**零投递**、记一行，并回报一句人话——**不许无限挂着**。
- * 单问仍有平台自己的超时；这个管的是「问了很多问，整体加起来太久」。
- */
-export const POST_TOTAL_BUDGET_MS = 180_000
 
 export const GATE_QUESTION = '这一单能不能出稿？只能回一个「能」字，或回「不能：原因」，不要写成稿、不要交半稿。'
 
 /** Q0.5：版面由巳蛇（主编）自己定，不用触发源给。第一行回写法词，第二行写一句为什么。 */
 export const STYLE_QUESTION = '这条用哪种写法？第一行只回一个词：快讯／深度／盘口；第二行写一句为什么。'
 
-const STYLE_BY_WORD: Readonly<Record<string, PostStyle>> = Object.freeze({ 快讯: 'qinglin', 深度: 'molin', 盘口: 'jinlin' })
-
-export function parseStyleAnswer(answer: string): Readonly<{ style?: PostStyle; reason?: string }> {
-  const lines = answer.split('\n')
-  const style = STYLE_BY_WORD[(lines[0] ?? '').trim()]
-  const reason = lines.slice(1).join('\n').trim()
-  return Object.freeze({
-    ...(style === undefined ? {} : { style }),
-    ...(reason === '' ? {} : { reason })
-  })
-}
 
 export const QUESTION_TITLE = '只写这篇帖子的标题一行：情绪冲击＋核心事件，≤20 个汉字；不要写正文、不要加引号或标签。'
 
@@ -83,76 +68,6 @@ export const QUESTION_RECEIPT = '交回执六项，每行一条，必须是这�
 
 export const QUESTION_PROCESS = '把判断过程单独交我一份，只进记录、不进正文；没有就回空。'
 
-export const RECEIPT_LABELS = ['爆点', '判断', '依据', '反证', '失效条件', '身份'] as const
-export type ReceiptLabel = (typeof RECEIPT_LABELS)[number]
-export type ReceiptFields = Readonly<Partial<Record<ReceiptLabel, string>>>
-
-/**
- * Q3–Q6 的问句：版面只说写法（青鳞不铺垫、墨鳞给字数、金鳞数字打头），不新开一问。
- */
-const WRITER_MARKERS = ['事实', '观点', '预判', '钩子'] as const
-
-/** 派写手：**一次调用要四段**（分四次会被 ASK_BOT_TARGET_LIMIT=3/60s 挡掉第 4 次）。 */
-export function writerPrompt(goal: string, style: PostStyle): string {
-  return [
-    `这条帖子要写成四段。素材与意图：「${goal}」`,
-    `写法：${STYLE_GUIDE[style]}`,
-    '按下面四个标记行分段，每段只写那一段，不要标题、身份句、回执、过程或署名：',
-    '[[事实]]',
-    '（一句新闻＋关键数字，数字带出处与时点）',
-    '[[观点]]',
-    '（一句判断＋一句为什么）',
-    '[[预判]]',
-    '（倾向＋接下来看哪个可核的点；无传导就写值得盯哪个节点）',
-    '[[钩子]]',
-    '（一个二选一问题，落在读者身上；不喊单）'
-  ].join('\n')
-}
-
-/** 拆四段：标记行必须四个都在且每段非空，否则 `null`（走保底）。 */
-export function parseWriterSegments(text: string): Readonly<{
-  fact: string
-  opinion: string
-  forecast: string
-  hook: string
-}> | null {
-  const found: Partial<Record<(typeof WRITER_MARKERS)[number], string[]>> = {}
-  let current: (typeof WRITER_MARKERS)[number] | undefined
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    const match = /^\[\[(事实|观点|预判|钩子)\]\]$/u.exec(line)
-    if (match?.[1] !== undefined) {
-      current = match[1] as (typeof WRITER_MARKERS)[number]
-      found[current] = []
-      continue
-    }
-    if (current !== undefined) found[current]!.push(raw)
-  }
-  const parts = WRITER_MARKERS.map((marker) => (found[marker] ?? []).join('\n').trim())
-  if (parts.some((part) => part === '')) return null
-  return Object.freeze({ fact: parts[0]!, opinion: parts[1]!, forecast: parts[2]!, hook: parts[3]! })
-}
-
-/**
- * 回执按**固定标签行**拆（`爆点：` 等）。没有这些标签 → `parsed:false`，调用方整段进 processText
- * 并记 `receipt-unparsed`；**不猜**。
- */
-export function parseReceipt(text: string): Readonly<{ fields: ReceiptFields; parsed: boolean }> {
-  const fields: Partial<Record<ReceiptLabel, string>> = {}
-  let current: ReceiptLabel | undefined
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    if (line === '') continue
-    const match = /^(爆点|判断|依据|反证|失效条件|身份)[：:]\s*(.*)$/u.exec(line)
-    if (match?.[1] !== undefined) {
-      current = match[1] as ReceiptLabel
-      fields[current] = match[2] ?? ''
-      continue
-    }
-    if (current !== undefined) fields[current] = `${fields[current] ?? ''}\n${line}`.trim()
-  }
-  return Object.freeze({ fields: Object.freeze(fields), parsed: Object.keys(fields).length > 0 })
-}
 
 /** 留痕写口（表已建，见 `publishBoardStore`）：投递成功后才调用，失败只记日志、不重投。 */
 export type PublishBoardRecorder = Readonly<{
@@ -213,6 +128,9 @@ export function createPostWorkflow(input: Readonly<{
   /** 留痕写口；没注入就只记日志（发帖照常，记录缺一行）。 */
   board?: PublishBoardRecorder
   now?: () => number
+  /** 用例注入小值用；生产走上面的常量。 */
+  questionTimeoutMs?: number
+  totalBudgetMs?: number
 }>): AskBotWorkflow {
   const handled = new Set<string>()
   return async function run(context: AskBotWorkflowContext): Promise<void> {
@@ -225,8 +143,60 @@ export function createPostWorkflow(input: Readonly<{
     if (handled.has(context.requestKey)) return
     handled.add(context.requestKey)
 
+    /** 一帖一群：建成的群名。**失败路径也要解散**（2026-12-11 真机：建了群、超时失败，群挂着没散）。 */
+    let groupNameForCleanup: string | undefined
+    let groupDissolved = false
+    const dissolveGroupQuietly = async (): Promise<void> => {
+      const name = groupNameForCleanup
+      if (name === undefined || groupDissolved) return
+      groupDissolved = true
+      try {
+        const dissolved = await withAskOtherDeadline(
+          context.askOther({ botName: GROUP_HOST_BOT, goal: buildDissolveGoal(name) })
+        )
+        log('ask-bot-post-step', {
+          requestKey: context.requestKey, step: 'group-dissolve', chars: 0,
+          outcome: dissolved.ok ? 'ok' : 'failed', ms: 0,
+          ...(dissolved.ok ? {} : { code: dissolved.code })
+        })
+      } catch (error) {
+        console.warn('askbot-group-dissolve-failed', {
+          requestKey: context.requestKey,
+          message: error instanceof Error ? error.message : String(error)
+        })
+      }
+    }
+
+    const totalBudgetMs = input.totalBudgetMs ?? POST_TOTAL_BUDGET_MS
+    const questionTimeoutMs = input.questionTimeoutMs ?? POST_QUESTION_TIMEOUT_MS
+    /** 整单 watchdog：**到点无论卡在哪一步**都判超时；成功/失败时清掉，不许泄漏。 */
+    let finished = false
+    let watchdog: ReturnType<typeof setTimeout> | undefined
+    const stopWatchdog = (): void => {
+      finished = true
+      if (watchdog !== undefined) { clearTimeout(watchdog); watchdog = undefined }
+    }
+    watchdog = setTimeout(() => {
+      if (finished) return
+      finished = true
+      context.log('ask-bot-post-step', {
+        requestKey: context.requestKey, step: 'watchdog', chars: 0, outcome: 'budget-exceeded', ms: totalBudgetMs
+      })
+      void context.reportFailure({ code: 'timeout', detail: '整单超过 180 秒还没跑完，已停在这里，没有发出去' })
+    }, totalBudgetMs)
+    watchdog.unref?.()
+
+    /** 跨 bot 问话的单问闸：超时就当 `timeout` 码，调用方照旧按 `ok/code` 判断。 */
+    const withAskOtherDeadline = async (work: Promise<AskOtherResult>): Promise<AskOtherResult> => {
+      const raced = await withQuestionDeadline(work, questionTimeoutMs)
+      return raced.ok ? raced.value : { ok: false, code: 'timeout' }
+    }
+
     async function report(code: PostFailureCode, detail?: string): Promise<void> {
       // 异常路径：发帖台不投任何东西（成稿只属于成功路径），把原因交回平台。
+      stopWatchdog()
+      // 失败也要收尾：建过群就解散（失败只记日志，不影响已经判定的失败）。
+      await dissolveGroupQuietly()
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
     }
 
@@ -247,11 +217,18 @@ export function createPostWorkflow(input: Readonly<{
     async function ask(step: string, question: string): Promise<string | undefined> {
       if (overBudget()) {
         log('ask-bot-post-step', { requestKey: context.requestKey, step, chars: question.length, outcome: 'budget-exceeded', ms: clock() - startedAt })
-        await report('timeout')
+        await report('timeout', `卡在「${postStepLabel(step)}」这一步超时了`)
         return undefined
       }
+      if (finished) return undefined
       const begin = clock()
-      const result = await askWithStatus(question)
+      const raced = await withQuestionDeadline(askWithStatus(question), questionTimeoutMs)
+      if (!raced.ok) {
+        logStep(step, question.length, 'timeout', clock() - begin)
+        await report('timeout', `卡在「${postStepLabel(step)}」这一步超时了`)
+        return undefined
+      }
+      const result = raced.value
       logStep(step, question.length, result.status, clock() - begin)
       if (result.status === 'timeout') { await report('timeout'); return undefined }
       if (result.status === 'failed') { await report('target-unavailable'); return undefined }
@@ -285,13 +262,14 @@ export function createPostWorkflow(input: Readonly<{
     // 建群（一帖一群）：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿，不卡发帖。
     // 同一 requestKey 只建一次：重放时先读已落库的 group_name。
     let groupName: string | undefined = input.board?.getPost?.(context.requestKey)?.groupName
+    groupNameForCleanup = groupName
     let groupFallback: 0 | 1 = 0
     if (groupName === undefined) {
       const begin = clock()
       const groupGoal = buildGroupRequestGoal(context.requestKey)
       const created = overBudget()
         ? { ok: false as const, code: 'budget-exceeded' }
-        : await context.askOther({ botName: GROUP_HOST_BOT, goal: groupGoal })
+        : await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: groupGoal }))
       const parsed = created.ok && created.status === 'ok' ? parseGroupLine(created.text) : undefined
       log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'group-create', chars: groupGoal.length,
@@ -299,7 +277,7 @@ export function createPostWorkflow(input: Readonly<{
         ...(created.ok ? {} : { code: created.code })
       })
       if (parsed === undefined) groupFallback = 1
-      else groupName = parsed
+      else { groupName = parsed; groupNameForCleanup = parsed }
     }
 
     // Q0.5 版面：第一行写法词（快讯/深度/盘口），第二行原因；不合法回问一次，仍不合法按快讯并记账。
@@ -326,7 +304,7 @@ export function createPostWorkflow(input: Readonly<{
     const writerBegin = clock()
     const delegated = overBudget()
       ? { ok: false as const, code: 'budget-exceeded' }
-      : await context.askOther({ botName: agentRoleOf(writerCandidate).title, goal: prompt })
+      : await withAskOtherDeadline(context.askOther({ botName: agentRoleOf(writerCandidate).title, goal: prompt }))
     logStep('Q3-Q6', prompt.length, delegated.ok ? delegated.status : `other:${delegated.code}`, clock() - writerBegin)
     let writerId: string | undefined = writerCandidate
     let writerFallback: 0 | 1 = 0
@@ -360,6 +338,7 @@ export function createPostWorkflow(input: Readonly<{
     const overLength = body.length > 280
 
     // 成稿**原样**投：不加署名、不加任何追加（用户 2026-12-10「署名是最没用的」）。
+    if (finished) return // watchdog 已判超时：零投递（不许超时之后还把稿发出去）。
     const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     if (!posted.ok) { await report('deliver-failed', posted.code); return }
 
@@ -435,7 +414,7 @@ export function createPostWorkflow(input: Readonly<{
       try {
         const begin = clock()
         const dissolveGoal = buildDissolveGoal(groupName)
-        const dissolved = await context.askOther({ botName: GROUP_HOST_BOT, goal: dissolveGoal })
+        const dissolved = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal: dissolveGoal }))
         log('ask-bot-post-step', {
           requestKey: context.requestKey, step: 'group-dissolve', chars: dissolveGoal.length,
           outcome: dissolved.ok ? 'ok' : 'failed', ms: clock() - begin,
@@ -466,6 +445,7 @@ export function createPostWorkflow(input: Readonly<{
         message: error instanceof Error ? error.message : String(error)
       })
     }
+    stopWatchdog()
   }
 }
 

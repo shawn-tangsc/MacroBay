@@ -124,6 +124,45 @@ describe('分段问答（Q0–Q8）', () => {
     expect(steps.has('group-dissolve')).toBe(true)
   })
 
+  it('单问挂住：45 秒闸到点回 timeout，并说清卡在哪一步', async () => {
+    const { workLog } = seeded()
+    const { ctx, delivered, reported, logged } = context(['能'], {
+      // Q0 正常回、Q0.5 永不返回——真机 16:12 那单就是这个形状。
+      askWithStatus: async (text: string) => (text.includes(GATE_QUESTION)
+        ? { text: '能', status: 'ok' as const }
+        : await new Promise<never>(() => {}))
+    })
+    const workflow = createPostWorkflow({ workLog, questionTimeoutMs: 20, totalBudgetMs: 10_000 })
+    await workflow(ctx as never)
+    expect(delivered).toHaveLength(0)
+    expect(reported.map((entry) => entry.code)).toContain('timeout')
+    // 读者要看得懂停在哪：detail 带步骤中文名，日志里也有一行 timeout。
+    expect(reported.find((entry) => entry.code === 'timeout')!.detail).toContain('选版面')
+    expect(logged.some((line) => line.fields.step === 'Q0.5' && line.fields.outcome === 'timeout')).toBe(true)
+  })
+
+  it('失败路径也解散群：建过群就散（失败只记日志）', async () => {
+    const { workLog } = seeded()
+    const { ctx, askedOther, reported } = context(
+      ['能'],
+      {
+        askWithStatus: async (text: string) => (text.includes(GATE_QUESTION)
+          ? { text: '能', status: 'ok' as const }
+          : await new Promise<never>(() => {}))
+      },
+      (goal: string) => {
+        if (goal.includes('请建一个群聊')) return { ok: true as const, text: `GROUP:${groupName}`, status: 'ok' as const }
+        return { ok: false as const, code: 'timeout' }
+      }
+    )
+    const workflow = createPostWorkflow({ workLog, questionTimeoutMs: 20, totalBudgetMs: 10_000 })
+    await workflow(ctx as never)
+    expect(reported.map((entry) => entry.code)).toContain('timeout')
+    const goals = askedOther.map((entry) => entry.goal)
+    expect(goals.some((goal) => goal.includes('请建一个群聊'))).toBe(true)
+    expect(goals.some((goal) => goal.includes('请解散群聊'))).toBe(true)
+  })
+
   it('建群失败（没有 GROUP: 整行）：group_fallback=1，帖照发', async () => {
     const { workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
