@@ -41,6 +41,7 @@ import { makeAsk, makeAskOther, makeAskWithStatus, type AskBotAskStatus, type As
 import { resolveAskBotTarget, type AskBotTargetResolution } from './bypassEmbedAskBotTargets'
 import { createAskBotChain, traceAskBotCaller, traceAskBotDeliver, traceAskBotRemapped, traceAskBotResolved, traceAskBotUnresolved, traceAskBotDispatchRefused } from './bypassEmbedAskBotChain'
 import { askBotPostGoalOrFailure } from './bypassEmbedAskBotMaterial'
+import { guardAskBotGoal } from './bypassEmbedAskBotPreflight'
 import { currentChannelTurnMaterial, type ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
 
 export type { AskBotFailure, AskBotFailureCode }
@@ -241,28 +242,16 @@ export function createAskBot(deps: {
     workflow?: string
     requestKey?: string
   }, depth = 0): Promise<AskBotOutcome> {
-    const baseGoal = input.goal.trim()
-    if (baseGoal.length > ASK_BOT_GOAL_LIMIT) {
-      return { ok: false, failure: { code: 'goal-too-long', text: askBotFailureText('goal-too-long') } }
-    }
+    const preflight = guardAskBotGoal({
+      goal: input.goal, workflow: input.workflow, requestKey: input.requestKey,
+      hasWorkflow: (name) => registry.get(name) !== undefined,
+      workflowNames: () => registry.names(), log: deps.log
+    })
+    if (!preflight.ok) return { ok: false, failure: preflight.failure }
+    const baseGoal = preflight.baseGoal
     // 没给 workflow = 普通提问（问一句拿回正文）；给了就必须是注册过的，不回落。
     const impl = input.workflow === undefined ? undefined : registry.get(input.workflow)
-    if (input.workflow !== undefined && impl === undefined) {
-      const names = registry.names()
-      deps.log?.('ask-bot-workflow-unknown', { requestKey: input.requestKey, requested: input.workflow, names })
-      return {
-        ok: false,
-        failure: {
-          code: 'workflow-unknown',
-          text: askBotFailureText('workflow-unknown', { requested: input.workflow, workflows: names })
-        }
-      }
-    }
-    const post = askBotPostGoalOrFailure({
-      workflow: input.workflow, baseGoal, limit: ASK_BOT_GOAL_LIMIT, target: input.botName,
-      material: (deps.readChannelMaterial ?? currentChannelTurnMaterial)(), requestKey: input.requestKey,
-      log: deps.log, failureText: askBotFailureText
-    })
+    const post = askBotPostGoalOrFailure({ workflow: input.workflow, baseGoal, limit: ASK_BOT_GOAL_LIMIT, target: input.botName, readMaterial: () => (deps.readChannelMaterial ?? currentChannelTurnMaterial)(), requestKey: input.requestKey, log: deps.log, failureText: askBotFailureText })
     if (post !== null && !post.ok) return { ok: false, failure: post.failure }
     const goal = post?.ok === true ? post.goal : baseGoal
     const resolution = resolveAskBotTarget({
