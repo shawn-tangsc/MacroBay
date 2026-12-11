@@ -181,6 +181,13 @@ export function registerCalendarEventReminder(input: Readonly<{
          * （用户 2026-12-09）。码不上屏，只用于 `isDecisionEventMetricKey`。
          */
         ...(metricKey === undefined ? {} : { metricKey }),
+        /**
+         * 期次与机构预期（2026-12-11）：殿上播报行的 `{period}` 与「预期 X · 待公布」从这里来，
+         * 与发布同一条事件、同一期次——不另取「最近一次能取到的预期」。
+         */
+        ...(event.periodKey === undefined ? {} : { periodKey: event.periodKey }),
+        ...(event.consensus === null || event.consensus === undefined
+          ? {} : { consensus: event.consensus.displayValue }),
         // 日期型事件不播（没有时刻可当锚）：判据在选择函数一处。
         ...(event.timePrecision === undefined ? {} : { timePrecision: event.timePrecision }),
         ...(official.kind === 'verified' ? { officialUrl: official.url } : {}),
