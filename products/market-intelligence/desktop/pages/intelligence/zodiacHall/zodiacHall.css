@@ -36,33 +36,31 @@
 
 /* 状态条：一行十二个，可换行；每格 = 头像 22 + 干支名 + 尾巴 */
 .zodiac-hall__status {
-  /* 用户 2026-12-11 / v2 设计稿：12 只按 3 列网格，每格一张小卡（头像 + 干支 + 右上状态）。 */
+  /* v2 稿：3 列网格，gap 8px 12px，底部 10 + 一条细分隔线；格子本身没有框。 */
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 10px;
-  align-items: stretch;
+  gap: 8px 12px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
 }
 
 .zodiac-hall__actor {
-  display: grid;
-  /* 名字列必须有下限：右槽(药丸+时刻)是 max-content，1fr 会被压成 0 宽——真机 9 格名字消失就是这个。 */
-  grid-template-columns: 22px minmax(2.6em, 1fr) auto;
+  /* v2 稿 .actor：高度 22，一行 flex；没有边框 / 背景 / 圆角 / 内距。 */
+  display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  height: 22px;
   min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--surface) 92%, var(--text) 8%);
-  font-size: var(--font-meta, 12px);
-  line-height: 1.35;
+  font-size: var(--font-body, 12px);
+  line-height: var(--line-body, 1.45);
   white-space: nowrap;
 }
 
 .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
-.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; justify-self: end; white-space: nowrap; }
-.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body, 12px); font-weight: 500; line-height: var(--line-body, 1.45); }
+.zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
+.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta, 11px); color: var(--muted-strong, var(--text-secondary)); }
 .zodiac-hall__actor-avatar {
   width: 22px;
   height: 22px;
@@ -75,9 +73,9 @@
 }
 
 .zodiac-hall__actor[data-enabled='false'] .zodiac-hall__actor-avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }
-.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; justify-self: end; white-space: nowrap; }
-.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.zodiac-hall__actor-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-body, 12px); font-weight: 500; line-height: var(--line-body, 1.45); }
+.zodiac-hall__actor-status { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
+.zodiac-hall__actor-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--font-meta, 11px); color: var(--muted-strong, var(--text-secondary)); }
 .zodiac-hall__actor-avatar {
   /* 未启用只去图片色：文字不许叠透明度（整格 opacity 会把干支名压到 2.x:1）。 */
   filter: grayscale(1);
@@ -401,10 +399,11 @@
 /* 值班条（v2 稿：两行——第一行三数，第二行左用量、右收起；整块固定在列表上方）。 */
 .zodiac-hall__dutybar { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; gap: 6px; padding: 10px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
 .zodiac-hall__duty-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-.zodiac-hall__collapse { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.zodiac-hall__collapse { border: 0; padding: 0; background: none; color: var(--text-secondary); font: inherit; cursor: pointer; }
+.zodiac-hall__collapse::before { content: '⌃'; margin-right: 4px; font-size: 12px; }
 .zodiac-hall__collapse:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 12 格可点（用户 2026-12-11）：按钮化，选中态用既有强调色，不引入新数值。 */
 button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.zodiac-hall__actor--selected { border-color: var(--accent); }
+.zodiac-hall__actor--selected { background: var(--surface-strong); border-radius: 6px; }
 .zodiac-hall__filter-hint { margin: 8px 0 0; font-size: 12px; color: var(--text-secondary); }

@@ -51,3 +51,28 @@ describe('殿样式只有一个来源（v2 原型 CSS + 平台 token）', () => 
     }
   })
 })
+
+describe('12 格照 v2：没有格框、字号/字重按稿', () => {
+  const css = readFileSync(join(process.cwd(), HALL_DIR, 'zodiacHall.css'), 'utf8')
+  const ruleOf = (selector: string): string => {
+    const start = css.indexOf(`${selector} {`)
+    expect(start, `找不到规则 ${selector}`).toBeGreaterThanOrEqual(0)
+    return css.slice(start, css.indexOf('}', start))
+  }
+
+  it('.actor 没有边框 / 背景 / 圆角 / 内距，行高 22（用户截图：格子被加了框）', () => {
+    const rule = ruleOf('.zodiac-hall__actor')
+    expect(rule).toContain('height: 22px')
+    expect(rule).not.toMatch(/(^|\s)(border|background|border-radius|padding):/u)
+  })
+
+  it('名字 12 / 500；时刻 11 且次级色；收起是正文次级色不是强调色', () => {
+    expect(ruleOf('.zodiac-hall__actor-name')).toMatch(/font-size: var\(--font-body/u)
+    expect(ruleOf('.zodiac-hall__actor-name')).toContain('font-weight: 500')
+    expect(ruleOf('.zodiac-hall__actor-time')).toMatch(/font-size: var\(--font-meta/u)
+    expect(ruleOf('.zodiac-hall__actor-time')).toMatch(/color: var\(--muted-strong/u)
+    const collapse = ruleOf('.zodiac-hall__collapse')
+    expect(collapse).toMatch(/color: var\(--text-secondary/u)
+    expect(collapse).not.toMatch(/color: var\(--accent/u)
+  })
+})
