@@ -89,6 +89,7 @@ export function draftPollQuestion(groupName: string): string {
     `写完 → 回定稿整篇：第一行 ${FETCH_OPEN}，第二行起是标题＋整篇正文，最后一行 ${FETCH_CLOSE}，一个字都不要改；`,
     '另回一行 <结论>…</结论>（驳回写「驳回：原话理由」，终止写「终止：原因」，写完写「完成」），再回一行 STATE:（四态、竖线分隔）。',
     `没写完 → 只回 ${DRAFT_POLL_WAIT_TOKEN}（不要解释、不要复述过程、不要回半个稿）。`,
+    '再回一段 CHAT:（只列自上次轮询以来群里新增的发言，按顺序、每条一行「发言人 · 说了什么（≤50 字，摘要不是原文）」；没有新增就写 CHAT:（无））。',
     '再回一行 LAST: <群里最后一条是谁说的> · <他说了什么，20 字以内>；群里一个角色都没说过话就回 LAST: 无。'
   ].join('\n')
 }
@@ -159,6 +160,7 @@ export function publishPollQuestion(groupName: string): string {
     '已发出 → 回一行 PUBLISHED:ok；没发出去 → 回一行 PUBLISHFAIL:<原因>；',
     '两种情况都另回一行 <结论>…</结论> 与 STATE:（四态、竖线分隔）。',
     '还没到那一步 → 只回 WAIT，并另回一行 LAST: <最后一条是谁说的> · <说了什么，20 字以内>；没人说过话就回 LAST: 无。',
+    '再回一段 CHAT:（只列自上次轮询以来群里新增的发言，按顺序、每条一行「发言人 · 说了什么（≤50 字，摘要不是原文）」；没有新增就写 CHAT:（无））。',
     '不要回稿子全文、不要复述过程。'
   ].join('\n')
 }
@@ -179,6 +181,27 @@ export function nudgeQuestion(groupName: string): string {
  */
 export function reviewPassedIn(text: string): boolean {
   return /(^|\n)\s*(审[:：])?\s*过\s*$/mu.test(text)
+}
+
+/**
+ * 群里这一轮新增的发言（2026-12-12 用户要「一问一答的留痕」）。
+ * 只认 CHAT: 之后到下一个空行／下一段标记之间的「发言人 · 摘要」行；`（无）` 就是没有新增。
+ * **只用于留痕与展示，不参与任何判断。**
+ */
+export function parseChat(text: string): readonly string[] {
+  const lines = text.split('\n')
+  const start = lines.findIndex((raw) => raw.trim().startsWith('CHAT'))
+  if (start === -1) return []
+  const collected: string[] = []
+  for (const raw of lines.slice(start + 1)) {
+    const line = raw.trim()
+    if (line === '' ) break
+    if (/^[A-Z][A-Z0-9_]*:/u.test(line) || line.startsWith('<')) break
+    if (line === '（无）' || line === '(无)') continue
+    if (!line.includes(' · ')) continue
+    collected.push(line.split(' · ')[0]!.trim() + ' · ' + line.split(' · ').slice(1).join(' · ').trim().slice(0, 50))
+  }
+  return collected
 }
 
 export function parsePublished(text: string): boolean {

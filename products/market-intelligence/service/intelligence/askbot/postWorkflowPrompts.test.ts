@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  GROUP_CONCLUSION_MAX_CHARS, parseFetchedDraft, parseGroupConclusion, parseGroupState
+  GROUP_CONCLUSION_MAX_CHARS, parseChat, parseFetchedDraft, parseGroupConclusion, parseGroupState
 } from './postWorkflowPrompts'
 
 /**
@@ -35,6 +35,13 @@ describe('群内回执解析', () => {
       + '正文第二段接着说条件与风险，给出一条可核的读数与时点，最后把话交回读者手里。\n</稿>'
     expect(parseFetchedDraft(draft)).toContain('正文第一段')
     expect(parseGroupConclusion(draft)).toBeUndefined()
+  })
+
+  it('CHAT：只收「发言人 · 摘要」行，按顺序；「（无）」就是没有新增', () => {
+    const text = ['WAIT', 'CHAT:', '青鳞 · 三处已改，第一段删了', '巳蛇 · 过，已发出', '', 'STATE: 青鳞=done'].join('\n')
+    expect(parseChat(text)).toEqual(['青鳞 · 三处已改，第一段删了', '巳蛇 · 过，已发出'])
+    expect(parseChat('WAIT\nCHAT:（无）')).toEqual([])
+    expect(parseChat('WAIT\nCHAT:\n这一行没有分隔符')).toEqual([])
   })
 
   it('STATE 仍是四态闭集，拿不准归一 pending（不受结论影响）', () => {

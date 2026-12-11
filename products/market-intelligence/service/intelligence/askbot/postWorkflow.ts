@@ -69,6 +69,8 @@ export type PublishBoardRecorder = Readonly<{
   listGroupNames?: () => readonly string[]
   /** 本单换群名：重放遇到旧命名群（一帖·…）时另建新群，旧群一个字节不动。 */
   setGroupName?: (postId: string, groupName: string) => void
+  /** 把群里逐条发言补进这一版（工具先写三表，这里后补留痕）。 */
+  setVersionGroupChat?: (postId: string, version: number, groupChat: readonly unknown[]) => void
   appendAttempt: (input: Readonly<{
     postId: string
     version: number
@@ -397,8 +399,9 @@ export function createPostWorkflow(input: Readonly<{
       quotaWaitMs,
       overBudget,
       now: clock,
-      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker }) => log('ask-bot-post-step', {
+      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines }) => log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt,
+        ...(chatLines > 0 ? { chatLines } : {}),
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })
       })
     })
@@ -412,6 +415,7 @@ export function createPostWorkflow(input: Readonly<{
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
+      if (fetched.chat.length > 0) input.board?.setVersionGroupChat?.(context.requestKey, 1, fetched.chat)
       writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at })
       logCost()
       stopWatchdog()
@@ -433,7 +437,6 @@ export function createPostWorkflow(input: Readonly<{
     })
     const finalText = fetched.draft
     if (finalText === undefined) {
-      // 「驳回：」是编辑的正常结论（refused）；「终止：」或没有结论仍是流程故障（failed）。
       if (fetched.refusal !== undefined) {
         await report('draft-rejected', fetched.refusal, { keepGroup: true })
         return
@@ -449,7 +452,6 @@ export function createPostWorkflow(input: Readonly<{
       return
     }
 
-    // 标题＝第一行；正文＝整篇原样（投递与记录逐字一致）；段落按空行切。
     const titleLine = (finalText.split('\n')[0] ?? '').trim()
     const body = finalText
     const paragraphs = finalText.split(/\n{2,}/u).map((part) => part.trim()).filter((part) => part !== '')
@@ -481,7 +483,8 @@ export function createPostWorkflow(input: Readonly<{
         board: input.board, requestKey: context.requestKey, channelId: context.caller.sessionId ?? '',
         ...(groupName === undefined ? {} : { groupName }), groupFallback, at: input.now?.() ?? Date.now(),
         title: titleLine, body, paragraphs, segments, overLength, style: chosenStyle, styleDefaulted,
-        ...(groupState.parsed ? { groupState: groupState.members } : {})
+        ...(groupState.parsed ? { groupState: groupState.members } : {}),
+        ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat })
       })
     }
 
@@ -504,14 +507,11 @@ export function createPostWorkflow(input: Readonly<{
     }
 
     logCost()
-    // 工作日志：过程与「拆不出的回执」都只进记录；对象＋两行摘要让殿上那格读得出「写了什么、发没发」。
     writeRecord({
       status: 'succeeded',
       revision: runningWritten ? 3 : receivedWritten ? 2 : 1,
       processText: null,
       deliverable: body,
-      // 定稿由群里交回，工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。
-      // 第二行是**两条轴**：流程（成稿成功）＋ 推送（已送达／无频道／未送达／结果不明）＋殿（已记／未记）。
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
     stopWatchdog()

@@ -3,7 +3,7 @@ import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCr
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import {
   DRAFT_POLL_WAIT_TOKEN, NUDGE_ATTEMPTS, draftPollQuestion, nudgeQuestion, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, reviewPassedIn,
-  parsePublishFailure, parsePublished, publishPollQuestion
+  parseChat, parsePublishFailure, parsePublished, publishPollQuestion
 } from './postWorkflowPrompts'
 
 /**
@@ -44,6 +44,8 @@ export type DraftPollOutcome = Readonly<{
   published?: boolean
   /** 轮询期间群里出现过「过」没有（审稿闸证据；只用于留痕，不拦结果）。 */
   reviewPassed: boolean
+  /** 群里的逐条发言（每轮 CHAT 段按顺序累积；只用于留痕，不参与判断）。 */
+  chat: readonly Readonly<{ round: number; at: number; lines: readonly string[] }>[]
   /** 催了几次（最多 2 次；催办不占轮询上限）。 */
   nudges: number
   publishFailure?: string
@@ -71,7 +73,7 @@ export async function pollForDraft(input: Readonly<{
   quotaWaitMs: number
   overBudget: () => boolean
   now: () => number
-  onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string }>) => void
+  onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string; chatLines: number }>) => void
   /** 催办留痕（draft-nudge：第几次、成没成）。 */
   log?: (event: string, fields: Record<string, unknown>) => void
 }>): Promise<DraftPollOutcome> {
@@ -84,6 +86,7 @@ export async function pollForDraft(input: Readonly<{
   let publishFailure: string | undefined
   let nudges = 0
   let reviewPassed = input.initialText === undefined ? false : reviewPassedIn(input.initialText)
+  const chat: Array<Readonly<{ round: number; at: number; lines: readonly string[] }>> = []
 
   const finish = (draft?: string): DraftPollOutcome => {
     const refusal = conclusion !== undefined && conclusion.startsWith('驳回：')
@@ -97,6 +100,7 @@ export async function pollForDraft(input: Readonly<{
       attempts,
       nudges,
       reviewPassed,
+      chat,
       sawSpeaker: lastSpeaker !== undefined,
       revisionRounds,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
@@ -125,27 +129,32 @@ export async function pollForDraft(input: Readonly<{
     const ms = input.now() - begin
     if (!replied.ok) {
       counted += 1
-      input.onPoll({ attempt: attempts, outcome: 'none', chars: 0, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+      input.onPoll({ attempt: attempts, outcome: 'none', chars: 0, ms, chatLines: 0, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
       continue
     }
     lastText = replied.text
     reviewPassed = reviewPassed || reviewPassedIn(lastText)
+    const said = parseChat(lastText)
+    if (said.length === 0 && lastText.includes('CHAT') && !lastText.includes('（无）')) {
+      input.log?.('ask-bot-post-step', { requestKey: input.requestKey ?? '', step: 'chat-unparsed', attempt: attempts })
+    }
+    if (said.length > 0) chat.push(Object.freeze({ round: attempts, at: input.now(), lines: Object.freeze(said) }))
     lastSpeaker = parseLastSpeaker(lastText) ?? lastSpeaker
     conclusion = parseGroupConclusion(lastText) ?? conclusion
     if (input.mode === 'publish') {
       if (parsePublished(lastText)) {
-        input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+        input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, chatLines: said.length, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
         return Object.freeze({ ...finish(), published: true })
       }
       const failed = parsePublishFailure(lastText)
       if (failed !== undefined) {
-        input.onPoll({ attempt: attempts, outcome: 'none', chars: lastText.length, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+        input.onPoll({ attempt: attempts, outcome: 'none', chars: lastText.length, ms, chatLines: said.length, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
         return Object.freeze({ ...finish(), publishFailure: failed })
       }
     }
     const draft = parseFetchedDraft(lastText)
     if (draft !== undefined) {
-      input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+      input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, chatLines: said.length, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
       return finish(draft)
     }
     // 改稿在推进：不占次数上限（最多额外 6 次；用完之后就按普通轮询计）。
@@ -158,7 +167,7 @@ export async function pollForDraft(input: Readonly<{
     input.onPoll({
       attempt: attempts,
       outcome: lastText.trim().toUpperCase() === DRAFT_POLL_WAIT_TOKEN ? 'wait' : 'none',
-      chars: lastText.length, ms,
+      chars: lastText.length, ms, chatLines: said.length,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
     if (NUDGE_ATTEMPTS.includes(attempts) && nudges < NUDGE_ATTEMPTS.length) {

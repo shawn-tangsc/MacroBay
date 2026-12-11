@@ -186,6 +186,8 @@ export type PublishBoardStore = Readonly<{
   listGroupNames: () => readonly string[]
   /** 本单换群名（重放遇到旧命名群 `一帖·…` 时另建新群，旧群一个字节不动）。 */
   setGroupName: (postId: string, groupName: string, nowMs?: number) => void
+  /** 把群里逐条发言补进这一版的 segment_positions（工具先写三表，工作流后补留痕）。 */
+  setVersionGroupChat: (postId: string, version: number, groupChat: readonly unknown[]) => void
   getPost: (postId: string, version?: number) => PublishPostView | null
   recentAttempts: (limit?: number) => readonly PublishAttemptView[]
   attemptsByJudgment: (judgmentRef: string) => readonly PublishAttemptView[]
@@ -292,6 +294,17 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
     setGroupName(postId, groupName, nowMs) {
       database.prepare('update publish_post set group_name = ?, updated_at = ? where id = ?')
         .run(groupName, at(nowMs), postId)
+    },
+
+    setVersionGroupChat(postId, version, groupChat) {
+      const row = database.prepare('select segment_positions_json from publish_post_version where post_id = ? and version = ?')
+        .get(postId, version) as Record<string, unknown> | undefined
+      if (row === undefined) return
+      let positions: Record<string, unknown> = {}
+      try { positions = JSON.parse(String(row.segment_positions_json ?? '{}')) as Record<string, unknown> } catch { positions = {} }
+      positions.groupChat = groupChat
+      database.prepare('update publish_post_version set segment_positions_json = ? where post_id = ? and version = ?')
+        .run(JSON.stringify(positions), postId, version)
     },
 
     getPost(postId, version) {

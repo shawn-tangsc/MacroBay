@@ -942,3 +942,52 @@ describe('审稿闸的证据：没「过」就发要留 warn（2026-12-12 真机
     expect(warns.join('\n')).not.toContain('published-without-review')
   })
 })
+
+describe('一问一答留痕（CHAT）：群里每条发言落进记录（2026-12-12 用户要）', () => {
+  it('三轮各带回若干条 → 记录里按顺序累积；「（无）」不追加', async () => {
+    const { workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    // 生产里三表由发布工具写；这里先落一行，验证工作流把 CHAT 补进这一版。
+    board.createPost({ id: 'liuyao-post-1', originKind: 'news', now: 500 })
+    board.appendVersion({
+      postId: 'liuyao-post-1', version: 1, title: 'x', bodyJson: '{}', bodyText: 'x',
+      contentHash: 'h', origin: 'writer', editor: 'writer'
+    })
+    const replies = [
+      'WAIT\nCHAT:\n白鳞 · 三个候选已交\n巳蛇 · 选第二条',
+      'WAIT\nCHAT:（无）',
+      'WAIT\nCHAT:\n青鳞 · 五段已交\n巳蛇 · 不过，三处要改',
+      'PUBLISHED:ok\nCHAT:\n青鳞 · 三处已改\n巳蛇 · 过，已发出'
+    ]
+    let polled = 0
+    const run = context(['能：快讯'], {}, (goal) => {
+      const matched = /群名「([^」]+)」/u.exec(goal)
+      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
+      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
+      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
+      if (goal.includes('在群里 @ 那个该动的人')) return { ok: true, text: 'NUDGE:ok', status: 'ok' }
+      if (goal.includes('发出去了吗')) {
+        const text = replies[Math.min(polled, replies.length - 1)]!
+        polled += 1
+        return { ok: true, text, status: 'ok' }
+      }
+      return { ok: false, code: 'timeout' }
+    })
+    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
+
+    const row = boardDb.prepare('select segment_positions_json from publish_post_version limit 1').get() as Record<string, unknown>
+    const positions = JSON.parse(String(row.segment_positions_json)) as {
+      groupChat: Array<{ round: number; at: number; lines: string[] }>
+    }
+    const flat = positions.groupChat.flatMap((entry) => entry.lines)
+    expect(flat).toEqual([
+      '白鳞 · 三个候选已交', '巳蛇 · 选第二条',
+      '青鳞 · 五段已交', '巳蛇 · 不过，三处要改',
+      '青鳞 · 三处已改', '巳蛇 · 过，已发出'
+    ])
+    expect(positions.groupChat.map((entry) => entry.round)).toEqual([1, 3, 4])
+    // 每轮 draft-poll 带 chatLines（「（无）」那轮是 0，不写字段）。
+    const polls = run.logged.filter((item) => item.fields.step === 'draft-poll')
+    expect(polls.map((item) => item.fields.chatLines)).toEqual([2, undefined, 2, 2])
+  })
+})
