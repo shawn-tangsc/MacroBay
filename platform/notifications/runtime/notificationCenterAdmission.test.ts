@@ -132,6 +132,19 @@ describe('centre admission is derived from category, in one function', () => {
     expect(centerAdmissionOf(entry, 'legRecovered')).toBe(false)
   })
 
+  it('counts every non-recovery variant as an anomaly, not just the known ones', () => {
+    // 守卫：规则是「恢复类变体＝常态，其余变体＝异常」，不是「有变体表就常态」。
+    // 把实现改成按变体表有无判（或把未知变体当常态），这条必须红。
+    const entry = {
+      id: 'sample.variant-event',
+      category: 'reminder' as const,
+      bodyKeyByVariant: { legGap: 'a', legFailed: 'b', legRecovered: 'c', brandNewVariant: 'd' }
+    }
+    expect(centerAdmissionOf(entry, 'brandNewVariant')).toBe(true)
+    expect(centerAdmissionOf(entry, 'legFailed')).toBe(true)
+    expect(centerAdmissionOf(entry, 'legRecovered')).toBe(false)
+  })
+
   it('folds repeated anomalies into one row that keeps its count', async () => {
     const harness = createHarness()
     for (let index = 0; index < 60; index += 1) {
