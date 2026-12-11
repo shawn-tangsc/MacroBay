@@ -15,6 +15,7 @@ import { currentWorkLogActivity } from './workLogActivity'
 import { briefingWriteDecision, type WorkLogBriefingContent } from './workLogBriefingWrite'
 import { SESSION_OPEN_SUMMARY_MISSING, isSessionOpenTrigger, sessionOpenWorkLogSummary } from './sessionOpenWorkLogContent'
 import { WORK_LOG_OBJECT_UNAVAILABLE, workLogObjectOf, workLogSummaryOf } from './workLogFacts'
+import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
 
 /**
  * 六个写点（设计 §5）共用的那一点推导：**谁、哪条链、第几行**。
@@ -306,6 +307,12 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     if (actorKey === undefined) return false
     const workKey = workKeyFor(runId)
     if (hasStatus(workKey, event.status)) return false
+    /**
+     * 资金面（未羊）运行行：对象与摘要从**这次运行自己的快照**算，不继承触发行——两侧 `work_key`
+     * 不同（`run:<id>` 与 `trigger:<ledgerId>`），日频运行本来就没有触发行。算不出返回 `undefined`，
+     * 按通用推导走；读失败不抛、不造数（Chief 2026-12-11）。
+     */
+    const content = capitalWorkLogContentOfRun(database, runId)
     return appendAction({
       actorKey,
       status: event.status,
@@ -320,9 +327,11 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
        * 摘要取这一跑最新摘要里的 `sessionNarrative` 前两段（过去 8 小时、是谁在推）；
        * 取不到就写缺口句，**不抛、不编、不按措辞判对错**。
        */
-      ...(event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey)
-        ? { payload: { summary: sessionOpenSummaryOf(runId) ?? SESSION_OPEN_SUMMARY_MISSING } }
-        : {})
+      ...(content === undefined
+        ? (event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey)
+          ? { payload: { summary: sessionOpenSummaryOf(runId) ?? SESSION_OPEN_SUMMARY_MISSING } }
+          : {})
+        : content)
     })
   }
 
