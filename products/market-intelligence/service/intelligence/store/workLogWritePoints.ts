@@ -417,7 +417,11 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
           : businessRow({
             key: workKey, actorKey: 'zodiac-ox', occurredAt: entry.occurredAt,
             detailRef: { broadcast: entry.key, ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }) },
-            ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode })
+            ...(entry.failureCode === undefined ? {} : { failureCode: entry.failureCode }),
+            // 补出来的这一行与实时写的那一行同形（2026-12-11 真库事故）：同一份参数与摘要、
+            // 同一个带 `{object}` 的标题。少了这两样，读者看到的就是「一条正常 + 一条空动作」。
+            titleKeySuffix: '.calendarBroadcast',
+            ...(entry.content === undefined ? {} : { content: entry.content })
           })
         if (ok) written += 1
       }
