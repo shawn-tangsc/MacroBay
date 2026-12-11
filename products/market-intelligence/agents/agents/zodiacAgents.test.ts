@@ -419,19 +419,29 @@ describe('十二生肖智能体', () => {
     // 2026-12-11：传导从两态扩成三态（有／推演型／无），并补「缺读数先确认没取」与「判不清问辰龙一次」。
     // 断言避开会重复的「推演型」「这一跳是推的」。
     // 2026-12-11 用户：地缘/主权债/能源三类不许以「没直接提到币」拒稿，按推演型写链条。
-    expect(write).toContain('不许以「离币远」拒稿')
+    expect(write).toContain('不许以「离标的远」拒稿')
     // 2026-12-11 三类素材的读数口径与默认版面（舆情/AI分析核出的真库事实）。
     expect(write).toContain('美元只读 `dxy-synthetic`')
     expect(write).toContain('不许把它的旧值当今天')
     expect(write).toContain('版面选「深度」')
     expect(write).toContain('不加第四个状态值')
     expect(write).toContain('影响不确定」也算合格')
-    expect(write).toContain('事件 → 中间变量 → 对币的影响')
+    expect(write).toContain('事件 → 中间变量 → 对该标的的影响')
     expect(write).toContain('最后一跳缺读数')
     expect(write).toContain('没取就写「缺读数」＝不合格')
     expect(write).toContain('传导判不清 → 问辰龙一次')
     // 2026-12-11 用户补：宏观/政策/地缘默认先问辰龙（链条归对口角色，入口只定三态）；与「判不清才问」并存。
     expect(write).toContain('宏观／政策／地缘类素材默认先问辰龙')
+    // 2026-12-12 用户定位纠正：判的对象是「这篇的目标读者」，不是币圈；币不是默认标的。
+    // 断唯一句：'对这篇的目标读者' 全文件只在这里出现（R125 段），删改即红。
+    expect(write).toContain('对这篇的目标读者')
+    expect(write).toContain('该标的这一头的读数')
+    expect(write).toContain('不是只有币才算钱')
+    expect(write).toContain('「币」不是默认标的')
+    expect(write).toContain('标的可以是美股、物流股、电商、矿工或币')
+    expect(write).toContain('外包成本 → 毛利 → 与 UPS／FedEx 的定价竞争')
+    // 领域不焊死在角色里：赛道可换，判据写成领域无关的那一句（金融只是当前配置）。
+    expect(write).toContain('对目标读者在「他的关键量」上意味着什么')
     // 用户 2026-12-11 给了完整的「心情→语气词」六类表（整表替换旧示例表）；旧表不许残留。
     // 2026-12-11 补两条边界：圈内梗低频、深度版少用（防止词表被用过头）。
     expect(write).toContain('圈内梗低频')
@@ -532,6 +542,10 @@ describe('十二生肖智能体', () => {
     expect(angle).toContain('空＝这条候选不成立')
     expect(angle).toContain('不许凑满三个')
     expect(angle).toContain('B6 先答钱，再谈选哪条')
+    // 2026-12-12 同口径：读数取该标的这一头，问辰龙也问这个标的。
+    expect(angle).toContain('该标的这一头')
+    expect(angle).toContain('不是默认标的')
+    expect(angle).toContain('对**这个标的**有没有可验证的传导')
     // 2026-12-11：钱那一句由巳蛇在「取到」时补，不向角色追问（追问会破「取用上限两次」）。
     expect(angle).toContain('取到就写钱的那一句')
     expect(angle).toContain('不许为了这一句再向角色追问')
@@ -545,6 +559,19 @@ describe('十二生肖智能体', () => {
     expect(angle).toContain('说不出一条爆点就换下一条')
     expect(angle).toContain('自拟观点')
     expect(angle).toContain('不许冒用')
+  })
+
+  it('巳蛇是编辑部主任，不是某个垂直领域的编辑：职业素养写死、领域由输入决定', () => {
+    const snake = agentRoles.find((role) => role.agentId === 'zodiac-snake')!
+    // 用户 2026-12-12：巳蛇以后可能单独产品化，用户可能来自任何垂直领域——赛道不许焊进角色描述。
+    for (const field of [snake.description, snake.personaLine ?? '']) {
+      expect(field).not.toMatch(/金融|币|加密/)
+    }
+    // 判据本身留下：这条对它的目标读者有没有价值、能不能成热帖；代笔等于越位仍是职业素养。
+    expect(snake.description).toContain('目标读者')
+    expect(snake.description).toContain('成热帖')
+    expect(snake.personaLine).toContain('不是某个固定领域')
+    expect(snake.personaLine).toContain('代笔等于越位')
   })
 
   it('四个专职写手进角色表：真 bot、只挂一本写法、工具全 read、排在巳蛇之后', () => {
