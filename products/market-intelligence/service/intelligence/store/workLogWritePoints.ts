@@ -13,6 +13,7 @@ import { isSessionOpenTrigger } from './sessionOpenWorkLogContent'
 import { workLogObjectOf, workLogSummaryOf } from './workLogFacts'
 import { dragonWorkLogContentOfRun } from './dragonWorkLogContent'
 import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
+import { marketStateRuleWorkLogContent } from './marketStateRuleWorkLogContent'
 import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
 import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
 import {
@@ -241,8 +242,17 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     const { base } = baseOf({ ...input, triggerKey: input.triggerRuleId })
     // 入参里的 object / summary 是调用方算好的（如舆情解读的 subjectLabel），一直没被用上，
     // 这就是殿上规则触发行全是 `{}` 的直接原因（2026-12-11 Chief）。
-    const object = input.object ?? (typeof base.titleParams?.object === 'string' ? base.titleParams.object : undefined)
-    const summary = input.summary ?? workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId })
+    /**
+     * 市场状态（子鼠）：对象与摘要从**这一行自己的触发证据**取（现价、区间两端、动了多少）。
+     * 读数缺席（判读变化那两条本来就没有数值）返回 `undefined`，按规则读者名与通用摘要走。
+     */
+    const ruleContent = marketStateRuleWorkLogContent(
+      database,
+      typeof input.detailRef.ledgerId === 'string' ? input.detailRef.ledgerId : undefined,
+      input.triggerRuleId
+    )
+    const object = input.object ?? ruleContent?.object ?? (typeof base.titleParams?.object === 'string' ? base.titleParams.object : undefined)
+    const summary = input.summary ?? ruleContent?.summary ?? workLogSummaryOf({ eventKind: 'rule-trigger', status: input.status, triggerKey: input.triggerRuleId })
     workLog.appendWorkLog({
       ...base,
       revision: nextRevision(input.workKey),
