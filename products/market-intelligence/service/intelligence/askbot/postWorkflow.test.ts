@@ -140,14 +140,14 @@ describe('分段问答（Q0–Q8）', () => {
     expect(steps.has('group-create')).toBe(true)
     expect(steps.has('group-dissolve')).toBe(true)
 
-    // 殿上那格：对象＝「关于〈素材标题〉的帖子」，摘要两行（判断＋已发送），都不是空 {}。
+    // 殿上那格：对象＝「关于〈素材标题〉的帖子」，摘要两行（判断＋已交回），都不是空 {}。
     const workRow = database.prepare('select title_params_json, payload_json from mi_work_log').get() as Record<string, unknown>
     const params = JSON.parse(String(workRow.title_params_json)) as { object: string }
     expect(params.object).toBe(`关于〈${title}〉的帖子`)
     // 前缀「写帖 · 」由界面拼；库里存了会变成「写帖 · 写帖 · …」。
     expect(params.object).not.toContain('写帖')
     const workPayload = JSON.parse(String(workRow.payload_json)) as { summary: string; processText: string }
-    expect(workPayload.summary).toBe('抗量子是机构入场券\n已发送')
+    expect(workPayload.summary).toBe('抗量子是机构入场券\n已交回')
     expect(workPayload.summary.split('\n')).toHaveLength(2)
   })
 
@@ -169,7 +169,7 @@ describe('分段问答（Q0–Q8）', () => {
     // 失败也留一行：殿上不能空白（失败也必须有摘要）。
     const failed = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(failed.status).toBe('failed')
-    expect(JSON.parse(String(failed.payload_json)).summary).toBe('未发送 · 卡在「选版面」')
+    expect(JSON.parse(String(failed.payload_json)).summary).toBe('失败 · 卡在「选版面」')
   })
 
   it('失败路径也解散群：建过群就散（失败只记日志）', async () => {
@@ -369,7 +369,7 @@ describe('分段问答（Q0–Q8）', () => {
     expect(reported).toEqual([{ code: 'incomplete' }])
     const failed = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(failed.status).toBe('failed')
-    expect(JSON.parse(String(failed.payload_json)).summary).toBe('未发送 · 卡在「写正文四段」')
+    expect(JSON.parse(String(failed.payload_json)).summary).toBe('失败 · 卡在「写正文四段」')
     expect(boardDb.prepare('select count(*) as c from publish_post').get()).toEqual({ c: 0 })
   })
 
@@ -384,7 +384,7 @@ describe('分段问答（Q0–Q8）', () => {
     // 驳回是有结论的拒绝：留一行 refused，摘要不说「卡在」。
     const rejected = database.prepare('select status, payload_json from mi_work_log').get() as Record<string, unknown>
     expect(rejected.status).toBe('refused')
-    expect(JSON.parse(String(rejected.payload_json)).summary).toBe('未发送 · 判断不能出稿')
+    expect(JSON.parse(String(rejected.payload_json)).summary).toBe('未交回 · 不能：哪条没过')
   })
 
   it('Q0 问句写清初判两条：爆点＋钱上的价值（断唯一句）', () => {

@@ -22,7 +22,7 @@ function rows(database: DatabaseSync): readonly Record<string, unknown>[] {
 }
 
 const object = '关于〈量子偷币 21 秒，机器一台都没有〉的帖子'
-const summary = '抗量子是机构入场券\n已发送'
+const summary = '抗量子是机构入场券\n已交回'
 
 const entry = (overrides: Partial<Parameters<typeof writeAskBotWorkLog>[1]> = {}) => ({
   kind: 'post' as const,
@@ -71,7 +71,7 @@ describe('ask_bot 记录写入', () => {
     writeAskBotWorkLog(workLog, entry({
       object: '一条推送的帖子',
       objectFallback: 'material-title-missing',
-      summary: '观点未交\n已发送',
+      summary: '观点未交\n已交回',
       summaryFallback: 'judgment-missing',
       status: 'failed'
     }))
