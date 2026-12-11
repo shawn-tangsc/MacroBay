@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { analysisBudgetPolicy, decideBudget, type AnalysisBudgetInput } from './analysisBudgetPolicy'
+import { describe, expect, it } from 'vitest'
+import { analysisBudgetPolicy, budgetObservation, budgetObservationWindowState, decideBudget, isBudgetObservationActive, type AnalysisBudgetInput } from './analysisBudgetPolicy'
 import { analysisUpstreamRetryPolicy } from './analysisUpstreamRetry'
 import { marketAnalysisJobPolicy } from '../jobs/registerMarketAnalysisJobs'
 
@@ -198,9 +198,9 @@ it('caps ust-rates at two runs a day inside the event line', () => {
 })
 
 it('leaves a module without a declared quota exactly as it is today', () => {
-  // 反向守卫：只登记声明过的模块。ETF / 持仓 / 费率跑满 20 次仍然是线在管。
-  // （舆情 2026-12-09 起登记了 daily 10、国债 2026-12-06 起登记了 daily 2，所以它们不在这一组里。）
-  for (const moduleId of ['etf-flows', 'open-interest', 'funding-rate']) {
+  // 反向守卫：只登记声明过的模块。ETF / 持仓 / 舆情 / 费率跑满 20 次仍然是线在管。
+  // （国债 2026-12-06 起登记了 daily 2，所以它不在这一组里——见上面那条用例。）
+  for (const moduleId of ['etf-flows', 'open-interest', 'news-sentiment', 'funding-rate']) {
     expect(decideBudget({
       triggerKey: `signal.${moduleId}.some-rule`, ...roomy,
       eventRunsToday: 20, eventRunsTodayByModule: { [moduleId]: 20 }
@@ -255,7 +255,7 @@ it('opens every numeric quota inside the observation window, and records what it
   const inside = '2026-12-09T12:00:00.000Z'
   expect(event({ now: inside, eventRunsToday: 48 })).toEqual({
     decision: 'queued', reasonCode: null,
-    observation: { wouldBlockedReason: 'day-budget-exhausted', used: 48, limit: 48, until: '2026-12-10T15:59:59.000Z' }
+    observation: { wouldBlockedReason: 'day-budget-exhausted', used: 48, limit: 48, until: budgetObservation.endsAtUtc }
   })
   expect(calendar({ now: inside, calendarRunsToday: 9 })).toMatchObject({
     decision: 'queued', observation: { wouldBlockedReason: 'day-budget-exhausted' }
@@ -274,8 +274,26 @@ it('opens every numeric quota inside the observation window, and records what it
   })
 })
 
+it('新闻线没有自己的日闸：窗内的第 11 条、第 41 条照常入队，窗外也不截（用户 2026-12-09 驳回加闸）', () => {
+  // 2026-12-09 用户：「为什么要加？我都说了要放开，我要观察问题。」——给新闻线补的 10 次/日模块闸
+  // 与「观察窗内也照挡」的豁免都已撤销。把 10 加回 `moduleQuotas` 或把 `enforcedModules` 加回来，
+  // 这条当场红。
+  const inside = '2026-12-09T12:00:00.000Z'
+  for (const used of [10, 40]) {
+    expect(decideBudget({
+      triggerKey: 'signal.news-sentiment.strong-story', ...roomy, now: inside,
+      eventRunsTodayByModule: { 'news-sentiment': used }
+    })).toMatchObject({ decision: 'queued' })
+  }
+  // 窗外同样不该有：撤掉的是**模块闸本身**，不是把它藏进观察窗。
+  expect(decideBudget({
+    triggerKey: 'signal.news-sentiment.strong-story', ...roomy, now: '2026-12-15T00:01:00.000Z',
+    eventRunsTodayByModule: { 'news-sentiment': 40 }
+  })).toMatchObject({ decision: 'queued' })
+})
+
 it('still blocks the same input once the window has passed — this is not a permanent opening', () => {
-  const after = '2026-12-11T00:01:00.000Z'
+  const after = '2026-12-15T00:01:00.000Z'
   expect(event({ now: after, eventRunsToday: 48 })).toEqual({
     decision: 'skipped', reasonCode: 'day-budget-exhausted', dailyQuota: { used: 48, limit: 48 }
   })
@@ -296,43 +314,29 @@ it('keeps the breaker and the coalescing window inside observation mode', () => 
 })
 
 /**
- * 重点舆情自己的模块闸（申猴 2026-12-09 真库核查后定）。
- *
- * 背景：频道级 30 条额度被用户同日撤掉，但那是**共用一份**的额度，撤掉不等于这条线可以一天跑 41 次。
- * 同一天 41 个事件组各起一次运行、推送 28 条，读者看到的是刷屏；门槛与归并键都在按预期工作，
- * 缺的是这条线自己的频次闸。
+ * 观察窗到期必须可见（2026-12-11：窗过期一天多没人发现，额度静默回到默认，新闻线 3.5 小时一条没跑）。
+ * 判据是纯函数，喂时刻、不看墙钟——否则这条用例会随日历自己变红。
  */
-it('gives the news line its own daily gate, at the number the evidence supports', () => {
-  expect(analysisBudgetPolicy.moduleQuotas['news-sentiment']).toEqual({ daily: 10 })
-  const news = (overrides: Partial<AnalysisBudgetInput> = {}) =>
-    decideBudget({ triggerKey: 'signal.news-sentiment.strong-story', ...roomy, ...overrides })
-  expect(news({ eventRunsToday: 9, eventRunsTodayByModule: { 'news-sentiment': 9 } }))
-    .toEqual({ decision: 'queued', reasonCode: null })
-  expect(news({ eventRunsToday: 10, eventRunsTodayByModule: { 'news-sentiment': 10 } }))
-    .toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
-  // 别的模块的额度不动：同一天资金面照跑。
-  expect(decideBudget({
-    triggerKey: 'signal.capital.stablecoin-daily-arrival', ...roomy,
-    eventRunsToday: 10, eventRunsTodayByModule: { 'news-sentiment': 10 }
-  })).toEqual({ decision: 'queued', reasonCode: null })
-})
+describe('观察窗到期可见', () => {
+  it('离到期还远：不打日志', () => {
+    expect(budgetObservationWindowState('2026-12-11T00:00:00.000Z')).toBeUndefined()
+  })
 
-it('keeps the news gate closed inside the observation window, and only that one', () => {
-  const inside = '2026-12-09T12:00:00.000Z'
-  // 观察窗放开的数字上限里**不含**这条：它是产品口径，不是这轮要量的调用量。
-  // 不豁免的话，加多少额度都要等到 12-10 23:59 之后才生效，中间照样一天 40+。
-  expect(decideBudget({
-    triggerKey: 'signal.news-sentiment.strong-story', ...roomy, now: inside,
-    eventRunsToday: 10, eventRunsTodayByModule: { 'news-sentiment': 10 }
-  })).toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
-  // 对照：市场状态的 12 次在窗内仍然按观察模式放行并留对照记录。
-  expect(decideBudget({
-    triggerKey: 'signal.market-state.sharp-move', ...roomy, now: inside,
-    eventRunsTodayByModule: { 'market-state': 12 }
-  })).toMatchObject({ decision: 'queued', observation: { wouldBlockedReason: 'module-day-budget-exhausted' } })
-  // 窗外与窗内同一条判据，不许出现「窗外才挡」的两套语义。
-  expect(decideBudget({
-    triggerKey: 'signal.news-sentiment.strong-story', ...roomy, now: '2026-12-11T00:01:00.000Z',
-    eventRunsToday: 10, eventRunsTodayByModule: { 'news-sentiment': 10 }
-  })).toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
+  it('距结束 ≤12 小时：报 expiring，带剩余小时', () => {
+    expect(budgetObservationWindowState('2026-12-14T08:00:00.000Z')).toEqual({
+      status: 'expiring', startsAt: budgetObservation.startsAtUtc, endsAt: budgetObservation.endsAtUtc, hoursLeft: 7
+    })
+  })
+
+  it('已过结束时刻：报 expired（此时额度已恢复默认）', () => {
+    expect(budgetObservationWindowState('2026-12-14T16:00:00.000Z')).toMatchObject({ status: 'expired', endsAt: budgetObservation.endsAtUtc })
+    // 同一时刻，放行判据已经关掉——两条必须一致，不能一个说还开着、一个说过期了。
+    expect(isBudgetObservationActive('2026-12-14T16:00:00.000Z')).toBe(false)
+  })
+
+  it('窗口不能再被设成过去：结束时刻必须在开始之后，且不早于本次延长的那一天', () => {
+    // 这条是防止「再次静默过期」的棘轮：把 endsAtUtc 改回 12-10 或更早，这里红。
+    expect(Date.parse(budgetObservation.endsAtUtc)).toBeGreaterThan(Date.parse(budgetObservation.startsAtUtc))
+    expect(Date.parse(budgetObservation.endsAtUtc)).toBeGreaterThanOrEqual(Date.parse('2026-12-14T00:00:00.000Z'))
+  })
 })
