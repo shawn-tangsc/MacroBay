@@ -143,6 +143,12 @@ export type WorkLogStore = Readonly<{
     limit?: number
     actorKeys?: readonly ZodiacActorKey[]
     eventKinds?: readonly WorkLogEventKind[]
+    /**
+     * 默认 false：`skipped`（规则闸门没放行）不进列表。
+     * `refused`（模型跑过、结论是「不继续」）**留在列表**——它是产出，不是没跑（用户 2026-12-11）。
+     * 日志 tab 传 true 才把 skipped 也取出来。
+     */
+    includeUnproductive?: boolean
   }>) => WorkLogPage
   /** 抽屉：整条 revision 链（设计 §8 / 架构师 `6d12b97` §8）。 */
   detail: (workKey: string) => WorkLogDetail

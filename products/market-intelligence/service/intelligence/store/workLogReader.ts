@@ -121,11 +121,13 @@ export function createWorkLogReader(
   function statusSummary(input: { since?: string } = {}): readonly WorkLogActorStatus[] {
     const since = input.since ?? `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`
     const folded = `seq in (select max(seq) from ${workLogPolicy.table} group by work_key)`
+    // todayCount 计「今天有结论的件数」：succeeded（做成）+ refused（不继续，且带理由）都算产出；
+    // failed / abandoned / running 不算——那三档不是结论。
     const rows = database.prepare(`
       select actor_key,
              max(occurred_at) as last_occurred_at,
              sum(case when status = 'running' then 1 else 0 end) as running,
-             sum(case when status = 'succeeded' and occurred_at >= ? then 1 else 0 end) as today_count
+             sum(case when status in ('succeeded','refused') and occurred_at >= ? then 1 else 0 end) as today_count
         from ${workLogPolicy.table}
        where ${folded}
        group by actor_key
@@ -289,6 +291,10 @@ export function createWorkLogReader(
     // 两个都给＝读者自己也不知道要哪一种方向：拒绝，不猜。
     if (afterSeq !== null && beforeSeq !== null) throw new Error('work-log-cursor-conflict')
     const limit = Math.max(1, Math.min(PAGE_MAX_LIMIT, Number.isSafeInteger(input.limit) ? Number(input.limit) : PAGE_DEFAULT_LIMIT))
+    // 殿列表只要**真发生了的事**：`skipped`（规则触发但没做）与 `refused`（它自己没接）不进列表，
+    // 否则一屏「已跳过 · 没有记录内容」。账本行仍在库里，详情与巡检照旧读得到；日志 tab 传
+    // `includeUnproductive: true` 才看得见它们（用户 2026-12-11）。
+    const productiveOnly = input.includeUnproductive !== true
 
     const filters: string[] = []
     const parameters: string[] = []
@@ -300,6 +306,9 @@ export function createWorkLogReader(
       filters.push(`event_kind in (${input.eventKinds.map(() => '?').join(',')})`)
       parameters.push(...input.eventKinds)
     }
+    // 「不继续」不是「没跑」：refused 是跑过并给出结论（用户 2026-12-11：结论含 A 做成 / B 不继续）。
+    // 只有 rule-trigger 的 skipped 才算「没跑」，不进殿列表；它仍在日志 tab 与巡检里。
+    if (productiveOnly) filters.push(`status <> 'skipped'`)
     const where = filters.length === 0 ? '' : ` where ${filters.join(' and ')}`
 
     const oldestRow = database.prepare(`select min(seq) as oldest from ${workLogPolicy.table}${where}`).get(...parameters) as Record<string, unknown> | undefined
