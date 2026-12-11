@@ -74,6 +74,24 @@ export function parseFetchedDraft(text: string): string | undefined {
   return lines.length >= 2 ? inner : undefined
 }
 
+/** 轮询时群里「还没写完」的唯一回法：只回这一个词，别解释（2026-12-12 真机：小道童不会等，只能轮询）。 */
+export const DRAFT_POLL_WAIT_TOKEN = 'WAIT'
+
+/**
+ * 轮询取稿那一问（每 60 秒一次，最多 5 次）。
+ *
+ * 为什么不一次等完：真机上「开场并等稿」17.8 秒就返回 11 个字——小道童发完开场就答了，
+ * 它不会挂着等群里写完。所以开场只发，稿靠这一问一轮一轮取。
+ */
+export function draftPollQuestion(groupName: string): string {
+  return [
+    `群里「${groupName}」这一单写完了吗？`,
+    `写完 → 回定稿整篇：第一行 ${FETCH_OPEN}，第二行起是标题＋整篇正文，最后一行 ${FETCH_CLOSE}，一个字都不要改；`,
+    '另回一行 <结论>…</结论>（驳回写「驳回：原话理由」，终止写「终止：原因」，写完写「完成」），再回一行 STATE:（四态、竖线分隔）。',
+    `没写完 → 只回 ${DRAFT_POLL_WAIT_TOKEN}（不要解释、不要复述过程、不要回半个稿）。`
+  ].join('\n')
+}
+
 export type GroupStateStatus = 'pending' | 'doing' | 'done' | 'failed'
 export type GroupStateMember = Readonly<{ name: string; status: GroupStateStatus }>
 

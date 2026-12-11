@@ -121,9 +121,9 @@ describe('一帖一群：请求与回执', () => {
     expect(goal).toContain('第一步（只由巳蛇做）')
     expect(goal).toContain('本单终止')
     expect(goal).toContain('所有人停止')
-    // 群里结论要原样交回（手机通知带的就是它）；只用于「告诉用户发生了什么」，不参与发不发。
-    expect(goal).toContain('<结论>')
-    expect(goal).toContain('驳回：<巳蛇原话理由>')
+    // 2026-12-12 真机：小道童不会等——开场只发，立刻回 KICKOFF:ok；稿与结论交给轮询那一问。
+    expect(goal).toContain('KICKOFF:ok')
+    expect(goal).toContain('不要在群里等稿')
     const long = buildGroupKickoffRequestGoal({ groupName: 'g', material: 'x'.repeat(GROUP_KICKOFF_MATERIAL_MAX_CHARS + 10) })
     expect(long).toContain('[素材已截断]')
     expect(parseKickoffReply('KICKOFF:ok')).toBe(true)

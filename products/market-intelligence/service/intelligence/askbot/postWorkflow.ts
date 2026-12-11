@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { AskBotWorkflow, AskBotWorkflowContext } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
-import { POST_FINAL_POST_TIMEOUT_MS, POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, withQuestionDeadline } from './postWorkflowTimeouts'
+import { POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDGET_MS, postStepLabel, withQuestionDeadline } from './postWorkflowTimeouts'
 import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff, runGroupNotice
@@ -12,7 +12,6 @@ import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
-import { fetchDraftWithRetry } from './postWorkflowFetch'
 import type { WorkLogStore } from '../store/workLogStore'
 
 /**
@@ -50,6 +49,7 @@ import {
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
 import { createGroupDissolver } from './postWorkflowDissolve'
+import { DRAFT_POLL_INTERVAL_MS, DRAFT_POLL_MAX_ATTEMPTS, pollForDraft } from './postWorkflowFetch'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
 export const POST_STYLES = ['qinglin', 'molin', 'jinlin'] as const
@@ -101,8 +101,10 @@ export function createPostWorkflow(input: Readonly<{
   /** 用例注入小值用；生产走上面的常量。 */
   questionTimeoutMs?: number
   totalBudgetMs?: number
-  /** 等定稿那一问的闸（生产 300 秒；用例注入小值）。 */
-  finalTimeoutMs?: number
+  /** 轮询取稿的间隔（生产 60 秒；用例注入小值）。做成参数只为用例不等一分钟。 */
+  pollIntervalMs?: number
+  /** 轮询取稿的最多次数（生产 5；**不许无限轮询**）。 */
+  pollMaxAttempts?: number
   /** 解散撞配额时等一个窗口再重试一次（生产 60 秒；用例注入小值）。 */
   quotaWaitMs?: number
   /** 用例注入一张缺角色的表（验证「缺一个写手也照常建群」）；生产不传，走角色表本身。 */
@@ -162,7 +164,8 @@ export function createPostWorkflow(input: Readonly<{
 
     const totalBudgetMs = input.totalBudgetMs ?? POST_TOTAL_BUDGET_MS
     const questionTimeoutMs = input.questionTimeoutMs ?? POST_QUESTION_TIMEOUT_MS
-    const finalTimeoutMs = input.finalTimeoutMs ?? POST_FINAL_POST_TIMEOUT_MS
+    const pollIntervalMs = input.pollIntervalMs ?? DRAFT_POLL_INTERVAL_MS
+    const pollMaxAttempts = input.pollMaxAttempts ?? DRAFT_POLL_MAX_ATTEMPTS
     const quotaWaitMs = input.quotaWaitMs ?? 60_000
     /** 整单 watchdog：**到点无论卡在哪一步**都判超时；成功/失败时清掉，不许泄漏。 */
     let finished = false
@@ -184,12 +187,6 @@ export function createPostWorkflow(input: Readonly<{
 
     /** 撞配额不抬限额：等一个窗口（默认 60 秒）再重试一次；仍失败只记日志。 */
     const waitMs = (ms: number): Promise<void> => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
-
-    /** 等定稿的长调用闸：300 秒（平台内层上限就是 300，别超）。 */
-    const withFinalDeadline = async (work: Promise<AskOtherResult>): Promise<AskOtherResult> => {
-      const raced = await withQuestionDeadline(work, finalTimeoutMs)
-      return raced.ok ? raced.value : { ok: false, code: 'timeout' }
-    }
 
     const withAskOtherDeadline = async (work: Promise<AskOtherResult>): Promise<AskOtherResult> => {
       const raced = await withQuestionDeadline(work, questionTimeoutMs)
@@ -328,8 +325,7 @@ export function createPostWorkflow(input: Readonly<{
       summary: postRunningSummary(plannedGroupName)
     })
 
-    // 建群（一帖一群）：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿，不卡发帖。
-    // 同一 requestKey 只建一次：重放时先读已落库的 group_name。
+    // 建群：Q0 通过后请小道童建群；拿不到整行 GROUP: → groupFallback=1，照常写稿（一帖一群的判据在 planGroupName）。
     let kickoffReply: Readonly<{ ok: boolean; text: string }> | undefined
     let groupName: string | undefined = groupPlan.reuse ? groupPlan.name : undefined
     groupNameForCleanup = groupName
@@ -354,60 +350,64 @@ export function createPostWorkflow(input: Readonly<{
       else {
         groupName = parsed
         groupNameForCleanup = parsed
-        // 旧命名群不复用：这一单换到新群名（旧群一个字节不动）。
         if (groupPlan.legacySkipped) input.board?.setGroupName?.(context.requestKey, parsed)
-        // 每个任务群都要有公告：让宿主设一次（失败只 warn，不卡建群与发帖）。
         await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock })
-        // 开场与取稿合成**一次**调用（对小道童只调 3 次：建群→公告→开场并等稿，正好在配额内）。
         const kickoff = await runGroupKickoff({
           requestKey: context.requestKey, groupName: parsed, material: context.goal,
-          overBudget, askOther: context.askOther, withDeadline: withFinalDeadline,
+          overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline,
           logStep, now: clock
         })
         kickoffReply = kickoff
         cost.calls += 1
         cost.inputChars += kickoff.chars
         if (kickoff.ok) cost.outputChars += kickoff.text.length
-        // 第 1 段：建群成功即登记（幂等）；roomId 暂缺，member 的交付待结构化来源补。
         input.registerTaskGroup?.({ name: parsed, createdAt: new Date(clock()).toISOString(),
           members: members.names.map((name) => ({ name, deliverable: '' })), roomId: null })
       }
     }
 
-    // 取稿不再单独调用：开场那一次已经带着「等写完、回 <稿> 与 STATE」的要求。
+    // 取稿＝轮询（真机：小道童不会等，开场回文只当「发出去了」；原因见 postWorkflowFetch）。
     lastStep = 'draft-fetch'
-    const kickoffText = kickoffReply?.ok === true ? kickoffReply.text : ''
-    groupConclusion = kickoffText === '' ? undefined : parseGroupConclusion(kickoffText)
-    const groupState = parseGroupState(kickoffText)
-    if (!groupState.parsed) {
-      console.warn(JSON.stringify({ marker: 'state-unparsed', requestKey: context.requestKey }))
-    }
-    log('ask-bot-post-step', {
-      requestKey: context.requestKey, step: 'draft-fetch', chars: kickoffText.length,
-      outcome: kickoffText === '' ? 'failed' : 'ok', ms: 0,
-      stateMembers: groupState.members.length
-    })
     if (kickoffReply === undefined) {
       lastStep = 'group-create'
       await report('incomplete', postFailureSentence({ step: 'group-create' }))
       return
     }
+    const kickoffText = kickoffReply.ok ? kickoffReply.text : ''
+    groupConclusion = kickoffText === '' ? undefined : parseGroupConclusion(kickoffText)
+    log('ask-bot-post-step', {
+      requestKey: context.requestKey, step: 'group-kickoff', chars: kickoffText.length,
+      outcome: kickoffReply.ok ? 'ok' : 'failed', ms: 0
+    })
     if (!kickoffReply.ok) {
       await report('timeout', postFailureSentence({ step: 'draft-fetch', ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
       return
     }
-    const fetched = await fetchDraftWithRetry({
+    const fetched = await pollForDraft({
       initialText: kickoffText,
       ...(groupName === undefined ? {} : { groupName }),
       askOther: context.askOther,
-      withDeadline: withFinalDeadline,
+      withDeadline: withAskOtherDeadline,
       waitMs,
+      intervalMs: pollIntervalMs,
+      maxAttempts: pollMaxAttempts,
       quotaWaitMs,
-      onRetry: ({ chars, outcome }) => log('ask-bot-post-step', {
-        requestKey: context.requestKey, step: 'draft-fetch-retry', chars, outcome, ms: 0
+      overBudget,
+      now: clock,
+      onPoll: ({ attempt, outcome, chars, ms }) => log('ask-bot-post-step', {
+        requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt
       })
     })
     groupConclusion = fetched.conclusion ?? groupConclusion
+    const groupState = parseGroupState(fetched.lastText)
+    if (!groupState.parsed) {
+      console.warn(JSON.stringify({ marker: 'state-unparsed', requestKey: context.requestKey }))
+    }
+    log('ask-bot-post-step', {
+      requestKey: context.requestKey, step: 'draft-fetch', chars: fetched.lastText.length,
+      outcome: fetched.draft === undefined ? 'failed' : 'ok', ms: 0,
+      attempts: fetched.attempts, stateMembers: groupState.members.length
+    })
     const finalText = fetched.draft
     if (finalText === undefined) {
       // 「驳回：」是编辑的正常结论（refused）；「终止：」或没有结论仍是流程故障（failed）。
