@@ -18,6 +18,7 @@ import { actorAvatarOf } from './avatars'
 import { broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import { detailKindOf, registerZodiacHallDetailContent, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
+import { actorRingStyleOf } from './zodiacHallActorColors'
 import './zodiacHall.css'
 
 /**
@@ -322,7 +323,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
             aria-label={role?.zh ?? role?.title ?? actor.actorKey}
             onClick={() => setSelectedActor((previous) => previous === actor.actorKey ? null : actor.actorKey)}
           >
-            <span className="zodiac-hall__actor-avatar" aria-hidden="true">
+            <span className="zodiac-hall__actor-avatar" aria-hidden="true" style={actorRingStyleOf({ actorKey: actor.actorKey, enabled: role?.enabled !== false })}>
               {(() => {
                 const src = actorAvatarOf(actor.actorKey)
                 return src === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={src} />
@@ -451,7 +452,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                     <li key={item.workKey} data-actor={item.actorKey}>
                       <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
                         <span className="zodiac-hall__card-head">
-                          <span className="zodiac-hall__card-avatar" aria-hidden="true">{avatar === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={avatar} />}</span>
+                          <span className="zodiac-hall__card-avatar" aria-hidden="true" style={actorRingStyleOf({ actorKey: item.actorKey, enabled: role?.enabled !== false })}>{avatar === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={avatar} />}</span>
                           <span className="zodiac-hall__card-who">{cardHead}</span>
                           <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
                           <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
