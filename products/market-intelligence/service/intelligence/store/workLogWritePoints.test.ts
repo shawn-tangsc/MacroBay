@@ -217,7 +217,14 @@ describe('写点失败 → 整笔回滚', () => {
       values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('g1', 1, 'open', 'market', 'm1', T0, T0, T1, '[]', 0, 0, 1, T0, T0)
 
     // 写者当场失败（唯一写入口抛错）：账本那一笔必须跟着回滚。
-    const failingStore: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [], list: () => ({ items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }), detail: () => ({ workKey: '', items: [], bodyState: 'ok' }) }
+    // 这个桩只用来「让写入口当场抛错」，读口成员给最小空实现即可（类型随读口扩展要跟上）。
+    const failingStore: WorkLogStore = {
+      appendWorkLog: () => { throw new Error('work-log-write-failed') },
+      statusSummary: () => [],
+      list: () => ({ items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }),
+      detail: () => ({ workKey: '', items: [], bodyState: 'ok' }),
+      completeness: () => ({ cutoff: T0, historical: 0, byActor: [] })
+    }
     const points = createWorkLogWritePoints({ database, workLog: failingStore })
 
     expect(() => withWorkLogTransaction(database, () => {
@@ -255,7 +262,7 @@ describe('W4/W5：跨库事后补记（业务成功即成功，日志失败不�
     database.exec('create table business_editions (key text primary key, occurred_at text not null)')
     database.prepare('insert into business_editions (key, occurred_at) values (?,?)').run('2026-12-09:day', T0)
 
-    const failing: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [], list: () => ({ items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }), detail: () => ({ workKey: '', items: [], bodyState: 'ok' }) }
+    const failing: WorkLogStore = { appendWorkLog: () => { throw new Error('work-log-write-failed') }, statusSummary: () => [], list: () => ({ items: [], nextAfterSeq: null, nextBeforeSeq: null, oldestSeq: null, hasMore: false, cursorExpired: false }), detail: () => ({ workKey: '', items: [], bodyState: 'ok' }), completeness: () => ({ cutoff: T0, historical: 0, byActor: [] }) }
     const brokenPoints = createWorkLogWritePoints({ database, workLog: failing })
     // 日志写失败：返回 false，不抛——业务那一行已经在自己的库里提交完了。
     expect(brokenPoints.briefingSaved({ key: '2026-12-09:day', occurredAt: T0 })).toBe(false)
