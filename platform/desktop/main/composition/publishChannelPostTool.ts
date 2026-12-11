@@ -77,22 +77,6 @@ export function createPublishChannelPorts(input: Readonly<{
 }
 export function setPublishChannelPostRecordHook(next: ((record: PublishOrderRecord) => void) | null): void { recordHook = next }
 
-/** 工作流建群时开单：同一单重复开单沿用旧凭据。 */
-export function openPublishOrder(requestKey: string, now: number = Date.now()): Readonly<{ orderPass: string }> {
-  const existing = orders.get(requestKey)
-  if (existing !== undefined && existing.state === 'open' && now - existing.createdAt <= PUBLISH_ORDER_TTL_MS) {
-    return { orderPass: existing.pass }
-  }
-  const pass = randomBytes(16).toString('hex')
-  orders.set(requestKey, { pass, createdAt: now, state: 'open' })
-  return { orderPass: pass }
-}
-
-/** 收尾：没等到「已发出」就作废凭据。 */
-export function revokePublishOrder(requestKey: string): void {
-  if (orders.get(requestKey)?.state !== 'published') orders.delete(requestKey)
-}
-
 export function publishedResultOf(requestKey: string): PublishOrderRecord | undefined {
   return results.get(requestKey)
 }
@@ -100,17 +84,17 @@ export function publishedResultOf(requestKey: string): PublishOrderRecord | unde
 export function createPublishChannelPostTool(): McpServerTool {
   return {
     name: 'publish_channel_post',
-    description: '把这一单的定稿正文原样发到读者已启用的频道。必须带开场里给的一次性 orderPass；'
-      + '没带、带错、过期、这单已经发过，一律拒。返回 status（sent/failed/no-channel/unconfirmed）与时刻。',
+    description: '把这一单的定稿正文原样发到读者已启用的频道。只认单号（短号或完整号），同一单只发一次；'
+      + '返回 status（sent/failed/no-channel/unconfirmed）与时刻。「审不过不许发」由巳蛇的身份规矩把关，'
+      + '凭据已按用户 2026-12-12 的决定整套拆掉。',
     inputSchema: {
       type: 'object',
       properties: {
         requestKey: { type: 'string', description: '这一单的单号' },
-        orderPass: { type: 'string', description: '开场里给的一次性凭据' },
         title: { type: 'string', description: '帖子标题（原样）' },
         body: { type: 'string', description: '帖子正文（原样；只发这一段）' }
       },
-      required: ['requestKey', 'orderPass', 'body'],
+      required: ['requestKey', 'body'],
       additionalProperties: false
     },
     async call(input: unknown) {
@@ -120,20 +104,14 @@ export function createPublishChannelPostTool(): McpServerTool {
       const rawOrderId = typeof value.requestKey === 'string' ? value.requestKey.trim() : ''
       // 群里给人看的是 4 位短号，机器要的是完整 requestKey：这里反查，语义不变（幂等仍按完整号）。
       const requestKey = rawOrderId === '' ? '' : (resolveOrderId(rawOrderId) ?? '')
-      const pass = typeof value.orderPass === 'string' ? value.orderPass.trim() : ''
       const body = typeof value.body === 'string' ? value.body.trim() : ''
       // 单号缺了要单独说清（真机：群里没把单号传过去，巳蛇拿素材时刻乱猜，连撞三次 no-order）。
-      if (requestKey === '') return /[|[#]/u.test(rawOrderId) ? fail('unknown-short-id') : fail('missing-request-key')
-      if (pass === '' || body === '') return fail('invalid-input')
+      if (requestKey === '') return rawOrderId.startsWith('#') ? fail('unknown-short-id') : fail('missing-request-key')
+      if (body === '') return fail('invalid-input')
       const current = ports
       if (current === null) return fail('not-configured')
-      const order = orders.get(requestKey)
-      // 凭据后置：审稿没过就不会开单，这里直接拒（不是「令牌错了」）。
-      if (order === undefined) return fail('no-order')
-      if (order.pass !== pass) return fail('bad-order')
-      if (order.state === 'published') return fail('already-published')
-      if (Date.now() - order.createdAt > PUBLISH_ORDER_TTL_MS) { orders.delete(requestKey); return fail('order-expired') }
-      order.state = 'published'
+      // 凭据已拆：工具只校验单号与幂等（同一单不重复发）。
+      if (results.get(requestKey) !== undefined) return fail('already-published')
       try {
         const outcome = await current.deliver({ requestKey, body })
         const ok = outcome.status === 'sent' || outcome.status === 'unconfirmed'
@@ -143,10 +121,9 @@ export function createPublishChannelPostTool(): McpServerTool {
           try { recordHook?.(record) } catch (error) {
             current.log?.('publish-channel-post-record-failed', { requestKey, message: error instanceof Error ? error.message : String(error) })
           }
-        } else order.state = 'open'
+        }
         return { content: [{ type: 'text' as const, text: JSON.stringify({ ok, status: outcome.status, at: new Date(outcome.at).toISOString() }) }] }
       } catch (error) {
-        order.state = 'open'
         current.log?.('publish-channel-post-failed', { requestKey, message: error instanceof Error ? error.message : String(error) })
         return fail('handler-error')
       }

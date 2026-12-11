@@ -845,13 +845,15 @@ describe('巳蛇自己发（2026-12-12 最小可用：看到已发出就不再�
     expect(run.askedOther.some((entry) => entry.goal.includes('publish_channel_post'))).toBe(true)
   })
 
-  it('群里说「没发出去：原因」：判 incomplete、零投递、不补发', async () => {
+  it('群里说「没发出去：原因」：只记账、不中途判死（A：收口只看整单超时）', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
     const run = context(['能：快讯'], {}, publishOther('PUBLISHFAIL:channel-disabled'))
     await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })(run.ctx as never)
     expect(run.delivered).toHaveLength(0)
-    expect(run.reported[0]!.detail).toContain('群里没发出去：channel-disabled')
+    // 2026-12-12（A）：PUBLISHFAIL 不再把这一单判死，它只是记账；最终收口由整单超时触发。
+    expect(run.reported[0]!.code).toBe('incomplete')
+    expect(run.reported[0]!.detail).not.toContain('channel-disabled')
   })
 })
 
@@ -914,10 +916,11 @@ describe('审稿闸的证据：没「过」就发要留 warn（2026-12-12 真机
 
   it('开场写死审稿闸：有「过」才允许调发布工具', () => {
     const goal = buildGroupKickoffRequestGoal({ groupName: 'x', requestKey: 'liuyao-post-1', material: 'y' })
-    // 2026-12-12：闸从「没有过」扩成「没有过、或没收到凭据」——两样都不许调发布工具。
-    expect(goal).toContain('都不许调用发布工具')
+    // 2026-12-12（A）：闸只剩「没有过就不许发」这一条规矩。
+    expect(goal).toContain('不许调用发布工具')
     expect(goal).toContain('判「过」之后才允许调 publish_channel_post 发')
-    expect(GROUP_NOTICE).toContain('没收到「发布凭据：…」那一行之前，不许调发布工具')
+    // 2026-12-12（A）：凭据拆掉，闸只剩「审不过不许发」这一条规矩。
+    expect(GROUP_NOTICE).toContain('审不过不许发')
   })
 
   it('已发出但群里没出现过「过」：记 published-without-review，不改结果', async () => {
@@ -1036,9 +1039,10 @@ describe('结构保证：凭据后置＋开工卡（2026-12-12 最后两笔）',
     expect(done.reported[0]!.code).toBe('incomplete')
   })
 
-  it('有 PASS:ok 才开凭据并送进群，随后 PUBLISHED:ok → 记账成功、零投递', async () => {
+  it('PASS:ok 只记账、不再发凭据；随后 PUBLISHED:ok → 记账成功、零投递', async () => {
     const done = await run(['CARD:ok\nWAIT', 'PASS:ok', 'PUBLISHED:ok'])
-    expect(done.askedOther.some((entry) => entry.goal.includes('请把下面这句原样发到群里'))).toBe(true)
+    // 2026-12-12（A）：凭据拆掉——PASS:ok 只是留痕，群里不该再出现任何凭据消息。
+    expect(done.askedOther.some((entry) => entry.goal.includes('请把下面这句原样发到群里'))).toBe(false)
     expect(done.delivered).toHaveLength(0)
     expect(done.reported).toHaveLength(0)
   })
@@ -1279,24 +1283,6 @@ describe('单号必须传到群里（2026-12-12 真机：号被素材截断吃�
     expect(goal).toContain('[素材已截断]')
   })
 
-  it('凭据行带同一个单号（送进群那句就是它）', async () => {
-    const { workLog } = seeded()
-    const { board } = seededBoard()
-    let polled = 0
-    const replies = ['CARD:ok\nWAIT', 'PASS:ok', 'PUBLISHED:ok']
-    const run = context(['能：快讯'], {}, (goal) => {
-      const matched = /群名「([^」]+)」/u.exec(goal)
-      if (goal.includes('请建一个群聊') && matched !== null) return { ok: true, text: `GROUP:${matched[1]}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
-      if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
-      if (goal.includes('请把下面这句原样发到群里')) return { ok: true, text: '好', status: 'ok' }
-      if (goal.includes('发出去了吗')) { const text = replies[Math.min(polled, replies.length - 1)]!; polled += 1; return { ok: true, text, status: 'ok' } }
-      return { ok: false, code: 'timeout' }
-    })
-    await createPostWorkflow({ selfPublish: true, pollIntervalMs: 1, workLog, board, now: () => 1_700_000_000_000, quotaWaitMs: 1 })(run.ctx as never)
-    const passGoal = run.askedOther.find((entry) => entry.goal.includes('请把下面这句原样发到群里'))
-    expect(passGoal?.goal).toContain('单号：liuyao-post-1')
-  })
 })
 
 describe('缺单号即时救法（2026-12-12 真机：号没传进群，连撞三次 no-order）', () => {

@@ -132,8 +132,6 @@ export async function pollForDraft(input: Readonly<{
   let reviewPassed = input.initialText === undefined ? false : reviewPassedIn(input.initialText)
   const chat: Array<Readonly<{ round: number; at: number; lines: readonly string[] }>> = []
   let reviewPassedOk = input.initialText !== undefined && parsePassOk(input.initialText)
-  /** 凭据（orderPass）是在第几轮送进群的：判死要等它之后满 PUBLISH_PASS_GRACE_ROUNDS 轮。 */
-  let passIssuedRound: number | undefined = reviewPassedOk ? 0 : undefined
   /** 缺单号时补发过没有：同一单只补一次。 */
   let orderIdResent = false
   let cardOk = input.initialText !== undefined && parseCardOk(input.initialText)
@@ -221,8 +219,7 @@ export async function pollForDraft(input: Readonly<{
     }
     if (!reviewPassedOk && parsePassOk(lastText)) {
       reviewPassedOk = true
-      // 同一轮就把凭据送进群：不等下一轮（2026-12-12 真机凭据晚一步，它已经试发过一次）。
-      passIssuedRound = attempts
+      // 2026-12-12 用户定（A）：凭据拆掉，这里只记账（留痕「说过过」），不再发放任何钥匙。
       await input.onReviewPassed?.()
     }
     if (input.mode === 'publish' && !orderIdResent && /no-order|缺单号|准确单号|请给我.{0,4}号/iu.test(lastText)) {
@@ -276,14 +273,8 @@ export async function pollForDraft(input: Readonly<{
       const failed = parsePublishFailure(lastText)
       if (failed !== undefined) {
         input.onPoll({ attempt: attempts, outcome: 'none', chars: lastText.length, ms, chatLines: said.length, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
-        // 只有「缺凭据／缺单号」这类才是群内犯规；频道没配、发送失败仍然照实判失败。
-        const missingCredential = /invalid-input|no-order|orderPass|凭据|单号/iu.test(failed)
-        if (missingCredential) {
-          console.warn(JSON.stringify({ marker: 'publish-without-order', requestKey: input.requestKey ?? '', attempt: attempts, reason: failed }))
-        }
-        const withinGrace = passIssuedRound !== undefined && attempts - passIssuedRound < PUBLISH_PASS_GRACE_ROUNDS
-        // 凭据刚送出（或还没送到）／只是缺凭据：这一轮不判死，继续等它重发。
-        if (!missingCredential && !withinGrace) return Object.freeze({ ...finish(), publishFailure: failed })
+        // 判死改纯观察：PUBLISHFAIL 只记账，不中途判死；唯一收口是硬超时（整单预算）。
+        console.warn(JSON.stringify({ marker: 'publish-failed-recorded', requestKey: input.requestKey ?? '', attempt: attempts, reason: failed }))
       }
     }
     const draft = parseFetchedDraft(lastText)

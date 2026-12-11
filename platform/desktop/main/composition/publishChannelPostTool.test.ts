@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  createPublishChannelPostTool, openPublishOrder, registerShortOrderAlias, setPublishChannelPostPorts
+  createPublishChannelPostTool, registerShortOrderAlias, setPublishChannelPostPorts
 } from './publishChannelPostTool'
 
 /**
@@ -20,17 +20,12 @@ describe('publish_channel_post：缺单号与无凭据', () => {
     expect(JSON.parse(text)).toEqual({ ok: false, code: 'missing-request-key' })
   })
 
-  it('有单号但没开过单 → no-order（凭据后置：没过审就没有这一单）', async () => {
+  it('A（2026-12-12）：不带凭据也能发，工具只校验单号与幂等', async () => {
     setPublishChannelPostPorts({ deliver: async () => ({ status: 'sent' as const, at: 1 }) } as never)
-    const text = await callTool({ requestKey: 'liuyao-post-unknown', orderPass: 'x', body: '正文' })
-    expect(JSON.parse(text)).toEqual({ ok: false, code: 'no-order' })
-  })
-
-  it('开过单但凭据不对 → bad-order', async () => {
-    setPublishChannelPostPorts({ deliver: async () => ({ status: 'sent' as const, at: 1 }) } as never)
-    openPublishOrder('liuyao-post-1', 1_000)
-    const text = await callTool({ requestKey: 'liuyao-post-1', orderPass: 'wrong-pass', body: '正文' })
-    expect(JSON.parse(text)).toEqual({ ok: false, code: 'bad-order' })
+    const first = await callTool({ requestKey: 'post-a-20261212', body: '正文' })
+    expect(JSON.parse(first)).toMatchObject({ ok: true, status: 'sent' })
+    const again = await callTool({ requestKey: 'post-a-20261212', body: '正文' })
+    expect(JSON.parse(again)).toEqual({ ok: false, code: 'already-published' })
   })
 })
 
@@ -41,9 +36,8 @@ describe('短号（2026-12-12：群里只给人看 #XXXX）', () => {
       deliver: async (input: { requestKey: string }) => { sent.push(input.requestKey); return { status: 'sent' as const, at: 1_000 } }
     } as never)
     registerShortOrderAlias('#AAAA', 'post-waller-supply-shocks-20261212')
-    const order = openPublishOrder('post-waller-supply-shocks-20261212') // 凭据闸此刻仍在（A 那一刀未落）
     const tool = createPublishChannelPostTool()
-    const result = await tool.call({ requestKey: '#AAAA', orderPass: order.orderPass, body: '正文' }) as { content: ReadonlyArray<{ text: string }> }
+    const result = await tool.call({ requestKey: '#AAAA', body: '正文' }) as { content: ReadonlyArray<{ text: string }> }
     expect(JSON.parse(result.content[0]!.text)).toMatchObject({ ok: true, status: 'sent' })
     // 投递与记录都按完整单号走（幂等键 `post:<完整号>:v1`）。
     expect(sent).toEqual(['post-waller-supply-shocks-20261212'])

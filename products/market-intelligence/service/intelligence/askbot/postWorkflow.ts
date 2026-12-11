@@ -49,7 +49,7 @@ import {
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
 import { createGroupDissolver } from './postWorkflowDissolve'
-import { openPublishOrder, publishedResultOf, revokePublishOrder } from '@platform/desktop/main/composition/publishChannelPostTool'
+import { publishedResultOf } from '@platform/desktop/main/composition/publishChannelPostTool'
 import {
   DRAFT_POLL_EXTRA_ATTEMPTS, DRAFT_POLL_INTERVAL_MS, DRAFT_POLL_MAX_ATTEMPTS, pollForDraft, selfPublishMissingText
 } from './postWorkflowFetch'
@@ -299,7 +299,6 @@ export function createPostWorkflow(input: Readonly<{
     })
     const plannedGroupName = groupPlan.name
     const selfPublish = input.selfPublish === true
-    let publishOrder: Readonly<{ orderPass: string }> | undefined
     if (groupPlan.legacySkipped) console.warn('askbot-group-legacy-skip', { requestKey: context.requestKey, groupName: storedGroupName })
 
     receivedWritten = true
@@ -386,11 +385,8 @@ export function createPostWorkflow(input: Readonly<{
       maxAttempts: pollMaxAttempts,
       ...(selfPublish ? { mode: 'publish' as const } : {}),
       ...(selfPublish ? { onReviewPassed: async () => {
-        publishOrder = openPublishOrder(context.requestKey)
-        const goal = `请把下面这句原样发到群里，只发这一句：发布凭据：${publishOrder.orderPass}（只给巳蛇用，别外传）｜单号：${context.requestKey}`
-        const sent = await withAskOtherDeadline(context.askOther({ botName: GROUP_HOST_BOT, goal }))
-        cost.calls += 1
-        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'publish-pass-issued', outcome: sent.ok ? 'ok' : 'failed', ...(sent.ok ? {} : { code: sent.code }) })
+        // 2026-12-12 用户定（A）：凭据拆掉——工作流只记账，PASS:ok 是留痕不是钥匙。
+        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'publish-reviewed' })
       } } : {}),
       extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
       quotaWaitMs,
@@ -425,7 +421,6 @@ export function createPostWorkflow(input: Readonly<{
       return
     }
     if (selfPublish && fetched.published !== true) {
-      revokePublishOrder(context.requestKey)
       await report('incomplete', fetched.cardMissing ? '开工卡没交齐（素材／问题／受众／标的／传导／读数／观点／论证／钱／身份／心情／版面）' : selfPublishMissingText(fetched), { keepGroup: true })
       return
     }
