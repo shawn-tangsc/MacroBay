@@ -41,12 +41,13 @@ describe('fearGreedWorkLogContent', () => {
     expect(String(falling.payload.summary)).toContain('情绪在走低')
   })
 
-  it('指数读不到：对象只能写「对象未提供」，原因进摘要——不把「没读到」当对象', () => {
+  it('指数读不到：对象与摘要都留空，只留 completeness，不写任何具名占位', () => {
     const content = fearGreedWorkLogContent([fact('fear-greed-band', 'greed')])
-    expect(content.titleParams.object).toBe('对象未提供')
-    expect(content.titleParams.object).not.toContain('没读到')
-    expect(String(content.payload.summary)).toContain('本次没读到恐惧贪婪指数')
-    expect(String(content.payload.summary)).not.toBe('')
+    expect(content.titleParams).toEqual({})
+    expect(content.payload.summary).toBeUndefined()
+    expect(content.payload.completeness).toBe('no-reading')
+    expect(JSON.stringify(content)).not.toContain('没读到')
+    expect(JSON.stringify(content)).not.toContain('对象未提供')
   })
 
   it('没有对比读数时摘要仍有内容，不编一个变化', () => {

@@ -11,8 +11,8 @@ import { analysisModelVocabulary, readableFactValueName } from './analysisModelV
  *   没有判断就只报事实（走向 + 档内天数），**不拿规则拼一句像判断的话**。
  *
  * 两条口径（2026-12-11 产品与架构师定）：
- * 1. **`object` 只放对象本身**：指数读不到时写既定兜底「对象未提供」，原因进摘要第一句；
- *    绝不把「这次没读到」写成对象值——那会让殿上读出一个假对象。
+ * 1. **`object` 只放对象本身**：指数读不到时对象与摘要都不写，只写 `completeness = 'no-reading'`
+ *    （与辰龙、戌狗两支同一条口径，2026-12-11）；库里不许出现「这次没读到」这类具名占位串。
  * 2. **判断不是写点拼的**：只从本次运行的结论里**原样取一句**（`expectation` 的首句），
  *    取不到就不写这一段。
  *
@@ -47,8 +47,8 @@ export function fearGreedWorkLogContent(
   const index = readNumber('fear-greed-index')
   if (index === undefined) {
     return Object.freeze({
-      titleParams: Object.freeze({ object: '对象未提供' }),
-      payload: Object.freeze({ summary: '本次没读到恐惧贪婪指数（读数缺席），殿上只留这一条记录。' })
+      titleParams: Object.freeze({}),
+      payload: Object.freeze({ completeness: 'no-reading' })
     })
   }
 
