@@ -42,7 +42,7 @@ import {
 export { GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState, withContext }
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
-import { postFailureSummary, postObjectOf, postRecordOf, postSuccessSummary } from './postWorkflowRecord'
+import { postFailureSummary, postObjectOf, postRecordOf, postSuccessNoticeSummary } from './postWorkflowRecord'
 import { writeDeliveredRows } from './postWorkflowBoard'
 
 /** 三套版面：只改写法，不新增角色（见技能「三套版面」）。 */
@@ -77,6 +77,14 @@ const sha256Hex = (text: string): string => createHash('sha256').update(text).di
 
 // 一帖一群的请求与回执只有一处实现（publishGroupRequest）；这里 re-export，调用方 import 不变。
 export { GROUP_HOST_BOT, buildGroupRequestGoal } from './publishGroupRequest'
+
+/**
+ * 自动解散群的总开关（用户 2026-12-11 定：**暂时都留着，后面有用**）。
+ *
+ * 解散的代码保留、只是默认不调用——要开回来改这一个常量。群名照常记进 `group_name`，
+ * 「稿在哪个群」始终看得出。
+ */
+export const AUTO_DISSOLVE = false
 
 export function createPostWorkflow(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
@@ -219,19 +227,21 @@ export function createPostWorkflow(input: Readonly<{
       return raced.ok ? raced.value : { ok: false, code: 'timeout' }
     }
 
-    async function report(code: PostFailureCode, detail?: string): Promise<void> {
+    async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
       // 异常路径：发帖台不投任何东西（成稿只属于成功路径），把原因交回平台。
       stopWatchdog()
       logCost()
       // 失败也留一行记录（失败也必须有摘要）；先写库再收尾，解散再慢也不耽误这一行。
+      // 摘要把**稿在哪个群**写进去：稿子可能已经在群里写完，人能进去取。
       writeRecord({
         status: code === 'draft-rejected' ? 'refused' : 'failed',
         deliverable: '',
         processText: null,
-        summary: postFailureSummary(code, lastStep, detail)
+        summary: postFailureSummary(code, lastStep, detail, { ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
       })
       // 失败也要收尾：建过群就解散（失败只记日志，不影响已经判定的失败）。
-      await dissolveGroupQuietly()
+      // **例外**：稿子还在群里、人要去取的时候不许解散——解散了人就找不到了。
+      if (AUTO_DISSOLVE && options?.keepGroup !== true) await dissolveGroupQuietly()
       await context.reportFailure(detail === undefined ? { code } : { code, detail })
     }
 
@@ -386,9 +396,25 @@ export function createPostWorkflow(input: Readonly<{
       await report('timeout', '群里没把定稿交回来（超时或失败）')
       return
     }
-    const finalText = parseFetchedDraft(kickoffText)
+    let finalText = parseFetchedDraft(kickoffText)
+    if (finalText === undefined && groupName !== undefined) {
+      // 兜底：没取到不等于没有——**等一个窗口再问一次群里**（最多一次），仍没有才判 incomplete。
+      await waitMs(quotaWaitMs)
+      const refetched = await withFinalDeadline(context.askOther({
+        botName: GROUP_HOST_BOT, goal: draftFetchQuestion(groupName)
+      }))
+      if (refetched.ok) {
+        kickoffReply = refetched
+        finalText = parseFetchedDraft(refetched.text)
+        log('ask-bot-post-step', {
+          requestKey: context.requestKey, step: 'draft-fetch-retry', chars: refetched.text.length,
+          outcome: finalText === undefined ? 'incomplete' : 'ok', ms: 0
+        })
+      }
+    }
     if (finalText === undefined) {
-      await report('incomplete', '群里没交回一篇完整的稿')
+      // 稿大概率已经写在群里了：**不解散群**，把群名写进失败摘要，人进去就能取。
+      await report('incomplete', groupName === undefined ? '群里没交回一篇完整的稿' : `稿在群里（${groupName}），没取到`, { keepGroup: true })
       return
     }
 
@@ -433,7 +459,7 @@ export function createPostWorkflow(input: Readonly<{
     }
 
     // 收尾：投递成功后请小道童解散群；失败只记日志，不影响帖子与投递结果。
-    if (groupName !== undefined) {
+    if (AUTO_DISSOLVE && groupName !== undefined) {
       try {
         const begin = clock()
         const dissolveGoal = buildDissolveRequestGoal(groupName)
@@ -458,7 +484,10 @@ export function createPostWorkflow(input: Readonly<{
       processText: null,
       deliverable: body,
       // 定稿由群里交回，工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。
-      ...postSuccessSummary(undefined)
+      // 第二行是**两条轴**：流程（成稿成功）＋ 推送（已送达／无频道／未送达／结果不明）＋殿（已记／未记）。
+      ...postSuccessNoticeSummary({
+        at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+      })
     })
     stopWatchdog()
   }

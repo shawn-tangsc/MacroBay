@@ -83,10 +83,10 @@ const contentCalls = (asked: readonly string[], askedOther: readonly { goal: str
   asked.length + askedOther.filter((entry) => !isGroupOp(entry.goal)).length
 
 describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → 解散）', () => {
-  it('正常一单：初判 1 次＋开场并等稿 1 次（对小道童共 3 次）、整篇原样投、记录齐、解散群', async () => {
+  it('正常一单：初判 1 次＋开场并等稿 1 次（对小道童共 3 次）、整篇原样投、记录齐、不解散群', async () => {
     const { database, workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
-    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, asked, askedOther, delivered, reported, logged } = context(['能：快讯'])
     await workflow(ctx as never)
 
@@ -105,10 +105,10 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
 
     // 群里四问不再由工作流问：没有任何写手提示词、没有候选问题。
     for (const entry of askedOther) expect(entry.goal).not.toContain('[[标题]]')
-    // 一个群名只算一次：建群与解散用的是同一个名字。
+    // 一个群名只算一次：建群那条带群名；解散现在默认不发（AUTO_DISSOLVE=false）。
     const createGoal = askedOther.find((entry) => entry.goal.includes('请建一个群聊'))!.goal
-    const dissolveGoal = askedOther.find((entry) => entry.goal.includes('请解散群聊'))!.goal
-    for (const goal of [createGoal, dissolveGoal]) expect(goal).toContain(groupName)
+    expect(createGoal).toContain(groupName)
+    expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(false)
     expect(reported).toHaveLength(0)
     expect(delivered).toHaveLength(1)
     expect(delivered[0]!.text).toBe(postText)
@@ -134,7 +134,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     ])
 
     const steps = new Set(logged.map((item) => item.fields.step))
-    for (const step of ['group-create', 'group-notice', 'group-kickoff', '初判+版面', 'draft-fetch', 'group-dissolve']) {
+    // 解散那一步现在默认不发生（AUTO_DISSOLVE=false），所以不再断言 group-dissolve。
+    for (const step of ['group-create', 'group-notice', 'group-kickoff', '初判+版面', 'draft-fetch']) {
       expect(steps.has(step), step).toBe(true)
     }
 
@@ -142,14 +143,17 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect((JSON.parse(String(workRow.title_params_json)) as { object: string }).object).toBe(`关于〈${title}〉的帖子`)
     const workPayload = JSON.parse(String(workRow.payload_json)) as { summary: string; deliverable: string }
     // 工作流没有回执可拆：第一行明确降级并留原因，不编一句观点。
-    expect(workPayload.summary).toBe('观点未交\n已交回')
+    // 第二行是两条轴：流程（成稿成功）＋ 推送（已送达）＋殿（已记），时刻按本机时区。
+    expect(workPayload.summary.split('\n')[0]).toBe('观点未交')
+    expect(workPayload.summary).toContain('成稿成功 · 手机已送达')
+    expect(workPayload.summary).toContain('殿已记')
     expect(workPayload.deliverable).toBe(postText)
   })
 
-  it('群里回「没有稿」：按空处理、零投递、记 incomplete、仍解散群', async () => {
+  it('群里回「没有稿」：按空处理、零投递、记 incomplete、现在不解散群', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
-    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, delivered, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
       if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
       if (goal.includes('群公告设为') || goal.includes('发一条开场')) return { ok: true, text: 'OK', status: 'ok' }
@@ -160,10 +164,11 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
     expect(reported.map((entry) => entry.code)).toContain('incomplete')
-    expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(true)
+    // 用户 2026-12-11：暂时不解散群（AUTO_DISSOLVE=false）——群留着，人能进去看稿。
+    expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(false)
   })
 
-  it('等定稿超时：零投递、记 timeout、仍解散群', async () => {
+  it('等定稿超时：零投递、记 timeout、现在不解散群', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, finalTimeoutMs: 20 })
@@ -177,7 +182,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
     expect(reported.map((entry) => entry.code)).toContain('timeout')
-    expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(true)
+    expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(false)
   })
 
   it('初判说「不能」：驳回、零投递、不建群、不等定稿', async () => {
@@ -196,7 +201,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
   it('初判只回「能」没版面词：按快讯走并记 styleDefaulted', async () => {
     const { workLog } = seeded()
     const { database: boardDb, board } = seededBoard()
-    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx } = context(['能'])
     await workflow(ctx as never)
     const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { style: string; styleDefaulted: boolean }
@@ -207,7 +212,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
   it('建群失败：没有群就没有车间——零投递、记 incomplete', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
-    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, delivered, reported } = context(['能：快讯'], {}, (goal) => {
       if (goal.includes('请建一个群聊')) return { ok: true, text: '好的，我建了一个群', status: 'ok' }
       return defaultOther(goal)
@@ -224,7 +229,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const original = console.warn
     console.warn = ((line: string) => { warns.push(line) }) as never
     try {
-      const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+      const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
       const { ctx, delivered, reported } = context(['能：快讯'], {}, (goal) => {
         if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
         if (goal.includes('群公告设为')) return { ok: false, code: 'timeout' }
@@ -239,10 +244,10 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     }
   })
 
-  it('开场失败（没拿到稿）：零投递、记 timeout、仍解散群', async () => {
+  it('开场失败（没拿到稿）：零投递、记 timeout、现在不解散群', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
-    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, delivered, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
       if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
       if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }
@@ -253,27 +258,17 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     await workflow(ctx as never)
     expect(delivered).toHaveLength(0)
     expect(reported.map((entry) => entry.code)).toContain('timeout')
-    expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(true)
+    expect(askedOther.some((entry) => entry.goal.includes('请解散群聊'))).toBe(false)
   })
 
-  it('解散撞配额：等一个窗口重试一次，不静默放弃', async () => {
+  it('自动解散已关闭：成功也不发 DISSOLVE（代码保留，开关默认关）', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
-    let dissolveCalls = 0
     const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
-    const { ctx, delivered, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
-      if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-      if (goal.includes('群公告设为') || goal.includes('发一条开场')) return defaultOther(goal)
-      if (goal.includes('请解散群聊')) {
-        dissolveCalls += 1
-        return dissolveCalls === 1 ? { ok: false, code: 'quota-exceeded' } : { ok: true, text: 'DISSOLVE:x', status: 'ok' }
-      }
-      return { ok: false, code: 'timeout' }
-    })
+    const { ctx, delivered, askedOther } = context(['能：快讯'])
     await workflow(ctx as never)
-    expect(delivered[0]!.text).toBe(postText)
-    expect(reported).toHaveLength(0)
-    expect(askedOther.filter((entry) => entry.goal.includes('请解散群聊'))).toHaveLength(2)
+    expect(delivered).toHaveLength(1)
+    expect(askedOther.filter((entry) => entry.goal.includes('请解散群聊'))).toHaveLength(0)
   })
 
   it('重放：不重复建群、不新增行', async () => {
@@ -292,7 +287,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
   it('缺素材标题：对象降级「一条推送的帖子」并记原因', async () => {
     const { database, workLog } = seeded()
     const { board } = seededBoard()
-    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+    const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx } = context(['能：快讯'], { materialTitle: undefined })
     await workflow(ctx as never)
     const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as Record<string, unknown>
@@ -369,7 +364,7 @@ describe('群内进度（STATE）', () => {
     const original = console.warn
     console.warn = ((line: string) => { warns.push(line) }) as never
     try {
-      const workflow = createPostWorkflow({ workLog, board, now: () => 1_000 })
+      const workflow = createPostWorkflow({ workLog, board, now: () => 1_000, quotaWaitMs: 1 })
       const { ctx, delivered } = context(['能：快讯'], {}, (goal) => {
         if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
         if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:ok', status: 'ok' }

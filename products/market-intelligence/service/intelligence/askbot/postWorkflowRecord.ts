@@ -36,17 +36,71 @@ export function postSuccessSummary(judgment: string | undefined): Readonly<{ sum
 }
 
 /**
+ * 通知状态**四值**（用户 2026-12-11 定）。`unconfirmed` 不许写成已送达；`no-channel` 不算失败。
+ */
+export type PostDeliveryState = 'sent' | 'failed' | 'unconfirmed' | 'no-channel'
+
+/**
+ * 摘要第二行：**两条独立的轴**（用户改口，撤回「少一样就算失败」）。
+ *
+ * 轴一＝帖子本身：成稿成功／成稿未成（原因）——**手机没送达不改这个事实**；
+ * 轴二＝通知：手机四值（sent／failed／unconfirmed／no-channel）＋殿（已记／未记）。
+ * 五种第二行：已送达·殿已记／未送达·殿已记／结果不明·殿已记／无可用频道·殿已记／殿未记；
+ * 只有 `成稿未成（原因）` 才算失败。
+ */
+export function postNoticeLine(input: Readonly<{
+  postOk: boolean
+  postReason?: string
+  delivery: PostDeliveryState
+  deliveryReason?: string
+  boardNotified: boolean
+  boardReason?: string
+  channel?: string
+  at?: string
+}>): string {
+  if (!input.postOk) return `成稿未成（${input.postReason ?? '没出稿'}）`
+  const reason = input.deliveryReason ?? '投递失败'
+  const phone = input.delivery === 'sent'
+    ? `手机已送达${input.channel === undefined || input.channel === '' ? '' : ` · ${input.channel}`}${input.at === undefined || input.at === '' ? '' : ` · ${input.at}`}`
+    : input.delivery === 'no-channel'
+      ? '无可用频道'
+      : input.delivery === 'unconfirmed'
+        ? '手机结果不明（可能已送达，别当已送达）'
+        : `手机未送达（${reason}）`
+  const board = input.boardNotified ? '殿已记' : `殿未记（${input.boardReason ?? '写记录失败'}）`
+  return `成稿成功 · ${phone} · ${board}`
+}
+
+/** 成功一单的第二行：两轴（成稿成功 · 手机已送达 · 殿已记），时刻取投递那一刻。 */
+export function postSuccessNoticeSummary(input: Readonly<{ at: string }>): Readonly<{ summary: string; summaryFallback?: string }> {
+  const base = postSuccessSummary(undefined)
+  const firstLine = base.summary.split('\n')[0] ?? ''
+  const line = postNoticeLine({ postOk: true, delivery: 'sent', boardNotified: true, at: input.at })
+  return Object.freeze({
+    summary: `${firstLine}\n${line}`,
+    ...(base.summaryFallback === undefined ? {} : { summaryFallback: base.summaryFallback })
+  })
+}
+
+/**
  * 没交回的两句（三句固定口径里的后两句，自媒体运营 2026-12-11 定）：
  * - 判了不出（Q0 答不能）→「未交回 · 不能：哪条没过」——**这是合格交付，不是出错**；
  * - 超时／失败 →「失败 · 卡在〈步骤中文名〉」——必须点名卡在哪一步，只写「失败」等于没写。
  */
-export function postFailureSummary(code: string, step: string, detail?: string): string {
+export function postFailureSummary(
+  code: string,
+  step: string,
+  detail?: string,
+  options?: Readonly<{ groupName?: string }>
+): string {
   if (code === 'draft-rejected') {
     const reason = detail?.trim() ?? ''
     const sentence = reason === '' ? '不能：哪条没过' : reason.startsWith('不能') ? reason : `不能：${reason}`
     return `未交回 · ${sentence}`
   }
-  return `失败 · 卡在「${postStepLabel(step)}」`
+  // 稿子可能已经在群里写完、只是没取到：把群名写进摘要，人进去就能取。
+  const where = options?.groupName === undefined ? '' : ` · 稿在群里：${options.groupName}`
+  return `失败 · 卡在「${postStepLabel(step)}」${where}`
 }
 
 /** 一行 `mi_work_log` 的载荷：对象、两行摘要、过程与成稿原样（不解析子字段）。 */
