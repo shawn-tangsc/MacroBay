@@ -338,7 +338,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('标题与首句分工不同')
     // 只借写法不借门：禁词表/检查脚本/评分一律不进技能。
     expect(write).toContain('不引入任何禁词表')
-    expect(write).toContain('R1–R125')
+    expect(write).toContain('R1–R126')
     // 旧句已改：一页检查单不再写「开头两句内给结果或冲突」。
     expect(write).not.toContain('开头两句内给结果或冲突')
 
@@ -358,7 +358,7 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('拿不准就不用 `$`')
     expect(write).toContain('标的用 `$CODE` 且全文只带一次')
     expect(write).toContain('末尾标签（可选）')
-    expect(write).toContain('R1–R125')
+    expect(write).toContain('R1–R126')
     // 用户 2026-12-11：金融赛道唯一的价值是经济价值——读完要知道钱怎么办。
     // 别断「这对读者的钱意味着什么」：它在 R125、检查单、审稿对照里出现多次，断它必假绿。
     expect(write).toContain('金融赛道说到底就是提供经济价值')
@@ -368,8 +368,21 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-11：动笔前就问钱——观点候选与身份两步都要答「钱怎么办」。
     // 断唯一句：'按这个观点，读者的钱该怎么办' 在两本技能各出现两次，断它必假绿。
     expect(write).toContain('写不出「他在钱上关心什么」')
-    expect(write).toContain('换身份，或降级写事实帖')
-    expect(write).toContain('有没有经济价值，R125')
+    // 用户 2026-12-11 收紧：R97 不再有「降级写事实帖」这个出口，换不出身份就这条不出。
+    expect(write).toContain('换身份；换不出 → 这条不出')
+    expect(write).toContain('有没有经济价值，R125、R126')
+    // 用户 2026-12-11 收紧门槛：观点对目标读者没有经济价值 → 这条不出（不许降级事实帖）。
+    // 断唯一句：'事实帖只有一种用途' 与 '这条不出' 都不唯一。
+    expect(write).toContain('观点 × 目标读者没有经济价值 → 这条不出')
+    expect(write).toContain('不降级成事实帖、不硬凑一句')
+    expect(write).toContain('不许拿它当回避经济价值的出口')
+    // 用户 2026-12-11 认可「经济价值」定义：四种形状至少占一种 + 四种不算。
+    // 断唯一句：'四种形状至少占一种' 在 write 与 angle 各一次，单独断它会被别处满足。
+    expect(write).toContain('读者读完能做一个关于钱的决定')
+    expect(write).toContain('不算经济价值的四种')
+    expect(write).toContain('④ 用「可能」「也许」把话说虚')
+    expect(write).toContain('你要是赌降息的仓位')
+    expect(write).toContain('无传导也可以发，只要说明跟你钱包无关') // 作废句仍要在文里（说明被改写）
     // 一页检查单那半句也断上：不然删掉它用例照样绿（空转的验证）。
     expect(write).toContain('末尾若带 tag 是否 3–6 个且相关')
     expect(write).toContain('可机器一台都不存在')
@@ -388,8 +401,8 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('交付形状：分段问答')
     expect(write).toContain('每段只答那一段')
     expect(write).toContain('纯文本')
-    // 用户 2026-12-10：出不了就回一行「不能：原因」交回祖师爷（不投读者）；不写代号、不客套、不交半稿。
-    expect(write).toContain('不能：原因')
+    // 用户 2026-12-10／12-11：出不了就回一行「不能：哪条没过＋一句原因」交回祖师爷（不投读者）；不写代号、不客套、不交半稿。
+    expect(write).toContain('不能：哪条没过＋一句原因')
     expect(write).toContain('不写判据代号')
     expect(write).toContain('不写「抱歉」「稍后再试」')
     expect(write).toContain('不许交半稿')
@@ -433,6 +446,9 @@ describe('十二生肖智能体', () => {
     expect(write).not.toContain('就得接平台接口')
     expect(write).not.toContain('单独立项')
     const angle = readFileSync(join(SKILLS_DIR, 'publish-angle', 'SKILL.md'), 'utf8')
+    expect(angle).toContain('四种形状至少占一种')
+    expect(angle).toContain('不硬挑、不降级成事实帖')
+    expect(angle).toContain('事实帖不是回避经济价值的出口')
     expect(angle).toContain('空＝这条候选不成立')
     expect(angle).toContain('不许凑满三个')
     expect(angle).toContain('B6 先答钱，再谈选哪条')
