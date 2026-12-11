@@ -28,6 +28,7 @@ export const workLogText = {
     hall: {
       title: '十二生肖殿',
       subtitle: '谁、什么时候、干了什么、成没成',
+      objectMissing: '对象未提供',
       retry: '重试',
       newRecords: '{count} 条新记录',
       unreadable: '有新记录没拉到',
@@ -145,6 +146,7 @@ export const workLogText = {
       collapse: 'Collapse',
       expand: 'Expand',
       duty: 'Channel master on duty: {today} today, last {last}, {failed} failed',
+      objectMissing: 'Object not provided',
       records: '{count} records',
       reconciled: 'backfilled',
       close: 'Close',

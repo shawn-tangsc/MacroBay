@@ -54,6 +54,7 @@ export const HALL_TEXT_KEYS = Object.freeze({
   collapse: 'pages.intelligence.portal.dashboard.workLog.hall.collapse',
   expand: 'pages.intelligence.portal.dashboard.workLog.hall.expand',
   duty: 'pages.intelligence.portal.dashboard.workLog.hall.duty',
+  objectMissing: 'pages.intelligence.portal.dashboard.workLog.hall.objectMissing',
   records: 'pages.intelligence.portal.dashboard.workLog.hall.records',
   reconciled: 'pages.intelligence.portal.dashboard.workLog.hall.reconciled',
   close: 'pages.intelligence.portal.dashboard.workLog.hall.close',
@@ -435,7 +436,13 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
                           <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
                         </span>
-                        <span className="zodiac-hall__card-summary">{set(item.titleKey, item.titleParams as Record<string, string | number>)}</span>
+                        <span className="zodiac-hall__card-summary">{(() => {
+                          const params = item.titleParams as Record<string, string | number>
+                          // 标题 = 模板 + 对象；写侧没带对象时给中性词，不许把「规则触发」这类裸类型顶上去。
+                          return params === undefined || Object.keys(params).length === 0
+                            ? set(HALL_TEXT_KEYS.objectMissing)
+                            : set(item.titleKey, params)
+                        })()}</span>
                         {records === null && !reconciled && ruleTrigger === null ? null : (
                           <span className="zodiac-hall__card-foot">
                             {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
