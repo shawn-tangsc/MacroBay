@@ -189,7 +189,12 @@ export function selectNewsRelevantReadings(
   const mentionsBtc = /\bbtc\b|bitcoin|比特币/u.test(text)
   const mentionsEth = /\beth\b|ethereum|以太/u.test(text)
   const mentionsCrypto = mentionsBtc || mentionsEth || /加密|crypto|稳定币|stablecoin|山寨|altcoin|nft|defi/u.test(text)
+  // 宏观词**中英都要认**（2026-12-11 真机）：这条判据决定发给模型哪些读数，不是判模型写得对不对。
+  // 当天新闻源开始给英文条目（`Bank of Japan Sees Conditions for Further Rate Hikes…`），
+  // 词表只有中文 → 一条都没选中 → 模型只能回「都不沾」→ 第二段拼成空串 → 25 条分析死在存盘。
+  // 匹配的是**新闻里点了名的事件词**（利率决议、通胀、央行、就业、国债收益率），不是句式。
   const mentionsMacro = /利率|加息|降息|通胀|央行|美联储|fomc|cpi|gdp|非农|国债/u.test(text)
+    || /\b(?:rate (?:hike|hikes|cut|cuts|rise|rises|decision|path)|hikes?|interest rates?|inflation|central bank(?:s)?|the fed|federal reserve|fomc|cpi|gdp|payrolls?|treasur(?:y|ies)|yields?|bank of japan|boj|ecb|unemployment|recession)\b/u.test(text)
   const subjectMatches = (fact: AgentFact): boolean => {
     const subject = String(fact.subject ?? '').toLowerCase()
     if (mentionsBtc && subject.includes('btc')) return true

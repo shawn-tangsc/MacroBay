@@ -6,8 +6,8 @@ import { isMarketReading } from './analysisNewsReadingPredicate'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
-  assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsRoundQuestions, parseAudienceAnswer,
-  parseInvalidationAnswer, parseReadingAnswers
+  assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsReadingsProseOf, newsRoundQuestions,
+  parseAudienceAnswer, parseInvalidationAnswer, parseReadingAnswers
 } from './newsInterpretationRounds'
 
 /**
@@ -149,7 +149,18 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       ...(input.signal === undefined ? {} : { abortSignal: input.signal })
     })
     if (!answer.ok) throw Object.assign(new Error(answer.errorCode), { detailCode: answer.detailCode, calls: index + 1 })
-    return answer.text
+    if (answer.text.trim().length > 0) return answer.text
+    // 回空不是结论（用户 2026-12-11，25 条分析死在「空段落」）：同一问**再问一次**，
+    // 只发问题本身——规则与读数清单整条分析仍只出现一次。再问还空就交给下面的具名出口。
+    console.log(JSON.stringify({ marker: 'MI_NEWS_ROUND_BLANK', runId: input.runId, q: index + 1 }))
+    const again = await input.invokeText({
+      taskId: `${input.runId}:q${index + 1}:r`,
+      messages: [userMessage(question)],
+      ...(input.timeoutMs === undefined ? {} : { timeoutMs: input.timeoutMs }),
+      ...(input.signal === undefined ? {} : { abortSignal: input.signal })
+    })
+    if (!again.ok) throw Object.assign(new Error(again.errorCode), { detailCode: again.detailCode, calls: index + 2 })
+    return again.text
   }
 
   let calls = 0
@@ -191,13 +202,24 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       ? polarity : 'range'
     const strengthValue = Number(/strength\s+(\d)\/5/u.exec(String(triggerFact?.value ?? ''))?.[1] ?? NaN)
 
-    const readingsText = parsed.judgements
-      .map(judgement => `${judgement.effect === 'contradicts' ? '否证' : '印证'}：${judgement.reason}`)
-      .join('；')
+    const readingsText = parsed.judgements.length > 0
+      ? parsed.judgements
+        .map(judgement => `${judgement.effect === 'contradicts' ? '否证' : '印证'}：${judgement.reason}`)
+        .join('；')
+      // 编号一条都对不上（`都不沾`、或没用编号答）：**用它自己的原话**当第二段。
+      // 这不是放行「格式不对」，而是第二段本来就有内容可发——空串才是没内容（2026-12-11）。
+      : newsReadingsProseOf(readingsAnswer)
     const paragraphs = {
       summary: factsText,
       change: readingsText,
       causalChain: invalidation.length > 0 ? `${directionText(direction)}；${invalidation}` : directionText(direction)
+    }
+    // 三段都非空才发得出去（渲染侧会静默丢掉空段，等于少一段）。哪一段真的没内容，
+    // 就在这里具名退出——绝不落到 `analysis-storage-failed`（那是「写库失败」，会把人引向数据库）。
+    const missingSection = (['summary', 'change'] as const)
+      .find(section => paragraphs[section].trim().length === 0)
+    if (missingSection !== undefined) {
+      return { ok: false, errorCode: 'news-no-output', detailCode: `news-no-output:${missingSection}`, calls }
     }
     // 完整五段文案：模板负责身份行、来源、链接与顺序（推送与卡片读同一份）。
     const rendered = assembleNewsInterpretation({

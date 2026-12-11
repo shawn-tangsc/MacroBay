@@ -183,6 +183,21 @@ export function parseReadingAnswers(
   return { judgements, ignoredLetters: [...new Set(ignored)] }
 }
 
+/**
+ * 读数那一问的**原话**：编号对不上（`都不沾`、或干脆没用 A/B/C）时用它填第二段。
+ *
+ * 2026-12-11 真机：读数被主题筛掉（英文条目）或模型不按编号答时，`parseReadingAnswers` 返回空，
+ * 第二段就拼成 `''`——落库前的关口把整条解读判死（当天 25 条）。答案里有字就有内容可发，
+ * 编号只是我们给的指代方式；剥掉编号、保留原话，属拼接，不是判定。
+ */
+export function newsReadingsProseOf(answer: string): string {
+  return plainText(answer)
+    .split('\n')
+    .map(line => line.trim().replace(/^(?:\d+|[A-Za-z])[\s.、:：)）-]+/u, '').trim())
+    .filter(line => line.length > 0)
+    .join('；')
+}
+
 /** 追问题面：只问一次，问完无条件采用（「回问即引导」的边界）。 */
 export const newsAudienceFollowUpQuestion = [
   '这个答案不是一群具体的人（它以「的」结尾，或不是人群名称）。',

@@ -61,8 +61,15 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
       : { ...mapped, summary: withNewsIdentityLine(mapped.summary, deps.identityLine) })
     const summaryText = paragraphs.summary
     // 落库前三段非空：空段会被渲染侧静默丢掉，等于少一段（映射是唯一实现，这里只做关口）。
+    // 失败码必须说「没有内容可写」，不是「写库失败」：2026-12-11 的 25 条都记成
+    // `analysis-storage-failed`，把排查引向了数据库，真实原因却是第二段被拼成了空串。
     if (!summaryText.trim() || !paragraphs.change.trim() || !paragraphs.causalChain.trim()) {
-      throw new Error('news-interpretation-paragraphs-empty')
+      const missing = [
+        ...(summaryText.trim() ? [] : ['summary']),
+        ...(paragraphs.change.trim() ? [] : ['change']),
+        ...(paragraphs.causalChain.trim() ? [] : ['causalChain'])
+      ].join(',')
+      throw new Error(`news-no-output:${missing}`)
     }
     const itemId = deps.snapshot.trigger?.itemId
     if (!itemId) throw new Error('news-interpretation-item-missing')

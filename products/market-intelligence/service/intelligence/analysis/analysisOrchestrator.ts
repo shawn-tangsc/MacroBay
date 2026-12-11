@@ -41,6 +41,7 @@ import { previousSessionOf } from './analysisPreviousSession'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
+import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from './analysisNewsRoundsIo'
 import { dialogueTriggerInputsOf } from './analysisDialogueTriggerInputs'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import { analysisContentRules, appendContentNotesToDataGaps } from './analysisContentNotes'
@@ -211,10 +212,11 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
     /** 盘口档走五问（用户 17:3x）：这一轮不再要一份大 JSON。 */
     let dialogueUsed = false
     // 新闻线走四轮问答（用户 2026-12-09）：判据在 `newsInterpretationRoundsRun`，这里只接线。
-    const newsRounds = await newsRoundsWiringOf({ run: runRecord, authorInvocation, snapshot: withChange as never, ...(proseLanguage === undefined ? {} : { proseLanguage }), timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, ...(signal === undefined ? {} : { signal }) })
+    // 接线前把作者包一层：每一问先落一行 io、再打一条逐问日志（2026-12-11，见 `analysisNewsRoundsIo`）。
+    const newsRounds = await newsRoundsWiringOf({ run: runRecord, authorInvocation: newsRoundsInvocationWithIo(authorInvocation, { runId: runRecord.id, ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }), model, timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs }), snapshot: withChange as never, ...(proseLanguage === undefined ? {} : { proseLanguage }), timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, ...(signal === undefined ? {} : { signal }) })
     let newsRoundsUsed = false
     if (newsRounds !== undefined) {
-      if (!newsRounds.ok) return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, newsRounds.detailCode ?? newsRounds.errorCode)
+      if (!newsRounds.ok) return fail(runRecord.id, 'failed', newsRoundsFailureCodeOf(newsRounds.errorCode), newsRounds.detailCode ?? newsRounds.errorCode)
       validated = { ok: true, value: newsRounds.body as never, paragraphs: newsRounds.paragraphs, redactions: [], notApplicable: [], ...(newsRounds.audienceText === undefined ? {} : { audienceText: newsRounds.audienceText }) }
       invocation = { ok: true, output: newsRounds.body as never, providerId: 'dsh', modelId: 'news-rounds', trace: { taskId: runRecord.id, durationMs: 0 } }
       newsRoundsUsed = true

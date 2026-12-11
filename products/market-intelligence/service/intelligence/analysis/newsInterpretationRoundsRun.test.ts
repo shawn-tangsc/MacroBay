@@ -210,3 +210,74 @@ describe('规则与读数只发一次（用户 2026-12-11 截图）', () => {
     expect(first).not.toContain('funding-rate-percent')
   })
 })
+
+/**
+ * 2026-12-11 真机：当天 25 条新闻分析死在 `analysis-storage-failed`，明细码
+ * `news-interpretation-paragraphs-empty`。「四问都有字」与「三段都非空」之间没有桥：
+ * 读数那一问答成「都不沾」（或答了话但没用编号）时，`change` 就拼成空串，落库前的关口直接抛。
+ *
+ * 口径（团队原则「先问，再判」+「拼接不是闸」）：
+ * - 答案里有字就**用它的原话**填这一段，不因为「没有编号」把整条解读判死；
+ * - 某一问回空 → **再问一次**（每问最多一次），不把空回答当结论；
+ * - 再问还是空 → 具名 `news-no-output:<段>`，绝不落到 `analysis-storage-failed`。
+ */
+describe('空段不许把一条解读判死（2026-12-11）', () => {
+  const base = { runId: 'mi-ar-1', snapshot, language: 'zh-CN' as const }
+
+  it('keeps the readings paragraph when the answer carries no numbered judgement', async () => {
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      const text = question.includes('发生了什么') ? '币安因公钥暴露把 24.86 万枚比特币转入新钱包。'
+        : question.includes('印证') ? '这几条读数都不沾：ETF 净流出是上周的事，资金费率也没动。'
+          : question.includes('影响哪个资产') ? '影响现货与托管信心。'
+            : question.includes('不成立') ? '若 ETF 净流转正则不成立。' : '现货持有者'
+      return { ok: true as const, text }
+    })
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    // 原话照用（不判定、不改写），第二段非空。
+    expect(outcome.paragraphs.change.trim().length).toBeGreaterThan(0)
+    expect(outcome.paragraphs.change).toContain('ETF 净流出')
+    expect(outcome.paragraphs.summary.trim().length).toBeGreaterThan(0)
+    expect(outcome.paragraphs.causalChain.trim().length).toBeGreaterThan(0)
+  })
+
+  it('asks a blank question once more and uses the second answer', async () => {
+    const asked: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      if (question.includes('发生了什么')) {
+        asked.push(question)
+        // 第一次回空，第二次才答。
+        return { ok: true as const, text: asked.length === 1 ? '   ' : '币安把比特币转入新钱包。' }
+      }
+      const text = question.includes('印证') ? 'A：印证，价格没动'
+        : question.includes('影响哪个资产') ? '影响现货。'
+          : question.includes('不成立') ? '若流正则不成立。' : '现货持有者'
+      return { ok: true as const, text }
+    })
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    // 只重问一次：五问 + 一次重问。
+    expect(invokeText).toHaveBeenCalledTimes(6)
+    expect(outcome.paragraphs.summary).toContain('币安把比特币转入新钱包')
+  })
+
+  it('names the missing section instead of leaving an empty paragraph', async () => {
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      if (question.includes('印证')) return { ok: true as const, text: '   ' }
+      const text = question.includes('发生了什么') ? '一件事。'
+        : question.includes('影响哪个资产') ? '影响现货。'
+          : question.includes('不成立') ? '若流正则不成立。' : '现货持有者'
+      return { ok: true as const, text }
+    })
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
+    expect(outcome.ok).toBe(false)
+    if (outcome.ok) return
+    expect(outcome.errorCode).toBe('news-no-output')
+    expect(outcome.detailCode).toBe('news-no-output:change')
+  })
+})

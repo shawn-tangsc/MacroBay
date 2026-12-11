@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { createAnalysisOrchestrator } from './analysisOrchestrator'
+import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
 
 /**
  * 编排器级证据（用户 2026-12-09）：「一次新闻解读 = 4 次 invokeText，全程不解析 JSON」。
@@ -84,5 +85,72 @@ describe('编排器：新闻线走四轮问答', () => {
     expect(String(conclusion.causalChain)).toContain('不成立')
     // 发布形状不变：不写预测、不挂组指针。
     expect(committed).toMatchObject({ predictions: [], recordGroupPointer: false })
+  })
+
+  /**
+   * 2026-12-11：31 条失败运行的 io 全是 0 行——四问这条新路径从来没写过 io，也没有逐问日志，
+   * 「四问发出去没有」只能靠时间戳猜。这一条钉住「每一问都有调用记录、都有逐问日志」。
+   */
+  it('records every question as an io row and logs its sizes', async () => {
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      return { ok: true as const, text: answerFor(request.messages.at(-1)!.content) }
+    })
+    const begin = vi.fn((input: { analysisRunId: string; callIndex: number; callKind: string }) => {
+      void input
+      return { id: `io-${begin.mock.calls.length}` }
+    })
+    const complete = vi.fn((input: { outputStatus: string; output?: string; id: string }) => { void input })
+    const sink: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    setAnalysisDiagnosticLog((_level, event, fields) => sink.push({ event, ...(fields === undefined ? {} : { fields }) }))
+    const orchestrator = createAnalysisOrchestrator({
+      repository: {
+        getRun: () => run, claimRun: () => true, getSnapshot: () => snapshot, listSnapshots: () => [snapshot],
+        listRuns: () => [run], latestSummaryVersion: () => 0, getEventGroup: () => undefined,
+        commitSuccessfulAnalysis: vi.fn(), updateRunStatus: vi.fn(),
+        analysisIo: { begin, complete }
+      } as never,
+      structuredModelInvocation: { invoke: vi.fn() } as never,
+      authorInvocationFor: () => ({ invokeText } as never),
+      now: () => asOf, timeZone: () => 'Asia/Shanghai', idFactory: () => 'x'
+    })
+    try {
+      await expect(orchestrator.run({ analysisRunId: run.id })).resolves.toEqual({ status: 'succeeded' })
+    } finally {
+      resetAnalysisDiagnosticLog()
+    }
+    // 五问 = 五行 io，序号连续，回填的是真实回答。
+    expect(begin).toHaveBeenCalledTimes(5)
+    expect(begin.mock.calls.map(call => (call[0] as { callIndex: number }).callIndex)).toEqual([1, 2, 3, 4, 5])
+    expect(begin.mock.calls[0]![0]).toMatchObject({ analysisRunId: run.id, callKind: 'dialogue' })
+    expect(complete).toHaveBeenCalledTimes(5)
+    expect(complete.mock.calls[0]![0]).toMatchObject({ outputStatus: 'answered', output: answerFor('发生了什么') })
+    // 逐问日志：序号 + 提问字符数 + 回答字符数，走平台诊断口（app.log 只收这一路）。
+    const rounds = sink.filter(entry => entry.event === 'news-round')
+    expect(rounds).toHaveLength(5)
+    const first = JSON.parse(String((rounds[0]!.fields as { line: string }).line)) as Record<string, unknown>
+    expect(first.marker).toBe('MI_NEWS_ROUND')
+    expect(first.q).toBe(1)
+    expect(Number(first.promptChars)).toBeGreaterThan(0)
+    expect(first.answerChars).toBe(answerFor('发生了什么').length)
+  })
+
+  /** 四问全空 = 没有输出可发：闭集码是「模型这次没有回答」，不是「写库失败」。 */
+  it('reports an empty answer as a named empty answer, never as a storage failure', async () => {
+    const invokeText = vi.fn(async () => ({ ok: true as const, text: '   ' }))
+    const updateRunStatus = vi.fn()
+    const orchestrator = createAnalysisOrchestrator({
+      repository: {
+        getRun: () => run, claimRun: () => true, getSnapshot: () => snapshot, listSnapshots: () => [snapshot],
+        listRuns: () => [run], latestSummaryVersion: () => 0, getEventGroup: () => undefined,
+        commitSuccessfulAnalysis: vi.fn(), updateRunStatus
+      } as never,
+      structuredModelInvocation: { invoke: vi.fn() } as never,
+      authorInvocationFor: () => ({ invokeText } as never),
+      now: () => asOf, timeZone: () => 'Asia/Shanghai', idFactory: () => 'x'
+    })
+    await expect(orchestrator.run({ analysisRunId: run.id })).resolves.toEqual({ status: 'failed', errorCode: 'analysis-empty-answer' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      failureCode: 'analysis-empty-answer', failureDetailCode: 'news-no-output'
+    }))
   })
 })

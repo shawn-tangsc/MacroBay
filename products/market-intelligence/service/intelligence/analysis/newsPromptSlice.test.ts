@@ -4,7 +4,7 @@ import type { AgentFact, EvidenceSnapshot } from '../../../contracts/marketAnaly
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
-import { newsPromptSlicePolicy, selectNewsPromptFacts } from './newsPromptSlice'
+import { newsPromptSlicePolicy, selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { validateNewsInterpretation } from './newsValidation'
 
 /**
@@ -203,5 +203,44 @@ describe('短周期动量不是解读的依据（用户 2026-12-09）', () => {
       citableEvidenceRefIds: ['ev-news', 'ev-8h', 'ev-24h', 'ev-3d', 'ev-etf']
     } as never)
     expect(slice.marketFacts.map(item => item.metric)).toContain('price-return-8h')
+  })
+})
+
+/**
+ * 2026-12-11 真机回归：当天新闻源开始给**英文**条目（`Bank of Japan Sees Conditions for Further Rate
+ * Hikes…`），而主题词表只有中文（利率/加息/央行…），于是一条读数都没选中 → 题面写「没有相关读数」→
+ * 模型回「都不沾」→ 第二段（change）空 → 存盘判失败（当天 25 条 `analysis-storage-failed`）。
+ *
+ * 判据只认新闻里点名的东西（资产名、宏观事件词），中英都要认：这决定**发给模型什么**，
+ * 不是判它写得对不对（AI 输出不设内容闸）。
+ */
+describe('读数按主题筛：英文条目也要认得出主题', () => {
+  function fact(domain: 'macro' | 'capital' | 'funding' | 'cross-asset', subject: string, metric: string): AgentFact {
+    return { factId: `${domain}-${metric}`, evidenceRefId: `ev-${domain}-${metric}`, domain, subject, metric, value: 1, unit: null, observedAt: asOf } as unknown as AgentFact
+  }
+  const facts = [
+    fact('macro', 'US', 'cpi-yoy'),
+    fact('cross-asset', 'DXY', 'index'),
+    fact('capital', 'BTC', 'etf-net-flow-usd'),
+    fact('funding', 'BTC', 'funding-rate-percent')
+  ]
+
+  it('keeps macro readings for an English central-bank story', () => {
+    const kept = selectNewsRelevantReadings(
+      facts,
+      'Bank of Japan Sees Conditions for Further Rate Hikes After Its Next Move, Market Sources Say bearish · strength 3/5'
+    )
+    expect(kept.length).toBeGreaterThan(0)
+    expect(kept.map(keptFact => keptFact.domain).sort()).toEqual(['cross-asset', 'macro'])
+  })
+
+  it('keeps funding readings for an English crypto story', () => {
+    const kept = selectNewsRelevantReadings(facts, 'BlackRock bitcoin ETF logs record daily inflows · strength 4/5')
+    expect(kept.length).toBeGreaterThan(0)
+    expect(kept.every(keptFact => keptFact.domain === 'capital' || keptFact.domain === 'funding')).toBe(true)
+  })
+
+  it('still gives nothing to a story about neither crypto nor macro', () => {
+    expect(selectNewsRelevantReadings(facts, '艺术品代币化平台完成新一轮融资')).toEqual([])
   })
 })

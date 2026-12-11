@@ -221,8 +221,28 @@ it('keeps the news line’s record out of the market surfaces', async () => {
   }
 })
 
-it('lets the market line write predictions, the timeline, the group pointer and the session summary', async () => {
+/**
+ * 2026-12-11：当天 25 条新闻分析死在 `analysis-storage-failed`，明细码却是「段落是空的」。
+ * 「写库失败」与「没有内容可写」必须分开说：哪一段是空串，失败原因就点名哪一段——
+ * 混成 storage-failed 会把排查引向数据库（那一轮就是这么被带偏的）。
+ */
+it('names the empty news paragraph instead of calling it a storage failure', async () => {
   const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news')
+    await expect(lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-1',
+      paragraphs: { summary: '发生了什么。', change: '   ', causalChain: '看不出方向。' },
+      appendRunSummary: vi.fn(async () => undefined)
+    })).rejects.toThrow('news-no-output:change')
+  } finally {
+    repository.close()
+  }
+})
+
+it('lets the market line write predictions, the timeline, the group pointer and the session summary', async () => {  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
   try {
     repository.appendEventGroup(group)
     repository.appendSnapshot(snapshot())
