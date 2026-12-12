@@ -119,8 +119,8 @@ describe('进行中也能看见（2026-12-13 用户截图：进行中的单打�
   })
 })
 
-describe('时间线覆盖全链（2026-12-13 真机：只到 parallel-dispatch 就断了）', () => {
-  it('一单跑完 timeline 至少 6 条：含等群里交稿与发送到频道，且没有一条是英文码', async () => {
+describe('时间线口径（2026-12-13 纠正：只记人干活的六棒，不记基建）', () => {
+  it('一单跑完只出现六棒里的那几行：没有建群／开场／派发／轮询／收口，且没有英文码', async () => {
     const { workLog } = seeded()
     const { board } = seededBoard()
     const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
@@ -129,17 +129,19 @@ describe('时间线覆盖全链（2026-12-13 真机：只到 parallel-dispatch �
 
     const traces = board.getVersionTraces('liuyao-post-1', 1) as { timeline?: readonly Readonly<{ step: string; who?: string }>[] }
     const timeline = traces.timeline ?? []
-    expect(timeline.length).toBeGreaterThanOrEqual(6)
     const steps = timeline.map((entry) => entry.step)
-    expect(steps).toContain('等群里交稿')
-    expect(steps).toContain('发送到频道')
-    // 屏上不许出现英文步骤名（兜底也必须是中性中文）。
-    for (const step of steps) expect(/^[a-z][a-z0-9-]*$/u.test(step), `英文码顶到屏上了：${step}`).toBe(false)
-    // who 能定就写名字，定不出来就不写这一格（不写空串、不写占位符）。
-    for (const entry of timeline) {
-      if ('who' in entry) expect(String(entry.who).trim().length).toBeGreaterThan(0)
+    // 六棒之外的一律不许进（基建步骤只是机器在等）。
+    for (const infra of ['建群', '设群公告', '群内开场', '并行派前置', '等群里交稿', '催一次进度', '收口']) {
+      expect(steps, `基建步骤混进时间线：${infra}`).not.toContain(infra)
     }
-    expect(timeline.some((entry) => (entry.who ?? '').includes('巳蛇'))).toBe(true)
+    expect(timeline.length).toBeLessThanOrEqual(6)
+    for (const step of steps) expect(/^[a-z][a-z0-9-]*$/u.test(step), `英文码顶到屏上了：${step}`).toBe(false)
+    // 真跑过的那几棒在：初判、写正文、发布。
+    // 出候选要不要出现，取决于并行派前置**真的派出去了**（这单里宿主没答 ok，所以不补行——没发生就不占位）。
+    expect(steps).toContain('初判')
+    expect(steps).toContain('写正文')
+    expect(steps).toContain('发布')
+    expect(steps).not.toContain('出候选')
   })
 })
 

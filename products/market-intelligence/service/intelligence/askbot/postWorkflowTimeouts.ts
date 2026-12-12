@@ -37,6 +37,13 @@ export const POST_STEP_LABELS: Readonly<Record<string, string>> = Object.freeze(
   working: '写稿中',
   'ledger-override': '按账收口',
   final: '收口',
+  // 2026-12-13 口径纠正：时间线只记「人干活的六棒」，基础设施步骤一律不进（它们只是机器在等）。
+  'baton-verdict': '初判',
+  'baton-candidates': '出候选',
+  'baton-choose': '选观点',
+  'baton-write': '写正文',
+  'baton-review': '审稿',
+  'baton-publish': '发布',
   'group-notice': '设群公告',
   Q0: '判断能不能出稿',
   '初判+版面': '判断能不能写',

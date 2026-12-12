@@ -149,3 +149,28 @@ function splitChatItems(body: string): string {
   const labelPattern = new RegExp(`(?<!\\d\\s)(?=${CHAT_ITEM_LABELS.join('|')}[：:])|(?=\\d\\s*(?:${STEP_NAMES.join('|')})\\s*[：:])`, 'gu')
   return body.split(labelPattern).map((part) => part.trim()).filter((part) => part !== '').join('\n')
 }
+
+/**
+ * 六棒里靠群回执才认得出的两棒（2026-12-13 口径纠正：时间线只记人干活的六棒）。
+ *
+ * 只认固定开头：`选：` → 选观点，`结论：`／`审稿：` → 审稿。
+ * `who` 取这条发言的人（冒号前第一段就是名字）；认不出就不给，屏上那一格不画。
+ */
+export function batonHintsFromChat(
+  chat: readonly Readonly<{ round: number; at: number; lines: readonly string[] }>[]
+): readonly Readonly<{ step: 'baton-choose' | 'baton-review'; who?: string }>[] {
+  const out: Array<Readonly<{ step: 'baton-choose' | 'baton-review'; who?: string }>> = []
+  for (const round of chat) {
+    for (const line of round.lines) {
+      const segments = line.split(' · ')
+      const speaker = (segments[0] ?? '').trim()
+      const content = segments.slice(1).join(' · ').trim()
+      const step = content.startsWith('选：') || content.startsWith('选:')
+        ? 'baton-choose' as const
+        : content.startsWith('结论：') || content.startsWith('审稿：') ? 'baton-review' as const : undefined
+      if (step === undefined) continue
+      out.push({ step, ...(speaker === '' ? {} : { who: speaker }) })
+    }
+  }
+  return out
+}

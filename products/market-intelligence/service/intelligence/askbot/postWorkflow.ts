@@ -8,7 +8,8 @@ import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff
 } from './publishGroupRequest'
-import { capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
+import { CANDIDATE_BOT, capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
+import { batonHintsFromChat } from './postCardTraces'
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult, PublishPostState } from '../../../contracts/publishBoard'
 
@@ -201,7 +202,6 @@ export function createPostWorkflow(input: Readonly<{
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
       // 账本优先（2026-12-12 真机：稿已到手机，群里没喊 PUBLISHED:ok 就报了「没出稿」）。
       const fact = publishFactOf(input.board, context.requestKey)
-      markStep('final', 0, fact === 'sent' ? 'sent' : 'failed', undefined)
       if (fact === 'sent') {
         stopWatchdog(); logCost()
         writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: '成稿成功（账本已记：已发出） · 手机已送达', boardNotified: 1 as const, deliveryStatus: 'sent' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
@@ -259,19 +259,25 @@ export function createPostWorkflow(input: Readonly<{
       ? async (text: string): Promise<Readonly<{ text: string; status: 'ok' | 'empty' | 'timeout' | 'failed' }>> =>
         ({ text: await context.ask(text), status: 'ok' })
       : context.askWithStatus
-    const timeline: Array<{ at: number; step: string; ms: number; outcome: string }> = []
+    // ms／who 可缺：量不到耗时、认不出人的那一棒就不写这两格（屏上不画占位符）。
+    const timeline: Array<{ at: number; step: string; ms?: number; outcome: string; who?: string }> = []
     /**
-     * 只进时间线（不另记日志）：给那些已经有自己日志行的步骤用（`draft-poll` 每轮、审稿通过、投递、收口）。
-     * 2026-12-13 真机：时间线到 `parallel-dispatch` 就断了——后面几步走的是 `log()`，没经过这里。
+     * 时间线只记**人干活的六棒**（2026-12-13 口径纠正，用户「后续呢」之后）：
+     * 初判／出候选／选观点／写正文／审稿／发布。
+     *
+     * 建群、设公告、群内开场、并行派发、`draft-poll` 每轮、催进度、收口**一律不进**——
+     * 那是机器在等，不是人在做；六格位置被基建占满之后，真正的六棒反而进不来。
+     * 同一棒只记一次；超过六条不再追加（原型就是六行）。
      */
-    const markStep = (step: string, ms: number, outcome: string, who?: string): void => {
-      // who 只在**知道是谁**的时候写（屏上「谁」那一格认不出来就别写，不要一排 `—`）。
-      timeline.push({ at: clock(), step: postStepLabel(step), ms, outcome, ...(who === undefined ? {} : { who }) })
-      // 每跑一步就写进库：进行中也能看到走到哪一步；只写 timeline 这个键，别的键不动。
+    const baton = (step: string, ms?: number, who?: string): void => {
+      const label = postStepLabel(step)
+      if (timeline.length >= 6) return
+      if (timeline.some((entry) => entry.step === label)) return
+      // ms／who 只有**量到／认清**时才写；没有就不写这一格（屏上不画占位符）。
+      timeline.push({ at: clock(), step: label, ...(ms === undefined ? {} : { ms }), outcome: 'ok', ...(who === undefined ? {} : { who }) })
       input.board?.setVersionTraces?.(context.requestKey, 1, { timeline: [...timeline] })
     }
-    const logStep = (step: string, chars: number, outcome: string, ms: number, who?: string): void => {
-      markStep(step, ms, outcome, who)
+    const logStep = (step: string, chars: number, outcome: string, ms: number): void => {
       log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms })
     }
     const overBudget = (): boolean => clock() - startedAt > POST_TOTAL_BUDGET_MS
@@ -287,7 +293,7 @@ export function createPostWorkflow(input: Readonly<{
       const begin = clock()
       const raced = await withQuestionDeadline(askWithStatus(question), questionTimeoutMs)
       if (!raced.ok) {
-        logStep(step, question.length, 'timeout', clock() - begin, context.botName)
+        logStep(step, question.length, 'timeout', clock() - begin)
         await report('timeout', postFailureSentence({ step, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
         return undefined
       }
@@ -295,7 +301,8 @@ export function createPostWorkflow(input: Readonly<{
       cost.calls += 1
       cost.inputChars += question.length
       cost.outputChars += result.text.length
-      logStep(step, question.length, result.status, clock() - begin, context.botName)
+      logStep(step, question.length, result.status, clock() - begin)
+      if (step === '初判+版面') baton('baton-verdict', clock() - begin, context.botName)
       if (result.status === 'timeout') { await report('timeout'); return undefined }
       if (result.status === 'failed') { await report('target-unavailable'); return undefined }
       return result.text
@@ -382,7 +389,9 @@ export function createPostWorkflow(input: Readonly<{
           logStep, now: clock
         })
         kickoffReply = kickoff
+        const parallelBegin = clock()
         const parallel = await dispatchParallel({ requestKey: context.requestKey, groupName: parsed, gateAnswer, askOther: context.askOther, withDeadline: withAskOtherDeadline, overBudget, logStep, now: clock })
+        if (parallel.ok) baton('baton-candidates', clock() - parallelBegin, CANDIDATE_BOT)
         cost.calls += 1 + parallel.calls; cost.inputChars += kickoff.chars + parallel.chars; if (kickoff.ok) cost.outputChars += kickoff.text.length
         input.registerTaskGroup?.({ name: parsed, createdAt: new Date(clock()).toISOString(),
           members: members.names.map((name) => ({ name, deliverable: '' })), roomId: null })
@@ -415,19 +424,22 @@ export function createPostWorkflow(input: Readonly<{
       maxAttempts: pollMaxAttempts,
       ...(selfPublish ? { mode: 'publish' as const } : {}),
       ...(selfPublish ? { onReviewPassed: async () => {
-        markStep('publish-reviewed', 0, 'ok', context.botName)
+        baton('baton-review', undefined, context.botName)
         log('ask-bot-post-step', { requestKey: context.requestKey, step: 'publish-reviewed' })
       } } : {}),
       extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
       quotaWaitMs,
       overBudget,
       now: clock,
-      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { if (publishedResultOf(context.requestKey)?.status !== 'sent') void stallNudge(outcome); markStep('draft-poll', ms, outcome, lastSpeaker); log('ask-bot-post-step', {
+      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { if (publishedResultOf(context.requestKey)?.status !== 'sent') void stallNudge(outcome); log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt,
         ...(chatLines > 0 ? { chatLines } : {}), ...(recentLines === undefined ? {} : { recentLines }),
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })
       }) }
     })
+    // 选观点／写正文这两棒：群里认得出就给一行（认不出不补、不占位）。
+    for (const hint of batonHintsFromChat(fetched.chat)) baton(hint.step, undefined, hint.who)
+    if (fetched.draft !== undefined) baton('baton-write')
     // 稿到了：数据层状态推到 review（进行中的单在抽屉里也能看出走到哪一段）。
     input.board?.setPostState?.(context.requestKey, 'review', clock())
     // 留痕先问（拿到定稿就问答，不等发布），写库推迟到版本行建好之后。
@@ -501,7 +513,7 @@ export function createPostWorkflow(input: Readonly<{
     const deliverBegin = clock()
     const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
     // 投递也是链上一环：成或不成都要有一条（2026-12-13：时间线到 parallel-dispatch 就断了）。
-    markStep('deliver', clock() - deliverBegin, posted.ok ? 'ok' : 'failed', context.botName)
+    baton('baton-publish', clock() - deliverBegin, context.botName)
     if (!posted.ok) {
       // 半成：稿成了就是成，手机没送到不改这个事实；帖子栏照旧「成稿成功」，手机栏写清哪种没送到。
 
@@ -549,8 +561,6 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
-    // 收口也进时间线（2026-12-13：屏上那条链要能看到最后一步，不能停在发送）。
-    markStep('final', 0, 'ok', context.botName)
     if (pendingTraces !== undefined) input.board?.setVersionTraces?.(context.requestKey, 1, pendingTraces)
     logCost(); stopWatchdog()
   }

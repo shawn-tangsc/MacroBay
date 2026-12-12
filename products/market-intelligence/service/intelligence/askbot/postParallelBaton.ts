@@ -106,8 +106,8 @@ export async function capturePostOutline(input: Readonly<{
   /** 问的是谁（诊断用，不参与判断）。 */
   askTarget?: string
   board?: Readonly<{ setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void }>
-  /** 工作流自己攒的步骤时间线（中文名取自 POST_STEP_LABELS）。 */
-  timeline?: readonly Readonly<{ at: number; step: string; ms: number; outcome: string }>[]
+  /** 工作流自己攒的六棒时间线（中文名取自 POST_STEP_LABELS）；ms／who 认不出时不写。 */
+  timeline?: readonly Readonly<{ at: number; step: string; ms?: number; outcome: string; who?: string }>[]
   /** 建群那一刻算出的成员表。 */
   members?: readonly string[]
   /** 改稿轮次（用 draft-poll 的 attempt 推）。 */
