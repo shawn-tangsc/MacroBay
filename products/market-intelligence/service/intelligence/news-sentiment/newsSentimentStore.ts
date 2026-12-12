@@ -50,7 +50,7 @@ export const newsSentimentStoragePolicy = Object.freeze({
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 15
+  schemaVersion: 16
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -106,6 +106,7 @@ const CREATE_TABLES_SQL = `
     deep_read text,
     deep_read_reason text,
     strength_reason text,
+    scoring_json text,
     primary key (item_id, scored_at)
   );
   /*
@@ -475,6 +476,10 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   addColumnIfMissing(db, 'news_sentiment_model_health', 'cause', 'text')
   // v15：强度依据（只对要推送的条目问）。旧行 NULL＝没记录。
   addColumnIfMissing(db, 'news_sentiment', 'strength_reason', 'text')
+  // v16：标签问与量级问的附加信息（影响对象、量级三字段、经济价值句）。
+  // **这一版必须与库同步进 HEAD**：带 v16 的构建跑过线上库之后把代码撤回，会让存储 fail-closed
+  // （`news-sentiment-storage-version-newer:16`），整个评分服务跟着不可用。旧行 NULL＝没记录。
+  addColumnIfMissing(db, 'news_sentiment', 'scoring_json', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'deep_read', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'deep_read_reason', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.

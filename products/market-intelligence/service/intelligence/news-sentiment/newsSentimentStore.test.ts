@@ -790,3 +790,37 @@ describe('newsSentimentStore v9：受众标签（开放文本）', () => {
     expect(store.getLatestSentiment('item-b', '2026-10-25T00:00:00.000Z')?.audienceTag).toBeUndefined()
   })
 })
+
+describe('v16 · scoring_json（迁移跑过线上库后代码必须跟上）', () => {
+  it('库版本与代码一致，且 scoring_json 列存在（否则整块存储 fail-closed）', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    expect(newsSentimentStoragePolicy.schemaVersion).toBe(16)
+    store.upsertSentiment(sentiment({}))
+    // 旧行（没写 scoring_json）读得出来，字段缺席＝没记录，不编。
+    const row = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(row?.polarity).toBe('bullish')
+    expect(row?.strength).toBe(3)
+  })
+
+  it('把版本停在 15 的旧库升级到 16：不删行、补上 scoring_json', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mi-news-v16-'))
+    const file = join(dir, 'news.sqlite')
+    const v15 = new DatabaseSync(file)
+    v15.exec(`create table news_sentiment (
+      item_id text not null, source_id text not null, published_at text not null, scored_at text not null,
+      polarity text not null, strength integer not null, confidence integer not null, symbols_json text not null,
+      reason_code text not null, evidence_quote text, engine text not null, model_ref text, prompt_version text,
+      rule_id text, caveats_json text not null, primary key (item_id, scored_at))`)
+    v15.exec(`insert into news_sentiment values ('old-row','coindesk-rss','2026-10-24T12:00:00.000Z',
+      '2026-10-24T12:01:00.000Z','bearish',4,0,'[]','news.listing.v1',null,'model','p:m',null,null,'[]')`)
+    v15.exec('pragma user_version = 15')
+    v15.close()
+
+    const migrated = createNewsSentimentSqliteStore(file)
+    expect(migrated.getLatestSentiment('old-row', '2026-10-24T13:00:00.000Z')).toMatchObject({ polarity: 'bearish', strength: 4 })
+    const check = new DatabaseSync(file)
+    expect(Number((check.prepare('pragma user_version').get() as { user_version: number }).user_version)).toBe(16)
+    check.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+})
