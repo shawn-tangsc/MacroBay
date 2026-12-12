@@ -417,14 +417,15 @@ function objectNamesOf(items: readonly { objectName?: string; title: string }[])
   return items.map((item) => item.objectName ?? item.title)
 }
 
-function workLogFactsOf(items: readonly { periodKey?: string; consensus?: string }[]): { periodKey?: string; consensus?: string } {
-  for (const item of items) {
-    if (item.periodKey !== undefined || item.consensus !== undefined) {
-      return Object.freeze({
-        ...(item.periodKey === undefined ? {} : { periodKey: item.periodKey }),
-        ...(item.consensus === undefined ? {} : { consensus: item.consensus })
-      })
-    }
-  }
-  return Object.freeze({})
+/**
+ * 殿行要的候选事实：**逐条**带期次与机构预期（2026-12-15 真库：同一批九条里两种期次、
+ * 四条预期各不相同、六条没有预期）。以前只取第一条铺满整批，九条里六条期次写错、八条预期写错。
+ */
+function workLogFactsOf(
+  items: readonly { periodKey?: string; consensus?: string }[]
+): { items: readonly Readonly<{ periodKey?: string; consensus?: string }>[] } {
+  return Object.freeze({ items: Object.freeze(items.map((item) => Object.freeze({
+    ...(item.periodKey === undefined ? {} : { periodKey: item.periodKey }),
+    ...(item.consensus === undefined ? {} : { consensus: item.consensus })
+  }))) })
 }

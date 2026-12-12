@@ -115,8 +115,7 @@ export async function retryCalendarBroadcastBatch(
       scheduledAt: candidate.scheduledAt,
       ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
       items: candidate.items.map((item) => item.title),
-      // 殿上 object 只放指标名：国家是这一批的属性，不塞进对象格（用户 2026-12-11）。
-      objectNames: candidate.items.map((item) => item.objectName ?? item.title),
+      objectNames: objectNamesOf(candidate.items),
       workLogFacts: workLogFactsOf(candidate.items),
       itemKeys: candidate.items.map((item) => item.eventKey),
       summary: candidate.items.map((item) => item.title).join(' · '),
@@ -147,14 +146,20 @@ export async function retryCalendarBroadcastBatch(
  * 期次不按发布日反推；机构预期取不到就不带（盘口概率不算机构预期）。
  * 这两个值只进殿行参数，**不进播报日志表**。
  */
-function workLogFactsOf(items: readonly { periodKey?: string; consensus?: string }[]): { periodKey?: string; consensus?: string } {
-  for (const item of items) {
-    if (item.periodKey !== undefined || item.consensus !== undefined) {
-      return Object.freeze({
-        ...(item.periodKey === undefined ? {} : { periodKey: item.periodKey }),
-        ...(item.consensus === undefined ? {} : { consensus: item.consensus })
-      })
-    }
-  }
-  return Object.freeze({})
+/**
+ * 殿行要的候选事实：**逐条**带期次与机构预期（2026-12-15 真库：同一批九条里两种期次、
+ * 四条预期各不相同、六条没有预期）。以前只取第一条铺满整批，九条里六条期次写错、八条预期写错。
+ */
+function workLogFactsOf(
+  items: readonly { periodKey?: string; consensus?: string }[]
+): { items: readonly Readonly<{ periodKey?: string; consensus?: string }>[] } {
+  return Object.freeze({ items: Object.freeze(items.map((item) => Object.freeze({
+    ...(item.periodKey === undefined ? {} : { periodKey: item.periodKey }),
+    ...(item.consensus === undefined ? {} : { consensus: item.consensus })
+  }))) })
+}
+
+/** 纯指标名（不带国家）：殿上 `object` 只取它；没有就不给，渲染侧落 `objectMissing`。 */
+function objectNamesOf(items: readonly { objectName?: string }[]): readonly string[] {
+  return items.flatMap((item) => item.objectName === undefined ? [] : [item.objectName])
 }

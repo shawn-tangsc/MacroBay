@@ -56,6 +56,62 @@ describe('W5 播报行：对象与摘要落进 title_params/payload', () => {
   })
 
   /**
+   * **批内期次与预期不是批属性**（用户 2026-12-12，2026-12-15 那批真库：九条里四条 2026-11、
+   * 六条 2026-12，预期 5.0/0.2/5.8/-0.1 各不相同、六条根本没有预期）。
+   * 判据：期次不同 → 不许出现单一 `period`，两个期次都要在 `periods` 里；预期不一致 → 摘要不许写单值句。
+   */
+  it('批内两种期次、预期不一致 → 写多值期次、摘要降级成条数（不许拿第一条代表整批）', () => {
+    const database = new DatabaseSync(':memory:')
+    createWorkLogStore(database)
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const calendar = new DatabaseSync(':memory:')
+    wireCalendarBroadcastWorkLog({ database: calendar, workLogWrites: write }).log.record({
+      id: 'auto:3', trigger: 'auto', slot: '1h', scheduledAt: '2026-12-15T13:30:00.000Z',
+      items: ['核心 PPI 年率 · 美国', '核心 PPI 月率 · 美国', '纽约联储制造业就业 · 美国'],
+      objectNames: ['核心 PPI 年率', '核心 PPI 月率', '纽约联储制造业就业'],
+      summary: '三条', submit: { state: 'delivered' }, submittedAt: '2026-12-15T13:20:00.000Z',
+      itemKeys: ['k1', 'k2', 'k3'],
+      workLogFacts: { items: [
+        { periodKey: '2026-11', consensus: '5.0%' },
+        { periodKey: '2026-11', consensus: '0.2%' },
+        { periodKey: '2026-12' }
+      ] }
+    })
+    const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as
+      { title_params_json: string; payload_json: string }
+    const params = JSON.parse(row.title_params_json) as Record<string, string>
+    expect(params.period, '不许挑一个期次代表整批').toBeUndefined()
+    expect(params.periods).toBe('2026-11 期 / 2026-12 期')
+    const summary = (JSON.parse(row.payload_json) as { summary?: string }).summary ?? ''
+    expect(summary, '预期不一致时不许写单值句').not.toContain('预期')
+    expect(summary).toBe('本批 3 条 · 待公布')
+    database.close(); calendar.close()
+  })
+
+  it('批内期次与预期全同 → 照旧写单一期次与「预期 X」（这一档不许也被删掉）', () => {
+    const database = new DatabaseSync(':memory:')
+    createWorkLogStore(database)
+    const write = createWorkLogWritePoints({ database, workLog: createWorkLogStore(database) })
+    const calendar = new DatabaseSync(':memory:')
+    wireCalendarBroadcastWorkLog({ database: calendar, workLogWrites: write }).log.record({
+      id: 'auto:4', trigger: 'auto', slot: '1h', scheduledAt: '2026-12-15T13:30:00.000Z',
+      items: ['CPI 年率 · 美国', '核心 CPI 年率 · 美国'],
+      objectNames: ['CPI 年率', '核心 CPI 年率'],
+      summary: '两条', submit: { state: 'delivered' }, submittedAt: '2026-12-15T13:20:00.000Z',
+      itemKeys: ['k1', 'k2'],
+      workLogFacts: { items: [{ periodKey: '2026-11', consensus: '3.7%' },
+        { periodKey: '2026-11', consensus: '3.7%' }] }
+    })
+    const row = database.prepare('select title_params_json, payload_json from mi_work_log').get() as
+      { title_params_json: string; payload_json: string }
+    const params = JSON.parse(row.title_params_json) as Record<string, string>
+    expect(params.period).toBe('2026-11 期')
+    expect(params.periods).toBeUndefined()
+    expect((JSON.parse(row.payload_json) as { summary?: string }).summary).toBe('预期 3.7% · 待公布')
+    database.close(); calendar.close()
+  })
+
+  /**
    * **`object` 只放指标名**（用户 2026-12-11）：国家是这一批的属性，不进对象格。
    * 判据：`items` 是带国家的展示名时，`object` 里仍不出现国家；多条超过 3 条写「首条 等 N 条」。
    * 红证：把内容模块里的 `objectNames ?? items` 改回只用 `items` → 本用例红（对象里带「· 美国」）。

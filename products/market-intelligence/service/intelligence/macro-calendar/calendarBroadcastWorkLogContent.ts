@@ -22,8 +22,10 @@ export type CalendarBroadcastWorkLogContent = Readonly<{
     trigger: typeof CALENDAR_BROADCAST_WORK_LOG_TRIGGER
     /** 事件名（数据，不是句子）；取不到就不给这个键。 */
     object?: string
-    /** `2026-11 期`；期次原样，不换算成月份。 */
+    /** `2026-11 期`；**批内期次全同**才写这一格（不同就走 `periods`）。 */
     period?: string
+    /** 批内期次不止一种时写这一格（`2026-11 期 / 2026-12 期`）：**不许挑一个代表整批**。 */
+    periods?: string
     /** `12-10 发布`；发布日与被播报的期次是两个事实。 */
     releasedOn?: string
     /**
@@ -60,33 +62,90 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
   periodKey?: string
   /** 这一批的发布时刻（UTC ISO）。 */
   scheduledAt?: string
-  /** 机构预期（展示串）；取不到就不传。 */
+  /** 机构预期（展示串）；取不到就不传。单条用；多条批请用 `itemFacts`。 */
   consensus?: string
+  /**
+   * **逐条**的期次与预期（与 `objects` 同序）：同一批里期次、预期可以逐条不同
+   * （2026-12-15 那批：四条 2026-11 预期 5.0/0.2/5.8/-0.1，六条 2026-12 没有预期）。
+   * 给了它就**只认它**，不再拿单值 `periodKey/consensus` 铺满整批。
+   */
+  itemFacts?: readonly Readonly<{ periodKey?: string; consensus?: string }>[]
 }>): CalendarBroadcastWorkLogContent {
   const located = typeof input.eventKey === 'string' && input.eventKey.trim() !== ''
   const object = objectDisplayOf(input.objects, input.eventName)
-  const period = periodDisplayOf(input.periodKey)
   const releasedOn = releaseDayDisplayOf(input.scheduledAt)
-  const consensus = typeof input.consensus === 'string' && input.consensus.trim() !== ''
-    ? input.consensus.trim() : undefined
+  /**
+   * 逐条事实优先：给了 `itemFacts` 就**只认它**——同一批里期次与预期逐条不同
+   * （2026-12-15 那批九条：四条 2026-11、六条 2026-12；预期 5.0/0.2/5.8/-0.1 各不相同）。
+   * 没给才退回单值（老调用点/单条）。
+   */
+  const facts = input.itemFacts === undefined
+    ? (input.periodKey === undefined && input.consensus === undefined
+        ? [] : [{ ...(input.periodKey === undefined ? {} : { periodKey: input.periodKey }),
+            ...(input.consensus === undefined ? {} : { consensus: input.consensus }) }])
+    : input.itemFacts
+  const periods = periodDisplayListOf(facts, input.periodKey)
+  const consensus = sharedConsensusOf(facts, input.consensus)
+  const itemCount = input.itemFacts === undefined ? undefined : input.itemFacts.length
   return Object.freeze({
     titleParams: Object.freeze({
       trigger: CALENDAR_BROADCAST_WORK_LOG_TRIGGER,
       ...(object === undefined ? {} : { object }),
-      ...(period === undefined ? {} : { period }),
+      // 期次全同才写单值；不同就写多值（两个期次都必须上屏，不许挑一个代表整批）。
+      ...(periods.length === 1 ? { period: periods[0] } : {}),
+      ...(periods.length > 1 ? { periods: periods.join(' / ') } : {}),
       ...(releasedOn === undefined ? {} : { releasedOn }),
       ...(located ? {} : { situation: 'event-not-located' as const })
     }),
     payload: Object.freeze({
       /**
-       * 快照句：只有预期与「待公布」。**没有实际值、没有偏离、没有方向词**——
-       * 这一刻它们还不存在，写进去就只能是回填或编造。
+       * 快照句：**批内每条都有预期且完全相同**才写「预期 X」；否则只写条数与「待公布」——
+       * 否则读者看到「预期 5.0%」会以为整批都是 5.0%。仍然没有实际值、偏离、方向词。
        */
-      summary: consensus === undefined
-        ? CALENDAR_BROADCAST_CONSENSUS_MISSING
-        : `预期 ${consensus} · ${CALENDAR_BROADCAST_AWAITING}`
+      summary: summaryOf(consensus, itemCount)
     })
   })
+}
+
+/** 期次（去重、保序、只留说得出的）：批内不同就有几个写几个。 */
+function periodDisplayListOf(
+  facts: readonly Readonly<{ periodKey?: string }>[], single: string | undefined
+): readonly string[] {
+  const seen = new Set<string>()
+  for (const fact of facts) {
+    const display = periodDisplayOf(fact.periodKey)
+    if (display !== undefined) seen.add(display)
+  }
+  if (seen.size === 0) {
+    const display = periodDisplayOf(single)
+    if (display !== undefined) seen.add(display)
+  }
+  return Object.freeze([...seen])
+}
+
+/**
+ * 整批共用的预期：**每一条都有、且完全相同**才算「全批的预期」。
+ * 有缺项、或值不同，就不是批级事实，返回 undefined（摘要降级成条数）。
+ */
+function sharedConsensusOf(
+  facts: readonly Readonly<{ consensus?: string }>[], single: string | undefined
+): string | undefined {
+  const values = facts.map((fact) => (typeof fact.consensus === 'string' ? fact.consensus.trim() : ''))
+  if (values.length === 0) {
+    const fallback = typeof single === 'string' ? single.trim() : ''
+    return fallback === '' ? undefined : fallback
+  }
+  if (values.some((value) => value === '')) return undefined
+  const distinct = new Set(values)
+  return distinct.size === 1 ? values[0] : undefined
+}
+
+/** 摘要只有两句可能：全批同一个预期，或「本批 N 条 · 待公布」。 */
+function summaryOf(consensus: string | undefined, itemCount: number | undefined): string {
+  if (consensus !== undefined) return `预期 ${consensus} · ${CALENDAR_BROADCAST_AWAITING}`
+  // 单条且没预期：沿用既有说法（这时说「本批 1 条」很怪，也是老行为）。
+  if (itemCount === undefined || itemCount <= 1) return CALENDAR_BROADCAST_CONSENSUS_MISSING
+  return `本批 ${itemCount} 条 · ${CALENDAR_BROADCAST_AWAITING}`
 }
 
 /**
@@ -126,15 +185,22 @@ export function calendarBroadcastWorkLogContentOfRecordedRow(row: Readonly<{
   itemKeys?: readonly string[]
   /** 纯指标名（不带国家）：殿上 `object` 只取它；没有这个字段的老调用点才退回 `items`。 */
   objectNames?: readonly string[]
-  workLogFacts?: Readonly<{ periodKey?: string; consensus?: string }>
+  workLogFacts?: Readonly<{ items?: readonly Readonly<{ periodKey?: string; consensus?: string }>[]
+    periodKey?: string; consensus?: string }>
 }>): CalendarBroadcastWorkLogContent {
-  // `items` 是给读者看的展示名（`名字 · 国家`），`object` 只要指标名——两栏各取各的，不互相顶替。
-  const objectNames = row.objectNames ?? row.items
+  /**
+   * **只认 `objectNames`**（用户 2026-12-11）：`items` 是给读者看的展示名（`名字 · 国家`），
+   * 拿它当 `object` 会把国家写进指标格。没有 `objectNames` 就不给 `object`，渲染侧落 `objectMissing`。
+   */
+  const objectNames = row.objectNames
   return calendarBroadcastWorkLogContentOf({
     ...(row.itemKeys?.[0] === undefined ? {} : { eventKey: row.itemKeys[0] }),
-    ...(objectNames.length === 0 ? {} : { objects: objectNames }),
-    ...(row.workLogFacts?.periodKey === undefined ? {} : { periodKey: row.workLogFacts.periodKey }),
-    ...(row.workLogFacts?.consensus === undefined ? {} : { consensus: row.workLogFacts.consensus }),
+    ...(objectNames === undefined || objectNames.length === 0 ? {} : { objects: objectNames }),
+    ...(row.workLogFacts?.items === undefined ? {} : { itemFacts: row.workLogFacts.items }),
+    ...(row.workLogFacts?.items !== undefined || row.workLogFacts?.periodKey === undefined
+      ? {} : { periodKey: row.workLogFacts.periodKey }),
+    ...(row.workLogFacts?.items !== undefined || row.workLogFacts?.consensus === undefined
+      ? {} : { consensus: row.workLogFacts.consensus }),
     scheduledAt: row.scheduledAt
   })
 }

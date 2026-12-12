@@ -99,7 +99,8 @@ export type CalendarBroadcastLogWrite = Readonly<{
    * **不入库**（表里没有这两列，也不该有：播报日志是快照，期次/预期在改期或修订后会漂），
    * 只在 `onRecorded` 的回调载荷里带给写点用一次。
    */
-  workLogFacts?: Readonly<{ periodKey?: string; consensus?: string }>
+  workLogFacts?: Readonly<{ items?: readonly Readonly<{ periodKey?: string; consensus?: string }>[]
+    periodKey?: string; consensus?: string }>
   submit:
     /** `delivered` 是旧名，写侧照收并落成 `submitted`——换名字不该让现有调用点编译不过。 */
     | Readonly<{ state: 'submitted' | 'partial' | 'delivered' }>
