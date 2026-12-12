@@ -19,7 +19,7 @@ export const workLogText = {
       // 「动作」本身不承载信息，去掉——否则对象写进去也插不进句子（Chief 2026-12-11）。
       goat: { ruleTrigger: '未羊 · 资金账房 · {object}', aiAction: '未羊 · 资金账房 · {object}' },
       monkey: { ruleTrigger: '申猴 · 情报黑市 · 新闻分析', aiAction: '申猴 · 情报黑市 · 新闻分析' },
-      rooster: { aiAction: '酉鸡 · 开盘钟楼 · {object}' },
+      rooster: { aiAction: '酉鸡 · {object}' },
       // 对象是「{品种} {事件词} {数值}」（产品经理 2026-12-11 定的唯一格式，前缀已有「合约赌坊」），模板只加这一次前缀。
       dog: { ruleTrigger: '合约赌坊 · {object}', aiAction: '合约赌坊 · {object}' }
     },
@@ -179,7 +179,7 @@ export const workLogText = {
       snake: { aiAction: 'Snake · Newsroom · draft post' },
       goat: { ruleTrigger: 'Goat · Capital flows · {object}', aiAction: 'Goat · Capital flows · {object}' },
       monkey: { ruleTrigger: 'Monkey · Top stories · news analysis', aiAction: 'Monkey · Top stories · news analysis' },
-      rooster: { aiAction: 'Rooster · Session open · {object}' },
+      rooster: { aiAction: 'Rooster · {object}' },
       dog: { ruleTrigger: 'Perpetual positioning · {object}', aiAction: 'Perpetual positioning · {object}' }
     },
     field: {
