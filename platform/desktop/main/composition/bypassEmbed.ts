@@ -259,7 +259,7 @@ export function createBypassEmbedComposition(input: {
   }
 
   // 把「起 DSH + 拿地址」登记到平台访问口：日报与分析作者都从这里取，谁也不用 import 这个文件。
-  registerBypassEmbedDshAccess({ start: startProcess, dshHome, fetchImpl: getPlatformFetch(), log: (event, fields) => getPlatformLog().log('info', event, fields) })
+  registerBypassEmbedDshAccess({ start: startProcess, dshHome, fetchImpl: getPlatformFetch() })
 
   // 接线在 `bypassEmbedDshPort` 一处（含两条诊断：发送前一行、开新 part 一行）。
   const dshPort = (): DshInvocationPort => createBypassEmbedDshPort({

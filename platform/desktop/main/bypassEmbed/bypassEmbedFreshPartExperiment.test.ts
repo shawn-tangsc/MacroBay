@@ -5,7 +5,8 @@ import {
   FRESH_PART_EXPERIMENT_ENV,
   FRESH_PART_NEWS_EXPERIMENT_ENV,
   createFreshPartExperiment,
-  isFreshPartExperimentEnabled
+  isFreshPartExperimentEnabled,
+  newsFreshPartEnabled
 } from './bypassEmbedFreshPartExperiment'
 
 type Timer = { run: () => Promise<void> | void; delayMs: number }
@@ -126,49 +127,18 @@ describe('换 part 实验（默认关）', () => {
     }
   })
 
-  it('d 一单真正结束（noteUnitFinished）→ 与投递成功同一条路：延时一次、调一次', async () => {
-    const h = harness({ enabled: true, botName: '申猴 · 情报黑市', botId: 'session-monkey' })
-    h.experiment.noteUnitFinished()
-
-    expect(h.timers).toHaveLength(1)
-    expect(h.timers[0]?.delayMs).toBe(FRESH_PART_DELAY_MS)
-    expect(h.startFreshPart).not.toHaveBeenCalled()
-
-    await h.runAll()
-    expect(h.findBotId).toHaveBeenCalledWith('申猴 · 情报黑市')
-    expect(h.startFreshPart).toHaveBeenCalledWith('session-monkey')
-    expect(h.logs[0]).toEqual({
-      event: 'bypass-embed.fresh-part',
-      fields: { botName: '申猴 · 情报黑市', ok: true, sessionId: 'session-fresh-1' }
-    })
+  it('d 新闻线开关默认开；只有显式的 0/false/no/off 才关', () => {
+    expect(newsFreshPartEnabled({})).toBe(true)
+    for (const value of ['0', 'false', 'FALSE', 'no', 'off', ' off ']) {
+      expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: value })).toBe(false)
+    }
+    for (const value of ['1', 'true', 'yes', 'on']) {
+      expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: value })).toBe(true)
+    }
   })
 
-  it('e 开关关着时 noteUnitFinished 一次都不调、也不排定时器', async () => {
-    const h = harness({ enabled: false, botName: '申猴 · 情报黑市' })
-    h.experiment.noteUnitFinished()
-    await h.runAll()
-
-    expect(h.timers).toEqual([])
-    expect(h.startFreshPart).not.toHaveBeenCalled()
-    expect(h.logs).toEqual([])
-  })
-
-  it('f 忙（dsh-part-busy）→ 只记一条、不重试；这一单的结果不受影响', async () => {
-    const h = harness({ enabled: true, botName: '申猴 · 情报黑市', outcome: { ok: false, code: 'dsh-part-busy' } })
-    h.experiment.noteUnitFinished()
-    await h.runAll()
-
-    expect(h.startFreshPart).toHaveBeenCalledTimes(1)
-    expect(h.timers).toEqual([])
-    expect(h.logs).toEqual([{
-      event: 'bypass-embed.fresh-part',
-      fields: { botName: '申猴 · 情报黑市', ok: false, code: 'dsh-part-busy' }
-    }])
-  })
-
-  it('g 新闻实验的开关是独立键：打开巳蛇那条不会连带打开申猴', () => {
-    expect(isFreshPartExperimentEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1' }, FRESH_PART_NEWS_EXPERIMENT_ENV)).toBe(false)
-    expect(isFreshPartExperimentEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: '1' }, FRESH_PART_NEWS_EXPERIMENT_ENV)).toBe(true)
-    expect(isFreshPartExperimentEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: '0' }, FRESH_PART_NEWS_EXPERIMENT_ENV)).toBe(false)
+  it('e 两条实验的开关互不影响：巳蛇那条打开不会改变新闻线的默认值', () => {
+    expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: '0' })).toBe(false)
+    expect(newsFreshPartEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1' })).toBe(true)
   })
 })

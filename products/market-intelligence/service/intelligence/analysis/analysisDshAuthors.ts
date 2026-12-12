@@ -3,6 +3,7 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey, type DshAnalysisRole } from '../../../contracts/analysisDshRoles'
 import { createDshAnalysisInvocation } from './analysisDshInvocation'
 import { analysisDshAllowedToolsFor } from './analysisDshAllowedTools'
+import { newsFreshPartEnabled } from '@platform/desktop/main/bypassEmbed/bypassEmbedFreshPartExperiment'
 import type { DshAnalysisRuntime } from './analysisDshInvocation'
 
 /**
@@ -91,7 +92,12 @@ export function registerDshAnalysisAuthorForRole(input: Readonly<{
       resolveRuntime: async () => input.resolveRuntime(role).catch(() => undefined),
       timeoutMs: input.timeoutMs,
       // 只有宏观那档拿到联网两件；其余档不传，行为与加这个位置之前一字不变。
-      ...(analysisDshAllowedToolsFor(role.zodiacKey) === undefined ? {} : { allowedTools: analysisDshAllowedToolsFor(role.zodiacKey)! })
+      ...(analysisDshAllowedToolsFor(role.zodiacKey) === undefined ? {} : { allowedTools: analysisDshAllowedToolsFor(role.zodiacKey)! }),
+      // 新闻线：每单第一问前换一次干净 part（默认开，MACROBAY_FRESH_PART_AFTER_NEWS=0 关）；
+      // 只给申猴这一档，其它模块不动。
+      ...(role.zodiacKey === 'news-sentiment' && newsFreshPartEnabled(globalThis.process.env)
+        ? { freshPartBeforeRun: true }
+        : {})
     })
   })
 }

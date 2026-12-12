@@ -57,6 +57,34 @@ describe('按角色登记作者', () => {
     expect(seen).toEqual(['zodiac-dragon'])
   })
 
+  it('只在新闻线换 part：申猴首问前换一次，酉鸡那档一次都不换', async () => {
+    const fresh = { news: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh' })), scheduled: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh' })) }
+    const runtimeOf = (startFreshPart: typeof fresh.news) => ({
+      botId: 'session-test',
+      port: {
+        startFreshPart,
+        invoke: vi.fn(async () => ({
+          outcome: { state: 'completed' as const, runId: 'run-1', text: '答案' },
+          runId: 'run-1', mode: 'terminal' as const, fieldNames: [], replayed: false
+        }))
+      }
+    })
+    registerDshAnalysisAuthorForRole({ zodiacKey: 'news-sentiment', timeoutMs: 1_000, resolveRuntime: async () => runtimeOf(fresh.news) })
+    registerDshAnalysisAuthorForRole({ zodiacKey: 'scheduledOpen', timeoutMs: 1_000, resolveRuntime: async () => runtimeOf(fresh.scheduled) })
+    const news = dshAnalysisAuthorFor({ triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' }) as unknown as {
+      invokeText: (request: { taskId: string; messages: readonly { role: 'user'; content: string }[] }) => Promise<unknown>
+    }
+    const scheduled = dshAnalysisAuthorFor({ triggerKey: 'schedule.asia.open', moduleId: undefined }) as unknown as {
+      invokeText: (request: { taskId: string; messages: readonly { role: 'user'; content: string }[] }) => Promise<unknown>
+    }
+
+    await news.invokeText({ taskId: 'news-1', messages: [{ role: 'user', content: '问' }] })
+    await scheduled.invokeText({ taskId: 'open-1', messages: [{ role: 'user', content: '问' }] })
+
+    expect(fresh.news).toHaveBeenCalledTimes(1)
+    expect(fresh.scheduled).not.toHaveBeenCalled()
+  })
+
   it('registers nothing for a role key the role table does not know', () => {
     registerDshAnalysisAuthorForRole({
       zodiacKey: 'not-a-role',

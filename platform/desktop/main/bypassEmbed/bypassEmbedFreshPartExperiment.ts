@@ -23,11 +23,20 @@ export const FRESH_PART_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_WRITE'
 export const FRESH_PART_EXPERIMENT_ROLE_KEY = 'zodiac-snake'
 
 /**
- * 第二个实验对象：申猴（新闻分析）。**独立开关**，默认关：
- * 打开它不会顺带打开巳蛇那条实验，反之亦然——两条实验可以各自回滚。
+ * 第二个实验对象：申猴（新闻分析）。**独立开关**，默认开（用户 2026-12-12 定）：
+ * 设 `0/false/no/off` 才关；与巳蛇那条实验互不影响。
  */
 export const FRESH_PART_NEWS_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_NEWS'
-export const FRESH_PART_NEWS_ROLE_KEY = 'zodiac-monkey'
+
+/**
+ * 新闻线的换段开关：**默认开**，不设变量就是开；设 0/false/no/off 关。
+ * 名字沿用历史变量（用户要求改名时保留兼容），但语义已从「一单结束后换」改成「下一单开始前换」。
+ */
+export function newsFreshPartEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
+  const raw = env[FRESH_PART_NEWS_EXPERIMENT_ENV]
+  if (raw === undefined) return true
+  return !['0', 'false', 'no', 'off'].includes(raw.trim().toLowerCase())
+}
 
 /** 投递成功之后等多久再换 part：给 bot 侧留收尾的时间。 */
 export const FRESH_PART_DELAY_MS = 5_000
@@ -39,11 +48,6 @@ export type FreshPartOutcome =
 export type FreshPartExperiment = Readonly<{
   /** 投递结果交进来：只有**真正投递成功**的那一次才排后续动作。 */
   noteDelivered: (delivery: ChannelLateReplyOutcome) => void
-  /**
-   * 「这一单真的结束了」的通用入口：由调用方在收尾点调用（新闻分析 = 推送/写回完成）。
-   * 与投递结果无关，但语义相同——排一次延时换 part，失败只记日志。
-   */
-  noteUnitFinished: () => void
 }>
 
 export function isFreshPartExperimentEnabled(
@@ -100,9 +104,6 @@ export function createFreshPartExperiment(input: {
   return {
     noteDelivered(delivery) {
       if (delivery.state !== 'delivered') return
-      scheduleFreshPart()
-    },
-    noteUnitFinished() {
       scheduleFreshPart()
     }
   }
