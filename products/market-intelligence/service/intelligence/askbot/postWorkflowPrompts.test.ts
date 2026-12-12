@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  GROUP_CONCLUSION_MAX_CHARS, findUnverifiedHandovers, normalizeReceiptLines, outlineQuestion, parseOutline, parseCardOk, parseChat, parseFetchedDraft,
+  GROUP_CONCLUSION_MAX_CHARS, findUnverifiedHandovers, parseCardItems, normalizeReceiptLines, outlineQuestion, parseOutline, parseCardOk, parseChat, parseFetchedDraft,
   parseGroupConclusion, parseGroupState, parsePassOk, parsePublishFailure, parsePublished,
   publishPollQuestion
 } from './postWorkflowPrompts'
@@ -129,6 +129,21 @@ describe('管理员是泵（2026-12-12 真机：只在开场派了一次，链�
     expect(parseOutline('大纲：\n1 立卡：缺\n三拍：落=1').beats).toBeNull()
     expect(outlineQuestion()).toContain('大纲：')
     expect(outlineQuestion()).toContain('读者以为是 A，其实是 B')
+  })
+
+  it('开工卡解析：一行一项，缺项 null；读数按五段式拆', () => {
+    const card = parseCardItems([
+      '开工卡：', '素材：渣打宕机｜CoinDesk｜正文一段', '问题：这对持币的人意味着什么',
+      '受众：持币人｜BTC', '传导：has｜宕机→资金卡在门外', '读数：BTC 87,040 USD 14:18 CoinDesk',
+      '钱怎么办：不加仓，等多空比 0.7', '版面：deep'
+    ].join('\n'))
+    expect(card.material!.title).toBe('渣打宕机')
+    expect(card.audience).toEqual({ circle: '持币人', ticker: 'BTC' })
+    expect(card.conduction!.kind).toBe('has')
+    expect(card.readings![0]).toEqual({ metric: 'BTC', value: '87,040', unit: 'USD', at: '14:18', source: 'CoinDesk' })
+    expect(card.moneyAnswer).toContain('不加仓')
+    // 缺项 null，不替它编
+    expect(parseCardItems('开工卡：\n问题：缺').question).toBeNull()
   })
 
   it('带轮次：第 N 轮巡检，方便判断「3 分钟内不重复派」', () => {

@@ -158,7 +158,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(fetchLog!.fields.stateMembers).toBe(3)
     const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { groupState: Array<{ name: string; status: string }> }
     // 大纲三键：键要在（缺项写 null，不替它编）——抽屉那三行靠它。
-    for (const key of ['chainSteps', 'beats', 'segments']) expect(Object.keys(positions)).toContain(key)
+    for (const key of ['chainSteps', 'beats', 'segments', 'material', 'question', 'audience', 'conduction', 'readings', 'moneyAnswer', 'layout', 'candidates', 'brief', 'arguments', 'emotion']) expect(Object.keys(positions)).toContain(key)
     expect(positions.groupState).toEqual([
       { name: '白鳞', status: 'done' }, { name: '巳蛇', status: 'done' }, { name: '墨鳞', status: 'done' }
     ])

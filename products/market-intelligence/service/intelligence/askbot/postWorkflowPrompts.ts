@@ -146,6 +146,17 @@ export function outlineQuestion(): string {
     '5 预判：<一句>',
     '6 钩子：<一句>',
     '另外两行照这个形状给：三拍：落=1 断=3 收=6；五段：标题[0,22] 事实[23,140] 观点[141,214] 预判[215,265] 钩子[266,300]',
+    '再把这一单的开工卡原样附在后面（一行一项，缺就写「缺」）：',
+    '开工卡：',
+    '素材：<标题>｜<来源>｜<原文>',
+    '问题：<这一单要答的问题>',
+    '受众：<圈子>｜<标的>',
+    '传导：<has|deductive|none>｜<依据一句>',
+    '读数：<指标> <值><单位> <时点> <来源>（有几条写几行）',
+    '钱怎么办：<一句>',
+    '版面：<quick|deep|orderbook>',
+    '候选：<1 观点｜理由> / <2 …> / <3 …>（各一条）',
+    '身份：<写给谁、钱上关心什么>',
     '缺哪步就写「缺」，不要编。'
   ].join('\n')
 }
@@ -413,4 +424,47 @@ export const FULL_MATERIAL_LABEL = '——以上是这一单的全部材料。'
 /** 一问一前缀：`<材料>\n\n<标签>\n\n<当前这一问>`。 */
 export function withContext(material: string, question: string): string {
   return `${material}\n\n${FULL_MATERIAL_LABEL}\n\n${question}`
+}
+
+/** 开工卡（2026-12-12）：一行一项；缺项 null，不替它编。候选/brief/论证/心情等复杂项暂不给值。 */
+export type CardTraces = Readonly<{
+  material: Readonly<{ title: string; source: string; text: string }> | null
+  question: string | null
+  audience: Readonly<{ circle: string; ticker: string }> | null
+  conduction: Readonly<{ kind: string; basis: string }> | null
+  readings: readonly Readonly<{ metric: string; value: string; unit: string; at: string; source: string }>[] | null
+  moneyAnswer: string | null
+  layout: string | null
+  candidates: null
+}>
+
+const notFilled = (value: string): boolean => value === '' || value === '缺' || value === '未写'
+
+export function parseCardItems(text: string): CardTraces {
+  const lines = text.split('\n').map((line) => line.trim())
+  const pick = (label: string): string | null => {
+    const line = lines.find((item) => item.startsWith(`${label}：`))
+    if (line === undefined) return null
+    const value = line.slice(label.length + 1).trim()
+    return notFilled(value) ? null : value
+  }
+  const pairs = (line: string | null): readonly string[] =>
+    line === null ? [] : line.split(/[｜|]/u).map((part) => part.trim())
+  const materialParts = pairs(pick('素材'))
+  const audienceParts = pairs(pick('受众'))
+  const conductionParts = pairs(pick('传导'))
+  const readings = lines.filter((item) => item.startsWith('读数：')).map((item) => {
+    const [metric = '', value = '', unit = '', at = '', source = ''] = item.slice(3).trim().split(/\s+/u)
+    return Object.freeze({ metric, value, unit, at, source })
+  })
+  return Object.freeze({
+    material: materialParts.length === 0 ? null : Object.freeze({ title: materialParts[0] ?? '', source: materialParts[1] ?? '', text: materialParts.slice(2).join('｜') }),
+    question: pick('问题'),
+    audience: audienceParts.length === 0 ? null : Object.freeze({ circle: audienceParts[0] ?? '', ticker: audienceParts[1] ?? '' }),
+    conduction: conductionParts.length === 0 ? null : Object.freeze({ kind: conductionParts[0] ?? '', basis: conductionParts.slice(1).join('｜') }),
+    readings: readings.length === 0 ? null : Object.freeze(readings),
+    moneyAnswer: pick('钱怎么办'),
+    layout: pick('版面'),
+    candidates: null
+  })
 }

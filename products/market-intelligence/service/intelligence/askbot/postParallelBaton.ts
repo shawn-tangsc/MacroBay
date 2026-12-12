@@ -9,7 +9,7 @@
  */
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
-import { outlineQuestion, parseOutline } from './postWorkflowPrompts'
+import { outlineQuestion, parseCardItems, parseOutline } from './postWorkflowPrompts'
 
 export { outlineQuestion }
 
@@ -100,12 +100,21 @@ export async function capturePostOutline(input: Readonly<{
     text = undefined
   }
   const parsed = text === undefined ? { chainSteps: null, beats: null, segments: null } : parseOutline(text)
+  const card = text === undefined ? null : parseCardItems(text)
+  if (card === null || card.material === null || card.question === null || card.moneyAnswer === null) {
+    console.warn(JSON.stringify({ marker: 'card-missing', requestKey: input.requestKey }))
+  }
   if (parsed.chainSteps === null) {
     input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'chain-missing', outcome: 'failed' })
     console.warn(JSON.stringify({ marker: 'chain-missing', requestKey: input.requestKey }))
   }
   // 键要在：缺的那项写 null，不替它编。
   input.board?.setVersionTraces?.(input.requestKey, 1, {
-    chainSteps: parsed.chainSteps, beats: parsed.beats, segments: parsed.segments
+    chainSteps: parsed.chainSteps, beats: parsed.beats, segments: parsed.segments,
+    material: card?.material ?? null, question: card?.question ?? null,
+    audience: card?.audience ?? null, conduction: card?.conduction ?? null,
+    readings: card?.readings ?? null, moneyAnswer: card?.moneyAnswer ?? null,
+    layout: card?.layout ?? null, candidates: card?.candidates ?? null,
+    brief: null, arguments: null, emotion: null
   })
 }
