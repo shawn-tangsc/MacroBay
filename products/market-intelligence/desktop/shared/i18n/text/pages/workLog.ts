@@ -86,6 +86,16 @@ export const workLogText = {
       // 就是同一句话说两遍。整行读作：动作（头行）/ 对象（这里）/ 结果（摘要行）。
       subject: '「{object}」',
       objectMissing: '对象未提供',
+      // 详情抽屉「子鼠 · 市场状态」那一单（用户 2026-12-12 点头的原型）：方向、强度、触发、读数、失效。
+      direction: { bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '分歧' },
+      // 强度是内部 1–5 分：给读者只说底气，不印分数。
+      strength: { weak: '证据弱', medium: '证据中等', strong: '证据强' },
+      detailTrigger: '触发',
+      detailSubject: '对象',
+      detailInvalidation: '失效条件',
+      // 触发条件一句（数字由渲染层从账本格式化后填进来）：方向按 observedPercent 的符号选下沿/上沿。
+      triggerRangeBreakLow: '{leg} {minutes} 分钟收盘 {close}，跌破最近三日下沿 {bound}（越界 {breached}，门槛 {threshold}）',
+      triggerRangeBreakHigh: '{leg} {minutes} 分钟收盘 {close}，升破最近三日上沿 {bound}（越界 {breached}，门槛 {threshold}）',
       // 用量（用户 2026-12-12）：行尾一个轻数字，详情四行明细；拿不到就不画。
       // 分析正文与触发来源（用户 2026-12-12）：正文是库里那一大块，触发来源必须是人话。
       analysisTitle: '分析',
@@ -279,6 +289,13 @@ export const workLogText = {
       },
       // Second line carries the object only (user 2026-12-12): the action is already on the first line.
       subject: '“{object}”',
+      direction: { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', mixed: 'Split' },
+      strength: { weak: 'evidence weak', medium: 'evidence moderate', strong: 'evidence strong' },
+      detailTrigger: 'Trigger',
+      detailSubject: 'Subject',
+      detailInvalidation: 'Invalidated by',
+      triggerRangeBreakLow: '{leg} closed {close} on the {minutes}-minute bar, below the three-day low {bound} ({breached} past it, {threshold} threshold)',
+      triggerRangeBreakHigh: '{leg} closed {close} on the {minutes}-minute bar, above the three-day high {bound} ({breached} past it, {threshold} threshold)',
       retry: 'Retry',
       newRecords: '{count} new records',
       unreadable: 'New records could not be fetched',

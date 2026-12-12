@@ -446,3 +446,10 @@ button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cur
     0 0 0 3px color-mix(in srgb, var(--actor-ring, var(--muted-strong, currentColor)) calc(var(--actor-ring-alpha, 1) * 100%), transparent);
   filter: saturate(var(--actor-ring-saturate, 1));
 }
+
+/* 殿详情「子鼠 · 市场状态」（用户 2026-12-12 点头的原型）：
+   结论行是**正文档**不是标题档（它是一行读数）；正文四段之间空一行；其余沿用殿的 dl 字段表。 */
+.zodiac-hall__detail-market-state { display: flex; flex-direction: column; gap: 12px; }
+.zodiac-hall__detail-verdict { margin: 0; font-size: var(--font-body); font-weight: 500; color: var(--text); }
+.zodiac-hall__detail-market-state .zodiac-hall__analysis { gap: 16px; }
+.zodiac-hall__detail-market-state .zodiac-hall__analysis > p { white-space: pre-line; }

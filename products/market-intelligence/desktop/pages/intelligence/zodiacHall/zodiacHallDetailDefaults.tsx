@@ -3,6 +3,7 @@ import { zodiacActorKeys } from '../../../../contracts/workLog'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
 import { registerZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import { PostRunDetailBody } from './postRunDetail/PostRunDetailBody'
+import { marketStateDetailContent } from './zodiacHallDetailMarketState'
 
 /**
  * 殿详情的**默认内容**（2026-12-12，从 `ZodiacHall.tsx` 抽出来）：它已顶在 500 行门禁上，
@@ -75,6 +76,12 @@ for (const actorKey of zodiacActorKeys) {
     )
   })
 }
+
+/**
+ * 子鼠（市场状态）的内容槽（用户 2026-12-12 点头的原型）：结论行 → 正文四段 → 触发 → 对象 → 失效条件。
+ * 覆盖必须在默认登记之后——注册表是「后写覆盖先写」。
+ */
+registerZodiacHallDetailContent('zodiac-rat', marketStateDetailContent)
 
 /**
  * 发稿单（巳蛇）的内容槽换成它自己的抽屉内容：正文／状态条／时间线／四个分组。

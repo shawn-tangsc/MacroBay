@@ -4,6 +4,7 @@ import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './wor
 import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type WorkLogStatus, type ZodiacActorKey } from '../../../contracts/workLog'
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
 import type { AnalysisBody } from '../analysis/analysisBodyRead'
+import { marketStateDetailOf } from './marketStateDetailFacts'
 import type { WorkLogStore } from './workLogStore'
 
 /**
@@ -88,6 +89,11 @@ export type WorkLogDetail = Readonly<{
     paragraphs: readonly string[]
     triggerReason?: string
   }>
+  /**
+   * 子鼠那一单自己的事实（用户 2026-12-12 点头的抽屉原型）：方向、强度、失效条件、触发条件。
+   * 只在 `detail_ref.runId` 指向一次分析运行、且确实是市场状态的运行时有值——别的行不出现这个字段。
+   */
+  marketStateDetail?: import('./marketStateDetailFacts').MarketStateDetail
 }>
 
 export type WorkLogCompletenessMiss = 'object' | 'summary' | 'evidence'
@@ -452,10 +458,23 @@ export function createWorkLogReader(
      * 读不到就**不给这个字段**——殿据此整块不画，不是画一个空标题。
      */
     const analysisBody = analysisResolver?.(latest.detailRef)
+    /**
+     * 子鼠的触发条件与方向（同一台分析库、同一条 `runId` 指针）：读不到就不给字段，抽屉不画那一块。
+     */
+    const runId = latest.detailRef.runId
+    let marketStateDetail: import('./marketStateDetailFacts').MarketStateDetail | undefined
+    if (typeof runId === 'string' && runId !== '') {
+      try {
+        marketStateDetail = marketStateDetailOf(database, runId)
+      } catch {
+        marketStateDetail = undefined
+      }
+    }
     return Object.freeze({
       workKey, items, bodyState: 'ok',
       ...(body === undefined ? {} : { body }),
-      ...(analysisBody === undefined ? {} : { analysisBody })
+      ...(analysisBody === undefined ? {} : { analysisBody }),
+      ...(marketStateDetail === undefined ? {} : { marketStateDetail })
     })
   }
 

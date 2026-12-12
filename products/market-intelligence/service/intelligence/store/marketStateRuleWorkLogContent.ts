@@ -56,6 +56,13 @@ export function marketStateRuleWorkLogContent(
   return undefined
 }
 
+/** 规则键 → 腿名（BTC / ETH / 纳指…）；表外返回 `undefined`，调用方不画。 */
+export function marketStateLegOf(triggerRuleId: string | null | undefined): string | undefined {
+  if (typeof triggerRuleId !== 'string' || !triggerRuleId.startsWith('signal.market-state.')) return undefined
+  const ruleId = triggerRuleId.slice('signal.market-state.'.length)
+  return LEG_NAMES[ruleId.slice(ruleId.lastIndexOf('-') + 1)]
+}
+
 /** 区间突破：对象写哪一侧与越界幅度，摘要写现价与近三日区间两端。 */
 function rangeBreak(leg: string, values: Values): MarketStateRuleContent | undefined {
   const close = values.close
