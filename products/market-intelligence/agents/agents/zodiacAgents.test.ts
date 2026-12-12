@@ -325,8 +325,10 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('不许连续三段都这样')
     expect(write).toContain('单独成行只是排版')
     // 用户 2026-12-11：三套版面是写法档位、不是角色；白鳞是一问答候选，不建人。
-    // 用户 2026-12-11：四个写手做成真 bot（一帖一群的群成员必须是 bot），旧句「档位不是角色」已作废。
-    expect(write).toContain('三套写法与四个专职写手')
+    // 用户 2026-12-11：写手做成真 bot（一帖一群的群成员必须是 bot），旧句「档位不是角色」已作废。
+    // 2026-12-12 银鳞进来：五只写手，深评那本单列（一种写法＝一本技能＋一只小弟）。
+    expect(write).toContain('三套版面与五只专职写手')
+    expect(write).toContain('publish-deep-review')
     expect(write).toContain('白鳞 · 选题')
     expect(write).toContain('WRITER_ID_BY_STYLE')
     expect(write).toContain('不铺垫、不展开机制')
