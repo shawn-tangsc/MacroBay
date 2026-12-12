@@ -265,7 +265,8 @@ export const GROUP_NOTICE = [
   '本群只做这一单，材料见开场（单号／标题／原文／问题）。',
   '分工：白鳞出三个候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审 → 巳蛇自己发。',
   '写法按各自挂的技能，不要照抄素材里的「影响哪个市场／我的判断」结构。',
-  '干完自己那步就停，等下一棒叫你；缺数据或缺判断就在群里说「请把 <完整名> 拉进来」。'
+  '干完自己那步就停，等下一棒叫你；缺数据或缺判断就在群里说「请把 <完整名> 拉进来」。',
+  '每干完自己那步，本人用 post_to_group 把产物原文发进本群，并说一句「已交：<你交了什么>」；管理员只派活、不代你贴。'
 ].join('\n')
 
 export const NOTICE_REPLY_PREFIX = 'NOTICE:'
@@ -278,7 +279,6 @@ export function buildGroupNoticeRequestGoal(groupName: string, notice: string = 
   return [
     `请把群「${groupName}」的群公告设为下面这段，原样照设、不要改写、不要补充（群公告上限 ${GROUP_NOTICE_SOFT_LIMIT} 字内）：`,
     notice,
-    // 2026-12-12 真机：read_group_chat 读不到公告，误报「公告没设上」；能读回的是 list_bots。
     `设完用 list_bots 读回本群（返回里能看到群公告开头），确认第一句「${GROUP_NOTICE_FIRST_LINE}」读得到；`,
     `读得到只回一行：${NOTICE_REPLY_PREFIX}ok ${GROUP_NOTICE_FIRST_LINE}；`,
     `设定本身被拒（超长、没权限）只回一行：${NOTICE_REPLY_PREFIX}fail:<原因>；`,

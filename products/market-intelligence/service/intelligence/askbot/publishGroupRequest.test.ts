@@ -135,7 +135,9 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
     expect(GROUP_NOTICE).toContain('干完自己那步就停')
     expect(GROUP_NOTICE).not.toContain('delegate_work')
-    expect(GROUP_NOTICE).not.toContain('已交：')
+    // 2026-12-12 真机：群里全是管理员一个人转达。现在改成本人用 post_to_group 发言。
+    expect(GROUP_NOTICE).toContain('本人用 post_to_group 把产物原文发进本群')
+    expect(GROUP_NOTICE).toContain('管理员只派活、不代你贴')
     expect(kickoff).not.toContain('交接链')
     // 开场那一问自带派第一棒：发起人只认管理员（发完开场就站住是 2026-12-12 真机停链的原因）。
     expect(kickoff).toContain('立刻用 delegate_work 把第一棒派出去')
