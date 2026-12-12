@@ -30,6 +30,8 @@ export type HostRoomClient = Readonly<{
   createRoom(input: Readonly<{ name: string; members: readonly string[] }>): Promise<HostRoomResult<Readonly<{ roomId: string; name: string }>>>
   postMessage(input: Readonly<{ sessionId: string; text: string; requestId?: string }>): Promise<HostRoomResult<null>>
   progress(roomId: string): Promise<HostRoomResult<readonly HostRoomProgressEntry[]>>
+  /** 读宿主 state（自测取成员用；只读，不改任何东西）。 */
+  readState(): Promise<HostRoomResult<unknown>>
 }>
 
 type Session = Readonly<{ base: string; cookie: string | null }>
@@ -98,6 +100,9 @@ export function createHostRoomClient(deps: HostRoomDeps): HostRoomClient {
         text: input.text,
         ...(input.requestId === undefined ? {} : { requestId: input.requestId })
       }, () => null)
+    },
+    async readState() {
+      return post('state', {}, (value) => value)
     },
     async progress(roomId) {
       return post('room-progress', { roomId }, (value) => (Array.isArray(value) ? value : []).map((entry) => {

@@ -337,6 +337,8 @@ export const IpcChannels = {
   bypassEmbedRetry: 'platform:bypass-embed-retry',
   bypassEmbedStatus: 'platform:bypass-embed-status',
   bypassEmbedFocus: 'platform:bypass-embed-focus',
+  /** 殿里「测试群能力」按钮：建群→点名→等交接→回报（主进程跑，不经过渲染层拼流程）。 */
+  bypassEmbedGroupSelfTest: 'platform:bypass-embed-group-self-test',
   /** 花名册（DSH 角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
   bypassRolesList: 'platform:bypass-roles-list',
   bypassRolesPreviewReset: 'platform:bypass-roles-preview-reset',

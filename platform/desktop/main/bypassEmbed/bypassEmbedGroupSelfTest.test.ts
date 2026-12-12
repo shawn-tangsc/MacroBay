@@ -19,6 +19,7 @@ const makeClient = (options: { repliesAfter?: number; failCreate?: boolean } = {
       ? { ok: false, reason: 'create-room-refused: bot/invalid' }
       : { ok: true, value: { roomId: 'room-1', name: '测试' } },
     postMessage: async ({ text }) => { posts.push(text); return { ok: true, value: null } },
+    readState: async () => ({ ok: true, value: { bots: [] } }),
     progress: async (): Promise<HostRoomResult<readonly { callId: string; replies: readonly unknown[]; speaking: readonly string[] }[]>> => {
       polls += 1
       // 模拟成员推进：第 N 次轮询时群里已经有 N 条发言（第一个人回了、随后第二个人回了）。

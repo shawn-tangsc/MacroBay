@@ -3,7 +3,9 @@ import { Settings2 } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 
+import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisRunInFlight } from './analysisRunInFlight'
+import { HallGroupSelfTestButton } from './HallGroupSelfTestButton'
 import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
@@ -25,6 +27,7 @@ export function AnalysisDrawerHeaderActions({ timeline, text, onOpenFailures, on
   onOpenSettings: () => void
 }>): React.ReactElement {
   const inFlight = analysisRunInFlight(timeline)
+  const resolveProductKey = useProductTextKey()
   return <>
     <AnalysisRunTargetButton
       inFlight={inFlight}
@@ -33,6 +36,11 @@ export function AnalysisDrawerHeaderActions({ timeline, text, onOpenFailures, on
       size="small"
       text={text.runTarget}
       variant="text"
+    />
+    {/* 测试群能力（用户 2026-12-12）：紧跟「立即分析」，点了跑真实链路，结果写在自己右边。 */}
+    <HallGroupSelfTestButton
+      label={resolveProductKey('pages.intelligence.portal.dashboard.workLog.analysisTimeline.groupSelfTest')}
+      runningLabel={resolveProductKey('pages.intelligence.portal.dashboard.workLog.analysisTimeline.groupSelfTestRunning')}
     />
     <Button onClick={onOpenFailures} size="small" type="text">{text.failureList}</Button>
     <IconButton

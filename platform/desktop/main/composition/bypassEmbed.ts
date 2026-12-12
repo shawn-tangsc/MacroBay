@@ -17,6 +17,7 @@ import { productSkillsRootOf } from '../bypassEmbed/bypassEmbedProductSkills'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { dshProcessAccess } from '../dsh/dshProcessAccess'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
+import { createGroupSelfTestRunner } from '../bypassEmbed/createGroupSelfTestRunner'
 import {
   createBypassEmbedCredentialSource,
   type BypassEmbedProviderSummary
@@ -351,12 +352,11 @@ export function createBypassEmbedComposition(input: {
     syncPresets,
     startHost: () => { void process.start() },
     register: (ipcMain) => {
-      // 装配期先对齐一次（不依赖用户是否点过这个菜单：themeSource 只是把我们的设置如实告诉渲染层）。
       void themeSync.sync()
       input.onSettingsCommitted(() => {
         void themeSync.sync()
       })
-      registerBypassEmbedIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
+      registerBypassEmbedIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor, groupSelfTest: createGroupSelfTestRunner({ ensureRunning, fetchImpl: getPlatformFetch() }) })
       registerBypassRosterIpc(ipcMain, createBypassRosterIpcApi({
         dshHome,
         root: config.root,

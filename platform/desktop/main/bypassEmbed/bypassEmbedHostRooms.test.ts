@@ -68,6 +68,14 @@ describe('宿主房间客户端', () => {
     expect(await client.createRoom({ name: 'x', members: [] })).toEqual({ ok: false, reason: 'create-room-refused: bot/invalid' })
   })
 
+  it('读 state：state 端点，原样回', async () => {
+    const { calls, fetchImpl } = makeDeps([{ endpoint: 'state', response: () => okJson({ bots: [{ id: 'a', name: 'A' }] }) }])
+    const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:9000/' }), fetchImpl })
+    const result = await client.readState()
+    expect(result).toEqual({ ok: true, value: { bots: [{ id: 'a', name: 'A' }] } })
+    expect(calls[0]).toEqual({ endpoint: 'state', payload: {} })
+  })
+
   it('宿主没起来：回 child-not-running，不去发请求', async () => {
     const { calls, fetchImpl } = makeDeps([])
     const client = createHostRoomClient({ ensureChild: async () => ({ ok: false, detail: 'spawn failed' }), fetchImpl })
@@ -78,6 +86,6 @@ describe('宿主房间客户端', () => {
   it('只建不删：客户端没有 delete / disband 出口', async () => {
     const { fetchImpl } = makeDeps([])
     const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:9000/' }), fetchImpl })
-    expect(Object.keys(client).sort()).toEqual(['createRoom', 'postMessage', 'progress'])
+    expect(Object.keys(client).sort()).toEqual(['createRoom', 'postMessage', 'progress', 'readState'])
   })
 })
