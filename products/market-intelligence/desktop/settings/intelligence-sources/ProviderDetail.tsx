@@ -15,7 +15,6 @@ import { needsJob } from './SourceRows'
 import { ProviderSourceRow } from './ProviderSourceRow'
 import { useSourceRowTests } from './useSourceRowTests'
 import type { SourceRunOutcome } from './intelligenceSourceProfileEditor'
-import { TranslationPreferencesSection } from './TranslationPreferencesSection'
 import type { IntelligenceSourceProfile } from '../../../service/intelligence/schema/intelligenceSource'
 import { isNetworkConnectionFailure, testSourceConnection } from '../../shared/intelligenceSourceTest'
 import { openProxySettings } from '../../shared/navigation/productShellNavigation'
@@ -38,7 +37,7 @@ import { offersConnectionTest, PROVIDER_NOTICE_KEYS, type ProviderDetailLabels }
 export type { ProviderDetailLabels }
 export { offersConnectionTest }
 
-export function ProviderDetail({ labels, provider, onChanged, policy, showSourceDetails, translation, supportsRunNowById, onRunNow, onToggleSource, onDraftChange, surface, initialSourceId, sourceRowAction }: {
+export function ProviderDetail({ labels, provider, onChanged, policy, showSourceDetails, supportsRunNowById, onRunNow, onToggleSource, onDraftChange, surface, initialSourceId, sourceRowAction }: {
   labels: ProviderDetailLabels
   provider: ProviderView
   /** 目录声明的「平台允许立即运行」（`supportsRunNow`），按源给；日历 feed 不在目录里就没有这一项。 */
@@ -82,7 +81,6 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
     labels: CollectionPolicyLabels
     onChange: (sourceId: string, patch: Partial<IntelligenceSourceProfile>) => void
   }
-  translation?: Parameters<typeof TranslationPreferencesSection>[0]
   onChanged?: () => void
 }): React.ReactElement {
   /**
@@ -443,7 +441,6 @@ export function ProviderDetail({ labels, provider, onChanged, policy, showSource
     </div>
     {showSourceDetails ? <div className="source-provider-detail__details">
 
-      {translation ? <TranslationPreferencesSection {...translation} sourceIds={provider.sources.map((source) => source.sourceId)} /> : null}
     </div> : null}
   </section></ErrorBoundary>
 }

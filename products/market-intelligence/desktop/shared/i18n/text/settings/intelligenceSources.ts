@@ -721,42 +721,6 @@ export const intelligenceSourcesText = {
   actions: {
     save: '保存'
   },
-  translationPreferences: {
-    title: '翻译偏好',
-    loading: '正在读取翻译设置…',
-    loadFailed: '翻译设置读取失败，请重试。',
-    autoTranslateEnabled: '自动翻译',
-    targetLocale: '目标语言',
-    translationModel: '翻译模型',
-    translateTitle: '翻译标题',
-    translateSummary: '翻译摘要',
-    translateEvidenceExcerpt: '翻译证据摘录',
-    queueMissing: '翻译当前筛选结果',
-    saving: '保存中…',
-    saved: '已保存',
-    saveFailed: '保存失败，请重试。',
-    queueFailed: '翻译任务提交失败，请重试。',
-    queueQueued: '翻译任务已提交。',
-    followModelServiceDefault: '跟随模型服务默认',
-    defaultModelNotConfigured: '未设置默认翻译模型',
-    defaultModelUnavailable: '默认翻译模型当前不可用',
-    moduleStatus: '翻译任务',
-    pendingCount: '待处理',
-    failedCount: '失败',
-    translatedCount: '已翻译',
-    lastJobAt: '最近任务',
-    savedThisSession: '设置已保存',
-    joiner: ' · ',
-    labelSep: '：',
-    parenOpen: '（',
-    parenClose: '）',
-    modelPathSep: ' / ',
-    targetLocales: {
-      'follow-app': '跟随应用语言',
-      'zh-CN': '简体中文',
-      'en-US': 'English'
-    }
-  }
 },
   'en-US': {
   syncRun: {
@@ -1378,41 +1342,5 @@ export const intelligenceSourcesText = {
   actions: {
     save: 'Save'
   },
-  translationPreferences: {
-    title: 'Translation Preferences',
-    loading: 'Loading translation settings…',
-    loadFailed: 'Translation settings could not be read. Try again.',
-    autoTranslateEnabled: 'Auto translate',
-    targetLocale: 'Target locale',
-    translationModel: 'Translation model',
-    translateTitle: 'Translate titles',
-    translateSummary: 'Translate summaries',
-    translateEvidenceExcerpt: 'Translate evidence excerpts',
-    queueMissing: 'Translate current filter results',
-    saving: 'Saving…',
-    saved: 'Saved',
-    saveFailed: 'Save failed. Try again.',
-    queueFailed: 'Failed to queue translation job.',
-    queueQueued: 'Translation job queued.',
-    followModelServiceDefault: 'Follow model-service default',
-    defaultModelNotConfigured: 'No default translation model configured',
-    defaultModelUnavailable: 'Default translation model is unavailable',
-    moduleStatus: 'Translation jobs',
-    pendingCount: 'Pending',
-    failedCount: 'Failed',
-    translatedCount: 'Translated',
-    lastJobAt: 'Last job',
-    savedThisSession: 'Settings saved',
-    joiner: ' · ',
-    labelSep: ': ',
-    parenOpen: ' (',
-    parenClose: ')',
-    modelPathSep: ' / ',
-    targetLocales: {
-      'follow-app': 'Follow app language',
-      'zh-CN': 'Chinese (Simplified)',
-      'en-US': 'English'
-    }
-  }
 }
 } as const

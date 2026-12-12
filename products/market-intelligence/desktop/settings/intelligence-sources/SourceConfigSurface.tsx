@@ -79,7 +79,6 @@ export type SourceConfigSurfaceProps = {
   onTestSource?: (sourceId: string) => Promise<void>
   /** 草稿状态（只报有没有）。 */
   onDraftChange?: (dirty: boolean) => void
-  translation?: Parameters<typeof ProviderDetail>[0]['translation']
   onChanged?: () => void
   showSourceDetails?: boolean
   /** 某个**源项**自己的行内动作（BLS 的「导入 ICS」）；见 `ProviderDetail.sourceRowAction`。 */
@@ -148,7 +147,6 @@ export function SourceConfigSurface(props: SourceConfigSurfaceProps): React.Reac
     {...(onToggleSource === undefined ? {} : { onToggleSource })}
     {...(onRunNow === undefined ? {} : { onRunNow })}
     {...(props.onDraftChange === undefined ? {} : { onDraftChange: props.onDraftChange })}
-    {...(props.translation === undefined ? {} : { translation: props.translation })}
     {...(props.onChanged === undefined ? {} : { onChanged: props.onChanged })}
     showSourceDetails={props.showSourceDetails ?? true}
     {...(props.sourceRowAction === undefined ? {} : { sourceRowAction: props.sourceRowAction })}

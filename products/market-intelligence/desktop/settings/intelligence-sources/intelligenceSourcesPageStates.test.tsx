@@ -6,10 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import IntelligenceSourcesSettingsSection from './index'
 import { useIntelligenceSourcesSettings } from './useIntelligenceSourcesSettings'
-import { useIntelligenceTranslationSettings } from './useIntelligenceTranslationSettings'
 
 vi.mock('./useIntelligenceSourcesSettings', () => ({ useIntelligenceSourcesSettings: vi.fn() }))
-vi.mock('./useIntelligenceTranslationSettings', () => ({ useIntelligenceTranslationSettings: vi.fn() }))
 
 /**
  * 这一页在「还没读到」时不许画成别的样子。
@@ -94,19 +92,6 @@ function button(dom: HTMLElement, label: string): HTMLButtonElement {
 
 beforeEach(() => {
   reload.mockReset()
-  vi.mocked(useIntelligenceTranslationSettings).mockReturnValue({
-    settings: undefined,
-    loading: false,
-    moduleStatus: undefined,
-    modelProviders: [],
-    saving: false,
-    savedThisSession: false,
-    queuing: false,
-    notice: null,
-    errorMessage: null,
-    updateSettings: vi.fn(),
-    queueMissing: vi.fn()
-  } as never)
 })
 
 afterEach(async () => {

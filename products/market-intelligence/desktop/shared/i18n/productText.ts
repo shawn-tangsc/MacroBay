@@ -772,14 +772,14 @@ mi: miText['zh-CN'],
                 status: '状态',
                 policy: '采集策略',
                 translation: '翻译偏好',
-                sentimentScoring: '情绪评分'
+                sentimentScoring: '判定模型'
               },
               rows: {
                 enabled: '启用',
                 capabilities: '能力与凭据',
                 policyNote: '采集由谁负责',
                 sentimentModel: '用哪个模型',
-                sentimentModelSwitch: '用模型判断情绪',
+                sentimentModelSwitch: '用模型做判定',
                 analysisSwitch: '是否分析',
                 analysisModel: '分析用哪个模型',
                 publishAt: '生成时刻',
@@ -3156,14 +3156,14 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 status: 'Status',
                 policy: 'Collection policy',
                 translation: 'Translation preferences',
-                sentimentScoring: 'Sentiment scoring'
+                sentimentScoring: 'Judgment model'
               },
               rows: {
                 enabled: 'Enable',
                 capabilities: 'Capabilities and credentials',
                 policyNote: 'Who runs collection',
                 sentimentModel: 'Which model',
-                sentimentModelSwitch: 'Use a model to judge sentiment',
+                sentimentModelSwitch: 'Use a model for judgment',
                 analysisSwitch: 'Analysis',
                 analysisModel: 'Analysis model',
                 publishAt: 'Generation time',
