@@ -39,6 +39,7 @@ const card = (overrides: Partial<SentimentOptionsCardResult> = {}): SentimentOpt
       { day: PREVIOUS_DAY, observedAt: dayInstant(PREVIOUS_DAY), riskReversal: 100 }
     ]
   },
+  vix: { state: 'empty' },
   ...overrides
 })
 

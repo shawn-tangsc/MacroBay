@@ -20,7 +20,8 @@ describe('querySentimentOptionsCard', () => {
         windowDays: input.windowDays,
         timeZone: input.timeZone,
         fearGreed: { state: 'unavailable', failureCode: 'fear-greed-query-unavailable' },
-        optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' }
+        optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
+        vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' }
       })
     }
   })
@@ -121,6 +122,49 @@ describe('querySentimentOptionsCard', () => {
     expect(wide.optionSkew.direction).toEqual({ kind: 'steeper' })
     expect(narrow.optionSkew.direction).toEqual({ kind: 'steeper' })
     expect(wide.optionSkew.points.length).toBe(10)
+  })
+})
+
+describe('the VIX series on the same card', () => {
+  const opening = { asOf, timeZone: 'Asia/Shanghai', windowDays: 30 as const, pipeline: pipeline({}) }
+
+  it('is unavailable when no reader is wired, and never a zero-filled series', () => {
+    expect(querySentimentOptionsCard(opening).vix).toEqual({ state: 'unavailable', failureCode: 'vix-query-unavailable' })
+  })
+
+  it('reads every stored day inside the window, newest first, one point per day', () => {
+    const result = querySentimentOptionsCard({
+      ...opening,
+      readVixRecent: () => [
+        { atMs: Date.UTC(2026, 10, 20), value: 26.23 },
+        { atMs: Date.UTC(2026, 10, 19), value: 20.73 },
+        { atMs: Date.UTC(2026, 10, 19), value: 99 },          // 同一天的第二行不覆盖第一行
+        { atMs: Date.UTC(2026, 9, 1), value: 12 }              // 窗口外，卡片不问
+      ]
+    })
+    expect(result.vix).toEqual({
+      state: 'available', unit: 'index', latestDay: '2026-11-20',
+      readings: [{ day: '2026-11-20', value: 26.23 }, { day: '2026-11-19', value: 20.73 }]
+    })
+  })
+
+  it('separates "no day in the window" from "read failed"', () => {
+    expect(querySentimentOptionsCard({ ...opening, readVixRecent: () => [] }).vix).toEqual({ state: 'empty' })
+    expect(querySentimentOptionsCard({
+      ...opening,
+      readVixRecent: () => { throw new Error('disk') }
+    }).vix).toEqual({ state: 'unavailable', failureCode: 'vix-query-unavailable' })
+  })
+
+  it('drops a row that is not a usable reading instead of guessing a day', () => {
+    const result = querySentimentOptionsCard({
+      ...opening,
+      readVixRecent: () => [{ atMs: Number.NaN, value: 20 }, { atMs: Date.UTC(2026, 10, 18), value: 19.08 }]
+    })
+    expect(result.vix).toEqual({
+      state: 'available', unit: 'index', latestDay: '2026-11-18',
+      readings: [{ day: '2026-11-18', value: 19.08 }]
+    })
   })
 })
 

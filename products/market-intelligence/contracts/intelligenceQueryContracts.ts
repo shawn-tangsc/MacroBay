@@ -363,6 +363,8 @@ export type OptionSkewDirection =
   | { kind: 'steeper' | 'flatter' | 'flat' }
   | { kind: 'unknown'; reason: 'insufficient' | 'stale' | 'discontinuous' }
 
+export type { SentimentOptionsCardResult, VixCardSection, VixSeriesPoint } from './intelligenceSentimentOptionsContracts'
+
 export type FearGreedSeriesPoint = {
   day: string
   observedAt: string
@@ -425,11 +427,3 @@ export type OptionSkewCardSection =
       failureCode: 'option-skew-collect-unavailable'
       cause: 'connection-unavailable' | 'upstream-http-error'
     }
-
-export type SentimentOptionsCardResult = {
-  asOf: string
-  windowDays: SentimentOptionsWindowDays
-  timeZone: string
-  fearGreed: FearGreedCardSection
-  optionSkew: OptionSkewCardSection
-}

@@ -5,7 +5,9 @@ import {
   type OptionSkewCardSection,
   type OptionSkewSeriesPoint,
   type SentimentOptionsCardQueryInput,
-  type SentimentOptionsCardResult
+  type SentimentOptionsCardResult,
+  type VixCardSection,
+  type VixSeriesPoint
 } from '../../../contracts/intelligenceQueryContracts'
 import { marketPulsePolicy } from '../../../contracts/marketPulse'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
@@ -44,6 +46,11 @@ export type SentimentOptionsCardQueryDependencies = {
   readOptionSkew?: () => OptionSkewStoreRead
   /** Defaults to the product catalog. Injectable so tests can exercise the live path. */
   readSkewReadiness?: () => string | undefined
+  /**
+   * VIX 的日频读数（宏观市场存储的 `recent('vix', n)`，新的在前）。缺席＝还没接上，
+   * 卡片读成 `unavailable`，不是「没有数据」。
+   */
+  readVixRecent?: () => readonly Readonly<{ atMs: number; value: number }>[]
 }
 
 export function querySentimentOptionsCard(
@@ -55,15 +62,49 @@ export function querySentimentOptionsCard(
     return {
       ...base,
       fearGreed: { state: 'unavailable', failureCode: 'fear-greed-query-unavailable' },
-      optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' }
+      optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
+      vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' }
     }
   }
 
   return {
     ...base,
     fearGreed: fearGreedSection(input),
-    optionSkew: optionSkewSection(input)
+    optionSkew: optionSkewSection(input),
+    vix: vixSection(input)
   }
+}
+
+/**
+ * VIX 那一段：只读，把宏观库的「最近 N 行」裁到本卡窗口里。
+ *
+ * 三条边界：
+ * - 读不到（没接上 / 读库抛错）→ `unavailable`；窗口内一行都没有 → `empty`。两态不合并。
+ * - 一天一个点：同一天出现多行时只留第一行（`recent` 已是新的在前），不取平均、不插值。
+ * - 周末与假日没有行就是没有：不补前一日，`latestDay` 取真实观测日。
+ */
+function vixSection(input: SentimentOptionsCardQueryInput & SentimentOptionsCardQueryDependencies): VixCardSection {
+  if (input.readVixRecent === undefined) return { state: 'unavailable', failureCode: 'vix-query-unavailable' }
+  let rows: readonly Readonly<{ atMs: number; value: number }>[]
+  try {
+    rows = input.readVixRecent()
+  } catch {
+    return { state: 'unavailable', failureCode: 'vix-query-unavailable' }
+  }
+  const lowerBound = windowStartDay(input.asOf, input.windowDays)
+  const upperBound = utcDayLabel(input.asOf)
+  const seen = new Set<string>()
+  const readings: VixSeriesPoint[] = []
+  for (const row of rows) {
+    if (!Number.isFinite(row.atMs) || !Number.isFinite(row.value)) continue
+    const day = utcDayLabel(new Date(row.atMs).toISOString())
+    if (day < lowerBound || day > upperBound || seen.has(day)) continue
+    seen.add(day)
+    readings.push({ day, value: row.value })
+  }
+  if (readings.length === 0) return { state: 'empty' }
+  readings.sort((left, right) => (left.day < right.day ? 1 : left.day > right.day ? -1 : 0))
+  return { state: 'available', unit: 'index', latestDay: readings[0]!.day, readings }
 }
 
 function fearGreedSection(input: SentimentOptionsCardQueryInput & SentimentOptionsCardQueryDependencies): FearGreedCardSection {

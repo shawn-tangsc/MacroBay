@@ -314,6 +314,8 @@ export function getIntelligenceModule(
     })
     /* 名字在这里解构出来：表面与启动链引用一个字没改。 */
     const { archiveService, replayService, publicQueryService, marketAnalysisRuntime, sourcesService, modelNetworkReadiness } = runtimes
+    /* VIX 那条线的只读读取器（用户 2026-12-13）：宏观库日频 series 最近 60 天，卡片自己按窗口裁。 */
+    publicQueryService.setVixRecentReader(() => [...macroMarketStore.series('vix', Date.now() - 60 * 86_400_000, Date.now())].reverse())
     const manualMacroReads = createManualMacroReadsFor({ runtime: marketAnalysisRuntime, now: () => new Date().toISOString(), idFactory: () => randomUUID(),
       queryMacroRatesSnapshot: () => publicQueryService.queryMacroRatesSnapshot(),
       queryPolicyPath: (asOf: string) => publicQueryService.queryPolicyPath({ asOf }) })

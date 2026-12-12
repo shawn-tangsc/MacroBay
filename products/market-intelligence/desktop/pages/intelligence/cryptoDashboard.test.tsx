@@ -1018,7 +1018,8 @@ function sentimentOptionsClient(result: FearGreedSnapshot = { state: 'empty' as 
   return {
     query: async (input) => ({
       asOf: input.asOf, windowDays: 30, timeZone: input.timeZone,
-      fearGreed: toCardFearGreed(result), optionSkew: { state: 'not-connected' }
+      fearGreed: toCardFearGreed(result), optionSkew: { state: 'not-connected' },
+      vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' }
     })
   }
 }

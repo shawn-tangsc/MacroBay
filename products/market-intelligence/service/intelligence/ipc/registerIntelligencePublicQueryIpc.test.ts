@@ -66,7 +66,8 @@ const mockPublicQueryService = {
   querySentimentOptionsCard: vi.fn(async (): Promise<unknown> => ({
     asOf: '2026-08-06T12:00:00.000Z', windowDays: 30, timeZone: 'Asia/Shanghai',
     fearGreed: { state: 'empty' },
-    optionSkew: { state: 'not-connected' }
+    optionSkew: { state: 'not-connected' },
+    vix: { state: 'empty' }
   })),
   queryCapitalConditionsSnapshot: vi.fn(async (): Promise<unknown> => ({
     state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
@@ -150,7 +151,8 @@ describe('registerIntelligencePublicQueryIpc', () => {
     })).resolves.toEqual({
       asOf: '2026-08-06T12:00:00.000Z', windowDays: 30, timeZone: 'Asia/Shanghai',
       fearGreed: { state: 'empty' },
-      optionSkew: { state: 'not-connected' }
+      optionSkew: { state: 'not-connected' },
+      vix: { state: 'empty' }
     })
   })
 
@@ -166,7 +168,8 @@ describe('registerIntelligencePublicQueryIpc', () => {
         daysAgo: 0, stale: false, seriesStart: '2026-08-06',
         points: [{ day: '2026-08-06', observedAt: '2026-08-06T10:00:00.000Z', score: 22, bucket: 'extreme-fear' }]
       },
-      optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' }
+      optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
+      vix: { state: 'empty' }
     }
     registerIntelligencePublicQueryIpc(
       (_productId, method, handler) => handlers.set(method, handler),

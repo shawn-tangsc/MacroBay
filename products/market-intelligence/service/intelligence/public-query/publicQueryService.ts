@@ -232,6 +232,8 @@ export type MarketIntelligencePublicQueryService = {
    * collect failure rather than as an empty series.
    */
   setOptionSkewReader: (reader: (() => OptionSkewStoreRead) | undefined) => void
+  /** VIX 的最近 N 行日读数（新的在前）。缺席＝还没接上，卡片读成 unavailable。 */
+  setVixRecentReader: (reader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined) => void
 }
 
 type MacroEconomicCalendarQuery = {
@@ -286,6 +288,7 @@ export function createMarketIntelligencePublicQueryService(
   let macroHistoryAsOfQuery: Pick<MacroHistoryAsOfQuery, 'read' | 'readDailyCloses'> | undefined
   let policyPathContextQuery: { read: (input: { asOf: string }) => Promise<PolicyPathContextRead> } | undefined
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
+  let vixRecentReader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined
 
   const service = {
     querySentimentSnapshot: (queryInput) =>
@@ -401,7 +404,8 @@ export function createMarketIntelligencePublicQueryService(
     querySentimentOptionsCard: async (queryInput) => querySentimentOptionsCard({
       ...queryInput,
       pipeline: input.pipeline,
-      ...(optionSkewReader === undefined ? {} : { readOptionSkew: optionSkewReader })
+      ...(optionSkewReader === undefined ? {} : { readOptionSkew: optionSkewReader }),
+      ...(vixRecentReader === undefined ? {} : { readVixRecent: vixRecentReader })
     }),
     queryFundingRateHistory: async (queryInput) => input.fundingRateHistoryStore
       ? queryFundingRateHistoryAsync({ ...queryInput, store: input.fundingRateHistoryStore })
@@ -524,6 +528,10 @@ export function createMarketIntelligencePublicQueryService(
     },
     setOptionSkewReader(reader) {
       optionSkewReader = reader
+    },
+    /** VIX 日频读数（宏观市场存储的最近 N 行）。晚绑定：存储在本服务之后才建好。 */
+    setVixRecentReader(reader) {
+      vixRecentReader = reader
     }
   } as MarketIntelligencePublicQueryService
 

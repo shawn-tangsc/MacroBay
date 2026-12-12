@@ -687,6 +687,7 @@ describe('market analysis data-access matrix', () => {
     const skewCard = {
       asOf: AS_OF, windowDays: 30 as const, timeZone: 'UTC',
       fearGreed: { state: 'empty' as const },
+      vix: { state: 'empty' as const },
       optionSkew: {
         state: 'available' as const,
         latest: { riskReversal: 105, observedAt: AS_OF, tenorDays: 30 as const, putIv25: 60, callIv25: 55, expiries: ['2026-12-25', '2026-12-26'] as const },
