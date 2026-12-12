@@ -104,6 +104,34 @@ describe('四轮问答执行器', () => {
     expect(outcome.body.outlook.mechanism).not.toContain('；')
   })
 
+  /**
+   * 真样本夹具（Chief 2026-12-12 指派）：那条真库判读（`mi-ar-0b21185d`）的
+   * 作废句是「…这个判断就不成立。」，早先它被拼进 `mechanism`，详情页的「传导」就会带上
+   * 「不成立」。这里用它逐字跑一遍：传导只留第 3 问那一句，作废句只进 `invalidationText`。
+   */
+  it('keeps the real invalidation sentence out of the transmission cell', async () => {
+    const realTransmission = '影响 ETH 现货的成交与申赎通道：FETH 这类产品连续赎回时，授权参与者会卖出底层 ETH 并调整对冲敞口；这种影响反映在日频资金流上，当天收盘到次日披露就能看到。'
+    // 真库原句（`outlook.mechanism` 拆分前把它和方向一起塞在同一格）。
+    const realInvalidation = '下一个交易日 ETH 现货 ETF 合计净流转正，或者富达 FETH 恢复净申购并盖过赎回；又或者发行商披露，这批赎回属于单一客户换仓而非持续撤资。出现以上任一情况，这个判断就不成立。'
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      const text = question.includes('发生了什么') ? '灰度以太坊迷你信托单日净流出 290 万美元。'
+        : question.includes('印证') ? 'A：印证，价格没跟着涨'
+          : question.includes('影响哪个资产') ? realTransmission
+            : question.includes('这个判断就不成立') ? realInvalidation
+              : question.includes('值不值得转成深评') ? '否'
+                : 'ETH 现货持有者'
+      return { ok: true as const, text }
+    })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-real-1', snapshot, invokeText, language: 'zh-CN' })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.body.outlook.mechanism).toContain('影响 ETH 现货的成交与申赎通道')
+    for (const word of ['不成立', '失效', '作废']) expect(outcome.body.outlook.mechanism).not.toContain(word)
+    expect(outcome.body.outlook.mechanism).not.toContain(realInvalidation)
+    expect(outcome.body.outlook.invalidationText).toContain('这个判断就不成立')
+  })
+
   it('fails only when the model answered nothing — never because it is not JSON', async () => {
     const failing = vi.fn(async () => ({ ok: false as const, errorCode: 'timeout' }))
     const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot, invokeText: failing, language: 'zh-CN' })
