@@ -151,7 +151,12 @@ describe('发稿单抽屉内容：版式', () => {
     expect(el.querySelectorAll('.post-run__demo-pick').length).toBe(0)
     expect(el.querySelector('.post-run__byline-name')).toBeNull()
     expect(el.querySelector('.post-run__avatar')).toBeNull()
-    expect(el.querySelector('.post-run__send')).not.toBeNull()
+    const publish = el.querySelector<HTMLButtonElement>('.post-run__publish')
+    expect(publish?.textContent).toBe('发布')
+    expect(publish?.disabled).toBe(true)
+    expect(publish?.getAttribute('title')).toBe('发布动作还没接入')
+    // 「已发送」整颗删掉（投递信息在下面的分组里看）。
+    expect(el.textContent ?? '').not.toContain('已发送')
     // 复制只有一颗，在标题行里；同一屏不许两个复制。
     const copies = [...el.querySelectorAll('button')]
       .filter((button) => (button.getAttribute('aria-label') ?? '').includes('复制'))
@@ -176,10 +181,9 @@ describe('发稿单抽屉内容：版式', () => {
     expect(all).toContain('审稿不过')
   })
 
-  it('进行中：不能是「已发送」，按钮禁用', () => {
+  it('进行中：发布按钮仍是禁用态（动作没接），屏上没有「已发送」', () => {
     const el = renderBody({ detail: detailOf('running'), resolveText: t, demo: 'run' })
-    const send = el.querySelector<HTMLButtonElement>('.post-run__send')
-    expect(send?.textContent).toBe('未发送')
-    expect(send?.disabled).toBe(true)
+    expect(el.querySelector<HTMLButtonElement>('.post-run__publish')?.disabled).toBe(true)
+    expect(el.textContent ?? '').not.toContain('已发送')
   })
 })

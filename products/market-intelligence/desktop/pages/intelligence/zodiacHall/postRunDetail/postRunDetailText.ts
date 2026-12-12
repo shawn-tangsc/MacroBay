@@ -1,4 +1,4 @@
-import type { PostRunPhoneState, PostRunSendState } from './PostRunByline'
+import type { PhoneState, SendState } from './postRunDetailModel'
 
 /**
  * 发稿详情抽屉的**文案键**（2026-12-12）：句子的真身在
@@ -21,7 +21,7 @@ export const POST_RUN_TEXT = Object.freeze({
     run: `${BASE}.outcome.run`,
     partial: `${BASE}.outcome.partial`
   }),
-  send: Object.freeze<Record<PostRunSendState, string>>({
+  send: Object.freeze<Record<SendState, string>>({
     sent: `${BASE}.send.sent`,
     failed: `${BASE}.send.failed`,
     unconfirmed: `${BASE}.send.unconfirmed`,
@@ -30,6 +30,9 @@ export const POST_RUN_TEXT = Object.freeze({
   }),
   /** 「已发送」那颗**动作钮**的三种词：它不是状态药丸（状态词在下面的状态条里）。 */
   action: Object.freeze({
+    /** 标题行最右的「发布」：动作未接，先禁用并说明原因（2026-12-12 用户）。 */
+    publish: `${BASE}.action.publish`,
+    publishHint: `${BASE}.action.publishHint`,
     copy: `${BASE}.action.copy`,
     copied: `${BASE}.action.copied`,
     copyFailed: `${BASE}.action.copyFailed`,
@@ -46,7 +49,7 @@ export const POST_RUN_TEXT = Object.freeze({
       retry: `${BASE}.action.delivery.retry`
     })
   }),
-  phone: Object.freeze<Record<PostRunPhoneState, string>>({
+  phone: Object.freeze<Record<PhoneState, string>>({
     ok: `${BASE}.phone.ok`,
     unconfirmed: `${BASE}.phone.unconfirmed`,
     none: `${BASE}.phone.none`
@@ -111,7 +114,7 @@ export const POST_RUN_TEXT = Object.freeze({
 })
 
 /** 投递结果 → 动作钮那三个词：已发送 / 未发送 / 结果不明。 */
-export function sendActionKey(send: PostRunSendState): string {
+export function sendActionKey(send: SendState): string {
   if (send === 'sent') return POST_RUN_TEXT.action.sent
   if (send === 'unconfirmed') return POST_RUN_TEXT.action.unconfirmed
   return POST_RUN_TEXT.action.pending

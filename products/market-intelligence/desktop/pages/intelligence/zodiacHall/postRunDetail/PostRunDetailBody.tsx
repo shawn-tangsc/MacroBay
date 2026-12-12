@@ -1,3 +1,4 @@
+import { Button } from 'antd'
 import { useEffect, useMemo, useState, type ReactElement } from 'react'
 
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -9,7 +10,6 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import type { PostRunSource } from '../../../../../contracts/postRunSource'
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
 import { createWorkLogClient } from '../../../../shared/ipc/workLogClient'
-import { PostRunByline } from './PostRunByline'
 import { PostRunCopyButton } from './PostRunCopy'
 import { buildPostRunDetail, type PostRunDetail, type PostRunOutcome } from './postRunDetailModel'
 import { POST_RUN_TEXT } from './postRunDetailText'
@@ -90,28 +90,15 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
       ) : null}
 
       <section className="post-run__post">
-        <PostRunByline
-          publisherKey={detail.publisherKey}
-          post={detail.post}
-          send={detail.send}
-          phone={detail.phone}
-          running={detail.outcome === 'run'}
-          deliver={{
-            channel: channel.state === 'recorded' ? channel.value : null,
-            atIso: at.state === 'recorded' ? at.value : null,
-            retry: retry.state === 'recorded' ? retry.value : null
-          }}
-          showIdentity={false}
-          showCopy={false}
-          resolveText={text}
-          timeOf={timeOf}
-        />
         {detail.post === null ? null : (
           <>
-            {/* 标题行最右：现在是「复制」一颗；「发布」这颗的位置留在这里（动作未开，不放假按钮）。 */}
+            {/* 标题行最右：发布（动作未接，先禁用）＋复制（2026-12-12 用户定）。 */}
             <div className="post-run__title-row">
               <h2 className="post-run__post-title">{detail.post.title}</h2>
               <span className="post-run__title-actions">
+                <Button size="small" autoInsertSpace={false} className="post-run__publish" disabled title={text(POST_RUN_TEXT.action.publishHint)}>
+                  {text(POST_RUN_TEXT.action.publish)}
+                </Button>
                 <PostRunCopyButton post={detail.post} resolveText={text} />
               </span>
             </div>

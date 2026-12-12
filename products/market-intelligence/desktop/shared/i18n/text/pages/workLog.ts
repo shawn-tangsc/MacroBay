@@ -93,6 +93,8 @@ export const workLogText = {
         outcome: { ok: '成稿成功', fail: '成稿未成', run: '进行中', partial: '成稿成功' },
         send: { sent: '已发出', failed: '发送失败', unconfirmed: '无回执', nochannel: '无可用频道', none: '未投递' },
         action: {
+          publish: '发布',
+          publishHint: '发布动作还没接入',
           copy: '复制帖子文本', copied: '已复制', copyFailed: '复制失败',
           sent: '已发送', pending: '未发送', unconfirmed: '结果不明',
           sendHint: { nochannel: '无可用频道', notyet: '还没走到投递' },
@@ -249,6 +251,8 @@ export const workLogText = {
         outcome: { ok: 'Draft ready', fail: 'Draft failed', run: 'Running', partial: 'Draft ready' },
         send: { sent: 'Sent', failed: 'Send failed', unconfirmed: 'No receipt', nochannel: 'No channel', none: 'Not sent' },
         action: {
+          publish: 'Publish',
+          publishHint: 'Publish action is not wired yet',
           copy: 'Copy post text', copied: 'Copied', copyFailed: 'Copy failed',
           sent: 'Sent', pending: 'Not sent', unconfirmed: 'Unconfirmed',
           sendHint: { nochannel: 'No channel available', notyet: 'Not delivered yet' },
