@@ -114,6 +114,22 @@ describe('DSH 调用端口', () => {
     expect(order).toEqual(['start:A', 'posted:A', 'start:B', 'posted:B'])
   })
 
+  it('does not forward allowedTools to the host bridge（DSH 没有 per-run 工具策略）', async () => {
+    const postMessage = vi.fn(async (_input: Record<string, unknown>) => ({
+      status: 200, runId: 'run-1', replayed: false,
+      snapshot: run({ status: 'completed', output: { text: 'ok' } })
+    }))
+    const port = createDshInvocationPort({ transport: transport({ postMessage }) })
+
+    await port.invoke({
+      botId: 'zodiac-monkey', idempotencyKey: 'k', text: 'x', timeoutMs: 1_000,
+      allowedTools: ['web_fetch', 'web_search']
+    })
+
+    // 端口收了名单只是为了调用方类型兼容；桥的 send 只认 sessionId/text/requestId。
+    expect(postMessage.mock.calls[0]?.[0] ?? {}).not.toHaveProperty('allowedTools')
+  })
+
   it('fires the watchdog only after the idle window, and probes the run view before giving up', async () => {
     let clock = 0
     const readRun = vi.fn(async () => run({ status: 'running' }))

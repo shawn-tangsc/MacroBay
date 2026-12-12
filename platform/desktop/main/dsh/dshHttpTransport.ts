@@ -391,6 +391,8 @@ export function createDshHttpTransport(input: Readonly<{
       const baselineSeq = maxSeqOf(botTextsOf(baseline.value))
       chats.set(botId, { baselineCount, baselineSeq, stablePolls: 0, lastMaxSeq: baselineSeq })
       // `sessionId` 是 startFreshPart 之后的那条新 part；缺省仍发到 bot 的当前前台 part。
+      // send 只接受这三样：SESSION / TEXT / REQUEST-ID。**不要加 allowedTools**：DSH 的 prompt
+      // 契约没有工具字段（`SessionPromptRequest` 只有这四件事），工具集按 bot 预设/能力定。
       const sent = await post('send', { sessionId: sessionId ?? botId, text, requestId: idempotencyKey })
       if (!sent.ok) {
         const code = sent.code === 'dsh-hop-timeout' ? 'dsh-send-timeout' : (sent.code ?? 'dsh-send-failed')

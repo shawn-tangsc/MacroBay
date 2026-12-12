@@ -98,10 +98,14 @@ export type DshInvocationPort = Readonly<{
     /** 让 DSH 服务端等这么久再回（200 终态）；不给就是异步排队（202）。 */
     waitSeconds?: number
     /**
-     * 这次调用允许这条会话自动放行的工具（缺省＝不传，既有运行一字不变）。
+     * 这条分析档希望放行的工具名单。**它不会到达 DSH**（2026-12-12 核实）：
      *
-     * 不传＝沿用该 bot 自己那套；传了＝**只给这些**，名单里没有的工具不该被自动放行。
-     * 用途：让「哪些分析档能联网」成为仓内可审、可回归的一行，而不是仓外 bot profile 的状态。
+     * - DSH 0.2.2-rc.5 的 prompt 契约 `SessionPromptRequest` 只有
+     *   `requestId / sessionId / mode / content / clientTimeZone`，没有工具字段；
+     * - ds-bot 的 `send` 只把 `sessionId / text / requestId`（及图片/文件）转给 prompt；
+     * - 工具集在**会话/agent** 层由 bot 预设与能力决定，不能按一次运行收窄。
+     *
+     * 保留这个字段只为调用方类型兼容，**不要**把它塞进 send payload——那是一个假承诺。
      */
     allowedTools?: readonly string[]
     signal?: AbortSignal

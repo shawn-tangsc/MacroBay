@@ -48,6 +48,8 @@ describe('DSH host 桥传输层', () => {
     }
     expect(calls.map((call) => call.endpoint)).toEqual(['chat', 'send'])
     expect(calls[1]!.payload).toMatchObject({ sessionId: 'session-abc', text: '在吗', requestId: 'k-1' })
+    // 守卫：send 只许这三样。DSH 没有 per-run 工具策略，塞 allowedTools 是假承诺（2026-12-12）。
+    expect(Object.keys(calls[1]!.payload).sort()).toEqual(['requestId', 'sessionId', 'text'])
   })
 
   it('uses the documented fallback completion: new bot text plus two quiet polls', async () => {
