@@ -5,6 +5,7 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import { createPublishBoardStore, type PublishBoardStore } from '../store/publishBoardStore'
 import type { WorkLogStore } from '../store/workLogStore'
+import { createPostRunSourceReader, setPostRunSourceReader } from './postRunSource'
 import { createPostWorkflow } from './postWorkflow'
 import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/composition/updateWorkStatusTool'
@@ -84,4 +85,6 @@ export function wirePostWorkflow(input: Readonly<{
     ...(board === undefined ? {} : { board }),
     ...(input.registerTaskGroup === undefined ? {} : { registerTaskGroup: input.registerTaskGroup })
   }))
+  // 只读那一半登记在这里（殿抽屉读正文／留痕／投递尝试）：IPC 那边按 `workLog.postRunSource` 取。
+  setPostRunSourceReader(board === undefined ? undefined : createPostRunSourceReader(board))
 }

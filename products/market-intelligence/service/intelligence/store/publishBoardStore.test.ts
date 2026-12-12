@@ -205,3 +205,26 @@ describe('发帖看板存储', () => {
     expect(store.attemptsByJudgment('抗量子是机构入场券')).toHaveLength(2)
   })
 })
+
+describe('attemptsOf：这一单（这一版）的投递尝试（抽屉「发布与投递」读它）', () => {
+  it('只回这一单的、按时刻升序；另一单的尝试不混进来', () => {
+    const { database, store } = seeded()
+    store.createPost({ id: 'post-1', originKind: 'news', originRef: 'item-1', now: 1_000 })
+    store.createPost({ id: 'post-2', originKind: 'news', originRef: 'item-2', now: 1_000 })
+    store.appendVersion({ postId: 'post-1', version: 1, ...draftWithNothingToItsName })
+    store.appendVersion({ postId: 'post-2', version: 1, ...draftWithNothingToItsName })
+    const insert = database.prepare(
+      `insert into publish_delivery_attempt (post_id, version, channel_id, attempt_no, at, result, external_message_id)
+       values (?, ?, ?, ?, ?, ?, ?)`
+    )
+    insert.run('post-1', 1, 'tg-1', 2, 20, 'sent', '8841')
+    insert.run('post-1', 1, 'tg-1', 1, 10, 'failed', null)
+    insert.run('post-2', 1, 'tg-1', 1, 30, 'sent', '9999')
+
+    const attempts = store.attemptsOf('post-1', 1)
+    expect(attempts.map((row) => [row.attemptNo, row.result])).toEqual([[1, 'failed'], [2, 'sent']])
+    // 没传版本：这一单所有版本的尝试（抽屉按「这一单发没发出去」问，不按版本问）。
+    expect(store.attemptsOf('post-1')).toHaveLength(2)
+    expect(store.attemptsOf('post-nope')).toEqual([])
+  })
+})

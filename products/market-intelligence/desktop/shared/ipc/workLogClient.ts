@@ -1,8 +1,10 @@
 import type { WorkLogActivitySnapshot } from '../../../service/intelligence/store/workLogActivity'
 import type { WorkLogDetail, WorkLogPage } from '../../../service/intelligence/store/workLogStore'
+import type { PostRunSource } from '../../../contracts/postRunSource'
 import type { WorkLogActorStatus } from '../../../contracts/workLog'
 import {
-  WORK_LOG_ACTIVITY_METHOD, WORK_LOG_DETAIL_METHOD, WORK_LOG_LIST_METHOD, WORK_LOG_PRODUCT_ID, WORK_LOG_STATUS_SUMMARY_METHOD
+  WORK_LOG_ACTIVITY_METHOD, WORK_LOG_DETAIL_METHOD, WORK_LOG_LIST_METHOD, WORK_LOG_POST_RUN_SOURCE_METHOD,
+  WORK_LOG_PRODUCT_ID, WORK_LOG_STATUS_SUMMARY_METHOD
 } from '../../../service/intelligence/ipc/registerWorkLogIpc'
 import { INTELLIGENCE_WORK_LOG_ACTIVITY_EVENT, INTELLIGENCE_WORK_LOG_APPENDED_EVENT } from '../../../contracts/intelligenceWorkLogEvent'
 
@@ -32,6 +34,8 @@ export function createWorkLogClient(
   detail: (workKey: string) => Promise<WorkLogDetail>
   activity: () => Promise<WorkLogActivitySnapshot>
   statusSummary: () => Promise<readonly WorkLogActorStatus[]>
+  /** 发帖记录（只读）：`null` = 帖子库里没有这一单；读失败抛错（调用方据此说「读不到」）。 */
+  postRunSource: (requestKey: string) => Promise<PostRunSource | null>
 }> {
   function unwrap<T>(raw: unknown, field: string): T {
     const envelope = raw as Record<string, unknown> | null
@@ -45,7 +49,15 @@ export function createWorkLogClient(
     async list(input) { return unwrap<WorkLogPage>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_LIST_METHOD, input), 'page') },
     async detail(workKey) { return unwrap<WorkLogDetail>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_DETAIL_METHOD, { workKey }), 'detail') },
     async activity() { return unwrap<WorkLogActivitySnapshot>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_ACTIVITY_METHOD, {}), 'snapshot') },
-    async statusSummary() { return unwrap<readonly WorkLogActorStatus[]>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_STATUS_SUMMARY_METHOD, {}), 'actors') }
+    async statusSummary() { return unwrap<readonly WorkLogActorStatus[]>(await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_STATUS_SUMMARY_METHOD, {}), 'actors') },
+    async postRunSource(requestKey) {
+      const envelope = await invoke(WORK_LOG_PRODUCT_ID, WORK_LOG_POST_RUN_SOURCE_METHOD, { requestKey })
+      const raw = envelope as Record<string, unknown> | null
+      if (raw === null || typeof raw !== 'object' || raw.state !== 'available') {
+        throw new Error(`post-run-source-unavailable:${String(raw?.reasonCode ?? 'unknown')}`)
+      }
+      return (raw.source ?? null) as PostRunSource | null
+    }
   })
 }
 

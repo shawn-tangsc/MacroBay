@@ -4,6 +4,7 @@ import { workLogEventKinds, zodiacActorKeys, type WorkLogEventKind, type ZodiacA
 import { WORK_LOG_IPC_METHODS } from '../../../contracts/workLogIpcMethods'
 import { currentWorkLogActivity } from '../store/workLogActivity'
 import type { WorkLogStore } from '../store/workLogStore'
+import { currentPostRunSourceReader, type PostRunSourceReader } from '../askbot/postRunSource'
 
 /**
  * 殿的读口 IPC（**只读两件**）：`workLog.list` 与 `workLog.detail`。
@@ -21,6 +22,7 @@ export const WORK_LOG_ACTIVITY_METHOD = WORK_LOG_IPC_METHODS.activity
 export const WORK_LOG_STATUS_SUMMARY_METHOD = WORK_LOG_IPC_METHODS.statusSummary
 export const CHANNEL_DISPATCH_DUTY_METHOD = WORK_LOG_IPC_METHODS.channelDispatchDuty
 export const WORK_LOG_COMPLETENESS_METHOD = WORK_LOG_IPC_METHODS.completeness
+export const WORK_LOG_POST_RUN_SOURCE_METHOD = WORK_LOG_IPC_METHODS.postRunSource
 
 /** 值班条读口端口：只读，注入平台 ChannelDispatchRunRepository。 */
 export type ChannelDispatchDutyPort = Readonly<{
@@ -76,7 +78,13 @@ export function parseWorkLogListInput(payload: unknown): ParsedList {
   }
 }
 
-export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>, duty?: ChannelDispatchDutyPort): void {
+export function registerWorkLogIpc(
+  register: ProductIpcRegistrar,
+  workLog: Pick<WorkLogStore, 'list' | 'detail' | 'statusSummary' | 'completeness'>,
+  duty?: ChannelDispatchDutyPort,
+  /** 发帖记录读口（只读，2026-12-12）：不注入就回 unavailable，抽屉说「读不到」，不画成「没有」。 */
+  postRunSource?: PostRunSourceReader
+): void {
   register(WORK_LOG_PRODUCT_ID, WORK_LOG_LIST_METHOD, async (payload) => {
     const parsed = parseWorkLogListInput(payload)
     if (parsed.state === 'conflict') return { state: 'rejected', reasonCode: 'cursor-conflict' }
@@ -124,6 +132,23 @@ export function registerWorkLogIpc(register: ProductIpcRegistrar, workLog: Pick<
       return { state: 'available', report: workLog.completeness(cutoff === undefined ? {} : { cutoff }) }
     } catch {
       return { state: 'unavailable', reasonCode: 'completeness-unavailable' }
+    }
+  })
+
+  // 发帖记录（只读）：殿行指回的那一单在帖子库里的正文／留痕／投递尝试。
+  // 与值班条同一条纪律：**方法无条件注册**（基线里有它，少一条就是 method-baseline-mismatch）；
+  // 端口没注入回 unavailable，`source: null` 才是「帖子库里没有这一单」。
+  register(WORK_LOG_PRODUCT_ID, WORK_LOG_POST_RUN_SOURCE_METHOD, async (payload) => {
+    const requestKey = typeof payload === 'object' && payload !== null
+      ? (payload as Record<string, unknown>).requestKey
+      : undefined
+    if (typeof requestKey !== 'string' || requestKey.trim() === '') return { state: 'rejected', reasonCode: 'request-invalid' }
+    const readSource = postRunSource ?? currentPostRunSourceReader()
+    if (readSource === undefined) return { state: 'unavailable', reasonCode: 'post-run-source-unavailable' }
+    try {
+      return { state: 'available', source: readSource(requestKey) }
+    } catch {
+      return { state: 'unavailable', reasonCode: 'post-run-source-unreadable' }
     }
   })
 

@@ -137,22 +137,13 @@ export function buildGroupName(input: Readonly<{
   return `${base}-${nameFingerprint(input.requestKey ?? '', 6)}`
 }
 
-/** 给人看的 4 位短号（`#7K3Q`）：从 requestKey 稳定派生，同一单永远同一个（2026-12-12 用户看不懂长串）。 */
-export function shortOrderId(requestKey: string): string {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < requestKey.length; index += 1) {
-    hash ^= requestKey.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  const alphabet = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ' // 去掉 I／O，避免看错
-  let rest = hash
-  let out = ''
-  for (let index = 0; index < 4; index += 1) {
-    out += alphabet[rest % alphabet.length]
-    rest = Math.floor(rest / alphabet.length)
-  }
-  return `#${out}`
-}
+/**
+ * 4 位短号搬到 `contracts/shortOrderId`（2026-12-12）：殿抽屉的标题也要读它。
+ * 这里只做转发，调用点一行不用改——同一单在三处显示同一个号。
+ */
+import { shortOrderId } from '../../../contracts/shortOrderId'
+
+export { shortOrderId }
 
 /** requestKey 的十进制数字指纹（FNV-1a，取末 N 位、补零）：两位就够区分同分钟的两单。 */
 export function nameFingerprint(requestKey: string, digits: number): string {

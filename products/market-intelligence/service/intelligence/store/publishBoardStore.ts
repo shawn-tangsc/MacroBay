@@ -192,6 +192,11 @@ export type PublishBoardStore = Readonly<{
   getVersionTraces: (postId: string, version?: number) => Readonly<Record<string, unknown>> | null
   getPost: (postId: string, version?: number) => PublishPostView | null
   recentAttempts: (limit?: number) => readonly PublishAttemptView[]
+  /**
+   * 某一单（或某一单的某一版）的投递尝试，按时刻升序、同刻按尝试号。
+   * 殿抽屉「发布与投递」读它：读者问的是「这一单发没发出去」，不是「最近发过什么」。
+   */
+  attemptsOf: (postId: string, version?: number) => readonly PublishAttemptView[]
   attemptsByJudgment: (judgmentRef: string) => readonly PublishAttemptView[]
 }>
 
@@ -374,6 +379,17 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       const rows = database.prepare(
         'select * from publish_delivery_attempt order by at desc, attempt_no desc limit ?'
       ).all(Math.max(1, Math.min(limit, 200))) as ReadonlyArray<Record<string, unknown>>
+      return rows.map(attemptOf)
+    },
+
+    attemptsOf(postId, version) {
+      const rows = (version === undefined
+        ? database.prepare(
+          'select * from publish_delivery_attempt where post_id = ? order by at asc, attempt_no asc'
+        ).all(postId)
+        : database.prepare(
+          'select * from publish_delivery_attempt where post_id = ? and version = ? order by at asc, attempt_no asc'
+        ).all(postId, version)) as ReadonlyArray<Record<string, unknown>>
       return rows.map(attemptOf)
     },
 
