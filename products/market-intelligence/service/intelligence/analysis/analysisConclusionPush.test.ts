@@ -268,6 +268,30 @@ describe('a signal run whose direction cannot be read still pushes', () => {
 })
 
 /**
+ * 周档（技术方案 184 §1.2）：`market-state-weekly` 必须登记进正向白名单，否则
+ * 「跑了、账本正常、手机永远不响，而且不报错」——184 把这一条列为本方案第一风险。
+ *
+ * 这条守卫不去数「表里有没有这个串」（那种断言会被注释和 import 行满足），它问的是判定函数
+ * 对着**一次真实的周档运行**给出的答案：把登记那一行删掉，这条立刻红。
+ *
+ * 第二条钉住 fail closed 的另一半：周档的触发键是 `market-state.weekly.<周>`，不是 `signal.`
+ * 形状，所以账本行丢了就**不推**——不会退化成「每跑一次都叫醒手机」。
+ */
+describe('周档真的进推送', () => {
+  it('pushes the weekly regime run by its reason code', () => {
+    expect(analysisConclusionPushPolicy.thresholdReasonCodes).toContain('market-state-weekly')
+    expect(analysisConclusionPushEligible({
+      triggerKey: 'market-state.weekly.2026-W50',
+      reasonCode: 'market-state-weekly'
+    })).toBe(true)
+  })
+
+  it('stays quiet when the ledger row is gone — the weekly key is not a signal key', () => {
+    expect(analysisConclusionPushEligible({ triggerKey: 'market-state.weekly.2026-W50' })).toBe(false)
+  })
+})
+
+/**
  * 防复发守卫：模块规则码**每一个都要被决定过**「推 / 不推」。
  *
  * 同一个坑埋过两次——补 `market-state-sharp-move` 那次注释写得很清楚，可后面三条规则落地时没人

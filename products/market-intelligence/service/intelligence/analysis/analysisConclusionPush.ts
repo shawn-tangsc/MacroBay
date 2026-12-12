@@ -153,6 +153,15 @@ export const analysisConclusionPushPolicy = Object.freeze({
     'market-state-reading-flip',
     'market-state-no-match',
     /**
+     * 周档（每周一次的环境判断；用户 2026-12-13 放行需求稿 183 与技术方案 184）。
+     *
+     * 它与上面四条同为「达门槛」，区别只在触发来源是 cron 作业而不是信号：判定按**原因码**走，
+     * 所以漏登记的表现和那四条一模一样——分析照跑、账本正常、时间轴也对，**手机永远不响且不报错**
+     * （184 把这一条列为本方案第一风险，这个坑埋过两次）。守卫在 `analysisConclusionPush.test.ts`
+     * 的「周档真的进推送」那一条：删掉这一行，那条立刻红。
+     */
+    'market-state-weekly',
+    /**
      * 定时盘口三条（2026-12-01 纳入）。**名字是查出来的，不是猜的**：
      * `analysisSignificancePolicy.ts` 的 `sessionSlot{Asia,Europe,Us}` 与账本里写的就是这三个串。
      * 它们以前不在任何一张表里，所以盘口分析照跑、时间轴有帖子、手机永远不响。

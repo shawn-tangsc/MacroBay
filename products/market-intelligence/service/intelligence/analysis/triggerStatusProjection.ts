@@ -114,6 +114,14 @@ export const triggerStatusPolicy = Object.freeze({
     marketStateReadingFlip: 'market-state-reading-flip',
     /** 读到了但不像任何剧本：最该解释的一次，与「换成另一个剧本」是两个动作、两个码。 */
     marketStateNoMatch: 'market-state-no-match',
+    /**
+     * 周档：每周一次的环境判断（技术方案 184）。它不是某条规则过闸，读者要看的是「这周的
+     * 环境变了没有」——所以单独一个码，不并进上面四条。
+     *
+     * 它在推送白名单里（`analysisConclusionPushPolicy.thresholdReasonCodes`），而白名单的守卫
+     * 要求每个码渲染层都认得；三张表（这里、renderer 白名单、两语文案）少一处就红。
+     */
+    marketStateWeekly: 'market-state-weekly',
     /** 一批信号的证据超过成员上限：这次没跑，且这一行就是「为什么没跑」。 */
     signalBatchOversized: 'signal-batch-oversized',
     signalFreezeUnavailable: 'signal-freeze-unavailable',
