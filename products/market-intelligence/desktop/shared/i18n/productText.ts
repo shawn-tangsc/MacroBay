@@ -942,6 +942,17 @@ mi: miText['zh-CN'],
               lineNoComparableDataReason: '这一段没有凑齐连续的收盘数据，所以没有可比曲线。',
               /* 读数比阈值旧时挂在行名旁边的那句（与 LiveBadge 同槽）；{time} 走统一格式化，调用点不手拼日期。 */
               staleAsOf: '偏旧 · 截至 {time}',
+              // 「最新」格回落成最近收盘时跟在数字后的半句（Chief 2026-12-12）：不标时刻，读者会把收盘价当成实时价。
+              lastCloseAsOf: '最近收盘 {time}',
+              // 卡头警告灯那句说明：三件事各说各的（Chief 2026-12-12）。实时报价不进灯，也不进这句——
+              // 它只影响「最新」那一格，卡上有它自己那行与格内「最近收盘」。
+              statusHint: {
+                allUnreachable: '这张卡依赖的来源这次都没通',
+                allNotConnected: '这几行的来源都还没接入',
+                partialUnreadable: '部分来源这次没读到，能读到的照常显示',
+                partialNotConnected: '有来源还没接入，那几行暂时没有读数',
+                partialStale: '部分读数偏旧 · 截至 {time}'
+              },
               /* 供应商永久不提供这个品种：整行遮住只留这一句（用户 2026-11-16：说清楚，来源未提供）。 */
               sourceRefused: '来源未提供',
               /* 原因收进 ⓘ：先给最近收盘最新的一条，其余合并成一句；整块仍受 4 行上限约束。 */
@@ -3294,6 +3305,14 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               lineNoComparableDataReason: 'This stretch has no complete run of closes, so there is no comparable curve.',
               // Sits beside the row name, in the same slot as the live badge; `{time}` is formatted once.
               staleAsOf: 'Out of date · as of {time}',
+              lastCloseAsOf: 'Last close {time}',
+              statusHint: {
+                allUnreachable: 'None of this card’s sources answered this time',
+                allNotConnected: 'None of these rows has a source wired yet',
+                partialUnreadable: 'Some sources did not answer; the readable rows still show',
+                partialNotConnected: 'Some rows have no source wired yet, so they carry no reading',
+                partialStale: 'Some readings are out of date · as of {time}'
+              },
               sourceRefused: 'source not provided',
               planNotServedReason: '{name}: the provider does not offer this instrument on the current plan; last close {time}.',
               planNotServedReasonMore: '{name}: the provider does not offer this instrument on the current plan; last close {time}; {count} more are also unavailable.',

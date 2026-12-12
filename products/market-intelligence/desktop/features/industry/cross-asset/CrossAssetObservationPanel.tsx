@@ -40,7 +40,8 @@ import {
   type MacroDriverId, type RowMetrics, type Text
 } from './crossAssetStatusRows'
 import { crossAssetTextKeys, crossAssetWindowLabelKeys } from './crossAssetTextKeys'
-import { crossAssetStatusLightTone } from './crossAssetStatusLightTone'
+import { crossAssetStatusLightTone, type CrossAssetStatusLightInput } from './crossAssetStatusLightTone'
+import { crossAssetStatusHintOf } from './crossAssetStatusHint'
 import { crossingHintParams } from './crossAssetChartCrossings'
 import { optionsExpiryEventNameKey, type CrossAssetEventLine } from './crossAssetEventLines'
 import { useCrossAssetEventLines } from './useCrossAssetEventLines'
@@ -287,7 +288,7 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
             {...(snapshotAsOfMs === undefined ? {} : { asOfMs: snapshotAsOfMs })} />
         : row.id === 'index'
             ? <IndexStatusRow key={row.id} snapshot={snapshot} text={text} formatTime={formatTime} />
-            : <AssetStatusRow key={row.id} id={row.id} snapshot={snapshot} text={text} />
+            : <AssetStatusRow key={row.id} id={row.id} snapshot={snapshot} text={text} formatTime={formatTime} />
   }
   // 关掉的格整行不画：不是 0，也不是「未接入」那种占位。
   // 来源不可用的行不再有「隐藏」开关（用户 2026-11-25）：它现在总有兜底可读，真被拒时也照实遮一行。
@@ -354,7 +355,7 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
    * 判定只在 `crossAssetStatusLightTone` 里做；这里只交事实——跨资产快照挂掉只让三条行情线不通，
    * 宏观两条腿照常读数就还是黄，不会因为一条路失败把整张卡判红。
    */
-  const statusLightTone: CardStatusLightTone = crossAssetStatusLightTone({
+  const statusLightInput: CrossAssetStatusLightInput = {
     rows: statusRows,
     rowStateOf: id => rowStateOf(id as CrossAssetStatusId),
     snapshot: channelUnavailable || contractMismatch ? 'unreachable' : snapshot === undefined ? 'loading' : 'reading',
@@ -363,7 +364,8 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
     macroUnreachable: macroState === 'unavailable',
     macroReadings: readings,
     macroAsOfMs: snapshotAsOfMs
-  })
+  }
+  const statusLightTone: CardStatusLightTone = crossAssetStatusLightTone(statusLightInput)
   const language = useShellLanguage()
   /**
    * 状态灯的读屏状态词。**临时的**：前端组件正在把 `CardStatusLight` 改成内部解析平台词表
@@ -372,6 +374,8 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
    */
   // TODO(前端组件交哈希后删掉)：CardStatusLight 即将内部解析 `ui.cardStatus.<tone>`，
   // 那时这里只剩 `<CardStatusLight tone={tone} />` 一行，平台词表这层桥接整段消失。
+  // 卡头那句说明由源状态自己说（Chief 2026-12-12）；实时报价不进灯也不进这句，它只影响「最新」那格。
+  const statusHint = crossAssetStatusHintOf(statusLightInput, { tone: statusLightTone, formatTime, resolveText: resolveProductText })
   const cardStatusWords = (platformText[language] as unknown as {
     cardStatus?: Partial<Record<CardStatusLightTone, string>>
   }).cardStatus
@@ -384,7 +388,7 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
     <header className="mi-cross-asset__header">
       <CrossAssetStatusHeading text={text} resolveProductText={resolveProductText}
         statusLight={<CardStatusLight tone={statusLightTone} ariaLabelKey={`ui.cardStatus.${statusLightTone}`}
-          resolveText={resolveCardStatusText} />} />
+          resolveText={resolveCardStatusText} {...(statusHint === undefined ? {} : { text: statusHint })} />} />
       {chartEnabled ? <div className="mi-cross-asset__header-right">
         <h3>{text.chart}</h3>
         <FocusPopover

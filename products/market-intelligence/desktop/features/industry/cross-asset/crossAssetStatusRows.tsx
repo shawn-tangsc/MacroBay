@@ -100,9 +100,28 @@ export type Text = typeof productText['zh-CN' | 'en-US']['pages']['intelligence'
 /** 市场状态表里的宏观驱动行：美债 10Y 与实际利率已搬进「国债收益率 · 日频」卡（2026-11-22）。 */
 export type MacroDriverId = 'dxy' | 'gold'
 export type RowMetrics = Readonly<Record<CrossAssetWindow, CrossAssetMetric>>
-export function priceOf(snapshot: CrossAssetSnapshot | undefined, asset: CrossAssetId): string {
+/**
+ * 「最新」格的那一个值，以及它是**哪个来源**给的（Chief 2026-12-12）。
+ *
+ * 实时报价缺席不再印 `—`：库里那根最近收盘一直在（`snapshot.lastClosed`，两种模式都写），
+ * 纳指那行早就这样回落了；BTC/ETH 两行漏了同一条回落，于是实时流一断，最新格空着，
+ * 而 06:25Z 的收盘明明在。回落值**必须带自己的时刻**——不然读者会把 5 分钟前的收盘当成实时价。
+ */
+export function priceCellOf(
+  snapshot: CrossAssetSnapshot | undefined,
+  asset: CrossAssetId
+): Readonly<{ text: string; source: 'quote' | 'last-closed' | 'missing'; at?: string }> {
   const quote = snapshot?.quotes?.[asset]
-  return quote && quote.state !== 'missing' && quote.price ? quote.price : '—'
+  if (quote && quote.state !== 'missing' && quote.price) return { text: quote.price, source: 'quote' }
+  const lastClosed = snapshot?.lastClosed?.[asset]
+  if (lastClosed !== null && lastClosed !== undefined && lastClosed.close !== '') {
+    return { text: lastClosed.close, source: 'last-closed', at: lastClosed.at }
+  }
+  return { text: '—', source: 'missing' }
+}
+
+export function priceOf(snapshot: CrossAssetSnapshot | undefined, asset: CrossAssetId): string {
+  return priceCellOf(snapshot, asset).text
 }
 export function value(metric: CrossAssetMetric | undefined, unit: string, empty: string): string {
   if (!metric || metric.state !== 'available') return empty
@@ -180,12 +199,26 @@ export function PlannedStatusRow({ id, text }: { id: MacroDriverId; text: Text }
  * a day ahead — it was on 2026-10-15 (T10YIE 10-14, the yields 10-13).
  */
 
-export function AssetStatusRow({ id, snapshot, text }: { id: CrossAssetId; snapshot?: CrossAssetSnapshot; text: Text }): React.ReactElement {
+export function AssetStatusRow({ id, snapshot, text, formatTime }: {
+  id: CrossAssetId
+  snapshot?: CrossAssetSnapshot
+  text: Text
+  /** 回落成「最近收盘」时，那一根收盘的时刻要按读者时区格式化后才上屏。 */
+  formatTime?: (value: string, precision: 'second' | 'minute') => string
+}): React.ReactElement {
   const resolveText = useProductTextKey()
-  return <tr data-status-row={id} data-connected="true">
+  const price = priceCellOf(snapshot, id)
+  return <tr data-status-row={id} data-connected="true" data-price-source={price.source}>
     <th scope="row"><RowName name={text.assets[id]} source={rowNameSource(id, text.assets[id], resolveText)}
       hint={<RowHint id={id} name={text.assets[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
-    <td data-asset-price={id}>{priceOf(snapshot, id)}</td>
+    <td data-asset-price={id} data-price-source={price.source} data-last-closed-at={price.at}>
+      {price.source === 'last-closed' ? livePriceText(price.text) : price.text}
+      {price.source === 'last-closed' && price.at !== undefined && formatTime !== undefined
+        ? <small className="mi-cross-asset__last-close" data-last-close-mark>
+            {fillLabelParams(resolveText(crossAssetTextKeys.lastCloseAsOf), { time: formatTime(price.at, 'minute') })}
+          </small>
+        : null}
+    </td>
     <WindowCells id={id} metrics={assetMetrics(snapshot, id)} text={text} />
   </tr>
 }
