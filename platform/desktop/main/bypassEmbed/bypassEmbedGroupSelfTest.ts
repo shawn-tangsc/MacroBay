@@ -10,11 +10,14 @@
  * 4. 只建群，不散群——自测群留着，读者自己决定删不删。
  */
 import type { HostRoomClient } from './bypassEmbedHostRooms'
+import { deliverGroupSelfTestOutcome, type GroupSelfTestStepOutcome } from './bypassEmbedGroupSelfTestSink'
 
 export type GroupSelfTestStep = 'create-room' | 'call-first' | 'wait-first' | 'call-second' | 'wait-second' | 'done'
 
 export type GroupSelfTestResult = Readonly<{
   ok: boolean
+  /** 每一步是谁交的、交了什么（产品侧据此各写一行记录）。 */
+  steps: readonly GroupSelfTestStepOutcome[]
   /** 卡住/完成时所在的那一步。 */
   step: GroupSelfTestStep
   /** 人话：成或卡在哪。 */
@@ -51,20 +54,20 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
 
   const members = await deps.members()
   if (members.length < 2) {
-    return { ok: false, step: 'create-room', detail: '可用成员不足两只', seconds: elapsedSeconds(), roomName: '' }
+    return { ok: false, steps: [], step: 'create-room', detail: '可用成员不足两只', seconds: elapsedSeconds(), roomName: '' }
   }
   const [first, second] = members
 
   const roomName = `测试 · 二人接龙 · ${new Date(now()).toISOString().slice(11, 16)}`
   const created = await deps.client.createRoom({ name: roomName, members: [first.id, second.id] })
   if (!created.ok) {
-    return { ok: false, step: 'create-room', detail: `建群失败：${created.reason}`, seconds: elapsedSeconds(), roomName }
+    return { ok: false, steps: [], step: 'create-room', detail: `建群失败：${created.reason}`, seconds: elapsedSeconds(), roomName }
   }
   const roomId = created.value.roomId
 
   const call = async (member: Readonly<{ id: string; name: string }>, label: string, step: GroupSelfTestStep): Promise<GroupSelfTestResult | null> => {
     const posted = await deps.client.postMessage({ sessionId: roomId, text: `@${member.name} 请回复：${label}` })
-    if (!posted.ok) return { ok: false, step, detail: `点名失败：${posted.reason}`, seconds: elapsedSeconds(), roomName }
+    if (!posted.ok) return { ok: false, steps: [], step, detail: `点名失败：${posted.reason}`, seconds: elapsedSeconds(), roomName }
     const deadline = now() + timeoutMs
     while (now() < deadline) {
       await sleep(pollMs)
@@ -73,7 +76,7 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
       const spoke = progress.value.some((entry) => entry.replies.length > 0)
       if (spoke) return null
     }
-    return { ok: false, step, detail: `卡在点名：${member.name} 一直没开口（${Math.round(timeoutMs / 1000)} 秒）`, seconds: elapsedSeconds(), roomName }
+    return { ok: false, steps: [], step, detail: `卡在点名：${member.name} 一直没开口（${Math.round(timeoutMs / 1000)} 秒）`, seconds: elapsedSeconds(), roomName }
   }
 
   /**
@@ -86,7 +89,7 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
     text: `@${first.name} 请做完你那一步，然后把活交给 @${second.name}（用时写一句结论）`
   })
   if (!opener.ok) {
-    return { ok: false, step: 'call-first', detail: `点名失败：${opener.reason}`, seconds: elapsedSeconds(), roomName }
+    return { ok: false, steps: [], step: 'call-first', detail: `点名失败：${opener.reason}`, seconds: elapsedSeconds(), roomName }
   }
 
   const deadline = now() + timeoutMs
@@ -98,10 +101,23 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
     const spoke = progress.value.reduce((total, entry) => total + entry.replies.length, 0)
     if (spoke >= 1) sawFirst = true
     // 两条以上发言 = 第一个人回了、并把活交给了第二个人（第二个人也回了）。
-    if (spoke >= 2) return { ok: true, step: 'done', detail: '通过', seconds: elapsedSeconds(), roomName }
+    if (spoke >= 2) {
+      /**
+       * 两条结论各是「谁交的」：用被点的那两只自己（真实 id 与显示名），
+       * **不借十二生肖的名**（用户 2026-12-12 定：宁可显示成不在名册里的角色，也不写假记录）。
+       */
+      // 记的是**显示名**：产品侧按名字映射到生肖 actorKey（记录契约只收十二生肖）。
+      const steps = [
+        { actorKey: first.name, summary: `${first.name} 交了编号 1` },
+        { actorKey: second.name, summary: `${second.name} 交了编号 2` }
+      ]
+      await deliverGroupSelfTestOutcome({ roomName, ok: true, step: 'done', detail: '通过', seconds: elapsedSeconds(), steps })
+      return { ok: true, steps, step: 'done', detail: '通过', seconds: elapsedSeconds(), roomName }
+    }
   }
   return {
     ok: false,
+    steps: [],
     step: sawFirst ? 'call-second' : 'call-first',
     detail: sawFirst
       ? `卡在交接：${first.name} 回了，但没把活交给 ${second.name}（${Math.round(timeoutMs / 1000)} 秒）`

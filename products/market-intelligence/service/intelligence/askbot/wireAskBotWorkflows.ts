@@ -2,6 +2,7 @@ import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEm
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { createTaskGroupRegistry } from '../store/taskGroupRegistry'
+import { registerSelfTestWorkLogSink } from './registerSelfTestWorkLogSink'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { wirePostWorkflow } from './wirePostWorkflow'
 
@@ -23,6 +24,8 @@ export function wireAskBotWorkflows(input: Readonly<{
   database?: import('node:sqlite').DatabaseSync
 }>): void {
   const registerTaskGroup = input.registerTaskGroup ?? (input.database === undefined ? undefined : createTaskGroupRegistry(input.database).register)
+  // 「测试群能力」的结论落点：平台跑自测、这里写记录（平台不碰产品数据）。
+  registerSelfTestWorkLogSink({ workLog: input.workLog, ...(input.log === undefined ? {} : { log: input.log }) })
   wirePostWorkflow({
     register: input.register,
     workLog: input.workLog,

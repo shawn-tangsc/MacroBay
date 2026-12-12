@@ -28,7 +28,27 @@ function usableMembersOf(state: unknown): readonly SelfTestMember[] {
   return out
 }
 
-/** 从宿主 state 取前两只可用成员；少一只就报清楚，不猜、不兜底。 */
+/**
+ * 优先挑哪几只：**记录契约只收十二生肖的 actorKey**（Chief 2026-12-13 查定），
+ * 自测点的是普通 bot 时，两条结论写不进 `mi_work_log`（写点判 unmapped）。
+ * 所以先挑这两只闲着的生肖，记录才合法；名单里没有它们时才退回「任意两只」。
+ */
+export const SELF_TEST_PREFERRED_NAMES: readonly string[] = ['午马', '亥猪']
+
+const preferredOf = (usable: readonly SelfTestMember[], preferred: readonly string[]): SelfTestMember[] => {
+  const picked: SelfTestMember[] = []
+  for (const name of preferred) {
+    const hit = usable.find((member) => member.name.startsWith(name))
+    if (hit !== undefined && !picked.includes(hit)) picked.push(hit)
+  }
+  for (const member of usable) {
+    if (picked.length >= 2) break
+    if (!picked.includes(member)) picked.push(member)
+  }
+  return picked
+}
+
+/** 从宿主 state 取两只可用成员（优先十二生肖里闲着的两只）；少一只就报清楚，不猜、不兜底。 */
 export function selfTestMembersOf(state: unknown): SelfTestMembersResult {
   if (state === null || typeof state !== 'object' || !Array.isArray((state as { bots?: unknown }).bots)) {
     return { ok: false, code: 'state-unreadable', detail: '成员读不到（宿主 state 里没有 bots）' }
@@ -37,5 +57,6 @@ export function selfTestMembersOf(state: unknown): SelfTestMembersResult {
   if (usable.length < 2) {
     return { ok: false, code: 'members-insufficient', detail: `可用成员不足两只（现在 ${usable.length} 只），不建群` }
   }
-  return { ok: true, members: [usable[0]!, usable[1]!] }
+  const picked = preferredOf(usable, SELF_TEST_PREFERRED_NAMES)
+  return { ok: true, members: [picked[0]!, picked[1]!] }
 }
