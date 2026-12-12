@@ -66,7 +66,7 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
     void input.submitNotification({
       eventTypeId: 'market-intelligence.group-self-test.result',
       producerId: 'market-intelligence',
-      dedupeVars: { room: outcome.roomName, seconds: String(outcome.seconds) } as never,
+      dedupeVars: { builder: 'template', vars: { room: outcome.roomName, seconds: String(outcome.seconds) } },
       rendered: {
         'zh-CN': { title, body, reason: '你刚点了「测试群能力」' },
         'en-US': {
