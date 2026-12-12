@@ -55,6 +55,31 @@ describe('材料三态：群原文 / 转述 / 没有（2026-12-13）', () => {
     expect(seen).toEqual([{ roomId: 'room-9' }])
   })
 
+  it('群尾有两对信封 → 认最后一对（新版），不拿旧稿；只有一份时行为不变', async () => {
+    const envelope = (label: string): readonly string[] => [
+      '<稿>',
+      `标题：${label}`,
+      `${label}的正文第一段说清这件事怎么发生、影响谁的钱，读者读完知道自己该等还是该动，不靠感觉。`,
+      `${label}的正文第二段补条件与失效点，给出一条可核的读数与时点，最后把话交回读者手里。`,
+      '</稿>'
+    ]
+    const lines = [...envelope('旧版'), '巳蛇 · 新闻编辑部 · 不过，第二段要改', ...envelope('新版')]
+    const two = await readGroupMaterial({
+      groupName: 'g',
+      readTail: async () => ({ ok: true, roomId: 'r', roomName: 'g', lines: lines.map((text, index) => ({ seq: index + 1, who: '', at: 1, text, kind: 'bot' as const })) })
+    })
+    expect(two.material).toBe('group')
+    expect(two.draft).toContain('新版')
+    expect(two.draft).not.toContain('旧版')
+
+    // 只有一份：与以前一样。
+    const one = await readGroupMaterial({
+      groupName: 'g',
+      readTail: async () => ({ ok: true, roomId: 'r', roomName: 'g', lines: envelope('唯一版').map((text, index) => ({ seq: index + 1, who: '', at: 1, text, kind: 'bot' as const })) })
+    })
+    expect(one.draft).toContain('唯一版')
+  })
+
   it('拼文本：有名字写「谁 · 原文」，没名字只写原文', () => {
     const text = groupTailText({ ok: true, roomId: 'r', roomName: 'g', lines: [
       { seq: 1, who: '青鳞 · 快讯', at: 1, text: '交了', kind: 'bot' },

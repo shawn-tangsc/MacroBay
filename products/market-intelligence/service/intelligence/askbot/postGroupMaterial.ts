@@ -1,6 +1,6 @@
 import type { GroupReadFailureKind, GroupRoomRef, GroupTailResult } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupRead'
 
-import { parseFetchedDraft } from './postWorkflowPrompts'
+import { FETCH_CLOSE, FETCH_OPEN, parseFetchedDraft } from './postWorkflowPrompts'
 
 /**
  * 这一轮的材料从哪儿来（2026-12-13 架构师定，Chief 派给本线接线）。
@@ -70,7 +70,7 @@ export async function readGroupMaterial(input: Readonly<{
       material: 'none' as const, groupRead: Object.freeze({ kind: 'empty' as const, lines: 0 }), text: '', roomId: result.roomId
     })
   }
-  const draft = parseFetchedDraft(text)
+  const draft = parseLatestDraftOf(text)
   return Object.freeze({
     material: draft === undefined ? 'relay' as const : 'group' as const,
     groupRead: Object.freeze({ kind: 'ok' as const, lines: result.lines.length }),
@@ -95,4 +95,18 @@ export function groupMaterialInputs(input: Readonly<{
     ...(input.groupRoomId === undefined ? {} : { groupRoomId: input.groupRoomId }),
     onGroupRoomId: (roomId: string) => { input.backfillRoomId(roomId) }
   })
+}
+
+/**
+ * 群原文是**只增不改**的：先交一版、后来改了第二版，两对信封都在。
+ * 取第一对就会拿旧稿、还立刻返回（改稿被静默跳过）；重放复用同一个群时也一样。
+ * 所以从群原文里认稿只认**最后一对完整信封**——先按最后一对裁出那一段，再交给同一把尺子
+ * （`parseFetchedDraft` 的语义是「从一段回执里抠稿」，不动它）。
+ */
+export function parseLatestDraftOf(text: string): string | undefined {
+  const open = text.lastIndexOf(FETCH_OPEN)
+  if (open < 0) return undefined
+  const close = text.indexOf(FETCH_CLOSE, open + FETCH_OPEN.length)
+  if (close < 0) return undefined
+  return parseFetchedDraft(text.slice(open, close + FETCH_CLOSE.length))
 }
