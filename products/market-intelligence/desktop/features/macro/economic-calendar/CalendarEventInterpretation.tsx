@@ -77,7 +77,14 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
   const read = useCallback(async (alive: () => boolean): Promise<void> => {
     try {
       const view = await readEventInterpretation({ eventKey, locale: language })
-      if (alive()) { setVersion(1); setState(view) }
+      if (!alive()) return
+      setVersion(1)
+      /**
+       * **请求带回的原因不许被后续读覆盖**（用户 2026-12-13 真机）：点过之后组件还会再读一次，
+       * 读路径对「还没有稿」回的是**无码** `absent`；直接 setState 就把 `skipped` 降级成
+       * 「原因未记录」，把唯一线索吃掉。所以无码 absent 遇到已带原因的 skipped 时保持原样。
+       */
+      setState((current) => (current.state === 'skipped' && view.state === 'absent' ? current : view))
     } catch {
       if (alive()) setState({ state: 'failed', failureCode: 'read-failed' })
     }
@@ -85,7 +92,8 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
 
   useEffect(() => {
     let active = true
-    setState({ state: 'loading' })
+    // 重读前不把「刚试过、带原因」的那一格清掉：清了就会闪回「未生成」，正好把原因吃掉。
+    setState((current) => (current.state === 'skipped' ? current : { state: 'loading' }))
     void read(() => active)
     return () => { active = false }
   }, [read])
@@ -131,7 +139,11 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
     : pending ? text.interpretation.status.generating
       : failed
         ? (text.interpretation.failure as Record<string, string>)[state.failureCode] ?? text.interpretation.unavailable
-        : state.state === 'skipped' ? skipReason ?? text.interpretation.status.absentNoReason
+        : state.state === 'skipped'
+          ? state.failureCode === undefined
+            ? text.interpretation.status.absentNoReason
+            : skipReason ?? text.interpretation.status.absentWithCode.replace('{code}', state.failureCode)
+
           : text.interpretation.status.absent
   const actionAria = failed ? 'pages.intelligence.portal.calendar.details.interpretation.retryAria'
     : 'pages.intelligence.portal.calendar.details.interpretation.generateAria'

@@ -206,3 +206,38 @@ it('⑬ 服务回 absent 且没给原因（旧行为）：写「这次没有生�
   await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
   expect(statusOf(host)).toBe(text.interpretation.status.absentNoReason)
 })
+
+it('⑭ 请求回带原因码的 absent，之后再被读一次（回无码 absent）→ 行内仍是那句原因', async () => {
+  const read = vi.fn(async () => ({ state: 'absent' as const }))
+  const request = vi.fn(async () => ({ state: 'absent', failureCode: 'event-unresolved' }) as View)
+  const host = document.createElement('div'); document.body.append(host)
+  root = createRoot(host)
+  const element = (clientImpl: CalendarInterpretationClient) => scoped(
+    <CalendarEventInterpretation eventKey="event-1" text={text} client={clientImpl} resolveText={resolveText} />
+  )
+  const first: CalendarInterpretationClient = { readEventInterpretation: read, requestEventInterpretation: request }
+  await act(async () => root!.render(element(first)))
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.requestFailure['event-unresolved'])
+  // 后续读（无码 absent）不许把它降级：换一个**读函数身份**触发 effect 再跑（真机上是重渲染换了闭包）。
+  const readAgain = vi.fn(async () => ({ state: 'absent' as const }))
+  const second: CalendarInterpretationClient = { readEventInterpretation: readAgain, requestEventInterpretation: request }
+  await act(async () => root!.render(element(second)))
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.requestFailure['event-unresolved'])
+  expect(statusOf(host)).not.toBe(text.interpretation.status.absentNoReason)
+})
+
+it('⑮ 未登记的原因码：把码露出来，不统一成「原因未记录」', async () => {
+  const fake = client({ read: () => ({ state: 'absent' }), request: () => ({ state: 'absent', failureCode: 'some-new-code' }) as View })
+  const host = await render(fake.client)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.absentWithCode.replace('{code}', 'some-new-code'))
+})
+
+it('⑯ 打开即读（没点过）→ 仍是「未生成」，不是「这次没有生成」', async () => {
+  const host = await render(client({ read: () => ({ state: 'absent' }) }).client)
+  expect(statusOf(host)).toBe(text.interpretation.status.absent)
+  expect(statusOf(host)).not.toBe(text.interpretation.status.absentNoReason)
+})

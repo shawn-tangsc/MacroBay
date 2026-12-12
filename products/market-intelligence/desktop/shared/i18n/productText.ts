@@ -1871,7 +1871,9 @@ mi: miText['zh-CN'],
                 /* 已出稿带份数：手动重生成一次就是新的一份（用户 2026-12-13 要求能看出新旧）。 */
                 readyVersion: '已出稿 · 第 {version} 版',
                 /* 点下去服务回「没生成」：有原因码就照它说人话，没有原因（旧服务）也要说话，不许装没事。 */
-                absentNoReason: '这次没有生成 · 原因未记录'
+                absentNoReason: '这次没有生成 · 原因未记录',
+                /* 未登记的原因码：把码原样露出来（排查时这是唯一线索，不许统一成「原因未记录」）。 */
+                absentWithCode: '这次没有生成 · {code}'
               },
               /* 服务侧在早退点回的原因码 → 人话。键闭集与契约同步，新增码要在这里补一条。 */
               requestFailure: {
@@ -4172,7 +4174,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               status: {
                 absent: 'Not generated', generating: 'Generating', ready: 'Generated',
                 readyVersion: 'Generated · version {version}',
-                absentNoReason: 'Nothing was generated this time; the reason was not recorded'
+                absentNoReason: 'Nothing was generated this time; the reason was not recorded',
+                absentWithCode: 'Nothing was generated this time · {code}'
               },
               requestFailure: {
                 'event-unresolved': 'This event could not be resolved, so no read was generated',
