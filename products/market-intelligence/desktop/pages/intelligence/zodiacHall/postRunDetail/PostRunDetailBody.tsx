@@ -4,6 +4,7 @@ import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-pill'
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
 import type { PostRunSource } from '../../../../../contracts/postRunSource'
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
@@ -55,6 +56,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
   const [demo, setDemo] = useState<PostRunDemoState | null>(envDemo)
   const [source, setSource] = useState<PostRunSource | null>(null)
   const [sourceState, setSourceState] = useState<SourceState>(requestKey === null ? 'empty' : 'loading')
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     if (requestKey === null || demo !== null) return undefined
@@ -68,7 +70,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
       })
       .catch(() => { if (alive) { setSource(null); setSourceState('unavailable') } })
     return () => { alive = false }
-  }, [requestKey, demo])
+  }, [requestKey, demo, reload])
 
   const detail: PostRunDetail = demo === null
     ? buildPostRunDetail(props.detail, source)
@@ -101,8 +103,13 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
         </div>
       ) : null}
 
+      {/* 读不到 = 整块错误态＋重试（不是逐字段画「未记录」：那是「确实没有」的语言）。 */}
       {sourceState === 'unavailable' ? (
-        <p className="post-run__note"><Unrecorded kind="field" resolveText={text} /></p>
+        <StateView
+          state="error"
+          reasonCode="unreadable"
+          action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => setReload((value) => value + 1) }}
+        />
       ) : null}
 
       <section className="post-run__post">
