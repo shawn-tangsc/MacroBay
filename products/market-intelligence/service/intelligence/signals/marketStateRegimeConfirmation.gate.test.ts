@@ -81,4 +81,43 @@ describe('确认拍接进扫描', () => {
     expect(store.listPending().get('reading-change:risk-off')).toBeUndefined()
     expect(logs.some(line => line.includes('expired'))).toBe(true)
   })
+
+  it('确认拍发轻通知一次：去重键参数与信号同形，两个标记分列', async () => {
+    const database = new DatabaseSync(':memory:')
+    const store = createMarketStateRegimeEventStore(database)
+    const sent: Array<Record<string, unknown>> = []
+    let previous: ReadingChangeTick['previous'] = { scenario: 'bullish' as never }
+    const query = createReadingChangeSignalsQuery({
+      readTick: async ({ asOf }) => ({ tickBucketStart: asOf, current: { state: 'judged', scenario: 'risk-off' as never }, previous }),
+      confirmation: {
+        store, tickGapMs: GAP, maxPendingTicks: marketStateRegimeEventPolicy.maxPendingTicks,
+        notify: input => { sent.push(input as unknown as Record<string, unknown>) }
+      }
+    })
+    await query.query({ asOf: bucket(0) } as never)
+    expect(sent).toHaveLength(0)   // 变化拍不发
+    previous = { scenario: 'risk-off' as never }
+    await query.query({ asOf: bucket(1) } as never)
+    expect(sent).toEqual([{ ruleId: 'reading-flip', reading: 'risk-off', bucket: bucket(1) }])
+    expect(store.listPending().get('reading-change:risk-off')).toMatchObject({ notified: true, analyzed: true })
+  })
+
+  it('通知发失败不吞这一拍：信号照交、notified 不记、日志留一行', async () => {
+    const database = new DatabaseSync(':memory:')
+    const store = createMarketStateRegimeEventStore(database)
+    store.hold({ eventKey: 'reading-change:risk-off', scenario: 'risk-off', previousScenario: 'bullish', bucket: bucket(0), updatedAt: bucket(0) })
+    const logs: string[] = []
+    const query = createReadingChangeSignalsQuery({
+      readTick: async ({ asOf }) => ({ tickBucketStart: asOf, current: { state: 'judged', scenario: 'risk-off' as never }, previous: { scenario: 'risk-off' as never } }),
+      confirmation: {
+        store, tickGapMs: GAP, maxPendingTicks: marketStateRegimeEventPolicy.maxPendingTicks,
+        notify: () => { throw new Error('notifier-down') },
+        log: line => logs.push(JSON.stringify(line.metadata ?? {}))
+      }
+    })
+    const page = await query.query({ asOf: bucket(1) } as never) as readonly unknown[]
+    expect(page).toHaveLength(1)
+    expect(store.listPending().get('reading-change:risk-off')).toMatchObject({ notified: false, analyzed: true })
+    expect(logs.some(line => line.includes('notice-failed'))).toBe(true)
+  })
 })

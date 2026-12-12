@@ -182,6 +182,11 @@ export type ReadingChangeConfirmation = Readonly<{
   store: import('../store/marketStateRegimeEventStore').MarketStateRegimeEventStore
   tickGapMs: number
   maxPendingTicks: number
+  /**
+   * 确认拍发**轻通知**（不在变化拍）：事件 `regime-changed`，去重键与信号同形。
+   * 抛错不吞这一拍——信号照交出去，日志里留一行 `notice-failed`。
+   */
+  notify?: (input: Readonly<{ ruleId: string; reading: string; bucket: string }>) => Promise<void> | void
   log?: (line: Readonly<{ level: 'info' | 'warn'; message: string; metadata?: Readonly<Record<string, unknown>> }>) => void
 }>
 
@@ -196,7 +201,7 @@ export function createReadingChangeSignalsQuery(deps: Readonly<{
       try {
         const tick = await deps.readTick({ asOf: input.asOf })
         const raw = readingChangeSignals(tick)
-        const signals = deps.confirmation === undefined ? raw : confirmRegimeChange(deps.confirmation, tick, raw)
+        const signals = deps.confirmation === undefined ? raw : await confirmRegimeChange(deps.confirmation, tick, raw)
         return withRuleWindow(signals, 1)
       } catch {
         return withRuleWindow(readingChangeUnavailableSignals(input.asOf), 1)
@@ -217,11 +222,11 @@ function previousTickBucket(bucket: string, tickGapMs: number): string | undefin
   return Number.isFinite(at) ? new Date(at - tickGapMs).toISOString() : undefined
 }
 
-function confirmRegimeChange(
+async function confirmRegimeChange(
   confirmation: ReadingChangeConfirmation,
   tick: ReadingChangeTick,
   raw: readonly ModuleSignal[]
-): readonly ModuleSignal[] {
+): Promise<readonly ModuleSignal[]> {
   const bucket = sharpMoveTickBucketStart(tick.tickBucketStart) ?? tick.tickBucketStart
   const scenario = regimeScenarioOf(tick)
   const nowIso = new Date().toISOString()
@@ -264,6 +269,19 @@ function confirmRegimeChange(
       previous: row.previousScenario === '' ? null : { scenario: row.previousScenario as never }
     })
     confirmation.store.confirm({ eventKey, bucket, updatedAt: nowIso })
+    const first = rebuilt[0]
+    if (first !== undefined && confirmation.notify !== undefined) {
+      try {
+        // 轻通知在**确认拍**发；发成功才记 `notified`，失败记一行、信号照交（不许因为通知失败吞掉分析那一跳）。
+        await confirmation.notify({ ruleId: first.ruleId, reading: row.scenario, bucket })
+        confirmation.store.mark(eventKey, 'notified', nowIso)
+      } catch (error) {
+        confirmation.log?.({ level: 'warn', message: 'market-state: regime notice failed', metadata: {
+          marker: 'MI_MARKET_STATE_REGIME_NOTICE', eventKey, reason: 'notice-failed', error: error instanceof Error ? error.message : String(error) } })
+      }
+    }
+    // 信号交出去了，重分析会被它唤起：`analyzed` 与 `notified` 分列，互不遮挡。
+    if (first !== undefined) confirmation.store.mark(eventKey, 'analyzed', nowIso)
     confirmation.log?.({ level: 'info', message: 'market-state: regime change confirmed', metadata: {
       marker: 'MI_MARKET_STATE_REGIME_NOTICE', eventKey, from: row.previousScenario, to: row.scenario, bucket, delivered: true, folded: 0 } })
     return rebuilt

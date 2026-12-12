@@ -18,6 +18,9 @@ import { registerMarketRetention } from '../intelligence/retention/registerMarke
 import { crossAssetPolicy } from '../intelligence/cross-asset/crossAssetPolicy'
 import { attachMarketStateRangeBreakSignals } from '../intelligence/signals/attachMarketStateRangeBreak'
 import { attachMarketStateReadingChangeSignals } from '../intelligence/signals/attachMarketStateReadingChange'
+import { createMarketStateRegimeEventStore } from '../intelligence/store/marketStateRegimeEventStore'
+import { buildRegimeChangeRequest } from '../intelligence/signals/marketStateRegimeNotification'
+import { analysisSchedulePolicy } from '../intelligence/analysis/analysisSchedulePolicy'
 import { crossAssetReadingPolicy } from '../intelligence/cross-asset/crossAssetReading'
 import { readingChangeRuleIds, readingScenarioIds } from '../intelligence/signals/marketStateReadingChange'
 import { attachMarketStateSignals } from '../intelligence/signals/attachMarketStateSignals'
@@ -222,6 +225,11 @@ export function wireCrossAsset(input: Readonly<{
      * 判读变化：读的是面板快照里现成的那份判读，比的是账本里最近一次**已落地**的判读。
      * 不从进程内存取——重启后同一个判读会被当成「变了」再报一次，那是假通知且难复现。
      */
+    /**
+     * 确认拍（Chief 2026-12-13）：变化拍只落 pending、不发；下一拍仍是新档才交信号并**当场发轻通知**。
+     * 状态表与分析运行同一个库（`market-analysis`）：确认态必须落库，重启后不许把旧状态当新变化再推。
+     */
+    const regimeEvents = createMarketStateRegimeEventStore(input.intelligenceModule.marketAnalysisRuntime.database)
     input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateReadingChangeSignals({
       readReading: ({ asOf }) => crossAssetQuery.query({ range: crossAssetReadingPolicy.window, asOf }).reading,
       readPreviousLanded: () => {
@@ -230,6 +238,19 @@ export function wireCrossAsset(input: Readonly<{
         if (index === undefined) return null
         // `-1` = 那次落地是 `no-match`：仍然是一次落地，只是不是某个剧本。
         return { scenario: index < 0 ? null : readingScenarioIds[index] ?? null }
+      },
+      confirmation: {
+        store: regimeEvents,
+        tickGapMs: analysisSchedulePolicy.tickIntervalMs,
+        maxPendingTicks: 4,
+        notify: async ({ ruleId, reading, bucket }) => {
+          const submit = input.intelligenceModule.submitNotification
+          if (submit === undefined) return
+          const request = buildRegimeChangeRequest({ ruleId, observedAt: bucket }, reading)
+          if (request === undefined) return
+          await submit(request)
+        },
+        log: line => input.deps.log?.(line.level, String(line.metadata?.marker ?? 'MI_MARKET_STATE_REGIME_NOTICE'), { message: line.message, ...(line.metadata ?? {}) })
       }
     }))
   }
