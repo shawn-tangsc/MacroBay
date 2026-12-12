@@ -174,7 +174,7 @@ export const workLogText = {
           beat: '三拍', five: '五段', beatPointers: '落={luo} 断={duan} 收={shou}',
           segment: { title: '标题', fact: '事实', angle: '观点', outlook: '预判', hook: '钩子' }
         },
-        products: { review: '审稿', passed: '过', rejected: '不过', quotes: '引用原文' },
+        products: { review: '审稿', reviewRound: '审稿意见与改稿轮次', oncePassed: '一次过', roundN: '第 {n} 轮', premise: '初判', choice: '选观点', reviewOriginal: '审稿', passed: '过', rejected: '不过', quotes: '引用原文' },
         collab: { group: '群', members: '成员', handover: '交接' },
         deliver: { channel: '频道', at: '时刻', idem: '幂等键', retry: '重发次数', messageId: '外部消息 id' },
         fail: { code: '原因码', group: '群', step: '最后一步', last: '最后一句' }
@@ -386,7 +386,7 @@ export const workLogText = {
           beat: 'Beats', five: 'Five parts', beatPointers: 'open={luo} turn={duan} close={shou}',
           segment: { title: 'Title', fact: 'Fact', angle: 'View', outlook: 'Outlook', hook: 'Hook' }
         },
-        products: { review: 'Review', passed: 'passed', rejected: 'rejected', quotes: 'Original texts' },
+        products: { review: 'Review', reviewRound: 'Review rounds', oncePassed: 'Passed first time', roundN: 'Round {n}', premise: 'First read', choice: 'Choice', reviewOriginal: 'Review text', passed: 'passed', rejected: 'rejected', quotes: 'Original texts' },
         collab: { group: 'Group', members: 'Members', handover: 'Handover' },
         deliver: { channel: 'Channel', at: 'At', idem: 'Idempotency key', retry: 'Retries', messageId: 'External message id' },
         fail: { code: 'Reason code', group: 'Group', step: 'Last step', last: 'Last line' }

@@ -19,7 +19,8 @@ import { postRunDemoState } from './postRunDemo'
  * - 版式：正文在最上、状态条一行、时间线 ≤6 行、四组默认收起、失败态多第五组；
  * - 演示：顶上一行「演示数据」，四态可切。
  */
-const t = (key: string): string => resolveProductTextKey('zh-CN', key)
+const t = (key: string, params: Record<string, string | number> = {}): string =>
+  resolveProductTextKey('zh-CN', key).replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''))
 
 const item = (status: WorkLogListItem['status']): WorkLogListItem => ({
   seq: 1,
@@ -262,6 +263,33 @@ describe('演示开关：默认看真数据（2026-12-12 用户）', () => {
   })
 })
 
+describe('六个新键接进抽屉（5606ab28e）', () => {
+  it('timeout 落的真时间线优先：五格＝时刻/谁/动作/结果/耗时；成员顿号连；轮次与各棒原话都画', () => {
+    const withTraces = {
+      ...source,
+      traces: {
+        ...source.traces,
+        timeline: [{ at: Date.UTC(2026, 11, 12, 6, 31), step: '写正文', ms: 4200, outcome: 'ok', who: '' }],
+        members: ['巳蛇', '白鳞', '金鳞'],
+        reviewRounds: 2,
+        premises: '初判原话',
+        choice: '选观点原话',
+        reviewOriginal: '审稿原话'
+      }
+    } as unknown as PostRunSource
+    const el = renderBody({ detail: detailOf('succeeded'), source: withTraces, demo: null, resolveText: t })
+    const row = el.querySelector('.tl2')
+    expect(row?.querySelector('.tl2__s')?.textContent).toBe('写正文')
+    expect(row?.querySelector('.tl2__ms')?.textContent).toBe('4200ms')
+    const all = el.textContent ?? ''
+    expect(all).toContain('巳蛇、白鳞、金鳞')
+    expect(all).toContain('第 2 轮')
+    expect(all).toContain('初判原话')
+    expect(all).toContain('选观点原话')
+    expect(all).toContain('审稿原话')
+  })
+})
+
 describe('分组头数字＝实际有内容的条数（2026-12-12 用户）', () => {
   it('空组不显示数字（不许「13 ＋ 暂无记录」自相矛盾）', () => {
     const el = renderBody({ detail: detailOf('succeeded'), source: null, demo: null, resolveText: t })
@@ -272,6 +300,6 @@ describe('分组头数字＝实际有内容的条数（2026-12-12 用户）', ()
     const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
     // 演示数据把开工前 13 项、产物 2、群与协作 3、投递 5 都填了 → 数字就是实际条数。
     const numbers = [...el.querySelectorAll('.grp__n')].map((node) => node.textContent)
-    expect(numbers).toEqual(['13', '1', '3', '5'])
+    expect(numbers).toEqual(['13', '5', '3', '5'])
   })
 })

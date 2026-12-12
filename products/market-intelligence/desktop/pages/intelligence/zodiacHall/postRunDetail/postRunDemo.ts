@@ -112,7 +112,11 @@ export function demoPostRunDetail(state: PostRunDemoState): PostRunDetail {
       review: state === 'fail'
         ? recorded({ passed: false, conclusion: '③ 那一段的依据不在读数里，补一条' })
         : recorded({ passed: true, conclusion: null }),
-      quotes: { state: 'missing', missing: 'field' }
+      reviewRounds: recorded(state === 'fail' ? 2 : 0),
+      quotes: { state: 'missing', missing: 'field' },
+      premises: recorded('初判：宕机卡在失守之后，值得写'),
+      choice: recorded('选第 ② 条：只有它能落到一个具体时刻上'),
+      reviewOriginal: recorded(state === 'fail' ? '改了两轮仍没过：观点与论证对不上' : '一次过，7 个数字都对上出处')
     },
     collab: { group: recorded('巳蛇·新闻编辑模块'), members: recorded('巳蛇／白鳞／子鼠／金鳞'),
       handover: recorded('金鳞交正文 → 巳蛇审 → 巳蛇发') },

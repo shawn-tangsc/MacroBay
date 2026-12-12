@@ -117,7 +117,8 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
   const prep = detail.prep
   const prepAny = [prep.material, prep.question, prep.audience, prep.conduction, prep.readings,
     prep.money, prep.layout, prep.candidates, prep.brief, prep.args, prep.identity, prep.mood, prep.outline].some(isRecorded)
-  const productsAny = isRecorded(detail.products.review) || isRecorded(detail.products.quotes)
+  const productsAny = [detail.products.review, detail.products.reviewRounds, detail.products.quotes,
+    detail.products.premises, detail.products.choice, detail.products.reviewOriginal].some(isRecorded)
   const collabAny = [detail.collab.group, detail.collab.members, detail.collab.handover].some(isRecorded)
   const deliverAny = [detail.deliver.channel, detail.deliver.at, detail.deliver.idem, detail.deliver.retry, detail.deliver.messageId].some(isRecorded)
   const failAny = detail.failure !== null && [detail.failure.code, detail.failure.group, detail.failure.step, detail.failure.last].some(isRecorded)
@@ -133,7 +134,8 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
   // 分组头数字＝**实际有内容的条数**，不是固定字段数；0 不显示（用户 2026-12-12）。
   const prepCount = [prep.material, prep.question, prep.audience, prep.conduction, prep.readings,
     prep.money, prep.layout, prep.candidates, prep.brief, prep.args, prep.identity, prep.mood, prep.outline].filter(isRecorded).length
-  const productsCount = [detail.products.review, detail.products.quotes].filter(isRecorded).length
+  const productsCount = [detail.products.review, detail.products.reviewRounds, detail.products.quotes,
+    detail.products.premises, detail.products.choice, detail.products.reviewOriginal].filter(isRecorded).length
   const collabCount = [detail.collab.group, detail.collab.members, detail.collab.handover].filter(isRecorded).length
   const deliverCount = [detail.deliver.channel, detail.deliver.at, detail.deliver.idem, detail.deliver.retry, detail.deliver.messageId].filter(isRecorded).length
   const failCount = detail.failure === null ? 0 : [detail.failure.code, detail.failure.group, detail.failure.step, detail.failure.last].filter(isRecorded).length
@@ -224,7 +226,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
           {detail.timeline.map((row, index) => (
             <div className="tl2" key={`${row.at ?? 'none'}-${index}`}>
               <span className="tl2__t">{row.at === null ? '—' : timeOf(row.at)}</span>
-              <span className="tl2__w">{row.who}</span>
+              <span className="tl2__w">{row.who === '' ? '—' : row.who}</span>
               <span className="tl2__s">{row.what}</span>
               <span className="tl2__r">{row.result ?? '—'}</span>
               <span className="tl2__ms">{row.ms ?? '—'}</span>
@@ -283,6 +285,22 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
                 </span>
               </div>
             ) : null}
+            {detail.products.reviewRounds.state === 'recorded' ? (
+              <div className="kv2">
+                <span>{text(POST_RUN_TEXT.products.reviewRound)}</span>
+                <span>
+                  {detail.products.reviewRounds.value === 0
+                    ? text(POST_RUN_TEXT.products.oncePassed)
+                    : text(POST_RUN_TEXT.products.roundN, { n: detail.products.reviewRounds.value })}
+                  {detail.products.review.state === 'recorded' && detail.products.review.value.conclusion !== null
+                    ? ` · ${detail.products.review.value.conclusion}`
+                    : null}
+                </span>
+              </div>
+            ) : null}
+            <Kv label={text(POST_RUN_TEXT.products.premise)} value={detail.products.premises} resolveText={text} />
+            <Kv label={text(POST_RUN_TEXT.products.choice)} value={detail.products.choice} resolveText={text} />
+            <Kv label={text(POST_RUN_TEXT.products.reviewOriginal)} value={detail.products.reviewOriginal} resolveText={text} />
             <Kv label={text(POST_RUN_TEXT.products.quotes)} value={detail.products.quotes} resolveText={text} />
           </Grp>
 

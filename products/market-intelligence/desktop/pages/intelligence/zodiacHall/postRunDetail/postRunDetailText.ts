@@ -109,6 +109,12 @@ export const POST_RUN_TEXT = Object.freeze({
   }),
   products: Object.freeze({
     review: `${BASE}.products.review`,
+    reviewRound: `${BASE}.products.reviewRound`,
+    oncePassed: `${BASE}.products.oncePassed`,
+    roundN: `${BASE}.products.roundN`,
+    premise: `${BASE}.products.premise`,
+    choice: `${BASE}.products.choice`,
+    reviewOriginal: `${BASE}.products.reviewOriginal`,
     passed: `${BASE}.products.passed`,
     rejected: `${BASE}.products.rejected`,
     quotes: `${BASE}.products.quotes`
