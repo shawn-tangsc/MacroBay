@@ -106,6 +106,9 @@ export async function sendIntelligenceTestNotification(
   if (outcome.kind === 'delegated') return { state: 'unavailable', reasonCode: 'not-attempted' }
   // 合并：这一条并进了已有的那条，**这次没发生投递**——回「已发到手机」就是假事实。
   if (outcome.kind === 'merged') return { state: 'unavailable', reasonCode: 'not-attempted' }
+  // 常态事件不落库（2026-12-12「只有失败才记录」）：没有记录就没有投递可谈。
+  // 测试消息本该是诊断事件；真被归成常态时只说「没发起」，不许装成 sent。
+  if (outcome.kind === 'ignored') return { state: 'unavailable', reasonCode: 'not-attempted' }
 
   // 提交被接受 ≠ 手机响了。回执只认**通道那一跳的真实证据**（`delivery.push`，与记录同源）：
   const push = outcome.delivery?.push?.state

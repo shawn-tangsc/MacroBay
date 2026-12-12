@@ -63,6 +63,10 @@ export function composeSelfTestSurface(input: SelfTestSurfaceInput) {
       if (outcome.kind === 'collapsed') return finish({ state: 'unavailable', reasonCode: 'collapsed' })
       if (outcome.kind === 'merged') return finish({ state: 'unavailable', reasonCode: 'merged' })
       if (outcome.kind === 'delegated') return finish({ state: 'unavailable', reasonCode: 'delegated' })
+      // 常态事件不落库（2026-12-12「只有失败才记录」）：自检这条本该是诊断事件，**一旦被判成常态，
+      // 这一下就完全没有发生投递**——回执只能说「没让发」，绝不能落进 sent。
+      // 专属码要先改回执的闭集与界面文案，那是另一笔；这里用语义最近的一档，并把理由写在这里。
+      if (outcome.kind === 'ignored') return finish({ state: 'unavailable', reasonCode: 'rejected' })
       // 有表面**根本没被尝试**（免打扰 / 开关关着）：那一下测不到它，回「已发到」就是假事实。
       // 回执只说「没测」，原因码留在折叠区——「没测」和「没到」是两件事。
       if (outcome.suppressedLevels.length > 0) return finish({ state: 'unavailable', reasonCode: 'suppressed' })

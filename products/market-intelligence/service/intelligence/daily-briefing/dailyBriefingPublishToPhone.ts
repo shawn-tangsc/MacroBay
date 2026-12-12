@@ -121,7 +121,16 @@ export async function publishBriefingToPhone(
     ...(edition.document.session === undefined ? {} : { session: edition.document.session })
   }, deps.now(), deps.log)
   // 推的是**回执里那条记录**，不是自己拼出来的键：没有回执就没有可推的东西，不许假装推了。
-  if (receipt === null || receipt.kind === 'rejected' || receipt.kind === 'delegated' || receipt.kind === 'collapsed') {
+  if (
+    receipt === null ||
+    receipt.kind === 'rejected' ||
+    receipt.kind === 'delegated' ||
+    receipt.kind === 'collapsed' ||
+    // 常态事件不落库（2026-12-12「只有失败才记录」）：没有记录就没有可推的东西。
+    // 日报完成属于「常态」，所以这条**本该被平台收到**——真落到这里说明分类表把它判错了，
+    // 那时也不能假装推了：回 runtime-unavailable，让上层报「没拿到记录」。
+    receipt.kind === 'ignored'
+  ) {
     return { kind: 'rejected', reason: 'runtime-unavailable' }
   }
   // **文字先发**：走平台「把这条已有记录再推一次」那一个入口——与自动推送同一条流水线、同一份
