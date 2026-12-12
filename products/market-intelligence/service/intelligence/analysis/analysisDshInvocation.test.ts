@@ -137,3 +137,55 @@ describe('用量埋点（用户 2026-12-10：先测再改）', () => {
     expect(line).toContain('"toolCalls":"absent"')
   })
 })
+
+describe('工具预算对账（用户 2026-12-12：申猴是 agent，必须带工具）', () => {
+  const runWithTools = (toolCalls: readonly { name: string; callId: string }[]) => ({
+    outcome: { state: 'completed' as const, runId: 'run-t', text: 'ok' },
+    runId: 'run-t', replayed: false, mode: 'queued' as const, fieldNames: [], toolCalls
+  })
+
+  it('一次工具调用留一行审计；预算内不告警', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const runtime = {
+      port: {
+        startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
+        invoke: vi.fn(async () => runWithTools([{ name: 'ask_bot', callId: 'c1' }, { name: 'web_fetch', callId: 'c2' }])),
+        readProgress: vi.fn(async () => ({ events: 1, usage: 10 }))
+      },
+      botId: 'session-monkey'
+    }
+    const invocation = createDshAnalysisInvocation({ resolveRuntime: async () => runtime, timeoutMs: 1_000 })
+    await invocation.invokeText({ taskId: 'mi-ar-tools-1', messages: [{ role: 'user', content: 'q' }] })
+    const lines = log.mock.calls.map(call => call.map(String).join(' '))
+    log.mockRestore()
+    const audits = lines.filter(text => text.includes('MI_ANALYSIS_TOOL_CALL'))
+    expect(audits).toHaveLength(2)
+    expect(audits.some(text => text.includes('"tool":"ask_bot"') && text.includes('"callId":"c1"'))).toBe(true)
+    // 入参与结果不在这条通道上：写 absent，不写成空串冒充内容。
+    expect(audits[0]).toContain('"args":"absent"')
+    expect(lines.some(text => text.includes('MI_ANALYSIS_TOOL_BUDGET_OVERRUN'))).toBe(false)
+  })
+
+  it('超过三次或子预算超了：留一条具名告警，不会被静默', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    const runtime = {
+      port: {
+        startFreshPart: vi.fn(async () => ({ state: 'not-started' as const, code: 'dsh-new-part-unsupported' as const })),
+        invoke: vi.fn(async () => runWithTools([
+          { name: 'ask_bot', callId: 'c1' }, { name: 'ask_bot', callId: 'c2' },
+          { name: 'ask_bot', callId: 'c3' }, { name: 'web_fetch', callId: 'c4' }
+        ])),
+        readProgress: vi.fn(async () => ({ events: 1, usage: 10 }))
+      },
+      botId: 'session-monkey'
+    }
+    const invocation = createDshAnalysisInvocation({ resolveRuntime: async () => runtime, timeoutMs: 1_000 })
+    await invocation.invokeText({ taskId: 'mi-ar-tools-2', messages: [{ role: 'user', content: 'q' }] })
+    const line = log.mock.calls.map(call => call.map(String).join(' ')).find(text => text.includes('MI_ANALYSIS_TOOL_BUDGET_OVERRUN'))!
+    log.mockRestore()
+    expect(line).toContain('"total":4')
+    expect(line).toContain('"ask_bot":3')
+    expect(line).toContain('tool-budget-total')
+    expect(line).toContain('tool-budget-ask-bot')
+  })
+})

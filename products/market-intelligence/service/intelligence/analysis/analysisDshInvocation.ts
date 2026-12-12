@@ -1,4 +1,5 @@
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
+import { analysisToolAuditOf } from './analysisToolBudget'
 import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelInvocationTrace, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
@@ -61,6 +62,11 @@ export function createDshAnalysisInvocation(deps: Readonly<{
    * 名单由 `analysisDshAllowedTools.ts` 一处决定：今天只有宏观那档（辰龙）拿到联网两件。
    */
   allowedTools?: readonly string[]
+  /**
+   * 每个新任务开始前先换一段干净 part（用户 2026-12-12）。只在该 taskId 的**第一次调用前**做一次；
+   * 2 秒上界，忙/失败只记日志、继续跑，不重试、不阻塞这一单；四问中途不换。
+   */
+  freshPartBeforeRun?: boolean
   now?: () => number
 }>): DshAnalysisInvocation {
   const now = deps.now ?? (() => Date.now())
@@ -73,6 +79,71 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   })
   const failure = <TOutput>(taskId: string, startedAt: number, errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>, botId?: string): StructuredModelTaskResult<TOutput> =>
     ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, botId, errorCode) })
+
+  /** 同一 taskId 只换一次（首轮/修复轮/四问都共用一次换段；中途换会切断上下文）。 */
+  const freshPartTasks = new Set<string>()
+
+
+  /**
+   * 工具预算的对账（用户 2026-12-12）：DSH 的 agent 回路不归我们，硬挡在 MCP 工具处理器，
+   * 这里只做两件——一次调用留一行审计、超预算留一条具名告警。
+   *
+   * 入参与结果不在这条通道上（`toolCalls` 只有名字与 id），所以那两个字段写 `absent`，
+   * 不拿空串或「未知」充当内容。
+   */
+  const logToolCalls = (taskId: string, runId: string, calls: readonly Readonly<{ name: string; callId: string | null }>[]): void => {
+    if (calls.length === 0) return
+    const sink = analysisDiagnosticLog()
+    const emit = (level: 'info' | 'warn', event: string, fields: Record<string, unknown>): void => {
+      if (sink === undefined) console.log(JSON.stringify({ marker: event, ...fields }))
+      else sink(level, event, fields)
+    }
+    for (const call of calls) emit('info', 'MI_ANALYSIS_TOOL_CALL', { taskId, runId, tool: call.name, callId: call.callId ?? 'absent', args: 'absent', result: 'absent' })
+    const audit = analysisToolAuditOf(calls)
+    if (audit.overrunCodes.length > 0) {
+      emit('warn', 'MI_ANALYSIS_TOOL_BUDGET_OVERRUN', { taskId, runId, total: audit.total, byTool: audit.byTool, codes: audit.overrunCodes })
+    }
+  }
+
+  /**
+   * 下一单开始前换干净 part：成功/忙/失败都只记一行 `MI_DSH_FRESH_PART`，然后照常跑这一单。
+   * 2 秒上界：换段是附加动作，绝不能让第一问替它等（2026-12-07 那次白等超时的教训）。
+   */
+  const ensureFreshPartBeforeRun = async (taskId: string, runtime: DshAnalysisRuntime): Promise<void> => {
+    if (deps.freshPartBeforeRun !== true) return
+    if (freshPartTasks.has(taskId)) return
+    freshPartTasks.add(taskId)
+    const start = runtime.port.startFreshPart
+    if (typeof start !== 'function') return
+    try {
+      const outcome = await start.call(runtime.port, {
+        botId: runtime.botId,
+        signal: AbortSignal.timeout(2_000)
+      })
+      const fields = {
+        runId: taskId,
+        botId: runtime.botId,
+        state: outcome.state,
+        ...(outcome.state === 'started'
+          ? { sessionId: outcome.sessionId }
+          : { code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
+      }
+      const sink = analysisDiagnosticLog()
+      if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
+      else sink('info', 'MI_DSH_FRESH_PART', fields)
+    } catch (error) {
+      const fields = {
+        runId: taskId,
+        botId: runtime.botId,
+        state: 'not-started',
+        code: 'fresh-part-threw',
+        detail: error instanceof Error ? error.message : String(error)
+      }
+      const sink = analysisDiagnosticLog()
+      if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
+      else sink('warn', 'MI_DSH_FRESH_PART', fields)
+    }
+  }
 
   /**
    * 只发送、只取回**文本**：盘口五问的 Q1–Q3 要的是人话，`invoke` 会按 JSON 解析并把散文判成
@@ -96,14 +167,12 @@ export function createDshAnalysisInvocation(deps: Readonly<{
     const startedAt = now()
     const runtime = await deps.resolveRuntime().catch(() => undefined)
     if (runtime === undefined) return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
+    await ensureFreshPartBeforeRun(request.taskId, runtime)
     let result
     try {
       result = await runtime.port.invoke({
         botId: runtime.botId,
-        // **不主动开新 part**（用户 2026-12-05 的结论，2026-12-08 复查）：`new-part` 只是溢出恢复，
-        // 由 DSH 自己在上下文满时切段；主动调它会在没溢出时直接失败（`dsh-new-part-failed`），
-        // 然后第一问白等到超时——2026-12-07 21:5x 起每 15 分钟一条「模型调用超时」就是这么来的。
-        // 落到 bot 当前那段会话上，口气隔离交给提示词与配置，不拿开新段当开关。
+        // 换段已在本次 task 的第一次调用前做过；这里只发消息，四问中途不再换。
         idempotencyKey: `text:${request.taskId}:${request.messages.length}:${startedAt}`,
         text: dshPromptOf(request.messages as StructuredModelMessage[]),
         timeoutMs: request.timeoutMs ?? deps.timeoutMs,
@@ -148,6 +217,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
       if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_RUN_USAGE', ...fields }))
       else sink('info', 'MI_DSH_RUN_USAGE', fields)
     }
+    logToolCalls(request.taskId, result.runId, result.toolCalls ?? [])
     return { ok: true, text: result.outcome.text, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
   }
 
@@ -158,13 +228,14 @@ export function createDshAnalysisInvocation(deps: Readonly<{
       const startedAt = now()
       const runtime = await deps.resolveRuntime().catch(() => undefined)
       if (runtime === undefined) return failure<TOutput>(request.taskId, startedAt, 'model-not-ready')
+      await ensureFreshPartBeforeRun(request.taskId, runtime)
       const turn = (turns.get(request.taskId) ?? 0) + 1
       turns.set(request.taskId, turn)
       let result
       try {
         result = await runtime.port.invoke({
           botId: runtime.botId,
-          // 不主动开新 part（同 `sendText`：`new-part` 只是溢出恢复，主动调会在没溢出时失败）。
+          // 换段已在本次 task 的第一次调用前做过；这里只发消息，四轮中途不再换。
           idempotencyKey: `analysis:${request.taskId}:${turn}`,
           text: dshPromptOf(request.messages),
           timeoutMs: deps.timeoutMs,
@@ -193,6 +264,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
       } catch {
         return failure<TOutput>(request.taskId, startedAt, 'schema-validation-failed', runtime.botId)
       }
+      logToolCalls(request.taskId, result.runId, result.toolCalls ?? [])
       return { ok: true, output, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
     }
   })
