@@ -80,5 +80,7 @@
   font-size: 13px;
   font-weight: 650;
   line-height: 1.5;
+  /* 上报内容是分段写的（payload.summary 里带换行）：按原样换行显示，别挤成一坨。 */
+  white-space: pre-line;
 }
 .zodiac-hall__detail-object { margin: 0; color: var(--muted-strong); font-size: 12px; line-height: 1.5; }

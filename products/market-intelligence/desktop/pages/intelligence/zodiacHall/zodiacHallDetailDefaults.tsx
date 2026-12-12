@@ -55,7 +55,12 @@ for (const actorKey of zodiacActorKeys) {
     return (
       <div className="zodiac-hall__detail-default">
         {conclusion === '' ? null : <p className="zodiac-hall__detail-conclusion">{conclusion}</p>}
-        {object === '' ? null : <p className="zodiac-hall__detail-object">{resolveText(SUBJECT_KEY, { object })}</p>}
+        {object === '' ? null : (
+          <p className="zodiac-hall__detail-object">
+            {/* 外壳的 resolveText 不一定做占位符替换（宿主那层只解析键）：这里兜一次，别让 `{object}` 落屏。 */}
+            {resolveText(SUBJECT_KEY, { object }).replace('{object}', object)}
+          </p>
+        )}
         {pairs.length === 0 ? null : (
           <dl className="zodiac-hall__fields">
             {pairs.map((pair) => (
