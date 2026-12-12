@@ -240,6 +240,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       schemaVersion: 1,
       what: {
         evidenceRefId: trigger?.evidenceRefId ?? '',
+        // 恒为空串（2026-12-12 用户拍定）：模型只答一句事实，主体在那句里、也在标题里；
+        // 不为「谁」再加一问多花一次调用。详情页那块按 `action` 画，不看 actor。
         actor: '',
         action: factsText,
         // 「影响哪个市场」段由推送/卡片从 `what.whyRelated` 取——原来这里是空串，那一段就丢了。
@@ -264,6 +266,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
         ...(invalidation.length === 0 ? {} : { invalidationText: invalidation }),
         invalidation: { refKind: 'instant', at: input.snapshot.asOf }
       },
+      // 恒为 []：缺口计算**尚未实现**（2026-12-12 用户拍定先不画这一块）。
+      // 「空」表示没算，不是「确实没有缺口」；算出「缺哪个域/哪条读数」之后再填。
       gaps: []
     }
     return {

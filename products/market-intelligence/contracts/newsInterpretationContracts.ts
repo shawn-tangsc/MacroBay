@@ -64,7 +64,14 @@ export type NewsInterpretationRecord = Readonly<{
   what: Readonly<{
     /** 触发这条解读的新闻证据：必须等于快照触发指针的 evidenceRefId。 */
     evidenceRefId: string
+    /**
+     * 「谁」。**新闻线目前恒为空串**（2026-12-12 用户拍定）：模型只答一句「发生了什么」，
+     * 主体就在那句里、也在标题里；不为这一个字段再加一问、多一次调用。
+     * 读侧规则：详情页「这条新闻是什么」一块按 `action` 画，`actor` 空不影响这一块出现；
+     * 别把它当成「数据缺失」去隐藏整块。
+     */
     actor: string
+    /** 「做了什么」——这一块真正上屏的那一句。 */
     action: string
     whyRelated: string
     stance: NewsInterpretationStance
@@ -88,6 +95,11 @@ export type NewsInterpretationRecord = Readonly<{
     invalidationText?: string
     invalidation: NewsInterpretationInvalidation
   }>
+  /**
+   * 缺口。**新闻线目前恒为 `[]`**（2026-12-12）：缺口计算尚未实现，写死空数组。
+   * 所以「空」在这里的意思是**没算**，不是「确实没有缺口」——读侧不得拿它证明「这条没缺口」；
+   * 详情页这一块先不画，等快照能算出「缺哪个域、缺哪条读数」再接上。
+   */
   gaps: readonly NewsInterpretationGap[]
 }>
 

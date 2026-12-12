@@ -79,6 +79,12 @@ describe('四轮问答执行器', () => {
     expect(outcome.body.outlook.mechanism).toContain('影响')
     expect(outcome.body.outlook.mechanism).not.toContain('不成立')
     expect(outcome.body.outlook.invalidationText).toContain('不成立')
+    // 「这条新闻是什么」那一块按 `action` 画：actor 恒空是**约定**（2026-12-12 用户拍定，
+    // 不为一个字段多问一次模型），不许因为它空就把整块藏起来。
+    expect(outcome.body.what.actor).toBe('')
+    expect(outcome.body.what.action.length).toBeGreaterThan(0)
+    // 缺口恒空 = 没算，不是「确实没有」：这一块在内容页上先不出现。
+    expect(outcome.body.gaps).toEqual([])
   })
 
   it('leaves the invalidation block absent when the model wrote no condition', async () => {
