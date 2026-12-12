@@ -115,6 +115,20 @@ describe('发稿单抽屉内容：数据', () => {
     expect(model.products.quotes.state === 'missing' && model.products.quotes.missing).toBe('field')
   })
 
+  it('账上已发出、工作记录写失败：按成功画，并标「记录说失败（以账为准）」', () => {
+    const model = buildPostRunDetail(detailOf('failed'), source)
+    expect(model.send).toBe('sent')
+    expect(model.outcome).toBe('ok')
+    expect(model.conflict).toBe(true)
+  })
+
+  it('账上已发布但没有投递尝试：稿成、未投递（不是失败）', () => {
+    const boardOnly = { ...source, attempts: [] } as unknown as PostRunSource
+    const model = buildPostRunDetail(detailOf('failed'), boardOnly)
+    expect(model.outcome).toBe('partial')
+    expect(model.send).toBe('none')
+  })
+
   it('键在、值为 null：「这一单没记」（中性），不是「库里没这个字段」（琥珀）', () => {
     const model = buildPostRunDetail(detailOf('succeeded'), source)
     expect(model.prep.candidates.state === 'missing' && model.prep.candidates.missing).toBe('run')
@@ -138,7 +152,7 @@ describe('发稿单抽屉内容：数据', () => {
 
   it('还在跑 / 失败：结论与失败组跟着变', () => {
     expect(buildPostRunDetail(detailOf('running'), null).outcome).toBe('run')
-    const failed = buildPostRunDetail(detailOf('failed'), source)
+    const failed = buildPostRunDetail(detailOf('failed'), null)
     expect(failed.outcome).toBe('fail')
     expect(failed.failure).not.toBeNull()
     expect(failed.failure?.code.state).toBe('missing')

@@ -94,6 +94,7 @@ export function demoPostRunDetail(state: PostRunDemoState): PostRunDetail {
     requestKey,
     shortNo: shortOrderId(requestKey),
     outcome,
+    conflict: false,
     send,
     phone,
     post: POST,

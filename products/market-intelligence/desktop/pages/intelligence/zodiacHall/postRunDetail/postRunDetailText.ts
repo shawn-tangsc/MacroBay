@@ -57,6 +57,8 @@ export const POST_RUN_TEXT = Object.freeze({
   timelineEmpty: `${BASE}.timelineEmpty`,
   /** 整单一条记录都没有时，内容区只说这一句（2026-12-12 用户）。 */
   notReported: `${BASE}.notReported`,
+  /** 两源打架时的行末附注：账为准（2026-12-12 界面设计定）。 */
+  conflict: `${BASE}.conflict`,
   unrecorded: `${BASE}.unrecorded`,
   unrecordedWhy: Object.freeze({ field: `${BASE}.unrecordedWhy.field`, run: `${BASE}.unrecordedWhy.run` }),
   group: Object.freeze({

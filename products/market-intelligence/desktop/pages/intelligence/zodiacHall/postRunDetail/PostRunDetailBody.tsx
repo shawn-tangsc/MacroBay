@@ -135,6 +135,12 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
         <span>{text(POST_RUN_TEXT.send[detail.send])}</span>
         <span className="post-run__dot" aria-hidden="true">·</span>
         <span>{`${text(POST_RUN_TEXT.statusPhone)} ${text(POST_RUN_TEXT.phone[detail.phone])}`}</span>
+        {detail.conflict ? (
+          <>
+            <span className="post-run__dot" aria-hidden="true">·</span>
+            <span className="post-run__muted">{text(POST_RUN_TEXT.conflict)}</span>
+          </>
+        ) : null}
       </p>
 
       {/* 时间线：没有就不画这一块（不再写「这一单还没有任何一棒的记录」）。 */}

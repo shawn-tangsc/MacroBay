@@ -52,6 +52,11 @@ export type PostRunDetail = Readonly<{
   requestKey: string
   shortNo: string
   outcome: PostRunOutcome
+  /**
+   * 两源打架：账上已发布，但工作记录最后一行写 failed／refused／abandoned。
+   * 界面照账显示，并在同一行末尾补一句「记录说失败（以账为准）」（界面设计 2026-12-12）。
+   */
+  conflict: boolean
   send: SendState
   phone: PhoneState
   post: Readonly<{ title: string; text: string }> | null
@@ -214,12 +219,36 @@ function phoneStateOf(send: SendState): PhoneState {
   return 'none'
 }
 
-function outcomeOf(detail: WorkLogDetail, send: SendState): PostRunOutcome {
+/**
+ * 结论以**账**为准（2026-12-12 用户与架构师定）：`publish_post.state`＋`attempts` 优先；
+ * 没账可读时才退回工作记录。理由：工作记录会晚写、会被超时路径写成相反的终态——
+ * 那单账上 21:35 就 `published + sent`，记录 21:43 还写「失败」，照记录画就是假话。
+ */
+function outcomeOf(detail: WorkLogDetail, source: PostRunSource | null): PostRunOutcome {
   const last = detail.items.at(-1)
-  if (last === undefined) return 'run'
-  if (last.status === 'running' || last.status === 'queued') return 'run'
-  if (last.status === 'failed' || last.status === 'refused' || last.status === 'abandoned') return 'fail'
-  return send === 'sent' ? 'ok' : 'partial'
+  const fromWorkLog: PostRunOutcome = last === undefined
+    ? 'run'
+    : (last.status === 'running' || last.status === 'queued')
+      ? 'run'
+      : (last.status === 'failed' || last.status === 'refused' || last.status === 'abandoned')
+        ? 'fail'
+        : 'ok'
+  const post = source?.post
+  if (post === undefined) return fromWorkLog
+  if (post.state === 'published') {
+    return (source?.attempts ?? []).some((attempt) => attempt.result === 'sent') ? 'ok' : 'partial'
+  }
+  if (post.state === 'ready') return 'partial'
+  if (post.state === 'writing' || post.state === 'review' || post.state === 'selected' || post.state === 'proposed') return 'run'
+  return fromWorkLog
+}
+
+/** 账上已发布、工作记录却写失败：冲突只在两源都拿到时才判。 */
+function conflictOf(detail: WorkLogDetail, source: PostRunSource | null): boolean {
+  if (source?.post === undefined || source.post.state !== 'published') return false
+  const last = detail.items.at(-1)
+  return last !== undefined
+    && (last.status === 'failed' || last.status === 'refused' || last.status === 'abandoned')
 }
 
 /** 候选／简报：键在但为 null ＝ 这一单没记；自由文本原文照画（不硬拆）。 */
@@ -278,12 +307,14 @@ export function buildPostRunDetail(detail: WorkLogDetail, source: PostRunSource 
   const audience = objectOf(traces.audience)
   const conduction = objectOf(traces.conduction)
   const emotion = objectOf(traces.emotion)
-  const outcome = outcomeOf(detail, send)
+  const outcome = outcomeOf(detail, source)
+  const conflict = conflictOf(detail, source)
   const attemptAt = lastAttempt === undefined ? '' : new Date(lastAttempt.at).toISOString()
   return Object.freeze({
     requestKey,
     shortNo: shortOrderId(requestKey),
     outcome,
+    conflict,
     send,
     phone: phoneStateOf(send),
     post: post === null || postText.trim() === '' ? null : { title: post.version.title, text: postText },
