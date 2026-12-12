@@ -127,8 +127,8 @@ describe('换 part 实验（默认关）', () => {
     }
   })
 
-  it('d 新闻线开关默认开；只有显式的 0/false/no/off 才关', () => {
-    expect(newsFreshPartEnabled({})).toBe(true)
+  it('d 新闻线开关默认关；只有显式真值才开（链中途换 part 会切断承接）', () => {
+    expect(newsFreshPartEnabled({})).toBe(false)
     for (const value of ['0', 'false', 'FALSE', 'no', 'off', ' off ']) {
       expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: value })).toBe(false)
     }
@@ -138,7 +138,7 @@ describe('换 part 实验（默认关）', () => {
   })
 
   it('e 两条实验的开关互不影响：巳蛇那条打开不会改变新闻线的默认值', () => {
-    expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: '0' })).toBe(false)
-    expect(newsFreshPartEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1' })).toBe(true)
+    expect(newsFreshPartEnabled({ [FRESH_PART_EXPERIMENT_ENV]: '1' })).toBe(false)
+    expect(newsFreshPartEnabled({ [FRESH_PART_NEWS_EXPERIMENT_ENV]: '1' })).toBe(true)
   })
 })

@@ -23,19 +23,20 @@ export const FRESH_PART_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_WRITE'
 export const FRESH_PART_EXPERIMENT_ROLE_KEY = 'zodiac-snake'
 
 /**
- * 第二个实验对象：申猴（新闻分析）。**独立开关**，默认开（用户 2026-12-12 定）：
- * 设 `0/false/no/off` 才关；与巳蛇那条实验互不影响。
+ * 第二个实验对象：申猴（新闻分析）。**独立开关，默认关**（2026-12-13 Chief 定）：
+ * 只有显式 `=1/true/yes/on` 才开；与巳蛇那条实验互不影响。
+ *
+ * 默认关的原因：多问链的后续问题只发问题本身、靠同一条会话承接前文的规则与读数；
+ * 链中途换 part 会把后几问送进没有前文的新会话，模型只能寒暄（2026-12-13 真库三条坏行）。
+ * 换段只能在「上一单整条链结束之后、下一单第一问之前」由 `bypassEmbedNewsRunContext` 放行。
  */
 export const FRESH_PART_NEWS_EXPERIMENT_ENV = 'MACROBAY_FRESH_PART_AFTER_NEWS'
 
-/**
- * 新闻线的换段开关：**默认开**，不设变量就是开；设 0/false/no/off 关。
- * 名字沿用历史变量（用户要求改名时保留兼容），但语义已从「一单结束后换」改成「下一单开始前换」。
- */
+/** 新闻线换段开关：默认关，只有显式真值才开。 */
 export function newsFreshPartEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
   const raw = env[FRESH_PART_NEWS_EXPERIMENT_ENV]
-  if (raw === undefined) return true
-  return !['0', 'false', 'no', 'off'].includes(raw.trim().toLowerCase())
+  if (raw === undefined) return false
+  return ['1', 'true', 'yes', 'on'].includes(raw.trim().toLowerCase())
 }
 
 /** 投递成功之后等多久再换 part：给 bot 侧留收尾的时间。 */

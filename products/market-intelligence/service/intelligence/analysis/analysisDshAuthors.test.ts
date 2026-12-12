@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisAuthorFor, registerDshAnalysisAuthor, registerDshAnalysisAuthorForRole, resetDshAnalysisAuthors } from './analysisDshAuthors'
 import { MODULE_ZODIAC, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '../../../contracts/analysisDshRoles'
+import { beginNewsAnalysisRun, endNewsAnalysisRun, resetNewsRunContextForTest } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsRunContext'
 
 /** 只有登记过的触发键族才换作者；没登记的模块必须回到产品侧，不猜。 */
 describe('分析作者的登记点', () => {
@@ -27,6 +28,7 @@ describe('分析作者的登记点', () => {
  */
 describe('按角色登记作者', () => {
   beforeEach(() => resetDshAnalysisAuthors())
+  afterEach(() => { vi.unstubAllEnvs(); resetNewsRunContextForTest() })
 
   it('gives each role its own runtime instead of the rooster session', async () => {
     const seen: string[] = []
@@ -58,6 +60,7 @@ describe('按角色登记作者', () => {
   })
 
   it('只在新闻线换 part：申猴首问前换一次，酉鸡那档一次都不换', async () => {
+    vi.stubEnv('MACROBAY_FRESH_PART_AFTER_NEWS', '1')
     const fresh = { news: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh' })), scheduled: vi.fn(async () => ({ state: 'started' as const, sessionId: 'session-fresh' })) }
     const runtimeOf = (startFreshPart: typeof fresh.news) => ({
       botId: 'session-test',
@@ -78,8 +81,12 @@ describe('按角色登记作者', () => {
       invokeText: (request: { taskId: string; messages: readonly { role: 'user'; content: string }[] }) => Promise<unknown>
     }
 
-    await news.invokeText({ taskId: 'news-1', messages: [{ role: 'user', content: '问' }] })
-    await scheduled.invokeText({ taskId: 'open-1', messages: [{ role: 'user', content: '问' }] })
+    beginNewsAnalysisRun('news-1')
+    await news.invokeText({ taskId: 'news-1:q1', messages: [{ role: 'user', content: '问' }] })
+    endNewsAnalysisRun('news-1')
+    beginNewsAnalysisRun('open-1')
+    await scheduled.invokeText({ taskId: 'open-1:q1', messages: [{ role: 'user', content: '问' }] })
+    endNewsAnalysisRun('open-1')
 
     expect(fresh.news).toHaveBeenCalledTimes(1)
     expect(fresh.scheduled).not.toHaveBeenCalled()

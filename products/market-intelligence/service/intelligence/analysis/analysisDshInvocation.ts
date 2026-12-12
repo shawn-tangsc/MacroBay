@@ -4,6 +4,7 @@ import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelIn
 
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import type { DshInvocationPort } from '@platform/desktop/main/dsh/dshInvocationPort'
+import { claimFreshPartForNewsRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsRunContext'
 
 /**
  * 让 DSH 生肖 bot 充当「分析作者」（用户 2026-12-06：把 AI 分析按模块拆到预制的生肖 bot 上）。
@@ -80,10 +81,6 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   const failure = <TOutput>(taskId: string, startedAt: number, errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>, botId?: string): StructuredModelTaskResult<TOutput> =>
     ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, botId, errorCode) })
 
-  /** 同一 taskId 只换一次（首轮/修复轮/四问都共用一次换段；中途换会切断上下文）。 */
-  const freshPartTasks = new Set<string>()
-
-
   /**
    * 工具预算的对账（用户 2026-12-12）：DSH 的 agent 回路不归我们，硬挡在 MCP 工具处理器，
    * 这里只做两件——一次调用留一行审计、超预算留一条具名告警。
@@ -106,13 +103,32 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   }
 
   /**
-   * 下一单开始前换干净 part：成功/忙/失败都只记一行 `MI_DSH_FRESH_PART`，然后照常跑这一单。
+   * 多问链的 taskId 是 `${runId}:q1`、`:q2`……；**按 runId 记账**，不能按 taskId
+   * （按 taskId 会在链中间换掉会话，后几问失去前文——2026-12-13 真库三条寒暄的根因）。
+   */
+  const runKeyOf = (taskId: string): string => /^(.+?):q\d+(?::r)?$/.exec(taskId)?.[1] ?? taskId
+
+  const logFreshPart = (fields: Record<string, unknown>, level: 'info' | 'warn' = 'info'): void => {
+    const sink = analysisDiagnosticLog()
+    if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
+    else sink(level, 'MI_DSH_FRESH_PART', fields)
+  }
+
+  /**
+   * 下一单开始前换干净 part：只在该 run 的整条链开始后、第一问前换一次；链中间一律不换。
+   * 成功/忙/失败/被别的链占着都只记一行 `MI_DSH_FRESH_PART`，然后照常跑这一单。
    * 2 秒上界：换段是附加动作，绝不能让第一问替它等（2026-12-07 那次白等超时的教训）。
    */
   const ensureFreshPartBeforeRun = async (taskId: string, runtime: DshAnalysisRuntime): Promise<void> => {
     if (deps.freshPartBeforeRun !== true) return
-    if (freshPartTasks.has(taskId)) return
-    freshPartTasks.add(taskId)
+    const runKey = runKeyOf(taskId)
+    const claim = claimFreshPartForNewsRun(runKey)
+    if (claim !== 'claim') {
+      if (claim === 'skip-active') {
+        logFreshPart({ runId: runKey, botId: runtime.botId, state: 'not-started', code: 'another-analysis-active' })
+      }
+      return
+    }
     const start = runtime.port.startFreshPart
     if (typeof start !== 'function') return
     try {
@@ -120,28 +136,22 @@ export function createDshAnalysisInvocation(deps: Readonly<{
         botId: runtime.botId,
         signal: AbortSignal.timeout(2_000)
       })
-      const fields = {
-        runId: taskId,
+      logFreshPart({
+        runId: runKey,
         botId: runtime.botId,
         state: outcome.state,
         ...(outcome.state === 'started'
           ? { sessionId: outcome.sessionId }
           : { code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) })
-      }
-      const sink = analysisDiagnosticLog()
-      if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
-      else sink('info', 'MI_DSH_FRESH_PART', fields)
+      })
     } catch (error) {
-      const fields = {
-        runId: taskId,
+      logFreshPart({
+        runId: runKey,
         botId: runtime.botId,
         state: 'not-started',
         code: 'fresh-part-threw',
         detail: error instanceof Error ? error.message : String(error)
-      }
-      const sink = analysisDiagnosticLog()
-      if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_FRESH_PART', ...fields }))
-      else sink('warn', 'MI_DSH_FRESH_PART', fields)
+      }, 'warn')
     }
   }
 

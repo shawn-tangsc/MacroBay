@@ -1,6 +1,7 @@
 import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/desktop/main/bypassEmbed/bypassEmbedToolLedger'
+import { beginNewsAnalysisRun, endNewsAnalysisRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsRunContext'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
 import { runNewsInterpretationRounds, type NewsRoundInvokeText } from './newsInterpretationRoundsRun'
 import { analysisToolBudgetPolicy } from './analysisToolBudget'
@@ -43,6 +44,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
    * 预算数字仍只在 `analysisToolBudgetPolicy` 一处，平台侧只收参数、不复制 3/2/1。
    */
   beginAnalysisToolLedger({ runId: input.run.id, budget: analysisToolBudgetPolicy })
+  // 整条多问链的边界：换 part 只允许在本链开始后、第一问前发生一次，链中途不换。
+  beginNewsAnalysisRun(input.run.id)
   let rounds: Awaited<ReturnType<typeof runNewsInterpretationRounds>>
   try {
     rounds = await runNewsInterpretationRounds({
@@ -56,6 +59,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
       ...(input.signal === undefined ? {} : { signal: input.signal })
     })
   } finally {
+    endNewsAnalysisRun(input.run.id)
     endAnalysisToolLedger()
   }
   if (!rounds.ok) {
