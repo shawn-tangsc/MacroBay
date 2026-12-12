@@ -86,7 +86,7 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
    */
   const opener = await deps.client.postMessage({
     sessionId: roomId,
-    text: `@${first.name} 请做完你那一步，然后把活交给 @${second.name}（用时写一句结论）`
+    text: `@${first.name} 请交一个数据（随机数也行，一行写清），然后把活交给 @${second.name}，它也要交一个数据`
   })
   if (!opener.ok) {
     return { ok: false, steps: [], step: 'call-first', detail: `点名失败：${opener.reason}`, seconds: elapsedSeconds(), roomName }
@@ -98,7 +98,8 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
     await sleep(pollMs)
     const progress = await deps.client.progress(roomId)
     if (!progress.ok) continue
-    const spoke = progress.value.reduce((total, entry) => total + entry.replies.length, 0)
+    const said = progress.value.flatMap((entry) => entry.replies)
+    const spoke = said.length
     if (spoke >= 1) sawFirst = true
     // 两条以上发言 = 第一个人回了、并把活交给了第二个人（第二个人也回了）。
     if (spoke >= 2) {
@@ -107,9 +108,18 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
        * **不借十二生肖的名**（用户 2026-12-12 定：宁可显示成不在名册里的角色，也不写假记录）。
        */
       // 记的是**显示名**：产品侧按名字映射到生肖 actorKey（记录契约只收十二生肖）。
+      /**
+       * 每个角色上报的**自己那一份数据**（用户 2026-12-13：随机数也行）：
+       * 直接取群里那两条发言的原文，谁说的就记在谁名下——不替他们编结论。
+       */
+      const textOf = (row: unknown): string => {
+        const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+        const text = typeof record.text === 'string' ? record.text.trim() : ''
+        return text === '' ? '（这一条没有正文）' : text
+      }
       const steps = [
-        { actorKey: first.name, summary: `${first.name} 交了编号 1` },
-        { actorKey: second.name, summary: `${second.name} 交了编号 2` }
+        { actorKey: first.name, summary: textOf(said[0]) },
+        { actorKey: second.name, summary: textOf(said[1] ?? said[0]) }
       ]
       await deliverGroupSelfTestOutcome({ roomName, ok: true, step: 'done', detail: '通过', seconds: elapsedSeconds(), steps })
       return { ok: true, steps, step: 'done', detail: '通过', seconds: elapsedSeconds(), roomName }
