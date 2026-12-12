@@ -37,6 +37,18 @@ export function createCrossAssetRuntime(deps: {
   let stream: Stream | undefined
   let controller: AbortController | undefined
   let pending: Promise<void> | undefined
+  /** 这一轮在飞的操作是什么时候起的：看门狗靠它判「卡住」而不是「慢」。 */
+  let pendingSinceMs: number | null = null
+  /**
+   * 在飞操作多久没结算就算卡死。取请求超时的两倍：单次请求本来最多 15 秒，两倍还没回来，
+   * 就不是网络慢，是这一轮再也回不来了（abort 不被底层兑现时正是这样）。
+   */
+  const stallWatchdogMs = crossAssetPolicy.timeoutMs * 2
+  /** 超过这么久没有新 bar 落地，就打一行停摆探针（Chief 2026-12-12：3 分钟）。 */
+  const stallProbeMs = 3 * 60_000
+  /** 探针不刷屏：同一段停摆里最多每 5 分钟一行。 */
+  const stallProbeRepeatMs = 5 * 60_000
+  let lastStallLoggedAt = -Infinity
   let timer: ReturnType<typeof setInterval> | undefined
   let checking = false
   let limitedUntil = 0
@@ -107,7 +119,11 @@ export function createCrossAssetRuntime(deps: {
         if (!current()) return
         priceDecimals = Object.fromEntries(admitted.filter(asset => asset.state === 'admitted').map(asset => [asset.asset, asset.priceDecimals]))
         admittedAssets = admitted.filter(asset => asset.state === 'admitted').map(asset => asset.asset)
-        if (!admittedAssets.length) { stop(); state = 'unavailable'; return }
+        if (!admittedAssets.length) {
+          // 静默停采也是停采：一个品种都没准入时必须留一行，否则事后只能看到「K 线停了」。
+          deps.log?.({ level: 'warn', message: 'cross-asset: no admitted instruments', metadata: { state } })
+          stop(); state = 'unavailable'; return
+        }
         if (!stream) {
           connectedAt = deps.now()
           stream = deps.createStream(next => {
@@ -148,7 +164,8 @@ export function createCrossAssetRuntime(deps: {
       }
     })()
     pending = operation
-    void operation.finally(() => { if (pending === operation) pending = undefined })
+    pendingSinceMs = deps.now()
+    void operation.finally(() => { if (pending === operation) { pending = undefined; pendingSinceMs = null } })
   }
 
   async function reconcile() {
@@ -174,6 +191,31 @@ export function createCrossAssetRuntime(deps: {
       if (!enabled || !leases.count()) { stop(); state = enabled ? 'stale' : 'disabled'; return }
       if (!timer) timer = setInterval(() => { void reconcile() }, crossAssetPolicy.leases.profileCheckMs)
       if (storageBlocked) { state = storageBlocked; return }
+      /**
+       * 看门狗（2026-12-12 停摆两小时）：`launch()` 第一行是 `if (pending) return`，而 `pending`
+       * 只在那一轮结算时清掉。一次「既不 resolve 也不 reject」的操作会把闸一直占着——之后每次
+       * launch 都被拦掉，而且**一条日志都没有**，只有保留期还在剪旧 K 线。
+       * 超过两倍请求超时仍未结算，就当卡死：中止这一轮、放开闸，下面照常重新起一轮。
+       */
+      /**
+       * 停摆探针（Chief 2026-12-12）：**超过 3 分钟没有新 bar 落地**就留一行具名日志，带
+       * `state / pending / stream / admittedAssets / lastSuccessfulWriteAt`。没有它，停采只表现成
+       * 「行数在减」——事后无法判断是网络、闸、还是准入为空。同一段停摆每 5 分钟最多一行。
+       */
+      if (lastSuccessfulWriteAt !== null && deps.now() - lastSuccessfulWriteAt > stallProbeMs &&
+        deps.now() - lastStallLoggedAt >= stallProbeRepeatMs) {
+        lastStallLoggedAt = deps.now()
+        deps.log?.({ level: 'warn', message: 'cross-asset: collection stalled', metadata: {
+          marker: 'MI_CROSS_ASSET_STALLED', state, pending: pending !== undefined, stream: stream !== undefined,
+          admittedAssets: admittedAssets.length, lastSuccessfulWriteAt, sinceLastWriteMs: deps.now() - lastSuccessfulWriteAt } })
+      }
+      if (pending !== undefined && pendingSinceMs !== null && deps.now() - pendingSinceMs > stallWatchdogMs) {
+        deps.log?.({ level: 'warn', message: 'cross-asset: inflight operation stalled',
+          metadata: { marker: 'MI_CROSS_ASSET_WATCHDOG', pendingMs: deps.now() - pendingSinceMs, state, socket: stream !== undefined, admitted: admittedAssets.length, lastSuccessfulWriteAt } })
+        stop()
+        pending = undefined
+        pendingSinceMs = null
+      }
       if (stream && !pending) {
         if (!persist(stream.takeClosed(), 'ws')) return
         const now = deps.now()
@@ -306,7 +348,7 @@ export function createCrossAssetRuntime(deps: {
     diagnostics() {
       const current = stream?.snapshot()
       return { activeLeases: disposed ? 0 : leases.count(), physicalSockets: Number(!!stream) + Number(!!testSocket),
-        pendingRest: Number(!!pending), closedBacklog: current?.closedCount ?? 0,
+        pendingRest: Number(!!pending), pendingSinceMs, admitted: admittedAssets.length, closedBacklog: current?.closedCount ?? 0,
         closedBacklogPeak: Math.max(closedBacklogPeak, current?.closedCount ?? 0), lastSuccessfulWriteAt, state }
     },
     async dispose() {
