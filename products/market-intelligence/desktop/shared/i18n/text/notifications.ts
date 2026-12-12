@@ -5,6 +5,7 @@ import { macroEventNotificationSentences } from '../../../../contracts/macroEven
 import { newsArrivalTemplates } from '../../../../contracts/newsArrivalSentences'
 import { sentimentAlertTemplates } from '../../../../contracts/sentimentAlertSentences'
 import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'
+import { crossAssetReadingStoryCopy as storyCopy } from '../../../../contracts/crossAssetReadingStoryCopy'
 import {
   ACKNOWLEDGE_ACTION_KEY,
   ANALYSIS_CHECK_MODEL_ACTION_KEY,
@@ -103,6 +104,15 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current}超过{previous}，24 小时涨幅第一名换人（{current} {currentReturn}%，{previous} {previousReturn}%）。',
     [BODY(IDS.marketStateRelativeStrength, 'btcEth')]: '{current}超过{previous}（{current} {currentReturn}%，{previous} {previousReturn}%）。',
     [REASON(IDS.marketStateRelativeStrength)]: '两条线的 24 小时先后翻转，图上同一位置有标记。',
+    // 盘中环境通知（用户 2026-12-13）：第二行就是新档自己的描述句——与跨资产卡判读读**同一份**
+    // （`crossAssetReadingStoryCopy`），不复制、不另写；标题与理由是平台结构要求的另外两句。
+    [TITLE(IDS.marketStateRegimeChanged)]: '市场状态 · 环境档变了',
+    [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['zh-CN']['risk-off'],
+    [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['zh-CN']['discount-rate'],
+    [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['zh-CN']['risk-on'],
+    [BODY(IDS.marketStateRegimeChanged, 'risk-on-recovery')]: storyCopy['zh-CN']['risk-on-recovery'],
+    [BODY(IDS.marketStateRegimeChanged, 'crypto-specific')]: storyCopy['zh-CN']['crypto-specific'],
+    [REASON(IDS.marketStateRegimeChanged)]: '环境档变了才叫你一次；同一档里来回不算。',
 
     // 与源头拼成品**共用同一份字符串**（`contracts/macroEventNotificationSentences.ts`）；
     // 这几条只服务已落库的旧记录——新记录存的是成品，平台不再读这张表。
@@ -247,6 +257,13 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current} overtook {previous} and now leads on the 24-hour return ({current} {currentReturn}%, {previous} {previousReturn}%).',
     [BODY(IDS.marketStateRelativeStrength, 'btcEth')]: '{current} overtook {previous} ({current} {currentReturn}%, {previous} {previousReturn}%).',
     [REASON(IDS.marketStateRelativeStrength)]: 'The 24-hour ordering of two lines flipped; the chart marks where.',
+    [TITLE(IDS.marketStateRegimeChanged)]: 'Market state · Regime changed',
+    [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['en-US']['risk-off'],
+    [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['en-US']['discount-rate'],
+    [BODY(IDS.marketStateRegimeChanged, 'risk-on')]: storyCopy['en-US']['risk-on'],
+    [BODY(IDS.marketStateRegimeChanged, 'risk-on-recovery')]: storyCopy['en-US']['risk-on-recovery'],
+    [BODY(IDS.marketStateRegimeChanged, 'crypto-specific')]: storyCopy['en-US']['crypto-specific'],
+    [REASON(IDS.marketStateRegimeChanged)]: 'Only a change of regime is worth one notice; drifting inside a regime is not.',
 
     [TITLE(IDS.calendarEventUpcoming)]: 'A calendar event starts soon',
     [BODY(IDS.calendarEventUpcoming)]: 'A reminder at the lead time you set: a calendar event is about to start.',

@@ -2,6 +2,7 @@ import type { ProductManifest, ProductSettingsSectionContribution } from '../../
 import type { NotificationEventDeclaration } from '../../platform/notifications/contracts/notificationEventCatalog'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notificationApprovals'
 import { marketStateNotificationEvents } from './contracts/marketStateNotificationEvents'
+import { marketStateRegimeNotificationEvents } from './contracts/marketStateRegimeNotificationEvents'
 import { newsArrivalNotificationEvents } from './contracts/newsArrivalNotificationEvents'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
@@ -389,7 +390,9 @@ export const marketIntelligenceProductManifest = {
       requestedBypassQuietHours: false
     }),
     // R42：资金面读数变了 → 应用内提醒（声明与口径见 `contracts/capitalFlowNotificationEvents.ts`）。
-    ...capitalFlowNotificationEvents
+    ...capitalFlowNotificationEvents,
+    // 盘中环境通知（用户 2026-12-13 放行）：声明在独立文件里，这里只引用——manifest 已贴着体积线。
+    ...marketStateRegimeNotificationEvents
   ],
   /**
    * 让渡给本产品的 producerId（契约 §14）：日报 job 的终态失败由本产品发

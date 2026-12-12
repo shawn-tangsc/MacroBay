@@ -1,4 +1,5 @@
 import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
+import { crossAssetReadingStoryCopy } from '../../../contracts/crossAssetReadingStoryCopy'
 import { triggerSentenceCopy } from '../../../contracts/analysisTriggerSentenceCopy'
 /**
  * 已注册发布的事件名词表——全产品**唯一一份**（设计 145 §8 D）。
@@ -979,13 +980,8 @@ mi: miText['zh-CN'],
                   'risk-off': '钱在躲', 'discount-rate': '钱变贵', 'risk-on': '钱在冒险（还留着保险）',
                   'risk-on-recovery': '不怕了', 'crypto-specific': '只有加密在动'
                 },
-                stories: {
-                  'risk-off': '美元和黄金被买，股票和 BTC 一起跌',
-                  'discount-rate': '美元涨、黄金跌，股票和 BTC 一起跌',
-                  'risk-on': '美元跌，黄金、股票、BTC 一起涨',
-                  'risk-on-recovery': '美元跌，黄金被卖，股票和 BTC 一起涨',
-                  'crypto-specific': '美元、黄金、股票都没什么变化，BTC 自己在走'
-                },
+                // 五句只在这一处定义（契约 `crossAssetReadingStoryCopy`）：通知第二行读同一份，不复制。
+                stories: crossAssetReadingStoryCopy['zh-CN'],
                 // 判读句与"不像"：剧本名与腿名都是短名，句子里不再出现第二套标的叫法。
                 verdict: '像：{scenario} · {story}',
                 refuted: '不像 {scenario}（{leg}{direction}）',
@@ -3343,13 +3339,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                   'risk-off': 'Money is hiding', 'discount-rate': 'Money got expensive', 'risk-on': 'Money is taking risk (still insured)',
                   'risk-on-recovery': 'No longer afraid', 'crypto-specific': 'Only crypto moved'
                 },
-                stories: {
-                  'risk-off': 'the dollar and gold are being bought, stocks and BTC fall together',
-                  'discount-rate': 'the dollar rises, gold falls, stocks and BTC fall together',
-                  'risk-on': 'the dollar falls; gold, stocks and BTC rise together',
-                  'risk-on-recovery': 'the dollar falls, gold is sold, stocks and BTC rise together',
-                  'crypto-specific': 'the dollar, gold and stocks barely moved; BTC moved on its own'
-                },
+                stories: crossAssetReadingStoryCopy['en-US'],
                 verdict: 'Like: {scenario} · {story}',
                 refuted: 'Unlike {scenario} ({leg} {direction})',
                 // What the legs we do have rule out, when one leg has no value.

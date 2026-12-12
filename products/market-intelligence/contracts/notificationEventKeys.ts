@@ -125,6 +125,13 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    */
   marketStateRelativeStrength: 'market-intelligence.market-state.relative-strength',
   /**
+   * 市场状态：**环境档变了**（用户 2026-12-13 放行；需求稿 183 / 技术方案 184）。
+   *
+   * 只在确认拍报：T 拍变化只落 pending 不发，T+1 拍仍是新档才发。事件 id 全仓只有这一个写法
+   * （带 `-d`），批准表按 id 精确匹配——拼成 `regime-change` 就是「声明了但从没批过」。
+   */
+  marketStateRegimeChanged: 'market-intelligence.market-state.regime-changed',
+  /**
    * 一条非低重要性的舆情刚入库（R40，用户 2026-11-18）：**只发桌面，不进中心、不进手机**。
    * 手机那条仍由 `sentiment.alert`（阈值）负责，两条各自只干一件事。
    */
