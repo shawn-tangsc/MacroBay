@@ -14,6 +14,7 @@ import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult, PublishPostState } from '../../../contracts/publishBoard'
 
 import { publishFactOf } from './postPublishFact'
+import { groupMaterialInputs } from './postGroupMaterial'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
@@ -60,13 +61,15 @@ export type PublishBoardRecorder = Readonly<{
   createPost: (input: CreatePostInput) => void
   appendVersion: (input: AppendVersionInput) => 'written' | 'existing'
   /** 读已落库的帖子（重放看群建过没；也用于「以账为准」）；真 store 结构兼容。 */
-  getPost?: (postId: string, version?: number) => Readonly<{ groupName?: string; groupFallback?: 0 | 1 }> | null
+  getPost?: (postId: string, version?: number) => Readonly<{ groupName?: string; groupRoomId?: string; groupFallback?: 0 | 1 }> | null
   /** 投递尝试（以账为准：有 sent 就算发成了）；真 store 才有。 */
   recentAttempts?: (limit?: number) => readonly Readonly<{ postId: string; result: string }>[]
   /** 库里所有群名：判重名用（同题材两单不许同名）。 */
   listGroupNames?: () => readonly string[]
   /** 本单换群名：重放遇到旧命名群（一帖·…）时另建新群，旧群一个字节不动。 */
   setGroupName?: (postId: string, groupName: string) => void
+  /** 第一次按名读到群 id 时回填（2026-12-13）：之后按 id 读，重名也不会读错群。 */
+  setGroupRoomId?: (postId: string, roomId: string, nowMs?: number) => void
   /** 把留痕三段补进这一版（工具先写三表，这里后补）。 */
   setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void
   /** 开单即落行（2026-12-13：进行中的单在库里什么都没有，抽屉只能「数据未上报」）。 */
@@ -320,7 +323,9 @@ export function createPostWorkflow(input: Readonly<{
       return undefined
     }
 
-    const storedGroupName = input.board?.getPost?.(context.requestKey)?.groupName
+    const stored = input.board?.getPost?.(context.requestKey)
+    const storedGroupName = stored?.groupName
+    const groupRoomId = stored?.groupRoomId
     const groupPlan = planGroupName({
       requestKey: context.requestKey, now: clock(),
       ...(materialTitle === undefined ? {} : { materialTitle }),
@@ -429,6 +434,14 @@ export function createPostWorkflow(input: Readonly<{
       } } : {}),
       extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
       quotaWaitMs,
+      // 2026-12-13：先读群原文，宿主那一问只当闹钟（读不到才退回转述）。
+      ...groupMaterialInputs({
+        ...(context.readGroupTail === undefined ? {} : { readGroupTail: context.readGroupTail }),
+        ...(groupRoomId === undefined ? {} : { groupRoomId }),
+        backfillRoomId: (roomId) => {
+          try { input.board?.setGroupRoomId?.(context.requestKey, roomId, clock()) } catch { console.warn('askbot-group-room-id-write-failed', { requestKey: context.requestKey }) }
+        }
+      }),
       overBudget,
       now: clock,
       onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { if (publishedResultOf(context.requestKey)?.status !== 'sent') void stallNudge(outcome); log('ask-bot-post-step', {

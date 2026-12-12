@@ -116,6 +116,8 @@ export type PublishPostSummary = Readonly<{
   postId: string
   /** 这一单建成的群名（没有就 undefined，不是空串）。 */
   groupName?: string
+  /** 这一单建成的群的 id（2026-12-13）：读群原文用 id 才不怕重名；没有就 undefined。 */
+  groupRoomId?: string
   groupFallback: 0 | 1
   state: PublishPostState
   /** 界面七态（唯一出口的返回值，不许自己算）。 */

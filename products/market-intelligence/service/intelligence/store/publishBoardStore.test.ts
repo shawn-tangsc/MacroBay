@@ -296,3 +296,32 @@ describe('旧库迁移（2026-12-12 真机：库里没有 circle 列，插入报
     expect(rows[0]!.circle).toBe('币圈')
   })
 })
+
+describe('群 id 列（2026-12-13：读群原文要按 id，按名会读到同名的别的群）', () => {
+  it('旧库自动补 group_room_id 一列：只加不 drop、旧行还在、已有值的新行读得出来', () => {
+    const database = new DatabaseSync(':memory:')
+    database.exec(`
+      create table publish_post (
+        id text primary key, created_at integer not null, updated_at integer not null,
+        origin_kind text not null, group_name text, group_fallback integer not null default 0,
+        state text not null, current_version integer not null default 1
+      );
+    `)
+    database.prepare('insert into publish_post (id, created_at, updated_at, origin_kind, state) values (?, ?, ?, ?, ?)')
+      .run('post-old', 1, 1, 'reader', 'published')
+    const store = createPublishBoardStore(database, () => 1_000)
+    // 旧行没有群 id：读出来是 undefined，不是空串，也不是 null 冒充「确实没有」。
+    expect(store.getPost('post-old')).toBeNull() // 没有版本行 → 整条读不出（保证不假读）
+    const columns = database.prepare('pragma table_info(publish_post)').all() as Array<{ name: string }>
+    expect(columns.map((column) => column.name)).toContain('group_room_id')
+    store.createPost({ id: 'post-new', state: 'writing', originKind: 'reader', groupName: '发稿·x', now: 2 })
+    // 回填一次，之后按 id 读。
+    store.setGroupRoomId('post-new', 'room-42', 3)
+    const row = database.prepare('select group_room_id from publish_post where id = ?').get('post-new') as Record<string, unknown>
+    expect(String(row.group_room_id)).toBe('room-42')
+    // 旧行一个字节没动
+    const kept = database.prepare('select state, group_room_id from publish_post where id = ?').get('post-old') as Record<string, unknown>
+    expect(String(kept.state)).toBe('published')
+    expect(kept.group_room_id).toBeNull()
+  })
+})

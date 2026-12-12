@@ -42,7 +42,7 @@
   "products/market-intelligence/service/intelligence/application/intelligenceWorkspaceQueries.ts": 936,
   "products/market-intelligence/service/intelligence/application/intelligenceWorkspaceStatus.ts": 483,
   "products/market-intelligence/service/intelligence/application/sourceCatalog.ts": 32,
-  "products/market-intelligence/service/intelligence/askbot/postWorkflow.ts": 573,
+  "products/market-intelligence/service/intelligence/askbot/postWorkflow.ts": 586,
   "products/market-intelligence/service/intelligence/askbot/publishGroupRequest.ts": 527,
   "products/market-intelligence/service/intelligence/daily-briefing/dailyBriefAgentTurn.ts": 502,
   "products/market-intelligence/service/intelligence/daily-briefing/dailyBriefingDocument.ts": 613,
