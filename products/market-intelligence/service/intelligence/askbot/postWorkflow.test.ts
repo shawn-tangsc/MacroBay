@@ -109,12 +109,14 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     await workflow(ctx as never)
 
     // 工作流只问一次初判；等定稿是一次长调用 → 内容调用共 2 次。
-    expect(asked).toHaveLength(1)
+    // 初判 1 ＋ 取稿后问一次大纲（2026-12-12：大纲由巳蛇自己写，工作流只取回原文）。
+    expect(asked).toHaveLength(2)
+    expect(asked[1]).toContain('大纲：')
     expect(asked[0]).toContain(GATE_STYLE_QUESTION)
     expect(asked[0]).toContain('有没有一个让人想点开的点')
-    // 内容调用只有初判 1 次；对小道童：建群／公告／开场 3 次 ＋ 轮询取稿（稿一次问到就停）。
-    expect(asked).toHaveLength(1)
-    expect(contentCalls(asked, askedOther)).toBe(1)
+    // 内容调用＝初判＋大纲 2 次；对小道童：建群／公告／开场 3 次 ＋ 轮询取稿（稿一次问到就停）。
+    expect(asked).toHaveLength(2)
+    expect(contentCalls(asked, askedOther)).toBe(2)
     // 开场只负责发（真机：它不会等，发完就回一句「好的」）；稿靠轮询。
     const kickoffGoal = askedOther.find((entry) => entry.goal.includes('发一条开场'))!.goal
     expect(kickoffGoal).toContain('KICKOFF:ok')
@@ -149,12 +151,14 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
 
     const costLog = logged.find((item) => item.event === 'ask-bot-post-cost')
     expect(costLog, '成本日志').toBeDefined()
-    // 初判 1 ＋ 开场 1 ＋ 并行派前置 1（2026-12-12：群是并行的地方）。
-    expect(costLog!.fields.calls).toBe(3)
+    // 初判 1 ＋ 开场 1 ＋ 并行派前置 1 ＋ 大纲 1（2026-12-12）。
+    expect(costLog!.fields.calls).toBe(4)
     expect(costLog!.fields.estimated).toBe(true)
     const fetchLog = logged.find((item) => item.fields.step === 'draft-fetch')
     expect(fetchLog!.fields.stateMembers).toBe(3)
     const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { groupState: Array<{ name: string; status: string }> }
+    // 大纲三键：键要在（缺项写 null，不替它编）——抽屉那三行靠它。
+    for (const key of ['chainSteps', 'beats', 'segments']) expect(Object.keys(positions)).toContain(key)
     expect(positions.groupState).toEqual([
       { name: '白鳞', status: 'done' }, { name: '巳蛇', status: 'done' }, { name: '墨鳞', status: 'done' }
     ])

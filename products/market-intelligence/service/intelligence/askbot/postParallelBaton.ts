@@ -9,6 +9,9 @@
  */
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
+import { outlineQuestion, parseOutline } from './postWorkflowPrompts'
+
+export { outlineQuestion }
 
 /** 出候选那一棒永远要派（角色表里的 title）。 */
 export const CANDIDATE_BOT = '白鳞 · 选题'
@@ -81,4 +84,28 @@ export async function dispatchParallel(input: Readonly<{
     console.warn(JSON.stringify({ marker: 'partial', requestKey: input.requestKey, missing: names.join('、') }))
   }
   return Object.freeze({ ok, calls: 1, chars: goal.length })
+}
+
+/** 取稿之后问一次大纲（巳蛇自己写的那份原文），写进这一版留痕；失败只 warn、不阻塞。 */
+export async function capturePostOutline(input: Readonly<{
+  requestKey: string
+  askOutline: () => Promise<string | undefined>
+  board?: Readonly<{ setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void }>
+  log: (event: string, fields: Record<string, unknown>) => void
+}>): Promise<void> {
+  let text: string | undefined
+  try {
+    text = await input.askOutline()
+  } catch {
+    text = undefined
+  }
+  const parsed = text === undefined ? { chainSteps: null, beats: null, segments: null } : parseOutline(text)
+  if (parsed.chainSteps === null) {
+    input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'chain-missing', outcome: 'failed' })
+    console.warn(JSON.stringify({ marker: 'chain-missing', requestKey: input.requestKey }))
+  }
+  // 键要在：缺的那项写 null，不替它编。
+  input.board?.setVersionTraces?.(input.requestKey, 1, {
+    chainSteps: parsed.chainSteps, beats: parsed.beats, segments: parsed.segments
+  })
 }

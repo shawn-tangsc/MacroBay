@@ -8,8 +8,7 @@ import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff
 } from './publishGroupRequest'
-import { dispatchParallel } from './postParallelBaton'
-
+import { capturePostOutline, dispatchParallel, outlineQuestion } from './postParallelBaton'
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
@@ -512,7 +511,6 @@ export function createPostWorkflow(input: Readonly<{
       }
     }
 
-    logCost()
     writeRecord({
       status: 'succeeded', step: 'final',
       revision: runningWritten ? 3 : receivedWritten ? 2 : 1,
@@ -520,7 +518,8 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
-    stopWatchdog()
+    await capturePostOutline({ requestKey: context.requestKey, askOutline: () => ask('大纲', outlineQuestion()), ...(input.board === undefined ? {} : { board: input.board }), log })
+    logCost(); stopWatchdog()
   }
 }
 
