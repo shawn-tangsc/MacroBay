@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
+
+import { readDshRunUsages } from '@platform/desktop/main/dsh/dshRunUsage'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
   AnalysisRun,
@@ -84,11 +86,13 @@ type RepositoryInput = ({ filePath: string; storage?: never } | { storage: Marke
 export function createMarketAnalysisRepository(input: RepositoryInput): MarketAnalysisRepository {
   const owned = !input.storage
   const sqlite = input.storage ?? createMarketAnalysisSqlite(input.filePath!)
+  // 默认从 DSH 会话日志读真实用量；装配处可用 runUsagesOf 覆盖（测试/其它来源）。
+  const runUsagesOf = input.runUsagesOf ?? ((runId: string) => readDshRunUsages(runId))
   try {
     // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
     // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
     const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION, input.onWorkLogAppended)
-    return createRepository(sqlite, owned, stores, input.newsJudgementOf, input.runUsagesOf)
+    return createRepository(sqlite, owned, stores, input.newsJudgementOf, runUsagesOf)
   } catch (error) {
     if (owned) sqlite.close()
     throw error

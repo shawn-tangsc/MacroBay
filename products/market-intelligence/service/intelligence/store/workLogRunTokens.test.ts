@@ -1,6 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { zstdCompressSync } from 'node:zlib'
 
 import { describe, expect, it } from 'vitest'
+import { readDshRunUsages } from '@platform/desktop/main/dsh/dshRunUsage'
+import { setDshProcessAccess } from '@platform/desktop/main/dsh/dshProcessAccess'
 
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
@@ -45,6 +51,27 @@ function tokensOf(database: DatabaseSync): unknown {
   const row = database.prepare('select payload_json from mi_work_log order by seq desc limit 1').get() as { payload_json?: unknown } | undefined
   const payload = JSON.parse(String(row?.payload_json ?? '{}')) as { tokens?: unknown }
   return payload.tokens
+}
+
+function writeDshSession(home: string): void {
+  // DSH 的会话文件是「一行一帧」的多帧 zstd；这里造同一形状，真读一遍。
+  const dir = join(home, 'sessions', 'ws', 'session-monkey')
+  mkdirSync(dir, { recursive: true })
+  const events = [
+    { type: 'turn/start', data: { turn: 1 } },
+    { type: 'agent/inbox/spliced', data: { inserted: [{ source: { rpcId: 'analysis:run-1:1' } }] } },
+    { type: 'assistant/message', data: { turn: 1, step: 1, usage: { inputTokens: 100, outputTokens: 20, cacheReadTokens: 50, cacheWriteTokens: 10 } } },
+    { type: 'turn/end', data: { turn: 1 } },
+    { type: 'turn/start', data: { turn: 2 } },
+    { type: 'agent/inbox/spliced', data: { inserted: [{ source: { rpcId: 'analysis:run-1:2' } }] } },
+    { type: 'assistant/message', data: { turn: 2, step: 1, usage: { inputTokens: 30, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 } } },
+    { type: 'user/message', data: { content: [{ type: 'text', text: '提醒' }] } },
+    { type: 'assistant/message', data: { turn: 2, step: 2, usage: { inputTokens: 7, outputTokens: 3, cacheReadTokens: 2, cacheWriteTokens: 0 } } }
+  ]
+  writeFileSync(
+    join(dir, 'session.v4.jsonl.zstd'),
+    Buffer.concat(events.map((event) => zstdCompressSync(Buffer.from(`${JSON.stringify(event)}\n`))))
+  )
 }
 
 describe('殿行的 tokens：只写真拿到的', () => {
@@ -102,5 +129,47 @@ describe('殿行的 tokens：只写真拿到的', () => {
     expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
     expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 700 })
     sqlite.close()
+  })
+
+  it('端到端：从真实 DSH 会话日志读到的逐次用量会写进 payload.tokens', () => {
+    const home = mkdtempSync(join(tmpdir(), 'dsh-usage-'))
+    writeDshSession(home)
+
+    const sqlite = createMarketAnalysisSqlite(':memory:')
+    const repository = createMarketAnalysisRepository({
+      storage: sqlite,
+      runUsagesOf: (runId) => readDshRunUsages(runId, { dshHome: home, now: Date.now() })
+    })
+    seedRun(sqlite.database)
+    insertIo(sqlite.database, 1)
+    insertIo(sqlite.database, 2)
+
+    expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
+    // 两次调用：input 160 + 39（缓存读到/写入都算进整份提示），output 20+8，缓存命中 50+2。
+    expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 199, output: 28, cached: 52 })
+    sqlite.close()
+  })
+
+  it('默认装配（不注入 runUsagesOf）也会从 DSH 会话日志写 tokens', () => {
+    const home = mkdtempSync(join(tmpdir(), 'dsh-usage-'))
+    writeDshSession(home)
+    setDshProcessAccess({
+      start: async () => ({ status: 'ready' as const }),
+      dshHome: home,
+      fetchImpl: (async () => new Response()) as unknown as typeof fetch
+    })
+    const sqlite = createMarketAnalysisSqlite(':memory:')
+    try {
+      const repository = createMarketAnalysisRepository({ storage: sqlite })
+      seedRun(sqlite.database)
+      insertIo(sqlite.database, 1)
+      insertIo(sqlite.database, 2)
+
+      expect(repository.workLogWrites.runSucceeded('run-1', T1)).toBe(true)
+      expect(tokensOf(sqlite.database)).toEqual({ calls: 2, input: 199, output: 28, cached: 52 })
+    } finally {
+      setDshProcessAccess(undefined)
+      sqlite.close()
+    }
   })
 })

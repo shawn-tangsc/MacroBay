@@ -1,0 +1,139 @@
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { zstdCompressSync } from 'node:zlib'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { readDshRunUsages } from './dshRunUsage'
+
+/** 每一行一个 zstd 帧：DSH 的会话文件就是多帧拼接，Node 一次只解第一帧。 */
+function writeSession(home: string, sessionId: string, events: readonly unknown[]): string {
+  const dir = join(home, 'sessions', 'ws', sessionId)
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'session.v4.jsonl.zstd')
+  const frames = events.map((event) => zstdCompressSync(Buffer.from(`${JSON.stringify(event)}\n`)))
+  writeFileSync(file, Buffer.concat(frames))
+  return file
+}
+
+const turn = (turnNumber: number) => ({ type: 'turn/start', data: { turn: turnNumber } })
+const task = (rpcId: string) => ({
+  type: 'user/message',
+  data: { message: { source: { kind: 'user', rpcId }, content: [{ type: 'text', text: '任务' }] } }
+})
+const injected = () => ({ type: 'user/message', data: { message: { content: [{ type: 'text', text: '提醒' }] } } })
+const splicedTask = (rpcId: string) => ({
+  type: 'agent/inbox/spliced',
+  data: { target: 'next-turn', start: 0, inserted: [{ source: { kind: 'user', rpcId }, content: [{ type: 'text', text: '任务' }] }] }
+})
+const answer = (turnNumber: number, step: number, usage: Record<string, unknown>) => ({
+  type: 'assistant/message', data: { turn: turnNumber, step, usage }
+})
+
+const temps: string[] = []
+function homeOf(): string {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-usage-'))
+  temps.push(home)
+  return home
+}
+
+afterEach(() => {
+  // 临时目录交给系统回收；这里只保证每个用例独立。
+  temps.length = 0
+})
+
+describe('DSH 会话日志里的真实 token 用量', () => {
+  it('按 rpcId 归组：一单两次调用、第二次两步 → 两条，各自合计', () => {
+    const home = homeOf()
+    writeSession(home, 'session-monkey', [
+      turn(1), task('analysis:mi-ar-run-1:1'),
+      answer(1, 1, { inputTokens: 100, outputTokens: 20, cacheReadTokens: 50, cacheWriteTokens: 10 }),
+      turn(2), task('analysis:mi-ar-run-1:2'),
+      answer(2, 1, { inputTokens: 30, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 }),
+      injected(),
+      answer(2, 2, { inputTokens: 7, outputTokens: 3, cacheReadTokens: 2, cacheWriteTokens: 0 })
+    ])
+
+    expect(readDshRunUsages('mi-ar-run-1', { dshHome: home, now: Date.now() })).toEqual([
+      { input: 160, output: 20, cached: 50 },
+      { input: 39, output: 8, cached: 2 }
+    ])
+  })
+
+  it('文本调用（text:<runId>:…）也认；缓存字段没报时不出现', () => {
+    const home = homeOf()
+    writeSession(home, 'session-monkey', [
+      turn(1), task('text:mi-ar-run-2:6:1765000000000'),
+      answer(1, 1, { inputTokens: 9, outputTokens: 1, cacheReadTokens: 4, cacheWriteTokens: 0 })
+    ])
+
+    expect(readDshRunUsages('mi-ar-run-2', { dshHome: home, now: Date.now() })).toEqual([
+      { input: 13, output: 1, cached: 4 }
+    ])
+  })
+
+  it('同一会话里别的 run 不串账；未知 run 返回 undefined', () => {
+    const home = homeOf()
+    writeSession(home, 'session-monkey', [
+      turn(1), task('analysis:mi-ar-a:1'), answer(1, 1, { inputTokens: 10, outputTokens: 2 }),
+      turn(2), task('analysis:mi-ar-b:1'), answer(2, 1, { inputTokens: 20, outputTokens: 3 })
+    ])
+
+    expect(readDshRunUsages('mi-ar-a', { dshHome: home, now: Date.now() })).toEqual([{ input: 10, output: 2 }])
+    expect(readDshRunUsages('mi-ar-b', { dshHome: home, now: Date.now() })).toEqual([{ input: 20, output: 3 }])
+    expect(readDshRunUsages('mi-ar-c', { dshHome: home, now: Date.now() })).toBeUndefined()
+  })
+
+  it('新的 turn 没有 rpcId 时不把用量算到上一单头上', () => {
+    const home = homeOf()
+    writeSession(home, 'session-monkey', [
+      turn(1), task('analysis:mi-ar-a:1'), answer(1, 1, { inputTokens: 10, outputTokens: 2 }),
+      turn(2), injected(), answer(2, 1, { inputTokens: 999, outputTokens: 999 })
+    ])
+
+    expect(readDshRunUsages('mi-ar-a', { dshHome: home, now: Date.now() })).toEqual([{ input: 10, output: 2 }])
+  })
+
+  it('坏文件/没有 usage → undefined，不抛', () => {
+    const home = homeOf()
+    const dir = join(home, 'sessions', 'ws', 'session-bad')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'session.v4.jsonl.zstd'), Buffer.from('not zstd at all'))
+
+    expect(readDshRunUsages('mi-ar-bad', { dshHome: home, now: Date.now() })).toBeUndefined()
+
+    const home2 = homeOf()
+    writeSession(home2, 'session-monkey', [
+      turn(1), task('analysis:mi-ar-no-usage:1'), { type: 'assistant/message', data: { turn: 1, step: 1 } }
+    ])
+    expect(readDshRunUsages('mi-ar-no-usage', { dshHome: home2, now: Date.now() })).toBeUndefined()
+  })
+
+  it('只看最近写过的会话文件：过期文件不读', () => {
+    const home = homeOf()
+    const file = writeSession(home, 'session-old', [
+      turn(1), task('analysis:mi-ar-old:1'), answer(1, 1, { inputTokens: 10, outputTokens: 2 })
+    ])
+    const old = new Date('2026-01-01T00:00:00Z')
+    utimesSync(file, old, old)
+
+    expect(readDshRunUsages('mi-ar-old', { dshHome: home, now: Date.now(), maxAgeMs: 60_000 })).toBeUndefined()
+  })
+
+  it('rpcId 挂在 agent/inbox/spliced 上（真实旧日志的形状）也认；turn/end 才清归属', () => {
+    const home = homeOf()
+    writeSession(home, 'session-monkey', [
+      splicedTask('analysis:mi-ar-spliced:1'), turn(1),
+      { type: 'user/message', data: { content: [{ type: 'text', text: '任务（不带 rpcId）' }] } },
+      answer(1, 1, { inputTokens: 40, outputTokens: 4, cacheReadTokens: 10, cacheWriteTokens: 0 }),
+      { type: 'turn/end', data: { turn: 1 } },
+      turn(2),
+      answer(2, 1, { inputTokens: 999, outputTokens: 999 })
+    ])
+
+    expect(readDshRunUsages('mi-ar-spliced', { dshHome: home, now: Date.now() })).toEqual([
+      { input: 50, output: 4, cached: 10 }
+    ])
+  })
+})
