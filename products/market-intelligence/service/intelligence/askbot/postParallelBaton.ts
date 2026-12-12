@@ -115,6 +115,9 @@ export async function capturePostOutline(input: Readonly<{
     audience: card?.audience ?? null, conduction: card?.conduction ?? null,
     readings: card?.readings ?? null, moneyAnswer: card?.moneyAnswer ?? null,
     layout: card?.layout ?? null, candidates: card?.candidates ?? null,
-    brief: null, arguments: null, emotion: null
+    brief: card?.brief ?? null,
+    // 论证 ①②③ 与心情若已由开工卡解析出真值就写；否则不写这两个键，别用 null 覆盖前面的结果。
+    ...(card?.arguments == null ? {} : { arguments: card.arguments }),
+    ...(card?.emotion == null ? {} : { emotion: card.emotion })
   })
 }
