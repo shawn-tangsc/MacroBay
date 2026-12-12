@@ -4,9 +4,12 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import type { CapabilityDomain } from './capabilityTypes'
+import type { PriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
 
 export type ReadHandlerDeps = {
+  /** 按需取一段 K 线：唯一实现，handler 不自己拼请求。装配处必给；测试里的其他 handler 可不给。 */
+  priceCandles?: PriceCandlesAccess
   jobRuntime: JobRuntime
   /** Built once by the composition root; handlers never reach for the singleton themselves. */
   intelligenceModule: IntelligenceModule

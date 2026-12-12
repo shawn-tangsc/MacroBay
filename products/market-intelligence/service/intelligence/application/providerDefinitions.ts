@@ -298,7 +298,7 @@ export const providerDefinitions: readonly ProviderDefinition[] = [
     displayName: 'Twelve Data',
     category: 'aggregate',
     credential: 'api-key',
-    sources: [src({ sourceId: 'twelve-data-market', summaryKey: 'settings.intelligenceSources.sourceSummary.twelve-data-market', displayName: 'Twelve Data macro market', purposes: ['dashboard'], visibility: 'visible', readiness: 'live', collection: 'none', capabilities: { runNow: 'none', testConnection: true }, adapterRef: 'twelve-data-market' })]
+    sources: [src({ sourceId: 'twelve-data-market', summaryKey: 'settings.intelligenceSources.sourceSummary.twelve-data-market', displayName: 'Twelve Data macro market', purposes: ['dashboard'], visibility: 'visible', readiness: 'live', collection: 'none', capabilities: { runNow: 'none', testConnection: true, onDemandHistory: true }, adapterRef: 'twelve-data-market' })]
   }),
   provider({
     providerId: 'coinbase',

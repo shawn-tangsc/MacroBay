@@ -48,6 +48,8 @@ import {
   type ReadHandlerDeps
 } from './readHandlers'
 import { handleGetAgentRoster } from './readRosterHandler'
+import { handleGetPriceCandles } from './readPriceCandlesHandler'
+import { createPriceCandlesAccess, type PriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import { handleGetPolicyPath } from './readPolicyPathHandler'
 import { handleSearchReleaseValue } from './searchReleaseValueHandler'
 import {
@@ -73,6 +75,7 @@ export type IntelligenceAgentToolHandlerDeps = {
 }
 
 type HandlerFactoryDeps = {
+  priceCandles: PriceCandlesAccess
   jobRuntime: JobRuntime
   intelligenceModule: IntelligenceModule
   getAppLanguage: () => Promise<AppLanguage>
@@ -116,6 +119,8 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_news_sentiment_item: read(handleGetNewsSentimentItem),
   get_translation_status: read(handleGetTranslationStatus),
   get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
+  // 按需取一段 K 线：行情的唯一出口（其他 Bot 要美股历史只走这里，不各自打第三方）。
+  get_price_candles: read(handleGetPriceCandles),
   get_dashboard_feed_status: read(handleGetDashboardFeedStatus),
   get_agent_roster: read(handleGetAgentRoster),
   get_capital_conditions_snapshot: read(handleGetCapitalConditionsSnapshot),
@@ -173,6 +178,13 @@ export function registerIntelligenceAgentToolHandlers(
     openChangeLog
   }
 
+  // 按需取数：能力口与唯一实现之间只这一处接线；库与凭据在第一次提问时才用（启动不建连接）。
+  const priceCandles = createPriceCandlesAccess({
+    dataDir: getIntelligenceProductDataDir(),
+    profileStore: deps.intelligenceModule.sourceProfileStore,
+    credentialStore: deps.intelligenceModule.sourceCredentials
+  })
+
   const registeredHandlerIds = new Set<string>()
   for (const capability of intelligenceAgentCapabilities) {
     assertCapabilityRegistration(capability)
@@ -185,7 +197,7 @@ export function registerIntelligenceAgentToolHandlers(
     }
     const guarded: GuardedHandler = wrapProductToolHandler({
       capability,
-      handle: factory({ jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps, ...(deps.policyPath ? { policyPath: deps.policyPath } : {}) }),
+      handle: factory({ priceCandles, jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps, ...(deps.policyPath ? { policyPath: deps.policyPath } : {}) }),
       actionRules: intelligenceWriteActionRules[capability.id]
     })
     if (!isGuardedHandler(guarded) || guarded.capabilityId !== capability.id) {
@@ -213,6 +225,7 @@ function adapter(handlerId: string): HandlerFactory {
 function read(handle: (input: unknown, deps: ReadHandlerDeps) => Promise<unknown>): HandlerFactory {
   return (deps) => (input) =>
     handle(input, {
+      priceCandles: deps.priceCandles,
       jobRuntime: deps.jobRuntime,
       intelligenceModule: deps.intelligenceModule,
       getAppLanguage: deps.getAppLanguage,

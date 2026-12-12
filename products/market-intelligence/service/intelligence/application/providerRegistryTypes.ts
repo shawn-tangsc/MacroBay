@@ -29,6 +29,12 @@ export type SourceCapabilities = {
   runNow: 'adapter' | 'provider' | 'job' | 'none'
   testConnection: boolean
   blsSync?: boolean
+  /**
+   * 可按需取「区间历史」（拉取式缓存：唯一触发是有人问，不注册作业、不轮询）。
+   * 这里只声明**有没有这条能力**；能取哪些品种/粒度由 `market-candles` 的 provider 登记表说了算，
+   * 两处由 `market-candles/sourceDeclaration.test.ts` 对账，不许各写一份。
+   */
+  onDemandHistory?: true
 }
 
 export type SourceDefinition = {

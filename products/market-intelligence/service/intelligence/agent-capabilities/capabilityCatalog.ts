@@ -16,6 +16,7 @@ import {
 } from './capabilitySchemas'
 import { dashboardFactCapabilities } from './dashboardFactCapabilities'
 import { releaseLookupCapabilities } from './releaseLookupCapability'
+import { priceCandlesCapabilities } from './priceCandlesCapability'
 import { rosterCapabilities } from './rosterCapability'
 import {
   calendarStateInputSchema,
@@ -493,8 +494,7 @@ export const intelligenceAgentCapabilities = [
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
-  ...dashboardFactCapabilities,
-  ...releaseLookupCapabilities,
-  ...rosterCapabilities
+  ...dashboardFactCapabilities, ...releaseLookupCapabilities,
+  ...rosterCapabilities, ...priceCandlesCapabilities
 ] as const satisfies readonly IntelligenceAgentCapability[]
 export type CapabilityId = (typeof intelligenceAgentCapabilities)[number]['id']
