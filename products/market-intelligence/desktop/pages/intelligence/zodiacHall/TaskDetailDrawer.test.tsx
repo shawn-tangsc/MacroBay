@@ -1,0 +1,84 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
+import { TaskDetailDrawer } from './TaskDetailDrawer'
+
+/**
+ * 详情抽屉骨架（用户 2026-12-12 定）：
+ * 1. 点开一条 → 页面级抽屉，里面**只有** 头像 + 标题 + 关闭 + 空内容槽；
+ * 2. 标题与卡片第一行同源（同一份 cardHeadAndSubjectOf 的 head）；
+ * 3. 没有模块注册内容时，内容槽里一个字都没有——不写「暂无」，也不画占位。
+ */
+const detail: WorkLogDetail = {
+  workKey: 'trigger:l1',
+  items: [{
+    seq: 9,
+    workKey: 'trigger:l1',
+    revision: 1,
+    actorKey: 'zodiac-monkey' as never,
+    moduleId: 'sentiment',
+    eventKind: 'rule-trigger' as never,
+    status: 'succeeded' as never,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.ruleTrigger',
+    titleParams: { object: '某交易所转入 5 万枚 BTC' },
+    occurredAt: '2026-12-12T08:00:00.000Z',
+    recordedAt: '2026-12-12T08:00:00.000Z',
+    bodyState: 'ok' as never,
+    detailRef: {}
+  }],
+  bodyState: 'ok'
+}
+
+const resolveText = (key: string): string => (key.endsWith('.close') ? '关闭' : key)
+
+let root: Root | null = null
+let host: HTMLDivElement | null = null
+function mount(element: React.ReactElement): void {
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  act(() => { root!.render(element) })
+}
+afterEach(() => {
+  root?.unmount()
+  root = null
+  host?.remove()
+  host = null
+})
+
+describe('详情抽屉骨架', () => {
+  it('只有头像、标题与关闭；内容槽为空、不写占位字', () => {
+    mount(createElement(TaskDetailDrawer, { detail, resolveText, onClose: () => undefined }))
+    const dialog = document.body.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog!.querySelector('.zodiac-task-detail__avatar')).not.toBeNull()
+    const title = dialog!.querySelector('.zodiac-task-detail__title')?.textContent ?? ''
+    expect(title).toContain('申猴')
+    const slot = dialog!.querySelector('[data-detail-slot="content"]')
+    expect(slot).not.toBeNull()
+    // 内容槽里一个字都没有（不写「暂无内容」「请更新应用」）。
+    expect((slot!.textContent ?? '').trim()).toBe('')
+    // 状态链、正文、记录内容、出处这些都不该出现。
+    expect(dialog!.querySelector('.zodiac-hall__fields')).toBeNull()
+  })
+
+  it('关闭：点 ✓ 与按 Esc 都会回调', () => {
+    const onClose = vi.fn()
+    mount(createElement(TaskDetailDrawer, { detail, resolveText, onClose }))
+    const close = document.body.querySelector('.zodiac-task-detail__close') as HTMLButtonElement
+    expect(close.getAttribute('aria-label')).toBe('关闭')
+    close.click()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('detail 为 null 时什么都不渲染', () => {
+    mount(createElement(TaskDetailDrawer, { detail: null, resolveText, onClose: () => undefined }))
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+})

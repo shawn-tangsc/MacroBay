@@ -1,0 +1,58 @@
+/* 详情抽屉（用户 2026-12-12）：页面级另一个抽屉的骨架样式。单独一份，避免混进殿的样式来源守卫。 */
+/* 详情抽屉（用户 2026-12-12）：页面级的另一个抽屉，portal 挂在 body 上，不属于殿的 DOM 子树。
+   骨架只含：22px 真头像（带色环）+ 标题 + 右上关闭 + 空内容槽。 */
+.zodiac-task-detail {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(max(50vw, 420px), 860px);
+  background: var(--surface);
+  border-right: 1px solid var(--border-strong);
+}
+.zodiac-task-detail__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+.zodiac-task-detail__avatar {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--actor-ring, var(--muted));
+}
+.zodiac-task-detail__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--text-strong);
+}
+.zodiac-task-detail__close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.zodiac-task-detail__close:hover { background: var(--surface-soft); color: var(--text-strong); }
+.zodiac-task-detail__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; }

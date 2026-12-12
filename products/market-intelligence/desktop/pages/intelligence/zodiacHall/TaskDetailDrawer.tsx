@@ -1,0 +1,82 @@
+import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useMemo } from 'react'
+
+import { allAgentRoles } from '../../../../contracts/agentRoles'
+import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
+import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
+import { actorColorOf, actorRingStyleOf } from './zodiacHallActorColors'
+import { cardHeadAndSubjectOf } from './zodiacHallCardLines'
+import { HALL_TEXT_KEYS } from './ZodiacHall'
+import './taskDetailDrawer.css'
+
+/**
+ * 详情抽屉（用户 2026-12-12 定）：点击一条工作 → **页面级**的另一个抽屉（不是殿区域里的展开）。
+ *
+ * 边界：
+ * 1. 挂在 `document.body` 上（portal），所以它不属于殿的 DOM 子树，殿的宽度/位置/滚动都不受影响。
+ * 2. 里面**只有骨架**：22px 真头像 + 色环、标题（与卡片第一行同源）、右上关闭、空的内容槽。
+ *    状态链、正文、记录内容、出处都由模块通过 `zodiacHallDetailRegistry` 注册，壳不认识它们。
+ * 3. 没有注册内容时，内容槽**什么都不画**（不写占位字、不画虚线）。
+ */
+export function TaskDetailDrawer(props: Readonly<{
+  detail: WorkLogDetail | null
+  resolveText: (key: string, vars?: Record<string, string>) => string
+  onClose: () => void
+}>): React.ReactElement | null {
+  const { detail, resolveText, onClose } = props
+  const item = detail?.items[0]
+
+  const onKey = useCallback((event: KeyboardEvent) => {
+    if (event.key === 'Escape') onClose()
+  }, [onClose])
+
+  useEffect(() => {
+    if (detail === null) return undefined
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [detail, onKey])
+
+  const head = useMemo(() => {
+    if (item === undefined) return ''
+    const roleTitle = allAgentRoles.find((role) => role.agentId === item.actorKey)?.title ?? item.actorKey
+    return cardHeadAndSubjectOf({
+      actorKey: item.actorKey,
+      roleTitle,
+      titleParams: item.titleParams,
+      resolve: resolveText,
+      unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
+    }).head
+  }, [item, resolveText])
+
+  if (detail === null || item === undefined) return null
+
+  const ring = actorRingStyleOf({ actorKey: item.actorKey, enabled: true })
+  return createPortal(
+    <aside
+      className="zodiac-task-detail"
+      role="dialog"
+      aria-label={head}
+      data-detail-work-key={detail.workKey}
+      style={{ ...ring, ['--actor-ring' as string]: actorColorOf(item.actorKey) }}
+    >
+      <header className="zodiac-task-detail__head">
+        <span className="zodiac-task-detail__avatar" aria-hidden="true" />
+        <span className="zodiac-task-detail__title">{head}</span>
+        <button
+          type="button"
+          className="zodiac-task-detail__close"
+          aria-label={resolveText(HALL_TEXT_KEYS.close)}
+          onClick={onClose}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </header>
+      {/* 内容槽：模块注册后在这里渲染；没有注册就什么都不画。 */}
+      <div className="zodiac-task-detail__body" data-detail-slot="content" />
+    </aside>,
+    document.body
+  )
+}

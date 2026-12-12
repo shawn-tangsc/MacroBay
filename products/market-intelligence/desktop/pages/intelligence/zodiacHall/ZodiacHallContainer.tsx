@@ -13,6 +13,7 @@ import type { OxDivisionMember } from '../../../../contracts/oxDivision'
 import type { WorkLogActivitySnapshot } from '../../../../service/intelligence/store/workLogActivity'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
 import { ZodiacHall } from './ZodiacHall'
+import { TaskDetailDrawer } from './TaskDetailDrawer'
 
 /**
  * 殿的容器：把三个只读读口接成页面（列表增量、状态条、活动条、抽屉详情）。
@@ -141,7 +142,7 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
         actors={actors}
         activity={activitySnapshot}
         duty={props.duty ?? duty}
-        detail={detail}
+        detail={null}
         timeOf={timeOf}
         resolveText={props.resolveText}
         onRetry={feed.retry}
@@ -152,6 +153,8 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
         onOpen={open}
         onClose={() => setDetail(null)}
       />
+      {/* 点卡片 → 页面级抽屉（不是殿区域里的展开）。骨架：头像 + 标题 + 关闭 + 空内容槽。 */}
+      <TaskDetailDrawer detail={detail} resolveText={props.resolveText} onClose={() => setDetail(null)} />
     </div>
   )
 }
