@@ -21,16 +21,18 @@ const makeClient = (options: { repliesAfter?: number; failCreate?: boolean } = {
     postMessage: async ({ text }) => { posts.push(text); return { ok: true, value: null } },
     progress: async (): Promise<HostRoomResult<readonly { callId: string; replies: readonly unknown[]; speaking: readonly string[] }[]>> => {
       polls += 1
-      const ready = options.repliesAfter !== undefined && polls >= options.repliesAfter
-      return { ok: true, value: [{ callId: 'c1', replies: ready ? [{ text: '编号 1' }] : [], speaking: [] }] }
+      // 模拟成员推进：第 N 次轮询时群里已经有 N 条发言（第一个人回了、随后第二个人回了）。
+      const count = options.repliesAfter === undefined ? 0 : Math.min(polls, options.repliesAfter)
+      const replies = Array.from({ length: count }, (_, index) => ({ text: `第 ${index + 1} 条` }))
+      return { ok: true, value: [{ callId: 'c1', replies, speaking: [] }] }
     }
   }
   return { client, posts, pollCount: () => polls }
 }
 
 describe('测试群能力：自测链', () => {
-  it('串行点名：第一个人开口后才 @ 第二个人', async () => {
-    const { client, posts } = makeClient({ repliesAfter: 1 })
+  it('平台只点第一个人：第二个人由第一个人自己转交（等它俩都开口就算通过）', async () => {
+    const { client, posts } = makeClient({ repliesAfter: 2 })
     let now = 0
     const result = await runGroupSelfTest({
       client,
@@ -42,12 +44,14 @@ describe('测试群能力：自测链', () => {
     })
     expect(result.ok).toBe(true)
     expect(result.step).toBe('done')
-    // 第一条只 @ 白鳞，第二条才 @ 青鳞——顺序即「一次只点一个人」。
-    expect(posts).toEqual(['@白鳞 · 选题 请回复：编号 1', '@青鳞 · 快讯 请回复：编号 2'])
+    // 平台只发一条、只点第一个人；转交给成员自己做（用户 2026-12-12 更正的工作流形状）。
+    expect(posts).toHaveLength(1)
+    expect(posts[0]).toContain('@白鳞 · 选题')
+    expect(posts[0]).toContain('@青鳞 · 快讯')
   })
 
   it('没人开口：超时收口，写清卡在谁', async () => {
-    const { client, posts } = makeClient({ repliesAfter: 99 })
+    const { client, posts } = makeClient({ repliesAfter: 0 })
     let now = 0
     const result = await runGroupSelfTest({
       client,
@@ -80,3 +84,19 @@ describe('测试群能力：自测链', () => {
     expect(result.detail).toContain('不足两只')
   })
 })
+
+  it('第一个人回了但没转交：报「卡在交接」，不报通过', async () => {
+    const { client } = makeClient({ repliesAfter: 1 })
+    let now = 0
+    const result = await runGroupSelfTest({
+      client,
+      members: async () => members,
+      now: () => now,
+      sleep: async (ms) => { now += ms },
+      timeoutMs: 3_000,
+      pollMs: 500
+    })
+    expect(result.ok).toBe(false)
+    expect(result.step).toBe('call-second')
+    expect(result.detail).toContain('没把活交给')
+  })

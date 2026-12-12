@@ -76,11 +76,37 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
     return { ok: false, step, detail: `卡在点名：${member.name} 一直没开口（${Math.round(timeoutMs / 1000)} 秒）`, seconds: elapsedSeconds(), roomName }
   }
 
-  const firstFailure = await call(first, '编号 1', 'call-first')
-  if (firstFailure !== null) return { ...firstFailure, step: 'call-first' }
+  /**
+   * 用户 2026-12-12 更正的工作流形状：**平台只点第一个人**，
+   * 第一个人做完后**自己** @ 第二个人（群里自己转交），整条链由成员推进。
+   * 所以这里只发一条消息，然后等「第二个人也开口」——等不到就是「第一个人没转交」。
+   */
+  const opener = await deps.client.postMessage({
+    sessionId: roomId,
+    text: `@${first.name} 请做完你那一步，然后把活交给 @${second.name}（用时写一句结论）`
+  })
+  if (!opener.ok) {
+    return { ok: false, step: 'call-first', detail: `点名失败：${opener.reason}`, seconds: elapsedSeconds(), roomName }
+  }
 
-  const secondFailure = await call(second, '编号 2', 'call-second')
-  if (secondFailure !== null) return { ...secondFailure, step: 'call-second' }
-
-  return { ok: true, step: 'done', detail: '通过', seconds: elapsedSeconds(), roomName }
+  const deadline = now() + timeoutMs
+  let sawFirst = false
+  while (now() < deadline) {
+    await sleep(pollMs)
+    const progress = await deps.client.progress(roomId)
+    if (!progress.ok) continue
+    const spoke = progress.value.reduce((total, entry) => total + entry.replies.length, 0)
+    if (spoke >= 1) sawFirst = true
+    // 两条以上发言 = 第一个人回了、并把活交给了第二个人（第二个人也回了）。
+    if (spoke >= 2) return { ok: true, step: 'done', detail: '通过', seconds: elapsedSeconds(), roomName }
+  }
+  return {
+    ok: false,
+    step: sawFirst ? 'call-second' : 'call-first',
+    detail: sawFirst
+      ? `卡在交接：${first.name} 回了，但没把活交给 ${second.name}（${Math.round(timeoutMs / 1000)} 秒）`
+      : `卡在点名：${first.name} 一直没开口（${Math.round(timeoutMs / 1000)} 秒）`,
+    seconds: elapsedSeconds(),
+    roomName
+  }
 }
