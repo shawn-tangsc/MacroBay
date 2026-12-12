@@ -17,6 +17,7 @@ import {
 } from '../../../contracts/marketAnalysisContracts'
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
+import type { AnalysisLinePersistDeps } from './analysisLineRegistry'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
@@ -92,6 +93,8 @@ export type AnalysisOrchestratorDeps = Readonly<{
   appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
   /** 辰龙那档：结论落库之后往殿里写一条指针（`recordDragonHallEntry` 已兜住写失败）。 */
   recordDragonHall?: (input: Readonly<{ run: Readonly<{ id: string; eventGroupId: string; triggerKey: string; triggerEventKey?: string | null; retryOfRunId?: string | null; attempt?: number; queuedAt: string }>; summary: Readonly<{ id: string }> }>) => void
+  /** 新闻线：判读落库之后的深评选题包转出（舆情·清理 那一侧）；缺省＝不转。 */
+  recordNewsDeepReview?: AnalysisLinePersistDeps['recordNewsDeepReview']
   /**
    * N12：分析结论推送。**只在信号唤起的那一次**提交（手动、日报那次都不发），且只有一个提交点——
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。

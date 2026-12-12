@@ -55,6 +55,18 @@ export type AnalysisLinePersistDeps = Readonly<{
   }>
   /** 辰龙那档：结论落库之后往殿里写一条指针（别的线不传）。 */
   recordDragonHall?: (input: Readonly<{ run: AnalysisRun; summary: AnalysisSummary }>) => void
+  /**
+   * 新闻线：判读落库之后，申猴判了「转深评」就把选题打成包交给巳蛇线（Chief 2026-12-12）。
+   * 判否/缺席由回调自己判；**抛错不许影响发布**（调用点自己接住）。
+   */
+  recordNewsDeepReview?: (input: Readonly<{
+    run: AnalysisRun
+    summary: AnalysisSummary
+    itemId: string
+    title?: string
+    sourceUrl?: string
+    snapshot?: Readonly<{ asOf?: string; factsCount?: number; evidenceCount?: number }>
+  }>) => void
   /** 冻结快照：市场推送要写 as-of，新闻线只读不改。 */
   snapshot: EvidenceSnapshot
   now: string

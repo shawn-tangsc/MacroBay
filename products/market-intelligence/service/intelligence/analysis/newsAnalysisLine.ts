@@ -123,6 +123,30 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory,
       newsTitle === undefined || newsTitle.length === 0 ? '舆情解读' : newsTitle)
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions: [], timeline, recordGroupPointer: false })
+    // 深评选题包（Chief 2026-12-12）：判读落库之后，申猴判「转深评」就把这条选题打成包交给巳蛇线。
+    // 转出是记录的附加物：抛错只留一行诊断，不改这次判读已经成功的事实。
+    if (deps.recordNewsDeepReview !== undefined) {
+      try {
+        deps.recordNewsDeepReview({
+          run,
+          summary,
+          itemId,
+          ...(newsTitle === undefined || newsTitle.length === 0 ? {} : { title: newsTitle }),
+          ...(newsUrl === undefined ? {} : { sourceUrl: newsUrl }),
+          snapshot: {
+            asOf: deps.snapshot.asOf,
+            factsCount: deps.snapshot.facts.length,
+            evidenceCount: deps.snapshot.evidenceRefs.length
+          }
+        })
+      } catch (error) {
+        console.log(JSON.stringify({
+          marker: 'MI_NEWS_DEEP_REVIEW_TRANSFER_FAILED',
+          runId: run.id,
+          message: error instanceof Error ? error.message : String(error)
+        }))
+      }
+    }
     // N12：新闻线落库之后与市场线**同一套**推送（同一个构造器、同一个 notifier）。
     // **去向不看触发入口**（用户 2026-12-07「都统一」）：系统自动跑的和读者点的一样，都推。
     // 保护另有一套，就在 notifier 里（同一故事每天一条、模块每天 30 条、去重、免打扰），

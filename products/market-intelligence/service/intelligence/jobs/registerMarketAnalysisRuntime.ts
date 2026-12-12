@@ -67,6 +67,8 @@ import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure
 import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
 import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
+import { join } from 'node:path'
+import { createNewsDeepReviewRecorder } from '../store/newsDeepReviewRecorder'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { startScheduledDailyMacro } from './manualDailyMacro'
@@ -112,16 +114,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   pipeline: IntelligencePipeline
   publicQueryService: MarketIntelligencePublicQueryService
   structuredModelInvocation: Pick<import('@platform/ai/invocation/structuredModelInvocation').StructuredModelInvocationService, 'invoke'>
-  /**
-   * 启动窗口的网络就绪门：启动引导阶段探一次 provider 的 `/models`，启动窗口内排队的运行等
-   * 这一个标记。只在启动引导装配时注入；缺席（headless / 测试）就不等待。
-   * **只覆盖启动窗口**，不是网络抖动的通用兜底。
-   */
+  /** 启动窗口网络就绪门：只在启动引导装配时注入，缺席（headless/测试）不等待；不覆盖网络抖动。 */
   networkReadiness?: Readonly<{ wait: () => Promise<'ready' | 'not-ready'> }>
-  /**
-   * Absent in headless wiring (and in most tests): the runtime then behaves as a fresh install with
-   * no settings yet, which is the documented default rather than a wiring error.
-   */
+  /** Absent in headless wiring and most tests: behaves as a fresh install with no settings (documented default). */
   settingsService?: MarketAnalysisSettingsService
   /** 读者当前语言；分析正文按它在提交时决定用哪种语言书写。 */
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
@@ -135,12 +130,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   escalationByItemId?: (itemId: string) => import('../analysis/newsSentimentTriggerPolicy').NewsSentimentEscalationRow | undefined
   /** 殿行要的「这条新闻判成什么」读口（评分库，装配处注入）；读不到给 undefined，殿行只缺「结果」那半句。 */
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
-  /**
-   * 自动分析的冷启动基线：读者「什么时候打开的自动分析」。
-   *
-   * 生产者那一笔落地之前没有它——缺省时新闻模块闸把每一条都判成「还没启用」并各记一行
-   * `skipped`，**可见、可查**，而不是悄悄花掉事件线的额度。独立于推送开关注（两件独立决定）。
-   */
+  /** 自动分析冷启动基线；缺省时新闻闸把每条判「还没启用」并各记一行 skipped，可见可查。 */
   newsAnalysisBaseline?: Readonly<{ read: () => string | undefined; init: (now: string) => string }>
   dataDir: string
   now?: () => string
@@ -199,8 +189,15 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const snapshots = createEvidenceSnapshotService({ now, idFactory: () => `mi-es-${randomUUID()}` })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   const runSession = createRunSessionBinding()
+  // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把选题交给巳蛇线。
+  const recordNewsDeepReview = createNewsDeepReviewRecorder({
+    filePath: join(input.dataDir, 'news-deep-review.sqlite'),
+    timeZone: timeZone(),
+    ...(input.newsJudgementOf === undefined ? {} : { judgementOf: input.newsJudgementOf })
+  })
   const analysisOrchestrator = createAnalysisOrchestrator({
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
+    recordNewsDeepReview,
     repository,
     // 原文存档：每次模型调用一行，提示词在调用前落盘、回答在回来后回填。存储那半在
     // `repository.analysisIo`，这里只是把它交给编排器，不另开一条写路径。
