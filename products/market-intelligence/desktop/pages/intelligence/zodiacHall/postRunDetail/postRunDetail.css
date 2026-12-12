@@ -248,3 +248,23 @@
 .post-run__delivery-v {
   color: var(--text);
 }
+
+/* 标题行：标题在左、动作在右（2026-12-12：复制挪到标题行最右，发布的位置也在这里）。 */
+.post-run__title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.post-run__title-row .post-run__post-title {
+  min-width: 0;
+  margin: 0;
+}
+
+.post-run__title-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}

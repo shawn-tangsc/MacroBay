@@ -10,6 +10,7 @@ import type { PostRunSource } from '../../../../../contracts/postRunSource'
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
 import { createWorkLogClient } from '../../../../shared/ipc/workLogClient'
 import { PostRunByline } from './PostRunByline'
+import { PostRunCopyButton } from './PostRunCopy'
 import { buildPostRunDetail, type PostRunDetail, type PostRunOutcome } from './postRunDetailModel'
 import { POST_RUN_TEXT } from './postRunDetailText'
 import { demoPostRunDetail, postRunDemoState, type PostRunDemoState } from './postRunDemo'
@@ -101,12 +102,19 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
             retry: retry.state === 'recorded' ? retry.value : null
           }}
           showIdentity={false}
+          showCopy={false}
           resolveText={text}
           timeOf={timeOf}
         />
         {detail.post === null ? null : (
           <>
-            <h2 className="post-run__post-title">{detail.post.title}</h2>
+            {/* 标题行最右：现在是「复制」一颗；「发布」这颗的位置留在这里（动作未开，不放假按钮）。 */}
+            <div className="post-run__title-row">
+              <h2 className="post-run__post-title">{detail.post.title}</h2>
+              <span className="post-run__title-actions">
+                <PostRunCopyButton post={detail.post} resolveText={text} />
+              </span>
+            </div>
             <div className="post-run__post-body">{detail.post.text}</div>
           </>
         )}

@@ -152,6 +152,11 @@ describe('发稿单抽屉内容：版式', () => {
     expect(el.querySelector('.post-run__byline-name')).toBeNull()
     expect(el.querySelector('.post-run__avatar')).toBeNull()
     expect(el.querySelector('.post-run__send')).not.toBeNull()
+    // 复制只有一颗，在标题行里；同一屏不许两个复制。
+    const copies = [...el.querySelectorAll('button')]
+      .filter((button) => (button.getAttribute('aria-label') ?? '').includes('复制'))
+    expect(copies.length).toBe(1)
+    expect(copies[0].closest('.post-run__title-row')).not.toBeNull()
     expect(el.querySelector('.post-run__post-title')?.textContent).toBe('银行宕机那天，钱没跑')
     expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿成功')
     expect(el.querySelectorAll('.post-run__tl-row').length).toBe(6)

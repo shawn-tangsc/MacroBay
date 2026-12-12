@@ -1,13 +1,11 @@
 import { Button } from 'antd'
-import { Copy } from 'lucide-react'
 import type { ReactElement } from 'react'
 
-import { IconButton } from '@platform/ui/components/icon-button'
 import { Popover } from '@platform/ui/components/popover'
-import { useToast } from '@platform/ui/components/toast'
 
 import { agentRoles } from '../../../../../contracts/agentRoles'
 import { actorAvatarOf } from '../avatars'
+import { PostRunCopyButton } from './PostRunCopy'
 import { POST_RUN_TEXT, sendActionKey } from './postRunDetailText'
 
 import './postRunDetail.css'
@@ -45,6 +43,11 @@ export type PostRunBylineProps = Readonly<{
   showIdentity?: boolean
   /** 兼容旧调用：`showAvatar === false` 等同不画身份行。 */
   showAvatar?: boolean
+  /**
+   * 复制这一颗画不画（默认画）。用户 2026-12-12 把复制挪到标题行最右，
+   * 内容区传 false——同一屏不许出现两个复制。
+   */
+  showCopy?: boolean
   resolveText: Resolve
   timeOf: (iso: string) => string
 }>
@@ -82,21 +85,10 @@ function DeliveryRow(input: Readonly<{
 
 export function PostRunByline(props: PostRunBylineProps): ReactElement {
   const text = props.resolveText
-  const toast = useToast()
   const publisher = publisherOf(props.publisherKey)
   const disabled = props.running || props.send === 'none' || props.send === 'nochannel'
   const hintKey = props.send === 'nochannel' ? POST_RUN_TEXT.action.sendHint.nochannel : POST_RUN_TEXT.action.sendHint.notyet
   const label = text(sendActionKey(props.send))
-
-  async function copy(): Promise<void> {
-    if (props.post === null) return
-    try {
-      await navigator.clipboard.writeText(`${props.post.title}\n\n${props.post.text}`)
-      toast.success({ titleKey: POST_RUN_TEXT.action.copied, resolveText: text })
-    } catch {
-      toast.info({ titleKey: POST_RUN_TEXT.action.copyFailed, resolveText: text })
-    }
-  }
 
   const delivery = (
     <div className="post-run__delivery">
@@ -122,14 +114,7 @@ export function PostRunByline(props: PostRunBylineProps): ReactElement {
           </>
         )}
       <span className="post-run__byline-actions">
-        <IconButton
-          icon={Copy}
-          size="sm"
-          ariaLabelKey={POST_RUN_TEXT.action.copy}
-          resolveText={text}
-          disabled={props.post === null}
-          onSelect={() => { void copy() }}
-        />
+        {props.showCopy === false ? null : <PostRunCopyButton post={props.post} resolveText={text} />}
         {disabled
           ? (
             <Button size="small" className="post-run__send" data-send={props.send} disabled title={text(hintKey)}>
