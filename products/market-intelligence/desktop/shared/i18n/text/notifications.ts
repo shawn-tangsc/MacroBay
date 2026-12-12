@@ -143,6 +143,12 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.calendarValueFilled)]: '🐂 丑牛 · 网上补到值',
     [BODY(IDS.calendarValueFilled)]: '这条事件补到了新读数，来源写着域名。',
     [REASON(IDS.calendarValueFilled)]: '你打开了日历事件的网上补值通知。',
+    // 解读出稿（`calendar.interpretation`，2026-12-13 补）：真发出去的成品在
+    // `calendarInterpretationPush.renderCalendarInterpretationNotification` 一处拼（事件名 · 期次 + 全文）；
+    // 这里三句是平台按事件 id 解析时的兜底，与那条成品同口径。
+    [TITLE(IDS.calendarInterpretation)]: '🐂 丑牛 · 发布解读',
+    [BODY(IDS.calendarInterpretation)]: '这一期发布的解读出来了，全文在应用里的日历详情。',
+    [REASON(IDS.calendarInterpretation)]: '你打开了日历事件的发布解读。',
 
     [TITLE(IDS.sentimentAlert)]: zh.alert.title,
     [notificationEventVariantKey(IDS.sentimentAlert, 'withSource')]: zh.alert.bodyWithSource,
@@ -186,6 +192,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.briefingReady)]: '日报已完成',
     [BODY(IDS.briefingReady)]: '{date} {time} {language}这一期已经生成。',
     [REASON(IDS.briefingReady)]: '你订阅了日报完成提醒。',
+    // 「测试群能力」自测结论（用户 2026-12-13）：读者自己按的那一下，跑完一句话报成或卡在哪。
+    [TITLE(IDS.groupSelfTest)]: '测试群能力跑完了',
+    [BODY(IDS.groupSelfTest)]: '结果：{result} · 用时 {seconds} 秒。',
+    [REASON(IDS.groupSelfTest)]: '你点了「测试群能力」自测。',
 
     // N12：信号唤起的那次分析出结论。正文由源头拼成品（结论一句 + 半句理由），这张表只是旧记录的回退句。
     [TITLE(IDS.analysisConclusion)]: '分析结论',
@@ -291,6 +301,11 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.calendarValueFilled)]: '🐂 Ox · Value filled from web',
     [BODY(IDS.calendarValueFilled)]: 'This event got a new reading, with its source domain.',
     [REASON(IDS.calendarValueFilled)]: 'You turned on web value updates for calendar events.',
+    // Release interpretation (`calendar.interpretation`, added 2026-12-13): the delivered body is assembled in
+    // `calendarInterpretationPush.renderCalendarInterpretationNotification`; these three are the platform fallback.
+    [TITLE(IDS.calendarInterpretation)]: '🐂 Ox · Release interpretation',
+    [BODY(IDS.calendarInterpretation)]: 'This release has an interpretation; the full text is in its calendar details.',
+    [REASON(IDS.calendarInterpretation)]: 'You turned on the release interpretation for calendar events.',
 
     [TITLE(IDS.sentimentAlert)]: en.alert.title,
     [notificationEventVariantKey(IDS.sentimentAlert, 'withSource')]: en.alert.bodyWithSource,
@@ -334,6 +349,9 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.briefingReady)]: 'Daily brief is ready',
     [BODY(IDS.briefingReady)]: 'The {date} {time} {language} edition is ready.',
     [REASON(IDS.briefingReady)]: 'You subscribed to briefing-ready notices.',
+    [TITLE(IDS.groupSelfTest)]: 'Group self-test finished',
+    [BODY(IDS.groupSelfTest)]: 'Result: {result} · {seconds}s.',
+    [REASON(IDS.groupSelfTest)]: 'You ran the group self-test yourself.',
 
     [TITLE(IDS.analysisConclusion)]: 'Analysis conclusion',
     [BODY(IDS.analysisConclusion)]: 'The conclusion from this analysis is ready.',
