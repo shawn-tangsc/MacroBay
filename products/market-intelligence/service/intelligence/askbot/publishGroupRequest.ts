@@ -210,10 +210,15 @@ export function planGroupName(input: Readonly<{
 }
 
 /** 请主 Bot 建群的那一句（目标按**角色全名**解析：小道童一卦；成员全部点名）。 */
-export function buildGroupRequestGoal(groupName: string, members: readonly string[]): string {
+export function buildGroupRequestGoal(groupName: string, members: readonly string[], notice: string = GROUP_NOTICE): string {
+  // 2026-12-12 用户定：建群的人顺手设公告，是一件事；工作流不再单独设公告、不再回读。
+  // 设不上也不许不建群（群里没公告比没群好），状态写在同一行里。
   return [
     `请建一个群聊：群名「${groupName}」，你当管理员，群成员：${members.join('、')}。`,
-    `建好后只回一行：${GROUP_REPLY_PREFIX}<群名>。不要解释、不要写别的。`
+    '建好后立刻把下面这段设为群公告，原样照设、不要改写、不要补充：',
+    notice,
+    `两件都做完只回一行：${GROUP_REPLY_PREFIX}<群名>｜${NOTICE_REPLY_PREFIX}ok；`,
+    `公告设不上就回：${GROUP_REPLY_PREFIX}<群名>｜${NOTICE_REPLY_PREFIX}fail:<原因>，但不许因此不建群。`
   ].join('\n')
 }
 
@@ -481,7 +486,26 @@ export async function runGroupKickoff(input: GroupRequestRunner & Readonly<{ gro
  * 没这行、或前缀后为空 → `null`（调用方落回一帖一会话，标 `groupFallback`）。
  */
 export function parseGroupReply(text: string): string | null {
-  return firstPrefixedLine(text, GROUP_REPLY_PREFIX)
+  const line = firstPrefixedLine(text, GROUP_REPLY_PREFIX)
+  if (line === null) return null
+  // 2026-12-12：建群与设公告合成一次调用，回执一行 `GROUP:<群名>｜NOTICE:ok|fail:<原因>`；群名取竖线前那段。
+  const name = line.split(/[｜|]/u)[0]?.trim() ?? ''
+  return name === '' ? null : name
+}
+
+/** 建群那一行里带的公告状态：`ok` / `fail`（带原因）/ `absent`（老回执没有这一段）。 */
+export function parseGroupNoticeStatus(text: string): Readonly<{ status: 'ok' | 'fail' | 'absent'; reason?: string }> {
+  const line = firstPrefixedLine(text, GROUP_REPLY_PREFIX)
+  if (line === null) return Object.freeze({ status: 'absent' as const })
+  const tail = line.split(/[｜|]/u).slice(1).join('｜').trim()
+  if (tail === '') return Object.freeze({ status: 'absent' as const })
+  const body = tail.startsWith(NOTICE_REPLY_PREFIX) ? tail.slice(NOTICE_REPLY_PREFIX.length).trim() : tail
+  const lower = body.toLowerCase()
+  if (lower.startsWith('ok')) return Object.freeze({ status: 'ok' as const })
+  // 设了但读不回来：按已设上处理，只在调用方记 notice-unverified。
+  if (lower.startsWith('setup-only')) return Object.freeze({ status: 'ok' as const, reason: 'setup-only' })
+  const reason = /fail:?\s*(.*)$/u.exec(body)?.[1]?.trim() ?? ''
+  return Object.freeze({ status: 'fail' as const, ...(reason === '' ? {} : { reason }) })
 }
 
 /** 解散回执：有 `DISSOLVE:` 行就算成；没有不算失败（解散失败只记日志）。 */

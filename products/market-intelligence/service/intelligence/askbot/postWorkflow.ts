@@ -6,7 +6,7 @@ import { POST_GROUP_CREATE_TIMEOUT_MS, POST_QUESTION_TIMEOUT_MS, POST_TOTAL_BUDG
 import { type GroupCreateOutcome, createGroupWithProbes } from './groupCreate'
 import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
-  runGroupKickoff, runGroupNotice
+  runGroupKickoff
 } from './publishGroupRequest'
 
 import { type AgentRole } from '../../../contracts/agentRoles'
@@ -347,7 +347,14 @@ export function createPostWorkflow(input: Readonly<{
       else {
         groupName = parsed; groupNameForCleanup = parsed
         if (groupPlan.legacySkipped) input.board?.setGroupName?.(context.requestKey, parsed) // 换名写老 post 行（新单的行由发布工具建）
-        const notice = await runGroupNotice({ requestKey: context.requestKey, groupName: parsed, overBudget, askOther: context.askOther, withDeadline: withAskOtherDeadline, logStep, now: clock }); if (!notice.ok) noticeFailure = notice.reason ?? 'not-acknowledged'
+        // 公告由建群的人顺手设（用户 2026-12-12）：工作流不再单独设、不再回读，只解析建群那一行。
+        const noticeStatus = createdGroup.notice
+        if (noticeStatus?.status === 'fail') noticeFailure = noticeStatus.reason ?? 'not-acknowledged'
+        // setup-only＝设了但读不回来：按已设上处理，只留证据。
+        if (noticeStatus?.status !== 'ok' || noticeStatus.reason === 'setup-only') {
+          console.warn('askbot-group-notice-unverified', { requestKey: context.requestKey, groupName: parsed })
+        }
+        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'group-notice', outcome: noticeStatus?.status === 'fail' ? 'failed' : 'ok' })
         const kickoff = await runGroupKickoff({
           requestKey: context.requestKey, groupName: parsed, material: context.goal,
           ...(materialTitle === undefined ? {} : { materialTitle }),

@@ -246,8 +246,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     const { board } = seededBoard()
     const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
     const { ctx, reported, askedOther } = context(['能：快讯'], {}, (goal) => {
-      if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
-      if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:fail:公告超长', status: 'ok' }
+      if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}｜NOTICE:fail:公告超长`, status: 'ok' }
+      if (goal.includes('设为群公告')) return { ok: true, text: 'NOTICE:fail:公告超长', status: 'ok' }
       if (goal.includes('发一条开场')) return { ok: true, text: 'KICKOFF:ok', status: 'ok' }
       if (goal.includes('这一单写完了吗') || goal.includes('最终定稿原样回给我')) return { ok: true, text: '没有稿', status: 'ok' }
       if (goal.includes('请解散群聊')) return { ok: true, text: 'DISSOLVE:x', status: 'ok' }
@@ -257,7 +257,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(reported.length).toBeGreaterThan(0)
     expect(reported[0]?.detail ?? '').toContain('群公告没设上')
     // 群里也留一句：不许整组人在一份空公告上按记忆跑。
-    expect(askedOther.some((entry) => entry.goal.includes('【公告没设上】'))).toBe(true)
+    // 2026-12-12 用户定：公告由建群的人顺手设，工作流不再单独发一步，也不再往群里喊「公告没设上」。
+    expect(askedOther.some((entry) => entry.goal.includes('群公告设为'))).toBe(false)
   })
 
   it('公告读不回来（setup-only）：按已设上处理，不报警、不写失败、群里不说「公告没设上」', async () => {
@@ -271,21 +272,21 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
       const { ctx, reported, askedOther, delivered } = context(['能：快讯'], {}, (goal) => {
         if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
         // 2026-12-12 真机：回读用 read_group_chat 读不到公告 → 回了 setup-only。公告其实设上了。
-        if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:setup-only', status: 'ok' }
+        if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}｜NOTICE:setup-only`, status: 'ok' }
         return defaultOther(goal)
       })
       const text = `标题\n${postText}`
       const reply = { ok: true as const, text: `<稿>\n${text}\n</稿>`, status: 'ok' as const }
       ctx.askOther = async (goal: { botName: string; goal: string }) => {
         askedOther.push(goal)
-        if (goal.goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:setup-only', status: 'ok' }
+        if (goal.goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}｜NOTICE:setup-only`, status: 'ok' }
         return goal.goal.includes('这一单写完了吗') || goal.goal.includes('最终定稿原样回给我') ? reply : defaultOther(goal.goal)
       }
       await workflow(ctx as never)
       expect(reported).toHaveLength(0)
       expect(delivered[0]!.text).toBe(text)
       expect(askedOther.some((entry) => entry.goal.includes('【公告没设上】'))).toBe(false)
-      expect(warns.join('\n')).toContain('notice-unverified')
+      expect(warns.join('\n')).toContain('askbot-group-notice-unverified')
       expect(warns.join('\n')).not.toContain('askbot-group-notice-failed')
     } finally {
       console.warn = original
@@ -397,7 +398,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
       await workflow(ctx as never)
       expect(reported).toHaveLength(0)
       expect(delivered[0]!.text).toBe(postText)
-      expect(warns.join('\n')).toContain('askbot-group-notice-failed')
+      expect(warns.join('\n')).toContain('askbot-group-notice-unverified')
     } finally {
       console.warn = original
     }
@@ -671,7 +672,8 @@ describe('一帖一群：一个单号一个群，不碰别人的群、不碰旧�
     expect(secondName).toMatch(/-\d{2}$/u)
     for (const name of [firstName, secondName]) expect(name).not.toContain('liuyao')
     // 公告与开场各只发自己的群：两条公告、两条开场，且分别点名各自的群。
-    const notices = [...groupOpsOf(first.askedOther, '群公告设为'), ...groupOpsOf(second.askedOther, '群公告设为')]
+    // 2026-12-12 用户定：公告由建群的人顺手设，工作流不再单独发一步。
+    const notices = [...groupOpsOf(first.askedOther, '设为群公告'), ...groupOpsOf(second.askedOther, '设为群公告')]
     const kickoffs = [...groupOpsOf(first.askedOther, '发一条开场'), ...groupOpsOf(second.askedOther, '发一条开场')]
     expect(notices).toHaveLength(2)
     expect(kickoffs).toHaveLength(2)

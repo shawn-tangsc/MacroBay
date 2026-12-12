@@ -10,7 +10,7 @@
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 
 import { POST_GROUP_CREATE_TIMEOUT_MS } from './postWorkflowTimeouts'
-import { parseGroupReply } from './publishGroupRequest'
+import { parseGroupNoticeStatus, parseGroupReply } from './publishGroupRequest'
 
 const PROBE_GOAL = '群建好了吗？建好了只回一行：GROUP:<群名>；没建成就只回一行：NONE。不要解释。'
 
@@ -21,6 +21,8 @@ export type GroupCreateOutcome = Readonly<{
   late: boolean
   /** 最后一次失败码（只用于日志）。 */
   code?: string
+  /** 建群那一行里带的公告状态（建群与设公告合成一次调用，2026-12-12）。 */
+  notice?: Readonly<{ status: 'ok' | 'fail' | 'absent'; reason?: string }>
 }>
 
 export async function createGroupWithProbes(input: Readonly<{
@@ -45,14 +47,14 @@ export async function createGroupWithProbes(input: Readonly<{
 
   const first = await ask(input.goal, 'group-create')
   const direct = first.ok ? parseGroupReply(first.text) ?? undefined : undefined
-  if (direct !== undefined) return Object.freeze({ name: direct, late: false })
+  if (direct !== undefined) return Object.freeze({ name: direct, late: false, notice: parseGroupNoticeStatus(first.text) })
 
   for (let probe = 1; probe <= 2 && !input.overBudget(); probe += 1) {
     const again = await ask(PROBE_GOAL, 'group-create-probe')
     if (!again.ok) continue
     if (/^NONE$/mu.test(again.text.trim())) return Object.freeze({ late: false, ...(again.code === undefined ? {} : { code: again.code }) })
     const late = parseGroupReply(again.text) ?? undefined
-    if (late !== undefined) return Object.freeze({ name: late, late: true })
+    if (late !== undefined) return Object.freeze({ name: late, late: true, notice: parseGroupNoticeStatus(again.text) })
   }
   return Object.freeze({ late: false, ...(first.code === undefined ? {} : { code: first.code }) })
 }
