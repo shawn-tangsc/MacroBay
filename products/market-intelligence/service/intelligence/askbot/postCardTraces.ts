@@ -1,4 +1,5 @@
 /** 开工卡解析（2026-12-12，从 postWorkflowPrompts 抽出拆分）：一行一项；缺项 null，不替它编。 */
+import { chatSegmentIsDelivery, STEP_NAMES } from './postWorkflowPrompts'
 /** 开工卡（2026-12-12）：一行一项；缺项 null，不替它编。候选/brief/论证/心情等复杂项暂不给值。 */
 export type CardTraces = Readonly<{
   material: Readonly<{ title: string; source: string; text: string }> | null
@@ -106,4 +107,45 @@ function parseBrief(lines: readonly string[]): Readonly<{ angle: string | null; 
   }
   const angle = grab('观点'), identity = grab('身份'), layout = grab('版面')
   return angle === null && identity === null ? null : Object.freeze({ angle, identity, layout })
+}
+
+/**
+ * 从群回执里抄留痕（2026-12-13 用户定下「谁做完谁自带留痕，工作流只抄不猜」）。
+ *
+ * 输入是轮询攒下的群发言（`发言人 · 内容`，带固定前缀的行已整行保留）。
+ * 输出是**解析器认得的那份纯文本**：把 `开工卡：` 这一行里的 11 项按标签拆回各自一行，
+ * 其它前缀行原样各占一行——`parseOutline`／`parseCardItems`／`parseRawLines` 一行都不用改。
+ *
+ * 只做「拆行」这一件机械的事：不补、不猜、不改写。抄不到的项解析侧仍是 null。
+ */
+const CHAT_ITEM_LABELS = [
+  '素材', '问题', '受众', '标的', '传导', '读数', '观点', '论证',
+  '钱怎么办', '身份', '心情', '版面', '候选', '简报', '初判', '选观点', '审稿',
+  '大纲', '三拍', '五段', '轮次', '结论'
+] as const
+
+export function outlineTextFromChat(
+  chat: readonly Readonly<{ round: number; at: number; lines: readonly string[] }>[]
+): string {
+  const out: string[] = []
+  for (const round of chat) {
+    for (const line of round.lines) {
+      // 发言形如 `巳蛇 · 新闻编辑部 · 开工卡：…`：名字本身也可能带 ` · `，
+      // 所以从**第一个带前缀的片段**开始取，前面的名字一律丢掉。
+      const segments = line.split(' · ')
+      const first = segments.findIndex((part) => chatSegmentIsDelivery(part.trim()))
+      if (first === -1) continue
+      // 整个内容（含前缀）一起拆：前缀本身也要留着，解析器按 `大纲`／`三拍` 这些标签找行。
+      out.push(splitChatItems(segments.slice(first).join(' · ').trim()))
+    }
+  }
+  return out.join('\n').trim()
+}
+
+/** `素材：… 问题：… 读数：…` 挤成一行时按标签拆回多行（只切在标签处，一个字都不改）。 */
+function splitChatItems(body: string): string {
+  // 断点在标签前，也在六步的「<序号><步名>：」前（`大纲：1 立卡：…｜2 事实：…` 要拆成六行）。
+  // 标签断点前面若紧跟着「序号＋空格」，那一步属于六步那条（`4 观点：` 里的「观点」不是卡里的观点项）。
+  const labelPattern = new RegExp(`(?<!\\d\\s)(?=${CHAT_ITEM_LABELS.join('|')}[：:])|(?=\\d\\s*(?:${STEP_NAMES.join('|')})\\s*[：:])`, 'gu')
+  return body.split(labelPattern).map((part) => part.trim()).filter((part) => part !== '').join('\n')
 }

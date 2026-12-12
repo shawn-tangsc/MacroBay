@@ -180,7 +180,8 @@ export type OutlineTraces = Readonly<{
   segments: Readonly<Record<string, readonly [number, number]>> | null
 }>
 
-const STEP_NAMES = ['立卡', '事实', '断', '观点', '预判', '钩子'] as const
+// 导出：从群回执抄大纲时也要按这六个名字拆行——两处各写一张表就会各拆各的。
+export const STEP_NAMES = ['立卡', '事实', '断', '观点', '预判', '钩子'] as const
 
 /** 解析六步／三拍／五段；缺的整项给 null（键由调用方照写）。 */
 export function parseOutline(text: string): OutlineTraces {
@@ -361,6 +362,24 @@ export function reviewPassedIn(text: string): boolean {
  * 只认 CHAT: 之后到下一个空行／下一段标记之间的「发言人 · 摘要」行；`（无）` 就是没有新增。
  * **只用于留痕与展示，不参与任何判断。**
  */
+/**
+ * 带固定前缀的行**整行读**（2026-12-13 用户定下「谁做完谁自带留痕」）。
+ *
+ * 以前每条群消息一律 `slice(0, 50)`：候选、大纲、开工卡永远抄不全，于是工作流只能另问一次，
+ * 那一问又常撞超时 → 留痕全 null。这里只放开**读取**，不改轮询、不改收口：
+ * 前缀是闭集（各自 skill 与开场交代里已经这么写），认不出来的一律仍按 50 字截断。
+ */
+const CHAT_FULL_LINE_PREFIXES = ['开工卡', '候选', '选', '大纲', '三拍', '五段', '轮次', '结论'] as const
+
+/** 片段本身是不是一条带前缀的交付行（工作流看到的发言形如 `巳蛇 · 新闻编辑部 · 开工卡：…`）。 */
+export function chatSegmentIsDelivery(segment: string): boolean {
+  return CHAT_FULL_LINE_PREFIXES.some((label) => segment.startsWith(`${label}：`) || segment.startsWith(`${label}:`))
+}
+
+function chatKeepsWhole(content: string): boolean {
+  return content.split(' · ').some((part) => chatSegmentIsDelivery(part.trim()))
+}
+
 export function parseChat(text: string): readonly string[] {
   const lines = text.split('\n')
   const start = lines.findIndex((raw) => raw.trim().startsWith('CHAT'))
@@ -370,7 +389,8 @@ export function parseChat(text: string): readonly string[] {
   const inline = (lines[start] ?? '').trim().slice('CHAT:'.length).trim()
   if (inline !== '' && inline !== '（无）' && inline !== '(无)' && inline.includes(' · ')) {
     const [who, ...rest] = inline.split(' · ')
-    collected.push(`${who!.trim()} · ${rest.join(' · ').trim().slice(0, 50)}`)
+    const content = rest.join(' · ').trim()
+    collected.push(`${who!.trim()} · ${chatKeepsWhole(content) ? content : content.slice(0, 50)}`)  // 交付行整行留
   }
   for (const raw of lines.slice(start + 1)) {
     const line = raw.trim()
@@ -378,7 +398,8 @@ export function parseChat(text: string): readonly string[] {
     if (/^[A-Z][A-Z0-9_]*:/u.test(line) || line.startsWith('<')) break
     if (line === '（无）' || line === '(无)') continue
     if (!line.includes(' · ')) continue
-    collected.push(line.split(' · ')[0]!.trim() + ' · ' + line.split(' · ').slice(1).join(' · ').trim().slice(0, 50))
+    const content = line.split(' · ').slice(1).join(' · ').trim()
+    collected.push(line.split(' · ')[0]!.trim() + ' · ' + (chatKeepsWhole(content) ? content : content.slice(0, 50)))
   }
   return collected
 }

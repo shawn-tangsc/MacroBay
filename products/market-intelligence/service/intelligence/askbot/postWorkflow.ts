@@ -407,7 +407,7 @@ export function createPostWorkflow(input: Readonly<{
     })
     // 留痕先问（拿到定稿就问答，不等发布），写库推迟到版本行建好之后。
     let pendingTraces: Record<string, unknown> | undefined
-    await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { let text; for (let i = 0; i < 2 && text === undefined; i += 1) { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); if (raced.ok && raced.value.status === 'ok') text = raced.value.text } return text }, askTarget: '巳蛇 · 新闻编辑部', board: { setVersionTraces: (_postId: string, _version: number, traces: Record<string, unknown>) => { pendingTraces = traces } }, timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, log })
+    await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { let text; for (let i = 0; i < 2 && text === undefined; i += 1) { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); if (raced.ok && raced.value.status === 'ok') text = raced.value.text } return text }, askTarget: '巳蛇 · 新闻编辑部', board: { setVersionTraces: (_postId: string, _version: number, traces: Record<string, unknown>) => { pendingTraces = traces } }, timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, chat: fetched.chat, log })
     groupConclusion = fetched.conclusion ?? groupConclusion
     lastChatLine = fetched.chat.at(-1)?.lines.at(-1) ?? lastChatLine
     if (fetched.publishFailure !== undefined) {

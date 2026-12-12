@@ -46,6 +46,17 @@ describe('群内回执解析', () => {
     expect(parseChat('WAIT\nCHAT:\n这一行没有分隔符')).toEqual([])
   })
 
+  it('2026-12-13：带固定前缀的交付行整行读，其它行仍只留 50 字', () => {
+    const card = `开工卡：素材：某条新闻｜来源｜原文一段来回来回的正文。问题：这件事对读者有什么用？受众：持币者｜BTC。传导：二阶｜依据。读数：BTC 回报 3.2% 1h 币安 01:00。观点：先等。论证：① 一句｜依据。钱怎么办：先别动。身份：我长期看这条线。心情：读者：急／笔者：稳／依据：跌。版面：深度`
+    const text = ['WAIT', 'CHAT:', `巳蛇 · 新闻编辑部 · ${card}`, `白鳞 · ${'很长的候选理由'.repeat(20)}`, '', 'STATE: 巳蛇=done'].join('\n')
+    const said = parseChat(text)
+    // 交付行整行都在（不截断），并且解析侧能直接拿到 11 项。
+    expect(said[0]).toContain('钱怎么办：先别动')
+    expect(said[0]).toContain('版面：深度')
+    // 其它行照旧：50 字。
+    expect(said[1]!.length).toBe('白鳞 · '.length + 50)
+  })
+
   it('STATE 仍是四态闭集，拿不准归一 pending（不受结论影响）', () => {
     const state = parseGroupState('STATE: 白鳞=done|巳蛇=乱写|墨鳞=pending')
     expect(state.members.map((entry) => entry.status)).toEqual(['done', 'pending', 'pending'])

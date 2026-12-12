@@ -10,6 +10,7 @@
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import { outlineQuestion, parseCardItems, parseOutline } from './postWorkflowPrompts'
+import { outlineTextFromChat } from './postCardTraces'
 
 /** 各棒原话：初判／选观点／审稿（并进大纲那一问，不新增调用）。 */
 function parseRawLines(text: string): Readonly<{ premises: string | null; choice: string | null; reviewOriginal: string | null }> {
@@ -111,17 +112,33 @@ export async function capturePostOutline(input: Readonly<{
   members?: readonly string[]
   /** 改稿轮次（用 draft-poll 的 attempt 推）。 */
   reviewRounds?: number
+  /** 轮询攒下的群发言：带固定前缀的行整行都在这里，先从它抄，抄不到才问（2026-12-13）。 */
+  chat?: readonly Readonly<{ round: number; at: number; lines: readonly string[] }>[]
   log: (event: string, fields: Record<string, unknown>) => void
 }>): Promise<void> {
-  let text: string | undefined
-  const askBegin = Date.now()
-  try {
-    text = await input.askOutline()
-  } catch {
-    text = undefined
+  // 第一来源：群里各棒自己交的那几行（用户 2026-12-13：「谁做完谁自带留痕，工作流只抄不猜」）。
+  // 抄得到就不问——那一问 120 秒，问一次撞一次超时，全 null 就是这么来的。
+  const chatText = outlineTextFromChat(input.chat ?? [])
+  const chatOutline = chatText === '' ? null : parseOutline(chatText)
+  let text: string | undefined = chatText === '' ? undefined : chatText
+  let source = text === undefined ? 'none' : 'chat'
+  if (chatOutline?.chainSteps == null) {
+    const askBegin = Date.now()
+    let asked: string | undefined
+    try {
+      asked = await input.askOutline()
+    } catch {
+      asked = undefined
+    }
+    // 诊断（2026-12-13）：只知道超时不知道卡在哪——把谁、多久、回来多长记下来。
+    input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-ask', target: input.askTarget ?? 'unknown', ms: Date.now() - askBegin, chars: asked?.length ?? 0, outcome: asked === undefined ? 'failed' : 'ok' })
+    if (asked !== undefined) {
+      // 群里的行排在前面：同一项两处都有时，取本人当场交的那份。
+      text = text === undefined ? asked : `${text}\n${asked}`
+      source = source === 'chat' ? 'both' : 'ask'
+    }
   }
-  // 诊断（2026-12-13）：只知道超时不知道卡在哪——把谁、多久、回来多长记下来。
-  input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-ask', target: input.askTarget ?? 'unknown', ms: Date.now() - askBegin, chars: text?.length ?? 0, outcome: text === undefined ? 'failed' : 'ok' })
+  input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-source', outcome: source, chars: text?.length ?? 0 })
   // 自证入口（2026-12-12 用户问「数据为什么都没有」）：这一格要么有值、要么说清为什么空。
   const empty = (reason: string): void => {
     input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-empty', outcome: 'failed', reason })
