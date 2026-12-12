@@ -51,13 +51,17 @@ describe('小弟执行层', () => {
     const ok = await store.ensureTask({ taskKey: 'ok', name: '成的', duty: '补官网' }, Date.now())
     await expect(runDueOxDivisionTasks({ store, runTask: async () => 'done' }))
       .resolves.toEqual([{ memberId: ok.memberId, outcome: 'done' }])
-    expect((await store.list())[0]!.status).toBe('done')
+    // 按角色固定之后：跑完这一条就回待命（不再是「这只成员做完了」的 done 终态）。
+    const done = (await store.list()).find((member) => member.memberId === ok.memberId)!
+    expect(done).toMatchObject({ status: 'idle', activeTasks: [] })
+    expect(done.lastActionKey).toMatch(/oxDivisionLastDone$/u)
 
     const bad = await store.ensureTask({ taskKey: 'bad', name: '败的', duty: '补共识' }, Date.now())
     await expect(runDueOxDivisionTasks({ store, runTask: async () => { throw new Error('boom') } }))
       .resolves.toEqual([{ memberId: bad.memberId, outcome: 'failed' }])
     const failed = (await store.list()).find((member) => member.memberId === bad.memberId)!
-    expect(failed).toMatchObject({ status: 'idle', attempts: 1 })
+    // 次数属于**任务**（队列里记），不属于成员：成员只报状态与最近动作。
+    expect(failed).toMatchObject({ status: 'idle', activeTasks: [] })
     expect(failed.lastActionKey).toMatch(/oxDivisionLastFailed$/u)
   })
 })

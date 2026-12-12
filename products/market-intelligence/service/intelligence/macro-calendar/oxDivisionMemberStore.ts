@@ -29,11 +29,11 @@ export type OxDivisionMemberStorage = Readonly<{
 }>
 
 export type OxDivisionTaskInput = Readonly<{
-  /** 任务键（谁、对哪一条）：同一个键 = 同一件事。 */
+  /** 任务键（谁、对哪一条）：同一个键 = 同一件事（写进任务链，不建成员）。 */
   taskKey: string
-  /** 小弟的名字（读者看到的那一项）。 */
+  /** 调用方给的建议名——**不再当成员名用**（成员按角色固定，名字从角色表取）。 */
   name: string
-  /** 一句话职责。 */
+  /** 一句话职责；按它选那一只（含「校验」→ 校验，其余 → 取证）。 */
   duty: string
 }>
 
@@ -46,7 +46,8 @@ export type OxDivisionMemberStore = Readonly<{
   /** 取此刻能派的（受并发上限约束），并把它们标成干活中、次数 +1（判据①）。 */
   claimDue: (nowMs: number) => Promise<readonly OxDivisionMember[]>
   /** 一次尝试的结局：成功 / 失败 / 超时；用满 6 次标已放弃（判据②）。 */
-  settle: (input: Readonly<{ memberId: string; outcome: OxDivisionAttemptOutcome }>, nowMs: number)
+  /** 结算一条活：从 `activeTasks` 移除；手上没有活就回待命（成员状态仍只五态之一）。 */
+  settle: (input: Readonly<{ memberId: string; outcome: OxDivisionAttemptOutcome; taskKey?: string }>, nowMs: number)
     => Promise<OxDivisionMember | undefined>
   /** 30 天没动作的标归档（不是删）。返回这一轮归档了几条（判据④）。 */
   archiveStale: (nowMs: number) => Promise<number>
@@ -86,6 +87,30 @@ export const oxDivisionNameTable = Object.freeze([
 export const oxDivisionReservedNames: ReadonlySet<string> = new Set(
   deputyRoles.filter((role) => role.ownerAgentId === OX_DIVISION_LEAD_AGENT_ID).map((role) => role.zh)
 )
+
+/**
+ * **丑牛名下的固定角色（两只常驻）**（用户 2026-12-13：「你最多也就这几个」）。
+ *
+ * 成员按角色固定、任务不再派生成员：一条任务只写任务链与 W7 行；成员是「谁在领这类活」的执行者，
+ * 同一只可以同时领多条（在干几条＝`activeTasks.length`）。
+ * 名字与职责都从角色表取，不在这里写字面量。
+ */
+export const oxDivisionFixedMembers: readonly Readonly<{
+  memberId: string; name: string; duty: string; roleAgentId: string
+}>[] = Object.freeze(deputyRoles
+  .filter((role) => role.ownerAgentId === OX_DIVISION_LEAD_AGENT_ID)
+  .map((role) => Object.freeze({ memberId: `ox-role-${role.agentId}`, name: role.zh,
+    // 职责取角色标题里的那半句（`铁角 · 取证` / `弯角 · 校验`）：按它挑人，不写字面量。
+    duty: role.title, roleAgentId: role.agentId })))
+
+/** 按职责挑那一只：提到「校验」交给校验角，其余（补值/取证）交给取证角。 */
+export function oxDivisionMemberForDuty(duty: string): (typeof oxDivisionFixedMembers)[number] | undefined {
+  const wantsCheck = duty.includes('校验')
+  return oxDivisionFixedMembers.find((member) => wantsCheck
+    ? member.duty.includes('校验') || member.name.includes('校验')
+    : !member.duty.includes('校验') && !member.name.includes('校验'))
+    ?? oxDivisionFixedMembers[0]
+}
 
 /** 名字 = 名单字 + 姓「角」：`铁角`、`弯角`……同一 `taskKey` 永远同一个名字。 */
 export function oxDivisionMemberNameOf(taskKey: string, taken: ReadonlySet<string> = new Set()): string {
@@ -174,7 +199,14 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
         && (oxDivisionNameTable as readonly string[]).includes(chars[0]!)
         && !oxDivisionReservedNames.has(name)
     }
+    const fixedIds = new Set(oxDivisionFixedMembers.map((entry) => entry.memberId))
     for (const member of [...next].sort((left, right) => left.memberId.localeCompare(right.memberId))) {
+      // 两只常驻的名字由角色表定死：不许被「旧名字换角字辈」那段重新命名。
+      if (fixedIds.has(member.memberId)) {
+        if (member.status !== 'archived') taken.add(member.name)
+        renamed.push(member)
+        continue
+      }
       if (isConforming(member.name)) {
         if (member.status !== 'archived') taken.add(member.name)
         renamed.push(member)
@@ -185,7 +217,34 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
       reconciled = true
       renamed.push(createOxDivisionMember({ ...member, name }))
     }
-    const ordered = next.map((member) => renamed.find((entry) => entry.memberId === member.memberId) ?? member)
+    /**
+     * **固定两只 + 存量归档**（用户 2026-12-13）：
+     * 1. 两个固定角色（取证 / 校验）不在册就补上（id 固定，重启后同名同 id）；
+     * 2. 其余按任务派生出来的存量成员一律 `archived`（**不删**），殿里收进「已归档 · N」；
+     *    它们名下还有在飞任务的先留着不动，等结算完下一轮再归档。
+     */
+    for (const fixed of oxDivisionFixedMembers) {
+      if (!renamed.some((member) => member.memberId === fixed.memberId)) {
+        renamed.push(createOxDivisionMember({ memberId: fixed.memberId, name: fixed.name,
+          duty: fixed.duty, createdAt: iso(nowMs), status: 'idle', attempts: 0 }))
+        reconciled = true
+      }
+    }
+    const at = iso(nowMs)
+    const normalized = renamed.map((member) => {
+      if (fixedIds.has(member.memberId)) return member
+      if (member.status === 'archived') return member
+      if ((member.activeTasks ?? []).length > 0 || member.status === 'working') return member
+      reconciled = true
+      return createOxDivisionMember({ ...member, status: 'archived', archivedAt: member.archivedAt ?? at,
+        lastActionKey: oxDivisionLastActionKeys.archived, lastActionParams: undefined })
+    })
+    const ordered = next.map((member) => normalized.find((entry) => entry.memberId === member.memberId)
+      ?? renamed.find((entry) => entry.memberId === member.memberId) ?? member)
+    // 补齐新加的固定成员（`next` 里没有它们）。
+    for (const fixed of normalized) {
+      if (!ordered.some((member) => member.memberId === fixed.memberId)) ordered.push(fixed)
+    }
     members = ordered
     if (reconciled) await storage.writeAll(Object.freeze([...ordered]))
     return members
@@ -203,43 +262,31 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
 
     async ensureTask(task, nowMs) {
       const current = await loaded()
-      const memberId = oxDivisionMemberIdOf(task.taskKey)
-      const existing = current.find((member) => member.taskKey === task.taskKey)
-        ?? current.find((member) => member.memberId === memberId)
-      const nameFor = (exceptMemberId?: string): string =>
-        oxDivisionMemberNameOf(task.taskKey, takenNamesOf(current, exceptMemberId))
-      if (existing === undefined) {
-        const created = createOxDivisionMember({ memberId, name: nameFor(), duty: task.duty,
-          createdAt: iso(nowMs), status: 'idle', taskKey: task.taskKey, attempts: 0 })
-        await persist([...current, created])
-        return created
-      }
-      /**
-       * 复用：归档过的被叫醒；已放弃的只有丑牛重新派同一任务时才重开（次数清零）——
-       * 「第 7 次不再派」说的是**自动**不再派，不是永远不许再试。
-       */
-      const revived = existing.status === 'archived' || existing.status === 'abandoned'
-      const updated = createOxDivisionMember({
-        ...existing,
-        // 名字只由任务键派生（调用方传进来的 `name` 不再当名字用——那正是以前拿任务键当名字的原因）。
-        name: nameFor(existing.memberId),
-        duty: task.duty,
-        status: revived || existing.status === 'done' ? 'idle' : existing.status,
-        attempts: existing.status === 'abandoned' ? 0 : existing.attempts,
-        ...(revived ? { archivedAt: undefined, nextAttemptAt: undefined, lastActionAt: iso(nowMs),
-          lastActionKey: oxDivisionLastActionKeys.revived } : {})
-      })
+      const fixed = oxDivisionMemberForDuty(task.duty)
+      const member = current.find((entry) => entry.memberId === fixed?.memberId)
+        ?? current.find((entry) => oxDivisionFixedMembers.some((role) => role.memberId === entry.memberId))
+      if (member === undefined) throw new Error('ox-division-roster-missing')
+      // 同一任务重复派：不重复挂；成员状态按「手上有没有活」= working。
+      const activeTasks = [...new Set([...(member.activeTasks ?? []), task.taskKey])]
+      const updated = createOxDivisionMember({ ...member, status: 'working', activeTasks,
+        lastActionAt: iso(nowMs), nextAttemptAt: undefined })
       await replace(updated.memberId, () => updated)
       return updated
     },
 
     async claimDue(nowMs) {
       const current = await loaded()
-      const working = current.filter((member) => member.status === 'working').length
-      const capacity = Math.max(0, oxDivisionLifecyclePolicy.maximumConcurrent - working)
-      if (capacity === 0) return Object.freeze([])
+      /**
+       * 按角色固定之后，「派活」不再是给空成员发新任务，而是**从手上已有活的成员里取一条来跑**：
+       * 可派 = 手上还有任务（`activeTasks` 非空）、没归档、没放弃。并发上限按**任务数**算，
+       * 不再按成员只数（两只成员同一时刻可以各跑一条）。
+       */
+      const inFlight = current.reduce((total, member) => total + (member.activeTasks ?? []).length, 0)
+      const capacity = Math.max(0, oxDivisionLifecyclePolicy.maximumConcurrent - inFlight)
+      if (capacity <= 0) return Object.freeze([])
       const claimable = current
-        .filter((member) => isOxDivisionMemberDispatchable(member, nowMs))
+        .filter((member) => member.status !== 'archived' && member.status !== 'abandoned'
+          && (member.activeTasks ?? []).length > 0)
         .sort((left, right) => lastActivityMsOf(left) - lastActivityMsOf(right)
           || left.memberId.localeCompare(right.memberId))
         .slice(0, capacity)
@@ -256,26 +303,18 @@ export function createOxDivisionMemberStore(storage: OxDivisionMemberStorage): O
       const member = current.find((entry) => entry.memberId === input.memberId)
       if (member === undefined) return undefined
       const at = iso(nowMs)
-      if (input.outcome === 'done') {
-        const done = createOxDivisionMember({ ...member, status: 'done', lastActionAt: at,
-          lastActionKey: oxDivisionLastActionKeys.done, lastActionParams: undefined })
-        await replace(done.memberId, () => done)
-        return done
-      }
-      if (member.attempts >= oxDivisionLifecyclePolicy.maximumAttempts) {
-        const gaveUp = createOxDivisionMember({ ...member, status: 'abandoned', lastActionAt: at,
-          nextAttemptAt: undefined, lastActionKey: oxDivisionLastActionKeys.gaveUp,
-          lastActionParams: { attempts: String(member.attempts) } })
-        await replace(gaveUp.memberId, () => gaveUp)
-        return gaveUp
-      }
-      const retried = createOxDivisionMember({ ...member, status: 'idle', lastActionAt: at,
-        lastActionKey: input.outcome === 'timeout'
-          ? oxDivisionLastActionKeys.timeout : oxDivisionLastActionKeys.failed,
-        lastActionParams: { minutes: String(oxDivisionLifecyclePolicy.retryIntervalMs / 60_000) },
-        nextAttemptAt: iso(nowMs + oxDivisionLifecyclePolicy.retryIntervalMs) })
-      await replace(retried.memberId, () => retried)
-      return retried
+      const remaining = (member.activeTasks ?? []).filter((taskKey) => taskKey !== input.taskKey)
+      const settled = createOxDivisionMember({ ...member,
+        status: remaining.length === 0 ? 'idle' : 'working',
+        activeTasks: remaining, lastActionAt: at,
+        ...(remaining.length === 0 ? {
+          // 成功不排下一次；失败/超时给一条成员级重试提示（真正的重试在队列那一侧）。
+          nextAttemptAt: input.outcome === 'done' ? undefined : iso(nowMs + oxDivisionLifecyclePolicy.retryIntervalMs),
+          lastActionKey: input.outcome === 'done' ? oxDivisionLastActionKeys.done
+            : input.outcome === 'timeout' ? oxDivisionLastActionKeys.timeout
+              : oxDivisionLastActionKeys.failed } : {}) })
+      await replace(settled.memberId, () => settled)
+      return settled
     },
 
     async archiveStale(nowMs) {

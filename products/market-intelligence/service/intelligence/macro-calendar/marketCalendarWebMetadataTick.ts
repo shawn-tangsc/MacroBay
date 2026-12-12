@@ -185,7 +185,8 @@ async function dispatchRow(
   /** 结局回实体（成功 / 失败 / 超时），次数与「已放弃」只在 `settle` 一处算。 */
   const settleMember = async (outcome: 'done' | 'failed' | 'timeout'): Promise<void> => {
     if (input.members === undefined || member === undefined) return
-    await input.members.settle({ memberId: member.memberId, outcome }, nowMs)
+    await input.members.settle({ memberId: member.memberId, outcome,
+      ...(taskKey === undefined ? {} : { taskKey }) }, nowMs)
   }
 
   /**

@@ -318,7 +318,7 @@ async function dispatchRow(
     : await input.members.ensureTask({ taskKey, name: row.valueKey, duty: `补${row.measure}` }, nowMs)
   const settleMember = async (outcome: 'done' | 'failed' | 'timeout'): Promise<void> => {
     if (input.members === undefined || member === undefined) return
-    await input.members.settle({ memberId: member.memberId, outcome }, nowMs)
+    await input.members.settle({ memberId: member.memberId, outcome, taskKey }, nowMs)
   }
   /**
    * 认领只改状态、**不加次数**（2026-12-10）：`no-means` 那次一个请求都没发，不该算一次尝试。

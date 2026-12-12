@@ -59,6 +59,11 @@ export type OxDivisionMember = Readonly<{
   taskKey?: string
   /** 这条任务已经试过几次（含正在跑的这一次）。 */
   attempts: number
+  /**
+   * **这一只当下在领的活**（用户 2026-12-13：小弟不该一活一只）。一只成员可以同时有多条在飞，
+   * 「在干几条」＝这个数组的长度，不许拿成员只数当在干数。结算一条就从这里移除一条。
+   */
+  activeTasks?: readonly string[]
   /** 下一次可以再派的时刻（失败后一小时）；没有就是随时可派。 */
   nextAttemptAt?: string
   /** 最近一次动作与时间（没有就是还没有动作）。 */
@@ -78,6 +83,7 @@ export type OxDivisionMemberInput = Readonly<{
   status?: OxDivisionMemberStatus
   taskKey?: string
   attempts?: number
+  activeTasks?: readonly string[]
   nextAttemptAt?: string
   lastActionAt?: string
   lastActionKey?: string
@@ -104,6 +110,8 @@ export function createOxDivisionMember(input: OxDivisionMemberInput): OxDivision
   }
   const attempts = input.attempts ?? 0
   if (!Number.isInteger(attempts) || attempts < 0) throw new Error('ox-division-member-invalid')
+  const activeTasks = [...new Set((input.activeTasks ?? []).map((taskKey) => taskKey.trim())
+    .filter((taskKey) => taskKey !== ''))]
   return Object.freeze({
     memberId,
     name,
@@ -113,6 +121,7 @@ export function createOxDivisionMember(input: OxDivisionMemberInput): OxDivision
     leadAgentId: OX_DIVISION_LEAD_AGENT_ID,
     createdAt: input.createdAt,
     attempts,
+    activeTasks: Object.freeze(activeTasks),
     ...(input.taskKey === undefined ? {} : { taskKey: input.taskKey }),
     ...(input.nextAttemptAt === undefined ? {} : { nextAttemptAt: input.nextAttemptAt }),
     ...(input.lastActionAt === undefined ? {} : { lastActionAt: input.lastActionAt }),

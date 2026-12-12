@@ -30,7 +30,10 @@ export async function runDueOxDivisionTasks(
   if (claimed.length === 0) return Object.freeze([])
   const outcomes = await Promise.all(claimed.map(async (member) => {
     const outcome = await attempt(deps, member)
-    await deps.store.settle({ memberId: member.memberId, outcome }, now())
+    // 结算的是这一趟真正跑的那条任务（按角色固定之后，一只成员可能同时领多条）。
+    const taskKey = (member.activeTasks ?? [])[0] ?? member.taskKey
+    await deps.store.settle({ memberId: member.memberId, outcome,
+      ...(taskKey === undefined ? {} : { taskKey }) }, now())
     return Object.freeze({ memberId: member.memberId, outcome })
   }))
   return Object.freeze(outcomes)

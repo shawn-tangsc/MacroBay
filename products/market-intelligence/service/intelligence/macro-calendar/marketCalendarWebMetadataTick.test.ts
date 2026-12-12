@@ -268,114 +268,66 @@ const membersOf = () => {
   return createOxDivisionMemberStore({ readAll: async () => saved, writeAll: async (next) => { saved = [...next] } })
 }
 
-describe('取证作业：每拍先在小弟实体上报到，跑完回报结局', () => {
-  it('① 一拍跑完：取证时是「干活中」，失败后落 idle 并排下一小时', async () => {
+describe('取证作业：小弟按角色固定（两只常驻）', () => {
+  it('① 派单那一刻成员是「干活中」，结算后回待命（成功也不留 working）', async () => {
     const database = openDatabase()
     const { store } = memoryStore()
     const division = membersOf()
     const statusDuringRun: string[] = []
-    const askAnalyst = vi.fn(async (request: { eventKey: string }) => {
+    const askAnalyst = vi.fn(async () => {
       const all = await division.list()
-      statusDuringRun.push(all.find((member) => member.taskKey === `release-time|${request.eventKey}`)?.status ?? 'missing')
+      const working = all.filter((member) => member.status === 'working')
+      statusDuringRun.push(working.map((member) => member.activeTasks?.length ?? 0).join(','))
       return { kind: 'not-found' as const }
     })
     await runWebMetadataTick(database, { store, askAnalyst: askAnalyst as never, members: division,
       now: () => new Date('2026-12-09T12:00:00.000Z') })
-    // 取证那一刻实体上必须是「干活中」（claimDue 已把它领走）。
-    expect(statusDuringRun).toEqual(['working'])
-    const [member] = await division.list()
-    expect(member?.status).toBe('idle')
-    expect(member?.nextAttemptAt).toBe('2026-12-09T13:00:00.000Z')
+    expect(statusDuringRun, '取证那一刻成员上有活').toEqual(['1'])
+    const active = (await division.list()).filter((member) => member.status !== 'archived')
+    expect(active, '在册仍然只有两只').toHaveLength(2)
+    expect(active.every((member) => member.status === 'idle')).toBe(true)
 
-    // 再拍一次（这次取证成功）：小弟要变「已完成」——跳过 settle 就会停在 idle/working。
+    // 这次取证成功：结算后仍回待命（成员的终态不是 done）。
     database.prepare(`update mi_calendar_web_metadata set next_attempt_at = '2026-12-09T13:00:00.000Z'
       where status = 'pending'`).run()
     await runWebMetadataTick(database, { store, members: division, askAnalyst: found() as never,
       now: () => new Date('2026-12-09T13:00:00.000Z') })
-    expect((await division.list())[0]?.status).toBe('done')
+    const after = (await division.list()).filter((member) => member.status !== 'archived')
+    expect(after.every((member) => member.status === 'idle')).toBe(true)
     database.close()
   })
 
-  it('③ 同一任务重拍两次：复用同一个小弟（attempts 累加，不新建）', async () => {
+  it('③ 同一任务重拍三次：仍然只有两只成员，手上不留残活', async () => {
     const database = openDatabase()
     const { store } = memoryStore()
     const division = membersOf()
-    // 第一拍负责建表与入队，之后的拍才有队列可读。
     await runWebMetadataTick(database, { store, members: division,
       askAnalyst: vi.fn(async () => ({ kind: 'not-found' as const })),
       now: () => new Date('2026-12-09T12:00:00.000Z') })
     for (const hour of ['13', '14']) {
-      // 两拍都在「队列与小弟都到点」的时刻各跑一次（真实时钟下它们都是每小时一次，这里不睡）。
-      database.prepare(`update mi_calendar_web_metadata set next_attempt_at = ?
-        where status = 'pending'`).run(`2026-12-09T${hour}:00:00.000Z`)
       database.prepare(`update mi_calendar_web_metadata set next_attempt_at = ?
         where status = 'pending'`).run(`2026-12-09T${hour}:00:00.000Z`)
       await runWebMetadataTick(database, { store, members: division,
         askAnalyst: vi.fn(async () => ({ kind: 'not-found' as const })),
         now: () => new Date(`2026-12-09T${hour}:00:00.000Z`) })
     }
-    const all = await division.list()
-    // 三次尝试（首拍 + 两拍重试）都落在同一个小弟上：id 不变、次数累加。
-    expect(all).toHaveLength(1)
-    expect(all[0]?.attempts).toBe(3)
+    const all = (await division.list()).filter((member) => member.status !== 'archived')
+    expect(all, '三条重试不许长出第三只').toHaveLength(2)
+    expect(all.every((member) => (member.activeTasks ?? []).length === 0)).toBe(true)
     database.close()
   })
 
-  it('④ 失败一次：小弟与队列两处都按小时重排（状态一致）', async () => {
-    const database = openDatabase()
-    const { store } = memoryStore()
+  it('② 同一任务重复派：activeTasks 去重，不重复挂同一条', async () => {
     const division = membersOf()
-    await runWebMetadataTick(database, { store, members: division,
-      askAnalyst: vi.fn(async () => ({ kind: 'not-found' as const })),
-      now: () => new Date('2026-12-09T12:00:00.000Z') })
-    const [member] = await division.list()
-    const queue = database.prepare(`select next_attempt_at from mi_calendar_web_metadata where status = 'pending'`).get() as
-      { next_attempt_at: string }
-    expect(member?.nextAttemptAt).toBe(queue.next_attempt_at)
-    database.close()
-  })
-
-  it('② 实体已经满了（2 个在跑）：这一拍不派，第三条排队', async () => {
-    const database = openDatabase()
-    const { store } = memoryStore()
-    const division = membersOf()
-    // 先把两个小弟占成「干活中」（模拟两条正在跑的任务）。
-    for (const suffix of ['a', 'b']) {
-      await division.ensureTask({ taskKey: `release-time|busy-${suffix}`, name: 'k', duty: '补release-time' },
-        Date.parse('2026-12-09T11:00:00.000Z'))
-    }
-    expect(await division.claimDue(Date.parse('2026-12-09T11:30:00.000Z'))).toHaveLength(2)
-    const askAnalyst = found()
-    const outcome = await runWebMetadataTick(database, { store, members: division, askAnalyst: askAnalyst as never,
-      now: () => new Date('2026-12-09T12:00:00.000Z') })
-    // 满了就不派：这一拍没有 dispatched，取证口一次没调。
-    expect(outcome.dispatched).toBeUndefined()
-    expect(askAnalyst).not.toHaveBeenCalled()
-    // 第三条小弟仍在排队（待命），没有被偷偷派走。
-    const queued = (await division.list()).filter((member) => member.status === 'idle')
-    expect(queued.length + 2).toBeGreaterThanOrEqual(2)
-    database.close()
-  })
-
-  it('② 同时 3 条待跑：实体只放 2 个在跑，第三个排队', async () => {
-    const division = membersOf()
-    for (const suffix of ['a', 'b', 'c']) {
-      await division.ensureTask({ taskKey: `release-time|k-${suffix}`, name: 'k', duty: '补release-time' },
-        Date.parse('2026-12-09T11:00:00.000Z'))
-    }
-    const claimed = await division.claimDue(Date.parse('2026-12-09T12:00:00.000Z'))
-    expect(claimed).toHaveLength(2)
-    expect((await division.list()).map((member) => member.status).sort()).toEqual(['idle', 'working', 'working'])
+    const first = await division.ensureTask({ taskKey: 'release-time|dup', name: 'k', duty: '补release-time' },
+      Date.parse('2026-12-09T11:00:00.000Z'))
+    const again = await division.ensureTask({ taskKey: 'release-time|dup', name: 'k', duty: '补release-time' },
+      Date.parse('2026-12-09T11:30:00.000Z'))
+    expect(again.memberId).toBe(first.memberId)
+    expect(again.activeTasks).toEqual(['release-time|dup'])
   })
 })
 
-/**
- * **任务键的拼法**（Chief 2026-12-10：与实体派生 id 的口径一致，别自己拼第二种）：
- * 只有「补什么 + 事件键」，**不带时间、不带次数**——带任何一个，下一拍就是另一个键、
- * 另一个小弟，殿上会出现三个小弟干同一件事（判据③）。
- *
- * 红证：把 `attemptedAt` 拼进键 → 本用例红。
- */
 describe('任务键：只有「补什么 + 事件键」，不带时间也不带次数', () => {
   it('同一事件同一件事，两拍之间键完全一样；不同事件/不同补法各不相同', () => {
     const eventKey = 'US|US.FOMC.2026-12-09|fomc-a|2026-12-09'
