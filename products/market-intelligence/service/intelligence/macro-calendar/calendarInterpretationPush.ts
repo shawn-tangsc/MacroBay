@@ -61,6 +61,8 @@ export function buildCalendarInterpretationRequest(input: Readonly<{
   dataKey: string
   content: NotificationContentByLanguage
   occurredAt: string
+  /** 第几版：重生成是新版本 → 去重键不同 → 真推一条新的；同一次生成重复提交仍被去重。 */
+  generation?: number
   sourceAgentId?: string
 }>): NotificationSubmitRequest {
   return {
@@ -69,7 +71,7 @@ export function buildCalendarInterpretationRequest(input: Readonly<{
     ...(input.sourceAgentId === undefined ? {} : { sourceAgentId: input.sourceAgentId }),
     dedupeVars: {
       builder: 'template',
-      vars: { eventKey: input.eventKey, dataKey: input.dataKey }
+      vars: { eventKey: input.eventKey, dataKey: input.dataKey, generation: String(input.generation ?? 1) }
     },
     rendered: input.content,
     actions: [],

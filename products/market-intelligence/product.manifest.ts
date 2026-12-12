@@ -122,7 +122,9 @@ export const marketIntelligenceProductManifest = {
     { id: 'market-intelligence.reindex' },
     { id: 'market-intelligence.refreshMacroCalendar' },
     { id: 'market-intelligence.refreshBeaOfficialReleases' },
-    { id: 'market-intelligence.dailyBriefing' }
+    { id: 'market-intelligence.dailyBriefing' },
+    // 周档（用户 2026-12-13）：cron 0 8 * * 1 + 读者时区；handler 在 `wiring/crossAsset.ts` 注册。
+    { id: 'market-intelligence.marketStateWeekly' }
   ],
   /**
    * 本产品**发布**的话题（`MI-11-R22` A1）：定时任务从这里选订阅目标。
@@ -259,7 +261,8 @@ export const marketIntelligenceProductManifest = {
       requiresUserAction: false,
       requestedDisruptionLevels: ['toast', 'channel'],
       // 去重键＝事件键 + dataKey：同一份数据只推一次；重试出新稿是新键（新一条）。
-      dedupeKeyTemplate: 'calendar-interpretation:{eventKey}:{dataKey}',
+      // 去重键带**版本**：同一份数据重生成会真推一条新的；同一次生成重复提交仍去重（用户 2026-12-13）。
+      dedupeKeyTemplate: 'calendar-interpretation:{eventKey}:{dataKey}:{generation}',
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),

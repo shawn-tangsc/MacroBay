@@ -53,7 +53,8 @@ describe('解读出稿的通知提交形状', () => {
       eventKey: 'uuid-a', dataKey: 'hash-1', content, occurredAt: '2026-12-11T08:24:00.000Z'
     })
     expect(request.eventTypeId).toBe(CALENDAR_INTERPRETATION_EVENT_ID)
-    expect(request.dedupeVars).toEqual({ builder: 'template', vars: { eventKey: 'uuid-a', dataKey: 'hash-1' } })
+    expect(request.dedupeVars).toEqual({ builder: 'template',
+      vars: { eventKey: 'uuid-a', dataKey: 'hash-1', generation: '1' } })
     // 只送手机：按次收窄到 channel（批准表里有 center/toast/channel）。
     expect(request.narrowedDisruptionLevels).toEqual(['channel'])
   })

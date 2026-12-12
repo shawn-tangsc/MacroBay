@@ -9,7 +9,11 @@ import { buildCalendarInterpretationEnvelope } from './interpretation/calendarEv
 import type { createCalendarInterpretationGenerator } from './interpretation/calendarEventInterpretationGenerator'
 import { calendarInterpretationDataKey, calendarInterpretationTier } from './interpretation/calendarEventInterpretationPolicy'
 import { retryOnLaterUtcDay } from './interpretation/calendarEventInterpretationGenerator'
-import { readCalendarInterpretation, readLatestCalendarInterpretation } from './interpretation/calendarEventInterpretationStore'
+import {
+  nextInterpretationGenerationOf,
+  readCalendarInterpretation,
+  readLatestCalendarInterpretation
+} from './interpretation/calendarEventInterpretationStore'
 
 /**
  * 解读的读写口（R36 #34 第二半）：**档门控在服务侧，界面只是发起方**。
@@ -87,6 +91,8 @@ export type MacroCalendarInterpretationServiceDeps = Readonly<{
     /** 事件显示名与期次：推送正文要「事件名 + 期次」，只从这一份事实取。 */
     title: string
     periodKey?: string
+    /** 第几版（重生成 +1）：推送去重键要带它，否则新版会被当成同一份数据重推而丢掉。 */
+    generation: number
   }>) => void
   /** 往期读多少个月：够覆盖季度指标的三期即可（GDP 是季频）。 */
   historyMonths?: number
@@ -179,8 +185,22 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     const revision = resolved.revision
     // 产品 2026-11-25 护栏一：**没有实际值不生成**。这里不落失败标记——还没到生成的时候。
     if (!hasActual(revision)) return { state: 'absent' }
+    /**
+     * **已出稿也允许手动重生成**（用户 2026-12-13）：`trigger==='request'` 且已有 ready 行时，
+     * 跳过缓存、真跑一次模型、写新一版（generation +1）；旧稿仍可查。自动路径行为不变。
+     */
+    const interpretationKey = { eventKey: input.eventKey, dataKey: resolved.dataKey, locale: input.locale }
+    // 没有库句柄（用例/演示装配）就按「没有旧稿」处理：不重生成、版本 1，行为与以前一致。
+    const existing = deps.database === undefined
+      ? undefined : readCalendarInterpretation(deps.database, interpretationKey)
+    const regenerate = trigger === 'request' && existing?.state === 'ready' && existing.text !== undefined
+    const generation = regenerate
+      ? nextInterpretationGenerationOf(deps.database, interpretationKey)
+      : (existing?.generation ?? 1)
     const result = await deps.generator.generate({
       eventKey: input.eventKey,
+      ...(regenerate ? { regenerate: true } : {}),
+      generation,
       family: familyOf(revision),
       importance: revision.importanceGrade,
       locale: input.locale,
@@ -213,10 +233,11 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
        * 所以这里不 await、不抛——写点自己吞错并留具名日志。
        */
       deps.onReady?.({ eventKey: input.eventKey, dataKey: resolved.dataKey,
-        generatedAt: result.generatedAt, locale: input.locale,
+        generatedAt: result.generatedAt, locale: input.locale, generation,
         title: readableName(revision, input.locale),
         ...(revision.periodKey === undefined || revision.periodKey === '' ? {} : { periodKey: revision.periodKey }) })
-      return { state: 'ready', text: result.text, generatedAt: result.generatedAt, evidenceScope: result.evidenceScope }
+      return { state: 'ready', text: result.text, generatedAt: result.generatedAt,
+        evidenceScope: result.evidenceScope, generation }
     }
     if (result.state === 'failed') return { state: 'failed', failureCode: result.failureCode }
     return { state: 'not-applicable' }

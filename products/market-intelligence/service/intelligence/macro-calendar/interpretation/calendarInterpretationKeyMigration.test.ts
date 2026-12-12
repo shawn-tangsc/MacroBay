@@ -20,10 +20,11 @@ const openDatabase = (): DatabaseSync => {
     scheduled_date text not null, first_scheduled_date text not null,
     primary key (country_code, metric_key, period_key, first_scheduled_date))`)
   database.exec(`create table if not exists mi_macro_calendar_event_interpretation (
-    event_key text not null, data_key text not null, locale text not null, state text not null,
+    event_key text not null, data_key text not null, locale text not null,
+    generation integer not null default 1, state text not null,
     text text, model_ref text, generated_at text not null, snapshot_hash text not null,
     evidence_scope_json text not null, failure_code text, delivered_json text,
-    primary key (event_key, data_key, locale))`)
+    primary key (event_key, data_key, locale, generation))`)
   return database
 }
 

@@ -104,14 +104,16 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
            * 抽屉第一块读它，与手机**逐字一致**；推失败/没推过就什么都不写，那块整块不画。
            */
           void Promise.resolve(deps.submitNotification(buildCalendarInterpretationRequest({
-            eventKey: entry.eventKey, dataKey: entry.dataKey, content, occurredAt: entry.generatedAt
+            eventKey: entry.eventKey, dataKey: entry.dataKey, content, occurredAt: entry.generatedAt,
+            // 版本进去重键：重生成是真新一条，同一次生成重复提交仍去重。
+            generation: entry.generation
           }))).then((outcome) => {
             if (outcome.kind !== 'accepted' && outcome.kind !== 'merged') return
             for (const locale of ['zh-CN', 'en-US'] as const) {
               const rendered = content[locale]
               if (rendered === undefined) continue
               recordCalendarInterpretationDelivered(deps.database, {
-                eventKey: entry.eventKey, dataKey: entry.dataKey, locale,
+                eventKey: entry.eventKey, dataKey: entry.dataKey, locale, generation: entry.generation,
                 title: rendered.title, body: rendered.body
               })
             }

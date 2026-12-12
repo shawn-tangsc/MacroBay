@@ -434,3 +434,76 @@ describe('取不到正文：一行日志说清形状', () => {
     expect(probe.preview.length).toBeLessThanOrEqual(200)
   })
 })
+
+/**
+ * **手动重生成**（用户 2026-12-13）：已出稿的行也要能再生成一遍。
+ * 判据：真调一次模型 → 写新一版（generation +1）→ 旧稿仍可查；失败不许把旧 ready 弄没。
+ */
+describe('重生成：真跑一次、写新版本、旧稿保留', () => {
+  it('① 已 ready + regenerate → 模型真调一次、库里两版、最新是第二版', async () => {
+    const { db, generate, calls } = (() => {
+      let count = 0
+      const database1 = database()
+      const generator = createCalendarInterpretationGenerator({
+        database: database1, now: () => now,
+        invoke: async () => { count += 1; return { ok: true as const, output: { text: GOOD_TEXT }, providerId: 'p', modelId: 'm',
+          trace: { taskId: 't', providerId: 'p', modelId: 'm', durationMs: 1 } } as never }
+      })
+      return { db: database1, calls: () => count, generate: (overrides: Record<string, unknown> = {}) =>
+        generator.generate({ eventKey: facts.eventKey, family: 'CPI', importance: 'high', locale: 'zh-CN',
+          values, buildEnvelope: () => buildCalendarInterpretationEnvelope({ event: facts, history: [] }),
+          trigger: 'request', ...overrides } as never) }
+    })()
+    // 第一版（自动出稿）。
+    const first = await generate({ generation: 1 })
+    expect(first.state).toBe('ready')
+    const rowsAfterFirst = db.prepare('select generation from mi_macro_calendar_event_interpretation order by generation').all()
+    expect(rowsAfterFirst).toEqual([{ generation: 1 }])
+
+    // 第二版：用户手动重生成 —— 必须真调模型（不许返回缓存）。
+    const second = await generate({ regenerate: true, generation: 2 })
+    expect(calls(), '重生成要真调模型').toBe(2)
+    expect(second.state).toBe('ready')
+    const dataKey = calendarInterpretationDataKey(values)
+    const rows = db.prepare(`select generation, state from mi_macro_calendar_event_interpretation
+      where event_key = ? and data_key = ? and locale = 'zh-CN' order by generation`)
+      .all(facts.eventKey, dataKey) as Array<{ generation: number; state: string }>
+    expect(rows, '旧版仍在，新版另起一行').toEqual([
+      { generation: 1, state: 'ready' }, { generation: 2, state: 'ready' }])
+    expect(readCalendarInterpretation(db, { eventKey: facts.eventKey, dataKey, locale: 'zh-CN' })?.generation)
+      .toBe(2)
+    db.close()
+  })
+
+  it('④ 重生成失败 → 不写新行，旧 ready 仍是可读的最新一版', async () => {
+    let fail = false
+    const db = database()
+    let count = 0
+    const generator = createCalendarInterpretationGenerator({
+      database: db, now: () => now,
+      invoke: async () => {
+        count += 1
+        if (fail) return { ok: false as const, errorCode: 'provider-error' } as never
+        return { ok: true as const, output: { text: GOOD_TEXT }, providerId: 'p', modelId: 'm',
+          trace: { taskId: 't', providerId: 'p', modelId: 'm', durationMs: 1 } } as never
+      }
+    })
+    const run = (overrides: Record<string, unknown> = {}) => generator.generate({
+      eventKey: facts.eventKey, family: 'CPI', importance: 'high', locale: 'zh-CN', values,
+      buildEnvelope: () => buildCalendarInterpretationEnvelope({ event: facts, history: [] }),
+      trigger: 'request', ...overrides } as never)
+    await run({ generation: 1 })
+    fail = true
+    const failed = await run({ regenerate: true, generation: 2 })
+    expect(failed.state).toBe('failed')
+    expect(count).toBe(2)
+    const dataKey = calendarInterpretationDataKey(values)
+    const rows = db.prepare(`select generation, state from mi_macro_calendar_event_interpretation
+      where event_key = ? and data_key = ? and locale = 'zh-CN' order by generation`)
+      .all(facts.eventKey, dataKey) as Array<{ generation: number; state: string }>
+    expect(rows, '失败不许写新版本、不许盖旧稿').toEqual([{ generation: 1, state: 'ready' }])
+    expect(readCalendarInterpretation(db, { eventKey: facts.eventKey, dataKey, locale: 'zh-CN' })?.text)
+      .toBeTruthy()
+    db.close()
+  })
+})

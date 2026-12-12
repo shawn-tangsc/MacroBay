@@ -7,6 +7,7 @@ import type { MacroCalendarRevision } from './macroCalendarContracts'
 import { createMacroCalendarInterpretationService } from './macroCalendarEventInterpretationService'
 import { migrateMacroCalendarSchema } from './macroCalendarSchema'
 import { writeCalendarInterpretation } from './interpretation/calendarEventInterpretationStore'
+import { calendarInterpretationDataKey as dataKeyOfValues } from './interpretation/calendarEventInterpretationPolicy'
 
 /**
  * 解读服务的档/值门控（产品 2026-11-25 成本护栏）。
@@ -312,5 +313,39 @@ describe('手动请求那条路径也写出稿通知', () => {
     await h.service.request({ eventKey: 'uuid-manual', locale: 'zh-CN' })
     expect(h.onReady).toHaveBeenCalledTimes(1)
     expect(h.onReady.mock.calls[0]![0]).toMatchObject({ eventKey: 'uuid-manual', locale: 'zh-CN' })
+  })
+})
+
+/**
+ * **手动重生成走同一条链**（用户 2026-12-13）：已出稿的行再请求一次 → 服务真的把
+ * `regenerate + 新版本号` 交给生成器，出稿后仍由**同一个 onReady** 通知（殿行/推送/delivered 由它一处做）。
+ * 红证：把重生成改成返回缓存，或另开一条不经过 onReady 的分支 → 这两条断言红。
+ */
+describe('重生成：同一函数、同一条 onReady 链', () => {
+  it('ready 行再请求 → 生成器收到 regenerate + generation 2；onReady 收到同一版本号', async () => {
+    const database = new DatabaseSync(':memory:')
+    migrateMacroCalendarSchema(database as never, (sql) => database.exec(sql))
+    const onReady = vi.fn()
+    const generate = vi.fn(async (_input: unknown) => ({ state: 'ready' as const, text: '新稿', generatedAt: now,
+      snapshotHash: 'h', evidenceScope: ['event'], cached: false }))
+    const repository = {
+      getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: []
+    } as unknown as Pick<MacroCalendarRepository, 'getEffectiveEventAsOf' | 'listEffectiveMonthAsOf'>
+    const service = createMacroCalendarInterpretationService({
+      repository, database, now: () => now, generator: { generate } as never, onReady })
+    // 先造一份第一版 ready（dataKey 用与服务同一份指纹算法）。
+    const resolved = service.read({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })
+    expect(resolved.state).toBe('absent')
+    const dataKey = dataKeyOfValues({ actual: '3.2%', previous: '3.0%' })
+    writeCalendarInterpretation(database, { eventKey: 'US.CPI.RELEASE.2026-M10', dataKey, locale: 'zh-CN',
+      generation: 1, state: 'ready', text: '旧稿', generatedAt: now, snapshotHash: 'h', evidenceScope: ['event'] })
+
+    const view = await service.request({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })
+    expect(view.state).toBe('ready')
+    const generatorInput = generate.mock.calls[0]![0] as { regenerate?: boolean; generation?: number }
+    expect(generatorInput, '重生成要真的让生成器重跑').toMatchObject({ regenerate: true, generation: 2 })
+    expect(onReady, '同一处 onReady 通知一次').toHaveBeenCalledTimes(1)
+    expect((onReady.mock.calls[0]![0] as { generation?: number }).generation).toBe(2)
+    database.close()
   })
 })

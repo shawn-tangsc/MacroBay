@@ -29,12 +29,14 @@ export type CalendarInterpretationRow = Readonly<{
    * 抽屉第一块读它：与手机**逐字一致**，不是抽屉自己拼的第二份。没推成/没推过就没有这个键。
    */
   delivered?: Readonly<{ title: string; body: string }>
+  /** 第几次生成（重生成 +1；老行/未指定是 1）。同一 (事件,数据指纹,语言) 的历史各占一行。 */
+  generation?: number
 }>
 
 const table = 'mi_macro_calendar_event_interpretation'
 
 type Row = Readonly<{
-  event_key: string; data_key: string; locale: string; state: string; text: string | null
+  event_key: string; data_key: string; locale: string; generation?: number | null; state: string; text: string | null
   delivered_json?: string | null
   model_ref: string | null; generated_at: string; snapshot_hash: string; evidence_scope_json: string
   failure_code: string | null
@@ -43,6 +45,7 @@ type Row = Readonly<{
 function toRecord(row: Row): CalendarInterpretationRow {
   return {
     eventKey: row.event_key, dataKey: row.data_key, locale: row.locale as CalendarInterpretationLocale,
+    generation: Number(row.generation ?? 1),
     state: row.state === 'ready' ? 'ready' : 'failed',
     ...(row.text === null ? {} : { text: row.text }),
     ...(row.model_ref === null ? {} : { modelRef: row.model_ref }),
@@ -72,10 +75,32 @@ function parseDelivered(raw: string): Readonly<{ title: string; body: string }> 
 export function recordCalendarInterpretationDelivered(database: DatabaseSync, input: Readonly<{
   eventKey: string; dataKey: string; locale: CalendarInterpretationLocale
   title: string; body: string
+  /** 第几版（重生成是新版）；不传就写这一份数据的最新一版。 */
+  generation?: number
 }>): void {
-  database.prepare(`update ${table} set delivered_json = ? where event_key = ? and data_key = ? and locale = ? and state = 'ready'`)
+  const generation = input.generation ?? latestGenerationOf(database, input)
+  if (generation === undefined) return
+  database.prepare(`update ${table} set delivered_json = ?
+    where event_key = ? and data_key = ? and locale = ? and generation = ? and state = 'ready'`)
     .run(JSON.stringify({ title: input.title, body: input.body }),
-      input.eventKey, input.dataKey, input.locale)
+      input.eventKey, input.dataKey, input.locale, generation)
+}
+
+/** 这一份数据、这一种语言已经写到第几版（没有行返回 undefined）。 */
+export function latestGenerationOf(database: DatabaseSync, input: Readonly<{
+  eventKey: string; dataKey: string; locale: CalendarInterpretationLocale
+}>): number | undefined {
+  const row = database.prepare(`select max(generation) as generation from ${table}
+    where event_key = ? and data_key = ? and locale = ?`)
+    .get(input.eventKey, input.dataKey, input.locale) as { generation: number | null } | undefined
+  return row?.generation === null || row?.generation === undefined ? undefined : Number(row.generation)
+}
+
+/** 下一次重生成该写第几版：已有最新版 +1；还没有就 1。 */
+export function nextInterpretationGenerationOf(database: DatabaseSync, input: Readonly<{
+  eventKey: string; dataKey: string; locale: CalendarInterpretationLocale
+}>): number {
+  return (latestGenerationOf(database, input) ?? 0) + 1
 }
 
 /** 这一份数据、这一种语言的那一行；没有就是没有（不拿别的 `data_key` 顶）。 */
@@ -83,8 +108,9 @@ export function readCalendarInterpretation(database: DatabaseSync, input: Readon
   eventKey: string; dataKey: string; locale: CalendarInterpretationLocale
 }>): CalendarInterpretationRow | undefined {
   const row = database.prepare(
-    `select event_key, data_key, locale, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code, delivered_json
-       from ${table} where event_key = ? and data_key = ? and locale = ?`
+    `select event_key, data_key, locale, generation, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code, delivered_json
+       from ${table} where event_key = ? and data_key = ? and locale = ?
+       order by generation desc limit 1`
   ).get(input.eventKey, input.dataKey, input.locale) as Row | undefined
   return row === undefined ? undefined : toRecord(row)
 }
@@ -94,7 +120,7 @@ export function readLatestCalendarInterpretation(database: DatabaseSync, input: 
   eventKey: string; locale: CalendarInterpretationLocale
 }>): CalendarInterpretationRow | undefined {
   const row = database.prepare(
-    `select event_key, data_key, locale, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code, delivered_json
+    `select event_key, data_key, locale, generation, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code, delivered_json
        from ${table} where event_key = ? and locale = ? order by generated_at desc limit 1`
   ).get(input.eventKey, input.locale) as Row | undefined
   return row === undefined ? undefined : toRecord(row)
@@ -107,16 +133,17 @@ export function readLatestCalendarInterpretation(database: DatabaseSync, input: 
 export function writeCalendarInterpretation(database: DatabaseSync, row: CalendarInterpretationRow): boolean {
   const result = database.prepare(
     `insert into ${table}
-       (event_key, data_key, locale, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     on conflict(event_key, data_key, locale) do update set
+       (event_key, data_key, locale, generation, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     on conflict(event_key, data_key, locale, generation) do update set
        state = excluded.state, text = excluded.text, model_ref = excluded.model_ref,
        generated_at = excluded.generated_at, snapshot_hash = excluded.snapshot_hash,
        evidence_scope_json = excluded.evidence_scope_json, failure_code = excluded.failure_code
      where ${table}.state = 'failed'`
   ).run(
-    row.eventKey, row.dataKey, row.locale, row.state, row.text ?? null, row.modelRef ?? null,
-    row.generatedAt, row.snapshotHash, JSON.stringify(row.evidenceScope), row.failureCode ?? null
+    row.eventKey, row.dataKey, row.locale, row.generation ?? 1, row.state, row.text ?? null,
+    row.modelRef ?? null, row.generatedAt, row.snapshotHash, JSON.stringify(row.evidenceScope),
+    row.failureCode ?? null
   )
   return Number(result.changes) > 0
 }

@@ -79,6 +79,13 @@ export type CalendarInterpretationGeneration = Readonly<{
   buildEnvelope: () => Readonly<{ envelope: CalendarInterpretationEnvelope; snapshotHash: string; evidenceScope: readonly string[] }>
   /** `request`：读者点开或点重试；`auto`：高档的后台补生成，失败不重试。 */
   trigger: 'auto' | 'request'
+  /**
+   * 重生成（用户 2026-12-13）：跳过「已有 ready 就返回缓存」，真跑一次模型并写新一版。
+   * 与自动路径同一个函数、同一个写口、同一条 onReady 链，不另开手动捷径。
+   */
+  regenerate?: boolean
+  /** 这一版是第几次生成（重生成 +1）；不传就是 1。 */
+  generation?: number
 }>
 
 export type CalendarInterpretationGenerationResult =
@@ -120,7 +127,11 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     const dataKey = calendarInterpretationDataKey(input.values)
     const key = { eventKey: input.eventKey, dataKey, locale: input.locale }
     const existing = readCalendarInterpretation(deps.database, key)
-    if (existing?.state === 'ready' && existing.text !== undefined) {
+    /**
+     * **重生成 = 用户主动要一份新稿**（用户 2026-12-13）：跳过「已有 ready 就返回缓存」，
+     * 真跑一次模型并写新一版（`generation` +1）；自动路径的缓存语义一个字没变。
+     */
+    if (input.regenerate !== true && existing?.state === 'ready' && existing.text !== undefined) {
       return { attempted: false, result: { state: 'ready', text: existing.text, generatedAt: existing.generatedAt,
         snapshotHash: existing.snapshotHash, evidenceScope: existing.evidenceScope, cached: true } }
     }
@@ -191,7 +202,7 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
        * 读者点重试照旧绕过这条规则；模型修好后下一次成功会把这一行覆盖成 `ready`。
        */
       return { attempted: true, evidence,
-        result: fail(deps, key, frozen, failureCode, modelRefOf(evidence)) }
+        result: fail(deps, key, frozen, failureCode, modelRefOf(evidence), input.regenerate) }
     }
     const text = result.output.text
     /**
@@ -221,7 +232,7 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
       }
       if (deps.log === undefined) console.log(JSON.stringify(emptyOutputLine))
       else deps.log('warn', 'MI_CALENDAR_INTERPRETATION_EMPTY_OUTPUT', { ...emptyOutputLine })
-      return { attempted: true, result: fail(deps, key, frozen, 'invalid-output') }
+      return { attempted: true, result: fail(deps, key, frozen, 'invalid-output', undefined, input.regenerate) }
     }
     if (!interpretationTextFits(text)) {
       console.log(JSON.stringify({ marker: 'CALENDAR_INTERPRETATION_LENGTH_OUTSIDE_RANGE', eventKey: input.eventKey, chars: text.trim().length }))
@@ -244,7 +255,8 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     }
     const generatedAt = deps.now()
     writeCalendarInterpretation(deps.database, {
-      ...key, state: 'ready', text, modelRef: `${result.providerId}/${result.modelId}`,
+      ...key, generation: input.generation ?? 1, state: 'ready', text,
+      modelRef: `${result.providerId}/${result.modelId}`,
       generatedAt, snapshotHash: frozen.snapshotHash, evidenceScope: frozen.evidenceScope
     })
     return { attempted: true,
@@ -258,13 +270,19 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     frozen: Readonly<{ snapshotHash: string; evidenceScope: readonly string[] }>,
     failureCode: CalendarInterpretationFailureCode,
     /** 失败也要留「谁失败的」：`provider/model` 与成功行同一列，查库就能看见。 */
-    modelRef?: string
+    modelRef?: string,
+    /** 重生成失败：不落失败行（旧 ready 必须仍可读）。 */
+    regenerate?: boolean
   ): CalendarInterpretationGenerationResult {
-    writeCalendarInterpretation(deps.database, {
-      ...key, state: 'failed', failureCode, generatedAt: deps.now(),
-      ...(modelRef === undefined ? {} : { modelRef }),
-      snapshotHash: frozen.snapshotHash, evidenceScope: frozen.evidenceScope
-    })
+    // 失败**不写一行新版本**（重生成失败不能把旧 ready 盖掉/遮住）：原因随返回值返回，
+    // 旧稿仍按 latest generation 读到；自动路径的失败标记写在这里的那一支保持原样。
+    if (regenerate !== true) {
+      writeCalendarInterpretation(deps.database, {
+        ...key, generation: 1, state: 'failed', failureCode, generatedAt: deps.now(),
+        ...(modelRef === undefined ? {} : { modelRef }),
+        snapshotHash: frozen.snapshotHash, evidenceScope: frozen.evidenceScope
+      })
+    }
     return { state: 'failed', failureCode }
   }
 
