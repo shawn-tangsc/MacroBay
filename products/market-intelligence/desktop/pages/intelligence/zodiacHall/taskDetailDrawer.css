@@ -60,7 +60,8 @@
   cursor: pointer;
 }
 .zodiac-task-detail__close:hover { background: var(--surface-soft); color: var(--text-strong); }
-.zodiac-task-detail__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; }
+/* 内容区只给一次内距（原型 .drawer__body）：4px 16px 24px；块自身不再写左右内距。 */
+.zodiac-task-detail__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; }
 
 /* 头像：真头像图，22px 圆形；外面那一圈身份色由父元素的 box-shadow 画。 */
 .zodiac-task-detail__avatar-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; }

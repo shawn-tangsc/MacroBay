@@ -268,3 +268,71 @@
   gap: 6px;
   margin-left: auto;
 }
+
+/* ===== 第二轮：逐值对齐用户桌面那份原型（演示-大纲已填.html）=====
+   基准：内容区只给一次 padding 4px 16px 24px（壳上），块自身左右内距为 0，
+   所以每块左右边都落在同两条竖线上（左 +16、右 −16）。 */
+
+.post-run__post {
+  padding: 14px 0 12px;
+}
+
+.post-run__title-row {
+  margin-bottom: 8px;
+}
+
+/* 折叠组：原型 .fold = 1px 边框 + 圆角 10 + 下间距 8；头 8px 10px、12px、底色 surface-soft。 */
+.post-run .collapsible-group {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  background: none;
+}
+
+.post-run .collapsible-group .ant-collapse-header {
+  min-height: 0;
+  padding: 8px 10px !important;
+  background: var(--surface-soft);
+  font-size: var(--post-fs-meta);
+}
+
+.post-run .collapsible-group__title {
+  color: var(--text);
+  font-size: var(--post-fs-meta);
+  font-weight: 400;
+}
+
+.post-run .collapsible-group__chevron {
+  margin-left: auto;
+  color: var(--muted);
+  transform: rotate(0deg);
+}
+
+.post-run .collapsible-group__chevron[data-open='true'] {
+  transform: rotate(90deg);
+}
+
+/* 组内：原型 .fold__body = padding 10 + 上边一条线；行是 92px 标签列 + 8 间距。 */
+.post-run .collapsible-group .ant-collapse-content-box {
+  padding: 0 !important;
+}
+
+.post-run .collapsible-group__body {
+  padding: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.post-run__rows {
+  gap: 10px;
+}
+
+.post-run__kv {
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+}
+
+.post-run__sub {
+  padding: 0;
+}
