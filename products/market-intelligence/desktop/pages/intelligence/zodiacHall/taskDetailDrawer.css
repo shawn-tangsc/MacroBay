@@ -86,3 +86,14 @@
   white-space: pre-line;
 }
 .zodiac-hall__detail-object { margin: 0; color: var(--muted-strong); font-size: 12px; line-height: 1.5; }
+
+/* 底部固定动作栏（2026-12-12）：不传就不渲染；传了才出现，贴在抽屉底部、与内容滚动分开。 */
+.zodiac-task-detail__footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}

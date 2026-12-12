@@ -60,6 +60,8 @@ describe('详情抽屉骨架', () => {
     expect(title).toContain('申猴')
     const slot = dialog!.querySelector('[data-detail-slot="content"]')
     expect(slot).not.toBeNull()
+    // footer 槽不传就不渲染：不占位、不留白框。
+    expect(dialog!.querySelector('[data-detail-slot="footer"]')).toBeNull()
     // 内容槽由模块注册填充；默认实现只出「结论 / 对象 / 可见字段」，绝不写占位话。
     const text = slot!.textContent ?? ''
     expect(text).not.toContain('暂无')
@@ -76,6 +78,14 @@ describe('详情抽屉骨架', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('footer 槽：传了就贴在内容下面（不传时不渲染，见上一条）', () => {
+    mount(createElement(TaskDetailDrawer, {
+      detail, resolveText, onClose: () => undefined, footer: createElement('button', null, '发送')
+    }))
+    const footer = document.body.querySelector('[data-detail-slot="footer"]')
+    expect(footer?.textContent).toBe('发送')
   })
 
   it('detail 为 null 时什么都不渲染', () => {

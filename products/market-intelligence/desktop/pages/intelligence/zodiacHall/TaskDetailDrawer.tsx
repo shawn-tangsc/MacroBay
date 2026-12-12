@@ -25,6 +25,11 @@ export function TaskDetailDrawer(props: Readonly<{
   detail: WorkLogDetail | null
   resolveText: (key: string, vars?: Record<string, string>) => string
   onClose: () => void
+  /**
+   * 底部固定动作栏（2026-12-12）：**不传就不渲染**——不占位、不留白框。
+   * 现在没有调用方传它（手动发送按钮用户说后面再说），槽先留出来。
+   */
+  footer?: React.ReactNode
 }>): React.ReactElement | null {
   const { detail, resolveText, onClose } = props
   const item = detail?.items[0]
@@ -114,6 +119,10 @@ export function TaskDetailDrawer(props: Readonly<{
       <div className="zodiac-task-detail__body" data-detail-slot="content">
         {content}
       </div>
+      {/* 底部固定动作栏：不传就不渲染（不占位、不留白框）。 */}
+      {props.footer === undefined ? null : (
+        <footer className="zodiac-task-detail__footer" data-detail-slot="footer">{props.footer}</footer>
+      )}
       </aside>
     </>,
     host as Element
