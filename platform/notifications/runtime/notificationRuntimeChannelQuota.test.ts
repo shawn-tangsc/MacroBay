@@ -28,7 +28,7 @@ const catalog = createNotificationEventCatalog({
         // 中心噪声：只进中心（桌面档另算，不参与这次判据）。
         'sample-product.noise': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
         // 手机那条：只进手机，额度按去重故事数 10。
-        'sample-product.alert': { approvedDisruptionLevels: ['channel'], approvedBypassQuietHours: false }
+        'sample-product.alert': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false }
       },
       events: [
         {
@@ -37,7 +37,7 @@ const catalog = createNotificationEventCatalog({
           bodyKey: 'notification.taskFailed.body',
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,
-          category: 'reminder',
+          category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'noise:{id}',
           dedupeUnit: 'occurrence'
@@ -48,7 +48,7 @@ const catalog = createNotificationEventCatalog({
           bodyKey: 'notification.taskFailed.body',
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,
-          category: 'reminder',
+          category: 'failure',
           requestedDisruptionLevels: ['channel'],
           dedupeKeyTemplate: 'alert:{storyKey}',
           dedupeUnit: 'occurrence',

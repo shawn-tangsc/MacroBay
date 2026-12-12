@@ -245,7 +245,9 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
   if (narrowed !== undefined) {
     // 收窄只能**变少**、不能**变出**：出现批准表没批的档位就是生产者写错了，**拒收**，
     // 不静默求交（那会让生产者以为那一档发出去了）。与「申请了未批准的档位」同一个处理。
-    const unapproved = narrowed.filter((level) => !approved.includes(level))
+    // 判「越权」只能对**批准表**：`approved` 是本次生效面（免打扰、分类裁定都会把它收窄），
+    // 拿它判会把「读者被免打扰」误报成「生产者写错了档位」。
+    const unapproved = narrowed.filter((level) => !entry.approvedDisruptionLevels.includes(level))
     if (unapproved.length > 0) {
       return rejected('surface-not-approved', `notification event "${entry.id}" narrowed to an unapproved level: ${unapproved.join(', ')}`)
     }

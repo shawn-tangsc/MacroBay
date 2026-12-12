@@ -17,6 +17,7 @@ export function centerAdmissionOf(
     readonly id: string
     readonly category: NotificationCategory
     readonly criticalFact?: boolean
+    readonly diagnostic?: boolean
     readonly bodyKeyByVariant?: Readonly<Record<string, string>>
   },
   variant?: string
@@ -25,6 +26,8 @@ export function centerAdmissionOf(
   // 关键事实（`criticalFact`）必须是提醒类，但它「夜里也要说、额度用完降级」的落点就是中心；
   // 常态化会让超额降级变成**什么都不发**。这条按 anomaly 对待，理由写在这里，产品/架构可复核。
   if (entry.criticalFact === true) return true
+  // 读者亲手点的自检：它的用途就是验证「手机这条链路通不通」，停推等于把功能删了。
+  if (entry.diagnostic === true) return true
   // 恢复类变体是**常态**（用户口径：恢复不进中心、只推手机）。按变体语义判，
   // 不点任何产品/事件名——平台代码不许出现产品标识（边界守卫）。
   if (entry.bodyKeyByVariant !== undefined && variant !== undefined) {

@@ -30,7 +30,7 @@ const catalog = createNotificationEventCatalog({
       reasonKey: 'notification.event.platform.demo-push.reason',
       bodyKey: 'notification.event.platform.demo-push.body',
       requiresUserAction: false,
-      category: 'reminder',
+      category: 'failure',
       requestedDisruptionLevels: ['channel'],
       dedupeKeyTemplate: 'poster:{key}',
       dedupeUnit: 'occurrence'

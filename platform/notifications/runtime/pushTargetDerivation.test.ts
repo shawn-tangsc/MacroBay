@@ -24,7 +24,7 @@ const catalog = createNotificationEventCatalog({
       bodyKey: 'notification.taskFailed.body',
       reasonKey: 'notification.taskFailed.body',
       requiresUserAction: false,
-      category: 'reminder',
+      category: 'failure',
       requestedDisruptionLevels: [],
       dedupeKeyTemplate: 'failed:{id}',
       dedupeUnit: 'occurrence'

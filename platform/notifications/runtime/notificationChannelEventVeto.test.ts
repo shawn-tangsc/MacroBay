@@ -33,7 +33,7 @@ function catalog() {
         bodyKey: 'notification.test.body',
         reasonKey: 'notification.test.body',
         requiresUserAction: false,
-        category: 'reminder',
+        category: 'failure',
         requestedDisruptionLevels: ['channel'],
         dedupeKeyTemplate: 'veto:{date}',
         dedupeUnit: 'occurrence'

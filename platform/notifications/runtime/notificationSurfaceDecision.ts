@@ -62,7 +62,11 @@ export function decideNotificationSurfaces(input: {
   entersCenter?: boolean
 }): NotificationSurfaceDecision {
   const selection = input.selection ?? {}
-  const desktop =
+  // 2026-12-12 用户口径：「应该只推失败的情况」。手机与桌面的推送与中心**共用同一个判据**：
+  // 只有异常（failure/needs-action + 例外表）才允许上送；completed/reminder 一律安静，
+  // 读者在应用内对应页面看。批准表继续表达「允许哪些面」，这里按分类裁——两处冲突以分类为准。
+  const removable = input.entersCenter !== false
+  const desktop = removable &&
     input.approvedDisruptionLevels.includes('desktop') &&
     input.settings.desktopEnabled &&
     input.desktopSupported &&
@@ -71,7 +75,7 @@ export function decideNotificationSurfaces(input: {
   const toast = desktop
     ? false
     : input.approvedDisruptionLevels.includes('toast') && input.settings.toastEnabled && selection.toast !== false
-  const channel =
+  const channel = removable &&
     input.approvedDisruptionLevels.includes('channel') &&
     selection.channel !== false &&
     input.eventChannelEnabled !== false

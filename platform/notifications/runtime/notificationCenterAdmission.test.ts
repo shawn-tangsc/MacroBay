@@ -21,7 +21,8 @@ const catalog = createNotificationEventCatalog({
       approval: {
         'market-intelligence.sample-failure': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
         'market-intelligence.sample-reminder': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
-        'market-intelligence.market-state.leg-status': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false }
+        'market-intelligence.market-state.leg-status': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
+        'market-intelligence.sample-sentiment': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false }
       },
       events: [
         {
@@ -45,6 +46,12 @@ const catalog = createNotificationEventCatalog({
           requestedDisruptionLevels: ['channel'],
           dedupeKeyTemplate: 'reminder:{id}',
           dedupeUnit: 'occurrence'
+        },
+        {
+          id: 'market-intelligence.sample-sentiment', titleKey: 'notification.taskFailed.title',
+          bodyKey: 'notification.taskFailed.body', reasonKey: 'notification.taskFailed.body',
+          requiresUserAction: false, category: 'reminder', requestedDisruptionLevels: ['channel'],
+          dedupeKeyTemplate: 'sentiment:{storyKey}', dedupeUnit: 'occurrence'
         },
         {
           id: 'market-intelligence.market-state.leg-status',
@@ -103,12 +110,13 @@ function createHarness() {
 }
 
 describe('centre admission is derived from category, in one function', () => {
-  it('keeps a reminder out of the centre while still pushing it to the phone', async () => {
+  it('keeps a reminder out of the centre and off the phone', async () => {
     const harness = createHarness()
     await harness.runtime.submit(request('market-intelligence.sample-reminder', 'n1'))
     expect(harness.records()).toHaveLength(1)
     expect((await harness.runtime.list({ limit: 50 })).items).toHaveLength(0)
-    expect(harness.pushes).toHaveLength(1)
+    // 2026-12-12 用户口径：只推失败。常态既不进中心，也不推手机。
+    expect(harness.pushes).toHaveLength(0)
   })
 
   it('shows a failure in the centre', async () => {

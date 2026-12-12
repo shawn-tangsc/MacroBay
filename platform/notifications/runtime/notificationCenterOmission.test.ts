@@ -88,7 +88,7 @@ function harness(seed?: ReturnType<typeof createDefaultNotificationStoreState>) 
 }
 
 describe('an event approved without center', () => {
-  it('still writes its record and notifies the desktop, but never appears in the centre', async () => {
+  it('keeps a normal event silent: record written, no centre row, no desktop push', async () => {
     const { runtime, state } = harness()
     const outcome = await runtime.submit({
       eventTypeId: 'platform.probe.desktop-only',
@@ -99,13 +99,11 @@ describe('an event approved without center', () => {
 
     expect(outcome.kind).toBe('accepted')
     const records = state().records
-    // 记录只有一条，而且**照旧落库**（审计与去重都靠它）；只是不进中心。
+    // 记录只有一条，而且**照旧落库**（审计与去重都靠它）；2026-12-12 起常态连桌面也不推。
     expect(records).toHaveLength(1)
-    expect(records[0]?.appliedLevels).toEqual(['desktop'])
-    expect(records[0]?.channels).toEqual(['desktop'])
-    // 桌面那一档真的排了（钩子同步受理，所以这里是终态；关键是有这一档、没有 center）。
-    expect(records[0]?.delivery.desktop).toBeDefined()
-    expect(records[0]?.channels).not.toContain('center')
+    expect(records[0]?.appliedLevels).toEqual([])
+    expect(records[0]?.channels).toEqual([])
+    expect(records[0]?.delivery.desktop).toBeUndefined()
     // 中心 0 行、未读 0。
     await expect(runtime.list({ limit: 10 })).resolves.toMatchObject({ items: [] })
     await expect(runtime.getUnreadState()).resolves.toMatchObject({ unread: 0 })
@@ -172,7 +170,7 @@ describe('a centre-omission rule also holds on the narrowing path', () => {
     expect(state().records).toHaveLength(0)
   })
 
-  it('lets an event that never writes the centre be narrowed to desktop', async () => {
+  it('drops a normal event\'s narrowed desktop too (only anomalies may push)', async () => {
     const { runtime, state } = harness()
     const outcome = await runtime.submit({
       eventTypeId: 'platform.probe.desktop-only',
@@ -182,9 +180,10 @@ describe('a centre-omission rule also holds on the narrowing path', () => {
       occurredAt: NOW
     })
 
+    console.log('DEBUG outcome', JSON.stringify(outcome))
     expect(outcome.kind).toBe('accepted')
     expect(state().records).toHaveLength(1)
-    expect(state().records[0]?.appliedLevels).toEqual(['desktop'])
+    expect(state().records[0]?.appliedLevels).toEqual([])
   })
 })
 
