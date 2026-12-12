@@ -400,7 +400,7 @@ export function createPostWorkflow(input: Readonly<{
       quotaWaitMs,
       overBudget,
       now: clock,
-      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { void stallNudge(outcome); log('ask-bot-post-step', {
+      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { if (publishedResultOf(context.requestKey)?.status !== 'sent') void stallNudge(outcome); log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt,
         ...(chatLines > 0 ? { chatLines } : {}), ...(recentLines === undefined ? {} : { recentLines }),
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })

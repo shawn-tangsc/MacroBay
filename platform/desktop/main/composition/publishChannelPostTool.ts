@@ -38,9 +38,31 @@ export function setPublishChannelPostPorts(next: typeof ports): void { ports = n
 const shortAliases = new Map<string, string>()
 
 /** 登记一条短号别名：同一短号永远指向同一单（重放不覆盖成别的单）。 */
+function aliasFilePath(): string {
+  const dir = process.env.MACROBAY_DATA_DIR
+    ?? join(homedir(), 'Library/Application Support/MacroBay/products/market-intelligence')
+  return join(dir, 'short-order-aliases.json')
+}
+
+function readAliasFile(): Record<string, string> {
+  try {
+    const parsed = JSON.parse(readFileSync(aliasFilePath(), 'utf8')) as unknown
+    return parsed !== null && typeof parsed === 'object' ? parsed as Record<string, string> : {}
+  } catch { return {} }
+}
+
 export function registerShortOrderAlias(short: string, requestKey: string): void {
   const key = short.startsWith('#') ? short : `#${short}`
   if (!shortAliases.has(key)) shortAliases.set(key, requestKey)
+  // 2026-12-13 真机：别名只留在开场那一侧内存里，发布工具（另一处）查不到 → missing-request-key。
+  // 落盘一份，两侧共用；写失败不抛（注册本身不能让开场失败）。
+  try {
+    const file = readAliasFile()
+    if (file[key] === undefined) {
+      file[key] = requestKey
+      writeFileSync(aliasFilePath(), JSON.stringify(file), { mode: 0o600 })
+    }
+  } catch { /* 落盘失败只影响跨进程反查，不影响本进程 */ }
 }
 
 /** 工具入口用：给短号或完整号，返回完整 requestKey；认不出就 undefined。 */
@@ -49,7 +71,7 @@ export function resolveOrderId(value: string): string | undefined {
   // 2026-12-12 真机：巳蛇传的是不带 `#` 的短号（FAH0／S1ER），旧正则只认 `#XXXX`，
   // 于是把短号当完整单号落了库（publish_post.id = S1ER），按完整号永远查不到。
   const short = /^#?([0-9A-Z]{4})$/u.exec(trimmed)
-  if (short !== null) return shortAliases.get(`#${short[1]}`)
+  if (short !== null) return shortAliases.get(`#${short[1]}`) ?? readAliasFile()[`#${short[1]}`]
   return trimmed === '' ? undefined : trimmed
 }
 
@@ -112,6 +134,16 @@ export function createPublishChannelPostTool(): McpServerTool {
       const text = typeof value.text === 'string' ? value.text.trim() : ''
       // 单号缺了要单独说清（真机：群里没把单号传过去，巳蛇拿素材时刻乱猜，连撞三次 no-order）。
       if (requestKey === '') return rawOrderId.startsWith('#') ? fail('unknown-short-id') : fail('missing-request-key')
+      // 模型自己拼的键（如 `post:RWXN:v1`）不许当单号；已发出的单还要说清「是键不认得」不是「没发出」。
+      if (/:/u.test(requestKey)) {
+        const already = publishedResultOf(requestKey)
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify({
+            ok: false, code: 'invalid-request-key',
+            note: already === undefined ? '键不认得：单号只用开场那一行，不要自己拼' : '这单已经发出，这次是键不认得'
+          }) }]
+        }
+      }
       // 唯一判据：整篇（第一行标题＋空行＋正文）不能空、不能只有一行标题没有正文。
       const [firstLine = '', ...restLines] = text.split('\n')
       if (text === '' || restLines.join('\n').trim() === '') return fail('empty-post')
