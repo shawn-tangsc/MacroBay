@@ -22,13 +22,13 @@ export const crossAssetReadingStoryCopy: Readonly<Record<'zh-CN' | 'en-US', Cros
     'discount-rate': '美元涨、黄金跌，股票和 BTC 一起跌',
     'risk-on': '美元跌，黄金、股票、BTC 一起涨',
     'risk-on-recovery': '美元跌，黄金被卖，股票和 BTC 一起涨',
-    'crypto-specific': '美元、黄金、股票都没什么变化，BTC 自己在走'
+    'crypto-specific': '美元、黄金、股票都没什么变化，只有 BTC 在动'
   }),
   'en-US': Object.freeze({
-    'risk-off': 'the dollar and gold are being bought, stocks and BTC fall together',
-    'discount-rate': 'the dollar rises, gold falls, stocks and BTC fall together',
-    'risk-on': 'the dollar falls; gold, stocks and BTC rise together',
-    'risk-on-recovery': 'the dollar falls, gold is sold, stocks and BTC rise together',
-    'crypto-specific': 'the dollar, gold and stocks barely moved; BTC moved on its own'
+    'risk-off': 'The dollar and gold are being bought, stocks and BTC fall together',
+    'discount-rate': 'The dollar rises, gold falls, stocks and BTC fall together',
+    'risk-on': 'The dollar falls; gold, stocks and BTC rise together',
+    'risk-on-recovery': 'The dollar falls, gold is sold, stocks and BTC rise together',
+    'crypto-specific': 'The dollar, gold and stocks barely moved; only BTC moved'
   })
 })
