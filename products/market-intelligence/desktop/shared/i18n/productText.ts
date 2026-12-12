@@ -1869,6 +1869,8 @@ mi: miText['zh-CN'],
               retry: '重新生成',
               /* 读失败那一档的动作是**重读**（本地读取，不花钱），所以不叫「重新生成」。 */
               retryRead: '重试',
+              /* 行状态（用户 2026-12-13 定的形态 A）：一行标签+值，行尾一颗图标触发。 */
+              status: { absent: '未生成', generating: '生成中', ready: '已出稿' },
               failure: {
                 'model-unavailable': '模型服务还没就绪，配置好之后再试。',
                 'provider-error': '模型服务这次没有回答，可以重试。',
@@ -1924,6 +1926,11 @@ mi: miText['zh-CN'],
                 gapRow: '今天还有 {count} 条缺预期',
                 gapRowAction: '查',
                 gapRowAria: '今天还有 {count} 条缺预期，打开当日事件列表',
+              },
+              /* 行尾那颗图标触发的读屏名（只收键，句子在文案表里）。 */
+              interpretation: {
+                generateAria: '生成这一条事件的 AI 解读',
+                retryAria: '重新生成这一条事件的 AI 解读'
               },
               /* 人工填值那一格（原型 12f5364）：保存/取消复用上面 `editTime.save` / `.cancel`，不另落两份。 */
               valueEdit: {
@@ -4157,6 +4164,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               unavailable: 'No read could be generated this time.',
               retry: 'Generate again',
               retryRead: 'Retry',
+              /* Row status (user 2026-12-13, form A): label plus value, one icon trigger at row end. */
+              status: { absent: 'Not generated', generating: 'Generating', ready: 'Generated' },
               failure: {
                 'model-unavailable': 'The model service is not ready yet; try again once it is configured.',
                 'provider-error': 'The model did not answer this time; you can retry.',
@@ -4212,6 +4221,11 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 gapRow: '{count} events today still have no consensus',
                 gapRowAction: 'Look up',
                 gapRowAria: '{count} events today still have no consensus; open the day list',
+              },
+              /* Screen-reader names for the row-end icon trigger (keys only; sentences live here). */
+              interpretation: {
+                generateAria: 'Generate the AI read for this event',
+                retryAria: 'Generate the AI read for this event again'
               },
               /* The manual-value cell (prototype 12f5364): save/cancel reuse `editTime.save` / `.cancel` above. */
               valueEdit: {

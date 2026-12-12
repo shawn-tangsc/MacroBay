@@ -209,7 +209,7 @@ export function EconomicCalendarEventDetail({ event, officialConsensus, linkedCo
       {explanation.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
     </section>}
     {/* AI 解读（R36 #34 第二半）：与上面的固定说明是两块、两个节点，互不顶替。 */}
-    {interpretationClient === undefined ? null : <CalendarEventInterpretation eventKey={event.eventKey} text={text} client={interpretationClient} />}
+    {interpretationClient === undefined ? null : <CalendarEventInterpretation eventKey={event.eventKey} text={text} client={interpretationClient} resolveText={resolveKey} />}
     <div className="mi-economic-calendar__values">
       {valueRows.map((row) => <div key={row.id}><span>{row.label}</span><strong>{event[row.id]?.displayValue ?? missingValueSentence}</strong></div>)}
       {/* 官方三源（Fed/BLS/BEA）不提供预期；能用的只有挂着的那条市场观测，所以标出来源。
