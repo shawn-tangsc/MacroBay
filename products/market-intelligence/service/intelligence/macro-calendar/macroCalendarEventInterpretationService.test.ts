@@ -49,8 +49,8 @@ describe('calendarEventInterpretationService: 没有实际值不生成', () => {
   it('未发布 / 实际值为空：请求返回 absent，一次模型调用都不发', async () => {
     for (const rows of [{ actual: undefined }, { actual: { displayValue: '   ' } }] as const) {
       const h = service(rows)
-      expect(await h.service.request({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })).toEqual({ state: 'absent' })
-      expect(h.service.read({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })).toEqual({ state: 'absent' })
+      expect(await h.service.request({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })).toMatchObject({ state: 'absent' })
+      expect(h.service.read({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })).toMatchObject({ state: 'absent' })
       expect(h.generate).not.toHaveBeenCalled()
     }
   })
@@ -82,7 +82,7 @@ describe('合并值优先于 revisions 的 lifecycle', () => {
     const h = service({ lifecycleState: 'scheduled', actual: undefined })
     const facts = { actual: '3.7%', consensus: '3.7%', previous: '3.6%', scheduledDate: '2026-12-10' }
     // 没有 facts 时仍然是「没有实际值不生成」（原口径不动）。
-    expect(await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.2026-11', locale: 'zh-CN' })).toEqual({ state: 'absent' })
+    expect(await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.2026-11', locale: 'zh-CN' })).toMatchObject({ state: 'absent' })
     expect(h.generate).not.toHaveBeenCalled()
     const result = await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.2026-11', locale: 'zh-CN' }, facts)
     expect(result.state).toBe('ready')
@@ -94,7 +94,7 @@ describe('合并值优先于 revisions 的 lifecycle', () => {
   it('只有预期、合并值里也没有 actual：仍然不生成', async () => {
     const h = service({ lifecycleState: 'scheduled', actual: undefined })
     expect(await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.2026-11', locale: 'zh-CN' },
-      { actual: '  ', consensus: '3.7%' })).toEqual({ state: 'absent' })
+      { actual: '  ', consensus: '3.7%' })).toMatchObject({ state: 'absent' })
     expect(h.generate).not.toHaveBeenCalled()
   })
 })
@@ -134,9 +134,9 @@ describe('revisions 没有这一条：用有效事件给出的事实生成', () 
   it('没有实际值或没有指标键 → absent，一次模型调用都不发', async () => {
     const h = bareService()
     expect(await h.service.backfill({ eventKey: 'US.CPI.NSA.YOY.RELEASE.2026-M11', locale: 'zh-CN' },
-      { actual: ' ', metricKey: 'US.CPI.NSA.YOY' })).toEqual({ state: 'absent' })
+      { actual: ' ', metricKey: 'US.CPI.NSA.YOY' })).toMatchObject({ state: 'absent' })
     expect(await h.service.backfill({ eventKey: 'X.RELEASE.2026-M11', locale: 'zh-CN' },
-      { actual: '3.7%' })).toEqual({ state: 'absent' })
+      { actual: '3.7%' })).toMatchObject({ state: 'absent' })
     expect(h.generate).not.toHaveBeenCalled()
   })
 })
@@ -239,7 +239,7 @@ describe('onReady：只有出稿那一刻通知一次', () => {
       repository, database: undefined as never, now: () => now,
       generator: { generate: vi.fn() } as never, onReady
     })
-    expect(await service.backfill({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })).toEqual({ state: 'absent' })
+    expect(await service.backfill({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })).toMatchObject({ state: 'absent' })
     expect(onReady).not.toHaveBeenCalled()
   })
 })
@@ -283,7 +283,7 @@ describe('身份：存储按 UUID，revisions 那侧按老键查', () => {
     expect(view.state).toBe('ready')
     expect(view.state === 'ready' ? view.text : '').toContain('3.7%')
     // 没有成品的事件仍然是 absent，不编一条。
-    expect(service.read({ eventKey: 'uuid-none', locale: 'zh-CN' })).toEqual({ state: 'absent' })
+    expect(service.read({ eventKey: 'uuid-none', locale: 'zh-CN' })).toMatchObject({ state: 'absent' })
     database.close()
   })
 })
@@ -346,6 +346,81 @@ describe('重生成：同一函数、同一条 onReady 链', () => {
     expect(generatorInput, '重生成要真的让生成器重跑').toMatchObject({ regenerate: true, generation: 2 })
     expect(onReady, '同一处 onReady 通知一次').toHaveBeenCalledTimes(1)
     expect((onReady.mock.calls[0]![0] as { generation?: number }).generation).toBe(2)
+    database.close()
+  })
+})
+
+/**
+ * **点了没反应要能查、要能说原因、要留一条上下文**（用户 2026-12-13）：
+ * 早退点带原因码 + 一行具名日志；真跑模型的那一次开一条 part，跑完留一条结束消息；
+ * 只读（不在点击那一路）不开 part。
+ */
+describe('request 诊断：原因码、日志、part', () => {
+  const partPorts = () => {
+    const created: string[] = []
+    const appended: Array<{ sessionId: string; messages: Array<{ data: { parts: Array<{ text?: string }> } }> }> = []
+    return {
+      created, appended,
+      ports: {
+        findAgentSessionByAutomationRef: async () => null,
+        createAgentSession: async (input: { originRef?: string }) => {
+          created.push(input.originRef ?? ''); return { id: 'session-1', agentId: 'zodiac-ox' }
+        },
+        appendAgentSessionMessages: async (input: { sessionId: string; messages: Array<{ data: { parts: Array<{ text?: string }> } }> }) => {
+          appended.push(input); return {}
+        }
+      }
+    }
+  }
+
+  it('① 事件解析不出 → failureCode=event-unresolved，并记一行具名日志；不开 part', async () => {
+    const log = vi.fn()
+    const part = partPorts()
+    const service = createMacroCalendarInterpretationService({
+      repository: { getEffectiveEventAsOf: () => undefined, listEffectiveMonthAsOf: [] } as never,
+      database: undefined as never, now: () => now,
+      generator: { generate: vi.fn() } as never, log, partSessions: part.ports as never
+    })
+    expect(await service.request({ eventKey: 'US.NOT.A.THING.RELEASE.2026-M11', locale: 'zh-CN' }))
+      .toEqual({ state: 'absent', failureCode: 'event-unresolved' })
+    expect(log).toHaveBeenCalledWith('warn', 'MI_CALENDAR_INTERPRETATION_REQUEST_SKIPPED',
+      expect.objectContaining({ eventKey: 'US.NOT.A.THING.RELEASE.2026-M11', locale: 'zh-CN',
+        reason: 'event-unresolved' }))
+    expect(part.created, '没跑模型就不开 part').toHaveLength(0)
+  })
+
+  it('② 可解析且真跑模型 → 开一条 part（manual-interpretation:<eventKey>@…）并留一条结束消息', async () => {
+    const part = partPorts()
+    const service = createMacroCalendarInterpretationService({
+      repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: [] } as never,
+      database: undefined as never, now: () => now,
+      generator: { generate: vi.fn(async () => ({ state: 'ready' as const, text: '新稿', generatedAt: now,
+        snapshotHash: 'h', evidenceScope: ['event'], cached: false })) } as never,
+      partSessions: part.ports as never
+    })
+    const view = await service.request({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' })
+    expect(view.state).toBe('ready')
+    expect(part.created).toHaveLength(1)
+    expect(part.created[0]).toBe(`manual-interpretation:US.CPI.RELEASE.2026-M10@${now}`)
+    expect(part.appended).toHaveLength(1)
+    const text = part.appended[0]!.messages[0]!.data.parts[0]!.text ?? ''
+    expect(text).toContain('本任务结束')
+    expect(text).toContain('成功')
+    expect(text).toContain('interpretation:US.CPI.RELEASE.2026-M10')
+  })
+
+  it('③ 只读（不在点击那一路）→ 不开 part；行不存在时带 row-absent', async () => {
+    const part = partPorts()
+    const database = new DatabaseSync(':memory:')
+    migrateMacroCalendarSchema(database as never, (sql) => database.exec(sql))
+    const service = createMacroCalendarInterpretationService({
+      repository: { getEffectiveEventAsOf: () => revision(), listEffectiveMonthAsOf: [] } as never,
+      database, now: () => now,
+      generator: { generate: vi.fn() } as never, partSessions: part.ports as never
+    })
+    expect(service.read({ eventKey: 'US.CPI.RELEASE.2026-M10', locale: 'zh-CN' }))
+      .toMatchObject({ state: 'absent', failureCode: 'row-absent' })
+    expect(part.created).toHaveLength(0)
     database.close()
   })
 })

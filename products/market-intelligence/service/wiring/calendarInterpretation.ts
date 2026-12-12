@@ -56,6 +56,8 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    * 不传＝按本库建（只有测试/演示装配会这样）。
    */
   workLogWrites?: Pick<WorkLogWritePoints, 'interpretationRecorded'>
+  /** 一次任务一份独立上下文（§3.6）的端口：没接就不开 part（旁路，解读照常）。 */
+  partSessions?: import('../intelligence/macro-calendar/calendarEvidencePartSession').EvidencePartPorts
   /** 解读出稿推手机；不传＝这一路不推（测试与演示装配）。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<Readonly<{ kind?: string }>>
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
@@ -74,6 +76,11 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
   })
   const interpretation = createMacroCalendarInterpretationService({
     repository: deps.repository, database: deps.database,
+    // 诊断日志（`MI_CALENDAR_INTERPRETATION_REQUEST_SKIPPED`）走装配注入的日志口。
+    ...(deps.log === undefined ? {} : { log: (level: 'info' | 'warn' | 'error', event: string,
+      fields: Record<string, unknown>) => deps.log?.(level, event, fields) }),
+    // 一次任务一份独立上下文（§3.6）：手动解读真跑模型时开一条，跑完留一条结束消息。
+    ...(deps.partSessions === undefined ? {} : { partSessions: deps.partSessions }),
     onReady: (entry) => {
       interpretationWorkLog.interpretationRecorded({
         eventKey: entry.eventKey, dataKey: entry.dataKey, occurredAt: entry.generatedAt

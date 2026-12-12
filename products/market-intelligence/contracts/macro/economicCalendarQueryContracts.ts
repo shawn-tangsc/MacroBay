@@ -111,7 +111,7 @@ export type MacroCalendarInterpretationView =
     delivered?: Readonly<{ title: string; body: string }>
     /** 第几版：手动重生成会 +1，界面据此看出「这是新一份」。 */
     generation?: number }>
-  | Readonly<{ state: 'not-applicable' }>
+  | Readonly<{ state: 'not-applicable'; failureCode?: 'tier-never' }>
   | Readonly<{ state: 'failed'; failureCode: string }>
   /**
    * 没生成。**为什么要带 `failureCode`**（Chief 2026-12-13）：用户点「未生成」那颗后界面什么反应都没有，

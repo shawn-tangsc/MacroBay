@@ -9,6 +9,7 @@ import { buildCalendarInterpretationEnvelope } from './interpretation/calendarEv
 import type { createCalendarInterpretationGenerator } from './interpretation/calendarEventInterpretationGenerator'
 import { calendarInterpretationDataKey, calendarInterpretationTier } from './interpretation/calendarEventInterpretationPolicy'
 import { retryOnLaterUtcDay } from './interpretation/calendarEventInterpretationGenerator'
+import { appendEvidencePartEnd, ensurePart } from './calendarEvidencePartSession'
 import {
   nextInterpretationGenerationOf,
   readCalendarInterpretation,
@@ -96,6 +97,10 @@ export type MacroCalendarInterpretationServiceDeps = Readonly<{
   }>) => void
   /** 往期读多少个月：够覆盖季度指标的三期即可（GDP 是季频）。 */
   historyMonths?: number
+  /** 诊断日志口（`console.*` 进不了 app.log）：读者点了却没反应时，靠它定位卡在哪一步。 */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields: Record<string, unknown>) => void
+  /** 一次任务一份独立上下文（§3.6）：手动解读真跑模型时开一条，跑完留一条结束消息。 */
+  partSessions?: import('./calendarEvidencePartSession').EvidencePartPorts
 }>
 
 const historyMonthsDefault = 6
@@ -171,7 +176,8 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     const row = readCalendarInterpretation(deps.database, {
       eventKey: input.eventKey, dataKey: resolved.dataKey, locale: input.locale
     })
-    if (row === undefined) return { state: 'absent' }
+    // 读口（不是读者点击那一路）不写日志：只如实说「这一行还没有」。
+    if (row === undefined) return { state: 'absent', failureCode: 'row-absent' }
     if (row.state === 'ready' && row.text !== undefined) {
       return { state: 'ready', text: row.text, generatedAt: row.generatedAt, evidenceScope: row.evidenceScope,
         ...(row.delivered === undefined ? {} : { delivered: row.delivered }) }
@@ -180,11 +186,25 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
   }
 
   async function generate(input: MacroCalendarInterpretationInput, trigger: 'auto' | 'request', facts?: MacroCalendarInterpretationFacts): Promise<MacroCalendarInterpretationView> {
+    /**
+     * **读者点了却没反应这件事要能查**（用户 2026-12-13）：早退点一直静默返回 `absent`，
+     * 界面只能说「未生成」，日志里一行都没有。现在每一条早退都带原因码并记一行；
+     * 自动路径不记（每 10 分钟一轮会淹掉日志），只有读者点的那一路记。
+     */
+    const skip = (reason: 'event-unresolved' | 'no-actual' | 'tier-never' | 'row-absent'):
+    MacroCalendarInterpretationView => {
+      if (trigger === 'request') {
+        deps.log?.('warn', 'MI_CALENDAR_INTERPRETATION_REQUEST_SKIPPED',
+          { eventKey: input.eventKey, locale: input.locale, reason })
+      }
+      return reason === 'tier-never' ? { state: 'not-applicable', failureCode: 'tier-never' }
+        : { state: 'absent', failureCode: reason }
+    }
     const resolved = resolve(input, facts)
-    if (resolved === undefined) return { state: 'absent' }
+    if (resolved === undefined) return skip('event-unresolved')
     const revision = resolved.revision
     // 产品 2026-11-25 护栏一：**没有实际值不生成**。这里不落失败标记——还没到生成的时候。
-    if (!hasActual(revision)) return { state: 'absent' }
+    if (!hasActual(revision)) return skip('no-actual')
     /**
      * **已出稿也允许手动重生成**（用户 2026-12-13）：`trigger==='request'` 且已有 ready 行时，
      * 跳过缓存、真跑一次模型、写新一版（generation +1）；旧稿仍可查。自动路径行为不变。
@@ -197,6 +217,17 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     const generation = regenerate
       ? nextInterpretationGenerationOf(deps.database, interpretationKey)
       : (existing?.generation ?? 1)
+    /**
+     * **手动重生成开一条独立上下文**（用户 2026-12-13，§3.6 同一套）：只在真跑模型时开，
+     * 身份 `manual-interpretation:<eventKey>@<requestedAt>`；开不出来按旁路，不判失败。
+     */
+    const requestedAt = deps.now()
+    const sessionId = trigger !== 'request' || deps.partSessions === undefined
+      ? undefined
+      : await ensurePart(deps.partSessions, {
+        originRef: `manual-interpretation:${input.eventKey}@${requestedAt}`,
+        name: '日历解读', descriptionPrefix: 'manual-interpretation:'
+      })
     const result = await deps.generator.generate({
       eventKey: input.eventKey,
       ...(regenerate ? { regenerate: true } : {}),
@@ -236,10 +267,20 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
         generatedAt: result.generatedAt, locale: input.locale, generation,
         title: readableName(revision, input.locale),
         ...(revision.periodKey === undefined || revision.periodKey === '' ? {} : { periodKey: revision.periodKey }) })
+      if (sessionId !== undefined && deps.partSessions !== undefined) {
+        await appendEvidencePartEnd(deps.partSessions, { sessionId, requestKey: input.eventKey,
+          succeeded: true, workLogKey: `interpretation:${input.eventKey}` })
+      }
       return { state: 'ready', text: result.text, generatedAt: result.generatedAt,
         evidenceScope: result.evidenceScope, generation }
     }
-    if (result.state === 'failed') return { state: 'failed', failureCode: result.failureCode }
+    if (result.state === 'failed') {
+      if (sessionId !== undefined && deps.partSessions !== undefined) {
+        await appendEvidencePartEnd(deps.partSessions, { sessionId, requestKey: input.eventKey,
+          succeeded: false, workLogKey: `interpretation:${input.eventKey}` })
+      }
+      return { state: 'failed', failureCode: result.failureCode }
+    }
     return { state: 'not-applicable' }
   }
 

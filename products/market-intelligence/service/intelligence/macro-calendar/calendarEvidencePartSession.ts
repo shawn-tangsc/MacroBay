@@ -49,7 +49,23 @@ export async function ensureEvidencePart(
   ports: EvidencePartPorts,
   input: Readonly<{ requestKey: string; dispatchedAt: string }>
 ): Promise<string | undefined> {
-  const originRef = evidencePartOriginRefOf(input.requestKey, input.dispatchedAt)
+  return ensurePart(ports, {
+    originRef: evidencePartOriginRefOf(input.requestKey, input.dispatchedAt),
+    name: calendarEvidencePartPolicy.moduleName['zh-CN'],
+    descriptionPrefix: calendarEvidencePartPolicy.descriptionPrefix
+  })
+}
+
+/**
+ * 通用入口：**手动解读**这类「一次请求一份上下文」也走同一处（用户 2026-12-13 的诊断要求），
+ * 身份由调用方给（`manual-interpretation:<eventKey>@<requestedAt>`），不另造一套开会话逻辑。
+ * 开不出来按旁路：返回 undefined + 具名日志，绝不判失败。
+ */
+export async function ensurePart(
+  ports: EvidencePartPorts,
+  input: Readonly<{ originRef: string; name: string; descriptionPrefix: string }>
+): Promise<string | undefined> {
+  const originRef = input.originRef
   if (ports.findAgentSessionByAutomationRef === undefined || ports.createAgentSession === undefined) {
     ports.log?.('calendar.evidence-part.port-missing', { originRef })
     return undefined
@@ -59,8 +75,8 @@ export async function ensureEvidencePart(
     if (found !== null) return found.id
     const created = await ports.createAgentSession({
       agentId: calendarEvidencePartPolicy.agentId,
-      name: calendarEvidencePartPolicy.moduleName['zh-CN'],
-      description: `${calendarEvidencePartPolicy.descriptionPrefix}${originRef}`,
+      name: input.name,
+      description: `${input.descriptionPrefix}${originRef}`,
       workspace: { type: 'system' },
       origin: calendarEvidencePartPolicy.origin,
       originGroup: calendarEvidencePartPolicy.originGroup,
