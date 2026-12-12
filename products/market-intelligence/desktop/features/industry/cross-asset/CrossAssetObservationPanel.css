@@ -113,17 +113,6 @@
    真正需要间距的是这里：卡名与表格同住左列。 */
 .mi-cross-asset__quote { display: flex; flex-direction: column; gap: 8px; }
 .mi-cross-asset__status-table tbody th, .mi-cross-asset__status-table tbody td { vertical-align: middle; }
-/* 「最新」格回落到最近收盘时的那行小字（界面设计 2026-12-12 签字）：数字下一行、右对齐、meta 档。
-   行高 44 不动——这一格本来就是「值 + 副行」的档，两行 28 放得下；颜色用 `--text-secondary`
-   而不是 muted：这是读者必须看见的「这个数是几点的」，不是可选说明。 */
-.mi-cross-asset__last-close {
-  display: block;
-  text-align: right;
-  font-size: var(--font-meta);
-  line-height: var(--line-meta);
-  font-weight: 400;
-  color: var(--text-secondary);
-}
 /* 左列表头与右列「同一起点收益率」同一条基线（界面设计 2026-12-09 判据：差 ≤ 1px）。
    做法是让两侧第一个文字行同高、都把字垂直居中：11/1.5 与 11.5/1.6 居中后基线差 < 0.3px。 */
 /* 表头：11 / 1.5 / 400（§5），行高 22，与首行之间 8（2026-12-09 用户：内容区太挤，按 A 抬高）。

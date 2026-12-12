@@ -5,8 +5,6 @@ import type { CrossAssetId, CrossAssetMetric, CrossAssetSnapshot } from '../../.
 import type { MacroMarketSnapshotReading } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import type { productText } from '../../../shared/i18n/productText'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { crossAssetRowSources, type CrossAssetRowSourceId } from './crossAssetRowSource'
 import { crossAssetSignedValue } from './crossAssetFormat'
 import { crossAssetTextKeys } from './crossAssetTextKeys'
@@ -103,27 +101,15 @@ export type Text = typeof productText['zh-CN' | 'en-US']['pages']['intelligence'
 export type MacroDriverId = 'dxy' | 'gold'
 export type RowMetrics = Readonly<Record<CrossAssetWindow, CrossAssetMetric>>
 /**
- * 「最新」格的那一个值，以及它是**哪个来源**给的（Chief 2026-12-12）。
+ * 「最新」格：只印实时报价，取不到就是 `—`。
  *
- * 实时报价缺席不再印 `—`：库里那根最近收盘一直在（`snapshot.lastClosed`，两种模式都写），
- * 纳指那行早就这样回落了；BTC/ETH 两行漏了同一条回落，于是实时流一断，最新格空着，
- * 而 06:25Z 的收盘明明在。回落值**必须带自己的时刻**——不然读者会把 5 分钟前的收盘当成实时价。
+ * 曾经试过在报价缺席时回落到最近收盘并标时刻（c25c300f4 → a2fc1e778），**已按用户与 Chief
+ * 2026-12-12 的要求整段撤回**：那一格宽 16%、又继承 `white-space: nowrap`，标注撑出列外压住了
+ * 15 分钟那一列；而一个不带标注的收盘价会被读成实时价，比 `—` 更糟。价格怎么显示另议。
  */
-export function priceCellOf(
-  snapshot: CrossAssetSnapshot | undefined,
-  asset: CrossAssetId
-): Readonly<{ text: string; source: 'quote' | 'last-closed' | 'missing'; at?: string }> {
-  const quote = snapshot?.quotes?.[asset]
-  if (quote && quote.state !== 'missing' && quote.price) return { text: quote.price, source: 'quote' }
-  const lastClosed = snapshot?.lastClosed?.[asset]
-  if (lastClosed !== null && lastClosed !== undefined && lastClosed.close !== '') {
-    return { text: lastClosed.close, source: 'last-closed', at: lastClosed.at }
-  }
-  return { text: '—', source: 'missing' }
-}
-
 export function priceOf(snapshot: CrossAssetSnapshot | undefined, asset: CrossAssetId): string {
-  return priceCellOf(snapshot, asset).text
+  const quote = snapshot?.quotes?.[asset]
+  return quote && quote.state !== 'missing' && quote.price ? quote.price : '—'
 }
 export function value(metric: CrossAssetMetric | undefined, unit: string, empty: string): string {
   if (!metric || metric.state !== 'available') return empty
@@ -201,32 +187,12 @@ export function PlannedStatusRow({ id, text }: { id: MacroDriverId; text: Text }
  * a day ahead — it was on 2026-10-15 (T10YIE 10-14, the yields 10-13).
  */
 
-export function AssetStatusRow({ id, snapshot, text }: {
-  id: CrossAssetId
-  snapshot?: CrossAssetSnapshot
-  text: Text
-}): React.ReactElement {
+export function AssetStatusRow({ id, snapshot, text }: { id: CrossAssetId; snapshot?: CrossAssetSnapshot; text: Text }): React.ReactElement {
   const resolveText = useProductTextKey()
-  const timeZone = useShellTimeZone()
-  const price = priceCellOf(snapshot, id)
-  /**
-   * 「最近收盘」的时刻：同一显示日只写 `HH:mm`，跨日补 `MM-dd HH:mm`（界面设计 2026-12-12 签字）。
-   * 时刻口径与整窗一致——拿这张卡自己的 `analysisEnd` 当「今天」，不读宿主时钟，同一屏两次渲染不会变。
-   * 格式化走平台那一份 `formatShellClock`（时区、hourCycle、跨日补日期只在那里定一次）。
-   */
-  const asOf = snapshot !== undefined && Number.isFinite(Date.parse(snapshot.analysisEnd)) ? new Date(snapshot.analysisEnd) : new Date()
-  const lastCloseAt = price.source === 'last-closed' && price.at !== undefined ? formatShellClock(price.at, { timeZone, now: asOf }) : null
-  return <tr data-status-row={id} data-connected="true" data-price-source={price.source}>
+  return <tr data-status-row={id} data-connected="true">
     <th scope="row"><RowName name={text.assets[id]} source={rowNameSource(id, text.assets[id], resolveText)}
       hint={<RowHint id={id} name={text.assets[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
-    <td data-asset-price={id} data-price-source={price.source} data-last-closed-at={price.at}>
-      {price.source === 'last-closed' ? livePriceText(price.text) : price.text}
-      {lastCloseAt === null
-        ? null
-        : <small className="mi-cross-asset__last-close" data-last-close-mark>
-            {fillLabelParams(resolveText(crossAssetTextKeys.lastCloseAsOf), { time: lastCloseAt })}
-          </small>}
-    </td>
+    <td data-asset-price={id}>{priceOf(snapshot, id)}</td>
     <WindowCells id={id} metrics={assetMetrics(snapshot, id)} text={text} />
   </tr>
 }

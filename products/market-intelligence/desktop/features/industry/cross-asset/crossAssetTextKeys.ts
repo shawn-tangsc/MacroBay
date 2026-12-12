@@ -25,8 +25,6 @@ export const crossAssetTextKeys = Object.freeze({
   noComparableDataReason: 'pages.intelligence.portal.dashboard.crossAsset.lineNoComparableDataReason',
   /** 读数比阈值旧时挂在行名旁的那句（与 LiveBadge 同槽）。 */
   staleAsOf: 'pages.intelligence.portal.dashboard.crossAsset.staleAsOf',
-  /** 「最新」格回落到最近收盘时，紧跟在数字后的那半句：说出这一根的收盘时刻。 */
-  lastCloseAsOf: 'pages.intelligence.portal.dashboard.crossAsset.lastCloseAsOf',
   /** 卡头警告灯那句说明：按源状态各说各的，不用平台那句「可能不是最新的，或已降级读取」。 */
   statusHintAllUnreachable: 'pages.intelligence.portal.dashboard.crossAsset.statusHint.allUnreachable',
   statusHintAllNotConnected: 'pages.intelligence.portal.dashboard.crossAsset.statusHint.allNotConnected',

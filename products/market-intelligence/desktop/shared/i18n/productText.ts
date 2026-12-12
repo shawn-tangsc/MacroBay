@@ -942,8 +942,6 @@ mi: miText['zh-CN'],
               lineNoComparableDataReason: '这一段没有凑齐连续的收盘数据，所以没有可比曲线。',
               /* 读数比阈值旧时挂在行名旁边的那句（与 LiveBadge 同槽）；{time} 走统一格式化，调用点不手拼日期。 */
               staleAsOf: '偏旧 · 截至 {time}',
-              // 「最新」格回落成最近收盘时跟在数字后的半句（Chief 2026-12-12）：不标时刻，读者会把收盘价当成实时价。
-              lastCloseAsOf: '最近收盘 {time}',
               // 卡头警告灯那句说明：三件事各说各的（Chief 2026-12-12）。实时报价不进灯，也不进这句——
               // 它只影响「最新」那一格，卡上有它自己那行与格内「最近收盘」。
               statusHint: {
@@ -3305,7 +3303,6 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               lineNoComparableDataReason: 'This stretch has no complete run of closes, so there is no comparable curve.',
               // Sits beside the row name, in the same slot as the live badge; `{time}` is formatted once.
               staleAsOf: 'Out of date · as of {time}',
-              lastCloseAsOf: 'Last close {time}',
               statusHint: {
                 allUnreachable: 'None of this card’s sources answered this time',
                 allNotConnected: 'None of these rows has a source wired yet',

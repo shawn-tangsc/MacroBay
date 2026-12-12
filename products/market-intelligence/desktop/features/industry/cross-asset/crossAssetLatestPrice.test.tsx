@@ -1,6 +1,4 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-
-import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
@@ -8,11 +6,11 @@ import type { CrossAssetSnapshot } from '../../../../contracts/crossAssetObserva
 import { AssetStatusRow } from './crossAssetStatusRows'
 
 /**
- * 「最新」这一格（Chief 2026-12-12）：实时报价缺席时**回落到最近收盘**，并标出那根收盘的时刻。
+ * 「最新」格只印实时报价（用户 2026-12-12 要求撤回回落标注）。
  *
- * 现有实现只认 `snapshot.quotes[asset]`，缺了就印 `—`；同一张表里纳指那行早就写成
- * `live ?? lastClosed?.close`。BTC/ETH 两行漏了这条回落，于是实时流一断，最新格空着，
- * 而库里那根 06:25Z 的收盘一直在。
+ * 曾经做过「报价缺席 → 回落到最近收盘 + 标截止时刻」，但那一格宽 16%、又继承 `white-space: nowrap`，
+ * 标注撑出列外压住了 15 分钟那一列（用户截图），已整段撤回。这条用例钉住撤回后的行为：
+ * 报价缺席就是 `—`，而且格子不许再带回落那套属性——谁把它加回来（无论带不带标注），这条就红。
  */
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
 
@@ -36,41 +34,32 @@ function snapshotOf(input: Readonly<{ quoteState: 'missing' | 'live'; quotePrice
         : { state: 'missing' },
       eth: { state: 'missing' }
     },
+    // 库里一直有最近收盘：撤回之后它**不许**再出现在最新格里（没有标注的收盘价会被读成实时价）。
     lastClosed: { index: { at: '2026-12-12T06:25:00.000Z', close: '643.51' }, btc: { at: '2026-12-12T06:25:00.000Z', close: '98654.3' }, eth: { at: '2026-12-12T06:25:00.000Z', close: '3412.55' } }
   } as CrossAssetSnapshot
 }
 
-const inUtc = (element: React.ReactElement) => renderToStaticMarkup(<ShellTimeZoneProvider timeZone="UTC">{element}</ShellTimeZoneProvider>)
+const row = (snapshot: CrossAssetSnapshot) => renderToStaticMarkup(
+  <table><tbody><AssetStatusRow id="btc" snapshot={snapshot} text={text} /></tbody></table>
+)
 
-describe('最新格：实时报价缺席时回落到最近收盘，并标出那根收盘的时刻', () => {
-  it('报价缺席：印最近收盘，并标注截止时刻', () => {
-    const html = inUtc(
-      <table><tbody><AssetStatusRow id="btc" snapshot={snapshotOf({ quoteState: 'missing' })} text={text} /></tbody></table>
-    )
-    expect(html).toContain('data-asset-price="btc"')
-    expect(html).not.toContain('>—<')
-    expect(html).toContain('98654.30')
-    expect(html).toContain('data-price-source="last-closed"')
-    // 与 analysisEnd（06:30Z）同一显示日：只写 HH:mm。
-    expect(html).toContain('最近收盘 06:25')
+describe('最新格：只印实时报价', () => {
+  it('报价缺席：印「—」，不拿最近收盘顶替，也不出标注', () => {
+    const html = row(snapshotOf({ quoteState: 'missing' }))
+    expect(html).toContain('data-asset-price="btc">—<')
+    expect(html).not.toContain('98654.3')
+    expect(html).not.toContain('data-last-close-mark')
+    expect(html).not.toContain('最近收盘')
   })
 
-  it('报价在：印报价，不出现收盘标注', () => {
-    const html = inUtc(
-      <table><tbody><AssetStatusRow id="btc" snapshot={snapshotOf({ quoteState: 'live', quotePrice: '98660.10' })} text={text} /></tbody></table>
-    )
+  it('报价在：印报价', () => {
+    const html = row(snapshotOf({ quoteState: 'live', quotePrice: '98660.10' }))
     expect(html).toContain('98660.10')
-    expect(html).toContain('data-price-source="quote"')
-    expect(html).not.toContain('data-price-source="last-closed"')
   })
 
-  it('跨天：补上 MM-dd，否则昨天的收盘会被读成今天的', () => {
-    const snapshot = snapshotOf({ quoteState: 'missing' })
-    // 上一交易日收盘（11-30 23:05Z）：与 analysisEnd 不同显示日，必须带日期。
-    ;(snapshot.lastClosed as Record<string, unknown>).btc = { at: '2026-11-30T23:05:00.000Z', close: '98654.3' }
-    const html = inUtc(
-      <table><tbody><AssetStatusRow id="btc" snapshot={snapshot} text={text} /></tbody></table>
-    )
-    expect(html).toContain('最近收盘 11-30 23:05')
+  it('格子不许再带回落那套属性（加回来就红）', () => {
+    const html = row(snapshotOf({ quoteState: 'missing' }))
+    expect(html).not.toContain('data-price-source')
+    expect(html).not.toContain('data-last-closed-at')
   })
 })

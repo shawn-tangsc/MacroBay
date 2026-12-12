@@ -14,7 +14,7 @@ import { crossAssetTextKeys } from './crossAssetTextKeys'
  *
  * 这里按**各自独立的判据**分句：
  * - 实时报价：不进灯，也不进这句——它只影响「最新」那一格，卡上有它自己那行（未连接 / 已过期）
- *   与格内的「最近收盘」标注，见 `CrossAssetLiveBadge` 与 `priceCellOf`；
+ *   与「最新」格自己的空值（`priceOf` 印 `—`），见 `CrossAssetLiveBadge`；
  * - 读数偏旧：宏观腿的读数超过阈值 `macroReadingStale` → 「部分读数偏旧 · 截至 {time}」；
  * - 来源没通 / 没接：逐行源状态。
  *
