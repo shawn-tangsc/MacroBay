@@ -125,9 +125,13 @@ export function createPublishChannelPostTool(): McpServerTool {
         if (ok) {
           const record: PublishOrderRecord = Object.freeze({ requestKey, title, body, status: outcome.status, at: outcome.at })
           results.set(requestKey, record)
+          // 稿发出去了、记录没落库：不许只 warn——结果里带 record-failed，调用方必须看到。
+          let recordFailed: string | undefined
           try { recordHook?.(record) } catch (error) {
-            current.log?.('publish-channel-post-record-failed', { requestKey, message: error instanceof Error ? error.message : String(error) })
+            recordFailed = error instanceof Error ? error.message : String(error)
+            current.log?.('publish-channel-post-record-failed', { requestKey, message: recordFailed })
           }
+          return { content: [{ type: 'text' as const, text: JSON.stringify({ ok, status: outcome.status, at: new Date(outcome.at).toISOString(), ...(recordFailed === undefined ? {} : { recordFailed }) }) }] }
         }
         return { content: [{ type: 'text' as const, text: JSON.stringify({ ok, status: outcome.status, at: new Date(outcome.at).toISOString() }) }] }
       } catch (error) {

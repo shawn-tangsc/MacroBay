@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { publishBoardStates, toBoardState } from '../../../contracts/publishBoard'
-import { createPublishBoardStore } from './publishBoardStore'
+import { createPublishBoardSchema, createPublishBoardStore } from './publishBoardStore'
 
 /**
  * 帖子三张表 + 写口（设计 §5.34、S20）。
@@ -226,5 +226,28 @@ describe('attemptsOf：这一单（这一版）的投递尝试（抽屉「发布
     // 没传版本：这一单所有版本的尝试（抽屉按「这一单发没发出去」问，不按版本问）。
     expect(store.attemptsOf('post-1')).toHaveLength(2)
     expect(store.attemptsOf('post-nope')).toEqual([])
+  })
+})
+
+describe('旧库迁移（2026-12-12 真机：库里没有 circle 列，插入报 no column named circle）', () => {
+  it('旧 schema 打开 → 自动补列 → 带 circle 的插入成功，旧行一条不丢', () => {
+    const database = new DatabaseSync(':memory:')
+    // 12-11 那版建表：没有 circle／symbols_json／audience_text／draft_source／origin_ref。
+    database.exec(`
+      create table publish_post (
+        id text primary key, created_at integer not null, updated_at integer not null,
+        origin_kind text not null, group_name text, group_fallback integer not null default 0,
+        state text not null, current_version integer not null default 1
+      );
+    `)
+    database.prepare('insert into publish_post (id, created_at, updated_at, origin_kind, state) values (?, ?, ?, ?, ?)')
+      .run('post-old', 1, 1, 'reader', 'draft')
+    createPublishBoardSchema(database)
+    const store = createPublishBoardStore(database, () => 1_000)
+    expect(() => store.createPost({ id: 'post-new', state: 'published', originKind: 'reader', circle: '币圈', now: 1 })).not.toThrow()
+    // 旧行还在，且新列可读（不重建、不 drop）
+    const rows = database.prepare('select id, circle from publish_post order by id').all() as Array<Record<string, unknown>>
+    expect(rows.map((row) => row.id)).toEqual(['post-new', 'post-old'])
+    expect(rows[0]!.circle).toBe('币圈')
   })
 })

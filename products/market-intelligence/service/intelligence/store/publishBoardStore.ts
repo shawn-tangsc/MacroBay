@@ -28,6 +28,8 @@ const STATES_SQL = publishPostStates.map((state) => `'${state}'`).join(', ')
 const ATTEMPT_RESULTS_SQL = "'sent', 'failed', 'unconfirmed'"
 
 export function createPublishBoardSchema(database: DatabaseSync): void {
+  // 旧库要先补列再建索引：`create index ... on publish_post(origin_ref)` 在缺列的旧表上会直接失败。
+  migratePostCircleColumns(database)
   database.exec(`
     create table if not exists publish_post (
       id               text primary key,
@@ -114,8 +116,34 @@ export function createPublishBoardSchema(database: DatabaseSync): void {
       check (result in (${ATTEMPT_RESULTS_SQL}))
     );
   `)
+  migratePostCircleColumns(database)
   migrateVersionWriterColumns(database)
   migratePostGroupColumns(database)
+}
+
+/**
+ * 旧库原地补「圈子/标的/受众」三列（2026-12-12 真机：库里没有 `circle` 列，
+ * 插入直接报 `table publish_post has no column named circle`，稿发出去了、账一笔没有）。
+ * 纪律同前：只加列、不 drop、不重建、不回填。
+ */
+function migratePostCircleColumns(database: DatabaseSync): void {
+  const names = new Set((database.prepare('pragma table_info(publish_post)').all() as ReadonlyArray<Record<string, unknown>>)
+    .map((column) => String(column.name)))
+  if (names.size === 0) return // 新库还没建表：交给下面的 create table
+  const missing = [
+    ['circle', 'text'], ['symbols_json', 'text'], ['audience_text', 'text'], ['origin_ref', 'text'],
+    ['draft_source', "text not null default 'board'"], ['current_version', 'integer not null default 1']
+  ] as const
+  const todo = missing.filter(([name]) => !names.has(name))
+  if (todo.length === 0) return
+  database.exec('begin immediate')
+  try {
+    for (const [name, type] of todo) database.exec(`alter table publish_post add column ${name} ${type}`)
+    database.exec('commit')
+  } catch (error) {
+    database.exec('rollback')
+    throw error
+  }
 }
 
 /**
