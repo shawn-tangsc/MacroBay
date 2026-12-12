@@ -65,11 +65,13 @@ export function TaskDetailDrawer(props: Readonly<{
    * 挂 body + fixed 会盖住左侧主导航与顶部工具栏——用户 2026-12-12：抽屉要和殿同级同位。
    * 找不到容器（单测/嵌入）时才退回 body。
    */
-  const drawer = typeof document === 'undefined' ? null : document.querySelector('.mi-analysis-drawer')
-  const host = drawer?.parentElement ?? (typeof document === 'undefined' ? null : document.body)
+  // 挂进殿所在的同一块「内容区」容器：绝对定位就在内容区里，不会盖左导航/顶部工具栏。
+  const host = typeof document === 'undefined'
+    ? null
+    : document.querySelector('.mi-analysis-dashboard-layout__panes') ?? document.body
   return createPortal(
     <aside
-      className="mi-analysis-drawer zodiac-task-detail"
+      className="zodiac-task-detail"
       role="dialog"
       aria-label={head}
       data-detail-work-key={detail.workKey}
