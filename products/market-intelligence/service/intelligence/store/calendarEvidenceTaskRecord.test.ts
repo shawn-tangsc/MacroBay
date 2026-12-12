@@ -58,6 +58,33 @@ describe('日历取证任务链：三行、step 附注、幂等', () => {
     database.close()
   })
 
+  it('摘要只说人话、不出现裸码；原因码仍在 detailRef 里（用户 2026-12-12）', () => {
+    const database = openDatabase()
+    const record = createEvidenceTaskRecorder({ database, workLog: createWorkLogStore(database) })
+    const cases = [
+      ['expired', '已过补值窗口，不再重试'],
+      ['attempts-exhausted', '补了 6 次没补到，已停'],
+      ['not-found', '没找到值'],
+      ['source-error', '来源这几次没给']
+    ] as const
+    cases.forEach(([code], index) => {
+      record({ requestKey: `k-${code}`, occurredAt: `2026-12-12T0${index + 1}:00:00.000Z`,
+        status: 'failed', step: 'final', reasonCode: code })
+    })
+    const rows = database.prepare(`select payload_json, detail_ref_json from mi_work_log
+      where work_key like 'calendar-evidence:k-%'`).all() as Array<{ payload_json: string; detail_ref_json: string }>
+    expect(rows).toHaveLength(cases.length)
+    for (const [index, [code, human]] of cases.entries()) {
+      const payload = JSON.parse(rows[index].payload_json) as { summary: string }
+      const detail = JSON.parse(rows[index].detail_ref_json) as { reasonCode?: string }
+      expect(payload.summary, `${code} 要说人话`).toContain(human)
+      // 摘要里不许出现裸码（读者看不懂），机器要查的那一格仍在。
+      expect(payload.summary, `${code} 的裸码不许上屏`).not.toContain(code)
+      expect(detail.reasonCode, '码必须留着供机器查').toBe(code)
+    }
+    database.close()
+  })
+
   it('终态失败带原因码进指针，状态不用自由文本', () => {
     const database = openDatabase()
     const record = createEvidenceTaskRecorder({ database, workLog: createWorkLogStore(database) })

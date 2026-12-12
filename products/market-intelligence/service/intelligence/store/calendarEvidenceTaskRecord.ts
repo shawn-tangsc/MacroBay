@@ -86,11 +86,31 @@ export function createEvidenceTaskRecorder(
   }
 }
 
-/** 摘要给人看：说明「这一单走到哪了」，不写步骤名与内部编号。 */
+/**
+ * 原因码的人话（用户 2026-12-12）：殿上摘要出现过「取证没成 · expired」，读者看不懂。
+ * **码本身仍留在 `detailRef.reasonCode` 供机器查**；摘要只说人话，不出现任何裸码。
+ * 认不出的码也只写一句人话（原因在详情里），绝不把码原样搬上屏。
+ */
+const HUMAN_REASONS: Readonly<Record<string, string>> = Object.freeze({
+  expired: '已过补值窗口，不再重试',
+  'attempts-exhausted': '补了 6 次没补到，已停',
+  'not-found': '没找到值',
+  'source-error': '来源这几次没给',
+  'value-present': '已经有值了，不用再补',
+  'group-create-refused': '群没建成，取证照常'
+})
+
+export function humanReasonOf(reasonCode: string | undefined): string | undefined {
+  if (reasonCode === undefined || reasonCode === '') return undefined
+  return HUMAN_REASONS[reasonCode] ?? '原因记在详情里'
+}
+
+/** 摘要给人看：说明「这一单走到哪了」，不写步骤名、不写内部编号、不出现原因码。 */
 function summaryOf(input: Parameters<EvidenceTaskRecorder>[0]): string {
+  const reason = humanReasonOf(input.reasonCode)
   if (input.status === 'succeeded') return '取证完成'
-  if (input.status === 'refused') return `没有可用的取证手段${input.reasonCode === undefined ? '' : ` · ${input.reasonCode}`}`
-  if (input.status === 'failed') return `取证没成${input.reasonCode === undefined ? '' : ` · ${input.reasonCode}`}`
-  if (input.step === 'working') return input.groupName === undefined ? '开始取证' : `开始取证 · 群 ${input.groupName}`
+  if (input.status === 'refused') return `没有可用的取证手段${reason === undefined ? '' : ` · ${reason}`}`
+  if (input.status === 'failed') return `取证没成${reason === undefined ? '' : ` · ${reason}`}`
+  if (input.step === 'working') return '开始取证'
   return '已入队，等着查'
 }
