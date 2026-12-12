@@ -76,9 +76,7 @@ export function TaskDetailDrawer(props: Readonly<{
    */
   const host = typeof document === 'undefined'
     ? null
-    : document.querySelector('.mi-analysis-drawer')
-      ?? document.querySelector('[data-agent-hall]')?.closest('.mi-analysis-agent-workspace__hall')
-      ?? document.body
+    : document.querySelector('[data-agent-hall]') ?? document.body
   return createPortal(
     <>
       {/* 遮罩：盖住内容区（不盖左导航与顶部工具栏），点它关闭；Esc 由 keydown 处理。 */}
