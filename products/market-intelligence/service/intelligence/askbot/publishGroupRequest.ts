@@ -278,8 +278,7 @@ export function buildGroupNoticeRequestGoal(groupName: string, notice: string = 
   return [
     `请把群「${groupName}」的群公告设为下面这段，原样照设、不要改写、不要补充（群公告上限 ${GROUP_NOTICE_SOFT_LIMIT} 字内）：`,
     notice,
-    // 2026-12-12 真机：拿 read_group_chat 读公告读不到，于是它报了「公告没设上」——公告其实是设上的。
-    // 能读回公告的是 list_bots（返回里带群公告开头），不是群消息流。
+    // 2026-12-12 真机：read_group_chat 读不到公告，误报「公告没设上」；能读回的是 list_bots。
     `设完用 list_bots 读回本群（返回里能看到群公告开头），确认第一句「${GROUP_NOTICE_FIRST_LINE}」读得到；`,
     `读得到只回一行：${NOTICE_REPLY_PREFIX}ok ${GROUP_NOTICE_FIRST_LINE}；`,
     `设定本身被拒（超长、没权限）只回一行：${NOTICE_REPLY_PREFIX}fail:<原因>；`,
@@ -287,20 +286,14 @@ export function buildGroupNoticeRequestGoal(groupName: string, notice: string = 
   ].join('\n')
 }
 
-/**
- * 公告回执的三态：`ok`（回读确认到）/ `setup-only`（设了但工具读不回来）/ `fail`（设定本身被拒或没回执）。
- *
- * 2026-12-12 真机：回读用 `read_group_chat` 读不到公告，管理员据此报「公告没设上」——公告其实设上了。
- * 所以把「读不回来」和「设不上」分开：前者按已设置处理，只记 `notice-unverified`（warn），不报警。
- */
+/** 公告回执三态：`ok`／`setup-only`（设了但读不回来）／`fail`。读不回来按已设上处理，只记 warn。 */
 export function parseNoticeResult(text: string, expectedEcho: string = GROUP_NOTICE_FIRST_LINE): 'ok' | 'setup-only' | 'fail' {
   const reply = firstPrefixedLine(text, NOTICE_REPLY_PREFIX)
   if (reply === null) return 'fail'
   const body = reply.trim()
   const lower = body.toLowerCase()
   if (lower.startsWith('setup-only')) return 'setup-only'
-  // 只认 `NOTICE:ok <公告第一句>`：回了 ok 但读不回公告第一句，不算确认
-  // （2026-12-12 真机：公告超长被拒、管理员却回了 ok，整条链在一份空公告上跑）。
+  // 只认 `NOTICE:ok <公告第一句>`：回了 ok 但读不回那句，不算确认（真机曾整链跑在空公告上）。
   if (lower.startsWith('ok') && body.includes(expectedEcho)) return 'ok'
   return 'fail'
 }
@@ -437,7 +430,7 @@ export async function runGroupNotice(
     input.logStep('group-notice', goal.length, result === 'ok' ? 'ok' : 'failed', input.now() - begin)
     if (result === 'ok') return Object.freeze({ ok: true as const })
     if (result === 'setup-only') {
-      // 设定发出去了、只是工具读不回来：按已设置处理，只留证据，不报警、不让它放弃规矩。
+      // 设定发出去了、只是工具读不回来：按已设置处理，只留证据。
       console.warn('askbot-group-notice-unverified', { requestKey: input.requestKey, groupName: input.groupName })
       console.warn(JSON.stringify({ marker: 'notice-unverified', requestKey: input.requestKey }))
       return Object.freeze({ ok: true as const })
