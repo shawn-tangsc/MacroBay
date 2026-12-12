@@ -4,12 +4,13 @@ import { sessionOpenProfile } from './analysisSessionProfiles.sessionOpen'
 import { calendarEventProfile } from './analysisSessionProfiles.calendar'
 import { ustRatesProfile } from './analysisSessionProfiles.ustRates'
 import { marketStateProfile } from './analysisSessionProfiles.marketState'
+import { marketStateWeeklyProfile } from './analysisSessionProfiles.marketStateWeekly'
 import { capitalProfile } from './analysisSessionProfiles.capital'
 import { fearGreedProfile } from './analysisSessionProfiles.fearGreed'
 import { positioningProfile } from './analysisSessionProfiles.positioning'
 
 // 一档一个文件（2026-12-09 拆分）：主文件只做聚合与导出，各档归各自的文件改。
-export { sessionOpenProfile, calendarEventProfile, ustRatesProfile, marketStateProfile, capitalProfile, fearGreedProfile, positioningProfile }
+export { sessionOpenProfile, calendarEventProfile, ustRatesProfile, marketStateProfile, marketStateWeeklyProfile, capitalProfile, fearGreedProfile, positioningProfile }
 export { CALENDAR_QUESTION_FAMILIES } from './analysisSessionProfiles.calendar'
 
 /**
@@ -23,7 +24,7 @@ export { CALENDAR_QUESTION_FAMILIES } from './analysisSessionProfiles.calendar'
  * 4. 动作段与芯片分别对应哪一问；
  * 5. 时间轴那一行取哪一句（本版取第 1 问首句 + 芯片，与盘口一致）。
  */
-export type SessionProfileId = 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'fear-greed' | 'positioning' | 'capital' | 'capital-quiet'
+export type SessionProfileId = 'session-open' | 'calendar-event' | 'ust-rates' | 'market-state' | 'market-state-weekly' | 'fear-greed' | 'positioning' | 'capital' | 'capital-quiet'
 
 export type SessionQuestionSpec = Readonly<{
   id: SessionOpenQuestionId
@@ -120,6 +121,7 @@ export const SESSION_PROFILES: Readonly<Record<SessionProfileId, SessionProfile>
   'calendar-event': calendarEventProfile,
   'ust-rates': ustRatesProfile,
   'market-state': marketStateProfile,
+  'market-state-weekly': marketStateWeeklyProfile,
   capital: capitalProfile,
   'capital-quiet': capitalQuietProfile,
   'fear-greed': fearGreedProfile,
@@ -144,4 +146,31 @@ export function sessionProfileIdOf(zodiacKey: string | undefined): SessionProfil
   // 戌狗：永续持仓与资金费率（两个模块 id 同一只狗）。
   if (zodiacKey === 'open-interest') return 'positioning'
   return undefined
+}
+
+/**
+ * 周档的触发键前缀（技术方案 184 §1.2）：`market-state.weekly.<ISO-8601 周>`。
+ *
+ * 周档跑在**同一只子鼠**的名下（`zodiacKey === 'market-state'`），光按生肖认不出它，
+ * 所以只能按触发键前缀分档。前缀写成常量导出一次：作业侧拼键、编排器认键都读它，
+ * 免得两边各写一个字符串、哪天改一处另一处静默不匹配（那正是「跑了但换了题面」的样子）。
+ */
+export const MARKET_STATE_WEEKLY_TRIGGER_PREFIX = 'market-state.weekly.'
+
+/**
+ * 一次运行该用哪一档配置：**触发键优先，生肖兜底**。
+ *
+ * 为什么要有这一层：盘口/发布/周档是三种问题，但它们可能落在同一个生肖名下。只看生肖，
+ * 周档会拿到盘中那六个问题（问「这一拍谁在动」）；只看触发键，模块信号那批又全认不出来。
+ *
+ * 已有两条按触发键分档的先例（`signal.ust-rates.*` 走曲线那档、盘口手动那批走盘口那档），
+ * 这里把口径收成一处，编排器只调这一个函数。
+ */
+export function sessionProfileIdForRun(
+  input: Readonly<{ triggerKey?: string | undefined; zodiacKey?: string | undefined }>
+): SessionProfileId | undefined {
+  const key = input.triggerKey ?? ''
+  if (key.startsWith('signal.ust-rates.')) return 'ust-rates'
+  if (key.startsWith(MARKET_STATE_WEEKLY_TRIGGER_PREFIX)) return 'market-state-weekly'
+  return sessionProfileIdOf(input.zodiacKey)
 }
