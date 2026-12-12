@@ -1,3 +1,4 @@
+import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelInvocationTrace, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
@@ -133,14 +134,20 @@ export function createDshAnalysisInvocation(deps: Readonly<{
     // 没有这个方法就记 absent——不为了埋点去扩端口契约。
     const progressReader = (runtime.port as { readProgress?: (runId: string) => Promise<Readonly<{ events: number; usage: number | null }> | undefined> }).readProgress
     const progress = progressReader === undefined ? undefined : await progressReader(result.runId).catch(() => undefined)
-    console.log(JSON.stringify({
-      marker: 'MI_DSH_RUN_USAGE', taskId: request.taskId, runId: result.runId,
-      fieldNames: result.fieldNames,
-      toolCalls: result.toolCalls === undefined ? 'absent' : result.toolCalls.length,
-      events: progress?.events ?? 'absent',
-      usage: progress?.usage ?? 'absent',
-      durationMs: now() - startedAt
-    }))
+    {
+      // 走平台日志口才进 `app.log`：裸 console.log 在真实应用里等于没记（2026-12-11 教训）。
+      const fields = {
+        taskId: request.taskId, runId: result.runId,
+        fieldNames: result.fieldNames,
+        toolCalls: result.toolCalls === undefined ? 'absent' : result.toolCalls.length,
+        events: progress?.events ?? 'absent',
+        usage: progress?.usage ?? 'absent',
+        durationMs: now() - startedAt
+      }
+      const sink = analysisDiagnosticLog()
+      if (sink === undefined) console.log(JSON.stringify({ marker: 'MI_DSH_RUN_USAGE', ...fields }))
+      else sink('info', 'MI_DSH_RUN_USAGE', fields)
+    }
     return { ok: true, text: result.outcome.text, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
   }
 
