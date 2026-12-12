@@ -55,7 +55,7 @@ describe('market-intelligence approvals', () => {
     expect(ready?.requestedDisruptionLevels).toEqual(['channel', 'desktop'])
   })
 
-  it('keeps the phone leg to the seven events the user approved for it', () => {
+  it('keeps the phone leg to the events the user approved for it', () => {
     // N2 日报完成、N3 信号、N5 宏观事件、N11 事件开始前、N10 舆情、分析结论、市场状态换人。
     // N10 只批手机（2026-11-18 撤掉 center），结论批 center + channel——两档的差别是产品决定。
     expect(ids.filter((id) => levelsOf(id).includes('channel'))).toEqual([
@@ -67,7 +67,10 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.analysis.conclusion',
       // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：这是市场事实变了（谁在领涨），与
       // signal 同类；判据限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面、不批提示。
-      'market-intelligence.market-state.relative-strength'
+      'market-intelligence.market-state.relative-strength',
+      // 自测结论（用户 2026-12-13 要求「最后结果可以推送到手机」）：读者自己按的测试，一次一条，
+      // 去重键 room+seconds，重跑才算新的一次。
+      'market-intelligence.group-self-test.result'
     ])
   })
 
@@ -96,7 +99,9 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.market-state.leg-status',
       // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：批中心 + 手机。市场事实的通知，
       // 手机已经说了一次，提示那一格没有获批。
-      'market-intelligence.market-state.relative-strength'
+      'market-intelligence.market-state.relative-strength',
+      // 自测结论（2026-12-13）：读者自己按的测试，中心 + 手机就够，不弹提示。
+      'market-intelligence.group-self-test.result'
     ])
   })
 

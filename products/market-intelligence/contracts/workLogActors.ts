@@ -23,6 +23,34 @@ import type { WorkLogActorDeclaration, ZodiacActorKey } from './workLog'
  * 巳蛇是唯一「启用但没有写点」的一只：发帖台还没有后端（§4.2），S1 不替它编写点；
  * 它的字段与标题键先登记好，等后端落地再接写点。
  */
+/** 「小道童 · 测试群能力」的登记：非生肖角色（`chief`），只写整轮自测上报。 */
+const chiefActorDeclaration: WorkLogActorDeclaration = {
+  actorKey: 'chief',
+  enabled: true,
+  payloadSchemaVersion: 1,
+  payload: {
+    fields: [
+      {
+        name: 'roomName',
+        records: '这次自测建的群名',
+        whenMissing: 'empty',
+        visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTestRoom'],
+      },
+      {
+        name: 'seconds',
+        records: '整轮用时（秒）',
+        whenMissing: 'empty',
+        visible: true, labelKeys: ['pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTestSeconds'],
+      }
+    ]
+  },
+  writePoints: [],
+  eventKinds: ['ai-action'],
+  titleKeys: ['pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest'],
+  detailRef: [],
+  explicitlyExcluded: '不记录群内每一句闲聊，只记每一步交了什么、用时与结果'
+}
+
 export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
   {
     actorKey: 'zodiac-rat',
@@ -413,7 +441,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     titleKeys: [],
     detailRef: [],
     explicitlyExcluded: '整只不记：未启用，状态条灰着；启用前先有记录结构，否则灰就变成「日志里没有行」。'
-  }
+  },
 ])
 
 /** 启用的那十只（状态条亮着）。灰的两只在这里不出现，但仍在 `workLogActors` 里。 */

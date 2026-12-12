@@ -148,7 +148,8 @@ export type WorkLogPayloadField = Readonly<{
  * 产生哪几类事件、标题用哪些键、细节指向什么、故意不记什么。
  */
 export type WorkLogActorDeclaration = Readonly<{
-  actorKey: ZodiacActorKey
+  /** 12 只生肖，或非生肖的 `chief`（小道童的自测上报）。 */
+  actorKey: WorkLogWritableActorKey
   /** 亥猪、午马为 `false`：状态条灰着，没有任何写点；灰是启用态，不是「日志里没有行」。 */
   enabled: boolean
   /** 这只自己的记录结构版本；结构一改就 +1，读侧按版本决定认不认识。 */
