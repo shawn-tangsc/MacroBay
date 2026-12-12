@@ -14,6 +14,8 @@ import { oxDivisionTaskKeyOf } from './marketCalendarWebMetadataTick'
 import { calendarEvidenceGroupPolicy } from './calendarEvidenceGroup'
 import { attachEvidenceGroups, type ManualEvidenceGroupPort } from './calendarEvidenceGroupAttach'
 import type { EvidenceTaskRecorder } from '../store/calendarEvidenceTaskRecord'
+import { ensureEvidencePart, type EvidencePartPorts } from './calendarEvidencePartSession'
+import { recordDispatchedAttempt } from './marketCalendarWebBackfillRecord'
 
 /**
  * **把待跑行真的交给分析师**（用户 2026-12-07 的整条链；Chief 2026-12-07 拆给日历侧的这一段）。
@@ -83,6 +85,8 @@ export type WebBackfillTickOutcome = Readonly<{
     value?: string
     /** 进入「不再重试」那一档（任务链据此收终态）；补到值时的来源域名（摘要写「值已写入，来自 <域名>」）。 */
     expired?: boolean; domain?: string
+    /** 这一次尝试开的独立上下文（没开成就是没有这个键）：终态行靠它点回会话。 */
+    sessionId?: string
   }>
 }>
 
@@ -224,7 +228,7 @@ export async function runWebBackfillTick(
   input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
     /** 殿读的那个库的写点；给了就一次尝试写一行（与时间补齐同一口径）。 */
     workLog?: Pick<import('../store/workLogWritePoints').WorkLogWritePoints, 'webBackfillRecorded'>
-      & Readonly<{ evidenceTask?: EvidenceTaskRecorder }>
+      & Readonly<{ evidenceTask?: EvidenceTaskRecorder; evidencePart?: EvidencePartPorts }>
     /** 小弟实体：派前 `ensureTask`（读者手动派的那几条入队时已建好，这里复用它）、跑完 `settle`。 */
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     /** 建群口（旁路）。自动拍默认不建群：开关在 calendarEvidenceGroupPolicy 一处。 */
@@ -238,43 +242,9 @@ export async function runWebBackfillTick(
   const enqueued = candidates.length === 0 ? 0 : enqueueWebBackfill(database, candidates)
   const expired = expireWebBackfill(database, nowMs)
   const dispatched = await dispatchOne(database, nowMs, input)
-  /**
-   * **一次尝试一行**（用户 2026-12-10 口径；2026-12-11 补上）：共识/公布值/前值这三类此前根本没写殿，
-   * 殿里只有时间补齐那 2 行。重试是新的 `attemptedAt`，所以幂等键（work_key + occurredAt）不会把两次并成一行。
-   */
   if (dispatched !== undefined && input.workLog !== undefined) {
-    const action = dispatched.measure === 'consensus' ? 'consensus' as const : 'official-source' as const
-    input.workLog.webBackfillRecorded({
-      action, objectKey: dispatched.valueKey, occurredAt: new Date(nowMs).toISOString(),
-      state: dispatched.result === 'found' ? 'done' : 'failed',
-      ...(dispatched.result === 'found' ? {} : { reasonCode: dispatched.result }),
-      // 判断结论（推 / 跳过 / 判断不可用 / 被哪条硬闸挡）随这一行走，殿上因此看得到「它判断过」。
-      ...(dispatched.push === undefined ? {} : { push: dispatched.push }),
-      // 不再写「值在群里」：补到值那一行的来源改由 domain 说明（摘要用它拼「来自 <域名>」）。
-      ...(dispatched.domain === undefined ? {} : { domain: dispatched.domain }),
-      // 指针里补的是哪一项、多少：殿里展开就能看出，不用再去翻队列表。
-      ...{ measure: dispatched.measure },
-      ...(dispatched.value === undefined ? {} : { value: dispatched.value })
-    })
+    await recordDispatchedAttempt({ workLog: input.workLog, dispatched, nowMs })
   }
-  /**
-   * **任务链的终态**（Chief 2026-12-12）：补到值 = `succeeded`；写回被拒 / 次数用尽 / 过期 = `failed`。
-   * 没找到、超时、没手段这一拍不算完（任务还在重试），**不写终态**——判死了就再也看不出它还在跑。
-   * **本线不产生 `refused`**（取证没有「平台拒绝」这一态）。与 W7 尝试行并存：一个看生命周期，一个看每次试了什么。
-   */
-  if (dispatched !== undefined && input.workLog?.evidenceTask !== undefined) {
-    const finalStatus = dispatched.result === 'found' ? 'succeeded' as const
-      : dispatched.result === 'rejected' || dispatched.expired === true ? 'failed' as const : undefined
-    if (finalStatus !== undefined) {
-      input.workLog.evidenceTask({
-        requestKey: oxDivisionTaskKeyOf({ field: dispatched.measure, eventKey: dispatched.valueKey }),
-        status: finalStatus, step: 'final', occurredAt: new Date(nowMs).toISOString(),
-        objectKey: dispatched.valueKey,
-        ...(dispatched.expired === true ? { reasonCode: 'expired' } : {})
-      })
-    }
-  }
-
   /**
    * 每拍一行队列自检（不改派单行为）：下一次「为什么一条没派」不用再靠人肉比对队列。
    */
@@ -314,10 +284,13 @@ async function dispatchOne(
         if (created?.state === 'created') groupName = created.groupName
       }
     }
-    const outcome = await dispatchRow(database, row, nowMs, input)
-    // 群名随这一条走（手动派的、或开关打开时自动建的）：取件处一次带上。
+    // 派单当场开的上下文由 `dispatchRow` 写进这个盒子（它知道 claim 成没成），取件处一次带上。
+    const part: { sessionId?: string } = {}
+    const outcome = await dispatchRow(database, row, nowMs, input, part)
     if (outcome !== undefined && first === undefined) {
-      first = groupName === undefined ? outcome : Object.freeze({ ...outcome, groupName })
+      first = Object.freeze({ ...outcome,
+        ...(groupName === undefined ? {} : { groupName }),
+        ...(part.sessionId === undefined ? {} : { sessionId: part.sessionId }) })
     }
   }
   return first
@@ -331,7 +304,8 @@ async function dispatchRow(
     members?: import('./oxDivisionMemberStore').OxDivisionMemberStore
     requestGroup?: ManualEvidenceGroupPort
     log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
-    & WebBackfillPushDeps
+    & WebBackfillPushDeps & Readonly<{ workLog?: Readonly<{ evidencePart?: EvidencePartPorts }> }>,
+  part: { sessionId?: string }
 ): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
   /**
    * **小弟先报到**（2026-12-10「派了等于没派」）：同一条任务复用同一个小弟（任务键＝`补什么|事件键`，
@@ -354,6 +328,17 @@ async function dispatchRow(
     where value_key = ? and measure = ? and status = 'pending'`)
     .run(new Date(nowMs).toISOString(), row.valueKey, row.measure).changes
   if (Number(claimed) !== 1) return undefined
+  /**
+   * **只在真派出去这一刻开上下文**（架构师 2026-12-12，规范 §3.6）：claim 成功才算真派出去；
+   * not-due / 过期 / 被硬闸挡下的行根本走不到这里，所以不会开出空房。
+   * 身份是 `requestKey@dispatchedAt`：重试换了时刻就是新 part，同一尝试重放命中同一条。
+   */
+  if (input.workLog?.evidencePart !== undefined) {
+    const dispatchedAt = new Date(nowMs).toISOString()
+    const sessionId = await ensureEvidencePart(input.workLog.evidencePart,
+      { requestKey: taskKey, dispatchedAt })
+    if (sessionId !== undefined) part.sessionId = sessionId
+  }
   const identity = identityOf(row.valueKey)
   const startedAt = Date.now()
   const timeoutMs = input.timeoutMs ?? webBackfillDispatchPolicy.timeoutMs

@@ -32,6 +32,8 @@ export type EvidenceTaskRecorder = (input: Readonly<{
   /** 这一条的值身份（`国家|码|期次`），展开时用来定位。 */
   objectKey?: string
   reasonCode?: string
+  /** 这一次尝试的独立上下文（part）：终态行按它点回会话（架构师 2026-12-12）。 */
+  sessionId?: string
 }>) => boolean
 
 export const CALENDAR_EVIDENCE_TASK_PREFIX = 'calendar-evidence:'
@@ -66,7 +68,8 @@ export function createEvidenceTaskRecorder(
           requestKey: input.requestKey,
           ...(input.objectKey === undefined ? {} : { objectKey: input.objectKey }),
           ...(input.groupName === undefined ? {} : { groupName: input.groupName }),
-          ...(input.reasonCode === undefined ? {} : { reasonCode: input.reasonCode })
+          ...(input.reasonCode === undefined ? {} : { reasonCode: input.reasonCode }),
+          ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId })
         },
         moduleId: 'market-intelligence',
         payload: { summary, step: input.step,

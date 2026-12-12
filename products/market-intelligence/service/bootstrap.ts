@@ -358,7 +358,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     webMetadataAnalyst,
     releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrideStore,
     releaseTimeOverrideCache: macroCalendarBackend.releaseTimeOverrides,
-    divisionMembers: oxDivisionMembers, hallDatabase: intelligenceModule.marketAnalysisRuntime.database,
+    divisionMembers: oxDivisionMembers, hallDatabase: intelligenceModule.marketAnalysisRuntime.database, partSessions: { ...(deps.findAgentSessionByAutomationRef === undefined ? {} : { findAgentSessionByAutomationRef: deps.findAgentSessionByAutomationRef }), ...(deps.createAgentSession === undefined ? {} : { createAgentSession: deps.createAgentSession }), ...(deps.appendAgentSessionMessages === undefined ? {} : { appendAgentSessionMessages: deps.appendAgentSessionMessages }), ...(deps.log === undefined ? {} : { log: (event: string, fields: Record<string, unknown>) => deps.log?.('info', event, fields) }) },
     valueFilledPush: { invoke: intelligenceModule.structuredModelInvocation.invoke, readModel: () => intelligenceModule.marketAnalysisRuntime.getSettings(), submitNotification: (request) => getNotificationRuntime().submit(request), recentNotifications: async () => (await getNotificationRuntime().list({ productId: 'market-intelligence', limit: 100 })).items }
   })
   const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
