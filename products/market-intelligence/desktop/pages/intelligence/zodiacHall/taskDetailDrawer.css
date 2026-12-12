@@ -10,7 +10,10 @@
   z-index: calc(var(--mi-layer-base, 994) + 60);
   display: flex;
   flex-direction: column;
-  /* 详情是窄抽屉：固定 420，不随视口变宽（用户 2026-12-12：太大了、还压到工具栏）。 */
+  /* 详情是窄抽屉：固定 420，不随视口变宽（用户 2026-12-12：太大了、还压到工具栏）。
+     少了这一行就会横向铺满——fixed 且没 width 时宽度是 auto。 */
+  width: 420px;
+  max-width: calc(100vw - var(--sidebar-width, 52px));
   background: var(--surface, #14171c);
   color: var(--text, #e7e9ee);
   border-right: 1px solid var(--border-strong, #343b47);
