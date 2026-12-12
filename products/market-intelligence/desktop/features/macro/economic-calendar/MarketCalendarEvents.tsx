@@ -16,6 +16,7 @@ import { calendarCountryLabel } from './calendarCountryLabel'
 import { calendarDisplayDate, calendarDisplayTime } from './economicCalendarDayModel'
 import { MarketCalendarSourceStatus } from './MarketCalendarSourceStatus'
 import { MarketValueRows, type MarketValueWriteClient } from './MarketValueRows'
+import { CalendarEventInterpretation } from './CalendarEventInterpretation'
 import { CalendarReleaseTimeRow } from './CalendarReleaseTimeRow'
 import { CalendarBackfillQuery } from './CalendarBackfillQuery'
 import { CalendarBackfillAllAction } from './CalendarBackfillAllAction'
@@ -47,7 +48,7 @@ export function sourceLabel(text: { market: { source: string
  * 这一层不认识它的数据与文案类型——由调用方把整块节点交进来；事件详情是经济日历页与看板共用的
  * 同一份正文，所以不能在这里替某一页去取数。
  */
-export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient, onValueChanged, releaseTimeClient, onReleaseTimeChanged, backfillClient }: {
+export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient, onValueChanged, releaseTimeClient, onReleaseTimeChanged, backfillClient, interpretationClient }: {
   event: MarketCalendarEvent; source?: MarketCalendarSource; text: EconomicCalendarText
   expiryBlock?: React.ReactNode
   /** 人工填值的写入口。不传＝这一面不提供编辑（没有身份或没接线的面不该出现假控件）。 */
@@ -67,6 +68,11 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
    * 用例里传假客户端即可断言入队与三态。
    */
   backfillClient?: import('../../../shared/ipc/macroCalendarBackfillClient').CalendarBackfillClient
+  /**
+   * AI 解读的读/写口（用户 2026-12-13：日历里点事件打开的就是**这一面**，抽屉那一面挂上还不够）。
+   * 不传＝用产品客户端单例（与铅笔、查询同一条 IPC），这一面照样能读、能点生成；可替换只为用例注入。
+   */
+  interpretationClient?: Parameters<typeof CalendarEventInterpretation>[0]['client']
 }) {
   const timeZone = useShellTimeZone()
   const language = useShellLanguage()
@@ -240,6 +246,13 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
       aria-live="off">
       {explanation.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
     </section>}
+    {/* AI 解读（用户 2026-12-13）：与抽屉那一面是**同一个组件**、同一套标签/值 + 行尾那颗图标，
+        位置也一致——固定说明之后、三行值之前。两处不许各写一套按钮。 */}
+    <CalendarEventInterpretation
+      eventKey={event.eventKey}
+      text={text}
+      client={interpretationClient ?? macroEconomicCalendarClient}
+      resolveText={resolveKey} />
     {/* 各来源记录（#47）：一个来源一块，narwhal 与 0xrouter 各写什么并排看，不拼成一条。 */}
     {sourceWrites?.state === 'available'
       ? <EventSourceWritesBlocks rows={sourceWrites.rows} text={text}

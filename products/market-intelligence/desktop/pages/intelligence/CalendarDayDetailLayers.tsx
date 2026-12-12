@@ -25,7 +25,7 @@ import { optionsExpiryEventKey, type OptionsExpiryDayCopy, type OptionsExpiryTie
  */
 export function CalendarDayDetailLayers({
   event, expiryCopy, tierCopy, sources, text, onCloseEvent, onCloseTier, returnFocusToTier, valueClient, onValueChanged,
-  releaseTimeClient
+  releaseTimeClient, interpretationClient
 }: Readonly<{
   event?: MarketCalendarEvent | undefined
   /** 当天那一块的文案（事件详情里的规模块）；缺席就不画那一块。 */
@@ -58,6 +58,11 @@ export function CalendarDayDetailLayers({
    * 可替换只为用例注入假客户端。
    */
   releaseTimeClient?: Pick<typeof macroEconomicCalendarClient, 'setReleaseTime' | 'clearReleaseTime'>
+  /**
+   * AI 解读的读/写口。与上面两条同一政策：**不传不等于没有**——不传就用产品客户端单例，
+   * 这一面照样能读、能点生成；可替换只为用例注入假客户端。
+   */
+  interpretationClient?: Pick<typeof macroEconomicCalendarClient, 'readEventInterpretation' | 'requestEventInterpretation'>
 }>): React.ReactElement {
   /**
    * 焦点归还**由这一层做**，不交给抽屉自己的关闭回调：点开的这一档一旦清空，整个抽屉（含它那条
@@ -89,6 +94,7 @@ export function CalendarDayDetailLayers({
           {...(onValueChanged === undefined ? {} : { onValueChanged })}
           // 发布时刻：存完让宿主重读这一天——不然详情换了、列表那一行还是旧时刻（写对了读不回来）。
           releaseTimeClient={releaseTimeClient ?? macroEconomicCalendarClient}
+          interpretationClient={interpretationClient ?? macroEconomicCalendarClient}
           {...(onValueChanged === undefined ? {} : { onReleaseTimeChanged: onValueChanged })}
           // 名义规模只在**详情**里（用户 2026-11-26）；认这一行用**事件自己的事件码**，不是 id：
           // 同一天只有一条到期事件，`eventNameKey` 就是它。
