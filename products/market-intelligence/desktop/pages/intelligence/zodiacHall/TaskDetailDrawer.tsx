@@ -67,10 +67,17 @@ export function TaskDetailDrawer(props: Readonly<{
    * 挂 body + fixed 会盖住左侧主导航与顶部工具栏——用户 2026-12-12：抽屉要和殿同级同位。
    * 找不到容器（单测/嵌入）时才退回 body。
    */
-  // 挂进殿所在的同一块「内容区」容器：绝对定位就在内容区里，不会盖左导航/顶部工具栏。
+  /**
+   * 挂载点（用户 2026-12-12 第三次纠正后定）：
+   * 挂成殿的**子节点**——殿所在的 inline 抽屉会把「兄弟」全部置为 inert，
+   * 挂在外面就成了看得见点不动（点遮罩与 ✕ 都没反应）。挂进殿自己的子树，交互才有效；
+   * 位置靠 `inset: 0` 落在殿的同一块区域里，层级比殿的内容高一档。
+   */
   const host = typeof document === 'undefined'
     ? null
-    : document.querySelector('.mi-analysis-dashboard-layout__panes') ?? document.body
+    : document.querySelector('.mi-analysis-drawer')
+      ?? document.querySelector('[data-agent-hall]')?.closest('.mi-analysis-agent-workspace__hall')
+      ?? document.body
   return createPortal(
     <>
       {/* 遮罩：盖住内容区（不盖左导航与顶部工具栏），点它关闭；Esc 由 keydown 处理。 */}

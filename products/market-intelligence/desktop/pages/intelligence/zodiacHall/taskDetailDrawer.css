@@ -2,14 +2,10 @@
 /* 详情抽屉（用户 2026-12-12）：页面级的另一个抽屉，portal 挂在 body 上，不属于殿的 DOM 子树。
    骨架只含：22px 真头像（带色环）+ 标题 + 右上关闭 + 空内容槽。 */
 .zodiac-task-detail {
-  /* 与殿同一个容器里的绝对定位：只占内容区，不碰左导航与顶部工具栏。 */
+  /* 挂在殿自己的子树里：铺满殿这一块区域，层级压过殿的内容（同区域内更高一档）。 */
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: min(var(--mi-drawer-width, 520px), 100%);
-  /* 层级必须**高于殿**（殿用的是 base + slot*2 + 1），否则会被殿压住。 */
-  z-index: calc(var(--mi-layer-base, 994) + 40);
+  inset: 0;
+  z-index: 6;
   display: flex;
   flex-direction: column;
   /* 详情是窄抽屉：固定 420，不随视口变宽（用户 2026-12-12：太大了、还压到工具栏）。 */
