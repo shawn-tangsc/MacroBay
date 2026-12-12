@@ -548,3 +548,37 @@ describe('卡面绘图区：持仓走势图（曲线 / 时间刻度 / 图名）�
     expect(css).not.toContain("content: '›'")
   })
 })
+
+/**
+ * 卡面「只剩上半截、字全是定稿样例」这类事故的结构守卫（用户 2026-12-12）。
+ *
+ * 三个可核的点，缺一个就会重演「看起来有数、其实是美术层里的样例值」：
+ * 1. 写值真的跑过（`data-cockpit-applied=1`）且没有坏步骤（`data-cockpit-apply-failed`）；
+ * 2. 持仓走势图与价位尺**都画出来了**（`#lsChart` 有曲线、`#bandB` 有孩子）；
+ * 3. 有实时数据时，读数必须已经不是美术层里那组样例值（+0.45% / $5.28B）。
+ */
+describe('卡面完整渲染：写值跑过、图与尺都在、读数不是样例值', () => {
+  it('有宿主数据时：applied=1、无 failed、曲线与价位尺都在、读数不是定稿样例', async () => {
+    const host = await mount({ positioning, funding, liquidation, quote: { price: 45_900 } })
+    const card = host.querySelector('.mi-cockpit-card')!
+    expect(card.getAttribute('data-cockpit-applied'), '写值没跑').toBe('1')
+    expect(card.getAttribute('data-cockpit-apply-failed'), '有步骤坏了').toBeNull()
+    const art = host.querySelector('.mi-cockpit-card__artwork')!
+    expect(art.querySelector('[data-cockpit-oi-curve]'), '持仓走势图没画').not.toBeNull()
+    expect(art.querySelector('[data-cockpit-oi-time]'), '走势图时间刻度没画').not.toBeNull()
+    expect(art.querySelector('[data-cockpit-oi-title]'), '走势图图名没画').not.toBeNull()
+    expect((art.querySelector('#bandB')?.children.length ?? 0) > 0, '价位尺没画').toBe(true)
+    // 定稿样例值是 +0.45% / $5.28B：写值真跑过就不可能还留着它们。
+    expect(shown(host, 'lv1')).not.toBe('+0.45%')
+    expect(shown(host, 'rv1')).not.toBe('$5.28B')
+  })
+
+  it('没有一点数据时（定稿兜底）：同样要画曲线与价位尺，并标记 applied', async () => {
+    const host = await mount({})
+    const card = host.querySelector('.mi-cockpit-card')!
+    expect(card.getAttribute('data-cockpit-applied')).toBe('1')
+    const art = host.querySelector('.mi-cockpit-card__artwork')!
+    expect(art.querySelector('[data-cockpit-oi-curve]'), '兜底态没有曲线').not.toBeNull()
+    expect((art.querySelector('#bandB')?.children.length ?? 0) > 0, '兜底态没有价位尺').toBe(true)
+  })
+})
