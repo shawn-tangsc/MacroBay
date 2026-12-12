@@ -102,6 +102,8 @@ export async function dispatchParallel(input: Readonly<{
 export async function capturePostOutline(input: Readonly<{
   requestKey: string
   askOutline: () => Promise<string | undefined>
+  /** 问的是谁（诊断用，不参与判断）。 */
+  askTarget?: string
   board?: Readonly<{ setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void }>
   /** 工作流自己攒的步骤时间线（中文名取自 POST_STEP_LABELS）。 */
   timeline?: readonly Readonly<{ at: number; step: string; ms: number; outcome: string }>[]
@@ -112,11 +114,14 @@ export async function capturePostOutline(input: Readonly<{
   log: (event: string, fields: Record<string, unknown>) => void
 }>): Promise<void> {
   let text: string | undefined
+  const askBegin = Date.now()
   try {
     text = await input.askOutline()
   } catch {
     text = undefined
   }
+  // 诊断（2026-12-13）：只知道超时不知道卡在哪——把谁、多久、回来多长记下来。
+  input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-ask', target: input.askTarget ?? 'unknown', ms: Date.now() - askBegin, chars: text?.length ?? 0, outcome: text === undefined ? 'failed' : 'ok' })
   // 自证入口（2026-12-12 用户问「数据为什么都没有」）：这一格要么有值、要么说清为什么空。
   const empty = (reason: string): void => {
     input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-empty', outcome: 'failed', reason })

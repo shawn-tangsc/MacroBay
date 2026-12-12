@@ -393,7 +393,6 @@ export function createPostWorkflow(input: Readonly<{
       maxAttempts: pollMaxAttempts,
       ...(selfPublish ? { mode: 'publish' as const } : {}),
       ...(selfPublish ? { onReviewPassed: async () => {
-        // 2026-12-12 用户定（A）：凭据拆掉——工作流只记账，PASS:ok 是留痕不是钥匙。
         log('ask-bot-post-step', { requestKey: context.requestKey, step: 'publish-reviewed' })
       } } : {}),
       extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
@@ -406,6 +405,9 @@ export function createPostWorkflow(input: Readonly<{
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })
       }) }
     })
+    // 留痕先问（拿到定稿就问答，不等发布），写库推迟到版本行建好之后。
+    let pendingTraces: Record<string, unknown> | undefined
+    await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { let text; for (let i = 0; i < 2 && text === undefined; i += 1) { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); if (raced.ok && raced.value.status === 'ok') text = raced.value.text } return text }, askTarget: '巳蛇 · 新闻编辑部', board: { setVersionTraces: (_postId: string, _version: number, traces: Record<string, unknown>) => { pendingTraces = traces } }, timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, log })
     groupConclusion = fetched.conclusion ?? groupConclusion
     lastChatLine = fetched.chat.at(-1)?.lines.at(-1) ?? lastChatLine
     if (fetched.publishFailure !== undefined) {
@@ -418,14 +420,14 @@ export function createPostWorkflow(input: Readonly<{
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
-        await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); return raced.ok && raced.value.status === 'ok' ? raced.value.text : undefined }, ...(input.board === undefined ? {} : { board: input.board }), timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, log })
+      if (pendingTraces !== undefined) input.board?.setVersionTraces?.(context.requestKey, 1, pendingTraces)
       input.board?.setVersionTraces?.(context.requestKey, 1, {
         ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
         groupReview: fetched.review, ...fetched.cardTraces
       })
       writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at, step: 'final' })
-      logCost(); stopWatchdog()
+    logCost(); stopWatchdog()
       return
     }
     if (selfPublish && fetched.published !== true) {
@@ -517,7 +519,7 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
-    await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); return raced.ok && raced.value.status === 'ok' ? raced.value.text : undefined }, ...(input.board === undefined ? {} : { board: input.board }), timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, log })
+    if (pendingTraces !== undefined) input.board?.setVersionTraces?.(context.requestKey, 1, pendingTraces)
     logCost(); stopWatchdog()
   }
 }
