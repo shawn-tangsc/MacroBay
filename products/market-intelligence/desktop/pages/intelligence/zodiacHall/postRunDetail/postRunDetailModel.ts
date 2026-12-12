@@ -1,0 +1,286 @@
+import { shortOrderId } from '../../../../../contracts/shortOrderId'
+import type { PostRunSource } from '../../../../../contracts/postRunSource'
+import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
+
+/**
+ * 抽屉的**数据模型**（2026-12-12）：把「殿里的这一单」（`mi_work_log`）与「帖子库里的这一单」
+ * （`publish-board.sqlite`）合成一屏要画的东西。这里只搬运与取缺，不写句子、不排版。
+ *
+ * **「未记录」有两种，必须分开**（用户 2026-12-12 定）：
+ * - `field`：库里没有这个字段（谁也补不出来）；
+ * - `run`：字段在、这一单没记（这一单确实没有，不是丢数据）。
+ * 两者都不许省略不画——省略会让「这单没有」和「我们没画」变成一件事。
+ */
+export type MissingKind = 'field' | 'run'
+
+export type Value<T> =
+  | Readonly<{ state: 'recorded'; value: T }>
+  | Readonly<{ state: 'missing'; missing: MissingKind }>
+
+const MISSING_FIELD: Value<never> = Object.freeze({ state: 'missing', missing: 'field' })
+const MISSING_RUN: Value<never> = Object.freeze({ state: 'missing', missing: 'run' })
+
+export function missingField(): Value<never> { return MISSING_FIELD }
+export function missingRun(): Value<never> { return MISSING_RUN }
+
+/** 列在、值为空 → `run`；没有这一列 → `field`。 */
+function textValue(raw: string | null | undefined, whenAbsent: MissingKind): Value<string> {
+  const value = (raw ?? '').trim()
+  if (value !== '') return { state: 'recorded', value }
+  return whenAbsent === 'field' ? missingField() : missingRun()
+}
+
+export type Reading = Readonly<{ metric: string; value: string; unit: string; at: string; source: string }>
+export type ChainStep = Readonly<{ n: number; step: string; text: string }>
+export type Outline = Readonly<{
+  chainSteps: readonly ChainStep[]
+  beats: Readonly<{ luo: number; duan: number; shou: number }> | null
+  segments: Readonly<Record<string, readonly [number, number]>> | null
+}>
+export type TimelineRow = Readonly<{
+  at: string | null
+  who: string
+  what: string
+  result: string | null
+  ms: string | null
+}>
+export type PostRunOutcome = 'ok' | 'fail' | 'run' | 'partial'
+export type SendState = 'sent' | 'failed' | 'unconfirmed' | 'nochannel' | 'none'
+export type PhoneState = 'ok' | 'unconfirmed' | 'none'
+
+export type PostRunDetail = Readonly<{
+  requestKey: string
+  shortNo: string
+  outcome: PostRunOutcome
+  send: SendState
+  phone: PhoneState
+  post: Readonly<{ title: string; text: string }> | null
+  publisherKey: string
+  groupName: Value<string>
+  timeline: readonly TimelineRow[]
+  prep: Readonly<{
+    material: Value<string>
+    question: Value<string>
+    audience: Value<string>
+    conduction: Value<string>
+    readings: Value<readonly Reading[]>
+    money: Value<string>
+    layout: Value<string>
+    outline: Value<Outline>
+    candidates: Value<string>
+    brief: Value<string>
+    args: Value<string>
+    mood: Value<string>
+    identity: Value<string>
+  }>
+  products: Readonly<{
+    review: Value<Readonly<{ passed: boolean; conclusion: string | null }>>
+    quotes: Value<string>
+  }>
+  collab: Readonly<{ group: Value<string>; members: Value<string>; handover: Value<string> }>
+  deliver: Readonly<{
+    channel: Value<string>
+    at: Value<string>
+    idem: Value<string>
+    retry: Value<number>
+    messageId: Value<string>
+  }>
+  failure: Readonly<{
+    code: Value<string>
+    group: Value<string>
+    step: Value<string>
+    last: Value<string>
+  }> | null
+}>
+
+function objectOf(value: unknown): Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === 'object' ? value as Readonly<Record<string, unknown>> : {}
+}
+
+function stringOf(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function numberOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** 群里的行是「发言人 · 摘要」：按第一个 `·` 切。 */
+export function splitChatLine(line: string): Readonly<{ who: string; what: string }> {
+  const text = line.trim()
+  const at = text.indexOf('·')
+  if (at <= 0) return { who: '', what: text }
+  return { who: text.slice(0, at).trim(), what: text.slice(at + 1).trim() }
+}
+
+function timelineOf(source: PostRunSource | null): readonly TimelineRow[] {
+  const chat = source === null ? undefined : source.traces.groupChat
+  if (!Array.isArray(chat)) return []
+  const rows: TimelineRow[] = []
+  for (const entry of chat) {
+    const round = objectOf(entry)
+    const at = numberOf(round.at)
+    const lines = Array.isArray(round.lines) ? round.lines : []
+    for (const line of lines) {
+      if (typeof line !== 'string' || line.trim() === '') continue
+      const split = splitChatLine(line)
+      rows.push({ at: at === null ? null : new Date(at).toISOString(), who: split.who, what: split.what, result: null, ms: null })
+    }
+  }
+  // 原型：最多 6 行、不展开；取最后 6 条（读者关心最近走到哪）。
+  return rows.slice(-6)
+}
+
+function readingsOf(traces: Readonly<Record<string, unknown>>): Value<readonly Reading[]> {
+  if (!('readings' in traces)) return missingField()
+  const raw = traces.readings
+  if (!Array.isArray(raw)) return missingRun()
+  const readings: Reading[] = []
+  for (const entry of raw) {
+    const item = objectOf(entry)
+    const metric = stringOf(item.metric)
+    if (metric === '') continue
+    readings.push({
+      metric,
+      value: stringOf(item.value),
+      unit: stringOf(item.unit),
+      at: stringOf(item.at),
+      source: stringOf(item.source)
+    })
+  }
+  return readings.length === 0 ? missingRun() : { state: 'recorded', value: readings }
+}
+
+function outlineOf(traces: Readonly<Record<string, unknown>>): Value<Outline> {
+  if (!('chainSteps' in traces) && !('beats' in traces) && !('segments' in traces)) return missingField()
+  const steps: ChainStep[] = []
+  for (const entry of Array.isArray(traces.chainSteps) ? traces.chainSteps : []) {
+    const item = objectOf(entry)
+    const text = stringOf(item.text)
+    if (text === '') continue
+    steps.push({ n: numberOf(item.n) ?? steps.length + 1, step: stringOf(item.step), text })
+  }
+  if (steps.length === 0) return missingRun()
+  const beatsRaw = objectOf(traces.beats)
+  const luo = numberOf(beatsRaw.luo)
+  const duan = numberOf(beatsRaw.duan)
+  const shou = numberOf(beatsRaw.shou)
+  const segmentsRaw = objectOf(traces.segments)
+  const segments: Record<string, readonly [number, number]> = {}
+  for (const [key, value] of Object.entries(segmentsRaw)) {
+    if (!Array.isArray(value) || value.length !== 2) continue
+    const start = numberOf(value[0])
+    const end = numberOf(value[1])
+    if (start === null || end === null) continue
+    segments[key] = [start, end]
+  }
+  return {
+    state: 'recorded',
+    value: {
+      chainSteps: steps,
+      beats: luo === null || duan === null || shou === null ? null : { luo, duan, shou },
+      segments: Object.keys(segments).length === 0 ? null : segments
+    }
+  }
+}
+
+function reviewOf(traces: Readonly<Record<string, unknown>>): PostRunDetail['products']['review'] {
+  if (!('groupReview' in traces)) return missingField()
+  const raw = objectOf(traces.groupReview)
+  if (raw.passed === undefined) return missingRun()
+  const conclusion = stringOf(raw.conclusion)
+  return { state: 'recorded', value: { passed: raw.passed === true, conclusion: conclusion === '' ? null : conclusion } }
+}
+
+/** 投递四值：`sent`／`failed`／其他算「结果不明」；一次都没试过＝`none`。 */
+function sendStateOf(source: PostRunSource | null): SendState {
+  const last = source?.attempts.at(-1)
+  if (last === undefined) return 'none'
+  if (last.result === 'sent') return 'sent'
+  if (last.result === 'failed') return 'failed'
+  return 'unconfirmed'
+}
+
+function phoneStateOf(send: SendState): PhoneState {
+  if (send === 'sent') return 'ok'
+  if (send === 'unconfirmed') return 'unconfirmed'
+  return 'none'
+}
+
+function outcomeOf(detail: WorkLogDetail, send: SendState): PostRunOutcome {
+  const last = detail.items.at(-1)
+  if (last === undefined) return 'run'
+  if (last.status === 'running' || last.status === 'queued') return 'run'
+  if (last.status === 'failed' || last.status === 'refused' || last.status === 'abandoned') return 'fail'
+  return send === 'sent' ? 'ok' : 'partial'
+}
+
+/**
+ * 合成本屏的数据。`source` 为 null（帖库没有这一单 / 读不到）时正文与投递几项画「缺字段」，
+ * 其余照常从殿行取——**不许整屏换成一句「没有数据」**。
+ */
+export function buildPostRunDetail(detail: WorkLogDetail, source: PostRunSource | null): PostRunDetail {
+  const requestKey = detail.workKey.startsWith('askbot:') ? detail.workKey.slice('askbot:'.length) : detail.workKey
+  const post = source?.post ?? null
+  const traces = source?.traces ?? {}
+  const send = sendStateOf(source)
+  const lastAttempt = source?.attempts.at(-1)
+  const postText = post?.version.bodyText ?? ''
+  const groupName = textValue(post?.groupName, 'run')
+  const lastItem = detail.items.at(-1)
+  const material = objectOf(traces.material)
+  const audience = objectOf(traces.audience)
+  const conduction = objectOf(traces.conduction)
+  const emotion = objectOf(traces.emotion)
+  const outcome = outcomeOf(detail, send)
+  const attemptAt = lastAttempt === undefined ? '' : new Date(lastAttempt.at).toISOString()
+  return Object.freeze({
+    requestKey,
+    shortNo: shortOrderId(requestKey),
+    outcome,
+    send,
+    phone: phoneStateOf(send),
+    post: post === null || postText.trim() === '' ? null : { title: post.version.title, text: postText },
+    publisherKey: stringOf(post?.version.writer) !== '' ? stringOf(post?.version.writer) : (lastItem?.actorKey ?? 'zodiac-snake'),
+    groupName,
+    timeline: timelineOf(source),
+    prep: {
+      material: textValue([stringOf(material.title), stringOf(material.source)].filter((part) => part !== '').join(' · '), 'run'),
+      question: textValue(stringOf(traces.question), 'run'),
+      audience: textValue([stringOf(audience.circle), stringOf(audience.ticker)].filter((part) => part !== '').join(' · '), 'run'),
+      conduction: textValue([stringOf(conduction.kind), stringOf(conduction.basis)].filter((part) => part !== '').join(' · '), 'run'),
+      readings: readingsOf(traces),
+      money: textValue(stringOf(traces.moneyAnswer), 'run'),
+      layout: textValue(stringOf(traces.layout), 'run'),
+      outline: outlineOf(traces),
+      // 这四项今天卡里是自由文本、没法按行拆（硬拆＝替它编）：库里没有 → 缺字段。
+      candidates: missingField(),
+      brief: missingField(),
+      args: missingField(),
+      mood: textValue([stringOf(emotion.reader), stringOf(emotion.author)].filter((part) => part !== '').join(' · '), 'field'),
+      identity: textValue(post?.version.personaText, 'run')
+    },
+    products: {
+      review: reviewOf(traces),
+      // 各棒原文今天没落库（群里只存 ≤50 字摘要），不拿摘要冒充原文。
+      quotes: missingField()
+    },
+    collab: { group: groupName, members: missingField(), handover: missingField() },
+    deliver: {
+      channel: textValue(lastAttempt?.channelId, 'run'),
+      at: textValue(attemptAt, 'run'),
+      idem: post === null ? missingRun() : { state: 'recorded' as const, value: `v${post.version.version}` },
+      retry: source === null ? missingRun() : { state: 'recorded' as const, value: Math.max(0, source.attempts.length - 1) },
+      messageId: textValue(lastAttempt?.externalMessageId, 'run')
+    },
+    failure: outcome !== 'fail' || lastItem === undefined
+      ? null
+      : {
+        // 原因码与「最后一步」今天没落库：缺字段，不猜。
+        code: missingField(),
+        group: groupName,
+        step: missingField(),
+        last: textValue(stringOf((lastItem.detailRef as Record<string, unknown> | undefined)?.summary), 'run')
+      }
+  })
+}

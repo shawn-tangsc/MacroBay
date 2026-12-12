@@ -1,0 +1,156 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { ToastHost } from '@platform/ui/components/toast'
+
+import type { PostRunSource } from '../../../../../contracts/postRunSource'
+import type { WorkLogDetail, WorkLogListItem } from '../../../../../service/intelligence/store/workLogStore'
+import { resolveProductTextKey } from '../../../../shared/i18n/productTextKey'
+import { buildPostRunDetail } from './postRunDetailModel'
+import { PostRunDetailBody } from './PostRunDetailBody'
+
+/**
+ * 发稿单抽屉内容的判据（2026-12-12）：
+ * - 数据：真读口→正文/投递/开工前 7 项；读不到→「未记录」但其余照画；
+ * - 版式：正文在最上、状态条一行、时间线 ≤6 行、四组默认收起、失败态多第五组；
+ * - 演示：顶上一行「演示数据」，四态可切。
+ */
+const t = (key: string): string => resolveProductTextKey('zh-CN', key)
+
+const item = (status: WorkLogListItem['status']): WorkLogListItem => ({
+  seq: 1,
+  workKey: 'askbot:run-1',
+  revision: 1,
+  actorKey: 'zodiac-snake',
+  moduleId: null,
+  eventKind: 'post-run',
+  status,
+  titleKey: 'title.key',
+  titleParams: {},
+  occurredAt: '2026-12-12T06:35:00.000Z',
+  recordedAt: '2026-12-12T06:35:00.000Z',
+  bodyState: 'ok',
+  detailRef: {}
+} as unknown as WorkLogListItem)
+
+const detailOf = (status: WorkLogListItem['status']): WorkLogDetail => ({
+  workKey: 'askbot:run-1',
+  items: [item(status)],
+  bodyState: 'ok'
+})
+
+const source: PostRunSource = {
+  post: {
+    postId: 'p1',
+    groupName: '巳蛇·新闻编辑模块',
+    groupFallback: 0,
+    state: 'published',
+    boardState: 'sent',
+    currentVersion: 1,
+    version: { version: 1, title: '银行宕机那天，钱没跑', bodyText: '正文全文', contentHash: 'h', writer: 'zodiac-snake', writerFallback: 0 },
+    evidence: []
+  },
+  traces: {
+    material: { title: '渣打宕机', source: 'Reuters' },
+    question: '钱会往哪跑？',
+    audience: { circle: '持币人', ticker: 'BTC' },
+    conduction: { kind: '有', basis: '稳定币净流入' },
+    readings: [{ metric: 'BTC 现价', value: '87,040', unit: 'USD', at: '14:18', source: 'CoinDesk' }],
+    moneyAnswer: '不加仓',
+    layout: '五段',
+    chainSteps: [1, 2, 3, 4, 5, 6].map((n) => ({ n, step: `步${n}`, text: `第${n}句` })),
+    beats: { luo: 1, duan: 3, shou: 6 },
+    segments: { title: [0, 22] },
+    candidates: null,
+    brief: null,
+    arguments: null,
+    emotion: null
+  },
+  attempts: [{ postId: 'p1', version: 1, channelId: 'telegram', attemptNo: 1, result: 'sent', externalMessageId: 'tg-1', at: Date.UTC(2026, 11, 12, 6, 41) }]
+} as unknown as PostRunSource
+
+let root: Root | undefined
+let host: HTMLDivElement | undefined
+
+beforeEach(() => {
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(() => {
+  act(() => root?.unmount())
+  host?.remove()
+  root = undefined
+  host = undefined
+})
+
+function renderBody(props: Parameters<typeof PostRunDetailBody>[0]): HTMLDivElement {
+  act(() => root?.render(createElement(ToastHost, null, createElement(PostRunDetailBody, props))))
+  return host as HTMLDivElement
+}
+
+describe('发稿单抽屉内容：数据', () => {
+  it('真读口：正文、投递四值、开工前 7 项都画出来', () => {
+    const model = buildPostRunDetail(detailOf('succeeded'), source)
+    expect(model.post?.title).toBe('银行宕机那天，钱没跑')
+    expect(model.send).toBe('sent')
+    expect(model.phone).toBe('ok')
+    expect(model.prep.material.state === 'recorded' && model.prep.material.value).toBe('渣打宕机 · Reuters')
+    expect(model.prep.readings.state === 'recorded' && model.prep.readings.value[0]?.metric).toBe('BTC 现价')
+    expect(model.prep.outline.state === 'recorded' && model.prep.outline.value.chainSteps).toHaveLength(6)
+    expect(model.deliver.channel.state === 'recorded' && model.deliver.channel.value).toBe('telegram')
+  })
+
+  it('读不到这一单：正文缺席但别的照画，缺的记「缺字段」而不是编一个', () => {
+    const model = buildPostRunDetail(detailOf('succeeded'), null)
+    expect(model.post).toBeNull()
+    expect(model.prep.material.state).toBe('missing')
+    expect(model.prep.candidates.state).toBe('missing')
+    expect(model.prep.candidates.state === 'missing' && model.prep.candidates.missing).toBe('field')
+    expect(model.products.quotes.state === 'missing' && model.products.quotes.missing).toBe('field')
+  })
+
+  it('还在跑 / 失败：结论与失败组跟着变', () => {
+    expect(buildPostRunDetail(detailOf('running'), null).outcome).toBe('run')
+    const failed = buildPostRunDetail(detailOf('failed'), source)
+    expect(failed.outcome).toBe('fail')
+    expect(failed.failure).not.toBeNull()
+    expect(failed.failure?.code.state).toBe('missing')
+  })
+})
+
+describe('发稿单抽屉内容：版式', () => {
+  it('演示态：标出「演示数据」，四态可切，成功态没有第五组', () => {
+    const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
+    expect(el.querySelector('.post-run__demo')?.textContent).toBe('演示数据')
+    expect(el.querySelectorAll('.post-run__demo-pick').length).toBe(5)
+    expect(el.querySelector('.post-run__post-title')?.textContent).toBe('银行宕机那天，钱没跑')
+    expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿成功')
+    expect(el.querySelectorAll('.post-run__tl-row').length).toBe(6)
+    const all = el.textContent ?? ''
+    expect(all).toContain('开工前')
+    expect(all).toContain('产物')
+    expect(all).toContain('群与协作')
+    expect(all).toContain('发布与投递')
+    expect(all).not.toContain('失败四件')
+  })
+
+  it('失败态多第五组「失败四件」', () => {
+    const el = renderBody({ detail: detailOf('failed'), resolveText: t, demo: 'fail' })
+    expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿未成')
+    const all = el.textContent ?? ''
+    expect(all).toContain('失败四件')
+    expect(all).toContain('审稿不过')
+  })
+
+  it('进行中：不能是「已发送」，按钮禁用', () => {
+    const el = renderBody({ detail: detailOf('running'), resolveText: t, demo: 'run' })
+    const send = el.querySelector<HTMLButtonElement>('.post-run__send')
+    expect(send?.textContent).toBe('未发送')
+    expect(send?.disabled).toBe(true)
+  })
+})

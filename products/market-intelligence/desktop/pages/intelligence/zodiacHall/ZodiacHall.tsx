@@ -11,14 +11,14 @@ import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelli
 import type { WorkLogFeedState } from '../../../features/zodiac-hall/workLogFeed'
 import { compareByOccurrence } from '../../../features/zodiac-hall/workLogFeed'
 import { workLogActors } from '../../../../contracts/workLogActors'
-import { zodiacActorKeys } from '../../../../contracts/workLog'
 import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
 import { broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageDetail, HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
-import { detailKindOf, registerZodiacHallDetailContent, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
+import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
+import './zodiacHallDetailDefaults'
 import { actorRingStyleOf } from './zodiacHallActorColors'
 import './zodiacHall.css'
 
@@ -139,25 +139,6 @@ function toneOf(status: WorkLogListItem['status']): 'ok' | 'info' | 'muted' | 'w
   return 'muted'
 }
 
-/** 抽屉里只给读者看「可见且两语都解析得出」的格子（契约里 `visible` + `labelKeys`）。 */
-function visibleFieldPairs(detail: WorkLogDetail, resolveText: ZodiacHallProps['resolveText']): readonly Readonly<{ label: string; value: string }>[] {
-  const latest = detail.items.at(-1)
-  if (latest === undefined) return []
-  const declaration = workLogActors.find((actor) => actor.actorKey === latest.actorKey)
-  if (declaration === undefined) return []
-  const payload = latest.detailRef
-  const pairs: Array<Readonly<{ label: string; value: string }>> = []
-  for (const field of declaration.payload.fields) {
-    if (field.visible !== true || field.labelKeys === undefined) continue
-    const raw = (payload as Record<string, unknown>)[field.name]
-    if (raw === undefined || raw === null || raw === '') continue
-    const labelKey = field.labelKeys[0]
-    if (labelKey === undefined) continue
-    pairs.push({ label: resolveText(labelKey), value: String(raw) })
-  }
-  return pairs
-}
-
 /** 五档都要有一句读者能看见的词（已放弃 / 已归档不是「待命」，混了就看不出来为什么不再派）。 */
 const memberStatusKey = (status: OxDivisionMemberStatus): string =>
   status === 'working' ? HALL_TEXT_KEYS.oxDivisionStatusWorking
@@ -214,24 +195,6 @@ function ZodiacHallDetailShell(input: Readonly<{
       <p className="zodiac-hall__drawer-source">{detail.workKey}{latest === undefined ? '' : ` · #${String(latest.seq)}`}</p>
     </aside>
   )
-}
-
-/**
- * 默认的「记录内容」实现：mi_work_log 的 `payload.fields`（visible + 两语可解析）。
- * 按 12 个 actorKey 各自注册同一份实现——它读的是 workLogActors 里的字段定义，不在壳里硬编任何模块字段。
- * 其它任务类型各自注册自己的渲染器；没有注册就显示空态。
- */
-for (const actorKey of zodiacActorKeys) {
-  registerZodiacHallDetailContent(actorKey, (detail, resolveText) => (
-    <dl className="zodiac-hall__fields">
-      {visibleFieldPairs(detail, resolveText).map((pair) => (
-        <div key={pair.label}>
-          <dt>{pair.label}</dt>
-          <dd>{pair.value}</dd>
-        </div>
-      ))}
-    </dl>
-  ))
 }
 
 /** 内部标识（work_key / 规则码）：读者做不了任何事——列表与正文不显示；详情「出处」只给 workKey。 */

@@ -1,0 +1,58 @@
+import { workLogActors } from '../../../../contracts/workLogActors'
+import { zodiacActorKeys } from '../../../../contracts/workLog'
+import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
+import { registerZodiacHallDetailContent } from './zodiacHallDetailRegistry'
+import { PostRunDetailBody } from './postRunDetail/PostRunDetailBody'
+
+/**
+ * 殿详情的**默认内容**（2026-12-12，从 `ZodiacHall.tsx` 抽出来）：它已顶在 500 行门禁上，
+ * 而 12 类的默认实现与发稿单的注册都只是「模块 → 渲染器」的登记，不参与外壳渲染。
+ *
+ * 顺序要紧：先给 12 类都登记默认实现（记录字段 `visible + labelKeys`），再把 `zodiac-snake`
+ * 覆盖成发稿单自己的内容槽——覆盖必须是最后一次登记。
+ */
+type Resolve = (key: string, params?: Record<string, string | number>) => string
+
+/** 抽屉里只给读者看「可见且两语都解析得出」的格子（契约里 `visible` + `labelKeys`）。 */
+export function visibleFieldPairs(detail: WorkLogDetail, resolveText: Resolve): readonly Readonly<{ label: string; value: string }>[] {
+  const latest = detail.items.at(-1)
+  if (latest === undefined) return []
+  const declaration = workLogActors.find((actor) => actor.actorKey === latest.actorKey)
+  if (declaration === undefined) return []
+  const payload = latest.detailRef
+  const pairs: Array<Readonly<{ label: string; value: string }>> = []
+  for (const field of declaration.payload.fields) {
+    if (field.visible !== true || field.labelKeys === undefined) continue
+    const raw = (payload as Record<string, unknown>)[field.name]
+    if (raw === undefined || raw === null || raw === '') continue
+    const labelKey = field.labelKeys[0]
+    if (labelKey === undefined) continue
+    pairs.push({ label: resolveText(labelKey), value: String(raw) })
+  }
+  return pairs
+}
+
+/**
+ * 默认的「记录内容」实现：mi_work_log 的 `payload.fields`（visible + 两语可解析）。
+ * 按 12 个 actorKey 各自注册同一份实现——不在壳里硬编任何模块字段；其它任务类型各自注册。
+ */
+for (const actorKey of zodiacActorKeys) {
+  registerZodiacHallDetailContent(actorKey, (detail, resolveText) => (
+    <dl className="zodiac-hall__fields">
+      {visibleFieldPairs(detail, resolveText).map((pair) => (
+        <div key={pair.label}>
+          <dt>{pair.label}</dt>
+          <dd>{pair.value}</dd>
+        </div>
+      ))}
+    </dl>
+  ))
+}
+
+/**
+ * 发稿单（巳蛇）的内容槽换成它自己的抽屉内容：正文／状态条／时间线／四个分组。
+ * 四个写手的产出按 actorKey 归并到主人，所以只注册 `zodiac-snake` 一个键。
+ */
+registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => (
+  <PostRunDetailBody detail={detail} resolveText={resolveText} />
+))

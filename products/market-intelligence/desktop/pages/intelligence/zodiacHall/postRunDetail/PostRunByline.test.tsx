@@ -87,7 +87,7 @@ describe('正文区头一行', () => {
   it('复制的是标题＋空行＋正文，并给一次「已复制」', async () => {
     const el = render()
     await act(async () => {
-      buttonOf(el, t('pages.intelligence.portal.dashboard.workLog.hall.postRun.copy')).click()
+      buttonOf(el, t('pages.intelligence.portal.dashboard.workLog.hall.postRun.action.copy')).click()
     })
     expect(writeText).toHaveBeenCalledWith('标题一行\n\n正文全文')
     expect(document.body.textContent).toContain('已复制')
@@ -97,7 +97,7 @@ describe('正文区头一行', () => {
     writeText.mockRejectedValueOnce(new Error('no clipboard'))
     const el = render()
     await act(async () => {
-      buttonOf(el, t('pages.intelligence.portal.dashboard.workLog.hall.postRun.copy')).click()
+      buttonOf(el, t('pages.intelligence.portal.dashboard.workLog.hall.postRun.action.copy')).click()
     })
     expect(document.body.textContent).toContain('复制失败')
   })

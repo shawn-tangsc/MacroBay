@@ -59,3 +59,112 @@
   border-radius: 4px;
   color: var(--muted);
 }
+
+/* 演示数据标注（用户 2026-12-12 要的那一行）：只在开发构建里出现。 */
+.post-run__demo {
+  margin: 0 0 8px;
+  padding: 2px 6px;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+}
+
+.post-run__post {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.post-run__post-title {
+  margin: 0;
+  font-size: var(--font-section);
+  font-weight: 600;
+}
+
+.post-run__post-body {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: var(--font-body);
+  color: var(--text);
+}
+
+.post-run__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: var(--font-meta);
+  color: var(--text-secondary);
+}
+
+.post-run__status[data-tone='bad'] { color: var(--muted-strong); }
+
+.post-run__dot { color: var(--muted); }
+
+.post-run__tl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.post-run__tl-row {
+  display: grid;
+  grid-template-columns: 44px 64px minmax(0, 1fr) auto 44px;
+  gap: 8px;
+  align-items: baseline;
+  padding: 2px 0;
+  font-size: var(--font-meta);
+  color: var(--text-secondary);
+}
+
+.post-run__tl-t,
+.post-run__tl-ms { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.post-run__tl-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.post-run__tl-empty { margin: 0 0 12px; font-size: var(--font-meta); color: var(--muted); }
+
+.post-run__rows { display: flex; flex-direction: column; gap: 6px; }
+
+.post-run__kv {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  font-size: var(--font-meta);
+}
+
+.post-run__k { color: var(--muted); }
+.post-run__v { color: var(--text); white-space: pre-wrap; }
+.post-run__muted { color: var(--muted); }
+
+.post-run__sub { display: flex; flex-direction: column; gap: 2px; font-size: var(--font-meta); }
+.post-run__sub-k { color: var(--muted); }
+.post-run__sub-v { display: flex; flex-direction: column; gap: 2px; color: var(--text); }
+.post-run__step { white-space: pre-wrap; }
+.post-run__step[data-turn='true'] { background: var(--surface-soft); border-radius: 3px; }
+
+/* 演示开关（只在开发构建里出现）：标出「演示数据」并把四态切成可点的小钮。 */
+.post-run__demo-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.post-run__demo-pick {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  cursor: pointer;
+}
+
+.post-run__demo-pick[data-active='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}

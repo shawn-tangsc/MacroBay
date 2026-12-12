@@ -86,15 +86,36 @@ export const workLogText = {
       cursorReset: '记录已清理，已重新载入',
       openDetail: '打开详情',
       postRun: {
-        copy: '复制帖子文本',
-        copied: '已复制',
-        copyFailed: '复制失败',
-        send: { sent: '已发送', pending: '未发送', unconfirmed: '结果不明' },
-        sendHint: { nochannel: '无可用频道', notyet: '还没走到投递' },
-        delivery: { title: '投递明细', channel: '频道', at: '时刻', phone: '手机', result: '结果', retry: '重发次数' },
+        title: '发稿详情',
+        no: '单号',
+        demo: '演示数据',
+        statusPhone: '手机',
+        outcome: { ok: '成稿成功', fail: '成稿未成', run: '进行中', partial: '成稿成功' },
+        send: { sent: '已发出', failed: '发送失败', unconfirmed: '无回执', nochannel: '无可用频道', none: '未投递' },
+        action: {
+          copy: '复制帖子文本', copied: '已复制', copyFailed: '复制失败',
+          sent: '已发送', pending: '未发送', unconfirmed: '结果不明',
+          sendHint: { nochannel: '无可用频道', notyet: '还没走到投递' },
+          delivery: { title: '投递明细', channel: '频道', at: '时刻', phone: '手机', result: '结果', retry: '重发次数' }
+        },
         phone: { ok: '已送达', unconfirmed: '结果不明', none: '未投递' },
+        timelineEmpty: '这一单还没有任何一棒的记录',
         unrecorded: '未记录',
-        unrecordedWhy: '库里没有这个字段'
+        unrecordedWhy: { field: '库里没有这个字段', run: '这一单没记' },
+        group: { prep: '开工前', products: '产物', collab: '群与协作', deliver: '发布与投递', fail: '失败四件' },
+        prep: {
+          material: '素材', question: '问题', audience: '受众与标的', conduction: '传导', readings: '关键读数',
+          money: '钱怎么办', layout: '版面', candidates: '候选', brief: '简报', args: '论证',
+          mood: '心情', identity: '身份', outline: '逻辑大纲'
+        },
+        outline: {
+          beat: '三拍', five: '五段', beatPointers: '落={luo} 断={duan} 收={shou}',
+          segment: { title: '标题', fact: '事实', angle: '观点', outlook: '预判', hook: '钩子' }
+        },
+        products: { review: '审稿', passed: '过', rejected: '不过', quotes: '引用原文' },
+        collab: { group: '群', members: '成员', handover: '交接' },
+        deliver: { channel: '频道', at: '时刻', idem: '幂等键', retry: '重发次数', messageId: '外部消息 id' },
+        fail: { code: '原因码', group: '群', step: '最后一步', last: '最后一句' }
       },
       stepQueued: '排队中',
       stepPreparing: '准备中',
@@ -221,15 +242,36 @@ export const workLogText = {
       cursorReset: 'Records were cleaned up; reloaded',
       openDetail: 'Open details',
       postRun: {
-        copy: 'Copy post text',
-        copied: 'Copied',
-        copyFailed: 'Copy failed',
-        send: { sent: 'Sent', pending: 'Not sent', unconfirmed: 'Unconfirmed' },
-        sendHint: { nochannel: 'No channel available', notyet: 'Not delivered yet' },
-        delivery: { title: 'Delivery', channel: 'Channel', at: 'At', phone: 'Phone', result: 'Result', retry: 'Retries' },
+        title: 'Post run',
+        no: 'Order',
+        demo: 'Demo data',
+        statusPhone: 'Phone',
+        outcome: { ok: 'Draft ready', fail: 'Draft failed', run: 'Running', partial: 'Draft ready' },
+        send: { sent: 'Sent', failed: 'Send failed', unconfirmed: 'No receipt', nochannel: 'No channel', none: 'Not sent' },
+        action: {
+          copy: 'Copy post text', copied: 'Copied', copyFailed: 'Copy failed',
+          sent: 'Sent', pending: 'Not sent', unconfirmed: 'Unconfirmed',
+          sendHint: { nochannel: 'No channel available', notyet: 'Not delivered yet' },
+          delivery: { title: 'Delivery', channel: 'Channel', at: 'At', phone: 'Phone', result: 'Result', retry: 'Retries' }
+        },
         phone: { ok: 'Delivered', unconfirmed: 'Unconfirmed', none: 'Not delivered' },
+        timelineEmpty: 'No step recorded for this run yet',
         unrecorded: 'Not recorded',
-        unrecordedWhy: 'The database has no such field'
+        unrecordedWhy: { field: 'The database has no such field', run: 'This run did not record it' },
+        group: { prep: 'Before work', products: 'Products', collab: 'Group', deliver: 'Delivery', fail: 'Failures' },
+        prep: {
+          material: 'Material', question: 'Question', audience: 'Audience', conduction: 'Transmission', readings: 'Readings',
+          money: 'Money plan', layout: 'Layout', candidates: 'Candidates', brief: 'Brief', args: 'Arguments',
+          mood: 'Mood', identity: 'Identity', outline: 'Outline'
+        },
+        outline: {
+          beat: 'Beats', five: 'Five parts', beatPointers: 'open={luo} turn={duan} close={shou}',
+          segment: { title: 'Title', fact: 'Fact', angle: 'View', outlook: 'Outlook', hook: 'Hook' }
+        },
+        products: { review: 'Review', passed: 'passed', rejected: 'rejected', quotes: 'Original texts' },
+        collab: { group: 'Group', members: 'Members', handover: 'Handover' },
+        deliver: { channel: 'Channel', at: 'At', idem: 'Idempotency key', retry: 'Retries', messageId: 'External message id' },
+        fail: { code: 'Reason code', group: 'Group', step: 'Last step', last: 'Last line' }
       },
       stepQueued: 'Queued',
       stepPreparing: 'Preparing',

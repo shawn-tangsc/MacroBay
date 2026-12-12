@@ -38,6 +38,8 @@ export type PostRunBylineProps = Readonly<{
   /** 这一单还在跑：投递还没走到，按钮禁用并说明「还没走到投递」。 */
   running: boolean
   deliver: Readonly<{ channel: string | null; atIso: string | null; retry: number | null }>
+  /** 抽屉壳已经有头像时传 false：同一屏两个头像＝重复画（界面设计 2026-12-12 裁定）。 */
+  showAvatar?: boolean
   resolveText: Resolve
   timeOf: (iso: string) => string
 }>
@@ -66,7 +68,7 @@ function DeliveryRow(input: Readonly<{
       <span className="post-run__delivery-k">{text(input.labelKey)}</span>
       <span className="post-run__delivery-v">
         {input.value === null
-          ? <span className="post-run__unrec" data-kind="field" title={text(POST_RUN_TEXT.unrecordedWhy)}>{text(POST_RUN_TEXT.unrecorded)}</span>
+          ? <span className="post-run__unrec" data-kind="field" title={text(POST_RUN_TEXT.unrecordedWhy.field)}>{text(POST_RUN_TEXT.unrecorded)}</span>
           : input.value}
       </span>
     </>
@@ -78,41 +80,41 @@ export function PostRunByline(props: PostRunBylineProps): ReactElement {
   const toast = useToast()
   const publisher = publisherOf(props.publisherKey)
   const disabled = props.running || props.send === 'none' || props.send === 'nochannel'
-  const hintKey = props.send === 'nochannel' ? POST_RUN_TEXT.sendHint.nochannel : POST_RUN_TEXT.sendHint.notyet
+  const hintKey = props.send === 'nochannel' ? POST_RUN_TEXT.action.sendHint.nochannel : POST_RUN_TEXT.action.sendHint.notyet
   const label = text(sendActionKey(props.send))
 
   async function copy(): Promise<void> {
     if (props.post === null) return
     try {
       await navigator.clipboard.writeText(`${props.post.title}\n\n${props.post.text}`)
-      toast.success({ titleKey: POST_RUN_TEXT.copied, resolveText: text })
+      toast.success({ titleKey: POST_RUN_TEXT.action.copied, resolveText: text })
     } catch {
-      toast.info({ titleKey: POST_RUN_TEXT.copyFailed, resolveText: text })
+      toast.info({ titleKey: POST_RUN_TEXT.action.copyFailed, resolveText: text })
     }
   }
 
   const delivery = (
     <div className="post-run__delivery">
-      <span className="post-run__delivery-title">{text(POST_RUN_TEXT.delivery.title)}</span>
-      <DeliveryRow labelKey={POST_RUN_TEXT.delivery.channel} value={props.deliver.channel} resolveText={text} />
-      <DeliveryRow labelKey={POST_RUN_TEXT.delivery.at} value={props.deliver.atIso === null ? null : props.timeOf(props.deliver.atIso)} resolveText={text} />
-      <DeliveryRow labelKey={POST_RUN_TEXT.delivery.phone} value={text(POST_RUN_TEXT.phone[props.phone])} resolveText={text} />
-      <DeliveryRow labelKey={POST_RUN_TEXT.delivery.result} value={label} resolveText={text} />
-      <DeliveryRow labelKey={POST_RUN_TEXT.delivery.retry} value={props.deliver.retry === null ? null : String(props.deliver.retry)} resolveText={text} />
+      <span className="post-run__delivery-title">{text(POST_RUN_TEXT.action.delivery.title)}</span>
+      <DeliveryRow labelKey={POST_RUN_TEXT.action.delivery.channel} value={props.deliver.channel} resolveText={text} />
+      <DeliveryRow labelKey={POST_RUN_TEXT.action.delivery.at} value={props.deliver.atIso === null ? null : props.timeOf(props.deliver.atIso)} resolveText={text} />
+      <DeliveryRow labelKey={POST_RUN_TEXT.action.delivery.phone} value={text(POST_RUN_TEXT.phone[props.phone])} resolveText={text} />
+      <DeliveryRow labelKey={POST_RUN_TEXT.action.delivery.result} value={label} resolveText={text} />
+      <DeliveryRow labelKey={POST_RUN_TEXT.action.delivery.retry} value={props.deliver.retry === null ? null : String(props.deliver.retry)} resolveText={text} />
     </div>
   )
 
   return (
     <div className="post-run__byline">
-      {publisher.avatar === undefined
-        ? null
-        : <img className="post-run__avatar" src={publisher.avatar} alt="" width={22} height={22} />}
+      {props.showAvatar !== false && publisher.avatar !== undefined
+        ? <img className="post-run__avatar" src={publisher.avatar} alt="" width={22} height={22} />
+        : null}
       <span className="post-run__byline-name">{publisher.name}</span>
       <span className="post-run__byline-actions">
         <IconButton
           icon={Copy}
           size="sm"
-          ariaLabelKey={POST_RUN_TEXT.copy}
+          ariaLabelKey={POST_RUN_TEXT.action.copy}
           resolveText={text}
           disabled={props.post === null}
           onSelect={() => { void copy() }}
