@@ -1,0 +1,86 @@
+/**
+ * 「测试群能力」的自测链（2026-12-12，用户要的最小版）：
+ *
+ * 自动建群 → 串行点名（一次只 @ 一个）→ 等被 @ 的人开口 → 再点下一个 → 报告结果。
+ *
+ * 规矩：
+ * 1. **串行**：任何时刻只有一个人被点名（用户 2026-12-12：一次 @ 一片会同时开跑、谁都跑不成）。
+ * 2. **不 mock**：建群 / 发消息 / 读进度都走真实宿主端点（`createHostRoomClient`）。
+ * 3. **必出结果**：超时就报「卡在第几步、卡在谁」，不许一直转。
+ * 4. 只建群，不散群——自测群留着，读者自己决定删不删。
+ */
+import type { HostRoomClient } from './bypassEmbedHostRooms'
+
+export type GroupSelfTestStep = 'create-room' | 'call-first' | 'wait-first' | 'call-second' | 'wait-second' | 'done'
+
+export type GroupSelfTestResult = Readonly<{
+  ok: boolean
+  /** 卡住/完成时所在的那一步。 */
+  step: GroupSelfTestStep
+  /** 人话：成或卡在哪。 */
+  detail: string
+  seconds: number
+  roomName: string
+}>
+
+export type GroupSelfTestDeps = Readonly<{
+  client: HostRoomClient
+  /** 参与自测的两只（按顺序点名）。名字必须是**完整显示名**（@ 要写全名）。 */
+  members: () => Promise<readonly Readonly<{ id: string; name: string }>[]>
+  now?: () => number
+  sleep?: (ms: number) => Promise<void>
+  /** 单步等待上限；用户定的 60 秒是整条链的上限，这里按步分。 */
+  timeoutMs?: number
+  pollMs?: number
+}>
+
+export const SELF_TEST_TIMEOUT_MS = 60_000
+const DEFAULT_POLL_MS = 1_500
+
+const clockOf = (deps: GroupSelfTestDeps): (() => number) => deps.now ?? (() => Date.now())
+const sleepOf = (deps: GroupSelfTestDeps): ((ms: number) => Promise<void>) =>
+  deps.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+
+export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSelfTestResult> {
+  const now = clockOf(deps)
+  const sleep = sleepOf(deps)
+  const started = now()
+  const timeoutMs = deps.timeoutMs ?? SELF_TEST_TIMEOUT_MS
+  const pollMs = deps.pollMs ?? DEFAULT_POLL_MS
+  const elapsedSeconds = (): number => Math.round((now() - started) / 1000)
+
+  const members = await deps.members()
+  if (members.length < 2) {
+    return { ok: false, step: 'create-room', detail: '可用成员不足两只', seconds: elapsedSeconds(), roomName: '' }
+  }
+  const [first, second] = members
+
+  const roomName = `测试 · 二人接龙 · ${new Date(now()).toISOString().slice(11, 16)}`
+  const created = await deps.client.createRoom({ name: roomName, members: [first.id, second.id] })
+  if (!created.ok) {
+    return { ok: false, step: 'create-room', detail: `建群失败：${created.reason}`, seconds: elapsedSeconds(), roomName }
+  }
+  const roomId = created.value.roomId
+
+  const call = async (member: Readonly<{ id: string; name: string }>, label: string, step: GroupSelfTestStep): Promise<GroupSelfTestResult | null> => {
+    const posted = await deps.client.postMessage({ sessionId: roomId, text: `@${member.name} 请回复：${label}` })
+    if (!posted.ok) return { ok: false, step, detail: `点名失败：${posted.reason}`, seconds: elapsedSeconds(), roomName }
+    const deadline = now() + timeoutMs
+    while (now() < deadline) {
+      await sleep(pollMs)
+      const progress = await deps.client.progress(roomId)
+      if (!progress.ok) continue
+      const spoke = progress.value.some((entry) => entry.replies.length > 0)
+      if (spoke) return null
+    }
+    return { ok: false, step, detail: `卡在点名：${member.name} 一直没开口（${Math.round(timeoutMs / 1000)} 秒）`, seconds: elapsedSeconds(), roomName }
+  }
+
+  const firstFailure = await call(first, '编号 1', 'call-first')
+  if (firstFailure !== null) return { ...firstFailure, step: 'call-first' }
+
+  const secondFailure = await call(second, '编号 2', 'call-second')
+  if (secondFailure !== null) return { ...secondFailure, step: 'call-second' }
+
+  return { ok: true, step: 'done', detail: '通过', seconds: elapsedSeconds(), roomName }
+}
