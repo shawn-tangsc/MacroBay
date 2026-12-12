@@ -34,7 +34,7 @@ import type { NotificationCopyLanguage } from '../../i18n/notificationCopy'
 import { createNotificationCenterReader } from './notificationCenterRead'
 import type { PosterChannelCapability } from './notificationPosterEvidence'
 import { pruneNotificationRecords } from '../store/notificationRetention'
-import { findActiveDuplicate } from '../runtime/notificationDedupe'
+import { conditionWindowFor, findActiveDuplicate } from '../runtime/notificationDedupe'
 import { planNotificationSubmit } from './notificationSubmitPlan'
 import { countCriticalFactBypassesForCatalog } from './notificationBypassQualification'
 import { reportPersistFailure, traceSubmitFailure } from './notificationSubmitFailureTrace'
@@ -253,13 +253,12 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       return first.outcome
     }
 
-    // 合并目标要看窗口：`condition` 事件只在「最近一次更新还在窗口内」时合并，窗口外开新行。
-    const duplicateEntry = deps.catalog?.get(request.eventTypeId)
+    // 合并目标要看时间窗；报警不带窗（报警是状态，窗口会把一条没恢复的报警劈成两条）。
     const duplicate = findActiveDuplicate(
       state.records,
       first.incoming,
       now,
-      duplicateEntry?.dedupeUnit === 'condition' ? duplicateEntry.conditionWindowMs : undefined
+      conditionWindowFor(deps.catalog, request.eventTypeId)
     )
     const plan = duplicate ? planNotificationSubmit({ ...planInput, duplicate }) : first
     if (plan.kind === 'rejected') return plan.outcome

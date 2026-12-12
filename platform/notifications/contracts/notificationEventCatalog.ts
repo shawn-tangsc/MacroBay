@@ -132,6 +132,14 @@ export type NotificationEventCatalog = {
   has: (id: string) => boolean
   get: (id: string) => NotificationEventCatalogEntry | undefined
   list: () => readonly NotificationEventCatalogEntry[]
+  /**
+   * 这类事件是不是**报警**（＝某条恢复事件 `clears` 的目标）。
+   *
+   * 报警走遥信状态机：进入报一次、恢复清一次，所以**时间窗对报警不成立**——窗口只会把
+   * 一条长期没恢复的报警劈成两条，与「同一对象同一问题只有一条」直接打架（2026-12-12 产品口径）。
+   * 判据从声明里派生，不新增字段：`clears.eventTypeId` 的集合就是报警全集。
+   */
+  isAlarmTarget: (id: string) => boolean
 }
 
 export type NotificationEventDeclarationSource = {
@@ -279,10 +287,17 @@ export function createNotificationEventCatalog(input: {
     }
   }
 
+  // 报警全集＝所有被 `clears` 指向的事件 id。派生而不是另立字段：`clears` 已经是「谁清谁」的
+  // 唯一出处，再写一个 `isAlarm: true` 就是第二个出处，两边迟早漂。
+  const alarmTargetIds = new Set(
+    entries.map((entry) => entry.clears?.eventTypeId).filter((id): id is string => id !== undefined)
+  )
+
   return Object.freeze({
     has: (id: string) => byId.has(id),
     get: (id: string) => byId.get(id),
-    list: () => entries
+    list: () => entries,
+    isAlarmTarget: (id: string) => alarmTargetIds.has(id)
   })
 }
 
