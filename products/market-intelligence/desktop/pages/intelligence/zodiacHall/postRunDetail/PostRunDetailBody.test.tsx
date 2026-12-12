@@ -114,6 +114,27 @@ describe('发稿单抽屉内容：数据', () => {
     expect(model.products.quotes.state === 'missing' && model.products.quotes.missing).toBe('field')
   })
 
+  it('键在、值为 null：「这一单没记」（中性），不是「库里没这个字段」（琥珀）', () => {
+    const model = buildPostRunDetail(detailOf('succeeded'), source)
+    expect(model.prep.candidates.state === 'missing' && model.prep.candidates.missing).toBe('run')
+    expect(model.prep.brief.state === 'missing' && model.prep.brief.missing).toBe('run')
+    expect(model.prep.args.state === 'missing' && model.prep.args.missing).toBe('run')
+    expect(model.prep.mood.state === 'missing' && model.prep.mood.missing).toBe('run')
+    // 各棒原文没落库：键都不在 → 琥珀。
+    expect(model.products.quotes.state === 'missing' && model.products.quotes.missing).toBe('field')
+  })
+
+  it('论证数组能画成 ①…｜依据；内部频道码不上屏', () => {
+    const withArgs = {
+      ...source,
+      traces: { ...source.traces, arguments: [{ n: 1, text: '宕机期间 BTC 未跌', basis: '24h −0.4%' }] },
+      attempts: [{ postId: 'p1', version: 1, channelId: 'channel:enabled-targets', attemptNo: 1, result: 'sent', at: Date.UTC(2026, 11, 12, 6, 41) }]
+    } as unknown as PostRunSource
+    const model = buildPostRunDetail(detailOf('succeeded'), withArgs)
+    expect(model.prep.args.state === 'recorded' && model.prep.args.value).toContain('① 宕机期间 BTC 未跌')
+    expect(model.deliver.channel.state === 'missing').toBe(true)
+  })
+
   it('还在跑 / 失败：结论与失败组跟着变', () => {
     expect(buildPostRunDetail(detailOf('running'), null).outcome).toBe('run')
     const failed = buildPostRunDetail(detailOf('failed'), source)

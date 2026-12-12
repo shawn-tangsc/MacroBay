@@ -101,6 +101,13 @@ function stringOf(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+/** 键在、值为 null ＝ 这一单没记（中性）；键不在 ＝ 库里没这个字段（琥珀）。 */
+function keyState(traces: Readonly<Record<string, unknown>>, key: string): 'absent' | 'empty' | 'value' {
+  if (!(key in traces)) return 'absent'
+  const raw = traces[key]
+  return raw === null || raw === undefined ? 'empty' : 'value'
+}
+
 function numberOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -215,6 +222,45 @@ function outcomeOf(detail: WorkLogDetail, send: SendState): PostRunOutcome {
   return send === 'sent' ? 'ok' : 'partial'
 }
 
+/** 候选／简报：键在但为 null ＝ 这一单没记；自由文本原文照画（不硬拆）。 */
+function cardTextOf(traces: Readonly<Record<string, unknown>>, key: 'candidates' | 'brief'): Value<string> {
+  const state = keyState(traces, key)
+  if (state === 'absent') return missingField()
+  if (state === 'empty') return missingRun()
+  const raw = traces[key]
+  if (Array.isArray(raw)) {
+    const items = raw.map((entry) => stringOf(objectOf(entry).text)).filter((text) => text !== '')
+    return items.length === 0 ? missingRun() : { state: 'recorded', value: items.join(' · ') }
+  }
+  return textValue(stringOf(raw), 'run')
+}
+
+/** 论证：数组 → `① 一句｜依据`；键在但 null ＝ 这一单没记；键不在 ＝ 缺字段。 */
+function argsOf(traces: Readonly<Record<string, unknown>>): Value<string> {
+  const state = keyState(traces, 'arguments')
+  if (state === 'absent') return missingField()
+  if (state === 'empty') return missingRun()
+  const raw = traces.arguments
+  if (!Array.isArray(raw)) return missingRun()
+  const marks = ['①', '②', '③', '④', '⑤']
+  const items = raw.map((entry, index) => {
+    const item = objectOf(entry)
+    const text = stringOf(item.text)
+    if (text === '') return ''
+    const basis = stringOf(item.basis)
+    return `${marks[index] ?? `${index + 1}.`} ${text}${basis === '' ? '' : `｜${basis}`}`
+  }).filter((line) => line !== '')
+  return items.length === 0 ? missingRun() : { state: 'recorded', value: items.join('　') }
+}
+
+/** 频道：`channel:enabled-targets` 这类内部码不上屏；显示名没落库就按「这一单没记」。 */
+function channelOf(channelId: string | undefined): Value<string> {
+  const value = (channelId ?? '').trim()
+  if (value === '') return missingRun()
+  if (/^channel:/u.test(value)) return missingRun()
+  return { state: 'recorded', value }
+}
+
 /**
  * 合成本屏的数据。`source` 为 null（帖库没有这一单 / 读不到）时正文与投递几项画「缺字段」，
  * 其余照常从殿行取——**不许整屏换成一句「没有数据」**。
@@ -254,10 +300,12 @@ export function buildPostRunDetail(detail: WorkLogDetail, source: PostRunSource 
       layout: textValue(stringOf(traces.layout), 'run'),
       outline: outlineOf(traces),
       // 这四项今天卡里是自由文本、没法按行拆（硬拆＝替它编）：库里没有 → 缺字段。
-      candidates: missingField(),
-      brief: missingField(),
-      args: missingField(),
-      mood: textValue([stringOf(emotion.reader), stringOf(emotion.author)].filter((part) => part !== '').join(' · '), 'field'),
+      candidates: cardTextOf(traces, 'candidates'),
+      brief: cardTextOf(traces, 'brief'),
+      args: argsOf(traces),
+      mood: keyState(traces, 'emotion') === 'value'
+        ? textValue([stringOf(emotion.reader), stringOf(emotion.author)].filter((part) => part !== '').join(' · '), 'run')
+        : (keyState(traces, 'emotion') === 'empty' ? missingRun() : missingField()),
       identity: textValue(post?.version.personaText, 'run')
     },
     products: {
@@ -267,7 +315,7 @@ export function buildPostRunDetail(detail: WorkLogDetail, source: PostRunSource 
     },
     collab: { group: groupName, members: missingField(), handover: missingField() },
     deliver: {
-      channel: textValue(lastAttempt?.channelId, 'run'),
+      channel: channelOf(lastAttempt?.channelId),
       at: textValue(attemptAt, 'run'),
       idem: post === null ? missingRun() : { state: 'recorded' as const, value: `v${post.version.version}` },
       retry: source === null ? missingRun() : { state: 'recorded' as const, value: Math.max(0, source.attempts.length - 1) },
