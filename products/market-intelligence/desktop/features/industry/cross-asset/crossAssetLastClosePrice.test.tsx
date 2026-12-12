@@ -1,4 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
@@ -38,26 +40,37 @@ function snapshotOf(input: Readonly<{ quoteState: 'missing' | 'live'; quotePrice
   } as CrossAssetSnapshot
 }
 
-const formatTime = (value: string) => `T(${value})`
+const inUtc = (element: React.ReactElement) => renderToStaticMarkup(<ShellTimeZoneProvider timeZone="UTC">{element}</ShellTimeZoneProvider>)
 
 describe('最新格：实时报价缺席时回落到最近收盘，并标出那根收盘的时刻', () => {
   it('报价缺席：印最近收盘，并标注截止时刻', () => {
-    const html = renderToStaticMarkup(
-      <table><tbody><AssetStatusRow id="btc" snapshot={snapshotOf({ quoteState: 'missing' })} text={text} formatTime={formatTime} /></tbody></table>
+    const html = inUtc(
+      <table><tbody><AssetStatusRow id="btc" snapshot={snapshotOf({ quoteState: 'missing' })} text={text} /></tbody></table>
     )
     expect(html).toContain('data-asset-price="btc"')
     expect(html).not.toContain('>—<')
     expect(html).toContain('98654.30')
     expect(html).toContain('data-price-source="last-closed"')
-    expect(html).toContain('T(2026-12-12T06:25:00.000Z)')
+    // 与 analysisEnd（06:30Z）同一显示日：只写 HH:mm。
+    expect(html).toContain('最近收盘 06:25')
   })
 
   it('报价在：印报价，不出现收盘标注', () => {
-    const html = renderToStaticMarkup(
-      <table><tbody><AssetStatusRow id="btc" snapshot={snapshotOf({ quoteState: 'live', quotePrice: '98660.10' })} text={text} formatTime={formatTime} /></tbody></table>
+    const html = inUtc(
+      <table><tbody><AssetStatusRow id="btc" snapshot={snapshotOf({ quoteState: 'live', quotePrice: '98660.10' })} text={text} /></tbody></table>
     )
     expect(html).toContain('98660.10')
     expect(html).toContain('data-price-source="quote"')
     expect(html).not.toContain('data-price-source="last-closed"')
+  })
+
+  it('跨天：补上 MM-dd，否则昨天的收盘会被读成今天的', () => {
+    const snapshot = snapshotOf({ quoteState: 'missing' })
+    // 上一交易日收盘（11-30 23:05Z）：与 analysisEnd 不同显示日，必须带日期。
+    ;(snapshot.lastClosed as Record<string, unknown>).btc = { at: '2026-11-30T23:05:00.000Z', close: '98654.3' }
+    const html = inUtc(
+      <table><tbody><AssetStatusRow id="btc" snapshot={snapshot} text={text} /></tbody></table>
+    )
+    expect(html).toContain('最近收盘 11-30 23:05')
   })
 })

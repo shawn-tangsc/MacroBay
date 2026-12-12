@@ -288,7 +288,7 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
             {...(snapshotAsOfMs === undefined ? {} : { asOfMs: snapshotAsOfMs })} />
         : row.id === 'index'
             ? <IndexStatusRow key={row.id} snapshot={snapshot} text={text} formatTime={formatTime} />
-            : <AssetStatusRow key={row.id} id={row.id} snapshot={snapshot} text={text} formatTime={formatTime} />
+            : <AssetStatusRow key={row.id} id={row.id} snapshot={snapshot} text={text} />
   }
   // 关掉的格整行不画：不是 0，也不是「未接入」那种占位。
   // 来源不可用的行不再有「隐藏」开关（用户 2026-11-25）：它现在总有兜底可读，真被拒时也照实遮一行。

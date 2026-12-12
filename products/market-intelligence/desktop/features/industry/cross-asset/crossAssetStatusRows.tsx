@@ -5,6 +5,8 @@ import type { CrossAssetId, CrossAssetMetric, CrossAssetSnapshot } from '../../.
 import type { MacroMarketSnapshotReading } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import type { productText } from '../../../shared/i18n/productText'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { crossAssetRowSources, type CrossAssetRowSourceId } from './crossAssetRowSource'
 import { crossAssetSignedValue } from './crossAssetFormat'
 import { crossAssetTextKeys } from './crossAssetTextKeys'
@@ -199,25 +201,31 @@ export function PlannedStatusRow({ id, text }: { id: MacroDriverId; text: Text }
  * a day ahead — it was on 2026-10-15 (T10YIE 10-14, the yields 10-13).
  */
 
-export function AssetStatusRow({ id, snapshot, text, formatTime }: {
+export function AssetStatusRow({ id, snapshot, text }: {
   id: CrossAssetId
   snapshot?: CrossAssetSnapshot
   text: Text
-  /** 回落成「最近收盘」时，那一根收盘的时刻要按读者时区格式化后才上屏。 */
-  formatTime?: (value: string, precision: 'second' | 'minute') => string
 }): React.ReactElement {
   const resolveText = useProductTextKey()
+  const timeZone = useShellTimeZone()
   const price = priceCellOf(snapshot, id)
+  /**
+   * 「最近收盘」的时刻：同一显示日只写 `HH:mm`，跨日补 `MM-dd HH:mm`（界面设计 2026-12-12 签字）。
+   * 时刻口径与整窗一致——拿这张卡自己的 `analysisEnd` 当「今天」，不读宿主时钟，同一屏两次渲染不会变。
+   * 格式化走平台那一份 `formatShellClock`（时区、hourCycle、跨日补日期只在那里定一次）。
+   */
+  const asOf = snapshot !== undefined && Number.isFinite(Date.parse(snapshot.analysisEnd)) ? new Date(snapshot.analysisEnd) : new Date()
+  const lastCloseAt = price.source === 'last-closed' && price.at !== undefined ? formatShellClock(price.at, { timeZone, now: asOf }) : null
   return <tr data-status-row={id} data-connected="true" data-price-source={price.source}>
     <th scope="row"><RowName name={text.assets[id]} source={rowNameSource(id, text.assets[id], resolveText)}
       hint={<RowHint id={id} name={text.assets[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
     <td data-asset-price={id} data-price-source={price.source} data-last-closed-at={price.at}>
       {price.source === 'last-closed' ? livePriceText(price.text) : price.text}
-      {price.source === 'last-closed' && price.at !== undefined && formatTime !== undefined
-        ? <small className="mi-cross-asset__last-close" data-last-close-mark>
-            {fillLabelParams(resolveText(crossAssetTextKeys.lastCloseAsOf), { time: formatTime(price.at, 'minute') })}
-          </small>
-        : null}
+      {lastCloseAt === null
+        ? null
+        : <small className="mi-cross-asset__last-close" data-last-close-mark>
+            {fillLabelParams(resolveText(crossAssetTextKeys.lastCloseAsOf), { time: lastCloseAt })}
+          </small>}
     </td>
     <WindowCells id={id} metrics={assetMetrics(snapshot, id)} text={text} />
   </tr>
