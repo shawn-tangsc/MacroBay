@@ -55,6 +55,8 @@ export const POST_RUN_TEXT = Object.freeze({
     none: `${BASE}.phone.none`
   }),
   timelineEmpty: `${BASE}.timelineEmpty`,
+  /** 整单一条记录都没有时，内容区只说这一句（2026-12-12 用户）。 */
+  notReported: `${BASE}.notReported`,
   unrecorded: `${BASE}.unrecorded`,
   unrecordedWhy: Object.freeze({ field: `${BASE}.unrecordedWhy.field`, run: `${BASE}.unrecordedWhy.run` }),
   group: Object.freeze({

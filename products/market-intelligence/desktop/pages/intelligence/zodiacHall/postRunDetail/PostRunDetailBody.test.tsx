@@ -145,6 +145,47 @@ describe('发稿单抽屉内容：数据', () => {
   })
 })
 
+describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', () => {
+  it('全空单：只说一句「数据未上报」，不出现「未记录」与任何组头', () => {
+    const el = renderBody({ detail: detailOf('succeeded'), source: null, demo: null, resolveText: t })
+    const all = el.textContent ?? ''
+    expect(all).toContain('数据未上报')
+    expect(all).not.toContain('未记录')
+    expect(all).not.toContain('开工前')
+    expect(all).not.toContain('发布与投递')
+    // 正文与状态条照常显示（这一单有投递尝试时才有；这里没有，状态条仍在）。
+    expect(all).toContain('成稿成功')
+  })
+
+  it('部分有：只显示有的行，没有的行不出现', () => {
+    const partial = {
+      ...source,
+      traces: { material: { title: '渣打宕机', source: 'Reuters' }, question: '钱会往哪跑？' }
+    } as unknown as PostRunSource
+    const el = renderBody({ detail: detailOf('succeeded'), source: partial, demo: null, resolveText: t })
+    const all = el.textContent ?? ''
+    expect(all).toContain('素材')
+    expect(all).toContain('问题')
+    expect(all).not.toContain('未记录')
+    expect(all).not.toContain('候选')
+    expect(all).not.toContain('心情')
+    expect(all).toContain('开工前')
+  })
+
+  it('分组全空：组头一起不出现', () => {
+    const onlyDeliver = {
+      ...source,
+      traces: {}
+    } as unknown as PostRunSource
+    const el = renderBody({ detail: detailOf('succeeded'), source: onlyDeliver, demo: null, resolveText: t })
+    const all = el.textContent ?? ''
+    expect(all).not.toContain('开工前')
+    expect(all).not.toContain('产物')
+    // 发布与投递有真值（幂等键 v1）→ 这一组还在。
+    expect(all).toContain('发布与投递')
+  })
+})
+
 describe('发稿单抽屉内容：版式', () => {
   it('演示态：屏幕上不显示任何演示提示，也不重复头像＋名字（2026-12-12 用户）', () => {
     const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
