@@ -498,7 +498,7 @@ describe('殿抽屉：解读那一行能读到正文', () => {
   it('没有正文 → 写一句人话（不印状态码、不画空段落）', () => {
     const view = render(idle(), { detail: detailOf() })
     const body = view.querySelector('.zodiac-hall__drawer-body')
-    expect(body?.textContent).toContain('正文结构不认识')
+    expect(body?.textContent).toContain('这一块结构未知')
     expect(view.textContent).not.toMatch(/\bexpired\b|\bunknown\b/)
   })
 })

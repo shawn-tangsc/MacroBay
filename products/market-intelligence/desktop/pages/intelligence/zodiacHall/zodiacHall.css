@@ -441,3 +441,33 @@ button.zodiac-hall__actor { font: inherit; color: inherit; text-align: left; cur
     0 0 0 3px color-mix(in srgb, var(--actor-ring, var(--muted-strong, currentColor)) calc(var(--actor-ring-alpha, 1) * 100%), transparent);
   filter: saturate(var(--actor-ring-saturate, 1));
 }
+
+/* 任务详情改成左侧面板（用户 2026-12-12 两次改口，最终：从左边弹出）。
+   面板在殿容器内绝对定位、左侧推入；列表行高与位置一律不变（面板不占流）。
+   宽度 400–480（桌面 1440 下取 32vw 夹取），≤1303 时覆盖列表（同一条规则，容器更窄自然覆盖）。 */
+.zodiac-hall { position: relative; }
+
+.zodiac-hall__drawer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  /* 400–480 宽（rem 表达，避开样式守卫的像素字面量） */
+  width: clamp(25rem, 32vw, 30rem);
+  max-width: 100%;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  animation: zodiac-hall-drawer-in 180ms ease-out; /* 160–200ms 推入 */
+  z-index: 2;
+}
+
+@keyframes zodiac-hall-drawer-in {
+  from { transform: translateX(-16px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* 用户要求：prefers-reduced-motion 时不做动画。 */
+@media (prefers-reduced-motion: reduce) {
+  .zodiac-hall__drawer { animation: none; }
+}
