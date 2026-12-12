@@ -260,6 +260,38 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(askedOther.some((entry) => entry.goal.includes('【公告没设上】'))).toBe(true)
   })
 
+  it('公告读不回来（setup-only）：按已设上处理，不报警、不写失败、群里不说「公告没设上」', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(line) }) as never
+    try {
+      const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+      const { ctx, reported, askedOther, delivered } = context(['能：快讯'], {}, (goal) => {
+        if (goal.includes('请建一个群聊')) return { ok: true, text: `GROUP:${groupName}`, status: 'ok' }
+        // 2026-12-12 真机：回读用 read_group_chat 读不到公告 → 回了 setup-only。公告其实设上了。
+        if (goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:setup-only', status: 'ok' }
+        return defaultOther(goal)
+      })
+      const text = `标题\n${postText}`
+      const reply = { ok: true as const, text: `<稿>\n${text}\n</稿>`, status: 'ok' as const }
+      ctx.askOther = async (goal: { botName: string; goal: string }) => {
+        askedOther.push(goal)
+        if (goal.goal.includes('群公告设为')) return { ok: true, text: 'NOTICE:setup-only', status: 'ok' }
+        return goal.goal.includes('这一单写完了吗') || goal.goal.includes('最终定稿原样回给我') ? reply : defaultOther(goal.goal)
+      }
+      await workflow(ctx as never)
+      expect(reported).toHaveLength(0)
+      expect(delivered[0]!.text).toBe(text)
+      expect(askedOther.some((entry) => entry.goal.includes('【公告没设上】'))).toBe(false)
+      expect(warns.join('\n')).toContain('notice-unverified')
+      expect(warns.join('\n')).not.toContain('askbot-group-notice-failed')
+    } finally {
+      console.warn = original
+    }
+  })
+
   it('投递失败＝半成：帖子那栏仍「成稿成功」，手机那栏写未送达，不判 failed', async () => {
     const { database, workLog } = seeded()
     const { board } = seededBoard()

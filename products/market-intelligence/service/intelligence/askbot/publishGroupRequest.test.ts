@@ -7,7 +7,7 @@ import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 import {
   GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, GROUP_NOTICE_HARD_LIMIT, GROUP_NOTICE_SOFT_LIMIT, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
   buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
-  parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, planGroupName
+  parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, parseNoticeResult, planGroupName
 } from './publishGroupRequest'
 import { KICKOFF_FIXED_LINES_MAX_CHARS } from './publishKickoffMaterial'
 
@@ -165,6 +165,12 @@ describe('一帖一群：请求与回执', () => {
     expect(parseNoticeReply('NOTICE:ok')).toBe(false)
     expect(parseNoticeReply('设好了')).toBe(false)
     expect(parseNoticeReply('NOTICE:fail:公告超长')).toBe(false)
+    // 2026-12-12 真机：拿 read_group_chat 读不到公告 → 报「公告没设上」，其实设上了。
+    // 读不回来单独一态：按已设置处理，只记 notice-unverified（warn），不报警。
+    expect(parseNoticeResult('NOTICE:ok 本群只做这一单')).toBe('ok')
+    expect(parseNoticeResult('NOTICE:setup-only')).toBe('setup-only')
+    expect(parseNoticeResult('NOTICE:fail:公告超长')).toBe('fail')
+    expect(parseNoticeReply('NOTICE:setup-only')).toBe(false)
   })
 
   it('规范文档写死公告硬约束（docs-private 不在时跳过）', () => {

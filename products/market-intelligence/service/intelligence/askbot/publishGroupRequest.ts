@@ -278,21 +278,36 @@ export function buildGroupNoticeRequestGoal(groupName: string, notice: string = 
   return [
     `请把群「${groupName}」的群公告设为下面这段，原样照设、不要改写、不要补充（群公告上限 ${GROUP_NOTICE_SOFT_LIMIT} 字内）：`,
     notice,
-    `设完用 read_group_chat 读回本群公告，确认第一句「${GROUP_NOTICE_FIRST_LINE}」读得到；`,
+    // 2026-12-12 真机：拿 read_group_chat 读公告读不到，于是它报了「公告没设上」——公告其实是设上的。
+    // 能读回公告的是 list_bots（返回里带群公告开头），不是群消息流。
+    `设完用 list_bots 读回本群（返回里能看到群公告开头），确认第一句「${GROUP_NOTICE_FIRST_LINE}」读得到；`,
     `读得到只回一行：${NOTICE_REPLY_PREFIX}ok ${GROUP_NOTICE_FIRST_LINE}；`,
-    `设不上或读不回来，只回一行：${NOTICE_REPLY_PREFIX}fail:<原因>，不许回 ok。`
+    `设定本身被拒（超长、没权限）只回一行：${NOTICE_REPLY_PREFIX}fail:<原因>；`,
+    `只是这个工具读不回来（不是设定失败）回一行：${NOTICE_REPLY_PREFIX}setup-only——按已设上处理，不要报警、不要改规矩。`
   ].join('\n')
 }
 
-/** 公告回执：有 `NOTICE:` 行就算设上了；没有只记 warn，不卡建群与发帖。 */
-export function parseNoticeReply(text: string, expectedEcho: string = GROUP_NOTICE_FIRST_LINE): boolean {
-  // 只认 `NOTICE:ok <公告第一句>`：`fail:<原因>` 算失败；回了 ok 但读不回公告第一句，也算没设上
-  // （2026-12-12 真机：公告超长被拒、管理员却回了 ok，整条链在一份空公告上跑）。
+/**
+ * 公告回执的三态：`ok`（回读确认到）/ `setup-only`（设了但工具读不回来）/ `fail`（设定本身被拒或没回执）。
+ *
+ * 2026-12-12 真机：回读用 `read_group_chat` 读不到公告，管理员据此报「公告没设上」——公告其实设上了。
+ * 所以把「读不回来」和「设不上」分开：前者按已设置处理，只记 `notice-unverified`（warn），不报警。
+ */
+export function parseNoticeResult(text: string, expectedEcho: string = GROUP_NOTICE_FIRST_LINE): 'ok' | 'setup-only' | 'fail' {
   const reply = firstPrefixedLine(text, NOTICE_REPLY_PREFIX)
-  if (reply === null) return false
+  if (reply === null) return 'fail'
   const body = reply.trim()
-  if (!body.toLowerCase().startsWith('ok')) return false
-  return body.includes(expectedEcho)
+  const lower = body.toLowerCase()
+  if (lower.startsWith('setup-only')) return 'setup-only'
+  // 只认 `NOTICE:ok <公告第一句>`：回了 ok 但读不回公告第一句，不算确认
+  // （2026-12-12 真机：公告超长被拒、管理员却回了 ok，整条链在一份空公告上跑）。
+  if (lower.startsWith('ok') && body.includes(expectedEcho)) return 'ok'
+  return 'fail'
+}
+
+/** 公告回执：`ok` 才算回读确认到；`setup-only` 只记 warn，不卡建群与发帖。 */
+export function parseNoticeReply(text: string, expectedEcho: string = GROUP_NOTICE_FIRST_LINE): boolean {
+  return parseNoticeResult(text, expectedEcho) === 'ok'
 }
 
 /** 开场贴进群里的素材上限：超长截断并标明，不静默截。 */
@@ -410,7 +425,7 @@ export async function runGroupNotice(
     console.warn(JSON.stringify({ marker: 'notice-failed', requestKey: input.requestKey, reason }))
     await input.askOther({
       botName: GROUP_HOST_BOT,
-      goal: `请在群里发一句：【公告没设上】${reason}——本群规则缺失，先别按记忆里的规矩跑。`
+      goal: `请在群里发一句：【公告没设上】${reason}——先按公告里的规矩继续，不用等。`
     }).catch(() => undefined)
     return Object.freeze({ ok: false as const, reason })
   }
@@ -418,9 +433,15 @@ export async function runGroupNotice(
     const replied = input.overBudget()
       ? ({ ok: false as const, code: 'budget-exceeded' as const })
       : await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
-    const ok = replied.ok && replied.status === 'ok' && parseNoticeReply(replied.text)
-    input.logStep('group-notice', goal.length, ok ? 'ok' : 'failed', input.now() - begin)
-    if (ok) return Object.freeze({ ok: true as const })
+    const result = replied.ok && replied.status === 'ok' ? parseNoticeResult(replied.text) : 'fail'
+    input.logStep('group-notice', goal.length, result === 'ok' ? 'ok' : 'failed', input.now() - begin)
+    if (result === 'ok') return Object.freeze({ ok: true as const })
+    if (result === 'setup-only') {
+      // 设定发出去了、只是工具读不回来：按已设置处理，只留证据，不报警、不让它放弃规矩。
+      console.warn('askbot-group-notice-unverified', { requestKey: input.requestKey, groupName: input.groupName })
+      console.warn(JSON.stringify({ marker: 'notice-unverified', requestKey: input.requestKey }))
+      return Object.freeze({ ok: true as const })
+    }
     return await fail(replied.ok ? noticeFailureReason(replied.text) : replied.code)
   } catch (error) {
     input.logStep('group-notice', goal.length, 'failed', input.now() - begin)
