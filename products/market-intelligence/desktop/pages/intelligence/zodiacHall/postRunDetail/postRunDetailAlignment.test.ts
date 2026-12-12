@@ -49,10 +49,10 @@ function horizontalInsetProblems(selector: string, body: string): string[] {
 }
 
 describe('抽屉内容的左右对齐', () => {
-  it('内容区只给一次内距：4px 16px 24px', () => {
+  it('内容区只给一次内距：4px 16px 28px（v2）', () => {
     const rule = rulesOf('../taskDetailDrawer.css')
       .find((entry) => entry.selector === '.zodiac-task-detail__body')
-    expect(rule?.body).toContain('padding: 4px 16px 24px')
+    expect(rule?.body).toContain('padding: 4px 16px 28px')
   })
 
   it('五类块自身没有左右内距（多一处就往里缩）', () => {

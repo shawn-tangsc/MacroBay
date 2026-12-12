@@ -32,6 +32,8 @@ function textValue(raw: string | null | undefined, whenAbsent: MissingKind): Val
 }
 
 export type Reading = Readonly<{ metric: string; value: string; unit: string; at: string; source: string }>
+/** 论证一条：一句主张 + 它的依据（记录原文，不成句解释）。 */
+export type ArgumentLine = Readonly<{ n: number; text: string; basis: string }>
 export type ChainStep = Readonly<{ n: number; step: string; text: string }>
 export type Outline = Readonly<{
   chainSteps: readonly ChainStep[]
@@ -62,6 +64,9 @@ export type PostRunDetail = Readonly<{
   phone: PhoneState
   post: Readonly<{ title: string; text: string }> | null
   publisherKey: string
+  /** 叙事版 v2：一句话判断（观点一句）与论证列表；没有就不画那一段。 */
+  judgment: Value<string>
+  arguments: Value<readonly ArgumentLine[]>
   groupName: Value<string>
   timeline: readonly TimelineRow[]
   prep: Readonly<{
@@ -243,6 +248,23 @@ function conflictOf(detail: WorkLogDetail, source: PostRunSource | null): boolea
   return accountConflictOf({ account: source, workLogStatus: detail.items.at(-1)?.status ?? null })
 }
 
+/** 论证：数组 → [{n,text,basis}]；键在但 null ＝ 这一单没记；键不在 ＝ 缺字段。 */
+function argumentLinesOf(traces: Readonly<Record<string, unknown>>): Value<readonly ArgumentLine[]> {
+  const state = keyState(traces, 'arguments')
+  if (state === 'absent') return missingField()
+  if (state === 'empty') return missingRun()
+  const raw = traces.arguments
+  if (!Array.isArray(raw)) return missingRun()
+  const lines: ArgumentLine[] = []
+  for (const entry of raw) {
+    const item = objectOf(entry)
+    const text = stringOf(item.text)
+    if (text === '') continue
+    lines.push({ n: numberOf(item.n) ?? lines.length + 1, text, basis: stringOf(item.basis) })
+  }
+  return lines.length === 0 ? missingRun() : { state: 'recorded', value: lines }
+}
+
 /** 候选／简报：键在但为 null ＝ 这一单没记；自由文本原文照画（不硬拆）。 */
 function cardTextOf(traces: Readonly<Record<string, unknown>>, key: 'candidates' | 'brief'): Value<string> {
   const state = keyState(traces, key)
@@ -310,6 +332,8 @@ export function buildPostRunDetail(detail: WorkLogDetail, source: PostRunSource 
     send,
     phone: phoneStateOf(send),
     post: post === null || postText.trim() === '' ? null : { title: post.version.title, text: postText },
+    judgment: textValue(post?.version.judgment, 'run'),
+    arguments: argumentLinesOf(traces),
     publisherKey: stringOf(post?.version.writer) !== '' ? stringOf(post?.version.writer) : (lastItem?.actorKey ?? 'zodiac-snake'),
     groupName,
     timeline: timelineOf(source),

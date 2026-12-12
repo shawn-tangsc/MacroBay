@@ -99,6 +99,12 @@ export function demoPostRunDetail(state: PostRunDemoState): PostRunDetail {
     phone,
     post: POST,
     publisherKey: 'zodiac-snake',
+    judgment: recorded('宕机卡住了本该进场的钱，这不是恐慌在砸盘'),
+    arguments: recorded([
+      { n: 1, text: '宕机期间赎回走了 1,120 万美元，钱是被挡住的，不是撤走的', basis: '渣打公告 13:52–14:32' },
+      { n: 2, text: '这家托管占全市场约 2.4%，规模不大但时间点卡在失守之后', basis: 'ChainCatcher 13:52' },
+      { n: 3, text: '多空比掉到 0.83、资金费率还没转负，空头在赌磨不是赌崩', basis: 'Binance 14:20' }
+    ]),
     groupName: recorded('巳蛇·新闻编辑模块'),
     timeline: state === 'run' ? timelineRows().slice(0, 3) : timelineRows(),
     prep: PREP,

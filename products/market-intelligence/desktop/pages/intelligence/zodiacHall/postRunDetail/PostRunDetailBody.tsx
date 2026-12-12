@@ -111,6 +111,46 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
         />
       ) : null}
 
+      {/* 叙事版 v2（用户 2026-12-12 点头）：判断 → 凭什么 → 传到钱 → 我错 → 钱怎么办 → 这帖 → 过程。
+          没有数据的段整段不出现；屏上不出现内部字段名。 */}
+      {detail.judgment.state === 'recorded' ? (
+        <section className="post-run__story">
+          <h3 className="post-run__story-h">{text(POST_RUN_TEXT.narrative.judgment)}</h3>
+          <p className="post-run__story-lead">{detail.judgment.value}</p>
+        </section>
+      ) : null}
+      {detail.arguments.state === 'recorded' ? (
+        <section className="post-run__story">
+          <h3 className="post-run__story-h">{text(POST_RUN_TEXT.narrative.why)}</h3>
+          <ol className="post-run__why">
+            {detail.arguments.value.map((line) => (
+              <li key={line.n}>
+                <span className="post-run__why-n">{line.n}</span>
+                <span className="post-run__why-t">{line.text}</span>
+                {line.basis === '' ? null : <span className="post-run__muted">{line.basis}</span>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {detail.prep.conduction.state === 'recorded' ? (
+        <section className="post-run__story">
+          <h3 className="post-run__story-h">{text(POST_RUN_TEXT.narrative.transmit)}</h3>
+          <p className="post-run__story-text">{detail.prep.conduction.value}</p>
+        </section>
+      ) : null}
+      {detail.prep.money.state === 'recorded' ? (
+        <section className="post-run__story">
+          <h3 className="post-run__story-h">{text(POST_RUN_TEXT.narrative.money)}</h3>
+          <p className="post-run__story-text">{detail.prep.money.value}</p>
+        </section>
+      ) : null}
+
+      {detail.post === null ? null : (
+        <section className="post-run__story">
+          <h3 className="post-run__story-h">{text(POST_RUN_TEXT.narrative.post)}</h3>
+        </section>
+      )}
       <section className="post-run__post">
         {detail.post === null ? null : (
           <>
@@ -143,8 +183,9 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
         ) : null}
       </p>
 
-      {/* 时间线：没有就不画这一块（不再写「这一单还没有任何一棒的记录」）。 */}
+      {/* 过程：时间线收进折叠（用户 2026-12-12）；没有就整块不画。 */}
       {detail.timeline.length === 0 ? null : (
+        <CollapsibleGroup titleKey={POST_RUN_TEXT.narrative.process} metaText={String(detail.timeline.length)} resolveText={text}>
         <div className="post-run__tl">
           {detail.timeline.map((row, index) => (
             <div className="post-run__tl-row" key={`${row.at ?? 'none'}-${index}`}>
@@ -156,6 +197,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
             </div>
           ))}
         </div>
+        </CollapsibleGroup>
       )}
 
       {anyGroup ? (

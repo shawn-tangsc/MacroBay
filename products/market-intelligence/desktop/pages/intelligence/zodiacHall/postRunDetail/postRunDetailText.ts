@@ -57,6 +57,16 @@ export const POST_RUN_TEXT = Object.freeze({
   timelineEmpty: `${BASE}.timelineEmpty`,
   /** 整单一条记录都没有时，内容区只说这一句（2026-12-12 用户）。 */
   notReported: `${BASE}.notReported`,
+  /** 叙事版 v2 的段落标题（用户 2026-12-12 点头）。没有数据的段整段不出现。 */
+  narrative: Object.freeze({
+    judgment: `${BASE}.narrative.judgment`,
+    why: `${BASE}.narrative.why`,
+    transmit: `${BASE}.narrative.transmit`,
+    wrong: `${BASE}.narrative.wrong`,
+    money: `${BASE}.narrative.money`,
+    post: `${BASE}.narrative.post`,
+    process: `${BASE}.narrative.process`
+  }),
   /** 两源打架时的行末附注：账为准（2026-12-12 界面设计定）。 */
   conflict: `${BASE}.conflict`,
   unrecorded: `${BASE}.unrecorded`,

@@ -356,3 +356,71 @@
   color: var(--muted);
   font-size: var(--post-fs-body);
 }
+
+/* 叙事版 v2（用户 2026-12-12）：段落标题是标签不是标题，正文 13/1.72；没有数据的段不出现。 */
+.post-run__story {
+  padding: 10px 0 2px;
+}
+
+.post-run__story-h {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: var(--post-fs-meta);
+  font-weight: 400;
+}
+
+.post-run__story-lead {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.post-run__story-text {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--post-fs-body);
+  line-height: 1.72;
+}
+
+.post-run__why {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post-run__why li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 2px 6px;
+  font-size: var(--post-fs-body);
+  line-height: 1.65;
+  color: var(--text);
+}
+
+.post-run__why li > .post-run__muted { grid-column: 2; }
+
+.post-run__why-n { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* 标题按用户口径降一档：17px / 1.45 / 500。 */
+.post-run__post-title {
+  font-weight: 500;
+}
+
+/* ===== 叙事版 v2 逐值（用户 2026-12-12：以 v2 为唯一基准，v1 的值不再用）=====
+   lead 15/1.5、段落 12px 0 + 底边、段标题 12/500 muted、正文 13/1.72、帖子块 max 300、
+   折叠 margin-top 10 / 头 8px 10px / 体 4px 10px 10px。 */
+.post-run__story { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.post-run__story:first-child { padding: 14px 0 4px; }
+.post-run__story:last-of-type { border-bottom: 0; }
+.post-run__story-h { margin: 0 0 6px; color: var(--muted); font-size: var(--post-fs-meta); font-weight: 500; }
+.post-run__story-lead { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; font-weight: 600; }
+.post-run__story-text { margin: 0; color: var(--text); font-size: var(--post-fs-body); line-height: 1.72; }
+.post-run__why { gap: 6px; }
+.post-run__why li { gap: 6px; line-height: 1.65; }
+.post-run__post-body { max-height: 300px; }
+.post-run .collapsible-group { margin-top: 10px; margin-bottom: 0; }
+.post-run .collapsible-group__body { padding: 4px 10px 10px; }
