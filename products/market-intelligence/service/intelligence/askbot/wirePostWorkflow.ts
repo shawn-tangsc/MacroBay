@@ -45,7 +45,8 @@ export function wirePostWorkflow(input: Readonly<{
     if (board === undefined) return
     // 标题与正文分列存（2026-12-12 真机：标题在投递时丢了，记录里也要能分开查）。
     const title = record.title
-    board.createPost({ id: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
+    // origin_ref 也写完整单号：抽屉/殿按完整号查，缺了它两处永远对不上（2026-12-12 真机 id 存成短号）。
+    board.createPost({ id: record.requestKey, originRef: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
     board.appendVersion({
       postId: record.requestKey, version: 1, title,
       bodyJson: JSON.stringify({ paragraphs: record.body.split(/\n{2,}/u) }),

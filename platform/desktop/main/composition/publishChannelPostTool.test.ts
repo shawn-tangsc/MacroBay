@@ -93,3 +93,23 @@ describe('短号（2026-12-12：群里只给人看 #XXXX）', () => {
     expect(JSON.parse(result.content[0]!.text)).toEqual({ ok: false, code: 'unknown-short-id' })
   })
 })
+
+describe('短号落库（2026-12-12 真机：publish_post.id 被写成 S1ER／FAH0）', () => {
+  it('传不带 # 的短号也能反查到完整单号，且 record 里是完整号（id 与 originRef 同源）', async () => {
+    const delivered: Array<{ requestKey: string; text: string }> = []
+    setPublishChannelPostPorts({
+      deliver: async ({ requestKey, text }) => { delivered.push({ requestKey, text }); return { status: 'sent', at: 1_000 } },
+      log: () => undefined
+    })
+    const records: Array<{ requestKey: string }> = []
+    setPublishChannelPostRecordHook((record) => { records.push({ requestKey: record.requestKey }) })
+    registerShortOrderAlias('FAH0', 'post-runes-sweep-20261212')
+    const tool = createPublishChannelPostTool()
+    const result = await tool.call({ requestKey: 'FAH0', text: '标题\n\n正文一段' })
+    expect(String(result.content[0]!.text)).toContain('"ok":true')
+    expect(delivered[0]!.requestKey).toBe('post-runes-sweep-20261212')
+    expect(records[0]!.requestKey).toBe('post-runes-sweep-20261212')
+    setPublishChannelPostPorts(null as never)
+    setPublishChannelPostRecordHook(null)
+  })
+})

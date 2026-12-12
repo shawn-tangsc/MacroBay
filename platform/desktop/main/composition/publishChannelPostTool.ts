@@ -46,7 +46,10 @@ export function registerShortOrderAlias(short: string, requestKey: string): void
 /** 工具入口用：给短号或完整号，返回完整 requestKey；认不出就 undefined。 */
 export function resolveOrderId(value: string): string | undefined {
   const trimmed = value.trim()
-  if (/^#[0-9A-Z]{4}$/u.test(trimmed)) return shortAliases.get(trimmed)
+  // 2026-12-12 真机：巳蛇传的是不带 `#` 的短号（FAH0／S1ER），旧正则只认 `#XXXX`，
+  // 于是把短号当完整单号落了库（publish_post.id = S1ER），按完整号永远查不到。
+  const short = /^#?([0-9A-Z]{4})$/u.exec(trimmed)
+  if (short !== null) return shortAliases.get(`#${short[1]}`)
   return trimmed === '' ? undefined : trimmed
 }
 
