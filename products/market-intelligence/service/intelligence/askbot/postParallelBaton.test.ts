@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  CANDIDATE_BOT, MACRO_BOT, QUOTE_BOT, buildParallelDispatchGoal, dispatchParallel, parallelBatonNames, parseParallelNeeds
+  CANDIDATE_BOT, MACRO_BOT, QUOTE_BOT, buildParallelDispatchGoal, createStallNudge, dispatchParallel, parallelBatonNames, parseParallelNeeds
 } from './postParallelBaton'
 
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
@@ -49,5 +49,27 @@ describe('并行派前置（2026-12-12 用户：群就该几个人同时在动�
     } finally {
       console.warn = original
     }
+  })
+})
+
+describe('轮询空答兜底（2026-12-12 #S1ER：审不过后六轮 none，群里静止）', () => {
+  it('连续 3 轮 none 才催一次；第 4 轮不重复催；出现 draft 清零', async () => {
+    const asks: string[] = []
+    const nudge = createStallNudge({
+      requestKey: 'post-x', groupName: '发稿·x',
+      askOther: async (goal) => { asks.push(goal.goal); return { ok: true, text: 'NUDGE:ok 青鳞', status: 'ok' } },
+      logStep: () => undefined
+    })
+    await nudge('none'); await nudge('none')
+    expect(asks).toHaveLength(0)
+    await nudge('none')
+    expect(asks).toHaveLength(1)
+    expect(asks[0]).toContain('delegate_work')
+    expect(asks[0]).toContain('只 @ 不算派')
+    await nudge('none')
+    expect(asks).toHaveLength(1) // 只催一次
+    const fresh = createStallNudge({ requestKey: 'post-y', groupName: 'g', askOther: async () => { asks.push('again'); return { ok: true, text: '', status: 'ok' } }, logStep: () => undefined })
+    await fresh('none'); await fresh('none'); await fresh('draft'); await fresh('none'); await fresh('none')
+    expect(asks.filter((goal) => goal === 'again')).toHaveLength(0)
   })
 })

@@ -92,7 +92,10 @@ describe('管理员是泵（2026-12-12 真机：只在开场派了一次，链�
     expect(question).toContain('写正文=青鳞／墨鳞／金鳞')
     expect(question).toContain('如果下一棒的人还没动')
     expect(question).toContain('用 delegate_work 把这一棒派给他')
-    expect(question).toContain('已交：<上一棒交了什么>，请 <下一棒完整名> <要什么>')
+    // 2026-12-12 真机：产物是本人发的，交接那句是小道童代发。现在交接也归本人，管理员只发【开工】。
+    expect(question).toContain('不许出现「已交」')
+    expect(question).toContain('不许复述上一位交了什么')
+    expect(question).toContain('只能由交出东西的那个人自己说')
     expect(question).toContain('【开工】')
     expect(question).toContain('同一棒不重发')
     expect(question).toContain('一轮只派一个人')

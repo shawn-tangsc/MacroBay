@@ -121,3 +121,27 @@ export async function capturePostOutline(input: Readonly<{
     ...(card?.emotion == null ? {} : { emotion: card.emotion })
   })
 }
+
+/**
+ * 轮询空答兜底（2026-12-12 真机 #S1ER）：连续 3 轮 none 就主动催一次
+ * 「下一棒是谁、现在卡在哪」，只催一次，记 poll-stall-nudge；不抬轮询上限。
+ */
+export function createStallNudge(input: Readonly<{
+  requestKey: string
+  groupName: string
+  askOther: (goal: { botName: string; goal: string }) => Promise<import('@platform/desktop/main/bypassEmbed/askBotCrossAsk').AskOtherResult>
+  logStep: (step: string, chars: number, outcome: 'ok' | 'failed', ms: number) => void
+}>): (outcome: 'wait' | 'draft' | 'none') => Promise<void> {
+  let noneStreak = 0
+  let fired = false
+  return async (outcome) => {
+    if (outcome === 'none') noneStreak += 1
+    else if (outcome === 'draft') noneStreak = 0
+    if (fired || noneStreak < 3) return
+    fired = true
+    const goal = `群里「${input.groupName}」这一单已经连续 3 轮没有任何回答。请你看一眼群里最近几条：下一棒该谁、现在卡在哪，用 delegate_work 把该动的那个人真叫起来（只 @ 不算派）。只回一行：NUDGE:ok <派给了谁>`
+    const replied = await input.askOther({ botName: GROUP_HOST_BOT, goal }).catch(() => null)
+    input.logStep('poll-stall-nudge', goal.length, replied !== null && replied.ok ? 'ok' : 'failed', 0)
+    console.warn(JSON.stringify({ marker: 'poll-stall-nudge', requestKey: input.requestKey }))
+  }
+}

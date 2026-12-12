@@ -8,7 +8,7 @@ import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff
 } from './publishGroupRequest'
-import { capturePostOutline, dispatchParallel, outlineQuestion } from './postParallelBaton'
+import { capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion } from './postParallelBaton'
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
@@ -385,6 +385,7 @@ export function createPostWorkflow(input: Readonly<{
       await report('timeout', postFailureSentence({ step: 'draft-fetch', ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
       return
     }
+    const stallNudge = createStallNudge({ requestKey: context.requestKey, groupName: groupName ?? '', askOther: context.askOther, logStep })
     const fetched = await pollForDraft({
       initialText: kickoffText,
       ...(groupName === undefined ? {} : { groupName }),
@@ -401,11 +402,11 @@ export function createPostWorkflow(input: Readonly<{
       quotaWaitMs,
       overBudget,
       now: clock,
-      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => log('ask-bot-post-step', {
+      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { void stallNudge(outcome); log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt,
         ...(chatLines > 0 ? { chatLines } : {}), ...(recentLines === undefined ? {} : { recentLines }),
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })
-      })
+      }) }
     })
     groupConclusion = fetched.conclusion ?? groupConclusion
     lastChatLine = fetched.chat.at(-1)?.lines.at(-1) ?? lastChatLine
