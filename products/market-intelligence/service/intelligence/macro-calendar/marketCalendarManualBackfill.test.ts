@@ -380,6 +380,37 @@ describe('手动派单才建群', () => {
  * `askOtherBot({ botName, goal })`，目标固定是主 Bot；这一层把三态和 `GROUP:` 解析仍交给
  * `calendarEvidenceGroup` 一处。**建群失败一律旁路**：不许把已经入队的取证判成失败。
  */
+describe('生产口径：不建群', () => {
+  it('① 手动派一条（不注入建群口）→ 0 次建群请求、group_name NULL、任务链两行都在', async () => {
+    const database = openDatabase()
+    const cpi = identity('US.CPI.NSA.YOY', '2026-11')
+    const calls: Array<Readonly<{ step: string; status: string }>> = []
+    const result = await requestCalendarBackfill(database, { identity: cpi, now: now(), items: ['consensus'],
+      evidenceTask: (input) => { calls.push(input); return true } })
+
+    expect(result.enqueued).toBe(1)
+    const row = database.prepare(`select status, group_name from mi_calendar_web_backfill
+      where value_key = 'US|US.CPI.NSA.YOY|2026-11'`).get() as { status: string; group_name: string | null }
+    expect(row).toMatchObject({ status: 'pending', group_name: null })
+    expect(calls.map((call) => call.step), '任务链照跑：accepted → working').toEqual(['accepted', 'working'])
+    database.close()
+  })
+
+  it('② 一批 3 条（不注入建群口）→ 0 次建群请求、三行全 NULL、任务链仍是 3 对', async () => {
+    const database = openDatabaseThreeEvents()
+    const steps: string[] = []
+    await requestTodayBackfill(database, { now: now(),
+      evidenceTask: (input) => { steps.push(input.step); return true } })
+    const rows = database.prepare(`select group_name from mi_calendar_web_backfill
+      where measure = 'consensus'`).all() as Array<{ group_name: string | null }>
+    expect(rows).toHaveLength(3)
+    expect(rows.every((row) => row.group_name === null)).toBe(true)
+    expect(steps.filter((step) => step === 'accepted')).toHaveLength(3)
+    expect(steps.filter((step) => step === 'working')).toHaveLength(3)
+    database.close()
+  })
+})
+
 describe('平台入口接进来的建群口', () => {
   it('① 注入这个形状且回执有 GROUP: → 三条任务三次请求，三行各带自己的群名', async () => {
     const database = openDatabaseThreeEvents()

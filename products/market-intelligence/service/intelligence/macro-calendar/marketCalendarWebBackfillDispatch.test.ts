@@ -378,15 +378,15 @@ describe('手动派单建的群：只随手动那一行走', () => {
       .run(valueKey, 'actual', `${valueKey}|actual`, releaseAt, minutesAfter(11).toISOString(), '取证·CPI 年率')
   }
 
-  it('队列行带群名 → W7 那一行收到 groupName（失败摘要据此写「值在群里」）', async () => {
+  it('不建群之后：队列行里残留的群名也不进 W7（摘要不再写「值在群里」）', async () => {
     const db = database()
     seedWithGroup(db)
     const workLog = { webBackfillRecorded: vi.fn((_: unknown) => true) }
     await runWebBackfillTick(db, { now: () => minutesAfter(11),
       askAnalyst: async () => ({ kind: 'not-found' as const, reason: 'no page' }), workLog })
-    expect(workLog.webBackfillRecorded).toHaveBeenCalledTimes(1)
-    expect(workLog.webBackfillRecorded.mock.calls[0][0]).toMatchObject({
-      state: 'failed', reasonCode: 'not-found', groupName: '取证·CPI 年率' })
+    const entry = workLog.webBackfillRecorded.mock.calls[0][0] as Record<string, unknown>
+    expect(entry).toMatchObject({ state: 'failed', reasonCode: 'not-found' })
+    expect('groupName' in entry, '群这条线已关：摘要里不许再出现群').toBe(false)
     db.close()
   })
 

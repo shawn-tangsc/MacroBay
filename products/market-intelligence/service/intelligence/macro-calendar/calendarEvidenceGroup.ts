@@ -26,6 +26,13 @@ export const CALENDAR_EVIDENCE_GROUP_PREFIX = '取证·'
  * 要开就改这一处（false → true），不许散在各个分支里；改开之后还需要给那一拍注入建群口，
  * 否则 `requestGroup` 不存在，只会落一行 `groups-not-available` 日志。
  */
+/**
+ * 自动拍子要不要建群。**默认关**（用户 2026-12-12 定：不建群了——每次任务开始前开一个新 part，
+ * 任务结束把结论与证据落库、part 收成档案；群只增加配额与侧栏噪音，换不来任何交接价值）。
+ *
+ * 建群代码保留（以后可能给「需要人接手」的任务开回来），但默认不调用；这是唯一开关，
+ * 别处不许各写一份。
+ */
 export const calendarEvidenceGroupPolicy = Object.freeze({ groupsForScheduledBackfill: false })
 
 /** 请主 Bot 建群用的入口（与巳蛇同一个形状）。 */
@@ -108,14 +115,15 @@ export const EVIDENCE_GROUP_NOTICE_MAX_CHARS = 300
 export function evidenceGroupNoticeOf(input: Readonly<{
   eventName?: string
   periodKey?: string
-  members: readonly string[]
+  /** 谁交给谁：主人与小弟分开给（成员表第一格是宿主，不能拿来当主人）。 */
+  owner: string
+  helpers: readonly string[]
 }>): string {
   const subject = evidenceGroupTitleOf(input.eventName)
   const who = subject === '' ? '这一条取证' : subject
   const period = (input.periodKey ?? '').trim()
-  // 成员表第一格是丑牛本人，其余是它名下的取证小弟（名字都从角色表取，不写字面量）。
-  const owner = input.members[0] ?? '丑牛'
-  const helpers = input.members.slice(1).join('、')
+  const owner = input.owner
+  const helpers = input.helpers.join('、')
   const notice = [
     `这单：${who}${period === '' ? '' : ` · ${period} 期`}。`,
     `交给谁：${owner} → ${helpers === '' ? '取证小弟' : helpers}。`,
@@ -157,6 +165,8 @@ export async function requestEvidenceGroup(input: Readonly<{
     ...(input.roles === undefined ? {} : { roles: input.roles })
   })
   const groupName = evidenceGroupNameOf(input.eventName, input.nowMs)
+  // 公告里的「交给谁」用角色全名（主人 + 其下小弟），不拿成员表第一格当主人（那是宿主）。
+  const titles = evidenceGroupMemberTitles()
   /**
    * **建群一律走 `askbot/groupCreate.ts` 那一处 canonical 行为**（Chief 2026-12-12 接口口径）：
    * 90 秒单问闸（建群＋拉人本来就慢，45 秒闸会把「其实建成了」判成失败，真机撞过一次）、
@@ -175,7 +185,9 @@ export async function requestEvidenceGroup(input: Readonly<{
      */
     goal: `${buildGroupRequestGoal(groupName, members.names)}\n\n群公告（请原样设为群公告）：\n${
       evidenceGroupNoticeOf({ ...(input.eventName === undefined ? {} : { eventName: input.eventName }),
-        ...(input.periodKey === undefined ? {} : { periodKey: input.periodKey }), members: members.names })}`,
+        ...(input.periodKey === undefined ? {} : { periodKey: input.periodKey }),
+        owner: titles[0] ?? members.names[1] ?? '',
+        helpers: titles.slice(1) })}`,
     // 平台入口要 `{botName, goal}`，回 `AskOtherResult`（`ok:true` 还要带 `status`）。
     // 只有 `text`、没有 `ok` 的回执按成功处理（老入口就是这种形状，不许被当成失败）。
     askOther: async (goal) => {

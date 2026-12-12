@@ -131,17 +131,16 @@ export function webBackfillPushSummaryOf(push: NonNullable<WebBackfillInput['pus
 }
 
 /**
- * W7 那一行的摘要：**两条独立的轴，不合成一个 success 布尔**（架构师 2026-12-11）。
+ * W7 那一行的摘要（用户 2026-12-12 拍板：**不建群了**）：
  *
- * - 失败：写「值在群里：<群名>」——读者手按出来的那一单，人可能正在群里等结果；
- * - 补到值：写判断结论（已推手机 / 判断跳过 / 判断不可用 / 被哪条硬闸挡）。
- *
- * 两样同时出现的场合不存在（push 只在写成功那支才有），真出现了就按顺序并列，不丢任何一条。
+ * - 补到值：写「值已写入，来自 <域名>」——来源是事实，人看这一句就知道值进库了、从哪来；
+ * - 判断结论照旧并列（已推手机 / 判断跳过 / 判断不可用 / 被哪条硬闸挡）；
+ * - **不再写「值在群里」**：群这条线已经关掉，`group_name` 一律 NULL，摘要不许再提群。
  */
 export function webBackfillSummaryOf(input: WebBackfillInput): string {
   const parts: string[] = []
+  if (input.state === 'done' && input.domain !== undefined) parts.push(`值已写入，来自 ${input.domain}`)
   if (input.push !== undefined) parts.push(webBackfillPushSummaryOf(input.push))
-  if (input.state === 'failed' && input.groupName !== undefined) parts.push(`值在群里：${input.groupName}`)
   return parts.join(' · ')
 }
 

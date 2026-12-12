@@ -5,7 +5,7 @@ import { tierOfMetricKey } from './marketCalendarReleaseGroups'
 import { nextConsensusAttemptAt } from './calendarTaskDurations'
 import { parseWebBackfillJson, type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
 import {
-  dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt,
+  domainOfSourceUrl, dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt,
   recordWebBackfillAttempt, webBackfillEligibility, webBackfillScope, writeWebBackfillValue,
   type WebBackfillRow, type WebBackfillWriteInput
 } from './marketCalendarWebBackfill'
@@ -81,8 +81,8 @@ export type WebBackfillTickOutcome = Readonly<{
     groupName?: string
     /** 补到的那个值（只有 found 才有）：W7 的指针要能看出补的是多少。 */
     value?: string
-    /** 这一拍把它放进了「不再重试」的那一档（次数用尽/过期）：任务链据此收终态，不许永远停在 working。 */
-    expired?: boolean
+    /** 进入「不再重试」那一档（任务链据此收终态）；补到值时的来源域名（摘要写「值已写入，来自 <域名>」）。 */
+    expired?: boolean; domain?: string
   }>
 }>
 
@@ -250,8 +250,8 @@ export async function runWebBackfillTick(
       ...(dispatched.result === 'found' ? {} : { reasonCode: dispatched.result }),
       // 判断结论（推 / 跳过 / 判断不可用 / 被哪条硬闸挡）随这一行走，殿上因此看得到「它判断过」。
       ...(dispatched.push === undefined ? {} : { push: dispatched.push }),
-      // 手动派的那一条失败时，殿上要写「值在群里：<群名>」——群名在队列行上，不在日志里复制一份。
-      ...(dispatched.groupName === undefined ? {} : { groupName: dispatched.groupName }),
+      // 不再写「值在群里」：补到值那一行的来源改由 domain 说明（摘要用它拼「来自 <域名>」）。
+      ...(dispatched.domain === undefined ? {} : { domain: dispatched.domain }),
       // 指针里补的是哪一项、多少：殿里展开就能看出，不用再去翻队列表。
       ...{ measure: dispatched.measure },
       ...(dispatched.value === undefined ? {} : { value: dispatched.value })
@@ -399,7 +399,8 @@ async function dispatchRow(
       })
       await settleMember('done')
       return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'found' as const, push,
-        value: reply.value })
+        value: reply.value, ...(domainOfSourceUrl(reply.sourceUrl) === undefined
+          ? {} : { domain: domainOfSourceUrl(reply.sourceUrl)! }) })
     }
     // 官方值这一轮到了 → 这条不必再找（再找也不能覆盖）。其余拒写按失败重试。
     if (written.reason === 'value-present') {
