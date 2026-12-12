@@ -19,6 +19,7 @@ import {
   resolveAskBotTarget
 } from './bypassEmbedAskBot'
 import { resetPostDispatchDedupeForTest } from './bypassEmbedPostDispatchDedupe'
+import type { GroupReader } from './bypassEmbedGroupRead'
 
 afterEach(() => { resetPostDispatchDedupeForTest() })
 
@@ -52,6 +53,8 @@ function harness(options: {
   quotaWaitMs?: number
   /** 成稿类派活的素材（workflow=post 现在必须先有素材才派）。 */
   material?: { text: string; title?: string; sourceAgentName?: string; sentAt?: string; lookup: 'push-record' | 'not-recorded' | 'missing' } | null
+  /** 群原文读口（生产由组合根注入；这里用例注入以便断言它真的进了上下文）。 */
+  readGroupTail?: GroupReader['readTail']
 } = {}) {
   const records: Array<Record<string, unknown>> = []
   const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
@@ -74,7 +77,8 @@ function harness(options: {
     ...(options.rosterBots === undefined ? {} : { rosterBots: options.rosterBots }),
     ...(options.syncWindowMs === undefined ? {} : { syncWindowMs: options.syncWindowMs }),
     ...(options.quotaWaitMs === undefined ? {} : { quotaWaitMs: options.quotaWaitMs }),
-    ...(options.inFlightTurns === undefined ? {} : { inFlightTurnCount: options.inFlightTurns })
+    ...(options.inFlightTurns === undefined ? {} : { inFlightTurnCount: options.inFlightTurns }),
+    ...(options.readGroupTail === undefined ? {} : { readGroupTail: options.readGroupTail })
   })
   return { askBot, invoke, records, logs, advance: (ms: number) => { clock += ms } }
 }
@@ -578,5 +582,24 @@ describe('同步窗口与工具外壳', () => {
     for (const word of ['publish', 'byline', 'publish-review', 'market-intelligence']) {
       expect(source.toLowerCase()).not.toContain(word)
     }
+  })
+})
+
+describe('群原文读口（readGroupTail）', () => {
+  it('注入就进上下文：工作流拿到的就是这个函数（不是包装、不是假的）', async () => {
+    const readGroupTail = vi.fn(async () => ({ ok: true as const, roomId: 'room-1', roomName: '一帖·x', lines: [] }))
+    let seen: GroupReader['readTail'] | undefined
+    registerAskBotWorkflow('read-group-gauge', async (context) => { seen = context.readGroupTail; return 'ok' })
+    const { askBot } = harness({ readGroupTail })
+    await askBot.ask({ botName: '戌狗 · 合约赌坊', goal: '看一眼群', workflow: 'read-group-gauge', requestKey: 'k-group-gauge' })
+    expect(seen).toBe(readGroupTail)
+  })
+
+  it('没注入时上下文里没有这一格——调用方必须按「我们没读到」处理', async () => {
+    let seen: GroupReader['readTail'] | undefined
+    registerAskBotWorkflow('read-group-gauge-absent', async (context) => { seen = context.readGroupTail; return 'ok' })
+    const { askBot } = harness()
+    await askBot.ask({ botName: '戌狗 · 合约赌坊', goal: '看一眼群', workflow: 'read-group-gauge-absent', requestKey: 'k-group-gauge-absent' })
+    expect(seen).toBeUndefined()
   })
 })

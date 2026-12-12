@@ -12,7 +12,6 @@
  * 同步窗口 40 秒：频道首响应 60 秒，祖师爷拿到结果后还要写完那句回话；超过窗口返回「已派出，还在跑」，
  * 结果走异步直投（`askbot:<requestKey>:<part>`，各 part 各自幂等）。
  */
-import type { ChannelDeliverySource } from '../../../ai/agent-platform/channels/ChannelDeliveryContracts'
 
 // 数字常量与失败句表各占一层（文件体积门禁 500 行，抽的是职责不是行数）。
 export {
@@ -43,13 +42,13 @@ import { createAskBotChain, isNestedHop, traceAskBotCaller, traceAskBotDeliver, 
 import { askBotPostGoalOrFailure } from './bypassEmbedAskBotMaterial'
 import { guardAskBotGoal } from './bypassEmbedAskBotPreflight'
 import { currentChannelTurnMaterial, soleInFlightChannelTurn, type ChannelTurnMaterial } from '@platform/ai/agent-platform/channels/currentChannelTurn'
+import type { GroupReader } from './bypassEmbedGroupRead'
+import type { AskBotDeliverySourceType, AskBotWorkflowContext } from './bypassEmbedAskBotContext'
 
 export type { AskBotFailure, AskBotFailureCode }
+export type { AskBotDeliverySourceType, AskBotWorkflowContext } from './bypassEmbedAskBotContext'
 export { askBotFailureText }
 
-/** 来源类别只能取投递契约那个闭集（2026-12-10 Chief：不加 `workflow:*` 新档——
- * 内容去重只对 `inbound-reply`/`agent-notify` 生效，新档等于拿新链换掉已有保证）。 */
-export type AskBotDeliverySourceType = ChannelDeliverySource
 
 export type { AskBotRole, AskBotTargetResolution } from './bypassEmbedAskBotTargets'
 export { resolveAskBotTarget } from './bypassEmbedAskBotTargets'
@@ -80,43 +79,6 @@ export type AskBotAccounting = Readonly<{
   goal: string
   at: number
   usage: number | 'absent'
-}>
-
-/** 工作流上下文：平台交出去的全部能力就这两个动作。 */
-export type AskBotWorkflowContext = Readonly<{
-  requestKey: string
-  botName: string
-  goal: string
-  caller: Readonly<{ botId: string; sessionId?: string; dispatchId?: string }>
-  /** 让目标再说一句（同一个 bot、同一串行窗口）。 */
-  ask: (text: string) => Promise<string>
-  askWithStatus: AskOnceWithStatus
-  /** 工作流自己的留痕口（每问一步一行）；没注入就是空函数，不影响行为。 */
-  log: (event: string, fields: Record<string, unknown>) => void
-  askOther: (goal: AskOtherGoal) => Promise<AskOtherResult>
-  /**
-   * 投到发起这次调用的那条频道会话；`part` 默认 `deliverable`，产品要发署名就传别的 part。
-   * 每条 part 各自幂等（turnId = `askbot:<requestKey>:<part>`）。
-   *
-   * `source` 是可选的**来源身份**：一路原样写进投递记录的 `source_type` / `source_id`
-   * （中间不丢、不改写），这样「某条判断发出去没有」能按它反查。不传就维持现状。
-   * **一条消息一个 `sourceId`**（Chief 2026-12-10 定：就是 `<requestKey>`；署名并进成稿，
-   * 不再单独投一条）。它进投递认领的唯一键，将来一条判断真要发多条消息时必须各自带不同的 id，
-   * 否则第二条会被当成「同一条已经发过」而不发。平台不改写这个值，只把「同一个 id 被两个 part 用了」
-   * 记成 `ask-bot-source-collision`（证据，不拦）。
-   */
-  deliver: (
-    text: string,
-    part?: string,
-    source?: Readonly<{ sourceType: AskBotDeliverySourceType; sourceId: string }>
-  ) => Promise<{ ok: true } | { ok: false; code: string }>
-  /**
-   * 回报「这单没能出稿，原因在这里」：平台把原因送到**发起会话里的交办人**，让它再说一句失败。
-   * 成功路径永远不调它。键是 `askbot:<requestKey>:failure`，与 `:deliverable` / 其它 part 分开，
-   * 不会因为「已经回过一句已经安排」被吞掉或去重。
-   * `detail` 只给日志/排查，**不许直接当读者文案拼**（台词由文案键出）。
-   */
-  reportFailure: (reason: { code: string; detail?: string }) => Promise<{ ok: true } | { ok: false; code: string }>
 }>
 
 export type AskBotWorkflow = (context: AskBotWorkflowContext) => Promise<string | void>
@@ -192,6 +154,8 @@ export function createAskBot(deps: {
   readChannelMaterial?: () => ChannelTurnMaterial | null
   /** 那一刻有多少在飞的频道回合（只给诊断日志用；不传就不记这个数）。 */
   inFlightTurnCount?: () => number
+  /** 群原文的读口（组合根注入）；不传就不进上下文，产品侧按「拿不到」处理。 */
+  readGroupTail?: GroupReader['readTail']
   record?: (entry: AskBotAccounting) => void
   log?: (event: string, fields: Record<string, unknown>) => void
   now?: () => number
@@ -342,6 +306,7 @@ export function createAskBot(deps: {
         ...(deps.quotaWaitMs === undefined ? {} : { quotaWaitMs: deps.quotaWaitMs }),
         onQuotaWait: (fields) => { deps.log?.('quota-wait', { requestKey: key, ...fields }) }
       }),
+      ...(deps.readGroupTail === undefined ? {} : { readGroupTail: deps.readGroupTail }),
       deliver: async (text, part = 'deliverable', source) => {
         if (deps.deliverAsync === undefined) return { ok: false as const, code: 'deliver-unavailable' }
         if (deliveredPartKeys.has(part)) { traceAskBotDeliver(deps.log, { requestKey: key, part, code: 'deliver-duplicate' }); return { ok: false as const, code: 'deliver-duplicate' } }

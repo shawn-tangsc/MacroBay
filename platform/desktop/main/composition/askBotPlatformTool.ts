@@ -34,6 +34,7 @@ import { inFlightChannelTurnCount } from '../../../ai/agent-platform/channels/cu
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { getPlatformFetch } from '../../../network/platformFetch'
+import { createGroupReader } from '../bypassEmbed/bypassEmbedGroupRead'
 import { asAskBotDeliveryPart, askBotOriginFor, deliverAskBotResult, withAskOrigin } from './askBotAsyncDelivery'
 import { createAskBotFailureReporter } from './askBotFailureWiring'
 import { getAskBotUsageDatabase } from './askBotUsageDatabase'
@@ -126,6 +127,20 @@ export function createAskBotPlatformTool(input: {
     rosterBots: () => bots().map((bot) => ({ id: bot.id, name: bot.name })),
     // 只给 ask-bot-caller-snapshot 用：那一刀分开「没人等在飞」与「传递链丢了」。
     inFlightTurnCount: () => inFlightChannelTurnCount(),
+    /**
+     * 群原文的读口：产品工作流拿它替掉「从主 Bot 转述里抠标记」（架构师 2026-12-13 定的路子）。
+     *
+     * 端点**当刻取**（与 `invoke` 同一个出口）：子进程起来之前还没有 url，这时读就是
+     * `child-not-running`——那是「我们没读到」，不是「群里没人说话」。
+     */
+    readGroupTail: createGroupReader({
+      ensureChild: async () => {
+        const url = await ensureDshReady()
+        return url === undefined ? { ok: false as const, detail: 'dsh-not-running' } : { ok: true as const, url }
+      },
+      fetchImpl: getPlatformFetch(),
+      log: input.log
+    }).readTail,
     invoke: async (invocation) => {
       // **端点调用当刻取**：合并之后 ask_bot 与产品工具同一台服务，它在子进程起来前就已经在，
       // 那时还没有 url；等到真的有人调这把工具，DSH 一定已经 ready。
