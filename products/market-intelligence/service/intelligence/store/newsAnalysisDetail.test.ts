@@ -1,0 +1,159 @@
+import { DatabaseSync } from 'node:sqlite'
+
+import { describe, expect, it } from 'vitest'
+
+import { newsAnalysisDetailOf, triggerReasonTextOf } from './newsAnalysisDetail'
+
+/**
+ * 殿抽屉「申猴 · 新闻分析」的投影（用户 2026-12-12）。
+ *
+ * 守三件能反向变红的事：
+ * 1. 有解读 → 四块齐（结论 / 这条新闻是什么 / 读数 / 用量与触发），读数行的人话名、值、时点都从
+ *    **这次运行自己的快照**来，不从模型写的句子里切；
+ * 2. 没有解读（只有结论）→ 只出结论与对象，其余块缺席（不写「暂无」）；
+ * 3. 触发原因永远是人话：任何形态都不含 `signal.` / `news.` / `reason_code` 原文。
+ */
+
+const T0 = '2026-12-13T00:00:00.000Z'
+const ITEM = 'item-binance-square-news:1'
+
+function seed(): DatabaseSync {
+  const database = new DatabaseSync(':memory:')
+  database.exec(`create table mi_analysis_runs (id text primary key, trigger_key text, snapshot_id text, model_id text, started_at text);
+    create table mi_analysis_summaries (id text primary key, analysis_run_id text, version integer, payload_json text);
+    create table mi_analysis_snapshots (id text primary key, facts_json text);
+    create table mi_analysis_io (id text primary key, analysis_run_id text, call_index integer);`)
+  return database
+}
+
+const facts = [
+  { evidenceRefId: 'query:defillama-stablecoins:capital:stablecoins:change-1d-usd:t:1', subject: 'stablecoins', metric: 'change-1d-usd', value: -177892621, unit: 'usd', observedAt: '2026-12-12T01:07:34.291Z' },
+  { evidenceRefId: 'query:binance-futures-positioning:funding:BTC:open-interest-change-24h-pct:t:2', subject: 'BTC', metric: 'open-interest-change-24h-pct', value: -1.28, unit: 'percent', observedAt: '2026-12-12T05:15:00.000Z' }
+]
+
+const fullInterpretation = {
+  analysisKind: 'news', schemaVersion: 1, id: 'mi-as-1', runId: 'run-1', itemId: ITEM, createdAt: T0,
+  what: { evidenceRefId: ITEM, actor: '', action: '据 ChainCatcher 报道，以太坊现货 ETF 单日净流出 300 万美元。', whyRelated: '影响 ETH 现货的申赎通道。', stance: 'bearish' },
+  reading: {
+    checks: [
+      { evidenceRefId: facts[0]!.evidenceRefId, effect: 'supports', statement: '支持' },
+      { evidenceRefId: facts[1]!.evidenceRefId, effect: 'contradicts', statement: '否证' }
+    ], contradiction: true, verdict: 'supports'
+  },
+  outlook: { direction: 'bearish', mechanism: '偏空；FETH 连续赎回时授权参与者卖出底层 ETH。', watchFor: [], invalidation: { refKind: 'instant', at: T0 } },
+  gaps: []
+}
+
+describe('newsAnalysisDetailOf：四块投影', () => {
+  it('有解读：结论、对象、这条新闻是什么、读数（人话名+值+时点）、用量与触发都在', () => {
+    const database = seed()
+    database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-1', 'signal.capital.stablecoin-daily-arrival', 'snap-1', 'zodiac-monkey', T0)
+    database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-1', JSON.stringify(facts))
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-1', 'run-1', 1, JSON.stringify({
+      newsInterpretation: fullInterpretation,
+      conclusion: { direction: 'bearish', summary: '以太坊现货 ETF 单日净流出 300 万美元。', change: '', causalChain: '资金面 → 申赎 → 定价。', conditions: [] }
+    }))
+    database.prepare('insert into mi_analysis_io values (?,?,?)').run('io-1', 'run-1', 1)
+    database.prepare('insert into mi_analysis_io values (?,?,?)').run('io-2', 'run-1', 2)
+
+    const detail = newsAnalysisDetailOf(database, 'run-1', {
+      judgementOf: () => ({ titleZh: '以太坊现货 ETF 净流出 300 万美元', markets: ['BTC'], audience: '矿企', valueLine: '赎回继续，矿企的现金流会更紧。' }),
+      tokens: { input: 1000, output: 100, cached: 400, calls: 2 }
+    })
+
+    // 结论行与殿行同一份拼法：影响哪些市场 · 谁最关心；方向与强度不在这句里。
+    expect(detail?.verdict).toEqual({ line: 'BTC · 矿企', sentence: '赎回继续，矿企的现金流会更紧。' })
+    expect(detail?.object?.title).toBe('以太坊现货 ETF 净流出 300 万美元')
+    expect(detail?.whatText).toContain('以太坊现货 ETF 单日净流出')
+    expect(detail?.transmission).toContain('授权参与者')
+    // 读数行：名/值/时点来自快照事实；值带单位；标签按 effect。
+    expect(detail?.checks).toEqual([
+      { effect: 'supports', label: expect.stringContaining('稳定币'), value: '-177,892,621 usd', observedAt: '2026-12-12T01:07:34.291Z' },
+      { effect: 'contradicts', label: expect.stringContaining('BTC'), value: '-1.28%', observedAt: '2026-12-12T05:15:00.000Z' }
+    ])
+    expect(detail?.meta).toMatchObject({ calls: 2, tokens: { input: 1000, output: 100, cached: 400, calls: 2 }, triggerReason: '稳定币新数据日到货' })
+    expect(detail?.meta?.triggerReason).not.toContain('signal.')
+    database.close()
+  })
+
+  it('只有结论、没有解读：其它块缺席，不写「暂无」', () => {
+    const database = seed()
+    database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-2', 'manual.refresh', 'snap-2', 'zodiac-rabbit', T0)
+    database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-2', '[]')
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-2', 'run-2', 1, JSON.stringify({
+      conclusion: { direction: 'range', summary: '市场在区间里震荡。', change: '', causalChain: '', conditions: [] },
+      evidenceRefs: [ITEM]
+    }))
+
+    const detail = newsAnalysisDetailOf(database, 'run-2', {
+      judgementOf: () => ({ title: 'Some headline' })
+    })
+
+    // 摘要素材全缺：结论行整块缺席（不拼「暂无」、不拿标题顶）。
+    expect(detail).not.toHaveProperty('verdict')
+    expect(detail?.object?.title).toBe('Some headline')
+    expect(detail).not.toHaveProperty('whatText')
+    expect(detail).not.toHaveProperty('checks')
+    expect(detail).not.toHaveProperty('transmission')
+    // 没有 io、没有 tokens：数字缺席（不写 0），触发原因照给（那句是人话，不依赖用量）。
+    expect(detail?.meta).toEqual({ model: 'zodiac-rabbit', triggerReason: '手动触发' })
+    expect(detail?.meta).not.toHaveProperty('calls')
+    database.close()
+  })
+
+  it('读不到这次运行 / 没有摘要：undefined，不造一页空内容', () => {
+    const database = seed()
+    expect(newsAnalysisDetailOf(database, 'run-missing')).toBeUndefined()
+    database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-3', 'news.manual', 'snap-3', null, T0)
+    expect(newsAnalysisDetailOf(database, 'run-3')).toBeUndefined()
+    database.close()
+  })
+})
+
+describe('triggerReasonTextOf：人话，永不回显内部 id', () => {
+  it('四种形态各自读得通', () => {
+    expect(triggerReasonTextOf('signal.capital.stablecoin-daily-arrival', 'zh-CN')).toBe('稳定币新数据日到货')
+    expect(triggerReasonTextOf('signal.news-sentiment.strong-story', 'zh-CN')).toBe('强新闻')
+    expect(triggerReasonTextOf('schedule.us.open', 'zh-CN')).toBe('定时任务触发')
+    expect(triggerReasonTextOf('news.manual', 'zh-CN')).toBe('手动触发')
+    expect(triggerReasonTextOf('macro.actual.first-confirm', 'zh-CN')).toBe('系统按计划触发')
+  })
+
+  it('中英各一份，且任何形态都不含触发键原文', () => {
+    for (const key of ['signal.capital.stablecoin-daily-arrival', 'schedule.asia.open', 'news.manual', 'macro.actual.first-confirm']) {
+      for (const language of ['zh-CN', 'en-US'] as const) {
+        const text = triggerReasonTextOf(key, language)
+        expect(text).not.toContain('signal.')
+        expect(text).not.toContain('schedule.')
+        expect(text).not.toContain(key)
+      }
+    }
+    expect(triggerReasonTextOf('schedule.us.open', 'en-US')).toBe('Scheduled run')
+  })
+})
+
+describe('同一事实说好几遍：只画一行', () => {
+  it('两个事实被写成四条 checks：去重后两行，取第一次出现的那条判断', () => {
+    const database = seed()
+    database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-4', 'signal.news-sentiment.strong-story', 'snap-4', 'zodiac-monkey', T0)
+    database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-4', JSON.stringify(facts))
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-4', 'run-4', 1, JSON.stringify({
+      newsInterpretation: {
+        ...fullInterpretation,
+        reading: {
+          checks: [
+            { evidenceRefId: facts[0]!.evidenceRefId, effect: 'contradicts', statement: '一' },
+            { evidenceRefId: facts[0]!.evidenceRefId, effect: 'supports', statement: '二' },
+            { evidenceRefId: facts[1]!.evidenceRefId, effect: 'supports', statement: '三' },
+            { evidenceRefId: facts[1]!.evidenceRefId, effect: 'supports', statement: '四' }
+          ], contradiction: true, verdict: 'supports'
+        }
+      }
+    }))
+
+    const detail = newsAnalysisDetailOf(database, 'run-4')
+    expect(detail?.checks).toHaveLength(2)
+    expect(detail?.checks?.[0]?.effect).toBe('contradicts')
+    database.close()
+  })
+})
