@@ -36,17 +36,39 @@ export function visibleFieldPairs(detail: WorkLogDetail, resolveText: Resolve): 
  * 默认的「记录内容」实现：mi_work_log 的 `payload.fields`（visible + 两语可解析）。
  * 按 12 个 actorKey 各自注册同一份实现——不在壳里硬编任何模块字段；其它任务类型各自注册。
  */
+/**
+ * 默认内容（用户 2026-12-12）：**先把能显示的都显示出来**，不必等每个模块注册。
+ * 顺序按读者最关心的：结论在最上面，然后是对象，再是这一条记录里的可见字段。
+ * 缺哪一块就不画哪一块，不写占位字。
+ */
+const SUBJECT_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.subject'
+
 for (const actorKey of zodiacActorKeys) {
-  registerZodiacHallDetailContent(actorKey, (detail, resolveText) => (
-    <dl className="zodiac-hall__fields">
-      {visibleFieldPairs(detail, resolveText).map((pair) => (
-        <div key={pair.label}>
-          <dt>{pair.label}</dt>
-          <dd>{pair.value}</dd>
-        </div>
-      ))}
-    </dl>
-  ))
+  registerZodiacHallDetailContent(actorKey, (detail, resolveText) => {
+    const latest = detail.items.at(-1)
+    if (latest === undefined) return null
+    const conclusion = (latest.summary ?? '').trim() !== '' ? (latest.summary ?? '').trim() : (detail.body?.text ?? '').trim()
+    const rawObject = (latest.titleParams as Record<string, unknown> | undefined)?.object
+    const object = typeof rawObject === 'string' ? rawObject.trim() : ''
+    const pairs = visibleFieldPairs(detail, resolveText)
+    if (conclusion === '' && object === '' && pairs.length === 0) return null
+    return (
+      <div className="zodiac-hall__detail-default">
+        {conclusion === '' ? null : <p className="zodiac-hall__detail-conclusion">{conclusion}</p>}
+        {object === '' ? null : <p className="zodiac-hall__detail-object">{resolveText(SUBJECT_KEY, { object })}</p>}
+        {pairs.length === 0 ? null : (
+          <dl className="zodiac-hall__fields">
+            {pairs.map((pair) => (
+              <div key={pair.label}>
+                <dt>{pair.label}</dt>
+                <dd>{pair.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+    )
+  })
 }
 
 /**

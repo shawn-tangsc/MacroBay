@@ -71,3 +71,14 @@
   z-index: calc(var(--mi-layer-base, 994) + 39);
   background: color-mix(in srgb, var(--bg) 55%, transparent);
 }
+
+/* 默认详情内容：结论在最上面（读者最关心的），对象与可见字段在下面。 */
+.zodiac-hall__detail-default { display: grid; gap: 8px; }
+.zodiac-hall__detail-conclusion {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.zodiac-hall__detail-object { margin: 0; color: var(--muted-strong); font-size: 12px; line-height: 1.5; }

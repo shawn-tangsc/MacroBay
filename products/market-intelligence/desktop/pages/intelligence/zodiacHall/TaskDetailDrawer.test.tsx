@@ -60,10 +60,11 @@ describe('详情抽屉骨架', () => {
     expect(title).toContain('申猴')
     const slot = dialog!.querySelector('[data-detail-slot="content"]')
     expect(slot).not.toBeNull()
-    // 内容槽里一个字都没有（不写「暂无内容」「请更新应用」）。
-    expect((slot!.textContent ?? '').trim()).toBe('')
-    // 壳自己不认识任何字段：内容全由模块注册（这一类默认注册器只出字段区，字段为空）。
-    expect((slot!.querySelector('.zodiac-hall__fields')?.textContent ?? '').trim()).toBe('')
+    // 内容槽由模块注册填充；默认实现只出「结论 / 对象 / 可见字段」，绝不写占位话。
+    const text = slot!.textContent ?? ''
+    expect(text).not.toContain('暂无')
+    expect(text).not.toContain('没有记录内容')
+    expect(text).not.toContain('请更新应用')
   })
 
   it('关闭：点 ✓ 与按 Esc 都会回调', () => {
@@ -80,5 +81,17 @@ describe('详情抽屉骨架', () => {
   it('detail 为 null 时什么都不渲染', () => {
     mount(createElement(TaskDetailDrawer, { detail: null, resolveText, onClose: () => undefined }))
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+})
+
+describe('默认详情：结论在最上面', () => {
+  it('有 summary 时，第一块就是那句结论', () => {
+    const withSummary = {
+      ...detail,
+      items: [{ ...detail.items[0], summary: '偏空 · 强度 3/5 · 这条新闻压风险资产' }]
+    } as unknown as typeof detail
+    mount(createElement(TaskDetailDrawer, { detail: withSummary, resolveText, onClose: () => undefined }))
+    const first = document.body.querySelector('.zodiac-task-detail__body .zodiac-hall__detail-conclusion')
+    expect(first?.textContent).toContain('偏空 · 强度 3/5')
   })
 })
