@@ -464,6 +464,9 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('外包成本 → 毛利 → 与 UPS／FedEx 的定价竞争')
     // 领域不焊死在角色里：赛道可换，判据写成领域无关的那一句（金融只是当前配置）。
     expect(write).toContain('对目标读者在「他的关键量」上意味着什么')
+    // 2026-12-12 真机 S1ER：结尾只有问句不等于给了判断；身份句不许加模板里没有的持仓结构。
+    expect(write).toContain('问句不算判断')
+    expect(write).toContain('判 `fabricated-identity` 退回')
     // 用户 2026-12-11 给了完整的「心情→语气词」六类表（整表替换旧示例表）；旧表不许残留。
     // 2026-12-11 补两条边界：圈内梗低频、深度版少用（防止词表被用过头）。
     expect(write).toContain('圈内梗低频')
@@ -536,6 +539,9 @@ describe('十二生肖智能体', () => {
     expect(write).not.toContain('回执五项')
     const reviewText = readFileSync(join(SKILLS_DIR, 'publish-review', 'SKILL.md'), 'utf8')
     expect(reviewText).not.toContain('回执五项')
+    // 2026-12-12 真机 S1ER：审稿要拦「结尾只有问句」与「编造作者身份/持仓」。
+    expect(reviewText).toContain('fabricated-identity')
+    expect(reviewText).toContain('结尾必须是判断，不是问句')
     // 用户 2026-12-09：观点可以由巳蛇自拟（含反共识）；放开的是来源，不是依据——
     // 正文可以狠，回执必须全（六项：爆点／判断／依据／反证／失效条件／身份）；正文不写「算我错」类失效条件句。
     expect(write).toContain('正文可以狠，回执必须全')
