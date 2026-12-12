@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 
 import {
-  GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, GROUP_NOTICE_HARD_LIMIT, GROUP_NOTICE_SOFT_LIMIT, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
+  BRIEF_BOUNDARY, GROUP_KICKOFF_MATERIAL_MAX_CHARS, GROUP_NOTICE, GROUP_NOTICE_HARD_LIMIT, GROUP_NOTICE_SOFT_LIMIT, PUBLISH_GATES, buildDissolveRequestGoal, buildGroupKickoffRequestGoal,
   buildGroupName, buildGroupNoticeRequestGoal, buildGroupRequestGoal, groupMemberNames, isLegacyGroupName,
   parseDissolveReply, parseGroupReply, parseKickoffReply, parseNoticeReply, parseNoticeResult, planGroupName
 } from './publishGroupRequest'
@@ -152,6 +152,15 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).toContain('缺数据或缺判断')
     expect(GROUP_NOTICE).not.toContain('管理员负责把人拉进群')
     expect(GROUP_NOTICE).not.toContain('子鼠 · 行情观察台')
+  })
+
+  it('brief 边界五样：观点／论证／大纲／身份／版面——大纲是骨架，不是「怎么写」', () => {
+    // 用户 2026-12-12：六步链必须在动笔之前定成这一单的大纲，随 brief 交给写手。
+    // 注意：这是**规范文本**，公告里不抄（公告 ≤300 字、且「技能里已有的不抄进公告」有守卫）。
+    expect(BRIEF_BOUNDARY).toContain('brief 只许包含观点一句／论证①②③（各带依据）／大纲')
+    expect(BRIEF_BOUNDARY).toContain('大纲（六步各一句')
+    expect(BRIEF_BOUNDARY).toContain('读者以为是 A，其实是 B')
+    expect(BRIEF_BOUNDARY).toContain('大纲定的是骨架')
   })
 
   it('群公告：一处常量；超软上限直接抛错；回执必须带回读第一句', () => {
