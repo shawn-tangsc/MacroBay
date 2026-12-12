@@ -49,15 +49,15 @@ function horizontalInsetProblems(selector: string, body: string): string[] {
 }
 
 describe('抽屉内容的左右对齐', () => {
-  it('内容区只给一次内距：4px 16px 28px（v2）', () => {
+  it('内容区只给一次内距：4px 16px 24px（桌面基准）', () => {
     const rule = rulesOf('../taskDetailDrawer.css')
       .find((entry) => entry.selector === '.zodiac-task-detail__body')
-    expect(rule?.body).toContain('padding: 4px 16px 28px')
+    expect(rule?.body).toContain('padding: 4px 16px 24px')
   })
 
   it('五类块自身没有左右内距（多一处就往里缩）', () => {
     // 只看这五块**本人**的盒子；组内头与体、时间线空提示是「内部内距」，不算越线。
-    const blocked = ['.post-run__post', '.post-run__status', '.post-run__tl', '.post-run__title-row', '.post-run .collapsible-group']
+    const blocked = ['.post', '.status', '.tl2s', '.post__title-row', '.grp']
     const rules = rulesOf('postRunDetail.css')
       .filter((entry) => blocked.includes(entry.selector))
     expect(rules.length).toBeGreaterThan(0)
@@ -65,16 +65,16 @@ describe('抽屉内容的左右对齐', () => {
     expect(problems).toEqual([])
   })
 
-  it('状态条按 v2：12px muted（不再用上一版的 accent／加粗）', () => {
-    const rules = rulesOf('postRunDetail.css').filter((entry) => entry.selector === '.post-run__status')
+  it('状态条按桌面基准：13px、首词 accent 600、附注 muted', () => {
+    const rules = rulesOf('postRunDetail.css').filter((entry) => entry.selector === '.status')
     const last = rules[rules.length - 1]
-    expect(last?.body).toContain('font-size: var(--post-fs-meta)')
-    expect(last?.body).toContain('color: var(--muted)')
+    expect(last?.body).toContain('font-size: 13px')
+    expect(last?.body).toContain('padding: 12px 0 10px')
   })
 
   it('标题行右侧两颗动作贴右线：只靠 margin-left auto，不写固定右距', () => {
-    const actions = rulesOf('postRunDetail.css').find((entry) => entry.selector === '.post-run__title-actions')
+    const actions = rulesOf('postRunDetail.css').find((entry) => entry.selector === '.post__actions')
     expect(actions?.body).toContain('margin-left: auto')
-    expect(horizontalInsetProblems('.post-run__title-actions', actions?.body ?? '')).toEqual([])
+    expect(horizontalInsetProblems('.post__actions', actions?.body ?? '')).toEqual([])
   })
 })

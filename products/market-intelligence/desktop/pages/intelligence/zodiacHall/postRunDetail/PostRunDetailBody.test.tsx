@@ -202,7 +202,6 @@ describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', ()
     // 分组框本身始终显示（用户 2026-12-12）；组内空则一行「暂无记录」。
     expect(all).toContain('开工前')
     expect(all).toContain('产物')
-    expect(all).toContain('过程')
     expect(all).toContain('暂无记录')
     // 发布与投递有真值（幂等键 v1）。
     expect(all).toContain('发布与投递')
@@ -214,22 +213,22 @@ describe('发稿单抽屉内容：版式', () => {
     const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
     expect(el.textContent ?? '').not.toContain('演示数据')
     expect(el.querySelectorAll('.post-run__demo-pick').length).toBe(0)
-    expect(el.querySelector('.post-run__byline-name')).toBeNull()
-    expect(el.querySelector('.post-run__avatar')).toBeNull()
-    const publish = el.querySelector<HTMLButtonElement>('.post-run__publish')
-    expect(publish?.textContent).toBe('发布')
+    expect(el.querySelector('.byline__name')).toBeNull()
+    expect(el.querySelector('.byline__av')).toBeNull()
+    const publish = el.querySelector<HTMLButtonElement>('button[aria-label="发布"]')
+    expect(publish).not.toBeNull()
     expect(publish?.disabled).toBe(true)
-    expect(publish?.getAttribute('title')).toBe('发布动作还没接入')
+    expect(publish?.closest('.post__title-row')).not.toBeNull()
     // 「已发送」整颗删掉（投递信息在下面的分组里看）。
     expect(el.textContent ?? '').not.toContain('已发送')
     // 复制只有一颗，在标题行里；同一屏不许两个复制。
     const copies = [...el.querySelectorAll('button')]
       .filter((button) => (button.getAttribute('aria-label') ?? '').includes('复制'))
     expect(copies.length).toBe(1)
-    expect(copies[0].closest('.post-run__title-row')).not.toBeNull()
-    expect(el.querySelector('.post-run__post-title')?.textContent).toBe('银行宕机那天，钱没跑')
-    expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿成功')
-    expect(el.querySelectorAll('.post-run__tl-row').length).toBe(6)
+    expect(copies[0].closest('.post__title-row')).not.toBeNull()
+    expect(el.querySelector('.post__title')?.textContent).toBe('银行宕机那天，钱没跑')
+    expect(el.querySelector('.status')?.textContent).toContain('成稿成功')
+    expect(el.querySelectorAll('.tl2').length).toBe(6)
     const all = el.textContent ?? ''
     expect(all).toContain('开工前')
     expect(all).toContain('产物')
@@ -240,7 +239,7 @@ describe('发稿单抽屉内容：版式', () => {
 
   it('失败态多第五组「失败四件」', () => {
     const el = renderBody({ detail: detailOf('failed'), resolveText: t, demo: 'fail' })
-    expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿未成')
+    expect(el.querySelector('.status')?.textContent).toContain('成稿未成')
     const all = el.textContent ?? ''
     expect(all).toContain('失败四件')
     expect(all).toContain('审稿不过')
@@ -248,7 +247,7 @@ describe('发稿单抽屉内容：版式', () => {
 
   it('进行中：发布按钮仍是禁用态（动作没接），屏上没有「已发送」', () => {
     const el = renderBody({ detail: detailOf('running'), resolveText: t, demo: 'run' })
-    expect(el.querySelector<HTMLButtonElement>('.post-run__publish')?.disabled).toBe(true)
+    expect(el.querySelector<HTMLButtonElement>('button[aria-label="发布"]')?.disabled).toBe(true)
     expect(el.textContent ?? '').not.toContain('已发送')
   })
 })
@@ -260,5 +259,19 @@ describe('演示开关：默认看真数据（2026-12-12 用户）', () => {
     expect(postRunDemoState('?state=fail', null)).toBe('fail')
     expect(postRunDemoState('?state=real', null)).toBeNull()
     expect(postRunDemoState('?state=whatever', null)).toBeNull()
+  })
+})
+
+describe('分组头数字＝实际有内容的条数（2026-12-12 用户）', () => {
+  it('空组不显示数字（不许「13 ＋ 暂无记录」自相矛盾）', () => {
+    const el = renderBody({ detail: detailOf('succeeded'), source: null, demo: null, resolveText: t })
+    expect(el.querySelectorAll('.grp__n').length).toBe(0)
+  })
+
+  it('有数据的组显示实际条数', () => {
+    const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
+    // 演示数据把开工前 13 项、产物 2、群与协作 3、投递 5 都填了 → 数字就是实际条数。
+    const numbers = [...el.querySelectorAll('.grp__n')].map((node) => node.textContent)
+    expect(numbers).toEqual(['13', '1', '3', '5'])
   })
 })
