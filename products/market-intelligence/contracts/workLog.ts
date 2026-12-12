@@ -175,7 +175,8 @@ type WorkLogEntryEnvelope = Readonly<{
   workKey: string
   /** 同一条链里的第几次状态变化，从 1 起。 */
   revision: number
-  actorKey: ZodiacActorKey
+  /** 写这一行的角色：12 只生肖，或「小道童」（`chief`，非生肖，不进 12 格与生肖统计）。 */
+  actorKey: WorkLogWritableActorKey
   /** UTC ISO：这件事发生的时刻。 */
   occurredAt: string
   /** UTC ISO：写入时刻；崩溃补记与实时写靠它区分。 */

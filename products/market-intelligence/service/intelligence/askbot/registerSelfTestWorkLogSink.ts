@@ -21,6 +21,9 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import type { WorkLogStore } from '../store/workLogStore'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
 
+/** 「小道童 · 测试群能力」那一行的标题键（两语表里同名）。 */
+const CHIEF_SELF_TEST_TITLE_KEY = 'pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest'
+
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
 export function registerSelfTestWorkLogSink(input: Readonly<{
@@ -57,6 +60,38 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
       if (result === 'unmapped') {
         input.log?.('warn', 'bypass-embed.self-test-record-unmapped', { actorKey: row.botName })
       }
+    }
+
+    /**
+     * 整轮上报写一行「小道童 · 测试群能力」（用户 2026-12-13）：
+     * actor 是非生肖的 `chief`（契约已分开，12 格不受影响），payload 存整轮过程，
+     * 详情抽屉按这份 payload 画「顶部状态行 + 步骤行 + 三个分组」。
+     */
+    const at = new Date().toISOString()
+    try {
+      input.workLog.appendWorkLog({
+        workKey: `selftest:${outcome.roomName}`,
+        revision: 1,
+        actorKey: 'chief',
+        eventKind: 'ai-action',
+        status: outcome.ok ? 'succeeded' : 'failed',
+        occurredAt: at,
+        recordedAt: at,
+        titleKey: CHIEF_SELF_TEST_TITLE_KEY,
+        titleParams: { object: outcome.roomName },
+        detailRef: { groupName: outcome.roomName },
+        payload: {
+          roomName: outcome.roomName,
+          members: outcome.steps.map((step) => step.actorKey),
+          steps: outcome.steps.map((step, index) => ({ at, actor: step.actorKey, data: step.summary, ms: index === 0 ? 0 : 0 })),
+          ok: outcome.ok,
+          detail: outcome.detail,
+          seconds: outcome.seconds,
+          channel: outcome.ok ? '手机已送达' : '未发送'
+        }
+      })
+    } catch (error) {
+      input.log?.('warn', 'bypass-embed.self-test-record-failed', { message: error instanceof Error ? error.message : String(error) })
     }
 
     // 整单一句话推手机：成功失败都推；推失败只记日志，不改自测结论。

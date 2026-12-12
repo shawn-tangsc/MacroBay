@@ -2,6 +2,7 @@ import { workLogActors } from '../../../../contracts/workLogActors'
 import { zodiacActorKeys } from '../../../../contracts/workLog'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
 import { registerZodiacHallDetailContent } from './zodiacHallDetailRegistry'
+import { ChiefSelfTestDetailContent, type ChiefSelfTestPayload } from './chiefSelfTestDetail/ChiefSelfTestDetailContent'
 import { PostRunDetailBody } from './postRunDetail/PostRunDetailBody'
 import { marketStateDetailContent } from './zodiacHallDetailMarketState'
 
@@ -90,3 +91,15 @@ registerZodiacHallDetailContent('zodiac-rat', marketStateDetailContent)
 registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => (
   <PostRunDetailBody detail={detail} resolveText={resolveText} />
 ))
+
+/**
+ * 「小道童 · 测试群能力」（用户 2026-12-13）：自测那一行点开后按整轮上报画。
+ * actor 是 chief（非生肖），内容只吃 payload、不回查库。
+ */
+registerZodiacHallDetailContent('chief', (detail) => {
+  const latest = detail.items.at(-1)
+  if (latest === undefined) return null
+  const payload = (latest as unknown as { payload?: unknown }).payload
+  if (payload === undefined || payload === null) return null
+  return <ChiefSelfTestDetailContent payload={payload as ChiefSelfTestPayload} />
+})
