@@ -3,15 +3,18 @@
    骨架只含：22px 真头像（带色环）+ 标题 + 右上关闭 + 空内容槽。 */
 .zodiac-task-detail {
   position: fixed;
-  top: 0;
+  /* 不盖顶部工具栏：从工具栏下沿开始（--topbar-height 由壳层定义）。 */
+  top: var(--topbar-height);
   bottom: 0;
   left: 0;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  width: min(max(50vw, 420px), 860px);
-  background: var(--surface);
-  border-right: 1px solid var(--border-strong);
+  /* 详情是窄抽屉：固定 420，不随视口变宽（用户 2026-12-12：太大了、还压到工具栏）。 */
+  width: 420px;
+  background: var(--surface, #14171c);
+  color: var(--text, #e7e9ee);
+  border-right: 1px solid var(--border-strong, #343b47);
 }
 .zodiac-task-detail__head {
   flex: none;
