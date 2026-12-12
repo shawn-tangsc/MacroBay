@@ -12,6 +12,7 @@ import type { WorkLogActorStatus } from '../../../../contracts/workLog'
 import type { OxDivisionMember } from '../../../../contracts/oxDivision'
 import type { WorkLogActivitySnapshot } from '../../../../service/intelligence/store/workLogActivity'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogStore'
+import type { PostRunSource } from '../../../../contracts/postRunSource'
 import { ZodiacHall } from './ZodiacHall'
 import { TaskDetailDrawer } from './TaskDetailDrawer'
 
@@ -37,6 +38,11 @@ export type ZodiacHallContainerProps = Readonly<{
    * 不传就从只读 IPC 拉——**拉失败进「读取失败」态，不画成「还没有小弟」**。
    */
   divisionMembers?: readonly OxDivisionMember[]
+  /**
+   * 发帖单的账（帖库 post＋attempts）：殿列表结论以账为准，和抽屉同一个投影。
+   * 不传就用默认 IPC 读口；拿不到的单退回工作记录。
+   */
+  postRunSource?: (requestKey: string) => Promise<PostRunSource | null>
 }>
 
 function defaultPorts() {
@@ -44,7 +50,7 @@ function defaultPorts() {
   const dutyClient = createChannelDispatchDutyClient()
   const division = createOxDivisionClient()
   return { ...createWorkLogFeedPorts(client), statusSummary: client.statusSummary, detailOf: client.detail,
-    divisionMembers: division.members, dutyOf: dutyClient.summary }
+    divisionMembers: division.members, dutyOf: dutyClient.summary, postRunSource: client.postRunSource }
 }
 
 export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactElement {
@@ -63,6 +69,8 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
   const [duty, setDuty] = useState<Readonly<{ today: number; lastAt: string | null; failed: number }> | null>(null)
   const lastSeqRef = useRef(0)
   const [detail, setDetail] = useState<WorkLogDetail | null>(null)
+  /** 每单的账：拿到之前是 undefined（退回工作记录），拿到 null ＝帖库里确实没有这一单。 */
+  const [accounts, setAccounts] = useState<Readonly<Record<string, PostRunSource | null>>>({})
   const seenMaxSeq = useRef(0)
   const [newCount, setNewCount] = useState(0)
 
@@ -130,6 +138,22 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
     if (listRef.current) listRef.current.scrollTop = 0
   }, [feed.items])
 
+  // 殿列表要按账显示结论：为发帖单取一次 post＋attempts，拿到后不再重复取。
+  useEffect(() => {
+    const reader = props.postRunSource ?? (ports as { postRunSource?: (requestKey: string) => Promise<PostRunSource | null> }).postRunSource
+    if (reader === undefined) return undefined
+    const missing = feed.items.filter((item) => item.workKey.startsWith('askbot:') && accounts[item.workKey] === undefined)
+    if (missing.length === 0) return undefined
+    let alive = true
+    for (const item of missing) {
+      const requestKey = item.workKey.slice('askbot:'.length)
+      void reader(requestKey)
+        .then((source) => { if (alive) setAccounts((prev) => ({ ...prev, [item.workKey]: source })) })
+        .catch(() => { if (alive) setAccounts((prev) => ({ ...prev, [item.workKey]: null })) })
+    }
+    return () => { alive = false }
+  }, [accounts, feed.items, ports, props.postRunSource])
+
   const open = useCallback((workKey: string) => {
     const loader = props.detailOf ?? (ports as { detailOf?: (key: string) => Promise<WorkLogDetail> }).detailOf
     void loader?.(workKey).then((next) => setDetail(next)).catch(() => setDetail(null))
@@ -143,6 +167,7 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
         activity={activitySnapshot}
         duty={props.duty ?? duty}
         detail={null}
+        accountOf={(workKey) => accounts[workKey]}
         timeOf={timeOf}
         resolveText={props.resolveText}
         onRetry={feed.retry}

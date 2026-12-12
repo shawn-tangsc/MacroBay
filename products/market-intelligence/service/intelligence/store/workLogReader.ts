@@ -55,6 +55,8 @@ export type WorkLogListItem = Readonly<{
    * 字段缺席 = 写侧没拿到用量：行尾不画、详情不出这一块——不写 0、不写「未知」。
    */
   tokens?: WorkLogTokens
+  /** 转出过深评选题包（用户 2026-12-12）：殿行一行小字；读口不给就没有这个字段。 */
+  deepReviewTransferred?: true
 }>
 
 export type WorkLogPage = Readonly<{
@@ -139,6 +141,8 @@ export function createWorkLogReader(
     interpretationBody?: (detailRef: Readonly<Record<string, unknown>>) => string | undefined
     /** 指针 → 这次分析的正文与触发原因；装配根注入，reader 不自己开分析库。 */
     analysisBody?: (detailRef: Readonly<Record<string, unknown>>) => AnalysisBody | undefined
+    /** 深评转出判据；不接＝不知道，不画那一行。 */
+    isDeepReviewTransferred?: (runId: string) => boolean
   }>
 ): WorkLogReaderWithBodyResolver {
   /**
@@ -315,7 +319,9 @@ export function createWorkLogReader(
       ...(recordCount === undefined ? {} : { recordCount }),
       ...(ruleTrigger === undefined ? {} : { ruleTrigger }),
       ...(summary === undefined ? {} : { summary }),
-      ...(tokens === undefined ? {} : { tokens })
+      ...(tokens === undefined ? {} : { tokens }),
+      ...(options?.isDeepReviewTransferred !== undefined && typeof detailRef.runId === 'string' && detailRef.runId !== ''
+        && options.isDeepReviewTransferred(detailRef.runId) ? { deepReviewTransferred: true as const } : {})
     })
   }
 

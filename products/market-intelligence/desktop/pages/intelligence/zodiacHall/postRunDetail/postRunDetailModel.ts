@@ -1,6 +1,7 @@
 import { shortOrderId } from '../../../../../contracts/shortOrderId'
 import type { PostRunSource } from '../../../../../contracts/postRunSource'
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
+import { accountConflictOf, runConclusionOf } from '../postRunOutcome'
 
 /**
  * 抽屉的**数据模型**（2026-12-12）：把「殿里的这一单」（`mi_work_log`）与「帖子库里的这一单」
@@ -233,22 +234,13 @@ function outcomeOf(detail: WorkLogDetail, source: PostRunSource | null): PostRun
       : (last.status === 'failed' || last.status === 'refused' || last.status === 'abandoned')
         ? 'fail'
         : 'ok'
-  const post = source?.post
-  if (post === undefined) return fromWorkLog
-  if (post.state === 'published') {
-    return (source?.attempts ?? []).some((attempt) => attempt.result === 'sent') ? 'ok' : 'partial'
-  }
-  if (post.state === 'ready') return 'partial'
-  if (post.state === 'writing' || post.state === 'review' || post.state === 'selected' || post.state === 'proposed') return 'run'
-  return fromWorkLog
+  // 与殿列表行共用同一个投影（postRunOutcome.ts）：两处结论必须由同一函数产出。
+  return runConclusionOf({ account: source }) ?? fromWorkLog
 }
 
 /** 账上已发布、工作记录却写失败：冲突只在两源都拿到时才判。 */
 function conflictOf(detail: WorkLogDetail, source: PostRunSource | null): boolean {
-  if (source?.post === undefined || source.post.state !== 'published') return false
-  const last = detail.items.at(-1)
-  return last !== undefined
-    && (last.status === 'failed' || last.status === 'refused' || last.status === 'abandoned')
+  return accountConflictOf({ account: source, workLogStatus: detail.items.at(-1)?.status ?? null })
 }
 
 /** 候选／简报：键在但为 null ＝ 这一单没记；自由文本原文照画（不硬拆）。 */

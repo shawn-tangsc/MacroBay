@@ -97,6 +97,8 @@ export const workLogText = {
       triggerRangeBreakLow: '{leg} {minutes} 分钟收盘 {close}，跌破最近三日下沿 {bound}（越界 {breached}，门槛 {threshold}）',
       triggerRangeBreakHigh: '{leg} {minutes} 分钟收盘 {close}，升破最近三日上沿 {bound}（越界 {breached}，门槛 {threshold}）',
       // 用量（用户 2026-12-12）：行尾一个轻数字，详情四行明细；拿不到就不画。
+      // 深评转出标记（用户 2026-12-12）：摘要下方一行小字，不加图标/按钮、不可点。
+      transferredDeepReview: '已转深评',
       // 分析正文与触发来源（用户 2026-12-12）：正文是库里那一大块，触发来源必须是人话。
       analysisTitle: '分析',
       triggerTitle: '触发来源',
@@ -127,6 +129,8 @@ export const workLogText = {
       duty: '祖师爷值班：今日 {today} 条，最近 {last}，失败 {failed} 条',
       records: '{count} 条记录',
       reconciled: '补记',
+      accountSent: '已发出',
+      accountConflict: '记录说失败（以账为准）',
       close: '关闭',
       loadEarlier: '加载更早的记录',
       activityTitle: '正在干活',
@@ -318,6 +322,7 @@ export const workLogText = {
       duty: 'Channel master on duty: {today} today, last {last}, {failed} failed',
       objectMissing: 'Object not provided',
       // Usage (user 2026-12-12): one light number on the row, four detail lines; nothing when absent.
+      transferredDeepReview: 'Sent for deep review',
       // Analysis body and why it ran (user 2026-12-12).
       analysisTitle: 'Analysis',
       triggerTitle: 'Triggered by',
@@ -330,6 +335,8 @@ export const workLogText = {
       usageCallCount: '{count} calls',
       records: '{count} records',
       reconciled: 'backfilled',
+      accountSent: 'Sent',
+      accountConflict: 'Record says failed (account wins)',
       close: 'Close',
       loadEarlier: 'Load earlier records',
       activityTitle: 'Working now',

@@ -617,4 +617,29 @@ describe('殿列表：一行一个运行，只读动作 / 对象 / 结果（用�
   })
 })
 
+describe('殿行「已转深评」小字（用户 2026-12-12）', () => {
+  const row = (transferred?: boolean) => ({
+    seq: 21, workKey: 'trigger:mi-ledger-deep-1', revision: 1, actorKey: 'zodiac-monkey' as const,
+    moduleId: 'news-sentiment', eventKind: 'ai-action' as const, status: 'succeeded' as const,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction',
+    titleParams: { object: '参议院即将在停摆期限前数小时审议资金法案' },
+    summary: '宏观 · 持有美债与加密资产的人',
+    occurredAt: '2026-12-12T15:00:00.000Z', recordedAt: '2026-12-12T15:00:00.000Z',
+    bodyState: 'ok' as const, detailRef: {},
+    ...(transferred === true ? { deepReviewTransferred: true as const } : {})
+  }) as WorkLogListItem
 
+  it('转出过 → 摘要下方出现「已转深评」，不是图标也不是按钮', () => {
+    const view = render(idle({ items: [row(true)] }))
+    const mark = view.querySelector('.zodiac-hall__transferred')
+    expect(mark?.textContent).toBe('已转深评')
+    expect(mark?.querySelector('button')).toBeNull()
+    expect(mark?.querySelector('svg')).toBeNull()
+  })
+
+  it('没转出 → 一个字符都不出现', () => {
+    const view = render(idle({ items: [row(false)] }))
+    expect(view.querySelector('.zodiac-hall__transferred')).toBeNull()
+    expect(view.textContent).not.toContain('已转深评')
+  })
+})

@@ -14,6 +14,8 @@ import { workLogActors } from '../../../../contracts/workLogActors'
 import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
+import type { PostRunSource } from '../../../../contracts/postRunSource'
+import { accountConflictOf, runConclusionOf } from './postRunOutcome'
 import { broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
@@ -50,6 +52,7 @@ export const HALL_TEXT_KEYS = Object.freeze({
   filterOnly: 'pages.intelligence.portal.dashboard.workLog.hall.filterOnly',
 
   detailNoContent: 'pages.intelligence.portal.dashboard.workLog.hall.detailNoContent',
+  transferredDeepReview: 'pages.intelligence.portal.dashboard.workLog.hall.transferredDeepReview',
   bodyExpired: 'pages.intelligence.portal.dashboard.workLog.hall.bodyExpired',
   bodyUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnknown',
   bodyUnsupported: 'pages.intelligence.portal.dashboard.workLog.hall.bodyUnsupported',
@@ -62,6 +65,8 @@ export const HALL_TEXT_KEYS = Object.freeze({
   objectMissing: 'pages.intelligence.portal.dashboard.workLog.hall.objectMissing',
   records: 'pages.intelligence.portal.dashboard.workLog.hall.records',
   reconciled: 'pages.intelligence.portal.dashboard.workLog.hall.reconciled',
+  accountSent: 'pages.intelligence.portal.dashboard.workLog.hall.accountSent',
+  accountConflict: 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict',
   close: 'pages.intelligence.portal.dashboard.workLog.hall.close',
   loadEarlier: 'pages.intelligence.portal.dashboard.workLog.hall.loadEarlier',
   activityTitle: 'pages.intelligence.portal.dashboard.workLog.hall.activityTitle',
@@ -122,6 +127,11 @@ export type ZodiacHallProps = Readonly<{
    * 不许把它画成「还没有小弟」（用户口径：「没有」与「拿不到」必须分开）。
    */
   divisionMembersState?: 'loading' | 'ready' | 'error'
+  /**
+   * 这一单的账（帖库里的 post＋attempts）。殿列表**结论以账为准**，与抽屉同一个投影；
+   * 拿不到（undefined）就退回工作记录。
+   */
+  accountOf?: (workKey: string) => PostRunSource | null | undefined
 }>
 
 const STALL_MINUTES = 60_000
@@ -349,6 +359,13 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                 {group.items.map((item) => {
                   const role = agentRoles.find((entry) => entry.agentId === item.actorKey)
                   const avatar = actorAvatarOf(item.actorKey)
+                  // 结论以账为准（2026-12-12）：与抽屉共用 runConclusionOf，工作记录只作附注。
+                  const account = props.accountOf?.(item.workKey)
+                  const conclusion = runConclusionOf({ account })
+                  const accountConflict = accountConflictOf({ account, workLogStatus: item.status })
+                  const concludedStatus = conclusion === null
+                    ? item.status
+                    : conclusion === 'fail' ? 'failed' : conclusion === 'run' ? 'running' : 'succeeded'
                   const records = item.recordCount ?? null
                 const rawRuleTrigger = item.ruleTrigger ?? null
                 const ruleTrigger = rawRuleTrigger !== null && !isInternalIdentifier(rawRuleTrigger) ? rawRuleTrigger : null
@@ -369,7 +386,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <span className="zodiac-hall__card-who">{cardHead}</span>
                           <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
                           <HallUsageLine resolveText={set} tokens={item.tokens} />
-                          <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
+                          <StatusPill tone={toneOf(concludedStatus as WorkLogListItem['status'])} labelKey={statusKey(concludedStatus as WorkLogListItem['status'])} resolveText={set} />
                         </span>
                         {cardSubject === ''
                           ? null
@@ -385,6 +402,15 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           : item.summary === undefined || item.summary.trim() === ''
                             ? null
                             : <span className="zodiac-hall__card-note">{item.summary.trim()}</span>}
+                        {conclusion === 'ok' || conclusion === 'partial' ? (
+                          <span className="zodiac-hall__card-account">
+                            {set(HALL_TEXT_KEYS.accountSent)}
+                            {accountConflict ? ` · ${set(HALL_TEXT_KEYS.accountConflict)}` : ''}
+                          </span>
+                        ) : null}
+                        {item.deepReviewTransferred === true
+                          ? <span className="zodiac-hall__transferred">{set(HALL_TEXT_KEYS.transferredDeepReview)}</span>
+                          : null}
                         {records === null && !reconciled && ruleTrigger === null ? null : (
                           <span className="zodiac-hall__card-foot">
                             {records === null ? null : set(HALL_TEXT_KEYS.records, { count: records })}
