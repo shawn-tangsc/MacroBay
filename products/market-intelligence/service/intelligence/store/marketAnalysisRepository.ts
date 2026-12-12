@@ -74,6 +74,11 @@ type RepositoryInput = ({ filePath: string; storage?: never } | { storage: Marke
    * runId 在本库、判定在评分库，写点拿不到新闻库，所以由装配处注入；不注入＝殿行只有标题没有结果。
    */
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  /**
+   * 殿行「这一次花了多少」：逐次模型调用的真实用量（Chief 2026-12-12）。
+   * 只有装配处看得见服务端回报；不注入就只落调用次数。**字符数不许当 token 传进来。**
+   */
+  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
 }>
 
 export function createMarketAnalysisRepository(input: RepositoryInput): MarketAnalysisRepository {
@@ -83,7 +88,7 @@ export function createMarketAnalysisRepository(input: RepositoryInput): MarketAn
     // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
     // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
     const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION, input.onWorkLogAppended)
-    return createRepository(sqlite, owned, stores, input.newsJudgementOf)
+    return createRepository(sqlite, owned, stores, input.newsJudgementOf, input.runUsagesOf)
   } catch (error) {
     if (owned) sqlite.close()
     throw error
@@ -94,14 +99,16 @@ function createRepository(
   sqlite: MarketAnalysisSqlite,
   owned: boolean,
   stores: MarketAnalysisRepositoryStores,
-  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined,
+  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
 ) {
   const { analysisIo, records, retry } = stores
   // 六个写点共用的推导（谁 / 哪条链 / 第几行）。W1 在 `signalLedgerStore` 里用同一个实例。
   const workLogPoints = createWorkLogWritePoints({
     database: sqlite.database,
     workLog: stores.workLog,
-    ...(newsJudgementOf === undefined ? {} : { newsJudgementOf })
+    ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
+    ...(runUsagesOf === undefined ? {} : { runUsagesOf })
   })
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
 

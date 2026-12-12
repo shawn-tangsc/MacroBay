@@ -9,14 +9,9 @@ import {
 } from '../../../contracts/workLog'
 import type { WorkLogStore } from './workLogStore'
 import { briefingWriteDecision, type WorkLogBriefingContent } from './workLogBriefingWrite'
-import { isSessionOpenTrigger } from './sessionOpenWorkLogContent'
+import { runContentOf } from './workLogRunContent'
 import { workLogObjectOf, workLogSummaryOf } from './workLogFacts'
-import { dragonWorkLogContentOfRun } from './dragonWorkLogContent'
-import { capitalWorkLogContentOfRun } from './capitalWorkLogContentOfRun'
 import { marketStateRuleWorkLogContent } from './marketStateRuleWorkLogContent'
-import { analysisWorkLogContentOfRun } from './analysisWorkLogContentOfRun'
-import { newsWorkLogContentOfRun } from './workLogNewsContent'
-import { fearGreedWorkLogContentOfRun } from './fearGreedWorkLogContentOfRun'
 import { titleKeyOf, workLogActorForTrigger } from './workLogActorResolution'
 import {
   hasWorkLogRow, sessionOpenRowContent, withWorkLogActivity, writeInterpretationRow, writeWebBackfillRow,
@@ -137,8 +132,18 @@ type RunFacts = Readonly<{ id: string; triggerKey: string; moduleId: string | nu
 /** 启动对账写下的三种原因码：这几种结束是**补记**，不是当场发生。 */
 const RECONCILED_DETAIL_CODES: readonly string[] = ['runtime-stopped', 'run-stalled', 'restart-expired']
 
-export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSync; workLog: WorkLogStore; newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined }>): WorkLogWritePoints {
-  const { database, workLog, newsJudgementOf } = input
+export function createWorkLogWritePoints(input: Readonly<{
+  database: DatabaseSync
+  workLog: WorkLogStore
+  newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
+  /**
+   * 一单里**逐次**模型调用的真实用量（Chief 2026-12-12）：只有装配处看得见服务端回报，
+   * 写点拿不到，所以按调用列表注入；不注入就只写调用次数（`mi_analysis_io` 数得出来）。
+   * **绝不拿字符数当 token**：桥上那个 `usage` 是文本字符数（见 `workLogRunTokens` 的注释）。
+   */
+  runUsagesOf?: (runId: string) => readonly import('./workLogRunTokens').RunCallUsage[] | undefined
+}>): WorkLogWritePoints {
+  const { database, workLog, newsJudgementOf, runUsagesOf } = input
 
   function runFacts(runId: string): RunFacts | undefined {
     const row = database.prepare('select id,trigger_key,module_id,started_at,queued_at from mi_analysis_runs where id=?').get(runId) as Record<string, unknown> | undefined
@@ -317,22 +322,12 @@ export function createWorkLogWritePoints(input: Readonly<{ database: DatabaseSyn
     if (actorKey === undefined) return false
     const workKey = workKeyFor(runId)
     if (hasStatus(workKey, event.status)) return false
-    /**
-     * 运行那一侧才算得出的内容（辰龙：对象 = 这次快照里的主指标 + 读数，摘要 = 读数 + 政策含义）。
-     * 只有本线的运行会返回；别的运行返回 `undefined`，按通用推导走。读失败只留具名日志、不抛。
-     */
-    /**
-     * 资金面（未羊）：对象与摘要从这次运行自己的快照算，不继承触发行（两侧 work_key 不同）。
-     */
-    const content = dragonWorkLogContentOfRun(database, runId)
-      ?? capitalWorkLogContentOfRun(database, runId)
-      ?? analysisWorkLogContentOfRun(database, runId)  // 永续持仓与资金费率（戌狗）：只取本跑，读不到不留占位
-      // 盘口（酉鸡）：成功那行写四段正文前两段；取不到就不写 summary（产品裁决 2026-12-11）。
-      ?? (event.status === 'succeeded' && isSessionOpenTrigger(run.triggerKey) ? sessionOpenRowContent(database, runId) : undefined)
-      // 情绪研判（寅虎）：对象 = 指数 + 档位，摘要 = 读数/跨档/一句判断；读不到留空 + completeness（Chief 2026-12-11）。
-      ?? fearGreedWorkLogContentOfRun(database, runId)
-      // 新闻（申猴）：运行 → itemId → 判定 → 殿行「对象 + 结果」；跨库取值由注入的读口给（Chief 2026-12-11）。
-      ?? newsWorkLogContentOfRun(database, runId, newsJudgementOf)
+    // 内容（六个分支 + 这一次花多少）都在 `workLogRunContent`：这里只取结果，判据不在这里。
+    const content = runContentOf({
+      database, runId, status: event.status, triggerKey: run.triggerKey,
+      ...(newsJudgementOf === undefined ? {} : { newsJudgementOf }),
+      ...(runUsagesOf === undefined ? {} : { runUsagesOf })
+    })
     return appendAction({
       actorKey,
       status: event.status,
