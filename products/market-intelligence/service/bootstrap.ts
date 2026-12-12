@@ -284,7 +284,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {
     crossAssetConfiguration, crossAssetStore, crossAssetRuntime, crossAssetIndexRuntime, crossAssetQuery
-  } = wireCrossAsset({ register, deps, intelligenceModule, productDataDir: getIntelligenceProductDataDir() })
+  } = wireCrossAsset({ register, deps, intelligenceModule, productDataDir: getIntelligenceProductDataDir(), readerTimeZone: () => currentReaderTimeZone() })
   const blsEmploymentMvpRefresh = createBlsEmploymentMvpRefreshService({
     valuesBridge: blsPythonRequestsBridge,
     evidence: intelligenceModule.macroCalendarEvidenceReady

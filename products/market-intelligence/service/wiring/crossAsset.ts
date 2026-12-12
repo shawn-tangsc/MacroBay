@@ -21,6 +21,8 @@ import { attachMarketStateReadingChangeSignals } from '../intelligence/signals/a
 import { createMarketStateRegimeEventStore } from '../intelligence/store/marketStateRegimeEventStore'
 import { buildRegimeChangeRequest } from '../intelligence/signals/marketStateRegimeNotification'
 import { analysisSchedulePolicy } from '../intelligence/analysis/analysisSchedulePolicy'
+import { registerMarketStateWeeklyJob } from '../intelligence/jobs/marketStateWeeklyRegimeJob'
+import { createWeeklyRegimeStarter } from '../intelligence/jobs/marketStateWeeklyRegimeTrigger'
 import { crossAssetReadingPolicy } from '../intelligence/cross-asset/crossAssetReading'
 import { readingChangeRuleIds, readingScenarioIds } from '../intelligence/signals/marketStateReadingChange'
 import { attachMarketStateSignals } from '../intelligence/signals/attachMarketStateSignals'
@@ -75,6 +77,8 @@ export function wireCrossAsset(input: Readonly<{
   deps: Pick<ProductBootstrapDependencies, 'jobRuntime' | 'platformFetch' | 'getNetworkSettings' | 'log'>
   intelligenceModule: IntelligenceModule
   productDataDir: string
+  /** 读者的显示时区（周档 cron 用它）；缺省按宿主时区。 */
+  readerTimeZone?: () => string
 }>): Readonly<{
   crossAssetConfiguration: ReturnType<typeof createCrossAssetSourceConfiguration>
   crossAssetStore: ReturnType<typeof createCrossAssetStore> | undefined
@@ -140,6 +144,28 @@ export function wireCrossAsset(input: Readonly<{
         platformWebSocket: createPlatformWebSocketFactory({ getNetworkSettings: input.deps.getNetworkSettings }) })
     }
   }) : undefined
+  /**
+   * 周档作业（用户 2026-12-13 拍板；方案 184 §1.1）：handler 在这里注册一次，
+   * 排期由 `apply(true)` 挂上（cron 0 8 * * 1 + 读者时区）——关掉就 `removeSchedule`，不留常驻定义。
+   *
+   * `enqueue` 用分析侧给的 `createWeeklyRegimeStarter`（造组 → 造运行，带 `moduleId: 'market-state'`）；
+   * 触发键不是周档形态时它返回 `invalid-trigger-key`，不抛。
+   */
+  const weeklyRegimeJob = registerMarketStateWeeklyJob(input.deps.jobRuntime, {
+    enqueue: async request => {
+      const starter = createWeeklyRegimeStarter({
+        repository: input.intelligenceModule.marketAnalysisRuntime.repository,
+        requestGroupCorrection: () => input.intelligenceModule.marketAnalysisRuntime.requestGroupCorrection,
+        now: () => new Date().toISOString()
+      })
+      const outcome = await starter(request)
+      // 结果留痕：queued / not-due / invalid-trigger-key 三种都要能事后查到（静默跳过最难查）。
+      input.deps.log?.('info', 'MI_MARKET_STATE_WEEKLY', { triggerKey: request.triggerKey, outcome })
+    },
+    timeZone: () => input.readerTimeZone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    log: line => input.deps.log?.(line.level, 'MI_MARKET_STATE_WEEKLY', { message: line.message, ...(line.metadata ?? {}) })
+  })
+  weeklyRegimeJob.apply(true)
   // 采集不再要求「有人打开面板」：模块启用即由服务侧持有租约（面板只是消费者）。
   // 这一行把监督节拍启起来；失败留痕走模块自己的日志出口。
   crossAssetRuntime?.start()
