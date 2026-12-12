@@ -1,0 +1,61 @@
+/* 正文区头一行（头像＋名字＋复制／已发送）与投递明细。间距取主档 8／6，字号取平台 meta 档。 */
+
+.post-run__byline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.post-run__avatar {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.post-run__byline-name {
+  font-size: var(--font-meta);
+  color: var(--text-secondary);
+}
+
+.post-run__byline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* 「已发送」是动作钮，不是状态药丸：描边小钮，状态词只在下面的状态条出现一次。 */
+.post-run__send[data-send='sent'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.post-run__delivery {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  font-size: var(--font-meta);
+}
+
+.post-run__delivery-title {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
+}
+
+.post-run__delivery-k {
+  color: var(--muted);
+}
+
+.post-run__delivery-v {
+  color: var(--text);
+}
+
+/* 「未记录」说的是「这段数据不存在」，不是一种状态：虚线小牌、无圆点。 */
+.post-run__unrec {
+  padding: 0 4px;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+}
