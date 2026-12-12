@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from './workLogFacts'
 import { workLogPolicy, workLogStatusesOf, zodiacActorKeys, type WorkLogActorStatus, type WorkLogEventKind, type WorkLogStatus, type ZodiacActorKey } from '../../../contracts/workLog'
 import { analysisConclusionRetentionPolicy } from '../retention/analysisConclusionRetention'
+import type { AnalysisBody } from '../analysis/analysisBodyRead'
 import type { WorkLogStore } from './workLogStore'
 
 /**
@@ -111,6 +112,8 @@ export type WorkLogReader = Pick<WorkLogStore, 'list' | 'detail' | 'statusSummar
 /** 带跨库正文解析装配口的读口（装配根用它把日历库接进来）。 */
 export type WorkLogReaderWithBodyResolver = WorkLogReader & Readonly<{
   setInterpretationBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
+  /** 分析正文装配口（用户 2026-12-12）：装配根把分析库的读口接进来。 */
+  setAnalysisBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => AnalysisBody | undefined) => void
 }>
 
 function parseJson(raw: unknown): Readonly<Record<string, unknown>> {
@@ -126,7 +129,11 @@ function parseJson(raw: unknown): Readonly<Record<string, unknown>> {
 export function createWorkLogReader(
   database: DatabaseSync,
   /** 跨库正文解析（用户 2026-12-11）：殿行在分析库、解读表在日历库。装配根注入，reader 不自己开库。 */
-  options?: Readonly<{ interpretationBody?: (detailRef: Readonly<Record<string, unknown>>) => string | undefined }>
+  options?: Readonly<{
+    interpretationBody?: (detailRef: Readonly<Record<string, unknown>>) => string | undefined
+    /** 指针 → 这次分析的正文与触发原因；装配根注入，reader 不自己开分析库。 */
+    analysisBody?: (detailRef: Readonly<Record<string, unknown>>) => AnalysisBody | undefined
+  }>
 ): WorkLogReaderWithBodyResolver {
   /**
    * 状态条的一格 = 每只四个数（第 1 段，Chief 2026-12-11）：最近时刻、在干几条、今天几件、最近一件。
@@ -424,6 +431,7 @@ export function createWorkLogReader(
   }
 
   let bodyResolver = options?.interpretationBody
+  let analysisResolver = options?.analysisBody
 
   function detail(workKey: string): WorkLogDetail {
     const rows = database.prepare(`select * from ${workLogPolicy.table} where work_key=? order by revision asc, seq asc`).all(workKey) as Record<string, unknown>[]
@@ -439,7 +447,16 @@ export function createWorkLogReader(
       return Object.freeze({ workKey, items, bodyState: 'unknown', reasonCode: 'body-in-other-store' })
     }
     const body = bodyOf(latest.detailRef)
-    return Object.freeze({ workKey, items, bodyState: 'ok', ...(body === undefined ? {} : { body }) })
+    /**
+     * 这次分析写了什么（Chief 2026-12-12）：正文与触发原因由分析库读口给。
+     * 读不到就**不给这个字段**——殿据此整块不画，不是画一个空标题。
+     */
+    const analysisBody = analysisResolver?.(latest.detailRef)
+    return Object.freeze({
+      workKey, items, bodyState: 'ok',
+      ...(body === undefined ? {} : { body }),
+      ...(analysisBody === undefined ? {} : { analysisBody })
+    })
   }
 
   return Object.freeze({
@@ -447,6 +464,9 @@ export function createWorkLogReader(
     /** 装配根在拿到两个库之后调它（分析库的殿读口 + 日历库的解读表）。 */
     setInterpretationBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined): void => {
       bodyResolver = resolver
+    },
+    setAnalysisBodyReader: (resolver: (detailRef: Readonly<Record<string, unknown>>) => AnalysisBody | undefined): void => {
+      analysisResolver = resolver
     }
   })
 }

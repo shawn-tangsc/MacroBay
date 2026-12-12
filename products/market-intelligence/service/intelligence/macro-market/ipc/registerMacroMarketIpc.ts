@@ -15,6 +15,8 @@ import type { DashboardFeedStatusQuery } from '../dashboardFeedStatusQuery'
 import type { MacroMarketSnapshot } from '../macroMarketSnapshotQuery'
 import type { WorkLogStore } from '../../store/workLogStore'
 import { wireInterpretationBodyReader } from '../../store/workLogInterpretationBody'
+import { wireAnalysisBodyReader } from '../../store/workLogAnalysisBody'
+import type { AnalysisBodyReader } from '../../analysis/analysisBodyRead'
 import { registerWorkLogIpc } from '../../ipc/registerWorkLogIpc'
 import { registerOxDivisionIpc } from '../../ipc/registerOxDivisionIpc'
 import type { OxDivisionMemberStore } from '../../macro-calendar/oxDivisionMemberStore'
@@ -45,7 +47,9 @@ export function registerMacroMarketIpc(
     /** 值班条只读读口（平台 ChannelDispatchRunRepository）。 */
     channelDispatchDuty?: import('../../ipc/registerWorkLogIpc').ChannelDispatchDutyPort
     /** 解读表所在的库（日历库）：殿行展开正文要跨库读。 */
-    interpretationCalendarDatabase?: Parameters<typeof wireInterpretationBodyReader>[1] }> = {}
+    interpretationCalendarDatabase?: Parameters<typeof wireInterpretationBodyReader>[1]
+    /** 分析库读口（`getSummaryForRun` + `getRun`）：殿详情展开「这次分析写了什么」。 */
+    analysisReader?: AnalysisBodyReader }> = {}
 ): void {
   register(productId, macroMarketSnapshotPublicPolicy.method, async payload => {
     try {
@@ -66,6 +70,15 @@ export function registerMacroMarketIpc(
     wireInterpretationBodyReader(
       readOnly.workLog as unknown as Parameters<typeof wireInterpretationBodyReader>[0],
       readOnly.interpretationCalendarDatabase)
+  }
+  /**
+   * 殿详情的「分析」正文与「触发来源」（Chief 2026-12-12）：用户问「你的一大段内容呢」。
+   * 有读口没有调用方等于没有——这里就是那个调用方。
+   */
+  if (readOnly.workLog !== undefined && readOnly.analysisReader !== undefined) {
+    wireAnalysisBodyReader(
+      readOnly.workLog as unknown as Parameters<typeof wireAnalysisBodyReader>[0],
+      readOnly.analysisReader)
   }
   if (readOnly.oxDivision !== undefined) registerOxDivisionIpc(register, readOnly.oxDivision)
 }

@@ -119,6 +119,8 @@ export type WorkLogStoreOptions = Readonly<{
 export type WorkLogStore = Readonly<{
   /** 跨库正文解析装配口（`WorkLogReaderWithBodyResolver` 那一份）：装配根拿到日历库后注入。 */
   setInterpretationBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => string | undefined) => void
+  /** 分析正文装配口（用户 2026-12-12）：装配根拿到分析库读口后注入，殿详情才有「分析」那一块。 */
+  setAnalysisBodyReader?: (resolver: (detailRef: Readonly<Record<string, unknown>>) => import('./workLogReader').WorkLogDetail['analysisBody']) => void
   /** **唯一写入口**：所有行都从这里进库（W1–W6 都不许自己拼 SQL）。 */
   appendWorkLog: (entry: WorkLogEntryInput) => WorkLogAppendedEntry
   /**
