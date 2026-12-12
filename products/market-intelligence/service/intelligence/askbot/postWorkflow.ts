@@ -250,9 +250,8 @@ export function createPostWorkflow(input: Readonly<{
       ? async (text: string): Promise<Readonly<{ text: string; status: 'ok' | 'empty' | 'timeout' | 'failed' }>> =>
         ({ text: await context.ask(text), status: 'ok' })
       : context.askWithStatus
-    const logStep = (step: string, chars: number, outcome: string, ms: number): void => {
-      log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms })
-    }
+    const timeline: Array<{ at: number; step: string; ms: number; outcome: string }> = []
+    const logStep = (step: string, chars: number, outcome: string, ms: number): void => { timeline.push({ at: clock(), step: postStepLabel(step), ms, outcome }); log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms }) }
     const overBudget = (): boolean => clock() - startedAt > POST_TOTAL_BUDGET_MS
 
     async function ask(step: string, question: string): Promise<string | undefined> {
@@ -419,8 +418,7 @@ export function createPostWorkflow(input: Readonly<{
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
-      // 自发布这条路也要问大纲＋开工卡：它在这里 return，走不到末尾那段。
-      await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); return raced.ok && raced.value.status === 'ok' ? raced.value.text : undefined }, ...(input.board === undefined ? {} : { board: input.board }), log })
+        await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); return raced.ok && raced.value.status === 'ok' ? raced.value.text : undefined }, ...(input.board === undefined ? {} : { board: input.board }), timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, log })
       input.board?.setVersionTraces?.(context.requestKey, 1, {
         ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
@@ -519,7 +517,7 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
-    await capturePostOutline({ requestKey: context.requestKey, askOutline: () => ask('大纲', outlineQuestion()), ...(input.board === undefined ? {} : { board: input.board }), log })
+    await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); return raced.ok && raced.value.status === 'ok' ? raced.value.text : undefined }, ...(input.board === undefined ? {} : { board: input.board }), timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, log })
     logCost(); stopWatchdog()
   }
 }

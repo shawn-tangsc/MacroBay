@@ -11,6 +11,18 @@
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import { outlineQuestion, parseCardItems, parseOutline } from './postWorkflowPrompts'
 
+/** 各棒原话：初判／选观点／审稿（并进大纲那一问，不新增调用）。 */
+function parseRawLines(text: string): Readonly<{ premises: string | null; choice: string | null; reviewOriginal: string | null }> {
+  const lines = text.split('\n').map((line) => line.trim())
+  const pick = (label: string): string | null => {
+    const line = lines.find((item) => item.startsWith(`${label}：`))
+    if (line === undefined) return null
+    const value = line.slice(label.length + 1).trim()
+    return value === '' || value === '缺' ? null : value
+  }
+  return Object.freeze({ premises: pick('初判'), choice: pick('选观点'), reviewOriginal: pick('审稿') })
+}
+
 export { outlineQuestion }
 
 /** 出候选那一棒永远要派（角色表里的 title）。 */
@@ -91,6 +103,12 @@ export async function capturePostOutline(input: Readonly<{
   requestKey: string
   askOutline: () => Promise<string | undefined>
   board?: Readonly<{ setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void }>
+  /** 工作流自己攒的步骤时间线（中文名取自 POST_STEP_LABELS）。 */
+  timeline?: readonly Readonly<{ at: number; step: string; ms: number; outcome: string }>[]
+  /** 建群那一刻算出的成员表。 */
+  members?: readonly string[]
+  /** 改稿轮次（用 draft-poll 的 attempt 推）。 */
+  reviewRounds?: number
   log: (event: string, fields: Record<string, unknown>) => void
 }>): Promise<void> {
   let text: string | undefined
@@ -129,7 +147,15 @@ export async function capturePostOutline(input: Readonly<{
     brief: card?.brief ?? null,
     // 论证 ①②③ 与心情若已由开工卡解析出真值就写；否则不写这两个键，别用 null 覆盖前面的结果。
     ...(card?.arguments == null ? {} : { arguments: card.arguments }),
-    ...(card?.emotion == null ? {} : { emotion: card.emotion })
+    ...(card?.emotion == null ? {} : { emotion: card.emotion }),
+    // 时间线／成员／改稿轮次／各棒原话：缺项写 null，键照写。
+    timeline: input.timeline ?? null,
+    members: input.members ?? null,
+    reviewRounds: input.reviewRounds ?? null,
+    ...(() => {
+      const raws = text === undefined ? { premises: null, choice: null, reviewOriginal: null } : parseRawLines(text)
+      return { premises: raws.premises, choice: raws.choice, reviewOriginal: raws.reviewOriginal }
+    })()
   })
   // 空也要把 null 键写进去（「键要在」），但必须同时留一条 traces-empty 说明原因。
   if (filledEarly === 0) { empty(text === undefined ? 'ask-failed-or-timeout' : 'parse-empty'); return }

@@ -151,14 +151,14 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
 
     const costLog = logged.find((item) => item.event === 'ask-bot-post-cost')
     expect(costLog, '成本日志').toBeDefined()
-    // 初判 1 ＋ 开场 1 ＋ 并行派前置 1 ＋ 大纲 1（2026-12-12）。
-    expect(costLog!.fields.calls).toBe(4)
+    // 初判 1 ＋ 开场 1 ＋ 并行派前置 1；大纲那一问走 askWithStatus 静默取回，不进 cost（超时不许改终态）。
+    expect(costLog!.fields.calls).toBe(3)
     expect(costLog!.fields.estimated).toBe(true)
     const fetchLog = logged.find((item) => item.fields.step === 'draft-fetch')
     expect(fetchLog!.fields.stateMembers).toBe(3)
     const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { groupState: Array<{ name: string; status: string }> }
     // 大纲三键：键要在（缺项写 null，不替它编）——抽屉那三行靠它。
-    for (const key of ['chainSteps', 'beats', 'segments', 'material', 'question', 'audience', 'conduction', 'readings', 'moneyAnswer', 'layout', 'candidates', 'brief']) expect(Object.keys(positions)).toContain(key)
+    for (const key of ['chainSteps', 'beats', 'segments', 'material', 'question', 'audience', 'conduction', 'readings', 'moneyAnswer', 'layout', 'candidates', 'brief', 'timeline', 'members', 'reviewRounds', 'premises', 'choice', 'reviewOriginal']) expect(Object.keys(positions)).toContain(key)
     expect(positions.groupState).toEqual([
       { name: '白鳞', status: 'done' }, { name: '巳蛇', status: 'done' }, { name: '墨鳞', status: 'done' }
     ])
