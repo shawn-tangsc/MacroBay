@@ -13,6 +13,9 @@ export type MetricEventKind =
   | 'funding-rate'
   | 'open-interest'
   | 'long-short-ratio'
+  /** 信用利差与波动率（用户 2026-12-13 批的领先读数）：与利率/美元不是同一种读数，各占一个值。 */
+  | 'credit-spread'
+  | 'volatility'
 
 export type MetricComparisonBasis =
   | 'actual-vs-forecast'

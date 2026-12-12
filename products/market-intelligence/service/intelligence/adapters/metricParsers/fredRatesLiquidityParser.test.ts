@@ -137,3 +137,45 @@ describe('parseFredRatesLiquidityPayload', () => {
 function loadFixture(name: string): unknown {
   return JSON.parse(readFileSync(path.join(__dirname, '../fixtures', name), 'utf8'))
 }
+
+/**
+ * 四条领先读数（用户 2026-12-12 批准）：解析只认登记表，单位与 metricKind 从那里来，
+ * 缺值 `.` 那天不产生读数——不是 0。
+ */
+describe('领先读数：信用利差 / 波动率 / 日元 / 逆回购', () => {
+  const payload = (rows: ReadonlyArray<readonly [string, string]>) => ({
+    observations: rows.map(([date, value]) => ({ date, value })),
+    realtime_end: '2026-12-12'
+  })
+
+  it('高收益信用利差：键、种类、单位都从登记表来', () => {
+    const drafts = parseFredRatesLiquidityPayload(
+      payload([['2026-12-10', '3.12'], ['2026-12-11', '3.25']]), config, 'BAMLH0A0HYM2')
+    expect(drafts[0]).toMatchObject({
+      metricKey: 'HY_CREDIT_SPREAD', metricKind: 'credit-spread', unit: 'percent',
+      actual: 3.25, previous: 3.12, period: '2026-12-11'
+    })
+  })
+
+  it('投资级利差与 VIX 各用自己的种类，不塞进 rate', () => {
+    const ig = parseFredRatesLiquidityPayload(payload([['2026-12-11', '0.98']]), config, 'BAMLC0A0CM')
+    const vix = parseFredRatesLiquidityPayload(payload([['2026-12-11', '15.4']]), config, 'VIXCLS')
+    expect(ig[0]).toMatchObject({ metricKey: 'IG_CREDIT_SPREAD', metricKind: 'credit-spread', unit: 'percent' })
+    expect(vix[0]).toMatchObject({ metricKey: 'VIX_CLOSE', metricKind: 'volatility', unit: 'index' })
+  })
+
+  it('日元与逆回购：单位各自写清，逆回购不是 TGA 的重复', () => {
+    const jpy = parseFredRatesLiquidityPayload(payload([['2026-12-11', '142.35']]), config, 'DEXJPUS')
+    const rrp = parseFredRatesLiquidityPayload(payload([['2026-12-11', '412.6']]), config, 'RRPONTSYD')
+    expect(jpy[0]).toMatchObject({ metricKey: 'USD_JPY', metricKind: 'dollar', unit: 'jpy-per-usd' })
+    expect(rrp[0]).toMatchObject({ metricKey: 'REVERSE_REPO_BALANCE', metricKind: 'liquidity', unit: 'billions-usd' })
+  })
+
+  it('缺值那天（`.`）不出读数，也不补 0', () => {
+    const drafts = parseFredRatesLiquidityPayload(
+      payload([['2026-12-09', '3.10'], ['2026-12-10', '.'], ['2026-12-11', '3.25']]), config, 'BAMLH0A0HYM2')
+    expect(drafts[0]?.period).toBe('2026-12-11')
+    expect(drafts[0]?.previous).toBe(3.1)
+    expect(drafts[0]?.actual).not.toBe(0)
+  })
+})
