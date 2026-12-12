@@ -2,6 +2,7 @@ import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSi
 import { crossAssetReadingScenarios } from '../cross-asset/crossAssetReading'
 import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
 import { sharpMoveTickBucketStart } from './marketStateSharpMove'
+import { decideRegimeConfirmation } from './marketStateRegimeConfirmation'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**
@@ -171,16 +172,106 @@ export function readingChangeUnavailableSignals(asOf: string): readonly ModuleSi
 }
 
 /** 给挂载点用：给一拍时刻，返回这一拍的信号批次。挂载与码都不在这一片。 */
+/**
+ * 确认拍（Chief 2026-12-12 / 方案 184 §2.2）：变化拍只落 pending、不发；下一拍仍是同一个新档才把信号交出去。
+ *
+ * 为什么信号要**重建**而不是存一份 JSON：信号里的 `dedupeKey` 含拍桶，直接搬旧对象会把确认拍说成变化拍；
+ * 用存下的「变化前档」重新算一次，`observedAt` 与去重键都落在确认拍上，轻通知与重分析拿到的是同一个 id。
+ */
+export type ReadingChangeConfirmation = Readonly<{
+  store: import('../store/marketStateRegimeEventStore').MarketStateRegimeEventStore
+  tickGapMs: number
+  maxPendingTicks: number
+  log?: (line: Readonly<{ level: 'info' | 'warn'; message: string; metadata?: Readonly<Record<string, unknown>> }>) => void
+}>
+
+const regimeEventKeyOf = (scenario: string): string => `reading-change:${scenario}`
+
 export function createReadingChangeSignalsQuery(deps: Readonly<{
   readTick: (input: Readonly<{ asOf: string }>) => Promise<ReadingChangeTick>
+  confirmation?: ReadingChangeConfirmation
 }>): ModuleSignalQuery {
   return {
     async query(input) {
       try {
-        return withRuleWindow(readingChangeSignals(await deps.readTick({ asOf: input.asOf })), 1)
+        const tick = await deps.readTick({ asOf: input.asOf })
+        const raw = readingChangeSignals(tick)
+        const signals = deps.confirmation === undefined ? raw : confirmRegimeChange(deps.confirmation, tick, raw)
+        return withRuleWindow(signals, 1)
       } catch {
         return withRuleWindow(readingChangeUnavailableSignals(input.asOf), 1)
       }
     }
   }
+}
+
+/** 这一拍的判读档；读不到/判不出都给 `undefined`（不是「变了」）。 */
+function regimeScenarioOf(tick: ReadingChangeTick): string | undefined {
+  if (tick.current.state === 'judged') return tick.current.scenario
+  if (tick.current.state === 'no-match') return 'no-match'
+  return undefined
+}
+
+function previousTickBucket(bucket: string, tickGapMs: number): string | undefined {
+  const at = Date.parse(bucket)
+  return Number.isFinite(at) ? new Date(at - tickGapMs).toISOString() : undefined
+}
+
+function confirmRegimeChange(
+  confirmation: ReadingChangeConfirmation,
+  tick: ReadingChangeTick,
+  raw: readonly ModuleSignal[]
+): readonly ModuleSignal[] {
+  const bucket = sharpMoveTickBucketStart(tick.tickBucketStart) ?? tick.tickBucketStart
+  const scenario = regimeScenarioOf(tick)
+  const nowIso = new Date().toISOString()
+  // 变化拍：只写 pending，不发。
+  if (raw.length > 0 && scenario !== undefined) {
+    confirmation.store.hold({
+      eventKey: regimeEventKeyOf(scenario), scenario,
+      previousScenario: tick.previous === null ? null : (tick.previous.scenario ?? null),
+      bucket, updatedAt: nowIso
+    })
+    return Object.freeze([])
+  }
+  if (scenario === undefined) return Object.freeze([])
+  /**
+   * 回原档：待确认的那个事件已经不是这一拍的档了 → 清掉、不发。
+   * 这一步按**整张表里与本规则相关的那几行**判，不能只看当前档的键——键是按目标档命名的，
+   * 回原档时当前档的键根本不存在。
+   */
+  for (const [key, pendingRow] of confirmation.store.listPending()) {
+    if (!key.startsWith('reading-change:') || pendingRow.scenario === scenario) continue
+    confirmation.store.clear(key)
+    confirmation.log?.({ level: 'info', message: 'market-state: regime change reverted', metadata: {
+      marker: 'MI_MARKET_STATE_REGIME_NOTICE', eventKey: key, from: pendingRow.previousScenario, to: pendingRow.scenario,
+      reason: 'back-to-original', delivered: false, folded: 1 } })
+  }
+  const row = confirmation.store.listPending().get(regimeEventKeyOf(scenario))
+  // 已经确认过的事件不再重发（两个标记各记各的，互不遮挡）。
+  if (row !== undefined && row.confirmedBucket !== '') return Object.freeze([])
+  const decision = decideRegimeConfirmation({
+    ...(row === undefined ? {} : { pending: { scenario: row.scenario, bucket: row.bucket } }),
+    currentScenario: scenario, bucket,
+    ...(previousTickBucket(bucket, confirmation.tickGapMs) === undefined ? {} : { previousBucket: previousTickBucket(bucket, confirmation.tickGapMs) as string }),
+    tickGapMs: confirmation.tickGapMs, maxPendingTicks: confirmation.maxPendingTicks
+  })
+  const eventKey = regimeEventKeyOf(scenario)
+  if (decision.action === 'emit' && row !== undefined) {
+    const rebuilt = readingChangeSignals({
+      tickBucketStart: bucket,
+      current: tick.current,
+      previous: row.previousScenario === '' ? null : { scenario: row.previousScenario as never }
+    })
+    confirmation.store.confirm({ eventKey, bucket, updatedAt: nowIso })
+    confirmation.log?.({ level: 'info', message: 'market-state: regime change confirmed', metadata: {
+      marker: 'MI_MARKET_STATE_REGIME_NOTICE', eventKey, from: row.previousScenario, to: row.scenario, bucket, delivered: true, folded: 0 } })
+    return rebuilt
+  }
+  if (decision.action === 'clear' || decision.action === 'drop') {
+    confirmation.store.clear(eventKey)
+    confirmation.log?.({ level: 'info', message: 'market-state: regime change not confirmed', metadata: {
+      marker: 'MI_MARKET_STATE_REGIME_NOTICE', eventKey, reason: decision.reason, delivered: false, folded: 1 } })
+  }
+  return Object.freeze([])
 }
