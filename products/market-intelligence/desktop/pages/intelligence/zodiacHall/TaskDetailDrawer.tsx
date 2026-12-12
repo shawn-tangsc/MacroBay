@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { allAgentRoles } from '../../../../contracts/agentRoles'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
+import { actorAvatarOf } from './avatars'
 import { actorColorOf, actorRingStyleOf } from './zodiacHallActorColors'
 import { cardHeadAndSubjectOf } from './zodiacHallCardLines'
 import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
@@ -59,6 +60,7 @@ export function TaskDetailDrawer(props: Readonly<{
   const content = renderer === undefined
     ? null
     : renderer(detail, (key, params) => resolveText(key, params as Record<string, string> | undefined))
+  const avatar = actorAvatarOf(item.actorKey)
   const ring = actorRingStyleOf({ actorKey: item.actorKey, enabled: true })
   /**
    * 挂载点：和殿同一个容器（`__panes`），不挂 body。
@@ -70,7 +72,10 @@ export function TaskDetailDrawer(props: Readonly<{
     ? null
     : document.querySelector('.mi-analysis-dashboard-layout__panes') ?? document.body
   return createPortal(
-    <aside
+    <>
+      {/* 遮罩：盖住内容区（不盖左导航与顶部工具栏），点它关闭；Esc 由 keydown 处理。 */}
+      <div className="zodiac-task-detail__mask" onClick={onClose} aria-hidden="true" />
+      <aside
       className="zodiac-task-detail"
       role="dialog"
       aria-label={head}
@@ -78,7 +83,9 @@ export function TaskDetailDrawer(props: Readonly<{
       style={{ ...ring, ['--actor-ring' as string]: actorColorOf(item.actorKey) }}
     >
       <header className="zodiac-task-detail__head">
-        <span className="zodiac-task-detail__avatar" aria-hidden="true" />
+        <span className="zodiac-task-detail__avatar" aria-hidden="true">
+          {avatar === undefined ? null : <img alt="" className="zodiac-task-detail__avatar-img" src={avatar} />}
+        </span>
         <span className="zodiac-task-detail__title">{head}</span>
         <button
           type="button"
@@ -96,7 +103,8 @@ export function TaskDetailDrawer(props: Readonly<{
       <div className="zodiac-task-detail__body" data-detail-slot="content">
         {content}
       </div>
-    </aside>,
+      </aside>
+    </>,
     host as Element
   )
 }
