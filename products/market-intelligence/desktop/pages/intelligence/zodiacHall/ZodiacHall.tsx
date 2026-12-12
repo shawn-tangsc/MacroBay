@@ -16,6 +16,7 @@ import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
 import { broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
+import { HallUsageDetail, HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import { detailKindOf, registerZodiacHallDetailContent, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import { actorRingStyleOf } from './zodiacHallActorColors'
@@ -205,6 +206,7 @@ function ZodiacHallDetailShell(input: Readonly<{
           </li>
         ))}
       </ol>
+      <HallUsageDetail resolveText={set} tokens={latest?.tokens} />
       <p className="zodiac-hall__drawer-body">{bodySentence}</p>
       {content === undefined
         ? <p className="zodiac-hall__fields-empty">{set(HALL_TEXT_KEYS.detailNoContent)}</p>
@@ -232,10 +234,7 @@ for (const actorKey of zodiacActorKeys) {
   ))
 }
 
-/**
- * 内部标识（work_key / 规则码之类）：读者拿它做不了任何事，列表与卡片正文一律不显示。
- * 详情「出处」可以放 workKey（排障用），但正文/摘要里出现就藏掉。
- */
+/** 内部标识（work_key / 规则码）：读者做不了任何事——列表与正文不显示；详情「出处」只给 workKey。 */
 function isInternalIdentifier(text: string): boolean {
   const value = text.trim()
   return /^(broadcast|askbot|run|trigger|briefing):/u.test(value)
@@ -455,6 +454,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <span className="zodiac-hall__card-avatar" aria-hidden="true" style={actorRingStyleOf({ actorKey: item.actorKey, enabled: role?.enabled !== false })}>{avatar === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={avatar} />}</span>
                           <span className="zodiac-hall__card-who">{cardHead}</span>
                           <span className="zodiac-hall__card-time">{props.timeOf(item.occurredAt)}</span>
+                          <HallUsageLine resolveText={set} tokens={item.tokens} />
                           <StatusPill tone={toneOf(item.status)} labelKey={statusKey(item.status)} resolveText={set} />
                         </span>
                         {cardSubject === ''

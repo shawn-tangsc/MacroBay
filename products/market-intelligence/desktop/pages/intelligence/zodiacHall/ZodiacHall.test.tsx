@@ -16,6 +16,7 @@ const createdAt = '2026-12-10T00:00:00.000Z'
 import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelligence/store/workLogReader'
 import { workLogText } from '../../../shared/i18n/text/pages/workLog'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
+import { HALL_USAGE_KEYS, formatTokenCount, tokenTotal } from './zodiacHallUsage'
 import { mergeWorkLogItems } from '../../../features/zodiac-hall/workLogFeed'
 
 /**
@@ -61,7 +62,7 @@ function render(feed: WorkLogFeedState, extra: Partial<Parameters<typeof ZodiacH
 describe('每个 hall 文案键中英都解析得出（A2 守卫）', () => {
   it('缺一条就会红——裸键已经坑过一次（整页空白）', () => {
     // 小弟的「最近一次动作」是存储那一侧给的键 + 参数（可见文案零字面量），一起守。
-    for (const key of [...Object.values(HALL_TEXT_KEYS), ...Object.values(oxDivisionLastActionKeys)]) {
+    for (const key of [...Object.values(HALL_TEXT_KEYS), ...Object.values(HALL_USAGE_KEYS), ...Object.values(oxDivisionLastActionKeys)]) {
       expect(resolveProductTextKey('zh-CN', key), `中文缺键：${key}`).not.toBe('')
       expect(resolveProductTextKey('en-US', key), `英文缺键：${key}`).not.toBe('')
     }
@@ -645,5 +646,64 @@ describe('殿列表：一行一个运行，只读动作 / 对象 / 结果（用�
     const rows = view.querySelectorAll('li[data-actor="zodiac-monkey"]')
     expect(rows).toHaveLength(1)
     expect(rows[0]?.textContent).toContain('政府资金延续')
+  })
+})
+
+describe('殿上的用量：行尾轻数字 + 详情四行（用户 2026-12-12）', () => {
+  const newsItem = (tokens?: WorkLogListItem['tokens']) => ({
+    seq: 12, workKey: 'run:usage-1', revision: 1, actorKey: 'zodiac-monkey' as const, moduleId: 'news-sentiment',
+    eventKind: 'ai-action' as const, status: 'succeeded' as const,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction',
+    titleParams: { object: '参议院即将在停摆期限前数小时审议资金法案' },
+    summary: '中性 · 强度 3/5 · 政府资金延续至3月19日但未通过全面拨款法案',
+    occurredAt: '2026-12-12T06:00:00.000Z', recordedAt: '2026-12-12T06:00:00.000Z',
+    bodyState: 'ok' as const, detailRef: {}, ...(tokens === undefined ? {} : { tokens })
+  }) as WorkLogListItem
+
+  it('行尾：输入＋输出之和，按 k 保留一位小数', () => {
+    const view = render(idle({ items: [newsItem({ input: 10000, output: 2345, calls: 4 })] }))
+    expect(view.querySelector('.zodiac-hall__usage-line')?.textContent).toBe('12.3k tok')
+  })
+
+  it('行尾：没有用量就一个字符都不出现', () => {
+    const view = render(idle({ items: [newsItem()] }))
+    expect(view.querySelector('.zodiac-hall__usage-line')).toBeNull()
+  })
+
+  it('行尾：只有输入没有输出，不给半个和', () => {
+    const view = render(idle({ items: [newsItem({ input: 10000 })] }))
+    expect(view.querySelector('.zodiac-hall__usage-line')).toBeNull()
+  })
+
+  it('详情：输入 / 输出 / 调用 / 缓存命中四行', () => {
+    const view = render(idle(), { detail: { workKey: 'run:usage-1', items: [newsItem({ input: 10000, output: 2345, calls: 4, cached: 8000 })], bodyState: 'ok' } as never })
+    const usage = view.querySelector('.zodiac-hall__usage-detail')
+    expect(usage?.textContent).toContain('输入')
+    expect(usage?.textContent).toContain('10.0k tok')
+    expect(usage?.textContent).toContain('输出')
+    expect(usage?.textContent).toContain('2.3k tok')
+    expect(usage?.textContent).toContain('调用')
+    expect(usage?.textContent).toContain('4 次')
+    expect(usage?.textContent).toContain('缓存命中')
+  })
+
+  it('详情：缓存命中缺席就不画那一行', () => {
+    const view = render(idle(), { detail: { workKey: 'run:usage-1', items: [newsItem({ input: 900, output: 90, calls: 1 })], bodyState: 'ok' } as never })
+    expect(view.querySelector('.zodiac-hall__usage-detail')?.textContent).not.toContain('缓存命中')
+    expect(view.querySelector('.zodiac-hall__usage-detail')?.textContent).toContain('900 tok'
+    )
+  })
+
+  it('详情：没有用量就不出这一块（不写 0、不写未知）', () => {
+    const view = render(idle(), { detail: { workKey: 'run:usage-1', items: [newsItem()], bodyState: 'ok' } as never })
+    expect(view.querySelector('.zodiac-hall__usage-detail')).toBeNull()
+  })
+
+  it('数字格式只此一处：999 不用 k，1000 起一位小数', () => {
+    expect(formatTokenCount(999)).toBe('999')
+    expect(formatTokenCount(1000)).toBe('1.0k')
+    expect(formatTokenCount(12345)).toBe('12.3k')
+    expect(tokenTotal({ input: 1, output: 2 })).toBe(3)
+    expect(tokenTotal({ input: 1 })).toBeUndefined()
   })
 })

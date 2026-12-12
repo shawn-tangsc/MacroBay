@@ -13,6 +13,14 @@ import type { WorkLogStore } from './workLogStore'
  */
 export const WORK_LOG_BODY_RETENTION_DAYS = Math.round(analysisConclusionRetentionPolicy.keepMs / 86_400_000)
 
+/** 一单的 token 用量（用户 2026-12-12）：写侧落 `payload.tokens`，殿按这里读。缺项就不给，不补 0。 */
+export type WorkLogTokens = Readonly<{
+  input?: number
+  output?: number
+  cached?: number
+  calls?: number
+}>
+
 export type WorkLogListItem = Readonly<{
   seq: number
   workKey: string
@@ -40,6 +48,11 @@ export type WorkLogListItem = Readonly<{
    * 旧行没有（`{}`）就不给这个字段——不拿「本次无内容」冒充已经写过。
    */
   summary?: string
+  /**
+   * 这一单的 token 用量（`payload.tokens`，用户 2026-12-12）：行尾一个轻数字、详情四行明细。
+   * 字段缺席 = 写侧没拿到用量：行尾不画、详情不出这一块——不写 0、不写「未知」。
+   */
+  tokens?: WorkLogTokens
 }>
 
 export type WorkLogPage = Readonly<{
@@ -235,11 +248,30 @@ export function createWorkLogReader(
     return 'ok'
   }
 
+  /** `payload.tokens` 只收有限非负数；一个都没有就当没写——不拿 0 冒充「用了 0」。 */
+  function tokensOf(payload: Readonly<Record<string, unknown>>): WorkLogTokens | undefined {
+    const raw = payload.tokens
+    if (raw === null || typeof raw !== 'object') return undefined
+    const record = raw as Record<string, unknown>
+    const pick = (name: string): number | undefined => {
+      const value = record[name]
+      return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+    }
+    const tokens: WorkLogTokens = Object.freeze({
+      ...(pick('input') === undefined ? {} : { input: pick('input') }),
+      ...(pick('output') === undefined ? {} : { output: pick('output') }),
+      ...(pick('cached') === undefined ? {} : { cached: pick('cached') }),
+      ...(pick('calls') === undefined ? {} : { calls: pick('calls') })
+    })
+    return Object.keys(tokens).length === 0 ? undefined : tokens
+  }
+
   function itemOf(row: Record<string, unknown>): WorkLogListItem {
     const detailRef = parseJson(row.detail_ref_json)
     // 摘要：写侧写在 `payload_json.summary`；空串与旧行的 `{}` 一样当作「没有」。
     const payload = parseJson(row.payload_json)
     const summary = typeof payload.summary === 'string' && payload.summary.trim() !== '' ? payload.summary : undefined
+    const tokens = tokensOf(payload)
     const recordCount = typeof detailRef.records === 'number' ? detailRef.records : undefined
     const ruleTrigger = typeof detailRef.ruleTrigger === 'string' && detailRef.ruleTrigger.trim() !== ''
       ? detailRef.ruleTrigger
@@ -260,7 +292,8 @@ export function createWorkLogReader(
       detailRef,
       ...(recordCount === undefined ? {} : { recordCount }),
       ...(ruleTrigger === undefined ? {} : { ruleTrigger }),
-      ...(summary === undefined ? {} : { summary })
+      ...(summary === undefined ? {} : { summary }),
+      ...(tokens === undefined ? {} : { tokens })
     })
   }
 
