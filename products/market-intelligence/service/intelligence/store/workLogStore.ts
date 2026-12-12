@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { WorkLogAppendedPayload } from '../../../contracts/intelligenceWorkLogEvent'
 import {
   workLogAiActionStatuses,
+  workLogWritableActorKeys,
   zodiacActorKeys,
   workLogEventKinds,
   workLogWebBackfillStatuses,
@@ -42,7 +43,7 @@ const EVENT_KINDS_SQL = sqlList(workLogEventKinds)
 const WEB_BACKFILL_STATUSES_SQL = sqlList(workLogWebBackfillStatuses)
 const RULE_TRIGGER_STATUSES_SQL = sqlList(workLogRuleTriggerStatuses)
 const AI_ACTION_STATUSES_SQL = sqlList(workLogAiActionStatuses)
-const ACTOR_KEYS_SQL = sqlList(zodiacActorKeys)
+const ACTOR_KEYS_SQL = sqlList(workLogWritableActorKeys)
 
 /**
  * 建表与四个索引（幂等）。

@@ -30,6 +30,18 @@ export const zodiacActorKeys = [
 export type ZodiacActorKey = (typeof zodiacActorKeys)[number]
 
 /**
+ * 「小道童」自己写的记录用的 actor 键（用户 2026-12-13 定）。
+ *
+ * 为什么单独一个常量而不塞进 `zodiacActorKeys`：12 只那份清单是**殿的 12 格与生肖统计的唯一口径**，
+ * 多一个进去就会把一个非生肖角色算成第 13 只。所以要写的是「可写入的角色」这一层，不是生肖这一层。
+ */
+export const chiefActorKey = 'chief' as const
+
+/** 可以写入 `mi_work_log` 的角色 = 12 只生肖 ∪ {小道童}。**12 格/统计仍然只认 `zodiacActorKeys`**。 */
+export const workLogWritableActorKeys = [...zodiacActorKeys, chiefActorKey] as const
+export type WorkLogWritableActorKey = (typeof workLogWritableActorKeys)[number]
+
+/**
  * 事件类型（一处定义）：
  * - `rule-trigger`：规则越线的结论；`ai-action`：一次 AI 动作；
  * - `web-backfill`：丑牛上网取证（补共识 / 补时刻 / 补官网）——用户 2026-12-10 要求这三类动作
@@ -66,7 +78,7 @@ export type WorkLogStatus = WorkLogRuleTriggerStatus | WorkLogAiActionStatus
  * 两个数都来自 `mi_work_log` 的同一条查询，不另算；没有行的给 `null`，不是空字符串。
  */
 export type WorkLogActorStatus = Readonly<{
-  actorKey: ZodiacActorKey
+  actorKey: WorkLogWritableActorKey
   lastOccurredAt: string | null
   running: number
   /**
