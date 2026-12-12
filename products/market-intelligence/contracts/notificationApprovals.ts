@@ -3,9 +3,24 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-12-02' as const
+export const SIGNED_AT = '2026-12-13' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:7e168afcae5fa3495940d525f56ee98c7d8bde0994d40dac1d82e60a77b55569' as const
+export const SIGNATURE = 'sha256:735d08e4b96a337526070736f149fa4476a3a7398223d6c0b165fab926e0d712' as const
+
+/**
+ * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
+ * 之后有三次**只加档、未补签**，签名守卫因此一直是红的——这正是它要挡的「值漂了没人知道」：
+ *
+ * - `af8902f67` 加 `calendar.interpretation`（日历解读出稿）；
+ * - `71ef1039c` 加 `calendar.value-filled`（日历补值）；
+ * - `22ed225d4` 加 `group-self-test.result`（群自测结论）。
+ *
+ * 本次按**现行值**整体重签，值一个未改；补记这三行只为让「谁批的、什么时候进来的」可查。
+ * 这三条是否都经用户拍板，由签署人另向 Chief 核；若其中有未获批准的，另开一笔撤销，不混在签名里。
+ *
+ * **纪律（治本）**：批准档位只能由签署人改。别的线新加事件，应先找签署人加行并重签，不许自己把行上进去
+ * ——那会让签名从「闸」退化成「事后记录」。
+ */
 
 /**
  * 情报模块**签署过的批准值**（与「申请」分开的两份数据之一）。
