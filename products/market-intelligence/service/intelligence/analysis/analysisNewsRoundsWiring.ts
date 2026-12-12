@@ -1,7 +1,9 @@
 import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/desktop/main/bypassEmbed/bypassEmbedToolLedger'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
 import { runNewsInterpretationRounds, type NewsRoundInvokeText } from './newsInterpretationRoundsRun'
+import { analysisToolBudgetPolicy } from './analysisToolBudget'
 
 /**
  * 编排器把新闻运行接到四轮问答的那一小段（用户 2026-12-09）：抽出来只为体积，
@@ -35,16 +37,27 @@ export async function newsRoundsWiringOf(input: Readonly<{
   if (invokeText === undefined) return undefined
   const facts = input.snapshot.facts ?? []
   const triggerFact = facts.find(fact => fact.factId === input.snapshot.trigger?.factId)
-  const rounds = await runNewsInterpretationRounds({
-    runId: input.run.id,
-    snapshot: input.snapshot,
-    invokeText,
-    language: input.proseLanguage ?? 'zh-CN',
-    ...(typeof triggerFact?.sourceId === 'string' ? { sourceLabel: newsSourceLabelOf(triggerFact.sourceId) } : {}),
-    ...(typeof triggerFact?.sourceUrl === 'string' ? { sourceUrl: triggerFact.sourceUrl } : {}),
-    timeoutMs: input.timeoutMs,
-    ...(input.signal === undefined ? {} : { signal: input.signal })
-  })
+  /**
+   * 工具预算的硬挡（用户 2026-12-12）：走我们 MCP 的那些工具按这次运行记账，第 4 次直接拒。
+   * 账本只覆盖「这一跑」——`finally` 一定撤，失败/超时也不留一本脏账给下一单。
+   * 预算数字仍只在 `analysisToolBudgetPolicy` 一处，平台侧只收参数、不复制 3/2/1。
+   */
+  beginAnalysisToolLedger({ runId: input.run.id, budget: analysisToolBudgetPolicy })
+  let rounds: Awaited<ReturnType<typeof runNewsInterpretationRounds>>
+  try {
+    rounds = await runNewsInterpretationRounds({
+      runId: input.run.id,
+      snapshot: input.snapshot,
+      invokeText,
+      language: input.proseLanguage ?? 'zh-CN',
+      ...(typeof triggerFact?.sourceId === 'string' ? { sourceLabel: newsSourceLabelOf(triggerFact.sourceId) } : {}),
+      ...(typeof triggerFact?.sourceUrl === 'string' ? { sourceUrl: triggerFact.sourceUrl } : {}),
+      timeoutMs: input.timeoutMs,
+      ...(input.signal === undefined ? {} : { signal: input.signal })
+    })
+  } finally {
+    endAnalysisToolLedger()
+  }
   if (!rounds.ok) {
     return { ok: false, errorCode: rounds.errorCode, ...(rounds.detailCode === undefined ? {} : { detailCode: rounds.detailCode }) }
   }
