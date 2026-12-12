@@ -57,6 +57,9 @@
   color: var(--muted);
 }
 
+/* 档位标签：文字徽标（span，无点击目标、不是按钮），圆角走胶囊档 999px。已在
+   `platform/ui/theme/buttonRadiusBaseline.json` 登记（2026-12-13）：它是「档位」这个词的
+   徽标，不是动作入口，所以按胶囊档登记而不是改成 6/8 的控件圆角。 */
 .fear-greed-detail__band {
   margin-left: 2px;
   padding: 1px 8px;
