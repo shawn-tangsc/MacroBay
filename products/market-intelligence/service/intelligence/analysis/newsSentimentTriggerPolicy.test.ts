@@ -47,6 +47,16 @@ describe('decideNewsSentimentTrigger', () => {
     expect(isSignalTriggerKey(newsSentimentTriggerKey)).toBe(true)
   })
 
+  it('refuses a rules-engine verdict outright: a fallback may be shown, never queued', () => {
+    // 用户 2026-11 定：模型不可用时可退回规则，但规则判定不得触发推送/分析。
+    // 这道闸在 2026-12-07 退役规则引擎时被删掉过（理由误写成「读取侧只给模型判定」），
+    // 2026-12-13 一条 `engine: 'rules'` 的判定就这样排进了分析——显示口径不是准入判据。
+    expect(decide({ engine: 'rules' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-rules-engine' })
+    // 它排在 deep_read 与档位之前：哪怕规则行看起来「又强又值得深读」，也先被这一道拦掉。
+    expect(decide({ engine: 'rules', strength: 5, deepRead: 'yes' }))
+      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-rules-engine' })
+  })
+
   it('treats 3 as the floor and 2 as noise', () => {
     expect(decide({ strength: 2 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
     expect(decide({ strength: 5, storyKey: 'story:2026-11-27:item-rss:guid:aa11' }).decision).toBe('queued')

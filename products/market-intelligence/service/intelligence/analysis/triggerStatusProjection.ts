@@ -130,6 +130,12 @@ export const triggerStatusPolicy = Object.freeze({
     // 冻结失败按临时/永久分了两个账本码（2026-12-02 收口 A）：投影不认就会把整行判定丢掉。
     signalFreezeJobFailedTransient: 'signal-freeze-job-failed-transient',
     signalFreezeJobFailedPermanent: 'signal-freeze-job-failed-permanent',
+    /**
+     * 同一条规则连续失败到退避：账本写的是它，读者要看到「先停下等人工」而不是一条没头绪的
+     * 「没跑」。**2026-12-13 补登**：这个码早就在生产与两语文案里，唯独服务策略这张表漏了，
+     * 于是三表逐字对齐的守卫红、而时间轴上这条拒绝也确实没有解释。
+     */
+    signalRepeatedFailureBackoff: 'signal-repeated-failure-backoff',
     /** 数据类：三日窗口中间断了一个交易日，规则没判——读者要等数据补齐或去看源。 */
     signalWindowNotConsecutive: 'signal-window-not-consecutive',
     /** 数据类：常态基线还不足 20 个交易日，倍数不可比。 */
@@ -145,6 +151,17 @@ export const triggerStatusPolicy = Object.freeze({
     sentimentStale: 'sentiment-stale',
     sentimentBeforeEnabled: 'sentiment-before-enabled',
     sentimentInvalidTime: 'sentiment-invalid-time',
+    /**
+     * 本地小模型判过「不值得深读」（2026-12-09 的升级闸）。**2026-12-13 补登**：它是这条线真实
+     * 会写的跳过码，此前只在两语文案里，服务策略与渲染白名单都没有——读者看到的就是一行没有
+     * 解释的记录。
+     */
+    deepReadDeclined: 'deep-read-declined',
+    /**
+     * 正文缺失那条升级链排队的原因（2026-12-10）。它记在 `queued` 行上，与上面那些「没跑」的码
+     * 不同：读者要看的是「它去取正文了」。同样在 2026-12-13 补登。
+     */
+    escalatedBodyMissing: 'escalated-body-missing',
     /**
      * 装配正常、账本行在，但库里没有这条新闻的判定时，模块闸记这一行并跳过
      * （2026-11-30，`b49e5ee18`）。它必须在这里：账本写的是它，投影读的也是它，少一处

@@ -22,8 +22,12 @@ import type { NewsSentimentDeepRead, NewsSentimentRecord } from '../schema/newsS
  * 另加一道**冷启动闸**：不早于自动分析启用的时刻。否则打开那一刻，窗口内积压的旧闻会被
  * 整批跑一遍——那是几十次模型调用，而且每一条在当时都已经过期了。
  *
- * 四道闸都是**数据判据**，不是句式：输入是记录里的字段，输出是一个原因码。规则引擎已退役
- * （2026-12-07），读取侧只给模型判定，所以这里不再有「谁判的」这道闸。
+ * 四道闸都是**数据判据**，不是句式：输入是记录里的字段，输出是一个原因码。
+ *
+ * **「谁判的」这道闸必须留着**（用户 2026-11 定：模型不可用时可退回规则，但规则判定不得触发
+ * 推送/分析）。读取侧已经不把历史规则行当当前判定（2026-12-07），但那是**显示**口径，不能
+ * 当**准入**判据：2026-12-13 就是把它当成了同一件事，导致一条 `engine: 'rules'` 的判定被放行、
+ * 排进分析。判据只有一处——这里；契约侧 `isAlertWorthy` 的 `engine === 'model'` 与它等价。
  *
  * **不设每日条数上限**（用户 2026-12-09：「我都说了要放开，我要观察问题」）：量由内容决定，
  * 不按到达顺序砍。被拒的新闻照常留在列表里，读者可以手动按条解读——那条路不经过这里。
@@ -150,6 +154,8 @@ export function decideNewsSentimentEscalation(input: Readonly<{
 
 /** 不过闸的原因。每一个都对应一条具体能改的事，不用一个泛码代替。 */
 export type NewsSentimentSkipReason =
+  /** 规则引擎兜底的判定：可退回、可显示，但绝不触发推送/分析（用户 2026-11 定）。 */
+  | 'sentiment-rules-engine'
   /** 本地小模型判过、明确说「不值得深读」（deep_read = no）。 */
   | 'deep-read-declined'
   /** 强度不够：1–2 档是噪声。只留给**没有 deep_read** 的历史行（与模型没判出来时）。 */
@@ -194,6 +200,10 @@ export function decideNewsSentimentTrigger(input: Readonly<{
   enabledAt: string | undefined
 }>): NewsSentimentTriggerDecision {
   const { record, asOf, enabledAt } = input
+  // **谁判的**，排在最前面（用户 2026-11 定）：规则兜底可以退回、可以显示，但不得触发推送/分析。
+  // 这道闸删掉过一次（2026-12-07 退役规则引擎时，理由被写成了「读取侧只给模型判定」），代价是
+  // 一条 rules 行静默排进分析——显示口径不是准入判据，两件事必须分开。
+  if (record.engine !== 'model') return { decision: 'skipped', reasonCode: 'sentiment-rules-engine' }
   // 升级闸（用户 2026-12-09）：本地小模型说「不值得深读」就到此为止。
   // `unanswered` 与缺失（旧行）都算「没判」——没判不是「判了不值得」，回落原来的强度判据，
   // 不许当成 no 拒掉（否则模型偶尔答不出就静默少分析一条强新闻）。
