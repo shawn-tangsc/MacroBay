@@ -4,6 +4,7 @@ import { newsAudienceTextOf } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { isMarketReading } from './analysisNewsReadingPredicate'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
+import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import { newsReadingLabelOf } from './newsReadingLabel'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
@@ -143,6 +144,18 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   const readingsBlock = options.length === 0
     ? '本次没有与这条新闻直接相关的读数，不要为了凑数引用无关读数；回答里不要写编号。'
     : ['本次可用的盘面读数如下（只用它们，别的数不要写）：', ...options.map(option => `${option.letter}. ${option.label}`)].join('\n')
+  /**
+   * 会话是否被切断的**事后诊断**（Chief 2026-12-13）：第 2 问起，回答若与题面给过的
+   * 读数名、标题与事实词**一个都不沾**，说明它没看到前文（真事：多问链中途换 part，
+   * 后面几问答成了寒暄）。这里**只记一行日志**：不改判、不拦、不重问、不判失败。
+   */
+  const detachedAnchors = anchorsOf([
+    title,
+    input.factSummary?.facts ?? '',
+    ...(input.factSummary?.quotes ?? []),
+    ...options.map(option => option.label)
+  ])
+
   /** 每问一次；第一条带规则与读数，之后只发问题本身（靠同一会话上下文承接）。 */
   const ask = async (question: string, index: number): Promise<string> => {
     const messages = index === 0
@@ -155,6 +168,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       ...(input.signal === undefined ? {} : { abortSignal: input.signal })
     })
     if (!answer.ok) throw Object.assign(new Error(answer.errorCode), { detailCode: answer.detailCode, calls: index + 1 })
+    noteDetachedAnswer({ runId: input.runId, index, answer: answer.text, anchors: detachedAnchors })
     if (answer.text.trim().length > 0) return answer.text
     // 回空不是结论（用户 2026-12-11，25 条分析死在「空段落」）：同一问**再问一次**，
     // 只发问题本身——规则与读数清单整条分析仍只出现一次。再问还空就交给下面的具名出口。
@@ -302,4 +316,42 @@ function directionText(direction: AnalysisConclusionDirection): string {
 /** 受众文本落库前的唯一形状判据（12 字、去引号、空则不落）。 */
 export function newsAudienceForRecord(answer: string): string | undefined {
   return newsAudienceTextOf(answer)
+}
+
+/** 锚点：读数名与标题/事实里的词（中文取二元组，英文与数字至少 3 个字符）。 */
+export function anchorsOf(sources: readonly string[]): ReadonlySet<string> {
+  const anchors = new Set<string>()
+  for (const source of sources) {
+    for (const token of source.split(/[\s·、,，。;；:：/()（）\[\]「」【】%]+/u)) {
+      const text = token.trim().toLowerCase()
+      if (text === '') continue
+      if (/^[a-z0-9.+-]+$/u.test(text)) {
+        if (text.length >= 3) anchors.add(text)
+        continue
+      }
+      for (let index = 0; index + 2 <= text.length; index += 1) anchors.add(text.slice(index, index + 2))
+    }
+  }
+  return anchors
+}
+
+/**
+ * 第 2 问起，回答与题面的读数名/标题/事实词一个都不沾 → 记一行 `MI_NEWS_ROUND_DETACHED`。
+ *
+ * 这是**诊断不是判据**：不判失败、不重问、不改正文（团队红线：不许用内容判断卡模型输出）。
+ * 太短的答案不看（「都不沾」这种本身就没有可对的名词），免得把正常短答错记成切断。
+ * 走平台诊断口，`logs/app.log` 才收得到。
+ */
+function noteDetachedAnswer(input: Readonly<{ runId: string; index: number; answer: string; anchors: ReadonlySet<string> }>): void {
+  if (input.index < 1) return
+  const text = input.answer.replace(/\s+/gu, '').toLowerCase()
+  if (text.length < 12) return
+  if (input.anchors.size === 0) return
+  for (const anchor of input.anchors) if (text.includes(anchor)) return
+  const line = JSON.stringify({
+    marker: 'MI_NEWS_ROUND_DETACHED', runId: input.runId, q: input.index + 1,
+    answerChars: input.answer.length, anchors: input.anchors.size
+  })
+  console.log(line)
+  analysisDiagnosticLog()?.('warn', 'news-round-detached', { line })
 }

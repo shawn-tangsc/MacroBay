@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
 import { newsAudienceFollowUpQuestion } from './newsInterpretationRounds'
+import { resetAnalysisDiagnosticLog, setAnalysisDiagnosticLog } from './analysisDiagnosticLog'
 
 /**
  * 新闻解读四轮问答的执行器（用户 2026-12-09）：不再要 JSON，也不再因「不是 JSON」判失败。
@@ -265,6 +266,68 @@ describe('转深评：是 / 否 / 说不清', () => {
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
     expect(outcome.body).not.toHaveProperty('deepReview')
+  })
+})
+
+/**
+ * 会话被切断的**事后诊断**（Chief 2026-12-13）：第 2 问起，回答与题面的读数名/标题/事实词
+ * 一个都不沾 → 记一行 `MI_NEWS_ROUND_DETACHED`。只记日志：不判失败、不重问、不改正文。
+ *
+ * 夹具用真库那三行的原始回答（00:16–00:23 本地，多问链中途换 part 导致后面答成寒暄）。
+ */
+/** 健康回答：每一问都沾着题面给过的读数名或事实（标题讲币安转币）。 */
+function answerForTest(question: string): string {
+  if (question.includes('发生了什么')) return '币安把约 24.86 万枚比特币转入新钱包。'
+  if (question.includes('印证')) return 'A：印证，BTC 永续 持仓量 24 小时下降'
+  if (question.includes('影响哪个资产')) return '影响 BTC 现货与永续盘口。'
+  if (question.includes('这个判断就不成立')) return '若 BTC 现货 ETF 净流转正则不成立。'
+  if (question.includes('值不值得转成深评')) return '否'
+  return '现货持有者'
+}
+
+describe('会话切断诊断（只记日志）', () => {
+  const sinkOf = () => {
+    const lines: string[] = []
+    setAnalysisDiagnosticLog((_level, _event, fields) => {
+      const line = (fields as { line?: string } | undefined)?.line
+      if (line !== undefined) lines.push(line)
+    })
+    return lines
+  }
+
+  it('logs MI_NEWS_ROUND_DETACHED when a later question is answered without ever seeing the first message', async () => {
+    const lines = sinkOf()
+    try {
+      const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+        const question = request.messages.at(-1)!.content
+        // 第 2 问落进没有前文的新会话：答成了跟自己上下文对话的样子。
+        if (question.includes('印证')) return { ok: true as const, text: '我手上没看到「上面」那列读数，先翻一下自己这边的上下文，别瞎接。' }
+        return { ok: true as const, text: answerForTest(question) }
+      })
+      const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-detached', snapshot, invokeText, language: 'zh-CN' })
+      // 诊断不改判：这一条照样出稿。
+      expect(outcome.ok).toBe(true)
+      const detached = lines.filter(line => line.includes('MI_NEWS_ROUND_DETACHED'))
+      expect(detached).toHaveLength(1)
+      expect(JSON.parse(detached[0]!)).toMatchObject({ runId: 'mi-ar-detached', q: 3 })
+    } finally {
+      resetAnalysisDiagnosticLog()
+    }
+  })
+
+  it('stays silent on a healthy run, and on a short answer that names nothing', async () => {
+    const lines = sinkOf()
+    try {
+      const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+        const question = request.messages.at(-1)!.content
+        if (question.includes('印证')) return { ok: true as const, text: '都不沾。' }
+        return { ok: true as const, text: answerForTest(question) }
+      })
+      await runNewsInterpretationRounds({ runId: 'mi-ar-healthy', snapshot, invokeText, language: 'zh-CN' })
+      expect(lines.filter(line => line.includes('MI_NEWS_ROUND_DETACHED'))).toEqual([])
+    } finally {
+      resetAnalysisDiagnosticLog()
+    }
   })
 })
 
