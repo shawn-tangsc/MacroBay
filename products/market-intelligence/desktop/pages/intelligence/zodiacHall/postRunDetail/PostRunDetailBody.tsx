@@ -35,9 +35,6 @@ const OUTCOME_TONE: Readonly<Record<PostRunOutcome, StatusPillTone>> = Object.fr
   ok: 'ok', fail: 'bad', run: 'info', partial: 'warn'
 })
 
-const DEMO_LABELS: Readonly<Record<PostRunDemoState, string>> = Object.freeze({
-  ok: '成功', run: '进行中', fail: '失败', partial: '数据不全'
-})
 
 type SourceState = 'loading' | 'ready' | 'empty' | 'unavailable'
 
@@ -52,8 +49,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
 
   const requestKey = props.detail.workKey.startsWith('askbot:') ? props.detail.workKey.slice('askbot:'.length) : null
   const envDemo = props.demo === undefined ? postRunDemoState(globalThis.location?.search, globalThis.localStorage) : props.demo
-  const demoAvailable = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true
-  const [demo, setDemo] = useState<PostRunDemoState | null>(envDemo)
+  const [demo] = useState<PostRunDemoState | null>(envDemo)
   const [source, setSource] = useState<PostRunSource | null>(null)
   const [sourceState, setSourceState] = useState<SourceState>(requestKey === null ? 'empty' : 'loading')
   const [reload, setReload] = useState(0)
@@ -82,26 +78,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
 
   return (
     <div className="post-run" data-demo={demo === null ? 'false' : 'true'}>
-      {demoAvailable ? (
-        <div className="post-run__demo-bar">
-          <span className="post-run__demo">{text(POST_RUN_TEXT.demo)}</span>
-          {(['ok', 'run', 'fail', 'partial'] as const).map((state) => (
-            <button
-              key={state}
-              type="button"
-              className="post-run__demo-pick"
-              data-active={demo === state ? 'true' : 'false'}
-              onClick={() => setDemo(state)}
-            >{DEMO_LABELS[state]}</button>
-          ))}
-          <button
-            type="button"
-            className="post-run__demo-pick"
-            data-active={demo === null ? 'true' : 'false'}
-            onClick={() => setDemo(null)}
-          >真实数据</button>
-        </div>
-      ) : null}
+      {demo === null ? null : <p className="post-run__demo">{text(POST_RUN_TEXT.demo)}</p>}
 
       {/* 读不到 = 整块错误态＋重试（不是逐字段画「未记录」：那是「确实没有」的语言）。 */}
       {sourceState === 'unavailable' ? (
@@ -124,7 +101,6 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
             atIso: at.state === 'recorded' ? at.value : null,
             retry: retry.state === 'recorded' ? retry.value : null
           }}
-          showAvatar={false}
           resolveText={text}
           timeOf={timeOf}
         />
