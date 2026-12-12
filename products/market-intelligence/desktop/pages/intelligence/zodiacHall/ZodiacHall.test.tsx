@@ -17,6 +17,7 @@ import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelli
 import { workLogText } from '../../../shared/i18n/text/pages/workLog'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
 import { HALL_USAGE_KEYS, formatTokenCount, tokenTotal } from './zodiacHallUsage'
+import { HALL_ANALYSIS_KEYS } from './zodiacHallAnalysis'
 import { mergeWorkLogItems } from '../../../features/zodiac-hall/workLogFeed'
 
 /**
@@ -62,7 +63,7 @@ function render(feed: WorkLogFeedState, extra: Partial<Parameters<typeof ZodiacH
 describe('每个 hall 文案键中英都解析得出（A2 守卫）', () => {
   it('缺一条就会红——裸键已经坑过一次（整页空白）', () => {
     // 小弟的「最近一次动作」是存储那一侧给的键 + 参数（可见文案零字面量），一起守。
-    for (const key of [...Object.values(HALL_TEXT_KEYS), ...Object.values(HALL_USAGE_KEYS), ...Object.values(oxDivisionLastActionKeys)]) {
+    for (const key of [...Object.values(HALL_TEXT_KEYS), ...Object.values(HALL_USAGE_KEYS), ...Object.values(HALL_ANALYSIS_KEYS), ...Object.values(oxDivisionLastActionKeys)]) {
       expect(resolveProductTextKey('zh-CN', key), `中文缺键：${key}`).not.toBe('')
       expect(resolveProductTextKey('en-US', key), `英文缺键：${key}`).not.toBe('')
     }
@@ -705,5 +706,59 @@ describe('殿上的用量：行尾轻数字 + 详情四行（用户 2026-12-12�
     expect(formatTokenCount(12345)).toBe('12.3k')
     expect(tokenTotal({ input: 1, output: 2 })).toBe(3)
     expect(tokenTotal({ input: 1 })).toBeUndefined()
+  })
+})
+
+describe('殿详情：分析正文与触发来源（用户 2026-12-12）', () => {
+  const item = {
+    seq: 9, workKey: 'trigger:mi-ledger-cap-1', revision: 1, actorKey: 'zodiac-goat' as const, moduleId: 'capital',
+    eventKind: 'ai-action' as const, status: 'succeeded' as const,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.goat.aiAction', titleParams: {},
+    summary: '资金面·平静 · 1 日 -1.9 亿（-0.07%）、7 日 +10.3 亿（+0.37%）',
+    occurredAt: '2026-12-12T00:07:00.000Z', recordedAt: '2026-12-12T00:07:00.000Z',
+    bodyState: 'ok' as const, detailRef: {}
+  } as WorkLogListItem
+  const detailWith = (analysisBody?: WorkLogDetail['analysisBody'], body?: { text: string }) => ({
+    workKey: 'trigger:mi-ledger-cap-1', items: [item], bodyState: 'ok',
+    ...(analysisBody === undefined ? {} : { analysisBody }),
+    ...(body === undefined ? {} : { body })
+  }) as WorkLogDetail
+
+  it('有正文：分析块出现，段落按给的顺序、空段跳过', () => {
+    const view = render(idle(), {
+      detail: detailWith({ paragraphs: ['稳定币总量 2,805.4 亿，24 小时只减少 1.9 亿，规模基本没动。', '   ', '7 日净流入 10.3 亿、30 日净流出 76.6 亿，长线仍是净流出。'] })
+    })
+    const block = view.querySelector('.zodiac-hall__analysis')
+    expect(block).not.toBeNull()
+    const paragraphs = [...block!.querySelectorAll('p')].map((node) => node.textContent)
+    expect(paragraphs).toHaveLength(2)
+    expect(paragraphs[0]).toContain('24 小时只减少 1.9 亿')
+    expect(paragraphs[1]).toContain('长线仍是净流出')
+  })
+
+  it('没有正文：整块不画（不留空标题）', () => {
+    const view = render(idle(), { detail: detailWith() })
+    expect(view.querySelector('.zodiac-hall__analysis')).toBeNull()
+  })
+
+  it('与上面已画过的正文重复的段落不再画第二遍', () => {
+    const shared = '稳定币总量 2,805.4 亿，24 小时只减少 1.9 亿，规模基本没动。'
+    const view = render(idle(), {
+      detail: detailWith({ paragraphs: [shared, '价格读数：BTC 24 小时 +0.78%。'] }, { text: shared })
+    })
+    const paragraphs = [...view.querySelectorAll('.zodiac-hall__analysis p')].map((node) => node.textContent)
+    expect(paragraphs).toEqual(['价格读数：BTC 24 小时 +0.78%。'])
+  })
+
+  it('触发来源：有人话就一行；没有就整行不出（不印内部 id）', () => {
+    const withTrigger = render(idle(), { detail: detailWith({ paragraphs: ['一段'], triggerReason: '稳定币日频数据到货' }) })
+    const line = withTrigger.querySelector('.zodiac-hall__trigger')
+    expect(line?.textContent).toContain('稳定币日频数据到货')
+    expect(line?.textContent).not.toContain('signal.')
+  })
+
+  it('触发来源缺席：整行不出', () => {
+    const view = render(idle(), { detail: detailWith({ paragraphs: ['一段'] }) })
+    expect(view.querySelector('.zodiac-hall__trigger')).toBeNull()
   })
 })

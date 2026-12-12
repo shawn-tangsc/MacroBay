@@ -78,6 +78,15 @@ export type WorkLogDetail = Readonly<{
    * 读不到就不给这个字段（不是空串）：殿据此不画正文，而不是画一段空白。
    */
   body?: Readonly<{ text: string }>
+  /**
+   * 分析正文与触发来源（用户 2026-12-12）：殿详情原先只画结论与字段，推送里那一大块正文看不见。
+   * `paragraphs` 按读者顺序给（有哪段给哪段、不拼空段）；`triggerReason` 必须是人话，翻不出就缺席——
+   * 读不到整个字段不出现，不造句子。
+   */
+  analysisBody?: Readonly<{
+    paragraphs: readonly string[]
+    triggerReason?: string
+  }>
 }>
 
 export type WorkLogCompletenessMiss = 'object' | 'summary' | 'evidence'

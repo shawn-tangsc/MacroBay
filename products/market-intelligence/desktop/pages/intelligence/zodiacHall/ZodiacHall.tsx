@@ -16,6 +16,7 @@ import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMember
 import { actorAvatarOf } from './avatars'
 import { broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageDetail, HallUsageLine } from './zodiacHallUsage'
+import { HallAnalysis } from './zodiacHallAnalysis'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import './zodiacHallDetailDefaults'
@@ -192,6 +193,7 @@ function ZodiacHallDetailShell(input: Readonly<{
       {content === undefined
         ? <p className="zodiac-hall__fields-empty">{set(HALL_TEXT_KEYS.detailNoContent)}</p>
         : content(detail, set)}
+      <HallAnalysis analysisBody={detail.analysisBody} alreadyShownBody={detail.body?.text} resolveText={set} />
       <p className="zodiac-hall__drawer-source">{detail.workKey}{latest === undefined ? '' : ` · #${String(latest.seq)}`}</p>
     </aside>
   )

@@ -52,6 +52,9 @@ export const workLogText = {
       subject: '「{object}」',
       objectMissing: '对象未提供',
       // 用量（用户 2026-12-12）：行尾一个轻数字，详情四行明细；拿不到就不画。
+      // 分析正文与触发来源（用户 2026-12-12）：正文是库里那一大块，触发来源必须是人话。
+      analysisTitle: '分析',
+      triggerTitle: '触发来源',
       usageLine: '{value} tok',
       usageInput: '输入',
       usageOutput: '输出',
@@ -228,6 +231,9 @@ export const workLogText = {
       duty: 'Channel master on duty: {today} today, last {last}, {failed} failed',
       objectMissing: 'Object not provided',
       // Usage (user 2026-12-12): one light number on the row, four detail lines; nothing when absent.
+      // Analysis body and why it ran (user 2026-12-12).
+      analysisTitle: 'Analysis',
+      triggerTitle: 'Triggered by',
       usageLine: '{value} tok',
       usageInput: 'Input',
       usageOutput: 'Output',
