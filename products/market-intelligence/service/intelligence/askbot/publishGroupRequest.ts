@@ -143,6 +143,9 @@ export function buildGroupName(input: Readonly<{
  */
 import { shortOrderId } from '../../../contracts/shortOrderId'
 
+// 开场递出去的短号必须当场登记（2026-12-13 真机：只有测试在登记，发布工具侧永远查不到）。
+import { shortOrderFor } from './shortOrderAlias'
+
 export { shortOrderId }
 
 /** requestKey 的十进制数字指纹（FNV-1a，取末 N 位、补零）：两位就够区分同分钟的两单。 */
@@ -325,7 +328,7 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
     ...(input.materialTitle === undefined ? {} : { materialTitle: input.materialTitle }),
     maxChars: GROUP_KICKOFF_MATERIAL_MAX_CHARS
   })
-  const orderId = input.requestKey === undefined || input.requestKey === '' ? '（缺）' : shortOrderId(input.requestKey)
+  const orderId = input.requestKey === undefined || input.requestKey === '' ? '（缺）' : shortOrderFor(input.requestKey)
   // 公告放常驻规矩（纪律／初判／交接／开工卡／审稿），开场只放这一单的四行材料。
   return [
     `请在群「${input.groupName}」里发一条开场。开场正文只发下面这四行，一字不改；不许加任何说明、不许贴公告：`,

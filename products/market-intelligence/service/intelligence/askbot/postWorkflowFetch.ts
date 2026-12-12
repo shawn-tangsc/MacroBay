@@ -1,7 +1,8 @@
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 
 import { EMPTY_CARD_TRACES, cardTracesOf, parseCardTraces, type CardTraces } from './cardTraces'
-import { GROUP_HOST_BOT, shortOrderId } from './publishGroupRequest'
+import { GROUP_HOST_BOT } from './publishGroupRequest'
+import { shortOrderFor } from './shortOrderAlias'
 import {
   CONCLUSION_CLOSE, CONCLUSION_OPEN, DRAFT_POLL_WAIT_TOKEN, NUDGE_MARKER, NUDGE_MAX_TOTAL, NUDGE_MIN_GAP_MS, NUDGE_QUIET_ROUNDS, draftPollQuestion, nudgeQuestion,
   findUnverifiedHandovers, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, parseNudgeReply, reviewPassedIn,
@@ -229,7 +230,7 @@ export async function pollForDraft(input: Readonly<{
       orderIdResent = true
       const sent = await input.withDeadline(input.askOther({
         botName: GROUP_HOST_BOT,
-        goal: `请把下面这句原样发到群里，只发这一句：【单号】${shortOrderId(input.requestKey ?? '')}（就是这一单的号，调 publish_channel_post 时用它）`
+        goal: `请把下面这句原样发到群里，只发这一句：【单号】${shortOrderFor(input.requestKey ?? '')}（就是这一单的号，调 publish_channel_post 时用它）`
       }))
       input.log?.('ask-bot-post-step', {
         requestKey: input.requestKey ?? '', step: 'order-id-resent', attempt: attempts,

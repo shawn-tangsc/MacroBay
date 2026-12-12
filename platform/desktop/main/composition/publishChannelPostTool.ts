@@ -139,6 +139,12 @@ export function createPublishChannelPostTool(): McpServerTool {
     },
     async call(input: unknown) {
       const fail = (code: string) => ({ content: [{ type: 'text' as const, text: JSON.stringify({ ok: false, code }) }] })
+      const unknownShortId = (short: string) => ({
+        content: [{ type: 'text' as const, text: JSON.stringify({
+          ok: false, code: 'unknown-short-id',
+          note: `短号 ${short} 反查不到完整单号：短号只在开场那一次登记，不要自己拼号`
+        }) }]
+      })
       if (input === null || typeof input !== 'object') return fail('invalid-input')
       const value = input as Record<string, unknown>
       const rawOrderId = typeof value.requestKey === 'string' ? value.requestKey.trim() : ''
@@ -146,7 +152,9 @@ export function createPublishChannelPostTool(): McpServerTool {
       const requestKey = rawOrderId === '' ? '' : (resolveOrderId(rawOrderId) ?? '')
       const text = typeof value.text === 'string' ? value.text.trim() : ''
       // 单号缺了要单独说清（真机：群里没把单号传过去，巳蛇拿素材时刻乱猜，连撞三次 no-order）。
-      if (requestKey === '') return rawOrderId.startsWith('#') ? fail('unknown-short-id') : fail('missing-request-key')
+      // 4 位短号（带不带 `#` 都算）反查不到时必须说「这个短号不认得」，不许说成「没给单号」——
+      // 两句话让模型做两件相反的事：一个是去问号，一个是以为号丢了再猜一个。
+      if (requestKey === '') return /^#?[0-9A-Z]{4}$/u.test(rawOrderId) ? unknownShortId(rawOrderId) : fail('missing-request-key')
       // 模型自己拼的键（如 `post:RWXN:v1`）不许当单号；已发出的单还要说清「是键不认得」不是「没发出」。
       if (/:/u.test(requestKey)) {
         const already = publishedResultOf(requestKey)
@@ -166,7 +174,17 @@ export function createPublishChannelPostTool(): McpServerTool {
       const current = ports
       if (current === null) return fail('not-configured')
       // 凭据已拆：工具只校验单号与幂等（同一单不重复发）。
-      if (results.get(requestKey) !== undefined) return fail('already-published')
+      // 2026-12-13 真机：发成功之后又来一次重复调用，旧写法回 `already-published`（ok:false）——
+      // 群里最后一句就被这次「失败」改写成「未发出」。已发出的单再调，必须**返回既有结果**：
+      // 幂等不是「再报一次错」，是「同一件事只有一个答案」。
+      const published = results.get(requestKey)
+      if (published !== undefined) {
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify({
+            ok: true, status: published.status, at: new Date(published.at).toISOString(), alreadyPublished: true
+          }) }]
+        }
+      }
       try {
         const outcome = await current.deliver({ requestKey, text })
         const ok = outcome.status === 'sent' || outcome.status === 'unconfirmed'

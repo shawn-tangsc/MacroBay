@@ -37,8 +37,11 @@ describe('publish_channel_post：缺单号与无凭据', () => {
     setPublishChannelPostPorts({ deliver: async () => ({ status: 'sent' as const, at: 1 }) } as never)
     const first = await callTool({ requestKey: 'post-a-20261212', text: '标题\n\n正文' })
     expect(JSON.parse(first)).toMatchObject({ ok: true, status: 'sent' })
+    // 2026-12-13 真机：发成功后又来一次重复调用，旧写法回 ok:false／already-published，
+    // 群里最后一句就被这次「失败」改写成「未发出」。幂等＝同一件事只有一个答案：返回既有结果。
     const again = await callTool({ requestKey: 'post-a-20261212', text: '标题\n\n正文' })
-    expect(JSON.parse(again)).toEqual({ ok: false, code: 'already-published' })
+    const parsed = JSON.parse(again) as Record<string, unknown>
+    expect(parsed).toMatchObject({ ok: true, status: 'sent', alreadyPublished: true })
   })
 })
 
@@ -90,7 +93,17 @@ describe('短号（2026-12-12：群里只给人看 #XXXX）', () => {
   it('认不出的短号 → unknown-short-id（不冒充缺单号）', async () => {
     const tool = createPublishChannelPostTool()
     const result = await tool.call({ requestKey: '#ZZZZ', text: '标题\n\n正文' }) as { content: ReadonlyArray<{ text: string }> }
-    expect(JSON.parse(result.content[0]!.text)).toEqual({ ok: false, code: 'unknown-short-id' })
+    // 码表不变；另带一句说明（码表给理由，理由由我们的码表给，不让模型临场编）。
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({ ok: false, code: 'unknown-short-id' })
+  })
+
+  it('2026-12-13 真机：不带 # 的短号反查不到，也回 unknown-short-id（不回 missing-request-key）', async () => {
+    const tool = createPublishChannelPostTool()
+    const result = await tool.call({ requestKey: 'QWER', text: '标题\n\n正文' }) as { content: ReadonlyArray<{ text: string }> }
+    const parsed = JSON.parse(result.content[0]!.text) as Record<string, unknown>
+    expect(parsed).toMatchObject({ ok: false, code: 'unknown-short-id' })
+    // 还必须说清「短号只在开场登记」——让模型去问号，而不是再猜一个号。
+    expect(String(parsed.note)).toContain('开场')
   })
 })
 

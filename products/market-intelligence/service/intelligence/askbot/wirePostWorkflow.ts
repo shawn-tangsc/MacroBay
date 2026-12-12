@@ -7,11 +7,14 @@ import { createPublishBoardStore, type PublishBoardStore } from '../store/publis
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostRunSourceReader, setPostRunSourceReader } from './postRunSource'
 import { createPostWorkflow } from './postWorkflow'
-import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
+import {
+  registerShortOrderAlias, setPublishChannelPostRecordHook, setShortOrderAliasFile
+} from '@platform/desktop/main/composition/publishChannelPostTool'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/composition/updateWorkStatusTool'
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
 import { findStaleWorkRows, staleWorkGoalOf } from './staleWorkSweep'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
+import { setShortOrderAliasRegistrar } from './shortOrderAlias'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -40,6 +43,10 @@ export function wirePostWorkflow(input: Readonly<{
   registerTaskGroup?: Parameters<typeof createPostWorkflow>[0]['registerTaskGroup']
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
+  // 短号 → 完整单号的登记：产品侧只有「生成短号的那一刻」，平台侧的实现在装配处注入。
+  // 以前这个函数写好了却没人调（只有测试在调），反查永远是空——2026-12-13 真机 `missing-request-key`。
+  setShortOrderAliasRegistrar(registerShortOrderAlias)
+  setShortOrderAliasFile(join(input.dataDir, 'short-order-aliases.json'))
   // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）。
   setPublishChannelPostRecordHook((record) => {
     if (board === undefined) return
