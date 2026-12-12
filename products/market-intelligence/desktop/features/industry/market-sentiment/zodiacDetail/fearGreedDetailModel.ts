@@ -2,18 +2,17 @@
  * 十二生肖殿 · 详情抽屉里「寅虎 · 情绪交易所 · 情绪研判」的内容模型。
  *
  * 原型：`docs-private/05-desktop/ui-audit/prototypes/2026-12-12-十二生肖殿-寅虎详情抽屉-v1.html`
- * （用户 2026-12-12 批准 1:1 实现）。这里**只做取数与缺席判定**，不含任何样式；
- * 四块的顺序与「没有就不画」写在这一层，界面照它渲染。
+ * （用户 2026-12-12 批准 1:1 实现）。这里**只做取数与缺席判定**：不拼句子、不写中文——
+ * 每一行的标签与值都只给 i18n 键与参数，由渲染层解析；这样两种语言都不会出现硬编码。
  *
  * 三条口径：
- * 1. **四块顺序固定**：结论 → 读数 → 依据 → 失效条件；每块内部行序固定。
- * 2. **没有就不画**：哪一路事实缺席，就少那一行/那一块，不写「暂无」「—」。
- * 3. **时点各自带**：每一条读数的时点来自它自己的事实，不共用、不合并。
- *    这里是原始时刻（UTC），格式化由渲染层按读者时区走统一格式化。
+ * 1. **四块顺序固定**：结论 → 读数 → 依据 → 失效条件；块内行序固定。
+ * 2. **没有就不画**：哪一路事实缺席就少那一行/那一块，不写「暂无」「—」。
+ * 3. **时点各自带**：每行的时点来自它自己的事实（UTC），不共用；格式化在渲染层按读者时区走。
  *
- * 数据来源（与工作记录同一份冻结快照）：`analysis.facts` 的 metric/value/observedAt，
- * 结论取本次运行的第四问首句（`analysis.narrative.expectation` 的首句，原样、不加工），
- * 失效条件只取 `analysis.scenarios[].invalidation`（结构化那条），都没有就不画。
+ * 数据来源与工作记录同一份冻结快照：`analysis.facts` 的 metric/value/observedAt；
+ * 结论取本次运行第四问首句（expectation 的首句，原样不加工）；
+ * 失效条件只取 `analysis.scenarios[].invalidation`；没有它就不画。
  */
 export type FearGreedDetailFact = Readonly<{
   metric: string
@@ -28,56 +27,58 @@ export type FearGreedDetailAnalysis = Readonly<{
 }>
 
 export type FearGreedDetailRow = Readonly<{
-  /** i18n 键：标签。 */
+  /** 标签的 i18n 键。 */
   labelKey: string
-  /** 已格式化的值（数字与单位在本层拼好，渲染层不再算）。 */
-  value: string
-  /** 这一行自己的时点（ISO，UTC）；没有就不给，渲染层不画时点列。 */
+  /** 值的 i18n 模板键（模板里的占位由 `params` 填）。 */
+  valueKey: string
+  params?: Readonly<Record<string, string | number>>
+  /** 这一行自己的时点（ISO，UTC）；缺席就不画时点列。 */
   observedAt?: string
   /** 读数块的行是强调行（原型 `.row--strong`：13px/500），依据块是 12px。 */
   strong?: true
 }>
 
 export type FearGreedDetailView = Readonly<{
-  /** 结论：分数 + 档位 + 方向 + 一句判断；`judgement` 缺席就是一跑没有结论段（第二态）。 */
+  /** 结论：分数、档位词键、方向键、一句判断；没有判断就是第二态。 */
   verdict: Readonly<{
     score: number
-    band?: string
+    bandKey?: string
     directionKey?: string
     judgement?: string
   }>
-  /** 读数块：指数、档位、与上次发布。数据时点写在块头（同一份快照的同一时刻）。 */
   readings: readonly FearGreedDetailRow[]
   readingsObservedAt?: string
-  /** 依据块：跨档变化、期权情绪、（有背离事实时的）价格与情绪背离。 */
   evidence: readonly FearGreedDetailRow[]
-  /** 失效条件：只有结构化那条存在时才给。 */
   invalidation?: string
-  /**
-   * 第二态（这一跑没有结论段时）：最上只放「当前状态」——档位、与上一次发布的差、档内连续天数。
-   * 依据照给，失效条件不画（没有判断可失效）。
-   */
+  /** 第二态：这一跑没有结论段时，最上只放「当前状态」（档位/与上次发布/档内连续）。 */
   currentState?: readonly FearGreedDetailRow[]
 }>
 
-const BAND_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  'extreme-fear': '极端恐惧',
-  fear: '恐惧',
-  neutral: '中性',
-  greed: '贪婪',
-  'extreme-greed': '极端贪婪'
+export const FEAR_GREED_DETAIL_KEY = 'pages.intelligence.portal.dashboard.workLog.detail.tiger'
+const KEY = FEAR_GREED_DETAIL_KEY
+
+const BAND_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  'extreme-fear': `${KEY}.band.extremeFear`,
+  fear: `${KEY}.band.fear`,
+  neutral: `${KEY}.band.neutral`,
+  greed: `${KEY}.band.greed`,
+  'extreme-greed': `${KEY}.band.extremeGreed`
 })
 
 const DIRECTION_KEYS: Readonly<Record<string, string>> = Object.freeze({
-  '偏多': 'pages.intelligence.portal.dashboard.workLog.detail.tiger.directionLong',
-  '偏空': 'pages.intelligence.portal.dashboard.workLog.detail.tiger.directionShort',
-  '震荡': 'pages.intelligence.portal.dashboard.workLog.detail.tiger.directionRange',
-  long: 'pages.intelligence.portal.dashboard.workLog.detail.tiger.directionLong',
-  short: 'pages.intelligence.portal.dashboard.workLog.detail.tiger.directionShort',
-  range: 'pages.intelligence.portal.dashboard.workLog.detail.tiger.directionRange'
+  偏多: `${KEY}.directionLong`,
+  偏空: `${KEY}.directionShort`,
+  震荡: `${KEY}.directionRange`,
+  long: `${KEY}.directionLong`,
+  short: `${KEY}.directionShort`,
+  range: `${KEY}.directionRange`
 })
 
-const KEY = 'pages.intelligence.portal.dashboard.workLog.detail.tiger'
+const STANCE_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  bearish: `${KEY}.stance.bearish`,
+  bullish: `${KEY}.stance.bullish`,
+  unpriced: `${KEY}.stance.unpriced`
+})
 
 /** 结论段的第一句：到第一个句号；取不到就是 undefined（不拼、不换词）。 */
 export function firstSentenceOf(text: string | undefined): string | undefined {
@@ -88,7 +89,6 @@ export function firstSentenceOf(text: string | undefined): string | undefined {
   return end === -1 ? trimmed : trimmed.slice(0, end + 1)
 }
 
-/** 一条事实的数值：数字照收，字符串里的数不抽（那是渲染层的事，模型层不猜）。 */
 function numericFact(facts: readonly FearGreedDetailFact[], metric: string): FearGreedDetailFact | undefined {
   return facts.find((fact) => fact.metric === metric && typeof fact.value === 'number')
 }
@@ -97,79 +97,98 @@ function textFact(facts: readonly FearGreedDetailFact[], metric: string): FearGr
   return facts.find((fact) => fact.metric === metric && typeof fact.value === 'string' && fact.value !== '')
 }
 
-/** 有解析源才出这一页；连指数都没有就整页不画（由调用方决定空态）。 */
+/** 带符号的点数：正数带 +，负数保留 -（与原型一致）。 */
+function signedPoints(value: number): string {
+  return `${value > 0 ? '+' : ''}${value}`
+}
+
+/** 有解析源才出这一页；连指数都没有就整页不画（空态由外壳决定）。 */
 export function fearGreedDetailOf(analysis: FearGreedDetailAnalysis | undefined): FearGreedDetailView | undefined {
   if (analysis === undefined) return undefined
   const index = numericFact(analysis.facts, 'fear-greed-index')
   if (index === undefined) return undefined
   const score = Number(index.value)
 
-  const bandKey = textFact(analysis.facts, 'fear-greed-band')
-  const band = bandKey === undefined ? undefined : BAND_NAMES[String(bandKey.value)]
-  const previousBandKey = textFact(analysis.facts, 'fear-greed-previous-band')
-  const previousBand = previousBandKey === undefined ? undefined : BAND_NAMES[String(previousBandKey.value)]
+  const bandFact = textFact(analysis.facts, 'fear-greed-band')
+  const bandKey = bandFact === undefined ? undefined : BAND_KEYS[String(bandFact.value)]
+  const previousFact = textFact(analysis.facts, 'fear-greed-previous-band')
+  const previousKey = previousFact === undefined ? undefined : BAND_KEYS[String(previousFact.value)]
   const change = numericFact(analysis.facts, 'fear-greed-change-points')
   const streak = numericFact(analysis.facts, 'fear-greed-band-streak-days')
 
   const judgement = firstSentenceOf(analysis.narrative?.expectation)
   const directionKey = analysis.narrative?.direction === undefined ? undefined : DIRECTION_KEYS[analysis.narrative.direction]
 
-  const readings: FearGreedDetailRow[] = [{ labelKey: `${KEY}.index`, value: String(score), strong: true, ...(index.observedAt === undefined ? {} : { observedAt: index.observedAt }) }]
-  if (band !== undefined) {
-    readings.push({ labelKey: `${KEY}.band`, value: band, strong: true, ...(bandKey?.observedAt === undefined ? {} : { observedAt: bandKey.observedAt }) })
-  }
+  const at = (fact: FearGreedDetailFact | undefined) => (fact?.observedAt === undefined ? {} : { observedAt: fact.observedAt })
+
+  const readings: FearGreedDetailRow[] = [
+    { labelKey: `${KEY}.index`, valueKey: `${KEY}.value.number`, params: { value: score }, strong: true, ...at(index) }
+  ]
+  if (bandKey !== undefined) readings.push({ labelKey: `${KEY}.bandLabel`, valueKey: bandKey, strong: true, ...at(bandFact) })
   if (change !== undefined) {
-    const points = Number(change.value)
     readings.push({
       labelKey: `${KEY}.change`,
-      value: `${points > 0 ? '+' : ''}${points} 点`,
+      valueKey: `${KEY}.value.points`,
+      params: { points: signedPoints(Number(change.value)) },
       strong: true,
-      ...(change.observedAt === undefined ? {} : { observedAt: change.observedAt })
+      ...at(change)
     })
   }
 
   const evidence: FearGreedDetailRow[] = []
-  if (band !== undefined && previousBand !== undefined && change !== undefined) {
-    const points = Number(change.value)
-    const crossed = band !== previousBand
+  if (bandKey !== undefined && previousKey !== undefined && change !== undefined) {
+    const crossed = bandKey !== previousKey
     evidence.push({
       labelKey: `${KEY}.bandMove`,
-      value: crossed ? `${previousBand}→${band} · ${points > 0 ? '+' : ''}${points} 点` : `未跨档 · ${points > 0 ? '+' : ''}${points} 点`,
-      ...(change.observedAt === undefined ? {} : { observedAt: change.observedAt })
+      valueKey: crossed ? `${KEY}.value.bandCross` : `${KEY}.value.bandSame`,
+      params: crossed
+        ? { previous: previousKey, band: bandKey, points: signedPoints(Number(change.value)) }
+        : { points: signedPoints(Number(change.value)) },
+      ...at(change)
     })
   }
   const skew = numericFact(analysis.facts, 'option-skew-risk-reversal-points')
   if (skew !== undefined) {
     const skewChange = numericFact(analysis.facts, 'option-skew-change-5d-points')
-    const delta = skewChange === undefined ? '' : ` · 5 日 ${Number(skewChange.value) > 0 ? '+' : ''}${Number(skewChange.value)} 点`
     evidence.push({
       labelKey: `${KEY}.skew`,
-      value: `25Δ 偏斜 ${Number(skew.value)} 点${delta}`,
-      ...(skew.observedAt === undefined ? {} : { observedAt: skew.observedAt })
+      valueKey: skewChange === undefined ? `${KEY}.value.skewOnly` : `${KEY}.value.skew`,
+      params: {
+        points: Number(skew.value),
+        ...(skewChange === undefined ? {} : { change: signedPoints(Number(skewChange.value)) })
+      },
+      ...at(skew)
     })
   }
-  // 价格与情绪背离：只认快照里的 divergence-* 事实（没有就不画，不在渲染层自己比价格）。
+  // 价格与情绪背离：只认快照里的 divergence-* 事实，且只在立场有词时才画（没有就不画）。
   const divergence = analysis.facts.find((fact) => fact.metric.startsWith('divergence-') && typeof fact.value === 'string')
-  if (divergence !== undefined) {
-    const stance = String(divergence.value)
-    const words = stance === 'bearish' ? '看空' : stance === 'bullish' ? '看多' : stance === 'unpriced' ? '未定价' : stance
-    evidence.push({
-      labelKey: `${KEY}.divergence`,
-      value: `${divergence.metric.slice('divergence-'.length)} · ${words}`,
-      ...(divergence.observedAt === undefined ? {} : { observedAt: divergence.observedAt })
-    })
+  const stanceKey = divergence === undefined ? undefined : STANCE_KEYS[String(divergence.value)]
+  if (divergence !== undefined && stanceKey !== undefined) {
+    evidence.push({ labelKey: `${KEY}.divergence`, valueKey: stanceKey, ...at(divergence) })
   }
 
-  // 没有判断就没有可失效的东西：第二态不画失效条件（Chief 2026-12-12）。
-  const invalidation = judgement === undefined ? undefined : analysis.scenarios
-    ?.map((scenario) => scenario.invalidation)
-    .find((statement) => typeof statement === 'string' && statement.trim() !== '')
-    ?.trim()
+  // 没有判断就没有可失效的东西：第二态不画失效条件。
+  const invalidation = judgement === undefined
+    ? undefined
+    : analysis.scenarios
+        ?.map((scenario) => scenario.invalidation)
+        .find((statement) => typeof statement === 'string' && statement.trim() !== '')
+        ?.trim()
+
+  const currentState: FearGreedDetailRow[] | undefined = judgement === undefined
+    ? [
+        ...(bandKey === undefined ? [] : [{ labelKey: `${KEY}.bandLabel`, valueKey: bandKey, ...at(bandFact) }]),
+        ...(change === undefined
+          ? []
+          : [{ labelKey: `${KEY}.change`, valueKey: `${KEY}.value.points`, params: { points: signedPoints(Number(change.value)) }, ...at(change) }]),
+        ...(streak === undefined ? [] : [{ labelKey: `${KEY}.streak`, valueKey: `${KEY}.value.days`, params: { days: Number(streak.value) } }])
+      ]
+    : undefined
 
   return Object.freeze({
     verdict: Object.freeze({
       score,
-      ...(band === undefined ? {} : { band }),
+      ...(bandKey === undefined ? {} : { bandKey }),
       ...(directionKey === undefined ? {} : { directionKey }),
       ...(judgement === undefined ? {} : { judgement })
     }),
@@ -177,21 +196,6 @@ export function fearGreedDetailOf(analysis: FearGreedDetailAnalysis | undefined)
     ...(index.observedAt === undefined ? {} : { readingsObservedAt: index.observedAt }),
     evidence: Object.freeze(evidence),
     ...(invalidation === undefined ? {} : { invalidation }),
-    ...(judgement === undefined
-      ? {
-          currentState: Object.freeze([
-            ...(band === undefined ? [] : [{ labelKey: `${KEY}.band`, value: band, ...(bandKey?.observedAt === undefined ? {} : { observedAt: bandKey.observedAt }) }]),
-            ...(change === undefined ? [] : [{ labelKey: `${KEY}.change`, value: `${Number(change.value) > 0 ? '+' : ''}${Number(change.value)} 点`, ...(change.observedAt === undefined ? {} : { observedAt: change.observedAt }) }]),
-            ...(streak === undefined ? [] : [{ labelKey: `${KEY}.streak`, value: `${Number(streak.value)} 天` }])
-          ])
-        }
-      : {})
+    ...(currentState === undefined ? {} : { currentState: Object.freeze(currentState) })
   })
-}
-
-/** 档内连续天数：读数块没有这一行时，第二态的当前状态要用它；独立给出，避免包里再解析一次。 */
-export function streakDaysOf(analysis: FearGreedDetailAnalysis | undefined): number | undefined {
-  if (analysis === undefined) return undefined
-  const streak = numericFact(analysis.facts, 'fear-greed-band-streak-days')
-  return streak === undefined ? undefined : Number(streak.value)
 }

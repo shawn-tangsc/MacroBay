@@ -12,26 +12,40 @@ import { fearGreedDetailOf, type FearGreedDetailAnalysis } from './fearGreedDeta
  * 四块顺序固定；读数三行、依据行与原型同值；失效条件缺席时整块不渲染；没有结论段时走第二态。
  * 期望值取自真库 12-09 15:26 那次运行的冻结快照（指数 5、极度恐惧、-2 点、偏斜 14.6）。
  */
+const KEY = 'pages.intelligence.portal.dashboard.workLog.detail.tiger'
 const TEXTS: Readonly<Record<string, string>> = Object.freeze({
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.conclusion': '结论',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.currentState': '当前状态',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.readings': '读数',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.observedAt': '数据时点',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.evidence': '依据',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.invalidation': '失效条件',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.direction': '方向',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.directionLong': '偏多',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.index': '恐惧与贪婪指数',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.band': '档位',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.change': '与上次发布',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.streak': '档内连续',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.bandMove': '跨档变化',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.skew': '期权情绪',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.divergence': '价格与情绪背离',
-  'pages.intelligence.portal.dashboard.workLog.detail.tiger.unit': '分'
+  [`${KEY}.conclusion`]: '结论',
+  [`${KEY}.currentState`]: '当前状态',
+  [`${KEY}.readings`]: '读数',
+  [`${KEY}.observedAt`]: '数据时点',
+  [`${KEY}.evidence`]: '依据',
+  [`${KEY}.invalidation`]: '失效条件',
+  [`${KEY}.direction`]: '方向',
+  [`${KEY}.directionLong`]: '偏多',
+  [`${KEY}.index`]: '恐惧与贪婪指数',
+  [`${KEY}.bandLabel`]: '档位',
+  [`${KEY}.change`]: '与上次发布',
+  [`${KEY}.streak`]: '档内连续',
+  [`${KEY}.bandMove`]: '跨档变化',
+  [`${KEY}.skew`]: '期权情绪',
+  [`${KEY}.divergence`]: '价格与情绪背离',
+  [`${KEY}.unit`]: '分',
+  [`${KEY}.band.extremeFear`]: '极端恐惧',
+  [`${KEY}.value.number`]: '{value}',
+  [`${KEY}.value.points`]: '{points} 点',
+  [`${KEY}.value.days`]: '{days} 天',
+  [`${KEY}.value.bandSame`]: '未跨档 · {points} 点',
+  [`${KEY}.value.bandCross`]: '{previous}→{band} · {points} 点',
+  [`${KEY}.value.skewOnly`]: '25Δ 偏斜 {points} 点',
+  [`${KEY}.value.skew`]: '25Δ 偏斜 {points} 点 · 5 日 {change} 点',
+  [`${KEY}.stance.bearish`]: '看空'
 })
 
-const resolveText = (key: string) => TEXTS[key] ?? key
+const resolveText = (key: string, params?: Record<string, string | number>) => {
+  const template = TEXTS[key] ?? key
+  if (params === undefined) return template
+  return Object.entries(params).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), template)
+}
 const formatInstant = (iso: string) => iso.slice(0, 16).replace('T', ' ')
 
 const REAL_1209: FearGreedDetailAnalysis = {
@@ -141,7 +155,7 @@ describe('寅虎抽屉内容区', () => {
       ...REAL_1209,
       facts: [...REAL_1209.facts, { metric: 'divergence-liquidity-leverage', value: 'bearish', observedAt: '2026-12-07T16:00:00.002Z' }]
     })
-    expect(rowTexts(withDivergence)).toContainEqual(['价格与情绪背离', 'liquidity-leverage · 看空'])
+    expect(rowTexts(withDivergence)).toContainEqual(['价格与情绪背离', '看空'])
     act(() => root!.unmount())
     root = createRoot(host!)
     const without = render(REAL_1209)
