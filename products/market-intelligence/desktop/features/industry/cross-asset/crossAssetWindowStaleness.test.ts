@@ -32,4 +32,14 @@ describe('跨资产窗口时效', () => {
     expect(freshWindowMetrics(metrics as never, undefined, Date.parse('2026-12-12T10:00:00.000Z'), 300_000)).toBe(metrics)
     expect(freshWindowMetrics(metrics as never, Date.parse('2026-12-11T22:00:00.000Z'), undefined, 300_000)).toBe(metrics)
   })
+
+  it('QQQ（指数行）按 24/7 处理：用 5 分钟节律判，不套宏观 30 分钟', () => {
+    const now = Date.parse('2026-12-12T10:00:00.000Z')
+    // 11 分钟前有新读数：加密节律（10 分钟）已算停更；若被误当宏观（30 分钟）就仍会给数。
+    const staleForCrypto = freshWindowMetrics(metrics as never, now - 11 * 60_000, now, 300_000)
+    expect(staleForCrypto['15m'].state).toBe('unavailable')
+    // 同样的时刻、按宏观节律判：还在窗口内 —— 说明两套节律确实分开，QQQ 走的是前一套。
+    const stillFreshForMacro = freshWindowMetrics(metrics as never, now - 11 * 60_000, now, 900_000)
+    expect(stillFreshForMacro).toBe(metrics)
+  })
 })
