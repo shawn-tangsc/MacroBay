@@ -110,34 +110,48 @@ describe('留痕自证（2026-12-12：这一格要么有值、要么说清为什
     } finally { console.warn = original }
   })
 
-  it('2026-12-13：群里各棒自己交的那几行能抄到 → 不再问那一问（省掉 120 秒超时）', async () => {
+  it('2026-12-13 口径反转：先问，问回来的那份说了算；群回执只补缺', async () => {
     const warns: string[] = []
     const original = console.warn
     console.warn = ((line: string) => { warns.push(line) }) as never
     try {
       const { written, board } = spyBoard()
       const log: Array<Record<string, unknown>> = []
-      const card = '开工卡：素材：某条新闻｜来源｜原文一段。问题：这件事对读者有什么用？受众：持币者｜BTC。传导：二阶｜依据。读数：BTC 回报 3.2% 1h 币安 01:00。观点：先等。钱怎么办：先别动。身份：我长期看这条线。版面：深度'
-      const outline = '大纲：1 立卡：a｜2 事实：b｜3 断：c｜4 观点：d｜5 预判：e｜6 钩子：f'
-      const beats = '三拍：落=1 断=3 收=6'
-      const segments = '五段：标题[0,2] 事实[3,9] 观点[10,20] 预判[21,30] 钩子[31,40]'
+      const askedText = ['大纲：', '1 立卡：来自问', '2 事实：b', '3 断：c', '4 观点：d', '5 预判：e', '6 钩子：f',
+        '三拍：落=1 断=3 收=6', '开工卡：', '素材：问回来的｜来源｜正文', '问题：q', '钱怎么办：不动'].join('\n')
+      // 群里也有一份，但只补问回来缺的那几项（这里给「版面」）。
+      const chat = [{ round: 1, at: 1, lines: ['巳蛇 · 新闻编辑部 · 开工卡：版面：深度'] }]
       let asked = 0
       await capturePostOutline({
-        requestKey: 'post-z', askOutline: async () => { asked += 1; return undefined }, board,
-        chat: [
-          { round: 1, at: 1, lines: [`巳蛇 · 新闻编辑部 · ${card}`] },
-          { round: 2, at: 2, lines: [`巳蛇 · 新闻编辑部 · ${outline}`, `巳蛇 · 新闻编辑部 · ${beats}`, `巳蛇 · 新闻编辑部 · ${segments}`] }
-        ],
+        requestKey: 'post-z1',
+        askOutline: async () => { asked += 1; return askedText }, board, chat,
         log: (event: string, fields: Record<string, unknown>) => { log.push({ event, ...fields }) }
       })
-      // 抄到了就不问：那一问一次 120 秒，问一次撞一次超时。
-      expect(asked).toBe(0)
+      expect(asked).toBe(1)
       expect(written).toHaveLength(1)
+      // 问回来的排前面：同一项两处都有时取问的那份。
       expect(written[0]!.chainSteps).toHaveLength(6)
-      expect(written[0]!.material).not.toBeNull()
-      expect(String(written[0]!.moneyAnswer)).toContain('先别动')
-      expect(log.some((entry) => entry.step === 'traces-source' && entry.outcome === 'chat')).toBe(true)
+      expect(JSON.stringify(written[0]!.material)).toContain('问回来的')
+      expect(log.some((entry) => entry.step === 'traces-source' && entry.outcome === 'both')).toBe(true)
       expect(warns.join('\n')).toContain('traces-written')
+    } finally { console.warn = original }
+  })
+
+  it('问不到才用群回执（群那份能抄出六步就算抄到）', async () => {
+    const original = console.warn
+    const warns: string[] = []
+    console.warn = ((line: string) => { warns.push(line) }) as never
+    try {
+      const { written, board } = spyBoard()
+      const log: Array<Record<string, unknown>> = []
+      const outline = '大纲：1 立卡：a｜2 事实：b｜3 断：c｜4 观点：d｜5 预判：e｜6 钩子：f'
+      await capturePostOutline({
+        requestKey: 'post-z2', askOutline: async () => undefined, board,
+        chat: [{ round: 1, at: 1, lines: [`巳蛇 · 新闻编辑部 · ${outline}`] }],
+        log: (event: string, fields: Record<string, unknown>) => { log.push({ event, ...fields }) }
+      })
+      expect(written[0]!.chainSteps).toHaveLength(6)
+      expect(log.some((entry) => entry.step === 'traces-source' && entry.outcome === 'chat')).toBe(true)
     } finally { console.warn = original }
   })
 })

@@ -201,6 +201,7 @@ export function createPostWorkflow(input: Readonly<{
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
       // 账本优先（2026-12-12 真机：稿已到手机，群里没喊 PUBLISHED:ok 就报了「没出稿」）。
       const fact = publishFactOf(input.board, context.requestKey)
+      markStep('final', 0, fact === 'sent' ? 'sent' : 'failed', undefined)
       if (fact === 'sent') {
         stopWatchdog(); logCost()
         writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: '成稿成功（账本已记：已发出） · 手机已送达', boardNotified: 1 as const, deliveryStatus: 'sent' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
@@ -259,11 +260,19 @@ export function createPostWorkflow(input: Readonly<{
         ({ text: await context.ask(text), status: 'ok' })
       : context.askWithStatus
     const timeline: Array<{ at: number; step: string; ms: number; outcome: string }> = []
-    const logStep = (step: string, chars: number, outcome: string, ms: number): void => {
-      timeline.push({ at: clock(), step: postStepLabel(step), ms, outcome })
-      log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms })
-      // 每跑一步就写进库（2026-12-13）：进行中也能看到走到哪一步；只写 timeline 这个键，别的键不动。
+    /**
+     * 只进时间线（不另记日志）：给那些已经有自己日志行的步骤用（`draft-poll` 每轮、审稿通过、投递、收口）。
+     * 2026-12-13 真机：时间线到 `parallel-dispatch` 就断了——后面几步走的是 `log()`，没经过这里。
+     */
+    const markStep = (step: string, ms: number, outcome: string, who?: string): void => {
+      // who 只在**知道是谁**的时候写（屏上「谁」那一格认不出来就别写，不要一排 `—`）。
+      timeline.push({ at: clock(), step: postStepLabel(step), ms, outcome, ...(who === undefined ? {} : { who }) })
+      // 每跑一步就写进库：进行中也能看到走到哪一步；只写 timeline 这个键，别的键不动。
       input.board?.setVersionTraces?.(context.requestKey, 1, { timeline: [...timeline] })
+    }
+    const logStep = (step: string, chars: number, outcome: string, ms: number, who?: string): void => {
+      markStep(step, ms, outcome, who)
+      log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms })
     }
     const overBudget = (): boolean => clock() - startedAt > POST_TOTAL_BUDGET_MS
 
@@ -278,7 +287,7 @@ export function createPostWorkflow(input: Readonly<{
       const begin = clock()
       const raced = await withQuestionDeadline(askWithStatus(question), questionTimeoutMs)
       if (!raced.ok) {
-        logStep(step, question.length, 'timeout', clock() - begin)
+        logStep(step, question.length, 'timeout', clock() - begin, context.botName)
         await report('timeout', postFailureSentence({ step, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
         return undefined
       }
@@ -286,7 +295,7 @@ export function createPostWorkflow(input: Readonly<{
       cost.calls += 1
       cost.inputChars += question.length
       cost.outputChars += result.text.length
-      logStep(step, question.length, result.status, clock() - begin)
+      logStep(step, question.length, result.status, clock() - begin, context.botName)
       if (result.status === 'timeout') { await report('timeout'); return undefined }
       if (result.status === 'failed') { await report('target-unavailable'); return undefined }
       return result.text
@@ -406,13 +415,14 @@ export function createPostWorkflow(input: Readonly<{
       maxAttempts: pollMaxAttempts,
       ...(selfPublish ? { mode: 'publish' as const } : {}),
       ...(selfPublish ? { onReviewPassed: async () => {
+        markStep('publish-reviewed', 0, 'ok', context.botName)
         log('ask-bot-post-step', { requestKey: context.requestKey, step: 'publish-reviewed' })
       } } : {}),
       extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
       quotaWaitMs,
       overBudget,
       now: clock,
-      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { if (publishedResultOf(context.requestKey)?.status !== 'sent') void stallNudge(outcome); log('ask-bot-post-step', {
+      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { if (publishedResultOf(context.requestKey)?.status !== 'sent') void stallNudge(outcome); markStep('draft-poll', ms, outcome, lastSpeaker); log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt,
         ...(chatLines > 0 ? { chatLines } : {}), ...(recentLines === undefined ? {} : { recentLines }),
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })
@@ -488,7 +498,10 @@ export function createPostWorkflow(input: Readonly<{
 
     if (finished) return // watchdog 已判超时：零投递。
     lastStep = 'deliver'
+    const deliverBegin = clock()
     const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
+    // 投递也是链上一环：成或不成都要有一条（2026-12-13：时间线到 parallel-dispatch 就断了）。
+    markStep('deliver', clock() - deliverBegin, posted.ok ? 'ok' : 'failed', context.botName)
     if (!posted.ok) {
       // 半成：稿成了就是成，手机没送到不改这个事实；帖子栏照旧「成稿成功」，手机栏写清哪种没送到。
 
@@ -536,6 +549,8 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
+    // 收口也进时间线（2026-12-13：屏上那条链要能看到最后一步，不能停在发送）。
+    markStep('final', 0, 'ok', context.botName)
     if (pendingTraces !== undefined) input.board?.setVersionTraces?.(context.requestKey, 1, pendingTraces)
     logCost(); stopWatchdog()
   }

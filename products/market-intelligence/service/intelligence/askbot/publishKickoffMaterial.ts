@@ -105,6 +105,8 @@ export function readKickoffOriginal(input: Readonly<{
 }
 
 /** 开场固定那三行（单号／标题／问题）占的字数预算用不到 400；这里留一个公开上限给用例断。 */
-export const KICKOFF_FIXED_LINES_MAX_CHARS = 400
+// 400 → 720（2026-12-13）：派活指令里加了「先交开工卡」那一行格式（11 项字段名＋顺序），
+// 这一行是有意加长的——不加，群里就没人要开工卡，11 项永远是空的。
+export const KICKOFF_FIXED_LINES_MAX_CHARS = 720
 
 export { ASK_BOT_DEFAULT_QUESTION, ASK_BOT_MATERIAL_TRUNCATED }

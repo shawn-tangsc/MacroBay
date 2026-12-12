@@ -119,6 +119,30 @@ describe('进行中也能看见（2026-12-13 用户截图：进行中的单打�
   })
 })
 
+describe('时间线覆盖全链（2026-12-13 真机：只到 parallel-dispatch 就断了）', () => {
+  it('一单跑完 timeline 至少 6 条：含等群里交稿与发送到频道，且没有一条是英文码', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const { ctx } = context(['能：快讯', '大纲：\n1 立卡：a\n2 事实：b\n3 断：c\n4 观点：d\n5 预判：e\n6 钩子：f'])
+    await workflow(ctx as never)
+
+    const traces = board.getVersionTraces('liuyao-post-1', 1) as { timeline?: readonly Readonly<{ step: string; who?: string }>[] }
+    const timeline = traces.timeline ?? []
+    expect(timeline.length).toBeGreaterThanOrEqual(6)
+    const steps = timeline.map((entry) => entry.step)
+    expect(steps).toContain('等群里交稿')
+    expect(steps).toContain('发送到频道')
+    // 屏上不许出现英文步骤名（兜底也必须是中性中文）。
+    for (const step of steps) expect(/^[a-z][a-z0-9-]*$/u.test(step), `英文码顶到屏上了：${step}`).toBe(false)
+    // who 能定就写名字，定不出来就不写这一格（不写空串、不写占位符）。
+    for (const entry of timeline) {
+      if ('who' in entry) expect(String(entry.who).trim().length).toBeGreaterThan(0)
+    }
+    expect(timeline.some((entry) => (entry.who ?? '').includes('巳蛇'))).toBe(true)
+  })
+})
+
 describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → 解散）', () => {
   it('正常一单：初判 1 次＋建群／公告／开场 3 次＋轮询取稿 1 次、整篇原样投、记录齐、不解散群', async () => {
     const { database, workLog } = seeded()

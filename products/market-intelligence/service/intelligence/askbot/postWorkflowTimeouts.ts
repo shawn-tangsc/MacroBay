@@ -27,6 +27,16 @@ export const POST_GROUP_CREATE_TIMEOUT_MS = 90_000
 export const POST_STEP_LABELS: Readonly<Record<string, string>> = Object.freeze({
   'group-create': '建群',
   'group-kickoff': '群内开场',
+  // 2026-12-13 真机截图：屏上冒出 `parallel-dispatch` —— 内部码顶到界面上了。
+  'parallel-dispatch': '并行派前置',
+  'poll-stall-nudge': '催一次进度',
+  // 2026-12-13：时间线要覆盖全链（以前到 parallel-dispatch 就断了），这几步的中文名一起补上。
+  'draft-poll': '等群里交稿',
+  'publish-reviewed': '审稿通过',
+  accepted: '接单',
+  working: '写稿中',
+  'ledger-override': '按账收口',
+  final: '收口',
   'group-notice': '设群公告',
   Q0: '判断能不能出稿',
   '初判+版面': '判断能不能写',
@@ -43,7 +53,9 @@ export const POST_STEP_LABELS: Readonly<Record<string, string>> = Object.freeze(
 })
 
 export function postStepLabel(step: string): string {
-  return POST_STEP_LABELS[step] ?? step
+  // 兜底**不许回原始英文码**（那些人话在屏上就是这个样子：`parallel-dispatch`）。
+  // 认不出来的统一写「其他步骤」，原码只留在日志里（日志那边记的是 step 原值）。
+  return POST_STEP_LABELS[step] ?? '其他步骤'
 }
 
 /**

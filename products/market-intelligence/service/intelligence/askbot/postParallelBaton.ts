@@ -116,27 +116,32 @@ export async function capturePostOutline(input: Readonly<{
   chat?: readonly Readonly<{ round: number; at: number; lines: readonly string[] }>[]
   log: (event: string, fields: Record<string, unknown>) => void
 }>): Promise<void> {
-  // 第一来源：群里各棒自己交的那几行（用户 2026-12-13：「谁做完谁自带留痕，工作流只抄不猜」）。
-  // 抄得到就不问——那一问 120 秒，问一次撞一次超时，全 null 就是这么来的。
+  // 2026-12-13 口径反转（Chief 定，用户「啥都不是」之后）：**先问，问不到再抄群**。
+  // 理由是真机量出来的：那一问 8.9 秒就回来了，只回 42 个字——不是模型不会答，是问题没给形状；
+  // 而直接问能拿到整段，不受群消息 50 字摘要限制。靠群回执解析才是那条不完整的路。
+  const askBegin = Date.now()
+  let asked: string | undefined
+  try {
+    asked = await input.askOutline()
+  } catch {
+    asked = undefined
+  }
+  const askedOutline = asked === undefined ? null : parseOutline(asked)
+  // 诊断（2026-12-13）：只知道超时不知道卡在哪——把谁、多久、回来多长、回来像不像那个形状都记下来。
+  input.log('ask-bot-post-step', {
+    requestKey: input.requestKey, step: 'traces-ask', target: input.askTarget ?? 'unknown',
+    ms: Date.now() - askBegin, chars: asked?.length ?? 0,
+    outcome: asked === undefined ? 'failed' : 'ok',
+    chainSteps: askedOutline?.chainSteps?.length ?? 0
+  })
+  // 群回执降级成补充：只补问回来缺的那几项（解析按行取第一个命中，所以问回来的必须排前面）。
   const chatText = outlineTextFromChat(input.chat ?? [])
-  const chatOutline = chatText === '' ? null : parseOutline(chatText)
-  let text: string | undefined = chatText === '' ? undefined : chatText
-  let source = text === undefined ? 'none' : 'chat'
-  if (chatOutline?.chainSteps == null) {
-    const askBegin = Date.now()
-    let asked: string | undefined
-    try {
-      asked = await input.askOutline()
-    } catch {
-      asked = undefined
-    }
-    // 诊断（2026-12-13）：只知道超时不知道卡在哪——把谁、多久、回来多长记下来。
-    input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-ask', target: input.askTarget ?? 'unknown', ms: Date.now() - askBegin, chars: asked?.length ?? 0, outcome: asked === undefined ? 'failed' : 'ok' })
-    if (asked !== undefined) {
-      // 群里的行排在前面：同一项两处都有时，取本人当场交的那份。
-      text = text === undefined ? asked : `${text}\n${asked}`
-      source = source === 'chat' ? 'both' : 'ask'
-    }
+  let text: string | undefined = asked
+  let source = asked === undefined ? 'none' : 'ask'
+  // 群回执永远排在后面当补充：同一项两处都有时，解析取第一处命中 → 问回来的那份说了算。
+  if (chatText !== '') {
+    text = text === undefined ? chatText : `${text}\n${chatText}`
+    source = source === 'ask' ? 'both' : 'chat'
   }
   input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-source', outcome: source, chars: text?.length ?? 0 })
   // 自证入口（2026-12-12 用户问「数据为什么都没有」）：这一格要么有值、要么说清为什么空。
