@@ -4,6 +4,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 
 import { calendarStandardTablePolicy, type CalendarIdentityKind, type CalendarReleaseStatus }
   from './marketCalendarStandardTable'
+import { calendarEventKeyOfIdentity } from './marketCalendarEventIdentity'
 import { readValueSourceProviders } from './0xrouter-calendar/marketCalendarStandardProjection'
 import { parseWebBackfillJson, type CalendarWebBackfillByMeasure } from './macroCalendarWebBackfillValues'
 
@@ -106,9 +107,7 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
   const source = input.includeEstimates === true
     ? calendarStandardTablePolicy.eventsTable
     : calendarStandardTablePolicy.releasesView
-  const rows = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date,
-    scheduled_date, scheduled_at, time_precision, row_kind, status, identity_kind, source_label, source_label_en, series_id, importance_grade, event_type, release_count, release_dates_json,
-    source_provider_id, source_event_id, observed_at, values_json, value_source_providers, web_backfill_json
+  const rows = database.prepare(`select ${standardRowColumns}
     from ${source}
     where scheduled_date >= ? and scheduled_date < ?${input.asOf === undefined ? '' : ' and observed_at <= ?'}
     order by scheduled_date, scheduled_at, metric_key
@@ -116,7 +115,50 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     ...(input.asOf === undefined ? [start, endExclusive] : [start, endExclusive, input.asOf]),
     input.limit ?? 500
   ) as Record<string, unknown>[]
-  return rows.map((row) => ({
+  return rows.map(standardMonthRowOf)
+}
+
+/**
+ * **按事件键反查这一行**（2026-12-13）：读者手里只有 UUID（抽屉、解读请求），而标准表没有
+ * `event_key` 这一列——UUID 是身份四段派生出来的，所以只能反向扫一遍身份四段再重算。
+ *
+ * 两段读：先只取四段身份（不带 JSON，3 千行也就几毫秒），命中后再按主键取整行。**不按名字猜、
+ * 不按期次推月份**：派生是唯一的，扫全表与按月查得到同一个答案。
+ *
+ * 命中不了就是「这条事件不在标准表里」，调用方如实报 `event-unresolved`——不拿旧源的相似行顶。
+ */
+export function readStandardCalendarEventByKey(database: DatabaseSync, input: Readonly<{
+  eventKey: string
+  /** 与月读同一条：观测时刻晚于它的行，这一刻还不该存在。 */
+  asOf?: string
+}>): StandardMonthRow | undefined {
+  const source = calendarStandardTablePolicy.releasesView
+  const identities = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date
+    from ${source}${input.asOf === undefined ? '' : ' where observed_at <= ?'}`).all(
+    ...(input.asOf === undefined ? [] : [input.asOf])
+  ) as Record<string, unknown>[]
+  const hit = identities.find((row) => calendarEventKeyOfIdentity({
+    countryCode: String(row.country_code), metricKey: String(row.metric_key),
+    periodKey: String(row.period_key), firstScheduledDate: String(row.first_scheduled_date)
+  }) === input.eventKey)
+  if (hit === undefined) return undefined
+  const row = database.prepare(`select ${standardRowColumns} from ${source}
+    where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ?
+    ${input.asOf === undefined ? '' : 'and observed_at <= ?'}`).get(
+    String(hit.country_code), String(hit.metric_key), String(hit.period_key), String(hit.first_scheduled_date),
+    ...(input.asOf === undefined ? [] : [input.asOf])
+  ) as Record<string, unknown> | undefined
+  return row === undefined ? undefined : standardMonthRowOf(row)
+}
+
+/** 标准行要取的列：月读与「按事件键反查」共用一份，免得两处各写一遍、改一处漏一处。 */
+const standardRowColumns = `country_code, metric_key, period_key, first_scheduled_date,
+    scheduled_date, scheduled_at, time_precision, row_kind, status, identity_kind, source_label, source_label_en, series_id, importance_grade, event_type, release_count, release_dates_json,
+    source_provider_id, source_event_id, observed_at, values_json, value_source_providers, web_backfill_json`
+
+/** 行 → 读侧形状。**唯一一处映射**：两种取行方式走同一个函数，字段不会只在一条路上出现。 */
+function standardMonthRowOf(row: Record<string, unknown>): StandardMonthRow {
+  return {
     identityKey: `${String(row.country_code)}|${String(row.metric_key)}|${String(row.period_key)}|${String(row.first_scheduled_date)}`,
     countryCode: String(row.country_code), metricKey: String(row.metric_key),
     periodKey: String(row.period_key), firstScheduledDate: String(row.first_scheduled_date),
@@ -151,7 +193,7 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     // 我们判的档；**没有就不出这个字段**（未分级 ≠ 低，也不拿源给的档顶）。
     ...(row.importance_grade === null || row.importance_grade === undefined ? {}
       : { importance: String(row.importance_grade) as 'high' | 'medium' | 'low' })
-  }))
+  }
 }
 
 /**

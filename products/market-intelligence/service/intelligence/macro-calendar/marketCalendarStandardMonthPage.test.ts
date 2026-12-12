@@ -394,3 +394,50 @@ describe('读者改过的发布时刻：月页要把覆盖层贴回来', () => {
     expect(event.releaseTimeSource).toBeUndefined()
   })
 })
+
+/**
+ * **按事件键反查**（2026-12-13 真机）：读者手里只有 UUID，而标准表没有这一列——UUID 是身份四段
+ * 派生出来的。用例里这个 UUID 不是编的：它是 2026-12-13 真机日志
+ * `MI_CALENDAR_INTERPRETATION_REQUEST_SKIPPED {eventKey:"d28e7739-…", reason:"event-unresolved"}`
+ * 里那一个，对应真库的 `US | US.CORE_CPI.NSA.YOY | 2026-11 | 2026-12-10`。
+ */
+describe('按事件键反查（只有 UUID 的调用方）', () => {
+  const realUuid = 'd28e7739-bd56-45b8-9e87-3fcba5903141'
+  const asOf = '2026-12-13T02:00:00.000Z'
+  const seededReal = (): DatabaseSync => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, {
+      countryCode: 'US', metricKey: 'US.CORE_CPI.NSA.YOY', periodKey: '2026-11',
+      firstScheduledDate: '2026-12-10', scheduledDate: '2026-12-10', timePrecision: 'date',
+      status: 'published', valuesJson: '{"actual":"2.88810"}', valueState: 'present', importance: 'high',
+      sourceProviderId: 'macro-calendar-bls', sourceEventId: 'US.CORE_CPI.RELEASE.2026-M11',
+      parserVersion: 'official-standard-rows-v1',
+      observedAt: '2026-12-12T18:13:02.649Z', firstSeenAt: '2026-11-15T21:18:26.907Z'
+    })
+    return database
+  }
+
+  it('真库那个 UUID → 反查成同一条事件，值与月读逐字一致；查不到就是 undefined', () => {
+    const query = reader(seededReal())
+    const event = query.queryEventByKey({ eventKey: realUuid, locale: 'zh', asOf })
+    expect(event?.eventKey).toBe(realUuid)
+    expect(event?.eventNameKey).toBe('US.CORE_CPI.NSA.YOY')
+    expect(event?.periodKey).toBe('2026-11')
+    // 与月读**同一条事件、同一份值**：两条读路各拼一份就会出现「点了用另一个数生成」。
+    const page = query.queryMonth({ month: '2026-12', locale: 'zh', asOf })
+    if (page.state !== 'available') throw new Error('unavailable')
+    const same = page.events.find((candidate) => candidate.eventKey === realUuid)
+    expect(same?.providerActual?.displayValue).toBe(event?.providerActual?.displayValue)
+    expect(event?.providerActual?.displayValue).not.toBeUndefined()
+    // 不在标准表里就是「没有这条」，不拿相似行顶。
+    expect(query.queryEventByKey({ eventKey: '00000000-0000-4000-8000-000000000000', locale: 'zh', asOf }))
+      .toBeUndefined()
+  })
+
+  it('asOf 早于这一行被观测到的时刻：这一刻还不该存在，反查为空', () => {
+    const query = reader(seededReal())
+    expect(query.queryEventByKey({ eventKey: realUuid, locale: 'zh', asOf: '2026-12-12T18:00:00.000Z' }))
+      .toBeUndefined()
+  })
+})

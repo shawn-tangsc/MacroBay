@@ -4,6 +4,7 @@ import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCale
 import type {
   MacroCalendarInterpretationFacts, MacroCalendarInterpretationService
 } from '../macroCalendarEventInterpretationService'
+import { interpretationFactsOfEvent } from './calendarInterpretationFacts'
 
 /**
  * **高档事件的后台补生成**（R36 #34 第二半，「实际值落库后自动生成一次」的自动那半）。
@@ -188,16 +189,6 @@ export function registerCalendarEventInterpretationBackfill(
   return { runOnce }
 }
 
-/**
- * 期次改成 revisions 的形状：标准事件写 `2026-10`，revisions 的 `event_key` 写 `2026-M10`。
- * 事件身份要靠它拼（不一致就查不到那一条，2026-12-10 三个候选正是这样被跳过的）。
- * 日频期次（`2026-12-05`）不是「年-月」，原样保留。
- */
-function revisionPeriodKeyOf(periodKey: string): string {
-  const monthly = /^(\d{4})-(\d{2})$/u.exec(periodKey)
-  return monthly === null ? periodKey : `${monthly[1]}-M${monthly[2]}`
-}
-
 /** 一条候选：事件身份 + 有效事件读口给的合并值（正文与判据都按这一份）。 */
 type CalendarInterpretationCandidate = Readonly<{
   eventKey: string
@@ -234,34 +225,17 @@ function highTierCandidates(
       if (event.importance !== 'high') continue
       const actual = event.providerActual?.displayValue
       if (actual === undefined || actual.trim() === '') continue
-      // 解读的身份是「指标码.期次」（与 revisions 的 eventKey 同一形状）；缺一个就不猜。
-      if (event.eventNameKey === undefined || event.periodKey === undefined) continue
-      const period = revisionPeriodKeyOf(event.periodKey)
       /**
-       * **存储身份＝读者那一侧的键**（2026-12-11）：标准行自己给的 `eventKey` 就是
-       * `calendarEventKeyOfIdentity` 派生的 UUID，抽屉/月格/当日列表都用它。以前这里拼
-       * `指标码.RELEASE.期次`，于是写进去的解读按 UUID 一条都读不到（11788f2f1 同一个坑）。
-       * 期次仍留在 facts 里，`revisions` 那侧的内部查询按它拼，两套键各管一件事。
+       * **事实只有一处拼法**（2026-12-13）：与读者点按钮后按 UUID 反查那一路共用
+       * `interpretationFactsOfEvent`。存储身份仍是标准事件的 UUID（`calendarEventKeyOfIdentity`），
+       * `revisions` 那侧的期次在 facts 里换形状，两套键各管一件事。
        */
-      const eventKey = event.eventKey
-      const scheduledDate = event.scheduledAt.slice(0, 10)
-      byKey.set(eventKey, Object.freeze({
-        eventKey,
-        scheduledDate,
-        facts: Object.freeze({
-          actual,
-          ...(event.providerPrevious?.displayValue === undefined
-            ? {} : { previous: event.providerPrevious.displayValue }),
-          ...(event.consensus?.displayValue === undefined ? {} : { consensus: event.consensus.displayValue }),
-          scheduledDate,
-          // 没有 revisions 行时（真库里 CPI 就是），这五项让服务能拼出生成要的事实。
-          metricKey: event.eventNameKey,
-          title: event.title,
-          ...(event.countryCode === null ? {} : { country: event.countryCode }),
-          ...(event.importance === undefined ? {} : { importance: event.importance }),
-          periodKey: period,
-          sourceLabel: event.source
-        })
+      const facts = interpretationFactsOfEvent(event)
+      if (facts === undefined) continue
+      byKey.set(event.eventKey, Object.freeze({
+        eventKey: event.eventKey,
+        scheduledDate: event.scheduledAt.slice(0, 10),
+        facts
       }))
     }
   }

@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto'
-
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { calendarEventKeyOfIdentity } from './marketCalendarEventIdentity'
 import type { StandardMonthRow } from './marketCalendarStandardMonthRead'
 import { officialFeedIdOf, sourceFeedIdOf } from './marketCalendarSourceFeedIds'
 import { coverageForValueSources } from './0xrouter-calendar/marketCalendarStandardProjection'
@@ -59,34 +58,11 @@ const eventTypeOf = (row: StandardMonthRow): MarketCalendarEvent['eventType'] =>
  * 同时，这也让本文件不碰任何源名字面量与名表字段（两者都有守卫，一碰就要登记基线）。
  */
 /**
- * `eventKey` 必须匹配契约的 UUID 形状，而且**不能随机**：读者手动改过的时刻、选中态都挂在
- * 这个键上，随机的话每查一次就是一批新键，改过的时间会自己跳回去。
- *
- * 派生输入只用**稳定身份**（国家｜码｜期间｜**首发布日**）——不带 `scheduled_date`：
- * 源改期时那个值会变，键跟着变，改期覆盖全丢。时薪那对因为首发布日不同，天然是两个键。
+ * 身份派生**只留一处**（2026-12-13）：搬到 `marketCalendarEventIdentity`，这里原样转发，
+ * 既有调用方的 import 一行不改。反查（UUID → 标准行）与写入口读同一个派生。
  */
-/** 稳定身份的四个字段（**唯一**派生输入）：国家｜码｜期间｜首发布日。 */
-export type CalendarEventIdentity = Readonly<{
-  countryCode: string; metricKey: string; periodKey: string; firstScheduledDate: string
-}>
-
-/**
- * 事件覆盖层（读者手填、网上补录）**唯一**的键：身份四段 → UUID 形状。
- *
- * 抽出来是因为不止读侧要用：作业写回网上补到的时刻时也必须是这一个键。以前作业写的是队列自己的
- * 明文串（`国家|码|期间|首发布日`），而页面按 UUID 去查——**存上了、界面上永远看不到**。
- * 两处各拼一份迟早再错一次，所以只留这一处派生。
- */
-export function calendarEventKeyOfIdentity(identity: CalendarEventIdentity): string {
-  const digest = createHash('sha256')
-    .update(`${identity.countryCode}|${identity.metricKey}|${identity.periodKey}|${identity.firstScheduledDate}`)
-    .digest('hex')
-  const hex = digest.slice(0, 32).split('')
-  hex[12] = '4'                                    // 版本位：形状合规
-  hex[16] = ((Number.parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16)
-  return `${hex.slice(0, 8).join('')}-${hex.slice(8, 12).join('')}-${hex.slice(12, 16).join('')}-` +
-    `${hex.slice(16, 20).join('')}-${hex.slice(20, 32).join('')}`
-}
+export { calendarEventKeyOfIdentity }
+export type { CalendarEventIdentity } from './marketCalendarEventIdentity'
 
 export function eventKeyForIdentity(row: StandardMonthRow): string {
   return calendarEventKeyOfIdentity(row)

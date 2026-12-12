@@ -101,6 +101,15 @@ export type MacroCalendarInterpretationServiceDeps = Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields: Record<string, unknown>) => void
   /** 一次任务一份独立上下文（§3.6）：手动解读真跑模型时开一条，跑完留一条结束消息。 */
   partSessions?: import('./calendarEvidencePartSession').EvidencePartPorts
+  /**
+   * **读者只有事件键（UUID）时的反查口**（2026-12-13 真机）：抽屉手里只有 UUID，没有这一期的
+   * 值也算不出 `revisions` 的键，`resolve` 于是直接判 `event-unresolved`——读者点了按钮，日志里
+   * 只有一行「解析不出」。这里按标准表反查「这条事件是哪一期、值是多少」，交给同一条生成链。
+   *
+   * 不传＝没有反查口（补生成自带事实、测试装配）：行为与以前一致，不悄悄换成别的判定。
+   */
+  readFacts?: (input: Readonly<{ eventKey: string; locale: 'zh-CN' | 'en-US' }>) =>
+    MacroCalendarInterpretationFacts | undefined
 }>
 
 const historyMonthsDefault = 6
@@ -200,8 +209,18 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
       return reason === 'tier-never' ? { state: 'not-applicable', failureCode: 'tier-never' }
         : { state: 'absent', failureCode: reason }
     }
-    const resolved = resolve(input, facts)
-    if (resolved === undefined) return skip('event-unresolved')
+    /**
+     * 事实来源（2026-12-13）：调用方给了就用它（补生成自带），没给就按事件键反查标准表。
+     * 两条路进来的都是**同一份** `MacroCalendarInterpretationFacts`，后面的生成链一条不分叉。
+     */
+    const effectiveFacts = facts ?? deps.readFacts?.({ eventKey: input.eventKey, locale: input.locale })
+    const resolved = resolve(input, effectiveFacts)
+    if (resolved === undefined) {
+      // 找到了事件、但没有实际值：说「等发布」，别说「解析不出」——两句原因对读者是两件事。
+      const found = effectiveFacts !== undefined && effectiveFacts.metricKey !== undefined &&
+        effectiveFacts.metricKey.trim() !== ''
+      return skip(found ? 'no-actual' : 'event-unresolved')
+    }
     const revision = resolved.revision
     // 产品 2026-11-25 护栏一：**没有实际值不生成**。这里不落失败标记——还没到生成的时候。
     if (!hasActual(revision)) return skip('no-actual')

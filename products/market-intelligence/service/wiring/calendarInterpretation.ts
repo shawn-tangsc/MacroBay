@@ -7,6 +7,8 @@ import { isMarketAnalysisModelSet } from '../intelligence/application/marketAnal
 import { createCalendarInterpretationGenerator } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationGenerator'
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
   from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
+import { interpretationFactsOfEvent }
+  from '../intelligence/macro-calendar/interpretation/calendarInterpretationFacts'
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import {
   calendarBackfillLogFields, registerCalendarEventInterpretationBackfill
@@ -63,6 +65,12 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
   jobRuntime?: Parameters<typeof registerCalendarEventInterpretationBackfill>[0]
   readLocale?: () => Promise<'zh-CN' | 'en-US'>
+  /**
+   * **按事件键取这一条事件**（2026-12-13）：读者手里只有 UUID，解读请求要把它解成
+   * 「哪一期、值是多少」。与月页同一个读口（同一份名称/覆盖层/单位归一），这里只做转接。
+   */
+  queryEventByKey?: (input: Readonly<{ eventKey: string; locale: 'zh' | 'en'; asOf: string }>) =>
+    MarketCalendarEvent | undefined
 }>): MacroCalendarInterpretationService {
   const now = deps.now ?? (() => new Date().toISOString())
   /** 没试的那条一天只记一次（事件 × UTC 日 × 结果）：后台每 10 分钟重看同一批。 */
@@ -81,6 +89,19 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
       fields: Record<string, unknown>) => deps.log?.(level, event, fields) }),
     // 一次任务一份独立上下文（§3.6）：手动解读真跑模型时开一条，跑完留一条结束消息。
     ...(deps.partSessions === undefined ? {} : { partSessions: deps.partSessions }),
+    /**
+     * **读者点按钮那条路的反查**（2026-12-13）：只有事件键时，按标准表取出这一期的有效事件，
+     * 再用与补生成同一处的事实拼法。取不到就返回 undefined，服务侧会如实报 `event-unresolved`
+     * 并记一行日志——不再静默早退。
+     */
+    ...(deps.queryEventByKey === undefined ? {} : {
+      readFacts: (input: Readonly<{ eventKey: string; locale: 'zh-CN' | 'en-US' }>) => {
+        const event = deps.queryEventByKey!({
+          eventKey: input.eventKey, locale: input.locale === 'en-US' ? 'en' : 'zh', asOf: now()
+        })
+        return event === undefined ? undefined : interpretationFactsOfEvent(event)
+      }
+    }),
     onReady: (entry) => {
       interpretationWorkLog.interpretationRecorded({
         eventKey: entry.eventKey, dataKey: entry.dataKey, occurredAt: entry.generatedAt

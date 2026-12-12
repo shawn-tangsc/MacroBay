@@ -5,7 +5,8 @@ import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsE
   from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
-import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
+import { readStandardCalendarEventByKey, readStandardCalendarMonth, type StandardMonthRow }
+  from './marketCalendarStandardMonthRead'
 import { calendarFeedRegistry } from './calendarFeedRegistry'
 import { optionsExpiryDaysForMonth, optionsExpiryEventsOf } from './macroCalendarMonthLevelProviders'
 import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from './marketCalendarFeedLiveness'
@@ -24,6 +25,13 @@ import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from
  */
 export type StandardMonthPageReader = Readonly<{
   queryMonth: (input: unknown) => MarketCalendarPage
+  /**
+   * **按事件键取这一条事件**（2026-12-13）：读者手里只有 UUID，解读请求要把它解析成
+   * 「哪一条发布 + 这一期的值」。走的是同一个适配器（同一份名称/覆盖层/单位归一），
+   * 不另建第二条「行 → 事件」的路——两处各写一份就会一边有覆盖层、一边没有。
+   */
+  queryEventByKey: (input: Readonly<{ eventKey: string; locale: 'zh' | 'en'; asOf: string }>) =>
+    MarketCalendarEvent | undefined
   /**
    * **整月里属于期权到期这一族的事件**（不分页、不取页）。
    *
@@ -94,9 +102,9 @@ export function createStandardMonthPageReader(deps: Readonly<{
    * `asOf` 必须一路带到 SQL：出口契约要求 `sourceObservedAt <= asOf`，读侧只按月切行的话，
    * 请求时刻之后才被观测到的行会混进页里、整页判非法（2026-11-30 真机回落就是这么来的）。
    */
-  const monthEvents = (input: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>): readonly MarketCalendarEvent[] => {
-    const rows = readStandardCalendarMonth(deps.database, { month: input.month, asOf: input.asOf, limit: 5_000 })
-    return standardRowsToMarketEvents(rows, {
+  const eventsOf = (rows: readonly StandardMonthRow[],
+    input: Readonly<{ locale: 'zh' | 'en' }>): readonly MarketCalendarEvent[] =>
+    standardRowsToMarketEvents(rows, {
       locale: input.locale, resolveTitle: deps.resolveTitle,
       ...(deps.readManualValue === undefined ? {} : { readManualValue: deps.readManualValue }),
       ...(deps.readManualReleaseTime === undefined ? {} : { readManualReleaseTime: deps.readManualReleaseTime }),
@@ -107,8 +115,10 @@ export function createStandardMonthPageReader(deps: Readonly<{
           deps.sourceOf!({ sourceProviderId: row.sourceProviderId })
       })
     })
-      // 月内校验：越界的行不许进页（跨月数据串进来是分页最容易犯的错）。
-      .filter((event) => event.scheduledAt.startsWith(`${input.month}-`))
+  const monthEvents = (input: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>): readonly MarketCalendarEvent[] => {
+    const rows = readStandardCalendarMonth(deps.database, { month: input.month, asOf: input.asOf, limit: 5_000 })
+    // 月内校验：越界的行不许进页（跨月数据串进来是分页最容易犯的错）。
+    return eventsOf(rows, input).filter((event) => event.scheduledAt.startsWith(`${input.month}-`))
   }
   return {
     queryMonth(input) {
@@ -153,6 +163,14 @@ export function createStandardMonthPageReader(deps: Readonly<{
       } catch {
         return { state: 'unavailable', failureCode: 'query-unavailable' }
       }
+    },
+    queryEventByKey(input) {
+      if (typeof input.eventKey !== 'string' || input.eventKey.trim() === '') return undefined
+      try {
+        const row = readStandardCalendarEventByKey(deps.database, { eventKey: input.eventKey, asOf: input.asOf })
+        if (row === undefined) return undefined
+        return eventsOf([row], input)[0]
+      } catch { return undefined }
     },
     /**
      * 到期这一族的整月读数（不分页）：见类型注释。两条过滤都与契约的页面校验同源——
