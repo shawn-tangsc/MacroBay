@@ -93,6 +93,8 @@ describe('管理员是泵（2026-12-12 真机：只在开场派了一次，链�
     expect(question).toContain('如果下一棒的人还没动')
     expect(question).toContain('用 delegate_work 把这一棒派给他')
     expect(question).toContain('已交：<上一棒交了什么>，请 <下一棒完整名> <要什么>')
+    expect(question).toContain('【开工】')
+    expect(question).toContain('同一棒不重发')
     expect(question).toContain('一轮只派一个人')
     expect(question).toContain('同一个人 3 分钟内不重复派')
     expect(question).toContain('开场后的第一派（巳蛇初判）已经做过')

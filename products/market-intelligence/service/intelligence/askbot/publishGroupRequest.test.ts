@@ -141,6 +141,7 @@ describe('一帖一群：请求与回执', () => {
     expect(kickoff).not.toContain('交接链')
     // 开场那一问自带派第一棒：发起人只认管理员（发完开场就站住是 2026-12-12 真机停链的原因）。
     expect(kickoff).toContain('立刻用 delegate_work 把第一棒派出去')
+    expect(kickoff).toContain('【开工】巳蛇 · 新闻编辑部 开始 初判')
     expect(kickoff).toContain('已交：开场，请初判')
     expect(kickoff).toContain('不许把这一棒交给白鳞')
   })
