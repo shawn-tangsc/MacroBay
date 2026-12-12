@@ -127,9 +127,8 @@ export function postRunDemoState(search?: string | null, storage?: Pick<Storage,
   const fromQuery = new URLSearchParams(search ?? '').get('state')
   const stored = storage?.getItem(POST_RUN_DEMO_STORAGE_KEY) ?? null
   const value = fromQuery ?? stored
-  // 开发期默认就停在演示态（用户 2026-12-12：先用假数据把样子做出来）；显式选「real」才看真数据。
-  if (value === 'real') return null
-  return value !== null && (POST_RUN_DEMO_STATES as readonly string[]).includes(value)
-    ? value as PostRunDemoState
-    : 'ok'
+  // 默认走真实数据（用户 2026-12-12：屏幕上没有「演示数据」标注，一眼看不出真假就必须默认真）；
+  // 只有显式给了 ?state=ok|run|fail|partial 或存储键才进演示态。
+  if (value === null || value === 'real') return null
+  return (POST_RUN_DEMO_STATES as readonly string[]).includes(value) ? value as PostRunDemoState : null
 }

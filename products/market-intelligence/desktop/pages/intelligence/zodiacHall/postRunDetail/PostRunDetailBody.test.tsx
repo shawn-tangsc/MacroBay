@@ -11,6 +11,7 @@ import type { WorkLogDetail, WorkLogListItem } from '../../../../../service/inte
 import { resolveProductTextKey } from '../../../../shared/i18n/productTextKey'
 import { buildPostRunDetail } from './postRunDetailModel'
 import { PostRunDetailBody } from './PostRunDetailBody'
+import { postRunDemoState } from './postRunDemo'
 
 /**
  * 发稿单抽屉内容的判据（2026-12-12）：
@@ -185,5 +186,15 @@ describe('发稿单抽屉内容：版式', () => {
     const el = renderBody({ detail: detailOf('running'), resolveText: t, demo: 'run' })
     expect(el.querySelector<HTMLButtonElement>('.post-run__publish')?.disabled).toBe(true)
     expect(el.textContent ?? '').not.toContain('已发送')
+  })
+})
+
+describe('演示开关：默认看真数据（2026-12-12 用户）', () => {
+  it('没给开关就是真数据；给了 state 才进演示态；real 显式关掉', () => {
+    expect(postRunDemoState('', null)).toBeNull()
+    expect(postRunDemoState('?state=ok', null)).toBe('ok')
+    expect(postRunDemoState('?state=fail', null)).toBe('fail')
+    expect(postRunDemoState('?state=real', null)).toBeNull()
+    expect(postRunDemoState('?state=whatever', null)).toBeNull()
   })
 })
