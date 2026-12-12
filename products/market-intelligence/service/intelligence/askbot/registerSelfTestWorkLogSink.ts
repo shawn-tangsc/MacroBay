@@ -16,6 +16,8 @@
  */
 import { setGroupSelfTestOutcomeSink } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupSelfTestSink'
 
+import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
+
 import type { WorkLogStore } from '../store/workLogStore'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
 
@@ -24,6 +26,8 @@ type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<s
 export function registerSelfTestWorkLogSink(input: Readonly<{
   workLog: Pick<WorkLogStore, 'appendWorkLog'>
   log?: LogFn
+  /** 推手机：没传就只写记录、不推（不假装推过）。 */
+  submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
 }>): void {
   setGroupSelfTestOutcomeSink((outcome) => {
     const requestKey = `group-self-test:${outcome.roomName}`
@@ -54,5 +58,27 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
         input.log?.('warn', 'bypass-embed.self-test-record-unmapped', { actorKey: row.botName })
       }
     }
+
+    // 整单一句话推手机：成功失败都推；推失败只记日志，不改自测结论。
+    if (input.submitNotification === undefined) return
+    const title = outcome.ok ? '测试群能力：通过' : '测试群能力：没通过'
+    const body = outcome.ok ? `通过 · ${outcome.seconds} 秒` : `失败 · ${outcome.detail}`
+    void input.submitNotification({
+      eventTypeId: 'market-intelligence.group-self-test.result',
+      producerId: 'market-intelligence',
+      dedupeVars: { room: outcome.roomName, seconds: String(outcome.seconds) } as never,
+      rendered: {
+        'zh-CN': { title, body, reason: '你刚点了「测试群能力」' },
+        'en-US': {
+          title: outcome.ok ? 'Group test: passed' : 'Group test: did not pass',
+          body,
+          reason: 'You just ran “Test group capability”'
+        }
+      },
+      actions: [],
+      occurredAt: new Date().toISOString()
+    }).catch((error: unknown) => {
+      input.log?.('warn', 'bypass-embed.self-test-push-failed', { message: error instanceof Error ? error.message : String(error) })
+    })
   })
 }

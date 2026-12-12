@@ -72,6 +72,8 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    */
   'market-intelligence.news.item-arrived': { approvedDisruptionLevels: ['desktop'], approvedBypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
+  // 自测结论（用户 2026-12-13）：这是读者自己按的测试，只走中心与通道，不弹桌面、不穿免打扰。
+  'market-intelligence.group-self-test.result': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   /**
    * 分析没跑成（2026-11-18 产品经理签署）。
    *

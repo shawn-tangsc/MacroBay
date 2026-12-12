@@ -547,7 +547,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     store: intelligenceModule.macroMarket.store, now: Date.now, live: intelligenceModule.macroMarketLive.snapshot
   })
   // 发帖台工作流 + 留痕库（publish-board.sqlite，设计 §5.34）。
-  wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database })
+  wireAskBotWorkflows({ register: registerAskBotWorkflow, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogStore, dataDir: getIntelligenceProductDataDir(), log: deps.log, database: intelligenceModule.marketAnalysisRuntime.database, submitNotification: (request) => getNotificationRuntime().submit(request) })
   registerMacroMarketIpc(register, { snapshot: macroMarketSnapshot.snapshot, readiness: intelligenceModule.macroMarketReadiness }, { feedStatus: intelligenceModule.dashboardFeedStatus, workLog: intelligenceModule.marketAnalysisRuntime.repository.workLogRead, analysisReader: intelligenceModule.marketAnalysisRuntime.repository, oxDivision: oxDivisionMembers, interpretationCalendarDatabase: macroCalendarBackend.storage.database, channelDispatchDuty: deps.channelDispatchDuty })
   // The same block's rate rows read the daily closes the collector stores: official trading-day
   // closes, so every reading carries its observation date and the `official-daily-close` caveat, and

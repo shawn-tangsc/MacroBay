@@ -22,10 +22,16 @@ export function wireAskBotWorkflows(input: Readonly<{
   /** 任务群登记（第 1 段）：给数据库就自己建注册表；也可直接注入 registerTaskGroup。 */
   registerTaskGroup?: Parameters<typeof wirePostWorkflow>[0]['registerTaskGroup']
   database?: import('node:sqlite').DatabaseSync
+  /** 推手机（自测结论用）：不传就只写记录、不推——不假装推过。 */
+  submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
 }>): void {
   const registerTaskGroup = input.registerTaskGroup ?? (input.database === undefined ? undefined : createTaskGroupRegistry(input.database).register)
   // 「测试群能力」的结论落点：平台跑自测、这里写记录（平台不碰产品数据）。
-  registerSelfTestWorkLogSink({ workLog: input.workLog, ...(input.log === undefined ? {} : { log: input.log }) })
+  registerSelfTestWorkLogSink({
+    workLog: input.workLog,
+    ...(input.log === undefined ? {} : { log: input.log }),
+    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification })
+  })
   wirePostWorkflow({
     register: input.register,
     workLog: input.workLog,
