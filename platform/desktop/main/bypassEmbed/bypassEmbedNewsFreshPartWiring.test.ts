@@ -46,7 +46,7 @@ function harness(input: { enabled?: boolean; env?: Record<string, string | undef
   }
 }
 
-describe('申猴：一单结束换干净 part（默认关）', () => {
+describe('申猴：一单结束换干净 part（默认开，可用 =0 关）', () => {
   it('开关关着 → 一单结束也不排定时器、不调 new-part', async () => {
     const h = harness({ enabled: false })
     noteNewsAnalysisFinished()
@@ -74,17 +74,21 @@ describe('申猴：一单结束换干净 part（默认关）', () => {
     }])
   })
 
-  it('新闻实验用独立环境变量：只打开巳蛇那条不会让申猴动', async () => {
-    const h = harness({ env: { [FRESH_PART_EXPERIMENT_ENV]: '1' } })
+  it('新闻实验默认开，用 =0 关；与巳蛇那条环境变量互不影响', () => {
+    // 用户 2026-12-12 要做「每分析完一次就 new-part 一次」这个实验，所以默认改为开。
+    const byDefault = harness({ env: {} })
     noteNewsAnalysisFinished()
-    await h.runAll()
+    expect(byDefault.timers).toHaveLength(1)
 
-    expect(h.timers).toEqual([])
-    expect(h.startFreshPart).not.toHaveBeenCalled()
-
-    const on = harness({ env: { [FRESH_PART_NEWS_EXPERIMENT_ENV]: '1' } })
+    const off = harness({ env: { [FRESH_PART_NEWS_EXPERIMENT_ENV]: '0' } })
     noteNewsAnalysisFinished()
-    expect(on.timers).toHaveLength(1)
+    expect(off.timers).toEqual([])
+    expect(off.startFreshPart).not.toHaveBeenCalled()
+
+    // 只设巳蛇那条变量，申猴仍按自己的默认（开）走——两条实验各自回滚。
+    const snakeOnly = harness({ env: { [FRESH_PART_EXPERIMENT_ENV]: '1' } })
+    noteNewsAnalysisFinished()
+    expect(snakeOnly.timers).toHaveLength(1)
   })
 
   it('new-part 忙/失败 → 只记日志，不重试、不抛', async () => {
