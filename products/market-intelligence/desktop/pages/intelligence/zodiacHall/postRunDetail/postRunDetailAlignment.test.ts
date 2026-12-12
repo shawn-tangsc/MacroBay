@@ -65,6 +65,13 @@ describe('抽屉内容的左右对齐', () => {
     expect(problems).toEqual([])
   })
 
+  it('状态条按 v2：12px muted（不再用上一版的 accent／加粗）', () => {
+    const rules = rulesOf('postRunDetail.css').filter((entry) => entry.selector === '.post-run__status')
+    const last = rules[rules.length - 1]
+    expect(last?.body).toContain('font-size: var(--post-fs-meta)')
+    expect(last?.body).toContain('color: var(--muted)')
+  })
+
   it('标题行右侧两颗动作贴右线：只靠 margin-left auto，不写固定右距', () => {
     const actions = rulesOf('postRunDetail.css').find((entry) => entry.selector === '.post-run__title-actions')
     expect(actions?.body).toContain('margin-left: auto')

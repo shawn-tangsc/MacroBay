@@ -139,6 +139,10 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
           <p className="post-run__story-text">{detail.prep.conduction.value}</p>
         </section>
       ) : null}
+      {/*
+        「什么情况下这个判断错」这一段：库里还没有对应字段时**整段不渲染**（2026-12-12 用户定，不编）。
+        字段落库后在这里加一段即可，别当成漏项。
+      */}
       {detail.prep.money.state === 'recorded' ? (
         <section className="post-run__story">
           <h3 className="post-run__story-h">{text(POST_RUN_TEXT.narrative.money)}</h3>

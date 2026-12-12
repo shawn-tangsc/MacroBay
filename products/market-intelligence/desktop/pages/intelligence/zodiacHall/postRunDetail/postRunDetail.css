@@ -424,3 +424,20 @@
 .post-run__post-body { max-height: 300px; }
 .post-run .collapsible-group { margin-top: 10px; margin-bottom: 0; }
 .post-run .collapsible-group__body { padding: 4px 10px 10px; }
+
+/* 状态条按 v2 那行：12px muted、margin-top 6（用户 2026-12-12：不留上一版的 accent/加粗样式）。 */
+.post-run__status {
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--post-fs-meta);
+}
+
+.post-run__status > span:first-child {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.post-run__status[data-tone='bad'] > span:first-child {
+  color: var(--muted);
+}
