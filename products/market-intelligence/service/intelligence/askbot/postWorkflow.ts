@@ -8,6 +8,7 @@ import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff
 } from './publishGroupRequest'
+import { dispatchParallel } from './postParallelBaton'
 
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
@@ -362,9 +363,8 @@ export function createPostWorkflow(input: Readonly<{
           logStep, now: clock
         })
         kickoffReply = kickoff
-        cost.calls += 1
-        cost.inputChars += kickoff.chars
-        if (kickoff.ok) cost.outputChars += kickoff.text.length
+        const parallel = await dispatchParallel({ requestKey: context.requestKey, groupName: parsed, gateAnswer, askOther: context.askOther, withDeadline: withAskOtherDeadline, overBudget, logStep, now: clock })
+        cost.calls += 1 + parallel.calls; cost.inputChars += kickoff.chars + parallel.chars; if (kickoff.ok) cost.outputChars += kickoff.text.length
         input.registerTaskGroup?.({ name: parsed, createdAt: new Date(clock()).toISOString(),
           members: members.names.map((name) => ({ name, deliverable: '' })), roomId: null })
       }

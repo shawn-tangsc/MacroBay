@@ -84,7 +84,8 @@ function context(
 
 const isGroupOp = (goal: string): boolean =>
   goal.includes('请建一个群聊') || goal.includes('群公告设为') ||
-  goal.includes('发一条开场') || goal.includes('请解散群聊') || goal.includes('这一单写完了吗')
+  goal.includes('发一条开场') || goal.includes('请解散群聊') || goal.includes('这一单写完了吗') ||
+  goal.includes('PARALLEL:ok')
 
 const contentCalls = (asked: readonly string[], askedOther: readonly { goal: string }[]): number =>
   asked.length + askedOther.filter((entry) => !isGroupOp(entry.goal)).length
@@ -148,7 +149,8 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
 
     const costLog = logged.find((item) => item.event === 'ask-bot-post-cost')
     expect(costLog, '成本日志').toBeDefined()
-    expect(costLog!.fields.calls).toBe(2)
+    // 初判 1 ＋ 开场 1 ＋ 并行派前置 1（2026-12-12：群是并行的地方）。
+    expect(costLog!.fields.calls).toBe(3)
     expect(costLog!.fields.estimated).toBe(true)
     const fetchLog = logged.find((item) => item.fields.step === 'draft-fetch')
     expect(fetchLog!.fields.stateMembers).toBe(3)
