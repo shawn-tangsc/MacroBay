@@ -57,6 +57,8 @@ export const POST_RUN_TEXT = Object.freeze({
   timelineEmpty: `${BASE}.timelineEmpty`,
   /** 整单一条记录都没有时，内容区只说这一句（2026-12-12 用户）。 */
   notReported: `${BASE}.notReported`,
+  /** 分组里没有记录时展开可见的那一行（2026-12-12 用户）。 */
+  emptyGroup: `${BASE}.emptyGroup`,
   /** 叙事版 v2 的段落标题（用户 2026-12-12 点头）。没有数据的段整段不出现。 */
   narrative: Object.freeze({
     judgment: `${BASE}.narrative.judgment`,

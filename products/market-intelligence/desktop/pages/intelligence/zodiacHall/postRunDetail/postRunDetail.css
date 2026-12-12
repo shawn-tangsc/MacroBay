@@ -441,3 +441,11 @@
 .post-run__status[data-tone='bad'] > span:first-child {
   color: var(--muted);
 }
+
+/* 分组框始终在：组内没有记录时展开只有这一行 muted（用户 2026-12-12）。 */
+.post-run__empty {
+  margin: 0;
+  padding: 2px 0;
+  color: var(--muted);
+  font-size: var(--post-fs-meta);
+}

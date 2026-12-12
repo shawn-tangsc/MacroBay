@@ -165,6 +165,7 @@ describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', ()
     const all = el.textContent ?? ''
     expect(all).toContain('数据未上报')
     expect(all).not.toContain('未记录')
+    // 整单连正文都没有：只说一句「数据未上报」，不摆一排空组。
     expect(all).not.toContain('开工前')
     expect(all).not.toContain('发布与投递')
     // 正文与状态条照常显示（这一单有投递尝试时才有；这里没有，状态条仍在）。
@@ -184,18 +185,26 @@ describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', ()
     expect(all).not.toContain('候选')
     expect(all).not.toContain('心情')
     expect(all).toContain('开工前')
+    // 分组框始终在：其余组照常出现，组内没有记录时是「暂无记录」。
+    expect(all).toContain('产物')
+    expect(all).toContain('群与协作')
+    expect(all).toContain('发布与投递')
+    expect(all).toContain('暂无记录')
   })
 
-  it('分组全空：组头一起不出现', () => {
+  it('分组全空：组头仍在，组内只有一行「暂无记录」', () => {
     const onlyDeliver = {
       ...source,
       traces: {}
     } as unknown as PostRunSource
     const el = renderBody({ detail: detailOf('succeeded'), source: onlyDeliver, demo: null, resolveText: t })
     const all = el.textContent ?? ''
-    expect(all).not.toContain('开工前')
-    expect(all).not.toContain('产物')
-    // 发布与投递有真值（幂等键 v1）→ 这一组还在。
+    // 分组框本身始终显示（用户 2026-12-12）；组内空则一行「暂无记录」。
+    expect(all).toContain('开工前')
+    expect(all).toContain('产物')
+    expect(all).toContain('过程')
+    expect(all).toContain('暂无记录')
+    // 发布与投递有真值（幂等键 v1）。
     expect(all).toContain('发布与投递')
   })
 })

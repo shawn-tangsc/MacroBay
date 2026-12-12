@@ -187,121 +187,121 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
         ) : null}
       </p>
 
-      {/* 过程：时间线收进折叠（用户 2026-12-12）；没有就整块不画。 */}
-      {detail.timeline.length === 0 ? null : (
-        <CollapsibleGroup titleKey={POST_RUN_TEXT.narrative.process} metaText={String(detail.timeline.length)} resolveText={text}>
-        <div className="post-run__tl">
-          {detail.timeline.map((row, index) => (
-            <div className="post-run__tl-row" key={`${row.at ?? 'none'}-${index}`}>
-              <span className="post-run__tl-t">{row.at === null ? '—' : timeOf(row.at)}</span>
-              <span className="post-run__tl-who">{row.who}</span>
-              <span className="post-run__tl-what">{row.what}</span>
-              <span className="post-run__tl-res">{row.result ?? '—'}</span>
-              <span className="post-run__tl-ms">{row.ms ?? '—'}</span>
-            </div>
-          ))}
-        </div>
-        </CollapsibleGroup>
-      )}
-
-      {anyGroup ? (
+      {/* 整单连正文都没有的极端情况：只说一句「数据未上报」，不列一排空组（用户 2026-12-12）。 */}
+      {detail.post === null && detail.timeline.length === 0 && !anyGroup ? (
+        <p className="post-run__not-reported">{text(POST_RUN_TEXT.notReported)}</p>
+      ) : (
         <>
-          {prepAny ? (
-            <CollapsibleGroup titleKey={POST_RUN_TEXT.group.prep} metaText="13" resolveText={text}>
-              <div className="post-run__rows">
-                <Row labelKey={POST_RUN_TEXT.prep.material} value={prep.material} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.question} value={prep.question} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.audience} value={prep.audience} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.conduction} value={prep.conduction} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.readings} value={prep.readings.state === 'recorded'
-                  ? {
-                    state: 'recorded',
-                    value: prep.readings.value
-                      .map((reading) => [reading.metric, `${reading.value}${reading.unit}`, reading.at, reading.source].filter((part) => part !== '').join(' · '))
-                      .join('\n')
-                  }
-                  : prep.readings} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.money} value={prep.money} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.layout} value={prep.layout} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.candidates} value={prep.candidates} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.brief} value={prep.brief} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.args} value={prep.args} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.identity} value={prep.identity} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.prep.mood} value={prep.mood} resolveText={text} />
-                {prep.outline.state === 'recorded' ? (
-                  <SubRow label={text(POST_RUN_TEXT.prep.outline)}>
-                    {prep.outline.value.chainSteps.map((step) => (
-                      <span className="post-run__step" key={step.n} data-turn={step.n === 3 ? 'true' : 'false'}>
-                        {`${step.n} ${step.step}：${step.text}`}
-                      </span>
-                    ))}
-                    {prep.outline.value.beats === null ? null : (
-                      <span className="post-run__muted">{text(POST_RUN_TEXT.outline.beatPointers, prep.outline.value.beats)}</span>
-                    )}
-                    {prep.outline.value.segments === null ? null : (
-                      /* 段名可以画，偏移没落库就不写数字（2026-12-12 架构师／界面设计同判）。 */
-                      <span className="post-run__muted">
-                        {(['title', 'fact', 'angle', 'outlook', 'hook'] as const)
-                          .map((key) => text(POST_RUN_TEXT.outline.segment[key]))
-                          .join(' · ')}
-                      </span>
-                    )}
-                  </SubRow>
-                ) : null}
+          {/* 过程：折叠框始终在；没记就展开一行「暂无记录」，不许整块消失。 */}
+          <CollapsibleGroup titleKey={POST_RUN_TEXT.narrative.process} metaText={String(detail.timeline.length)} resolveText={text}>
+            {detail.timeline.length === 0 ? (
+              <p className="post-run__empty">{text(POST_RUN_TEXT.emptyGroup)}</p>
+            ) : (
+              <div className="post-run__tl">
+                {detail.timeline.map((row, index) => (
+                  <div className="post-run__tl-row" key={`${row.at ?? 'none'}-${index}`}>
+                    <span className="post-run__tl-t">{row.at === null ? '—' : timeOf(row.at)}</span>
+                    <span className="post-run__tl-who">{row.who}</span>
+                    <span className="post-run__tl-what">{row.what}</span>
+                    <span className="post-run__tl-res">{row.result ?? '—'}</span>
+                    <span className="post-run__tl-ms">{row.ms ?? '—'}</span>
+                  </div>
+                ))}
               </div>
-            </CollapsibleGroup>
-          ) : null}
+            )}
+          </CollapsibleGroup>
 
-          {productsAny ? (
-            <CollapsibleGroup titleKey={POST_RUN_TEXT.group.products} metaText="2" resolveText={text}>
-              <div className="post-run__rows">
-                {detail.products.review.state === 'recorded' ? (
-                  <div className="post-run__kv">
-                    <span className="post-run__k">{text(POST_RUN_TEXT.products.review)}</span>
-                    <span className="post-run__v">
-                      {text(detail.products.review.value.passed ? POST_RUN_TEXT.products.passed : POST_RUN_TEXT.products.rejected)}
-                      {detail.products.review.value.conclusion === null ? null : (
-                        <><br /><span className="post-run__muted">{detail.products.review.value.conclusion}</span></>
-                      )}
+          <CollapsibleGroup titleKey={POST_RUN_TEXT.group.prep} metaText="13" resolveText={text}>
+            <div className="post-run__rows">
+              {prepAny ? null : <p className="post-run__empty">{text(POST_RUN_TEXT.emptyGroup)}</p>}
+              <Row labelKey={POST_RUN_TEXT.prep.material} value={prep.material} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.question} value={prep.question} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.audience} value={prep.audience} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.conduction} value={prep.conduction} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.readings} value={prep.readings.state === 'recorded'
+                ? {
+                  state: 'recorded',
+                  value: prep.readings.value
+                    .map((reading) => [reading.metric, `${reading.value}${reading.unit}`, reading.at, reading.source].filter((part) => part !== '').join(' · '))
+                    .join('\n')
+                }
+                : prep.readings} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.money} value={prep.money} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.layout} value={prep.layout} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.candidates} value={prep.candidates} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.brief} value={prep.brief} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.args} value={prep.args} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.identity} value={prep.identity} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.prep.mood} value={prep.mood} resolveText={text} />
+              {prep.outline.state === 'recorded' ? (
+                <SubRow label={text(POST_RUN_TEXT.prep.outline)}>
+                  {prep.outline.value.chainSteps.map((step) => (
+                    <span className="post-run__step" key={step.n} data-turn={step.n === 3 ? 'true' : 'false'}>
+                      {`${step.n} ${step.step}：${step.text}`}
                     </span>
-                  </div>
-                ) : null}
-                <Row labelKey={POST_RUN_TEXT.products.quotes} value={detail.products.quotes} resolveText={text} />
-              </div>
-            </CollapsibleGroup>
-          ) : null}
+                  ))}
+                  {prep.outline.value.beats === null ? null : (
+                    <span className="post-run__muted">{text(POST_RUN_TEXT.outline.beatPointers, prep.outline.value.beats)}</span>
+                  )}
+                  {prep.outline.value.segments === null ? null : (
+                    <span className="post-run__muted">
+                      {(['title', 'fact', 'angle', 'outlook', 'hook'] as const)
+                        .map((key) => text(POST_RUN_TEXT.outline.segment[key]))
+                        .join(' · ')}
+                    </span>
+                  )}
+                </SubRow>
+              ) : null}
+            </div>
+          </CollapsibleGroup>
 
-          {collabAny ? (
-            <CollapsibleGroup titleKey={POST_RUN_TEXT.group.collab} metaText="3" resolveText={text}>
-              <div className="post-run__rows">
-                <Row labelKey={POST_RUN_TEXT.collab.group} value={detail.collab.group} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.collab.members} value={detail.collab.members} resolveText={text} />
-                <Row labelKey={POST_RUN_TEXT.collab.handover} value={detail.collab.handover} resolveText={text} />
-              </div>
-            </CollapsibleGroup>
-          ) : null}
+          <CollapsibleGroup titleKey={POST_RUN_TEXT.group.products} metaText="2" resolveText={text}>
+            <div className="post-run__rows">
+              {productsAny ? null : <p className="post-run__empty">{text(POST_RUN_TEXT.emptyGroup)}</p>}
+              {detail.products.review.state === 'recorded' ? (
+                <div className="post-run__kv">
+                  <span className="post-run__k">{text(POST_RUN_TEXT.products.review)}</span>
+                  <span className="post-run__v">
+                    {text(detail.products.review.value.passed ? POST_RUN_TEXT.products.passed : POST_RUN_TEXT.products.rejected)}
+                    {detail.products.review.value.conclusion === null ? null : (
+                      <><br /><span className="post-run__muted">{detail.products.review.value.conclusion}</span></>
+                    )}
+                  </span>
+                </div>
+              ) : null}
+              <Row labelKey={POST_RUN_TEXT.products.quotes} value={detail.products.quotes} resolveText={text} />
+            </div>
+          </CollapsibleGroup>
 
-          {deliverAny ? (
-            <CollapsibleGroup titleKey={POST_RUN_TEXT.group.deliver} metaText="5" resolveText={text}>
-              <div className="post-run__rows">
-                <Row labelKey={POST_RUN_TEXT.deliver.channel} value={channel} resolveText={text} />
-                {at.state === 'recorded' ? (
-                  <div className="post-run__kv">
-                    <span className="post-run__k">{text(POST_RUN_TEXT.deliver.at)}</span>
-                    <span className="post-run__v">{timeOf(at.value)}</span>
-                  </div>
-                ) : null}
-                <Row labelKey={POST_RUN_TEXT.deliver.idem} value={detail.deliver.idem} resolveText={text} />
-                {retry.state === 'recorded' ? (
-                  <div className="post-run__kv">
-                    <span className="post-run__k">{text(POST_RUN_TEXT.deliver.retry)}</span>
-                    <span className="post-run__v">{String(retry.value)}</span>
-                  </div>
-                ) : null}
-                <Row labelKey={POST_RUN_TEXT.deliver.messageId} value={detail.deliver.messageId} resolveText={text} />
-              </div>
-            </CollapsibleGroup>
-          ) : null}
+          <CollapsibleGroup titleKey={POST_RUN_TEXT.group.collab} metaText="3" resolveText={text}>
+            <div className="post-run__rows">
+              {collabAny ? null : <p className="post-run__empty">{text(POST_RUN_TEXT.emptyGroup)}</p>}
+              <Row labelKey={POST_RUN_TEXT.collab.group} value={detail.collab.group} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.collab.members} value={detail.collab.members} resolveText={text} />
+              <Row labelKey={POST_RUN_TEXT.collab.handover} value={detail.collab.handover} resolveText={text} />
+            </div>
+          </CollapsibleGroup>
+
+          <CollapsibleGroup titleKey={POST_RUN_TEXT.group.deliver} metaText="5" resolveText={text}>
+            <div className="post-run__rows">
+              {deliverAny ? null : <p className="post-run__empty">{text(POST_RUN_TEXT.emptyGroup)}</p>}
+              <Row labelKey={POST_RUN_TEXT.deliver.channel} value={channel} resolveText={text} />
+              {at.state === 'recorded' ? (
+                <div className="post-run__kv">
+                  <span className="post-run__k">{text(POST_RUN_TEXT.deliver.at)}</span>
+                  <span className="post-run__v">{timeOf(at.value)}</span>
+                </div>
+              ) : null}
+              <Row labelKey={POST_RUN_TEXT.deliver.idem} value={detail.deliver.idem} resolveText={text} />
+              {retry.state === 'recorded' ? (
+                <div className="post-run__kv">
+                  <span className="post-run__k">{text(POST_RUN_TEXT.deliver.retry)}</span>
+                  <span className="post-run__v">{String(retry.value)}</span>
+                </div>
+              ) : null}
+              <Row labelKey={POST_RUN_TEXT.deliver.messageId} value={detail.deliver.messageId} resolveText={text} />
+            </div>
+          </CollapsibleGroup>
 
           {failAny && detail.failure !== null ? (
             <CollapsibleGroup titleKey={POST_RUN_TEXT.group.fail} metaText="4" resolveText={text}>
@@ -314,8 +314,6 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
             </CollapsibleGroup>
           ) : null}
         </>
-      ) : (
-        <p className="post-run__not-reported">{text(POST_RUN_TEXT.notReported)}</p>
       )}
     </div>
   )
