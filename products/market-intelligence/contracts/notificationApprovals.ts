@@ -5,7 +5,7 @@ export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
 export const SIGNED_AT = '2026-12-13' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:735d08e4b96a337526070736f149fa4476a3a7398223d6c0b165fab926e0d712' as const
+export const SIGNATURE = 'sha256:a856a5290940a377c3c6392f8ef104dfc74239ca3b5330a81edf8e30dd612520' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -20,6 +20,10 @@ export const SIGNATURE = 'sha256:735d08e4b96a337526070736f149fa4476a3a7398223d6c
  *
  * **纪律（治本）**：批准档位只能由签署人改。别的线新加事件，应先找签署人加行并重签，不许自己把行上进去
  * ——那会让签名从「闸」退化成「事后记录」。
+ *
+ * **签署记录（2026-12-13，新增一条）**：`market-state.regime-changed`（环境档变了）——申请侧只要
+ * `channel`，批 `center` + `channel`（手机），不批桌面、不穿透免打扰、不写 `dailyLimit`；口头依据是
+ * 用户 2026-12-12「轻通知与重分析都推手机」。值由签署人落，不是别人代加后再补签。
  */
 
 /**
@@ -135,6 +139,20 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 两条都**不写 `surfaceGroup`**：今天没有「市场状态整条线的通知开关」这个读者面，不为它凭空造一个组。
    */
   'market-intelligence.market-state.relative-strength': {
+    approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 市场状态：**环境档变了**（需求稿 183 / 技术方案 184）。签署人 2026-12-13 签。
+   *
+   * **批 `center` + `channel`（手机）**：读者做日内交易，环境一变要他当场知道——这正是这一批之所以存在
+   * 的理由；口头依据是用户 2026-12-12 同意「轻通知与重分析都推手机」。**不批桌面**：桌面只留给
+   * 失败／需修正／系统状态。也不批免打扰穿透。
+   *
+   * 噪声靠机制而不是靠限额：只在**确认拍**报（T 拍变化只落 pending，T+1 仍在新档才发）、同一档里来回不算、
+   * 同一事件只报一次。所以声明侧**不写 `dailyLimit`**（缺省不限），这里也不额外收紧。
+   */
+  'market-intelligence.market-state.regime-changed': {
     approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   }

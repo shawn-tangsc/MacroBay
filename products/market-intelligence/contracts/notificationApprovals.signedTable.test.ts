@@ -62,7 +62,26 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
    * 两条都不批桌面、都不穿免打扰，也都不写 `surfaceGroup`。
    */
   'market-intelligence.market-state.leg-status': { levels: ['center'], bypassQuietHours: false },
-  'market-intelligence.market-state.relative-strength': { levels: ['center', 'channel'], bypassQuietHours: false }
+  'market-intelligence.market-state.relative-strength': { levels: ['center', 'channel'], bypassQuietHours: false },
+  /**
+   * 三条**由别的线先加进批准文件、未补签**的档位（2026-12-13 签署人补记）。
+   *
+   * 发现经过：签名哈希与这张表同时红，四行孤儿；逐笔核 diff 确认这三笔只加行、没动 `SIGNATURE`——
+   * `af8902f67`（日历解读出稿）、`71ef1039c`（日历补值）、`22ed225d4`（群自测结论）。
+   *
+   * **值按批准文件现状补记，一个字未改**；这三条是否都经用户拍板，由 Chief 另向用户核——若有一条未获准，
+   * 另开一笔撤销（连批准文件与这张表一起改），不混在补记里。
+   */
+  'market-intelligence.calendar.interpretation': { levels: ['center', 'toast', 'channel'], bypassQuietHours: false, surfaceGroup: 'calendar-events' },
+  'market-intelligence.calendar.value-filled': { levels: ['center', 'toast', 'channel'], bypassQuietHours: false, surfaceGroup: 'calendar-events' },
+  'market-intelligence.group-self-test.result': { levels: ['center', 'channel'], bypassQuietHours: false },
+  /**
+   * 环境档变了（需求稿 183 / 技术方案 184；签署人 2026-12-13 签，**先声明后签的一笔**）。
+   *
+   * 批 `center` + `channel`：读者做日内交易，环境一变要当场知道（用户 2026-12-12「轻通知与重分析都推手机」）。
+   * 不批桌面、不穿免打扰；声明侧不写 `dailyLimit`——噪声靠「两拍确认 + 同事件只报一次」压住，不靠每日上限。
+   */
+  'market-intelligence.market-state.regime-changed': { levels: ['center', 'channel'], bypassQuietHours: false }
 })
 
 type ApprovalLike = Readonly<Record<string, Readonly<{
