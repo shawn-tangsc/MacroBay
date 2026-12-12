@@ -116,7 +116,7 @@ export function createBypassEmbedComposition(input: {
 
   // 观潮的平台能力给 chief 用：一台 MCP 服务，清单一处装配；起停跟子进程同生共死（不点这一页就没有服务）。
   const mcp = createBypassMcpToolsProvider({
-    log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
+    log: (event, fields) => getPlatformLog().log('info', event.startsWith('MI_') ? event : `bypass-embed.${event}`, fields ?? {}),
     line: (line) => { getPlatformLog().log('warn', 'bypass-embed.mcp', { line }) },
     startServer: ({ tools, onEvent }) => startIntelligenceMcpServer({ tools, onEvent }),
     stopServer: () => stopIntelligenceMcpServer()
