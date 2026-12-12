@@ -39,6 +39,41 @@ export const workLogText = {
       rooster: { session: '场次', lateCatchUp: '迟到补跑', focusRef: '当日关注点' },
       dog: { oiWindow: '持仓窗口', fundingWindow: '资金费率窗口', gaps: '缺口' }
     },
+    // 详情抽屉里「寅虎 · 情绪交易所 · 情绪研判」的内容区（用户 2026-12-12 批准，按原型 1:1）。
+    // 四块：结论 / 读数 / 依据 / 失效条件；值都是「标签：值」里的值，不成句。
+    detail: {
+      tiger: {
+        conclusion: '结论',
+        currentState: '当前状态',
+        readings: '读数',
+        observedAt: '数据时点',
+        evidence: '依据',
+        invalidation: '失效条件',
+        direction: '方向',
+        directionLong: '偏多',
+        directionShort: '偏空',
+        directionRange: '震荡',
+        index: '恐惧与贪婪指数',
+        bandLabel: '档位',
+        change: '与上次发布',
+        streak: '档内连续',
+        bandMove: '跨档变化',
+        skew: '期权情绪',
+        divergence: '价格与情绪背离',
+        unit: '分',
+        band: { extremeFear: '极端恐惧', fear: '恐惧', neutral: '中性', greed: '贪婪', extremeGreed: '极端贪婪' },
+        value: {
+          number: '{value}',
+          points: '{points} 点',
+          days: '{days} 天',
+          bandSame: '未跨档 · {points} 点',
+          bandCross: '{previous}→{band} · {points} 点',
+          skewOnly: '25Δ 偏斜 {points} 点',
+          skew: '25Δ 偏斜 {points} 点 · 5 日 {change} 点'
+        },
+        stance: { bearish: '看空', bullish: '看多', unpriced: '未定价' }
+      }
+    },
     hall: {
       title: '十二生肖殿',
       subtitle: '谁、什么时候、干了什么、成没成',
@@ -200,6 +235,39 @@ export const workLogText = {
       monkey: { strengthTier: 'Strength tier', storyKey: 'Story key' },
       rooster: { session: 'Session', lateCatchUp: 'Late catch-up', focusRef: 'Focus' },
       dog: { oiWindow: 'Open-interest window', fundingWindow: 'Funding window', gaps: 'Gaps' }
+    },
+    detail: {
+      tiger: {
+        conclusion: 'Conclusion',
+        currentState: 'Current state',
+        readings: 'Readings',
+        observedAt: 'Data as of',
+        evidence: 'Evidence',
+        invalidation: 'Invalidation',
+        direction: 'Direction',
+        directionLong: 'Long',
+        directionShort: 'Short',
+        directionRange: 'Range',
+        index: 'Fear & greed index',
+        bandLabel: 'Band',
+        change: 'Since last release',
+        streak: 'Days in band',
+        bandMove: 'Band change',
+        skew: 'Options sentiment',
+        divergence: 'Price vs sentiment',
+        unit: 'pts',
+        band: { extremeFear: 'Extreme fear', fear: 'Fear', neutral: 'Neutral', greed: 'Greed', extremeGreed: 'Extreme greed' },
+        value: {
+          number: '{value}',
+          points: '{points} pts',
+          days: '{days} days',
+          bandSame: 'Same band · {points} pts',
+          bandCross: '{previous} → {band} · {points} pts',
+          skewOnly: '25Δ skew {points} pts',
+          skew: '25Δ skew {points} pts · 5-day {change} pts'
+        },
+        stance: { bearish: 'Bearish', bullish: 'Bullish', unpriced: 'Unpriced' }
+      }
     },
     hall: {
       title: 'Zodiac hall',
