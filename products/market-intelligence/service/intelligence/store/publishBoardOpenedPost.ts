@@ -48,9 +48,13 @@ export function setPostStateRow(
   state: PublishPostState,
   at: number
 ): 'updated' | 'absent' {
-  const result = database.prepare('update publish_post set state = ?, updated_at = ? where id = ?')
+  // `published` 不许被退回去：真机回归——帖子 02:24 已 sent，工作流收尾时又写了一次 ready，
+  // 屏上就变回「进行中」而手机已经收到。状态只能前进，发布是终点。
+  const result = database.prepare("update publish_post set state = ?, updated_at = ? where id = ? and state <> 'published'")
     .run(state, at, postId)
-  return Number(result.changes ?? 0) === 0 ? 'absent' : 'updated'
+  if (Number(result.changes ?? 0) > 0) return 'updated'
+  const exists = database.prepare('select 1 as found from publish_post where id = ?').get(postId)
+  return exists === undefined ? 'absent' : 'updated'
 }
 
 /**

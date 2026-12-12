@@ -119,6 +119,33 @@ describe('进行中也能看见（2026-12-13 用户截图：进行中的单打�
   })
 })
 
+describe('开工卡那一问的时机（2026-12-13 真机：拖到发布之后问，必然超时）', () => {
+  it('问在开场之后、派活之前，且只问一次；问到的值当场写进这一版', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const answer = ['大纲：', '1 立卡：a', '2 事实：b', '3 断：c', '4 观点：d', '5 预判：e', '6 钩子：f',
+      '三拍：落=1 断=3 收=6', '开工卡：', '素材：标题｜来源｜正文', '问题：q', '受众：持币者｜BTC',
+      '传导：二阶｜依据', '读数：BTC 3.2% 1h 币安 01:00', '观点：先等', '钱怎么办：不动', '身份：我长期看',
+      '心情：读者：急／笔者：稳／依据：跌', '版面：深度'].join('\n')
+    const { ctx, logged } = context(['能：快讯', answer])
+    await workflow(ctx as never)
+
+    const at = (step: string): number => logged.findIndex((entry) => entry.fields.step === step)
+    // 顺序：开场 → 那一问 → 派活；不再拖到收尾（真机那一单是 ms=240007、chars=0）。
+    expect(at('group-kickoff')).toBeGreaterThanOrEqual(0)
+    expect(at('traces-ask')).toBeGreaterThan(at('group-kickoff'))
+    expect(at('parallel-dispatch')).toBeGreaterThan(at('traces-ask'))
+    // 120 秒预算下只问一次，不许循环两次（240 秒就是这么来的）。
+    expect(logged.filter((entry) => entry.fields.step === 'traces-ask')).toHaveLength(1)
+    expect(logged.some((entry) => entry.fields.step === 'traces-source' && entry.fields.outcome === 'ask')).toBe(true)
+    // 当场的值已经落进这一版（不是等发布后补）。
+    const traces = board.getVersionTraces('liuyao-post-1', 1) as Record<string, unknown>
+    expect(traces.material ?? traces.chainSteps).not.toBeNull()
+    expect(traces.chainSteps ?? traces.material).toBeTruthy()
+  })
+})
+
 describe('时间线口径（2026-12-13 纠正：只记人干活的六棒，不记基建）', () => {
   it('一单跑完只出现六棒里的那几行：没有建群／开场／派发／轮询／收口，且没有英文码', async () => {
     const { workLog } = seeded()

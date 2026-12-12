@@ -10,6 +10,7 @@ import {
 } from './publishGroupRequest'
 import { CANDIDATE_BOT, capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
 import { batonHintsFromChat } from './postCardTraces'
+import { captureTracesEarly } from './postWorkflowTracesEarly'
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult, PublishPostState } from '../../../contracts/publishBoard'
 
@@ -394,6 +395,9 @@ export function createPostWorkflow(input: Readonly<{
           logStep, now: clock
         })
         kickoffReply = kickoff
+        // 开工卡／大纲：开场刚完、派活之前一次问清（详见 postWorkflowTracesEarly）。
+        const earlyTraces = await captureTracesEarly({ requestKey: context.requestKey, askWithStatus, timeline, members: members.names, log })
+        if (earlyTraces !== undefined) input.board?.setVersionTraces?.(context.requestKey, 1, earlyTraces)
         const parallelBegin = clock()
         const parallel = await dispatchParallel({ requestKey: context.requestKey, groupName: parsed, gateAnswer, askOther: context.askOther, withDeadline: withAskOtherDeadline, overBudget, logStep, now: clock })
         if (parallel.ok) baton('baton-candidates', clock() - parallelBegin, CANDIDATE_BOT)
@@ -455,9 +459,6 @@ export function createPostWorkflow(input: Readonly<{
     if (fetched.draft !== undefined) baton('baton-write')
     // 稿到了：数据层状态推到 review（进行中的单在抽屉里也能看出走到哪一段）。
     input.board?.setPostState?.(context.requestKey, 'review', clock())
-    // 留痕先问（拿到定稿就问答，不等发布），写库推迟到版本行建好之后。
-    let pendingTraces: Record<string, unknown> | undefined
-    await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { let text; for (let i = 0; i < 2 && text === undefined; i += 1) { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); if (raced.ok && raced.value.status === 'ok') text = raced.value.text } return text }, askTarget: '巳蛇 · 新闻编辑部', board: { setVersionTraces: (_postId: string, _version: number, traces: Record<string, unknown>) => { pendingTraces = traces } }, timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, chat: fetched.chat, log })
     // 大纲与开工卡都问过了 → ready（可发）；发出去之后由记录侧推到 published。
     input.board?.setPostState?.(context.requestKey, 'ready', clock())
     groupConclusion = fetched.conclusion ?? groupConclusion
@@ -472,7 +473,6 @@ export function createPostWorkflow(input: Readonly<{
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
-      if (pendingTraces !== undefined) input.board?.setVersionTraces?.(context.requestKey, 1, pendingTraces)
       input.board?.setVersionTraces?.(context.requestKey, 1, {
         ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
@@ -574,7 +574,6 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
-    if (pendingTraces !== undefined) input.board?.setVersionTraces?.(context.requestKey, 1, pendingTraces)
     logCost(); stopWatchdog()
   }
 }

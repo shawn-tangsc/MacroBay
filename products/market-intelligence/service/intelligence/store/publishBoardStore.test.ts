@@ -48,6 +48,18 @@ describe('开单即落行（2026-12-13 用户截图：进行中的单打开是�
     expect(store.getPost('post-y-20261213')!.state).toBe('writing')
   })
 
+  it('2026-12-13 回归：投递 sent 之后状态落到 published，且不许被后来的 ready 退回去', () => {
+    const { store } = seeded()
+    store.openPost({ id: 'post-regress-20261213', at: 2_000 })
+    store.setPostState('post-regress-20261213', 'ready', 2_500)
+    store.appendAttempt({ postId: 'post-regress-20261213', version: 1, attemptedAt: 3_000, channelId: 'channel:enabled-targets', result: 'sent', attemptNo: 1 })
+    store.setPostState('post-regress-20261213', 'published', 3_000)
+    expect(store.getPost('post-regress-20261213')!.state).toBe('published')
+    // 收尾那一步又把 ready 写回来——账上已经 sent，状态不许倒退。
+    store.setPostState('post-regress-20261213', 'ready', 3_100)
+    expect(store.getPost('post-regress-20261213')!.state).toBe('published')
+  })
+
   it('逐步写 timeline 之后发出去：补全这一版、不丢 timeline、post 仍一行、attempt 一行', () => {
     const { database, store } = seeded()
     store.openPost({ id: 'post-z-20261213', at: 2_000 })
