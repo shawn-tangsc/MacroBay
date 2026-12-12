@@ -39,7 +39,13 @@ export const analysisSignificancePolicy = Object.freeze({
      * 日历读不到、于是先放行一次。与「数据确实变了」的区别就在这里：这条理由说的是
      * 「我们不知道有没有变化」，不是「我们知道变了」。
      */
-    calendarUnavailable: 'calendar-unavailable'
+    calendarUnavailable: 'calendar-unavailable',
+    /**
+     * 周档（技术方案 184 §1.2）：每周一次的环境判断。它**不判显著性**，所以这个码不是在
+     * 「数据变化达门槛」那一刻产生的，而是「这次是周档自己叫的」这件事本身——判据在闸门里，
+     * 登记在 `analysisConclusionPushPolicy.thresholdReasonCodes`（不在那张正向白名单里就永不推送）。
+     */
+    weeklyRegime: 'market-state-weekly'
   })
 })
 

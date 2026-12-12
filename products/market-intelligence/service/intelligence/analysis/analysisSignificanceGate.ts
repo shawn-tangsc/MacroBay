@@ -8,7 +8,7 @@ import { analysisSignificancePolicy, evaluateSignificance, type SignificanceDeci
 import { moduleGateFor } from './analysisModuleGates'
 import type { NewsSentimentEscalationRow } from './newsSentimentTriggerPolicy'
 import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
-import { analysisRunLineOf, isGateEligible } from './analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateEligible, isWeeklyRegimeTriggerKey } from './analysisTriggerSourcePolicy'
 import { projectPreviousBaseline, type PreviousSignificanceBaseline } from './previousSignificanceBaseline'
 import type { SignificanceBaseline, SignificanceSignal } from './significanceChangeMatcher'
 
@@ -294,6 +294,26 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
           return { decision: 'skipped', reasonCode: budget.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: budget.dailyQuota ?? null, decisionRowId: null }
         }
         return { decision: 'queued', reasonCode: null, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: null }
+      }
+      /**
+       * 周档（技术方案 184 §1.2）：**不判显著性**——「这一周是什么环境」正是那份分析要出的结论，
+       * 先拿它当门槛就是让模型去证明自己该不该跑；也不花额度（一周一次，不需要预算线）。
+       *
+       * 但必须留一行带原因码的账本：推送判定按原因码认（`triggerReasonOf` 读的就是
+       * `analysis_run_id` 这一行），没有它，周档照跑、账本看着正常、**手机永远不响且不报错**——
+       * 方案把这条列为本批第一风险，这一行就是它的落点。
+       */
+      if (isWeeklyRegimeTriggerKey(input.triggerKey)) {
+        const reasonCode = analysisSignificancePolicy.reasonCodes.weeklyRegime
+        const recordedRowId = dependencies.recordDecision({
+          eventGroupId: input.eventGroupId,
+          triggerKey: input.triggerKey,
+          // 周档没有「变了什么」的读数对比：这一周的键本身就是归并键（一周一行）。
+          changeHash: input.triggerKey,
+          decision: 'queued',
+          reasonCode
+        }) ?? null
+        return { decision: 'queued', reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: recordedRowId }
       }
       // Not a key this gate judges: hand it back untouched and record nothing.
       if (!isGateEligible(input.triggerKey)) {

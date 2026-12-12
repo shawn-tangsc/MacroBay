@@ -1,4 +1,5 @@
 import type { SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
+import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
 import { sessionOpenProfile } from './analysisSessionProfiles.sessionOpen'
 import { calendarEventProfile } from './analysisSessionProfiles.calendar'
@@ -155,7 +156,7 @@ export function sessionProfileIdOf(zodiacKey: string | undefined): SessionProfil
  * 所以只能按触发键前缀分档。前缀写成常量导出一次：作业侧拼键、编排器认键都读它，
  * 免得两边各写一个字符串、哪天改一处另一处静默不匹配（那正是「跑了但换了题面」的样子）。
  */
-export const MARKET_STATE_WEEKLY_TRIGGER_PREFIX = 'market-state.weekly.'
+export const MARKET_STATE_WEEKLY_TRIGGER_PREFIX = analysisTriggerSourcePolicy.weeklyRegimeTriggerKeyPrefix
 
 /**
  * 一次运行该用哪一档配置：**触发键优先，生肖兜底**。

@@ -33,8 +33,21 @@ export const analysisTriggerSourcePolicy = Object.freeze({
    */
   /** `signal.<moduleId>.<ruleId>`, both kebab tokens: exactly two segments, no third. */
   signalTriggerKeyPattern: /^signal\.[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/,
-  gateExemptTriggerKeys: ['manual.refresh', 'manual.initial', 'news.manual'] as readonly string[]
+  gateExemptTriggerKeys: ['manual.refresh', 'manual.initial', 'news.manual'] as readonly string[],
+  /**
+   * 周档的触发键前缀（技术方案 184）：`market-state.weekly.<ISO 周>`。
+   *
+   * 它不是信号键、也不是盘口那三条精确键：周档由 cron 作业按周叫一次，**不判显著性**
+   * （「这周是不是变了」正是要出的结论，不能先拿它当门槛），但**必须留一行带原因码的账本**——
+   * 推送白名单按原因码认，没有那一行就是「分析照跑、账本看着正常、手机永远不响且不报错」。
+   */
+  weeklyRegimeTriggerKeyPrefix: 'market-state.weekly.'
 })
+
+/** 是不是周档那次运行（按前缀认，周号在键里）。 */
+export function isWeeklyRegimeTriggerKey(triggerKey: string): boolean {
+  return triggerKey.startsWith(analysisTriggerSourcePolicy.weeklyRegimeTriggerKeyPrefix)
+}
 
 /**
  * Phase for a trigger key the gate judges. Gate-eligible keys (the calendar and the opens) are
