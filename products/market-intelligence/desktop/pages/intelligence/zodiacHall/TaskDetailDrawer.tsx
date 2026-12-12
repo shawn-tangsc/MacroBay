@@ -74,9 +74,12 @@ export function TaskDetailDrawer(props: Readonly<{
    * 挂在外面就成了看得见点不动（点遮罩与 ✕ 都没反应）。挂进殿自己的子树，交互才有效；
    * 位置靠 `inset: 0` 落在殿的同一块区域里，层级比殿的内容高一档。
    */
-  const host = typeof document === 'undefined'
-    ? null
-    : document.querySelector('[data-agent-hall]') ?? document.body
+  /**
+   * 挂到 body + fixed（用户 2026-12-12 第三次明确：**抽屉从左边弹出来**）。
+   * 挂 body 时它不在殿那个 inline 抽屉的兄弟集合里，所以不会被 inert；
+   * 位置用 fixed 从内容区左缘开始——top 让过顶部工具栏、left 让过左侧图标栏。
+   */
+  const host = typeof document === 'undefined' ? null : document.body
   return createPortal(
     <>
       {/* 遮罩：盖住内容区（不盖左导航与顶部工具栏），点它关闭；Esc 由 keydown 处理。 */}
