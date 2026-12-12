@@ -442,6 +442,7 @@ export const workLogActors: readonly WorkLogActorDeclaration[] = Object.freeze([
     detailRef: [],
     explicitlyExcluded: '整只不记：未启用，状态条灰着；启用前先有记录结构，否则灰就变成「日志里没有行」。'
   },
+  chiefActorDeclaration
 ])
 
 /** 启用的那十只（状态条亮着）。灰的两只在这里不出现，但仍在 `workLogActors` 里。 */
