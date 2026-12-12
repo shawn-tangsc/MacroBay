@@ -218,7 +218,7 @@ describe('合并成品记录：标题取第一次、正文取最新', () => {
           titleKey: 'notification.taskFailed.title',
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,
-          category: 'reminder',
+          category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'merge:{id}',
           dedupeUnit: 'condition',
@@ -281,7 +281,7 @@ describe('成品在手时不再读键', () => {
           bodyKeyByVariant: { failed: 'notification.taskFailed.body', done: 'notification.taskFailed.body' },
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,
-          category: 'reminder',
+          category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'variant:{id}',
           dedupeUnit: 'occurrence'
@@ -384,7 +384,7 @@ describe('源头没拼完：拒收，不落库', () => {
           titleKey: 'notification.taskFailed.title',
           reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false,
-          category: 'reminder',
+          category: 'failure',
           requestedDisruptionLevels: [],
           dedupeKeyTemplate: 'test:{id}',
           dedupeUnit: 'occurrence'

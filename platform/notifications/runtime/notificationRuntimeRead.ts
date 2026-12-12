@@ -43,6 +43,11 @@ export type NotificationReadSurfaceInput = {
   /** 当前版本号：只在 `getUnreadState` 里进返回值，让订阅方能判断「是不是比上次新」。 */
   version: () => number
   nowIso: () => string
+  /**
+   * 这条记录算不算异常（2026-12-12）：常态事件即使历史上落了库，也不出现在中心列表里。
+   * 判据仍是 `centerAdmissionOf` 一处，这里只接收结论，不写第二份白名单。
+   */
+  isAdmitted?: (record: NotificationRecord) => boolean
   /** 记录 → 渲染层那一份（句子已解析，键留在主进程）。 */
   centerItem: (record: NotificationRecord, content?: NotificationDeliveryContent) => Promise<NotificationCenterItem>
   /** 正文解析：列表一次读一页，语言由调用方取一次。 */
@@ -64,6 +69,8 @@ export function composeNotificationReadSurface(input: NotificationReadSurfaceInp
     const unreadFirst = query.unreadFirst === true
 
     const filtered = state.records.filter((record: NotificationRecord) => {
+      // 常态历史行不显示（不靠清库）：读端按同一个判据过滤。
+      if (input.isAdmitted !== undefined && !input.isAdmitted(record)) return false
       // 中心只列批准档里有 `center` 的记录：不写 center 的事件仍然落库（审计行照旧），
       // 只是不出现在中心、也不计未读。老记录没有 appliedLevels，按含 center 处理。
       if (!isCenterRecord(record)) return false

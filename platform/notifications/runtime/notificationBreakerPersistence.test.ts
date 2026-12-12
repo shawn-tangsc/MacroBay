@@ -26,7 +26,7 @@ const catalog = createNotificationEventCatalog({
       reasonKey: 'notification.event.platform.demo-counted.reason',
       bodyKey: 'notification.event.platform.demo-counted.body',
       requiresUserAction: false,
-      category: 'reminder',
+      category: 'failure',
       requestedDisruptionLevels: [],
       dedupeKeyTemplate: 'counted:{seq}',
       dedupeUnit: 'occurrence'

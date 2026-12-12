@@ -166,6 +166,11 @@ export type NotificationSubmitOutcome =
       delivery?: NotificationSubmitDelivery
     }
   /** 当日写入上限：原文丢弃、不落空壳记录；`collapsedCount` 是这次被丢时时该 owner 的当日第几条。 */
+  /**
+   * 常态事件不落库（2026-12-12 用户：「只有失败才记录」）。
+   * 它不占额度、不参与去重、不推手机、不进中心——只有会投递的才建记录。
+   */
+  | { kind: 'ignored'; reason: 'not-anomaly' }
   | { kind: 'collapsed'; collapsedCount: number }
   /** 让渡给了产品：平台不落库、不投递，只记一条 `delegated` 诊断（契约 §14）。 */
   | { kind: 'delegated'; eventTypeId: string; producerId: string; ownerProductId: string }

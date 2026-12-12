@@ -52,7 +52,8 @@ import { discardOverCap } from './notificationDailyCapDiscard'
 import { alarmVarsOf, applyAlarmClearRecords, prepareAlarmTransitions } from './notificationAlarmTransitions'
 import { composeAlarmClearSurface } from './notificationAlarmClearSurface'
 import { applyCopyGate } from './notificationCopyGate'
-import { centerAdmissionFromCatalog } from '../contracts/notificationCenterAdmission'
+import { applyClearForIgnoredSubmit } from './notificationIgnoredSubmit'
+import { centerAdmissionFromCatalog, shouldPersistNotification } from '../contracts/notificationCenterAdmission'
 import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
   normalizeRequestedChannels,
@@ -77,7 +78,6 @@ import {
   resumeIndex,
   unreadStateOf
 } from './notificationRuntimeQuery'
-// 文件存储搬到自己的模块（运行时越过 500 行后抽出）；消费方仍从这里取，导入面不变。
 import type { NotificationStorage } from './notificationJsonStorage'
 export { createNotificationJsonStorage, type NotificationStorage } from './notificationJsonStorage'
 
@@ -301,12 +301,15 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     }
 
     const entry = deps.catalog.get(request.eventTypeId)
+    // 常态不落库（唯一例外：发布频道的 `deliver: false` 锚点）；恢复仍要执行清位。
+    if (!shouldPersistNotification({ catalog: deps.catalog, eventTypeId: request.eventTypeId, variant: request.bodyVariant, deliver: request.deliver !== false })) {
+      await applyClearForIgnoredSubmit({ request, entry, catalog: deps.catalog!, load, persistWithDiagnostics, notifyChanged, now })
+      return { kind: 'ignored', reason: 'not-anomaly' }
+    }
     const ownerId = entry?.productId ?? 'platform'
-    // 两套计数（2026-12-01）：会发手机的走手机额度，纯中心的才进中心桶——判据在 `notificationSubmitQuota`。
     const quota = decideSubmitQuota({ state, request: plan.incoming, record: plan.record, ownerId, now,
       ...(entry?.channelDailyLimit === undefined ? {} : { channelDailyLimit: entry.channelDailyLimit }) })
     const dailyCounters = quota.counters
-    // 折叠第二层：超过当日上限后原文不落库，只留下「今天还出过几条」（T2/T10）。
     if (quota.kind === 'fold') {
       await discardOverCap({ eventTypeId: request.eventTypeId, used: quota.used, now,
         persistCounters: () => persistWithDiagnostics({ ...state, dailyCounters }), notifyChanged, diagnostics: deps.diagnostics })
@@ -382,7 +385,6 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     return { ...plan.outcome, suppressedLevels, delivery: delivered.record.delivery }
   }
 
-  /** P4a/P4b 的提交点：抽出到 `notificationCredentialHealth.ts`，这里只接线。 */
   const reportProviderCredential = (input: ProviderCredentialSignal) => reportProviderCredentialFlip(input, { load, persistWithDiagnostics, notifyChanged, submit: submitEvent, now: nowIso })
 
   // 两个面（设置面 / 投递面）的装配搬到 `notificationRuntimeSurfaces.ts`：这里只留接线一条。
@@ -432,15 +434,12 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       await load()
     },
 
-    /** 保留期清理（实现见 `notificationRuntimePrune.ts`）：只剪记录与计数桶，不碰判定状态。 */
+    /** 保留期清理：只剪记录与计数桶。 */
     prune(): Promise<{ removedRecords: number; removedCounters: number }> {
       return pruneNotificationState({ load, retentionDays: async () => (await deps.getSettings()).retentionDays, persist, notifyChanged, exclusive, now: nowIso })
     },
 
     /**
-     * 用户手动自检专用：**不占当日写入额度**。绕过口只在这里，
-     * 公开的 `submit()` 没有参数能让产品线传进来——不是“不该传”，是没有地方传。
-     */
     /**
      * 测试通知：走**完整投递链路**并把每次投递的结果一起交回。
      *
@@ -479,6 +478,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       nowIso,
       centerItem,
       resolveContent: (record, language) => delivery.resolveContent(record, language),
+      isAdmitted: (record) => centerAdmissionFromCatalog(deps.catalog, record.eventTypeId),
       ...(deps.getLanguage === undefined ? {} : { getLanguage: () => deps.getLanguage!() }),
       ...(deps.readDesktopPermission === undefined
         ? {}

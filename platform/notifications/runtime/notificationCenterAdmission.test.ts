@@ -106,17 +106,51 @@ function createHarness() {
       }
     }
   })
-  return { runtime, pushes, records: () => state.records }
+  const seedRecord = (overrides: Record<string, unknown>) => {
+    state = {
+      ...state,
+      records: [{
+        owner: 'product', productId: 'market-intelligence', sourceId: 's', delivery: {},
+        titleKey: 'notification.taskFailed.title', severity: 'warning', priority: 'normal',
+        state: 'unread', actions: [], occurrenceCount: 1,
+        createdAt: '2026-12-11T20:00:00.000Z', updatedAt: '2026-12-11T20:00:00.000Z',
+        ...overrides
+      } as never, ...state.records]
+    }
+  }
+  return { runtime, pushes, records: () => state.records, seedRecord }
 }
 
 describe('centre admission is derived from category, in one function', () => {
-  it('keeps a reminder out of the centre and off the phone', async () => {
+  it('does not even create a record for a reminder', async () => {
     const harness = createHarness()
-    await harness.runtime.submit(request('market-intelligence.sample-reminder', 'n1'))
-    expect(harness.records()).toHaveLength(1)
+    const outcome = await harness.runtime.submit(request('market-intelligence.sample-reminder', 'n1'))
+    expect(outcome).toMatchObject({ kind: 'ignored' })
+    // 2026-12-12：只有失败才记录——常态连记录都不建。
+    expect(harness.records()).toHaveLength(0)
     expect((await harness.runtime.list({ limit: 50 })).items).toHaveLength(0)
     // 2026-12-12 用户口径：只推失败。常态既不进中心，也不推手机。
     expect(harness.pushes).toHaveLength(0)
+  })
+
+  it('does not create a record for a normal event even when it asks for one (deliver:false anchor is the only exception)', async () => {
+    const harness = createHarness()
+    const outcome = await harness.runtime.submit({ ...request('market-intelligence.sample-reminder', 'anchor'), deliver: false })
+    // 锚点是唯一例外：能建、能重投核对，但它不属于异常——中心不显示。
+    expect(outcome.kind).toBe('accepted')
+    expect(harness.records()).toHaveLength(1)
+    expect((await harness.runtime.list({ limit: 50 })).items).toHaveLength(0)
+  })
+
+  it('hides a normal historical row from the centre without deleting it', async () => {
+    const harness = createHarness()
+    harness.seedRecord({
+      id: 'history-normal', eventTypeId: 'market-intelligence.sample-reminder',
+      dedupeKey: 'history:1', appliedLevels: ['center'], channels: ['center']
+    })
+    // 历史行还在库里，但读端按同一判据过滤，不显示。
+    expect(harness.records()).toHaveLength(1)
+    expect((await harness.runtime.list({ limit: 50 })).items).toHaveLength(0)
   })
 
   it('shows a failure in the centre', async () => {
