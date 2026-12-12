@@ -206,18 +206,23 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
       )}
 
       {/* 状态条（原型 .status）：首词 accent 600；附注 muted。 */}
+      {/* 状态条：进行中只说「进行中」——还没走到投递，「手机 未投递」这种判断在跑时没有意义（2026-12-13）。 */}
       <div className="status" data-tone={OUTCOME_TONE[detail.outcome]}>
         <span className="status__st">{text(POST_RUN_TEXT.outcome[detail.outcome])}</span>
-        <span className="status__dot">·</span>
-        <span>{text(POST_RUN_TEXT.send[detail.send])}</span>
-        <span className="status__dot">·</span>
-        <span>{`${text(POST_RUN_TEXT.statusPhone)} ${text(POST_RUN_TEXT.phone[detail.phone])}`}</span>
-        {detail.conflict ? (
+        {detail.outcome === 'run' ? null : (
           <>
             <span className="status__dot">·</span>
-            <span className="muted">{text(POST_RUN_TEXT.conflict)}</span>
+            <span>{text(POST_RUN_TEXT.send[detail.send])}</span>
+            <span className="status__dot">·</span>
+            <span>{`${text(POST_RUN_TEXT.statusPhone)} ${text(POST_RUN_TEXT.phone[detail.phone])}`}</span>
+            {detail.conflict ? (
+              <>
+                <span className="status__dot">·</span>
+                <span className="muted">{text(POST_RUN_TEXT.conflict)}</span>
+              </>
+            ) : null}
           </>
-        ) : null}
+        )}
       </div>
 
       {/* 时间线（原型 .tl2s / .tl2）：正文下、分组上；没有记录就不画。 */}
@@ -235,7 +240,11 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
         </div>
       )}
 
-      {detail.post === null && detail.timeline.length === 0 && !anyGroup ? (
+      {/* 进行中且还没有任何步骤/开工卡：中性说一句「还在跑」，绝不说「数据未上报」。
+          发布与投递那组的幂等键在跑时没有意义，这一屏先不画它。 */}
+      {detail.outcome === 'run' && detail.timeline.length === 0 && !prepAny && !productsAny ? (
+        <p className="not-reported">{text(POST_RUN_TEXT.runningNoSteps)}</p>
+      ) : detail.post === null && detail.timeline.length === 0 && !anyGroup ? (
         <p className="not-reported">{text(POST_RUN_TEXT.notReported)}</p>
       ) : (
         <>

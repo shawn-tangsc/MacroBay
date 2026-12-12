@@ -303,3 +303,37 @@ describe('分组头数字＝实际有内容的条数（2026-12-12 用户）', ()
     expect(numbers).toEqual(['13', '5', '3', '5'])
   })
 })
+
+describe('进行中也能看见（2026-12-13）', () => {
+  const writing = (timeline: readonly unknown[]): PostRunSource => ({
+    ...source,
+    post: { ...source.post, state: 'writing' },
+    traces: { ...source.traces, timeline },
+    attempts: []
+  } as unknown as PostRunSource)
+
+  it('writing＋两条 timeline：画两行，不显示「数据未上报」，状态只写进行中', () => {
+    const el = renderBody({
+      detail: detailOf('running'),
+      source: writing([
+        { at: Date.UTC(2026, 11, 12, 17, 45), step: '开工', ms: 13000, outcome: 'ok' },
+        { at: Date.UTC(2026, 11, 12, 17, 45, 59), step: '并行派单', ms: 10000, outcome: 'ok' }
+      ]),
+      demo: null,
+      resolveText: t
+    })
+    expect(el.querySelectorAll('.tl2').length).toBe(2)
+    const all = el.textContent ?? ''
+    expect(all).not.toContain('数据未上报')
+    expect(all).not.toContain('未投递')
+    expect(all).toContain('进行中')
+  })
+
+  it('writing 且没有任何数据：说「还在跑」，不说「数据未上报」', () => {
+    const bare = { ...writing([]), traces: {} } as unknown as PostRunSource
+    const el = renderBody({ detail: detailOf('running'), source: bare, demo: null, resolveText: t })
+    const all = el.textContent ?? ''
+    expect(all).toContain('还在跑')
+    expect(all).not.toContain('数据未上报')
+  })
+})

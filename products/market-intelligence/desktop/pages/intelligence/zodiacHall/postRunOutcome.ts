@@ -18,7 +18,8 @@ export function runConclusionOf(input: Readonly<{
   if (post.state === 'published') {
     return (input.account?.attempts ?? []).some((attempt) => attempt.result === 'sent') ? 'ok' : 'partial'
   }
-  if (post.state === 'ready') return 'partial'
+  // ready＝已过审待发：还在跑（用户 2026-12-13：进行中不许显示「未投递」）。
+  if (post.state === 'ready') return 'run'
   if (post.state === 'writing' || post.state === 'review' || post.state === 'selected' || post.state === 'proposed') return 'run'
   // rejected／discarded／expired／postmortem：这种单的结论还在工作记录里。
   return null

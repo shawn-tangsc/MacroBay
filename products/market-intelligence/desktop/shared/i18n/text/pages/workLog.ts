@@ -158,6 +158,7 @@ export const workLogText = {
         phone: { ok: '已送达', unconfirmed: '结果不明', none: '未投递' },
         timelineEmpty: '这一单还没有任何一棒的记录',
         notReported: '数据未上报',
+        runningNoSteps: '还在跑，暂时没有可显示的步骤',
         emptyGroup: '暂无记录',
         narrative: {
           judgment: '一句话判断', why: '凭什么', transmit: '它怎么传到钱上',
@@ -373,6 +374,7 @@ export const workLogText = {
         phone: { ok: 'Delivered', unconfirmed: 'Unconfirmed', none: 'Not delivered' },
         timelineEmpty: 'No step recorded for this run yet',
         notReported: 'Data not reported',
+        runningNoSteps: 'Still running; no steps to show yet',
         emptyGroup: 'No records yet',
         narrative: {
           judgment: 'The call', why: 'Why we think so', transmit: 'How it reaches the money',
