@@ -272,6 +272,11 @@ export type NewsSentimentTitleTranslationState =
 
 export type NewsSentimentJudgment = {
   polarity: NewsPolarity
+  /**
+   * 强度 1–5。**列已可空**（v17）：量级口径改成 GDELT 三字段后这一位不再由评分写。
+   * 类型放宽（`number | undefined`）与 20 处消费方的「缺席就不显示」同三字段那一笔落，
+   * 否则一次性红掉整棵树。
+   */
   strength: number
   /**
    * 置信 0–100；**可缺席**：四问链路不问置信（用户 2026-12-08「问不到就 NULL，绝不填 50」），
