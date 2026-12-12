@@ -51,6 +51,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
 
   const requestKey = props.detail.workKey.startsWith('askbot:') ? props.detail.workKey.slice('askbot:'.length) : null
   const envDemo = props.demo === undefined ? postRunDemoState(globalThis.location?.search, globalThis.localStorage) : props.demo
+  const demoAvailable = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true
   const [demo, setDemo] = useState<PostRunDemoState | null>(envDemo)
   const [source, setSource] = useState<PostRunSource | null>(null)
   const [sourceState, setSourceState] = useState<SourceState>(requestKey === null ? 'empty' : 'loading')
@@ -79,7 +80,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
 
   return (
     <div className="post-run" data-demo={demo === null ? 'false' : 'true'}>
-      {envDemo === null ? null : (
+      {demoAvailable ? (
         <div className="post-run__demo-bar">
           <span className="post-run__demo">{text(POST_RUN_TEXT.demo)}</span>
           {(['ok', 'run', 'fail', 'partial'] as const).map((state) => (
@@ -98,7 +99,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
             onClick={() => setDemo(null)}
           >真实数据</button>
         </div>
-      )}
+      ) : null}
 
       {sourceState === 'unavailable' ? (
         <p className="post-run__note"><Unrecorded kind="field" resolveText={text} /></p>
