@@ -64,7 +64,8 @@
 .zodiac-task-detail__mask {
   position: absolute;
   inset: 0;
-  z-index: calc(var(--mi-layer-base, 994) + 39);
+  /* 遮罩必须**在抽屉下面**：它只压暗抽屉之外的内容，不能把抽屉自己也盖灰。 */
+  z-index: 5;
   background: color-mix(in srgb, var(--bg) 55%, transparent);
 }
 
