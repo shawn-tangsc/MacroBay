@@ -137,6 +137,12 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventVariantKey(IDS.calendarRefreshFailed, 'storage-pressure')]: '{source} 这次没刷新成功：本地存储空间受限。已有事件还在，不会丢。',
     [notificationEventVariantKey(IDS.calendarRefreshFailed, 'no-code')]: '{source} 这次没刷新成功。已有事件还在，不会丢。',
     [REASON(IDS.calendarRefreshFailed)]: '市场日历的一次刷新没有完成。',
+    // 补到新值（`calendar.value-filled`，2026-12-13 补）：真正发出去的成品在
+    // `calendarValueFilledJudge.renderCalendarValueFilledNotification` 一处拼（事件名 · 期次 + 各项值与域名）；
+    // 这里的三句是平台按事件 id 解析时的兜底，措辞与那条成品同口径、不写方向词。
+    [TITLE(IDS.calendarValueFilled)]: '🐂 丑牛 · 网上补到值',
+    [BODY(IDS.calendarValueFilled)]: '这条事件补到了新读数，来源写着域名。',
+    [REASON(IDS.calendarValueFilled)]: '你打开了日历事件的网上补值通知。',
 
     [TITLE(IDS.sentimentAlert)]: zh.alert.title,
     [notificationEventVariantKey(IDS.sentimentAlert, 'withSource')]: zh.alert.bodyWithSource,
@@ -279,6 +285,12 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventVariantKey(IDS.calendarRefreshFailed, 'storage-pressure')]: '{source} did not refresh this time: local storage is short of space. The events you already have are still there.',
     [notificationEventVariantKey(IDS.calendarRefreshFailed, 'no-code')]: '{source} did not refresh this time. The events you already have are still there.',
     [REASON(IDS.calendarRefreshFailed)]: 'A market-calendar refresh did not finish.',
+    // Value filled from the web (`calendar.value-filled`, added 2026-12-13): the delivered body is assembled in
+    // `calendarValueFilledJudge.renderCalendarValueFilledNotification`; these three sentences are the platform's
+    // fallback by event id, worded the same way and with no direction words.
+    [TITLE(IDS.calendarValueFilled)]: '🐂 Ox · Value filled from web',
+    [BODY(IDS.calendarValueFilled)]: 'This event got a new reading, with its source domain.',
+    [REASON(IDS.calendarValueFilled)]: 'You turned on web value updates for calendar events.',
 
     [TITLE(IDS.sentimentAlert)]: en.alert.title,
     [notificationEventVariantKey(IDS.sentimentAlert, 'withSource')]: en.alert.bodyWithSource,
