@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  GROUP_CONCLUSION_MAX_CHARS, findUnverifiedHandovers, normalizeReceiptLines, parseCardOk, parseChat, parseFetchedDraft,
+  GROUP_CONCLUSION_MAX_CHARS, findUnverifiedHandovers, normalizeReceiptLines, outlineQuestion, parseOutline, parseCardOk, parseChat, parseFetchedDraft,
   parseGroupConclusion, parseGroupState, parsePassOk, parsePublishFailure, parsePublished,
   publishPollQuestion
 } from './postWorkflowPrompts'
@@ -112,6 +112,23 @@ describe('管理员是泵（2026-12-12 真机：只在开场派了一次，链�
     expect(findUnverifiedHandovers(['已交：白鳞三个候选'])).toHaveLength(1)
     expect(findUnverifiedHandovers(['已交：白鳞 的 候选，首句「这一期没有方向」，请 巳蛇 选'])).toHaveLength(0)
     expect(findUnverifiedHandovers(['收到，待命', '开始写正文'])).toHaveLength(0)
+  })
+
+  it('大纲解析：六步齐才给数组，缺一步整项 null；三拍/五段各自解析', () => {
+    const ok = '大纲：\n1 立卡：宕机卡住本该进场的钱\n2 事实：87,040／净流出 4,180 枚\n3 断：读者以为恐慌砸盘，其实是钱被卡在门外\n4 观点：低位加空\n5 预判：守不住 86,400 作废\n6 钩子：等多空比 0.7\n三拍：落=1 断=3 收=6\n五段：标题[0,22] 事实[23,140] 观点[141,214] 预判[215,265] 钩子[266,300]'
+    const parsed = parseOutline(ok)
+    expect(parsed.chainSteps).toHaveLength(6)
+    expect(parsed.chainSteps![2]!.text).toContain('读者以为')
+    expect(parsed.beats).toEqual({ luo: 1, duan: 3, shou: 6 })
+    expect(parsed.segments!['事实']).toEqual([23, 140])
+    // 缺一步 → 整项 null（键由写入侧照写，不替它编）
+    const short = '大纲：\n1 立卡：x\n2 事实：y\n3 断：z\n4 观点：w\n5 预判：v'
+    expect(parseOutline(short).chainSteps).toBeNull()
+    // 「缺」也不许当内容
+    expect(parseOutline('大纲：\n1 立卡：缺\n三拍：落=1').chainSteps).toBeNull()
+    expect(parseOutline('大纲：\n1 立卡：缺\n三拍：落=1').beats).toBeNull()
+    expect(outlineQuestion()).toContain('大纲：')
+    expect(outlineQuestion()).toContain('读者以为是 A，其实是 B')
   })
 
   it('带轮次：第 N 轮巡检，方便判断「3 分钟内不重复派」', () => {

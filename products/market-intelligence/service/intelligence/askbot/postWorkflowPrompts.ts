@@ -129,6 +129,71 @@ const GROUP_STATE_STATUSES: readonly GroupStateStatus[] = ['pending', 'doing', '
  * **只认以 STATE: 开头的整行**；值不在四态里的**归一成 pending**（不判失败）；解析不出就算没给。
  * 边界：这只是给人看的进度，**不许拿它判这单能不能发**（发不发只看有没有稿）。
  */
+/**
+ * 大纲回执（2026-12-12 用户定：大纲由巳蛇自己写，工作流照它的原文取回，只取一次）。
+ * 固定标记 `大纲：`，六行 `n 步骤：那句话`；缺哪一步就 null、键要在（不替它编）。
+ */
+export const OUTLINE_MARK = '大纲：'
+
+export function outlineQuestion(): string {
+  return [
+    '把这一单 brief 里定的那份大纲**原样**回给我（不要重新想、不要总结）：',
+    `${OUTLINE_MARK}`,
+    '1 立卡：<一句>',
+    '2 事实：<一句>',
+    '3 断：<读者以为是 A，其实是 B 那一句>',
+    '4 观点：<一句>',
+    '5 预判：<一句>',
+    '6 钩子：<一句>',
+    '另外两行照这个形状给：三拍：落=1 断=3 收=6；五段：标题[0,22] 事实[23,140] 观点[141,214] 预判[215,265] 钩子[266,300]',
+    '缺哪步就写「缺」，不要编。'
+  ].join('\n')
+}
+
+type OutlineStep = Readonly<{ n: number; step: string; text: string }>
+export type OutlineTraces = Readonly<{
+  chainSteps: readonly OutlineStep[] | null
+  beats: Readonly<{ luo: number; duan: number; shou: number }> | null
+  segments: Readonly<Record<string, readonly [number, number]>> | null
+}>
+
+const STEP_NAMES = ['立卡', '事实', '断', '观点', '预判', '钩子'] as const
+
+/** 解析六步／三拍／五段；缺的整项给 null（键由调用方照写）。 */
+export function parseOutline(text: string): OutlineTraces {
+  const lines = text.split('\n').map((line) => line.trim())
+  const steps: OutlineStep[] = []
+  for (const name of STEP_NAMES) {
+    const n = STEP_NAMES.indexOf(name) + 1
+    const line = lines.find((candidate) => new RegExp(`^${n}\\s*${name}\\s*[：:]`, 'u').test(candidate))
+    const textOf = line === undefined ? '' : (line.split(/[：:]/u).slice(1).join('：').trim())
+    if (textOf !== '' && textOf !== '缺') steps.push(Object.freeze({ n, step: name, text: textOf }))
+  }
+  const beatsLine = lines.find((line) => line.startsWith('三拍'))
+  let beats: OutlineTraces['beats'] = null
+  if (beatsLine !== undefined) {
+    const num = (key: string): number => {
+      const found = new RegExp(`${key}\\s*=\\s*(\\d+)`, 'u').exec(beatsLine)
+      return found === null ? NaN : Number(found[1])
+    }
+    const luo = num('落'), duan = num('断'), shou = num('收')
+    beats = [luo, duan, shou].every((value) => Number.isFinite(value)) ? Object.freeze({ luo, duan, shou }) : null
+  }
+  const segLine = lines.find((line) => line.startsWith('五段'))
+  let segments: OutlineTraces['segments'] = null
+  if (segLine !== undefined) {
+    const found: Record<string, readonly [number, number]> = {}
+    for (const match of segLine.matchAll(/([^\s\[\]：]+)\[(\d+),(\d+)\]/gu)) {
+      found[match[1]!] = Object.freeze([Number(match[2]), Number(match[3])] as [number, number])
+    }
+    segments = Object.keys(found).length === 0 ? null : Object.freeze(found)
+  }
+  return Object.freeze({
+    chainSteps: steps.length === STEP_NAMES.length ? Object.freeze(steps) : null,
+    beats, segments
+  })
+}
+
 export function parseGroupState(text: string): Readonly<{ members: readonly GroupStateMember[]; parsed: boolean }> {
   const line = text.split('\n').map((raw) => raw.trim()).find((raw) => raw.startsWith('STATE:'))
   if (line === undefined) return Object.freeze({ members: Object.freeze([]), parsed: false })
