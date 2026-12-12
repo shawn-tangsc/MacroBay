@@ -80,6 +80,23 @@ describe('材料三态：群原文 / 转述 / 没有（2026-12-13）', () => {
     expect(one.draft).toContain('唯一版')
   })
 
+  it('稿子交完之后有人再提一次「<稿>」这个词 → 照样认出那份稿（不退回转述）', async () => {
+    const lines = [
+      '<稿>',
+      '标题：一份正常的稿',
+      '正文第一段说清这件事怎么发生、影响谁的钱，读者读完知道自己该等还是该动，不靠感觉。',
+      '正文第二段补条件与失效点，给出一条可核的读数与时点，最后把话交回读者手里。',
+      '</稿>',
+      '巳蛇 · 新闻编辑部 · 格式记得按 <稿> 那套再交一遍'
+    ]
+    const read = await readGroupMaterial({
+      groupName: 'g',
+      readTail: async () => ({ ok: true, roomId: 'r', roomName: 'g', lines: lines.map((text, index) => ({ seq: index + 1, who: '', at: 1, text, kind: 'bot' as const })) })
+    })
+    expect(read.material).toBe('group')
+    expect(read.draft).toContain('一份正常的稿')
+  })
+
   it('拼文本：有名字写「谁 · 原文」，没名字只写原文', () => {
     const text = groupTailText({ ok: true, roomId: 'r', roomName: 'g', lines: [
       { seq: 1, who: '青鳞 · 快讯', at: 1, text: '交了', kind: 'bot' },

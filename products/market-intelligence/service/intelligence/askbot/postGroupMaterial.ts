@@ -104,9 +104,12 @@ export function groupMaterialInputs(input: Readonly<{
  * （`parseFetchedDraft` 的语义是「从一段回执里抠稿」，不动它）。
  */
 export function parseLatestDraftOf(text: string): string | undefined {
-  const open = text.lastIndexOf(FETCH_OPEN)
-  if (open < 0) return undefined
-  const close = text.indexOf(FETCH_CLOSE, open + FETCH_OPEN.length)
+  // **先找最后一个闭标记、再往前找最近的开标记**（2026-12-13 Chief 点出的反向漏）：
+  // 交完稿后有人再提一句「按 <稿> 格式再交一遍」，若先取最后一个开标记，它落在稿子后面、
+  // 往后找不到闭标记 → 返回 undefined → 静默退回宿主转述。从闭标记往回找不受这种零散提及影响。
+  const close = text.lastIndexOf(FETCH_CLOSE)
   if (close < 0) return undefined
+  const open = text.lastIndexOf(FETCH_OPEN, close)
+  if (open < 0) return undefined
   return parseFetchedDraft(text.slice(open, close + FETCH_CLOSE.length))
 }
