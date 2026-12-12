@@ -589,9 +589,9 @@ describe('群回执与开场', () => {
     expect(parseGroupReply('我建好了，群名是 GROUP:一帖·abc')).toBeNull()
   })
 
-  it('建群请求带六位成员与群公告全文；群名可读、不含内部编号', () => {
+  it('建群请求带全部成员（宿主＋巳蛇＋五个写手）与群公告全文；群名可读、不含内部编号', () => {
     const names = groupMemberNames().names
-    expect(names).toHaveLength(6)
+    expect(names).toHaveLength(7)
     expect(GROUP_NOTICE).toContain('本群只做这一单')
     // 公告只留三样（用户 2026-12-12：技能里有的不再抄）。
     expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')

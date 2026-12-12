@@ -370,18 +370,6 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     personaLine: '你用深度写法：从具体日期或名单进入，讲机制与时间点，收在可核节点；不写分析报告的分节。'
   },
   {
-    zodiacKey: 'writer-yinlin', emoji: '🪙', zh: '银鳞', en: 'Yinlin',
-    agentId: 'publish-writer-yinlin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '银鳞 · 深评',
-    description: '深评写法：跨时点的长文，按「为什么／怎么传导到钱／什么情况下我错」三段，末尾给一个能核对的失效条件；失效条件只许落在我们真有的读数上。',
-    skillIds: ['publish-deep-review-skill-v1'],
-    toolIds: [
-      'get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'get_cross_asset_snapshot',
-      'get_funding_rate_history', 'get_open_interest_history', 'query_macro_calendar', 'query_impact_timeline', 'get_source_health'
-    ],
-    order: '0605',
-    personaLine: '你写深评：跨时点的长文，按「为什么／怎么传导到钱／什么情况下我错」三段；失效条件必须落在我们真有的读数上，写不出可观测的失效条件就不算写完。'
-  },
-  {
     zodiacKey: 'writer-jinlin', emoji: '🧮', zh: '金鳞', en: 'Jinlin',
     agentId: 'publish-writer-jinlin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '金鳞 · 盘口',
     description: '盘口写法：数字打头、短句、先判断后原因、算成本与盈亏；不编仓位盈亏、不给仓位百分比。',
@@ -392,6 +380,18 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     ],
     order: '0604',
     personaLine: '你用盘口写法：数字打头、短句、先判断后原因、讲机制落到日期；仓位与盈亏只能原样引用读者给的，不许编、不许给仓位百分比。'
+  },
+  {
+    zodiacKey: 'writer-yinlin', emoji: '🪙', zh: '银鳞', en: 'Yinlin',
+    agentId: 'publish-writer-yinlin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '银鳞 · 深评',
+    description: '深评写法：跨时点的长文，按「为什么／怎么传导到钱／什么情况下我错」三段，末尾给一个能核对的失效条件；失效条件只许落在我们真有的读数上。',
+    skillIds: ['publish-deep-review-skill-v1'],
+    toolIds: [
+      'get_latest_conclusion', 'get_evidence_excerpt', 'get_market_analysis_context', 'get_cross_asset_snapshot',
+      'get_funding_rate_history', 'get_open_interest_history', 'query_macro_calendar', 'query_impact_timeline', 'get_source_health'
+    ],
+    order: '0605',
+    personaLine: '你写深评：跨时点的长文，按「为什么／怎么传导到钱／什么情况下我错」三段；失效条件必须落在我们真有的读数上，写不出可观测的失效条件就不算写完。'
   }
 ] as const)
 

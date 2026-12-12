@@ -63,6 +63,7 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
       'zodiac-rat', 'zodiac-ox', 'zodiac-tiger', 'zodiac-rabbit', 'zodiac-dragon', 'zodiac-snake',
       'zodiac-horse', 'zodiac-goat', 'zodiac-monkey', 'zodiac-rooster', 'zodiac-dog', 'zodiac-pig',
       'publish-writer-bailin', 'publish-writer-qinglin', 'publish-writer-molin', 'publish-writer-jinlin',
+      'publish-writer-yinlin',
       'ox-division-fetcher', 'ox-division-checker', 'zodiac-monkey-fetch', 'zodiac-monkey-digest'
     ]))
     expect(plans.map((plan) => plan.id)).toEqual(ENABLED_ROSTER_IDS)

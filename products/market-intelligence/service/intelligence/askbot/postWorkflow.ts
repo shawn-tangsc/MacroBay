@@ -8,7 +8,7 @@ import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff
 } from './publishGroupRequest'
-import { capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion } from './postParallelBaton'
+import { capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
 import { type AgentRole } from '../../../contracts/agentRoles'
 import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
@@ -420,7 +420,7 @@ export function createPostWorkflow(input: Readonly<{
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
       // 自发布这条路也要问大纲＋开工卡：它在这里 return，走不到末尾那段。
-      await capturePostOutline({ requestKey: context.requestKey, askOutline: () => ask('大纲', outlineQuestion()), ...(input.board === undefined ? {} : { board: input.board }), log })
+      await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); return raced.ok && raced.value.status === 'ok' ? raced.value.text : undefined }, ...(input.board === undefined ? {} : { board: input.board }), log })
       input.board?.setVersionTraces?.(context.requestKey, 1, {
         ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),

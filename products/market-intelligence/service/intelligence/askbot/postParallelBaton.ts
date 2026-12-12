@@ -126,6 +126,9 @@ export async function capturePostOutline(input: Readonly<{
  * 轮询空答兜底（2026-12-12 真机 #S1ER）：连续 3 轮 none 就主动催一次
  * 「下一棒是谁、现在卡在哪」，只催一次，记 poll-stall-nudge；不抬轮询上限。
  */
+/** 大纲那一问要回六步＋三拍＋五段＋开工卡，比别的问重：120 秒，且失败绝不改终态。 */
+export const OUTLINE_TIMEOUT_MS = 120_000
+
 export function createStallNudge(input: Readonly<{
   requestKey: string
   groupName: string

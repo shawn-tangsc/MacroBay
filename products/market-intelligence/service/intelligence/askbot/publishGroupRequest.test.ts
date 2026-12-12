@@ -18,11 +18,11 @@ import { KICKOFF_FIXED_LINES_MAX_CHARS } from './publishKickoffMaterial'
  * ② 回执**只认整行开头**，写在句子里的不算；③ 没有那一行就是 `null`——调用方落回一帖一会话。
  */
 describe('一帖一群：请求与回执', () => {
-  it('建群请求：群名规则＋六个成员全名（宿主、巳蛇、四个写手）＋只回一行', () => {
+  it('建群请求：群名规则＋七个成员全名（宿主、巳蛇、五个写手）＋只回一行', () => {
     const { names, missing } = groupMemberNames()
     // 用户 2026-12-11 真机：群成员只有小道童＋巳蛇，四个小弟一个没拉。
     expect(names).toEqual([
-      '小道童一卦', '巳蛇 · 新闻编辑部', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'
+      '小道童一卦', '巳蛇 · 新闻编辑部', '白鳞 · 选题', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口', '银鳞 · 深评'
     ])
     expect(missing).toEqual([])
     const groupName = buildGroupName({ materialTitle: '矿企抛售 75,941 枚 BTC', now: 1_000 })
@@ -97,7 +97,7 @@ describe('一帖一群：请求与回执', () => {
   it('角色表缺一个写手：其余成员照给、缺的记下来（不拦建群）', () => {
     const roles = [...agentRoles, ...writerRoles].filter((role) => role.agentId !== 'publish-writer-bailin')
     const { names, missing } = groupMemberNames({ roles })
-    expect(names).toEqual(['小道童一卦', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'])
+    expect(names).toEqual(['小道童一卦', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口', '银鳞 · 深评'])
     expect(missing).toEqual(['publish-writer-bailin'])
   })
 
@@ -137,7 +137,7 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).not.toContain('delegate_work')
     // 2026-12-12 真机：群里全是管理员一个人转达。现在改成本人用 post_to_group 发言。
     expect(GROUP_NOTICE).toContain('本人用 post_to_group 把产物原文发进本群')
-    expect(GROUP_NOTICE).toContain('管理员只派活、不代你贴')
+    expect(GROUP_NOTICE).toContain('管理员只发【开工】和派活，不代你贴、不代你说已交')
     expect(kickoff).not.toContain('交接链')
     // 开场那一问自带派第一棒：发起人只认管理员（发完开场就站住是 2026-12-12 真机停链的原因）。
     expect(kickoff).toContain('立刻用 delegate_work 把第一棒派出去')
