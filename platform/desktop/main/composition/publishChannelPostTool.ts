@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import type { McpServerTool } from '../../../mcp/server'
 
@@ -38,15 +40,24 @@ export function setPublishChannelPostPorts(next: typeof ports): void { ports = n
 const shortAliases = new Map<string, string>()
 
 /** 登记一条短号别名：同一短号永远指向同一单（重放不覆盖成别的单）。 */
-function aliasFilePath(): string {
+let aliasFilePathOverride: string | undefined
+
+/** 装配处显式指定落盘位置；不指定就不落盘（单测与未接线时不往真实数据目录里写）。 */
+export function setShortOrderAliasFile(path: string | undefined): void {
+  aliasFilePathOverride = path
+}
+
+function aliasFilePath(): string | undefined {
+  if (aliasFilePathOverride !== undefined) return aliasFilePathOverride
   const dir = process.env.MACROBAY_DATA_DIR
-    ?? join(homedir(), 'Library/Application Support/MacroBay/products/market-intelligence')
-  return join(dir, 'short-order-aliases.json')
+  return dir === undefined || dir === '' ? undefined : join(dir, 'short-order-aliases.json')
 }
 
 function readAliasFile(): Record<string, string> {
+  const file = aliasFilePath()
+  if (file === undefined) return {}
   try {
-    const parsed = JSON.parse(readFileSync(aliasFilePath(), 'utf8')) as unknown
+    const parsed = JSON.parse(readFileSync(file, 'utf8')) as unknown
     return parsed !== null && typeof parsed === 'object' ? parsed as Record<string, string> : {}
   } catch { return {} }
 }
@@ -57,10 +68,12 @@ export function registerShortOrderAlias(short: string, requestKey: string): void
   // 2026-12-13 真机：别名只留在开场那一侧内存里，发布工具（另一处）查不到 → missing-request-key。
   // 落盘一份，两侧共用；写失败不抛（注册本身不能让开场失败）。
   try {
+    const path = aliasFilePath()
+    if (path === undefined) return
     const file = readAliasFile()
     if (file[key] === undefined) {
       file[key] = requestKey
-      writeFileSync(aliasFilePath(), JSON.stringify(file), { mode: 0o600 })
+      writeFileSync(path, JSON.stringify(file), { mode: 0o600 })
     }
   } catch { /* 落盘失败只影响跨进程反查，不影响本进程 */ }
 }
