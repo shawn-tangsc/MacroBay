@@ -63,6 +63,12 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/publish-write'
   },
   {
+    id: 'publish-deep-review-skill-v1',
+    title: '深评写法',
+    description: '跨时点的长文：为什么／怎么传导到钱／什么情况下我错，末尾一个能核对的失效条件；与 publish-write 的分界是体裁不是版面。',
+    module: './agents/skills/publish-deep-review'
+  },
+  {
     id: 'publish-review-skill-v1',
     title: '新闻编辑部',
     description: '发出去前过一道：数字有出处、时刻统一、无内部码与 HTML、判断带条件，再按渠道给成稿。',
