@@ -69,7 +69,7 @@ it('② 点击 → 调一次 requestEventInterpretation（同一事件、同一 
   await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
   expect(fake.requestFn).toHaveBeenCalledTimes(1)
   expect(fake.requestFn).toHaveBeenCalledWith({ eventKey: event.eventKey, locale: 'zh-CN' })
-  expect(statusOf(host)).toBe(text.interpretation.status.ready)
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
 })
 
 it('③ 失败态：同一颗按钮重试，句子是模型侧人话', async () => {
@@ -80,13 +80,13 @@ it('③ 失败态：同一颗按钮重试，句子是模型侧人话', async () 
   expect(buttons).toHaveLength(1)
   await act(async () => { buttons[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
   expect(fake.requestFn).toHaveBeenCalledTimes(1)
-  expect(statusOf(host)).toBe(text.interpretation.status.ready)
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
 })
 
 it('④ 已出稿：行仍在、正文只一份；not-applicable 整行不出现', async () => {
   const ready = await render(fakeClient(() => readyView).client)
   expect(ready.querySelector('[data-calendar-interpretation-row]')).not.toBeNull()
-  expect(statusOf(ready)).toBe(text.interpretation.status.ready)
+  expect(statusOf(ready)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
   expect(ready.querySelectorAll('[data-interpretation-text]')).toHaveLength(1)
 
   const notApplicable = await render(fakeClient(() => ({ state: 'not-applicable' })).client)

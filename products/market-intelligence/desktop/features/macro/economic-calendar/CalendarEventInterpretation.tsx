@@ -59,6 +59,8 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
   const language = useShellLanguage()
   const formatTime = useShellTimeFormat()
   const [state, setState] = useState<State>({ state: 'loading' })
+  /** 这一面看到的份数：首次出稿是第 1 版，之后每手动重生成一次 +1（行内据此看出「这是新的一份」）。 */
+  const [version, setVersion] = useState(1)
   const { readEventInterpretation, requestEventInterpretation } = client
   const mounted = useRef(true)
   useEffect(() => {
@@ -70,7 +72,7 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
   const read = useCallback(async (alive: () => boolean): Promise<void> => {
     try {
       const view = await readEventInterpretation({ eventKey, locale: language })
-      if (alive()) setState(view)
+      if (alive()) { setVersion(1); setState(view) }
     } catch {
       if (alive()) setState({ state: 'failed', failureCode: 'read-failed' })
     }
@@ -90,9 +92,15 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
       void read(() => mounted.current)
       return
     }
+    const fromReady = from.state === 'ready'
     setState({ state: 'generating' })
     void requestOnce(`${eventKey}|${language}`, () => requestEventInterpretation({ eventKey, locale: language }))
-      .then((requested) => { if (mounted.current) setState(requested) })
+      .then((requested) => {
+        if (!mounted.current) return
+        // 已出稿再生成 = 新的一份：版本加一，行内时间随新 `generatedAt` 一起变。
+        if (fromReady) setVersion((current) => current + 1)
+        setState(requested)
+      })
       .catch(() => { if (mounted.current) setState({ state: 'failed', failureCode: 'provider-error' }) })
   }
 
@@ -101,7 +109,8 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
 
   const pending = state.state === 'loading' || state.state === 'generating'
   const failed = state.state === 'failed'
-  const value = state.state === 'ready' ? text.interpretation.status.ready
+  const value = state.state === 'ready'
+    ? text.interpretation.status.readyVersion.replace('{version}', String(version))
     : pending ? text.interpretation.status.generating
       : failed
         ? (text.interpretation.failure as Record<string, string>)[state.failureCode] ?? text.interpretation.unavailable
@@ -119,7 +128,7 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
           <strong>{value}</strong>
           <IconButton
             ariaLabelKey={actionAria}
-            disabled={pending || state.state === 'ready'}
+            disabled={pending}
             icon={Sparkles}
             loading={pending}
             onSelect={() => act(state)}

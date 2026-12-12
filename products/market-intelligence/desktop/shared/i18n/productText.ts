@@ -1866,7 +1866,11 @@ mi: miText['zh-CN'],
               /* 读失败那一档的动作是**重读**（本地读取，不花钱），所以不叫「重新生成」。 */
               retryRead: '重试',
               /* 行状态（用户 2026-12-13 定的形态 A）：一行标签+值，行尾一颗图标触发。 */
-              status: { absent: '未生成', generating: '生成中', ready: '已出稿' },
+              status: {
+                absent: '未生成', generating: '生成中', ready: '已出稿',
+                /* 已出稿带份数：手动重生成一次就是新的一份（用户 2026-12-13 要求能看出新旧）。 */
+                readyVersion: '已出稿 · 第 {version} 版'
+              },
               failure: {
                 'model-unavailable': '模型服务还没就绪，配置好之后再试。',
                 'provider-error': '模型服务这次没有回答，可以重试。',
@@ -4155,7 +4159,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               retry: 'Generate again',
               retryRead: 'Retry',
               /* Row status (user 2026-12-13, form A): label plus value, one icon trigger at row end. */
-              status: { absent: 'Not generated', generating: 'Generating', ready: 'Generated' },
+              status: {
+                absent: 'Not generated', generating: 'Generating', ready: 'Generated',
+                readyVersion: 'Generated · version {version}'
+              },
               failure: {
                 'model-unavailable': 'The model service is not ready yet; try again once it is configured.',
                 'provider-error': 'The model did not answer this time; you can retry.',

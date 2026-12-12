@@ -81,8 +81,9 @@ it('② 点一下 → 调一次 requestEventInterpretation（同事件、同 loc
   await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
   expect(fake.request).toHaveBeenCalledTimes(1)
   expect(fake.request).toHaveBeenCalledWith({ eventKey: 'event-1', locale: 'zh-CN' })
-  expect(statusOf(host)).toBe(text.interpretation.status.ready)
-  expect(actionOf(host)?.disabled).toBe(true)
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
+  // 已出稿的那颗按钮**不再禁用**（用户 2026-12-13：已生成的也要能再生成一遍）。
+  expect(actionOf(host)?.disabled).toBe(false)
 })
 
 it('③ 失败态：状态值是模型侧人话，同一颗按钮点它重试', async () => {
@@ -93,13 +94,13 @@ it('③ 失败态：状态值是模型侧人话，同一颗按钮点它重试', 
   expect(buttons).toHaveLength(1)
   await act(async () => { buttons[0]!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
   expect(fake.request).toHaveBeenCalledTimes(1)
-  expect(statusOf(host)).toBe(text.interpretation.status.ready)
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
 })
 
 it('④ 已出稿：行仍在，正文只渲染一次（不在行里重复）', async () => {
   const host = await render(client({ read: () => readyView }).client)
   expect(host.querySelector('[data-calendar-interpretation-row]')).not.toBeNull()
-  expect(statusOf(host)).toBe(text.interpretation.status.ready)
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
   expect(host.querySelectorAll('[data-interpretation-text]')).toHaveLength(1)
   expect(host.querySelector('[data-interpretation-text]')?.textContent).toBe(MODEL_TEXT)
   // 正文那一块与行是两个节点：行里不许再出现一遍正文。
@@ -137,5 +138,40 @@ it('⑦ StrictMode 双挂载也只读一次，且在飞的生成只发一次模�
   await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await act(async () => { await new Promise((r) => setTimeout(r, 0)) }) })
   expect(request).toHaveBeenCalledTimes(1)
   await act(async () => { release?.(readyView); await new Promise((r) => setTimeout(r, 0)) })
-  expect(statusOf(host)).toBe(text.interpretation.status.ready)
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
+})
+
+it('⑧ 已出稿：按钮可点（红证：改回禁用即红），点了调一次 requestEventInterpretation', async () => {
+  const regenerated = { ...readyView, text: '第二版：核心服务同步走软。', generatedAt: '2026-12-13T01:20:00.000Z' }
+  const fake = client({ read: () => readyView, request: () => regenerated })
+  const host = await render(fake.client)
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
+  expect(actionOf(host)?.disabled).toBe(false)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(fake.request).toHaveBeenCalledTimes(1)
+  expect(fake.request).toHaveBeenCalledWith({ eventKey: 'event-1', locale: 'zh-CN' })
+})
+
+it('⑨ 重生成成功：行内版本 +1，生成时间随之变新（能看出这是新的一份）', async () => {
+  const regenerated = { ...readyView, text: '第二版正文', generatedAt: '2026-12-13T01:20:00.000Z' }
+  const fake = client({ read: () => readyView, request: () => regenerated })
+  const host = await render(fake.client)
+  const beforeMeta = host.querySelector('[data-interpretation-meta]')?.textContent ?? ''
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '2'))
+  const afterMeta = host.querySelector('[data-interpretation-meta]')?.textContent ?? ''
+  expect(afterMeta).not.toBe(beforeMeta)
+  expect(host.querySelector('[data-interpretation-text]')?.textContent).toBe('第二版正文')
+})
+
+it('⑩ 生成中：按钮禁用（这就是「不可点」的原因），出稿后恢复可点', async () => {
+  let release: ((view: View) => void) | undefined
+  const read = vi.fn(async () => readyView as View)
+  const request = vi.fn(() => new Promise<View>((resolve) => { release = resolve }))
+  const host = await render({ readEventInterpretation: read, requestEventInterpretation: request } as CalendarInterpretationClient)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.generating)
+  expect(actionOf(host)?.disabled).toBe(true)
+  await act(async () => { release?.({ ...readyView, generatedAt: '2026-12-13T01:20:00.000Z' }); await new Promise((r) => setTimeout(r, 0)) })
+  expect(actionOf(host)?.disabled).toBe(false)
 })
