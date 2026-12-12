@@ -1,80 +1,82 @@
 import type { NewsPolarity } from '../service/intelligence/schema/newsSentiment'
 
 /**
- * 「一次新闻运行给殿汇报什么」的**唯一拼法**（Chief 2026-12-11 拍）。
+ * 「一次新闻运行给殿汇报什么」的**唯一拼法**（Chief 2026-12-12 改定）。
  *
- * 殿列表一行要读成三行：动作 / 对象 / 结果。这一份只管后两段：
+ * 殿行读作三行：动作 / 对象 / 结果。这一份只管后两段：
  * - `object`：那条新闻的标题（中文界面优先中文译文，缺才用原文）；
- * - `summary`：`方向 · 强度 N/5 · 结论一句`——**与推送正文共用这一份**，不许两处各拼一次
- *   （否则很快出现「偏空 · 强度 4/5」和「偏空，强度四级」并存）。
+ * - `summary`：**影响哪些市场 · 谁最关心**——量级不进摘要（它是内部闸门依据，不给读者看）。
+ *
+ * 缺件的取舍（Chief 2026-12-12 写死，按顺序取第一个能说的）：
+ * 1. 影响哪些市场 + 谁最关心 → `BTC · 矿企`
+ * 2. 只有市场 → `BTC`；只有受众 → `矿企`
+ * 3. 两样都没有 → 用「这条对他们意味着什么」那句（`valueLine`）
+ * 4. 三样全缺 → **不写 summary**（连同对象一起缺就整条 `undefined`，调用方不写这一行）
  *
  * 两条硬规矩：
- * 1. **拿不到就返回 `undefined`**，绝不造「内容读不到」这类句子塞进 summary——缺什么用结构化字段表达，
- *    不用话术（2026-12-11 产品经理与架构师同口径）。
- * 2. **方向只出现一次**：`reason_text` 自己就以方向词开头（「中性：政府资金…」），直接拼会变成
- *    「中性 · 强度 3/5 · 中性：政府资金…」。这里负责把开头那截方向词和冒号剥掉。
- *
- * 只吃 `itemId + judgement`：runId 在分析库、判定在评分库，凑这两样是写点的事。
+ * 1. **拿不到就不写**，绝不造「内容读不到」「未知强度」这类句子；
+ * 2. **不写空括号、不写方向词与量级**：方向与量级都是内部标签，不进读者可见的这一行。
  */
 
-/** 方向 → 读者看的词（与推送、结论句同一套字）。 */
-const DIRECTION_LABEL: Readonly<Record<NewsPolarity, string>> = Object.freeze({
-  bullish: '偏多',
-  bearish: '偏空',
-  neutral: '中性',
-  mixed: '混合'
-})
-
-/** 判定行里这一份拼法要的字段（只取需要的，不绑定整条记录）。 */
-export type NewsJudgementLineInput = Readonly<{
-  polarity?: NewsPolarity
-  strength?: number
-  /** 一句结论（可能自带「中性：」前缀）。 */
-  reasonText?: string
-}>
-
-/** 结论段：剥掉开头的方向词与冒号，返回纯事实那半句；没有就返回 undefined。 */
-export function newsConclusionBodyOf(reasonText: string | undefined): string | undefined {
-  if (reasonText === undefined) return undefined
-  const trimmed = reasonText.trim()
-  if (trimmed.length === 0) return undefined
-  const stripped = trimmed.replace(/^(偏多|偏空|中性|混合)\s*[:：,，。.\-—]?\s*/u, '').trim()
-  return stripped.length === 0 ? undefined : stripped
-}
-
-/**
- * 判定那一句：`方向 · 强度 N/5 · 结论`。方向/强度缺一就给 undefined——
- * 半个判定比没有更糟（读者会把「强度 3/5」当成完整结论）。
- */
-export function newsJudgementLineOf(input: NewsJudgementLineInput): string | undefined {
-  if (input.polarity === undefined || input.strength === undefined) return undefined
-  const head = `${DIRECTION_LABEL[input.polarity]} · 强度 ${input.strength}/5`
-  const body = newsConclusionBodyOf(input.reasonText)
-  return body === undefined ? head : `${head} · ${body}`
-}
-
-export type NewsWorkLogContent = Readonly<{ object: string; summary: string }>
-
-/** 写点要喂进来的判定：标题（中文优先）+ 判定行三字段。 */
+/** 判定/内容里这一份拼法要的字段（只取需要的，不绑定整条记录）。 */
 export type NewsWorkLogJudgement = Readonly<{
   title?: string
   titleZh?: string
-}> & NewsJudgementLineInput
+  /** 影响哪些市场（人话名，如 `BTC`、`稳定币`、`美股`）；可多选，按顺序取。 */
+  markets?: readonly string[]
+  /** 谁最关心（现实中存在的群体名，如 `矿企`）。 */
+  audience?: string
+  /** 这条消息对他们意味着什么（一句经济价值）。 */
+  valueLine?: string
+}>
+
+export type NewsWorkLogContent = Readonly<{ object?: string; summary?: string }>
+
+/** 摘要里各段的清洗：去空白、去引号；空串当缺失。 */
+function present(value: string | undefined): string | undefined {
+  const trimmed = value?.replace(/^["“”'‘’]+|["“”'‘’]+$/gu, '').trim() ?? ''
+  return trimmed.length === 0 ? undefined : trimmed
+}
 
 /**
- * 殿行内容：`object` 是那条新闻的标题，`summary` 是判定那一句。
- * 任一段拼不出来都返回 `undefined`（调用方据此**不写这一行**，而不是写一行空话）。
+ * 摘要：`影响哪些市场 · 谁最关心`；按上面四级顺序回落，全缺就不给这一句。
+ * `markets` 为多条时取前两条（读者扫一眼就够），用「、」连接。
+ */
+export function newsWorkLogSummaryOf(judgement: NewsWorkLogJudgement | undefined): string | undefined {
+  if (judgement === undefined) return undefined
+  const markets = (judgement.markets ?? []).map((value) => present(value)).filter((value): value is string => value !== undefined).slice(0, 2)
+  const audience = present(judgement.audience)
+  const parts = [markets.length === 0 ? undefined : markets.join('、'), audience].filter(
+    (value): value is string => value !== undefined
+  )
+  if (parts.length > 0) return parts.join(' · ')
+  return present(judgement.valueLine)
+}
+
+/**
+ * 殿行内容：`object` 是那条新闻的标题，`summary` 是「影响哪些市场 · 谁最关心」。
+ * 两段都拼不出来才返回 `undefined`；只缺一段时只给另一段——**不补空话**。
  */
 export function newsWorkLogContentOf(
   itemId: string | undefined,
   judgement: NewsWorkLogJudgement | undefined
 ): NewsWorkLogContent | undefined {
   if (itemId === undefined || judgement === undefined) return undefined
-  const titleZh = judgement.titleZh?.trim() ?? ''
-  const title = judgement.title?.trim() ?? ''
-  const object = titleZh.length > 0 ? titleZh : title
-  if (object.length === 0) return undefined
-  const summary = newsJudgementLineOf(judgement)
-  if (summary === undefined) return undefined
-  return { object, summary }
+  const titleZh = present(judgement.titleZh)
+  const title = present(judgement.title)
+  const object = titleZh ?? title
+  const summary = newsWorkLogSummaryOf(judgement)
+  if (object === undefined && summary === undefined) return undefined
+  return {
+    ...(object === undefined ? {} : { object }),
+    ...(summary === undefined ? {} : { summary })
+  }
 }
+
+/** 方向词表：给别的模块判「这句话里有没有方向」用，不在渲染里写死字面量。 */
+export const NEWS_DIRECTION_WORDS: Readonly<Record<NewsPolarity, string>> = Object.freeze({
+  bullish: '偏多',
+  bearish: '偏空',
+  neutral: '中性',
+  mixed: '混合'
+})

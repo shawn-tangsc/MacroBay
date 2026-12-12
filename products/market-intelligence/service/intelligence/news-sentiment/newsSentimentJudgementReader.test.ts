@@ -85,14 +85,12 @@ describe('殿行判定读口', () => {
     expect(reader(ITEM_ID)).toMatchObject({ polarity: 'neutral', strength: 3 })
   })
 
-  it('串上纯函数：object 是中文标题，summary 里「中性」只出现一次', () => {
+  it('串上纯函数：object 是中文标题；判定里没有市场/受众，摘要就不写（不拿方向强度凑）', () => {
     const reader = createNewsSentimentJudgementReader({ openStore: () => storeWith([REAL]) })
     const judgement = reader(ITEM_ID)
     const content = newsWorkLogContentOf(ITEM_ID, judgement)
-    expect(content).toEqual({
-      object: '参议院即将在停摆期限前数小时审议资金法案',
-      summary: '中性 · 强度 3/5 · 政府资金延续至3月19日但未通过全面拨款法案'
-    })
-    expect(content!.summary.split('中性').length - 1).toBe(1)
+    // 摘要口径 2026-12-12 改成「影响哪些市场 · 谁最关心」：这条判定没有这两样，
+    // 就不写 summary —— 不回头拿「中性 · 强度 3/5」顶上，那是内部标签。
+    expect(content).toEqual({ object: '参议院即将在停摆期限前数小时审议资金法案' })
   })
 })

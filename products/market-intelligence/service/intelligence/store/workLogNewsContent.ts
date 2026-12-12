@@ -57,5 +57,10 @@ export function newsWorkLogContentOfRun(
   }
   const content: NewsWorkLogContent | undefined = newsWorkLogContentOf(itemId, judgement)
   if (content === undefined) return undefined
-  return { titleParams: { object: content.object }, payload: { summary: content.summary } }
+  // 两段现在都可缺席（Chief 2026-12-12）：缺哪段就不带哪个键，写点据此只写有的那半，
+  // 不补空串、不拿标题去填摘要。
+  return {
+    titleParams: content.object === undefined ? {} : { object: content.object },
+    payload: content.summary === undefined ? {} : { summary: content.summary }
+  }
 }
