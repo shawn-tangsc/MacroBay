@@ -257,10 +257,11 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       },
       outlook: {
         direction,
-        // 只放**第 4 段自己的话**：整份五段渲染放这里，会被发布侧再按五段拼一次，
-        // 读者就看到「刚刚收到消息」两遍、链接两遍（2026-12-09 真机那条）。
-        mechanism: paragraphs.causalChain,
+        // 「传导」只放第 3 问那一句（影响哪个资产、走什么传导、多快）。早先这里放的是
+        // 「方向；失效条件」，作废句和方向都挤在这一格，详情页拆不出「作废条件」一块（2026-12-12）。
+        mechanism: firstSentenceOf(marketAnswer),
         watchFor: [],
+        ...(invalidation.length === 0 ? {} : { invalidationText: invalidation }),
         invalidation: { refKind: 'instant', at: input.snapshot.asOf }
       },
       gaps: []

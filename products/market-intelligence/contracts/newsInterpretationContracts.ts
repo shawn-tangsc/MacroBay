@@ -78,9 +78,14 @@ export type NewsInterpretationRecord = Readonly<{
   }>
   outlook: Readonly<{
     direction: AnalysisConclusionDirection
-    /** 第三段正文：方向 → 机制 → 盯什么 → 作废条件。 */
+    /** 第三段正文：**只放传导**（哪个变量、怎么传到价格、多快）；作废条件在 `invalidationText`。 */
     mechanism: string
     watchFor: readonly NewsInterpretationWatchRef[]
+    /**
+     * 作废条件的**原话**（2026-12-12）：`invalidation` 只是快照里的引用，给校验用，读不出句子；
+     * 详情抽屉要单独画「什么情况作废」一块，就得有这一格。模型没写就缺席，不印「未写明」。
+     */
+    invalidationText?: string
     invalidation: NewsInterpretationInvalidation
   }>
   gaps: readonly NewsInterpretationGap[]

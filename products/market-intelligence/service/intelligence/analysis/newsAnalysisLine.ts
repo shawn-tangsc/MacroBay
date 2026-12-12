@@ -154,7 +154,8 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
       ...(sourceNameOf(triggeredFact?.sourceId, language) === undefined ? {} : { sourceLabel: sourceNameOf(triggeredFact?.sourceId, language)! }),
       what: `${body.what.actor}${body.what.action}`.trim(),
       market: body.what.whyRelated.trim(),
-      judgement: `${analysisConclusionPushPolicy.conclusionDirectionTerms[language][body.outlook.direction]}。${body.outlook.mechanism.trim()}`,
+      // 判断段＝方向 + 会错的条件（五段口径）。`mechanism` 现在只放传导，作废句在 `invalidationText`。
+      judgement: `${analysisConclusionPushPolicy.conclusionDirectionTerms[language][body.outlook.direction]}。${(body.outlook.invalidationText ?? '').trim()}`,
       ...(newsUrl === undefined ? {} : { sourceUrl: newsUrl })
     }, language)
     const noticeBody = { 'zh-CN': pushBodyOf('zh-CN'), 'en-US': pushBodyOf('en-US') } as const

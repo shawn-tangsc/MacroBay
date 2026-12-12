@@ -74,6 +74,28 @@ describe('四轮问答执行器', () => {
     expect(outcome.audienceText).toBe('做 ETH 合约的短线交易者')
     // 方向沿用评分极性（触发事实开头），不编。
     expect(outcome.body.outlook.direction).toBe('bearish')
+    // 传导与作废条件**分成两格**（2026-12-12）：抽屉要单独画「什么情况作废」一块，
+    // 早先作废句被拼进 mechanism，界面只能切句子——那是拿句式判语义，禁的。
+    expect(outcome.body.outlook.mechanism).toContain('影响')
+    expect(outcome.body.outlook.mechanism).not.toContain('不成立')
+    expect(outcome.body.outlook.invalidationText).toContain('不成立')
+  })
+
+  it('leaves the invalidation block absent when the model wrote no condition', async () => {
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      const text = question.includes('发生了什么') ? answers[0]!
+        : question.includes('影响哪个资产') ? answers[2]!
+          : question.includes('印证') ? answers[1]!
+            : question.includes('这个判断就不成立') ? '   '
+              : answers[4]!
+      return { ok: true as const, text }
+    })
+    const outcome = await runNewsInterpretationRounds({ runId: 'mi-ar-2', snapshot, invokeText, language: 'zh-CN' })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.body.outlook.invalidationText).toBeUndefined()
+    expect(outcome.body.outlook.mechanism).not.toContain('；')
   })
 
   it('fails only when the model answered nothing — never because it is not JSON', async () => {

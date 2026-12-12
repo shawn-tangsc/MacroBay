@@ -16,6 +16,8 @@ export type NewsRoundsWiring = Readonly<{
   paragraphs: Readonly<{ summary: string; change: string; causalChain: string }>
   body: unknown
   audienceText?: string
+  /** 成品五段（代码按模板渲染好的那一份）：work 表按它落 `paragraphs_json`。 */
+  renderedText: string
   /** 这次运行实际用了几次模型调用（= 问数）。 */
   calls: number
 }> | Readonly<{ ok: false; errorCode: string; detailCode?: string }>
@@ -48,6 +50,57 @@ export async function newsRoundsWiringOf(input: Readonly<{
   }
   return {
     ok: true, paragraphs: rounds.paragraphs, body: rounds.body, calls: rounds.calls,
+    // 工作记录里的正文仍是「判断段」（方向 + 会错的条件）；`mechanism` 已经改成只放传导，不能再取它。
+    renderedText: rounds.paragraphs.causalChain,
     ...(rounds.audienceText === undefined ? {} : { audienceText: rounds.audienceText })
+  }
+}
+
+/** 存 work 记录的那两个入口（舆情 0201b88b8 提供）：只调，不碰 SQL。 */
+export type MonkeyWorkSink = Readonly<{
+  publish: (work: never) => void
+  fail: (input: never) => void
+}>
+
+/**
+/**
+ * 发布成功后写一行（一次触发一行）。**写 work 失败不许影响发布**：只留一行日志，
+ * 读者拿到的正文照发——这条记录是给复盘用的，不能反过来当发行的门。
+ */
+export function publishMonkeyWork(sink: MonkeyWorkSink | undefined, input: Readonly<{
+  run: Readonly<{ id: string; triggerKey: string; queuedAt: string; startedAt: string | null }>
+  itemId: string; asOf: string; now: string; rounds: Readonly<{ renderedText: string; audienceText?: string; calls: number }>
+}>): void {
+  if (sink === undefined) return
+  try {
+    sink.publish({
+      workId: `mw-${input.run.id}`, runId: input.run.id,
+      trigger: input.run.triggerKey === 'news.manual' ? 'manual' : 'auto',
+      itemId: input.itemId, asOf: input.asOf, queuedAt: input.run.queuedAt,
+      ...(input.run.startedAt === null ? {} : { startedAt: input.run.startedAt }),
+      finishedAt: input.now, factState: 'absent', readsState: 'absent',
+      paragraphsJson: JSON.stringify({ text: input.rounds.renderedText }), paragraphsState: 'published',
+      ...(input.rounds.audienceText === undefined ? {} : { audienceTag: input.rounds.audienceText }),
+      status: 'published', modelCalls: input.rounds.calls
+    } as never)
+  } catch (error) {
+    console.log(JSON.stringify({ marker: 'MI_MONKEY_WORK_WRITE_FAILED', runId: input.run.id, stage: 'publish', message: error instanceof Error ? error.message : String(error) }))
+  }
+}
+
+/** 运行失败：只写 `failed + failure_code`，正文留空、`paragraphs_state=no-output`。 */
+export function failMonkeyWork(sink: MonkeyWorkSink | undefined, input: Readonly<{
+  run: Readonly<{ id: string; triggerKey: string }>
+  itemId: string; failureCode: string; now: string
+}>): void {
+  if (sink === undefined) return
+  try {
+    sink.fail({
+      workId: `mw-${input.run.id}`, runId: input.run.id,
+      trigger: input.run.triggerKey === 'news.manual' ? 'manual' : 'auto',
+      itemId: input.itemId, failureCode: input.failureCode, finishedAt: input.now
+    } as never)
+  } catch (error) {
+    console.log(JSON.stringify({ marker: 'MI_MONKEY_WORK_WRITE_FAILED', runId: input.run.id, stage: 'fail', message: error instanceof Error ? error.message : String(error) }))
   }
 }
