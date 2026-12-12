@@ -53,13 +53,18 @@ export function wirePostWorkflow(input: Readonly<{
     // 标题与正文分列存（2026-12-12 真机：标题在投递时丢了，记录里也要能分开查）。
     const title = record.title
     // origin_ref 也写完整单号：抽屉/殿按完整号查，缺了它两处永远对不上（2026-12-12 真机 id 存成短号）。
-    board.createPost({ id: record.requestKey, originRef: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
-    board.appendVersion({
+    // 2026-12-13 开单即落行之后，post 行已经在了：这里只推进状态，不重插（post 只许一行）。
+    if (board.setPostState(record.requestKey, 'published', record.at) === 'absent') {
+      board.createPost({ id: record.requestKey, originRef: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
+    }
+    const version = {
       postId: record.requestKey, version: 1, title,
       bodyJson: JSON.stringify({ paragraphs: record.body.split(/\n{2,}/u) }),
       bodyText: record.body, contentHash: record.requestKey + ':' + record.at,
-      origin: 'writer', editor: 'writer'
-    })
+      origin: 'writer' as const, editor: 'writer' as const
+    }
+    // 开单时那行空版本已存在 → 补全它，不再插第二行（也不吞掉已经写进去的 timeline）。
+    if (board.appendVersion(version) === 'existing') board.fillOpenedVersion(version)
     board.appendAttempt({
       postId: record.requestKey, version: 1, attemptedAt: record.at,
       channelId: 'channel:enabled-targets', result: record.status === 'sent' ? 'sent' : 'unconfirmed', attemptNo: 1

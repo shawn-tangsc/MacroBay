@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+import { fillOpenedVersionRow, openPostRow, setPostStateRow } from './publishBoardOpenedPost'
 import {
   publishPostStates,
   toBoardState,
@@ -188,6 +189,12 @@ function migrateVersionWriterColumns(database: DatabaseSync): void {
 
 export type PublishBoardStore = Readonly<{
   createPost: (input: CreatePostInput) => void
+  /** 开单即落行＋v1 空版本（2026-12-13：进行中的单在库里什么都没有，抽屉只能「数据未上报」）。 */
+  openPost: (input: Readonly<{ id: string; at?: number; originRef?: string }>) => 'opened' | 'existing'
+  /** 推进数据层状态；行不存在返回 `absent`，不凭空造。 */
+  setPostState: (postId: string, state: PublishPostState, nowMs?: number) => 'updated' | 'absent'
+  /** 发布那一刻补全开单时那行空版本（不插第二行，也不冲掉已写的 timeline）。 */
+  fillOpenedVersion: (input: AppendVersionInput) => 'filled' | 'absent'
   /** 追加一版 + 它的证据（同一事务）。已存在 → 返回 `existing`，**不覆盖**。 */
   appendVersion: (input: AppendVersionInput) => 'written' | 'existing'
   /**
@@ -246,6 +253,10 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
         input.draftSource ?? 'board', input.state ?? 'proposed'
       )
     },
+
+    openPost: (input) => openPostRow(database, { id: input.id, at: at(input.at), ...(input.originRef === undefined ? {} : { originRef: input.originRef }) }),
+    setPostState: (postId, state, nowMs) => setPostStateRow(database, postId, state, at(nowMs)),
+    fillOpenedVersion: (input) => fillOpenedVersionRow(database, input),
 
     appendVersion(input) {
       const exists = database.prepare('select 1 as found from publish_post_version where post_id = ? and version = ?')

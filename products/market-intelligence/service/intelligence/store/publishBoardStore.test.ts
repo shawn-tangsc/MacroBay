@@ -25,6 +25,51 @@ const draftWithNothingToItsName = {
   editor: 'writer' as const
 }
 
+describe('开单即落行（2026-12-13 用户截图：进行中的单打开是「数据未上报」）', () => {
+  const rowCount = (database: DatabaseSync, table: string): number =>
+    Number((database.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n)
+
+  it('开单就把 post 行与 v1 空版本建出来，state=writing、origin_ref 是完整单号', () => {
+    const { database, store } = seeded()
+    expect(store.openPost({ id: 'post-x-20261213', at: 2_000 })).toBe('opened')
+    const post = store.getPost('post-x-20261213')!
+    expect(post.state).toBe('writing')
+    expect(post.originRef).toBe('post-x-20261213')
+    // 版本行也在：留痕（timeline）才有地方写，否则 setVersionTraces 命中 0 行。
+    expect(store.getVersionTraces('post-x-20261213', 1)).not.toBeNull()
+    expect(rowCount(database, 'publish_post')).toBe(1)
+  })
+
+  it('重复开单不覆盖：第二次返回 existing，行数与创建时刻都不变', () => {
+    const { database, store } = seeded()
+    store.openPost({ id: 'post-y-20261213', at: 2_000 })
+    expect(store.openPost({ id: 'post-y-20261213', at: 9_999 })).toBe('existing')
+    expect(rowCount(database, 'publish_post')).toBe(1)
+    expect(store.getPost('post-y-20261213')!.state).toBe('writing')
+  })
+
+  it('逐步写 timeline 之后发出去：补全这一版、不丢 timeline、post 仍一行、attempt 一行', () => {
+    const { database, store } = seeded()
+    store.openPost({ id: 'post-z-20261213', at: 2_000 })
+    store.setVersionTraces('post-z-20261213', 1, { timeline: [{ at: 2_100, step: '建群', ms: 0, outcome: 'ok' }] })
+    expect(store.setPostState('post-z-20261213', 'ready', 2_500)).toBe('updated')
+    // 发布那一刻：旧写法是 createPost + appendVersion，开单之后两者都会撞「已经在」。
+    expect(store.appendVersion({ postId: 'post-z-20261213', version: 1, title: '', bodyJson: '[]', bodyText: '', contentHash: '', origin: 'writer', editor: 'writer', now: 3_000 })).toBe('existing')
+    expect(store.fillOpenedVersion({ postId: 'post-z-20261213', version: 1, title: '标题一行', bodyJson: JSON.stringify({ paragraphs: ['正文'] }), bodyText: '正文', contentHash: 'h1', origin: 'writer', editor: 'writer', now: 3_000 })).toBe('filled')
+    store.appendAttempt({ postId: 'post-z-20261213', version: 1, attemptedAt: 3_000, channelId: 'channel:enabled-targets', result: 'sent', attemptNo: 1 })
+    store.setPostState('post-z-20261213', 'published', 3_000)
+
+    const post = store.getPost('post-z-20261213')!
+    expect(post.state).toBe('published')
+    expect(post.version.title).toBe('标题一行')
+    // timeline 没被补全动作冲掉（fillOpenedVersion 不碰 segment_positions_json）。
+    expect((store.getVersionTraces('post-z-20261213', 1) as { timeline: unknown[] }).timeline).toHaveLength(1)
+    expect(rowCount(database, 'publish_post')).toBe(1)
+    expect(rowCount(database, 'publish_post_version')).toBe(1)
+    expect(rowCount(database, 'publish_delivery_attempt')).toBe(1)
+  })
+})
+
 describe('发帖看板存储', () => {
   it('tag 数 0、标题 30 字、emoji 0 个的稿子照样入库（写口不判好坏）', () => {
     const { database, store } = seeded()

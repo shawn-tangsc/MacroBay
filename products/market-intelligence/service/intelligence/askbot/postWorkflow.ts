@@ -10,7 +10,7 @@ import {
 } from './publishGroupRequest'
 import { capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
 import { type AgentRole } from '../../../contracts/agentRoles'
-import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
+import type { AppendVersionInput, CreatePostInput, PublishAttemptResult, PublishPostState } from '../../../contracts/publishBoard'
 
 import { publishFactOf } from './postPublishFact'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
@@ -68,6 +68,12 @@ export type PublishBoardRecorder = Readonly<{
   setGroupName?: (postId: string, groupName: string) => void
   /** 把留痕三段补进这一版（工具先写三表，这里后补）。 */
   setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void
+  /** 开单即落行（2026-12-13：进行中的单在库里什么都没有，抽屉只能「数据未上报」）。 */
+  openPost?: (input: Readonly<{ id: string; at?: number; originRef?: string }>) => 'opened' | 'existing'
+  /** 推进数据层状态；行不存在返回 absent，不凭空造。 */
+  setPostState?: (postId: string, state: PublishPostState, nowMs?: number) => 'updated' | 'absent'
+  /** 发布那一刻补全开单时那行空版本（不插第二行）。 */
+  fillOpenedVersion?: (input: AppendVersionInput) => 'filled' | 'absent'
   appendAttempt: (input: Readonly<{
     postId: string
     version: number
@@ -129,6 +135,8 @@ export function createPostWorkflow(input: Readonly<{
     }
     if (handled.has(context.requestKey)) return
     handled.add(context.requestKey)
+    // 开单即落行（2026-12-13 用户截图：进行中的单打开是空的）。只加这一步，发布与投递语义不变。
+    input.board?.openPost?.({ id: context.requestKey, at: (input.now ?? Date.now)(), originRef: context.requestKey })
 
     // 素材标题由上下文带下来（materialTitle）；不从 goal 文本里抠（那行是拼给人读的，不是字段）。
 
@@ -251,7 +259,12 @@ export function createPostWorkflow(input: Readonly<{
         ({ text: await context.ask(text), status: 'ok' })
       : context.askWithStatus
     const timeline: Array<{ at: number; step: string; ms: number; outcome: string }> = []
-    const logStep = (step: string, chars: number, outcome: string, ms: number): void => { timeline.push({ at: clock(), step: postStepLabel(step), ms, outcome }); log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms }) }
+    const logStep = (step: string, chars: number, outcome: string, ms: number): void => {
+      timeline.push({ at: clock(), step: postStepLabel(step), ms, outcome })
+      log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms })
+      // 每跑一步就写进库（2026-12-13）：进行中也能看到走到哪一步；只写 timeline 这个键，别的键不动。
+      input.board?.setVersionTraces?.(context.requestKey, 1, { timeline: [...timeline] })
+    }
     const overBudget = (): boolean => clock() - startedAt > POST_TOTAL_BUDGET_MS
 
     async function ask(step: string, question: string): Promise<string | undefined> {
@@ -405,9 +418,13 @@ export function createPostWorkflow(input: Readonly<{
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })
       }) }
     })
+    // 稿到了：数据层状态推到 review（进行中的单在抽屉里也能看出走到哪一段）。
+    input.board?.setPostState?.(context.requestKey, 'review', clock())
     // 留痕先问（拿到定稿就问答，不等发布），写库推迟到版本行建好之后。
     let pendingTraces: Record<string, unknown> | undefined
     await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { let text; for (let i = 0; i < 2 && text === undefined; i += 1) { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); if (raced.ok && raced.value.status === 'ok') text = raced.value.text } return text }, askTarget: '巳蛇 · 新闻编辑部', board: { setVersionTraces: (_postId: string, _version: number, traces: Record<string, unknown>) => { pendingTraces = traces } }, timeline, members: groupMemberNames(input.roles === undefined ? {} : { roles: input.roles }).names, reviewRounds: fetched.attempts, chat: fetched.chat, log })
+    // 大纲与开工卡都问过了 → ready（可发）；发出去之后由记录侧推到 published。
+    input.board?.setPostState?.(context.requestKey, 'ready', clock())
     groupConclusion = fetched.conclusion ?? groupConclusion
     lastChatLine = fetched.chat.at(-1)?.lines.at(-1) ?? lastChatLine
     if (fetched.publishFailure !== undefined) {

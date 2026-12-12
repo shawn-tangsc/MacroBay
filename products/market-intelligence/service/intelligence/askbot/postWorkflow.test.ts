@@ -90,6 +90,35 @@ const isGroupOp = (goal: string): boolean =>
 const contentCalls = (asked: readonly string[], askedOther: readonly { goal: string }[]): number =>
   asked.length + askedOther.filter((entry) => !isGroupOp(entry.goal)).length
 
+describe('进行中也能看见（2026-12-13 用户截图：进行中的单打开是「数据未上报」）', () => {
+  it('开场那一刻库里已经有这一单；发完之后 post 仍只有一行、timeline 逐步留着', async () => {
+    const { workLog } = seeded()
+    const { database: boardDb, board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const { ctx, askedOther } = context(['能：快讯', '大纲：\n1 立卡：a\n2 事实：b\n3 断：c\n4 观点：d\n5 预判：e\n6 钩子：f'])
+    // 开场那一刻（发布之前）就看库：没有这一行，抽屉只能落到「数据未上报」。
+    const midStates: string[] = []
+    const ctxAskOther = ctx.askOther
+    ctx.askOther = async (goal: { botName: string; goal: string }) => {
+      if (goal.goal.includes('发一条开场')) midStates.push(board.getPost('liuyao-post-1')?.state ?? 'none')
+      return ctxAskOther(goal)
+    }
+    await workflow(ctx as never)
+
+    expect(midStates).toEqual(['writing'])
+    const count = (table: string): number => Number((boardDb.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n)
+    expect(count('publish_post')).toBe(1)
+    expect(count('publish_post_version')).toBe(1)
+    const post = board.getPost('liuyao-post-1')!
+    expect(post.state).toBe('published')
+    expect(post.version.title.length).toBeGreaterThan(0)
+    // 每一步都写进去了（不是发完才一次性补）。
+    const traces = board.getVersionTraces('liuyao-post-1', 1) as { timeline?: readonly unknown[] }
+    expect((traces.timeline ?? []).length).toBeGreaterThan(2)
+    expect(askedOther.length).toBeGreaterThan(0)
+  })
+})
+
 describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → 解散）', () => {
   it('正常一单：初判 1 次＋建群／公告／开场 3 次＋轮询取稿 1 次、整篇原样投、记录齐、不解散群', async () => {
     const { database, workLog } = seeded()
