@@ -127,11 +127,11 @@ export type ZodiacHallProps = Readonly<{
 
 const STALL_MINUTES = 60_000
 
-function statusKey(status: WorkLogListItem['status']): string {
+export function statusKey(status: WorkLogListItem['status']): string {
   return `pages.intelligence.portal.dashboard.workLog.status.${status}`
 }
 
-function toneOf(status: WorkLogListItem['status']): 'ok' | 'info' | 'muted' | 'warn' | 'bad' {
+export function toneOf(status: WorkLogListItem['status']): 'ok' | 'info' | 'muted' | 'warn' | 'bad' {
   if (status === 'succeeded') return 'ok'
   if (status === 'running' || status === 'queued') return 'info'
   if (status === 'failed' || status === 'refused') return 'bad'

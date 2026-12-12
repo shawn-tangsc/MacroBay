@@ -8,7 +8,8 @@ import { actorAvatarOf } from './avatars'
 import { actorColorOf, actorRingStyleOf } from './zodiacHallActorColors'
 import { cardHeadAndSubjectOf } from './zodiacHallCardLines'
 import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
-import { HALL_TEXT_KEYS } from './ZodiacHall'
+import { HALL_TEXT_KEYS, statusKey, toneOf } from './ZodiacHall'
+import { StatusPill } from '@platform/ui/components/status-pill'
 import './taskDetailDrawer.css'
 
 /**
@@ -94,6 +95,8 @@ export function TaskDetailDrawer(props: Readonly<{
           {avatar === undefined ? null : <img alt="" className="zodiac-task-detail__avatar-img" src={avatar} />}
         </span>
         <span className="zodiac-task-detail__title">{head}</span>
+        {/* 标题后面跟状态（用户 2026-12-12）：读者一眼看出这一单成没成，不用翻正文。 */}
+        <StatusPill labelKey={statusKey(item.status)} resolveText={resolveText} tone={toneOf(item.status)} />
         <button
           type="button"
           className="zodiac-task-detail__close"
