@@ -51,6 +51,14 @@ export function TaskDetailDrawer(props: Readonly<{
   if (detail === null || item === undefined) return null
 
   const ring = actorRingStyleOf({ actorKey: item.actorKey, enabled: true })
+  /**
+   * 挂载点：和殿同一个容器（`__panes`），不挂 body。
+   * 挂 body + fixed 会盖住左侧主导航与顶部工具栏——用户 2026-12-12：抽屉要和殿同级同位。
+   * 找不到容器（单测/嵌入）时才退回 body。
+   */
+  const host = typeof document === 'undefined'
+    ? null
+    : document.querySelector('.mi-analysis-dashboard-layout__panes') ?? document.body
   return createPortal(
     <aside
       className="zodiac-task-detail"
@@ -77,6 +85,6 @@ export function TaskDetailDrawer(props: Readonly<{
       {/* 内容槽：模块注册后在这里渲染；没有注册就什么都不画。 */}
       <div className="zodiac-task-detail__body" data-detail-slot="content" />
     </aside>,
-    document.body
+    host as Element
   )
 }
