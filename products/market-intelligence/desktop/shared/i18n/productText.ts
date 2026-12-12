@@ -1869,7 +1869,17 @@ mi: miText['zh-CN'],
               status: {
                 absent: '未生成', generating: '生成中', ready: '已出稿',
                 /* 已出稿带份数：手动重生成一次就是新的一份（用户 2026-12-13 要求能看出新旧）。 */
-                readyVersion: '已出稿 · 第 {version} 版'
+                readyVersion: '已出稿 · 第 {version} 版',
+                /* 点下去服务回「没生成」：有原因码就照它说人话，没有原因（旧服务）也要说话，不许装没事。 */
+                absentNoReason: '这次没有生成 · 原因未记录'
+              },
+              /* 服务侧在早退点回的原因码 → 人话。键闭集与契约同步，新增码要在这里补一条。 */
+              requestFailure: {
+                'event-unresolved': '这条事件解析不出来，无法生成解读',
+                'no-actual': '这条还没有实际值，等发布之后再试',
+                'tier-never': '这一档不生成 AI 解读',
+                'no-consensus-fact': '这条缺少预期/前值，事实包不完整',
+                'unknown': '这次没有生成，原因见详情'
               },
               failure: {
                 'model-unavailable': '模型服务还没就绪，配置好之后再试。',
@@ -4161,7 +4171,15 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               /* Row status (user 2026-12-13, form A): label plus value, one icon trigger at row end. */
               status: {
                 absent: 'Not generated', generating: 'Generating', ready: 'Generated',
-                readyVersion: 'Generated · version {version}'
+                readyVersion: 'Generated · version {version}',
+                absentNoReason: 'Nothing was generated this time; the reason was not recorded'
+              },
+              requestFailure: {
+                'event-unresolved': 'This event could not be resolved, so no read was generated',
+                'no-actual': 'This event has no actual yet; try again after the release',
+                'tier-never': 'This tier never generates an AI read',
+                'no-consensus-fact': 'Consensus or previous is missing, so the fact pack is incomplete',
+                'unknown': 'Nothing was generated this time; see details for the reason'
               },
               failure: {
                 'model-unavailable': 'The model service is not ready yet; try again once it is configured.',

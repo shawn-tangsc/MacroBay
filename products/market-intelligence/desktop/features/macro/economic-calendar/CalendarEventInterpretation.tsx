@@ -31,6 +31,11 @@ type State =
   | MacroCalendarInterpretationView
   | { state: 'loading' }
   | { state: 'generating' }
+  /**
+   * 点过、服务回「没生成」。与打开时读到的 `absent`（=**还没生成过**）是两件事：
+   * 一个是「你现在看到的是未生成」，一个是「我刚试过、它说没生成，原因是 X」。
+   */
+  | { state: 'skipped'; failureCode?: string }
 
 /**
  * **StrictMode 单飞**：渲染器就是 `React.StrictMode`，effect 挂载双跑；`active` 只挡 setState、
@@ -99,7 +104,10 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
         if (!mounted.current) return
         // 已出稿再生成 = 新的一份：版本加一，行内时间随新 `generatedAt` 一起变。
         if (fromReady) setVersion((current) => current + 1)
-        setState(requested)
+        // 服务回「没生成」：把原因码带进行内（值会被人话替换），不再停在「未生成」装作没发生。
+        setState(requested.state === 'absent'
+          ? { state: 'skipped', ...(requested.failureCode === undefined ? {} : { failureCode: requested.failureCode }) }
+          : requested)
       })
       .catch(() => { if (mounted.current) setState({ state: 'failed', failureCode: 'provider-error' }) })
   }
@@ -109,12 +117,22 @@ export function CalendarEventInterpretation({ eventKey, text, client, resolveTex
 
   const pending = state.state === 'loading' || state.state === 'generating'
   const failed = state.state === 'failed'
+  /**
+   * 值四档：未生成 / 生成中 / 已出稿（带份数）/ 失败或跳过的人话。
+   * `absent` 分两种：带原因码（服务侧说清了为什么没生成）照它说人话；
+   * 没有码（旧服务）也不能装成「未生成」——写「这次没有生成 · 原因未记录」。
+   */
+  const skipReason = state.state === 'skipped'
+    ? (state.failureCode === undefined ? undefined
+        : (text.interpretation.requestFailure as Record<string, string>)[state.failureCode])
+    : undefined
   const value = state.state === 'ready'
     ? text.interpretation.status.readyVersion.replace('{version}', String(version))
     : pending ? text.interpretation.status.generating
       : failed
         ? (text.interpretation.failure as Record<string, string>)[state.failureCode] ?? text.interpretation.unavailable
-        : text.interpretation.status.absent
+        : state.state === 'skipped' ? skipReason ?? text.interpretation.status.absentNoReason
+          : text.interpretation.status.absent
   const actionAria = failed ? 'pages.intelligence.portal.calendar.details.interpretation.retryAria'
     : 'pages.intelligence.portal.calendar.details.interpretation.generateAria'
 

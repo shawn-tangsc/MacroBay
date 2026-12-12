@@ -108,10 +108,17 @@ export type MacroCalendarInterpretationView =
      * **推送给客户的那一份原文**（标题 + 正文，逐字）：抽屉第一块读它，不许自己从正文拼第二份。
      * 没推成 / 没推过就没有这个键——那一块整块不画（不写「未推送」占位）。
      */
-    delivered?: Readonly<{ title: string; body: string }> }>
+    delivered?: Readonly<{ title: string; body: string }>
+    /** 第几版：手动重生成会 +1，界面据此看出「这是新一份」。 */
+    generation?: number }>
   | Readonly<{ state: 'not-applicable' }>
   | Readonly<{ state: 'failed'; failureCode: string }>
-  | Readonly<{ state: 'absent' }>
+  /**
+   * 没生成。**为什么要带 `failureCode`**（Chief 2026-12-13）：用户点「未生成」那颗后界面什么反应都没有，
+   * 因为服务侧每个早退点都只回一个裸 `absent`。现在服务侧按 `event-unresolved` / `no-actual` /
+   * `tier-never` 回具体原因，界面照它说人话；实在没有原因（旧服务）才显示「原因未记录」。
+   */
+  | Readonly<{ state: 'absent'; failureCode?: string }>
 
 export type MacroCalendarInterpretationInput = Readonly<{
   eventKey: string

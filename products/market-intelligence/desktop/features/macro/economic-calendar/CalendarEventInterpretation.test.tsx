@@ -175,3 +175,34 @@ it('⑩ 生成中：按钮禁用（这就是「不可点」的原因），出稿
   await act(async () => { release?.({ ...readyView, generatedAt: '2026-12-13T01:20:00.000Z' }); await new Promise((r) => setTimeout(r, 0)) })
   expect(actionOf(host)?.disabled).toBe(false)
 })
+
+it('⑪ 点下去立刻进「生成中」（不等服务返回），按钮禁用', async () => {
+  let release: ((view: View) => void) | undefined
+  const read = vi.fn(async () => ({ state: 'absent' as const }))
+  const request = vi.fn(() => new Promise<View>((resolve) => { release = resolve }))
+  const host = await render({ readEventInterpretation: read, requestEventInterpretation: request } as CalendarInterpretationClient)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+  // 服务还没回：状态词已经换了，不是等返回才变。
+  expect(statusOf(host)).toBe(text.interpretation.status.generating)
+  expect(actionOf(host)?.disabled).toBe(true)
+  await act(async () => { release?.(readyView); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.readyVersion.replace('{version}', '1'))
+})
+
+it('⑫ 服务回 absent + 原因码：行内说那句人话，不再是「未生成」', async () => {
+  const fake = client({ read: () => ({ state: 'absent' }), request: () => ({ state: 'absent', failureCode: 'no-actual' }) as View })
+  const host = await render(fake.client)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.requestFailure['no-actual'])
+  expect(statusOf(host)).not.toBe(text.interpretation.status.absent)
+  // 还能再点（不是死行）：换个原因码再点也照旧说人话。
+  expect(actionOf(host)?.disabled).toBe(false)
+})
+
+it('⑬ 服务回 absent 且没给原因（旧行为）：写「这次没有生成 · 原因未记录」，不装没事', async () => {
+  const fake = client({ read: () => ({ state: 'absent' }), request: () => ({ state: 'absent' }) as View })
+  const host = await render(fake.client)
+  expect(statusOf(host)).toBe(text.interpretation.status.absent)
+  await act(async () => { actionOf(host)!.dispatchEvent(new MouseEvent('click', { bubbles: true })); await new Promise((r) => setTimeout(r, 0)) })
+  expect(statusOf(host)).toBe(text.interpretation.status.absentNoReason)
+})
