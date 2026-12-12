@@ -1,4 +1,5 @@
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
+import { newsReadingLabelOf } from './newsReadingLabel'
 
 /**
  * 读数核对算子（Chief 2026-12-12 派工）：新闻里写出的数 → 与本次冻结快照的读数逐条比。
@@ -29,7 +30,7 @@ export type ReadingCheckFact = Readonly<{
   evidenceRefId?: string
 }>
 
-export type NewsReadingCheckUnitKind = 'percent' | 'money' | 'count' | 'ratio' | 'number'
+export type NewsReadingCheckUnitKind = 'percent' | 'money' | 'count' | 'ratio' | 'number' | 'scaled'
 
 export type NewsReadingCheckVerdict = 'match' | 'mismatch' | 'missing' | 'unparsable'
 
@@ -79,14 +80,18 @@ export function checkNewsReadings(input: NewsReadingCheckInput): NewsReadingChec
 
   const checks: NewsReadingClaim[] = []
   let unparsed = 0
+  const segments = segmentsOf(text)
   for (const token of claimTokensOf(text)) {
-    const clause = clauseAround(text, token.index)
-    const fact = matchReading(clause, snapshot)
+    // 只拿**这个数之前**的那一段去找指标名：括号里的「（稳定币 1 日 -1.92 亿）」才对得上，
+    // 同一段后面顺嘴提到的「2805 亿存量」不会被算到同一条读数上。
+    const segment = segments.find(item => token.index >= item.start && token.index < item.end)
+    const before = segment === undefined ? '' : segment.text.slice(0, token.index - segment.start)
+    const fact = before === '' ? undefined : matchReading(before, snapshot)
     if (fact !== undefined) {
       checks.push(compareWith(token, fact))
       continue
     }
-    const known = matchKnown(clause, catalog, new Set(snapshot.keys()))
+    const known = before === '' ? undefined : matchKnown(before, catalog, new Set(snapshot.keys()))
     if (known !== undefined) {
       checks.push({
         metric: known.metric,
@@ -163,6 +168,9 @@ function unitOf(scaleText: string | undefined, unitText: string | undefined): Re
   if (unit === '美元' || unit === '美金' || unit === 'usd' || unit === '元') return { kind: 'money', scale, bp: false }
   if (unit === '枚' || unit === '张' || unit === '份') return { kind: 'count', scale, bp: false }
   if (unit === '倍') return { kind: 'ratio', scale, bp: false }
+  // 只写了量级（「-1.92 亿」「5 万」）：中文里通常就是钱/数量，量纲由**快照那条读数**决定，
+  // 所以单独成一类，比较时允许落到 money / count / number 上（scale 已经乘进 base）。
+  if (scaleText !== undefined) return { kind: 'scaled', scale, bp: false }
   return { kind: 'number', scale, bp: false }
 }
 
@@ -191,7 +199,9 @@ function compareWith(token: ClaimToken, fact: ReadingCheckFact): NewsReadingClai
     ...(fact.evidenceRefId === undefined ? {} : { evidenceRefId: fact.evidenceRefId })
   }
   const kind = snapshotKindOf(fact.unit)
-  if (kind === undefined || kind !== token.kind) {
+  const kindAgrees = kind !== undefined && (kind === token.kind
+    || (token.kind === 'scaled' && (kind === 'money' || kind === 'count' || kind === 'number')))
+  if (!kindAgrees) {
     return {
       metric: fact.metric, claimed, snapshot, verdict: 'unparsable',
       note: `新闻写 ${token.text}，快照这条读数的单位是 ${fact.unit ?? '无'}，两者对不上，未比较。`
@@ -257,16 +267,30 @@ function catalogOf(
   return [...seen.values()]
 }
 
-function aliasesOf(item: Readonly<{ metric: string; label?: string }>): readonly string[] {
-  const aliases: string[] = []
-  if (item.label !== undefined) aliases.push(item.label)
-  // 指标 id 本身也认（`etf-net-flow-usd` → `etfnetflowusd` 这种写法新闻里不会出现，但推导名会）。
-  aliases.push(item.metric.replace(/[-_]/gu, ''))
-  return aliases.map(normalize).filter(alias => alias.length >= 2)
-}
-
 function normalize(text: string): string {
   return text.replace(/\s+/gu, '').toLowerCase()
+}
+
+/** 标签切词：题面里写的名字（「TC 持仓量 24 小时变化」）被模型改写成「…24 小时减少」也能对上。 */
+function tokensOf(label: string): readonly string[] {
+  return label.split(/[\s·、,，。;；:：/()（）]+/u).map(token => token.trim()).filter(token => token.length > 0)
+}
+
+/**
+ * 一句里与该标签的吻合度：
+ * - 名字整串出现 → 1（最强，且用名字的切词数打破并列）；
+ * - 否则按切词命中比例：至少命中 2 个词、且 ≥60%，才认（「TC 持仓量 24 小时变化」对
+ *   「TC 持仓量 24 小时减少」= 3/4）。
+ * 比例相同、命中数相同 → 视为认不出（不猜）。
+ */
+function matchScoreOf(text: string, label: string): Readonly<{ score: number; matched: number }> {
+  const whole = normalize(label)
+  if (whole.length >= 2 && text.includes(whole)) return { score: 1, matched: tokensOf(label).length }
+  const tokens = tokensOf(label)
+  if (tokens.length < 2) return { score: 0, matched: 0 }
+  const matched = tokens.filter(token => text.includes(normalize(token))).length
+  const score = matched / tokens.length
+  return matched >= 2 && score >= 0.6 ? { score, matched } : { score: 0, matched: 0 }
 }
 
 /** 文本里出现的最长别名（同一句里并列出现两条时取最长的；并列同长视为认不出）。 */
@@ -285,9 +309,30 @@ function longestAliasIn<T>(clause: string, items: readonly T[], aliases: (item: 
   return tie ? undefined : best
 }
 
+function bestMatchIn<T>(clause: string, items: readonly T[], labelOf: (item: T) => string): T | undefined {
+  const text = normalize(clause)
+  let best: T | undefined
+  let bestScore = 0
+  let bestMatched = 0
+  let tie = false
+  for (const item of items) {
+    const { score, matched } = matchScoreOf(text, labelOf(item))
+    if (score === 0) continue
+    if (score > bestScore + 1e-9 || (Math.abs(score - bestScore) <= 1e-9 && matched > bestMatched)) {
+      best = item
+      bestScore = score
+      bestMatched = matched
+      tie = false
+      continue
+    }
+    if (Math.abs(score - bestScore) <= 1e-9 && matched === bestMatched) tie = true
+  }
+  return tie ? undefined : best
+}
+
 function matchReading(clause: string, snapshot: ReadonlyMap<string, ReadingCheckFact>): ReadingCheckFact | undefined {
   const facts = [...snapshot.values()]
-  return longestAliasIn(clause, facts, fact => aliasesOf({ metric: fact.metric, ...(fact.label === undefined ? {} : { label: fact.label }) }))
+  return bestMatchIn(clause, facts, fact => fact.label ?? fact.metric)
 }
 
 function matchKnown(
@@ -296,18 +341,22 @@ function matchKnown(
   inSnapshot: ReadonlySet<string>
 ): Readonly<{ metric: string }> | undefined {
   const missing = catalog.filter(item => !inSnapshot.has(item.metric))
-  const found = longestAliasIn(clause, missing, item => aliasesOf({ metric: item.metric, ...(item.label === undefined ? {} : { label: item.label }) }))
+  const found = bestMatchIn(clause, missing, item => item.label ?? item.metric)
   return found === undefined ? undefined : { metric: found.metric }
 }
 
-/** 这个数所在的那一小句：以句读切开的窗口，避免拿隔壁句的指标来配它。 */
-function clauseAround(text: string, index: number): string {
-  const boundary = /[。；;！!？?\n，,]/u
-  let start = index
-  while (start > 0 && !boundary.test(text[start - 1]!)) start -= 1
-  let end = index
-  while (end < text.length && !boundary.test(text[end]!)) end += 1
-  return text.slice(start, end)
+/** 切小段：括号、逗号、句读、冒号都断——一个数只拿它自己那一段的前文去找指标名。 */
+function segmentsOf(text: string): readonly Readonly<{ text: string; start: number; end: number }>[] {
+  const boundary = /[（）()、，,；;。！!？?\n：:]/u
+  const segments: { text: string; start: number; end: number }[] = []
+  let start = 0
+  for (let index = 0; index <= text.length; index += 1) {
+    const at = index === text.length ? true : boundary.test(text[index]!)
+    if (!at) continue
+    if (index > start) segments.push({ text: text.slice(start, index), start, end: index })
+    start = index + 1
+  }
+  return segments
 }
 
 /** 从快照事实直接建读数清单（调用方少写一层映射；单位与时刻原样带出）。 */
@@ -318,9 +367,8 @@ export function readingFactsOf(facts: readonly AgentFact[]): readonly ReadingChe
     .map(fact => ({
       metric: fact.metric,
       ...(fact.subject === null || fact.subject === '' ? {} : { subject: fact.subject }),
-      ...(fact.subjectLabel === null || fact.subjectLabel === ''
-        ? (fact.subject === null || fact.subject === '' ? {} : { label: `${fact.subject} ${fact.metric}` })
-        : { label: `${fact.subject ?? ''} ${fact.subjectLabel}`.trim() }),
+      // 名字与题面同一份（`newsReadingLabelOf`）：题面给什么名字、核对就认什么名字。
+      label: newsReadingLabelOf({ subject: fact.subject, metric: fact.metric }),
       value: fact.value as number,
       unit: fact.unit,
       observedAt: fact.observedAt as string,

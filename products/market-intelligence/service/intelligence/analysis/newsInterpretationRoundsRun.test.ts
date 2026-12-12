@@ -56,9 +56,9 @@ describe('四轮问答执行器', () => {
     })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
-    // 一问一次：四问 = 四次调用。
-    expect(invokeText).toHaveBeenCalledTimes(5)
-    expect(outcome.calls).toBe(5)
+    // 一问一次：五问正文 + 一问答「转深评」= 六次调用。
+    expect(invokeText).toHaveBeenCalledTimes(6)
+    expect(outcome.calls).toBe(6)
     // 题面里不再要求任何 JSON 结构（这次要拆掉的就是它）；系统提示里那句「不要输出 JSON」不算要求。
     for (const text of sent) {
       expect(text).not.toContain('"what"')
@@ -163,13 +163,14 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
       if (question.includes('影响哪个资产')) return { ok: true as const, text: '影响日元。' }
       if (question.includes('印证')) return { ok: true as const, text: 'A：印证，ETF 净流入' }
       if (question.includes('这个判断就不成立')) return { ok: true as const, text: '若 ETF 转净流出，判断不成立。' }
+      if (question.includes('值不值得转成深评')) return { ok: true as const, text: '否' }
       return { ok: true as const, text: '关注巴西对冲基金流动性的' }
     })
     const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
-    // 追问恰好一次：5 问 + 1 次追问。
-    expect(invokeText).toHaveBeenCalledTimes(6)
+    // 追问恰好一次：5 问正文 + 1 次追问 + 1 次转深评。
+    expect(invokeText).toHaveBeenCalledTimes(7)
     expect(asked).toContain(newsAudienceFollowUpQuestion)
     expect(outcome.audienceText).toBe('拉美宏观基金')
     expect(outcome.audienceText?.endsWith('的')).toBe(false)
@@ -183,6 +184,7 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
       if (question.includes('影响哪个资产')) return { ok: true as const, text: '影响日元。' }
       if (question.includes('印证')) return { ok: true as const, text: 'A：印证，ETF 净流入' }
       if (question.includes('这个判断就不成立')) return { ok: true as const, text: '若 ETF 转净流出，判断不成立。' }
+      if (question.includes('值不值得转成深评')) return { ok: true as const, text: '否' }
       audienceCalls += 1
       return { ok: true as const, text: audienceCalls === 1 ? '关注巴西对冲基金流动性的' : '关注巴西流动性的人群的' }
     })
@@ -192,6 +194,49 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
     // 第 3 次必须不发生：受众这一问最多 2 次。
     expect(audienceCalls).toBe(2)
     expect(outcome.audienceText?.endsWith('的')).toBe(false)
+  })
+})
+
+/**
+ * 第 6 问：要不要转深评（Chief 2026-12-12，深评选题包的硬前置）。
+ * 只记申猴自己的判断：是 → 带一句 ≤20 字理由；否 → 不带理由；答不成是/否 → 整格缺席。
+ */
+describe('转深评：是 / 否 / 说不清', () => {
+  const base = { runId: 'mi-ar-1', snapshot, language: 'zh-CN' as const }
+  const answersWith = (deepReview: string) => vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+    const question = request.messages.at(-1)!.content
+    const text = question.includes('发生了什么') ? '日银表态。'
+      : question.includes('印证') ? 'A：印证，ETF 净流入'
+        : question.includes('影响哪个资产') ? '影响日元。'
+          : question.includes('这个判断就不成立') ? '若 ETF 转净流出，判断不成立。'
+            : question.includes('值不值得转成深评') ? deepReview
+              : '拉美宏观基金'
+    return { ok: true as const, text }
+  })
+
+  it('records 是 with a reason, capped at 20 characters', async () => {
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText: answersWith('是：关键数字和我们给的读数对不上，值得展开发稿继续追') })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.body.deepReview).toBeDefined()
+    expect(outcome.body.deepReview).toMatchObject({ transfer: true })
+    const reason = (outcome.body.deepReview as { reason?: string }).reason ?? ''
+    expect(reason.length).toBeGreaterThan(0)
+    expect(reason.length).toBeLessThanOrEqual(20)
+  })
+
+  it('records 否 with no reason at all', async () => {
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText: answersWith('否，这条已经说清楚了') })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.body.deepReview).toEqual({ transfer: false })
+  })
+
+  it('leaves the field absent when the answer is neither 是 nor 否', async () => {
+    const outcome = await runNewsInterpretationRounds({ ...base, invokeText: answersWith('不太好说，得再看看') })
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) return
+    expect(outcome.body).not.toHaveProperty('deepReview')
   })
 })
 
@@ -288,8 +333,8 @@ describe('空段不许把一条解读判死（2026-12-11）', () => {
     const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
-    // 只重问一次：五问 + 一次重问。
-    expect(invokeText).toHaveBeenCalledTimes(6)
+    // 只重问一次：五问正文 + 一次重问 + 一次转深评。
+    expect(invokeText).toHaveBeenCalledTimes(7)
     expect(outcome.paragraphs.summary).toContain('币安把比特币转入新钱包')
   })
 

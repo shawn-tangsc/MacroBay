@@ -30,6 +30,8 @@ export type NewsRoundQuestions = Readonly<{
   invalidation: string
   /** 第 4 问：谁会最关心（**开放回答**，用户 2026-12-09 改掉闭集）。 */
   audience: string
+  /** 第 6 问：要不要转深评（是/否 + ≤20 字理由；Chief 2026-12-12）。 */
+  deepReview: string
 }>
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -100,6 +102,17 @@ export function newsRoundQuestions(input: Readonly<{
       '**不要把短周期价格动量当依据**（8 小时/3 日收益那类）：那是行情面板的活，不是这条新闻的含义。',
       '另外给一句失效条件：什么事件或数据出现，这个判断就不成立（例如「ETF 净流转正」「监管排期确定」）。',
       '**失效条件要指向事件或数据，不要写「某某收益由正转负」这类纯价格阈值**。'
+    ].join('\n'),
+    // 转深评（Chief 2026-12-12）：四条判据写在题面里，代码只收「是/否 + 一句理由」，
+    // 判据本身不落成代码闸门（那是行为约束，不是结构）。
+    deepReview: [
+      '这条新闻值不值得转成深评（展开写一篇）？**只回「是」或「否」**；回「是」再补一句不超过 20 字的理由。',
+      '回「是」的条件，满足任意一条即可：',
+      '① 关键数字和我们给的读数对不上；',
+      '② 同一件事 24 小时内反复出现、越滚越大；',
+      '③ 新闻里有一处明显说不清（说法矛盾、金额前后不一致、当事方互相打脸）；',
+      '④ 读者看完会想继续追下去。',
+      '以上都不满足就回「否」，不要写理由。'
     ].join('\n'),
     // 开放题：不给编号、不给候选清单——一旦列清单，模型就会挑，反而丢了它自己的判断。
     // 但**必须是人群名称**（2026-12-09 用户截图：「关注巴西对冲基金流动性的」既断在「的」上、也不是一群人）。
@@ -215,6 +228,30 @@ export function audienceNeedsFollowUp(answer: string): boolean {
 export function parseAudienceAnswer(answer: string): string | undefined {
   const text = newsAudienceTextOf(answer)
   return text === undefined ? undefined : newsAudienceTextOf(text.replace(/[的\s]+$/u, ''))
+}
+
+/**
+ * 第 6 问：要不要转深评（Chief 2026-12-12）。
+ *
+ * 只认「是 / 否」两个字开头的回答：答是 → 带一句理由（剥引号与前后缀，超 20 字截断）；
+ * 答否 → **不带理由**；既不是是也不是否（说不清、答别的、回空）→ 返回 `undefined`，
+ * 由调用方让它**缺席**——不编理由，也不把没答当成「否」。
+ */
+export function parseDeepReviewAnswer(answer: string): Readonly<{ transfer: true; reason?: string } | { transfer: false }> | undefined {
+  const text = plainText(answer).replace(/\s+/gu, ' ').trim()
+  if (text.length === 0) return undefined
+  const yes = /^(?:转深评\s*[:：]?\s*)?(?:是|yes)(?![a-z])/iu.exec(text)
+  if (yes !== null) {
+    const rest = text.slice(yes[0].length)
+      .replace(/^[\s,，。:：;；、]+/u, '')
+      .replace(/^理由\s*[:：]\s*/u, '')
+      .replace(/[\s"'“”‘’「」『』]/gu, '')
+      .replace(/[。.]$/u, '')
+    return rest.length === 0 ? { transfer: true } : { transfer: true, reason: rest.slice(0, 20) }
+  }
+  const no = /^(?:转深评\s*[:：]?\s*)?(?:否|no)(?![a-z])/iu.exec(text)
+  if (no !== null) return { transfer: false }
+  return undefined
 }
 
 /** 第 3 问：一句失效条件；空回答就留空（由模板决定不显示），不判失败。 */

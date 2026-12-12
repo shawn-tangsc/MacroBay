@@ -4,10 +4,11 @@ import { newsAudienceTextOf } from '../../../contracts/newsAudience'
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { isMarketReading } from './analysisNewsReadingPredicate'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
+import { newsReadingLabelOf } from './newsReadingLabel'
 import { newsVerificationInstruction } from './newsInterpretationTools'
 import {
   assembleNewsInterpretation, audienceNeedsFollowUp, newsAudienceFollowUpQuestion, newsReadingOptions, newsReadingsProseOf, newsRoundQuestions,
-  parseAudienceAnswer, parseInvalidationAnswer, parseReadingAnswers
+  parseAudienceAnswer, parseDeepReviewAnswer, parseInvalidationAnswer, parseReadingAnswers
 } from './newsInterpretationRounds'
 
 /**
@@ -63,11 +64,16 @@ function userMessage(question: string): StructuredModelMessage {
   return { role: 'user', content: question }
 }
 
-/** 读数标签：编号映射要让人能核对，所以带指标名、值与时刻。 */
+/**
+ * 读数标签：编号映射要让人能核对，所以带**人话名**、值与时刻。
+ *
+ * 名字走 `newsReadingLabelOf`（与读数核对算子同一份）：题面给的英文指标 id 会让模型在正文里
+ * 自行翻译成中文，核对时两边名字对不上（2026-12-12：12 个数 11 个 unparsed）。
+ */
 function readingLabel(fact: AgentFact, index: number): string {
   const value = `${fact.value ?? ''}${fact.unit === null || fact.unit === undefined ? '' : ` ${fact.unit}`}`
   const when = typeof fact.observedAt === 'string' ? `，${fact.observedAt.slice(5, 16).replace('T', ' ')} UTC` : ''
-  return `${index + 1}. ${fact.subject ?? ''} ${fact.metric} ${value}${when}`.trim()
+  return `${index + 1}. ${newsReadingLabelOf(fact)} ${value}${when}`.trim()
 }
 
 export async function runNewsInterpretationRounds(input: Readonly<{
@@ -176,6 +182,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     if (audienceNeedsFollowUp(audienceAnswer)) {
       audienceAnswer = await ask(newsAudienceFollowUpQuestion, calls); calls += 1
     }
+    // 第 6 问（Chief 2026-12-12）：要不要转深评。答不成是/否就缺席，不编、不默认否。
+    const deepReviewAnswer = await ask(questions.deepReview, calls); calls += 1
     // 判断段引用了短周期动量只**记内部事件**，不拦稿、不改写（团队原则：内容不判失败）。
     if (!priceIsTheNews && /(?:8 ?小时|3 ?日|24 ?小时)/u.test(`${marketAnswer}${invalidationAnswer}`)) {
       console.log(JSON.stringify({ marker: 'MI_NEWS_JUDGEMENT_MOMENTUM_CITED', runId: input.runId }))
@@ -195,6 +203,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       .replace(/```[a-zA-Z]*/gu, ' ')
       .split('\n').map(line => line.trim()).filter(line => line.length > 0)[0] ?? ''
     const audienceText = parseAudienceAnswer(audienceAnswer)
+    const deepReview = parseDeepReviewAnswer(deepReviewAnswer)
 
     // 方向：沿用评分给出的极性（触发事实的 value 开头），拿不到就退 range——不编方向。
     const polarity = /^(bullish|bearish|neutral|mixed)\b/u.exec(String(triggerFact?.value ?? ''))?.[1]
@@ -268,7 +277,8 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       },
       // 恒为 []：缺口计算**尚未实现**（2026-12-12 用户拍定先不画这一块）。
       // 「空」表示没算，不是「确实没有缺口」；算出「缺哪个域/哪条读数」之后再填。
-      gaps: []
+      gaps: [],
+      ...(deepReview === undefined ? {} : { deepReview })
     }
     return {
       ok: true, paragraphs, body, calls,

@@ -46,6 +46,17 @@ export type NewsInterpretationInvalidation =
   | Readonly<{ refKind: 'fact'; factId: string }>
   | Readonly<{ refKind: 'instant'; at: string }>
 
+/**
+ * 要不要转深评（Chief 2026-12-12 派工；深评选题包的硬前置）。
+ *
+ * 模型只答是/否：答「是」时带一句 ≤20 字理由（超了在落库前截断），答「否」时不带理由；
+ * 答不成是/否（说不清、答别的）就**整个字段缺席**——不编理由、也不默认成「否」。
+ * 转不转、什么时候转由下游（深评选题包）定，这一格只记申猴自己的判断。
+ */
+export type NewsInterpretationDeepReview =
+  | Readonly<{ transfer: true; reason?: string }>
+  | Readonly<{ transfer: false }>
+
 export type NewsInterpretationGap = Readonly<{
   item: NewsInterpretationGapItem
   state: NewsInterpretationGapState
@@ -101,11 +112,13 @@ export type NewsInterpretationRecord = Readonly<{
    * 详情页这一块先不画，等快照能算出「缺哪个域、缺哪条读数」再接上。
    */
   gaps: readonly NewsInterpretationGap[]
+  /** 要不要转深评：缺席 = 这次没答成是/否（不编、不默认否）。 */
+  deepReview?: NewsInterpretationDeepReview
 }>
 
 /** 模型产出的结构化正文之外的部分：身份字段由写入侧补。 */
 export type NewsInterpretationBody = Pick<
-  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps'
+  NewsInterpretationRecord, 'analysisKind' | 'schemaVersion' | 'what' | 'reading' | 'outlook' | 'gaps' | 'deepReview'
 >
 
 /**

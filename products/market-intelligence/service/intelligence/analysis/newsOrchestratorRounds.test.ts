@@ -44,6 +44,7 @@ const answerFor = (question: string): string => {
   if (question.includes('印证')) return 'A：印证，价格没跟涨\nB：否证，ETF 还在净流出'
   if (question.includes('影响哪个资产')) return '影响现货与托管信心，经 ETF 净流传导。'
   if (question.includes('这个判断就不成立')) return '若 ETF 净流转正，这个判断不成立。'
+  if (question.includes('值不值得转成深评')) return '是：关键数字与我们读数对不上'
   return '做 ETH 合约的短线交易者'
 }
 
@@ -70,8 +71,8 @@ describe('编排器：新闻线走四轮问答', () => {
 
     await expect(orchestrator.run({ analysisRunId: run.id })).resolves.toEqual({ status: 'succeeded' })
 
-    // 一问一次：四问 = 四次纯文本调用；结构化调用一次都没发生。
-    expect(invokeText).toHaveBeenCalledTimes(5)
+    // 一问一次：五问正文 + 一问答「转深评」= 六次纯文本调用；结构化调用一次都没发生。
+    expect(invokeText).toHaveBeenCalledTimes(6)
     // 题面里不再要求任何 JSON 结构。
     for (const text of sent) {
       expect(text).not.toContain('字段结构')
@@ -85,6 +86,8 @@ describe('编排器：新闻线走四轮问答', () => {
     expect(String(conclusion.causalChain)).toContain('不成立')
     // 发布形状不变：不写预测、不挂组指针。
     expect(committed).toMatchObject({ predictions: [], recordGroupPointer: false })
+    // 转深评的判断随判读一起落库（深评选题包靠这一格）。
+    expect((summary.newsInterpretation as Record<string, unknown>).deepReview).toMatchObject({ transfer: true })
   })
 
   /**
@@ -119,14 +122,14 @@ describe('编排器：新闻线走四轮问答', () => {
       resetAnalysisDiagnosticLog()
     }
     // 五问 = 五行 io，序号连续，回填的是真实回答。
-    expect(begin).toHaveBeenCalledTimes(5)
-    expect(begin.mock.calls.map(call => (call[0] as { callIndex: number }).callIndex)).toEqual([1, 2, 3, 4, 5])
+    expect(begin).toHaveBeenCalledTimes(6)
+    expect(begin.mock.calls.map(call => (call[0] as { callIndex: number }).callIndex)).toEqual([1, 2, 3, 4, 5, 6])
     expect(begin.mock.calls[0]![0]).toMatchObject({ analysisRunId: run.id, callKind: 'dialogue' })
-    expect(complete).toHaveBeenCalledTimes(5)
+    expect(complete).toHaveBeenCalledTimes(6)
     expect(complete.mock.calls[0]![0]).toMatchObject({ outputStatus: 'answered', output: answerFor('发生了什么') })
     // 逐问日志：序号 + 提问字符数 + 回答字符数，走平台诊断口（app.log 只收这一路）。
     const rounds = sink.filter(entry => entry.event === 'news-round')
-    expect(rounds).toHaveLength(5)
+    expect(rounds).toHaveLength(6)
     const first = JSON.parse(String((rounds[0]!.fields as { line: string }).line)) as Record<string, unknown>
     expect(first.marker).toBe('MI_NEWS_ROUND')
     expect(first.q).toBe(1)

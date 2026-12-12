@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { checkNewsReadings } from './newsReadingCheck'
+import { newsReadingLabelOf } from './newsReadingLabel'
 
 /**
  * 读数核对算子（Chief 2026-12-12 派工，零模型调用）：
@@ -74,6 +75,11 @@ describe('读数核对：单位归一', () => {
     expect(result.checks[0]).toMatchObject({ metric: 'etf-net-flow-usd', verdict: 'match' })
   })
 
+  it('reads a bare 亿 as money when the snapshot reading is money', () => {
+    const result = run('稳定币 1 日变化 −1.78 亿。')
+    expect(result.checks[0]).toMatchObject({ metric: 'stablecoins-change-1d-usd', verdict: 'match' })
+  })
+
   it('matches bp against a snapshot carried in percent', () => {
     const result = run('BTC 永续 资金费率 9bp。')
     expect(result.checks[0]).toMatchObject({ metric: 'funding-rate-percent', verdict: 'match' })
@@ -92,6 +98,46 @@ describe('读数核对：同一个指标在两条主语上各有一份', () => {
     })
     expect(result.checks[0]).toMatchObject({ metric: 'open-interest-change-24h-pct', verdict: 'match' })
     expect(result.checks[0]!.snapshot?.value).toBe(1.34)
+  })
+})
+
+/**
+ * 题面给的名字就是核对用的名字（2026-12-12，Chief 派工的第二块）：
+ * 从前题面给英文指标 id，模型正文写自己的话，12 个数 11 个 unparsed。
+ * 现在题面给 `newsReadingLabelOf` 的人话名，正文把「变化」写成「减少」也能对上。
+ */
+describe('读数核对：题面给的名字与正文对得上', () => {
+  it('builds the same label the prompt hands the model', () => {
+    expect(newsReadingLabelOf({ subject: 'BTC', metric: 'open-interest-change-24h-pct' })).toBe('BTC 持仓 24 小时变化')
+    expect(newsReadingLabelOf({ subject: 'stablecoins', metric: 'change-1d-usd' })).toBe('稳定币 1 日变化')
+  })
+
+  it('resolves the reading the model rewrote in its own words', () => {
+    const outcome = checkNewsReadings({
+      claimText: 'TC 持仓量 24 小时减少 2.11%。',
+      readings: [{ metric: 'open-interest-change-24h-pct', subject: 'BTC', label: 'TC 持仓量 24 小时变化', value: -2.11, unit: 'percent', observedAt: '2026-12-12T05:15:00.000Z' }],
+      asOf: '2026-12-12T06:00:00.000Z'
+    })
+    expect(outcome.checks).toHaveLength(1)
+    expect(outcome.checks[0]).toMatchObject({ metric: 'open-interest-change-24h-pct', verdict: 'mismatch' })
+    expect(outcome.unparsed).toBe(0)
+  })
+})
+
+describe('读数核对：一个数只归给它自己那一段的读数名', () => {
+  it('does not attribute a later level to the change named before it', () => {
+    const result = checkNewsReadings({
+      claimText: '（稳定币总量 1 日变化 -1.92 亿）这只是 2805 亿存量的一部分。',
+      readings: [
+        { metric: 'stablecoins-change-1d-usd', subject: 'stablecoins', label: '稳定币总量 1 日变化', value: -192348106.46, unit: 'USD', observedAt: '2026-12-12T01:07:34.291Z' },
+        { metric: 'stablecoins-current-usd', subject: 'stablecoins', label: '稳定币总量 当前值', value: 280538322451.54, unit: 'USD', observedAt: '2026-12-12T01:07:34.291Z' }
+      ],
+      asOf: '2026-12-12T06:00:00.000Z'
+    })
+    // 存量那个数没挂在任何读数名下：如实进 unparsed，不硬塞给「1 日变化」。
+    expect(result.checks).toHaveLength(1)
+    expect(result.checks[0]).toMatchObject({ metric: 'stablecoins-change-1d-usd', verdict: 'match' })
+    expect(result.unparsed).toBe(1)
   })
 })
 
