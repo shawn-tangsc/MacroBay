@@ -99,6 +99,12 @@ export async function capturePostOutline(input: Readonly<{
   } catch {
     text = undefined
   }
+  // 自证入口（2026-12-12 用户问「数据为什么都没有」）：这一格要么有值、要么说清为什么空。
+  const empty = (reason: string): void => {
+    input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-empty', outcome: 'failed', reason })
+    console.warn(JSON.stringify({ marker: 'traces-empty', requestKey: input.requestKey, reason }))
+  }
+  if (input.board?.setVersionTraces === undefined) return empty('no-board')
   const parsed = text === undefined ? { chainSteps: null, beats: null, segments: null } : parseOutline(text)
   const card = text === undefined ? null : parseCardItems(text)
   if (card === null || card.material === null || card.question === null || card.moneyAnswer === null) {
@@ -108,6 +114,11 @@ export async function capturePostOutline(input: Readonly<{
     input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'chain-missing', outcome: 'failed' })
     console.warn(JSON.stringify({ marker: 'chain-missing', requestKey: input.requestKey }))
   }
+  const filledEarly = [
+    parsed.chainSteps, parsed.beats, parsed.segments, card?.material, card?.question,
+    card?.audience, card?.conduction, card?.readings, card?.moneyAnswer, card?.layout,
+    card?.candidates, card?.brief
+  ].filter((value) => value !== null && value !== undefined).length
   // 键要在：缺的那项写 null，不替它编。
   input.board?.setVersionTraces?.(input.requestKey, 1, {
     chainSteps: parsed.chainSteps, beats: parsed.beats, segments: parsed.segments,
@@ -120,6 +131,12 @@ export async function capturePostOutline(input: Readonly<{
     ...(card?.arguments == null ? {} : { arguments: card.arguments }),
     ...(card?.emotion == null ? {} : { emotion: card.emotion })
   })
+  // 空也要把 null 键写进去（「键要在」），但必须同时留一条 traces-empty 说明原因。
+  if (filledEarly === 0) { empty(text === undefined ? 'ask-failed-or-timeout' : 'parse-empty'); return }
+  input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-written', outcome: 'ok', keys: filledEarly,
+    chainSteps: parsed.chainSteps?.length ?? 0, readings: card?.readings?.length ?? 0, candidates: card?.candidates?.length ?? 0 })
+  console.warn(JSON.stringify({ marker: 'traces-written', requestKey: input.requestKey, keys: filledEarly,
+    chainSteps: parsed.chainSteps?.length ?? 0, readings: card?.readings?.length ?? 0 }))
 }
 
 /**

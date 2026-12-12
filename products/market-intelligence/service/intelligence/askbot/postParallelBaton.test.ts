@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  CANDIDATE_BOT, MACRO_BOT, QUOTE_BOT, buildParallelDispatchGoal, createStallNudge, dispatchParallel, parallelBatonNames, parseParallelNeeds
+  CANDIDATE_BOT, MACRO_BOT, QUOTE_BOT, buildParallelDispatchGoal, capturePostOutline, createStallNudge, dispatchParallel, parallelBatonNames, parseParallelNeeds
 } from './postParallelBaton'
 
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
@@ -71,5 +71,42 @@ describe('轮询空答兜底（2026-12-12 #S1ER：审不过后六轮 none，群�
     const fresh = createStallNudge({ requestKey: 'post-y', groupName: 'g', askOther: async () => { asks.push('again'); return { ok: true, text: '', status: 'ok' } }, logStep: () => undefined })
     await fresh('none'); await fresh('none'); await fresh('draft'); await fresh('none'); await fresh('none')
     expect(asks.filter((goal) => goal === 'again')).toHaveLength(0)
+  })
+})
+
+describe('留痕自证（2026-12-12：这一格要么有值、要么说清为什么空）', () => {
+  const spyBoard = () => {
+    const written: Array<Record<string, unknown>> = []
+    return { written, board: { setVersionTraces: (_postId: string, _v: number, traces: Record<string, unknown>) => { written.push(traces) } } }
+  }
+
+  it('没问出来 → traces-empty（带原因），不写库', async () => {
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(line) }) as never
+    try {
+      const { written, board } = spyBoard()
+      await capturePostOutline({ requestKey: 'post-x', askOutline: async () => undefined, board, log: () => undefined })
+      // 键要在：null 键照写；但日志必须说清为什么空。
+      expect(written).toHaveLength(1)
+      expect(written[0]!.chainSteps).toBeNull()
+      expect(warns.join('\n')).toContain('traces-empty')
+    } finally { console.warn = original }
+  })
+
+  it('问出来 → traces-written（带键数与六步条数），并写库', async () => {
+    const warns: string[] = []
+    const original = console.warn
+    console.warn = ((line: string) => { warns.push(line) }) as never
+    try {
+      const { written, board } = spyBoard()
+      const text = ['大纲：', '1 立卡：a', '2 事实：b', '3 断：c', '4 观点：d', '5 预判：e', '6 钩子：f',
+        '三拍：落=1 断=3 收=6', '五段：标题[0,2] 事实[3,9] 观点[10,20] 预判[21,30] 钩子[31,40]',
+        '开工卡：', '素材：标题｜来源｜正文', '问题：q', '钱怎么办：不动'].join('\n')
+      await capturePostOutline({ requestKey: 'post-y', askOutline: async () => text, board, log: () => undefined })
+      expect(written).toHaveLength(1)
+      expect(written[0]!.chainSteps).toHaveLength(6)
+      expect(warns.join('\n')).toContain('traces-written')
+    } finally { console.warn = original }
   })
 })
