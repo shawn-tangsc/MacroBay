@@ -98,7 +98,11 @@ export function OxDivisionBlock(props: OxDivisionBlockProps): ReactElement {
   const ordered = useMemo(() => [...members].sort(compareOxDivisionMembers), [members])
   const active = ordered.filter((member) => member.status !== 'archived')
   const archived = ordered.filter((member) => member.status === 'archived')
-  const workingCount = members.filter((member) => member.status === 'working').length
+  /**
+   * **在干几条 = 手上的活数**（用户 2026-12-13：成员只有两只，同一只可领多条）。
+   * 拿「状态是 working 的成员只数」当在干数，一只领三条只会显示 1。
+   */
+  const workingCount = active.reduce((total, member) => total + (member.activeTasks ?? []).length, 0)
   const shown = expanded ? active : active.slice(0, MAX_ROWS)
   const hidden = active.length - shown.length
 

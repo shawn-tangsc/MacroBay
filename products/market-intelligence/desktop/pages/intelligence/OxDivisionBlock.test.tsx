@@ -95,6 +95,16 @@ describe('情报页右列：丑牛事业部', () => {
     expect(failed.textContent).toContain('小弟 m-1')
   })
 
+  it('「在干几条」按手上的活数算：一只成员领 3 条 → 3 个在干（不是 1）', async () => {
+    const host = await render({ readMembers: async () => [
+      member('ox-role-ox-division-fetcher', { name: '铁角', duty: '铁角 · 取证', status: 'working',
+        activeTasks: ['a', 'b', 'c'] }),
+      member('ox-role-ox-division-checker', { name: '弯角', duty: '弯角 · 校验', status: 'idle' })
+    ] })
+    expect(host.textContent).toContain(t('pages.intelligence.portal.dashboard.workLog.hall.oxDivisionWorkingCount',
+      { count: 3 }))
+  })
+
   it('③ 归档收进「已归档 · N」默认收起，行还在（展开可见，不是删掉）', async () => {
     const view = await render({
       readMembers: async () => [
