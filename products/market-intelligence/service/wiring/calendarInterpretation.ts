@@ -13,7 +13,9 @@ import {
 } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { createWorkLogWritePoints, type WorkLogWritePoints } from '../intelligence/store/workLogWritePoints'
 import { createWorkLogStore } from '../intelligence/store/workLogStore'
-import { readCalendarInterpretation } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
+import {
+  readCalendarInterpretation, recordCalendarInterpretationDelivered
+} from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationStore'
 import {
   buildCalendarInterpretationRequest, renderCalendarInterpretationNotification
 } from '../intelligence/macro-calendar/calendarInterpretationPush'
@@ -55,7 +57,7 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
    */
   workLogWrites?: Pick<WorkLogWritePoints, 'interpretationRecorded'>
   /** 解读出稿推手机；不传＝这一路不推（测试与演示装配）。 */
-  submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
+  submitNotification?: (request: NotificationSubmitRequest) => Promise<Readonly<{ kind?: string }>>
   /** 高档自动补生成：没有作业运行时就不注册（测试与演示装配可以不排作业）。 */
   jobRuntime?: Parameters<typeof registerCalendarEventInterpretationBackfill>[0]
   readLocale?: () => Promise<'zh-CN' | 'en-US'>
@@ -97,9 +99,23 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
           ...(textOf('en-US') === undefined ? {} : { 'en-US': textOf('en-US')! })
         })
         if (content !== undefined) {
+          /**
+           * 推送被受理后把「客户收到的那一份原文」落到解读行（用户 2026-12-12）：
+           * 抽屉第一块读它，与手机**逐字一致**；推失败/没推过就什么都不写，那块整块不画。
+           */
           void Promise.resolve(deps.submitNotification(buildCalendarInterpretationRequest({
             eventKey: entry.eventKey, dataKey: entry.dataKey, content, occurredAt: entry.generatedAt
-          }))).catch((error: unknown) => {
+          }))).then((outcome) => {
+            if (outcome.kind !== 'accepted' && outcome.kind !== 'merged') return
+            for (const locale of ['zh-CN', 'en-US'] as const) {
+              const rendered = content[locale]
+              if (rendered === undefined) continue
+              recordCalendarInterpretationDelivered(deps.database, {
+                eventKey: entry.eventKey, dataKey: entry.dataKey, locale,
+                title: rendered.title, body: rendered.body
+              })
+            }
+          }).catch((error: unknown) => {
             deps.log?.('warn', 'MI_CALENDAR_INTERPRETATION_PUSH_FAILED', {
               eventKey: entry.eventKey, reason: error instanceof Error ? error.message : 'threw'
             })

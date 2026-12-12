@@ -155,7 +155,8 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     if (resolved === undefined) {
       const latest = readLatestCalendarInterpretation(deps.database, { eventKey: input.eventKey, locale: input.locale })
       if (latest?.state !== 'ready' || latest.text === undefined) return { state: 'absent' }
-      return { state: 'ready', text: latest.text, generatedAt: latest.generatedAt, evidenceScope: latest.evidenceScope }
+      return { state: 'ready', text: latest.text, generatedAt: latest.generatedAt, evidenceScope: latest.evidenceScope,
+        ...(latest.delivered === undefined ? {} : { delivered: latest.delivered }) }
     }
     // 没有实际值就不该有解读：这一段没有「这次偏了多少」可讲，调模型只会写出一段「尚未公布」。
     // 读者提前打开看到的是缺值三态（详情其余部分照旧），不是一段模型文字。
@@ -166,7 +167,8 @@ export function createMacroCalendarInterpretationService(deps: MacroCalendarInte
     })
     if (row === undefined) return { state: 'absent' }
     if (row.state === 'ready' && row.text !== undefined) {
-      return { state: 'ready', text: row.text, generatedAt: row.generatedAt, evidenceScope: row.evidenceScope }
+      return { state: 'ready', text: row.text, generatedAt: row.generatedAt, evidenceScope: row.evidenceScope,
+        ...(row.delivered === undefined ? {} : { delivered: row.delivered }) }
     }
     return { state: 'failed', failureCode: row.failureCode ?? 'provider-error' }
   }

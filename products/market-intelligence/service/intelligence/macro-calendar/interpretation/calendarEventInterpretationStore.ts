@@ -24,12 +24,18 @@ export type CalendarInterpretationRow = Readonly<{
   snapshotHash: string
   evidenceScope: readonly string[]
   failureCode?: CalendarInterpretationFailureCode
+  /**
+   * 推送给客户的那一份原文（标题 + 正文），推送成功那一刻落库（用户 2026-12-12）。
+   * 抽屉第一块读它：与手机**逐字一致**，不是抽屉自己拼的第二份。没推成/没推过就没有这个键。
+   */
+  delivered?: Readonly<{ title: string; body: string }>
 }>
 
 const table = 'mi_macro_calendar_event_interpretation'
 
 type Row = Readonly<{
   event_key: string; data_key: string; locale: string; state: string; text: string | null
+  delivered_json?: string | null
   model_ref: string | null; generated_at: string; snapshot_hash: string; evidence_scope_json: string
   failure_code: string | null
 }>
@@ -42,8 +48,34 @@ function toRecord(row: Row): CalendarInterpretationRow {
     ...(row.model_ref === null ? {} : { modelRef: row.model_ref }),
     generatedAt: row.generated_at, snapshotHash: row.snapshot_hash,
     evidenceScope: JSON.parse(row.evidence_scope_json) as string[],
-    ...(row.failure_code === null ? {} : { failureCode: row.failure_code as CalendarInterpretationFailureCode })
+    ...(row.failure_code === null ? {} : { failureCode: row.failure_code as CalendarInterpretationFailureCode }),
+    ...(row.delivered_json === null || row.delivered_json === undefined
+      ? {} : { delivered: parseDelivered(row.delivered_json) })
   }
+}
+
+/** 落库的那一份推送原文：形状不对就当没有（不拿半份充数）。 */
+function parseDelivered(raw: string): Readonly<{ title: string; body: string }> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object') return undefined
+    const { title, body } = parsed as { title?: unknown; body?: unknown }
+    if (typeof title !== 'string' || typeof body !== 'string') return undefined
+    return Object.freeze({ title, body })
+  } catch { return undefined }
+}
+
+/**
+ * **记下客户收到的那一份原文**（用户 2026-12-12）：推送被受理之后调用，写进这一行。
+ * 只更新（那一行必须已经是 ready）；行不在就什么都不做——不插新行、不造假。
+ */
+export function recordCalendarInterpretationDelivered(database: DatabaseSync, input: Readonly<{
+  eventKey: string; dataKey: string; locale: CalendarInterpretationLocale
+  title: string; body: string
+}>): void {
+  database.prepare(`update ${table} set delivered_json = ? where event_key = ? and data_key = ? and locale = ? and state = 'ready'`)
+    .run(JSON.stringify({ title: input.title, body: input.body }),
+      input.eventKey, input.dataKey, input.locale)
 }
 
 /** 这一份数据、这一种语言的那一行；没有就是没有（不拿别的 `data_key` 顶）。 */
@@ -51,7 +83,7 @@ export function readCalendarInterpretation(database: DatabaseSync, input: Readon
   eventKey: string; dataKey: string; locale: CalendarInterpretationLocale
 }>): CalendarInterpretationRow | undefined {
   const row = database.prepare(
-    `select event_key, data_key, locale, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code
+    `select event_key, data_key, locale, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code, delivered_json
        from ${table} where event_key = ? and data_key = ? and locale = ?`
   ).get(input.eventKey, input.dataKey, input.locale) as Row | undefined
   return row === undefined ? undefined : toRecord(row)
@@ -62,7 +94,7 @@ export function readLatestCalendarInterpretation(database: DatabaseSync, input: 
   eventKey: string; locale: CalendarInterpretationLocale
 }>): CalendarInterpretationRow | undefined {
   const row = database.prepare(
-    `select event_key, data_key, locale, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code
+    `select event_key, data_key, locale, state, text, model_ref, generated_at, snapshot_hash, evidence_scope_json, failure_code, delivered_json
        from ${table} where event_key = ? and locale = ? order by generated_at desc limit 1`
   ).get(input.eventKey, input.locale) as Row | undefined
   return row === undefined ? undefined : toRecord(row)

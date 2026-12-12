@@ -103,7 +103,12 @@ export type RequestTodayBackfillResult =
 
 /** 解读的四种读者可见状态：有正文 / 该档不生成 / 生成过但失败了 / 还没有（这一份数据没生成过）。 */
 export type MacroCalendarInterpretationView =
-  | Readonly<{ state: 'ready'; text: string; generatedAt: string; evidenceScope: readonly string[] }>
+  | Readonly<{ state: 'ready'; text: string; generatedAt: string; evidenceScope: readonly string[]
+    /**
+     * **推送给客户的那一份原文**（标题 + 正文，逐字）：抽屉第一块读它，不许自己从正文拼第二份。
+     * 没推成 / 没推过就没有这个键——那一块整块不画（不写「未推送」占位）。
+     */
+    delivered?: Readonly<{ title: string; body: string }> }>
   | Readonly<{ state: 'not-applicable' }>
   | Readonly<{ state: 'failed'; failureCode: string }>
   | Readonly<{ state: 'absent' }>

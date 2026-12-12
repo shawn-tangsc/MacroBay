@@ -4,7 +4,6 @@ import {
   buildCalendarInterpretationRequest, calendarInterpretationNotifTitle, renderCalendarInterpretationNotification,
   CALENDAR_INTERPRETATION_EVENT_ID
 } from './calendarInterpretationPush'
-import { calendarBroadcastInterpretationMaxChars } from './calendarReleaseBroadcast'
 
 /**
  * 解读出稿推手机（用户 2026-12-11）。四条判据：
@@ -35,12 +34,15 @@ describe('解读出稿的通知内容', () => {
     expect(content['en-US']).toBeUndefined()
   })
 
-  it('超长按播报同一上限截断，末尾留省略号（不改那个数即等价）', () => {
-    const long = '甲'.repeat(calendarBroadcastInterpretationMaxChars + 40)
+  it('**全文逐字**：300 字以上也照发全，不截断、不加省略号（用户 2026-12-12）', () => {
+    const long = '甲'.repeat(120 + 40)
     const content = renderCalendarInterpretationNotification({ eventName: 'CPI', 'zh-CN': long })!
     const body = content['zh-CN']!.body
-    expect(body.endsWith('…')).toBe(true)
-    expect(body).not.toContain('甲'.repeat(calendarBroadcastInterpretationMaxChars + 1))
+    expect(body.endsWith('…')).toBe(false)
+    expect(body).toContain(long)
+    // 首行仍是「事件名 · 期次」，正文在它下面。
+    expect(body.split('\n')[0]).toBe('CPI')
+    expect(body.split('\n')[1]).toBe(long)
   })
 })
 

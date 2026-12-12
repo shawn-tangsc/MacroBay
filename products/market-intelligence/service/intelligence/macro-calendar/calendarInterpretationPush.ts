@@ -1,7 +1,5 @@
 import type { NotificationContentByLanguage, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import { calendarBroadcastInterpretationMaxChars } from './calendarReleaseBroadcast'
-
 /**
  * 解读出稿推手机（用户 2026-12-11）。
  *
@@ -30,7 +28,8 @@ function reasonOf(language: 'zh-CN' | 'en-US'): string {
 }
 
 /**
- * 正文：`事件名 · 期次` 一行 + 解读首段（按播报同一上限截断，超长留 `…`）。
+ * 正文：`事件名 · 期次` 一行 + **解读全文逐字**（用户 2026-12-12：「你的分析应该有一篇完整的
+ * 推送到客户这里的内容」）。不再按 120 字截断——读者收到的就是那一篇。
  * 空正文返回 `undefined`——调用方据此**不提交**，不拿空串或占位顶上。
  */
 export function renderCalendarInterpretationNotification(input: Readonly<{
@@ -44,10 +43,8 @@ export function renderCalendarInterpretationNotification(input: Readonly<{
     if (text === undefined || text.trim() === '') return undefined
     const heading = [input.eventName ?? '', input.periodKey === undefined ? '' : `${input.periodKey} 期`]
       .filter((part) => part.trim() !== '').join(' · ')
-    const clipped = text.trim().length > calendarBroadcastInterpretationMaxChars
-      ? `${text.trim().slice(0, calendarBroadcastInterpretationMaxChars)}…`
-      : text.trim()
-    return heading === '' ? clipped : `${heading}\n${clipped}`
+    const full = text.trim()
+    return heading === '' ? full : `${heading}\n${full}`
   }
   const zh = line('zh-CN')
   const en = line('en-US')
