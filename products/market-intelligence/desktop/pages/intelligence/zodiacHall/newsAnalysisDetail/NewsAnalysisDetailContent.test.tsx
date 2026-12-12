@@ -23,7 +23,7 @@ const TEXT: NewsAnalysisDetailText = {
 const FULL: NewsAnalysisDetailData = {
   verdict: { line: '偏空 · 强度 3/5', sentence: '每周挖出的 BTC 全额卖出、持仓仍为零。' },
   object: { title: '「Bitdeer 本周卖出 249.8 BTC」', meta: '吴说 · 12-12 13:12 · 有正文', url: 'https://example.com/a' },
-  why: { reason: '直接影响 BTC 现货供给', strengthReason: '按周全额变现', audience: 'BTC 现货交易者' },
+  why: { strength: 3, strengthReason: '按周全额变现', audience: 'BTC 现货交易者' },
   whatText: 'Bitdeer 在周度更新中称本周挖出并卖出 249.8 BTC。',
   transmission: '每周固定投放 250 BTC 量级的卖压。',
   checks: [
@@ -96,5 +96,42 @@ describe('内容组件不认识任何入口壳（防止两套长出来）', () =
     for (const line of importLines) {
       for (const name of forbidden) expect(line, `内容组件不许 import ${name}`).not.toContain(name)
     }
+  })
+})
+
+describe('用户 2026-12-12 拍定的三条', () => {
+  it('缺口块先不画：即使传了 gaps，也不出「缺口」标题', () => {
+    const view = render({ ...FULL, gaps: ['资金费率：没取到'] })
+    expect(view.textContent).not.toContain('缺口')
+    expect(view.textContent).not.toContain('资金费率：没取到')
+  })
+
+  it('折叠里不写题面版本原编号（读者看不懂）', () => {
+    const view = render(FULL)
+    const text = view.querySelector('.zodiac-hall__na-meta-block')?.textContent ?? ''
+    expect(text).toContain('数据截止')
+    expect(text).not.toContain('news-analysis')
+    expect(text).not.toContain('v3')
+  })
+
+  it('为什么值得分析只有两行：强度+依据、给谁看；没有「理由」行', () => {
+    const view = render({ ...FULL, why: { strength: 3, strengthReason: '按周全额变现', audience: 'BTC 现货交易者' } })
+    const lines = [...view.querySelectorAll('.zodiac-hall__na-why-line')].map((node) => node.textContent)
+    expect(lines).toEqual(['强度依据 3/5 · 按周全额变现', '给谁看 BTC 现货交易者'])
+    expect(view.textContent).not.toContain('理由')
+  })
+})
+
+describe('内容只许从 registry 进（死壳已删，用户 2026-12-12）', () => {
+  const hallSource = readFileSync(join(__dirname, '..', 'ZodiacHall.tsx'), 'utf8')
+  const drawerSource = readFileSync(join(__dirname, '..', 'TaskDetailDrawer.tsx'), 'utf8')
+
+  it('殿页面不再有内联详情壳、也不 import 内容组件', () => {
+    expect(hallSource).not.toContain('ZodiacHallDetailShell')
+    expect(hallSource).not.toContain('newsAnalysisDetail')
+  })
+
+  it('页面级抽屉的内容只从 registry 取', () => {
+    expect(drawerSource).toContain('resolveZodiacHallDetailContent')
   })
 })

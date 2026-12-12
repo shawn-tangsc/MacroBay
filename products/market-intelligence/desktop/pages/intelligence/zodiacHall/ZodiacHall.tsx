@@ -15,10 +15,8 @@ import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
 import { broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
-import { HallUsageDetail, HallUsageLine } from './zodiacHallUsage'
-import { HallAnalysis } from './zodiacHallAnalysis'
+import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
-import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import './zodiacHallDetailDefaults'
 import { actorRingStyleOf } from './zodiacHallActorColors'
 import './zodiacHall.css'
@@ -150,54 +148,6 @@ const memberStatusKey = (status: OxDivisionMemberStatus): string =>
 
 const memberTone = (status: OxDivisionMemberStatus): 'ok' | 'info' | 'muted' | 'warn' =>
   status === 'working' ? 'info' : status === 'done' ? 'ok' : status === 'abandoned' ? 'warn' : 'muted'
-
-/**
- * 详情外壳（用户 2026-12-11）：一套壳共用——身份头（干支 · 模块 / 药丸 / 时刻）→ 状态链 → 正文 →
- * **内容槽** → 出处。壳里不出现任何具体模块的字段名；内容槽按 detailKindOf 分派，缺注册就空态。
- */
-function ZodiacHallDetailShell(input: Readonly<{
-  detail: WorkLogDetail
-  resolveText: ZodiacHallProps['resolveText']
-  timeOf: (iso: string) => string
-  onClose: () => void
-}>): ReactElement {
-  const set = input.resolveText
-  const detail = input.detail
-  const kind = detailKindOf(detail)
-  const content = resolveZodiacHallDetailContent(kind)
-  const latest = detail.items[detail.items.length - 1]
-  const role = agentRoles.find((entry) => entry.agentId === detail.items[0]?.actorKey)
-  const bodySentence = detail.body === undefined
-    ? (detail.bodyState === 'expired' ? set(HALL_TEXT_KEYS.bodyExpired)
-      : detail.bodyState === 'unknown' ? set(HALL_TEXT_KEYS.bodyUnknown)
-        : set(HALL_TEXT_KEYS.bodyUnsupported))
-    : (isInternalIdentifier(detail.body.text) ? '' : detail.body.text)
-  return (
-    <aside className="zodiac-hall__drawer" aria-label={set(HALL_TEXT_KEYS.title)}>
-      <div className="zodiac-hall__drawer-head">
-        <span>{role?.title ?? detail.items[0]?.actorKey ?? detail.workKey}</span>
-        {latest === undefined ? null : <StatusPill labelKey={statusKey(latest.status)} resolveText={set} tone={toneOf(latest.status)} />}
-        <span>{latest === undefined ? '' : input.timeOf(latest.occurredAt)}</span>
-        <IconButton ariaLabelKey={HALL_TEXT_KEYS.close} resolveText={set} icon={X} size="sm" onSelect={input.onClose} />
-      </div>
-      <ol className="zodiac-hall__versions">
-        {[...detail.items].reverse().map((item) => (
-          <li key={item.seq}>
-            <StatusPill labelKey={statusKey(item.status)} resolveText={set} tone={toneOf(item.status)} />
-            <span>{input.timeOf(item.occurredAt)}</span>
-          </li>
-        ))}
-      </ol>
-      <HallUsageDetail resolveText={set} tokens={latest?.tokens} />
-      <p className="zodiac-hall__drawer-body">{bodySentence}</p>
-      {content === undefined
-        ? <p className="zodiac-hall__fields-empty">{set(HALL_TEXT_KEYS.detailNoContent)}</p>
-        : content(detail, set)}
-      <HallAnalysis analysisBody={detail.analysisBody} alreadyShownBody={detail.body?.text} resolveText={set} />
-      <p className="zodiac-hall__drawer-source">{detail.workKey}{latest === undefined ? '' : ` · #${String(latest.seq)}`}</p>
-    </aside>
-  )
-}
 
 /** 内部标识（work_key / 规则码）：读者做不了任何事——列表与正文不显示；详情「出处」只给 workKey。 */
 function isInternalIdentifier(text: string): boolean {
@@ -372,7 +322,6 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
       {selectedActor === null ? null : (
         <p className="zodiac-hall__filter-hint">{set(HALL_TEXT_KEYS.filterOnly, { name: agentRoles.find((entry) => entry.agentId === selectedActor)?.zh ?? selectedActor })}</p>
       )}
-      {detail === null ? null : <ZodiacHallDetailShell detail={detail} onClose={props.onClose} resolveText={set} timeOf={props.timeOf} />}
       {feed.items.length === 0 ? (
         feed.status === 'error'
           ? <StateView

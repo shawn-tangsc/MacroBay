@@ -17,7 +17,6 @@ import type { WorkLogDetail, WorkLogListItem } from '../../../../service/intelli
 import { workLogText } from '../../../shared/i18n/text/pages/workLog'
 import { HALL_TEXT_KEYS, ZodiacHall } from './ZodiacHall'
 import { HALL_USAGE_KEYS, formatTokenCount, tokenTotal } from './zodiacHallUsage'
-import { HALL_ANALYSIS_KEYS } from './zodiacHallAnalysis'
 import { mergeWorkLogItems } from '../../../features/zodiac-hall/workLogFeed'
 
 /**
@@ -63,7 +62,7 @@ function render(feed: WorkLogFeedState, extra: Partial<Parameters<typeof ZodiacH
 describe('每个 hall 文案键中英都解析得出（A2 守卫）', () => {
   it('缺一条就会红——裸键已经坑过一次（整页空白）', () => {
     // 小弟的「最近一次动作」是存储那一侧给的键 + 参数（可见文案零字面量），一起守。
-    for (const key of [...Object.values(HALL_TEXT_KEYS), ...Object.values(HALL_USAGE_KEYS), ...Object.values(HALL_ANALYSIS_KEYS), ...Object.values(oxDivisionLastActionKeys)]) {
+    for (const key of [...Object.values(HALL_TEXT_KEYS), ...Object.values(HALL_USAGE_KEYS), ...Object.values(oxDivisionLastActionKeys)]) {
       expect(resolveProductTextKey('zh-CN', key), `中文缺键：${key}`).not.toBe('')
       expect(resolveProductTextKey('en-US', key), `英文缺键：${key}`).not.toBe('')
     }
@@ -471,38 +470,6 @@ describe('十二生肖殿视图（真文案）', () => {
 })
 
 
-describe('殿抽屉：解读那一行能读到正文', () => {
-  const item = (over: Partial<WorkLogListItem> = {}): WorkLogListItem => ({
-    seq: 1, workKey: 'interpretation:E.RELEASE.2026-M11', revision: 1, actorKey: 'zodiac-ox',
-    moduleId: 'market-intelligence', eventKind: 'ai-action', status: 'succeeded',
-    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.ox.aiAction', titleParams: {},
-    occurredAt: '2026-12-10T20:50:15.422Z', recordedAt: '2026-12-10T20:50:15.422Z',
-    bodyState: 'ok', detailRef: {}, ...over
-  } as WorkLogListItem)
-
-  const detailOf = (over: Partial<WorkLogDetail> = {}): WorkLogDetail => ({
-    workKey: 'interpretation:E.RELEASE.2026-M11', items: [item()], bodyState: 'ok', ...over
-  } as WorkLogDetail)
-
-  it('有正文 → 抽屉里画出来（57/70 字那段就是读者要看的）', () => {
-    const view = render(idle(), { detail: detailOf({ body: { text: '美国11月CPI季调后环比为-0.1%，与预期一致。' } }) })
-    expect(view.textContent).toContain('美国11月CPI季调后环比为-0.1%')
-  })
-
-  it('内容槽按类型分派：没注册的类型只显示空态，不硬套别的字段', () => {
-    const unregistered = { ...detailOf(), items: [{ ...detailOf().items[0]!, actorKey: 'test-unregistered' }] } as never
-    const view = render(idle(), { detail: unregistered })
-    expect(view.textContent).toContain('这类任务还没有详情内容')
-    expect(view.querySelector('.zodiac-hall__fields')).toBeNull()
-  })
-
-  it('没有正文 → 写一句人话（不印状态码、不画空段落）', () => {
-    const view = render(idle(), { detail: detailOf() })
-    const body = view.querySelector('.zodiac-hall__drawer-body')
-    expect(body?.textContent).toContain('这一块结构未知')
-    expect(view.textContent).not.toMatch(/\bexpired\b|\bunknown\b/)
-  })
-})
 
 describe('殿列表顺序：跨日期与组内都是最新在上（用户 2026-12-11）', () => {
   const entry = (over: Partial<WorkLogListItem>): WorkLogListItem => ({
@@ -650,115 +617,4 @@ describe('殿列表：一行一个运行，只读动作 / 对象 / 结果（用�
   })
 })
 
-describe('殿上的用量：行尾轻数字 + 详情四行（用户 2026-12-12）', () => {
-  const newsItem = (tokens?: WorkLogListItem['tokens']) => ({
-    seq: 12, workKey: 'run:usage-1', revision: 1, actorKey: 'zodiac-monkey' as const, moduleId: 'news-sentiment',
-    eventKind: 'ai-action' as const, status: 'succeeded' as const,
-    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.monkey.aiAction',
-    titleParams: { object: '参议院即将在停摆期限前数小时审议资金法案' },
-    summary: '中性 · 强度 3/5 · 政府资金延续至3月19日但未通过全面拨款法案',
-    occurredAt: '2026-12-12T06:00:00.000Z', recordedAt: '2026-12-12T06:00:00.000Z',
-    bodyState: 'ok' as const, detailRef: {}, ...(tokens === undefined ? {} : { tokens })
-  }) as WorkLogListItem
 
-  it('行尾：输入＋输出之和，按 k 保留一位小数', () => {
-    const view = render(idle({ items: [newsItem({ input: 10000, output: 2345, calls: 4 })] }))
-    expect(view.querySelector('.zodiac-hall__usage-line')?.textContent).toBe('12.3k tok')
-  })
-
-  it('行尾：没有用量就一个字符都不出现', () => {
-    const view = render(idle({ items: [newsItem()] }))
-    expect(view.querySelector('.zodiac-hall__usage-line')).toBeNull()
-  })
-
-  it('行尾：只有输入没有输出，不给半个和', () => {
-    const view = render(idle({ items: [newsItem({ input: 10000 })] }))
-    expect(view.querySelector('.zodiac-hall__usage-line')).toBeNull()
-  })
-
-  it('详情：输入 / 输出 / 调用 / 缓存命中四行', () => {
-    const view = render(idle(), { detail: { workKey: 'run:usage-1', items: [newsItem({ input: 10000, output: 2345, calls: 4, cached: 8000 })], bodyState: 'ok' } as never })
-    const usage = view.querySelector('.zodiac-hall__usage-detail')
-    expect(usage?.textContent).toContain('输入')
-    expect(usage?.textContent).toContain('10.0k tok')
-    expect(usage?.textContent).toContain('输出')
-    expect(usage?.textContent).toContain('2.3k tok')
-    expect(usage?.textContent).toContain('调用')
-    expect(usage?.textContent).toContain('4 次')
-    expect(usage?.textContent).toContain('缓存命中')
-  })
-
-  it('详情：缓存命中缺席就不画那一行', () => {
-    const view = render(idle(), { detail: { workKey: 'run:usage-1', items: [newsItem({ input: 900, output: 90, calls: 1 })], bodyState: 'ok' } as never })
-    expect(view.querySelector('.zodiac-hall__usage-detail')?.textContent).not.toContain('缓存命中')
-    expect(view.querySelector('.zodiac-hall__usage-detail')?.textContent).toContain('900 tok'
-    )
-  })
-
-  it('详情：没有用量就不出这一块（不写 0、不写未知）', () => {
-    const view = render(idle(), { detail: { workKey: 'run:usage-1', items: [newsItem()], bodyState: 'ok' } as never })
-    expect(view.querySelector('.zodiac-hall__usage-detail')).toBeNull()
-  })
-
-  it('数字格式只此一处：999 不用 k，1000 起一位小数', () => {
-    expect(formatTokenCount(999)).toBe('999')
-    expect(formatTokenCount(1000)).toBe('1.0k')
-    expect(formatTokenCount(12345)).toBe('12.3k')
-    expect(tokenTotal({ input: 1, output: 2 })).toBe(3)
-    expect(tokenTotal({ input: 1 })).toBeUndefined()
-  })
-})
-
-describe('殿详情：分析正文与触发来源（用户 2026-12-12）', () => {
-  const item = {
-    seq: 9, workKey: 'trigger:mi-ledger-cap-1', revision: 1, actorKey: 'zodiac-goat' as const, moduleId: 'capital',
-    eventKind: 'ai-action' as const, status: 'succeeded' as const,
-    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.goat.aiAction', titleParams: {},
-    summary: '资金面·平静 · 1 日 -1.9 亿（-0.07%）、7 日 +10.3 亿（+0.37%）',
-    occurredAt: '2026-12-12T00:07:00.000Z', recordedAt: '2026-12-12T00:07:00.000Z',
-    bodyState: 'ok' as const, detailRef: {}
-  } as WorkLogListItem
-  const detailWith = (analysisBody?: WorkLogDetail['analysisBody'], body?: { text: string }) => ({
-    workKey: 'trigger:mi-ledger-cap-1', items: [item], bodyState: 'ok',
-    ...(analysisBody === undefined ? {} : { analysisBody }),
-    ...(body === undefined ? {} : { body })
-  }) as WorkLogDetail
-
-  it('有正文：分析块出现，段落按给的顺序、空段跳过', () => {
-    const view = render(idle(), {
-      detail: detailWith({ paragraphs: ['稳定币总量 2,805.4 亿，24 小时只减少 1.9 亿，规模基本没动。', '   ', '7 日净流入 10.3 亿、30 日净流出 76.6 亿，长线仍是净流出。'] })
-    })
-    const block = view.querySelector('.zodiac-hall__analysis')
-    expect(block).not.toBeNull()
-    const paragraphs = [...block!.querySelectorAll('p')].map((node) => node.textContent)
-    expect(paragraphs).toHaveLength(2)
-    expect(paragraphs[0]).toContain('24 小时只减少 1.9 亿')
-    expect(paragraphs[1]).toContain('长线仍是净流出')
-  })
-
-  it('没有正文：整块不画（不留空标题）', () => {
-    const view = render(idle(), { detail: detailWith() })
-    expect(view.querySelector('.zodiac-hall__analysis')).toBeNull()
-  })
-
-  it('与上面已画过的正文重复的段落不再画第二遍', () => {
-    const shared = '稳定币总量 2,805.4 亿，24 小时只减少 1.9 亿，规模基本没动。'
-    const view = render(idle(), {
-      detail: detailWith({ paragraphs: [shared, '价格读数：BTC 24 小时 +0.78%。'] }, { text: shared })
-    })
-    const paragraphs = [...view.querySelectorAll('.zodiac-hall__analysis p')].map((node) => node.textContent)
-    expect(paragraphs).toEqual(['价格读数：BTC 24 小时 +0.78%。'])
-  })
-
-  it('触发来源：有人话就一行；没有就整行不出（不印内部 id）', () => {
-    const withTrigger = render(idle(), { detail: detailWith({ paragraphs: ['一段'], triggerReason: '稳定币日频数据到货' }) })
-    const line = withTrigger.querySelector('.zodiac-hall__trigger')
-    expect(line?.textContent).toContain('稳定币日频数据到货')
-    expect(line?.textContent).not.toContain('signal.')
-  })
-
-  it('触发来源缺席：整行不出', () => {
-    const view = render(idle(), { detail: detailWith({ paragraphs: ['一段'] }) })
-    expect(view.querySelector('.zodiac-hall__trigger')).toBeNull()
-  })
-})

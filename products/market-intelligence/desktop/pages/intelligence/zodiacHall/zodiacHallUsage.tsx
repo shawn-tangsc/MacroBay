@@ -42,36 +42,3 @@ export function HallUsageLine(props: Readonly<{ tokens?: WorkLogTokens; resolveT
     </span>
   )
 }
-
-/**
- * 详情明细：输入 / 输出 / 调用 / 缓存命中。缺哪一项就不画哪一行（缓存命中常常拿不到）。
- * 一项都没有就不出整块——不留空标题。
- */
-export function HallUsageDetail(props: Readonly<{ tokens?: WorkLogTokens; resolveText: Resolve }>): ReactElement | null {
-  const { tokens } = props
-  if (tokens === undefined) return null
-  const rows: Array<Readonly<{ key: string; value: string }>> = []
-  if (tokens.input !== undefined) {
-    rows.push({ key: HALL_USAGE_KEYS.input, value: props.resolveText(HALL_USAGE_KEYS.tokensValue, { value: formatTokenCount(tokens.input) }) })
-  }
-  if (tokens.output !== undefined) {
-    rows.push({ key: HALL_USAGE_KEYS.output, value: props.resolveText(HALL_USAGE_KEYS.tokensValue, { value: formatTokenCount(tokens.output) }) })
-  }
-  if (tokens.calls !== undefined) {
-    rows.push({ key: HALL_USAGE_KEYS.calls, value: props.resolveText(HALL_USAGE_KEYS.callsValue, { count: tokens.calls }) })
-  }
-  if (tokens.cached !== undefined) {
-    rows.push({ key: HALL_USAGE_KEYS.cached, value: props.resolveText(HALL_USAGE_KEYS.tokensValue, { value: formatTokenCount(tokens.cached) }) })
-  }
-  if (rows.length === 0) return null
-  return (
-    <dl className="zodiac-hall__fields zodiac-hall__usage-detail">
-      {rows.map((row) => (
-        <div key={row.key}>
-          <dt>{props.resolveText(row.key)}</dt>
-          <dd>{row.value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}

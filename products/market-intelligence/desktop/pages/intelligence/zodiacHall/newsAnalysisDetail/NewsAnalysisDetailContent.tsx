@@ -35,11 +35,13 @@ export type NewsAnalysisMeta = Readonly<{
 export type NewsAnalysisDetailData = Readonly<{
   verdict: Readonly<{ line: string; sentence?: string }>
   object: Readonly<{ title: string; meta?: string; url?: string }>
-  why?: Readonly<{ reason?: string; strengthReason?: string; audience?: string }>
+  /** 为什么值得分析：只两行（用户 2026-12-12）——「强度 N/5 · 依据 …」与「给 …」；理由行砍掉，怕与「这条新闻是什么」同义。 */
+  why?: Readonly<{ strength?: number; strengthReason?: string; audience?: string }>
   whatText?: string
   transmission?: string
   checks?: readonly NewsAnalysisCheck[]
   invalidationText?: string
+  /** 现在恒空（运行侧写死），块先不画；接上缺口计算再启用。 */
   gaps?: readonly string[]
   meta?: NewsAnalysisMeta
 }>
@@ -89,11 +91,15 @@ export function NewsAnalysisDetailContent(props: Readonly<{
       </section>
     )
 
-  const whyRows = [
-    data.why?.reason === undefined ? null : { label: text.whyReason, value: data.why.reason },
-    data.why?.strengthReason === undefined ? null : { label: text.whyStrength, value: data.why.strengthReason },
-    data.why?.audience === undefined ? null : { label: text.whyAudience, value: data.why.audience }
-  ].filter((row): row is Readonly<{ label: string; value: string }> => row !== null)
+  // 依据行：强度与依据必须同时有（只写「强度 3/5」等于把结论抄一遍）；audience 单独一行。
+  const whyLines: string[] = []
+  if (data.why?.strength !== undefined && data.why.strengthReason !== undefined) {
+    whyLines.push(data.why.strengthReason === '' ? '' : `${text.whyStrength} ${data.why.strength}/5 · ${data.why.strengthReason}`)
+  }
+  if (data.why?.audience !== undefined && data.why.audience !== '') {
+    whyLines.push(`${text.whyAudience} ${data.why.audience}`)
+  }
+  const why = whyLines.filter((line) => line !== '')
 
   const checks = (data.checks ?? []).filter((check) => check.effect !== 'unrelated')
   const supports = checks.filter((check) => check.effect === 'supports')
@@ -146,14 +152,10 @@ export function NewsAnalysisDetailContent(props: Readonly<{
         {data.object.meta === undefined ? null : <p className="zodiac-hall__na-meta">{data.object.meta}</p>}
       </section>
 
-      {whyRows.length === 0 ? null : (
+      {why.length === 0 ? null : (
         <section className="zodiac-hall__na-block">
           <h3 className="zodiac-hall__na-label">{text.why}</h3>
-          <dl className="zodiac-hall__na-why">
-            {whyRows.map((row) => (
-              <div className="zodiac-hall__na-why-row" key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>
-            ))}
-          </dl>
+          {why.map((line) => <p className="zodiac-hall__na-why-line" key={line}>{line}</p>)}
         </section>
       )}
 
@@ -171,12 +173,7 @@ export function NewsAnalysisDetailContent(props: Readonly<{
 
       {block(text.invalidation, data.invalidationText === undefined ? null : <p className="zodiac-hall__na-text">{data.invalidationText}</p>)}
 
-      {data.gaps === undefined || data.gaps.length === 0 ? null : (
-        <section className="zodiac-hall__na-block">
-          <h3 className="zodiac-hall__na-label">{text.gaps}</h3>
-          <ul className="zodiac-hall__na-gaps">{data.gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
-        </section>
-      )}
+      {/* 缺口块暂不画：运行侧现在恒 gaps: []，缺口计算未实现（用户 2026-12-12）；接上后再按原型补。 */}
 
       {metaRows.length === 0 ? null : (
         <section className="zodiac-hall__na-meta-block">
