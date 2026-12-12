@@ -329,6 +329,28 @@ describe('进行中也能看见（2026-12-13）', () => {
     expect(all).toContain('进行中')
   })
 
+  it('timeline 没有 who 的那一格什么都不画（不是破折号），有 who 时正常显示', () => {
+    const timelined = {
+      ...source,
+      post: { ...source.post, state: 'writing' },
+      attempts: [],
+      traces: {
+        timeline: [
+          { at: Date.UTC(2026, 11, 12, 17, 45), step: '开工', ms: 13000, outcome: 'ok' },
+          { at: Date.UTC(2026, 11, 12, 17, 45, 30), step: '等群里交稿', ms: 42000, outcome: 'ok', who: '巳蛇' }
+        ]
+      }
+    } as unknown as PostRunSource
+    const el = renderBody({ detail: detailOf('running'), source: timelined, demo: null, resolveText: t })
+    const rows = [...el.querySelectorAll('.tl2')]
+    expect(rows.length).toBe(2)
+    const whoCells = rows.map((row) => row.querySelector('.tl2__w')?.textContent ?? '')
+    expect(whoCells[0]).toBe('')
+    expect(whoCells[1]).toBe('巳蛇')
+    // 整行里也不能出现破折号占位（其余列可能各有 —，但 who 这一格必须是空）。
+    expect(rows[0]?.querySelector('.tl2__w')?.textContent).not.toBe('—')
+  })
+
   it('writing 且没有任何数据：说「还在跑」，不说「数据未上报」', () => {
     const bare = { ...writing([]), traces: {} } as unknown as PostRunSource
     const el = renderBody({ detail: detailOf('running'), source: bare, demo: null, resolveText: t })

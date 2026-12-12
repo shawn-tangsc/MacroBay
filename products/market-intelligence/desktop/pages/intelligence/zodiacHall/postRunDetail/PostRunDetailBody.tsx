@@ -231,7 +231,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
           {detail.timeline.map((row, index) => (
             <div className="tl2" key={`${row.at ?? 'none'}-${index}`}>
               <span className="tl2__t">{row.at === null ? '—' : timeOf(row.at)}</span>
-              <span className="tl2__w">{row.who === '' ? '—' : row.who}</span>
+              <span className="tl2__w">{row.who}</span>
               <span className="tl2__s">{row.what}</span>
               <span className="tl2__r">{row.result ?? '—'}</span>
               <span className="tl2__ms">{row.ms ?? '—'}</span>
