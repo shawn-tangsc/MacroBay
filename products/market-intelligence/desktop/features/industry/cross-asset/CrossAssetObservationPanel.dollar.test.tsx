@@ -58,6 +58,7 @@ describe('the dollar row on the market-status table', () => {
     const host = await render(snapshotOf([realReading()]))
     expect(dollarRow(host)?.dataset.connected).toBe('true')
     expect(host.querySelector('[data-asset-price="dxy"]')?.textContent).toBe('102.24')
+    // 读数新鲜（atMs = asOf）：四格照旧给数；这条用例要证的是「没有合成标签」。
     expect(host.querySelector('[data-asset-return="dxy:24h"]')?.textContent).toBe('+0.78%')
     // The one assertion this whole change exists for: no tag, no caveat, no "synthetic" wording.
     expect(tag(host)).toBeNull()
@@ -89,7 +90,10 @@ describe('the dollar row on the market-status table', () => {
     const older = { ...syntheticReading, atMs: asOfMs - 2 * 24 * 60 * 60_000 }
     const host = await render(snapshotOf([stale, older]))
     expect(host.querySelector('[data-asset-price="dxy"]')?.textContent).toBe('102.24')
-    expect(host.querySelector('[data-asset-return="dxy:24h"]')?.textContent).toBe('+0.78%')
+    // 六小时前（休市）的读数不许再当成 24h 现状：三格收成「—」（用户 2026-12-12）。
+    for (const window of ['15m', '1h', '24h'] as const) {
+      expect(host.querySelector(`[data-asset-return="dxy:${window}"]`)?.textContent, window).toBe(text.windowNoData)
+    }
     expect(tag(host)).toBeNull()
     expect(dollarRow(host)?.textContent).not.toContain(text.syntheticTag)
   })

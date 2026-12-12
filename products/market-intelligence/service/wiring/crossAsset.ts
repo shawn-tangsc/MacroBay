@@ -69,7 +69,7 @@ const RANGE_BREAK_OUTSIDE_KEY = 'market-state.range-break.outside'
 
 export function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
-  deps: Pick<ProductBootstrapDependencies, 'jobRuntime' | 'platformFetch' | 'getNetworkSettings'>
+  deps: Pick<ProductBootstrapDependencies, 'jobRuntime' | 'platformFetch' | 'getNetworkSettings' | 'log'>
   intelligenceModule: IntelligenceModule
   productDataDir: string
 }>): Readonly<{
@@ -97,7 +97,7 @@ export function wireCrossAsset(input: Readonly<{
     onError: (error, sourceId) => {
       // A code, a symbol and nothing else: the failure message names the source, never the URL the key
       // travelled in.
-      console.log(JSON.stringify({ marker: 'MI_CROSS_ASSET_INDEX_ERROR', sourceId, symbolCode: crossAssetPolicy.index.symbol, message: String(error).slice(0, 200) }))
+      input.deps.log?.('warn', 'MI_CROSS_ASSET_INDEX_ERROR', { sourceId, symbolCode: crossAssetPolicy.index.symbol, message: String(error).slice(0, 200) })
     },
     /**
      * 真实纳指这条腿被永久拒绝时也通知一次：它只在"指数休市/代理拿不到"时才接手，永远拒绝的话
@@ -120,10 +120,16 @@ export function wireCrossAsset(input: Readonly<{
       return configuration.enabled
     },
     // 失败留痕：连不上、续租失败、reconcile 抛错都要有一行，不许静默退回「没人看就停」。
+    /**
+     * 日志出口（Chief 2026-12-12）：**不许再用 console**——主进程的 stdout 不进 `app.log`，
+     * 于是停摆探针、看门狗、连不上一行都看不到（真机 7 小时停采，日志 0 条就是这么来的）。
+     * 统一走产品日志（`deps.log` → 平台 appLog），marker 作为 event，其余字段随行落盘。
+     */
     log: (line) => {
-      const payload = { marker: 'MI_CROSS_ASSET_RUNTIME', level: line.level, message: line.message, ...(line.metadata ?? {}) }
-      if (line.level === 'warn') console.warn(JSON.stringify(payload))
-      else console.log(JSON.stringify(payload))
+      const fields: Record<string, unknown> = { message: line.message, ...(line.metadata ?? {}) }
+      const marker = typeof fields.marker === 'string' && fields.marker !== '' ? fields.marker : 'MI_CROSS_ASSET_RUNTIME'
+      delete fields.marker
+      input.deps.log?.(line.level, marker, fields)
     },
     createStream: onState => {
       if (!input.deps.getNetworkSettings) throw new Error('dependency-unavailable')

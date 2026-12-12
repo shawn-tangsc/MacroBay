@@ -236,12 +236,13 @@ describe('cross-asset Nasdaq 100 row, as rendered', () => {
       expect(page.host.querySelector('[data-index-proxy="true"]')).toBeNull()
       // The last closed bar is still the row's value.
       expect(page.host.querySelector('[data-asset-price="index"]')?.textContent).toBe('25077.00')
-      // 收盘后分析瞬时那一桶没有收盘：窗口**回退到库里最近一根完整的桶**，短窗口照常有数；
-      // 只有回看端真的没有收盘对的 24h/7d 仍是 `—`，并且那句说明与「本次还没落库」不同。
-      for (const window of ['15m', '1h'] as const) {
-        expect(cell(page.host, window).textContent, window).toMatch(/[0-9]/)
+      // 休市后（最后读数比这条腿的节律旧很多）：15m/1h/24h 一律 `—`，不拿旧 K 算出来的涨跌当现状
+      // （用户 2026-12-12）。「最新」格仍保留最后一根收盘价，休市标签照旧。
+      for (const window of ['15m', '1h', '24h'] as const) {
+        expect(cell(page.host, window).textContent, window).toBe(text.windowNoData)
+        expect(cell(page.host, window).getAttribute('data-window-reason'), window).toBe('stale')
       }
-      for (const window of ['24h', '7d'] as const) {
+      for (const window of ['7d'] as const) {
         expect(cell(page.host, window).textContent, window).toBe(text.windowNoData)
         expect(cell(page.host, window).getAttribute('data-window-reason'), window).toBe('missing')
         expect(cell(page.host, window).getAttribute('aria-label'), window).toBe(text.windowNoPair)

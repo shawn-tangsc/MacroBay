@@ -7,6 +7,8 @@ import type { productText } from '../../../shared/i18n/productText'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { crossAssetRowSources, type CrossAssetRowSourceId } from './crossAssetRowSource'
 import { crossAssetSignedValue } from './crossAssetFormat'
+import { freshWindowMetrics } from './crossAssetWindowStaleness'
+import { crossAssetPolicy } from '../../../../service/intelligence/cross-asset/crossAssetPolicy'
 import { crossAssetTextKeys } from './crossAssetTextKeys'
 import { LoadingState } from '@platform/ui/components/loading'
 import { IconButton } from '@platform/ui/components/icon-button'
@@ -121,17 +123,26 @@ export function levelText(reading: MacroMarketSnapshotReading | undefined): stri
   return reading && Number.isFinite(reading.level) ? reading.level.toFixed(2) : '—'
 }
 export function assetMetrics(snapshot: CrossAssetSnapshot | undefined, asset: CrossAssetId): RowMetrics | undefined {
-  return snapshot && crossAssetWindowReturns({ range: snapshot.range, curves: snapshot.curves[asset], closedReturns: snapshot.closedReturns[asset] })
+  if (!snapshot) return undefined
+  const metrics = crossAssetWindowReturns({ range: snapshot.range, curves: snapshot.curves[asset], closedReturns: snapshot.closedReturns[asset] })
+  // 休市/停更时把该腿那几格收成 `—`（用户 2026-12-12）：判据在 freshWindowMetrics 一处。
+  const lastClosedMs = snapshot.lastClosed?.[asset] === null || snapshot.lastClosed?.[asset] === undefined
+    ? undefined
+    : Date.parse((snapshot.lastClosed[asset] as { at: string }).at)
+  const nowMs = Number.isFinite(Date.parse(snapshot.analysisEnd)) ? Date.parse(snapshot.analysisEnd) : undefined
+  return freshWindowMetrics(metrics, Number.isFinite(lastClosedMs) ? lastClosedMs : undefined, nowMs, crossAssetPolicy.intervalMs)
 }
 /** Windows the series could not answer stay `unavailable`, so the cell prints 无数据 rather than 0. */
-export function macroMetrics(reading: MacroMarketSnapshotReading | undefined): RowMetrics | undefined {
+export function macroMetrics(reading: MacroMarketSnapshotReading | undefined, asOfMs?: number): RowMetrics | undefined {
   if (!reading) return undefined
   const metrics = {} as Record<CrossAssetWindow, CrossAssetMetric>
   for (const window of crossAssetWindows) {
     const percent = reading.returns[window]
     metrics[window] = percent === undefined ? { state: 'unavailable', reason: 'missing' } : { state: 'available', value: percent }
   }
-  return Object.freeze(metrics)
+  // 美元/黄金休市后，旧读数算出来的 15m/1h/24h 不再冒充现状（同一条判据）。
+  // 宏观两条腿是 15 分钟一拍：两拍没更新才算停更。
+  return freshWindowMetrics(Object.freeze(metrics), Number.isFinite(reading.atMs) ? reading.atMs : undefined, asOfMs, 900_000)
 }
 export function WindowCells({ id, metrics, text }: { id: string; metrics?: RowMetrics; text: Text }): React.ReactElement {
   const resolveText = useProductTextKey()
@@ -294,7 +305,7 @@ export function MacroStatusRow({ id, reading, text, formatTime, asOfMs }: {
       {live && live.state !== 'live' ? <LiveBadge state={live.state} tick={live} formatTime={formatTime} text={text} /> : null}
     </th>
     <td data-asset-price={id}>{live ? livePriceText(live.price) : levelText(reading)}</td>
-    <WindowCells id={id} metrics={macroMetrics(reading)} text={text} />
+    <WindowCells id={id} metrics={macroMetrics(reading, asOfMs)} text={text} />
   </tr>
 }
 
