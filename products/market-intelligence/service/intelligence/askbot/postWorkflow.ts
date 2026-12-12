@@ -347,7 +347,6 @@ export function createPostWorkflow(input: Readonly<{
       else {
         groupName = parsed; groupNameForCleanup = parsed
         if (groupPlan.legacySkipped) input.board?.setGroupName?.(context.requestKey, parsed) // 换名写老 post 行（新单的行由发布工具建）
-        // 公告由建群的人顺手设（用户 2026-12-12）：工作流不再单独设、不再回读，只解析建群那一行。
         const noticeStatus = createdGroup.notice
         if (noticeStatus?.status === 'fail') noticeFailure = noticeStatus.reason ?? 'not-acknowledged'
         // setup-only＝设了但读不回来：按已设上处理，只留证据。
@@ -420,14 +419,15 @@ export function createPostWorkflow(input: Readonly<{
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
+      // 自发布这条路也要问大纲＋开工卡：它在这里 return，走不到末尾那段。
+      await capturePostOutline({ requestKey: context.requestKey, askOutline: () => ask('大纲', outlineQuestion()), ...(input.board === undefined ? {} : { board: input.board }), log })
       input.board?.setVersionTraces?.(context.requestKey, 1, {
         ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
         groupReview: fetched.review, ...fetched.cardTraces
       })
       writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at, step: 'final' })
-      logCost()
-      stopWatchdog()
+      logCost(); stopWatchdog()
       return
     }
     if (selfPublish && fetched.published !== true) {

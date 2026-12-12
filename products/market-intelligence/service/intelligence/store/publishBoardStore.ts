@@ -338,8 +338,12 @@ export function createPublishBoardStore(database: DatabaseSync, now: () => numbe
       let positions: Record<string, unknown> = {}
       try { positions = JSON.parse(String(row.segment_positions_json ?? '{}')) as Record<string, unknown> } catch { positions = {} }
       for (const [key, value] of Object.entries(traces)) positions[key] = value
-      database.prepare('update publish_post_version set segment_positions_json = ? where post_id = ? and version = ?')
+      const updated = database.prepare('update publish_post_version set segment_positions_json = ? where post_id = ? and version = ?')
         .run(JSON.stringify(positions), postId, version)
+      // UPDATE 0 行＝这一版还没建出来：留痕写了个寂寞，必须留证据（2026-12-12 S1ER traces 全空）。
+      if (Number(updated.changes ?? 0) === 0) {
+        console.warn(JSON.stringify({ marker: 'publish-board-traces-row-missing', postId, version }))
+      }
     },
 
     getVersionTraces(postId, version) {
