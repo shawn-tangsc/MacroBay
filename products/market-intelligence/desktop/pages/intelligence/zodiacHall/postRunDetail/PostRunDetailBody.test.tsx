@@ -145,11 +145,13 @@ describe('发稿单抽屉内容：数据', () => {
 })
 
 describe('发稿单抽屉内容：版式', () => {
-  it('演示态：标出「演示数据」，四态可切，成功态没有第五组', () => {
+  it('演示态：屏幕上不显示任何演示提示，也不重复头像＋名字（2026-12-12 用户）', () => {
     const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
-    expect(el.querySelector('.post-run__demo')?.textContent).toBe('演示数据')
-    // 演示态切换不许出现在内容区（2026-12-12 用户）：内容区只有那一行标注。
+    expect(el.textContent ?? '').not.toContain('演示数据')
     expect(el.querySelectorAll('.post-run__demo-pick').length).toBe(0)
+    expect(el.querySelector('.post-run__byline-name')).toBeNull()
+    expect(el.querySelector('.post-run__avatar')).toBeNull()
+    expect(el.querySelector('.post-run__send')).not.toBeNull()
     expect(el.querySelector('.post-run__post-title')?.textContent).toBe('银行宕机那天，钱没跑')
     expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿成功')
     expect(el.querySelectorAll('.post-run__tl-row').length).toBe(6)

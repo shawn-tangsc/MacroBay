@@ -20,7 +20,7 @@ import { Row, SubRow, Unrecorded } from './postRunRows'
  * 这里只画这一单的内容——正文、状态条、时间线、四个分组、两种「未记录」。
  *
  * 数据自己取（不在殿的容器里加状态）：`askbot:<requestKey>` 才读帖子库，读不到与没有分开画。
- * 演示数据只在开发构建里、且明确标「演示数据」——生产里一个字节都不会出现。
+ * 演示数据只在开发构建里（开关决定）；屏幕上**不显示任何演示提示**（用户 2026-12-12），生产里一个字节都不会出现。
  */
 type Resolve = (key: string, params?: Record<string, string | number>) => string
 
@@ -78,7 +78,6 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
 
   return (
     <div className="post-run" data-demo={demo === null ? 'false' : 'true'}>
-      {demo === null ? null : <p className="post-run__demo">{text(POST_RUN_TEXT.demo)}</p>}
 
       {/* 读不到 = 整块错误态＋重试（不是逐字段画「未记录」：那是「确实没有」的语言）。 */}
       {sourceState === 'unavailable' ? (
@@ -101,6 +100,7 @@ export function PostRunDetailBody(props: PostRunBodyProps): ReactElement {
             atIso: at.state === 'recorded' ? at.value : null,
             retry: retry.state === 'recorded' ? retry.value : null
           }}
+          showIdentity={false}
           resolveText={text}
           timeOf={timeOf}
         />

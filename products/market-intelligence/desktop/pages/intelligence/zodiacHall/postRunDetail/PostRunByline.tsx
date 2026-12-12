@@ -38,7 +38,12 @@ export type PostRunBylineProps = Readonly<{
   /** 这一单还在跑：投递还没走到，按钮禁用并说明「还没走到投递」。 */
   running: boolean
   deliver: Readonly<{ channel: string | null; atIso: string | null; retry: number | null }>
-  /** 抽屉壳已经有头像时传 false：同一屏两个头像＝重复画（界面设计 2026-12-12 裁定）。 */
+  /**
+   * 头像＋名字那一行画不画（默认画，符合原型）。殿行已经显示是谁时传 false：
+   * 用户 2026-12-12 明确「内容区不要头像＋名字」，只留右上两颗动作。
+   */
+  showIdentity?: boolean
+  /** 兼容旧调用：`showAvatar === false` 等同不画身份行。 */
   showAvatar?: boolean
   resolveText: Resolve
   timeOf: (iso: string) => string
@@ -106,10 +111,16 @@ export function PostRunByline(props: PostRunBylineProps): ReactElement {
 
   return (
     <div className="post-run__byline">
-      {props.showAvatar !== false && publisher.avatar !== undefined
-        ? <img className="post-run__avatar" src={publisher.avatar} alt="" width={22} height={22} />
-        : null}
-      <span className="post-run__byline-name">{publisher.name}</span>
+      {props.showIdentity === false || props.showAvatar === false
+        ? null
+        : (
+          <>
+            {publisher.avatar === undefined
+              ? null
+              : <img className="post-run__avatar" src={publisher.avatar} alt="" width={22} height={22} />}
+            <span className="post-run__byline-name">{publisher.name}</span>
+          </>
+        )}
       <span className="post-run__byline-actions">
         <IconButton
           icon={Copy}
