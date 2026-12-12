@@ -114,7 +114,7 @@ export function createNewsSentimentScoringService(deps: {
         // 「合并算不算收到」只有一个地方决定（`newsSentimentAlertOutlet` 的 `ledgerWriteOf`）。
         deliver: async (alert): Promise<NewsSentimentAlertDeliverResult> => {
           const request = buildSentimentAlertRequest(alert)
-          // 正文三段不齐（缺来源名 / 原文地址）就不提交。这不是「推过了」，是这次发不出去。
+          // 正文三段不齐（缺来源名 / 原文地址）就不提交：这不是「推过了」，是这次发不出去。
           if (!request) return { kind: 'not-delivered', reasonCode: 'alert-payload-incomplete' }
           const outcome = await deps.notificationDelivery!.submit({
             eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sentimentAlert,
@@ -140,6 +140,9 @@ export function createNewsSentimentScoringService(deps: {
               return { kind: 'collapsed' }
             case 'delegated':
               return { kind: 'delegated' }
+            default:
+              // 契约之外的 kind：按「没送到读者手里」记，可重试、不记成推过了。缺这支编译不过。
+              return { kind: 'not-delivered', reasonCode: 'submit-unknown-outcome' }
           }
         },
         now: deps.now,
