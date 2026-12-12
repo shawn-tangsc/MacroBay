@@ -39,8 +39,8 @@ export function AnalysisDrawerHeaderActions({ timeline, text, onOpenFailures, on
     />
     {/* 测试群能力（用户 2026-12-12）：紧跟「立即分析」，点了跑真实链路，结果写在自己右边。 */}
     <HallGroupSelfTestButton
-      label={resolveProductKey('pages.intelligence.portal.dashboard.workLog.analysisTimeline.groupSelfTest')}
-      runningLabel={resolveProductKey('pages.intelligence.portal.dashboard.workLog.analysisTimeline.groupSelfTestRunning')}
+      label={resolveProductKey('pages.intelligence.portal.analysisTimeline.groupSelfTest')}
+      runningLabel={resolveProductKey('pages.intelligence.portal.analysisTimeline.groupSelfTestRunning')}
     />
     <Button onClick={onOpenFailures} size="small" type="text">{text.failureList}</Button>
     <IconButton
