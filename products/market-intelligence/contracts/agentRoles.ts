@@ -97,8 +97,9 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '09ad8219',
-  previous: Object.freeze({ version: 30, digest: '9f37b416' })
+  digest: '63cf8e2b',
+  // 31 那一版：加「审不过不许发」进巳蛇 persona（digest 09ad8219）；32 是银鳞那笔。
+  previous: Object.freeze({ version: 31, digest: '09ad8219' })
 })
 
 export type AgentRole = Readonly<{
