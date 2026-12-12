@@ -6,6 +6,7 @@ import type { WorkLogDetail } from '../../../../service/intelligence/store/workL
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import { actorColorOf, actorRingStyleOf } from './zodiacHallActorColors'
 import { cardHeadAndSubjectOf } from './zodiacHallCardLines'
+import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import { HALL_TEXT_KEYS } from './ZodiacHall'
 import './taskDetailDrawer.css'
 
@@ -50,6 +51,14 @@ export function TaskDetailDrawer(props: Readonly<{
 
   if (detail === null || item === undefined) return null
 
+  /**
+   * 内容由模块注册（`zodiacHallDetailRegistry`）：有注册就渲染那一块，没有就空着。
+   * 壳不认识具体字段——字段口径归各模块，壳只给位置。
+   */
+  const renderer = resolveZodiacHallDetailContent(detailKindOf(detail))
+  const content = renderer === undefined
+    ? null
+    : renderer(detail, (key, params) => resolveText(key, params as Record<string, string> | undefined))
   const ring = actorRingStyleOf({ actorKey: item.actorKey, enabled: true })
   /**
    * 挂载点：和殿同一个容器（`__panes`），不挂 body。
@@ -81,8 +90,10 @@ export function TaskDetailDrawer(props: Readonly<{
           </svg>
         </button>
       </header>
-      {/* 内容槽：模块注册后在这里渲染；没有注册就什么都不画。 */}
-      <div className="zodiac-task-detail__body" data-detail-slot="content" />
+      {/* 内容槽：模块注册后在这里渲染；没有注册就什么都不画（不写占位字）。 */}
+      <div className="zodiac-task-detail__body" data-detail-slot="content">
+        {content}
+      </div>
     </aside>,
     host as Element
   )

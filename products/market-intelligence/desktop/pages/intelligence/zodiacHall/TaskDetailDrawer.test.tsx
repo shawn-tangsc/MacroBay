@@ -62,8 +62,8 @@ describe('详情抽屉骨架', () => {
     expect(slot).not.toBeNull()
     // 内容槽里一个字都没有（不写「暂无内容」「请更新应用」）。
     expect((slot!.textContent ?? '').trim()).toBe('')
-    // 状态链、正文、记录内容、出处这些都不该出现。
-    expect(dialog!.querySelector('.zodiac-hall__fields')).toBeNull()
+    // 壳自己不认识任何字段：内容全由模块注册（这一类默认注册器只出字段区，字段为空）。
+    expect((slot!.querySelector('.zodiac-hall__fields')?.textContent ?? '').trim()).toBe('')
   })
 
   it('关闭：点 ✓ 与按 Esc 都会回调', () => {
