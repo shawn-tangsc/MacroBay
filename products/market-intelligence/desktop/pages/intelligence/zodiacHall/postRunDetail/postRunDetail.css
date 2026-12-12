@@ -336,3 +336,11 @@
 .post-run__sub {
   padding: 0;
 }
+
+/* 折叠体不自滚（用户 2026-12-12 按原型破例一次）：
+   平台组件给 body 挂了内联 max-height（默认 320），原型 .fold__body 不自滚——
+   用 !important 压过内联值，登记「组件表达不了：本屏折叠体不自滚」。 */
+.post-run .collapsible-group__body {
+  max-height: none !important;
+  overflow: visible;
+}
