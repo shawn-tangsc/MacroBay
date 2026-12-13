@@ -6,7 +6,7 @@ import { capitalLeadGroupsOf, leadWindowDays, type CapitalLeadGroups, type LeadI
 
 /** 这四题是卡上那一块要的；TGA 还没接入，连请求都不发（未接入 ≠ 没读到）。 */
 /** 序列键 vs 模型行键：日元那条读口叫 `usd-jpy-official`（盘中 15 分钟 bar 用 `usd-jpy`）。 */
-const leadSeries = [['credit-spread-hy', 'credit-spread-hy'], ['credit-spread-ig', 'credit-spread-ig'], ['reverse-repo', 'reverse-repo'], ['usd-jpy-official', 'usd-jpy']] as const
+export const leadSeries = [['credit-spread-hy', 'credit-spread-hy'], ['credit-spread-ig', 'credit-spread-ig'], ['reverse-repo', 'reverse-repo'], ['usd-jpy-official', 'usd-jpy']] as const
 
 /**
  * 「外部资金条件」的取数（用户 2026-12-13 方案 C）：四条日频序列各取 90 天。

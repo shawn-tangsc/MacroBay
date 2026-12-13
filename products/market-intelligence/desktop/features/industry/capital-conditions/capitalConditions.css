@@ -123,7 +123,7 @@
 }
 .mi-capital-conditions__lead-chart-tick[data-tick='top'] { left: 0; top: 0; }
 .mi-capital-conditions__lead-chart-tick[data-tick='bottom'] { left: 0; bottom: 18px; }
-.mi-capital-conditions__lead-chart-date[data-date='first'] { left: 0; bottom: 0; }
+.mi-capital-conditions__lead-chart-date[data-date='first'] { left: var(--mi-dashboard-etf-flow-axis-width, 42px); bottom: 0; }
 .mi-capital-conditions__lead-chart-date[data-date='last'] { right: 0; bottom: 0; }
 
 /* 一行读数：标签 · 值 · 较上次 · 截至。 */
