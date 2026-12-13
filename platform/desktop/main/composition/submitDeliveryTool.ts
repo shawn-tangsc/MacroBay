@@ -1,0 +1,217 @@
+/**
+ * Owner: platform/desktop/main/composition。
+ *
+ * `submit_delivery`：一条帖子单里**每棒交付的唯一提交通道**（用户 2026-12-14：
+ * 「不能时候自己去聊天记录里面找啊」「也可以多次提交多次覆盖」）。
+ *
+ * ## 为什么要有它
+ *
+ * 原来一棒交了什么，是从群里那段话认出来的（先认首行标记，认不到按 actor 顺序猜）。猜错的表现
+ * 就是选观点记成初判、正文永远等不到、整单不收口。现在由角色**显式提交**：单号、哪一步、原文、
+ * 结构化字段，提交那一刻写下；群消息只留给人看和叫下一棒。
+ *
+ * ## 四条边界
+ * ```
+ * ① 只有这一条通道：写进运行时的提交台账（bypassEmbedGroupTaskSubmissions），不直接写库；
+ *    记录仍由运行时每轮按同一份台账写一版，界面/殿/推送读同一份。
+ * ② 可覆盖、必留历史：同一步能交多次（改稿、退回重交），当前版取最后一次，前面每条都留着。
+ * ③ 只挡逐字相同的重试（already-submitted），别的一律接受。
+ * ④ 乱序拒绝（step-not-expected）：只有当前该交的那一步能写，不许抢着占位。
+ * ```
+ * 「谁交的」取该步应交付的人：MCP 工具没有调用者身份（与发布工具同一个限制），不编第三方。
+ */
+import type { McpServerTool } from '../../../mcp/server'
+import {
+  runningGroupTaskOrders,
+  submitGroupTaskDelivery,
+  type SubmitDeliveryResult
+} from '../bypassEmbed/bypassEmbedGroupTaskSubmissions'
+import { postWorkKeyOfTicket } from './generatePostTool'
+
+/**
+ * 产品侧注册的「步骤语义」（判据不在平台里复制一份）：
+ * 11 个标记、标记→步名、字段归一、从原文解析字段、短号派生——全由产品实现，这里只调。
+ * 与 `setPostGenerationRunner` 同一个模式：平台不许 import 产品代码（productBoundary 守卫）。
+ */
+export type SubmitDeliveryPorts = Readonly<{
+  /** 11 个交付标记（带方括号，如 `【初判】`）。 */
+  markers: readonly string[]
+  stepNameOfMarker: (marker: string) => string | undefined
+  /** 按留痕字段表归一 `fields`：只留该步的键、缺的写 null、嵌套键补齐。 */
+  normalizeFields: (step: string, input: unknown) => Readonly<Record<string, unknown>> | undefined
+  /** 没带 fields 时按同一张表从原文解析（取不到写 null）。 */
+  fieldsFromContent: (step: string, content: string) => Readonly<Record<string, unknown>> | undefined
+  /** 4 位短号（与开场、殿里显示同一个派生）。 */
+  shortOrderId: (workKey: string) => string
+}>
+
+let ports: SubmitDeliveryPorts | null = null
+
+/** 产品启动时注册一次；不注册时工具如实回「未接线」，不假装收下。 */
+export function setSubmitDeliveryPorts(next: SubmitDeliveryPorts | null): void {
+  ports = next
+}
+
+type LogFn = (event: string, fields?: Record<string, unknown>) => void
+
+export const SUBMIT_DELIVERY_ACCEPTED = '已提交'
+/** 单号认不出（不许猜成「最近一单」当没运气）。 */
+export const SUBMIT_DELIVERY_UNKNOWN_ORDER = '认不出这单：单号对不上正在跑的单。把单号（#XXXX 或完整单号）原样发我，我不替你挑。'
+/** 不止一单在跑：要模型指名，不许猜。 */
+export const SUBMIT_DELIVERY_AMBIGUOUS = '现在不止一单在跑：请写明是哪一单（#XXXX），我不替你挑。'
+/** 现在不该交这一步。 */
+export const SUBMIT_DELIVERY_STEP_NOT_EXPECTED = '现在不该交这一步：只交当前该交的那一棒。'
+export const SUBMIT_DELIVERY_ALREADY = '这一步同一内容已经交过了：只认第一次，记录没变。'
+export const SUBMIT_DELIVERY_EMPTY = '交的原文是空的：把这一棒的原文逐字发来，我不替你补。'
+/** 标记不在全集里（写错标记不许静默吞掉）。 */
+export function unknownStepMessage(markers: readonly string[]): string {
+  return `这一步不认：只能交这 11 种之一——${markers.join('／')}。`
+}
+
+/** 步骤名 → 标记（回给模型的话用标记，不拿内部步骤名说事）。 */
+export function markerOfStep(markers: readonly string[], stepNameOfMarker: (marker: string) => string | undefined, step: string): string {
+  const hit = markers.find((marker) => stepNameOfMarker(marker) === step)
+  return hit === undefined ? step : hit.replace(/^【|】$/gu, '')
+}
+
+export type SubmitDeliveryToolDeps = Readonly<{
+  log?: LogFn
+  now?: () => number
+  /** 用例注入：票据 → 单号（生产走 generate_post 的记忆表）。 */
+  ticketOf?: (ticket: string) => string | undefined
+  /** 用例注入：现在在跑的单一览（生产读运行时台账）。 */
+  orders?: typeof runningGroupTaskOrders
+  /** 用例注入：提交（生产写运行时台账）。 */
+  submit?: typeof submitGroupTaskDelivery
+  /** 用例注入：产品步骤语义（生产由产品启动时注册）。 */
+  ports?: SubmitDeliveryPorts
+}>
+
+/** 单号解析：票据 → 完整单号原样 → 4 位短号；空就按「唯一在跑的一单」，不猜。 */
+function orderOf(
+  raw: string,
+  orders: readonly Readonly<{ workKey: string }>[],
+  ticketOf: (ticket: string) => string | undefined,
+  shortOrderId: (workKey: string) => string
+): Readonly<{ workKey: string } | { problem: 'unknown' | 'ambiguous' }> {
+  const value = raw.trim()
+  if (value !== '') {
+    const byTicket = ticketOf(value)
+    if (byTicket !== undefined && orders.some((order) => order.workKey === byTicket)) return { workKey: byTicket }
+    if (orders.some((order) => order.workKey === value)) return { workKey: value }
+    const short = /^#?([0-9A-Z]{4})$/u.exec(value)
+    const hit = short === null ? undefined : orders.find((order) => shortOrderId(order.workKey) === `#${short[1]}`)
+    return hit === undefined ? { problem: 'unknown' } : { workKey: hit.workKey }
+  }
+  if (orders.length === 1) return { workKey: orders[0]!.workKey }
+  return { problem: orders.length === 0 ? 'unknown' : 'ambiguous' }
+}
+
+export function createSubmitDeliveryTool(deps: SubmitDeliveryToolDeps = {}): McpServerTool {
+  const log = deps.log
+  const now = deps.now ?? (() => Date.now())
+  const ticketOf = deps.ticketOf ?? ((ticket: string) => postWorkKeyOfTicket(ticket))
+  const ordersOf = deps.orders ?? runningGroupTaskOrders
+  const submit = deps.submit ?? submitGroupTaskDelivery
+
+  const fail = (text: string, reason: string, extra: Record<string, unknown> = {}) => ({
+    content: [{ type: 'text' as const, text }],
+    structuredContent: { ok: false, reason, ...extra },
+    isError: true
+  })
+
+  return {
+    name: 'submit_delivery',
+    description:
+      '把这一棒的交付**显式提交**到这一单的记录里（每棒交稿必须先调它，再在群里发一条带标记的消息叫下一棒）。'
+      + 'order 传单号（#XXXX 或完整单号；只有一单在跑时可不传）；step 传 11 个标记之一；content 是原文逐字；'
+      + 'fields 是这一步的结构化字段（开工卡 prep、大纲 outline、审稿 verdict/reason/round 等，缺的写 null）。'
+      + '可以多次提交、后交覆盖前交（改稿、退回重交都是常态），历史全留；同一内容重复交只认第一次。'
+      + '只能交当前该交的那一步（乱序会被拒），不许替别的棒交。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order: { type: 'string', description: '单号（#XXXX 或完整单号）；只有一单在跑时可不传' },
+        step: { type: 'string', description: `11 个标记之一：${(ports?.markers ?? []).join('／')}` },
+        content: { type: 'string', description: '这一棒的原文，逐字（不摘要、不改写、不截断）' },
+        fields: { type: 'object', description: '这一步的结构化字段（键名固定；取不到的写 null）' }
+      },
+      required: ['step', 'content']
+    },
+    async call(raw: unknown) {
+      const input = (raw ?? {}) as { order?: unknown; step?: unknown; content?: unknown; fields?: unknown }
+      const orderText = typeof input.order === 'string' ? input.order : ''
+      const stepText = typeof input.step === 'string' ? input.step.trim() : ''
+      const content = typeof input.content === 'string' ? input.content : ''
+      log?.('submit-delivery-enter', { hasOrder: orderText.trim() !== '', step: stepText, contentChars: content.length })
+
+      const semantics = deps.ports ?? ports
+      if (semantics === null) {
+        log?.('submit-delivery-not-wired', {})
+        return fail('提交通道未接线（产品侧没注册步骤语义）。', 'not-wired')
+      }
+      const step = semantics.stepNameOfMarker(stepText)
+      if (step === undefined) {
+        log?.('submit-delivery-unknown-step', { step: stepText })
+        return fail(unknownStepMessage(semantics.markers), 'step-not-expected', { expected: semantics.markers })
+      }
+      const live = ordersOf()
+      const resolved = orderOf(orderText, live, ticketOf, semantics.shortOrderId)
+      if ('problem' in resolved) {
+        log?.('submit-delivery-order-unresolved', { problem: resolved.problem, liveOrders: live.length })
+        return fail(
+          resolved.problem === 'ambiguous' ? SUBMIT_DELIVERY_AMBIGUOUS : SUBMIT_DELIVERY_UNKNOWN_ORDER,
+          'unknown-order'
+        )
+      }
+      // 乱序与「有没有这一步」只判一处：台账按光标拒（这里不维护第二份进度）。
+      const workKey = resolved.workKey
+
+      // 没带 fields 就按原文解析（与回落同一张表、同一套解析器）：取不到写 null，不编。
+      const fields = input.fields === undefined
+        ? semantics.fieldsFromContent(step, content)
+        : semantics.normalizeFields(step, input.fields)
+      const result: SubmitDeliveryResult = submit({
+        workKey,
+        step,
+        content,
+        ...(fields === undefined ? {} : { fields }),
+        at: now()
+      })
+      if (!result.ok) {
+        log?.('submit-delivery-rejected', { reason: result.reason, step })
+        if (result.reason === 'content-empty') return fail(SUBMIT_DELIVERY_EMPTY, 'content-empty')
+        if (result.reason === 'unknown-order') return fail(SUBMIT_DELIVERY_UNKNOWN_ORDER, 'unknown-order')
+        const expected = result.expected === undefined ? undefined : markerOfStep(semantics.markers, semantics.stepNameOfMarker, result.expected)
+        return fail(
+          `${SUBMIT_DELIVERY_STEP_NOT_EXPECTED}${expected === undefined ? '' : `现在该交：${expected}。`}`,
+          'step-not-expected',
+          ...(expected === undefined ? [] : [{ expected }])
+        )
+      }
+      const marker = markerOfStep(semantics.markers, semantics.stepNameOfMarker, step)
+      if (result.duplicate) {
+        log?.('submit-delivery-duplicate', { step, attempt: result.attempt })
+        return {
+          content: [{ type: 'text' as const, text: `${SUBMIT_DELIVERY_ALREADY}（${marker}）` }],
+          structuredContent: { ok: true, duplicate: true, step: marker, who: result.who, at: new Date(result.at).toISOString(), attempt: result.attempt }
+        }
+      }
+      log?.('submit-delivery-accepted', { step, attempt: result.attempt })
+      return {
+        content: [{
+          type: 'text' as const,
+          text: `${SUBMIT_DELIVERY_ACCEPTED}：${marker}（第 ${String(result.attempt)} 次，谁：${result.who}），记录已更新。`
+        }],
+        structuredContent: {
+          ok: true,
+          duplicate: false,
+          step: marker,
+          who: result.who,
+          at: new Date(result.at).toISOString(),
+          attempt: result.attempt
+        }
+      }
+    }
+  }
+}

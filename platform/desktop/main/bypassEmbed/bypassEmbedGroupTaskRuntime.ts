@@ -29,6 +29,7 @@ import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import { advanceOf, actorQueueOf, stepIndexFor, stepNameOf, stepOfRow, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 import { replayStepsOf } from './bypassEmbedGroupTaskReplay'
 import { groupTaskNameIssueOf } from './bypassEmbedGroupTaskName'
+import { applyGroupTaskDeliveries, beginGroupTaskDeliveries, endGroupTaskDeliveries, forgetGroupTaskDeliveries, noteGroupDelivery, type GroupTaskStepSubmission } from './bypassEmbedGroupTaskSubmissions'
 
 export { groupTaskNameIssueOf, type GroupTaskNameCheck } from './bypassEmbedGroupTaskName'
 
@@ -86,6 +87,13 @@ export type GroupTaskStep = Readonly<{
   ms: number
   /** 步骤序号（0 起）：同一个人多步时，业务按它取「第几步」，不会混。 */
   index: number
+  /**
+   * 这一棒的结构化字段（用户 2026-12-14「生成的所有要留痕的字段呢」）：
+   * 显式 `submit_delivery` 带的原样落在这里；回落认步的由业务按原文解析后补（键全在、缺为 null）。
+   */
+  fields?: Readonly<Record<string, unknown>>
+  /** 这一棒交过几次（用户 2026-12-14：可覆盖、必留历史）：最后一次是当前版，前面都留着。 */
+  submissions?: readonly GroupTaskStepSubmission[]
 }>
 
 export type GroupTaskRun = Readonly<{
@@ -183,12 +191,14 @@ export async function runGroupTask(input: Readonly<{
     : `${workflow.name} ${new Date(now()).toTimeString().slice(0, 8)}`
   const workKey = `${workflow.workKeyPrefix}:${roomName}@${new Date(now()).toISOString()}`
   deps.onWorkKey?.(workKey)
+  // 显式提交通道（2026-12-14）：先登记这一单的步骤名，`submit_delivery` 才能判「有没有这一步」。
   /** 每步一条（下标＝步骤序号）：同一个人后来再说一句，覆盖它自己那一步，不另开一行。 */
   const slots: (GroupTaskStep | undefined)[] = new Array<GroupTaskStep | undefined>(specs.length).fill(undefined)
   /** 当前等第几步；推进到 `specs.length` 即「步骤都交齐了」，交给业务判结算。 */
   let cursor = 0
+  // 显式提交（2026-12-14）：登记步骤表与光标只读钩子；工具据此拒乱序，运行时不维护第二份进度。
+  beginGroupTaskDeliveries(workKey, specs, () => cursor)
   const compact = (): readonly GroupTaskStep[] => slots.filter((slot): slot is GroupTaskStep => slot !== undefined)
-  /** 已经写过几版（`revision` 只增不改，折叠后殿里只显示最新一版）。 */
   let recordedVersions = 0
   let nudges = 0
   /** 业务让「回第 N 步重来」执行过几次（复核不过、审稿打回都靠它）。 */
@@ -196,9 +206,7 @@ export async function runGroupTask(input: Readonly<{
   /** 每次重来回到的步号（业务按步数「标题退了几次」这类判断要用）。 */
   const redoSteps: number[] = []
 
-  const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => {
-    deps.record?.(run, revision)
-  }
+  const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => { deps.record?.(run, revision) }
   /** 还没开跑就失败（成员解析不到 / 步骤表不对 / 群名不合规）：如实回一句，不建群、不留痕。 */
   const notStarted = (detail: string): GroupTaskRun => Object.freeze({
     workKey: '', workflow, roomId: '', roomName, steps: Object.freeze([]),
@@ -229,6 +237,8 @@ export async function runGroupTask(input: Readonly<{
         }
       }
     }
+    // 收口即注销：这一单结束后再来的提交回「认不出这单」，不写进已结束的记录。
+    endGroupTaskDeliveries(workKey)
     const run: GroupTaskRun = Object.freeze({
       workKey,
       workflow,
@@ -266,9 +276,7 @@ export async function runGroupTask(input: Readonly<{
   if (unknownActor !== undefined) return notStarted(`步骤里的成员不在成员表：${unknownActor.actor.name}`)
 
   const cardIssue = taskCardIssueOf(workflow)
-  if (cardIssue !== null) {
-    return Object.freeze({ workKey: '', workflow, roomId: '', roomName, steps: Object.freeze([]), ok: false, detail: cardIssue, seconds: 0, nudges: 0, redos: 0, stuckAt: null })
-  }
+  if (cardIssue !== null) return notStarted(cardIssue)
   const nameCheck = groupTaskNameIssueOf(workflow.name)
   // 不合规不建群、不留记录：还没开跑，写了反而让殿里多一条读不懂的行。
   if (!nameCheck.ok) return notStarted(nameCheck.detail)
@@ -280,8 +288,8 @@ export async function runGroupTask(input: Readonly<{
   const roomId = created.value.roomId
 
   /** 这一单此刻的样子（中间版本、解析钩子、等待判定都复用它）。 */
-  const snapshotOf = (detail: string): GroupTaskRun => Object.freeze({
-    workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: false, detail,
+  const snapshotOf = (detail: string, ok = false): GroupTaskRun => Object.freeze({
+    workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok, detail,
     seconds: elapsed(), nudges, redos, redoSteps: Object.freeze([...redoSteps]), stuckAt: null
   })
 
@@ -337,6 +345,7 @@ export async function runGroupTask(input: Readonly<{
     // 业务唯一出口：一给结论就停轮询、写终态、推一次（speaking 不参与；收口即 return＝幂等）。
     const businessFinish = ledger.finish?.(snapshotOf('进行中'))
     if (businessFinish !== undefined) {
+      endGroupTaskDeliveries(workKey)
       return await finishWithOf({ run: snapshotOf('进行中'), finish: businessFinish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log })
     }
     const waitEnd = now() + deadlineMs
@@ -355,6 +364,10 @@ export async function runGroupTask(input: Readonly<{
       failedPolls = 0
       // 占位写手：每轮先按当前进度解析一次（第 0 步交了就换真名；解析一条冻结一条，不许中途换人）。
       actors.resolve(snapshotOf('进行中'))
+      // 显式提交优先：这一轮有人调了 submit_delivery，就直接落位推进，不等群里那句话。
+      const patch = applyGroupTaskDeliveries({ workKey, specs: actors.specs, slots, cursor, lastSeenAt, log: deps.log })
+      cursor = patch.cursor
+      const submitted = patch.applied
       speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
       if (speakingNow.length > 0) {
         const speakingKey = speakingNow.join('|')
@@ -370,14 +383,8 @@ export async function runGroupTask(input: Readonly<{
       let fresh = 0
       for (const row of said) {
         const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
-        deps.log?.('group-task-progress-row', {
-          workKey,
-          botId: typeof record.botId === 'string' ? record.botId : null,
-          name: typeof record.name === 'string' ? record.name : null,
-          kind: typeof record.kind === 'string' ? record.kind : null,
-          text: textOf(row),
-          observedAt: new Date(observedAt).toISOString()
-        })
+        const fieldOf = (key: string): string | null => (typeof record[key] === 'string' ? String(record[key]) : null)
+        deps.log?.('group-task-progress-row', { workKey, botId: fieldOf('botId'), name: fieldOf('name'), kind: fieldOf('kind'), text: textOf(row), observedAt: new Date(observedAt).toISOString() })
         if (!isRealMessage(row)) continue
         const speaker = speakerOf(row)
         if (speaker === '') continue
@@ -401,21 +408,19 @@ export async function runGroupTask(input: Readonly<{
         if (target < 0) continue
         if (byOrder && workflow.markerStepOf !== undefined) deps.log?.('step-matched-by-order', { workKey, step: target, actor: speaker })
         if (target === specs.length - 1 && slots[target] !== undefined) round += 1
-        slots[target] = stepOfRow(actors.specs, target, speaker, textOf(row), observedAt, observedAt - lastSeenAt)
+        // 回落也记一条历史（via:'group'），与显式提交同一份，详情能看出这一棒交了几次。
+        slots[target] = noteGroupDelivery(workKey, { step: stepOfRow(actors.specs, target, speaker, textOf(row), observedAt, observedAt - lastSeenAt) })
         lastSeenAt = observedAt
         cursor = advanceOf(actors.specs, cursor, slots)
         // 第 ⓪ 步一交就当场定写手（占位不匹配任何人）：同一批消息里的写手那一棒也能立刻认出来。
         if (cursor > 0) actors.resolve(snapshotOf('进行中'))
         fresh += 1
       }
-      if (fresh > 0) {
+      if (fresh > 0 || submitted > 0) {
         progressed = true
         // 提前结束（第 ① 步驳回）：业务判到此为止就立刻收口，不再等后面的步。
         if (cursor < specs.length) {
-          const early: GroupTaskRun = Object.freeze({
-            workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: true,
-            detail: '通过', seconds: elapsed(), nudges, redos, stuckAt: null
-          })
+          const early: GroupTaskRun = snapshotOf('通过', true)
           if (ledger.settledEarly?.(early) === true) {
             return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
           }
@@ -430,15 +435,14 @@ export async function runGroupTask(input: Readonly<{
        * 走完一轮**不等于**做完（2026-12-13 真机：审稿打回三处、写手正在改，平台却判失败并推了手机）。
        * 先问业务「结算了吗」；没结算就继续等下一版——不收口、不推、不写终态。
        */
-      const snapshot: GroupTaskRun = Object.freeze({
-        workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: false,
-        detail: '进行中', seconds: elapsed(), nudges, redos, stuckAt: null
-      })
+      const snapshot: GroupTaskRun = snapshotOf('进行中')
       const settlement = settlementOf(ledger, snapshot)
       // 业务让「回第 N 步重来」：清空那步及之后、把光标拨回去（复核不过 / 审稿打回都走这条）。
       if (settlement.redo !== undefined && settlement.redo >= 0 && settlement.redo < specs.length) {
         const target = settlement.redo
         for (let index = target; index < specs.length; index += 1) slots[index] = undefined
+        // 撤掉那几步的旧提交，否则旧交付会立刻把刚清空的步填回去（重来做不成）。
+        forgetGroupTaskDeliveries(workKey, actors.specs.slice(target).map((spec) => stepNameOf(spec)))
         cursor = target
         redos += 1
         redoSteps.push(target)
@@ -490,7 +494,6 @@ export async function runGroupTask(input: Readonly<{
     if (decision.kind === 'close') {
       return await complete({ ok: false, detail: decision.detail, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
     }
-    continue
     continue
   }
 }

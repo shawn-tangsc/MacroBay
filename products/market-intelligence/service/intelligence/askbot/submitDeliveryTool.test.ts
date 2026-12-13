@@ -1,0 +1,147 @@
+/**
+ * `submit_delivery` 工具外壳的守卫（用户 2026-12-14：交付必须由角色显式提交，不靠事后翻聊天）。
+ *
+ * 判据全是**错误码语义**：单号认不出 / 不止一单 / 写错步骤 / 乱序 / 空内容 / 逐字重复，
+ * 各自回一句话且不写记录；只调工具、群里不说话也能推进（运行时那条见 runtime 用例）。
+ */
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+
+import { shortOrderId } from '../../../contracts/shortOrderId'
+import type { GroupTaskStepSpec } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
+import {
+  beginGroupTaskDeliveries,
+  endGroupTaskDeliveries,
+  forgetGroupTaskSubmissionsForTest,
+  groupTaskDeliveriesOf
+} from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskSubmissions'
+import {
+  SUBMIT_DELIVERY_ALREADY,
+  SUBMIT_DELIVERY_EMPTY,
+  SUBMIT_DELIVERY_STEP_NOT_EXPECTED,
+  SUBMIT_DELIVERY_UNKNOWN_ORDER,
+  createSubmitDeliveryTool
+} from '@platform/desktop/main/composition/submitDeliveryTool'
+import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
+
+const specs: readonly GroupTaskStepSpec[] = [
+  { actor: { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }, deliverable: '初判：能不能出帖', minChars: 2 },
+  { actor: { id: 'bot-molang', name: '墨鳞 · 观点评论' }, deliverable: '开工卡：12 项', minChars: 2 },
+  { actor: { id: 'bot-moling', name: '墨鳞 · 观点评论' }, deliverable: '正文：整篇', minChars: 2 }
+]
+
+const WORK_KEY = 'postgen:巳蛇 · 生成帖子 · 某新闻 03:00:00@2026-12-13T19:00:00.000Z'
+
+const call = async (
+  tool: ReturnType<typeof createSubmitDeliveryTool>,
+  args: Record<string, unknown>
+) => {
+  const result = await tool.call(args)
+  return {
+    text: String((result.content as Array<{ text: string }>)[0]?.text ?? ''),
+    structured: (result.structuredContent ?? {}) as Record<string, unknown>,
+    isError: result.isError === true
+  }
+}
+
+beforeAll(() => { wireSubmitDeliveryPorts() })
+
+let cursor = 0
+const begin = (workKey = WORK_KEY): void => {
+  cursor = 0
+  beginGroupTaskDeliveries(workKey, specs, () => cursor)
+}
+
+afterEach(() => { forgetGroupTaskSubmissionsForTest() })
+
+describe('submit_delivery', () => {
+  it('没有单在跑：如实回「认不出这单」，不猜成最近一单', async () => {
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { text, structured, isError } = await call(tool, { order: '#ABCD', step: '初判', content: '能' })
+    expect(isError).toBe(true)
+    expect(text).toContain(SUBMIT_DELIVERY_UNKNOWN_ORDER)
+    expect(structured.reason).toBe('unknown-order')
+  })
+
+  it('不止一单在跑又没给单号：不替模型挑，回 ambiguous', async () => {
+    begin('postgen:甲')
+    begin('postgen:乙')
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { structured } = await call(tool, { step: '初判', content: '能' })
+    expect(structured.reason).toBe('unknown-order')
+  })
+
+  it('写错步骤（不是 11 个标记之一）：回 step-not-expected 并列出全集', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { text, structured } = await call(tool, { order: WORK_KEY, step: '快评', content: '能' })
+    expect(structured.reason).toBe('step-not-expected')
+    expect(text).toContain('【初判】')
+    expect(text).toContain('【审标题】')
+  })
+
+  it('乱序：光标在初判时交正文 → 拒绝、不写、并告诉现在该交哪一步', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { text, structured } = await call(tool, { order: WORK_KEY, step: '正文', content: '整篇' })
+    expect(structured).toMatchObject({ ok: false, reason: 'step-not-expected', expected: '初判' })
+    expect(text).toContain(SUBMIT_DELIVERY_STEP_NOT_EXPECTED)
+    expect(groupTaskDeliveriesOf(WORK_KEY)).toHaveLength(0)
+  })
+
+  it('正常提交：回 who/at/attempt，字段按表归一（多余键丢掉、缺的写 null）', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_700_000_000_000 })
+    const { text, structured, isError } = await call(tool, {
+      order: WORK_KEY,
+      step: '初判',
+      content: '能，要看成本线',
+      fields: { verdict: '能', 乱塞的键: '不该进记录' }
+    })
+    expect(isError).toBe(false)
+    expect(text).toContain('已提交：初判')
+    expect(structured).toMatchObject({ ok: true, step: '初判', who: '巳蛇 · 新闻编辑部', attempt: 1 })
+    const delivery = groupTaskDeliveriesOf(WORK_KEY)[0]!
+    expect(delivery.fields).toEqual({ verdict: '能', reason: null, aspects: null, form: null })
+  })
+
+  it('带方括号的标记也认（【开工卡】），三候选取不到字段就不写空 fields', async () => {
+    begin()
+    cursor = 1
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const ok = await call(tool, { order: WORK_KEY, step: '【开工卡】', content: '素材：A' })
+    expect(ok.structured).toMatchObject({ ok: true, step: '开工卡' })
+    const delivery = groupTaskDeliveriesOf(WORK_KEY)[0]!
+    expect(delivery.fields).toMatchObject({ prep: { 素材: 'A', 体裁: null } })
+  })
+
+  it('逐字相同的重试：回「已经交过」，不刷版本', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    await call(tool, { order: WORK_KEY, step: '初判', content: '能' })
+    const again = await call(tool, { order: WORK_KEY, step: '初判', content: '能' })
+    expect(again.text).toContain(SUBMIT_DELIVERY_ALREADY)
+    expect(again.structured).toMatchObject({ ok: true, duplicate: true, attempt: 1 })
+  })
+
+  it('空内容不收', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_000 })
+    const { text, structured } = await call(tool, { order: WORK_KEY, step: '初判', content: '   ' })
+    expect(text).toContain(SUBMIT_DELIVERY_EMPTY)
+    expect(structured.reason).toBe('content-empty')
+  })
+
+  it('单号三种都认：完整单号、4 位短号、票据；只有一单在跑时可以不传', async () => {
+    begin()
+    const tool = createSubmitDeliveryTool({ now: () => 1_000, ticketOf: (ticket) => (ticket === 'p-1' ? WORK_KEY : undefined) })
+    expect((await call(tool, { order: WORK_KEY, step: '初判', content: '能' })).structured.ok).toBe(true)
+    cursor = 0
+    endGroupTaskDeliveries(WORK_KEY)
+    begin()
+    expect((await call(tool, { order: shortOrderId(WORK_KEY), step: '初判', content: '能' })).structured.ok).toBe(true)
+    cursor = 0
+    expect((await call(tool, { order: 'p-1', step: '初判', content: '能' })).structured.ok).toBe(true)
+    cursor = 0
+    expect((await call(tool, { step: '初判', content: '能' })).structured.ok).toBe(true)
+  })
+})

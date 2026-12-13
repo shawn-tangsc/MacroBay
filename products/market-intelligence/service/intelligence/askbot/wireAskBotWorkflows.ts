@@ -8,6 +8,7 @@ import { registerSelfTestWorkLogSink } from './registerSelfTestWorkLogSink'
 import { createPostGenerationRunner } from './postGenerationWorkflow'
 import { selfTestMemberSelectorOf } from './selfTestMemberPolicy'
 import { registerTaskGroupWithRoomId } from './taskGroupRoomRegistration'
+import { wireSubmitDeliveryPorts } from './submitDeliveryPorts'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { wirePostWorkflow } from './wirePostWorkflow'
 
@@ -71,6 +72,8 @@ export function wireAskBotWorkflows(input: Readonly<{
       settled
     }
   })
+  // 显式提交通道（2026-12-14）：11 个标记与留痕字段表的语义在这里注册一次，平台工具只留通道。
+  wireSubmitDeliveryPorts()
   setPostGenerationRunner(createPostGenerationRunner({
     workLog: input.workLog,
     dataDir: input.dataDir,

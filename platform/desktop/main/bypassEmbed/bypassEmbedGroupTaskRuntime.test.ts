@@ -11,6 +11,11 @@ import {
   type GroupTaskWorkflow
 } from './bypassEmbedGroupTaskRuntime'
 import type { HostRoomClient } from './bypassEmbedHostRooms'
+import {
+  forgetGroupTaskSubmissionsForTest,
+  runningGroupTaskOrders,
+  submitGroupTaskDelivery
+} from './bypassEmbedGroupTaskSubmissions'
 
 /**
  * 群任务运行时的守卫（2026-12-13）：
@@ -891,5 +896,52 @@ describe('占位 actor 与 resolveActor（2026-12-13 用户 C 方案：写手按
     expect(result.steps[1]?.data).toContain('观点一')
     // 解析一次就冻结：第二次即使钩子想换人也不生效。
     expect(calls).toBe(1)
+  })
+})
+
+describe('显式提交（用户 2026-12-14：不靠事后翻聊天记录）', () => {
+  it('只调 submit_delivery、群里一句话不说 → 一棒棒推进到收口，每步带原文与提交历史', async () => {
+    forgetGroupTaskSubmissionsForTest()
+    const twoStep: GroupTaskWorkflow = {
+      ...workflow,
+      steps: [
+        { actor: lead, deliverable: '初判：能不能出帖', minChars: 2 },
+        { actor: second, deliverable: '正文：整篇', minChars: 2 }
+      ]
+    }
+    const rooms = makeRooms({ replies: () => 0 })
+    const baseProgress = rooms.client.progress
+    let submitted = 0
+    const client: HostRoomClient = {
+      ...rooms.client,
+      progress: async (roomId: string) => {
+        const order = runningGroupTaskOrders()[0]
+        if (order !== undefined && submitted < order.stepNames.length) {
+          const step = order.stepNames[submitted]!
+          submitGroupTaskDelivery({ workKey: order.workKey, step, content: `${step} 的交付原文`, at: 0 })
+          submitted += 1
+        }
+        return await baseProgress(roomId)
+      }
+    }
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const result = await runGroupTask({
+      workflow: twoStep,
+      ledger,
+      deps: {
+        rooms: client,
+        record: (_run, revision) => { revisions.push(revision) },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100
+      }
+    })
+    expect(result.ok, result.detail).toBe(true)
+    expect(result.steps.map((step) => step.data)).toEqual(['初判 的交付原文', '正文 的交付原文'])
+    expect(result.steps.map((step) => step.submissions?.map((entry) => entry.via))).toEqual([['submit'], ['submit']])
+    expect(revisions.at(-1)?.status).toBe('succeeded')
+    // 群里除了开场一个字没发（提交走的是工具，不是群消息）。
+    expect(rooms.posts).toHaveLength(1)
   })
 })

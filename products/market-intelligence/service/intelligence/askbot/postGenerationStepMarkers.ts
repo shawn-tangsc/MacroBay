@@ -29,6 +29,11 @@ const MARKER_TO_STEP: Readonly<Record<string, string>> = Object.freeze({
   审标题: '审标题'
 })
 
+/** 标记 → 步骤名（`submit_delivery` 的 `step` 入参也是这 11 个标记，工具按这里换名）。 */
+export function stepNameOfMarker(marker: string): string | undefined {
+  return MARKER_TO_STEP[marker.replace(/^【|】$/gu, '').trim()]
+}
+
 /** 全集（公告与技能要求只写这一份，别处不再抄）。 */
 export const POSTGEN_STEP_MARKERS = Object.freeze(Object.keys(MARKER_TO_STEP).map((key) => `【${key}】`))
 
