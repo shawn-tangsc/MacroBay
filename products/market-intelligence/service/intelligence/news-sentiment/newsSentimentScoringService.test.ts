@@ -597,9 +597,9 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
 
   /** 判据①：非低条目入库 → 桌面恰好一条，且动作与行为一致（这一版不许写「查看这条」）。 */
   it('sends nothing while the judgment carries no magnitude — the gate never falls back to the retired score', async () => {
-    // 2026-12-13：到达提醒改判量级（`entersList`），缺席即不发。当前评分链还没有产出量级的那一问
-    // （`impactgrade` 在另一笔里接），所以这里如实钉住「没有量级就一声都不响」；那一问落库后
-    // 本组要改回「响一次」的断言——正向路径现在由 `newsArrivalNotice.test.ts` 直接覆盖。
+    // 2026-12-13：到达提醒改判量级（`entersList`），缺席即不发。这条走旧 JSON 通道（`harness` 用 `invoke`），
+    // 判定里没有量级，所以这里钉住「没有量级就一声都不响」；字段流那条正向路径由
+    // `newsArrivalNotice.test.ts` 直接覆盖。
     const submitNotice = vi.fn(accepted)
     const { service } = await harness({ withModel: true, submitNotice })
     await service.scoreItems({ itemIds: ['item-a'] })
@@ -836,7 +836,7 @@ describe('未挂上的晚绑定不许静默', () => {
 })
 
 describe('newsSentimentScoringService 四问链路（invokeText）', () => {
-  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; reason?: string[]; title?: string[]; audience?: string[]; deepread?: string[]; strengthreason?: string[] }
+  type Answers = { facts?: string[]; direction?: string[]; mainstream?: string[]; strength?: string[]; impactgrade?: string[]; reason?: string[]; title?: string[]; audience?: string[]; deepread?: string[]; strengthreason?: string[] }
 
   async function fieldHarness(options: {
     language: 'zh-CN' | 'en-US'
@@ -873,7 +873,9 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       const text = request.messages.map((message) => message.content).join('\n')
       // 受众问的题面（2026-12-09 改成「这群人叫什么」）：按题面里那句独有的话认，不用旧措辞。
       // 强度依据问（2026-12-11）的题面里也带 `strength:`，必须排在「理由」之前按它自己的题面认。
-      const field = text.includes('而不是更高或更低一档')
+      const field = text.includes('magnitude=1-10')
+        ? 'impactgrade'
+        : text.includes('而不是更高或更低一档')
         ? 'strengthreason'
         : text.includes('值得深读')
         ? 'deepread'
@@ -903,6 +905,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
         direction: answers.direction ?? ['bearish | BTC,ETH | exploit'],
         mainstream: answers.mainstream ?? ['是'],
         strength: answers.strength ?? ['4'],
+        impactgrade: answers.impactgrade ?? ['magnitude=7 | systemic=否 | sensitivity=中'],
         reason: answers.reason ?? ['交易所被盗，主流资产承压'],
         title: answers.title ?? ['交易所被盗']
       } as const
@@ -942,9 +945,9 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const result = await service.scoreItems({})
 
     // 中文界面 7 次：事实 / 方向 / 主流资产 / 强度 / 结论 / 标题 / 受众（每问只问一次）。
-    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 8 })
-    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'reason', 'title', 'audience', 'deepread'])
-    expect(invokeText).toHaveBeenCalledTimes(8)
+    expect(result).toMatchObject({ processed: 1, unjudged: 0, modelCalls: 9 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'impactgrade', 'reason', 'title', 'audience', 'deepread'])
+    expect(invokeText).toHaveBeenCalledTimes(9)
     // 语言只读一次（评分那一刻），不在每问里各读一遍。
     expect(getAppLanguage).toHaveBeenCalledTimes(1)
 
@@ -959,6 +962,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
       titleTranslationState: 'done',
       scoredLanguage: 'zh-CN',
       promptVersion: NEWS_SENTIMENT_FIELD_PROMPT_VERSION,
+      impactGrade: { magnitude: 7, systemic: false, sensitivity: 'medium' },
       engine: 'model'
     })
     // 用户 2026-12-08：问不到置信就是 NULL，绝不填 50/0——落库读回是缺席。
@@ -1002,9 +1006,9 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     const result = await service.scoreItems({})
 
     // 英文界面整问跳过标题：事实 / 方向 / 主流资产 / 强度 / 结论 / 受众 = 6 次。
-    expect(result).toMatchObject({ processed: 1, modelCalls: 7 })
-    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'reason', 'audience', 'deepread'])
-    expect(invokeText).toHaveBeenCalledTimes(7)
+    expect(result).toMatchObject({ processed: 1, modelCalls: 8 })
+    expect(asked).toEqual(['facts', 'direction', 'mainstream', 'strength', 'impactgrade', 'reason', 'audience', 'deepread'])
+    expect(invokeText).toHaveBeenCalledTimes(8)
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
     expect(record?.titleZh).toBeUndefined()
     expect(record?.titleTranslationState).toBe('not-needed')
@@ -1020,7 +1024,7 @@ describe('newsSentimentScoringService 四问链路（invokeText）', () => {
     await service.scoreItems({})
     const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
     expect(record?.strengthReason).toBe('影响 BTC 现货 ETF 资金面')
-    expect(invokeText).toHaveBeenCalledTimes(9)
+    expect(invokeText).toHaveBeenCalledTimes(10)
   })
 
   it('正文不可用 → 不在本地评，记成 escalated:body-missing（不是 unscored）', async () => {

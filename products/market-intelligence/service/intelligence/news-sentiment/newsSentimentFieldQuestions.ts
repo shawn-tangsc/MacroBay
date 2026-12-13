@@ -3,6 +3,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { FACTS_SYSTEM } from './newsSentimentFactsExtraction'
 import { DIRECTION_SYSTEM } from './newsSentimentDirectionPrompt'
 import { STRENGTH_SYSTEM } from './newsSentimentStrengthPrompt'
+import { IMPACT_GRADE_SYSTEM } from './newsSentimentImpactGradeQuestion'
 
 /**
  * 逐字段短问的**问法与解析**（从 `newsSentimentFieldScoring.ts` 拆出来：那个文件贴着 500 行门禁，
@@ -12,7 +13,7 @@ import { STRENGTH_SYSTEM } from './newsSentimentStrengthPrompt'
  * 每问只调用一次（用户 2026-12-09「回问即引导」），所以这里没有任何「第二次更严格」的题面。
  */
 
-export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'strength' | 'reason' | 'title' | 'audience' | 'deepread' | 'strengthreason'
+export type FieldQuestion = 'facts' | 'direction' | 'mainstream' | 'strength' | 'impactgrade' | 'reason' | 'title' | 'audience' | 'deepread' | 'strengthreason'
 
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
 export type FieldScoringLanguage = AppLanguage
@@ -41,8 +42,10 @@ export const FIELD_TOKEN_BUDGET = Object.freeze({
   /** 「是否影响主流资产」只判有无，看开头就够。 */
   mainstreamBodyChars: 1500,
   strengthBodyChars: 1500,
+  /** GDELT 三字段问：只看标题与开头，一行三段短答（与标签问同量级）。 */
+  impactGradeBodyChars: 1500,
   reasonBodyChars: 1500,
-  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, strength: 32, reason: 80, title: 100, audience: 24, deepread: 80, strengthreason: 60 } as const)
+  maxTokens: Object.freeze({ facts: 200, direction: 64, mainstream: 8, strength: 32, impactgrade: 40, reason: 80, title: 100, audience: 24, deepread: 80, strengthreason: 60 } as const)
 })
 
 /**
@@ -237,6 +240,12 @@ function messagesOf(field: FieldQuestion, input: QuestionInput, bodyChars: numbe
         role: 'user',
         content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nmainstream: ${mainstreamAnswerText(input.mainstream)}\n\narticle:\n${input.body.slice(0, bodyChars)}`
       }
+    ]
+  }
+  if (field === 'impactgrade') {
+    return [
+      { role: 'system', content: IMPACT_GRADE_SYSTEM },
+      { role: 'user', content: `source: ${input.sourceName}\ntitle: ${input.title}\n\narticle:\n${input.body.slice(0, bodyChars)}` }
     ]
   }
   if (field === 'reason') {

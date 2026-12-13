@@ -25,7 +25,7 @@ export type NewsSentimentInvokeText = StructuredModelInvocationService['invokeTe
  * `news-field-v1`，分不出某一天的分布是旧标尺还是新标尺跑出来的。以后每次动题面都 bump。
  * （`isCurrent` 不比这个值，所以 bump 不会把历史行变成待判。）
  */
-export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v3'
+export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v4'
 
 /** 整块 JSON 那一支的尝试次数（154 §7.1：一次调用 + 一次重试）。 */
 const MAX_ATTEMPTS_PER_ITEM = 2
@@ -168,6 +168,7 @@ export function createNewsSentimentItemJudge(deps: {
         // （「否 + 4」还剩多少条），两个数必须写进同一条日志，否则没法对账。
         mainstream: scored.mainstream,
         strength: scored.strength,
+        impactGrade: scored.impactGrade,
         // 受众那一问的结局：`answered:<前 20 字>` / `empty` / `failed:<码>`。
         // 2026-12-09 事故：库里 735 条受众全空，日志里连「问没问」都看不出来，所以这个字段必须有。
         audience: audienceLogValue(scored.audienceState, scored.audience),
@@ -224,6 +225,7 @@ export function createNewsSentimentItemJudge(deps: {
         judgment: {
           polarity: scored.polarity,
           strength: scored.strength,
+          ...(scored.impactGrade === undefined ? {} : { impactGrade: scored.impactGrade }),
           // 置信不问：缺席，不填 50/0。
           symbols: [...new Set(symbols)] as NewsSentimentJudgment['symbols'],
           // 闭集的事件类就是这次判定「因为什么」，不再另造一个自由文本理由码。

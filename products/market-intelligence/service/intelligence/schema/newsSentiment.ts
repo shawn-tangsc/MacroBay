@@ -279,6 +279,11 @@ export type NewsSentimentJudgment = {
    */
   strength: number
   /**
+   * GDELT 三字段（2026-12-12 定，2026-12-13 接进评分链）：各存各的、互不推导。
+   * 旧行/问不到＝缺席；不拿 strength 换算，也不写空对象。
+   */
+  impactGrade?: Readonly<{ magnitude?: number; systemic?: boolean; sensitivity?: 'high' | 'medium' | 'low' }>
+  /**
    * 置信 0–100；**可缺席**：四问链路不问置信（用户 2026-12-08「问不到就 NULL，绝不填 50」），
    * 缺席＝这一项不可得，与 0 分（很不确定）是两件事。下游缺席就不显示，不补默认值。
    */

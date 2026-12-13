@@ -47,7 +47,7 @@ const TITLE = 'Fed holds rates steady as inflation cools'
 const DEFAULT_FACTS = 'facts: 交易所被盗，主流资产承压。\nquotes: AAAAAAAAAAAAAAAAAAAA'
 
 function mockCall(answers: Record<string, string[]>) {
-  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], mainstream: [], strength: [], reason: [], title: [], audience: [], deepread: [], strengthreason: [] }
+  const messages: Record<string, FieldQuestionMessage[][]> = { facts: [], direction: [], mainstream: [], strength: [], impactgrade: [], reason: [], title: [], audience: [], deepread: [], strengthreason: [] }
   // 一问一次（用户 2026-12-09「回问即引导」）：answers[field] 只取第一个值，
   // messages[field] 的长度就是这一问的实际调用次数——长度 2 就说明有人把重试加回来了。
   const call = vi.fn(async (field: string, sent: readonly FieldQuestionMessage[]) => {
@@ -124,19 +124,19 @@ describe('五问字段流（中文界面）', () => {
       titleTranslationState: 'done',
       scoredLanguage: 'zh-CN',
       eventKind: 'exploit',
-      calls: 8
+      calls: 9
     })
     expect(result.entities).toEqual([
       { name: 'BTC', kind: 'asset' },
       { name: 'ETF', kind: 'org' }
     ])
-    expect(result.durations).toHaveLength(8)
+    expect(result.durations).toHaveLength(9)
     expect(result.estimatedInputTokens.facts).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.direction).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.strength).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.reason).toBeGreaterThan(0)
     expect(result.estimatedInputTokens.title).toBeGreaterThan(0)
-    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, strength: 32, reason: 80, title: 100, audience: 24, deepread: 80, strengthreason: 60 })
+    expect(result.maxTokens).toEqual({ facts: 200, direction: 64, mainstream: 8, strength: 32, impactgrade: 40, reason: 80, title: 100, audience: 24, deepread: 80, strengthreason: 60 })
   })
 
   it('方向带一句解释但只要闭集词唯一就接受；实体空、事件类闭集外归 other', async () => {
@@ -248,6 +248,55 @@ describe('五问字段流（中文界面）', () => {
   })
 })
 
+describe('GDELT 三字段：问一次、按段解析、缺席不回落', () => {
+  it('三字段齐：magnitude/systemic/sensitivity 原样进结果', async () => {
+    const { call, messages } = mockCall({
+      direction: ['bearish | BTC | exploit'],
+      strength: ['4'],
+      impactgrade: ['magnitude=8 | systemic=是 | sensitivity=高'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.impactGrade).toEqual({ magnitude: 8, systemic: true, sensitivity: 'high' })
+    // 只问一次；题面就是 GDELT 那一行三段。
+    expect(messages.impactgrade).toHaveLength(1)
+    const system = messages.impactgrade![0]!.find((message) => message.role === 'system')!.content
+    expect(system).toContain('magnitude=1-10 | systemic=是/否 | sensitivity=高/中/低')
+  })
+
+  it('magnitude 段坏只丢那一段，另外两段照留（不判整条失败）', async () => {
+    const { call } = mockCall({
+      direction: ['bearish | BTC | exploit'],
+      strength: ['4'],
+      impactgrade: ['magnitude=坏 | systemic=否 | sensitivity=中'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.impactGrade).toEqual({ systemic: false, sensitivity: 'medium' })
+  })
+
+  it('整段乱答 → 缺席，不回落 strength、不编默认值；strength 仍按它自己那一问落', async () => {
+    const { call } = mockCall({
+      direction: ['bearish | BTC | exploit'],
+      strength: ['4'],
+      impactgrade: ['看不出来'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    const result = await scoreWithFieldQuestions({ ...base, call })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.impactGrade).toBeUndefined()
+    expect(result.strength).toBe(4)
+  })
+})
+
 describe('四问字段流（英文界面，标题问跳过）', () => {
   it('英文界面只调用 4 次：事实、方向、强度、英文理由；标题标 not-needed、不发起标题问', async () => {
     const { call, messages } = mockCall({
@@ -259,14 +308,14 @@ describe('四问字段流（英文界面，标题问跳过）', () => {
     const result = await scoreWithFieldQuestions({ ...base, language: 'en-US', call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.calls).toBe(7)
+    expect(result.calls).toBe(8)
     expect(messages.title).toHaveLength(0)
     expect(result.titleZh).toBeUndefined()
     expect(result.titleTranslationState).toBe('not-needed')
     expect(result.reason).toBe('bearish: An exchange was drained and majors are selling off.')
     expect(result.scoredLanguage).toBe('en-US')
     expect(result.estimatedInputTokens.title).toBe(0)
-    expect(result.durations).toHaveLength(7)
+    expect(result.durations).toHaveLength(8)
   })
 
   it('英文界面的理由指令用英文那一份（中英各一份常量，不互相串）', async () => {
@@ -330,8 +379,8 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     expect(result.reason).toBeUndefined()
     expect(result.reasonState).toBe('failed:model-invalid-output')
     expect(result.titleTranslationState).toBe('done')
-    // 事实 1 + 方向 1 + 主流资产 1 + 强度 1 + 理由 1 + 标题 1 + 受众 1 + 深读 1 = 8 次（谁都不追问）。
-    expect(result.calls).toBe(8)
+    // 事实 1 + 方向 1 + 主流资产 1 + 强度 1 + 量级 1 + 理由 1 + 标题 1 + 受众 1 + 深读 1 = 9 次（谁都不追问）。
+    expect(result.calls).toBe(9)
     expect(messages.reason).toHaveLength(1)
   })
 
@@ -440,7 +489,7 @@ describe('问法的分寸与预算', () => {
     const total = result.estimatedInputTokens.facts + result.estimatedInputTokens.direction
       + result.estimatedInputTokens.strength + result.estimatedInputTokens.reason + result.estimatedInputTokens.title
     expect(total).toBeLessThanOrEqual(FIELD_TOKEN_BUDGET.perItem)
-    expect(result.calls).toBe(8)
+    expect(result.calls).toBe(9)
   })
 })
 
@@ -922,7 +971,7 @@ describe('受众标签（开放文本）与结论句形状', () => {
       deepread: ['是：牵涉 ETF 资金面'], mainstream: ['是'],
       strengthreason: ['影响 BTC 现货 ETF 资金面，未触及趋势']
     }).call })
-    expect(asked.ok && asked.calls).toBe(9)
+    expect(asked.ok && asked.calls).toBe(10)
     expect(asked.ok && asked.strengthReason).toBe('影响 BTC 现货 ETF 资金面')
 
     // 不推送：深读答「否」→ 不问那一问（省一次调用）。
@@ -930,7 +979,7 @@ describe('受众标签（开放文本）与结论句形状', () => {
       direction: ['bearish | BTC | exploit'], strength: ['3'], reason: ['理由'], title: ['译文'],
       deepread: ['否'], mainstream: ['是'], strengthreason: ['不该被问到']
     }).call })
-    expect(declined.ok && declined.calls).toBe(8)
+    expect(declined.ok && declined.calls).toBe(9)
     expect(declined.ok && declined.strengthReason).toBeUndefined()
 
     // 也不推送：影响不了主流资产 → 同样不问。
@@ -938,7 +987,7 @@ describe('受众标签（开放文本）与结论句形状', () => {
       direction: ['neutral | | other'], strength: ['2'], reason: ['理由'], title: ['译文'],
       deepread: ['是'], mainstream: ['否'], strengthreason: ['不该被问到']
     }).call })
-    expect(minor.ok && minor.calls).toBe(8)
+    expect(minor.ok && minor.calls).toBe(9)
     expect(minor.ok && minor.strengthReason).toBeUndefined()
   })
 

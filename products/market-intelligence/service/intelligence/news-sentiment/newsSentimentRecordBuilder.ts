@@ -38,6 +38,8 @@ export function buildNewsSentimentRecord(input: NewsSentimentRecordInput): NewsS
     ...(item.sourceTrust ? { sourceTrust: item.sourceTrust } : {}),
     polarity: judgment.polarity,
     strength: judgment.strength,
+    // GDELT 三字段（2026-12-13）：判定有就抄进记录，缺席不写键——存储那层写进 scoring_json。
+    ...(judgment.impactGrade === undefined ? {} : { impactGrade: judgment.impactGrade }),
     // 置信可缺席：四问链路不问它，落库时由存储记成「不可得」，不填 50/0。
     ...(judgment.confidence === undefined ? {} : { confidence: judgment.confidence }),
     ...(input.scoredLanguage === undefined ? {} : { scoredLanguage: input.scoredLanguage }),

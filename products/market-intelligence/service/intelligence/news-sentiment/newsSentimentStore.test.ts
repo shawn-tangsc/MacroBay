@@ -827,4 +827,18 @@ describe('v16/v17 · scoring_json 与 strength 可空（迁移跑过线上库后
     check.close()
     rmSync(dir, { recursive: true, force: true })
   })
+
+  it('三字段写进 scoring_json：各存各的，读回仍是三个（不回落 strength）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mi-news-grade-'))
+    const file = join(dir, 'news.sqlite')
+    const store = createNewsSentimentSqliteStore(file)
+    store.upsertSentiment(sentiment({ impactGrade: { magnitude: 8, systemic: true, sensitivity: 'high' } }))
+    const check = new DatabaseSync(file)
+    const raw = (check.prepare('select scoring_json from news_sentiment where item_id = ?').get('item-a') as { scoring_json?: string }).scoring_json
+    check.close()
+    expect(JSON.parse(String(raw))).toEqual({ magnitude: 8, systemic: true, sensitivity: 'high' })
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.impactGrade)
+      .toEqual({ magnitude: 8, systemic: true, sensitivity: 'high' })
+    rmSync(dir, { recursive: true, force: true })
+  })
 })
