@@ -15,6 +15,8 @@ import {
   FIELD_REASON_MAX_CHARS,
   FIELD_TOKEN_BUDGET,
   NEWS_SENTIMENT_EVENT_KIND_CRITERIA,
+  NEWS_SENTIMENT_EVENT_KIND_COUNTER_EXAMPLES,
+  NEWS_SENTIMENT_EVENT_KIND_BOUNDARIES,
   estimatedTokens,
   fieldFailureCode,
   fitMessages,
@@ -567,6 +569,32 @@ describe('解析边界与模板尾符', () => {
     for (const kind of NEWS_SENTIMENT_EVENT_KINDS) {
       expect(system).toContain(`${kind} = ${NEWS_SENTIMENT_EVENT_KIND_CRITERIA[kind]}`)
     }
+  })
+
+  it('真库错例做成反例进题面：5 条错法 + 两条类间边界（2026-12-13）', async () => {
+    const { call, messages } = mockCall({
+      direction: ['neutral | BTC | etf-flow'],
+      impactgrade: ['magnitude=7 | systemic=否 | sensitivity=高'],
+      reason: ['理由'],
+      title: ['译文']
+    })
+    await scoreWithFieldQuestions({ ...base, call })
+    const system = messages.direction![0]!.find((message) => message.role === 'system')!.content
+    expect(system).toContain('Counter-examples from our own real rows')
+    // 逐条钉关键短语：错法 → 正确类。反例只进题面，代码里没有按类改判的分支。
+    expect(system).toContain('$769M into a BlackRock bitcoin ETF')
+    expect(system).toContain('Never macro-release')
+    expect(system).toContain('0.11% in 24h')
+    expect(system).toContain('freezes withdrawals')
+    expect(system).toContain('never exploit')
+    expect(system).toContain('Nasdaq adds Anthropic')
+    expect(system).toContain('not listing')
+    expect(system).toContain('Tether freezes over $7B')
+    expect(system).toContain('not enforcement')
+    expect(system).toContain('stablecoin share falls to 46%')
+    // 两条边界判据必须在场：价格/流量、ETF 流量/其他流量。
+    for (const boundary of NEWS_SENTIMENT_EVENT_KIND_BOUNDARIES) expect(system).toContain(boundary)
+    expect(NEWS_SENTIMENT_EVENT_KIND_COUNTER_EXAMPLES.length).toBeGreaterThanOrEqual(5)
   })
 })
 

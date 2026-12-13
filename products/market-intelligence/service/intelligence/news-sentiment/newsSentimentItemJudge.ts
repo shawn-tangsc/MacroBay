@@ -26,8 +26,9 @@ export type NewsSentimentInvokeText = StructuredModelInvocationService['invokeTe
  * （`isCurrent` 不比这个值，所以 bump 不会把历史行变成待判。）
  *
  * v5（2026-12-13）：量级那一问改为**按类锚点 + 真实例子**（先判类、再判量级）；问序与其余各问不变。
+ * v6（2026-12-13）：判类那一问补**真库反例**与两条类间边界（价格/流量、ETF 流量/其他流量）。
  */
-export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v5'
+export const NEWS_SENTIMENT_FIELD_PROMPT_VERSION = 'news-field-v6'
 
 /** 整块 JSON 那一支的尝试次数（154 §7.1：一次调用 + 一次重试）。 */
 const MAX_ATTEMPTS_PER_ITEM = 2

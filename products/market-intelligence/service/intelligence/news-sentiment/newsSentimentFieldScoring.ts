@@ -40,7 +40,12 @@ import {
 export * from './newsSentimentFieldQuestions'
 
 export { entitiesOf, parseConclusionAnswer, parseDirectionAnswer } from './newsSentimentDirectionParsers'
-export { DIRECTION_SYSTEM, NEWS_SENTIMENT_EVENT_KIND_CRITERIA } from './newsSentimentDirectionPrompt'
+export {
+  DIRECTION_SYSTEM,
+  NEWS_SENTIMENT_EVENT_KIND_BOUNDARIES,
+  NEWS_SENTIMENT_EVENT_KIND_COUNTER_EXAMPLES,
+  NEWS_SENTIMENT_EVENT_KIND_CRITERIA
+} from './newsSentimentDirectionPrompt'
 export { FACTS_SYSTEM, FIELD_FACTS_MAX_CHARS, parseFactsAnswer } from './newsSentimentFactsExtraction'
 
 export function fieldFailureCode(errorCode: string | undefined): NewsSentimentModelFailureCode {
