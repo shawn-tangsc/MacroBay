@@ -23,7 +23,6 @@ import {
   CALENDAR_LANDED_COUNTRY_CODES,
   DEFAULT_CALENDAR_LANDED_COUNTRIES
 } from '../../../contracts/calendarLandedCountries'
-import { DEFAULT_NEWS_PUSH_THRESHOLD } from '../../../contracts/newsSentimentTiers'
 
 /** 六格菜单 id：与 `01-prd-structure.md` 的六格一一对应，顺序一致。 */
 export const SETTING_MENUS = [
@@ -99,7 +98,6 @@ export type PlatformCommandId = (typeof IpcChannels)[keyof typeof IpcChannels]
  * 运行期分不出「引用的 false」和「手写的 false」，所以默认值用类型强制（写字面量编译不过）。
  */
 export const SERVER_DEFAULTS = Object.freeze({
-  newsPushThreshold: DEFAULT_NEWS_PUSH_THRESHOLD,
   'calendarReminder.enabled': DEFAULT_CALENDAR_REMINDER_SETTINGS.enabled,
   'calendarReminder.leadMinutes': DEFAULT_CALENDAR_REMINDER_SETTINGS.leadMinutes,
   'calendarReminder.importance': DEFAULT_CALENDAR_REMINDER_SETTINGS.importance,
