@@ -31,6 +31,14 @@ const JPY = available('usd-jpy', [
   { date: '2026-12-03', value: 156.9 },
   { date: '2026-12-04', value: 157.84 }
 ])
+/**
+ * TGA 走财政部每日报表（DTS，用户 2026-12-13 定 B 案）：库里的值是**原始美元**，
+ * 屏上折成十亿美元。用 2026-12-11 的真库量级当夹具（799.7B，较 12-10 的 812B 少 12.3B）。
+ */
+const TGA = available('tga', [
+  { date: '2026-12-10', value: 812_000_000_000 },
+  { date: '2026-12-11', value: 799_700_000_000 }
+])
 
 describe('外部资金条件：两组与三种「没有」', () => {
   it('两组都画：HY/IG 同图（bp 差），逆回购单独一图（百万美元）', () => {
@@ -51,7 +59,7 @@ describe('外部资金条件：两组与三种「没有」', () => {
       'credit-spread-ig': { state: 'unavailable', series: 'credit-spread-ig', reasonCode: 'read-failed' },
       // 没有读数：序列认识但一条都没有。
       'reverse-repo': { state: 'unavailable', series: 'reverse-repo', reasonCode: 'no-readings' }
-      // tga 根本没请求 → 未接入。
+      // 调用方没请求 → 未接入（TGA 现在会请求，这里只是模型层的兜底口径）。
     })
     const states = [...groups.credit.rows, ...groups.usd.rows].map((row) => [row.id, row.state])
     expect(states).toEqual([
@@ -97,5 +105,45 @@ describe('外部资金条件：两组与三种「没有」', () => {
     if (row?.state !== 'value') throw new Error('unreachable')
     expect(row.change).toEqual({ direction: 'widen', magnitude: 11, unit: 'bp' })
     expect(row.observedAt).toBe('2026-12-10')
+  })
+})
+
+/**
+ * 财政部账户（TGA）2026-12-13 起接 DTS 日频：序列 id 与行键都是 `tga`，库里的值是**原始美元**。
+ * 这一组守四件事：有值就要显示（不许再硬写「未接入」）、读不到与没登记要分开、
+ * 「较上次」的口径与其它行相同、进图规则与日元一样（只给数字）。
+ */
+describe('财政部账户（TGA）', () => {
+  it('有值：状态是 value、原值仍是原始美元，截止日是数据日', () => {
+    const groups = capitalLeadGroupsOf({ tga: TGA })
+    const row = groups.usd.rows.find((candidate) => candidate.id === 'tga')
+    expect(row?.state).toBe('value')
+    if (row?.state !== 'value') throw new Error('unreachable')
+    expect(row.value).toBe(799_700_000_000)
+    expect(row.unit).toBe('rawUsd')
+    expect(row.observedAt).toBe('2026-12-11')
+    // 差值是当前值 − 上一条（原始美元），折成十亿美元：12.3B。
+    expect(row.change).toEqual({ direction: 'down', magnitude: 12.3, unit: 'billionUsd' })
+  })
+
+  it('读不到 → 没读到（不是未接入）', () => {
+    const groups = capitalLeadGroupsOf({ tga: { state: 'unavailable', series: 'tga', reasonCode: 'read-failed' } })
+    const row = groups.usd.rows.find((candidate) => candidate.id === 'tga')
+    expect(row?.state).toBe('unavailable')
+  })
+
+  it('序列没登记 → 未接入；登记了但一条都没有 → 没有读数（两种「没有」不合并）', () => {
+    const unknown = capitalLeadGroupsOf({ tga: { state: 'unavailable', series: 'tga', reasonCode: 'unknown-series' } })
+    expect(unknown.usd.rows.find((row) => row.id === 'tga')?.state).toBe('not-integrated')
+    const empty = capitalLeadGroupsOf({ tga: { state: 'unavailable', series: 'tga', reasonCode: 'no-readings' } })
+    expect(empty.usd.rows.find((row) => row.id === 'tga')?.state).toBe('no-readings')
+  })
+
+  it('只有一条读数：「较上次」撤掉，也不进图（TGA 只给数字）', () => {
+    const groups = capitalLeadGroupsOf({ tga: available('tga', [{ date: '2026-12-11', value: 812_000_000_000 }]) })
+    const row = groups.usd.rows.find((candidate) => candidate.id === 'tga')
+    if (row?.state !== 'value') throw new Error('unreachable')
+    expect(row.change).toBeUndefined()
+    expect(groups.usd.chart?.series.map((series) => series.id) ?? []).not.toContain('tga')
   })
 })

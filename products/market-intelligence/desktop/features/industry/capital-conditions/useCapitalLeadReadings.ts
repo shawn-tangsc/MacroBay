@@ -4,12 +4,12 @@ import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/m
 import type { IntelligenceMacroSeriesReadingsClient } from '../../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import { capitalLeadGroupsOf, leadWindowDays, type CapitalLeadGroups, type LeadInput } from './capitalLeadReadings'
 
-/** 这四题是卡上那一块要的；TGA 还没接入，连请求都不发（未接入 ≠ 没读到）。 */
+/** 这五题是卡上那一块要的；TGA 2026-12-13 起走 DTS 日频，序列键与行键同名 `tga`。 */
 /** 序列键 vs 模型行键：日元那条读口叫 `usd-jpy-official`（盘中 15 分钟 bar 用 `usd-jpy`）。 */
-export const leadSeries = [['credit-spread-hy', 'credit-spread-hy'], ['credit-spread-ig', 'credit-spread-ig'], ['reverse-repo', 'reverse-repo'], ['usd-jpy-official', 'usd-jpy']] as const
+export const leadSeries = [['credit-spread-hy', 'credit-spread-hy'], ['credit-spread-ig', 'credit-spread-ig'], ['reverse-repo', 'reverse-repo'], ['tga', 'tga'], ['usd-jpy-official', 'usd-jpy']] as const
 
 /**
- * 「外部资金条件」的取数（用户 2026-12-13 方案 C）：四条日频序列各取 90 天。
+ * 「外部资金条件」的取数（用户 2026-12-13 方案 C）：五条日频序列各取 90 天。
  *
  * 一个请求失败不影响别的行：每条序列各有一份三态结果，模型按「未接入 / 没读到 / 没有读数」
  * 分开画。整块返回 `undefined` 只在「这一格没启用 / 没有客户端」时发生——那种情况整块不画。

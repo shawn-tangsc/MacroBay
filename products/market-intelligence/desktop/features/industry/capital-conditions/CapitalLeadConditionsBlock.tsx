@@ -101,7 +101,7 @@ function LeadRow(props: Readonly<{ row: LeadValueRow; resolveText: (key: string)
   </p>
 }
 
-/** 行名键：与读口序列名对齐，TGA 是占位行。 */
+/** 行名键：与读口序列名对齐（TGA 的序列键与行键同名）。 */
 function rowKeyOf(id: string): string {
   if (id === 'credit-spread-hy') return 'hy'
   if (id === 'credit-spread-ig') return 'ig'
@@ -114,7 +114,15 @@ function valueTextOf(row: Extract<LeadValueRow, { state: 'value' }>): string {
   if (row.unit === 'percent') return `${row.value.toFixed(2)}%`
   // 逆回购：库里是十亿美元，屏上用百万美元（用户原型上的写法）。
   if (row.unit === 'billionUsd') return `$${String(Math.round(row.value * 1000))}M`
+  // TGA：库里是原始美元（财政部每日报表原样），屏上用十亿美元。
+  if (row.unit === 'rawUsd') return `$${billionsTextOf(row.value / 1e9)}B`
   return row.value.toFixed(2)
+}
+
+/** 十亿美元文案：$812B、$799.7B（最多一位小数，整数值不带 .0）。 */
+function billionsTextOf(billions: number): string {
+  const rounded = Math.round(billions * 10) / 10
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 }
 
 function changeWordOf(id: string, change: LeadChange): string {
@@ -128,5 +136,6 @@ function changeWordOf(id: string, change: LeadChange): string {
 function changeAmountTextOf(id: string, change: LeadChange): string {
   if (change.unit === 'bp') return `${String(change.magnitude)}bp`
   if (change.unit === 'millionUsd') return `$${String(Math.round(change.magnitude))}M`
+  if (change.unit === 'billionUsd') return `$${billionsTextOf(change.magnitude)}B`
   return String(change.magnitude)
 }

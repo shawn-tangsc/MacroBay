@@ -1,7 +1,7 @@
 import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
 
 /**
- * 资金面卡「外部资金条件」（用户 2026-12-13 选定方案 C）的**取数规则**：把四条日频序列的
+ * 资金面卡「外部资金条件」（用户 2026-12-13 选定方案 C）的**取数规则**：把五条日频序列的
  * 读口结果折成「几行数字 + 两组图」。
  *
  * 这一层只做算术与状态判定，不拼句子、不写单位：
@@ -10,10 +10,11 @@ import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/m
  * 2. **HY/IG 同图画「较窗口起点的 bp 差」**：两条量级差近 4 倍，同轴画百分比会把 IG 压平；
  *    差值形状不变。逆回购单独一图，单位百万美元。
  * 3. **「较上次」只在有两条读数时给**：只有一天数据时整列撤掉（不写 0、不写「—」）。
- * 4. **三种「没有」分开**：未接入（TGA，没有这条序列）、没读到（读库失败）、没有读数（序列在但没行）。
- *    谁也不写成 0。
+ * 4. **三种「没有」分开**：未接入（序列没登记 / 调用方没请求）、没读到（读库失败）、
+ *    没有读数（序列在但没行）。谁也不写成 0。
+ * 5. **TGA 原值是原始美元**（财政部每日报表原样）：这一层不折单位，折成十亿美元是渲染层的事。
  */
-export type LeadUnit = 'percent' | 'billionUsd' | 'jpy'
+export type LeadUnit = 'percent' | 'billionUsd' | 'rawUsd' | 'jpy'
 
 export type LeadReadingId = 'credit-spread-hy' | 'credit-spread-ig' | 'reverse-repo' | 'usd-jpy' | 'tga'
 
@@ -22,7 +23,7 @@ export type LeadRowState = 'value' | 'not-integrated' | 'unavailable' | 'no-read
 export type LeadChange = Readonly<{
   direction: 'widen' | 'narrow' | 'up' | 'down' | 'flat'
   magnitude: number
-  unit: 'bp' | 'millionUsd' | 'jpy'
+  unit: 'bp' | 'millionUsd' | 'billionUsd' | 'jpy'
 }>
 
 export type LeadPoint = Readonly<{ date: string; value: number }>
@@ -31,7 +32,7 @@ export type LeadValueRow =
   | Readonly<{
     id: LeadReadingId
     state: 'value'
-    /** 原值：利差是 percent（3.76 = 3.76%）、逆回购是十亿美元、日元是每美元多少日元。 */
+    /** 原值：利差是 percent（3.76 = 3.76%）、逆回购是十亿美元、TGA 是原始美元、日元是每美元多少日元。 */
     value: number
     unit: LeadUnit
     /** 数据日（UTC 日粒度）。 */
@@ -111,6 +112,10 @@ function changeOf(id: LeadReadingId, difference: number): LeadChange {
   if (id === 'usd-jpy') {
     return Object.freeze({ direction: epsilon ? 'flat' : difference > 0 ? 'up' : 'down', magnitude: round(magnitude), unit: 'jpy' })
   }
+  if (id === 'tga') {
+    // TGA 是财政部一般账户余额（原始美元）：屏上一律十亿美元，差值同单位。
+    return Object.freeze({ direction: epsilon ? 'flat' : difference > 0 ? 'up' : 'down', magnitude: round(magnitude / 1e9), unit: 'billionUsd' })
+  }
   // 逆回购是余额：减少 = 钱被抽走。方向词用「增加/减少」，不套利差那套。
   return Object.freeze({ direction: epsilon ? 'flat' : difference > 0 ? 'up' : 'down', magnitude: round(magnitude * 1000), unit: 'millionUsd' })
 }
@@ -135,8 +140,8 @@ function chartOf(kind: LeadChart['kind'], rows: readonly LeadValueRow[], ids: re
 }
 
 /**
- * 四组序列 → 两组（信用利差 / 美元供给）。
- * `tga` 只是占位：这五条里它还没接入，行上写「未接入」，不进图。
+ * 五组序列 → 两组（信用利差 / 美元供给）。
+ * `tga` 2026-12-13 起接 DTS 日频（用户定 B 案）：有数就画成一行，只给数字不进图。
  */
 export function capitalLeadGroupsOf(input: LeadInput): CapitalLeadGroups {
   const creditRows = Object.freeze([
@@ -145,7 +150,7 @@ export function capitalLeadGroupsOf(input: LeadInput): CapitalLeadGroups {
   ])
   const usdRows = Object.freeze([
     rowOf('reverse-repo', input['reverse-repo'], 'billionUsd'),
-    rowOf('tga', input.tga, 'billionUsd'),
+    rowOf('tga', input.tga, 'rawUsd'),
     rowOf('usd-jpy', input['usd-jpy'], 'jpy')
   ])
   const creditChart = chartOf('basis-point-diff', creditRows, ['credit-spread-hy', 'credit-spread-ig'])
