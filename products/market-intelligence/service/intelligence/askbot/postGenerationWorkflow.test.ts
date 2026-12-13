@@ -88,19 +88,19 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.created).toHaveLength(1)
     expect(rooms.created[0]).toMatch(/^巳蛇 · 生成帖子 · BTC 算力创新高/)
     // 公告写了三棒谁交什么。
-    expect(rooms.notices[0]).toContain('白鳞 · 选题：交 选题判断')
-    expect(rooms.notices[0]).toContain('巳蛇 · 新闻编辑部：交 审稿结论')
+    expect(rooms.notices[0]).toContain('白鳞 · 选题：交 选题判断：素材 / 要答的问题')
+    expect(rooms.notices[0]).toContain('巳蛇 · 新闻编辑部：交 审稿：发 / 不发 + 理由 + 改稿轮次')
     // 平台只发一条开场，只点第一个人。
     expect(rooms.posts).toHaveLength(1)
     expect(rooms.posts[0]).toContain('@白鳞 · 选题')
 
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
-    // 一条主记录逐版演进：进行中 → 群已建好已点名 → 终态（中间节点 2026-12-13 用户要求实时可见）。
-    expect(rows).toHaveLength(3)
+    // 一条主记录逐版演进：进行中 → 群已建好已点名 → 终态 → 送达状态（成功也要写）。
+    expect(rows).toHaveLength(4)
     expect(rows.every((row) => row.actor_key === 'zodiac-snake')).toBe(true)
-    expect(rows.map((row) => row.status)).toEqual(['running', 'running', 'succeeded'])
+    expect(rows.map((row) => row.status)).toEqual(['running', 'running', 'succeeded', 'succeeded'])
 
-    const final = rows[2]!
+    const final = rows[3]!
     const payload = JSON.parse(String(final.payload_json)) as Record<string, unknown>
     expect(payload.kind).toBe('post-generation')
     expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
@@ -111,6 +111,8 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(String(final.title_params_json)).toContain('关于〈BTC 算力创新高〉的帖子')
     // 记录里能回查群 id（阶段 1 口径）。
     expect(JSON.parse(String(final.detail_ref_json))).toMatchObject({ roomId: 'room-1', newsItemId: 'news-1' })
+    // 推送成功（用例没注入 submitNotification → no-channel）：送达状态必须有值，不许空。
+    expect((JSON.parse(String(final.payload_json)) as Record<string, unknown>).delivery).toMatchObject({ state: 'none', reason: 'no-channel' })
   })
 
   it('房间客户端没注册：如实回「未接线」，不建群、不写记录', async () => {

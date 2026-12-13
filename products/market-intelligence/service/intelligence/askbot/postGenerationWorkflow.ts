@@ -108,10 +108,14 @@ export function createPostGenerationRunner(input: Readonly<{
       lead: { id: '', name: bailin },
       members: [{ id: '', name: bailin }, { id: '', name: qinglin }, { id: '', name: snake }],
       goal: goalOf(material, [bailin, qinglin, snake]),
+      /**
+       * 按项交（用户 2026-12-13 点头定稿）：项名原样写进任务卡，**不许改写、不许翻译**。
+       * 详情页「开工前」那 11 项就是照这些项收的；没交的项是 undefined，页面写「未记录」，不从原文里抽。
+       */
       each: {
-        [bailin]: '选题判断：值得写 / 不值得 + 理由',
-        [qinglin]: '快讯稿正文',
-        [snake]: '审稿结论：发 / 不发 + 理由'
+        [bailin]: '选题判断：素材 / 要答的问题 / 受众 / 传导 / 关键读数 / 观点 / 论证 / 逻辑大纲 / 读者的钱怎么办 / 身份 / 心情 / 版面',
+        [qinglin]: '正文：标题 / 事实 / 观点 / 预判 / 钩子（五段）',
+        [snake]: '审稿：发 / 不发 + 理由 + 改稿轮次'
       },
       // 发帖比自测慢：一棒给 3 分钟；写稿那棒的「慢」由写手自己报进度。
       // 一棒 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
@@ -144,6 +148,15 @@ export function createPostGenerationRunner(input: Readonly<{
       }
     }
 
+    /**
+     * 这一棒的步骤名：取任务卡里那位成员「交什么」的冒号前那段（选题判断 / 正文 / 审稿），
+     * 由 `each` 派生，不按成员硬编码；取不到就是空（页面不画）。
+     */
+    const stepNameOf = (actor: string): string => {
+      const deliverable = workflow.each[actor] ?? ''
+      return (deliverable.split('：')[0] ?? '').trim()
+    }
+
     let lastRevision = 0
     const payloadOf = (current: GroupTaskRun, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> => ({
       kind: 'post-generation',
@@ -153,7 +166,13 @@ export function createPostGenerationRunner(input: Readonly<{
         publishedAt: material.publishedAt,
         ...(material.url === undefined ? {} : { url: material.url })
       },
-      steps: current.steps.map((step) => ({ at: step.at, actor: step.actor, data: step.data, ms: step.ms })),
+      steps: current.steps.map((step) => ({
+        at: step.at,
+        actor: step.actor,
+        name: stepNameOf(step.actor),
+        data: step.data,
+        ms: step.ms
+      })),
       ok: current.ok,
       detail: current.detail,
       seconds: current.seconds,
@@ -204,7 +223,16 @@ export function createPostGenerationRunner(input: Readonly<{
      * 推失败**只记日志 + 在记录里写「未送达」**，不算任务失败（Chief 定的边界）。
      */
     const finalStatus = ledger.finalOf(run).status
-    if (input.submitNotification !== undefined && run.workKey !== '') {
+    /**
+     * 送达状态**成功也要写**（2026-12-13 真机：手机收到了，详情却写「暂无记录」——违反了
+     * 「没有」和「拿不到」必须分开的规矩）。收口那一版跑完推送后补一版，带 delivery{state,reason,at}。
+     */
+    const markDelivery = (delivery: Readonly<Record<string, unknown>>, channel: string): void => {
+      append(run, lastRevision + 1, finalStatus, ledger.objectOf(run), { channel, delivery })
+    }
+    if (input.submitNotification === undefined || run.workKey === '') {
+      markDelivery({ state: 'none', reason: 'no-channel' }, '未发送')
+    } else {
       try {
         await input.submitNotification(postGenerationNotificationOf({
           run,
@@ -213,9 +241,10 @@ export function createPostGenerationRunner(input: Readonly<{
           delivered: finalStatus === 'succeeded',
           failureDetail: finalStatus === 'succeeded' ? '' : ledger.finalOf(run).summary
         }))
+        markDelivery({ state: 'sent', at: new Date().toISOString() }, '手机已送达')
       } catch (error) {
         input.log?.('warn', 'post-generation-push-failed', { message: error instanceof Error ? error.message : String(error) })
-        append(run, lastRevision + 1, finalStatus, ledger.objectOf(run), { channel: '未送达' })
+        markDelivery({ state: 'failed', reason: error instanceof Error ? error.message : String(error), at: new Date().toISOString() }, '未送达')
       }
     }
     const final = ledger.finalOf(run)
