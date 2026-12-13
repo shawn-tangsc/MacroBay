@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ChannelInboundExecutionCoordinator } from './ChannelInboundExecutionCoordinator'
 import { isChannelSession, resetChannelSessions } from '../runtime/channelToolApproval'
-import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns, inFlightChannelTurnCount, soleInFlightChannelTurn } from './currentChannelTurn'
+import { beginChannelTurn, currentChannelTurnMaterial, endChannelTurn, forgetInFlightChannelTurns, inFlightChannelTurnCount, soleInFlightChannelTurn } from './currentChannelTurn'
 
 describe('ChannelInboundExecutionCoordinator', () => {
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
@@ -436,13 +436,13 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
   beforeEach(() => forgetInFlightChannelTurns())
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
 
-  function setup(answer: (input: { conversationKey: string; text: string; requestId: string; botName?: string; execAllowed: boolean }) => Promise<unknown>, handles = true) {
+  function setup(answer: (input: { conversationKey: string; text: string; requestId: string; botName?: string; execAllowed: boolean }) => Promise<unknown>, handles = true, extra: { replyContext?: (...args: never[]) => Promise<unknown>; payloadText?: string } = {}) {
     const runtime = { sendMessage: vi.fn(async () => ({ assistantMessage: { data: { parts: [{ type: 'text', text: '本地回答' }] } } })) }
     const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
     const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), fail: vi.fn(), markResult: vi.fn() }
     const failureText = vi.fn((_kind: string, reason?: string) => `说明：${reason ?? 'unknown'}`)
     const inbound = {
-      admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"你好"}'), keyRef: 'ref', keyRevision: 1 })),
+      admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(extra.payloadText ?? '{"text":"你好"}'), keyRef: 'ref', keyRevision: 1 })),
       getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value),
@@ -458,6 +458,7 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
       runtime: runtime as never,
       runs: runs as never,
       failureText,
+      ...(extra.replyContext === undefined ? {} : { replyContext: extra.replyContext as never }),
       answerSource: {
         plan: ({ conversationHash }) => handles ? { conversationKey: conversationHash, botName: '寅虎', execAllowed: false } : null,
         answer: answer as never
@@ -548,6 +549,45 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
     // 工具在**被调用那一刻**读到的就是这一条：哪条聊天、哪次派发。
     expect(seen[0]).toMatchObject({ conversationKey: 'hash-a', dispatchId: 'dispatch-a' })
     expect(soleInFlightChannelTurn()).toBeNull()
+  })
+
+  /**
+   * 直断用例（2026-12-13，Chief 要）：**引用原文在工具调用那一刻仍然读得到**。
+   *
+   * 借「第一段提前返回」那条红证只保护端口那个机制；这条保护的是行为本身——谁在哪一步
+   * `endChannelTurn` / 清掉 turn material，都会在这里红。真机症状：引用条 `resolved:true`、
+   * `hasQuotedText:true`，派给巳蛇却 `material:"missing"`（06:46:38）。
+   */
+  it('引用条：第一段文字之后、同一轮的工具调用仍读得到素材（含标题）', async () => {
+    const material = {
+      text: '【中】Auto Industry Slump Gives Defense Sector a Hiring Boost，来源 Binance Square news。',
+      title: 'Auto Industry Slump Gives Defense Sector a Hiring Boost',
+      sourceAgentName: '申猴 · 舆情分析师',
+      sentAt: '2026-12-13T06:40:00.000Z',
+      lookup: 'push-record' as const
+    }
+    const seen: Array<ReturnType<typeof currentChannelTurnMaterial>> = []
+    const { coordinator, delivery } = setup(async () => {
+      // ① 这一轮先写出一段文字。原实现就是这一刻 `answer()` 返回、协调器随即 endChannelTurn。
+      seen.push(currentChannelTurnMaterial())
+      // ② 同一轮里再调工具（ask_bot）：handler 在被调用那一刻读素材。
+      seen.push(currentChannelTurnMaterial())
+      return { ok: true, text: '收到，这条我来办。\n\n正文：这条对关心它的人意味着什么。' }
+    }, true, {
+      payloadText: '{"text":"给我出个帖子","replyToProviderMessageId":"1493"}',
+      replyContext: async () => ({ kind: 'resolved', text: '[回复上下文] 申猴 · 情报黑市 …', lookup: 'push-record', hasQuotedText: true, material })
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    // 两处都必须拿到同一份（含标题）：素材不是「第一段之后再取就没了」。
+    expect(seen[0]).toMatchObject({ text: material.text, title: material.title })
+    expect(seen[1]).toMatchObject({ text: material.text, title: material.title })
+    // 读者收到的是整轮（这条只保证素材在；整轮的判据在端口那条用例）。
+    expect(delivery.deliverStreamFinal).toHaveBeenCalledWith(
+      expect.objectContaining({ text: expect.stringContaining('正文：这条对关心它的人意味着什么。') }),
+      expect.any(Array)
+    )
+    // 答完才销账。
+    expect(inFlightChannelTurnCount()).toBe(0)
   })
 
   it('外接源失败也要销账——不许留一条永远「在飞」的回合', async () => {
