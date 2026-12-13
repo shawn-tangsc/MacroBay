@@ -252,6 +252,56 @@ describe('派生量正确性（这些是我们自己算的，必须对）', () =
   })
 })
 
+/**
+ * 用户 2026-12-12：行情快照没到时**整条价位尺消失**（卡底空了），中表也整块未接。
+ * 尺只要有一面旗就画——现价旗缺席时轨、刻度与两面清算旗照旧。
+ */
+describe('价位尺不依赖行情快照（2026-12-12）', () => {
+  const liquidationOnly = {
+    state: 'available' as const, asOf: '2026-12-14T03:30:00.000Z', asset: 'eth' as const,
+    lastPrice: 1_500, rangeLow: 1_200, rangeHigh: 1_700, notionalUnit: 'usd' as const, estimated: true as const,
+    levels: [{ price: 1_431, notionalUsd: 1e8 }, { price: 1_526, notionalUsd: 2e8 }]
+  }
+
+  it('没有现价：尺照画，两面清算旗在、现价旗缺席', () => {
+    const view = cockpitCardView({ asset: 'eth', liquidation: liquidationOnly as never })
+    expect(view.rail, '没有行情就把整条尺丢了').not.toBeNull()
+    expect(view.rail!.flags.map((flag) => flag.key)).toEqual(['band', 'overhead'])
+    expect(view.rail!.minimum).toBeLessThan(view.rail!.maximum)
+  })
+
+  it('有现价：三面旗都在（含现价旗）', () => {
+    const view = cockpitCardView({ asset: 'eth', quote: { price: 1_448 }, liquidation: liquidationOnly as never })
+    expect(view.rail!.flags.map((flag) => flag.key)).toEqual(['band', 'price', 'overhead'])
+  })
+})
+
+/**
+ * 左表量程（用户 2026-12-12：读数 −2.22%，刻度还是 −1.5/0/+1.5，针顶死最左端）。
+ * 与中表同一条口径：量程按数据自适应，下限 ±1.5，每 0.5 一档。
+ */
+describe('左表量程按数据自适应（2026-12-12）', () => {
+  it('−2.22% → 量程 ±3，针角 −66.6°（不再是 −90° 端点）', () => {
+    const view = cockpitCardView({
+      asset: 'eth',
+      quote: { price: 1_448 },
+      notionalSeries: [
+        { observedAt: '2026-12-13T00:00:00.000Z', notionalUsd: 5e9 },
+        { observedAt: '2026-12-14T00:00:00.000Z', notionalUsd: 5e9 }
+      ],
+      change24hPct: -2.22
+    })
+    expect(view.left.rangePct).toBe(3)
+    expect(view.left.angleDeg).toBeCloseTo(-66.6, 1)
+    expect(Math.abs(view.left.angleDeg!)).toBeLessThan(90)
+  })
+
+  it('0.8% → 回落到下限 ±1.5；5.4% → ±6（整数档）', () => {
+    expect(cockpitCardView({ asset: 'eth', change24hPct: 0.8 }).left.rangePct).toBe(1.5)
+    expect(cockpitCardView({ asset: 'eth', change24hPct: 5.4 }).left.rangePct).toBe(6)
+  })
+})
+
 describe('中表量程按数据自适应（2026-12-10）', () => {
   it('最大距离 2.49% → 量程 3%；0.8% → 回落到下限 2%', () => {
     expect(cockpitRiskRange(2.49, 1.94)).toBe(3)
@@ -390,11 +440,13 @@ describe('现价只认行情快照', () => {
     expect(higher.center.downPct).toBeCloseTo(((51_000 - 50_050) / 51_000) * 100, 4)
   })
 
-  it('行情没读到：现价不写、尺不画，不拿清算快照的旧价顶替', () => {
+  it('行情没读到：现价不写、中表未接，但价位尺照画（不拿旧价当现价显示）', () => {
     const view = cockpitCardView({ asset: 'btc', liquidation: liquidationWith(49_214) })
     expect(view.obs.price, '又拿清算快照的旧价当现价了').toBeUndefined()
-    expect(view.rail).toBeNull()
     expect(view.center.hasLiquidation, '没有现价就没有距离可指').toBe(false)
+    // 2026-12-12：行情没到就整条尺消失，用户以为卡坏了——尺照画，但**没有现价旗**。
+    expect(view.rail, '行情没到就把整条尺丢了').not.toBeNull()
+    expect(view.rail!.flags.map((flag) => flag.key)).not.toContain('price')
   })
 })
 

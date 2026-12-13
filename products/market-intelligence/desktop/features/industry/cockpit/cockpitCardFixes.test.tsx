@@ -420,6 +420,29 @@ describe('卡面绘图区：持仓走势图（曲线 / 时间刻度 / 图名）�
   })
 
   /**
+   * 左表刻度数字必须跟着量程走（用户 2026-12-12：读数 −2.22%，刻度还印着 ±1.5）。
+   * 美术层那三个数字有 id（lftMin/lftMid/lftMax），写值按这次的量程重写。
+   */
+  it('左表量程自适应：刻度写 −3 / 0 / +3，针不落端点', async () => {
+    const host = await mount({
+      positioning: {
+        state: 'available', window: '7d', btc: notional, eth: notional,
+        pointAt: '2026-12-09T08:00:00.000Z',
+        changeBtc: { h24Pct: -2.22 }, changeEth: { h24Pct: -2.22 },
+        hints: [], hiddenHits: 0, signal: { state: 'hidden' }, onReload: () => undefined
+      } as never
+    })
+    const art = host.querySelector('.mi-cockpit-card__artwork')!
+    expect(art.querySelector('#lftMin')?.textContent).toBe('−3')
+    expect(art.querySelector('#lftMid')?.textContent).toBe('0')
+    expect(art.querySelector('#lftMax')?.textContent).toBe('+3')
+    const rotate = art.querySelector('#f_rot')?.getAttribute('transform') ?? ''
+    const angle = Number(rotate.match(/rotate\((-?[\d.]+)\)/)?.[1])
+    expect(angle).toBeCloseTo(-66.6, 0)
+    expect(Math.abs(angle)).toBeLessThan(90)
+  })
+
+  /**
    * 卡面现价＝行情快照那份（用户 2026-12-09：卡面 49,214 是清算快照的价，上面子鼠卡是实时的 50,649.9）。
    * 走真实挂载路径，两份价**故意给成不一致**：谁赢由断言说。
    */

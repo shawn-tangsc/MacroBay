@@ -49,3 +49,15 @@ export function riskSideAngle(value: number, range: number): number {
   const ratio = Math.max(0, Math.min(1, Math.abs(value) / range))
   return value < 0 ? -135 + ratio * 135 : 135 - ratio * 135
 }
+
+/**
+ * 左表（持仓 24h 变化）量程：|变化| 向上取整到整数档，下限 ±1.5（美术层刻度就是这个档）。
+ * 超过 10% 属异常行情，按 10% 封顶——针宁可停在端点，也不要一个 20% 的盘面。
+ */
+export function cockpitFlowRange(change24hPct: number | undefined): number {
+  const floor = cockpitCardPolicy.flowRangeFloorPct
+  const peak = Math.abs(change24hPct ?? 0)
+  if (!Number.isFinite(peak) || peak <= floor) return floor
+  // 向上取整到整数档（−2.22% → ±3%）：与中表同一条口径，档位少而稳。
+  return Math.min(10, Math.ceil(peak))
+}

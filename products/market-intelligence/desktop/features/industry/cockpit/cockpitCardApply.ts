@@ -34,6 +34,8 @@ export type CockpitCardRender = Readonly<{
   hasLiquidation: boolean
   /** 左/右两只小表的针角（度，0 = 正上方）。 */
   leftAngle: number | null
+  /** 左表这次用的量程（±）：三个刻度数字按它写（美术层印的 ±1.5 只是默认档）。 */
+  leftRangePct?: number
   rightAngle: number | null
   /** 中表双针：`down` 朝左（下方带）、`up` 朝右（头顶墙）。 */
   downAngle: number | null
@@ -189,6 +191,18 @@ function writeLabels(root: HTMLElement, render: CockpitCardRender): void {
 function writeNeedles(root: HTMLElement, render: CockpitCardRender): void {
   // 指针：没有读数就整根藏起来（原型用 style.display 控制中表；左右两表没有读数时同样不画）。
   setNeedle(root, 'f_rot', render.leftAngle, LEFT_PIVOT_Y)
+  // 左表刻度数字跟量程走：−range / 0 / +range；写不出（无 range）就留美术层那组。
+  if (render.leftRangePct !== undefined && Number.isFinite(render.leftRangePct)) {
+    const range = render.leftRangePct
+    const marks = (value: number): string => `${value < 0 ? '−' : value > 0 ? '+' : ''}${Math.abs(value) % 1 === 0 ? Math.abs(value).toFixed(0) : Math.abs(value).toFixed(1)}`
+    const set = (id: string, value: number): void => {
+      const node = root.querySelector<SVGTextElement>(`#${id}`)
+      if (node !== null) node.textContent = marks(value)
+    }
+    set('lftMin', -range)
+    set('lftMid', 0)
+    set('lftMax', range)
+  }
   setNeedle(root, 'o_rot', render.rightAngle, LEFT_PIVOT_Y)
   setNeedle(root, 'c_rot1', render.hasLiquidation ? render.downAngle : null, NEEDLE_PIVOT.y)
   setNeedle(root, 'c_rot2', render.hasLiquidation ? render.upAngle : null, NEEDLE_PIVOT.y)

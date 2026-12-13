@@ -109,26 +109,28 @@ export type CockpitPriceRuler = Readonly<{
   step: number
   /** 三个旗位：清算带近侧边、现价、头顶那道墙（缺哪个就不给哪个）。 */
   bandPrice?: number
-  price: number
+  /** 现价旗：行情快照没读到时可以不给（2026-12-12：没现价时整条尺不该消失）。 */
+  price?: number
   overheadPrice?: number
 }>
 
 /** 现价上下各留 2% 的空白，再向外取整到「好看」的步长——轴不能贴着旗子，也不能每来一条带就伸缩。 */
 export function cockpitPriceRuler(input: Readonly<{
-  price: number
+  price?: number
   bandPrice?: number
   overheadPrice?: number
 }>): CockpitPriceRuler | undefined {
-  if (!Number.isFinite(input.price) || !(input.price > 0)) return undefined
   const candidates = [input.price, input.bandPrice, input.overheadPrice]
     .filter((value): value is number => value !== undefined && Number.isFinite(value) && value > 0)
+  // 一面旗都没有就整条尺不画；只有清算两面旗时照画（现价那面旗缺席而已，
+  // 用户 2026-12-12：行情没到时整条尺消失，读者以为卡坏了）。
   /*
    * 量程按**内容**算（用户 2026-12-09：三面旗只占 230 点，却被写进 2,500 点的尺子里挤成一团）。
    * 取「三面旗 + 现价」的最小/最大值，上下各加内容跨度的 10%。
    */
   const rawLow = Math.min(...candidates)
   const rawHigh = Math.max(...candidates)
-  const span = rawHigh - rawLow > 0 ? rawHigh - rawLow : input.price * 0.002
+  const span = rawHigh - rawLow > 0 ? rawHigh - rawLow : (input.price ?? rawHigh) * 0.002
   const low = rawLow - span * 0.1
   const high = rawHigh + span * 0.1
   if (!(high > low)) return undefined

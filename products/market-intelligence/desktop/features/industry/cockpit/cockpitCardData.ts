@@ -1,7 +1,7 @@
 import { cockpitPriceRuler, cockpitRiskReading } from '../../../../contracts/cockpitRisk'
 import { footprintDensityPolicy } from '../../../../contracts/footprintDensity'
 import { cockpitCardPolicy } from './cockpitCardPolicy'
-import { cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from './cockpitDialMath'
+import { cockpitFlowRange, cockpitRiskRange, levelAngle, percentAngle, riskSideAngle } from './cockpitDialMath'
 import type { LongShortRatioResult } from '../../../../contracts/longShortRatio'
 import type { LiquidationMapReferenceResult } from '../../../../contracts/liquidationMapReference'
 import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
@@ -29,7 +29,7 @@ export type CockpitCardAsset = 'btc' | 'eth'
 export type CockpitCardView = Readonly<{
   asset: CockpitCardAsset
   obs: Readonly<{ asOf?: string; price?: number; change24hPct?: number }>
-  left: Readonly<{ change24hPct?: number; angleDeg: number | null }>
+  left: Readonly<{ change24hPct?: number; angleDeg: number | null; /** 这一次实际用的量程（±）：刻度与针都按它画。 */ rangePct: number }>
   center: Readonly<{
     downPct?: number
     upPct?: number
@@ -174,7 +174,21 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
    */
   // 现价：源给什么显示什么（用户 2026-12-11：源值一律视为正确，不判区间、不改写）。
   const price = inputs.quote?.price
+  /**
+   * 两个锚：**中表**只认行情现价（没有就未接，不许拿旧价算距离）；
+   * **价位尺**在没有行情时用清算快照自己的 `lastPrice` 只做「哪条带在下、哪条在上」的归带，
+   * 不画现价旗（2026-12-12：行情没到就整条尺消失，读者以为卡坏了）。
+   */
+  const snapshotPrice = inputs.liquidation?.lastPrice
+  const railAnchor = price ?? snapshotPrice
   const risk = inputs.liquidation === undefined ? undefined : cockpitRiskReading({
+    asset: inputs.asset,
+    markPrice: railAnchor,
+    levels: inputs.liquidation.levels,
+    bandWidth: footprintDensityPolicy.bandWidth[inputs.asset]
+  })
+  /** 中表用的那一份：锚必须是行情现价，没有就整块未接。 */
+  const liveRisk = inputs.liquidation === undefined || price === undefined ? undefined : cockpitRiskReading({
     asset: inputs.asset,
     markPrice: price,
     levels: inputs.liquidation.levels,
@@ -185,8 +199,12 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
    * 缺档位只缺那两面清算旗。以前 `risk` 一没有（清算层没开、档位不到两条）整条尺就整块消失，
    * 读者看到的是「底部空着」，而不是「清算那两面旗没到」。
    */
-  const ruler = price === undefined || !Number.isFinite(price) ? undefined : cockpitPriceRuler({
-    price,
+  /**
+   * 价位尺只要**有一面旗**就画（2026-12-12：行情快照没到时整条尺消失，用户以为卡坏了）。
+   * 现价旗缺席时仍画轨、刻度与两面清算旗；量程取现有旗的内容范围 ±10%。
+   */
+  const ruler = cockpitPriceRuler({
+    ...(price === undefined ? {} : { price }),
     ...(risk?.nearBandHighPrice === undefined ? {} : { bandPrice: risk.nearBandHighPrice }),
     ...(risk?.overheadPrice === undefined ? {} : { overheadPrice: risk.overheadPrice })
   })
@@ -195,8 +213,8 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
    * 两条距离是**我们自己算的派生值**（分母现价、分子带近侧边）：正确性由公式与用例保证，
    * 不在运行时按「看起来不合理」丢弃源值（用户 2026-12-11 更正：源值一律视为正确）。
    */
-  const safeDistancePct = risk?.distancePct
-  const safeOverheadPct = risk?.overheadPct
+  const safeDistancePct = liveRisk?.distancePct
+  const safeOverheadPct = liveRisk?.overheadPct
   const bothSides = safeDistancePct !== undefined && safeOverheadPct !== undefined
   // 量程按当天的数据自适应：写死 ±2% 时 −2.49% 会被钳在端点（用户 2026-12-10：像「绝对安全」）。
   const riskRangePct = cockpitRiskRange(safeDistancePct, safeOverheadPct)
@@ -214,7 +232,9 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
     }),
     left: Object.freeze({
       ...(change24hPct === undefined ? {} : { change24hPct }),
-      angleDeg: percentAngle(change24hPct, cockpitCardPolicy.flowRangePct)
+      /** 这一次实际用的量程（±），刻度数字与针角都按它画。 */
+      rangePct: cockpitFlowRange(change24hPct),
+      angleDeg: percentAngle(change24hPct, cockpitFlowRange(change24hPct))
     }),
     /**
      * 中表：**两条读数必须同时成立**（2026-12-10 真机：读数窗同时写「未接」和 `+2746.05%`，
@@ -254,7 +274,7 @@ export function cockpitCardView(inputs: CockpitCardInputs): CockpitCardView {
       step: ruler.step,
       flags: Object.freeze([
         ...(risk?.nearBandHighPrice === undefined ? [] : [{ key: 'band' as const, price: risk.nearBandHighPrice }]),
-        { key: 'price' as const, price: ruler.price },
+        ...(ruler.price === undefined ? [] : [{ key: 'price' as const, price: ruler.price }]),
         ...(risk?.overheadPrice === undefined ? [] : [{ key: 'overhead' as const, price: risk.overheadPrice }])
       ])
     })
@@ -385,6 +405,7 @@ export function cockpitRenderFromView(
     mv2Hidden: view.center.upPct === undefined,
     hasLiquidation: view.center.hasLiquidation,
     leftAngle: view.left.angleDeg,
+    leftRangePct: view.left.rangePct,
     rightAngle: view.right.angleDeg,
     downAngle: view.center.downAngle,
     upAngle: view.center.upAngle,
