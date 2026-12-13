@@ -5,7 +5,7 @@ import type { StatusPillTone } from '@platform/ui/components/status-pill'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
-import { postBodyOfStep, splitPostOf } from '../../../../../contracts/postGenerationPost'
+import { postOf } from '../../../../../contracts/postGenerationPost'
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
 import '../postRunDetail/postRunDetail.css'
@@ -32,6 +32,8 @@ export type PostGenerationPayload = Readonly<{
   delivery?: Readonly<{ state?: string; reason?: string; at?: string }>
   prep?: Readonly<Record<string, string>>
   review?: Readonly<{ verdict?: string; reason?: string; rounds?: string }>
+  /** 标题独立字段（2026-12-13）：`{title, body}`，详情取这里，不再切正文第一行。 */
+  post?: Readonly<{ title?: string; body?: string }>
   members?: readonly string[]
   handover?: string
   fail?: Readonly<{ code?: string; group?: string; step?: string; last?: string }>
@@ -162,7 +164,13 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
   /** 秒数单位走 i18n（可见文案零字面量）；缺值返回空串，交给「未记录」小牌或空着不画。 */
   const msText = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms) ? resolveText(POST_RUN_TEXT.unit.seconds, { count: String(Math.round(ms / 100) / 10) }) : '')
   const secondsText = (seconds: unknown): string => (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? resolveText(POST_RUN_TEXT.unit.seconds, { count: String(Math.round(seconds)) }) : '')
-  const post = splitPostOf(postBodyOfStep(payload.steps?.[1]?.data ?? payload.steps?.at(-1)?.data ?? ''))
+  /**
+   * 标题是独立字段（2026-12-13 用户：正文写完再单独起标题）：优先读记录里的 `post`，
+   * 旧记录没有这个键才回落到「青鳞正文 + 巳蛇审稿标题」同一条切法。不在页面里再从第一行切。
+   */
+  const post = payload.post !== undefined
+    ? { title: textOf(payload.post.title), body: textOf(payload.post.body) }
+    : postOf(payload.steps?.[1]?.data ?? payload.steps?.at(-1)?.data ?? '', payload.steps?.at(-1)?.data ?? '')
   const steps = payload.steps ?? []
   const news = payload.news ?? {}
   const delivery = payload.delivery
