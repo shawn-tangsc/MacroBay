@@ -10,7 +10,7 @@
 import type { GroupTaskLedger, GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
 
 /** 业务判「结算了吗」；没实现 `settled` 的线仍按旧口径（每人说过一次即完成）。 */
-export function settlementOf(ledger: GroupTaskLedger, run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string }> {
+export function settlementOf(ledger: GroupTaskLedger, run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number }> {
   return ledger.settled?.(run) ?? { settled: true }
 }
 

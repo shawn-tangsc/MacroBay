@@ -13,6 +13,7 @@
  */
 import type { HostRoomClient } from './bypassEmbedHostRooms'
 import type { GroupTaskMember, GroupTaskWorkflow } from './bypassEmbedGroupTaskRuntime'
+import { stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 
 /** 宿主行的正文；空正文的兜底句只用于日志，不当成「他说了话」。 */
 export const NO_BODY_TEXT = '（这一条没有正文）'
@@ -26,7 +27,8 @@ export const textOf = (row: unknown): string => {
 export const uniqueMembers = (workflow: GroupTaskWorkflow): readonly GroupTaskMember[] => {
   const seen = new Set<string>()
   const out: GroupTaskMember[] = []
-  for (const member of [workflow.lead, ...workflow.members]) {
+  const declared = workflow.lead === undefined ? workflow.members : [workflow.lead, ...workflow.members]
+  for (const member of declared) {
     // 只给了显示名（发帖成员来自角色表、没有 bot id）也照样收：去重键退化成名字，id 稍后统一解析。
     const key = member.id === '' ? `name:${member.name}` : `id:${member.id}`
     if (member.name.trim() === '' || seen.has(key)) continue
@@ -67,13 +69,16 @@ export async function resolveMemberIds(
   return { ok: true, members: resolved }
 }
 
-/** 公告：谁、交什么、怎么接力——公告只写任务卡，不写行为规矩（行为规矩在各自 instructions 里）。 */
+/**
+ * 公告：谁、第几步、交什么、怎么接力——公告只写任务卡，不写行为规矩（行为规矩在各自 instructions 里）。
+ * 按**步骤**列（同一个人出现多步就列多行），读者一眼看得出顺序由步骤表定，不是谁先说话谁算。
+ */
 export function noticeOf(workflow: GroupTaskWorkflow, members: readonly GroupTaskMember[]): string {
   const lines = [`任务：${workflow.goal}`]
-  for (const member of members) {
-    const deliverable = workflow.each[member.name]
-    if (deliverable !== undefined && deliverable.trim() !== '') lines.push(`${member.name}：交 ${deliverable}`)
-  }
+  stepSpecsOf(workflow, members).forEach((spec, index) => {
+    if (spec.deliverable.trim() === '') return
+    lines.push(`${String(index + 1)}. ${spec.actor.name}：交 ${spec.deliverable}`)
+  })
   lines.push('接力：交完自己那一棒，@ 下一位（写全名），最后一位报整单结论。')
   return lines.join('\n')
 }

@@ -44,6 +44,7 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
     detail: '进行中',
     seconds: 0,
     nudges: 0,
+    redos: 0,
     stuckAt: null,
     ...overrides
   })
@@ -67,8 +68,8 @@ describe('测试群能力：产品侧写记录', () => {
       detail: '通过',
       seconds: 6,
       steps: [
-        { at: '2026-12-13T04:00:01.000Z', actor: '卯兔 · 日报社', data: '3.14（随机数）', ms: 1_200 },
-        { at: '2026-12-13T04:00:04.000Z', actor: '酉鸡 · 开盘钟楼', data: '2.72（随机数）', ms: 3_000 }
+        { at: '2026-12-13T04:00:01.000Z', actor: '卯兔 · 日报社', name: '数据', data: '3.14（随机数）', ms: 1_200, index: 0 },
+        { at: '2026-12-13T04:00:04.000Z', actor: '酉鸡 · 开盘钟楼', name: '数据', data: '2.72（随机数）', ms: 3_000, index: 1 }
       ]
     })
     await deliverGroupTaskEvent({ kind: 'record', run: finished, revision: { revision: 2, status: 'succeeded', actorKey: 'chief', object: finished.roomName, summary: '通过 · 6 秒' } })
@@ -81,8 +82,8 @@ describe('测试群能力：产品侧写记录', () => {
 
     const payload = JSON.parse(String(rows[1]!.payload_json)) as Record<string, unknown>
     expect(payload.steps).toEqual([
-      { at: '2026-12-13T04:00:01.000Z', actor: '卯兔 · 日报社', data: '3.14（随机数）', ms: 1_200 },
-      { at: '2026-12-13T04:00:04.000Z', actor: '酉鸡 · 开盘钟楼', data: '2.72（随机数）', ms: 3_000 }
+      { at: '2026-12-13T04:00:01.000Z', actor: '卯兔 · 日报社', name: '数据', data: '3.14（随机数）', ms: 1_200, index: 0 },
+      { at: '2026-12-13T04:00:04.000Z', actor: '酉鸡 · 开盘钟楼', name: '数据', data: '2.72（随机数）', ms: 3_000, index: 1 }
     ])
     expect(payload.calledFirst).toBe('卯兔 · 日报社')
     expect(payload.handoff).toBe('酉鸡 · 开盘钟楼')

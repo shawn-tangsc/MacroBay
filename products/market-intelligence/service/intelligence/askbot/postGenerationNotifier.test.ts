@@ -32,19 +32,22 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
     roomId: 'room-1',
     roomName: '巳蛇 · 生成帖子 · BTC 算力创新高',
     steps: [
-      { at: '2026-12-13T02:00:00.000Z', actor: '白鳞 · 选题', data: '**选题判断**：值得写', ms: 1_000 },
+      { at: '2026-12-13T02:00:00.000Z', actor: '白鳞 · 选题', name: '选题判断', data: '**选题判断**：值得写', ms: 1_000, index: 0 },
       {
         at: '2026-12-13T02:01:00.000Z',
         actor: '青鳞 · 快讯',
+        name: '正文',
         data: '已交：青鳞 · 快讯 改好口径的快讯稿，请 巳蛇 · 新闻编辑部 过稿。\n\n【正文】\n正文第一段。\n\n等到最终值出来，你按结算价认这一刀吗？\n\n【回执】\n爆点：算力新高\n依据：①原文 ②披露\n反证：单点数据\n失效条件：口径改\n身份：BTC 持有者',
-        ms: 60_000
+        ms: 60_000,
+        index: 1
       },
-      { at: '2026-12-13T02:02:00.000Z', actor: '巳蛇 · 新闻编辑部', data: '结论：可发\n\n五段都在，数字照原文。\n\n标题：优先层也不保本，先看这一刀', ms: 60_000 }
+      { at: '2026-12-13T02:02:00.000Z', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发\n\n五段都在，数字照原文。\n\n标题：优先层也不保本，先看这一刀', ms: 60_000, index: 2 }
     ],
     ok: true,
     detail: '通过',
     seconds: 120,
     nudges: 0,
+    redos: 0,
     stuckAt: null,
     ...overrides
   })
@@ -129,9 +132,9 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
   it('① 标题只从审稿那一棒取，正文首行是整句也留在正文里', () => {
     const request = postGenerationNotificationOf({
       run: runOf({ steps: [
-        { at: 't1', actor: '白鳞 · 选题', data: '选题判断：值得写。', ms: 1_000 },
-        { at: 't2', actor: '青鳞 · 快讯', data: '【正文】\n第一段就是正文。\n\n第二段。', ms: 2_000 },
-        { at: 't3', actor: '巳蛇 · 新闻编辑部', data: '结论：发\n标题：先看这一刀', ms: 3_000 }
+        { at: 't1', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 1_000, index: 0 },
+        { at: 't2', actor: '青鳞 · 快讯', name: '正文', data: '【正文】\n第一段就是正文。\n\n第二段。', ms: 2_000, index: 1 },
+        { at: 't3', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：发\n标题：先看这一刀', ms: 3_000, index: 2 }
       ] }),
       material,
       at: '2026-12-13T02:04:30.000Z',
@@ -147,9 +150,9 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
     const noTitle = '正文第一段。\n\n正文第二段。'
     const request = postGenerationNotificationOf({
       run: runOf({ steps: [
-        { at: 't1', actor: '白鳞 · 选题', data: '选题判断：值得写。', ms: 1_000 },
-        { at: 't2', actor: '青鳞 · 快讯', data: noTitle, ms: 2_000 },
-        { at: 't3', actor: '巳蛇 · 新闻编辑部', data: '结论：可发', ms: 3_000 }
+        { at: 't1', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 1_000, index: 0 },
+        { at: 't2', actor: '青鳞 · 快讯', name: '正文', data: noTitle, ms: 2_000, index: 1 },
+        { at: 't3', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发', ms: 3_000, index: 2 }
       ] }),
       material,
       at: '2026-12-13T02:05:00.000Z',
@@ -164,8 +167,8 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
   it('③ 审稿那棒没有可用结论 → 写「结论：见软件」，不空、不编', () => {
     const request = postGenerationNotificationOf({
       run: runOf({ steps: [
-        { at: 't1', actor: '白鳞 · 选题', data: '选题判断：值得写。', ms: 1_000 },
-        { at: 't2', actor: '青鳞 · 快讯', data: '标题行\n\n正文第一段。', ms: 2_000 }
+        { at: 't1', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 1_000, index: 0 },
+        { at: 't2', actor: '青鳞 · 快讯', name: '正文', data: '标题行\n\n正文第一段。', ms: 2_000, index: 1 }
       ] }),
       material,
       at: '2026-12-13T02:06:00.000Z',

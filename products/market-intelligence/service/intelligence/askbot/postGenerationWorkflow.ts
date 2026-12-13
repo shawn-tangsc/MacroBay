@@ -64,9 +64,6 @@ const sanitizeObject = (title: string): string => {
 
 const objectOfMaterial = (material: PostGenerationMaterial): string => `关于〈${material.title}〉的帖子`
 
-/** 群名末尾的时刻：本地 HH:MM:SS（带秒：同一分钟内连点两次也不撞名）。 */
-const clockLabelOf = (at: Date): string => at.toTimeString().slice(0, 8)
-
 /**
  * 失败原话（2026-12-13 真机）：宿主回的是 `create-room-refused: bot/refused · Another group chat…`，
  * 推给读者时去掉内部码，只留人看得懂那句——**不许把建群失败改写成「卡在第 1 棒」**。
@@ -128,8 +125,6 @@ export function createPostGenerationRunner(input: Readonly<{
   log?: LogFn
   /** 用例注入：直接给素材与数据库，跳过开库。 */
   material?: PostGenerationMaterial
-  /** 用例注入：群名第三段的时刻从这里取（默认系统时间）。 */
-  now?: () => Date
   database?: DatabaseSync
   /** 用例注入：一棒预算与轮询间隔（缺省仍是生产值；不新增常量）。 */
   deadlineMs?: number
@@ -160,15 +155,14 @@ export function createPostGenerationRunner(input: Readonly<{
       return { ok: false, detail: '发帖成员有角色不在名册里，未建群', seconds: Math.round((Date.now() - started) / 1000) }
     }
     const [bailin, qinglin, snake] = names as [string, string, string]
-    const nowDate = input.now ?? (() => new Date())
 
     const workflow: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
       /**
-       * 群名第三段带**本次时刻**（2026-12-13 真机：21:30 那单的群还在，22:05 同名再建被宿主拒，
-       * 0 秒失败还把原因嫁祸给白鳞）。三段格式不变，时刻放第三段末尾；带秒，同一分钟内连点也不撞。
+       * 业务只给三段；**时刻由运行时统一追加**（用户 2026-12-13：「以后在群标题后面，默认加上时间」），
+       * 这里再拼一次就会变成两个时刻（2026-12-13 真机：固定三段名第二次被宿主按重名拒掉）。
        */
-      name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
+      name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)}`,
       lead: { id: '', name: bailin },
       members: [{ id: '', name: bailin }, { id: '', name: qinglin }, { id: '', name: snake }],
       goal: goalOf(material, [bailin, qinglin, snake]),
@@ -261,7 +255,7 @@ export function createPostGenerationRunner(input: Readonly<{
      * 由 `each` 派生，不按成员硬编码；取不到就是空（页面不画）。
      */
     const stepNameOf = (actor: string): string => {
-      const deliverable = workflow.each[actor] ?? ''
+      const deliverable = workflow.each?.[actor] ?? ''
       return (deliverable.split('：')[0] ?? '').trim()
     }
 

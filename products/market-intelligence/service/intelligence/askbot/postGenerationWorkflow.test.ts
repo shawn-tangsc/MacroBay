@@ -268,15 +268,16 @@ describe('建群这一环（2026-12-13 真机 22:05：同名群被拒 → 0 秒�
     }
     setGroupTaskRooms(recording)
     const { store } = seededStore()
-    const first = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, now: () => new Date('2026-12-13T14:05:01.000Z') })()
+    const first = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
     setGroupTaskRooms(recording)
-    const second = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, now: () => new Date('2026-12-13T14:05:41.000Z') })()
+    const second = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
     expect(first.ok).toBe(true)
     expect(second.ok).toBe(true)
     expect(names).toHaveLength(2)
-    expect(names[0]).not.toBe(names[1])
-    // 三段格式不变：第三段末尾是本地时刻。
+    // 时刻由运行时统一补（用户 2026-12-13）：三段格式不变，第三段末尾一个时刻，业务侧不再自己拼。
     expect(names[0]).toMatch(/^巳蛇 · 生成帖子 · .+ [0-9]{2}:[0-9]{2}:[0-9]{2}$/u)
+    // 只出现一个时刻（业务拼一次 + 运行时再拼一次就会出现两个）。
+    expect(names[0]!.match(/[0-9]{2}:[0-9]{2}:[0-9]{2}/gu)).toHaveLength(1)
   })
 
   it('② 建群被拒：detail 说真话（建群失败 + 宿主原话），不许改写成「卡在第 1 棒」', async () => {

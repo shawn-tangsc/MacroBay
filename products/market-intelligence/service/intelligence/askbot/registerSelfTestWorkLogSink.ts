@@ -75,8 +75,8 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
         payload: {
           roomName: run.roomName,
           members,
-          steps: run.steps.map((step) => ({ at: step.at, actor: step.actor, data: step.data, ms: step.ms })),
-          calledFirst: run.workflow.lead.name,
+          steps: run.steps,
+          calledFirst: run.workflow.lead?.name ?? run.workflow.members[0]?.name ?? '',
           handoff: members[1] ?? '',
           ok: run.ok,
           detail: run.detail,

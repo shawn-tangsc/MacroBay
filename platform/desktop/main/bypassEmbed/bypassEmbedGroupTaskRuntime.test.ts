@@ -51,10 +51,12 @@ const makeRooms = (options: Readonly<{
   let polls = 0
   const posts: string[] = []
   const created: string[][] = []
+  const roomNames: string[] = []
   const notices: string[] = []
   const client: HostRoomClient = {
     createRoom: async (input) => {
       created.push([...input.members])
+      roomNames.push(input.name)
       return options.failCreate === true
         ? { ok: false, reason: 'create-room-refused: bot/invalid' }
         : { ok: true, value: { roomId: 'room-1', name: input.name } }
@@ -81,11 +83,11 @@ const makeRooms = (options: Readonly<{
       return { ok: true, value: [{ callId: 'call-1', replies, speaking }] }
     }
   }
-  return { client, posts, notices, created, pollCount: () => polls }
+  return { client, posts, notices, created, roomNames, pollCount: () => polls }
 }
 
-const clock = () => {
-  let now = 0
+const clock = (start = 0) => {
+  let now = start
   return { now: () => now, sleep: async (ms: number) => { now += ms } }
 }
 
@@ -416,6 +418,39 @@ describe('每人取最后一条真消息（2026-12-13 真机：三棒全是开�
   })
 })
 
+describe('群名末尾的本次时刻（用户 2026-12-13：以后在群标题后面默认加时间）', () => {
+  const runWith = async (input: Readonly<{ name: string; start?: number }>): Promise<{ names: string[]; pollCount: () => number }> => {
+    const { client, roomNames, pollCount } = makeRooms({ replies: (poll) => (poll >= 2 ? 2 : 0) })
+    const time = clock(input.start ?? 0)
+    await runGroupTask({
+      workflow: { ...workflow, name: input.name },
+      ledger,
+      deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    return { names: roomNames, pollCount }
+  }
+
+  it('① 业务只给三段时，运行时统一补「HH:MM:SS」（只补一次、不算第四段）', async () => {
+    const first = await runWith({ name: '巳蛇 · 生成帖子 · 某帖' })
+    expect(first.names[0]).toMatch(/^巳蛇 · 生成帖子 · 某帖 \d{2}:\d{2}:\d{2}$/u)
+    // 只出现一个时刻
+    expect(first.names[0]!.match(/\d{2}:\d{2}:\d{2}/gu)).toHaveLength(1)
+  })
+
+  it('② 业务已经带了时刻 → 不再追加第二个（幂等）', async () => {
+    const given = '巳蛇 · 生成帖子 · 某帖 12:34:56'
+    const { names } = await runWith({ name: given })
+    expect(names[0]).toBe(given)
+  })
+
+  it('③ 同一标题连跑两次（相隔 1 秒）→ 两个群名不同，且都带时刻', async () => {
+    const a = await runWith({ name: '巳蛇 · 生成帖子 · 某帖', start: 0 })
+    const b = await runWith({ name: '巳蛇 · 生成帖子 · 某帖', start: 1000 })
+    expect(a.names[0]).not.toBe(b.names[0])
+    for (const name of [a.names[0]!, b.names[0]!]) expect(name).toMatch(/ \d{2}:\d{2}:\d{2}$/u)
+  })
+})
+
 describe('单号出口（2026-12-13：祖师爷要能查「这单怎么样了」）', () => {
   it('workKey 在写第一条记录之前就交出去，且与记录里的单号一致', async () => {
     const { client } = makeRooms({ replies: (poll) => (poll >= 2 ? 2 : 0) })
@@ -543,5 +578,74 @@ describe('结算判据归业务（2026-12-13 真机：审→打回→改→再�
     expect(result.detail).toContain('还没结算：审稿打回，等改稿后再审')
     expect(result.detail).toContain(second.name)
     expect(result.stuckAt).toMatchObject({ who: second.name })
+  })
+})
+
+describe('按步排队（2026-12-13 用户定：同一个人可以出现多步）', () => {
+  const stepWorkflow: GroupTaskWorkflow = {
+    workKeyPrefix: 'postgen',
+    name: '巳蛇 · 生成帖子 · 测试对象',
+    members: [lead, second],
+    goal: '按步骤来：先判，再选，再写',
+    steps: [
+      { actor: lead, deliverable: '初判：能 / 不能 + 一句为什么', minChars: 4 },
+      { actor: lead, deliverable: '选观点：选第 N 条 + 定身份' },
+      { actor: second, deliverable: '正文：写正文' }
+    ],
+    deadlineMs: 300
+  }
+  const rowOf = (botId: string, name: string, text: string, secondAt: number) => ({ botId, name, text, time: new Date(1_700_000_000_000 + secondAt * 1000).toISOString() })
+
+  it('同一个 actor 连续两步：按步骤表推进，不按谁先说话', async () => {
+    const first = rowOf('bot-a', lead.name, '初判：能发，素材够。', 1)
+    const secondRow = rowOf('bot-a', lead.name, '选观点：选第 2 条，身份是持仓者。', 2)
+    const third = rowOf('bot-b', second.name, '正文：这是一篇完整的正文。', 3)
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: (poll) => (poll < 2 ? [first] : poll < 3 ? [first, secondRow] : [first, secondRow, third])
+    })
+    const time = clock()
+    const result = await runGroupTask({ workflow: stepWorkflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.actor)).toEqual([lead.name, lead.name, second.name])
+    expect(result.steps.map((step) => step.index)).toEqual([0, 1, 2])
+    expect(result.steps.map((step) => step.name)).toEqual(['初判', '选观点', '正文'])
+  })
+
+  it('后一位抢先说话不算：当前步的人没交就不推进', async () => {
+    const draft = rowOf('bot-b', second.name, '正文：我先写好了。', 1)
+    const verdict = rowOf('bot-a', lead.name, '初判：能发。', 2)
+    const { client } = makeRooms({ replies: () => 0, rows: (poll) => (poll < 2 ? [draft] : [draft, verdict]) })
+    const time = clock()
+    const result = await runGroupTask({ workflow: stepWorkflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(false)
+    expect(result.steps.map((step) => step.actor)).toEqual([lead.name])
+    expect(result.stuckAt).toEqual({ who: lead.name, step: '第 2 棒' })
+  })
+
+  it('业务让「回第 N 步重来」：清空那步及之后、重跑成功且 redos=1', async () => {
+    const redoLedger: GroupTaskLedger = {
+      ...ledger,
+      settled: (taskRun) => {
+        const last = taskRun.steps.find((step) => step.index === 2)?.data ?? ''
+        if (last.includes('不过')) return { settled: false, reason: '复核没过，回第 1 步改', redo: 0 }
+        return last.includes('过') ? { settled: true } : { settled: false, reason: '还没交' }
+      }
+    }
+    const messages = [
+      rowOf('bot-a', lead.name, '初判：能发，素材够。', 1),
+      rowOf('bot-a', lead.name, '选观点：选第 2 条。', 2),
+      rowOf('bot-b', second.name, '正文：不过，方向要改。', 3),
+      rowOf('bot-a', lead.name, '初判：能发，改完素材够了。', 4),
+      rowOf('bot-a', lead.name, '选观点：选第 1 条。', 5),
+      rowOf('bot-b', second.name, '正文：过了，这样写。', 6)
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows: (poll) => messages.slice(0, Math.min(messages.length, poll)) })
+    const time = clock()
+    const result = await runGroupTask({ workflow: stepWorkflow, ledger: redoLedger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    expect(result.redos).toBe(1)
+    expect(result.steps.find((step) => step.index === 0)?.data).toContain('改完素材够了')
+    expect(result.steps.find((step) => step.index === 2)?.data).toContain('过了')
   })
 })

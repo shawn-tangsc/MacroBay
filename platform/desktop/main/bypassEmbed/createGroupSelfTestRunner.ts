@@ -17,7 +17,7 @@ import { selfTestMembersOf } from './bypassEmbedSelfTestMembers'
 
 const NOT_STARTED_WORKFLOW = Object.freeze({
   workKeyPrefix: SELF_TEST_WORK_KEY_PREFIX,
-  name: `小道童 · 测试群能力 · 二人接龙 ${new Date().toISOString().slice(11, 16)}`,
+  name: `小道童 · 测试群能力 · 二人接龙`,
   lead: Object.freeze({ id: '', name: '' }),
   members: Object.freeze([]) as readonly Readonly<{ id: string; name: string }>[],
   goal: '',
@@ -36,6 +36,7 @@ function notStarted(detail: string): GroupTaskRun {
     detail,
     seconds: 0,
     nudges: 0,
+    redos: 0,
     stuckAt: null
   })
 }
@@ -73,7 +74,7 @@ export function createGroupSelfTestRunner(deps: Readonly<{
       workflow: {
         workKeyPrefix: SELF_TEST_WORK_KEY_PREFIX,
         // 第三段带本次时刻：三段格式不变，但宿主拒绝重名群（2026-12-13 真机：第二次跑就被拒）。
-        name: `小道童 · 测试群能力 · 二人接龙 ${new Date().toISOString().slice(11, 16)}`,
+        name: `小道童 · 测试群能力 · 二人接龙`,
         lead,
         members: [lead, second],
         // 开场只点第一个人，并写明交给谁——之后由成员自己接力（用户 2026-12-12 更正的工作流形状）。
