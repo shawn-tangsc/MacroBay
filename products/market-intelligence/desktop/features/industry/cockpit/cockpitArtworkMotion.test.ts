@@ -21,20 +21,22 @@ const assets = import.meta.glob('./assets/*.svg', { query: '?raw', import: 'defa
 >
 
 describe('驾驶舱美术层：不许无休止动效', () => {
-  it('资产目录里的 SVG 一条 indefinite 都没有', () => {
+  it('资产目录里的 SVG 一个 animateTransform 都没有（动画元素本身删净，不是只删 indefinite）', () => {
     expect(Object.keys(assets).length).toBeGreaterThan(0)
-    const offenders = Object.entries(assets)
-      .filter(([, raw]) => /repeatCount\s*=\s*"indefinite"/i.test(raw))
-      .map(([file]) => file)
+    const offenders = Object.entries(assets).flatMap(([file, raw]) => {
+      // 只认元素（`<animate…`），不认注释里提到的名字：注释是给人看的，不是运行时动画。
+      const tags = [...raw.matchAll(/<\s*animate(?:Transform|Motion)?\b[^>]*>/gi)].map(([tag]) => tag)
+      return tags.length === 0 ? [] : [`${file}: ${tags.length} 个 ${tags[0].slice(0, 100)}`]
+    })
     expect(offenders).toEqual([])
   })
 
-  it('也只许有限次：没有任何 animate/animateTransform 带 indefinite（含大小写与空格变体）', () => {
-    const perpetual = Object.entries(assets).flatMap(([file, raw]) =>
-      [...raw.matchAll(/<animate(?:Transform|Motion)?\b[^>]*>/gi)]
-        .filter(([tag]) => /repeatCount\s*=\s*["']?\s*indefinite/i.test(tag))
-        .map(([tag]) => `${file}: ${tag.slice(0, 120)}`)
-    )
-    expect(perpetual).toEqual([])
+  it('也不许换成别的常驻动效：没有 indefinite，也没有 animate/animateTransform 类元素', () => {
+    const offenders = Object.entries(assets).flatMap(([file, raw]) => {
+      const indefinite = /repeatCount\s*=\s*["']?\s*indefinite/i.test(raw) ? ['indefinite'] : []
+      const anyAnimation = [...raw.matchAll(/<\s*animate\w*\b/gi)].map(([tag]) => tag.trim())
+      return [...indefinite, ...anyAnimation].map((hit) => `${file}: ${hit}`)
+    })
+    expect(offenders).toEqual([])
   })
 })
