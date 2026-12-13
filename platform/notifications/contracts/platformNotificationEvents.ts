@@ -199,7 +199,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requestedDisruptionLevels: ['toast', 'desktop'],
     dedupeKeyTemplate: 'repeated-failure:{line}:{date}',
     dedupeUnit: 'occurrence',
-    dailyLimit: 2,
+    // **不写 `dailyLimit`**（用户 2026-12-13 第二次明确「不要有任何额度」）：按条数挡的一律撤掉，
+    // 重复由去重键（每天一条同线）+ 下面这条时间退避挡，不是配额。
     minimumGapMs: 6 * 60 * 60 * 1_000
   }),
   // P11 被放弃（r23 档 2）：某个发布 / 开盘槽位 / 一条信号当天被判放弃。同类当天合并计数；
@@ -210,8 +211,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     requestedDisruptionLevels: ['toast', 'desktop'],
     dedupeKeyTemplate: 'abandoned:{kind}:{date}',
     dedupeUnit: 'condition',
-    conditionWindowMs: 86_400_000,
-    dailyLimit: 2
+    conditionWindowMs: 86_400_000
+    // 不写 `dailyLimit`：用户 2026-12-13 撤掉所有按条数挡的上限（同一天合并计数已表达「共 N 次」）。
   }),
   // P12 恢复（r23 档 3）：故障之后连续 2 次成功才发一条。键是那场故障第一次失败那次的运行 id，
   // 上午下午两场各自一条；只用日期会把下午那场折进上午。完成类：不弹桌面。
@@ -222,8 +223,8 @@ export const PLATFORM_NOTIFICATION_EVENTS: readonly NotificationEventDeclaration
     dedupeKeyTemplate: 'recovered:{episodeRunId}',
     // 目标键里的对象变量是 {line}；恢复事件目前不带它，清不到时不会误清（见运行时报备）。
     clears: { eventTypeId: 'platform.analysis.repeated-failure', sameVar: 'line' },
-    dedupeUnit: 'occurrence',
-    dailyLimit: 2
+    dedupeUnit: 'occurrence'
+    // 不写 `dailyLimit`：恢复是「清掉那条报警」，同一场故障本来就只有一次（用户 2026-12-13）。
   })
 ])
 

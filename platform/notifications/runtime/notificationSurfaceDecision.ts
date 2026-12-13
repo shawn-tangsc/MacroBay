@@ -62,11 +62,11 @@ export function decideNotificationSurfaces(input: {
   entersCenter?: boolean
 }): NotificationSurfaceDecision {
   const selection = input.selection ?? {}
-  // 2026-12-12 用户口径：「应该只推失败的情况」。手机与桌面的推送与中心**共用同一个判据**：
-  // 只有异常（failure/needs-action + 例外表）才允许上送；completed/reminder 一律安静，
-  // 读者在应用内对应页面看。批准表继续表达「允许哪些面」，这里按分类裁——两处冲突以分类为准。
-  const removable = input.entersCenter !== false
-  const desktop = removable &&
+  // 2026-12-13 用户定稿：「业务结果是推送手机的，异常情况是进中心的」。
+  // 两个开关彻底分开：**推送只看批准表**（channel/desktop/toast + 读者选择 + 事件开关），
+  // 与「进不进中心」无关；`entersCenter` 只管记录面。把两者并成一个布尔，就是 2026-12-12
+  // 那次「业务结果一条都推不出去」的事故。
+  const desktop =
     input.approvedDisruptionLevels.includes('desktop') &&
     input.settings.desktopEnabled &&
     input.desktopSupported &&
@@ -75,13 +75,12 @@ export function decideNotificationSurfaces(input: {
   const toast = desktop
     ? false
     : input.approvedDisruptionLevels.includes('toast') && input.settings.toastEnabled && selection.toast !== false
-  const channel = removable &&
+  const channel =
     input.approvedDisruptionLevels.includes('channel') &&
     selection.channel !== false &&
     input.eventChannelEnabled !== false
   // center 与另外三档不同：它是**记录面**，只由批准表决定（没有开关、没有选择、没有免打扰）。
-  // 中心只收**异常**（用户 2026-12-11）：批准表说「可以进中心」，判据说「该不该进」。
-  // 常态事件仍按批准去推手机，只是不在中心留条目——它的手机链路一字未动。
+  // 中心只收**异常**：批准表说「可以进中心」，判据说「该不该进」；推送面不看这个判据。
   const center = input.approvedDisruptionLevels.includes('center') && input.entersCenter !== false
   return Object.freeze({ desktop, toast, channel, center })
 }

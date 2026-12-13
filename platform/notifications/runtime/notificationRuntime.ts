@@ -52,8 +52,7 @@ import { discardOverCap } from './notificationDailyCapDiscard'
 import { alarmVarsOf, applyAlarmClearRecords, prepareAlarmTransitions } from './notificationAlarmTransitions'
 import { composeAlarmClearSurface } from './notificationAlarmClearSurface'
 import { applyCopyGate } from './notificationCopyGate'
-import { applyClearForIgnoredSubmit } from './notificationIgnoredSubmit'
-import { centerAdmissionFromCatalog, shouldPersistNotification } from '../contracts/notificationCenterAdmission'
+import { centerAdmissionFromCatalog } from '../contracts/notificationCenterAdmission'
 import { traceSubmitNotDelivered } from './notificationSubmitOutcomeTrace'
 import {
   normalizeRequestedChannels,
@@ -300,11 +299,6 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     }
 
     const entry = deps.catalog.get(request.eventTypeId)
-    // 常态不落库（唯一例外：发布频道的 `deliver: false` 锚点）；恢复仍要执行清位。
-    if (!shouldPersistNotification({ catalog: deps.catalog, eventTypeId: request.eventTypeId, variant: request.bodyVariant, deliver: request.deliver !== false })) {
-      await applyClearForIgnoredSubmit({ request, entry, catalog: deps.catalog!, load, persistWithDiagnostics, notifyChanged, now })
-      return { kind: 'ignored', reason: 'not-anomaly' }
-    }
     const ownerId = entry?.productId ?? 'platform'
     const quota = decideSubmitQuota({ state, request: plan.incoming, record: plan.record, ownerId, now,
       ...(entry?.channelDailyLimit === undefined ? {} : { channelDailyLimit: entry.channelDailyLimit }) })

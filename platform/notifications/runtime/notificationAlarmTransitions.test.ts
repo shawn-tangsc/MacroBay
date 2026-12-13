@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { createDefaultNotificationRuntimeSettings, type NotificationSubmitRequest } from '../contracts/notificationContracts'
 import { createNotificationEventCatalog } from '../contracts/notificationEventCatalog'
@@ -12,6 +12,11 @@ import { createNotificationRuntime } from './notificationRuntime'
  * - 不同对象的报警（模型失败）不被源故障压住。
  */
 let current = '2026-12-11T21:00:00.000Z'
+
+beforeEach(() => {
+  // 每个用例从同一刻开始：否则上一个用例拨过的时钟会改变「抖动窗」判定。
+  current = '2026-12-11T21:00:00.000Z'
+})
 const clock = { now: () => new Date(current), timeZone: () => 'UTC' }
 
 const catalog = createNotificationEventCatalog({
@@ -23,7 +28,9 @@ const catalog = createNotificationEventCatalog({
         'platform.provider.credential-recovered': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
         'platform.channel.connection-lost': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
         'platform.channel.push-suspended': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
-        'platform.ai.model-call-failed': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false }
+        'platform.ai.model-call-failed': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
+        'platform.ev-a': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
+        'platform.ev-b': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false }
       },
       events: [
         {
@@ -50,6 +57,18 @@ const catalog = createNotificationEventCatalog({
           bodyKey: 'notification.taskFailed.body', reasonKey: 'notification.taskFailed.body',
           requiresUserAction: false, category: 'needs-action', requestedDisruptionLevels: ['channel'],
           dedupeKeyTemplate: 'push-suspended:{channelId}', dedupeUnit: 'occurrence'
+        },
+        {
+          id: 'platform.ev-a', titleKey: 'notification.taskFailed.title',
+          bodyKey: 'notification.taskFailed.body', reasonKey: 'notification.taskFailed.body',
+          requiresUserAction: false, category: 'failure', requestedDisruptionLevels: [],
+          dedupeKeyTemplate: 'shared:{id}', dedupeUnit: 'occurrence'
+        },
+        {
+          id: 'platform.ev-b', titleKey: 'notification.taskFailed.title',
+          bodyKey: 'notification.taskFailed.body', reasonKey: 'notification.taskFailed.body',
+          requiresUserAction: false, category: 'failure', requestedDisruptionLevels: [],
+          dedupeKeyTemplate: 'shared:{id}', dedupeUnit: 'occurrence'
         },
         {
           id: 'platform.ai.model-call-failed', titleKey: 'notification.taskFailed.title',
@@ -118,6 +137,36 @@ describe('alarm transitions', () => {
     expect(harness.records().filter((record) => record.eventTypeId === 'platform.channel.push-suspended')).toHaveLength(1)
     expect(harness.pushes).not.toContain('platform.channel.push-suspended')
     expect(harness.diagnostics).toContain('alarm-suppressed')
+  })
+
+  it('keeps two events that share one dedupe key as two alarms', async () => {
+    const harness = createHarness()
+    await harness.runtime.submit(submit('platform.ev-a', { id: 'x' }))
+    await harness.runtime.submit(submit('platform.ev-b', { id: 'x' }))
+    // 同一 dedupeKey 被两条事件共用时，身份必须带 eventTypeId：否则从属会被当重复吞掉。
+    expect(harness.records()).toHaveLength(2)
+  })
+
+  it('clears an alarm by identity without creating a record or pushing', async () => {
+    const harness = createHarness()
+    await harness.runtime.submit(submit('platform.channel.push-suspended', { channelId: 'tg' }))
+    current = '2026-12-11T21:05:00.000Z'
+    const before = harness.records().length
+    const pushesBefore = harness.pushes.length
+    const result = await harness.runtime.clearAlarmByIdentity({ eventTypeId: 'platform.channel.push-suspended', dedupeVars: { channelId: 'tg' } })
+    expect(result.effect).toBe('cleared')
+    // 不新增记录、不推送：它只是把状态改成「已恢复」。
+    expect(harness.records()).toHaveLength(before)
+    expect(harness.pushes).toHaveLength(pushesBefore)
+    const record = harness.records().find((item) => item.eventTypeId === 'platform.channel.push-suspended')
+    expect(record?.clearedAt).toBe('2026-12-11T21:05:00.000Z')
+  })
+
+  it('leaves the alarm active when nothing calls the clear entry', async () => {
+    const harness = createHarness()
+    await harness.runtime.submit(submit('platform.channel.push-suspended', { channelId: 'tg' }))
+    const record = harness.records().find((item) => item.eventTypeId === 'platform.channel.push-suspended')
+    expect(record?.clearedAt).toBeUndefined()
   })
 
   it('does not suppress a different object: a model failure is not hidden by another object alarm', async () => {

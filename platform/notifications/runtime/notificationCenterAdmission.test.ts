@@ -122,15 +122,14 @@ function createHarness() {
 }
 
 describe('centre admission is derived from category, in one function', () => {
-  it('does not even create a record for a reminder', async () => {
+  it('creates a record and pushes a reminder, but keeps it out of the centre', async () => {
     const harness = createHarness()
     const outcome = await harness.runtime.submit(request('market-intelligence.sample-reminder', 'n1'))
-    expect(outcome).toMatchObject({ kind: 'ignored' })
-    // 2026-12-12：只有失败才记录——常态连记录都不建。
-    expect(harness.records()).toHaveLength(0)
+    // 2026-12-13 用户定义：业务结果推手机（记录用于去重与重投），只是不进中心。
+    expect(outcome.kind).toBe('accepted')
+    expect(harness.records()).toHaveLength(1)
+    expect(harness.pushes).toHaveLength(1)
     expect((await harness.runtime.list({ limit: 50 })).items).toHaveLength(0)
-    // 2026-12-12 用户口径：只推失败。常态既不进中心，也不推手机。
-    expect(harness.pushes).toHaveLength(0)
   })
 
   it('does not create a record for a normal event even when it asks for one (deliver:false anchor is the only exception)', async () => {

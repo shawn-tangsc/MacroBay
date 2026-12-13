@@ -69,6 +69,7 @@ const catalog = createNotificationEventCatalog({
 
 function harness(seed?: ReturnType<typeof createDefaultNotificationStoreState>) {
   let state = seed ?? createDefaultNotificationStoreState()
+  const desktopCalls: string[] = []
   const storage: NotificationStorage = {
     read: async () => JSON.parse(JSON.stringify(state)),
     write: async (next) => { state = JSON.parse(JSON.stringify(next)) as typeof state }
@@ -82,14 +83,14 @@ function harness(seed?: ReturnType<typeof createDefaultNotificationStoreState>) 
     clock: { now: () => new Date(NOW), timeZone: () => 'Asia/Shanghai' },
     getLanguage: async () => 'zh-CN',
     productIds: [],
-    deliveryHooks: { desktop: async () => ({ ok: true }) }
+    deliveryHooks: { desktop: async (record) => { desktopCalls.push(record.id); return { ok: true } } }
   })
-  return { runtime, state: () => state }
+  return { runtime, state: () => state, desktopCalls }
 }
 
 describe('an event approved without center', () => {
-  it('keeps a normal event silent: no record at all, no centre row, no desktop push', async () => {
-    const { runtime, state } = harness()
+  it('keeps a normal event out of the centre but still sends it to the desktop', async () => {
+    const { runtime, state, desktopCalls } = harness()
     const outcome = await runtime.submit({
       eventTypeId: 'platform.probe.desktop-only',
       actions: [],
@@ -97,9 +98,10 @@ describe('an event approved without center', () => {
       occurredAt: NOW
     })
 
-    // 2026-12-12：常态连记录都不建。
-    expect(outcome.kind).toBe('ignored')
-    expect(state().records).toHaveLength(0)
+    // 2026-12-13 用户定义：业务结果推手机/桌面，只是不进中心。
+    expect(outcome.kind).toBe('accepted')
+    expect(state().records).toHaveLength(1)
+    expect(desktopCalls).toHaveLength(1)
     // 中心 0 行、未读 0。
     await expect(runtime.list({ limit: 10 })).resolves.toMatchObject({ items: [] })
     await expect(runtime.getUnreadState()).resolves.toMatchObject({ unread: 0 })
@@ -166,8 +168,8 @@ describe('a centre-omission rule also holds on the narrowing path', () => {
     expect(state().records).toHaveLength(0)
   })
 
-  it('drops a normal event\'s narrowed desktop too (only anomalies may push)', async () => {
-    const { runtime, state } = harness()
+  it('honours a normal event\'s narrowed desktop and still keeps it out of the centre', async () => {
+    const { runtime, state, desktopCalls } = harness()
     const outcome = await runtime.submit({
       eventTypeId: 'platform.probe.desktop-only',
       actions: [],
@@ -176,9 +178,11 @@ describe('a centre-omission rule also holds on the narrowing path', () => {
       occurredAt: NOW
     })
 
-    console.log('DEBUG outcome', JSON.stringify(outcome))
-    expect(outcome.kind).toBe('ignored')
-    expect(state().records).toHaveLength(0)
+    // 2026-12-13：推送只看批准表与收窄，不再与「进不进中心」共用一个开关。
+    expect(outcome.kind).toBe('accepted')
+    expect(state().records).toHaveLength(1)
+    expect(desktopCalls).toHaveLength(1)
+    await expect(runtime.list({ limit: 10 })).resolves.toMatchObject({ items: [] })
   })
 })
 
