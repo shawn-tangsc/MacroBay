@@ -32,7 +32,8 @@ export function postGenerationStatusSegmentsOf(
 ): Readonly<{ segments: readonly string[]; tone: StatusPillTone }> {
   const detail = textOf(payload.detail)
   if (status === 'running') return { segments: [resolveText(POST_RUN_TEXT.outcome.run), detail].filter((part) => part !== ''), tone: TONE.running! }
-  if (status === 'refused') return { segments: [resolveText(POST_RUN_TEXT.outcome.partial), detail].filter((part) => part !== ''), tone: TONE.refused! }
+  // 判「不能出」是合格结论：写「本次不写」，不许借 partial（那在中文表里是「成稿成功」）冒充成稿。
+  if (status === 'refused') return { segments: [resolveText(POST_RUN_TEXT.outcome.refused), detail].filter((part) => part !== ''), tone: TONE.refused! }
   const failed = status === 'failed'
   const head = failed
     ? [resolveText(POST_RUN_TEXT.outcome.fail), detail].filter((part) => part !== '').join(' ')

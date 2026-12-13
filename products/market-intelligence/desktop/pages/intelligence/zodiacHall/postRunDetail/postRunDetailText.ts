@@ -15,11 +15,13 @@ export const POST_RUN_TEXT = Object.freeze({
   /** 演示数据标注：用户明确要的那一行，不算擅自加元素。 */
   demo: `${BASE}.demo`,
   statusPhone: `${BASE}.statusPhone`,
-  outcome: Object.freeze<Record<'ok' | 'fail' | 'run' | 'partial', string>>({
+  outcome: Object.freeze<Record<'ok' | 'fail' | 'run' | 'partial' | 'refused', string>>({
     ok: `${BASE}.outcome.ok`,
     fail: `${BASE}.outcome.fail`,
     run: `${BASE}.outcome.run`,
-    partial: `${BASE}.outcome.partial`
+    partial: `${BASE}.outcome.partial`,
+    /** 判「不能出」＝本次不写（不是成稿成功，也不是失败）：2026-12-14 界面设计不签意见 ③。 */
+    refused: `${BASE}.outcome.refused`
   }),
   send: Object.freeze<Record<SendState, string>>({
     sent: `${BASE}.send.sent`,

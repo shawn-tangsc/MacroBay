@@ -44,6 +44,7 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.outcome.fail]: '失败',
   [POST_RUN_TEXT.outcome.run]: '进行中',
   [POST_RUN_TEXT.outcome.partial]: '已结论',
+  [POST_RUN_TEXT.outcome.refused]: '本次不写',
   [POST_RUN_TEXT.statusPhone]: '手机',
   [POST_RUN_TEXT.phone.ok]: '已送达',
   [POST_RUN_TEXT.phone.unconfirmed]: '结果不明',
@@ -509,5 +510,70 @@ describe('十一棒定稿（2026-12-14 界面设计规格）批 1', () => {
     expect(text).toContain('这份判读没读到')
     expect(text).toContain('取判读时网络超时')
     expect(text).not.toContain('重试')
+  })
+})
+
+describe('界面设计复签三条（2026-12-14，674124244 不签）', () => {
+  const step = (index: number, actor: string, name: string, data: string, at = '2026-12-13T10:43:30.000Z', ms = 1_000) => ({ at, actor, name, data, ms, index })
+
+  it('① 过程行回到 5 格：「第 N 次」并进步骤名那一格，不再多一个 span', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      kind: 'post-generation',
+      steps: [
+        step(7, '青鳞 · 快讯', '正文', '第一版'),
+        step(7, '青鳞 · 快讯', '正文', '第二版'),
+        step(9, '青鳞 · 快讯', '标题', '标题：某帖标题')
+      ],
+      members: ['青鳞 · 快讯'],
+      ok: true,
+      seconds: 10
+    }))
+    const rows = [...document.body.querySelectorAll('.post-run__tl-row')]
+    expect(rows.length).toBe(3)
+    for (const row of rows) {
+      const spans = [...row.children].filter((node) => node.tagName === 'SPAN')
+      // `.post-run__tl-row` 的列是 40px 64px minmax(0,1fr) auto 44px 五列；多一个 span 就整页错位。
+      expect(spans, `过程行多了一格：${row.textContent ?? ''}`).toHaveLength(5)
+    }
+    expect(text).toContain('正文 · 第 2 次')
+  })
+
+  it('② 素材「来源与链接」只显示 url；itemId 这类内部标识不上屏', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      kind: 'post-generation',
+      steps: [],
+      news: { itemId: 'item-binance-square-news:398483682207362', title: '某新闻', url: 'https://example.com/a' },
+      ok: true,
+      seconds: 9
+    }))
+    expect(text).toContain('https://example.com/a')
+    expect(text, '素材 id 不是读者要看的东西').not.toContain('item-binance-square-news')
+    const noUrl = mount(item({
+      kind: 'post-generation',
+      steps: [],
+      news: { itemId: 'item-x', title: '某新闻' },
+      ok: true,
+      seconds: 9
+    }))
+    expect(noUrl).not.toContain('item-x')
+    expect(noUrl).toContain('未记录')
+  })
+
+  it('③ 判「不能出」的单：状态条写「本次不写」，不许顶上写着「成稿成功」', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      kind: 'post-generation',
+      steps: [step(0, '巳蛇 · 新闻编辑部', '初判', '初判：不写：素材没取到')],
+      members: ['巳蛇 · 新闻编辑部'],
+      ok: false,
+      detail: '不写：素材没取到',
+      seconds: 3
+    }, 'refused'))
+    const first = document.body.querySelector('.post-run__status')?.querySelector('span')
+    expect(first?.textContent).toBe('本次不写')
+    expect(text).not.toContain('成稿成功')
+    expect(text).toContain('素材没取到')
   })
 })

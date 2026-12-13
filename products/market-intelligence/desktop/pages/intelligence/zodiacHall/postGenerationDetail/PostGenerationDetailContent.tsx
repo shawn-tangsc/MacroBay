@@ -162,10 +162,14 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
                 const seen = steps.slice(0, position).filter((other) => other.i === step.i).length
                 return (
                   <div className="post-run__tl-row" key={`${textOf(step.at)}-${String(position)}`}>
-                    <span className="post-run__tl-t">{seen === 0 ? '' : resolveText(POST_RUN_TEXT.stepAgain, { n: String(seen + 1) })}</span>
+                    {/* 五列与 `.post-run__tl-row` 的网格一一对应（40px 64px 1fr auto 44px）：
+                        改稿标记并进步骤名那一格，不再多插一个 span（界面设计 2026-12-14 不签意见 ①）。 */}
                     <span className="post-run__tl-t">{textOf(step.at) === '' ? '' : timeOf(textOf(step.at))}</span>
                     <span className="post-run__tl-who">{actorDisplayOf(textOf(step.actor), members, resolveText)}</span>
-                    <span className="post-run__tl-what">{textOf(step.name)}</span>
+                    <span className="post-run__tl-what">
+                      {textOf(step.name)}
+                      {seen === 0 ? null : ` · ${resolveText(POST_RUN_TEXT.stepAgain, { n: String(seen + 1) })}`}
+                    </span>
                     <span className="post-run__tl-res">{textOf(step.data)}</span>
                     <span className="post-run__tl-ms">{msText(step.ms)}</span>
                   </div>
@@ -205,7 +209,8 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
         {anyMaterial ? (
           <div className="post-run__rows">
             <Line labelKey={POST_RUN_TEXT.material.title} resolveText={resolveText} value={textOf(news.title)} />
-            <Line labelKey={POST_RUN_TEXT.material.source} resolveText={resolveText} value={[textOf(news.url), textOf(news.itemId)].filter((part) => part !== '').join(' · ')} />
+            {/* 只显示 url：itemId（`item-source:123`）是内部标识，不上屏，也不塞进标题（§12.5）。 */}
+            <Line labelKey={POST_RUN_TEXT.material.source} resolveText={resolveText} value={textOf(news.url)} />
             <Line labelKey={POST_RUN_TEXT.material.publishedAt} resolveText={resolveText} value={textOf(news.publishedAt) === '' ? '' : timeOf(textOf(news.publishedAt))} />
             <RawLines text={stepDataOf(1)} />
           </div>
