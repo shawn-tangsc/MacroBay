@@ -105,6 +105,8 @@ export const POST_RUN_TEXT = Object.freeze({
     aspects: `${BASE}.judgement.aspects`,
     style: `${BASE}.judgement.style`,
     styleDefaulted: `${BASE}.judgement.styleDefaulted`,
+    styleDefaultedNote: `${BASE}.judgement.styleDefaultedNote`,
+    writer: `${BASE}.judgement.writer`,
     unavailable: `${BASE}.judgement.unavailable`,
     fallback: `${BASE}.judgement.fallback`
   }),
@@ -112,13 +114,23 @@ export const POST_RUN_TEXT = Object.freeze({
   material: Object.freeze({
     title: `${BASE}.material.title`,
     source: `${BASE}.material.source`,
-    publishedAt: `${BASE}.material.publishedAt`
+    publishedAt: `${BASE}.material.publishedAt`,
+    fact: `${BASE}.material.fact`,
+    quotes: `${BASE}.material.quotes`,
+    readings: `${BASE}.material.readings`,
+    conduction: `${BASE}.material.conduction`,
+    invalidation: `${BASE}.material.invalidation`
   }),
   /** ⑦ 审稿：三次审各一行。 */
   reviewStage: Object.freeze({
     card: `${BASE}.review.stage.card`,
     draft: `${BASE}.review.stage.draft`,
     title: `${BASE}.review.stage.title`
+  }),
+  review: Object.freeze({
+    verdict: `${BASE}.review.verdict`,
+    reason: `${BASE}.review.reason`,
+    rounds: `${BASE}.review.rounds`
   }),
   /** 过程行：同一棒改过一次，行首「第 N 次」。 */
   stepAgain: `${BASE}.step.again`,
@@ -138,6 +150,12 @@ export const POST_RUN_TEXT = Object.freeze({
     outline: `${BASE}.prep.outline`
   }),
   outline: Object.freeze({
+    judgment: `${BASE}.outline.judgment`,
+    data: `${BASE}.outline.data`,
+    conversion: `${BASE}.outline.conversion`,
+    action: `${BASE}.outline.action`,
+    cost: `${BASE}.outline.cost`,
+    sentiment: `${BASE}.outline.sentiment`,
     segmentNo: `${BASE}.outline.segmentNo`,
     beat: `${BASE}.outline.beat`,
     five: `${BASE}.outline.five`,

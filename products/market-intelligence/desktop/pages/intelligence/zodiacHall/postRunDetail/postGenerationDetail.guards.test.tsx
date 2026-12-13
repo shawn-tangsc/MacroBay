@@ -87,7 +87,27 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.reviewStage.title]: '审标题',
   [POST_RUN_TEXT.products.roundN]: '第 {n} 轮',
   [POST_RUN_TEXT.stepAgain]: '第 {n} 次',
-  [POST_RUN_TEXT.actorUnknown]: '未知角色'
+  [POST_RUN_TEXT.actorUnknown]: '未知角色',
+  // 契约字段（schema: 2）的标签。
+  [POST_RUN_TEXT.judgement.writer]: '写手',
+  [POST_RUN_TEXT.judgement.styleDefaulted]: '（按默认）',
+  [POST_RUN_TEXT.judgement.styleDefaultedNote]: '初判没写版面，按默认走',
+  [POST_RUN_TEXT.material.fact]: '事实句',
+  [POST_RUN_TEXT.material.quotes]: '原文引句',
+  [POST_RUN_TEXT.material.readings]: '读数明细',
+  [POST_RUN_TEXT.material.conduction]: '传导',
+  [POST_RUN_TEXT.material.invalidation]: '失效条件',
+  [POST_RUN_TEXT.outline.judgment]: '判断',
+  [POST_RUN_TEXT.outline.data]: '数据',
+  [POST_RUN_TEXT.outline.conversion]: '换算',
+  [POST_RUN_TEXT.outline.action]: '行动',
+  [POST_RUN_TEXT.outline.cost]: '成本与门槛',
+  [POST_RUN_TEXT.outline.sentiment]: '情绪落点',
+  [POST_RUN_TEXT.review.verdict]: '结论',
+  [POST_RUN_TEXT.review.reason]: '理由',
+  [POST_RUN_TEXT.review.rounds]: '改稿轮次',
+  [POST_RUN_TEXT.unrecordedWhy.field]: '库里没有这个字段',
+  [POST_RUN_TEXT.unrecordedWhy.run]: '这一单没记'
 })
 const resolveText = (key: string, params?: Readonly<Record<string, string | number>>): string =>
   Object.entries(params ?? {}).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), LABELS[key] ?? key)
@@ -328,7 +348,7 @@ describe('滚动与默认展开（用户 2026-12-13：不要有滚动条、给�
 
   it('① 正文块不封顶：没有内层 max-height/overflow', () => {
     registerSnakeHallDetailContent()
-    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20 }))
+    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20, post: { title: '某帖标题', body: '正文第一段。' } }))
     const body = document.body.querySelector('.post-run__post-body') as HTMLElement | null
     expect(body).not.toBeNull()
     expect(body!.style.maxHeight).toBe('none')
@@ -401,9 +421,16 @@ describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', ()
     }
   })
 
-  it('payload.review → 产物写「发 · 理由」与改稿轮次；没写时未记录', () => {
+  it('契约 reviews.draft → 审正文那一行写「发 · 理由」与改稿轮次', () => {
     registerSnakeHallDetailContent()
-    const ok = mount(item({ kind: 'post-generation', steps: [], review: { verdict: '发', reason: '三点齐', rounds: '2' }, ok: true, seconds: 9 }))
+    const ok = mount(item({
+      kind: 'post-generation',
+      schema: 2,
+      steps: [],
+      reviews: { draft: { verdict: '发', reason: '三点齐', rounds: '2' } },
+      ok: true,
+      seconds: 9
+    }))
     expect(ok).toContain('发 · 三点齐')
     expect(ok).toContain('2')
   })
@@ -575,5 +602,98 @@ describe('界面设计复签三条（2026-12-14，674124244 不签）', () => {
     expect(first?.textContent).toBe('本次不写')
     expect(text).not.toContain('成稿成功')
     expect(text).toContain('素材没取到')
+  })
+})
+
+describe('契约 schema:2 —— 只读结构化字段，不按步骤序号抓内容（2026-12-14）', () => {
+  const groupText = (label: string): string => {
+    const header = [...document.body.querySelectorAll('.ant-collapse-header')].find((node) => (node.textContent ?? '').startsWith(label))
+    const item = header?.closest('.ant-collapse-item')
+    return item?.querySelector('.collapsible-group__body')?.textContent ?? ''
+  }
+  const stepsOf = (entries: readonly (readonly [number, string, string])[]) =>
+    entries.map(([index, name, data]) => ({ at: '2026-12-13T10:43:30.000Z', actor: '墨鳞 · 深度', name, data, ms: 1_000, index }))
+
+  const contract = {
+    kind: 'post-generation',
+    schema: 2,
+    post: { title: '某帖标题', body: '正文第一段。' },
+    plan: { style: '深度', writer: '墨鳞 · 深度', defaulted: false },
+    materialSheet: {
+      事实句: '事实一句', 原文引句: '引句一句', 读数明细: '−1.2 亿', 来源与链接: 'https://example.com/a',
+      发布时间: '2026-12-13T09:00:00.000Z', 传导: 'ETF→价格', 失效条件: '净流入转正'
+    },
+    prep: {
+      素材: '某新闻', 问题: '意味着什么', 受众与标的: '宏观', 传导: 'ETF→价格', 关键读数: '−1.2 亿',
+      论证: '资金流出', 简报: '偏空', 逻辑大纲: '事实→结论', 钱怎么办: '不加仓', 身份: '持仓读者', 心情: '观望', 版面: '深度'
+    },
+    outline: { 判断: '偏空', 数据: '−1.2 亿', 换算: '约 3%', 行动: '不加仓', 成本与门槛: '滑点', 情绪落点: '观望' },
+    reviews: {
+      card: { verdict: '过', reason: '逐项都有结论', rounds: '0' },
+      draft: { verdict: '发', reason: '三点齐', rounds: '1' },
+      title: { verdict: '过', reason: '标题不变', rounds: '0' }
+    },
+    members: ['巳蛇 · 新闻编辑部', '墨鳞 · 深度'],
+    ok: true,
+    detail: '通过',
+    seconds: 30
+  }
+
+  it('开工卡／大纲／审稿都只读契约字段：步骤序号乱了也不串（正文进不了大纲）', () => {
+    registerSnakeHallDetailContent()
+    // 故意把正文那一棒放进第 5 位（旧实现会把正文当「大纲第 5 段」）。
+    mount(item({
+      ...contract,
+      steps: stepsOf([
+        [0, '初判', '初判：能。版面：深度'],
+        [1, '素材', '素材单原文'],
+        [4, '开工卡', '开工卡原文'],
+        [5, '正文', '这是正文，不该出现在大纲里'],
+        [8, '审正文', '这是审正文原文，不该出现在审稿行']
+      ])
+    }))
+    const prep = groupText('开工前')
+    expect(prep).toContain('意味着什么')
+    const outline = groupText('大纲')
+    expect(outline).toContain('偏空')
+    expect(outline).toContain('约 3%')
+    expect(outline, '正文不许被当成大纲内容').not.toContain('这是正文')
+    const review = groupText('审稿')
+    expect(review).toContain('三点齐')
+    expect(review, '审稿只读 reviews，不读步骤原文').not.toContain('这是审正文原文')
+  })
+
+  it('plan：版面与写手读契约；按默认要写清「初判没写版面，按默认走」', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...contract, plan: { style: '快讯', writer: '青鳞 · 快讯', defaulted: true } }))
+    const text = groupText('判断')
+    expect(text).toContain('快讯')
+    expect(text).toContain('青鳞 · 快讯')
+    expect(text).toContain('（按默认）')
+    expect(text).toContain('初判没写版面，按默认走')
+  })
+
+  it('素材七项读 materialSheet；某个键是 null 就画中性「这一单没记」', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...contract, materialSheet: { ...contract.materialSheet, 失效条件: null } }))
+    const text = groupText('素材')
+    expect(text).toContain('引句一句')
+    expect(text).toContain('−1.2 亿')
+    expect(text).toContain('ETF→价格')
+    expect(text).toContain('这一单没记')
+  })
+
+  it('三种缺态分开：老行（无 schema）画「库里没有这个字段」；新行 null 画「这一单没记」', () => {
+    registerSnakeHallDetailContent()
+    // 老行：没有 schema、没有结构化字段。
+    mount(item({ kind: 'post-generation', steps: [], post: { title: '旧标题', body: '旧正文' }, ok: true, seconds: 9 }))
+    expect(groupText('开工前')).toContain('库里没有这个字段')
+    expect(groupText('大纲')).toContain('库里没有这个字段')
+
+    // 新行：schema 2，但这一单 prep／outline 没写。
+    mount(item({ ...contract, prep: null, outline: null, materialSheet: null }))
+    const prep = groupText('开工前')
+    expect(prep).toContain('这一单没记')
+    expect(prep).not.toContain('库里没有这个字段')
   })
 })

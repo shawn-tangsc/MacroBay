@@ -235,13 +235,21 @@ export const workLogText = {
         /** ③ 判断／④ 素材／⑦ 审稿（2026-12-14 界面设计定稿规格 §5）。 */
         judgement: {
           initial: '初判', reader: '申猴判读', can: '能出', cannot: '不能出', aspects: '要看哪些方面',
-          style: '版面', styleDefaulted: '（按默认）', unavailable: '这份判读没读到', fallback: '评分兜底'
+          style: '版面', styleDefaulted: '（按默认）', styleDefaultedNote: '初判没写版面，按默认走',
+          writer: '写手', unavailable: '这份判读没读到', fallback: '评分兜底'
         },
-        material: { title: '素材标题', source: '来源与链接', publishedAt: '发布时间' },
-        review: { stage: { card: '审卡与大纲', draft: '审正文', title: '审标题' } },
+        material: {
+          title: '素材标题', source: '来源与链接', publishedAt: '发布时间',
+          fact: '事实句', quotes: '原文引句', readings: '读数明细', conduction: '传导', invalidation: '失效条件'
+        },
+        review: {
+          stage: { card: '审卡与大纲', draft: '审正文', title: '审标题' },
+          verdict: '结论', reason: '理由', rounds: '改稿轮次'
+        },
         /** 过程行里同一棒改过：行首「第 N 次」。 */
         step: { again: '第 {n} 次' },
         outline: {
+          judgment: '判断', data: '数据', conversion: '换算', action: '行动', cost: '成本与门槛', sentiment: '情绪落点',
           segmentNo: '第 {n} 段',
           beat: '三拍', five: '五段', beatPointers: '落={luo} 断={duan} 收={shou}',
           segment: { title: '标题', fact: '事实', angle: '观点', outlook: '预判', hook: '钩子' }
@@ -517,12 +525,17 @@ export const workLogText = {
         },
         judgement: {
           initial: 'Initial call', reader: 'Monkey reading', can: 'Can write', cannot: 'Cannot write', aspects: 'What to look at',
-          style: 'Plan', styleDefaulted: '(default)', unavailable: 'This reading was not loaded', fallback: 'Score fallback'
+          style: 'Plan', styleDefaulted: '(default)', styleDefaultedNote: 'The initial call named no plan; the default was used',
+          writer: 'Writer', unavailable: 'This reading was not loaded', fallback: 'Score fallback'
         },
-        material: { title: 'Material title', source: 'Source and link', publishedAt: 'Published' },
-        review: { stage: { card: 'Card and outline', draft: 'Draft', title: 'Title' } },
+        material: {
+          title: 'Material title', source: 'Source and link', publishedAt: 'Published',
+          fact: 'Fact sentence', quotes: 'Quotes', readings: 'Readings', conduction: 'Transmission', invalidation: 'What would change it'
+        },
+        review: { stage: { card: 'Card and outline', draft: 'Draft', title: 'Title' }, verdict: 'Verdict', reason: 'Reason', rounds: 'Rounds' },
         step: { again: 'run {n}' },
         outline: {
+          judgment: 'Judgement', data: 'Data', conversion: 'Conversion', action: 'Action', cost: 'Cost and threshold', sentiment: 'Sentiment',
           segmentNo: 'Segment {n}',
           beat: 'Beats', five: 'Five parts', beatPointers: 'open={luo} turn={duan} close={shou}',
           segment: { title: 'Title', fact: 'Fact', angle: 'View', outlook: 'Outlook', hook: 'Hook' }

@@ -65,19 +65,41 @@ export function Unrecorded({ resolveText }: Readonly<{ resolveText: Resolve }>):
   return <span className="post-run__unrec">{resolveText(POST_RUN_TEXT.unrecorded)}</span>
 }
 
+/**
+ * 三种缺态里的两种（第三种是块级错误态，见判断那一块）：
+ * - `field`：老行没有 `schema`，我们这边**字段没落** → 虚线牌 + 12px muted 说明；
+ * - `run`：新行（schema: 2）里这个键是 `null`，**这一单没记** → 只要一段中性说明，不堆牌。
+ */
+export type MissingMode = 'field' | 'run'
+
+export function Missing({ mode, resolveText }: Readonly<{ mode: MissingMode; resolveText: Resolve }>): ReactElement {
+  if (mode === 'field') {
+    return (
+      <>
+        <span className="post-run__unrec">{resolveText(POST_RUN_TEXT.unrecorded)}</span>
+        <span className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.unrecordedWhy.field)}</span>
+      </>
+    )
+  }
+  return <span className="post-run__tl-ms">{resolveText(POST_RUN_TEXT.unrecordedWhy.run)}</span>
+}
+
 /** 一行「标签：值」；没有值就走「未记录」小牌（与发稿单同一口径）。 */
-export function Line({ labelKey, labelParams, value, resolveText, children }: Readonly<{
+export function Line({ labelKey, labelParams, value, missing, resolveText, children }: Readonly<{
   labelKey: string
   /** 标签里的实体（「第 {n} 段」这类）：句子骨架在文案表，调用点只放会变的那个字。 */
   labelParams?: Record<string, string | number>
   value?: string
+  /** 有值就不看它；没值时按这两种缺态之一画（不传就画老的「未记录」牌）。 */
+  missing?: MissingMode
   resolveText: Resolve
   children?: ReactNode
 }>): ReactElement {
+  const empty = children ?? (value === undefined || value === '' ? (missing === undefined ? <Unrecorded resolveText={resolveText} /> : <Missing mode={missing} resolveText={resolveText} />) : value)
   return (
     <div className="post-run__kv">
       <span className="post-run__k">{resolveText(labelKey, labelParams)}</span>
-      <span className="post-run__v">{children ?? (value === undefined || value === '' ? <Unrecorded resolveText={resolveText} /> : value)}</span>
+      <span className="post-run__v">{empty}</span>
     </div>
   )
 }
