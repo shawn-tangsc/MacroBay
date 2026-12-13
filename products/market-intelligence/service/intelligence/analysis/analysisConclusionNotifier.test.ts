@@ -41,7 +41,7 @@ describe('the analysis conclusion submit', () => {
     await expect(send(notice())).resolves.toEqual({ state: 'skipped', reason: 'minimum-gap-active' })
     // 跳过要留痕，且**不许**再写 pushed。
     expect(log).toHaveBeenCalledWith(expect.objectContaining({
-      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-1', stage: 'platform', reason: 'daily-limit-reached'
+      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-1', stage: 'platform', reason: 'minimum-gap-active'
     }))
     expect(log.mock.calls.map(([entry]) => entry.marker)).not.toContain('MI_ANALYSIS_CONCLUSION_PUSHED')
   })
