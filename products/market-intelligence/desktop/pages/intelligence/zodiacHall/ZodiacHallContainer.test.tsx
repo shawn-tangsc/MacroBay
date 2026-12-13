@@ -126,3 +126,42 @@ describe('殿容器：滚动时不动视口', () => {
     expect(scroller.scrollTop).toBe(0)
   })
 })
+
+/**
+ * 滚到底自动加载（用户 2026-12-14）：哨兵进视口就取更早一页；到底（hasMore=false）后不再请求。
+ *
+ * happy-dom 里没有 IntersectionObserver → `useElementInViewport` 按「可见」处理（宁可多拉），
+ * 所以这里断的正是「首屏有 hasMore 时会自动取下一批」，以及「到底了会不会继续拉」。
+ */
+describe('滚到底自动加载：一批 10 条，到底就停', () => {
+  it('首屏 10 条 hasMore=true → 自动取第二批；到底后不再请求', async () => {
+    const calls: Array<{ afterSeq?: number; beforeSeq?: number; limit?: number }> = []
+    const first = Array.from({ length: 10 }, (_, index) => item(100 - index))
+    const older = Array.from({ length: 10 }, (_, index) => item(90 - index))
+    const ports = {
+      list: async (input: { afterSeq?: number; beforeSeq?: number; limit?: number }) => {
+        calls.push(input)
+        if (input.afterSeq !== undefined) return { ...page([]), hasMore: false }
+        if (input.beforeSeq === undefined) return { ...page(first.map((entry) => entry.seq)), hasMore: true }
+        return { ...page(older.map((entry) => entry.seq)), hasMore: false }
+      },
+      subscribe: () => () => undefined,
+      subscribeActivity: () => () => undefined,
+      activity: async () => ({ revision: 1, items: [] }),
+      statusSummary: async () => []
+    }
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(createElement(ZodiacHallContainer, { ports, resolveText: text, timeOf: () => '09:00' }))
+    })
+    await flush()
+    // 首屏 + 自动补读的一页：两次 list，第二批带 beforeSeq（本屏最旧那条 = 91）。
+    expect(calls.filter((call) => call.afterSeq === undefined)).toHaveLength(2)
+    expect(calls[1]).toMatchObject({ beforeSeq: 91, limit: 10, reportableOnly: true })
+    expect(host.querySelectorAll('li[data-actor="zodiac-rat"]').length).toBeGreaterThan(10)
+    // 第二批 hasMore=false（到底）→ 不再请求；「加载更早」也不该再画。
+    expect(host.querySelector('.zodiac-hall__earlier')).toBeNull()
+  })
+})

@@ -119,6 +119,13 @@ export type ZodiacHallProps = Readonly<{
   onRetry: () => void
   onLoadNewer: () => void
   onLoadEarlier: () => void
+  /**
+   * 还有没有更早的一页（读口 hasMore）。`false` 就不画「加载更早」——到底了不该再给一个点了没反应的按钮。
+   * 不传按「有」处理（既有夹具与嵌入方不用改）。
+   */
+  hasMore?: boolean
+  /** 正在取更早那一页：按钮禁用，防重复点。 */
+  loadingEarlier?: boolean
   onOpen: (workKey: string) => void
   onClose: () => void
   /**
@@ -456,8 +463,13 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
       {feed.status === 'error' ? (
         <button type="button" className="zodiac-hall__retry" onClick={props.onRetry}>{set(HALL_TEXT_KEYS.retry)}</button>
       ) : null}
-      {feed.items.length > 0 ? (
-        <button type="button" className="zodiac-hall__earlier" onClick={props.onLoadEarlier}>{set(HALL_TEXT_KEYS.loadEarlier)}</button>
+      {feed.items.length > 0 && props.hasMore !== false ? (
+        <button
+          type="button"
+          className="zodiac-hall__earlier"
+          onClick={props.onLoadEarlier}
+          disabled={props.loadingEarlier === true}
+        >{set(HALL_TEXT_KEYS.loadEarlier)}</button>
       ) : null}
 
     </section>

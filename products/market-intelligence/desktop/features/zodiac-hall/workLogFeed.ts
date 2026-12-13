@@ -34,6 +34,10 @@ export type WorkLogFeedState = Readonly<{
   cursorReset: boolean
   /** 活动条快照（现在谁在干活）；还没拉到或读不到时是 null，界面说「状态未知」。 */
   activity: WorkLogActivitySnapshot | null
+  /** 还有没有更早的一页（读口 hasMore；按「给满一页」算，不看总数）。 */
+  hasMore: boolean
+  /** 正在取更早那一页（滚到底自动加载时用来防重入）。 */
+  loadingOlder: boolean
 }>
 
 export type WorkLogFeed = Readonly<{
@@ -42,6 +46,8 @@ export type WorkLogFeed = Readonly<{
   stop: () => void
   /** 错误态里的重试：只重拉，不重订阅。 */
   retry: () => Promise<void>
+  /** 取更早一页（殿滚到底 / 点「加载更早」都走这里）；到底了或正在取就什么都不做。 */
+  loadOlder: () => Promise<void>
 }>
 
 const EMPTY: WorkLogFeedState = Object.freeze({
@@ -51,7 +57,9 @@ const EMPTY: WorkLogFeedState = Object.freeze({
   unreadable: false,
   pendingNewRecords: 0,
   cursorReset: false,
-  activity: null
+  activity: null,
+  hasMore: false,
+  loadingOlder: false
 })
 
 /**
@@ -147,11 +155,14 @@ export function createWorkLogFeed(input: Readonly<{
         unreadable: false,
         pendingNewRecords: 0,
         cursorReset: state.cursorReset,
-        activity: state.activity
+        activity: state.activity,
+        // 首屏那一页的 hasMore 决定「还有没有更早的」；增量只往新那头走，不动它。
+        hasMore: firstPage ? page.hasMore : state.hasMore,
+        loadingOlder: state.loadingOlder
       })
     } catch {
       // 读失败 ≠ 没有新记录：保留已读到的行，标错误态，等读者点重试。
-      setState({ ...state, status: 'error', unreadable: true, activity: state.activity })
+      setState({ ...state, status: 'error', unreadable: true, activity: state.activity, hasMore: state.hasMore, loadingOlder: state.loadingOlder })
     } finally {
       inFlight = false
       if (queued) {
@@ -230,6 +241,29 @@ export function createWorkLogFeed(input: Readonly<{
     async retry() {
       if (inFlight) return
       await pull(state.cursor === null)
+    },
+    /**
+     * 更早一页（用户 2026-12-14：滚到底自动加载，按钮留作兜底）。
+     * 游标取当前最旧那条的 seq；`hasMore` 以读口给的为准（按「给满一页」算，下一批为空才到底）。
+     */
+    async loadOlder() {
+      if (inFlight || state.loadingOlder || !state.hasMore || state.items.length === 0) return
+      const oldest = state.items.reduce((min, item) => Math.min(min, item.seq), Number.POSITIVE_INFINITY)
+      setState({ ...state, loadingOlder: true })
+      try {
+        const page = await ports.list({ beforeSeq: oldest, limit, reportableOnly: true })
+        setState({
+          ...state,
+          items: mergeWorkLogItems(state.items, page.items),
+          hasMore: page.hasMore,
+          loadingOlder: false,
+          unreadable: false,
+          status: 'ready'
+        })
+      } catch {
+        // 取更早失败：保留已读到的行，标错误态、放开重入，读者可以再滚一次或点重试。
+        setState({ ...state, loadingOlder: false, unreadable: true, status: 'error' })
+      }
     }
   })
 }

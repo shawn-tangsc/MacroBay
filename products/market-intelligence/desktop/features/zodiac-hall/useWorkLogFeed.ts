@@ -19,7 +19,8 @@ export function useWorkLogFeed(input: Readonly<{
    */
   const paused = usePageVisibilityPaused() || input.visible === false
   const [state, setState] = useState<WorkLogFeedState>({
-    items: [], cursor: null, status: 'idle', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null
+    items: [], cursor: null, status: 'idle', unreadable: false, pendingNewRecords: 0, cursorReset: false, activity: null,
+    hasMore: false, loadingOlder: false
   })
   const feedRef = useRef<ReturnType<typeof createWorkLogFeed> | undefined>(undefined)
 
@@ -34,5 +35,9 @@ export function useWorkLogFeed(input: Readonly<{
     }
   }, [input.ports, input.limit, paused])
 
-  return { ...state, retry: () => { void feedRef.current?.retry() } }
+  return {
+    ...state,
+    retry: () => { void feedRef.current?.retry() },
+    loadOlder: () => { void feedRef.current?.loadOlder() }
+  }
 }

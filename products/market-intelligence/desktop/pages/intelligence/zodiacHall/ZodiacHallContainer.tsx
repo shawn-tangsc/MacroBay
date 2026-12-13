@@ -61,6 +61,16 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
   const listRef = useRef<HTMLDivElement | null>(null)
   const inViewport = useElementInViewport(listRef)
   const feed = useWorkLogFeed({ ports, visible: inViewport })
+  /**
+   * 滚到底自动加载（用户 2026-12-14）：列表底部放一个零高度哨兵，进视口就取更早一页；
+   * 「加载更早」按钮留作兜底（到底了就不画）。取失败时 `feed` 进错误态并放开重入，不会再自动连拉。
+   */
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const sentinelInView = useElementInViewport(sentinelRef)
+  useEffect(() => {
+    if (!sentinelInView || !feed.hasMore || feed.loadingOlder) return
+    feed.loadOlder()
+  }, [sentinelInView, feed])
   const [actors, setActors] = useState<readonly WorkLogActorStatus[]>([])
   const [divisionMembers, setDivisionMembers] = useState<readonly OxDivisionMember[]>([])
   const [membersState, setMembersState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -188,12 +198,16 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
         resolveText={props.resolveText}
         onRetry={feed.retry}
         onLoadNewer={jumpToLatest}
-        onLoadEarlier={() => undefined}
+        onLoadEarlier={feed.loadOlder}
+        hasMore={feed.hasMore}
+        loadingEarlier={feed.loadingOlder}
         divisionMembers={divisionMembers}
         divisionMembersState={membersState}
         onOpen={open}
         onClose={() => setDetail(null)}
       />
+      {/* 滚到底的哨兵：零高度、不上屏、不给读屏念；进视口就加载下一批（到底后 feed 的 hasMore=false 会停）。 */}
+      <div ref={sentinelRef} className="zodiac-hall__sentinel" aria-hidden="true" />
       {/* 点卡片 → 页面级抽屉（不是殿区域里的展开）。骨架：头像 + 标题 + 关闭 + 空内容槽。 */}
       <TaskDetailDrawer detail={detail} resolveText={props.resolveText} onClose={() => setDetail(null)} />
     </div>

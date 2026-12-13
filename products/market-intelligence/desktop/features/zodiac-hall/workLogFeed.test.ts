@@ -48,10 +48,10 @@ function deferred<T>() {
 }
 
 function harness(responses: Array<() => Promise<WorkLogPage>>) {
-  const calls: Array<{ afterSeq?: number; limit?: number }> = []
+  const calls: Array<{ afterSeq?: number; beforeSeq?: number; limit?: number; reportableOnly?: boolean }> = []
   let handler: ((payload: unknown) => void) | undefined
   const ports = {
-    list: async (input: { afterSeq?: number; limit?: number }) => {
+    list: async (input: { afterSeq?: number; beforeSeq?: number; limit?: number; reportableOnly?: boolean }) => {
       calls.push(input)
       const next = responses.shift()
       if (next === undefined) throw new Error('no-scripted-response')
@@ -188,5 +188,70 @@ describe('workLogFeed：事件是叫醒，事实从读口拉', () => {
     emit(null)
     await Promise.resolve()
     expect(calls).toHaveLength(1)
+  })
+})
+
+/**
+ * 滚到底加载更早（用户 2026-12-14）：读口每批 10 条可汇报行，`hasMore` 按「给满一页」算——
+ * 最后一页恰好 10 条时会多要一次空页，那一次才是真到底。这里断的是**调用次数**，不是界面。
+ */
+describe('workLogFeed：加载更早（每批 10 条可汇报行）', () => {
+  it('首屏 10 条 hasMore=true；滚到底取下一批 10 条，不重不漏', async () => {
+    const first = Array.from({ length: 10 }, (_, index) => item(100 - index, `run:a${String(index)}`))
+    const older = Array.from({ length: 10 }, (_, index) => item(90 - index, `run:b${String(index)}`))
+    const { ports, calls } = harness([
+      async () => ({ ...page(first), hasMore: true }),
+      async () => ({ ...page(older), hasMore: true })
+    ])
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
+    await feed.start()
+    expect(feed.getState().items).toHaveLength(10)
+    expect(feed.getState().hasMore).toBe(true)
+    await feed.loadOlder()
+    const state = feed.getState()
+    expect(state.items).toHaveLength(20)
+    // 不重不漏：20 条 workKey 互不相同，最旧那条 81 在页尾。
+    expect(new Set(state.items.map((entry) => entry.workKey)).size).toBe(20)
+    expect(Math.min(...state.items.map((entry) => entry.seq))).toBe(81)
+    // 第二批的游标是本屏最旧那条（81），不是第一批的。
+    expect(calls[1]).toEqual({ beforeSeq: 91, limit: 10, reportableOnly: true })
+  })
+
+  it('最后一页恰好 10 条：会多请求一次空页，之后不再请求（断 list 调用次数）', async () => {
+    const first = Array.from({ length: 10 }, (_, index) => item(100 - index, `run:a${String(index)}`))
+    const last = Array.from({ length: 10 }, (_, index) => item(90 - index, `run:b${String(index)}`))
+    const { ports, calls } = harness([
+      async () => ({ ...page(first), hasMore: true }),
+      async () => ({ ...page(last), hasMore: true }),
+      async () => ({ ...page([]), hasMore: false })
+    ])
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
+    await feed.start()
+    await feed.loadOlder()
+    expect(feed.getState().items).toHaveLength(20)
+    expect(feed.getState().hasMore).toBe(true)
+    // 最后那批给满 10 条 → 还会再要一次；这次是空页，才算到底。
+    await feed.loadOlder()
+    expect(calls).toHaveLength(3)
+    expect(feed.getState().hasMore).toBe(false)
+    expect(feed.getState().items).toHaveLength(20)
+    // 到底以后再滚、再点，都不再请求读口。
+    await feed.loadOlder()
+    await feed.loadOlder()
+    expect(calls).toHaveLength(3)
+  })
+
+  it('取更早失败：保留已读到的行、进错误态、可以再试（不当成「没有更早的了」）', async () => {
+    const first = Array.from({ length: 10 }, (_, index) => item(100 - index, `run:a${String(index)}`))
+    const { ports } = harness([
+      async () => ({ ...page(first), hasMore: true }),
+      async () => { throw new Error('ipc-down') }
+    ])
+    const feed = createWorkLogFeed({ ports, ...immediateWindow })
+    await feed.start()
+    await feed.loadOlder()
+    expect(feed.getState().unreadable).toBe(true)
+    expect(feed.getState().items).toHaveLength(10)
+    expect(feed.getState().hasMore).toBe(true)
   })
 })
