@@ -41,7 +41,8 @@ export type WorkLogListItem = Readonly<{
    */
   bodyState: 'ok' | 'expired' | 'unknown'
   detailRef: Readonly<Record<string, unknown>>
-  /** 这条工作有几条记录（来自 detailRef.records 的真数）；没有这个字段就不画，不拿 revision 冒充。 */
+  payload?: Readonly<Record<string, unknown>>
+  /** 这条工作有几条记录（`detailRef.records`）；没有就不画，不拿 revision 冒充。 */
   recordCount?: number
   /** 有规则触发时的简短描述（detailRef.ruleTrigger → 行上的 trigger_rule_id）；没有就不画。 */
   ruleTrigger?: string
@@ -208,7 +209,6 @@ export function createWorkLogReader(
     })
   }
 
-
   /**
    * 「记录不全」巡检（只读聚合，不判内容好坏）：按角色数「缺对象 / 缺摘要 / 缺证据」的条数。
    * 判据全从行自身算：对象来自 `title_params.object`、摘要来自 `payload.summary`，
@@ -321,6 +321,7 @@ export function createWorkLogReader(
       ...(recordCount === undefined ? {} : { recordCount }),
       ...(ruleTrigger === undefined ? {} : { ruleTrigger }),
       ...(summary === undefined ? {} : { summary }),
+      ...(Object.keys(payload).length === 0 ? {} : { payload }),
       ...(tokens === undefined ? {} : { tokens }),
       ...(options?.isDeepReviewTransferred !== undefined && typeof detailRef.runId === 'string' && detailRef.runId !== ''
         && options.isDeepReviewTransferred(detailRef.runId) ? { deepReviewTransferred: true as const } : {})

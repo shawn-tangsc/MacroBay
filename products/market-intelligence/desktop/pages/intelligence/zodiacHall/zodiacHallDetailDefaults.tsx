@@ -112,7 +112,7 @@ registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => (
 registerZodiacHallDetailContent('chief', (detail) => {
   const latest = detail.items.at(-1)
   if (latest === undefined) return null
-  const payload = (latest as unknown as { payload?: unknown }).payload
+  const payload = latest.payload
   if (payload === undefined || payload === null) return null
   return <ChiefSelfTestDetailContent payload={payload as ChiefSelfTestPayload} />
 })
