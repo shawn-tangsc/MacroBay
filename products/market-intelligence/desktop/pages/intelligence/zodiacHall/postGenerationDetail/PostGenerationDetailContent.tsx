@@ -47,7 +47,16 @@ export type PostGenerationPayload = Readonly<{
   plan?: Readonly<{ form?: string; writer?: string; defaulted?: boolean }> | null
   materialSheet?: Readonly<Record<string, string | null>> | null
   news?: Readonly<{ itemId?: string; title?: string; url?: string; publishedAt?: string }>
-  steps?: readonly Readonly<{ at?: string; actor?: string; name?: string; data?: string; ms?: number; index?: number }>[]
+  steps?: readonly Readonly<{
+    at?: string
+    actor?: string
+    name?: string
+    data?: string
+    ms?: number
+    index?: number
+    /** 这一棒交过几次（可覆盖、必留历史）：最后一次是当前版，前面都留着。 */
+    submissions?: readonly Readonly<{ who?: string; at?: string; content?: string; round?: number | null }>[]
+  }>[]
   ok?: boolean
   detail?: string
   seconds?: number
@@ -141,6 +150,23 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
     return textOf(entry?.verdict) !== '' || textOf(entry?.reason) !== '' || textOf(entry?.rounds) !== ''
   })
   const prepValues = PREP_NAMES.map((name) => ({ name, value: textOf(prep?.[name]) }))
+  /** 被覆盖的旧版（每棒 history 里除最后一条外全部）：重交记录只画这些，同一内容重复交也算一次。 */
+  const overwritten = steps.flatMap((step) => {
+    const history = step.submissions ?? []
+    if (history.length <= 1) return []
+    const stepName = textOf(step.name)
+    return history.slice(0, -1).map((entry, index) => {
+      const at = textOf(entry.at)
+      const who = actorDisplayOf(textOf(entry.who), members, resolveText)
+      const chars = [...textOf(entry.content)].length
+      const value = [
+        at === '' ? '' : timeOf(at),
+        who,
+        chars === 0 ? '' : resolveText(POST_RUN_TEXT.unitChars, { count: String(chars) })
+      ].filter((part) => part !== '').join(' · ')
+      return { stepName, n: index + 1, value }
+    })
+  })
 
   return (
     /**
@@ -190,16 +216,19 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
             </div>
             <div className="post-run__tl">
               {steps.map((step, position) => {
-                const index = typeof step.index === 'number' ? step.index : position
-                const seen = steps.slice(0, position).filter((other, otherPosition) => (typeof other.index === 'number' ? other.index : otherPosition) === index).length
+                /**
+                 * 交过几次只看 `submissions.length`（运行时一步一槽、重交只覆盖同一槽，
+                 * 「同一个 index 出现几行」那个后缀是死代码——界面设计 2026-12-14）。
+                 * 计数进步骤名格、只在 >1 时出现，不新增列、不动五列布局。
+                 */
+                const count = step.submissions?.length ?? 0
                 return (
                   <div className="post-run__tl-row" key={`${textOf(step.at)}-${String(position)}`}>
-                    {/* 五列与 `.post-run__tl-row` 网格一一对应；改稿标记并进步骤名那一格。 */}
                     <span className="post-run__tl-t">{textOf(step.at) === '' ? '' : timeOf(textOf(step.at))}</span>
                     <span className="post-run__tl-who">{actorDisplayOf(textOf(step.actor), members, resolveText)}</span>
                     <span className="post-run__tl-what">
                       {textOf(step.name)}
-                      {seen === 0 ? null : ` · ${resolveText(POST_RUN_TEXT.stepAgain, { n: String(seen + 1) })}`}
+                      {count > 1 ? ` ×${String(count)}` : null}
                     </span>
                     <span className="post-run__tl-res">{textOf(step.data)}</span>
                     <span className="post-run__tl-ms">{msText(step.ms)}</span>
@@ -207,6 +236,16 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
                 )
               })}
             </div>
+            {/* 重交记录（界面设计 2026-12-14 签字，替代行内展开）：只列**被覆盖的旧版**——
+                当前版已经在上面那一行里，不重复画；旧原文不铺，只给次数／时刻／谁／字数。 */}
+            {overwritten.length === 0 ? null : (
+              <div className="post-run__rows">
+                <p className="post-run__k">{resolveText(POST_RUN_TEXT.resubmits)}</p>
+                {overwritten.map((entry) => (
+                  <Line key={`${entry.stepName}-${String(entry.n)}`} labelKey={POST_RUN_TEXT.stepAgain} labelParams={{ n: String(entry.n) }} resolveText={resolveText} value={entry.value} />
+                ))}
+              </div>
+            )}
           </>
         )}
       </ExpandedGroup>

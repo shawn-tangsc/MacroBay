@@ -88,6 +88,8 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.reviewStage.title]: '审标题',
   [POST_RUN_TEXT.products.roundN]: '第 {n} 轮',
   [POST_RUN_TEXT.stepAgain]: '第 {n} 次',
+  [POST_RUN_TEXT.resubmits]: '重交记录',
+  [POST_RUN_TEXT.unitChars]: '{count} 字',
   [POST_RUN_TEXT.actorUnknown]: '未知角色',
   // 契约字段（schema: 2）的标签。
   [POST_RUN_TEXT.judgement.writer]: '写手',
@@ -501,15 +503,15 @@ describe('十一棒定稿（2026-12-14 界面设计规格）批 1', () => {
     expect(text).toContain('墨鳞 · 深度')
   })
 
-  it('同一棒改过一次：第二次起行首标「第 2 次」，不新开一组', () => {
+  it('老数据同一 index 出现两行：不再拼「第 N 次」后缀（计数只来自 submissions）', () => {
     registerSnakeHallDetailContent()
     const text = mount(item({
       ...full,
       steps: [step(7, '墨鳞 · 深度', '正文', '【正文】第一版。'), step(7, '墨鳞 · 深度', '正文', '【正文】第二版。')]
     }))
-    expect(text).toContain('第 2 次')
+    // 运行时一步一槽、重交只覆盖同一槽，重复行基本不会出现；这个后缀是死代码，已删。
+    expect(text).not.toContain('正文 · 第 2 次')
     expect(text).toContain('第一版')
-    expect(text).toContain('第二版')
   })
 
   it('审稿三行分开：审卡与大纲／审正文／审标题，各带自己的结论', () => {
@@ -582,7 +584,7 @@ describe('界面设计复签三条（2026-12-14，674124244 不签）', () => {
       // `.post-run__tl-row` 的列是 40px 64px minmax(0,1fr) auto 44px 五列；多一个 span 就整页错位。
       expect(spans, `过程行多了一格：${row.textContent ?? ''}`).toHaveLength(5)
     }
-    expect(text).toContain('正文 · 第 2 次')
+    expect(text).not.toContain('正文 · 第 2 次')
   })
 
   it('② 素材「来源与链接」只显示 url；itemId 这类内部标识不上屏', () => {
@@ -824,5 +826,63 @@ describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', 
     mount(item({ ...base, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down', at: null } }, 'failed'))
     expect(rowValue('手机')).toBe('未送达（channel-down）')
     expect(rowValue('时刻')).toBe('未记录')
+  })
+})
+
+describe('提交历史（2026-12-14 界面设计签字：计数 ×N + 过程组末尾「重交记录」）', () => {
+  const base = {
+    kind: 'post-generation', schema: 2,
+    post: { title: '某帖标题', body: '正文第一段。' },
+    members: ['墨鳞 · 观点评论'],
+    ok: true, detail: '通过', seconds: 20
+  }
+  const step = (subs: readonly { who: string; at: string; content: string }[]) => ({
+    at: '2026-12-13T13:52:00.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '当前版正文', ms: 1_000, index: 7,
+    submissions: subs.map((sub) => ({ ...sub, round: null }))
+  })
+  const tlText = (): string => [...document.body.querySelectorAll('.post-run__tl-row')].map((row) => row.textContent ?? '').join('|')
+
+  it('交过 3 次：时间线步骤名格标 ×3，重交记录只列被覆盖的两次（第 3 次＝当前版不重复画）', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      ...base,
+      steps: [step([
+        { who: '墨鳞 · 观点评论', at: '2026-12-13T13:41:00.000Z', content: '第一版正文两个字' },
+        { who: '墨鳞 · 观点评论', at: '2026-12-13T13:47:00.000Z', content: '第二版正文' },
+        { who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: '当前版正文' }
+      ])]
+    }))
+    expect(tlText()).toContain('正文 ×3')
+    expect(text).toContain('重交记录')
+    expect(text).toContain('第 1 次')
+    expect(text).toContain('第 2 次')
+    expect(text).not.toContain('第 3 次')
+    expect(text).toContain('墨鳞 · 观点评论')
+    expect(text, '重交记录要给字数').toContain('8 字')
+  })
+
+  it('只交过一次：不画计数、不出现重交记录', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      ...base,
+      steps: [step([{ who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: '当前版正文' }])]
+    }))
+    expect(tlText()).not.toContain('×1')
+    expect(text).not.toContain('重交记录')
+  })
+
+  it('逐字相同的重复提交也算一次（历史是事实，不去重）', () => {
+    registerSnakeHallDetailContent()
+    const same = '一模一样的正文'
+    const text = mount(item({
+      ...base,
+      steps: [step([
+        { who: '墨鳞 · 观点评论', at: '2026-12-13T13:41:00.000Z', content: same },
+        { who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: same }
+      ])]
+    }))
+    expect(tlText()).toContain('×2')
+    expect(text).toContain('重交记录')
+    expect(text).toContain('第 1 次')
   })
 })
