@@ -108,6 +108,8 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
   }
 
   const deadline = now() + timeoutMs
+  /** 每一条发言**第一次被看到**的时刻：详情里的「时刻 / 用时」按它算，不共用写入时刻。 */
+  const stamps: number[] = []
   let sawFirst = false
   /** 第一条发言被看到的时刻（`at` 与第一条的 `ms` 都要它）；0 表示还没看到。 */
   let firstSpokeAt = 0
@@ -117,6 +119,7 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
     if (!progress.ok) continue
     const said = progress.value.flatMap((entry) => entry.replies)
     const spoke = said.length
+    while (stamps.length < spoke) stamps.push(now())
     if (spoke >= 1) sawFirst = true
     if (spoke >= 1 && firstSpokeAt === 0) firstSpokeAt = now()
     // 两条以上发言 = 第一个人回了、并把活交给了第二个人（第二个人也回了）。
@@ -131,17 +134,24 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
        * 直接取群里那两条发言的原文，谁说的就记在谁名下——不替他们编结论。
        * `at` / `ms` 记的是**这两条各自被看到的时刻与间隔**（详情里的「用时」列靠它，不能都写 0）。
        */
-      const textOf = (row: unknown): string => {
+      /**
+       * 每个角色上报的**自己那一份**（用户 2026-12-13）：群里每一次发言都收进来，
+       * 谁说的记谁名下、什么时候说的、距上一句多久——不是只取前两条，也不共用同一个时刻。
+       */
+      const fieldOf = (row: unknown, key: string): string => {
         const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
-        const text = typeof record.text === 'string' ? record.text.trim() : ''
-        return text === '' ? '（这一条没有正文）' : text
+        const value = record[key]
+        return typeof value === 'string' ? value.trim() : ''
       }
-      const secondSpokeAt = now()
-      const firstAt = firstSpokeAt === 0 ? secondSpokeAt : firstSpokeAt
-      const steps = [
-        { actorKey: first.name, summary: textOf(said[0]), at: firstAt, ms: Math.max(0, firstAt - started) },
-        { actorKey: second.name, summary: textOf(said[1] ?? said[0]), at: secondSpokeAt, ms: Math.max(0, secondSpokeAt - firstAt) }
-      ]
+      let previous = started
+      const steps = said.map((row, index) => {
+        const text = fieldOf(row, 'text')
+        const speaker = fieldOf(row, 'speaker') || fieldOf(row, 'name') || first.name
+        const at = stamps[index] ?? now()
+        const ms = Math.max(0, at - previous)
+        previous = at
+        return { actorKey: speaker, summary: text === '' ? '（这一条没有正文）' : text, at, ms }
+      })
       await deliverGroupSelfTestOutcome({ roomName, ok: true, step: 'done', detail: '通过', seconds: elapsedSeconds(), steps })
       return { ok: true, steps, step: 'done', detail: '通过', seconds: elapsedSeconds(), roomName }
     }
