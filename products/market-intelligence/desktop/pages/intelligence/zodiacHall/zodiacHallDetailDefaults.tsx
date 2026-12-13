@@ -3,7 +3,6 @@ import { workLogActors } from '../../../../contracts/workLogActors'
 import { zodiacActorKeys } from '../../../../contracts/workLog'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
 import { registerZodiacHallDetailDefault } from './zodiacHallDetailRegistry'
-import { ChiefSelfTestDetailContent, type ChiefSelfTestPayload } from './chiefSelfTestDetail/ChiefSelfTestDetailContent'
 import { NewsAnalysisDetailSlot, newsAnalysisDetailDataOf } from './newsAnalysisDetail/NewsAnalysisDetailSlot'
 import { marketStateDetailContent } from './zodiacHallDetailMarketState'
 
@@ -106,15 +105,3 @@ registerZodiacHallDetailDefault('zodiac-monkey', (detail, resolveText) => (
  * 「小道童 · 测试群能力」（用户 2026-12-13）：自测那一行点开后按整轮上报画。
  * actor 是 chief（非生肖），内容只吃 payload、不回查库。
  */
-registerZodiacHallDetailDefault('chief', (detail, resolveText) => {
-  const latest = detail.items.at(-1)
-  if (latest === undefined) return null
-  const payload = latest.payload
-  if (payload === undefined || payload === null) return null
-  return (
-    <ChiefSelfTestDetailContent
-      emptyLabel={resolveText('pages.intelligence.portal.dashboard.workLog.hall.groupEmpty')}
-      payload={payload as ChiefSelfTestPayload}
-    />
-  )
-})
