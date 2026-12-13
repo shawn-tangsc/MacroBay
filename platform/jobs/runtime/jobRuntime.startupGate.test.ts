@@ -155,11 +155,11 @@ describe('作业运行时的启动静默窗', () => {
     // 冷启动第 1 秒就到期（真机上是逾期补跑：24 路采集在首帧前 21 秒里全起来了）。
     await vi.advanceTimersByTimeAsync(1_000)
     expect(runs).toEqual([])
-    expect(deferred).toContain('job-interval')
 
     // 首帧在第 5 秒到：窗口到第 15 秒，中途一次都不跑。
     await vi.advanceTimersByTimeAsync(4_000)
     gate.arm()
+    expect(deferred).toContain('job-interval')
     await vi.advanceTimersByTimeAsync(9_999)
     expect(runs).toEqual([])
     await vi.advanceTimersByTimeAsync(1)

@@ -79,17 +79,35 @@ describe('启动静默窗', () => {
     expect(resolved).toBe(true)
   })
 
-  it('被推迟的作业点名报出：jobId 与真实结束时刻（首帧前也有）', () => {
+  it('首帧前被推迟的作业：等首帧到了才按真实结束时刻记一行，不报偏早的上界', () => {
     const deferred: Array<{ jobId: string; untilMs: number }> = []
     const window = createStartupQuietWindow({ onDeferred: (info) => deferred.push(info) })
     window.reportDeferred('market-intelligence.collect:cryptoetf-etf-flows')
+    // 首帧没到，「结束时刻」只是上界；先不说，免得读者照一个会落空的点去等。
+    expect(deferred).toEqual([])
+
+    vi.advanceTimersByTime(3_000)
+    window.arm()
     expect(deferred).toEqual([{
       jobId: 'market-intelligence.collect:cryptoetf-etf-flows',
       untilMs: window.endsAt()
     }])
 
-    window.arm()
     window.reportDeferred('macro-calendar.startup')
     expect(deferred[1]).toEqual({ jobId: 'macro-calendar.startup', untilMs: window.endsAt() })
+  })
+
+  it('首帧一直不来：到上界把被推迟的作业报出来（结束时刻那时才不会再变）', () => {
+    const deferred: Array<{ jobId: string; untilMs: number }> = []
+    const window = createStartupQuietWindow({ onDeferred: (info) => deferred.push(info) })
+    window.reportDeferred('market-intelligence.collect:binance-spot-market')
+
+    vi.advanceTimersByTime(STARTUP_QUIET_PRE_FIRST_FRAME_MAX_MS - 1)
+    expect(deferred).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(deferred).toEqual([{
+      jobId: 'market-intelligence.collect:binance-spot-market',
+      untilMs: window.endsAt()
+    }])
   })
 })

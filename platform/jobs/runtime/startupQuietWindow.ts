@@ -59,11 +59,38 @@ export function createStartupQuietWindow(input: {
   let timer: ReturnType<typeof setTimeout> | undefined
   /** 等窗口结束的人：arm 会把结束时刻往后推，定时器要跟着重挂。 */
   let waiters: Array<() => void> = []
+  /**
+   * 首帧之前被推迟的作业：那时的「结束时刻」只是上界（首帧一到就会往后推）。
+   * 先记下名字，arm 之后按**真实**结束时刻统一记一行——日志里报一个偏早的时刻，
+   * 读者会照它去等一个落空的点。
+   */
+  let pendingDeferred = new Set<string>()
+  let deferredTimer: ReturnType<typeof setTimeout> | undefined
 
   const effectiveEndMs = (): number => armedAt > 0 ? armedAt + quietMs : createdAt + preFirstFrameMaxMs
 
   function clearTimer(): void {
     if (timer !== undefined) { clearTimeout(timer); timer = undefined }
+  }
+
+  /** 把记下的名字按当前结束时刻报出去（arm 或上界到点时各一次）。 */
+  function emitDeferred(): void {
+    if (deferredTimer !== undefined) { clearTimeout(deferredTimer); deferredTimer = undefined }
+    if (pendingDeferred.size === 0) return
+    const ids = [...pendingDeferred]
+    pendingDeferred = new Set()
+    const untilMs = effectiveEndMs()
+    for (const jobId of ids) input.onDeferred?.({ jobId, untilMs })
+  }
+
+  /** 首帧一直不来：到上界时把名字报出去（那时结束时刻就是上界，不会再有变化）。 */
+  function scheduleDeferredFlush(): void {
+    if (deferredTimer !== undefined) clearTimeout(deferredTimer)
+    const remaining = effectiveEndMs() - now()
+    if (remaining <= 0) { emitDeferred(); return }
+    const handle = setTimeout(() => { deferredTimer = undefined; emitDeferred() }, remaining)
+    handle.unref?.()
+    deferredTimer = handle
   }
 
   /** 到点就放开所有等待者；没到就按当前结束时刻重挂一个定时器。 */
@@ -90,7 +117,9 @@ export function createStartupQuietWindow(input: {
       // 只 arm 一次：重载会再打一次首帧，重复 arm 等于把窗口无限往后推。
       if (armedAt > 0) return
       armedAt = at ?? now()
-      // 首帧把结束时刻推到「首帧 + quietMs」：已经有人等着就按新时刻重挂（已经过期就直接放开）。
+      // 首帧把结束时刻推到「首帧 + quietMs」：先说清被推迟的作业等到什么时候，
+      // 再让等着的人按新时刻重挂（已经过期就直接放开）。
+      emitDeferred()
       settleWaiters()
     },
     wait: async () => {
@@ -101,7 +130,12 @@ export function createStartupQuietWindow(input: {
       })
     },
     reportDeferred: (definitionId) => {
-      input.onDeferred?.({ jobId: definitionId, untilMs: effectiveEndMs() })
+      if (armedAt > 0) {
+        input.onDeferred?.({ jobId: definitionId, untilMs: effectiveEndMs() })
+        return
+      }
+      pendingDeferred.add(definitionId)
+      scheduleDeferredFlush()
     }
   }
 }
