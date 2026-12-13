@@ -17,7 +17,7 @@ import {
   isNewsPolarity,
   isNewsSymbol
 } from '../schema/newsSentiment'
-import { toDocument, toSentiment } from './newsSentimentRowMapping'
+import { scoringJsonOf, toDocument, toSentiment } from './newsSentimentRowMapping'
 import { dropStrengthNotNull } from './newsSentimentV17Migration'
 import { assertDocument, assertIso, assertSentiment } from './newsSentimentRecordValidation'
 
@@ -237,8 +237,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
           entities_json, story_key, why_text, event_kind, title, source_trust, title_zh,
           confidence_missing, scored_language, reason_text, reason_state, title_translation_state,
           fact_text, fact_quotes_json, fact_quotes_unverified_json, fact_names_unverified_json, fact_state,
-          audience_tag, audience_raw, deep_read, deep_read_reason, strength_reason
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          audience_tag, audience_raw, deep_read, deep_read_reason, strength_reason, scoring_json
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
@@ -277,7 +277,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         record.audienceRaw ?? null,
         record.deepRead ?? null,
         record.deepReadReason ?? null,
-        record.strengthReason ?? null
+        record.strengthReason ?? null,
+        scoringJsonOf(record)
       )
       return 'inserted'
     },

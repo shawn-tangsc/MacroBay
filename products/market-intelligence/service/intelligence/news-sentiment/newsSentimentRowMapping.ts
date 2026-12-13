@@ -95,7 +95,48 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     ...(row.fact_names_unverified_json == null
       ? {}
       : { factNamesUnverified: parseJsonArray(row.fact_names_unverified_json).filter((entry): entry is string => typeof entry === 'string') }),
-    ...(row.fact_state == null ? {} : { factState: String(row.fact_state) as NewsSentimentRecord['factState'] })
+    ...(row.fact_state == null ? {} : { factState: String(row.fact_state) as NewsSentimentRecord['factState'] }),
+    // v16 的 scoring_json：只认三个合法字段；NULL/坏 JSON/空对象都当缺席，不回落 strength。
+    ...impactGradeOfJson(row.scoring_json)
+  }
+}
+
+/** 写入：三个字段各存各的；一个都没有就写 NULL（不写空对象）。 */
+export function scoringJsonOf(record: NewsSentimentRecord): string | null {
+  const grade = record.impactGrade
+  if (grade === undefined) return null
+  const out: Record<string, unknown> = {}
+  if (grade.magnitude !== undefined) out.magnitude = grade.magnitude
+  if (grade.systemic !== undefined) out.systemic = grade.systemic
+  if (grade.sensitivity !== undefined) out.sensitivity = grade.sensitivity
+  return Object.keys(out).length === 0 ? null : JSON.stringify(out)
+}
+
+/** 读回：越界或形状不对的字段当没记录，不猜、不 clamp。 */
+function impactGradeOfJson(value: unknown): Pick<NewsSentimentRecord, 'impactGrade'> {
+  if (value == null) return {}
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(String(value))
+  } catch {
+    return {}
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+  const raw = parsed as Record<string, unknown>
+  const magnitude =
+    typeof raw.magnitude === 'number' && Number.isInteger(raw.magnitude) && raw.magnitude >= 1 && raw.magnitude <= 10
+      ? raw.magnitude
+      : undefined
+  const systemic = typeof raw.systemic === 'boolean' ? raw.systemic : undefined
+  const sensitivity =
+    raw.sensitivity === 'high' || raw.sensitivity === 'medium' || raw.sensitivity === 'low' ? raw.sensitivity : undefined
+  if (magnitude === undefined && systemic === undefined && sensitivity === undefined) return {}
+  return {
+    impactGrade: {
+      ...(magnitude === undefined ? {} : { magnitude }),
+      ...(systemic === undefined ? {} : { systemic }),
+      ...(sensitivity === undefined ? {} : { sensitivity })
+    }
   }
 }
 

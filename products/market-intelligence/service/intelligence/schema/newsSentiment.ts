@@ -354,6 +354,11 @@ export type NewsSentimentJudgment = {
 }
 
 export type NewsSentimentRecord = NewsSentimentJudgment & {
+  /**
+   * GDELT 三字段（2026-12-12 定）：各存各的、互不推导；存 `scoring_json`。
+   * 旧行缺席＝没记录，**不拿 strength 换算**。
+   */
+  impactGrade?: Readonly<{ magnitude?: number; systemic?: boolean; sensitivity?: 'high' | 'medium' | 'low' }>
   itemId: string
   sourceId: string
   publishedAt: string
