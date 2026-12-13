@@ -15,11 +15,6 @@ export const newsInterpretationTemplateText: Readonly<{
   /** 五段标题：顺序由模板常量给，这里只给名字。 */
   sectionTitles: Readonly<Record<NewsInterpretationTemplateLanguage, Readonly<Record<'when' | 'what' | 'market' | 'judgement' | 'source', string>>>>
   /**
-   * 推送最末一行的素材 id（用户 2026-12-13）：巳蛇回头要按这一行直接问结论。
-   * `{id}` 是素材表的键（`item-…`），由代码原样代入，不截断、不换格式。
-   */
-  materialIdLine: Readonly<Record<NewsInterpretationTemplateLanguage, string>>
-  /**
    * 「出处 · 发布」那一段（用户 2026-12-14）：谁先报的、几点发的。
    * 三种形态各一条模板——缺一环就只写有的那环，两个都没有就整段不出现（不留「未知时间」）。
    */
@@ -42,10 +37,6 @@ export const newsInterpretationTemplateText: Readonly<{
     'en-US': Object.freeze({
       when: 'When', what: 'What happened', market: 'Which market it affects', judgement: 'What would change this view', source: 'Source'
     })
-  }),
-  materialIdLine: Object.freeze({
-    'zh-CN': '素材 id：{id}',
-    'en-US': 'Item id: {id}'
   }),
   publication: Object.freeze({
     'zh-CN': Object.freeze({

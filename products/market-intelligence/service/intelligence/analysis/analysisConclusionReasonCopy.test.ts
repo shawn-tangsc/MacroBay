@@ -7,7 +7,6 @@ import { missingRenderedField } from '@platform/notifications/runtime/notificati
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
 import { analysisConclusionPushPolicy, buildAnalysisConclusionRequest } from './analysisConclusionPush'
-import { newsMaterialIdLineOf } from './newsConclusionCopy'
 
 /**
  * 推送理由句：**平台要求成品句子三段齐**，空串会被 `copy-missing` 拒收（2026-12-13 真机：
@@ -64,56 +63,54 @@ describe('推送理由句', () => {
 })
 
 /**
- * 推送最末一行带素材 id（用户 2026-12-13）：巳蛇回头按这一行直接要结论。
- * 手机正文由平台 `formatPushText` 拼（标题 / 正文 / 理由 / 链接），所以素材 id 挂在理由句后面，
- * 落在整条推送的最后一行。
+ * 素材 id 在**正文第一行**（用户 2026-12-14）：复制/转发时第一眼就在，末尾不再出现。
+ * 手机正文由平台 `formatPushText` 拼（标题 / 正文 / 理由 / 链接），所以「正文第一行」就是
+ * 整条推送里标题之后的第一个非空行。
  */
-describe('推送最末一行：素材 id', () => {
-  const itemId = 'item-binance-square-news:398453733048094'
-  const withId = (suffix: boolean) => buildAnalysisConclusionRequest({
+describe('素材 id 在正文第一行', () => {
+  const itemId = 'item-binance-square-news:398483682207362'
+  const rendered = (withId: boolean) => buildAnalysisConclusionRequest({
     summary: '一句话结论。',
     direction: 'bearish',
     originCategory: 'keySentiment',
     originModuleId: 'news-sentiment',
     triggerKey: 'signal.news-sentiment.strong-story',
-    cutoff: '2026-12-13T10:00:00.000Z',
-    occurredAt: '2026-12-13T10:00:00.000Z',
+    cutoff: '2026-12-14T00:00:00.000Z',
+    occurredAt: '2026-12-14T00:00:00.000Z',
     centerOnly: false,
-    // 真实形状：正文最后一段就是「原文链接 + 裸 URL」，所以平台不会再追加一次链接。
+    // 真实形状：正文首行是素材 id（由 `newsPushBodyOf` 拼），末段是「原文链接 + 裸 URL」。
     bodyByLanguage: {
-      'zh-CN': '五段正文\n\n原文链接\n\nhttps://www.binance.com/en/square/post/398453733048094',
-      'en-US': 'five sections\n\nSource\n\nhttps://www.binance.com/en/square/post/398453733048094'
-    },
-    ...(suffix ? { reasonSuffixByLanguage: { 'zh-CN': newsMaterialIdLineOf(itemId, 'zh-CN')!, 'en-US': newsMaterialIdLineOf(itemId, 'en-US')! } } : {})
+      'zh-CN': `${withId ? `${itemId}\n\n` : ''}五段正文\n\n原文链接\n\nhttps://www.binance.com/en/square/post/398483682207362`,
+      'en-US': `${withId ? `${itemId}\n\n` : ''}five sections`
+    }
   }).rendered!
 
-  const pushTextOf = (rendered: ReturnType<typeof withId>) => formatPushText({
-    title: rendered['zh-CN']!.title,
-    body: rendered['zh-CN']!.body,
-    reason: rendered['zh-CN']!.reason,
+  const pushTextOf = (body: ReturnType<typeof rendered>) => formatPushText({
+    title: body['zh-CN']!.title,
+    body: body['zh-CN']!.body,
+    reason: body['zh-CN']!.reason,
     actionLabels: {}
-  }, 'https://www.binance.com/en/square/post/398453733048094')
+  }, 'https://www.binance.com/en/square/post/398483682207362')
 
-  it('ends the push with the full material id, never a truncated one', () => {
-    const text = pushTextOf(withId(true))
-    expect(text.split('\n').at(-1)).toBe(`素材 id：${itemId}`)
-    expect(text).toContain(itemId)
-  })
-
-  it('goes red when the suffix is dropped', () => {
-    const text = pushTextOf(withId(false))
-    expect(text.split('\n').at(-1)).not.toBe(`素材 id：${itemId}`)
+  it('puts the bare material id on the first line of the body, exactly once', () => {
+    const text = pushTextOf(rendered(true))
+    // 标题在前（平台第一条），其后第一个非空行就是**裸 id**：没有前缀、没有冒号。
+    const lines = text.split('\n').filter(line => line.trim() !== '')
+    expect(lines[1]).toBe(itemId)
     expect(text).not.toContain('素材 id')
+    expect(text).not.toContain('Item id')
+    expect(text.split(itemId)).toHaveLength(2)
   })
 
-  it('keeps the line off the body, so the card never prints it', () => {
-    expect(withId(true)['zh-CN']!.body).not.toContain('素材 id')
-    expect(withId(true)['en-US']!.body).not.toContain('Item id')
+  it('goes red when the first line is dropped', () => {
+    const text = pushTextOf(rendered(false))
+    expect(text).not.toContain(itemId)
+    expect(text.split('\n').filter(line => line.trim() !== '')[1]).not.toBe(itemId)
   })
 
-  it('renders the line from the shared copy table, both languages', () => {
-    expect(newsMaterialIdLineOf(itemId, 'zh-CN')).toBe(`素材 id：${itemId}`)
-    expect(newsMaterialIdLineOf(itemId, 'en-US')).toBe(`Item id: ${itemId}`)
-    expect(newsMaterialIdLineOf('   ', 'zh-CN')).toBeUndefined()
+  it('keeps the id out of the reason block so it never shows twice', () => {
+    const body = rendered(true)['zh-CN']!
+    expect(body.reason).not.toContain('素材 id')
+    expect(body.reason).not.toContain(itemId)
   })
 })

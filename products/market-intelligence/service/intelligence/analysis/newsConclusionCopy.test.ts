@@ -77,11 +77,17 @@ describe('推送正文：标题', () => {
     expect(newsTitleOf(englishOnly)).toBe('Glassnode: Bitcoin Holders’ Unrealized Losses Hit Record $460 Billion')
   })
 
-  it('keeps the source on its own line, never glued to the title', () => {
+  it('puts the bare id first, then the received line, then the source on its own line', () => {
     const text = render()
-    const [first, second] = text.split('\n')
-    expect(first).toBe('刚刚收到消息：Glassnode：比特币持有者未实现亏损创纪录达4600亿美元')
-    expect(second).toBe('币安广场')
+    // 通知标题由平台给（不在这份正文里）；正文的第一个非空行是**裸 id**，不带任何前缀。
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('item-binance-square-news:398378396128826')
+    expect(lines[1]).toBe('')
+    expect(lines[2]).toBe('刚刚收到消息：Glassnode：比特币持有者未实现亏损创纪录达4600亿美元')
+    expect(lines[3]).toBe('币安广场')
+    // 全文只出现一次，且没有「素材 id：」这类前缀。
+    expect(text.split('item-binance-square-news:398378396128826')).toHaveLength(2)
+    expect(text).not.toContain('素材 id')
   })
 })
 

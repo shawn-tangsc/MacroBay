@@ -355,13 +355,17 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
     // 裸拼会把「12-07 10:16」和「据报道」粘成一句，读者读成一个时间 + 一句话。
     expect(notice.summary).toBe(`${identityLine}\n\n${paragraphs.summary}`)
     expect(notice.summary).not.toContain('结论一句。')
-    // 推送最末一行带这条判读的素材 id（用户 2026-12-13）：巳蛇回头按它要结论。
+    // 素材 id 在**正文第一行**（用户 2026-12-14）：巳蛇复制转发时第一眼就能拿到。
     // 取的是判读记录自己的 itemId（快照触发指针），不是别处推出来的、也不是尾号。
     const itemId = snapshot(true).trigger!.itemId
-    expect(notice.reasonSuffixByLanguage).toEqual({
-      'zh-CN': `素材 id：${itemId}`,
-      'en-US': `Item id: ${itemId}`
-    })
+    const bodyByLanguage = notice.bodyByLanguage as Record<string, string>
+    // 裸 id，不带「素材 id：」前缀；标题由平台给，正文第一个非空行就是它。
+    expect(bodyByLanguage['zh-CN']!.split('\n')[0]).toBe(itemId)
+    expect(bodyByLanguage['en-US']!.split('\n')[0]).toBe(itemId)
+    // 只出现一次：末尾不再由 reasonSuffix 拼一遍。
+    expect(bodyByLanguage['zh-CN']!.split(itemId)).toHaveLength(2)
+    expect(bodyByLanguage['zh-CN']).not.toContain('素材 id')
+    expect(notice.reasonSuffixByLanguage).toBeUndefined()
   } finally {
     repository.close()
   }
@@ -509,10 +513,14 @@ it('推送正文就是五段模板：段 1 用事件时间，没写就不说（�
   // 没有事件时间：不许出现「未写明」这种话，也不许把发布时刻顶上；那一行只剩来源。
   expect(withoutEventTime).not.toContain('未写明')
   expect(withoutEventTime).not.toContain('未提供')
-  expect(withoutEventTime.split('\n')[1]).toBe('币安广场')
+  // 正文第一个非空行是裸素材 id，其后才是「刚刚收到消息：标题」与来源行（标题本身由平台给）。
+  const shapeLines = withoutEventTime.split('\n')
+  expect(shapeLines[0]).toBe('item-rss:guid:news-1')
+  expect(shapeLines[2]).toBe('刚刚收到消息：某条新闻标题')
+  expect(shapeLines[3]).toBe('币安广场')
   // 「不发事件时间」管的是段 1 那一行（固定句 + 标题 + 来源）：它不许被发布时刻顶替。
   // 「出处 · 发布」是 2026-12-14 加的独立一段，那一行本来就该有发布时刻。
-  expect(withoutEventTime.split('\n').slice(0, 2).join('\n')).not.toContain('09-25')
+  expect(shapeLines.slice(0, 4).join('\n')).not.toContain('09-25')
   expect(withoutEventTime).toContain('出处：币安广场 · 发布 2026-09-25 08:30 GMT')
   // 五段标题按口径顺序出现（段 1 在没有时间时整段不出现）。
   const order = ['发生了什么', '影响哪个市场', '什么情况下这个看法会变'].map(title => withoutEventTime.indexOf(title))
@@ -523,8 +531,9 @@ it('推送正文就是五段模板：段 1 用事件时间，没写就不说（�
     ...newsBody,
     what: { ...newsBody.what, eventTime: { text: '周五宣布', instant: '2026-09-25T06:00:00.000Z' } }
   })
-  // 有事件时间：第一行固定文案 + 第二行事件时刻（原文表述括在后面），来源是展示名不是 id。
-  expect(withEventTime.startsWith('刚刚收到消息')).toBe(true)
+  // 有事件时间：正文首行是裸素材 id，其后才是固定文案 + 事件时刻（原文表述括在后面），
+  // 来源是展示名不是 id。
+  expect(withEventTime.startsWith('item-rss:guid:news-1\n\n刚刚收到消息')).toBe(true)
   expect(withEventTime).toContain('周五宣布')
   expect(withEventTime).not.toContain('binance-square-news')
 })

@@ -56,6 +56,11 @@ export type NewsInterpretationTextInput = Readonly<{
    */
   publicationText?: string
   /**
+   * 正文最第一行的素材 id（用户 2026-12-14）：`素材 id：item-…`，在「刚刚收到消息」之前。
+   * 放在首行是为了复制转发时第一眼就能拿到；与末端的 reasonSuffix 不并存（那半已撤）。
+   */
+  materialIdText?: string
+  /**
    * 新闻标题（用户 2026-12-09）：与固定句**同一行**，`刚刚收到消息：<标题>`。
    * 标题单独掉到下一行会被读成两句话；没有标题就只印固定句。
    */
@@ -183,6 +188,9 @@ export function renderNewsInterpretationText(
     bodies.judgement = normalizePercentText(stripJudgementLead(bodies.judgement))
   }
   const sections: string[] = []
+  // 素材 id 是**正文最第一行**（用户 2026-12-14）：复制/转发时第一眼就在，不用翻到末尾。
+  const materialLine = stripMarkdownLinks(input.materialIdText ?? '').trim()
+  if (materialLine.length > 0) sections.push(materialLine)
   // 标题末尾若粘着来源名（采集器把「标题 来源」拼成一条），把它剥下来，来源走自己那一行。
   const headlineText = sourceName === undefined
     ? stripMarkdownLinks(input.title ?? '').trim()
