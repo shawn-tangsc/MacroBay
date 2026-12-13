@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
+import { usePageActive } from '@platform/ui/shell/PageActivationContext'
 import { platformText } from '../../i18n/platformText'
 
 import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/bypassEmbed/bypassEmbedHost'
@@ -95,6 +96,18 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
    */
   const mayReport = useCallback(() => getBypassEmbedHostOwner() === role, [role])
 
+  /**
+   * **页签被隐藏时，宿主不做看不见的活**（2026-12-13：主窗渲染进程烧 CPU 那轮的同一条口径）。
+   *
+   * 非活动页签只是 hidden、仍然挂载，原来这里的 2 秒 `status()` 照样发：视图此刻是 0×0，
+   * 读者在别的页上，问出来的结论没有任何人看得见，纯属白跑 IPC。
+   * 用 ref 而不是把它写进依赖：**不能**因为这个开关变化就重新 attach/拆观察器，
+   * 那会把「切了页签」变成一次视图重挂（2026-12-05 视图被反复藏掉的同类风险）。
+   */
+  const pageActive = usePageActive()
+  const pageActiveRef = useRef(pageActive)
+  pageActiveRef.current = pageActive
+
   const reportBounds = useCallback(() => {
     if (!mayReport()) return
     const element = hostRef.current
@@ -135,6 +148,8 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
       window.setTimeout(() => { if (!cancelled) reportBounds() }, 900)
     ]
     const timer = window.setInterval(() => {
+      // 隐藏页签上不问：没有读者看得见这个结论。
+      if (!pageActiveRef.current) return
       void window.platform.bypassEmbed.status().then((next) => {
         if (!cancelled && next.status === 'failed') setStatus(next)
       })
@@ -151,6 +166,19 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
       if (mayReport()) reportHidden()
     }
   }, [hosting, reportBounds, mayReport])
+
+  /**
+   * 切回可见**立刻补问一次**：隐藏期间视图可能已经失败，回来第一时间就得能画出失败态，
+   * 不必等下一个 2 秒；隐藏期间一次都不问（判据见 `bypassEmbedSurfaceInactive.test.tsx`）。
+   */
+  useEffect(() => {
+    if (!hosting || !pageActive || !mayReport()) return
+    let cancelled = false
+    void window.platform.bypassEmbed.status().then((next) => {
+      if (!cancelled && next.status === 'failed') setStatus(next)
+    })
+    return () => { cancelled = true }
+  }, [hosting, pageActive, mayReport])
 
   const retry = useCallback(() => {
     const element = hostRef.current
