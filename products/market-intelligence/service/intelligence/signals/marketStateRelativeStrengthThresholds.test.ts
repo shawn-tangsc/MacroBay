@@ -82,6 +82,26 @@ describe('两拍确认：翻转当拍不算，站稳了才算', () => {
     ])
   })
 
+  /**
+   * 真机那条（Chief 2026-12-13 反推）：翻转当拍差过门槛，到确认拍只剩一点点——
+   * 通知正文念的正是确认拍那两个数，于是读者看到「NDX 0.01%，BTC −0.00%」。
+   * 顺序还在不等于换人，确认拍必须复查同一条门槛。
+   */
+  it('确认拍差值缩到门槛以下：丢弃，不发（翻转拍 0.15 → 确认拍 0.01）', () => {
+    const { crossings, dropped } = confirmedRelativeStrengthCrossings({
+      points: [
+        point(0, { btc: 0, gold: 2 }),
+        point(5, { btc: 2.15, gold: 2 }),      // 翻转：差 0.15，过门槛
+        point(10, { btc: 2.1, gold: 2 }),      // 顺序还在
+        point(15, { btc: 2.1, gold: 2 }),
+        point(20, { btc: 2.05, gold: 2.04 })   // 确认拍：顺序还在，但差 0.01
+      ],
+      stepMs: 300_000
+    })
+    expect(crossings).toEqual([])
+    expect(dropped).toEqual([{ a: 'btc', b: 'gold', at: at(5), reason: 'gap-too-small' }])
+  })
+
   it('确认拍读不到读数：等满上限仍确认不了就丢弃并留痕，不永远挂着', () => {
     const { crossings, dropped } = confirmedRelativeStrengthCrossings({
       points: [

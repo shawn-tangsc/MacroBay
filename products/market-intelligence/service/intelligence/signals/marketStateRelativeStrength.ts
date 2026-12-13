@@ -229,8 +229,23 @@ export type DroppedRelativeStrengthCrossing = Readonly<{
   b: SharpMoveLeg
   /** 翻转发生在哪一拍（拍桶起点，UTC）。 */
   at: string
-  reason: 'reverted' | 'unconfirmed'
+  /**
+   * 三个丢弃原因：
+   * - `reverted`：确认拍翻回了原顺序（噪声）；
+   * - `gap-too-small`：确认拍顺序还在，但两条腿的差已经缩到门槛以下——翻转当拍的 0.15 到了
+   *   确认拍只剩 0.01，那是一次擦边而不是换人（Chief 2026-12-13 从真机那条反推出来的缺口）；
+   * - `unconfirmed`：确认拍一直读不到读数，等满上限仍确认不了。
+   */
+  reason: 'reverted' | 'gap-too-small' | 'unconfirmed'
 }>
+
+/** 这一刻这一对腿的收益差（百分点，绝对值）；有一条读不到就返回 undefined。 */
+function gapAtPoint(point: RelativeStrengthSeriesPoint, a: SharpMoveLeg, b: SharpMoveLeg): number | undefined {
+  const left = point.returns[a]
+  const right = point.returns[b]
+  if (!readable(left) || !readable(right)) return undefined
+  return Math.abs(left - right)
+}
 
 /** 这一刻这一对谁在前面；有一条读不到就返回 undefined（读不到不是「顺序没变」）。 */
 function aheadOf(point: RelativeStrengthSeriesPoint, a: SharpMoveLeg, b: SharpMoveLeg): SharpMoveLeg | undefined {
@@ -245,7 +260,7 @@ function aheadOf(point: RelativeStrengthSeriesPoint, a: SharpMoveLeg, b: SharpMo
  *
  * 判法是确定性的**回看**，不是进程内的待确认表：
  * - 翻转当拍只算候选，不发；
- * - 同一对在 `confirmationStepMs` 之后**仍是新顺序**才算成立，事件时刻取**确认拍**；
+ * - 同一对在 `confirmationStepMs` 之后**仍是新顺序、且差值仍过门槛**才算成立，事件时刻取**确认拍**；
  * - 中途任何一拍翻回原顺序 → 丢弃（`reverted`），不发；
  * - 确认拍读不到读数时往后最多再等 `maximumPendingTicks` 个步长，仍读不到 → 丢弃（`unconfirmed`）。
  *
@@ -297,9 +312,22 @@ export function confirmedRelativeStrengthCrossings(input: Readonly<{
           // 确认拍读不到：往后继续等，等满上限就丢弃。
           continue
         }
-        outcome = ahead === candidate.currentAhead
-          ? { kind: 'confirmed', at: point.at }
-          : { kind: 'dropped', reason: 'reverted' }
+        if (ahead !== candidate.currentAhead) {
+          outcome = { kind: 'dropped', reason: 'reverted' }
+          break
+        }
+        /**
+         * 确认拍**也要过同一条门槛**（Chief 2026-12-13）：只查顺序会放过「翻转当拍差 0.15、
+         * 到确认拍差 0.01」这一类——顺序还在，但那已经不是换人，只是两条腿在零附近擦边。
+         * 通知正文念的正是确认拍这两个数，所以这类一旦放行，读者看到的就是 0.01 对 −0.00。
+         */
+        const gapAtConfirmation = gapAtPoint(point, candidate.a, candidate.b)
+        if (gapAtConfirmation === undefined) continue
+        if (gapAtConfirmation < relativeStrengthCrossingPolicy.minimumGapPercentagePoints) {
+          outcome = { kind: 'dropped', reason: 'gap-too-small' }
+          break
+        }
+        outcome = { kind: 'confirmed', at: point.at }
         break
       }
       if (outcome === undefined) {

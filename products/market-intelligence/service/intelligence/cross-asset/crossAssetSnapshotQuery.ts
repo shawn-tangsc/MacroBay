@@ -328,8 +328,8 @@ export function createCrossAssetSnapshotQuery(deps: {
        */
       if (input.range === '24h') {
         const crossings = relativeStrengthCrossingsOf(safeCopy, dropped => {
-          // 只记「等满上限仍确认不了」：翻回来（reverted）是正常噪声，记下来会把日志淹没。
-          if (dropped.reason !== 'unconfirmed') return
+          // 只记两种：确认拍差值缩到门槛以下（擦边）、等满上限仍确认不了。翻回来是正常噪声，不记。
+          if (dropped.reason === 'reverted') return
           deps.log?.('MI_RELATIVE_STRENGTH_CROSSING_DROPPED', { a: dropped.a, b: dropped.b, at: dropped.at, reason: dropped.reason })
         })
         if (crossings.length > 0) safeCopy.relativeStrengthCrossings = crossings
