@@ -14,8 +14,8 @@ import {
   type CrossAssetIndexFeedState, type CrossAssetIndexSource
 } from './crossAssetIndexSource'
 import {
-  latestCrossingsPerKind, relativeStrengthCrossovers,
-  type RelativeStrengthCrossover
+  confirmedRelativeStrengthCrossings, latestCrossingsPerKind,
+  type DroppedRelativeStrengthCrossing, type RelativeStrengthSeriesPoint
 } from '../signals/marketStateRelativeStrength'
 import { sharpMoveLegs, type SharpMoveLeg } from '../signals/marketStateSharpMove'
 
@@ -82,6 +82,13 @@ export function createCrossAssetSnapshotQuery(deps: {
   live: () => Live
   /** What the licensed index feed last managed to do. Absent means "no feed wired in this process". */
   indexFeed?: () => Readonly<{ state: CrossAssetIndexFeedState }>
+  /**
+   * 产品日志出口：相对强弱换人**等满上限仍确认不了**时记一行。
+   *
+   * 「翻回来」是正常噪声，不记；确认不了那条要留痕——那种情况读者看不到标记、手机也不响，
+   * 事后只能靠这一行回答「那次为什么没报」。
+   */
+  log?: (event: string, fields?: Readonly<Record<string, unknown>>) => void
 }) {
   /**
    * The cache is keyed by what the answer depends on: the store revision, the analysis instant, and
@@ -312,7 +319,11 @@ export function createCrossAssetSnapshotQuery(deps: {
        * 全画会在 700px 的图上叠成一片，并且盖住曲线。
        */
       if (input.range === '24h') {
-        const crossings = relativeStrengthCrossingsOf(safeCopy)
+        const crossings = relativeStrengthCrossingsOf(safeCopy, dropped => {
+          // 只记「等满上限仍确认不了」：翻回来（reverted）是正常噪声，记下来会把日志淹没。
+          if (dropped.reason !== 'unconfirmed') return
+          deps.log?.('MI_RELATIVE_STRENGTH_CROSSING_DROPPED', { a: dropped.a, b: dropped.b, at: dropped.at, reason: dropped.reason })
+        })
         if (crossings.length > 0) safeCopy.relativeStrengthCrossings = crossings
       }
       return safeCopy
@@ -325,45 +336,39 @@ export function createCrossAssetSnapshotQuery(deps: {
  *
  * 只在两条腿**同一格都有读数**时比：缺一条就不参与排序（不拿前值借位），比不了就不报。记录里**不带**
  * 两条腿的收益——标记的 y 要用渲染层正在画的那组序列算交点，带一份就等于允许标记浮在曲线之外。
+ *
+ * 判据本身在 `confirmedRelativeStrengthCrossings`：最小差值（0.10 个百分点）与两拍确认都在那一处，
+ * **图上的标记与手机上的通知读同一份结果**——这里只负责把快照的曲线摊成序列。
  */
-function relativeStrengthCrossingsOf(snapshot: Snapshot): readonly CrossAssetRelativeStrengthCrossing[] {
+function relativeStrengthCrossingsOf(
+  snapshot: Snapshot,
+  onDropped?: (dropped: DroppedRelativeStrengthCrossing) => void
+): readonly CrossAssetRelativeStrengthCrossing[] {
   // 行 id 是 `index`，不是它的符号名（`crossAssetPolicy.assets.index` 给的是 `USTEC`）：拿后者查会是空的。
   const grid = (snapshot.curves[crossAssetPolicy.index.row] ?? []).map(point => point.at)
   if (grid.length < 2) return Object.freeze([])
-  const points = new Map<string, Map<string, number | null>>()
-  const remember = (leg: string, series: readonly { at: string; returnPercent: number | null }[] | undefined): void => {
-    if (series === undefined) return
-    points.set(leg, new Map(series.map(point => [point.at, point.returnPercent])))
+  const series = new Map<string, Map<string, number | null>>()
+  const remember = (leg: string, curve: readonly { at: string; returnPercent: number | null }[] | undefined): void => {
+    if (curve === undefined) return
+    series.set(leg, new Map(curve.map(point => [point.at, point.returnPercent])))
   }
   for (const asset of Object.keys(crossAssetPolicy.assets) as CrossAssetId[]) remember(asset, snapshot.curves[asset])
   // 美元与黄金来自另一张表（宏曲线），与三条加密腿同一张网格。
   remember('dxy', snapshot.macroCurves?.dxy)
   remember('gold', snapshot.macroCurves?.gold)
 
-  const collected: RelativeStrengthCrossover[] = []
-  for (let index = 1; index < grid.length; index += 1) {
-    const at = grid[index]!
-    const previousAt = grid[index - 1]!
-    const currentReturns: Partial<Record<SharpMoveLeg, number>> = {}
-    const previousReturns: Partial<Record<SharpMoveLeg, number>> = {}
+  const points: RelativeStrengthSeriesPoint[] = grid.map(at => {
+    const returns: Partial<Record<SharpMoveLeg, number>> = {}
     for (const leg of sharpMoveLegs) {
-      const series = points.get(leg)
-      const current = series?.get(at)
-      const previous = series?.get(previousAt)
-      if (typeof current !== 'number' || typeof previous !== 'number') continue
-      currentReturns[leg] = current
-      previousReturns[leg] = previous
+      const value = series.get(leg)?.get(at)
+      if (typeof value === 'number') returns[leg] = value
     }
-    if (Object.keys(currentReturns).length < 2) continue
-    collected.push(...relativeStrengthCrossovers({
-      tickBucketStart: at,
-      previousTickBucketStart: previousAt,
-      stepMs: crossAssetPolicy.intervalMs,
-      currentReturns,
-      previousReturns
-    }))
-  }
-  return Object.freeze(latestCrossingsPerKind(collected).map(crossing => Object.freeze({
+    return Object.freeze({ at, returns: Object.freeze(returns) })
+  })
+
+  const { crossings, dropped } = confirmedRelativeStrengthCrossings({ points, stepMs: crossAssetPolicy.intervalMs })
+  for (const entry of dropped) onDropped?.(entry)
+  return Object.freeze(latestCrossingsPerKind(crossings).map(crossing => Object.freeze({
     a: crossing.a,
     b: crossing.b,
     reason: crossing.reason,

@@ -177,7 +177,10 @@ export function wireCrossAsset(input: Readonly<{
     // The dollar and gold lines: the very macro store the 市场状态 table's rows are read from, so a
     // chart line and a table cell can never disagree about what the dollar did. Read on every query
     // rather than cached with the analysis — it is another database on another cadence.
-    macroSeries: (seriesId, fromMs, toMs) => input.intelligenceModule.macroMarket.store.series(seriesId, fromMs, toMs)
+    macroSeries: (seriesId, fromMs, toMs) => input.intelligenceModule.macroMarket.store.series(seriesId, fromMs, toMs),
+    // 相对强弱换人只在这里判一次（最小差值 + 两拍确认）：图上标记与手机通知同一份结果，
+    // 确认不了的那条从这里留痕，不走 console（主进程 stdout 不进 app.log）。
+    log: (event, fields) => input.deps.log?.('info', event, { ...(fields ?? {}) })
   }) : undefined
   registerCrossAssetIpc(input.register, { now: Date.now, runtime: crossAssetRuntime, query: crossAssetQuery, configuration: crossAssetConfiguration })
   // Every store answers one retention policy, by one daily job and one look at startup: a store that
