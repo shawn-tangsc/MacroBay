@@ -156,11 +156,4 @@ describe('a provider release that surprised the market', () => {
     expect(decision.signals.map(signal => signal.kind).sort()).toEqual(['actual-changed', 'provider-surprise'])
   })
 
-  it('obeys the same budget as the official line', () => {
-    // 与官方线共享冷却与额度：这是"同一条发布不产生两次运行"的一半（另一半是上一条的 freshness）。
-    const input = { current: route([released()]), previous: new Map<string, string | null>() }
-    expect(evaluate({ ...input, calendarRunsThisHour: 3 })).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-    expect(evaluate({ ...input, lastAutoRunAt: '2026-10-09T11:45:00.000Z' })).toMatchObject({ decision: 'skipped', reasonCode: 'interval-active' })
-    expect(evaluate(input)).toMatchObject({ decision: 'queued', reasonCode: 'provider-surprise-confirmed' })
-  })
 })

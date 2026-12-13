@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest'
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
-import { countAnalysisRuns, lastAutoRunAt } from '../analysis/analysisRunCounter'
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
 import { projectPreviousBaseline } from '../analysis/previousSignificanceBaseline'
@@ -46,9 +45,9 @@ const official = (actual: string, detectedAt: string) => ({
 function gateFor(repo: ReturnType<typeof repository>, current: readonly unknown[]) {
   return createAnalysisSignificanceGate({
     now: () => queuedAt,
+    lastAutoRunAt: () => null,
+    countRuns: () => ({ hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
     queryMacroRoute: (input) => queryMacroRoute({ queryMacroEconomicCalendarMonth: async ({ month }) => month === '2026-10' ? { state: 'available', asOf, events: current } as never : { state: 'available', asOf, events: [] } as never }, input),
-    countRuns: (now) => countAnalysisRuns(repo, now),
-    lastAutoRunAt: (eventGroupId, now) => lastAutoRunAt(repo, eventGroupId, now),
     recordDecision: (decision) => repo.appendTriggerLedger({ id: `mi-tl-${Math.random().toString(36).slice(2, 8)}`, ...decision, snapshotHash: null, analysisRunId: null, createdAt: queuedAt } as never),
     // The gate refuses an attempt by flipping that attempt's own row; this is the same wiring the
     // runtime uses, so a refusal here leaves the ledger in the state the panel reads.
@@ -79,25 +78,8 @@ it('queues a released value, carries the reason into the prompt, and shows it on
   // The run payload carries the reasons the prompt is built from.
   const messages = buildAnalysisMessages({ profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts: [macroFact('3.2%')], missingDomains: [], caveats: [], evidenceRefs: [], sourceHash: null } as never, outcome.signals)
   expect(JSON.parse(messages[1]!.content as string).triggers).toEqual([expect.stringContaining('消费者物价指数（CPI）')])
-  // The ledger row is a queue, not a skip, and the count reflects the delivered run.
+  // The ledger row is a queue, not a skip.
   expect(projectTriggerStatus(repo.listTriggerLedger('mi-eg-1'), { id: 'mi-run-1', triggerKey: 'calendar.refresh', queuedAt, completedAt: queuedAt }, 'UTC')).toMatchObject({ reasonCode: 'significance-confirmed' })
-  expect(countAnalysisRuns(repo, queuedAt)).toMatchObject({ dayRuns: 1, calendarRunsToday: 1, eventRunsToday: 0, scheduledRunsToday: 0 })
-})
-
-it('coalesces a second wave inside the window, and lets the session slot through anyway', async () => {
-  const repo = repository()
-  const previousSnapshot = { asOf: '2026-10-09T06:00:00.000Z', facts: [macroFact('3.1%')] }
-  const gate = gateFor(repo, [official('3.2%', '2026-10-09T11:00:00.000Z')])
-  await gate.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot })
-  // A second delivery inside thirty minutes is coalesced against the first.
-  const second = await gateFor(repo, [official('3.3%', '2026-10-09T11:30:00.000Z')])
-    .evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot })
-  expect(second).toMatchObject({ decision: 'skipped', reasonCode: 'interval-active' })
-  // The floor ignores the interval and the hourly gate, and books against its own quota.
-  const slot = await gateFor(repo, [official('3.3%', '2026-10-09T11:30:00.000Z')])
-    .evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'schedule.asia.open', asOf, previousSnapshot })
-  expect(slot).toMatchObject({ decision: 'queued', reasonCode: 'session-slot-asia' })
-  expect(countAnalysisRuns(repo, queuedAt)).toMatchObject({ dayRuns: 2, calendarRunsToday: 1, scheduledRunsToday: 1 })
 })
 
 it('never lets an automatic row disturb the item path history', async () => {

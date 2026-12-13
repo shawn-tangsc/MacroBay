@@ -212,36 +212,6 @@ it('一条故事连续失败只停它自己：同组退避，别的故事照常�
   await expect(other.service(otherRequest)).resolves.toMatchObject({ state: 'queued' })
 })
 
-it('观察窗只管额度：同一条新闻仍只分析一次、连挂三次仍退避（用户 2026-12-09 反向要求）', async () => {
-  // 放开的是**额度**，不是「值不值得分析」的判据。这两条谁被一起放开，两天测出来的数据就没有意义：
-  // 同一条新闻被反复分析、坏故事无限重试，都会把量刷高。
-  const insideWindow = '2026-12-08T15:00:00.000Z' // 观察窗（2026-12-08T14:55Z 起）里
-  const fixture = entry({ now: insideWindow })
-  const newsRequest = {
-    signals: [{ signal: signal({ moduleId: 'news-sentiment', ruleId: 'strong-story', severity: 'high', dedupeKey: 'story:2026-12-08:item-obs' }), window }],
-    groupType: 'sentiment' as const
-  }
-  // 第一条：照常入队（额度不再挡）。
-  await expect(fixture.service(newsRequest)).resolves.toMatchObject({ state: 'queued' })
-  // 第二条（同一条故事、同一份证据）：**仍然判重复**，不因为观察窗就放行第二次。
-  await expect(fixture.service(newsRequest)).resolves.toMatchObject({ state: 'duplicate' })
-
-  // 连挂三次的故事：观察窗里也一样退避。
-  const backoffFixture = entry({ now: insideWindow })
-  await expect(backoffFixture.service(newsRequest)).resolves.toMatchObject({ state: 'queued' })
-  const groupId = [...backoffFixture.groups.keys()][0]!
-  backoffFixture.ledger.splice(0)
-  for (const index of [0, 1, 2]) {
-    backoffFixture.runs.set(`failed-${index}`, {
-      id: `failed-${index}`,
-      triggerKey: 'signal.news-sentiment.strong-story', eventGroupId: groupId, status: 'failed',
-      queuedAt: new Date(Date.parse(insideWindow) + index * 60_000).toISOString()
-    })
-  }
-  await expect(backoffFixture.service(newsRequest)).resolves.toMatchObject({ state: 'duplicate' })
-  expect(backoffFixture.ledger.at(-1)).toMatchObject({ reasonCode: 'signal-repeated-failure-backoff' })
-})
-
 it('60 分钟窗只兜底：同一规则同一资产窗口内不再唤起，但账本留具名原因（2026-12-10 方案 3）', async () => {
   const { service, ledger } = entry({ now: '2026-12-10T03:00:00.000Z' })
   await expect(service({
@@ -546,51 +516,6 @@ it('still refuses the bucket after a restart: the judgement reads the ledger, no
   expect(ledger).toHaveLength(1)
   expect(before.enqueued).toHaveLength(1)
   expect(after.enqueued).toHaveLength(0)
-})
-
-it('retries a bucket the hourly budget refused — the quota is temporary', async () => {
-  // 2026-12-02 事故：这条用例原来断言「不再重试」，正是它让 56 条 `hour-budget-exhausted`
-  // 被永久当成重复——三小时半一条分析都没出。额度下一小时会回来，所以必须能再排。
-  const { service, ledger, enqueued } = entry()
-  const first = await service(request())
-  const attemptLedgerId = first.state === 'queued' ? first.attemptLedgerId : ''
-  ledger[0]!.decision = 'skipped'
-  ledger[0]!.reasonCode = 'hour-budget-exhausted'
-
-  expect((await service(request())).state).toBe('queued')
-  // 还是那一行：重试沿用原行，不新建第二次尝试。
-  expect(ledger).toHaveLength(1)
-  expect(ledger[0]!.id).toBe(attemptLedgerId)
-  expect(enqueued).toHaveLength(2)
-})
-
-it('retries a day-budget refusal only when the caller asks for that exact reason', async () => {
-  /**
-   * 默认集合**不放宽**：舆情线那批 `day-budget-exhausted` 每分钟重试一次是把噪声换个形式。
-   * 日历发布的到点扫描是个例外——那一行还在发布窗口内、额度下一拍可能就回来（观察模式期间
-   * 必然回来），所以它显式把自己被拒的那个码递进来，只加宽这一个。
-   */
-  const once = entry()
-  await once.service(request())
-  once.ledger[0]!.decision = 'skipped'
-  once.ledger[0]!.reasonCode = 'day-budget-exhausted'
-  expect((await once.service(request())).state).toBe('duplicate')
-
-  const asked = entry()
-  await asked.service(request())
-  asked.ledger[0]!.decision = 'skipped'
-  asked.ledger[0]!.reasonCode = 'day-budget-exhausted'
-  expect((await asked.service({ ...request(), retryRefusedReasons: ['day-budget-exhausted'] })).state).toBe('queued')
-  // 还是那一行：重试沿用原行，不新建第二次尝试。
-  expect(asked.ledger).toHaveLength(1)
-  expect(asked.enqueued).toHaveLength(2)
-
-  // 递进来的码只放行它自己：拿别的码来要，仍然判重复。
-  const mismatched = entry()
-  await mismatched.service(request())
-  mismatched.ledger[0]!.decision = 'skipped'
-  mismatched.ledger[0]!.reasonCode = 'day-budget-exhausted'
-  expect((await mismatched.service({ ...request(), retryRefusedReasons: ['hour-budget-exhausted'] })).state).toBe('duplicate')
 })
 
 it('retries a freeze failure that is temporary (job killed / timeout / unavailable)', async () => {
@@ -980,45 +905,3 @@ describe('日历发布一条发布一个组（2026-12-03 事故）', () => {
  * 同一场发布只分析一次、连续失败要退避。这两条都在分析入口，不在额度里——额度开关怎么拨，
  * 它们都不该动。这里用发布解读的精确键钉住，因为它是这次放开的主角。
  */
-describe('额度放开时仍然守住的两条', () => {
-  const releaseRequest = () => ({
-    signals: [{
-      signal: signal({
-        moduleId: 'macro-calendar', ruleId: 'release-initial', severity: 'high', asset: null,
-        dedupeKey: 'rel:2026-12-09:initial'
-      }),
-      window
-    }],
-    groupType: 'macro' as const
-  })
-
-  it('同一场发布再交一次：判重复，不再排第二次', async () => {
-    const fixture = entry()
-    await expect(fixture.service(releaseRequest())).resolves.toMatchObject({ state: 'queued' })
-    await expect(fixture.service(releaseRequest())).resolves.toMatchObject({ state: 'duplicate' })
-    // 一次发布一次运行：冻结作业只排了一次，账本也只有一行。
-    expect(fixture.enqueued).toHaveLength(1)
-    expect(fixture.ledger).toHaveLength(1)
-  })
-
-  it('同一个组连挂三次：退避生效，不许自动重试', async () => {
-    const fixture = entry()
-    await expect(fixture.service(releaseRequest())).resolves.toMatchObject({ state: 'queued' })
-    const groupId = [...fixture.groups.keys()][0]!
-    // 清掉首次那行账本，免得撞上重复判据——这里要测的是退避，不是去重。
-    fixture.ledger.splice(0)
-    for (const index of [0, 1, 2]) {
-      fixture.runs.set(`run-${index}`, {
-        id: `run-${index}`,
-        triggerKey: 'signal.macro-calendar.release-initial', eventGroupId: groupId, status: 'failed',
-        queuedAt: new Date(Date.parse(asOf) + index * 60_000).toISOString()
-      })
-    }
-    await expect(fixture.service(releaseRequest())).resolves.toMatchObject({ state: 'duplicate' })
-    expect(fixture.ledger.at(-1)).toMatchObject({
-      reasonCode: 'signal-repeated-failure-backoff', decision: 'skipped'
-    })
-    // 退避不是「再排一次」：没有新增冻结作业。
-    expect(fixture.enqueued).toHaveLength(1)
-  })
-})

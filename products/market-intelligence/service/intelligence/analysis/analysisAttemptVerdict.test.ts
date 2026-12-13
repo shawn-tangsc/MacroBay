@@ -61,7 +61,10 @@ describe('模块闸的投影：升级判据必须过桥', () => {
   })
 
   it('carries deepRead through, so the gate can honour "worth a deep read"', () => {
-    expect(row({ strength: 3, deepRead: 'yes' })).toMatchObject({ strength: 3, deepRead: 'yes' })
+    const grade = { magnitude: 8, systemic: true, sensitivity: 'high' as const }
+    expect(row({ impactGrade: grade, deepRead: 'yes' })).toMatchObject({ impactGrade: grade, deepRead: 'yes' })
+    // 三档已作废：投影不再带 strength。
+    expect(row({ strength: 3 })).not.toHaveProperty('strength')
     expect(row({ deepRead: 'no' })).toMatchObject({ deepRead: 'no' })
     // 缺字段时不许凭空造一个值：旧行该怎么回落由策略那层决定。
     expect(row({})).not.toHaveProperty('deepRead')

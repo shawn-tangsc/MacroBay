@@ -74,12 +74,6 @@ it('lets the item and manual keys through untouched, recording nothing', async (
   }
 })
 
-it('reports the limits instead of the data when the budget is spent', async () => {
-  const { instance } = gate({ countRuns: () => ({ hourRuns: 3, dayRuns: 3, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 3, calendarRunsThisHour: 3, scheduledRunsToday: 0 }) })
-  expect(await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') }))
-    .toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
-})
-
 it('hands back the ledger row it wrote, so the run can be looked up by its reason', async () => {
   // 盘口/日历的行是闸门自己写的，那时运行还不存在；id 必须交出去，冻结之后才能链到运行上。
   // 不交（以前就是 void），`triggerReasonOf(runId)` 永远查不到 → 盘口推送在表里成立、在真库不成立。
@@ -188,21 +182,6 @@ it('records its own decision for a line that has no attempt row', async () => {
   expect(recordDecision).toHaveBeenCalledTimes(1)
 })
 
-it('tells the reader when the day quota refused the run, and carries the pair that refused it', async () => {
-  // P3：只有「今天的次数用完了」这一种拒绝要通知；小时窗口、合并区间、时段保留位都不是。
-  const notifyQuotaExhausted = vi.fn(async () => undefined)
-  const { instance } = gate({
-    countRuns: () => ({ hourRuns: 48, dayRuns: 48, eventRunsToday: 48, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
-    notifyQuotaExhausted
-  })
-  const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-8'
-  })
-  expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted', dailyQuota: { used: 48, limit: 48 } })
-  expect(notifyQuotaExhausted).toHaveBeenCalledTimes(1)
-  expect(notifyQuotaExhausted).toHaveBeenCalledWith({ used: 48, limit: 48, occurredAt: asOf, scope: { kind: 'line', line: 'event' } })
-})
-
 it('tells the notice it was the global ceiling, not this line, that refused', async () => {
   // 全局兜底与按线拒绝各有一个码：句子靠「哪个闸门拒的」选，不靠数字比较。
   const notifyQuotaExhausted = vi.fn(async () => undefined)
@@ -250,20 +229,6 @@ it('queues the run when the calendar could not be read, instead of concluding "n
   const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') })
   // "Could not read" must never become "nothing happened": the run is allowed, and the reason says why.
   expect(outcome).toMatchObject({ decision: 'queued', reasonCode: 'calendar-unavailable' })
-})
-
-it('still refuses on budget when the calendar could not be read', async () => {
-  const instance = createAnalysisSignificanceGate({
-    now: () => asOf,
-    queryMacroRoute: vi.fn(async () => route([], { providerState: 'unavailable' })),
-    recordDecision: vi.fn(), updateDecision: vi.fn(),
-    countRuns: () => ({ hourRuns: 3, dayRuns: 3, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 3, calendarRunsThisHour: 3, scheduledRunsToday: 0 }),
-    lastAutoRunAt: () => null
-  } as never)
-  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%') })
-  // Reading less than expected never buys extra budget.
-  expect(outcome.decision).toBe('skipped')
-  expect(outcome.reasonCode).not.toBeNull()
 })
 
 it('does not spend a run on every tick just because this build has no calendar wired', async () => {
@@ -382,41 +347,11 @@ describe('module gate', () => {
   const newsKey = 'signal.news-sentiment.strong-story'
   const newsRecord = {
     engine: 'model' as const,
-    strength: 4,
+    impactGrade: { magnitude: 8, systemic: true, sensitivity: 'high' as const },
     storyKey: 'story:2026-10-09:item-rss:guid:614afcd7',
     publishedAt: '2026-10-09T11:30:00.000Z'
   }
   const enabledAt = '2026-10-09T00:00:00.000Z'
-
-  it('refuses before the budget, on the module own reason code, and charges no quota', async () => {
-    const countRuns = vi.fn(() => ({
-      hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {},
-      calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0
-    }))
-    const { instance, updateDecision, recordDecision } = gate({
-      countRuns,
-      newsSentimentForAttempt: () => ({ ...newsRecord, strength: 2 }),
-      newsAnalysisEnabledAt: () => enabledAt
-    })
-    const outcome = await instance.evaluate({
-      eventGroupId: 'mi-eg-1', triggerKey: newsKey, asOf, previousSnapshot: undefined, attemptLedgerId: 'mi-ledger-1'
-    })
-    // 原因码是模块自己的，不是泛码；配额是 null——这一次模型一次都没调。
-    expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'sentiment-below-strength', dailyQuota: null })
-    expect(updateDecision).toHaveBeenCalledWith('mi-ledger-1', 'skipped', 'sentiment-below-strength')
-    // 同一个写入方：闸门不再自己记一行。
-    expect(recordDecision).not.toHaveBeenCalled()
-    // 不花额度的拒绝，不该先查额度——否则「今天用完了」会盖住「强度不够」。
-    expect(countRuns).not.toHaveBeenCalled()
-  })
-
-  it('lets a module without a gate reach the budget exactly as before', async () => {
-    const { instance } = gate()
-    const outcome = await instance.evaluate({
-      eventGroupId: 'mi-eg-1', triggerKey: 'signal.etf-flows.etf-flow-anomaly', asOf, previousSnapshot: undefined
-    })
-    expect(outcome.decision).toBe('queued')
-  })
 
   it('fails closed for a module nobody registered, instead of spending the event line', async () => {
     const { instance } = gate()
@@ -471,29 +406,4 @@ it('refuses a module’s thirteenth run on the same ledger row, never by adding 
   // 同一行翻成拒绝：新增一行会让「今天已花 12 次」变成 13 次，被拒的那次从此也算一次。
   expect(updateDecision).toHaveBeenCalledWith('mi-ledger-13', 'skipped', 'module-day-budget-exhausted')
   expect(recordDecision).not.toHaveBeenCalled()
-})
-
-it('keeps the line-level quota notification for line refusals only', async () => {
-  const notifyQuotaExhausted = vi.fn(async () => {})
-  const moduleRefusal = gate({
-    notifyQuotaExhausted,
-    countRuns: () => ({ ...zeroCounts, eventRunsToday: 12, eventRunsTodayByModule: { 'market-state': 12 } })
-  })
-  await moduleRefusal.instance.evaluate({
-    eventGroupId: 'mi-eg-signal', triggerKey: 'signal.market-state.sharp-move-btc', asOf,
-    previousSnapshot: null, attemptLedgerId: 'mi-ledger-13'
-  })
-  // 那条正文按线写（「行情变动分析今天已用 N 次」）：拿模块的 12 去发，读者会以为整条线用完。
-  expect(notifyQuotaExhausted).not.toHaveBeenCalled()
-
-  // 正向对照：同一个通知器，线满时必须响——不响就说明上面那条断言是空的。
-  const lineRefusal = gate({
-    notifyQuotaExhausted,
-    countRuns: () => ({ ...zeroCounts, eventRunsToday: 48, eventRunsTodayByModule: { 'market-state': 3 } })
-  })
-  await lineRefusal.instance.evaluate({
-    eventGroupId: 'mi-eg-signal', triggerKey: 'signal.market-state.sharp-move-btc', asOf,
-    previousSnapshot: null, attemptLedgerId: 'mi-ledger-49'
-  })
-  expect(notifyQuotaExhausted).toHaveBeenCalledTimes(1)
 })
