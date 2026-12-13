@@ -71,16 +71,18 @@ describe('启动时给应用内 bot 换段（2026-12-12 用户定）', () => {
     expect(sends[0]?.text).toBe(NEW_PART_OPENING)
   })
 
-  it('③ 某个 bot 换段失败 → 只记 warn，其它照常、不抛', async () => {
+  it('③ 某个 bot 换段失败 → 只记 warn、补一次，仍失败只算那一只，其它照常、不抛', async () => {
     const { calls, fetchImpl } = fakeFetch({ failBot: 'session-snake' })
     const logs: string[] = []
     const result = await startNewPartForBots({
       url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl,
-      botNames: ['小道童一卦', '巳蛇 · 新闻编辑部'], log: (event) => { logs.push(event) }
+      botNames: ['小道童一卦', '巳蛇 · 新闻编辑部'], retryDelayMs: 0, log: (event) => { logs.push(event) }
     })
     expect(result).toEqual({ started: 1, failed: 1 })
-    expect(calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(2)
+    // 第一次一只一次，加上失败那只的补跑：3 次（补跑只一次，不许无限重试）。
+    expect(calls.filter((call) => call.endpoint === 'new-part')).toHaveLength(3)
     expect(logs).toContain('new-part-failed')
+    expect(logs).toContain('new-part-retry')
   })
 })
 
@@ -126,7 +128,7 @@ describe('换段按「本次应用启动」一次（用户 2026-12-13：每次�
     const dshHome = dshHomeWithBots()
     const failing = fakeFetch({ failBot: 'session-chief' })
     const first = await startNewPartForBotsOncePerLaunch({
-      url: 'http://127.0.0.1:1/?token=x', dshHome, launch, fetchImpl: failing.fetchImpl, botNames: ['小道童一卦']
+      url: 'http://127.0.0.1:1/?token=x', dshHome, launch, fetchImpl: failing.fetchImpl, botNames: ['小道童一卦'], retryDelayMs: 0
     })
     expect(first).toEqual({ started: 0, failed: 1 })
     expect(launch.started).toBe(false)
@@ -287,6 +289,32 @@ describe('换段不占首帧（2026-12-13 启动量测：24 只串行 52.9 秒�
 })
 
 describe('换段并发有界，但一只都不少（用户 12-13：只许改成不占首帧，不许减少换段数量）', () => {
+  it('第一次被拒（这一轮还没答完）→ 补一次换成，这只不算失败', async () => {
+    let attempts = 0
+    const fetchImpl = (async (_url: string, init?: { method?: string; body?: string }) => {
+      if ((init?.method ?? 'GET') === 'GET') {
+        return new Response('ok', { status: 200, headers: { 'set-cookie': 'c=1; Path=/' } })
+      }
+      const body = JSON.parse(String(init?.body ?? '{}')) as { endpoint?: string; payload?: { botId?: string } }
+      if (body.endpoint !== 'new-part' || body.payload?.botId !== 'session-chief') {
+        return new Response('{"ok":true}', { status: 200 })
+      }
+      attempts += 1
+      // ds-bot 在这一轮还没答完时就是这样拒的：409 + bot/refused。
+      return attempts === 1
+        ? new Response('{"error":{"code":"bot/refused"}}', { status: 409 })
+        : new Response('{"ok":true}', { status: 200 })
+    }) as unknown as typeof fetch
+    const logs: string[] = []
+    const result = await startNewPartForBots({
+      url: 'http://127.0.0.1:1/?token=x', dshHome: dshHomeWithBots(), fetchImpl,
+      botNames: ['小道童一卦'], retryDelayMs: 0, log: (event) => { logs.push(event) }
+    })
+    expect(result).toEqual({ started: 1, failed: 0 })
+    expect(attempts).toBe(2)
+    expect(logs).toContain('new-part-retry')
+  })
+
   it('24 只全部换到（一只不落），同时在飞不超过 4 只（串行是 52.9 秒那个形状）', async () => {
     const home = dshHomeWithManyBots(24)
     let inFlight = 0

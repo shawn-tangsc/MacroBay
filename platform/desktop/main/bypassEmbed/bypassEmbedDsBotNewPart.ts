@@ -91,6 +91,9 @@ export const NEW_PART_CONCURRENCY = 4
 /** 等首帧的上界：本机离群一次 23.4 秒才出首帧，20 秒那种上界会变成「等到就放行」假绿。 */
 export const NEW_PART_FIRST_FRAME_TIMEOUT_MS = 60_000
 
+/** 失败那几只的补跑间隔：够一轮频道应答结束，又不至于把「本次启动换段」拖到下一件事后面。 */
+export const NEW_PART_RETRY_DELAY_MS = 3_000
+
 export type NewPartDeferral = (task: () => void | Promise<void>) => void
 
 /**
@@ -161,6 +164,8 @@ export async function startNewPartForBots(input: Readonly<{
   openingFor?: string | readonly string[]
   /** 同时在飞的上限；不给＝`NEW_PART_CONCURRENCY`。只影响快慢，不影响切几只。 */
   concurrency?: number
+  /** 失败那几只的补跑间隔；不给＝`NEW_PART_RETRY_DELAY_MS`（用例传 0）。 */
+  retryDelayMs?: number
   log?: (event: string, fields?: Record<string, unknown>) => void
 }>): Promise<Readonly<{ started: number; failed: number }>> {
   let cookies: string | null = null
@@ -193,29 +198,49 @@ export async function startNewPartForBots(input: Readonly<{
   const bots = readBotsForRoster(input.dshHome)
   const targets = input.botNames === undefined ? bots : bots.filter((bot) => input.botNames!.includes(bot.name))
   const concurrency = Number.isInteger(input.concurrency) && (input.concurrency ?? 0) >= 1 ? input.concurrency! : NEW_PART_CONCURRENCY
+  const retryDelayMs = Number.isFinite(input.retryDelayMs) && (input.retryDelayMs ?? -1) >= 0 ? input.retryDelayMs! : NEW_PART_RETRY_DELAY_MS
   const batchStartedAt = Date.now()
   input.log?.('new-part-batch', { targets: targets.length, concurrency })
-  const startedNames: string[] = []
-  const failedNames: string[] = []
-  await runBounded(targets, concurrency, async (bot) => {
+  const switched = new Set<string>()
+  let remainingFailures: Array<(typeof targets)[number]> = []
+  const switchOne = async (bot: (typeof targets)[number]): Promise<void> => {
     const requestStartedAt = Date.now()
     const response = await post('new-part', { botId: bot.id, manual: true })
     // 单只耗时进日志：下次量「慢在哪一只」不用再靠相邻两行相减（那会把主线程停顿算进来）。
     const durationMs = Date.now() - requestStartedAt
     if (response === null || response.status !== 200) {
-      failedNames.push(bot.name)
+      remainingFailures.push(bot)
       input.log?.('new-part-failed', { name: bot.name, status: response?.status ?? 'no-response', durationMs })
       return
     }
-    startedNames.push(bot.name)
+    switched.add(bot.name)
     input.log?.('new-part-started', { name: bot.name, durationMs })
     const openingTargets = input.openingFor === undefined ? null : typeof input.openingFor === 'string' ? [input.openingFor] : input.openingFor
     if (openingTargets !== null && !openingTargets.includes(bot.name)) return
     // 开场只是打个招呼；失败不影响换段，也不影响启动。
     const sent = await post('send', { sessionId: bot.id, text: NEW_PART_OPENING, requestId: `new-part-opening:${bot.id}:${Date.now()}` })
     if (sent === null || sent.status !== 200) input.log?.('new-part-opening-failed', { name: bot.name })
-  })
-  const result = { started: startedNames.length, failed: failedNames.length }
+  }
+  await runBounded(targets, concurrency, switchOne)
+  /**
+   * 失败补一次（只一次，有界）。
+   *
+   * 为什么会有失败：「当前这一轮还没答完」时 ds-bot 拒换（`Wait for the current turn to finish`）。
+   * 换段挪到首帧之后（本次改动）之后，这个时刻可能正撞上频道在答；不补就变成「这次启动少换一只」，
+   * 违反「每只每次启动换一次」。失败的那几只 3 秒后再来一轮，仍失败就具名记着，不再重试。
+   */
+  if (remainingFailures.length > 0) {
+    const retryRound = remainingFailures
+    remainingFailures = []
+    input.log?.('new-part-retry', { count: retryRound.length, delayMs: retryDelayMs })
+    await new Promise<void>((resolve) => {
+      if (retryDelayMs === 0) { resolve(); return }
+      const timer = setTimeout(resolve, retryDelayMs)
+      timer.unref?.()
+    })
+    await runBounded(retryRound, concurrency, switchOne)
+  }
+  const result = { started: switched.size, failed: remainingFailures.length }
   input.log?.('new-part-batch-done', { ...result, targets: targets.length, durationMs: Date.now() - batchStartedAt })
   return result
 }
