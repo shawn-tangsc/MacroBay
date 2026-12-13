@@ -13,6 +13,7 @@ import type { HostRoomClient } from '@platform/desktop/main/bypassEmbed/bypassEm
 import { workLogPolicy } from '../../../contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'
 import { createPostGenerationRunner, reviewVerdictOf } from './postGenerationWorkflow'
+import { planFormOf } from './postGenerationTraceFields'
 
 /**
  * 「生成帖子」新线的守卫（2026-12-13）：
@@ -228,6 +229,18 @@ describe('生成帖子：新线走群任务运行时', () => {
     const result = await runner()
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('没有可用的原文')
+  })
+})
+
+describe('plan 旧值映射（2026-12-14：写侧只写 form，旧三档由读侧映射，历史行不改写）', () => {
+  it('新行认 form；旧行的快讯/深度/盘口一律映射成 opinion-comment；没有 plan＝字段未落', () => {
+    expect(planFormOf({ plan: { form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false } })).toBe('opinion-comment')
+    for (const style of ['快讯', '深度', '盘口']) {
+      expect(planFormOf({ plan: { style, writer: '青鳞 · 快讯', defaulted: false } })).toBe('opinion-comment')
+    }
+    expect(planFormOf({})).toBeUndefined()
+    expect(planFormOf({ plan: null })).toBeUndefined()
+    expect(planFormOf({ plan: { writer: '墨鳞 · 观点评论' } })).toBeNull()
   })
 })
 

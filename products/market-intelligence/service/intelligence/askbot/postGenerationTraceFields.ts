@@ -85,3 +85,29 @@ export function reviewRecordOf(kind: 'card' | 'draft' | 'title', text: string): 
     rounds: parsed.rounds ?? null
   })
 }
+
+
+/**
+ * 旧值→新值的**读侧**映射（2026-12-14 用户与 Chief 定）：写侧只写 `{form:'opinion-comment'}`，
+ * 历史行里可能还有 `plan.style`（旧三档：快讯／深度／盘口）——读的时候一律按本表映射成 `form`，
+ * **不改写历史行、不迁移**。殿开发读详情时用这一处，别在界面里另写一张表。
+ */
+export const LEGACY_PLAN_STYLE_FORM: Readonly<Record<string, 'opinion-comment'>> = Object.freeze({
+  快讯: 'opinion-comment',
+  深度: 'opinion-comment',
+  盘口: 'opinion-comment'
+})
+
+/**
+ * 一份记录里的体裁：新行取 `plan.form`；老行回落 `plan.style`（经上面那张表）；都没有＝null（字段未落）。
+ * 返回 null 与 undefined 的区别：null＝字段存在但没记；undefined＝老行根本没有 plan（详情画「字段未落」）。
+ */
+export function planFormOf(payload: Readonly<Record<string, unknown>>): string | null | undefined {
+  const plan = payload.plan
+  if (plan === null || plan === undefined) return undefined
+  if (typeof plan !== 'object') return null
+  const record = plan as Record<string, unknown>
+  if (typeof record.form === 'string' && record.form !== '') return record.form
+  if (typeof record.style === 'string') return LEGACY_PLAN_STYLE_FORM[record.style] ?? null
+  return null
+}
