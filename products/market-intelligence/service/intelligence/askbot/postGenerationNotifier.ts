@@ -25,12 +25,17 @@ export const plainPhoneText = plainPostText
 
 export const POST_GENERATION_EVENT_TYPE_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult
 
-const draftRawOf = (run: GroupTaskRun): string => run.steps[1]?.data ?? run.steps.at(-1)?.data ?? ''
-/** 审稿人那一棒：帖子标题由它单独起（用户 2026-12-13），取成员表最后一位，不按固定名字。 */
-const reviewRawOf = (run: GroupTaskRun): string => {
-  const reviewer = run.workflow.members.at(-1)?.name
-  return run.steps.find((step) => step.actor === reviewer)?.data ?? ''
+/** 按**步骤名**取那一棒（2026-12-13 按步排队后，同一个人多步，不能再按成员或下标取）。 */
+const stepNamedOf = (run: GroupTaskRun, name: string): GroupTaskRun['steps'][number] | undefined =>
+  run.steps.find((step) => step.name === name)
+/** 写手那一摊：标题那一步在前（用户 2026-12-13 定稿：正文与标题分两步），正文在后。 */
+const draftRawOf = (run: GroupTaskRun): string => {
+  const title = stepNamedOf(run, '标题')?.data ?? ''
+  const body = stepNamedOf(run, '正文')?.data ?? ''
+  return [title, body].filter((part) => part.trim() !== '').join('\n') || (run.steps.at(-1)?.data ?? '')
 }
+/** 最终结论取**审标题**那一棒（正文与标题分两次审，标题审过才算完）。 */
+const reviewRawOf = (run: GroupTaskRun): string => stepNamedOf(run, '审标题')?.data ?? stepNamedOf(run, '审稿')?.data ?? ''
 
 /**
  * 审稿结论首句（用户 2026-12-13：推手机要把帖子的结论推出来）。
@@ -38,9 +43,8 @@ const reviewRawOf = (run: GroupTaskRun): string => {
  * 取不到就是空串——调用方写「见软件」，不编结论。
  */
 export function reviewConclusionOf(run: GroupTaskRun): string {
-  // 审稿是**最后一位成员**那一棒；它没交就用空串（不拿别人的话当结论）。
-  const lastMemberName = run.workflow.members.at(-1)?.name ?? ''
-  const review = plainPhoneText(run.steps.find((step) => step.actor === lastMemberName)?.data ?? '')
+  // 最终结论取**审标题**那一棒；它没交就用空串（不拿别人的话当结论）。
+  const review = plainPhoneText(stepNamedOf(run, '审标题')?.data ?? stepNamedOf(run, '审稿')?.data ?? '')
   const firstLine = review.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
   const sentence = (firstLine.split('。')[0] ?? '').trim()
   return sentence.replace(/^(整单结论|结论)\s*[：:]\s*/u, '').trim()
@@ -62,9 +66,8 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
   if (input.delivered) {
     const { body } = postOf(draftRawOf(run), reviewRawOf(run))
     const conclusion = reviewConclusionOf(run)
-    const lastMemberName = run.workflow.members.at(-1)?.name ?? ''
-    const actor = run.steps.some((step) => step.actor === lastMemberName) ? lastMemberName : ''
-    const verdict = `结论：${conclusion === '' ? '见软件' : conclusion}${actor === '' ? '' : `（${actor}）`}`
+    const reviewer = stepNamedOf(run, '审标题')?.actor ?? stepNamedOf(run, '审稿')?.actor ?? ''
+    const verdict = `结论：${conclusion === '' ? '见软件' : conclusion}${reviewer === '' ? '' : `（${reviewer}）`}`
     return [verdict, body].filter((part) => part !== '').join('\n\n')
   }
   /**

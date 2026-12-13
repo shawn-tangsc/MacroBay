@@ -5,10 +5,23 @@
  * 收口时把成员那一棒原文逐行扫，命中项名就取冒号后的值；后续缩进行并入同一项（多行值不拆散）。
  * 命中不到就是 undefined —— 详情画「未记录」，我们不去原文里猜。
  */
+/**
+ * 「开工前」12 项（2026-12-13 用户在详情里定的 12 行，项名逐字对齐）：
+ * 由巳蛇在写手动笔前一次性交齐，每项一句结论；拿不到的写「读不到：<原因>」，不许留白、不许写「待定」。
+ * 心情允许空，其余 11 项缺结论就不许进入写手那一步。
+ */
 export const PREP_ITEM_NAMES = Object.freeze([
-  '素材', '要答的问题', '受众', '传导', '关键读数', '观点', '论证', '逻辑大纲',
-  '读者的钱怎么办', '身份', '心情', '版面'
+  '素材', '问题', '受众与标的', '传导', '关键读数', '论证', '简报', '逻辑大纲',
+  '钱怎么办', '身份', '心情', '版面'
 ] as const)
+
+/** 允许空着的项（用户 2026-12-13：心情可以没有）。 */
+export const PREP_OPTIONAL_NAMES: readonly PrepItemName[] = Object.freeze(['心情'])
+
+/** 缺了就不许进写手那一步的项（12 项减掉允许空的）。 */
+export const PREP_REQUIRED_NAMES: readonly PrepItemName[] = Object.freeze(
+  PREP_ITEM_NAMES.filter((name) => !PREP_OPTIONAL_NAMES.includes(name))
+)
 
 export type PrepItemName = typeof PREP_ITEM_NAMES[number]
 
@@ -40,6 +53,58 @@ export function parsePrepOf(text: string): Readonly<Record<PrepItemName, string>
     }
   }
   return out as Readonly<Record<PrepItemName, string>>
+}
+
+/**
+ * 初判结论（2026-12-13 用户：先判能不能出帖，不能就到此为止）：
+ * 只认「能 / 不能 / 不写」这类开头；写别的算没判，不猜。
+ */
+export type InitialVerdict = 'ok' | 'refused' | 'unknown'
+const INITIAL_LINE = /^(?:初判|能不能出帖|结论)\s*[：:]\s*(.*)$/u
+
+export function initialVerdictOf(text: string): InitialVerdict {
+  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => INITIAL_LINE.test(raw))
+  const value = (line === undefined ? text.trim() : (INITIAL_LINE.exec(line)?.[1] ?? '')).trim()
+  if (value === '') return 'unknown'
+  if (/^(不能|不出|不写|不继续|不值得|拒)/u.test(value)) return 'refused'
+  if (/^(能|可以|能出|能写|值得写|值得)/u.test(value)) return 'ok'
+  return 'unknown'
+}
+
+/** 初判「不写」的原因：冒号后那句原样带回，不编。 */
+export function refusalReasonOf(text: string): string {
+  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => INITIAL_LINE.test(raw))
+  const value = (line === undefined ? text.trim() : (INITIAL_LINE.exec(line)?.[1] ?? '')).trim()
+  return value === '' ? '没写原因' : value
+}
+
+/** 复核结论（白鳞过一次开工卡）：过 / 不过；写别的算没写清。 */
+export type RecheckVerdict = 'pass' | 'reject' | 'unknown'
+const RECHECK_LINE = /^(?:复核|审卡与大纲|审卡|结论)\s*[：:]\s*(.*)$/u
+
+export function recheckVerdictOf(text: string): RecheckVerdict {
+  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => RECHECK_LINE.test(raw))
+  const value = (line === undefined ? text.trim() : (RECHECK_LINE.exec(line)?.[1] ?? '')).trim()
+  if (value === '') return 'unknown'
+  if (/^(不过|退回|改|重写|打回)/u.test(value)) return 'reject'
+  if (/^(过|通过|可以)/u.test(value)) return 'pass'
+  return 'unknown'
+}
+
+/** 开工卡 12 项：键全在，没交的存 null（详情画「未记录」，不拿正文反推）。 */
+export function prepRecordOf(text: string): Readonly<Record<PrepItemName, string | null>> {
+  const parsed = parsePrepOf(text)
+  const out: Record<string, string | null> = {}
+  for (const name of PREP_ITEM_NAMES) out[name] = parsed[name] ?? null
+  return out as Readonly<Record<PrepItemName, string | null>>
+}
+
+/** 关键项缺了哪些：没交、空、写「缺」或「待定」都算缺（「读不到：原因」算有结论）。 */
+export function prepMissingOf(prep: Readonly<Record<string, string | null | undefined>>): readonly string[] {
+  return PREP_REQUIRED_NAMES.filter((name) => {
+    const value = (prep[name] ?? '').trim()
+    return value === '' || value === '缺' || value === '待定'
+  })
 }
 
 export type ReviewParsed = Readonly<{

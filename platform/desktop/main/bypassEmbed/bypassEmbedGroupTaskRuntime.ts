@@ -96,7 +96,7 @@ export type GroupTaskLedger = Readonly<{
   actorKeyOf(run: GroupTaskRun): string
   objectOf(run: GroupTaskRun): string
   stepsOf(run: GroupTaskRun): readonly GroupTaskStep[]
-  finalOf(run: GroupTaskRun): Readonly<{ status: 'succeeded' | 'failed'; summary: string }>
+  finalOf(run: GroupTaskRun): Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
   /**
    * 业务终态判据（2026-12-13 真机「人家群里还没做完呢」）：这一单**结算了吗**。
    *
@@ -105,12 +105,18 @@ export type GroupTaskLedger = Readonly<{
    * 失败文案带上 `reason`（业务给的「为什么没结算」）。不实现＝旧口径（每人说过一次即完成）。
    */
   settled?(run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number }>
+  /**
+   * 还没走完步骤就能判定「这一单已经结束」的钩子（2026-12-13：第 ① 步判「不能出」＝驳回，
+   * 后面每一步都不再走）。返回 true 时运行时立刻收口（`ok:true`），不再等后面的步。
+   * 只做「提前结束」，不参与「退回重跑」（那是 `settled.redo`）。
+   */
+  settledEarly?(run: GroupTaskRun): boolean
 }>
 
 /** 一次要写的版本（`revision` 递增，同一 `workKey` 折叠后只显示最新一版）。 */
 export type GroupTaskRecordRevision = Readonly<{
   revision: number
-  status: 'running' | 'succeeded' | 'failed'
+  status: 'running' | 'succeeded' | 'failed' | 'refused'
   actorKey: string
   object: string
   summary: string
@@ -384,6 +390,19 @@ export async function runGroupTask(input: Readonly<{
       }
       if (fresh > 0) {
         progressed = true
+        /**
+         * 提前结束（2026-12-13：第 ① 步驳回）：业务判「这一单到此为止」就立刻收口，
+         * 不再等后面的步；回读会把群里已有的那几步原样带进记录。
+         */
+        if (cursor < specs.length) {
+          const early: GroupTaskRun = Object.freeze({
+            workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: true,
+            detail: '通过', seconds: elapsed(), nudges, redos, stuckAt: null
+          })
+          if (ledger.settledEarly?.(early) === true) {
+            return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
+          }
+        }
         /**
          * 第 3 版（用户 2026-12-13「我希望能实时看到变化」）：第一棒开口了就更新一句，
          * 不等收口——读者在殿里能看到这条记录自己往前走。

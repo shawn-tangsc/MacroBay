@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { PREP_ITEM_NAMES, parsePrepOf, parseReviewOf } from './postGenerationItems'
+import {
+  PREP_ITEM_NAMES,
+  initialVerdictOf,
+  parsePrepOf,
+  parseReviewOf,
+  prepMissingOf,
+  prepRecordOf,
+  recheckVerdictOf,
+  refusalReasonOf
+} from './postGenerationItems'
 
 /**
  * 按项收的解析守卫（2026-12-13 真机「这个一个都没抓到」后定）：
@@ -13,14 +22,14 @@ describe('开工前：按项解析', () => {
   it('① 11 项逐行交 → 全部收齐', () => {
     const text = [
       '素材：日本圣诞预算调查',
-      '要答的问题：这张单子对持币的人意味着什么',
-      '受众：宏观交易者',
+      '问题：这张单子对持币的人意味着什么',
+      '受众与标的：宏观交易者 / BTC',
       '传导：CPI → 利率预期 → 美元',
-      '关键读数：18,050 日元',
-      '观点：这张单不会改变仓位',
+      '关键读数：18,050 日元（含参与成本：费率 0.3%）',
       '论证：没有可交易标的',
-      '逻辑大纲：事实 → 传导 → 结论',
-      '读者的钱怎么办：不加仓',
+      '简报：一页纸说清',
+      '逻辑大纲：① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本 ⑥ 情绪',
+      '钱怎么办：窗口 12/18 后；触发 114 跌破；不满足就不动',
       '身份：持仓读者',
       '心情：观望',
       // 版面（第 12 项）故意不交，验「缺的键不出现」
@@ -31,8 +40,8 @@ describe('开工前：按项解析', () => {
   })
 
   it('② 只交 3 项 → 只有 3 个键', () => {
-    const prep = parsePrepOf('素材：标题\n受众：宏观\n心情：观望')
-    expect(Object.keys(prep).sort()).toEqual(['受众', '心情', '素材'].sort())
+    const prep = parsePrepOf('素材：标题\n受众与标的：宏观\n心情：观望')
+    expect(Object.keys(prep).sort()).toEqual(['受众与标的', '心情', '素材'].sort())
   })
 
   it('③ 一整段话没有项名 → 一个都不收（不猜）', () => {
@@ -57,5 +66,46 @@ describe('产物：按项解析', () => {
 
   it('⑦ 没按项写 → 空对象', () => {
     expect(parseReviewOf('收到。我先按 publish-review 逐条审核这篇稿子。')).toEqual({})
+  })
+})
+
+describe('初判 / 复核 / 开工卡关键项（2026-12-13 九步流程）', () => {
+  it('初判只认「能 / 不能 / 不写」开头，写别的算没判', () => {
+    expect(initialVerdictOf('初判：能，素材有可核的数')).toBe('ok')
+    expect(initialVerdictOf('能出：素材够')).toBe('ok')
+    expect(initialVerdictOf('初判：不能，素材没有原文')).toBe('refused')
+    expect(initialVerdictOf('不写：这条没有可交易标的')).toBe('refused')
+    expect(initialVerdictOf('我先看看素材')).toBe('unknown')
+  })
+
+  it('不写的原因原样带回，不编', () => {
+    expect(refusalReasonOf('初判：不能，素材没有原文')).toBe('不能，素材没有原文')
+    expect(refusalReasonOf('不写')).toBe('不写')
+  })
+
+  it('复核只认「过 / 不过」开头；改第几项也算不过', () => {
+    expect(recheckVerdictOf('复核：过')).toBe('pass')
+    expect(recheckVerdictOf('复核：不过：改第 4 项，读数没有参与成本')).toBe('reject')
+    expect(recheckVerdictOf('复核：改第 2 段')).toBe('reject')
+    expect(recheckVerdictOf('看过了')).toBe('unknown')
+  })
+
+  it('开工卡 12 键全在：没交的 null；关键项缺列出、心情不算缺', () => {
+    const prep = prepRecordOf('素材：X\n问题：Y\n心情：观望')
+    expect(Object.keys(prep)).toEqual([...PREP_ITEM_NAMES])
+    expect(prep['版面']).toBeNull()
+    expect(prep['心情']).toBe('观望')
+    const missing = prepMissingOf(prep)
+    expect(missing).not.toContain('素材')
+    expect(missing).not.toContain('心情')
+    expect(missing).toContain('版面')
+    expect(missing).toContain('逻辑大纲')
+  })
+
+  it('关键项写「读不到：原因」算有结论；写「缺」「待定」算缺', () => {
+    const prep = prepRecordOf('素材：读不到：新闻库没有这条\n问题：缺\n受众与标的：待定')
+    expect(prepMissingOf(prep)).not.toContain('素材')
+    expect(prepMissingOf(prep)).toContain('问题')
+    expect(prepMissingOf(prep)).toContain('受众与标的')
   })
 })
