@@ -33,16 +33,19 @@ import { sharpMoveLegs, type SharpMoveLeg } from '../signals/marketStateSharpMov
  * 「本来就没有新成交」混成一个判据的错法。休市也**优先于偏旧**：这一格只出一句话。
  */
 export function macroLegReadingOf(
-  point: Readonly<{ returnPercent: number | null }> | undefined,
+  point: Readonly<{ at?: string; returnPercent: number | null }> | undefined,
   session: Readonly<{ state: 'open' } | { state: 'closed'; closedAt: string; reopensAt: string } | { state: 'unknown' }> | undefined
 ): CrossAssetReadingLegValue {
   if (!point || point.returnPercent === null) return Object.freeze({ state: 'unavailable', reason: 'missing' })
   /**
    * 只有场次**明确说关着**才给 `closed`。`unknown`（查不到）与「没有场次数据」都退回旧行为：
    * 不许把 unknown 当 open（把休市洗成缺数据），也不许当 closed（把真断供洗成休市）。
+   *
+   * `atMs` 取**那一根收盘自己的时刻**（曲线点上的 `at`）：读者要看到「停在几点」，那是数据的
+   * 事实；场次给的 `closedAt` 只是兜底（曲线点没带时刻时）。
    */
   if (session?.state === 'closed') {
-    return Object.freeze({ state: 'closed', returnPercent: point.returnPercent, atMs: session.closedAt })
+    return Object.freeze({ state: 'closed', returnPercent: point.returnPercent, atMs: point.at ?? session.closedAt })
   }
   return Object.freeze({ state: 'available', returnPercent: point.returnPercent })
 }
@@ -332,8 +335,19 @@ export function createCrossAssetSnapshotQuery(deps: {
           // 两态。三态只出现在宏观两条腿上——见下面的 `macroLegReadingOf`。
           return metric.state === 'available' ? { state: 'available', returnPercent: metric.value } : { state: 'unavailable', reason: metric.reason }
         }
-        const macroLeg = (proxy: 'dxy' | 'gold'): CrossAssetReadingLegValue =>
-          macroLegReadingOf(safeCopy.macroCurves?.[proxy]?.at(-1), deps.legSessionOf?.(proxy, end))
+        const macroLeg = (proxy: 'dxy' | 'gold'): CrossAssetReadingLegValue => {
+          const curve = safeCopy.macroCurves?.[proxy]
+          const session = deps.legSessionOf?.(proxy, end)
+          /**
+           * 休市时取**最后一个有值的收盘点**，不是曲线的最后一个槽：窗口网格会把停盘之后的时间槽
+           * 全填成 null（周五收盘后一直到此刻），取 `.at(-1)` 拿到的必然是空点——这正是「周末一直
+           * 判不出」的直接原因。开市或场次未知时仍取最后一个点，行为与今天一致。
+           */
+          const point = session?.state === 'closed'
+            ? curve?.filter(entry => entry.returnPercent !== null).at(-1)
+            : curve?.at(-1)
+          return macroLegReadingOf(point, session)
+        }
         const asNumber = (metric: (typeof safeCopy.relativeReturns)['btcMinusIndex']): number | null =>
           metric.state === 'available' ? metric.value : null
         const correlation = safeCopy.correlations.indexBtc
