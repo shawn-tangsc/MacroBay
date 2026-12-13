@@ -35,14 +35,14 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.group.deliver]: '发布',
   [POST_RUN_TEXT.group.fail]: '失败四件',
   [POST_RUN_TEXT.prep.material]: '素材',
-  [POST_RUN_TEXT.prep.question]: '要答的问题',
-  [POST_RUN_TEXT.prep.audience]: '受众',
+  [POST_RUN_TEXT.prep.question]: '问题',
+  [POST_RUN_TEXT.prep.audience]: '受众与标的',
   [POST_RUN_TEXT.prep.conduction]: '传导',
   [POST_RUN_TEXT.prep.readings]: '关键读数',
-  [POST_RUN_TEXT.prep.args]: '观点',
-  [POST_RUN_TEXT.prep.brief]: '论证',
+  [POST_RUN_TEXT.prep.args]: '论证',
+  [POST_RUN_TEXT.prep.brief]: '简报',
   [POST_RUN_TEXT.prep.outline]: '逻辑大纲',
-  [POST_RUN_TEXT.prep.money]: '读者的钱怎么办',
+  [POST_RUN_TEXT.prep.money]: '钱怎么办',
   [POST_RUN_TEXT.prep.identity]: '身份',
   [POST_RUN_TEXT.prep.mood]: '心情',
   [POST_RUN_TEXT.prep.layout]: '版面',
@@ -63,7 +63,28 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.deliver.at]: '时刻',
   [POST_RUN_TEXT.deliver.retry]: '重试',
   [POST_RUN_TEXT.fail.step]: '哪一步',
-  [POST_RUN_TEXT.fail.last]: '最后一次'
+  [POST_RUN_TEXT.fail.last]: '最后一次',
+  // 2026-12-14 十一棒定稿规格新增的键（③④⑥⑦）。
+  [POST_RUN_TEXT.group.judgement]: '判断',
+  [POST_RUN_TEXT.group.material]: '素材',
+  [POST_RUN_TEXT.group.outline]: '大纲',
+  [POST_RUN_TEXT.group.review]: '审稿',
+  [POST_RUN_TEXT.judgement.initial]: '初判',
+  [POST_RUN_TEXT.judgement.reader]: '申猴判读',
+  [POST_RUN_TEXT.judgement.unavailable]: '这份判读没读到',
+  [POST_RUN_TEXT.judgement.fallback]: '评分兜底',
+  [POST_RUN_TEXT.material.title]: '素材标题',
+  [POST_RUN_TEXT.material.source]: '来源与链接',
+  [POST_RUN_TEXT.material.publishedAt]: '发布时间',
+  [POST_RUN_TEXT.outline.segmentNo]: '第 {n} 段',
+  [POST_RUN_TEXT.outline.beat]: '三拍',
+  [POST_RUN_TEXT.outline.five]: '五段',
+  [POST_RUN_TEXT.reviewStage.card]: '审卡与大纲',
+  [POST_RUN_TEXT.reviewStage.draft]: '审正文',
+  [POST_RUN_TEXT.reviewStage.title]: '审标题',
+  [POST_RUN_TEXT.products.roundN]: '第 {n} 轮',
+  [POST_RUN_TEXT.stepAgain]: '第 {n} 次',
+  [POST_RUN_TEXT.actorUnknown]: '未知角色'
 })
 const resolveText = (key: string): string => LABELS[key] ?? key
 
@@ -134,10 +155,10 @@ describe('发稿线详情注册：真渲染', () => {
     expect(text).toContain('正文第一段')
     expect(text).toContain('已完成')
     expect(text).toContain('手机已送达')
-    expect(text).toContain('过程')
-    expect(text).toContain('开工前')
-    expect(text).toContain('产物')
-    expect(text).toContain('发布')
+    // 八块（2026-12-14 定稿）：过程 → 判断 → 素材 → 开工前 → 大纲 → 审稿 → 发布。
+    for (const label of ['过程', '判断', '素材', '开工前', '大纲', '审稿', '发布']) {
+      expect(text, `缺组：${label}`).toContain(label)
+    }
     expect(text).not.toContain('失败四件')
     // 过程三棒：三行，含每棒原文与步骤名。
     expect(text).toContain('选题判断')

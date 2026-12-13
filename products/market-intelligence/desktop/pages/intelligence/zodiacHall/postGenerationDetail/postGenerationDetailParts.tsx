@@ -1,0 +1,119 @@
+import { useState, type ReactElement, type ReactNode } from 'react'
+
+import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+
+import { allAgentRoles } from '../../../../../contracts/agentRoles'
+import { PREP_ITEM_NAMES, type PrepItemName } from '../../../../../contracts/postGenerationItems'
+import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
+
+/**
+ * 生成帖子详情的零件（2026-12-14 界面设计定稿规格）：
+ * 组框、一行「标签：值」、缺项小牌、原文行、角色名兜底。
+ *
+ * 页里只用共用样式类（`post-run__*`），不新建样式类——共享 CSS 有 sha256 守卫。
+ */
+export type Resolve = (key: string, params?: Record<string, string | number>) => string
+
+export const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+
+/** 开工前 12 项的**标签键**：项名取 canonical 名单，不再写第二份键表（2026-12-14 修现网缺陷）。 */
+export const PREP_LABEL_KEYS: Readonly<Record<PrepItemName, string>> = Object.freeze({
+  素材: POST_RUN_TEXT.prep.material,
+  问题: POST_RUN_TEXT.prep.question,
+  受众与标的: POST_RUN_TEXT.prep.audience,
+  传导: POST_RUN_TEXT.prep.conduction,
+  关键读数: POST_RUN_TEXT.prep.readings,
+  论证: POST_RUN_TEXT.prep.args,
+  简报: POST_RUN_TEXT.prep.brief,
+  逻辑大纲: POST_RUN_TEXT.prep.outline,
+  钱怎么办: POST_RUN_TEXT.prep.money,
+  身份: POST_RUN_TEXT.prep.identity,
+  心情: POST_RUN_TEXT.prep.mood,
+  版面: POST_RUN_TEXT.prep.layout
+})
+
+export const PREP_NAMES = PREP_ITEM_NAMES
+
+/**
+ * 本页的分组**默认展开**（用户 2026-12-13「给我完全展开呀」，Chief 2026-12-14 再确认），仍可点击收起。
+ * 只在本页用受控 state 实现——不改 CollapsibleGroup 的全局默认，也不碰共享 CSS（发稿单那页有签字）。
+ */
+export function ExpandedGroup(props: Readonly<{
+  titleKey: string
+  metaText?: string
+  resolveText: Resolve
+  children: ReactNode
+}>): ReactElement {
+  const [open, setOpen] = useState(true)
+  // 两种形态分开写：`metaText` 在联合类型里是可选的，用 spread 传会让 TS 挑不出分支。
+  if (props.metaText === undefined) {
+    return (
+      <CollapsibleGroup titleKey={props.titleKey} resolveText={props.resolveText} open={open} onOpenChange={setOpen}>
+        {props.children}
+      </CollapsibleGroup>
+    )
+  }
+  return (
+    <CollapsibleGroup titleKey={props.titleKey} metaText={props.metaText} resolveText={props.resolveText} open={open} onOpenChange={setOpen}>
+      {props.children}
+    </CollapsibleGroup>
+  )
+}
+
+/** 缺项：用发稿单同一枚虚线小牌（`.post-run__unrec`），不写纯文本。 */
+export function Unrecorded({ resolveText }: Readonly<{ resolveText: Resolve }>): ReactElement {
+  return <span className="post-run__unrec">{resolveText(POST_RUN_TEXT.unrecorded)}</span>
+}
+
+/** 一行「标签：值」；没有值就走「未记录」小牌（与发稿单同一口径）。 */
+export function Line({ labelKey, labelParams, value, resolveText, children }: Readonly<{
+  labelKey: string
+  /** 标签里的实体（「第 {n} 段」这类）：句子骨架在文案表，调用点只放会变的那个字。 */
+  labelParams?: Record<string, string | number>
+  value?: string
+  resolveText: Resolve
+  children?: ReactNode
+}>): ReactElement {
+  return (
+    <div className="post-run__kv">
+      <span className="post-run__k">{resolveText(labelKey, labelParams)}</span>
+      <span className="post-run__v">{children ?? (value === undefined || value === '' ? <Unrecorded resolveText={resolveText} /> : value)}</span>
+    </div>
+  )
+}
+
+/** 组里这一轮什么记录都没有：只一行中性「暂无记录」（用户 2026-12-13 拍 A）。 */
+export function GroupEmpty({ resolveText }: Readonly<{ resolveText: Resolve }>): ReactElement {
+  return <p className="post-run__empty">{resolveText(POST_RUN_TEXT.emptyGroup)}</p>
+}
+
+/** 原文整段里的一行（不解析、不改写，2026-12-14 规格 §1）。 */
+export function RawLines({ text }: Readonly<{ text: string }>): ReactElement | null {
+  const lines = text.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+  if (lines.length === 0) return null
+  return (
+    <>
+      {lines.map((line, index) => (
+        <p className="post-run__v" key={`${String(index)}-${line}`}>{line}</p>
+      ))}
+    </>
+  )
+}
+
+/**
+ * 角色名：**只认真名**（§12.5）。写手那几步由运行时换成真名；收到占位名（`本单写手`）、
+ * 裸键（`zodiac-*`）或空串一律显示殿里那个「未知角色」键，不把内部标识露到屏上。
+ *
+ * 判据不是词表：名字必须能在这单的成员表或角色表里对上；对不上就是认不出来。
+ */
+export function actorDisplayOf(
+  actor: string,
+  members: readonly string[],
+  resolveText: Resolve
+): string {
+  const name = textOf(actor)
+  if (name === '') return ''
+  if (members.includes(name)) return name
+  if (allAgentRoles.some((role) => role.title === name || role.zh === name)) return name
+  return resolveText(POST_RUN_TEXT.actorUnknown)
+}

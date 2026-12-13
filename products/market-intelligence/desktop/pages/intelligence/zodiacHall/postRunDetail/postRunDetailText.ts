@@ -78,15 +78,48 @@ export const POST_RUN_TEXT = Object.freeze({
   }),
   /** 两源打架时的行末附注：账为准（2026-12-12 界面设计定）。 */
   conflict: `${BASE}.conflict`,
+  /** 角色名认不出真名时的中立名（写手占位／裸键一律落这里，§12.5）。 */
+  actorUnknown: `${BASE}.actorUnknown`,
   unrecorded: `${BASE}.unrecorded`,
-  unrecordedWhy: Object.freeze({ field: `${BASE}.unrecordedWhy.field`, run: `${BASE}.unrecordedWhy.run` }),
+  unrecordedWhy: Object.freeze({ field: `${BASE}.unrecordedWhy.field`, run: `${BASE}.unrecordedWhy.run`, fieldShort: `${BASE}.unrecordedWhy.fieldShort` }),
   group: Object.freeze({
     prep: `${BASE}.group.prep`,
     products: `${BASE}.group.products`,
     collab: `${BASE}.group.collab`,
     deliver: `${BASE}.group.deliver`,
-    fail: `${BASE}.group.fail`
+    fail: `${BASE}.group.fail`,
+    /** 生成帖子详情的八块（2026-12-14 界面设计定稿规格 §1／§5）。 */
+    judgement: `${BASE}.group.judgement`,
+    material: `${BASE}.group.material`,
+    outline: `${BASE}.group.outline`,
+    review: `${BASE}.group.review`
   }),
+  /** ③ 判断：初判＋申猴判读两小节。 */
+  judgement: Object.freeze({
+    initial: `${BASE}.judgement.initial`,
+    reader: `${BASE}.judgement.reader`,
+    can: `${BASE}.judgement.can`,
+    cannot: `${BASE}.judgement.cannot`,
+    aspects: `${BASE}.judgement.aspects`,
+    style: `${BASE}.judgement.style`,
+    styleDefaulted: `${BASE}.judgement.styleDefaulted`,
+    unavailable: `${BASE}.judgement.unavailable`,
+    fallback: `${BASE}.judgement.fallback`
+  }),
+  /** ④ 素材：标题／来源与链接／发布时间（明细走苍鳞那一棒原文，不拆）。 */
+  material: Object.freeze({
+    title: `${BASE}.material.title`,
+    source: `${BASE}.material.source`,
+    publishedAt: `${BASE}.material.publishedAt`
+  }),
+  /** ⑦ 审稿：三次审各一行。 */
+  reviewStage: Object.freeze({
+    card: `${BASE}.review.stage.card`,
+    draft: `${BASE}.review.stage.draft`,
+    title: `${BASE}.review.stage.title`
+  }),
+  /** 过程行：同一棒改过一次，行首「第 N 次」。 */
+  stepAgain: `${BASE}.step.again`,
   prep: Object.freeze({
     material: `${BASE}.prep.material`,
     question: `${BASE}.prep.question`,
@@ -103,6 +136,7 @@ export const POST_RUN_TEXT = Object.freeze({
     outline: `${BASE}.prep.outline`
   }),
   outline: Object.freeze({
+    segmentNo: `${BASE}.outline.segmentNo`,
     beat: `${BASE}.outline.beat`,
     five: `${BASE}.outline.five`,
     beatPointers: `${BASE}.outline.beatPointers`,
@@ -119,7 +153,9 @@ export const POST_RUN_TEXT = Object.freeze({
     reviewRound: `${BASE}.products.reviewRound`,
     passed: `${BASE}.products.passed`,
     rejected: `${BASE}.products.rejected`,
-    quotes: `${BASE}.products.quotes`
+    quotes: `${BASE}.products.quotes`,
+    /** 审稿第几轮（「第 {n} 轮」）：生成帖子详情三次审各一行都带它。 */
+    roundN: `${BASE}.products.roundN`
   }),
   collab: Object.freeze({ group: `${BASE}.collab.group`, members: `${BASE}.collab.members`, handover: `${BASE}.collab.handover` }),
   deliver: Object.freeze({

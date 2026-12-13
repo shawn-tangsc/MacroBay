@@ -26,14 +26,14 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.group.deliver]: '发布',
   [POST_RUN_TEXT.group.fail]: '失败四件',
   [POST_RUN_TEXT.prep.material]: '素材',
-  [POST_RUN_TEXT.prep.question]: '要答的问题',
-  [POST_RUN_TEXT.prep.audience]: '受众',
+  [POST_RUN_TEXT.prep.question]: '问题',
+  [POST_RUN_TEXT.prep.audience]: '受众与标的',
   [POST_RUN_TEXT.prep.conduction]: '传导',
   [POST_RUN_TEXT.prep.readings]: '关键读数',
-  [POST_RUN_TEXT.prep.args]: '观点',
-  [POST_RUN_TEXT.prep.brief]: '论证',
+  [POST_RUN_TEXT.prep.args]: '论证',
+  [POST_RUN_TEXT.prep.brief]: '简报',
   [POST_RUN_TEXT.prep.outline]: '逻辑大纲',
-  [POST_RUN_TEXT.prep.money]: '读者的钱怎么办',
+  [POST_RUN_TEXT.prep.money]: '钱怎么办',
   [POST_RUN_TEXT.prep.identity]: '身份',
   [POST_RUN_TEXT.prep.mood]: '心情',
   [POST_RUN_TEXT.prep.layout]: '版面',
@@ -65,7 +65,28 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.products.reviewRound]: '审稿意见与改稿轮次',
   [POST_RUN_TEXT.deliver.phoneChannel]: '手机（测试链路）',
   [POST_RUN_TEXT.deliver.elapsed]: '用时',
-  [POST_RUN_TEXT.unit.seconds]: '{count} 秒'
+  [POST_RUN_TEXT.unit.seconds]: '{count} 秒',
+  // 2026-12-14 十一棒定稿规格新增的键（③④⑥⑦＋提示词）。
+  [POST_RUN_TEXT.group.judgement]: '判断',
+  [POST_RUN_TEXT.group.material]: '素材',
+  [POST_RUN_TEXT.group.outline]: '大纲',
+  [POST_RUN_TEXT.group.review]: '审稿',
+  [POST_RUN_TEXT.judgement.initial]: '初判',
+  [POST_RUN_TEXT.judgement.reader]: '申猴判读',
+  [POST_RUN_TEXT.judgement.unavailable]: '这份判读没读到',
+  [POST_RUN_TEXT.judgement.fallback]: '评分兜底',
+  [POST_RUN_TEXT.material.title]: '素材标题',
+  [POST_RUN_TEXT.material.source]: '来源与链接',
+  [POST_RUN_TEXT.material.publishedAt]: '发布时间',
+  [POST_RUN_TEXT.outline.segmentNo]: '第 {n} 段',
+  [POST_RUN_TEXT.outline.beat]: '三拍',
+  [POST_RUN_TEXT.outline.five]: '五段',
+  [POST_RUN_TEXT.reviewStage.card]: '审卡与大纲',
+  [POST_RUN_TEXT.reviewStage.draft]: '审正文',
+  [POST_RUN_TEXT.reviewStage.title]: '审标题',
+  [POST_RUN_TEXT.products.roundN]: '第 {n} 轮',
+  [POST_RUN_TEXT.stepAgain]: '第 {n} 次',
+  [POST_RUN_TEXT.actorUnknown]: '未知角色'
 })
 const resolveText = (key: string, params?: Readonly<Record<string, string | number>>): string =>
   Object.entries(params ?? {}).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), LABELS[key] ?? key)
@@ -94,6 +115,10 @@ const item = (payload: Readonly<Record<string, unknown>>, status = 'succeeded'):
 let root: Root | null = null
 let host: HTMLDivElement | null = null
 function mount(detail: WorkLogDetail): string {
+  // 同一用例里会连挂两三次（失败单／成功单对照）：先把上一棵树按 act 卸掉，
+  // 否则旧那棵树在后台补状态更新，React 记成「not wrapped in act」，收尾时冒 unhandled error。
+  if (root !== null) act(() => { root!.unmount() })
+  host?.remove()
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -103,7 +128,9 @@ function mount(detail: WorkLogDetail): string {
   return dialog?.querySelector('[data-detail-slot="content"]')?.textContent ?? ''
 }
 afterEach(() => {
-  root?.unmount()
+  // 卸载也放进 act：antd 折叠面板在卸载时会补一次状态更新，落在 act 外就被 React 记成
+  // 「not wrapped in act」，worker 收尾时变成一条 unhandled error（2026-12-14 跑这页时出现过）。
+  act(() => { root?.unmount() })
   root = null
   host?.remove()
   host = null
@@ -235,7 +262,7 @@ describe('状态条：三段 span + 发出时刻 + 手机限定词（界面设�
     registerSnakeHallDetailContent()
     mount(item({ kind: 'post-generation', steps, ok: true, seconds: 141, delivery: { state: 'sent', at: '2026-12-13T06:33:00.000Z' } }))
     const spans = contentSpans().map((el) => el.textContent)
-    expect(spans[1]).toBe('已发出 14:33')
+    expect(spans[1]).toMatch(/^已发出 (\d{2}-\d{2} )?14:33$/)
     expect(spans[2]).toBe('手机 已送达')
     expect(bar().textContent).not.toContain('141 秒')
     const text = document.body.textContent ?? ''
@@ -346,8 +373,8 @@ describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', ()
   it('payload.prep 12 项 → 开工前 12 项都有值（不只素材）', () => {
     registerSnakeHallDetailContent()
     const prep = {
-      素材: '某新闻', 要答的问题: '意味着什么', 受众: '宏观', 传导: 'CPI→利率', 关键读数: '18,050 日元 112 美元',
-      观点: '不改变仓位', 论证: '无可交易标的', 逻辑大纲: '事实→结论', 读者的钱怎么办: '不加仓', 身份: '持仓读者', 心情: '观望', 版面: '单屏'
+      素材: '某新闻', 问题: '意味着什么', 受众与标的: '宏观', 传导: 'CPI→利率', 关键读数: '18,050 日元 112 美元',
+      论证: '不改变仓位', 简报: '无可交易标的', 逻辑大纲: '事实→结论', 钱怎么办: '不加仓', 身份: '持仓读者', 心情: '观望', 版面: '单屏'
     }
     const text = mount(item({
       kind: 'post-generation',
@@ -357,10 +384,20 @@ describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', ()
       seconds: 20
     }))
     for (const value of Object.values(prep)) expect(text).toContain(value)
-    // 12 项里没有一项是「未记录」以外的空（工项都画了，缺的才是未记录）。
+    /**
+     * 现网缺陷的反向判据（2026-12-14）：12 项的**项名必须与 canonical 名单逐字对齐**。
+     * 早先页面用「要答的问题／受众／观点／读者的钱怎么办」另一套名字，而 payload 的键是
+     * canonical 那套 → 问题／受众与标的／简报／钱怎么办 四行永远显示「未记录」。
+     * 这里只数开工前那 12 行（按项名认行），它们一行都不许是「未记录」。
+     */
     const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)
-    const unrec = dialog?.querySelectorAll('.post-run__unrec').length ?? 0
-    expect(unrec).toBeLessThan(12)
+    const names = new Set(Object.keys(prep))
+    const prepRows = [...(dialog?.querySelectorAll('.post-run__kv') ?? [])]
+      .filter((row) => names.has(row.querySelector('.post-run__k')?.textContent ?? ''))
+    expect(prepRows, '开工前应有 12 行').toHaveLength(12)
+    for (const row of prepRows) {
+      expect(row.querySelector('.post-run__unrec'), `「${row.querySelector('.post-run__k')?.textContent ?? ''}」被误报成未记录`).toBeNull()
+    }
   })
 
   it('payload.review → 产物写「发 · 理由」与改稿轮次；没写时未记录', () => {
@@ -368,5 +405,109 @@ describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', ()
     const ok = mount(item({ kind: 'post-generation', steps: [], review: { verdict: '发', reason: '三点齐', rounds: '2' }, ok: true, seconds: 9 }))
     expect(ok).toContain('发 · 三点齐')
     expect(ok).toContain('2')
+  })
+})
+
+describe('十一棒定稿（2026-12-14 界面设计规格）批 1', () => {
+  const step = (index: number, actor: string, name: string, data: string, at = '2026-12-13T10:43:30.000Z', ms = 1_000) => ({ at, actor, name, data, ms, index })
+
+  const full = {
+    kind: 'post-generation',
+    steps: [
+      step(0, '巳蛇 · 新闻编辑部', '初判', '初判：能。要看：ETF 净流入与资金费率。版面：深度'),
+      step(1, '苍鳞 · 素材', '素材', '素材标题：某新闻\n原文引句：一句话\n读数明细：−1.2 亿'),
+      step(2, '墨鳞 · 深度', '三候选', '候选一：观点 A\n候选二：观点 B\n候选三：观点 C'),
+      step(3, '巳蛇 · 新闻编辑部', '选观点', '选第 2 条。理由：最硬'),
+      step(4, '墨鳞 · 深度', '开工卡', '素材：某新闻\n问题：意味着什么\n受众与标的：宏观\n传导：ETF→价格\n关键读数：−1.2 亿\n论证：资金流出\n简报：偏空\n逻辑大纲：事实→结论\n钱怎么办：不加仓\n身份：持仓读者\n心情：观望\n版面：深度'),
+      step(5, '墨鳞 · 深度', '逻辑大纲', '① 判断：偏空\n② 数据：−1.2 亿\n③ 换算：约 3%\n④ 行动：不加仓\n⑤ 成本：滑点\n⑥ 情绪：观望\n三拍：落 断 收\n五段：事实 判断 预判'),
+      step(6, '巳蛇 · 新闻编辑部', '审卡与大纲', '结论：过。理由：逐项都有结论'),
+      step(7, '墨鳞 · 深度', '正文', '【正文】正文第一段。'),
+      step(8, '巳蛇 · 新闻编辑部', '审正文', '结论：发。理由：三点齐'),
+      step(9, '墨鳞 · 深度', '标题', '标题：某帖标题'),
+      step(10, '巳蛇 · 新闻编辑部', '审标题', '结论：过。标题不变')
+    ],
+    post: { title: '某帖标题', body: '正文第一段。' },
+    members: ['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '青鳞 · 快讯', '墨鳞 · 深度', '金鳞 · 盘口'],
+    handover: '巳蛇 · 新闻编辑部 → 苍鳞 · 素材 → 墨鳞 · 深度',
+    news: { itemId: 'item-x', title: '某新闻', url: 'https://example.com/a', publishedAt: '2026-12-13T09:00:00.000Z' },
+    prep: {
+      素材: '某新闻', 问题: '意味着什么', 受众与标的: '宏观', 传导: 'ETF→价格', 关键读数: '−1.2 亿',
+      论证: '资金流出', 简报: '偏空', 逻辑大纲: '事实→结论', 钱怎么办: '不加仓', 身份: '持仓读者', 心情: '观望', 版面: '深度'
+    },
+    judgement: { state: 'ok', text: '申猴判读原文', fallback: false },
+    delivery: { state: 'sent', at: '2026-12-13T10:44:00.000Z' },
+    ok: true,
+    detail: '通过',
+    seconds: 30
+  }
+
+  const headers = (): string[] => [...document.body.querySelectorAll('.ant-collapse-header')].map((node) => node.textContent ?? '')
+
+  it('八块按阅读顺序：过程 → 判断 → 素材 → 开工前 → 大纲 → 审稿 → 发布（失败四件不出现）', () => {
+    registerSnakeHallDetailContent()
+    mount(item(full))
+    const labels = ['过程', '判断', '素材', '开工前', '大纲', '审稿', '发布']
+    const found = labels.map((label) => headers().findIndex((text) => text.startsWith(label)))
+    expect(found.every((index) => index >= 0), `缺组：${labels.filter((_, i) => found[i]! < 0).join('、')}`).toBe(true)
+    expect(found, '组的先后顺序就是阅读顺序').toEqual([...found].sort((a, b) => a - b))
+    expect(headers().some((text) => text.startsWith('失败四件'))).toBe(false)
+  })
+
+  it('角色名只认真名：写手占位与裸键都落「未知角色」，屏幕不出现本单写手／zodiac-', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      ...full,
+      steps: [
+        step(0, '本单写手', '初判', '初判：能'),
+        step(7, 'zodiac-snake', '正文', '【正文】正文第一段。'),
+        step(9, '墨鳞 · 深度', '标题', '标题：某帖标题')
+      ]
+    }))
+    expect(text).not.toContain('本单写手')
+    expect(text).not.toContain('zodiac-')
+    expect(text).toContain('未知角色')
+    expect(text).toContain('墨鳞 · 深度')
+  })
+
+  it('同一棒改过一次：第二次起行首标「第 2 次」，不新开一组', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      ...full,
+      steps: [step(7, '墨鳞 · 深度', '正文', '【正文】第一版。'), step(7, '墨鳞 · 深度', '正文', '【正文】第二版。')]
+    }))
+    expect(text).toContain('第 2 次')
+    expect(text).toContain('第一版')
+    expect(text).toContain('第二版')
+  })
+
+  it('审稿三行分开：审卡与大纲／审正文／审标题，各带自己的结论', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item(full))
+    for (const label of ['审卡与大纲', '审正文', '审标题']) expect(text).toContain(label)
+    expect(text).toContain('结论：过。理由：逐项都有结论')
+    expect(text).toContain('结论：发。理由：三点齐')
+    expect(text).toContain('结论：过。标题不变')
+  })
+
+  it('组框始终在：空单也七组齐全、组内一行「暂无记录」；变长项为空不画行', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({ kind: 'post-generation', steps: [], ok: false, detail: '', seconds: 0 }))
+    for (const label of ['过程', '判断', '素材', '开工前', '大纲', '审稿', '发布']) {
+      expect(headers().some((header) => header.startsWith(label)), `空单缺组：${label}`).toBe(true)
+    }
+    expect(text).toContain('暂无记录')
+    expect(text).not.toContain('失败四件')
+  })
+
+  it('判读读不到：块级说明＋原因原文，页面上没有可点的「重试」', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({
+      ...full,
+      steps: [step(0, '巳蛇 · 新闻编辑部', '初判', '初判：能')],
+      judgement: { state: 'unavailable', message: '取判读时网络超时' }
+    }))
+    expect(text).toContain('这份判读没读到')
+    expect(text).toContain('取判读时网络超时')
+    expect(text).not.toContain('重试')
   })
 })

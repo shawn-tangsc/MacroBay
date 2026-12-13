@@ -219,15 +219,30 @@ export const workLogText = {
           post: '这帖长什么样', process: '过程'
         },
         conflict: '记录说失败（以账为准）',
+        /** 角色名对不上真名（写手占位／裸键）时的中立名（2026-12-14 规格 §2 ②）。 */
+        actorUnknown: '未知角色',
         unrecorded: '未记录',
-        unrecordedWhy: { field: '库里没有这个字段', run: '这一单没记' },
-        group: { prep: '开工前', products: '产物', collab: '群与协作', deliver: '发布与投递', fail: '失败四件' },
+        unrecordedWhy: { field: '库里没有这个字段', run: '这一单没记', fieldShort: '字段未落' },
+        group: {
+          prep: '开工前', products: '产物', collab: '群与协作', deliver: '发布与投递', fail: '失败四件',
+          judgement: '判断', material: '素材', outline: '大纲', review: '审稿'
+        },
         prep: {
           material: '素材', question: '问题', audience: '受众与标的', conduction: '传导', readings: '关键读数',
           money: '钱怎么办', layout: '版面', candidates: '候选', brief: '简报', args: '论证',
           mood: '心情', identity: '身份', outline: '逻辑大纲'
         },
+        /** ③ 判断／④ 素材／⑦ 审稿（2026-12-14 界面设计定稿规格 §5）。 */
+        judgement: {
+          initial: '初判', reader: '申猴判读', can: '能出', cannot: '不能出', aspects: '要看哪些方面',
+          style: '版面', styleDefaulted: '（按默认）', unavailable: '这份判读没读到', fallback: '评分兜底'
+        },
+        material: { title: '素材标题', source: '来源与链接', publishedAt: '发布时间' },
+        review: { stage: { card: '审卡与大纲', draft: '审正文', title: '审标题' } },
+        /** 过程行里同一棒改过：行首「第 N 次」。 */
+        step: { again: '第 {n} 次' },
         outline: {
+          segmentNo: '第 {n} 段',
           beat: '三拍', five: '五段', beatPointers: '落={luo} 断={duan} 收={shou}',
           segment: { title: '标题', fact: '事实', angle: '观点', outlook: '预判', hook: '钩子' }
         },
@@ -488,15 +503,27 @@ export const workLogText = {
           post: 'What the post looks like', process: 'Process'
         },
         conflict: 'Record says failed (account wins)',
+        actorUnknown: 'Unknown role',
         unrecorded: 'Not recorded',
-        unrecordedWhy: { field: 'The database has no such field', run: 'This run did not record it' },
-        group: { prep: 'Before work', products: 'Products', collab: 'Group', deliver: 'Delivery', fail: 'Failures' },
+        unrecordedWhy: { field: 'The database has no such field', run: 'This run did not record it', fieldShort: 'field not landed' },
+        group: {
+          prep: 'Before work', products: 'Products', collab: 'Group', deliver: 'Delivery', fail: 'Failures',
+          judgement: 'Judgement', material: 'Material', outline: 'Outline', review: 'Reviews'
+        },
         prep: {
           material: 'Material', question: 'Question', audience: 'Audience', conduction: 'Transmission', readings: 'Readings',
           money: 'Money plan', layout: 'Layout', candidates: 'Candidates', brief: 'Brief', args: 'Arguments',
           mood: 'Mood', identity: 'Identity', outline: 'Outline'
         },
+        judgement: {
+          initial: 'Initial call', reader: 'Monkey reading', can: 'Can write', cannot: 'Cannot write', aspects: 'What to look at',
+          style: 'Plan', styleDefaulted: '(default)', unavailable: 'This reading was not loaded', fallback: 'Score fallback'
+        },
+        material: { title: 'Material title', source: 'Source and link', publishedAt: 'Published' },
+        review: { stage: { card: 'Card and outline', draft: 'Draft', title: 'Title' } },
+        step: { again: 'run {n}' },
         outline: {
+          segmentNo: 'Segment {n}',
           beat: 'Beats', five: 'Five parts', beatPointers: 'open={luo} turn={duan} close={shou}',
           segment: { title: 'Title', fact: 'Fact', angle: 'View', outlook: 'Outlook', hook: 'Hook' }
         },
