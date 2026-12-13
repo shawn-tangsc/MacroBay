@@ -1,13 +1,13 @@
 import type { IpcMain } from 'electron'
 
 import { IpcChannels } from '../../ipc/channels'
-import type {
-  ApplyRosterOutcome,
-  RoleResetOutcome
-} from './bypassEmbedDsBotStartupOnce'
+import type { ApplyRosterOutcome } from './bypassEmbedDsBotStartupOnce'
 
 /**
- * 花名册角色（设置 › AI 角色）的 IPC 面：**四条**，全部只服务那一屏。
+ * 花名册角色（设置 › AI 角色）的 IPC 面：**三条**，全部只服务那一屏。
+ *
+ * 2026-12-13 用户下令**删掉重置**：不再有 previewReset / reset 两条，
+ * 清上下文只剩「应用启动时换段」一条路。
  *
  * 两条约束写进形状：
  *  - 界面拿不到 botId：列出来的行只有 roleId / 显示名 / 会话大小，写请求也只按 roleId 走；
@@ -46,23 +46,11 @@ export type BypassRolesSnapshot = {
   /** 兼容旧界面：条数 == pending.length，新界面请用 pending 本身。 */
   pendingCount: number
   /**
-   * 从「配置读不出来」恢复之后、第一次启动对账完成之前为 true（界面据此禁用「重置」）。
+   * 从「配置读不出来」恢复之后、第一次启动对账完成之前为 true（界面据此不画待应用动作）。
    * 对账完成必须是**别人调 `markRosterReconciled()`** 置 false——不由界面刷新或再点应用来解除。
    */
   reconciling: boolean
   failure?: { kind: string; detail: string }
-}
-
-export type BypassRolesPreview = {
-  name: string
-  /**
-   * **已废弃**：重置在 2026-12-10 改成「停活 → 删掉旧 bot → 同名新建」，
-   * 不再改名，所以没有「新名字」可预告。界面确认框请改成讲代价（会删除这只的会话），
-   * 不要再读这个字段——它随时会消失。
-   */
-  newName?: string
-  /** 会被一并删除的会话大小（确认框讲代价用）。 */
-  sessionBytes: number | undefined
 }
 
 export type BypassRosterRebuildResult =
@@ -73,15 +61,7 @@ export type BypassRosterIpcApi = {
   list: () => BypassRolesSnapshot
   /** 用代码里的清单重写配置文件：不删 bot、不删会话、不改人设（见 channels 注释）。 */
   rebuildConfig: () => Promise<BypassRosterRebuildResult>
-  previewReset: (roleId: string) => BypassRolesPreview | { failure: { kind: string; detail: string } }
-  reset: (roleId: string) => Promise<RoleResetOutcome>
   apply: () => Promise<ApplyRosterOutcome>
-}
-
-function roleIdOf(payload: unknown): string {
-  const roleId = (payload as { roleId?: unknown } | null)?.roleId
-  if (typeof roleId !== 'string' || roleId.trim() === '') throw new Error('bypass-roles-role-required')
-  return roleId.trim()
 }
 
 export function registerBypassRosterIpc(
@@ -89,10 +69,6 @@ export function registerBypassRosterIpc(
   api: BypassRosterIpcApi
 ): void {
   ipcMain.handle(IpcChannels.bypassRolesList, () => api.list())
-  ipcMain.handle(IpcChannels.bypassRolesPreviewReset, (_event, payload: unknown) =>
-    api.previewReset(roleIdOf(payload)))
-  ipcMain.handle(IpcChannels.bypassRolesReset, async (_event, payload: unknown) =>
-    await api.reset(roleIdOf(payload)))
   ipcMain.handle(IpcChannels.bypassRolesApply, async () => await api.apply())
   ipcMain.handle(IpcChannels.bypassRolesRebuildConfig, async () => await api.rebuildConfig())
 }

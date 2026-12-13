@@ -4,11 +4,11 @@
  * 子进程 ready 之后的那点维护，**只在两种时机写**：
  *
  * 1. **首次安装**（花名册还是空的）→ 自动建一次，否则开箱没有任何角色；
- * 2. **用户手动**调 `applyRosterNow` / `resetRoleSessionsNow`。
+ * 2. **用户手动**调 `applyRosterNow`。
  *
  * 普通启动**只读不写**（用户 2026-12-10：「每次一重启就自动重新创建」不要）。
- * 之前那条「每次启动删掉 15 只再按预置重建」的路径已经从这里撤掉——它会让 botId 全换新、
- * 已聊出来的会话被归档；现在只有人点「重置角色会话」才做，并且界面上要写清代价。
+ * 「重置」这个动作**已经整个删掉**（用户 2026-12-13：不允许重置，只允许启动换段）：
+ * 这里不再有任何「删旧建新」的路径，能力/工具表变了就地重新挂技能、写新人设，会话一律不动。
  *
  * 三条不变量：
  * - 启动补缺只走 `mode: 'create-only'`：已存在的角色不同步指令、不换头像、不换 id；
@@ -27,8 +27,6 @@ import { computeSnapshot, diffSnapshot, type RosterSnapshot, type SnapshotInput 
 import { readRosterFile, writeRosterFile } from './bypassEmbedDsBotState'
 import { retireRemovedRoleBots } from './bypassEmbedDsBotRetiredRoles'
 import { createDshBotPost } from './bypassEmbedDsBotPost'
-import { coordinationDatabasePath, stopActiveWorksBeforeReset } from './bypassEmbedDsBotStopWorks'
-import { createBotPayloadOf } from './bypassEmbedDsBotCreatePayload'
 
 export type DsBotStartupOnceDeps = {
   url: string
@@ -41,20 +39,10 @@ export type DsBotStartupOnceDeps = {
   chiefAvatar?: { dataUrl: string }
   /** 会话目录字节数（报告的「会归档多大」）；拿不到就不传。 */
   sessionBytes?: (botId: string) => number | undefined
-  /**
-   * 这只 bot 上有没有在飞的 `ask_bot` 调用（用户 2026-12-10：重置与在飞的 ask_bot 互斥）。
-   *
-   * `ask_bot` 不是 work，`cancel-work` 停不掉它；重置会把那一轮打断、结果丢失。
-   * 所以查询有就**拒绝重置**。今天 not 接线时传 undefined —— 那时记一条
-   * `ask-bot-in-flight-unknown` 并照旧重置（既有行为），不假装查过了。
-   */
-  inFlightAskBot?: (botId: string) => boolean
   /** 当前 MCP 工具名清单（用来判「工具表变了」）。不传就当这一项不参与比对。 */
   toolCatalog?: readonly string[]
   /** 角色 id → 挂在这只身上的能力名（不传就按「祖师爷有 ask-bot，其余没有」算）。 */
   capabilitiesOf?: (roleId: string) => string[]
-  /** 重置时给旧 bot 改名用的本地时刻（统一格式化 + 读者时区）。不传就不做自动重置。 */
-  nowLabel?: () => string
   /** info 档：角色建没建。 */
   log: (event: string, fields?: Record<string, unknown>) => void
   /** warn 档：失败与停手。 */
@@ -174,40 +162,8 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
     const changedIds = [...new Set([...diff.instructionsChanged, ...diff.capabilitiesChanged, ...(diff.toolCatalogChanged ? Object.keys(next.instructions) : [])])]
     deps.log('roster.auto-applied', { count: changedIds.length, ids: changedIds })
 
-    // 再按需重置：能力集合变、或工具清单变了才重置；只改人设不重置（下一轮就用新文本）。
-    if (diff.resetRoles.length > 0) {
-      const nowLabel = deps.nowLabel
-      if (nowLabel === undefined) {
-        deps.warn('roster.reset-skipped', { reason: 'no-clock', roles: diff.resetRoles })
-      } else {
-        // 重置现在是**不可恢复**的（删旧建新）。先记一行「要删哪几只、各多大」，再去删。
-        const mapNow = rosterInput.rosterMap ?? {}
-        deps.log('roster.reset-plan', {
-          count: diff.resetRoles.length,
-          roles: diff.resetRoles.map((roleId) => ({
-            roleId,
-            botId: mapNow[roleId],
-            sessionBytes: deps.sessionBytes?.(mapNow[roleId] ?? '')
-          }))
-        })
-        for (const roleId of diff.resetRoles) {
-          const before = prev.capabilities[roleId] ?? []
-          const after = next.capabilities[roleId] ?? []
-          const result = await resetRoleSessionsNow(deps, roleId, nowLabel)
-          if (result.failure !== undefined) {
-            deps.warn('roster.reset-skipped', { roleId, reason: result.failure.kind })
-            continue
-          }
-          deps.log('roster.reset', {
-            roleId,
-            botId: result.createdBotId,
-            before: diff.toolCatalogChanged && before.length === after.length ? ['tool-catalog'] : before,
-            after: diff.toolCatalogChanged && before.length === after.length ? ['tool-catalog'] : after
-          })
-        }
-      }
-    }
-
+    // 不重置（用户 2026-12-13：重置整个删掉）：能力/工具表变了就地生效——技能在上面已重挂、
+    // 人设下一轮就是新文本；会话一律不动，清上下文只有一条路：应用启动时换段。
     writeSnapshotFile(deps.root, next)
   } catch (error) {
     deps.warn('roster-threw', { message: error instanceof Error ? error.message : String(error) })
@@ -215,7 +171,7 @@ export async function runDsBotStartupOnce(deps: DsBotStartupOnceDeps): Promise<v
 }
 
 /**
- * 写快照。**bots 一律以此刻磁盘上的为准**：这一轮 ensureDsBotRoster / 重置可能刚换了某个角色的
+ * 写快照。**bots 一律以此刻磁盘上的为准**：这一轮 ensureDsBotRoster 可能刚补建了某个角色
  * bot id 并由 `onRosterMap` 落过盘；这里若写回启动时读到的 `rosterMap`，新 id 就被抹成旧的，
  * 下一轮又按名字回查一遍——那正是「地址还指旧 id」这一类病的源头（2026-12-10 用例 d）。
  */
@@ -298,7 +254,7 @@ export type ApplyRosterOutcome = {
 
 /**
  * 手动「应用角色清单」：退役多余的 → 建缺失 → 同步指令与头像/sync Chief 与祖师爷。
- * **不含**清会话（那是另一个动作，见 `resetRoleSessionsNow`）。
+ * **不含**清会话（重置已整个删除：清上下文唯一的路是应用启动换段）。
  */
 export async function applyRosterNow(deps: DsBotStartupOnceDeps): Promise<ApplyRosterOutcome> {
   const rosterInput = rosterInputOf(deps)
@@ -340,8 +296,6 @@ export async function applyRosterNow(deps: DsBotStartupOnceDeps): Promise<ApplyR
   }
 }
 
-export type RoleResetPreview = { roleId: string; name: string; sessionBytes: number | undefined }
-
 /** 一个角色在花名册里的现状（界面每行一条；id 只给内部用，界面显示 name）。 */
 export type RosterRoleRow = {
   roleId: string
@@ -351,7 +305,7 @@ export type RosterRoleRow = {
   sessionBytes: number | undefined
 }
 
-/** 列出可被单独重置的角色（= 花名册里已经存在的那些）。 */
+/** 列出花名册里已经存在的角色（这一屏只显示，不提供任何清会话的动作）。 */
 export function listRosterRoles(deps: DsBotStartupOnceDeps): RosterRoleRow[] {
   const rosterInput = rosterInputOf(deps)
   const bots = rosterInput.existingBots ?? []
@@ -364,137 +318,4 @@ export function listRosterRoles(deps: DsBotStartupOnceDeps): RosterRoleRow[] {
     rows.push({ roleId: plan.id, name: bot.name, botId: bot.id, sessionBytes: deps.sessionBytes?.(bot.id) })
   }
   return rows
-}
-
-/**
- * 单个角色的重置代价预览（确认框用）。
- *
- * 现在的「重置」**不删任何东西**：把当前这只改名带走历史，再用原名新建一只空的。
- * 所以预览要说的是「这一只的历史有多大」——它会留在改名后的那只上，仍可查看。
- */
-export function previewRoleReset(deps: DsBotStartupOnceDeps, roleId: string): RoleResetPreview | undefined {
-  const row = listRosterRoles(deps).find((candidate) => candidate.roleId === roleId)
-  if (row === undefined) return undefined
-  return { roleId: row.roleId, name: row.name, sessionBytes: row.sessionBytes }
-}
-
-export type RoleResetOutcome = {
-  roleId: string
-  /** 旧那只的 botId（它已被删除；留着给日志与对账）。 */
-  removedBotId?: string
-  createdBotId?: string
-  failed?: { stage: 'delete' | 'create' | 'avatar'; detail: string }
-  failure?: { kind: string; detail: string }
-}
-
-/**
- * 手动「重置这一个角色」= **改名 + 新建**，一只都不删（用户 2026-12-10）。
- *
- * ```
- * ① 当前那只见「<名字> · <本地时刻>」——历史会话全留在它身上，读者以后能翻、能分析；
- * ② 用原名新建一只空的，instructions / 头像 / 模型沿用同一份预置；
- * ③ 花名册映射指向新的那只：旧那只因为改了名，自然不再算「花名册角色」，也不会被当成待同步项。
- * ```
- *
- * 为什么不用 delete-bot：删掉就只剩 archive，读者翻不回去；改名既断开了上下文，又把历史留在原地。
- *
- * `nowLabel` 由调用方给（统一时刻格式化 + 读者时区），这里不自己拼时间串。
- */
-export async function resetRoleSessionsNow(
-  deps: DsBotStartupOnceDeps,
-  roleId: string,
-  nowLabel: () => string
-): Promise<RoleResetOutcome> {
-  const rosterInput = rosterInputOf(deps)
-  const plan = rosterInput.plans.find((candidate) => candidate.id === roleId)
-  if (plan === undefined) {
-    return { roleId, failure: { kind: 'unknown-role', detail: roleId } }
-  }
-  const bots = rosterInput.existingBots ?? []
-  const map: Record<string, string> = { ...(rosterInput.rosterMap ?? {}) }
-  const current = bots.find((candidate) => candidate.id === map[roleId])
-    ?? bots.find((candidate) => candidate.name === plan.name)
-  if (current === undefined) {
-    return { roleId, failure: { kind: 'bot-missing', detail: plan.name } }
-  }
-
-  // 在飞的 ask_bot 停不掉（它不是 work），有就不许重置：宁可这一个角色晚一次。
-  if (deps.inFlightAskBot === undefined) {
-    deps.warn('ask-bot-in-flight-unknown', { roleId, note: '没有在飞查询接口，本次按既有行为继续' })
-  } else if (deps.inFlightAskBot(current.id)) {
-    deps.warn('role-reset-aborted', { roleId, kind: 'ask-bot-in-flight' })
-    return { roleId, failure: { kind: 'ask-bot-in-flight', detail: plan.name } }
-  }
-
-  const poster = await createDshBotPost({ url: rosterInput.url, fetchImpl: rosterInput.fetchImpl })
-  if (!poster.ok) return { roleId, failure: { kind: poster.kind, detail: poster.detail } }
-
-  // ⓪ 先把以这只为目标的、未终态的活停干净：换会话之前带着在办的活，结果就会投进死地址。
-  //    停活失败 → 中止这次重置（宁可晚一次，也不留死地址）。
-  const stopped = await stopActiveWorksBeforeReset({
-    databasePath: coordinationDatabasePath(deps.dshHome),
-    botId: current.id,
-    roleId,
-    log: deps.log,
-    cancel: async (workId) => {
-      const response = await poster.post('cancel-work', { id: workId })
-      return response !== null && response.ok
-    }
-  })
-  if (!stopped.ok) {
-    deps.warn('role-reset-aborted', { roleId, step: 'stop-works', workId: stopped.failed.workId, detail: stopped.failed.detail })
-    return { roleId, failure: { kind: 'stop-works-failed', detail: stopped.failed.detail } }
-  }
-
-  // ① 删除旧 bot（用户 2026-12-10 改口：不留带时刻的副本）。
-  //    删失败就中止——**不许**接着同名新建，否则列表里就有两只同名、映射指哪只都不知道。
-  const removed = await poster.post('delete-bot', { id: current.id })
-  if (removed === null) return { roleId, failure: { kind: 'route-unreachable', detail: 'delete-bot: no response' } }
-  if (removed.status === 401 || removed.status === 403) {
-    return { roleId, failure: { kind: 'auth-rejected', detail: `delete-bot ${removed.status}` } }
-  }
-  if (removed.status !== 200) {
-    return { roleId, failed: { stage: 'delete', detail: `status ${removed.status}` } }
-  }
-  deps.log('role-deleted', { roleId, botId: current.id })
-
-  // ② 用原名新建一只空的：payload 与 roster 建角色同源，但**继承这只角色现在的配置**
-  //    （模型、人设、图片头像）：重置清的是会话，不是读者做过的设置（用户 2026-12-12）。
-  const inherited = createBotPayloadOf(plan, {
-    ...(current.model === undefined ? {} : { model: current.model }),
-    instructions: current.instructions,
-    ...(current.avatarImage === undefined ? {} : { avatarImage: current.avatarImage })
-  })
-  const created = await poster.post('create-bot', inherited.payload)
-  if (created === null) return { roleId, failure: { kind: 'route-unreachable', detail: 'create-bot: no response' } }
-  if (created.status === 401 || created.status === 403) {
-    return { roleId, failure: { kind: 'auth-rejected', detail: `create-bot ${created.status}` } }
-  }
-  let body: { ok?: unknown; value?: { id?: unknown }; error?: { message?: unknown } } = {}
-  try {
-    body = (await created.json()) as typeof body
-  } catch {
-    body = {}
-  }
-  const createdBotId = typeof body.value?.id === 'string' ? body.value.id : ''
-  if (created.status !== 200 || body.ok !== true || createdBotId === '' || !rosterInput.sessionExists(createdBotId)) {
-    const detail = typeof body.error?.message === 'string'
-      ? body.error.message
-      : createdBotId === '' ? 'create-bot returned no id' : `${createdBotId} has no session directory`
-    return { roleId, failed: { stage: 'create', detail } }
-  }
-  map[roleId] = createdBotId
-  rosterInput.onRosterMap?.({ ...map })
-  deps.log('role-created', { roleId, botId: createdBotId, name: plan.name })
-
-  // ③ 图片头像：与 roster 的补图口径一致（有图才写，写不上不影响「已经重置」）。
-  if (inherited.avatarImage !== undefined) {
-    const avatar = await poster.post('update-bot', { id: createdBotId, avatar: { image: inherited.avatarImage } })
-    if (avatar === null || avatar.status !== 200) {
-      deps.warn('role-avatar-failed', { roleId, botId: createdBotId, status: avatar?.status ?? 'none' })
-    }
-  }
-
-  deps.log('role-reset', { roleId, from: current.id, to: createdBotId, cancelled: stopped.cancelled.length })
-  return { roleId, createdBotId }
 }

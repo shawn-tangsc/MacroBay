@@ -1,6 +1,6 @@
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
-/** 这一屏要的四条能力；`null` = 桥不在（按「能力未接通」渲染，不给假按钮）。 */
+/** 这一屏要的三条能力；`null` = 桥不在（按「能力未接通」渲染，不给假按钮）。 */
 /**
  * 一条「待应用」明细：谁、变了什么。
  *
@@ -22,32 +22,15 @@ export type AgentRolesBridge = {
       sessionBytes: number | undefined
       /** 平台角色（祖师爷 / 小道童）单独一组：分组依据由主进程给，界面不手抄名单。 */
       group?: 'roster' | 'platform'
-      /** 这只上次是不是因为能力/工具变更被重建过；有值才在行内说一句事实。 */
-      rebuiltReason?: 'capabilities' | 'tools'
     }[]
     /**
      * 明细数组是目标形状；`number` 只为兼容还没升级的主进程（两边落地有先后），
      * 主进程给数组后这里直接念明细。
      */
     pending: readonly AgentRolePendingChange[] | number
-    /** 恢复后、第一次对账完成前为 true：重置要禁用，并给一句可读原因。 */
+    /** 恢复后、第一次对账完成前为 true：待应用动作不出现，并给一句可读原因。 */
     reconciling?: boolean
     failure?: { kind: string; detail: string; reason?: 'missing' | 'unreadable' }
-  }>
-  previewReset: (roleId: string) => Promise<
-    {
-      name: string
-      sessionBytes: number | undefined
-      /** 会话里有多少条消息；拿不到就不给（界面写「条数未知」，不许写 0）。 */
-      messageCount?: number
-    } | { failure: { kind: string; detail: string } }
-  >
-  reset: (roleId: string) => Promise<{
-    roleId: string
-    renamedTo?: string
-    createdBotId?: string
-    failed?: { stage: 'rename' | 'create' | 'avatar'; detail: string }
-    failure?: { kind: string; detail: string }
   }>
   apply: () => Promise<{
     retired: number
@@ -77,7 +60,6 @@ export type AgentRoleRow = {
   name: string
   sessionBytes: number | undefined
   group?: 'roster' | 'platform'
-  rebuiltReason?: 'capabilities' | 'tools'
 }
 
 export type AgentRolesViewState =

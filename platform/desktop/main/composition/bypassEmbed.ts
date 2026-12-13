@@ -34,10 +34,8 @@ import { readGeneratedBypassRoles } from '../bypassEmbed/bypassEmbedGeneratedRol
 import { startNewPartOnReady } from '../bypassEmbed/bypassEmbedDsBotNewPart'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 import { runDsBotStartupOnce } from '../bypassEmbed/bypassEmbedDsBotStartupOnce'
-import { formatShellInstant } from '../../../ui/time/shellTimeFormat'
 import { createBypassRosterIpcApi } from '../bypassEmbed/bypassEmbedRosterApi'
 import { registerBypassRosterIpc } from '../bypassEmbed/bypassEmbedRosterIpc'
-import { resolveSystemTimeZone } from '../../../ui/time/shellTimeFormat'
 import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
 import { runDailySelfCheck } from '../dsh/dshSelfCheckBot'
@@ -169,9 +167,8 @@ export function createBypassEmbedComposition(input: {
         sessionExists: (botId) => sessionDirExists(dshHome, botId),
         sessionBytes: (botId) => sessionDirBytes(dshHome, botId),
         ...(productSkills.skillsRoot === undefined ? {} : { skillsRoot: productSkills.skillsRoot }),
-        // 快照比对用：MCP 工具名集合 + 重置改名用的本地时刻（统一格式化、分钟精度）。
+        // 快照比对用：MCP 工具名集合。
         toolCatalog: resolveProductMcpTools().map((tool) => tool.name),
-        nowLabel: () => formatShellInstant(new Date().toISOString(), { timeZone: compositionDeps?.getTimeZone() ?? resolveSystemTimeZone(), precision: 'minute' }),
         ...(chiefAvatarOf() === undefined ? {} : { chiefAvatar: chiefAvatarOf() }),
         log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}),
         warn: (event, fields) => getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})
@@ -362,7 +359,6 @@ export function createBypassEmbedComposition(input: {
         root: config.root,
         sharedWriting,
         chiefAvatar: chiefAvatarOf,
-        getTimeZone: () => compositionDeps?.getTimeZone() ?? resolveSystemTimeZone(),
         ensureUrl: async () => {
           const outcome = await ensureRunning()
           return outcome.state === 'ready' ? outcome.url : null

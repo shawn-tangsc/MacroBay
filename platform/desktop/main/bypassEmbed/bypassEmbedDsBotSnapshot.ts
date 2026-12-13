@@ -62,18 +62,18 @@ export function computeSnapshot(input: SnapshotInput): RosterSnapshot {
 export type SnapshotDiff = {
   /** 只写了人设的角色。 */
   instructionsChanged: string[]
-  /** 能力集合变了的角色（要重置）。 */
+  /** 能力集合变了的角色（就地重新挂技能，不动会话）。 */
   capabilitiesChanged: string[]
-  /** 工具清单整体变了 → 全体重置。 */
+  /** 工具清单整体变了。 */
   toolCatalogChanged: boolean
-  /** 需要重置会话的角色（能力变 + 工具清单变时的全体）。 */
-  resetRoles: string[]
   isClean: boolean
 }
 
 /**
- * 比对快照。`next` 里出现过、`prev` 里没有的角色（新角色）算「人设变了」——
- * 它刚被建出来本来就是新会话，不需要再重置一次。
+ * 比对快照。`next` 里出现过、`prev` 里没有的角色（新角色）算「人设变了」。
+ *
+ * **这里不产出「要重置的角色」**（用户 2026-12-13：重置整个删掉，只允许启动换段）。
+ * 能力/工具表变了就地重新挂技能、写新的人设文本，会话一律不动。
  */
 export function diffSnapshot(prev: RosterSnapshot, next: RosterSnapshot): SnapshotDiff {
   const instructionsChanged: string[] = []
@@ -89,17 +89,11 @@ export function diffSnapshot(prev: RosterSnapshot, next: RosterSnapshot): Snapsh
   }
 
   const toolCatalogChanged = prev.toolCatalog !== next.toolCatalog
-  const resetRoles = toolCatalogChanged
-    // 工具表共用一份：清单变了谁都可能拿着旧表，全部重置。
-    ? Object.keys(next.instructions)
-    // 能力是逐角色挂的：只重置真的变了的那几只；**新角色不算**（它本来就是新会话）。
-    : capabilitiesChanged.filter((roleId) => Object.hasOwn(prev.capabilities, roleId))
 
   return {
     instructionsChanged,
     capabilitiesChanged,
     toolCatalogChanged,
-    resetRoles,
     isClean: instructionsChanged.length === 0 && capabilitiesChanged.length === 0 && !toolCatalogChanged
   }
 }

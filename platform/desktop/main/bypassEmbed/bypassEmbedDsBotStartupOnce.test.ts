@@ -9,8 +9,6 @@ import { computeSnapshot } from './bypassEmbedDsBotSnapshot'
 import { readRosterFile, writeRosterFile, writeRosterMap as writeRosterMapForTest } from './bypassEmbedDsBotState'
 import { buildRosterPlans } from './bypassEmbedDsBotRoster'
 import {
-  previewRoleReset,
-  resetRoleSessionsNow,
   resetStartupGateForTest,
   runDsBotStartupOnce,
   type DsBotStartupOnceDeps
@@ -144,7 +142,6 @@ function deps(input: { root: string; dshHome: string }, calls: Call[], events: s
     }) as unknown as typeof fetch,
     sessionExists: () => true,
     sessionBytes: () => 1024,
-    nowLabel: () => '2026-12-10 05:45 GMT+8',
     log: (event) => events.push(event),
     warn: (event) => events.push(event)
   }
@@ -241,7 +238,7 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
     expect(calls.some((call) => call.endpoint === 'update-bot')).toBe(true)
   })
 
-  it('b 工具清单变了 → 应用 + 重置那些角色，日志 before/after 不同', async () => {
+  it('b 工具清单变了 → 只应用，不重建任何角色（用户 2026-12-13：重置整个删掉）', async () => {
     const ws = workspace()
     seedCompleteRoster(ws)
     rewriteSnapshot(ws.root, (snap) => { snap.toolCatalog = 'old-catalog' })
@@ -251,8 +248,11 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
     await runDsBotStartupOnce({ ...deps(ws, calls, events), toolCatalog: ['tool-a'] })
 
     expect(events).toContain('roster.auto-applied')
-    expect(events).toContain('roster.reset')
-    expect(calls.filter((call) => call.endpoint === 'create-bot').length).toBeGreaterThan(0)
+    // 重置删掉了：日志里不该再出现那种事件，更不许真的删/建 bot。
+    expect(events).not.toContain('roster.reset')
+    expect(events).not.toContain('roster.reset-plan')
+    expect(calls.filter((call) => call.endpoint === 'create-bot')).toEqual([])
+    expect(calls.filter((call) => call.endpoint === 'delete-bot')).toEqual([])
   })
 
   it('c 什么都不改 → 一条 auto-applied / reset 都不出现', async () => {
@@ -264,8 +264,8 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
     await runDsBotStartupOnce(deps(ws, calls, events))
 
     expect(events).not.toContain('roster.auto-applied')
-    expect(events).not.toContain('roster.reset')
-    expect(calls).toEqual([])
+    expect(calls.filter((call) => call.endpoint === 'create-bot')).toEqual([])
+    expect(calls.filter((call) => call.endpoint === 'delete-bot')).toEqual([])
   })
 
   it('d0 快照没变也要对齐分组：四个写手的 section 不同 → 发 update-bot(section)', async () => {
@@ -294,22 +294,6 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
     expect(events).toContain('roster.unchanged')
   })
 
-  it('d 重置换了 bot id → 快照写回不许把新 id 覆盖回启动时读到的旧 map', async () => {
-    const ws = workspace()
-    const seeded = seedCompleteRoster(ws)
-    const oldRat = seeded.map['zodiac-rat']!
-    rewriteSnapshot(ws.root, (snap) => { snap.toolCatalog = 'old-catalog' })
-    resetStartupGateForTest()
-    await runDsBotStartupOnce({ ...deps(ws, [], []), toolCatalog: ['tool-a'] })
-
-    // 这一轮 resetRoleSessionsNow 给子鼠新建了 session-new-*，onRosterMap 已把新 id 写进文件；
-    // 快照那笔如果再写回 `rosterInput.rosterMap`（启动时读的旧 map），新 id 就丢了——
-    // 下一轮又按名字回查、再来一遍「变了」，正是「地址还指旧 id」那一类病的源头。
-    const file = readRosterFile(ws.root)!
-    expect(file.bots?.['zodiac-rat']).toMatch(/^session-new-/)
-    expect(file.bots?.['zodiac-rat']).not.toBe(oldRat)
-  })
-
   it('孤儿写入会抹快照：writeRosterMap 必须保留快照字段', async () => {
     const ws = workspace()
     seedCompleteRoster(ws)
@@ -321,7 +305,7 @@ describe('启动自动应用（2026-12-10）：按改的东西决定要不要重
   })
 })
 
-describe('映射自愈与不可恢复的自动重置（2026-12-10）', () => {
+describe('映射自愈（2026-12-10）', () => {
   it('映射指向已删的 bot、但同名那只还在 → 指回去，不新建', async () => {
     const ws = workspace()
     const seeded = seedCompleteRoster(ws)
@@ -341,132 +325,4 @@ describe('映射自愈与不可恢复的自动重置（2026-12-10）', () => {
     expect(calls.filter((call) => call.endpoint === 'create-bot')).toEqual([])
     expect(calls.filter((call) => call.endpoint === 'delete-bot')).toEqual([])
   })
-
-  it('自动重置前先记 roster.reset-plan（要删哪几只、各多大），日志在删除之前', async () => {
-    const ws = workspace()
-    seedCompleteRoster(ws)
-    const file = readRosterFile(ws.root)!
-    writeRosterFile(ws.root, { ...file, appliedToolCatalog: 'old-catalog' })
-    const calls: Call[] = []
-    const events: string[] = []
-    resetStartupGateForTest()
-    await runDsBotStartupOnce({ ...deps(ws, calls, events), toolCatalog: ['tool-a'] })
-
-    const plan = events.indexOf('roster.reset-plan')
-    const reset = events.indexOf('roster.reset')
-    expect(plan).toBeGreaterThan(-1)
-    expect(reset).toBeGreaterThan(plan)
-    expect(calls.filter((call) => call.endpoint === 'delete-bot').length).toBeGreaterThan(0)
-  })
-})
-
-describe('手动「重置一个角色」= 改名 + 新建，一只都不删', () => {
-  const NOW = '2026-12-10 05:45 GMT+8'
-
-  it('预览给出这一只的历史大小（重置后它仍留在改名的那只上）', () => {
-    const ws = workspace()
-    seedCompleteRoster(ws)
-    const preview = previewRoleReset(deps(ws, []), 'zodiac-rat')
-
-    expect(preview?.name).toBe('子鼠 · 行情观察台')
-    expect(preview?.sessionBytes).toBe(1024)
-  })
-
-  it('这只上有在飞的 ask_bot → 拒绝重置（一条请求都不发）', async () => {
-    const ws = workspace()
-    const seeded = seedCompleteRoster(ws)
-    const calls: Call[] = []
-    const events: string[] = []
-    const outcome = await resetRoleSessionsNow(
-      { ...deps(ws, calls, events), inFlightAskBot: (botId) => botId === seeded.map['zodiac-rat'] },
-      'zodiac-rat',
-      () => NOW
-    )
-
-    expect(outcome.failure?.kind).toBe('ask-bot-in-flight')
-    // 不是 work，cancel-work 也停不掉它；改名/新建一条都不许发。
-    expect(calls).toEqual([])
-    expect(events).toContain('role-reset-aborted')
-  })
-
-  it('别的角色有在飞活不影响这一只', async () => {
-    const ws = workspace()
-    seedCompleteRoster(ws)
-    const calls: Call[] = []
-    const outcome = await resetRoleSessionsNow(
-      { ...deps(ws, calls), inFlightAskBot: () => false },
-      'zodiac-rat',
-      () => NOW
-    )
-
-    expect(outcome.failure).toBeUndefined()
-    expect(calls.filter((call) => call.endpoint === 'delete-bot')).toHaveLength(1)
-    expect(calls.filter((call) => call.endpoint === 'create-bot')).toHaveLength(1)
-  })
-
-  it('重置继承读者改过的模型：新那一只沿用旧的 model，不被预置覆盖', async () => {
-    const ws = workspace()
-    const seeded = seedCompleteRoster(ws)
-    const statePath = join(ws.dshHome, 'bot', 'state.json')
-    const state = JSON.parse(String(readFileSync(statePath, 'utf8'))) as {
-      bots: Record<string, { model?: string }>
-    }
-    const oldRatId = seeded.map['zodiac-rat']!
-    state.bots[oldRatId] = { ...state.bots[oldRatId], model: 'reader-picked/model-x' }
-    writeFileSync(statePath, JSON.stringify(state), 'utf8')
-
-    const calls: Call[] = []
-    const outcome = await resetRoleSessionsNow(deps(ws, calls), 'zodiac-rat', () => NOW)
-    expect(outcome.failure).toBeUndefined()
-
-    const creates = calls.filter((call) => call.endpoint === 'create-bot')
-    expect(creates).toHaveLength(1)
-    // 用户 2026-12-12：重置清的是会话，不是配置 —— 读者设过的模型必须跟到新那一只。
-    expect(creates[0]?.payload.model).toBe('reader-picked/model-x')
-  })
-
-  it('只动这一只：删掉旧 id、同名新建一只，其余映射逐个不变', async () => {
-    const ws = workspace()
-    const seeded = seedCompleteRoster(ws)
-    const oldRatId = seeded.map['zodiac-rat']!
-    const calls: Call[] = []
-    const events: string[] = []
-    const outcome = await resetRoleSessionsNow(deps(ws, calls, events), 'zodiac-rat', () => NOW)
-
-    // 用户 2026-12-10 改口：不留副本 → 必须删掉旧 id，再同名新建。
-    const deletes = calls.filter((call) => call.endpoint === 'delete-bot')
-    expect(deletes).toHaveLength(1)
-    expect(deletes[0]?.payload).toEqual({ id: oldRatId })
-
-    const creates = calls.filter((call) => call.endpoint === 'create-bot')
-    expect(creates).toHaveLength(1)
-    expect(creates[0]?.payload.name).toBe('子鼠 · 行情观察台')
-    expect(creates[0]?.payload.instructions).toBe(
-      buildRosterPlans({ sharedWriting: SHARED }).find((plan) => plan.id === 'zodiac-rat')?.instructions
-    )
-
-    expect(outcome.createdBotId).toBeTruthy()
-    expect(events).toContain('role-deleted')
-    expect(events).toContain('role-created')
-
-    // 其余 11 个角色的映射一个都不许变。
-    const after = JSON.parse(String(readFileSync(join(ws.root, 'dsbot-roster.json'), 'utf8'))) as { bots: Record<string, string> }
-    for (const [roleId, botId] of Object.entries(seeded.map)) {
-      if (roleId === 'zodiac-rat') continue
-      expect(after.bots[roleId]).toBe(botId)
-    }
-    expect(after.bots['zodiac-rat']).not.toBe(oldRatId)
-  })
-
-  it('只删这个名字下的那一只，不删别的角色', async () => {
-    const ws = workspace()
-    const seeded = seedCompleteRoster(ws)
-    const oldRatId = seeded.map['zodiac-rat']!
-    const calls: Call[] = []
-    await resetRoleSessionsNow(deps(ws, calls), 'zodiac-rat', () => NOW)
-
-    const deletedIds = calls.filter((call) => call.endpoint === 'delete-bot').map((call) => call.payload.id)
-    expect(deletedIds).toEqual([oldRatId])
-  })
-
 })

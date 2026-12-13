@@ -30,7 +30,6 @@ function apiWith(bots: Array<{ id: string; name: string }>): ReturnType<typeof c
     root: base,
     sharedWriting: '共用写法',
     chiefAvatar: () => undefined,
-    getTimeZone: () => 'Asia/Shanghai',
     ensureUrl: async () => null
   })
 }
@@ -51,8 +50,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     cleanup.push(() => rmSync(base, { recursive: true, force: true }))
     const api = createBypassRosterIpcApi({
       dshHome: home, root: base, sharedWriting: '共用写法', chiefAvatar: () => undefined,
-      getTimeZone: () => 'Asia/Shanghai',
-      ensureUrl: async () => { throw new Error('重建配置不许联网拉起子进程') }
+        ensureUrl: async () => { throw new Error('重建配置不许联网拉起子进程') }
     })
     const result = await api.rebuildConfig()
     expect(result.ok).toBe(true)
@@ -78,7 +76,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     cleanup.push(() => rmSync(withBots, { recursive: true, force: true }))
     const apiA = createBypassRosterIpcApi({
       dshHome: homeA, root: withBots, sharedWriting: '共用写法', chiefAvatar: () => undefined,
-      getTimeZone: () => 'Asia/Shanghai', ensureUrl: async () => null
+      ensureUrl: async () => null
     })
     expect(apiA.list().failure?.kind).toBe('roster-missing')
 
@@ -87,7 +85,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     cleanup.push(() => rmSync(fresh, { recursive: true, force: true }))
     const apiB = createBypassRosterIpcApi({
       dshHome: join(fresh, 'dsh-home'), root: fresh, sharedWriting: '共用写法',
-      chiefAvatar: () => undefined, getTimeZone: () => 'Asia/Shanghai', ensureUrl: async () => null
+      chiefAvatar: () => undefined, ensureUrl: async () => null
     })
     expect(apiB.list().failure).toBeUndefined()
   })
@@ -99,7 +97,7 @@ describe('重建配置与「还没对账」窗口（2026-12-11）', () => {
     cleanup.push(() => rmSync(base, { recursive: true, force: true }))
     const api = createBypassRosterIpcApi({
       dshHome: join(base, 'dsh-home'), root: base, sharedWriting: '共用写法',
-      chiefAvatar: () => undefined, getTimeZone: () => 'Asia/Shanghai', ensureUrl: async () => null
+      chiefAvatar: () => undefined, ensureUrl: async () => null
     })
     const broken = api.list()
     expect(broken.failure?.kind).toBe('roster-unavailable')

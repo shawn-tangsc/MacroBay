@@ -2,13 +2,10 @@ import { existsSync, readFileSync } from 'node:fs'
 
 import { getPlatformLog } from '../composition/platformCore'
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { formatShellInstant, resolveSystemTimeZone } from '../../../ui/time/shellTimeFormat'
 import {
   applyRosterNow,
   inspectRoster,
   listRosterRoles,
-  previewRoleReset,
-  resetRoleSessionsNow,
   type DsBotStartupOnceDeps
 } from './bypassEmbedDsBotStartupOnce'
 import type { BypassPendingItem, BypassRosterIpcApi, BypassRosterRebuildResult } from './bypassEmbedRosterIpc'
@@ -33,15 +30,13 @@ export type BypassRosterApiInput = {
   /** 共用写法块；缺它时预置拼不出来，写操作必须给具名失败而不是照做。 */
   sharedWriting: string | undefined
   chiefAvatar: () => { dataUrl: string } | undefined
-  /** 读者设置时区；与界面同一口径。 */
-  getTimeZone: () => string
   /** 要写时按需拉起子进程，拿地址；拿不到就 null（界面给具名失败）。 */
   ensureUrl: () => Promise<string | null>
 }
 
 /**
  * 「配置读不出来」→ 恢复之后、第一次启动对账完成之前的窗口（2026-12-11 架构师/Chief 定）。
- * 界面在这期间禁用「重置」，对账完成由启动链调 `markRosterReconciled()` 置 false——
+ * 界面在这期间不出现待应用动作，对账完成由启动链调 `markRosterReconciled()` 置 false——
  * **不许靠读者刷新或再点「应用」来解除**。
  */
 let reconciling = false
@@ -90,13 +85,6 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
     return [pick('channel-bot', CHANNEL_BOT_NAME), pick('chief', CHIEF_NAME)].filter((row) => row !== null)
   }
 
-  /** 改名标签：读者时区、精确到分钟、带 GMT±n（与界面同一份格式化）。 */
-  const label = (): string =>
-    formatShellInstant(new Date().toISOString(), {
-      timeZone: input.getTimeZone() || resolveSystemTimeZone(),
-      precision: 'minute'
-    })
-
   return {
     list: () => {
       // 平台角色单独算：它只读 bot 记录，读不到也不该拖垮整屏（生肖那半失败时它们照样要列出来）。
@@ -137,7 +125,7 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
         return { rows, pending, pendingCount: pending.length, reconciling }
       } catch (error) {
         // 整份配置读不出来：这不是「某只角色状态不明」，是文件级不可用（架构师 2026-12-11）。
-        // 恢复之后进入「还没对账」的窗口，期间界面的「重置」不可点。
+        // 恢复之后进入「还没对账」的窗口，期间界面不显示待应用动作。
         reconciling = true
         return {
           rows: platform,
@@ -178,21 +166,6 @@ export function createBypassRosterIpcApi(input: BypassRosterApiInput): BypassRos
         return { ok: false, failure: { kind: `rebuild-${result.failure.kind}`, detail: result.failure.detail } }
       }
       return { ok: true, roles: result.roleCount, unknownRoles: result.unknownRoles.length }
-    },
-    previewReset: (roleId) => {
-      const deps = depsFor('')
-      const preview = previewRoleReset(deps, roleId)
-      if (preview === undefined) return { failure: { kind: 'unknown-role', detail: roleId } }
-      // 2026-12-10 改口：重置是删掉重来，不再改名，没有 newName 可预告。
-      return { ...preview }
-    },
-    reset: async (roleId) => {
-      if (input.sharedWriting === undefined) {
-        return { roleId, failure: { kind: 'shared-writing-missing', detail: '' } }
-      }
-      const url = await input.ensureUrl()
-      if (url === null) return { roleId, failure: { kind: 'dsh-unavailable', detail: '' } }
-      return await resetRoleSessionsNow(depsFor(url), roleId, label)
     },
     apply: async () => {
       if (input.sharedWriting === undefined) {

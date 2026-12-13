@@ -68,28 +68,23 @@ function bodyOf(source: string, name: string): string {
  *
  * 用户 2026-12-10：每次重启不许再删/重建；重置是逐行手动动作，而且不删 bot（改名 + 新建）。
  */
-describe('接线源码守卫：启动只补缺，重置只手动且不删', () => {
-  it('启动路径的重置只能来自快照比对（不是无条件），启动也不调退役', () => {
+describe('接线源码守卫：启动只补缺，重置已整个删除（用户 2026-12-13）', () => {
+  it('启动路径没有任何重建：不调退役、不删 bot、拿不到「要重置的角色」', () => {
     const body = bodyOf(startupSource, 'runDsBotStartupOnce')
     expect(body).not.toContain('resetProductBotSessions(')
     expect(body).not.toContain('retireRemovedRoleBots(')
+    expect(body).not.toContain('delete-bot')
+    expect(body).not.toContain('resetRoleSessionsNow')
     // 补缺仍走 create-only：只建缺的那几只。
     expect(body).toContain("mode: 'create-only'")
-    // 自动应用/重置都挂在 diff 上：没有 diff 就一条都不许发。
-    expect(body).toContain('diff.resetRoles')
     expect(body).toContain('diff.isClean')
   })
 
-  it('重置只动一个角色：删旧 id → 同名新建；不产生带时刻的副本', () => {
-    const body = bodyOf(startupSource, 'resetRoleSessionsNow')
-    expect(body).toContain('roleId')
-    // 用户 2026-12-10 改口：不删副本留着，是删掉重来。
-    expect(body).toContain("poster.post('delete-bot'")
-    expect(body).toContain("poster.post('create-bot'")
-    // 先删后建，顺序不许反：反了会短暂出现两只同名。
-    expect(body.indexOf("poster.post('delete-bot'")).toBeLessThan(body.indexOf("poster.post('create-bot'"))
-    // 也不许把名字改成「<名字> · <时刻>」——那正是列表里几十只副本的来源。
-    expect(body).not.toContain('resetRenameFor(')
+  it('重置函数与它的入口都不在了：源码里搜不到删旧建新', () => {
+    expect(startupSource).not.toContain('export async function resetRoleSessionsNow(')
+    expect(startupSource).not.toContain('export function previewRoleReset(')
+    expect(compositionSource).not.toContain('previewReset')
+    expect(compositionSource).not.toContain('resetRoleSessionsNow')
   })
 
   it('每个进程只跑一次（有闸，且跳过时留日志）', () => {

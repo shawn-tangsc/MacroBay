@@ -21,14 +21,10 @@ import './agentRolesSettings.css'
 /**
  * 设置 › AI 角色（用户 2026-12-10）。
  *
- * 这一屏只做一件事：**让读者能把某个角色「重置」成一只空的，同时不丢旧对话**。
- * 重置的语义（改名带走历史 + 原名新建）归主进程，界面只负责问一句、显示结果、说清旧对话在哪。
+ * 2026-12-13 用户下令删掉重置：这一屏不再有任何清会话的动作，也不再有逐行按钮。
  *
- * 三条写进结构：
- * - **不做批量**：每行一个动作，只按 roleId 发一条；没有全选。
- * - **确认框写清楚新名字**：那个名字由主进程按同一处规则算出来（与真正写进去的逐字相同），
- *   界面不自己拼时间串。
- * - **失败落在那一行**：某个角色失败不影响其它行，也不把整屏变空白。
+ * 它现在只做两件事：**显示每个角色与它的历史大小**、**把清单变更应用下去**（建缺失、停用多余的）。
+ * 清空上下文唯一的路是应用启动时换段，界面上不提供入口。
  */
 export function AgentRolesSettingsPage(props: {
   language: AppLanguage
@@ -46,11 +42,9 @@ export function AgentRolesSettingsPage(props: {
   const readyRows = state.status === 'ready' ? state.rows : []
   const rosterRows = readyRows.filter((row) => row.group !== 'platform')
   const platformRows = readyRows.filter((row) => row.group === 'platform')
-  const [busyRoleId, setBusyRoleId] = useState<string | null>(null)
   const [applying, setApplying] = useState(false)
   const [rebuilding, setRebuilding] = useState(false)
   const [rebuildFailed, setRebuildFailed] = useState(false)
-  const [rowFailures, setRowFailures] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState<string | null>(null)
 
   const load = useCallback(async (): Promise<void> => {
@@ -91,57 +85,6 @@ export function AgentRolesSettingsPage(props: {
     return () => { alive = false }
   }, [load])
 
-  const resetRole = (roleId: string): void => {
-    if (bridge === null) return
-    void (async () => {
-      let preview: { name: string; messageCount?: number } | null = null
-      try {
-        const value = await bridge.previewReset(roleId)
-        if (!('failure' in value)) preview = value
-      } catch {
-        preview = null
-      }
-      if (preview === null) {
-        setRowFailures((current) => ({ ...current, [roleId]: text.failurePrefix }))
-        return
-      }
-      confirm({
-        title: text.resetTitle,
-        // 删除类确认框要给代价，不给「会改名」那种已经不成立的话。
-        description: text.confirmBody
-          .replace('{name}', preview.name)
-          .replace('{count}', preview.messageCount === undefined
-            ? text.unknownMessageCount
-            : text.messageCount(preview.messageCount)),
-        confirmLabel: text.reset,
-        cancelLabel: text.cancel,
-        tone: 'default',
-        onConfirm: async () => {
-          setBusyRoleId(roleId)
-          setRowFailures((current) => {
-            const next = { ...current }
-            delete next[roleId]
-            return next
-          })
-          try {
-            const outcome = await bridge.reset(roleId)
-            if (outcome.failure !== undefined || outcome.failed !== undefined) {
-              const kind = outcome.failure?.kind ?? outcome.failed?.stage
-              setRowFailures((current) => ({ ...current, [roleId]: agentRoleFailureText(text, kind) }))
-              return
-            }
-            setNotice(text.resetDone)
-            await load()
-          } catch {
-            setRowFailures((current) => ({ ...current, [roleId]: text.failurePrefix }))
-          } finally {
-            setBusyRoleId(null)
-          }
-        }
-      })
-    })()
-  }
-
   const rebuildConfiguration = (): void => {
     if (bridge === null || rebuilding) return
     setRebuilding(true)
@@ -164,17 +107,11 @@ export function AgentRolesSettingsPage(props: {
 
   const applyRoster = (count: number): void => {
     if (bridge === null) return
-    const rebuild = pendingDetail === null
-      ? null
-      : pendingDetail.filter((item) => item.changes.some((change) => change !== 'instructions')).length
+    // 应用不再重建任何会话（重置已删），所以只有一种说法：建缺失、停用多余的。
+    void count
     confirm({
       title: text.applyTitle,
-      // 只改人设的批不写「不可恢复」；只要有一只涉及重建就必须写。
-      description: rebuild === null
-        ? text.applyBody
-        : rebuild > 0
-          ? text.applyScopeWithRebuild(count, rebuild)
-          : text.applyScopeOnlyCopy(count),
+      description: text.applyBody,
       confirmLabel: text.apply,
       cancelLabel: text.cancel,
       tone: 'danger',
@@ -204,22 +141,6 @@ export function AgentRolesSettingsPage(props: {
       <span className="agent-role-size">
         {row.sessionBytes === undefined ? text.unknownSessionSize : text.sessionSize(row.sessionBytes)}
       </span>
-      {row.rebuiltReason !== undefined ? (
-        <span className="agent-role-rebuilt" data-row-rebuilt={row.roleId}>{text.rebuiltNotice}</span>
-      ) : null}
-      {rowFailures[row.roleId] !== undefined ? (
-        <span className="agent-role-failure" role="alert">{rowFailures[row.roleId]}</span>
-      ) : null}
-      <Button
-        type="link"
-        size="small"
-        disabled={busyRoleId !== null || (state.status === 'ready' && state.reconciling)}
-        {...(state.status === 'ready' && state.reconciling
-          ? { 'aria-describedby': 'agent-roles-reconciling' }
-          : {})}
-        onClick={() => resetRole(row.roleId)}>
-        {busyRoleId === row.roleId ? text.resetting : text.reset}
-      </Button>
     </li>
   )
   const renderRows = (rows: readonly AgentRoleRow[]): React.ReactElement | null =>

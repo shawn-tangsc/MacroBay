@@ -341,8 +341,6 @@ export const IpcChannels = {
   bypassEmbedGroupSelfTest: 'platform:bypass-embed-group-self-test',
   /** 花名册（DSH 角色）：列出现状 / 预览重置代价 / 重置单只 / 应用清单差异。 */
   bypassRolesList: 'platform:bypass-roles-list',
-  bypassRolesPreviewReset: 'platform:bypass-roles-preview-reset',
-  bypassRolesReset: 'platform:bypass-roles-reset',
   bypassRolesApply: 'platform:bypass-roles-apply',
   /** 用代码里的清单重写角色配置文件：不删 bot、不删会话（2026-12-11 用户要求的出路）。 */
   bypassRolesRebuildConfig: 'platform:bypass-roles-rebuild-config',
