@@ -13,11 +13,12 @@ export type NewsSentimentTier = 'low' | 'medium' | 'high'
 /**
  * ≤2 低 / =3 中 / ≥4 高。调用方不许自己比较数字，也不许改这里的边界而不改用例。
  *
- * 非有限值按 `low` 处理：档位是给人看的分档，不是数据校验；真正的取值域由
- * `news_sentiment.strength` 的 `check (strength between 1 and 5)` 把关。
+ * 非有限值与**缺席**一律按 `low` 处理：档位是给人看的分档，不是数据校验。缺席不是 0 分——
+ * `strength` 改成可空之后（量级口径换成 GDELT 三字段），这一位不再由评分写；调用方据此
+ * 「不显示这一档」，而不是把它画成「低」。
  */
-export function tierOf(strength: number): NewsSentimentTier {
-  if (!Number.isFinite(strength) || strength <= 2) return 'low'
+export function tierOf(strength: number | undefined): NewsSentimentTier {
+  if (typeof strength !== 'number' || !Number.isFinite(strength) || strength <= 2) return 'low'
   if (strength >= 4) return 'high'
   return 'medium'
 }
@@ -51,7 +52,8 @@ export function meetsTierThreshold(tier: NewsSentimentTier, threshold: NewsSenti
 /** 一条判断是否够「值得推」的口径：模型分析、档位达到门槛、有归并键。缺一不推。 */
 export function isAlertWorthy(input: {
   engine: 'model' | 'rules'
-  strength: number
+  /** 缺席即「没有这一档」：不满足门槛，与强度 0 同样不推——但缺席不写值、不补默认。 */
+  strength: number | undefined
   storyKey?: string
   threshold?: NewsSentimentTierThreshold
 }): boolean {

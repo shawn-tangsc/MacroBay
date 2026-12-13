@@ -9,14 +9,21 @@
 
 export type SentimentDriverOrderRow = Readonly<{
   publishedAt: string
-  strength: number
+  /** 缺席（量级口径换成 GDELT 三字段后不再写这一位）不是 0：它排在有值的后面，不冒充最弱。 */
+  strength?: number
   confidence?: number | null
 }>
 
+function strengthOf(row: SentimentDriverOrderRow): number | undefined {
+  return typeof row.strength === 'number' && Number.isFinite(row.strength) ? row.strength : undefined
+}
+
 function weightedScore(row: SentimentDriverOrderRow): number | undefined {
+  const strength = strengthOf(row)
+  if (strength === undefined) return undefined
   if (row.confidence === undefined || row.confidence === null) return undefined
   if (!Number.isFinite(row.confidence)) return undefined
-  return row.strength * row.confidence
+  return strength * row.confidence
 }
 
 export function compareSentimentDrivers(a: SentimentDriverOrderRow, b: SentimentDriverOrderRow): number {
@@ -27,7 +34,14 @@ export function compareSentimentDrivers(a: SentimentDriverOrderRow, b: Sentiment
   const bScore = weightedScore(b)
   if (aScore !== undefined && bScore !== undefined) return bScore - aScore
   // 置信度缺一方（或都缺）：这一项不参与比较，退回只比强度。
-  return b.strength - a.strength
+  const aStrength = strengthOf(a)
+  const bStrength = strengthOf(b)
+  // 两边都缺席：这一项不比，保持稳定序（同一时刻的条目不再互相挤动）。
+  if (aStrength === undefined && bStrength === undefined) return 0
+  // 缺席排在有值的后面：它不是 0 分，只是这次没问这一问。
+  if (aStrength === undefined) return 1
+  if (bStrength === undefined) return -1
+  return bStrength - aStrength
 }
 
 /**

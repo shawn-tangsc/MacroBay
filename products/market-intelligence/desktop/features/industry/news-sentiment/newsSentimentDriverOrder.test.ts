@@ -30,6 +30,15 @@ describe('舆情列表排序：置信度缺席不按 0 参与', () => {
     expect(sorted).toEqual(['new-a', 'new-b', 'new-c', 'old-a', 'old-b'])
   })
 
+  it('强度缺席不是 0 分：排在有值的后面，两边都缺席时保持稳定序', () => {
+    const present = { id: 'present', publishedAt: '2026-12-08T00:00:00.000Z', strength: 1 }
+    const absent = { id: 'absent', publishedAt: '2026-12-08T00:00:00.000Z' }
+    expect([absent, present].sort(compareSentimentDrivers).map((entry) => entry.id)).toEqual(['present', 'absent'])
+    expect([present, absent].sort(compareSentimentDrivers).map((entry) => entry.id)).toEqual(['present', 'absent'])
+    const absent2 = { ...absent, id: 'absent-2' }
+    expect(compareSentimentDrivers(absent, absent2)).toBe(0)
+  })
+
   it('两边都有置信度时仍按 强度 × 置信度 比较，旧行行为不变', () => {
     const sorted = [...[
       { id: 'low', publishedAt: '2026-12-08T00:00:00.000Z', strength: 2, confidence: 50 },

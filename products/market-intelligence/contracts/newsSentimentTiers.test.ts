@@ -14,6 +14,13 @@ describe('newsSentimentTiers', () => {
     expect(tierOf(Number.POSITIVE_INFINITY)).toBe('low')
   })
 
+  it('treats an absent strength as no tier at all, and never as worthy', () => {
+    // 量级口径换成 GDELT 三字段后这一位不再由评分写。缺席不是 0 分：档位函数给 low（没有更差的
+    // 档），但**推送判据必须仍然是 false**——不能因为「按 low 算」就说它够格。
+    expect(tierOf(undefined)).toBe('low')
+    expect(isAlertWorthy({ engine: 'model', strength: undefined, storyKey: 'story:x' })).toBe(false)
+  })
+
   it('compares tiers with one ordering, so a lower threshold admits lower tiers', () => {
     expect(meetsTierThreshold('low', 'low')).toBe(true)
     expect(meetsTierThreshold('low', 'medium')).toBe(false)
