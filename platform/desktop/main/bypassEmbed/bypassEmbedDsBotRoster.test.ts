@@ -128,6 +128,9 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(instructions).toContain('失败了，卡在 X')
     // 读者问「好了吗」→ 查只读进度口再答；还在跑不给结论，查不到就说查不到。
     expect(instructions).toContain('mcp__macrobay__post_generation_progress')
+    // 读者原话原样传导：整段塞进 readerMessage，不许总结成一句。
+    expect(instructions).toContain('readerMessage')
+    expect(instructions).toContain('不许自己总结成一句')
     expect(instructions).toContain('还在跑就只说进度')
     expect(instructions).toContain('查不到这一单')
   })
