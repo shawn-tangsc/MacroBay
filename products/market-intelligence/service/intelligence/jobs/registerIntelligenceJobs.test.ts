@@ -411,6 +411,40 @@ describe('registerIntelligenceJobs', () => {
     // No counts means the row reads as legacy, never as a batch that succeeded zero times.
     expect(result).not.toHaveBeenCalled()
   })
+  it('评分前补正文不再写死每轮 10 条：不传 limit，这轮候选全做', async () => {
+    // 用户 2026-12-13：新闻线不要任何按条数挡的额度。补 10 条塞回去，这条立刻红。
+    const handlers = new Map<string, JobHandler>()
+    const enrichItems = vi.fn(async () => ({ processed: 200, available: 200, tooShort: 0, failed: 0, skipped: 0 }))
+    const scoreItems = vi.fn(async () => ({
+      processed: 200, model: 0, rules: 0, skipped: 0, failed: 0, unjudged: 0, modelCalls: 0,
+      unscored: {}, escalated: {}, consecutiveUnavailableRounds: 0
+    }))
+    registerIntelligenceJobs({
+      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
+      enqueueDefinition: vi.fn(async () => ({ id: 'run-1' }))
+    } as unknown as JobRuntime, { pipeline: createPipelineStub(), newsSentiment: { enrichItems, scoreItems } })
+
+    await handlers.get(INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB)!({ itemIds: ['item-1'] }, createContext('score-run'))
+    expect(enrichItems).toHaveBeenCalledWith({ itemIds: ['item-1'] })
+  })
+
+  it('读者重建：补正文一轮全做（不传 limit、不带 itemIds），再把评分重建排下去', async () => {
+    // 服务没有分页，不传 limit 就是一遍全做；原先是写死 500，重建会只补前 500 条。
+    const handlers = new Map<string, JobHandler>()
+    const enqueueDefinition = vi.fn(async () => ({ id: 'run-1' }))
+    const enrichItems = vi.fn(async () => ({ processed: 200, available: 200, tooShort: 0, failed: 0, skipped: 0 }))
+    registerIntelligenceJobs({
+      registerHandler(handlerId: string, handler: JobHandler) { handlers.set(handlerId, handler) },
+      enqueueDefinition
+    } as unknown as JobRuntime, { pipeline: createPipelineStub(), newsSentiment: { enrichItems, scoreItems: vi.fn() } })
+
+    await handlers.get(INTELLIGENCE_ENRICH_NEWS_DOCUMENTS_JOB)!({ rebuild: true }, createContext('rebuild-run'))
+    expect(enrichItems).toHaveBeenCalledWith({})
+    expect(enqueueDefinition).toHaveBeenCalledWith(expect.objectContaining({
+      handlerId: INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB,
+      payload: { rebuild: true }
+    }))
+  })
 })
 
 function createContext(jobRunId: string, extra?: { result?: JobContext['result'] }): JobContext {

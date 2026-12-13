@@ -188,7 +188,8 @@ export function registerIntelligenceJobs(
       await context.log({ level: 'warn', message: 'News sentiment service unavailable.' })
       return
     }
-    const result = await deps.newsSentiment.enrichItems(input.rebuild ? { limit: 500 } : { itemIds: input.itemIds, limit: input.limit })
+    // 读者「重建」要重抓全量：服务没有分页，不传 limit 就是一遍全做（用户 2026-12-13 撤按轮次额度）。
+    const result = await deps.newsSentiment.enrichItems(input.rebuild ? {} : { itemIds: input.itemIds, limit: input.limit })
     await context.log({
       level: 'info',
       message: `Enriched ${result.processed} news item(s); ${result.available} available, ${result.tooShort} short, ${result.failed} failed.`
@@ -210,9 +211,9 @@ export function registerIntelligenceJobs(
       return
     }
     // **评分前再补一次正文**（用户 2026-12-10：尽量每条都有正文；每条总共两次机会，入库一次、这里一次）。
-    // 只补「还没有可用正文」的那几条，有上限，坏了不拖住这一轮；补不到就交给评分侧按缺正文处理。
+    // 只补「还没有可用正文」的那几条；不再写死每轮 10 条（用户 2026-12-13 撤按轮次额度），坏了不拖住这一轮。
     if (!input.rebuild) {
-      const enriched = await deps.newsSentiment.enrichItems({ ...(input.itemIds === undefined ? {} : { itemIds: input.itemIds }), limit: 10 })
+      const enriched = await deps.newsSentiment.enrichItems({ ...(input.itemIds === undefined ? {} : { itemIds: input.itemIds }) })
       if (enriched.processed > 0) {
         await context.log({ level: 'info', message: `Pre-score body top-up: ${enriched.available} available, ${enriched.tooShort} short, ${enriched.failed} failed.` })
       }
