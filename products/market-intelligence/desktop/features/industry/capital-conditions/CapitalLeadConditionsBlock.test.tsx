@@ -20,9 +20,9 @@ import { capitalLeadGroupsOf } from './capitalLeadReadings'
 const available = (readings: readonly Readonly<{ date: string; value: number }>[]): MacroSeriesReadingsResultDto =>
   Object.freeze({ state: 'available', series: 'x', readings: Object.freeze(readings.map((reading) => Object.freeze(reading))) })
 
-function render(groups: ReturnType<typeof capitalLeadGroupsOf>, story?: string): string {
+function render(groups: ReturnType<typeof capitalLeadGroupsOf>, story?: string, language: 'zh-CN' | 'en-US' = 'zh-CN'): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
-    language: 'zh-CN',
+    language,
     children: createElement(CapitalLeadConditionsBlock, {
       groups,
       ...(story === undefined ? {} : { story })
@@ -75,5 +75,15 @@ describe('外部资金条件：渲染判据', () => {
     expect(html).not.toContain('lead-chart-svg')
     expect(html).not.toContain('较上次')
     expect(html).toContain('3.76%')
+  })
+
+  it('块头不写「约滞后 1 个交易日」：各条截止日不同，一个数盖不住最旧那条', () => {
+    const groups = capitalLeadGroupsOf({ 'credit-spread-hy': HY })
+    const zh = render(groups)
+    expect(zh).toContain('各条以行内截止日为准')
+    expect(zh).not.toContain('约滞后 1 个交易日')
+    const en = render(groups, undefined, 'en-US')
+    expect(en).toContain('each row carries its own as-of date')
+    expect(en).not.toContain('about one trading day behind')
   })
 })
