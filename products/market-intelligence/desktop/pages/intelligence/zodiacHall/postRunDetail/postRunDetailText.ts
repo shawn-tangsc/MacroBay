@@ -109,6 +109,7 @@ export const POST_RUN_TEXT = Object.freeze({
   }),
   products: Object.freeze({
     review: `${BASE}.products.review`,
+    reviewRound: `${BASE}.products.reviewRound`,
     passed: `${BASE}.products.passed`,
     rejected: `${BASE}.products.rejected`,
     quotes: `${BASE}.products.quotes`
@@ -116,6 +117,7 @@ export const POST_RUN_TEXT = Object.freeze({
   collab: Object.freeze({ group: `${BASE}.collab.group`, members: `${BASE}.collab.members`, handover: `${BASE}.collab.handover` }),
   deliver: Object.freeze({
     channel: `${BASE}.deliver.channel`,
+    phoneChannel: `${BASE}.deliver.phoneChannel`,
     at: `${BASE}.deliver.at`,
     idem: `${BASE}.deliver.idem`,
     retry: `${BASE}.deliver.retry`,

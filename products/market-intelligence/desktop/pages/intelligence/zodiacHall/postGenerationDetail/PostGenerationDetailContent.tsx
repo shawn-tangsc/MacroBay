@@ -1,25 +1,23 @@
 import type { ReactElement } from 'react'
 
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+import type { StatusPillTone } from '@platform/ui/components/status-pill'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 
 import { postBodyOfStep, splitPostOf } from '../../../../../contracts/postGenerationPost'
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
-import { Row } from '../postRunDetail/postRunRows'
 import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
 import '../postRunDetail/postRunDetail.css'
 
 /**
- * 「生成帖子」的内容页（2026-12-13 用户点头定稿）。
+ * 「生成帖子」的内容页（2026-12-13 用户点头定稿 + 界面设计 6 条不签意见已改）。
  *
- * 只做加法：**import 发稿单现成的零件与同一份 CSS**（Row / CollapsibleGroup / post-run__* 类），
- * 不复制样式、不新建类、不改 `PostRunDetailBody.tsx` 与 `postRunDetail.css`（那两份有 sha256 守卫）。
+ * 只做加法：import 发稿单的现成零件与同一份 CSS（Row 不在缺项场景用——缺项要画「未记录」小牌，
+ * 用现成的 `.post-run__unrec` 标记，行为与发稿单一致）；`PostRunDetailBody.tsx` 与
+ * `postRunDetail.css` 一行不动（sha256 守卫）。
  *
- * 块序（定稿，一项不多一项不少）：
- * ```
- * 正文块 → 状态条 → 过程（折叠，三棒）→ 开工前（折叠）→ 产物（折叠）
- *        → 群与协作（折叠）→ 发布（折叠）→ 失败四件（只在失败单）
- * ```
- * 组框始终出现，空则一行「暂无记录」；缺项写「未记录」，不从三棒原文里抽、不编。
+ * 块序：正文 → 状态条 → 过程 → 开工前 → 产物 → 群与协作 → 发布 → 失败四件（仅失败单）。
  */
 type Resolve = (key: string, params?: Record<string, string | number>) => string
 
@@ -34,7 +32,6 @@ export type PostGenerationPayload = Readonly<{
   delivery?: Readonly<{ state?: string; reason?: string; at?: string }>
 }>
 
-/** 开工前要画的项（与任务卡逐字一致）：缺的写「未记录」。 */
 const PREP_ITEMS: readonly Readonly<{ labelKey: string; name: string }>[] = Object.freeze([
   { labelKey: POST_RUN_TEXT.prep.material, name: '素材' },
   { labelKey: POST_RUN_TEXT.prep.question, name: '要答的问题' },
@@ -51,38 +48,50 @@ const PREP_ITEMS: readonly Readonly<{ labelKey: string; name: string }>[] = Obje
 ])
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+const secondsOf = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms) ? `${String(Math.round(ms / 100) / 10)} 秒` : '')
 
-const clockOf = (iso: string): string => {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return iso.slice(11, 16)
+const TONE: Readonly<Record<string, StatusPillTone>> = Object.freeze({ ok: 'ok', failed: 'bad', running: 'info', refused: 'warn' })
+
+/** 缺项：用发稿单同一枚虚线小牌（`.post-run__unrec`），不写纯文本。 */
+function Unrecorded({ resolveText }: Readonly<{ resolveText: Resolve }>): ReactElement {
+  return <span className="post-run__unrec">{resolveText(POST_RUN_TEXT.unrecorded)}</span>
 }
 
-const secondsOf = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms)
-  ? `${String(Math.round(ms / 100) / 10)} 秒`
-  : '')
-
-const postOf = (payload: PostGenerationPayload): Readonly<{ title: string; body: string }> => {
-  const draft = payload.steps?.[1]?.data ?? payload.steps?.at(-1)?.data ?? ''
-  return splitPostOf(postBodyOfStep(draft))
+/** 一行「标签：值」；没有值就走「未记录」小牌（与发稿单同一口径）。 */
+function Line({ labelKey, value, resolveText, children }: Readonly<{
+  labelKey: string
+  value?: string
+  resolveText: Resolve
+  children?: ReactElement
+}>): ReactElement {
+  return (
+    <div className="post-run__kv">
+      <span className="post-run__k">{resolveText(labelKey)}</span>
+      <span className="post-run__v">{children ?? (value === undefined || value === '' ? <Unrecorded resolveText={resolveText} /> : value)}</span>
+    </div>
+  )
 }
 
-/** 状态条那一句话：进行中不给秒数、不下失败定论；失败写卡点；成功写送达。 */
-export function postGenerationStatusOf(payload: PostGenerationPayload, status: string | undefined, resolveText: Resolve): string {
+/** 状态条三段：成稿 · 秒数 · 手机；手机段在「没有投递记录」时**整段不出现**（没有≠没发）。 */
+export function postGenerationStatusOf(payload: PostGenerationPayload, status: string | undefined, resolveText: Resolve): Readonly<{ text: string; tone: StatusPillTone }> {
   const seconds = typeof payload.seconds === 'number' && payload.seconds > 0 ? `${String(Math.round(payload.seconds))} 秒` : ''
-  const delivery = payload.delivery ?? {}
-  const delivered = delivery.state === 'sent'
-  const phone = delivered
-    ? resolveText(POST_RUN_TEXT.phone.ok)
-    : delivery.state === 'failed'
-      ? `${resolveText(POST_RUN_TEXT.phone.unconfirmed)}${textOf(delivery.reason) === '' ? '' : `（${textOf(delivery.reason)}）`}`
-      : resolveText(POST_RUN_TEXT.phone.none)
-  if (status === 'running') return [resolveText(POST_RUN_TEXT.outcome.run), textOf(payload.detail)].filter((part) => part !== '').join(' · ')
-  if (status === 'refused') return [resolveText(POST_RUN_TEXT.outcome.partial), textOf(payload.detail)].filter((part) => part !== '').join(' · ')
+  const delivery = payload.delivery
+  const phone = delivery === undefined
+    ? ''
+    : delivery.state === 'sent'
+      ? resolveText(POST_RUN_TEXT.phone.ok)
+      : delivery.state === 'failed'
+        ? `${resolveText(POST_RUN_TEXT.send.failed)}${textOf(delivery.reason) === '' ? '' : `（${textOf(delivery.reason)}）`}`
+        : delivery.state === 'none' ? resolveText(POST_RUN_TEXT.send.none) : ''
+  if (status === 'running') return { text: [resolveText(POST_RUN_TEXT.outcome.run), textOf(payload.detail)].filter((part) => part !== '').join(' · '), tone: TONE.running! }
+  if (status === 'refused') return { text: [resolveText(POST_RUN_TEXT.outcome.partial), textOf(payload.detail)].filter((part) => part !== '').join(' · '), tone: TONE.refused! }
   const verdict = status === 'failed'
     ? [resolveText(POST_RUN_TEXT.outcome.fail), textOf(payload.detail)].filter((part) => part !== '').join(' ')
     : resolveText(POST_RUN_TEXT.outcome.ok)
-  return [verdict, seconds, phone].filter((part) => part !== '').join(' · ')
+  return {
+    text: [verdict, seconds, phone].filter((part) => part !== '').join(' · '),
+    tone: status === 'failed' ? TONE.failed! : TONE.ok!
+  }
 }
 
 export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
@@ -93,20 +102,26 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
   if (latest === undefined) return null
   const payload = (latest.payload ?? {}) as PostGenerationPayload
   const status = latest.status
-  const post = postOf(payload)
+  const timeZone = useShellTimeZone()
+  const timeOf = (iso: string): string => (iso === '' ? '' : formatShellClock(iso, { timeZone }) ?? iso)
+  const post = splitPostOf(postBodyOfStep(payload.steps?.[1]?.data ?? payload.steps?.at(-1)?.data ?? ''))
   const steps = payload.steps ?? []
   const news = payload.news ?? {}
-  const delivery = payload.delivery ?? {}
+  const delivery = payload.delivery
   const failed = status === 'failed'
-  const unrecorded = { state: 'recorded' as const, value: resolveText(POST_RUN_TEXT.unrecorded) }
-  /** 「素材」这一项我们有真值（payload.news 里的新闻标题）；其它项没交就写「未记录」，不编。 */
-  const prepValueOf = (name: string): Readonly<{ state: 'recorded'; value: string }> =>
-    (name === '素材' && textOf(news.title) !== '' ? { state: 'recorded', value: textOf(news.title) } : unrecorded)
+  const statusLine = postGenerationStatusOf(payload, status, resolveText)
+  const reviewer = steps.at(-1)
+  const groupName = textOf((latest.detailRef as Record<string, unknown>).groupName as string)
   const empty = <p className="post-run__empty">{resolveText(POST_RUN_TEXT.emptyGroup)}</p>
 
   return (
-    <>
-      {/* ① 正文块：标题 + 正文（切干净那版）；没有稿只说一句「数据未上报」。 */}
+    /**
+     * 根容器必须是 `.post-run`（与发稿单同一个）：字号/行高四个变量定义在它上面
+     * （`postRunDetail.css:12-15`：正文 13 / 辅助 12 / 标题 17 / 行高 1.62）。
+     * 少了它这些变量全落空、整页吃抽屉默认大字号——用户 2026-12-13 三次指出的「字体太大」就是这个。
+     */
+    <div className="post-run">
+      {/* ① 正文块：最终稿件（标题 + 正文）；没有稿只说一句「数据未上报」。 */}
       {post.title === '' && post.body === ''
         ? <p className="post-run__not-reported">{resolveText(POST_RUN_TEXT.notReported)}</p>
         : (
@@ -118,10 +133,8 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
           </section>
         )}
 
-      {/* ② 状态条：一句话，点分隔。 */}
-      <p className="post-run__status">
-        <span>{postGenerationStatusOf(payload, status, resolveText)}</span>
-      </p>
+      {/* ② 状态条：一句话，失败走 danger（data-tone 与发稿单同一套）。 */}
+      <p className="post-run__status" data-tone={statusLine.tone}>{statusLine.text}</p>
 
       {/* ③ 过程：三棒（时刻 · 角色 · 步骤名 · 原文 · 用时）。 */}
       <CollapsibleGroup titleKey={POST_RUN_TEXT.narrative.process} metaText={String(steps.length)} resolveText={resolveText}>
@@ -129,7 +142,7 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
           <div className="post-run__tl">
             {steps.map((step, index) => (
               <div className="post-run__tl-row" key={`${textOf(step.at)}-${String(index)}`}>
-                <span className="post-run__tl-t">{textOf(step.at) === '' ? '—' : clockOf(textOf(step.at))}</span>
+                <span className="post-run__tl-t">{textOf(step.at) === '' ? '—' : timeOf(textOf(step.at))}</span>
                 <span className="post-run__tl-who">{textOf(step.actor)}</span>
                 <span className="post-run__tl-what">{textOf(step.name)}</span>
                 <span className="post-run__tl-res">{textOf(step.data)}</span>
@@ -140,48 +153,53 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
         )}
       </CollapsibleGroup>
 
-      {/* ④ 开工前：12 项都画，缺的写「未记录」。 */}
+      {/* ④ 开工前：各项都画，缺的用「未记录」小牌。素材有真值（payload.news 标题）。 */}
       <CollapsibleGroup titleKey={POST_RUN_TEXT.group.prep} metaText={String(PREP_ITEMS.length)} resolveText={resolveText}>
         <div className="post-run__rows">
           {PREP_ITEMS.map((item) => (
-            <Row key={item.name} labelKey={item.labelKey} value={prepValueOf(item.name)} resolveText={resolveText} />
+            <Line key={item.name} labelKey={item.labelKey} resolveText={resolveText} value={item.name === '素材' ? textOf(news.title) : undefined} />
           ))}
         </div>
       </CollapsibleGroup>
 
-      {/* ⑤ 产物：稿件、审稿意见（原文在过程里，这里给有无与字数）。 */}
+      {/* ⑤ 产物：稿件（字数）＋审稿意见与改稿轮次（审稿人原文，缺了写未记录）。 */}
       <CollapsibleGroup titleKey={POST_RUN_TEXT.group.products} resolveText={resolveText}>
         <div className="post-run__rows">
-          <Row labelKey={POST_RUN_TEXT.products.review} value={post.body === '' ? unrecorded : { state: 'recorded', value: `${String(post.body.length)} 字` }} resolveText={resolveText} />
+          <Line labelKey={POST_RUN_TEXT.products.review} resolveText={resolveText} value={post.body === '' ? '' : `${String(post.body.length)} 字`} />
+          <Line labelKey={POST_RUN_TEXT.products.reviewRound} resolveText={resolveText} value={textOf(reviewer?.data)} />
         </div>
       </CollapsibleGroup>
 
       {/* ⑥ 群与协作：群名、成员。 */}
       <CollapsibleGroup titleKey={POST_RUN_TEXT.group.collab} resolveText={resolveText}>
         <div className="post-run__rows">
-          <Row labelKey={POST_RUN_TEXT.collab.group} value={{ state: 'recorded', value: textOf((latest.detailRef as Record<string, unknown>).groupName as string) === '' ? resolveText(POST_RUN_TEXT.unrecorded) : textOf((latest.detailRef as Record<string, unknown>).groupName as string) }} resolveText={resolveText} />
-          <Row labelKey={POST_RUN_TEXT.collab.members} value={steps.length === 0 ? unrecorded : { state: 'recorded', value: steps.map((step) => textOf(step.actor)).join('、') }} resolveText={resolveText} />
+          <Line labelKey={POST_RUN_TEXT.collab.group} resolveText={resolveText} value={groupName} />
+          <Line labelKey={POST_RUN_TEXT.collab.members} resolveText={resolveText} value={steps.map((step) => textOf(step.actor)).filter((name) => name !== '').join('、')} />
         </div>
       </CollapsibleGroup>
 
-      {/* ⑦ 发布：这条线只生成、不真发，如实写。 */}
+      {/* ⑦ 发布：只生成、不真发——渠道走 i18n，时刻按读者时区，结果给手机状态，原因只在失败时出现。 */}
       <CollapsibleGroup titleKey={POST_RUN_TEXT.group.deliver} resolveText={resolveText}>
         <div className="post-run__rows">
-          <Row labelKey={POST_RUN_TEXT.deliver.channel} value={{ state: 'recorded', value: '手机（测试链路）' }} resolveText={resolveText} />
-          <Row labelKey={POST_RUN_TEXT.deliver.at} value={textOf(delivery.at) === '' ? unrecorded : { state: 'recorded', value: clockOf(textOf(delivery.at)) }} resolveText={resolveText} />
-          <Row labelKey={POST_RUN_TEXT.deliver.retry} value={{ state: 'recorded', value: delivery.state === 'failed' ? textOf(delivery.reason) === '' ? resolveText(POST_RUN_TEXT.unrecorded) : textOf(delivery.reason) : '—' }} resolveText={resolveText} />
+          <Line labelKey={POST_RUN_TEXT.deliver.channel} resolveText={resolveText} value={resolveText(POST_RUN_TEXT.deliver.phoneChannel)} />
+          <Line labelKey={POST_RUN_TEXT.deliver.at} resolveText={resolveText} value={delivery?.at === undefined ? '' : timeOf(textOf(delivery.at))} />
+          {delivery?.state === 'failed' ? (
+            <Line labelKey={POST_RUN_TEXT.fail.last} resolveText={resolveText} value={textOf(delivery.reason)} />
+          ) : null}
         </div>
       </CollapsibleGroup>
 
-      {/* ⑧ 失败四件：只在失败单出现。 */}
+      {/* ⑧ 失败四件：只在失败单出现，四件都画（缺的写未记录）。 */}
       {failed ? (
-        <CollapsibleGroup titleKey={POST_RUN_TEXT.group.fail} resolveText={resolveText}>
+        <CollapsibleGroup titleKey={POST_RUN_TEXT.group.fail} metaText="4" resolveText={resolveText}>
           <div className="post-run__rows">
-            <Row labelKey={POST_RUN_TEXT.fail.step} value={{ state: 'recorded', value: textOf(payload.detail) === '' ? resolveText(POST_RUN_TEXT.unrecorded) : textOf(payload.detail) }} resolveText={resolveText} />
-            <Row labelKey={POST_RUN_TEXT.fail.last} value={{ state: 'recorded', value: textOf(delivery.reason) === '' ? resolveText(POST_RUN_TEXT.unrecorded) : textOf(delivery.reason) }} resolveText={resolveText} />
+            <Line labelKey={POST_RUN_TEXT.fail.code} resolveText={resolveText} value={textOf((payload as Record<string, unknown>).failureCode as string)} />
+            <Line labelKey={POST_RUN_TEXT.fail.group} resolveText={resolveText} value={groupName} />
+            <Line labelKey={POST_RUN_TEXT.fail.step} resolveText={resolveText} value={textOf(payload.detail)} />
+            <Line labelKey={POST_RUN_TEXT.fail.last} resolveText={resolveText} value={textOf(delivery?.reason)} />
           </div>
         </CollapsibleGroup>
       ) : null}
-    </>
+    </div>
   )
 }

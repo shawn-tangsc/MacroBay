@@ -54,7 +54,13 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.deliver.at]: '时刻',
   [POST_RUN_TEXT.deliver.retry]: '重试',
   [POST_RUN_TEXT.fail.step]: '哪一步',
-  [POST_RUN_TEXT.fail.last]: '最后一次'
+  [POST_RUN_TEXT.fail.last]: '最后一次',
+  [POST_RUN_TEXT.fail.code]: '原因码',
+  [POST_RUN_TEXT.fail.group]: '群',
+  [POST_RUN_TEXT.send.failed]: '未送达',
+  [POST_RUN_TEXT.send.none]: '未投递',
+  [POST_RUN_TEXT.products.reviewRound]: '审稿意见与改稿轮次',
+  [POST_RUN_TEXT.deliver.phoneChannel]: '手机（测试链路）'
 })
 const resolveText = (key: string): string => LABELS[key] ?? key
 
@@ -140,7 +146,80 @@ describe('生成帖子页：缺项/失败/类名', () => {
     const classes = [...source.matchAll(/className="([^"]+)"/g)].map((match) => match[1]!)
     expect(classes.length).toBeGreaterThan(0)
     for (const value of classes) {
-      expect(value.startsWith('post-run__'), `出现白名单外的新样式类：${value}`).toBe(true)
+      // 只有根容器 `post-run` 与既有 `post-run__*` 两类；其它一律红。
+      expect(value === 'post-run' || value.startsWith('post-run__'), `出现白名单外的新样式类：${value}`).toBe(true)
     }
+  })
+})
+
+describe('界面设计 6 条意见的守卫（2026-12-13）', () => {
+  const steps = [
+    { at: '2026-12-13T10:43:30.000Z', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 3_000 },
+    { at: '2026-12-13T10:43:40.000Z', actor: '青鳞 · 快讯', name: '正文', data: '某帖标题\n\n正文第一段。', ms: 10_000 },
+    { at: '2026-12-13T10:43:50.000Z', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发。理由三点。', ms: 10_000 }
+  ]
+
+  it('① 失败单状态条走 danger：data-tone="bad"', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', steps, ok: false, detail: '卡在 青鳞（第 2 棒）', seconds: 30 }, 'failed'))
+    const status = document.body.querySelector('.post-run__status')
+    expect(status?.getAttribute('data-tone')).toBe('bad')
+  })
+
+  it('② 手机三种说法：缺失→整段不出现；failed→未送达；none→未投递', () => {
+    registerSnakeHallDetailContent()
+    const a = mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20 }))
+    expect(a).not.toContain('未投递')
+    expect(a).not.toContain('手机未')
+
+    const b = mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20, delivery: { state: 'failed', reason: 'channel-down' } }))
+    expect(b).toContain('未送达（channel-down）')
+
+    const c = mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20, delivery: { state: 'none' } }))
+    expect(c).toContain('未投递')
+  })
+
+  it('③ 时刻按读者时区格式化（Asia/Shanghai：10:43Z → 18:43）', () => {
+    registerSnakeHallDetailContent()
+    const text = mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20 }))
+    expect(text).toContain('18:43')
+    expect(text).not.toContain('10:43')
+  })
+
+  it('④ 缺项用现有标记 .post-run__unrec（不是纯文本）', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20 }))
+    expect(document.body.querySelectorAll('.post-run__unrec').length).toBeGreaterThan(0)
+  })
+
+  it('⑤ 产物含审稿原文；失败四件四行；发布组不出现占位「—」', () => {
+    registerSnakeHallDetailContent()
+    const failed = mount(item({ kind: 'post-generation', steps, ok: false, detail: '卡在 青鳞（第 2 棒）', seconds: 30, delivery: { state: 'failed', reason: 'channel-down' } }, 'failed'))
+    expect(failed).toContain('结论：可发。理由三点。')
+    const failGroup = [...document.body.querySelectorAll('.collapsible-group__body')].at(-1)
+    expect(failGroup?.querySelectorAll('.post-run__kv').length).toBe(4)
+    expect(failed).not.toContain('—')
+  })
+})
+
+describe('字号与行高：根容器 .post-run 必须生效（用户 2026-12-13 三次发火）', () => {
+  it('① 根容器存在且带 post-run 类', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', steps: [
+      { at: '2026-12-13T10:43:40.000Z', actor: '青鳞 · 快讯', name: '正文', data: '标题\n\n正文第一段。', ms: 1_000 }
+    ], ok: true, seconds: 20 }))
+    const root = document.body.querySelector('.post-run')
+    expect(root).not.toBeNull()
+    expect(root?.classList.contains('post-run')).toBe(true)
+    // happy-dom 不加载外部 CSS，量不到 13px——所以守两件缺一不可的东西：
+    // ① 根容器带 post-run 类（作用域成立）；② 共用的那份 CSS 里确实定义了这套字号/行高，
+    // 且正文块吃的是那个变量。两条同时成立，浏览器里这页就是 13/12/17、行高 1.62。
+    const css = readFileSync(join(__dirname, '..', 'postRunDetail', 'postRunDetail.css'), 'utf8')
+    expect(css).toContain('.post-run {')
+    expect(css).toContain('--post-fs-body: 13px')
+    expect(css).toContain('--post-fs-meta: 12px')
+    expect(css).toContain('--post-fs-title: 17px')
+    expect(css).toContain('--post-lh-body: 1.62')
+    expect(css).toMatch(/\.post-run__post-body\s*\{[^}]*font-size:\s*var\(--post-fs-body\)/u)
   })
 })
