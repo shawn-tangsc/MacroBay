@@ -106,10 +106,28 @@ function appendCurveReturn(
     evidenceRefId: `mi-evidence-cross-asset-${asset}-${horizon}-${snapshot.analysisEnd}`, priceReturnPct: end - start })
 }
 
+/**
+ * 一条跨资产读数 → 一条核验观测。**三态**（架构师 2026-12-13 签的 `closed` 变体）。
+ *
+ * `available` 与 `closed` 都带可用数值，区别在**时点**：
+ * - `available`：这批读数就是这次快照那一刻的，`observedAt` 用 `snapshot.analysisEnd`；
+ * - `closed`：venue 此刻不产生新成交，`atMs` 是**最后收盘时刻**且契约要求必填。必须原样带上——
+ *   拿 `analysisEnd` 顶上去等于说「这个收盘值是刚刚的」，读者与核验器都看不出它停在周五收盘，
+ *   而这正是判断台账最不该出的错（把一个周五的收盘读成周一的数）。
+ * - 其余（`unavailable` 等）按缺处理，与改动前一致。
+ */
 function appendMetricReturn(
   observations: PredictionVerificationObservation[], asset: 'BTC' | 'ETH', horizon: CrossAssetPriceHorizon, metric: CrossAssetSnapshot['closedReturns']['btc']['24h'] | undefined, snapshot: CrossAssetSnapshot | undefined
 ): void {
-  if (!snapshot || !metric || metric.state !== 'available' || !Number.isFinite(metric.value)) return
+  if (!snapshot || !metric) return
+  if (metric.state === 'closed') {
+    // `atMs` 不是规范 UTC 就不收：一个读不出来的时点，等于说不出这个收盘值有多旧。
+    if (!Number.isFinite(metric.value) || !isCanonicalTime(metric.atMs)) return
+    observations.push({ asset, horizon, observedAt: metric.atMs, comparable: true,
+      evidenceRefId: `mi-evidence-cross-asset-${asset}-${horizon}-${metric.atMs}`, priceReturnPct: metric.value })
+    return
+  }
+  if (metric.state !== 'available' || !Number.isFinite(metric.value)) return
   observations.push({ asset, horizon, observedAt: snapshot.analysisEnd, comparable: true,
     evidenceRefId: `mi-evidence-cross-asset-${asset}-${horizon}-${snapshot.analysisEnd}`, priceReturnPct: metric.value })
 }
