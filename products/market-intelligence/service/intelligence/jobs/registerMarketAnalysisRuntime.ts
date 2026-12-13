@@ -69,6 +69,7 @@ import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { join } from 'node:path'
 import { createNewsDeepReviewRecorder } from '../store/newsDeepReviewRecorder'
 import { createNewsDeepReviewStoreOrUndefined } from '../store/newsDeepReviewStore'
+import { createNewsReadingHistoryLookup } from '../analysis/newsReadingHistoryStore'
 import { createNewsMaterialStoreOrUndefined, readNewsMaterialsOf } from '../store/newsMaterialStore'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
@@ -218,6 +219,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       ? { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }
       : {}),
     timeZone,
+    readingHistory: createNewsReadingHistoryLookup({ dataDir: input.dataDir }), // 上一期读口：运行时建一次、只读懒打开，判读链不自己开库
     structuredModelInvocation: input.structuredModelInvocation,
     // 盘口档走五问（用户 17:3x）；其它档不受影响。
     sessionDialogue: true,

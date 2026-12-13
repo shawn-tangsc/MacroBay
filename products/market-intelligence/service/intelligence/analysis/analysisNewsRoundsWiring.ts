@@ -4,6 +4,7 @@ import { beginAnalysisToolLedger, endAnalysisToolLedger } from '@platform/deskto
 import { beginNewsAnalysisRun, endNewsAnalysisRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedNewsRunContext'
 import { newsSourceLabelOf } from './analysisNewsIdentityLine'
 import { runNewsInterpretationRounds, type NewsRoundInvokeText } from './newsInterpretationRoundsRun'
+import type { NewsReadingHistoryLookup } from './newsReadingBaseline'
 import { analysisToolBudgetPolicy } from './analysisToolBudget'
 
 /**
@@ -32,6 +33,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
   proseLanguage?: 'zh-CN' | 'en-US'
   timeoutMs: number
   signal?: AbortSignal
+  /** 上一期的历史库读口：运行时创建一次、由装配根随 deps 传下来（缺席＝只在快照里找同期观测）。 */
+  readingHistory?: NewsReadingHistoryLookup
 }>): Promise<NewsRoundsWiring | undefined> {
   if (input.run.analysisKind !== 'news') return undefined
   const invokeText = (input.authorInvocation as { invokeText?: NewsRoundInvokeText } | undefined)?.invokeText
@@ -56,6 +59,7 @@ export async function newsRoundsWiringOf(input: Readonly<{
       ...(typeof triggerFact?.sourceId === 'string' ? { sourceLabel: newsSourceLabelOf(triggerFact.sourceId) } : {}),
       ...(typeof triggerFact?.sourceUrl === 'string' ? { sourceUrl: triggerFact.sourceUrl } : {}),
       timeoutMs: input.timeoutMs,
+      ...(input.readingHistory === undefined ? {} : { readingHistory: input.readingHistory }),
       ...(input.signal === undefined ? {} : { signal: input.signal })
     })
   } finally {

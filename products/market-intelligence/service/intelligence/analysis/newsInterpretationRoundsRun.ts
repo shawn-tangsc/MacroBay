@@ -8,7 +8,8 @@ import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptS
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import { newsReadingLabelOf } from './newsReadingLabel'
 import {
-  newsNoBaselineNoticeOf, newsReadingBaselineLineOf, newsReadingBaselinesHaveComparison, newsReadingBaselinesOf
+  newsNoBaselineNoticeOf, newsReadingBaselineLineOf, newsReadingBaselinesHaveComparison, newsReadingBaselinesOf,
+  type NewsReadingHistoryLookup
 } from './newsReadingBaseline'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { readableAnalysisFactValue } from '../../../contracts/marketAnalysisReadableText'
@@ -134,6 +135,12 @@ export async function runNewsInterpretationRounds(input: Readonly<{
    * 缺席＝不知道，照问——不拿缺失当不合格。
    */
   magnitude?: number
+  /**
+   * 「上一期」的历史库读口（用户 2026-12-14 批，Chief 派）：**运行时创建一次**、随 deps 传进来，
+   * 不在这里 new 库（每次分析开一次库既慢又乱）。缺席＝只在当次快照里找同期观测——
+   * 那是原来的行为，退回去也不报错。
+   */
+  readingHistory?: NewsReadingHistoryLookup
   timeoutMs?: number
   signal?: AbortSignal
 }>): Promise<NewsRoundOutcome> {
@@ -157,7 +164,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
    * 一条，回到切片前才看得见同指标的多期观测）。差值由 `newsReadingBaselinesOf` 算，题面里不给
    * 模型自己减；行怎么拼只有 `newsReadingBaselineLineOf` 一处，不再另有一套读数拼法。
    */
-  const baselines = newsReadingBaselinesOf(marketFacts, input.snapshot.facts ?? [])
+  const baselines = newsReadingBaselinesOf(marketFacts, input.snapshot.facts ?? [], input.readingHistory)
   const options = newsReadingOptions(baselines.map(baseline => ({
     evidenceRefId: baseline.fact.evidenceRefId!,
     label: newsReadingBaselineLineOf(baseline, input.language, (value, unit) => readingValueText(baseline.fact, value, unit, input.language))

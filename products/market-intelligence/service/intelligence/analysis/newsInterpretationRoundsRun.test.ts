@@ -638,3 +638,43 @@ describe('对比基线接线（用户 2026-12-14 批的第 ② 条）', () => {
     expect(turn).not.toMatch(/上一期 0/u)
   })
 })
+
+describe('上一期优先来自历史库（用户 2026-12-14 批，Chief 派）', () => {
+  const runWith = async (readingHistory?: (query: unknown) => unknown) => {
+    const turns: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      turns.push(request.messages.map(message => message.content).join('\n'))
+      return { ok: true as const, text: '答。' }
+    })
+    await runNewsInterpretationRounds({
+      runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN',
+      ...(readingHistory === undefined ? {} : { readingHistory: readingHistory as never })
+    })
+    return turns.find(turn => turn.includes('印证'))!
+  }
+
+  it('传了 lookup：上一期取自历史库，而不是快照里的那条', async () => {
+    const queries: Array<Record<string, unknown>> = []
+    const turn = await runWith((query) => {
+      queries.push(query as Record<string, unknown>)
+      return { value: 0.002353, observedAt: '2026-12-08T08:00:00.000Z', unit: 'percent' }
+    })
+    // 逐条读数问一次；有历史序列的（资金费率）必须带对指标、标的与「严格早于现值」的时刻。
+    const funding = queries.find(query => query.metric === 'funding-rate-percent')
+    expect(funding).toMatchObject({ subject: 'BTC', before: '2026-12-09T01:00:00.000Z' })
+    const line = turn.split('\n').find(candidate => /^[A-Z]\. .*资金费率/u.test(candidate))!
+    expect(line).toContain('上一期 +0.0024%（12-08 08:00 UTC')
+    expect(line).toContain('变动 +0.0076%')
+  })
+
+  it('lookup 给了但查不到 → 退回快照同期观测（不在历史库里硬凑）', async () => {
+    const turn = await runWith(() => undefined)
+    // 这条样本的读数是单期的：历史库也没有，就明写无可对比。
+    expect(turn).toContain('这次没有可对比的上一期')
+  })
+
+  it('没有 lookup（老调用路径）→ 行为不变，退回快照同期观测', async () => {
+    const turn = await runWith(undefined)
+    expect(turn).toContain('这次没有可对比的上一期')
+  })
+})

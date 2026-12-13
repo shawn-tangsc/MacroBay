@@ -113,6 +113,11 @@ export type AnalysisOrchestratorDeps = Readonly<{
    * 校验也不拿它当判据；**不许编一个身份**。
    */
   readTriggeredNews?: (itemId: string) => import('./analysisTriggerNews').AnalysisTriggerNews | undefined
+  /**
+   * 上一期的历史库读口（用户 2026-12-14 批）：**运行时建一次**、随 deps 传给判读链，判读链自己不开库。
+   * 缺省＝只在当次快照里找同期观测（老行为，退回去也不报错）。
+   */
+  readingHistory?: import('./newsReadingBaseline').NewsReadingHistoryLookup
   /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */
   logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
   /**
