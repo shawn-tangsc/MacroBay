@@ -343,6 +343,34 @@ describe('第 ① 步驳回（2026-12-13 用户定：判不能出就到此为止
   })
 })
 
+describe('两次审分开（2026-12-13 用户定稿：正文过审才允许写标题）', () => {
+  it('审正文不过 → 退回写手改正文，不进标题那一步，不推手机', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[7] = '结论：不过：改第 2 处'
+    setGroupTaskRooms(fakeRooms(1, texts).client)
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      deadlineMs: 300, pollMs: 20,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('第 8 步')
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const steps = payload.steps as Array<{ index: number }>
+    // 标题那一步（index 8）一次都没跑。
+    expect(steps.some((step) => step.index === 8)).toBe(false)
+    // 推的是卡点，不是稿。
+    expect(sent).toHaveLength(1)
+    const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
+    expect(body).toContain('审正文没通过')
+    expect(body).not.toContain('标题：')
+  })
+})
+
 describe('标题归写手（2026-12-13 用户定：标题由小弟写，巳蛇只审）', () => {
   it('审稿判「不过：改标题」→ 退回写手那一步重交正文与标题，最多一轮，复审过才成', async () => {
     const { db, store } = seededStore()

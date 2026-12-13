@@ -237,11 +237,12 @@ export async function runGroupTask(input: Readonly<{
       if (replayed === null) {
         deps.log?.('group-task-progress-replay-failed', { workKey, roomId: partial.roomId })
       } else {
-        // 回读**只补现场空着的步**：现场是运行的真实推进（含「回第 N 步重来」），
-        // 回读按时间重放重建不出重来这个动作，让它覆盖会把改稿/复审归错步。
+        // 回读**只补现场空着的步、且只补到光标为止**：现场是运行的真实推进（含「回第 N 步重来」），
+        // 回读按时间重放重建不出重来这个动作，让它覆盖会把改稿/复审归错步；
+        // 也别把「退回后还没重跑」的步补回来（否则记录会假装标题那步已经跑过）。
         for (let index = 0; index < replayed.length; index += 1) {
           const step = replayed[index]
-          if (step !== undefined && slots[index] === undefined) slots[index] = step
+          if (step !== undefined && slots[index] === undefined && (redos === 0 || index <= cursor)) slots[index] = step
         }
       }
     }
