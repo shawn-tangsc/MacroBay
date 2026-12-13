@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "title": "Bot 能力清单（全体 Bot 共用，唯一来源）",
+  "source": "products/market-intelligence/agents/capability-map.json",
+  "notes": [
+    "这是所有 Bot 共用的取数能力清单，只维护这一份；技能、流程、任务卡只引用本文件，不复制表格。",
+    "工具名必须能在 products/market-intelligence/service/intelligence/agent-capabilities/handlerRegistry.ts 的 read(...) 行或 capabilityCoverage.ts 的 exposed(...) 名核到；核不到的不许进表。",
+    "「读不到」和「没有」是两态：读不到必须带原因；确实没有才写没有，两者不许合并。",
+    "只读已落库内容，不用 ask_bot 现问；每条结果都要带来源与时点。",
+    "「无此读口（待补）」的行要留着：写清缺哪个字段、谁答应补。",
+    "超过 30 天没复核的行，在 lastCheckedAt 后标待复核。"
+  ],
+  "rows": [
+    {
+      "role": "申猴",
+      "what": "一条新闻的判读",
+      "tools": ["get_news_material(itemId)"],
+      "fields": "判读十二项：eventKind／entities／magnitude／systemic／sensitivity／audience／interpretation／markets／transmission／readings{verdict,contradiction}／invalidation／economicImpact／judgedAt",
+      "missing": "读不到申猴判读：<原因>；没有 id → 没有 item id，暂无法取细判读（无 id 读口待补）",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "申猴",
+      "what": "新闻的标题／来源／时间／正文摘录（只用来核对）",
+      "tools": ["get_news_sentiment_item"],
+      "fields": "浅字段：标题、来源、时间、正文摘录（返回里另有一个「多空」历史字段，已作废、不许当判定用）",
+      "missing": "读不到新闻条目：<原因>",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "子鼠",
+      "what": "某标的的行情／状态",
+      "tools": ["get_cross_asset_snapshot(range 1h/24h/7d)", "get_macro_market_snapshot"],
+      "fields": "收益曲线、已收盘窗口收益、相关性、相对收益与读数口径；美元指数与黄金最新价及多窗口变化",
+      "missing": "available／stale／unavailable／source-disabled ＋ 原因",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "酉鸡",
+      "what": "已有分析结论（已发布）",
+      "tools": ["get_latest_conclusion"],
+      "fields": "方向、摘要、成立条件、推翻条件、反证、多周期方向（只读已发布，不触发分析）",
+      "missing": "empty ＋ no-published-conclusion",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "寅虎",
+      "what": "情绪面读数",
+      "tools": ["get_daily_pulse（六行读数里的恐惧贪婪那一行）"],
+      "fields": "读数 ＋ 状态、窗口、观测时间",
+      "missing": "四态原样（available／stale／unavailable／source-disabled）；不补 0、不沿用上一值",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "未羊",
+      "what": "资金面读数",
+      "tools": ["get_daily_pulse（资金费率、稳定币、BTC/ETH ETF 净流三行）"],
+      "fields": "同上",
+      "missing": "同上",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "丑牛",
+      "what": "宏观日程／日历",
+      "tools": ["query_macro_calendar"],
+      "fields": "日历条目：发布与会议名称、日期与时刻、还剩多久",
+      "missing": "读不到日历：<原因>",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "戌狗",
+      "what": "合约：资金费率（含历史）",
+      "tools": ["get_funding_rate_history"],
+      "fields": "资金费率时间序列（窗口、各时点）",
+      "missing": "四态 ＋ 原因码",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "戌狗",
+      "what": "合约：持仓名义额（含历史）",
+      "tools": ["get_open_interest_history"],
+      "fields": "持仓量时间序列（窗口、各时点）",
+      "missing": "四态 ＋ 原因码",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "戌狗",
+      "what": "资金面卡整刻读数（稳定币／ETF／杠杆）",
+      "tools": ["get_capital_conditions_snapshot"],
+      "fields": "该时刻各档读数 ＋ 四态 ＋ 原因码",
+      "missing": "四态 ＋ 原因码",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "戌狗",
+      "what": "多空比／分化",
+      "tools": ["get_market_divergence"],
+      "fields": "多空与分化读数",
+      "missing": "四态 ＋ 原因码",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "辰龙",
+      "what": "政策路径（FOMC）",
+      "tools": ["get_policy_path"],
+      "fields": "目标区间、会议日期与剩余天数、预测市场定价、SEP 路径、上次票型与反对票",
+      "missing": "读不到政策路径：<原因>",
+      "lastCheckedAt": "2026-12-13"
+    },
+    {
+      "role": "辰龙",
+      "what": "传导判断",
+      "tools": [],
+      "fields": "缺：传导判断本身没有读口；现有最近的 get_market_analysis_context 只是某事件组某时刻已冻结的五域事实，不是传导判断",
+      "missing": "读不到传导：无此读口（待补）——辰龙线答应补；在没有之前只取已发布结论的成立／推翻条件作参考",
+      "lastCheckedAt": "2026-12-13",
+      "pending": true
+    },
+    {
+      "role": "—",
+      "what": "出处／证据摘录",
+      "tools": ["get_evidence_excerpt"],
+      "fields": "某条证据在 asOf 的摘录（按 evidenceRefId／itemId／impactId／clusterId 定位）",
+      "missing": "读不到证据：<原因>",
+      "lastCheckedAt": "2026-12-13"
+    }
+  ]
+}
