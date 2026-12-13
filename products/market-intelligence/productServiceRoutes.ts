@@ -7,6 +7,7 @@ import { marketCalendarPublicPolicy } from './contracts/macro/marketCalendarQuer
 import { dashboardFeedStatusPublicPolicy } from './contracts/macro/dashboardFeedStatusContracts'
 import { macroMarketSnapshotPublicPolicy } from './contracts/macro/macroMarketSnapshotContracts'
 import { macroRatesSnapshotPublicPolicy } from './contracts/macro/macroRatesSnapshotContracts'
+import { macroSeriesReadingsPublicPolicy } from './contracts/macro/macroSeriesReadingsContracts'
 import { provenanceMethods } from './contracts/provenanceContracts'
 
 /**
@@ -55,6 +56,8 @@ export const marketIntelligenceServiceRoutes: NonNullable<ProductManifest['servi
     { method: macroMarketSnapshotPublicPolicy.method },
     { method: dashboardFeedStatusPublicPolicy.method },
     { method: macroRatesSnapshotPublicPolicy.method },
+    // 资金面卡「外部资金条件」的只读读口（信用利差 / 美元供给），2026-12-13 新增。
+    { method: macroSeriesReadingsPublicPolicy.method },
     // 口径查询（设计 144）：只读，agent 侧按需问"这个数从哪来"。
     { method: provenanceMethods.explainFigure },
     { method: 'intelligence.getEvidenceExcerpt' },
