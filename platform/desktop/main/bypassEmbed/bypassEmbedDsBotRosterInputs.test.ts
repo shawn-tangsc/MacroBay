@@ -238,10 +238,10 @@ describe('派 ask_bot 时 goal 要写全（2026-12-10：出稿闸看不到 goal 
 })
 
 describe('点名必须交给那只（2026-12-10 真机：读者让戌狗总结，祖师爷自己拿只读工具答了）', () => {
-  it('点名 → 必须交给那只：帖子走 post，一句答复走 delegate_work', () => {
+  it('点名 → 必须交给那只：帖子走 generate_post，一句答复走 delegate_work', () => {
     expect(instructions).toContain('**读者点名了某只角色**')
     expect(instructions).toContain('**必须交给那只，不许自己代答**')
-    expect(instructions).toContain('要帖子 → 还是走 `post`')
+    expect(instructions).toContain('要帖子 → 还是调 `generate_post`')
     expect(instructions).toContain('只是问一句 → 用 `delegate_work` 交给被点名的那只')
     // 点名与没点名要分开写，否则模型又按「读数就自己答」处理点名的请求。
     expect(instructions).toContain('读者没有点名、只是问读数 / 现状 / 解释 → 自己用只读工具答')
@@ -249,14 +249,19 @@ describe('点名必须交给那只（2026-12-10 真机：读者让戌狗总结�
 })
 
 describe('派活判据：按意图分三类（2026-12-12 用户：同一件事换措辞结果必须一样）', () => {
-  it('要帖子 → post；问一句 → delegate_work；要个数 → 只读工具', () => {
+  it('要帖子 → generate_post；问一句 → delegate_work；要个数 → 只读工具', () => {
     expect(instructions).toContain('**要帖子只有一条路，按意图判、不按措辞判**')
     // 2026-12-13 按意图判：不再拿话术列表当判据（真机「给我个稿子」被当成不发）。
-    expect(instructions).toContain('要一篇能发出去的帖子')
+    expect(instructions).toContain('要一篇能看的帖子')
     expect(instructions).toContain('不是词表')
-    expect(instructions).toContain('`mcp__macrobay__ask_bot` + workflow `post`')
-    expect(instructions).toContain('只有读者明确说了「不要发」这层意思')
-    expect(instructions).toContain('**默认走 `post`**')
+    // 2026-12-13 用户「严格沿用这一套」：要帖子调 generate_post，不再指 ask_bot + workflow post。
+    expect(instructions).toContain('`mcp__macrobay__generate_post`')
+    expect(instructions).not.toContain('`mcp__macrobay__ask_bot` + workflow `post`')
+    // 引用优先 + 缺就先问（用户 2026-12-13）。
+    expect(instructions).toContain('读者引用的那条')
+    expect(instructions).toContain('需要你确认')
+    expect(instructions).toContain('不许默认')
+    expect(instructions).not.toContain('**默认走 `post`**')
     expect(instructions).toContain('**只是问一句、拿个答案**')
     expect(instructions).toContain('**只是要一个数、一句现状**')
     // 定义不许写小：不能出现「只有写帖才用 ask_bot」这种写法。

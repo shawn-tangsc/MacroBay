@@ -105,18 +105,24 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(text).toContain('默认入口')
   })
 
-  it('派活判据：要帖子走 post，问一句走 delegate_work（2026-12-12 措辞变就换路那个 bug）', () => {
+  it('派活判据：要帖子走 generate_post，问一句走 delegate_work（2026-12-12 措辞变就换路那个 bug）', () => {
     // 2026-12-10 真机：能力项挂的 MCP 工具在会话里叫 `mcp__<能力名>__<工具名>`，
     // 人设里只写 `ask_bot`，祖师爷就「找不到这种办理方式」，退回旧路把过程稿甩给读者。
+    // 2026-12-13 用户拍板「严格沿用这一套」：要帖子不再走 ask_bot + workflow post（旧线停用），改调 generate_post。
     const instructions = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
-    expect(instructions).toContain('`mcp__macrobay__ask_bot` + workflow `post`')
+    expect(instructions).toContain('`mcp__macrobay__generate_post`')
+    expect(instructions).not.toContain('`mcp__macrobay__ask_bot` + workflow `post`')
     expect(instructions).toContain('**只是问一句、拿个答案**')
-    // 同一件事换措辞结果必须一样：四种说法都在、且都指向 post；只有明说先别发才走取稿。
-    // 2026-12-13 按意图判：不再拿话术列表当判据（真机「给我个稿子」被当成不发）。
-    expect(instructions).toContain('要一篇能发出去的帖子')
+    // 同一件事换措辞结果必须一样：只按意图判，不拿话术列表当判据（真机「给我个稿子」被当成不发）。
+    expect(instructions).toContain('要一篇能看的帖子')
     expect(instructions).toContain('不是词表')
-    expect(instructions).toContain('**默认走 `post`**')
-    expect(instructions).toContain('只有读者明确说了「不要发」这层意思')
+    // 引用优先：读者引用哪条就用哪条，不许换成新闻库最新那条、不许自己挑一条。
+    expect(instructions).toContain('读者引用的那条')
+    expect(instructions).toContain('不许换成新闻库最新那条')
+    // 模棱两可先问：不猜、不默认（用户 2026-12-13 要求）。
+    expect(instructions).toContain('需要你确认')
+    expect(instructions).toContain('不许默认')
+    expect(instructions).not.toContain('**默认走 `post`**')
   })
 
   it('生肖人设里不出现任何派活禁令（用户 2026-12-10：以后任何角色都可能派活）', () => {
@@ -134,10 +140,12 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
       expect(plan.instructions, `${plan.id} 没写派活用法`).toContain('delegate_work')
       // 留痕产出那条路（ask_bot + workflow）仍不写进角色：那是工作流/祖师爷的事。
       expect(plan.instructions, `${plan.id} 写了 ask_bot 用法`).not.toContain('mcp__macrobay__ask_bot')
+      // 生成帖子那条标准流程只给频道入口：生肖人设里不出现这把工具（用户 2026-12-13「严格沿用这一套」）。
+      expect(plan.instructions, `${plan.id} 写了 generate_post 用法`).not.toContain('mcp__macrobay__generate_post')
     }
-    // 祖师爷那边要帖子走 post（2026-12-12 用户定：按意图、不按字面），不是 delegate_work。
+    // 祖师爷那边要帖子走 generate_post（2026-12-13 用户拍板：标准流程只有这一条）。
     const channel = buildChannelBotInstructions({ sharedWriting: '共用写法段落' })
-    expect(channel).toContain('`mcp__macrobay__ask_bot` + workflow `post`')
+    expect(channel).toContain('`mcp__macrobay__generate_post`')
   })
 
   it('人设文本 = 护栏 + 角色 instructions + 共用写法（三段都来自已有来源）', () => {
