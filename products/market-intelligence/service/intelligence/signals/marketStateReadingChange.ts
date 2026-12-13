@@ -35,7 +35,11 @@ export type ReadingState =
   /** 读到了，但不像任何剧本——与「读不到」是两件事。 */
   | Readonly<{ state: 'no-match' }>
   /** 读不到：缺腿／停更／窗口不判。不进这条规则。 */
-  | Readonly<{ state: 'unreadable'; reason: 'legs-missing' | 'stale' | 'window-not-judged' }>
+  /**
+   * 读不到：缺腿／停更／窗口不判，以及**只有停盘腿、没有可确认的原档**（`legs-closed`，
+   * 架构师 2026-12-13 签）。四种都是「这一拍不下结论」，都不进这条规则。
+   */
+  | Readonly<{ state: 'unreadable'; reason: 'legs-missing' | 'legs-closed' | 'stale' | 'window-not-judged' }>
 
 /** 上一个**已落地**的判读；`scenario: null` 表示那次落地是 `no-match`。 */
 export type ReadingLanded = Readonly<{ scenario: ReadingScenarioId | null }>

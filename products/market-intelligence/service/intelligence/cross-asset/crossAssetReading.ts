@@ -109,7 +109,7 @@ export type CrossAssetReading =
     state: 'judged'
     window: '24h'
     scenario: CrossAssetReadingScenarioId
-    legs: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number; atMs?: string }>[]
+    legs: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number }>[]
     /**
      * 这一拍哪几条腿是停盘的、各停在几点（架构师 2026-12-13）：**结构化字段，不是 caveat**——
      * 停盘腿是可用的既有收盘值，加 caveat 等于让正文自己贬自己。
@@ -125,7 +125,7 @@ export type CrossAssetReading =
     reason: CrossAssetReadingUndeterminedReason
     leg?: CrossAssetReadingLeg
     /** 只有"认不出组合"时才带：缺腿/停更时根本没有完整的腿集可描述。 */
-    legs?: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number; atMs?: string }>[]
+    legs?: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number }>[]
     refuted: readonly Readonly<{ scenario: CrossAssetReadingScenarioId; leg: CrossAssetReadingLeg }>[]
   }>
 
@@ -177,14 +177,13 @@ export function resolveCrossAssetReading(input: CrossAssetReadingInput): CrossAs
     }
   }
   /** 四条腿都在：判读本身照旧。 */
-  const legReadings = Object.freeze(crossAssetReadingLegs.map(leg => {
-    const value = input.legs[leg] as { returnPercent: number; atMs?: string }
-    return Object.freeze({
-      leg, direction: directions[leg]!, returnPercent: value.returnPercent,
-      // 休市的腿把「停在什么时候」一起带出去：依据里要写「美元与黄金停在周五收盘」，读侧不重算。
-      ...(value.atMs === undefined ? {} : { atMs: value.atMs })
-    })
-  }))
+  /**
+   * 腿的条目只放「哪条腿、什么方向、多少收益」；**停盘的事实只由 `closedLegs` 表达一次**
+   * （Chief 2026-12-14：同一事实不许在 `legs` 与 `closedLegs` 里各写一遍）。
+   */
+  const legReadings = Object.freeze(crossAssetReadingLegs.map(leg => Object.freeze({
+    leg, direction: directions[leg]!, returnPercent: (input.legs[leg] as { returnPercent: number }).returnPercent
+  })))
   const closedLegs = Object.freeze(crossAssetReadingLegs
     .filter(leg => input.legs[leg].state === 'closed')
     .map(leg => Object.freeze({ leg, atMs: (input.legs[leg] as { atMs: string }).atMs })))

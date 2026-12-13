@@ -39,10 +39,9 @@ describe('休市腿参与判读：不再是「缺数据」', () => {
     expect(reading.state).toBe('judged')
     if (reading.state !== 'judged') throw new Error('unreachable')
     expect(reading.scenario).toBe('risk-on')
-    // 停盘腿把「停在什么时候」一起带出去：依据里要写「停在周五收盘」，读侧不重算。
-    expect(reading.legs.find(entry => entry.leg === 'dxy')?.atMs).toBe(CLOSED_AT)
-    // 结构化字段 `closedLegs`（不是 caveat）：停盘腿是哪几条、各停在哪一刻。
+    // 停盘的事实只表达一次：结构化字段 `closedLegs`（不是 caveat，也不在 legs 里重复）。
     expect(reading.closedLegs).toEqual([{ leg: 'dxy', atMs: CLOSED_AT }])
+    expect(reading.legs.find(entry => entry.leg === 'dxy')).toEqual({ leg: 'dxy', direction: 'down', returnPercent: -3 })
   })
 
   it('休市腿不许被映射成 legs-missing（昨天一整天判不出的那一条）', () => {
