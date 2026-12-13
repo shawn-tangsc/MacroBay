@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
+import { redactDiagnosticText } from '@platform/secrets/redaction/redactDiagnostic'
 
 import {
   calendarInterpretationDataKey, calendarInterpretationFailureCodes, calendarInterpretationTier,
@@ -57,7 +58,15 @@ export type CalendarInterpretationGeneratorDeps = Readonly<{
     /** 实际用的那一对，来自 `result.trace`（解析失败时没有）。 */
     providerId?: string
     modelId?: string
-    httpStatus?: number }>) => void
+    /**
+     * 收到响应时的状态码；**没收到响应写 `'none'`**（2026-12-13 真机：只留一个 `provider-error`，
+     * 401 / 402 / 超时 / 代理全线一个词，谁也判不出来）。留空与「没有这个字段」会被读成同一件事。
+     */
+    httpStatus?: number | 'none'
+    /** 没收到响应时底层错误的归类（`timeout` / `dns` / `refused` / `tls` / `reset` / `unknown`）。 */
+    transportErrorKind?: string
+    /** 非 2xx 响应体的前 200 字（**先脱敏再截断**）：服务端原话是 401 与 402 的唯一区别。 */
+    bodyPreview?: string }>) => void
 }>
 
 type CalendarInterpretationInvoke = (
@@ -118,7 +127,8 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
   }
 
   type Evidence = Readonly<{ failureCode?: CalendarInterpretationFailureCode; upstreamCode?: string
-    providerId?: string; modelId?: string; httpStatus?: number }>
+    providerId?: string; modelId?: string; httpStatus?: number | 'none'
+    transportErrorKind?: string; bodyPreview?: string }>
   async function run(input: CalendarInterpretationGeneration): Promise<Readonly<{
     result: CalendarInterpretationGenerationResult; attempted: boolean; evidence?: Evidence }>> {
     if (calendarInterpretationTier(input.importance) === 'never') {
@@ -192,7 +202,17 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
         upstreamCode: result.errorCode,
         ...(result.trace?.providerId === undefined ? {} : { providerId: result.trace.providerId }),
         ...(result.trace?.modelId === undefined ? {} : { modelId: result.trace.modelId }),
-        ...(result.httpStatus === undefined ? {} : { httpStatus: result.httpStatus })
+        /**
+         * **现场三件必须写全**（2026-12-13 真机：只有 `provider-error` 一个词）：
+         * - `httpStatus`：没收到响应就写 `'none'`——401（key）/ 402（额度）/ 超时 / 代理全线，
+         *   差别首先在「有没有状态码」；
+         * - `transportErrorKind`：没收到响应时它是唯一能区分超时、DNS、拒连、TLS 的字段；
+         * - `bodyPreview`：非 2xx 的服务端原话（脱敏 + 截断），401 与 402 的正文完全不同。
+         */
+        httpStatus: result.httpStatus ?? 'none' as const,
+        ...(result.transportErrorKind === undefined ? {} : { transportErrorKind: result.transportErrorKind }),
+        ...(result.responseBodyPreview === undefined
+          ? {} : { bodyPreview: bodyPreviewForLog(result.responseBodyPreview) })
       })
       /**
        * **模型未就绪也要落一行**（2026-12-10 改口径）：以前这一档不写库，理由是「那是配置状态，
@@ -306,6 +326,16 @@ export function retryOnLaterUtcDay(failedAt: string, now: string): boolean {
 }
 
 /** 平台错误码 → 我们对读者说的三类失败。闭集映射，表外一律 `provider-error`。 */
+/**
+ * 响应体片段进日志前的两道处理：**先脱敏、再压成一行、最后截断**。
+ *
+ * 保留服务端原话（401 与 402 的差别全在这句里），但凭据、URL 里的值、home 路径一律不许进日志；
+ * 平台已经截到 200 字，这里再截一次是因为日志字段还会被序列化、不该无限长。
+ */
+export function bodyPreviewForLog(raw: string): string {
+  return redactDiagnosticText(raw).replace(/\s+/gu, ' ').trim().slice(0, 200)
+}
+
 function mapFailure(code: string): CalendarInterpretationFailureCode {
   if (code === 'model-not-ready' || code === 'provider-disabled' || code === 'missing-api-key') return 'model-unavailable'
   if (code === 'timeout') return 'timeout'
