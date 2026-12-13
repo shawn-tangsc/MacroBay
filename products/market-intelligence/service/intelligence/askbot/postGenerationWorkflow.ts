@@ -31,6 +31,7 @@ import { allAgentRoles } from '../../../contracts/agentRoles'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { readLatestNewsMaterial, type PostGenerationMaterial } from './postGenerationMaterial'
+import { postGenerationNotificationOf } from './postGenerationNotifier'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 白鳞 → 青鳞 → 巳蛇（有序：第一棒是选题，最后一棒是审稿）。 */
@@ -72,6 +73,8 @@ export function createPostGenerationRunner(input: Readonly<{
   /** 用例注入：直接给素材与数据库，跳过开库。 */
   material?: PostGenerationMaterial
   database?: DatabaseSync
+  /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
+  submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
 }>): PostGenerationRunner {
   return async () => {
     const started = Date.now()
@@ -103,6 +106,7 @@ export function createPostGenerationRunner(input: Readonly<{
       },
       // 发帖比自测慢：一棒给 3 分钟；写稿那棒的「慢」由写手自己报进度。
       deadlineMs: 180_000,
+      // 推送由本文件在跑完后自己发（要在记录里写「未送达」），运行时的 push 口这条线不用。
       push: 'never'
     }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
@@ -115,50 +119,70 @@ export function createPostGenerationRunner(input: Readonly<{
         : { status: 'failed' as const, summary: `卡在 ${run.stuckAt === null ? '未知' : `${run.stuckAt.who}（${run.stuckAt.step}）`}` })
     }
 
+    let lastRevision = 0
+    const payloadOf = (current: GroupTaskRun, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> => ({
+      kind: 'post-generation',
+      news: {
+        itemId: material.itemId,
+        title: material.title,
+        publishedAt: material.publishedAt,
+        ...(material.url === undefined ? {} : { url: material.url })
+      },
+      steps: current.steps.map((step) => ({ at: step.at, actor: step.actor, data: step.data, ms: step.ms })),
+      ok: current.ok,
+      detail: current.detail,
+      seconds: current.seconds,
+      nudges: current.nudges,
+      ...extra
+    })
+    const append = (current: GroupTaskRun, revision: number, status: 'running' | 'succeeded' | 'failed', object: string, extra: Readonly<Record<string, unknown>> = {}): void => {
+      const at = new Date().toISOString()
+      try {
+        input.workLog.appendWorkLog({
+          workKey: current.workKey,
+          revision,
+          actorKey: SNAKE_ACTOR_KEY,
+          eventKind: 'ai-action',
+          status,
+          occurredAt: at,
+          recordedAt: at,
+          titleKey,
+          titleParams: { object },
+          detailRef: {
+            groupName: current.roomName,
+            ...(current.roomId === '' ? {} : { roomId: current.roomId }),
+            newsItemId: material.itemId
+          },
+          payload: payloadOf(current, extra)
+        })
+        lastRevision = revision
+      } catch (error) {
+        input.log?.('warn', 'post-generation-record-failed', { message: error instanceof Error ? error.message : String(error) })
+      }
+    }
+
     const run: GroupTaskRun = await runGroupTask({
       workflow,
       ledger,
       deps: {
         rooms,
         record: (current, revision) => {
-          const at = new Date().toISOString()
-          try {
-            input.workLog.appendWorkLog({
-              workKey: current.workKey,
-              revision: revision.revision,
-              actorKey: SNAKE_ACTOR_KEY,
-              eventKind: 'ai-action',
-              status: revision.status,
-              occurredAt: at,
-              recordedAt: at,
-              titleKey,
-              titleParams: { object: revision.object },
-              detailRef: {
-                groupName: current.roomName,
-                ...(current.roomId === '' ? {} : { roomId: current.roomId }),
-                newsItemId: material.itemId
-              },
-              payload: {
-                kind: 'post-generation',
-                news: {
-                  itemId: material.itemId,
-                  title: material.title,
-                  publishedAt: material.publishedAt,
-                  ...(material.url === undefined ? {} : { url: material.url })
-                },
-                steps: current.steps.map((step) => ({ at: step.at, actor: step.actor, data: step.data, ms: step.ms })),
-                ok: current.ok,
-                detail: current.detail,
-                seconds: current.seconds,
-                nudges: current.nudges
-              }
-            })
-          } catch (error) {
-            input.log?.('warn', 'post-generation-record-failed', { message: error instanceof Error ? error.message : String(error) })
-          }
+          append(current, revision.revision, revision.status, revision.object)
         }
       }
     })
+    /**
+     * 推手机（2026-12-13）：成功推稿本身，失败推卡点；文案标「【测试】」、namespace='test'。
+     * 推失败**只记日志 + 在记录里写「未送达」**，不算任务失败（Chief 定的边界）。
+     */
+    if (input.submitNotification !== undefined && run.workKey !== '') {
+      try {
+        await input.submitNotification(postGenerationNotificationOf({ run, material, at: new Date().toISOString() }))
+      } catch (error) {
+        input.log?.('warn', 'post-generation-push-failed', { message: error instanceof Error ? error.message : String(error) })
+        append(run, lastRevision + 1, run.ok ? 'succeeded' : 'failed', ledger.objectOf(run), { channel: '未送达' })
+      }
+    }
     input.log?.('info', 'post-generation-finished', { ok: run.ok, roomName: run.roomName, seconds: run.seconds })
     return { ok: run.ok, detail: run.detail, seconds: run.seconds }
   }

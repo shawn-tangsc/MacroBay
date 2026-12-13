@@ -56,7 +56,9 @@ export function wireAskBotWorkflows(input: Readonly<{
   setPostGenerationRunner(createPostGenerationRunner({
     workLog: input.workLog,
     dataDir: input.dataDir,
-    ...(input.log === undefined ? {} : { log: input.log })
+    ...(input.log === undefined ? {} : { log: input.log }),
+    // 推手机：同一套通知入口（namespace='test'），没传就只写记录。
+    ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification })
   }))
   wirePostWorkflow({
     register: input.register,

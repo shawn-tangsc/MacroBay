@@ -121,3 +121,41 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(result.detail).toContain('没有可用的原文')
   })
 })
+
+describe('生成帖子：推手机', () => {
+  it('跑完推一条（测试命名空间）；任务结果不受推送影响', async () => {
+    const { store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store,
+      dataDir: '/tmp/never-read',
+      material,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(true)
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.namespace).toBe('test')
+    expect(sent[0]!.eventTypeId).toBe('market-intelligence.post.generated')
+  })
+
+  it('推送失败只记日志 + 记录写「未送达」，不算任务失败', async () => {
+    const { db, store } = seededStore()
+    setGroupTaskRooms(fakeRooms(1).client)
+    const logs: Array<{ event: string }> = []
+    const runner = createPostGenerationRunner({
+      workLog: store,
+      dataDir: '/tmp/never-read',
+      material,
+      log: (level, event) => { void level; logs.push({ event }) },
+      submitNotification: async () => { throw new Error('channel-down') }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(true)
+    expect(logs.map((entry) => entry.event)).toContain('post-generation-push-failed')
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    expect(last.channel).toBe('未送达')
+  })
+})
