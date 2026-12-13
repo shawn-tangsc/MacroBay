@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AnalysisSummary, EvidenceSnapshot, EventGroup, Prediction } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisSummary, EvidenceSnapshot, EventGroup, Prediction, PredictionVerification } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createPredictionVerificationService } from '../analysis/predictionVerificationService'
@@ -109,6 +109,33 @@ describe('判断台账：周档 → 到期核验 → 再跑一次不变', () => 
     expect(again.verified).toBe(0)
     expect(repository.listPredictionLedger()).toHaveLength(1)
     expect(repository.listPredictionLedger()[0]).toEqual(first)
+  })
+
+  /**
+   * 技术方案 186 §6 第 2 条「重复核验**不覆盖**第一行」的反向判据。
+   *
+   * 上一拍 `verifyDue` 之后再跑一次，第二条结论**根本不会进写路径**（`listDuePredictions` 只排
+   * `status='pending'`、`hasPredictionVerificationAt` 也挡一次）。所以「不覆盖」不是靠那两道闸门
+   * 的概率，而是靠**原子写入本身**：`update … where id=? and status='pending'` 改不动行就抛
+   * `analysis-prediction-status-not-pending`、整笔回滚——把这道条件去掉，第二条结论就会把台账
+   * 第一行改写掉，这条用例跟着红。
+   */
+  it('同一预测收到第二条结论：拒写并回滚，台账第一行一字不动', () => {
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    seedWeeklyRun(repository)
+    const verifier = verifierOf(repository, 'mi-pv-weekly')
+    verifier.verifyDue({ asOf: dueAt, observations: [{ observedAt: dueAt, comparable: true, evidenceRefId: 'ev-regime', regime: 'risk-off' } as never] })
+    const first = repository.listPredictionLedger()
+
+    const second: PredictionVerification = {
+      id: 'mi-pv-weekly-again', predictionId: String(first[0]!.predictionId), status: 'invalidated',
+      evaluatedAt: '2026-12-21T00:00:00.000Z', ruleVersion: 'prediction-verification.v1', evidenceRefs: [],
+      reasonCode: 'invalidated', reason: '不满足条件。'
+    }
+
+    expect(() => repository.appendPredictionVerificationAndUpdateStatus(second, { predicate: 'regime_persisted(risk-off)', conditionCount: 1 }))
+      .toThrow('analysis-prediction-status-not-pending')
+    expect(repository.listPredictionLedger()).toEqual(first)
   })
 
   it('窗口到了但档位观测缺：insufficient-data，绝不是成立', () => {
