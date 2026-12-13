@@ -146,16 +146,10 @@ describe('settings registry self-checks', () => {
     })
   })
 
-  it('declares the two rows product keeps: push outlet and the calendar switch, not channel events', () => {
+  it('declares the product row left: the calendar switch, not channel events', () => {
     const byKey = new Map(settingRegistry.notifications.map((row) => [row.key, row]))
-    // 舆情提醒：挂 sentimentAlert 的 itemKey，但写的是产品推送水位，不是那条事件的批准位。
-    const outlet = byKey.get('setting:notifications.push-outlet') as SettingDescriptor
-    expect(outlet.level).toBe('product')
-    expect(outlet.read.command).toBe('intelligence.getNewsPushOutletState')
-    if (outlet.write?.kind !== 'value') throw new Error('the push outlet row must be a value write')
-    expect(outlet.write.command).toBe('intelligence.setNewsPushOutletEnabled')
-    expect(outlet.write.toPayload(true, {})).toEqual({ enabled: true })
-    expect(outlet.defaultValueFrom).toBeUndefined()
+    // 「舆情提醒」那一行已随旧推送链整条退役（用户 2026-12-13），这里只剩日历这一行。
+    expect(settingRegistry.notifications.some((row) => row.key.startsWith('setting:notifications.push'))).toBe(false)
 
     // 日历事件：产品提醒设置；开关在详情「开始前」里，列表行只有状态徽标。
     const calendar = byKey.get('setting:notifications.calendar.enabled') as SettingDescriptor

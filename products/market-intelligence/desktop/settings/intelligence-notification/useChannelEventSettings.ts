@@ -35,7 +35,6 @@ import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../.
 export const INTELLIGENCE_CHANNEL_EVENT_ROWS = Object.freeze([
   { itemKey: 'signal', control: 'channel-event', eventId: EVENT_IDS.signalTriggered, titleKey: 'pages.intelligence.notification.rows.signalTriggered.title', infoKey: 'pages.intelligence.notification.rows.signalTriggered.info' },
   { itemKey: 'briefing', control: 'channel-event', eventId: EVENT_IDS.briefingReady, titleKey: 'pages.intelligence.notification.rows.briefingReady.title', infoKey: 'pages.intelligence.notification.rows.briefingReady.info' },
-  { itemKey: 'sentiment', control: 'outlet', eventId: EVENT_IDS.sentimentAlert, titleKey: 'pages.intelligence.notification.rows.sentimentAlert.title', infoKey: 'pages.intelligence.notification.rows.sentimentAlert.info' },
   { itemKey: 'calendar', control: 'surface-group', eventId: EVENT_IDS.calendarEventUpcoming, titleKey: 'pages.intelligence.notification.rows.calendar.title', infoKey: 'pages.intelligence.notification.rows.calendar.info' }
 ] as const)
 

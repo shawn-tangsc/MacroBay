@@ -15,7 +15,7 @@ export type ConfigDrawerFocus =
   | { menu: 'processing'; section?: 'sentiment' }
   | { menu: 'briefing'; section?: 'generation' | 'ai' | 'model' | 'webSearch' }
   // 三个值就是这一屏真画出来的三块（`data-notification-section`）：推送提醒 / 舆情条件 / 日历提醒。
-  | { menu: 'notifications'; section?: 'push' | 'sentiment' | 'calendar' }
+  | { menu: 'notifications'; section?: 'push' | 'calendar' }
   | { menu: 'analysis' }
   | { menu: 'runLog' }
 

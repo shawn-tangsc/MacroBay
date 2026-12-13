@@ -19,7 +19,6 @@ import { TestNotificationButton } from './testNotificationButton'
 import { intelligenceNotificationText } from './text'
 import { useCalendarReminderSettings } from './useCalendarReminderSettings'
 import { INTELLIGENCE_CHANNEL_EVENT_ROWS, useChannelEventSettings } from './useChannelEventSettings'
-import { useNewsPushOutletSwitch } from './useNewsPushOutletSwitch'
 import { useSurfaceSelection } from './useSurfaceSelection'
 
 /**
@@ -42,8 +41,7 @@ const CALENDAR_GROUP_EVENT_ID = 'market-intelligence.calendar.event-upcoming'
 
 const SWITCH_DESCRIPTOR: Readonly<Record<Exclude<ItemKey, 'calendar'>, string>> = {
   signal: 'setting:notifications.channel-event.signal-triggered',
-  briefing: 'setting:notifications.channel-event.briefing-ready',
-  sentiment: 'setting:notifications.push-outlet'
+  briefing: 'setting:notifications.channel-event.briefing-ready'
 }
 
 /* 行与标签用抽屉骨架那一套（标签 160 左列、控件从标签右边界起排、44 高、发丝线）。 */
@@ -59,14 +57,13 @@ function descriptorOf(key: string): SettingDescriptor {
 }
 
 /** 屏内三块：与 `data-notification-section` 上的名字同一套。 */
-export type NotificationSection = 'push' | 'sentiment' | 'calendar'
+export type NotificationSection = 'push' | 'calendar'
 
 export function NotificationDrawerScreen({ initialSection }: { initialSection?: NotificationSection } = {}): ReactElement {
   const language = useShellLanguage()
   const text = intelligenceNotificationText[language]
   const resolveText = (key: string): string => text[key] ?? ''
   const { status, values, savingEventId, failedEventIds, channelReady, reload, toggle } = useChannelEventSettings()
-  const outlet = useNewsPushOutletSwitch()
   const reminder = useCalendarReminderSettings()
   const surfaces = useSurfaceSelection(CALENDAR_GROUP_EVENT_ID)
   /*
@@ -111,9 +108,9 @@ export function NotificationDrawerScreen({ initialSection }: { initialSection?: 
   /** 开关行：标签 + 行内 ⓘ 在左，行尾（先动作、后开关）。 */
   const switchRow = (key: ItemKey, action?: ReactElement): ReactElement => {
     const row = ROW_BY_ITEM[key]
-    const enabled = key === 'sentiment' ? outlet.enabled : values[row.eventId] ?? true
-    const saving = key === 'sentiment' ? outlet.saving : savingEventId === row.eventId
-    const failed = key === 'sentiment' ? outlet.saveFailed : failedEventIds.has(row.eventId)
+    const enabled = values[row.eventId] ?? true
+    const saving = savingEventId === row.eventId
+    const failed = failedEventIds.has(row.eventId)
     const descriptor = descriptorOf(SWITCH_DESCRIPTOR[key as Exclude<ItemKey, 'calendar'>])
     const helpKey = descriptor.copy?.helpKey
     return <SettingsRow
@@ -135,10 +132,7 @@ export function NotificationDrawerScreen({ initialSection }: { initialSection?: 
         checked={enabled}
         disabled={saving}
         loading={saving}
-        onChange={(next) => {
-          if (key === 'sentiment') outlet.setEnabled(next)
-          else toggle(row.eventId, next)
-        }}
+        onChange={(next) => toggle(row.eventId, next)}
         size="small"
       />
       {action ?? null}
@@ -250,13 +244,6 @@ export function NotificationDrawerScreen({ initialSection }: { initialSection?: 
       >
         {switchRow('signal')}
         {switchRow('briefing')}
-        {switchRow('sentiment', <TestNotificationButton
-          channelReady={channelReady}
-          disabled={!outlet.enabled}
-          kind="sentiment"
-          labelKey="pages.intelligence.notification.test.sentiment"
-          resolveText={resolveText}
-        />)}
         {calendarRow()}
       </SettingsSection>
       </div>

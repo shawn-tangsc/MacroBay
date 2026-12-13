@@ -16,7 +16,6 @@ const ZH: IntelligenceNotificationText = Object.freeze({
   'pages.intelligence.notification.rowsGroup': '提醒类型',
   'pages.intelligence.notification.pushSection': '推送提醒',
   'pages.intelligence.notification.channelNotReadyAction': '去频道设置',
-  'pages.intelligence.notification.sentimentSection': '舆情条件',
   'pages.intelligence.notification.calendarSection': '日历提醒',
   'pages.intelligence.notification.test.sectionLabel': '发送测试',
   'pages.intelligence.notification.leads.15': '15 分钟',
@@ -85,8 +84,6 @@ const ZH: IntelligenceNotificationText = Object.freeze({
   'pages.intelligence.notification.rows.macroEventLanded.info': '事件实际发布、或读数偏差超过阈值时推一条。',
   'pages.intelligence.notification.rows.briefingReady.title': '日报已完成',
   'pages.intelligence.notification.rows.briefingReady.info': '每天最多一条；同一天重新生成不会再发。默认不推送，勾选后才会提醒。',
-  'pages.intelligence.notification.rows.sentimentAlert.title': '舆情提醒',
-  'pages.intelligence.notification.test.sentiment': '发一条舆情提醒',
   'pages.intelligence.notification.test.calendarUpcoming': '发一条开始前提醒',
   'pages.intelligence.notification.test.calendarLanded': '发一条落地提醒',
   'pages.intelligence.notification.test.infoAria': '发送测试说明',
@@ -112,8 +109,6 @@ const ZH: IntelligenceNotificationText = Object.freeze({
   'pages.intelligence.notification.test.channelsNotConnectedDetailAria': '通道状态说明',
   'pages.intelligence.notification.test.reasonCode': '原因码',
   'pages.intelligence.notification.test.needEnabled': '打开这一项才能发测试',
-  'pages.intelligence.notification.rows.sentimentAlert.info': '模型判出的强度到「中」以上、并且能归到同一件事时推一条；同一件事只推第一条。默认关着：打开那一刻之前发布的新闻不会补推。',
-  'pages.intelligence.notification.outletUnreadable': '这一项现在读不到，稍后再试。',
 
   'pages.intelligence.notification.saveFailed': '这次没存上，可以再试一次。',
 
@@ -135,7 +130,6 @@ const EN: IntelligenceNotificationText = Object.freeze({
   'pages.intelligence.notification.rowsGroup': 'Reminder types',
   'pages.intelligence.notification.pushSection': 'Push notifications',
   'pages.intelligence.notification.channelNotReadyAction': 'Open channel settings',
-  'pages.intelligence.notification.sentimentSection': 'Sentiment conditions',
   'pages.intelligence.notification.calendarSection': 'Calendar reminders',
   'pages.intelligence.notification.test.sectionLabel': 'Send a test',
   'pages.intelligence.notification.leads.15': '15 min',
@@ -202,8 +196,6 @@ const EN: IntelligenceNotificationText = Object.freeze({
   'pages.intelligence.notification.rows.macroEventLanded.info': 'Sends one notice when a release actually lands, or when a reading deviates beyond the threshold.',
   'pages.intelligence.notification.rows.briefingReady.title': 'Daily brief is ready',
   'pages.intelligence.notification.rows.briefingReady.info': 'At most one a day; regenerating the same day does not send another. Off by default; turn it on to be notified.',
-  'pages.intelligence.notification.rows.sentimentAlert.title': 'Sentiment alerts',
-  'pages.intelligence.notification.test.sentiment': 'Send a sentiment alert',
   'pages.intelligence.notification.test.calendarUpcoming': 'Send an upcoming-event alert',
   'pages.intelligence.notification.test.calendarLanded': 'Send a landed-result alert',
   'pages.intelligence.notification.test.infoAria': 'Send test explanation',
@@ -226,8 +218,6 @@ const EN: IntelligenceNotificationText = Object.freeze({
   'pages.intelligence.notification.test.channelsNotConnectedDetailAria': 'About the channel status',
   'pages.intelligence.notification.test.reasonCode': 'Reason code',
   'pages.intelligence.notification.test.needEnabled': 'Turn this on to send a test',
-  'pages.intelligence.notification.rows.sentimentAlert.info': 'Sends one notice when the model rates an item Medium or above and it groups with an existing story; one notice per story. Off by default: items published before you switch it on are not sent late.',
-  'pages.intelligence.notification.outletUnreadable': 'This one cannot be read right now. Try again later.',
 
   'pages.intelligence.notification.saveFailed': 'That did not save. You can try again.',
 

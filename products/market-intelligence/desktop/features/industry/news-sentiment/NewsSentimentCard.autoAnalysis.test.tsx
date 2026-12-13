@@ -71,15 +71,15 @@ async function mountCard(sentimentView: NewsSentimentView): Promise<HTMLElement>
 describe('news card auto analysis line', () => {
   it('says not triggered and why, on the row itself', async () => {
     const container = await mountCard(view([
-      { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-below-strength' } }
+      { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-below-magnitude' } }
     ]))
     const line = container.querySelector('[data-news-sentiment-auto-analysis]')
     expect(line?.textContent).toContain('未触发')
-    expect(line?.textContent).toContain('重要性不到高强度')
+    expect(line?.textContent).toContain('量级不到进列表的门槛')
     // 句前不加 `·`（界面设计 2026-11-27）：句子以「未触发：」开头就够起分隔作用。
     expect(line?.textContent?.startsWith('未触发：')).toBe(true)
     // 码不上屏。
-    expect(container.textContent).not.toContain('sentiment-below-strength')
+    expect(container.textContent).not.toContain('sentiment-below-magnitude')
   })
 
   it('names queued, running, published and no-record differently', async () => {
@@ -102,7 +102,7 @@ describe('news card auto analysis line', () => {
     // 窄档（≤360）只隐藏 `driver-meta-facts`（来源/时间/强度）。原因必须留在这一层之外，
     // 否则卡片 340–360 宽时这条新闻「为什么没分析」的唯一出口会整个消失。
     const container = await mountCard(view([
-      { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-below-strength' } }
+      { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-below-magnitude' } }
     ]))
     const facts = container.querySelector('.mi-news-sentiment__driver-meta-facts')
     expect(facts).not.toBeNull()
@@ -114,10 +114,10 @@ describe('news card auto analysis line', () => {
   it('puts the reason in the row button accessible name', async () => {
     // 整行是一个 button，`aria-label` 会覆盖行内文字：不带进可访问名，读屏读者就听不到原因。
     const container = await mountCard(view([
-      { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-below-strength' } }
+      { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-below-magnitude' } }
     ]))
     const row = container.querySelector<HTMLButtonElement>('.mi-news-sentiment__drivers button')
-    expect(row?.getAttribute('aria-label')).toContain('未触发：重要性不到高强度')
+    expect(row?.getAttribute('aria-label')).toContain('未触发：量级不到进列表的门槛')
   })
 
   it('falls back to a real sentence when the recorded code has no copy', async () => {

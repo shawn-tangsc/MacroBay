@@ -49,29 +49,6 @@ export const NOTIFICATION_ROWS: readonly SettingDescriptor[] = Object.freeze([
     availability: 'live'
   },
   {
-    // 舆情提醒挂着 `sentimentAlert` 的 itemKey，但**不是**那条事件的批准位：读者拨的是推送水位
-    // （`intelligence.setNewsPushOutletEnabled`），批准值由批准文件与平台决定，本页不暴露。
-    key: 'setting:notifications.push-outlet',
-    menu: 'notifications',
-    surfaces: ['settings'],
-    level: 'product',
-    field: { kind: 'switch' },
-    read: {
-      command: 'intelligence.getNewsPushOutletState',
-      select: (view) => readViewField(view, 'enabled')
-    },
-    write: {
-      kind: 'value',
-      command: 'intelligence.setNewsPushOutletEnabled',
-      toPayload: (value) => ({ enabled: value === true })
-    },
-    copy: {
-      labelKey: 'pages.intelligence.notification.rows.sentimentAlert.title',
-      helpKey: 'pages.intelligence.notification.rows.sentimentAlert.info'
-    },
-    availability: 'live'
-  },
-  {
     // 「日历事件」是产品自己的提醒设置：开关在详情「开始前」组内，**列表行只显示状态徽标**。
     // 不要按别的行在列表上再补一个开关——那会凭空多出一个入口。
     key: 'setting:notifications.calendar.enabled',
