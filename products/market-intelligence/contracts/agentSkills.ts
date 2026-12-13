@@ -75,6 +75,12 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/publish-review'
   },
   {
+    id: 'publish-material-skill-v1',
+    title: '梳理素材',
+    description: '把一条新闻整理成素材单：事实句、原文引句、读数明细、来源与发布时间、传导、失效条件；取不到就说取不到，不判稿。',
+    module: './agents/skills/publish-material'
+  },
+  {
     id: 'calendar-broadcast-skill-v1',
     title: '事件监听台（丑牛）',
     description: '只播名字、时刻、还有多久；同一发布时刻合成一条，不解读、不代发。',
