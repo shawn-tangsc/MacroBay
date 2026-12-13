@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
 import {
+  NEWS_READING_BASELINE_MAX_GAP_MS,
   newsNoBaselineNoticeOf,
   newsReadingBaselineLineOf,
   newsReadingBaselinesHaveComparison,
   newsReadingBaselinesOf,
-  newsReadingGapTextOf
+  newsReadingGapTextOf,
+  type NewsReadingHistoryLookup
 } from './newsReadingBaseline'
 
 /**
@@ -116,5 +118,69 @@ describe('整条新闻一条可对比的都没有：明确说一句', () => {
     expect(newsReadingBaselinesHaveComparison(newsReadingBaselinesOf([only], [only, previous]))).toBe(true)
     expect(newsNoBaselineNoticeOf('zh-CN')).toContain('这次没有可对比的上一期')
     expect(newsNoBaselineNoticeOf('en-US')).toContain('no comparable previous period')
+  })
+})
+
+describe('上一期优先从历史库取（用户 2026-12-14 批）', () => {
+  const DAY = 86_400_000
+  const current = fact({ factId: 'f-now', value: -197_200_000, observedAt: '2026-12-11T00:00:00.000Z' })
+  const snapshotPrevious = fact({ factId: 'f-snap-prev', value: -40_800_000, observedAt: '2026-12-10T00:00:00.000Z' })
+  const lookupReturning = (point: { value: number; observedAt: string; unit: string | null } | undefined, seen: unknown[] = []) =>
+    ((query) => {
+      seen.push(query)
+      return point
+    }) as NewsReadingHistoryLookup
+
+  it('历史库有上一期：用它，不用快照那条', () => {
+    const seen: unknown[] = []
+    const [reading] = newsReadingBaselinesOf([current], [snapshotPrevious, current], lookupReturning(
+      { value: -50_000_000, observedAt: '2026-12-10T00:00:00.000Z', unit: 'USD' }, seen
+    ))
+    expect(reading?.previous?.value).toBe(-50_000_000)
+    expect(reading?.delta).toBe(-147_200_000)
+    // 查询口拿到的就是「来源 + 指标 + 标的 + 现值时刻」四样。
+    expect(seen).toEqual([{ sourceId: 'cryptoetf-etf-flows', metric: 'etf-net-flow-usd', subject: 'BTC', before: '2026-12-11T00:00:00.000Z' }])
+  })
+
+  it('历史库取不到（undefined）：退回快照同期观测', () => {
+    const [reading] = newsReadingBaselinesOf([current], [snapshotPrevious, current], lookupReturning(undefined))
+    expect(reading?.previous?.value).toBe(-40_800_000)
+    expect(reading?.delta).toBe(-156_400_000)
+  })
+
+  it('两级都没有：只给现值，不写 0', () => {
+    const [reading] = newsReadingBaselinesOf([current], [current], lookupReturning(undefined))
+    expect(reading?.previous).toBeUndefined()
+    expect(newsReadingBaselineLineOf(reading!).includes('上一期')).toBe(false)
+  })
+
+  it('历史库那条超过 7 天：不算上一期；快照有更近的就用快照', () => {
+    const [reading] = newsReadingBaselinesOf([current], [snapshotPrevious, current], lookupReturning(
+      { value: -50_000_000, observedAt: '2026-11-01T00:00:00.000Z', unit: 'USD' }
+    ))
+    expect(reading?.previous?.value).toBe(-40_800_000)
+  })
+
+  it('历史库与快照都超过 7 天：整条无可对比（不拿旧数冒充）', () => {
+    const oldSnapshot = fact({ factId: 'f-old-snap', value: -40_800_000, observedAt: '2026-11-01T00:00:00.000Z' })
+    const [reading] = newsReadingBaselinesOf([current], [oldSnapshot, current], lookupReturning(
+      { value: -50_000_000, observedAt: '2026-11-02T00:00:00.000Z', unit: 'USD' }
+    ))
+    expect(reading?.previous).toBeUndefined()
+    expect(NEWS_READING_BASELINE_MAX_GAP_MS).toBe(7 * DAY)
+  })
+
+  it('历史库单位与现值不一致：不冒充可比，退回快照', () => {
+    const [reading] = newsReadingBaselinesOf([current], [snapshotPrevious, current], lookupReturning(
+      { value: 0.5, observedAt: '2026-12-10T00:00:00.000Z', unit: 'percent' }
+    ))
+    expect(reading?.previous?.value).toBe(-40_800_000)
+  })
+
+  it('历史库那条时点不早于现值：不算上一期', () => {
+    const [reading] = newsReadingBaselinesOf([current], [current], lookupReturning(
+      { value: -50_000_000, observedAt: '2026-12-11T00:00:00.000Z', unit: 'USD' }
+    ))
+    expect(reading?.previous).toBeUndefined()
   })
 })

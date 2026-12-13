@@ -26,6 +26,24 @@ export type NewsReadingBaseline = Readonly<{
   gapMs?: number
 }>
 
+/**
+ * 上一期与现值的最大间隔（用户 2026-12-14 派）：超过 7 天的不算「上一期」，
+ * 避免拿一个月前的数冒充「和上一期比」，按「无可对比」处理。
+ */
+export const NEWS_READING_BASELINE_MAX_GAP_MS = 7 * 86_400_000
+
+/** 历史库给的上一条观测（值 + 时刻 + 单位；单位必须与现值一致才可比）。 */
+export type NewsReadingHistoryPoint = Readonly<{ value: number; observedAt: string; unit: string | null }>
+
+/** 历史库查询口：按（来源 + 指标 + 标的）取**当前观测时刻之前**最近的一条。 */
+export type NewsReadingHistoryLookup = (query: Readonly<{
+  sourceId: string
+  metric: string
+  subject: string
+  /** 现值那条事实的观测时刻（ISO）；上一期必须严格早于它。 */
+  before: string
+}>) => NewsReadingHistoryPoint | undefined
+
 function numberValue(fact: AgentFact): number | undefined {
   return typeof fact.value === 'number' && Number.isFinite(fact.value) ? fact.value : undefined
 }
@@ -54,7 +72,8 @@ function tidy(value: number): number {
  */
 export function newsReadingBaselinesOf(
   selected: readonly AgentFact[],
-  allFacts: readonly AgentFact[]
+  allFacts: readonly AgentFact[],
+  history?: NewsReadingHistoryLookup
 ): readonly NewsReadingBaseline[] {
   const series = new Map<string, AgentFact[]>()
   for (const fact of allFacts) {
@@ -66,31 +85,59 @@ export function newsReadingBaselinesOf(
   return selected.map((fact) => {
     const currentAt = instantOf(fact)
     const currentValue = numberValue(fact)
-    const candidates = (series.get(seriesKeyOf(fact)) ?? [])
-      .filter(candidate => candidate !== fact)
-      .filter(candidate => candidate.unit === fact.unit)
-      .filter(candidate => {
-        const at = instantOf(candidate)
-        return at !== undefined && currentAt !== undefined && at < currentAt
-      })
-      .sort((left, right) => (instantOf(right) ?? 0) - (instantOf(left) ?? 0))
-    const previousFact = candidates[0]
-    const previousValue = previousFact === undefined ? undefined : numberValue(previousFact)
-    const previousAt = previousFact === undefined ? undefined : instantOf(previousFact)
-    if (previousFact === undefined || previousValue === undefined || previousAt === undefined || currentValue === undefined) {
-      return { fact }
-    }
+    if (currentAt === undefined || currentValue === undefined) return { fact }
+    // ① 历史库优先（资金费率多期、15 分钟持仓）；② 取不到再退回快照同期观测。
+    // 两级都按同一个上限筛：间隔超过 7 天的不算上一期（宁可不写对比，不拿旧数冒充）。
+    const fromHistory = historyPointOf(
+      history === undefined || typeof fact.observedAt !== 'string'
+        ? undefined
+        : history({ sourceId: fact.sourceId, metric: fact.metric, subject: fact.subject, before: fact.observedAt }),
+      fact,
+      currentAt
+    )
+    const fromSnapshot = snapshotPreviousOf(series.get(seriesKeyOf(fact)) ?? [], fact, currentAt)
+    const chosen = fromHistory ?? fromSnapshot
+    if (chosen === undefined) return { fact }
     return {
       fact,
-      previous: {
-        value: previousValue,
-        observedAt: previousFact.observedAt as string,
-        unit: previousFact.unit
-      },
-      delta: tidy(currentValue - previousValue),
-      gapMs: currentAt! - previousAt
+      previous: { value: chosen.value, observedAt: chosen.observedAt, unit: chosen.unit },
+      delta: tidy(currentValue - chosen.value),
+      gapMs: currentAt - (Date.parse(chosen.observedAt))
     }
   })
+}
+
+/** 历史库那条是否可用：单位一致、数值有限、严格更早、间隔不超过上限。 */
+function historyPointOf(
+  point: NewsReadingHistoryPoint | undefined,
+  fact: AgentFact,
+  currentAt: number
+): Readonly<{ value: number; observedAt: string; unit: string | null }> | undefined {
+  if (point === undefined || !Number.isFinite(point.value) || point.unit !== fact.unit) return undefined
+  const at = Date.parse(point.observedAt)
+  if (!Number.isFinite(at) || at >= currentAt || currentAt - at > NEWS_READING_BASELINE_MAX_GAP_MS) return undefined
+  return { value: point.value, observedAt: point.observedAt, unit: point.unit }
+}
+
+/** 快照里同一条序列的上一条观测（同域+主语+指标+单位、严格更早、间隔不超过上限，取最近的一条）。 */
+function snapshotPreviousOf(
+  rows: readonly AgentFact[],
+  fact: AgentFact,
+  currentAt: number
+): Readonly<{ value: number; observedAt: string; unit: string | null }> | undefined {
+  const candidates = rows
+    .filter(candidate => candidate !== fact)
+    .filter(candidate => candidate.unit === fact.unit)
+    .filter(candidate => {
+      const at = instantOf(candidate)
+      return at !== undefined && at < currentAt && currentAt - at <= NEWS_READING_BASELINE_MAX_GAP_MS
+    })
+    .sort((left, right) => (instantOf(right) ?? 0) - (instantOf(left) ?? 0))
+  const previousFact = candidates[0]
+  const previousValue = previousFact === undefined ? undefined : numberValue(previousFact)
+  const previousAt = previousFact === undefined ? undefined : instantOf(previousFact)
+  if (previousFact === undefined || previousValue === undefined || previousAt === undefined) return undefined
+  return { value: previousValue, observedAt: previousFact.observedAt as string, unit: previousFact.unit }
 }
 
 /** 这一批读数里有没有任何一条带上一期（整条新闻一条都没有时，题面要明说）。 */
