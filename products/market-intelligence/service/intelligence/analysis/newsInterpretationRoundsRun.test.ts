@@ -572,3 +572,69 @@ describe('读数跟进读数那一问 · 三小项受众 · 压短三条（用�
     expect(first).toContain('导语不重复标题')
   })
 })
+
+describe('对比基线接线（用户 2026-12-14 批的第 ② 条）', () => {
+  const snapshotWithTwoPeriods = {
+    ...snapshot,
+    facts: [
+      ...(snapshot as unknown as { facts: readonly unknown[] }).facts,
+      // 同域 + 同主语 + 同指标 + 同单位，时点更早的一条：这就是「上一期」。
+      { factId: 'f0', evidenceRefId: 'ev-0', metric: 'etf-net-flow-usd', domain: 'capital', subject: 'BTC', value: -4.0, unit: 'percent', observedAt: '2026-12-08T00:00:00.000Z' }
+    ],
+    evidenceRefs: [
+      ...(snapshot as unknown as { evidenceRefs: readonly unknown[] }).evidenceRefs,
+      { evidenceRefId: 'ev-0' }
+    ]
+  } as unknown as EvidenceSnapshot
+
+  const run = async (input: EvidenceSnapshot) => {
+    const turns: string[] = []
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      turns.push(request.messages.map(message => message.content).join('\n'))
+      return { ok: true as const, text: '答。' }
+    })
+    await runNewsInterpretationRounds({ runId: 'mi-ar-1', snapshot: input, invokeText, language: 'zh-CN' })
+    return turns.find(turn => turn.includes('印证'))!
+  }
+
+  it('有上一期：同一行里给出「上一期 … 变动 …」，差值由代码算、符号正确', async () => {
+    const turn = await run(snapshotWithTwoPeriods)
+    const line = turn.split('\n').find(candidate => /^[A-Z]\. .*ETF/u.test(candidate))!
+    expect(line).toContain('上一期')
+    expect(line).toContain('变动 +1.08%')
+    expect(line).toContain('间隔 1 天')
+    // 整批里有可比的一条时，不再印「这次没有可对比的上一期」。
+    expect(turn).not.toContain('这次没有可对比的上一期')
+  })
+
+  it('资金费率这类小百分数在题面里不印成 0%（按量级留位数）', async () => {
+    const fundingSnapshot = {
+      ...snapshot,
+      facts: [
+        ...(snapshot as unknown as { facts: readonly unknown[] }).facts,
+        { factId: 'fund-old', evidenceRefId: 'ev-old', metric: 'funding-rate-percent', domain: 'funding', subject: 'BTC', value: 0.002353, unit: 'percent', observedAt: '2026-12-08T08:00:00.000Z' }
+      ],
+      evidenceRefs: [...(snapshot as unknown as { evidenceRefs: readonly unknown[] }).evidenceRefs, { evidenceRefId: 'ev-old' }]
+    } as unknown as EvidenceSnapshot
+    const turn = await run(fundingSnapshot)
+    const line = turn.split('\n').find(candidate => /^[A-Z]\. .*资金费率/u.test(candidate))!
+    expect(line).toContain('= +0.01%（')
+    expect(line).toContain('上一期 +0.0024%')
+    expect(line).toContain('变动 +0.0076%')
+    // 两位小数那一份会把它印成 0%——题面里不许出现这种丢精度的行。
+    expect(line).not.toContain('= 0%')
+    expect(line).not.toContain('+0%')
+  })
+
+  it('没有上一期：明写「这次没有可对比的上一期」，读数行里不出现「上一期 / 变动」，也不拿 0 顶', async () => {
+    const turn = await run(snapshot)
+    expect(turn).toContain('这次没有可对比的上一期')
+    const readingLines = turn.split('\n').filter(line => /^[A-Z]\. /u.test(line))
+    expect(readingLines.length).toBeGreaterThan(0)
+    for (const line of readingLines) {
+      expect(line).not.toContain('上一期')
+      expect(line).not.toContain('变动')
+    }
+    expect(turn).not.toMatch(/上一期 0/u)
+  })
+})

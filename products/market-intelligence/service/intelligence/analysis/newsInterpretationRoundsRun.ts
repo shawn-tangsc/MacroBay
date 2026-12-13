@@ -7,6 +7,9 @@ import { isDeepReviewCandidate } from '../news-sentiment/newsSentimentMagnitude'
 import { selectNewsPromptFacts, selectNewsRelevantReadings } from './newsPromptSlice'
 import { analysisDiagnosticLog } from './analysisDiagnosticLog'
 import { newsReadingLabelOf } from './newsReadingLabel'
+import {
+  newsNoBaselineNoticeOf, newsReadingBaselineLineOf, newsReadingBaselinesHaveComparison, newsReadingBaselinesOf
+} from './newsReadingBaseline'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { readableAnalysisFactValue } from '../../../contracts/marketAnalysisReadableText'
 import { newsVerificationInstruction } from './newsInterpretationTools'
@@ -86,16 +89,27 @@ function userMessage(question: string): StructuredModelMessage {
  * 名字走 `newsReadingLabelOf`（与读数核对算子同一份）：题面给的英文指标 id 会让模型在正文里
  * 自行翻译成中文，核对时两边名字对不上（2026-12-12：12 个数 11 个 unparsed）。
  */
-function readingLabel(fact: AgentFact, language: 'zh-CN' | 'en-US'): string {
-  // 值走与正文同一份格式化：原样拼会把 `-0.31859433124031833 percent` 塞进题面（真机样本里就是），
-  // 模型于是照抄一串浮点到正文里。
-  const value = readableAnalysisFactValue(
-    analysisModelVocabulary, String(fact.metric ?? ''), fact.value as string | number | null,
-    (fact.unit ?? null) as string | null, language
-  ) ?? String(fact.value ?? '')
-  // 「指标 = 值（时点）」一行一条（用户 2026-12-14）：编号只由 A/B/C 承担，这里不再叠一层序号。
-  const when = typeof fact.observedAt === 'string' ? `（${fact.observedAt.slice(5, 16).replace('T', ' ')} UTC）` : ''
-  return `${newsReadingLabelOf(fact)} = ${value}${when}`.trim()
+/**
+ * 读数里那个数字怎么写成字：与正文同一份格式化（百分比带 %、大数说「亿美元」）。
+ *
+ * 原样拼会把 `-0.31859433124031833 percent` 塞进题面（真机样本里就是），模型于是照抄一串浮点到正文里。
+ * 这里**只决定数字长什么样**：行的结构与「上一期 / 变动」怎么算，全在 `newsReadingBaselineLineOf` 一处。
+ */
+function readingValueText(
+  fact: AgentFact, value: number | string | null, unit: string | null, language: 'zh-CN' | 'en-US'
+): string {
+  // 资金费率这类百分数是 0.0028% 量级：按读者侧那两位小数舍成 0% 就没法核对了
+  // （真机 `mi-ar-18dfa9ad`：现值 0.002755% 印成「0%」）。题面里按量级多给几位。
+  if (typeof value === 'number' && (unit === 'percent' || unit === 'relative-percent')) {
+    const magnitude = Math.abs(value)
+    const digits = magnitude >= 1 ? 2 : magnitude >= 0.01 ? 3 : 4
+    const rounded = Number(value.toFixed(digits))
+    return `${rounded > 0 ? '+' : ''}${rounded}%`
+  }
+  // 其余（美元大数、状态词）走与正文同一份格式化；非数值读数也在这里翻，别让题面印内部码。
+  return readableAnalysisFactValue(
+    analysisModelVocabulary, String(fact.metric ?? ''), value, unit, language
+  ) ?? String(value ?? '')
 }
 
 export async function runNewsInterpretationRounds(input: Readonly<{
@@ -138,9 +152,15 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     slice.marketFacts,
     `${triggerFact?.subjectLabel ?? ''} ${String(triggerFact?.value ?? '')} ${input.factSummary?.facts ?? ''}`
   )
-  const options = newsReadingOptions(marketFacts.map(fact => ({
-    evidenceRefId: fact.evidenceRefId!,
-    label: readingLabel(fact, input.language)
+  /**
+   * 对比基线（用户 2026-12-14 批的第 ② 条）：上一期只在**整份快照事实**里找（切片按指标只留最新
+   * 一条，回到切片前才看得见同指标的多期观测）。差值由 `newsReadingBaselinesOf` 算，题面里不给
+   * 模型自己减；行怎么拼只有 `newsReadingBaselineLineOf` 一处，不再另有一套读数拼法。
+   */
+  const baselines = newsReadingBaselinesOf(marketFacts, input.snapshot.facts ?? [])
+  const options = newsReadingOptions(baselines.map(baseline => ({
+    evidenceRefId: baseline.fact.evidenceRefId!,
+    label: newsReadingBaselineLineOf(baseline, input.language, (value, unit) => readingValueText(baseline.fact, value, unit, input.language))
   })))
   const title = typeof triggerFact?.subjectLabel === 'string' ? triggerFact.subjectLabel : (triggerFact?.subject ?? '')
   // 正文是否缺失：触发事实里那段引句为空，说明这条新闻只有标题。
@@ -176,8 +196,9 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   const readingsBlock = options.length === 0
     ? '这次没有可用读数：本次快照里没有与这条新闻直接相关的盘面读数（不是你没看到，是确实没有）。不要为了凑数引用无关读数，直接在回答里写「都不沾」。'
     : [
-        '本次可用的盘面读数如下（一行一条，「指标 = 值（时点）」；只用这些，别的数不要写，回答里不要复述清单）：',
-        ...options.map(option => `${option.letter}. ${option.label}`)
+        '本次可用的盘面读数如下（一行一条，「指标 = 现值（时点）｜上一期 值（时点，间隔）｜变动 差值」；只用这些，别的数不要写，回答里不要复述清单）：',
+        ...options.map(option => `${option.letter}. ${option.label}`),
+        ...(newsReadingBaselinesHaveComparison(baselines) ? [] : [newsNoBaselineNoticeOf(input.language)])
       ].join('\n')
   /**
    * 会话是否被切断的**事后诊断**（Chief 2026-12-13）：第 2 问起，回答若与题面给过的

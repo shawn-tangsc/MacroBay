@@ -143,20 +143,28 @@ export function newsReadingGapTextOf(gapMs: number, language: 'zh-CN' | 'en-US')
  */
 export function newsReadingBaselineLineOf(
   baseline: NewsReadingBaseline,
-  language: 'zh-CN' | 'en-US' = 'zh-CN'
+  language: 'zh-CN' | 'en-US' = 'zh-CN',
+  /**
+   * 值怎么写成字（可选）。题面那一侧已经有「与正文同一份格式化」（百分比带 %、大数说「亿美元」），
+   * 不传就是这里的原值写法。**行的结构仍只在这里定**，调用方只决定数字长什么样。
+   */
+  formatValue: (value: number | string | null, unit: string | null) => string = (value, unit) =>
+    typeof value === 'number' ? valueTextOf(value, unit) : String(value)
 ): string {
   const fact = baseline.fact
   const currentValue = numberValue(fact)
   const name = newsReadingLabelOf(fact)
   const when = typeof fact.observedAt === 'string' ? instantTextOf(fact.observedAt) : undefined
+  // 非数值读数（如「持仓与费率组合态 = neutral」）也要走调用方的写法：状态词得翻成人话。
   const current = currentValue === undefined
-    ? (fact.value === null ? name : `${name} = ${String(fact.value)}`)
-    : `${name} = ${valueTextOf(currentValue, fact.unit)}${when === undefined ? '' : `（${when}）`}`
+    ? (fact.value === null ? name : `${name} = ${formatValue(fact.value as string, fact.unit)}`)
+    : `${name} = ${formatValue(currentValue, fact.unit)}${when === undefined ? '' : `（${when}）`}`
   if (baseline.previous === undefined || baseline.delta === undefined || baseline.gapMs === undefined) return current
   const previousAt = instantTextOf(baseline.previous.observedAt)
   const gap = newsReadingGapTextOf(baseline.gapMs, language)
-  const previous = `上一期 ${valueTextOf(baseline.previous.value, baseline.previous.unit)}（${previousAt}，间隔 ${gap}）`
-  const deltaText = valueTextOf(baseline.delta, fact.unit)
+  const previous = `上一期 ${formatValue(baseline.previous.value, baseline.previous.unit)}（${previousAt}，间隔 ${gap}）`
+  // 差值那一截的加号由这里加，格式化自带的加号先去掉（否则写成 `++1.08%`）。
+  const deltaText = formatValue(baseline.delta, fact.unit).replace(/^\+/u, '')
   // 差值带符号：读者扫一眼要能分出是放大还是缩小（0 不带符号）。
   const delta = `变动 ${baseline.delta > 0 ? `+${deltaText}` : deltaText}`
   return `${current}｜${previous}｜${delta}`
