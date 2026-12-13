@@ -62,7 +62,13 @@ export function createWorkLogSchema(database: DatabaseSync): void {
    */
   const existing = database.prepare("select sql from sqlite_master where type='table' and name=?").get(workLogPolicy.table) as Record<string, unknown> | undefined
   const sql = String(existing?.sql ?? '')
-  if (existing !== undefined && (!sql.includes("'abandoned'") || !sql.includes("'web-backfill'"))) rebuildWorkLogTable(database)
+  /**
+   * 重建判据（2026-12-13 补第三条）：老库的 CHECK 是**写在表里的**，改契约里的可写角色不会改到它——
+   * `chief`（小道童的自测上报）进不来时，报的是 `CHECK constraint failed: actor_key IN (…)`。
+   * 所以判据按「表里那份 SQL 是否含当前每个可写角色」逐条比，缺一个就重建。
+   */
+  const missingActorKey = workLogWritableActorKeys.some((key) => !sql.includes(`'${key}'`))
+  if (existing !== undefined && (!sql.includes("'abandoned'") || !sql.includes("'web-backfill'") || missingActorKey)) rebuildWorkLogTable(database)
   database.exec(`
     CREATE TABLE IF NOT EXISTS ${workLogPolicy.table} (
       seq                    INTEGER PRIMARY KEY AUTOINCREMENT,
