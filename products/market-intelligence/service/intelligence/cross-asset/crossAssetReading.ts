@@ -82,6 +82,13 @@ export type CrossAssetReadingCorrelationInput =
 
 export type CrossAssetReadingLegValue =
   | Readonly<{ state: 'available'; returnPercent: number }>
+  /**
+   * 市场休市、用最后收盘值参与（用户 2026-12-13 拍板 B 案）：它**不是**缺数据。
+   *
+   * 停盘腿的收益照样参与判断（方向由最后收盘算），但档位只许被它「确认」、不许被它「翻」——
+   * 那条规则在 `marketStateRegimeConfirmation.decideRegimeUnderClosedLegs`，一处实现。
+   */
+  | Readonly<{ state: 'closed'; returnPercent: number; closedAt: string; reopensAt?: string }>
   | Readonly<{ state: 'unavailable'; reason: 'missing' | 'stale' | 'insufficient' | 'zero-variance' }>
 
 export type CrossAssetReadingInput = Readonly<{
@@ -98,7 +105,7 @@ export type CrossAssetReading =
     state: 'judged'
     window: '24h'
     scenario: CrossAssetReadingScenarioId
-    legs: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number }>[]
+    legs: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number; closedAt?: string }>[]
     refuted: readonly Readonly<{ scenario: CrossAssetReadingScenarioId; leg: CrossAssetReadingLeg }>[]
     correlation: CrossAssetReadingCorrelation
     relativeReturns: Readonly<{ btcMinusIndex: number | null; ethMinusBtc: number | null }>
@@ -109,7 +116,7 @@ export type CrossAssetReading =
     reason: CrossAssetReadingUndeterminedReason
     leg?: CrossAssetReadingLeg
     /** 只有"认不出组合"时才带：缺腿/停更时根本没有完整的腿集可描述。 */
-    legs?: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number }>[]
+    legs?: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number; closedAt?: string }>[]
     refuted: readonly Readonly<{ scenario: CrossAssetReadingScenarioId; leg: CrossAssetReadingLeg }>[]
   }>
 
@@ -127,7 +134,8 @@ function matches(direction: CrossAssetReadingDirection, expected: Condition['dir
 export function resolveCrossAssetReading(input: CrossAssetReadingInput): CrossAssetReading {
   if (input.window !== crossAssetReadingPolicy.window) return Object.freeze({ state: 'undetermined', reason: 'window-not-judged', refuted: Object.freeze([]) })
   /** 读到的那些腿的三态。缺腿时也要它：「能排除什么」只依赖读到的腿，缺的那条不参与判断。 */
-  const available = crossAssetReadingLegs.filter(leg => input.legs[leg].state === 'available')
+  /** 参与判读的腿：读到的（`available`）与休市但有最后收盘的（`closed`）都算——休市不是缺数据。 */
+  const available = crossAssetReadingLegs.filter(leg => input.legs[leg].state !== 'unavailable')
   const directions = Object.fromEntries(available.map(leg => [
     leg, crossAssetLegDirection(leg, (input.legs[leg] as { returnPercent: number }).returnPercent, input.window)
   ])) as Partial<Record<CrossAssetReadingLeg, CrossAssetReadingDirection>>
@@ -149,7 +157,7 @@ export function resolveCrossAssetReading(input: CrossAssetReadingInput): CrossAs
     const value = input.legs[leg]
     // Missing first, then stale: a leg that never arrived cannot be judged by its age, and the reader is
     // told which leg stopped the reading rather than that "some data" is missing.
-    if (value.state !== 'available') {
+    if (value.state === 'unavailable') {
       const reason = value.reason === 'missing' ? 'legs-missing' : 'stale'
       /**
        * 缺一条腿时**整档判不了**（五个剧本每一个都要求美元），但「能排除的」照旧能排除：违反某个剧本
@@ -160,9 +168,14 @@ export function resolveCrossAssetReading(input: CrossAssetReadingInput): CrossAs
     }
   }
   /** 四条腿都在：判读本身照旧。 */
-  const legReadings = Object.freeze(crossAssetReadingLegs.map(leg => Object.freeze({
-    leg, direction: directions[leg]!, returnPercent: (input.legs[leg] as { returnPercent: number }).returnPercent
-  })))
+  const legReadings = Object.freeze(crossAssetReadingLegs.map(leg => {
+    const value = input.legs[leg] as { returnPercent: number; closedAt?: string }
+    return Object.freeze({
+      leg, direction: directions[leg]!, returnPercent: value.returnPercent,
+      // 休市的腿把「停在什么时候」一起带出去：依据里要写「美元与黄金停在周五收盘」，读侧不重算。
+      ...(value.closedAt === undefined ? {} : { closedAt: value.closedAt })
+    })
+  }))
   const selected = crossAssetReadingScenarios.find(scenario => mismatches(scenario).length === 0)
   const refuted = nearMisses(selected?.id)
   if (!selected) return Object.freeze({ state: 'undetermined', reason: 'no-match', refuted, legs: legReadings })

@@ -8,6 +8,7 @@ import { crossAssetMacroCurvePolicy, crossAssetMacroCurves, type CrossAssetMacro
 import type { ClosedBar, StoredSymbol } from './binanceCrossAssetClient'
 import { crossAssetPolicy } from './crossAssetPolicy'
 import { createUnjudgedReadingLog } from './marketStateUnjudgedLog'
+import type { CrossAssetLegSessionOf } from './crossAssetLegSession'
 import { resolveCrossAssetReading, type CrossAssetReadingLegValue } from './crossAssetReading'
 import { crossAssetRowMarketState, type CrossAssetMarketState } from './crossAssetIndexSession'
 import {
@@ -19,6 +20,31 @@ import {
   type DroppedRelativeStrengthCrossing, type RelativeStrengthSeriesPoint
 } from '../signals/marketStateRelativeStrength'
 import { sharpMoveLegs, type SharpMoveLeg } from '../signals/marketStateSharpMove'
+
+/**
+ * 一条宏观腿（美元/黄金）怎么落成判读的输入（用户 2026-12-13 拍板 B 案）。
+ *
+ * 三种来源分得开：
+ * - 没有读数 → `missing`（真缺，不是休市）；
+ * - 有读数、场次说关着 → `closed`（用最后收盘参与，并带停在哪一刻）；
+ * - 有读数、场次说开着或没有场次数据 → `available`。
+ *
+ * **只有场次数据能判休市**：拿「这条读数旧了几个小时」去猜，正是把「本该更新却没更新」和
+ * 「本来就没有新成交」混成一个判据的错法。休市也**优先于偏旧**：这一格只出一句话。
+ */
+export function macroLegReadingOf(
+  point: Readonly<{ returnPercent: number | null }> | undefined,
+  session: Readonly<{ state: 'open' } | { state: 'closed'; closedAt: string; reopensAt?: string }> | undefined
+): CrossAssetReadingLegValue {
+  if (!point || point.returnPercent === null) return Object.freeze({ state: 'unavailable', reason: 'missing' })
+  if (session?.state === 'closed') {
+    return Object.freeze({
+      state: 'closed', returnPercent: point.returnPercent, closedAt: session.closedAt,
+      ...(session.reopensAt === undefined ? {} : { reopensAt: session.reopensAt })
+    })
+  }
+  return Object.freeze({ state: 'available', returnPercent: point.returnPercent })
+}
 
 type LiveQuote = { state: 'live' | 'stale'; price: string; tradedAtMs: number; receivedAtMs: number } | { state: 'missing' }
 type Live = { state: 'disabled' | 'connecting' | 'live' | 'stale' | 'limited' | 'unavailable'; quotes: Record<CrossAssetId, LiveQuote>; priceDecimals?: Partial<Record<CrossAssetId, number>> }
@@ -90,6 +116,11 @@ export function createCrossAssetSnapshotQuery(deps: {
    * 事后只能靠这一行回答「那次为什么没报」。
    */
   log?: (event: string, fields?: Readonly<Record<string, unknown>>) => void
+  /**
+   * 这一腿的市场此刻开着还是关着（用户 2026-12-13 拍板 B 案）：**注入进来**，场次数据挂在
+   * macro-calendar 的交易日表上。缺席＝没有场次数据，按「不知道」处理——不许拿数据新旧猜休市。
+   */
+  legSessionOf?: CrossAssetLegSessionOf
 }) {
   /**
    * The cache is keyed by what the answer depends on: the store revision, the analysis instant, and
@@ -298,10 +329,8 @@ export function createCrossAssetSnapshotQuery(deps: {
           const metric = safeCopy.closedReturns[asset]['24h']
           return metric.state === 'available' ? { state: 'available', returnPercent: metric.value } : { state: 'unavailable', reason: metric.reason }
         }
-        const macroLeg = (proxy: 'dxy' | 'gold'): CrossAssetReadingLegValue => {
-          const point = safeCopy.macroCurves?.[proxy]?.at(-1)
-          return point && point.returnPercent !== null ? { state: 'available', returnPercent: point.returnPercent } : { state: 'unavailable', reason: 'missing' }
-        }
+        const macroLeg = (proxy: 'dxy' | 'gold'): CrossAssetReadingLegValue =>
+          macroLegReadingOf(safeCopy.macroCurves?.[proxy]?.at(-1), deps.legSessionOf?.(proxy, end))
         const asNumber = (metric: (typeof safeCopy.relativeReturns)['btcMinusIndex']): number | null =>
           metric.state === 'available' ? metric.value : null
         const correlation = safeCopy.correlations.indexBtc
