@@ -8,6 +8,7 @@ import type {
 /** 诊断标记的格式化仍从这里导出：既有调用方与用例不用改 import。 */
 export { formatMarketAnalysisContextDiagnostic } from '../analysis/analysisContextDiagnostic'
 import { crossAssetAnalysisRanges } from '../cross-asset/crossAssetAnalysisWindows'
+import { regimeVerificationObservationOf } from '../analysis/regimeVerificationObservation'
 import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '../analysis/verificationObservations'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
@@ -61,7 +62,7 @@ import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '../application/marketAnalysisSettingsStore'
 import { createPredictionVerificationService } from '../analysis/predictionVerificationService'
 import type { PredictionVerificationObservation } from '../analysis/predictionVerificationService'
-import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
+import { parseCrossAssetSnapshot, type CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '../analysis/analysisFailureNotice'
 import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
@@ -361,17 +362,16 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       if (!await isEnabled()) return
       const asOf = readCanonicalAsOf(payload)
       if (!asOf) throw new Error('analysis-invalid-job-payload')
+      const readWireSnapshot = (query: { range: '1h' | '24h' | '7d'; asOf: string }): CrossAssetSnapshot | undefined => { try { return crossAssetQuery ? parseCrossAssetSnapshot(crossAssetQuery(query)) : undefined } catch { return undefined } }
       const result = predictionVerification.verifyDue({
         asOf,
         observations: buildMarketAnalysisVerificationObservations(asOf, input.pipeline.listItems(), {
           funding: await readFundingHistory(input.publicQueryService, asOf),
-          crossAsset: crossAssetQuery ? { query: query => {
-            try { return parseCrossAssetSnapshot(crossAssetQuery!(query)) }
-            catch { return undefined }
-          } } : undefined
+          crossAsset: crossAssetQuery ? { query: readWireSnapshot } : undefined,
+          regime: regimeVerificationObservationOf(readWireSnapshot({ range: '24h', asOf }), asOf)
         })
       })
-      // 结算本身不发通知：N8 `calibration.result` 已从批准表撤回（编号不复用），结算结果由校准视图呈现。
+      // 结算本身不发通知：N8 calibration.result 已撤回，结算结果由校准视图呈现。
       await context.log({
         level: 'info',
         message: `Verified ${result.verified} due market prediction(s); skipped ${result.skipped}.`,
