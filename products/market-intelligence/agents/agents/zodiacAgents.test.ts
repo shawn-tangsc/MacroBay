@@ -327,15 +327,23 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-11：三套版面是写法档位、不是角色；白鳞是一问答候选，不建人。
     // 用户 2026-12-11：写手做成真 bot（一帖一群的群成员必须是 bot），旧句「档位不是角色」已作废。
     // 2026-12-12 银鳞进来：五只写手，深评那本单列（一种写法＝一本技能＋一只小弟）。
-    expect(write).toContain('三套版面与五只专职写手')
+    // 2026-12-14 用户定：体裁只有一个（观点评论），写手只有一只；旧三档（快讯/深度/盘口）作废。
+    expect(write).toContain('体裁：只有一个')
+    expect(write).toContain('写手只有一只')
+    expect(write).toContain('篇幅不设档')
+    expect(write).toContain('默认就是观点评论')
+    // 标题：给方向与锋芒、不把结论说死；可夸张到极致，唯一剩下的边界是不许把事件换成另一件事。
+    expect(write).toContain('标题给方向与锋芒')
+    expect(write).toContain('不把结论说死')
+    expect(write).toContain('标题可以不给数')
+    expect(write).toContain('正文必须给准数')
+    expect(write).toContain('可以夸张到极致')
+    expect(write).toContain('不许把事件本身换成另一件事')
+    expect(write).toContain('情绪清单')
     expect(write).toContain('publish-deep-review')
     expect(write).toContain('白鳞 · 选题')
     expect(write).toContain('WRITER_ID_BY_STYLE')
-    expect(write).toContain('不铺垫、不展开机制')
-    expect(write).toContain('350–450 字')
-    expect(write).toContain('数字打头')
     expect(write).toContain('给 3 个观点候选，各一句，标依据')
-    expect(write).toContain('版本里记 `style`')
     expect(write).toContain('不进结构化字段名、不进 `actor_key`')
     expect(write).toContain('审稿别把它数成第六段')
     expect(write).toContain('不许升华、不许总结全文')
@@ -432,7 +440,6 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('把「断」那一句删掉')
     expect(write).toContain('短词不许单独成句')
     expect(write).toContain('对着读者说话优先')
-    expect(write).toContain('这也行')
     expect(write).toContain('只有标签没有事件')
     expect(write).toContain('对着读者说话，比喊给市场听有用')
     expect(write).toContain('事件里的人物')
@@ -447,7 +454,6 @@ describe('十二生肖智能体', () => {
     // 2026-12-11 三类素材的读数口径与默认版面（舆情/AI分析核出的真库事实）。
     expect(write).toContain('美元只读 `dxy-synthetic`')
     expect(write).toContain('不许把它的旧值当今天')
-    expect(write).toContain('版面选「深度」')
     expect(write).toContain('不加第四个状态值')
     expect(write).toContain('影响不确定」也算合格')
     expect(write).toContain('事件 → 中间变量 → 对该标的的影响')
@@ -472,15 +478,10 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-11 给了完整的「心情→语气词」六类表（整表替换旧示例表）；旧表不许残留。
     // 2026-12-11 补两条边界：圈内梗低频、深度版少用（防止词表被用过头）。
     expect(write).toContain('圈内梗低频')
-    expect(write).toContain('深度版只在关键处放一个')
     expect(write).toContain('家人们谁懂啊')
-    expect(write).toContain('先看这篇是什么心情')
     expect(write).toContain('句末可加「啊／呢／吧」')
     expect(write).toContain('不许先挑一个语气词再往上套')
     // 用户 2026-12-11 改口：旧表的好词并进新表（不是整表替换），所以那条禁止旧表出现的反向断言删掉。
-    expect(write).toContain('这也行')
-    expect(write).toContain('别动、现在别追、来不及了')
-    expect(write).toContain('这算什么、谁批的')
     expect(write).toContain('链条归对口角色')
     expect(write).toContain('心情不是作者自选')
     expect(write).toContain('由读者该有的感受反推出来')
@@ -530,7 +531,6 @@ describe('十二生肖智能体', () => {
     // 用户 2026-12-10 二次收口：交付形状改成「一次问完」——不再有「先答能、再等第二问」；正文不加任何前缀/标记。
     expect(write).toContain('其它一律按驳回')
     // 用户 2026-12-11：版面由巳蛇自己定（Q0.5），两次不合规按快讯并记账。
-    expect(write).toContain('两次不合法按快讯')
     expect(write).toContain('style-defaulted')
     expect(write).toContain('群里写完')
     expect(write).toContain('工作流不再逐问')
@@ -578,7 +578,6 @@ describe('十二生肖智能体', () => {
     expect(write).toContain('一整段连写的「依据：……」只算一条')
     // 点版面的例外：无传导事实帖可以用快讯；要写链条必须深度。
     expect(write).toContain('无传导、只讲')
-    expect(write).toContain('必须深度')
     expect(angle).toContain('2–3 条论证')
     expect(angle).toContain('论证少于两条 = 断言 = 这个候选作废')
     expect(angle).toContain('不许凑数')
