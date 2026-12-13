@@ -120,13 +120,24 @@ export function wireMacroCalendarEventInterpretation(deps: Readonly<{
             return row?.state === 'ready' ? row.text : undefined
           } catch { return undefined }
         }
+        const zhText = textOf('zh-CN')
+        const enText = textOf('en-US')
         const content = renderCalendarInterpretationNotification({
           eventName: entry.title,
           ...(entry.periodKey === undefined ? {} : { periodKey: entry.periodKey }),
-          ...(textOf('zh-CN') === undefined ? {} : { 'zh-CN': textOf('zh-CN')! }),
-          ...(textOf('en-US') === undefined ? {} : { 'en-US': textOf('en-US')! })
+          ...(zhText === undefined ? {} : { 'zh-CN': zhText }),
+          ...(enText === undefined ? {} : { 'en-US': enText })
         })
-        if (content !== undefined) {
+        /**
+         * **取不到成品就不提交**（2026-12-13 真机 `notification.copy-missing`）：以前这里把一份
+         * 空/半份 copy 交给平台，换回一个被拒的回执——读者没收到、日志里只有平台那一行，查不出
+         * 是哪一句缺。现在零提交，并留一行具名日志（哪条发布、哪种语言）。
+         */
+        if (content === undefined) {
+          deps.log?.('warn', 'MI_CALENDAR_INTERPRETATION_COPY_MISSING', {
+            eventKey: entry.eventKey, language: entry.locale
+          })
+        } else {
           /**
            * 推送被受理后把「客户收到的那一份原文」落到解读行（用户 2026-12-12）：
            * 抽屉第一块读它，与手机**逐字一致**；推失败/没推过就什么都不写，那块整块不画。

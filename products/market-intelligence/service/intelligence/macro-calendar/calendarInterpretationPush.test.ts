@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { missingRenderedField } from '@platform/notifications/runtime/notificationSubmitValidation'
+
 import {
   buildCalendarInterpretationRequest, calendarInterpretationNotifTitle, renderCalendarInterpretationNotification,
   CALENDAR_INTERPRETATION_EVENT_ID
@@ -43,6 +45,37 @@ describe('解读出稿的通知内容', () => {
     // 首行仍是「事件名 · 期次」，正文在它下面。
     expect(body.split('\n')[0]).toBe('CPI')
     expect(body.split('\n')[1]).toBe(long)
+  })
+})
+
+/**
+ * **单语成品的提交形状**（2026-12-13 真机 `notification.copy-missing` 的真因）：
+ * 平台在「没有 `edition`」时要求中英两份齐全（`missingRenderedField`），而解读是模型按读者语言
+ * 写的一篇，只可能有一份。契约给单语言源头的口子就是 `edition.locale`——这里钉住两件事：
+ * ① 单语成品必须带上它，**平台才会收**；② 双语都在时不带（那不是「只有一种语言」）。
+ */
+describe('单语成品：用 edition.locale 标明它是哪一种（否则平台按 copy-missing 拒收）', () => {
+  it('只有中文 → 带 edition（locale=zh-CN），平台完整性检查通过', () => {
+    const content = renderCalendarInterpretationNotification({ eventName: 'CPI', 'zh-CN': '中文正文' })!
+    const request = buildCalendarInterpretationRequest({
+      eventKey: 'uuid-a', dataKey: 'hash-1', content, occurredAt: '2026-12-13T05:06:00.000Z', generation: 2
+    })
+    expect(request.edition).toEqual({
+      editionId: 'interpretation:uuid-a:hash-1:2', locale: 'zh-CN'
+    })
+    // 用平台自己的完整性判据（就是拒收我们的那一条）：带 edition 过，不带就是 en-US.title 缺。
+    expect(missingRenderedField(request.rendered!, request.edition?.locale)).toBeUndefined()
+    expect(missingRenderedField(request.rendered!, undefined)).toBe('en-US.title')
+  })
+
+  it('中英两份都在 → 不带 edition（两份齐全本来就是常规形状）', () => {
+    const content = renderCalendarInterpretationNotification({
+      eventName: 'CPI', 'zh-CN': '中文正文', 'en-US': 'English body' })!
+    const request = buildCalendarInterpretationRequest({
+      eventKey: 'uuid-a', dataKey: 'hash-1', content, occurredAt: '2026-12-13T05:06:00.000Z'
+    })
+    expect(request.edition).toBeUndefined()
+    expect(missingRenderedField(request.rendered!, undefined)).toBeUndefined()
   })
 })
 

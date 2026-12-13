@@ -78,13 +78,28 @@ export function buildCalendarInterpretationRequest(input: Readonly<{
   generation?: number
   sourceAgentId?: string
 }>): NotificationSubmitRequest {
+  /**
+   * **成品只有一种语言时，必须把它标出来**（2026-12-13 真机 `notification.copy-missing` 的真因）：
+   * 平台的提交门在「没有 `edition`」时要求中英两份都齐（`missingRenderedField`），而解读是模型按
+   * 读者语言写的一篇，物理上只可能有一份。平台为此留的口子就是这份契约：内容本身只有一种语言时
+   * **只给那一份，用 `edition.locale` 说明是哪一种**（`notification-event-catalog-contract.md`
+   * §3.3「只有一种语言的源头怎么办」，读侧按它挑、不拿另一种顶上）。
+   *
+   * `editionId` 用这一版解读自己的身份：落库供 `redeliverPush` 核对，不与日报期次混用。
+   */
+  const languages = (['zh-CN', 'en-US'] as const).filter((language) => input.content[language] !== undefined)
+  const singleLanguage = languages.length === 1 ? languages[0] : undefined
+  const generation = input.generation ?? 1
   return {
     eventTypeId: CALENDAR_INTERPRETATION_EVENT_ID,
     occurredAt: input.occurredAt,
     ...(input.sourceAgentId === undefined ? {} : { sourceAgentId: input.sourceAgentId }),
+    ...(singleLanguage === undefined ? {} : {
+      edition: { editionId: `interpretation:${input.eventKey}:${input.dataKey}:${generation}`, locale: singleLanguage }
+    }),
     dedupeVars: {
       builder: 'template',
-      vars: { eventKey: input.eventKey, dataKey: input.dataKey, generation: String(input.generation ?? 1) }
+      vars: { eventKey: input.eventKey, dataKey: input.dataKey, generation: String(generation) }
     },
     rendered: input.content,
     actions: [],
