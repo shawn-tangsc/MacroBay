@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   FAILURE_DETAIL_MAX_CHARS,
+  hardCapFailureOf,
   noReasonFailureOf,
   prepMissingFailureOf,
   reviewFailureOf,
@@ -86,6 +87,13 @@ describe('失败原因那句（先说为什么，后说谁）', () => {
   it('最后一句拿不到发言者：不写「未知」占位，只写停在哪', () => {
     const text = timeoutFailureOf({ limitSeconds: 600, stage: '审标题', lastSaidBy: '' })
     expect(text).toBe('超时：10 分钟内没走完，停在审标题（最后一句没人认得出是谁）')
+    expectHuman(text)
+  })
+
+  it('兜底上限那一句：写明是兜底、停在哪、等的是谁、最后一句是谁（不写成「超时」）', () => {
+    const text = hardCapFailureOf({ limitSeconds: 3600, stage: '审标题', waitingFor: SNAKE, lastSaidBy: WRITER })
+    expect(text).toBe('到了兜底上限 60 分钟，还没结算，停在审标题（等的是 ' + SNAKE + '；最后一句是 ' + WRITER + '）')
+    expect(text).not.toContain('超时')
     expectHuman(text)
   })
 

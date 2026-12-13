@@ -32,7 +32,7 @@ import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerat
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, reviewRecordOf } from './postGenerationTraceFields'
 import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
-import { POSTGEN_TOTAL_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
+import { POSTGEN_HARD_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import {
   noReasonFailureOf,
   prepMissingFailureOf,
@@ -105,8 +105,10 @@ export function createPostGenerationRunner(input: Readonly<{
   now?: () => Date
   /** 用例注入：一棒预算与轮询间隔（缺省仍是生产值；不新增常量）。 */
   deadlineMs?: number
-  /** 用例注入：整单业务时限（生产 600 秒，见 postGenerationDeadline；用例注入小值）。 */
-  totalLimitSeconds?: number
+  /** 用例注入：兜底上限（生产 3600 秒，见 postGenerationDeadline；用例注入小值）。 */
+  hardLimitSeconds?: number
+  /** 用例注入：运行时的静默上限（多久没有新消息才判停）；默认用运行时那份（10 分钟）。 */
+  stallMs?: number
   pollMs?: number
   /** 推手机：走平台通知系统；没传就只写记录（不假装推过）。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
@@ -140,7 +142,7 @@ export function createPostGenerationRunner(input: Readonly<{
       input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
     }
     const nowDate = input.now ?? (() => new Date())
-    const totalLimitSeconds = input.totalLimitSeconds ?? POSTGEN_TOTAL_LIMIT_SECONDS
+    const hardLimitSeconds = input.hardLimitSeconds ?? POSTGEN_HARD_LIMIT_SECONDS
 
     /** 步骤表（2026-12-13 用户定）：同一人可以出现多步——巳蛇在初判 / 选观点 / 审稿出现四次。 */
     // 成员带**稳定 agentId**：建群校验按 id 判，改名（墨鳞 · 深度 → 观点评论）不再判「不在宿主里」。
@@ -182,7 +184,9 @@ export function createPostGenerationRunner(input: Readonly<{
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
       goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage)].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
-      deadlineMs: input.deadlineMs ?? 180_000
+      deadlineMs: input.deadlineMs ?? 180_000,
+      // 判「停」看的是多久没有新消息（运行时判）；用例注入小值，生产用运行时默认（10 分钟）。
+      ...(input.stallMs === undefined ? {} : { stallMs: input.stallMs })
     }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     /** 步骤序号：0 初判/1 素材单/2 三候选/3 选观点/4 开工卡/5 大纲/6 审卡/7 正文/8 审正文/9 标题/10 审标题。 */
@@ -236,10 +240,9 @@ export function createPostGenerationRunner(input: Readonly<{
           return { status: 'refused' as const, summary: `第 ① 步驳回：不写（${refusalReasonOf(initial)}）` }
         }
         const writer = writerOf(run)
-        // 业务时限（触发归业务）：到点不再等；先说为什么没走完，最后一句是谁说的放括号里。
-        if (run.seconds >= totalLimitSeconds) {
-          const missing = missingPrepOf(run)
-          return { status: 'failed' as const, summary: giveUpReasonOf({ run, writer, canglin, snake, limitSeconds: totalLimitSeconds, extra: missing.length === 0 ? '' : `开工卡缺 ${missing.join('、')}，没进写手那一步` }) }
+        // 兜底上限（唯一按总时长收口的地方；平时判「停」看多久没有新消息，由运行时判）。
+        if (run.seconds >= hardLimitSeconds) {
+          return { status: 'failed' as const, summary: giveUpReasonOf({ run, writer, canglin, snake, limitSeconds: hardLimitSeconds }) }
         }
         // 关键项缺结论：没进写手那一步（业务判据，不拿正文反推）。
         const missing = missingPrepOf(run)
@@ -279,8 +282,8 @@ export function createPostGenerationRunner(input: Readonly<{
       /** 结算判据：正文审过才允许写标题，标题审过才收口；退回走 redo:N，最多一轮。 */
       settled: (run) => {
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
-        if (run.seconds >= totalLimitSeconds) { // 业务时限：到点认输，运行时照办收口并推送
-          return { settled: false, giveUp: true, reason: giveUpReasonOf({ run, writer: writerOf(run), canglin, snake, limitSeconds: totalLimitSeconds }) }
+        if (run.seconds >= hardLimitSeconds) { // 兜底上限：唯一按总时长认输的地方（不是 10 分钟判死）
+          return { settled: false, giveUp: true, reason: giveUpReasonOf({ run, writer: writerOf(run), canglin, snake, limitSeconds: hardLimitSeconds }) }
         }
         const writer = writerOf(run)
         const initial = textAt(run, 0)
@@ -297,7 +300,8 @@ export function createPostGenerationRunner(input: Readonly<{
           input.log?.('warn', 'prep-incomplete', { missing, redos: run.redos })
           return run.redos === 0
             ? { settled: false, reason: `开工卡缺项：${missing.join('、')}`, redo: 4 }
-            : { settled: false, reason: `开工卡改了一轮仍缺：${missing.join('、')}（没让写手动笔）` }
+            // 改一轮仍缺 = 缺项不会补上：当场认输（与「打回轮次用尽」同一条口径），不干等到兜底上限。
+            : { settled: false, giveUp: true, reason: prepMissingFailureOf(missing, writer) }
         }
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${writer} 还没交逻辑大纲` }
         if (textAt(run, 6).length === 0) return { settled: false, reason: `${snake} 还没审开工卡与大纲` }

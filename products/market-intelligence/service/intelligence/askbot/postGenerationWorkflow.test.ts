@@ -466,7 +466,7 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
       // 内容不够时运行时不再立刻收口（2026-12-13）：用注入的短预算，不跑 180 秒真时间。
       deadlineMs: 300,
       pollMs: 20,
-      totalLimitSeconds: 2,
+      stallMs: 400,
       submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
     })
     const result = await runner()
@@ -586,7 +586,7 @@ describe('两次审分开（2026-12-13 用户定稿：正文过审才允许写�
     const sent: Array<Record<string, unknown>> = []
     const runner = createPostGenerationRunner({
       workLog: store, dataDir: '/tmp/never-read', material,
-      deadlineMs: 300, pollMs: 20, totalLimitSeconds: 2,
+      deadlineMs: 300, pollMs: 20, stallMs: 400,
       submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
     })
     const result = await runner()
@@ -666,7 +666,7 @@ describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手
       material,
       deadlineMs: 300,
       pollMs: 20,
-      totalLimitSeconds: 2,
+      stallMs: 400,
       log: (level, event, fields) => { void level; logs.push({ event, fields }) }
     })
     const result = await runner()

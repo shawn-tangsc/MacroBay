@@ -2,7 +2,7 @@
  * 「这一单多久算认输」是**业务**的判断（用户 2026-12-14：守护是通用功能的事儿，触发是业务的事儿）。
  *
  * 运行时只管机制；这里给三条业务判断：
- * 1. 整单业务时限 `POSTGEN_TOTAL_LIMIT_SECONDS`（依据见常量注释）；
+ * 1. 兜底上限 `POSTGEN_HARD_LIMIT_SECONDS`（**唯一**按总时长收口的地方；平时判「停」看无进展情况）；
  * 2. 到点后卡在谁·哪一步（**中文步骤名**，不写「第 N 棒」这种内部编号）；
  * 3. 最后一次发言摘要（给手机推送与记录用，取真原文前 40 字，不编）。
  *
@@ -10,14 +10,14 @@
  */
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
-import { timeoutFailureOf } from './postGenerationFailure'
+import { hardCapFailureOf } from './postGenerationFailure'
 
 /**
- * 整单业务时限：**10 分钟**。
- * 依据：11 步里人真正干活 6 棒（初判／素材／候选＋卡／卡纲／正文／标题），每棒留约 90 秒，
- * 加建群、开场与收口余量 ≈ 10 分钟；比「每步 3 分钟 × 11 棒」短得多，不让读者干等半小时。
+ * 兜底上限：**60 分钟**。不是「到点就判死」的时限——用户 2026-12-14 真机：04:45 开跑、
+ * 群里明明还在写，04:55 就被报「超时」并推了手机。判「停」看的是**多久没有新消息**（运行时判：
+ * 没人写 + 距最后一条新消息 ≥ 静默上限），总时长只在这条兜底上限上收口，且 detail 必须写明是兜底。
  */
-export const POSTGEN_TOTAL_LIMIT_SECONDS = 600
+export const POSTGEN_HARD_LIMIT_SECONDS = 3600
 
 /** 步骤序号 → 中文步骤名（给卡点用；不写「第 N 棒」）。 */
 const STEP_LABELS: readonly (readonly [number, string])[] = [
@@ -57,11 +57,11 @@ export function giveUpReasonOf(input: Readonly<{
   // 在等谁交：写手那五步是写手本人，素材单是苍鳞，其余是巳蛇（只用来写「等的是谁」，不排序、不催办）。
   const waitingFor = WRITER_STEP_INDEXES.has(stage.index) ? input.writer : (stage.index === 1 ? input.canglin : input.snake)
   const last = input.run.steps.at(-1)
-  return timeoutFailureOf({
+  void input.extra
+  return hardCapFailureOf({
     limitSeconds: input.limitSeconds,
     stage: stage.label,
     waitingFor,
-    lastSaidBy: last === undefined ? '' : last.actor,
-    ...(input.extra === undefined || input.extra === '' ? {} : { extra: input.extra })
+    lastSaidBy: last === undefined ? '' : last.actor
   })
 }

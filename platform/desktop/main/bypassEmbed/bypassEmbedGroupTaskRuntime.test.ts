@@ -11,6 +11,7 @@ import {
   type GroupTaskWorkflow
 } from './bypassEmbedGroupTaskRuntime'
 import type { HostRoomClient } from './bypassEmbedHostRooms'
+import type { GroupTaskFinish } from './bypassEmbedGroupTaskRuntime'
 import {
   forgetGroupTaskSubmissionsForTest,
   runningGroupTaskOrders,
@@ -1024,5 +1025,86 @@ describe('后加进群的人（用户 2026-12-14：建群只拉两只，初判�
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('墨鳞 · 观点评论 没被拉进群')
     expect(revisions.at(-1)?.status).toBe('failed')
+  })
+})
+
+/**
+ * 判死只看「无进展」（用户 2026-12-14 04:45 那单：群里明明还在写，10 分钟到点就报超时并推手机）。
+ *
+ * 时间按 1/60 缩放：1 秒 = 1 分钟。`stallMs` 是「多久没有新消息」，`hardLimitMs` 是唯一按总时长的兜底。
+ */
+describe('判死只看无进展，不看整单跑了多久', () => {
+  const scaled: GroupTaskWorkflow = { ...workflow, stallMs: 3_000, hardLimitMs: 60_000 }
+  const settledAt = (minutes: number): GroupTaskLedger => ({
+    ...ledger,
+    settled: (run) => (run.seconds >= minutes ? { settled: true } : { settled: false, reason: '审稿还没给结论' })
+  })
+  const bothSaid = (poll: number) => [
+    { botId: lead.id, name: lead.name, text: `进度 ${String(poll)} A` },
+    { botId: second.id, name: second.name, text: `进度 ${String(poll)} B` }
+  ]
+
+  const drive = async (input: Readonly<{
+    ledger: GroupTaskLedger
+    rows: (poll: number) => readonly unknown[]
+    speaking?: (poll: number) => readonly string[]
+  }>) => {
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const pushed: GroupTaskFinish[] = []
+    const rooms = makeRooms({
+      replies: () => 0,
+      rows: input.rows,
+      ...(input.speaking === undefined ? {} : { speaking: input.speaking })
+    })
+    const result = await runGroupTask({
+      workflow: scaled,
+      ledger: input.ledger,
+      deps: {
+        rooms: rooms.client,
+        record: (_run, revision) => { revisions.push(revision) },
+        push: (finish) => { pushed.push(finish) },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100
+      }
+    })
+    return { result, revisions, pushed }
+  }
+
+  it('① 每 1 分钟都有新消息、总时长 15 分钟：0 次失败、0 条失败推送', async () => {
+    const { result, revisions, pushed } = await drive({ ledger: settledAt(15), rows: bothSaid })
+    expect(result.ok).toBe(true)
+    expect(revisions.some((revision) => revision.status === 'failed')).toBe(false)
+    expect(pushed).toHaveLength(0)
+    expect(result.seconds).toBeGreaterThanOrEqual(15)
+  })
+
+  it('② 有人一直在写（speaking 持续 12 分钟）：不判死，等业务结算', async () => {
+    const { result, revisions } = await drive({
+      ledger: settledAt(12),
+      rows: (poll) => (poll === 1 ? bothSaid(1) : []),
+      speaking: () => [lead.id]
+    })
+    expect(result.ok).toBe(true)
+    expect(revisions.some((revision) => revision.status === 'failed')).toBe(false)
+  })
+
+  it('③ 真停了（没人写、3 分钟没有新消息、业务未结算）：才判失败，detail 说停了多久与最后一句是谁', async () => {
+    const { result } = await drive({ ledger: settledAt(999), rows: (poll) => (poll === 1 ? bothSaid(1) : []) })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('没有新消息')
+    expect(result.detail).toContain('最后一句是')
+    expect(result.detail).not.toContain('兜底上限')
+  })
+
+  it('④ 判过「停」之后群里又说话：回到正常轮询并正常收口（不锁死）', async () => {
+    const { result, revisions } = await drive({
+      ledger: settledAt(8),
+      // 第 1 轮交齐两棒，之后静默 3 分钟（判停第一轮），再恢复每分钟一条，第 8 分钟业务结算。
+      rows: (poll) => (poll === 1 || poll >= 32 ? bothSaid(poll) : [])
+    })
+    expect(result.ok).toBe(true)
+    expect(revisions.some((revision) => revision.status === 'failed')).toBe(false)
   })
 })

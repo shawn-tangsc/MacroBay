@@ -31,11 +31,15 @@ export function waitingDecisionOf(input: Readonly<{
   step: string
   quietMs: number
   stallMs: number
+  /** 群里有人正在写（room-progress 的 speaking）：有人写就不判停，只继续等。 */
+  speaking?: boolean
   giveUpReason?: string
 }>): WaitingDecision {
   const who = input.who === '' ? '收尾' : input.who
   const step = input.step === '' ? '这一步' : input.step
+  // 有人在写就不判停（用户 2026-12-14：正在改稿不是卡住）；业务认输才收口。
   if (input.giveUpReason !== undefined) return { kind: 'close', detail: input.giveUpReason }
+  if (input.speaking === true) return { kind: 'continue' }
   if (input.quietMs >= input.stallMs) {
     const minutes = Math.max(1, Math.round(input.quietMs / 60_000))
     // 原因先说（静默多久、这一步没交），人放括号里（用户 2026-12-14：「卡在 X」不是原因）。
@@ -64,10 +68,25 @@ export function speakingNamesOf(
   return out
 }
 
-/** 中间版本那一句：「还在跑 · 第 N 轮 · <谁> 正在写」（没人在写就只写轮次）。 */
-export function runningDetailOf(round: number, speaking: readonly string[]): string {
+/**
+ * 中间版本那一句：「还在跑 · 第 N 轮 · <谁> 正在写 · 已 N 分钟」。
+ * 总时长只是**说明**，不是判死条件（用户 2026-12-14：群里还在写，10 分钟到点就报超时是错的）。
+ */
+export function runningDetailOf(round: number, speaking: readonly string[], elapsedSeconds?: number): string {
   const who = speaking.length === 0 ? '' : `${speaking.join('、')} 正在写`
-  return [`还在跑 · 第 ${String(Math.max(1, round))} 轮`, who].filter((part) => part !== '').join(' · ')
+  const elapsed = elapsedSeconds === undefined || elapsedSeconds < 60
+    ? ''
+    : `已 ${String(Math.max(1, Math.round(elapsedSeconds / 60)))} 分钟`
+  return [`还在跑 · 第 ${String(Math.max(1, round))} 轮`, who, elapsed].filter((part) => part !== '').join(' · ')
+}
+
+/**
+ * 真判「停了」那一条（用户 2026-12-14）：多久没有新消息 + 为什么没结算 + 最后一句是谁说的。
+ * 只有**没人写、也没新消息**到上限才用这一句；有人写的一律继续等。
+ */
+export function stalledFailureOf(input: Readonly<{ reason: string; minutes: number; lastSpeaker: string }>): string {
+  const last = input.lastSpeaker.trim() === '' ? '最后一句没人认得出是谁' : `最后一句是 ${input.lastSpeaker}`
+  return `${String(Math.max(1, Math.round(input.minutes)))} 分钟没有新消息，还没结算：${input.reason}（${last}）`
 }
 
 /**

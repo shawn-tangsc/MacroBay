@@ -76,6 +76,22 @@ export function timeoutFailureOf(input: Readonly<{
     : `${input.extra}（超时：${limit}；${tail}）`
 }
 
+/**
+ * 兜底上限到了（用户 2026-12-14：这是**唯一**按总时长收口的地方，detail 必须写明「兜底上限」）。
+ * 平时不按总时长判死——群里还在写就继续等，判「停」看的是多久没有新消息（运行时那边判）。
+ */
+export function hardCapFailureOf(input: Readonly<{
+  limitSeconds: number
+  /** 中文步骤名（不写「第 N 棒」）。 */
+  stage: string
+  waitingFor?: string
+  lastSaidBy: string
+}>): string {
+  const waiting = input.waitingFor === undefined || input.waitingFor.trim() === '' ? [] : [`等的是 ${input.waitingFor}`]
+  const last = input.lastSaidBy.trim() === '' ? '最后一句没人认得出是谁' : `最后一句是 ${input.lastSaidBy}`
+  return `到了兜底上限 ${limitLabelOf(input.limitSeconds)}，还没结算，停在${input.stage}（${[...waiting, last].join('；')}）`
+}
+
 /** 连运行时原话都没有：如实写「未记录」，不编理由、不点名假卡点。 */
 export function noReasonFailureOf(who: string): string {
   return `没走完，原因未记录（写手：${who}）`

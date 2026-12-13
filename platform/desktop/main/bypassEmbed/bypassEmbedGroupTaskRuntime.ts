@@ -26,7 +26,7 @@ import {
   textOf,
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
-import { finishWithOf, mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
+import { finishWithOf, mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, stalledFailureOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import { advanceOf, actorQueueOf, stepIndexFor, stepNameOf, stepOfRow, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 import { replayStepsOf } from './bypassEmbedGroupTaskReplay'
@@ -79,6 +79,11 @@ export type GroupTaskWorkflow = Readonly<{
    * 默认 `GROUP_TASK_STALL_MS`（10 分钟）；业务自己的时限走 `settled.giveUp`，不进这里。
    */
   stallMs?: number
+  /**
+   * 兜底上限（毫秒）：**唯一**按总时长收口的地方，默认 `GROUP_TASK_HARD_LIMIT_MS`（60 分钟）。
+   * 判「停」看的是多久没有新消息（`stallMs`），不是整单跑了多久（用户 2026-12-14）。
+   */
+  hardLimitMs?: number
 }>
 
 export type GroupTaskStep = Readonly<{
@@ -164,8 +169,13 @@ export type GroupTaskDeps = Readonly<{
 
 export const GROUP_TASK_DEADLINE_MS = 60_000
 const DEFAULT_POLL_MS = 1_500
-/** 通用静默上限（10 分钟）：这么久没人开口就按机制收口，不无限等（守护由通用那条线巡检，本层不催）。 */
+/**
+ * 通用静默上限（10 分钟）：**没有新消息**这么久、也没人在写，才按机制收口（本层不催）。
+ * 判死只看「多久没进展」，不看整单跑了多久（用户 2026-12-14：群里还在写，10 分钟到点报超时是错的）。
+ */
 export const GROUP_TASK_STALL_MS = 10 * 60_000
+/** 兜底上限（60 分钟）：只有这一个用「总时长」收口，detail 必须写明是兜底上限。 */
+export const GROUP_TASK_HARD_LIMIT_MS = 60 * 60_000
 
 export async function runGroupTask(input: Readonly<{
   workflow: GroupTaskWorkflow
@@ -177,6 +187,7 @@ export async function runGroupTask(input: Readonly<{
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
   const deadlineMs = workflow.deadlineMs ?? GROUP_TASK_DEADLINE_MS
   const stallLimitMs = workflow.stallMs ?? GROUP_TASK_STALL_MS
+  const hardLimitMs = workflow.hardLimitMs ?? GROUP_TASK_HARD_LIMIT_MS
   const pollMs = deps.pollMs ?? DEFAULT_POLL_MS
   const started = now()
   const elapsed = (): number => Math.max(0, Math.round((now() - started) / 1000))
@@ -333,13 +344,15 @@ export async function runGroupTask(input: Readonly<{
     return name
   }
   /** 等结算的起点与最近一次原因：业务判据没满足时从这里起算超时（不拿「每人说过一次」当完成）。 */
-  let settleSince: number | null = null
+  /** 第一次判到「没人在写也没新消息」的那刻：下一轮仍没进展才收口（期间有人说话就清掉，不锁死）。 */
+  let stalledSince: number | null = null
   let lastSettleReason = ''
+  /** 上一轮「谁在写」的签名：变了才更新中间版本，别每 1.5 秒重写一行。 */
+  let lastSpeakingKey = ''
   /** 宿主 `room-progress` 的 speaking：有人在写就等于「还在跑」，不能收口（2026-12-13 真机）。 */
   let speakingNow: readonly string[] = []
   /** 第几轮：末步（审稿）第二次以后开口就进下一轮。 */
   let round = 1
-  let lastSpeakingKey = ''
 
   for (;;) {
     // 业务唯一出口：一给结论就停轮询、写终态、推一次（speaking 不参与；收口即 return＝幂等）。
@@ -446,7 +459,7 @@ export async function runGroupTask(input: Readonly<{
         cursor = target
         redos += 1
         redoSteps.push(target)
-        settleSince = null
+        stalledSince = null
         lastSettleReason = ''
         noteRunning(`回到这一步重来${settlement.reason === undefined ? '' : `：${settlement.reason}`}`)
         continue
@@ -461,17 +474,39 @@ export async function runGroupTask(input: Readonly<{
         return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
       }
       const reason = settlement.reason ?? '业务判据还没满足'
-      if (settleSince === null) settleSince = now()
-      if (reason !== lastSettleReason) {
+      const lastActorName = actors.specs.map((spec) => spec.actor.name).at(-1) ?? '收尾'
+      // 先查群再判：有人在写、或最近刚有新消息，就一律继续等，只更新中间版本。
+      const writing = speakingNow.length > 0
+      const quietMs = now() - lastSaidAt
+      if (writing) {
+        const speakingKey = speakingNow.join('|')
+        if (speakingKey !== lastSpeakingKey) {
+          lastSpeakingKey = speakingKey
+          noteRunning(runningDetailOf(round, speakingNow, elapsed()))
+        }
+      } else if (reason !== lastSettleReason && quietMs < stallLimitMs) {
         lastSettleReason = reason
-        noteRunning(`还没结算：${reason}`)
+        const waitingName = actors.specs[cursor] === undefined ? '下一步' : stepNameOf(actors.specs[cursor])
+        noteRunning(`还在跑：等 ${waitingName} 的下一步（还没结算：${reason}）`)
       }
-      // 等了一整轮还没结算：判失败，写清卡在谁（最后一棒）与为什么没结算。
-      // 但群里有人正在写时顺延——正在改稿不是卡住（2026-12-13 真机：判失败那一刻写手正在写）。
-      if (speakingNow.length > 0) settleSince = now()
-      if (now() - settleSince >= deadlineMs) {
-        const failure = unsettledFailureOf(reason, actors.specs.map((spec) => spec.actor.name))
-        return await complete({ ok: false, detail: failure.detail, roomId, stuckAt: failure.stuckAt, msFrom: started })
+      /**
+       * 判死只看「无进展」（用户 2026-12-14）：没人写 + 距最后一条新消息 ≥ 静默上限。
+       * 第一次判到先记一句「停住了」，下一轮仍然没进展才收口——期间有人说话就清掉，不锁死。
+       */
+      if (!writing && quietMs >= stallLimitMs) {
+        if (stalledSince === null) {
+          stalledSince = now()
+          noteRunning(`停住了：${String(Math.max(1, Math.round(quietMs / 60_000)))} 分钟没有新消息（最后一句是 ${lastSpeaker}）`)
+        } else {
+          const detail = stalledFailureOf({ reason, minutes: quietMs / 60_000, lastSpeaker })
+          return await complete({ ok: false, detail, roomId, stuckAt: { who: lastActorName, step: '未结算' }, msFrom: started })
+        }
+      } else {
+        stalledSince = null
+      }
+      // 兜底上限：唯一按总时长收口的地方，detail 明确写「兜底上限」。
+      if (now() - started >= hardLimitMs) {
+        return await complete({ ok: false, detail: `到了兜底上限 ${String(Math.round(hardLimitMs / 60_000))} 分钟，还没结算：${reason}（最后一句是 ${lastSpeaker}）`, roomId, stuckAt: { who: lastActorName, step: '未结算' }, msFrom: started })
       }
       continue
     }
@@ -487,13 +522,19 @@ export async function runGroupTask(input: Readonly<{
     const quietMs = now() - lastSaidAt
     deps.log?.('group-task-waiting', { workKey, who, step: stepCn, quietMs, nudges, lastSpeaker, recent: recentSaid })
     const verdict = settlementOf(ledger, snapshotOf('进行中'))
+    // 有人在写就先查群、继续等（用户 2026-12-14：群里还在写，不许按计时判死）。
     const decision = waitingDecisionOf({
       who, step: stepCn, quietMs, stallMs: stallLimitMs,
+      speaking: speakingNow.length > 0,
       ...(verdict.giveUp === true && verdict.reason !== undefined ? { giveUpReason: verdict.reason } : {})
     })
     if (decision.kind === 'close') {
-      if (isLateJoiner(workflow, who)) return await complete({ ok: false, detail: `${who} 没被拉进群（初判后应由小道童一卦把它加进来）`, roomId, stuckAt: { who, step: stepCn }, msFrom: started })
+      if (isLateJoiner(workflow, who)) return await complete({ ok: false, detail: `${who} 没被拉进群（初判后应由${CHIEF_NAME}把它加进来）`, roomId, stuckAt: { who, step: stepCn }, msFrom: started })
       return await complete({ ok: false, detail: decision.detail, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
+    }
+    // 兜底上限：没人开口也只在总时长很大时才收口，且写明是兜底。
+    if (now() - started >= hardLimitMs) {
+      return await complete({ ok: false, detail: `到了兜底上限 ${String(Math.round(hardLimitMs / 60_000))} 分钟，这一步一直没人交（等的是 ${who === '' ? '收尾' : who}）`, roomId, stuckAt: { who: who === '' ? '收尾' : who, step: stepCn }, msFrom: started })
     }
     continue
   }
