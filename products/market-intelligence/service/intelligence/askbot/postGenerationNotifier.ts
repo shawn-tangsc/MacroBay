@@ -16,7 +16,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
-import { plainPostText, postBodyOfStep, splitPostOf } from '../../../contracts/postGenerationPost'
+import { postOf, plainPostText, postBodyOfStep, splitPostOf } from '../../../contracts/postGenerationPost'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 
 // 切分与清洗只有一份（contracts），这里沿用旧名字给调用方与用例，行为不变。
@@ -26,7 +26,11 @@ export const plainPhoneText = plainPostText
 export const POST_GENERATION_EVENT_TYPE_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult
 
 const draftRawOf = (run: GroupTaskRun): string => run.steps[1]?.data ?? run.steps.at(-1)?.data ?? ''
-const draftOf = (run: GroupTaskRun): string => postBodyOfStep(draftRawOf(run))
+/** 审稿人那一棒：帖子标题由它单独起（用户 2026-12-13），取成员表最后一位，不按固定名字。 */
+const reviewRawOf = (run: GroupTaskRun): string => {
+  const reviewer = run.workflow.members.at(-1)?.name
+  return run.steps.find((step) => step.actor === reviewer)?.data ?? ''
+}
 
 /**
  * 审稿结论首句（用户 2026-12-13：推手机要把帖子的结论推出来）。
@@ -42,9 +46,9 @@ export function reviewConclusionOf(run: GroupTaskRun): string {
   return sentence.replace(/^(整单结论|结论)\s*[：:]\s*/u, '').trim()
 }
 
-/** 推送标题：**帖子标题**（切稿后第一行）；抽不到回落新闻原标题（不编标题）。 */
+/** 推送标题：**帖子标题**（巳蛇那棒单独起的）；取不到回落旧切法，再取不到回落新闻原标题（不编标题）。 */
 export function postGenerationTitleOf(run: GroupTaskRun, material: PostGenerationMaterial): string {
-  const title = splitPostOf(draftOf(run)).title
+  const { title } = postOf(draftRawOf(run), reviewRawOf(run))
   return title !== '' ? title : material.title
 }
 
@@ -56,7 +60,7 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
 }> = { delivered: run.ok }): string {
   // ①：只推帖子本身——不再追加「审稿：…」（用户 2026-12-13 定；看细节去应用里看）。
   if (input.delivered) {
-    const { body } = splitPostOf(draftOf(run))
+    const { body } = postOf(draftRawOf(run), reviewRawOf(run))
     const conclusion = reviewConclusionOf(run)
     const lastMemberName = run.workflow.members.at(-1)?.name ?? ''
     const actor = run.steps.some((step) => step.actor === lastMemberName) ? lastMemberName : ''

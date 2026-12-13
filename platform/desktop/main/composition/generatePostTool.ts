@@ -31,7 +31,7 @@
  */
 
 import type { McpServerTool } from '../../../mcp/server'
-import { currentChannelTurnMaterial, type ChannelTurnMaterial } from '../../../ai/agent-platform/channels/currentChannelTurn'
+import { currentChannelTurnMaterial, isChannelTurnInFlight, type ChannelTurnMaterial } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { beginPostDispatch } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
 import {
   postGenerationRunner,
@@ -85,6 +85,8 @@ export type GeneratePostToolDeps = Readonly<{
   deliverFailure?: (input: Readonly<{ requestKey: string; text: string }>) => Promise<string>
   /** 用例注入：默认在工具被调用那一刻记 origin（频道回合还开着）。 */
   rememberOrigin?: (requestKey: string) => void
+  /** 用例注入：失败回报前先等这一轮答完，免得「已经安排」被失败句抢先。 */
+  waitForTurnEnd?: (dispatchId: string) => Promise<void>
   now?: () => number
 }>
 
@@ -103,6 +105,13 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
     ...(log === undefined ? {} : { log })
   }))
   const now = deps.now ?? (() => Date.now())
+  const waitForTurnEnd = deps.waitForTurnEnd ?? (async (dispatchId: string) => {
+    // 「已经安排」是模型在这一轮里写的；失败句若在同一轮没答完就投出去，读者会先看到失败（2026-12-13 真机）。
+    const until = Date.now() + 20_000
+    while (isChannelTurnInFlight(dispatchId) && Date.now() < until) {
+      await new Promise((resolve) => { setTimeout(resolve, 250) })
+    }
+  })
 
   return {
     name: 'generate_post',
@@ -183,7 +192,12 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         try {
           const result = await runner(request)
           // ③ 失败回频道：卡点原话带出，不改写；成功什么都不投（帖子由这条线自己推）。
-          if (!result.ok) await deliverFailure({ requestKey: requestKey, text: `失败了，${result.detail}` })
+          // 投之前先等这一轮答完——否则失败句会抢在「已经安排」前面（2026-12-13 真机）。
+          if (!result.ok) {
+            const origin = askBotOriginFor(requestKey)
+            if (origin !== null) await waitForTurnEnd(origin.dispatchId)
+            await deliverFailure({ requestKey: requestKey, text: `失败了，${result.detail}` })
+          }
         } catch (error) {
           log?.('generate-post-tool-run-failed', { message: error instanceof Error ? error.message : String(error) })
           await deliverFailure({ requestKey, text: '失败了，生成帖子没跑起来（卡点未拿到）' })

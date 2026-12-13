@@ -100,6 +100,11 @@ export function soleInFlightChannelTurn(): InFlightChannelTurn | null {
   }
 }
 
+/** 这一轮还在不在飞（失败回报要等它答完再投，别抢在「已经安排」前面）。 */
+export function isChannelTurnInFlight(dispatchId: string): boolean {
+  return dispatchId !== '' && inFlight.has(dispatchId)
+}
+
 /** 诊断/用例用。 */
 export function inFlightChannelTurnCount(): number {
   return inFlight.size

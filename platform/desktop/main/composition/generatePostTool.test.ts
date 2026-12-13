@@ -4,6 +4,8 @@ import { describe, beforeEach, expect, it } from 'vitest'
 import type { McpServerTool } from '../../../mcp/server'
 import type { ChannelTurnMaterial } from '../../../ai/agent-platform/channels/currentChannelTurn'
 import { resetPostDispatchDedupeForTest } from '../bypassEmbed/bypassEmbedPostDispatchDedupe'
+import { beginChannelTurn, endChannelTurn, forgetInFlightChannelTurns } from '../../../ai/agent-platform/channels/currentChannelTurn'
+import { forgetAskBotOrigin, rememberAskBotOrigin } from './askBotAsyncDelivery'
 import { createGeneratePostTool, GENERATE_POST_ACCEPTED, GENERATE_POST_DUPLICATE, GENERATE_POST_NEEDS_MATERIAL } from './generatePostTool'
 import { createBypassMcpToolsProvider } from './bypassMcpToolsProvider'
 
@@ -133,5 +135,26 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
     const names = (listed?.() ?? []).map((entry) => entry.name)
     expect(names).toContain('generate_post')
     expect(names).toContain('ask_bot')
+  })
+})
+
+describe('失败回报的时机（2026-12-13 真机：失败句抢在「已经安排」前面）', () => {
+  it('先等这一轮答完，再投失败句', async () => {
+    forgetInFlightChannelTurns()
+    beginChannelTurn({ dispatchId: 'd-1', conversationKey: 'c-1' })
+    const order: string[] = []
+    const tool = createGeneratePostTool({
+      runner: () => async () => ({ ok: false, detail: '建群失败：Another group chat is already called', seconds: 0 }),
+      readMaterial: () => ({ text: '被引用正文', title: '被引用标题', lookup: 'push-record' as const }),
+      rememberOrigin: (requestKey) => { rememberAskBotOrigin(requestKey) },
+      waitForTurnEnd: async () => { order.push('wait') },
+      deliverFailure: async ({ text }) => { order.push(`deliver:${text}`); return 'delivered' }
+    })
+    await tool.call!({})
+    await new Promise((resolve) => { setTimeout(resolve, 0) })
+    endChannelTurn('d-1')
+    for (const key of ['d-1']) forgetAskBotOrigin(key)
+    expect(order[0]).toBe('wait')
+    expect(order[1]).toContain('失败了，建群失败')
   })
 })

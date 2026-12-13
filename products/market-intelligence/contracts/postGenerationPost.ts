@@ -47,3 +47,35 @@ export function splitPostOf(post: string): Readonly<{ title: string; body: strin
     body: lines.slice(firstIdx + 1).join('\n').trim()
   }
 }
+
+/**
+ * 审稿那一棒里**单独起的标题**（用户 2026-12-13：正文写完再起标题，不跟正文一起写）。
+ *
+ * 在审稿原文里找「标题：/标题:」这一行，**不要求行首**（真机里它常跟在「结论：发」后面）；
+ * 取同一行冒号后的原文，去首尾空白。找不到就是空串——调用方回落旧切法，不编标题。
+ */
+export function titleOfReviewStep(text: string): string {
+  const cleaned = plainPostText(text)
+  const marker = /标题\s*[：:]/u.exec(cleaned)
+  if (marker === null) return ''
+  return (cleaned.slice(marker.index + marker[0].length).split('\n')[0] ?? '').trim()
+}
+
+/**
+ * 帖子 = 青鳞那棒的正文 + 巳蛇那棒单独起的标题（用户 2026-12-13 的流程）。
+ *
+ * - 标题优先取审稿原文的「标题：」行；取不到退回 `splitPostOf` 的旧行为（正文第一行当标题）。
+ * - 正文只取青鳞【正文】包住的那份；若正文里还残留同一行标题（模型没照格式），把它从正文里去掉，
+ *   **不许标题在正文里再出现一遍**。
+ */
+export function postOf(draftText: string, reviewText: string): Readonly<{ title: string; body: string }> {
+  const body = postBodyOfStep(draftText)
+  const title = titleOfReviewStep(reviewText)
+  if (title === '') return splitPostOf(body)
+  const lines = body.split('\n')
+  const first = lines.findIndex((line) => line.trim() !== '')
+  if (first >= 0 && lines[first]!.trim() === title) {
+    return { title, body: lines.slice(first + 1).join('\n').trim() }
+  }
+  return { title, body: body.trim() }
+}

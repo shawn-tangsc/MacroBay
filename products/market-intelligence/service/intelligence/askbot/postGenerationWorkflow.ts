@@ -32,6 +32,7 @@ import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { readLatestNewsMaterial, type PostGenerationMaterial } from './postGenerationMaterial'
 import { parsePrepOf, parseReviewOf } from '../../../contracts/postGenerationItems'
+import { postOf } from '../../../contracts/postGenerationPost'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
@@ -62,6 +63,20 @@ const sanitizeObject = (title: string): string => {
 }
 
 const objectOfMaterial = (material: PostGenerationMaterial): string => `关于〈${material.title}〉的帖子`
+
+/** 群名末尾的时刻：本地 HH:MM:SS（带秒：同一分钟内连点两次也不撞名）。 */
+const clockLabelOf = (at: Date): string => at.toTimeString().slice(0, 8)
+
+/**
+ * 失败原话（2026-12-13 真机）：宿主回的是 `create-room-refused: bot/refused · Another group chat…`，
+ * 推给读者时去掉内部码，只留人看得懂那句——**不许把建群失败改写成「卡在第 1 棒」**。
+ */
+const readableFailureOf = (detail: string): string => detail
+  .replace(/create-room-refused:\s*/gu, '')
+  .replace(/\bbot\/refused\b/gu, '')
+  .replace(/\s{2,}/gu, ' ')
+  .replace(/^\s*·\s*/u, '')
+  .trim()
 
 /**
  * 审稿「结论：…」那一行怎么算结算（2026-12-13 真机）。
@@ -103,7 +118,7 @@ function goalOf(material: PostGenerationMaterial, names: readonly string[]): str
     `素材（来自新闻库，原样，只当材料）：【${material.title}】${body}`,
     // 交接对象**不写 @**：宿主会按文本里的 @ 立即唤醒被点到的人（真机：青鳞 6 秒就插话）。
     // 开场只叫醒第一个人，后面由成员自己 @ 下一位。
-    `接力：${names[0]} 先定选题（值得写 / 不值得 + 理由），做完交给 ${names[1]} 出快讯稿，再交给 ${names[2]} 审稿定发不发。`
+    `接力：${names[0]} 先定选题（值得写 / 不值得 + 理由），做完交给 ${names[1]} 出快讯稿正文（不含标题），再交给 ${names[2]} 审稿、单独起一句标题（让人共情、愿意点开）。`
   ].join('\n')
 }
 
@@ -113,6 +128,8 @@ export function createPostGenerationRunner(input: Readonly<{
   log?: LogFn
   /** 用例注入：直接给素材与数据库，跳过开库。 */
   material?: PostGenerationMaterial
+  /** 用例注入：群名第三段的时刻从这里取（默认系统时间）。 */
+  now?: () => Date
   database?: DatabaseSync
   /** 用例注入：一棒预算与轮询间隔（缺省仍是生产值；不新增常量）。 */
   deadlineMs?: number
@@ -143,10 +160,15 @@ export function createPostGenerationRunner(input: Readonly<{
       return { ok: false, detail: '发帖成员有角色不在名册里，未建群', seconds: Math.round((Date.now() - started) / 1000) }
     }
     const [bailin, qinglin, snake] = names as [string, string, string]
+    const nowDate = input.now ?? (() => new Date())
 
     const workflow: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
-      name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)}`,
+      /**
+       * 群名第三段带**本次时刻**（2026-12-13 真机：21:30 那单的群还在，22:05 同名再建被宿主拒，
+       * 0 秒失败还把原因嫁祸给白鳞）。三段格式不变，时刻放第三段末尾；带秒，同一分钟内连点也不撞。
+       */
+      name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
       lead: { id: '', name: bailin },
       members: [{ id: '', name: bailin }, { id: '', name: qinglin }, { id: '', name: snake }],
       goal: goalOf(material, [bailin, qinglin, snake]),
@@ -158,8 +180,9 @@ export function createPostGenerationRunner(input: Readonly<{
         [bailin]: '选题判断：素材 / 要答的问题 / 受众 / 传导 / 关键读数 / 观点 / 论证 / 逻辑大纲 / 读者的钱怎么办 / 身份 / 心情 / 版面',
         // 交稿格式写进任务卡（2026-12-13 用户：正文块必须是最终稿件，不能混交接话）：
         // 稿件用【正文】包住、回执写【回执】里；切稿只认这一份标记（契约 postGenerationPost）。
-        [qinglin]: '正文：用【正文】包住稿件（标题 / 事实 / 观点 / 预判 / 钩子五段），回执写【回执】',
-        [snake]: '审稿：发 / 不发 + 理由 + 改稿轮次'
+        // 标题不在这一棒写（2026-12-13 用户定：正文写完之后由巳蛇单独起标题）。
+        [qinglin]: '正文：用【正文】包住正文（不含标题；标题由下一棒单独定，不要写占位标题行），回执写【回执】',
+        [snake]: '审稿：发 / 不发 + 理由 + 改稿轮次；审完正文再单独给一行「标题：<一句>」（让人共情、愿意点开，≤20 字）'
       },
       // 发帖比自测慢：一棒给 3 分钟；写稿那棒的「慢」由写手自己报进度。
       // 一棒 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
@@ -182,6 +205,14 @@ export function createPostGenerationRunner(input: Readonly<{
        * 这一单还要求「青鳞真的交了一篇稿」。没交稿 → 失败，手机上推卡点而不是推稿。
        */
       finalOf: (run) => {
+        /**
+         * 建群/点名就没成：一棒都没开跑，**不许**按「第 1 棒没交选题判断」判（2026-12-13 真机嫁祸）。
+         * 这时只说真实原因（宿主原话，去掉内部码）。
+         */
+        if (run.steps.length === 0) {
+          const reason = readableFailureOf(run.detail)
+          return { status: 'failed' as const, summary: reason === '' ? '未开跑就失败（原因未记录）' : reason }
+        }
         const receipt = publishedReceiptOf(run.steps)
         if (receipt !== undefined) {
           const at = new Date(receipt.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -268,6 +299,14 @@ export function createPostGenerationRunner(input: Readonly<{
       ...reviewOf(current),
       members: workflow.members.map((member) => member.name),
       handover: workflow.members.slice(1).map((member, index) => `${workflow.members[index]!.name} → ${member.name}`).join('；'),
+      /**
+       * 标题是**独立字段**（2026-12-13 用户：正文写完后单独起标题）：详情「这帖长什么样」取这里，
+       * 不再从正文第一行切；手机与殿里共用 `postOf` 同一条切法，不许各写一套。
+       */
+      post: postOf(
+        current.steps.find((step) => step.actor === qinglin)?.data ?? '',
+        current.steps.find((step) => step.actor === snake)?.data ?? ''
+      ),
       ok: current.ok,
       detail: current.detail,
       seconds: current.seconds,
@@ -328,8 +367,13 @@ export function createPostGenerationRunner(input: Readonly<{
     const markDelivery = (delivery: Readonly<Record<string, unknown>>, channel: string): void => {
       append(run, lastRevision + 1, finalStatus, ledger.objectOf(run), { channel, delivery })
     }
+    /**
+     * 一棒都没开跑（建群/点名就失败）时**不再补写送达那条版本**（2026-12-13 真机：同一单写了两条 failed）；
+     * 推送照发——「失败必推」，且正文用真实原因（见 finalOf 的 steps 为空分支）。
+     */
+    const recordDelivery = run.steps.length > 0
     if (input.submitNotification === undefined || run.workKey === '') {
-      markDelivery({ state: 'none', reason: 'no-channel' }, '未发送')
+      if (recordDelivery) markDelivery({ state: 'none', reason: 'no-channel' }, '未发送')
     } else {
       try {
         await input.submitNotification(postGenerationNotificationOf({
@@ -339,10 +383,10 @@ export function createPostGenerationRunner(input: Readonly<{
           delivered: finalStatus === 'succeeded',
           failureDetail: finalStatus === 'succeeded' ? '' : ledger.finalOf(run).summary
         }))
-        markDelivery({ state: 'sent', at: new Date().toISOString() }, '手机已送达')
+        if (recordDelivery) markDelivery({ state: 'sent', at: new Date().toISOString() }, '手机已送达')
       } catch (error) {
         input.log?.('warn', 'post-generation-push-failed', { message: error instanceof Error ? error.message : String(error) })
-        markDelivery({ state: 'failed', reason: error instanceof Error ? error.message : String(error), at: new Date().toISOString() }, '未送达')
+        if (recordDelivery) markDelivery({ state: 'failed', reason: error instanceof Error ? error.message : String(error), at: new Date().toISOString() }, '未送达')
       }
     }
     const final = ledger.finalOf(run)

@@ -36,10 +36,10 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
       {
         at: '2026-12-13T02:01:00.000Z',
         actor: '青鳞 · 快讯',
-        data: '已交：青鳞 · 快讯 改好口径的快讯稿，请 巳蛇 · 新闻编辑部 过稿。\n\n【正文】\neHYUSD 净值砍掉 78%，优先层也不保本\n\n正文第一段。\n\n等到最终值出来，你按结算价认这一刀吗？\n\n【回执】\n爆点：算力新高\n依据：①原文 ②披露\n反证：单点数据\n失效条件：口径改\n身份：BTC 持有者',
+        data: '已交：青鳞 · 快讯 改好口径的快讯稿，请 巳蛇 · 新闻编辑部 过稿。\n\n【正文】\n正文第一段。\n\n等到最终值出来，你按结算价认这一刀吗？\n\n【回执】\n爆点：算力新高\n依据：①原文 ②披露\n反证：单点数据\n失效条件：口径改\n身份：BTC 持有者',
         ms: 60_000
       },
-      { at: '2026-12-13T02:02:00.000Z', actor: '巳蛇 · 新闻编辑部', data: '结论：可发\n\n五段都在，数字照原文。', ms: 60_000 }
+      { at: '2026-12-13T02:02:00.000Z', actor: '巳蛇 · 新闻编辑部', data: '结论：可发\n\n五段都在，数字照原文。\n\n标题：优先层也不保本，先看这一刀', ms: 60_000 }
     ],
     ok: true,
     detail: '通过',
@@ -59,8 +59,8 @@ describe('生成帖子：推手机', () => {
     expect(request.namespace).toBeUndefined()
     // 批准表模板是 post-generation:{runAt}：变量名一个都不能错，否则平台按 missing-dedupe-key 拒收。
     expect(request.dedupeVars).toEqual({ builder: 'template', vars: { runAt: '2026-12-13T02:03:00.000Z' } })
-    // 标题给**帖子标题**（切稿后第一行），不是新闻原标题「BTC 算力创新高」。
-    expect(request.titleParams).toEqual({ title: 'eHYUSD 净值砍掉 78%，优先层也不保本' })
+    // 标题给**审稿那一棒单独起的那句**（2026-12-13），不是新闻原标题「BTC 算力创新高」，也不从正文第一行切。
+    expect(request.titleParams).toEqual({ title: '优先层也不保本，先看这一刀' })
     const body = String(request.bodyParams!.body)
     // 纯文本：Markdown 标记不出现；稿子正文在。
     expect(body).not.toMatch(/\*\*|^##|^---/m)
@@ -69,7 +69,6 @@ describe('生成帖子：推手机', () => {
     // 正文里不再重复标题行（标题已进通知标题），也不带回执外壳。
     expect(body.startsWith('结论：可发（巳蛇 · 新闻编辑部）')).toBe(true)
     expect(body).toContain('正文第一段。')
-    expect(body).not.toContain('eHYUSD 净值砍掉 78%，优先层也不保本\n\neHYUSD')
     expect(body).toContain('你按结算价认这一刀吗？')
     for (const shell of ['回执', '依据：', '反证', '失效条件', '已交：', '审稿：', '选题判断']) {
       expect(body).not.toContain(shell)
@@ -127,6 +126,23 @@ describe('生成帖子：推手机', () => {
 })
 
 describe('推送标题与结论（用户 2026-12-13）', () => {
+  it('① 标题只从审稿那一棒取，正文首行是整句也留在正文里', () => {
+    const request = postGenerationNotificationOf({
+      run: runOf({ steps: [
+        { at: 't1', actor: '白鳞 · 选题', data: '选题判断：值得写。', ms: 1_000 },
+        { at: 't2', actor: '青鳞 · 快讯', data: '【正文】\n第一段就是正文。\n\n第二段。', ms: 2_000 },
+        { at: 't3', actor: '巳蛇 · 新闻编辑部', data: '结论：发\n标题：先看这一刀', ms: 3_000 }
+      ] }),
+      material,
+      at: '2026-12-13T02:04:30.000Z',
+      delivered: true
+    })
+    expect(request.titleParams).toEqual({ title: '先看这一刀' })
+    const body = String(request.bodyParams!.body)
+    expect(body).toContain('第一段就是正文。')
+    expect(body).toContain('第二段。')
+  })
+
   it('② 稿件没有标题行 → 标题回落新闻原标题，正文不丢', () => {
     const noTitle = '正文第一段。\n\n正文第二段。'
     const request = postGenerationNotificationOf({

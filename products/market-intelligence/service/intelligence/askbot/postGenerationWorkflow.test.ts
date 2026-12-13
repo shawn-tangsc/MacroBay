@@ -24,13 +24,19 @@ const material = {
   url: 'https://example.com/news-1'
 }
 
-const fakeRooms = (repliesAtPoll: number, texts?: readonly [string, string, string]) => {
+const fakeRooms = (repliesAtPoll: number, texts?: readonly [string, string, string], extra?: Readonly<{ createReason?: string }>) => {
   let polls = 0
   const posts: string[] = []
   const created: string[] = []
   const notices: string[] = []
   const client: HostRoomClient = {
-    createRoom: async (input) => { created.push(input.name); return { ok: true, value: { roomId: 'room-1', name: input.name } } },
+    createRoom: async (input) => {
+      created.push(input.name)
+      // 建群被拒（2026-12-13 真机：同名群）——宿主原话原样带回来。
+      return extra?.createReason === undefined
+        ? { ok: true, value: { roomId: 'room-1', name: input.name } }
+        : { ok: false, reason: extra.createReason }
+    },
     updateRoom: async (input) => { notices.push(input.notice ?? ''); return { ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } } },
     postMessage: async ({ text }) => { posts.push(text); return { ok: true, value: null } },
     roomIdByName: async () => ({ ok: true, value: null }),
@@ -57,7 +63,7 @@ const fakeRooms = (repliesAtPoll: number, texts?: readonly [string, string, stri
       const replies = (texts ?? [
         '素材：某新闻\n要答的问题：对持币的人意味着什么\n受众：宏观交易者\n传导：CPI → 利率 → 美元\n关键读数：18,050 日元\n  112 美元\n观点：不改变仓位\n论证：没有可交易标的\n逻辑大纲：事实→传导→结论\n读者的钱怎么办：不加仓\n身份：持仓读者\n心情：观望\n版面：单屏',
         `快讯稿正文：${'稿'.repeat(220)}`,
-        '结论：发\n理由：三点齐：来源、时间、读数都对得上\n改稿轮次：2'
+        '结论：发\n理由：三点齐：来源、时间、读数都对得上\n改稿轮次：2\n\n标题：算力新高不是利好，是成本线在抬'
       ])
         .slice(0, count)
         .map((text, index) => ({ ...members[index]!, text }))
@@ -92,6 +98,9 @@ describe('生成帖子：新线走群任务运行时', () => {
     // 公告写了三棒谁交什么。
     expect(rooms.notices[0]).toContain('白鳞 · 选题：交 选题判断：素材 / 要答的问题')
     expect(rooms.notices[0]).toContain('巳蛇 · 新闻编辑部：交 审稿：发 / 不发 + 理由 + 改稿轮次')
+    // 2026-12-13：标题不在正文那一棒写，由审稿那一棒单独起。
+    expect(rooms.notices[0]).toContain('不含标题')
+    expect(rooms.notices[0]).toContain('标题：<一句>')
     // 平台只发一条开场，只点第一个人。
     expect(rooms.posts).toHaveLength(1)
     expect(rooms.posts[0]).toContain('@白鳞 · 选题')
@@ -120,6 +129,8 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(parsed.review).toMatchObject({ verdict: '发', rounds: '2' })
     expect(parsed.members).toHaveLength(3)
     expect(String(parsed.handover)).toContain('→')
+    // 标题是独立字段：从审稿那一棒取，不从正文第一行切。
+    expect((parsed.post as Record<string, string>).title).toBe('算力新高不是利好，是成本线在抬')
     // 推送成功（用例没注入 submitNotification → no-channel）：送达状态必须有值，不许空。
     expect((JSON.parse(String(final.payload_json)) as Record<string, unknown>).delivery).toMatchObject({ state: 'none', reason: 'no-channel' })
   })
@@ -241,5 +252,58 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
     const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
     expect(body).toContain('卡在 青鳞 · 快讯（第 2 棒：没交稿）')
     expect(body).not.toContain('我只定标准')
+  })
+})
+
+describe('建群这一环（2026-12-13 真机 22:05：同名群被拒 → 0 秒失败还嫁祸给白鳞）', () => {
+  it('① 同一标题连跑两次都能建出群：群名第三段带本次时刻', async () => {
+    const names: string[] = []
+    const { client } = fakeRooms(1)
+    const recording = {
+      ...client,
+      createRoom: async (input: Parameters<typeof client.createRoom>[0]) => {
+        names.push(input.name)
+        return { ok: true as const, value: { roomId: `room-${String(names.length)}`, name: input.name } }
+      }
+    }
+    setGroupTaskRooms(recording)
+    const { store } = seededStore()
+    const first = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, now: () => new Date('2026-12-13T14:05:01.000Z') })()
+    setGroupTaskRooms(recording)
+    const second = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, now: () => new Date('2026-12-13T14:05:41.000Z') })()
+    expect(first.ok).toBe(true)
+    expect(second.ok).toBe(true)
+    expect(names).toHaveLength(2)
+    expect(names[0]).not.toBe(names[1])
+    // 三段格式不变：第三段末尾是本地时刻。
+    expect(names[0]).toMatch(/^巳蛇 · 生成帖子 · .+ [0-9]{2}:[0-9]{2}:[0-9]{2}$/u)
+  })
+
+  it('② 建群被拒：detail 说真话（建群失败 + 宿主原话），不许改写成「卡在第 1 棒」', async () => {
+    const { db, store } = seededStore()
+    const host = 'create-room-refused: bot/refused · Another group chat is already called "巳蛇 · 生成帖子 · 某帖"'
+    setGroupTaskRooms(fakeRooms(1, undefined, { createReason: host }).client)
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('建群失败')
+    expect(result.detail).toContain('Another group chat is already called')
+    expect(result.detail).not.toContain('第 1 棒')
+    expect(result.detail).not.toContain('没交选题判断')
+
+    // ③ 只写一版（不再补一条送达版本），推送正文是真实原因。
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.status).toBe('failed')
+    expect(sent).toHaveLength(1)
+    const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
+    expect(body).toContain('建群失败')
+    expect(body).toContain('Another group chat is already called')
+    expect(body).not.toContain('第 1 棒')
+    expect(body).not.toContain('create-room-refused')
   })
 })
