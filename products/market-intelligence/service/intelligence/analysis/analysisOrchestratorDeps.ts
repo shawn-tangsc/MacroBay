@@ -95,6 +95,8 @@ export type AnalysisOrchestratorDeps = Readonly<{
   recordDragonHall?: (input: Readonly<{ run: Readonly<{ id: string; eventGroupId: string; triggerKey: string; triggerEventKey?: string | null; retryOfRunId?: string | null; attempt?: number; queuedAt: string }>; summary: Readonly<{ id: string }> }>) => void
   /** 新闻线：判读落库之后的深评选题包转出（舆情·清理 那一侧）；缺省＝不转。 */
   recordNewsDeepReview?: AnalysisLinePersistDeps['recordNewsDeepReview']
+  /** 判读素材行写入口（素材表归评分侧建）；缺省＝不写，写失败只记诊断。 */
+  recordNewsMaterials?: AnalysisLinePersistDeps['recordNewsMaterials']
   /**
    * N12：分析结论推送。**只在信号唤起的那一次**提交（手动、日报那次都不发），且只有一个提交点——
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。

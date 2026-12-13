@@ -7,6 +7,7 @@ import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { repairableRejection } from './analysisModelRepair'
 import { newsPushGateOf } from './analysisNewsPushGate'
 import { buildPublishedTimeline, makeAnalysisRecordId } from './analysisRecordBuilders'
+import { newsInterpretationMaterialRowsOf } from './newsInterpretationMaterialRows'
 import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
@@ -117,6 +118,19 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory,
       newsTitle === undefined || newsTitle.length === 0 ? '舆情解读' : newsTitle)
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions: [], timeline, recordGroupPointer: false })
+    // 素材行（用户 2026-12-13）：按字段存，深评取素材直接 select，不再从整段原文里解析。
+    // 写失败只记一行诊断——素材是附加物，不许把一次成功的判读变成失败。
+    if (deps.recordNewsMaterials !== undefined) {
+      try {
+        deps.recordNewsMaterials(newsInterpretationMaterialRowsOf(record, deps.now))
+      } catch (error) {
+        console.log(JSON.stringify({
+          marker: 'MI_NEWS_MATERIAL_WRITE_FAILED',
+          runId: run.id,
+          message: error instanceof Error ? error.message : String(error)
+        }))
+      }
+    }
     // 深评选题包（Chief 2026-12-12）：判读落库之后，申猴判「转深评」就把这条选题打成包交给巳蛇线。
     // 转出是记录的附加物：抛错只留一行诊断，不改这次判读已经成功的事实。
     if (deps.recordNewsDeepReview !== undefined) {
