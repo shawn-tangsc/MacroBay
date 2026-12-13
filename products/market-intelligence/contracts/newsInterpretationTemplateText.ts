@@ -14,6 +14,11 @@ export const newsInterpretationTemplateText: Readonly<{
   receivedLine: Readonly<Record<NewsInterpretationTemplateLanguage, string>>
   /** 五段标题：顺序由模板常量给，这里只给名字。 */
   sectionTitles: Readonly<Record<NewsInterpretationTemplateLanguage, Readonly<Record<'when' | 'what' | 'market' | 'judgement' | 'source', string>>>>
+  /**
+   * 推送最末一行的素材 id（用户 2026-12-13）：巳蛇回头要按这一行直接问结论。
+   * `{id}` 是素材表的键（`item-…`），由代码原样代入，不截断、不换格式。
+   */
+  materialIdLine: Readonly<Record<NewsInterpretationTemplateLanguage, string>>
 }> = Object.freeze({
   receivedLine: Object.freeze({
     'zh-CN': '刚刚收到消息',
@@ -28,5 +33,9 @@ export const newsInterpretationTemplateText: Readonly<{
     'en-US': Object.freeze({
       when: 'When', what: 'What happened', market: 'Which market it affects', judgement: 'What would change this view', source: 'Source'
     })
+  }),
+  materialIdLine: Object.freeze({
+    'zh-CN': '素材 id：{id}',
+    'en-US': 'Item id: {id}'
   })
 })

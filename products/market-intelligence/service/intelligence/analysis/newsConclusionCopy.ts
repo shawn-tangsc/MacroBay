@@ -2,6 +2,7 @@ import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContract
 import type { NewsInterpretationBody } from '../../../contracts/newsInterpretationContracts'
 import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
 import { newsEventTimeText, renderNewsInterpretationText } from './newsInterpretationTemplate'
+import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 
 /**
  * 一条新闻判读的**推送正文**：标题与五段都只在这里算一次（2026-12-13 用户截图后收口）。
@@ -67,4 +68,17 @@ export function newsPushBodyOf(input: Readonly<{
     judgement: (body.outlook.invalidationText ?? '').trim(),
     ...(sourceUrl === undefined ? {} : { sourceUrl })
   }, language)
+}
+
+/**
+ * 推送最末一行的素材 id（用户 2026-12-13）：巳蛇回头直接按这一行问结论。
+ *
+ * 取的是**这条判读自己的 `itemId`**（素材表的键），原样代入，不截断、不改格式；
+ * 文案在 `contracts/newsInterpretationTemplateText.materialIdLine`（与五段标题同一份契约）。
+ * 这一行只进推送（拼在理由句后面），卡片不印——卡片读的是正文五段，不含它。
+ */
+export function newsMaterialIdLineOf(itemId: string, language: 'zh-CN' | 'en-US'): string | undefined {
+  const id = itemId.trim()
+  if (id === '') return undefined
+  return newsInterpretationTemplateText.materialIdLine[language].replace('{id}', id)
 }

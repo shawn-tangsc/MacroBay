@@ -407,7 +407,8 @@ function renderedCopyFor(
   language: AnalysisPushLanguage,
   category: TriggerOriginCategory,
   badgeKey: AnalysisConclusionPushBadgeKey,
-  body: string
+  body: string,
+  reasonSuffix?: string
 ): Readonly<{ title: string; reason: string; body: string }> {
   const copy = analysisConclusionPushPolicy.renderedCopy[language]
   const badge = analysisConclusionPushBadges[badgeKey]
@@ -417,7 +418,8 @@ function renderedCopyFor(
   const title = mark.length === 0
     ? copy.titleByCategory[category]
     : `${mark}${copy.separator}${copy.titleByCategory[category]}`
-  return { title, reason: copy.reason, body }
+  const suffix = reasonSuffix?.trim() ?? ''
+  return { title, reason: suffix === '' ? copy.reason : `${copy.reason}\n\n${suffix}`, body }
 }
 
 
@@ -466,6 +468,11 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
    * 五段模板是唯一实现：这里再拼一次，就是「提示词写一套、推送印一套」那种第二份文案。
    */
   bodyByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>
+  /**
+   * 理由句后面再跟一行（按语言给）：舆情判读用它带素材 id（用户 2026-12-13）。
+   * 平台把理由印在正文之后，所以这一行落在推送的最末。
+   */
+  reasonSuffixByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
   const body = buildAnalysisConclusionBody({
     summary: input.summary, direction: input.direction,
@@ -482,8 +489,8 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
     dedupeVars: { builder: 'template', vars: { triggerKey: input.triggerKey, cutoff: input.cutoff } },
     ...(input.centerOnly ? { narrowedDisruptionLevels: ['center'] as const } : {}),
     rendered: {
-      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, bodyIn('zh-CN')),
-      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, bodyIn('en-US'))
+      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, bodyIn('zh-CN'), input.reasonSuffixByLanguage?.['zh-CN']),
+      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, bodyIn('en-US'), input.reasonSuffixByLanguage?.['en-US'])
     },
     actions: [],
     occurredAt: input.occurredAt

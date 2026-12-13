@@ -8,7 +8,7 @@ import { repairableRejection } from './analysisModelRepair'
 import { newsPushGateOf } from './analysisNewsPushGate'
 import { buildPublishedTimeline, makeAnalysisRecordId } from './analysisRecordBuilders'
 import { newsInterpretationMaterialRowsOf } from './newsInterpretationMaterialRows'
-import { newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
+import { newsMaterialIdLineOf, newsPushBodyOf, newsTitleOf } from './newsConclusionCopy'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
@@ -207,6 +207,14 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         summary: summaryText,
         // 正文交给模板那一份：链接、段序、标题都在里面，这里不再拼一遍。
         bodyByLanguage: noticeBody,
+        // 最末一行带这条判读的素材 id（用户 2026-12-13）：巳蛇回头按它直接要结论。
+        // 取的是判读记录自己的 itemId，原样代入；卡片不印这一行（它读正文五段）。
+        ...(itemId === undefined || itemId.trim() === '' ? {} : {
+          reasonSuffixByLanguage: {
+            'zh-CN': newsMaterialIdLineOf(itemId, 'zh-CN') ?? '',
+            'en-US': newsMaterialIdLineOf(itemId, 'en-US') ?? ''
+          }
+        }),
         conclusionDirection: body.outlook.direction,
         occurredAt: deps.now
       })

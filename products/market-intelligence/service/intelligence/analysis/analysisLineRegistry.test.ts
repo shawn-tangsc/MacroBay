@@ -355,6 +355,13 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
     // 裸拼会把「12-07 10:16」和「据报道」粘成一句，读者读成一个时间 + 一句话。
     expect(notice.summary).toBe(`${identityLine}\n\n${paragraphs.summary}`)
     expect(notice.summary).not.toContain('结论一句。')
+    // 推送最末一行带这条判读的素材 id（用户 2026-12-13）：巳蛇回头按它要结论。
+    // 取的是判读记录自己的 itemId（快照触发指针），不是别处推出来的、也不是尾号。
+    const itemId = snapshot(true).trigger!.itemId
+    expect(notice.reasonSuffixByLanguage).toEqual({
+      'zh-CN': `素材 id：${itemId}`,
+      'en-US': `Item id: ${itemId}`
+    })
   } finally {
     repository.close()
   }

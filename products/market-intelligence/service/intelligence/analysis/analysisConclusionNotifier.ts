@@ -61,6 +61,8 @@ export type AnalysisConclusionNotice = Readonly<{
    * 推送侧再拼一次就是第二份文案。
    */
   bodyByLanguage?: Readonly<Record<AnalysisPushLanguage, string>>
+  /** 理由句之后追加的一行（按语言）：判读推送用它带素材 id（用户 2026-12-13）。 */
+  reasonSuffixByLanguage?: Readonly<Record<AnalysisPushLanguage, string>>
 }>
 
 export type AnalysisConclusionNotifierDeps = Readonly<{
@@ -148,6 +150,7 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
           ...(notice.bodyByLanguage === undefined ? {} : { bodyByLanguage: notice.bodyByLanguage }),
+          ...(notice.reasonSuffixByLanguage === undefined ? {} : { reasonSuffixByLanguage: notice.reasonSuffixByLanguage }),
           ...(notice.sessionPlan === undefined ? {} : { sessionPlan: notice.sessionPlan }),
           ...(notice.narrativeSections === undefined ? {} : { narrativeSections: notice.narrativeSections }),
           ...(notice.trigger === undefined ? {} : { trigger: notice.trigger }),
