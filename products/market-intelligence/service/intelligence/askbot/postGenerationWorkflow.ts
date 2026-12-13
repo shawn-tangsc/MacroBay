@@ -43,6 +43,7 @@ import {
 } from '../../../contracts/postGenerationItems'
 import { postOf } from '../../../contracts/postGenerationPost'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
+import { businessFinishOf, pushFinishOnce } from './postGenerationDelivery'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /**
@@ -278,6 +279,8 @@ export function createPostGenerationRunner(input: Readonly<{
           ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（正文与标题都已过审）` }
           : { status: 'failed' as const, summary: `卡在 ${run.stuckAt === null ? '未知' : `${run.stuckAt.who}（${run.stuckAt.step}）`}` }
       },
+      /** 业务唯一收口出口：判据由业务给（见 postGenerationDelivery），运行时拿到就停轮询、写终态、推一次。 */
+      finish: (run) => businessFinishOf({ run, final: ledger.finalOf(run), settled: ledger.settled?.(run), hasReceipt: publishedReceiptOf(run.steps) !== undefined, material }),
       /** 结算判据：正文审过才允许写标题，标题审过才收口；退回走 redo:N，最多一轮。 */
       settled: (run) => {
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
@@ -427,6 +430,8 @@ export function createPostGenerationRunner(input: Readonly<{
       }
     }
 
+    /** 推送结局（finish 回调写入；运行时早退没走 finish 时为 undefined）。 */
+    let pushState: Readonly<Record<string, unknown>> | undefined
     const run: GroupTaskRun = await runGroupTask({
       workflow,
       ledger,
@@ -439,6 +444,14 @@ export function createPostGenerationRunner(input: Readonly<{
         },
         // 逐行落日志：查「三只为什么都只说一句」只认这些行。
         log: (event, fields) => input.log?.('info', event, fields),
+        // 唯一推送出口：finish 时按业务给的标题/正文推一次；失败只留痕，不改写业务结论。
+        push: async ({ finish, run: finished }) => {
+          pushState = await pushFinishOnce({
+            finish, run: finished, material,
+            ...(input.submitNotification === undefined ? {} : { submit: input.submitNotification }),
+            log: (message) => input.log?.('warn', 'post-generation-push-failed', { message })
+          })
+        },
         ...(input.pollMs === undefined ? {} : { pollMs: input.pollMs })
       }
     })
@@ -453,35 +466,20 @@ export function createPostGenerationRunner(input: Readonly<{
       await rooms.postMessage({ sessionId: run.roomId, text: `不写：${refusalReasonOf(textAt(run, 0))}` })
     }
     const finalStatus = final.status
-    // 有稿可推＝正文与标题**都**过审（用户 2026-12-13：两次审分开，标题过审才允许推手机）。
-    const draftVerdict = reviewVerdictOf(textAt(run, 8))
-    const titleVerdict = reviewVerdictOf(textAt(run, 10))
-    const delivered = publishedReceiptOf(run.steps) !== undefined
-      || (draftVerdict.final && PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)
-        && titleVerdict.final && PUBLISH_VERDICT_PATTERN.test(titleVerdict.reason))
-    /**
-     * 送达状态**成功也要写**（2026-12-13 真机：手机收到了，详情却写「暂无记录」——违反了
-     * 「没有」和「拿不到」必须分开的规矩）。收口那一版跑完推送后补一版，带 delivery{state,reason,at}。
-     */
+    // 送达状态：成功也要写（「没有」与「拿不到」必须分开）；推送已在 finish 里发过，这里只记账。
     const markDelivery = (delivery: Readonly<Record<string, unknown>>, channel: string): void => {
       append(run, lastRevision + 1, finalStatus, ledger.objectOf(run), { channel, delivery })
     }
-    /**
-     * 一棒都没开跑（建群/点名就失败）时**不再补写送达那条版本**（2026-12-13 真机：同一单写了两条 failed）；
-     * 推送照发——「失败必推」，且正文用真实原因（见 finalOf 的 steps 为空分支）。
-     */
     const recordDelivery = run.steps.length > 0
-    if (input.submitNotification === undefined || run.workKey === '') {
+    if (pushState !== undefined) {
+      const state = typeof pushState.state === 'string' ? pushState.state : 'none'
+      if (recordDelivery) markDelivery(pushState, state === 'sent' ? '手机已送达' : state === 'failed' ? '未送达' : '未发送')
+    } else if (input.submitNotification === undefined || run.workKey === '') {
+      // 运行时早退（建群/点名就失败）没走到 finish：业务在这里补一条，仍只推一次。
       if (recordDelivery) markDelivery({ state: 'none', reason: 'no-channel' }, '未发送')
     } else {
       try {
-        await input.submitNotification(postGenerationNotificationOf({
-          run,
-          material,
-          at: new Date().toISOString(),
-          delivered,
-          failureDetail: delivered ? '' : final.summary
-        }))
+        await input.submitNotification(postGenerationNotificationOf({ run, material, at: new Date().toISOString(), delivered: false, failureDetail: final.summary }))
         if (recordDelivery) markDelivery({ state: 'sent', at: new Date().toISOString() }, '手机已送达')
       } catch (error) {
         input.log?.('warn', 'post-generation-push-failed', { message: error instanceof Error ? error.message : String(error) })

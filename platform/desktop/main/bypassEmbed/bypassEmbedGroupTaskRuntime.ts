@@ -24,7 +24,7 @@ import {
   textOf,
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
-import { mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
+import { finishWithOf, mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, taskCardIssueOf, unsettledFailureOf, waitingDecisionOf } from './bypassEmbedGroupTaskSettlement'
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import { advanceOf, actorQueueOf, stepIndexFor, stepNameOf, stepOfRow, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 import { replayStepsOf } from './bypassEmbedGroupTaskReplay'
@@ -104,6 +104,13 @@ export type GroupTaskRun = Readonly<{
   stuckAt: Readonly<{ who: string; step: string }> | null
 }>
 
+/** 业务唯一收口出口：状态/理由/推送内容全由业务给，运行时照办（同一单只执行一次）。 */
+export type GroupTaskFinish = Readonly<{
+  status: 'succeeded' | 'failed' | 'refused'
+  detail: string
+  push: Readonly<{ title: string; body: string }>
+}>
+
 /** 业务的留痕规格：运行时只调它，不认识里面的字段。 */
 export type GroupTaskLedger = Readonly<{
   actorKeyOf(run: GroupTaskRun): string
@@ -118,6 +125,8 @@ export type GroupTaskLedger = Readonly<{
    * 失败文案带上 `reason`（业务给的「为什么没结算」）。不实现＝旧口径（每人说过一次即完成）。
    */
   settled?(run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number; giveUp?: boolean }>
+  /** 业务显式收口（唯一出口）：返回即「这一单结束了」，运行时不再判、不再等、不看不说话。 */
+  finish?(run: GroupTaskRun): GroupTaskFinish | undefined
   /**
    * 还没走完步骤就能判定「这一单已经结束」的钩子（2026-12-13：第 ① 步判「不能出」＝驳回，
    * 后面每一步都不再走）。返回 true 时运行时立刻收口（`ok:true`），不再等后面的步。
@@ -139,19 +148,15 @@ export type GroupTaskDeps = Readonly<{
   rooms: HostRoomClient
   /** 写一行（产品侧 `mi_work_log`）。不传＝这次运行不留痕，运行仍照常。 */
   record?: (run: GroupTaskRun, revision: GroupTaskRecordRevision) => void
-  /**
-   * 单号在**写第一条记录之前**交出去（2026-12-13 用户：要能查「这单怎么样了」）。
-   * 只做通知，不参与判定；调用方拿它去建「票据 → workKey」的映射。
-   */
+  /** 单号在写第一条记录之前交出去（只做通知，不参与判定）。 */
   onWorkKey?: (workKey: string) => void
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   pollMs?: number
-  /**
-   * 逐行落日志（2026-12-13 用户要求查「三个人为什么都说一句」）：把宿主 `room-progress`
-   * 的原始行（who / kind / text / observedAt）原样记下来，排障只认这些行，不靠猜。
-   */
+  /** 逐行落日志：宿主的原始行原样记下，排障只认这些行。 */
   log?: (event: string, fields?: Record<string, unknown>) => void
+  /** 业务注入的一次性推送：`finish` 时运行时按业务给的内容原样发一次（不拼文案、不发第二次）。 */
+  push?: (input: Readonly<{ finish: GroupTaskFinish; run: GroupTaskRun }>) => Promise<void> | void
 }>
 
 export const GROUP_TASK_DEADLINE_MS = 60_000
@@ -261,8 +266,7 @@ export async function runGroupTask(input: Readonly<{
   const resolved = await resolveMemberIds(deps.rooms, members)
   if (!resolved.ok) return notStarted(resolved.detail)
 
-  // 步骤表为空 / 步骤里的人在成员表里找不到：不建群、不留记录，直接说清（不猜、不补人）。
-  // 带 `resolveActor` 时占位 actor 不在成员表是正常的，交给钩子在跑到时解析（解析不出就停在那一棒）。
+  // 步骤表为空/步骤里的人不在成员表：不建群不留痕直接说清。带 resolveActor 时占位不在成员表属正常。
   if (specs.length === 0) return notStarted('没有可执行的步骤（workflow.steps 为空）')
   const unknownActor = workflow.resolveActor === undefined
     ? specs.find((spec) => !resolved.members.some((member) => member.name === spec.actor.name))
@@ -289,10 +293,7 @@ export async function runGroupTask(input: Readonly<{
     seconds: elapsed(), nudges, redos, redoSteps: Object.freeze([...redoSteps]), stuckAt: null
   })
 
-  /**
-   * 中间版本：**同一行原地演进**（用户 2026-12-13「希望能实时看到变化」）。
-   * 开跑、群已建好、谁交了、谁正在写、还没结算——都走这一个口，不各写一段。
-   */
+  // 中间版本：开跑/群建好/谁交了/谁正在写/还没结算都走这一口，同一行原地演进。
   const noteRunning = (detail: string): void => {
     const snapshot = snapshotOf(detail)
     record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: detail })
@@ -341,13 +342,18 @@ export async function runGroupTask(input: Readonly<{
   let lastSpeakingKey = ''
 
   for (;;) {
+    // 业务唯一出口：一给结论就停轮询、写终态、推一次（speaking 不参与；收口即 return＝幂等）。
+    const businessFinish = ledger.finish?.(snapshotOf('进行中'))
+    if (businessFinish !== undefined) {
+      return await finishWithOf({ run: snapshotOf('进行中'), finish: businessFinish, ledger, push: deps.push, record, revision: recordedVersions + 1, log: deps.log })
+    }
     const waitEnd = now() + deadlineMs
     let progressed = false
     while (now() < waitEnd) {
       await sleep(pollMs)
       const progress = await deps.rooms.progress(roomId)
       if (!progress.ok) {
-        // 读不到群（群被删/成员不在/端点不可读）：连续 3 次就收口，理由写「读不到群」，不判 bot 没干。
+        // 读不到群：连续 3 次就收口写「读不到群」，不判 bot 没干。
         failedPolls += 1
         if (failedPolls >= 3) {
           return await complete({ ok: false, detail: `读不到群：${progress.reason}`, roomId, stuckAt: { who: '群', step: '读群' }, msFrom: started })
@@ -407,10 +413,7 @@ export async function runGroupTask(input: Readonly<{
       }
       if (fresh > 0) {
         progressed = true
-        /**
-         * 提前结束（2026-12-13：第 ① 步驳回）：业务判「这一单到此为止」就立刻收口，
-         * 不再等后面的步；回读会把群里已有的那几步原样带进记录。
-         */
+        // 提前结束（第 ① 步驳回）：业务判到此为止就立刻收口，不再等后面的步。
         if (cursor < specs.length) {
           const early: GroupTaskRun = Object.freeze({
             workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: true,
@@ -420,10 +423,7 @@ export async function runGroupTask(input: Readonly<{
             return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
           }
         }
-        /**
-         * 第 3 版（用户 2026-12-13「我希望能实时看到变化」）：第一棒开口了就更新一句，
-         * 不等收口——读者在殿里能看到这条记录自己往前走。
-         */
+        // 第一棒开口就更新一句，读者在殿里能看到记录自己往前走（不等收口）。
         if (cursor === 1) noteRunning(`${compact()[0]?.actor ?? ''} 已交，等它把活交给下一位`)
         break
       }

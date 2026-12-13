@@ -670,6 +670,68 @@ describe('结算判据归业务（2026-12-13 真机：审→打回→改→再�
   })
 })
 
+describe('业务唯一出口 finish（2026-12-14 用户：业务说结束就是结束）', () => {
+  it('业务调 finish 后：即使群里正在说话也立刻结束、只推一条、群里不再有多余消息', async () => {
+    const pushes: string[] = []
+    const revisions: GroupTaskRecordRevision[] = []
+    const finishLedger: GroupTaskLedger = {
+      ...ledger,
+      finish: () => ({ status: 'succeeded', detail: '业务说完就完', push: { title: '标题', body: '正文' } })
+    }
+    // speaking 一直非空（被旧催办叫醒的旁听者）：不许拖住已经成立的业务结论。
+    const { client, posts } = makeRooms({ replies: () => 0, speaking: () => [second.id] })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow,
+      ledger: finishLedger,
+      deps: { rooms: client, record: (_run, revision) => { revisions.push(revision) }, push: (input) => { pushes.push(input.finish.status) }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(true)
+    expect(result.detail).toBe('业务说完就完')
+    // 只推一条，且内容原样来自业务。
+    expect(pushes).toEqual(['succeeded'])
+    // 群里只有开场那一条：收口后不再有任何催办/派单。
+    expect(posts).toHaveLength(1)
+    expect(revisions.at(-1)!.status).toBe('succeeded')
+    expect(revisions.at(-1)!.summary).toBe('业务说完就完')
+  })
+
+  it('业务连续要求 finish：只执行一次、只推一条（幂等＝收口即返回）', async () => {
+    const pushes: string[] = []
+    let calls = 0
+    const finishLedger: GroupTaskLedger = {
+      ...ledger,
+      finish: () => { calls += 1; return { status: 'failed', detail: `第 ${String(calls)} 次请求`, push: { title: 't', body: 'b' } } }
+    }
+    const { client } = makeRooms({ replies: () => 0 })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow,
+      ledger: finishLedger,
+      deps: { rooms: client, push: (input) => { pushes.push(input.finish.status) }, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(false)
+    expect(calls).toBe(1)
+    expect(pushes).toEqual(['failed'])
+  })
+
+  it('四种结局各走 finish：状态与推送内容原样来自业务', async () => {
+    for (const status of ['succeeded', 'failed', 'refused'] as const) {
+      const pushes: Array<Readonly<{ status: string; detail: string }>> = []
+      const finishLedger: GroupTaskLedger = { ...ledger, finish: () => ({ status, detail: `业务给的理由·${status}`, push: { title: status, body: status } }) }
+      const { client } = makeRooms({ replies: () => 0 })
+      const time = clock()
+      const result = await runGroupTask({
+        workflow,
+        ledger: finishLedger,
+        deps: { rooms: client, push: (input) => { pushes.push({ status: input.finish.status, detail: input.finish.detail }) }, now: time.now, sleep: time.sleep, pollMs: 100 }
+      })
+      expect(result.ok).toBe(status === 'succeeded')
+      expect(pushes).toEqual([{ status, detail: `业务给的理由·${status}` }])
+    }
+  })
+})
+
 describe('按步排队（2026-12-13 用户定：同一个人可以出现多步）', () => {
   const stepWorkflow: GroupTaskWorkflow = {
     workKeyPrefix: 'postgen',

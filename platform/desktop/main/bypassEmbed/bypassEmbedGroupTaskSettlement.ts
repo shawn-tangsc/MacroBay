@@ -8,7 +8,7 @@
  * 21:34 稿其实成了——根因就是运行时按「每个成员说过一次」就收口，而这条线是 审→打回→改→再审 的多轮。
  */
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
-import type { GroupTaskLedger, GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
+import type { GroupTaskDeps, GroupTaskFinish, GroupTaskLedger, GroupTaskRecordRevision, GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
 
 /** 业务判「结算了吗」；没实现 `settled` 的线仍按旧口径（每人说过一次即完成）。 */
 export function settlementOf(ledger: GroupTaskLedger, run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number; giveUp?: boolean }> {
@@ -152,4 +152,39 @@ export function taskCardIssueOf(workflow: Readonly<{
 }>): string | null {
   const count = (workflow.deliverables ?? []).length + Object.keys(workflow.each ?? {}).length + (workflow.steps ?? []).length
   return count === 0 ? '任务卡不合规：缺交付要求（写清交什么、什么样算交到）' : null
+}
+
+/**
+ * 执行一次「业务收口」（`finish` 之后唯一的动作）：写终态 + 按业务给的内容推一次。
+ * 幂等由调用方保证（收口即 return，同一单不会执行第二次）。
+ * 运行时**不拼任何文案**：detail 与 push 都由业务在 `ledger.finish(run)` 里给。
+ */
+export async function finishWithOf(input: Readonly<{
+  run: GroupTaskRun
+  finish: GroupTaskFinish
+  ledger: GroupTaskLedger
+  push?: GroupTaskDeps['push']
+  record: (run: GroupTaskRun, revision: GroupTaskRecordRevision) => void
+  revision: number
+  log?: (event: string, fields?: Record<string, unknown>) => void
+}>): Promise<GroupTaskRun> {
+  const run: GroupTaskRun = Object.freeze({
+    ...input.run,
+    ok: input.finish.status === 'succeeded',
+    detail: input.finish.detail
+  })
+  try {
+    await input.push?.({ finish: input.finish, run })
+  } catch (error) {
+    // 推送失败不改写业务结论（「推送是记录的附加物」），但要留痕。
+    input.log?.('group-task-finish-push-failed', { message: error instanceof Error ? error.message : String(error) })
+  }
+  input.record(run, {
+    revision: input.revision,
+    status: input.finish.status,
+    actorKey: input.ledger.actorKeyOf(run),
+    object: input.ledger.objectOf(run),
+    summary: input.finish.detail
+  })
+  return run
 }
