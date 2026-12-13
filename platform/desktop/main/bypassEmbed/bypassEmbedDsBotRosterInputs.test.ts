@@ -251,9 +251,11 @@ describe('点名必须交给那只（2026-12-10 真机：读者让戌狗总结�
 describe('派活判据：按意图分三类（2026-12-12 用户：同一件事换措辞结果必须一样）', () => {
   it('要帖子 → post；问一句 → delegate_work；要个数 → 只读工具', () => {
     expect(instructions).toContain('**要帖子只有一条路，按意图判、不按措辞判**')
-    expect(instructions).toContain('「给我个帖子」「生成稿子」「写一条」「出个稿」都一样')
+    // 2026-12-13 按意图判：不再拿话术列表当判据（真机「给我个稿子」被当成不发）。
+    expect(instructions).toContain('要一篇能发出去的帖子')
+    expect(instructions).toContain('不是词表')
     expect(instructions).toContain('`mcp__macrobay__ask_bot` + workflow `post`')
-    expect(instructions).toContain('**只有读者明说「先别发／贴给我看看／给我草稿」**')
+    expect(instructions).toContain('只有读者明确说了「不要发」这层意思')
     expect(instructions).toContain('**默认走 `post`**')
     expect(instructions).toContain('**只是问一句、拿个答案**')
     expect(instructions).toContain('**只是要一个数、一句现状**')

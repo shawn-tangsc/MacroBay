@@ -112,9 +112,11 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(instructions).toContain('`mcp__macrobay__ask_bot` + workflow `post`')
     expect(instructions).toContain('**只是问一句、拿个答案**')
     // 同一件事换措辞结果必须一样：四种说法都在、且都指向 post；只有明说先别发才走取稿。
-    expect(instructions).toContain('「给我个帖子」「生成稿子」「写一条」「出个稿」都一样')
+    // 2026-12-13 按意图判：不再拿话术列表当判据（真机「给我个稿子」被当成不发）。
+    expect(instructions).toContain('要一篇能发出去的帖子')
+    expect(instructions).toContain('不是词表')
     expect(instructions).toContain('**默认走 `post`**')
-    expect(instructions).toContain('**只有读者明说「先别发／贴给我看看／给我草稿」**')
+    expect(instructions).toContain('只有读者明确说了「不要发」这层意思')
   })
 
   it('生肖人设里不出现任何派活禁令（用户 2026-12-10：以后任何角色都可能派活）', () => {
