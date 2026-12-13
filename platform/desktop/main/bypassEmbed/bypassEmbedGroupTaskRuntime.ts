@@ -168,7 +168,8 @@ export async function runGroupTask(input: Readonly<{
    *
    * 轮询只负责「实时演进 + 看门狗」，抓漏了、认错了，记录里就一条都没有——但群里那几条消息还在。
    * 规则：
-   * 1. 每个成员取它**最早的一条真消息**（kind 缺席、正文非空），按成员表顺序排；
+   * 1. 每个成员取它**最后一条真消息**（kind 缺席、正文非空）——最早那条天然是「收到，我先…」开场白，
+   *    真实交付物总在后面（2026-12-13 真机：三棒全是开场白）；按成员表顺序排；
    * 2. 回读更全就覆盖现场集合；回读**没提到的成员**保留现场抓到的那条（合并，不丢）；
    * 3. 回读失败（端点不可读）→ 完全回落现场集合，并记 `group-task-progress-replay-failed`；
    * 4. 回读**不参与收口判定**——判定仍按轮询里「每个成员至少一条真消息」，失败仍是失败。
@@ -177,17 +178,18 @@ export async function runGroupTask(input: Readonly<{
     const progress = await deps.rooms.progress(roomId)
     if (!progress.ok) return null
     const rows = progress.value.flatMap((entry) => entry.replies)
-    const firstByMember = new Map<string, unknown>()
+    // 同一人可能先回一句「收到」再交东西：**后写的覆盖前面的**，留下的就是最后那条。
+    const lastByMember = new Map<string, unknown>()
     for (const row of rows) {
       if (!isRealMessage(row)) continue
       const speaker = speakerOf(row)
-      if (speaker === '' || firstByMember.has(speaker)) continue
-      firstByMember.set(speaker, row)
+      if (speaker === '') continue
+      lastByMember.set(speaker, row)
     }
     const out: GroupTaskStep[] = []
     let prevAt = started
     for (const name of order) {
-      const row = firstByMember.get(name)
+      const row = lastByMember.get(name)
       if (row === undefined) {
         const live = spoken.get(name)
         if (live !== undefined) out.push(live)
@@ -339,6 +341,8 @@ export async function runGroupTask(input: Readonly<{
    * 发言人是宿主行里的 `who`（完整显示名），不是我们自己排的队——拿名字与成员表比对，对不上（User/DS Bot）一律不算。
    */
   const spoken = new Map<string, GroupTaskStep>()
+  /** 见过的消息（发言人 + 时刻 + 正文）：同一行被反复读到不算新进展，否则轮询永不停。 */
+  const seenRows = new Set<string>()
   let lastSeenAt = now()
   let platformNudged = false
   const speakerOf = (row: unknown): string => {
@@ -373,7 +377,13 @@ export async function runGroupTask(input: Readonly<{
         })
         if (!isRealMessage(row)) continue
         const speaker = speakerOf(row)
-        if (speaker === '' || !order.includes(speaker) || spoken.has(speaker)) continue
+        if (speaker === '' || !order.includes(speaker)) continue
+        // 实时演进也按「最后一条」滚动：同一人后来又说了一句，这一棒换成新的那句（不是开场白）。
+        // 同一条消息只算一次（按 发言人+时刻+正文 记账）：否则轮询会把同一行当成「刚说了」，永远不收口。
+        const rowTime = typeof record.time === 'string' ? record.time : ''
+        const rowKey = `${speaker}|${rowTime}|${textOf(row)}`
+        if (seenRows.has(rowKey)) continue
+        seenRows.add(rowKey)
         spoken.set(speaker, Object.freeze({
           at: new Date(observedAt).toISOString(),
           actor: speaker,

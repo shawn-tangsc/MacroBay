@@ -390,3 +390,25 @@ describe('收口回读重建（2026-12-13：证据在群里，别只看现场抓
     expect(logs.map((entry) => entry.event)).toContain('group-task-progress-replay-failed')
   })
 })
+
+describe('每人取最后一条真消息（2026-12-13 真机：三棒全是开场白）', () => {
+  it('开场白之后才是交付物：steps 用后一条；只有一条时照旧用它', async () => {
+    const { client } = makeRooms({
+      replies: () => 0,
+      rows: () => [
+        { botId: 'bot-a', name: lead.name, text: '收到，我先判断这条值不值得写。', time: '2026-12-13T11:28:40.000Z' },
+        { botId: 'bot-a', name: lead.name, text: '选题判断：值得写，依据有三条。', time: '2026-12-13T11:28:45.000Z' },
+        { botId: 'bot-b', name: second.name, text: '稿子已交审稿，等它回来。', time: '2026-12-13T11:28:50.000Z' },
+        { botId: 'bot-b', name: second.name, text: '【正文】\n标题\n\n正文第一段。', time: '2026-12-13T11:29:40.000Z' }
+      ]
+    })
+    const { result } = await run(client)
+    expect(result.ok).toBe(true)
+    expect(result.steps.map((step) => step.data)).toEqual([
+      '选题判断：值得写，依据有三条。',
+      '【正文】\n标题\n\n正文第一段。'
+    ])
+    // 实时演进用的也是后一条（不是开场白）。
+    expect(result.steps.every((step) => !step.data.startsWith('收到'))).toBe(true)
+  })
+})
