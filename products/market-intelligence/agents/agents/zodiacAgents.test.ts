@@ -624,10 +624,12 @@ describe('十二生肖智能体', () => {
     expect(deputyRoles).toHaveLength(4)
     const snake = agentRoles.find((role) => role.agentId === 'zodiac-snake')!
     for (const role of writerRoles) {
-      // 各挂一本：快评三位挂 publish-write，深评银鳞挂 publish-deep-review（两种写法不共用一本）。
-      expect(role.skillIds, `${role.agentId} 只许挂一本`).toHaveLength(1)
-      expect(['publish-write-skill-v1', 'publish-deep-review-skill-v1', 'publish-material-skill-v1'], `${role.agentId} 挂了不认识的写法`)
-        .toContain(role.skillIds[0])
+      // 各挂一本：快评三位挂 publish-write，深评银鳞挂 publish-deep-review（两种写法不共用一本）；
+      // 苍鳞例外：素材 + 能力清单两本（2026-12-13 用户：清单像技能那样随包走）。
+      const allowed = ['publish-write-skill-v1', 'publish-deep-review-skill-v1', 'publish-material-skill-v1', 'capability-map-skill-v1']
+      for (const skillId of role.skillIds) expect(allowed, `${role.agentId} 挂了不认识的写法`).toContain(skillId)
+      if (role.agentId === 'publish-material-canglin') expect(role.skillIds).toHaveLength(2)
+      else expect(role.skillIds, `${role.agentId} 只许挂一本`).toHaveLength(1)
       expect(role.order > snake.order, `${role.agentId} 应排在巳蛇之后`).toBe(true)
       expect(role.personaLine, `${role.agentId} 缺写法那一句`).toBeTruthy()
       // 写手不是生肖：不进十二格。
