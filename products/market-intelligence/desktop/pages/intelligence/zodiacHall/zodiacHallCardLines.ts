@@ -104,7 +104,12 @@ export function cardHeadAndSubjectOf(input: Readonly<{
    */
   if (input.actorKey === 'chief') {
     const action = input.resolve('pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest')
-    return Object.freeze({ head: `小道童一卦 · ${action}`, subject: '' })
+    /**
+     * 小道童那一行的**第二行**放群名：殿列表只显示「有对象或摘要」的行，
+     * 这一行没有对象也不该凭空消失（用户 2026-12-13：刷新后它不见了）。
+     */
+    const room = typeof input.titleParams?.object === 'string' ? input.titleParams.object.trim() : ''
+    return Object.freeze({ head: `小道童一卦 · ${action}`, subject: room === '' ? `${action}` : `「${room}」` })
   }
   const suffix = input.actorKey.replace('zodiac-', '')
   const actionKey = `${CARD_ACTION_KEY_PREFIX}.${suffix}`
