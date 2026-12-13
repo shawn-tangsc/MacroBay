@@ -163,6 +163,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     now
   })
   const analysisSqlite = createMarketAnalysisSqlite(`${input.dataDir}/market-analysis.sqlite`)
+  // 素材表（用户 2026-12-13）：判读侧写的行与深评取素材共用这一份；打不开＝不写不转，不拖垮分析。
+  const newsMaterials = createNewsMaterialStoreOrUndefined(join(input.dataDir, 'intelligence-news-material.sqlite'))
   // 殿行「已转深评」读口（Chief 2026-12-12）：选题包库只在这里开一次；打不开＝不知道，不拖垮分析运行时。
   const newsDeepReview = createNewsDeepReviewStoreOrUndefined(join(input.dataDir, 'news-deep-review.sqlite'))
   // 殿行判定读口在评分库；缺省＝不写内容（不报错、不写空话）。
@@ -170,7 +172,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     storage: analysisSqlite,
     ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf })
   })
-  repository.workLogRead.setDetailReaders?.({ ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf }), ...(input.magnitudeOf === undefined ? {} : { magnitudeOf: input.magnitudeOf }), isDeepReviewTransferred: (runId: string) => newsDeepReview?.isTransferred(runId) === true })
+  repository.workLogRead.setDetailReaders?.({ ...(input.newsJudgementOf === undefined ? {} : { newsJudgementOf: input.newsJudgementOf }), ...(input.magnitudeOf === undefined ? {} : { magnitudeOf: input.magnitudeOf }), ...(newsMaterials === undefined ? {} : { materialsOf: (itemId: string) => readNewsMaterialsOf(newsMaterials, itemId) }), isDeepReviewTransferred: (runId: string) => newsDeepReview?.isTransferred(runId) === true })
   /**
    * 资金面工作记录（用户 2026-12-09）：与殿同一个库，一行一次工作。
    * 写失败只留日志——台账不改分析结果（`createCapitalWorkWriter` 内部已包 try）。
@@ -197,8 +199,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const snapshots = createEvidenceSnapshotService({ now, idFactory: () => `mi-es-${randomUUID()}` })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
   const runSession = createRunSessionBinding()
-  // 素材表（用户 2026-12-13）：判读侧写的行与深评取素材共用这一份；打不开＝不写不转，不拖垮分析。
-  const newsMaterials = createNewsMaterialStoreOrUndefined(join(input.dataDir, 'intelligence-news-material.sqlite'))
   // 深评选题包（Chief 2026-12-12）：判读落库后，申猴判「转深评」就把素材打成包交给巳蛇线。
   const recordNewsDeepReview = createNewsDeepReviewRecorder({
     filePath: join(input.dataDir, 'news-deep-review.sqlite'),

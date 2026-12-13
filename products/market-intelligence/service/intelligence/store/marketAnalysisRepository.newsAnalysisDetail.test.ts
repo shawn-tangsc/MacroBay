@@ -35,6 +35,7 @@ const JUDGEMENT = Object.freeze({
 type DetailReaders = Readonly<{
   newsJudgementOf?: (itemId: string) => import('../../../contracts/newsWorkLogContent').NewsWorkLogJudgement | undefined
   magnitudeOf?: (itemId: string) => import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
+  materialsOf?: (itemId: string) => import('./newsMaterialStore').NewsMaterials | undefined
   isDeepReviewTransferred?: (runId: string) => boolean
 }>
 
@@ -137,7 +138,31 @@ describe('殿详情：申猴新闻分析投影接上装配', () => {
 
     const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
     expect(detail.newsAnalysisDetail?.why).toEqual({ magnitude: 7, systemic: false, sensitivity: 'medium', audience: '矿企' })
-    expect(detail.newsAnalysisDetail?.verdict?.line).toBe('矿企')
+    // 2026-12-13 口径：结论行只留「影响哪些市场」，受众单独成块，不重复。
+    expect(detail.newsAnalysisDetail?.audienceText).toBe('矿企')
+    sqlite.close()
+  })
+
+
+  it('评分组成经 setDetailReaders 注入：素材行逐字段进详情，reason_text 不上屏', () => {
+    const sqlite = createMarketAnalysisSqlite(':memory:')
+    const repository = succeededRepository(sqlite, {
+      newsJudgementOf: itemId => (itemId === ITEM_ID ? { titleZh: '标题', audience: '矿企' } : undefined),
+      materialsOf: () => ({
+        text: { title_zh: '中文标题', fact_text: '事实句', event_kind: 'exploit', audience: '矿企', reason_text: '偏空：不上屏' },
+        lists: { entity: ['Hylo'] },
+        numbers: { magnitude: 7 },
+        booleans: { systemic: false, deep_read: true },
+        sensitivity: 'medium',
+        failed: []
+      })
+    }, true)
+    const detail = repository.workLogRead.detail(workKeyOf(sqlite.database))
+    expect(detail.newsAnalysisDetail?.scoringComposition?.rows.map(row => row.field)).toEqual([
+      'title_zh', 'fact_text', 'event_kind', 'entity', 'magnitude', 'systemic', 'sensitivity', 'audience', 'deep_read'
+    ])
+    expect(detail.newsAnalysisDetail?.scoringComposition?.rows.find(row => row.field === 'event_kind')?.value).toBe('漏洞利用')
+    expect(detail.newsAnalysisDetail?.scoringComposition?.gates[0]).toEqual({ tier: 'list', met: true, magnitude: 7 })
     sqlite.close()
   })
 

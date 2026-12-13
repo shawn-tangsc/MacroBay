@@ -8,6 +8,8 @@ import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
 import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAnalysisIoReader'
+import { newsScoringCompositionOf, type NewsScoringComposition } from './newsScoringComposition'
+import type { NewsMaterials } from './newsMaterialStore'
 
 /**
  * 殿抽屉里「申猴 · 新闻分析」那一页要的数据（用户 2026-12-12，Chief 派）。
@@ -58,6 +60,8 @@ export type NewsAnalysisDetail = Readonly<{
   transmission?: string
   checks?: readonly Readonly<{ effect: 'supports' | 'contradicts' | 'unrelated'; label: string; value: string; observedAt?: string }>[]
   gaps?: readonly string[]
+  /** 评分组成（用户 2026-12-13）：素材表里的解析值 + 三档闸门判定；没有评分素材就整块缺席。 */
+  scoringComposition?: NewsScoringComposition
   meta?: Readonly<{
     asOf?: string
     facts?: number
@@ -182,6 +186,8 @@ export function newsAnalysisDetailOf(
     magnitudeOf?: (itemId: string) => Readonly<{ magnitude?: number; systemic?: boolean; sensitivity?: 'high' | 'medium' | 'low' }> | undefined
     /** 这一行工作记录里的用量（写点已经落下）；没有就缺席。 */
     tokens?: Readonly<{ input?: number; output?: number; cached?: number; calls?: number }>
+    /** 按条目读素材（评分组成只从素材字段取）；读不到就整块缺席。 */
+    materialsOf?: (itemId: string) => NewsMaterials | undefined
   }>
 ): NewsAnalysisDetail | undefined {
   const language = options?.language ?? 'zh-CN'
@@ -213,6 +219,8 @@ export function newsAnalysisDetailOf(
     ? payload.evidenceRefs.find((value): value is string => typeof value === 'string' && value.startsWith('item-'))
     : undefined
   const itemId = interpretation?.itemId ?? evidenceItem
+  const materials = itemId === undefined ? undefined : options?.materialsOf?.(itemId)
+  const scoringComposition = newsScoringCompositionOf(materials, language)
   const judgement = itemId === undefined ? undefined : options?.judgementOf?.(itemId)
   const audience = textOf(judgement?.audience)
 
@@ -315,6 +323,7 @@ export function newsAnalysisDetailOf(
     ...(invalidationText === undefined ? {} : { invalidationText }),
     ...(deepReview === undefined ? {} : { deepReview }),
     ...(io === undefined ? {} : { io }),
+    ...(scoringComposition === undefined ? {} : { scoringComposition }),
     // 用量与触发原因同一块（技术元数据折叠里）：有哪样给哪样，触发原因是人话、永远有。
     meta
   }

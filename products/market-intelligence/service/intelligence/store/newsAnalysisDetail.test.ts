@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { newsAnalysisDetailOf, triggerReasonTextOf } from './newsAnalysisDetail'
+import type { NewsMaterials } from './newsMaterialStore'
 
 /**
  * 殿抽屉「申猴 · 新闻分析」的投影（用户 2026-12-12）。
@@ -204,4 +205,38 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
     expect(newsAnalysisDetailOf(database, 'run-g3')?.deepReview).toEqual({ transfer: false })
     database.close()
   })
+
+  it('评分组成：素材解析值与三档判定进详情；没有评分素材就整块缺席', () => {
+    const database = seed()
+    database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run('run-1', 'signal.news-sentiment.strong-story', 'snap-1', 'zodiac-monkey', T0)
+    database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-1', '[]')
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-1', 'run-1', 1, JSON.stringify({
+      newsInterpretation: fullInterpretation,
+      conclusion: { direction: 'bearish', summary: 'x', change: '', causalChain: '', conditions: [] }
+    }))
+    const materials: NewsMaterials = {
+      text: {
+        title: 'Original title', title_zh: 'ETF 净流出', fact_text: '事实句', event_kind: 'etf-flow',
+        audience: 'ETH 持有人', deep_read_reason: '资金面', reason_text: '偏空：不该上屏'
+      },
+      lists: { entity: ['FETH'] },
+      numbers: { magnitude: 7 },
+      booleans: { systemic: false, deep_read: true },
+      sensitivity: 'medium',
+      failed: []
+    }
+    const detail = newsAnalysisDetailOf(database, 'run-1', { materialsOf: () => materials })
+    expect(detail?.scoringComposition?.rows.some(row => row.field === 'title' || row.field === 'reason_text')).toBe(false)
+    expect(detail?.scoringComposition?.rows.find(row => row.field === 'event_kind')?.value).toBe('ETF 资金流')
+    expect(detail?.scoringComposition?.gates).toEqual([
+      { tier: 'list', met: true, magnitude: 7 },
+      { tier: 'push', met: false, magnitude: 7 },
+      { tier: 'deepReview', met: false, magnitude: 7 }
+    ])
+    // 没有注入素材读口：整块缺席，不补空对象。
+    const without = newsAnalysisDetailOf(database, 'run-1', {})
+    expect(without?.scoringComposition).toBeUndefined()
+    database.close()
+  })
+
 })
