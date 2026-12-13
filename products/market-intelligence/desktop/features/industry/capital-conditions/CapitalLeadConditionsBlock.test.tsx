@@ -121,4 +121,47 @@ describe('外部资金条件：渲染判据', () => {
     expect(html).toContain('$812B')
     expect(html).not.toContain('较上次')
   })
+
+  /**
+   * 行内迷你走势（用户 2026-12-13 选方案 A；界面设计原型 a-*）。
+   * 四件事：五行都有格且末点=行内截至、单点不画线、缺行不占位、去掉走势必红。
+   */
+  it('五行都有行内走势格，末点日期 = 该行截至日（5/5）', () => {
+    const html = render(capitalLeadGroupsOf({
+      'credit-spread-hy': HY, 'credit-spread-ig': IG, 'reverse-repo': RRP, 'usd-jpy': JPY, tga: TGA
+    }))
+    const rows: readonly (readonly [string, string])[] = [
+      ['credit-spread-hy', '2026-12-10'],
+      ['credit-spread-ig', '2026-12-10'],
+      ['reverse-repo', '2026-12-11'],
+      ['usd-jpy', '2026-12-04'],
+      ['tga', '2026-12-11']
+    ]
+    for (const [id, date] of rows) {
+      expect(html).toContain(`data-trend-cell="${id}" data-last-date="${date}"`)
+    }
+    // 把迷你走势去掉，这里会从 5 变 0：这是「每行都能看出走势」的唯一判据。
+    expect((html.match(/lead-row-trend-svg/g) ?? []).length).toBe(5)
+  })
+
+  it('只有一条读数的行不画线、不画点（走势格留空，不画空框）', () => {
+    const html = render(capitalLeadGroupsOf({
+      'credit-spread-hy': HY, 'credit-spread-ig': IG, 'reverse-repo': RRP, 'usd-jpy': JPY,
+      tga: available([{ date: '2026-12-11', value: 812_000_000_000 }])
+    }))
+    // 其它四行照样有走势，只有 TGA 这一格是空的。
+    expect((html.match(/lead-row-trend-svg/g) ?? []).length).toBe(4)
+    expect(html).toContain('data-trend-cell="tga" data-last-date="2026-12-11" data-empty="true"')
+    expect(html).not.toMatch(/data-trend-cell="tga"[^>]*>\s*<svg/)
+  })
+
+  it('缺行时走势格不出现（TGA 未接入时不占位）', () => {
+    const html = render(capitalLeadGroupsOf({
+      'credit-spread-hy': HY, 'credit-spread-ig': IG, 'reverse-repo': RRP, 'usd-jpy': JPY,
+      tga: { state: 'unavailable', series: 'tga', reasonCode: 'unknown-series' }
+    }))
+    expect(html).toContain('未接入')
+    expect(html).not.toContain('data-trend-cell="tga"')
+    expect((html.match(/lead-row-trend-svg/g) ?? []).length).toBe(4)
+  })
 })

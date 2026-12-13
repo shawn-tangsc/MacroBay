@@ -153,6 +153,37 @@
   white-space: nowrap;
 }
 
+/* 行内迷你走势（用户 2026-12-13 选方案 A，界面设计原型 a-*）：96×22 无轴无标签，
+   90 天窗口、末点 = 该行「截至」；各行走势独立缩放，只比形状、不跨行比高低。
+   1440 行高不变（32）；窄档（卡 < 1100，即 1000 视口卡 908）改两行 41.6。 */
+.mi-capital-conditions__lead-row-trend {
+  flex: none;
+  display: block;
+  width: 96px;
+  height: 22px;
+  min-width: 0;
+}
+.mi-capital-conditions__lead-row-trend > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* 单点那一格留空、不画框（visibility 保住格宽，右缘不跳）。 */
+.mi-capital-conditions__lead-row-trend[data-empty='true'] { visibility: hidden; }
+/* 窄档：第 1 行 名称·值·截至·走势（截至跟着走势走，日元落后几天不能离它太远），
+   第 2 行只放「较上次」。英文长行（Treasury General Account / Overnight reverse repo）
+   在 434 宽里单行放不下，宁可多 8px 行高也不截断行名。 */
+@container (max-width: 1099px) {
+  .mi-capital-conditions__lead-row[data-trend-row='true'] {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    min-height: 40px;
+  }
+  .mi-capital-conditions__lead-row[data-trend-row='true'] .mi-capital-conditions__lead-row-asof { order: 2; }
+  .mi-capital-conditions__lead-row[data-trend-row='true'] .mi-capital-conditions__lead-row-trend { order: 3; margin-left: auto; }
+  .mi-capital-conditions__lead-row[data-trend-row='true'] .mi-capital-conditions__lead-row-change {
+    order: 4;
+    flex-basis: 100%;
+    text-align: right;
+  }
+}
+
 /* 分析句：整块最底部，通栏一行；没有那句时整行不出现（组件不渲染）。 */
 .mi-capital-conditions__lead-story {
   display: flex;

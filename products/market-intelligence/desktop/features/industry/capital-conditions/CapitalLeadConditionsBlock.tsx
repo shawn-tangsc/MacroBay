@@ -5,6 +5,7 @@ import { Popover, helpTrigger } from '@platform/ui/components/popover'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { CapitalLeadChart } from './CapitalLeadChart'
+import { CapitalLeadSparkline } from './CapitalLeadSparkline'
 import type { CapitalLeadGroups, LeadChange, LeadValueRow } from './capitalLeadReadings'
 
 const BASE = 'pages.intelligence.portal.dashboard.capitalConditions.lead'
@@ -15,7 +16,9 @@ const BASE = 'pages.intelligence.portal.dashboard.capitalConditions.lead'
  * 三件事按原型定死：
  * 1. 块头：标题 + ⓘ，右侧那一句窗口说明**只写一次**（日频 · 近 90 天 · 各条以行内截止日为准）；
  *    不写「约滞后 1 个交易日」——HY/IG 落后 3 天、逆回购 2 天、日元 9 天，一个数盖不住最旧那条。
- * 2. 两组并排：钱贵不贵（信用利差 HY/IG 同图）｜钱松不松（逆回购一图，日元与 TGA 只给数字）；
+ * 2. 两组并排：钱贵不贵（信用利差 HY/IG 同图）｜钱松不松（逆回购一图）；
+ *    每行行尾再补一格 96×22 的行内迷你走势（用户 2026-12-13 选方案 A），五行都有，
+ *    末点＝该行「截至」；各行走势独立缩放，只比形状、不跨行比高低。
  * 3. 分析句在整块最底部通栏一行，**只有分析输出里有那句时才画**；没有就整行不出现（不占位、不写「暂无」）。
  *
  * 「没有」分三档写：未接入 / 没读到 / 没有读数——谁也不写成 0。
@@ -94,13 +97,20 @@ function LeadRow(props: Readonly<{ row: LeadValueRow; resolveText: (key: string)
       </span>
     </p>
   }
-  return <p className="mi-capital-conditions__lead-row">
+  // 只有 ≥2 个点的行才画线；单点那一格留空（不画点、不画空框），避免右缘跳动。
+  const empty = row.window.length < 2
+  return <p className="mi-capital-conditions__lead-row" data-trend-row="true">
     <span className="mi-capital-conditions__lead-row-label">{label}</span>
     <span className="mi-capital-conditions__lead-row-value">{valueTextOf(row)}</span>
     {row.change === undefined ? null : <span className="mi-capital-conditions__lead-row-change">
       {resolveText(key(`change.${changeWordOf(row.id, row.change)}`)).replace('{amount}', changeAmountTextOf(row.id, row.change))}
     </span>}
     <span className="mi-capital-conditions__lead-row-asof">{resolveText(key('asOf')).replace('{date}', row.observedAt.slice(5))}</span>
+    <span className="mi-capital-conditions__lead-row-trend" data-trend-cell={row.id} data-last-date={row.observedAt}
+      {...(empty ? { 'data-empty': 'true', 'aria-hidden': 'true' } : {})}>
+      <CapitalLeadSparkline points={row.window}
+        ariaLabel={resolveText(key('trendAria')).replace('{name}', label)} />
+    </span>
   </p>
 }
 
