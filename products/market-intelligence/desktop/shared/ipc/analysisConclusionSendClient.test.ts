@@ -100,8 +100,8 @@ describe('reading the send receipt', () => {
   })
 
   it('hands a rejection reason through untouched', () => {
-    expect(readSendReceipt({ kind: 'rejected', reason: 'daily-limit-reached' }))
-      .toEqual({ kind: 'rejected', reason: 'daily-limit-reached' })
+    expect(readSendReceipt({ kind: 'rejected', reason: 'push-unavailable' }))
+      .toEqual({ kind: 'rejected', reason: 'push-unavailable' })
   })
 
   it('refuses a receipt it cannot read, rather than calling it a success', () => {

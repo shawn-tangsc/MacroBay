@@ -24,7 +24,7 @@ describe('手动播报回执形状', () => {
   })
 
   it('failed 带具名原因码', () => {
-    expect(sanitizePushUpcoming({ state: 'failed', reasonCode: 'daily-limit-reached' }))
-      .toEqual({ state: 'failed', reasonCode: 'daily-limit-reached' })
+    expect(sanitizePushUpcoming({ state: 'failed', reasonCode: 'push-unavailable' }))
+      .toEqual({ state: 'failed', reasonCode: 'push-unavailable' })
   })
 })

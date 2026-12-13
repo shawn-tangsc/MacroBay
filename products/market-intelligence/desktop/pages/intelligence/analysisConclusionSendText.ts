@@ -30,8 +30,6 @@ export type AnalysisConclusionSendText = Readonly<{
    * 所以句子必须说「不会自动补发」，并给出现在就能做的那一步（关掉免打扰再点一次）。
    */
   quietHours: string
-  /** 被压下：平台每日上限。下一步是等明天。 */
-  dailyLimit: string
   /** 被压下：应用内提示关着。 */
   toastDisabled: string
   /** 被压下：高优先级弹窗关着。 */
@@ -94,7 +92,6 @@ const zh: AnalysisConclusionSendText = {
   channelReasons: channelResultWords['zh-CN'].reasons,
   appOnly: '只留在应用内，没到手机 · {time}',
   quietHours: '这次没发到手机：现在是免打扰时段，不会自动补发。要现在验通道，关掉免打扰再点一次。',
-  dailyLimit: '今天的上限到了（每天 4 条），明天再发',
   toastDisabled: '你没开应用内提示，这次只留在应用内',
   popupDisabled: '你没开高优先级弹窗，这次只留在应用内',
   desktopDisabled: '你没开桌面通知，这次只留在应用内',
@@ -122,7 +119,6 @@ const en: AnalysisConclusionSendText = {
   channelReasons: channelResultWords['en-US'].reasons,
   appOnly: 'Stayed in the app, not sent to your phone · {time}',
   quietHours: 'Not sent to your phone this time: it is quiet hours now, and nothing is resent later. To test the channel, turn quiet hours off and send again.',
-  dailyLimit: 'Today’s limit is reached (4 a day) — try again tomorrow',
   toastDisabled: 'In-app toasts are off, so this stayed in the app',
   popupDisabled: 'High-priority popups are off, so this stayed in the app',
   desktopDisabled: 'Desktop notifications are off, so this stayed in the app',

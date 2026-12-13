@@ -183,7 +183,7 @@ describe('reading one send receipt across every channel', () => {
     expect(copyOf({
       state: 'failed',
       channels: channels({ channelName: 'Telegram', state: 'failed', reason: 'brand-new-reason' })
-    }).channels?.[0]).toEqual({ name: 'Telegram', detail: '这次没成功，原因还不认识' })
+    }).channels?.[0]).toEqual({ name: 'Telegram', detail: '没发出去，原因已记进诊断日志。再点一次；还不行就去「通道」页看一眼绑定' })
   })
 
   it('keeps a quiet-hours suppression honest, and does not call the channel broken', () => {
@@ -204,14 +204,6 @@ describe('reading one send receipt across every channel', () => {
     const state = classifySendReceipt({ kind: 'accepted' })
     expect(state).toEqual({ state: 'app-only' })
     expect(describeSendStatus({ state, text: zh, time }).message).toBe('只留在应用内，没到手机 · 12:44')
-  })
-
-  it('calls the daily cap by its name: a refused submit, not a suppressed surface', () => {
-    // 上限是提交被拒（`rejected`），不属于「某一档被压下」——两步动作不同：等明天 vs 查通道。
-    const rejected = classifySendReceipt({ kind: 'rejected', reason: 'daily-limit-reached' })
-    expect(rejected).toEqual({ state: 'daily-limit' })
-    const copy = describeSendStatus({ state: rejected, text: zh, time })
-    expect(copy.message).toContain('今天的上限到了')
   })
 
   it('says it does not recognize a suppression reason, instead of calling it sent or unsent', () => {

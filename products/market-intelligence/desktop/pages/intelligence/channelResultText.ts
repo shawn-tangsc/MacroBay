@@ -29,7 +29,6 @@ export const channelResultWords = Object.freeze({
       'calendar-unreadable': '这次读不到日历，稍后再试',
       'push-not-attempted': '提交了，但手机那一跳没排上（可能刚发过同一条），稍等一分钟再点',
       'no-receipt': '没拿到通道回执，不知道到没到，稍后再试',
-      'daily-limit-reached': '今天的同类推送已经发满了，明天再来',
       'minimum-gap-active': '刚发过一条同样的，等一分钟再点',
       'unknown-event-type': '这个版本没登记这种推送，更新后再试'
     })
@@ -54,7 +53,6 @@ export const channelResultWords = Object.freeze({
       'calendar-unreadable': 'the calendar could not be read this time; try again later',
       'push-not-attempted': 'submitted, but the phone step was not scheduled (possibly just sent); try again in a minute',
       'no-receipt': 'no receipt from the channel, so delivery is unknown; try again later',
-      'daily-limit-reached': 'today\'s limit for this kind of push is used up; try tomorrow',
       'minimum-gap-active': 'the same push just went out; wait a minute and try again',
       'unknown-event-type': 'this build does not register this kind of push; update and try again'
     })

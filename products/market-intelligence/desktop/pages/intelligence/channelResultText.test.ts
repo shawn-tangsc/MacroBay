@@ -25,7 +25,6 @@ const broadcastFailureCodes = [
   'calendar-unreadable',
   'push-not-attempted',
   'no-receipt',
-  'daily-limit-reached',
   'minimum-gap-active',
   'unknown-event-type'
 ] as const
