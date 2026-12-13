@@ -7,6 +7,7 @@ import { SVGRenderer } from 'echarts/renderers'
 import { LoadingState } from '@platform/ui/components/loading'
 
 import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../../../contracts/intelligenceQueryContracts'
+import type { VolatilityOverlay } from './defensivePremiumVolatility'
 import type { ChartFonts, ChartOption, ChartPalette } from './defensivePremiumChartOptions'
 import { fearGreedChartOption, readChartFonts, readChartPalette, skewChartOption } from './defensivePremiumChartOptions'
 
@@ -106,13 +107,15 @@ function ChartFrame({ chart, height, label, decorative, fallbackWidth = CHART_FA
   </figure>
 }
 
-export function FearGreedChart({ points, ariaLabel }: Readonly<{
+export function FearGreedChart({ points, ariaLabel, overlay }: Readonly<{
   points: readonly FearGreedSeriesPoint[]
   ariaLabel: string
+  /** 叠线（用户 2026-12-13）：给了才画 VIX 那条；不给就是原来那张 0–100 的走势。 */
+  overlay?: VolatilityOverlay
 }>): React.ReactElement | null {
   if (points.length === 0) return null
   return <ChartFrame chart="fear-greed" height={CHART_HEIGHT} label={ariaLabel}
-    build={theme => fearGreedChartOption({ points, ...theme })} />
+    build={theme => fearGreedChartOption({ points, ...theme, ...(overlay === undefined ? {} : { overlay }) })} />
 }
 
 export function SkewChart({ points, ariaLabel }: Readonly<{

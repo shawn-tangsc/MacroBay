@@ -15,6 +15,7 @@ import type { DashboardFearGreedState } from '../../../pages/intelligence/dashbo
 import { deribitOptionsUrl } from '../../../pages/intelligence/optionsExpiryVenueLink'
 import { SentimentGauge } from './SentimentGauge'
 import { ChartPlaceholder, FearGreedChart, SkewChart } from './DefensivePremiumCharts'
+import { buildVolatilityOverlay } from './defensivePremiumVolatility'
 import type { SourceCellOff } from '../shared/sourceCellOff'
 import type { DefensivePremiumCardText } from './defensivePremiumCardText'
 import '../../../shared/styles/sourceAvailability.css'
@@ -70,6 +71,10 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
   const verdict = result && wholeCardState === undefined ? verdictPath(result) : undefined
   const percentile = fearGreed?.state === 'available' ? fearGreed.percentile : undefined
   const loading = state.state === 'loading'
+  /** 叠线（用户 2026-12-13）：VIX 缺 / 读不到 / 凑不出两条线时是 undefined —— 整块不画。 */
+  const volatility = fearGreed?.state === 'available' && result?.vix !== undefined
+    ? buildVolatilityOverlay({ fearGreed: fearGreed.points, vix: result.vix })
+    : undefined
 
   return <section className="mi-defensive-premium" aria-labelledby={TITLE_ID} data-testid="defensive-premium-card">
     {/* 头栏四样（用户 2026-11-24）：卡名、卡级 ⓘ、窗口、一颗卡级动作，24 高一整条。
@@ -129,7 +134,7 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
                   : loading
                     ? <ChartPlaceholder axisLabel={text.fearGreed.axis} />
                     : fearGreed?.state === 'available' && fearGreed.points.length > 0
-                      ? <FearGreedChart points={fearGreed.points}
+                      ? <FearGreedChart points={fearGreed.points} overlay={volatility}
                         ariaLabel={chartAria({
                           ariaLabel: text.chart.fearGreedAria, summary: text.chart.fearGreedSummary,
                           days: fearGreed.points.map(point => point.day),

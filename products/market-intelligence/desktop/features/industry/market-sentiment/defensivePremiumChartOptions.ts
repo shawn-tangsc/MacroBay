@@ -6,6 +6,7 @@ import type { FearGreedSeriesPoint, OptionSkewSeriesPoint } from '../../../../co
 import { CHART_FONT_FAMILY as FONT } from './defensivePremiumChartTheme'
 import type { ChartFonts, ChartPalette } from './defensivePremiumChartTheme'
 import { fitSkewAxis } from './skewAxisFit'
+import type { VolatilityOverlay } from './defensivePremiumVolatility'
 
 // 主题（字号/色板读取）与刻度拟合各自单独一份：这个文件贴着 500 行硬线，公共面仍从这里转出。
 export { CHART_FONTS_FALLBACK, readChartFonts, readChartPalette } from './defensivePremiumChartTheme'
@@ -106,8 +107,14 @@ export function fearGreedChartOption(input: {
   points: readonly FearGreedSeriesPoint[]
   palette: ChartPalette
   fonts: ChartFonts
+  /**
+   * 叠线（用户 2026-12-13）：给了就画归一化的两条线、单轴倍数轴；
+   * 不给（VIX 缺 / 读不到）就维持原来那张 0–100 的走势，整块叠线不画。
+   */
+  overlay?: VolatilityOverlay
 }): ChartOption {
   const { palette, fonts } = input
+  if (input.overlay !== undefined) return volatilityChartOption(input.overlay, palette, fonts)
   const days = input.points.map(point => point.day)
   const values = input.points.map(point => point.score)
   const drawsLine = values.length >= CHART_LINE_MIN_POINTS
@@ -168,6 +175,89 @@ export function fearGreedChartOption(input: {
         data: [{ yAxis: 50 }]
       }
     }]
+  }
+}
+
+/**
+ * 叠线：两条曲线都归一化到窗口起点 = 100，**只有一根倍数轴**。
+ *
+ * 轴范围由 `buildVolatilityOverlay` 从数据算（两条序列 min/max 外扩到 20 的整数倍），这里不写常量；
+ * VIX 在周末与假日的空点直接连过（`connectNulls`），不补前一日、不插值。
+ */
+function volatilityChartOption(overlay: VolatilityOverlay, palette: ChartPalette, fonts: ChartFonts): ChartOption {
+  const tooltip = {
+    trigger: 'axis' as const,
+    backgroundColor: palette.surface,
+    borderColor: palette.axis,
+    borderWidth: 1,
+    padding: [8, 10],
+    textStyle: { color: palette.text, fontSize: fonts.body, fontFamily: FONT },
+    extraCssText: 'border-radius: 6px;',
+    formatter: (params: unknown) => {
+      const rows = Array.isArray(params) ? params : [params]
+      const day = rows[0] && typeof rows[0] === 'object' && 'axisValue' in rows[0] ? String((rows[0] as { axisValue: unknown }).axisValue) : ''
+      const lines = rows.flatMap((row) => {
+        if (row === null || typeof row !== 'object' || !('seriesName' in row) || !('value' in row)) return []
+        const value = (row as { value: unknown }).value
+        if (typeof value !== 'number') return []
+        return [`${String((row as { seriesName: unknown }).seriesName)} ${value.toFixed(1)}`]
+      })
+      return `${day}<br/>${lines.join('<br/>')}`
+    }
+  }
+  return {
+    animation: false,
+    aria: { enabled: false },
+    grid: { ...FEAR_GREED_GRID },
+    tooltip,
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: [...overlay.days],
+      axisLine: { lineStyle: { color: palette.axis } },
+      axisTick: { show: false },
+      axisLabel: {
+        color: palette.muted, fontSize: fonts.meta, fontFamily: FONT, margin: 6,
+        interval: (index: number) => dayLabelIndexes(overlay.days.length).has(index),
+        formatter: axisLabelFormatter
+      }
+    },
+    yAxis: {
+      type: 'value',
+      splitNumber: CHART_Y_AXIS_SPLIT_NUMBER,
+      min: overlay.axisMin,
+      max: overlay.axisMax,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: palette.muted, fontSize: fonts.meta, fontFamily: FONT, margin: 8 },
+      splitLine: { lineStyle: { color: palette.grid, type: 'dashed' } }
+    },
+    series: [
+      {
+        type: 'line',
+        name: '恐惧与贪婪',
+        data: [...overlay.fearGreed],
+        smooth: 0.22,
+        symbol: 'circle',
+        symbolSize: 4,
+        showSymbol: overlay.fearGreed.length <= CHART_SYMBOL_MAX_POINTS,
+        lineStyle: { width: 1.6, color: palette.line },
+        itemStyle: { color: palette.line, borderColor: palette.surface, borderWidth: 1 },
+        areaStyle: { color: palette.line, opacity: 0.18 }
+      },
+      {
+        type: 'line',
+        name: 'VIX',
+        data: [...overlay.vix],
+        smooth: 0.22,
+        symbol: 'circle',
+        symbolSize: 4,
+        showSymbol: overlay.vix.filter(value => value !== null).length <= CHART_SYMBOL_MAX_POINTS,
+        connectNulls: true,
+        lineStyle: { width: 1.6, color: palette.vix },
+        itemStyle: { color: palette.vix, borderColor: palette.surface, borderWidth: 1 }
+      }
+    ]
   }
 }
 

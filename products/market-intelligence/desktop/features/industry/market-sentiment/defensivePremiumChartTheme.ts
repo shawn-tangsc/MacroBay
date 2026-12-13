@@ -21,6 +21,8 @@ export type ChartPalette = {
   grid: string
   axis: string
   surface: string
+  /** VIX 那条叠线：暖橙，与恐惧贪婪那条主色区分；不表示方向。 */
+  vix: string
   bands: readonly [string, string, string, string, string]
 }
 
@@ -34,7 +36,8 @@ const PALETTE_VARS = [
   ['muted', '--mi-dashboard-muted'],
   ['grid', '--mi-dashboard-line'],
   ['axis', '--mi-dashboard-line'],
-  ['surface', '--mi-dashboard-surface']
+  ['surface', '--mi-dashboard-surface'],
+  ['vix', '--mi-dashboard-caution']
 ] as const
 
 const BAND_VARS = [
@@ -79,7 +82,7 @@ export function readChartFonts(element: Element | null): ChartFonts {
 export function readChartPalette(element: Element | null): ChartPalette {
   const style = element === null ? undefined : computedStyleOf(element)
   const read = (name: string): string => style?.getPropertyValue(name).trim() ?? ''
-  const palette = { line: '', text: '', muted: '', grid: '', axis: '', surface: '', bands: ['', '', '', '', ''] as ChartPalette['bands'] }
+  const palette: ChartPalette = { line: '', text: '', muted: '', grid: '', axis: '', surface: '', vix: '', bands: ['', '', '', '', ''] }
   for (const [key, variable] of PALETTE_VARS) palette[key] = read(variable)
   const bands = BAND_VARS.map(read)
   return { ...palette, bands: [bands[0]!, bands[1]!, bands[2]!, bands[3]!, bands[4]!] }
