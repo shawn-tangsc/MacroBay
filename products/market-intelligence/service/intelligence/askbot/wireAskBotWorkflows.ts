@@ -2,7 +2,10 @@ import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEm
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { createTaskGroupRegistry } from '../store/taskGroupRegistry'
+import { setSelfTestMemberSelector } from '@platform/desktop/main/bypassEmbed/bypassEmbedSelfTestMemberPolicy'
+
 import { registerSelfTestWorkLogSink } from './registerSelfTestWorkLogSink'
+import { selfTestMemberSelectorOf } from './selfTestMemberPolicy'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { wirePostWorkflow } from './wirePostWorkflow'
 
@@ -16,7 +19,7 @@ type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<s
  */
 export function wireAskBotWorkflows(input: Readonly<{
   register: (name: string, workflow: AskBotWorkflow) => void
-  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list'>
+  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail' | 'list' | 'statusSummary'>
   dataDir: string
   log?: LogFn
   /** 任务群登记（第 1 段）：给数据库就自己建注册表；也可直接注入 registerTaskGroup。 */
@@ -27,6 +30,11 @@ export function wireAskBotWorkflows(input: Readonly<{
 }>): void {
   const registerTaskGroup = input.registerTaskGroup ?? (input.database === undefined ? undefined : createTaskGroupRegistry(input.database).register)
   // 「测试群能力」的结论落点：平台跑自测、这里写记录（平台不碰产品数据）。
+  /**
+   * 自测成员的选择口径（2026-12-13）：产品启动时注册进平台的选择位。
+   * **不注册就等于「挑不到」**，按钮会如实报「成员选择位未注册」——不兜底、不猜。
+   */
+  setSelfTestMemberSelector(selfTestMemberSelectorOf(input.workLog))
   registerSelfTestWorkLogSink({
     workLog: input.workLog,
     ...(input.log === undefined ? {} : { log: input.log }),
