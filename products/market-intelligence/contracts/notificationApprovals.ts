@@ -5,7 +5,7 @@ export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
 export const SIGNED_AT = '2026-12-13' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:aa8177b7ecd98ae20842cdcc1fe9cb2dce23753c302f7646f9d68d5514940fe1' as const
+export const SIGNATURE = 'sha256:a583d0e405a677f28bcb6db976819619e324a1e32508bd7298024ce687cb9508' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -30,6 +30,13 @@ export const SIGNATURE = 'sha256:aa8177b7ecd98ae20842cdcc1fe9cb2dce23753c302f764
  * **签署记录（2026-12-13，新增一条）**：`market-state.regime-changed`（环境档变了）——申请侧只要
  * `channel`，批 `center` + `channel`（手机），不批桌面、不穿透免打扰、不写 `dailyLimit`；依据是
  * 用户 2026-12-12 在群里明确同意「轻通知与重分析都推手机」。值由签署人落，不是别人代加后再补签。
+ */
+
+/**
+ * **撤销记录（2026-12-13，签署人）**：`market-intelligence.market-state.relative-strength`
+ * （相对强弱换人的手机推送）已由市场状态线在 `105355fc4` 撤除声明与文案——手机档不再要这条，
+ * 图上交叉标记照留。批准行随之撤销：**留着就是签名表里的孤儿**，两侧比对守卫会一直红。
+ * 撤销的只是这一条事件，其它任何一条的档位未动；日后要恢复，走「新增事件」的老路，不靠改这一笔。
  */
 
 /**
@@ -105,10 +112,20 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 2. **失败必推**：卡在谁、第几棒、理由，一句话说清；推送失败只记「未送达」，**不算任务失败**。
    * 3. **拒稿是结论不是失败**：推 `已结论：不继续 · 理由`，措辞不按失败写。
    *
-   * 文案硬约束：标题带【测试】（这条线目前只跑测试链路）、正文首句说清「测试链路，未真正发布」；
-   * 手机上看不到任何内部标识（itemId、requestKey、短号内部形式都不上手机）。
+   * 文案硬约束（2026-12-13 起正式）：标题不带测试标记；正文由业务线拼好（成功＝「结论：…」+帖子本身，
+   * 失败＝卡在谁第几棒），这一格只原样承接；手机上看不到任何内部标识（itemId、requestKey、短号不上手机）。
    */
   'market-intelligence.post-generation.result': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
+  /**
+   * 「生成帖子」意图不明确时的提问（签署人 2026-12-13 签，先声明后签）。
+   *
+   * **批 `center` + `channel`**：问题要在手机上落到读者眼前，中心留痕同给；
+   * **不批 desktop / `toast`**、**不穿免打扰**（凌晨弹出又问不出结果的打扰没有收益）。
+   *
+   * 一句口径写死在这里：**读者没回就不开工**——不许猜、不许默认、不许自己挑一条新闻顶上；
+   * 同一句意图重复触发只问一次（去重键 `clarification:{questionId}`）。
+   */
+  'market-intelligence.post-generation.clarification': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   /**
    * 分析没跑成（2026-11-18 产品经理签署）。
    *
@@ -145,18 +162,6 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    */
   'market-intelligence.market-state.leg-status': {
     approvedDisruptionLevels: ['center'],
-    approvedBypassQuietHours: false
-  },
-  /**
-   * 市场状态：相对强弱换人（判据 `38c2d909d`）。产品经理 2026-11-30 签。
-   *
-   * **批 `center` + `channel`**：这是市场事实变了（谁在领涨、币内换手），与 `signal.triggered` 同类；
-   * 判据已限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面——桌面只留给失败／需修正／系统状态。
-   *
-   * 两条都**不写 `surfaceGroup`**：今天没有「市场状态整条线的通知开关」这个读者面，不为它凭空造一个组。
-   */
-  'market-intelligence.market-state.relative-strength': {
-    approvedDisruptionLevels: ['center', 'channel'],
     approvedBypassQuietHours: false
   },
   /**

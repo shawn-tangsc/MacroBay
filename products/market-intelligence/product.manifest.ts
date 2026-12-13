@@ -322,7 +322,7 @@ export const marketIntelligenceProductManifest = {
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),
-    // 「生成帖子」（用户 2026-12-13）：新线的结果推手机，**标明是测试**（这一条只生成、不真发）。
+    // 「生成帖子」（用户 2026-12-13 定为标准流程）：结果推手机，标题不带测试标记（它不再是测试链路）。
     // 申请只有手机一档；中心留痕由批准侧给（批准 `center + channel`）。
     // 去重键带本次时刻：一次生成一条，重跑算新的一次。不穿透免打扰。
     notificationEvent('market-intelligence.post-generation.result', {
@@ -331,6 +331,17 @@ export const marketIntelligenceProductManifest = {
       requiresUserAction: false,
       requestedDisruptionLevels: ['channel'],
       dedupeKeyTemplate: 'post-generation:{runAt}',
+      dedupeUnit: 'occurrence',
+      requestedBypassQuietHours: false
+    }),
+    // 「生成帖子」意图不明确时问读者一句（用户 2026-12-13）：祖师爷不猜、不默认、不自己挑一条新闻。
+    // 只申请手机一档；要读者回一句才继续，所以 `requiresUserAction` 为真。
+    notificationEvent('market-intelligence.post-generation.clarification', {
+      category: 'needs-action',
+      body: true,
+      requiresUserAction: true,
+      requestedDisruptionLevels: ['channel'],
+      dedupeKeyTemplate: 'clarification:{questionId}',
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),

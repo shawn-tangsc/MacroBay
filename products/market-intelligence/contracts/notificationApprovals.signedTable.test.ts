@@ -58,7 +58,6 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
    * 两条都不批桌面、都不穿免打扰，也都不写 `surfaceGroup`。
    */
   'market-intelligence.market-state.leg-status': { levels: ['center'], bypassQuietHours: false },
-  'market-intelligence.market-state.relative-strength': { levels: ['center', 'channel'], bypassQuietHours: false },
   /**
    * 三条**由别的线先加进批准文件、未补签**的档位（2026-12-13 签署人补记）。
    *
@@ -78,6 +77,8 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
    * 拒稿是结论不是失败。标题带【测试】、正文首句写清「测试链路，未真正发布」。
    */
   'market-intelligence.post-generation.result': { levels: ['center', 'channel'], bypassQuietHours: false },
+  /** 意图不明确的提问（签署人 2026-12-13 签）：中心 + 手机，不批桌面与提示、不穿免打扰。 */
+  'market-intelligence.post-generation.clarification': { levels: ['center', 'channel'], bypassQuietHours: false },
   /**
    * 环境档变了（需求稿 183 / 技术方案 184；签署人 2026-12-13 签，**先声明后签的一笔**）。
    *
