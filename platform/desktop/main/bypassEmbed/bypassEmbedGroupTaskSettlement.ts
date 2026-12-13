@@ -11,8 +11,36 @@ import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import type { GroupTaskLedger, GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
 
 /** 业务判「结算了吗」；没实现 `settled` 的线仍按旧口径（每人说过一次即完成）。 */
-export function settlementOf(ledger: GroupTaskLedger, run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number }> {
+export function settlementOf(ledger: GroupTaskLedger, run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number; giveUp?: boolean }> {
   return ledger.settled?.(run) ?? { settled: true }
+}
+
+/**
+ * 没人开口时运行时该做什么（机制，不含业务判断）：
+ * - 业务说认输（`giveUp` + `reason`）→ 按业务给的理由收口；
+ * - 通用静默到上限 → 按机制收口，话术只用中文步骤名（不排「第 N 棒」）；
+ * - 其余 → 继续等（运行时不催，守护由通用那条线巡检）。
+ */
+export type WaitingDecision =
+  | Readonly<{ kind: 'continue' }>
+  | Readonly<{ kind: 'close'; detail: string }>
+
+export function waitingDecisionOf(input: Readonly<{
+  who: string
+  /** 当前该动的那一步的中文名（业务从交付说明派生，运行时只搬）。 */
+  step: string
+  quietMs: number
+  stallMs: number
+  giveUpReason?: string
+}>): WaitingDecision {
+  const who = input.who === '' ? '收尾' : input.who
+  const step = input.step === '' ? '这一步' : input.step
+  if (input.giveUpReason !== undefined) return { kind: 'close', detail: input.giveUpReason }
+  if (input.quietMs >= input.stallMs) {
+    const minutes = Math.max(1, Math.round(input.quietMs / 60_000))
+    return { kind: 'close', detail: `卡在 ${who}（${step}）：静默 ${String(minutes)} 分钟没有人接着交` }
+  }
+  return { kind: 'continue' }
 }
 
 /**
@@ -111,4 +139,17 @@ export function stallReportOf(input: Readonly<{
 export function mentionTargetOf(text: string): string {
   const matched = /@([^\s@，。；：、,;:!?！？]{1,24}(?:\s[·・]\s[^\s@，。；：、,;:!?！？]{1,24})?)/u.exec(text)
   return matched?.[1]?.trim() ?? ''
+}
+
+/**
+ * 任务卡校验（用户 2026-12-14：任务卡只剩四样；只有成员名单、没有交付要求 → 报错不静默跑）。
+ * 返回 null＝合规；返回字符串＝不合规的原因（运行时原样当 detail 回，不二次加工）。
+ */
+export function taskCardIssueOf(workflow: Readonly<{
+  deliverables?: readonly string[]
+  each?: Readonly<Record<string, string>>
+  steps?: readonly unknown[]
+}>): string | null {
+  const count = (workflow.deliverables ?? []).length + Object.keys(workflow.each ?? {}).length + (workflow.steps ?? []).length
+  return count === 0 ? '任务卡不合规：缺交付要求（写清交什么、什么样算交到）' : null
 }

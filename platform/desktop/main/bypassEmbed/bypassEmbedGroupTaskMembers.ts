@@ -75,6 +75,11 @@ export async function resolveMemberIds(
  */
 export function noticeOf(workflow: GroupTaskWorkflow, members: readonly GroupTaskMember[]): string {
   const lines = [`任务：${workflow.goal}`]
+  // 交付要求：只写交什么，不写「第几棒归谁」（2026-12-14 用户定）。
+  if ((workflow.deliverables ?? []).length > 0) {
+    lines.push('交付要求：')
+    for (const requirement of workflow.deliverables ?? []) if (requirement.trim() !== '') lines.push(`· ${requirement}`)
+  }
   stepSpecsOf(workflow, members).forEach((spec, index) => {
     if (spec.deliverable.trim() === '') return
     lines.push(`· ${spec.actor.name}：交 ${spec.deliverable}`)

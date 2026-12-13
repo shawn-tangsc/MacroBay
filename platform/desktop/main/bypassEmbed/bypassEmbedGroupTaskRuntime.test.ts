@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { CHIEF_NAME } from './bypassEmbedDsBotNames'
+import { noticeOf } from './bypassEmbedGroupTaskMembers'
 import {
   groupTaskNameIssueOf,
   runGroupTask,
@@ -28,7 +29,9 @@ const workflow: GroupTaskWorkflow = {
   members: [lead, second],
   goal: '请交一个数据，然后交给下一位',
   each: { [lead.name]: '一个数据', [second.name]: '一个数据' },
-  deadlineMs: 300
+  deadlineMs: 300,
+  // 通用静默上限（用例注入小值；生产 10 分钟）。
+  stallMs: 400
 }
 
 const ledger: GroupTaskLedger = {
@@ -137,23 +140,37 @@ describe('群任务运行时', () => {
     // 运行时不再推：接口上已经没有 push / notify（推送归业务）。
   })
 
-  it('没人开口：平台再点一次 + 兜底催两轮，然后收口报「卡在点名」', async () => {
+  it('没人开口：运行时不往群里发任何催办，静默到上限才收口（话术用中文步骤名）', async () => {
     const { client, posts } = makeRooms({ replies: () => 0 })
     const { result, revisions } = await run(client)
 
     expect(result.ok).toBe(false)
-    // 催 3 次 → 转管理员 1 条 → 再催 3 次才判卡住（2026-12-13：卡住不许当常态）。
-    // 新口径（2026-12-14）：平台只报「卡了」给主理人，最多 3 次；不自动 @ 任何成员、不点名谁。
-    expect(result.nudges).toBe(3)
-    expect(result.detail).toContain('卡住')
-    expect(result.detail).toContain('停了')
-    expect(result.stuckAt).toBeNull()
-    // 开场 1 条 + 报卡了 3 条。
-    expect(posts).toHaveLength(4)
-    expect(posts.slice(1).every((text) => text.includes(`@${CHIEF_NAME}`))).toBe(true)
-    expect(posts.slice(1).every((text) => !text.includes(`@${lead.name}`))).toBe(true)
+    // 用户 2026-12-14：守护归通用那条线（小道童巡检），运行时只管机制、不催、不报给主理人。
+    expect(result.nudges).toBe(0)
+    expect(result.detail).toContain(`卡在 ${lead.name}`)
+    // 中文步骤名（交付说明冒号前那段），不写「第 N 棒」这种内部编号。
+    expect(result.detail).toContain('（一个数据）')
+    expect(result.detail).not.toContain('第 1 棒')
+    expect(result.stuckAt).toEqual({ who: lead.name, step: '一个数据' })
+    // 群里只有开场那一条：运行时一条催办都不发。
+    expect(posts).toHaveLength(1)
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'failed'])
     // 运行时不再推：接口上没有 push / notify（推送归业务）。
+  })
+
+  it('业务说认输（settled.giveUp）→ 运行时照办收口，用业务原话，不催也不自己判断', async () => {
+    const giveUpLedger: GroupTaskLedger = {
+      ...ledger,
+      settled: () => ({ settled: false, giveUp: true, reason: '卡在 酉鸡（正文）：业务时限到了，最后一次发言：先这样' })
+    }
+    const { client, posts } = makeRooms({ replies: () => 0 })
+    const time = clock()
+    const result = await runGroupTask({ workflow, ledger: giveUpLedger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toBe('卡在 酉鸡（正文）：业务时限到了，最后一次发言：先这样')
+    // 业务给卡点，运行时原样搬；群里仍然只有开场一条。
+    expect(result.stuckAt).toEqual({ who: lead.name, step: '一个数据' })
+    expect(posts).toHaveLength(1)
   })
 
   it('第一个人回了没交给第二个人：报「卡在交接」，不报通过', async () => {
@@ -161,8 +178,8 @@ describe('群任务运行时', () => {
     const { result } = await run(client)
 
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('卡住')
-    expect(result.stuckAt).toBeNull()
+    expect(result.detail).toContain('卡在')
+    expect(result.detail).toContain('静默')
     expect(result.steps).toHaveLength(1)
   })
 
@@ -245,8 +262,9 @@ describe('收口按「不同发言人」算，不按发言条数（2026-12-13 �
     const { client } = makeRooms({ replies: () => 3, speaker: () => lead.id })
     const { result, revisions } = await run(client)
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('卡住')
-    expect(result.stuckAt).toBeNull()
+    expect(result.detail).toContain('卡在')
+    expect(result.detail).toContain('静默')
+    expect(result.stuckAt).not.toBeNull()
     expect(result.steps).toHaveLength(1)
     // 进行中 → 群已建好 → 第一棒已交 → 终态失败（同一行原地演进）。
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'running', 'failed'])
@@ -297,9 +315,10 @@ describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟�
     const { result } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(0)
-    expect(result.detail).toContain('卡住')
-    // 开场 1 条 + 报卡了 3 条；状态行一次都没被当成发言。
-    expect(posts).toHaveLength(4)
+    expect(result.detail).toContain('卡在')
+    expect(result.detail).toContain('静默')
+    // 运行时一条催办都不发：群里只有开场那一条。
+    expect(posts).toHaveLength(1)
   })
 })
 
@@ -366,8 +385,9 @@ describe('认人用宿主真实字段（botId / name），不读不存在的 who
     const { result } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(1)
-    expect(result.detail).toContain('卡住')
-    expect(result.stuckAt).toBeNull()
+    expect(result.detail).toContain('卡在')
+    expect(result.detail).toContain('静默')
+    expect(result.stuckAt).not.toBeNull()
   })
 })
 
@@ -392,7 +412,7 @@ describe('收口回读重建（2026-12-13：证据在群里，别只看现场抓
     const result = await runGroupTask({ workflow: threeMember, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(2)
-    expect(result.detail).toContain('卡住')
+    expect(result.detail).toContain('卡在')
   })
 
   it('③ 回读抛错 → 回落现场集合、判定不变、日志留一行', async () => {
@@ -413,7 +433,8 @@ describe('收口回读重建（2026-12-13：证据在群里，别只看现场抓
     const logs: Array<{ event: string }> = []
     const time = clock()
     const result = await runGroupTask({
-      workflow,
+      // 静默上限拉长：这一条要轮询到第 13 次才让回读失败。
+      workflow: { ...workflow, stallMs: 2_000 },
       ledger,
       deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100, log: (event) => { logs.push({ event }) } }
     })
@@ -499,6 +520,44 @@ describe('单号出口（2026-12-13：祖师爷要能查「这单怎么样了」
     expect(seen).toHaveLength(1)
     expect(seen[0]).toBe(result.workKey)
     expect(firstRecordWorkKey).toBe(seen[0])
+  })
+})
+
+describe('任务卡只剩四样（2026-12-14 用户：成员名单 / 任务说明 / 交付要求 / 群名三段）', () => {
+  it('只有成员名单 + 交付要求（不绑人）也能跑通一整单', async () => {
+    const card: GroupTaskWorkflow = {
+      workKeyPrefix: 'selftest',
+      name: '小道童 · 测试群能力 · 无绑定',
+      members: [lead, second],
+      goal: '交两个数',
+      deliverables: ['一个数据', '另一个数据'],
+      deadlineMs: 300
+    }
+    const { client } = makeRooms({ replies: (poll) => (poll >= 2 ? 2 : 0) })
+    const time = clock()
+    const result = await runGroupTask({ workflow: card, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    // 公告里是「交付要求」清单：不带序号、不按人绑定。
+    const notice = noticeOf(card, [lead, second])
+    expect(notice).toContain('交付要求')
+    expect(notice).toContain('一个数据')
+    expect(notice).not.toMatch(/^\d+\./mu)
+  })
+
+  it('④ 只有成员名单、没有交付要求 → 报错（缺什么写清），不建群不静默跑', async () => {
+    const card: GroupTaskWorkflow = {
+      workKeyPrefix: 'selftest',
+      name: '小道童 · 测试群能力 · 缺交付',
+      members: [lead, second],
+      goal: '做点什么',
+      deadlineMs: 300
+    }
+    const { client } = makeRooms({ replies: () => 2 })
+    const time = clock()
+    const result = await runGroupTask({ workflow: card, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('任务卡不合规')
+    expect(result.detail).toContain('缺交付要求')
   })
 })
 
@@ -647,7 +706,7 @@ describe('按步排队（2026-12-13 用户定：同一个人可以出现多步�
     const result = await runGroupTask({ workflow: stepWorkflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
     expect(result.ok).toBe(false)
     expect(result.steps.map((step) => step.actor)).toEqual([lead.name])
-    expect(result.stuckAt).toBeNull()
+    expect(result.stuckAt).toEqual({ who: lead.name, step: '选观点' })
   })
 
   it('业务让「回第 N 步重来」：清空那步及之后、重跑成功且 redos=1', async () => {
