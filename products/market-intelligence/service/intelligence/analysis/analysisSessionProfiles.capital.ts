@@ -26,6 +26,8 @@ const CAPITAL_METRICS: Readonly<Record<string, readonly string[]>> = Object.free
   divergence: ['price-return-24h', 'price-return-3d', 'relative-return-2h', 'divergence-flows-price', 'divergence-liquidity-leverage'],
   watch: [],
   plan: [],
+  // 「一句话故事」只用前文已有的读数说钱的松紧，不新取；它不是骨架，缺了不影响发布。
+  story: [],
   chip: []
 })
 

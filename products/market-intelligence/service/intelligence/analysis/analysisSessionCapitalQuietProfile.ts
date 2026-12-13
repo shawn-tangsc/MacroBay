@@ -26,6 +26,8 @@ const CAPITAL_QUIET_METRICS: Readonly<Record<string, readonly string[]>> = Objec
   judgement: [],
   watch: [],
   action: [],
+  // 「一句话故事」只用前文已有的读数，不新取；缺了不影响短版发布。
+  story: [],
   chip: []
 })
 

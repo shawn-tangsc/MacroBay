@@ -35,6 +35,8 @@ const SUMMARY_PERSISTED_KEY_COVERAGE: Readonly<Record<keyof AnalysisSummary, tru
   evidenceRefs: true,
   sessionPlan: true,
   sessionNarrative: true,
+  // 资金面卡那句「一句话故事」（用户 2026-12-13）：落库时由记录层从模型那一问的答案带出。
+  fundsStory: true,
   createdAt: true,
   // 寅虎一次工作的结构化记录（2026-12-09）：**可选**键，老记录没有它照读。
   fearGreedWork: true,

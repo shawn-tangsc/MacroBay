@@ -21,6 +21,8 @@ export type SessionOpenQuestionId =
   // 未羊的平静日短版（用户 2026-12-07 真机后重做）：结论 / 论证 / 预期判断 / 观察点 /
   // 操作建议 / 芯片（用户当天再补：四段齐全，动作那一段不能少）。
   | 'conclusion' | 'reasoning' | 'action'
+  // 资金面卡上那句「一句话故事」（用户 2026-12-13）：只说钱贵不贵、松不松，无数字。
+  | 'story'
 
 export type SessionOpenQuestion = Readonly<{ id: SessionOpenQuestionId; zh: string; en: string }>
 
@@ -93,6 +95,11 @@ export const capitalQuestions: readonly SessionOpenQuestion[] = Object.freeze([
     en: 'What should the reader do? One sentence on the funding picture, then two fixed lines: 建议 and 避免. Those two lines name actions only (scale in, wait for the next reading to confirm, do not chase the first day of a large outflow) and must contain no numbers, percentages or price levels.'
   },
   {
+    id: 'story',
+    zh: '最后用**一句话**说清现在钱贵不贵、松不松（例如「信用利差在走阔、逆回购在减少，美元融资在收紧」）。只说这一层：**不要带任何数字、百分比、日期或价位**；这一次的读数里没有信用利差、逆回购、美元兑日元时，就只按这次给到的读数说钱的进出，不要编那几项。',
+    en: 'Close with **one sentence** on whether money is expensive or easy right now (for example: "credit spreads are widening, reverse repo is falling, dollar funding is tightening"). Say only that: no numbers, percentages, dates or price levels. When this run carries no credit-spread, reverse-repo or USD/JPY reading, speak only from the readings given and do not invent those.'
+  },
+  {
     id: 'chip',
     zh: '只回答一行：方向：偏多/偏空/震荡。这里的方向指**资金面对风险资产的支撑**（两条腿同向净流入＝偏多，同向净流出＝偏空，一正一负或读数不够＝震荡），不是价格预测。不要写别的。',
     en: 'One line only: 方向：偏多/偏空/震荡 — the direction means how the funding picture supports risk assets (both legs netting in means 偏多, both out means 偏空, mixed or unreadable means 震荡), never a price forecast. Nothing else.'
@@ -144,6 +151,11 @@ export const capitalQuietQuestions: readonly SessionOpenQuestion[] = Object.free
     id: 'action',
     zh: '给**一条操作建议**：只写动作（等下一轮读数确认、分批、先不动、把仓位保持不变），**不要写任何数字、百分比或点位**。',
     en: 'One line of advice: the action only (wait for the next reading to confirm, scale in, stand pat, keep the position as is). No numbers, percentages or price levels.'
+  },
+  {
+    id: 'story',
+    zh: '最后用**一句话**说清现在钱贵不贵、松不松（例如「信用利差在走阔、逆回购在减少，美元融资在收紧」）。只说这一层：**不要带任何数字、百分比、日期或价位**；这一次的读数里没有信用利差、逆回购、美元兑日元时，就只按这次给到的读数说钱的进出，不要编那几项。',
+    en: 'Close with **one sentence** on whether money is expensive or easy right now. Say only that: no numbers, percentages, dates or price levels. When this run carries no credit-spread, reverse-repo or USD/JPY reading, speak only from the readings given and do not invent those.'
   },
   {
     id: 'chip',

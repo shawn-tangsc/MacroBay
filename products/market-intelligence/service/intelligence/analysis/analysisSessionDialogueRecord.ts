@@ -54,6 +54,8 @@ export type DialogueRecord = Readonly<{
     dataCaveats: readonly never[]
     evidenceRefs: readonly never[]
     sessionPlan: Readonly<{ avoid: string; suggested: string }>
+    /** 模型写的那句「钱贵不贵、松不松」；没有就不带。 */
+    fundsStory?: string
     dragonWork?: import('../../../contracts/marketAnalysisDragonWork').DragonWork
     sessionNarrative: Readonly<Record<string, unknown>>
   }>
@@ -176,6 +178,29 @@ function revisionOf(
   return decision.revision ? { revision: { key: decision.change.key, previous: decision.change.previous, current: decision.change.current } } : {}
 }
 
+/**
+ * 「一句话故事」只取模型那一问的原话：**不按阈值拼、不兜底**。
+ *
+ * 空串、纯空白、或那一问没答 → 不带字段（卡上整行不画）。这里刻意没有任何「如果收紧就写…」
+ * ——那是替模型写内容（用户 2026-12-13 定的边界）。
+ *
+ * 注意「没答」在会话层会落成一句**缺口话术**（「这次没拿到…」）写进 `answers`，所以判据是
+ * **那一问在 `gaps` 里**，不是「答案是不是空串」——否则卡片会把缺口话术当成故事上屏。
+ */
+function storyIsAnswered(dialogue: Readonly<{
+  answers: Readonly<Partial<Record<string, string | undefined>>>
+  gaps?: readonly Readonly<{ questionId: string }>[]
+}>): boolean {
+  if ((dialogue.gaps ?? []).some(gap => gap.questionId === 'story')) return false
+  const text = (dialogue.answers.story ?? '').trim()
+  return text !== ''
+}
+
+function fundsStoryOf(answer: string | undefined): string | undefined {
+  const text = (answer ?? '').trim()
+  return text === '' ? undefined : text
+}
+
 export function dialogueRecordOf(input: Readonly<{
   dialogue: Extract<SessionDialogueOutcome, { kind: 'ok' }>
   profile: SessionProfile
@@ -289,6 +314,11 @@ export function dialogueRecordOf(input: Readonly<{
       scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
       // 短版不给动作两行：空串让渲染层的 `readSessionPlan` 判成「没有这一段」，而不是印出兜底句。
       sessionPlan: quiet ? { suggested: '', avoid: '' } : dialogue.sessionPlan,
+      /**
+       * 资金面卡上那句「一句话故事」：**模型原话**，这里一个字都不改、不拼。
+       * 那一问没答（或这档没有这一问）就不带字段——卡上「有就画、没有就不画」。
+       */
+      ...(storyIsAnswered(dialogue) ? { fundsStory: fundsStoryOf(dialogue.answers.story)! } : {}),
       ...(dragonWork === undefined ? {} : { dragonWork }),
       // 触发句是**结构化**的：正文那一句由渲染层按语言拼，服务端不写死中文；手动触发没有它。
       sessionNarrative: readerWordsInNarrative(

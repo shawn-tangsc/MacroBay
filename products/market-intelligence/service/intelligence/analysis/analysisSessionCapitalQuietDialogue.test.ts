@@ -49,6 +49,7 @@ const ANSWERS: Readonly<Record<string, string>> = {
   reasoning: '1 日净减 8.4 亿美元（数据日 12-06），7 日累计净流出 26 亿美元，30 日累计净流出 129 亿美元；连续四个交易日同向。ETF 那条腿这次没读到。',
   judgement: '只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废。',
   action: '先不动，等下一轮读数确认。',
+  story: '钱不紧：稳定币在回流。',
   watch: '下一轮先看 ETF 净流的方向。',
   flow: '稳定币与 ETF 两条腿都在流出。',
   persistence: '是持续的。',
@@ -65,6 +66,7 @@ function asker(calls: string[], overrides: Readonly<Record<string, string>> = {}
         : asked.includes('给一句**预期判断**') ? 'judgement'
           : asked.includes('再给一个下一轮观察点') ? 'watch'
             : asked.includes('给**一条操作建议**') ? 'action'
+              : asked.includes('现在钱贵不贵、松不松') ? 'story'
         : asked.includes('两条腿分开说') ? 'flow'
           : asked.includes('这是持续还是一次性的') ? 'persistence'
             : asked.includes('资金流和价格是否背离') ? 'divergence'
@@ -97,7 +99,7 @@ describe('资金面平静日短版', () => {
     const calls: string[] = []
     const result = await run(QUIET_FACTS, asker(calls))
     expect(result.kind).toBe('ok')
-    expect(calls).toEqual(['conclusion', 'reasoning', 'judgement', 'watch', 'action', 'chip'])
+    expect(calls).toEqual(['conclusion', 'reasoning', 'judgement', 'watch', 'action', 'story', 'chip'])
     // 后四问一次都没调：这是「短版」唯一不可假的判据。
     for (const id of ['flow', 'persistence', 'divergence', 'plan']) expect(calls).not.toContain(id)
 
@@ -114,6 +116,8 @@ describe('资金面平静日短版', () => {
     // 两段故意留空：不是缺口句（缺口句会说「这次没拿到」，那是骗读者）。
     // 操作建议那一段：短版也要有（用户 2026-12-07 点名「缺了动作」）。
     expect(record.value.sessionNarrative.plan).toBe(ANSWERS.action)
+    // 「一句话故事」：原样透传模型那一问，代码一个字不改、不拼（用户 2026-12-13）。
+    expect(record.value.fundsStory).toBe(ANSWERS.story)
     expect(record.value.conclusion.dataGaps).toEqual([])
     expect(record.value.sessionPlan).toEqual({ suggested: '', avoid: '' })
 
@@ -134,6 +138,17 @@ describe('资金面平静日短版', () => {
     expect(body).not.toContain('过去 8 小时')
     // 正文里没有自算百分比：百分比在快照里没有出处，出现就会被 `untracedProseNumber` 拒收。
     expect(body).not.toMatch(/[0-9]+(\.[0-9]+)?%/u)
+  })
+
+  it('那一问没答（空串）：不带 fundsStory，卡上整行不画；运行照常成功', async () => {
+    const calls: string[] = []
+    const result = await run(QUIET_FACTS, asker(calls, { story: '' }))
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    const record = dialogueRecordOf({ dialogue: result, profile: sessionProfileOf(result.profileId) })
+    // 会话层会把「没答」写成语数缺口（「这次没拿到…」）；它不能变成卡上那句故事。
+    expect(result.gaps?.some(gap => gap.questionId === 'story')).toBe(true)
+    expect(record.value.fundsStory).toBeUndefined()
   })
 
   it('时间窗口词不算数字：动作段写「7 日累计」照发', async () => {
@@ -163,7 +178,7 @@ describe('资金面平静日短版', () => {
     const calls: string[] = []
     const result = await run(ACTIVE_FACTS, asker(calls))
     expect(result.kind).toBe('ok')
-    expect(calls).toEqual(['flow', 'persistence', 'divergence', 'watch', 'plan', 'chip'])
+    expect(calls).toEqual(['flow', 'persistence', 'divergence', 'watch', 'plan', 'story', 'chip'])
     if (result.kind !== 'ok') return
     // 非平静日走完整版：执行层回报的就是入参那一档。
     expect(result.profileId).toBe('capital')
