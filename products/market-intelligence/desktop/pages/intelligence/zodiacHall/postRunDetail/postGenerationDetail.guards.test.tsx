@@ -261,6 +261,12 @@ describe('状态条：三段 span + 发出时刻 + 手机限定词（界面设�
     }))
     expect(text).not.toContain('—')
   })
+
+  it('⑤ none（没接推送）：第二段不出现，同一句「未投递」不在一行说两遍', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20, delivery: { state: 'none' } }))
+    expect(contentSpans().map((el) => el.textContent)).toEqual(['已完成', '手机 未投递'])
+  })
 })
 
 describe('字号与行高：根容器 .post-run 必须生效（用户 2026-12-13 三次发火）', () => {

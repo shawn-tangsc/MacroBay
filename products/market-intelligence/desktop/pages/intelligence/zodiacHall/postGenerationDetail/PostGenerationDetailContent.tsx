@@ -136,7 +136,8 @@ export function postGenerationStatusSegmentsOf(
     ? [resolveText(POST_RUN_TEXT.send.sent), sentAt].filter((part) => part !== '').join(' ')
     : delivery?.state === 'failed'
       ? resolveText(POST_RUN_TEXT.send.failed)
-      : delivery?.state === 'none' ? resolveText(POST_RUN_TEXT.send.none) : ''
+      // `none`＝没接推送，本来就没有「发出」这个动作：第二段不出现，只留第三段「手机 未投递」。
+      : ''
   const reason = textOf(delivery?.reason ?? '')
   const phone = delivery === undefined
     ? ''
@@ -172,9 +173,11 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
 
   return (
     /**
-     * 根容器必须是 `.post-run`（与发稿单同一个）：字号/行高四个变量定义在它上面
-     * （`postRunDetail.css:12-15`：正文 13 / 辅助 12 / 标题 17 / 行高 1.62）。
-     * 少了它这些变量全落空、整页吃抽屉默认大字号——用户 2026-12-13 三次指出的「字体太大」就是这个。
+     * 根容器必须是 `.post-run`（与发稿单同一个）：字号三个变量定义在它上面
+     * （`postRunDetail.css:12-15`：正文 13 / 辅助 12 / 标题 17）。
+     * 行高**实际是 1.72**：`.post-run__post-body` 用的是字面量 1.72（逐条抄原型），
+     * 而 `.post-run` 上的 `--post-lh-body: 1.62` 没有任何 `var()` 引用，是死变量——改它不生效。
+     * 少了 `.post-run` 这些变量全落空、整页吃抽屉默认大字号——用户 2026-12-13 三次指出的「字体太大」就是这个。
      */
     <div className="post-run">
       {/* ① 正文块：最终稿件（标题 + 正文）；没有稿只说一句「数据未上报」。 */}
