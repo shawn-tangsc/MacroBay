@@ -229,6 +229,10 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect((fieldsAt(5)['outline'] as Record<string, string>)['判断']).toContain('还不到卖的时候')
     expect(fieldsAt(8)['verdict']).toBe('发')
     expect(steps[8]!.submissions).toMatchObject([{ via: 'group' }])
+    // 群里用的名字与角色表同一份（名册同步后与 agent_entities.name 一致，不许出现两套显示）。
+    const roleTitles = new Set(['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论'])
+    expect((parsed.members as string[]).every((name) => roleTitles.has(name))).toBe(true)
+    expect(rooms.posts[0]).toContain(String((parsed.members as string[])[2]))
     // 成员递的是稳定 agentId（改名不影响建群校验），不是显示名。
     expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['publish-material-canglin', 'zodiac-snake']))
     // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
