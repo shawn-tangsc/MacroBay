@@ -163,7 +163,7 @@ export function createPostGenerationRunner(input: Readonly<{
       markerStepOf,
       steps: [
         // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
-        { actor: stepActor(snake), deliverable: '初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱（要不要加／减／等、动哪一头），不能就写「不写：<原因>」', minChars: 6 },
+        { actor: stepActor(snake), deliverable: '初判：先算事件时间距今多久（> 72 小时直接回「不能：事件已过时效（<事件日期> 距今 <N> 天）」；政策／财报类放宽到 7 天；算不出就写「算不出时效」并照常判）；再判能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱（要不要加／减／等、动哪一头），不能就写「不写：<原因>」', minChars: 6 },
         // 第 ① 步：照初判的指向取素材，下游都从它取。
         { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
         { actor: writerSlot, deliverable: '三候选：基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
@@ -184,7 +184,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(snake), deliverable: '审标题：过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
-      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage)].filter((line) => line !== '').join('\n'),
+      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage, nowDate().toISOString())].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000,
       stallMs: input.stallMs ?? 25 * 60_000, // 静默上限（2026-12-14 真机：稿写完了却被 10 分钟判超时）,

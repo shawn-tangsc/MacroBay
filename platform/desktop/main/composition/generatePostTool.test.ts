@@ -76,6 +76,49 @@ const tick = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve,
 // 去重闸是模块级状态（与 ask_bot 共用同一道闸）：每条用例开跑前清一次，免得互相挡。
 beforeEach(() => { resetPostDispatchDedupeForTest() })
 
+describe('时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）', () => {
+  const NOW = Date.parse('2026-12-14T05:00:00.000Z')
+  const staleTool = (body: string) => {
+    const calls: Array<Record<string, unknown>> = []
+    const delivered: string[] = []
+    const tool = createGeneratePostTool({
+      runner: () => async (input) => { calls.push({ title: input?.title ?? '' }); return { ok: true, detail: '通过', seconds: 20 } },
+      readMaterial: () => null,
+      deliverFailure: async ({ text }) => { delivered.push(text); return 'delivered' },
+      rememberOrigin: () => undefined,
+      now: () => NOW
+    })
+    return { tool, calls, delivered, run: () => tool.call!({ materialTitle: '标题', materialBody: body }) }
+  }
+
+  it('①事件超过 72 小时：直接回「不能：事件已过时效（…距今 N 天）」，不建卡、不写记录、不推', async () => {
+    const { run, calls, delivered } = staleTool('事件时间：2026-01-10\nA Trezor user lost $282 million...')
+    const result = await run()
+    expect(textOf(result)).toBe('不能：事件已过时效（2026-01-10 距今 338 天）')
+    expect(calls).toHaveLength(0)
+    expect(delivered).toHaveLength(0)
+  })
+
+  it('②政策／监管类 6 天：放宽到 7 天，放行', async () => {
+    const { run, calls } = staleTool('事件时间：2026-12-08\n监管 发布新规')
+    await run()
+    expect(calls).toHaveLength(1)
+  })
+
+  it('③政策／监管类 8 天：超过放宽线，仍然驳回', async () => {
+    const { run, calls } = staleTool('事件时间：2026-12-06\n监管 发布新规')
+    const result = await run()
+    expect(textOf(result)).toContain('事件已过时效')
+    expect(calls).toHaveLength(0)
+  })
+
+  it('④事件时间认不出：不阻断，照常受理（记录里由业务标「时效未判」）', async () => {
+    const { run, calls } = staleTool('一段没有任何日期的正文')
+    await run()
+    expect(calls).toHaveLength(1)
+  })
+})
+
 describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败回频道 / 只一单', () => {
   it('① 本轮引用了哪条就用哪条：模型传了别的也以引用为准', async () => {
     const { tool, calls } = harness({ material: QUOTED })

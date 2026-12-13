@@ -173,6 +173,12 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.notices[0]).toContain('墨鳞 · 观点评论：交 三候选')
     expect(rooms.notices[0]).toContain('开工卡 11 项')
     expect(rooms.notices[0]).toContain('逻辑大纲')
+    // 时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）：开场摆两个时间，判由初判做。
+    expect(rooms.notices[0]).toContain('事件时间')
+    expect(rooms.posts[0]).toContain('事件时间：2026-12-13T01:00:00.000Z')
+    expect(rooms.posts[0]).toContain('现在：')
+    // 初判那一棒的交付要求里写了时效线。
+    expect(rooms.notices[0]).toContain('72 小时')
     expect(rooms.notices[0]).toContain('正文：')
     expect(rooms.notices[0]).toContain('标题：先交 3 个候选')
     // 平台只发一条开场，只点第一个人（巳蛇先判能不能出）。
@@ -559,6 +565,36 @@ describe('第 ⓪ 步取申猴判读（2026-12-13：只读落库，不现问、�
     expect(String(judgement.message)).toContain('读不到申猴判读')
     expect(String(judgement.message)).not.toBe('没有这条素材')
     expect(judgement.reason).toBe('read-failed')
+  })
+})
+
+describe('时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）', () => {
+  it('素材没有发布时间：开场写「事件时间：没取到」，不编一个时间', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material: { ...material, publishedAt: '' } })
+    await runner()
+    expect(rooms.posts[0]).toContain('事件时间：没取到')
+  })
+
+  it('初判驳回照旧：refused、群里一句「不写：」，不推稿（时效驳回走同一条路）', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(1, ['初判：不能：事件已过时效（2026-01-10 距今 340 天）'])
+    setGroupTaskRooms(rooms.client)
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 300, pollMs: 20,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(true)
+    expect(result.detail).toContain('驳回')
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('refused')
+    // 驳回不推稿：推的是「不写：<原因>」这一句（delivered=false），不是帖子。
+    expect(sent).toHaveLength(1)
+    expect(String((sent[0]!.bodyParams as Record<string, unknown>).body)).toContain('事件已过时效')
   })
 })
 

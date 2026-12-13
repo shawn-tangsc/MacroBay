@@ -16,7 +16,9 @@ export function goalOf(
   names: Readonly<{ canglin: string; snake: string; writer: string }>,
   judgement: PostGenerationJudgement,
   /** 读者这一轮的原话/附加要求：**原样逐字**，不摘要不截断；没说不给。 */
-  readerMessage?: string
+  readerMessage?: string,
+  /** 本次时刻（算时效用）：初判要拿「事件时间」与「现在」相减，别让它猜。 */
+  nowIso?: string
 ): string {
   const { canglin, snake, writer: writerName } = names
   const judgementBlock = judgement.state === 'available'
@@ -26,6 +28,9 @@ export function goalOf(
     `把这条新闻写成一帖。`,
     // 2026-12-14 用户：「内容不切，改成给 id 让人自取」——群开场只带标题与 id，不塞正文。
     `素材（来自新闻库）：【${material.title}】`,
+    // 时效判据要的两个时间（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）：代码只摆时间，判由初判做。
+    material.publishedAt.trim() === '' ? '事件时间：没取到' : `事件时间：${material.publishedAt}（素材发布时间，原文）`,
+    `现在：${nowIso ?? new Date().toISOString()}`,
     // 素材 id 单列一行（2026-12-14 用户：引用正文可能不含那一行，群里得看得到线索；拿不到也要写）。
     material.itemId === ''
       ? '素材 id：没取到（引用里没有 id 行；原文只能按标题找，找不到就问读者）'

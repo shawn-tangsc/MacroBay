@@ -52,6 +52,31 @@ export const GENERATE_POST_DUPLICATE = '这一条已经在生成了，不重复�
 export const GENERATE_POST_NOT_WIRED = '生成帖子未接线（宿主房间客户端未注册）。'
 /** 只剩卡名、没有真标题时记在记录与开场词里的那句话（用户 2026-12-14：如实标，不假装）。 */
 export const GENERATE_POST_CARD_NAME_NOTE = '素材来自推送卡（标题为卡名）'
+/** 时效驳回（用户 2026-12-14）：事件太旧就不该写——「热度」是事件日期与现在的时间差。 */
+export const GENERATE_POST_STALE = (date: string, days: number): string => `不能：事件已过时效（${date} 距今 ${String(days)} 天）`
+export const GENERATE_POST_EVENT_TIME_UNKNOWN = '事件时间：没取到（时效未判）'
+/** 默认时效线 72 小时；政策／监管、财报放宽到 7 天（只有这两类）。 */
+export const FRESH_HOURS_DEFAULT = 72
+export const FRESH_HOURS_POLICY_OR_EARNINGS = 24 * 7
+
+/**
+ * 从素材文本里认**事件时间**（只认确定性形状，不猜）：`事件时间：…` 行优先，其次文本里的日期。
+ * 拿不到就返回 undefined——那一条不阻断，但要如实标注「时效未判」。
+ */
+export function eventTimeOf(text: string): string | undefined {
+  const line = /事件时间\s*[：:]\s*(\d{4}-\d{2}-\d{2}(?:[T ][\d:.+Z-]*)?)/u.exec(text)
+  if (line?.[1] !== undefined) return line[1]
+  const iso = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)/u.exec(text)
+  if (iso?.[1] !== undefined) return iso[1]
+  const cn = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/u.exec(text)
+  if (cn !== null) return `${cn[1]}-${String(Number(cn[2])).padStart(2, '0')}-${String(Number(cn[3])).padStart(2, '0')}`
+  return undefined
+}
+
+/** 政策／监管文件、财报：只有这两类放宽到 7 天。 */
+export function isPolicyOrEarnings(text: string): boolean {
+  return /政策|监管|财报|earnings|regulat|policy/iu.test(text)
+}
 /** 没有素材 id 时的如实说明（2026-12-14 真机：缺 id 不再拦，但要写清是「按标题找」）。 */
 export const GENERATE_POST_NO_ITEM_ID_NOTE = '没有素材 id（按标题＋发布时间找，找不到不编）'
 
@@ -203,6 +228,29 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
         cardNameOnly
       })
 
+      /**
+       * 时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）：受理前先判——
+       * 事件距今 > 72 小时（政策／监管、财报 7 天）就**不建任务卡、不写记录、不推**，直接回读者一句。
+       * 事件时间认不出就不阻断，但要如实标注「时效未判」（不拿推送时刻冒充事件时间）。
+       */
+      const eventTime = eventTimeOf(`${material.body}\n${material.title}`)
+      if (eventTime !== undefined) {
+        const at = Date.parse(eventTime)
+        if (Number.isFinite(at)) {
+          const hours = (now() - at) / 3_600_000
+          const limit = isPolicyOrEarnings(`${material.body}\n${material.title}`) ? FRESH_HOURS_POLICY_OR_EARNINGS : FRESH_HOURS_DEFAULT
+          if (hours > limit) {
+            const days = Math.floor(hours / 24)
+            log?.('generate-post-tool-stale', { eventTime, days, limit })
+            return {
+              content: [{ type: 'text' as const, text: GENERATE_POST_STALE(eventTime.slice(0, 10), days) }],
+              structuredContent: { accepted: false, reason: 'stale', eventTime, days }
+            }
+          }
+        }
+      } else {
+        log?.('generate-post-tool-event-time-unknown', {})
+      }
       // ④ 同一意图只一单：与成稿那条同一道闸（10 分钟窗 + 在飞拦截）。
       const requestKey = `postgen:${String(now())}:${Math.random().toString(36).slice(2, 10)}`
       const gate = beginPostDispatch({ text: material.body, title: newsTitle ?? material.title, question: '', now: now(), requestKey })
