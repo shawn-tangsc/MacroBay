@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { newsWorkLogContentOf, type NewsWorkLogContent, type NewsWorkLogJudgement } from '../../../contracts/newsWorkLogContent'
+import { newsMarketLinesOf } from './newsMarketLineSource'
 
 /**
  * 写点里「新闻这一支」的内容源（Chief 2026-12-11 收口）。
@@ -13,8 +14,17 @@ import { newsWorkLogContentOf, type NewsWorkLogContent, type NewsWorkLogJudgemen
  * 2. 读失败只当拿不到，不抛——写点不该因为一次读不到就把整条运行判死。
  */
 
-/** 一次运行的 itemId：摘要 payload 里 `newsInterpretation.itemId` 就是它（2026-12-11 真库核过）。 */
-export function newsItemIdOfRun(database: DatabaseSync, runId: string): string | undefined {
+/**
+ * 一次运行的 itemId 与判读那句「影响哪些市场」：都在这份摘要 payload 里
+ * （`newsInterpretation.itemId` 与 `what.whyRelated`，2026-12-13 真库核过）。
+ *
+ * 只解析一次：同一份 JSON 里两个字段分别给「对象」和「结果」两段用，读两遍等于让两段
+ * 可能来自不同版本的 payload。`whyRelated` 不是字符串就当缺。
+ */
+export function newsRunContentOf(
+  database: DatabaseSync,
+  runId: string
+): Readonly<{ itemId?: string; marketText?: string }> {
   let raw: unknown
   try {
     const row = database
@@ -22,15 +32,19 @@ export function newsItemIdOfRun(database: DatabaseSync, runId: string): string |
       .get(runId) as { payload_json?: unknown } | undefined
     raw = row?.payload_json
   } catch {
-    return undefined
+    return {}
   }
-  if (typeof raw !== 'string' || raw.trim() === '') return undefined
+  if (typeof raw !== 'string' || raw.trim() === '') return {}
   try {
-    const payload = JSON.parse(raw) as { newsInterpretation?: { itemId?: unknown } }
+    const payload = JSON.parse(raw) as { newsInterpretation?: { itemId?: unknown; what?: { whyRelated?: unknown } } }
     const itemId = payload.newsInterpretation?.itemId
-    return typeof itemId === 'string' && itemId.trim() !== '' ? itemId.trim() : undefined
+    const whyRelated = payload.newsInterpretation?.what?.whyRelated
+    return {
+      ...(typeof itemId === 'string' && itemId.trim() !== '' ? { itemId: itemId.trim() } : {}),
+      ...(typeof whyRelated === 'string' && whyRelated.trim() !== '' ? { marketText: whyRelated.trim() } : {})
+    }
   } catch {
-    return undefined
+    return {}
   }
 }
 
@@ -47,15 +61,23 @@ export function newsWorkLogContentOfRun(
   judgementOf: ((itemId: string) => NewsWorkLogJudgement | undefined) | undefined
 ): Readonly<{ titleParams: Readonly<Record<string, string>>; payload: Readonly<Record<string, unknown>> }> | undefined {
   if (judgementOf === undefined) return undefined
-  const itemId = newsItemIdOfRun(database, runId)
-  if (itemId === undefined) return undefined
+  const run = newsRunContentOf(database, runId)
+  if (run.itemId === undefined) return undefined
   let judgement: NewsWorkLogJudgement | undefined
   try {
-    judgement = judgementOf(itemId)
+    judgement = judgementOf(run.itemId)
   } catch {
     return undefined
   }
-  const content: NewsWorkLogContent | undefined = newsWorkLogContentOf(itemId, judgement)
+  // 没有判定就整段不写：对象（标题）只有判定读口给得出，只剩半句摘要的行是新的形状，不在这一笔里造。
+  if (judgement === undefined) return undefined
+  // 「影响哪些市场」① 判读原句 → ② 素材表（写点拿不到素材表句柄，见 newsMarketLineSource）→ ③ 判定读口的 markets。
+  // 素材表那一份与判读原句同源（都由 `what.whyRelated` 写入），所以写点这一侧读 ① 就等于读到了 ② 的值。
+  const markets = newsMarketLinesOf({ interpretationMarket: run.marketText, judgementMarkets: judgement.markets })
+  const content: NewsWorkLogContent | undefined = newsWorkLogContentOf(
+    run.itemId,
+    markets === undefined ? judgement : { ...judgement, markets }
+  )
   if (content === undefined) return undefined
   // 两段现在都可缺席（Chief 2026-12-12）：缺哪段就不带哪个键，写点据此只写有的那半，
   // 不补空串、不拿标题去填摘要。

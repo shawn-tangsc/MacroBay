@@ -44,7 +44,7 @@ export type NewsWorkLogJudgement = Readonly<{
 export type NewsWorkLogContent = Readonly<{ object?: string; summary?: string }>
 
 /** 摘要里各段的清洗：去空白、去引号；空串当缺失。 */
-function present(value: string | undefined): string | undefined {
+export function newsWorkLogTextOf(value: string | undefined): string | undefined {
   const trimmed = value?.replace(/^["“”'‘’]+|["“”'‘’]+$/gu, '').trim() ?? ''
   return trimmed.length === 0 ? undefined : trimmed
 }
@@ -55,13 +55,13 @@ function present(value: string | undefined): string | undefined {
  */
 export function newsWorkLogSummaryOf(judgement: NewsWorkLogJudgement | undefined): string | undefined {
   if (judgement === undefined) return undefined
-  const markets = (judgement.markets ?? []).map((value) => present(value)).filter((value): value is string => value !== undefined).slice(0, 2)
-  const audience = present(judgement.audience)
+  const markets = (judgement.markets ?? []).map((value) => newsWorkLogTextOf(value)).filter((value): value is string => value !== undefined).slice(0, 2)
+  const audience = newsWorkLogTextOf(judgement.audience)
   const parts = [markets.length === 0 ? undefined : markets.join('、'), audience].filter(
     (value): value is string => value !== undefined
   )
   if (parts.length > 0) return parts.join(' · ')
-  return present(judgement.valueLine)
+  return newsWorkLogTextOf(judgement.valueLine)
 }
 
 /**
@@ -73,8 +73,8 @@ export function newsWorkLogContentOf(
   judgement: NewsWorkLogJudgement | undefined
 ): NewsWorkLogContent | undefined {
   if (itemId === undefined || judgement === undefined) return undefined
-  const titleZh = present(judgement.titleZh)
-  const title = present(judgement.title)
+  const titleZh = newsWorkLogTextOf(judgement.titleZh)
+  const title = newsWorkLogTextOf(judgement.title)
   const object = titleZh ?? title
   const summary = newsWorkLogSummaryOf(judgement)
   if (object === undefined && summary === undefined) return undefined

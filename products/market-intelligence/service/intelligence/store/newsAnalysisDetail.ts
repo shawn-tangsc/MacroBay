@@ -9,6 +9,7 @@ import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
 import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAnalysisIoReader'
 import { newsScoringCompositionOf, type NewsScoringComposition } from './newsScoringComposition'
+import { newsMarketLinesOf } from './newsMarketLineSource'
 import { newsDetailExtractedOf, newsDetailTriggerOf, type NewsDetailExtracted, type NewsDetailTrigger } from './newsAnalysisDetailExtras'
 import type { NewsMaterials } from './newsMaterialStore'
 
@@ -238,9 +239,14 @@ export function newsAnalysisDetailOf(
   const audience = textOf(judgement?.audience)
 
   // —— 结论：与殿行同一份拼法，但**只留「影响哪些市场」**：受众已有专块，两处各说一遍是重复。
-  // 没有 markets（真库今天还没这列）就整行不画——不拿受众顶上来充当结论。
-  const markets = (judgement?.markets ?? []).map(value => value.trim()).filter(value => value.length > 0)
-  const line = markets.length === 0 ? undefined : newsWorkLogSummaryOf({ markets })
+  // 来源顺序与殿行同一个函数：① 这次判读自己写的「影响落在哪」那句 → ② 素材表 market 行 →
+  // ③ 判定读口的 markets（老口径）。全缺才整行不画——不拿受众顶上来充当结论。
+  const markets = newsMarketLinesOf({
+    interpretationMarket: textOf(interpretation?.what?.whyRelated),
+    materials,
+    judgementMarkets: judgement?.markets
+  })
+  const line = markets === undefined ? undefined : newsWorkLogSummaryOf({ markets })
   const sentence = textOf((judgement as { valueLine?: unknown } | undefined)?.valueLine)
   // —— 对象：中文标题优先；没有读口就退回解读里的原文标题 ——
   // 标题只从判定读口来（中文优先）：没有就是没有，不拿 `conclusion.summary` 这种句子顶。

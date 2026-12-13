@@ -64,7 +64,8 @@ describe('newsAnalysisDetailOf：四块投影', () => {
 
     // 结论行与殿行同一份拼法：影响哪些市场 · 谁最关心；方向与强度不在这句里。
     // 结论行只留「影响哪些市场」；受众另有一块，不重复（2026-12-13 用户点名）。
-    expect(detail?.verdict).toEqual({ line: 'BTC', sentence: '赎回继续，矿企的现金流会更紧。' })
+    // 来源按 Chief 2026-12-13 的顺序：判读原句（`what.whyRelated`）优先于判定读口的 markets。
+    expect(detail?.verdict).toEqual({ line: '影响 ETH 现货的申赎通道。', sentence: '赎回继续，矿企的现金流会更紧。' })
     expect(detail?.audienceText).toBe('矿企')
     expect(detail?.object?.title).toBe('以太坊现货 ETF 净流出 300 万美元')
     expect(detail?.whatText).toContain('以太坊现货 ETF 单日净流出')
@@ -239,6 +240,57 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
     database.close()
   })
 
+})
+
+describe('结论头「影响哪些市场」的来源（Chief 2026-12-13 派）', () => {
+  const seedInterpreted = (id: string, whyRelated: string) => {
+    const database = seed()
+    database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run(id, 'signal.news-sentiment.strong-story', 'snap-m', 'zodiac-monkey', T0)
+    database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-m', '[]')
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run(`sum-${id}`, id, 1, JSON.stringify({
+      newsInterpretation: { ...fullInterpretation, what: { ...fullInterpretation.what, whyRelated } }
+    }))
+    return database
+  }
+
+  it('判读原句优先：素材表与判定读口都有值也不用它们', () => {
+    const database = seedInterpreted('run-m1', '影响落在 Solana 生态的 DeFi 和审计方的可信度上。')
+    const materials: NewsMaterials = { text: { market: '素材表那句' }, lists: {}, numbers: {}, booleans: {}, failed: [] }
+    const detail = newsAnalysisDetailOf(database, 'run-m1', {
+      materialsOf: () => materials,
+      judgementOf: () => ({ titleZh: '标题', markets: ['BTC'] })
+    })
+    expect(detail?.verdict?.line).toBe('影响落在 Solana 生态的 DeFi 和审计方的可信度上。')
+    database.close()
+  })
+
+  it('判读原句缺：回落素材表 market 行', () => {
+    const database = seedInterpreted('run-m2', '')
+    const materials: NewsMaterials = { text: { market: '影响 ETH 现货的申赎通道。' }, lists: {}, numbers: {}, booleans: {}, failed: [] }
+    const detail = newsAnalysisDetailOf(database, 'run-m2', {
+      materialsOf: () => materials,
+      judgementOf: () => ({ titleZh: '标题', markets: ['BTC'] })
+    })
+    expect(detail?.verdict?.line).toBe('影响 ETH 现货的申赎通道。')
+    database.close()
+  })
+
+  it('前两处都缺：回落判定读口的 markets（老口径）', () => {
+    const database = seedInterpreted('run-m3', '')
+    const detail = newsAnalysisDetailOf(database, 'run-m3', {
+      judgementOf: () => ({ titleZh: '标题', markets: ['BTC', '美股'] })
+    })
+    expect(detail?.verdict?.line).toBe('BTC、美股')
+    database.close()
+  })
+
+  it('三处全缺：结论行整块缺席，不写「未知市场」', () => {
+    const database = seedInterpreted('run-m4', '')
+    const detail = newsAnalysisDetailOf(database, 'run-m4', { judgementOf: () => ({ titleZh: '标题' }) })
+    expect(detail).not.toHaveProperty('verdict')
+    expect(JSON.stringify(detail)).not.toContain('未知')
+    database.close()
+  })
 })
 
 describe('拆解块与触发依据（用户 2026-12-13，Chief 派）', () => {

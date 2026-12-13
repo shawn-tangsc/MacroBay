@@ -31,7 +31,7 @@ const REAL_JUDGEMENT = Object.freeze({
   reasonText: '中性：政府资金延续至3月19日但未通过全面拨款法案'
 })
 
-function seedRun(database: DatabaseSync): void {
+function seedRun(database: DatabaseSync, whyRelated?: string): void {
   database.prepare(`insert into mi_analysis_event_groups
     (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,revision,created_at,updated_at)
     values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run('g1', 1, 'open', 'sentiment', 'm1', T0, T0, T1, JSON.stringify([ITEM_ID]), 0, 0, 1, T0, T0)
@@ -49,7 +49,7 @@ function seedRun(database: DatabaseSync): void {
     (id,schema_version,analysis_kind,analysis_run_id,event_group_id,version,payload_json,evidence_refs_json,created_at)
     values (?,?,?,?,?,?,?,?,?)`).run(
     'sum-1', 1, 'news', 'run-news-1', 'g1', 1,
-    JSON.stringify({ newsInterpretation: { itemId: ITEM_ID } }), '[]', T0
+    JSON.stringify({ newsInterpretation: { itemId: ITEM_ID, ...(whyRelated === undefined ? {} : { what: { whyRelated } }) } }), '[]', T0
   )
 }
 
@@ -94,6 +94,24 @@ describe('新闻殿行的判定读口：注入才写「对象 + 结果」', () =
 
     const summary = JSON.parse(String(lastRow(sqlite.database)?.payload_json)).summary
     expect(summary).toBe('美股、宏观 · 美股持有者')
+    sqlite.close()
+  })
+
+  it('判读 payload 带「影响落在哪」那句：summary 用它，不退回判定读口的 markets', () => {
+    const sqlite = createMarketAnalysisSqlite(':memory:')
+    const repository = createMarketAnalysisRepository({
+      storage: sqlite,
+      newsJudgementOf: itemId => (itemId === ITEM_ID
+        ? { ...REAL_JUDGEMENT, markets: ['BTC'], audience: '矿企' }
+        : undefined)
+    })
+    seedRun(sqlite.database, '影响落在 Solana 生态的 DeFi 和审计方的可信度上。')
+
+    expect(repository.claimRun('run-news-1', T0)).toBe(true)
+    expect(repository.workLogWrites.runSucceeded('run-news-1', T1)).toBe(true)
+
+    const summary = JSON.parse(String(lastRow(sqlite.database)?.payload_json)).summary
+    expect(summary).toBe('影响落在 Solana 生态的 DeFi 和审计方的可信度上。 · 矿企')
     sqlite.close()
   })
 
