@@ -27,18 +27,40 @@ const CHIEF_SELF_TEST_TITLE_KEY = 'pages.intelligence.portal.dashboard.workLog.h
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
 export function registerSelfTestWorkLogSink(input: Readonly<{
-  workLog: Pick<WorkLogStore, 'appendWorkLog'>
+  workLog: Pick<WorkLogStore, 'appendWorkLog' | 'detail'>
   log?: LogFn
   /** 推手机：没传就只写记录、不推（不假装推过）。 */
   submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
 }>): void {
+  /**
+   * 这条链下一版是几号：**从库里已有的那条链往后数**（2026-12-13）。
+   *
+   * 早先只存在进程内存里（`revisionOf` Map），应用一重启就回到 1；而 `(work_key, revision)`
+   * 是唯一索引，于是开跑那一行直接撞库、被下面每个 try 的 catch 吞成一条 warn：
+   * 读者点下按钮，殿里**一条都不冒**（§12.1/§12.2 同时破掉）。内存那份只作兜底——
+   * 读不到明细时按它续，不抛、不猜一个更小的数。
+   */
+  const revisionOf = new Map<string, number>()
+  const nextRevisionOf = (workKey: string): number => {
+    let fromStore = 0
+    try {
+      for (const item of input.workLog.detail(workKey).items) fromStore = Math.max(fromStore, item.revision)
+    } catch {
+      fromStore = 0
+    }
+    const next = Math.max(fromStore, revisionOf.get(workKey) ?? 0) + 1
+    revisionOf.set(workKey, next)
+    return next
+  }
+
   /** 开跑那一刻先写一行 running：读者点完按钮，列表里立刻能看到「进行中」。 */
   setGroupSelfTestStartSink((roomName) => {
     const at = new Date().toISOString()
+    const workKey = `selftest:${roomName}`
     try {
       input.workLog.appendWorkLog({
-        workKey: `selftest:${roomName}`,
-        revision: 1,
+        workKey,
+        revision: nextRevisionOf(workKey),
         actorKey: 'chief',
         eventKind: 'ai-action',
         status: 'running',
@@ -54,19 +76,13 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
     }
   })
 
-  /** 同一条列表项的下一版（状态描述逐步更新）：revision 递增，折叠后只剩最新那一行。 */
-  const revisionOf = new Map<string, number>()
-  const nextRevision = (roomName: string): number => {
-    const next = (revisionOf.get(roomName) ?? 1) + 1
-    revisionOf.set(roomName, next)
-    return next
-  }
   setGroupSelfTestProgressSink((roomName, detail) => {
     const at = new Date().toISOString()
+    const workKey = `selftest:${roomName}`
     try {
       input.workLog.appendWorkLog({
-        workKey: `selftest:${roomName}`,
-        revision: nextRevision(roomName),
+        workKey,
+        revision: nextRevisionOf(workKey),
         actorKey: 'chief',
         eventKind: 'ai-action',
         status: 'running',
@@ -94,10 +110,11 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
      * 详情抽屉按这份 payload 画「顶部状态行 + 步骤行 + 三个分组」。
      */
     const at = new Date().toISOString()
+    const workKey = `selftest:${outcome.roomName}`
     try {
       input.workLog.appendWorkLog({
-        workKey: `selftest:${outcome.roomName}`,
-        revision: nextRevision(outcome.roomName),
+        workKey,
+        revision: nextRevisionOf(workKey),
         actorKey: 'chief',
         eventKind: 'ai-action',
         status: outcome.ok ? 'succeeded' : 'failed',

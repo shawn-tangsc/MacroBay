@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   deliverGroupSelfTestOutcome,
+  deliverGroupSelfTestStart,
   forgetGroupSelfTestOutcomeSinkForTest
 } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupSelfTestSink'
 
@@ -70,11 +71,12 @@ describe('测试群能力：产品侧写记录', () => {
     // 占位词不许出现：存的是各角色自己交的原文。
     expect(JSON.stringify(payload)).not.toContain('已交')
 
-    // 灰着的两只没有写点：不写行，但日志里能查到为什么（早先这里静默吞掉）。
-    const skipped = logs.filter((entry) => entry.event === 'bypass-embed.self-test-record-skipped')
-    expect(skipped).toHaveLength(2)
-    expect(skipped.map((entry) => entry.actorKey)).toEqual(['午马 · 复盘台', '亥猪 · 交易厅'])
+    // §12.3：殿里**只占一行**（小道童名下），两只灰生肖也不会各冒一行；
+    // 它们的原文进这条的详情（上面 payload.steps），不是另写记录。
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.actor_key).toBe('chief')
     expect(rows.filter((row) => String(row.actor_key).startsWith('zodiac-'))).toHaveLength(0)
+    expect(logs.filter((entry) => String(entry.event).includes('failed'))).toHaveLength(0)
   })
 
   it('平台没带时刻/用时：回落到写入时刻、用时 0，不编造耗时', async () => {
@@ -98,7 +100,7 @@ describe('测试群能力：产品侧写记录', () => {
     expect(String(steps[0]!.at)).toMatch(/^\d{4}-\d{2}-\d{2}T.*Z$/)
   })
 
-  it('启用中的生肖照写一行；推送入口缺失时不推、不报错', async () => {
+  it('启用中的生肖也只进详情、不各写一行；推送入口失败时不推、不报错', async () => {
     const { db, store } = seeded()
     const sent: unknown[] = []
     registerSelfTestWorkLogSink({
@@ -115,10 +117,61 @@ describe('测试群能力：产品侧写记录', () => {
       steps: [{ actorKey: '巳蛇 · 新闻编辑部', summary: '0.5', at: Date.parse('2026-12-13T04:10:00.000Z'), ms: 900 }]
     })).resolves.toBe(true)
 
-    const zodiacRows = rowsOf(db).filter((row) => String(row.actor_key) === 'zodiac-snake')
-    expect(zodiacRows).toHaveLength(1)
+    const rows = rowsOf(db)
+    // §12.3：巳蛇交的那一句在详情里，殿里不另给它开一行。
+    expect(rows.filter((row) => String(row.actor_key) === 'zodiac-snake')).toHaveLength(0)
+    expect(rows).toHaveLength(1)
+    expect(payloadOf(rows[0]).steps).toEqual([
+      { at: '2026-12-13T04:10:00.000Z', actor: '巳蛇 · 新闻编辑部', data: '0.5', ms: 900 }
+    ])
     expect(sent).toHaveLength(1)
     // 推失败不作废自测结论：小道童那一行照样在。
-    expect(rowsOf(db).some((row) => row.actor_key === 'chief')).toBe(true)
+    expect(rows[0]!.actor_key).toBe('chief')
+  })
+
+  /**
+   * 2026-12-13 §12.2 守卫：`revision` 是这条链的身份，**必须沿用库里已有的那一版**再往后数。
+   * 早先把计数器放在进程内存里，应用一重启就回到 1，撞上 `(work_key, revision)` 唯一索引，
+   * 四次写全部被 catch 成 warn——读者点下按钮，殿里一条都不冒（12.1 也就破了）。
+   * 这里模拟的就是「重启后再跑同一间房」：库里已有 revision 1、2。
+   */
+  it('重启后再跑同一间房：revision 接着库里的走，不撞唯一索引、不静默', async () => {
+    const { db, store, logs } = seeded()
+    const roomName = '测试 · 二人接龙 · 12:15'
+    const workKey = `selftest:${roomName}`
+    for (const revision of [1, 2]) {
+      store.appendWorkLog({
+        workKey,
+        revision,
+        actorKey: 'chief',
+        eventKind: 'ai-action',
+        status: 'running',
+        occurredAt: '2026-12-13T04:15:00.000Z',
+        recordedAt: '2026-12-13T04:15:00.000Z',
+        titleKey: 'pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest',
+        titleParams: { object: roomName },
+        payload: { roomName, detail: '进行中' }
+      })
+    }
+
+    // 重启：新注册的那一刻，进程内存里没有任何计数器。
+    registerSelfTestWorkLogSink({ workLog: store, log: (level, event, fields) => logs.push({ level, event, ...fields }) })
+
+    await deliverGroupSelfTestStart(roomName)
+    await deliverGroupSelfTestOutcome({
+      roomName,
+      ok: true,
+      step: 'done',
+      detail: '通过',
+      seconds: 3,
+      steps: [{ actorKey: '巳蛇 · 新闻编辑部', summary: '0.5' }]
+    })
+
+    const revisions = rowsOf(db)
+      .filter((row) => row.work_key === workKey)
+      .map((row) => Number(row.revision))
+    expect(revisions).toEqual([1, 2, 3, 4])
+    // 写失败被吞成 warn 是这条缺陷的另一个样子：不许有。
+    expect(logs.filter((entry) => String(entry.event).includes('failed'))).toHaveLength(0)
   })
 })
