@@ -139,6 +139,35 @@ describe('作业运行时的启动静默窗', () => {
     expect(runs.every((entry) => entry === 'collect')).toBe(true)
   })
 
+  it('首帧之前：定时触发的逾期补跑不跑，首帧到达后再等满静默窗（b，2026-12-13 补）', async () => {
+    const runs: string[] = []
+    const deferred: string[] = []
+    const gate = createStartupQuietWindow({ onDeferred: (info) => deferred.push(info.jobId) })
+    const runtime = createJobRuntime({ startupGate: gate })
+    runtime.registerHandler('collect', async () => {
+      runs.push('collect')
+    })
+    setSchedule(runtime, {
+      ...definition('job-interval', 'collect'),
+      trigger: { kind: 'interval', intervalMs: 1_000, anchor: 'lastStart' }
+    })
+
+    // 冷启动第 1 秒就到期（真机上是逾期补跑：24 路采集在首帧前 21 秒里全起来了）。
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(runs).toEqual([])
+    expect(deferred).toContain('job-interval')
+
+    // 首帧在第 5 秒到：窗口到第 15 秒，中途一次都不跑。
+    await vi.advanceTimersByTimeAsync(4_000)
+    gate.arm()
+    await vi.advanceTimersByTimeAsync(9_999)
+    expect(runs).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    await flushUntil(() => runs.length > 0)
+    expect(runs[0]).toBe('collect')
+    runtime.stopAll()
+  })
+
   it('没有静默窗时后台作业照旧立刻跑（默认行为不变）', async () => {
     const runs: string[] = []
     const runtime = createJobRuntime()

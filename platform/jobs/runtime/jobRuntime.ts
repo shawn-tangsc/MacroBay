@@ -108,7 +108,8 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
   const scheduler = createJobScheduler({
     enqueue: async (definition) => {
       if (stopped) return
-      if (!(await awaitStartupQuietWindow({ gate: options.startupGate, definitionId: definition.id, coalesce: true }))) return
+      // 首帧之前也等（12-13 实测：首帧前 21 秒起了 50 个运行、33 个是逾期补跑）；只有调度器能开这个口子。
+      if (!(await awaitStartupQuietWindow({ gate: options.startupGate, definitionId: definition.id, coalesce: true, includeBeforeFirstFrame: true }))) return
       await dispatch(definition)
     },
     isLocked: (key) => lock.isLocked(key),
