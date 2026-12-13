@@ -10,7 +10,42 @@
  * 频道那条路（`generate_post` 工具）**必须显式给**：不猜、不自己挑一条新闻；
  * 殿里那颗按钮不给（`runner()`），仍按本线原口径取新闻库里最新一条。
  */
-export type PostGenerationRequest = Readonly<{ title: string; body: string }>
+export type PostGenerationRequest = Readonly<{
+  title: string
+  body: string
+  /**
+   * 单号出口（2026-12-13 用户：要能查「这单怎么样了」）：在**写第一条记录之前**回调，
+   * 调用方拿它建「票据 → workKey」映射；不参与任何判定。
+   */
+  onStart?: (workKey: string) => void
+}>
+
+/** 进度口按单读出来的一版记录（只读；没有就是 undefined，不编）。 */
+export type PostGenerationProgress = Readonly<{
+  workKey: string
+  /** mi_work_log 的 status：running / succeeded / failed。 */
+  status: string
+  /** 业务写的进展/结论一句（payload.detail 或终态 summary）。 */
+  detail: string
+  /** 业务终态判定：succeeded / failed / 其它（running 时等于 status）。 */
+  settled: boolean
+}>
+
+let progressReader: ((workKey: string) => PostGenerationProgress | undefined) | undefined
+
+/** 产品启动时注册只读 reader（按 workKey 取最新一版）；没注册就如实回查不到。 */
+export function setPostGenerationProgressReader(next: ((workKey: string) => PostGenerationProgress | undefined) | undefined): void {
+  progressReader = next
+}
+
+export function postGenerationProgressOf(workKey: string): PostGenerationProgress | undefined {
+  return progressReader?.(workKey)
+}
+
+/** 用例用：清空注册。 */
+export function forgetPostGenerationProgressReaderForTest(): void {
+  progressReader = undefined
+}
 
 export type PostGenerationRunner = (input?: PostGenerationRequest) => Promise<Readonly<{ ok: boolean; detail: string; seconds: number }>>
 

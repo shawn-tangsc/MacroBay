@@ -305,6 +305,8 @@ export function createPostGenerationRunner(input: Readonly<{
       ledger,
       deps: {
         rooms,
+        // 单号在写第一条记录之前交给调用方（频道那条路拿它建票据 → 进度可查）。
+        ...(request?.onStart === undefined ? {} : { onWorkKey: request.onStart }),
         record: (current, revision) => {
           append(current, revision.revision, revision.status, revision.object)
         },

@@ -1,5 +1,5 @@
 import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
-import { setPostGenerationRunner } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
+import { setPostGenerationProgressReader, setPostGenerationRunner } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 import { setSelfTestMemberSelector } from '@platform/desktop/main/bypassEmbed/bypassEmbedSelfTestMemberPolicy'
 
 import type { WorkLogStore } from '../store/workLogStore'
@@ -53,6 +53,24 @@ export function wireAskBotWorkflows(input: Readonly<{
    * 「生成帖子」新线（2026-12-13）：不碰巳蛇现有发帖链路，另起一条走群任务运行时。
    * 素材从新闻库读，成员与留痕口径都在本文件旁边那个 runner 里。
    */
+  /**
+   * 进度口（2026-12-13 用户：祖师爷要能查「这单怎么样了」）：只读——按 workKey 取最新一版，
+   * 不写、不改状态、不触发任何动作。没这一行，工具如实回「查不到这一单」。
+   */
+  setPostGenerationProgressReader((workKey) => {
+    const detail = input.workLog.detail(workKey)
+    const latest = detail?.items.at(-1)
+    if (latest === undefined) return undefined
+    const payload = (latest.payload ?? {}) as Record<string, unknown>
+    const detailText = typeof payload.detail === 'string' ? payload.detail.trim() : ''
+    const settled = latest.status === 'succeeded' || latest.status === 'failed'
+    return {
+      workKey,
+      status: latest.status,
+      detail: detailText,
+      settled
+    }
+  })
   setPostGenerationRunner(createPostGenerationRunner({
     workLog: input.workLog,
     dataDir: input.dataDir,

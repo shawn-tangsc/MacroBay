@@ -95,6 +95,11 @@ export type GroupTaskDeps = Readonly<{
   rooms: HostRoomClient
   /** 写一行（产品侧 `mi_work_log`）。不传＝这次运行不留痕，运行仍照常。 */
   record?: (run: GroupTaskRun, revision: GroupTaskRecordRevision) => void
+  /**
+   * 单号在**写第一条记录之前**交出去（2026-12-13 用户：要能查「这单怎么样了」）。
+   * 只做通知，不参与判定；调用方拿它去建「票据 → workKey」的映射。
+   */
+  onWorkKey?: (workKey: string) => void
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   pollMs?: number
@@ -163,6 +168,7 @@ export async function runGroupTask(input: Readonly<{
    */
   const roomName = workflow.name
   const workKey = `${workflow.workKeyPrefix}:${roomName}@${new Date(now()).toISOString()}`
+  deps.onWorkKey?.(workKey)
   const steps: GroupTaskStep[] = []
   /** 已经写过几版（`revision` 只增不改，折叠后殿里只显示最新一版）。 */
   let recordedVersions = 0

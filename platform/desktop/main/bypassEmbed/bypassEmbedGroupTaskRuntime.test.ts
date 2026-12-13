@@ -416,6 +416,30 @@ describe('每人取最后一条真消息（2026-12-13 真机：三棒全是开�
   })
 })
 
+describe('单号出口（2026-12-13：祖师爷要能查「这单怎么样了」）', () => {
+  it('workKey 在写第一条记录之前就交出去，且与记录里的单号一致', async () => {
+    const { client } = makeRooms({ replies: (poll) => (poll >= 2 ? 2 : 0) })
+    const time = clock()
+    const seen: string[] = []
+    let firstRecordWorkKey = ''
+    const result = await runGroupTask({
+      workflow,
+      ledger,
+      deps: {
+        rooms: client,
+        onWorkKey: (workKey) => seen.push(workKey),
+        record: (taskRun) => { if (firstRecordWorkKey === '') firstRecordWorkKey = taskRun.workKey },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100
+      }
+    })
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toBe(result.workKey)
+    expect(firstRecordWorkKey).toBe(seen[0])
+  })
+})
+
 describe('结算判据归业务（2026-12-13 真机：审→打回→改→再审）', () => {
   /** 业务判据：末棒（第二人）给出「结论：发」才算结算；听到「打回/改」就是没结算。 */
   const settlementLedger: GroupTaskLedger = {

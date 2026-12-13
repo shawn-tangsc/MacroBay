@@ -50,6 +50,31 @@ export const GENERATE_POST_ACCEPTED = '已受理：这一帖按巳蛇那条标�
 export const GENERATE_POST_DUPLICATE = '这一条已经在生成了，不重复开单。'
 export const GENERATE_POST_NOT_WIRED = '生成帖子未接线（宿主房间客户端未注册）。'
 
+/**
+ * 票据 → 单号（2026-12-13 用户：祖师爷要能查「这单怎么样了」）。
+ * 只放内存：受理时记下，跑完仍在（供读者事后问一句）；进程重启就没了——那时如实回「查不到」。
+ */
+const tickets = new Map<string, string>()
+
+export function rememberPostTicket(ticket: string, workKey: string): void {
+  tickets.set(ticket.trim(), workKey)
+}
+
+export function postWorkKeyOfTicket(ticket: string): string | undefined {
+  return tickets.get(ticket.trim())
+}
+
+/** 没给票据时查最近一单：这一线同一时刻只会有一单（受理即去重）。 */
+export function latestPostWorkKey(): string | undefined {
+  const last = [...tickets.values()].at(-1)
+  return last
+}
+
+/** 用例用：清空。 */
+export function forgetPostTicketsForTest(): void {
+  tickets.clear()
+}
+
 export type GeneratePostToolDeps = Readonly<{
   log?: LogFn
   /** 用例注入：默认读生产注册位（殿按钮同一个）。 */
@@ -147,7 +172,13 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
 
       // ② 受理即返回：origin 在这一刻记（频道回合还开着，事后反查必然拿不准）。
       remember(requestKey)
-      const request: PostGenerationRequest = { title: material.title, body: material.body }
+      const ticket = `p-${String(now())}-${Math.random().toString(36).slice(2, 6)}`
+      const request: PostGenerationRequest = {
+        title: material.title,
+        body: material.body,
+        // 单号在建第一条记录之前交出来——读者问「好了吗」时进度口按它查。
+        onStart: (workKey) => { rememberPostTicket(ticket, workKey) }
+      }
       void (async () => {
         try {
           const result = await runner(request)
@@ -164,7 +195,8 @@ export function createGeneratePostTool(deps: GeneratePostToolDeps = {}): McpServ
       log?.('generate-post-tool-accepted', { room: 'pending' })
       return {
         content: [{ type: 'text' as const, text: GENERATE_POST_ACCEPTED }],
-        structuredContent: { accepted: true }
+        // 票据只给模型（内部编号不上屏）；读者问「好了吗」时用它查进度，也可以不传、按最近一单查。
+        structuredContent: { accepted: true, ticket }
       }
     }
   }
