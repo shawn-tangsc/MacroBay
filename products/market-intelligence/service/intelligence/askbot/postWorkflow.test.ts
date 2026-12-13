@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest'
 
 import { agentRoles, writerRoles } from '../../../contracts/agentRoles'
 import { createPublishBoardStore } from '../store/publishBoardStore'
+import { POST_GROUP_CREATE_TIMEOUT_MS, POST_QUESTION_TIMEOUT_MS } from './postWorkflowTimeouts'
+import { LONG_QUESTION_STEPS } from './postWorkflow'
+import { OUTLINE_TIMEOUT_MS } from './postParallelBaton'
+import { postTimeoutSentence } from './postWorkflowRecord'
 import { createWorkLogStore } from '../store/workLogStore'
 import {
   GATE_STYLE_QUESTION, createPostWorkflow, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState
@@ -1475,6 +1479,56 @@ describe('单号可读化（2026-12-12：人看 4 位短号，机器用完整 re
     expect(once).toBe(twice)
     expect(once).toMatch(/^#[0-9A-HJ-NP-Z]{4}$/u)
     expect(shortOrderId('post-other-20261212')).not.toBe(once)
+  })
+})
+
+describe('初判超时（2026-12-13 真机：45 秒把巳蛇掐掉，ms=45004）', () => {
+  it('长问用 120 秒那一档：初判与审稿；建群 90 秒、其余 45 秒都不变', () => {
+    // 档位只在一处定义：LONG_QUESTION_STEPS。
+    expect([...LONG_QUESTION_STEPS].sort()).toEqual(['初判+版面', '审稿'])
+    // 长问那一档复用大纲那一问的 120 秒，不新加常量。
+    expect(OUTLINE_TIMEOUT_MS).toBe(120_000)
+    expect(POST_QUESTION_TIMEOUT_MS).toBe(45_000)
+    expect(POST_GROUP_CREATE_TIMEOUT_MS).toBe(90_000)
+  })
+
+  it('它上一轮还在跑（inFlightTurns>0）就先等，不在它忙的时候硬发', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1, questionTimeoutMs: 1 })
+    const { ctx, asked, logged } = context(['能：快讯'], { inFlightTurns: () => 1 })
+    await workflow(ctx as never)
+    // 一直忙：一次都不发问，并留下 wait-busy 的证据。
+    expect(asked).toHaveLength(0)
+    expect(logged.some((entry) => entry.fields.step === 'wait-busy')).toBe(true)
+  })
+
+  it('初判超时后同一问再问一次（只一次），仍超时才判失败', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1, questionTimeoutMs: 1 })
+    // 一问就不回：模拟「排在上一轮后面、等不到」。
+    const { ctx, asked, reported, logged } = context([], {
+      ask: async (text: string) => { asked.push(text); return new Promise<string>(() => undefined) }
+    })
+    await workflow(ctx as never)
+    // 重问一次：两次问句一模一样，且日志里留了 -retry 这一行。
+    expect(asked).toHaveLength(2)
+    expect(logged.some((entry) => entry.fields.step === '初判+版面-retry')).toBe(true)
+    expect(reported).toHaveLength(1)
+  })
+
+  it('超时那句话写清「问了谁、等了多久、没回」，不出现「已受理」这种以为送到了的词', () => {
+    const silent = postTimeoutSentence({ step: '初判+版面', target: '巳蛇 · 新闻编辑部', waitedMs: 120_000 })
+    expect(silent).toContain('巳蛇 · 新闻编辑部')
+    expect(silent).toContain('120 秒')
+    expect(silent).toContain('没回初判')
+    expect(silent).not.toContain('已受理')
+    // 另一种：它在跑上一轮 —— 必须分开说，不许合成「没回」。
+    const busy = postTimeoutSentence({ step: '初判+版面', target: '巳蛇 · 新闻编辑部', waitedMs: 120_000, busy: true })
+    expect(busy).toContain('正在跑上一轮')
+    expect(busy).not.toContain('没回初判')
+    expect(busy).not.toContain('已受理')
   })
 })
 

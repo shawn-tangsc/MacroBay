@@ -317,3 +317,18 @@ export function appendAskBotRecord(input: Readonly<{
     })
   }
 }
+
+/**
+ * 超时那一句人话（2026-12-13 真机：读者只看到沉默，或者一句「已受理」以为送达了）。
+ *
+ * 三样必须写清：**问了谁、等了多久、没回**。不许出现「已受理／递进去了」这类让人以为送到了的词。
+ */
+export function postTimeoutSentence(input: Readonly<{ step: string; target: string; waitedMs: number; busy?: boolean }>): string {
+  const seconds = Math.max(1, Math.round(input.waitedMs / 1000))
+  const stepName = input.step === '初判+版面' ? '初判' : input.step
+  // 两件事不许合成一句：**它在跑上一轮** ≠ **问到了它没答**。
+  if (input.busy === true) {
+    return `${input.target} 正在跑上一轮，等了 ${seconds} 秒还没轮到这次${stepName}，这一单先停在这里（等它空出来再问，或让我重试）`
+  }
+  return `${input.target} ${seconds} 秒内没回${stepName}，这一单先停在这里（可以让我重试）`
+}

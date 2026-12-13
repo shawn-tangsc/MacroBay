@@ -37,6 +37,11 @@ export type AskBotWorkflowContext = Readonly<{
    */
   readGroupTail?: GroupReader['readTail']
   /**
+   * 目标 bot 那一刻有多少在飞的回合（2026-12-13 真机：inFlightTurns:1，新问排在后面 45 秒等不到）。
+   * 工作流拿它决定「先等它空出来再问」，而不是硬发再判超时。
+   */
+  inFlightTurns?: () => number
+  /**
    * 投到发起这次调用的那条频道会话；`part` 默认 `deliverable`，产品要发署名就传别的 part。
    * 每条 part 各自幂等（turnId = `askbot:<requestKey>:<part>`）。
    *

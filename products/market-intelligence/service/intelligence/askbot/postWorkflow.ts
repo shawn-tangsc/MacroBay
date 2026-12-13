@@ -20,6 +20,14 @@ import type { WorkLogStore } from '../store/workLogStore'
  * 巳蛇发帖台（§13.3）：初判 → 建群＋公告＋开场 → 等群里交定稿 → 投递 → 解散。
  * 群里能自己写完（约 4 分钟），工作流只判能不能写、建群、等定稿、投出去、收尾；驳回零投递，超长照发，重放不新增，正文无署名。
  */
+/**
+ * 哪一问用哪一档超时（2026-12-13 真机：初判 45 秒把巳蛇掐掉，ms=45004，整条链断）。
+ *
+ * **定义只此一处**，不许散落：长问（要读素材再判断）＝ 120 秒（与大纲那一问同一档，
+ * 复用 `OUTLINE_TIMEOUT_MS`，不新加常量）；其余要一句回执的问仍是 45 秒；建群 90 秒在 groupCreate 那一处。
+ */
+export const LONG_QUESTION_STEPS: ReadonlySet<string> = new Set(['初判+版面', '审稿'])
+
 export const POST_FAILURE_CODES = ['incomplete', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
 export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
 
@@ -40,7 +48,7 @@ export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
 import {
   appendAskBotRecord, postFailureSentence, postFailureSummary, postHalfDoneSummary, postObjectOf,
-  postReceivedSummary, postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, withReceivedPrefix,
+  postReceivedSummary, postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, postTimeoutSentence, withReceivedPrefix,
   type AskBotRecordInput
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
@@ -162,6 +170,9 @@ export function createPostWorkflow(input: Readonly<{
 
     const totalBudgetMs = input.totalBudgetMs ?? POST_TOTAL_BUDGET_MS
     const questionTimeoutMs = input.questionTimeoutMs ?? POST_QUESTION_TIMEOUT_MS
+    /** 同一处决定这一问等多久：长问 120 秒，其余用调用方给的（默认 45 秒）。 */
+    const questionTimeoutFor = (step: string): number =>
+      LONG_QUESTION_STEPS.has(step) ? (input.questionTimeoutMs ?? OUTLINE_TIMEOUT_MS) : questionTimeoutMs
     const pollIntervalMs = input.pollIntervalMs ?? DRAFT_POLL_INTERVAL_MS
     const pollMaxAttempts = input.pollMaxAttempts ?? DRAFT_POLL_MAX_ATTEMPTS
     const quotaWaitMs = input.quotaWaitMs ?? 60_000
@@ -255,6 +266,27 @@ export function createPostWorkflow(input: Readonly<{
     }
     const overBudget = (): boolean => clock() - startedAt > POST_TOTAL_BUDGET_MS
 
+    /**
+     * 目标 bot 上一轮还在跑时**先等它空出来**再到点（2026-12-13 真机：inFlightTurns:1，新问排队 45 秒等不到）。
+     *
+     * 返回 'busy' 表示等到预算用完它还在跑——这时必须说清是「在跑上一轮、这段没轮到它」，
+     * 不许说成「问到了没答」，更不许说「已受理」。
+     */
+    async function waitUntilIdle(budgetMs: number): Promise<'idle' | 'busy'> {
+      const current = context.inFlightTurns
+      if (current === undefined) return 'idle'
+      if ((current() ?? 0) <= 0) return 'idle'
+      log('ask-bot-post-step', { requestKey: context.requestKey, step: 'wait-busy', chars: 0, outcome: 'busy', ms: 0 })
+      // 等的是**真实时间**（setTimeout），所以用 Date.now：注入的 clock 在用例里是冻结的，
+      // 用它算截止点会永远等下去（上一个版本就这么把用例卡死了）。
+      const deadlineAt = Date.now() + budgetMs
+      while (Date.now() < deadlineAt) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(2_000, Math.max(1, deadlineAt - Date.now()))))
+        if ((current() ?? 0) <= 0) return 'idle'
+      }
+      return (current() ?? 0) <= 0 ? 'idle' : 'busy'
+    }
+
     async function ask(step: string, question: string): Promise<string | undefined> {
       lastStep = step
       if (overBudget()) {
@@ -263,11 +295,26 @@ export function createPostWorkflow(input: Readonly<{
         return undefined
       }
       if (finished) return undefined
+      // 2026-12-13 真机：初判只有 45 秒，巳蛇还在读素材就被掐掉（ms=45004），整条链断。
+      // 长问（要读素材再判断）用 120 秒那一档；其余要一句回执的仍 45 秒；建群 90 秒在 groupCreate 那一处。
+      const waitedMs = questionTimeoutFor(step)
       const begin = clock()
-      const raced = await withQuestionDeadline(askWithStatus(question), questionTimeoutMs)
+      // ① 它上一轮还在跑就先等：**不许硬发再判超时**（真机 inFlightTurns:1，45 秒等不到就断了）。
+      const busyFor = await waitUntilIdle(waitedMs)
+      if (busyFor === 'busy') {
+        logStep(step, question.length, 'busy-timeout', clock() - begin)
+        await report('timeout', postTimeoutSentence({ step, target: context.botName, waitedMs: clock() - begin, busy: true }))
+        return undefined
+      }
+      let raced = await withQuestionDeadline(askWithStatus(question), waitedMs)
+      if (!raced.ok && LONG_QUESTION_STEPS.has(step)) {
+        // ② 长问超时**自己再问一次（只一次，不循环）**，仍超时才算失败。
+        log('ask-bot-post-step', { requestKey: context.requestKey, step: `${step}-retry`, chars: question.length, outcome: 'timeout', ms: clock() - begin })
+        raced = await withQuestionDeadline(askWithStatus(question), waitedMs)
+      }
       if (!raced.ok) {
         logStep(step, question.length, 'timeout', clock() - begin)
-        await report('timeout', postFailureSentence({ step, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
+        await report('timeout', postTimeoutSentence({ step, target: context.botName, waitedMs: clock() - begin }))
         return undefined
       }
       const result = raced.value

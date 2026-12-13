@@ -307,6 +307,9 @@ export function createAskBot(deps: {
         onQuotaWait: (fields) => { deps.log?.('quota-wait', { requestKey: key, ...fields }) }
       }),
       ...(deps.readGroupTail === undefined ? {} : { readGroupTail: deps.readGroupTail }),
+      // 2026-12-13 真机：目标 bot 上一轮还在跑（inFlightTurns:1），新问排在后面 45 秒等不到就判超时。
+      // 工作流拿到这个数就能「先等它空出来再问」，而不是硬发再判超时。
+      ...(deps.inFlightTurnCount === undefined ? {} : { inFlightTurns: deps.inFlightTurnCount }),
       deliver: async (text, part = 'deliverable', source) => {
         if (deps.deliverAsync === undefined) return { ok: false as const, code: 'deliver-unavailable' }
         if (deliveredPartKeys.has(part)) { traceAskBotDeliver(deps.log, { requestKey: key, part, code: 'deliver-duplicate' }); return { ok: false as const, code: 'deliver-duplicate' } }
