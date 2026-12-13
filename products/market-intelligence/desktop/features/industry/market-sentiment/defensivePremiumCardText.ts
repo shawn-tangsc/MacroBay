@@ -39,7 +39,7 @@ export type DefensivePremiumCardText = {
   /** 叠线的图例与限定句（用户 2026-12-13）：图例必须带绝对值与「截至」，限定句只此一句。 */
   volatility: { legendFearGreed: string; legendVix: string; note: string; chartAria: string; baselineLine: string; cardLine: string }
   /** DVOL 那一条（用户 2026-12-13）：BTC/ETH 各带自己的时点，三种「没数」三句话。 */
-  dvol: { label: string; eth: string; asOf: string; withDay: string; empty: string; unavailable: string; notConnected: string }
+  dvol: { label: string; eth: string; asOf: string; withDay: string; unavailable: string }
   stale: { pill: string; stopsAt: string }
   action: { refresh: string; enable: string; viewSource: string }
   loading: string
@@ -76,7 +76,7 @@ type Source = {
   /** 叠线的图例与限定句（用户 2026-12-13）：图例必须带绝对值与「截至」，限定句只此一句。 */
   volatility: { legendFearGreed: string; legendVix: string; note: string; chartAria: string; baselineLine: string; cardLine: string }
   /** DVOL 那一条（用户 2026-12-13）：BTC/ETH 各带自己的时点，三种「没数」三句话。 */
-  dvol: { label: string; eth: string; asOf: string; withDay: string; empty: string; unavailable: string; notConnected: string }
+  dvol: { label: string; eth: string; asOf: string; withDay: string; unavailable: string }
     action: { refresh: string; enable: string; viewSource: string }
   }
   /** 格里的「截至」与档位名只该有一份。 */

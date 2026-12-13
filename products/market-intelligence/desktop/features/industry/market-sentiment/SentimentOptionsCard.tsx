@@ -30,27 +30,54 @@ import './defensivePremiumDvol.css'
 const TEXT_PREFIX = 'pages.intelligence.portal.dashboard.defensivePremium'
 
 /**
- * DVOL 那一条的句子（用户 2026-12-13）：BTC/ETH 各读各的、各带自己的时点。
- * 两边同一天就共用一个「截至」；日期不同就各自带——绝不拿一个日期盖住两条读数。
- * 三种「没数」三句话：未接（整行）/ 没有读数 / 暂时读不到；不写 0。
+ * DVOL 那一条的句子（用户与 Chief 2026-12-13 收口后的口径）：BTC/ETH 各读各的、各带自己的时点。
+ *
+ * 四态**只有一种出字**：
+ * - `not-connected`（我们还没接）→ 整行不画。这是我们自己的进度词，不上读者屏（21af）。
+ * - `empty`（确实没有读数）→ 整行不画；不写「暂无读数」、不写 0、不留空占位。
+ * - `available` → 值 + 该端的日期；两端同一天才共用一个「截至」，否则各自带。
+ * - `unavailable`（读不到）→ 两端都读不到时只写一句「DVOL · 暂时读不到」，原因码不进这一行
+ *   （放卡级 ⓘ / 详情）。一端有值一端读不到：只画有值那端，读了半天那一端照实写。
+ *
+ * 「没有」与「拿不到」必须分开（用户口径）：所以 empty 是**不画**，unavailable 是**写一句**。
+ *
+ * 返回两段而不是一句话：**时刻必须自己是一段**（`<span>` + nowrap）。用户 2026-12-13 的截图里
+ * 「截至」被折成「截」「至」两行，就是因为整行一句话、又允许任意断行。
  */
-function dvolRowText(section: DvolCardSection, text: DefensivePremiumCardText): string {
-  if (section.state === 'not-connected') return text.dvol.notConnected
-  const readings = [section.btc, section.eth]
+function dvolRowParts(
+  section: DvolCardSection,
+  text: DefensivePremiumCardText
+): Readonly<{ readings: string; asOf?: string }> | undefined {
+  if (section.state === 'not-connected') return undefined
+  const readings = [section.btc, section.eth] as const
+  const labels = [text.dvol.label, text.dvol.eth] as const
   const available = readings.filter((reading): reading is Extract<DvolReadingView, { state: 'available' }> => reading.state === 'available')
+  if (available.length === 0) {
+    // 一条真读数都没有：全都「读不到」才写一句；全都「没有」就整行不画。
+    return readings.some(reading => reading.state === 'unavailable')
+      ? { readings: `${text.dvol.label} · ${text.dvol.unavailable}` }
+      : undefined
+  }
+  // 两端都有值且同一天 → 共用一个「截至」；其余情况每端带自己的日期。
   const sharedDay = available.length === readings.length && available.every(reading => reading.day === available[0]!.day)
     ? available[0]!.day
     : undefined
-  const segment = (label: string, reading: DvolReadingView): string => {
-    if (reading.state !== 'available') {
-      return `${label} ${reading.state === 'empty' ? text.dvol.empty : text.dvol.unavailable}`
+  const segments: string[] = []
+  for (const [index, reading] of readings.entries()) {
+    const label = labels[index]!
+    if (reading.state === 'available') {
+      segments.push(sharedDay === undefined
+        ? fillLabelParams(text.dvol.withDay, { label, value: reading.value.toFixed(1), date: reading.day })
+        : `${label} ${reading.value.toFixed(1)}`)
+    } else if (reading.state === 'unavailable') {
+      segments.push(`${label} ${text.dvol.unavailable}`)
     }
-    return sharedDay === undefined
-      ? fillLabelParams(text.dvol.withDay, { label, value: reading.value.toFixed(1), date: reading.day })
-      : `${label} ${reading.value.toFixed(1)}`
+    // empty：这一端不画。
   }
-  const body = `${segment(text.dvol.label, section.btc)} / ${segment(text.dvol.eth, section.eth)}`
-  return sharedDay === undefined ? body : `${body} · ${fillLabelParams(text.dvol.asOf, { date: sharedDay })}`
+  const body = segments.join(' / ')
+  return sharedDay === undefined
+    ? { readings: body }
+    : { readings: body, asOf: fillLabelParams(text.dvol.asOf, { date: sharedDay }) }
 }
 
 /** 涨跌幅的一位小数写法：正数带 +，负数用减号；数据算出来是多少就写多少，不四舍五入成整数。 */
@@ -115,6 +142,7 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
     : undefined
   /** DVOL 那一条：整卡可读时才画；偏斜那半自己没数也照画（两条腿互相独立）。 */
   const dvol = result?.dvol
+  const dvolParts = dvol === undefined ? undefined : dvolRowParts(dvol, text)
 
   return <section className="mi-defensive-premium" aria-labelledby={TITLE_ID} data-testid="defensive-premium-card">
     {/* 头栏四样（用户 2026-11-24）：卡名、卡级 ⓘ、窗口、一颗卡级动作，24 高一整条。
@@ -284,19 +312,24 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
                     : null}
                 </span>
                 : null}
-              {/* DVOL 另起一行（用户 2026-12-13 拍定 B）：与 VIX 分开摆、各带自己的时点，
-                  不共轴、不共色阶、不出涨跌箭头。缺了就写占位，不塌、不写 0。 */}
-              {dvol === undefined ? null : <p className="mi-defensive-premium__dvol" data-dvol-state={dvol.state}>
-                {dvolRowText(dvol, text)}
-              </p>}
             </div>
+            {/* DVOL 是**这一格自己的下一行**（用户 2026-12-13 截图：塞进 col-foot 的 flex 行里被挤成两行、
+                「截至」还被拆开）。它不放进 col-foot、不与偏斜读数用「·」串句：独立行、独立标签、独立时刻。
+                没接 / 确实没有 → 整行不画；读不到 → 一句「暂时读不到」。 */}
+            {dvolParts === undefined ? null : <p className="mi-defensive-premium__dvol" data-dvol-state={dvol?.state}>
+              <span className="mi-defensive-premium__dvol-readings">{dvolParts.readings}</span>
+              {dvolParts.asOf === undefined
+                ? null
+                : <span className="mi-defensive-premium__dvol-asof">{dvolParts.asOf}</span>}
+            </p>}
           </div>
         </>}
 
     {/* 结论行按需显示（用户 2026-12-01）：方向判得出来时整块不渲染——连上面那条分隔线与上距
-        一起没有，卡高 214；只有偏斜有读数却判不出方向时才出现，卡高 247。
-        2026-12-13 又加了一行 DVOL（偏斜读数行下另起一行，一直在，缺了写占位）：两档各 +22，
-        214 → 236、247 → 269；界面设计把这档登记进规范。
+        一起没有；只有偏斜有读数却判不出方向时才出现。
+        **卡高不写死**（界面设计 2026-12-13 纠正）：高度由内容决定 = 头栏 + 三列（图 194 + 名字行）
+        + 有读数时的 DVOL 行（11/1.5，一行 16.5）+ 需要时的结论行；具体数字以真机量为准，
+        此前「唯一允许的两档高度 214 / 247」的说法在这一版作废。
         所以加载中也不放 `&nbsp;` 占位：那块的唯一作用就是「换态时卡底不跳」，与本条直接冲突。
         卡上没有来源行——来源身份在卡头 ⓘ 与两格的格名上说，定稿 219 的组成里也没有那一行。 */}
     {/* 叠线的图例与限定句（用户 2026-12-13）：VIX 缺 / 读不到时整块不画，不留空框。

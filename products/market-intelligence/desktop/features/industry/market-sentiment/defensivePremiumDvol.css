@@ -1,12 +1,37 @@
-/* DVOL 那一条（用户 2026-12-13 拍定 B）：偏斜读数行下面另起一行。
-   字号/行高走 meta 档，与上面那行读数同一把尺子；数字用等宽数字，换数时不跳。
-   颜色只用卡片已有的语义 token——DVOL 不另配色阶（不出现 VIX/DVOL 谁高谁低的暗示）。 */
+/* DVOL 那一条（用户 2026-12-13 截图后重做结构）：它是**偏斜格自己的下一行**，不是 col-foot 的 flex 子项。
+   - 挂在列的**第 3 行**（`grid-template-rows: 图 / 名字行 / minmax(0,1fr)` 的弹性行），
+     `align-self: start` 让它贴在这行顶部，与名字行之间不额外加间距（卡根 row-gap 管卡与卡、
+     列内没有 row-gap，间距由名字行 22 高自带的行盒空白给）。
+   - 本行 `margin: 0`：多一层 margin 就是「一层一层叠边距」。
+   - 字号/行高走 meta 档（11/1.5）；读数 500 用正文色，时刻 muted 并推到行末。
+   - **时刻自己是一段**（`white-space: nowrap`），整行不设任意断行：用户截图里「截至」被折成
+     「截」「至」，就是整行一句话 + `overflow-wrap: anywhere` 的后果，这两条都不许再出现。 */
 .mi-defensive-premium__dvol {
-  margin: 4px 0 0;
-  color: var(--mi-dashboard-muted);
+  grid-row: 3;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0;
+  min-width: 0;
+  color: var(--mi-dashboard-text);
   font-size: var(--font-meta);
   line-height: var(--line-meta);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  /* 窄处整行折行，不截字：三项都在，读不全比折行更糟。 */
-  overflow-wrap: anywhere;
+}
+
+/* 读数那一段可以收窄（窄档先挤它），但不许把数字拆断。 */
+.mi-defensive-premium__dvol-readings {
+  min-width: 0;
+  overflow-wrap: normal;
+}
+
+/* 时刻：行末，各自一段，永不折行。左边留 8 的呼吸——两个部分挨在一起就是「一个读数两个尺子」。 */
+.mi-defensive-premium__dvol-asof {
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+  color: var(--mi-dashboard-muted);
+  font-weight: 400;
+  white-space: nowrap;
 }

@@ -1146,9 +1146,7 @@ mi: miText['zh-CN'],
                 eth: 'ETH',
                 asOf: '截至 {date}',
                 withDay: '{label} {value}（{date}）',
-                empty: '暂无读数',
-                unavailable: '暂时读不到',
-                notConnected: 'DVOL 未接'
+                unavailable: '暂时读不到'
               },
               stale: { pill: '偏旧', stopsAt: '数据停在 {date}' },
               action: { refresh: '刷新', enable: '去启用', viewSource: '查看来源' },
@@ -3550,9 +3548,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 eth: 'ETH',
                 asOf: 'through {date}',
                 withDay: '{label} {value} ({date})',
-                empty: 'No reading',
-                unavailable: 'Temporarily unreadable',
-                notConnected: 'DVOL not connected'
+                unavailable: 'Temporarily unreadable'
               },
               stale: { pill: 'Stale', stopsAt: 'Data stops at {date}' },
               action: { refresh: 'Refresh', enable: 'Turn on', viewSource: 'View source' },
