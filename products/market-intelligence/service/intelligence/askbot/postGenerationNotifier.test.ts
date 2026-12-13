@@ -77,16 +77,35 @@ describe('生成帖子：推手机', () => {
     expect(request.rendered).toBeUndefined()
   })
 
-  it('失败：正文写卡在谁（第几棒），不出现内部标识', () => {
+  it('失败：有业务给的那句就只用它，同一句不许出现两遍', () => {
+    const request = postGenerationNotificationOf({
+      run: runOf({ ok: false, steps: [], detail: '卡在点名：白鳞 · 选题 一直没开口（180 秒 × 3 次，还差 3 棒）', stuckAt: { who: '白鳞 · 选题', step: '第 1 棒' } }),
+      material,
+      at: '2026-12-13T02:04:00.000Z',
+      delivered: false,
+      failureDetail: '卡在 白鳞 · 选题（第 1 棒：没交选题判断）'
+    })
+    const body = String(request.bodyParams!.body)
+    expect(body).toBe('卡在 白鳞 · 选题（第 1 棒：没交选题判断）')
+    // 红证：旧实现会拼成「卡在 白鳞 · 选题 (第 1 棒) · 卡在 白鳞 · 选题（第 1 棒：没交选题判断）」。
+    expect(body.match(/卡在 白鳞/gu)).toHaveLength(1)
+    expect(body).not.toContain('(第 1 棒) · 卡在')
+    // 运行时的过程长句不进手机。
+    expect(body).not.toContain('一直没开口')
+    expect(body).not.toContain('180 秒')
+  })
+
+  it('失败：没有业务那句时，用 stuckAt 拼一句，不重复', () => {
     const request = postGenerationNotificationOf({
       run: runOf({ ok: false, steps: [], detail: '卡在交接：青鳞 · 快讯 一直没开口', stuckAt: { who: '青鳞 · 快讯', step: '第 2 棒' } }),
       material,
-      at: '2026-12-13T02:04:00.000Z'
+      at: '2026-12-13T02:04:00.000Z',
+      delivered: false
     })
     const body = String(request.bodyParams!.body)
-    expect(body).toContain('卡在 青鳞 · 快讯（第 2 棒）')
+    expect(body).toBe('卡在 青鳞 · 快讯（第 2 棒）')
+    expect(body.match(/卡在/gu)).toHaveLength(1)
     expect(body).not.toContain('news-abc-123')
-    expect(request.rendered).toBeUndefined()
   })
 
   it('纯文本清洗：井号标题、加粗、分隔线、引用都被去掉', () => {

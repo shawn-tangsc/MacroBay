@@ -64,9 +64,14 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
 }> = { delivered: run.ok }): string {
   // ①：只推帖子本身——不再追加「审稿：…」（用户 2026-12-13 定；看细节去应用里看）。
   if (input.delivered) return draftOf(run)
-  const stuck = run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
-  const detail = plainPhoneText(input.failureDetail ?? run.detail)
-  return [stuck, detail].filter((part, index, all) => part !== '' && all.indexOf(part) === index).join(' · ')
+  /**
+   * 失败只给**一句**卡点（2026-12-13 真机：同一句写了两遍——`卡在 白鳞 · 选题 (第 1 棒) · 卡在 白鳞 · 选题（第 1 棒：没交选题判断）`）。
+   * 有业务给的 failureDetail 就只用它（它带「为什么」，如「没交选题判断」）；
+   * 没有才用 stuckAt 拼一句。运行时的过程长句（「一直没开口（180 秒 × 3 次…）」）不进手机。
+   */
+  const business = plainPhoneText(input.failureDetail ?? '')
+  if (business !== '') return business
+  return run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
 }
 
 export function postGenerationNotificationOf(input: Readonly<{
