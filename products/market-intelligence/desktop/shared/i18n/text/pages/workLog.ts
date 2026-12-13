@@ -257,7 +257,7 @@ export const workLogText = {
         },
         products: { review: '审稿', reviewRound: '审稿意见与改稿轮次', oncePassed: '一次过', roundN: '第 {n} 轮', premise: '初判', choice: '选观点', reviewOriginal: '审稿', passed: '过', rejected: '不过', quotes: '引用原文' },
         collab: { group: '群', members: '成员', handover: '交接' },
-        deliver: { channel: '频道', at: '时刻', idem: '幂等键', retry: '重发次数', messageId: '外部消息 id', phoneChannel: '手机（测试链路）', elapsed: '用时' },
+        deliver: { channel: '频道', at: '时刻', idem: '幂等键', retry: '重发次数', messageId: '外部消息 id', phoneChannel: '手机（测试链路）', channelPhone: '手机', elapsed: '用时' },
         unit: { seconds: '{count} 秒' },
         fail: { code: '原因码', group: '群', step: '最后一步', last: '最后一句', stepUnknown: '未知步骤' }
       },
@@ -544,7 +544,7 @@ export const workLogText = {
         },
         products: { review: 'Review', reviewRound: 'Review rounds', oncePassed: 'Passed first time', roundN: 'Round {n}', premise: 'First read', choice: 'Choice', reviewOriginal: 'Review text', passed: 'passed', rejected: 'rejected', quotes: 'Original texts' },
         collab: { group: 'Group', members: 'Members', handover: 'Handover' },
-        deliver: { channel: 'Channel', at: 'At', idem: 'Idempotency key', retry: 'Retries', messageId: 'External message id', phoneChannel: 'Phone (test line)', elapsed: 'Duration' },
+        deliver: { channel: 'Channel', at: 'At', idem: 'Idempotency key', retry: 'Retries', messageId: 'External message id', phoneChannel: 'Phone (test line)', channelPhone: 'Phone', elapsed: 'Duration' },
         unit: { seconds: '{count}s' },
         fail: { code: 'Reason code', group: 'Group', step: 'Last step', last: 'Last line', stepUnknown: 'Unknown step' }
       },

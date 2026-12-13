@@ -65,6 +65,7 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   [POST_RUN_TEXT.send.none]: '未投递',
   [POST_RUN_TEXT.products.reviewRound]: '审稿意见与改稿轮次',
   [POST_RUN_TEXT.deliver.phoneChannel]: '手机（测试链路）',
+  [POST_RUN_TEXT.deliver.channelPhone]: '手机',
   [POST_RUN_TEXT.deliver.elapsed]: '用时',
   [POST_RUN_TEXT.unit.seconds]: '{count} 秒',
   // 2026-12-14 十一棒定稿规格新增的键（③④⑥⑦＋提示词）。
@@ -787,5 +788,41 @@ describe('界面设计复签四条（2026-12-14，98b78992a 不签）', () => {
     const failText = groupText('失败四件')
     expect(failText).toContain('未知步骤')
     expect(failText).not.toContain('preparing')
+  })
+})
+
+describe('投递契约形状（2026-12-14 bfdfa5647）：{state, channel, at}', () => {
+  const base = {
+    kind: 'post-generation', schema: 2,
+    post: { title: '某帖标题', body: '正文第一段。' },
+    ok: true, detail: '通过', seconds: 9
+  }
+  const rowValue = (label: string): string => {
+    const row = [...document.body.querySelectorAll('.post-run__kv')].find((node) => node.querySelector('.post-run__k')?.textContent === label)
+    return row?.querySelector('.post-run__v')?.textContent ?? ''
+  }
+
+  it('渠道读稳定 key phone 翻成「手机」，不再写「手机（测试链路）」', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base, delivery: { state: 'sent', channel: 'phone', at: '2026-12-13T10:44:00.000Z' } }))
+    expect(rowValue('渠道')).toBe('手机')
+    expect(rowValue('手机')).toBe('已送达')
+    expect(document.body.textContent ?? '').not.toContain('手机（测试链路）')
+  })
+
+  it('没有投递记录：渠道、时刻、手机三行都「未记录」，不画已送达', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base }))
+    expect(rowValue('渠道')).toBe('未记录')
+    expect(rowValue('时刻')).toBe('未记录')
+    expect(rowValue('手机')).toBe('未记录')
+    expect(document.body.textContent ?? '').not.toContain('已送达')
+  })
+
+  it('失败单：状态与原因分开读（state=failed、reason 原样）', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ ...base, delivery: { state: 'failed', channel: 'phone', reason: 'channel-down', at: null } }, 'failed'))
+    expect(rowValue('手机')).toBe('未送达（channel-down）')
+    expect(rowValue('时刻')).toBe('未记录')
   })
 })

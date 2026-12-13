@@ -183,6 +183,8 @@ export const POST_RUN_TEXT = Object.freeze({
   deliver: Object.freeze({
     channel: `${BASE}.deliver.channel`,
     phoneChannel: `${BASE}.deliver.phoneChannel`,
+    /** 投递渠道的稳定 key `phone` 翻成人话（2026-12-14 契约改形状）。 */
+    channelPhone: `${BASE}.deliver.channelPhone`,
     at: `${BASE}.deliver.at`,
     idem: `${BASE}.deliver.idem`,
     retry: `${BASE}.deliver.retry`,

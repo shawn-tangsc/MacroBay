@@ -51,7 +51,8 @@ export type PostGenerationPayload = Readonly<{
   ok?: boolean
   detail?: string
   seconds?: number
-  delivery?: Readonly<{ state?: string; reason?: string; at?: string }>
+  /** 契约（2026-12-14，`bfdfa5647`）：`{state, channel, at}`，渠道是稳定 key（现在只有 `phone`），reason 另存。 */
+  delivery?: Readonly<{ state?: string; channel?: string; reason?: string; at?: string | null }>
   prep?: Readonly<Record<string, string | null>> | null
   outline?: Readonly<Record<string, string | null>> | null
   reviews?: Readonly<{ card?: PostGenerationReview; draft?: PostGenerationReview; title?: PostGenerationReview }> | null
@@ -324,9 +325,9 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
       {/* ⑧ 发布：渠道／时刻／用时／手机状态（失败原因填进手机那一格）。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.deliver} resolveText={resolveText}>
         <div className="post-run__rows">
-          {/* 没有投递记录就不说渠道（没有记录 ≠ 发过），走「未记录」。 */}
-          <Line labelKey={POST_RUN_TEXT.deliver.channel} resolveText={resolveText} value={delivery === undefined ? '' : resolveText(POST_RUN_TEXT.deliver.phoneChannel)} />
-          <Line labelKey={POST_RUN_TEXT.deliver.at} resolveText={resolveText} value={delivery?.at === undefined ? '' : timeOf(textOf(delivery.at))} />
+          {/* 渠道读契约的稳定 key（现在只有 `phone`）并翻成人话；没有投递记录就「未记录」，不许自己编一个渠道。 */}
+          <Line labelKey={POST_RUN_TEXT.deliver.channel} resolveText={resolveText} value={delivery?.channel === 'phone' ? resolveText(POST_RUN_TEXT.deliver.channelPhone) : ''} />
+          <Line labelKey={POST_RUN_TEXT.deliver.at} resolveText={resolveText} value={textOf(delivery?.at) === '' ? '' : timeOf(textOf(delivery?.at))} />
           <Line labelKey={POST_RUN_TEXT.deliver.elapsed} resolveText={resolveText} value={secondsText(payload.seconds)} />
           <Line
             labelKey={POST_RUN_TEXT.statusPhone}

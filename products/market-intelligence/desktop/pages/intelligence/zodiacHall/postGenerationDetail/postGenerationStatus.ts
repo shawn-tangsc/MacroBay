@@ -21,7 +21,8 @@ const textOf = (value: unknown): string => (typeof value === 'string' ? value.tr
 export type StatusPayload = Readonly<{
   detail?: string
   seconds?: number
-  delivery?: Readonly<{ state?: string; reason?: string; at?: string }>
+  /** 契约：`{state, channel, at}`，`at` 可能是 null（没投递记录时整个 delivery 不存在）。 */
+  delivery?: Readonly<{ state?: string; channel?: string; reason?: string; at?: string | null }>
 }>
 
 export function postGenerationStatusSegmentsOf(
