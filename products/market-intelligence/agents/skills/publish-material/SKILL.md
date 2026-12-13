@@ -22,6 +22,8 @@
 | 情绪面 | 寅虎 | `get_daily_pulse`（六行读数里的恐惧贪婪那一行） | 恐惧贪婪读数，带 available／stale／unavailable／source-disabled 状态、窗口、观测时间 |
 | 资金面 | 未羊 | `get_daily_pulse`（资金费率、稳定币、BTC／ETH ETF 净流三行） | 三行读数与各自状态、窗口、观测时间 |
 | 宏观日程／日历 | 丑牛 | `query_macro_calendar` | 日历条目：发布与会议的名称、日期与时刻、还剩多久 |
+| 合约（持仓量／资金费率） | 戌狗 | `get_open_interest_history`；`get_funding_rate_history` | 永续持仓量与资金费率的历史序列（窗口、各时点），用来判断杠杆在加还是在去 |
+| 合约（多空比／爆仓） | 戌狗 | **无此读口（待补）** | 现在取不到多空比与爆仓数据——写成「读不到 多空比／爆仓：无此读口」，**不许拿资金费率顶替，也不许编数** |
 | 政策路径（FOMC） | 辰龙 | `get_policy_path` | 目标区间、会议日期与剩余天数、预测市场定价、SEP 路径、上次票型与反对票 |
 | **传导到哪** | 辰龙 | **无此读口（待补）** —— 现有最近的只有 `get_market_analysis_context`（某事件组某时刻**已冻结的五域事实**，缺失列 `missingDomains`），**它不是传导判断** | 暂时只能取已发布结论里的「成立条件／推翻条件」作参考；**不许自己替辰龙写传导当成他的判断** |
 | 出处 | — | `get_evidence_excerpt` | 某条证据在 asOf 的摘录（按 evidenceRefId／itemId／impactId／clusterId 定位） |
