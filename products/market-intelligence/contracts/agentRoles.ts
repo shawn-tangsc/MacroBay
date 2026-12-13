@@ -374,7 +374,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
      * 只出素材单，不判能不能出、不判过不过、不写正文。
      */
     zodiacKey: 'material-canglin', emoji: '🧾', zh: '苍鳞', en: 'Canglin',
-    agentId: 'publish-material-canglin', color: 'cyan', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '苍鳞 · 素材',
+    agentId: 'publish-material-canglin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '苍鳞 · 素材',
     description: '梳理素材：按《梳理素材》的表用只读工具取各线已落库的结论，必要时上网找原文、链接与发布时间；只出素材单（七项，缺的写清），不判能不能出、不判稿子过不过、不写正文、不判深评。',
     skillIds: ['publish-material-skill-v1', 'capability-map-skill-v1'],
     toolIds: [
