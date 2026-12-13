@@ -48,7 +48,11 @@ export function TaskDetailDrawer(props: Readonly<{
 
   const head = useMemo(() => {
     if (item === undefined) return ''
-    const roleTitle = allAgentRoles.find((role) => role.agentId === item.actorKey)?.title ?? item.actorKey
+    /**
+     * §12.5：角色表里查不到的 actor **不许把内部键当名字**（屏幕与读屏都会露 `zodiac-*`）。
+     * 回落成「未知角色」——和殿 12 格用的是同一个文案键。
+     */
+    const roleTitle = allAgentRoles.find((role) => role.agentId === item.actorKey)?.title ?? resolveText(HALL_TEXT_KEYS.actorUnknown)
     return cardHeadAndSubjectOf({
       actorKey: item.actorKey,
       roleTitle,
@@ -114,6 +118,7 @@ export function TaskDetailDrawer(props: Readonly<{
           onSelect={onClose}
           resolveText={resolveText}
           size="md"
+          variant="solid"
         />
       </header>
       {/* 内容槽：模块注册后在这里渲染；没有注册就什么都不画（不写占位字）。 */}
