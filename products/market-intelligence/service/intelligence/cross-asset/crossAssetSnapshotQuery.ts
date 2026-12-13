@@ -34,14 +34,15 @@ import { sharpMoveLegs, type SharpMoveLeg } from '../signals/marketStateSharpMov
  */
 export function macroLegReadingOf(
   point: Readonly<{ returnPercent: number | null }> | undefined,
-  session: Readonly<{ state: 'open' } | { state: 'closed'; closedAt: string; reopensAt?: string }> | undefined
+  session: Readonly<{ state: 'open' } | { state: 'closed'; closedAt: string; reopensAt: string } | { state: 'unknown' }> | undefined
 ): CrossAssetReadingLegValue {
   if (!point || point.returnPercent === null) return Object.freeze({ state: 'unavailable', reason: 'missing' })
+  /**
+   * 只有场次**明确说关着**才给 `closed`。`unknown`（查不到）与「没有场次数据」都退回旧行为：
+   * 不许把 unknown 当 open（把休市洗成缺数据），也不许当 closed（把真断供洗成休市）。
+   */
   if (session?.state === 'closed') {
-    return Object.freeze({
-      state: 'closed', returnPercent: point.returnPercent, closedAt: session.closedAt,
-      ...(session.reopensAt === undefined ? {} : { reopensAt: session.reopensAt })
-    })
+    return Object.freeze({ state: 'closed', returnPercent: point.returnPercent, atMs: session.closedAt })
   }
   return Object.freeze({ state: 'available', returnPercent: point.returnPercent })
 }
@@ -327,6 +328,8 @@ export function createCrossAssetSnapshotQuery(deps: {
          */
         const legValue = (asset: 'index' | 'btc'): CrossAssetReadingLegValue => {
           const metric = safeCopy.closedReturns[asset]['24h']
+          // 这三条行情腿不接场次（加密 24/7、纳指代理按它的行状态说），所以这里的 metric 仍是
+          // 两态。三态只出现在宏观两条腿上——见下面的 `macroLegReadingOf`。
           return metric.state === 'available' ? { state: 'available', returnPercent: metric.value } : { state: 'unavailable', reason: metric.reason }
         }
         const macroLeg = (proxy: 'dxy' | 'gold'): CrossAssetReadingLegValue =>

@@ -28,7 +28,7 @@ function readingOf(legs: Readonly<Record<'dxy' | 'gold' | 'index' | 'btc', Cross
   })
 }
 
-const closed = (returnPercent: number): CrossAssetReadingLegValue => ({ state: 'closed', returnPercent, closedAt: CLOSED_AT })
+const closed = (returnPercent: number): CrossAssetReadingLegValue => ({ state: 'closed', returnPercent, atMs: CLOSED_AT })
 const up: CrossAssetReadingLegValue = { state: 'available', returnPercent: 3 }
 const down: CrossAssetReadingLegValue = { state: 'available', returnPercent: -3 }
 
@@ -40,7 +40,9 @@ describe('休市腿参与判读：不再是「缺数据」', () => {
     if (reading.state !== 'judged') throw new Error('unreachable')
     expect(reading.scenario).toBe('risk-on')
     // 停盘腿把「停在什么时候」一起带出去：依据里要写「停在周五收盘」，读侧不重算。
-    expect(reading.legs.find(entry => entry.leg === 'dxy')?.closedAt).toBe(CLOSED_AT)
+    expect(reading.legs.find(entry => entry.leg === 'dxy')?.atMs).toBe(CLOSED_AT)
+    // 结构化字段 `closedLegs`（不是 caveat）：停盘腿是哪几条、各停在哪一刻。
+    expect(reading.closedLegs).toEqual([{ leg: 'dxy', atMs: CLOSED_AT }])
   })
 
   it('休市腿不许被映射成 legs-missing（昨天一整天判不出的那一条）', () => {
@@ -60,22 +62,27 @@ describe('休市腿参与判读：不再是「缺数据」', () => {
 
 describe('停盘腿只能确认原档，不许翻档', () => {
   it('同一档：确认', () => {
-    expect(decideRegimeUnderClosedLegs({ previousScenario: 'risk-on', currentScenario: 'risk-on', closedLegs: ['dxy', 'gold'] }))
+    expect(decideRegimeUnderClosedLegs({ previousScenario: 'risk-on', currentScenario: 'risk-on', supportingLegs: ['btc'], closedLegs: ['dxy', 'gold'] }))
       .toEqual({ decision: 'confirmed', scenario: 'risk-on' })
   })
 
-  it('想翻档但有停盘腿：维持原档，并记下是哪几条腿挡住的', () => {
-    expect(decideRegimeUnderClosedLegs({ previousScenario: 'risk-on', currentScenario: 'risk-off', closedLegs: ['dxy', 'gold'] }))
-      .toEqual({ decision: 'held', scenario: 'risk-on', blockedBy: ['dxy', 'gold'] })
+  it('想翻档但非停盘的支持腿不足两条：维持原档，并标出被哪几条停盘腿挡住', () => {
+    // 只有 btc 一条非停盘腿支持新档 → 撑不起换档。
+    expect(decideRegimeUnderClosedLegs({
+      previousScenario: 'risk-on', currentScenario: 'risk-off',
+      supportingLegs: ['btc', 'dxy', 'gold'], closedLegs: ['dxy', 'gold']
+    })).toEqual({ decision: 'held', scenario: 'risk-on', heldByClosedLegs: ['dxy', 'gold'] })
   })
 
-  it('没有停盘腿：正常翻档', () => {
-    expect(decideRegimeUnderClosedLegs({ previousScenario: 'risk-on', currentScenario: 'risk-off', closedLegs: [] }))
-      .toEqual({ decision: 'flipped', scenario: 'risk-off' })
+  it('两条非停盘腿支持新档：正常翻档', () => {
+    expect(decideRegimeUnderClosedLegs({
+      previousScenario: 'risk-on', currentScenario: 'risk-off',
+      supportingLegs: ['btc', 'eth', 'gold'], closedLegs: ['gold']
+    })).toEqual({ decision: 'flipped', scenario: 'risk-off' })
   })
 
   it('没有上一档：第一次就是这一档（没有可确认的原档）', () => {
-    expect(decideRegimeUnderClosedLegs({ currentScenario: 'risk-off', closedLegs: ['gold'] }))
+    expect(decideRegimeUnderClosedLegs({ currentScenario: 'risk-off', supportingLegs: ['btc'], closedLegs: ['gold'] }))
       .toEqual({ decision: 'flipped', scenario: 'risk-off' })
   })
 })
@@ -84,8 +91,11 @@ describe('休市判定只认场次数据，不看数据多旧', () => {
   it('场次说开着，读数再旧也不算休市', () => {
     // 四天前的读数 + 场次说 open：不许因为「旧」就判成休市（那是拿时间差猜）。
     const sessionOf: CrossAssetLegSessionOf = () => ({ state: 'open' })
-    const value = sessionOf('dxy', Date.parse('2026-12-15T00:00:00.000Z'))
-    expect(value?.state).toBe('open')
+    expect(sessionOf('dxy', Date.parse('2026-12-15T00:00:00.000Z')).state).toBe('open')
+  })
+
+  it('场次查不到（unknown）：不许当 open、也不许当 closed，退回旧行为', () => {
+    expect(macroLegReadingOf({ returnPercent: 1 }, { state: 'unknown' })).toEqual({ state: 'available', returnPercent: 1 })
   })
 
   it('场次说关着，才给 closed，并带最后收盘与重开时刻', () => {
@@ -101,10 +111,10 @@ describe('休市判定只认场次数据，不看数据多旧', () => {
 
   it('快照层：休市由场次数据决定，并且优先于「偏旧」', () => {
     // 同一条旧读数：场次说关着 → closed（带最后收盘时刻）；说开着 → 普通可用读数。
-    expect(macroLegReadingOf({ returnPercent: 1 }, { state: 'closed', closedAt: CLOSED_AT }))
-      .toEqual({ state: 'closed', returnPercent: 1, closedAt: CLOSED_AT })
+    expect(macroLegReadingOf({ returnPercent: 1 }, { state: 'closed', closedAt: CLOSED_AT, reopensAt: '2026-12-13T23:00:00.000Z' }))
+      .toEqual({ state: 'closed', returnPercent: 1, atMs: CLOSED_AT })
     expect(macroLegReadingOf({ returnPercent: 1 }, { state: 'open' })).toEqual({ state: 'available', returnPercent: 1 })
     // 真没读数：missing，不是休市。
-    expect(macroLegReadingOf(undefined, { state: 'closed', closedAt: CLOSED_AT })).toEqual({ state: 'unavailable', reason: 'missing' })
+    expect(macroLegReadingOf(undefined, { state: 'closed', closedAt: CLOSED_AT, reopensAt: '2026-12-13T23:00:00.000Z' })).toEqual({ state: 'unavailable', reason: 'missing' })
   })
 })

@@ -88,7 +88,11 @@ export type CrossAssetReadingLegValue =
    * 停盘腿的收益照样参与判断（方向由最后收盘算），但档位只许被它「确认」、不许被它「翻」——
    * 那条规则在 `marketStateRegimeConfirmation.decideRegimeUnderClosedLegs`，一处实现。
    */
-  | Readonly<{ state: 'closed'; returnPercent: number; closedAt: string; reopensAt?: string }>
+  /**
+   * 市场休市、用最后收盘值参与（架构师 2026-12-13 签的形状：**带值**、**时刻必填**）。
+   * `available` 的 `atMs` 可选，`closed` 的必填——差异写进解析器，别让人以为可以省。
+   */
+  | Readonly<{ state: 'closed'; returnPercent: number; atMs: string }>
   | Readonly<{ state: 'unavailable'; reason: 'missing' | 'stale' | 'insufficient' | 'zero-variance' }>
 
 export type CrossAssetReadingInput = Readonly<{
@@ -105,7 +109,12 @@ export type CrossAssetReading =
     state: 'judged'
     window: '24h'
     scenario: CrossAssetReadingScenarioId
-    legs: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number; closedAt?: string }>[]
+    legs: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number; atMs?: string }>[]
+    /**
+     * 这一拍哪几条腿是停盘的、各停在几点（架构师 2026-12-13）：**结构化字段，不是 caveat**——
+     * 停盘腿是可用的既有收盘值，加 caveat 等于让正文自己贬自己。
+     */
+    closedLegs?: readonly Readonly<{ leg: CrossAssetReadingLeg; atMs: string }>[]
     refuted: readonly Readonly<{ scenario: CrossAssetReadingScenarioId; leg: CrossAssetReadingLeg }>[]
     correlation: CrossAssetReadingCorrelation
     relativeReturns: Readonly<{ btcMinusIndex: number | null; ethMinusBtc: number | null }>
@@ -116,7 +125,7 @@ export type CrossAssetReading =
     reason: CrossAssetReadingUndeterminedReason
     leg?: CrossAssetReadingLeg
     /** 只有"认不出组合"时才带：缺腿/停更时根本没有完整的腿集可描述。 */
-    legs?: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number; closedAt?: string }>[]
+    legs?: readonly Readonly<{ leg: CrossAssetReadingLeg; direction: CrossAssetReadingDirection; returnPercent: number; atMs?: string }>[]
     refuted: readonly Readonly<{ scenario: CrossAssetReadingScenarioId; leg: CrossAssetReadingLeg }>[]
   }>
 
@@ -169,19 +178,34 @@ export function resolveCrossAssetReading(input: CrossAssetReadingInput): CrossAs
   }
   /** 四条腿都在：判读本身照旧。 */
   const legReadings = Object.freeze(crossAssetReadingLegs.map(leg => {
-    const value = input.legs[leg] as { returnPercent: number; closedAt?: string }
+    const value = input.legs[leg] as { returnPercent: number; atMs?: string }
     return Object.freeze({
       leg, direction: directions[leg]!, returnPercent: value.returnPercent,
       // 休市的腿把「停在什么时候」一起带出去：依据里要写「美元与黄金停在周五收盘」，读侧不重算。
-      ...(value.closedAt === undefined ? {} : { closedAt: value.closedAt })
+      ...(value.atMs === undefined ? {} : { atMs: value.atMs })
     })
   }))
+  const closedLegs = Object.freeze(crossAssetReadingLegs
+    .filter(leg => input.legs[leg].state === 'closed')
+    .map(leg => Object.freeze({ leg, atMs: (input.legs[leg] as { atMs: string }).atMs })))
   const selected = crossAssetReadingScenarios.find(scenario => mismatches(scenario).length === 0)
   const refuted = nearMisses(selected?.id)
-  if (!selected) return Object.freeze({ state: 'undetermined', reason: 'no-match', refuted, legs: legReadings })
+  if (!selected) {
+    /**
+     * 判不出来分两种（架构师 2026-12-13）：**手上只有停盘腿的最后收盘**时，这是 `legs-closed`
+     * ——「没有可确认的原档」，不是「这几条腿凑不成任何组合」。其余情况仍是 `no-match`。
+     */
+    const fresh = crossAssetReadingLegs.filter(leg => input.legs[leg].state === 'available')
+    return Object.freeze({
+      state: 'undetermined',
+      reason: fresh.length === 0 && closedLegs.length > 0 ? 'legs-closed' : 'no-match',
+      refuted, legs: legReadings
+    })
+  }
   return Object.freeze({
     state: 'judged', window: crossAssetReadingPolicy.window, scenario: selected.id,
     legs: legReadings,
+    ...(closedLegs.length === 0 ? {} : { closedLegs }),
     refuted,
     relativeReturns: input.relativeReturns,
     // The horizon travels with the number: the correlation is always the 24h/5m one, and the sentence must

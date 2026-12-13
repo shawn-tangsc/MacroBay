@@ -91,7 +91,8 @@ export const crossAssetContractPolicy = Object.freeze({
   readingDirections: Object.freeze(['up', 'down', 'flat'] as const),
   readingScenarios: Object.freeze(['risk-off', 'discount-rate', 'risk-on', 'risk-on-recovery', 'crypto-specific'] as const),
   readingNotices: Object.freeze(['index-proxy', 'dxy-synthetic', 'gold-synthetic'] as const),
-  readingReasons: Object.freeze(['window-not-judged', 'legs-missing', 'stale', 'no-match'] as const),
+  // 架构师 2026-12-13 签：`legs-closed` 只用于「判不出」——手上只有停盘腿的最后收盘、没有可确认的原档。
+  readingReasons: Object.freeze(['window-not-judged', 'legs-missing', 'legs-closed', 'stale', 'no-match'] as const),
   /**
    * 图上能画的五条线（设计 01 §3 第 5 行）。
    *
@@ -126,7 +127,15 @@ export type CrossAssetInput = Record<string, never> | { leaseId: string } | Cros
 export type CrossAssetId = typeof crossAssetContractPolicy.assets[number]
 export type CrossAssetMacroProxyId = typeof crossAssetContractPolicy.macroProxies[number]
 /** `atMs`：这个窗口实际用的那一根收盘时刻（回退到上一根完整的桶时会早于 `analysisEnd`）。 */
-export type CrossAssetMetric = { state: 'available'; value: number; atMs?: string } | { state: 'unavailable'; reason: 'missing' | 'insufficient' | 'zero-variance' | 'stale' }
+/**
+ * 三态（架构师 2026-12-13 签）：`closed` 是场次判定给出的**事实**（venue 此刻不产生新成交，
+ * 最后收盘值代表当前状态），**带值、`atMs` 必填**；`available` 的 `atMs` 仍可选——差异写进解析器。
+ * 边界靠「谁给的事实」划：`closed` 来自场次，`stale` 是「开市但读数超节律未更新」的推断，闭市期间不判 stale。
+ */
+export type CrossAssetMetric =
+  | { state: 'available'; value: number; atMs?: string }
+  | { state: 'closed'; value: number; atMs: string }
+  | { state: 'unavailable'; reason: 'missing' | 'insufficient' | 'zero-variance' | 'stale' }
 export type CrossAssetQuote = { state: 'missing' } | { state: 'live' | 'stale'; price: string; tradedAtMs: number; receivedAtMs: number }
 export type CrossAssetIndexSourceId = typeof crossAssetContractPolicy.indexSources[number]
 export type CrossAssetMarketStateId = typeof crossAssetContractPolicy.marketStates[number]

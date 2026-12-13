@@ -22,6 +22,7 @@ import { createMarketStateRegimeEventStore } from '../intelligence/store/marketS
 import { buildRegimeChangeRequest } from '../intelligence/signals/marketStateRegimeNotification'
 import { analysisSchedulePolicy } from '../intelligence/analysis/analysisSchedulePolicy'
 import { registerMarketStateWeeklyJob } from '../intelligence/jobs/marketStateWeeklyRegimeJob'
+import { createMacroLegSessionOf } from '../intelligence/macro-market/macroLegSessionCalendar'
 import { createWeeklyRegimeStarter } from '../intelligence/jobs/marketStateWeeklyRegimeTrigger'
 import { crossAssetReadingPolicy } from '../intelligence/cross-asset/crossAssetReading'
 import { readingChangeRuleIds, readingScenarioIds } from '../intelligence/signals/marketStateReadingChange'
@@ -178,6 +179,12 @@ export function wireCrossAsset(input: Readonly<{
     // chart line and a table cell can never disagree about what the dollar did. Read on every query
     // rather than cached with the analysis — it is another database on another cadence.
     macroSeries: (seriesId, fromMs, toMs) => input.intelligenceModule.macroMarket.store.series(seriesId, fromMs, toMs),
+    /**
+     * 场次注入（用户 2026-12-13 拍板 B 案；数据由宏观线落 `f95a77b7a`）：美元与黄金周末没有新成交时，
+     * 判读按「休市、用最后收盘」处理，而不是当成缺数据。三态里的 `unknown` 由场次实现自己给，
+     * cross-asset 只消费——时段常量一行都不写在这里。
+     */
+    legSessionOf: createMacroLegSessionOf(),
     // 相对强弱换人只在这里判一次（最小差值 + 两拍确认）：图上标记与手机通知同一份结果，
     // 确认不了的那条从这里留痕，不走 console（主进程 stdout 不进 app.log）。
     log: (event, fields) => input.deps.log?.('info', event, { ...(fields ?? {}) })

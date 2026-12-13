@@ -1,33 +1,46 @@
 /**
- * 停盘腿下的档位决定（用户 2026-12-13 拍板 B 案「按行业标准」）：纯状态机，模型零参与。
+ * 停盘腿下的档位决定（用户 2026-12-13 拍板 B 案；架构师 2026-12-13 签翻档判据）：纯状态机，模型零参与。
  *
- * 行业做法：周末没有新成交，判的是「周五那个档还成不成立」，不是「今天新开一档」。所以：
+ * 行业做法：周末没有新成交，判的是「周五那个档还成不成立」，不是「今天新开一档」。
  *
- * 1. **没有上一档**（第一次判、或上一档已经丢）：照常给出这一档——没有可比的原档，谈不上确认；
- * 2. **与上一档相同** → `confirmed`：停盘腿的最后收盘值把原档确认下来，这正是它该干的事；
- * 3. **与上一档不同、且本拍有停盘腿** → `held`：外部腿静止不等于同向，**不许**凭停盘腿翻档，
- *    维持原档并把「被哪几条腿挡住」记下来（将来加一句读者文案时不用改判据）；
- * 4. **与上一档不同、且没有停盘腿** → `flipped`：正常翻档。
+ * 签字版判据（照抄，不许实现自己拍）：
+ * - 新档与旧档**相同** → `confirmed`（停盘腿的最后收盘把原档确认下来）；
+ * - 新档与旧档**不同** → 数一数**支持新档的腿里有几条不是停盘的**：少于两条就 `held`
+ *   （维持旧档，并标 `heldByClosedLegs`），否则 `flipped`；
+ * - **没有旧档**（冷启动/首次运行）→ `flipped`：没有可确认的原档，谈不上「维持」。
+ *
+ * 为什么是「少于两条」而不是「有停盘腿就挡」：一条非停盘腿的孤证本来就撑不起换档；两条独立腿
+ * 同向才是环境变了。这条把「外部腿静止」与「外部腿同向」分开，模型不参与判断。
  */
 export type RegimeClosedLegDecision =
   | Readonly<{ decision: 'confirmed'; scenario: string }>
   | Readonly<{ decision: 'flipped'; scenario: string }>
-  | Readonly<{ decision: 'held'; scenario: string; blockedBy: readonly string[] }>
+  | Readonly<{ decision: 'held'; scenario: string; heldByClosedLegs?: readonly string[] }>
+
+/** 支持新档至少需要几条**非停盘**的腿（架构师签字值：两条）。 */
+export const MINIMUM_FRESH_LEGS_TO_FLIP = 2
 
 export function decideRegimeUnderClosedLegs(input: Readonly<{
   /** 上一拍确认下来的档（没有就是 `undefined`）。 */
   previousScenario?: string
   /** 这一拍按读数算出来的档。 */
   currentScenario: string
-  /** 这一拍哪几条腿是休市的（腿名，如 `dxy` / `gold`）。 */
+  /** 这一拍支持新档的腿（腿名，如 `dxy` / `btc`）。 */
+  supportingLegs: readonly string[]
+  /** 这一拍哪几条腿是停盘的（腿名）。 */
   closedLegs: readonly string[]
 }>): RegimeClosedLegDecision {
-  const { previousScenario, currentScenario, closedLegs } = input
+  const { previousScenario, currentScenario, supportingLegs, closedLegs } = input
   if (previousScenario === undefined) return { decision: 'flipped', scenario: currentScenario }
   if (previousScenario === currentScenario) return { decision: 'confirmed', scenario: previousScenario }
-  if (closedLegs.length > 0) {
-    // 停盘腿只能确认、不能翻：这一档翻不过去，维持原档并记下是哪几条腿挡住的。
-    return { decision: 'held', scenario: previousScenario, blockedBy: Object.freeze([...closedLegs]) }
+  const closed = new Set(closedLegs)
+  const freshSupport = supportingLegs.filter(leg => !closed.has(leg))
+  if (freshSupport.length < MINIMUM_FRESH_LEGS_TO_FLIP) {
+    // 支撑不够：停盘腿只能确认、不能翻。`heldByClosedLegs` 只在真有停盘腿时才带，便于事后区分
+    // 「被停盘挡住」与「本来就没两条腿支持」。
+    return closedLegs.length === 0
+      ? { decision: 'held', scenario: previousScenario }
+      : { decision: 'held', scenario: previousScenario, heldByClosedLegs: Object.freeze([...closedLegs]) }
   }
   return { decision: 'flipped', scenario: currentScenario }
 }
