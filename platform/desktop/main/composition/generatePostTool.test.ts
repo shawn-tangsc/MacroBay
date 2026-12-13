@@ -216,7 +216,7 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
     expect(calls[0]?.itemId).toBe('item-binance-square-news:398483682207362')
     expect(calls[0]?.title).toBe("US Leveraged Chip ETFs Repeat Korea's $12 Billion Wipeout")
     // 拿到了真标题就不加那句说明。
-    expect(calls[0]?.materialNote).toBeUndefined()
+    expect(String(calls[0]?.materialNote)).toContain('时效未判')
   })
 
   it('⑨ 只有卡名、没有真标题 → 如实标「素材来自推送卡（标题为卡名）」，标题不改写', async () => {
@@ -224,7 +224,7 @@ describe('generate_post：引用优先 / 缺素材就拒 / 受理即回 / 失败
     const { tool, calls } = harness({ material })
     await tool.call!({})
     expect(calls[0]?.title).toBe('🐵 申猴 · 重点舆情')
-    expect(calls[0]?.materialNote).toBe(GENERATE_POST_CARD_NAME_NOTE)
+    expect(String(calls[0]?.materialNote)).toContain(GENERATE_POST_CARD_NAME_NOTE)
   })
 
   it('⑦ runner 未注册 → 如实回未接线，不假装跑过', async () => {

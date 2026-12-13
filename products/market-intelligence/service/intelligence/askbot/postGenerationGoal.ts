@@ -6,6 +6,7 @@
  * 写手固定一只（2026-12-14：观点评论由墨鳞写），开场里直接写它的名字。
  */
 import { CHIEF_NAME } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotNames'
+import { eventTimeOf } from '@platform/desktop/main/bypassEmbed/postFreshness'
 import type { PostGenerationJudgement } from './postGenerationJudgement'
 import type { PostGenerationMaterial } from './postGenerationMaterial'
 
@@ -29,7 +30,9 @@ export function goalOf(
     // 2026-12-14 用户：「内容不切，改成给 id 让人自取」——群开场只带标题与 id，不塞正文。
     `素材（来自新闻库）：【${material.title}】`,
     // 时效判据要的两个时间（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）：代码只摆时间，判由初判做。
-    material.publishedAt.trim() === '' ? '事件时间：没取到' : `事件时间：${material.publishedAt}（素材发布时间，原文）`,
+    // 两行分开（2026-12-14：素材发布时间**不是**事件时间；真样本发布 12-14、事件 01-10，混用会放行旧闻）。
+    material.publishedAt.trim() === '' ? '素材发布时间：没取到' : `素材发布时间：${material.publishedAt}（原样）`,
+    `事件发生时间：${eventTimeOf(material.body) ?? '没取到'}（以正文写明的日期为准；初判按它算时效）`,
     `现在：${nowIso ?? new Date().toISOString()}`,
     // 素材 id 单列一行（2026-12-14 用户：引用正文可能不含那一行，群里得看得到线索；拿不到也要写）。
     material.itemId === ''

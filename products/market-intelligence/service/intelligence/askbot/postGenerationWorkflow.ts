@@ -29,6 +29,7 @@ import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, draftReadyOf, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { channelMaterialOf, materialSourceOf, materialUsableOf, type PostGenerationMaterial } from './postGenerationMaterial'
+import { refuseStaleOf } from './postGenerationStaleGate'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, reviewRecordOf } from './postGenerationTraceFields'
 import { parsedDeliveryFieldsOf } from '../../../contracts/postGenerationDeliveryFields'
 import { deliveryPayloadOf, judgementPayloadOf } from './postGenerationRunFields'
@@ -117,15 +118,16 @@ export function createPostGenerationRunner(input: Readonly<{
   return async (request) => {
     const started = Date.now()
     const rooms = groupTaskRooms()
-    if (rooms === undefined) {
-      return { ok: false, detail: '生成帖子未接线（宿主房间客户端未注册）', seconds: 0 }
-    }
+    if (rooms === undefined) return { ok: false, detail: '生成帖子未接线（宿主房间客户端未注册）', seconds: 0 }
     const material = channelMaterialOf({
       ...(request === undefined ? {} : { request }),
       ...(input.material === undefined ? {} : { injected: input.material }),
       ...(input.database === undefined ? {} : { database: input.database }),
       dataDir: input.dataDir
     })
+    // 时效闸（2026-12-14）：跟频道入口共用同一处判据；超时直接 refused、零建群。
+    const staleDetail = refuseStaleOf({ material, workLog: input.workLog, actorKey: SNAKE_ACTOR_KEY, titleKey: (workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0])!, ...(input.log === undefined ? {} : { log: input.log }) })
+    if (staleDetail !== undefined) return { ok: true, detail: staleDetail, seconds: 0 }
     const materialNote = request?.materialNote?.trim() ?? '' // 来源说明（卡名当标题等）：只进记录与开场
     // 门槛只剩一条：正文与链接都没有才是真没料（2026-12-14：不引用申猴、只给一条 X 帖也得能跑）。
     if (!materialUsableOf(material)) {
@@ -139,9 +141,7 @@ export function createPostGenerationRunner(input: Readonly<{
     const [canglin, molin, snake] = names as [string, string, string]
     /** 第 ⓪ 步：取申猴已落库的判读（带 id 按 id；没 id 写清没查到）。拿不到不编、不阻塞。 */
     const judgement = readJudgementOf(input.dataDir, material)
-    if (judgement.state !== 'available') {
-      input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
-    }
+    if (judgement.state !== 'available') input.log?.('warn', 'post-generation-judgement-missing', { itemId: judgement.itemId, message: judgement.message })
     const nowDate = input.now ?? (() => new Date())
     const hardLimitSeconds = input.hardLimitSeconds ?? POSTGEN_HARD_LIMIT_SECONDS
     const readyGrace = input.readyGraceSeconds ?? 180 // 稿齐后再等审标题这么久，没回就按成品收口

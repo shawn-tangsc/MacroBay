@@ -174,8 +174,9 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.notices[0]).toContain('开工卡 11 项')
     expect(rooms.notices[0]).toContain('逻辑大纲')
     // 时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）：开场摆两个时间，判由初判做。
-    expect(rooms.notices[0]).toContain('事件时间')
-    expect(rooms.posts[0]).toContain('事件时间：2026-12-13T01:00:00.000Z')
+    expect(rooms.notices[0]).toContain('素材发布时间')
+    expect(rooms.notices[0]).toContain('事件发生时间')
+    expect(rooms.posts[0]).toContain('素材发布时间：2026-12-13T01:00:00.000Z')
     expect(rooms.posts[0]).toContain('现在：')
     // 初判那一棒的交付要求里写了时效线。
     expect(rooms.notices[0]).toContain('72 小时')
@@ -575,7 +576,7 @@ describe('时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）', 
     setGroupTaskRooms(rooms.client)
     const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material: { ...material, publishedAt: '' } })
     await runner()
-    expect(rooms.posts[0]).toContain('事件时间：没取到')
+    expect(rooms.posts[0]).toContain('事件发生时间：没取到')
   })
 
   it('初判驳回照旧：refused、群里一句「不写：」，不推稿（时效驳回走同一条路）', async () => {
@@ -595,6 +596,32 @@ describe('时效（用户 2026-12-14：2026 年 1 月的旧闻直接驳回）', 
     // 驳回不推稿：推的是「不写：<原因>」这一句（delivered=false），不是帖子。
     expect(sent).toHaveLength(1)
     expect(String((sent[0]!.bodyParams as Record<string, unknown>).body)).toContain('事件已过时效')
+  })
+})
+
+describe('殿按钮那条路也先判时效（用户 2026-12-14：不许建出空群）', () => {
+  it('事件过时效 → 零建群、写一条 refused、detail 带日期与天数', async () => {
+    const { db, store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    const result = await runner({ title: '旧闻', body: '事件发生时间：2026-01-10\nA Trezor user lost...', source: 'quoted' })
+    expect(result.ok).toBe(true)
+    expect(result.detail).toContain('事件已过时效')
+    expect(result.detail).toMatch(/距今 33[78] 天/u)
+    expect(rooms.created).toHaveLength(0) // 零建群
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('refused')
+  })
+
+  it('事件时间认不出 → 不阻断，照常建群（时效未判）', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read' })
+    const result = await runner({ title: '没有日期', body: '一段没有任何日期的正文', source: 'quoted' })
+    expect(result.ok, result.detail).toBe(true)
+    expect(rooms.created).toHaveLength(1)
   })
 })
 
