@@ -5,6 +5,7 @@ import {
 } from '../../../contracts/crossAssetObservationContracts'
 import { analyzeCrossAssetHistory, crossAssetAnalyticsPolicy } from './crossAssetAnalytics'
 import { crossAssetMacroCurvePolicy, crossAssetMacroCurves, type CrossAssetMacroCandidate } from './crossAssetMacroCurves'
+import { macroMarketSnapshotPublicPolicy } from '../../../contracts/macro/macroMarketSnapshotContracts'
 import type { ClosedBar, StoredSymbol } from './binanceCrossAssetClient'
 import { crossAssetPolicy } from './crossAssetPolicy'
 import { createUnjudgedReadingLog } from './marketStateUnjudgedLog'
@@ -32,6 +33,34 @@ import { sharpMoveLegs, type SharpMoveLeg } from '../signals/marketStateSharpMov
  * **只有场次数据能判休市**：拿「这条读数旧了几个小时」去猜，正是把「本该更新却没更新」和
  * 「本来就没有新成交」混成一个判据的错法。休市也**优先于偏旧**：这一格只出一句话。
  */
+/**
+ * 这条腿的序列多久没新点就算「真的停了」。
+ *
+ * **必须两头同时成立才叫休市**（Chief 2026-12-13 用真库纠正）：
+ * 1. 场次说闭市（venue 口径）；
+ * 2. 序列自己在采集节律内没有新点。
+ *
+ * 只按场次判会把**在更新**的腿判成休市——`dxy-synthetic` 周末每 15 分钟还在产点（现在就在动），
+ * 而宏观线那张 24/5 场次表描述的是交易所成交。取三个节拍：漏一两拍是抖动，连漏三拍才叫停。
+ */
+export const MACRO_LEG_STALE_AFTER_MS = macroMarketSnapshotPublicPolicy.dollarIndexFreshnessMs * 3
+
+/**
+ * 停盘的**两个条件之一**：场次闭市 **且** 这条序列自己在采集节律内没有新点。
+ *
+ * 只看场次会把周末一直在产点的 `dxy-synthetic` 判成休市（把有数据洗成休市），
+ * 只看「数据旧」又会把真有场次的腿判成停盘。两个都要。
+ */
+export function isMacroLegStopped(input: Readonly<{
+  session: Readonly<{ state: 'open' } | { state: 'closed'; closedAt: string; reopensAt: string } | { state: 'unknown' }> | undefined
+  lastPointAtMs: number | undefined
+  nowMs: number
+}>): boolean {
+  if (input.session?.state !== 'closed') return false
+  if (input.lastPointAtMs === undefined) return true
+  return input.nowMs - input.lastPointAtMs > MACRO_LEG_STALE_AFTER_MS
+}
+
 export function macroLegReadingOf(
   point: Readonly<{ at?: string; returnPercent: number | null }> | undefined,
   session: Readonly<{ state: 'open' } | { state: 'closed'; closedAt: string; reopensAt: string } | { state: 'unknown' }> | undefined
@@ -46,11 +75,10 @@ export function macroLegReadingOf(
    */
   if (session?.state === 'closed') {
     /**
-     * `atMs` 用**场次给的收市时刻**：曲线会把最后一个已知收益前向填到窗口末尾，取曲线点的 `at`
-     * 会把「停在哪一刻」写成「现在」——读者问的正是「这个收盘值有多旧」。场次是这条事实的权威
-     * （venue 什么时候收的），曲线只是把它搬过来。
+     * `atMs` 用**这根收盘自己的时刻**（`point.at`）：读者问的正是「这个收盘值有多旧」。
+     * 只有点没带时刻时才退回场次的收市时刻——不许把窗口末尾当成收盘时刻（那是前向填充的假象）。
      */
-    return Object.freeze({ state: 'closed', returnPercent: point.returnPercent, atMs: session.closedAt })
+    return Object.freeze({ state: 'closed', returnPercent: point.returnPercent, atMs: point.at ?? session.closedAt })
   }
   return Object.freeze({ state: 'available', returnPercent: point.returnPercent })
 }
@@ -340,9 +368,40 @@ export function createCrossAssetSnapshotQuery(deps: {
           // 两态。三态只出现在宏观两条腿上——见下面的 `macroLegReadingOf`。
           return metric.state === 'available' ? { state: 'available', returnPercent: metric.value } : { state: 'unavailable', reason: metric.reason }
         }
+        /**
+         * 这条腿自己的宏观序列里，最后一个 ≤ `cutoffMs` 的点（不是窗口曲线：窗口会把它挡在外面）。
+         * 前后各多读一天，因为 24h 锚点也在这条序列上。
+         */
+        const lastSeriesPointAtOrBefore = (proxy: 'dxy' | 'gold', cutoffMs: number): Readonly<{ atMs: number; value: number }> | undefined => {
+          if (!deps.macroSeries) return undefined
+          let best: Readonly<{ atMs: number; value: number }> | undefined
+          for (const seriesId of crossAssetMacroCurvePolicy.proxies[proxy]) {
+            for (const point of deps.macroSeries(seriesId, cutoffMs - 2 * 86_400_000, cutoffMs)) {
+              if (point.atMs <= cutoffMs && (best === undefined || point.atMs > best.atMs)) best = point
+            }
+          }
+          return best
+        }
         const macroLeg = (proxy: 'dxy' | 'gold'): CrossAssetReadingLegValue => {
           const curve = safeCopy.macroCurves?.[proxy]
           const session = deps.legSessionOf?.(proxy, end)
+          /**
+           * 停盘要两头同时成立：场次闭市 **且** 这条序列自己确实没新点。只看场次会把周末一直在产点的
+           * `dxy-synthetic` 判成休市——那是反向错误（把有数据洗成休市），和把断供洗成休市一样坏。
+           */
+          if (session?.state === 'closed') {
+            const last = lastSeriesPointAtOrBefore(proxy, end)
+            if (isMacroLegStopped({ session, lastPointAtMs: last?.atMs, nowMs: end }) && last !== undefined) {
+              // 真停了：用它自己的 24h 锚点算收益（不读窗口曲线、不前向填充）。
+              const anchor = lastSeriesPointAtOrBefore(proxy, last.atMs - 86_400_000)
+              const returnPercent = anchor === undefined || anchor.value === 0 ? null : ((last.value / anchor.value) - 1) * 100
+              return macroLegReadingOf(
+                returnPercent === null ? undefined : { at: new Date(last.atMs).toISOString(), returnPercent },
+                session
+              )
+            }
+            // 场次闭市但序列仍在产点 → 按可用处理（今天的 dxy 就是这种），不判休市。
+          }
           /**
            * 休市时取**最后一个有值的收盘点**，不是曲线的最后一个槽：窗口网格会把停盘之后的时间槽
            * 全填成 null（周五收盘后一直到此刻），取 `.at(-1)` 拿到的必然是空点——这正是「周末一直

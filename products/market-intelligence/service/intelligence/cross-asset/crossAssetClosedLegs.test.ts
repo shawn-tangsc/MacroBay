@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveCrossAssetReading, type CrossAssetReadingLegValue } from './crossAssetReading'
 import { decideRegimeUnderClosedLegs } from '../signals/marketStateRegimeClosedLegs'
 import type { CrossAssetLegSessionOf } from './crossAssetLegSession'
-import { macroLegReadingOf } from './crossAssetSnapshotQuery'
+import { isMacroLegStopped, MACRO_LEG_STALE_AFTER_MS, macroLegReadingOf } from './crossAssetSnapshotQuery'
 
 /**
  * 周末结构性空档（用户 2026-12-13 拍板 B 案，「按行业标准来做」）：
@@ -94,6 +94,17 @@ describe('休市判定只认场次数据，不看数据多旧', () => {
     expect(sessionOf('dxy', Date.parse('2026-12-15T00:00:00.000Z')).state).toBe('open')
   })
 
+  it('场次闭市但序列还在产点：不许判休市（今天的 dxy-synthetic 就是这种）', () => {
+    const now = Date.parse('2026-12-13T19:15:00.000Z')
+    const closedSession = { state: 'closed' as const, closedAt: CLOSED_AT, reopensAt: '2026-12-13T23:00:00.000Z' }
+    // 15 分钟前刚有新点 → 场次说关着也不许判停盘。
+    expect(isMacroLegStopped({ session: closedSession, lastPointAtMs: now - 15 * 60_000, nowMs: now })).toBe(false)
+    // 真的停了（超过三个采集节拍）→ 停盘。
+    expect(isMacroLegStopped({ session: closedSession, lastPointAtMs: now - MACRO_LEG_STALE_AFTER_MS - 1, nowMs: now })).toBe(true)
+    // 场次说开着：无论数据多旧都不是「休市」。
+    expect(isMacroLegStopped({ session: { state: 'open' }, lastPointAtMs: now - 86_400_000, nowMs: now })).toBe(false)
+  })
+
   it('场次查不到（unknown）：不许当 open、也不许当 closed，退回旧行为', () => {
     expect(macroLegReadingOf({ returnPercent: 1 }, { state: 'unknown' })).toEqual({ state: 'available', returnPercent: 1 })
   })
@@ -113,6 +124,9 @@ describe('休市判定只认场次数据，不看数据多旧', () => {
     // 同一条旧读数：场次说关着 → closed（带最后收盘时刻）；说开着 → 普通可用读数。
     expect(macroLegReadingOf({ returnPercent: 1 }, { state: 'closed', closedAt: CLOSED_AT, reopensAt: '2026-12-13T23:00:00.000Z' }))
       .toEqual({ state: 'closed', returnPercent: 1, atMs: CLOSED_AT })
+    // 点带了自己的时刻：用那根收盘的时刻，不是「现在」。
+    expect(macroLegReadingOf({ at: '2026-12-11T21:55:00.000Z', returnPercent: 1 }, { state: 'closed', closedAt: CLOSED_AT, reopensAt: '2026-12-13T23:00:00.000Z' }))
+      .toEqual({ state: 'closed', returnPercent: 1, atMs: '2026-12-11T21:55:00.000Z' })
     expect(macroLegReadingOf({ returnPercent: 1 }, { state: 'open' })).toEqual({ state: 'available', returnPercent: 1 })
     // 真没读数：missing，不是休市。
     expect(macroLegReadingOf(undefined, { state: 'closed', closedAt: CLOSED_AT, reopensAt: '2026-12-13T23:00:00.000Z' })).toEqual({ state: 'unavailable', reason: 'missing' })
