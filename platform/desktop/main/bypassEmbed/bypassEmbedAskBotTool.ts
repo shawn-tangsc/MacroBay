@@ -41,6 +41,7 @@ export function createAskBotTool(
           requestKey: {
             type: 'string',
             description: '同一次触发用同一个键；10 分钟内重复只办一次。新单用 post-<英文短名>-<YYYYMMDD>；'
+              + '重试沿用同一个号；重发同一素材换号（post-<英文短名>-<YYYYMMDD>-r2、-r3），平台不自动派生；'
               + '历史键（liuyao-post-…）照常能读写，不用迁移、不要改写旧键'
           }
         },
