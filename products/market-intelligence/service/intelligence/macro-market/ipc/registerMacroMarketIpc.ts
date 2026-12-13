@@ -100,7 +100,7 @@ export function registerMacroMarketIpc(
         if (!isMacroSeriesReadingsInput(payload)) {
           return { state: 'unavailable', series: '', reasonCode: 'invalid-input' } as const
         }
-        return readings.recent(payload)
+        return dailyClosesOnly(readings.recent(payload))
       } catch {
         return { state: 'unavailable', series: '', reasonCode: 'read-failed' } as const
       }
@@ -135,4 +135,19 @@ export function registerDashboardFeedStatusIpc(
 function feedStatusUnavailable() {
   // 走到这里的 throw 来自查询内部（目前只剩 notes 读取这条路径），码只给诊断用。
   return Object.freeze({ state: 'unavailable' as const, reason: 'notes-unreadable' as const })
+}
+
+/**
+ * **只认 UTC 0 点那条当日收盘**（Chief 2026-12-12 指出）：`usd-jpy` 这个键上同时躺着盘中
+ * 15 分钟 bar 与 FRED 日线，按 `recent` 取最近 N 条会把 17:17 的盘中价当成「昨日收盘」。
+ * 日频读数的入口只放行数据日（`atMs` 落在 UTC 0 点）的行；过滤后一条不剩 → `no-readings`。
+ */
+export function dailyClosesOnly(result: MacroSeriesReadingsResultDto): MacroSeriesReadingsResultDto {
+  if (result.state !== 'available') return result
+  const closes = (result.readings as readonly (Readonly<{ date: string; value: number }> & { atMs?: number })[])
+    .filter((reading) => typeof reading.atMs === 'number' && reading.atMs % 86_400_000 === 0)
+    .map((reading) => ({ date: reading.date, value: reading.value }))
+  return closes.length === 0
+    ? { state: 'unavailable', series: result.series, reasonCode: 'no-readings' }
+    : { state: 'available', series: result.series, readings: closes }
 }
