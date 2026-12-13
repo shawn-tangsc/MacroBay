@@ -5,7 +5,7 @@ export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
 export const SIGNED_AT = '2026-12-13' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:e0352c8975cb73cda3df3c966049a338099e816209ee4c6598c334b7853952d1' as const
+export const SIGNATURE = 'sha256:aa8177b7ecd98ae20842cdcc1fe9cb2dce23753c302f7646f9d68d5514940fe1' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -92,6 +92,23 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
   'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   // 自测结论（用户 2026-12-13）：这是读者自己按的测试，只走中心与通道，不弹桌面、不穿免打扰。
   'market-intelligence.group-self-test.result': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
+  /**
+   * 「生成帖子」新线的结果（签署人 2026-12-13 签，**先声明后签的一笔**）。
+   *
+   * **批 `center` + `channel`**：读者点了「生成帖子」，稿子生成完要在手机上看到稿本身；
+   * 中心留痕同给。**不批桌面、不批 `toast`、不穿免打扰**——它与自测结论同类，是读者自己按出来的
+   * 一次结果，不是失败告警。
+   *
+   * 三条边界（用户 2026-12-13 在群里明确要求，写死在这里）：
+   * 1. **「生成完成」就是它的推送时刻**：这条线只生成、不真发（没有发布工具），所以不存在「发给读者的
+   *    那一刻」；将来真接发布时，另开一笔加事件，**不许把这条的含义改掉**。
+   * 2. **失败必推**：卡在谁、第几棒、理由，一句话说清；推送失败只记「未送达」，**不算任务失败**。
+   * 3. **拒稿是结论不是失败**：推 `已结论：不继续 · 理由`，措辞不按失败写。
+   *
+   * 文案硬约束：标题带【测试】（这条线目前只跑测试链路）、正文首句说清「测试链路，未真正发布」；
+   * 手机上看不到任何内部标识（itemId、requestKey、短号内部形式都不上手机）。
+   */
+  'market-intelligence.post-generation.result': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   /**
    * 分析没跑成（2026-11-18 产品经理签署）。
    *

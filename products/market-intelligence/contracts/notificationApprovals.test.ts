@@ -63,13 +63,22 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.signal.triggered',
       'market-intelligence.macro.event-landed',
       'market-intelligence.calendar.event-upcoming',
+      // 日历解读出稿与补值（2026-12-13 补签时落进批准文件，这张清单当时没同步——本笔按已签值补齐）。
+      'market-intelligence.calendar.interpretation',
+      'market-intelligence.calendar.value-filled',
       'market-intelligence.analysis.conclusion',
+      // 自测结论（用户 2026-12-13 要求「最后结果可以推送到手机」）：读者自己按的测试，一次一条，
+      // 去重键 room+seconds，重跑才算新的一次。
+      'market-intelligence.group-self-test.result',
+      // 生成帖子（用户 2026-12-13 要求推手机并标明测试）：读者按一次、推一条，去重键 runAt，
+      // 重跑算新的一次；标题带【测试】。
+      'market-intelligence.post-generation.result',
       // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：这是市场事实变了（谁在领涨），与
       // signal 同类；判据限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面、不批提示。
       'market-intelligence.market-state.relative-strength',
-      // 自测结论（用户 2026-12-13 要求「最后结果可以推送到手机」）：读者自己按的测试，一次一条，
-      // 去重键 room+seconds，重跑才算新的一次。
-      'market-intelligence.group-self-test.result'
+      // 环境档变了（签署人 2026-12-13 签）：读者做日内交易，档位一变要当场知道——批手机。
+      // 这张清单当时没同步，本笔按已签值补齐。
+      'market-intelligence.market-state.regime-changed'
     ])
   })
 
@@ -87,6 +96,10 @@ describe('market-intelligence approvals', () => {
       // 非低重要性舆情（2026-11-18）：只批桌面。提示是另一种打扰，桌面已经说了一次。
       'market-intelligence.news.item-arrived',
       'market-intelligence.analysis.conclusion',
+      // 自测结论（2026-12-13）：读者自己按的测试，中心 + 手机就够，不弹提示。
+      'market-intelligence.group-self-test.result',
+      // 生成帖子（2026-12-13）：同属「读者按出来的一次结果」，中心 + 手机，不弹提示。
+      'market-intelligence.post-generation.result',
       // 分析没跑成（2026-11-18）：只批中心——不进桌面、不进手机，提示那一格没有获批。
       'market-intelligence.analysis.failed',
       // R42（2026-11-18）：资金面读数变了，只批中心 + 提示弹框；toast 那一格没批。
@@ -98,8 +111,8 @@ describe('market-intelligence approvals', () => {
       // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：批中心 + 手机。市场事实的通知，
       // 手机已经说了一次，提示那一格没有获批。
       'market-intelligence.market-state.relative-strength',
-      // 自测结论（2026-12-13）：读者自己按的测试，中心 + 手机就够，不弹提示。
-      'market-intelligence.group-self-test.result'
+      // 环境档变了（2026-12-13 签署人签）：批中心 + 手机，提示那一格没有获批；本笔按已签值补齐。
+      'market-intelligence.market-state.regime-changed'
     ])
   })
 
@@ -131,7 +144,10 @@ describe('market-intelligence approvals', () => {
     expect(surfaceGroupMismatches(approvals)).toEqual([])
     expect(ids.filter((id) => approvals[id]!.surfaceGroup === 'calendar-events')).toEqual([
       'market-intelligence.macro.event-landed',
-      'market-intelligence.calendar.event-upcoming'
+      'market-intelligence.calendar.event-upcoming',
+      // 2026-12-13 补签时发现：这两条早就带着组键进了批准文件，清单没跟——本笔按已签值补齐。
+      'market-intelligence.calendar.interpretation',
+      'market-intelligence.calendar.value-filled'
     ])
   })
 

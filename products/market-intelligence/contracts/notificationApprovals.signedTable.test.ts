@@ -72,6 +72,13 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
   'market-intelligence.calendar.value-filled': { levels: ['center', 'toast', 'channel'], bypassQuietHours: false, surfaceGroup: 'calendar-events' },
   'market-intelligence.group-self-test.result': { levels: ['center', 'channel'], bypassQuietHours: false },
   /**
+   * 「生成帖子」新线（签署人 2026-12-13 签）：中心 + 手机，不批桌面与提示、不穿免打扰。
+   *
+   * 三条边界见批准文件里的同一条：生成完成即推送时刻（这条线只生成、不真发）；失败必推；
+   * 拒稿是结论不是失败。标题带【测试】、正文首句写清「测试链路，未真正发布」。
+   */
+  'market-intelligence.post-generation.result': { levels: ['center', 'channel'], bypassQuietHours: false },
+  /**
    * 环境档变了（需求稿 183 / 技术方案 184；签署人 2026-12-13 签，**先声明后签的一笔**）。
    *
    * 批 `center` + `channel`：读者做日内交易，环境一变要当场知道（用户 2026-12-12「轻通知与重分析都推手机」）。

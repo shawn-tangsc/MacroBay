@@ -322,6 +322,18 @@ export const marketIntelligenceProductManifest = {
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),
+    // 「生成帖子」（用户 2026-12-13）：新线的结果推手机，**标明是测试**（这一条只生成、不真发）。
+    // 申请只有手机一档；中心留痕由批准侧给（批准 `center + channel`）。
+    // 去重键带本次时刻：一次生成一条，重跑算新的一次。不穿透免打扰。
+    notificationEvent('market-intelligence.post-generation.result', {
+      category: 'completed',
+      body: true,
+      requiresUserAction: false,
+      requestedDisruptionLevels: ['channel'],
+      dedupeKeyTemplate: 'post-generation:{runAt}',
+      dedupeUnit: 'occurrence',
+      requestedBypassQuietHours: false
+    }),
     // N12：信号唤起的那次分析给出结论。只在这一条路径发，手动与日报都不发。
     // 去重键只用触发键与截止时刻——同一份证据重跑会换 runId，带上它读者会收到两条同样的结论。
     // 手机那一档按次收窄：同向收窄到只进中心，反向或新信息不传、按批准表全档（字段

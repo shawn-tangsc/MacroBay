@@ -140,6 +140,14 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   /** 「测试群能力」跑完一句话（用户 2026-12-13）：自测结果推手机。 */
   groupSelfTest: 'market-intelligence.group-self-test.result',
   /**
+   * 「生成帖子」这条新线的结果（用户 2026-12-13：推送这条要标成测试）。
+   *
+   * 一次生成只推一条；标题带【测试】、正文首句说清「测试链路，未真正发布」——这条线只生成、
+   * 不真发，所以「生成完成」就是它的推送时刻。失败必推；拒稿属于结论（`已结论：不继续 · 理由`），
+   * 不算失败也不重派。不穿免打扰。
+   */
+  postGenerationResult: 'market-intelligence.post-generation.result',
+  /**
    * 分析没跑成（2026-11-17 用户「失败了，怎么不报应用内通知出来」）。
    *
    * 手动与自动共用一个事件、**只有 `center` 一档**：手动失败读者在等，自动失败只报链路级

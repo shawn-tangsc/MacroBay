@@ -187,6 +187,12 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.groupSelfTest)]: '测试群能力跑完了',
     [BODY(IDS.groupSelfTest)]: '结果：{result} · 用时 {seconds} 秒。',
     [REASON(IDS.groupSelfTest)]: '你点了「测试群能力」自测。',
+    // 「生成帖子」新线（用户 2026-12-13）：这一条只生成、不真发，所以整条按测试写。
+    // 标题带【测试】、正文首句说清测试链路——读者要能一眼分出哪条是真的推送。
+    // 中性的「结果」二字同时覆盖成功与失败：成就是稿本身，不成就是卡在谁（正文里说）。
+    [TITLE(IDS.postGenerationResult)]: '【测试】帖子生成结果 · {title}',
+    [BODY(IDS.postGenerationResult)]: '测试链路，未真正发布。{body}',
+    [REASON(IDS.postGenerationResult)]: '你点了「生成帖子」，这是测试链路跑出来的一次结果。',
 
     // N12：信号唤起的那次分析出结论。正文由源头拼成品（结论一句 + 半句理由），这张表只是旧记录的回退句。
     [TITLE(IDS.analysisConclusion)]: '分析结论',
@@ -338,6 +344,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.groupSelfTest)]: 'Group self-test finished',
     [BODY(IDS.groupSelfTest)]: 'Result: {result} · {seconds}s.',
     [REASON(IDS.groupSelfTest)]: 'You ran the group self-test yourself.',
+    // The generated-post line only generates and never publishes, so the whole notice is marked as a test.
+    [TITLE(IDS.postGenerationResult)]: '[Test] Post generation result · {title}',
+    [BODY(IDS.postGenerationResult)]: 'Test line — not actually published. {body}',
+    [REASON(IDS.postGenerationResult)]: 'You pressed "Generate post"; this is one result from the test line.',
 
     [TITLE(IDS.analysisConclusion)]: 'Analysis conclusion',
     [BODY(IDS.analysisConclusion)]: 'The conclusion from this analysis is ready.',
