@@ -86,6 +86,11 @@ export type GroupTaskDeps = Readonly<{
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   pollMs?: number
+  /**
+   * 逐行落日志（2026-12-13 用户要求查「三个人为什么都说一句」）：把宿主 `room-progress`
+   * 的原始行（who / kind / text / observedAt）原样记下来，排障只认这些行，不靠猜。
+   */
+  log?: (event: string, fields?: Record<string, unknown>) => void
 }>
 
 export const GROUP_TASK_DEADLINE_MS = 60_000
@@ -334,6 +339,15 @@ export async function runGroupTask(input: Readonly<{
     const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
     return typeof record.who === 'string' ? record.who.trim() : ''
   }
+  /**
+   * 只有**真的说了话**的一行才算一棒（2026-12-13 真机：群里每只发言后都有「开始做了」这类
+   * 状态行，`who` 是成员名、`text` 为空，却被当成「这一棒交了」）。宿主行里 `kind` 缺席＝真消息，
+   * 有 `kind`＝状态/通知行，一律不算；正文空也不算。
+   */
+  const isRealMessage = (row: unknown): boolean => {
+    const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+    return record.kind === undefined && textOf(row) !== '（这一条没有正文）'
+  }
   const nextExpected = (): string => order.find((name) => !spoken.has(name)) ?? workflow.lead.name
 
   for (;;) {
@@ -347,6 +361,15 @@ export async function runGroupTask(input: Readonly<{
       const observedAt = now()
       let fresh = 0
       for (const row of said) {
+        const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+        deps.log?.('group-task-progress-row', {
+          workKey,
+          who: speakerOf(row),
+          kind: typeof record.kind === 'string' ? record.kind : null,
+          text: textOf(row),
+          observedAt: new Date(observedAt).toISOString()
+        })
+        if (!isRealMessage(row)) continue
         const speaker = speakerOf(row)
         if (speaker === '' || !order.includes(speaker) || spoken.has(speaker)) continue
         spoken.set(speaker, Object.freeze({

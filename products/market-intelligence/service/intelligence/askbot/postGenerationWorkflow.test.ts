@@ -24,7 +24,7 @@ const material = {
   url: 'https://example.com/news-1'
 }
 
-const fakeRooms = (repliesAtPoll: number) => {
+const fakeRooms = (repliesAtPoll: number, texts?: readonly [string, string, string]) => {
   let polls = 0
   const posts: string[] = []
   const created: string[] = []
@@ -48,7 +48,12 @@ const fakeRooms = (repliesAtPoll: number) => {
       polls += 1
       const count = polls >= repliesAtPoll ? 3 : 0
       const who = ['白鳞 · 选题', '青鳞 · 快讯', '巳蛇 · 新闻编辑部']
-      const replies = ['选题判断：值得写（题材硬）', '快讯稿正文：BTC 算力创新高…', '审稿结论：发（三点齐）']
+      // 「交稿」判据（业务口径）：选题 ≥20 字、稿子 ≥200 字。
+      const replies = (texts ?? [
+        '选题判断：值得写。素材有可引原文与时间，能写成一帖。',
+        `快讯稿正文：${'稿'.repeat(220)}`,
+        '审稿结论：发（三点齐：来源、时间、读数都对得上）。'
+      ])
         .slice(0, count)
         .map((text, index) => ({ who: who[index]!, text }))
       return { ok: true, value: [{ callId: 'c1', replies, speaking: [] }] }
@@ -158,5 +163,35 @@ describe('生成帖子：推手机', () => {
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const last = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     expect(last.channel).toBe('未送达')
+  })
+})
+
+describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', () => {
+  it('第二棒只给过程话、没有稿：终态 failed、detail 写「卡在 青鳞（第 2 棒）」、手机推卡点不推那段话', async () => {
+    const { db, store } = seededStore()
+    const processTalk = '稿子还没到我手上。这一棒我只定标准：素材是厂商自述，没有损失数字，也没有可指时间窗的资产读数。'
+    setGroupTaskRooms(fakeRooms(1, [
+      '选题判断：值得写。素材有可引原文与时间，能写成一帖。',
+      processTalk,
+      '按上面的方向审：等稿。'
+    ]).client)
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store,
+      dataDir: '/tmp/never-read',
+      material,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('青鳞')
+    expect(result.detail).toContain('第 2 棒')
+
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('failed')
+    expect(sent).toHaveLength(1)
+    const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
+    expect(body).toContain('卡在 青鳞 · 快讯（第 2 棒：没交稿）')
+    expect(body).not.toContain('我只定标准')
   })
 })

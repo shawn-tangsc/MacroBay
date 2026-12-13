@@ -149,6 +149,16 @@ export function roleDivisionRule(input: { description: string }): string {
     + '若你此刻没有发回读者的通道，就交回祖师爷，**不要谎称已发**。'
 }
 
+/**
+ * 群任务里的接力规矩（用户 2026-12-13：行为规矩进 instructions，不进公告）。
+ *
+ * 2026-12-13 真机：三只各答一句「我打算怎么干」就完事，谁也没交东西——因为它们的
+ * instructions 里只有「本职产出」，没有「在群里怎么接力、交什么才算交」。
+ */
+export const GROUP_RELAY_RULE = '在群任务里接力：①收到先回一句「收到 + 我这一棒交什么」；'
+  + '②**交的是东西，不是计划**——直接把这一棒的成品/数据/结论写出来，别只说自己打算怎么做；'
+  + '③做完在群里 @ 下一位（写完整显示名），一句话说明交了什么东西、请它接哪一棒。'
+
 export function buildRosterInstructions(input: {
   persona: string
   sharedWriting: string
@@ -177,7 +187,7 @@ export function buildRosterInstructions(input: {
     ].join('\n')
   // 生肖人设里**不写**派活工具的禁令与用法（用户 2026-12-10：以后任何角色都可能派活，
   // 「辰龙发现宏观好、申猴发现新闻好都可以 ask_bot」）。等真要用时再给那几只写，不提前铺。
-  return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, toolParagraph, builtinParagraph, input.dataCommonSense ?? '', input.sharedWriting]
+  return [BYPASS_DATA_GUARD, `${input.persona}${input.division ?? ''}`, GROUP_RELAY_RULE, toolParagraph, builtinParagraph, input.dataCommonSense ?? '', input.sharedWriting]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .join('\n\n')

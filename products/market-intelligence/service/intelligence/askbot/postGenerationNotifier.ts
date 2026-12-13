@@ -41,14 +41,19 @@ const draftOf = (run: GroupTaskRun): string => plainPhoneText(run.steps[1]?.data
 const reviewerOf = (run: GroupTaskRun): string => plainPhoneText(run.steps.at(-1)?.data ?? '')
 
 /** 正文参数（i18n 模板的 `{body}` 那一段）：成功给稿子本身，失败给「卡在谁（第几棒）」这句话。 */
-export function postGenerationBodyOf(run: GroupTaskRun): string {
-  if (run.ok) {
+export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
+  /** 业务终态判据：真出稿才推稿子；否则推卡点。 */
+  delivered: boolean
+  failureDetail?: string
+}> = { delivered: run.ok }): string {
+  if (input.delivered) {
     const draft = draftOf(run)
     const review = reviewerOf(run)
     return [draft, review === draft ? '' : review].filter((part) => part !== '').join('\n\n')
   }
   const stuck = run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
-  return [stuck, plainPhoneText(run.detail)].filter((part, index, all) => part !== '' && all.indexOf(part) === index).join(' · ')
+  const detail = plainPhoneText(input.failureDetail ?? run.detail)
+  return [stuck, detail].filter((part, index, all) => part !== '' && all.indexOf(part) === index).join(' · ')
 }
 
 export function postGenerationNotificationOf(input: Readonly<{
@@ -56,8 +61,12 @@ export function postGenerationNotificationOf(input: Readonly<{
   material: PostGenerationMaterial
   /** 本次推送时刻（去重键用）：一次生成一条，重跑算新的一次。 */
   at: string
+  /** 业务终态判据（默认按运行时的「每个人都说过一次」）。 */
+  delivered?: boolean
+  failureDetail?: string
 }>): NotificationSubmitRequest {
   const { run, material, at } = input
+  const delivered = input.delivered ?? run.ok
   return {
     eventTypeId: POST_GENERATION_EVENT_TYPE_ID,
     producerId: 'market-intelligence',
@@ -67,7 +76,7 @@ export function postGenerationNotificationOf(input: Readonly<{
     dedupeVars: { builder: 'template', vars: { runAt: at } },
     // 文案交给平台按事件键渲染（标题里的【测试】与正文首句都在 i18n 表里，代码不写字面量）。
     titleParams: { title: material.title },
-    bodyParams: { body: postGenerationBodyOf(run) },
+    bodyParams: { body: postGenerationBodyOf(run, { delivered, ...(input.failureDetail === undefined ? {} : { failureDetail: input.failureDetail }) }) },
     actions: [],
     occurredAt: at
   }

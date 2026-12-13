@@ -3,7 +3,9 @@ import { workLogActors } from '../../../../contracts/workLogActors'
 import { zodiacActorKeys } from '../../../../contracts/workLog'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
 import { registerZodiacHallDetailContent } from './zodiacHallDetailRegistry'
+import { POST_GENERATION_WORK_KEY_PREFIX } from './postGenerationDetail/PostGenerationDetailContent'
 import { ChiefSelfTestDetailContent, type ChiefSelfTestPayload } from './chiefSelfTestDetail/ChiefSelfTestDetailContent'
+import { PostGenerationDetailContent, type PostGenerationPayload } from './postGenerationDetail/PostGenerationDetailContent'
 import { PostRunDetailBody } from './postRunDetail/PostRunDetailBody'
 import { NewsAnalysisDetailSlot, newsAnalysisDetailDataOf } from './newsAnalysisDetail/NewsAnalysisDetailSlot'
 import { marketStateDetailContent } from './zodiacHallDetailMarketState'
@@ -98,12 +100,25 @@ registerZodiacHallDetailContent('zodiac-monkey', (detail, resolveText) => (
 ))
 
 /**
- * 发稿单（巳蛇）的内容槽换成它自己的抽屉内容：正文／状态条／时间线／四个分组。
+ * 发稿单（巳蛇）的内容槽按 **workKey 前缀**分派（2026-12-13 真机后）：
+ * - `askbot:` 是原来的发稿单，仍走 `PostRunDetailBody`；
+ * - `postgen:` 是「生成帖子」新线，走它自己的内容页。
+ * 不分派时新线的数据在库里、页面上却全是发稿单的空字段（「成稿成功:未投递 · 数据未上报」）。
  * 四个写手的产出按 actorKey 归并到主人，所以只注册 `zodiac-snake` 一个键。
  */
-registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => (
-  <PostRunDetailBody detail={detail} resolveText={resolveText} />
-))
+registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => {
+  const latest = detail.items.at(-1)
+  const payload = latest?.payload
+  if (latest !== undefined && latest.workKey.startsWith(POST_GENERATION_WORK_KEY_PREFIX) && payload !== undefined && payload !== null) {
+    return (
+      <PostGenerationDetailContent
+        emptyLabel={resolveText('pages.intelligence.portal.dashboard.workLog.hall.groupEmpty')}
+        payload={payload as PostGenerationPayload}
+      />
+    )
+  }
+  return <PostRunDetailBody detail={detail} resolveText={resolveText} />
+})
 
 /**
  * 「小道童 · 测试群能力」（用户 2026-12-13）：自测那一行点开后按整轮上报画。

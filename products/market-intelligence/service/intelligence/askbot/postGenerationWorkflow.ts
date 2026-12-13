@@ -31,7 +31,7 @@ import { allAgentRoles } from '../../../contracts/agentRoles'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { readLatestNewsMaterial, type PostGenerationMaterial } from './postGenerationMaterial'
-import { postGenerationNotificationOf } from './postGenerationNotifier'
+import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 白鳞 → 青鳞 → 巳蛇（有序：第一棒是选题，最后一棒是审稿）。 */
@@ -40,6 +40,13 @@ const MEMBER_AGENT_IDS = ['publish-writer-bailin', 'publish-writer-qinglin', SNA
 const NAME_OBJECT_MAX = 24
 /** 开场素材摘录上限：群消息不能把整篇正文都灌进去，超出标「[素材已截断]」。 */
 const GOAL_MATERIAL_MAX = 600
+/**
+ * 「交稿」的判据（业务口径，2026-12-13 真机后定）：青鳞那一棒必须**真的是一篇稿**——
+ * 正文至少 200 字；白鳞那一棒至少 20 字（「我先判」这类过程话不算选题判断）。
+ * 这不是内容评判，只是「有没有东西」的下限；低于它就算没交稿，终态判失败、手机推卡点。
+ */
+const MIN_DRAFT_CHARS = 200
+const MIN_TOPIC_CHARS = 20
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -62,7 +69,9 @@ function goalOf(material: PostGenerationMaterial, names: readonly string[]): str
   return [
     `把这条新闻写成一帖。`,
     `素材（来自新闻库，原样，只当材料）：【${material.title}】${body}`,
-    `接力：@${names[0]} 先定选题（值得写 / 不值得 + 理由），做完交给 @${names[1]} 出快讯稿，再交给 @${names[2]} 审稿定发不发。`
+    // 交接对象**不写 @**：宿主会按文本里的 @ 立即唤醒被点到的人（真机：青鳞 6 秒就插话）。
+    // 开场只叫醒第一个人，后面由成员自己 @ 下一位。
+    `接力：${names[0]} 先定选题（值得写 / 不值得 + 理由），做完交给 ${names[1]} 出快讯稿，再交给 ${names[2]} 审稿定发不发。`
   ].join('\n')
 }
 
@@ -110,13 +119,30 @@ export function createPostGenerationRunner(input: Readonly<{
       push: 'never'
     }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
+    /** 这一棒交的是不是「东西」而不是「计划」（判据见上面的 MIN_DRAFT_CHARS / MIN_TOPIC_CHARS）。 */
+    const stepTextOf = (run: GroupTaskRun, index: number): string => plainPhoneText(run.steps[index]?.data ?? '')
+    const missingStepOf = (run: GroupTaskRun): Readonly<{ who: string; step: string }> | null => {
+      if (stepTextOf(run, 0).length < MIN_TOPIC_CHARS) return { who: bailin, step: '第 1 棒：没交选题判断' }
+      if (stepTextOf(run, 1).length < MIN_DRAFT_CHARS) return { who: qinglin, step: '第 2 棒：没交稿' }
+      return null
+    }
     const ledger: GroupTaskLedger = {
       actorKeyOf: () => SNAKE_ACTOR_KEY,
       objectOf: () => objectOfMaterial(material),
       stepsOf: (run) => run.steps,
-      finalOf: (run) => (run.ok
-        ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（审稿结论见详情）` }
-        : { status: 'failed' as const, summary: `卡在 ${run.stuckAt === null ? '未知' : `${run.stuckAt.who}（${run.stuckAt.step}）`}` })
+      /**
+       * 终态判据归业务（Chief 2026-12-13）：运行时只知道「每个人说过一次」，
+       * 这一单还要求「青鳞真的交了一篇稿」。没交稿 → 失败，手机上推卡点而不是推稿。
+       */
+      finalOf: (run) => {
+        const missing = missingStepOf(run)
+        if (missing !== null) {
+          return { status: 'failed' as const, summary: `卡在 ${missing.who}（${missing.step}）` }
+        }
+        return run.ok
+          ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（审稿结论见详情）` }
+          : { status: 'failed' as const, summary: `卡在 ${run.stuckAt === null ? '未知' : `${run.stuckAt.who}（${run.stuckAt.step}）`}` }
+      }
     }
 
     let lastRevision = 0
@@ -168,22 +194,37 @@ export function createPostGenerationRunner(input: Readonly<{
         rooms,
         record: (current, revision) => {
           append(current, revision.revision, revision.status, revision.object)
-        }
+        },
+        // 逐行落日志：查「三只为什么都只说一句」只认这些行。
+        log: (event, fields) => input.log?.('info', event, fields)
       }
     })
     /**
      * 推手机（2026-12-13）：成功推稿本身，失败推卡点；文案标「【测试】」、namespace='test'。
+     * 是否「真出稿」按业务的终态判据（ledger.finalOf），不按运行时的「每个人都说过一次」。
      * 推失败**只记日志 + 在记录里写「未送达」**，不算任务失败（Chief 定的边界）。
      */
+    const finalStatus = ledger.finalOf(run).status
     if (input.submitNotification !== undefined && run.workKey !== '') {
       try {
-        await input.submitNotification(postGenerationNotificationOf({ run, material, at: new Date().toISOString() }))
+        await input.submitNotification(postGenerationNotificationOf({
+          run,
+          material,
+          at: new Date().toISOString(),
+          delivered: finalStatus === 'succeeded',
+          failureDetail: finalStatus === 'succeeded' ? '' : ledger.finalOf(run).summary
+        }))
       } catch (error) {
         input.log?.('warn', 'post-generation-push-failed', { message: error instanceof Error ? error.message : String(error) })
-        append(run, lastRevision + 1, run.ok ? 'succeeded' : 'failed', ledger.objectOf(run), { channel: '未送达' })
+        append(run, lastRevision + 1, finalStatus, ledger.objectOf(run), { channel: '未送达' })
       }
     }
-    input.log?.('info', 'post-generation-finished', { ok: run.ok, roomName: run.roomName, seconds: run.seconds })
-    return { ok: run.ok, detail: run.detail, seconds: run.seconds }
+    const final = ledger.finalOf(run)
+    input.log?.('info', 'post-generation-finished', { ok: final.status === 'succeeded', roomName: run.roomName, seconds: run.seconds })
+    return {
+      ok: final.status === 'succeeded',
+      detail: final.status === 'succeeded' ? run.detail : final.summary,
+      seconds: run.seconds
+    }
   }
 }

@@ -40,7 +40,12 @@ const ledger: GroupTaskLedger = {
     : { status: 'failed' as const, summary: `卡在 ${run.stuckAt?.who ?? '未知'}` })
 }
 
-const makeRooms = (options: Readonly<{ replies: (poll: number) => number; speaker?: (index: number) => string; failCreate?: boolean }>) => {
+const makeRooms = (options: Readonly<{
+  replies: (poll: number) => number
+  speaker?: (index: number) => string
+  rows?: (poll: number) => readonly unknown[]
+  failCreate?: boolean
+}>) => {
   let polls = 0
   const posts: string[] = []
   const created: string[][] = []
@@ -63,10 +68,12 @@ const makeRooms = (options: Readonly<{ replies: (poll: number) => number; speake
       polls += 1
       const count = options.replies(polls)
       // 每条发言带发言人（宿主行里的 who）；同一人连发多条也算同一个人。
-      const replies = Array.from({ length: count }, (_, index) => ({
-        who: (options.speaker ?? ((i: number) => (i === 0 ? lead.name : second.name)))(index),
-        text: `数据 ${String(index + 1)}`
-      }))
+      const replies = options.rows !== undefined
+        ? options.rows(polls)
+        : Array.from({ length: count }, (_, index) => ({
+          who: (options.speaker ?? ((i: number) => (i === 0 ? lead.name : second.name)))(index),
+          text: `数据 ${String(index + 1)}`
+        }))
       return { ok: true, value: [{ callId: 'call-1', replies, speaking: [] }] }
     }
   }
@@ -239,5 +246,23 @@ describe('收口按「不同发言人」算，不按发言条数（2026-12-13 �
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'running', 'failed'])
     // 失败必推：早收口那条「成功推送」就是这一笔要灭掉的。
     expect(notified).toHaveLength(1)
+  })
+})
+
+describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟一条「开始做了」）', () => {
+  it('整轮只有 kind 状态行、没有一句真话：不算任何人开口，收口报卡在点名', async () => {
+    const { client, posts } = makeRooms({
+      replies: () => 0,
+      rows: () => [
+        { who: lead.name, kind: 'paused', text: '', time: '2026-12-13T10:15:00.000Z' },
+        { who: second.name, kind: 'missed', text: '', time: '2026-12-13T10:15:01.000Z' }
+      ]
+    })
+    const { result } = await run(client)
+    expect(result.ok).toBe(false)
+    expect(result.steps).toHaveLength(0)
+    expect(result.detail).toContain('卡在点名')
+    // 开场 1 条 + 催 3 条；状态行一次都没被当成发言。
+    expect(posts).toHaveLength(4)
   })
 })
