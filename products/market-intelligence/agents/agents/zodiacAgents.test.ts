@@ -615,18 +615,18 @@ describe('十二生肖智能体', () => {
     expect(snake.personaLine).toContain('代笔等于越位')
   })
 
-  it('五个专职写手进角色表：真 bot、各挂一本写法、工具全 read、排在巳蛇之后', () => {
+  it('六只专职角色进角色表：真 bot、各挂一本写法、工具全 read、排在巳蛇之后', () => {
     // 用户 2026-12-11「十六就十六呀」：一帖一群的群成员必须是 bot，写法档位拉不进群。
     // 2026-12-12 银鳞（深评）进来 → 5（用户定「一种写法＝一本技能＋一只专门小弟」）。
-    expect(writerRoles).toHaveLength(5)
-    // 12 生肖 + 5 写手 + 小弟（2026-12-11：丑牛取证/校验）
-    expect(allAgentRoles).toHaveLength(agentRoles.length + 5 + deputyRoles.length)
+    expect(writerRoles).toHaveLength(6)
+    // 12 生肖 + 6 专职角色（写手 5 + 苍鳞素材 1） + 小弟（2026-12-11：丑牛取证/校验）
+    expect(allAgentRoles).toHaveLength(agentRoles.length + 6 + deputyRoles.length)
     expect(deputyRoles).toHaveLength(4)
     const snake = agentRoles.find((role) => role.agentId === 'zodiac-snake')!
     for (const role of writerRoles) {
       // 各挂一本：快评三位挂 publish-write，深评银鳞挂 publish-deep-review（两种写法不共用一本）。
       expect(role.skillIds, `${role.agentId} 只许挂一本`).toHaveLength(1)
-      expect(['publish-write-skill-v1', 'publish-deep-review-skill-v1'], `${role.agentId} 挂了不认识的写法`)
+      expect(['publish-write-skill-v1', 'publish-deep-review-skill-v1', 'publish-material-skill-v1'], `${role.agentId} 挂了不认识的写法`)
         .toContain(role.skillIds[0])
       expect(role.order > snake.order, `${role.agentId} 应排在巳蛇之后`).toBe(true)
       expect(role.personaLine, `${role.agentId} 缺写法那一句`).toBeTruthy()
@@ -661,7 +661,7 @@ describe('十二生肖智能体', () => {
           : 'writer'
       const key = dir === 'deputy'
         ? role.agentId
-        : role.agentId.replace(/^zodiac-/u, '').replace(/^publish-writer-/u, '')
+        : role.agentId.replace(/^zodiac-/u, '').replace(/^publish-writer-/u, '').replace(/^publish-material-/u, '')
       expect(existsSync(join(agentsDir, dir, `${key}.ts`)), `${role.agentId} 缺壳文件 ${dir}/${key}.ts`).toBe(true)
     }
   })

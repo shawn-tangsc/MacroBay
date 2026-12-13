@@ -122,8 +122,8 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     // 2026-12-11 构建就红在这里（壳其实在 deputy/）。
     seedModule: role.groupKind === 'deputy'
       ? `./agents/agents/deputy/${role.agentId}`
-      : role.agentId.startsWith('publish-writer-')
-        ? `./agents/agents/writer/${role.agentId.replace(/^publish-writer-/u, '')}`
+      : role.agentId.startsWith('publish-writer-') || role.agentId.startsWith('publish-material-')
+        ? `./agents/agents/writer/${role.agentId.replace(/^publish-writer-|^publish-material-/u, '')}`
         : `./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`,
     // 小弟不常驻（用户 2026-12-11）：表里写 false 的就不在启动时建 bot，派单时按 id 现建现用。
     seedOnStartup: role.seedOnStartup ?? true,

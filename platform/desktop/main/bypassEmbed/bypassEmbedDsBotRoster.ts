@@ -84,11 +84,12 @@ export const ENABLED_ZODIAC_IDS: readonly string[] = BYPASS_PRESETS
  * 四个专职写手（用户 2026-12-11：一帖一群的群成员必须是 bot，写法档位拉不进群）。
  *
  * 它们**不是生肖**（不进十二格），所以不能靠 `zodiac-` 前缀筛进来；前缀是唯一判据，
- * 写手 id 一律 `publish-writer-`——名单仍由预置派生，不在这里手写第二份。
+ * 写手 id 一律 `publish-writer-`，梳理素材的苍鳞是 `publish-material-`（2026-12-13）——
+ * 名单仍由预置派生，不在这里手写第二份。
  */
 export const ENABLED_WRITER_IDS: readonly string[] = BYPASS_PRESETS
   .map((preset) => preset.id)
-  .filter((id) => id.startsWith('publish-writer-'))
+  .filter((id) => id.startsWith('publish-writer-') || id.startsWith('publish-material-'))
 
 /**
  * 小弟 id：`ox-division-*`（丑牛）与 `zodiac-monkey-*`（申猴）。

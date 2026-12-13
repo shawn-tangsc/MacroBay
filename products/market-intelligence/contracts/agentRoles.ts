@@ -27,36 +27,8 @@
 /**
  * 文案版本（2026-12-09）：表没变、但 instructions 的写法段换了时要让 digest 变、让老安装对齐。
  *
- * v3（2026-12-09）：写法规格从「共用写规则」收成**渲染契约**（方向闭集 / 缺口三态 / 六个小标题），
- * 分析方式改由各角色自己的 skill 写；盘口按「过去 8 小时 → 是谁在推 → 后面 8 小时 → 动作」定序；
- * 巳蛇（审稿发帖）技能与 instructions 同批落。这一版的能力变化就是这些。
- *
- * v4（2026-12-10）：发帖角色改成两轮问答——Q1 只交正文（纯文本、无 markdown、无过程），
- * Q2 只交判断过程；技能与 instructions 同批落。
- *
- * v5（2026-12-10）：驳回句定成四步之一（选题不成立／数据撑不住／审稿没通过／不能发），
- * 不写判据代号、不交半稿、不加「稍后再试」；技能与 instructions 同批落。
- *
- * v6（2026-12-10）：署名行取消——用户「署名是最没用的」；工作流不再投 byline，技能与
- * instructions 同批落。
- *
- * v7（2026-12-10）：驳回改走出稿闸（封闭提问，只认「能」/「不能」开头），不解析正文；
- * 技能与 instructions 同批落。
- *
- * v8（2026-12-10）：署名改由系统在正文末尾统一追加一行；写手一个字都不写（自己再加就是两行）。
- *
- * v9（2026-12-10）：退回首行信封——恢复「先问能不能出稿」，正文不加任何前缀或标记。
- *
- * v10（2026-12-10）：两边统一到信封版（代码 7e522943c）——首行 POST / REJECT:<code>，
- * 技能与 instructions 同批改回。
- *
- * v11（2026-12-10）：收口到闸版，并把判据从黑名单改成白名单（只有答「能」才继续）；
- * 技能与 instructions 同批落。
- *
- * v12（2026-12-10）：署名删掉——用户「署名是最没用的」；系统不再追加，正文末尾没有任何署名。
- *
- * v13（2026-12-10）：12 只生肖接入 Chief 定稿的人设（背景、擅长、语气、忌），正文住在
- * `agents/agents/zodiacPersonas.ts`；instructions 的第一句不再是「按顺序读三本」。
+ * v3–v13（2026-12-09/10）：写法规格收成渲染契约；发帖角色两轮问答；驳回四步；
+ * 署名取消又加回再删掉；出稿闸改白名单；12 只生肖接入 Chief 定稿人设（历史见 git）。
  *
  * v15（2026-12-10）：交付形状改成「一次问完」——不再先问「能不能出稿」再问第二遍。
  *
@@ -68,7 +40,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 24
 
-export const AGENT_ROLE_SEED_VERSION = 32
+export const AGENT_ROLE_SEED_VERSION = 33
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -97,9 +69,9 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: '63cf8e2b',
-  // 31 那一版：加「审不过不许发」进巳蛇 persona（digest 09ad8219）；32 是银鳞那笔。
-  previous: Object.freeze({ version: 31, digest: '09ad8219' })
+  digest: 'b1f91667',
+  // 32 那一版：银鳞（深评）；33 是苍鳞（梳理素材）那笔。
+  previous: Object.freeze({ version: 32, digest: '63cf8e2b' })
 })
 
 export type AgentRole = Readonly<{
@@ -395,6 +367,24 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     ],
     order: '0605',
     personaLine: '你写深评：跨时点的长文，按「为什么／怎么传导到钱／什么情况下我错」三段；失效条件必须落在我们真有的读数上，写不出可观测的失效条件就不算写完。'
+  },
+  {
+    /**
+     * 用户 2026-12-13：梳理素材单独一只小弟（内部的按《梳理素材》表取，必要时上网找），
+     * 只出素材单，不判能不能出、不判过不过、不写正文。
+     */
+    zodiacKey: 'material-canglin', emoji: '🧾', zh: '苍鳞', en: 'Canglin',
+    agentId: 'publish-material-canglin', color: 'cyan', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '苍鳞 · 素材',
+    description: '梳理素材：按《梳理素材》的表用只读工具取各线已落库的结论，必要时上网找原文、链接与发布时间；只出素材单（七项，缺的写清），不判能不能出、不判稿子过不过、不写正文、不判深评。',
+    skillIds: ['publish-material-skill-v1'],
+    toolIds: [
+      'get_news_material', 'get_news_sentiment_item', 'get_latest_conclusion', 'get_cross_asset_snapshot',
+      'get_macro_market_snapshot', 'get_daily_pulse', 'get_evidence_excerpt', 'query_macro_calendar',
+      'get_policy_path', 'get_source_health'
+    ],
+    builtinTools: ['web_fetch', 'web_search'],
+    order: '0606',
+    personaLine: '你只做素材单：先判这次写什么，再按《梳理素材》的表去对应那条线取；每条带来源与时点，上网找来的必须带链接与抓取时刻；缺的写「缺：哪项＋为什么」，不判能不能出、不判过不过、不写正文、不判深评。'
   }
 ] as const)
 

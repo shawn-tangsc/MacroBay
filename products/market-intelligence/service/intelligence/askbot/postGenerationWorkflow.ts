@@ -20,7 +20,7 @@ import {
 } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 import type { PostGenerationRunner } from '@platform/desktop/main/bypassEmbed/bypassEmbedPostGenerationRunner'
 
-import { allAgentRoles } from '../../../contracts/agentRoles'
+import { WRITER_ID_BY_STYLE, allAgentRoles } from '../../../contracts/agentRoles'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { goalOf } from './postGenerationGoal'
@@ -41,7 +41,7 @@ import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNo
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 白鳞 → 青鳞 → 巳蛇（有序：第一棒是选题，最后一棒是审稿）。 */
-const MEMBER_AGENT_IDS = ['publish-writer-bailin', 'publish-writer-qinglin', SNAKE_ACTOR_KEY] as const
+const MEMBER_AGENT_IDS = ['publish-writer-bailin', WRITER_ID_BY_STYLE.qinglin, SNAKE_ACTOR_KEY] as const
 /** 群名第三段（对象）上限：约 20 汉字以内，长了压对象。 */
 const NAME_OBJECT_MAX = 24
 /** 开场素材摘录上限：群消息不能把整篇正文都灌进去，超出标「[素材已截断]」。 */
