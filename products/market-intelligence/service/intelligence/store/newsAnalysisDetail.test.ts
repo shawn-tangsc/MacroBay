@@ -62,7 +62,9 @@ describe('newsAnalysisDetailOf：四块投影', () => {
     })
 
     // 结论行与殿行同一份拼法：影响哪些市场 · 谁最关心；方向与强度不在这句里。
-    expect(detail?.verdict).toEqual({ line: 'BTC · 矿企', sentence: '赎回继续，矿企的现金流会更紧。' })
+    // 结论行只留「影响哪些市场」；受众另有一块，不重复（2026-12-13 用户点名）。
+    expect(detail?.verdict).toEqual({ line: 'BTC', sentence: '赎回继续，矿企的现金流会更紧。' })
+    expect(detail?.audienceText).toBe('矿企')
     expect(detail?.object?.title).toBe('以太坊现货 ETF 净流出 300 万美元')
     expect(detail?.whatText).toContain('以太坊现货 ETF 单日净流出')
     expect(detail?.transmission).toContain('授权参与者')
@@ -174,6 +176,7 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
       magnitudeOf: () => ({ magnitude: 7, systemic: false, sensitivity: 'medium' })
     })
     expect(withGrade?.why).toEqual({ magnitude: 7, systemic: false, sensitivity: 'medium', audience: '矿企' })
+    expect(withGrade?.audienceText).toBe('矿企')
     const without = newsAnalysisDetailOf(database, 'run-g1', { judgementOf: () => ({ titleZh: '标题' }) })
     expect(without).not.toHaveProperty('why')
     expect(JSON.stringify(without)).not.toContain('strength')

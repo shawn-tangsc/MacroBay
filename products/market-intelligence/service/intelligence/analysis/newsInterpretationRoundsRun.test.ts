@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
+import { newsRoundQuestions } from './newsInterpretationRounds'
+
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { runNewsInterpretationRounds } from './newsInterpretationRoundsRun'
 import { newsAudienceFollowUpQuestion } from './newsInterpretationRounds'
@@ -35,7 +37,8 @@ const answers = [
   'A：印证，价格没跟着涨，抛压没有兑现\nB：否证，ETF 还在净流出\nZ：编号不在清单里',
   '影响 BTC 现货与托管信心，经交易所净流出传导，一天内可见。',
   '若 ETF 净流转正，这个判断不成立。',
-  '「做 ETH 合约的短线交易者」'
+  '「做 ETH 合约的短线交易者」',
+  '交易所损失约 986 万美元，持币人账面亏损，影响按周。'
 ]
 
 describe('四轮问答执行器', () => {
@@ -49,7 +52,8 @@ describe('四轮问答执行器', () => {
         : question.includes('影响哪个资产') ? answers[2]!
           : question.includes('印证') ? answers[1]!
             : question.includes('这个判断就不成立') ? answers[3]!
-              : answers[4]!
+              : question.includes('经济影响') ? answers[5]!
+                : answers[4]!
       return { ok: true as const, text }
     })
     const outcome = await runNewsInterpretationRounds({
@@ -57,9 +61,9 @@ describe('四轮问答执行器', () => {
     })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
-    // 一问一次：五问正文 + 一问答「转深评」= 六次调用。
-    expect(invokeText).toHaveBeenCalledTimes(6)
-    expect(outcome.calls).toBe(6)
+    // 一问一次：正文五问 + 经济影响 + 转深评 = 七次调用（用户 2026-12-13 加第七问）。
+    expect(invokeText).toHaveBeenCalledTimes(7)
+    expect(outcome.calls).toBe(7)
     // 题面里不再要求任何 JSON 结构（这次要拆掉的就是它）；系统提示里那句「不要输出 JSON」不算要求。
     for (const text of sent) {
       expect(text).not.toContain('"what"')
@@ -80,6 +84,8 @@ describe('四轮问答执行器', () => {
     expect(outcome.body.outlook.mechanism).toContain('影响')
     expect(outcome.body.outlook.mechanism).not.toContain('不成立')
     expect(outcome.body.outlook.invalidationText).toContain('不成立')
+    // 第七问（用户 2026-12-13）：经济影响单独一段，写进 outlook，不混进其它字段。
+    expect(outcome.body.outlook.economicImpactText).toContain('986 万美元')
     // 「这条新闻是什么」那一块按 `action` 画：actor 恒空是**约定**（2026-12-12 用户拍定，
     // 不为一个字段多问一次模型），不许因为它空就把整块藏起来。
     expect(outcome.body.what.actor).toBe('')
@@ -229,14 +235,15 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
       if (question.includes('影响哪个资产')) return { ok: true as const, text: '影响日元。' }
       if (question.includes('印证')) return { ok: true as const, text: 'A：印证，ETF 净流入' }
       if (question.includes('这个判断就不成立')) return { ok: true as const, text: '若 ETF 转净流出，判断不成立。' }
+      if (question.includes('经济影响')) return { ok: true as const, text: '损失约 1 亿日元，出口商受益，影响按周。' }
       if (question.includes('值不值得转成深评')) return { ok: true as const, text: '否' }
       return { ok: true as const, text: '关注巴西对冲基金流动性的' }
     })
     const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
-    // 追问恰好一次：5 问正文 + 1 次追问 + 1 次转深评。
-    expect(invokeText).toHaveBeenCalledTimes(7)
+    // 追问恰好一次：5 问正文 + 经济影响 + 1 次追问 + 1 次转深评 = 8 次。
+    expect(invokeText).toHaveBeenCalledTimes(8)
     expect(asked).toContain(newsAudienceFollowUpQuestion)
     expect(outcome.audienceText).toBe('拉美宏观基金')
     expect(outcome.audienceText?.endsWith('的')).toBe(false)
@@ -251,6 +258,7 @@ describe('受众：答成「……的」就追问一次（用户 2026-12-09）',
       if (question.includes('印证')) return { ok: true as const, text: 'A：印证，ETF 净流入' }
       if (question.includes('这个判断就不成立')) return { ok: true as const, text: '若 ETF 转净流出，判断不成立。' }
       if (question.includes('值不值得转成深评')) return { ok: true as const, text: '否' }
+      if (question.includes('经济影响')) return { ok: true as const, text: '损失约 1 亿日元，出口商受益，影响按周。' }
       audienceCalls += 1
       return { ok: true as const, text: audienceCalls === 1 ? '关注巴西对冲基金流动性的' : '关注巴西流动性的人群的' }
     })
@@ -455,14 +463,15 @@ describe('空段不许把一条解读判死（2026-12-11）', () => {
       }
       const text = question.includes('印证') ? 'A：印证，价格没动'
         : question.includes('影响哪个资产') ? '影响现货。'
-          : question.includes('不成立') ? '若流正则不成立。' : '现货持有者'
+          : question.includes('不成立') ? '若流正则不成立。'
+            : question.includes('经济影响') ? '涉及金额未披露，现货持有者承担，影响按天。' : '现货持有者'
       return { ok: true as const, text }
     })
     const outcome = await runNewsInterpretationRounds({ ...base, invokeText })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) return
-    // 只重问一次：五问正文 + 一次重问 + 一次转深评。
-    expect(invokeText).toHaveBeenCalledTimes(7)
+    // 只重问一次：五问正文 + 经济影响 + 一次重问 + 一次转深评 = 8 次。
+    expect(invokeText).toHaveBeenCalledTimes(8)
     expect(outcome.paragraphs.summary).toContain('币安把比特币转入新钱包')
   })
 
@@ -480,5 +489,23 @@ describe('空段不许把一条解读判死（2026-12-11）', () => {
     if (outcome.ok) return
     expect(outcome.errorCode).toBe('news-no-output')
     expect(outcome.detailCode).toBe('news-no-output:change')
+  })
+})
+
+
+describe('第七问「经济影响」的题面自检（用户 2026-12-13）', () => {
+  it('题面要求三小项，且不出现方向词、不出现「注意风险」这类空话', () => {
+    const questions = newsRoundQuestions({ options: [], title: '某条新闻' })
+    const prompt = questions.economicImpact
+    expect(prompt).toContain('涉及多少钱')
+    expect(prompt).toContain('影响谁的账本')
+    expect(prompt).toContain('影响持续多久')
+    // 这些词只许以「禁止」的形式出现：出现方向词的每一行都必须带否定，否则就是让模型写它。
+    for (const line of prompt.split('\n')) {
+      if (!/偏多|偏空|中性|注意风险|值得关注/u.test(line)) continue
+      expect(line).toMatch(/不要|不许|不写/u)
+    }
+    // 没有金额时不许编：题面必须明说这一点。
+    expect(prompt).toContain('不许编')
   })
 })

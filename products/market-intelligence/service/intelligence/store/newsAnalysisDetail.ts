@@ -44,6 +44,10 @@ export type NewsAnalysisDetail = Readonly<{
     sensitivity?: 'high' | 'medium' | 'low'
     audience?: string
   }>
+  /** 谁最关心：`audience_tag` 原值，单独一块（不再只当结论行里的标签）。 */
+  audienceText?: string
+  /** 经济影响（第七问）：涉及多少钱 / 影响谁的账本 / 持续多久；模型没写就整块不画。 */
+  economicImpactText?: string
   /** 什么情况下这个看法会变：模型写的作废句；没有就整块不画。 */
   invalidationText?: string
   /** 已转深评：没转就不出现这个字段。 */
@@ -212,8 +216,10 @@ export function newsAnalysisDetailOf(
   const judgement = itemId === undefined ? undefined : options?.judgementOf?.(itemId)
   const audience = textOf(judgement?.audience)
 
-  // —— 结论：与殿行同一份拼法；方向/强度不进读者可见的这一行 ——
-  const line = newsWorkLogSummaryOf(judgement)
+  // —— 结论：与殿行同一份拼法，但**只留「影响哪些市场」**：受众已有专块，两处各说一遍是重复。
+  // 没有 markets（真库今天还没这列）就整行不画——不拿受众顶上来充当结论。
+  const markets = (judgement?.markets ?? []).map(value => value.trim()).filter(value => value.length > 0)
+  const line = markets.length === 0 ? undefined : newsWorkLogSummaryOf({ markets })
   const sentence = textOf((judgement as { valueLine?: unknown } | undefined)?.valueLine)
   // —— 对象：中文标题优先；没有读口就退回解读里的原文标题 ——
   // 标题只从判定读口来（中文优先）：没有就是没有，不拿 `conclusion.summary` 这种句子顶。
@@ -255,6 +261,7 @@ export function newsAnalysisDetailOf(
       }
   // —— 什么情况下这个看法会变（只读模型写的作废句；缺席整块不画）——
   const invalidationText = textOf(interpretation?.outlook?.invalidationText)
+  const economicImpactText = textOf(interpretation?.outlook?.economicImpactText)
   // —— 已转深评（没转就不出现这块）——
   const deepReviewRaw = interpretation?.deepReview
   const deepReview = deepReviewRaw === undefined
@@ -303,6 +310,8 @@ export function newsAnalysisDetailOf(
     ...(whatText === undefined ? {} : { whatText }),
     ...(transmission === undefined ? {} : { transmission }),
     ...(checks.length === 0 ? {} : { checks }),
+    ...(audience === undefined ? {} : { audienceText: audience }),
+    ...(economicImpactText === undefined ? {} : { economicImpactText }),
     ...(invalidationText === undefined ? {} : { invalidationText }),
     ...(deepReview === undefined ? {} : { deepReview }),
     ...(io === undefined ? {} : { io }),

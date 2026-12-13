@@ -202,6 +202,9 @@ export async function runNewsInterpretationRounds(input: Readonly<{
     if (audienceNeedsFollowUp(audienceAnswer)) {
       audienceAnswer = await ask(newsAudienceFollowUpQuestion, calls); calls += 1
     }
+    // 第 7 问（用户 2026-12-13）：经济影响——涉及多少钱 / 影响谁的账本 / 持续多久，一句话。
+    // 这一问失败或没答都只让这一块缺席，不影响出稿（内容不判失败）。
+    const economicImpactAnswer = await ask(questions.economicImpact, calls); calls += 1
     // 第 6 问（Chief 2026-12-12）：要不要转深评。答不成是/否就缺席，不编、不默认否。
     // 硬门槛（Chief 2026-12-13）：量级不到系统性档的**不问**，直接记「否」——判据自己筛，不靠配额。
     // 量级读不到（还没接上）时按「不知道」处理：照问，不拿缺失当不合格。
@@ -227,6 +230,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
       .replace(/```[a-zA-Z]*/gu, ' ')
       .split('\n').map(line => line.trim()).filter(line => line.length > 0)[0] ?? ''
     const audienceText = parseAudienceAnswer(audienceAnswer)
+    const economicImpactText = firstSentenceOf(economicImpactAnswer)
     const deepReview = deepReviewAsked ? parseDeepReviewAnswer(deepReviewAnswer) : ({ transfer: false } as const)
 
     // 方向：沿用评分给出的极性（触发事实的 value 开头），拿不到就退 range——不编方向。
@@ -297,6 +301,7 @@ export async function runNewsInterpretationRounds(input: Readonly<{
         mechanism: firstSentenceOf(marketAnswer),
         watchFor: [],
         ...(invalidation.length === 0 ? {} : { invalidationText: invalidation }),
+        ...(economicImpactText.length === 0 ? {} : { economicImpactText }),
         invalidation: { refKind: 'instant', at: input.snapshot.asOf }
       },
       // 恒为 []：缺口计算**尚未实现**（2026-12-12 用户拍定先不画这一块）。

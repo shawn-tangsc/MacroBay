@@ -96,6 +96,11 @@ export type NewsInterpretationRecord = Readonly<{
   }>
   outlook: Readonly<{
     direction: AnalysisConclusionDirection
+    /**
+     * 经济影响一句（用户 2026-12-13：第七问，固定三小项——涉及多少钱、影响谁的账本、持续多久）。
+     * 一句话、不写方向、不写读数；模型没写就缺席，不印「未写明」。
+     */
+    economicImpactText?: string
     /** 第三段正文：**只放传导**（哪个变量、怎么传到价格、多快）；作废条件在 `invalidationText`。 */
     mechanism: string
     watchFor: readonly NewsInterpretationWatchRef[]
