@@ -96,10 +96,14 @@ describe('叠线的归一化与轴（用户 2026-12-13：单轴、起点 = 100�
       overlay, baselineLabel: '起点 100'
     })
     const series = withLine.series as ReadonlyArray<Record<string, unknown>>
-    const markLine = series[0]!.markLine as { data?: unknown; label?: { formatter?: unknown }; lineStyle?: { type?: unknown } }
+    const markLine = series[0]!.markLine as { data?: unknown; label?: { formatter?: unknown; position?: unknown }; lineStyle?: { type?: unknown } }
     expect(markLine.data).toEqual([{ yAxis: 100 }])
     expect(markLine.label?.formatter).toBe('起点 100')
     expect(markLine.lineStyle?.type).toBe('dashed')
+    /* 「起点」两个字必须落在**窗口起点那一端**（用户 2026-12-13 真机：原先贴在右端/曲线中段，
+       读者会把它读成另一个数的起点）。这条断言就是那条规矩：label 锚左端。
+       改回 `insideEndTop`（右端）这里必须红。 */
+    expect(markLine.label?.position).toBe('insideStartTop')
     // 不给 label 就不画这条线（VIX 缺时上层不传）；写死一条孤线这里就红。
     const without = fearGreedChartOption({ points: fearGreed(window), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK, overlay })
     expect((without.series as ReadonlyArray<Record<string, unknown>>)[0]!.markLine).toBeUndefined()

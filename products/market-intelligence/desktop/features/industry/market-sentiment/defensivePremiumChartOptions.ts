@@ -252,13 +252,16 @@ function volatilityChartOption(
         areaStyle: { color: palette.line, opacity: 0.18 },
         // 100 参考线（用户 2026-12-13）：形状与老图那条 50 中性线完全一样，只是位置在 100、
         // label 走 i18n。它属于叠线，VIX 缺时整块不画，这条也不许单独留着。
+        // label 锚**左端**（`insideStartTop`）：那句话是「起点 100」，起点就在窗口第一天的左缘。
+        // 原先挂在右端（`insideEndTop`），真机上读起来像标在曲线中段，被当成另一个数的起点
+        // （用户 2026-12-13）；标签位置与那句话的语义必须同端，用例钉死。
         ...(baselineLabel === undefined ? {} : {
           markLine: {
             silent: true,
             symbol: 'none',
             lineStyle: { color: palette.axis, type: 'dashed' as const, width: 1 },
             label: {
-              show: true, position: 'insideEndTop' as const, formatter: baselineLabel,
+              show: true, position: 'insideStartTop' as const, formatter: baselineLabel,
               color: palette.muted, fontSize: fonts.meta, fontFamily: FONT
             },
             data: [{ yAxis: 100 }]
