@@ -339,16 +339,6 @@ export function firstSentenceLengthOf(text: string): number {
   return firstSentenceEnd(text.trim()) ?? text.trim().length
 }
 
-/**
- * 正文末尾那一截：中文加【】（`… · 【信号冲突】`），英文不加（`… · Bullish`）。
- *
- * 产品经理 2026-12-01 签署 A3 明写了这条分支；「看起来不统一」不是理由改成两边一样。
- */
-function wrappedDirectionTerm(direction: AnalysisConclusionDirection, language: AnalysisPushLanguage): string {
-  const term = directionTerm(direction, language)
-  return language === 'zh-CN' ? `【${term}】` : term
-}
-
 /** 方向词：按正文语言取那一份；越档的值不许落到「震荡」，一律按「暂不判断」处理。 */
 export function directionTerm(direction: AnalysisConclusionDirection, language: AnalysisPushLanguage): string {
   const terms = analysisConclusionPushPolicy.conclusionDirectionTerms[language]

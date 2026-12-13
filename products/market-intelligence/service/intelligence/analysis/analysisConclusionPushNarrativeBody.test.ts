@@ -33,13 +33,22 @@ describe('推送正文：四段', () => {
     for (const section of SECTIONS) expect(body.text).toContain(section)
   })
 
-  it('四段之间空一行、不带标签；芯片单独一行', () => {
+  it('四段之间空一行、不带标签；不再挂方向芯片', () => {
     const text = composeNarrativePushBody({ language: 'zh-CN', term: '震荡', narrativeSections: SECTIONS })!
-    const paragraphs = text.split('\n\n')
-    // 四段 + 芯片 = 五块。
-    expect(paragraphs).toHaveLength(5)
-    expect(paragraphs.at(-1)).toBe('【震荡】')
+    // 四段 = 四块；方向那一块已删（用户 2026-12-13）。
+    expect(text.split('\n\n')).toHaveLength(4)
+    expect(text).not.toContain('【')
+    expect(text).not.toContain('震荡')
     for (const label of ['结论：', '论据：', '判断：', '操作建议：']) expect(text).not.toContain(label)
+  })
+
+  it('五种方向各跑一次：四段版正文里不许出现方向标记', () => {
+    // 两个正文生成器都要守住：这条管 narrative 版，`analysisConclusionPush.test.ts` 管老模板。
+    for (const [term, marks] of [['偏多', ['偏多', '【']], ['偏空', ['偏空', '【']], ['震荡', ['震荡', '【']],
+      ['暂不判断', ['暂不判断', '【']], ['信号冲突', ['信号冲突', '【']]] as const) {
+      const text = composeNarrativePushBody({ language: 'zh-CN', term, narrativeSections: SECTIONS })!
+      for (const mark of marks) expect(text, term).not.toContain(mark)
+    }
   })
 
   it('读数触发：最前面多一句「刚刚触发」，含规则名与数据日', () => {

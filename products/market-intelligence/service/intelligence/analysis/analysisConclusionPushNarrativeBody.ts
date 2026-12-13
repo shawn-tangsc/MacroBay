@@ -32,10 +32,11 @@ export function composeNarrativePushBody(input: Readonly<{
   const triggerLine = input.trigger === undefined
     ? undefined
     : composePushTriggerSentence({ language: input.language, ...input.trigger })
+  // 方向不再挂进正文（用户 2026-12-13：polarity 只作内部标签，推送里一个方向字符都不许出现）。
+  // 四段原样按空行拼；`term` 仍留在入参里给调用方兼容，这一版不再用它。
   return [
     ...(triggerLine === undefined ? [] : [triggerLine]),
-    ...sections,
-    input.language === 'zh-CN' ? `【${input.term}】` : input.term
+    ...sections
   ].join('\n\n')
 }
 
