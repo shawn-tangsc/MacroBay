@@ -368,7 +368,7 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
     expect(askedOther).toHaveLength(0)
     const row = database.prepare('select status, payload_json from mi_work_log order by seq desc limit 1').get() as Record<string, unknown>
     expect(row.status).toBe('refused')
-    expect(JSON.parse(String(row.payload_json)).summary).toBe('已收到 08:00 → 未交回 · 不能：没有经济价值')
+    expect(JSON.parse(String(row.payload_json)).summary).toBe('已收到 08:00 → 未交回 · 不能：没有经济价值 · 用时 0 秒')
   })
 
   it('初判只回「能」没版面词：按快讯走并记 styleDefaulted', async () => {
@@ -1539,6 +1539,21 @@ describe('初判超时（2026-12-13 真机：45 秒把巳蛇掐掉，ms=45004）
     expect(busy).toContain('正在跑上一轮')
     expect(busy).not.toContain('没回初判')
     expect(busy).not.toContain('已受理')
+  })
+})
+
+describe('§12.6 终态那句带用时（2026-12-13 用户定）', () => {
+  it('成功收口那一行写下「用时 N 秒」，且只在这一行里', async () => {
+    const { workLog } = seeded()
+    const { board } = seededBoard()
+    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
+    const { ctx } = context(['能：快讯'])
+    await workflow(ctx as never)
+    const items = workLog.detail('askbot:liuyao-post-1').items
+    const last = items[items.length - 1]!
+    expect(last.summary ?? '').toContain('用时')
+    // 同一 workKey 只一条演进链：不因为补用时多出一行。
+    expect(items.filter((item) => (item.summary ?? '').includes('用时'))).toHaveLength(1)
   })
 })
 
