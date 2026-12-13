@@ -11,7 +11,7 @@
  *
  * 旧式输入（每人一棒，`each`）不删，由 `stepSpecsOf` 按成员表顺序**转成步骤**——运行时内部只有一条路径。
  */
-import type { GroupTaskMember, GroupTaskStep, GroupTaskStepSpec, GroupTaskWorkflow } from './bypassEmbedGroupTaskRuntime'
+import type { GroupTaskMember, GroupTaskRun, GroupTaskStep, GroupTaskStepSpec, GroupTaskWorkflow } from './bypassEmbedGroupTaskRuntime'
 
 /**
  * 这一步交什么：步骤名取「交付说明」冒号前那段（初判 / 三候选 / 正文 / 审稿），
@@ -107,4 +107,50 @@ export const replaySlotsOf = (
     replayed = advanceOf(specs, replayed, out)
   }
   return out
+}
+
+/**
+ * 占位 actor（如「本单写手」）的解析队列（2026-12-13 用户 C 方案）：
+ * 步骤表里写占位、真名由业务钩子 `workflow.resolveActor` 按当前进度给出。
+ *
+ * 三条规矩：
+ * 1. **解析一条冻结一条**：同一单全程同一个人，不许中途换人（业务钩子只读第 0 步）；
+ * 2. 还没解析出来的步骤保持占位——占位不匹配任何人，所以旁听者说话不算这一棒、不推进 cursor；
+ * 3. 解析只换名字，不动顺序与 `minChars`（认人与够不够是两个判据，别混）。
+ */
+export type GroupTaskActorQueue = Readonly<{
+  /** 当前步骤表：已解析的换真名，没解析的仍是占位。 */
+  specs: readonly GroupTaskStepSpec[]
+  /** 用当前进度解析还没解析的步骤；返回这次解析出几条（0＝还没到能解析的时候）。 */
+  resolve(run: GroupTaskRun): number
+}>
+
+export function actorQueueOf(
+  workflow: GroupTaskWorkflow,
+  specs: readonly GroupTaskStepSpec[],
+  memberNames: readonly string[],
+  log?: (event: string, fields?: Record<string, unknown>) => void
+): GroupTaskActorQueue {
+  const live = [...specs]
+  const frozen = new Set<number>()
+  // 步骤表里写的就是真人（在成员表里）的那些步不劳钩子；只有占位才解析。
+  specs.forEach((spec, index) => { if (memberNames.includes(spec.actor.name)) frozen.add(index) })
+  return {
+    specs: live,
+    resolve(run) {
+      const hook = workflow.resolveActor
+      if (hook === undefined) return 0
+      let resolved = 0
+      live.forEach((spec, index) => {
+        if (frozen.has(index)) return
+        const actor = hook(spec, run)
+        if (actor === undefined) return
+        frozen.add(index)
+        live[index] = { ...spec, actor }
+        log?.('group-task-actor-resolved', { step: index, from: spec.actor.name, to: actor.name })
+        resolved += 1
+      })
+      return resolved
+    }
+  }
 }

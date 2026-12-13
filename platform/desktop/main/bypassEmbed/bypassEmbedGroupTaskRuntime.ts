@@ -25,7 +25,8 @@ import {
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
 import { settlementOf, speakingNamesOf, runningDetailOf, unsettledFailureOf, watchdogActionOf } from './bypassEmbedGroupTaskSettlement'
-import { advanceOf, stepIndexFor, stepOfRow, replaySlotsOf, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
+import { advanceOf, actorQueueOf, stepIndexFor, stepOfRow, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
+import { replayStepsOf } from './bypassEmbedGroupTaskReplay'
 import { groupTaskNameIssueOf } from './bypassEmbedGroupTaskName'
 
 export { groupTaskNameIssueOf, type GroupTaskNameCheck } from './bypassEmbedGroupTaskName'
@@ -54,6 +55,11 @@ export type GroupTaskWorkflow = Readonly<{
    * 顺序由这张表决定，不由谁先说话决定；开场只点第一步的人。
    */
   steps?: readonly GroupTaskStepSpec[]
+  /**
+   * 步骤里的 actor 可以是**占位**（如「本单写手」）：真正谁开口才算这一棒，由业务这个钩子按进度解析。
+   * 返回 undefined＝还解析不出（保持占位，谁说话都不算这一棒）；返回 actor 即真名，**解析一次冻结**。
+   */
+  resolveActor?: (spec: GroupTaskStepSpec, run: GroupTaskRun) => GroupTaskMember | undefined
   /** @deprecated 旧式输入：没给 `steps` 时按成员表顺序转成每人一步（标废弃，不再新增调用方）。 */
   lead?: GroupTaskMember
   /** @deprecated 旧式输入（每人一棒的任务卡），随 `lead` 一起废弃。 */
@@ -163,6 +169,11 @@ export async function runGroupTask(input: Readonly<{
   const members = uniqueMembers(workflow)
   /** 步骤表：业务给了 `steps` 就用它（允许同一人多次）；旧式 `each` 按成员表顺序转成每人一步。 */
   const specs = stepSpecsOf(workflow, members)
+  /**
+   * 占位 actor（如「本单写手」）：业务钩子按进度解析成真名，解析一条冻结一条（同一单不许换人）。
+   * 成员表里写的是真人的步骤不走钩子——钩子只负责占位。
+   */
+  const actors = actorQueueOf(workflow, specs, members.map((member) => member.name), deps.log)
   const lead = specs[0]?.actor ?? workflow.lead ?? { id: '', name: '' }
   /**
    * 群名 = workflow.name + **本次时刻**（用户 2026-12-13：「以后在群标题后面，默认加上时间」）。
@@ -198,34 +209,9 @@ export async function runGroupTask(input: Readonly<{
     ok: false, detail, seconds: 0, nudges: 0, redos: 0, stuckAt: null
   })
 
-  /**
-   * 收口前**回读整个房间重建 steps**（2026-12-13 用户：证据本来就在群里，只是当场没认出来）。
-   *
-   * 轮询只负责「实时演进 + 看门狗」，抓漏了、认错了，记录里就一条都没有——但群里那几条消息还在。
-   * 规则：
-   * 1. 按宿主时间把真消息排成一条线，用**同一套步骤规则**重放：只认当前步、同人补一句覆盖、
-   *    交齐后回填它最后一步——和现场轮询完全一致（判据只能一处）；
-   * 2. 回读覆盖现场集合；回读**没有的步**保留现场抓到的那条（合并，不丢）；
-   * 3. 回读失败（端点不可读）→ 完全回落现场集合，并记 `group-task-progress-replay-failed`；
-   * 4. 回读**不参与收口判定**——判定仍按轮询里的推进结果。
-   */
-  const replaySteps = async (roomId: string): Promise<readonly (GroupTaskStep | undefined)[] | null> => {
-    const progress = await deps.rooms.progress(roomId)
-    if (!progress.ok) return null
-    const entries: Array<{ actor: string; data: string; at: number }> = []
-    let lastAt = started
-    for (const row of progress.value.flatMap((entry) => entry.replies)) {
-      if (!isRealMessage(row)) continue
-      const speaker = speakerOf(row)
-      if (speaker === '') continue
-      const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
-      const parsed = typeof record.time === 'string' ? Date.parse(record.time) : Number.NaN
-      lastAt = Number.isFinite(parsed) ? parsed : lastAt + 1
-      entries.push({ actor: speaker, data: textOf(row), at: lastAt })
-    }
-    entries.sort((left, right) => left.at - right.at)
-    return replaySlotsOf(specs, entries, started)
-  }
+  /** 收口前**回读整个房间重建 steps**（证据在群里；规则与失败回落见 `bypassEmbedGroupTaskReplay`）。 */
+  const replaySteps = (roomId: string) =>
+    replayStepsOf({ rooms: deps.rooms, roomId, specs: actors.specs, started, speakerOf })
 
   /** 收口：回读重建 steps → 写终态那条版本。失败也照样写，不装作没发生。 */
   const complete = async (partial: Readonly<{
@@ -279,8 +265,11 @@ export async function runGroupTask(input: Readonly<{
   if (!resolved.ok) return notStarted(resolved.detail)
 
   // 步骤表为空 / 步骤里的人在成员表里找不到：不建群、不留记录，直接说清（不猜、不补人）。
+  // 带 `resolveActor` 时占位 actor 不在成员表是正常的，交给钩子在跑到时解析（解析不出就停在那一棒）。
   if (specs.length === 0) return notStarted('没有可执行的步骤（workflow.steps 为空）')
-  const unknownActor = specs.find((spec) => !resolved.members.some((member) => member.name === spec.actor.name))
+  const unknownActor = workflow.resolveActor === undefined
+    ? specs.find((spec) => !resolved.members.some((member) => member.name === spec.actor.name))
+    : undefined
   if (unknownActor !== undefined) return notStarted(`步骤里的成员不在成员表：${unknownActor.actor.name}`)
 
   const nameCheck = groupTaskNameIssueOf(workflow.name)
@@ -293,14 +282,18 @@ export async function runGroupTask(input: Readonly<{
   }
   const roomId = created.value.roomId
 
+  /** 这一单此刻的样子（中间版本与解析钩子都复用它，别在别处再拼一份）。 */
+  const snapshotOf = (detail: string): GroupTaskRun => Object.freeze({
+    workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: false, detail,
+    seconds: elapsed(), nudges, redos, redoSteps: Object.freeze([...redoSteps]), stuckAt: null
+  })
+
   /**
    * 中间版本：**同一行原地演进**（用户 2026-12-13「希望能实时看到变化」）。
    * 开跑、群已建好、谁交了、谁正在写、还没结算——都走这一个口，不各写一段。
    */
   const noteRunning = (detail: string): void => {
-    const snapshot: GroupTaskRun = Object.freeze({
-      workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: false, detail, seconds: elapsed(), nudges, redos, redoSteps: Object.freeze([...redoSteps]), stuckAt: null
-    })
+    const snapshot = snapshotOf(detail)
     record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: detail })
     recordedVersions += 1
   }
@@ -366,6 +359,8 @@ export async function runGroupTask(input: Readonly<{
         continue
       }
       failedPolls = 0
+      // 占位写手：每轮先按当前进度解析一次（第 0 步交了就换真名；解析一条冻结一条，不许中途换人）。
+      actors.resolve(snapshotOf('进行中'))
       speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
       if (speakingNow.length > 0) {
         const speakingKey = speakingNow.join('|')
@@ -393,16 +388,18 @@ export async function runGroupTask(input: Readonly<{
         const speaker = speakerOf(row)
         if (speaker === '') continue
         // 归哪一步由**步骤表**决定，不由谁先说话决定（2026-12-13 用户定）；别人插话不算任何一棒。
-        const target = stepIndexFor(specs, cursor, speaker)
+        const target = stepIndexFor(actors.specs, cursor, speaker)
         if (target < 0) continue
         if (target === specs.length - 1 && slots[target] !== undefined) round += 1
         const rowTime = typeof record.time === 'string' ? record.time : ''
         const rowKey = `${speaker}|${rowTime}|${textOf(row)}`
         if (seenRows.has(rowKey)) continue
         seenRows.add(rowKey)
-        slots[target] = stepOfRow(specs, target, speaker, textOf(row), observedAt, observedAt - lastSeenAt)
+        slots[target] = stepOfRow(actors.specs, target, speaker, textOf(row), observedAt, observedAt - lastSeenAt)
         lastSeenAt = observedAt
-        cursor = advanceOf(specs, cursor, slots)
+        cursor = advanceOf(actors.specs, cursor, slots)
+        // 第 ⓪ 步一交就当场定写手（占位不匹配任何人）：同一批消息里的写手那一棒也能立刻认出来。
+        if (cursor > 0) actors.resolve(snapshotOf('进行中'))
         fresh += 1
       }
       if (fresh > 0) {
@@ -465,7 +462,7 @@ export async function runGroupTask(input: Readonly<{
       // 但群里有人正在写时顺延——正在改稿不是卡住（2026-12-13 真机：判失败那一刻青鳞正在写）。
       if (speakingNow.length > 0) settleSince = now()
       if (now() - settleSince >= deadlineMs) {
-        const failure = unsettledFailureOf(reason, specs.map((spec) => spec.actor.name))
+        const failure = unsettledFailureOf(reason, actors.specs.map((spec) => spec.actor.name))
         return await complete({ ok: false, detail: failure.detail, roomId, stuckAt: failure.stuckAt, msFrom: started })
       }
       continue
@@ -476,7 +473,7 @@ export async function runGroupTask(input: Readonly<{
      * 到点没人开口：**一直催，不判死**（2026-12-13 用户：卡住不许当常态）。
      * 催 3 次 → 转管理员一次 → 再催 3 次才判卡住；文案与理由统一在 `watchdogActionOf` 里拼。
      */
-    const who = specs[cursor]?.actor.name ?? ''
+    const who = actors.specs[cursor]?.actor.name ?? ''
     const stepLabel = `第 ${String(cursor + 1)} 棒`
     const lastSaid = slots[cursor]?.data ?? [...slots].reverse().find((slot): slot is GroupTaskStep => slot !== undefined)?.data ?? ''
     const action = watchdogActionOf({

@@ -17,7 +17,7 @@ import { createPostGenerationRunner, reviewVerdictOf } from './postGenerationWor
 /**
  * 「生成帖子」新线的守卫（2026-12-13）：
  * 1. 素材来自注入的新闻（标题原样进群名与对象），不从天上掉；
- * 2. 三棒按 白鳞 → 青鳞 → 巳蛇 的顺序点名，平台只发第一条开场；
+ * 2. 写手按初判定的版面选（默认快讯=青鳞），平台只发第一条开场；
  * 3. 记录挂巳蛇名下（zodiac-snake），payload 里带那条新闻的 itemId 与三棒原文；
  * 4. 运行时没注册房间客户端时不假装跑过。
  */
@@ -29,19 +29,37 @@ const material = {
   url: 'https://example.com/news-1'
 }
 
-/** 九步流程每一步的发言人（2026-12-13 用户定：同一个人出现多步）。 */
+/** 群成员（用户 2026-12-13 C 方案）：巳蛇、苍鳞、三只写手全在群里；白鳞不再出场。 */
+const BOTS = [
+  { id: 'bot-canglin', name: '苍鳞 · 素材' },
+  { id: 'bot-qinglin', name: '青鳞 · 快讯' },
+  { id: 'bot-molin', name: '墨鳞 · 深度' },
+  { id: 'bot-jinlin', name: '金鳞 · 盘口' },
+  { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
+] as const
+
+const SNAKE_SPEAKER = { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
+const CANGLIN_SPEAKER = { botId: 'bot-canglin', name: '苍鳞 · 素材' }
+const QINGLIN_SPEAKER = { botId: 'bot-qinglin', name: '青鳞 · 快讯' }
+const MOLIN_SPEAKER = { botId: 'bot-molin', name: '墨鳞 · 深度' }
+
+/**
+ * 十一步流程每一步的发言人（2026-12-13 用户定：同一个人出现多步）。
+ * 写手那五步（2 候选 / 4 开工卡 / 5 大纲 / 7 正文 / 9 标题）**不写死**：默认这单初判写「版面快讯」，
+ * 于是全是青鳞；换版面那两条用例自己换人（`fakeRooms` 的 `speakers` 参数）。
+ */
 const STEP_SPEAKERS = [
-  { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' },
-  { botId: 'bot-canglin', name: '苍鳞 · 素材' },
-  { botId: 'bot-bailin', name: '白鳞 · 选题' },
-  { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' },
-  { botId: 'bot-bailin', name: '白鳞 · 选题' },
-  { botId: 'bot-qinglin', name: '青鳞 · 快讯' },
-  { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' },
-  { botId: 'bot-qinglin', name: '青鳞 · 快讯' },
-  { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' },
-  { botId: 'bot-qinglin', name: '青鳞 · 快讯' },
-  { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
+  SNAKE_SPEAKER,
+  CANGLIN_SPEAKER,
+  QINGLIN_SPEAKER,
+  SNAKE_SPEAKER,
+  QINGLIN_SPEAKER,
+  QINGLIN_SPEAKER,
+  SNAKE_SPEAKER,
+  QINGLIN_SPEAKER,
+  SNAKE_SPEAKER,
+  QINGLIN_SPEAKER,
+  SNAKE_SPEAKER
 ] as const
 
 /** 每一步的默认交付（用户 2026-12-13 定稿 11 步：正文与标题分两次审）。 */
@@ -59,7 +77,20 @@ const DEFAULT_STEP_TEXTS = [
   '结论：发\n理由：标题有情绪也有事件\n改稿轮次：1'
 ] as const
 
-const fakeRooms = (repliesAtPoll: number, texts?: readonly string[], extra?: Readonly<{ createReason?: string }>, laterTexts?: readonly string[]) => {
+const fakeRooms = (
+  repliesAtPoll: number,
+  texts?: readonly string[],
+  extra?: Readonly<{ createReason?: string }>,
+  laterTexts?: readonly string[],
+  /** 换谁来说那五步写手话（默认青鳞：这单初判写的是「版面快讯」）。 */
+  speakers: readonly Readonly<{ botId: string; name: string }>[] = STEP_SPEAKERS,
+  /** 插在某一步之前的一句「旁听抢话」：`at` 是步骤序号，这一句不算那一棒。 */
+  interjections: readonly Readonly<{
+    at: number
+    speaker: Readonly<{ botId: string; name: string }>
+    text: string
+  }>[] = []
+) => {
   let polls = 0
   const posts: string[] = []
   const created: string[] = []
@@ -78,25 +109,24 @@ const fakeRooms = (repliesAtPoll: number, texts?: readonly string[], extra?: Rea
     roomIdByName: async () => ({ ok: true, value: null }),
     readState: async () => ({
       ok: true,
-      value: {
-        bots: [
-          { id: 'bot-canglin', name: '苍鳞 · 素材' },
-          { id: 'bot-bailin', name: '白鳞 · 选题' },
-          { id: 'bot-qinglin', name: '青鳞 · 快讯' },
-          { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
-        ]
-      }
+      value: { bots: BOTS.map((bot) => ({ ...bot })) }
     }),
     progress: async () => {
       polls += 1
       // 重跑（redo）后换一批文本：用例用它验「退回写手那一步、正文与标题一起重交」。
       const active = laterTexts !== undefined && polls > 2 ? laterTexts : list
       const count = polls >= repliesAtPoll ? active.length : 0
-      const replies = active.slice(0, count).map((text, index) => ({
-        ...STEP_SPEAKERS[index]!,
-        text,
-        time: new Date(Date.parse('2026-12-13T02:00:00.000Z') + index * 1_000).toISOString()
-      }))
+      const base = Date.parse('2026-12-13T02:00:00.000Z')
+      const replies = active.slice(0, count).flatMap((text, index) => [
+        ...interjections
+          .filter((entry) => entry.at === index)
+          .map((entry) => ({
+            ...entry.speaker,
+            text: entry.text,
+            time: new Date(base + index * 1_000 - 500).toISOString()
+          })),
+        { ...speakers[index]!, text, time: new Date(base + index * 1_000).toISOString() }
+      ])
       return { ok: true, value: [{ callId: 'c1', replies, speaking: [] }] }
     }
   }
@@ -127,7 +157,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.created[0]).toMatch(/^巳蛇 · 生成帖子 · BTC 算力创新高/)
     // 公告按**步骤**列：初判 → 三候选 → 开工卡 11 项 → 大纲 → 审卡与大纲 → 正文 → 审稿。
     expect(rooms.notices[0]).toContain('巳蛇 · 新闻编辑部：交 初判')
-    expect(rooms.notices[0]).toContain('白鳞 · 选题：交 三候选')
+    expect(rooms.notices[0]).toContain('本单写手：交 三候选')
     expect(rooms.notices[0]).toContain('开工卡 11 项')
     expect(rooms.notices[0]).toContain('逻辑大纲')
     expect(rooms.notices[0]).toContain('正文：')
@@ -148,7 +178,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
     expect((payload.news as Record<string, unknown>).title).toBe('BTC 算力创新高')
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.actor)).toEqual([
-      '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '白鳞 · 选题', '巳蛇 · 新闻编辑部', '白鳞 · 选题',
+      '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '青鳞 · 快讯', '巳蛇 · 新闻编辑部', '青鳞 · 快讯',
       '青鳞 · 快讯', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '巳蛇 · 新闻编辑部',
       '青鳞 · 快讯', '巳蛇 · 新闻编辑部'
     ])
@@ -156,13 +186,14 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(String(final.title_params_json)).toContain('关于〈BTC 算力创新高〉的帖子')
     // 记录里能回查群 id（阶段 1 口径）。
     expect(JSON.parse(String(final.detail_ref_json))).toMatchObject({ roomId: 'room-1', newsItemId: 'news-1' })
-    // 开工前 12 项：11 项来自白鳞的卡，逻辑大纲取青鳞大纲那一段原文；键全在。
+    // 开工前 12 项：11 项来自写手的卡，逻辑大纲取同一只写手大纲那一段原文；键全在。
     const parsed = JSON.parse(String(final.payload_json)) as Record<string, unknown>
     expect(Object.keys(parsed.prep as Record<string, string>)).toHaveLength(12)
     expect((parsed.prep as Record<string, string>)['关键读数']).toContain('0.3%')
     expect((parsed.prep as Record<string, string>)['逻辑大纲']).toContain('① 判断')
     expect(parsed.review).toMatchObject({ verdict: '发', rounds: '1' })
-    expect(parsed.members).toHaveLength(4)
+    // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
+    expect(parsed.members).toHaveLength(5)
     expect(String(parsed.handover)).toContain('→')
     // 标题由写手在正文那一步单独给：独立字段，不从正文第一行切。
     expect((parsed.post as Record<string, string>).title).toBe('算力新高不是利好，是成本线在抬')
@@ -187,6 +218,71 @@ describe('生成帖子：新线走群任务运行时', () => {
     const result = await runner()
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('没有可用的原文')
+  })
+})
+
+describe('写手按版面选人（2026-12-13 用户 C 方案：三只都在群里，同一单全程一只）', () => {
+  /** 写手那五步：三候选 / 开工卡 11 项 / 大纲 / 正文 / 标题。 */
+  const WRITER_STEPS: readonly number[] = [2, 4, 5, 7, 9]
+
+  const speakersWith = (writer: Readonly<{ botId: string; name: string }>) =>
+    STEP_SPEAKERS.map((speaker, index) => (WRITER_STEPS.includes(index) ? writer : speaker))
+
+  const payloadOfLast = (db: DatabaseSync): Record<string, unknown> => {
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    return JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+  }
+
+  it('初判点「深度」→ 候选／卡／大纲／正文／标题五步都是墨鳞，记录与交接写真名、不写占位', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[0] = '初判：能，要看 BTC 算力与成本线这两方面，版面：深度。'
+    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, speakersWith(MOLIN_SPEAKER)).client)
+    const result = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
+    expect(result.ok, result.detail).toBe(true)
+    const payload = payloadOfLast(db)
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.actor)).toEqual([
+      '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 深度', '巳蛇 · 新闻编辑部', '墨鳞 · 深度',
+      '墨鳞 · 深度', '巳蛇 · 新闻编辑部', '墨鳞 · 深度', '巳蛇 · 新闻编辑部',
+      '墨鳞 · 深度', '巳蛇 · 新闻编辑部'
+    ])
+    expect(String(payload.handover)).toContain('墨鳞 · 深度')
+    expect(String(payload.handover)).not.toContain('本单写手')
+  })
+
+  it('初判没写版面 → 按快讯（青鳞），并记 styleDefaulted（不猜、不静默）', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[0] = '初判：能，要看 BTC 算力与成本线这两方面。'
+    setGroupTaskRooms(fakeRooms(1, texts).client)
+    const logs: Array<{ event: string }> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      log: (level, event) => { void level; logs.push({ event }) }
+    })
+    const result = await runner()
+    expect(result.ok, result.detail).toBe(true)
+    // 只记一次（不刷屏）。
+    expect(logs.filter((entry) => entry.event === 'post-generation-style-defaulted')).toHaveLength(1)
+    const payload = payloadOfLast(db)
+    expect((payload.steps as Array<Record<string, unknown>>)[2]!.actor).toBe('青鳞 · 快讯')
+  })
+
+  it('旁听的青鳞在写手那一步抢话：不算那一棒，真写手（墨鳞）开口才算', async () => {
+    const { db, store } = seededStore()
+    const texts: string[] = [...DEFAULT_STEP_TEXTS]
+    texts[0] = '初判：能，要看 BTC 算力与成本线这两方面，版面：深度。'
+    texts[2] = '三候选：\n1 成本线在抬｜理由：单位成本曲线抬升\n2 价格背离｜理由：持仓背离\n3 同业扩产｜理由：扩产'
+    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, speakersWith(MOLIN_SPEAKER), [
+      { at: 2, speaker: QINGLIN_SPEAKER, text: '三候选：我旁听，先替它说三条（1 算力 2 成本 3 价格）' }
+    ]).client)
+    const result = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
+    expect(result.ok, result.detail).toBe(true)
+    const steps = payloadOfLast(db).steps as Array<Record<string, unknown>>
+    // 候选那一步记的是墨鳞的原文，不是旁听青鳞抢的那句。
+    expect(steps[2]!.actor).toBe('墨鳞 · 深度')
+    expect(String(steps[2]!.data)).toContain('成本线在抬')
+    expect(steps.some((step) => step.actor === '青鳞 · 快讯')).toBe(false)
   })
 })
 
@@ -257,7 +353,7 @@ describe('生成帖子：推手机', () => {
 })
 
 describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', () => {
-  it('写手那一步只给过程话、没有稿：终态 failed、detail 写「卡在 青鳞（第 7 步）」、手机推卡点不推那段话', async () => {
+  it('写手那一步只给过程话、没有稿：终态 failed、detail 写「卡在 青鳞 · 快讯（第 8 步）」、手机推卡点不推那段话', async () => {
     const { db, store } = seededStore()
     const processTalk = '稿子还没到我手上。这一棒我只定标准：素材是厂商自述，没有损失数字，也没有可指时间窗的资产读数。'
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
@@ -424,7 +520,7 @@ describe('标题归写手（2026-12-13 用户定：标题由小弟写，巳蛇�
 })
 
 describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手那一步）', () => {
-  it('白鳞的卡缺「版面」→ 不往下写，记 prep-incomplete，终态写清缺哪项', async () => {
+  it('写手的卡缺「版面」→ 不往下写，记 prep-incomplete，终态写清缺哪项', async () => {
     const { store } = seededStore()
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
     texts[4] = texts[4]!.split('\n').filter((line) => !line.startsWith('版面：')).join('\n')

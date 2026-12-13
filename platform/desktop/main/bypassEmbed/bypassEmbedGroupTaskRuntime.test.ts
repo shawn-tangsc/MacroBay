@@ -643,3 +643,49 @@ describe('按步排队（2026-12-13 用户定：同一个人可以出现多步�
     expect(result.steps.find((step) => step.index === 2)?.data).toContain('过了')
   })
 })
+
+describe('占位 actor 与 resolveActor（2026-12-13 用户 C 方案：写手按版面选，同一单全程一人）', () => {
+  const writer = { id: 'bot-c', name: '青鳞 · 快讯' }
+  const otherWriter = { id: 'bot-d', name: '墨鳞 · 深度' }
+  const slot = { id: '', name: '本单写手' }
+  const rowOf = (botId: string, name: string, text: string, secondAt: number) =>
+    ({ botId, name, text, time: new Date(1_700_000_000_000 + secondAt * 1000).toISOString() })
+
+  it('钩子按第 0 步选人：只认它，旁听先说不推进；解析一次即冻结（不许中途换人）', async () => {
+    let calls = 0
+    const byPlan: GroupTaskWorkflow = {
+      workKeyPrefix: 'postgen',
+      name: '巳蛇 · 生成帖子 · 测试对象',
+      members: [lead, writer, otherWriter],
+      goal: '按步骤来：先判，再出候选',
+      steps: [
+        { actor: lead, deliverable: '初判：能 / 不能 + 一句为什么', minChars: 4 },
+        { actor: slot, deliverable: '三候选：每条一句观点', minChars: 4 }
+      ],
+      deadlineMs: 300,
+      resolveActor: (spec, run) => {
+        // 占位才解析；真人在步骤表里的不归钩子管。
+        if (spec.actor.name !== slot.name) return undefined
+        const initial = run.steps.find((step) => step.index === 0)?.data
+        if (initial === undefined) return undefined
+        calls += 1
+        // 第一次按版面给青鳞，之后故意改成墨鳞：只许第一次生效。
+        return calls === 1 ? writer : otherWriter
+      }
+    }
+    const messages = [
+      rowOf('bot-a', lead.name, '初判：能发，素材够。', 1),
+      rowOf('bot-d', otherWriter.name, '三候选：我旁听，先说三条，不算。', 2),
+      rowOf('bot-c', writer.name, '三候选：1 观点一 2 观点二 3 观点三。', 3)
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows: (poll) => messages.slice(0, Math.min(messages.length, poll)) })
+    const time = clock()
+    const result = await runGroupTask({ workflow: byPlan, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    // 占位换成真名；旁听（墨鳞）抢的那句不算这一棒。
+    expect(result.steps.map((step) => step.actor)).toEqual([lead.name, writer.name])
+    expect(result.steps[1]?.data).toContain('观点一')
+    // 解析一次就冻结：第二次即使钩子想换人也不生效。
+    expect(calls).toBe(1)
+  })
+})
