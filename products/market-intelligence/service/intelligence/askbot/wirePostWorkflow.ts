@@ -15,6 +15,8 @@ import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWork
 import { findStaleWorkRows, staleWorkGoalOf } from './staleWorkSweep'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
 import { setShortOrderAliasRegistrar } from './shortOrderAlias'
+import { getGroupTailReaderForStartup } from '@platform/desktop/main/composition/askBotPlatformTool'
+import { runPostTracesBackfill } from './backfillPostTraces'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -100,4 +102,13 @@ export function wirePostWorkflow(input: Readonly<{
   }))
   // 只读那一半登记在这里（殿抽屉读正文／留痕／投递尝试）：IPC 那边按 `workLog.postRunSource` 取。
   setPostRunSourceReader(board === undefined ? undefined : createPostRunSourceReader(board))
+  // 启动补写（2026-12-13）：群原文只有应用进程读得到——留痕空着、群里有原文的最近几单补一次。
+  // 不阻塞启动：下一拍再跑，读口当刻取（它那时才装好），失败只记日志。
+  if (board !== undefined) {
+    setTimeout(() => {
+      const readGroupTail = getGroupTailReaderForStartup()
+      void runPostTracesBackfill({ board, ...(readGroupTail === undefined ? {} : { readGroupTail }), ...(input.log === undefined ? {} : { log: input.log }) })
+        .catch((error: unknown) => input.log?.('warn', 'askbot-traces-backfill-failed', { message: error instanceof Error ? error.message : String(error) }))
+    }, 5_000)
+  }
 }

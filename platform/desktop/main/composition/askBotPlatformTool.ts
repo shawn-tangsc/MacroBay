@@ -34,7 +34,7 @@ import { inFlightChannelTurnCount } from '../../../ai/agent-platform/channels/cu
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { getPlatformFetch } from '../../../network/platformFetch'
-import { createGroupReader } from '../bypassEmbed/bypassEmbedGroupRead'
+import { createGroupReader, type GroupReader } from '../bypassEmbed/bypassEmbedGroupRead'
 import { asAskBotDeliveryPart, askBotOriginFor, deliverAskBotResult, withAskOrigin } from './askBotAsyncDelivery'
 import { createAskBotFailureReporter } from './askBotFailureWiring'
 import { getAskBotUsageDatabase } from './askBotUsageDatabase'
@@ -45,6 +45,17 @@ import { recordAskBotUsage } from './askBotUsage'
  * 这里记一个固定值，只用于日志与失败回告，不参与任何判断（不许假装知道是谁）。
  */
 export const MACROBAY_MCP_CALLER = 'macrobay-mcp'
+
+/** 启动补写用的群原文读口（应用装配时登记；没装配就是 undefined——调用方自己判）。 */
+let groupTailReaderForStartup: GroupReader['readTail'] | undefined
+
+export function setGroupTailReaderForStartup(reader: GroupReader['readTail'] | undefined): void {
+  groupTailReaderForStartup = reader
+}
+
+export function getGroupTailReaderForStartup(): GroupReader['readTail'] | undefined {
+  return groupTailReaderForStartup
+}
 
 /**
  * 平台侧 ask_bot 的**产品可用入口**（用户 2026-12-11：丑牛要真建群，手里得有个能喊人的东西）。
@@ -106,6 +117,30 @@ export function createAskBotPlatformTool(input: {
     return home === undefined ? undefined : dirname(home)
   }
 
+  /**
+   * 群原文读口（一份实现、两处用：工作流上下文，以及启动补写留痕）。
+   *
+   * 启动补写要它，是因为群原文**只有应用进程读得到**——应用外的 bot 一律被策略挡住。
+   * 所以这里把它放进模块级槽位，产品侧启动时经 `groupTailReaderForStartup()` 取一次。
+   */
+  // 懒建：装配这个工具时**不许碰** electron 的 net（用例里没有 electron，碰了就炸）；
+  // 真去读群那一刻才建，行为与之前一样。
+  let cachedGroupTailReader: GroupReader['readTail'] | undefined
+  const groupTailReader: GroupReader['readTail'] = async (request) => {
+    if (cachedGroupTailReader === undefined) {
+      cachedGroupTailReader = createGroupReader({
+        ensureChild: async () => {
+          const url = await ensureDshReady()
+          return url === undefined ? { ok: false as const, detail: 'dsh-not-running' } : { ok: true as const, url }
+        },
+        fetchImpl: getPlatformFetch(),
+        log: input.log
+      }).readTail
+    }
+    return cachedGroupTailReader(request)
+  }
+  setGroupTailReaderForStartup(groupTailReader)
+
   const askBot: ReturnType<typeof createAskBot> = createAskBot({
     /**
      * 可派目标 = 生成的角色表 ＋ **主 Bot**（2026-12-11 用户：要一帖一群，得让巳蛇喊得动小道童）。
@@ -133,14 +168,7 @@ export function createAskBotPlatformTool(input: {
      * 端点**当刻取**（与 `invoke` 同一个出口）：子进程起来之前还没有 url，这时读就是
      * `child-not-running`——那是「我们没读到」，不是「群里没人说话」。
      */
-    readGroupTail: createGroupReader({
-      ensureChild: async () => {
-        const url = await ensureDshReady()
-        return url === undefined ? { ok: false as const, detail: 'dsh-not-running' } : { ok: true as const, url }
-      },
-      fetchImpl: getPlatformFetch(),
-      log: input.log
-    }).readTail,
+    readGroupTail: groupTailReader,
     invoke: async (invocation) => {
       // **端点调用当刻取**：合并之后 ask_bot 与产品工具同一台服务，它在子进程起来前就已经在，
       // 那时还没有 url；等到真的有人调这把工具，DSH 一定已经 ready。
