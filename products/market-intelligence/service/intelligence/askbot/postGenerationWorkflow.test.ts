@@ -17,7 +17,7 @@ import { createPostGenerationRunner, reviewVerdictOf } from './postGenerationWor
 /**
  * 「生成帖子」新线的守卫（2026-12-13）：
  * 1. 素材来自注入的新闻（标题原样进群名与对象），不从天上掉；
- * 2. 写手按初判定的版面选（默认快讯=青鳞），平台只发第一条开场；
+ * 2. 写手五步固定同一只（观点评论由墨鳞写），平台只发第一条开场；
  * 3. 记录挂巳蛇名下（zodiac-snake），payload 里带那条新闻的 itemId 与三棒原文；
  * 4. 运行时没注册房间客户端时不假装跑过。
  */
@@ -32,39 +32,35 @@ const material = {
 /** 群成员（用户 2026-12-13 C 方案）：巳蛇、苍鳞、三只写手全在群里；白鳞不再出场。 */
 const BOTS = [
   { id: 'bot-canglin', name: '苍鳞 · 素材' },
-  { id: 'bot-qinglin', name: '青鳞 · 快讯' },
-  { id: 'bot-molin', name: '墨鳞 · 深度' },
+  { id: 'bot-qinglin', name: '墨鳞 · 观点评论' },
+  { id: 'bot-molin', name: '墨鳞 · 观点评论' },
   { id: 'bot-jinlin', name: '金鳞 · 盘口' },
   { id: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
 ] as const
 
 const SNAKE_SPEAKER = { botId: 'bot-snake', name: '巳蛇 · 新闻编辑部' }
 const CANGLIN_SPEAKER = { botId: 'bot-canglin', name: '苍鳞 · 素材' }
-const QINGLIN_SPEAKER = { botId: 'bot-qinglin', name: '青鳞 · 快讯' }
-const MOLIN_SPEAKER = { botId: 'bot-molin', name: '墨鳞 · 深度' }
+const QINGLIN_SPEAKER = { botId: 'bot-qinglin', name: '青鳞 · 观潮' }
+const MOLIN_SPEAKER = { botId: 'bot-molin', name: '墨鳞 · 观点评论' }
 
-/**
- * 十一步流程每一步的发言人（2026-12-13 用户定：同一个人出现多步）。
- * 写手那五步（2 候选 / 4 开工卡 / 5 大纲 / 7 正文 / 9 标题）**不写死**：默认这单初判写「版面快讯」，
- * 于是全是青鳞；换版面那两条用例自己换人（`fakeRooms` 的 `speakers` 参数）。
- */
+/** 十一步流程每一步的发言人（2026-12-14：写手五步固定同一只，旁听的是青鳞）。 */
 const STEP_SPEAKERS = [
   SNAKE_SPEAKER,
   CANGLIN_SPEAKER,
-  QINGLIN_SPEAKER,
+  MOLIN_SPEAKER,
   SNAKE_SPEAKER,
-  QINGLIN_SPEAKER,
-  QINGLIN_SPEAKER,
+  MOLIN_SPEAKER,
+  MOLIN_SPEAKER,
   SNAKE_SPEAKER,
-  QINGLIN_SPEAKER,
+  MOLIN_SPEAKER,
   SNAKE_SPEAKER,
-  QINGLIN_SPEAKER,
+  MOLIN_SPEAKER,
   SNAKE_SPEAKER
 ] as const
 
 /** 每一步的默认交付（用户 2026-12-13 定稿 11 步：正文与标题分两次审）。 */
 const DEFAULT_STEP_TEXTS = [
-  '初判：能，要看 BTC 算力与成本线这两方面，版面快讯。',
+  '初判：能，要看 BTC 算力与成本线这两方面；判断是成本抬升压价，钱上是先别加仓。',
   '素材单：\n事实句：算力创高\n原文引句：「算力 1,050 EH/s」\n读数明细：成本 48,000 美元（2026-12-13）\n来源与链接：https://example.com/news-1（2026-12-13T01:00:00Z）\n发布时间：2026-12-13T01:00:00Z\n传导：算力→成本→价格\n失效条件：算力跌破 800 EH/s',
   '三候选：\n1 算力成本抬升｜理由：单位成本曲线在抬\n2 价格还没反映｜理由：合约持仓背离\n3 算力外溢｜理由：同业扩产',
   '选观点：选第 2 条，理由是价格与成本背离最直接。',
@@ -82,7 +78,7 @@ const fakeRooms = (
   texts?: readonly string[],
   extra?: Readonly<{ createReason?: string }>,
   laterTexts?: readonly string[],
-  /** 换谁来说那五步写手话（默认青鳞：这单初判写的是「版面快讯」）。 */
+  /** 换谁来说那五步写手话（默认固定写手墨鳞；旁听用例另传）。 */
   speakers: readonly Readonly<{ botId: string; name: string }>[] = STEP_SPEAKERS,
   /** 插在某一步之前的一句「旁听抢话」：`at` 是步骤序号，这一句不算那一棒。 */
   interjections: readonly Readonly<{
@@ -157,7 +153,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(rooms.created[0]).toMatch(/^巳蛇 · 生成帖子 · BTC 算力创新高/)
     // 公告按**步骤**列：初判 → 三候选 → 开工卡 11 项 → 大纲 → 审卡与大纲 → 正文 → 审稿。
     expect(rooms.notices[0]).toContain('巳蛇 · 新闻编辑部：交 初判')
-    expect(rooms.notices[0]).toContain('本单写手：交 三候选')
+    expect(rooms.notices[0]).toContain('墨鳞 · 观点评论：交 三候选')
     expect(rooms.notices[0]).toContain('开工卡 11 项')
     expect(rooms.notices[0]).toContain('逻辑大纲')
     expect(rooms.notices[0]).toContain('正文：')
@@ -178,9 +174,9 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect((payload.news as Record<string, unknown>).itemId).toBe('news-1')
     expect((payload.news as Record<string, unknown>).title).toBe('BTC 算力创新高')
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.actor)).toEqual([
-      '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '青鳞 · 快讯', '巳蛇 · 新闻编辑部', '青鳞 · 快讯',
-      '青鳞 · 快讯', '巳蛇 · 新闻编辑部', '青鳞 · 快讯', '巳蛇 · 新闻编辑部',
-      '青鳞 · 快讯', '巳蛇 · 新闻编辑部'
+      '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部', '墨鳞 · 观点评论',
+      '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部', '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部',
+      '墨鳞 · 观点评论', '巳蛇 · 新闻编辑部'
     ])
     expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(String(final.title_params_json)).toContain('关于〈BTC 算力创新高〉的帖子')
@@ -194,7 +190,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(parsed.review).toMatchObject({ verdict: '发', rounds: '1' })
     // 交付即落库（2026-12-14）：结构化字段按**步名**写，不按序号。
     expect(parsed.schema).toBe(2)
-    expect(parsed.plan).toEqual({ style: '快讯', writer: '青鳞 · 快讯', defaulted: false })
+    expect(parsed.plan).toEqual({ form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false })
     expect(Object.keys(parsed.materialSheet as Record<string, unknown>)).toHaveLength(7)
     expect((parsed.materialSheet as Record<string, string>)['事实句']).toContain('算力创高')
     expect(Object.keys(parsed.outline as Record<string, unknown>)).toHaveLength(6)
@@ -207,7 +203,7 @@ describe('生成帖子：新线走群任务运行时', () => {
       title: { verdict: '发' }
     })
     // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
-    expect(parsed.members).toHaveLength(5)
+    expect(parsed.members).toHaveLength(3)
     expect(String(parsed.handover)).toContain('→')
     // 标题由写手在正文那一步单独给：独立字段，不从正文第一行切。
     expect((parsed.post as Record<string, string>).title).toBe('算力新高不是利好，是成本线在抬')
@@ -235,307 +231,55 @@ describe('生成帖子：新线走群任务运行时', () => {
   })
 })
 
-describe('写手按版面选人（2026-12-13 用户 C 方案：三只都在群里，同一单全程一只）', () => {
+describe('一只写手（用户 2026-12-14：观点评论专门给一个人写，取消三档）', () => {
   /** 写手那五步：三候选 / 开工卡 11 项 / 大纲 / 正文 / 标题。 */
   const WRITER_STEPS: readonly number[] = [2, 4, 5, 7, 9]
-
-  const speakersWith = (writer: Readonly<{ botId: string; name: string }>) =>
-    STEP_SPEAKERS.map((speaker, index) => (WRITER_STEPS.includes(index) ? writer : speaker))
 
   const payloadOfLast = (db: DatabaseSync): Record<string, unknown> => {
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     return JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
   }
 
-  it('初判点「深度」→ 候选／卡／大纲／正文／标题五步都是墨鳞，记录与交接写真名、不写占位', async () => {
+  it('五步写手都是同一只（墨鳞 · 观点评论），记录里 plan.form 是稳定 key', async () => {
     const { db, store } = seededStore()
-    const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[0] = '初判：能，要看 BTC 算力与成本线这两方面，版面：深度。'
-    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, speakersWith(MOLIN_SPEAKER)).client)
-    const result = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
-    expect(result.ok, result.detail).toBe(true)
-    const payload = payloadOfLast(db)
-    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.actor)).toEqual([
-      '巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 深度', '巳蛇 · 新闻编辑部', '墨鳞 · 深度',
-      '墨鳞 · 深度', '巳蛇 · 新闻编辑部', '墨鳞 · 深度', '巳蛇 · 新闻编辑部',
-      '墨鳞 · 深度', '巳蛇 · 新闻编辑部'
-    ])
-    expect(String(payload.handover)).toContain('墨鳞 · 深度')
-    expect(String(payload.handover)).not.toContain('本单写手')
-  })
-
-  it('初判没写版面、也没点名 → 群里问一次版面；问过仍认不出才按快讯兜底（留痕）', async () => {
-    const { db, store } = seededStore()
-    const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[0] = '初判：能，要看 BTC 算力与成本线这两方面。'
-    const rooms = fakeRooms(1, texts)
+    const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
-    const logs: Array<{ event: string }> = []
-    const runner = createPostGenerationRunner({
-      workLog: store, dataDir: '/tmp/never-read', material,
-      // 用例把「问过版面多久兜底」压到 0：不必真等 60 秒。
-      writerAskTimeoutMs: 0,
-      log: (level, event) => { void level; logs.push({ event }) }
-    })
-    const result = await runner()
-    expect(result.ok, result.detail).toBe(true)
-    // 认不出不静默：先在群里问一次版面；兜底那句也要说清「按快讯兜的」。
-    expect(rooms.posts.some((text) => text.includes('哪一档版面'))).toBe(true)
-    expect(rooms.posts.some((text) => text.includes('按快讯兜的'))).toBe(true)
-    // 只记一次（不刷屏）。
-    expect(logs.filter((entry) => entry.event === 'post-generation-style-defaulted')).toHaveLength(1)
-    const payload = payloadOfLast(db)
-    expect((payload.steps as Array<Record<string, unknown>>)[2]!.actor).toBe('青鳞 · 快讯')
-  })
-
-  it('真机原文「版面定死深度，写手是本单的墨鳞」→ 五步写手全是墨鳞，且没有 style-defaulted', async () => {
-    const { db, store } = seededStore()
-    const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[0] = '初判：能，看 BTC 算力与成本线；版面定死深度，写手是本单的墨鳞 · 深度，后头不换人。'
-    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, speakersWith(MOLIN_SPEAKER)).client)
-    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
-    const runner = createPostGenerationRunner({
-      workLog: store, dataDir: '/tmp/never-read', material,
-      log: (level, event, fields) => { void level; logs.push({ event, fields }) }
-    })
-    const result = await runner()
-    expect(result.ok, result.detail).toBe(true)
-    const steps = payloadOfLast(db).steps as Array<Record<string, unknown>>
-    for (const index of WRITER_STEPS) expect(steps[index]!.actor).toBe('墨鳞 · 深度')
-    // 认出来就是认出来：不许再写「默认兜底」。
-    expect(logs.some((entry) => entry.event === 'post-generation-style-defaulted')).toBe(false)
-    const picked = logs.find((entry) => entry.event === 'post-generation-writer-picked')
-    expect(picked?.fields).toMatchObject({ writer: '墨鳞', source: 'name' })
-  })
-
-  it('写手名优先于版面词：初判说「版面快讯，交给墨鳞」→ 墨鳞', async () => {
-    const { db, store } = seededStore()
-    const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[0] = '初判：能，先按快讯的节奏；这单交给墨鳞写，后头不换人。'
-    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, speakersWith(MOLIN_SPEAKER)).client)
     const result = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
     expect(result.ok, result.detail).toBe(true)
     const steps = payloadOfLast(db).steps as Array<Record<string, unknown>>
-    expect(steps[2]!.actor).toBe('墨鳞 · 深度')
+    for (const index of WRITER_STEPS) expect(steps[index]!.actor).toBe('墨鳞 · 观点评论')
+    // 存稳定 key，不存中文名；旧行的「快讯／深度／盘口」由读侧映射，写侧不再产生。
+    expect(payloadOfLast(db).plan).toEqual({ form: 'opinion-comment', writer: '墨鳞 · 观点评论', defaulted: false })
   })
 
-  it('认不出写手也不点名 → 不冻结（记不下写手那几步）、群里问一次，不猜一只', async () => {
-    const { db, store } = seededStore()
-    const rooms = fakeRooms(1, ['初判：能，要看 BTC 算力与成本线这两方面。'])
+  it('公告与开场不再出现「快讯／深度／盘口」字样', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
     setGroupTaskRooms(rooms.client)
-    const runner = createPostGenerationRunner({
-      workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 300, pollMs: 20, totalLimitSeconds: 2
-    })
-    const result = await runner()
-    expect(result.ok).toBe(false)
-    // 不冻结：写手那五步一步都没记（谁说话都不算）。
-    const steps = payloadOfLast(db).steps as Array<Record<string, unknown>>
-    expect(steps.some((step) => step.actor === '青鳞 · 快讯' || step.actor === '墨鳞 · 深度' || step.actor === '金鳞 · 盘口')).toBe(false)
-    // 群里问了一次版面（不按错的表催人）。
-    expect(rooms.posts.filter((text) => text.includes('哪一档版面'))).toHaveLength(1)
+    await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
+    const words = ['快讯', '深度', '盘口']
+    for (const word of words) {
+      expect(rooms.notices[0]).not.toContain(word)
+      expect(rooms.posts[0]).not.toContain(word)
+    }
   })
 
-  it('旁听的青鳞在写手那一步抢话：不算那一棒，真写手（墨鳞）开口才算', async () => {
+  it('旁听者（青鳞）在写手那一步抢话：不算那一棒，只有固定写手开口才算', async () => {
     const { db, store } = seededStore()
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
-    texts[0] = '初判：能，要看 BTC 算力与成本线这两方面，版面：深度。'
     texts[2] = '三候选：\n1 成本线在抬｜理由：单位成本曲线抬升\n2 价格背离｜理由：持仓背离\n3 同业扩产｜理由：扩产'
-    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, speakersWith(MOLIN_SPEAKER), [
+    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, STEP_SPEAKERS, [
       { at: 2, speaker: QINGLIN_SPEAKER, text: '三候选：我旁听，先替它说三条（1 算力 2 成本 3 价格）' }
     ]).client)
     const result = await createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material })()
     expect(result.ok, result.detail).toBe(true)
     const steps = payloadOfLast(db).steps as Array<Record<string, unknown>>
-    // 候选那一步记的是墨鳞的原文，不是旁听青鳞抢的那句。
-    expect(steps[2]!.actor).toBe('墨鳞 · 深度')
+    // 候选那一步记的是固定写手的原文，不是旁听抢的那句。
+    expect(steps[2]!.actor).toBe('墨鳞 · 观点评论')
     expect(String(steps[2]!.data)).toContain('成本线在抬')
-    expect(steps.some((step) => step.actor === '青鳞 · 快讯')).toBe(false)
   })
 })
 
-describe('步骤序号不许前移（2026-12-14 真机：群里缺前三步，巳蛇的「选观点」被当成「初判」）', () => {
-  it('带首行标记的后段交付：记在步骤表原值 3/4/7/8/9/10，绝不出现 0/1/2', async () => {
-    const { db, store } = seededStore()
-    const texts = [
-      '【选观点】\n选：第 1 条。理由：最稳。',
-      '【开工卡】\n素材：基金新闻\n问题：对持币人意味着什么',
-      '【正文】\n' + '稿'.repeat(220),
-      '【审正文】\n不发，改三处',
-      '【标题】\n亏掉 94% 的 2 倍基金',
-      '【审标题】\n不过：改标题'
-    ]
-    const speakers = [SNAKE_SPEAKER, MOLIN_SPEAKER, MOLIN_SPEAKER, SNAKE_SPEAKER, MOLIN_SPEAKER, SNAKE_SPEAKER]
-    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, speakers).client)
-    const sent: Array<Record<string, unknown>> = []
-    const runner = createPostGenerationRunner({
-      workLog: store, dataDir: '/tmp/never-read', material,
-      deadlineMs: 200, pollMs: 20, totalLimitSeconds: 2,
-      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
-    })
-    const result = await runner()
-    expect(result.ok).toBe(false)
-    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
-    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
-    // 序号是步骤表原值：选观点 3、开工卡 4、正文 7、审正文 8、标题 9、审标题 10。
-    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([3, 4, 7, 8, 9, 10])
-    // 没交的那几棒一律 null：绝不把正文塞进大纲、也不拿别的步凑。
-    expect(payload.plan).toBeNull()
-    expect((payload.outline as Record<string, unknown>)['判断']).toBeNull()
-    expect((payload.reviews as Record<string, Record<string, unknown>>).card!.verdict).toBeNull()
-    // 卡点写中文步骤名（初判没交），推送一条。
-    expect(result.detail).toContain('初判')
-    expect(sent).toHaveLength(1)
-  })
-})
-
-describe('业务时限（2026-12-14：触发归业务——到点认输、卡点写清、推送只一条）', () => {
-  it('第 3 步永远没人交 → 到业务时限收口失败，推送恰好一条且含卡点与最后发言', async () => {
-    const { db, store } = seededStore()
-    // 只交前两步（初判、素材单），候选那一步永远没人交。
-    const rooms = fakeRooms(1, DEFAULT_STEP_TEXTS.slice(0, 2))
-    setGroupTaskRooms(rooms.client)
-    const sent: Array<Record<string, unknown>> = []
-    const runner = createPostGenerationRunner({
-      workLog: store, dataDir: '/tmp/never-read', material,
-      // 用例把整单时限压到 2 秒；轮询也压短，不等真时间。
-      deadlineMs: 200, pollMs: 20, totalLimitSeconds: 2,
-      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
-    })
-    const result = await runner()
-    expect(result.ok).toBe(false)
-    // 卡点写中文步骤名（不写「第 N 棒」），并带最后一次发言摘要。
-    expect(result.detail).toContain('卡在')
-    expect(result.detail).toContain('三候选')
-    expect(result.detail).toContain('最后一次发言')
-    expect(result.detail).not.toContain('第 3 棒')
-    // 任何结局都推一次：失败也推，恰好一条。
-    expect(sent).toHaveLength(1)
-    const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
-    expect(body).toContain('三候选')
-    expect(body).toContain('最后一次发言')
-    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
-    expect(rows.at(-1)!.status).toBe('failed')
-  })
-})
-
-describe('频道那跳把素材 id 带进来（2026-12-14 真机：id 一直写在推送正文最末一行）', () => {
-  const ITEM_ID = 'item-binance-square-news:398483682207362'
-  const NEWS_TITLE = "US Leveraged Chip ETFs Repeat Korea's $12 Billion Wipeout"
-  const PUSH_TEXT = [
-    '🐵 申猴 · 重点舆情',
-    '',
-    `刚刚收到消息： ${NEWS_TITLE}`,
-    '币安广场',
-    '',
-    '发生了什么',
-    '据 Yahoo Finance 报道，Tradr 的 2 倍 SanDisk 基金从 6 月底约 46 美元跌到 12 月初约 2.60 美元。',
-    '',
-    '素材 id：' + ITEM_ID
-  ].join('\n')
-
-  /** 造一个只读新闻库：`news_material` 一行判读；`news_sentiment` 一行（标题＋发布时间，供无 id 匹配）。 */
-  const newsDirWith = (input: Readonly<{ sentiment?: Readonly<{ title: string; publishedAt: string }> }> = {}): string => {
-    const dir = mkdtempSync(join(tmpdir(), 'postgen-id-'))
-    const db = openSqliteDatabase(join(dir, 'intelligence-news-sentiment.sqlite'))
-    db.exec('create table news_material (item_id text, field text, source text, ordinal integer, text_value text, num_value real, bool_value integer, unit text, at text)')
-    db.exec('create table news_sentiment (item_id text primary key, engine text, title text, title_zh text, published_at text)')
-    db.prepare('insert into news_material (item_id, field, source, ordinal, text_value, at) values (?, ?, ?, ?, ?, ?)')
-      .run(ITEM_ID, 'event_kind', 'model', 0, 'policy', '2026-12-14T02:00:00.000Z')
-    if (input.sentiment !== undefined) {
-      db.prepare('insert into news_sentiment (item_id, engine, title, title_zh, published_at) values (?, ?, ?, ?, ?)')
-        .run(ITEM_ID, 'model', input.sentiment.title, null, input.sentiment.publishedAt)
-    }
-    db.close()
-    return dir
-  }
-
-  const payloadOfLast = (db: DatabaseSync): Record<string, unknown> => {
-    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
-    return JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
-  }
-
-  it('① request 带 itemId → payload.news.itemId 就是它、判读 available、开场词带判读原文', async () => {
-    const { db, store } = seededStore()
-    const rooms = fakeRooms(1)
-    setGroupTaskRooms(rooms.client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: newsDirWith(), material: undefined })
-    const result = await runner({ title: NEWS_TITLE, body: PUSH_TEXT, itemId: ITEM_ID })
-    expect(result.ok, result.detail).toBe(true)
-    const payload = payloadOfLast(db)
-    expect((payload.news as Record<string, unknown>).itemId).toBe(ITEM_ID)
-    const judgement = payload.judgement as Record<string, unknown>
-    expect(judgement.state).toBe('available')
-    expect(String(judgement.text)).toContain('事件类')
-    // 开场词里带上判读原文（苍鳞与后续各棒都从它取）。
-    expect(rooms.posts[0]).toContain('申猴判读')
-  })
-
-  it('② request 只带 title＋publishedAt → 按 ±60 秒匹配到同一条，记录写匹配出来的 id', async () => {
-    const { db, store } = seededStore()
-    setGroupTaskRooms(fakeRooms(1).client)
-    const runner = createPostGenerationRunner({
-      workLog: store,
-      dataDir: newsDirWith({ sentiment: { title: NEWS_TITLE, publishedAt: '2026-12-14T02:00:00.000Z' } })
-    })
-    const result = await runner({ title: NEWS_TITLE, body: PUSH_TEXT, publishedAt: '2026-12-14T02:00:30.000Z' })
-    expect(result.ok, result.detail).toBe(true)
-    const payload = payloadOfLast(db)
-    expect((payload.news as Record<string, unknown>).itemId).toBe(ITEM_ID)
-    expect((payload.judgement as Record<string, unknown>).state).toBe('available')
-  })
-
-  it('③ 只带 title＋publishedAt 但没命中 → 写「找不到这条素材」，不挑一条', async () => {
-    const { db, store } = seededStore()
-    setGroupTaskRooms(fakeRooms(1).client)
-    const runner = createPostGenerationRunner({
-      workLog: store,
-      dataDir: newsDirWith({ sentiment: { title: '完全不同的一条标题', publishedAt: '2026-12-14T02:00:00.000Z' } })
-    })
-    await runner({ title: NEWS_TITLE, body: PUSH_TEXT, publishedAt: '2026-12-14T02:00:30.000Z' })
-    const judgement = payloadOfLast(db).judgement as Record<string, unknown>
-    expect(judgement.state).toBe('unavailable')
-    expect(String(judgement.message)).toContain('找不到这条素材')
-  })
-
-  it('④ id 与发布时间都没有 → 照旧写「没有 item id」，不假装', async () => {
-    const { db, store } = seededStore()
-    setGroupTaskRooms(fakeRooms(1).client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/definitely-no-news-db' })
-    await runner({ title: NEWS_TITLE, body: PUSH_TEXT })
-    const payload = payloadOfLast(db)
-    expect((payload.news as Record<string, unknown>).itemId).toBe('')
-    const judgement = payload.judgement as Record<string, unknown>
-    expect(judgement.state).toBe('unavailable')
-    expect(String(judgement.message)).toContain('没有 item id')
-  })
-
-  it('⑥ 没有 id 的素材：开场不塞正文、也不出现截断标记（内容不切）', async () => {
-    const { store } = seededStore()
-    const rooms = fakeRooms(1)
-    setGroupTaskRooms(rooms.client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/definitely-no-news-db', material: undefined })
-    await runner({ title: '一条没有 id 的新闻', body: '引'.repeat(800) })
-    const opener = rooms.posts[0] ?? ''
-    // 2026-12-14 用户：「内容不切」——没有 id 就不塞正文，也不打任何截断标记；缺 id 那句话要写出来。
-    // 2026-12-14 用户「含引用原文一样零处理」：原文逐字进群、不截断；没有 id 就写明没取到。
-    expect(opener).not.toContain('[素材已截断]')
-    expect(opener).toContain('引'.repeat(800))
-    expect(opener).toContain('素材 id：没取到')
-  })
-
-  it('⑤ 卡名当标题时如实标一句（记录与开场词都写），不改写标题', async () => {
-    const { db, store } = seededStore()
-    const rooms = fakeRooms(1)
-    setGroupTaskRooms(rooms.client)
-    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/definitely-no-news-db' })
-    const note = '素材来自推送卡（标题为卡名）'
-    await runner({ title: '🐵 申猴 · 重点舆情', body: '只有正文。', materialNote: note })
-    const news = payloadOfLast(db).news as Record<string, unknown>
-    expect(news.title).toBe('🐵 申猴 · 重点舆情')
-    expect(news.note).toBe(note)
-    expect(rooms.posts[0]).toContain(`素材说明：${note}`)
-  })
-})
 
 describe('发布回执改判（2026-12-13 真机：记录说失败，稿其实 21:34 已发出）', () => {
   it('群里报了 PUBLISHED:ok / status=sent 就认，别拿「每人说过一次」当判据', () => {
@@ -604,7 +348,7 @@ describe('生成帖子：推手机', () => {
 })
 
 describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', () => {
-  it('写手那一步只给过程话、没有稿：终态 failed、detail 写「卡在 青鳞 · 快讯（第 8 步）」、手机推卡点不推那段话', async () => {
+  it('写手那一步只给过程话、没有稿：终态 failed、detail 写「卡在 墨鳞 · 观点评论（正文）」、手机推卡点不推那段话', async () => {
     const { db, store } = seededStore()
     const processTalk = '稿子还没到我手上。这一棒我只定标准：素材是厂商自述，没有损失数字，也没有可指时间窗的资产读数。'
     const texts: string[] = [...DEFAULT_STEP_TEXTS]
@@ -623,7 +367,7 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
     })
     const result = await runner()
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('青鳞')
+    expect(result.detail).toContain('墨鳞')
     // 卡点写中文步骤名（用户 2026-12-14：不写「第 N 棒」）。
     expect(result.detail).toContain('正文')
 

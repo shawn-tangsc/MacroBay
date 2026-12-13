@@ -40,7 +40,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 24
 
-export const AGENT_ROLE_SEED_VERSION = 36
+export const AGENT_ROLE_SEED_VERSION = 37
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -69,9 +69,9 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'a3a94269',
-  // 35 撤掉能力清单那本；36 按 Chief 口径恢复（md 与代码描述并存，只挂苍鳞）。
-  previous: Object.freeze({ version: 35, digest: 'b1f91667' })
+  digest: '8b56516d',
+  // 37 = 墨鳞标题改「墨鳞 · 观点评论」（用户 2026-12-14：取消三档、观点评论只由一只写）。
+  previous: Object.freeze({ version: 36, digest: 'a3a94269' })
 })
 
 export type AgentRole = Readonly<{
@@ -334,7 +334,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
   },
   {
     zodiacKey: 'writer-molin', emoji: '📖', zh: '墨鳞', en: 'Molin',
-    agentId: 'publish-writer-molin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '墨鳞 · 深度',
+    agentId: 'publish-writer-molin', color: 'green', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '墨鳞 · 观点评论',
     description: '深度写法：从具体日期或名单进 → 讲机制与时间点 → 收在可核节点；不写报告分节。',
     skillIds: ['publish-write-skill-v1'],
     toolIds: [

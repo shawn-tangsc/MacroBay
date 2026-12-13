@@ -5,8 +5,7 @@
  * 0 巳蛇初判（能／不能 + 要看哪些方面 + 版面）/ 1 苍鳞素材单 / 2 本单写手 3 候选 / 3 巳蛇选 1 /
  * 4 本单写手开工卡 11 项 / 5 本单写手大纲六段 / 6 巳蛇审卡与大纲 / 7 本单写手正文 / 8 巳蛇审正文 /
  * 9 本单写手标题 / 10 巳蛇审标题 / 收口推手机。
- * 写手五步不写死人名（C 方案）：三只写手全在群里，由第 0 步的版面选一只、全程这一只
- * （`postGenerationWriter` 一处定义）；占位「本单写手」只活在步骤表与公告里，记录写真名。
+ * 写手五步固定同一只（2026-12-14）：观点评论由墨鳞写，全程不换人；记录与公告都写真名。
  * 留痕（巳蛇名下）：actorKey zodiac-snake；steps 每步原文；final 成 / 驳回 / 卡在谁。
  */
 export { publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
@@ -29,10 +28,8 @@ import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
 import { materialFromChannelRequest, newsMaterialByItemIdOf, readLatestNewsMaterial, readNewsMaterialByItemId, type PostGenerationMaterial } from './postGenerationMaterial'
-import { PLAN_WRITER_LINE, WRITER_SLOT_NAME, writerNameOf, writerPickOf } from './postGenerationWriter'
 import { materialSheetOf, outlineOf, reviewRecordOf } from './postGenerationTraceFields'
 import { POSTGEN_TOTAL_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
-import { createWriterResolver } from './postGenerationWriterResolver'
 import { markerStepOf } from './postGenerationStepMarkers'
 import {
   initialVerdictOf,
@@ -48,12 +45,10 @@ import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNo
 import { businessFinishOf, pushFinishOnce } from './postGenerationDelivery'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
-/** 群成员（C 方案）：巳蛇 + 苍鳞 + 三只写手全拉进来；写手那几步由第 0 步版面选人，白鳞不出场。 */
+/** 群成员：巳蛇 + 苍鳞 + 固定写手墨鳞（2026-12-14：观点评论只由这一只写，青鳞金鳞这条流不出场）。 */
 const MEMBER_AGENT_IDS = [
   'publish-material-canglin',
-  WRITER_ID_BY_STYLE.qinglin,
   WRITER_ID_BY_STYLE.molin,
-  WRITER_ID_BY_STYLE.jinlin,
   SNAKE_ACTOR_KEY
 ] as const
 /** 群名第三段（对象）上限：约 20 汉字以内，长了压对象。 */
@@ -100,8 +95,6 @@ export function createPostGenerationRunner(input: Readonly<{
   now?: () => Date
   /** 用例注入：一棒预算与轮询间隔（缺省仍是生产值；不新增常量）。 */
   deadlineMs?: number
-  /** 用例注入：认不出写手时，问过版面多久按快讯兜底（生产 60 秒；用例注入小值）。 */
-  writerAskTimeoutMs?: number
   /** 用例注入：整单业务时限（生产 600 秒，见 postGenerationDeadline；用例注入小值）。 */
   totalLimitSeconds?: number
   pollMs?: number
@@ -136,7 +129,7 @@ export function createPostGenerationRunner(input: Readonly<{
       input.log?.('warn', 'post-generation-member-unmapped', { agentIds: [...MEMBER_AGENT_IDS] })
       return { ok: false, detail: '发帖成员有角色不在名册里，未建群', seconds: Math.round((Date.now() - started) / 1000) }
     }
-    const [canglin, qinglin, molin, jinlin, snake] = names as [string, string, string, string, string]
+    const [canglin, molin, snake] = names as [string, string, string]
     /** 第 ⓪ 步：取申猴已落库的判读（带 id 按 id；没 id 写清没查到）。拿不到不编、不阻塞。 */
     const judgement = readJudgementOf(input.dataDir, material)
     if (judgement.state !== 'available') {
@@ -145,26 +138,21 @@ export function createPostGenerationRunner(input: Readonly<{
     const nowDate = input.now ?? (() => new Date())
     const totalLimitSeconds = input.totalLimitSeconds ?? POSTGEN_TOTAL_LIMIT_SECONDS
 
-    /** 初判没写版面时只记一次 styleDefaulted（不猜、不静默，也不刷屏）。 */
-    /** 写手占位替换：先认名字、再认版面词；认不出不冻结，群里问一次，问过才按快讯兜底（见该模块）。 */
-    const writerResolver = createWriterResolver({ rooms, log: input.log, askTimeoutMs: input.writerAskTimeoutMs })
-
     /** 步骤表（2026-12-13 用户定）：同一人可以出现多步——巳蛇在初判 / 选观点 / 审稿出现四次。 */
     const stepActor = (name: string) => ({ id: '', name })
-    /** 写手那五步的占位：真名由运行时的 `resolveActor` 钩子按版面换掉（占位不许进记录）。 */
-    const writerSlot = stepActor(WRITER_SLOT_NAME)
+    /** 写手五步固定同一只（用户 2026-12-14：观点评论专门给一个人写，不再按版面选人）。 */
+    const writerSlot = stepActor(molin)
     const workflow: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
       // 群名第三段带本次时刻（带秒）：同名再建不撞，格式仍是三段。
       name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
-      // 三只写手全在群里（旁听两只不许抢话），谁开口由第 0 步的版面决定。
-      members: [stepActor(canglin), stepActor(qinglin), stepActor(molin), stepActor(jinlin), stepActor(snake)],
-      resolveActor: writerResolver.resolve,
+      // 群里只有这一单真正会说话的三只：巳蛇、苍鳞、固定写手墨鳞。
+      members: [stepActor(canglin), stepActor(molin), stepActor(snake)],
       // 认步先认交付首行标记（路由，不是内容审查）；认不到回落 actor 顺序。
       markerStepOf,
       steps: [
         // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
-        { actor: stepActor(snake), deliverable: `初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清要看哪些方面（标的／哪条线／要什么读数）与版面（只能从这三档里选：${PLAN_WRITER_LINE}），不能就写「不写：<原因>」`, minChars: 6 },
+        { actor: stepActor(snake), deliverable: '初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清这篇要让读者带走什么：判断是什么、落到读者要不要动钱（要不要加／减／等、动哪一头），不能就写「不写：<原因>」', minChars: 6 },
         // 第 ① 步：照初判的指向取素材，下游都从它取。
         { actor: stepActor(canglin), deliverable: '素材单：照初判点的那几方面按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
         { actor: writerSlot, deliverable: '三候选：基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
@@ -185,7 +173,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(snake), deliverable: '审标题：过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
       // 卡名当标题时开场词先说一句（不改写标题）；没有说明就只给开场词。
-      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake }, judgement, request?.readerMessage)].filter((line) => line !== '').join('\n'),
+      goal: [materialNote === '' ? '' : `素材说明：${materialNote}`, goalOf(material, { canglin, snake, writer: molin }, judgement, request?.readerMessage)].filter((line) => line !== '').join('\n'),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000
     }
@@ -197,8 +185,8 @@ export function createPostGenerationRunner(input: Readonly<{
     /** 按**步名**取那一步的原文（2026-12-14：不再按序号，序号偏了也不串）。 */
     const textOfNamed = (run: GroupTaskRun, name: string): string =>
       plainPhoneText(run.steps.find((step) => step.name === name)?.data ?? '')
-    /** 本单写手（真名）：与 `resolveActor` 同一处映射，记录与失败文案里不许出现占位名。 */
-    const writerOf = (run: GroupTaskRun): string => writerNameOf(textAt(run, 0))
+    /** 本单写手（真名）：固定一只，不再按版面选。 */
+    const writerOf = (_run: GroupTaskRun): string => molin
     /** 开工卡 12 项：11 项按行首项名收＋大纲原文；键全在、没交为 null（不拿正文反推）。 */
     const prepOf = (run: GroupTaskRun): Readonly<Record<PrepItemName, string | null>> => {
       const fromCard = prepRecordOf(textOfNamed(run, '开工卡'))
@@ -368,11 +356,8 @@ export function createPostGenerationRunner(input: Readonly<{
       // 开工卡 12 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
       prep: prepOf(current),
       schema: 2, // 记录形状：老行没有这个键 → 详情画「字段未落」
-      /** 版面来源：初判定的那一档与写手真名；认不出为 null（不猜）。 */
-      plan: (() => {
-        const pick = writerPickOf(textOfNamed(current, '初判'))
-        return pick === undefined ? null : { style: pick.plan, writer: pick.name, defaulted: false }
-      })(),
+      /** 体裁与写手：稳定 key（不存中文名），旧行的「快讯／深度／盘口」由读侧映射，不改写历史。 */
+      plan: textOfNamed(current, '初判') === '' ? null : { form: 'opinion-comment', writer: molin, defaulted: false },
       materialSheet: materialSheetOf(textOfNamed(current, '素材单')),
       outline: outlineOf(textOfNamed(current, '逻辑大纲')),
       reviews: {
@@ -395,9 +380,7 @@ export function createPostGenerationRunner(input: Readonly<{
       // 读者自己说的话：单独一个键（2026-12-14「分开存」），不并进 news。
       ...(request?.readerMessage === undefined ? {} : { reader: Object.freeze({ message: request.readerMessage }) }),
       // 交接按**步骤顺序**写（同一个人出现多步），不按成员表顺序；写手那几步写真名，不写占位。
-      handover: (workflow.steps ?? [])
-        .map((step) => (step.actor.name === WRITER_SLOT_NAME ? writerOf(current) : step.actor.name))
-        .join(' → '),
+      handover: (workflow.steps ?? []).map((step) => step.actor.name).join(' → '),
       // 标题是独立字段：详情「这帖长什么样」取这里，手机与殿共用 postOf 同一条切法。
       post: postOf(`${stepAt(current, 9)?.data ?? ''}\n${stepAt(current, 7)?.data ?? ''}`, stepAt(current, 10)?.data ?? ''),
       ok: current.ok,
