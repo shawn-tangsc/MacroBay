@@ -79,6 +79,58 @@ export function latestNewsMaterialOf(database: import('node:sqlite').DatabaseSyn
   })
 }
 
+/**
+ * 按素材 id 取这一条的原文（2026-12-14 真机：引用的那段文本被截断，id 却一直在里面）。
+ * 拿到 id 就以库里的标题/正文为准——不拿被截断的残文当素材；查不到回 undefined。
+ */
+export function newsMaterialByItemIdOf(database: import('node:sqlite').DatabaseSync, itemId: string): PostGenerationMaterial | undefined {
+  const id = itemId.trim()
+  if (id === '') return undefined
+  const row = database.prepare(`
+    select s.item_id as itemId, s.title as title, s.published_at as publishedAt,
+           d.url as url, d.body_text as body, d.body_source as bodySource
+      from news_sentiment s
+      join news_document d on d.item_id = s.item_id
+     where s.item_id = ?
+       and d.state = 'available'
+       and s.title is not null
+       and trim(s.title) <> ''
+       and d.body_text is not null
+       and trim(d.body_text) <> ''
+     limit 1
+  `).get(id) as Record<string, unknown> | undefined
+  if (row === undefined) return undefined
+  const title = String(row.title ?? '').trim()
+  const body = String(row.body ?? '').trim()
+  if (title === '' || body === '') return undefined
+  const url = typeof row.url === 'string' ? row.url.trim() : ''
+  return Object.freeze({
+    itemId: String(row.itemId ?? '').trim(),
+    title,
+    body,
+    publishedAt: String(row.publishedAt ?? ''),
+    ...(url === '' ? {} : { url }),
+    ...(typeof row.bodySource === 'string' && row.bodySource !== '' ? { bodySource: row.bodySource } : {})
+  })
+}
+
+/** 打开新闻库按 id 取一条；库打不开/查不到都回 undefined（调用方回落引用正文，不猜）。 */
+export function readNewsMaterialByItemId(dataDir: string, itemId: string): PostGenerationMaterial | undefined {
+  let database: import('node:sqlite').DatabaseSync | undefined
+  try {
+    database = openSqliteDatabase(newsDatabasePathOf(dataDir), { readOnly: true })
+    return newsMaterialByItemIdOf(database, itemId)
+  } catch {
+    return undefined
+  } finally {
+    try {
+      database?.close()
+    } catch {
+      // 同上：关不掉不影响读到的结果。
+    }
+  }
+}
+
 /** 打开新闻库取一条素材；库打不开/查不到都回 undefined（由调用方如实报「没有可用原文」）。 */
 export function readLatestNewsMaterial(dataDir: string): PostGenerationMaterial | undefined {
   let database: import('node:sqlite').DatabaseSync | undefined

@@ -61,6 +61,8 @@ export type GroupTaskWorkflow = Readonly<{
    * 返回 undefined＝还解析不出（保持占位，谁说话都不算这一棒）；返回 actor 即真名，**解析一次冻结**。
    */
   resolveActor?: (spec: GroupTaskStepSpec, run: GroupTaskRun) => GroupTaskMember | undefined
+  /** 交付首行标记 → 这一步：认到按标记落位，认不到回落 actor 顺序并记 `step-matched-by-order`。 */
+  markerStepOf?: (data: string) => string | undefined
   lead?: GroupTaskMember // @deprecated 旧式输入（没给 steps 时按成员表转成每人一步）
   deliverables?: readonly string[] // 交付要求清单（不绑人）：只写交什么、什么样算交到
   each?: Readonly<Record<string, string>> // @deprecated 旧式按人绑定；只为兼容保留，判定与催办都不用
@@ -117,21 +119,11 @@ export type GroupTaskLedger = Readonly<{
   objectOf(run: GroupTaskRun): string
   stepsOf(run: GroupTaskRun): readonly GroupTaskStep[]
   finalOf(run: GroupTaskRun): Readonly<{ status: 'succeeded' | 'failed' | 'refused'; summary: string }>
-  /**
-   * 业务终态判据（2026-12-13 真机「人家群里还没做完呢」）：这一单**结算了吗**。
-   *
-   * 「每个成员说过一次」只说明走完一轮——审 → 打回 → 改 → 再审是多轮，第一轮不算做完。
-   * 返回 `settled:false` 时运行时不收口、不推、不写终态，继续等下一版；到点还没结算才判失败，
-   * 失败文案带上 `reason`（业务给的「为什么没结算」）。不实现＝旧口径（每人说过一次即完成）。
-   */
+  /** 业务终态判据：这一单结算了吗；返回 false 就不收口、不推，继续等下一版。 */
   settled?(run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string; redo?: number; giveUp?: boolean }>
   /** 业务显式收口（唯一出口）：返回即「这一单结束了」，运行时不再判、不再等、不看不说话。 */
   finish?(run: GroupTaskRun): GroupTaskFinish | undefined
-  /**
-   * 还没走完步骤就能判定「这一单已经结束」的钩子（2026-12-13：第 ① 步判「不能出」＝驳回，
-   * 后面每一步都不再走）。返回 true 时运行时立刻收口（`ok:true`），不再等后面的步。
-   * 只做「提前结束」，不参与「退回重跑」（那是 `settled.redo`）。
-   */
+  /** 提前结束：返回 true 立刻收口（只做提前结束，不参与 redo）。 */
   settledEarly?(run: GroupTaskRun): boolean
 }>
 
@@ -215,7 +207,7 @@ export async function runGroupTask(input: Readonly<{
 
   /** 收口前回读整个房间重建 steps（证据在群里；规则与回落见 `bypassEmbedGroupTaskReplay`）。 */
   const replaySteps = (roomId: string) =>
-    replayStepsOf({ rooms: deps.rooms, roomId, specs: actors.specs, started, speakerOf })
+    replayStepsOf({ rooms: deps.rooms, roomId, specs: actors.specs, started, speakerOf, ...(workflow.markerStepOf === undefined ? {} : { markerStepOf: workflow.markerStepOf }) })
 
   /** 收口：回读重建 steps → 写终态那条版本。失败也照样写，不装作没发生。 */
   const complete = async (partial: Readonly<{
@@ -401,8 +393,13 @@ export async function runGroupTask(input: Readonly<{
         if (recentSaid.length > 3) recentSaid.shift()
         if (speaker === CHIEF_NAME) continue
         // 归哪一步由**步骤表**决定，不由谁先说话决定（2026-12-13 用户定）；别人插话不算任何一棒。
-        const target = stepIndexFor(actors.specs, cursor, speaker, assigned)
+        // 认步：先认首行固定标记（按标记落位，允许落空位/前面的步），认不到才回落 actor 顺序。
+        const marked = workflow.markerStepOf?.(textOf(row))
+        const markedIndex = marked === undefined ? -1 : actors.specs.findIndex((spec) => stepNameOf(spec).startsWith(marked))
+        const byOrder = markedIndex < 0
+        const target = byOrder ? stepIndexFor(actors.specs, cursor, speaker, assigned) : markedIndex
         if (target < 0) continue
+        if (byOrder && workflow.markerStepOf !== undefined) deps.log?.('step-matched-by-order', { workKey, step: target, actor: speaker })
         if (target === specs.length - 1 && slots[target] !== undefined) round += 1
         slots[target] = stepOfRow(actors.specs, target, speaker, textOf(row), observedAt, observedAt - lastSeenAt)
         lastSeenAt = observedAt

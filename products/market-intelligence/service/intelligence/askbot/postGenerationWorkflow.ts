@@ -28,10 +28,11 @@ import type { WorkLogStore } from '../store/workLogStore'
 import { goalOf } from './postGenerationGoal'
 import { readJudgementOf } from './postGenerationJudgement'
 import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './postGenerationReview'
-import { materialFromChannelRequest, readLatestNewsMaterial, type PostGenerationMaterial } from './postGenerationMaterial'
+import { materialFromChannelRequest, newsMaterialByItemIdOf, readLatestNewsMaterial, readNewsMaterialByItemId, type PostGenerationMaterial } from './postGenerationMaterial'
 import { PLAN_WRITER_LINE, WRITER_SLOT_NAME, writerNameOf } from './postGenerationWriter'
 import { POSTGEN_TOTAL_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
 import { createWriterResolver } from './postGenerationWriterResolver'
+import { markerStepOf } from './postGenerationStepMarkers'
 import {
   initialVerdictOf,
   parseReviewOf,
@@ -46,10 +47,7 @@ import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNo
 import { businessFinishOf, pushFinishOnce } from './postGenerationDelivery'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
-/**
- * 群成员（用户 2026-12-13 C 方案）：巳蛇 + 苍鳞 + **三只写手全拉进来**（旁听两只不许抢话），
- * 写手那几步由第 0 步定的版面选人（`resolveActor`）。白鳞不再出场——候选与开工卡归写手。
- */
+/** 群成员（C 方案）：巳蛇 + 苍鳞 + 三只写手全拉进来；写手那几步由第 0 步版面选人，白鳞不出场。 */
 const MEMBER_AGENT_IDS = [
   'publish-material-canglin',
   WRITER_ID_BY_STYLE.qinglin,
@@ -61,11 +59,7 @@ const MEMBER_AGENT_IDS = [
 const NAME_OBJECT_MAX = 24
 /** 开场素材摘录上限：群消息不能把整篇正文都灌进去，超出标「[素材已截断]」。 */
 const GOAL_MATERIAL_MAX = 600
-/**
- * 「交稿」的判据（业务口径，2026-12-13 真机后定）：正文那一棒必须**真的是一篇稿**——
- * 正文至少 200 字；候选/开工卡那一棒至少 20 字（「我先判」这类过程话不算选题判断）。
- * 这不是内容评判，只是「有没有东西」的下限；低于它就算没交稿，终态判失败、手机推卡点。
- */
+/** 交稿判据：正文≥200 字、候选/开工卡≥20 字；只是「有没有东西」的下限，不是内容评判。 */
 const MIN_DRAFT_CHARS = 200
 const MIN_TOPIC_CHARS = 20
 
@@ -86,10 +80,7 @@ const objectOfMaterial = (material: PostGenerationMaterial): string => `关于�
 /** 群名末尾的时刻：本地 HH:MM:SS（带秒：同一分钟内连点两次也不撞名）。 */
 const clockLabelOf = (at: Date): string => at.toTimeString().slice(0, 8)
 
-/**
- * 失败原话（2026-12-13 真机）：宿主回的是 `create-room-refused: bot/refused · Another group chat…`，
- * 推给读者时去掉内部码，只留人看得懂那句——**不许把建群失败改写成「卡在第 1 棒」**。
- */
+/** 失败原话：去掉宿主内部码，只留人看得懂那句（不许把建群失败改写成「卡在第 1 棒」）。 */
 const readableFailureOf = (detail: string): string => detail
   .replace(/create-room-refused:\s*/gu, '')
   .replace(/\bbot\/refused\b/gu, '')
@@ -122,13 +113,19 @@ export function createPostGenerationRunner(input: Readonly<{
     if (rooms === undefined) {
       return { ok: false, detail: '生成帖子未接线（宿主房间客户端未注册）', seconds: 0 }
     }
-    /**
-     * 素材两条来源：频道那条路显式传（标题／正文／**素材 id**／发布时间；2026-12-14 真机 id 就写在推送正文里），
-     * 殿里那颗按钮不传、取库里最新一条；带不到 id 才按标题＋时间匹配（见 `readJudgementOf`）。
-     */
+    // 素材两条来源：频道那条路显式传（标题/正文/素材 id/发布时间），殿按钮取库里最新一条。
     const material = request === undefined
       ? (input.material ?? readLatestNewsMaterial(input.dataDir))
-      : materialFromChannelRequest(request)
+      : (() => {
+        const explicit = materialFromChannelRequest(request)
+        // 有素材 id 就以库里的原文为准（引用的文本可能被截断）；查不到才回落引用正文——不猜。
+        const byId = explicit.itemId === ''
+          ? undefined
+          : (input.database === undefined
+            ? readNewsMaterialByItemId(input.dataDir, explicit.itemId)
+            : newsMaterialByItemIdOf(input.database, explicit.itemId))
+        return byId ?? explicit
+      })()
     const materialNote = request?.materialNote?.trim() ?? '' // 来源说明（如卡名当标题）：只进记录与开场词
     if (material === undefined) {
       return { ok: false, detail: '新闻库里没有可用的原文（没有正文够长的新闻，不编素材）', seconds: 0 }
@@ -157,14 +154,13 @@ export function createPostGenerationRunner(input: Readonly<{
     const writerSlot = stepActor(WRITER_SLOT_NAME)
     const workflow: GroupTaskWorkflow = {
       workKeyPrefix: 'postgen',
-      /**
-       * 群名第三段带**本次时刻**（2026-12-13 真机：21:30 那单的群还在，22:05 同名再建被宿主拒，
-       * 0 秒失败还把原因嫁祸给白鳞）。三段格式不变，时刻放第三段末尾；带秒，同一分钟内连点也不撞。
-       */
+      // 群名第三段带本次时刻（带秒）：同名再建不撞，格式仍是三段。
       name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
       // 三只写手全在群里（旁听两只不许抢话），谁开口由第 0 步的版面决定。
       members: [stepActor(canglin), stepActor(qinglin), stepActor(molin), stepActor(jinlin), stepActor(snake)],
       resolveActor: writerResolver.resolve,
+      // 认步先认交付首行标记（路由，不是内容审查）；认不到回落 actor 顺序。
+      markerStepOf,
       steps: [
         // 第 ⓪ 步（2026-12-13 用户纠正：先初判，再收集素材——否则苍鳞不知道该取什么）。
         { actor: stepActor(snake), deliverable: `初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；能就写清要看哪些方面（标的／哪条线／要什么读数）与版面（只能从这三档里选：${PLAN_WRITER_LINE}），不能就写「不写：<原因>」`, minChars: 6 },
@@ -175,7 +171,7 @@ export function createPostGenerationRunner(input: Readonly<{
         // 开工卡 11 项由本单写手写（逻辑大纲也归它，巳蛇只审、不代笔）；项名与详情那 12 行逐字一致。
         {
           actor: writerSlot,
-          deliverable: '开工卡 11 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读）：素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 版面；每项一句结论，拿不到写「读不到：<原因>」，不许写待定',
+          deliverable: '开工卡：11 项（传导 / 关键读数 / 什么情况下会变 优先取申猴判读），素材 / 问题 / 受众与标的 / 传导 / 关键读数 / 论证 / 简报 / 钱怎么办 / 身份 / 心情 / 版面；每项一句结论，拿不到写「读不到：<原因>」，不许写待定',
           minChars: 60
         },
         { actor: writerSlot, deliverable: '逻辑大纲：六段各一句（① 判断 ② 数据 ③ 换算 ④ 行动 ⑤ 成本与门槛 ⑥ 情绪落点）', minChars: 30 },
@@ -192,20 +188,13 @@ export function createPostGenerationRunner(input: Readonly<{
       deadlineMs: input.deadlineMs ?? 180_000
     }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
-    /**
-     * 按**步骤序号**取原文（2026-12-13 用户定稿 11 步；同一个人出现多步）：
-     * 0 初判 / 1 素材单 / 2 三候选 / 3 选观点 / 4 开工卡 11 项 / 5 逻辑大纲 / 6 审卡与大纲 /
-     * 7 正文 / 8 审正文 / 9 标题 / 10 审标题。（「推手机」由本文件收口，不是群内一步。）
-     */
+    /** 步骤序号：0 初判/1 素材单/2 三候选/3 选观点/4 开工卡/5 大纲/6 审卡/7 正文/8 审正文/9 标题/10 审标题。 */
     const stepAt = (run: GroupTaskRun, index: number): GroupTaskRun['steps'][number] | undefined =>
       run.steps.find((step) => step.index === index)
     const textAt = (run: GroupTaskRun, index: number): string => plainPhoneText(stepAt(run, index)?.data ?? '')
     /** 本单写手（真名）：与 `resolveActor` 同一处映射，记录与失败文案里不许出现占位名。 */
     const writerOf = (run: GroupTaskRun): string => writerNameOf(textAt(run, 0))
-    /**
-     * 开工卡 12 项：11 项从写手交开工卡那一棒按行首项名收，逻辑大纲取大纲那一段原文；
-     * 键全在、没交的 null（详情画「未记录」，不拿正文反推）。
-     */
+    /** 开工卡 12 项：11 项按行首项名收＋大纲原文；键全在、没交为 null（不拿正文反推）。 */
     const prepOf = (run: GroupTaskRun): Readonly<Record<PrepItemName, string | null>> => {
       const fromCard = prepRecordOf(textAt(run, 4))
       const outline = textAt(run, 5).trim()
@@ -221,10 +210,7 @@ export function createPostGenerationRunner(input: Readonly<{
       stepsOf: (run) => run.steps,
       /** 终态判据归业务：开工卡齐、大纲审过、正文审过、标题审过，缺一件都不算成；按步骤序号算。 */
       finalOf: (run) => {
-        /**
-         * 建群/点名就没成：一棒都没开跑，**不许**按「第 2 步没交」判（2026-12-13 真机嫁祸）。
-         * 这时只说真实原因（宿主原话，去掉内部码）。
-         */
+        // 建群/点名就没成：不许按「某步没交」判，只说真实原因（宿主原话去掉内部码）。
         if (run.steps.length === 0) {
           const reason = readableFailureOf(run.detail)
           return { status: 'failed' as const, summary: reason === '' ? '未开跑就失败（原因未记录）' : reason }
@@ -372,10 +358,7 @@ export function createPostGenerationRunner(input: Readonly<{
         ms: step.ms,
         index: step.index
       })),
-      /**
-       * 开工卡 12 项：键全在、没交的 null（用户 2026-12-13：详情直接读它们，不从正文反推）。
-       * 从第 4 步（本单写手交开工卡那一棒）按行首项名解析，项名固定、顺序固定。
-       */
+      // 开工卡 12 项：键全在、没交为 null；从写手交卡那一棒按行首项名解析。
       prep: prepOf(current),
       /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 原因，不编）。 */
       judgement: {
@@ -393,10 +376,7 @@ export function createPostGenerationRunner(input: Readonly<{
       handover: (workflow.steps ?? [])
         .map((step) => (step.actor.name === WRITER_SLOT_NAME ? writerOf(current) : step.actor.name))
         .join(' → '),
-      /**
-       * 标题是**独立字段**（2026-12-13 用户：正文写完后单独起标题）：详情「这帖长什么样」取这里，
-       * 不再从正文第一行切；手机与殿里共用 `postOf` 同一条切法，不许各写一套。
-       */
+      // 标题是独立字段：详情「这帖长什么样」取这里，手机与殿共用 postOf 同一条切法。
       post: postOf(`${stepAt(current, 9)?.data ?? ''}\n${stepAt(current, 7)?.data ?? ''}`, stepAt(current, 10)?.data ?? ''),
       ok: current.ok,
       detail: current.detail,

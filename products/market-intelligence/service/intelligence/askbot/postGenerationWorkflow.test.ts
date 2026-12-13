@@ -339,6 +339,37 @@ describe('写手按版面选人（2026-12-13 用户 C 方案：三只都在群�
   })
 })
 
+describe('步骤序号不许前移（2026-12-14 真机：群里缺前三步，巳蛇的「选观点」被当成「初判」）', () => {
+  it('带首行标记的后段交付：记在步骤表原值 3/4/7/8/9/10，绝不出现 0/1/2', async () => {
+    const { db, store } = seededStore()
+    const texts = [
+      '【选观点】\n选：第 1 条。理由：最稳。',
+      '【开工卡】\n素材：基金新闻\n问题：对持币人意味着什么',
+      '【正文】\n' + '稿'.repeat(220),
+      '【审正文】\n不发，改三处',
+      '【标题】\n亏掉 94% 的 2 倍基金',
+      '【审标题】\n不过：改标题'
+    ]
+    const speakers = [SNAKE_SPEAKER, MOLIN_SPEAKER, MOLIN_SPEAKER, SNAKE_SPEAKER, MOLIN_SPEAKER, SNAKE_SPEAKER]
+    setGroupTaskRooms(fakeRooms(1, texts, undefined, undefined, speakers).client)
+    const sent: Array<Record<string, unknown>> = []
+    const runner = createPostGenerationRunner({
+      workLog: store, dataDir: '/tmp/never-read', material,
+      deadlineMs: 200, pollMs: 20, totalLimitSeconds: 2,
+      submitNotification: async (request) => { sent.push(request as unknown as Record<string, unknown>) }
+    })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    // 序号是步骤表原值：选观点 3、开工卡 4、正文 7、审正文 8、标题 9、审标题 10。
+    expect((payload.steps as Array<Record<string, unknown>>).map((step) => step.index)).toEqual([3, 4, 7, 8, 9, 10])
+    // 卡点写中文步骤名（初判没交），推送一条。
+    expect(result.detail).toContain('初判')
+    expect(sent).toHaveLength(1)
+  })
+})
+
 describe('业务时限（2026-12-14：触发归业务——到点认输、卡点写清、推送只一条）', () => {
   it('第 3 步永远没人交 → 到业务时限收口失败，推送恰好一条且含卡点与最后发言', async () => {
     const { db, store } = seededStore()
@@ -458,6 +489,21 @@ describe('频道那跳把素材 id 带进来（2026-12-14 真机：id 一直写�
     const judgement = payload.judgement as Record<string, unknown>
     expect(judgement.state).toBe('unavailable')
     expect(String(judgement.message)).toContain('没有 item id')
+  })
+
+  it('⑥ 没有 id 的素材：开场必须带引用正文并标「引用片段」，超长打 [素材已截断]', async () => {
+    const { store } = seededStore()
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/definitely-no-news-db', material: undefined })
+    // 无 id、无发布时间；正文 800 字（超过 600 上限）。
+    await runner({ title: '一条没有 id 的新闻', body: '引'.repeat(800) })
+    const opener = rooms.posts[0] ?? ''
+    // 没 id 也得让苍鳞手里有东西：带引用正文，标清不是原文，截断打标记。
+    expect(opener).toContain('引用片段')
+    expect(opener).toContain('不是原文')
+    expect(opener).toContain('[素材已截断]')
+    expect(opener).toContain('素材 id：没取到')
   })
 
   it('⑤ 卡名当标题时如实标一句（记录与开场词都写），不改写标题', async () => {
@@ -787,5 +833,48 @@ describe('建群这一环（2026-12-13 真机 22:05：同名群被拒 → 0 秒�
     expect(body).toContain('Another group chat is already called')
     expect(body).not.toContain('第 1 棒')
     expect(body).not.toContain('create-room-refused')
+  })
+})
+
+describe('频道传来被截断的引用，但带素材 id（2026-12-14 真机）', () => {
+  const newsDbWith = (itemId: string, title: string, body: string): DatabaseSync => {
+    const db = new DatabaseSync(':memory:')
+    db.exec(`
+      create table news_document (
+        item_id text primary key, source_id text not null, url text not null, fetched_at text not null,
+        body_text text, body_chars integer not null, body_source text, state text not null
+      );
+      create table news_sentiment (
+        item_id text not null, source_id text not null, published_at text not null, scored_at text not null,
+        polarity text not null, strength integer, confidence integer not null, symbols_json text not null,
+        reason_code text not null, engine text not null, caveats_json text not null, title text
+      );
+    `)
+    db.prepare(`insert into news_document values (?, 'news', 'https://example.com/a', '2026-12-13T00:00:00.000Z', ?, ?, 'article', 'available')`)
+      .run(itemId, body, body.length)
+    db.prepare(`insert into news_sentiment values (?, 'news', '2026-12-13T16:03:10.107Z', '2026-12-13T16:05:00.000Z', 'neutral', 3, 60, '[]', 'news/scored', 'model', '[]', ?)`)
+      .run(itemId, title)
+    return db
+  }
+
+  it('③⑤ 有 id → 标题与正文来自库里的全文；记录里 news 的 itemId/title 有值', async () => {
+    const { db: workDb, store } = seededStore()
+    const fullBody = '完整正文'.repeat(120)
+    const newsDb = newsDbWith('item-binance-square-news:398483682207362', '真新闻标题', fullBody)
+    const rooms = fakeRooms(1)
+    setGroupTaskRooms(rooms.client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', database: newsDb })
+    await runner({
+      title: '被截断的卡名',
+      body: '被截断的残文…素材 id：item-binance-square-news:398483682207362',
+      itemId: 'item-binance-square-news:398483682207362'
+    })
+    const rows = workDb.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    const final = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    const news = final.news as Record<string, unknown>
+    expect(news.itemId).toBe('item-binance-square-news:398483682207362')
+    expect(news.title).toBe('真新闻标题')
+    // 群名里的对象也用真标题，不是被截断的卡名。
+    expect(String(rows.at(-1)!.title_params_json)).toContain('真新闻标题')
   })
 })

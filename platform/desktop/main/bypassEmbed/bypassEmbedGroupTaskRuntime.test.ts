@@ -670,6 +670,53 @@ describe('结算判据归业务（2026-12-13 真机：审→打回→改→再�
   })
 })
 
+describe('认步：首行标记落位、缺失回落 actor 顺序（2026-12-14 真机「整表前移」）', () => {
+  const markerWorkflow: GroupTaskWorkflow = {
+    workKeyPrefix: 'postgen',
+    name: '巳蛇 · 生成帖子 · 认步测试',
+    members: [lead, second],
+    goal: '按标记交',
+    steps: [
+      { actor: lead, deliverable: '初判：能 / 不能', minChars: 2 },
+      { actor: second, deliverable: '选观点：选第几条', minChars: 2 },
+      { actor: second, deliverable: '正文：稿子', minChars: 2 }
+    ],
+    deadlineMs: 300,
+    stallMs: 400,
+    // 业务给标记：只认这三个（模拟 11 步表的子集）。
+    markerStepOf: (data) => {
+      const m = /^【([^】]+)】/u.exec(data.trim())
+      return m === null ? undefined : ({ 初判: '初判', 选观点: '选观点', 正文: '正文' } as Record<string, string>)[m[1]!]
+    }
+  }
+  const rowOf = (botId: string, name: string, text: string, secondAt: number) =>
+    ({ botId, name, text, time: new Date(1_700_000_000_000 + secondAt * 1000).toISOString() })
+
+  it('段落缺前面几棒也按标记落位：正文记在 index 2，不往前挤', async () => {
+    const logs: string[] = []
+    const messages = [
+      rowOf('bot-b', second.name, '【正文】\n这是一篇完整的正文。', 1),
+      rowOf('bot-a', lead.name, '【初判】\n能，素材够。', 2)
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows: (poll) => (poll < 2 ? [messages[0]!] : messages) })
+    const time = clock()
+    const result = await runGroupTask({ workflow: markerWorkflow, ledger, deps: { rooms: client, log: (event) => { logs.push(event) }, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    // 正文落在步骤表里的 index 2，前面初判空着就空着（不重排）。
+    expect(result.steps.map((step) => step.index)).toEqual([0, 2])
+    expect(result.steps.map((step) => step.name)).toEqual(['初判', '正文'])
+  })
+
+  it('没有标记就回落 actor 顺序，并记 step-matched-by-order（不拒交付）', async () => {
+    const logs: string[] = []
+    const messages = [rowOf('bot-a', lead.name, '能，素材够。', 1)]
+    const { client } = makeRooms({ replies: () => 0, rows: () => messages })
+    const time = clock()
+    const result = await runGroupTask({ workflow: markerWorkflow, ledger, deps: { rooms: client, log: (event) => { logs.push(event) }, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.steps.map((step) => step.index)).toEqual([0])
+    expect(logs).toContain('step-matched-by-order')
+  })
+})
+
 describe('业务唯一出口 finish（2026-12-14 用户：业务说结束就是结束）', () => {
   it('业务调 finish 后：即使群里正在说话也立刻结束、只推一条、群里不再有多余消息', async () => {
     const pushes: string[] = []

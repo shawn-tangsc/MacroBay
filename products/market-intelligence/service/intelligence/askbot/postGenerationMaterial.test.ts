@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { latestNewsMaterialOf, MIN_POST_MATERIAL_CHARS } from './postGenerationMaterial'
+import { latestNewsMaterialOf, MIN_POST_MATERIAL_CHARS, newsMaterialByItemIdOf } from './postGenerationMaterial'
 
 /**
  * 「生成帖子」的素材读口（用户 2026-12-13：从现有新闻库捞一条）：
@@ -70,5 +70,22 @@ describe('生成帖子的素材读口', () => {
     expect(latestNewsMaterialOf(seeded([
       { itemId: 'failed', title: '取正文失败', publishedAt: '2026-12-13T01:00:00.000Z', body: longBody, state: 'failed' }
     ]))).toBeUndefined()
+  })
+})
+
+describe('按素材 id 取原文（2026-12-14 真机：引用文本被截断，id 还在里面）', () => {
+  it('① 有 id → 用库里的标题与正文全文，不用截断残文', () => {
+    const full = '完整正文'.repeat(200)
+    const db = seeded([{ itemId: 'item-binance-square-news:398483682207362', title: '真标题', publishedAt: '2026-12-13T16:03:10.107Z', body: full }])
+    const material = newsMaterialByItemIdOf(db, ' item-binance-square-news:398483682207362 ')
+    expect(material?.title).toBe('真标题')
+    expect(material?.body).toBe(full)
+    expect(material?.itemId).toBe('item-binance-square-news:398483682207362')
+  })
+
+  it('② 查不到这个 id → undefined（调用方回落引用正文，不猜）', () => {
+    const db = seeded([{ itemId: 'other', title: '别的', publishedAt: '2026-12-13T01:00:00.000Z', body: longBody }])
+    expect(newsMaterialByItemIdOf(db, 'item-not-exist')).toBeUndefined()
+    expect(newsMaterialByItemIdOf(db, '')).toBeUndefined()
   })
 })
