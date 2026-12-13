@@ -44,9 +44,11 @@ export function CapitalLeadConditionsBlock(props: Readonly<{
     <div className="mi-capital-conditions__lead-groups">
       <LeadGroup title={resolveText(key('creditGroup'))} rows={groups?.credit.rows ?? []}
         chart={groups?.credit.chart} formatTick={(value) => `${value > 0 ? '+' : ''}${String(value)}`}
+        formatValue={(value) => `${value > 0 ? '+' : ''}${String(value)}bp`}
         labelOf={(id) => resolveText(key(`row.${rowKeyOf(id)}`))} resolveText={resolveText} />
       <LeadGroup title={resolveText(key('usdGroup'))} rows={groups?.usd.rows ?? []}
         chart={groups?.usd.chart} formatTick={(value) => `$${String(value)}M`}
+        formatValue={(value) => `$${String(value)}M`}
         labelOf={(id) => resolveText(key(`row.${rowKeyOf(id)}`))} resolveText={resolveText} />
     </div>
     {story === '' ? null : <p className="mi-capital-conditions__lead-story">
@@ -61,6 +63,7 @@ function LeadGroup(props: Readonly<{
   rows: readonly LeadValueRow[]
   chart?: CapitalLeadGroups['credit']['chart']
   formatTick: (value: number) => string
+  formatValue: (value: number) => string
   labelOf: (id: string) => string
   resolveText: (key: string) => string
 }>): React.ReactElement {
@@ -69,7 +72,7 @@ function LeadGroup(props: Readonly<{
     <p className="mi-capital-conditions__lead-group-title">{props.title}</p>
     {props.chart === undefined
       ? null
-      : <CapitalLeadChart chart={props.chart} labelOf={props.labelOf} formatTick={props.formatTick} />}
+      : <CapitalLeadChart chart={props.chart} labelOf={props.labelOf} formatTick={props.formatTick} formatValue={props.formatValue} />}
     {props.rows.map((row) => <LeadRow key={row.id} row={row} resolveText={resolveText} />)}
   </div>
 }

@@ -168,3 +168,9 @@
   color: var(--mi-dashboard-muted);
   font-size: var(--font-meta);
 }
+
+/* 小图悬停浮层里那两颗色点：沿用资金流图浮层的同一套类名，只补本块两条序列的色值
+   （浮层的边距、底色、网格与资金流图共用一处，这里不重复定义）。 */
+.mi-capital-conditions__chart-tooltip i[data-series='credit-spread-hy'] { background: var(--mi-dashboard-chart-dxy); }
+.mi-capital-conditions__chart-tooltip i[data-series='credit-spread-ig'] { background: var(--mi-dashboard-chart-gold); }
+.mi-capital-conditions__chart-tooltip i[data-series='reverse-repo'] { background: var(--mi-dashboard-chart-dxy); }
