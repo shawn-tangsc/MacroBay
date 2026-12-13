@@ -157,3 +157,48 @@ describe('同一事实说好几遍：只画一行', () => {
     database.close()
   })
 })
+
+describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 2026-12-13）', () => {
+  const run = (id: string) => {
+    const database = seed()
+    database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run(id, 'signal.news-sentiment.strong-story', 'snap-x', 'deepseek-flash', T0)
+    database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-x', JSON.stringify(facts))
+    return database
+  }
+
+  it('量级三字段来自 scoring_json 读口；缺席则整块不画、不回落 strength', () => {
+    const database = run('run-g1')
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g1', 'run-g1', 1, JSON.stringify({ newsInterpretation: fullInterpretation }))
+    const withGrade = newsAnalysisDetailOf(database, 'run-g1', {
+      judgementOf: () => ({ titleZh: '标题', audience: '矿企' }),
+      magnitudeOf: () => ({ magnitude: 7, systemic: false, sensitivity: 'medium' })
+    })
+    expect(withGrade?.why).toEqual({ magnitude: 7, systemic: false, sensitivity: 'medium', audience: '矿企' })
+    const without = newsAnalysisDetailOf(database, 'run-g1', { judgementOf: () => ({ titleZh: '标题' }) })
+    expect(without).not.toHaveProperty('why')
+    expect(JSON.stringify(without)).not.toContain('strength')
+    database.close()
+  })
+
+  it('作废句只认 invalidationText；缺席整块不画', () => {
+    const database = run('run-g2')
+    const withText = { ...fullInterpretation, outlook: { ...fullInterpretation.outlook, invalidationText: '若 Hylo 公布赔付排期，这个看法就不成立。' } }
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g2', 'run-g2', 1, JSON.stringify({ newsInterpretation: withText }))
+    expect(newsAnalysisDetailOf(database, 'run-g2')?.invalidationText).toContain('这个看法就不成立')
+    const without = { ...fullInterpretation, outlook: { ...fullInterpretation.outlook } }
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g2b', 'run-g2', 2, JSON.stringify({ newsInterpretation: without }))
+    expect(newsAnalysisDetailOf(database, 'run-g2')).not.toHaveProperty('invalidationText')
+    database.close()
+  })
+
+  it('已转深评：转了才出现，理由缺席就不写 reason；没转整块不画', () => {
+    const database = run('run-g3')
+    const transferred = { ...fullInterpretation, deepReview: { transfer: true as const, reason: '低风险自评与损失不符' } }
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g3', 'run-g3', 1, JSON.stringify({ newsInterpretation: transferred }))
+    expect(newsAnalysisDetailOf(database, 'run-g3')?.deepReview).toEqual({ transfer: true, reason: '低风险自评与损失不符' })
+    const declined = { ...fullInterpretation, deepReview: { transfer: false as const } }
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run('sum-g3b', 'run-g3', 2, JSON.stringify({ newsInterpretation: declined }))
+    expect(newsAnalysisDetailOf(database, 'run-g3')?.deepReview).toEqual({ transfer: false })
+    database.close()
+  })
+})

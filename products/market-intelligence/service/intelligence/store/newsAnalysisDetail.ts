@@ -5,6 +5,9 @@ import type { NewsInterpretationRecord } from '../../../contracts/newsInterpreta
 import { analysisCallCountOf } from './workLogRunTokens'
 import { newsReadingLabelOf } from '../analysis/newsReadingLabel'
 import { triggerRuleNames } from '../../../contracts/analysisTriggerRuleNames'
+import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
+import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
+import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAnalysisIoReader'
 
 /**
  * 殿抽屉里「申猴 · 新闻分析」那一页要的数据（用户 2026-12-12，Chief 派）。
@@ -31,7 +34,22 @@ export type NewsAnalysisDetail = Readonly<{
   verdict?: Readonly<{ line: string; sentence?: string }>
   /** 对象：那条新闻的标题。拿不到标题就整个字段缺席——**不拿正文句子顶标题**。 */
   object?: Readonly<{ title: string; meta?: string; url?: string }>
-  why?: Readonly<{ strength?: number; strengthReason?: string; audience?: string }>
+  /**
+   * 为什么值得分析：GDELT 三字段（量级 N/10、是否系统节点、市场敏感度）+ 谁最关心。
+   * 旧「强度 N/5」已于 2026-12-13 整体退役，这里不再有 strength。
+   */
+  why?: Readonly<{
+    magnitude?: number
+    systemic?: boolean
+    sensitivity?: 'high' | 'medium' | 'low'
+    audience?: string
+  }>
+  /** 什么情况下这个看法会变：模型写的作废句；没有就整块不画。 */
+  invalidationText?: string
+  /** 已转深评：没转就不出现这个字段。 */
+  deepReview?: Readonly<{ transfer: boolean; reason?: string }>
+  /** 这次判读的六问原文（用户点名要看）：每问一行名字 + 模型原文答复。 */
+  io?: readonly AnalysisQuestionAnswer[]
   whatText?: string
   transmission?: string
   checks?: readonly Readonly<{ effect: 'supports' | 'contradicts' | 'unrelated'; label: string; value: string; observedAt?: string }>[]
@@ -40,6 +58,10 @@ export type NewsAnalysisDetail = Readonly<{
     asOf?: string
     facts?: number
     evidence?: number
+    missingDomains?: readonly string[]
+    /** 数据警示条数与来源健康条数：只给数量，不给内部清单。 */
+    caveats?: number
+    sources?: number
     model?: string
     calls?: number
     tokens?: Readonly<{ input?: number; output?: number; cached?: number; calls?: number }>
@@ -97,13 +119,63 @@ function factsOf(database: DatabaseSync, snapshotId: string): readonly Fact[] {
   }
 }
 
+type SnapshotRow = Readonly<{
+  asOf?: string
+  missingDomains?: readonly string[]
+  caveats?: number
+  sources?: number
+  trigger?: Readonly<{ factId?: string }>
+  evidenceRefs: readonly Readonly<{ itemId?: string; sourceId?: string; publishedAt?: string; sourceUrl?: string }>[]
+}>
+
+function snapshotRowOf(database: DatabaseSync, snapshotId: string): SnapshotRow | undefined {
+  try {
+    const row = database
+      .prepare('select as_of, missing_domains_json, caveats_json, source_health_json, trigger_json, evidence_refs_json from mi_analysis_snapshots where id=?')
+      .get(snapshotId) as Record<string, unknown> | undefined
+    if (row === undefined) return undefined
+    const list = <T,>(raw: unknown): T[] | undefined => {
+      if (typeof raw !== 'string' || raw.trim() === '') return undefined
+      try {
+        const parsed: unknown = JSON.parse(raw)
+        return Array.isArray(parsed) ? (parsed as T[]) : undefined
+      } catch {
+        return undefined
+      }
+    }
+    const triggerRaw = typeof row.trigger_json === 'string' && row.trigger_json.trim() !== '' ? JSON.parse(row.trigger_json) as Record<string, unknown> : undefined
+    return {
+      asOf: typeof row.as_of === 'string' ? row.as_of : undefined,
+      missingDomains: list<string>(row.missing_domains_json),
+      caveats: list<unknown>(row.caveats_json)?.length,
+      sources: list<unknown>(row.source_health_json)?.length,
+      ...(triggerRaw === undefined ? {} : { trigger: { factId: typeof triggerRaw.factId === 'string' ? triggerRaw.factId : undefined } }),
+      evidenceRefs: list<Record<string, unknown>>(row.evidence_refs_json)?.map(ref => ({
+        ...(typeof ref.itemId === 'string' ? { itemId: ref.itemId } : {}),
+        ...(typeof ref.sourceId === 'string' ? { sourceId: ref.sourceId } : {}),
+        ...(typeof ref.publishedAt === 'string' ? { publishedAt: ref.publishedAt } : {}),
+        ...(typeof ref.sourceUrl === 'string' ? { sourceUrl: ref.sourceUrl } : {})
+      })) ?? []
+    }
+  } catch {
+    return undefined
+  }
+}
+
 export function newsAnalysisDetailOf(
   database: DatabaseSync,
   runId: string,
   options?: Readonly<{
     language?: 'zh-CN' | 'en-US'
-    /** 判定读口（在评分库）：不注入就只给正文那几块，`verdict` 缺席。 */
-    judgementOf?: (itemId: string) => NewsWorkLogJudgement | undefined
+    /** 读者时区：对象行那枚时刻按它格式化；缺省 UTC。 */
+    timeZone?: string
+    /**
+     * 判定读口（在评分库）：标题、受众（`audience_tag`）、影响哪些市场（若读口给得出）。
+     * 不注入就只给正文那几块，`verdict`/`object` 缺席。
+     */
+    judgementOf?: (itemId: string) => NewsWorkLogJudgement & Readonly<{ audience?: string; markets?: readonly string[] }> | undefined
+    /** 量级三字段读口（评分库 `scoring_json`）；取不到就整块缺席，绝不回落 strength。 */
+    magnitudeOf?: (itemId: string) => Readonly<{ magnitude?: number; systemic?: boolean; sensitivity?: 'high' | 'medium' | 'low' }> | undefined
     /** 这一行工作记录里的用量（写点已经落下）；没有就缺席。 */
     tokens?: Readonly<{ input?: number; output?: number; cached?: number; calls?: number }>
   }>
@@ -138,6 +210,7 @@ export function newsAnalysisDetailOf(
     : undefined
   const itemId = interpretation?.itemId ?? evidenceItem
   const judgement = itemId === undefined ? undefined : options?.judgementOf?.(itemId)
+  const audience = textOf(judgement?.audience)
 
   // —— 结论：与殿行同一份拼法；方向/强度不进读者可见的这一行 ——
   const line = newsWorkLogSummaryOf(judgement)
@@ -170,23 +243,70 @@ export function newsAnalysisDetailOf(
     return [{ effect: check.effect, label, value, ...(observedAt === undefined ? {} : { observedAt }) }]
   })
 
+  // —— 量级三字段（评分库 scoring_json）：取不到整块缺席，绝不回落 strength ——
+  const grade = itemId === undefined ? undefined : options?.magnitudeOf?.(itemId)
+  const why = grade === undefined || (grade.magnitude === undefined && grade.systemic === undefined && grade.sensitivity === undefined)
+    ? undefined
+    : {
+        ...(typeof grade.magnitude === 'number' ? { magnitude: grade.magnitude } : {}),
+        ...(typeof grade.systemic === 'boolean' ? { systemic: grade.systemic } : {}),
+        ...(grade.sensitivity === undefined ? {} : { sensitivity: grade.sensitivity }),
+        ...(audience === undefined ? {} : { audience })
+      }
+  // —— 什么情况下这个看法会变（只读模型写的作废句；缺席整块不画）——
+  const invalidationText = textOf(interpretation?.outlook?.invalidationText)
+  // —— 已转深评（没转就不出现这块）——
+  const deepReviewRaw = interpretation?.deepReview
+  const deepReview = deepReviewRaw === undefined
+    ? undefined
+    : {
+        transfer: deepReviewRaw.transfer,
+        ...(deepReviewRaw.transfer !== true || textOf(deepReviewRaw.reason) === undefined ? {} : { reason: textOf(deepReviewRaw.reason)! })
+      }
+  // —— 六问原文（一次调用一行；解压失败或没答复的那一问缺席）——
+  const io = newsAnalysisIoQuestionsOf(database, runId)
+  // —— 快照统计与对象行需要的来源/发布时刻/原文链接 ——
+  const snapshot = snapshotId === undefined ? undefined : snapshotRowOf(database, snapshotId)
+  const triggerFactId = textOf(snapshot?.trigger?.factId)
+  const triggeredRef = triggerFactId === undefined
+    ? undefined
+    : (snapshot?.evidenceRefs ?? []).find(ref => `triggered-news:${String(ref.itemId ?? '')}` === triggerFactId || `news:${String(ref.itemId ?? '')}` === triggerFactId)
+  const sourceLabel = sourceDisplayNameFor(textOf(triggeredRef?.sourceId), language)
+  const publishedAt = textOf(triggeredRef?.publishedAt)
+  const objectMeta = [sourceLabel, publishedAt === undefined ? undefined : formatShellInstant(publishedAt, { timeZone: options?.timeZone ?? 'UTC' })]
+    .filter((value): value is string => value !== undefined).join(' · ')
+  const objectUrl = textOf(triggeredRef?.sourceUrl)
+
   // 调用次数只认真正的行数：0 行是「没记录」，不是「一次都没调」——不写 0。
   const recordedCalls = analysisCallCountOf(database, runId)
   const calls = recordedCalls !== undefined && recordedCalls > 0 ? recordedCalls : undefined
   const triggerReason = triggerReasonTextOf(textOf(run.trigger_key) ?? '', language)
 
+  const missingDomains = snapshot?.missingDomains
+  const meta = {
+    ...(textOf(snapshot?.asOf) === undefined ? {} : { asOf: textOf(snapshot?.asOf)! }),
+    ...(snapshot === undefined ? {} : { facts: facts.length, evidence: snapshot.evidenceRefs?.length ?? 0 }),
+    ...(missingDomains === undefined || missingDomains.length === 0 ? {} : { missingDomains }),
+    ...(snapshot?.caveats === undefined ? {} : { caveats: snapshot.caveats }),
+    ...(snapshot?.sources === undefined ? {} : { sources: snapshot.sources }),
+    ...(calls === undefined ? {} : { calls }),
+    ...(options?.tokens === undefined ? {} : { tokens: options.tokens }),
+    ...(textOf(run.model_id) === undefined ? {} : { model: textOf(run.model_id) }),
+    triggerReason
+  }
   return {
     ...(line === undefined ? {} : { verdict: { line, ...(sentence === undefined ? {} : { sentence }) } }),
-    ...(objectTitle === undefined ? {} : { object: { title: objectTitle } }),
+    ...(objectTitle === undefined
+      ? {}
+      : { object: { title: objectTitle, ...(objectMeta === '' ? {} : { meta: objectMeta }), ...(objectUrl === undefined ? {} : { url: objectUrl }) } }),
+    ...(why === undefined ? {} : { why }),
     ...(whatText === undefined ? {} : { whatText }),
     ...(transmission === undefined ? {} : { transmission }),
     ...(checks.length === 0 ? {} : { checks }),
+    ...(invalidationText === undefined ? {} : { invalidationText }),
+    ...(deepReview === undefined ? {} : { deepReview }),
+    ...(io === undefined ? {} : { io }),
     // 用量与触发原因同一块（技术元数据折叠里）：有哪样给哪样，触发原因是人话、永远有。
-    meta: {
-      ...(calls === undefined ? {} : { calls }),
-      ...(options?.tokens === undefined ? {} : { tokens: options.tokens }),
-      ...(textOf(run.model_id) === undefined ? {} : { model: textOf(run.model_id) }),
-      triggerReason
-    }
+    meta
   }
 }
