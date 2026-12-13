@@ -39,6 +39,7 @@ import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
 import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
 import { dialogueFailureCodeOf, dialogueFailureDetailCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { completeAnalysisCall, completeSessionPlanCall } from './analysisIoCallCompletion'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import { newsRoundsWiringOf } from './analysisNewsRoundsWiring'
 import { newsRoundsFailureCodeOf, newsRoundsInvocationWithIo } from './analysisNewsRoundsIo'
@@ -330,14 +331,9 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         deps.recordRunAuthor?.(runRecord.id, invocation.trace.modelId)
       }
       if (ioRecord) {
-        deps.repository.analysisIo?.complete({
-          id: ioRecord.id,
-          outputStatus: invocation.ok
-            ? 'answered'
-            : invocation.errorCode === 'cancelled' ? 'cancelled'
-              : invocation.errorCode === 'invalid-json' ? 'invalid-json'
-                : 'transport-error',
-          ...(invocation.ok ? { output: invocation.output } : { failureDetailCode: invocation.errorCode })
+        completeAnalysisCall(deps.repository.analysisIo?.complete, {
+          id: ioRecord.id, ok: invocation.ok, callKind,
+          ...(invocation.ok ? { output: invocation.output } : { errorCode: invocation.errorCode })
         })
       }
       // A cancelled invocation never spent its budget: the caller ended it (the window closed, the
@@ -494,7 +490,7 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
         model,
         now: Date.now
       })
-      if (planIo) deps.repository.analysisIo?.complete({ id: planIo.id, outputStatus: plan.kind === 'rejected' ? 'invalid-json' : plan.kind === 'gap' ? 'transport-error' : 'answered' })
+      if (planIo) completeSessionPlanCall(deps.repository.analysisIo?.complete, { id: planIo.id, kind: plan.kind })
       if (plan.kind === 'rejected') {
         return fail(runRecord.id, 'invalid-output', MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, 'shape:sessionPlan')
       }

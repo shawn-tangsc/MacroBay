@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import { describe, expect, it } from 'vitest'
 
-import { analysisIoRetentionPolicy, analysisIoCutoffIso } from '../retention/analysisIoRetention'
+import { analysisIoRetentionPolicy, analysisIoCutoffs } from '../retention/analysisIoRetention'
 import { createAnalysisIoStore, migrateAnalysisIo } from './marketAnalysisIoStore'
 
 const day = 24 * 3_600_000
@@ -11,7 +11,14 @@ const now = Date.UTC(2026, 10, 6, 12, 0, 0)
 function store() {
   const database = new DatabaseSync(':memory:')
   migrateAnalysisIo(database)
+  // 运行表：判读行（新闻线）靠 `analysis_kind='news'` 认出来，两条窗口的用例都要它。
+  database.exec('create table mi_analysis_runs (id text primary key, analysis_kind text)')
   return { database, io: createAnalysisIoStore(database) }
+}
+
+const cutoffsOf = (atMs: number) => {
+  const cutoffs = analysisIoCutoffs(atMs)
+  return { interpretationCutoffIso: cutoffs.interpretation, otherCutoffIso: cutoffs.other }
 }
 
 const repeatedPrompt = (size: number) => [{ role: 'user', content: 'x'.repeat(size) }]
@@ -99,7 +106,7 @@ describe('the analysis call record', () => {
     io.begin({ analysisRunId: 'mi-ar-old', callIndex: 1, callKind: 'initial', prompt: 'old', atMs: now - 31 * day })
     io.begin({ analysisRunId: 'mi-ar-new', callIndex: 1, callKind: 'initial', prompt: 'new', atMs: now - 29 * day })
 
-    const result = io.retention({ cutoffIso: analysisIoCutoffIso(now) })
+    const result = io.retention(cutoffsOf(now))
     expect(result.deleted).toBe(1)
     expect(result.bytesBefore).toBeGreaterThan(result.bytesAfter)
     expect(result.bytesAfter).toBeGreaterThan(0)
@@ -117,7 +124,7 @@ describe('the analysis call record', () => {
     expect(usageBefore.bytes).toBeGreaterThan(0)
     const budget = Math.floor(usageBefore.bytes / 3)
 
-    const result = io.retention({ cutoffIso: analysisIoCutoffIso(now), byteBudgetBytes: budget })
+    const result = io.retention({ ...cutoffsOf(now), byteBudgetBytes: budget })
     expect(result.bytesBefore).toBe(usageBefore.bytes)
     expect(result.deleted).toBeGreaterThan(0)
     expect(result.bytesAfter).toBeLessThanOrEqual(budget)
@@ -132,7 +139,7 @@ describe('the analysis call record', () => {
   it('reports the same occupancy before and after a pass that had nothing to delete', () => {
     const { io } = store()
     io.begin({ analysisRunId: 'mi-ar-6', callIndex: 1, callKind: 'initial', prompt: 'small', atMs: now })
-    const result = io.retention({ cutoffIso: analysisIoCutoffIso(now) })
+    const result = io.retention(cutoffsOf(now))
     // "Nothing was deleted" and "the pass never ran" must stay distinguishable in the ledger.
     expect(result.deleted).toBe(0)
     expect(result.bytesBefore).toBe(result.bytesAfter)
@@ -145,5 +152,99 @@ describe('the analysis call record', () => {
     const { id } = io.begin({ analysisRunId: 'mi-ar-7', callIndex: 1, callKind: 'initial', prompt: 'prompt' })
     expect(() => io.complete({ id, outputStatus: 'inflight' })).toThrowError('analysis-io-output-status-invalid')
     expect(analysisIoRetentionPolicy.byteBudget).toBe(100 * 1024 * 1024)
+  })
+})
+
+describe('成功调用不存原文，判读问答留三十天（用户 2026-12-13）', () => {
+  it('成功后明说正文不值得留：行还在、两段正文没了、字节记 0、原因写在 withheld_reason', () => {
+    const { io } = store()
+    const { id } = io.begin({ analysisRunId: 'mi-ar-mkt', callIndex: 1, callKind: 'initial', prompt: repeatedPrompt(4_000), atMs: now })
+    expect(io.complete({ id, outputStatus: 'answered', output: 'answer', retainBodies: false, atMs: now + 1000 })).toBe(true)
+    const [row] = io.readByRunId('mi-ar-mkt')
+    // 行必须还在：调用次数是读者看得见的数（详情「这次怎么跑了」），删行会让它少算。
+    expect(row).toMatchObject({ analysisRunId: 'mi-ar-mkt', outputStatus: 'answered', withheldReason: 'answered-body-dropped' })
+    // 题面按「我们主动不留」记（不是 corrupt、也不是 empty）：withheld 就是这一档的意思。
+    expect(row!.prompt).toEqual({ state: 'withheld' })
+    expect(row!.output).toEqual({ state: 'absent' })
+    expect(row!.promptBytes).toBe(0)
+    expect(row!.outputBytes).toBe(0)
+    // 摘要哈希留着：它证明这一行曾经有过一段题面，正文按口径不进库。
+    expect(row!.promptSha256).toMatch(/^[a-f0-9]{64}$/)
+    expect(io.usage()).toEqual({ rows: 1, bytes: 0 })
+    expect(io.countCreatedSince(new Date(now).toISOString())).toBe(1)
+  })
+
+  it('失败与「没说正文不值得留」的调用照旧完整存（那才是要查的）', () => {
+    const { io } = store()
+    const failed = io.begin({ analysisRunId: 'mi-ar-fail', callIndex: 1, callKind: 'initial', prompt: repeatedPrompt(64), atMs: now })
+    io.complete({ id: failed.id, outputStatus: 'transport-error', failureDetailCode: 'timeout', atMs: now })
+    const [failedRow] = io.readByRunId('mi-ar-fail')
+    expect(failedRow!.prompt).toEqual({ state: 'read', value: repeatedPrompt(64) })
+    expect(failedRow!.promptBytes).toBeGreaterThan(0)
+
+    const kept = io.begin({ analysisRunId: 'mi-ar-repair', callIndex: 2, callKind: 'repair', prompt: repeatedPrompt(64), atMs: now })
+    io.complete({ id: kept.id, outputStatus: 'answered', output: 'rewritten', atMs: now })
+    const [keptRow] = io.readByRunId('mi-ar-repair')
+    expect(keptRow!.prompt).toEqual({ state: 'read', value: repeatedPrompt(64) })
+    expect(keptRow!.output).toEqual({ state: 'read', value: 'rewritten' })
+    expect(keptRow!.withheldReason).toBeNull()
+  })
+
+  it('两条窗口各删各的：判读问答三十天、其余七天，同一天的两类行不同命', () => {
+    const { database, io } = store()
+    database.prepare('insert into mi_analysis_runs values (?,?)').run('mi-ar-news', 'news')
+    database.prepare('insert into mi_analysis_runs values (?,?)').run('mi-ar-mkt', 'market')
+    // 8 天前：市场那条该走，判读那条该留。
+    io.begin({ analysisRunId: 'mi-ar-mkt', callIndex: 1, callKind: 'dialogue', prompt: 'market', atMs: now - 8 * day })
+    io.begin({ analysisRunId: 'mi-ar-news', callIndex: 1, callKind: 'dialogue', prompt: 'news', atMs: now - 8 * day })
+    // 31 天前：判读那条也该走了。
+    io.begin({ analysisRunId: 'mi-ar-news', callIndex: 2, callKind: 'dialogue', prompt: 'older news', atMs: now - 31 * day })
+
+    const result = io.retention(cutoffsOf(now))
+    expect(result.deleted).toBe(2)
+    expect(result.deletedOther).toBe(1)
+    expect(result.deletedInterpretation).toBe(1)
+    expect(io.readByRunId('mi-ar-mkt')).toEqual([])
+    expect(io.readByRunId('mi-ar-news')).toHaveLength(1)
+    expect(io.readByRunId('mi-ar-news')[0]!.callIndex).toBe(1)
+  })
+
+  it('窗口边界按「早于截止时刻」删：正好落在截止那一刻的行留着', () => {
+    const { database, io } = store()
+    database.prepare('insert into mi_analysis_runs values (?,?)').run('mi-ar-mkt', 'market')
+    const cutoffs = analysisIoCutoffs(now)
+    const edge = Date.parse(cutoffs.other)
+    io.begin({ analysisRunId: 'mi-ar-mkt', callIndex: 1, callKind: 'initial', prompt: 'exactly at cutoff', atMs: edge })
+    io.begin({ analysisRunId: 'mi-ar-mkt', callIndex: 2, callKind: 'initial', prompt: 'one ms older', atMs: edge - 1 })
+    const result = io.retention(cutoffsOf(now))
+    expect(result.deletedOther).toBe(1)
+    expect(io.readByRunId('mi-ar-mkt')).toHaveLength(1)
+    expect(io.readByRunId('mi-ar-mkt')[0]!.callIndex).toBe(1)
+  })
+
+  it('没有运行表就分不出判读行：宁可按三十天删，也不按七天误删判读问答', () => {
+    const database = new DatabaseSync(':memory:')
+    migrateAnalysisIo(database)
+    const io = createAnalysisIoStore(database)
+    io.begin({ analysisRunId: 'mi-ar-x', callIndex: 1, callKind: 'dialogue', prompt: 'x', atMs: now - 8 * day })
+    io.begin({ analysisRunId: 'mi-ar-y', callIndex: 1, callKind: 'dialogue', prompt: 'y', atMs: now - 31 * day })
+    const result = io.retention(cutoffsOf(now))
+    expect(result.deletedOther).toBe(0)
+    expect(result.deletedInterpretation).toBe(1)
+    expect(io.readByRunId('mi-ar-x')).toHaveLength(1)
+  })
+})
+
+describe('运行行已经被别的保留期删掉时（认不出归属）', () => {
+  it('按三十天留着，不按七天删：认不出来就不猜它是不是判读', () => {
+    const { database, io } = store()
+    io.begin({ analysisRunId: 'mi-ar-purged', callIndex: 1, callKind: 'initial', prompt: 'orphan', atMs: now - 8 * day })
+    io.begin({ analysisRunId: 'mi-ar-purged', callIndex: 2, callKind: 'initial', prompt: 'orphan old', atMs: now - 31 * day })
+    // 运行表里没有这两行对应的运行（结论保留期更短，先被删掉了）。
+    const result = io.retention(cutoffsOf(now))
+    expect(result.deletedOther).toBe(0)
+    expect(result.deletedInterpretation).toBe(1)
+    expect(io.readByRunId('mi-ar-purged')).toHaveLength(1)
+    database.close()
   })
 })

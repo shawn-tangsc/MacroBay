@@ -8,7 +8,7 @@ import {
   type RetainedStore
 } from './marketHistoryRetentionJob'
 import { analysisConclusionCutoffIso } from './analysisConclusionRetention'
-import { analysisIoCutoffIso } from './analysisIoRetention'
+import { analysisIoCutoffs, logAnalysisIoRetention } from './analysisIoRetention'
 import { analysisTriggerLedgerCutoffIso } from './analysisTriggerLedgerRetention'
 import { predictionLedgerCutoffIso } from './predictionLedgerRetention'
 import type { BarRetentionCutoffs } from './barRetention'
@@ -55,6 +55,8 @@ export function registerMarketRetention(input: Readonly<{
   skipReasons?: Readonly<Partial<Record<RetentionStoreId, string>>>
   /** 跳过那几行的出口；默认写日志，测试可换成收集器。 */
   reportSkip?: (skip: RetentionStoreSkip) => void
+  /** 调用记录清理那一行日志的出口；默认 `console.log`，测试可换成收集器。 */
+  log?: (line: string) => void
 }>): readonly RetentionStoreSkip[] {
   const stores: Partial<Record<RetentionStoreId, RetainedStore>> = {}
   const skips: RetentionStoreSkip[] = []
@@ -88,12 +90,20 @@ export function registerMarketRetention(input: Readonly<{
       }),
       note: (key, value) => analysisRepository.note(key, value)
     }
-    // The model calls (prompt + raw answer) are their own store id: thirty days, or the oldest go
-    // first until the compressed bytes are back under a hundred megabytes. A failure here writes
-    // `analysis-io.retention.lastFailureCode` and leaves `analysis.retention.lastFailureCode`
-    // empty — that separation is why this is not a second clock inside `analysis`.
+    // 调用记录自己的两站时间（用户 2026-12-13）：判读那六/七问留三十天（详情页的「原始问答」读它们），
+    // 其余调用留七天（成功后本来就不存正文）。字节天花板仍是同一份兜底。这里失败写
+    // `analysis-io.retention.lastFailureCode`，不会把 `analysis.retention.lastFailureCode` 一起写脏——
+    // 两个站分开正是为了这个。
     stores.analysisIo = {
-      retention: ({ atMs }) => ({ thinned: 0, ...analysisRepository.analysisIo.retention({ cutoffIso: analysisIoCutoffIso(atMs) }) }),
+      retention: ({ atMs }) => {
+        const cutoffs = analysisIoCutoffs(atMs)
+        const result = analysisRepository.analysisIo.retention({
+          interpretationCutoffIso: cutoffs.interpretation,
+          otherCutoffIso: cutoffs.other
+        })
+        logAnalysisIoRetention({ ...result, cutoffs, log: input.log })
+        return { thinned: 0, ...result }
+      },
       note: (key, value) => analysisRepository.note(key, value)
     }
   } else {

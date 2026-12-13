@@ -9,6 +9,11 @@ export type { AnalysisIoStoredValue } from './marketAnalysisIoCodec'
 /**
  * One row per model call — not per analysis run.
  *
+ * **成功调用不再存原文**（用户 2026-12-13 拍板）：判读那六/七问的答复要上屏，照旧存；其余调用成功时
+ * 一返回就把两段正文抹掉、只留状态与耗时——行还在（调用次数与耗时是读者看得见的数），原文没了
+ * （它已经结构化进素材表与结论记录，再留一份没人读）。失败、被回问、重跑一律完整留，那才是要查的。
+ *
+ *
  * A run may call the model twice (the one in-place repair) and a retried transport adds a third
  * call. Keeping only the last answer would delete exactly the material a post-mortem needs: why the
  * first call was thrown away. The row is written *before* the call, so a process killed inside the
@@ -23,6 +28,14 @@ export const analysisIoCallKinds = ['initial', 'repair', 'transport-retry', 'ses
 export type AnalysisIoCallKind = (typeof analysisIoCallKinds)[number]
 
 export const analysisIoOutputStatuses = ['inflight', 'answered', 'invalid-json', 'transport-error', 'cancelled'] as const
+
+/**
+ * `withheld_reason` 的第二个值：调用成功、按口径不留正文（用户 2026-12-13）。
+ *
+ * 与 `credential-shape`（题面里出现疑似密钥）分开记：一个是我们选择不留，一个是安全上不能留，
+ * 排障时两者要能一眼分开。
+ */
+export const answeredBodyDroppedReason = 'answered-body-dropped'
 export type AnalysisIoOutputStatus = (typeof analysisIoOutputStatuses)[number]
 
 export type AnalysisIoRow = Readonly<{
@@ -74,6 +87,14 @@ export type AnalysisIoCompletionInput = Readonly<{
   /** The model's answer. Absent when the call never returned (timeout, transport error, cancel). */
   output?: unknown
   failureDetailCode?: string | null
+  /**
+   * 成功时是否保留题面与答复的正文（默认保留）。
+   *
+   * 传 `false` 表示「这次调用成功了、它的正文不值得留」：两段 gzip 抹成空、字节数记 0，
+   * **行本身留着**——一张只记成功调用的空壳仍是「这次调用发生过」的证据，删行会让调用次数少算。
+   * 失败/被回问/重跑的调用不要传它（或传 true）：那些正文正是事后要查的东西。
+   */
+  retainBodies?: boolean
   atMs?: number
 }>
 
@@ -81,6 +102,10 @@ export type AnalysisIoUsage = Readonly<{ rows: number; bytes: number }>
 
 export type AnalysisIoRetentionResult = Readonly<{
   deleted: number
+  /** 判读问答（新闻线）删掉的行数：30 天窗口。 */
+  deletedInterpretation: number
+  /** 其余调用删掉的行数：7 天窗口。 */
+  deletedOther: number
   bytesBefore: number
   bytesAfter: number
   oldestKeptAtMs: number | null
@@ -96,7 +121,15 @@ export type AnalysisIoStore = Readonly<{
    */
   countCreatedSince: (isoInclusive: string) => number
   usage: () => AnalysisIoUsage
-  retention: (input: Readonly<{ cutoffIso: string; byteBudgetBytes?: number }>) => AnalysisIoRetentionResult
+  /**
+   * 两条窗口各删各的：判读问答按 `interpretationCutoffIso`（30 天），其余按 `otherCutoffIso`（7 天），
+   * 之后再看字节天花板。判读行是谁：**它所属的运行 `analysis_kind='news'`**——唯一判据，不猜。
+   */
+  retention: (input: Readonly<{
+    interpretationCutoffIso: string
+    otherCutoffIso: string
+    byteBudgetBytes?: number
+  }>) => AnalysisIoRetentionResult
 }>
 
 /** Additive: a new install gets the table from here, an existing database gets it if it is missing. */
@@ -167,6 +200,14 @@ export function createAnalysisIoStore(database: DatabaseSync): AnalysisIoStore {
           .run(input.outputStatus, input.failureDetailCode ?? null, updatedAt, input.id)
         return true
       }
+      // 成功且调用方明说「这次正文不值得留」（用户 2026-12-13）：两段正文一起抹掉，行留着。
+      // 题面与答复都抹——只抹一半的行，事后看是个「留了题面却没有答复」的谜。
+      // 摘要哈希留着：它证明这一行曾经有过一段题面，而正文本身按口径不进库。
+      if (input.outputStatus === 'answered' && input.retainBodies === false) {
+        database.prepare('update mi_analysis_io set prompt_gzip=null, prompt_bytes=0, output_gzip=null, output_bytes=0, output_status=?, failure_detail_code=?, withheld_reason=?, updated_at=? where id=?')
+          .run(input.outputStatus, input.failureDetailCode ?? null, answeredBodyDroppedReason, updatedAt, input.id)
+        return true
+      }
       const encoded = encodeAnalysisIoValue(input.output)
       // The answer is never withheld by the prompt's marker: the marker describes the prompt, and the
       // model answered regardless. The answer has its own storage path in the output column.
@@ -187,21 +228,43 @@ export function createAnalysisIoStore(database: DatabaseSync): AnalysisIoStore {
       return Object.freeze({ rows: countRows(database), bytes: totalBytes(database) })
     },
     retention(input) {
-      if (typeof input.cutoffIso !== 'string' || input.cutoffIso.length === 0) throw new Error('analysis-io-cutoff-invalid')
+      for (const value of [input.interpretationCutoffIso, input.otherCutoffIso]) {
+        if (typeof value !== 'string' || value.length === 0) throw new Error('analysis-io-cutoff-invalid')
+      }
       const budget = input.byteBudgetBytes ?? analysisIoRetentionPolicy.byteBudget
       if (!Number.isSafeInteger(budget) || budget < 0) throw new Error('analysis-io-budget-invalid')
       const batchSize = analysisIoRetentionPolicy.batchSize
       const bytesBefore = totalBytes(database)
       let deleted = 0
+      let deletedInterpretation = 0
+      let deletedOther = 0
+      // 判读行是谁：它所属的运行 `analysis_kind='news'`。**认不出来的一律按长窗口**（30 天）：
+      // 运行行可能早被别的保留期删掉、运行表也可能不在——那时宁可按三十天留着，也不按七天误删
+      // 详情页「原始问答」要读的那几问。多留几天只占几行空壳，删早了是内容没了。
+      const classified = hasRunAnalysisKind(database)
+      const otherWhere = classified
+        ? `exists (select 1 from mi_analysis_runs r where r.id = mi_analysis_io.analysis_run_id and coalesce(r.analysis_kind, '') <> 'news')`
+        : '0 = 1'
+      const interpretationWhere = `not (${otherWhere})`
       database.exec('begin immediate')
       try {
-        // Age first: a pass whose month is over must drop those rows even if the file is small.
+        // 两条窗口各删各的，先按年龄：窗口过了就该走，哪怕文件还小。
         for (;;) {
-          const ids = (database.prepare(`select id from mi_analysis_io where created_at < ? order by created_at asc, id asc limit ${batchSize}`)
-            .all(input.cutoffIso) as Array<{ id: string }>).map(row => String(row.id))
+          const ids = (database.prepare(`select id from mi_analysis_io where created_at < ? and ${otherWhere} order by created_at asc, id asc limit ${batchSize}`)
+            .all(input.otherCutoffIso) as Array<{ id: string }>).map(row => String(row.id))
           if (ids.length === 0) break
           deleteRows(database, ids)
           deleted += ids.length
+          deletedOther += ids.length
+          if (ids.length < batchSize) break
+        }
+        for (;;) {
+          const ids = (database.prepare(`select id from mi_analysis_io where created_at < ? and ${interpretationWhere} order by created_at asc, id asc limit ${batchSize}`)
+            .all(input.interpretationCutoffIso) as Array<{ id: string }>).map(row => String(row.id))
+          if (ids.length === 0) break
+          deleteRows(database, ids)
+          deleted += ids.length
+          deletedInterpretation += ids.length
           if (ids.length < batchSize) break
         }
         // Then the ceiling, oldest first, until the actual bytes are back under it. Running the sum
@@ -232,6 +295,8 @@ export function createAnalysisIoStore(database: DatabaseSync): AnalysisIoStore {
       const oldest = database.prepare('select min(created_at) as created_at from mi_analysis_io').get() as { created_at: string | null } | undefined
       return Object.freeze({
         deleted,
+        deletedInterpretation,
+        deletedOther,
         bytesBefore,
         bytesAfter: totalBytes(database),
         oldestKeptAtMs: oldest?.created_at == null ? null : Date.parse(String(oldest.created_at))
@@ -287,6 +352,17 @@ function fromStoredRow(row: StoredIoRow): AnalysisIoRow {
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at)
   })
+}
+
+/** 运行表在、且带 `analysis_kind` 列，才谈得上「这条 io 行属于判读」。 */
+function hasRunAnalysisKind(database: DatabaseSync): boolean {
+  try {
+    const table = database.prepare("select name from sqlite_master where type='table' and name='mi_analysis_runs'").get()
+    if (table === undefined) return false
+    return (database.prepare('pragma table_info(mi_analysis_runs)').all() as Array<{ name: unknown }>).some(column => String(column.name) === 'analysis_kind')
+  } catch {
+    return false
+  }
 }
 
 function deleteRows(database: DatabaseSync, ids: readonly string[]): void {

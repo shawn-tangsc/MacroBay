@@ -101,7 +101,7 @@ export type SessionDialogueExecutionInput = Readonly<{
   >
   io?: Readonly<{
     begin: (input: Readonly<{ analysisRunId: string; callIndex: number; callKind: 'dialogue'; prompt: readonly StructuredModelMessage[]; modelProviderId: string | null; modelId: string | null; timeoutMs: number }>) => { id: string }
-    complete: (input: Readonly<{ id: string; outputStatus: 'answered' | 'transport-error'; output?: string; failureDetailCode?: string }>) => void
+    complete: (input: Readonly<{ id: string; outputStatus: 'answered' | 'transport-error'; output?: string; failureDetailCode?: string; retainBodies?: boolean }>) => void
   }>
   model?: Readonly<{ providerId: string | null; modelId: string | null }> | undefined
   signal: AbortSignal | undefined
@@ -219,7 +219,10 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
         id: io.id, outputStatus: answer.ok ? 'answered' : 'transport-error',
         // 真实码优先：`dialogue:dsh-send-timeout` 能直接回答「没发出去还是没人答」，
         // `dialogue:provider-error` 不能（用户 2026-12-08 05:2x）。
-        ...(answer.ok ? { output: answer.text } : { failureDetailCode: `dialogue:${answer.detailCode ?? answer.errorCode}` })
+        ...(answer.ok ? { output: answer.text } : { failureDetailCode: `dialogue:${answer.detailCode ?? answer.errorCode}` }),
+        // 市场线这几问的成功答复不留原文（用户 2026-12-13）：它已经进结论与工作记录；
+        // 这一行只留状态与耗时。失败留着——那正是事后要查的。判读那六/七问不在这条路上。
+        ...(answer.ok ? { retainBodies: false } : {})
       })
       // 只填一次：一次运行只有一个作者（重放不该改署名）。
       if (answer.ok && authorBotId === undefined && typeof answer.modelId === 'string' && answer.modelId !== '') authorBotId = answer.modelId
