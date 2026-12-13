@@ -102,6 +102,9 @@ describe('newsSentimentStore', () => {
     const storyKey = 'story:2026-11-27:item-rss:guid:old'
     store.upsertSentiment(sentiment({
       itemId: 'item-old', storyKey, strength: 4,
+      // 闸门 2026-12-13 起判 GDELT 量级（`entersList`：magnitude ≥3），不再读 strength 三档。
+      // 这条用例钉的是「取哪一条」，所以两条都给它同样的合格量级。
+      impactGrade: { magnitude: 5 },
       publishedAt: '2026-11-27T04:45:47.000Z', scoredAt: '2026-11-27T11:50:00.000Z',
       engine: 'model', ruleId: undefined, modelRef: 'p:m'
     }))
@@ -109,6 +112,7 @@ describe('newsSentimentStore', () => {
     // （`7d35fdf18`）之后，3 档那条会按 `sentiment-below-strength` 被拒，判据就测不出来了。
     store.upsertSentiment(sentiment({
       itemId: 'item-new', storyKey, strength: 4,
+      impactGrade: { magnitude: 5 },
       publishedAt: '2026-11-27T11:45:47.000Z', scoredAt: '2026-11-27T11:46:00.000Z',
       engine: 'model', ruleId: undefined, modelRef: 'p:m'
     }))

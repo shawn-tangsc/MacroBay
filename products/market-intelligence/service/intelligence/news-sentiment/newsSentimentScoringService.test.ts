@@ -1,7 +1,3 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-
 import { describe, expect, it, vi } from 'vitest'
 
 import { resetNewsSentimentAnalysisTrigger, setNewsSentimentAnalysisTrigger } from './newsSentimentAutoAnalysisReader'
@@ -14,11 +10,9 @@ import type {
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 
 import { NEWS_SENTIMENT_PROMPT_VERSION } from '../schema/newsSentiment'
-import { NEWS_SENTIMENT_NOTIFICATION_AGENT_ID } from '../../../contracts/newsSentimentNotificationRole'
 import { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import { createInMemoryNewsSentimentSettingsStorage, createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import { createNewsSentimentScoringService, NEWS_SENTIMENT_FIELD_PROMPT_VERSION, type NewsSentimentInvoke } from './newsSentimentScoringService'
-import { createNewsPushLedgerStore } from './newsPushLedgerStore'
 
 const BODY =
   'The SEC approved rule changes that clear the way for options on spot Ether ETFs, a step the industry has sought for more than a year.'
@@ -83,8 +77,6 @@ async function harness(options: {
   withModel: boolean
   items?: unknown[]
   output?: () => Record<string, unknown>
-  alertLedger?: string
-  submitAlert?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   /** 「新抓到的舆情」桌面提醒的提交点（与阈值推送共用同一个平台入口，但断言分开看）。 */
   submitNotice?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   timeZone?: string
@@ -145,12 +137,10 @@ async function harness(options: {
       : {}),
     invoke,
     now: () => options.now ?? '2026-10-24T13:00:00.000Z',
-    ...(options.alertLedger || options.submitNotice
+    ...(options.submitNotice
       ? {
           notificationDelivery: {
-            ledgerPath: options.alertLedger ?? ':memory:',
             submit:
-              options.submitAlert ??
               options.submitNotice ??
               (async (): Promise<NotificationSubmitOutcome> => ({ kind: 'accepted', recordId: 'r', levels: ['center'], suppressedLevels: [] })),
             timeZone: () => options.timeZone ?? 'Asia/Shanghai'
@@ -263,106 +253,6 @@ describe('newsSentimentScoringService', () => {
       'us midterm elections'
     ])
     expect(second?.why).toBe('选举结果改变监管预期。')
-  })
-
-  it('sends no threshold alert while the outlet is not switched on, and a submission failure does not fail the pass', async () => {
-    const submitAlert = vi.fn(async (_request: NotificationSubmitRequest) => {
-      throw new Error('notification runtime is down')
-    })
-    const { store, service } = await harness({ withModel: true, alertLedger: ':memory:', submitAlert })
-    await expect(service.scoreItems({ itemIds: ['item-a'] })).resolves.toMatchObject({ processed: 1 })
-    // 开关默认关（账本里没有水位）：**阈值推送**一条都没提交。桌面提醒是另一条事件，由它自己的
-    // 到达判据决定（R40），这里只钉阈值那一条不会因为开关没开就发出去。
-    const alertCalls = submitAlert.mock.calls.filter((call) => call[0].eventTypeId === 'market-intelligence.sentiment.alert')
-    expect(alertCalls).toHaveLength(0)
-    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeDefined()
-  })
-
-  it('records a submission the platform merged as failed + terminal, and never re-submits it', async () => {
-    // 端到端一笔：平台的 `merged` 一路走到账本上，必须是 `failed` 的**终态**——
-    // 记 `pushed` 是撒谎（读者没单独收到），记成可重试的 `failed` 会让一个已被合并的条目无限重试。
-    const dir = mkdtempSync(join(tmpdir(), 'news-ledger-handoff-'))
-    const ledgerPath = join(dir, 'ledger.sqlite')
-    const before = createNewsPushLedgerStore(ledgerPath)
-    before.enableOutlet({ at: '2026-10-24T11:00:00.000Z', baselineItemIds: [] })
-    before.close()
-
-    const submitAlert = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
-      kind: 'merged',
-      recordId: 'record-1',
-      occurrenceCount: 2,
-      mergedEventTypes: ['market-intelligence.sentiment.alert']
-    }))
-    const first = await harness({
-      withModel: true,
-      alertLedger: ledgerPath,
-      submitAlert,
-      // 有归并键才谈得上推（闸门第三条）：实体由模型输出给，这里给一份最小的。
-      output: () => ({ ...modelOutput(), entities: [{ name: 'sec', kind: 'org' }] })
-    })
-    const { service } = first
-
-    await service.scoreItems({ itemIds: ['item-a'] })
-    // eslint-disable-next-line no-console
-    console.log('DEBUG calls', submitAlert.mock.calls.map((call) => call[0].eventTypeId).join(','))
-    console.log('DEBUG watermark in file', (() => { const l = createNewsPushLedgerStore(ledgerPath); const w = l.readWatermark(); const c = l.count(); l.close(); return `${w} count=${c}` })())
-
-    const ledger = createNewsPushLedgerStore(ledgerPath)
-    try {
-      expect(ledger.statusOf('item-a')).toMatchObject({
-        status: 'failed',
-        reasonCode: 'submit-merged-no-repush',
-        terminal: true
-      })
-      expect(ledger.has('item-a', '2026-10-24T15:00:00.000Z')).toBe(true)
-    } finally {
-      ledger.close()
-    }
-
-    // 第二条同样的判定：账本按住，平台不再收到第二次提交。
-    const second = await harness({
-      withModel: true,
-      alertLedger: ledgerPath,
-      submitAlert,
-      now: '2026-10-24T14:00:00.000Z',
-      output: () => ({ ...modelOutput(), entities: [{ name: 'sec', kind: 'org' }] })
-    })
-    await second.service.scoreItems({ itemIds: ['item-a'] })
-    // 只看阈值推送那一条（桌面到达提醒是另一条事件，它会照常再发一次，与账本无关）。
-    const alertCalls = submitAlert.mock.calls.filter((call) => call[0].eventTypeId === 'market-intelligence.sentiment.alert')
-    expect(alertCalls).toHaveLength(1)
-  })
-
-  it('marks the alert with the producing role, so a phone reply lands back on the sentiment analyst', async () => {
-    // 用户 2026-12-06：手机上回复一条推送后再提问，问题要落回**发这条推送的角色**。
-    // 字段在平台侧是可选的，但这条线必须传——不传，平台只能记「查不到来源」并把回复交给默认角色
-    // （数字货币市场解读员），读者问舆情却得到另一条线的答案。
-    const dir = mkdtempSync(join(tmpdir(), 'news-alert-role-'))
-    const ledgerPath = join(dir, 'ledger.sqlite')
-    const before = createNewsPushLedgerStore(ledgerPath)
-    before.enableOutlet({ at: '2026-10-24T11:00:00.000Z', baselineItemIds: [] })
-    before.close()
-
-    const submitAlert = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
-      kind: 'accepted',
-      recordId: 'record-1',
-      levels: ['channel'],
-      suppressedLevels: []
-    }))
-    const { service } = await harness({
-      withModel: true,
-      alertLedger: ledgerPath,
-      submitAlert,
-      // 有归并键才谈得上推：实体由模型输出给，这里给一份最小的。
-      output: () => ({ ...modelOutput(), entities: [{ name: 'sec', kind: 'org' }] })
-    })
-
-    await service.scoreItems({ itemIds: ['item-a'] })
-
-    const alertCalls = submitAlert.mock.calls.filter((call) => call[0].eventTypeId === 'market-intelligence.sentiment.alert')
-    expect(alertCalls).toHaveLength(1)
-    // 钉在**提交那一刻的实参**上：常量对、请求里没带，等于没做。
-    expect(alertCalls[0]![0].sourceAgentId).toBe(NEWS_SENTIMENT_NOTIFICATION_AGENT_ID)
   })
 
   it('an unscored item has no record at all, so it can never be pushed', async () => {
@@ -648,44 +538,6 @@ describe('unjudged items: no fake low, no starvation, and they come back', () =>
     const recovered = await service.scoreItems({ limit: 5 })
     expect(recovered).toMatchObject({ processed: 1, unjudged: 0 })
     expect(store.getLatestSentiment('quiet-1', '2026-10-24T13:00:00.000Z')?.engine).toBe('model')
-  })
-})
-
-describe('the scoring service exposes the push threshold it judges with', () => {
-  function serviceWithThresholdFile(thresholdFilePath: string) {
-    return createNewsSentimentScoringService({
-      pipeline: { listItems: () => [item()] },
-      store: createNewsSentimentSqliteStore(':memory:'),
-      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
-      invoke: vi.fn() as unknown as NewsSentimentInvoke,
-      now: () => '2026-10-24T13:00:00.000Z',
-      notificationDelivery: {
-        ledgerPath: join(mkdtempSync(join(tmpdir(), 'news-ledger-')), 'ledger.sqlite'),
-        thresholdFilePath,
-        submit: async (): Promise<NotificationSubmitOutcome> => ({ kind: 'accepted', recordId: 'r', levels: ['center'], suppressedLevels: [] })
-      }
-    })
-  }
-
-  it('reads the same instance the alert gate reads, so a saved threshold shows up at once', () => {
-    const thresholdFilePath = join(mkdtempSync(join(tmpdir(), 'news-threshold-')), 'threshold.json')
-    const service = serviceWithThresholdFile(thresholdFilePath)
-    // 文件还不存在：与判定同一个缺省（中），不是另编一个值。
-    expect(service.readPushThreshold()).toBe('medium')
-    service.pushThreshold!.write({ pushThreshold: 'low' })
-    expect(service.readPushThreshold()).toBe('low')
-  })
-
-  it('falls back to the gate’s default when no threshold storage is wired', () => {
-    const service = createNewsSentimentScoringService({
-      pipeline: { listItems: () => [item()] },
-      store: createNewsSentimentSqliteStore(':memory:'),
-      settingsStore: createNewsSentimentSettingsStore(createInMemoryNewsSentimentSettingsStorage()),
-      invoke: vi.fn() as unknown as NewsSentimentInvoke,
-      now: () => '2026-10-24T13:00:00.000Z'
-    })
-    expect(service.readPushThreshold()).toBe('medium')
-    expect(service.pushThreshold).toBeUndefined()
   })
 })
 

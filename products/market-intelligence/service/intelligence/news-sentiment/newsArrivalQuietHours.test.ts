@@ -9,7 +9,6 @@ import { isCenterRecord } from '@platform/notifications/runtime/notificationRunt
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from '../../../contracts/notificationApprovals'
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { buildNewsArrivalRequest, type NewsArrivalNoticeInput } from './newsArrivalNotice'
-import { buildSentimentAlertRequest } from './newsSentimentAlertRequest'
 
 /**
  * 判据④（R40 §2）：**免打扰时段一条桌面都不弹**，而同一条在免打扰外照发。
@@ -128,14 +127,19 @@ describe('a new story reaching the desktop respects quiet hours', () => {
     // `sentiment.alert` 只批 `channel`：中心不该再有它，手机照旧（R40 §3）。走真实的提交请求，
     // 不是拿批准值拼一个假记录。
     const { runtime, records } = harness(DAY)
-    const alert = buildSentimentAlertRequest({
-      storyKey: 'story:2026-11-18:item-a',
-      strength: 'high',
-      headline: STORY.headline,
-      sourceName: 'CoinDesk RSS',
-      url: 'https://www.coindesk.com/x',
-      publishedAt: STORY.publishedAt
-    })!
+    // 阈值推送的生产链已于 2026-12-13 退役（手机上改由申猴判读负责），这条用例只钉**事件声明**
+    // 本身：它仍然只批 `channel`、不进中心。请求就地构造，不再 import 已删除的构造器。
+    const alert = {
+      sourceAgentId: 'zodiac-monkey',
+      rendered: {
+        'zh-CN': { title: `【高】${STORY.headline}`, body: '来源：CoinDesk RSS', reason: '强度达到门槛' },
+        'en-US': { title: `[High] ${STORY.headline}`, body: 'Source: CoinDesk RSS', reason: 'High enough to push' }
+      },
+      dedupeVars: { builder: 'template' as const, vars: { storyKey: 'story:2026-11-18:item-a' } },
+      severity: 'info' as const,
+      occurredAt: STORY.publishedAt,
+      actions: [{ id: 'open-original' as const, labelKey: 'notification.action.open-original' as const, kind: 'open-external' as const, url: 'https://www.coindesk.com/x' }]
+    }
     await runtime.submit({ ...alert, eventTypeId: 'market-intelligence.sentiment.alert' })
 
     const [record] = records()

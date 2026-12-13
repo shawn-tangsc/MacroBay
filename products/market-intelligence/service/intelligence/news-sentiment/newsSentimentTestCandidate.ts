@@ -36,7 +36,7 @@ import type { NewsSentimentStore } from './newsSentimentStore'
  *    合并会让读者去检查错的地方——「没启用」被说成「没有数据」，他会去等新新闻；「读不到」被说成
  *    「没有数据」，他会以为今天真的没东西。**源状态先判**：源全关时一条旧样例也不发。
  * 6. **只加门槛，不复制推送闸门**：真实推送还要 `engine='model'`、`storyKey`、24 小时时新、启用
- *    水位与账本（`newsSentimentAlertGate.ts`）。测试按钮验的是「链路能不能把一条真数据送出去」，
+ *    判据（见已退役的评分侧推送链）。测试按钮验的是「链路能不能把一条真数据送出去」，
  *    照抄那些闸会让「今天没有可推条目」把按钮变成废键（需求 §3.1 只要求强度门槛）。
  */
 
@@ -45,7 +45,7 @@ export type SentimentTestSourceState = 'available' | 'disabled' | 'unreadable'
 
 /**
  * 样例交出去的字段，与真实推送出口交给提交通道的同一套（`itemId / title / sourceName / url /
- * publishedAt`，见 `newsSentimentAlertOutlet.ts` 的 `NewsSentimentAlertDeliver`），外加判断本身。
+ * publishedAt`），外加判断本身。
  * 没有这里的字段，上层要么再查一次库、要么自己猜一条，前者是第二个读点，后者是造数据。
  */
 export type SentimentTestCandidateItem = Readonly<{

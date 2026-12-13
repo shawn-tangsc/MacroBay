@@ -25,20 +25,12 @@ import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import { storyKeyOf } from './newsSentimentStoryKey'
 import { createNewsStoryPeerReader } from './newsStoryPeerReader'
 import { newsBudgetLimits } from '../../../contracts/newsBudgetLimits'
-import { createNewsSentimentAlertOutlet } from './newsSentimentAlertOutlet'
-import type { NewsSentimentAlertDeliverResult } from './newsSentimentAlertOutlet'
-import { buildSentimentAlertRequest } from './newsSentimentAlertRequest'
-import { createNewsPushThresholdStore } from './newsPushThresholdStore'
-import { createNewsPushLedgerStore } from './newsPushLedgerStore'
 import { isNewsArrivalWorthNotifying, notifyNewsArrival } from './newsArrivalNotice'
 
-export { newsPushLedgerPolicy } from './newsPushLedgerStore'
-import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import type {
 } from '@platform/notifications/contracts/notificationContracts'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
-import type { NewsSentimentTierThreshold } from '../../../contracts/newsSentimentTiers'
 import type { NewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import type { NewsSentimentStore } from './newsSentimentStore'
 
@@ -100,55 +92,9 @@ export function createNewsSentimentScoringService(deps: {
   /** 平台通知口（阈值推送 + 桌面提醒共用）：见 `newsSentimentNotificationPort`。 */
   notificationDelivery?: NewsSentimentNotificationPort
 }) {
-  // 门槛是推送判定的输入，闸门是纯函数：读在这里做一次。没给路径就不落盘，按缺省「中」。
+  /** 连续失败轮数与首次失败时刻：模型健康是评分自己的账，与已退役的推送链无关。 */
   const modelHealth = createModelHealthTracker()
 
-  const pushThresholdStore = deps.notificationDelivery?.thresholdFilePath
-    ? createNewsPushThresholdStore(deps.notificationDelivery.thresholdFilePath)
-    : undefined
-  const alertOutlet = deps.notificationDelivery
-    ? createNewsSentimentAlertOutlet({
-        ledger: createNewsPushLedgerStore(deps.notificationDelivery.ledgerPath),
-        // 回执：这一段以前把 `submit` 的返回值丢掉，于是「被拒」与「发出去了」在账本上长得一样
-        // （2026-12-01 事故）。现在把平台的原话原样交回去，**状态判定不在这里做**——
-        // 「合并算不算收到」只有一个地方决定（`newsSentimentAlertOutlet` 的 `ledgerWriteOf`）。
-        deliver: async (alert): Promise<NewsSentimentAlertDeliverResult> => {
-          const request = buildSentimentAlertRequest(alert)
-          // 正文三段不齐（缺来源名 / 原文地址）就不提交：这不是「推过了」，是这次发不出去。
-          if (!request) return { kind: 'not-delivered', reasonCode: 'alert-payload-incomplete' }
-          const outcome = await deps.notificationDelivery!.submit({
-            eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sentimentAlert,
-            ...request
-          })
-          // 平台的五种去向翻成**回执**——不是「它收了」，而是「通道到底怎么答的」。
-          // 只有通道回执 `sent-accepted` 能算推过；合并 / 折叠 / 让渡都没有投递给读者，
-          // 但平台已处理，重试也没有第二条，所以由出口记成 `failed` 的终态（契约 §账本三态）。
-          switch (outcome.kind) {
-            case 'accepted': {
-              const push = outcome.delivery?.push?.state
-              if (push === 'sent-accepted') return { kind: 'sent' }
-              // 发出去了但没回执：可能已到，重试就是发两遍——交出口记终态。
-              if (push === 'sent-unconfirmed') return { kind: 'unknown' }
-              // 通道失败 / 被免打扰压掉 / 没排上手机档：都没到读者手里，可重试。
-              return { kind: 'not-delivered', reasonCode: push === undefined ? 'submit-push-not-attempted' : 'submit-not-delivered' }
-            }
-            case 'rejected':
-              return { kind: 'not-delivered', reasonCode: `submit-${outcome.reason}` }
-            case 'merged':
-              return { kind: 'merged' }
-            case 'collapsed':
-              return { kind: 'collapsed' }
-            case 'delegated':
-              return { kind: 'delegated' }
-            default:
-              // 契约之外的 kind：按「没送到读者手里」记，可重试、不记成推过了。缺这支编译不过。
-              return { kind: 'not-delivered', reasonCode: 'submit-unknown-outcome' }
-          }
-        },
-        now: deps.now,
-        threshold: () => pushThresholdStore?.read().pushThreshold ?? 'medium'
-      })
-    : undefined
   /**
    * 同一进程内「试过、但没判出来」的条目（模型没给答案、规则也没命中）。
    *
@@ -158,15 +104,6 @@ export function createNewsSentimentScoringService(deps: {
    */
   const attemptedUnjudged = new Set<string>()
   return {
-    /** 页面对「强度门槛」的读写入口：与判定读的是同一份存储。没给路径时没有这一项。 */
-    ...(pushThresholdStore === undefined ? {} : { pushThreshold: pushThresholdStore }),
-    /**
-     * 只读取当前门槛档，与 `threshold:` 那个闭包读**同一个实例**（同一份文件、同一个刷新时机）。
-     * 「通知测试」按钮用它挑样例：门槛一改，样例跟着改。没接存储时回 `'medium'`——与判定缺省一致，
-     * 不另造一个 store。
-     */
-    readPushThreshold: (): NewsSentimentTierThreshold =>
-      pushThresholdStore?.read().pushThreshold ?? 'medium',
     async scoreItems(input: {
       itemIds?: string[]
       limit?: number
@@ -429,14 +366,6 @@ export function createNewsSentimentScoringService(deps: {
             now: deps.now()
           }, record.strength)
         }
-        await Promise.resolve(
-          alertOutlet?.onJudged({
-            ...record,
-            headline: item.title,
-            url: item.url,
-            sourceName: getIntelligenceSourceDefinition(item.sourceId)?.displayName ?? item.sourceId
-          })
-        ).catch(() => undefined)
         processed += 1
         modelCount += 1
       }

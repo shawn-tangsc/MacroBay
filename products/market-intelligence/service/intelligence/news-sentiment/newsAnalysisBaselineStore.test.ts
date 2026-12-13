@@ -34,7 +34,8 @@ describe('newsAnalysisBaselineStore', () => {
   it('keeps its own file, apart from the push ledger', async () => {
     // 推送与自动分析是两件独立决定：借推送那张表决定分析，关掉推送就会让分析静默停摆。
     const { newsAnalysisBaselinePolicy } = await import('./newsAnalysisBaselineStore')
-    const { newsPushLedgerPolicy } = await import('./newsPushLedgerStore')
-    expect(newsAnalysisBaselinePolicy.fileName).not.toBe(newsPushLedgerPolicy.fileName)
+    // 推送账本已随评分侧推送链退役（2026-12-13）。这条仍钉住「不复用」：分析基线不得落在
+    // 那张已退役表的文件名上——将来谁把推送账本加回来并共用同一文件，这里先红。
+    expect(newsAnalysisBaselinePolicy.fileName).not.toBe('intelligence-news-push-ledger.sqlite')
   })
 })

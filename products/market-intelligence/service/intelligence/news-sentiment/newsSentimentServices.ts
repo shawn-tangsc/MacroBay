@@ -16,7 +16,7 @@ import { createNewsBodyUrlFailuresStore } from './newsBodyUrlFailuresStore'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from './newsSentimentReadiness'
-import { createNewsSentimentScoringService, newsPushLedgerPolicy } from './newsSentimentScoringService'
+import { createNewsSentimentScoringService } from './newsSentimentScoringService'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import type { createNewsSentimentSqliteStore } from './newsSentimentStore'
@@ -160,8 +160,6 @@ export function createNewsSentimentServices(
     ...(hooks?.submitNotification
       ? {
           notificationDelivery: {
-            ledgerPath: join(dataDir, newsPushLedgerPolicy.fileName),
-            thresholdFilePath: join(dataDir, 'intelligence-news-push-threshold.json'),
             submit: hooks.submitNotification,
             // 桌面提醒正文里的时刻按读者设置时区写（`IntelligenceModulePlatformHooks` 必填项）。
             timeZone: hooks.getTimeZone
