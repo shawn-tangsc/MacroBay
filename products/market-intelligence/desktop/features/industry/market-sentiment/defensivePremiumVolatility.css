@@ -43,3 +43,13 @@
   line-height: var(--line-meta);
   color: var(--muted);
 }
+
+/* 卡底那句对照：整块跨栏，字号与图例同一档；数字由代码算，这里只管排版。 */
+.mi-defensive-premium__volatility-line {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-variant-numeric: tabular-nums;
+}

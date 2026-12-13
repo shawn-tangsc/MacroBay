@@ -1134,7 +1134,10 @@ mi: miText['zh-CN'],
                 legendFearGreed: '恐惧贪婪指数',
                 legendVix: 'VIX · 美股恐慌指数（{from} → {to}，{change}）· 截至 {asOf}',
                 note: 'VIX 属美股，只看走势方向，不比高低。',
-                chartAria: '恐惧贪婪与 VIX 归一化走势：同一窗口起点 100、单轴倍数；{from} 至 {to}。'
+                chartAria: '恐惧贪婪与 VIX 归一化走势：同一窗口起点 100、单轴倍数；{from} 至 {to}。',
+                baselineLine: '起点 100',
+                cardLinePriceDown: '价格 30 天 {priceReturn}，VIX 同期 {vixChange}：跌得多，恐慌抬得少。',
+                cardLinePriceUp: '价格 30 天 {priceReturn}，VIX 同期 {vixChange}：涨得多，恐慌没抬。'
               },
               stale: { pill: '偏旧', stopsAt: '数据停在 {date}' },
               action: { refresh: '刷新', enable: '去启用', viewSource: '查看来源' },
@@ -3523,7 +3526,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 legendFearGreed: 'Fear & Greed',
                 legendVix: 'VIX · US fear index ({from} → {to}, {change}) · through {asOf}',
                 note: 'VIX is a US market index: compare the direction only, never the level.',
-                chartAria: 'Fear & Greed and VIX, normalized to 100 at the window start, one axis: {from} to {to}.'
+                chartAria: 'Fear & Greed and VIX, normalized to 100 at the window start, one axis: {from} to {to}.',
+                baselineLine: 'baseline 100',
+                cardLinePriceDown: 'Price over the 30 days: {priceReturn}; VIX over the same window: {vixChange}: the drop was large, the fear move was small.',
+                cardLinePriceUp: 'Price over the 30 days: {priceReturn}; VIX over the same window: {vixChange}: the rise was large, fear did not follow.'
               },
               stale: { pill: 'Stale', stopsAt: 'Data stops at {date}' },
               action: { refresh: 'Refresh', enable: 'Turn on', viewSource: 'View source' },

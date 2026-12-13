@@ -100,6 +100,7 @@ import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradi
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import type { OptionSkewStoreRead } from '../option-skew/optionSkewPointStore'
 
+
 export type MarketIntelligencePublicQueryService = {
   querySentimentSnapshot: (
     input: MarketIntelligenceTimeBoundQueryInput
@@ -234,6 +235,11 @@ export type MarketIntelligencePublicQueryService = {
   setOptionSkewReader: (reader: (() => OptionSkewStoreRead) | undefined) => void
   /** VIX 的最近 N 行日读数（新的在前）。缺席＝还没接上，卡片读成 unavailable。 */
   setVixRecentReader: (reader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined) => void
+  /**
+   * 卡底那句的 BTC 日收盘读取器（只读，不进分析快照）。**由市场状态那条线交付
+   * `closesAtUtcDay` 后注入**，本线不再自己取数（第二条口径即缺陷）。
+   */
+  setBtcDayCloseReader: (reader: ((day: string) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined) => void
 }
 
 type MacroEconomicCalendarQuery = {
@@ -289,6 +295,7 @@ export function createMarketIntelligencePublicQueryService(
   let policyPathContextQuery: { read: (input: { asOf: string }) => Promise<PolicyPathContextRead> } | undefined
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
   let vixRecentReader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined
+  let btcDayCloseReader: ((day: string) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
 
   const service = {
     querySentimentSnapshot: (queryInput) =>
@@ -405,7 +412,8 @@ export function createMarketIntelligencePublicQueryService(
       ...queryInput,
       pipeline: input.pipeline,
       ...(optionSkewReader === undefined ? {} : { readOptionSkew: optionSkewReader }),
-      ...(vixRecentReader === undefined ? {} : { readVixRecent: vixRecentReader })
+      ...(vixRecentReader === undefined ? {} : { readVixRecent: vixRecentReader }),
+      ...(btcDayCloseReader === undefined ? {} : { readBtcDayClose: btcDayCloseReader })
     }),
     queryFundingRateHistory: async (queryInput) => input.fundingRateHistoryStore
       ? queryFundingRateHistoryAsync({ ...queryInput, store: input.fundingRateHistoryStore })
@@ -532,6 +540,10 @@ export function createMarketIntelligencePublicQueryService(
     /** VIX 日频读数（宏观市场存储的最近 N 行）。晚绑定：存储在本服务之后才建好。 */
     setVixRecentReader(reader) {
       vixRecentReader = reader
+    },
+    /** 卡底那句用的 BTC 日收盘：等市场状态的共享读取函数注入；不进分析快照。 */
+    setBtcDayCloseReader(reader) {
+      btcDayCloseReader = reader
     }
   } as MarketIntelligencePublicQueryService
 

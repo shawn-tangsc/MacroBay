@@ -21,7 +21,8 @@ describe('querySentimentOptionsCard', () => {
         timeZone: input.timeZone,
         fearGreed: { state: 'unavailable', failureCode: 'fear-greed-query-unavailable' },
         optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
-        vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' }
+        vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+        price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
       })
     }
   })

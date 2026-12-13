@@ -22,6 +22,12 @@ import '../../../shared/styles/sourceAvailability.css'
 import './defensivePremiumVolatility.css'
 
 const TEXT_PREFIX = 'pages.intelligence.portal.dashboard.defensivePremium'
+
+/** 涨跌幅的一位小数写法：正数带 +，负数用减号；数据算出来是多少就写多少，不四舍五入成整数。 */
+function formatPercent(value: number): string {
+  const rounded = Math.round(value * 10) / 10
+  return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1).replace('-', '−')}%`
+}
 const TITLE_ID = 'mi-defensive-premium-title'
 const FEAR_GREED_HEADING_ID = 'mi-defensive-premium-fear-greed-heading'
 const SKEW_HEADING_ID = 'mi-defensive-premium-skew-heading'
@@ -72,6 +78,7 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
   const verdict = result && wholeCardState === undefined ? verdictPath(result) : undefined
   const percentile = fearGreed?.state === 'available' ? fearGreed.percentile : undefined
   const loading = state.state === 'loading'
+  const price = result?.price
   /** 叠线（用户 2026-12-13）：VIX 缺 / 读不到 / 凑不出两条线时是 undefined —— 整块不画。 */
   const volatility = fearGreed?.state === 'available' && result?.vix !== undefined
     ? buildVolatilityOverlay({ fearGreed: fearGreed.points, vix: result.vix })
@@ -135,7 +142,7 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
                   : loading
                     ? <ChartPlaceholder axisLabel={text.fearGreed.axis} />
                     : fearGreed?.state === 'available' && fearGreed.points.length > 0
-                      ? <FearGreedChart points={fearGreed.points} overlay={volatility}
+                      ? <FearGreedChart points={fearGreed.points} overlay={volatility} baselineLabel={volatility === undefined ? undefined : text.volatility.baselineLine}
                         ariaLabel={chartAria({
                           ariaLabel: text.chart.fearGreedAria, summary: text.chart.fearGreedSummary,
                           days: fearGreed.points.map(point => point.day),
@@ -256,12 +263,20 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
           <span><i data-series="vix" aria-hidden="true" />{fillLabelParams(text.volatility.legendVix, {
             from: String(volatility.legend.from),
             to: String(volatility.legend.to),
-            change: `${volatility.legend.changePercent >= 0 ? '+' : ''}${Math.round(volatility.legend.changePercent)}%`,
+            change: formatPercent(volatility.legend.changePercent),
             asOf: volatility.legend.asOf
           })}</span>
         </div>
         <p className="mi-defensive-premium__volatility-note">{text.volatility.note}</p>
       </div>
+      : null}
+
+    {/* 卡底那句（用户 2026-12-13）：价格与 VIX 都要有读数才画；缺一个就整句不画，不写半句。 */}
+    {volatility !== undefined && price?.state === 'available' && !wholeCardState
+      ? <p className="mi-defensive-premium__volatility-line" data-volatility-line>{fillLabelParams(
+        price.pct < 0 ? text.volatility.cardLinePriceDown : text.volatility.cardLinePriceUp,
+        { priceReturn: formatPercent(price.pct), vixChange: formatPercent(volatility.legend.changePercent) }
+      )}</p>
       : null}
 
     {verdict && !wholeCardState

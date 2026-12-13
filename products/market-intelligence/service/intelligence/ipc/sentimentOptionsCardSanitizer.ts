@@ -6,6 +6,7 @@ import type {
   SentimentOptionsCardResult,
   VixCardSection
 } from '../../../contracts/intelligenceQueryContracts'
+import type { BtcWindowReturn } from '../../../contracts/intelligenceSentimentOptionsContracts'
 import {
   fearGreedSnapshotPolicy as snapshotPolicy,
   isCanonicalFearGreedSnapshotTime,
@@ -24,13 +25,14 @@ const DAY_LABEL_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 function sentimentOptionsCardResult(value: unknown, input: SentimentOptionsCardQueryInput): SentimentOptionsCardResult {
   const fallback = sentimentOptionsCardUnavailable(input)
-  if (!isExactDataRecord(value, ['asOf', 'windowDays', 'timeZone', 'fearGreed', 'optionSkew', 'vix'])) return fallback
+  if (!isExactDataRecord(value, ['asOf', 'windowDays', 'timeZone', 'fearGreed', 'optionSkew', 'vix', 'price'])) return fallback
   if (value.asOf !== input.asOf || value.timeZone !== input.timeZone || value.windowDays !== input.windowDays) return fallback
   const fearGreed = fearGreedSection(value.fearGreed, input)
   const optionSkew = optionSkewSection(value.optionSkew, input)
   const vix = vixSection(value.vix, input)
-  if (!fearGreed || !optionSkew || !vix) return fallback
-  return { asOf: input.asOf, windowDays: input.windowDays, timeZone: input.timeZone, fearGreed, optionSkew, vix }
+  const price = priceSection(value.price, input)
+  if (!fearGreed || !optionSkew || !vix || !price) return fallback
+  return { asOf: input.asOf, windowDays: input.windowDays, timeZone: input.timeZone, fearGreed, optionSkew, vix, price }
 }
 
 /**
@@ -57,6 +59,34 @@ function vixSection(value: unknown, input: SentimentOptionsCardQueryInput): VixC
   }
   if (readings.length === 0) return undefined
   return { state: 'available', unit: 'index', latestDay: value.latestDay, readings }
+}
+
+/**
+ * 卡底那句的 price 段：`available{from,to,pct}` / `empty` / `unavailable`，每个键都精确核对。
+ * 两个时点都必须是那个日标签的 UTC 日（`day` 与 `observedAt` 同一天），否则判形状不对。
+ */
+function priceSection(value: unknown, input: SentimentOptionsCardQueryInput): BtcWindowReturn | undefined {
+  if (isExactDataRecord(value, ['state']) && value.state === 'empty') return { state: 'empty' }
+  if (isExactDataRecord(value, ['state', 'failureCode'])) {
+    return value.state === 'unavailable' && value.failureCode === 'btc-price-query-unavailable'
+      ? { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
+      : undefined
+  }
+  if (!isExactDataRecord(value, ['state', 'from', 'to', 'pct'])) return undefined
+  if (value.state !== 'available') return undefined
+  const from = priceEnd(value.from)
+  const to = priceEnd(value.to)
+  if (from === undefined || to === undefined) return undefined
+  if (typeof value.pct !== 'number' || !Number.isFinite(value.pct)) return undefined
+  return { state: 'available', from, to, pct: value.pct }
+}
+
+function priceEnd(value: unknown): { value: number; observedAt: string; day: string } | undefined {
+  if (!isExactDataRecord(value, ['value', 'observedAt', 'day'])) return undefined
+  if (typeof value.value !== 'number' || !Number.isFinite(value.value) || value.value <= 0) return undefined
+  if (typeof value.day !== 'string' || !DAY_LABEL_PATTERN.test(value.day)) return undefined
+  if (!isCanonicalFearGreedSnapshotTime(value.observedAt)) return undefined
+  return { value: value.value, observedAt: value.observedAt, day: value.day }
 }
 
 function fearGreedSection(value: unknown, input: SentimentOptionsCardQueryInput): FearGreedCardSection | undefined {
@@ -180,7 +210,8 @@ function sentimentOptionsCardUnavailable(input: unknown): SentimentOptionsCardRe
     timeZone: typeof record.timeZone === 'string' ? record.timeZone : 'UTC',
     fearGreed: { state: 'unavailable', failureCode: snapshotPolicy.unavailableFailureCode },
     optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
-    vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' }
+    vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+    price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
   }
 }
 

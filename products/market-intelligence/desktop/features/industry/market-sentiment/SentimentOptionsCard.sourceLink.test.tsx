@@ -37,7 +37,8 @@ const available: DashboardSentimentOptionsState = {
       seriesStart: '2025-08-06', points: []
     },
     optionSkew: { state: 'not-connected' },
-    vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' }
+    vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+    price: { state: 'empty' }
   }
 }
 

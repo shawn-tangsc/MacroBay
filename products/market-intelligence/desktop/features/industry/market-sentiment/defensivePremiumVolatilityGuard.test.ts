@@ -5,6 +5,7 @@ import { CHART_PALETTE_FIXTURE } from './defensivePremiumChartPalette.fixture'
 import { fearGreedChartOption } from './defensivePremiumChartOptions'
 import { CHART_FONTS_FALLBACK } from './defensivePremiumChartTheme'
 import { buildVolatilityOverlay, VOLATILITY_AXIS_STEP } from './defensivePremiumVolatility'
+import { volatilityWindowOf } from '../../../../contracts/sentimentVolatilityWindow'
 
 const day = (value: string): string => value
 
@@ -53,6 +54,25 @@ describe('叠线的归一化与轴（用户 2026-12-13：单轴、起点 = 100�
     expect(spiked!.axisMax).toBeGreaterThan(overlay!.axisMax)
   })
 
+  it("pins the legend base day to the chart's first point, and moves it with the data", () => {
+    const overlay = buildVolatilityOverlay({ fearGreed: fearGreed(window), vix: vixAvailable(vix) })
+    expect(overlay!.legend.baseDay).toBe(overlay!.days[0])
+    expect(overlay!.days[0]).toBe('2026-12-03')
+
+    // 把 VIX 前两天抽掉：共同首日必须右移，图例与图上第一个点一起动——写死就红。
+    const lateVix = vixAvailable(vix.slice(2) as unknown as typeof vix)
+    const shifted = buildVolatilityOverlay({ fearGreed: fearGreed(window), vix: lateVix })
+    expect(shifted!.days[0]).toBe('2026-12-07')
+    expect(shifted!.legend.baseDay).toBe('2026-12-07')
+  })
+
+  it('uses one window algorithm for the chart and for the price sentence', () => {
+    const days = window.map(([day]) => day)
+    const windowOf = volatilityWindowOf(days, vix.map(([day]) => day))
+    const overlay = buildVolatilityOverlay({ fearGreed: fearGreed(window), vix: vixAvailable(vix) })
+    expect(windowOf).toEqual({ baseDay: overlay!.legend.baseDay, endDay: days[days.length - 1] })
+  })
+
   it('draws nothing at all when VIX is empty or unreadable', () => {
     expect(buildVolatilityOverlay({ fearGreed: fearGreed(window), vix: { state: 'empty' } })).toBeUndefined()
     expect(buildVolatilityOverlay({
@@ -67,6 +87,22 @@ describe('叠线的归一化与轴（用户 2026-12-13：单轴、起点 = 100�
       vix: vixAvailable([['2026-12-04', 21.67], ['2026-12-07', 23.26]])
     })
     expect(overlay!.vix).toEqual([100, null, null, expect.any(Number)])
+  })
+
+  it('draws the baseline-100 line with the i18n label, and only when the overlay is there', () => {
+    const overlay = buildVolatilityOverlay({ fearGreed: fearGreed(window), vix: vixAvailable(vix) })
+    const withLine = fearGreedChartOption({
+      points: fearGreed(window), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK,
+      overlay, baselineLabel: '起点 100'
+    })
+    const series = withLine.series as ReadonlyArray<Record<string, unknown>>
+    const markLine = series[0]!.markLine as { data?: unknown; label?: { formatter?: unknown }; lineStyle?: { type?: unknown } }
+    expect(markLine.data).toEqual([{ yAxis: 100 }])
+    expect(markLine.label?.formatter).toBe('起点 100')
+    expect(markLine.lineStyle?.type).toBe('dashed')
+    // 不给 label 就不画这条线（VIX 缺时上层不传）；写死一条孤线这里就红。
+    const without = fearGreedChartOption({ points: fearGreed(window), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK, overlay })
+    expect((without.series as ReadonlyArray<Record<string, unknown>>)[0]!.markLine).toBeUndefined()
   })
 
   it('gives the chart one multiple axis and two series — no second axis, no 50 reference line', () => {

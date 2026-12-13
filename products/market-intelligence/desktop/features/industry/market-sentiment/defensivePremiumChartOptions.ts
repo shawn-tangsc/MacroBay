@@ -112,9 +112,13 @@ export function fearGreedChartOption(input: {
    * 不给（VIX 缺 / 读不到）就维持原来那张 0–100 的走势，整块叠线不画。
    */
   overlay?: VolatilityOverlay
+  /** 100 参考线的 label（i18n 键解析后的原文；不传就不画这条线）。 */
+  baselineLabel?: string
 }): ChartOption {
   const { palette, fonts } = input
-  if (input.overlay !== undefined) return volatilityChartOption(input.overlay, palette, fonts)
+  if (input.overlay !== undefined) {
+    return volatilityChartOption(input.overlay, palette, fonts, input.baselineLabel)
+  }
   const days = input.points.map(point => point.day)
   const values = input.points.map(point => point.score)
   const drawsLine = values.length >= CHART_LINE_MIN_POINTS
@@ -184,7 +188,9 @@ export function fearGreedChartOption(input: {
  * 轴范围由 `buildVolatilityOverlay` 从数据算（两条序列 min/max 外扩到 20 的整数倍），这里不写常量；
  * VIX 在周末与假日的空点直接连过（`connectNulls`），不补前一日、不插值。
  */
-function volatilityChartOption(overlay: VolatilityOverlay, palette: ChartPalette, fonts: ChartFonts): ChartOption {
+function volatilityChartOption(
+  overlay: VolatilityOverlay, palette: ChartPalette, fonts: ChartFonts, baselineLabel: string | undefined
+): ChartOption {
   const tooltip = {
     trigger: 'axis' as const,
     backgroundColor: palette.surface,
@@ -243,7 +249,21 @@ function volatilityChartOption(overlay: VolatilityOverlay, palette: ChartPalette
         showSymbol: overlay.fearGreed.length <= CHART_SYMBOL_MAX_POINTS,
         lineStyle: { width: 1.6, color: palette.line },
         itemStyle: { color: palette.line, borderColor: palette.surface, borderWidth: 1 },
-        areaStyle: { color: palette.line, opacity: 0.18 }
+        areaStyle: { color: palette.line, opacity: 0.18 },
+        // 100 参考线（用户 2026-12-13）：形状与老图那条 50 中性线完全一样，只是位置在 100、
+        // label 走 i18n。它属于叠线，VIX 缺时整块不画，这条也不许单独留着。
+        ...(baselineLabel === undefined ? {} : {
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            lineStyle: { color: palette.axis, type: 'dashed' as const, width: 1 },
+            label: {
+              show: true, position: 'insideEndTop' as const, formatter: baselineLabel,
+              color: palette.muted, fontSize: fonts.meta, fontFamily: FONT
+            },
+            data: [{ yAxis: 100 }]
+          }
+        })
       },
       {
         type: 'line',

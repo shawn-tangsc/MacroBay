@@ -107,15 +107,21 @@ function ChartFrame({ chart, height, label, decorative, fallbackWidth = CHART_FA
   </figure>
 }
 
-export function FearGreedChart({ points, ariaLabel, overlay }: Readonly<{
+export function FearGreedChart({ points, ariaLabel, overlay, baselineLabel }: Readonly<{
   points: readonly FearGreedSeriesPoint[]
   ariaLabel: string
   /** 叠线（用户 2026-12-13）：给了才画 VIX 那条；不给就是原来那张 0–100 的走势。 */
   overlay?: VolatilityOverlay
+  /** 100 参考线的 label（i18n 解析后）；与叠线同生共死。 */
+  baselineLabel?: string
 }>): React.ReactElement | null {
   if (points.length === 0) return null
   return <ChartFrame chart="fear-greed" height={CHART_HEIGHT} label={ariaLabel}
-    build={theme => fearGreedChartOption({ points, ...theme, ...(overlay === undefined ? {} : { overlay }) })} />
+    build={theme => fearGreedChartOption({
+      points, ...theme,
+      ...(overlay === undefined ? {} : { overlay }),
+      ...(baselineLabel === undefined ? {} : { baselineLabel })
+    })} />
 }
 
 export function SkewChart({ points, ariaLabel }: Readonly<{

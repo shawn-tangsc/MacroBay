@@ -43,6 +43,7 @@ function fallback(input: SentimentOptionsCardQueryInput): SentimentOptionsCardRe
     timeZone: input.timeZone,
     fearGreed: { state: 'unavailable', failureCode: fearGreedSnapshotPolicy.unavailableFailureCode },
     optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
-    vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' }
+    vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+    price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
   }
 }

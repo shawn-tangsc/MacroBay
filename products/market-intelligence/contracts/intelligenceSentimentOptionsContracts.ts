@@ -23,7 +23,24 @@ export type SentimentOptionsCardResult = {
    * 缺读数与读不到分开（`empty` / `unavailable`），缺的时候整块不画，不画成 0。
    */
   vix: VixCardSection
+  /**
+   * 卡底那句「价格 30 天 −31.0%」的同窗口读数（用户 2026-12-13）：**只看卡，不进分析快照**。
+   * `crossAssetObservationContracts` 里「30d 不准入」说的是分析准入，不改。
+   */
+  price: BtcWindowReturn
 }
+
+/** BTC 在窗口首尾两天的收盘与涨跌幅。 */
+export type BtcWindowReturn =
+  | {
+      state: 'available'
+      from: { value: number; observedAt: string; day: string }
+      to: { value: number; observedAt: string; day: string }
+      /** 相对首日收盘的涨跌幅（%），一位小数。 */
+      pct: number
+    }
+  | { state: 'empty' }
+  | { state: 'unavailable'; failureCode: 'btc-price-query-unavailable' }
 
 /** 一条 VIX 日读数。`day` 是源自己的 UTC 日标签，不是读者本地日。 */
 export type VixSeriesPoint = {

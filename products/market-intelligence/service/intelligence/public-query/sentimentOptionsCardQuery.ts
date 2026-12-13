@@ -9,10 +9,13 @@ import {
   type VixCardSection,
   type VixSeriesPoint
 } from '../../../contracts/intelligenceQueryContracts'
+import type { BtcWindowReturn } from '../../../contracts/intelligenceSentimentOptionsContracts'
+import { volatilityWindowOf } from '../../../contracts/sentimentVolatilityWindow'
 import { marketPulsePolicy } from '../../../contracts/marketPulse'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import { getIntelligenceSourceDefinition } from '../application/sourceCatalog'
 import { readFearGreedDailyPoints } from './fearGreedDailyPoints'
+import { readBtcWindowReturn } from '../volatility/btcCloseReading'
 import {
   calendarDaysBetween,
   computeFearGreedPercentile,
@@ -51,6 +54,8 @@ export type SentimentOptionsCardQueryDependencies = {
    * 卡片读成 `unavailable`，不是「没有数据」。
    */
   readVixRecent?: () => readonly Readonly<{ atMs: number; value: number }>[]
+  /** 某一天的 BTC 收盘（卡片只读；不进分析快照）。缺席＝还没接上。 */
+  readBtcDayClose?: (day: string) => Readonly<{ value: number; observedAt: string }> | undefined
 }
 
 export function querySentimentOptionsCard(
@@ -63,16 +68,36 @@ export function querySentimentOptionsCard(
       ...base,
       fearGreed: { state: 'unavailable', failureCode: 'fear-greed-query-unavailable' },
       optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' },
-      vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' }
+      vix: { state: 'unavailable', failureCode: 'vix-query-unavailable' },
+      price: { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
     }
   }
 
+  const fearGreed = fearGreedSection(input)
+  const vix = vixSection(input)
   return {
     ...base,
-    fearGreed: fearGreedSection(input),
+    fearGreed,
     optionSkew: optionSkewSection(input),
-    vix: vixSection(input)
+    vix,
+    price: priceSection(input, fearGreed, vix)
   }
+}
+
+/**
+ * 卡底那句的窗口：与图例同一段——首日＝窗口里恐惧贪婪与 VIX 都有值的最早一天，
+ * 末日＝VIX 的最新一天。两个时点都取自这一段，不拿今天的最新价顶替。
+ */
+function priceSection(
+  input: SentimentOptionsCardQueryInput & SentimentOptionsCardQueryDependencies,
+  fearGreed: FearGreedCardSection,
+  vix: VixCardSection
+): BtcWindowReturn {
+  if (input.readBtcDayClose === undefined) return { state: 'unavailable', failureCode: 'btc-price-query-unavailable' }
+  if (fearGreed.state !== 'available' || vix.state !== 'available') return { state: 'empty' }
+  const window = volatilityWindowOf(fearGreed.points.map(point => point.day), vix.readings.map(point => point.day))
+  if (window === undefined) return { state: 'empty' }
+  return readBtcWindowReturn({ fromDay: window.baseDay, toDay: window.endDay, readDayClose: input.readBtcDayClose })
 }
 
 /**
