@@ -74,14 +74,14 @@ describe('生成帖子：详情内容', () => {
 
   it('素材组只给标题/域名/刊发时刻，内部 id 与完整链接不上屏', () => {
     const groups = postGenerationGroupsOf(payload)
-    expect(groups.map((group) => group.title)).toEqual(['素材', '手机送达'])
-    const values = groups[0]!.rows.map((row) => row.value).join('|')
+    expect(groups.map((group) => group.title)).toEqual(['三棒', '素材', '手机送达'])
+    const values = groups[1]!.rows.map((row) => row.value).join('|')
     expect(values).toContain('Ledger Says It Has Received Reports')
     expect(values).toContain('www.square.news')
     expect(values).not.toContain('https://')
     expect(values).not.toContain('news-abc-123')
     expect(sourceHostOf('not a url')).toBe('')
-    expect(groups[1]!.rows).toEqual([{ label: '手机', value: '未送达' }])
+    expect(groups[2]!.rows).toEqual([{ label: '手机', value: '未送达' }])
   })
 })
 
@@ -103,5 +103,44 @@ describe('空组与分层（§12.7 A / 用户 2026-12-13）', () => {
     expect(html).toContain('已完成 · 19 秒')
     expect(html).toContain('白鳞 · 选题')
     expect(html).toContain('www.square.news')
+  })
+})
+
+describe('三棒成组（用户 2026-12-13）', () => {
+  it('① 三棒样本 → 第一组叫「三棒」、三行，行内标签含时刻/角色/秒数、值含该棒原文', () => {
+    const groups = postGenerationGroupsOf({
+      ...payload,
+      steps: [
+        { at: '10:15:25', actor: '白鳞 · 选题', data: '选题判断：值得写。', ms: 3_000 },
+        { at: '10:15:31', actor: '青鳞 · 快讯', data: '正文第一段。\n\n正文第二段。', ms: 6_100 },
+        { at: '10:15:40', actor: '巳蛇 · 新闻编辑部', data: '结论：过', ms: 9_000 }
+      ]
+    })
+    expect(groups[0]!.title).toBe('三棒')
+    expect(groups[0]!.rows).toHaveLength(3)
+    expect(groups[0]!.rows[0]!.label).toBe('10:15:25 · 白鳞 · 选题 · 3 秒')
+    expect(groups[0]!.rows[1]!.value).toContain('正文第二段')
+    expect(groups[0]!.rows[2]!.label).toContain('巳蛇 · 新闻编辑部')
+  })
+
+  it('② 零棒（失败且没有可认发言）→「三棒」组仍出现，组内一行「暂无记录」', () => {
+    const html = renderToStaticMarkup(
+      <PostGenerationDetailContent emptyLabel="暂无记录" payload={{ ...payload, steps: [] }} status="failed" />
+    )
+    expect(html).toContain('三棒')
+    expect(html).toContain('暂无记录')
+  })
+
+  it('③ 三棒的值按行渲染（多行原文不糊成一坨）', () => {
+    const html = renderToStaticMarkup(
+      <PostGenerationDetailContent
+        emptyLabel="暂无记录"
+        payload={{ ...payload, steps: [{ at: '10:15:31', actor: '青鳞 · 快讯', data: '第一行\n第二行', ms: 6_100 }] }}
+        status="succeeded"
+      />
+    )
+    expect(html).toContain('第一行')
+    expect(html).toContain('第二行')
+    expect(html).toContain('<br/>')
   })
 })

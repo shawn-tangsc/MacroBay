@@ -61,7 +61,10 @@ export function postGenerationHeadlineOf(payload: PostGenerationPayload, status?
   return reason
 }
 
-/** 三棒：时刻 · 角色 · 用时，正文单独一段（按段/分行，不糊成一坨）。 */
+/**
+ * 三棒：每棒一行——标签是「时刻 · 角色 · 用时」，值是这一棒交的原文（多行，按段/分行）。
+ * 用户 2026-12-13：点开这条要能看到每一步谁交了什么，不能只是没有标题的几段文字。
+ */
 export function postGenerationStepsOf(payload: PostGenerationPayload): readonly Readonly<{ head: string; body: string }>[] {
   return (payload.steps ?? []).flatMap((step) => {
     const actor = textOf(step.actor)
@@ -95,7 +98,10 @@ export function postGenerationGroupsOf(
     ...(publishedAt === '' ? [] : [{ label: '刊发时刻', value: publishedAt }])
   ]
   const delivery = channel === '' ? [] : [{ label: '手机', value: channel }]
+  const steps = postGenerationStepsOf(payload).map((step) => ({ label: step.head, value: step.body }))
+  // 顺序（用户 2026-12-13）：三棒 → 素材 → 手机送达；空组由组件补一行「暂无记录」。
   return [
+    { title: '三棒', rows: steps },
     { title: '素材', rows: material },
     { title: '手机送达', rows: delivery }
   ]
@@ -109,32 +115,26 @@ export function PostGenerationDetailContent({ payload, emptyLabel, status }: Rea
   status?: string
 }>): ReactElement {
   const headline = postGenerationHeadlineOf(payload, status)
-  const steps = postGenerationStepsOf(payload)
   const groups = postGenerationGroupsOf(payload)
   return (
     <div className="zodiac-hall__chief-selftest">
       {headline === '' ? null : <p className="zodiac-hall__chief-selftest-head">{headline}</p>}
-      {steps.length === 0
-        ? null
-        : (
-          <ul className="zodiac-hall__chief-selftest-steps">
-            {steps.map((step, index) => (
-              <li key={`${step.head}-${String(index)}`}>
-                {step.head === '' ? null : <div>{step.head}</div>}
-                {step.body === '' ? null : <div>{step.body}</div>}
-              </li>
-            ))}
-          </ul>
-        )}
       {groups.map((group) => (
         <details key={group.title} className="zodiac-hall__chief-selftest-group">
           <summary>{group.title}</summary>
           {group.rows.length === 0
             ? <p className="zodiac-hall__chief-selftest-empty">{emptyLabel}</p>
-            : group.rows.map((row) => (
-              <p key={`${group.title}-${row.label}`}>
+            : group.rows.map((row, index) => (
+              <p key={`${group.title}-${String(index)}`}>
                 <span>{row.label}：</span>
-                <span>{row.value}</span>
+                <span>
+                  {row.value.split('\n').map((line, lineIndex) => (
+                    <span key={String(lineIndex)}>
+                      {lineIndex === 0 ? null : <br />}
+                      {line}
+                    </span>
+                  ))}
+                </span>
               </p>
             ))}
         </details>
