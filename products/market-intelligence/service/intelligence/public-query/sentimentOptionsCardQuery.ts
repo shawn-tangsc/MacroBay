@@ -57,8 +57,11 @@ export type SentimentOptionsCardQueryDependencies = {
    * 卡片读成 `unavailable`，不是「没有数据」。
    */
   readVixRecent?: () => readonly Readonly<{ atMs: number; value: number }>[]
-  /** 某一天的 BTC 收盘（卡片只读；不进分析快照）。缺席＝还没接上。 */
-  readBtcDayClose?: (day: string) => Readonly<{ value: number; observedAt: string }> | undefined
+  /**
+   * 某一天的 BTC 收盘（卡片只读；不进分析快照）。缺席＝还没接上。
+   * **`asOfMs` 是这一次查询的截止时刻**：不许在装配处固化，否则启动之后新的收盘永远读不到。
+   */
+  readBtcDayClose?: (day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined
   /**
    * DVOL 的只读读数（BTC / ETH 各一条）。缺席＝这一版还没接上，卡片写「未接」，
    * 不是「没有读数」——两种「没数」在卡上是两句话。
@@ -168,7 +171,9 @@ function priceSection(
     vix.readings.filter(point => Number.isFinite(point.value) && point.value > 0).map(point => point.day)
   )
   if (window === undefined) return { state: 'empty' }
-  return readBtcWindowReturn({ fromDay: window.baseDay, toDay: window.endDay, readDayClose: input.readBtcDayClose })
+  return readBtcWindowReturn({
+    fromDay: window.baseDay, toDay: window.endDay, asOfMs: Date.parse(input.asOf), readDayClose: input.readBtcDayClose
+  })
 }
 
 /**

@@ -31,6 +31,7 @@ import { createOxDivisionMemberFileStorage } from './intelligence/macro-calendar
 import { recordDragonHallEntry } from './intelligence/analysis/analysisDragonHallEntry'
 import { registerCrossAssetIpc } from './intelligence/cross-asset/registerCrossAssetIpc'
 import { currentReaderTimeZone, getIntelligenceModule, getIntelligenceProductDataDir } from './intelligence/intelligenceModule'
+import { createBtcDayCloseReader } from './intelligence/public-query/btcDayCloseReader'
 import { registerIntelligenceIpc } from './intelligence/ipc/registerIntelligenceIpc'
 import { createNotificationTestWiring } from './intelligence/ipc/notificationTestWiring'
 import { createEnabledCalendarFeeds, createEnabledZeroXRouterFeeds } from './intelligence/macro-calendar/enabledCalendarFeeds'
@@ -280,7 +281,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     ...(deps.log === undefined ? {} : { log: deps.log }),
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
     // DVOL 与偏斜同一组采集、同一份存储：读口在这里一起接上，「未接」与「没有读数」才分得开。
-    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.publicQueryService.setDvolReader(parts.readDvol); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
+    // 卡底那句的 BTC 日收盘也在这里接：日界归跨资产 `closeAtUtcDay`，`asOfMs` 每次查询由卡带进来，这里不固化时刻。
+    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.publicQueryService.setDvolReader(parts.readDvol); intelligenceModule.publicQueryService.setBtcDayCloseReader(createBtcDayCloseReader(() => crossAssetStore)); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {

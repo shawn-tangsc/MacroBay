@@ -241,8 +241,9 @@ export type MarketIntelligencePublicQueryService = {
   /**
    * 卡底那句的 BTC 日收盘读取器（只读，不进分析快照）。**由市场状态那条线交付
    * `closesAtUtcDay` 后注入**，本线不再自己取数（第二条口径即缺陷）。
+   * 第二个参数是**这一次查询**的 `asOfMs`：装配处不许固化它。
    */
-  setBtcDayCloseReader: (reader: ((day: string) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined) => void
+  setBtcDayCloseReader: (reader: ((day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined) => void
 }
 
 type MacroEconomicCalendarQuery = {
@@ -299,7 +300,7 @@ export function createMarketIntelligencePublicQueryService(
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
   let vixRecentReader: (() => readonly Readonly<{ atMs: number; value: number }>[]) | undefined
   let dvolReader: ((index: DvolIndex) => DvolReadResult) | undefined
-  let btcDayCloseReader: ((day: string) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
+  let btcDayCloseReader: ((day: string, asOfMs: number) => Readonly<{ value: number; observedAt: string }> | undefined) | undefined
 
   const service = {
     querySentimentSnapshot: (queryInput) =>
