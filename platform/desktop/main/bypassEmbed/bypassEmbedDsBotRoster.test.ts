@@ -123,6 +123,9 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(instructions).toContain('需要你确认')
     expect(instructions).toContain('不许默认')
     expect(instructions).not.toContain('**默认走 `post`**')
+    // 受理即回一句「已经安排」，不等出稿；失败由平台直接投那句卡点，它不再补。
+    expect(instructions).toContain('立刻只回读者一句「已经安排」')
+    expect(instructions).toContain('失败了，卡在 X（第 N 棒）')
   })
 
   it('生肖人设里不出现任何派活禁令（用户 2026-12-10：以后任何角色都可能派活）', () => {
