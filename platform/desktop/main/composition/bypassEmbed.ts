@@ -307,6 +307,7 @@ export function createBypassEmbedComposition(input: {
     },
     fetchImpl: getPlatformFetch(),
     dshHome,
+    log: (event, fields) => getPlatformLog().log('info', event, fields ?? {}),
     // 用户 2026-12-06 拍 A：明知工具限不住（Host 级注册，preset 限不住）也接受——这是决定不是证据；边界是频道准入 + 工作目录隔离。
     restrictedTools: 'accepted-without-restriction'
   })

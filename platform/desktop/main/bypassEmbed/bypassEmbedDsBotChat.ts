@@ -32,6 +32,7 @@
  */
 
 import { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotRoster'
+import { botTurnRunning, joinTurnBotTexts } from './bypassEmbedDsBotTurn'
 import {
   createLateReplyWatcher,
   feedReconnectDelayMs,
@@ -94,11 +95,17 @@ export type DsBotChatDeps = {
 
 /** 频道侧交来的迟到回复投递入口（组合根注入；没有就只登记不发）。 */
 let lateReplySink: ((event: { conversationKey: string; text: string; turnId: string }) => Promise<unknown>) | null = null
+/**
+ * 迟到回复这条链的日志出口。**必须接**：2026-12-13 排查「一轮只回开头一句」时，这条链从
+ * 连接到 skip/ambiguous 一行都打不出来，事后分不清「没发生」和「没记」——沉默的接缝等于没有。
+ */
+let lateReplyLog: ((event: string, fields?: Record<string, unknown>) => void) | undefined
 const lateReplyWatcher = createLateReplyWatcher({
   deliver: async (event) => {
     if (lateReplySink === null) return
     await lateReplySink(event)
-  }
+  },
+  log: (event, fields) => lateReplyLog?.(event, fields)
 })
 let feedStarted = false
 let feedOrigin: string | null = null
@@ -191,6 +198,8 @@ export function createDsBotChat(deps: DsBotChatDeps): {
   const now = deps.now ?? (() => Date.now())
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
   const newRequestId = deps.newRequestId ?? (() => `channel-${now()}-${Math.random().toString(36).slice(2, 8)}`)
+  // 迟到回复（feed）那条链与本端口共用一个日志出口：装配没给就如实留空，而不是假装记过。
+  lateReplyLog = deps.log
 
   const post = async (base: string, cookie: string, endpoint: string, payload: unknown): Promise<Response> =>
     deps.fetchImpl(`${base}/api/bot`, {
@@ -277,6 +286,20 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         return post(base, headers, endpoint, payload)
       }
 
+      /**
+       * 这一轮还在不在跑（`true`/`false`），或者这一版宿主根本不报（`null`）。
+       * 读到非 200 或形状不对也当 `null`：判不了就退回旧行为，不许把「读不到」当成「跑完了」。
+       */
+      const readTurnRunning = async (): Promise<boolean | null> => {
+        try {
+          const response = await send('state', {})
+          if (response.status !== 200) return null
+          return botTurnRunning(unwrapEnvelope(await response.json().catch(() => ({}))), bot.id)
+        } catch {
+          return null
+        }
+      }
+
       // 3) 记下发送前的消息条数作为基线，然后发
       // **基线按身份，不按条数**：ds-bot 的 chat 是分页的（一页条数有上限），
       // 会话变长后新回复进来会把最老的挤出，页内条数不变 ⇒ 按条数判会永远等不到（真机 300s 超时）。
@@ -320,6 +343,8 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       // 两段：先等首个响应（firstResponse），出现了就按「仍在跑」延长到总时长上限。
       let sawAny = false
       let polls = 0
+      /** 这一轮已经写出来的文本（还没结算时先留着，到点也交它）。 */
+      let pendingText = ''
       let lastCount = baselineCount
       let lastSeq = baselineSeq
       const startAt = now()
@@ -352,12 +377,21 @@ export function createDsBotChat(deps: DsBotChatDeps): {
             const fresh = freshBySeq.length > 0 ? freshBySeq : freshByShape
             if (fresh.length > 0) {
               sawAny = true
-              const reply = extractNewReply(fresh)
-              if (reply !== null) {
-                // 这个会话是频道发起的：登记下来，之后它再产出的新一轮文本才算「迟到回复」。
-                noteChannelConversation({ sessionId: bot.id, conversationKey })
-                ensureFeedStarted(deps)
-                return { ok: true, text: reply }
+              // 这一轮目前为止的**全部** bot 文本。一条 assistant 消息里的每个文字块在聊天页里
+              // 各占一个气泡，读者该收到的是一整轮，不是第一段。
+              const turnText = joinTurnBotTexts(fresh)
+              if (turnText !== '') {
+                const running = await readTurnRunning()
+                if (running !== true) {
+                  // 跑完了（false），或这一版宿主不报运行状态（null，退回旧行为）：交这一轮的全部文本。
+                  noteChannelConversation({ sessionId: bot.id, conversationKey })
+                  ensureFeedStarted(deps)
+                  return { ok: true, text: turnText }
+                }
+                // 还在跑：记下已有的，等它结算。提前返回不只是少一段正文——协调器会立刻在
+                // `finally` 里 `endChannelTurn`，把这一轮的在飞登记（含被引用原文）一起销掉，
+                // 于是同一轮后面才调的 `ask_bot` 读到 `material` 为 null。
+                pendingText = turnText
               }
             }
           }
@@ -369,6 +403,16 @@ export function createDsBotChat(deps: DsBotChatDeps): {
           firstDeadline = Math.min(hardDeadline, now() + firstResponseMs)
         }
         if (now() >= hardDeadline || (now() >= firstDeadline && !sawAny && firstDeadline === hardDeadline)) {
+          if (pendingText !== '') {
+            // 到点了这一轮还没结算：把已经写出来的交出去（并留下这一条），比整轮丢掉强；
+            // 但如实记成「未结算」，别让下一处以为是干净的收尾。
+            deps.log?.('bypass.channel-bridge.chat-deadline-unsettled', {
+              polls, baselineSeq, lastSeq, ms: now() - startAt, chars: pendingText.length
+            })
+            noteChannelConversation({ sessionId: bot.id, conversationKey })
+            ensureFeedStarted(deps)
+            return { ok: true, text: pendingText }
+          }
           // 失败也要留下「这段时间里页面变了没」：条数、末条 seq、轮询次数。
           deps.log?.('bypass.channel-bridge.chat-timeout', {
             polls, baselineCount, baselineSeq, lastCount, lastSeq, ms: now() - startAt

@@ -355,3 +355,100 @@ describe('长对话：条数不变也要认出新回复（2026-12-08 真机 300s
       .resolves.toMatchObject({ ok: false, kind: 'timeout' })
   })
 })
+
+describe('一轮的边界：第一段文字不是最终答复（2026-12-13 真机「祖师爷只回开头一句」）', () => {
+  /**
+   * 真机那一轮：先说「收到，这条我来办」。→ 调 get_agent_roster / ask_bot（工具期间这一轮还在跑，
+   * 宿主 `state` 的 `work.bots` 里有这只 bot）→ 再写正文。
+   *
+   * 一看到第一段就 return 的后果不止少一段正文：协调器拿到返回值立刻在 `finally` 里
+   * `endChannelTurn`，把在飞登记连同被引用原文一起销掉——2 秒后同一轮的 `ask_bot`
+   * 读到 `material` 为 null（`material:"missing"`）。所以这一条同时是两个可见症状的判据。
+   */
+  const turnFixture = (bodyAtChatRead: number) => {
+    let sent = false
+    let chatReads = 0
+    const snapshot = () => {
+      const withBody = chatReads >= bodyAtChatRead
+      const items = sent
+        ? [
+          { kind: 'user', text: '给我出个帖子', seq: 1 },
+          { kind: 'bot', text: '收到，这条我来办。', seq: 2 },
+          ...(withBody ? [{ kind: 'tool', text: '', seq: 3 }, { kind: 'bot', text: '正文：这条对关心它的人意味着什么。', seq: 4 }] : [])
+        ]
+        : []
+      return { items, running: !withBody }
+    }
+    return {
+      get chatReads() { return chatReads },
+      fetchImpl: (async (_url: string | URL, init?: RequestInit) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        if (body.endpoint === 'send') { sent = true; return json({ ok: true, value: {} }) }
+        if (body.endpoint === 'state') {
+          const view = snapshot()
+          return json({ ok: true, value: { work: { bots: view.running ? { 'session-founder': { since: 1 } } : {} } } })
+        }
+        chatReads += 1
+        return json({ ok: true, value: { sessionId: 'session-founder', items: snapshot().items } })
+      }) as unknown as typeof fetch
+    }
+  }
+
+  it('先说一句 → 调工具（还在跑）→ 再写正文 → 一次交整轮，不是第一段', async () => {
+    const fixture = turnFixture(3)
+    const chat = make({
+      readBots: async () => [{ id: 'session-founder', name: '祖师爷' }],
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: fixture.fetchImpl
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: '给我出个帖子' })).resolves.toEqual({
+      ok: true,
+      text: '收到，这条我来办。\n\n正文：这条对关心它的人意味着什么。'
+    })
+    // 第一段出现的那一次轮询不能返回：那一轮当时还在跑。
+    expect(fixture.chatReads).toBeGreaterThanOrEqual(3)
+  })
+
+  it('宿主不报运行状态（state 里没有 work.bots）→ 如实退回旧行为，第一段就交，不许卡到超时', async () => {
+    let sent = false
+    const chat = make({
+      readBots: async () => [{ id: 'session-founder', name: '祖师爷' }],
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: (async (_url: string | URL, init?: RequestInit) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        if (body.endpoint === 'send') { sent = true; return json({ ok: true, value: {} }) }
+        if (body.endpoint === 'state') return json({ ok: true, value: { sessionId: 'session-founder', items: [] } })
+        return json({ ok: true, value: { sessionId: 'session-founder', items: sent ? [{ kind: 'bot', text: '在。', seq: 1 }] : [] } })
+      }) as unknown as typeof fetch
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toEqual({ ok: true, text: '在。' })
+  })
+
+  it('这一轮一直不结算 → 到点交已写出的文本，并落 chat-deadline-unsettled（不静默丢）', async () => {
+    let clock = 0
+    let sent = false
+    const logs: string[] = []
+    const chat = make({
+      readBots: async () => [{ id: 'session-founder', name: '祖师爷' }],
+      firstResponseMs: 10,
+      totalMs: 40,
+      pollMs: 10,
+      now: () => clock,
+      sleep: async (ms) => { clock += ms },
+      log: (event) => { logs.push(event) },
+      fetchImpl: (async (_url: string | URL, init?: RequestInit) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        if (body.endpoint === 'send') { sent = true; return json({ ok: true, value: {} }) }
+        if (body.endpoint === 'state') return json({ ok: true, value: { work: { bots: { 'session-founder': { since: 1 } } } } })
+        return json({ ok: true, value: { sessionId: 'session-founder', items: sent ? [{ kind: 'bot', text: '收到，这条我来办。', seq: 1 }] : [] } })
+      }) as unknown as typeof fetch
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toEqual({ ok: true, text: '收到，这条我来办。' })
+    expect(logs).toContain('bypass.channel-bridge.chat-deadline-unsettled')
+  })
+})
