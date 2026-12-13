@@ -51,6 +51,20 @@ export type CockpitCardProps = Readonly<{
   entryRef?: React.RefObject<HTMLButtonElement | null>
 }>
 
+/**
+ * 美术层**不再带无休止动效**（2026-12-13，主窗渲染进程烧 CPU 那次的根因）。
+ *
+ * 冻结版原型里有两条 `animateTransform repeatCount="indefinite"`（17s / 26s）在旋转整圈发光描边组，
+ * 上千条 `<line>`。它是 SMIL 不是 CSS 动画：Chrome 的 SMIL 不走合成器，**每一帧都在主线程重绘整块 SVG
+ * 并重新光栅化**。真机实测（dev，仪表盘，同一台机同一手法）：这张卡在屏上时主窗渲染进程 37–42% CPU、
+ * GPU 进程 46–52%，物理内存 2.0GB 且 80–300MB/分钟单调上涨（vmmap 里 1.4GB 落在 V8/Blink 的
+ * Tag 253/255，不是图形纹理）；把卡滚出视口后同一时刻 GPU 回落到 1.8%、DOM 节点一个没少。
+ *
+ * 处置与「时钟卡流光」（界面设计 2026-12-09）同一口径：**播一次即停**，不删构图、不改几何、不改配色。
+ * 判据是用户口径「空闲时屏幕上不该有还在转的东西」——静止 10 秒、间隔 1 秒两张图逐像素差为 0。
+ * 守卫：`cockpitArtworkMotion.test.ts`（资产里出现任何 indefinite 即红）。
+ */
+
 /** 美术层里的外链切图换成模块 URL：一处替换，避免再拷一份 svg 进仓库。 */
 const ARTWORK: string = artworkRaw
   // `replaceAll`：针切图在美术层里出现三次、铬钮两次，只换第一处就是三个破图。
