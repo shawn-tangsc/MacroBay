@@ -316,3 +316,77 @@ describe('认人用宿主真实字段（botId / name），不读不存在的 who
     expect(result.stuckAt?.who).toBe(second.name)
   })
 })
+
+describe('收口回读重建（2026-12-13：证据在群里，别只看现场抓到的那几条）', () => {
+  const rowOf = (botId: string, name: string, text: string) => ({ botId, name, text, time: '2026-12-13T10:43:30.000Z' })
+
+  it('① 轮询一行都没抓到，房间里有三条真消息 → 收口后 steps 仍三条、按成员表顺序', async () => {
+    let polls = 0
+    const rows = [
+      rowOf('bot-a', lead.name, '第一棒交的东西。'),
+      rowOf('bot-b', second.name, '第二棒交的东西。')
+    ]
+    const client: HostRoomClient = {
+      createRoom: async (input) => ({ ok: true, value: { roomId: 'room-1', name: input.name } }),
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: [] } }),
+      // 轮询期间永远空；回读那一次（收口时最后调用）才返回真行。
+      progress: async () => {
+        polls += 1
+        return { ok: true, value: [{ callId: 'c1', replies: polls > 12 ? rows : [], speaking: [] }] }
+      }
+    }
+    const { result } = await run(client)
+    expect(result.ok).toBe(false) // 判定不因回读改变：轮询里没人说话
+    expect(result.steps.map((step) => step.actor)).toEqual([lead.name, second.name])
+    expect(result.detail).toContain('卡在点名')
+  })
+
+  it('② 失败单：两人说过、一人没说过（三人 workflow）→ steps 两条、detail 卡第三人', async () => {
+    const third = { id: 'bot-c', name: '巳蛇 · 新闻编辑部' }
+    const threeMember: GroupTaskWorkflow = { ...workflow, members: [lead, second, third] }
+    const client: HostRoomClient = {
+      createRoom: async (input) => ({ ok: true, value: { roomId: 'room-1', name: input.name } }),
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: [] } }),
+      progress: async () => ({ ok: true, value: [{ callId: 'c1', replies: [rowOf('bot-a', lead.name, '交一。'), rowOf('bot-b', second.name, '交二。')], speaking: [] }] })
+    }
+    const time = clock()
+    const result = await runGroupTask({ workflow: threeMember, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(false)
+    expect(result.steps).toHaveLength(2)
+    expect(result.detail).toContain(third.name)
+    expect(result.detail).toContain('第 3 棒')
+  })
+
+  it('③ 回读抛错 → 回落现场集合、判定不变、日志留一行', async () => {
+    let polls = 0
+    const client: HostRoomClient = {
+      createRoom: async (input) => ({ ok: true, value: { roomId: 'room-1', name: input.name } }),
+      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
+      postMessage: async () => ({ ok: true, value: null }),
+      roomIdByName: async () => ({ ok: true, value: null }),
+      readState: async () => ({ ok: true, value: { bots: [] } }),
+      progress: async () => {
+        polls += 1
+        // 前几轮照常（现场抓到一条），收口回读那一次失败。
+        if (polls > 12) return { ok: false, reason: 'room-progress-failed' }
+        return { ok: true, value: [{ callId: 'c1', replies: [rowOf('bot-a', lead.name, '第一棒交了。')], speaking: [] }] }
+      }
+    }
+    const logs: Array<{ event: string }> = []
+    const time = clock()
+    const result = await runGroupTask({
+      workflow,
+      ledger,
+      deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100, log: (event) => { logs.push({ event }) } }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.steps).toHaveLength(1)
+    expect(logs.map((entry) => entry.event)).toContain('group-task-progress-replay-failed')
+  })
+})

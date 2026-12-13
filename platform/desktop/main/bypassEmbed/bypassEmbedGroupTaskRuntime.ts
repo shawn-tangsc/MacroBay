@@ -17,6 +17,13 @@
  * 和「这一版该写什么」交过去——运行时不知道也是不该知道表结构。
  */
 import type { HostRoomClient } from './bypassEmbedHostRooms'
+import {
+  isRealMessage,
+  noticeOf,
+  resolveMemberIds,
+  textOf,
+  uniqueMembers
+} from './bypassEmbedGroupTaskMembers'
 
 export type GroupTaskMember = Readonly<{ id: string; name: string }>
 
@@ -94,11 +101,6 @@ const DEFAULT_POLL_MS = 1_500
 /** 看门狗总轮数：平台再点一次 + 兜底两轮。 */
 const MAX_NUDGES = 3
 
-const textOf = (row: unknown): string => {
-  const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
-  const text = typeof record.text === 'string' ? record.text.trim() : ''
-  return text === '' ? '（这一条没有正文）' : text
-}
 
 /**
  * 群名规矩（用户 2026-12-13）：`<谁> · <做什么> · <对象>` 三段齐，缺对象写「未指定对象」，
@@ -133,60 +135,6 @@ export function groupTaskNameIssueOf(name: string): GroupTaskNameCheck {
   return { ok: true }
 }
 
-const uniqueMembers = (workflow: GroupTaskWorkflow): readonly GroupTaskMember[] => {
-  const seen = new Set<string>()
-  const out: GroupTaskMember[] = []
-  for (const member of [workflow.lead, ...workflow.members]) {
-    // 只给了显示名（发帖成员来自角色表、没有 bot id）也照样收：去重键退化成名字，id 稍后统一解析。
-    const key = member.id === '' ? `name:${member.name}` : `id:${member.id}`
-    if (member.name.trim() === '' || seen.has(key)) continue
-    seen.add(key)
-    out.push(member)
-  }
-  return out
-}
-
-/**
- * 成员 id 补齐：业务只给显示名（发帖的成员来自角色表，没有 bot id），
- * 运行时按名字去宿主 `state.bots` 里**精确**找一次；找不到就报名字，不去建群。
- */
-async function resolveMemberIds(
-  rooms: HostRoomClient,
-  members: readonly GroupTaskMember[]
-): Promise<{ ok: true; members: readonly GroupTaskMember[] } | { ok: false; detail: string }> {
-  const missing = members.filter((member) => member.id.trim() === '')
-  if (missing.length === 0) return { ok: true, members }
-  const state = await rooms.readState()
-  if (!state.ok) return { ok: false, detail: `成员读不到：${state.reason}` }
-  const bots = (state.value as { bots?: unknown } | null)?.bots
-  if (!Array.isArray(bots)) return { ok: false, detail: '成员读不到（宿主 state 里没有 bots）' }
-  const byName = new Map<string, string>()
-  for (const entry of bots) {
-    const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
-    const id = typeof record.id === 'string' ? record.id.trim() : ''
-    const name = typeof record.name === 'string' ? record.name.trim() : ''
-    if (id !== '' && name !== '') byName.set(name, id)
-  }
-  const resolved: GroupTaskMember[] = []
-  for (const member of members) {
-    if (member.id.trim() !== '') { resolved.push(member); continue }
-    const id = byName.get(member.name)
-    if (id === undefined) return { ok: false, detail: `成员不在宿主里：${member.name}` }
-    resolved.push({ id, name: member.name })
-  }
-  return { ok: true, members: resolved }
-}
-
-function noticeOf(workflow: GroupTaskWorkflow, members: readonly GroupTaskMember[]): string {
-  const lines = [`任务：${workflow.goal}`]
-  for (const member of members) {
-    const deliverable = workflow.each[member.name]
-    if (deliverable !== undefined && deliverable.trim() !== '') lines.push(`${member.name}：交 ${deliverable}`)
-  }
-  lines.push('接力：交完自己那一棒，@ 下一位（写全名），最后一位报整单结论。')
-  return lines.join('\n')
-}
-
 export async function runGroupTask(input: Readonly<{
   workflow: GroupTaskWorkflow
   ledger: GroupTaskLedger
@@ -215,14 +163,69 @@ export async function runGroupTask(input: Readonly<{
     deps.record?.(run, revision)
   }
 
-  /** 收口：写终态那条版本；该推就推。失败也照样写，不装作没发生。 */
-  const complete = (partial: Readonly<{
+  /**
+   * 收口前**回读整个房间重建 steps**（2026-12-13 用户：证据本来就在群里，只是当场没认出来）。
+   *
+   * 轮询只负责「实时演进 + 看门狗」，抓漏了、认错了，记录里就一条都没有——但群里那几条消息还在。
+   * 规则：
+   * 1. 每个成员取它**最早的一条真消息**（kind 缺席、正文非空），按成员表顺序排；
+   * 2. 回读更全就覆盖现场集合；回读**没提到的成员**保留现场抓到的那条（合并，不丢）；
+   * 3. 回读失败（端点不可读）→ 完全回落现场集合，并记 `group-task-progress-replay-failed`；
+   * 4. 回读**不参与收口判定**——判定仍按轮询里「每个成员至少一条真消息」，失败仍是失败。
+   */
+  const replaySteps = async (roomId: string): Promise<readonly GroupTaskStep[] | null> => {
+    const progress = await deps.rooms.progress(roomId)
+    if (!progress.ok) return null
+    const rows = progress.value.flatMap((entry) => entry.replies)
+    const firstByMember = new Map<string, unknown>()
+    for (const row of rows) {
+      if (!isRealMessage(row)) continue
+      const speaker = speakerOf(row)
+      if (speaker === '' || firstByMember.has(speaker)) continue
+      firstByMember.set(speaker, row)
+    }
+    const out: GroupTaskStep[] = []
+    let prevAt = started
+    for (const name of order) {
+      const row = firstByMember.get(name)
+      if (row === undefined) {
+        const live = spoken.get(name)
+        if (live !== undefined) out.push(live)
+        continue
+      }
+      const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
+      const rowTime = typeof record.time === 'string' ? Date.parse(record.time) : Number.NaN
+      const at = Number.isFinite(rowTime) ? rowTime : now()
+      const live = spoken.get(name)
+      out.push(Object.freeze({
+        // 时刻取宿主行自带的时间；取不到用现场抓到的那条（不编）。
+        at: Number.isFinite(rowTime) ? new Date(at).toISOString() : (live?.at ?? new Date(at).toISOString()),
+        actor: name,
+        data: textOf(row),
+        ms: Math.max(0, at - prevAt)
+      }))
+      prevAt = at
+    }
+    return out
+  }
+
+  /** 收口：回读重建 steps → 写终态那条版本。失败也照样写，不装作没发生。 */
+  const complete = async (partial: Readonly<{
     ok: boolean
     detail: string
     roomId: string
     stuckAt: GroupTaskRun['stuckAt']
     msFrom: number
-  }>): GroupTaskRun => {
+  }>): Promise<GroupTaskRun> => {
+    if (partial.roomId !== '') {
+      const replayed = await replaySteps(partial.roomId)
+      if (replayed === null) {
+        deps.log?.('group-task-progress-replay-failed', { workKey, roomId: partial.roomId })
+      } else if (replayed.length > 0) {
+        steps.length = 0
+        steps.push(...replayed)
+      }
+    }
     const run: GroupTaskRun = Object.freeze({
       workKey,
       workflow,
@@ -282,7 +285,7 @@ export async function runGroupTask(input: Readonly<{
 
   const created = await deps.rooms.createRoom({ name: roomName, members: resolved.members.map((member) => member.id) })
   if (!created.ok) {
-    return complete({ ok: false, detail: `建群失败：${created.reason}`, roomId: '', stuckAt: { who: workflow.lead.name, step: '建群' }, msFrom: started })
+    return await complete({ ok: false, detail: `建群失败：${created.reason}`, roomId: '', stuckAt: { who: workflow.lead.name, step: '建群' }, msFrom: started })
   }
   const roomId = created.value.roomId
 
@@ -318,7 +321,7 @@ export async function runGroupTask(input: Readonly<{
 
   const opener = await deps.rooms.postMessage({ sessionId: roomId, text: `@${workflow.lead.name} ${workflow.goal}` })
   if (!opener.ok) {
-    return complete({ ok: false, detail: `点名失败：${opener.reason}`, roomId, stuckAt: { who: workflow.lead.name, step: '点名' }, msFrom: started })
+    return await complete({ ok: false, detail: `点名失败：${opener.reason}`, roomId, stuckAt: { who: workflow.lead.name, step: '点名' }, msFrom: started })
   }
 
   /**
@@ -345,15 +348,6 @@ export async function runGroupTask(input: Readonly<{
     if (byId !== undefined) return byId
     const name = typeof record.name === 'string' ? record.name.trim() : ''
     return name !== '' && order.includes(name) ? name : ''
-  }
-  /**
-   * 只有**真的说了话**的一行才算一棒（2026-12-13 真机：群里每只发言后都有「开始做了」这类
-   * 状态行，`who` 是成员名、`text` 为空，却被当成「这一棒交了」）。宿主行里 `kind` 缺席＝真消息，
-   * 有 `kind`＝状态/通知行，一律不算；正文空也不算。
-   */
-  const isRealMessage = (row: unknown): boolean => {
-    const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
-    return record.kind === undefined && textOf(row) !== '（这一条没有正文）'
   }
   const nextExpected = (): string => order.find((name) => !spoken.has(name)) ?? workflow.lead.name
 
@@ -419,7 +413,7 @@ export async function runGroupTask(input: Readonly<{
       }
     }
     if (spoken.size >= members.length) {
-      return complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
+      return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
     }
     if (progressed) continue
 
@@ -438,9 +432,9 @@ export async function runGroupTask(input: Readonly<{
       continue
     }
     const stepIndex = order.indexOf(who)
-    return complete({
+    return await complete({
       ok: false,
-      detail: `卡在${spoken.size >= 1 ? '交接' : '点名'}：${who} 一直没开口（${String(Math.round(deadlineMs / 1000))} 秒 × ${String(nudges)} 次，还差 ${String(missing)} 棒）`,
+      detail: `卡在${spoken.size >= 1 ? '交接' : '点名'}：${who} 一直没开口（${String(Math.round(deadlineMs / 1000))} 秒 × ${String(nudges)} 次，还差 ${String(missing)} 棒 · 第 ${String(stepIndex + 1)} 棒）`,
       roomId,
       stuckAt: { who, step: `第 ${String(stepIndex + 1)} 棒` },
       msFrom: started
