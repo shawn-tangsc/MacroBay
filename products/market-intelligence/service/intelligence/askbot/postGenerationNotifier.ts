@@ -54,7 +54,42 @@ export function postBodyOfStep(text: string): string {
   return (receiptAt >= 0 ? rest.slice(0, receiptAt) : rest).trim()
 }
 
-const draftOf = (run: GroupTaskRun): string => postBodyOfStep(run.steps[1]?.data ?? run.steps.at(-1)?.data ?? '')
+const draftRawOf = (run: GroupTaskRun): string => run.steps[1]?.data ?? run.steps.at(-1)?.data ?? ''
+const draftOf = (run: GroupTaskRun): string => postBodyOfStep(draftRawOf(run))
+
+/** 帖子 = 第一行标题 + 其余正文（推送要「上面有标题」，正文里不再重复那一行）。 */
+export function splitPostOf(post: string): Readonly<{ title: string; body: string }> {
+  const lines = post.split('\n')
+  const firstIdx = lines.findIndex((line) => line.trim() !== '')
+  if (firstIdx < 0) return { title: '', body: '' }
+  const first = lines[firstIdx]!.trim()
+  // 第一行像一句话（以句末标点收尾）就不是标题：整条当正文，标题交给调用方回落新闻标题。
+  if (/[。！？.!?]$/u.test(first)) return { title: '', body: post.trim() }
+  return {
+    title: first,
+    body: lines.slice(firstIdx + 1).join('\n').trim()
+  }
+}
+
+/**
+ * 审稿结论首句（用户 2026-12-13：推手机要把帖子的结论推出来）。
+ * 取最后一棒（审稿人）原文第一句，去掉「结论：」「整单结论：」这类前缀（免得拼成「结论：结论：过」）；
+ * 取不到就是空串——调用方写「见软件」，不编结论。
+ */
+export function reviewConclusionOf(run: GroupTaskRun): string {
+  // 审稿是**最后一位成员**那一棒；它没交就用空串（不拿别人的话当结论）。
+  const lastMemberName = run.workflow.members.at(-1)?.name ?? ''
+  const review = plainPhoneText(run.steps.find((step) => step.actor === lastMemberName)?.data ?? '')
+  const firstLine = review.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
+  const sentence = (firstLine.split('。')[0] ?? '').trim()
+  return sentence.replace(/^(整单结论|结论)\s*[：:]\s*/u, '').trim()
+}
+
+/** 推送标题：**帖子标题**（切稿后第一行）；抽不到回落新闻原标题（不编标题）。 */
+export function postGenerationTitleOf(run: GroupTaskRun, material: PostGenerationMaterial): string {
+  const title = splitPostOf(draftOf(run)).title
+  return title !== '' ? title : material.title
+}
 
 /** 正文参数（i18n 模板的 `{body}` 那一段）：成功给稿子本身，失败给「卡在谁（第几棒）」这句话。 */
 export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
@@ -63,7 +98,14 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
   failureDetail?: string
 }> = { delivered: run.ok }): string {
   // ①：只推帖子本身——不再追加「审稿：…」（用户 2026-12-13 定；看细节去应用里看）。
-  if (input.delivered) return draftOf(run)
+  if (input.delivered) {
+    const { body } = splitPostOf(draftOf(run))
+    const conclusion = reviewConclusionOf(run)
+    const lastMemberName = run.workflow.members.at(-1)?.name ?? ''
+    const actor = run.steps.some((step) => step.actor === lastMemberName) ? lastMemberName : ''
+    const verdict = `结论：${conclusion === '' ? '见软件' : conclusion}${actor === '' ? '' : `（${actor}）`}`
+    return [verdict, body].filter((part) => part !== '').join('\n\n')
+  }
   /**
    * 失败只给**一句**卡点（2026-12-13 真机：同一句写了两遍——`卡在 白鳞 · 选题 (第 1 棒) · 卡在 白鳞 · 选题（第 1 棒：没交选题判断）`）。
    * 有业务给的 failureDetail 就只用它（它带「为什么」，如「没交选题判断」）；
@@ -93,7 +135,8 @@ export function postGenerationNotificationOf(input: Readonly<{
     // 批准表模板 `post-generation:{runAt}`：变量名逐字对齐，缺一个平台会按 missing-dedupe-key 拒收。
     dedupeVars: { builder: 'template', vars: { runAt: at } },
     // 文案交给平台按事件键渲染（标题里的【测试】与正文首句都在 i18n 表里，代码不写字面量）。
-    titleParams: { title: material.title },
+    // 标题给帖子标题（不是那串新闻原标题）；抽不到才回落新闻标题。
+    titleParams: { title: delivered ? postGenerationTitleOf(run, material) : material.title },
     bodyParams: { body: postGenerationBodyOf(run, { delivered, ...(input.failureDetail === undefined ? {} : { failureDetail: input.failureDetail }) }) },
     actions: [],
     occurredAt: at
