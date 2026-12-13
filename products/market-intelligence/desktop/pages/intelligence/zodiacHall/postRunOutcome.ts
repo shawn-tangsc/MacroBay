@@ -15,9 +15,10 @@ export function runConclusionOf(input: Readonly<{
 }>): RunConclusion | null {
   const post = input.account?.post
   if (post === undefined) return null
-  if (post.state === 'published') {
-    return (input.account?.attempts ?? []).some((attempt) => attempt.result === 'sent') ? 'ok' : 'partial'
-  }
+  // 账最高（2026-12-13）：只要有一条 sent，结论就是「成稿成功 · 已发出」，
+  // 旧行停在 ready／writing 也不许盖过它。
+  if ((input.account?.attempts ?? []).some((attempt) => attempt.result === 'sent')) return 'ok'
+  if (post.state === 'published') return 'partial'
   // ready＝已过审待发：还在跑（用户 2026-12-13：进行中不许显示「未投递」）。
   if (post.state === 'ready') return 'run'
   if (post.state === 'writing' || post.state === 'review' || post.state === 'selected' || post.state === 'proposed') return 'run'

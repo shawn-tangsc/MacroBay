@@ -50,6 +50,19 @@ describe('结论投影：殿行与抽屉同源', () => {
     expect(accountConflictOf({ account: source0, workLogStatus: 'failed' })).toBe(true)
   })
 
+  it('旧行停在 ready／writing、但投递已 sent：账最高，两处都答「成」', () => {
+    for (const state of ['ready', 'writing'] as const) {
+      const stale = { ...source(true, true), post: { ...source(true, true).post, state } } as unknown as PostRunSource
+      expect(runConclusionOf({ account: stale })).toBe('ok')
+      expect(buildPostRunDetail(detailOf('succeeded'), stale).outcome).toBe('ok')
+    }
+  })
+
+  it('writing 且没有投递：还是「进行中」', () => {
+    const writing = { ...source(true, false), post: { ...source(true, false).post, state: 'writing' } } as unknown as PostRunSource
+    expect(runConclusionOf({ account: writing })).toBe('run')
+  })
+
   it('没有账：投影交给调用方退回工作记录，不自己猜', () => {
     expect(runConclusionOf({ account: null })).toBeNull()
     expect(runConclusionOf({ account: undefined })).toBeNull()

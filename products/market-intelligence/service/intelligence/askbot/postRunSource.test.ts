@@ -55,6 +55,40 @@ describe('发帖记录读口', () => {
     expect(createPostRunSourceReader(board)('post-1')?.traces).toEqual({})
   })
 
+  it('旧行按账纠正：sent 但 state=ready → 补成 published，重复读不再写（幂等）', () => {
+    let state: string = 'ready'
+    const setPostState = vi.fn(() => { state = 'published'; return 'updated' as const })
+    const board = {
+      getPost: vi.fn(() => postView({ state: state as never })),
+      getVersionTraces: vi.fn(() => ({})),
+      attemptsOf: vi.fn(() => [{ postId: 'post-1', version: 1, channelId: 'tg-1', attemptNo: 1, result: 'sent' as const, at: 10 }]),
+      setPostState
+    } as unknown as Pick<PublishBoardStore, 'getPost' | 'getVersionTraces' | 'attemptsOf'> & { setPostState: () => 'updated' }
+
+    const reader = createPostRunSourceReader(board)
+    const first = reader('post-1')
+    expect(first?.post.state).toBe('published')
+    expect(setPostState).toHaveBeenCalledTimes(1)
+    expect(setPostState).toHaveBeenCalledWith('post-1', 'published')
+
+    const second = reader('post-1')
+    expect(second?.post.state).toBe('published')
+    expect(setPostState).toHaveBeenCalledTimes(1)
+  })
+
+  it('没有 sent 的旧行不纠正：writing 且没投递就保持原样', () => {
+    const setPostState = vi.fn()
+    const board = {
+      getPost: vi.fn(() => postView({ state: 'writing' as never })),
+      getVersionTraces: vi.fn(() => ({})),
+      attemptsOf: vi.fn(() => []),
+      setPostState
+    } as unknown as Pick<PublishBoardStore, 'getPost' | 'getVersionTraces' | 'attemptsOf'> & { setPostState: () => 'updated' }
+
+    expect(createPostRunSourceReader(board)('post-1')?.post.state).toBe('writing')
+    expect(setPostState).not.toHaveBeenCalled()
+  })
+
   it('帖子库里没有这一单：null（不编一个空壳）', () => {
     const board = {
       getPost: vi.fn(() => null),
