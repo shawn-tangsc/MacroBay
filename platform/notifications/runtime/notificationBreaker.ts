@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-
 import type { NotificationDailyCounters } from '../store/notificationStore'
 
 /**
@@ -21,12 +19,12 @@ export function utcDayOf(instant: string): string {
 }
 
 /**
- * 计数分两种桶，**不共享**（2026-12-01：桌面噪声把手机的额度吃光，手机整条被折叠）。
- * - `center`：写进通知中心的记录数，超了照旧折叠（压噪声）；
- * - `channel`：真到手机的投递，按**去重故事**计数（一个故事一天只占一格）。
- * 会真发手机的记录**不进 center 桶**，所以中心再吵也挤不掉手机。
+ * 计数只剩**中心写入**一种桶（2026-12-13）：手机那一档的按条数额度整条退役
+ * （用户两次明确「不要有任何额度」），所以不再有 `channel` 计数。
+ *
+ * 它挡的是「一次跑飞的作业把读者列表灌满」，不是内容额度：上限 50，超了只记计数、不落原文。
  */
-export type NotificationCounterKind = 'center' | 'channel'
+export type NotificationCounterKind = 'center'
 
 export function notificationCounterKey(ownerId: string, instant: string, kind: NotificationCounterKind = 'center'): string {
   return `${kind}|${ownerId}|${utcDayOf(instant)}`
@@ -35,59 +33,6 @@ export function notificationCounterKey(ownerId: string, instant: string, kind: N
 /** 旧形状的键（只有 `owner|day`）：读的时候并进 center 桶，免得升级当天额度凭空回涨。 */
 export function legacyCounterKey(ownerId: string, instant: string): string {
   return `${ownerId}|${utcDayOf(instant)}`
-}
-
-export function channelStoryCounterPrefix(ownerId: string, eventTypeId: string): string {
-  return `channel|${ownerId}|${eventTypeId}|`
-}
-
-/**
- * 手机额度按**去重故事**算：一条故事一个键，值恒 1。
- * 用键而不是数组，是因为 `NotificationDailyCounters` 就是 `Record<string, number>`——
- * 不为了一个「今天推过哪几个故事」改存储形状。
- */
-export function channelStoryCounterKey(ownerId: string, eventTypeId: string, dedupeKey: string, instant: string): string {
-  const digest = createHash('sha256').update(dedupeKey).digest('hex').slice(0, 16)
-  return `${channelStoryCounterPrefix(ownerId, eventTypeId)}${digest}|${utcDayOf(instant)}`
-}
-
-export function countChannelStories(
-  counters: NotificationDailyCounters,
-  ownerId: string,
-  eventTypeId: string,
-  instant: string
-): number {
-  const prefix = channelStoryCounterPrefix(ownerId, eventTypeId)
-  const day = utcDayOf(instant)
-  let count = 0
-  for (const key of Object.keys(counters)) {
-    if (key.startsWith(prefix) && key.endsWith(`|${day}`)) count += 1
-  }
-  return count
-}
-
-/**
- * 手机这一档的额度判定。`limit` 缺省＝不限（没声明就不拦）。
- * 同一故事再来一次不涨额度——它不是新的一次打扰。
- */
-export function decideChannelQuota(input: Readonly<{
-  counters: NotificationDailyCounters
-  ownerId: string
-  eventTypeId: string
-  dedupeKey: string | undefined
-  now: string
-  limit?: number
-}>): { counters: NotificationDailyCounters; allowed: boolean; used: number } {
-  const used = countChannelStories(input.counters, input.ownerId, input.eventTypeId, input.now)
-  if (input.limit === undefined) return { counters: input.counters, allowed: true, used }
-  if (used >= input.limit) return { counters: input.counters, allowed: false, used }
-  // 没有去重键就没有「故事」：按已用数放行，但这一条不占格（重复提交由合并逻辑管）。
-  if (input.dedupeKey === undefined) return { counters: input.counters, allowed: true, used }
-  const key = channelStoryCounterKey(input.ownerId, input.eventTypeId, input.dedupeKey, input.now)
-  // 这个故事今天已经占过格：不再加，也不重复打扰计数。
-  if (input.counters[key] !== undefined) return { counters: input.counters, allowed: true, used }
-  const counters = { ...input.counters, [key]: 1 }
-  return { counters, allowed: true, used: used + 1 }
 }
 
 export type NotificationBreakerDecision =

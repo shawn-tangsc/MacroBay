@@ -300,8 +300,8 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
 
     const entry = deps.catalog.get(request.eventTypeId)
     const ownerId = entry?.productId ?? 'platform'
-    const quota = decideSubmitQuota({ state, request: plan.incoming, record: plan.record, ownerId, now,
-      ...(entry?.channelDailyLimit === undefined ? {} : { channelDailyLimit: entry.channelDailyLimit }) })
+    // 没有按条数挡的额度（2026-12-13 用户两次定）：剩下的只有中心写入的防跑飞熔断，判在 `decideSubmitQuota` 里。
+    const quota = decideSubmitQuota({ state, request: plan.incoming, record: plan.record, ownerId, now })
     const dailyCounters = quota.counters
     if (quota.kind === 'fold') {
       await discardOverCap({ eventTypeId: request.eventTypeId, used: quota.used, now,
@@ -326,7 +326,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     const alarmRecords = applyAlarmClearRecords({ records: state.records, entry, vars: alarmVars, catalog: deps.catalog!, now })
     await persistWithDiagnostics({ ...state, records: [record, ...alarmRecords], dailyCounters })
     notifyChanged()
-    const suppression = quota.pushSuppressionReason ?? alarm.suppression
+    const suppression = alarm.suppression
     const delivered = await delivery.deliverNewRecord(record, settings, state.pushBackoff, request.signalSeverity, plan.quietHours,
       suppression === undefined ? undefined : { reason: suppression, at: now })
     if (delivered.record !== record || delivered.pushBackoff !== state.pushBackoff) {

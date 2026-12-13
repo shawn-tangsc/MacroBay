@@ -7,16 +7,19 @@ import {
 import { createNotificationEventCatalog } from '../contracts/notificationEventCatalog'
 import { createDefaultNotificationStoreState, type NotificationStoreState } from '../store/notificationStore'
 import { createNotificationRuntime } from './notificationRuntime'
-import { decideChannelQuota } from './notificationBreaker'
 
 /**
- * 两套计数（2026-12-01 断供）：中心噪声与手机打扰**不共享一个桶**。
+ * 两套计数**曾经**分开（2026-12-01 断供）：中心噪声与手机打扰不共享一个桶。
  *
- * 现场样本：`market-intelligence` 一天 118 条中心记录把 50 的桶打满，手机那条
- * `sentiment.alert` 当天只成功 2 条却被折叠。这三条用例就是那个样本的化小版：
- * 1. 中心打满之后，手机事件照常推（去掉「会发手机就不进中心桶」就红）；
- * 2. 手机按去重故事数 10 条封顶，第 11 个故事落 `daily-cap`、不折叠、记录仍在；
- * 3. 同一个故事重复提交不涨额度（去重键相同）。
+ * 2026-12-13 起手机那一档的按条数额度整条退役（用户两次明确「不要有任何额度」，
+ * `channelDailyLimit` 已从声明里删掉），所以这里只剩一条仍然成立的事实：
+ * **中心桶被打满，不影响手机那条通知**——中心是记录面（50 条熔断压噪声），手机是投递面。
+ *
+ * 被删掉的两条（各自只测额度，随额度一起退役）：
+ * - 「手机按去重故事数 10 条封顶、第 11 个故事落 `daily-cap`」；
+ * - 「同一个故事重复提交不涨额度」（`decideChannelQuota` 单元级）。
+ * 后者测的行为今天由**去重键**保证，用例在 `notificationNoCountCapDelivery.test.ts`
+ * （同一故事第二次 `merged`、只推一次）。
  */
 const clock = { now: () => new Date('2026-12-01T12:00:00.000Z'), timeZone: () => 'UTC' }
 
@@ -27,7 +30,7 @@ const catalog = createNotificationEventCatalog({
       approval: {
         // 中心噪声：只进中心（桌面档另算，不参与这次判据）。
         'sample-product.noise': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
-        // 手机那条：只进手机，额度按去重故事数 10。
+        // 手机那条：只进手机。
         'sample-product.alert': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false }
       },
       events: [
@@ -51,8 +54,7 @@ const catalog = createNotificationEventCatalog({
           category: 'failure',
           requestedDisruptionLevels: ['channel'],
           dedupeKeyTemplate: 'alert:{storyKey}',
-          dedupeUnit: 'occurrence',
-          channelDailyLimit: 10
+          dedupeUnit: 'occurrence'
         }
       ]
     }
@@ -100,13 +102,13 @@ function createHarness() {
   // 手机事件只进手机、不进中心（`isCenterRecord` 只认含 center 的记录），
   // 所以「记录写没写」要读存储，不能拿中心列表当判据。
   const stored = (id: string) => state.records.find((record) => record.id === id)
-  return { runtime, pushes, stored, counters: () => state.dailyCounters }
+  return { runtime, pushes, stored }
 }
 
-describe('notification channel quota (two counters)', () => {
+describe('the centre breaker never blocks the phone', () => {
   it('keeps the phone event deliverable after the centre bucket is full', async () => {
     const harness = createHarness()
-    // 中心噪声打满 50：第 51 条起折叠，--这正是今天现场那 118 条的样子。
+    // 中心噪声打满 50：第 51 条起折叠，--这正是当年现场那 118 条的样子。
     for (let index = 0; index < 52; index += 1) {
       await harness.runtime.submit(request('sample-product.noise', `n${index}`))
     }
@@ -117,48 +119,5 @@ describe('notification channel quota (two counters)', () => {
     expect(harness.pushes).toHaveLength(1)
     expect(harness.stored(alert.recordId)).toBeDefined()
     expect(harness.stored(alert.recordId)?.delivery.push?.state).toBe('sent-accepted')
-  })
-
-  it('caps the phone at ten distinct stories and records daily-cap instead of folding', async () => {
-    const harness = createHarness()
-    for (let index = 0; index < 10; index += 1) {
-      const outcome = await harness.runtime.submit(request('sample-product.alert', `story-${index}`))
-      expect(outcome.kind).toBe('accepted')
-    }
-    expect(harness.pushes).toHaveLength(10)
-
-    // 第 11 个故事：记录照写中心（读者看得见），手机不推，原因 `daily-cap`。
-    const eleventh = await harness.runtime.submit(request('sample-product.alert', 'story-11'))
-    expect(eleventh.kind).toBe('accepted')
-    if (eleventh.kind !== 'accepted') return
-    expect(harness.pushes).toHaveLength(10)
-    const record = harness.stored(eleventh.recordId)
-    expect(record).toBeDefined()
-    // 不投递，但原因写清楚——不是「没发出去」这种看不出为什么的状态。
-    expect(record?.delivery.push).toMatchObject({ state: 'queued', reason: 'daily-cap' })
-  })
-
-  it('does not spend quota twice for the same story', () => {
-    const base = {}
-    const first = decideChannelQuota({
-      counters: base,
-      ownerId: 'sample-product',
-      eventTypeId: 'sample-product.alert',
-      dedupeKey: 'sample-product|alert:story-a',
-      now: '2026-12-01T12:00:00.000Z',
-      limit: 10
-    })
-    expect(first.allowed).toBe(true)
-    expect(first.used).toBe(1)
-    const second = decideChannelQuota({
-      counters: first.counters,
-      ownerId: 'sample-product',
-      eventTypeId: 'sample-product.alert',
-      dedupeKey: 'sample-product|alert:story-a',
-      now: '2026-12-01T12:00:00.000Z',
-      limit: 10
-    })
-    // 同一个故事再来一次：额度不涨（它不是新的一次打扰）。
-    expect(second.used).toBe(1)
   })
 })

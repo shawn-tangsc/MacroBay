@@ -88,25 +88,18 @@ export type NotificationEventDeclaration = {
   /**
    * 每天最多发几条，按 **UTC 自然日**分桶。缺省＝不限。
    *
-   * 判在提交计划器**一处**，计数由平台从通知记录本身数（`sameEventToday`），生产者不许自己数：
-   * 再数一遍就是第二套阈值，两边一漂，读到的条数和实际发出去的对不上。
-   * 用 UTC 日而不是读者的「今天」，否则改一下时区就能多拿额度。
+   * 判在提交计划器**一处**，计数由平台从通知记录本身数（`sameEventToday`），生产者不许自己数。
+   *
+   * **2026-12-13 起没有任何声明写它**（用户：「不要有任何额度」）。机制留着是给「真有产品按天封顶」
+   * 的那天用的，但 `notificationNoCountCap.test.ts` 会挡住任何声明重新加数字——控量靠判据，不靠配额。
    */
   dailyLimit?: number
   /**
-   * 相邻两条之间至少隔多久（毫秒），与 `dailyLimit` 配套，缺省＝不限。
+   * 相邻两条之间至少隔多久（毫秒），缺省＝不限。
    *
    * 「6 小时冷却」这类要求走这里，不写进生产者的判断——同一条规矩只允许有一个执行者。
    */
   minimumGapMs?: number
-  /**
-   * **手机这一档**每天最多打扰几个**去重故事**（同日同键只占一格），按 UTC 自然日。
-   *
-   * 与 `dailyLimit` 分开，因为两者管的事不同：那个是「这条事件今天不许再发」（整条拒收），
-   * 这个是「今天已经打扰过读者几次」——超了照写通知中心，只是不再推手机。
-   * 单独一套计数（2026-12-01：中心噪声把手机额度吃光，手机被折叠）。
-   */
-  channelDailyLimit?: number
   /**
    * 恢复事件清哪条报警（2026-12-11 遥信模型）：`{ eventTypeId, sameVar }`，写在声明里，
    * 是「谁清谁」的唯一出处。装配期校验：目标必须存在，`sameVar` 必须在目标的去重键模板里。
@@ -217,10 +210,6 @@ export function createNotificationEventCatalog(input: {
       if (declaration.dailyLimit !== undefined &&
         (!Number.isSafeInteger(declaration.dailyLimit) || declaration.dailyLimit < 1)) {
         throw new Error(`notification-event-invalid-daily-limit:${declaration.id}:${String(declaration.dailyLimit)}`)
-      }
-      if (declaration.channelDailyLimit !== undefined &&
-        (!Number.isSafeInteger(declaration.channelDailyLimit) || declaration.channelDailyLimit < 1)) {
-        throw new Error(`notification-event-invalid-channel-daily-limit:${declaration.id}:${String(declaration.channelDailyLimit)}`)
       }
       if (declaration.minimumGapMs !== undefined &&
         (!Number.isSafeInteger(declaration.minimumGapMs) || declaration.minimumGapMs < 1)) {

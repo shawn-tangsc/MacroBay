@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { PLATFORM_NOTIFICATION_EVENTS } from '@platform/notifications/contracts/platformNotificationEvents'
@@ -28,6 +31,32 @@ function countCapped(events: readonly CountCapDeclaration[]): Array<{ id: string
     ...(event.channelDailyLimit === undefined ? [] : [{ id: event.id, field: 'channelDailyLimit', value: event.channelDailyLimit }])
   ])
 }
+
+/** 递归列出目录下的 .ts 源码（跳过测试、node_modules 与生成物）。 */
+function sourceFiles(directory: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(directory)) {
+    if (entry === 'node_modules' || entry.startsWith('.')) continue
+    const full = join(directory, entry)
+    const stats = statSync(full)
+    if (stats.isDirectory()) {
+      sourceFiles(full, out)
+      continue
+    }
+    if (!entry.endsWith('.ts') || entry.endsWith('.test.ts')) continue
+    out.push(full)
+  }
+  return out
+}
+
+describe('the retired per-day phone cap is gone from the platform', () => {
+  it('has no declaration or runtime code mentioning it any more', () => {
+    // 全仓扫一遍平台通知目录：额度那枚字段与它的校验、透传、判定都删掉了（2026-12-13 退役）。
+    // 这条守的是「删干净」——留下一个没人读的字段名，下一个人就会以为它还有用。
+    const root = resolve(process.cwd(), 'platform/notifications')
+    const offenders = sourceFiles(root).filter((file) => readFileSync(file, 'utf8').includes('channelDailyLimit'))
+    expect(offenders).toEqual([])
+  })
+})
 
 describe('no notification declaration caps how many can be sent', () => {
   it('keeps every platform declaration free of count caps', () => {
