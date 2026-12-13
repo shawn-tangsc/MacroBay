@@ -39,32 +39,45 @@ export const uniqueMembers = (workflow: GroupTaskWorkflow): readonly GroupTaskMe
 }
 
 /**
- * 成员 id 补齐：业务只给显示名（发帖的成员来自角色表，没有 bot id），
- * 运行时按名字去宿主 `state.bots` 里**精确**找一次；找不到就报名字，不去建群。
+ * 成员 id 补齐（2026-12-14 真机两次教训）：
+ *
+ * 业务给的可能是**产品内部 agentId**（`publish-writer-molin`），而宿主 `createRoom` 只认**它自己的 bot id**，
+ * 两边不是一套——04:08 真机就是这么被拒的：「A group chat needs at least two Bots」。显示名又会因改名而漂。
+ * 所以按顺序解析，**上送的一律是宿主 id**：① 宿主 id 命中 ② 显示名命中 ③ 宿主没给 bots 列表时有 id 就照送
+ * ④ 都不中才报「成员不在宿主里：<名字>」，不去建群。
  */
 export async function resolveMemberIds(
   rooms: HostRoomClient,
   members: readonly GroupTaskMember[]
 ): Promise<{ ok: true; members: readonly GroupTaskMember[] } | { ok: false; detail: string }> {
-  const missing = members.filter((member) => member.id.trim() === '')
-  if (missing.length === 0) return { ok: true, members }
   const state = await rooms.readState()
   if (!state.ok) return { ok: false, detail: `成员读不到：${state.reason}` }
   const bots = (state.value as { bots?: unknown } | null)?.bots
-  if (!Array.isArray(bots)) return { ok: false, detail: '成员读不到（宿主 state 里没有 bots）' }
+  if (!Array.isArray(bots)) {
+    return members.every((member) => member.id.trim() !== '')
+      ? { ok: true, members }
+      : { ok: false, detail: '成员读不到（宿主 state 里没有 bots）' }
+  }
+  /** 宿主自己的 id 表：① 按 id 命中（同一套 id，最稳）② 按显示名命中（宿主换了一套 id）。 */
+  const hostIds = new Set<string>()
   const byName = new Map<string, string>()
   for (const entry of bots) {
     const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
     const id = typeof record.id === 'string' ? record.id.trim() : ''
     const name = typeof record.name === 'string' ? record.name.trim() : ''
-    if (id !== '' && name !== '') byName.set(name, id)
+    if (id === '') continue
+    hostIds.add(id)
+    if (name !== '') byName.set(name, id)
   }
   const resolved: GroupTaskMember[] = []
   for (const member of members) {
-    if (member.id.trim() !== '') { resolved.push(member); continue }
-    const id = byName.get(member.name)
-    if (id === undefined) return { ok: false, detail: `成员不在宿主里：${member.name}` }
-    resolved.push({ id, name: member.name })
+    const ownId = member.id.trim()
+    // 产品内部 agentId（publish-writer-molin）只用来匹配，**上送的一律是宿主 id**（2026-12-14 真机）。
+    const hostId = (ownId !== '' && hostIds.has(ownId) ? ownId : undefined) ?? byName.get(member.name)
+    if (hostId !== undefined) { resolved.push({ id: hostId, name: member.name }); continue }
+    // 宿主没有 bots 列表时无从匹配：有 id 就按老行为照送，没 id 才算缺。
+    if (hostIds.size === 0 && ownId !== '') { resolved.push(member); continue }
+    return { ok: false, detail: `成员不在宿主里：${member.name}` }
   }
   return { ok: true, members: resolved }
 }

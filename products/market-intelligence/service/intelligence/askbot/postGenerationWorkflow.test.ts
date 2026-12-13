@@ -233,8 +233,9 @@ describe('生成帖子：新线走群任务运行时', () => {
     const roleTitles = new Set(['巳蛇 · 新闻编辑部', '苍鳞 · 素材', '墨鳞 · 观点评论'])
     expect((parsed.members as string[]).every((name) => roleTitles.has(name))).toBe(true)
     expect(rooms.posts[0]).toContain(String((parsed.members as string[])[2]))
-    // 成员递的是稳定 agentId（改名不影响建群校验），不是显示名。
-    expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['publish-material-canglin', 'zodiac-snake']))
+    // 上送的是**宿主自己的 bot id**（2026-12-14 真机：上送产品 agentId 会被判「至少两个 Bot」）。
+    // 产品 agentId 只用于匹配，用例里的宿主 id 是 bot-* 这套。
+    expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['bot-canglin', 'bot-snake']))
     // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
     expect(parsed.members).toHaveLength(3)
     expect(String(parsed.handover)).toContain('→')

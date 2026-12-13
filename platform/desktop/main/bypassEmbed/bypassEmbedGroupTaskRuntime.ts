@@ -270,8 +270,9 @@ export async function runGroupTask(input: Readonly<{
 
   // 步骤表为空/步骤里的人不在成员表：不建群不留痕直接说清。带 resolveActor 时占位不在成员表属正常。
   if (specs.length === 0) return notStarted('没有可执行的步骤（workflow.steps 为空）')
+  // 步骤里的人要在成员表里：**id 或名字命中其一即算**（2026-12-14：改名／两套 id 都不许再误报）。
   const unknownActor = workflow.resolveActor === undefined
-    ? specs.find((spec) => !resolved.members.some((member) => member.name === spec.actor.name))
+    ? specs.find((spec) => !resolved.members.some((member) => (spec.actor.id !== '' && member.id === spec.actor.id) || member.name === spec.actor.name))
     : undefined
   if (unknownActor !== undefined) return notStarted(`步骤里的成员不在成员表：${unknownActor.actor.name}`)
 
