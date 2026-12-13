@@ -10,7 +10,7 @@
  */
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
-import { plainPhoneText } from './postGenerationNotifier'
+import { timeoutFailureOf } from './postGenerationFailure'
 
 /**
  * 整单业务时限：**10 分钟**。
@@ -25,7 +25,7 @@ const STEP_LABELS: readonly (readonly [number, string])[] = [
   [5, '逻辑大纲'], [6, '审卡与大纲'], [7, '正文'], [8, '审正文'], [9, '标题'], [10, '审标题']
 ]
 
-/** 写手那五步的序号：卡在这些步上时，卡点写本单写手的真名。 */
+/** 写手那五步的序号：停在这些步上时，写「等的是本单写手」。 */
 const WRITER_STEP_INDEXES: ReadonlySet<number> = new Set([2, 4, 5, 7, 9])
 
 /** 卡在哪一步：取「第一个没有原文的步」；都交了就是收尾。 */
@@ -39,25 +39,27 @@ export function stageOf(run: GroupTaskRun): Readonly<{ index: number; label: str
 }
 
 /**
- * 到点认输时给读者与记录的那一句：卡在谁（中文步骤名）+ 最后一次发言摘要。
- * 谁只在两种情况下写具体名字：写手那几步写本单写手真名，其余步骤是巳蛇或苍鳞。
+ * 到点认输时给读者与记录的那一句（用户 2026-12-14 真机：「卡在 巳蛇 · 新闻编辑部…」不是原因）。
+ * 先说为什么没走完（有更直接的缺项就用它）、停在哪一步，最后一句是谁说的放括号里；
+ * 不写「卡在 X」当原因，也不再摘一段原文进 detail（原文在 steps 里逐字可查）。
  */
 export function giveUpReasonOf(input: Readonly<{
   run: GroupTaskRun
   writer: string
   canglin: string
   snake: string
-  /** 业务另外想说的卡点细节（如「开工卡缺 版面」）；没有就空串。 */
+  /** 业务另外想说的直接原因（如「开工卡缺 版面」）；没有就空串。 */
   extra?: string
 }>): string {
   const stage = stageOf(input.run)
-  const who = WRITER_STEP_INDEXES.has(stage.index) ? input.writer : (stage.index === 1 ? input.canglin : input.snake)
+  // 在等谁交：写手那五步是写手本人，素材单是苍鳞，其余是巳蛇（只用来写「等的是谁」，不排序、不催办）。
+  const waitingFor = WRITER_STEP_INDEXES.has(stage.index) ? input.writer : (stage.index === 1 ? input.canglin : input.snake)
   const last = input.run.steps.at(-1)
-  const said = last === undefined ? '' : plainPhoneText(last.data).replace(/\s+/gu, ' ').trim().slice(0, 40)
-  const minutes = Math.max(1, Math.round(POSTGEN_TOTAL_LIMIT_SECONDS / 60))
-  return [
-    `卡在 ${who}（${stage.label}）：整单超过 ${String(minutes)} 分钟还没走完，不再等`,
-    ...(input.extra === undefined || input.extra === '' ? [] : [input.extra]),
-    ...(said === '' ? [] : [`最后一次发言（${last?.actor ?? '未知'}）：${said}`])
-  ].join('；')
+  return timeoutFailureOf({
+    limitMinutes: Math.max(1, Math.round(POSTGEN_TOTAL_LIMIT_SECONDS / 60)),
+    stage: stage.label,
+    waitingFor,
+    lastSaidBy: last === undefined ? '' : last.actor,
+    ...(input.extra === undefined || input.extra === '' ? {} : { extra: input.extra })
+  })
 }

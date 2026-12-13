@@ -30,6 +30,13 @@ import { PUBLISH_VERDICT_PATTERN, publishedReceiptOf, reviewVerdictOf } from './
 import { materialFromChannelRequest, newsMaterialByItemIdOf, readLatestNewsMaterial, readNewsMaterialByItemId, type PostGenerationMaterial } from './postGenerationMaterial'
 import { materialSheetOf, outlineOf, prepOfCardAndOutline, reviewRecordOf } from './postGenerationTraceFields'
 import { POSTGEN_TOTAL_LIMIT_SECONDS, giveUpReasonOf } from './postGenerationDeadline'
+import {
+  noReasonFailureOf,
+  prepMissingFailureOf,
+  reviewFailureOf,
+  reviewRejectFailureOf,
+  undeliveredFailureOf
+} from './postGenerationFailure'
 import { markerStepOf } from './postGenerationStepMarkers'
 import {
   initialVerdictOf,
@@ -225,7 +232,7 @@ export function createPostGenerationRunner(input: Readonly<{
           return { status: 'refused' as const, summary: `第 ① 步驳回：不写（${refusalReasonOf(initial)}）` }
         }
         const writer = writerOf(run)
-        // 业务时限（触发归业务）：到点不再等；卡点写中文步骤名，缺项与最后发言一并带上。
+        // 业务时限（触发归业务）：到点不再等；先说为什么没走完，最后一句是谁说的放括号里。
         if (run.seconds >= totalLimitSeconds) {
           const missing = missingPrepOf(run)
           return { status: 'failed' as const, summary: giveUpReasonOf({ run, writer, canglin, snake, extra: missing.length === 0 ? '' : `开工卡缺 ${missing.join('、')}，没进写手那一步` }) }
@@ -233,34 +240,35 @@ export function createPostGenerationRunner(input: Readonly<{
         // 关键项缺结论：没进写手那一步（业务判据，不拿正文反推）。
         const missing = missingPrepOf(run)
         if (missing.length > 0) {
-          return { status: 'failed' as const, summary: `卡在 ${writer}（开工卡缺 ${missing.join('、')}，没进写手那一步）` }
+          return { status: 'failed' as const, summary: prepMissingFailureOf(missing, writer) }
         }
         if (textAt(run, 5).length < MIN_TOPIC_CHARS) {
-          return { status: 'failed' as const, summary: `卡在 ${writer}（没交逻辑大纲）` }
+          return { status: 'failed' as const, summary: undeliveredFailureOf('逻辑大纲', writer) }
         }
         if (recheckVerdictOf(textAt(run, 6)) === 'reject') {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（审卡与大纲没通过）` }
+          return { status: 'failed' as const, summary: reviewRejectFailureOf('卡与大纲', run.redos + 1, snake) }
         }
         if (textAt(run, 7).length < MIN_DRAFT_CHARS) {
-          return { status: 'failed' as const, summary: `卡在 ${writer}（没交正文）` }
+          return { status: 'failed' as const, summary: undeliveredFailureOf('正文', writer) }
         }
         const draftVerdict = reviewVerdictOf(textAt(run, 8))
         if (!draftVerdict.final) {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（审正文没通过）` }
+          return { status: 'failed' as const, summary: reviewFailureOf('正文', draftVerdict.reason, run.redos + 1, snake) }
         }
         if (!PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)) {
           return { status: 'succeeded' as const, summary: `审稿判不发（${draftVerdict.reason}），没有推稿` }
         }
         if (textAt(run, 9).length < 4) {
-          return { status: 'failed' as const, summary: `卡在 ${writer}（没交标题）` }
+          return { status: 'failed' as const, summary: undeliveredFailureOf('标题', writer) }
         }
         const titleVerdict = reviewVerdictOf(textAt(run, 10))
         if (!titleVerdict.final) {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（审标题没通过）` }
+          return { status: 'failed' as const, summary: reviewFailureOf('标题', titleVerdict.reason, run.redos + 1, snake) }
         }
+        const runtimeReason = readableFailureOf(run.detail)
         return run.ok
           ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（正文与标题都已过审）` }
-          : { status: 'failed' as const, summary: `卡在 ${run.stuckAt === null ? '未知' : `${run.stuckAt.who}（${run.stuckAt.step}）`}` }
+          : { status: 'failed' as const, summary: runtimeReason === '' ? noReasonFailureOf(writer) : runtimeReason }
       },
       /** 业务唯一收口出口：判据由业务给（见 postGenerationDelivery），运行时拿到就停轮询、写终态、推一次。 */
       finish: (run) => businessFinishOf({ run, final: ledger.finalOf(run), settled: ledger.settled?.(run), hasReceipt: publishedReceiptOf(run.steps) !== undefined, material }),
@@ -297,7 +305,8 @@ export function createPostGenerationRunner(input: Readonly<{
           const backToCard = /改第?\s*\d+\s*(?:项|格)/u.test(line)
           return run.redos === 0
             ? { settled: false, reason: `审卡与大纲不过：${line}`, redo: backToCard ? 4 : 5 }
-            : { settled: false, reason: `审卡与大纲改了一轮仍不过：${line}` }
+            // 改一轮仍不过＝打回轮次用尽：不再干等到点，按「审稿连续 N 轮打回」认输（2026-12-14 用户）。
+            : { settled: false, giveUp: true, reason: reviewRejectFailureOf('卡与大纲', run.redos + 1, snake) }
         }
         if (textAt(run, 7).length < MIN_DRAFT_CHARS) return { settled: false, reason: `${writer} 还没交正文` }
         const draftReview = stepAt(run, 8)
@@ -305,8 +314,9 @@ export function createPostGenerationRunner(input: Readonly<{
         const draftVerdict = reviewVerdictOf(draftReview.data)
         if (!draftVerdict.final) {
           // 正文不过：退回第 8 步（写手重交正文），最多一轮；不过就不往下走到标题。
-          return run.redos === 0
-            ? { settled: false, reason: draftVerdict.reason, redo: 7 }
+          if (run.redos === 0) return { settled: false, reason: draftVerdict.reason, redo: 7 }
+          return /打回/u.test(draftVerdict.reason)
+            ? { settled: false, giveUp: true, reason: reviewRejectFailureOf('正文', run.redos + 1, snake) }
             : { settled: false, reason: `正文改了一轮仍不过：${draftVerdict.reason}` }
         }
         if (!PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)) return { settled: true }
@@ -320,8 +330,9 @@ export function createPostGenerationRunner(input: Readonly<{
         if (titleReview === undefined) return { settled: false, reason: `${snake} 还没审标题` }
         const titleVerdict = reviewVerdictOf(titleReview.data)
         if (!titleVerdict.final) {
-          return run.redos === 0
-            ? { settled: false, reason: titleVerdict.reason, redo: 9 }
+          if (run.redos === 0) return { settled: false, reason: titleVerdict.reason, redo: 9 }
+          return /打回/u.test(titleVerdict.reason)
+            ? { settled: false, giveUp: true, reason: reviewRejectFailureOf('标题', run.redos + 1, snake) }
             : { settled: false, reason: `标题改了一轮仍不过：${titleVerdict.reason}` }
         }
         const titleStep = stepAt(run, 9)

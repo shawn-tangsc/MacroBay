@@ -132,6 +132,18 @@ const fakeRooms = (
 
 afterEach(() => { forgetGroupTaskRoomsForTest() })
 
+/**
+ * 失败 detail 的硬口径（用户 2026-12-14 真机：「卡在 巳蛇 · 新闻编辑部…」不是原因）：
+ * 先说为什么、不以「卡在」开头、一句话、不带内部码与棒次；宿主原话照实带时允许长一点。
+ */
+const expectHumanFailureOf = (detail: string): void => {
+  expect(detail.startsWith('卡在')).toBe(false)
+  expect(detail).not.toContain('\n')
+  expect(detail).not.toMatch(/第\s*\d+\s*棒/u)
+  expect(detail).not.toMatch(/create-room-refused|bot\/refused/u)
+  expect([...detail].length).toBeLessThanOrEqual(80)
+}
+
 function seededStore() {
   const db = new DatabaseSync(':memory:')
   return { db, store: createWorkLogStore(db) }
@@ -218,6 +230,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     const result = await runner()
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('未接线')
+    expectHumanFailureOf(result.detail)
     expect((db.prepare(`select count(*) as n from ${workLogPolicy.table}`).get() as Record<string, unknown>).n).toBe(0)
   })
 
@@ -229,6 +242,7 @@ describe('生成帖子：新线走群任务运行时', () => {
     const result = await runner()
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('没有可用的原文')
+    expectHumanFailureOf(result.detail)
   })
 })
 
@@ -421,6 +435,7 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
     expect(result.detail).toContain('墨鳞')
     // 卡点写中文步骤名（用户 2026-12-14：不写「第 N 棒」）。
     expect(result.detail).toContain('正文')
+    expectHumanFailureOf(result.detail)
 
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     expect(rows.at(-1)!.status).toBe('failed')
@@ -534,6 +549,7 @@ describe('两次审分开（2026-12-13 用户定稿：正文过审才允许写�
     const result = await runner()
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('正文')
+    expectHumanFailureOf(result.detail)
     const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
     const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
     const steps = payload.steps as Array<{ index: number }>
@@ -544,6 +560,32 @@ describe('两次审分开（2026-12-13 用户定稿：正文过审才允许写�
     const body = String((sent[0]!.bodyParams as Record<string, unknown>).body)
     expect(body).toContain('正文')
     expect(body).not.toContain('标题：')
+  })
+})
+
+describe('改一轮仍打回 → 当场认输，原因写成「为什么」（用户 2026-12-14 真机：失败行只写「卡在谁」）', () => {
+  it('正文连续两轮打回：detail 写「打回 + 2 轮 + 审稿人」，不以「卡在」开头，记录同样一句', async () => {
+    const { db, store } = seededStore()
+    const first: string[] = [...DEFAULT_STEP_TEXTS]
+    first[8] = '结论：不过：改第 2 处'
+    const later: string[] = [...DEFAULT_STEP_TEXTS]
+    later[8] = '结论：不过：还是第 2 处'
+    setGroupTaskRooms(fakeRooms(1, first, undefined, later).client)
+    const runner = createPostGenerationRunner({ workLog: store, dataDir: '/tmp/never-read', material, deadlineMs: 300, pollMs: 20 })
+    const result = await runner()
+    expect(result.ok).toBe(false)
+    // 原因在句首、轮次与审稿人在句里（不再只写「卡在 X」）。
+    expect(result.detail).toContain('打回')
+    expect(result.detail).toContain('2 轮')
+    expect(result.detail).toContain('审稿人：')
+    expect(result.detail).toContain('巳蛇')
+    expectHumanFailureOf(result.detail)
+    const rows = db.prepare(`select * from ${workLogPolicy.table} order by seq`).all() as Record<string, unknown>[]
+    expect(rows.at(-1)!.status).toBe('failed')
+    const payload = JSON.parse(String(rows.at(-1)!.payload_json)) as Record<string, unknown>
+    // 记录里那句同样是「为什么」，不是「卡在谁」。
+    expect(String(payload.detail)).toContain('打回')
+    expect(String(payload.detail)).toContain('2 轮')
   })
 })
 
@@ -588,6 +630,7 @@ describe('开工卡关键项缺结论（2026-12-13：不许编、不许进写手
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('体裁')
     expect(result.detail).toContain('没进写手那一步')
+    expectHumanFailureOf(result.detail)
     const incomplete = logs.filter((entry) => entry.event === 'prep-incomplete')
     expect(incomplete.length).toBeGreaterThan(0)
     expect(incomplete[0]!.fields?.missing).toContain('体裁')
@@ -630,8 +673,10 @@ describe('建群这一环（2026-12-13 真机 22:05：同名群被拒 → 0 秒�
     })
     const result = await runner()
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('建群失败')
+    // 原因在句首（用户 2026-12-14）：读者第一眼看到的是「为什么」，不是「卡在谁」。
+    expect(result.detail.startsWith('建群失败')).toBe(true)
     expect(result.detail).toContain('Another group chat is already called')
+    expectHumanFailureOf(result.detail)
     expect(result.detail).not.toContain('第 1 棒')
     expect(result.detail).not.toContain('没交选题判断')
 
