@@ -28,6 +28,12 @@ export type NewsSentimentJudgementRead = Readonly<{
   reasonText?: string
   /** 谁最关心（audience_tag）：殿详情「为什么值得分析」与结论行要用；缺席＝没这一列/没答出。 */
   audience?: string
+  /** 事件类（闭集原键，`exploit` 这类）：详情「这条新闻拆出了什么」第一行；缺席＝没答出/旧行。 */
+  eventKind?: string
+  /** 实体名（多值，按库里顺序）：一行一个，不拼串。 */
+  entities?: readonly string[]
+  /** 原文引句（多值）：只取对得上正文的那一组（`factQuotes`），对不上的那组不进详情。 */
+  quotes?: readonly string[]
 }>
 
 /** 读口：给条目 id，给殿行要的字段；读不到就是 `undefined`。 */
@@ -58,6 +64,14 @@ export function newsSentimentJudgementOf(
   const titleZh = present(record.titleZh)
   const reasonText = present(record.reasonText)
   const audience = present(record.audienceTag)
+  const eventKind = present(record.eventKind)
+  // 多值字段：逐条清洗、空串丢掉；一条都不剩就不写这个键（不拿空数组顶「有这一块」）。
+  const listOf = (values: readonly string[] | undefined): readonly string[] | undefined => {
+    const cleaned = (values ?? []).map(value => present(value)).filter((value): value is string => value !== undefined)
+    return cleaned.length === 0 ? undefined : cleaned
+  }
+  const entities = listOf(record.entities?.map(entity => entity.name))
+  const quotes = listOf(record.factQuotes)
   return {
     itemId: id,
     polarity: record.polarity,
@@ -65,7 +79,10 @@ export function newsSentimentJudgementOf(
     ...(title === undefined ? {} : { title }),
     ...(titleZh === undefined ? {} : { titleZh }),
     ...(reasonText === undefined ? {} : { reasonText }),
-    ...(audience === undefined ? {} : { audience })
+    ...(audience === undefined ? {} : { audience }),
+    ...(eventKind === undefined ? {} : { eventKind }),
+    ...(entities === undefined ? {} : { entities }),
+    ...(quotes === undefined ? {} : { quotes })
   }
 }
 

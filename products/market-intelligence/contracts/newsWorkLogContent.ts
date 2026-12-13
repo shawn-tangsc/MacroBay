@@ -28,6 +28,17 @@ export type NewsWorkLogJudgement = Readonly<{
   audience?: string
   /** 这条消息对他们意味着什么（一句经济价值）。 */
   valueLine?: string
+  /**
+   * 详情页「这条新闻拆出了什么」要的三样：事件类（闭集原键）、实体名、原文引句。
+   *
+   * 为什么挂在这一个读口上：它们与标题、受众同源自 `news_sentiment` 的**同一行**，
+   * 为详情再开第二个读口就是把同一份映射写两遍（两遍迟早对不上）。殿行那三行不用它们，
+   * `newsWorkLogContentOf` 也不读——只有详情投影读。
+   * 原键在这里**不翻译**：翻人话归展示侧那两份表（`newsEventKindLabels` / `signalSeverityLabels`）。
+   */
+  eventKind?: string
+  entities?: readonly string[]
+  quotes?: readonly string[]
 }>
 
 export type NewsWorkLogContent = Readonly<{ object?: string; summary?: string }>

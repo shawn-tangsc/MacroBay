@@ -240,3 +240,54 @@ describe('新增投影：量级三字段 / 作废句 / 已转深评（用户 202
   })
 
 })
+
+describe('拆解块与触发依据（用户 2026-12-13，Chief 派）', () => {
+  const runWithLedger = (id: string) => {
+    const database = seed()
+    database.exec('create table mi_analysis_trigger_ledger (id text primary key, analysis_run_id text, decision text, evidence_json text, created_at text)')
+    database.prepare('insert into mi_analysis_runs values (?,?,?,?,?)').run(id, 'signal.news-sentiment.strong-story', 'snap-x', 'deepseek-flash', T0)
+    database.prepare('insert into mi_analysis_snapshots values (?,?)').run('snap-x', JSON.stringify(facts))
+    database.prepare('insert into mi_analysis_summaries values (?,?,?,?)').run(`sum-${id}`, id, 1, JSON.stringify({ newsInterpretation: fullInterpretation }))
+    return database
+  }
+
+  it('拆解块：事件类翻人话、实体与引句按数组给；翻不过去的类只缺那一项', () => {
+    const database = runWithLedger('run-x1')
+    const detail = newsAnalysisDetailOf(database, 'run-x1', {
+      judgementOf: () => ({ titleZh: '标题', eventKind: 'exploit', entities: ['Hylo', 'Accretion'], quotes: ['Our assessment was wrong'] })
+    })
+    expect(detail?.extracted).toEqual({ eventKind: '漏洞利用', entities: ['Hylo', 'Accretion'], quotes: ['Our assessment was wrong'] })
+    const unknownKind = newsAnalysisDetailOf(database, 'run-x1', { judgementOf: () => ({ titleZh: '标题', eventKind: 'hearsay', entities: ['Hylo'] }) })
+    expect(unknownKind?.extracted).toEqual({ entities: ['Hylo'] })
+    expect(JSON.stringify(unknownKind)).not.toContain('hearsay')
+    // 三样全缺 → 整块不画，不留空对象。
+    expect(newsAnalysisDetailOf(database, 'run-x1', { judgementOf: () => ({ titleZh: '标题' }) })).not.toHaveProperty('extracted')
+    database.close()
+  })
+
+  it('触发依据：账本那一行给出信号人话名、严重度、当时量级；没有账本就三项都不出现', () => {
+    const database = runWithLedger('run-x2')
+    const evidence = JSON.stringify({
+      signalCount: 1,
+      signals: [{
+        moduleId: 'news-sentiment', ruleId: 'strong-story', asset: null, severity: 'high',
+        observedAt: T0, window: { unit: 'buckets', amount: 1, bucketMs: 900_000, upperBoundMs: 900_000 },
+        values: { magnitude: 7 }, dedupeKey: 'news:item-binance-square-news:1'
+      }]
+    })
+    database.prepare('insert into mi_analysis_trigger_ledger values (?,?,?,?,?)').run('led-x2', 'run-x2', 'queued', evidence, T0)
+    const withLedger = newsAnalysisDetailOf(database, 'run-x2')
+    expect(withLedger?.meta).toMatchObject({ triggerSignal: '强新闻', triggerSeverity: '高', triggerMagnitude: 7, triggerReason: '强新闻' })
+
+    const manual = runWithLedger('run-x3')
+    const withoutLedger = newsAnalysisDetailOf(manual, 'run-x3')
+    // 手工/定时发起没有账本行：三项都不写；触发原因那句仍在（它是从触发键读的，人话、永远有）。
+    expect(withoutLedger?.meta).not.toHaveProperty('triggerSignal')
+    expect(withoutLedger?.meta).not.toHaveProperty('triggerSeverity')
+    expect(withoutLedger?.meta).not.toHaveProperty('triggerMagnitude')
+    expect(withoutLedger?.meta?.triggerReason).toBe('强新闻')
+    expect(JSON.stringify(withoutLedger)).not.toContain('signal.')
+    manual.close()
+    database.close()
+  })
+})

@@ -102,4 +102,28 @@ describe('殿行判定读口', () => {
     expect(without(ITEM_ID)?.audience).toBeUndefined()
   })
 
+  it('详情拆解块的三样也带走：事件类原键、实体名数组、引句数组（多值不拼串）', () => {
+    const reader = createNewsSentimentJudgementReader({
+      openStore: () => storeWith([{
+        ...REAL,
+        eventKind: 'exploit',
+        entities: [{ name: 'Hylo', kind: 'org' }, { name: 'Accretion', kind: 'org' }],
+        factQuotes: ['Our assessment was wrong', 'Losses are estimated at $9.86 million.']
+      }])
+    })
+    expect(reader(ITEM_ID)).toMatchObject({
+      eventKind: 'exploit',
+      entities: ['Hylo', 'Accretion'],
+      quotes: ['Our assessment was wrong', 'Losses are estimated at $9.86 million.']
+    })
+  })
+
+  it('三样都没有（旧行）：键不出现，也不写空数组冒充「有这一块」', () => {
+    const reader = createNewsSentimentJudgementReader({ openStore: () => storeWith([REAL]) })
+    const judgement = reader(ITEM_ID)
+    expect(judgement?.eventKind).toBeUndefined()
+    expect(judgement?.entities).toBeUndefined()
+    expect(judgement?.quotes).toBeUndefined()
+  })
+
 })

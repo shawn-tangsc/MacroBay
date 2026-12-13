@@ -9,6 +9,7 @@ import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { sourceDisplayNameFor } from '../application/sourceDisplayNames'
 import { newsAnalysisIoQuestionsOf, type AnalysisQuestionAnswer } from './newsAnalysisIoReader'
 import { newsScoringCompositionOf, type NewsScoringComposition } from './newsScoringComposition'
+import { newsDetailExtractedOf, newsDetailTriggerOf, type NewsDetailExtracted, type NewsDetailTrigger } from './newsAnalysisDetailExtras'
 import type { NewsMaterials } from './newsMaterialStore'
 
 /**
@@ -54,6 +55,11 @@ export type NewsAnalysisDetail = Readonly<{
   invalidationText?: string
   /** 已转深评：没转就不出现这个字段。 */
   deepReview?: Readonly<{ transfer: boolean; reason?: string }>
+  /**
+   * 这条新闻拆出了什么：事件类（**已翻成人话**）、实体标签、原文引句。
+   * 三样都取自评分库同一行；全缺时整个字段缺席（不画空块），翻不过去的类只缺那一项。
+   */
+  extracted?: NewsDetailExtracted
   /** 这次判读的六问原文（用户点名要看）：每问一行名字 + 模型原文答复。 */
   io?: readonly AnalysisQuestionAnswer[]
   whatText?: string
@@ -73,6 +79,13 @@ export type NewsAnalysisDetail = Readonly<{
     model?: string
     calls?: number
     tokens?: Readonly<{ input?: number; output?: number; cached?: number; calls?: number }>
+    /**
+     * 触发依据：哪条信号（人话名）/ 严重度 / 当时带的量级。
+     * 只读这一行自己的账本证据；手工发起与定时任务没有账本行，于是这三项不出现。
+     */
+    triggerSignal?: string
+    triggerSeverity?: string
+    triggerMagnitude?: number
     triggerReason?: string
   }>
 }>
@@ -278,6 +291,10 @@ export function newsAnalysisDetailOf(
         transfer: deepReviewRaw.transfer,
         ...(deepReviewRaw.transfer !== true || textOf(deepReviewRaw.reason) === undefined ? {} : { reason: textOf(deepReviewRaw.reason)! })
       }
+  // —— 这条新闻拆出了什么（事件类翻人话 / 实体 / 引句）：来自判定读口带下来的同一行 ——
+  const extracted = newsDetailExtractedOf(judgement, language)
+  // —— 触发依据（信号 / 严重度 / 当时量级）：只读这一行自己的账本证据，不重算 ——
+  const trigger = newsDetailTriggerOf(database, runId, language)
   // —— 六问原文（一次调用一行；解压失败或没答复的那一问缺席）——
   const io = newsAnalysisIoQuestionsOf(database, runId)
   // —— 快照统计与对象行需要的来源/发布时刻/原文链接 ——
@@ -307,6 +324,9 @@ export function newsAnalysisDetailOf(
     ...(calls === undefined ? {} : { calls }),
     ...(options?.tokens === undefined ? {} : { tokens: options.tokens }),
     ...(textOf(run.model_id) === undefined ? {} : { model: textOf(run.model_id) }),
+    ...(trigger?.signal === undefined ? {} : { triggerSignal: trigger.signal }),
+    ...(trigger?.severity === undefined ? {} : { triggerSeverity: trigger.severity }),
+    ...(trigger?.magnitude === undefined ? {} : { triggerMagnitude: trigger.magnitude }),
     triggerReason
   }
   return {
@@ -322,6 +342,7 @@ export function newsAnalysisDetailOf(
     ...(economicImpactText === undefined ? {} : { economicImpactText }),
     ...(invalidationText === undefined ? {} : { invalidationText }),
     ...(deepReview === undefined ? {} : { deepReview }),
+    ...(extracted === undefined ? {} : { extracted }),
     ...(io === undefined ? {} : { io }),
     ...(scoringComposition === undefined ? {} : { scoringComposition }),
     // 用量与触发原因同一块（技术元数据折叠里）：有哪样给哪样，触发原因是人话、永远有。
