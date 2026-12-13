@@ -223,3 +223,54 @@ describe('字号与行高：根容器 .post-run 必须生效（用户 2026-12-13
     expect(css).toMatch(/\.post-run__post-body\s*\{[^}]*font-size:\s*var\(--post-fs-body\)/u)
   })
 })
+
+describe('滚动与默认展开（用户 2026-12-13：不要有滚动条、给我完全展开）', () => {
+  const steps = [
+    { at: '2026-12-13T10:43:30.000Z', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 3_000 },
+    { at: '2026-12-13T10:43:40.000Z', actor: '青鳞 · 快讯', name: '正文', data: '某帖标题\n\n正文第一段。', ms: 10_000 },
+    { at: '2026-12-13T10:43:50.000Z', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发。理由三点。', ms: 10_000 }
+  ]
+
+  it('① 正文块不封顶：没有内层 max-height/overflow', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20 }))
+    const body = document.body.querySelector('.post-run__post-body') as HTMLElement | null
+    expect(body).not.toBeNull()
+    expect(body!.style.maxHeight).toBe('none')
+    expect(body!.style.overflow).toBe('visible')
+  })
+
+  it('② 六个分组默认全部展开；点一次能收起、再点能展开', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', steps, ok: true, seconds: 20 }))
+    const headers = [...document.body.querySelectorAll('.ant-collapse-header')]
+    expect(headers.length).toBeGreaterThanOrEqual(5)
+    for (const header of headers) {
+      expect(header.getAttribute('aria-expanded')).toBe('true')
+    }
+    const first = headers[0] as HTMLElement
+    act(() => { first.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(document.body.querySelector('.ant-collapse-header')!.getAttribute('aria-expanded')).toBe('false')
+    act(() => { (document.body.querySelector('.ant-collapse-header') as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(document.body.querySelector('.ant-collapse-header')!.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('③ askbot 那页仍是默认收起（两向）', () => {
+    registerSnakeHallDetailContent()
+    const text = mount({
+      workKey: 'askbot:post-x',
+      bodyState: 'ok' as never,
+      items: [{
+        seq: 1, workKey: 'askbot:post-x', revision: 1, actorKey: 'zodiac-snake' as never, moduleId: 'news',
+        eventKind: 'ai-action' as never, status: 'succeeded' as never,
+        titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+        titleParams: {}, occurredAt: '2026-12-13T10:00:00.000Z', recordedAt: '2026-12-13T10:00:00.000Z',
+        bodyState: 'ok' as never, detailRef: {}, payload: {}
+      }]
+    })
+    expect(text).not.toContain('正文第一段')
+    const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)
+    const header = dialog?.querySelector('.ant-collapse-header')
+    if (header !== null && header !== undefined) expect(header.getAttribute('aria-expanded')).toBe('false')
+  })
+})

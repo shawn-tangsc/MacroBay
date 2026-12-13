@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 import type { StatusPillTone } from '@platform/ui/components/status-pill'
@@ -51,6 +51,33 @@ const textOf = (value: unknown): string => (typeof value === 'string' ? value.tr
 const secondsOf = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms) ? `${String(Math.round(ms / 100) / 10)} 秒` : '')
 
 const TONE: Readonly<Record<string, StatusPillTone>> = Object.freeze({ ok: 'ok', failed: 'bad', running: 'info', refused: 'warn' })
+
+/**
+ * 本页的分组**默认展开**（用户 2026-12-13「给我完全展开呀」），仍可点击收起。
+ * 只在本页用受控 state 实现——不改 CollapsibleGroup 的全局默认，也不碰共享 CSS。
+ * 发稿单那页继续默认收起（它有人签过字）。
+ */
+function ExpandedGroup(props: Readonly<{
+  titleKey: string
+  metaText?: string
+  resolveText: Resolve
+  children: ReactNode
+}>): ReactElement {
+  const [open, setOpen] = useState(true)
+  // 两种形态分开写：`metaText` 在联合类型里是可选的，用 spread 传会让 TS 挑不出分支。
+  if (props.metaText === undefined) {
+    return (
+      <CollapsibleGroup titleKey={props.titleKey} resolveText={props.resolveText} open={open} onOpenChange={setOpen}>
+        {props.children}
+      </CollapsibleGroup>
+    )
+  }
+  return (
+    <CollapsibleGroup titleKey={props.titleKey} metaText={props.metaText} resolveText={props.resolveText} open={open} onOpenChange={setOpen}>
+      {props.children}
+    </CollapsibleGroup>
+  )
+}
 
 /** 缺项：用发稿单同一枚虚线小牌（`.post-run__unrec`），不写纯文本。 */
 function Unrecorded({ resolveText }: Readonly<{ resolveText: Resolve }>): ReactElement {
@@ -129,7 +156,12 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
             <div className="post-run__title-row">
               <h2 className="post-run__post-title">{post.title}</h2>
             </div>
-            <div className="post-run__post-body">{post.body}</div>
+            {/*
+              正文块不封顶（用户 2026-12-13「不要有滚动条呀」）：抽屉自己那条滚动就够了。
+              共享 CSS 里 `.post-run__post-body` 是 320px 内滚（照原型做的），这里只在本页作用域内
+              行内覆盖，不改 postRunDetail.css、不改 PostRunDetailBody.tsx（那两份有 sha256 守卫）。
+            */}
+            <div className="post-run__post-body" style={{ maxHeight: 'none', overflow: 'visible' }}>{post.body}</div>
           </section>
         )}
 
@@ -137,7 +169,7 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
       <p className="post-run__status" data-tone={statusLine.tone}>{statusLine.text}</p>
 
       {/* ③ 过程：三棒（时刻 · 角色 · 步骤名 · 原文 · 用时）。 */}
-      <CollapsibleGroup titleKey={POST_RUN_TEXT.narrative.process} metaText={String(steps.length)} resolveText={resolveText}>
+      <ExpandedGroup titleKey={POST_RUN_TEXT.narrative.process} metaText={String(steps.length)} resolveText={resolveText}>
         {steps.length === 0 ? empty : (
           <div className="post-run__tl">
             {steps.map((step, index) => (
@@ -151,35 +183,35 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
             ))}
           </div>
         )}
-      </CollapsibleGroup>
+      </ExpandedGroup>
 
       {/* ④ 开工前：各项都画，缺的用「未记录」小牌。素材有真值（payload.news 标题）。 */}
-      <CollapsibleGroup titleKey={POST_RUN_TEXT.group.prep} metaText={String(PREP_ITEMS.length)} resolveText={resolveText}>
+      <ExpandedGroup titleKey={POST_RUN_TEXT.group.prep} metaText={String(PREP_ITEMS.length)} resolveText={resolveText}>
         <div className="post-run__rows">
           {PREP_ITEMS.map((item) => (
             <Line key={item.name} labelKey={item.labelKey} resolveText={resolveText} value={item.name === '素材' ? textOf(news.title) : undefined} />
           ))}
         </div>
-      </CollapsibleGroup>
+      </ExpandedGroup>
 
       {/* ⑤ 产物：稿件（字数）＋审稿意见与改稿轮次（审稿人原文，缺了写未记录）。 */}
-      <CollapsibleGroup titleKey={POST_RUN_TEXT.group.products} resolveText={resolveText}>
+      <ExpandedGroup titleKey={POST_RUN_TEXT.group.products} resolveText={resolveText}>
         <div className="post-run__rows">
           <Line labelKey={POST_RUN_TEXT.products.review} resolveText={resolveText} value={post.body === '' ? '' : `${String(post.body.length)} 字`} />
           <Line labelKey={POST_RUN_TEXT.products.reviewRound} resolveText={resolveText} value={textOf(reviewer?.data)} />
         </div>
-      </CollapsibleGroup>
+      </ExpandedGroup>
 
       {/* ⑥ 群与协作：群名、成员。 */}
-      <CollapsibleGroup titleKey={POST_RUN_TEXT.group.collab} resolveText={resolveText}>
+      <ExpandedGroup titleKey={POST_RUN_TEXT.group.collab} resolveText={resolveText}>
         <div className="post-run__rows">
           <Line labelKey={POST_RUN_TEXT.collab.group} resolveText={resolveText} value={groupName} />
           <Line labelKey={POST_RUN_TEXT.collab.members} resolveText={resolveText} value={steps.map((step) => textOf(step.actor)).filter((name) => name !== '').join('、')} />
         </div>
-      </CollapsibleGroup>
+      </ExpandedGroup>
 
       {/* ⑦ 发布：只生成、不真发——渠道走 i18n，时刻按读者时区，结果给手机状态，原因只在失败时出现。 */}
-      <CollapsibleGroup titleKey={POST_RUN_TEXT.group.deliver} resolveText={resolveText}>
+      <ExpandedGroup titleKey={POST_RUN_TEXT.group.deliver} resolveText={resolveText}>
         <div className="post-run__rows">
           <Line labelKey={POST_RUN_TEXT.deliver.channel} resolveText={resolveText} value={resolveText(POST_RUN_TEXT.deliver.phoneChannel)} />
           <Line labelKey={POST_RUN_TEXT.deliver.at} resolveText={resolveText} value={delivery?.at === undefined ? '' : timeOf(textOf(delivery.at))} />
@@ -187,18 +219,18 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
             <Line labelKey={POST_RUN_TEXT.fail.last} resolveText={resolveText} value={textOf(delivery.reason)} />
           ) : null}
         </div>
-      </CollapsibleGroup>
+      </ExpandedGroup>
 
       {/* ⑧ 失败四件：只在失败单出现，四件都画（缺的写未记录）。 */}
       {failed ? (
-        <CollapsibleGroup titleKey={POST_RUN_TEXT.group.fail} metaText="4" resolveText={resolveText}>
+        <ExpandedGroup titleKey={POST_RUN_TEXT.group.fail} metaText="4" resolveText={resolveText}>
           <div className="post-run__rows">
             <Line labelKey={POST_RUN_TEXT.fail.code} resolveText={resolveText} value={textOf((payload as Record<string, unknown>).failureCode as string)} />
             <Line labelKey={POST_RUN_TEXT.fail.group} resolveText={resolveText} value={groupName} />
             <Line labelKey={POST_RUN_TEXT.fail.step} resolveText={resolveText} value={textOf(payload.detail)} />
             <Line labelKey={POST_RUN_TEXT.fail.last} resolveText={resolveText} value={textOf(delivery?.reason)} />
           </div>
-        </CollapsibleGroup>
+        </ExpandedGroup>
       ) : null}
     </div>
   )
