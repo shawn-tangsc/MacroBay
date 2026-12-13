@@ -18,7 +18,7 @@ import { selfTestMembersOf } from './bypassEmbedSelfTestMembers'
 
 const NOT_STARTED_WORKFLOW = Object.freeze({
   workKeyPrefix: SELF_TEST_WORK_KEY_PREFIX,
-  name: '测试 · 二人接龙',
+  name: '小道童 · 测试群能力 · 二人接龙',
   lead: Object.freeze({ id: '', name: '' }),
   members: Object.freeze([]) as readonly Readonly<{ id: string; name: string }>[],
   goal: '',
@@ -87,7 +87,7 @@ export function createGroupSelfTestRunner(deps: Readonly<{
     return await runGroupTask({
       workflow: {
         workKeyPrefix: SELF_TEST_WORK_KEY_PREFIX,
-        name: '测试 · 二人接龙',
+        name: '小道童 · 测试群能力 · 二人接龙',
         lead,
         members: [lead, second],
         // 开场只点第一个人，并写明交给谁——之后由成员自己接力（用户 2026-12-12 更正的工作流形状）。

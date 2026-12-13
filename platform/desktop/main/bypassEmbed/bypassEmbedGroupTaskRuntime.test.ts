@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  groupTaskNameIssueOf,
   runGroupTask,
   type GroupTaskLedger,
   type GroupTaskRecordRevision,
@@ -21,7 +22,7 @@ const second = { id: 'bot-b', name: '酉鸡 · 开盘钟楼' }
 
 const workflow: GroupTaskWorkflow = {
   workKeyPrefix: 'selftest',
-  name: '测试 · 二人接龙',
+  name: '小道童 · 测试群能力 · 二人接龙',
   lead,
   members: [lead, second],
   goal: '请交一个数据，然后交给下一位',
@@ -101,6 +102,8 @@ describe('群任务运行时', () => {
     expect(result.detail).toBe('通过')
     // 群按成员 id 建，公告写清谁交什么与接力规矩。
     expect(created).toEqual([[lead.id, second.id]])
+    // 群名就是 workflow 给的三段名，运行时不改名、不拼时间。
+    expect(result.roomName).toBe('小道童 · 测试群能力 · 二人接龙')
     expect(notices[0]).toContain('任务：')
     expect(notices[0]).toContain(`${lead.name}：交 一个数据`)
     expect(notices[0]).toContain('接力')
@@ -170,5 +173,51 @@ describe('群任务运行时', () => {
     })()
     expect(pass.result.ok).toBe(true)
     expect(pass.notified).toHaveLength(0)
+  })
+})
+
+describe('群名规矩（用户 2026-12-13）', () => {
+  it('两段名（缺对象）：不建群，直接回「群名不合规：缺对象」', async () => {
+    const { client, posts } = makeRooms({ replies: () => 2 })
+    let created = 0
+    const spy: HostRoomClient = {
+      ...client,
+      createRoom: async (input) => { created += 1; return client.createRoom(input) }
+    }
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: { ...workflow, name: '小道童 · 测试群能力' },
+      ledger,
+      deps: { rooms: spy, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('群名不合规：缺对象')
+    expect(created).toBe(0)
+    expect(posts).toHaveLength(0)
+  })
+
+  it('名字里带 requestKey：不建群，回「含内部标识」', async () => {
+    const { client } = makeRooms({ replies: () => 2 })
+    let created = 0
+    const spy: HostRoomClient = {
+      ...client,
+      createRoom: async (input) => { created += 1; return client.createRoom(input) }
+    }
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: { ...workflow, name: '巳蛇 · 发帖 · requestKey-8f3c' },
+      ledger,
+      deps: { rooms: spy, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('群名不合规：含内部标识')
+    expect(created).toBe(0)
+  })
+
+  it('合规判据：三段齐、缺对象写「未指定对象」也算合规，slug 不算', () => {
+    expect(groupTaskNameIssueOf('小道童 · 测试群能力 · 二人接龙').ok).toBe(true)
+    expect(groupTaskNameIssueOf('卯兔 · 日报编制 · 未指定对象').ok).toBe(true)
+    expect(groupTaskNameIssueOf('卯兔 · 日报编制').ok).toBe(false)
+    expect(groupTaskNameIssueOf('liuyao-post-miner-selli · 发帖 · 新闻').ok).toBe(false)
   })
 })
