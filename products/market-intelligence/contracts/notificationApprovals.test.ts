@@ -63,7 +63,6 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.signal.triggered',
       'market-intelligence.macro.event-landed',
       'market-intelligence.calendar.event-upcoming',
-      'market-intelligence.sentiment.alert',
       'market-intelligence.analysis.conclusion',
       // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：这是市场事实变了（谁在领涨），与
       // signal 同类；判据限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面、不批提示。
@@ -85,7 +84,6 @@ describe('market-intelligence approvals', () => {
     expect(ids.filter((id) => !levelsOf(id).includes('toast'))).toEqual([
       'market-intelligence.briefing.ready',
       'market-intelligence.calendar.refresh-failed',
-      'market-intelligence.sentiment.alert',
       // 非低重要性舆情（2026-11-18）：只批桌面。提示是另一种打扰，桌面已经说了一次。
       'market-intelligence.news.item-arrived',
       'market-intelligence.analysis.conclusion',
@@ -108,10 +106,9 @@ describe('market-intelligence approvals', () => {
   it('never approves a quiet-hours bypass, and keeps center everywhere it was not withdrawn on purpose', () => {
     // 「谁能穿透免打扰」在平台侧是自检那条；产品事件一条都不穿透（多放一条就是替读者多批一次打扰）。
     //
-    // center 不是天然必答项：2026-11-18 用户定「舆情不进中心」（R40 §3），`sentiment.alert` 因此
-    // 只留手机。**例外必须逐条列出来**，不能让这条不变量退化成「想撤就撤」。
+    // center 不是天然必答项：2026-11-18 用户定「舆情不进中心」（R40 §3）。
+    // **例外必须逐条列出来**，不能让这条不变量退化成「想撤就撤」。
     const CENTER_WITHDRAWN = [
-      'market-intelligence.sentiment.alert',
       'market-intelligence.news.item-arrived',
       // 2026-11-18（R42）：用户「失败才进中心」——资金面读数更新只走弹框 + 桌面。
       // 撤 center 的前提是 `occurrence` 去重（平台装配期就按这个判，撤错会直接拒）。

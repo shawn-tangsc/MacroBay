@@ -5,16 +5,15 @@ import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS as approvals } from './notif
 /**
  * **N40⑧：批准文件与产品签署表逐条比值，差异必须为 0。**
  *
- * 为什么需要它：覆盖率型守卫只回答「**有没有**」，不回答「**是不是那个**」。把 `sentiment.alert`
- * 的 `center + channel` 抄成 `center + channel + desktop`，`missing` 与 `orphaned` 两个数照样是 0，
+ * 为什么需要它：覆盖率型守卫只回答「**有没有**」，不回答「**是不是那个**」。把某一条的
+ * `center + channel` 抄成 `center + channel + desktop`，`missing` 与 `orphaned` 两个数照样是 0，
  * 读者却开始在桌面上收到本来只想在手机上看到的东西。这类错在所有「有没有漏」的检查前都是隐形的，
  * 只有逐行比值抓得住。
  *
  * 签署表来源（**不在代码里 import**，否则就是拿同一份数据跟自己比、恒真）：
  * - 契约 §4.1 那十行的档位，由情报模块产品经理签署（`SIGNED_BY` / `SIGNED_AT` 见批准文件）；
  * - 需求 §十四（舆情）、§十六（日历两段与其余情报事件）是这三处「看起来不合理」的依据：
- *   `briefing.ready` 桌面批、提示不批（2026-11-06 用户只说要桌面）；两条日历事件同组同档；
- *   `sentiment.alert` 只有 `center + channel`。
+ *   `briefing.ready` 桌面批、提示不批（2026-11-06 用户只说要桌面）；两条日历事件同组同档。
  *
  * 改这里的期望值 = 改产品决定：必须由签署人改并从批准文件一侧同步，两步一起走。
  */
@@ -41,9 +40,6 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
   // a318e5a（2026-11-16）签署并声明了这条，却没进这张表——HEAD 上它一直是红的，这里补上。
   'market-intelligence.source.symbol-not-supported': { levels: ['center', 'toast', 'desktop'], bypassQuietHours: false },
   'market-intelligence.timezone.invalid': { levels: ['center', 'toast', 'desktop'], bypassQuietHours: false },
-  // 只批手机（2026-11-18 用户改口径：舆情不进中心）。桌面由 `news.item-arrived` 那条负责，
-  // 两条各自只干一件事；补一格 center 就会把舆情塞回中心。
-  'market-intelligence.sentiment.alert': { levels: ['channel'], bypassQuietHours: false },
   // 非低重要性舆情：**只桌面**（2026-11-18 用户定），且不穿免打扰。
   'market-intelligence.news.item-arrived': { levels: ['desktop'], bypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { levels: ['center', 'channel'], bypassQuietHours: false },
@@ -127,16 +123,16 @@ describe('notification approvals match the signed table', () => {
   })
 
   it('catches one extra level on a single row (the invisible-to-coverage failure)', () => {
-    // 反向验证：`sentiment.alert` 多加一格 `desktop` —— 覆盖率仍会报 0 缺 0 多，只有逐行比值能抓到。
+    // 反向验证：`news.item-arrived` 多加一格 `center` —— 覆盖率仍会报 0 缺 0 多，只有逐行比值能抓到。
     const mutated: ApprovalLike = {
       ...approvals,
-      'market-intelligence.sentiment.alert': {
-        ...approvals['market-intelligence.sentiment.alert']!,
-        approvedDisruptionLevels: ['center', 'channel', 'desktop']
+      'market-intelligence.news.item-arrived': {
+        ...approvals['market-intelligence.news.item-arrived']!,
+        approvedDisruptionLevels: ['center', 'desktop']
       }
     }
     expect(diffAgainstSignedTable(mutated)).toEqual([
-      'levels:market-intelligence.sentiment.alert:signed=channel:actual=center,channel,desktop'
+      'levels:market-intelligence.news.item-arrived:signed=desktop:actual=center,desktop'
     ])
   })
 

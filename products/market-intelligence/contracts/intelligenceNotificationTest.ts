@@ -1,23 +1,22 @@
 /**
- * 「发一条测试提醒」——设置页三枚按钮的**产品侧**契约（需求 v4 §5、技术方案 §3）。
+ * 「发一条测试提醒」——设置页两枚按钮的**产品侧**契约（需求 v4 §5、技术方案 §3）。
  *
- * 为什么这份契约在情报模块而不是平台：三个 kind 各自回答「舆情 / 日历开始前 / 日历落地」，
+ * 为什么这份契约在情报模块而不是平台：两个 kind 各自回答「日历开始前 / 日历落地」，
  * 那是产品自己的词；平台只认识「通知链路自检」那一种（`link`）。产品侧拼好一条
  * `NotificationSubmitRequest`，走平台**同一个**提交入口——平台不需要为产品开口子。
  *
  * 回执三档，闭集：
  * - `sent`：真的提交并投递了，必须带通道名（成功句「已发到 {通道名}（测试）」要有来源）；
- * - `no-data`：读到了，但那份数据此刻没有可发的样例（三种 kind 各一句，不合并）；
+ * - `no-data`：读到了，但那份数据此刻没有可发的样例（两种 kind 各一句，不合并）；
  * - `unavailable`：发不出去，四种原因各指一件事，读者要做的事完全不同。
  */
 
-export const INTELLIGENCE_TEST_KINDS = ['sentiment', 'calendar-upcoming', 'calendar-landed'] as const
+export const INTELLIGENCE_TEST_KINDS = ['calendar-upcoming', 'calendar-landed'] as const
 
 export type IntelligenceTestKind = (typeof INTELLIGENCE_TEST_KINDS)[number]
 
-/** 「读到了，但没有可发的样例」：三种 kind 不共用一句话，否则读者不知道去看哪一份数据。 */
+/** 「读到了，但没有可发的样例」：每种 kind 一句话，否则读者不知道去看哪一份数据。 */
 export type IntelligenceTestNoDataReason =
-  | 'sentiment-none'
   | 'calendar-upcoming-none'
   | 'calendar-landed-none'
 

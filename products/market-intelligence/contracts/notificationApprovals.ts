@@ -5,7 +5,7 @@ export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
 export const SIGNED_AT = '2026-12-13' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:a856a5290940a377c3c6392f8ef104dfc74239ca3b5330a81edf8e30dd612520' as const
+export const SIGNATURE = 'sha256:e0352c8975cb73cda3df3c966049a338099e816209ee4c6598c334b7853952d1' as const
 
 /**
  * **签署记录（2026-12-13，补签）**：上一份签名停在 2026-12-02（`da35aa88a` 舆情撤强度分档那次），
@@ -83,17 +83,10 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
   'market-intelligence.source.symbol-not-supported': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   'market-intelligence.timezone.invalid': { approvedDisruptionLevels: ['center', 'toast', 'desktop'], approvedBypassQuietHours: false },
   /**
-   * 舆情到强度门槛（N10）。
-   *
-   * **2026-11-18 用户改口径**：舆情**不进中心**（R40 需求 §3），所以撤掉 `center`，只留 `channel`。
-   * 桌面由另一条事件负责（`news.item-arrived`，只桌面），两条各自只干一件事。
-   */
-  'market-intelligence.sentiment.alert': { approvedDisruptionLevels: ['channel'], approvedBypassQuietHours: false },
-  /**
    * 一条非低重要性的舆情刚入库（R40，用户 2026-11-18）。
    *
    * **只批桌面**：不进中心、不进手机、不穿免打扰。桌面会打断人，读者设了免打扰就是不想被打断，
-   * 这条最该尊重；手机上那条由 `sentiment.alert` 负责，两条各只说一件事。
+   * 这条最该尊重；手机那一条（旧的「舆情提醒」）已随评分侧推送链整条退役，此后再没有同型的第二条。
    */
   'market-intelligence.news.item-arrived': { approvedDisruptionLevels: ['desktop'], approvedBypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },

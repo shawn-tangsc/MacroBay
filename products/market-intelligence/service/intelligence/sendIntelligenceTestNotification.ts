@@ -12,15 +12,14 @@ import {
   buildCalendarLandedTestRequest,
   buildCalendarUpcomingTestRequest,
   buildIntelligenceTestRequest,
-  buildSentimentTestRequest,
   type TestNotificationPayload
 } from './notificationTestRequests'
 
 /**
- * 三枚「发一条…」按钮的主进程实现（产品侧）。
+ * 两枚「发一条…」按钮的主进程实现（产品侧）。舆情那条已随「舆情提醒」链退役（2026-12-13）。
  *
  * **测试只为验证通路**（用户 2026-11-10 定）：不读真实日历、不读真实源、不读真实舆情；
- * 四种 kind 都用内置样例（固定事件名、固定偏移时间、按读者语言给句子）。所以「没数据」不再是
+ * 两种 kind 都用内置样例（固定事件名、固定偏移时间、按读者语言给句子）。所以「没数据」不再是
  * 测试失败的原因——点下去只有两种结果：**发出去了**（点名通道）或**传输层原因**（没有可用通道、
  * 提交被拒）。这也顺手去掉了旧路径里「把应用语言塞进只收两字母的查询」那类自伤。
  *
@@ -54,20 +53,6 @@ export function buildSampleTestPayload(
   language: 'zh-CN' | 'en-US'
 ): TestNotificationPayload {
   const title = sampleEventTitle(language)
-  if (kind === 'sentiment') {
-    return buildSentimentTestRequest({
-      itemId: 'test-sample-sentiment',
-      title: language === 'en-US' ? 'Sample headline: liquidity tightens (sample)' : '样例标题：流动性边际收紧（样例）',
-      sourceId: 'test-sample',
-      sourceName: language === 'en-US' ? 'Sample source' : '样例来源',
-      publishedAt: now,
-      polarity: 'bearish',
-      strength: 4,
-      tier: 'high',
-      confidence: 0.9,
-      engine: 'rules'
-    }, now)
-  }
   if (kind === 'calendar-upcoming') {
     return buildCalendarUpcomingTestRequest({
       kind: 'reminder',
@@ -106,9 +91,6 @@ export async function sendIntelligenceTestNotification(
   if (outcome.kind === 'delegated') return { state: 'unavailable', reasonCode: 'not-attempted' }
   // 合并：这一条并进了已有的那条，**这次没发生投递**——回「已发到手机」就是假事实。
   if (outcome.kind === 'merged') return { state: 'unavailable', reasonCode: 'not-attempted' }
-  // 常态事件不落库（2026-12-12「只有失败才记录」）：没有记录就没有投递可谈。
-  // 测试消息本该是诊断事件；真被归成常态时只说「没发起」，不许装成 sent。
-  if (outcome.kind === 'ignored') return { state: 'unavailable', reasonCode: 'not-attempted' }
 
   // 提交被接受 ≠ 手机响了。回执只认**通道那一跳的真实证据**（`delivery.push`，与记录同源）：
   const push = outcome.delivery?.push?.state

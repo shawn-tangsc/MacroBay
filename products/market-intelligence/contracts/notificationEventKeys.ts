@@ -108,7 +108,6 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   calendarValueFilled: 'market-intelligence.calendar.value-filled',
   /** 市场日历（0xRouter 那条腿）一次刷新没成功。手动与自动同一条，读者要的是「这次没刷成」。 */
   calendarRefreshFailed: 'market-intelligence.calendar.refresh-failed',
-  sentimentAlert: 'market-intelligence.sentiment.alert',
   /**
    * 市场状态：一条腿读不到、后来又恢复（判据 `45d7bc9a4`）。
    *
@@ -133,7 +132,7 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   marketStateRegimeChanged: 'market-intelligence.market-state.regime-changed',
   /**
    * 一条非低重要性的舆情刚入库（R40，用户 2026-11-18）：**只发桌面，不进中心、不进手机**。
-   * 手机那条仍由 `sentiment.alert`（阈值）负责，两条各自只干一件事。
+   * 旧的手机「舆情提醒」已随评分侧推送链整条退役（2026-12-13），舆情只剩这一条到达提醒。
    */
   newsItemArrived: 'market-intelligence.news.item-arrived',
   /** N12：信号唤起的那次分析出结论了（只在这一条路径发）。 */

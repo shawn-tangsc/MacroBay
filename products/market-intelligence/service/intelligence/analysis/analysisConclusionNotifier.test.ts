@@ -28,16 +28,17 @@ const notice = (overrides: Partial<Parameters<ReturnType<typeof createAnalysisCo
 const narrowOf = (request: NotificationSubmitRequest) => request.narrowedDisruptionLevels
 
 describe('the analysis conclusion submit', () => {
-  it('does not call a folded submission “pushed”: daily-limit-reached is a named skip', async () => {
-    // 2026-12-09 真机：当日额度 30 条用完之后，平台把第 31 条起**折进今天最后一条同事件记录**，
+  it('does not call a folded submission “pushed”: the cooldown is a named skip', async () => {
+    // 2026-12-09 真机：同类上一条还在冷却里时，平台把这一条**折进今天最后一条同事件记录**，
     // 不新建、不投递。此前这里无条件记 pushed，于是「手机上没响」在账上写成「推了」。
+    // （条数额度已整体退役 2026-12-13，现在能折进来的只剩时间冷却这一档。）
     const submit = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
       kind: 'merged', recordId: 'notification-1', occurrenceCount: 17, mergedEventTypes: ['market-intelligence.analysis.conclusion'],
-      mergedBy: 'daily-limit-reached'
+      mergedBy: 'minimum-gap-active'
     }))
     const log = vi.fn()
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-12-09T14:15:03.438Z', timeZone: () => 'Asia/Shanghai', log })
-    await expect(send(notice())).resolves.toEqual({ state: 'skipped', reason: 'daily-limit-reached' })
+    await expect(send(notice())).resolves.toEqual({ state: 'skipped', reason: 'minimum-gap-active' })
     // 跳过要留痕，且**不许**再写 pushed。
     expect(log).toHaveBeenCalledWith(expect.objectContaining({
       marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-1', stage: 'platform', reason: 'daily-limit-reached'

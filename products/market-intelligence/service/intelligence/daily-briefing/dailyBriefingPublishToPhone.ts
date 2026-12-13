@@ -125,11 +125,7 @@ export async function publishBriefingToPhone(
     receipt === null ||
     receipt.kind === 'rejected' ||
     receipt.kind === 'delegated' ||
-    receipt.kind === 'collapsed' ||
-    // 常态事件不落库（2026-12-12「只有失败才记录」）：没有记录就没有可推的东西。
-    // 日报完成属于「常态」，所以这条**本该被平台收到**——真落到这里说明分类表把它判错了，
-    // 那时也不能假装推了：回 runtime-unavailable，让上层报「没拿到记录」。
-    receipt.kind === 'ignored'
+    receipt.kind === 'collapsed'
   ) {
     return { kind: 'rejected', reason: 'runtime-unavailable' }
   }

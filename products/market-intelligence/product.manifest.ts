@@ -198,20 +198,6 @@ export const marketIntelligenceProductManifest = {
       conditionWindowMs: moduleSignalNotificationMergeWindowMs,
       requestedBypassQuietHours: false
     }),
-    notificationEvent('market-intelligence.sentiment.alert', {
-      category: 'reminder',
-      // 只有「有来源」一种正文：缺来源名的条目不提交（三段必须齐，空段会被文案门禁拒成 copy-missing）。
-      bodyVariants: ['withSource'],
-      requiresUserAction: false,
-      // 信息类：只进手机（2026-11-18 用户定：舆情不进中心），桌面与提示都不申请。
-      requestedDisruptionLevels: ['channel'],
-      // 同一件事一条：键由 `storyKey` 构成（跨媒体归并键，同簇一个键），重复提交由平台合并计数。
-      dedupeKeyTemplate: 'sentiment-alert:{storyKey}',
-      dedupeUnit: 'occurrence',
-      // **不写手机日额度**（用户 2026-12-13：不要有任何额度）：同一条故事只推一次由
-      // `dedupeKeyTemplate: sentiment-alert:{storyKey}` 保证——那是去重，不是配额。
-      requestedBypassQuietHours: false
-    }),
     // 舆情到达提醒的两条声明在 `contracts/newsArrivalNotificationEvents.ts`（体积门禁 500 行）：
     // 判定量级过列表门槛才弹桌面；判据只在 `newsArrivalNotice.isNewsArrivalWorthNotifying`。
     ...newsArrivalNotificationEvents,

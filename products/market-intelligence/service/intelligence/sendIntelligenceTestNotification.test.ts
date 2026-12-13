@@ -49,8 +49,8 @@ function renderedOf(request: NotificationSubmitRequest): Readonly<Record<string,
 }
 
 describe('parseIntelligenceTestRequest', () => {
-  it('accepts the three kinds and nothing else', () => {
-    expect(parseIntelligenceTestRequest({ kind: 'sentiment' })).toBe('sentiment')
+  it('accepts the remaining kinds and nothing else', () => {
+    // 舆情那一档随「舆情提醒」链退役（2026-12-13），现在只剩日历两条。
     expect(parseIntelligenceTestRequest({ kind: 'calendar-upcoming' })).toBe('calendar-upcoming')
     expect(parseIntelligenceTestRequest({ kind: 'calendar-landed' })).toBe('calendar-landed')
     // 认不出就抛：**不回落成某一种**，否则按钮旁边写着「会发什么」而实际发的是另一条。
@@ -63,7 +63,7 @@ describe('parseIntelligenceTestRequest', () => {
 describe('sendIntelligenceTestNotification — 通道先判', () => {
   it('zero ready channels reports the count, and no sample is submitted', async () => {
     const submit = vi.fn()
-    const result = await sendIntelligenceTestNotification('sentiment', deps({
+    const result = await sendIntelligenceTestNotification('calendar-upcoming', deps({
       resolvePushChannels: async () => NO_PUSH_CHANNEL,
       submit
     }))
@@ -102,14 +102,13 @@ describe('the receipt follows the real push, not the submit', () => {
     [{ kind: 'merged', recordId: 'r1', occurrenceCount: 2, mergedEventTypes: [] }, { state: 'unavailable', reasonCode: 'not-attempted' }]
   ]
   it.each(cases)('maps %j to the receipt the button shows', async (outcome, expected) => {
-    const receipt = await sendIntelligenceTestNotification('sentiment', deps({ submit: async () => outcome }))
+    const receipt = await sendIntelligenceTestNotification('calendar-upcoming', deps({ submit: async () => outcome }))
     expect(receipt).toEqual(expected)
   })
 })
 
 describe('every kind sends a built-in sample, with no data source in sight', () => {
   it.each([
-    ['sentiment', 'market-intelligence.sentiment.alert'],
     ['calendar-upcoming', 'market-intelligence.calendar.event-upcoming'],
     ['calendar-landed', 'market-intelligence.macro.event-landed']
   ] as const)('%s goes out with a sample payload', async (kind, eventTypeId) => {
@@ -173,7 +172,7 @@ describe('the three test messages share one delivery surface rule', () => {
       occurredAt: NOW,
       actions: []
     }
-    for (const kind of ['sentiment', 'calendar-upcoming', 'calendar-landed'] as const) {
+    for (const kind of ['calendar-upcoming', 'calendar-landed'] as const) {
       expect(buildIntelligenceTestRequest(kind, payload).narrowedDisruptionLevels).toEqual(['center', 'channel'])
     }
   })

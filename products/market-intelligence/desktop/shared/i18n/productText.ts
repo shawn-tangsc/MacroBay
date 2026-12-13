@@ -483,7 +483,7 @@ mi: miText['zh-CN'],
             refresh: '刷新',
             labels: { bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '分歧' },
             // 规则判断的四个词只在这里一份：列表角标、详情判据、可访问名都用它，不另造第二个同义词。
-            // 「不会推送手机」只指手机（`sentiment.alert`）；桌面 `news.item-arrived` 不认 engine，
+            // 「不会推送手机」只指手机这一条：手机推送（旧的舆情提醒）已随评分侧链退役；桌面 `news.item-arrived` 不认 engine，
             // 规则判定仍可能弹桌面，所以整句里不许省掉「手机」。
             engine: {
               model: '模型',

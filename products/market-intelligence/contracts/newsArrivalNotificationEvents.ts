@@ -20,8 +20,8 @@ export const newsArrivalNotificationEvents: readonly NotificationEventDeclaratio
     category: 'reminder',
     body: true,
     requiresUserAction: false,
-    // 只申请桌面（2026-11-18 用户定：桌面说「来了条要紧的」，手机由 `sentiment.alert` 负责，
-    // 中心不掺和舆情）。批准表也只批这一档，两边同一个值。
+    // 只申请桌面（2026-11-18 用户定：桌面说「来了条要紧的」，中心不掺和舆情）。
+    // 手机那一条（旧的「舆情提醒」）已随评分侧推送链退役（2026-12-13）；批准表也只批这一档。
     requestedDisruptionLevels: ['desktop'],
     // 一条新闻一条：键里只有 itemId，重复提交由平台合并（不会弹第二次）。
     dedupeKeyTemplate: 'news-arrival:{itemId}',
