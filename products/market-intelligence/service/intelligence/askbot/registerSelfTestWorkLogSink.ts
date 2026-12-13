@@ -14,7 +14,7 @@
  * 2. 映射不到生肖就跳过那一行并记日志，**不猜、不借名**；
  * 3. 只写成功路径的两行；失败路径写一行失败记录（说明卡在哪）。
  */
-import { setGroupSelfTestOutcomeSink, setGroupSelfTestStartSink } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupSelfTestSink'
+import { setGroupSelfTestOutcomeSink, setGroupSelfTestProgressSink, setGroupSelfTestStartSink } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupSelfTestSink'
 
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationSubmitContracts'
 
@@ -54,6 +54,34 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
     }
   })
 
+  /** 同一条列表项的下一版（状态描述逐步更新）：revision 递增，折叠后只剩最新那一行。 */
+  const revisionOf = new Map<string, number>()
+  const nextRevision = (roomName: string): number => {
+    const next = (revisionOf.get(roomName) ?? 1) + 1
+    revisionOf.set(roomName, next)
+    return next
+  }
+  setGroupSelfTestProgressSink((roomName, detail) => {
+    const at = new Date().toISOString()
+    try {
+      input.workLog.appendWorkLog({
+        workKey: `selftest:${roomName}`,
+        revision: nextRevision(roomName),
+        actorKey: 'chief',
+        eventKind: 'ai-action',
+        status: 'running',
+        occurredAt: at,
+        recordedAt: at,
+        titleKey: CHIEF_SELF_TEST_TITLE_KEY,
+        titleParams: { object: roomName },
+        detailRef: { groupName: roomName },
+        payload: { roomName, members: [], steps: [], ok: false, detail, seconds: 0, channel: '未发送' }
+      })
+    } catch (error) {
+      input.log?.('warn', 'bypass-embed.self-test-progress-failed', { message: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
   setGroupSelfTestOutcomeSink((outcome) => {
     /**
      * 用户 2026-12-13：**殿里只显示一条「小道童一卦 · 测试群能力」**，
@@ -69,7 +97,7 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
     try {
       input.workLog.appendWorkLog({
         workKey: `selftest:${outcome.roomName}`,
-        revision: 2,
+        revision: nextRevision(outcome.roomName),
         actorKey: 'chief',
         eventKind: 'ai-action',
         status: outcome.ok ? 'succeeded' : 'failed',

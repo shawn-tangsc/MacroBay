@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Button } from 'antd'
 
-import { LoadingState } from '@platform/ui/components/loading'
 
 /**
  * 殿头部的「测试群能力」按钮（用户 2026-12-12）。
@@ -44,9 +43,11 @@ export function HallGroupSelfTestButton(props: Readonly<{ label: string; running
 
   return (
     <span className="mi-analysis-drawer__self-test">
-      {running
-        ? <LoadingState ariaLabel={props.runningLabel} label={props.runningLabel} layout="inline" size="sm" />
-        : <Button disabled={running} onClick={() => void run()} size="small" type="text">{props.label}</Button>}
+      {/*
+        按钮旁**一个字都不放**（用户 2026-12-13 两次）：运行中只是禁用这颗按钮，
+        进度与结果全在下面「小道童一卦 · 测试群能力」那条任务项上（进行中 → 已完成）。
+      */}
+      <Button disabled={running} onClick={() => void run()} size="small" type="text">{props.label}</Button>
       {/* 用户 2026-12-13：结果不进按钮旁边，结果只在下面「小道童」那条任务项里。 */}
     </span>
   )

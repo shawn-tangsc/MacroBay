@@ -10,7 +10,7 @@
  * 4. 只建群，不散群——自测群留着，读者自己决定删不删。
  */
 import type { HostRoomClient } from './bypassEmbedHostRooms'
-import { deliverGroupSelfTestOutcome, deliverGroupSelfTestStart, type GroupSelfTestStepOutcome } from './bypassEmbedGroupSelfTestSink'
+import { deliverGroupSelfTestOutcome, deliverGroupSelfTestProgress, deliverGroupSelfTestStart, type GroupSelfTestStepOutcome } from './bypassEmbedGroupSelfTestSink'
 
 export type GroupSelfTestStep = 'create-room' | 'call-first' | 'wait-first' | 'call-second' | 'wait-second' | 'done'
 
@@ -74,13 +74,15 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
   const [first, second] = members
 
   const roomName = `测试 · 二人接龙 · ${new Date(now()).toISOString().slice(11, 16)}`
+  // 用户 2026-12-13：**点下去就在列表里加一条**，不等建群成功。
+  await deliverGroupSelfTestStart(roomName)
   const created = await deps.client.createRoom({ name: roomName, members: [first.id, second.id] })
   if (!created.ok) {
     return { ok: false, steps: [], step: 'create-room', detail: `建群失败：${created.reason}`, seconds: elapsedSeconds(), roomName }
   }
   const roomId = created.value.roomId
-  // 群建好就告诉产品侧「这一轮开始了」：列表里先出现一条「进行中」，不是跑完才冒出来。
-  await deliverGroupSelfTestStart(roomName)
+  // 群建好了：同一条列表项更新一句。
+  await deliverGroupSelfTestProgress(roomName, '群已建好，已点名第一个角色')
 
   const call = async (member: Readonly<{ id: string; name: string }>, label: string, step: GroupSelfTestStep): Promise<GroupSelfTestResult | null> => {
     const posted = await deps.client.postMessage({ sessionId: roomId, text: `@${member.name} 请回复：${label}` })
@@ -125,6 +127,7 @@ export async function runGroupSelfTest(deps: GroupSelfTestDeps): Promise<GroupSe
     if (spoke >= 1) sawFirst = true
     if (spoke >= 1 && firstSpokeAt === 0) firstSpokeAt = now()
     // 两条以上发言 = 第一个人回了、并把活交给了第二个人（第二个人也回了）。
+    if (spoke === 1) await deliverGroupSelfTestProgress(roomName, '第一个角色已交，等它把活交给下一个')
     if (spoke >= 2) {
       /**
        * 两条结论各是「谁交的」：用被点的那两只自己（真实 id 与显示名），

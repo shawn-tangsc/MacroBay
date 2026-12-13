@@ -40,6 +40,19 @@ export function setGroupSelfTestStartSink(next: ((roomName: string) => Promise<v
   startSink = next
 }
 
+/** 过程中每一步的状态描述（建群中 / 已点名 / 等交接）：全部写进**同一条**列表项。 */
+let progressSink: ((roomName: string, detail: string) => Promise<void> | void) | undefined
+
+export function setGroupSelfTestProgressSink(next: ((roomName: string, detail: string) => Promise<void> | void) | undefined): void {
+  progressSink = next
+}
+
+export async function deliverGroupSelfTestProgress(roomName: string, detail: string): Promise<boolean> {
+  if (progressSink === undefined) return false
+  await progressSink(roomName, detail)
+  return true
+}
+
 export async function deliverGroupSelfTestStart(roomName: string): Promise<boolean> {
   if (startSink === undefined) return false
   await startSink(roomName)
