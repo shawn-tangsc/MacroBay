@@ -198,7 +198,7 @@ describe('演练补两条：@ 与配额', () => {
     expect(GROUP_NOTICE.length).toBeLessThanOrEqual(300)
     expect(GROUP_NOTICE).toContain('本群只做这一单')
     expect(GROUP_NOTICE).toContain('分工：白鳞出三个候选')
-    expect(GROUP_NOTICE).toContain('交完自己那步就把下一棒交出去')
+    expect(GROUP_NOTICE).toContain('干完自己那步就停')
     for (const name of ['小道童一卦', '巳蛇 · 新闻编辑部', '白鳞 · 选题']) {
       expect(GROUP_NOTICE).not.toContain(name)
     }

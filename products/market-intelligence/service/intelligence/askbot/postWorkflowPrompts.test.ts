@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  GROUP_CONCLUSION_MAX_CHARS, NUDGE_QUIET_ROUNDS, findUnverifiedHandovers, parseCardItems, normalizeReceiptLines, outlineQuestion, parseOutline, parseCardOk, parseChat, parseFetchedDraft,
+  GROUP_CONCLUSION_MAX_CHARS, findUnverifiedHandovers, parseCardItems, normalizeReceiptLines, outlineQuestion, parseOutline, parseCardOk, parseChat, parseFetchedDraft,
   parseGroupConclusion, parseGroupState, parsePassOk, parsePublishFailure, parsePublished,
   publishPollQuestion
 } from './postWorkflowPrompts'
@@ -84,26 +84,27 @@ describe('回执挤成一行（2026-12-12 真机：PASS:ok PUBLISHFAIL:… <结�
   })
 })
 
-describe('巡检＝兜底（2026-12-13 用户定：主线让角色自己交棒，停了才由管理员接手）', () => {
-  it('没停的时候只看不派：不问下一棒归谁、不发【开工】', () => {
+describe('管理员是泵（2026-12-12 真机：只在开场派了一次，链子停住）', () => {
+  it('每轮巡检都用 delegate_work 派下一棒，不是 @、不是等', () => {
     const question = publishPollQuestion('发稿·x 09:30', 0)
-    expect(question).toContain('只看不派')
-    expect(question).not.toContain('发一行【开工】')
-    expect(question).not.toContain('候选=白鳞 · 选题')
-  })
-
-  it('真的停了才由管理员兜底派一个人：带【开工】与 delegate_work，一轮只派一个', () => {
-    const question = publishPollQuestion('发稿·x 09:30', NUDGE_QUIET_ROUNDS)
-    expect(question).toContain('链子停了')
-    expect(question).toContain('一轮只派一个人')
-    expect(question).toContain('delegate_work')
-    expect(question).toContain('【开工】')
+    // 下一棒点名到具体角色：管理员派活时不用猜（2026-12-12：巳蛇答完就停，没人叫白鳞）。
     expect(question).toContain('候选=白鳞 · 选题')
-  })
-
-  it('带轮次：第 N 轮巡检', () => {
-    expect(publishPollQuestion('发稿·x 09:30', 0)).toContain('这是第 1 轮巡检')
-    expect(publishPollQuestion('发稿·x 09:30', 2)).toContain('这是第 3 轮巡检')
+    expect(question).toContain('写正文=青鳞／墨鳞／金鳞')
+    expect(question).toContain('如果下一棒的人还没动')
+    expect(question).toContain('用 delegate_work 把这一棒派给他')
+    // 2026-12-12 真机：产物是本人发的，交接那句是小道童代发。现在交接也归本人，管理员只发【开工】。
+    expect(question).toContain('不许出现「已交」')
+    expect(question).toContain('不许复述上一位交了什么')
+    expect(question).toContain('只能由交出东西的那个人自己说')
+    expect(question).toContain('【开工】')
+    expect(question).toContain('同一棒不重发')
+    expect(question).toContain('一轮只派一个人')
+    expect(question).toContain('同一个人 3 分钟内不重复派')
+    expect(question).toContain('开场后的第一派（巳蛇初判）已经做过')
+    expect(question).toContain('**如果他已经动了／正在做** → 什么都不要做')
+    // 旧口径（只有停 5 轮才 @ 一个人）必须消失。
+    expect(question).not.toContain('现在 @ 最后该动的那个人')
+    expect(question).not.toContain('正常推进中：不要 @ 任何人')
   })
 
   it('说「已交」必须带首句引用：没引用那一行记 unverified-handover（2026-12-12 管理员编进度）', () => {
@@ -148,4 +149,8 @@ describe('巡检＝兜底（2026-12-13 用户定：主线让角色自己交棒�
     expect(parseCardItems('开工卡：\n问题：缺').question).toBeNull()
   })
 
+  it('带轮次：第 N 轮巡检，方便判断「3 分钟内不重复派」', () => {
+    expect(publishPollQuestion('发稿·x 09:30', 0)).toContain('这是第 1 轮巡检')
+    expect(publishPollQuestion('发稿·x 09:30', 2)).toContain('这是第 3 轮巡检')
+  })
 })

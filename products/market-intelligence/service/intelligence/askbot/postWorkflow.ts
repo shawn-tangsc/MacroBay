@@ -20,14 +20,6 @@ import type { WorkLogStore } from '../store/workLogStore'
  * 巳蛇发帖台（§13.3）：初判 → 建群＋公告＋开场 → 等群里交定稿 → 投递 → 解散。
  * 群里能自己写完（约 4 分钟），工作流只判能不能写、建群、等定稿、投出去、收尾；驳回零投递，超长照发，重放不新增，正文无署名。
  */
-/**
- * 哪一问用哪一档超时（2026-12-13 真机：初判 45 秒把巳蛇掐掉，ms=45004，整条链断）。
- *
- * **定义只此一处**，不许散落：长问（要读素材再判断）＝ 120 秒（与大纲那一问同一档，
- * 复用 `OUTLINE_TIMEOUT_MS`，不新加常量）；其余要一句回执的问仍是 45 秒；建群 90 秒在 groupCreate 那一处。
- */
-export const LONG_QUESTION_STEPS: ReadonlySet<string> = new Set(['初判+版面', '审稿'])
-
 export const POST_FAILURE_CODES = ['incomplete', 'target-unavailable', 'timeout', 'deliver-failed', 'draft-rejected'] as const
 export type PostFailureCode = (typeof POST_FAILURE_CODES)[number]
 
@@ -47,8 +39,8 @@ export { GATE_STYLE_QUESTION, draftFetchQuestion, parseFetchedDraft, parseGateAn
 export type { ReceiptFields, ReceiptLabel } from './postWorkflowPrompts'
 
 import {
-  appendAskBotRecord, postAlreadySentSentence, postFailureSentence, postFailureSummary, postHalfDoneSummary, postObjectOf,
-  postReceivedSummary, postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, postTimeoutSentence, withReceivedPrefix,
+  appendAskBotRecord, postFailureSentence, postFailureSummary, postHalfDoneSummary, postObjectOf,
+  postReceivedSummary, postRunningSummary, postStepHumanOf, postSuccessNoticeSummary, withReceivedPrefix,
   type AskBotRecordInput
 } from './postWorkflowRecord'
 import { writeDeliveredPost } from './postWorkflowBoard'
@@ -135,11 +127,7 @@ export function createPostWorkflow(input: Readonly<{
       await context.reportFailure({ code: 'caller-context-missing' })
       return
     }
-    if (handled.has(context.requestKey)) {
-      // 同一 requestKey 第二次派发（进程内）：**只回模型一句换号提示**，读者那边一条不发。
-      notifyRekey(context.requestKey)
-      return
-    }
+    if (handled.has(context.requestKey)) return
     handled.add(context.requestKey)
 
     // 素材标题由上下文带下来（materialTitle）；不从 goal 文本里抠（那行是拼给人读的，不是字段）。
@@ -174,9 +162,6 @@ export function createPostWorkflow(input: Readonly<{
 
     const totalBudgetMs = input.totalBudgetMs ?? POST_TOTAL_BUDGET_MS
     const questionTimeoutMs = input.questionTimeoutMs ?? POST_QUESTION_TIMEOUT_MS
-    /** 同一处决定这一问等多久：长问 120 秒，其余用调用方给的（默认 45 秒）。 */
-    const questionTimeoutFor = (step: string): number =>
-      LONG_QUESTION_STEPS.has(step) ? (input.questionTimeoutMs ?? OUTLINE_TIMEOUT_MS) : questionTimeoutMs
     const pollIntervalMs = input.pollIntervalMs ?? DRAFT_POLL_INTERVAL_MS
     const pollMaxAttempts = input.pollMaxAttempts ?? DRAFT_POLL_MAX_ATTEMPTS
     const quotaWaitMs = input.quotaWaitMs ?? 60_000
@@ -205,31 +190,13 @@ export function createPostWorkflow(input: Readonly<{
       return raced.ok ? raced.value : { ok: false, code: 'timeout' }
     }
 
-    /** 换号提示：只回模型、读者零投递；本单记录里留一行 `rekey-hint`（旧 key + 建议新 key）。 */
-    function notifyRekey(oldKey: string): void {
-      const suggested = `${oldKey}-r2`
-      // 入口处的调用比本地 `log` 先就绪（TDZ），所以整段包在 try 里：提示发不出去也不能把这一单弄崩。
-      try {
-        context.notifyCallerOnly?.(`这单（${oldKey}）之前已经发出过；要重发请换新 requestKey（例如 ${suggested}），别复用旧号。`)
-        // 用 `context.log`：本地 `log` 在这一刻还没初始化（入口处调用）。
-        context.log?.('ask-bot-post-step', { requestKey: oldKey, step: 'rekey-hint', chars: 0, outcome: 'hinted', suggested })
-      } catch { /* 出口或日志没就绪：只影响这一行记录 */ }
-    }
-
     async function report(code: PostFailureCode, detail?: string, options?: { keepGroup?: boolean }): Promise<void> {
       // 账本优先（2026-12-12 真机：稿已到手机，群里没喊 PUBLISHED:ok 就报了「没出稿」）。
       const fact = publishFactOf(input.board, context.requestKey)
       if (fact === 'sent') {
         stopWatchdog(); logCost()
-        writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: '成稿成功（账本已记：已发出） · 手机已送达 · 这次没有再发（已问读者要重发还是换素材）', boardNotified: 1 as const, deliveryStatus: 'sent' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
-        // 「账本说之前发过」不等于「这一单办成了」（2026-12-13 真机）：读者刚为重发/换素材发过话，
-        // 派活那一刻只听过「已受理」；这里必须再给一句可判读的话，不许静默成功。
-        const notice = await context.deliver(postAlreadySentSentence(), 'failure')
-        log('ask-bot-post-step', {
-          requestKey: context.requestKey, step: 'ledger-override', chars: 0, outcome: 'sent', ms: 0, readerNotified: notice.ok
-        })
-        // 账本已发：同样给模型一句换号提示（读者那句已由上面那次 deliver 负责，这里不重复发）。
-        notifyRekey(context.requestKey)
+        writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: '成稿成功（账本已记：已发出） · 手机已送达', boardNotified: 1 as const, deliveryStatus: 'sent' as const, step: 'final' as const, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) })
+        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'ledger-override', chars: 0, outcome: 'sent', ms: 0 })
         return
       }
       if (fact === 'draft') detail = `${detail === undefined ? '' : `${detail}；`}稿在群里，没发出去`
@@ -296,25 +263,11 @@ export function createPostWorkflow(input: Readonly<{
         return undefined
       }
       if (finished) return undefined
-      // 2026-12-13 真机：初判只有 45 秒，巳蛇还在读素材就被掐掉（ms=45004），整条链断。
-      // 长问（要读素材再判断）用 120 秒那一档；其余要一句回执的仍 45 秒；建群 90 秒在 groupCreate 那一处。
-      const waitedMs = questionTimeoutFor(step)
       const begin = clock()
-      // 2026-12-13 巳蛇指出：`inFlightTurns` 是**读者这一轮的频道回合**（恒为 1），不是目标 bot 的调用队列，
-      // 拿它判「目标在忙」是错的——那一版已经撤回。现在**没有判据**能在这里看到目标 bot 的队列；
-      // 真正的判据在 port 侧（排队上限＋`dsh-invocation-queued／sent／dequeued` 四态日志＋`dsh-queue-timeout`），
-      // 这里只如实记一行「无法区分」，不许用假的忙闲去拖时间。
-      let raced = await withQuestionDeadline(askWithStatus(question), waitedMs)
-      if (!raced.ok && LONG_QUESTION_STEPS.has(step)) {
-        // ② 长问超时**自己再问一次（只一次，不循环）**，仍超时才算失败。
-        log('ask-bot-post-step', { requestKey: context.requestKey, step: `${step}-retry`, chars: question.length, outcome: 'timeout', ms: clock() - begin })
-        raced = await withQuestionDeadline(askWithStatus(question), waitedMs)
-      }
+      const raced = await withQuestionDeadline(askWithStatus(question), questionTimeoutMs)
       if (!raced.ok) {
         logStep(step, question.length, 'timeout', clock() - begin)
-        // 无判据：这一超时是「它在跑上一轮」还是「问到了没答」，工作流这层分不出来（只在 port 日志里有）。
-        log('ask-bot-post-step', { requestKey: context.requestKey, step: 'busy-probe-unavailable', chars: 0, outcome: 'timeout', ms: clock() - begin })
-        await report('timeout', postTimeoutSentence({ step, target: context.botName, waitedMs: clock() - begin }))
+        await report('timeout', postFailureSentence({ step, ...(groupNameForCleanup === undefined ? {} : { groupName: groupNameForCleanup }) }))
         return undefined
       }
       const result = raced.value

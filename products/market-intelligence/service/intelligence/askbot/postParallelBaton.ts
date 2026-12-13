@@ -9,7 +9,7 @@
  */
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
-import { NUDGE_QUIET_ROUNDS, outlineQuestion, parseCardItems, parseOutline } from './postWorkflowPrompts'
+import { outlineQuestion, parseCardItems, parseOutline } from './postWorkflowPrompts'
 
 export { outlineQuestion }
 
@@ -44,7 +44,7 @@ const WANT_OF: Readonly<Record<string, string>> = Object.freeze({
 })
 
 export function buildParallelDispatchGoal(input: Readonly<{ groupName: string; names: readonly string[] }>): string {
-  const lines = input.names.map((name) => `· 派给「${name}」：${WANT_OF[name] ?? '按这一棒该交的东西做'}。`)
+  const lines = input.names.map((name) => `· 派给「${name}」：${WANT_OF[name] ?? '按这一棒该交的东西做'}；派之前先在群里发一行【开工】${name} 开始 ${stepOf(name)}（单号 #XXXX）。`)
   return [
     `群里「${input.groupName}」这一单现在**同时**派下面这几棒（互不依赖，别一个一个来）：`,
     ...lines,
@@ -142,12 +142,7 @@ export function createStallNudge(input: Readonly<{
     else if (outcome === 'draft') noneStreak = 0
     if (fired || noneStreak < 3) return
     fired = true
-    // 2026-12-13 口径：主线是角色自己交棒；**这里只兜底一次**——链子真的停了才由管理员接手。
-    // 判据用现有的「连续 NUDGE_QUIET_ROUNDS 轮没有新发言」（时间窗＝轮数×轮询间隔，不新加常量）。
-    const goal = `群里「${input.groupName}」这一单已经连续 ${NUDGE_QUIET_ROUNDS} 轮没有任何新发言，也没人接棒——链子停了。`
-      + '这一次由你兜底：判断下一棒归谁，在群里发一行【开工】<完整名> 开始 <这一步>，再用 delegate_work 把这一棒派给他（填完整名）。'
-      + '一轮只派一个人、同一个对象 3 分钟内不重复派；群里一有进展就回到只看不动。'
-      + '只回一行：NUDGE:ok <派给了谁>（或 NUDGE:skip）'
+    const goal = `群里「${input.groupName}」这一单已经连续 3 轮没有任何回答。请你看一眼群里最近几条：下一棒该谁、现在卡在哪，用 delegate_work 把该动的那个人真叫起来（只 @ 不算派）。只回一行：NUDGE:ok <派给了谁>`
     const replied = await input.askOther({ botName: GROUP_HOST_BOT, goal }).catch(() => null)
     input.logStep('poll-stall-nudge', goal.length, replied !== null && replied.ok ? 'ok' : 'failed', 0)
     console.warn(JSON.stringify({ marker: 'poll-stall-nudge', requestKey: input.requestKey }))
