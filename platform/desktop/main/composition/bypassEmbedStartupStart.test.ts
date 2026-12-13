@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
-import { STARTUP_HOST_FIRST_FRAME_TIMEOUT_MS, startBypassEmbedHostAfterFirstFrame } from './bypassEmbedStartupStart'
+import { STARTUP_HOST_FIRST_FRAME_TIMEOUT_MS, startBypassEmbedHostAfterFirstFrame, startHostAfterPresetSync } from './bypassEmbedStartupStart'
 
 function deferred(): { promise: Promise<'reached'>; resolve: () => void } {
   let resolve!: () => void
@@ -64,5 +64,35 @@ describe('启动拉起宿主：等首帧再起（2026-12-13：子进程 15.47 �
     await new Promise((resolve) => setTimeout(resolve, 5))
     expect(starts).toBe(0)
     expect(logs.map((entry) => entry.event)).toContain('start-deferred-skipped')
+  })
+})
+
+describe('起宿主前先写名册（2026-12-14 真机：子进程先起、读到旧名册，新名被判「不在宿主里」）', () => {
+  it('顺序是「先对齐名册、再写盘、最后拉子进程」，日志里能查到这一次的顺序', async () => {
+    const order: string[] = []
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    startHostAfterPresetSync({
+      syncNames: async () => { await new Promise((resolve) => { setTimeout(resolve, 1) }); order.push('names') },
+      syncPresets: () => { order.push('sync') },
+      start: () => { order.push('start') },
+      log: (event, fields) => { logs.push({ event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    await new Promise((resolve) => { setTimeout(resolve, 10) })
+    expect(order).toEqual(['names', 'sync', 'start'])
+    expect(logs.map((entry) => entry.fields?.order)).toContain('preset-then-start')
+  })
+
+  it('名册同步抛错 → 不起子进程（宁可不跑，也不带着旧名册起）', async () => {
+    let started = 0
+    const logs: string[] = []
+    startHostAfterPresetSync({
+      syncNames: async () => { throw new Error('db-locked') },
+      syncPresets: () => undefined,
+      start: () => { started += 1 },
+      log: (event) => { logs.push(event) }
+    })
+    await new Promise((resolve) => { setTimeout(resolve, 10) })
+    expect(started).toBe(0)
+    expect(logs).toContain('start-host-after-preset-sync-failed')
   })
 })

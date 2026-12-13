@@ -142,7 +142,9 @@ export function createPostGenerationRunner(input: Readonly<{
     const totalLimitSeconds = input.totalLimitSeconds ?? POSTGEN_TOTAL_LIMIT_SECONDS
 
     /** 步骤表（2026-12-13 用户定）：同一人可以出现多步——巳蛇在初判 / 选观点 / 审稿出现四次。 */
-    const stepActor = (name: string) => ({ id: '', name })
+    // 成员带**稳定 agentId**：建群校验按 id 判，改名（墨鳞 · 深度 → 观点评论）不再判「不在宿主里」。
+    const actorIdByName = new Map(allAgentRoles.map((role) => [role.title, role.agentId]))
+    const stepActor = (name: string) => ({ id: actorIdByName.get(name) ?? '', name })
     /** 写手五步固定同一只（用户 2026-12-14：观点评论专门给一个人写，不再按版面选人）。 */
     const writerSlot = stepActor(molin)
     const workflow: GroupTaskWorkflow = {

@@ -958,3 +958,38 @@ describe('显式提交（用户 2026-12-14：不靠事后翻聊天记录）', ()
     expect(rooms.posts).toHaveLength(1)
   })
 })
+
+describe('成员按稳定 id 认（2026-12-14 真机：改名后仍判「成员不在宿主里」）', () => {
+  it('成员带 agentId：宿主名册里还是旧显示名，也照样建群并按 id 认人', async () => {
+    const snake = { id: 'zodiac-snake', name: '巳蛇 · 新闻编辑部' }
+    const writer = { id: 'publish-writer-molin', name: '墨鳞 · 观点评论' }
+    const renamed: GroupTaskWorkflow = {
+      ...workflow,
+      lead: snake,
+      members: [snake, writer],
+      steps: [
+        { actor: snake, deliverable: '初判：能不能出帖', minChars: 1 },
+        { actor: writer, deliverable: '正文：整篇', minChars: 1 }
+      ]
+    }
+    const rooms = makeRooms({
+      replies: () => 0,
+      // 宿主行里带的是**旧显示名**：按显示名判就会漏，按 botId 才认得出。
+      rows: (poll) => (poll === 1
+        ? [{ botId: 'zodiac-snake', name: '巳蛇 · 新闻编辑部', text: '能' },
+          { botId: 'publish-writer-molin', name: '墨鳞 · 深度', text: '稿子来了' }]
+        : [])
+    })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow: renamed,
+      ledger,
+      deps: { rooms: rooms.client, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok, result.detail).toBe(true)
+    // 建群用的是稳定 id，不是显示名。
+    expect(rooms.created[0]).toHaveLength(2)
+    expect(rooms.created[0]).toEqual(expect.arrayContaining(['zodiac-snake', 'publish-writer-molin']))
+    expect(result.steps.map((step) => step.actor)).toEqual(['巳蛇 · 新闻编辑部', '墨鳞 · 观点评论'])
+  })
+})

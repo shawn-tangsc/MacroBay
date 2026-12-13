@@ -35,6 +35,33 @@ export type StartupHostStartInput = Readonly<{
   schedule?: (delayMs: number, run: () => void) => void
 }>
 
+/**
+ * 起宿主前先写名册（2026-12-14 真机：子进程先起、读到旧名册，新名被判「不在宿主里」）。
+ *
+ * 顺序就是判据：**先写盘、再拉子进程**。写盘返回「文件变了且它正在跑」时，同步里已经重启过
+ * （`syncPresetsWithRestart`），这里只负责不让子进程抢在写盘之前起。
+ * 反向判据：把两行换个顺序，同名用例里 `order` 会变成 `start-before-sync`。
+ */
+export function startHostAfterPresetSync(input: Readonly<{
+  /** 先做的事（同步）：按角色表对齐 bot 名册。异步也要等它完成——子进程读的正是这份名册。 */
+  syncNames?: () => Promise<void> | void
+  syncPresets: () => unknown
+  start: () => void
+  log?: (event: string, fields?: Record<string, unknown>) => void
+}>): void {
+  // 顺序：名册（异步，等它）→ 预置写盘（同步）→ 起子进程。任何一步抛错都不许起子进程。
+  void (async () => {
+    try {
+      await input.syncNames?.()
+      input.syncPresets()
+      input.log?.('start-host-after-preset-sync', { order: 'preset-then-start' })
+      input.start()
+    } catch (error) {
+      input.log?.('start-host-after-preset-sync-failed', { message: error instanceof Error ? error.message : String(error) })
+    }
+  })()
+}
+
 /** 排一次「首帧后起宿主」。**同步返回**，绝不 await——启动链不许被它拖住。 */
 export function startBypassEmbedHostAfterFirstFrame(input: StartupHostStartInput): void {
   deferUntilAfterFirstFrame({

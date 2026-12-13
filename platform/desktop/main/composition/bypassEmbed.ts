@@ -9,6 +9,7 @@ import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypass
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
 import { createPresetSync, readSharedWritingBlock, startupPresetSync } from '../bypassEmbed/bypassEmbedPresetSync'
 import { ensureAgentPresets } from '../bypassEmbed/bypassEmbedPresets'
+import { startHostAfterPresetSync } from './bypassEmbedStartupStart'
 import type { PresetWriteResult } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
 import { getPlatformLog } from './platformCore'
@@ -96,6 +97,8 @@ export function createBypassEmbedComposition(input: {
   onSettingsCommitted: (listener: () => void) => void
   /** 观潮的网络设置（代理三档与绕过规则）：只读，传给子进程当环境变量。 */
   getNetworkSettings: () => Promise<{ proxyBypassRules: string }>
+  /** 起子进程**之前**按角色表对齐 bot 名册（2026-12-14：改名没同步，宿主按旧名判成员）；异步也要等。 */
+  syncAgentNames?: () => Promise<void>
 }): BypassEmbedComposition {
   const config = resolveBypassEmbedConfig({
     userDataDir: input.userDataDir,
@@ -353,7 +356,8 @@ export function createBypassEmbedComposition(input: {
     // 旧名转发：日报那边已接的是这个，别改调用点。
     resolveDshBriefRuntime: async () => resolveDshRuntime(),
     syncPresets,
-    startHost: () => { void process.start() },
+    // 名册先写完、再拉子进程（2026-12-14 真机：子进程先起、读到旧名册，新名被判「不在宿主里」）。
+    startHost: () => { startHostAfterPresetSync({ syncPresets, ...(input.syncAgentNames === undefined ? {} : { syncNames: input.syncAgentNames }), start: () => { void process.start() }, log: (event, fields) => { getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {}) } }) },
     register: (ipcMain) => {
       void themeSync.sync()
       input.onSettingsCommitted(() => {
@@ -402,6 +406,8 @@ type BypassEmbedCompositionDeps = {
   getNetworkSettings: () => Promise<{ proxyBypassRules: string }>
   /** 读者设置时区（改名标签用它，与界面同一口径）。 */
   getTimeZone: () => string
+  /** 起子进程前按角色表对齐 bot 名册（2026-12-14：改名没同步，宿主按旧名判成员）。 */
+  syncAgentNames?: () => Promise<void>
 }
 
 let compositionInstance: BypassEmbedComposition | null = null

@@ -91,11 +91,14 @@ const fakeRooms = (
   let polls = 0
   const posts: string[] = []
   const created: string[] = []
+  /** 建群时真正递上去的成员 id（2026-12-14：认 id 不认显示名，改名不再挡建群）。 */
+  const createdMembers: string[][] = []
   const notices: string[] = []
   const list = texts ?? DEFAULT_STEP_TEXTS
   const client: HostRoomClient = {
     createRoom: async (input) => {
       created.push(input.name)
+      createdMembers.push([...input.members])
       // 建群被拒（2026-12-13 真机：同名群）——宿主原话原样带回来。
       return extra?.createReason === undefined
         ? { ok: true, value: { roomId: 'room-1', name: input.name } }
@@ -127,7 +130,7 @@ const fakeRooms = (
       return { ok: true, value: [{ callId: 'c1', replies, speaking: [] }] }
     }
   }
-  return { client, posts, created, notices }
+  return { client, posts, created, createdMembers, notices }
 }
 
 afterEach(() => { forgetGroupTaskRoomsForTest() })
@@ -226,6 +229,8 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect((fieldsAt(5)['outline'] as Record<string, string>)['判断']).toContain('还不到卖的时候')
     expect(fieldsAt(8)['verdict']).toBe('发')
     expect(steps[8]!.submissions).toMatchObject([{ via: 'group' }])
+    // 成员递的是稳定 agentId（改名不影响建群校验），不是显示名。
+    expect(rooms.createdMembers[0]).toEqual(expect.arrayContaining(['publish-material-canglin', 'zodiac-snake']))
     // 三只写手全在群里（C 方案），成员表是 5 个；交接写的是真名，不是占位。
     expect(parsed.members).toHaveLength(3)
     expect(String(parsed.handover)).toContain('→')
