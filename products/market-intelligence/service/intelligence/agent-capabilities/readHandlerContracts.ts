@@ -6,7 +6,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import type { CapabilityDomain } from './capabilityTypes'
 import type { PriceCandlesAccess } from '../market-candles/priceCandlesAccess'
 import type { CrossAssetOps, MacroCalendarOps } from './operationFacades'
-import type { NewsMaterials } from '../store/newsMaterialStore'
+import type { NewsMaterialReadResult } from '../store/newsMaterialReadAccess'
 
 export type ReadHandlerDeps = {
   /** 按需取一段 K 线：唯一实现，handler 不自己拼请求。装配处必给；测试里的其他 handler 可不给。 */
@@ -21,9 +21,10 @@ export type ReadHandlerDeps = {
   policyPath?: { read: (input: { asOf: string }) => unknown | undefined }
   /**
    * 新闻素材读口（2026-12-13）：**现取现用**——评分库会重建换实例，不缓存 store 本身。
-   * 没接线就是 undefined，工具如实回「没有这条素材」。
+   * 三态：materials / empty / unreadable；工具据此分别说「取到」「没有这条素材」「读不到素材库」。
+   * 不注入时 handler 走懒加载兜底（按数据目录自己开库）。
    */
-  newsMaterials?: (itemId: string) => NewsMaterials | undefined
+  newsMaterials?: (itemId: string) => NewsMaterialReadResult
 }
 
 export const DOMAIN_ORDER: readonly CapabilityDomain[] = [
@@ -52,7 +53,7 @@ export type NewsSentimentInput = {
   limit?: number
 }
 export type NewsSentimentItemInput = { itemId: string; asOf: string }
-export type NewsMaterialInput = { itemId: string }
+export type NewsMaterialInput = { itemId?: string; title?: string; publishedAt?: string }
 export type CrossAssetInput = { range: '1h' | '24h' | '7d'; asOf?: string }
 export type DescribeCapabilitiesInput = {
   domain?: 'all' | CapabilityDomain

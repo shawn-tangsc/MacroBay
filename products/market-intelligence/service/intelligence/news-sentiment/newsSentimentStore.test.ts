@@ -853,3 +853,59 @@ describe('v16/v17 · scoring_json 与 strength 可空（迁移跑过线上库后
   })
 
 })
+
+describe('findItemIdByTitle：无 id 取素材的定位规则（2026-12-13 用户与 Chief 定）', () => {
+  const TITLE = 'U.S. $10.8 Trillion Retirement Market May Open to Crypto'
+  const TITLE_ZH = '美国10.8万亿美元退休市场或于2027年2月新规生效后开放加密货币投资'
+  const AT = '2026-12-13T14:20:06.000Z'
+
+  it('原题或中文译文完全相等、发布时间 ±60 秒内：命中那一条', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({ itemId: 'item-en', title: TITLE, publishedAt: AT }))
+    store.upsertSentiment(sentiment({ itemId: 'item-zh', title: 'English original', titleZh: TITLE_ZH, publishedAt: AT }))
+
+    expect(store.findItemIdByTitle({ title: TITLE, publishedAt: AT })).toBe('item-en')
+    expect(store.findItemIdByTitle({ title: TITLE_ZH, publishedAt: AT })).toBe('item-zh')
+    // 边界内：+59 秒仍算同一条。
+    expect(store.findItemIdByTitle({ title: TITLE, publishedAt: '2026-12-13T14:21:05.000Z' })).toBe('item-en')
+  })
+
+  it('超出 ±60 秒：不命中（不拿「最近一条」顶替）', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({ itemId: 'item-en', title: TITLE, publishedAt: AT }))
+
+    expect(store.findItemIdByTitle({ title: TITLE, publishedAt: '2026-12-13T14:22:00.000Z' })).toBeUndefined()
+    expect(store.findItemIdByTitle({ title: TITLE, publishedAt: '2026-12-13T14:18:00.000Z' })).toBeUndefined()
+  })
+
+  it('标题只做去空白后的完全相等：前缀/近似标题都不命中', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({ itemId: 'item-en', title: TITLE, publishedAt: AT }))
+
+    // 入参首尾空白会被去掉，去完相等就算同一条。
+    expect(store.findItemIdByTitle({ title: `  ${TITLE} `, publishedAt: AT })).toBe('item-en')
+    expect(store.findItemIdByTitle({ title: 'U.S. $10.8 Trillion Retirement Market', publishedAt: AT })).toBeUndefined()
+  })
+
+  it('同题同时刻命中两条：分不清是哪一条，返回 undefined 而不是挑一条', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({ itemId: 'item-a', title: TITLE, publishedAt: AT }))
+    store.upsertSentiment(sentiment({ itemId: 'item-b', title: TITLE, publishedAt: AT }))
+
+    expect(store.findItemIdByTitle({ title: TITLE, publishedAt: AT })).toBeUndefined()
+  })
+
+  it('同一条重复评分（多行同一 item）：仍定位到那一条', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({ itemId: 'item-a', title: TITLE, publishedAt: AT, scoredAt: '2026-12-13T14:21:00.000Z' }))
+    store.upsertSentiment(sentiment({ itemId: 'item-a', title: TITLE, publishedAt: AT, scoredAt: '2026-12-13T14:22:00.000Z' }))
+
+    expect(store.findItemIdByTitle({ title: TITLE, publishedAt: AT })).toBe('item-a')
+  })
+
+  it('入参不全：标题空或发布时间不可解析，直接 undefined', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    expect(store.findItemIdByTitle({ title: '  ', publishedAt: AT })).toBeUndefined()
+    expect(store.findItemIdByTitle({ title: TITLE, publishedAt: 'not-a-time' })).toBeUndefined()
+  })
+})

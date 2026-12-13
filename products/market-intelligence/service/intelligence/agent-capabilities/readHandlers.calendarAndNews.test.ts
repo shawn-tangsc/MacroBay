@@ -354,7 +354,7 @@ describe('get_news_material：新闻判读素材（2026-12-13 用户：巳蛇直
   }
 
   it('有素材：单值/多值/数字/布尔各自归位，多值仍是数组，不带内部标识', async () => {
-    const out = await handleGetNewsMaterial({ itemId: 'item-1' }, { ...deps, newsMaterials: () => materials } as never) as Record<string, unknown>
+    const out = await handleGetNewsMaterial({ itemId: 'item-1' }, { ...deps, newsMaterials: () => ({ kind: 'materials', materials }) } as never) as Record<string, unknown>
     expect(out.state).toBe('available')
     expect(out.itemId).toBe('item-1')
     expect(out.judgedAt).toBe('2026-12-13T01:00:00.000Z')
@@ -373,15 +373,47 @@ describe('get_news_material：新闻判读素材（2026-12-13 用户：巳蛇直
   })
 
   it('没有这条素材：state=unavailable + 明确一句，不返回空对象、不猜、不回落', async () => {
-    const out = await handleGetNewsMaterial({ itemId: 'item-missing' }, { ...deps, newsMaterials: () => undefined } as never) as Record<string, unknown>
+    const out = await handleGetNewsMaterial({ itemId: 'item-missing' }, { ...deps, newsMaterials: () => ({ kind: 'empty' }) } as never) as Record<string, unknown>
     expect(out.state).toBe('unavailable')
+    expect(out.reason).toBe('material-not-found')
     expect(out.message).toBe('没有这条素材')
     expect(out.material).toBeUndefined()
   })
 
-  it('没传 itemId：同样回「没有这条素材」', async () => {
-    const out = await handleGetNewsMaterial({}, { newsMaterials: () => materials } as never) as Record<string, unknown>
+  it('素材库读不到：说「读不到素材库」而**不是**「没有这条素材」', async () => {
+    const out = await handleGetNewsMaterial({ itemId: 'item-1' }, { ...deps, newsMaterials: () => ({ kind: 'unreadable', reason: 'disk I/O error' }) } as never) as Record<string, unknown>
     expect(out.state).toBe('unavailable')
-    expect(out.message).toBe('没有这条素材')
+    expect(out.reason).toBe('material-unreadable')
+    expect(out.message).toBe('读不到素材库：disk I/O error')
+    expect(out.message).not.toBe('没有这条素材')
+  })
+
+  it('无 id 命中：按标题+发布时间定位到同一条，取到的是那条的素材', async () => {
+    injectModule({ newsSentiment: { store: { findItemIdByTitle: vi.fn(() => 'item-9') } } } as never)
+    const out = await handleGetNewsMaterial(
+      { title: 'U.S. $10.8 Trillion Retirement Market May Open to Crypto', publishedAt: '2026-12-13T14:20:06.000Z' },
+      { ...deps, newsMaterials: () => ({ kind: 'materials', materials }) } as never
+    ) as Record<string, unknown>
+    expect(out.state).toBe('available')
+    expect(out.itemId).toBe('item-9')
+  })
+
+  it('无 id 找不到：明确回「找不到这条素材」，绝不回落别的新闻', async () => {
+    injectModule({ newsSentiment: { store: { findItemIdByTitle: vi.fn(() => undefined) } } } as never)
+    const out = await handleGetNewsMaterial(
+      { title: '一条不存在的标题', publishedAt: '2026-12-13T14:20:06.000Z' },
+      { ...deps, newsMaterials: () => ({ kind: 'materials', materials }) } as never
+    ) as Record<string, unknown>
+    expect(out.state).toBe('unavailable')
+    expect(out.reason).toBe('item-not-found')
+    expect(out.message).toBe('找不到这条素材')
+    expect(out.material).toBeUndefined()
+  })
+
+  it('既没 itemId 也没标题+发布时间：说清该怎么调，不是「没有」', async () => {
+    const out = await handleGetNewsMaterial({}, { newsMaterials: () => ({ kind: 'materials', materials }) } as never) as Record<string, unknown>
+    expect(out.state).toBe('unavailable')
+    expect(out.reason).toBe('input-required')
+    expect(out.message).toBe('请给出 itemId，或标题加发布时间')
   })
 })
