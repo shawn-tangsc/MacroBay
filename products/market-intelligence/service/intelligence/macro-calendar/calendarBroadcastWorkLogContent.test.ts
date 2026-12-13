@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
 import {
   CALENDAR_BROADCAST_AWAITING, CALENDAR_BROADCAST_CONSENSUS_MISSING, CALENDAR_BROADCAST_WORK_LOG_TRIGGER,
-  calendarBroadcastWorkLogContentOf
+  calendarBroadcastWorkLogContentOf, calendarBroadcastWorkLogContentOfRecordedRow
 } from './calendarBroadcastWorkLogContent'
 
 /**
@@ -93,6 +93,44 @@ describe('不适用预期的对象（规则日程 / 日期型）', () => {
       String((content.titleParams as Record<string, unknown>)[name] ?? ''))
     expect(rendered).toBe('丑牛 · 日历播报 · 期权到期')
     expect(rendered).not.toContain('event-not-located')
+  })
+})
+
+/**
+ * **日型播报那一行**（Chief 2026-12-13 拍）：`daytype` 说的是**发生日**，不是发布日。
+ * ① 摘要用这一行自己的那句话（`明天（12-14）：期权到期`）——定位不到事件时推不出「预期 X」，
+ *    但殿里要看得出「当时到底说了什么」；
+ * ② 不写 `releasedOn`：期权到期的 12-14 是到期那天，写成「12-14 发布」是把发布概念套在规则日程上。
+ * 四档发布播报一个字不改。
+ */
+describe('日型播报（daytype）：摘要用它自己那句，不写发布日', () => {
+  const dayTypeRow = {
+    items: ['期权到期'], scheduledAt: '2026-12-14T00:00:00.000Z', objectNames: ['期权到期'],
+    slot: 'daytype', summary: '明天（12-14）：期权到期'
+  }
+
+  it('摘要 = 这一行 summary 原文（定位不到时不推预期句）', () => {
+    const content = calendarBroadcastWorkLogContentOfRecordedRow(dayTypeRow)
+    expect(content.payload.summary).toBe('明天（12-14）：期权到期')
+    expect(content.payload.situation).toBe('event-not-located')
+    expect(JSON.stringify(content)).not.toContain('预期')
+  })
+
+  it('不写 releasedOn：整行内容里不出现「发布」', () => {
+    const content = calendarBroadcastWorkLogContentOfRecordedRow(dayTypeRow)
+    expect(content.titleParams).not.toHaveProperty('releasedOn')
+    expect(JSON.stringify(content)).not.toContain('发布')
+  })
+
+  it('四档发布播报一个字不改：有 eventKey → 推导摘要 + releasedOn', () => {
+    const content = calendarBroadcastWorkLogContentOfRecordedRow({
+      items: ['美国 CPI 年率'], scheduledAt: '2026-12-10T13:30:00.000Z',
+      itemKeys: ['529d6d7d-29a6-4a42-bceb-fea769d63fca'], objectNames: ['CPI 年率'], slot: '24h',
+      summary: '美国 CPI 年率', workLogFacts: { items: [{ periodKey: '2026-11', consensus: '3.7%' }] }
+    })
+    expect(content.payload.summary).toBe(`预期 3.7% · ${CALENDAR_BROADCAST_AWAITING}`)
+    expect(content.titleParams.releasedOn).toBe('12-10 发布')
+    expect(content.payload).not.toHaveProperty('situation')
   })
 })
 

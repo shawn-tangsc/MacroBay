@@ -72,6 +72,16 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
   /** 机构预期（展示串）；取不到就不传。单条用；多条批请用 `itemFacts`。 */
   consensus?: string
   /**
+   * **这一行播报自己说的那句摘要**（日型播报：`明天（12-14）：期权到期`）。
+   * 只在**定位不到事件**时用它：那时我们推不出「预期 X」，但读者要看得出「当时到底说了什么」。
+   */
+  ownSummary?: string
+  /**
+   * **日型档**（`daytype`）：说的是**发生日**，不是发布日——`期权到期` 的 12-14 是到期那天。
+   * 这一档不写 `releasedOn`；日期由摘要那句承担。
+   */
+  dayType?: boolean
+  /**
    * **逐条**的期次与预期（与 `objects` 同序）：同一批里期次、预期可以逐条不同
    * （2026-12-15 那批：四条 2026-11 预期 5.0/0.2/5.8/-0.1，六条 2026-12 没有预期）。
    * 给了它就**只认它**，不再拿单值 `periodKey/consensus` 铺满整批。
@@ -80,7 +90,8 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
 }>): CalendarBroadcastWorkLogContent {
   const located = typeof input.eventKey === 'string' && input.eventKey.trim() !== ''
   const object = objectDisplayOf(input.objects, input.eventName)
-  const releasedOn = releaseDayDisplayOf(input.scheduledAt)
+  // 日型说的是发生日：写成「12-14 发布」等于把发布概念套在规则日程上（与「机构预期」同一类错）。
+  const releasedOn = input.dayType === true ? undefined : releaseDayDisplayOf(input.scheduledAt)
   /**
    * 逐条事实优先：给了 `itemFacts` 就**只认它**——同一批里期次与预期逐条不同
    * （2026-12-15 那批九条：四条 2026-11、六条 2026-12；预期 5.0/0.2/5.8/-0.1 各不相同）。
@@ -94,7 +105,12 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
   const periods = periodDisplayListOf(facts, input.periodKey)
   const consensus = sharedConsensusOf(facts, input.consensus)
   const itemCount = input.itemFacts === undefined ? undefined : input.itemFacts.length
-  const summary = summaryOf(consensus, itemCount, located)
+  /**
+   * 定位不到时**用这一行自己的摘要原文**（Chief 2026-12-13）：推不出「预期 X」，但殿里要看得出
+   * 「当时到底说了什么」；和对象格重复一次可以接受。有 `eventKey` 的发布播报走原来的推导。
+   */
+  const own = input.ownSummary === undefined ? '' : input.ownSummary.trim()
+  const summary = located ? summaryOf(consensus, itemCount, true) : (own === '' ? undefined : own)
   return Object.freeze({
     titleParams: Object.freeze({
       trigger: CALENDAR_BROADCAST_WORK_LOG_TRIGGER,
@@ -202,6 +218,10 @@ function releaseDayDisplayOf(scheduledAt: string | undefined): string | undefine
 export function calendarBroadcastWorkLogContentOfRecordedRow(row: Readonly<{
   items: readonly string[]
   scheduledAt: string
+  /** 档位：`daytype` 说的是发生日，不写 `releasedOn`。 */
+  slot?: string
+  /** 这一行播报自己那句摘要（日型是「明天（12-14）：…」）：定位不到事件时殿上就用它。 */
+  summary?: string
   itemKeys?: readonly string[]
   /** 纯指标名（不带国家）：殿上 `object` 只取它；没有这个字段的老调用点才退回 `items`。 */
   objectNames?: readonly string[]
@@ -215,6 +235,8 @@ export function calendarBroadcastWorkLogContentOfRecordedRow(row: Readonly<{
   const objectNames = row.objectNames
   return calendarBroadcastWorkLogContentOf({
     ...(row.itemKeys?.[0] === undefined ? {} : { eventKey: row.itemKeys[0] }),
+    ...(row.slot === 'daytype' ? { dayType: true } : {}),
+    ...(row.summary === undefined || row.summary.trim() === '' ? {} : { ownSummary: row.summary }),
     ...(objectNames === undefined || objectNames.length === 0 ? {} : { objects: objectNames }),
     ...(row.workLogFacts?.items === undefined ? {} : { itemFacts: row.workLogFacts.items }),
     ...(row.workLogFacts?.items !== undefined || row.workLogFacts?.periodKey === undefined
