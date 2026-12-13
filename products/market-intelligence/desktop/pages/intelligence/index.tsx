@@ -9,6 +9,7 @@ import { macroEconomicCalendarClient, marketCalendarClient } from '../../feature
 import { intelligenceSentimentOptionsCardClient } from '../../shared/ipc/intelligenceSentimentOptionsCardClient'
 import { intelligenceFundingRateHistoryClient, intelligenceOpenInterestClient } from '../../features/industry/positioning'
 import { collectCapitalConditionsSources, intelligenceCapitalConditionsClient } from '../../features/industry/capital-conditions'
+import { intelligenceMacroSeriesReadingsClient } from '../../shared/ipc/intelligenceMacroSeriesReadingsClient'
 import { AgentPortal } from './AgentPortal'
 import { useCryptoActivation } from './useCryptoActivation'
 import { marketIntelligenceAgents } from './agentPortalModel'
@@ -48,6 +49,8 @@ const crossAssetClient = createCrossAssetObservationClient()
 const readCalendarCardReaction = createCalendarCardReactionReader(crossAssetClient.query)
 const macroMarketClient = createMacroMarketSnapshotClient()
 const macroRatesClient = createMacroRatesSnapshotClient()
+// 卡底「外部资金条件」的四条日频序列（用户 2026-12-13 方案 C）。
+const leadReadingsClient = intelligenceMacroSeriesReadingsClient
 const dashboardFeedStatusClient = createDashboardFeedStatusClient()
 
 /**
@@ -282,6 +285,7 @@ function IntelligencePageBody(): React.ReactElement {
           openInterestClient={intelligenceOpenInterestClient}
           divergenceClient={marketDivergenceClient}
           capitalConditionsClient={intelligenceCapitalConditionsClient}
+          leadReadingsClient={leadReadingsClient}
           collectCapitalConditionsSources={collectCapitalConditionsSources}
           crossAssetClient={crossAssetClient}
           macroMarketClient={macroMarketClient}

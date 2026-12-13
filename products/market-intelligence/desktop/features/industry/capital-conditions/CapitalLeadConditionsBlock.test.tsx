@@ -1,0 +1,79 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
+import { describe, expect, it } from 'vitest'
+
+import type { MacroSeriesReadingsResultDto } from '../../../../contracts/macro/macroSeriesReadingsContracts'
+import { CapitalLeadConditionsBlock } from './CapitalLeadConditionsBlock'
+import { capitalLeadGroupsOf } from './capitalLeadReadings'
+
+/**
+ * 卡底「外部资金条件」的渲染判据（用户 2026-12-13 选定方案 C）。
+ *
+ * 四件事各一条，删掉任何一条都会让一种「静默改坏」通过：
+ * 1. 两组都画（信用利差 / 美元供给）；
+ * 2. 三种「没有」各有各的词：未接入 / 没读到 / 没有读数；
+ * 3. 没有分析输出时**整行不出现**（不是空行、不是「暂无」）；
+ * 4. 只有一天数据时「较上次」与折线都不出现。
+ */
+const available = (readings: readonly Readonly<{ date: string; value: number }>[]): MacroSeriesReadingsResultDto =>
+  Object.freeze({ state: 'available', series: 'x', readings: Object.freeze(readings.map((reading) => Object.freeze(reading))) })
+
+function render(groups: ReturnType<typeof capitalLeadGroupsOf>, story?: string): string {
+  return renderToStaticMarkup(createElement(ShellLanguageProvider, {
+    language: 'zh-CN',
+    children: createElement(CapitalLeadConditionsBlock, {
+      groups,
+      ...(story === undefined ? {} : { story })
+    })
+  }))
+}
+
+const HY = available([{ date: '2026-12-09', value: 3.65 }, { date: '2026-12-10', value: 3.76 }])
+const IG = available([{ date: '2026-12-09', value: 0.95 }, { date: '2026-12-10', value: 0.97 }])
+const RRP = available([{ date: '2026-12-10', value: 0.401 }, { date: '2026-12-11', value: 0.376 }])
+
+describe('外部资金条件：渲染判据', () => {
+  it('两组都画：信用利差（HY/IG）与美元供给（逆回购），值带单位与观测日', () => {
+    const html = render(capitalLeadGroupsOf({ 'credit-spread-hy': HY, 'credit-spread-ig': IG, 'reverse-repo': RRP }))
+    expect(html).toContain('外部资金条件')
+    expect(html).toContain('钱贵不贵')
+    expect(html).toContain('钱松不松')
+    expect(html).toContain('信用利差 HY')
+    expect(html).toContain('3.76%')
+    expect(html).toContain('$376M')
+    expect(html).toContain('截至 12-10')
+    // 两图：信用利差一条折线（HY/IG 共用一张图），逆回购一张。
+    expect((html.match(/lead-chart-svg/g) ?? []).length).toBe(2)
+  })
+
+  it('三种「没有」各有各的词：未接入 / 没读到 / 没有读数，都不写成 0', () => {
+    const html = render(capitalLeadGroupsOf({
+      'credit-spread-hy': HY,
+      'credit-spread-ig': { state: 'unavailable', series: 'credit-spread-ig', reasonCode: 'read-failed' },
+      'reverse-repo': { state: 'unavailable', series: 'reverse-repo', reasonCode: 'no-readings' }
+    }))
+    expect(html).toContain('没读到')
+    expect(html).toContain('没有读数')
+    expect(html).toContain('未接入')
+    expect(html).not.toMatch(/>\s*0%\s*</)
+  })
+
+  it('没有分析输出时，那一行整行不出现（不占位、不写「暂无」）', () => {
+    const withoutStory = render(capitalLeadGroupsOf({ 'credit-spread-hy': HY }))
+    expect(withoutStory).not.toContain('lead-story')
+    const withStory = render(capitalLeadGroupsOf({ 'credit-spread-hy': HY }), '信用利差仍在低位，美元融资暂时不紧。')
+    expect(withStory).toContain('信用利差仍在低位')
+  })
+
+  it('只有一天数据：不画折线，「较上次」整列撤掉', () => {
+    const html = render(capitalLeadGroupsOf({
+      'credit-spread-hy': available([{ date: '2026-12-10', value: 3.76 }]),
+      'reverse-repo': available([{ date: '2026-12-11', value: 0.376 }])
+    }))
+    expect(html).not.toContain('lead-chart-svg')
+    expect(html).not.toContain('较上次')
+    expect(html).toContain('3.76%')
+  })
+})

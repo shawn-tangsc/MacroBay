@@ -17,6 +17,12 @@ import type { WorkLogStore } from '../../store/workLogStore'
 import { wireInterpretationBodyReader } from '../../store/workLogInterpretationBody'
 import { wireAnalysisBodyReader } from '../../store/workLogAnalysisBody'
 import type { AnalysisBodyReader } from '../../analysis/analysisBodyRead'
+import { createMacroSeriesReadingsQuery } from '../../macro-rates/macroSeriesReadingsQuery'
+import {
+  isMacroSeriesReadingsInput,
+  macroSeriesReadingsPublicPolicy,
+  type MacroSeriesReadingsResultDto
+} from '../../../../contracts/macro/macroSeriesReadingsContracts'
 import { registerWorkLogIpc } from '../../ipc/registerWorkLogIpc'
 import { registerOxDivisionIpc } from '../../ipc/registerOxDivisionIpc'
 import type { OxDivisionMemberStore } from '../../macro-calendar/oxDivisionMemberStore'
@@ -49,7 +55,9 @@ export function registerMacroMarketIpc(
     /** 解读表所在的库（日历库）：殿行展开正文要跨库读。 */
     interpretationCalendarDatabase?: Parameters<typeof wireInterpretationBodyReader>[1]
     /** 分析库读口（`getSummaryForRun` + `getRun`）：殿详情展开「这次分析写了什么」。 */
-    analysisReader?: AnalysisBodyReader }> = {}
+    analysisReader?: AnalysisBodyReader
+    /** 日频读数（信用利差 / 逆回购 / 日元）：资金面卡「外部资金条件」那一块读它。 */
+    macroSeriesStore?: Pick<import('../../macro-market/macroMarketStore').MacroMarketStore, 'recent'> }> = {}
 ): void {
   register(productId, macroMarketSnapshotPublicPolicy.method, async payload => {
     try {
@@ -81,6 +89,23 @@ export function registerMacroMarketIpc(
       readOnly.analysisReader)
   }
   if (readOnly.oxDivision !== undefined) registerOxDivisionIpc(register, readOnly.oxDivision)
+  /**
+   * 日频读数的只读口（用户 2026-12-13）：资金面卡的「外部资金条件」按序列取最近 N 条。
+   * 三态原样返回（available / no-readings / read-failed），不在这里把「没有」写成空数组。
+   */
+  if (readOnly.macroSeriesStore !== undefined) {
+    const readings = createMacroSeriesReadingsQuery({ store: readOnly.macroSeriesStore })
+    register(productId, macroSeriesReadingsPublicPolicy.method, async payload => {
+      try {
+        if (!isMacroSeriesReadingsInput(payload)) {
+          return { state: 'unavailable', series: '', reasonCode: 'invalid-input' } as const
+        }
+        return readings.recent(payload)
+      } catch {
+        return { state: 'unavailable', series: '', reasonCode: 'read-failed' } as const
+      }
+    })
+  }
 }
 
 function unavailable(): MacroMarketSnapshotView {

@@ -13,6 +13,8 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { STATE_VIEW_ACTION_KEYS, StateView, useStateViewText } from '@platform/ui/components/state'
 import { CapitalFlowChart } from './CapitalFlowChart'
+import { CapitalLeadConditionsBlock } from './CapitalLeadConditionsBlock'
+import type { CapitalLeadGroups } from './capitalLeadReadings'
 import { CapitalFlowDialog } from './CapitalFlowDialog'
 import { CapitalFlowLegend } from './CapitalFlowLegend'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
@@ -147,9 +149,13 @@ export type DashboardCapitalCellAvailability = Readonly<{
   etf?: DashboardCapitalCellOff
 }>
 
-export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = false, refreshFailed = false, cellAvailability }: Readonly<{
+export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = false, refreshFailed = false, cellAvailability, leadGroups, leadStory }: Readonly<{
   state: DashboardCapitalConditionsState
   text: Text
+  /** 卡底「外部资金条件」：四条日频读数（用户 2026-12-13 方案 C）。缺席时这一块不画。 */
+  leadGroups?: CapitalLeadGroups
+  /** 分析输出里那句「钱紧/钱松」：字段有就画，没有整行不出现。 */
+  leadStory?: string
   /** Re-collect when the host can, otherwise re-read the stored snapshot. Always a real action. */
   onRefresh: () => void
   refreshing?: boolean
@@ -301,6 +307,8 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
       <EtfFlowBody view={flow} text={text} chip={chip} onOpenDaily={() => setDailyOpen(true)} />
     </div>
     {flow.kind === 'available' ? <CapitalFlowDialog open={dailyOpen} onClose={() => setDailyOpen(false)} rows={flow.rows} text={text} resolveText={dataText} /> : null}
+    {/* 用户 2026-12-13：方案 C 的「外部资金条件」放卡底通栏。数据缺席时整块不画。 */}
+    {leadGroups === undefined ? null : <CapitalLeadConditionsBlock groups={leadGroups} {...(leadStory === undefined ? {} : { story: leadStory })} />}
     {/* 面板级「重新采集失败」：提示条只报事、不带动作——上面那一行里的那颗就是同一个 `onRefresh`。 */}
     {refreshFailed ? <InlineNotice tone="danger">{text.refreshFailed}</InlineNotice> : null}
   </section>
