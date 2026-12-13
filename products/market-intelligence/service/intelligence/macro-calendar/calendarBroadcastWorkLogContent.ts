@@ -9,7 +9,8 @@
  * 3. **播报行是发布前的快照**：摘要只写「预期 X · 待公布」，**不许出现实际值、偏离、方向词**。
  *    实际值与方向属于 W8 解读行；历史播报行不许回填。
  * 4. 三处「没有」不互相顶替：事件名取不到 → 不给 `object`（渲染侧落既有的 `objectMissing` 键）；
- *    整条定位不到 → `eventLocated: false`；有事件但这次没内容 → 摘要就是不出现。
+ *    整条定位不到 → `payload.situation = 'event-not-located'`（内部情况码，不进参数槽、不渲染），
+ *    且**不写预期那句**（规则日程没有「机构预期」）；有事件但这次没内容 → 摘要就是不出现。
  * 5. **`object` 只放指标名**（用户 2026-12-11）：国家是这一批的属性（`countryCode`），不进这一格；
  *    同刻多件事 ≤3 条写 `A + B + C`，超过写 `A 等 N 条`（N = 本批实际条数，不是截断后的条数）。
  */
@@ -28,15 +29,21 @@ export type CalendarBroadcastWorkLogContent = Readonly<{
     periods?: string
     /** `12-10 发布`；发布日与被播报的期次是两个事实。 */
     releasedOn?: string
-    /**
-     * 事件整条定位不到（身份解不出）：与「事件名未提供」是两件事。
-     * 存的是**情况码**（渲染侧据此选那句文案），不是布尔——参数只放字符串与数字。
-     */
-    situation?: 'event-not-located'
   }>
   payload: Readonly<{
-    /** 发布前快照：`预期 3.7% · 待公布`；预期取不到就是 `机构预期未取到`。 */
+    /**
+     * 发布前快照：`预期 3.7% · 待公布`；预期取不到就是 `机构预期未取到`。
+     * **不适用预期的对象整句不出现**（规则日程/日期型：它没有「机构预期」这回事）。
+     */
     summary?: string
+    /**
+     * 事件整条定位不到（身份解不出）：与「事件名未提供」是两件事。
+     *
+     * **不放 `titleParams`**（2026-12-13）：那里是模板槽位，只放会印出来的词；模板没有
+     * `{situation}` 槽，塞进去等于把内部情况码当成读者可见的参数。这里也**不渲染**——
+     * 它留在这条记录自己的结构里，供事后回答「这行为什么没有期次/没有预期」。
+     */
+    situation?: 'event-not-located'
   }>
 }>
 
@@ -87,6 +94,7 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
   const periods = periodDisplayListOf(facts, input.periodKey)
   const consensus = sharedConsensusOf(facts, input.consensus)
   const itemCount = input.itemFacts === undefined ? undefined : input.itemFacts.length
+  const summary = summaryOf(consensus, itemCount, located)
   return Object.freeze({
     titleParams: Object.freeze({
       trigger: CALENDAR_BROADCAST_WORK_LOG_TRIGGER,
@@ -94,15 +102,18 @@ export function calendarBroadcastWorkLogContentOf(input: Readonly<{
       // 期次全同才写单值；不同就写多值（两个期次都必须上屏，不许挑一个代表整批）。
       ...(periods.length === 1 ? { period: periods[0] } : {}),
       ...(periods.length > 1 ? { periods: periods.join(' / ') } : {}),
-      ...(releasedOn === undefined ? {} : { releasedOn }),
-      ...(located ? {} : { situation: 'event-not-located' as const })
+      ...(releasedOn === undefined ? {} : { releasedOn })
     }),
     payload: Object.freeze({
       /**
        * 快照句：**批内每条都有预期且完全相同**才写「预期 X」；否则只写条数与「待公布」——
        * 否则读者看到「预期 5.0%」会以为整批都是 5.0%。仍然没有实际值、偏离、方向词。
+       *
+       * `located` 决定这句话**该不该存在**：定位不到的事件（期权到期这类规则日程、日期型、
+       * 没有国家/指标码）从来没有「机构预期」这个概念，写「未取到」等于说我们查过了没查到。
        */
-      summary: summaryOf(consensus, itemCount)
+      ...(summary === undefined ? {} : { summary }),
+      ...(located ? {} : { situation: 'event-not-located' as const })
     })
   })
 }
@@ -140,8 +151,17 @@ function sharedConsensusOf(
   return distinct.size === 1 ? values[0] : undefined
 }
 
-/** 摘要只有两句可能：全批同一个预期，或「本批 N 条 · 待公布」。 */
-function summaryOf(consensus: string | undefined, itemCount: number | undefined): string {
+/**
+ * 摘要只有两句可能：全批同一个预期，或「本批 N 条 · 待公布」。
+ *
+ * `consensusApplicable === false`（事件定位不到＝规则日程/日期型）时**整句不出现**：
+ * 这时的两句都在讲「预期 / 待公布」，而这个对象两样都不适用——说「未取到」是把不适用写成
+ * 我们查过。条数本身在对象格已经写着（`A 等 N 条`），不需要再用一句错的话补。
+ */
+function summaryOf(
+  consensus: string | undefined, itemCount: number | undefined, consensusApplicable: boolean
+): string | undefined {
+  if (!consensusApplicable) return undefined
   if (consensus !== undefined) return `预期 ${consensus} · ${CALENDAR_BROADCAST_AWAITING}`
   // 单条且没预期：沿用既有说法（这时说「本批 1 条」很怪，也是老行为）。
   if (itemCount === undefined || itemCount <= 1) return CALENDAR_BROADCAST_CONSENSUS_MISSING

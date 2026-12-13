@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { workLogText } from '../../../desktop/shared/i18n/text/pages/workLog'
 import {
   CALENDAR_BROADCAST_AWAITING, CALENDAR_BROADCAST_CONSENSUS_MISSING, CALENDAR_BROADCAST_WORK_LOG_TRIGGER,
   calendarBroadcastWorkLogContentOf
@@ -42,20 +43,56 @@ describe('播报进殿：对象与摘要', () => {
     for (const word of ['高于', '低于', '偏离']) expect(payload.summary).not.toContain(word)
   })
 
-  it('三处「没有」不互相顶替：事件名缺 → 不给 object；整条定位不到 → eventLocated=false', () => {
+  it('三处「没有」不互相顶替：事件名缺 → 不给 object；整条定位不到 → payload.situation', () => {
     const noName = calendarBroadcastWorkLogContentOf({ ...base, eventName: undefined })
     expect(noName.titleParams).not.toHaveProperty('object')
     // 有事件、只是名字取不到：不是「定位不到」。
-    expect(noName.titleParams).not.toHaveProperty('situation')
+    expect(noName.payload).not.toHaveProperty('situation')
 
     const notLocated = calendarBroadcastWorkLogContentOf({ ...base, eventKey: '' })
-    expect(notLocated.titleParams.situation).toBe('event-not-located')
+    // 情况码是**内部记录**，不进参数槽（模板没有 `{situation}` 槽，塞进去就是读者可见的参数）。
+    expect(notLocated.titleParams).not.toHaveProperty('situation')
+    expect(notLocated.payload.situation).toBe('event-not-located')
   })
 
   it('一条记录一个事件：只产出这一批的那一个对象，摘要只讲这一条', () => {
     const content = calendarBroadcastWorkLogContentOf(base)
     expect(Object.keys(content.titleParams).filter((key) => key === 'object')).toHaveLength(1)
     expect(content.payload.summary).toBe(`预期 3.7% · ${CALENDAR_BROADCAST_AWAITING}`)
+  })
+})
+
+/**
+ * **规则日程没有「机构预期」这回事**（2026-12-13 真库：`期权到期` 那行摘要写着「机构预期未取到」）。
+ *
+ * 定位不到的事件（期权到期这类规则日程：日期型、没有国家/指标码）从来没被问过预期，
+ * 写「未取到」等于说我们查过没查到。要求是**整句不出现**，不是写「不适用」。
+ * 红证：把「定位不到就不出这句」的路由去掉 → 摘要又变成那句，本用例红。
+ */
+describe('不适用预期的对象（规则日程 / 日期型）', () => {
+  const expiry = { objects: ['期权到期'], scheduledAt: '2026-12-14T12:00:00.000Z' }
+
+  it('单条规则日程：摘要整句不出现，整行内容里连「预期」两个字都没有', () => {
+    const content = calendarBroadcastWorkLogContentOf(expiry)
+    expect(content.payload.summary, '不适用就不写，不是写「不适用」').toBeUndefined()
+    expect(JSON.stringify(content), '整行内容都不许出现「预期」').not.toContain('预期')
+    expect(content.payload.situation).toBe('event-not-located')
+  })
+
+  it('多件日期类事项并成一条时同样不写（不是只有单条才不写）', () => {
+    const merged = calendarBroadcastWorkLogContentOf({
+      objects: ['四巫日', '期权到期', '休市'], scheduledAt: '2026-12-14T12:00:00.000Z' })
+    expect(merged.payload.summary).toBeUndefined()
+    expect(JSON.stringify(merged)).not.toContain('预期')
+  })
+
+  it('情况码不进读者可见的标题：按真实模板渲染，标题里没有这个码', () => {
+    const content = calendarBroadcastWorkLogContentOf(expiry)
+    const template = workLogText['zh-CN'].title.ox.calendarBroadcast
+    const rendered = template.replace(/\{(\w+)\}/gu, (_match, name: string) =>
+      String((content.titleParams as Record<string, unknown>)[name] ?? ''))
+    expect(rendered).toBe('丑牛 · 日历播报 · 期权到期')
+    expect(rendered).not.toContain('event-not-located')
   })
 })
 
