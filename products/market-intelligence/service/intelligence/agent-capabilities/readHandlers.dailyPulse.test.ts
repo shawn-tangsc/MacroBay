@@ -136,8 +136,9 @@ describe('handleGetDailyPulse', () => {
 
     const result = (await handleGetDailyPulse({ asOf }, deps)) as Record<string, unknown>
     expect(result.state).toBe('partial')
+    // 逐行具名码（用户 2026-12-13）：笼统的 `query-failed` 不许再出现在工具输出里。
     expect((result.readings as Array<Record<string, unknown>>).find((row) => row.id === 'fear-greed')).toMatchObject({
-      state: 'unavailable', reason: 'query-failed'
+      state: 'unavailable', reason: 'fear-greed-read-failed', source: 'fear-greed-index'
     })
     expect(result.news).toEqual({ state: 'unavailable' })
     expect(result.caveats).toContain('news-unavailable')
