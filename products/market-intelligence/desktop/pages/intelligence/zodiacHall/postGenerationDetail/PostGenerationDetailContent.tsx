@@ -30,6 +30,11 @@ export type PostGenerationPayload = Readonly<{
   seconds?: number
   channel?: string
   delivery?: Readonly<{ state?: string; reason?: string; at?: string }>
+  prep?: Readonly<Record<string, string>>
+  review?: Readonly<{ verdict?: string; reason?: string; rounds?: string }>
+  members?: readonly string[]
+  handover?: string
+  fail?: Readonly<{ code?: string; group?: string; step?: string; last?: string }>
 }>
 
 const PREP_ITEMS: readonly Readonly<{ labelKey: string; name: string }>[] = Object.freeze([
@@ -137,7 +142,6 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
   const delivery = payload.delivery
   const failed = status === 'failed'
   const statusLine = postGenerationStatusOf(payload, status, resolveText)
-  const reviewer = steps.at(-1)
   const groupName = textOf((latest.detailRef as Record<string, unknown>).groupName as string)
   const empty = <p className="post-run__empty">{resolveText(POST_RUN_TEXT.emptyGroup)}</p>
 
@@ -189,7 +193,12 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.prep} metaText={String(PREP_ITEMS.length)} resolveText={resolveText}>
         <div className="post-run__rows">
           {PREP_ITEMS.map((item) => (
-            <Line key={item.name} labelKey={item.labelKey} resolveText={resolveText} value={item.name === '素材' ? textOf(news.title) : undefined} />
+            <Line
+              key={item.name}
+              labelKey={item.labelKey}
+              resolveText={resolveText}
+              value={textOf(payload.prep?.[item.name]) !== '' ? textOf(payload.prep?.[item.name]) : (item.name === '素材' ? textOf(news.title) : undefined)}
+            />
           ))}
         </div>
       </ExpandedGroup>
@@ -197,8 +206,8 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
       {/* ⑤ 产物：稿件（字数）＋审稿意见与改稿轮次（审稿人原文，缺了写未记录）。 */}
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.products} resolveText={resolveText}>
         <div className="post-run__rows">
-          <Line labelKey={POST_RUN_TEXT.products.review} resolveText={resolveText} value={post.body === '' ? '' : `${String(post.body.length)} 字`} />
-          <Line labelKey={POST_RUN_TEXT.products.reviewRound} resolveText={resolveText} value={textOf(reviewer?.data)} />
+          <Line labelKey={POST_RUN_TEXT.products.review} resolveText={resolveText} value={[textOf(payload.review?.verdict), textOf(payload.review?.reason)].filter((part) => part !== '').join(' · ')} />
+          <Line labelKey={POST_RUN_TEXT.products.reviewRound} resolveText={resolveText} value={textOf(payload.review?.rounds)} />
         </div>
       </ExpandedGroup>
 
@@ -206,7 +215,8 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
       <ExpandedGroup titleKey={POST_RUN_TEXT.group.collab} resolveText={resolveText}>
         <div className="post-run__rows">
           <Line labelKey={POST_RUN_TEXT.collab.group} resolveText={resolveText} value={groupName} />
-          <Line labelKey={POST_RUN_TEXT.collab.members} resolveText={resolveText} value={steps.map((step) => textOf(step.actor)).filter((name) => name !== '').join('、')} />
+          <Line labelKey={POST_RUN_TEXT.collab.members} resolveText={resolveText} value={(payload.members ?? []).join('、')} />
+          <Line labelKey={POST_RUN_TEXT.collab.handover} resolveText={resolveText} value={textOf(payload.handover)} />
         </div>
       </ExpandedGroup>
 
@@ -225,10 +235,10 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
       {failed ? (
         <ExpandedGroup titleKey={POST_RUN_TEXT.group.fail} metaText="4" resolveText={resolveText}>
           <div className="post-run__rows">
-            <Line labelKey={POST_RUN_TEXT.fail.code} resolveText={resolveText} value={textOf((payload as Record<string, unknown>).failureCode as string)} />
-            <Line labelKey={POST_RUN_TEXT.fail.group} resolveText={resolveText} value={groupName} />
-            <Line labelKey={POST_RUN_TEXT.fail.step} resolveText={resolveText} value={textOf(payload.detail)} />
-            <Line labelKey={POST_RUN_TEXT.fail.last} resolveText={resolveText} value={textOf(delivery?.reason)} />
+            <Line labelKey={POST_RUN_TEXT.fail.code} resolveText={resolveText} value={textOf(payload.fail?.code)} />
+            <Line labelKey={POST_RUN_TEXT.fail.group} resolveText={resolveText} value={textOf(payload.fail?.group) !== '' ? textOf(payload.fail?.group) : groupName} />
+            <Line labelKey={POST_RUN_TEXT.fail.step} resolveText={resolveText} value={textOf(payload.fail?.step) !== '' ? textOf(payload.fail?.step) : textOf(payload.detail)} />
+            <Line labelKey={POST_RUN_TEXT.fail.last} resolveText={resolveText} value={textOf(payload.fail?.last) !== '' ? textOf(payload.fail?.last) : textOf(delivery?.reason)} />
           </div>
         </ExpandedGroup>
       ) : null}

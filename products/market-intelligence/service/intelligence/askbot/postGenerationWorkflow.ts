@@ -31,6 +31,7 @@ import { allAgentRoles } from '../../../contracts/agentRoles'
 import { workLogActorOf } from '../../../contracts/workLogActors'
 import type { WorkLogStore } from '../store/workLogStore'
 import { readLatestNewsMaterial, type PostGenerationMaterial } from './postGenerationMaterial'
+import { parsePrepOf, parseReviewOf } from '../../../contracts/postGenerationItems'
 import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNotifier'
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
@@ -159,6 +160,16 @@ export function createPostGenerationRunner(input: Readonly<{
       return (deliverable.split('：')[0] ?? '').trim()
     }
 
+    /** 开工前：命中几项写几项；一项没命中就不写 prep（详情画「未记录」）。 */
+    const prepOf = (run: GroupTaskRun): Readonly<Record<string, unknown>> => {
+      const parsed = parsePrepOf(run.steps.find((step) => step.actor === bailin)?.data ?? '')
+      return Object.keys(parsed).length === 0 ? {} : { prep: parsed }
+    }
+    /** 产物：结论只有三种取值；三项都没命中就不写 review。 */
+    const reviewOf = (run: GroupTaskRun): Readonly<Record<string, unknown>> => {
+      const parsed = parseReviewOf(run.steps.find((step) => step.actor === snake)?.data ?? '')
+      return Object.keys(parsed).length === 0 ? {} : { review: parsed }
+    }
     let lastRevision = 0
     const payloadOf = (current: GroupTaskRun, extra: Readonly<Record<string, unknown>> = {}): Readonly<Record<string, unknown>> => ({
       kind: 'post-generation',
@@ -175,6 +186,14 @@ export function createPostGenerationRunner(input: Readonly<{
         data: step.data,
         ms: step.ms
       })),
+      /**
+       * 按项收（2026-12-13 真机「一个都没抓到」）：从**白鳞那一棒**按行首项名解析「开工前」，
+       * 从**巳蛇那一棒**解析「产物」；只按项名匹配，不从整段话里猜。命中不到就不写这个键。
+       */
+      ...prepOf(current),
+      ...reviewOf(current),
+      members: workflow.members.map((member) => member.name),
+      handover: workflow.members.slice(1).map((member, index) => `${workflow.members[index]!.name} → ${member.name}`).join('；'),
       ok: current.ok,
       detail: current.detail,
       seconds: current.seconds,

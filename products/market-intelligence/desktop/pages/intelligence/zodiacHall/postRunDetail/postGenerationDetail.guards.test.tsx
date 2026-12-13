@@ -274,3 +274,32 @@ describe('滚动与默认展开（用户 2026-12-13：不要有滚动条、给�
     if (header !== null && header !== undefined) expect(header.getAttribute('aria-expanded')).toBe('false')
   })
 })
+
+describe('按项收的接线（2026-12-13 真机「一个都没抓到」）', () => {
+  it('payload.prep 12 项 → 开工前 12 项都有值（不只素材）', () => {
+    registerSnakeHallDetailContent()
+    const prep = {
+      素材: '某新闻', 要答的问题: '意味着什么', 受众: '宏观', 传导: 'CPI→利率', 关键读数: '18,050 日元 112 美元',
+      观点: '不改变仓位', 论证: '无可交易标的', 逻辑大纲: '事实→结论', 读者的钱怎么办: '不加仓', 身份: '持仓读者', 心情: '观望', 版面: '单屏'
+    }
+    const text = mount(item({
+      kind: 'post-generation',
+      steps: [{ at: '2026-12-13T10:43:40.000Z', actor: '青鳞 · 快讯', name: '正文', data: '标题\n\n正文。', ms: 1_000 }],
+      prep,
+      ok: true,
+      seconds: 20
+    }))
+    for (const value of Object.values(prep)) expect(text).toContain(value)
+    // 12 项里没有一项是「未记录」以外的空（工项都画了，缺的才是未记录）。
+    const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)
+    const unrec = dialog?.querySelectorAll('.post-run__unrec').length ?? 0
+    expect(unrec).toBeLessThan(12)
+  })
+
+  it('payload.review → 产物写「发 · 理由」与改稿轮次；没写时未记录', () => {
+    registerSnakeHallDetailContent()
+    const ok = mount(item({ kind: 'post-generation', steps: [], review: { verdict: '发', reason: '三点齐', rounds: '2' }, ok: true, seconds: 9 }))
+    expect(ok).toContain('发 · 三点齐')
+    expect(ok).toContain('2')
+  })
+})

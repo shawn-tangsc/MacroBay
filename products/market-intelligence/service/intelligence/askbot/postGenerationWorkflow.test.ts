@@ -55,9 +55,9 @@ const fakeRooms = (repliesAtPoll: number, texts?: readonly [string, string, stri
       ]
       // 「交稿」判据（业务口径）：选题 ≥20 字、稿子 ≥200 字。
       const replies = (texts ?? [
-        '选题判断：值得写。素材有可引原文与时间，能写成一帖。',
+        '素材：某新闻\n要答的问题：对持币的人意味着什么\n受众：宏观交易者\n传导：CPI → 利率 → 美元\n关键读数：18,050 日元\n  112 美元\n观点：不改变仓位\n论证：没有可交易标的\n逻辑大纲：事实→传导→结论\n读者的钱怎么办：不加仓\n身份：持仓读者\n心情：观望\n版面：单屏',
         `快讯稿正文：${'稿'.repeat(220)}`,
-        '审稿结论：发（三点齐：来源、时间、读数都对得上）。'
+        '结论：发\n理由：三点齐：来源、时间、读数都对得上\n改稿轮次：2'
       ])
         .slice(0, count)
         .map((text, index) => ({ ...members[index]!, text }))
@@ -111,6 +111,13 @@ describe('生成帖子：新线走群任务运行时', () => {
     expect(String(final.title_params_json)).toContain('关于〈BTC 算力创新高〉的帖子')
     // 记录里能回查群 id（阶段 1 口径）。
     expect(JSON.parse(String(final.detail_ref_json))).toMatchObject({ roomId: 'room-1', newsItemId: 'news-1' })
+    // 按项收：开工前 12 项、产物三项、成员与交接都有值（不是从原文猜的）。
+    const parsed = JSON.parse(String(final.payload_json)) as Record<string, unknown>
+    expect(Object.keys(parsed.prep as Record<string, string>)).toHaveLength(12)
+    expect((parsed.prep as Record<string, string>)['关键读数']).toContain('112 美元')
+    expect(parsed.review).toMatchObject({ verdict: '发', rounds: '2' })
+    expect(parsed.members).toHaveLength(3)
+    expect(String(parsed.handover)).toContain('→')
     // 推送成功（用例没注入 submitNotification → no-channel）：送达状态必须有值，不许空。
     expect((JSON.parse(String(final.payload_json)) as Record<string, unknown>).delivery).toMatchObject({ state: 'none', reason: 'no-channel' })
   })
