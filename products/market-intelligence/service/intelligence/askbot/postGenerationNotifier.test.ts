@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
-import { POST_GENERATION_EVENT_TYPE_ID, postGenerationNotificationOf, plainPhoneText } from './postGenerationNotifier'
+import { POST_GENERATION_EVENT_TYPE_ID, postBodyOfStep, postGenerationNotificationOf, plainPhoneText } from './postGenerationNotifier'
 
 /**
  * 「生成帖子」推送的守卫（用户与 Chief 2026-12-13，事件签署于 `a0e13c57a`）：
@@ -33,7 +33,12 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
     roomName: '巳蛇 · 生成帖子 · BTC 算力创新高',
     steps: [
       { at: '2026-12-13T02:00:00.000Z', actor: '白鳞 · 选题', data: '**选题判断**：值得写', ms: 1_000 },
-      { at: '2026-12-13T02:01:00.000Z', actor: '青鳞 · 快讯', data: '## 快讯稿\n\n**标题** BTC 算力创新高\n\n---\n\n正文第一段。', ms: 60_000 },
+      {
+        at: '2026-12-13T02:01:00.000Z',
+        actor: '青鳞 · 快讯',
+        data: '已交：青鳞 · 快讯 改好口径的快讯稿，请 巳蛇 · 新闻编辑部 过稿。\n\n【正文】\nBTC 算力创新高\n\n正文第一段。\n\n等到最终值出来，你按结算价认这一刀吗？\n\n【回执】\n爆点：算力新高\n依据：①原文 ②披露\n反证：单点数据\n失效条件：口径改\n身份：BTC 持有者',
+        ms: 60_000
+      },
       { at: '2026-12-13T02:02:00.000Z', actor: '巳蛇 · 新闻编辑部', data: '审稿：发', ms: 60_000 }
     ],
     ok: true,
@@ -58,10 +63,13 @@ describe('生成帖子：推手机', () => {
     // 纯文本：Markdown 标记不出现；稿子正文在。
     expect(body).not.toMatch(/\*\*|^##|^---/m)
     expect(body).toContain('BTC 算力创新高')
-    // 正文 = 稿子（第二棒）＋ 最后一棒（审稿）原文；绝不取第一棒的选题判断（2026-12-13 真机 bug）。
-    expect(body).toBe('快讯稿\n\n标题 BTC 算力创新高\n\n正文第一段。\n\n审稿：发')
-    expect(body).toContain('审稿：发')
-    expect(body).not.toContain('选题判断')
+    // ①：只推帖子本身——稿件标题开头、正文与最后那句问题都在；不带回执外壳、不带「审稿：」。
+    expect(body.startsWith('BTC 算力创新高')).toBe(true)
+    expect(body).toContain('正文第一段。')
+    expect(body).toContain('你按结算价认这一刀吗？')
+    for (const shell of ['回执', '依据：', '反证', '失效条件', '已交：', '审稿：', '选题判断']) {
+      expect(body).not.toContain(shell)
+    }
     // 内部标识不上屏。
     expect(body).not.toContain('news-abc-123')
     expect(JSON.stringify(request.titleParams)).not.toContain('news-abc-123')
@@ -83,5 +91,14 @@ describe('生成帖子：推手机', () => {
 
   it('纯文本清洗：井号标题、加粗、分隔线、引用都被去掉', () => {
     expect(plainPhoneText('## 标题\n**粗**\n---\n> 引用\n`行内`')).toBe('标题\n粗\n引用\n行内')
+  })
+
+  it('无标记的稿：整条原文照推，不截断（宁可多，不许丢）', () => {
+    const whole = '标题\n\n第一段。\n\n第二段。'
+    expect(postBodyOfStep(whole)).toBe(whole)
+  })
+
+  it('只有【正文】没有【回执】：取到末尾', () => {
+    expect(postBodyOfStep('说明一句\n\n【正文】\n标题\n\n正文。')).toBe('标题\n\n正文。')
   })
 })

@@ -34,11 +34,27 @@ export function plainPhoneText(text: string): string {
 }
 
 /**
- * 成功时推**稿子**（第二棒）＋**最后一棒**（审稿）原文：稿子是内容本身，审稿那句让人知道定没定发。
- * 绝不取第一棒（选题判断）——2026-12-13 真机：手机收到的是白鳞那句「我只定标准」。
+ * 从「写手那一棒」的原文里取出**帖子本身**（2026-12-13 用户选①：只推帖子本身）。
+ *
+ * 写手的原文常带工作回执外壳（「已交：青鳞 · 快讯 请审稿…」＋「回执六项：爆点/依据/反证/失效条件/身份」），
+ * 手机要的是干净的一篇帖子。这里**只按结构标记切**（【正文】…【回执】），不判内容：
+ * ```
+ * 有【正文】…【回执】  取中间那段
+ * 只有【正文】         取到末尾
+ * 没有标记             整条原文当稿子（宁可多，不许丢）
+ * ```
  */
-const draftOf = (run: GroupTaskRun): string => plainPhoneText(run.steps[1]?.data ?? run.steps.at(-1)?.data ?? '')
-const reviewerOf = (run: GroupTaskRun): string => plainPhoneText(run.steps.at(-1)?.data ?? '')
+export function postBodyOfStep(text: string): string {
+  const cleaned = plainPhoneText(text)
+  const marker = '【正文】'
+  const start = cleaned.indexOf(marker)
+  if (start < 0) return cleaned.trim()
+  const rest = cleaned.slice(start + marker.length)
+  const receiptAt = rest.indexOf('【回执】')
+  return (receiptAt >= 0 ? rest.slice(0, receiptAt) : rest).trim()
+}
+
+const draftOf = (run: GroupTaskRun): string => postBodyOfStep(run.steps[1]?.data ?? run.steps.at(-1)?.data ?? '')
 
 /** 正文参数（i18n 模板的 `{body}` 那一段）：成功给稿子本身，失败给「卡在谁（第几棒）」这句话。 */
 export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
@@ -46,11 +62,8 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
   delivered: boolean
   failureDetail?: string
 }> = { delivered: run.ok }): string {
-  if (input.delivered) {
-    const draft = draftOf(run)
-    const review = reviewerOf(run)
-    return [draft, review === draft ? '' : review].filter((part) => part !== '').join('\n\n')
-  }
+  // ①：只推帖子本身——不再追加「审稿：…」（用户 2026-12-13 定；看细节去应用里看）。
+  if (input.delivered) return draftOf(run)
   const stuck = run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
   const detail = plainPhoneText(input.failureDetail ?? run.detail)
   return [stuck, detail].filter((part, index, all) => part !== '' && all.indexOf(part) === index).join(' · ')
