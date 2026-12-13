@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo } from 'react'
 
 import { allAgentRoles } from '../../../../contracts/agentRoles'
+import type { PostRunSource } from '../../../../contracts/postRunSource'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import { actorAvatarOf } from './avatars'
@@ -9,6 +10,7 @@ import { actorColorOf, actorRingStyleOf } from './zodiacHallActorColors'
 import { cardHeadAndSubjectOf } from './zodiacHallCardLines'
 import { detailKindOf, resolveZodiacHallDetailContent } from './zodiacHallDetailRegistry'
 import { HALL_TEXT_KEYS, statusKey, toneOf } from './ZodiacHall'
+import { concludedStatusOf, latestWorkLogItemOf, runConclusionOf } from './postRunOutcome'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import './taskDetailDrawer.css'
 
@@ -30,9 +32,20 @@ export function TaskDetailDrawer(props: Readonly<{
    * 现在没有调用方传它（手动发送按钮用户说后面再说），槽先留出来。
    */
   footer?: React.ReactNode
+  /**
+   * 这一单的账（发帖单才有）：抽屉头那颗药丸与殿列表那一行用**同一个投影**判结论
+   * （`runConclusionOf` + `concludedStatusOf`），不许两处各判一次（用户 2026-12-14）。
+   * 不传＝没有账可读，退回工作记录自己的状态。
+   */
+  account?: PostRunSource | null
 }>): React.ReactElement | null {
-  const { detail, resolveText, onClose } = props
-  const item = detail?.items[0]
+  const { detail, resolveText, onClose, account } = props
+  /**
+   * 头读**最新一版**（用户 2026-12-14：抽屉头「进行中」、殿行「失败」——头读的是第 12 版，
+   * 殿行读的是第 14 版）。同一个函数也用于内容区选版，一处判「哪一版是当前」。
+   */
+  const item = detail === null ? undefined : latestWorkLogItemOf(detail.items)
+  const concludedStatus = item === undefined ? undefined : concludedStatusOf(item.status, runConclusionOf({ account }))
 
   const onKey = useCallback((event: KeyboardEvent) => {
     if (event.key === 'Escape') onClose()
@@ -102,7 +115,7 @@ export function TaskDetailDrawer(props: Readonly<{
         </span>
         <span className="zodiac-task-detail__title">{head}</span>
         {/* 标题后面跟状态（用户 2026-12-12）：读者一眼看出这一单成没成，不用翻正文。 */}
-        <StatusPill labelKey={statusKey(item.status)} resolveText={resolveText} tone={toneOf(item.status)} />
+        <StatusPill labelKey={statusKey(concludedStatus as typeof item.status)} resolveText={resolveText} tone={toneOf(concludedStatus as typeof item.status)} />
         <button
           type="button"
           className="zodiac-task-detail__close"

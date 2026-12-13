@@ -209,7 +209,7 @@ export function ZodiacHallContainer(props: ZodiacHallContainerProps): ReactEleme
       {/* 滚到底的哨兵：零高度、不上屏、不给读屏念；进视口就加载下一批（到底后 feed 的 hasMore=false 会停）。 */}
       <div ref={sentinelRef} className="zodiac-hall__sentinel" aria-hidden="true" />
       {/* 点卡片 → 页面级抽屉（不是殿区域里的展开）。骨架：头像 + 标题 + 关闭 + 空内容槽。 */}
-      <TaskDetailDrawer detail={detail} resolveText={props.resolveText} onClose={() => setDetail(null)} />
+      <TaskDetailDrawer detail={detail} resolveText={props.resolveText} onClose={() => setDetail(null)} account={detail === null ? undefined : accounts[detail.workKey]} />
     </div>
   )
 }

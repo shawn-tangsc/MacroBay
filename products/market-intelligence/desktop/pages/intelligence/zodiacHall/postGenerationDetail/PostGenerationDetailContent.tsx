@@ -21,6 +21,7 @@ import {
   type Resolve
 } from './postGenerationDetailParts'
 import { postGenerationStatusSegmentsOf } from './postGenerationStatus'
+import { latestWorkLogItemOf } from '../postRunOutcome'
 import '../postRunDetail/postRunDetail.css'
 
 /**
@@ -98,11 +99,22 @@ const MATERIAL_ROWS = Object.freeze([
   { key: '失效条件', labelKey: POST_RUN_TEXT.material.invalidation }
 ] as const)
 
-export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
+export function PostGenerationDetailContent({ detail, resolveText: resolveTextProp }: Readonly<{
   detail: WorkLogDetail
   resolveText: Resolve
 }>): ReactElement | null {
-  const latest = detail.items.at(-1)
+  /**
+   * 参数**在这里填**（2026-12-14 真机：屏上直接出现 `{count} 字`、`{n} 次`、`{count} 秒`）。
+   * 原因：注入进来的解析器只认键、不吃第二个参数，模板占位符原样返回。
+   * 这一层兜住它——解析器已经填过的（测试里的那种）没有占位符，这里是空操作。
+   */
+  const resolveText: Resolve = (key, params) => {
+    const raw = resolveTextProp(key, params)
+    if (params === undefined) return raw
+    return raw.replace(/\{(\w+)\}/gu, (whole, name: string) => (params[name] === undefined ? whole : String(params[name])))
+  }
+  // 与抽屉头、殿列表读同一版（用户 2026-12-14：头读 12 版 running、内容读 14 版 failed）。
+  const latest = latestWorkLogItemOf(detail.items)
   if (latest === undefined) return null
   const payload = (latest.payload ?? {}) as PostGenerationPayload
   const status = latest.status
@@ -180,7 +192,10 @@ export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
         : (
           <section className="post-run__post">
             <div className="post-run__title-row">
-              <h2 className="post-run__post-title">{post.title}</h2>
+              {/* 标题是独立字段：有值就画一行（大一号）；这一单没写就画缺态，不留一个空 h2。 */}
+              {post.title === ''
+                ? <Missing mode={missing} resolveText={resolveText} />
+                : <h2 className="post-run__post-title">{post.title}</h2>}
             </div>
             {/* 正文不封顶（用户 2026-12-13「不要有滚动条」）：抽屉自己那条滚动就够了。 */}
             <div className="post-run__post-body" style={{ maxHeight: 'none', overflow: 'visible' }}>{post.body}</div>

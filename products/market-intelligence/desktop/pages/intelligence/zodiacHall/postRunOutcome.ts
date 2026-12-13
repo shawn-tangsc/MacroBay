@@ -33,3 +33,30 @@ export function accountConflictOf(input: Readonly<{
   const status = input.workLogStatus ?? null
   return status === 'failed' || status === 'refused' || status === 'abandoned'
 }
+
+/**
+ * 殿里这一行「当前是哪一版」只有一处判据（2026-12-14）：按 revision 取最大，同 revision 取 seq 最大。
+ *
+ * 抽屉头与抽屉内容、殿列表必须读同一版——用户 2026-12-14 点到的那单，头是 12 版（running）、
+ * 内容是 14 版（failed），同一个抽屉里说两句话。
+ */
+export function latestWorkLogItemOf<T extends Readonly<{ revision: number; seq: number }>>(
+  items: readonly T[]
+): T | undefined {
+  let latest: T | undefined
+  for (const item of items) {
+    if (latest === undefined || item.revision > latest.revision || (item.revision === latest.revision && item.seq > latest.seq)) latest = item
+  }
+  return latest
+}
+
+/**
+ * 账（`runConclusionOf`）→ 殿上那颗药丸的状态词。**殿行与抽屉共用这一个**，不许两处各判一次。
+ * `conclusion === null` ＝还没有账，退回工作记录自己的状态。
+ */
+export function concludedStatusOf(workLogStatus: string, conclusion: RunConclusion | null): string {
+  if (conclusion === null) return workLogStatus
+  if (conclusion === 'fail') return 'failed'
+  if (conclusion === 'run') return 'running'
+  return 'succeeded'
+}

@@ -141,7 +141,7 @@ const item = (payload: Readonly<Record<string, unknown>>, status = 'succeeded'):
 
 let root: Root | null = null
 let host: HTMLDivElement | null = null
-function mount(detail: WorkLogDetail): string {
+function mount(detail: WorkLogDetail, resolver: typeof resolveText = resolveText): string {
   // 同一用例里会连挂两三次（失败单／成功单对照）：先把上一棵树按 act 卸掉，
   // 否则旧那棵树在后台补状态更新，React 记成「not wrapped in act」，收尾时冒 unhandled error。
   if (root !== null) act(() => { root!.unmount() })
@@ -149,7 +149,7 @@ function mount(detail: WorkLogDetail): string {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  act(() => { root!.render(createElement(TaskDetailDrawer, { detail, resolveText, onClose: () => undefined })) })
+  act(() => { root!.render(createElement(TaskDetailDrawer, { detail, resolveText: resolver, onClose: () => undefined })) })
   // 抽屉走 portal 挂 body：按本次的 host 再找，避免同一条用例里两次挂载读到旧节点。
   const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)
   return dialog?.querySelector('[data-detail-slot="content"]')?.textContent ?? ''
@@ -884,5 +884,98 @@ describe('提交历史（2026-12-14 界面设计签字：计数 ×N + 过程组�
     expect(tlText()).toContain('×2')
     expect(text).toContain('重交记录')
     expect(text).toContain('第 1 次')
+  })
+})
+
+describe('模板占位符不许漏到屏上（2026-12-14 真机：{count} 字／{n} 次／{count} 秒）', () => {
+  it('解析器只认键、不吃参数时，页面自己填参数：屏上无占位符，数字是真的', () => {
+    registerSnakeHallDetailContent()
+    // 模拟生产：第二个参数被忽略，原样返回模板。
+    const noParams = (key: string): string => LABELS[key] ?? key
+    const text = mount(item({
+      kind: 'post-generation', schema: 2,
+      post: { title: '某帖标题', body: '正文第一段。' },
+      ok: true, detail: '通过', seconds: 20,
+      delivery: { state: 'sent', channel: 'phone', at: '2026-12-13T10:44:00.000Z' },
+      reviews: { draft: { verdict: '发', reason: '三点齐', rounds: '2' } },
+      steps: [{
+        at: '2026-12-13T13:52:00.000Z', actor: '墨鳞 · 观点评论', name: '正文', data: '当前版正文', ms: 1_000, index: 7,
+        submissions: [
+          { who: '墨鳞 · 观点评论', at: '2026-12-13T13:41:00.000Z', content: '第一版正文八个字', round: null },
+          { who: '墨鳞 · 观点评论', at: '2026-12-13T13:52:00.000Z', content: '当前版正文', round: null }
+        ]
+      }]
+    }), noParams)
+    // 任何 `{标识符}` 形态都不许上屏。
+    expect(text, '模板占位符漏到屏上了').not.toMatch(/\{[a-zA-Z_][\w]*\}/u)
+    expect(text).toContain('20 秒')
+    expect(text).toContain('第 2 轮')
+    expect(text).toContain('第 1 次')
+    expect(text).toContain('8 字')
+    expect(text).toContain('×2')
+  })
+})
+
+describe('抽屉取最新版本、与殿行同一投影（2026-12-14 用户截图：头「进行中」、殿行「失败」）', () => {
+  const rev = (revision: number, seq: number, status: string) => ({
+    seq, workKey: 'postgen:某帖@2026-12-13T20:45:10.584Z', revision,
+    actorKey: 'zodiac-snake' as never, moduleId: 'news', eventKind: 'ai-action' as never,
+    status: status as never,
+    titleKey: 'pages.intelligence.portal.dashboard.workLog.title.snake.aiAction',
+    titleParams: { object: '关于〈某帖〉的帖子' },
+    occurredAt: '2026-12-13T20:55:10.000Z', recordedAt: '2026-12-13T20:55:10.000Z',
+    bodyState: 'ok' as never, detailRef: {},
+    payload: { kind: 'post-generation', schema: 2, post: { title: '某帖标题', body: '正文' }, ok: status === 'succeeded', detail: '' }
+  })
+  const multi = (statuses: readonly [string, string]): WorkLogDetail => ({
+    workKey: 'postgen:某帖@2026-12-13T20:45:10.584Z',
+    bodyState: 'ok' as never,
+    items: [rev(12, 1856, statuses[0]), rev(14, 1858, statuses[1])] as never
+  })
+  const pillKey = (): string => document.body.querySelector('.post-run__status') === null
+    ? ''
+    : [...document.body.querySelectorAll('[role="dialog"] .ant-tag, [role="dialog"] .status-pill')].map((n) => n.textContent ?? '').join('|')
+
+  it('头读最新一版：12 版 running、14 版 failed → 头说「失败」，不说「进行中」', () => {
+    registerSnakeHallDetailContent()
+    mount(multi(['running', 'failed']), (key: string) => key)
+    const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
+    const header = dialog.querySelector('.zodiac-task-detail__head')?.textContent ?? ''
+    expect(header).toContain('failed')
+    expect(header).not.toContain('running')
+  })
+
+  it('账优先：最新一版写 failed、但投递已有 sent → 头按同一投影说「已完成」', () => {
+    registerSnakeHallDetailContent()
+    const account = { post: { state: 'published' }, attempts: [{ result: 'sent' }] }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    root = createRoot(host)
+    act(() => {
+      root!.render(createElement(TaskDetailDrawer, {
+        detail: multi(['running', 'failed']),
+        resolveText: (key: string) => key,
+        onClose: () => undefined,
+        account: account as never
+      }))
+    })
+    const dialog = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
+    const header = dialog.querySelector('.zodiac-task-detail__head')?.textContent ?? ''
+    expect(header).toContain('.succeeded')
+    expect(header).not.toContain('.failed')
+  })
+})
+
+describe('正文块标题（2026-12-14 用户：标题生成了却没显示）', () => {
+  it('payload.post.title 有值就画那一行；为空时画缺态，正文照常显示', () => {
+    registerSnakeHallDetailContent()
+    mount(item({ kind: 'post-generation', schema: 2, post: { title: '某帖标题', body: '正文第一段。' }, ok: true, seconds: 9 }))
+    expect(document.body.querySelector('.post-run__post-title')?.textContent).toBe('某帖标题')
+
+    mount(item({ kind: 'post-generation', schema: 2, post: { title: '', body: '正文第一段。' }, ok: true, seconds: 9 }))
+    expect(document.body.querySelector('.post-run__post-title')).toBeNull()
+    const body = document.body.querySelector('.post-run__post-body')?.textContent ?? ''
+    expect(body).toBe('正文第一段。')
+    expect(document.body.textContent ?? '').toContain('这一单没记')
   })
 })

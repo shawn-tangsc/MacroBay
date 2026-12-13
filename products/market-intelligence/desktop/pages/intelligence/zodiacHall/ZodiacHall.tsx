@@ -15,7 +15,7 @@ import { agentRoles, allAgentRoles } from '../../../../contracts/agentRoles'
 import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMemberStatus } from '../../../../contracts/oxDivision'
 import { actorAvatarOf } from './avatars'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
-import { accountConflictOf, runConclusionOf } from './postRunOutcome'
+import { accountConflictOf, concludedStatusOf, runConclusionOf } from './postRunOutcome'
 import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, failedReasonLineOf, hallSecondLineOf, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
@@ -377,9 +377,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                   const account = props.accountOf?.(item.workKey)
                   const conclusion = runConclusionOf({ account })
                   const accountConflict = accountConflictOf({ account, workLogStatus: item.status })
-                  const concludedStatus = conclusion === null
-                    ? item.status
-                    : conclusion === 'fail' ? 'failed' : conclusion === 'run' ? 'running' : 'succeeded'
+                  const concludedStatus = concludedStatusOf(item.status, conclusion)
                   const records = item.recordCount ?? null
                 const rawRuleTrigger = item.ruleTrigger ?? null
                 const ruleTrigger = rawRuleTrigger !== null && !isInternalIdentifier(rawRuleTrigger) ? rawRuleTrigger : null

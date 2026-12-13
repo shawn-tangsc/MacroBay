@@ -12,7 +12,7 @@ export function useWorkLogFeed(input: Readonly<{
   limit?: number
   /** 殿自己在画面上吗（右栏被折起/滚出时 false）。默认 true。 */
   visible?: boolean
-}>): WorkLogFeedState & Readonly<{ retry: () => void }> {
+}>): WorkLogFeedState & Readonly<{ retry: () => void; loadOlder: () => void }> {
   /**
    * **看不见就不订阅**（12-11 用户报卡）：殿挂在情报页时，哪怕抽屉关着、页签被遮住，
    * 它原来也一直订阅并「每条事件拉一次」。不可见期间停订阅，重新可见时再 start 并补一次。
