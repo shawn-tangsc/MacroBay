@@ -103,6 +103,12 @@ export type AnalysisLinePersistDeps = Readonly<{
   readRegime?: (input: Readonly<{ asOf: string }>) => string | undefined
   notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<AnalysisConclusionPushOutcome | void>
   /**
+   * 判读推送的门槛输入（用户 2026-12-13）：评分侧 GDELT 三字段（`magnitude` / `sensitivity`）。
+   * 不给或给不出＝「不知道」，按不推处理并留一行诊断——**不拿已作废的 strength 兜底**。
+   */
+  newsPushMagnitudeOf?: (input: Readonly<{ eventGroupId: string; itemId?: string }>) =>
+    import('../news-sentiment/newsSentimentMagnitude').NewsMagnitude | undefined
+  /**
    * 结论推送的**具名留痕**出口（2026-12-01）。不传就不记（headless 装配），传了就不许自己抛。
    *
    * 为什么要这个口子：提交那段原来只有 `catch {}`，于是「没推」在库里、日志里都查不到——

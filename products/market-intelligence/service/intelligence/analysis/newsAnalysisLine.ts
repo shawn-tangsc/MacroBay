@@ -5,6 +5,7 @@ import type {
 import type { AnalysisLine } from './analysisLineRegistry'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { repairableRejection } from './analysisModelRepair'
+import { newsPushGateOf } from './analysisNewsPushGate'
 import { buildPublishedTimeline, makeAnalysisRecordId } from './analysisRecordBuilders'
 import { newsEventTimeText, renderNewsInterpretationText } from './newsInterpretationTemplate'
 import { analysisConclusionPushPolicy } from './analysisConclusionPush'
@@ -146,6 +147,20 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
           message: error instanceof Error ? error.message : String(error)
         }))
       }
+    }
+    /**
+     * 推送门槛（用户 2026-12-13）：一条新闻最多一条推送，唯一路径是申猴判读。
+     * 判据＝`deservesPush(magnitude, sensitivity)`（阈值只在 NEWS_GATE_THRESHOLDS 一处）。
+     * 三字段今天还没落进这一条 → **不推 + 一行诊断**；绝不拿已作废的 strength 兜底。
+     */
+    const pushGate = newsPushGateOf(deps.newsPushMagnitudeOf?.({ eventGroupId: run.eventGroupId, itemId }))
+    if (!pushGate.push) {
+      deps.logPushDiagnostic?.({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED',
+        runId: run.id, stage: 'news-gate', reason: pushGate.reason
+      })
+      deps.repository.recordPushOutcome?.({ runId: run.id, state: 'skipped', reason: pushGate.reason, recordedAt: deps.now })
+      return
     }
     // N12：新闻线落库之后与市场线**同一套**推送（同一个构造器、同一个 notifier）。
     // **去向不看触发入口**（用户 2026-12-07「都统一」）：系统自动跑的和读者点的一样，都推。
