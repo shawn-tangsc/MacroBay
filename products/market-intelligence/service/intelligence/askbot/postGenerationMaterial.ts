@@ -66,8 +66,9 @@ export function latestNewsMaterialOf(database: import('node:sqlite').DatabaseSyn
   `).get(MIN_POST_MATERIAL_CHARS) as Record<string, unknown> | undefined
   if (row === undefined) return undefined
   const title = String(row.title ?? '').trim()
-  const body = String(row.body ?? '').trim()
-  if (title === '' || body === '') return undefined
+  // 零处理（用户 2026-12-14）：正文原样返回，只判空，不 trim、不规范化。
+  const body = String(row.body ?? '')
+  if (title === '' || body.trim() === '') return undefined
   const url = typeof row.url === 'string' ? row.url.trim() : ''
   return Object.freeze({
     itemId: String(row.itemId ?? ''),
@@ -101,8 +102,9 @@ export function newsMaterialByItemIdOf(database: import('node:sqlite').DatabaseS
   `).get(id) as Record<string, unknown> | undefined
   if (row === undefined) return undefined
   const title = String(row.title ?? '').trim()
-  const body = String(row.body ?? '').trim()
-  if (title === '' || body === '') return undefined
+  // 零处理（用户 2026-12-14）：正文原样返回，只判空，不 trim、不规范化。
+  const body = String(row.body ?? '')
+  if (title === '' || body.trim() === '') return undefined
   const url = typeof row.url === 'string' ? row.url.trim() : ''
   return Object.freeze({
     itemId: String(row.itemId ?? '').trim(),

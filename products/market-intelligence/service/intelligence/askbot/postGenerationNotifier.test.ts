@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
@@ -180,5 +183,17 @@ describe('推送标题与结论（用户 2026-12-13）', () => {
       delivered: true
     })
     expect(String(request.bodyParams!.body).startsWith('结论：见软件')).toBe(true)
+  })
+})
+
+describe('零处理：源码扫描（引用/正文链路上不许有清洗）', () => {
+  it('④ postGenerationPost 的 plainPostText 不再做任何 replace/trim；渠道转换只有 notifier 那一处且写了理由', () => {
+    const postSource = readFileSync(join(__dirname, '../../../contracts/postGenerationPost.ts'), 'utf8')
+    const plainBody = postSource.slice(postSource.indexOf('export function plainPostText'), postSource.indexOf('export function postBodyOfStep'))
+    expect(plainBody).not.toMatch(/\.replace\(|\.trim\(|\.normalize\(/u)
+    const notifierSource = readFileSync(join(__dirname, 'postGenerationNotifier.ts'), 'utf8')
+    // 白名单：唯一一次渠道转换，函数名与注释都写明「渠道」「转纯文本」。
+    expect(notifierSource).toContain('channelPlainTextOf')
+    expect(notifierSource).toMatch(/渠道出口唯一的一次转换/u)
   })
 })

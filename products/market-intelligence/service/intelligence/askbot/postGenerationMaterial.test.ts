@@ -83,6 +83,13 @@ describe('按素材 id 取原文（2026-12-14 真机：引用文本被截断，i
     expect(material?.itemId).toBe('item-binance-square-news:398483682207362')
   })
 
+  it('①b 原文含 Markdown / emoji / 多空行 / 全角 → 按 id 取回逐字相等（零处理）', () => {
+    const raw = '## 发生了什么\n\n\n**粗体** 🚫　全角空格\n> 引用\n- 一\n- 二\n\n`行内`\n'
+    const db = seeded([{ itemId: 'item-zero', title: '零处理标题', publishedAt: '2026-12-13T01:00:00.000Z', body: raw }])
+    const material = newsMaterialByItemIdOf(db, 'item-zero')
+    expect(material?.body).toBe(raw)
+  })
+
   it('② 查不到这个 id → undefined（调用方回落引用正文，不猜）', () => {
     const db = seeded([{ itemId: 'other', title: '别的', publishedAt: '2026-12-13T01:00:00.000Z', body: longBody }])
     expect(newsMaterialByItemIdOf(db, 'item-not-exist')).toBeUndefined()
