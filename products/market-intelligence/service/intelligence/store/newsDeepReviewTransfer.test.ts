@@ -124,7 +124,7 @@ describe('深评转出：接上库后的行为', () => {
     expect(store.listPending()).toHaveLength(1)
   })
 
-  it('判否 → 一行都不写（连 over-cap 也不写）', () => {
+  it('判否 → 一行都不写', () => {
     const store = createNewsDeepReviewStore(':memory:')
     const result = transferNewsDeepReview({
       store,
@@ -135,12 +135,12 @@ describe('深评转出：接上库后的行为', () => {
     expect(store.listPending()).toHaveLength(0)
   })
 
-  it('同日第 3 条 → store 记 daily-cap-reached，不排队', () => {
+  it('同日第 3 条照转：store 不设上限（用户 2026-12-13 撤掉每日 2 条）', () => {
     const store = createNewsDeepReviewStore(':memory:')
     expect(transferNewsDeepReview({ store, run: runInput('r1'), now: NOW, timeZone: TZ })?.state).toBe('transferred')
     expect(transferNewsDeepReview({ store, run: runInput('r2'), now: NOW, timeZone: TZ })?.state).toBe('transferred')
     const third = transferNewsDeepReview({ store, run: runInput('r3'), now: NOW, timeZone: TZ })
-    expect(third).toMatchObject({ state: 'over-cap', reasonCode: 'daily-cap-reached' })
-    expect(store.listPending()).toHaveLength(2)
+    expect(third).toMatchObject({ state: 'transferred', reasonCode: 'transferred' })
+    expect(store.listPending()).toHaveLength(3)
   })
 })

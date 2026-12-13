@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  NEWS_DEEP_REVIEW_DAILY_CAP,
-  buildNewsDeepReviewPackage
-} from '../../../contracts/newsDeepReviewPackage'
+import { buildNewsDeepReviewPackage } from '../../../contracts/newsDeepReviewPackage'
 import { createNewsDeepReviewStore, deepReviewDayKeyOf } from './newsDeepReviewStore'
 
 const TZ = 'Asia/Shanghai'
@@ -50,7 +47,7 @@ describe('深评选题包：形状', () => {
   })
 })
 
-describe('深评选题包：转出与上限', () => {
+describe('深评选题包：转出（store 不设上限）', () => {
   it('转出一条：落一行 transferred、待取列表里能取到整包', () => {
     const store = createNewsDeepReviewStore(':memory:')
     const pkg = pkgOf()
@@ -63,21 +60,18 @@ describe('深评选题包：转出与上限', () => {
     expect(pending[0]?.package.sourceUrl).toBe('https://example.com/news/1')
   })
 
-  it('同一天第 3 条：不转、落 over-cap 并留原因；待取列表仍只有 2 条', () => {
+  it('同一天第 3 条照样转：store 不设上限，转不转由上游判据决定', () => {
     const store = createNewsDeepReviewStore(':memory:')
-    for (const index of [1, 2]) {
-      expect(store.transfer({ package: pkgOf({ runId: `mi-ar-${index}`, itemId: `item-${index}` }), now: NOW, timeZone: TZ }).state)
-        .toBe('transferred')
+    for (const index of [1, 2, 3]) {
+      const result = store.transfer({ package: pkgOf({ runId: `mi-ar-${index}`, itemId: `item-${index}` }), now: NOW, timeZone: TZ })
+      expect(result.state).toBe('transferred')
+      expect(result.reasonCode).toBe('transferred')
+      expect(store.isTransferred(`mi-ar-${index}`)).toBe(true)
     }
-    const third = store.transfer({ package: pkgOf({ runId: 'mi-ar-3', itemId: 'item-3' }), now: NOW, timeZone: TZ })
-    expect(third.state).toBe('over-cap')
-    expect(third.reasonCode).toBe('daily-cap-reached')
-    expect(store.stateOfRun('mi-ar-3')).toBe('over-cap')
-    expect(store.isTransferred('mi-ar-3')).toBe(false)
-    expect(store.listPending()).toHaveLength(NEWS_DEEP_REVIEW_DAILY_CAP)
+    expect(store.listPending()).toHaveLength(3)
   })
 
-  it('同一个运行重复调用只留一行，不重复转出也不计额度', () => {
+  it('同一个运行重复调用只留一行，不重复转出', () => {
     const store = createNewsDeepReviewStore(':memory:')
     const pkg = pkgOf()
     const first = store.transfer({ package: pkg, now: NOW, timeZone: TZ })
@@ -86,7 +80,7 @@ describe('深评选题包：转出与上限', () => {
     expect(store.listPending()).toHaveLength(1)
   })
 
-  it('上限按读者本地日算：本地跨零点后是新的一天', () => {
+  it('跨本地零点照常转出：day_key 只作记录，不再挡任何一条', () => {
     const store = createNewsDeepReviewStore(':memory:')
     for (const index of [1, 2]) {
       expect(store.transfer({ package: pkgOf({ runId: `a-${index}`, itemId: `i-${index}` }), now: NOW, timeZone: TZ }).state)

@@ -4,17 +4,16 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
-import {
-  NEWS_DEEP_REVIEW_DAILY_CAP,
-  type NewsDeepReviewPackage
-} from '../../../contracts/newsDeepReviewPackage'
+import type { NewsDeepReviewPackage } from '../../../contracts/newsDeepReviewPackage'
 
 /**
- * 深评选题包落库（一次转出 = 一行；`over-cap` 是「这次没转」的记录，不是包）。
+ * 深评选题包落库（一次转出 = 一行）。
  *
- * 状态只有两档：
+ * 用户 2026-12-13：**不接受用额度控量**——转不转由上游判据决定，store 不设每日上限。
+ * 新写入只有一档：
  * - `transferred`：包已交给巳蛇线（`payload_json` 是整包，`picked_at` 空 = 待取）；
- * - `over-cap`：当天已经转满 `NEWS_DEEP_REVIEW_DAILY_CAP` 条，**不排队**，只留一条记录说明原因。
+ * - `over-cap` 只存在于 2026-12-12 旧上限留下的历史行（「那时没转」的记录，不是包），
+ *   读侧照旧认它，但新转出不再产生这一档。
  *
  * 读侧：
  * - 巳蛇线按 `listPending()` 取「已转出、还没被取走」的包，取走后调 `markPicked`；
@@ -40,7 +39,7 @@ export type NewsDeepReviewPending = Readonly<{
 
 /**
  * 读者时区里的日键 `YYYY-MM-DD`（与巡榜/日报同一个 Intl en-CA 口径）。
- * 上限按本地日算：转出通常发生在本地傍晚到夜间，用 UTC 日会把两天的额度错位。
+ * 只作记录归属（历史行按本地日分组）；不再有任何上限读它。
  */
 export function deepReviewDayKeyOf(instant: string, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -90,7 +89,7 @@ export function createNewsDeepReviewStore(filePath: string) {
   }
   return {
     /**
-     * 尝试转出。同一天已转满上限时只落 `over-cap` 记录（原因 `daily-cap-reached`），不排队。
+     * 尝试转出。**不设每日上限**（用户 2026-12-13：控量靠判据，不靠配额）；
      * 同一个运行重复调用返回第一次的结果，不新增行。
      */
     transfer(input: {
@@ -106,14 +105,6 @@ export function createNewsDeepReviewStore(filePath: string) {
       const dayKey = deepReviewDayKeyOf(input.now, input.timeZone)
       const transferredToday = countTransferred(dayKey)
       const packageId = `deep:${pkg.runId}`
-      if (transferredToday >= NEWS_DEEP_REVIEW_DAILY_CAP) {
-        db.prepare(`
-          insert into news_deep_review_package
-            (package_id, run_id, item_id, created_at, day_key, state, reason_code, reason_text, payload_json)
-          values (?, ?, ?, ?, ?, 'over-cap', 'daily-cap-reached', ?, null)
-        `).run(packageId, pkg.runId, pkg.itemId, pkg.createdAt, dayKey, pkg.reason ?? null)
-        return { state: 'over-cap', packageId, dayKey, transferredToday, reasonCode: 'daily-cap-reached' }
-      }
       db.prepare(`
         insert into news_deep_review_package
           (package_id, run_id, item_id, created_at, day_key, state, reason_code, reason_text, payload_json)

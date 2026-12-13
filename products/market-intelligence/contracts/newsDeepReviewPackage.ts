@@ -5,11 +5,9 @@
  * 事实句、标签、读数核对结果、影响市场、受众与价值句、原文地址、快照计数、快评正文、
  * 申猴给的一句理由。缺哪块就**不带那个键**，绝不补空串、不写「未提供」。
  *
- * 一天上限 `NEWS_DEEP_REVIEW_DAILY_CAP` 条；超出不排队，落一条 `over-cap` 记录说明原因。
- * 落库与状态机在 `store/newsDeepReviewStore.ts`。
+ * 用户 2026-12-13 撤掉每日 2 条上限：**控量必须靠判据，不靠配额**；历史 `over-cap`
+ * 行只作记录保留（读侧仍认），新转出不再产生。落库与状态机在 `store/newsDeepReviewStore.ts`。
  */
-
-export const NEWS_DEEP_REVIEW_DAILY_CAP = 2
 
 export type NewsDeepReviewReadingVerdict = 'match' | 'mismatch' | 'missing' | 'unparsable'
 
