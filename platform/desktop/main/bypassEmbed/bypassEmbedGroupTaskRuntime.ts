@@ -24,7 +24,7 @@ import {
   textOf,
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
-import { settlementOf, speakingNamesOf, runningDetailOf, unsettledFailureOf } from './bypassEmbedGroupTaskSettlement'
+import { settlementOf, speakingNamesOf, runningDetailOf, unsettledFailureOf, watchdogActionOf } from './bypassEmbedGroupTaskSettlement'
 import { advanceOf, stepIndexFor, stepOfRow, replaySlotsOf, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 import { groupTaskNameIssueOf } from './bypassEmbedGroupTaskName'
 
@@ -88,6 +88,8 @@ export type GroupTaskRun = Readonly<{
   nudges: number
   /** 业务让「回第 N 步重来」执行过几次（审稿打回、复核不过都靠它；超轮由业务判失败）。 */
   redos: number
+  /** 每次重来回到的步号（按发生顺序）：业务按步数「这一步退了几次」（如标题最多 3 次）。 */
+  redoSteps?: readonly number[]
   stuckAt: Readonly<{ who: string; step: string }> | null
 }>
 
@@ -146,7 +148,6 @@ const DEFAULT_POLL_MS = 1_500
 /** 看门狗总轮数：平台再点一次 + 兜底两轮。 */
 const MAX_NUDGES = 3
 
-
 export async function runGroupTask(input: Readonly<{
   workflow: GroupTaskWorkflow
   ledger: GroupTaskLedger
@@ -185,6 +186,8 @@ export async function runGroupTask(input: Readonly<{
   let nudges = 0
   /** 业务让「回第 N 步重来」执行过几次（复核不过、审稿打回都靠它）。 */
   let redos = 0
+  /** 每次重来回到的步号（业务按步数「标题退了几次」这类判断要用）。 */
+  const redoSteps: number[] = []
 
   const record = (run: GroupTaskRun, revision: GroupTaskRecordRevision): void => {
     deps.record?.(run, revision)
@@ -257,6 +260,7 @@ export async function runGroupTask(input: Readonly<{
       seconds: elapsed(),
       nudges,
       redos,
+      redoSteps: Object.freeze([...redoSteps]),
       stuckAt: partial.stuckAt
     })
     const final = ledger.finalOf(run)
@@ -295,7 +299,7 @@ export async function runGroupTask(input: Readonly<{
    */
   const noteRunning = (detail: string): void => {
     const snapshot: GroupTaskRun = Object.freeze({
-      workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: false, detail, seconds: elapsed(), nudges, redos, stuckAt: null
+      workKey, workflow, roomId, roomName, steps: Object.freeze([...compact()]), ok: false, detail, seconds: elapsed(), nudges, redos, redoSteps: Object.freeze([...redoSteps]), stuckAt: null
     })
     record(snapshot, { revision: recordedVersions + 1, status: 'running', actorKey: ledger.actorKeyOf(snapshot), object: ledger.objectOf(snapshot), summary: detail })
     recordedVersions += 1
@@ -326,6 +330,10 @@ export async function runGroupTask(input: Readonly<{
   const seenRows = new Set<string>()
   let lastSeenAt = now()
   let platformNudged = false
+  /** 催满 3 次后是否已转管理员（只转一次）。 */
+  let escalated = false
+  /** `progress` 连续读失败次数（读不到群＝立刻收口，不怪 bot）。 */
+  let failedPolls = 0
   const speakerOf = (row: unknown): string => {
     const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {}
     const botId = typeof record.botId === 'string' ? record.botId.trim() : ''
@@ -349,7 +357,15 @@ export async function runGroupTask(input: Readonly<{
     while (now() < waitEnd) {
       await sleep(pollMs)
       const progress = await deps.rooms.progress(roomId)
-      if (!progress.ok) continue
+      if (!progress.ok) {
+        // 读不到群（群被删/成员不在/端点不可读）：连续 3 次就收口，理由写「读不到群」，不判 bot 没干。
+        failedPolls += 1
+        if (failedPolls >= 3) {
+          return await complete({ ok: false, detail: `读不到群：${progress.reason}`, roomId, stuckAt: { who: '群', step: '读群' }, msFrom: started })
+        }
+        continue
+      }
+      failedPolls = 0
       speakingNow = speakingNamesOf(progress.value.flatMap((entry) => entry.speaking), memberById, order)
       if (speakingNow.length > 0) {
         const speakingKey = speakingNow.join('|')
@@ -428,6 +444,7 @@ export async function runGroupTask(input: Readonly<{
         for (let index = target; index < specs.length; index += 1) slots[index] = undefined
         cursor = target
         redos += 1
+        redoSteps.push(target)
         settleSince = null
         lastSettleReason = ''
         noteRunning(`重新从第 ${String(target + 1)} 步来${settlement.reason === undefined ? '' : `：${settlement.reason}`}`)
@@ -455,27 +472,29 @@ export async function runGroupTask(input: Readonly<{
     }
     if (progressed) continue
 
-    // 到点没人开口：先平台自己再点一次（还是找当前这一步的人），再交给兜底去催。
+    /**
+     * 到点没人开口：**一直催，不判死**（2026-12-13 用户：卡住不许当常态）。
+     * 催 3 次 → 转管理员一次 → 再催 3 次才判卡住；文案与理由统一在 `watchdogActionOf` 里拼。
+     */
     const who = specs[cursor]?.actor.name ?? ''
-    const missing = specs.length - cursor
-    if (!platformNudged) {
-      platformNudged = true
-      nudges = 1
-      await deps.rooms.postMessage({ sessionId: roomId, text: `@${who} 还在等你这一棒，做完交一声。` })
-      continue
-    }
-    if (nudges < MAX_NUDGES) {
-      nudges += 1
-      await deps.rooms.postMessage({ sessionId: roomId, text: `@${who} 轮到你这一棒了（第 ${String(nudges - 1)} 次催）` })
-      continue
-    }
-    const stepIndex = cursor
-    return await complete({
-      ok: false,
-      detail: `卡在${cursor >= 1 ? '交接' : '点名'}：${who} 一直没开口（${String(Math.round(deadlineMs / 1000))} 秒 × ${String(nudges)} 次，还差 ${String(missing)} 棒 · 第 ${String(stepIndex + 1)} 棒）`,
-      roomId,
-      stuckAt: { who, step: `第 ${String(stepIndex + 1)} 棒` },
-      msFrom: started
+    const stepLabel = `第 ${String(cursor + 1)} 棒`
+    const lastSaid = slots[cursor]?.data ?? [...slots].reverse().find((slot): slot is GroupTaskStep => slot !== undefined)?.data ?? ''
+    const action = watchdogActionOf({
+      who,
+      stepLabel,
+      lastSaid,
+      nudges: platformNudged ? nudges : 0,
+      escalated,
+      maxNudges: MAX_NUDGES
     })
+    if (action.kind === 'stuck') {
+      return await complete({ ok: false, detail: action.detail, roomId, stuckAt: { who, step: stepLabel }, msFrom: started })
+    }
+    nudges = action.nudges
+    if (action.kind === 'nudge') platformNudged = true
+    if (action.kind === 'escalate') escalated = true
+    deps.log?.(action.kind === 'escalate' ? 'group-task-escalated' : 'group-task-nudge', { workKey, step: cursor, actor: who, nudges: action.nudges })
+    await deps.rooms.postMessage({ sessionId: roomId, text: action.text })
+    continue
   }
 }

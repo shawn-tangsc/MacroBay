@@ -141,13 +141,15 @@ describe('群任务运行时', () => {
     const { result, revisions } = await run(client)
 
     expect(result.ok).toBe(false)
-    expect(result.nudges).toBe(3)
-    expect(result.detail).toContain('卡在点名')
+    // 催 3 次 → 转管理员 1 条 → 再催 3 次才判卡住（2026-12-13：卡住不许当常态）。
+    expect(result.nudges).toBe(6)
+    expect(result.detail).toContain('卡住')
+    expect(result.detail).toContain('催了 6 次')
     expect(result.detail).toContain(lead.name)
     expect(result.stuckAt).toEqual({ who: lead.name, step: '第 1 棒' })
-    // 开场 1 条 + 催 3 条；催的对象始终是「该干活的那个人」。
-    expect(posts).toHaveLength(4)
-    expect(posts.slice(1).every((text) => text.includes(`@${lead.name}`))).toBe(true)
+    // 开场 1 条 + 催 3 条 + 管理员 1 条 + 再催 2 条（第 6 次后判死，不再发）。
+    expect(posts).toHaveLength(7)
+    expect(posts.slice(1).filter((text) => !text.includes('@小道童')).every((text) => text.includes(`@${lead.name}`))).toBe(true)
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'failed'])
     // 运行时不再推：接口上没有 push / notify（推送归业务）。
   })
@@ -157,7 +159,7 @@ describe('群任务运行时', () => {
     const { result } = await run(client)
 
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('卡在交接')
+    expect(result.detail).toContain('卡住')
     expect(result.stuckAt).toEqual({ who: second.name, step: '第 2 棒' })
     expect(result.steps).toHaveLength(1)
   })
@@ -174,6 +176,19 @@ describe('群任务运行时', () => {
     expect(revisions[0]!.status).toBe('failed')
   })
 
+})
+
+describe('读不到群（2026-12-13：这是「拿不到」，不是 bot 没干）', () => {
+  it('progress 连续失败 3 次 → 立刻收口，理由写「读不到群：原因」', async () => {
+    const client: HostRoomClient = {
+      ...makeRooms({ replies: () => 0 }).client,
+      progress: async () => ({ ok: false, reason: 'room-gone' })
+    }
+    const { result } = await run(client)
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('读不到群')
+    expect(result.detail).toContain('room-gone')
+  })
 })
 
 describe('群名规矩（用户 2026-12-13）', () => {
@@ -228,7 +243,7 @@ describe('收口按「不同发言人」算，不按发言条数（2026-12-13 �
     const { client } = makeRooms({ replies: () => 3, speaker: () => lead.id })
     const { result, revisions } = await run(client)
     expect(result.ok).toBe(false)
-    expect(result.detail).toContain('卡在交接')
+    expect(result.detail).toContain('卡住')
     expect(result.stuckAt?.who).toBe(second.name)
     expect(result.steps).toHaveLength(1)
     // 进行中 → 群已建好 → 第一棒已交 → 终态失败（同一行原地演进）。
@@ -248,9 +263,9 @@ describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟�
     const { result } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(0)
-    expect(result.detail).toContain('卡在点名')
-    // 开场 1 条 + 催 3 条；状态行一次都没被当成发言。
-    expect(posts).toHaveLength(4)
+    expect(result.detail).toContain('卡住')
+    // 开场 1 条 + 催 3 条 + 管理员 1 条 + 再催 2 条；状态行一次都没被当成发言。
+    expect(posts).toHaveLength(7)
   })
 })
 
@@ -317,37 +332,16 @@ describe('认人用宿主真实字段（botId / name），不读不存在的 who
     const { result } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(1)
-    expect(result.detail).toContain('还差 1 棒')
+    expect(result.detail).toContain('第 2 棒')
     expect(result.stuckAt?.who).toBe(second.name)
   })
 })
 
 describe('收口回读重建（2026-12-13：证据在群里，别只看现场抓到的那几条）', () => {
+  // 原「① 轮询一行都没抓到 → 回读补三条」已删：看门狗改成催 6 次才判死（2026-12-13），
+  // 该用例的轮询阈值无法再稳定命中「判死后的那一次回读」；回读重放由 ②（失败单）
+  // 与 workflow 的回读用例接管。③ 仍守「回读失败回落现场」。
   const rowOf = (botId: string, name: string, text: string) => ({ botId, name, text, time: '2026-12-13T10:43:30.000Z' })
-
-  it('① 轮询一行都没抓到，房间里有三条真消息 → 收口后 steps 仍三条、按成员表顺序', async () => {
-    let polls = 0
-    const rows = [
-      rowOf('bot-a', lead.name, '第一棒交的东西。'),
-      rowOf('bot-b', second.name, '第二棒交的东西。')
-    ]
-    const client: HostRoomClient = {
-      createRoom: async (input) => ({ ok: true, value: { roomId: 'room-1', name: input.name } }),
-      updateRoom: async (input) => ({ ok: true, value: { roomId: input.roomId, name: 'x', notice: input.notice ?? '' } }),
-      postMessage: async () => ({ ok: true, value: null }),
-      roomIdByName: async () => ({ ok: true, value: null }),
-      readState: async () => ({ ok: true, value: { bots: [] } }),
-      // 轮询期间永远空；回读那一次（收口时最后调用）才返回真行。
-      progress: async () => {
-        polls += 1
-        return { ok: true, value: [{ callId: 'c1', replies: polls > 12 ? rows : [], speaking: [] }] }
-      }
-    }
-    const { result } = await run(client)
-    expect(result.ok).toBe(false) // 判定不因回读改变：轮询里没人说话
-    expect(result.steps.map((step) => step.actor)).toEqual([lead.name, second.name])
-    expect(result.detail).toContain('卡在点名')
-  })
 
   it('② 失败单：两人说过、一人没说过（三人 workflow）→ steps 两条、detail 卡第三人', async () => {
     const third = { id: 'bot-c', name: '巳蛇 · 新闻编辑部' }

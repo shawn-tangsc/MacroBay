@@ -51,3 +51,45 @@ export function unsettledFailureOf(reason: string, order: readonly string[]): Re
   const step = `第 ${String(order.length)} 棒`
   return { detail: `还没结算：${reason}（卡在 ${who} · ${step}）`, stuckAt: { who, step } }
 }
+
+/**
+ * 看门狗下一步（2026-12-13 用户：卡住不许当常态，只有「真催不动」才判卡住）。
+ *
+ * 到点没人开口时按已催次数决定：继续催 → 催满 3 次转管理员一次 → 再催满 3 次才判卡住。
+ * 判卡住的理由写全：谁 · 哪一步 · 催了几次 · 它最后一次说了什么。
+ */
+export type WatchdogAction =
+  | Readonly<{ kind: 'nudge'; nudges: number; text: string }>
+  | Readonly<{ kind: 'escalate'; nudges: number; text: string }>
+  | Readonly<{ kind: 'stuck'; nudges: number; detail: string }>
+
+export function watchdogActionOf(input: Readonly<{
+  who: string
+  stepLabel: string
+  lastSaid: string
+  nudges: number
+  escalated: boolean
+  maxNudges: number
+}>): WatchdogAction {
+  const { who, stepLabel, lastSaid, maxNudges, nudges, escalated } = input
+  if (nudges === 0) return { kind: 'nudge', nudges: 1, text: `@${who} 还在等你这一棒，做完交一声。` }
+  if (!escalated && nudges >= maxNudges) {
+    return {
+      kind: 'escalate',
+      nudges: nudges + 1,
+      text: `@小道童 去问一下 ${who}：${stepLabel} 这一棒还没交（已催 ${String(maxNudges)} 次），别代它做。`
+    }
+  }
+  if (nudges < maxNudges * 2) {
+    return {
+      kind: 'nudge',
+      nudges: nudges + 1,
+      text: `@${who} ${stepLabel} 还没交（第 ${String(nudges + 1 - maxNudges)} 次催），再不交就按卡住收口。`
+    }
+  }
+  return {
+    kind: 'stuck',
+    nudges,
+    detail: `卡住：${who} · ${stepLabel} · 催了 ${String(nudges)} 次 · 它最后一次说：${lastSaid === '' ? '一句都没说' : lastSaid.slice(0, 60)}`
+  }
+}
