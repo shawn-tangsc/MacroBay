@@ -26,7 +26,8 @@ export {
 } from './readCalendarHandlers'
 export {
   handleQueryNewsSentiment,
-  handleGetNewsSentimentItem
+  handleGetNewsSentimentItem,
+  handleGetNewsMaterial
 } from './readNewsHandlers'
 
 export async function handleGetIntelligenceTimeline(

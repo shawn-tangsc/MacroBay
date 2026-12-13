@@ -44,6 +44,7 @@ import {
   handleListIntelligenceSources,
   handleQueryMacroCalendar,
   handleQueryNewsSentiment,
+  handleGetNewsMaterial,
   handleGetNewsSentimentItem,
   type ReadHandlerDeps
 } from './readHandlers'
@@ -70,12 +71,15 @@ export type IntelligenceAgentToolHandlerDeps = {
   macroCalendarOps: MacroCalendarOps
   crossAssetOps: CrossAssetOps
   policyPath?: { read: (input: { asOf: string }) => unknown | undefined }
+  /** 新闻素材读口（现取现用）：store 由装配根给，handler 不自己开库。 */
+  newsMaterials?: (itemId: string) => import('../store/newsMaterialStore').NewsMaterials | undefined
   /** Test seam; production opens the product-owned audit store lazily on the first write. */
   changeLog?: AgentChangeLog
 }
 
 type HandlerFactoryDeps = {
   priceCandles: PriceCandlesAccess
+  newsMaterials?: (itemId: string) => import('../store/newsMaterialStore').NewsMaterials | undefined
   jobRuntime: JobRuntime
   intelligenceModule: IntelligenceModule
   getAppLanguage: () => Promise<AppLanguage>
@@ -117,6 +121,7 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_calendar_state: read(handleGetCalendarState),
   query_news_sentiment: read(handleQueryNewsSentiment),
   get_news_sentiment_item: read(handleGetNewsSentimentItem),
+  get_news_material: read(handleGetNewsMaterial),
   get_translation_status: read(handleGetTranslationStatus),
   get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
   // 按需取一段 K 线：行情的唯一出口（其他 Bot 要美股历史只走这里，不各自打第三方）。
@@ -154,6 +159,7 @@ export function registerIntelligenceAgentToolHandlers(
   deps: IntelligenceAgentToolHandlerDeps
 ): void {
   const getAppLanguage = deps.getAppLanguage ?? (async () => 'zh-CN' as const)
+
   const adapterHandlers = new Map<string, ProductAgentToolHandlerRegistration>()
   registerIntelligenceProductTools(
     (registration) => adapterHandlers.set(registration.handlerId, registration),
@@ -197,7 +203,7 @@ export function registerIntelligenceAgentToolHandlers(
     }
     const guarded: GuardedHandler = wrapProductToolHandler({
       capability,
-      handle: factory({ priceCandles, jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps, ...(deps.policyPath ? { policyPath: deps.policyPath } : {}) }),
+      handle: factory({ priceCandles, ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }), jobRuntime: deps.jobRuntime, intelligenceModule: deps.intelligenceModule, getAppLanguage, adapterHandlers, writeDeps, ...(deps.policyPath ? { policyPath: deps.policyPath } : {}) }),
       actionRules: intelligenceWriteActionRules[capability.id]
     })
     if (!isGuardedHandler(guarded) || guarded.capabilityId !== capability.id) {
@@ -228,6 +234,7 @@ function read(handle: (input: unknown, deps: ReadHandlerDeps) => Promise<unknown
       priceCandles: deps.priceCandles,
       jobRuntime: deps.jobRuntime,
       intelligenceModule: deps.intelligenceModule,
+      ...(deps.newsMaterials === undefined ? {} : { newsMaterials: deps.newsMaterials }),
       getAppLanguage: deps.getAppLanguage,
       macroCalendarOps: deps.writeDeps.macroCalendarOps,
       crossAssetOps: deps.writeDeps.crossAssetOps,

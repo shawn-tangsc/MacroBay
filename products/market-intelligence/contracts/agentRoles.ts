@@ -248,7 +248,9 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
     toolIds: [
       'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot',
       'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment',
-      'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline'
+      'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline',
+      // 2026-12-13 用户：巳蛇要能直接问申猴要某条新闻的结论（结构化素材，只读）。
+      'get_news_material'
     ],
     order: '0600',
     // 用户 2026-12-11：巳蛇是编辑部主任，不是写手——它一拍板、写手落笔，代笔等于越位。
@@ -288,7 +290,7 @@ export const agentRoles: readonly AgentRole[] = Object.freeze([
       + '掉榜、讨论数跃升，对本地模型判「值得深读」的话题出三段解读，把「值得发帖」的标出来供发帖线取用）。'
       + '抓取不归它：抓取是脚本的活，它只做判读。',
     skillIds: ['news-sentiment-analysis-skill-v1'],
-    toolIds: ['get_market_analysis_context', 'query_news_sentiment', 'get_news_sentiment_item', 'get_intelligence_timeline', 'get_evidence_excerpt', 'explain_figure'],
+    toolIds: ['get_market_analysis_context', 'query_news_sentiment', 'get_news_sentiment_item', 'get_news_material', 'get_intelligence_timeline', 'get_evidence_excerpt', 'explain_figure'],
     order: '0900'
   },
   {

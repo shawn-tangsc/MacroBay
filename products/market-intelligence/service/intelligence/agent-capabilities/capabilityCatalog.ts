@@ -15,6 +15,7 @@ import {
   provenanceExplainOutputSchema
 } from './capabilitySchemas'
 import { dashboardFactCapabilities } from './dashboardFactCapabilities'
+import { newsQueryCapabilities } from './newsQueryCapabilities'
 import { releaseLookupCapabilities } from './releaseLookupCapability'
 import { priceCandlesCapabilities } from './priceCandlesCapability'
 import { rosterCapabilities } from './rosterCapability'
@@ -37,6 +38,8 @@ import {
   newsSentimentInputSchema,
   newsSentimentItemInputSchema,
   newsSentimentItemOutputSchema,
+  newsMaterialInputSchema,
+  newsMaterialOutputSchema,
   newsSentimentOutputSchema,
   macroCalendarMonthOutputSchema,
   operationsHealthInputSchema,
@@ -296,32 +299,6 @@ export const intelligenceAgentCapabilities = [
     maxOutputBytes: READ_OUTPUT_BYTES
   },
   {
-    id: 'query_news_sentiment',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '重点舆情', 'en-US': 'Key news sentiment' },
-    description:
-      '读取面板「重点舆情」同一份数据：按时间窗口聚合的新闻/公告条目、多空判定、强度、置信度、来源与情绪汇总。限制：这是读时聚合，不触发打分或翻译；窗口内没有条目时 state=empty 并带 news-empty-window，不要当成「没有新闻」；条目正文常只有标题（caveat body-limited），引用时必须带来源与发布时间；不返回原始网页、请求头或凭据。',
-    inputSchema: newsSentimentInputSchema,
-    outputSchema: newsSentimentOutputSchema,
-    handlerId: 'market-intelligence.query-news-sentiment',
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
-    id: 'get_news_sentiment_item',
-    domain: 'query',
-    kind: 'read',
-    title: { 'zh-CN': '舆情条目详情', 'en-US': 'News sentiment item' },
-    description:
-      '读取单条舆情的详情：标题、来源、发布时间、多空判定与正文摘录（可能来自翻译）。限制：itemId 必须来自 query_news_sentiment 的返回；查不到时返回 state=unavailable，不要自行编造内容；正文摘录受长度限制，缺失时说明只有标题。',
-    inputSchema: newsSentimentItemInputSchema,
-    outputSchema: newsSentimentItemOutputSchema,
-    handlerId: 'market-intelligence.get-news-sentiment-item',
-    timeoutMs: 10_000,
-    maxOutputBytes: READ_OUTPUT_BYTES
-  },
-  {
     id: 'get_translation_status',
     domain: 'translation',
     kind: 'read',
@@ -494,7 +471,7 @@ export const intelligenceAgentCapabilities = [
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
-  ...dashboardFactCapabilities, ...releaseLookupCapabilities,
+  ...dashboardFactCapabilities, ...releaseLookupCapabilities, ...newsQueryCapabilities,
   ...rosterCapabilities, ...priceCandlesCapabilities
 ] as const satisfies readonly IntelligenceAgentCapability[]
 export type CapabilityId = (typeof intelligenceAgentCapabilities)[number]['id']

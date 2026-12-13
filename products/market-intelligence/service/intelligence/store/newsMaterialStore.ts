@@ -46,6 +46,8 @@ export type NewsMaterials = Readonly<{
   numbers: Readonly<Record<string, number>>
   booleans: Readonly<Record<string, boolean>>
   sensitivity?: 'high' | 'medium' | 'low'
+  /** 这批素材最近一次判读的时刻（行上 at 的最大值）；没有行就没有这个字段。 */
+  judgedAt?: string
   failed: readonly Readonly<{ field: string; code: string }>[]
 }>
 
@@ -165,7 +167,9 @@ export function readNewsMaterialsOf(store: NewsMaterialStoreRead, itemId: string
   const booleans: Record<string, boolean> = {}
   const failed: Array<{ field: string; code: string }> = []
   let sensitivity: 'high' | 'medium' | 'low' | undefined
+  let judgedAt: string | undefined
   for (const row of rows) {
+    if (judgedAt === undefined || row.at > judgedAt) judgedAt = row.at
     const definition = newsMaterialFieldOf(row.field)
     if (definition === undefined) continue
     if (row.textValue === undefined && row.numValue === undefined && row.boolValue === undefined) {
@@ -195,6 +199,7 @@ export function readNewsMaterialsOf(store: NewsMaterialStoreRead, itemId: string
     if (row.textValue !== undefined) text[row.field] = row.textValue
   }
   return {
+    ...(judgedAt === undefined ? {} : { judgedAt }),
     text: Object.freeze(text),
     lists: Object.freeze(lists),
     numbers: Object.freeze(numbers),
