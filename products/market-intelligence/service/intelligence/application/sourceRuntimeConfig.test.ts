@@ -169,11 +169,16 @@ describe('sourceRuntimeConfig', () => {
     }
     // 需要钥匙 → 默认关。
     expect(createDefaultSourceProfile(requireDefinition('twelve-data-market')).enabled).toBe(false)
-    // 免钥匙但还没接进来（readiness 不是 live）→ 默认关。
-    const planned = requireDefinition('treasury-fiscal-data')
-    expect(planned.authMode).toBe('none')
+    // 免钥匙但还没接进来（readiness 不是 live）→ 默认关。用 BEA 的登记改掉钥匙字段，
+    // 只留 readiness 一个变量，免得把「要钥匙」当成「没接」。
+    const planned = { ...requireDefinition('bea-economic-series'), authMode: 'none' as const }
     expect(planned.readiness).toBe('planned')
     expect(createDefaultSourceProfile(planned).enabled).toBe(false)
+    // 免钥匙 + 已就绪（2026-12-13 点亮的财政部每日报表）→ 默认开；读不到是健康问题，不是「没配」。
+    const treasury = requireDefinition('treasury-fiscal-data')
+    expect(treasury.authMode).toBe('none')
+    expect(treasury.readiness).toBe('live')
+    expect(createDefaultSourceProfile(treasury).enabled).toBe(true)
   })
 
   it('blocks enabling planned sources at validation time', () => {

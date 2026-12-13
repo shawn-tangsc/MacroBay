@@ -113,7 +113,24 @@ export const macroMarketDailySeriesUnits: Readonly<Record<string, string>> = Obj
   'reverse-repo': 'billions-usd'
 })
 
+/**
+ * 财政部每日报表的日频收盘（不经 FRED）：`US_TGA_BALANCE` → 品种名 `tga`。
+ *
+ * 为什么单独一张映射：`macroMarketDailySeries` 的键是 **FRED 的序列代码**，FRED 的整窗出口按它
+ * 反查品种名；把财政部的键混进去，等于让 FRED 的解析器认识一个它永远收不到的代码。单位也与那批
+ * FRED 序列不同——这里是 USD 原始金额（用户 2026-12-13 定），不是百万/十亿。
+ */
+export const macroMarketTreasurySeries = Object.freeze({
+  US_TGA_BALANCE: 'tga'
+} as const)
+
+export const macroMarketTreasurySeriesUnits: Readonly<Record<string, string>> = Object.freeze({
+  tga: 'usd'
+})
+
 export const macroMarketDailySeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketDailySeries))
+
+export const macroMarketTreasurySeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketTreasurySeries))
 
 export const macroMarketBarSeriesIds: readonly string[] = Object.freeze(Object.values(macroMarketBarSeries))
 

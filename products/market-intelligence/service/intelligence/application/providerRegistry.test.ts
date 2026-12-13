@@ -299,4 +299,17 @@ describe('source projections', () => {
     expect(providerRegistry.length).toBeGreaterThan(0)
     expect(panelRegistry.length).toBe(2)
   })
+
+  it('lists the treasury daily close as an operable macro row in the settings view', () => {
+    /* 用户 2026-12-13 追加：新源必须同时出现在配置页上。这里断的是投影行本身——「宏观」组下看得见、
+       不再是 pending 徽记、带开关可写的能力（单跑 / 测连接），不是只断注册表里有一个 id。 */
+    const macro = settingsView().groups.find((group) => group.category === 'macro')
+    const row = macro?.providers.find((provider) => provider.providerId === 'treasury')
+      ?.sources.find((source) => source.sourceId === 'treasury-fiscal-data')
+    expect(row).toBeTruthy()
+    expect(row?.visibility).toBe('visible')
+    expect(row?.capabilities).toMatchObject({ runNow: 'adapter', testConnection: true })
+    expect(row?.summaryKey).toBe('settings.intelligenceSources.sourceSummary.treasury-fiscal-data')
+    expect(row?.panels).toContain('dashboard')
+  })
 })

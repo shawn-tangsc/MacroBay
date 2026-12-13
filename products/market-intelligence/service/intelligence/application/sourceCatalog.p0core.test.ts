@@ -35,11 +35,12 @@ describe('P0 core source catalog metadata', () => {
     expect(getIntelligenceSourceDefinition('okx-api-announcements')?.readiness).toBe('live')
     expect(getIntelligenceSourceDefinition('okx-latest-announcements')?.authMode).toBe('none')
     expect(getIntelligenceSourceDefinition('okx-api-announcements')?.supportsRunNow).toBe(true)
-    // The two remaining zero-credential candidates stay unlit on purpose: Binance's asset page answers
-    // with an empty challenge body, and the Treasury fiscal dataset moved away from the configured
-    // `/accounting/od/` paths to the Daily Treasury Statement's `/accounting/dts/` ones.
+    // BEA still waits for its API key. Treasury was lit on 2026-12-13 on the Daily Treasury
+    // Statement dataset (`/accounting/dts/operating_cash_balance`) — the `/accounting/od/` paths the
+    // old registration used are 404, so the source is now keyless, live and collects TGA closes.
     expect(getIntelligenceSourceDefinition('bea-economic-series')?.readiness).toBe('planned')
-    expect(getIntelligenceSourceDefinition('treasury-fiscal-data')?.readiness).toBe('planned')
+    expect(getIntelligenceSourceDefinition('treasury-fiscal-data')?.readiness).toBe('live')
+    expect(getIntelligenceSourceDefinition('treasury-fiscal-data')?.authMode).toBe('none')
 
     for (const sourceId of [
       'federal-reserve-rss',

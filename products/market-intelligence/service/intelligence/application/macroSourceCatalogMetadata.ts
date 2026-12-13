@@ -288,7 +288,20 @@ export const FRED_MACRO_SERIES: MacroSeriesDefinition[] = [
   },
 ]
 
-/** Treasury Fiscal Data filtered endpoints (doc 19). */
+/**
+ * Treasury Fiscal Data filtered endpoints (doc 19).
+ *
+ * 实测（2026-12-13）：数据集已从 `/v1/accounting/od/*` 迁到 Daily Treasury Statement 的
+ * `/v1/accounting/dts/*`；旧路径整条 404，旧过滤条件 `account_type:eq:Treasury General Account`
+ * 在真实响应里匹配 0 行（现在的行名带后缀）。这里只保留卡片要读的一条：TGA 每日收盘余额。
+ *
+ * 一个端点、一个过滤条件：Fiscal Data 只认一个 `filter` 参数（重复传要 AND 的条件要用逗号连写），
+ * 所以「只取收盘行」必须写在过滤条件里，不能靠排序后取第一条——同一天还有 Opening / Deposits /
+ * Withdrawals 三行，按日期取第一条会拿到开盘数。
+ *
+ * 取 400 行（约一年半）而不是最新几行：与 FRED 那批日频收盘同一理由——窗口就是这条序列的价值，
+ * 缺的一天照旧没有行，不补 0。
+ */
 export const TREASURY_MACRO_ENDPOINTS: MacroTreasuryEndpointDefinition[] = [
   {
     key: 'US_TGA_BALANCE',
@@ -296,41 +309,14 @@ export const TREASURY_MACRO_ENDPOINTS: MacroTreasuryEndpointDefinition[] = [
     metricKind: 'liquidity',
     comparisonBasis: 'period-change',
     frequency: 'daily',
-    unit: 'millions-usd',
-    path: 'v1/accounting/od/operating_cash_balance',
-    fields: ['record_date', 'account_type', 'close_today_bal'],
-    filters: ['account_type:eq:Treasury General Account'],
+    // 用户 2026-12-13 定：落库用 USD 原始金额，不在序列里预先折成百万/十亿。
+    unit: 'usd',
+    path: 'v1/accounting/dts/operating_cash_balance',
+    fields: ['record_date', 'account_type', 'open_today_bal', 'close_today_bal'],
+    filters: ['account_type:eq:Treasury General Account (TGA) Closing Balance'],
     sort: '-record_date',
-    pageSize: 10,
+    pageSize: 400,
     valueField: 'close_today_bal'
-  },
-  {
-    key: 'US_TGA_DEPOSITS',
-    metricName: 'Treasury General Account Deposits',
-    metricKind: 'liquidity',
-    comparisonBasis: 'period-change',
-    frequency: 'daily',
-    unit: 'millions-usd',
-    path: 'v1/accounting/od/deposits_withdrawals_operating_cash',
-    fields: ['record_date', 'account_type', 'transaction_type', 'transaction_today_amt'],
-    filters: ['account_type:eq:Treasury General Account', 'transaction_type:eq:Deposits'],
-    sort: '-record_date',
-    pageSize: 20,
-    valueField: 'transaction_today_amt'
-  },
-  {
-    key: 'US_TGA_WITHDRAWALS',
-    metricName: 'Treasury General Account Withdrawals',
-    metricKind: 'liquidity',
-    comparisonBasis: 'period-change',
-    frequency: 'daily',
-    unit: 'millions-usd',
-    path: 'v1/accounting/od/deposits_withdrawals_operating_cash',
-    fields: ['record_date', 'account_type', 'transaction_type', 'transaction_today_amt'],
-    filters: ['account_type:eq:Treasury General Account', 'transaction_type:eq:Withdrawals'],
-    sort: '-record_date',
-    pageSize: 20,
-    valueField: 'transaction_today_amt'
   }
 ]
 

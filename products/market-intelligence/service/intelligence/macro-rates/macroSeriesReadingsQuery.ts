@@ -1,5 +1,10 @@
-import { macroMarketDailySeriesIds, macroMarketDailySeriesUnits, macroMarketRatesSeriesIds }
-  from '../macro-market/macroMarketSeries'
+import {
+  macroMarketDailySeriesIds,
+  macroMarketDailySeriesUnits,
+  macroMarketRatesSeriesIds,
+  macroMarketTreasurySeriesIds,
+  macroMarketTreasurySeriesUnits
+} from '../macro-market/macroMarketSeries'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
 
 /**
@@ -8,6 +13,7 @@ import type { MacroMarketStore } from '../macro-market/macroMarketStore'
  * 为什么要有它：未羊与寅虎要用信用利差 / 波动率 / 日元 / 逆回购这几条，如果各自去读
  * `macro_market_points`，每一条线就各有一份「最近 N 条」的端点算法与缺值规则；换序列名时
  * 还要挨个改。这里收成一处：序列名、单位、「没有」与「读不到」的区分都在这一处回答。
+ * 财政部每日报表的 `tga`（TGA 收盘余额）也走这个口，不另开一套。
  *
  * 三条边界：
  * 1. **缺值就是没有行**：FRED 给 `.` 的那天不落库（见 `fredRatesHistory`），所以「最近 N 条」
@@ -39,7 +45,16 @@ export type MacroSeriesReadingsQuery = Readonly<{
   recent: (input: unknown) => MacroSeriesReadingsResult
 }>
 
-const knownSeries: ReadonlySet<string> = new Set([...macroMarketRatesSeriesIds, ...macroMarketDailySeriesIds])
+const knownSeries: ReadonlySet<string> = new Set([
+  ...macroMarketRatesSeriesIds,
+  ...macroMarketDailySeriesIds,
+  ...macroMarketTreasurySeriesIds
+])
+
+const seriesUnits: Readonly<Record<string, string>> = Object.freeze({
+  ...macroMarketDailySeriesUnits,
+  ...macroMarketTreasurySeriesUnits
+})
 
 export const macroSeriesReadingsPolicy = Object.freeze({
   /** 一次最多取多少条：日频一年约 250 条，一年半足够所有「最近几天/几周」的问法。 */
@@ -61,7 +76,7 @@ export function createMacroSeriesReadingsQuery(deps: Readonly<{ store: Pick<Macr
         return { state: 'unavailable', series, reasonCode: 'read-failed' }
       }
       if (rows.length === 0) return { state: 'unavailable', series, reasonCode: 'no-readings' }
-      const unit = macroMarketDailySeriesUnits[series]
+      const unit = seriesUnits[series]
       return {
         state: 'available',
         series,

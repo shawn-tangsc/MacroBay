@@ -87,7 +87,16 @@ export const providerDefinitions: readonly ProviderDefinition[] = [
     category: 'macro',
     credential: 'none',
     sources: [
-      src({ purposes: [], sourceId: 'treasury-fiscal-data', summaryKey: 'settings.intelligenceSources.sourceSummary.treasury-fiscal-data', displayName: 'Treasury fiscal data', visibility: 'pending', readiness: 'planned', collection: 'none', capabilities: { runNow: 'none', testConnection: false }, adapterRef: 'treasury-fiscal-data' })
+      src({
+        sourceId: 'treasury-fiscal-data',
+        summaryKey: 'settings.intelligenceSources.sourceSummary.treasury-fiscal-data',
+        displayName: 'Treasury fiscal data',
+        purposes: ['dashboard'],
+        // 2026-12-13 点亮：官方每日报表（免费、无 key）→ 资金面卡的 TGA 日频读数。
+        // 采集归通用 metric runtime（adapter），所以配置页有开关、立即采集与测试连接。
+        capabilities: { runNow: 'adapter', testConnection: true },
+        adapterRef: 'treasury-fiscal-data'
+      })
     ]
   }),
   provider({

@@ -30,7 +30,7 @@ import {
 import { createIntelligenceTranslationJsonStorage } from './store/intelligenceTranslationStorage'
 import { createMacroCalendarEvidenceArchive } from './macro-calendar/macroCalendarEvidenceArchive'
 import { createMacroMarketStore, macroMarketStoragePolicy } from './macro-market/macroMarketStore'
-import { createFredRatesHistorySink } from './macro-rates/fredRatesHistory'
+import { createMacroMarketMetricWindowSink } from './macro-market/macroMarketMetricWindowSink'
 import { createRawRecordJsonStorage, readRawRecordSnapshotSync } from './store/rawRecordStorage'
 import { contentAddressedPayloadPolicy, readPayload as readContentAddressedPayload, resolvePayloadDirectory, writeVerifiedPayload } from './storage/contentAddressedPayloads'
 
@@ -177,7 +177,7 @@ export function createIntelligenceStores(input: {
     eventPublisher,
     ...(sourceIssues.notifier === undefined ? {} : { sourceIssueNotifier: sourceIssues.notifier }),
     ...(clearAlarmByIdentity === undefined ? {} : { clearAlarmByIdentity }),
-    onMetricWindow: createFredRatesHistorySink({ store: macroMarketStore })
+    onMetricWindow: createMacroMarketMetricWindowSink({ store: macroMarketStore })
   })
   sourceIssues.bindRuntimeStates(() => pipeline.listRuntimeStates())
   sourceIssues.bindRuntimeStates(() => pipeline.listRuntimeStates())

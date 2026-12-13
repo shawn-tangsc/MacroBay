@@ -46,6 +46,21 @@ describe('sourceCatalog metadata', () => {
     expect((fred?.adapterConfig.series as Array<{ key: string }>)?.map((row) => row.key)).toContain('US_10Y_BREAKEVEN_INFLATION')
   })
 
+  it('registers the Daily Treasury Statement as the keyless TGA source', () => {
+    const treasury = getIntelligenceSourceDefinition('treasury-fiscal-data')
+    expect(treasury?.visibility).toBe('visible')
+    expect(treasury?.readiness).toBe('live')
+    expect(treasury?.authMode).toBe('none')
+    expect(treasury?.supportsRunNow).toBe(true)
+    expect(treasury?.adapterConfig.requestMode).toBe('treasury-filtered')
+    const endpoints = treasury?.adapterConfig.treasuryEndpoints as Array<{ key: string; path: string; unit?: string; filters: string[] }>
+    expect(endpoints.map((row) => row.key)).toEqual(['US_TGA_BALANCE'])
+    // 旧 `/accounting/od/*` 实测 404；只取收盘行，单位 USD（用户 2026-12-13 定）。
+    expect(endpoints[0]?.path).toBe('v1/accounting/dts/operating_cash_balance')
+    expect(endpoints[0]?.filters).toEqual(['account_type:eq:Treasury General Account (TGA) Closing Balance'])
+    expect(endpoints[0]?.unit).toBe('usd')
+  })
+
   it('hides legacy fred from runnable catalog paths', () => {
     const legacy = getIntelligenceSourceDefinition('fred')
     expect(legacy?.visibility).toBe('hidden')

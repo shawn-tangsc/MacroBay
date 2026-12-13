@@ -227,7 +227,7 @@ export const intelligenceSourcesText = {
     'realmarketapi-market': '美元指数的现价与短线变化',
     'sec-rss': '美国证监会新闻稿：执法与规则提案',
     'solana-status': '维护备用，暂不向读者提供内容',
-    'treasury-fiscal-data': '美国财政部账户的每日余额',
+    'treasury-fiscal-data': '美国财政部一般账户（TGA）的每日收盘余额',
     'twelve-data-market': '美元与黄金的报价',
   },
   sourceNames: {
@@ -932,7 +932,7 @@ export const intelligenceSourcesText = {
     'realmarketapi-market': 'The dollar index, current level and short-term change',
     'sec-rss': 'US SEC press releases: enforcement and rule proposals',
     'solana-status': 'Maintenance only; nothing here is shown to readers yet',
-    'treasury-fiscal-data': 'Daily balances in the US Treasury account',
+    'treasury-fiscal-data': 'Daily closing balance of the U.S. Treasury General Account (TGA)',
     'twelve-data-market': 'Dollar, gold and offshore yuan quotes',
   },
   sourceNames: {

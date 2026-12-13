@@ -63,4 +63,12 @@ describe('macro series readings query', () => {
     const result = query.recent({ series: 'ust-10y', limit: 1 })
     expect(result.state === 'available' ? result.readings[0]!.value : undefined).toBeCloseTo(3.2)
   })
+
+  it('财政部每日报表的 tga 走同一个口，单位 USD', () => {
+    const query = createMacroSeriesReadingsQuery({ store: seeded(['tga']) })
+    const result = query.recent({ series: 'tga', limit: 1 })
+    if (result.state !== 'available') throw new Error('must be available')
+    expect(result.unit).toBe('usd')
+    expect(result.readings[0]!.value).toBeCloseTo(3.2)
+  })
 })
