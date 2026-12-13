@@ -84,11 +84,11 @@ export function chiefSelfTestGroupsOf(
     { title: '开工前', rows: before },
     { title: '产物', rows: products },
     { title: '群与协作', rows: collaboration }
-  ].filter((group) => group.rows.length > 0)
+  ]
 }
 
 /** 渲染：顶部一行 + 步骤行 + 三组「标签：值」。空的一切都不画。 */
-export function ChiefSelfTestDetailContent({ payload }: Readonly<{ payload: ChiefSelfTestPayload }>): ReactElement {
+export function ChiefSelfTestDetailContent({ payload, emptyLabel }: Readonly<{ payload: ChiefSelfTestPayload; emptyLabel: string }>): ReactElement {
   const headline = chiefSelfTestHeadlineOf(payload)
   const steps = chiefSelfTestStepsOf(payload)
   const groups = chiefSelfTestGroupsOf(payload)
@@ -106,16 +106,23 @@ export function ChiefSelfTestDetailContent({ payload }: Readonly<{ payload: Chie
             ))}
           </ul>
         )}
+      {/*
+        规范 §12.7（用户 2026-12-13 选 A）：**分组框始终出现**，默认收起；
+        展开后这一组没有内容就只写一行中性「暂无记录」——不许整块消失。
+        「读不到」不在此列，那是块级错误态 + 重试。
+      */}
       {groups.map((group) => (
-        <section key={group.title} className="zodiac-hall__chief-selftest-group">
-          <h4>{group.title}</h4>
-          {group.rows.map((row) => (
-            <p key={`${group.title}-${row.label}`}>
-              <span>{row.label}：</span>
-              <span>{row.value}</span>
-            </p>
-          ))}
-        </section>
+        <details key={group.title} className="zodiac-hall__chief-selftest-group">
+          <summary>{group.title}</summary>
+          {group.rows.length === 0
+            ? <p className="zodiac-hall__chief-selftest-empty">{emptyLabel}</p>
+            : group.rows.map((row) => (
+              <p key={`${group.title}-${row.label}`}>
+                <span>{row.label}：</span>
+                <span>{row.value}</span>
+              </p>
+            ))}
+        </details>
       ))}
     </div>
   )

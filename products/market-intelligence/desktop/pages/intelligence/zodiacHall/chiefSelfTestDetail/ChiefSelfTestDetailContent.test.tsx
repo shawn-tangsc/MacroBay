@@ -34,10 +34,12 @@ describe('小道童 · 测试群能力：详情三块', () => {
     expect(steps[1]!.data).toBe('随机数 0.82')
   })
 
-  it('② 缺字段整组不出现（不写「暂无」）', () => {
-    expect(chiefSelfTestGroupsOf({})).toEqual([])
+  it('② 分组框始终出现（用户 2026-12-13 选 A）：没有内容时这一组为空数组、由渲染写一行「暂无记录」', () => {
+    // 规范 §12.7 A：分组框不许整块消失；空组只留标题，展开一行「暂无记录」。
+    expect(chiefSelfTestGroupsOf({}).map((group) => group.title)).toEqual(['开工前', '产物', '群与协作'])
+    expect(chiefSelfTestGroupsOf({}).every((group) => group.rows.length === 0)).toBe(true)
     const onlyRoom = chiefSelfTestGroupsOf({ roomName: '测试 · 二人接龙 · 01:00' })
-    expect(onlyRoom.map((group) => group.title)).toEqual(['开工前'])
+    expect(onlyRoom.map((group) => group.title)).toEqual(['开工前', '产物', '群与协作'])
     expect(onlyRoom[0]!.rows).toEqual([{ label: '群名', value: '测试 · 二人接龙 · 01:00' }])
   })
 

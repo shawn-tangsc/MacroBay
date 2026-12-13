@@ -109,10 +109,15 @@ registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => (
  * 「小道童 · 测试群能力」（用户 2026-12-13）：自测那一行点开后按整轮上报画。
  * actor 是 chief（非生肖），内容只吃 payload、不回查库。
  */
-registerZodiacHallDetailContent('chief', (detail) => {
+registerZodiacHallDetailContent('chief', (detail, resolveText) => {
   const latest = detail.items.at(-1)
   if (latest === undefined) return null
   const payload = latest.payload
   if (payload === undefined || payload === null) return null
-  return <ChiefSelfTestDetailContent payload={payload as ChiefSelfTestPayload} />
+  return (
+    <ChiefSelfTestDetailContent
+      emptyLabel={resolveText('pages.intelligence.portal.dashboard.workLog.hall.groupEmpty')}
+      payload={payload as ChiefSelfTestPayload}
+    />
+  )
 })
