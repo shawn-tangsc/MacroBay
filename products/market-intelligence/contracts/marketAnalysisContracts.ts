@@ -144,6 +144,8 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
   timeout: 'analysis-timeout',
   /** 五问里某一问模型什么都没回（空回答）：与「格式不对」「超时」分开说。 */
   emptyAnswer: 'analysis-empty-answer',
+  /** 事件已过时效（用户 2026-12-14 的硬时效线）：不判读、不推手机，只留痕。 */
+  eventStale: 'analysis-event-stale',
   cancelled: 'analysis-cancelled',
   invalidJson: 'analysis-invalid-json',
   invalidOutputSchema: 'analysis-invalid-output-schema',

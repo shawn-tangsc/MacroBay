@@ -35,12 +35,18 @@ export async function newsRoundsWiringOf(input: Readonly<{
   signal?: AbortSignal
   /** 上一期的历史库读口：运行时创建一次、由装配根随 deps 传下来（缺席＝只在快照里找同期观测）。 */
   readingHistory?: NewsReadingHistoryLookup
+  /** 评分阶段判出的事件类（`event_kind`）：时效线的放宽判断只用它，不再问一次模型。 */
+  eventKind?: string
 }>): Promise<NewsRoundsWiring | undefined> {
   if (input.run.analysisKind !== 'news') return undefined
   const invokeText = (input.authorInvocation as { invokeText?: NewsRoundInvokeText } | undefined)?.invokeText
   if (invokeText === undefined) return undefined
   const facts = input.snapshot.facts ?? []
   const triggerFact = facts.find(fact => fact.factId === input.snapshot.trigger?.factId)
+  // 发布时刻：事件时间取不到时当上限。证据引用里那条最准（就是这条新闻的发布时刻），
+  // 取不到才退到触发事实的观测时刻——两样都没有就不带，判据那边按「未知」处理。
+  const publishedAt = (input.snapshot.evidenceRefs ?? []).find(ref => ref.evidenceRefId === input.snapshot.trigger?.evidenceRefId)?.publishedAt
+    ?? (typeof triggerFact?.observedAt === 'string' ? triggerFact.observedAt : undefined)
   /**
    * 工具预算的硬挡（用户 2026-12-12）：走我们 MCP 的那些工具按这次运行记账，第 4 次直接拒。
    * 账本只覆盖「这一跑」——`finally` 一定撤，失败/超时也不留一本脏账给下一单。
@@ -60,6 +66,8 @@ export async function newsRoundsWiringOf(input: Readonly<{
       ...(typeof triggerFact?.sourceUrl === 'string' ? { sourceUrl: triggerFact.sourceUrl } : {}),
       timeoutMs: input.timeoutMs,
       ...(input.readingHistory === undefined ? {} : { readingHistory: input.readingHistory }),
+      ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind }),
+      ...(publishedAt === undefined ? {} : { publishedAt }),
       ...(input.signal === undefined ? {} : { signal: input.signal })
     })
   } finally {

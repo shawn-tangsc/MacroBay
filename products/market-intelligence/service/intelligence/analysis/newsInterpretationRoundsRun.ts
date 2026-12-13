@@ -11,6 +11,7 @@ import {
   newsNoBaselineNoticeOf, newsReadingBaselineLineOf, newsReadingBaselinesHaveComparison, newsReadingBaselinesOf,
   type NewsReadingHistoryLookup
 } from './newsReadingBaseline'
+import { decideNewsEventStaleness, newsEventStaleSentenceOf } from './newsEventStaleness'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { readableAnalysisFactValue } from '../../../contracts/marketAnalysisReadableText'
 import { newsVerificationInstruction } from './newsInterpretationTools'
@@ -141,6 +142,10 @@ export async function runNewsInterpretationRounds(input: Readonly<{
    * 那是原来的行为，退回去也不报错。
    */
   readingHistory?: NewsReadingHistoryLookup
+  /** 评分阶段判出的事件类（`event_kind`）：只用于时效线的放宽判断，不再问一次模型。 */
+  eventKind?: string
+  /** 这条新闻的发布时刻（ISO）：事件时间取不到时拿它当上限。 */
+  publishedAt?: string
   timeoutMs?: number
   signal?: AbortSignal
 }>): Promise<NewsRoundOutcome> {
@@ -254,6 +259,33 @@ export async function runNewsInterpretationRounds(input: Readonly<{
   let calls = 0
   try {
     const factsAnswer = await ask(questions.facts, calls); calls += 1
+    /**
+     * 硬时效线（用户 2026-12-14 定）：**第 1 问回来就判**——超时效当场停，后面的问一次都不花。
+     * 判据在 `newsEventStaleness`（72 小时；policy/enforcement/corporate 7 天），这里只做决定。
+     */
+    const staleness = decideNewsEventStaleness({
+      answerText: factsAnswer,
+      ...(input.publishedAt === undefined || !Number.isFinite(Date.parse(input.publishedAt)) ? {} : { publishedAtMs: Date.parse(input.publishedAt) }),
+      nowMs: Date.parse(input.snapshot.asOf),
+      ...(input.eventKind === undefined ? {} : { eventKind: input.eventKind })
+    })
+    if (staleness.state === 'stale') {
+      const sentence = newsEventStaleSentenceOf(staleness)
+      // 一条日志说清「为什么这一单没写」：依据是事件时间还是发布时刻、距今几天、用的是哪一档窗口。
+      console.log(JSON.stringify({
+        marker: 'MI_NEWS_EVENT_STALE', runId: input.runId, itemId: input.snapshot.trigger?.itemId ?? null,
+        basis: staleness.basis, days: staleness.days, maxAgeHours: Math.round(staleness.maxAgeMs / 3_600_000),
+        eventText: staleness.eventText ?? null, calls, sentence
+      }))
+      return { ok: false, errorCode: 'event-stale', detailCode: sentence, calls }
+    }
+    if (staleness.state === 'unknown') {
+      // 事件时间完全未知：**不阻断**（不当新事件放行、也不当旧事件拦），只记一笔，便于日后回看。
+      console.log(JSON.stringify({
+        marker: 'MI_NEWS_EVENT_TIME_UNKNOWN', runId: input.runId,
+        itemId: input.snapshot.trigger?.itemId ?? null, maxAgeHours: Math.round(staleness.maxAgeMs / 3_600_000), calls
+      }))
+    }
     // 影响先问、读数后给：它还没看到读数，就不可能去评价读数（真机那条的根因）。
     const marketAnswer = await ask(questions.market, calls); calls += 1
     const readingsAnswer = await ask(questions.readings, calls, readingsBlock); calls += 1

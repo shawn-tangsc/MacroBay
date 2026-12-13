@@ -678,3 +678,62 @@ describe('上一期优先来自历史库（用户 2026-12-14 批，Chief 派）'
     expect(turn).toContain('这次没有可对比的上一期')
   })
 })
+
+describe('硬时效线（用户 2026-12-14）：第 1 问回来就判，过期当场停', () => {
+  const runWith = async (options: Readonly<{ factsAnswer: string; eventKind?: string; publishedAt?: string }>) => {
+    const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+      const question = request.messages.at(-1)!.content
+      if (question.includes('发生了什么')) return { ok: true as const, text: options.factsAnswer }
+      return { ok: true as const, text: '答。' }
+    })
+    const outcome = await runNewsInterpretationRounds({
+      runId: 'mi-ar-1', snapshot, invokeText, language: 'zh-CN',
+      ...(options.eventKind === undefined ? {} : { eventKind: options.eventKind }),
+      publishedAt: options.publishedAt ?? '2026-12-09T01:40:00.000Z'
+    })
+    return { outcome, calls: invokeText.mock.calls.length }
+  }
+
+  it('① 事件 3 天前、类别普通 → 不判读、后续问零调用、码 event-stale', async () => {
+    const { outcome, calls } = await runWith({ factsAnswer: '事件发生在 2026-12-06 00:00 UTC，资金被取走。', eventKind: 'exploit' })
+    expect(calls).toBe(1)
+    expect(outcome).toMatchObject({ ok: false, errorCode: 'event-stale' })
+    if (outcome.ok) return
+    expect(outcome.detailCode).toContain('不能：事件已过时效')
+    expect(outcome.detailCode).toContain('距今')
+  })
+
+  it('② 事件 6 天前、类别 policy → 照常判读（7 天窗口）', async () => {
+    const { outcome, calls } = await runWith({ factsAnswer: '政策于 2026-12-03 00:00 UTC 发布。', eventKind: 'policy' })
+    expect(calls).toBe(7)
+    expect(outcome.ok).toBe(true)
+  })
+
+  it('③ 事件 8 天前、类别 policy → 拦（超过 7 天）', async () => {
+    const { outcome, calls } = await runWith({ factsAnswer: '政策于 2026-12-01 00:00 UTC 发布。', eventKind: 'policy' })
+    expect(calls).toBe(1)
+    expect(outcome).toMatchObject({ ok: false, errorCode: 'event-stale' })
+  })
+
+  it('④ 事件时间未知 → 照常判读，并记一笔「未知」', async () => {
+    const { outcome, calls } = await runWith({ factsAnswer: '一名用户把种子短语交给了冒充客服的人。', eventKind: 'exploit' })
+    expect(calls).toBe(7)
+    expect(outcome.ok).toBe(true)
+  })
+
+  it('⑤ 事件 1 小时前 → 照常判读', async () => {
+    const { outcome, calls } = await runWith({ factsAnswer: '事件发生在 2026-12-09 01:00 UTC。', eventKind: 'exploit' })
+    expect(calls).toBe(7)
+    expect(outcome.ok).toBe(true)
+  })
+
+  it('发布时刻已经超出窗口、又没有事件时间 → 按过期处理（发布时刻当上限）', async () => {
+    const { outcome, calls } = await runWith({
+      factsAnswer: '一名用户把种子短语交给了冒充客服的人。',
+      eventKind: 'exploit',
+      publishedAt: '2026-12-04T00:00:00.000Z'
+    })
+    expect(calls).toBe(1)
+    expect(outcome).toMatchObject({ ok: false, errorCode: 'event-stale' })
+  })
+})

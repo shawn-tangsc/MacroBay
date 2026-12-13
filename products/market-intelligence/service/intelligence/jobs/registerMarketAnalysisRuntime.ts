@@ -219,7 +219,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       ? { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }
       : {}),
     timeZone,
-    readingHistory: createNewsReadingHistoryLookup({ dataDir: input.dataDir }), // 上一期读口：运行时建一次、只读懒打开，判读链不自己开库
+    readingHistory: createNewsReadingHistoryLookup({ dataDir: input.dataDir }), ...(input.latestNewsSentiment === undefined ? {} : { newsEventKindOf: (itemId: string) => { try { return input.latestNewsSentiment!(itemId, now())?.eventKind } catch { return undefined } } }), // 上一期读口（运行时建一次、只读懒打开）与时效线要的事件类
     structuredModelInvocation: input.structuredModelInvocation,
     // 盘口档走五问（用户 17:3x）；其它档不受影响。
     sessionDialogue: true,

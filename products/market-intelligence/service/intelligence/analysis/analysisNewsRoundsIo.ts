@@ -110,6 +110,8 @@ function logNewsRound(fields: Readonly<Record<string, unknown>>): void {
  * provider-error，`news-no-output` 只活在明细码里，读者与通知都用不上。
  */
 export function newsRoundsFailureCodeOf(errorCode: string): string {
+  // 时效线不是模型故障：过时效的一单要在殿里读成「这条已经不新鲜了」，不是「模型报错」。
+  if (errorCode === 'event-stale') return MARKET_ANALYSIS_ERROR_CODES.eventStale
   return errorCode === 'news-no-output'
     ? MARKET_ANALYSIS_ERROR_CODES.emptyAnswer
     : MARKET_ANALYSIS_ERROR_CODES.providerError

@@ -217,7 +217,10 @@ export function createAnalysisOrchestrator(deps: Readonly<AnalysisOrchestratorDe
     let dialogueUsed = false
     // 新闻线走四轮问答（用户 2026-12-09）：判据在 `newsInterpretationRoundsRun`，这里只接线。
     // 接线前把作者包一层：每一问先落一行 io、再打一条逐问日志（2026-12-11，见 `analysisNewsRoundsIo`）。
-    const newsRounds = await newsRoundsWiringOf({ run: runRecord, authorInvocation: newsRoundsInvocationWithIo(authorInvocation, { runId: runRecord.id, ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }), model, timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs }), snapshot: withChange as never, ...(proseLanguage === undefined ? {} : { proseLanguage }), ...(deps.readingHistory === undefined ? {} : { readingHistory: deps.readingHistory }), timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, ...(signal === undefined ? {} : { signal }) })
+    // 时效线要「评分阶段判出的事件类」（用户 2026-12-14）：读不到就当未知，走默认 72 小时、不猜类别。
+    const newsTriggerItemId = (withChange as { trigger?: { itemId?: string } }).trigger?.itemId
+    const newsEventKind = newsTriggerItemId === undefined ? undefined : deps.newsEventKindOf?.(newsTriggerItemId)
+    const newsRounds = await newsRoundsWiringOf({ run: runRecord, authorInvocation: newsRoundsInvocationWithIo(authorInvocation, { runId: runRecord.id, ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }), model, timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs }), snapshot: withChange as never, ...(proseLanguage === undefined ? {} : { proseLanguage }), ...(deps.readingHistory === undefined ? {} : { readingHistory: deps.readingHistory }), ...(newsEventKind === undefined ? {} : { eventKind: newsEventKind }), timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, ...(signal === undefined ? {} : { signal }) })
     let newsRoundsUsed = false
     if (newsRounds !== undefined) {
       if (!newsRounds.ok) return fail(runRecord.id, 'failed', newsRoundsFailureCodeOf(newsRounds.errorCode), newsRounds.detailCode ?? newsRounds.errorCode)

@@ -118,6 +118,11 @@ export type AnalysisOrchestratorDeps = Readonly<{
    * 缺省＝只在当次快照里找同期观测（老行为，退回去也不报错）。
    */
   readingHistory?: import('./newsReadingBaseline').NewsReadingHistoryLookup
+  /**
+   * 这条新闻在评分阶段判出的事件类（`event_kind`）：时效线的放宽判断只用它（policy/enforcement/
+   * corporate 是 7 天）。读不到就当未知——那时走默认 72 小时，不猜类别。
+   */
+  newsEventKindOf?: (itemId: string) => string | undefined
   /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */
   logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
   /**
