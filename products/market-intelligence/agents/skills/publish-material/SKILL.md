@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 一条新闻 | 申猴 | `get_news_material(itemId)`（细判读）；`get_news_sentiment_item`（浅字段：标题／来源／时间／正文摘录，**用来核对标题、来源、时间，不用来取判定**） | 判读十二项：事件类／实体／量级／是否系统性／敏感度／谁最关心／这条新闻是什么（interpretation）／影响哪些市场／传导／**读数核对（verdict＋矛盾）**／**什么情况下判断错（invalidation）**／经济影响／判读时间 |
 | 某标的的行情／状态 | 子鼠 | `get_cross_asset_snapshot`（range 1h／24h／7d）；`get_macro_market_snapshot` | 收益曲线、已收盘窗口收益、相关性、相对收益与读数口径；美元指数与黄金的最新价及多窗口变化 |
-| 已有分析结论 | AI分析 | `get_latest_conclusion` | 方向、摘要、成立条件、推翻条件、反证、多周期方向（**只读已发布**，不触发分析） |
+| 已有分析结论 | 酉鸡 | `get_latest_conclusion` | 方向、摘要、成立条件、推翻条件、反证、多周期方向（**只读已发布**，不触发分析） |
 | 情绪面 | 寅虎 | `get_daily_pulse`（六行读数里的恐惧贪婪那一行） | 恐惧贪婪读数，带 available／stale／unavailable／source-disabled 状态、窗口、观测时间 |
 | 资金面 | 未羊 | `get_daily_pulse`（资金费率、稳定币、BTC／ETH ETF 净流三行） | 三行读数与各自状态、窗口、观测时间 |
 | 政策／宏观日程 | 辰龙／子鼠 | `get_policy_path`；`query_macro_calendar` | FOMC 目标区间、会议日期与剩余天数、预测市场定价、SEP 路径、上次票型；日历条目 |
