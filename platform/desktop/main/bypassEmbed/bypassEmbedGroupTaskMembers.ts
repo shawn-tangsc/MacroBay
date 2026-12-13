@@ -77,7 +77,7 @@ export function noticeOf(workflow: GroupTaskWorkflow, members: readonly GroupTas
   const lines = [`任务：${workflow.goal}`]
   stepSpecsOf(workflow, members).forEach((spec, index) => {
     if (spec.deliverable.trim() === '') return
-    lines.push(`${String(index + 1)}. ${spec.actor.name}：交 ${spec.deliverable}`)
+    lines.push(`· ${spec.actor.name}：交 ${spec.deliverable}`)
   })
   lines.push('接力：交完自己那一棒，@ 下一位（写全名），最后一位报整单结论。')
   return lines.join('\n')

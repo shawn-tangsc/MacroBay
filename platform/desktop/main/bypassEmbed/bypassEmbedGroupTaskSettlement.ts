@@ -48,9 +48,9 @@ export function unsettledFailureOf(reason: string, order: readonly string[]): Re
   detail: string
   stuckAt: Readonly<{ who: string; step: string }>
 }> {
+  // 不写「第 N 棒」（用户 2026-12-14：棒次是我自己造的概念，平台按它算必然错）；只写卡在谁。
   const who = order.at(-1) ?? ''
-  const step = `第 ${String(order.length)} 棒`
-  return { detail: `还没结算：${reason}（卡在 ${who} · ${step}）`, stuckAt: { who, step } }
+  return { detail: `还没结算：${reason}（卡在 ${who}）`, stuckAt: { who, step: '未结算' } }
 }
 
 /**

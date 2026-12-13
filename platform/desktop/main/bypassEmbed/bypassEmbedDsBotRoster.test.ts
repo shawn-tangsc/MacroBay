@@ -125,7 +125,7 @@ describe('角色清单：三条内置角色已退役，只剩十二个生肖', (
     expect(instructions).not.toContain('**默认走 `post`**')
     // 受理即回一句「已经安排」，不等出稿；失败由平台直接投那句卡点，它不再补。
     expect(instructions).toContain('立刻只回读者一句「已经安排」')
-    expect(instructions).toContain('失败了，卡在 X（第 N 棒）')
+    expect(instructions).toContain('失败了，卡在 X')
     // 读者问「好了吗」→ 查只读进度口再答；还在跑不给结论，查不到就说查不到。
     expect(instructions).toContain('mcp__macrobay__post_generation_progress')
     expect(instructions).toContain('还在跑就只说进度')
