@@ -192,7 +192,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // 中性的「结果」二字同时覆盖成功与失败：成就是稿本身，不成就是卡在谁（正文里说）。
     [TITLE(IDS.postGenerationResult)]: '【测试】帖子生成结果 · {title}',
     [BODY(IDS.postGenerationResult)]: '测试链路，未真正发布。{body}',
-    [REASON(IDS.postGenerationResult)]: '你点了「生成帖子」，这是测试链路跑出来的一次结果。',
+    [REASON(IDS.postGenerationResult)]: '本次为测试链路的一次生成结果。',
 
     // N12：信号唤起的那次分析出结论。正文由源头拼成品（结论一句 + 半句理由），这张表只是旧记录的回退句。
     [TITLE(IDS.analysisConclusion)]: '分析结论',
@@ -347,7 +347,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     // The generated-post line only generates and never publishes, so the whole notice is marked as a test.
     [TITLE(IDS.postGenerationResult)]: '[Test] Post generation result · {title}',
     [BODY(IDS.postGenerationResult)]: 'Test line — not actually published. {body}',
-    [REASON(IDS.postGenerationResult)]: 'You pressed "Generate post"; this is one result from the test line.',
+    [REASON(IDS.postGenerationResult)]: 'A test-line generation result.',
 
     [TITLE(IDS.analysisConclusion)]: 'Analysis conclusion',
     [BODY(IDS.analysisConclusion)]: 'The conclusion from this analysis is ready.',
