@@ -16,7 +16,7 @@ import { OX_DIVISION_LEAD_AGENT_ID, type OxDivisionMember, type OxDivisionMember
 import { actorAvatarOf } from './avatars'
 import type { PostRunSource } from '../../../../contracts/postRunSource'
 import { accountConflictOf, runConclusionOf } from './postRunOutcome'
-import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
+import { activityLineOf, broadcastSummaryLineOf, cardHeadAndSubjectOf, failedReasonLineOf, isHallItemReportable, latestPerWorkKey } from './zodiacHallCardLines'
 import { HallUsageLine } from './zodiacHallUsage'
 import { WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE } from '../../../../service/intelligence/store/workLogFacts'
 import './zodiacHallDetailDefaults'
@@ -75,6 +75,8 @@ export const HALL_TEXT_KEYS = Object.freeze({
   activityEmpty: 'pages.intelligence.portal.dashboard.workLog.hall.activityEmpty',
   activityUnreadable: 'pages.intelligence.portal.dashboard.workLog.hall.activityUnreadable',
   cursorReset: 'pages.intelligence.portal.dashboard.workLog.hall.cursorReset',
+  /** 失败行第二行翻不出人话时的那句（用户 2026-12-13）。 */
+  failedReasonUnrecorded: 'pages.intelligence.portal.dashboard.workLog.hall.failedReasonUnrecorded',
   openDetail: 'pages.intelligence.portal.dashboard.workLog.hall.openDetail',
   stepQueued: 'pages.intelligence.portal.dashboard.workLog.hall.stepQueued',
   stepPreparing: 'pages.intelligence.portal.dashboard.workLog.hall.stepPreparing',
@@ -383,6 +385,20 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                     titleParams: item.titleParams as Record<string, unknown> | undefined,
                     resolve: set, unavailable: [WORK_LOG_OBJECT_UNAVAILABLE, WORK_LOG_SUMMARY_UNAVAILABLE]
                   })
+                  /**
+                   * 失败行的第二行必须带原因（用户 2026-12-13 真机：只有对象、没有原因）。
+                   * 只对终态 failed 生效；成功 / 进行中保持原样。
+                   */
+                  const failureReason = failedReasonLineOf({
+                    status: concludedStatus,
+                    payload: item.payload,
+                    summary: item.summary,
+                    unrecordedText: set(HALL_TEXT_KEYS.failedReasonUnrecorded)
+                  })
+                  /** 失败行：对象 + 「 · 」 + 原因；没有对象就只给原因。 */
+                  const failedSecondLine = failureReason === ''
+                    ? ''
+                    : [cardSubject, failureReason].filter((part) => part !== '').join(' · ')
                   return (
                     <li key={item.workKey} data-actor={item.actorKey}>
                       <button type="button" className="zodiac-hall__row zodiac-hall__card" aria-label={set(HALL_TEXT_KEYS.openDetail)} aria-expanded={detail?.workKey === item.workKey ? true : false} onClick={() => props.onOpen(item.workKey)}>
@@ -393,9 +409,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                           <HallUsageLine resolveText={set} tokens={item.tokens} />
                           <StatusPill tone={toneOf(concludedStatus as WorkLogListItem['status'])} labelKey={statusKey(concludedStatus as WorkLogListItem['status'])} resolveText={set} />
                         </span>
-                        {cardSubject === ''
-                          ? null
-                          : <span className="zodiac-hall__card-title">{cardSubject}</span>}
+                        {failedSecondLine !== ''
+                          ? <span className="zodiac-hall__card-title">{failedSecondLine}</span>
+                          : cardSubject === ''
+                            ? null
+                            : <span className="zodiac-hall__card-title">{cardSubject}</span>}
                         {/*
                           第二行：播报行走**数据行**（期次 · 发布日 · 摘要，Chief 2026-12-11）——
                           缺摘要整行不渲染，摘要已经在这一行里，就不再画普通摘要行（否则同一句两遍）。
@@ -404,9 +422,11 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                         */}
                         {broadcastLine !== null
                           ? <span className="zodiac-hall__card-broadcast">{broadcastLine}</span>
-                          : item.summary === undefined || item.summary.trim() === ''
+                          : failureReason !== ''
                             ? null
-                            : <span className="zodiac-hall__card-note">{item.summary.trim()}</span>}
+                            : item.summary === undefined || item.summary.trim() === ''
+                              ? null
+                              : <span className="zodiac-hall__card-note">{item.summary.trim()}</span>}
                         {conclusion === 'ok' || conclusion === 'partial' ? (
                           <span className="zodiac-hall__card-account">
                             {set(HALL_TEXT_KEYS.accountSent)}

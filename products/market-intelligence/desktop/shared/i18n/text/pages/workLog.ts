@@ -132,6 +132,8 @@ export const workLogText = {
       naReads: '读数核对',
       naInvalidation: '什么情况下这个看法会变',
       naDeepReview: '已转深评',
+      naDeepReviewTransferred: '已转出',
+      naDeepReviewPending: '已判定转出，尚未送出',
       naQaTitle: '原始问答',
       naQaCount: '{count} 问',
       naQaAsk: '题面要点',
@@ -189,6 +191,8 @@ export const workLogText = {
       activityEmpty: '现在没有角色在干活',
       cursorReset: '记录已清理，已重新载入',
       openDetail: '打开详情',
+      /** 失败行第二行翻不出人话时的那句（用户 2026-12-13：失败必须带原因）。 */
+      failedReasonUnrecorded: '未记录原因',
       postRun: {
         title: '发稿详情',
         no: '单号',
@@ -416,6 +420,8 @@ export const workLogText = {
       naReads: 'Readings checked',
       naInvalidation: 'What would change this view',
       naDeepReview: 'Sent for deep review',
+      naDeepReviewTransferred: 'Sent',
+      naDeepReviewPending: 'Judged worth sending, not sent yet',
       naQaTitle: 'Raw Q&A',
       naQaCount: '{count} questions',
       naQaAsk: 'Question',
@@ -455,6 +461,7 @@ export const workLogText = {
       activityEmpty: 'No role is working right now',
       cursorReset: 'Records were cleaned up; reloaded',
       openDetail: 'Open details',
+      failedReasonUnrecorded: 'Reason not recorded',
       postRun: {
         title: 'Post run',
         no: 'Order',

@@ -80,6 +80,39 @@ export function cardSubjectOf(input: Readonly<{
   return input.sentence === undefined ? bare : input.sentence(bare).trim()
 }
 
+/**
+ * 失败行第二行的**原因一句**（用户 2026-12-13 真机：列表里只有「关于（申猴 · 重点舆情）的帖子」，没有失败原因）。
+ *
+ * 口径：
+ * 1. 只给终态 failed 的行；成功 / 进行中保持原样（进行中给的是过程话）。
+ * 2. 取这一单 payload.detail 的第一句（没有才回落 summary），去掉宿主内部码，一行不换行。
+ * 3. 翻不出人话（只剩英文码 / 空的）→ 调用方给的那句「未记录原因」，不许把码直接印上屏。
+ * 4. 过长截断，保持一行。
+ */
+export const FAILED_REASON_MAX = 48
+
+export function failedReasonLineOf(input: Readonly<{
+  status: string
+  payload?: Readonly<Record<string, unknown>>
+  summary?: string
+  /** 读不到人话时写这句（i18n，调用方传）。 */
+  unrecordedText: string
+}>): string {
+  if (input.status !== 'failed') return ''
+  const detail = typeof input.payload?.detail === 'string' ? input.payload.detail.trim() : ''
+  const raw = detail !== '' ? detail : (input.summary ?? '').trim()
+  const first = (raw.split(/[。\n]/u)[0] ?? '').trim()
+  const cleaned = first
+    .replace(/create-room-refused\s*[：:]\s*/giu, '')
+    .replace(/\bbot\/refused\b/giu, '')
+    .replace(/^[a-z][a-z0-9_-]*\s*[：:]\s*/iu, '')
+    .replace(/\s{2,}/gu, ' ')
+    .trim()
+  // 只剩英文/码 = 翻不出人话，照实说没记到，不印码。
+  if (cleaned === '' || !/[\u4e00-\u9fa5]/u.test(cleaned)) return input.unrecordedText
+  return cleaned.length > FAILED_REASON_MAX ? `${cleaned.slice(0, FAILED_REASON_MAX)}…` : cleaned
+}
+
 /** 动作词表的键前缀（对象表不是句子，不该进 `HALL_TEXT_KEYS`）。 */
 export const CARD_ACTION_KEY_PREFIX = 'pages.intelligence.portal.dashboard.workLog.hall.action'
 /** 第二行只用这一条共享句式：`「{object}」`——十二只同一句，动作已经在头行（用户 2026-12-12）。 */
