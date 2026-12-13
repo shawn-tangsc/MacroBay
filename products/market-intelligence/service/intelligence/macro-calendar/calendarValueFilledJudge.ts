@@ -1,6 +1,11 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 import type { NotificationContentByLanguage, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
+import {
+  MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS, notificationEventReasonKey, notificationEventTitleKey
+} from '../../../contracts/notificationEventKeys'
+import { calendarNotificationSentence } from './calendarNotificationCopy'
+
 /**
  * **「这次补到的值该不该推给读者」由丑牛自己判断**（用户 2026-12-11 定）。
  *
@@ -96,8 +101,13 @@ export function calendarValueFilledRuleBlock(input: Readonly<{
   return undefined
 }
 
+/** 标题与「为什么收到」**只从文案表取**（B 方案，2026-12-13）：代码里不再写可见字面量。 */
 export function calendarValueFilledNotifTitle(language: 'zh-CN' | 'en-US'): string {
-  return language === 'en-US' ? '🐂 Ox · Value filled from web' : '🐂 丑牛 · 网上补到值'
+  return calendarNotificationSentence(language, notificationEventTitleKey(IDS.calendarValueFilled))
+}
+
+function reasonOf(language: 'zh-CN' | 'en-US'): string {
+  return calendarNotificationSentence(language, notificationEventReasonKey(IDS.calendarValueFilled))
 }
 
 /** 正文：`事件名 · 期次` 一行 + `网上共识 3.7% · bea.gov`；同一轮多测度用 `/` 并列，最多 3 项。 */
@@ -116,9 +126,19 @@ export function renderCalendarValueFilledNotification(input: Readonly<{
     const more = input.items.length > 3 ? ` 等 ${input.items.length} 项` : ''
     return `${input.eventName} · ${input.periodKey} 期\n${shown.join(' / ')}${more}`
   }
+  const contentOf = (language: 'zh-CN' | 'en-US'): { title: string; body: string; reason: string } | undefined => {
+    const title = calendarValueFilledNotifTitle(language)
+    const reason = reasonOf(language)
+    // 文案表缺这一格就不发（调用方把 `undefined` 当「不推」）：不在这里凑一句新的可见文案。
+    if (title === '' || reason === '') return undefined
+    return { title, body: body(language), reason }
+  }
+  const zh = contentOf('zh-CN')
+  const en = contentOf('en-US')
+  if (zh === undefined && en === undefined) return undefined
   return Object.freeze({
-    'zh-CN': { title: calendarValueFilledNotifTitle('zh-CN'), body: body('zh-CN'), reason: '你打开了日历事件的网上补值通知。' },
-    'en-US': { title: calendarValueFilledNotifTitle('en-US'), body: body('en-US'), reason: 'You turned on web value updates for calendar events.' }
+    ...(zh === undefined ? {} : { 'zh-CN': zh }),
+    ...(en === undefined ? {} : { 'en-US': en })
   })
 }
 

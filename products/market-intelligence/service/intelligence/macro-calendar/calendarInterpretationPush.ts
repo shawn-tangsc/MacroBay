@@ -1,5 +1,10 @@
 import type { NotificationContentByLanguage, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
+import {
+  MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as IDS, notificationEventReasonKey, notificationEventTitleKey
+} from '../../../contracts/notificationEventKeys'
+import { calendarNotificationSentence } from './calendarNotificationCopy'
+
 /**
  * 解读出稿推手机（用户 2026-12-11）。
  *
@@ -14,17 +19,16 @@ import type { NotificationContentByLanguage, NotificationSubmitRequest } from '@
 export const CALENDAR_INTERPRETATION_EVENT_ID = 'market-intelligence.calendar.interpretation' as const
 
 /**
- * 标题与「为什么收到」：与播报同一做法（`calendarBroadcastNotifTitle`），
- * 播报自己的徽记与名字只此一处，这里同样只此一处，不散到调用点。
+ * 标题与「为什么收到」：**只从文案表取**（B 方案，2026-12-13）。以前这里写死两句，
+ * 表里再存一份，同一个通知在通知中心与真推送里就会由两个来源决定写哪句。
+ * 徽记与名字因此也只有一处：表里那份。
  */
 export function calendarInterpretationNotifTitle(language: 'zh-CN' | 'en-US'): string {
-  return language === 'en-US' ? '🐂 Ox · Release interpretation' : '🐂 丑牛 · 发布解读'
+  return calendarNotificationSentence(language, notificationEventTitleKey(IDS.calendarInterpretation))
 }
 
 function reasonOf(language: 'zh-CN' | 'en-US'): string {
-  return language === 'en-US'
-    ? 'You turned on the release interpretation for calendar events.'
-    : '你打开了日历事件的发布解读。'
+  return calendarNotificationSentence(language, notificationEventReasonKey(IDS.calendarInterpretation))
 }
 
 /**
@@ -46,12 +50,21 @@ export function renderCalendarInterpretationNotification(input: Readonly<{
     const full = text.trim()
     return heading === '' ? full : `${heading}\n${full}`
   }
-  const zh = line('zh-CN')
-  const en = line('en-US')
+  const contentOf = (language: 'zh-CN' | 'en-US', text: string | undefined):
+    { title: string; body: string; reason: string } | undefined => {
+    if (text === undefined) return undefined
+    const title = calendarInterpretationNotifTitle(language)
+    const reason = reasonOf(language)
+    // 文案表缺这一格就不发：宁可不推，也不在这里补一句新的可见文案（那会变成第二个来源）。
+    if (title === '' || reason === '') return undefined
+    return { title, body: text, reason }
+  }
+  const zh = contentOf('zh-CN', line('zh-CN'))
+  const en = contentOf('en-US', line('en-US'))
   if (zh === undefined && en === undefined) return undefined
   return Object.freeze({
-    ...(zh === undefined ? {} : { 'zh-CN': { title: calendarInterpretationNotifTitle('zh-CN'), body: zh, reason: reasonOf('zh-CN') } }),
-    ...(en === undefined ? {} : { 'en-US': { title: calendarInterpretationNotifTitle('en-US'), body: en, reason: reasonOf('en-US') } })
+    ...(zh === undefined ? {} : { 'zh-CN': zh }),
+    ...(en === undefined ? {} : { 'en-US': en })
   } as NotificationContentByLanguage)
 }
 

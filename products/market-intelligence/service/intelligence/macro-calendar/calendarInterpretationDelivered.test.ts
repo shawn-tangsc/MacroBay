@@ -84,4 +84,26 @@ describe('推送给客户的那一份原文：同函数、逐字、可回查', (
       .toBeUndefined()
     database.close(); database2.close()
   })
+
+  it('④ 投递后正文被改写：读回来仍是投递那一刻那一份（殿里不按当前正文/模板重拼）', () => {
+    const database = openDatabase()
+    const deliveredText = '这是投递那一刻的成品：核心通胀回落，方向与官方一致，全文到此结束。'
+    readyRow(database, { eventKey: 'evt-5', dataKey: 'hash-5', locale: 'zh-CN', text: deliveredText })
+    const content = renderCalendarInterpretationNotification({
+      eventName: '核心 CPI', periodKey: '2026-11', 'zh-CN': deliveredText })!
+    const rendered = content['zh-CN']!
+    recordCalendarInterpretationDelivered(database, {
+      eventKey: 'evt-5', dataKey: 'hash-5', locale: 'zh-CN', title: rendered.title, body: rendered.body })
+
+    // 事后正文换了（重生成写了新版、或有人改了这一行）：解读本身变了，但推送原文是历史事实。
+    database.prepare(`update mi_macro_calendar_event_interpretation set text = ? where event_key = 'evt-5'`)
+      .run('换成了另一段完全不同的正文。')
+    const row = readCalendarInterpretation(database, { eventKey: 'evt-5', dataKey: 'hash-5', locale: 'zh-CN' })
+    expect(row?.text, '正文确实换了（这条用例才不是在自证）').toBe('换成了另一段完全不同的正文。')
+    expect(row?.delivered?.body, '殿里那一块必须是投递时冻结的原文').toBe(rendered.body)
+    expect(row?.delivered?.body).not.toBe('换成了另一段完全不同的正文。')
+    // 改文案表（标题那句）也不许回写历史行：标题同样是投递时那一串。
+    expect(row?.delivered?.title).toBe(rendered.title)
+    database.close()
+  })
 })
