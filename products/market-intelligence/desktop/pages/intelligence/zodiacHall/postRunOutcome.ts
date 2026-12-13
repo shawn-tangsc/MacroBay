@@ -15,9 +15,11 @@ export function runConclusionOf(input: Readonly<{
 }>): RunConclusion | null {
   const post = input.account?.post
   if (post === undefined) return null
-  if (post.state === 'published') {
-    return (input.account?.attempts ?? []).some((attempt) => attempt.result === 'sent') ? 'ok' : 'partial'
-  }
+  // 账里只要有 `sent`，这一单就是发出去过——`state` 停在 `ready`／`writing` 是旧行没跟上账
+  // （2026-12-13 真机：投递 02:24:44 已 sent、state 还是 ready，抽屉却写「稿成未投递」）。
+  // 「不另推」≠「不投递」：有没有发出去只看投递记录。只前进、不倒退，账仍压过 state。
+  if ((input.account?.attempts ?? []).some((attempt) => attempt.result === 'sent')) return 'ok'
+  if (post.state === 'published') return 'partial'
   if (post.state === 'ready') return 'partial'
   if (post.state === 'writing' || post.state === 'review' || post.state === 'selected' || post.state === 'proposed') return 'run'
   // rejected／discarded／expired／postmortem：这种单的结论还在工作记录里。
