@@ -7,26 +7,24 @@
  *
  * 注册顺序由 `ZodiacHall.tsx` 保证：默认 12 类先登记，本文件在它之后执行（后写覆盖先写）。
  */
-import { registerZodiacHallDetailContent } from '../zodiacHallDetailRegistry'
-import {
-  POST_GENERATION_WORK_KEY_PREFIX,
-  PostGenerationDetailContent,
-  type PostGenerationPayload
-} from '../postGenerationDetail/PostGenerationDetailContent'
+import { registerZodiacHallDetailContent, resolveZodiacHallDetailDefault } from '../zodiacHallDetailRegistry'
 import { PostRunDetailBody } from './PostRunDetailBody'
 
-registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => {
+export function registerSnakeHallDetailContent(): void {
+  registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => {
   const latest = detail.items.at(-1)
-  const payload = latest?.payload
-  if (latest !== undefined && latest.workKey.startsWith(POST_GENERATION_WORK_KEY_PREFIX) && payload !== undefined && payload !== null) {
-    return (
-      <PostGenerationDetailContent
-        emptyLabel={resolveText('pages.intelligence.portal.dashboard.workLog.hall.groupEmpty')}
-        payload={payload as PostGenerationPayload}
-        status={latest.status}
-      />
-    )
+  // 老发稿单（askbot:）一行不动，仍走它自己的内容页。
+  if (latest !== undefined && latest.workKey.startsWith('askbot:')) {
+    return <PostRunDetailBody detail={detail} resolveText={resolveText} />
   }
-  // 其它一律仍走发稿单自己的内容页（这一条线一行没改）。
-  return <PostRunDetailBody detail={detail} resolveText={resolveText} />
+  /**
+   * 「生成帖子」（postgen:）**暂时不画内容**（用户 2026-12-13：不许我方自排）。
+   * 按已定契约「没有注册就什么都不渲染」，这里退回殿的默认内容（只出对象行）——
+   * 不拿自造的版面顶上；等业务（巳蛇）给出块顺序与字段清单、用户点头后再照那份形状注册。
+   * `PostGenerationDetailContent` 仍留在仓库里（组件与用例），只是**不再被注册调用**。
+   */
+  return resolveZodiacHallDetailDefault('zodiac-snake')?.(detail, resolveText) ?? null
 })
+}
+
+registerSnakeHallDetailContent()

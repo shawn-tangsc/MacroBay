@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { workLogActors } from '../../../../contracts/workLogActors'
 import { zodiacActorKeys } from '../../../../contracts/workLog'
 import type { WorkLogDetail } from '../../../../service/intelligence/store/workLogReader'
-import { registerZodiacHallDetailContent } from './zodiacHallDetailRegistry'
+import { registerZodiacHallDetailDefault } from './zodiacHallDetailRegistry'
 import { ChiefSelfTestDetailContent, type ChiefSelfTestPayload } from './chiefSelfTestDetail/ChiefSelfTestDetailContent'
 import { NewsAnalysisDetailSlot, newsAnalysisDetailDataOf } from './newsAnalysisDetail/NewsAnalysisDetailSlot'
 import { marketStateDetailContent } from './zodiacHallDetailMarketState'
@@ -77,20 +77,20 @@ function defaultDetailContent(detail: WorkLogDetail, resolveText: Resolve): Reac
 }
 
 for (const actorKey of zodiacActorKeys) {
-  registerZodiacHallDetailContent(actorKey, defaultDetailContent)
+  registerZodiacHallDetailDefault(actorKey, defaultDetailContent)
 }
 
 /**
  * 子鼠（市场状态）的内容槽（用户 2026-12-12 点头的原型）：结论行 → 正文四段 → 触发 → 对象 → 失效条件。
  * 覆盖必须在默认登记之后——注册表是「后写覆盖先写」。
  */
-registerZodiacHallDetailContent('zodiac-rat', marketStateDetailContent)
+registerZodiacHallDetailDefault('zodiac-rat', marketStateDetailContent)
 
 /**
  * 申猴 · 新闻分析（用户 2026-12-12 定稿）：有 `newsAnalysisDetail` 投影就画内容页；
  * 没有就回落到默认块（结论 + 对象 + 可见字段）——不画半页空标题。
  */
-registerZodiacHallDetailContent('zodiac-monkey', (detail, resolveText) => (
+registerZodiacHallDetailDefault('zodiac-monkey', (detail, resolveText) => (
   newsAnalysisDetailDataOf(detail) === undefined
     ? defaultDetailContent(detail, resolveText)
     : <NewsAnalysisDetailSlot detail={detail} resolveText={resolveText} />
@@ -106,7 +106,7 @@ registerZodiacHallDetailContent('zodiac-monkey', (detail, resolveText) => (
  * 「小道童 · 测试群能力」（用户 2026-12-13）：自测那一行点开后按整轮上报画。
  * actor 是 chief（非生肖），内容只吃 payload、不回查库。
  */
-registerZodiacHallDetailContent('chief', (detail, resolveText) => {
+registerZodiacHallDetailDefault('chief', (detail, resolveText) => {
   const latest = detail.items.at(-1)
   if (latest === undefined) return null
   const payload = latest.payload

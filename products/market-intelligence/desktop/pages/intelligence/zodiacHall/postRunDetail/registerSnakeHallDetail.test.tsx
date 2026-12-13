@@ -18,10 +18,13 @@ describe('殿详情分层的守卫', () => {
     }
   })
 
-  it('发稿线自己的注册文件按 workKey 前缀分派两条线', () => {
+  it('发稿线自己的注册文件：askbot 走老发稿单；postgen 暂时退回殿默认（不自排）', () => {
     const source = readFileSync(join(here, 'registerSnakeHallDetail.tsx'), 'utf8')
-    expect(source).toContain('POST_GENERATION_WORK_KEY_PREFIX')
-    expect(source).toContain('PostGenerationDetailContent')
+    expect(source).toContain('askbot:')
     expect(source).toContain('PostRunDetailBody')
+    expect(source).toContain('resolveZodiacHallDetailDefault')
+    // 用户 2026-12-13：不许我方自排 —— 自造组件不再被注册调用（注释里提一句允许）。
+    expect(source).not.toContain('<PostGenerationDetailContent')
+    expect(source).not.toContain("from '../postGenerationDetail/PostGenerationDetailContent'")
   })
 })
