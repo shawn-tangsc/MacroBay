@@ -25,6 +25,7 @@ import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsSt
 import { createMarketAnalysisSettingsService } from './application/marketAnalysisSettingsService'
 import { createAnalysisWebEvidenceLookup } from './analysis/analysisWebEvidenceLookup'
 import { createWorkLogNewsJudgement } from './news-sentiment/workLogNewsJudgementInjection'
+import { createNewsPushMagnitudeOf } from './jobs/analysisNewsPushMagnitudeWiring'
 import { registerMarketAnalysisRuntime } from './jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from './analysis/modelNetworkReadiness'
 import { registerIntelligenceJobs } from './jobs/registerIntelligenceJobs'
@@ -403,13 +404,12 @@ export function createIntelligenceRuntimes(input: {
     // 打不开就是没有基线：新闻闸把每条判成「还没启用」并各记一行，可见可查，不花额度。
     newsAnalysisBaseline = undefined
   }
-  // 拒绝事实要落进 app.log：在装配处登记一次，拒绝路径现读（见 analysisDiagnosticLog 的理由）。
   setAnalysisDiagnosticLog(hooks?.log)
   // 殿行的「结果」在评分库，写点只有分析库句柄：读口在这里构造、把值递进去（见 workLogNewsJudgementInjection）。
   const newsJudgementOf = createWorkLogNewsJudgement({ storeOf: () => newsSentimentExposure.store, ...(hooks?.log === undefined ? {} : { log: hooks.log }) })
   const marketAnalysisRuntime = registerMarketAnalysisRuntime({
     jobRuntime,
-    // 殿行的「对象 + 结果」：运行 → 摘要里的 itemId → 这里注入的判定读口。
+    newsPushMagnitudeOf: createNewsPushMagnitudeOf(() => newsSentimentExposure.store),
     newsJudgementOf,
     ...(newsSentimentExposure.enrichment === undefined ? {} : { newsBodyEnrichment: { enrichItems: newsSentimentExposure.enrichment.enrichItems } }), // 正文缺失时现场取
     ...(input.recordDragonHall === undefined ? {} : { recordDragonHall: input.recordDragonHall }),
