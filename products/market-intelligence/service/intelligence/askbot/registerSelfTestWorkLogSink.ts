@@ -33,39 +33,11 @@ export function registerSelfTestWorkLogSink(input: Readonly<{
   submitNotification?: (request: NotificationSubmitRequest) => Promise<unknown>
 }>): void {
   setGroupSelfTestOutcomeSink((outcome) => {
-    const requestKey = `group-self-test:${outcome.roomName}`
-    const rows = outcome.steps.length > 0
-      ? outcome.steps.map((step, index) => ({
-        botName: step.actorKey,
-        summary: step.summary,
-        revision: index + 1
-      }))
-      : [{ botName: '', summary: outcome.detail, revision: 1 }]
-
-    for (const row of rows) {
-      // botName 用 actorKey 反查不到生肖时 writeAskBotWorkLog 会返回 unmapped——跳过并记一行日志，不借名。
-      const result = writeAskBotWorkLog(input.workLog, {
-        kind: 'analysis',
-        status: outcome.ok ? 'succeeded' : 'failed',
-        processText: null,
-        deliverable: row.summary,
-        botName: row.botName,
-        requestKey: `${requestKey}:${String(row.revision)}`,
-        at: Date.now(),
-        revision: 1,
-        object: outcome.roomName === '' ? '测试群能力' : `测试群能力 · ${outcome.roomName}`,
-        summary: row.summary,
-        step: 'final'
-      })
-      if (result === 'unmapped') {
-        input.log?.('warn', 'bypass-embed.self-test-record-unmapped', { actorKey: row.botName })
-      } else if (result === 'disabled') {
-        // 灰着的两只（午马/亥猪）没有写点——**这是契约规定的**，不是失败。
-        // 早先这里静默吞掉，殿里少两行却一条日志都没有；现在至少能查「为什么没那两行」。
-        input.log?.('info', 'bypass-embed.self-test-record-skipped', { actorKey: row.botName, reason: 'disabled' })
-      }
-    }
-
+    /**
+     * 用户 2026-12-13：**殿里只显示一条「小道童一卦 · 测试群能力」**，
+     * 每个角色做了什么、交了什么，全进那一条的详情里——不再给两个角色各写一行。
+     * （早先那种写法会在殿里多出两行，对象还都写成「测试群能力」，读者看不出是谁在干活。）
+     */
     /**
      * 整轮上报写一行「小道童 · 测试群能力」（用户 2026-12-13）：
      * actor 是非生肖的 `chief`（契约已分开，12 格不受影响），payload 存整轮过程，
