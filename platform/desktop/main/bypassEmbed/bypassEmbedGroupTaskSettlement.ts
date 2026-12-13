@@ -64,34 +64,51 @@ export type WatchdogAction =
   | Readonly<{ kind: 'escalate'; nudges: number; text: string }>
   | Readonly<{ kind: 'stuck'; nudges: number; detail: string }>
 
-export function watchdogActionOf(input: Readonly<{
-  who: string
-  stepLabel: string
-  lastSaid: string
+export type StallReport =
+  | Readonly<{ kind: 'report'; nudges: number; text: string }>
+  | Readonly<{ kind: 'stuck'; nudges: number; detail: string }>
+
+/**
+ * 超时之后平台该说什么（用户 2026-12-14：「你在乱指挥，应该让主理人根据上下文指挥」）。
+ *
+ * 平台**不再**指定催谁、不再排「第 N 棒」——它没有上下文，替后台算人头必然催错
+ * （00:12 那单：实际写手是现场临时点的，平台却一直 @ 表上那位）。
+ * 这里只把可核的上下文交给主理人：最近谁说了什么、停了多久、群名是什么；
+ * 催不催、催谁、要不要按结单收口，由它看完上下文自己决定。
+ * 次数用尽才是真「卡住」——那时也只说卡了多久，不点名谁。
+ */
+export function stallReportOf(input: Readonly<{
+  roomName: string
   nudges: number
-  escalated: boolean
   maxNudges: number
-}>): WatchdogAction {
-  const { who, stepLabel, lastSaid, maxNudges, nudges, escalated } = input
-  if (nudges === 0) return { kind: 'nudge', nudges: 1, text: `@${who} 还在等你这一棒，做完交一声。` }
-  if (!escalated && nudges >= maxNudges) {
+  /** 最近几条群消息（说话人 + 原文，已截断）；平台只搬上下文，不下结论。 */
+  recent: readonly string[]
+  lastSpeaker: string
+  lastSaidAt: number
+  now: number
+}>): StallReport {
+  const minutes = Math.max(1, Math.round(Math.max(0, input.now - input.lastSaidAt) / 60_000))
+  const who = input.lastSpeaker === '' ? '还没人说话' : input.lastSpeaker
+  if (input.nudges >= input.maxNudges) {
     return {
-      kind: 'escalate',
-      nudges: nudges + 1,
-      // 名字只从唯一来源取：真机写死过短名，与宿主里的完整显示名对不上，谁都没被唤醒。
-      text: `@${CHIEF_NAME} 去问一下 ${who}：${stepLabel} 这一棒还没交（已催 ${String(maxNudges)} 次），别代它做。`
+      kind: 'stuck',
+      nudges: input.nudges,
+      detail: `卡住：这一单停了 ${String(minutes)} 分钟，已交给主理人处置（平台不替它指定谁该干活）。`
     }
   }
-  if (nudges < maxNudges * 2) {
-    return {
-      kind: 'nudge',
-      nudges: nudges + 1,
-      text: `@${who} ${stepLabel} 还没交（第 ${String(nudges + 1 - maxNudges)} 次催），再不交就按卡住收口。`
-    }
-  }
-  return {
-    kind: 'stuck',
-    nudges,
-    detail: `卡住：${who} · ${stepLabel} · 催了 ${String(nudges)} 次 · 它最后一次说：${lastSaid === '' ? '一句都没说' : lastSaid.slice(0, 60)}`
-  }
+  const text = [
+    `@${CHIEF_NAME} 这一单停住了：最近一句是 ${who} 说的（${String(minutes)} 分钟前），群名「${input.roomName}」。`,
+    ...(input.recent.length === 0 ? [] : ['最近几条：', ...input.recent.map((line) => `· ${line}`)]),
+    '你看一下上下文，该催就催、该催谁就催谁；已经结单就直接按结单收口。'
+  ].join('\n')
+  return { kind: 'report', nudges: input.nudges + 1, text }
+}
+
+/**
+ * 从一句群消息里取「被 @ 的那个人」（用户 2026-12-14：现场临时指派时，谁被 @ 谁就是这一棒的交付人）。
+ * 名字形如「墨鳞 · 深度」：允许中间有「 · 」；取不到就是空串——不猜。
+ */
+export function mentionTargetOf(text: string): string {
+  const matched = /@([^\s@，。；：、,;:!?！？]{1,24}(?:\s[·・]\s[^\s@，。；：、,;:!?！？]{1,24})?)/u.exec(text)
+  return matched?.[1]?.trim() ?? ''
 }

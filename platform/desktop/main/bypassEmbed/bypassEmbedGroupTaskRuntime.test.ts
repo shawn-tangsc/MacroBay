@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import {
   groupTaskNameIssueOf,
   runGroupTask,
@@ -142,14 +143,15 @@ describe('群任务运行时', () => {
 
     expect(result.ok).toBe(false)
     // 催 3 次 → 转管理员 1 条 → 再催 3 次才判卡住（2026-12-13：卡住不许当常态）。
-    expect(result.nudges).toBe(6)
+    // 新口径（2026-12-14）：平台只报「卡了」给主理人，最多 3 次；不自动 @ 任何成员、不点名谁。
+    expect(result.nudges).toBe(3)
     expect(result.detail).toContain('卡住')
-    expect(result.detail).toContain('催了 6 次')
-    expect(result.detail).toContain(lead.name)
-    expect(result.stuckAt).toEqual({ who: lead.name, step: '第 1 棒' })
-    // 开场 1 条 + 催 3 条 + 管理员 1 条 + 再催 2 条（第 6 次后判死，不再发）。
-    expect(posts).toHaveLength(7)
-    expect(posts.slice(1).filter((text) => !text.includes('@小道童')).every((text) => text.includes(`@${lead.name}`))).toBe(true)
+    expect(result.detail).toContain('停了')
+    expect(result.stuckAt).toBeNull()
+    // 开场 1 条 + 报卡了 3 条。
+    expect(posts).toHaveLength(4)
+    expect(posts.slice(1).every((text) => text.includes(`@${CHIEF_NAME}`))).toBe(true)
+    expect(posts.slice(1).every((text) => !text.includes(`@${lead.name}`))).toBe(true)
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'failed'])
     // 运行时不再推：接口上没有 push / notify（推送归业务）。
   })
@@ -160,7 +162,7 @@ describe('群任务运行时', () => {
 
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('卡住')
-    expect(result.stuckAt).toEqual({ who: second.name, step: '第 2 棒' })
+    expect(result.stuckAt).toBeNull()
     expect(result.steps).toHaveLength(1)
   })
 
@@ -244,10 +246,42 @@ describe('收口按「不同发言人」算，不按发言条数（2026-12-13 �
     const { result, revisions } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('卡住')
-    expect(result.stuckAt?.who).toBe(second.name)
+    expect(result.stuckAt).toBeNull()
     expect(result.steps).toHaveLength(1)
     // 进行中 → 群已建好 → 第一棒已交 → 终态失败（同一行原地演进）。
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'running', 'failed'])
+  })
+})
+
+describe('现场临时指派（2026-12-14 真机 00:12：写手是被 @ 出来的，不在成员表上）', () => {
+  it('被 @ 的人交的活算当前棒，steps 记实际发言人（不是表上那位）', async () => {
+    const rows = (poll: number): readonly unknown[] => {
+      const base = [
+        { botId: 'bot-a', name: lead.name, text: '初判：能发，素材够。', time: '2026-12-13T16:12:00.000Z' },
+        { botId: 'bot-c', name: '巳蛇 · 新闻编辑部', text: '@墨鳞 · 深度 第 2 棒你来写。', time: '2026-12-13T16:12:01.000Z' }
+      ]
+      return poll < 2
+        ? base
+        : [...base, { botId: 'bot-x', name: '墨鳞 · 深度', text: '正文：写好了。', time: '2026-12-13T16:13:00.000Z' }]
+    }
+    const { client } = makeRooms({ replies: () => 0, rows })
+    const time = clock()
+    const result = await runGroupTask({ workflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(true)
+    // 谁说的就记谁：这一棒是墨鳞交的，不按成员表记成第二个人。
+    expect(result.steps.map((step) => step.actor)).toEqual([lead.name, '墨鳞 · 深度'])
+  })
+
+  it('没人被 @ 时，旁人的话不算当前棒（不按实际乱贴）', async () => {
+    const rows = (): readonly unknown[] => [
+      { botId: 'bot-a', name: lead.name, text: '初判：能发。', time: '2026-12-13T16:12:00.000Z' },
+      { botId: 'bot-x', name: '墨鳞 · 深度', text: '我插一句：方向可以。', time: '2026-12-13T16:12:01.000Z' }
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows })
+    const time = clock()
+    const result = await runGroupTask({ workflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
+    expect(result.ok).toBe(false)
+    expect(result.steps.map((step) => step.actor)).toEqual([lead.name])
   })
 })
 
@@ -264,8 +298,8 @@ describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟�
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(0)
     expect(result.detail).toContain('卡住')
-    // 开场 1 条 + 催 3 条 + 管理员 1 条 + 再催 2 条；状态行一次都没被当成发言。
-    expect(posts).toHaveLength(7)
+    // 开场 1 条 + 报卡了 3 条；状态行一次都没被当成发言。
+    expect(posts).toHaveLength(4)
   })
 })
 
@@ -332,8 +366,8 @@ describe('认人用宿主真实字段（botId / name），不读不存在的 who
     const { result } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(1)
-    expect(result.detail).toContain('第 2 棒')
-    expect(result.stuckAt?.who).toBe(second.name)
+    expect(result.detail).toContain('卡住')
+    expect(result.stuckAt).toBeNull()
   })
 })
 
@@ -358,8 +392,7 @@ describe('收口回读重建（2026-12-13：证据在群里，别只看现场抓
     const result = await runGroupTask({ workflow: threeMember, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
     expect(result.ok).toBe(false)
     expect(result.steps).toHaveLength(2)
-    expect(result.detail).toContain(third.name)
-    expect(result.detail).toContain('第 3 棒')
+    expect(result.detail).toContain('卡住')
   })
 
   it('③ 回读抛错 → 回落现场集合、判定不变、日志留一行', async () => {
@@ -614,7 +647,7 @@ describe('按步排队（2026-12-13 用户定：同一个人可以出现多步�
     const result = await runGroupTask({ workflow: stepWorkflow, ledger, deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 } })
     expect(result.ok).toBe(false)
     expect(result.steps.map((step) => step.actor)).toEqual([lead.name])
-    expect(result.stuckAt).toEqual({ who: lead.name, step: '第 2 棒' })
+    expect(result.stuckAt).toBeNull()
   })
 
   it('业务让「回第 N 步重来」：清空那步及之后、重跑成功且 redos=1', async () => {

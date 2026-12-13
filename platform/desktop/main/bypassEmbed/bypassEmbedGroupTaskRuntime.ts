@@ -24,7 +24,8 @@ import {
   textOf,
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
-import { settlementOf, speakingNamesOf, runningDetailOf, unsettledFailureOf, watchdogActionOf } from './bypassEmbedGroupTaskSettlement'
+import { mentionTargetOf, settlementOf, speakingNamesOf, runningDetailOf, stallReportOf, unsettledFailureOf } from './bypassEmbedGroupTaskSettlement'
+import { CHIEF_NAME } from './bypassEmbedDsBotNames'
 import { advanceOf, actorQueueOf, stepIndexFor, stepOfRow, stepSpecsOf } from './bypassEmbedGroupTaskSteps'
 import { replayStepsOf } from './bypassEmbedGroupTaskReplay'
 import { groupTaskNameIssueOf } from './bypassEmbedGroupTaskName'
@@ -322,9 +323,10 @@ export async function runGroupTask(input: Readonly<{
   /** 见过的消息（发言人 + 时刻 + 正文）：同一行被反复读到不算新进展，否则轮询永不停。 */
   const seenRows = new Set<string>()
   let lastSeenAt = now()
-  let platformNudged = false
+  const recentSaid: string[] = []
+  let lastSpeaker = ''
+  let lastSaidAt = now(), assigned = '' // assigned：最近一次被 @ 的人（只有它能接走当前棒）
   /** 催满 3 次后是否已转管理员（只转一次）。 */
-  let escalated = false
   /** `progress` 连续读失败次数（读不到群＝立刻收口，不怪 bot）。 */
   let failedPolls = 0
   const speakerOf = (row: unknown): string => {
@@ -333,7 +335,7 @@ export async function runGroupTask(input: Readonly<{
     const byId = botId === '' ? undefined : memberById.get(botId)
     if (byId !== undefined) return byId
     const name = typeof record.name === 'string' ? record.name.trim() : ''
-    return name !== '' && order.includes(name) ? name : ''
+    return name
   }
   /** 等结算的起点与最近一次原因：业务判据没满足时从这里起算超时（不拿「每人说过一次」当完成）。 */
   let settleSince: number | null = null
@@ -387,8 +389,14 @@ export async function runGroupTask(input: Readonly<{
         if (!isRealMessage(row)) continue
         const speaker = speakerOf(row)
         if (speaker === '') continue
+        lastSpeaker = speaker
+        lastSaidAt = observedAt
+        const mentioned = mentionTargetOf(textOf(row)); if (mentioned !== '') assigned = mentioned
+        recentSaid.push(`${speaker}：${textOf(row).slice(0, 80)}`)
+        if (recentSaid.length > 3) recentSaid.shift()
+        if (speaker === CHIEF_NAME) continue
         // 归哪一步由**步骤表**决定，不由谁先说话决定（2026-12-13 用户定）；别人插话不算任何一棒。
-        const target = stepIndexFor(actors.specs, cursor, speaker)
+        const target = stepIndexFor(actors.specs, cursor, speaker, assigned)
         if (target < 0) continue
         if (target === specs.length - 1 && slots[target] !== undefined) round += 1
         const rowTime = typeof record.time === 'string' ? record.time : ''
@@ -469,30 +477,22 @@ export async function runGroupTask(input: Readonly<{
     }
     if (progressed) continue
 
-    /**
-     * 到点没人开口：**一直催，不判死**（2026-12-13 用户：卡住不许当常态）。
-     * 催 3 次 → 转管理员一次 → 再催 3 次才判卡住；文案与理由统一在 `watchdogActionOf` 里拼。
-     */
-    const who = actors.specs[cursor]?.actor.name ?? ''
-    const stepLabel = `第 ${String(cursor + 1)} 棒`
-    const lastSaid = slots[cursor]?.data ?? [...slots].reverse().find((slot): slot is GroupTaskStep => slot !== undefined)?.data ?? ''
-    const action = watchdogActionOf({
-      who,
-      stepLabel,
-      lastSaid,
-      nudges: platformNudged ? nudges : 0,
-      escalated,
-      maxNudges: MAX_NUDGES
+    // 到点没动静：只报「卡了」+ 上下文给主理人；不再自动 @ 成员、不再排棒次（2026-12-14 用户）。
+    const report = stallReportOf({
+      roomName,
+      nudges,
+      maxNudges: MAX_NUDGES,
+      recent: recentSaid,
+      lastSpeaker,
+      lastSaidAt,
+      now: now()
     })
-    if (action.kind === 'stuck') {
-      return await complete({ ok: false, detail: action.detail, roomId, stuckAt: { who, step: stepLabel }, msFrom: started })
+    if (report.kind === 'stuck') {
+      return await complete({ ok: false, detail: report.detail, roomId, stuckAt: null, msFrom: started })
     }
-    nudges = action.nudges
-    if (action.kind === 'nudge') platformNudged = true
-    // 宿主 postMessage 目前只认文本、不认 mentionRefs：升级这句是「按完整显示名回落」，留一行具名日志。
-    if (action.kind === 'escalate') { escalated = true; deps.log?.('group-task-escalate-by-name', { workKey, actor: who }) }
-    deps.log?.(action.kind === 'escalate' ? 'group-task-escalated' : 'group-task-nudge', { workKey, step: cursor, actor: who, nudges: action.nudges })
-    await deps.rooms.postMessage({ sessionId: roomId, text: action.text })
+    nudges = report.nudges
+    deps.log?.('group-task-stall-reported', { workKey, nudges })
+    await deps.rooms.postMessage({ sessionId: roomId, text: report.text })
     continue
   }
 }

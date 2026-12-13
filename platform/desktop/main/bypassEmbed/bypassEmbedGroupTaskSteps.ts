@@ -42,11 +42,16 @@ export const stepEnough = (spec: GroupTaskStepSpec, data: string): boolean =>
 export const stepIndexFor = (
   specs: readonly GroupTaskStepSpec[],
   cursor: number,
-  speaker: string
+  speaker: string,
+  /** 最近一条消息里被 @ 的那个人（临时指派）。只有它能把非成员的那一棒接走。 */
+  assigned = ''
 ): number => {
   if (cursor < specs.length) {
     if (specs[cursor]!.actor.name === speaker) return cursor
     if (cursor > 0 && specs[cursor - 1]!.actor.name === speaker) return cursor - 1
+    // 现场临时指派：被 @ 的人交的活算当前这一棒（00:12 真机：点的写手不在成员表上）；
+    // 旁人插话仍然不算。
+    if (assigned !== '' && speaker === assigned) return cursor
     return -1
   }
   for (let index = specs.length - 1; index >= 0; index -= 1) {
