@@ -4,9 +4,15 @@
  * 契约来源：随包宿主 `src/host/channel.js`（只读抄的，不是凭记忆编的）
  * ```
  * create-room     POST /api/bot { endpoint:'create-room', payload:{ name, members[] } } → room{ id, name }
+ *                 （channel.js:1285-1290）
+ * update-room     POST /api/bot { endpoint:'update-room', payload:{ id, name?, avatar?, notice?, mode?,
+ *                 admin?, members?, add?, remove?, workDir?, extraDirs?, permission?, section?, sectionId? } }
+ *                 → { room, changes }（channel.js:1291-1307）——设公告走这里的 `notice`
  * room-progress   POST /api/bot { endpoint:'room-progress', payload:{ roomId } }
  *                 → [{ callId, replies[], speaking[] }]
  * send            POST /api/bot { endpoint:'send', payload:{ sessionId, text } }   ← 房间本身是一个 session
+ * state           POST /api/bot { endpoint:'state', payload:{} } → { bots[], rooms[{ id, name, … }], … }
+ *                 （房间按**名字**找 id 只看这份 state，不猜、不拿群名当 id）
  * ```
  * 规矩：
  * 1. 只建不删、不散群；失败抛**具名**原因，不吞、不 mock。
@@ -28,9 +34,16 @@ export type HostRoomProgressEntry = Readonly<{
 
 export type HostRoomClient = Readonly<{
   createRoom(input: Readonly<{ name: string; members: readonly string[] }>): Promise<HostRoomResult<Readonly<{ roomId: string; name: string }>>>
+  /**
+   * 改房间设置（阶段 1 只为 `notice` 设公告；其余字段按宿主契约留着，但**不许**在这里删群/踢人）。
+   * 宿主回 `{ room, changes }`：这里只取回房间本身，`changes` 不作成功凭据。
+   */
+  updateRoom(input: Readonly<{ roomId: string; name?: string; notice?: string }>): Promise<HostRoomResult<Readonly<{ roomId: string; name: string; notice: string }>>>
+  /** 按**名字**在宿主 state.rooms 里找 id；找不到回 null（不拿群名当 id、不猜）。 */
+  roomIdByName(name: string): Promise<HostRoomResult<string | null>>
   postMessage(input: Readonly<{ sessionId: string; text: string; requestId?: string }>): Promise<HostRoomResult<null>>
   progress(roomId: string): Promise<HostRoomResult<readonly HostRoomProgressEntry[]>>
-  /** 读宿主 state（自测取成员用；只读，不改任何东西）。 */
+  /** 读宿主 state（自测取成员、按群名解析 roomId；只读，不改任何东西）。 */
   readState(): Promise<HostRoomResult<unknown>>
 }>
 
@@ -100,6 +113,36 @@ export function createHostRoomClient(deps: HostRoomDeps): HostRoomClient {
         text: input.text,
         ...(input.requestId === undefined ? {} : { requestId: input.requestId })
       }, () => null)
+    },
+    async roomIdByName(name) {
+      const trimmed = name.trim()
+      if (trimmed === '') return { ok: true, value: null }
+      const state = await post('state', {}, (value) => value)
+      if (!state.ok) return state
+      const rooms = (state.value as { rooms?: unknown } | null)?.rooms
+      if (!Array.isArray(rooms)) return { ok: true, value: null }
+      const hit = rooms.find((entry) => {
+        const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {}
+        return typeof record.name === 'string' && record.name.trim() === trimmed
+      }) as Record<string, unknown> | undefined
+      const id = typeof hit?.id === 'string' ? hit.id.trim() : ''
+      return { ok: true, value: id === '' ? null : id }
+    },
+    async updateRoom(input) {
+      // channel.js:1291-1307：只带要改的字段；`notice` 是公告，空串即清空（这里不许把 undefined 变成空串）。
+      return post('update-room', {
+        id: input.roomId,
+        ...(input.name === undefined ? {} : { name: input.name }),
+        ...(input.notice === undefined ? {} : { notice: input.notice })
+      }, (value) => {
+        const outer = typeof value === 'object' && value !== null ? (value as { room?: unknown }) : {}
+        const room = typeof outer.room === 'object' && outer.room !== null ? (outer.room as Record<string, unknown>) : {}
+        return {
+          roomId: String(room.id ?? input.roomId),
+          name: String(room.name ?? input.name ?? ''),
+          notice: String(room.notice ?? input.notice ?? '')
+        }
+      })
     },
     async readState() {
       return post('state', {}, (value) => value)

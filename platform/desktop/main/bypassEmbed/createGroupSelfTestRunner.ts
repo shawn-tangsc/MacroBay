@@ -5,6 +5,7 @@
  * 这里只做拼接、不含逻辑：成员从宿主 state 读，读不到就返回空（自测会如实报「成员不足」）。
  */
 import { createHostRoomClient } from './bypassEmbedHostRooms'
+import { setHostRoomIdResolver } from './bypassEmbedHostRoomAccess'
 import { runGroupSelfTest, type GroupSelfTestResult } from './bypassEmbedGroupSelfTest'
 import { selfTestMemberSelector } from './bypassEmbedSelfTestMemberPolicy'
 import { selfTestMembersOf } from './bypassEmbedSelfTestMembers'
@@ -21,6 +22,16 @@ export function createGroupSelfTestRunner(deps: Readonly<{
       return { ok: false, detail: outcome.state === 'not-ready' ? 'dsh-not-ready' : 'dsh-unavailable' }
     },
     fetchImpl: deps.fetchImpl
+  })
+  /**
+   * 同一个宿主客户端顺带注册「按群名解析 roomId」（阶段 1）：
+   * 发帖链路的群是模型建的，产品侧拿不到宿主，又没有第二个地方能造这个客户端
+   * （组合根 `composition/bypassEmbed.ts` 贴着 500 行门禁，这里只多两行）。
+   * 解析只读 `state.rooms`，不建群、不改群。
+   */
+  setHostRoomIdResolver(async (name) => {
+    const found = await client.roomIdByName(name)
+    return found.ok ? found.value ?? undefined : undefined
   })
   return async () => await runGroupSelfTest({
     client,

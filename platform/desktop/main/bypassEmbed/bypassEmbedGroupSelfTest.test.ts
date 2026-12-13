@@ -19,6 +19,8 @@ const makeClient = (options: { repliesAfter?: number; failCreate?: boolean } = {
       ? { ok: false, reason: 'create-room-refused: bot/invalid' }
       : { ok: true, value: { roomId: 'room-1', name: '测试' } },
     postMessage: async ({ text }) => { posts.push(text); return { ok: true, value: null } },
+    updateRoom: async () => ({ ok: true, value: { roomId: 'room-1', name: '测试', notice: '' } }),
+    roomIdByName: async () => ({ ok: true, value: null }),
     readState: async () => ({ ok: true, value: { bots: [] } }),
     progress: async (): Promise<HostRoomResult<readonly { callId: string; replies: readonly unknown[]; speaking: readonly string[] }[]>> => {
       polls += 1

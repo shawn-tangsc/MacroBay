@@ -86,6 +86,32 @@ describe('宿主房间客户端', () => {
   it('只建不删：客户端没有 delete / disband 出口', async () => {
     const { fetchImpl } = makeDeps([])
     const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:9000/' }), fetchImpl })
-    expect(Object.keys(client).sort()).toEqual(['createRoom', 'postMessage', 'progress', 'readState'])
+    expect(Object.keys(client).sort()).toEqual(['createRoom', 'postMessage', 'progress', 'readState', 'roomIdByName', 'updateRoom'])
+  })
+
+  it('设公告：update-room + { id, notice }（channel.js:1291-1307），只改传了的字段', async () => {
+    const { calls, fetchImpl } = makeDeps([{
+      endpoint: 'update-room',
+      response: () => okJson({ room: { id: 'room-1', name: '测试群', notice: '本单分工：白鳞 选题' }, changes: ['notice'] })
+    }])
+    const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:9000/' }), fetchImpl })
+    const result = await client.updateRoom({ roomId: 'room-1', notice: '本单分工：白鳞 选题' })
+    expect(result).toEqual({ ok: true, value: { roomId: 'room-1', name: '测试群', notice: '本单分工：白鳞 选题' } })
+    // 没传 name 就不带 name：把 undefined 变成空串会真的把群名清掉。
+    expect(calls[0]).toEqual({ endpoint: 'update-room', payload: { id: 'room-1', notice: '本单分工：白鳞 选题' } })
+  })
+
+  it('按群名解析 roomId：只在 state.rooms 里精确找名字，找不到回 null', async () => {
+    const { calls, fetchImpl } = makeDeps([{
+      endpoint: 'state',
+      response: () => okJson({ bots: [], rooms: [{ id: 'room-1', name: '测试 · 二人接龙' }, { id: 'room-2', name: '测试 · 二人接龙 · 12:00' }] })
+    }])
+    const client = createHostRoomClient({ ensureChild: async () => ({ ok: true, url: 'http://127.0.0.1:9000/' }), fetchImpl })
+    expect(await client.roomIdByName('测试 · 二人接龙 · 12:00')).toEqual({ ok: true, value: 'room-2' })
+    expect(await client.roomIdByName('不存在的群')).toEqual({ ok: true, value: null })
+    // 空名字不请求宿主（省一次往返，也不让「空名字匹配到第一个」这种事故发生）。
+    const before = calls.length
+    expect(await client.roomIdByName('   ')).toEqual({ ok: true, value: null })
+    expect(calls.length).toBe(before)
   })
 })

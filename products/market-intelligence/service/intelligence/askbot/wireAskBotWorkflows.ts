@@ -1,11 +1,11 @@
 import type { AskBotWorkflow } from '@platform/desktop/main/bypassEmbed/bypassEmbedAskBot'
+import { setSelfTestMemberSelector } from '@platform/desktop/main/bypassEmbed/bypassEmbedSelfTestMemberPolicy'
 
 import type { WorkLogStore } from '../store/workLogStore'
 import { createTaskGroupRegistry } from '../store/taskGroupRegistry'
-import { setSelfTestMemberSelector } from '@platform/desktop/main/bypassEmbed/bypassEmbedSelfTestMemberPolicy'
-
 import { registerSelfTestWorkLogSink } from './registerSelfTestWorkLogSink'
 import { selfTestMemberSelectorOf } from './selfTestMemberPolicy'
+import { registerTaskGroupWithRoomId } from './taskGroupRoomRegistration'
 import { wireNewsWorkflow } from './wireNewsWorkflow'
 import { wirePostWorkflow } from './wirePostWorkflow'
 
@@ -28,18 +28,25 @@ export function wireAskBotWorkflows(input: Readonly<{
   /** 推手机（自测结论用）：不传就只写记录、不推——不假装推过。 */
   submitNotification?: (request: import('@platform/notifications/contracts/notificationSubmitContracts').NotificationSubmitRequest) => Promise<unknown>
 }>): void {
-  const registerTaskGroup = input.registerTaskGroup ?? (input.database === undefined ? undefined : createTaskGroupRegistry(input.database).register)
-  // 「测试群能力」的结论落点：平台跑自测、这里写记录（平台不碰产品数据）。
+  const registryRegister = input.registerTaskGroup ?? (input.database === undefined ? undefined : createTaskGroupRegistry(input.database).register)
   /**
-   * 自测成员的选择口径（2026-12-13）：产品启动时注册进平台的选择位。
-   * **不注册就等于「挑不到」**，按钮会如实报「成员选择位未注册」——不兜底、不猜。
+   * 阶段 1（2026-12-13）：发帖链路的群是模型建的，登记那一刻补 roomId——按群名问平台要 id。
+   * 解析不到就写 null 并让登记表记 `task-group-room-unknown`（既有口径），**绝不用群名当 id**。
    */
-  setSelfTestMemberSelector(selfTestMemberSelectorOf(input.workLog))
+  const registerTaskGroup = registryRegister === undefined
+    ? undefined
+    : registerTaskGroupWithRoomId({ register: registryRegister })
+  // 「测试群能力」的结论落点：平台跑自测、这里写记录（平台不碰产品数据）。
   registerSelfTestWorkLogSink({
     workLog: input.workLog,
     ...(input.log === undefined ? {} : { log: input.log }),
     ...(input.submitNotification === undefined ? {} : { submitNotification: input.submitNotification })
   })
+  /**
+   * 自测成员的选择口径（2026-12-13）：产品启动时注册进平台的选择位。
+   * **不注册就等于「挑不到」**，按钮会如实报「成员选择位未注册」——不兜底、不猜。
+   */
+  setSelfTestMemberSelector(selfTestMemberSelectorOf(input.workLog))
   wirePostWorkflow({
     register: input.register,
     workLog: input.workLog,
