@@ -97,6 +97,21 @@ describe('handleGetDailyPulse', () => {
     expect(result.caveats).toEqual([])
   })
 
+  it('accepts the offset form the tool advertises and asks every reader in UTC millis', async () => {
+    const module = moduleWith()
+    injectModule(module as never)
+
+    // 2026-12-13 真机：模型传的是 `2026-12-13T14:11:25+08:00`——合法 RFC3339，但恐惧贪婪 / 资金费率 /
+    // 资金面三个读口只认 `...sssZ`，入口不换一次就整卡变成「六行都读不到」。这里钉住入口那一跳。
+    const result = (await handleGetDailyPulse({ asOf: '2026-10-30T08:30:00+08:00' }, deps)) as Record<string, unknown>
+
+    expect(module.publicQueryService.queryFearGreedSnapshot).toHaveBeenCalledWith({ asOf })
+    expect(module.publicQueryService.queryFundingRateHistory).toHaveBeenCalledWith({ asOf })
+    expect(module.publicQueryService.queryCapitalConditionsSnapshot).toHaveBeenCalledWith({ asOf })
+    expect(result.asOf).toBe(asOf)
+    expect(result.state).toBe('available')
+  })
+
   it('marks a switched-off ETF source instead of inventing a reading', async () => {
     injectModule(moduleWith({
       sourceProfileStore: { listProfiles: vi.fn(async () => profiles.filter((profile) => !etfSourceIds.includes(profile.sourceId))) }

@@ -1,5 +1,6 @@
 import { getIntelligenceService } from '../ipc/registerIntelligenceIpc'
 import { intelligenceAgentCapabilities } from './capabilityCatalog'
+import { canonicalAsOfOf } from './readAsOfNormalization'
 import type { IntelligenceModule } from '../intelligenceModule'
 import type { CapabilityDomain } from './capabilityTypes'
 import { projectTimelineRow } from './projections'
@@ -220,8 +221,10 @@ export async function handleGetDailyPulse(
   input: unknown,
   deps: ReadHandlerDeps
 ): Promise<unknown> {
-  const asOf = (input as { asOf?: unknown } | null)?.asOf
-  if (typeof asOf !== 'string' || !Number.isFinite(Date.parse(asOf))) throw new Error('daily-pulse-invalid-as-of')
+  // 工具面收任意 RFC3339（模型常传 `+08:00`），下面三个读口只认 UTC 毫秒形式：
+  // 不在这里换一次，合法的时间写法会一路变成「六行全读不到」。
+  const asOf = canonicalAsOfOf(input)
+  if (asOf === undefined) throw new Error('daily-pulse-invalid-as-of')
   const module = deps.intelligenceModule
   const [fearGreed, funding, capital, news, profiles] = await Promise.all([
     readOr(() => module.publicQueryService.queryFearGreedSnapshot({ asOf }), {

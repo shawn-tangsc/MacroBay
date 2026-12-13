@@ -1,5 +1,6 @@
 import { currentReaderTimeZone } from '../intelligenceModule'
 import { isValidTimeZone } from '../public-query/sentimentOptionsCardPolicy'
+import { canonicalAsOfOf } from './readAsOfNormalization'
 import type { ReadHandlerDeps } from './readHandlerContracts'
 
 /**
@@ -25,10 +26,12 @@ type PublicQuery = ReadHandlerDeps['intelligenceModule']['publicQueryService']
 
 function requireAsOf(input: unknown): Record<string, unknown> {
   const parsed = (input ?? {}) as { asOf?: unknown }
-  if (typeof parsed.asOf !== 'string' || !Number.isFinite(Date.parse(parsed.asOf))) {
+  // 传进来的写法可以是 `+08:00`，读口只认 UTC 毫秒形式：在这里换一次，别让格式问题变成「读不到」。
+  const asOf = canonicalAsOfOf(parsed)
+  if (asOf === undefined) {
     throw Object.assign(new Error('as-of-required'), { code: 'invalid-input' })
   }
-  return parsed as Record<string, unknown>
+  return { ...parsed, asOf }
 }
 
 async function readWithAsOf<T>(input: unknown, read: (parsed: Record<string, unknown>) => Promise<T>): Promise<T> {
