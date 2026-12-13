@@ -52,6 +52,22 @@ const listOf = (materials: NewsMaterials, field: string): readonly string[] | un
  * 找不到就是 `state=unavailable` + `message=没有这条素材`——**不返回空对象、不回落别的新闻、不猜**。
  * 返回里不带 runId / eventGroupId / storyKey / 版本号。
  */
+/** 没注入读口时的兜底：懒加载数据目录与读函数（不把 node:sqlite 拉进静态依赖链）。 */
+let fallbackReader: ((itemId: string) => NewsMaterials | undefined) | undefined
+async function defaultNewsMaterials(): Promise<((itemId: string) => NewsMaterials | undefined) | undefined> {
+  if (fallbackReader !== undefined) return fallbackReader
+  try {
+    const [{ createNewsMaterialReadAccess }, { getIntelligenceProductDataDir }] = await Promise.all([
+      import('../store/newsMaterialReadAccess'),
+      import('../intelligenceModule')
+    ])
+    fallbackReader = createNewsMaterialReadAccess({ dataDir: getIntelligenceProductDataDir })
+    return fallbackReader
+  } catch {
+    return undefined
+  }
+}
+
 export async function handleGetNewsMaterial(
   input: unknown,
   deps: ReadHandlerDeps
@@ -59,7 +75,8 @@ export async function handleGetNewsMaterial(
   const { itemId } = (input ?? {}) as NewsMaterialInput
   const id = typeof itemId === 'string' ? itemId.trim() : ''
   if (id === '') return { state: 'unavailable', message: '没有这条素材' }
-  const materials = deps.newsMaterials?.(id)
+  const reader = deps.newsMaterials ?? (await defaultNewsMaterials())
+  const materials = reader?.(id)
   if (materials === undefined) return { state: 'unavailable', itemId: id, message: '没有这条素材' }
   const readings = {
     ...(textOf(materials, 'reading_verdict') === undefined ? {} : { verdict: textOf(materials, 'reading_verdict') }),
