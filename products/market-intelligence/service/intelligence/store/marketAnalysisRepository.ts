@@ -464,12 +464,19 @@ function insertTimeline(database: MarketAnalysisSqlite['database'], value: Timel
 function insertLedgerEntry(database: MarketAnalysisSqlite['database'], value: PredictionVerification, condition: PredictionLedgerCondition): void {
   const row = database.prepare('select asset,horizon_start,horizon_end,created_at from mi_analysis_predictions where id=?').get(value.predictionId) as Row | undefined
   if (!row) throw new Error('analysis-prediction-not-found')
-  database.prepare(`insert into mi_analysis_prediction_ledger (prediction_id,schema_version,asset,horizon_start,horizon_end,predicate,condition_count,status,reason_code,rule_version,evidence_refs_json,evidence_ref_count,prediction_created_at,evaluated_at) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    on conflict(prediction_id) do update set predicate=excluded.predicate, condition_count=excluded.condition_count, status=excluded.status, reason_code=excluded.reason_code, rule_version=excluded.rule_version, evidence_refs_json=excluded.evidence_refs_json, evidence_ref_count=excluded.evidence_ref_count, evaluated_at=excluded.evaluated_at`).run(
+  /**
+   * 判断台账补两列（需求稿 185 / 方案 186 §5）：`legs_json`（哪条腿）与 `error_class`（错因闭集）。
+   * 缺省 `unattributed`：没有证据就不归因，不拿「判据错」当默认。
+   */
+  const errorClass = condition.errorClass ?? 'unattributed'
+  const legsJson = condition.legs === undefined || condition.legs.length === 0 ? null : json(condition.legs)
+  database.prepare(`insert into mi_analysis_prediction_ledger (prediction_id,schema_version,asset,horizon_start,horizon_end,predicate,condition_count,status,reason_code,rule_version,evidence_refs_json,evidence_ref_count,prediction_created_at,evaluated_at,legs_json,error_class) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    on conflict(prediction_id) do update set predicate=excluded.predicate, condition_count=excluded.condition_count, status=excluded.status, reason_code=excluded.reason_code, rule_version=excluded.rule_version, evidence_refs_json=excluded.evidence_refs_json, evidence_ref_count=excluded.evidence_ref_count, evaluated_at=excluded.evaluated_at, legs_json=excluded.legs_json, error_class=excluded.error_class`).run(
     value.predictionId, 1, String(row.asset), String(row.horizon_start), String(row.horizon_end),
     condition.predicate, condition.conditionCount, value.status, value.reasonCode, value.ruleVersion,
     json(value.evidenceRefs.slice(0, PREDICTION_LEDGER_SHAPE_POLICY.maximumStoredEvidenceRefs)),
-    value.evidenceRefs.length, String(row.created_at), value.evaluatedAt
+    value.evidenceRefs.length, String(row.created_at), value.evaluatedAt,
+    legsJson, errorClass
   )
 }
 function exists(sqlite: MarketAnalysisSqlite, table: string, id: string): boolean { return Boolean(sqlite.database.prepare(`select 1 from ${table} where id=?`).get(id)) }
