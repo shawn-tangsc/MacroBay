@@ -154,9 +154,6 @@ export function outlineQuestion(): string {
     '传导：<has|deductive|none>｜<依据一句>',
     '读数：<指标> <值><单位> <时点> <来源>（有几条写几行）',
     '钱怎么办：<一句>',
-    // 11 项里「观点」与「身份」也在这张卡上：不给这两行，问回来的卡就少两项（解析侧只能给 null）。
-    '观点：<一句>',
-    '身份：<这一单用哪一句身份说>',
     '版面：<quick|deep|orderbook>',
     '候选：',
     '1 <观点>｜<理由>',
@@ -168,19 +165,53 @@ export function outlineQuestion(): string {
     '③ <一句>｜<依据>',
     '心情：读者：<…>／笔者：<…>／依据：<…>',
     '简报：观点：<…>／身份：<…>／版面：<…>',
-    '再把这一单这三句原话各贴一行（原样，不要改写）：',
-    '初判：<巳蛇判能不能写、什么版面的原话>',
-    '选观点：<巳蛇选了第几条、为什么的原话>',
-    '审稿：<巳蛇审稿那句原话>',
-    '缺哪步就写「缺」，不要编。',
-    // 2026-12-13 真机：这一问回来 42 个字符（一句带过），解析全空。形状问清楚了，还得禁「一句话带过」。
-    '**一行一项，逐项写**：开工卡那 11 项、大纲六行、三拍、五段必须各自成行；不许一句话带过、不许留空行、不许只回「缺」一条就完事。'
+    '缺哪步就写「缺」，不要编。'
   ].join('\n')
 }
 
-// 大纲解析搬到 `postOutlineTraces`（体积门禁）：这里只转发，调用点一行不用改。
-export { parseOutline, splitTraceBlocks, STEP_NAMES, type OutlineTraces } from './postOutlineTraces'
-export type { OutlineStep } from './postOutlineTraces'
+type OutlineStep = Readonly<{ n: number; step: string; text: string }>
+export type OutlineTraces = Readonly<{
+  chainSteps: readonly OutlineStep[] | null
+  beats: Readonly<{ luo: number; duan: number; shou: number }> | null
+  segments: Readonly<Record<string, readonly [number, number]>> | null
+}>
+
+const STEP_NAMES = ['立卡', '事实', '断', '观点', '预判', '钩子'] as const
+
+/** 解析六步／三拍／五段；缺的整项给 null（键由调用方照写）。 */
+export function parseOutline(text: string): OutlineTraces {
+  const lines = text.split('\n').map((line) => line.trim())
+  const steps: OutlineStep[] = []
+  for (const name of STEP_NAMES) {
+    const n = STEP_NAMES.indexOf(name) + 1
+    const line = lines.find((candidate) => new RegExp(`^${n}\\s*${name}\\s*[：:]`, 'u').test(candidate))
+    const textOf = line === undefined ? '' : (line.split(/[：:]/u).slice(1).join('：').trim())
+    if (textOf !== '' && textOf !== '缺') steps.push(Object.freeze({ n, step: name, text: textOf }))
+  }
+  const beatsLine = lines.find((line) => line.startsWith('三拍'))
+  let beats: OutlineTraces['beats'] = null
+  if (beatsLine !== undefined) {
+    const num = (key: string): number => {
+      const found = new RegExp(`${key}\\s*=\\s*(\\d+)`, 'u').exec(beatsLine)
+      return found === null ? NaN : Number(found[1])
+    }
+    const luo = num('落'), duan = num('断'), shou = num('收')
+    beats = [luo, duan, shou].every((value) => Number.isFinite(value)) ? Object.freeze({ luo, duan, shou }) : null
+  }
+  const segLine = lines.find((line) => line.startsWith('五段'))
+  let segments: OutlineTraces['segments'] = null
+  if (segLine !== undefined) {
+    const found: Record<string, readonly [number, number]> = {}
+    for (const match of segLine.matchAll(/([^\s\[\]：]+)\[(\d+),(\d+)\]/gu)) {
+      found[match[1]!] = Object.freeze([Number(match[2]), Number(match[3])] as [number, number])
+    }
+    segments = Object.keys(found).length === 0 ? null : Object.freeze(found)
+  }
+  return Object.freeze({
+    chainSteps: steps.length === STEP_NAMES.length ? Object.freeze(steps) : null,
+    beats, segments
+  })
+}
 
 export function parseGroupState(text: string): Readonly<{ members: readonly GroupStateMember[]; parsed: boolean }> {
   const line = text.split('\n').map((raw) => raw.trim()).find((raw) => raw.startsWith('STATE:'))
@@ -326,24 +357,6 @@ export function reviewPassedIn(text: string): boolean {
  * 只认 CHAT: 之后到下一个空行／下一段标记之间的「发言人 · 摘要」行；`（无）` 就是没有新增。
  * **只用于留痕与展示，不参与任何判断。**
  */
-/**
- * 带固定前缀的行**整行读**（2026-12-13 用户定下「谁做完谁自带留痕」）。
- *
- * 以前每条群消息一律 `slice(0, 50)`：候选、大纲、开工卡永远抄不全，于是工作流只能另问一次，
- * 那一问又常撞超时 → 留痕全 null。这里只放开**读取**，不改轮询、不改收口：
- * 前缀是闭集（各自 skill 与开场交代里已经这么写），认不出来的一律仍按 50 字截断。
- */
-const CHAT_FULL_LINE_PREFIXES = ['开工卡', '候选', '选', '大纲', '三拍', '五段', '轮次', '结论'] as const
-
-/** 片段本身是不是一条带前缀的交付行（工作流看到的发言形如 `巳蛇 · 新闻编辑部 · 开工卡：…`）。 */
-export function chatSegmentIsDelivery(segment: string): boolean {
-  return CHAT_FULL_LINE_PREFIXES.some((label) => segment.startsWith(`${label}：`) || segment.startsWith(`${label}:`))
-}
-
-function chatKeepsWhole(content: string): boolean {
-  return content.split(' · ').some((part) => chatSegmentIsDelivery(part.trim()))
-}
-
 export function parseChat(text: string): readonly string[] {
   const lines = text.split('\n')
   const start = lines.findIndex((raw) => raw.trim().startsWith('CHAT'))
@@ -353,8 +366,7 @@ export function parseChat(text: string): readonly string[] {
   const inline = (lines[start] ?? '').trim().slice('CHAT:'.length).trim()
   if (inline !== '' && inline !== '（无）' && inline !== '(无)' && inline.includes(' · ')) {
     const [who, ...rest] = inline.split(' · ')
-    const content = rest.join(' · ').trim()
-    collected.push(`${who!.trim()} · ${chatKeepsWhole(content) ? content : content.slice(0, 50)}`)  // 交付行整行留
+    collected.push(`${who!.trim()} · ${rest.join(' · ').trim().slice(0, 50)}`)
   }
   for (const raw of lines.slice(start + 1)) {
     const line = raw.trim()
@@ -362,8 +374,7 @@ export function parseChat(text: string): readonly string[] {
     if (/^[A-Z][A-Z0-9_]*:/u.test(line) || line.startsWith('<')) break
     if (line === '（无）' || line === '(无)') continue
     if (!line.includes(' · ')) continue
-    const content = line.split(' · ').slice(1).join(' · ').trim()
-    collected.push(line.split(' · ')[0]!.trim() + ' · ' + (chatKeepsWhole(content) ? content : content.slice(0, 50)))
+    collected.push(line.split(' · ')[0]!.trim() + ' · ' + line.split(' · ').slice(1).join(' · ').trim().slice(0, 50))
   }
   return collected
 }

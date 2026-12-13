@@ -8,14 +8,11 @@ import {
   GROUP_HOST_BOT, buildDissolveRequestGoal, buildGroupRequestGoal, endNoticeGoal, groupMemberNames, parseGroupReply, planGroupName,
   runGroupKickoff
 } from './publishGroupRequest'
-import { CANDIDATE_BOT, capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
-import { batonHintsFromChat } from './postCardTraces'
-import { captureTracesEarly, supplementTracesIntoBoard } from './postWorkflowTracesEarly'
+import { capturePostOutline, createStallNudge, dispatchParallel, outlineQuestion, OUTLINE_TIMEOUT_MS } from './postParallelBaton'
 import { type AgentRole } from '../../../contracts/agentRoles'
-import type { AppendVersionInput, CreatePostInput, PublishAttemptResult, PublishPostState } from '../../../contracts/publishBoard'
+import type { AppendVersionInput, CreatePostInput, PublishAttemptResult } from '../../../contracts/publishBoard'
 
 import { publishFactOf } from './postPublishFact'
-import { groupMaterialInputs } from './postGroupMaterial'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
 import type { WorkLogStore } from '../store/workLogStore'
 
@@ -62,23 +59,15 @@ export type PublishBoardRecorder = Readonly<{
   createPost: (input: CreatePostInput) => void
   appendVersion: (input: AppendVersionInput) => 'written' | 'existing'
   /** 读已落库的帖子（重放看群建过没；也用于「以账为准」）；真 store 结构兼容。 */
-  getPost?: (postId: string, version?: number) => Readonly<{ groupName?: string; groupRoomId?: string; groupFallback?: 0 | 1 }> | null
+  getPost?: (postId: string, version?: number) => Readonly<{ groupName?: string; groupFallback?: 0 | 1 }> | null
   /** 投递尝试（以账为准：有 sent 就算发成了）；真 store 才有。 */
   recentAttempts?: (limit?: number) => readonly Readonly<{ postId: string; result: string }>[]
   /** 库里所有群名：判重名用（同题材两单不许同名）。 */
   listGroupNames?: () => readonly string[]
   /** 本单换群名：重放遇到旧命名群（一帖·…）时另建新群，旧群一个字节不动。 */
   setGroupName?: (postId: string, groupName: string) => void
-  /** 第一次按名读到群 id 时回填（2026-12-13）：之后按 id 读，重名也不会读错群。 */
-  setGroupRoomId?: (postId: string, roomId: string, nowMs?: number) => void
   /** 把留痕三段补进这一版（工具先写三表，这里后补）。 */
   setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void
-  /** 开单即落行（2026-12-13：进行中的单在库里什么都没有，抽屉只能「数据未上报」）。 */
-  openPost?: (input: Readonly<{ id: string; at?: number; originRef?: string }>) => 'opened' | 'existing'
-  /** 推进数据层状态；行不存在返回 absent，不凭空造。 */
-  setPostState?: (postId: string, state: PublishPostState, nowMs?: number) => 'updated' | 'absent'
-  /** 发布那一刻补全开单时那行空版本（不插第二行）。 */
-  fillOpenedVersion?: (input: AppendVersionInput) => 'filled' | 'absent'
   appendAttempt: (input: Readonly<{
     postId: string
     version: number
@@ -140,8 +129,6 @@ export function createPostWorkflow(input: Readonly<{
     }
     if (handled.has(context.requestKey)) return
     handled.add(context.requestKey)
-    // 开单即落行（2026-12-13 用户截图：进行中的单打开是空的）。只加这一步，发布与投递语义不变。
-    input.board?.openPost?.({ id: context.requestKey, at: (input.now ?? Date.now)(), originRef: context.requestKey })
 
     // 素材标题由上下文带下来（materialTitle）；不从 goal 文本里抠（那行是拼给人读的，不是字段）。
 
@@ -263,24 +250,6 @@ export function createPostWorkflow(input: Readonly<{
       ? async (text: string): Promise<Readonly<{ text: string; status: 'ok' | 'empty' | 'timeout' | 'failed' }>> =>
         ({ text: await context.ask(text), status: 'ok' })
       : context.askWithStatus
-    // ms／who 可缺：量不到耗时、认不出人的那一棒就不写这两格（屏上不画占位符）。
-    const timeline: Array<{ at: number; step: string; ms?: number; outcome: string; who?: string }> = []
-    /**
-     * 时间线只记**人干活的六棒**（2026-12-13 口径纠正，用户「后续呢」之后）：
-     * 初判／出候选／选观点／写正文／审稿／发布。
-     *
-     * 建群、设公告、群内开场、并行派发、`draft-poll` 每轮、催进度、收口**一律不进**——
-     * 那是机器在等，不是人在做；六格位置被基建占满之后，真正的六棒反而进不来。
-     * 同一棒只记一次；超过六条不再追加（原型就是六行）。
-     */
-    const baton = (step: string, ms?: number, who?: string): void => {
-      const label = postStepLabel(step)
-      if (timeline.length >= 6) return
-      if (timeline.some((entry) => entry.step === label)) return
-      // ms／who 只有**量到／认清**时才写；没有就不写这一格（屏上不画占位符）。
-      timeline.push({ at: clock(), step: label, ...(ms === undefined ? {} : { ms }), outcome: 'ok', ...(who === undefined ? {} : { who }) })
-      input.board?.setVersionTraces?.(context.requestKey, 1, { timeline: [...timeline] })
-    }
     const logStep = (step: string, chars: number, outcome: string, ms: number): void => {
       log('ask-bot-post-step', { requestKey: context.requestKey, step, chars, outcome, ms })
     }
@@ -306,7 +275,6 @@ export function createPostWorkflow(input: Readonly<{
       cost.inputChars += question.length
       cost.outputChars += result.text.length
       logStep(step, question.length, result.status, clock() - begin)
-      if (step === '初判+版面') baton('baton-verdict', clock() - begin, context.botName)
       if (result.status === 'timeout') { await report('timeout'); return undefined }
       if (result.status === 'failed') { await report('target-unavailable'); return undefined }
       return result.text
@@ -324,9 +292,7 @@ export function createPostWorkflow(input: Readonly<{
       return undefined
     }
 
-    const stored = input.board?.getPost?.(context.requestKey)
-    const storedGroupName = stored?.groupName
-    const groupRoomId = stored?.groupRoomId
+    const storedGroupName = input.board?.getPost?.(context.requestKey)?.groupName
     const groupPlan = planGroupName({
       requestKey: context.requestKey, now: clock(),
       ...(materialTitle === undefined ? {} : { materialTitle }),
@@ -395,12 +361,7 @@ export function createPostWorkflow(input: Readonly<{
           logStep, now: clock
         })
         kickoffReply = kickoff
-        // 开工卡／大纲：开场刚完、派活之前一次问清（详见 postWorkflowTracesEarly）。
-        const earlyTraces = await captureTracesEarly({ requestKey: context.requestKey, askWithStatus, timeline, members: members.names, log })
-        if (earlyTraces !== undefined) input.board?.setVersionTraces?.(context.requestKey, 1, earlyTraces)
-        const parallelBegin = clock()
         const parallel = await dispatchParallel({ requestKey: context.requestKey, groupName: parsed, gateAnswer, askOther: context.askOther, withDeadline: withAskOtherDeadline, overBudget, logStep, now: clock })
-        if (parallel.ok) baton('baton-candidates', clock() - parallelBegin, CANDIDATE_BOT)
         cost.calls += 1 + parallel.calls; cost.inputChars += kickoff.chars + parallel.chars; if (kickoff.ok) cost.outputChars += kickoff.text.length
         input.registerTaskGroup?.({ name: parsed, createdAt: new Date(clock()).toISOString(),
           members: members.names.map((name) => ({ name, deliverable: '' })), roomId: null })
@@ -433,34 +394,19 @@ export function createPostWorkflow(input: Readonly<{
       maxAttempts: pollMaxAttempts,
       ...(selfPublish ? { mode: 'publish' as const } : {}),
       ...(selfPublish ? { onReviewPassed: async () => {
-        baton('baton-review', undefined, context.botName)
+        // 2026-12-12 用户定（A）：凭据拆掉——工作流只记账，PASS:ok 是留痕不是钥匙。
         log('ask-bot-post-step', { requestKey: context.requestKey, step: 'publish-reviewed' })
       } } : {}),
       extraAttempts: DRAFT_POLL_EXTRA_ATTEMPTS,
       quotaWaitMs,
-      // 2026-12-13：先读群原文，宿主那一问只当闹钟（读不到才退回转述）。
-      ...groupMaterialInputs({
-        ...(context.readGroupTail === undefined ? {} : { readGroupTail: context.readGroupTail }),
-        ...(groupRoomId === undefined ? {} : { groupRoomId }),
-        backfillRoomId: (roomId) => {
-          try { input.board?.setGroupRoomId?.(context.requestKey, roomId, clock()) } catch { console.warn('askbot-group-room-id-write-failed', { requestKey: context.requestKey }) }
-        }
-      }),
       overBudget,
       now: clock,
-      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { if (publishedResultOf(context.requestKey)?.status !== 'sent') void stallNudge(outcome); log('ask-bot-post-step', {
+      onPoll: ({ attempt, outcome, chars, ms, lastSpeaker, chatLines, recentLines }) => { void stallNudge(outcome); log('ask-bot-post-step', {
         requestKey: context.requestKey, step: 'draft-poll', chars, outcome, ms, attempt,
         ...(chatLines > 0 ? { chatLines } : {}), ...(recentLines === undefined ? {} : { recentLines }),
         ...(lastSpeaker === undefined ? {} : { lastSpeaker })
       }) }
     })
-    // 选观点／写正文这两棒：群里认得出就给一行（认不出不补、不占位）。
-    for (const hint of batonHintsFromChat(fetched.chat)) baton(hint.step, undefined, hint.who)
-    if (fetched.draft !== undefined) baton('baton-write')
-    // 稿到了：数据层状态推到 review（进行中的单在抽屉里也能看出走到哪一段）。
-    input.board?.setPostState?.(context.requestKey, 'review', clock())
-    // 大纲与开工卡都问过了 → ready（可发）；发出去之后由记录侧推到 published。
-    input.board?.setPostState?.(context.requestKey, 'ready', clock())
     groupConclusion = fetched.conclusion ?? groupConclusion
     lastChatLine = fetched.chat.at(-1)?.lines.at(-1) ?? lastChatLine
     if (fetched.publishFailure !== undefined) {
@@ -473,14 +419,15 @@ export function createPostWorkflow(input: Readonly<{
       const at = new Date(done?.at ?? clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
       const ok = done?.status === 'sent'
       if (!fetched.reviewPassed) console.warn(JSON.stringify({ marker: 'published-without-review', requestKey: context.requestKey }))
-      await supplementTracesIntoBoard({ ...(input.board === undefined ? {} : { board: input.board }), requestKey: context.requestKey, ...(context.readGroupTail === undefined ? {} : { readGroupTail: context.readGroupTail }), groupName: groupNameForCleanup ?? groupName ?? '', ...(groupRoomId === undefined ? {} : { groupRoomId }) })
+      // 自发布这条路也要问大纲＋开工卡：它在这里 return，走不到末尾那段。
+      await capturePostOutline({ requestKey: context.requestKey, askOutline: async () => { const raced = await withQuestionDeadline(askWithStatus(outlineQuestion()), OUTLINE_TIMEOUT_MS); return raced.ok && raced.value.status === 'ok' ? raced.value.text : undefined }, ...(input.board === undefined ? {} : { board: input.board }), log })
       input.board?.setVersionTraces?.(context.requestKey, 1, {
         ...(fetched.chat.length === 0 ? {} : { groupChat: fetched.chat }),
         ...(fetched.cardLines.length === 0 ? {} : { groupCard: fetched.cardLines }),
         groupReview: fetched.review, ...fetched.cardTraces
       })
       writeRecord({ status: 'succeeded', revision: runningWritten ? 3 : 2, deliverable: '', processText: null, summary: `成稿成功（巳蛇自发布） · 手机${ok ? '已送达' : '结果不明'} · ${at}`, boardNotified: 1, deliveryStatus: ok ? 'sent' : 'unconfirmed', deliveryAt: at, step: 'final' })
-    logCost(); stopWatchdog()
+      logCost(); stopWatchdog()
       return
     }
     if (selfPublish && fetched.published !== true) {
@@ -524,10 +471,7 @@ export function createPostWorkflow(input: Readonly<{
 
     if (finished) return // watchdog 已判超时：零投递。
     lastStep = 'deliver'
-    const deliverBegin = clock()
     const posted = await context.deliver(body, 'deliverable', { sourceType: POST_DELIVERY_SOURCE_TYPE, sourceId: context.requestKey })
-    // 投递也是链上一环：成或不成都要有一条（2026-12-13：时间线到 parallel-dispatch 就断了）。
-    baton('baton-publish', clock() - deliverBegin, context.botName)
     if (!posted.ok) {
       // 半成：稿成了就是成，手机没送到不改这个事实；帖子栏照旧「成稿成功」，手机栏写清哪种没送到。
 
@@ -575,6 +519,7 @@ export function createPostWorkflow(input: Readonly<{
       deliverable: body,
       ...postSuccessNoticeSummary({ at: new Date(clock()).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }), receivedAt })
     })
+    await capturePostOutline({ requestKey: context.requestKey, askOutline: () => ask('大纲', outlineQuestion()), ...(input.board === undefined ? {} : { board: input.board }), log })
     logCost(); stopWatchdog()
   }
 }

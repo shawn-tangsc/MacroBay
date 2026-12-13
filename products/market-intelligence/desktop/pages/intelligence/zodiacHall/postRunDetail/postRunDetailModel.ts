@@ -86,13 +86,7 @@ export type PostRunDetail = Readonly<{
   }>
   products: Readonly<{
     review: Value<Readonly<{ passed: boolean; conclusion: string | null }>>
-    /** 改稿轮次（0 ＝一次过）。 */
-    reviewRounds: Value<number>
     quotes: Value<string>
-    /** 各棒原文（并进同一问取回）：初判／选观点／审稿原话。 */
-    premises: Value<string>
-    choice: Value<string>
-    reviewOriginal: Value<string>
   }>
   collab: Readonly<{ group: Value<string>; members: Value<string>; handover: Value<string> }>
   deliver: Readonly<{
@@ -138,27 +132,6 @@ export function splitChatLine(line: string): Readonly<{ who: string; what: strin
 }
 
 function timelineOf(source: PostRunSource | null): readonly TimelineRow[] {
-  // 优先用工作流落库的 traces.timeline（at／step 中文名／ms／outcome，5606ab28e）；
-  // 没有才退回群里逐行摘要。step 名只许用库里那个字符串，界面不另写对照表。
-  const stored = source === null ? undefined : source.traces.timeline
-  if (Array.isArray(stored) && stored.length > 0) {
-    const rows: TimelineRow[] = []
-    for (const entry of stored) {
-      const item = objectOf(entry)
-      const at = numberOf(item.at)
-      const step = stringOf(item.step)
-      if (step === '') continue
-      const ms = numberOf(item.ms)
-      rows.push({
-        at: at === null ? null : new Date(at).toISOString(),
-        who: stringOf(item.who),
-        what: step,
-        result: stringOf(item.outcome) === '' ? null : stringOf(item.outcome),
-        ms: ms === null ? null : `${Math.round(ms)}ms`
-      })
-    }
-    if (rows.length > 0) return rows.slice(-6)
-  }
   const chat = source === null ? undefined : source.traces.groupChat
   if (!Array.isArray(chat)) return []
   const rows: TimelineRow[] = []
@@ -275,28 +248,6 @@ function conflictOf(detail: WorkLogDetail, source: PostRunSource | null): boolea
   return accountConflictOf({ account: source, workLogStatus: detail.items.at(-1)?.status ?? null })
 }
 
-/** 改稿轮次：0 ＝一次过；键在但 null ＝这一单没记；键不在 ＝缺字段。 */
-function roundsOf(traces: Readonly<Record<string, unknown>>): Value<number> {
-  const state = keyState(traces, 'reviewRounds')
-  if (state === 'absent') return missingField()
-  if (state === 'empty') return missingRun()
-  const value = numberOf(traces.reviewRounds)
-  return value === null ? missingRun() : { state: 'recorded', value: Math.max(0, Math.round(value)) }
-}
-
-/** 群成员：数组按顿号连；字符串原样；没有就缺字段。 */
-function membersOf(traces: Readonly<Record<string, unknown>>): Value<string> {
-  const state = keyState(traces, 'members')
-  if (state === 'absent') return missingField()
-  if (state === 'empty') return missingRun()
-  const raw = traces.members
-  if (Array.isArray(raw)) {
-    const names = raw.map((entry) => stringOf(entry)).filter((name) => name !== '')
-    return names.length === 0 ? missingRun() : { state: 'recorded', value: names.join('、') }
-  }
-  return textValue(stringOf(raw), 'run')
-}
-
 /** 论证：数组 → [{n,text,basis}]；键在但 null ＝ 这一单没记；键不在 ＝ 缺字段。 */
 function argumentLinesOf(traces: Readonly<Record<string, unknown>>): Value<readonly ArgumentLine[]> {
   const state = keyState(traces, 'arguments')
@@ -406,14 +357,10 @@ export function buildPostRunDetail(detail: WorkLogDetail, source: PostRunSource 
     },
     products: {
       review: reviewOf(traces),
-      reviewRounds: roundsOf(traces),
-      // 各棒原文：由「取稿后那一问」贴回（premises／choice／reviewOriginal）。
-      quotes: missingField(),
-      premises: textValue(stringOf(traces.premises), 'run'),
-      choice: textValue(stringOf(traces.choice), 'run'),
-      reviewOriginal: textValue(stringOf(traces.reviewOriginal), 'run')
+      // 各棒原文今天没落库（群里只存 ≤50 字摘要），不拿摘要冒充原文。
+      quotes: missingField()
     },
-    collab: { group: groupName, members: membersOf(traces), handover: missingField() },
+    collab: { group: groupName, members: missingField(), handover: missingField() },
     deliver: {
       channel: channelOf(lastAttempt?.channelId),
       at: textValue(attemptAt, 'run'),

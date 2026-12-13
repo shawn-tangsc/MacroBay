@@ -11,7 +11,6 @@ import {
   GATE_STYLE_QUESTION, createPostWorkflow, draftFetchQuestion, parseFetchedDraft, parseGateAndStyle, parseGroupState
 } from './postWorkflow'
 import { draftPollQuestion, parseNudgeReply, publishPollQuestion } from './postWorkflowPrompts'
-import { outlineTracesOfGroupText } from './postWorkflowTracesEarly'
 import { acceptNudgeTarget, shouldNudge } from './postWorkflowFetch'
 import { GROUP_CREATE_TIMEOUT_MS } from './groupCreate'
 import {
@@ -91,106 +90,6 @@ const isGroupOp = (goal: string): boolean =>
 const contentCalls = (asked: readonly string[], askedOther: readonly { goal: string }[]): number =>
   asked.length + askedOther.filter((entry) => !isGroupOp(entry.goal)).length
 
-describe('进行中也能看见（2026-12-13 用户截图：进行中的单打开是「数据未上报」）', () => {
-  it('开场那一刻库里已经有这一单；发完之后 post 仍只有一行、timeline 逐步留着', async () => {
-    const { workLog } = seeded()
-    const { database: boardDb, board } = seededBoard()
-    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
-    const { ctx, askedOther } = context(['能：快讯', '大纲：\n1 立卡：a\n2 事实：b\n3 断：c\n4 观点：d\n5 预判：e\n6 钩子：f'])
-    // 开场那一刻（发布之前）就看库：没有这一行，抽屉只能落到「数据未上报」。
-    const midStates: string[] = []
-    const ctxAskOther = ctx.askOther
-    ctx.askOther = async (goal: { botName: string; goal: string }) => {
-      if (goal.goal.includes('发一条开场')) midStates.push(board.getPost('liuyao-post-1')?.state ?? 'none')
-      return ctxAskOther(goal)
-    }
-    await workflow(ctx as never)
-
-    expect(midStates).toEqual(['writing'])
-    const count = (table: string): number => Number((boardDb.prepare(`select count(*) as n from ${table}`).get() as { n: number }).n)
-    expect(count('publish_post')).toBe(1)
-    expect(count('publish_post_version')).toBe(1)
-    const post = board.getPost('liuyao-post-1')!
-    expect(post.state).toBe('published')
-    expect(post.version.title.length).toBeGreaterThan(0)
-    // 每一步都写进去了（不是发完才一次性补）。
-    const traces = board.getVersionTraces('liuyao-post-1', 1) as { timeline?: readonly unknown[] }
-    expect((traces.timeline ?? []).length).toBeGreaterThan(2)
-    expect(askedOther.length).toBeGreaterThan(0)
-  })
-})
-
-describe('开工卡那一问的时机（2026-12-13 真机：拖到发布之后问，必然超时）', () => {
-  it('问在开场之后、派活之前，且只问一次；问到的值当场写进这一版', async () => {
-    const { workLog } = seeded()
-    const { board } = seededBoard()
-    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
-    const answer = ['大纲：', '1 立卡：a', '2 事实：b', '3 断：c', '4 观点：d', '5 预判：e', '6 钩子：f',
-      '三拍：落=1 断=3 收=6', '开工卡：', '素材：标题｜来源｜正文', '问题：q', '受众：持币者｜BTC',
-      '传导：二阶｜依据', '读数：BTC 3.2% 1h 币安 01:00', '观点：先等', '钱怎么办：不动', '身份：我长期看',
-      '心情：读者：急／笔者：稳／依据：跌', '版面：深度'].join('\n')
-    const { ctx, logged } = context(['能：快讯', answer])
-    await workflow(ctx as never)
-
-    const at = (step: string): number => logged.findIndex((entry) => entry.fields.step === step)
-    // 顺序：开场 → 那一问 → 派活；不再拖到收尾（真机那一单是 ms=240007、chars=0）。
-    expect(at('group-kickoff')).toBeGreaterThanOrEqual(0)
-    expect(at('traces-ask')).toBeGreaterThan(at('group-kickoff'))
-    expect(at('parallel-dispatch')).toBeGreaterThan(at('traces-ask'))
-    // 120 秒预算下只问一次，不许循环两次（240 秒就是这么来的）。
-    expect(logged.filter((entry) => entry.fields.step === 'traces-ask')).toHaveLength(1)
-    expect(logged.some((entry) => entry.fields.step === 'traces-source' && entry.fields.outcome === 'ask')).toBe(true)
-    // 当场的值已经落进这一版（不是等发布后补）。
-    const traces = board.getVersionTraces('liuyao-post-1', 1) as Record<string, unknown>
-    expect(traces.material ?? traces.chainSteps).not.toBeNull()
-    expect(traces.chainSteps ?? traces.material).toBeTruthy()
-  })
-})
-
-describe('群原文里的大纲（2026-12-13 用户指出：摘要里没有，原文里全有）', () => {
-  it('从原文那条审稿消息里解析出六步／三拍／段名／轮次，解析不出键就不写', () => {
-    const text = [
-      '巳蛇 · 新闻编辑部 · 结论：过 | 大纲：1 开头：5.21% 是累计存量 | 2 事实：累计 52.05 百万枚 | 3 转折：读者以为供应被砍掉 5.21%',
-      '4 观点：不是加仓理由 | 5 预判：盯日均销毁量 | 6 钩子：拿旧账当加仓理由 | 三拍：落=1 断=3 收=6',
-      '五段：标题／事实／观点／预判／钩子 | 轮次：第 3 轮'
-    ].join('\n')
-    const traces = outlineTracesOfGroupText(text)
-    expect((traces.chainSteps as readonly { step: string }[]).map((step) => step.step))
-      .toEqual(['开头', '事实', '转折', '观点', '预判', '钩子'])
-    expect(traces.beats).toEqual({ luo: 1, duan: 3, shou: 6 })
-    expect(traces.segmentNames).toEqual(['标题', '事实', '观点', '预判', '钩子'])
-    expect(traces.reviewRounds).toBe(3)
-    // 只给段名、没给偏移 → 不写 segments（不编假偏移）。
-    expect('segments' in traces).toBe(false)
-  })
-})
-
-describe('时间线口径（2026-12-13 纠正：只记人干活的六棒，不记基建）', () => {
-  it('一单跑完只出现六棒里的那几行：没有建群／开场／派发／轮询／收口，且没有英文码', async () => {
-    const { workLog } = seeded()
-    const { board } = seededBoard()
-    const workflow = createPostWorkflow({ pollIntervalMs: 1, workLog, board, now: () => 1_000, quotaWaitMs: 1 })
-    const { ctx } = context(['能：快讯', '大纲：\n1 立卡：a\n2 事实：b\n3 断：c\n4 观点：d\n5 预判：e\n6 钩子：f'])
-    await workflow(ctx as never)
-
-    const traces = board.getVersionTraces('liuyao-post-1', 1) as { timeline?: readonly Readonly<{ step: string; who?: string }>[] }
-    const timeline = traces.timeline ?? []
-    const steps = timeline.map((entry) => entry.step)
-    // 六棒之外的一律不许进（基建步骤只是机器在等）。
-    for (const infra of ['建群', '设群公告', '群内开场', '并行派前置', '等群里交稿', '催一次进度', '收口']) {
-      expect(steps, `基建步骤混进时间线：${infra}`).not.toContain(infra)
-    }
-    expect(timeline.length).toBeLessThanOrEqual(6)
-    for (const step of steps) expect(/^[a-z][a-z0-9-]*$/u.test(step), `英文码顶到屏上了：${step}`).toBe(false)
-    // 真跑过的那几棒在：初判、写正文、发布。
-    // 出候选要不要出现，取决于并行派前置**真的派出去了**（这单里宿主没答 ok，所以不补行——没发生就不占位）。
-    expect(steps).toContain('初判')
-    expect(steps).toContain('写正文')
-    expect(steps).toContain('发布')
-    expect(steps).not.toContain('出候选')
-  })
-})
-
 describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → 解散）', () => {
   it('正常一单：初判 1 次＋建群／公告／开场 3 次＋轮询取稿 1 次、整篇原样投、记录齐、不解散群', async () => {
     const { database, workLog } = seeded()
@@ -252,14 +151,14 @@ describe('群内成稿（初判 → 建群开场 → 等定稿 → 投递 → �
 
     const costLog = logged.find((item) => item.event === 'ask-bot-post-cost')
     expect(costLog, '成本日志').toBeDefined()
-    // 初判 1 ＋ 开场 1 ＋ 并行派前置 1；大纲那一问走 askWithStatus 静默取回，不进 cost（超时不许改终态）。
-    expect(costLog!.fields.calls).toBe(3)
+    // 初判 1 ＋ 开场 1 ＋ 并行派前置 1 ＋ 大纲 1（2026-12-12）。
+    expect(costLog!.fields.calls).toBe(4)
     expect(costLog!.fields.estimated).toBe(true)
     const fetchLog = logged.find((item) => item.fields.step === 'draft-fetch')
     expect(fetchLog!.fields.stateMembers).toBe(3)
     const positions = JSON.parse(String((boardDb.prepare('select segment_positions_json from publish_post_version').get() as Record<string, unknown>).segment_positions_json)) as { groupState: Array<{ name: string; status: string }> }
     // 大纲三键：键要在（缺项写 null，不替它编）——抽屉那三行靠它。
-    for (const key of ['chainSteps', 'beats', 'segments', 'material', 'question', 'audience', 'conduction', 'readings', 'moneyAnswer', 'layout', 'candidates', 'brief', 'timeline', 'members', 'reviewRounds', 'premises', 'choice', 'reviewOriginal']) expect(Object.keys(positions)).toContain(key)
+    for (const key of ['chainSteps', 'beats', 'segments', 'material', 'question', 'audience', 'conduction', 'readings', 'moneyAnswer', 'layout', 'candidates', 'brief']) expect(Object.keys(positions)).toContain(key)
     expect(positions.groupState).toEqual([
       { name: '白鳞', status: 'done' }, { name: '巳蛇', status: 'done' }, { name: '墨鳞', status: 'done' }
     ])

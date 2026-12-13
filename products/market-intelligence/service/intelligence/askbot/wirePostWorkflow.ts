@@ -7,16 +7,11 @@ import { createPublishBoardStore, type PublishBoardStore } from '../store/publis
 import type { WorkLogStore } from '../store/workLogStore'
 import { createPostRunSourceReader, setPostRunSourceReader } from './postRunSource'
 import { createPostWorkflow } from './postWorkflow'
-import {
-  registerShortOrderAlias, setPublishChannelPostRecordHook, setShortOrderAliasFile
-} from '@platform/desktop/main/composition/publishChannelPostTool'
+import { setPublishChannelPostRecordHook } from '@platform/desktop/main/composition/publishChannelPostTool'
 import { setUpdateWorkStatusPort } from '@platform/desktop/main/composition/updateWorkStatusTool'
 import { setStaleWorkReader } from '@platform/desktop/main/composition/staleWorkTrigger'
 import { findStaleWorkRows, staleWorkGoalOf } from './staleWorkSweep'
 import { writeAskBotWorkLog } from './askBotWorkLogSink'
-import { setShortOrderAliasRegistrar } from './shortOrderAlias'
-import { getGroupTailReaderForStartup } from '@platform/desktop/main/composition/askBotPlatformTool'
-import { runPostTracesBackfill } from './backfillPostTraces'
 
 type LogFn = (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 
@@ -45,28 +40,19 @@ export function wirePostWorkflow(input: Readonly<{
   registerTaskGroup?: Parameters<typeof createPostWorkflow>[0]['registerTaskGroup']
 }>): void {
   const board = createPublishBoardStoreIfAvailable(input.dataDir, input.log)
-  // 短号 → 完整单号的登记：产品侧只有「生成短号的那一刻」，平台侧的实现在装配处注入。
-  // 以前这个函数写好了却没人调（只有测试在调），反查永远是空——2026-12-13 真机 `missing-request-key`。
-  setShortOrderAliasRegistrar(registerShortOrderAlias)
-  setShortOrderAliasFile(join(input.dataDir, 'short-order-aliases.json'))
   // 巳蛇自己发成功后，工具调这里写三表（谁发谁记账）。
   setPublishChannelPostRecordHook((record) => {
     if (board === undefined) return
     // 标题与正文分列存（2026-12-12 真机：标题在投递时丢了，记录里也要能分开查）。
     const title = record.title
     // origin_ref 也写完整单号：抽屉/殿按完整号查，缺了它两处永远对不上（2026-12-12 真机 id 存成短号）。
-    // 2026-12-13 开单即落行之后，post 行已经在了：这里只推进状态，不重插（post 只许一行）。
-    if (board.setPostState(record.requestKey, 'published', record.at) === 'absent') {
-      board.createPost({ id: record.requestKey, originRef: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
-    }
-    const version = {
+    board.createPost({ id: record.requestKey, originRef: record.requestKey, state: 'published', originKind: 'reader', now: record.at })
+    board.appendVersion({
       postId: record.requestKey, version: 1, title,
       bodyJson: JSON.stringify({ paragraphs: record.body.split(/\n{2,}/u) }),
       bodyText: record.body, contentHash: record.requestKey + ':' + record.at,
-      origin: 'writer' as const, editor: 'writer' as const
-    }
-    // 开单时那行空版本已存在 → 补全它，不再插第二行（也不吞掉已经写进去的 timeline）。
-    if (board.appendVersion(version) === 'existing') board.fillOpenedVersion(version)
+      origin: 'writer', editor: 'writer'
+    })
     board.appendAttempt({
       postId: record.requestKey, version: 1, attemptedAt: record.at,
       channelId: 'channel:enabled-targets', result: record.status === 'sent' ? 'sent' : 'unconfirmed', attemptNo: 1
@@ -102,13 +88,4 @@ export function wirePostWorkflow(input: Readonly<{
   }))
   // 只读那一半登记在这里（殿抽屉读正文／留痕／投递尝试）：IPC 那边按 `workLog.postRunSource` 取。
   setPostRunSourceReader(board === undefined ? undefined : createPostRunSourceReader(board))
-  // 启动补写（2026-12-13）：群原文只有应用进程读得到——留痕空着、群里有原文的最近几单补一次。
-  // 不阻塞启动：下一拍再跑，读口当刻取（它那时才装好），失败只记日志。
-  if (board !== undefined) {
-    setTimeout(() => {
-      const readGroupTail = getGroupTailReaderForStartup()
-      void runPostTracesBackfill({ board, ...(readGroupTail === undefined ? {} : { readGroupTail }), ...(input.log === undefined ? {} : { log: input.log }) })
-        .catch((error: unknown) => input.log?.('warn', 'askbot-traces-backfill-failed', { message: error instanceof Error ? error.message : String(error) }))
-    }, 5_000)
-  }
 }

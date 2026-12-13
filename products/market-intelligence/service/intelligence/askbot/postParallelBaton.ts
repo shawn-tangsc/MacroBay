@@ -10,19 +10,6 @@
 
 import { GROUP_HOST_BOT } from './publishGroupRequest'
 import { outlineQuestion, parseCardItems, parseOutline } from './postWorkflowPrompts'
-import { outlineTextFromChat } from './postCardTraces'
-
-/** 各棒原话：初判／选观点／审稿（并进大纲那一问，不新增调用）。 */
-function parseRawLines(text: string): Readonly<{ premises: string | null; choice: string | null; reviewOriginal: string | null }> {
-  const lines = text.split('\n').map((line) => line.trim())
-  const pick = (label: string): string | null => {
-    const line = lines.find((item) => item.startsWith(`${label}：`))
-    if (line === undefined) return null
-    const value = line.slice(label.length + 1).trim()
-    return value === '' || value === '缺' ? null : value
-  }
-  return Object.freeze({ premises: pick('初判'), choice: pick('选观点'), reviewOriginal: pick('审稿') })
-}
 
 export { outlineQuestion }
 
@@ -103,53 +90,15 @@ export async function dispatchParallel(input: Readonly<{
 export async function capturePostOutline(input: Readonly<{
   requestKey: string
   askOutline: () => Promise<string | undefined>
-  /** 问的是谁（诊断用，不参与判断）。 */
-  askTarget?: string
   board?: Readonly<{ setVersionTraces?: (postId: string, version: number, traces: Readonly<Record<string, unknown>>) => void }>
-  /** 工作流自己攒的六棒时间线（中文名取自 POST_STEP_LABELS）；ms／who 认不出时不写。 */
-  timeline?: readonly Readonly<{ at: number; step: string; ms?: number; outcome: string; who?: string }>[]
-  /** 建群那一刻算出的成员表。 */
-  members?: readonly string[]
-  /** 改稿轮次（用 draft-poll 的 attempt 推）。 */
-  reviewRounds?: number
-  /** 轮询攒下的群发言：带固定前缀的行整行都在这里，先从它抄，抄不到才问（2026-12-13）。 */
-  chat?: readonly Readonly<{ round: number; at: number; lines: readonly string[] }>[]
   log: (event: string, fields: Record<string, unknown>) => void
 }>): Promise<void> {
-  // 2026-12-13 口径反转（Chief 定，用户「啥都不是」之后）：**先问，问不到再抄群**。
-  // 理由是真机量出来的：那一问 8.9 秒就回来了，只回 42 个字——不是模型不会答，是问题没给形状；
-  // 而直接问能拿到整段，不受群消息 50 字摘要限制。靠群回执解析才是那条不完整的路。
-  const askBegin = Date.now()
-  let asked: string | undefined
+  let text: string | undefined
   try {
-    asked = await input.askOutline()
+    text = await input.askOutline()
   } catch {
-    asked = undefined
+    text = undefined
   }
-  const askedOutline = asked === undefined ? null : parseOutline(asked)
-  // 诊断（2026-12-13）：只知道超时不知道卡在哪——把谁、多久、回来多长、回来像不像那个形状都记下来。
-  input.log('ask-bot-post-step', {
-    requestKey: input.requestKey, step: 'traces-ask', target: input.askTarget ?? 'unknown',
-    ms: Date.now() - askBegin, chars: asked?.length ?? 0,
-    outcome: asked === undefined ? 'failed' : 'ok',
-    chainSteps: askedOutline?.chainSteps?.length ?? 0
-  })
-  // 群回执降级成补充：只补问回来缺的那几项（解析按行取第一个命中，所以问回来的必须排前面）。
-  const chatText = outlineTextFromChat(input.chat ?? [])
-  let text: string | undefined = asked
-  let source = asked === undefined ? 'none' : 'ask'
-  // 群回执永远排在后面当补充：同一项两处都有时，解析取第一处命中 → 问回来的那份说了算。
-  if (chatText !== '') {
-    text = text === undefined ? chatText : `${text}\n${chatText}`
-    source = source === 'ask' ? 'both' : 'chat'
-  }
-  input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-source', outcome: source, chars: text?.length ?? 0 })
-  // 自证入口（2026-12-12 用户问「数据为什么都没有」）：这一格要么有值、要么说清为什么空。
-  const empty = (reason: string): void => {
-    input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-empty', outcome: 'failed', reason })
-    console.warn(JSON.stringify({ marker: 'traces-empty', requestKey: input.requestKey, reason }))
-  }
-  if (input.board?.setVersionTraces === undefined) return empty('no-board')
   const parsed = text === undefined ? { chainSteps: null, beats: null, segments: null } : parseOutline(text)
   const card = text === undefined ? null : parseCardItems(text)
   if (card === null || card.material === null || card.question === null || card.moneyAnswer === null) {
@@ -159,11 +108,6 @@ export async function capturePostOutline(input: Readonly<{
     input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'chain-missing', outcome: 'failed' })
     console.warn(JSON.stringify({ marker: 'chain-missing', requestKey: input.requestKey }))
   }
-  const filledEarly = [
-    parsed.chainSteps, parsed.beats, parsed.segments, card?.material, card?.question,
-    card?.audience, card?.conduction, card?.readings, card?.moneyAnswer, card?.layout,
-    card?.candidates, card?.brief
-  ].filter((value) => value !== null && value !== undefined).length
   // 键要在：缺的那项写 null，不替它编。
   input.board?.setVersionTraces?.(input.requestKey, 1, {
     chainSteps: parsed.chainSteps, beats: parsed.beats, segments: parsed.segments,
@@ -174,22 +118,8 @@ export async function capturePostOutline(input: Readonly<{
     brief: card?.brief ?? null,
     // 论证 ①②③ 与心情若已由开工卡解析出真值就写；否则不写这两个键，别用 null 覆盖前面的结果。
     ...(card?.arguments == null ? {} : { arguments: card.arguments }),
-    ...(card?.emotion == null ? {} : { emotion: card.emotion }),
-    // 时间线／成员／改稿轮次／各棒原话：缺项写 null，键照写。
-    timeline: input.timeline ?? null,
-    members: input.members ?? null,
-    reviewRounds: input.reviewRounds ?? null,
-    ...(() => {
-      const raws = text === undefined ? { premises: null, choice: null, reviewOriginal: null } : parseRawLines(text)
-      return { premises: raws.premises, choice: raws.choice, reviewOriginal: raws.reviewOriginal }
-    })()
+    ...(card?.emotion == null ? {} : { emotion: card.emotion })
   })
-  // 空也要把 null 键写进去（「键要在」），但必须同时留一条 traces-empty 说明原因。
-  if (filledEarly === 0) { empty(text === undefined ? 'ask-failed-or-timeout' : 'parse-empty'); return }
-  input.log('ask-bot-post-step', { requestKey: input.requestKey, step: 'traces-written', outcome: 'ok', keys: filledEarly,
-    chainSteps: parsed.chainSteps?.length ?? 0, readings: card?.readings?.length ?? 0, candidates: card?.candidates?.length ?? 0 })
-  console.warn(JSON.stringify({ marker: 'traces-written', requestKey: input.requestKey, keys: filledEarly,
-    chainSteps: parsed.chainSteps?.length ?? 0, readings: card?.readings?.length ?? 0 }))
 }
 
 /**

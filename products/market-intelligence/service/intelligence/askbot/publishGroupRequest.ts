@@ -143,9 +143,6 @@ export function buildGroupName(input: Readonly<{
  */
 import { shortOrderId } from '../../../contracts/shortOrderId'
 
-// 开场递出去的短号必须当场登记（2026-12-13 真机：只有测试在登记，发布工具侧永远查不到）。
-import { shortOrderFor } from './shortOrderAlias'
-
 export { shortOrderId }
 
 /** requestKey 的十进制数字指纹（FNV-1a，取末 N 位、补零）：两位就够区分同分钟的两单。 */
@@ -265,16 +262,8 @@ export const GROUP_NOTICE = [
   '分工：白鳞出三个候选 → 巳蛇选一个并定身份、点版面 → 对应写手写正文 → 巳蛇审 → 巳蛇自己发。',
   '写法按各自挂的技能，不要照抄素材里的「影响哪个市场／我的判断」结构。',
   '干完自己那步就停，等下一棒叫你；缺数据或缺判断就在群里说「请把 <完整名> 拉进来」。',
-  '每干完自己那步，本人用 post_to_group 把产物原文发进本群，并说一句「已交：<你交了什么>，请 <下一棒完整名> <做什么>」；管理员只发【开工】和派活，不代你贴、不代你说已交。'
+  '每干完自己那步，本人用 post_to_group 把产物原文发进本群，并说一句「已交：<你交了什么>」；管理员只派活、不代你贴。'
 ].join('\n')
-
-/**
- * 开工卡那一行的**唯一格式**（2026-12-13 真机：群里出现「开工卡：」的次数是 0）。
- *
- * 技能里写了形状，但**开场那句没有要求它交**、公告又有 300 字上限且明文禁含开工卡——两头都没人要，
- * 于是这一单的 11 项与大纲一直是空的。开场是群消息、不是公告，所以要求放在这份派活指令里。
- */
-export const CARD_FORMAT_LINE = '开工卡：素材：<标题>｜<来源>｜<原文>｜问题：<要答的问题>｜受众：<圈子>｜<标的>｜传导：<has|deductive|none>｜<依据>｜读数：<指标> <值><单位> <时点> <来源>｜观点：<一句>｜论证：① <一句>｜<依据> ② <一句>｜<依据> ③ <一句>｜<依据>｜钱怎么办：<一句>｜身份：<一句>｜心情：读者：<…>／笔者：<…>／依据：<…>｜版面：<quick|deep|orderbook>'
 
 export const NOTICE_REPLY_PREFIX = 'NOTICE:'
 
@@ -336,7 +325,7 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
     ...(input.materialTitle === undefined ? {} : { materialTitle: input.materialTitle }),
     maxChars: GROUP_KICKOFF_MATERIAL_MAX_CHARS
   })
-  const orderId = input.requestKey === undefined || input.requestKey === '' ? '（缺）' : shortOrderFor(input.requestKey)
+  const orderId = input.requestKey === undefined || input.requestKey === '' ? '（缺）' : shortOrderId(input.requestKey)
   // 公告放常驻规矩（纪律／初判／交接／开工卡／审稿），开场只放这一单的四行材料。
   return [
     `请在群「${input.groupName}」里发一条开场。开场正文只发下面这四行，一字不改；不许加任何说明、不许贴公告：`,
@@ -346,8 +335,7 @@ export function buildGroupKickoffRequestGoal(input: Readonly<{
     `问题：${ASK_BOT_DEFAULT_QUESTION}`,
     // 2026-12-12 真机：发完开场就结束了，谁也没被叫起来——第一棒必须由管理员当场派出去。
     '发完开场之后，你（管理员）立刻用 delegate_work 把第一棒派出去：',
-    '· 目标用完整名「巳蛇 · 新闻编辑部」；要它做的事：「这一单先做初判：值不值得写、写哪种版面（快讯／深度／盘口）」；并且**第一件事是交开工卡**——用 post_to_group 在群里单独发一行，开头必须是「开工卡：」（不是「已交」、不是正文），格式原样照抄、一项都不许省，拿不到的逐项写「缺」：',
-    `  ${CARD_FORMAT_LINE}`,
+    '· 目标用完整名「巳蛇 · 新闻编辑部」；要它做的事：「这一单先做初判：值不值得写、写哪种版面（快讯／深度／盘口）」。',
     '· 派之前先在群里发一行【开工】巳蛇 · 新闻编辑部 开始 初判；派完再另发一句：已交：开场，请初判。',
     '· 不许把这一棒交给白鳞，也不许自己替巳蛇初判。',
     // 2026-12-12 真机：小道童不会「等」——发完开场就回一句「好的」。所以开场只负责发＋派第一棒，取稿交给巡检。

@@ -57,8 +57,6 @@ export const POST_RUN_TEXT = Object.freeze({
   timelineEmpty: `${BASE}.timelineEmpty`,
   /** 整单一条记录都没有时，内容区只说这一句（2026-12-12 用户）。 */
   notReported: `${BASE}.notReported`,
-  /** 进行中、还没有任何步骤时的那句中性话（2026-12-13）。 */
-  runningNoSteps: `${BASE}.runningNoSteps`,
   /** 分组里没有记录时展开可见的那一行（2026-12-12 用户）。 */
   emptyGroup: `${BASE}.emptyGroup`,
   /** 叙事版 v2 的段落标题（用户 2026-12-12 点头）。没有数据的段整段不出现。 */
@@ -111,12 +109,6 @@ export const POST_RUN_TEXT = Object.freeze({
   }),
   products: Object.freeze({
     review: `${BASE}.products.review`,
-    reviewRound: `${BASE}.products.reviewRound`,
-    oncePassed: `${BASE}.products.oncePassed`,
-    roundN: `${BASE}.products.roundN`,
-    premise: `${BASE}.products.premise`,
-    choice: `${BASE}.products.choice`,
-    reviewOriginal: `${BASE}.products.reviewOriginal`,
     passed: `${BASE}.products.passed`,
     rejected: `${BASE}.products.rejected`,
     quotes: `${BASE}.products.quotes`

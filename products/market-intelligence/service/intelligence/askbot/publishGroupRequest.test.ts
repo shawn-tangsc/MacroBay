@@ -137,7 +137,8 @@ describe('一帖一群：请求与回执', () => {
     expect(GROUP_NOTICE).not.toContain('delegate_work')
     // 2026-12-12 真机：群里全是管理员一个人转达。现在改成本人用 post_to_group 发言。
     expect(GROUP_NOTICE).toContain('本人用 post_to_group 把产物原文发进本群')
-    expect(GROUP_NOTICE).toContain('管理员只发【开工】和派活，不代你贴、不代你说已交')
+    // 2026-12-13 还原到 00:22 那版：公告正文是这一句（同一规则，措辞不同）。
+    expect(GROUP_NOTICE).toContain('管理员只派活、不代你贴')
     expect(kickoff).not.toContain('交接链')
     // 开场那一问自带派第一棒：发起人只认管理员（发完开场就站住是 2026-12-12 真机停链的原因）。
     expect(kickoff).toContain('立刻用 delegate_work 把第一棒派出去')
@@ -225,16 +226,10 @@ describe('一帖一群：请求与回执', () => {
     expect(lines[2]).toMatch(/^标题：AI agents went mainstream in 2026$/u)
     expect(lines[3]).toMatch(/^原文：/u)
     expect(lines[4]).toMatch(/^问题：/u)
-    // ② 开场正文（那四行）里不放研判栏目、链接、模板行、公告规矩。
-    // 2026-12-13：开工卡**要求**挪进了派活指令（不是正文）——技能里写了形状，但开场没人要求它交，
-    // 真机就是「开工卡：」出现 0 次、11 项全空。所以这里只对正文那四行做排除。
-    const body = lines.slice(1, 5).join('\n')
+    // ② 研判栏目、链接、模板行、公告规矩，一律不进开场。
     for (const absent of ['我的判断', '影响哪个市场', '原文链接', '发生了什么', 'coindesk.com', '刚刚收到消息', '编辑只给', '开工卡', '交接链', '只由被 @ 的人说话']) {
-      expect(body).not.toContain(absent)
+      expect(goal).not.toContain(absent)
     }
-    // 派活指令里必须明确要求它先交开工卡，并把格式贴出来（不然模型只会答一句概括）。
-    expect(goal).toContain('开工卡：')
-    expect(goal).toContain('素材：')
     // 常驻规矩已归技能/persona：开场与公告都不再抄。
     expect(GROUP_NOTICE).not.toContain('开工卡')
     expect(GROUP_NOTICE).not.toContain('CARD:ok')

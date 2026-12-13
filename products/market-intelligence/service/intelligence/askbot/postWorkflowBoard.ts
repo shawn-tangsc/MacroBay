@@ -39,34 +39,27 @@ export function writeDeliveredRows(input: Readonly<{
   const sha256Hex = (text: string): string => createHash('sha256').update(text).digest('hex')
   try {
     try {
-      // 开单即落行之后这一行已经在库里：推进状态即可，不重插（post 只许一行）。
-      if (input.board.setPostState?.(input.requestKey, 'published', at) !== 'updated') {
-        input.board.createPost({
-          id: input.requestKey, state: 'published', originKind: 'reader',
-          ...(input.groupName === undefined ? {} : { groupName: input.groupName }),
-          groupFallback: input.groupFallback, now: at
-        })
-      } else if (input.groupName !== undefined) {
-        // 早建行那一刻群还没建，群名要在这里补上（不补，重放那一单会认不出自己的群）。
-        input.board.setGroupName?.(input.requestKey, input.groupName)
-      }
+      input.board.createPost({
+        id: input.requestKey, state: 'published', originKind: 'reader',
+        ...(input.groupName === undefined ? {} : { groupName: input.groupName }),
+        groupFallback: input.groupFallback, now: at
+      })
     } catch (error) {
       if (!String(error).includes('UNIQUE constraint failed')) throw error
     }
-    const positions = {
-      segments: input.segments, overLength: input.overLength, length: input.body.length,
-      style: input.style, styleDefaulted: input.styleDefaulted,
-      ...(input.groupState === undefined ? {} : { groupState: input.groupState }),
-      ...(input.groupChat === undefined ? {} : { groupChat: input.groupChat })
-    }
-    const opened = input.board.appendVersion({
+    input.board.appendVersion({
       postId: input.requestKey,
       version: 1,
       title: input.title,
       bodyJson: JSON.stringify({ paragraphs: input.paragraphs }),
       bodyText: input.body,
       contentHash: sha256Hex(input.body),
-      segmentPositionsJson: JSON.stringify(positions),
+      segmentPositionsJson: JSON.stringify({
+        segments: input.segments, overLength: input.overLength, length: input.body.length,
+        style: input.style, styleDefaulted: input.styleDefaulted,
+        ...(input.groupState === undefined ? {} : { groupState: input.groupState }),
+        ...(input.groupChat === undefined ? {} : { groupChat: input.groupChat })
+      }),
       personaSentencePos: input.personaSentencePos,
       personaText: fields['身份'] ?? input.personaText,
       ...(input.writerId === undefined ? {} : { writer: input.writerId }),
@@ -80,25 +73,6 @@ export function writeDeliveredRows(input: Readonly<{
       editor: 'writer',
       now: at
     })
-    // 开单即落行（2026-12-13）之后这一版已经在库里：补全它，并把投递前后的步骤留痕并进去。
-    if (opened === 'existing') {
-      input.board.fillOpenedVersion?.({
-        postId: input.requestKey, version: 1, title: input.title,
-        bodyJson: JSON.stringify({ paragraphs: input.paragraphs }),
-        bodyText: input.body, contentHash: sha256Hex(input.body),
-        personaSentencePos: input.personaSentencePos,
-        personaText: fields['身份'] ?? input.personaText,
-        ...(input.writerId === undefined ? {} : { writer: input.writerId }),
-        writerFallback: input.writerFallback,
-        ...(fields['判断'] === undefined ? {} : { judgment: fields['判断'] }),
-        ...(fields['爆点'] === undefined ? {} : { hookPoint: fields['爆点'] }),
-        ...(fields['失效条件'] === undefined ? {} : { invalidation: fields['失效条件'] }),
-        ...(fields['依据'] === undefined ? {} : { opinionSourceJson: JSON.stringify({ text: fields['依据'] }) }),
-        ...(fields['反证'] === undefined ? {} : { counterEvidenceJson: JSON.stringify({ text: fields['反证'] }) }),
-        origin: 'writer', editor: 'writer', now: at
-      })
-      input.board.setVersionTraces?.(input.requestKey, 1, positions)
-    }
     input.board.appendAttempt({
       postId: input.requestKey, version: 1, attemptedAt: at, channelId: input.channelId, result: 'sent', attemptNo: 1
     })

@@ -1,11 +1,7 @@
 import type { AskOtherResult } from '@platform/desktop/main/bypassEmbed/askBotCrossAsk'
 
 import { EMPTY_CARD_TRACES, cardTracesOf, parseCardTraces, type CardTraces } from './cardTraces'
-import type { GroupRoomRef, GroupTailResult } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupRead'
-
-import { readGroupMaterial, type GroupMaterial, type GroupMaterialKind } from './postGroupMaterial'
-import { GROUP_HOST_BOT } from './publishGroupRequest'
-import { shortOrderFor } from './shortOrderAlias'
+import { GROUP_HOST_BOT, shortOrderId } from './publishGroupRequest'
 import {
   CONCLUSION_CLOSE, CONCLUSION_OPEN, DRAFT_POLL_WAIT_TOKEN, NUDGE_MARKER, NUDGE_MAX_TOTAL, NUDGE_MIN_GAP_MS, NUDGE_QUIET_ROUNDS, draftPollQuestion, nudgeQuestion,
   findUnverifiedHandovers, parseFetchedDraft, parseGroupConclusion, parseLastSpeaker, parseNudgeReply, reviewPassedIn,
@@ -98,10 +94,6 @@ export type DraftPollOutcome = Readonly<{
   revisionRounds: number
   /** 最后一条是谁说的、说了什么（20 字内）；没人说话就没有。 */
   lastSpeaker?: string
-  /** 这一单的材料来自群原文还是宿主转述（2026-12-13：三态不许合成一句话）。 */
-  material: GroupMaterialKind
-  /** 群读结果：`ok` 有内容／`empty` 确实没交／有 kind ＝ 我们没读到（可重试）。 */
-  groupRead: GroupMaterial['groupRead']
 }>
 
 export async function pollForDraft(input: Readonly<{
@@ -121,17 +113,11 @@ export async function pollForDraft(input: Readonly<{
   quotaWaitMs: number
   overBudget: () => boolean
   now: () => number
-  onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string; chatLines: number; recentLines?: number; material?: GroupMaterialKind; groupRead?: GroupMaterial['groupRead'] }>) => void
+  onPoll: (input: Readonly<{ attempt: number; outcome: 'wait' | 'draft' | 'none'; chars: number; ms: number; lastSpeaker?: string; chatLines: number; recentLines?: number }>) => void
   /** 看到 PASS:ok 时回调一次：工作流此时才开凭据并把它送进群。 */
   onReviewPassed?: () => Promise<void>
   /** 催办留痕（draft-nudge：第几次、成没成）。 */
   log?: (event: string, fields: Record<string, unknown>) => void
-  /** 读群原文的口（2026-12-13）：有它就先读原文，宿主那一问降级成闹钟。 */
-  readGroupTail?: (input: Readonly<{ ref: GroupRoomRef; limit?: number }>) => Promise<GroupTailResult>
-  /** 已经回填过的群 id（有就按 id 读，不怕重名）。 */
-  groupRoomId?: string
-  /** 第一次读到群 id 时回填（只写一次；不卡这一单）。 */
-  onGroupRoomId?: (roomId: string) => void
 }>): Promise<DraftPollOutcome> {
   let conclusion = input.initialText === undefined ? undefined : parseGroupConclusion(input.initialText)
   let lastText = ''
@@ -174,8 +160,6 @@ export async function pollForDraft(input: Readonly<{
       chat,
       sawSpeaker: lastSpeaker !== undefined || sawChat,
       revisionRounds,
-      material,
-      groupRead,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
   }
@@ -196,10 +180,6 @@ export async function pollForDraft(input: Readonly<{
   /** 宿主一次都没答的轮数（只用于日志与「它到底读没读」的判断，不参与收口）. */
   let reservedNoReply = 0
   let extra = 0
-  /** 材料三态（2026-12-13）：每一轮由「先读原文」定，宿主转述只是退路。 */
-  let material: GroupMaterialKind = 'relay'
-  let groupRead: GroupMaterial['groupRead'] = Object.freeze({ kind: 'shape-changed' as const, lines: 0 })
-  let roomId = input.groupRoomId
   while (stalled < input.maxAttempts && rounds < input.maxAttempts * 4) {
     rounds += 1
     if (input.overBudget()) break
@@ -207,28 +187,6 @@ export async function pollForDraft(input: Readonly<{
     if (input.overBudget()) break
     attempts += 1
     const begin = input.now()
-    // **先读群原文**（2026-12-13）：读到了就是它，不再从宿主回话里抠 `<稿>`。
-    const read = await readGroupMaterial({
-      ...(input.readGroupTail === undefined ? {} : { readTail: input.readGroupTail }),
-      groupName: input.groupName,
-      ...(roomId === undefined ? {} : { roomId })
-    })
-    material = read.material
-    groupRead = read.groupRead
-    if (read.roomId !== undefined && roomId === undefined) {
-      // 第一次读到群 id：回填一次，之后按 id 读（重名也读得对）。
-      roomId = read.roomId
-      input.onGroupRoomId?.(read.roomId)
-    }
-    if (input.mode !== 'publish' && read.material === 'group' && read.draft !== undefined) {
-      lastText = read.text
-      if (read.text.trim() !== '') sawChat = true
-      input.onPoll({
-        attempt: attempts, outcome: 'draft', chars: read.text.length, ms: input.now() - begin,
-        chatLines: read.groupRead.lines, material: read.material, groupRead: read.groupRead
-      })
-      return finish(read.draft)
-    }
     const goal = input.mode === 'publish' ? publishPollQuestion(input.groupName, idleRounds) : draftPollQuestion(input.groupName)
     let replied = await input.withDeadline(input.askOther({ botName: GROUP_HOST_BOT, goal }))
     if (!replied.ok && replied.code === 'quota-exceeded') {
@@ -240,7 +198,7 @@ export async function pollForDraft(input: Readonly<{
     if (!replied.ok) {
       // **读不到 ≠ 群里没动静**：空答/超时只记日志，继续下一轮（否则两轮就把一单判死，2026-12-12 真机）。
       reservedNoReply += 1
-      input.onPoll({ attempt: attempts, outcome: 'none', chars: 0, ms, chatLines: 0, material, groupRead, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+      input.onPoll({ attempt: attempts, outcome: 'none', chars: 0, ms, chatLines: 0, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
       continue
     }
     // 回执必须一项一行；挤成一行也各取一次（真机 3:14 那行把 PUBLISHFAIL／结论／STATE／CHAT 全丢了）。
@@ -271,7 +229,7 @@ export async function pollForDraft(input: Readonly<{
       orderIdResent = true
       const sent = await input.withDeadline(input.askOther({
         botName: GROUP_HOST_BOT,
-        goal: `请把下面这句原样发到群里，只发这一句：【单号】${shortOrderFor(input.requestKey ?? '')}（就是这一单的号，调 publish_channel_post 时用它）`
+        goal: `请把下面这句原样发到群里，只发这一句：【单号】${shortOrderId(input.requestKey ?? '')}（就是这一单的号，调 publish_channel_post 时用它）`
       }))
       input.log?.('ask-bot-post-step', {
         requestKey: input.requestKey ?? '', step: 'order-id-resent', attempt: attempts,
@@ -319,19 +277,19 @@ export async function pollForDraft(input: Readonly<{
     conclusion = parseGroupConclusion(lastText) ?? conclusion
     if (input.mode === 'publish') {
       if (parsePublished(lastText)) {
-        input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, chatLines: said.length, material, groupRead, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+        input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, chatLines: said.length, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
         return Object.freeze({ ...finish(), published: true })
       }
       const failed = parsePublishFailure(lastText)
       if (failed !== undefined) {
-        input.onPoll({ attempt: attempts, outcome: 'none', chars: lastText.length, ms, chatLines: said.length, material, groupRead, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+        input.onPoll({ attempt: attempts, outcome: 'none', chars: lastText.length, ms, chatLines: said.length, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
         // 判死改纯观察：PUBLISHFAIL 只记账，不中途判死；唯一收口是硬超时（整单预算）。
         console.warn(JSON.stringify({ marker: 'publish-failed-recorded', requestKey: input.requestKey ?? '', attempt: attempts, reason: failed }))
       }
     }
     const draft = parseFetchedDraft(lastText)
     if (draft !== undefined) {
-      input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, chatLines: said.length, material, groupRead, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
+      input.onPoll({ attempt: attempts, outcome: 'draft', chars: lastText.length, ms, chatLines: said.length, ...(lastSpeaker === undefined ? {} : { lastSpeaker }) })
       return finish(draft)
     }
     // 改稿在推进：不占次数上限（最多额外 6 次；用完之后就按普通轮询计）。
@@ -347,7 +305,7 @@ export async function pollForDraft(input: Readonly<{
     input.onPoll({
       attempt: attempts,
       outcome: lastText.trim().toUpperCase() === DRAFT_POLL_WAIT_TOKEN ? 'wait' : 'none',
-      chars: lastText.length, ms, chatLines: said.length, material, groupRead, recentLines: said.length,
+      chars: lastText.length, ms, chatLines: said.length, recentLines: said.length,
       ...(lastSpeaker === undefined ? {} : { lastSpeaker })
     })
   }

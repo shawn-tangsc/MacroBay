@@ -46,38 +46,9 @@ describe('群内回执解析', () => {
     expect(parseChat('WAIT\nCHAT:\n这一行没有分隔符')).toEqual([])
   })
 
-  it('2026-12-13：带固定前缀的交付行整行读，其它行仍只留 50 字', () => {
-    const card = `开工卡：素材：某条新闻｜来源｜原文一段来回来回的正文。问题：这件事对读者有什么用？受众：持币者｜BTC。传导：二阶｜依据。读数：BTC 回报 3.2% 1h 币安 01:00。观点：先等。论证：① 一句｜依据。钱怎么办：先别动。身份：我长期看这条线。心情：读者：急／笔者：稳／依据：跌。版面：深度`
-    const text = ['WAIT', 'CHAT:', `巳蛇 · 新闻编辑部 · ${card}`, `白鳞 · ${'很长的候选理由'.repeat(20)}`, '', 'STATE: 巳蛇=done'].join('\n')
-    const said = parseChat(text)
-    // 交付行整行都在（不截断），并且解析侧能直接拿到 11 项。
-    expect(said[0]).toContain('钱怎么办：先别动')
-    expect(said[0]).toContain('版面：深度')
-    // 其它行照旧：50 字。
-    expect(said[1]!.length).toBe('白鳞 · '.length + 50)
-  })
-
   it('STATE 仍是四态闭集，拿不准归一 pending（不受结论影响）', () => {
     const state = parseGroupState('STATE: 白鳞=done|巳蛇=乱写|墨鳞=pending')
     expect(state.members.map((entry) => entry.status)).toEqual(['done', 'pending', 'pending'])
-  })
-})
-
-describe('真机审稿那条（2026-12-13：一行写完、步名是「开头／转折」）', () => {
-  const line = '结论：过 | 大纲：1 开头：5.21% / 31.4 亿美元是累计存量，24 小时只再烧 21,800 枚 | 2 事实：累计 52.05 百万枚、5.21% 最大供应量 | 3 转折：读者以为供应被砍掉 5.21%，其实是累计口径的旧账 | 4 观点：不是加仓理由 | 5 预判：盯日均销毁量 | 6 钩子：拿旧账当加仓理由，还是等销毁跳档 | 三拍：落=1 断=3 收=6 | 五段：标题／事实／观点／预判／钩子 | 轮次：第 3 轮'
-  const parsed = parseOutline(line)
-
-  it('一行内的竖线先拆开：六步按「序号＋短名」认，步名原样保留', () => {
-    expect(parsed.chainSteps).not.toBeNull()
-    expect(parsed.chainSteps!.map((step) => step.step)).toEqual(['开头', '事实', '转折', '观点', '预判', '钩子'])
-    expect(parsed.chainSteps![2]!.text).toContain('读者以为')
-  })
-
-  it('三拍／五段／轮次同样从这一行里拆出来（五段只给段名就不编偏移）', () => {
-    expect(parsed.beats).toEqual({ luo: 1, duan: 3, shou: 6 })
-    expect(parsed.segmentNames).toEqual(['标题', '事实', '观点', '预判', '钩子'])
-    expect(parsed.segments).toBeNull()
-    expect(parsed.round).toBe(3)
   })
 })
 

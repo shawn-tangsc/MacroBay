@@ -19,8 +19,7 @@ import { postRunDemoState } from './postRunDemo'
  * - 版式：正文在最上、状态条一行、时间线 ≤6 行、四组默认收起、失败态多第五组；
  * - 演示：顶上一行「演示数据」，四态可切。
  */
-const t = (key: string, params: Record<string, string | number> = {}): string =>
-  resolveProductTextKey('zh-CN', key).replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''))
+const t = (key: string): string => resolveProductTextKey('zh-CN', key)
 
 const item = (status: WorkLogListItem['status']): WorkLogListItem => ({
   seq: 1,
@@ -203,6 +202,7 @@ describe('没有记录时不摆一屏「未记录」（2026-12-12 用户）', ()
     // 分组框本身始终显示（用户 2026-12-12）；组内空则一行「暂无记录」。
     expect(all).toContain('开工前')
     expect(all).toContain('产物')
+    expect(all).toContain('过程')
     expect(all).toContain('暂无记录')
     // 发布与投递有真值（幂等键 v1）。
     expect(all).toContain('发布与投递')
@@ -214,22 +214,22 @@ describe('发稿单抽屉内容：版式', () => {
     const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
     expect(el.textContent ?? '').not.toContain('演示数据')
     expect(el.querySelectorAll('.post-run__demo-pick').length).toBe(0)
-    expect(el.querySelector('.byline__name')).toBeNull()
-    expect(el.querySelector('.byline__av')).toBeNull()
-    const publish = el.querySelector<HTMLButtonElement>('button[aria-label="发布"]')
-    expect(publish).not.toBeNull()
+    expect(el.querySelector('.post-run__byline-name')).toBeNull()
+    expect(el.querySelector('.post-run__avatar')).toBeNull()
+    const publish = el.querySelector<HTMLButtonElement>('.post-run__publish')
+    expect(publish?.textContent).toBe('发布')
     expect(publish?.disabled).toBe(true)
-    expect(publish?.closest('.post__title-row')).not.toBeNull()
+    expect(publish?.getAttribute('title')).toBe('发布动作还没接入')
     // 「已发送」整颗删掉（投递信息在下面的分组里看）。
     expect(el.textContent ?? '').not.toContain('已发送')
     // 复制只有一颗，在标题行里；同一屏不许两个复制。
     const copies = [...el.querySelectorAll('button')]
       .filter((button) => (button.getAttribute('aria-label') ?? '').includes('复制'))
     expect(copies.length).toBe(1)
-    expect(copies[0].closest('.post__title-row')).not.toBeNull()
-    expect(el.querySelector('.post__title')?.textContent).toBe('银行宕机那天，钱没跑')
-    expect(el.querySelector('.status')?.textContent).toContain('成稿成功')
-    expect(el.querySelectorAll('.tl2').length).toBe(6)
+    expect(copies[0].closest('.post-run__title-row')).not.toBeNull()
+    expect(el.querySelector('.post-run__post-title')?.textContent).toBe('银行宕机那天，钱没跑')
+    expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿成功')
+    expect(el.querySelectorAll('.post-run__tl-row').length).toBe(6)
     const all = el.textContent ?? ''
     expect(all).toContain('开工前')
     expect(all).toContain('产物')
@@ -240,7 +240,7 @@ describe('发稿单抽屉内容：版式', () => {
 
   it('失败态多第五组「失败四件」', () => {
     const el = renderBody({ detail: detailOf('failed'), resolveText: t, demo: 'fail' })
-    expect(el.querySelector('.status')?.textContent).toContain('成稿未成')
+    expect(el.querySelector('.post-run__status')?.textContent).toContain('成稿未成')
     const all = el.textContent ?? ''
     expect(all).toContain('失败四件')
     expect(all).toContain('审稿不过')
@@ -248,7 +248,7 @@ describe('发稿单抽屉内容：版式', () => {
 
   it('进行中：发布按钮仍是禁用态（动作没接），屏上没有「已发送」', () => {
     const el = renderBody({ detail: detailOf('running'), resolveText: t, demo: 'run' })
-    expect(el.querySelector<HTMLButtonElement>('button[aria-label="发布"]')?.disabled).toBe(true)
+    expect(el.querySelector<HTMLButtonElement>('.post-run__publish')?.disabled).toBe(true)
     expect(el.textContent ?? '').not.toContain('已发送')
   })
 })
@@ -260,102 +260,5 @@ describe('演示开关：默认看真数据（2026-12-12 用户）', () => {
     expect(postRunDemoState('?state=fail', null)).toBe('fail')
     expect(postRunDemoState('?state=real', null)).toBeNull()
     expect(postRunDemoState('?state=whatever', null)).toBeNull()
-  })
-})
-
-describe('六个新键接进抽屉（5606ab28e）', () => {
-  it('timeout 落的真时间线优先：五格＝时刻/谁/动作/结果/耗时；成员顿号连；轮次与各棒原话都画', () => {
-    const withTraces = {
-      ...source,
-      traces: {
-        ...source.traces,
-        timeline: [{ at: Date.UTC(2026, 11, 12, 6, 31), step: '写正文', ms: 4200, outcome: 'ok', who: '' }],
-        members: ['巳蛇', '白鳞', '金鳞'],
-        reviewRounds: 2,
-        premises: '初判原话',
-        choice: '选观点原话',
-        reviewOriginal: '审稿原话'
-      }
-    } as unknown as PostRunSource
-    const el = renderBody({ detail: detailOf('succeeded'), source: withTraces, demo: null, resolveText: t })
-    const row = el.querySelector('.tl2')
-    expect(row?.querySelector('.tl2__s')?.textContent).toBe('写正文')
-    expect(row?.querySelector('.tl2__ms')?.textContent).toBe('4200ms')
-    const all = el.textContent ?? ''
-    expect(all).toContain('巳蛇、白鳞、金鳞')
-    expect(all).toContain('第 2 轮')
-    expect(all).toContain('初判原话')
-    expect(all).toContain('选观点原话')
-    expect(all).toContain('审稿原话')
-  })
-})
-
-describe('分组头数字＝实际有内容的条数（2026-12-12 用户）', () => {
-  it('空组不显示数字（不许「13 ＋ 暂无记录」自相矛盾）', () => {
-    const el = renderBody({ detail: detailOf('succeeded'), source: null, demo: null, resolveText: t })
-    expect(el.querySelectorAll('.grp__n').length).toBe(0)
-  })
-
-  it('有数据的组显示实际条数', () => {
-    const el = renderBody({ detail: detailOf('succeeded'), resolveText: t, demo: 'ok' })
-    // 演示数据把开工前 13 项、产物 2、群与协作 3、投递 5 都填了 → 数字就是实际条数。
-    const numbers = [...el.querySelectorAll('.grp__n')].map((node) => node.textContent)
-    expect(numbers).toEqual(['13', '5', '3', '5'])
-  })
-})
-
-describe('进行中也能看见（2026-12-13）', () => {
-  const writing = (timeline: readonly unknown[]): PostRunSource => ({
-    ...source,
-    post: { ...source.post, state: 'writing' },
-    traces: { ...source.traces, timeline },
-    attempts: []
-  } as unknown as PostRunSource)
-
-  it('writing＋两条 timeline：画两行，不显示「数据未上报」，状态只写进行中', () => {
-    const el = renderBody({
-      detail: detailOf('running'),
-      source: writing([
-        { at: Date.UTC(2026, 11, 12, 17, 45), step: '开工', ms: 13000, outcome: 'ok' },
-        { at: Date.UTC(2026, 11, 12, 17, 45, 59), step: '并行派单', ms: 10000, outcome: 'ok' }
-      ]),
-      demo: null,
-      resolveText: t
-    })
-    expect(el.querySelectorAll('.tl2').length).toBe(2)
-    const all = el.textContent ?? ''
-    expect(all).not.toContain('数据未上报')
-    expect(all).not.toContain('未投递')
-    expect(all).toContain('进行中')
-  })
-
-  it('timeline 没有 who 的那一格什么都不画（不是破折号），有 who 时正常显示', () => {
-    const timelined = {
-      ...source,
-      post: { ...source.post, state: 'writing' },
-      attempts: [],
-      traces: {
-        timeline: [
-          { at: Date.UTC(2026, 11, 12, 17, 45), step: '开工', ms: 13000, outcome: 'ok' },
-          { at: Date.UTC(2026, 11, 12, 17, 45, 30), step: '等群里交稿', ms: 42000, outcome: 'ok', who: '巳蛇' }
-        ]
-      }
-    } as unknown as PostRunSource
-    const el = renderBody({ detail: detailOf('running'), source: timelined, demo: null, resolveText: t })
-    const rows = [...el.querySelectorAll('.tl2')]
-    expect(rows.length).toBe(2)
-    const whoCells = rows.map((row) => row.querySelector('.tl2__w')?.textContent ?? '')
-    expect(whoCells[0]).toBe('')
-    expect(whoCells[1]).toBe('巳蛇')
-    // 整行里也不能出现破折号占位（其余列可能各有 —，但 who 这一格必须是空）。
-    expect(rows[0]?.querySelector('.tl2__w')?.textContent).not.toBe('—')
-  })
-
-  it('writing 且没有任何数据：说「还在跑」，不说「数据未上报」', () => {
-    const bare = { ...writing([]), traces: {} } as unknown as PostRunSource
-    const el = renderBody({ detail: detailOf('running'), source: bare, demo: null, resolveText: t })
-    const all = el.textContent ?? ''
-    expect(all).toContain('还在跑')
-    expect(all).not.toContain('数据未上报')
   })
 })

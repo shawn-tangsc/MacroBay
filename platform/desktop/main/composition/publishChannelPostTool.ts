@@ -1,6 +1,4 @@
 import { randomBytes } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 
 import type { McpServerTool } from '../../../mcp/server'
 
@@ -40,42 +38,9 @@ export function setPublishChannelPostPorts(next: typeof ports): void { ports = n
 const shortAliases = new Map<string, string>()
 
 /** 登记一条短号别名：同一短号永远指向同一单（重放不覆盖成别的单）。 */
-let aliasFilePathOverride: string | undefined
-
-/** 装配处显式指定落盘位置；不指定就不落盘（单测与未接线时不往真实数据目录里写）。 */
-export function setShortOrderAliasFile(path: string | undefined): void {
-  aliasFilePathOverride = path
-}
-
-function aliasFilePath(): string | undefined {
-  if (aliasFilePathOverride !== undefined) return aliasFilePathOverride
-  const dir = process.env.MACROBAY_DATA_DIR
-  return dir === undefined || dir === '' ? undefined : join(dir, 'short-order-aliases.json')
-}
-
-function readAliasFile(): Record<string, string> {
-  const file = aliasFilePath()
-  if (file === undefined) return {}
-  try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8')) as unknown
-    return parsed !== null && typeof parsed === 'object' ? parsed as Record<string, string> : {}
-  } catch { return {} }
-}
-
 export function registerShortOrderAlias(short: string, requestKey: string): void {
   const key = short.startsWith('#') ? short : `#${short}`
   if (!shortAliases.has(key)) shortAliases.set(key, requestKey)
-  // 2026-12-13 真机：别名只留在开场那一侧内存里，发布工具（另一处）查不到 → missing-request-key。
-  // 落盘一份，两侧共用；写失败不抛（注册本身不能让开场失败）。
-  try {
-    const path = aliasFilePath()
-    if (path === undefined) return
-    const file = readAliasFile()
-    if (file[key] === undefined) {
-      file[key] = requestKey
-      writeFileSync(path, JSON.stringify(file), { mode: 0o600 })
-    }
-  } catch { /* 落盘失败只影响跨进程反查，不影响本进程 */ }
 }
 
 /** 工具入口用：给短号或完整号，返回完整 requestKey；认不出就 undefined。 */
@@ -84,7 +49,7 @@ export function resolveOrderId(value: string): string | undefined {
   // 2026-12-12 真机：巳蛇传的是不带 `#` 的短号（FAH0／S1ER），旧正则只认 `#XXXX`，
   // 于是把短号当完整单号落了库（publish_post.id = S1ER），按完整号永远查不到。
   const short = /^#?([0-9A-Z]{4})$/u.exec(trimmed)
-  if (short !== null) return shortAliases.get(`#${short[1]}`) ?? readAliasFile()[`#${short[1]}`]
+  if (short !== null) return shortAliases.get(`#${short[1]}`)
   return trimmed === '' ? undefined : trimmed
 }
 
@@ -139,12 +104,6 @@ export function createPublishChannelPostTool(): McpServerTool {
     },
     async call(input: unknown) {
       const fail = (code: string) => ({ content: [{ type: 'text' as const, text: JSON.stringify({ ok: false, code }) }] })
-      const unknownShortId = (short: string) => ({
-        content: [{ type: 'text' as const, text: JSON.stringify({
-          ok: false, code: 'unknown-short-id',
-          note: `短号 ${short} 反查不到完整单号：短号只在开场那一次登记，不要自己拼号`
-        }) }]
-      })
       if (input === null || typeof input !== 'object') return fail('invalid-input')
       const value = input as Record<string, unknown>
       const rawOrderId = typeof value.requestKey === 'string' ? value.requestKey.trim() : ''
@@ -152,19 +111,7 @@ export function createPublishChannelPostTool(): McpServerTool {
       const requestKey = rawOrderId === '' ? '' : (resolveOrderId(rawOrderId) ?? '')
       const text = typeof value.text === 'string' ? value.text.trim() : ''
       // 单号缺了要单独说清（真机：群里没把单号传过去，巳蛇拿素材时刻乱猜，连撞三次 no-order）。
-      // 4 位短号（带不带 `#` 都算）反查不到时必须说「这个短号不认得」，不许说成「没给单号」——
-      // 两句话让模型做两件相反的事：一个是去问号，一个是以为号丢了再猜一个。
-      if (requestKey === '') return /^#?[0-9A-Z]{4}$/u.test(rawOrderId) ? unknownShortId(rawOrderId) : fail('missing-request-key')
-      // 模型自己拼的键（如 `post:RWXN:v1`）不许当单号；已发出的单还要说清「是键不认得」不是「没发出」。
-      if (/:/u.test(requestKey)) {
-        const already = publishedResultOf(requestKey)
-        return {
-          content: [{ type: 'text' as const, text: JSON.stringify({
-            ok: false, code: 'invalid-request-key',
-            note: already === undefined ? '键不认得：单号只用开场那一行，不要自己拼' : '这单已经发出，这次是键不认得'
-          }) }]
-        }
-      }
+      if (requestKey === '') return rawOrderId.startsWith('#') ? fail('unknown-short-id') : fail('missing-request-key')
       // 唯一判据：整篇（第一行标题＋空行＋正文）不能空、不能只有一行标题没有正文。
       const [firstLine = '', ...restLines] = text.split('\n')
       if (text === '' || restLines.join('\n').trim() === '') return fail('empty-post')
@@ -174,17 +121,7 @@ export function createPublishChannelPostTool(): McpServerTool {
       const current = ports
       if (current === null) return fail('not-configured')
       // 凭据已拆：工具只校验单号与幂等（同一单不重复发）。
-      // 2026-12-13 真机：发成功之后又来一次重复调用，旧写法回 `already-published`（ok:false）——
-      // 群里最后一句就被这次「失败」改写成「未发出」。已发出的单再调，必须**返回既有结果**：
-      // 幂等不是「再报一次错」，是「同一件事只有一个答案」。
-      const published = results.get(requestKey)
-      if (published !== undefined) {
-        return {
-          content: [{ type: 'text' as const, text: JSON.stringify({
-            ok: true, status: published.status, at: new Date(published.at).toISOString(), alreadyPublished: true
-          }) }]
-        }
-      }
+      if (results.get(requestKey) !== undefined) return fail('already-published')
       try {
         const outcome = await current.deliver({ requestKey, text })
         const ok = outcome.status === 'sent' || outcome.status === 'unconfirmed'
