@@ -80,6 +80,16 @@ describe('详情抽屉骨架', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
+  it('关闭是平台的 IconButton，不是手写按钮', () => {
+    mount(createElement(TaskDetailDrawer, { detail, resolveText, onClose: () => undefined }))
+    const close = document.body.querySelector('[role="dialog"] .zodiac-task-detail__close')
+    expect(close, '关闭按钮要留在原位（CSS 靠这个类定位）').not.toBeNull()
+    // 平台组件的自有类名是「用的是 IconButton」在 DOM 里的唯一证据；
+    // 手写 <button> + svg 拿不到它（平台守卫扫源码，这条在渲染结果上守同一件事）。
+    expect(close!.className).toContain('icon-button')
+    expect(close!.getAttribute('aria-label')).toBe('关闭')
+  })
+
   it('footer 槽：传了就贴在内容下面（不传时不渲染，见上一条）', () => {
     mount(createElement(TaskDetailDrawer, {
       detail, resolveText, onClose: () => undefined, footer: createElement('button', null, '发送')

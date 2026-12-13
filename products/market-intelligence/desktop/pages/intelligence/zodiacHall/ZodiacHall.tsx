@@ -68,6 +68,8 @@ export const HALL_TEXT_KEYS = Object.freeze({
   accountSent: 'pages.intelligence.portal.dashboard.workLog.hall.accountSent',
   accountConflict: 'pages.intelligence.portal.dashboard.workLog.hall.accountConflict',
   close: 'pages.intelligence.portal.dashboard.workLog.hall.close',
+  /** §12.5：角色表里查不到时，名字位给这句话——**内部键永不上屏**（2026-12-13）。 */
+  actorUnknown: 'pages.intelligence.portal.dashboard.workLog.hall.actorUnknown',
   loadEarlier: 'pages.intelligence.portal.dashboard.workLog.hall.loadEarlier',
   activityTitle: 'pages.intelligence.portal.dashboard.workLog.hall.activityTitle',
   activityEmpty: 'pages.intelligence.portal.dashboard.workLog.hall.activityEmpty',
@@ -244,7 +246,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
             data-enabled={enabled ? 'true' : 'false'}
             role="listitem"
             aria-pressed={selectedActor === actor.actorKey}
-            aria-label={role?.zh ?? role?.title ?? actor.actorKey}
+            aria-label={role?.zh ?? role?.title ?? set(HALL_TEXT_KEYS.actorUnknown)}
             onClick={() => setSelectedActor((previous) => previous === actor.actorKey ? null : actor.actorKey)}
           >
             <span className="zodiac-hall__actor-avatar" aria-hidden="true" style={actorRingStyleOf({ actorKey: actor.actorKey, enabled: role?.enabled !== false })}>
@@ -253,7 +255,7 @@ export function ZodiacHall(props: ZodiacHallProps): ReactElement {
                 return src === undefined ? (role?.emoji ?? '') : <img alt="" className="zodiac-hall__actor-avatar-img" src={src} />
               })()}
             </span>
-            <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? actor.actorKey}</span>
+            <span className="zodiac-hall__actor-name">{role?.zh ?? role?.title?.split(' · ')[0] ?? set(HALL_TEXT_KEYS.actorUnknown)}</span>
             <span className="zodiac-hall__actor-status">
               {!enabled
                 ? <StatusPill tone="muted" labelKey={HALL_TEXT_KEYS.disabled} resolveText={set} />
