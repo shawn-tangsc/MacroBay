@@ -40,7 +40,7 @@
  */
 export const AGENT_ROLE_COPY_REVISION = 24
 
-export const AGENT_ROLE_SEED_VERSION = 34
+export const AGENT_ROLE_SEED_VERSION = 35
 
 /**
  * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
@@ -69,9 +69,9 @@ export function agentRoleTableDigest(roles: readonly AgentRole[] = allAgentRoles
  */
 export const AGENT_ROLE_SEAL = Object.freeze({
   version: AGENT_ROLE_SEED_VERSION,
-  digest: 'a3a94269',
-  // 33 那一版：苍鳞（梳理素材）；34 是苍鳞再挂《Bot 能力清单》那本。
-  previous: Object.freeze({ version: 33, digest: 'b1f91667' })
+  digest: 'b1f91667',
+  // 34 是苍鳞再挂能力清单那本；35 撤掉那本（用户否掉单独清单，信息回工具说明与角色表）。
+  previous: Object.freeze({ version: 34, digest: 'a3a94269' })
 })
 
 export type AgentRole = Readonly<{
@@ -376,7 +376,7 @@ export const writerRoles: readonly AgentRole[] = Object.freeze([
     zodiacKey: 'material-canglin', emoji: '🧾', zh: '苍鳞', en: 'Canglin',
     agentId: 'publish-material-canglin', color: 'cyan', ownerAgentId: 'zodiac-snake', groupKind: 'owner', title: '苍鳞 · 素材',
     description: '梳理素材：按《梳理素材》的表用只读工具取各线已落库的结论，必要时上网找原文、链接与发布时间；只出素材单（七项，缺的写清），不判能不能出、不判稿子过不过、不写正文、不判深评。',
-    skillIds: ['publish-material-skill-v1', 'capability-map-skill-v1'],
+    skillIds: ['publish-material-skill-v1'],
     toolIds: [
       'get_news_material', 'get_news_sentiment_item', 'get_latest_conclusion', 'get_cross_asset_snapshot',
       'get_macro_market_snapshot', 'get_daily_pulse', 'get_evidence_excerpt', 'query_macro_calendar',

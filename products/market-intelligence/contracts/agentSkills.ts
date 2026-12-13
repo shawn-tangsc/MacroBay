@@ -81,12 +81,6 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/publish-material'
   },
   {
-    id: 'capability-map-skill-v1',
-    title: 'Bot 能力清单',
-    description: '谁取什么、从哪个读口取：14 行索引（角色／取什么／只读工具／字段摘要／缺时状态词／核对时间）；返回字段以工具说明为准，谁能取以角色表为准。',
-    module: './agents/skills/capability-map'
-  },
-  {
     id: 'calendar-broadcast-skill-v1',
     title: '事件监听台（丑牛）',
     description: '只播名字、时刻、还有多久；同一发布时刻合成一条，不解读、不代发。',
