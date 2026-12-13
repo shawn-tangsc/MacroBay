@@ -98,6 +98,14 @@ export function cardHeadAndSubjectOf(input: Readonly<{
   resolve: (key: string, vars?: Record<string, string>) => string
   unavailable: readonly string[]
 }>): Readonly<{ head: string; subject: string }> {
+  /**
+   * 小道童那一行（用户 2026-12-13）：名字写「小道童一卦」，不写内部的 `chief`。
+   * 它没有「干支 · 场所」这种身份，所以标题就是名字，后面跟动作。
+   */
+  if (input.actorKey === 'chief') {
+    const action = input.resolve('pages.intelligence.portal.dashboard.workLog.hall.chiefSelfTest')
+    return Object.freeze({ head: `小道童一卦 · ${action}`, subject: '' })
+  }
   const suffix = input.actorKey.replace('zodiac-', '')
   const actionKey = `${CARD_ACTION_KEY_PREFIX}.${suffix}`
   const subjectKey = CARD_SUBJECT_KEY

@@ -17,6 +17,7 @@ import ratUrl from '../../../../../../docs/assets/agents/rat.png'
 import roosterUrl from '../../../../../../docs/assets/agents/rooster.png'
 import snakeUrl from '../../../../../../docs/assets/agents/snake.png'
 import tigerUrl from '../../../../../../docs/assets/agents/tiger.png'
+import chiefUrl from '../../../../../../docs/assets/agents/chief.png'
 
 const BY_ACTOR: Readonly<Record<string, string>> = Object.freeze({
   'zodiac-rat': ratUrl,
@@ -30,7 +31,9 @@ const BY_ACTOR: Readonly<Record<string, string>> = Object.freeze({
   'zodiac-monkey': monkeyUrl,
   'zodiac-rooster': roosterUrl,
   'zodiac-dog': dogUrl,
-  'zodiac-pig': pigUrl
+  'zodiac-pig': pigUrl,
+  // 殿列表里的「小道童 · 测试群能力」一行用主理人的真头像（用户 2026-12-13）。
+  chief: chiefUrl
 })
 
 /** 某只生肖的头像地址；不是十二生肖（或没有图）就返回 undefined，由调用方退化。 */
