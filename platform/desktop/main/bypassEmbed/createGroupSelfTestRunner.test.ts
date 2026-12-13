@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createGroupSelfTestRunner } from './createGroupSelfTestRunner'
 import { forgetGroupTaskSinkForTest, setGroupTaskSink, type GroupTaskSinkEvent } from './bypassEmbedGroupTaskSink'
+import { forgetGroupTaskRoomsForTest } from './bypassEmbedHostRoomBootstrap'
 import { forgetHostRoomIdResolverForTest, resolveHostRoomIdByName } from './bypassEmbedHostRoomAccess'
 import { forgetSelfTestMemberSelectorForTest, setSelfTestMemberSelector } from './bypassEmbedSelfTestMemberPolicy'
 
@@ -24,6 +25,7 @@ const hostFetch = (
 }) as unknown as typeof fetch
 
 afterEach(() => {
+  forgetGroupTaskRoomsForTest()
   forgetHostRoomIdResolverForTest()
   forgetSelfTestMemberSelectorForTest()
   forgetGroupTaskSinkForTest()

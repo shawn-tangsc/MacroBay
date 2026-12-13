@@ -8,11 +8,9 @@
  *
  * 运行时负责建群、设公告、点名、等、看门狗、收口——这里一行机制都不写。
  */
-import { createHostRoomClient } from './bypassEmbedHostRooms'
-import { setHostRoomIdResolver } from './bypassEmbedHostRoomAccess'
+import { bootstrapGroupTaskRooms } from './bypassEmbedHostRoomBootstrap'
 import { runGroupTask, type GroupTaskRun } from './bypassEmbedGroupTaskRuntime'
 import { deliverGroupTaskEvent } from './bypassEmbedGroupTaskSink'
-import { setGroupTaskRooms } from './bypassEmbedGroupTaskRooms'
 import { SELF_TEST_WORK_KEY_PREFIX, selfTestLedger } from './bypassEmbedSelfTestLedger'
 import { selfTestMemberSelector } from './bypassEmbedSelfTestMemberPolicy'
 import { selfTestMembersOf } from './bypassEmbedSelfTestMembers'
@@ -52,25 +50,11 @@ export function createGroupSelfTestRunner(deps: Readonly<{
   now?: () => number
   sleep?: (ms: number) => Promise<void>
 }>): () => Promise<GroupTaskRun> {
-  const client = createHostRoomClient({
-    ensureChild: async () => {
-      const outcome = await deps.ensureRunning()
-      if (outcome.state === 'ready' && outcome.url !== undefined) return { ok: true, url: outcome.url }
-      return { ok: false, detail: outcome.state === 'not-ready' ? 'dsh-not-ready' : 'dsh-unavailable' }
-    },
-    fetchImpl: deps.fetchImpl
-  })
   /**
-   * 同一个宿主客户端顺带注册「按群名解析 roomId」（阶段 1）：
-   * 发帖链路的群是模型建的，产品侧拿不到宿主，又没有第二个地方能造这个客户端
-   * （组合根 `composition/bypassEmbed.ts` 贴着 500 行门禁，这里只多两行）。
-   * 解析只读 `state.rooms`，不建群、不改群。
+   * 宿主客户端由 `bootstrapGroupTaskRooms` 统一造（2026-12-13 抽出：它属于群任务运行时，
+   * 不属于自测）。幂等——组合根已经 bootstrap 过就拿同一个，绝不造第二个房间表。
    */
-  setGroupTaskRooms(client)
-  setHostRoomIdResolver(async (name) => {
-    const found = await client.roomIdByName(name)
-    return found.ok ? found.value ?? undefined : undefined
-  })
+  const client = bootstrapGroupTaskRooms({ ensureRunning: deps.ensureRunning, fetchImpl: deps.fetchImpl })
 
   return async () => {
     const state = await client.readState()
