@@ -7,6 +7,7 @@ import { analyzeCrossAssetHistory, crossAssetAnalyticsPolicy } from './crossAsse
 import { crossAssetMacroCurvePolicy, crossAssetMacroCurves, type CrossAssetMacroCandidate } from './crossAssetMacroCurves'
 import type { ClosedBar, StoredSymbol } from './binanceCrossAssetClient'
 import { crossAssetPolicy } from './crossAssetPolicy'
+import { createUnjudgedReadingLog } from './marketStateUnjudgedLog'
 import { resolveCrossAssetReading, type CrossAssetReadingLegValue } from './crossAssetReading'
 import { crossAssetRowMarketState, type CrossAssetMarketState } from './crossAssetIndexSession'
 import {
@@ -95,6 +96,11 @@ export function createCrossAssetSnapshotQuery(deps: {
    * the leg that answers the index row. The leg is part of the key because a source that goes from
    * answering to unanswerable moves the row between two instruments without a single bar changing.
    */
+  /**
+   * 判读判不出来时记一行（Chief 2026-12-13）：同一拍桶最多一行、同一原因每 5 个节拍最多一行，
+   * 原因一变立刻记。只记诊断，不参与判读。
+   */
+  const logUnjudgedReading = deps.log === undefined ? undefined : createUnjudgedReadingLog({ log: deps.log })
   const cache = new Map<CrossAssetRange, { revision: number; end: number; indexSource: CrossAssetIndexSource; presence: Presence; result: Analysis }>()
   /**
    * The stored closes over the whole ingested span. Read as contiguous, **non-overlapping** slices,
@@ -310,6 +316,8 @@ export function createCrossAssetSnapshotQuery(deps: {
           // row already carries the 代理 tag, and a sentence that read the proxy silently would not.
           notices: indexSource === 'proxy' ? ['index-proxy'] : []
         })
+        // 判不出来时留一行「为什么」：缺哪条腿 / 停更 / 凑不成组合，带拍桶，走产品日志出口。
+        logUnjudgedReading?.(safeCopy.reading, end)
       }
       /**
        * 相对强弱换人：**只在 24 小时窗口产出**。
