@@ -7,6 +7,8 @@
  * environment gives the same guarantee everywhere.
  */
 import { spawn } from 'node:child_process'
+
+import { defaultLockPath, releaseLock, staleMessage, tryAcquire } from './build-lock.mts'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -30,6 +32,32 @@ if (process.platform === 'win32') {
   env.MACROBAY_USER_DATA ??= join(repoRoot, '.devdata')
 }
 
+/**
+ * dev 也是 `out/` 的写者（main/preload 由 electron-vite 构建），所以它必须和 `pnpm build` 抢同一把锁：
+ * 一个 dev 会话在跑时再起一个构建，撞车形状与 2026-12-13 那两次事故一样。
+ */
+const lockPath = defaultLockPath(repoRoot)
+let lockHeld = false
+if (process.env.SKIP_BUILD_LOCK === '1') {
+  console.log('已跳过构建锁（SKIP_BUILD_LOCK=1）')
+} else {
+  const acquired = tryAcquire({ lockPath })
+  if (!acquired.ok) {
+    console.error(`✗ ${acquired.message}`)
+    process.exit(1)
+  }
+  if (acquired.clearedStale !== null && acquired.why !== null) {
+    console.log(staleMessage(acquired.clearedStale, acquired.why))
+  }
+  lockHeld = true
+}
+const releaseBuildLock = () => {
+  if (!lockHeld) return
+  lockHeld = false
+  releaseLock({ lockPath })
+}
+process.on('exit', releaseBuildLock)
+
 const child = spawn(process.execPath, [cli, mode, '--config', 'electron.vite.config.ts'], {
   cwd: repoRoot,
   env,
@@ -37,10 +65,14 @@ const child = spawn(process.execPath, [cli, mode, '--config', 'electron.vite.con
 })
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => child.kill(signal))
+  process.on(signal, () => {
+    releaseBuildLock()
+    child.kill(signal)
+  })
 }
 
 child.on('exit', (code, signal) => {
+  releaseBuildLock()
   if (signal) {
     process.kill(process.pid, signal)
     return
