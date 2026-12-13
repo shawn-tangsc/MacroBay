@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { GroupTaskRun } from '@platform/desktop/main/bypassEmbed/bypassEmbedGroupTaskRuntime'
 
-import { POST_GENERATION_EVENT_TYPE_ID, postBodyOfStep, postGenerationNotificationOf, plainPhoneText } from './postGenerationNotifier'
+import { channelPlainTextOf, POST_GENERATION_EVENT_TYPE_ID, postBodyOfStep, postGenerationNotificationOf, plainPhoneText } from './postGenerationNotifier'
 
 /**
  * 「生成帖子」推送的守卫（用户与 Chief 2026-12-13，事件签署于 `a0e13c57a`）：
@@ -114,8 +114,13 @@ describe('生成帖子：推手机', () => {
     expect(body).not.toContain('news-abc-123')
   })
 
-  it('纯文本清洗：井号标题、加粗、分隔线、引用都被去掉', () => {
-    expect(plainPhoneText('## 标题\n**粗**\n---\n> 引用\n`行内`')).toBe('标题\n粗\n引用\n行内')
+  it('零处理：plainPhoneText 不再清洗任何标记（原样返回）', () => {
+    const raw = '## 标题\n**粗**\n---\n> 引用\n`行内`'
+    expect(plainPhoneText(raw)).toBe(raw)
+  })
+
+  it('渠道出口唯一一次转换：手机只收纯文本时才剥标记', () => {
+    expect(channelPlainTextOf('## 标题\n**粗**\n---\n> 引用\n`行内`')).toBe('标题\n粗\n引用\n行内')
   })
 
   it('无标记的稿：整条原文照推，不截断（宁可多，不许丢）', () => {

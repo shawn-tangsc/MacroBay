@@ -21,7 +21,24 @@ import type { PostGenerationMaterial } from './postGenerationMaterial'
 
 // 切分与清洗只有一份（contracts），这里沿用旧名字给调用方与用例，行为不变。
 export { postBodyOfStep, splitPostOf }
+/** 原样（零处理）：记录、详情、判据都用这一份。 */
 export const plainPhoneText = plainPostText
+
+/**
+ * 渠道出口唯一的一次转换（手机只收纯文本）：在这里剥 Markdown 标记。
+ * 调用方必须在记录里写明「按手机渠道转纯文本发出」，且原样正文另存（steps 原文即原样）。
+ */
+export function channelPlainTextOf(text: string): string {
+  return text
+    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^\s{0,3}(?:[-*_]\s*){3,}$/gm, '')
+    .replace(/`+/g, '')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
 
 export const POST_GENERATION_EVENT_TYPE_ID = MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.postGenerationResult
 
@@ -44,7 +61,7 @@ const reviewRawOf = (run: GroupTaskRun): string => stepNamedOf(run, '审标题')
  */
 export function reviewConclusionOf(run: GroupTaskRun): string {
   // 最终结论取**审标题**那一棒；它没交就用空串（不拿别人的话当结论）。
-  const review = plainPhoneText(stepNamedOf(run, '审标题')?.data ?? stepNamedOf(run, '审稿')?.data ?? '')
+  const review = channelPlainTextOf(stepNamedOf(run, '审标题')?.data ?? stepNamedOf(run, '审稿')?.data ?? '')
   const firstLine = review.split('\n').map((line) => line.trim()).find((line) => line !== '') ?? ''
   const sentence = (firstLine.split('。')[0] ?? '').trim()
   return sentence.replace(/^(整单结论|结论)\s*[：:]\s*/u, '').trim()
@@ -64,7 +81,8 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
 }> = { delivered: run.ok }): string {
   // ①：只推帖子本身——不再追加「审稿：…」（用户 2026-12-13 定；看细节去应用里看）。
   if (input.delivered) {
-    const { body } = postOf(draftRawOf(run), reviewRawOf(run))
+    // 推送出口按渠道转纯文本一次（用户 2026-12-14 的唯一例外）；记录里仍是原样。
+    const { body } = postOf(channelPlainTextOf(draftRawOf(run)), reviewRawOf(run))
     const conclusion = reviewConclusionOf(run)
     const reviewer = stepNamedOf(run, '审标题')?.actor ?? stepNamedOf(run, '审稿')?.actor ?? ''
     const verdict = `结论：${conclusion === '' ? '见软件' : conclusion}${reviewer === '' ? '' : `（${reviewer}）`}`
@@ -75,7 +93,7 @@ export function postGenerationBodyOf(run: GroupTaskRun, input: Readonly<{
    * 有业务给的 failureDetail 就只用它（它带「为什么」，如「没交选题判断」）；
    * 没有才用 stuckAt 拼一句。运行时的过程长句（「一直没开口（180 秒 × 3 次…）」）不进手机。
    */
-  const business = plainPhoneText(input.failureDetail ?? '')
+  const business = channelPlainTextOf(input.failureDetail ?? '')
   if (business !== '') return business
   return run.stuckAt === null ? '' : `卡在 ${run.stuckAt.who}（${run.stuckAt.step}）`
 }

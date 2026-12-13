@@ -11,16 +11,15 @@
  * 帖子 = 第一行标题 + 其余正文；第一行像一句话（以句末标点收尾）就不是标题，整条当正文。
  */
 /** 手机端纯文本：去掉 Markdown 标记（标题井号、加粗、分隔线、引用、行内代码）。 */
+/**
+ * 零处理（用户 2026-12-14）：「不要去处理我的内容」——读者的原话与引用的原文一律原样，
+ * 不截断、不摘要、不改写、不规范化（不合并空行、不去 Markdown/emoji、不转全半角）。
+ *
+ * 保留这个名字只是为了让旧调用点继续编译；它现在什么都不做。
+ * 唯一允许的转换是「渠道只收纯文本」那一处：在推送出口一次性转，并记日志、原样正文另存（见 notifier 的 channelPlainTextOf）。
+ */
 export function plainPostText(text: string): string {
   return text
-    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/__(.+?)__/g, '$1')
-    .replace(/^\s{0,3}(?:[-*_]\s*){3,}$/gm, '')
-    .replace(/`+/g, '')
-    .replace(/^\s{0,3}>\s?/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
 }
 
 export function postBodyOfStep(text: string): string {

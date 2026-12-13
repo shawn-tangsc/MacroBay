@@ -25,7 +25,7 @@ beforeEach(() => {
   resetPostDispatchDedupeForTest()
 })
 
-const QUOTED = { text: '被引用正文', title: '被引用标题', lookup: 'push-record' as const }
+const QUOTED = { text: '被引用正文\n素材 id：item-binance-square-news:398483682207362', title: '被引用标题', lookup: 'push-record' as const }
 
 /** 受理一单：runner 在「建第一条记录之前」回调 onStart 交出单号。 */
 async function acceptOne(): Promise<string> {
