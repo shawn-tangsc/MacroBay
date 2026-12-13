@@ -8,6 +8,7 @@
  * 注册顺序由 `ZodiacHall.tsx` 保证：默认 12 类先登记，本文件在它之后执行（后写覆盖先写）。
  */
 import { registerZodiacHallDetailContent, resolveZodiacHallDetailDefault } from '../zodiacHallDetailRegistry'
+import { PostGenerationDetailContent, type PostGenerationPayload } from '../postGenerationDetail/PostGenerationDetailContent'
 import { PostRunDetailBody } from './PostRunDetailBody'
 
 export function registerSnakeHallDetailContent(): void {
@@ -18,11 +19,13 @@ export function registerSnakeHallDetailContent(): void {
     return <PostRunDetailBody detail={detail} resolveText={resolveText} />
   }
   /**
-   * 「生成帖子」（postgen:）**暂时不画内容**（用户 2026-12-13：不许我方自排）。
-   * 按已定契约「没有注册就什么都不渲染」，这里退回殿的默认内容（只出对象行）——
-   * 不拿自造的版面顶上；等业务（巳蛇）给出块顺序与字段清单、用户点头后再照那份形状注册。
-   * `PostGenerationDetailContent` 仍留在仓库里（组件与用例），只是**不再被注册调用**。
+   * 「生成帖子」（postgen:）：用户 2026-12-13 点头的定稿八块（正文 → 状态条 → 过程 → 开工前
+   * → 产物 → 群与协作 → 发布 → 失败四件）。只 import 发稿单现成零件与同一份 CSS，
+   * 不复制样式、不新建类；没有 payload 时退回殿默认内容（不自造空壳）。
    */
+  if (latest !== undefined && latest.workKey.startsWith('postgen:') && latest.payload !== undefined && latest.payload !== null) {
+    return <PostGenerationDetailContent detail={detail} resolveText={resolveText} />
+  }
   return resolveZodiacHallDetailDefault('zodiac-snake')?.(detail, resolveText) ?? null
 })
 }

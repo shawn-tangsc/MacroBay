@@ -1,144 +1,187 @@
 import type { ReactElement } from 'react'
 
+import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+
+import { postBodyOfStep, splitPostOf } from '../../../../../contracts/postGenerationPost'
+import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogStore'
+import { Row } from '../postRunDetail/postRunRows'
+import { POST_RUN_TEXT } from '../postRunDetail/postRunDetailText'
+import '../postRunDetail/postRunDetail.css'
+
 /**
- * 「巳蛇 · 生成帖子」新线的详情内容（2026-12-13，用户真机后要求）。
+ * 「生成帖子」的内容页（2026-12-13 用户点头定稿）。
  *
- * 为什么要有它：`zodiac-snake` 那一槽原先无条件挂发稿单的 `PostRunDetailBody`，
- * 它只认 `askbot:` 前缀；新线的 workKey 是 `postgen:`，于是数据在库里、页面上却是
- * 「成稿成功:未投递 · 数据未上报」——全是它的空字段。这里按 workKey 前缀分派，两套互不串。
+ * 只做加法：**import 发稿单现成的零件与同一份 CSS**（Row / CollapsibleGroup / post-run__* 类），
+ * 不复制样式、不新建类、不改 `PostRunDetailBody.tsx` 与 `postRunDetail.css`（那两份有 sha256 守卫）。
  *
- * 排版（§12 定的六条）：
- * 1. 结论在最上面：已完成（N 秒）/ 卡住（卡在 X · 第几棒）/ 已结论：不继续 · 理由；
- * 2. 素材：标题 + 来源域名 + 刊发时刻（正文不灌进来，原文在群公告里）；
- * 3. 三棒：时刻 · 角色 · 交了什么（原文分段）· 用时；
- * 4. 手机送达：已送达 / 未送达（原因）；内部标识（itemId / workKey / actorKey）一律不上屏；
- * 5. 分组框始终出现，空组只写一行「暂无记录」；
- * 6. 不新增任何可见元素。
+ * 块序（定稿，一项不多一项不少）：
+ * ```
+ * 正文块 → 状态条 → 过程（折叠，三棒）→ 开工前（折叠）→ 产物（折叠）
+ *        → 群与协作（折叠）→ 发布（折叠）→ 失败四件（只在失败单）
+ * ```
+ * 组框始终出现，空则一行「暂无记录」；缺项写「未记录」，不从三棒原文里抽、不编。
  */
-/** 新线的 workKey 前缀（与 `postGenerationWorkflow.ts` 的 `workKeyPrefix` 同一口径）。 */
-export const POST_GENERATION_WORK_KEY_PREFIX = 'postgen:'
+type Resolve = (key: string, params?: Record<string, string | number>) => string
 
 export type PostGenerationPayload = Readonly<{
   kind?: string
   news?: Readonly<{ itemId?: string; title?: string; url?: string; publishedAt?: string }>
-  steps?: readonly Readonly<{ at?: string; actor?: string; data?: string; ms?: number }>[]
+  steps?: readonly Readonly<{ at?: string; actor?: string; name?: string; data?: string; ms?: number }>[]
   ok?: boolean
   detail?: string
   seconds?: number
   channel?: string
+  delivery?: Readonly<{ state?: string; reason?: string; at?: string }>
 }>
+
+/** 开工前要画的项（与任务卡逐字一致）：缺的写「未记录」。 */
+const PREP_ITEMS: readonly Readonly<{ labelKey: string; name: string }>[] = Object.freeze([
+  { labelKey: POST_RUN_TEXT.prep.material, name: '素材' },
+  { labelKey: POST_RUN_TEXT.prep.question, name: '要答的问题' },
+  { labelKey: POST_RUN_TEXT.prep.audience, name: '受众' },
+  { labelKey: POST_RUN_TEXT.prep.conduction, name: '传导' },
+  { labelKey: POST_RUN_TEXT.prep.readings, name: '关键读数' },
+  { labelKey: POST_RUN_TEXT.prep.args, name: '观点' },
+  { labelKey: POST_RUN_TEXT.prep.brief, name: '论证' },
+  { labelKey: POST_RUN_TEXT.prep.outline, name: '逻辑大纲' },
+  { labelKey: POST_RUN_TEXT.prep.money, name: '读者的钱怎么办' },
+  { labelKey: POST_RUN_TEXT.prep.identity, name: '身份' },
+  { labelKey: POST_RUN_TEXT.prep.mood, name: '心情' },
+  { labelKey: POST_RUN_TEXT.prep.layout, name: '版面' }
+])
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 
-const secondsOf = (ms: unknown): string => {
-  if (typeof ms !== 'number' || !Number.isFinite(ms)) return ''
-  return `${String(Math.round(ms / 100) / 10)} 秒`
+const clockOf = (iso: string): string => {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return iso.slice(11, 16)
 }
 
-/**
- * 顶部结论按**记录的 status** 分四态（2026-12-13 真机：进行中的记录被画成「卡住 · 0 秒」）：
- * ```
- * running   「进行中 · <过程话>」——不给秒数、不给「卡住」（中间版本没有定论）
- * failed    「卡住 · <秒> · 卡在 X（第 N 棒）」
- * succeeded 「已完成 · <秒>」
- * refused   「已结论：不继续 · <理由>」（拒稿是结论不是失败）
- * ```
- * 秒数为 0 或缺失一律不印——「0 秒」是假的精确。
- */
-export function postGenerationHeadlineOf(payload: PostGenerationPayload, status?: string): string {
-  const seconds = typeof payload.seconds === 'number' && Number.isFinite(payload.seconds) && payload.seconds > 0
-    ? `${String(Math.round(payload.seconds))} 秒`
-    : ''
-  const reason = textOf(payload.detail)
-  if (status === 'running') {
-    const progress = reason === '' || reason === '通过' ? '' : reason
-    return ['进行中', progress].filter((part) => part !== '').join(' · ')
-  }
-  if (status === 'refused') return ['已结论：不继续', reason].filter((part) => part !== '').join(' · ')
-  if (status === 'failed') return ['卡住', seconds, reason].filter((part) => part !== '').join(' · ')
-  if (status === 'succeeded') return ['已完成', seconds].filter((part) => part !== '').join(' · ')
-  // 不知道状态时不给「卡住/已完成」的定论：只说过程话。
-  return reason
+const secondsOf = (ms: unknown): string => (typeof ms === 'number' && Number.isFinite(ms)
+  ? `${String(Math.round(ms / 100) / 10)} 秒`
+  : '')
+
+const postOf = (payload: PostGenerationPayload): Readonly<{ title: string; body: string }> => {
+  const draft = payload.steps?.[1]?.data ?? payload.steps?.at(-1)?.data ?? ''
+  return splitPostOf(postBodyOfStep(draft))
 }
 
-/**
- * 三棒：每棒一行——标签是「时刻 · 角色 · 用时」，值是这一棒交的原文（多行，按段/分行）。
- * 用户 2026-12-13：点开这条要能看到每一步谁交了什么，不能只是没有标题的几段文字。
- */
-export function postGenerationStepsOf(payload: PostGenerationPayload): readonly Readonly<{ head: string; body: string }>[] {
-  return (payload.steps ?? []).flatMap((step) => {
-    const actor = textOf(step.actor)
-    const data = textOf(step.data)
-    if (actor === '' && data === '') return []
-    const head = [textOf(step.at), actor, secondsOf(step.ms)].filter((part) => part !== '').join(' · ')
-    return [{ head, body: data }]
-  })
+/** 状态条那一句话：进行中不给秒数、不下失败定论；失败写卡点；成功写送达。 */
+export function postGenerationStatusOf(payload: PostGenerationPayload, status: string | undefined, resolveText: Resolve): string {
+  const seconds = typeof payload.seconds === 'number' && payload.seconds > 0 ? `${String(Math.round(payload.seconds))} 秒` : ''
+  const delivery = payload.delivery ?? {}
+  const delivered = delivery.state === 'sent'
+  const phone = delivered
+    ? resolveText(POST_RUN_TEXT.phone.ok)
+    : delivery.state === 'failed'
+      ? `${resolveText(POST_RUN_TEXT.phone.unconfirmed)}${textOf(delivery.reason) === '' ? '' : `（${textOf(delivery.reason)}）`}`
+      : resolveText(POST_RUN_TEXT.phone.none)
+  if (status === 'running') return [resolveText(POST_RUN_TEXT.outcome.run), textOf(payload.detail)].filter((part) => part !== '').join(' · ')
+  if (status === 'refused') return [resolveText(POST_RUN_TEXT.outcome.partial), textOf(payload.detail)].filter((part) => part !== '').join(' · ')
+  const verdict = status === 'failed'
+    ? [resolveText(POST_RUN_TEXT.outcome.fail), textOf(payload.detail)].filter((part) => part !== '').join(' ')
+    : resolveText(POST_RUN_TEXT.outcome.ok)
+  return [verdict, seconds, phone].filter((part) => part !== '').join(' · ')
 }
 
-/** 来源：只给域名（不上屏完整长链接，也不给内部 id）。 */
-export function sourceHostOf(url: string): string {
-  try {
-    return new URL(url).host
-  } catch {
-    return ''
-  }
-}
-
-export function postGenerationGroupsOf(
-  payload: PostGenerationPayload
-): readonly Readonly<{ title: string; rows: readonly Readonly<{ label: string; value: string }>[] }>[] {
+export function PostGenerationDetailContent({ detail, resolveText }: Readonly<{
+  detail: WorkLogDetail
+  resolveText: Resolve
+}>): ReactElement | null {
+  const latest = detail.items.at(-1)
+  if (latest === undefined) return null
+  const payload = (latest.payload ?? {}) as PostGenerationPayload
+  const status = latest.status
+  const post = postOf(payload)
+  const steps = payload.steps ?? []
   const news = payload.news ?? {}
-  const title = textOf(news.title)
-  const host = sourceHostOf(textOf(news.url))
-  const publishedAt = textOf(news.publishedAt)
-  const channel = textOf(payload.channel)
-  const material = [
-    ...(title === '' ? [] : [{ label: '标题', value: title }]),
-    ...(host === '' ? [] : [{ label: '来源', value: host }]),
-    ...(publishedAt === '' ? [] : [{ label: '刊发时刻', value: publishedAt }])
-  ]
-  const delivery = channel === '' ? [] : [{ label: '手机', value: channel }]
-  const steps = postGenerationStepsOf(payload).map((step) => ({ label: step.head, value: step.body }))
-  // 顺序（用户 2026-12-13）：三棒 → 素材 → 手机送达；空组由组件补一行「暂无记录」。
-  return [
-    { title: '三棒', rows: steps },
-    { title: '素材', rows: material },
-    { title: '手机送达', rows: delivery }
-  ]
-}
+  const delivery = payload.delivery ?? {}
+  const failed = status === 'failed'
+  const unrecorded = { state: 'recorded' as const, value: resolveText(POST_RUN_TEXT.unrecorded) }
+  /** 「素材」这一项我们有真值（payload.news 里的新闻标题）；其它项没交就写「未记录」，不编。 */
+  const prepValueOf = (name: string): Readonly<{ state: 'recorded'; value: string }> =>
+    (name === '素材' && textOf(news.title) !== '' ? { state: 'recorded', value: textOf(news.title) } : unrecorded)
+  const empty = <p className="post-run__empty">{resolveText(POST_RUN_TEXT.emptyGroup)}</p>
 
-/** 渲染：结论行 → 三棒（每棒一段）→ 两组「标签：值」；组内空就一行「暂无记录」。 */
-export function PostGenerationDetailContent({ payload, emptyLabel, status }: Readonly<{
-  payload: PostGenerationPayload
-  emptyLabel: string
-  /** 记录这一版的 status（running / failed / succeeded / refused）。 */
-  status?: string
-}>): ReactElement {
-  const headline = postGenerationHeadlineOf(payload, status)
-  const groups = postGenerationGroupsOf(payload)
   return (
-    <div className="zodiac-hall__chief-selftest">
-      {headline === '' ? null : <p className="zodiac-hall__chief-selftest-head">{headline}</p>}
-      {groups.map((group) => (
-        <details key={group.title} className="zodiac-hall__chief-selftest-group">
-          <summary>{group.title}</summary>
-          {group.rows.length === 0
-            ? <p className="zodiac-hall__chief-selftest-empty">{emptyLabel}</p>
-            : group.rows.map((row, index) => (
-              <p key={`${group.title}-${String(index)}`}>
-                <span>{row.label}：</span>
-                <span>
-                  {row.value.split('\n').map((line, lineIndex) => (
-                    <span key={String(lineIndex)}>
-                      {lineIndex === 0 ? null : <br />}
-                      {line}
-                    </span>
-                  ))}
-                </span>
-              </p>
+    <>
+      {/* ① 正文块：标题 + 正文（切干净那版）；没有稿只说一句「数据未上报」。 */}
+      {post.title === '' && post.body === ''
+        ? <p className="post-run__not-reported">{resolveText(POST_RUN_TEXT.notReported)}</p>
+        : (
+          <section className="post-run__post">
+            <div className="post-run__title-row">
+              <h2 className="post-run__post-title">{post.title}</h2>
+            </div>
+            <div className="post-run__post-body">{post.body}</div>
+          </section>
+        )}
+
+      {/* ② 状态条：一句话，点分隔。 */}
+      <p className="post-run__status">
+        <span>{postGenerationStatusOf(payload, status, resolveText)}</span>
+      </p>
+
+      {/* ③ 过程：三棒（时刻 · 角色 · 步骤名 · 原文 · 用时）。 */}
+      <CollapsibleGroup titleKey={POST_RUN_TEXT.narrative.process} metaText={String(steps.length)} resolveText={resolveText}>
+        {steps.length === 0 ? empty : (
+          <div className="post-run__tl">
+            {steps.map((step, index) => (
+              <div className="post-run__tl-row" key={`${textOf(step.at)}-${String(index)}`}>
+                <span className="post-run__tl-t">{textOf(step.at) === '' ? '—' : clockOf(textOf(step.at))}</span>
+                <span className="post-run__tl-who">{textOf(step.actor)}</span>
+                <span className="post-run__tl-what">{textOf(step.name)}</span>
+                <span className="post-run__tl-res">{textOf(step.data)}</span>
+                <span className="post-run__tl-ms">{secondsOf(step.ms) === '' ? '—' : secondsOf(step.ms)}</span>
+              </div>
             ))}
-        </details>
-      ))}
-    </div>
+          </div>
+        )}
+      </CollapsibleGroup>
+
+      {/* ④ 开工前：12 项都画，缺的写「未记录」。 */}
+      <CollapsibleGroup titleKey={POST_RUN_TEXT.group.prep} metaText={String(PREP_ITEMS.length)} resolveText={resolveText}>
+        <div className="post-run__rows">
+          {PREP_ITEMS.map((item) => (
+            <Row key={item.name} labelKey={item.labelKey} value={prepValueOf(item.name)} resolveText={resolveText} />
+          ))}
+        </div>
+      </CollapsibleGroup>
+
+      {/* ⑤ 产物：稿件、审稿意见（原文在过程里，这里给有无与字数）。 */}
+      <CollapsibleGroup titleKey={POST_RUN_TEXT.group.products} resolveText={resolveText}>
+        <div className="post-run__rows">
+          <Row labelKey={POST_RUN_TEXT.products.review} value={post.body === '' ? unrecorded : { state: 'recorded', value: `${String(post.body.length)} 字` }} resolveText={resolveText} />
+        </div>
+      </CollapsibleGroup>
+
+      {/* ⑥ 群与协作：群名、成员。 */}
+      <CollapsibleGroup titleKey={POST_RUN_TEXT.group.collab} resolveText={resolveText}>
+        <div className="post-run__rows">
+          <Row labelKey={POST_RUN_TEXT.collab.group} value={{ state: 'recorded', value: textOf((latest.detailRef as Record<string, unknown>).groupName as string) === '' ? resolveText(POST_RUN_TEXT.unrecorded) : textOf((latest.detailRef as Record<string, unknown>).groupName as string) }} resolveText={resolveText} />
+          <Row labelKey={POST_RUN_TEXT.collab.members} value={steps.length === 0 ? unrecorded : { state: 'recorded', value: steps.map((step) => textOf(step.actor)).join('、') }} resolveText={resolveText} />
+        </div>
+      </CollapsibleGroup>
+
+      {/* ⑦ 发布：这条线只生成、不真发，如实写。 */}
+      <CollapsibleGroup titleKey={POST_RUN_TEXT.group.deliver} resolveText={resolveText}>
+        <div className="post-run__rows">
+          <Row labelKey={POST_RUN_TEXT.deliver.channel} value={{ state: 'recorded', value: '手机（测试链路）' }} resolveText={resolveText} />
+          <Row labelKey={POST_RUN_TEXT.deliver.at} value={textOf(delivery.at) === '' ? unrecorded : { state: 'recorded', value: clockOf(textOf(delivery.at)) }} resolveText={resolveText} />
+          <Row labelKey={POST_RUN_TEXT.deliver.retry} value={{ state: 'recorded', value: delivery.state === 'failed' ? textOf(delivery.reason) === '' ? resolveText(POST_RUN_TEXT.unrecorded) : textOf(delivery.reason) : '—' }} resolveText={resolveText} />
+        </div>
+      </CollapsibleGroup>
+
+      {/* ⑧ 失败四件：只在失败单出现。 */}
+      {failed ? (
+        <CollapsibleGroup titleKey={POST_RUN_TEXT.group.fail} resolveText={resolveText}>
+          <div className="post-run__rows">
+            <Row labelKey={POST_RUN_TEXT.fail.step} value={{ state: 'recorded', value: textOf(payload.detail) === '' ? resolveText(POST_RUN_TEXT.unrecorded) : textOf(payload.detail) }} resolveText={resolveText} />
+            <Row labelKey={POST_RUN_TEXT.fail.last} value={{ state: 'recorded', value: textOf(delivery.reason) === '' ? resolveText(POST_RUN_TEXT.unrecorded) : textOf(delivery.reason) }} resolveText={resolveText} />
+          </div>
+        </CollapsibleGroup>
+      ) : null}
+    </>
   )
 }

@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { readFileSync } from 'node:fs'
+import { join as pathJoin } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { WorkLogDetail } from '../../../../../service/intelligence/store/workLogReader'
+import { POST_RUN_TEXT } from './postRunDetailText'
 import { TaskDetailDrawer } from '../TaskDetailDrawer'
 import {
   registerZodiacHallDetailContent,
@@ -24,7 +27,45 @@ import { registerSnakeHallDetailContent } from './registerSnakeHallDetail'
  * 2. 顺序反证（注册表层）：业务覆盖之后重跑 defaults → 解析仍是业务那份；
  * 3. `askbot:` 的蛇记录 → 仍走老发稿单。
  */
-const resolveText = (key: string): string => key
+const LABELS: Readonly<Record<string, string>> = Object.freeze({
+  [POST_RUN_TEXT.narrative.process]: '过程',
+  [POST_RUN_TEXT.group.prep]: '开工前',
+  [POST_RUN_TEXT.group.products]: '产物',
+  [POST_RUN_TEXT.group.collab]: '群与协作',
+  [POST_RUN_TEXT.group.deliver]: '发布',
+  [POST_RUN_TEXT.group.fail]: '失败四件',
+  [POST_RUN_TEXT.prep.material]: '素材',
+  [POST_RUN_TEXT.prep.question]: '要答的问题',
+  [POST_RUN_TEXT.prep.audience]: '受众',
+  [POST_RUN_TEXT.prep.conduction]: '传导',
+  [POST_RUN_TEXT.prep.readings]: '关键读数',
+  [POST_RUN_TEXT.prep.args]: '观点',
+  [POST_RUN_TEXT.prep.brief]: '论证',
+  [POST_RUN_TEXT.prep.outline]: '逻辑大纲',
+  [POST_RUN_TEXT.prep.money]: '读者的钱怎么办',
+  [POST_RUN_TEXT.prep.identity]: '身份',
+  [POST_RUN_TEXT.prep.mood]: '心情',
+  [POST_RUN_TEXT.prep.layout]: '版面',
+  [POST_RUN_TEXT.unrecorded]: '未记录',
+  [POST_RUN_TEXT.emptyGroup]: '暂无记录',
+  [POST_RUN_TEXT.notReported]: '数据未上报',
+  [POST_RUN_TEXT.outcome.ok]: '已完成',
+  [POST_RUN_TEXT.outcome.fail]: '失败',
+  [POST_RUN_TEXT.outcome.run]: '进行中',
+  [POST_RUN_TEXT.outcome.partial]: '已结论',
+  [POST_RUN_TEXT.phone.ok]: '手机已送达',
+  [POST_RUN_TEXT.phone.unconfirmed]: '手机未送达',
+  [POST_RUN_TEXT.phone.none]: '手机未发送',
+  [POST_RUN_TEXT.products.review]: '审稿意见',
+  [POST_RUN_TEXT.collab.group]: '群名',
+  [POST_RUN_TEXT.collab.members]: '成员',
+  [POST_RUN_TEXT.deliver.channel]: '渠道',
+  [POST_RUN_TEXT.deliver.at]: '时刻',
+  [POST_RUN_TEXT.deliver.retry]: '重试',
+  [POST_RUN_TEXT.fail.step]: '哪一步',
+  [POST_RUN_TEXT.fail.last]: '最后一次'
+})
+const resolveText = (key: string): string => LABELS[key] ?? key
 
 const postgenDetail: WorkLogDetail = {
   workKey: 'postgen:巳蛇 · 生成帖子 · 某帖@2026-12-13T10:43:26.540Z',
@@ -46,14 +87,15 @@ const postgenDetail: WorkLogDetail = {
       kind: 'post-generation',
       news: { itemId: 'news-1', title: '某帖', url: 'https://www.example.com/a', publishedAt: '2026-12-13T10:00:00.000Z' },
       steps: [
-        { at: '10:43:30', actor: '白鳞 · 选题', data: '选题判断：值得写。', ms: 3_000 },
-        { at: '10:43:40', actor: '青鳞 · 快讯', data: '某帖标题\n\n正文第一段。', ms: 10_000 },
-        { at: '10:43:50', actor: '巳蛇 · 新闻编辑部', data: '结论：可发', ms: 10_000 }
+        { at: '2026-12-13T10:43:30.000Z', actor: '白鳞 · 选题', name: '选题判断', data: '选题判断：值得写。', ms: 3_000 },
+        { at: '2026-12-13T10:43:40.000Z', actor: '青鳞 · 快讯', name: '正文', data: '某帖标题\n\n正文第一段。', ms: 10_000 },
+        { at: '2026-12-13T10:43:50.000Z', actor: '巳蛇 · 新闻编辑部', name: '审稿', data: '结论：可发', ms: 10_000 }
       ],
       ok: true,
       detail: '通过',
       seconds: 24,
-      channel: '未送达'
+      channel: '手机已送达',
+      delivery: { state: 'sent', at: '2026-12-13T10:43:52.000Z' }
     }
   }],
   bodyState: 'ok' as never
@@ -84,11 +126,23 @@ afterEach(() => {
 })
 
 describe('发稿线详情注册：真渲染', () => {
-  it('postgen 的蛇记录 → 不自排内容，只出殿默认的对象行（不出现三棒/结论）', () => {
+  it('postgen 的蛇记录 → 定稿八块按序出现，过程三棒含原文', () => {
     registerSnakeHallDetailContent()
     const text = mount(postgenDetail)
-    expect(text).not.toContain('三棒')
-    expect(text).not.toContain('结论：')
+    // 正文块 + 状态条 + 过程 + 开工前 + 产物 + 群与协作 + 发布（失败四件只在失败单）。
+    expect(text).toContain('某帖标题')
+    expect(text).toContain('正文第一段')
+    expect(text).toContain('已完成')
+    expect(text).toContain('手机已送达')
+    expect(text).toContain('过程')
+    expect(text).toContain('开工前')
+    expect(text).toContain('产物')
+    expect(text).toContain('发布')
+    expect(text).not.toContain('失败四件')
+    // 过程三棒：三行，含每棒原文与步骤名。
+    expect(text).toContain('选题判断')
+    expect(text).toContain('审稿')
+    expect(text).toContain('结论：可发')
     expect(zodiacHallDetailLayerOf('zodiac-snake')).toBe('override')
   })
 
