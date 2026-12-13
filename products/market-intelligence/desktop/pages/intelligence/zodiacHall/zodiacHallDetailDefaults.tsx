@@ -114,6 +114,7 @@ registerZodiacHallDetailContent('zodiac-snake', (detail, resolveText) => {
       <PostGenerationDetailContent
         emptyLabel={resolveText('pages.intelligence.portal.dashboard.workLog.hall.groupEmpty')}
         payload={payload as PostGenerationPayload}
+        status={latest.status}
       />
     )
   }

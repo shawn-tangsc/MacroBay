@@ -35,15 +35,30 @@ const secondsOf = (ms: unknown): string => {
   return `${String(Math.round(ms / 100) / 10)} 秒`
 }
 
-/** 顶部结论：成/卡住 + 用时；拒稿由成员原文写，这里不替它判断。 */
-export function postGenerationHeadlineOf(payload: PostGenerationPayload): string {
-  const verdict = payload.ok === true ? '已完成' : '卡住'
-  const seconds = typeof payload.seconds === 'number' && Number.isFinite(payload.seconds)
+/**
+ * 顶部结论按**记录的 status** 分四态（2026-12-13 真机：进行中的记录被画成「卡住 · 0 秒」）：
+ * ```
+ * running   「进行中 · <过程话>」——不给秒数、不给「卡住」（中间版本没有定论）
+ * failed    「卡住 · <秒> · 卡在 X（第 N 棒）」
+ * succeeded 「已完成 · <秒>」
+ * refused   「已结论：不继续 · <理由>」（拒稿是结论不是失败）
+ * ```
+ * 秒数为 0 或缺失一律不印——「0 秒」是假的精确。
+ */
+export function postGenerationHeadlineOf(payload: PostGenerationPayload, status?: string): string {
+  const seconds = typeof payload.seconds === 'number' && Number.isFinite(payload.seconds) && payload.seconds > 0
     ? `${String(Math.round(payload.seconds))} 秒`
     : ''
   const reason = textOf(payload.detail)
-  const tail = payload.ok === true ? '' : reason
-  return [verdict, seconds, tail].filter((part) => part !== '').join(' · ')
+  if (status === 'running') {
+    const progress = reason === '' || reason === '通过' ? '' : reason
+    return ['进行中', progress].filter((part) => part !== '').join(' · ')
+  }
+  if (status === 'refused') return ['已结论：不继续', reason].filter((part) => part !== '').join(' · ')
+  if (status === 'failed') return ['卡住', seconds, reason].filter((part) => part !== '').join(' · ')
+  if (status === 'succeeded') return ['已完成', seconds].filter((part) => part !== '').join(' · ')
+  // 不知道状态时不给「卡住/已完成」的定论：只说过程话。
+  return reason
 }
 
 /** 三棒：时刻 · 角色 · 用时，正文单独一段（按段/分行，不糊成一坨）。 */
@@ -89,11 +104,13 @@ export function postGenerationGroupsOf(
 }
 
 /** 渲染：结论行 → 三棒（每棒一段）→ 两组「标签：值」；组内空就一行「暂无记录」。 */
-export function PostGenerationDetailContent({ payload, emptyLabel }: Readonly<{
+export function PostGenerationDetailContent({ payload, emptyLabel, status }: Readonly<{
   payload: PostGenerationPayload
   emptyLabel: string
+  /** 记录这一版的 status（running / failed / succeeded / refused）。 */
+  status?: string
 }>): ReactElement {
-  const headline = postGenerationHeadlineOf(payload)
+  const headline = postGenerationHeadlineOf(payload, status)
   const steps = postGenerationStepsOf(payload)
   const groups = postGenerationGroupsOf(payload, emptyLabel)
   return (

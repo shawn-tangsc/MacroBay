@@ -41,10 +41,26 @@ describe('生成帖子：详情内容', () => {
     expect('selftest:测试'.startsWith(POST_GENERATION_WORK_KEY_PREFIX)).toBe(false)
   })
 
-  it('结论在最上面：完成写「已完成 · N 秒」，卡住写卡点', () => {
-    expect(postGenerationHeadlineOf(payload)).toBe('已完成 · 19 秒')
-    expect(postGenerationHeadlineOf({ ...payload, ok: false, detail: '卡在 青鳞 · 快讯（第 2 棒：没交稿）' }))
-      .toBe('卡住 · 19 秒 · 卡在 青鳞 · 快讯（第 2 棒：没交稿）')
+  it('① running：只写进行中与过程话，不出现「卡住」「0 秒」', () => {
+    const headline = postGenerationHeadlineOf({ ...payload, ok: false, seconds: 0, detail: '群已建好，已点名 白鳞 · 选题' }, 'running')
+    expect(headline).toBe('进行中 · 群已建好，已点名 白鳞 · 选题')
+    expect(headline).not.toContain('卡住')
+    expect(headline).not.toContain('0 秒')
+  })
+
+  it('② failed：卡住 + 秒数 + 卡在 X（第 N 棒）', () => {
+    const headline = postGenerationHeadlineOf({ ...payload, ok: false, detail: '卡在 青鳞 · 快讯（第 2 棒：没交稿）' }, 'failed')
+    expect(headline).toBe('卡住 · 19 秒 · 卡在 青鳞 · 快讯（第 2 棒：没交稿）')
+    expect(headline).toContain('第 2 棒')
+  })
+
+  it('③ succeeded：已完成 + 秒数', () => {
+    expect(postGenerationHeadlineOf(payload, 'succeeded')).toBe('已完成 · 19 秒')
+  })
+
+  it('④ refused：已结论：不继续 + 理由（不当失败）', () => {
+    expect(postGenerationHeadlineOf({ ...payload, ok: false, detail: '素材不够，不写' }, 'refused'))
+      .toBe('已结论：不继续 · 素材不够，不写')
   })
 
   it('三棒各自一行：时刻 · 角色 · 用时，正文分段', () => {
