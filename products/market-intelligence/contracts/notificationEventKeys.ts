@@ -117,13 +117,6 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    */
   marketStateLegStatus: 'market-intelligence.market-state.leg-status',
   /**
-   * 市场状态：同起点 24 小时归一收益的相对强弱换人（判据 `38c2d909d`）。
-   *
-   * 批 `center` + `channel`（产品经理 2026-11-30 签）：这是市场事实变了（谁在领涨、币内换手），
-   * 与 `signal.triggered` 同类——信息类进手机、不进桌面。判据已限死两种交叉、同拍同对一条、日限 12。
-   */
-  marketStateRelativeStrength: 'market-intelligence.market-state.relative-strength',
-  /**
    * 市场状态：**环境档变了**（用户 2026-12-13 放行；需求稿 183 / 技术方案 184）。
    *
    * 只在确认拍报：T 拍变化只落 pending 不发，T+1 拍仍是新档才发。事件 id 全仓只有这一个写法
@@ -147,6 +140,13 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    * 不算失败也不重派。不穿免打扰。
    */
   postGenerationResult: 'market-intelligence.post-generation.result',
+  /**
+   * 「生成帖子」意图不明确时，祖师爷推一条问题给读者（用户 2026-12-13）。
+   *
+   * 一条问题一条通知：`clarification:{questionId}` 一次一条。**读者不回就不开工**——不猜、不默认、
+   * 不自己挑一条新闻；问题原文原样上手机，不改写。
+   */
+  postGenerationClarification: 'market-intelligence.post-generation.clarification',
   /**
    * 分析没跑成（2026-11-17 用户「失败了，怎么不报应用内通知出来」）。
    *

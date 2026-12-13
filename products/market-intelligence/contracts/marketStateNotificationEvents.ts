@@ -38,22 +38,5 @@ export const marketStateNotificationEvents: readonly NotificationEventDeclaratio
      * 一轮完整来回本来就只有 15 条键，不需要再用数字兜一遍。
      */
     requestedBypassQuietHours: false
-  }),
-  /**
-   * 相对强弱换人。只判两种交叉，正文分两变体。
-   *
-   * 申请 `channel`：批准 `center` + `channel`（产品经理 2026-11-30 签），与 `signal.triggered` 同类；
-   * 不进桌面——桌面只留给失败／需修正／系统状态。
-   */
-  notificationEvent('market-intelligence.market-state.relative-strength', {
-    category: 'reminder',
-    bodyVariants: ['leaderChange', 'btcEth'],
-    requiresUserAction: false,
-    requestedDisruptionLevels: ['channel'],
-    // 键 = 对 + 拍桶，与判据自己的 dedupeKey 逐字一致（`对@拍桶`）。
-    dedupeKeyTemplate: 'relative-strength:{a}-{b}@{bucket}',
-    dedupeUnit: 'occurrence',
-    // 不写 `dailyLimit`：键是「对@拍桶」，同一次换人只报一次（用户 2026-12-13 撤掉所有条数上限）。
-    requestedBypassQuietHours: false
   })
 ])

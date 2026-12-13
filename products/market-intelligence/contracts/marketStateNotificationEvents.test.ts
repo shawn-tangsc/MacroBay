@@ -26,16 +26,14 @@ const EVENTS = [
     approved: ['center'],
     requested: [] as string[]
   },
-  {
-    id: IDS.marketStateRelativeStrength,
-    variants: ['leaderChange', 'btcEth'],
-    approved: ['center', 'channel'],
-    requested: ['channel']
-  }
+  /**
+   * 「相对强弱换人」的手机推送已删除（用户 2026-12-13）：那条只保留图上的交叉标记。
+   * 声明、文案、id 一起撤了，所以这里只剩腿状态一条；判据与门槛不动。
+   */
 ] as const
 
 describe('market-state notification events', () => {
-  it('declares both events with the signed request values', () => {
+  it('declares the leg-status event with the signed request values', () => {
     for (const event of EVENTS) {
       const declared = (manifest.notificationEvents ?? []).find(candidate => candidate.id === event.id)
       expect(declared, event.id).toBeDefined()
@@ -52,16 +50,13 @@ describe('market-state notification events', () => {
 
   it('keys a leg-status push on the state and its start, not on the current tick', () => {
     const leg = (manifest.notificationEvents ?? []).find(candidate => candidate.id === IDS.marketStateLegStatus)!
-    const rotation = (manifest.notificationEvents ?? []).find(candidate => candidate.id === IDS.marketStateRelativeStrength)!
     /**
      * 腿状态的键是「腿 + 这一状态 + 它开始的那一拍」：同一状态持续时不重复推，状态变了才推
      * （产品经理 2026-11-30 的签署条件）。按**当前拍**做键就是「按拍算」——一段中断每拍一条，
      * 八条额度中午就吃光，恢复那条反而推不出来。
      */
     expect(leg.dedupeKeyTemplate).toBe('market-state-leg:{leg}:{variant}:{sinceBucket}')
-    // 相对强弱换人是「一次发生」：同一对在同一拍翻一次，键与判据自己的 `对@拍桶` 逐字一致。
-    expect(rotation.dedupeKeyTemplate).toBe('relative-strength:{a}-{b}@{bucket}')
-    // 不再有按条数挡的上限（用户 2026-12-13「不要有任何额度」）：频次由上面那两条键表达。
+    // 不再有按条数挡的上限（用户 2026-12-13「不要有任何额度」）：频次由上面那条键表达。
     // `dailyLimit` 字段本身已随额度退役从声明类型删除（平台设置 b233a9e74），所以这里不再有
     // 「读它断言 undefined」这一步——类型上已经写不出这个字段。
   })

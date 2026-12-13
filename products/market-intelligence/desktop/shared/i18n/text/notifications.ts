@@ -97,10 +97,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg}这次没读上来，先不判；其余线照判。',
     [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg}的读数回来了，从现在起重新判。',
     [REASON(IDS.marketStateLegStatus)]: '缺读数的那条腿不判，状态变化照实报给你。',
-    [TITLE(IDS.marketStateRelativeStrength)]: '市场状态 · 相对强弱换人',
-    [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current}超过{previous}，24 小时涨幅第一名换人（{current} {currentReturn}%，{previous} {previousReturn}%）。',
-    [BODY(IDS.marketStateRelativeStrength, 'btcEth')]: '{current}超过{previous}（{current} {currentReturn}%，{previous} {previousReturn}%）。',
-    [REASON(IDS.marketStateRelativeStrength)]: '两条线的 24 小时先后翻转，图上同一位置有标记。',
     // 盘中环境通知（用户 2026-12-13）：第二行就是新档自己的描述句——与跨资产卡判读读**同一份**
     // （`crossAssetReadingStoryCopy`），不复制、不另写；标题与理由是平台结构要求的另外两句。
     [TITLE(IDS.marketStateRegimeChanged)]: '市场状态 · 环境变了',
@@ -187,12 +183,16 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.groupSelfTest)]: '测试群能力跑完了',
     [BODY(IDS.groupSelfTest)]: '结果：{result} · 用时 {seconds} 秒。',
     [REASON(IDS.groupSelfTest)]: '你点了「测试群能力」自测。',
-    // 「生成帖子」新线（用户 2026-12-13）：这一条只生成、不真发，所以整条按测试写。
-    // 标题带【测试】、正文首句说清测试链路——读者要能一眼分出哪条是真的推送。
-    // 中性的「结果」二字同时覆盖成功与失败：成就是稿本身，不成就是卡在谁（正文里说）。
-    [TITLE(IDS.postGenerationResult)]: '【测试】帖子生成结果 · {title}',
-    [BODY(IDS.postGenerationResult)]: '测试链路，未真正发布。{body}',
-    [REASON(IDS.postGenerationResult)]: '本次为测试链路的一次生成结果。',
+    // 「生成帖子」（用户 2026-12-13 定为标准流程，不再是测试链路）：
+    // 标题不带任何测试标记；正文一律由业务线拼好（成功＝「结论：…」+帖子本身，失败＝卡在谁第几棒），
+    // 这一格只原样承接。中性的「结果」二字同时覆盖成功与失败。
+    [TITLE(IDS.postGenerationResult)]: '帖子生成结果 · {title}',
+    [BODY(IDS.postGenerationResult)]: '{body}',
+    [REASON(IDS.postGenerationResult)]: '生成帖子的一次结果。',
+    // 意图不明确时问读者一句（用户 2026-12-13）：问题原样带出，不改写；读者不回就不开工。
+    [TITLE(IDS.postGenerationClarification)]: '生成帖子前需要你确认一句',
+    [BODY(IDS.postGenerationClarification)]: '{question}',
+    [REASON(IDS.postGenerationClarification)]: '你回答之后才会开工。',
 
     // N12：信号唤起的那次分析出结论。正文由源头拼成品（结论一句 + 半句理由），这张表只是旧记录的回退句。
     [TITLE(IDS.analysisConclusion)]: '分析结论',
@@ -267,10 +267,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg} could not be read this time, so that line is not judged; the others still are.',
     [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg} is readable again and is judged from now on.',
     [REASON(IDS.marketStateLegStatus)]: 'A line with no reading is not judged; the change itself is reported.',
-    [TITLE(IDS.marketStateRelativeStrength)]: 'Market state · Relative strength flipped',
-    [BODY(IDS.marketStateRelativeStrength, 'leaderChange')]: '{current} overtook {previous} and now leads on the 24-hour return ({current} {currentReturn}%, {previous} {previousReturn}%).',
-    [BODY(IDS.marketStateRelativeStrength, 'btcEth')]: '{current} overtook {previous} ({current} {currentReturn}%, {previous} {previousReturn}%).',
-    [REASON(IDS.marketStateRelativeStrength)]: 'The 24-hour ordering of two lines flipped; the chart marks where.',
     [TITLE(IDS.marketStateRegimeChanged)]: 'Market state · Environment changed',
     [BODY(IDS.marketStateRegimeChanged, 'risk-off')]: storyCopy['en-US']['risk-off'],
     [BODY(IDS.marketStateRegimeChanged, 'discount-rate')]: storyCopy['en-US']['discount-rate'],
@@ -345,9 +341,13 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.groupSelfTest)]: 'Result: {result} · {seconds}s.',
     [REASON(IDS.groupSelfTest)]: 'You ran the group self-test yourself.',
     // The generated-post line only generates and never publishes, so the whole notice is marked as a test.
-    [TITLE(IDS.postGenerationResult)]: '[Test] Post generation result · {title}',
-    [BODY(IDS.postGenerationResult)]: 'Test line — not actually published. {body}',
-    [REASON(IDS.postGenerationResult)]: 'A test-line generation result.',
+    [TITLE(IDS.postGenerationResult)]: 'Post generation result · {title}',
+    [BODY(IDS.postGenerationResult)]: '{body}',
+    [REASON(IDS.postGenerationResult)]: 'One generated-post result.',
+    // Ask the reader one question when the intent is ambiguous; the question is passed through verbatim.
+    [TITLE(IDS.postGenerationClarification)]: 'One quick confirmation',
+    [BODY(IDS.postGenerationClarification)]: '{question}',
+    [REASON(IDS.postGenerationClarification)]: 'It starts only after your answer.',
 
     [TITLE(IDS.analysisConclusion)]: 'Analysis conclusion',
     [BODY(IDS.analysisConclusion)]: 'The conclusion from this analysis is ready.',

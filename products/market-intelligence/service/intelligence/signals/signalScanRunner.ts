@@ -7,7 +7,6 @@ import { judgeMarketStateLegRecovery, type MarketStateLegAvailability, type Mark
 import { produceMarketStateNotifications } from './marketStateNotifiers'
 import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
 import { planSignalScan } from './signalScan'
-import type { RelativeStrengthCrossover } from './marketStateRelativeStrength'
 
 /**
  * One tick's signal phase: read the derived signals once, then ask for one analysis per module.
@@ -20,10 +19,13 @@ import type { RelativeStrengthCrossover } from './marketStateRelativeStrength'
  * scanned).
  */
 /**
- * 一拍里的「通知相位」：腿状态与相对强弱换人的两条通知从同一个 tick、经同一次胶水出去。
+ * 一拍里的「通知相位」：腿状态通知从这一拍、经这次胶水出去。
  *
- * 四个依赖都由接线处给，这里不读库、不读快照：判据与键形各在各自文件里，只有一份。
- * 五个字段缺任何一个，这一相位整体不做——不是空跑，是这条相位不存在（接线处有用例钉住五个都在）。
+ * 依赖都由接线处给，这里不读库、不读快照：判据与键形各在各自文件里，只有一份。
+ * 缺任何一个，这一相位整体不做——不是空跑，是这条相位不存在（接线处有用例钉住它们都在）。
+ *
+ * **相对强弱换人的手机推送已删除**（用户 2026-12-13）：那条只保留图上的交叉标记，
+ * 所以这里不再有 `readCrossings`——少一个依赖，就少一条能从这条相位出去的噪声。
  */
 export type MarketStateNotificationDependencies = Readonly<{
   /** 这一拍五条腿各自读到没有（`3f47d530a` 的逐腿读取状态），外加纳指走的哪条腿。 */
@@ -47,8 +49,6 @@ export type MarketStateNotificationDependencies = Readonly<{
   }>) => unknown
   /** 该位置已有的提交通道（`input.submitNotification`）。 */
   submitNotification: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
-  /** 这一拍的相对强弱交叉（快照的 `relativeStrengthCrossings`；只在 24h 有）。 */
-  readCrossings: (input: Readonly<{ asOf: string }>) => Promise<readonly RelativeStrengthCrossover[]>
 }>
 
 export type SignalScanRunnerDependencies = Readonly<{
@@ -84,7 +84,7 @@ export type SignalsQueuedNotice = Readonly<{
  *
  * - 先读再判：判据要的是这一拍的读取状态，晚一拍读就变成拿旧状态判新变化；
  * - 判完再落：`since_bucket` 只在这一状态真的变了时前进，先落就等于把判据的输入改了；
- * - 两条通知共用一次胶水：一次 tick 一次提交，读者不会先收到换人、过几秒再收到腿状态。
+ * - 一次 tick 一次提交（现只剩腿状态一条；换人的手机推送已按用户 2026-12-13 删除）。
  *
  * 判据只调一次（`judgeMarketStateLegRecovery`），这里不重算任何阈值。
  */
@@ -93,13 +93,13 @@ async function publishMarketStateNotifications(
   asOf: string,
   /** 进程内已提交过的键：同一批喂两遍只提交一次。 */
   seen: Map<string, number>
-): Promise<Readonly<{ legStatuses: number; rotations: number }>> {
+): Promise<Readonly<{ legStatuses: number }>> {
   const bucket = sharpMoveTickBucketStart(asOf)
   // 拍桶读不出来就没有能去重、能放置的记录：这一拍不做，交给下一拍。
-  if (bucket === undefined) return Object.freeze({ legStatuses: 0, rotations: 0 })
+  if (bucket === undefined) return Object.freeze({ legStatuses: 0 })
   const reading = await deps.readLegStatus({ asOf })
   // 没有读口：这一拍什么都不判、不落、不发（不是「全都读不到」）。
-  if (reading === undefined) return Object.freeze({ legStatuses: 0, rotations: 0 })
+  if (reading === undefined) return Object.freeze({ legStatuses: 0 })
   const landed = deps.previousLanded()
   const previousLanded: Partial<Record<SharpMoveLeg, MarketStateLegAvailability>> = {}
   for (const [leg, row] of landed) {
@@ -122,7 +122,6 @@ async function publishMarketStateNotifications(
   }
   return produceMarketStateNotifications({
     legChanges: judgment.changes,
-    crossings: await deps.readCrossings({ asOf }),
     submit: deps.submitNotification,
     seen
   })
@@ -170,8 +169,8 @@ export function createSignalScanRunner(deps: SignalScanRunnerDependencies) {
         })
       }
     }
-    // 通知相位：这一拍的两条通知。失败不吞：它和扫描本身一样，是「有没有说过」的事实。
-    let notifications: Readonly<{ legStatuses: number; rotations: number }> | undefined
+    // 通知相位：这一拍的腿状态通知。失败不吞：它和扫描本身一样，是「有没有说过」的事实。
+    let notifications: Readonly<{ legStatuses: number }> | undefined
     if (deps.marketStateNotifications !== undefined) {
       try {
         notifications = await publishMarketStateNotifications(deps.marketStateNotifications, deps.now(), seenNotifications)

@@ -49,32 +49,6 @@ export function createMarketStateNotificationDependencies(input: Readonly<{
     previousLanded: () => store.listLanded(),
     landLegStatus: entry => { store.land(entry) },
     submitNotification: input.submitNotification,
-    readCrossings: async ({ asOf }) => {
-      const snapshot = input.readSnapshot(asOf)
-      // 只在 24h 有这一段；读挂或没接线时这一拍没有交叉可报。
-      if (snapshot === undefined || snapshot === null) return []
-      const wire = snapshot.relativeStrengthCrossings ?? []
-      /**
-       * 记录本身**不带收益**（契约口径：标记的 y 由渲染层用正在画的序列算）。通知正文要念「各涨多少」，
-       * 所以这两个数从**同一份快照的曲线**里按那一刻取出来——交叉怎么判的、谁超过谁，仍是记录里那一条。
-       */
-      const lineAt = (leg: string, atMs: number): number | undefined => {
-        const points = leg === 'dxy' || leg === 'gold'
-          ? snapshot.macroCurves?.[leg as 'dxy' | 'gold']
-          : snapshot.curves[leg as 'index' | 'btc' | 'eth']
-        const point = points?.find(entry => Date.parse(entry.at) === atMs)
-        return point?.returnPercent === null || point?.returnPercent === undefined ? undefined : point.returnPercent
-      }
-      return wire.map(crossing => {
-        const atMs = Date.parse(crossing.observedAt)
-        const returns: Record<string, number> = {}
-        const currentReturn = lineAt(crossing.currentAhead, atMs)
-        const previousReturn = lineAt(crossing.previousAhead, atMs)
-        if (currentReturn !== undefined) returns[crossing.currentAhead] = currentReturn
-        if (previousReturn !== undefined) returns[crossing.previousAhead] = previousReturn
-        return { ...crossing, returns }
-      })
-    }
   }
 }
 

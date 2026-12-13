@@ -21,7 +21,6 @@ import {
   type MarketStateNotificationDependencies,
   type SignalScanRunnerDependencies
 } from './signalScanRunner'
-import type { RelativeStrengthCrossover } from './marketStateRelativeStrength'
 
 /**
  * 一拍的通知相位：腿状态与相对强弱换人从**同一个 tick**、经同一次胶水出去。
@@ -40,7 +39,6 @@ const BUCKET = '2026-11-30T01:15:00.000Z'
 function runner(options: Readonly<{
   legStates?: MarketStateNotificationDependencies extends never ? never : Parameters<MarketStateNotificationDependencies['readLegStatus']>[0] extends never ? never : Record<string, { state: 'read' } | { state: 'missing'; reason: 'gap' | 'failed' }>
   landed?: ReadonlyMap<string, Readonly<{ state: 'readable' | 'gap' | 'failed' }>>
-  crossings?: readonly RelativeStrengthCrossover[]
   submit?: (request: NotificationSubmitRequest) => Promise<never>
 }> = {}) {
   const submitted: NotificationSubmitRequest[] = []
@@ -60,8 +58,7 @@ function runner(options: Readonly<{
       submitNotification: async (request) => {
         submitted.push(request)
         return (options.submit ?? (async () => ({ state: 'submitted' } as never)))(request)
-      },
-      readCrossings: async () => options.crossings ?? []
+      }
     }
   }
   return { run: createSignalScanRunner(deps), submitted, landed }
@@ -112,33 +109,6 @@ describe('market-state notification phase', () => {
     expect(request!.bodyVariant).toBe('legRecovered')
   })
 
-  it('keys a rotation request on the pair and the tick, and submits it in the same tick', async () => {
-    const crossing: RelativeStrengthCrossover = {
-      a: 'btc', b: 'eth', reason: 'leader-change', previousAhead: 'eth', currentAhead: 'btc',
-      observedAt: BUCKET, dedupeKey: 'btc-eth@2026-11-30T01:15:00.000Z',
-      returns: { btc: 2.1, eth: 1.4 }
-    }
-    const { run, submitted } = runner({ crossings: [crossing] })
-    await run()
-    const request = submitted.find(entry => entry.eventTypeId === 'market-intelligence.market-state.relative-strength')
-    expect(request).toBeDefined()
-    expect(request!.dedupeVars).toEqual({ builder: 'template', vars: { a: 'BTC', b: 'ETH', bucket: BUCKET } })
-    expect(request!.bodyVariant).toBe('leaderChange')
-  })
-
-  it('submits a repeated batch only once, so a crash-and-retry tick cannot double-send', async () => {
-    const crossing: RelativeStrengthCrossover = {
-      a: 'btc', b: 'eth', reason: 'leader-change', previousAhead: 'eth', currentAhead: 'btc',
-      observedAt: BUCKET, dedupeKey: 'btc-eth@2026-11-30T01:15:00.000Z',
-      returns: { btc: 2.1, eth: 1.4 }
-    }
-    const { run, submitted } = runner({ crossings: [crossing] })
-    await run()
-    const first = submitted.length
-    await run()
-    expect(submitted.length).toBe(first)
-  })
-
   it('does nothing at all when this assembly has no cross-asset reader', async () => {
     // 没有读口 ≠ 五条腿都读失败：前者这一拍什么都不做，后者会每拍推一条假故障。
     const submitted: NotificationSubmitRequest[] = []
@@ -151,8 +121,7 @@ describe('market-state notification phase', () => {
         readLegStatus: async () => undefined,
         previousLanded: () => new Map(),
         landLegStatus: () => undefined,
-        submitNotification: async (request) => { submitted.push(request); return { state: 'submitted' } as never },
-        readCrossings: async () => []
+        submitNotification: async (request) => { submitted.push(request); return { state: 'submitted' } as never }
       }
     })
     await run()
