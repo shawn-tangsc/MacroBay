@@ -114,9 +114,8 @@ export function createPostGenerationRunner(input: Readonly<{
         [snake]: '审稿结论：发 / 不发 + 理由'
       },
       // 发帖比自测慢：一棒给 3 分钟；写稿那棒的「慢」由写手自己报进度。
-      deadlineMs: 180_000,
-      // 推送由本文件在跑完后自己发（要在记录里写「未送达」），运行时的 push 口这条线不用。
-      push: 'never'
+      // 一棒 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
+      deadlineMs: 180_000
     }
     const titleKey = workLogActorOf(SNAKE_ACTOR_KEY).titleKeys.find((key) => key.endsWith('.aiAction')) ?? workLogActorOf(SNAKE_ACTOR_KEY).titleKeys[0]!
     /** 这一棒交的是不是「东西」而不是「计划」（判据见上面的 MIN_DRAFT_CHARS / MIN_TOPIC_CHARS）。 */

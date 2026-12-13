@@ -32,8 +32,7 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
     lead,
     members: [lead, second],
     goal: '请交一个数据',
-    each: { [lead.name]: '一个数据', [second.name]: '一个数据' },
-    push: 'always' as const
+    each: { [lead.name]: '一个数据', [second.name]: '一个数据' }
   }
   return Object.freeze({
     workKey: 'selftest:测试 · 二人接龙 · 12:00',

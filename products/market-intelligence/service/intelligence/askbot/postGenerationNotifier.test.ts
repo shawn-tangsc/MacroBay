@@ -27,7 +27,7 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
     workflow: {
       workKeyPrefix: 'postgen', name: '巳蛇 · 生成帖子 · BTC 算力创新高', lead,
       members: [lead, { id: 'b2', name: '青鳞 · 快讯' }, { id: 'b3', name: '巳蛇 · 新闻编辑部' }],
-      goal: '写帖', each: {}, push: 'never' as const
+      goal: '写帖', each: {}
     },
     roomId: 'room-1',
     roomName: '巳蛇 · 生成帖子 · BTC 算力创新高',

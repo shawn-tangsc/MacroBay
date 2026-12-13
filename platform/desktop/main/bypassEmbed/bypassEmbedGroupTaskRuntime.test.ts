@@ -27,8 +27,7 @@ const workflow: GroupTaskWorkflow = {
   members: [lead, second],
   goal: '请交一个数据，然后交给下一位',
   each: { [lead.name]: '一个数据', [second.name]: '一个数据' },
-  deadlineMs: 300,
-  push: 'always'
+  deadlineMs: 300
 }
 
 const ledger: GroupTaskLedger = {
@@ -87,29 +86,27 @@ const clock = () => {
   return { now: () => now, sleep: async (ms: number) => { now += ms } }
 }
 
-const run = async (rooms: HostRoomClient, deps: Readonly<{ record?: (run: GroupTaskRun, revision: GroupTaskRecordRevision) => void; notify?: (run: GroupTaskRun) => void }> = {}) => {
+const run = async (rooms: HostRoomClient, deps: Readonly<{ record?: (run: GroupTaskRun, revision: GroupTaskRecordRevision) => void }> = {}) => {
   const time = clock()
   const revisions: GroupTaskRecordRevision[] = []
-  const notified: GroupTaskRun[] = []
   const result = await runGroupTask({
     workflow,
     ledger,
     deps: {
       rooms,
       record: (r, revision) => { revisions.push(revision); deps.record?.(r, revision) },
-      notify: (r) => { notified.push(r); deps.notify?.(r) },
       now: time.now,
       sleep: time.sleep,
       pollMs: 100
     }
   })
-  return { result, revisions, notified }
+  return { result, revisions }
 }
 
 describe('群任务运行时', () => {
   it('通过：只点主事人、设公告、两条发言各成一步、写 running 与终态两版', async () => {
     const { client, posts, notices, created } = makeRooms({ replies: (poll) => (poll >= 2 ? 2 : 0) })
-    const { result, revisions, notified } = await run(client)
+    const { result, revisions } = await run(client)
 
     expect(result.ok).toBe(true)
     expect(result.detail).toBe('通过')
@@ -131,13 +128,12 @@ describe('群任务运行时', () => {
     expect(revisions.map((revision) => revision.revision)).toEqual([1, 2, 3])
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'succeeded'])
     expect(revisions.every((revision) => revision.actorKey === 'chief')).toBe(true)
-    // push=always：结束推一次。
-    expect(notified).toHaveLength(1)
+    // 运行时不再推：接口上已经没有 push / notify（推送归业务）。
   })
 
   it('没人开口：平台再点一次 + 兜底催两轮，然后收口报「卡在点名」', async () => {
     const { client, posts } = makeRooms({ replies: () => 0 })
-    const { result, revisions, notified } = await run(client)
+    const { result, revisions } = await run(client)
 
     expect(result.ok).toBe(false)
     expect(result.nudges).toBe(3)
@@ -148,7 +144,7 @@ describe('群任务运行时', () => {
     expect(posts).toHaveLength(4)
     expect(posts.slice(1).every((text) => text.includes(`@${lead.name}`))).toBe(true)
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'failed'])
-    expect(notified).toHaveLength(1)
+    // 运行时不再推：接口上没有 push / notify（推送归业务）。
   })
 
   it('第一个人回了没交给第二个人：报「卡在交接」，不报通过', async () => {
@@ -173,20 +169,6 @@ describe('群任务运行时', () => {
     expect(revisions[0]!.status).toBe('failed')
   })
 
-  it('push=on-failure：通过不推、失败才推', async () => {
-    const quiet: GroupTaskWorkflow = { ...workflow, push: 'on-failure' }
-    const pass = await (async () => {
-      const { client } = makeRooms({ replies: (poll) => (poll >= 2 ? 2 : 0) })
-      const time = clock()
-      const notified: GroupTaskRun[] = []
-      const result = await runGroupTask({
-        workflow: quiet, ledger, deps: { rooms: client, notify: (r) => { notified.push(r) }, now: time.now, sleep: time.sleep, pollMs: 100 }
-      })
-      return { result, notified }
-    })()
-    expect(pass.result.ok).toBe(true)
-    expect(pass.notified).toHaveLength(0)
-  })
 })
 
 describe('群名规矩（用户 2026-12-13）', () => {
@@ -239,15 +221,13 @@ describe('收口按「不同发言人」算，不按发言条数（2026-12-13 �
   it('第一棒连发 3 条、第二棒没动：不收口、不推送，报「卡在交接」', async () => {
     // 同一个人连发三条——按条数会误判为「都问完了」，按发言人才知道第二棒没动。
     const { client } = makeRooms({ replies: () => 3, speaker: () => lead.id })
-    const { result, revisions, notified } = await run(client)
+    const { result, revisions } = await run(client)
     expect(result.ok).toBe(false)
     expect(result.detail).toContain('卡在交接')
     expect(result.stuckAt?.who).toBe(second.name)
     expect(result.steps).toHaveLength(1)
     // 进行中 → 群已建好 → 第一棒已交 → 终态失败（同一行原地演进）。
     expect(revisions.map((revision) => revision.status)).toEqual(['running', 'running', 'running', 'failed'])
-    // 失败必推：早收口那条「成功推送」就是这一笔要灭掉的。
-    expect(notified).toHaveLength(1)
   })
 })
 
@@ -270,7 +250,7 @@ describe('状态行不算发言（2026-12-13 真机：宿主每只后面都跟�
 })
 
 describe('认人用宿主真实字段（botId / name），不读不存在的 who（2026-12-13 真机第二次）', () => {
-  it('① botId 命中即认人：两个成员各一条真消息 → 收口、推一次', async () => {
+  it('① botId 命中即认人：两个成员各一条真消息 → 收口', async () => {
     const { client, posts } = makeRooms({
       replies: () => 0,
       rows: () => [
@@ -278,11 +258,10 @@ describe('认人用宿主真实字段（botId / name），不读不存在的 who
         { botId: 'bot-b', name: '酉鸡 · 开盘钟楼', text: '稿子正文：这是一篇真正的稿子。', time: '2026-12-13T10:43:36.000Z' }
       ]
     })
-    const { result, notified } = await run(client)
+    const { result } = await run(client)
     expect(result.ok).toBe(true)
     expect(result.steps.map((step) => step.actor)).toEqual([lead.name, second.name])
     expect(posts).toHaveLength(1)
-    expect(notified).toHaveLength(1)
   })
 
   it('② 只有 botId 没 name（宿主行允许）也认得出', async () => {

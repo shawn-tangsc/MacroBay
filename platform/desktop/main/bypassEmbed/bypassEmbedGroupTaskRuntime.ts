@@ -11,7 +11,7 @@
  * 三条硬规矩：
  * 1. **一次只点一个人**：开场只 @ 主事人；后续每一棒由成员自己交接（平台不替他们排队）；
  * 2. **必收口**：等不到就按「平台再催一次 → 兜底催两轮 → 报卡在谁」收口，不许一直转；
- * 3. **一条主记录**：`workKey` 固定，`revision` 递增；运行时自己不发通知的内容，只按 `push` 决定叫不叫 notify。
+ * 3. **一条主记录**：`workKey` 固定，`revision` 递增；**运行时不管推送**（推不推、推什么由业务在跑完后自己决定）。
  *
  * 平台不写产品记录：`record` 是业务给的写入口（产品侧写 `mi_work_log`），这里只把「这一次运行」
  * 和「这一版该写什么」交过去——运行时不知道也是不该知道表结构。
@@ -35,8 +35,6 @@ export type GroupTaskWorkflow = Readonly<{
   each: Readonly<Record<string, string>>
   /** 每一棒最多等多久（生产 60 秒；用例注入小值）。 */
   deadlineMs?: number
-  /** 推不推：`never` 不推；`on-failure` 只在失败推；`always` 都推。 */
-  push: 'never' | 'on-failure' | 'always'
 }>
 
 export type GroupTaskStep = Readonly<{
@@ -81,8 +79,6 @@ export type GroupTaskDeps = Readonly<{
   rooms: HostRoomClient
   /** 写一行（产品侧 `mi_work_log`）。不传＝这次运行不留痕，运行仍照常。 */
   record?: (run: GroupTaskRun, revision: GroupTaskRecordRevision) => void
-  /** 推送（产品的通知层）。只按 workflow.push 的时机叫，内容由业务组装。 */
-  notify?: (run: GroupTaskRun) => void
   now?: () => number
   sleep?: (ms: number) => Promise<void>
   pollMs?: number
@@ -248,7 +244,6 @@ export async function runGroupTask(input: Readonly<{
       object: ledger.objectOf(run),
       summary: final.summary
     })
-    if (workflow.push === 'always' || (workflow.push === 'on-failure' && !run.ok)) deps.notify?.(run)
     return run
   }
 

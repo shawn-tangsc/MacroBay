@@ -23,8 +23,7 @@ const NOT_STARTED_WORKFLOW = Object.freeze({
   lead: Object.freeze({ id: '', name: '' }),
   members: Object.freeze([]) as readonly Readonly<{ id: string; name: string }>[],
   goal: '',
-  each: Object.freeze({}),
-  push: 'always' as const
+  each: Object.freeze({})
 })
 
 /** 没跑到建群那一步（成员挑不到、state 读不到）：如实回一句，不留痕、不假装开跑。 */
@@ -86,7 +85,7 @@ export function createGroupSelfTestRunner(deps: Readonly<{
     if (!picked.ok) return notStarted(picked.detail)
     const [lead, second] = picked.members
 
-    return await runGroupTask({
+    const run = await runGroupTask({
       workflow: {
         workKeyPrefix: SELF_TEST_WORK_KEY_PREFIX,
         // 第三段带本次时刻：三段格式不变，但宿主拒绝重名群（2026-12-13 真机：第二次跑就被拒）。
@@ -99,18 +98,22 @@ export function createGroupSelfTestRunner(deps: Readonly<{
           [lead.name]: '一个数据（随机数也行，一行写清）',
           [second.name]: '一个数据（随机数也行，一行写清）'
         },
-        push: 'always',
         ...(deps.deadlineMs === undefined ? {} : { deadlineMs: deps.deadlineMs })
       },
       ledger: selfTestLedger,
       deps: {
         rooms: client,
-        record: (run, revision) => { void deliverGroupTaskEvent({ kind: 'record', run, revision }) },
-        notify: (run) => { void deliverGroupTaskEvent({ kind: 'notify', run }) },
+        record: (current, revision) => { void deliverGroupTaskEvent({ kind: 'record', run: current, revision }) },
         ...(deps.pollMs === undefined ? {} : { pollMs: deps.pollMs }),
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.sleep === undefined ? {} : { sleep: deps.sleep })
       }
     })
+    /**
+     * 推送归业务（用户 2026-12-13：推不推、推什么不由运行时定）：
+     * 自测跑完（真跑过、有 workKey）由这里交一次「该推了」，产品 sink 负责发。
+     */
+    if (run.workKey !== '') void deliverGroupTaskEvent({ kind: 'notify', run })
+    return run
   }
 }
