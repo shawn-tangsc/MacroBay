@@ -104,20 +104,27 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
         ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })
       })
       if (!eligible) {
+        /**
+         * 三种「没推」要分开，否则日志会把「按口径不推」写成「缺了个理由码」（2026-12-09 用户
+         * 看到 `no-reason-code:manual.refresh` 以为是缺陷）：
+         * - `manual-trigger:<键>`：读者自己在界面上点的那一下（`analysisTriggerSourcePolicy` 的免闸键），
+         *   屏幕上已经有结果，再推一条手机是自说自话——这是口径，不是缺码；
+         * - `no-reason-code:<键>`：老行/没链上账本，读不出为什么跑；
+         * - `code-not-in-entry-table:<码>`：有原因码但不在达门槛表里。
+         */
+        const reason = triggerReasonCode === undefined
+          ? (isGateExempt(run.triggerKey) ? `manual-trigger:${run.triggerKey}` : `no-reason-code:${run.triggerKey}`)
+          : `code-not-in-entry-table:${triggerReasonCode}`
         reportPushDiagnostic(deps.logPushDiagnostic, {
-          marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'eligibility',
-          /**
-           * 三种「没推」要分开，否则日志会把「按口径不推」写成「缺了个理由码」（2026-12-09 用户
-           * 看到 `no-reason-code:manual.refresh` 以为是缺陷）：
-           * - `manual-trigger:<键>`：读者自己在界面上点的那一下（`analysisTriggerSourcePolicy` 的免闸键），
-           *   屏幕上已经有结果，再推一条手机是自说自话——这是口径，不是缺码；
-           * - `no-reason-code:<键>`：老行/没链上账本，读不出为什么跑；
-           * - `code-not-in-entry-table:<码>`：有原因码但不在达门槛表里。
-           */
-          reason: triggerReasonCode === undefined
-            ? (isGateExempt(run.triggerKey) ? `manual-trigger:${run.triggerKey}` : `no-reason-code:${run.triggerKey}`)
-            : `code-not-in-entry-table:${triggerReasonCode}`
+          marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'eligibility', reason
         })
+        /**
+         * **表里也要有一行**（用户 2026-12-13）：19:58 那次手动运行成功了、结论也写了，但推送结局表
+         * 一行都没有——事后分不清「因为手动所以不推」和「评估根本没跑」。手动那次用一个短词
+         * （`manual-run`）说清这是口径，不写成错误；另外两种照日志的原串记，不另造同义词。
+         */
+        const recordedReason = isGateExempt(run.triggerKey) ? 'manual-run' : reason.replace(/:.*$/u, '')
+        deps.repository.recordPushOutcome?.({ runId: run.id, state: 'skipped', reason: recordedReason, recordedAt: deps.now })
       } else {
         try {
           const outcome = await withNotifyTimeout(deps.notifyAnalysisConclusion({
