@@ -24,6 +24,7 @@ import {
   textOf,
   uniqueMembers
 } from './bypassEmbedGroupTaskMembers'
+import { settlementOf, unsettledFailureOf } from './bypassEmbedGroupTaskSettlement'
 
 export type GroupTaskMember = Readonly<{ id: string; name: string }>
 
@@ -71,6 +72,14 @@ export type GroupTaskLedger = Readonly<{
   objectOf(run: GroupTaskRun): string
   stepsOf(run: GroupTaskRun): readonly GroupTaskStep[]
   finalOf(run: GroupTaskRun): Readonly<{ status: 'succeeded' | 'failed'; summary: string }>
+  /**
+   * 业务终态判据（2026-12-13 真机「人家群里还没做完呢」）：这一单**结算了吗**。
+   *
+   * 「每个成员说过一次」只说明走完一轮——审 → 打回 → 改 → 再审是多轮，第一轮不算做完。
+   * 返回 `settled:false` 时运行时不收口、不推、不写终态，继续等下一版；到点还没结算才判失败，
+   * 失败文案带上 `reason`（业务给的「为什么没结算」）。不实现＝旧口径（每人说过一次即完成）。
+   */
+  settled?(run: GroupTaskRun): Readonly<{ settled: boolean; reason?: string }>
 }>
 
 /** 一次要写的版本（`revision` 递增，同一 `workKey` 折叠后只显示最新一版）。 */
@@ -354,6 +363,9 @@ export async function runGroupTask(input: Readonly<{
     return name !== '' && order.includes(name) ? name : ''
   }
   const nextExpected = (): string => order.find((name) => !spoken.has(name)) ?? workflow.lead.name
+  /** 等结算的起点与最近一次原因：业务判据没满足时从这里起算超时（不拿「每人说过一次」当完成）。 */
+  let settleSince: number | null = null
+  let lastSettleReason = ''
 
   for (;;) {
     const waitEnd = now() + deadlineMs
@@ -423,7 +435,38 @@ export async function runGroupTask(input: Readonly<{
       }
     }
     if (spoken.size >= members.length) {
-      return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
+      /**
+       * 走完一轮**不等于**做完（2026-12-13 真机：审稿打回三处、青鳞正在改，平台却判失败并推了手机）。
+       * 先问业务「结算了吗」；没结算就继续等下一版——不收口、不推、不写终态。
+       */
+      const snapshot: GroupTaskRun = Object.freeze({
+        workKey, workflow, roomId, roomName, steps: Object.freeze([...steps]), ok: false,
+        detail: '进行中', seconds: elapsed(), nudges, stuckAt: null
+      })
+      const settlement = settlementOf(ledger, snapshot)
+      if (settlement.settled) {
+        return await complete({ ok: true, detail: '通过', roomId, stuckAt: null, msFrom: started })
+      }
+      const reason = settlement.reason ?? '业务判据还没满足'
+      if (settleSince === null) settleSince = now()
+      if (reason !== lastSettleReason) {
+        lastSettleReason = reason
+        const waiting: GroupTaskRun = Object.freeze({ ...snapshot, detail: `还没结算：${reason}` })
+        record(waiting, {
+          revision: recordedVersions + 1,
+          status: 'running',
+          actorKey: ledger.actorKeyOf(waiting),
+          object: ledger.objectOf(waiting),
+          summary: waiting.detail
+        })
+        recordedVersions += 1
+      }
+      // 等了一整轮还没结算：判失败，写清卡在谁（最后一棒）与为什么没结算。
+      if (now() - settleSince >= deadlineMs) {
+        const failure = unsettledFailureOf(reason, order)
+        return await complete({ ok: false, detail: failure.detail, roomId, stuckAt: failure.stuckAt, msFrom: started })
+      }
+      continue
     }
     if (progressed) continue
 

@@ -7,7 +7,7 @@ import type { HostRoomClient } from '@platform/desktop/main/bypassEmbed/bypassEm
 
 import { workLogPolicy } from '../../../contracts/workLog'
 import { createWorkLogStore } from '../store/workLogStore'
-import { createPostGenerationRunner } from './postGenerationWorkflow'
+import { createPostGenerationRunner, reviewVerdictOf } from './postGenerationWorkflow'
 
 /**
  * 「生成帖子」新线的守卫（2026-12-13）：
@@ -73,6 +73,8 @@ function seededStore() {
   const db = new DatabaseSync(':memory:')
   return { db, store: createWorkLogStore(db) }
 }
+
+import { publishedReceiptOf } from './postGenerationWorkflow'
 
 describe('生成帖子：新线走群任务运行时', () => {
   it('三棒接力：群名带新闻标题，记录挂巳蛇名下并带素材 id', async () => {
@@ -142,6 +144,33 @@ describe('生成帖子：新线走群任务运行时', () => {
   })
 })
 
+describe('发布回执改判（2026-12-13 真机：记录说失败，稿其实 21:34 已发出）', () => {
+  it('群里报了 PUBLISHED:ok / status=sent 就认，别拿「每人说过一次」当判据', () => {
+    const steps = [
+      { at: '2026-12-13T13:30:00.000Z', actor: '白鳞 · 选题', data: '选题判断：值得写，理由是……' },
+      { at: '2026-12-13T13:33:00.000Z', actor: '青鳞 · 快讯', data: '【正文】……' },
+      { at: '2026-12-13T13:34:00.000Z', actor: '巳蛇 · 新闻编辑部', data: '已发出：21:34，status=sent。正文逐字用的就是你这一版。' }
+    ]
+    const receipt = publishedReceiptOf(steps)
+    expect(receipt).toBeDefined()
+    expect(receipt!.line).toContain('status=sent')
+    // 没有回执的那几行不算发出去。
+    expect(publishedReceiptOf([{ at: '2026-12-13T13:30:00.000Z', actor: '白鳞 · 选题', data: '选题判断：值得写' }])).toBeUndefined()
+  })
+})
+
+describe('结算判据：审稿结论怎么算结算（2026-12-13 真机：打回不算做完）', () => {
+  it('发/不发/不继续 = 结算；打回/改 = 没结算；没写结论 = 没结算（不猜）', () => {
+    expect(reviewVerdictOf('结论：发\n理由：三点齐').final).toBe(true)
+    expect(reviewVerdictOf('结论：不发\n理由：不可发').final).toBe(true)
+    expect(reviewVerdictOf('结论：不继续').final).toBe(true)
+    const revision = reviewVerdictOf('结论：不过：改三处')
+    expect(revision.final).toBe(false)
+    expect(revision.reason).toContain('打回')
+    expect(reviewVerdictOf('我看还行，等稿').final).toBe(false)
+  })
+})
+
 describe('生成帖子：推手机', () => {
   it('跑完推一条（测试命名空间）；任务结果不受推送影响', async () => {
     const { store } = seededStore()
@@ -156,7 +185,8 @@ describe('生成帖子：推手机', () => {
     const result = await runner()
     expect(result.ok).toBe(true)
     expect(sent).toHaveLength(1)
-    expect(sent[0]!.namespace).toBe('test')
+    // 2026-12-13 用户「还【测试】这个是标准流程了」：不再是测试链路，不再用 test 命名空间。
+    expect(sent[0]!.namespace).toBeUndefined()
     expect(sent[0]!.eventTypeId).toBe('market-intelligence.post-generation.result')
   })
 
@@ -187,7 +217,8 @@ describe('生成帖子：终态判据归业务（2026-12-13 真机教训）', ()
     setGroupTaskRooms(fakeRooms(1, [
       '选题判断：值得写。素材有可引原文与时间，能写成一帖。',
       processTalk,
-      '按上面的方向审：等稿。'
+      // 审稿给了终态结论（不发），所以这一单能结算；结算后业务判据发现「第 2 棒没交稿」→ 失败推卡点。
+      '结论：不发\n理由：稿子没交，没法审'
     ]).client)
     const sent: Array<Record<string, unknown>> = []
     const runner = createPostGenerationRunner({

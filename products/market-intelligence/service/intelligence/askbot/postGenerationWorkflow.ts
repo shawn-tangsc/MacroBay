@@ -63,6 +63,35 @@ const sanitizeObject = (title: string): string => {
 
 const objectOfMaterial = (material: PostGenerationMaterial): string => `关于〈${material.title}〉的帖子`
 
+/**
+ * 审稿「结论：…」那一行怎么算结算（2026-12-13 真机）。
+ *
+ * 三值（发 / 不发 / 不继续）＝结算；「不过 / 打回 / 改」是改稿要求，**不算**结算；
+ * 没写「结论：」行或写了个不认识的词，也不算——不猜。
+ */
+const REVIEW_VERDICT_LINE = /^(?:整单结论|结论)\s*[：:]\s*(.*)$/u
+const FINAL_VERDICTS: readonly string[] = ['发', '通过', '过', '可以发', '不发', '不继续', '拒', '拒稿']
+const REVISION_PATTERN = /^(不过|打回|改|重写|退回|修改)/u
+
+export function reviewVerdictOf(text: string): Readonly<{ final: boolean; reason: string }> {
+  const line = text.split('\n').map((raw) => raw.trim()).find((raw) => REVIEW_VERDICT_LINE.test(raw))
+  if (line === undefined) return { final: false, reason: '审稿还没写「结论：」' }
+  const value = (REVIEW_VERDICT_LINE.exec(line)?.[1] ?? '').trim()
+  if (FINAL_VERDICTS.includes(value)) return { final: true, reason: value }
+  if (REVISION_PATTERN.test(value)) return { final: false, reason: `审稿打回（${value}），等改稿后再审` }
+  return { final: false, reason: `审稿结论还没落定（${value === '' ? '空' : value}）` }
+}
+
+/** 群里真的发出去了吗（2026-12-13 真机：记录说失败、稿其实 21:34 发出——判据要认回执）。 */
+const PUBLISHED_LINE = /^(PUBLISHED:ok|status\s*[=:]\s*sent)\b/u
+export function publishedReceiptOf(steps: readonly Readonly<{ at: string; actor: string; data: string }>[]): Readonly<{ at: string; line: string }> | undefined {
+  for (const step of steps) {
+    const line = step.data.split('\n').map((raw) => raw.trim()).find((raw) => PUBLISHED_LINE.test(raw))
+    if (line !== undefined) return { at: step.at, line }
+  }
+  return undefined
+}
+
 function goalOf(material: PostGenerationMaterial, names: readonly string[]): string {
   const body = material.body.length > GOAL_MATERIAL_MAX
     ? `${material.body.slice(0, GOAL_MATERIAL_MAX)}…[素材已截断]`
@@ -148,6 +177,12 @@ export function createPostGenerationRunner(input: Readonly<{
        * 这一单还要求「青鳞真的交了一篇稿」。没交稿 → 失败，手机上推卡点而不是推稿。
        */
       finalOf: (run) => {
+        const receipt = publishedReceiptOf(run.steps)
+        if (receipt !== undefined) {
+          const at = new Date(receipt.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+          // 群里发出去了就是成：判据是回执/账，不是运行时的「每人说过一次」（2026-12-13 用户口径）。
+          return { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒 · 稿在 ${at} 发出（回执：${receipt.line}）` }
+        }
         const missing = missingStepOf(run)
         if (missing !== null) {
           return { status: 'failed' as const, summary: `卡在 ${missing.who}（${missing.step}）` }
@@ -155,6 +190,34 @@ export function createPostGenerationRunner(input: Readonly<{
         return run.ok
           ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（审稿结论见详情）` }
           : { status: 'failed' as const, summary: `卡在 ${run.stuckAt === null ? '未知' : `${run.stuckAt.who}（${run.stuckAt.step}）`}` }
+      },
+      /**
+       * 结算判据（2026-12-13 真机：审 → 打回 → 改 → 再审是多轮，三人各说一次不等于做完；
+       * 那一刻青鳞正在按打回意见改稿，平台却已推「卡在第 2 棒」的失败）。
+       *
+       * 结算 = 末棒（巳蛇）已给出三值结论之一（发 / 不发 / 不继续），**且那句结论在最后一版稿之后**。
+       * 「不过 / 打回 / 改」是改稿要求，不是结算——继续等青鳞再交、巳蛇再审。
+       * 认不出来（没写「结论：」行、或写了个不认识的词）也不算结算——不猜。
+       */
+      settled: (run) => {
+        const review = run.steps.find((step) => step.actor === snake)
+        const draft = run.steps.find((step) => step.actor === qinglin)
+        /**
+         * 2026-12-13 真机（21:30 那单）：三个人各说过一次就收口，可青鳞那一刻说的是
+         * 「收到，我这就写」——不是稿；随后正稿 21:33 才到。所以**内容够不够先判**，
+         * 不够就继续等，不许拿「说过一次」当交过。
+         */
+        if (stepTextOf(run, 0).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${bailin} 还没交选题判断` }
+        if (draft === undefined || draft.data.trim().length < MIN_DRAFT_CHARS) return { settled: false, reason: `${qinglin} 还没交稿（只有开场话）` }
+        // 群里已经报了「已发出」：以回执为准，直接算结算（审稿那句可能是更早的）。
+        if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
+        if (review === undefined) return { settled: false, reason: `${snake} 还没开口` }
+        const verdict = reviewVerdictOf(review.data)
+        if (!verdict.final) return { settled: false, reason: verdict.reason }
+        if (draft !== undefined && Date.parse(review.at) < Date.parse(draft.at)) {
+          return { settled: false, reason: `${qinglin} 改完稿还没等到 ${snake} 复审` }
+        }
+        return { settled: true }
       }
     }
 

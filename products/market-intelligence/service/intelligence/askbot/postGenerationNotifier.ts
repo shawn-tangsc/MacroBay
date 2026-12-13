@@ -87,8 +87,8 @@ export function postGenerationNotificationOf(input: Readonly<{
   return {
     eventTypeId: POST_GENERATION_EVENT_TYPE_ID,
     producerId: 'market-intelligence',
-    // 测试命名空间：同一套去重与投递，但不占真实通知的去重键（用户与 Chief 2026-12-13 定）。
-    namespace: 'test',
+    // 这条线现在是**标准流程**（用户 2026-12-13「还【测试】这个是标准流程了」）：
+    // 不再用 test 命名空间，去重键与真实通知同一域；标题里的【测试】与正文首句由签署人从 i18n 文案表撤掉。
     // 批准表模板 `post-generation:{runAt}`：变量名逐字对齐，缺一个平台会按 missing-dedupe-key 拒收。
     dedupeVars: { builder: 'template', vars: { runAt: at } },
     // 文案交给平台按事件键渲染（标题里的【测试】与正文首句都在 i18n 表里，代码不写字面量）。

@@ -51,11 +51,12 @@ const runOf = (overrides: Partial<GroupTaskRun> = {}): GroupTaskRun => {
 }
 
 describe('生成帖子：推手机', () => {
-  it('成功：事件常量、test 命名空间、去重变量按模板、正文是纯文本稿子', () => {
+  it('成功：事件常量、不再是 test 命名空间、去重变量按模板、正文是纯文本稿子', () => {
     const request = postGenerationNotificationOf({ run: runOf(), material, at: '2026-12-13T02:03:00.000Z' })
     expect(request.eventTypeId).toBe('market-intelligence.post-generation.result')
     expect(request.eventTypeId).toBe(POST_GENERATION_EVENT_TYPE_ID)
-    expect(request.namespace).toBe('test')
+    // 用户 2026-12-13：「还【测试】这个是标准流程了」——不再走 test 命名空间，与真实通知同一去重域。
+    expect(request.namespace).toBeUndefined()
     // 批准表模板是 post-generation:{runAt}：变量名一个都不能错，否则平台按 missing-dedupe-key 拒收。
     expect(request.dedupeVars).toEqual({ builder: 'template', vars: { runAt: '2026-12-13T02:03:00.000Z' } })
     // 标题给**帖子标题**（切稿后第一行），不是新闻原标题「BTC 算力创新高」。

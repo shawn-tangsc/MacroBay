@@ -412,3 +412,66 @@ describe('每人取最后一条真消息（2026-12-13 真机：三棒全是开�
     expect(result.steps.every((step) => !step.data.startsWith('收到'))).toBe(true)
   })
 })
+
+describe('结算判据归业务（2026-12-13 真机：审→打回→改→再审）', () => {
+  /** 业务判据：末棒（第二人）给出「结论：发」才算结算；听到「打回/改」就是没结算。 */
+  const settlementLedger: GroupTaskLedger = {
+    ...ledger,
+    settled: (taskRun) => {
+      const last = taskRun.steps.at(-1)?.data ?? ''
+      return last.includes('结论：发')
+        ? { settled: true }
+        : { settled: false, reason: '审稿打回，等改稿后再审' }
+    }
+  }
+  const rowsEvolution = (poll: number): readonly unknown[] => {
+    const first = { botId: 'bot-a', name: lead.name, text: '选题判断：值得写。', time: '2026-12-13T11:28:40.000Z' }
+    const draft = { botId: 'bot-b', name: second.name, text: '【正文】第一版稿', time: '2026-12-13T11:29:00.000Z' }
+    const reject = { botId: 'bot-b', name: second.name, text: '结论：不过：改三处', time: '2026-12-13T11:30:00.000Z' }
+    if (poll < 3) return [first, draft, reject]
+    // 改完稿 → 复审给结论（同一成员再说一句，运行时按「最后一条」滚动）。
+    return [first, draft, reject, { botId: 'bot-b', name: second.name, text: '结论：发\n理由：三点齐', time: '2026-12-13T11:31:00.000Z' }]
+  }
+
+  it('① 第一轮打回 → 不收口、不写终态、不推；② 改完再审过 → 收口成功，steps 用最后一版', async () => {
+    const { client } = makeRooms({ replies: () => 0, rows: rowsEvolution })
+    const time = clock()
+    const revisions: GroupTaskRecordRevision[] = []
+    const result = await runGroupTask({
+      workflow,
+      ledger: settlementLedger,
+      deps: {
+        rooms: client,
+        record: (run, revision) => { void run; revisions.push(revision) },
+        now: time.now,
+        sleep: time.sleep,
+        pollMs: 100
+      }
+    })
+    expect(result.ok).toBe(true)
+    expect(result.detail).toBe('通过')
+    // 结算前写的是「还没结算」的中间版本（不是失败）。
+    expect(revisions.some((revision) => revision.status === 'running' && revision.summary.includes('还没结算'))).toBe(true)
+    expect(revisions.every((revision) => revision.status !== 'failed')).toBe(true)
+    expect(revisions.at(-1)!.status).toBe('succeeded')
+    expect(result.steps.at(-1)!.data).toContain('结论：发')
+  })
+
+  it('③ 一直不结算 → 到点才判失败，detail 写清「为什么没结算」与卡在谁', async () => {
+    const rejectOnly = (): readonly unknown[] => [
+      { botId: 'bot-a', name: lead.name, text: '选题判断：值得写。', time: '2026-12-13T11:28:40.000Z' },
+      { botId: 'bot-b', name: second.name, text: '结论：不过：改三处', time: '2026-12-13T11:30:00.000Z' }
+    ]
+    const { client } = makeRooms({ replies: () => 0, rows: rejectOnly })
+    const time = clock()
+    const result = await runGroupTask({
+      workflow,
+      ledger: settlementLedger,
+      deps: { rooms: client, now: time.now, sleep: time.sleep, pollMs: 100 }
+    })
+    expect(result.ok).toBe(false)
+    expect(result.detail).toContain('还没结算：审稿打回，等改稿后再审')
+    expect(result.detail).toContain(second.name)
+    expect(result.stuckAt).toMatchObject({ who: second.name })
+  })
+})
