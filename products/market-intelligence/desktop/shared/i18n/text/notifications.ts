@@ -3,7 +3,6 @@ import type { NotificationCopyTableSet } from '@platform/notifications/contracts
 import { indicatorNames } from '../../../../contracts/indicatorNames'
 import { macroEventNotificationSentences } from '../../../../contracts/macroEventNotificationSentences'
 import { newsArrivalTemplates } from '../../../../contracts/newsArrivalSentences'
-import { sentimentAlertTemplates } from '../../../../contracts/sentimentAlertSentences'
 import { signalNotificationSentences } from '../../../../contracts/signalNotificationSentences'
 import { crossAssetReadingStoryCopy as storyCopy } from '../../../../contracts/crossAssetReadingStoryCopy'
 import {
@@ -40,13 +39,11 @@ const TITLE = notificationEventTitleKey
 const zh = {
   signal: signalNotificationSentences['zh-CN'],
   macro: macroEventNotificationSentences['zh-CN'],
-  alert: sentimentAlertTemplates['zh-CN'],
   arrival: newsArrivalTemplates['zh-CN']
 }
 const en = {
   signal: signalNotificationSentences['en-US'],
   macro: macroEventNotificationSentences['en-US'],
-  alert: sentimentAlertTemplates['en-US'],
   arrival: newsArrivalTemplates['en-US']
 }
 const BODY = notificationEventBodyKey
@@ -150,12 +147,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.calendarInterpretation)]: '这一期发布的解读出来了，全文在应用里的日历详情。',
     [REASON(IDS.calendarInterpretation)]: '你打开了日历事件的发布解读。',
 
-    [TITLE(IDS.sentimentAlert)]: zh.alert.title,
-    [notificationEventVariantKey(IDS.sentimentAlert, 'withSource')]: zh.alert.bodyWithSource,
-    [REASON(IDS.sentimentAlert)]: zh.alert.reason,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.high')]: zh.alert.strength.high,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.medium')]: zh.alert.strength.medium,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.low')]: zh.alert.strength.low,
     [TITLE(IDS.macroEventLanded)]: zh.macro.title,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.above')]: zh.macro.direction.above,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.below')]: zh.macro.direction.below,
@@ -307,12 +298,6 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [BODY(IDS.calendarInterpretation)]: 'This release has an interpretation; the full text is in its calendar details.',
     [REASON(IDS.calendarInterpretation)]: 'You turned on the release interpretation for calendar events.',
 
-    [TITLE(IDS.sentimentAlert)]: en.alert.title,
-    [notificationEventVariantKey(IDS.sentimentAlert, 'withSource')]: en.alert.bodyWithSource,
-    [REASON(IDS.sentimentAlert)]: en.alert.reason,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.high')]: en.alert.strength.high,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.medium')]: en.alert.strength.medium,
-    [notificationEventNamedKey(IDS.sentimentAlert, 'strength.low')]: en.alert.strength.low,
     [TITLE(IDS.macroEventLanded)]: en.macro.title,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.above')]: en.macro.direction.above,
     [notificationEventNamedKey(IDS.macroEventLanded, 'direction.below')]: en.macro.direction.below,
