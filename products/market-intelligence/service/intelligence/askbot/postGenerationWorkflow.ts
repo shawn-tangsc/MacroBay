@@ -41,7 +41,7 @@ import { plainPhoneText, postGenerationNotificationOf } from './postGenerationNo
 
 const SNAKE_ACTOR_KEY = 'zodiac-snake'
 /** 白鳞 → 青鳞 → 巳蛇（有序：第一棒是选题，最后一棒是审稿）。 */
-const MEMBER_AGENT_IDS = ['publish-writer-bailin', WRITER_ID_BY_STYLE.qinglin, SNAKE_ACTOR_KEY] as const
+const MEMBER_AGENT_IDS = ['publish-material-canglin', 'publish-writer-bailin', WRITER_ID_BY_STYLE.qinglin, SNAKE_ACTOR_KEY] as const
 /** 群名第三段（对象）上限：约 20 汉字以内，长了压对象。 */
 const NAME_OBJECT_MAX = 24
 /** 开场素材摘录上限：群消息不能把整篇正文都灌进去，超出标「[素材已截断]」。 */
@@ -119,7 +119,7 @@ export function createPostGenerationRunner(input: Readonly<{
       input.log?.('warn', 'post-generation-member-unmapped', { agentIds: [...MEMBER_AGENT_IDS] })
       return { ok: false, detail: '发帖成员有角色不在名册里，未建群', seconds: Math.round((Date.now() - started) / 1000) }
     }
-    const [bailin, qinglin, snake] = names as [string, string, string]
+    const [canglin, bailin, qinglin, snake] = names as [string, string, string, string]
     /** 第 ⓪ 步：取申猴已落库的判读（带 id 按 id；没 id 写清没查到）。拿不到不编、不阻塞。 */
     const judgement = readJudgementOf(input.dataDir, material)
     if (judgement.state !== 'available') {
@@ -136,8 +136,10 @@ export function createPostGenerationRunner(input: Readonly<{
        * 0 秒失败还把原因嫁祸给白鳞）。三段格式不变，时刻放第三段末尾；带秒，同一分钟内连点也不撞。
        */
       name: `巳蛇 · 生成帖子 · ${sanitizeObject(material.title)} ${clockLabelOf(nowDate())}`,
-      members: [stepActor(bailin), stepActor(qinglin), stepActor(snake)],
+      members: [stepActor(canglin), stepActor(bailin), stepActor(qinglin), stepActor(snake)],
       steps: [
+        // 第 ⓪ 步（2026-12-13 用户：梳理素材单独一只小弟）：先出素材单，下游都从它取。
+        { actor: stepActor(canglin), deliverable: '素材单：按《梳理素材》取数——事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻', minChars: 40 },
         { actor: stepActor(snake), deliverable: '初判：能不能出帖——能 / 不能 + 一句为什么（依据申猴判读，不自己猜）；不能就写「不写：<原因>」', minChars: 6 },
         { actor: stepActor(bailin), deliverable: '三候选：基于申猴判读出 3 个观点，每条写「观点一句 + 为什么成立」', minChars: 30 },
         { actor: stepActor(snake), deliverable: '选观点：选第 N 条 + 一句为什么（只选，不写开工卡）', minChars: 4 },
@@ -155,7 +157,7 @@ export function createPostGenerationRunner(input: Readonly<{
         { actor: stepActor(qinglin), deliverable: '标题：看着已通过的正文单独起一行「标题：<一句>」（含情绪＋事件、给结论、≤20 字、不许问句与口号）', minChars: 4 },
         { actor: stepActor(snake), deliverable: '审标题：过 / 不过：改标题（只退标题，最多一轮）', minChars: 4 }
       ],
-      goal: goalOf(material, [bailin, qinglin, snake], judgement),
+      goal: goalOf(material, [canglin, bailin, qinglin, snake], judgement),
       // 一步 3 分钟；推送由本文件跑完后自己发（运行时不再认识推送）。
       deadlineMs: input.deadlineMs ?? 180_000
     }
@@ -173,8 +175,8 @@ export function createPostGenerationRunner(input: Readonly<{
      * 键全在、没交的 null（详情画「未记录」，不拿正文反推）。
      */
     const prepOf = (run: GroupTaskRun): Readonly<Record<PrepItemName, string | null>> => {
-      const fromCard = prepRecordOf(textAt(run, 3))
-      const outline = textAt(run, 4).trim()
+      const fromCard = prepRecordOf(textAt(run, 4))
+      const outline = textAt(run, 5).trim()
       return { ...fromCard, 逻辑大纲: outline === '' ? null : outline }
     }
     /** 关键项（除心情）缺了哪些：缺就不许进写手那一步。 */
@@ -182,7 +184,7 @@ export function createPostGenerationRunner(input: Readonly<{
     const ledger: GroupTaskLedger = {
       actorKeyOf: () => SNAKE_ACTOR_KEY,
       /** 第 ① 步判「不能出」＝驳回：立刻收口，不走第 ② 步（用户 2026-12-13）。 */
-      settledEarly: (run) => initialVerdictOf(textAt(run, 0)) === 'refused',
+      settledEarly: (run) => initialVerdictOf(textAt(run, 1)) === 'refused',
       objectOf: () => objectOfMaterial(material),
       stepsOf: (run) => run.steps,
       /**
@@ -191,7 +193,7 @@ export function createPostGenerationRunner(input: Readonly<{
        */
       finalOf: (run) => {
         /**
-         * 建群/点名就没成：一棒都没开跑，**不许**按「第 1 步没交」判（2026-12-13 真机嫁祸）。
+         * 建群/点名就没成：一棒都没开跑，**不许**按「第 2 步没交」判（2026-12-13 真机嫁祸）。
          * 这时只说真实原因（宿主原话，去掉内部码）。
          */
         if (run.steps.length === 0) {
@@ -205,7 +207,7 @@ export function createPostGenerationRunner(input: Readonly<{
           return { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒 · 稿在 ${at} 发出（回执：${receipt.line}）` }
         }
         // ① 判「不能出」是合法结论：不写、不推稿，记录照实写原因（不算失败）。
-        const initial = textAt(run, 0)
+        const initial = textAt(run, 1)
         if (initialVerdictOf(initial) === 'refused') {
           // ① 判「不能出」＝驳回（refused）：合格的「不写」决定，不是失败。
           return { status: 'refused' as const, summary: `第 ① 步驳回：不写（${refusalReasonOf(initial)}）` }
@@ -215,28 +217,28 @@ export function createPostGenerationRunner(input: Readonly<{
         if (missing.length > 0) {
           return { status: 'failed' as const, summary: `卡在 ${bailin}（开工卡缺 ${missing.join('、')}，没进写手那一步）` }
         }
-        if (textAt(run, 4).length < MIN_TOPIC_CHARS) {
-          return { status: 'failed' as const, summary: `卡在 ${qinglin}（第 5 步：没交逻辑大纲）` }
+        if (textAt(run, 5).length < MIN_TOPIC_CHARS) {
+          return { status: 'failed' as const, summary: `卡在 ${qinglin}（第 6 步：没交逻辑大纲）` }
         }
-        if (recheckVerdictOf(textAt(run, 5)) === 'reject') {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（第 6 步：审卡与大纲没通过）` }
+        if (recheckVerdictOf(textAt(run, 6)) === 'reject') {
+          return { status: 'failed' as const, summary: `卡在 ${snake}（第 7 步：审卡与大纲没通过）` }
         }
-        if (textAt(run, 6).length < MIN_DRAFT_CHARS) {
-          return { status: 'failed' as const, summary: `卡在 ${qinglin}（第 7 步：没交正文）` }
+        if (textAt(run, 7).length < MIN_DRAFT_CHARS) {
+          return { status: 'failed' as const, summary: `卡在 ${qinglin}（第 8 步：没交正文）` }
         }
-        const draftVerdict = reviewVerdictOf(textAt(run, 7))
+        const draftVerdict = reviewVerdictOf(textAt(run, 8))
         if (!draftVerdict.final) {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（第 8 步：审正文没通过）` }
+          return { status: 'failed' as const, summary: `卡在 ${snake}（第 9 步：审正文没通过）` }
         }
         if (!PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)) {
           return { status: 'succeeded' as const, summary: `审稿判不发（${draftVerdict.reason}），没有推稿` }
         }
-        if (textAt(run, 8).length < 4) {
-          return { status: 'failed' as const, summary: `卡在 ${qinglin}（第 9 步：没交标题）` }
+        if (textAt(run, 9).length < 4) {
+          return { status: 'failed' as const, summary: `卡在 ${qinglin}（第 10 步：没交标题）` }
         }
-        const titleVerdict = reviewVerdictOf(textAt(run, 9))
+        const titleVerdict = reviewVerdictOf(textAt(run, 10))
         if (!titleVerdict.final) {
-          return { status: 'failed' as const, summary: `卡在 ${snake}（第 10 步：审标题没通过）` }
+          return { status: 'failed' as const, summary: `卡在 ${snake}（第 11 步：审标题没通过）` }
         }
         return run.ok
           ? { status: 'succeeded' as const, summary: `已完成 · ${String(run.seconds)} 秒（正文与标题都已过审）` }
@@ -248,60 +250,60 @@ export function createPostGenerationRunner(input: Readonly<{
        */
       settled: (run) => {
         if (publishedReceiptOf(run.steps) !== undefined) return { settled: true }
-        const initial = textAt(run, 0)
+        const initial = textAt(run, 1)
         if (initial.length === 0) return { settled: false, reason: `${snake} 还没判能不能出帖` }
         const initialVerdict = initialVerdictOf(initial)
         if (initialVerdict === 'unknown') return { settled: false, reason: `${snake} 还没写清「能 / 不能」` }
         if (initialVerdict === 'refused') return { settled: true }
-        if (textAt(run, 1).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${bailin} 还没交三个候选` }
-        if (textAt(run, 2).length < 4) return { settled: false, reason: `${snake} 还没选观点` }
-        if (textAt(run, 3).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${bailin} 还没交开工卡` }
+        if (textAt(run, 2).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${bailin} 还没交三个候选` }
+        if (textAt(run, 3).length < 4) return { settled: false, reason: `${snake} 还没选观点` }
+        if (textAt(run, 4).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${bailin} 还没交开工卡` }
         const missing = missingPrepOf(run)
         if (missing.length > 0) {
           // 关键项缺结论：记一条 prep-incomplete，退回开工卡那一步（最多一轮），不进写手。
           input.log?.('warn', 'prep-incomplete', { missing, redos: run.redos })
           return run.redos === 0
-            ? { settled: false, reason: `开工卡缺项：${missing.join('、')}`, redo: 3 }
+            ? { settled: false, reason: `开工卡缺项：${missing.join('、')}`, redo: 4 }
             : { settled: false, reason: `开工卡改了一轮仍缺：${missing.join('、')}（没让写手动笔）` }
         }
-        if (textAt(run, 4).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${qinglin} 还没交逻辑大纲` }
-        if (textAt(run, 5).length === 0) return { settled: false, reason: `${snake} 还没审开工卡与大纲` }
-        const recheck = recheckVerdictOf(textAt(run, 5))
+        if (textAt(run, 5).length < MIN_TOPIC_CHARS) return { settled: false, reason: `${qinglin} 还没交逻辑大纲` }
+        if (textAt(run, 6).length === 0) return { settled: false, reason: `${snake} 还没审开工卡与大纲` }
+        const recheck = recheckVerdictOf(textAt(run, 6))
         if (recheck === 'unknown') return { settled: false, reason: `${snake} 审卡结论没写清「过 / 不过」` }
         if (recheck === 'reject') {
-          const line = (textAt(run, 5).split('\n')[0] ?? '').trim()
+          const line = (textAt(run, 6).split('\n')[0] ?? '').trim()
           // 改「第几项」回开工卡那一步；改「第几步 / 第几段」回大纲那一步。
           const backToCard = /改第?\s*\d+\s*(?:项|格)/u.test(line)
           return run.redos === 0
-            ? { settled: false, reason: `审卡与大纲不过：${line}`, redo: backToCard ? 3 : 4 }
+            ? { settled: false, reason: `审卡与大纲不过：${line}`, redo: backToCard ? 4 : 5 }
             : { settled: false, reason: `审卡与大纲改了一轮仍不过：${line}` }
         }
-        if (textAt(run, 6).length < MIN_DRAFT_CHARS) return { settled: false, reason: `${qinglin} 还没交正文` }
-        const draftReview = stepAt(run, 7)
+        if (textAt(run, 7).length < MIN_DRAFT_CHARS) return { settled: false, reason: `${qinglin} 还没交正文` }
+        const draftReview = stepAt(run, 8)
         if (draftReview === undefined) return { settled: false, reason: `${snake} 还没审正文` }
         const draftVerdict = reviewVerdictOf(draftReview.data)
         if (!draftVerdict.final) {
-          // 正文不过：退回第 7 步（写手重交正文），最多一轮；不过就不往下走到标题。
+          // 正文不过：退回第 8 步（写手重交正文），最多一轮；不过就不往下走到标题。
           return run.redos === 0
-            ? { settled: false, reason: draftVerdict.reason, redo: 6 }
+            ? { settled: false, reason: draftVerdict.reason, redo: 7 }
             : { settled: false, reason: `正文改了一轮仍不过：${draftVerdict.reason}` }
         }
         if (!PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)) return { settled: true }
-        const draft = stepAt(run, 6)
+        const draft = stepAt(run, 7)
         if (draft !== undefined && Date.parse(draftReview.at) < Date.parse(draft.at)) {
           return { settled: false, reason: `${qinglin} 改完正文还没等到 ${snake} 复审` }
         }
         // 正文过了才轮到标题：先要标题，再审标题。
-        if (textAt(run, 8).length < 4) return { settled: false, reason: `${qinglin} 还没交标题` }
-        const titleReview = stepAt(run, 9)
+        if (textAt(run, 9).length < 4) return { settled: false, reason: `${qinglin} 还没交标题` }
+        const titleReview = stepAt(run, 10)
         if (titleReview === undefined) return { settled: false, reason: `${snake} 还没审标题` }
         const titleVerdict = reviewVerdictOf(titleReview.data)
         if (!titleVerdict.final) {
           return run.redos === 0
-            ? { settled: false, reason: titleVerdict.reason, redo: 8 }
+            ? { settled: false, reason: titleVerdict.reason, redo: 9 }
             : { settled: false, reason: `标题改了一轮仍不过：${titleVerdict.reason}` }
         }
-        const titleStep = stepAt(run, 8)
+        const titleStep = stepAt(run, 9)
         if (titleStep !== undefined && Date.parse(titleReview.at) < Date.parse(titleStep.at)) {
           return { settled: false, reason: `${qinglin} 改完标题还没等到 ${snake} 复审` }
         }
@@ -311,7 +313,7 @@ export function createPostGenerationRunner(input: Readonly<{
 
     /** 产物：结论取**审标题**那一棒（最终结论）；三项都没命中就不写 review。 */
     const reviewOf = (run: GroupTaskRun): Readonly<Record<string, unknown>> => {
-      const parsed = parseReviewOf(stepAt(run, 9)?.data ?? '')
+      const parsed = parseReviewOf(stepAt(run, 10)?.data ?? '')
       return Object.keys(parsed).length === 0 ? {} : { review: parsed }
     }
     let lastRevision = 0
@@ -333,7 +335,7 @@ export function createPostGenerationRunner(input: Readonly<{
       })),
       /**
        * 开工卡 12 项：键全在、没交的 null（用户 2026-12-13：详情直接读它们，不从正文反推）。
-       * 从第 3 步（巳蛇交开工卡那一棒）按行首项名解析，项名固定、顺序固定。
+       * 从第 4 步（白鳞交开工卡那一棒）按行首项名解析，项名固定、顺序固定。
        */
       prep: prepOf(current),
       /** 第 ⓪ 步取到的申猴判读：冻进记录，下游只读（拿不到就是 unavailable + 原因，不编）。 */
@@ -354,7 +356,7 @@ export function createPostGenerationRunner(input: Readonly<{
        * 标题是**独立字段**（2026-12-13 用户：正文写完后单独起标题）：详情「这帖长什么样」取这里，
        * 不再从正文第一行切；手机与殿里共用 `postOf` 同一条切法，不许各写一套。
        */
-      post: postOf(`${stepAt(current, 8)?.data ?? ''}\n${stepAt(current, 6)?.data ?? ''}`, stepAt(current, 9)?.data ?? ''),
+      post: postOf(`${stepAt(current, 9)?.data ?? ''}\n${stepAt(current, 7)?.data ?? ''}`, stepAt(current, 10)?.data ?? ''),
       ok: current.ok,
       detail: current.detail,
       seconds: current.seconds,
@@ -413,12 +415,12 @@ export function createPostGenerationRunner(input: Readonly<{
      */
     const final = ledger.finalOf(run)
     if (final.status === 'refused' && run.roomId !== '') {
-      await rooms.postMessage({ sessionId: run.roomId, text: `不写：${refusalReasonOf(textAt(run, 0))}` })
+      await rooms.postMessage({ sessionId: run.roomId, text: `不写：${refusalReasonOf(textAt(run, 1))}` })
     }
     const finalStatus = final.status
     // 有稿可推＝正文与标题**都**过审（用户 2026-12-13：两次审分开，标题过审才允许推手机）。
-    const draftVerdict = reviewVerdictOf(textAt(run, 7))
-    const titleVerdict = reviewVerdictOf(textAt(run, 9))
+    const draftVerdict = reviewVerdictOf(textAt(run, 8))
+    const titleVerdict = reviewVerdictOf(textAt(run, 10))
     const delivered = publishedReceiptOf(run.steps) !== undefined
       || (draftVerdict.final && PUBLISH_VERDICT_PATTERN.test(draftVerdict.reason)
         && titleVerdict.final && PUBLISH_VERDICT_PATTERN.test(titleVerdict.reason))

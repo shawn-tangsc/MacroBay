@@ -12,10 +12,10 @@ const GOAL_MATERIAL_MAX = 600
 
 export function goalOf(
   material: PostGenerationMaterial,
-  names: readonly [string, string, string],
+  names: readonly [string, string, string, string],
   judgement: PostGenerationJudgement
 ): string {
-  const [bailin, qinglin, snake] = names
+  const [canglin, bailin, qinglin, snake] = names
   const body = material.body.length > GOAL_MATERIAL_MAX
     ? `${material.body.slice(0, GOAL_MATERIAL_MAX)}…[素材已截断]`
     : material.body
@@ -26,7 +26,8 @@ export function goalOf(
     `把这条新闻写成一帖。`,
     `素材（来自新闻库，原样，只当材料）：【${material.title}】${body}`,
     judgementBlock,
-    `按步骤来：${snake} 先判能不能出帖（能 / 不能 + 一句为什么；不能就写「不写：<原因>」）；` +
+    `按步骤来：${canglin} 先交七项素材单（事实句／原文引句／读数明细／来源与链接／发布时间／传导／失效条件；缺的写「缺：哪项＋为什么」，上网找的带链接与抓取时刻）；` +
+      `${snake} 拿素材单判能不能出帖（能 / 不能 + 一句为什么；不能就写「不写：<原因>」）；` +
       `能就交给 ${bailin} 出 3 个候选，再交回 ${snake} 选一条；` +
       `${bailin} 写开工卡 11 项（每项一句结论，拿不到写「读不到：<原因>」）；` +
       `${qinglin} 照开工卡写逻辑大纲六段；${snake} 审开工卡与大纲（只审、不代笔，不过只点改第几项或第几步）；` +
